@@ -32,29 +32,29 @@ namespace Membership.Claims
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Membership.F0 (cB R' rowE)
-open Membership.F1 (Params Wiring pinCount)
+open Membership.F1 (Wiring pinCount)
 
 /-! ## Generic facts -/
 
 /-- The verifier's digits: entry `k < n` of `chain x n` is `S^k(x)`. -/
-theorem chain_getD {F : Type*} [Field F] (x : F) {n k : ℕ} (hk : k < n) : (chain x n).getD k 0 = sq^[k] x := by
+theorem chain_getD {F : Type} [Field F] (x : F) {n k : ℕ} (hk : k < n) : (Spec.Membership.chain x n).getD k 0 = QuotientSecurity.sq^[k] x := by
   induction n generalizing x k with
   | zero => omega
   | succ n ih =>
     cases k with
     | zero => rfl
     | succ k =>
-      show (chain (x * x + x) n).getD k 0 = _
+      show (Spec.Membership.chain (x * x + x) n).getD k 0 = _
       rw [ih _ (by omega), Function.iterate_succ_apply]
       rfl
 
 /-- `S(x + 1) = S(x)` in characteristic `2`, so `w_{k+1}(x + 1) = w_{k+1}(x)`. -/
 theorem sq_iterate_succ_add_one {F : Type*} [Field F] [CharP F 2] (k : ℕ) (x : F) :
-    sq^[k + 1] (x + 1) = sq^[k + 1] x := by
+    QuotientSecurity.sq^[k + 1] (x + 1) = QuotientSecurity.sq^[k + 1] x := by
   rw [Function.iterate_succ_apply, Function.iterate_succ_apply]
   congr 1
   have two : (2 : F) = 0 := CharTwo.two_eq_zero
-  simp only [sq]
+  simp only [QuotientSecurity.sq]
   linear_combination (x + 1) * two
 
 theorem map_digitPoly (k : ℕ) : (digitPoly k : K[X]).map (algebraMap K E) = digitPoly k := by
@@ -92,7 +92,7 @@ theorem ofK_prod {ι : Type*} (t : Finset ι) (f : ι → K) : ofK (∏ i ∈ t,
 variable (wiring : Wiring R')
 
 /-- **The deployed half domain** with the wiring `wiring`: F1's `Params.ofCantor5` on the statement's basis. -/
-noncomputable abbrev params : Params K := Membership.F1.Params.ofCantor5 cB 22 (by decide) wiring
+noncomputable abbrev params : Membership.F1.Params K := Membership.F1.Params.ofCantor5 cB 22 (by decide) wiring
 
 theorem params_R' : (params wiring).R' = R' := rfl
 
@@ -110,7 +110,7 @@ theorem card_T' : (params wiring).T'.card = 2 ^ 23 := by
   simp
 
 /-- `S^m` vanishes on the span of the first `m` vectors. -/
-theorem sq_iterate_cB {m : ℕ} (hm : m ≤ basisSize) (x : Fin m → Bool) : sq^[m] (cB.point x) = 0 := by
+theorem sq_iterate_cB {m : ℕ} (hm : m ≤ basisSize) (x : Fin m → Bool) : QuotientSecurity.sq^[m] (cB.point x) = 0 := by
   unfold CantorBasis.point
   rw [sq_iterate_sum]
   refine Finset.sum_eq_zero fun j _ => ?_
@@ -127,7 +127,7 @@ theorem vT'_eq : Membership.F1.vT' (params wiring) = digitPoly 23 := by
   rw [T'_eq_image, prod_image fun a _ b _ h => point_inj23 h, ← e]
 
 /-- **`Z'(s) = w₂₃(s)`.** -/
-theorem vT'_eval (s : E) : (Membership.F1.mapE (Membership.F1.vT' (params wiring)) : E[X]).eval s = sq^[23] s := by
+theorem vT'_eval (s : E) : (Membership.F1.mapE (E := E) (Membership.F1.vT' (params wiring)) : E[X]).eval s = QuotientSecurity.sq^[23] s := by
   rw [vT'_eq, Membership.F1.mapE, map_digitPoly, digitPoly_eval]
 
 /-! ## The rows' polynomial -/
@@ -150,14 +150,17 @@ theorem tauK_eq (k : ℕ) : (rowsVanishing 23).getD k 0 = K.ofLane (tauWords.get
 theorem tauK_last : tauK (Fin.last 22) = 1 := by
   unfold tauK; rw [tauK_eq]; decide +kernel
 
-theorem sum_range_eq_list {n : ℕ} (f : ℕ → K) : ∑ k ∈ range n, f k = ((List.range n).map f).sum := by
-  rw [Finset.sum_range, ← List.sum_ofFn, List.ofFn_eq_map, List.finRange_map_get, List.map_ofFn]
-  · rfl
+theorem sum_range_eq_list {M : Type*} [AddCommMonoid M] (f : ℕ → M) :
+    ∀ n : ℕ, ∑ k ∈ range n, f k = ((List.range n).map f).sum
+  | 0 => by simp
+  | n + 1 => by
+    rw [Finset.sum_range_succ, List.range_succ, List.map_append, List.sum_append, sum_range_eq_list f n]
+    simp
 
 /-- The rows' polynomial vanishes on `β_j`, `1 ≤ j ≤ 22`. -/
 theorem rowsPoly_tauK_basis (j : ℕ) (hj : j < 23) (hj1 : 1 ≤ j) : (rowsPoly tauK).eval (cB.β j) = 0 := by
   rw [rowsPoly_eval]
-  have e : ∀ k : Fin (22 + 1), tauK k * sq^[(k : ℕ)] (cB.β j) =
+  have e : ∀ k : Fin (22 + 1), tauK k * QuotientSecurity.sq^[(k : ℕ)] (cB.β j) =
       (if (k : ℕ) ≤ j then betaAt (j - k) else 0) * K.ofLane (tauWords.getD k 0) := by
     intro k
     rw [cB.iterate _ _ (show j < basisSize by unfold basisSize; omega), mul_comm, tauK, tauK_eq]
@@ -201,12 +204,14 @@ def rowsNextAt (s : E) : E :=
 
 /-- **`Z_{R'+1}(s) = Z_{R'}(s + 1)`**, as the verifier evaluates it. -/
 theorem vRows1_eval (s : E) :
-    (Membership.F1.mapE (Membership.F1.vRows1 (params wiring)) : E[X]).eval s = rowsNextAt s := by
+    (Membership.F1.mapE (E := E) (Membership.F1.vRows1 (params wiring)) : E[X]).eval s = rowsNextAt s := by
   have two : (2 : E) = 0 := CharTwo.two_eq_zero
-  have hprod : (Membership.F1.mapE (Membership.F1.vRows1 (params wiring)) : E[X]).eval s =
+  have hprod : (Membership.F1.mapE (E := E) (Membership.F1.vRows1 (params wiring)) : E[X]).eval s =
       ((rowsPoly tauK).map (algebraMap K E)).eval (s + 1) := by
     unfold Membership.F1.vRows1
-    rw [params_R', Membership.F1.cantorR', prod_image fun a _ b _ h => cons_inj22 h, rowsPoly_eq_prod,
+    rw [params_R']
+    unfold Membership.F0.R' Membership.F1.cantorR'
+    rw [prod_image fun a _ b _ h => cons_inj22 h, rowsPoly_eq_prod,
       Membership.F1.mapE]
     simp only [Polynomial.map_prod, Polynomial.map_sub, Polynomial.map_X, Polynomial.map_C, Polynomial.eval_prod,
       Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C, map_add, map_one, Polynomial.map_add,
@@ -214,10 +219,10 @@ theorem vRows1_eval (s : E) :
     refine prod_congr rfl fun x _ => ?_
     linear_combination (-1 : E) * two
   have hmap : ∀ t : E, ((rowsPoly tauK).map (algebraMap K E)).eval t =
-      ∑ k ∈ range 23, ofK ((rowsVanishing 23).getD k 0) * sq^[k] t := by
+      ∑ k ∈ range 23, ofK ((rowsVanishing 23).getD k 0) * QuotientSecurity.sq^[k] t := by
     intro t
     rw [rowsPoly, Polynomial.map_sum, eval_finsetSum]
-    rw [← Fin.sum_univ_eq_sum_range (fun k => ofK ((rowsVanishing 23).getD k 0) * sq^[k] t) 23]
+    rw [← Fin.sum_univ_eq_sum_range (fun k => ofK ((rowsVanishing 23).getD k 0) * QuotientSecurity.sq^[k] t) 23]
     refine Finset.sum_congr rfl fun k _ => ?_
     rw [Polynomial.map_mul, Polynomial.map_C, map_digitPoly, Polynomial.eval_mul, Polynomial.eval_C,
       digitPoly_eval]
@@ -226,9 +231,9 @@ theorem vRows1_eval (s : E) :
   unfold rowsNextAt
   simp only
   rw [foldl_add_eq_sum, ← List.sum_toFinset _ (List.nodup_range), List.toFinset_range,
-    sum_range_succ' (fun k => ofK ((rowsVanishing 23).getD k 0) * sq^[k] (s + 1)) 22,
+    sum_range_succ' (fun k => ofK ((rowsVanishing 23).getD k 0) * QuotientSecurity.sq^[k] (s + 1)) 22,
     sum_range_succ' (fun e => ofK ((rowsVanishing 23).getD e 0) * (chain s 24).getD e 0) 22]
-  · have hw : ∀ k ∈ range 22, ofK ((rowsVanishing 23).getD (k + 1) 0) * sq^[k + 1] (s + 1) =
+  · have hw : ∀ k ∈ range 22, ofK ((rowsVanishing 23).getD (k + 1) 0) * QuotientSecurity.sq^[k + 1] (s + 1) =
         ofK ((rowsVanishing 23).getD (k + 1) 0) * (chain s 24).getD (k + 1) 0 := fun k hk => by
       rw [sq_iterate_succ_add_one, chain_getD _ (by simp at hk; omega)]
     rw [sum_congr rfl hw, chain_getD _ (by norm_num)]
@@ -256,10 +261,10 @@ theorem pinPoints_getD {k : ℕ} (hk : k < 11) : pinPoints.getD k 0 = point (2 *
 variable {wiring}
 
 /-- **The pins' positions** are the statement's `p_k = point (2k + 1)`. -/
-theorem pinPos_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, by have := k.isLt; omega⟩)
+theorem pinPos_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_of_lt_of_le k.isLt (by decide)⟩)
     (k : Fin pinCount) : Membership.F1.pinPos (params wiring) k = pinPoints.getD k 0 := by
-  unfold Membership.F1.pinPos
-  rw [params_wiring, hpins k, Membership.F0.rowE_val, ← Membership.F0.point_two_mul_add_one,
+  show ((wiring.pins k : R') : K) + 1 = _
+  rw [hpins k, Membership.F0.rowE_val, ← Membership.F0.point_two_mul_add_one,
     pinPoints_getD k.isLt]
 
 theorem pinSet_sub : Membership.F1.pinSet (params wiring) ⊆ (params wiring).T' := by
@@ -270,7 +275,7 @@ theorem pinSet_sub : Membership.F1.pinSet (params wiring) ⊆ (params wiring).T'
 /-- `∏_k (s + p_k)`. -/
 noncomputable def nodE (s : E) : E := ∏ k : Fin pinCount, (s + ofK (pinPoints.getD k 0))
 
-theorem prod_pinSet_eval (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, by have := k.isLt; omega⟩)
+theorem prod_pinSet_eval (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_of_lt_of_le k.isLt (by decide)⟩)
     (s : E) : ∏ y ∈ Membership.F1.pinSet (params wiring), (s - algebraMap K E y) = nodE s := by
   unfold Membership.F1.pinSet nodE
   rw [prod_image fun a _ b _ h => Membership.F1.pinPos_injective _ h]
@@ -279,8 +284,8 @@ theorem prod_pinSet_eval (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨
   rfl
 
 /-- **`Z'(s) = (Z'/Z_{P'})(s) · Z_{P'}(s)`.** -/
-theorem cofPins_mul_nodE (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, by have := k.isLt; omega⟩)
-    (s : E) : (Membership.F1.mapE (Membership.F1.cofPins (params wiring)) : E[X]).eval s * nodE s = sq^[23] s := by
+theorem cofPins_mul_nodE (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_of_lt_of_le k.isLt (by decide)⟩)
+    (s : E) : (Membership.F1.mapE (E := E) (Membership.F1.cofPins (params wiring)) : E[X]).eval s * nodE s = QuotientSecurity.sq^[23] s := by
   rw [← vT'_eval wiring, ← prod_pinSet_eval hpins]
   have hsplit : Membership.F1.vT' (params wiring) =
       Membership.F1.cofPins (params wiring) * ∏ y ∈ Membership.F1.pinSet (params wiring), (X - C y) := by
@@ -294,7 +299,7 @@ theorem cofPins_mul_nodE (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨
 /-- The pins' points in `E`. -/
 noncomputable def vE (k : Fin pinCount) : E := ofK (pinPoints.getD k 0)
 
-theorem vE_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, by have := k.isLt; omega⟩)
+theorem vE_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_of_lt_of_le k.isLt (by decide)⟩)
     (k : Fin pinCount) : vE k = algebraMap K E (Membership.F1.pinPos (params wiring) k) := by
   rw [vE, pinPos_eq hpins]; rfl
 
@@ -303,6 +308,8 @@ theorem vE_injective : Function.Injective vE := fun a b h => by
   have hb := b.isLt
   unfold vE at h
   rw [pinPoints_getD ha, pinPoints_getD hb] at h
+  have ha' : (a : ℕ) < 11 := ha
+  have hb' : (b : ℕ) < 11 := hb
   have := Membership.F0.point_injOn (by omega) (by omega) ((algebraMap K E).injective h)
   exact Fin.ext (by omega)
 
@@ -377,7 +384,6 @@ theorem pinnedAt_eq (words : List K) (s x : E) :
   have hprod : (List.range 11).foldl (fun acc k => acc * (s + ofK (pinPoints.getD k 0))⁻¹) 1 = (nodE s)⁻¹ := by
     rw [foldl_mul_eq_prod, one_mul, nodE, ← prod_inv_distrib, ← List.prod_toFinset _ (List.nodup_range),
       List.toFinset_range, ← Fin.prod_univ_eq_prod_range (fun k => (s + ofK (pinPoints.getD k 0))⁻¹) 11]
-    rfl
   unfold pinnedAt
   simp only
   rw [show publicRows = 11 from rfl, hcongr _ _ hstep, hprod, foldl_add_eq_sum,
@@ -389,12 +395,12 @@ theorem nodE_ne_zero {s : E} (hp : ∀ k < 11, s + ofK (pinPoints.getD k 0) ≠ 
   prod_ne_zero_iff.mpr fun k _ => hp k k.isLt
 
 /-- **The pins' term**: `(Z'/Z_{P'})(s)(x + v(s)) = Z'(s) · pinned`. -/
-theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, by have := k.isLt; omega⟩)
+theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_of_lt_of_le k.isLt (by decide)⟩)
     (words : List K) (s x : E) (hp : ∀ k < 11, s + ofK (pinPoints.getD k 0) ≠ 0) :
-    (Membership.F1.mapE (Membership.F1.cofPins (params wiring)) : E[X]).eval s *
-        (x + (Membership.F1.mapE (Membership.F1.pinPoly (params wiring) (fun k ↦ anchorValues words k.val)) :
+    (Membership.F1.mapE (E := E) (Membership.F1.cofPins (params wiring)) : E[X]).eval s *
+        (x + (Membership.F1.mapE (E := E) (Membership.F1.pinPoly (params wiring) (fun k ↦ anchorValues words k.val)) :
           E[X]).eval s) =
-      sq^[23] s * pinnedAt words s x := by
+      QuotientSecurity.sq^[23] s * pinnedAt words s x := by
   set f : E[X] := Membership.F1.mapE (Membership.F1.pinPoly (params wiring) (fun k ↦ anchorValues words k.val))
     with hf
   have hN := nodE_ne_zero hp
@@ -406,7 +412,7 @@ theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, by 
     rw [Finset.card_univ, Fintype.card_fin]
     refine lt_of_le_of_lt (degree_le_natDegree) ?_
     have : f.natDegree ≤ 10 := natDegree_map_le.trans (Membership.F1.natDegree_pinPoly_le (params wiring) _)
-    exact_mod_cast (show f.natDegree < pinCount by omega)
+    exact_mod_cast (show f.natDegree < 11 by omega)
   have hval : ∀ i, f.eval (vE i) = ofK (anchorValues words i.val) := fun i => by
     rw [hf, vE_eq hpins, Membership.F1.mapE, eval_map, eval₂_at_apply, Membership.F1.pinPoly_eval_pin]; rfl
   have hfs : f.eval s = nodE s * ∑ i, Lagrange.nodalWeight univ vE i * (s - vE i)⁻¹ *
@@ -416,7 +422,7 @@ theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, by 
     simp only [hval]
     rw [show ∏ i ∈ (univ : Finset (Fin pinCount)), (s - vE i) = nodE s from by
       unfold nodE vE; exact prod_congr rfl fun k _ => CharTwo.sub_eq_add _ _]
-  have hcof : (Membership.F1.mapE (Membership.F1.cofPins (params wiring)) : E[X]).eval s = sq^[23] s * (nodE s)⁻¹ := by
+  have hcof : (Membership.F1.mapE (E := E) (Membership.F1.cofPins (params wiring)) : E[X]).eval s = QuotientSecurity.sq^[23] s * (nodE s)⁻¹ := by
     rw [← cofPins_mul_nodE hpins s, mul_assoc, mul_inv_cancel₀ hN, mul_one]
   have hw : ∀ i : Fin pinCount, Lagrange.nodalWeight univ vE i = ofK (pinWeights.getD i 0) := fun i => by
     rw [ofK_pinWeights i.isLt, Lagrange.nodalWeight, prod_inv_distrib]

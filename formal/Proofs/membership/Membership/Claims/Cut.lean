@@ -37,7 +37,6 @@ theorem ofFn_insertNth {α : Type*} : ∀ {m : ℕ} (i : Fin (m + 1)) (x : α) (
       simp only [Fin.cons_zero, Fin.cons_succ, Fin.val_succ, List.take_succ_cons, List.drop_succ_cons,
         List.cons_append]
       rw [ofFn_insertNth j x (Fin.tail u)]
-      rfl
 
 /-- A last coordinate, as lists. -/
 theorem ofFn_snoc' {α : Type*} {m : ℕ} (u : Fin m → α) (x : α) :
@@ -48,42 +47,46 @@ theorem ofFn_snoc' {α : Type*} {m : ℕ} (u : Fin m → α) (x : α) :
 /-- A coordinate inserted at `i`, as numbers: the bits below `i`, the new bit, the bits from `i` shifted up. -/
 theorem cubeIdx_insertNth : ∀ {m : ℕ} (i : Fin (m + 1)) (x : Bool) (b : Fin m → Bool),
     cubeIdx (Fin.insertNth i x b) =
-      cubeIdx b % 2 ^ (i : ℕ) + (if x then 2 ^ (i : ℕ) else 0) + 2 ^ ((i : ℕ) + 1) * (cubeIdx b / 2 ^ (i : ℕ))
+      cubeIdx b % 2 ^ (i : ℕ) + (if x then 2 ^ (i : ℕ) else 0) + 2 * 2 ^ (i : ℕ) * (cubeIdx b / 2 ^ (i : ℕ))
   | 0, i, x, b => by
     obtain rfl : i = 0 := Fin.ext (by omega)
     rw [Fin.insertNth_zero', cubeIdx_cons]
-    simp [cubeIdx]
+    simp only [Fin.val_zero, pow_zero, Nat.mod_one, Nat.div_one, zero_add, mul_one]
   | m + 1, i, x, b => by
     refine Fin.cases ?_ (fun j => ?_) i
     · rw [Fin.insertNth_zero', cubeIdx_cons]
-      simp
+      simp only [Fin.val_zero, pow_zero, Nat.mod_one, Nat.div_one, zero_add, mul_one]
     · rw [← Fin.cons_self_tail b, Fin.insertNth_succ_cons, cubeIdx_cons, cubeIdx_cons,
         cubeIdx_insertNth j x (Fin.tail b), Fin.val_succ]
-      set T := cubeIdx (Fin.tail b)
-      set P := 2 ^ (j : ℕ)
-      have hP : 0 < P := by positivity
-      obtain ⟨q, r, hr, rfl⟩ : ∃ q r, r < P ∧ T = P * q + r := ⟨T / P, T % P, Nat.mod_lt _ hP, (Nat.div_add_mod T P).symm⟩
-      have e1 : (P * q + r) % P = r := by rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hr]
+      simp only [pow_succ']
+      have hP : 0 < 2 ^ (j : ℕ) := by positivity
+      have hc : (if b 0 = true then 1 else 0) < 2 := by split_ifs <;> omega
+      generalize 2 ^ (j : ℕ) = P at hP ⊢
+      generalize cubeIdx (Fin.tail b) = T
+      generalize (if b 0 = true then 1 else 0) = c at hc ⊢
+      obtain ⟨q, r, hr, rfl⟩ : ∃ q r, r < P ∧ T = P * q + r :=
+        ⟨T / P, T % P, Nat.mod_lt _ hP, (Nat.div_add_mod T P).symm⟩
+      have e1 : (P * q + r) % P = r := by
+        rw [Nat.add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hr]
       have e2 : (P * q + r) / P = q := by
-        rw [Nat.mul_add_div hP, Nat.div_eq_of_lt hr, add_zero]
-      have hp1 : 2 ^ ((j : ℕ) + 1) = 2 * P := by rw [pow_succ]; ring
-      have hp2 : 2 ^ ((j : ℕ) + 1 + 1) = 2 * (2 * P) := by rw [pow_succ, pow_succ]; ring
-      set c : ℕ := if b 0 = true then 1 else 0
-      have hc : c < 2 := by simp only [c]; split_ifs <;> omega
+        rw [Nat.add_comm, Nat.add_mul_div_left _ _ hP, Nat.div_eq_of_lt hr, zero_add]
       have e3 : (c + 2 * (P * q + r)) % (2 * P) = c + 2 * r := by
         rw [show c + 2 * (P * q + r) = (c + 2 * r) + 2 * P * q by ring, Nat.add_mul_mod_self_left,
           Nat.mod_eq_of_lt (by omega)]
       have e4 : (c + 2 * (P * q + r)) / (2 * P) = q := by
         rw [show c + 2 * (P * q + r) = (c + 2 * r) + 2 * P * q by ring, Nat.add_mul_div_left _ _ (by omega),
           Nat.div_eq_of_lt (by omega), zero_add]
-      rw [e1, e2, hp1, hp2, e3, e4]
-      split_ifs <;> ring
+      rw [e1, e2, e3, e4]
+      cases x <;> simp <;> ring
 
 /-! ## Linearity, and the first coordinate of a novel-basis evaluation -/
 
 section Field
 
 variable {F : Type*} [Field F] [CharP F 2] {m : ℕ}
+
+theorem mle_congr {c d : (Fin m → Bool) → F} (h : ∀ b, c b = d b) (u : Fin m → F) : mle c u = mle d u := by
+  rw [funext h]
 
 theorem mle_add (c d : (Fin m → Bool) → F) (u : Fin m → F) :
     mle (fun b => c b + d b) u = mle c u + mle d u := by

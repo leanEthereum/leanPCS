@@ -59,7 +59,7 @@ theorem multilinearEval_eq_mle {n : ℕ} (words : Vector K (2 ^ n)) (w : Fin n �
   rw [testBit_cubeIdx]
   cases b k
   · simp
-  · simp only [if_true]
+  · simp only [ite_true]
     rw [add_assoc, add_comm (w k) 1, ← add_assoc, CharTwo.add_self_eq_zero, zero_add]
 
 /-- **A claim on a point of `n` coordinates is F1's `mle`.** -/
