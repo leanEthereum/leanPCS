@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.W.Conds
+public import Membership.Zk.W.Extra
 
 /-!
 # Membership v5d's zero knowledge (WP-M3)
