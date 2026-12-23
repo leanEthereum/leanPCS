@@ -45,6 +45,9 @@ is the contract's): seven openings 0.866 s (4.84 GB) and 1.376 s in low memory (
 0.829 s (4.47 GB) and 1.156 s (1.53 GB): −4% and −16%. **End to end** on the Core Ultra: 2.06 → 1.98 s at full
 memory, 2.57 → 2.30 s in low memory (−10%).
 
+On the AMD Ryzen 7 PRO 8700GE (shared too; the one round whose passes agree): the pipeline 1.508 → 1.457 s (−3%);
+the aggregation in low memory 1.63 → 1.40 s (two rounds, −14%), at full memory too disturbed to compare.
+
 Estimates beyond that. With the guest of `x5h-guest` (−12% `MUL` rows an opening), six openings fall under the
 aggregation's `2^19` step and seven do not (`7 · 82K > 2^19`): if six then aggregate as five do today (`x5h-e2e`
 §2.1: −31%), the block fold's end to end is about 1.7 / 1.95 s. Phones aggregate in the low or medium memory mode
