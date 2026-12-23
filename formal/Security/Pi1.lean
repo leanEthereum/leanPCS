@@ -1,40 +1,163 @@
 module
 
 public import Security.Frame
-public import Spec.Pi1.Record
+public import Spec.Pi1.Oracle
+public import Spec.Pi1.Data.Shapes
 
 /-!
 # π1-rec4's security statements
 
-Knowledge soundness against `KvHolds` when the block proves π1's three claims; completeness.
+In the random-permutation model (`Probability.lean`), π1-rec4 on its own: its setup committed by leanPCS over the
+permutation, its verifier's Fiat–Shamir over the permutation, and its three claims proven by the block, each opening
+accepted by leanPCS's verifier (`acceptsWith`).
 
-Port in progress (WP0 froze the names): what is marked `STUB(WP-…)` is a placeholder, an `opaque`
-constant or a placeholder body, which the named work package replaces by the transcription of the Rust,
-keeping the name. The signatures are WP0's best reading of the Rust; the package that fills a stub may refine
-its signature, and says so.
+* **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), for a
+  straight-line extractor, at the reference shapes and every program; bound `ksBound Q`, about `Q · 2^-137`.
+* **Completeness** (`Completeness`) of the honest prover; bound `completenessBound Q`.
+
+π1 has no contract of its own: in the recursion π2's circuit runs its verifier with Keccak-f[1600] itself
+(`Security.Recursion`), and `acceptsWith` is used there with `fs` Keccak-f[1600].
 -/
 
 @[expose] public section
 
 namespace Security.Pi1
 
-open Spec
+open Spec LeanVM.Parameters LeanVM.Semantics
 
-/-- **An extractor**: the Keccak VM's witness from the shape, the public input and the record of the calls.
-STUB(WP-Sec) -/
+/-- **What π1 is deployed with**: its shape and the Keccak VM's program. -/
+structure Deployment where
+  shape : Spec.Pi1.Shape
+  program : Spec.KeccakVm.Program
+  deriving Inhabited
+
+/-- The program's IV. -/
+def Deployment.programIv (deployment : Deployment) : Bytes := Spec.Pi1.programIv deployment.program
+
+/-- **The reference shapes**: 128 signatures (the reference) and 8 (the benchmark's). -/
+def shapes : List Spec.Pi1.Shape := [Spec.Pi1.Data.reference, Spec.Pi1.Data.bench8]
+
+/-- **The setup**: π1's setup words committed by leanPCS over the random permutation, and the calls it made. -/
+def setup (deployment : Deployment) : Rpm.Comp (Option LeanPcs.Commitment × Rpm.Log) :=
+  Frame.honestCommitment (Spec.Pi1.setupShape deployment.shape)
+    (Spec.Pi1.setupWords deployment.program deployment.shape)
+
+/-- **A π1 proof as submitted**: the public input, the stream, and the openings given to the block. -/
+structure Attempt where
+  publicInput : Bytes
+  stream : Bytes
+  openings : List (Bytes × Bytes)
+  deriving Inhabited
+
+/-- **π1 accepted**, its Fiat–Shamir over `fs`: the verifier (`Spec.Pi1.verifyWith`) returns three claims, the
+openings are of exactly those claims, each well-formed, and leanPCS's verifier over the random permutation accepts
+every opening. -/
+def acceptsWith (fs : KeccakState → Rpm.Comp KeccakState) (deployment : Deployment) (setup : LeanPcs.Commitment)
+    (attempt : Attempt) : Rpm.Comp Bool := do
+  match ← Spec.Pi1.verifyWith fs deployment.shape deployment.programIv setup attempt.publicInput attempt.stream with
+  | none => pure false
+  | some claims =>
+    let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
+      LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+    return attempt.openings.map Prod.fst == claims && claims.all Spec.Frame.wellFormed && verdicts.all id
+
+/-! ## Knowledge soundness -/
+
+/-- **A straight-line extractor**: the Keccak VM's witness from the shape, the public input and the calls of the setup
+and the adversary with their answers, oldest first. -/
 abbrev Extractor : Type := Spec.Pi1.Shape → Bytes → Rpm.Log → Spec.KeccakVm.Witness
 
-/-- The knowledge-soundness bound at `Q` calls. STUB(WP-Sec) -/
-opaque ksBound (Q : Nat) : Rat
+/-- An adversary: given the setup commitment, a public input, a stream and openings, with coins, `π` and `π⁻¹`. -/
+abbrev Adversary : Type := LeanPcs.Commitment → Rpm.Comp Attempt
 
-/-- The completeness bound. STUB(WP-Sec) -/
-opaque completenessBound : Rat
+/-- What the experiment outputs: the attempt, the calls of the setup and the adversary, the verdict. -/
+structure Outcome where
+  attempt : Attempt
+  log : Rpm.Log
+  accepted : Bool
 
-/-- **Knowledge soundness**. STUB(WP-Sec) -/
-opaque KnowledgeSoundness (extractor : Extractor) : Prop
+/-- **The knowledge-soundness experiment**: the setup, the adversary given its commitment (its calls recorded), then
+π1 checked over the random permutation. A setup with no commitment makes the attempt rejected. -/
+def knowledgeSoundnessExperiment (deployment : Deployment) (adversary : Adversary) : Rpm.Comp Outcome := do
+  let (commitment, setupLog) ← setup deployment
+  match commitment with
+  | none => return ⟨default, setupLog, false⟩
+  | some commitment =>
+    let (attempt, log) ← Frame.recorded (adversary commitment)
+    let accepted ← acceptsWith Rpm.queryPermutation deployment commitment attempt
+    return ⟨attempt, setupLog ++ log, accepted⟩
 
-/-- **Completeness**. STUB(WP-Sec) -/
-opaque Completeness : Prop
+/-- **The adversary breaks knowledge soundness**: π1 is accepted, and the extracted witness is not a valid execution
+of the program on the public input (`KvHolds`). -/
+def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (outcome : Outcome) : Prop :=
+  outcome.accepted = true ∧
+    ¬ Spec.KeccakVm.KvHolds deployment.programIv outcome.attempt.publicInput
+      (extractor deployment.shape outcome.attempt.publicInput outcome.log)
+
+/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-137` a call (π1-rec4's weakest round after its
+lists, its narrow batch challenges: 137.63 bits at 8 signatures, 139.61 at 128, `params/`), charged on the adversary's
+calls and `2^33` more, the transcript's Keccak-256 collisions, and leanPCS's extraction of the three claims:
+`(Q + 2^33) / 2^137 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`. -/
+def ksBound (Q : Nat) : Rat :=
+  ((Q : Rat) + 2 ^ 33) / 2 ^ 137 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 255 + 3 * LeanPcs.extractionBound (Q + 2 ^ 33)
+
+/-- **Knowledge soundness of π1-rec4** for the extractor `extractor`, at each reference shape and every program: an
+adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setup commitment, makes π1 accepted while the extracted
+witness does not satisfy `KvHolds` with probability at most `ksBound Q`. -/
+def KnowledgeSoundness (extractor : Extractor) : Prop :=
+  ∀ deployment : Deployment, deployment.shape ∈ shapes →
+  ∀ (adversary : Adversary) (Q : Nat), (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
+    Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment deployment adversary))
+        (BreaksKnowledgeSoundness extractor deployment) ≤ ksBound Q
+
+/-! ## Completeness -/
+
+/-- **A completeness choice**: a public input and a witness. -/
+structure CompletenessChoice where
+  publicInput : Bytes
+  witness : Spec.KeccakVm.Witness
+  deriving Inhabited
+
+/-- **In scope**: the witness is a valid execution of the program on the public input, and it fits the shape. -/
+def CompletenessChoice.Valid (deployment : Deployment) (choice : CompletenessChoice) : Prop :=
+  Spec.KeccakVm.KvHolds deployment.programIv choice.publicInput choice.witness ∧
+    Spec.Pi1.Fits deployment.shape deployment.program choice.witness = true
+
+/-- A completeness adversary: given the setup commitment, a choice, with coins, `π` and `π⁻¹`. -/
+abbrev CompletenessAdversary : Type := LeanPcs.Commitment → Rpm.Comp CompletenessChoice
+
+/-- **The completeness experiment**: the setup, the adversary's choice, the honest prover over the random
+permutation, then π1 checked; rejected if no proof is made or the setup has no commitment. -/
+def completenessExperiment (deployment : Deployment) (adversary : CompletenessAdversary) :
+    Rpm.Comp (CompletenessChoice × Bool) := do
+  let (commitment, _) ← setup deployment
+  match commitment with
+  | none => return (← adversary default, false)
+  | some commitment =>
+    let choice ← adversary commitment
+    match ← Spec.Pi1.proveWith Rpm.queryPermutation Rpm.queryPermutation deployment.shape deployment.program
+        choice.publicInput choice.witness with
+    | none => return (choice, false)
+    | some proof =>
+      return (choice, ← acceptsWith Rpm.queryPermutation deployment commitment
+        ⟨choice.publicInput, proof.stream, proof.openings⟩)
+
+/-- **The completeness bound** at `Q` calls of the adversary: `2^-169` for the honest run's degenerate events (a
+program IV of 32 to `2^16` bytes), once and again for each call the adversary may grind its choice with, and
+leanPCS's completeness for the three openings, the prover's `2^33` calls added to the adversary's:
+`(Q + 1) / 2^169 + 3 · LeanPcs.completenessBound (Q + 2^33)`. -/
+def completenessBound (Q : Nat) : Rat :=
+  ((Q : Rat) + 1) / 2 ^ 169 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33)
+
+/-- **Completeness of π1-rec4**, at each reference shape and every program: an adversary of at most `Q` calls of `π`,
+`π⁻¹` chooses a public input and a witness; the choice is in scope and yet the honest proof is rejected, or none is
+made, with probability at most `completenessBound Q`. -/
+def Completeness : Prop :=
+  ∀ deployment : Deployment, deployment.shape ∈ shapes →
+  ∀ (adversary : CompletenessAdversary) (Q : Nat),
+    (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
+    Rpm.Pr (Rpm.run (completenessExperiment deployment adversary))
+        (fun outcome ↦ outcome.1.Valid deployment ∧ outcome.2 = false) ≤ completenessBound Q
 
 end Security.Pi1
 
