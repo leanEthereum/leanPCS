@@ -15,7 +15,7 @@ provers are taken at any index (`maskedG`, `maskedProverWith_eq_G`) and coupled 
 the index's commitment, the padding (the same draw), `W`'s mask table (the deployed prover's draw is the masked prover's
 first, `wTable_layout`), `W`'s commitment (`maskedCommitH_first` off a reported out-of-domain point), `α`, `T`'s data,
 `T`'s mask table (`tTable_eq`, through `tDataOf ∘ tWordsOf`), `T`'s commitment, the claims (their points are the
-layouts', `claims_points`), and the openings (the stopped opening is the honest one off a reported opening,
+layouts', `claimsAt_layoutPoints`), and the openings (the stopped opening is the honest one off a reported opening,
 `zkProveStopH_some`, and none where it is none, `zkProveStopH_none`).
 -/
 
@@ -269,12 +269,12 @@ theorem wTable_layout (c : Array K) (hs : c.size = 2 ^ wDataVars) (a : Vector K 
   have e := @toWords_wTable wZkLayout Membership.Zk.W.w_isWLayout (toWords wDataVars c) a
   rwa [toWords_toArray_of_size hs] at e
 
-theorem getD_ofFn {α : Type} {n : Nat} (f : Fin n → α) {i : Nat} (d : α) (h : i < n) :
+theorem ofFn_getD_lt {α : Type} {n : Nat} (f : Fin n → α) {i : Nat} (d : α) (h : i < n) :
     (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
   simp [Array.getD_eq_getD_getElem?, h]
 
 /-- `T`'s data read back from its words (`tDataOf ∘ tWordsOf`) has the words `tTable` reads. -/
-theorem tDataOf_word (d : TData) (f g x : Nat) (hx : x < 2 ^ kernelBits tKernel) :
+theorem tDataOf_word_lt (d : TData) (f g x : Nat) (hx : x < 2 ^ kernelBits tKernel) :
     (tDataOf (tWordsOf (some d)).toArray).word tKernel f g x = d.word tKernel f g x := by
   have hk : kernelBits tKernel = 20 := rfl
   have hsl : slotLimb f < 3 := by unfold slotLimb; split_ifs <;> omega
@@ -283,10 +283,10 @@ theorem tDataOf_word (d : TData) (f g x : Nat) (hx : x < 2 ^ kernelBits tKernel)
   split_ifs with hg hb
   · have hg8 : g / 8 < 3 := by omega
     have hi : (g % 8) * 2 ^ kernelBits tKernel + x < 2 ^ (kernelBits tKernel + 3) := by rw [hk]; omega
-    simp only [tDataOf, getD_ofFn _ _ hg8, getD_ofFn _ _ hsl, getD_ofFn _ _ hi, tWordsOf, Vector.toArray_ofFn]
+    simp only [tDataOf, ofFn_getD_lt _ _ hg8, ofFn_getD_lt _ _ hsl, ofFn_getD_lt _ _ hi, tWordsOf, Vector.toArray_ofFn]
     have hk' : (3 * (g / 8) + slotLimb f) * 2 ^ (kernelBits tKernel + 3) + ((g % 8) * 2 ^ kernelBits tKernel + x) <
         tDataLen := by rw [tDataLen, hk]; omega
-    rw [getD_ofFn _ _ hk']
+    rw [ofFn_getD_lt _ _ hk']
     have hc : (3 * (g / 8) + slotLimb f) * 2 ^ (20 + 3) + ((g % 8) * 2 ^ 20 + x) < 9 * 2 ^ (20 + 3) := by omega
     simp only [Option.getD_some, hk, hc, ↓reduceIte]
     have e1 : ((3 * (g / 8) + slotLimb f) * 2 ^ (20 + 3) + ((g % 8) * 2 ^ 20 + x)) / 2 ^ (20 + 3) / 3 = g / 8 := by
@@ -298,14 +298,14 @@ theorem tDataOf_word (d : TData) (f g x : Nat) (hx : x < 2 ^ kernelBits tKernel)
     rw [e1, e2, e3]
   · have hb' : 9 * 2 ^ (kernelBits tKernel + 3) + slotLimb f < tDataLen := by rw [tDataLen]; omega
     have hc : ¬ 9 * 2 ^ (kernelBits tKernel + 3) + slotLimb f < 9 * 2 ^ (kernelBits tKernel + 3) := by omega
-    simp only [tDataOf, getD_ofFn _ _ hsl, tWordsOf, Vector.toArray_ofFn, getD_ofFn _ _ hb', Option.getD_some, hc,
+    simp only [tDataOf, ofFn_getD_lt _ _ hsl, tWordsOf, Vector.toArray_ofFn, ofFn_getD_lt _ _ hb', Option.getD_some, hc,
       ↓reduceIte, Nat.add_sub_cancel_left]
   · rfl
 
 /-- `T`'s data read back from its words, as `tTable` reads it. -/
 theorem tTable_tDataOf (d : TData) (masks : Nat → Nat → Array K) :
     tTable tKernel (tDataOf (tWordsOf (some d)).toArray) masks = tTable tKernel d masks := by
-  simp only [tTable, tDataOf_word d _ _ _ (Nat.mod_lt _ (Nat.two_pow_pos _))]
+  simp only [tTable, tDataOf_word_lt d _ _ _ (Nat.mod_lt _ (Nat.two_pow_pos _))]
 
 /-- **`T`'s table**: the deployed prover's is the layout's. -/
 theorem tTable_eq (d : TData) (a : Vector K (2 ^ (tDataVars + 2))) :
@@ -323,7 +323,7 @@ theorem tPoint_eq' {P : List E} (hP : P.length = 23) (z1 z2 : E) :
   simpa only [List.append_assoc] using this
 
 /-- **The claims' points** are the layouts' points of their data points. -/
-theorem claims_points {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
+theorem claimsAt_layoutPoints {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
     (h : claimsAt logRows words α s t r x c sum nU nV = some cl) :
     @ZkLayout.point wZkLayout wDataVars (wPointOf cl.witness.point) = toPoint (wDataVars + 2) cl.witness.point ∧
       @ZkLayout.point tZkLayout tDataVars (tPointOf cl.copy.point) = toPoint (wDataVars + 4) cl.copy.point := by
@@ -393,9 +393,9 @@ theorem run_some {α : Type} (a : α) : Id.run (some a : Id (Option α)) = some 
 
 /-! ## The coupling -/
 
+set_option maxHeartbeats 1000000 in
 /-- **The coupling at any index** of `2^22` rows: the reporting deployed prover on uniform tables (`unifWTbl`,
 `unifTTbl`) and `maskedG`. -/
-set_option maxHeartbeats 1000000 in
 theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
     (index : Index) (hlog : index.circuit.logRows = logRows) (st : Statement) (cells : Array K) :
     RelTriple
@@ -474,7 +474,7 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
             have hV' := hV
             rw [hlog] at hV'
             obtain ⟨_, _, _, _, _, _, _, _, _, hcl⟩ := verifyWith_claimsAt hV'
-            obtain ⟨hwp, htp⟩ := claims_points hcl
+            obtain ⟨hwp, htp⟩ := claimsAt_layoutPoints hcl
             dsimp only [indexOpenG]
             rcases hwo : (proveH (M := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) grindTries).run with
               _ | wO
