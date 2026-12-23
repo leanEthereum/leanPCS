@@ -2,6 +2,7 @@ module
 
 public import Base
 public import Security.Frame
+public import PcsUse.Basic
 
 /-!
 # PcsUse
