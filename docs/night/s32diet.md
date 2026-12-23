@@ -228,3 +228,18 @@ The fold costs 4–16% over 2.b on the 8 GB phones (one run on the Pixel 3a: +27
   instead is 200 B. Two π1 claims would need one commitment for π1's two stages, which its challenges forbid.
 - **The phones' aggregation by fewer threads** (low memory, 4 GB phones, `b.pcs`, 8 / 6 / 4 / 2 threads): A14 17.7 /
   19.2 / 20.9 / 23.5 s, A15 17.4 / 18.0 / 20.1 / 23.4 s; 8 stays.
+
+## 11. x86 on an idle host (2026-12-23)
+
+AMD Ryzen 7 PRO 8700GE (load 0.06), 8 threads `taskset -c 0-7`, the 8-signature trace; three runs a fold
+interleaved, 5 warm passes each (`tests/pipeline.rs`, `Memory::Low`); the aggregation (`mobile/aggregate`) two runs a
+mode, median of 5. π2's prints and the aggregate proofs as on the phones.
+
+| | S32 (2.b) | S32 + sumcheck fold |
+|---|---:|---:|
+| prover (π1 + π2), median of the runs | 1.468 s | 1.491 s (+0.023, +1.6%) |
+| peak RSS (warm passes) | 1.86 GB | 1.87 GB |
+| aggregation, default / low memory | 0.881 / 1.35 s (6 openings) | 0.947 / 1.51 s (7) |
+| **end to end**, default / low memory | 2.35 / 2.82 s | **2.44 / 3.00 s** (+3.8% / +6.4%) |
+
+§5's estimate (+0.04 s for the prover) was high: `W`'s second opening costs about 0.02 s here.
