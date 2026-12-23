@@ -426,6 +426,26 @@ theorem indPoly_eval_t {t : E} (ht : zU r s (t + omega (pairBase r fr k)) ≠ 0)
   rw [indPoly_eval, sq_iterate_split h hp t, zHat]
   field_simp
 
+/-- **The indicator times the pair's denominator is `w_m`**, at every `t`: `I_p(t) Ẑ_s(t + ω_base) = S^m(t)`. -/
+theorem indPoly_eval_mul (t : E) :
+    (indPoly m r s fr k).eval t * zHat r s (t + omega (pairBase r fr k)) = sq^[m] t := by
+  have hs := hp.s_le
+  have hn := zNorm_ne_zero h s (show r + s ≤ extBasis by have := hp.small; omega)
+  rw [indPoly_eval, sq_iterate_split h hp t, zHat]
+  field_simp
+
+/-- **The indicator on `V_m`**: one on the pair's positions `(firstRow + y) 2^r + k`, `y < 2^s`, zero elsewhere. -/
+theorem indPoly_eval_omega {i : Nat} (hi : i < 2 ^ m) :
+    (indPoly m r s fr k).eval (omega i) = if ∃ y < 2 ^ s, i = (fr + y) * 2 ^ r + k then 1 else 0 := by
+  by_cases hm : ∃ y < 2 ^ s, i = (fr + y) * 2 ^ r + k
+  · rw [ite_eq_left hm]
+    obtain ⟨y, hy, rfl⟩ := hm
+    exact indPoly_eval_mem h hp (Finset.mem_image.mpr ⟨y, Finset.mem_range.mpr hy, rfl⟩)
+  · rw [ite_eq_right hm]
+    refine indPoly_eval_not_mem hi fun hmem ↦ hm ?_
+    obtain ⟨y, hy, he⟩ := Finset.mem_image.mp hmem
+    exact ⟨y, Finset.mem_range.mp hy, he.symm⟩
+
 /-- **`t` is on the pair's coset** exactly when `Z_(U_s)(t + ω_base) = 0`. -/
 theorem zU_eq_zero_iff (t : E) :
     zU r s (t + omega (pairBase r fr k)) = 0 ↔ ∃ y < 2 ^ s, t = omega (pairPos r fr k y) := by
@@ -450,6 +470,14 @@ end Values
 /-- info: 'Pi2.Piop.indPoly_eval_t' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi2.Piop.indPoly_eval_t
+
+/-- info: 'Pi2.Piop.indPoly_eval_mul' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.indPoly_eval_mul
+
+/-- info: 'Pi2.Piop.indPoly_eval_omega' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.indPoly_eval_omega
 
 /-- info: 'Pi2.Piop.natDegree_indPoly_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

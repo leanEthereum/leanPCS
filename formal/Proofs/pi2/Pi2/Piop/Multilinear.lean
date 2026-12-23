@@ -154,7 +154,10 @@ theorem witnessByValues_point (a : Array E) (rho : E) (w : Array E) (r mm : ℕ)
   unfold witnessByValues padded
   dsimp only
   rw [rhoSquares_eq, List.append_assoc, List.take_append_of_le_length (by simp)]
-  done
+  simp only [Array.take_eq_extract, List.extract_toArray, List.extract_eq_take_drop, tsub_zero, List.drop_zero,
+    List.take_take, min_self]
+  rw [List.range_succ, List.map_append, List.map_singleton, List.take_append_of_le_length (by simp),
+    List.take_of_length_le (by simp)]
 
 end Pi2.Piop
 
