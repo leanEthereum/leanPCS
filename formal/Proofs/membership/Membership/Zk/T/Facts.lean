@@ -244,6 +244,93 @@ theorem t_moveBlock (p : Vector E (20 + 6)) (z : List E) (coins : Masked.Level0C
       rw [List.getElem_ofFn, List.getD_eq_getElem _ _ h2]
   · exact hτ.trans hb
 
+/-- The lane `1` (the partner lane of group `0`). -/
+def lane1 : Fin 6 → Bool := Fin.cons true fun _ ↦ false
+
+/-- The lane `0` (the data lane of group `0`). -/
+def lane0 : Fin 6 → Bool := Fin.cons false fun _ ↦ false
+
+/-- Free words on the slot `(0, 0)` of the partner lane of group `0`, on its first `2^12` cells. -/
+def freeOne (H : (Fin runBits → Bool) → K) : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool → Bool → K :=
+  fun v x'' f₀ f₁ ↦ if v = (fun _ ↦ false) ∧ f₀ = false ∧ f₁ = false then
+    lowExt runBits (by simp [runBits, lowBits]) H x'' else 0
+
+theorem freeOne_supp (H : (Fin runBits → Bool) → K) (v : Fin 5 → Bool) (x'' : Fin 20 → Bool)
+    (f₀ f₁ : Bool) (h : freeOne H v x'' f₀ f₁ ≠ 0) :
+    inD v = true ∨ (inS v = true ∧ bitsToNat x'' < 2 ^ hRunBits) := by
+  refine .inl ?_
+  by_contra hD
+  apply h
+  have hv : v ≠ fun _ ↦ false := by
+    rintro rfl
+    exact hD (by simp [inD, gD, bitsToNat])
+  simp [freeOne, hv]
+
+/-- The table of no data and the free words `freeOne H` at a point, by lanes. -/
+theorem eval_freeOne (H : (Fin runBits → Bool) → K) (masks : Vector K (2 ^ (20 + 1 + 5 + 2)))
+    (hcells : ∀ (data : Vector K tDataLen) x h u, cell (tTab (n := 20 + 1 + 5) data masks) x h u =
+      tCells (tD (tDataOf data.toArray)) (freeOne H) (fun _ _ ↦ 0) x h u)
+    (w : Fin (20 + 1 + 7) → E) :
+    tableEval (tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) masks) w =
+      cubeEq (fun b ↦ w (laneC b)) lane1 * (eqb (w hC) false * (eqb (w ⟨20, by omega⟩) false *
+        mleK (lowExt runBits (by simp [runBits, lowBits]) H) (wPos w))) := by
+  rw [tableEval_tCells _ _ _ _ fun x h u ↦ by rw [hcells, tD_zero]]
+  rw [Finset.sum_eq_single lane1 (fun u _ hu ↦ ?_) (by simp)]
+  · simp [dsAt, dsPart, lane1, freeOne, mleK_zero]
+  · cases hu0 : u 0
+    · simp [dsAt, dsPart, hu0, mleK_zero]
+    · have : Fin.tail u ≠ fun _ ↦ false := by
+        intro h; apply hu; rw [← Fin.cons_self_tail u, hu0, h]; rfl
+      simp [dsAt, dsPart, hu0, freeOne, this, mleK_zero]
+
+/-- A point with no coordinate in `K` reads the partner lane of group `0` with a nonzero weight. -/
+theorem weight_lane1 (w : Fin (20 + 1 + 7) → E) (hw : ∀ k, w k ∉ Set.range (algebraMap K E)) :
+    cubeEq (fun b ↦ w (laneC b)) lane1 * (eqb (w hC) false * eqb (w ⟨20, by omega⟩) false) ≠ 0 := by
+  have hne1 : ∀ k, 1 - w k ≠ 0 := fun k h ↦ hw k ⟨1, by rw [map_one]; exact (sub_eq_zero.mp h)⟩
+  have hne0 : ∀ k, w k ≠ 0 := fun k h ↦ hw k ⟨0, by rw [map_zero]; exact h.symm⟩
+  refine mul_ne_zero ?_ (mul_ne_zero (hne1 _) (hne1 _))
+  rw [lane1, cubeEq_cons]
+  refine mul_ne_zero (by simpa using hne0 (laneC 0)) ?_
+  exact Finset.prod_ne_zero_iff.2 fun b _ ↦ by simpa [αB] using hne1 (laneC b.succ)
+
+/-- **Masks alone set `T`'s out-of-domain value**, on the free words of the partner lane of group
+`0`. -/
+theorem t_existsOodMask (z : List E) (hlen : z.length = 20 + 6 + 2)
+    (hall : (z.all fun x ↦ !inK x) = true) (data : Vector K tDataLen) :
+    ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
+      Masked.evalWords (tTab (n := 20 + 6) data masks) z = 0 := by
+  set zf : Fin (20 + 1 + 7) → E := fun k ↦ z.getD k 0
+  have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := fun k ↦ by
+    refine notMem_range_of_inK_eq_false ?_
+    have := List.all_eq_true.mp hall (zf k) (by
+      show z.getD k 0 ∈ z
+      rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _)
+    simpa using this
+  set v := LeanPcs.Zk.evalWords (tTab (n := 20 + 6) data (Vector.replicate _ 0)) z
+  have hc := weight_lane1 zf hout
+  obtain ⟨H, hH⟩ := lowExt_surjective (r := runBits) (e := 20) (by simp [runBits, lowBits])
+    (wPos zf) (b₁ := 0) (b₂ := 1) (by decide) (hout _) (hout _)
+    (fun _ _ ↦ ne_one_of_notMem (hout _))
+    (v / (cubeEq (fun b ↦ zf (laneC b)) lane1 * (eqb (zf hC) false * eqb (zf ⟨20, by omega⟩) false)))
+  obtain ⟨masks, hcells⟩ := exists_masks_cells (freeOne H) (fun _ _ ↦ 0) (freeOne_supp H)
+    (fun _ _ h ↦ absurd rfl h)
+  refine ⟨masks, ?_⟩
+  have hsplit : tTab (n := 20 + 6) data masks = LeanPcs.Zk.addWords
+      (tTab (n := 20 + 6) data (Vector.replicate _ 0))
+      (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) := by
+    rw [← tTab_add, LeanPcs.Zk.addWords_zero, LeanPcs.Zk.zero_addWords]
+  show LeanPcs.Zk.evalWords (tTab (n := 20 + 6) data masks) z = 0
+  rw [hsplit, LeanPcs.Zk.evalWords_add]
+  have h2 : LeanPcs.Zk.evalWords (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) z = v := by
+    show multilinearEval _ _ = _
+    rw [← LeanPcs.Zk.ofFn_getD z hlen, multilinearEval_toList, eval_freeOne H masks hcells, hH]
+    have key : ∀ a b c v : E, a * (b * c) ≠ 0 → a * (b * (c * (v / (a * (b * c))))) = v := by
+      intro a b c v h
+      rw [show a * (b * (c * (v / (a * (b * c))))) = (a * (b * c)) * (v / (a * (b * c))) by ring,
+        mul_div_cancel₀ _ h]
+    exact key _ _ _ _ hc
+  rw [h2, CharTwo.add_self_eq_zero]
+
 end Facts
 
 end Membership.Zk.T
