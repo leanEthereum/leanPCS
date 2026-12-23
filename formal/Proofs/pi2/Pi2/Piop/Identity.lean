@@ -78,7 +78,7 @@ def groupDens (c : Circuit) (t : E) (g : Group) : List E := g.pairs.map (pairDen
 def groupValue (gammas : Nat → E) (cells : Array E) (g : Group) : E :=
   g.formula.eval (fun x ↦ at! cells (x ^^^ g.role)) gammas + at! cells 0
 
-theorem foldl_zip_map {α : Type} (F : α → Group × (E × E) → α) (gf : Group → E × E) :
+theorem foldl_zip_map {α β : Type} (F : α → Group × β → α) (gf : Group → β) :
     ∀ (l : List Group) (a : α), (l.zip (l.map gf)).foldl F a = l.foldl (fun acc g ↦ F acc (g, gf g)) a
   | [], _ => rfl
   | g :: l, a => by simp only [List.map_cons, List.zip_cons_cons, List.foldl_cons]; exact foldl_zip_map F gf l _
