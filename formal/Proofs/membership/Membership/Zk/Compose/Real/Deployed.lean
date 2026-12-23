@@ -13,7 +13,9 @@ those runs (`true`):
 * `W`'s or `T`'s commitment has an out-of-domain point with a coordinate in `K` (the masked prover refuses that
   attempt and draws new masks);
 * `W`'s or `T`'s opening is made and its point does not hide the data (`wHides`), or the verifier's run on it gives no
-  fold values or a fold challenge of level `0` in `K` (the stopped opening gives none there).
+  fold values or a fold challenge of level `0` in `K` (the stopped opening gives none there);
+* `T`'s data is degenerate (`tableData` none: the masked prover commits `T` all the same), or a commitment is not
+  made.
 
 With `deployedGameF` the deployed game reporting them:
 
@@ -58,14 +60,15 @@ def openBad {shape : Shape} {k : Nat} (committed : Prover.Committed shape) (poin
     | none => true
     | some folds => !((folds.take Whir.initialFold).all fun x ↦ !inK x)
 
-/-- **The deployed prover reporting its degenerate runs** (`proveCellsH`, and `true` where `oodBad` or `openBad`
-holds of `W`'s or `T`'s commitment or opening). -/
-def proveCellsHF (index : Index) (statement : Statement) (cells : Array K) : m (Option Proof × Bool) := do
-  let mv := index.vars
+/-- **The deployed prover reporting its degenerate runs**, its sizes from `mv` (`proveCellsH` at `mv = index.vars`):
+`true` where `oodBad` or `openBad` holds of `W`'s or `T`'s commitment or opening, or where `T`'s data is degenerate
+(`tableData` none) or a commitment is not made. Each report is kept to the end (`fun r ↦ (r.1, b || r.2)`). -/
+def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : Array K) :
+    m (Option Proof × Bool) := do
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
   let some indexCommitted ← LeanPcs.Prover.commitH H π ⟨index.vars, Spec.Frame.logInvRate⟩
-      (toWords index.vars index.table) | return (none, false)
+      (toWords index.vars index.table) | return (none, true)
   let indexCom := indexCommitted.commitment
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
@@ -79,8 +82,9 @@ def proveCellsHF (index : Index) (statement : Statement) (cells : Array K) : m (
     maskHigh := maskHigh.set! lane (← draw stream count).toArray
   let wWords := wTable (mv + 2) (uC ++ vC) (maskLow.getD · #[]) (maskHigh.getD · #[])
   let some wCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
-    | return (none, false)
+    | return (none, true)
   let wBad ← oodBad π wCommitted
+  (fun r ↦ (r.1, wBad || r.2)) <$> do
   let wRoot := LeanPcs.digestBytes wCommitted.commitment.root
   let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
@@ -88,33 +92,39 @@ def proveCellsHF (index : Index) (statement : Statement) (cells : Array K) : m (
   let hC := hCoefficients index u v alpha
   let (qC, ddC) := quotientCoefficients index statement.words uC vC hC alpha
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
-    | return (none, wBad)
+    | return (none, true)
   let chunks := 2 ^ kernelBits mv / maskChunk mv
   let mut tMasks : Array (Array K) := Array.replicate (64 * chunks) #[]
   for (lane, c, stream, count) in tDraws mv do
     tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
   let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
   let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
-    | return (none, wBad)
+    | return (none, true)
   let tBad ← oodBad π tCommitted
+  (fun r ↦ (r.1, tBad || r.2)) <$> do
   let tRoot := LeanPcs.digestBytes tCommitted.commitment.root
   let tOod := tCommitted.commitment.oodValue
   let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
   let revealed := revealedAt index uC vC s
   let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
     tOod] ++ revealed
-  let some (commitments, claims) ← verifyWith π indexCom statement stream logRows | return (none, wBad || tBad)
+  let some (commitments, claims) ← verifyWith π indexCom statement stream logRows | return (none, false)
   let some wOpening ← LeanPcs.Prover.proveH H π wCommitted (toPoint _ claims.witness.point) grindTries
-    | return (none, wBad || tBad)
+    | return (none, false)
   let wOpenBad ← openBad H π wCommitted (toPoint _ claims.witness.point) (wPointOf claims.witness.point) wOpening
+  (fun r ↦ (r.1, wOpenBad || r.2)) <$> do
   let some iOpening ← LeanPcs.Prover.proveH H π indexCommitted (toPoint _ claims.wiring.point) grindTries
-    | return (none, wBad || tBad || wOpenBad)
+    | return (none, false)
   let some tOpening ← LeanPcs.Prover.proveH H π tCommitted (toPoint _ claims.copy.point) grindTries
-    | return (none, wBad || tBad || wOpenBad)
+    | return (none, false)
   let tOpenBad ← openBad H π tCommitted (toPoint _ claims.copy.point) (tPointOf claims.copy.point) tOpening
   let pcsClaims := claims.pcsClaims indexCom commitments
   return (some ⟨wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes,
-    pcsClaims.zip [wOpening, iOpening, tOpening]⟩, wBad || tBad || wOpenBad || tOpenBad)
+    pcsClaims.zip [wOpening, iOpening, tOpening]⟩, tOpenBad)
+
+/-- **The deployed prover reporting its degenerate runs** (`proveCellsHFAt` at `index.vars`). -/
+def proveCellsHF (index : Index) (statement : Statement) (cells : Array K) : m (Option Proof × Bool) :=
+  proveCellsHFAt H π draw index.vars index statement cells
 
 end With
 

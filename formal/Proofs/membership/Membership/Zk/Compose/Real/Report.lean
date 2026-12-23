@@ -56,7 +56,7 @@ theorem fst_proveCellsHF_pure (draw : UInt64 → Nat → m (List K)) (index : In
     (cells : Array K) :
     Prod.fst <$> proveCellsHF (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) draw index statement cells =
       proveCellsH (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) draw index statement cells := by
-  unfold proveCellsHF proveCellsH
+  unfold proveCellsHF proveCellsHFAt proveCellsH
   simp only [oodBad_pure, openBad_pure, map_bind, pure_bind]
   repeat' (first
     | (refine bind_congr fun _ ↦ ?_)
@@ -85,17 +85,18 @@ theorem proveCellsHF_natural (draw : UInt64 → Nat → m' (List K)) (index : In
     (cells : Array K) :
     φ (proveCellsHF H π draw index statement cells) =
       proveCellsHF (fun x ↦ φ (H x)) (fun y ↦ φ (π y)) (fun s c ↦ φ (draw s c)) index statement cells := by
-  unfold proveCellsHF
+  unfold proveCellsHF proveCellsHFAt
   repeat' (first
     | exact hpure _
     | (refine bind_congr fun _ ↦ ?_)
+    | (refine congrArg (Functor.map _) ?_)
     | split
     | (simp only [hbind, hpure, Membership.Completeness.forIn_natural φ hpure hbind,
         LeanPcs.Prover.commitH_natural φ hpure hbind, Membership.Completeness.initWith_natural φ hpure hbind,
         Membership.Completeness.sampleWith_natural φ hpure hbind,
         Membership.Completeness.verifyWith_natural φ hpure hbind,
         LeanPcs.Prover.proveH_natural φ hpure hbind, oodBad_natural φ hpure hbind,
-        openBad_natural φ hpure hbind]))
+        openBad_natural φ hpure hbind, Membership.Completeness.map_natural' φ hpure hbind]))
 
 end Natural
 
