@@ -43,18 +43,22 @@ def wData (W : Vector K (2 ^ 26)) (b : Fin 24 → Bool) : K :=
   W.get ⟨cubeIdx (Fin.insertNth (19 : Fin 26) true (Fin.insertNth (19 : Fin 25) false b : Fin 25 → Bool) :
     Fin 26 → Bool), cubeIdx_lt _⟩
 
-/-- **`W`'s data word `j` is word `dataIndex 26 j`** (`mask.rs`'s `data_index`). -/
-theorem wData_eq (W : Vector K (2 ^ 26)) (b : Fin 24 → Bool) :
-    (wData W b : K) = W.get ⟨dataIndex 26 (cubeIdx b), by
-      have := cubeIdx_lt b; unfold dataIndex inLane laneFold; norm_num; omega⟩ := by
-  unfold wData
-  congr 2
+/-- `W`'s data word `j` sits at `dataIndex 26 j` (`mask.rs`'s `data_index`). -/
+theorem wIndex_eq (b : Fin 24 → Bool) :
+    cubeIdx (Fin.insertNth (19 : Fin 26) true (Fin.insertNth (19 : Fin 25) false b : Fin 25 → Bool) :
+      Fin 26 → Bool) = dataIndex 26 (cubeIdx b) := by
   rw [cubeIdx_insertNth, cubeIdx_insertNth]
-  have := cubeIdx_lt b
+  simp only [show ((19 : Fin 26) : ℕ) = 19 from rfl, show ((19 : Fin 25) : ℕ) = 19 from rfl]
   unfold dataIndex inLane laneFold
-  simp only [Fin.val_ofNat, if_true]
+  generalize cubeIdx b = J
   norm_num
   omega
+
+/-- **`W`'s data word `j` is word `dataIndex 26 j`**. -/
+theorem wData_eq (W : Vector K (2 ^ 26)) (b : Fin 24 → Bool) :
+    wData W b = W.get ⟨dataIndex 26 (cubeIdx b), wIndex_eq b ▸ cubeIdx_lt _⟩ := by
+  unfold wData
+  exact congrArg W.get (Fin.ext (wIndex_eq b))
 
 /-- `ũ`'s coefficients: the data's first `2^23` words. -/
 def uTab (W : Vector K (2 ^ 26)) (b : Fin 23 → Bool) : K := wData W (Fin.snoc b false)
@@ -78,6 +82,21 @@ def tWord (T : Vector K (2 ^ 28)) (f0 f1 g3 g4 : Bool) (b : Fin 23 → Bool) : K
   T.get ⟨cubeIdx (Fin.snoc (Fin.snoc (Fin.insertNth (20 : Fin 26) f0 (Fin.insertNth (20 : Fin 25) f1
     (Fin.insertNth (20 : Fin 24) false b : Fin 24 → Bool) : Fin 25 → Bool) : Fin 26 → Bool) g3 : Fin 27 → Bool) g4 :
       Fin 28 → Bool), cubeIdx_lt _⟩
+
+/-- `T`'s word at `(f₀, f₁, g₃, g₄, b)` sits at `kernelIndex 24 f 0 g x` (`layout.rs`'s `kernel_index`): slot
+`f = f₀ + 2 f₁`, `a = 0`, group `g = ⌊b / 2^20⌋ + 8 (g₃ + 2 g₄)`, in-lane position `x = b mod 2^20`. -/
+theorem tIndex_eq (f0 f1 g3 g4 : Bool) (b : Fin 23 → Bool) :
+    cubeIdx (Fin.snoc (Fin.snoc (Fin.insertNth (20 : Fin 26) f0 (Fin.insertNth (20 : Fin 25) f1
+      (Fin.insertNth (20 : Fin 24) false b : Fin 24 → Bool) : Fin 25 → Bool) : Fin 26 → Bool) g3 : Fin 27 → Bool) g4 :
+        Fin 28 → Bool) =
+      kernelIndex 24 ((if f0 then 1 else 0) + 2 * (if f1 then 1 else 0)) 0
+        (cubeIdx b / 2 ^ 20 + 8 * ((if g3 then 1 else 0) + 2 * (if g4 then 1 else 0))) (cubeIdx b % 2 ^ 20) := by
+  rw [cubeIdx_snoc, cubeIdx_snoc, cubeIdx_insertNth, cubeIdx_insertNth, cubeIdx_insertNth]
+  simp only [show ((20 : Fin 26) : ℕ) = 20 from rfl, show ((20 : Fin 25) : ℕ) = 20 from rfl,
+    show ((20 : Fin 24) : ℕ) = 20 from rfl]
+  unfold kernelIndex kernelBits
+  generalize cubeIdx b = J
+  cases f0 <;> cases f1 <;> cases g3 <;> cases g4 <;> norm_num <;> omega
 
 /-- **A column of `T`** over `E`: its `a = 0` slots on `1, Y², Y, Y³` (the limbs `0, 2, 1` on `1, Y², Y`, the mask
 slot on `Y³`). -/
@@ -120,15 +139,17 @@ theorem sigmaValues_fst_size (σ : Array ℕ) : (sigmaValues 22 σ).1.size = 2 ^
 theorem sigmaValues_snd_size (σ : Array ℕ) : (sigmaValues 22 σ).2.size = 2 ^ 23 := by
   simp [sigmaValues]
 
-theorem sigmaValues_fst_getD (σ : Array ℕ) {p : ℕ} (hp : p < 2 ^ 23) :
-    (sigmaValues 22 σ).1.getD p 0 = cellLabel (σ.getD (cellAt p 0) 0) (2 ^ 24) := by
-  have hp' : p < 2 ^ (22 + 2) / 2 := by norm_num; omega
-  simp only [sigmaValues, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hp', dite_true, Option.getD_some]
+theorem ofFn_getD {α : Type} {n : ℕ} (f : Fin n → α) {p : ℕ} (hp : p < n) (d : α) :
+    (Array.ofFn f).getD p d = f ⟨p, hp⟩ := by
+  simp [Array.getD_eq_getD_getElem?, hp]
 
-theorem sigmaValues_snd_getD (σ : Array ℕ) {p : ℕ} (hp : p < 2 ^ 23) :
-    (sigmaValues 22 σ).2.getD p 0 = cellLabel (σ.getD (cellAt (p ^^^ 1) 1) 0) (2 ^ 24) := by
-  have hp' : p < 2 ^ (22 + 2) / 2 := by norm_num; omega
-  simp only [sigmaValues, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hp', dite_true, Option.getD_some]
+theorem sigmaValues_fst_getD (L : ℕ) (σ : Array ℕ) {p : ℕ} (hp : p < 2 ^ (L + 2) / 2) :
+    (sigmaValues L σ).1.getD p 0 = cellLabel (σ.getD (cellAt p 0) 0) (2 ^ (L + 2)) :=
+  ofFn_getD _ hp 0
+
+theorem sigmaValues_snd_getD (L : ℕ) (σ : Array ℕ) {p : ℕ} (hp : p < 2 ^ (L + 2) / 2) :
+    (sigmaValues L σ).2.getD p 0 = cellLabel (σ.getD (cellAt (p ^^^ 1) 1) 0) (2 ^ (L + 2)) :=
+  ofFn_getD _ hp 0
 
 theorem sigmaU_size : deployedIndex.sigmaU.size = 2 ^ 23 := by
   rw [deployedIndex_sigmaU, Ntt.coefficients_size, sigmaValues_fst_size]
@@ -141,6 +162,14 @@ def suTab (b : Fin 23 → Bool) : K := deployedIndex.sigmaU.getD (cubeIdx b) 0
 
 /-- `σ_v`'s coefficients. -/
 def svTab (b : Fin 23 → Bool) : K := deployedIndex.sigmaV.getD (cubeIdx b) 0
+
+theorem suTab_eq : suTab = fun b : Fin 23 → Bool ↦
+    (coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).1).getD (cubeIdx b) 0 := by
+  funext b; unfold suTab; rw [deployedIndex_sigmaU]
+
+theorem svTab_eq : svTab = fun b : Fin 23 → Bool ↦
+    (coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).2).getD (cubeIdx b) 0 := by
+  funext b; unfold svTab; rw [deployedIndex_sigmaV]
 
 theorem cellAt_even_zero (R : ℕ) : cellAt (2 * R) 0 = 4 * R := by
   simp [cellAt, Nat.and_one_is_mod]; omega
@@ -200,7 +229,7 @@ theorem idx_vCell (r : (params wiring).R') (j : Fin 2) :
   rw [show idx (Membership.F1.vCell (params wiring) r j) =
     4 * rowIdx r + ((Membership.F1.vCell (params wiring) r j).2 : ℕ) from Membership.F0.idx_eq _]
   fin_cases j
-  · simp [Membership.F1.vCell, xor_one_even, cellAt_odd_one]
+  · simp [Membership.F1.vCell, cellAt_odd_one]
   · simp [Membership.F1.vCell, xor_one_odd, cellAt_even_one]
 
 theorem pos_lt (r : (params wiring).R') (j : Fin 2) : 2 * rowIdx r + j < 2 ^ 23 := by
@@ -215,16 +244,16 @@ noncomputable def index
   sigmaU := tablePoly suTab
   sigmaV := tablePoly svTab
   hu r j := by
-    rw [pos_eq r j, ← zero_add (point _), show (tablePoly suTab : K[X]) = tablePoly fun b : Fin 23 → Bool ↦
-      (coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).1).getD (cubeIdx b) 0 from rfl,
+    rw [pos_eq r j, ← zero_add (point _), suTab_eq,
       Ntt.tablePoly_coefficients (Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_fst_size _) (pos_lt r j),
-      sigmaValues_fst_getD _ (pos_lt r j), ← idx_uCell r j, ← hσ]
+      sigmaValues_fst_getD 22 _ (by have := pos_lt r j; norm_num at this ⊢; omega), ← idx_uCell r j,
+      ← hσ (Membership.F1.uCell (params wiring) r j)]
     exact (params_ℓ _).symm
   hv r j := by
-    rw [pos_eq r j, ← zero_add (point _), show (tablePoly svTab : K[X]) = tablePoly fun b : Fin 23 → Bool ↦
-      (coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).2).getD (cubeIdx b) 0 from rfl,
+    rw [pos_eq r j, ← zero_add (point _), svTab_eq,
       Ntt.tablePoly_coefficients (Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_snd_size _) (pos_lt r j),
-      sigmaValues_snd_getD _ (pos_lt r j), ← idx_vCell r j, ← hσ]
+      sigmaValues_snd_getD 22 _ (by have := pos_lt r j; norm_num at this ⊢; omega), ← idx_vCell r j,
+      ← hσ (Membership.F1.vCell (params wiring) r j)]
     exact (params_ℓ _).symm
   hdu := by rw [card_T']; exact natDegree_tablePoly_lt _
   hdv := by rw [card_T']; exact natDegree_tablePoly_lt _
@@ -244,7 +273,8 @@ def iw : Vector K (2 ^ 24) := indexWords
 /-- The committed index words: `σ_u`'s coefficients, then `σ_v`'s. -/
 theorem iw_get (i : ℕ) (hi : i < 2 ^ 24) :
     (iw.get ⟨i, hi⟩ : K) = (deployedIndex.sigmaU ++ deployedIndex.sigmaV).getD i 0 := by
-  simp [iw, indexWords, toWords, Index.table, Vector.get] <;> rfl
+  simp [iw, indexWords, toWords, Index.table, Vector.get]
+  rfl
 
 /-- **The wiring claim's point**: its last coordinate chooses `σ_u` or `σ_v`. -/
 theorem wiring_mle (u : Fin 23 → E) (r : E) :
@@ -253,11 +283,11 @@ theorem wiring_mle (u : Fin 23 → E) (r : E) :
   rw [mle_snoc]
   refine congrArg₂ (· + ·) (congrArg _ (mle_congr (fun b => ?_) u)) (congrArg _ (mle_congr (fun b => ?_) u))
   · unfold cubeTable suTab
-    rw [iw_get, cubeIdx_snoc, if_neg (by simp), add_zero, Array.getD_eq_getD_getElem?,
+    rw [iw_get, cubeIdx_snoc, ite_eq_right (by simp), add_zero, Array.getD_eq_getD_getElem?,
       Array.getD_eq_getD_getElem?, Array.getElem?_append_left (by rw [sigmaU_size]; exact cubeIdx_lt b)]
   · unfold cubeTable svTab
     have := cubeIdx_lt b
-    rw [iw_get, cubeIdx_snoc, if_pos rfl, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?,
+    rw [iw_get, cubeIdx_snoc, ite_eq_left rfl, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?,
       Array.getElem?_append_right (by rw [sigmaU_size]; omega), sigmaU_size, Nat.add_sub_cancel]
 
 /-- **The copy claim's point** reads `T`'s `a = 0` slots of the four columns, weighted by the slot coordinates
