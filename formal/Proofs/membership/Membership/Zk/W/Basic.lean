@@ -181,11 +181,11 @@ def inG (v : Fin 5 → Bool) : Bool := gG (bitsToNat v)
 /-- `L`: the lanes that are not zero: the data lanes (`u_0 = 0`) and the partner lanes of `G`. -/
 def inL (u : Fin 6 → Bool) : Bool := !u 0 || inG (Fin.tail u)
 
-/-- The run of every half lane's masks, `shortRun = 2^12` cells. -/
-def runBits : ℕ := 12
+/-- The run of every half lane's masks, `shortRun = 2^12` cells: `lowBits + 3`. -/
+abbrev runBits : ℕ := lowBits + 3
 
 /-- The run of the short partner lanes' masks at `h = 1`, `hRun = 2^6` cells. -/
-def hRunBits : ℕ := 6
+abbrev hRunBits : ℕ := 6
 
 /-- **Where `W`'s pruned layout has masks, by cells** (`Spec.Membership.wTable`): the half `h = 0`
 of the lanes of `L` at the cells below `2^12`; the half `h = 1` of the partner lanes of `D`, and of
