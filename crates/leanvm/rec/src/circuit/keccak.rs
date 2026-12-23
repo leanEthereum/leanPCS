@@ -252,6 +252,14 @@ impl Template {
         }
     }
 
+    /// The packed template's values that must be zero (`D8p::take_checks`); none for the others.
+    fn take_checks(&mut self) -> Vec<Value> {
+        match self {
+            Template::D8p(t, _) => t.take_checks(),
+            _ => Vec::new(),
+        }
+    }
+
     /// A packed permutation left without a partner runs with the zero state's.
     fn flush(&mut self, b: &mut Builder, constants: &mut Constants) {
         if let Template::D8p(t, pending) = self
@@ -323,6 +331,12 @@ impl Sponge {
             }
             None => self.xors.xor(b, s, v),
         }
+    }
+
+    /// The values the caller must send to zero ports (the packed template's booleanity checks, `keccak8p`), once
+    /// every permutation is made ([`Sponge::close_fused`]).
+    pub fn take_checks(&mut self) -> Vec<Value> {
+        self.permutation.take_checks()
     }
 
     /// Every unused XOR slot of a fused bit gets a fresh zero (its push, the bit, is junk), and the `one` region is

@@ -79,8 +79,9 @@ def pi2_packed_rounds(log_n, row, table):
     4N - 1 (a cubic push under its indicator), x Z^3 B at most 4N."""
     n = 1 << log_n
     lw, lq = table[stack(n)], table[stack(16 * n)]
+    ports = 1 << 15  # a bound on J: 23,927 at 8 signatures, the booleanity checks of the second permutations' inputs
     return lw, lq, [
-        ("copy argument (α, γ): N + J poles, D's zeros, the fingerprints", 2 * n + 2 * PORTS + 1, lw),
+        ("copy argument (α, γ): N + J poles, D's zeros, the fingerprints", 2 * n + 2 * ports + 1, lw),
         ("t: the copy identity as the claim on Q reads it (I, degree ≤ 4N)", 4 * n, lw * lq),
         (f"ρ: W's fold (degree {row - 1})", row - 1, lw * lq),
     ]

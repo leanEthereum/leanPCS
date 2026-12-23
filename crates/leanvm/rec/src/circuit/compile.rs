@@ -826,6 +826,15 @@ fn compile_hashing(
             ports.port(&mut b, &pad, Source::Pad);
         }
     }
+    // The packed Keccak-f's booleanity checks (`keccak8p`: none otherwise), three a zero port, after the padding
+    // (no verifier reads a zero port: they need no aligned coset).
+    for group in sponge.take_checks().chunks(3) {
+        let mut zeros = group.to_vec();
+        while zeros.len() < 3 {
+            zeros.push(sponge.constants.fresh(&mut b, K(0)));
+        }
+        ports.port(&mut b, &zeros, Source::Zero);
+    }
     ports.port(&mut b, &statement_limb, Source::Statement);
     let mut roots: Vec<[u8; ROOT_BYTES]> = Vec::new();
     let mut root_of: BTreeMap<usize, u32> = BTreeMap::new();

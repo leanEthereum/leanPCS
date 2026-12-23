@@ -52,14 +52,33 @@ fn block(b: &mut Builder, bools: &mut Bools, message: &[u8]) -> Vec<Bit> {
 
 /// Two messages hashed in one pair; the first's digest is the statement (a four-limb port).
 fn built(ma: &[u8], mb: &[u8]) -> (Finished, PublicInputs) {
+    built_with(ma, mb, None)
+}
+
+/// [`built`]; with `second`, the second message's first bit is that word instead (a setup constant, no bit), and no
+/// statement port is made: the circuit's only ports are the booleanity checks of the second permutation's input.
+fn built_with(ma: &[u8], mb: &[u8], second: Option<K>) -> (Finished, PublicInputs) {
     let mut b = Builder::new(3);
     let mut constants = Constants::new();
     let mut bools = Bools::new(&mut b);
     let mut packer = Packer::new(&mut b);
     let mut ports = Ports::new(&mut b);
     let mut keccak = D8p::new(&mut b);
-    let (ia, ib) = (block(&mut b, &mut bools, ma), block(&mut b, &mut bools, mb));
+    let (ia, mut ib) = (block(&mut b, &mut bools, ma), block(&mut b, &mut bools, mb));
+    if let Some(word) = second {
+        ib[0] = Bit::V(constants.setup_constant(&mut b, word));
+    }
     let (oa, _) = keccak.permute_pair(&mut b, &mut constants, &ia, &ib, (4, 4), None);
+    // The second permutation's input bits are checked: `c² + c` of each to a zero port, three a port.
+    let checks = keccak.take_checks();
+    assert_eq!(checks.len(), 8 * mb.len(), "a check a bit of the second message");
+    for group in checks.chunks(3) {
+        let mut zeros = group.to_vec();
+        while zeros.len() < 3 {
+            zeros.push(constants.fresh(&mut b, K(0)));
+        }
+        ports.port(&mut b, &zeros, Source::Zero);
+    }
     // The statement's limb `l` is its bytes `8l .. 8l + 8` big-endian: bit `e` of the limb is bit `e % 8` of byte
     // `8l + 7 - e / 8`.
     let limbs: Vec<_> = (0..4)
@@ -68,7 +87,9 @@ fn built(ma: &[u8], mb: &[u8]) -> (Finished, PublicInputs) {
             packer.pack(&mut b, &mut constants, &bits)
         })
         .collect();
-    ports.port(&mut b, &limbs, Source::Statement);
+    if second.is_none() {
+        ports.port(&mut b, &limbs, Source::Statement);
+    }
     constants.close(&mut b);
     let f = b.finish();
     let public = PublicInputs {
@@ -78,6 +99,24 @@ fn built(ma: &[u8], mb: &[u8]) -> (Finished, PublicInputs) {
         claim_hashes: vec![],
     };
     (f, public)
+}
+
+/// The second permutation's input may depend on the first's output, which is unpacked from the pair's own cells: its
+/// bits are checked. A word that is no bit there (every pull still its push, the cells outside `GF(4)`) is rejected at
+/// a zero port; a bit is accepted.
+#[test]
+fn a_second_input_that_is_no_bit_is_rejected() {
+    let (ma, mb) = (b"first".to_vec(), b"second".to_vec());
+    for (word, holds) in [(K(1), true), (K(0), true), (K(5), false), (omega(), false)] {
+        let (f, public) = built_with(&ma, &mb, Some(word));
+        let result = f.circuit.check(&f.witness, &public);
+        assert_eq!(
+            result.is_ok(),
+            holds,
+            "the second input's first bit {:#x}: {result:?}",
+            word.0
+        );
+    }
 }
 
 #[test]

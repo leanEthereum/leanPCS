@@ -9,13 +9,19 @@
 //! |---|---:|---|
 //! | `keccak8/theta`, `keccak8/d` | D8t's | D8t's: sums of cells, which are the XOR of both instances |
 //! | `keccak8p/chi`, a χ row `(·, y', z')` | `64 · planes` a round | 0–4: `χ'_x = ω(c_x² + c_(x+2)² + c_(x+1) c_(x+2)) + ω²(c_(x+1)² c_(x+2) + c_(x+1) c_(x+2)²)`, role 0 plus `ω² c_7`; 5–7: D8t's (`D`, a spare, ι's cell: a one or the spare's zero) |
-//! | `keccak8p/pack` | 400 a pair at most | cells `2k`, `2k + 1`: the bits of `A` and `B`; role `2k`: `ω c_(2k) + c_(2k+1)`; odd roles spare |
+//! | `keccak8p/pack` | 400 a pair at most | cells `2k`, `2k + 1`: the bits of `A` and `B`; role `2k`: `ω c_(2k) + c_(2k+1)`; role `2k + 1`: `c_(2k+1)² + c_(2k+1)`, to a zero port when `B`'s bit is a value |
 //! | `keccak8p/unpack` | 16 a lane read | cells `k < 4`: packed outputs; role `k`: `c_k + c_k²` (`A`'s bit), role `4 + k`: `ω² c_k + ω c_k²` (`B`'s) |
 //!
 //! A pair of permutations takes D8t's rows of one (`24 · 640 · 8 = 122,880` positions) and its packing: one position
 //! a bit packed or unpacked. **Correctness**: D8t's induction (`docs/recursion.md` §3) on cells of `GF(4)`: the packed
 //! inputs are `GF(4)`-combinations of bits, sums and `χ'` keep `GF(4)` (their coefficients are in it), and on `GF(4)`
 //! `χ'` is χ on both instances, swapped (`pack4`'s exhaustive test); ι's `ω²` sets the bit in both.
+//!
+//! **The second permutation's bits are checked.** A sponge pairs consecutive permutations, and the second's input
+//! depends on the first's output, unpacked from the pair's own cells: a loop, on which "inputs are bits" is no
+//! induction (a toy system of this shape has solutions outside `GF(4)`). So every input bit of `B` that is a value
+//! pushes `c² + c` to a zero port: `B`'s bits are bits whatever they depend on, `A`'s are by induction on the pairs
+//! (they depend on earlier pairs alone), the cells are in `GF(4)`, and the pair computes Keccak-f on both.
 
 use leanvm_statement::field::K;
 
@@ -33,6 +39,9 @@ pub struct D8p {
     d: u16,
     pack: u16,
     unpack: u16,
+    /// The booleanity checks of the second permutations' input bits (`c² + c` of each, pushed by its `pack` slot's odd
+    /// role): values that must be zero, which the caller binds to zero ports ([`D8p::take_checks`]).
+    checks: Vec<Value>,
     /// Free D units of `d` rows, as `keccak8::D8`'s.
     pool: Vec<(u32, usize)>,
     /// The `pack` row being filled and its next pair; the `unpack` row and its next cell.
@@ -81,7 +90,8 @@ impl D8p {
                 if c % 2 == 0 {
                     Formula::Expr(PolyBuilder::new().linear(c, w).linear(c + 1, 1).build())
                 } else {
-                    spare()
+                    // `c² + c`: zero iff the second permutation's bit is one.
+                    Formula::Expr(PolyBuilder::new().linear(c, 1).quadratic(c, c, 1).build())
                 }
             })
             .collect();
@@ -101,6 +111,7 @@ impl D8p {
             pack: b.region("keccak8p/pack", pack),
             unpack: b.region("keccak8p/unpack", unpack),
             pool: Vec::new(),
+            checks: Vec::new(),
             packing: None,
             unpacking: None,
         }
@@ -117,8 +128,16 @@ impl D8p {
         }
     }
 
-    /// The cell `x_A·ω + x_B` of two bits.
-    fn pack(&mut self, b: &mut Builder, xa: Value, xb: Value) -> Value {
+    /// The values that must be zero for the circuit to bind Keccak-f: the caller sends them to zero ports (three a
+    /// port), once every pair is made.
+    pub fn take_checks(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.checks)
+    }
+
+    /// The cell `x_A·ω + x_B` of two bits. With `check`, `x_B² + x_B` is a value that must be zero ([`D8p::checks`]):
+    /// the second permutation's input may depend on the first's output, which is unpacked from this pair's own cells,
+    /// so it is no bit by induction and is checked.
+    fn pack(&mut self, b: &mut Builder, xa: Value, xb: Value, check: bool) -> Value {
         let (row, k) = match self.packing.take() {
             Some(slot) => slot,
             None => (b.row(self.pack), 0),
@@ -127,6 +146,10 @@ impl D8p {
         b.place(row, 2 * k + 1, xb);
         if k < 3 {
             self.packing = Some((row, k + 1));
+        }
+        if check {
+            let zero = b.produce(row, 2 * k + 1);
+            self.checks.push(zero);
         }
         b.produce(row, 2 * k)
     }
@@ -193,7 +216,7 @@ impl D8p {
                 constants.fresh(b, K(0))
             } else {
                 let (va, vb) = (bit(b, constants, xa), bit(b, constants, xb));
-                self.pack(b, va, vb)
+                self.pack(b, va, vb, matches!(xb, Bit::V(_)))
             });
         }
         for (j, (theta, chi_rows)) in rounds.iter().enumerate() {
