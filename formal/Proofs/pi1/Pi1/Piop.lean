@@ -21,6 +21,7 @@ public import Pi1.Ids.Read
 public import Pi1.Ids.FinalFlock
 public import Pi1.Ids.BatchRun
 public import Pi1.Ids.FinalE
+public import Pi1.Ids.FinalBatch
 
 /-!
 # π1-rec4's round-by-round PIOP
