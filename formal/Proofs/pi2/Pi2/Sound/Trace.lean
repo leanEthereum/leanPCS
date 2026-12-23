@@ -14,8 +14,8 @@ returning, besides, the setups and what the check read from the permutation (`Re
 
 **π2's part** (`Pi2Good`): π1's recorded graph at π1's setup commitment, run at π1's contract IV on the frame's public
 input and on the stream π2's extractor reads from `W`'s extracted words, returns three claims whose `h40` hashes are
-those π2's stream carries. **π2 fails** (`Pi2Fails`): the frame is accepted with π2's own claims declared past π1's
-hashed ones, and π2's part does not hold; π2's soundness bounds it by `pi2Bound`.
+those π2's stream carries. **π2 fails** (`Pi2Fails`): the frame is accepted with π2's own claims the last ones
+declared, and π2's part does not hold; π2's soundness bounds it by `pi2Bound`.
 -/
 
 @[expose] public section
@@ -173,13 +173,14 @@ def Pi2Good (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
         (pi2Extractor cells pcsExtractor deployment setup o.attempt o.log) = some claims ∧
       claims.length = 3 ∧ reduced.hashes = claims.map Spec.Frame.claimHash
 
-/-- **π2 fails**: the frame is accepted, the claims π2's contract encodes are those declared past π1's hashed ones,
-and π2's part does not hold. -/
+/-- **π2 fails**: the frame is accepted, the claims π2's contract encodes are the declared list's last ones, and π2's
+part does not hold. -/
 def Pi2Fails (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
     (deployment : Spec.Recursion.Deployment) (o : TraceOutcome) : Prop :=
   o.accepted deployment = true ∧
     (∃ setup reduced, o.setup = some setup ∧ o.reduced = some reduced ∧
-      o.declared.drop reduced.hashes.length = (instanceAt deployment setup).claims reduced) ∧
+      o.declared.drop (o.declared.length - ((instanceAt deployment setup).claims reduced).length) =
+        (instanceAt deployment setup).claims reduced) ∧
     ¬ Pi2Good cells pcsExtractor deployment o
 
 /-- The adversary's budget: at most `Q` calls of `π`, `π⁻¹` on every path, whatever the setups. -/
