@@ -8,6 +8,7 @@ public import PcsUse.Multi
 public import PcsUse.Frame
 public import PcsUse.Fs
 public import PcsUse.Stable
+public import PcsUse.Sponge
 public import PcsUse.Complete
 
 /-!
