@@ -9,7 +9,7 @@ public import PcsUse.Zk.Hybrids
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Simulator.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-The simulator `zkSimulator` of `LeanPcs.ZeroKnowledge` is the Merkle-lazy world of `Hybrids.lean`
+The simulator `zkSimulator` of `ZeroKnowledge` (`Layout.lean`) is the Merkle-lazy world of `Hybrids.lean`
 on the simulator's table (`fakePick`), which does not read the data. Its state holds the
 indifferentiability simulator's state, the cache of the two random oracles `H` and `F`, and the
 commitment it made: the masks and the levels of the planted tree of level `0`.

@@ -11,7 +11,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/FirstC
 Before the opening's first challenge the strategy of the honest table reads the masks of the
 announced attempt only through the value it announces, the committed table's at the out-of-domain
 point. Masks that are zero there and set the first round message's constant coefficient
-(`exists_masks_firstMessage`) can be added to them: the masks' law is kept, the history is
+(`ZkLayoutFacts.firstMessage`) can be added to them: the masks' law is kept, the history is
 followed alike, and the coefficient moves by any value. So, given that the strategy reaches the
 first challenge, the coefficient is uniform.
 

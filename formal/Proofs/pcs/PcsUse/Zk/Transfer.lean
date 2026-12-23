@@ -12,7 +12,7 @@ public import Common.QueryCost
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Transfer.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-The real world of `LeanPcs.ZeroKnowledge` (`realWorld`) is a game of the two-oracle transfer of
+The real world of `ZeroKnowledge` (`realWorld`, `Layout.lean`) is a game of the two-oracle transfer of
 leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
 hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of

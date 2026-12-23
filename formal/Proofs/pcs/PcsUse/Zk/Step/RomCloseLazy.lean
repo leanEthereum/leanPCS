@@ -19,8 +19,8 @@ table output `true` with probabilities within `lazyError Q`, from the three part
 * `merkleLazy_untilBad` (`MerkleUntilBad.lean`): the two runs are one until `H` is asked at the bytes of a planted leaf that
   is not opened (`M1`) or two planted leaves are equal (`M2`);
 * `m1_le` (`M1Le.lean`'s `m1_le_proved`, from `leafBad_le_proved` and `hashed_le_proved`): a leaf that is not
-  opened keeps a uniform first hashed block given all the prover's
-  moves, for good challenges (`AlgFacts.moveBlock`), so each call of `H` meets one with
+  opened keeps uniform words `ZkLayout.rowBlock` given all the prover's
+  moves, for good challenges (`ZkLayoutFacts.moveBlock`), so each call of `H` meets one with
   probability at most `2^-1088`;
 * `m2_le_proved` (`M2Le.lean`): the low cells of every lane are masks, so two rows agree with probability at most
   `2^-64` in each lane.

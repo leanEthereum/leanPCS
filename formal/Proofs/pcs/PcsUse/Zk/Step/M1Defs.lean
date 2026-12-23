@@ -137,8 +137,8 @@ def HashedLe (N : Nat → Nat) : Prop :=
 /-! ## The terms of the bound -/
 
 /-- **The probability that a guess is the bytes of a hidden leaf**: at most `zkAttempts` tables
-of at most `2^30` leaves, each hit with probability at most `2^-1088`, the first hashed block of
-a hidden leaf being uniform. -/
+of at most `2^30` leaves, each hit with probability at most `2^-1088`, the words
+`ZkLayout.rowBlock` of a hidden leaf being uniform. -/
 noncomputable def leafProb : ℝ≥0∞ := 2 ^ 31 / 2 ^ 1088
 
 /-- **The bound on `M1`** for a run of at most `N` queries of `H` whose history turns bad with

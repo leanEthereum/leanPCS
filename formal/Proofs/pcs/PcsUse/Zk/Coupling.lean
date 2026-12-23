@@ -13,7 +13,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Coupling.le
 For data `data` and a point `p` that hides it, the simulator opens the table of
 `fakeData p value` with the masks `R + fakeMask oodPoint p value` (`fakePick`), `value` the value
 of the data at `p`. Let `masks` complete the difference of the two data into a table that is
-zero at the out-of-domain point, as `AlgFacts.cancel` gives. Then the honest prover with the
+zero at the out-of-domain point, as `ZkLayoutFacts.cancel` gives. Then the honest prover with the
 masks `R` and the simulator with the masks `shiftMasks … R`, the sum of `R`, `masks` and
 `fakeMask oodPoint p value`:
 

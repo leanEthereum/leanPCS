@@ -12,7 +12,8 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Leaf
 Given that the honest table's strategy reaches a move after a history that is not bad
 (`LeafBad`), or follows it to its end, bytes that the history does not send for the tree of
 level `0` are those of a leaf of one of the masks with probability at most `leafProb`
-(`leaf_reaches_le`, `leaf_follows_le`): the first hashed block of each such leaf is uniform.
+(`leaf_reaches_le`, `leaf_follows_le`): the words `ZkLayout.rowBlock` of each such
+leaf are uniform.
 -/
 
 @[expose] public section
@@ -179,7 +180,7 @@ theorem block_family {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
   rw [← hblock b, ← hblock b']
   exact congrArg ZkLayout.rowBlock h
 
-/-- There are at least `2^1088` first hashed blocks. -/
+/-- There are at least `2^1088` values of 17 words. -/
 theorem card_block : 2 ^ 1088 ≤ Fintype.card (Fin 17 → K) := by
   have h : Fintype.card (Fin 17 → K) = (2 ^ 64) ^ 17 := by
     rw [Fintype.card_fun, K.card, Fintype.card_fin]
