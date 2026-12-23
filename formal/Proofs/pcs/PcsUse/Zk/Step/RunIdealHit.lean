@@ -254,7 +254,7 @@ theorem hit_le_proved {choice : ZeroKnowledgeChoice}
         rw [List.length_map, mul_assoc]
     · rw [ite_eq_right hcond, zero_mul]
       refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun l hl hh ↦ hcond ?_)
-      obtain ⟨-, ε, hε, e, -, -, -, -, hfc⟩ := hh
+      obtain ⟨-, ε, hε, e, -, -, -, -, -, hfc⟩ := hh
       obtain ⟨h1, h2, h3⟩ := counts_of_firstCoeff choice.data ε _ l τ hfc
       rw [length_of_mem_support_masksLaw hl] at h2
       exact ⟨⟨h1, h2, h3⟩, by rw [hε]; rfl⟩

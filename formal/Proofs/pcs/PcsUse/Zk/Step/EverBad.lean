@@ -21,9 +21,9 @@ of the challenges of the ideal opening (`StopView`) being in `B`. A view of the 
 is completed by good ones with probability at least `1 - goodError`
 (`idealOpening_not_goodStop_le`).
 
-Two bounds are stated on their own, in the Merkle-lazy run on the honest table: a fold challenge
-of level `0` of the opening is in `K` (`foldInK_le`), and a proof of work of the opening finds no
-nonce (`grindFails_le`); `foldInK_or_grindFails_le` bounds both with one freshness term.
+The set of challenges compared holds at every out-of-domain point that the layout does not admit
+(`ZkLayout.oodOk`), since good challenges have an admitted one (`ZkLayoutFacts.oodOk_of_good`): such
+points are paid for in `goodError`.
 -/
 
 @[expose] public section
@@ -80,50 +80,6 @@ theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) 
       h _ masks _ _ (follows_of_mem_support_runTrace _ _ _ y hy) hev
   · exact le_rfl
 
-/-! ## Two bounds of their own -/
-
-/-- **A fold challenge of level `0` in `K`, or a failed proof of work.** In the Merkle-lazy run
-on the honest table, after the choice of a distinguisher of at most `Q` calls, an opening has a
-fold challenge of level `0` in `K`, or a proof of work of the opening finds no nonce, with
-probability at most `foldError`, the freshness term and the term of the proofs of work. -/
-theorem foldInK_or_grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
-        runHas realPick fun _ τ g ↦ FoldInK (iopPart τ) ∨ g.driver.failed = true}[b] ≤
-      ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
-  refine (prEvent_runHas_mono realPick (fun choice masks τ g hf h ↦ ?_) _).trans
-    (run_le_ideal hD (fun _ _ _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) _
-      fun n logInvRate _ choose _ queries _ ↦ idealOpening_view_foldInK_le choose queries)
-  rcases h with hfold | h
-  · obtain ⟨o, p, v, z', hmem⟩ := announce_mem_of_follows _ _ masks τ () hf hfold.ne_nil
-    exact .inr (.inl (opened_of_foldInK hmem hfold))
-  · exact .inr (.inr h)
-
-/-- **A fold challenge of level `0` of the opening is in `K`** with probability at most
-`foldError`, the freshness term and the term of the proofs of work, in the Merkle-lazy run on the
-honest table, after the choice of a distinguisher of at most `Q` calls. -/
-theorem foldInK_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
-        runHas realPick fun _ τ _ ↦ FoldInK (iopPart τ)}[b] ≤
-      ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
-  (prEvent_runHas_mono realPick (fun _ _ _ _ _ h ↦ .inl h) _).trans (foldInK_or_grindFails_le hD)
-
-/-- **A proof of work of the opening finds no nonce** with probability at most the freshness
-term and the term of the proofs of work, in the Merkle-lazy run on the honest table, after the
-choice of a distinguisher of at most `Q` calls. -/
-theorem grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
-        runHas realPick fun _ _ g ↦ g.driver.failed = true}[b] ≤
-      ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
-  refine (prEvent_runHas_mono realPick (fun choice masks τ g _ h ↦ ?_) _).trans
-    ((run_le_ideal hD (fun _ _ _ _ _ ↦ False) 0 fun n logInvRate _ choose _ queries _ ↦ ?_).trans
-      (by rw [zero_add]))
-  · exact .inr (.inr h)
-  · rw [idealOpening]
-    exact (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, _, h⟩ ↦ h).le
-
 /-! ## The bound -/
 
 set_option exponentiation.threshold 400 in
@@ -140,8 +96,9 @@ theorem everBad_le : EverBadLe := by
   rw [turnsBad_eq_runHas]
   refine (prEvent_runHas_mono realPick (fun choice masks τ g _ h ↦ ?_) _).trans
     ((run_le_ideal hD (fun n logInvRate p z' c ↦ ¬goodStop n logInvRate p z' c)
-      (ENNReal.ofReal goodError) fun n logInvRate hvalid choose hchoose queries hqueries ↦
-        idealOpening_not_goodStop_le hvalid choose hchoose queries hqueries).trans ?_)
+      (ENNReal.ofReal goodError) (fun n logInvRate hvalid choose hchoose queries hqueries ↦
+        idealOpening_not_goodStop_le hvalid choose hchoose queries hqueries)
+      fun _ _ _ _ _ hz ⟨_, _, hg⟩ ↦ hz (ZkLayoutFacts.oodOk_of_good hg)).trans ?_)
   · rcases everBad_gBad h with h | h
     · exact .inl h
     · exact .inr (.inl h)

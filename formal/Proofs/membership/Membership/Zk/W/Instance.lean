@@ -50,6 +50,7 @@ noncomputable def wZkLayout : ZkLayout where
   hides := wHides
   value data p := evalWords data p.toList
   rowBlock := wBlock
+  oodOk _ := True
   good n logInvRate p z c := LeanPcs.Zk.good n logInvRate p z c.toZk ∧ wHides p = true
   goodError := 69 / 2 ^ 192 + 1024 / 2 ^ 256
   leafError := 2 ^ 36 / 2 ^ 192
@@ -109,7 +110,8 @@ theorem w_facts : ZkLayoutFacts where
   freeRows {n logInvRate} hv x hx := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     exact free_family_W (e := 19) (R := 1) (by decide) x hx
-  firstMessage {n logInvRate} hv p z hlen hood ε hε c := by
+  oodOk_of_good _ := trivial
+  firstMessage {n logInvRate} hv p z hlen hood _ ε hε c := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     exact exists_masks_firstCoeff_W (e := 19) (by decide) p z hlen hood ε hε c
 

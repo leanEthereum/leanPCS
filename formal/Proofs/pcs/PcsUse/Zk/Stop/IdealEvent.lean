@@ -50,6 +50,13 @@ def StopView (coins c : Level0Coins) : Prop :=
   | some j => c.epsilon = coins.epsilon ∧ c.alphas.take (j + 1) = coins.alphas.take (j + 1) ∧
       c.queries = []
 
+/-- Every challenges have a view. -/
+theorem StopView.exists (coins : Level0Coins) : ∃ c, StopView coins c := by
+  unfold StopView
+  split
+  · exact ⟨coins, rfl⟩
+  · exact ⟨{ coins with queries := [] }, rfl, rfl, rfl⟩
+
 /-- The positions of `Q` that are leaves of a tree of a height, other than `leaf`. -/
 def otherRows (height leaf : Nat) (Q : List Nat) : List Nat :=
   Q.filter fun q ↦ decide (q < 2 ^ height ∧ q ≠ leaf)

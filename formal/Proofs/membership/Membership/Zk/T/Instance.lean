@@ -56,6 +56,7 @@ noncomputable def tZkLayout : ZkLayout where
   hides := wHides
   value {n} data p := evalWords (tTab (n := n) data (Vector.replicate _ 0)) (tPt p).toList
   rowBlock := tBlock
+  oodOk z := eKap (z.getD 20 0) (z.getD 21 0) ≠ 0
   good n logInvRate p z c := LeanPcs.Zk.good n logInvRate (tShuffleN p) z c.toZk ∧
     wHides p = true ∧ eKap (z.getD 20 0) (z.getD 21 0) ≠ 0
   goodError := 69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 / 2 ^ 192
