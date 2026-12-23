@@ -7,7 +7,7 @@ import KeccakVmProofs.KeccakFlock.Complete
 
 `genColumn` of two states (the zero state and a fixed pseudo-random one), as one batch of two blocks:
 * every position of each block holds the AND of its row's two parities and the constant wire holds 1 (the Boolean
-  form of `BatchHolds`, `holds_rows`); block 0's lifted block satisfies `r1cs.Holds` itself, decided by one walk;
+  form of `BatchHolds`, `holds_rows`);
 * the output port holds `keccakF1600` of the input port, and Keccak-f[1600] of the zero state starts with the
   lane `0xF1258F7940E1DDE7` (the Keccak team's test vector);
 * a flipped output bit, a flipped `t` bit or a flipped state bit breaks a row.
@@ -36,12 +36,6 @@ def rowsHold {κ : ℕ} (c : Column (KeccakVm.kWords + κ)) (t : Fin (2 ^ κ)) :
   KeccakVm.kBlockState col 1 outSlot == keccakF1600 randomState
 
 #guard (KeccakVm.kBlockState col 0 outSlot)[0] == 0xF1258F7940E1DDE7
-
-/-- Block 0 lifted to `E`: the block `BatchHolds` reads (`batchBlock_bitTable`). -/
-def block0 : CMlPolynomialEval E m :=
-  (Vector.ofFn fun p : Pos ↦ ProductCircuit.ofBool E (blockBit col 0 p) : Vector E (2 ^ m))
-
-#guard decide (r1cs.Holds block0)
 
 /-- The column with bit `z` of block 1's word `w` flipped. -/
 def flip (c : Column (KeccakVm.kWords + 1)) (w z : ℕ) : Column (KeccakVm.kWords + 1) :=

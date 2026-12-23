@@ -1,6 +1,5 @@
 module
 
-public import Base
 public import Spec.KeccakVm.Holds
 public import Spec.KeccakVm.Tables
 public import KeccakVmProofs.KeccakArith.ABus
@@ -84,5 +83,75 @@ public import KeccakVmProofs.UniStatement.TablesBase
 /-!
 # KeccakVmProofs
 
-The Keccak VM's proofs (WP-K): port in progress.
+The Keccak VM (π1's statement, `Spec.KeccakVm`): leanVM `42422001`'s instruction set with leanVM `9d50c92a3`'s `SHA3`.
+
+* `KeccakVmProofs.End`: the arithmetization against the statement. `soundness`: a stack satisfying the relation π1
+  proves knowledge of (`KeccakVm.KvHolds flock …`) gives a witness of `Spec.KeccakVm.KvHolds`; `completeness`: a
+  witness gives a stack satisfying `KeccakVm.KvHonest flock …`. `flock` is the Keccak-f block,
+  `KeccakFlock.keccakFlockSpec`.
+* `KeccakVmProofs.Bridge`: the proofs' machine (`KeccakVm.Program`, `Trace`, `ValidExecution`, on Lv42's) is
+  `Spec.KeccakVm`'s (`validExecution_iff`, `count_eq`, `sentinelSafe_iff`).
+* `KeccakVmProofs.Lv42`: leanVM `42422001`'s instruction set without its hash, its tables as Clean components, the
+  M3 model of the stacked relation (`Lv42.Protocol`), and the arithmetization's shared lemmas; `Lv42.Flat` reads a
+  witness as tables of rows over Clean `b41c196b`'s components.
+* `KeccakVmProofs.KeccakVm`: the proofs' Keccak VM (`Isa`), the Keccak-f block's interface (`Block`,
+  `KeccakFlockSpec`), the relation (`Instance`: `keccakIsaInstance`, `KvHolds`, `KvHonest`).
+* `KeccakVmProofs.KeccakArith`: the `SHA3` table, the relation's soundness `kvSoundness` and completeness
+  `kvCompleteness`.
+* `KeccakVmProofs.KeccakFlock`: the Keccak-f block's R1CS (`r1cs`), its soundness `step_of_holds`, its honest column
+  (`holds_gen`, `in_gen`), the inhabitant `keccakFlockSpec`, and its lincheck terminal (`structuredTerminal_eq_walked`,
+  `walkedTerminal_eq_bilinear`).
+* `KeccakVmProofsTest` (a separate library): the block's rows against the Rust's walk, and its honest column,
+  evaluated.
 -/
+
+/-- info: 'KeccakVm.KvHolds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakVm.KvHolds
+
+/-- info: 'KeccakArith.sha3M3_flushes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakArith.sha3M3_flushes
+
+/-- info: 'KeccakArith.sha3_row_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakArith.sha3_row_sound
+
+/-- info: 'KeccakArith.sha3Relation_stackRow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakArith.sha3Relation_stackRow
+
+/-- info: 'KeccakArith.constraintSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakArith.constraintSoundness
+
+/-- info: 'KeccakArith.kvSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakArith.kvSoundness
+
+/-- info: 'KeccakArith.constraintCompleteness_rows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakArith.constraintCompleteness_rows
+
+/-- info: 'KeccakArith.kvHonest_stackOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakArith.kvHonest_stackOf
+
+/-- info: 'KeccakArith.kvCompleteness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakArith.kvCompleteness
+
+/-- info: 'KeccakFlock.step_of_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakFlock.step_of_holds
+
+/-- info: 'KeccakFlock.holds_gen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakFlock.holds_gen
+
+/-- info: 'KeccakFlock.in_gen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakFlock.in_gen
+
+/-- info: 'KeccakFlock.keccakFlockSpec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakFlock.keccakFlockSpec
+
+/-- info: 'KeccakFlock.keccakF_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakFlock.keccakF_bits
+
+/-- info: 'KeccakFlock.Terminal.walkedTerminal_eq_bilinear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakFlock.Terminal.walkedTerminal_eq_bilinear
+
+/-- info: 'KeccakFlock.Core.structuredTerminal_eq_walked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakFlock.Core.structuredTerminal_eq_walked
+
+/-- info: 'KeccakFlock.Core.structuredTerminal_eq_bilinear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KeccakFlock.Core.structuredTerminal_eq_bilinear
