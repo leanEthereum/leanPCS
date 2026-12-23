@@ -1,7 +1,7 @@
 -- New here: membership's simulation-extractability.
 module
 
-public import Membership.Se.Reduction
+public import Membership.Se.Main
 
 /-!
 # Membership v5d's simulation-extractability
@@ -22,12 +22,81 @@ set_option warningAsError false -- WIP
 
 namespace Membership.Se
 
-open Security.Membership (seBound ksBound)
+open Security.Membership (SeQuery seBound ksBound)
 
+/-- Fewer queries allowed. -/
+theorem allQueries_mono {Q : Type} {A : Q → Type} {α : Type} {G G' : Q → Prop} (h : ∀ q, G q → G' q) :
+    ∀ {c : Rpm.Free Q A α}, c.AllQueries G → c.AllQueries G'
+  | .pure _, _ => trivial
+  | .query q _, hc => ⟨h q hc.1, fun r ↦ allQueries_mono h (hc.2 r)⟩
+
+/-- More calls, a larger knowledge-soundness bound. -/
+theorem ksBound_mono {Q Q' : Nat} (h : Q ≤ Q') : ksBound Q ≤ ksBound Q' := by
+  unfold ksBound
+  have h' : (Q : ℚ) ≤ Q' := by exact_mod_cast h
+  have he := PcsUse.extractionBound_mono (Nat.add_le_add_right h (2 ^ 33))
+  gcongr
+
+/-- Every query of an adversary that asks for no proof is allowed to the reduction that does not run the setup
+again; every query is allowed to the one that does. -/
+theorem allQueries_seGood {α : Type} (k : Nat) :
+    ∀ {c : Rpm.Free SeQuery SeQuery.Answer α}, c.QueryCostAtMost SeQuery.proofCost k →
+      c.AllQueries (SeGood (decide (k ≠ 0)))
+  | .pure _, _ => trivial
+  | .query q r, h => by
+    refine ⟨?_, fun a ↦ ?_⟩
+    · cases q with
+      | model _ => trivial
+      | simulate _ =>
+        have := h.1
+        simp only [SeQuery.proofCost] at this
+        show decide (k ≠ 0) = true
+        simp only [ne_eq, decide_eq_true_eq]
+        omega
+    · have h' := allQueries_seGood (k - SeQuery.proofCost q) (h.2 a)
+      cases q with
+      | model _ => simpa [SeQuery.proofCost] using h'
+      | simulate _ =>
+        refine allQueries_mono (fun q _ ↦ ?_) h'
+        cases q with
+        | model _ => trivial
+        | simulate _ =>
+          have h1 := h.1
+          simp only [SeQuery.proofCost] at h1
+          show decide (k ≠ 0) = true
+          simp only [ne_eq, decide_eq_true_eq]
+          omega
+
+set_option exponentiation.threshold 1100 in
 /-- **Membership v5d's simulation-extractability.** -/
 theorem simExtractable_holds :
     Security.Membership.SimExtractable Soundness.membershipExtractor Membership.Zk.Compose.simulator := by
-  sorry
+  intro adversary k Q hQ hk
+  have hgood : ∀ index, (adversary index).AllQueries (SeGood (decide (k ≠ 0))) := fun index ↦
+    allQueries_seGood k (hk index)
+  refine (se_le_ideal adversary _ hgood).trans ((idealExperiment_le _ _ (reduction_budget hQ _)).trans ?_)
+  unfold seBound Security.Membership.proofCalls
+  by_cases hk0 : k = 0
+  · subst hk0
+    simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.cast_zero, zero_mul,
+      add_zero]
+    have hT : ((Q : ℚ) + 2 ^ 22) ^ 2 / 2 ^ 508 ≤ ((Q : ℚ) + 2 ^ 33) ^ 2 / 2 ^ 508 := by
+      gcongr <;> norm_num
+    push_cast at *
+    linarith
+  · have hk1 : 1 ≤ k := Nat.one_le_iff_ne_zero.mpr hk0
+    simp only [ne_eq, hk0, not_false_eq_true, decide_true, ↓reduceIte]
+    have hks := ksBound_mono (Q := Q + (5 * 2 ^ 19 + 24)) (Q' := Q + k * 2 ^ 33) (by
+      have : 2 ^ 33 ≤ k * 2 ^ 33 := Nat.le_mul_of_pos_left _ hk1
+      omega)
+    have hkq : (1 : ℚ) ≤ k := by exact_mod_cast hk1
+    have hT : (((Q + (5 * 2 ^ 19 + 24) : ℕ) : ℚ) + 2 ^ 22) ^ 2 / 2 ^ 508 ≤
+        ((Q : ℚ) + (k : ℚ) * 2 ^ 33 + 2 ^ 33) ^ 2 / 2 ^ 508 := by
+      push_cast
+      gcongr ?_ ^ 2 / _
+      nlinarith
+    push_cast at *
+    linarith
 
 end Membership.Se
 

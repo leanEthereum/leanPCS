@@ -77,15 +77,6 @@ def SeGood (full : Bool) : SeQuery → Prop
   | .model _ => True
   | .simulate _ => full = true
 
-/-- **Simulation-extractability's experiment is no likelier to be won than knowledge soundness's in the simulator's
-world is broken by the reduction**, when the adversary asks for proofs only if `full`. -/
-theorem se_le_ideal (adversary : SeAdversary) (full : Bool)
-    (hgood : ∀ index, (adversary index).AllQueries (SeGood full)) :
-    Rpm.Pr (seExperiment simulator adversary) (BreaksSimExtractability Soundness.membershipExtractor) ≤
-      Rpm.Pr (idealExperiment (reduction adversary full))
-        (BreaksKnowledgeSoundness Soundness.membershipExtractor) := by
-  sorry
-
 /-- **The reduction's calls**: the adversary's, and the setup's when `full`. -/
 theorem reduction_budget {adversary : SeAdversary} {Q : Nat}
     (hQ : ∀ index, (adversary index).QueryCostAtMost Security.Membership.SeQuery.callCost Q) (full : Bool) :
