@@ -82,28 +82,6 @@ theorem allCommitted (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals
   simp only [hne]
   rfl
 
-/-- **`layoutVars`**: every stack has at most the batch's variables. -/
-theorem layoutVars (S : Shape) (c : Commitment) : (layoutOf S c).vars ≤ batchV S := by
-  unfold layoutOf batchV batchVarsOf
-  generalize layoutsOf S = L
-  have key : ∀ (L : List (Commitment × StackLayout)) (m : ℕ), m ≤ L.foldl (fun m (x : Commitment × StackLayout) ↦
-      max m x.2.vars) m ∧ ∀ x ∈ L, x.2.vars ≤ L.foldl (fun m (x : Commitment × StackLayout) ↦ max m x.2.vars) m := by
-    intro L
-    induction L with
-    | nil => intro m; simp
-    | cons y L ih =>
-      intro m
-      obtain ⟨h1, h2⟩ := ih (max m y.2.vars)
-      refine ⟨le_trans (le_max_left _ _) h1, fun x hx ↦ ?_⟩
-      rcases List.mem_cons.mp hx with rfl | hx
-      · exact le_trans (le_max_right _ _) h1
-      · exact h2 x hx
-  cases h : List.find? (fun x : Commitment × StackLayout ↦ x.1 == c) L with
-  | none => simp only [Option.map_none, Option.getD_none]; exact Nat.zero_le _
-  | some x =>
-    simp only [Option.map_some, Option.getD_some]
-    exact (key L 0).2 x (List.mem_of_find?_eq_some h)
-
 /-! ## Flock's result has its shape -/
 
 theorem length_decodeSC : ∀ (c : E) (es : List (Option E)) (d : Done),
