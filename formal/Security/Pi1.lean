@@ -74,10 +74,11 @@ def acceptsWith (fs : KeccakState → Rpm.Comp KeccakState) (deployment : Deploy
 
 /-! ## Knowledge soundness -/
 
-/-- **A straight-line extractor**: the Keccak VM's witness from the shape, the public input, the proof's stream and
-the calls of the setup and the adversary with their answers, oldest first. It runs nothing again: it reads the stream
-for the commitment it extracts under (`C1`'s root and out-of-domain answer). -/
-abbrev Extractor : Type := Spec.Pi1.Shape → Bytes → Bytes → Rpm.Log → Spec.KeccakVm.Witness
+/-- **A straight-line extractor**: the Keccak VM's witness from the deployment (the shape and the program: the
+statement), the public input, the proof's stream and the calls of the setup and the adversary with their answers,
+oldest first. It runs nothing again: it reads the stream for the commitment it extracts under (`C1`'s root and
+out-of-domain answer), and the program for the execution's step count. -/
+abbrev Extractor : Type := Deployment → Bytes → Bytes → Rpm.Log → Spec.KeccakVm.Witness
 
 /-- An adversary: given the setup commitment, a public input, a stream and openings, with coins, `π` and `π⁻¹`. -/
 abbrev Adversary : Type := LeanPcs.Commitment → Rpm.Comp Attempt
@@ -105,7 +106,7 @@ length: the recursion's frames carry 32), and the extracted witness is not a val
 def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (outcome : Outcome) : Prop :=
   outcome.accepted = true ∧ outcome.attempt.publicInput.length = 32 ∧
     ¬ Spec.KeccakVm.KvHolds deployment.program outcome.attempt.publicInput
-      (extractor deployment.shape outcome.attempt.publicInput outcome.attempt.stream outcome.log)
+      (extractor deployment outcome.attempt.publicInput outcome.attempt.stream outcome.log)
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-137` a call (π1-rec4's weakest round after its
 lists, its narrow batch challenges: 137.63 bits at 8 signatures, 139.61 at 128, `params/`), charged on the adversary's
