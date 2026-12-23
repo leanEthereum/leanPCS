@@ -90,7 +90,8 @@ theorem setupBlock_address (program : Spec.KeccakVm.Program) {shape : Shape} (hs
   have hi' : 2 ^ (shape.logBytecode + 4) + i < 2 ^ (setupShape shape).n := by omega
   simp only [stackOf, hi', ↓reduceDIte, setupWords, Vector.getElem_ofFn]
   rw [← setupLayout, ht, ha]
-  have hn : ¬ (0 ≤ 2 ^ (shape.logBytecode + 4) + i ∧ 2 ^ (shape.logBytecode + 4) + i < 0 + 2 ^ (shape.logBytecode + 4)) :=
+  have hn : ¬ (0 ≤ 2 ^ (shape.logBytecode + 4) + i ∧
+      2 ^ (shape.logBytecode + 4) + i < 0 + 2 ^ (shape.logBytecode + 4)) :=
     fun h ↦ by omega
   simp only [List.headD_cons, hn, ↓reduceIte, Nat.le_add_right, Nat.add_lt_add_iff_left, hi, and_self,
     Nat.add_sub_cancel_left]
