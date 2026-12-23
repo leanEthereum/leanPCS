@@ -36,6 +36,7 @@ public import Pi1.Ids.Weight
 public import Pi1.Ids.Limbs
 public import Pi1.Ids.WMle
 public import Pi1.Ids.Degrees
+public import Pi1.Ids.RingIn
 
 /-!
 # π1-rec4's round-by-round PIOP
