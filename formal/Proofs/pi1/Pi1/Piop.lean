@@ -7,6 +7,7 @@ public import Pi1.Piop.Sound3
 public import Pi1.Piop.Op4
 public import Pi1.Piop.Sound4a
 public import Pi1.Piop.Sound4b
+public import Pi1.Piop.Adapt
 
 /-!
 # π1-rec4's round-by-round PIOP
