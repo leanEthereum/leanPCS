@@ -106,7 +106,7 @@ theorem pinInterp_eval (st : Statement) (x : K) :
   rw [inner_eq x k, pinWeights_getD k, Polynomial.eval_mul, Polynomial.eval_C]
   unfold Lagrange.basis Lagrange.basisDivisor
   rw [Polynomial.eval_prod]
-  simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_sub, Polynomial.eval_X,
+  simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_add, Polynomial.eval_X,
     Finset.prod_mul_distrib, ← Finset.prod_inv_distrib, pinPos_eq', CharTwo.sub_eq_add]
   show _ = anchorValues st.words k * _
   ring
@@ -118,7 +118,7 @@ theorem chain_length {F : Type} [Add F] [Mul F] : ∀ (n : ℕ) (x : F), (chain 
   | n + 1, x => by rw [chain, List.length_cons, chain_length n]
 
 theorem evalLinearized_eq (tau : List K) (y : K) :
-    evalLinearized tau y = ∑ k ∈ range tau.length, tau.getD k 0 * sq^[k] y := by
+    evalLinearized tau y = ∑ k ∈ range tau.length, tau.getD k 0 * QuotientSecurity.sq^[k] y := by
   unfold evalLinearized
   have key : ∀ (ws ts : List K) (n : ℕ), ws.length = n → ts.length = n → ∀ a : K,
       (ws.zip ts).foldl (fun acc (p : K × K) ↦ acc + p.2 * p.1) a =
@@ -145,7 +145,7 @@ theorem rowsNextAt_eq (s : E) : Membership.Claims.rowsNextAt s =
 theorem tau_length : (rowsVanishing 23).length = 23 := by
   simp only [rowsVanishing, List.length_append, List.length_map, List.length_range, List.length_singleton]
 
-theorem sq_iterate_one (k : ℕ) : sq^[k] (1 : K) = if k = 0 then 1 else 0 := by
+theorem sq_iterate_one (k : ℕ) : QuotientSecurity.sq^[k] (1 : K) = if k = 0 then 1 else 0 := by
   have h := Membership.Claims.Ntt.iterate_betaAt (Membership.Claims.Ntt.cantorUpTo (N := 1) (by decide))
     (i := 0) (by norm_num) k
   rw [show betaAt 0 = 1 from Membership.F0.cB.zero] at h
@@ -159,7 +159,7 @@ theorem rows_eval (x : K) : evalLinearized (rowsVanishing 23) (x + 1) = (Members
   apply ofK_injective
   rw [← map_eval_ofK, Membership.Claims.vRows1_eval Membership.F0.wiring, evalLinearized_eq, tau_length, ofK_sum,
     rowsNextAt_eq, Membership.Claims.foldl_add_eq_sum, ← List.sum_toFinset _ List.nodup_range, List.toFinset_range]
-  have e1 : ∀ k ∈ range 23, ofK ((rowsVanishing 23).getD k 0 * sq^[k] (x + 1)) =
+  have e1 : ∀ k ∈ range 23, ofK ((rowsVanishing 23).getD k 0 * QuotientSecurity.sq^[k] (x + 1)) =
       ofK ((rowsVanishing 23).getD k 0) * (chain (ofK x) 24).getD k 0 +
         (if k = 0 then ofK ((rowsVanishing 23).getD k 0) else 0) := by
     intro k hk
@@ -315,7 +315,7 @@ theorem natDegree_numer_le (I : Membership.F1.Index P) (st : Membership.F1.Param
     refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (t1.trans (by omega))
       (t2.trans (by omega))) ?_
     exact (natDegree_mul_le_of_le hCY t5).trans (by omega)
-  have hhD := natDegree_mul_le_of_le (m := N - 1) (by omega) (natDegree_mul_le_of_le hDu hDv)
+  have hhD := natDegree_mul_le_of_le (show h.natDegree ≤ N - 1 by omega) (natDegree_mul_le_of_le hDu hDv)
   unfold numer
   exact natDegree_add_le_of_degree_le (hhD.trans (by omega)) hrest
 
@@ -333,7 +333,7 @@ theorem code_point (I : Membership.F1.Index P) (st : Membership.F1.Params.Stmt K
       ofK zp⁻¹ = Q.eval (ofK x) := by
   rw [hrho]
   have hZ : (Membership.F1.mapE (Membership.F1.vT' P) : E[X]).eval (ofK x) = ofK zp := by
-    rw [hzp]; exact Membership.F1.mapE_eval _ _
+    rw [hzp]; exact map_eval_ofK _ _
   have hz0' : (ofK zp : E) ≠ 0 := fun h0 => hz0 (ofK_injective (h0.trans ofK_zero.symm))
   have hN : (numer I st g H α).eval (ofK x) = ofK zp * Q.eval (ofK x) := by
     rw [← hQ, Polynomial.eval_mul, hZ]
@@ -369,7 +369,7 @@ theorem monic_vT' : (Membership.F1.mapE (Membership.F1.vT' P0) : E[X]).Monic := 
 theorem natDegree_vT' : (Membership.F1.mapE (Membership.F1.vT' P0) : E[X]).natDegree = 2 ^ 23 := by
   rw [mapE_vT']; exact digit_natDegree 23
 
-theorem vT'_eval_K (x : K) : (Membership.F1.vT' P0).eval x = sq^[23] x := by
+theorem vT'_eval_K (x : K) : (Membership.F1.vT' P0).eval x = QuotientSecurity.sq^[23] x := by
   rw [Membership.Claims.vT'_eq, digitPoly_eval]
 
 theorem xc_not_mem {i : ℕ} (hi : i < 2 ^ 24) : xc i ∉ P0.T' := fun h => by
@@ -612,8 +612,9 @@ theorem nov_ddC : nov 0 24 (fun j => (ddC st u v α).getD j 0) = lowDD α + C (o
       ((natDegree_C _).le.trans (Nat.zero_le _))).trans_lt (by norm_num)) fun i hi => ?_
   rw [ddC_eq]
   refine (nov_coefficients_E (m := 24) (by decide) (cosetOffset 24) _ (qParts_size _ _ _ _ _ _ _) hi).trans ?_
-  rw [qParts_getD _ _ _ _ _ _ _ hi, qPair_snd st u v α hi, lowDD, Polynomial.eval_add, Polynomial.eval_sub,
-    Polynomial.eval_mul, Polynomial.eval_C, digit24_coset hi]
+  rw [qParts_getD _ _ _ _ _ _ _ hi, qPair_snd st u v α hi, lowDD]
+  simp only [Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_C]
+  rw [digit24_coset hi]
   ring
 
 end Run

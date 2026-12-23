@@ -239,7 +239,7 @@ theorem ddC_top : (ddC st u v α).getD (2 ^ 23) 0 = ∑ e ∈ range 5, α ^ e * 
     fun i hi ↦ (qParts_getD _ _ _ _ _ _ _ hi).trans (pair_expand α _ _ i)
   rw [ddC_eq, Membership.Claims.Ntt.coefficients_getD_E' 24 _ _ (qParts_size _ _ _ _ _ _ _) _ (by norm_num),
     coefficientsF_congr lam24 24 hV (by norm_num), coefficientsF_sum]
-  exact Finset.sum_congr rfl fun e _ ↦ by rw [← coefficientsF_ofK]; rfl
+  exact Finset.sum_congr rfl fun e _ ↦ congrArg (α ^ e * ·) (coefficientsF_ofK lam24 24 _ (2 ^ 23)).symm
 
 theorem c4_eq_zero : cE 4 = 0 := by
   show coefficientsF lam24 24 (fun _ ↦ (1 : K)) (2 ^ 23) = 0

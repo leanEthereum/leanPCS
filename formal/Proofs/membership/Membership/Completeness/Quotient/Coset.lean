@@ -5,6 +5,7 @@
 module
 
 public import Membership.Completeness.Quotient.Novel
+public import Spec.Membership.Prover
 
 /-!
 # The transforms as novel-basis polynomials, and the quotient's coset
@@ -35,10 +36,10 @@ open Membership.Claims (cubeIdx)
 
 theorem ofK_eq (a : K) : ofK a = algebraMap K E a := rfl
 
-theorem ofK_sq (x : K) : ofK (sq x) = sq (ofK x) := by
-  simp only [sq, ofK_add, ofK_mul]
+theorem ofK_sq (x : K) : ofK (QuotientSecurity.sq x) = QuotientSecurity.sq (ofK x) := by
+  simp only [QuotientSecurity.sq, ofK_add, ofK_mul]
 
-theorem ofK_sq_iterate (k : ℕ) (x : K) : ofK (sq^[k] x) = sq^[k] (ofK x) := by
+theorem ofK_sq_iterate (k : ℕ) (x : K) : ofK (QuotientSecurity.sq^[k] x) = QuotientSecurity.sq^[k] (ofK x) := by
   induction k generalizing x with
   | zero => rfl
   | succ k ih =>
@@ -188,7 +189,7 @@ theorem coset_ext24 {p q : E[X]} (hp : p.natDegree < 2 ^ 24) (hq : q.natDegree <
     exact lt_of_le_of_lt (natDegree_sub_le _ _) (max_lt hp hq)
 
 theorem iterate_coset {k i : ℕ} (hk : k ≤ 24) (hi : i < 2 ^ 24) :
-    sq^[k] (xc i) = betaAt (24 - k) + point (i / 2 ^ k) := by
+    QuotientSecurity.sq^[k] (xc i) = betaAt (24 - k) + point (i / 2 ^ k) := by
   unfold xc cosetOffset
   rw [sq_iterate_add, ← Membership.Claims.Ntt.S_eq_sq,
     Membership.Claims.Ntt.iterate_betaAt (Membership.Claims.Ntt.cantorUpTo (N := 25) (by decide)) (by norm_num),
@@ -196,7 +197,7 @@ theorem iterate_coset {k i : ℕ} (hk : k ≤ 24) (hi : i < 2 ^ 24) :
       (by decide) hi hk]
 
 /-- **`w₂₃` does not vanish on the coset.** -/
-theorem w23_coset_ne {i : ℕ} (hi : i < 2 ^ 24) : sq^[23] (xc i) ≠ 0 := by
+theorem w23_coset_ne {i : ℕ} (hi : i < 2 ^ 24) : QuotientSecurity.sq^[23] (xc i) ≠ 0 := by
   rw [iterate_coset (by norm_num) hi]
   have hq : i / 2 ^ 23 < 2 ^ 1 := by omega
   have e := Membership.F0.point_add_two_pow (k := 1) (by decide) hq
@@ -208,7 +209,7 @@ theorem w23_coset_ne {i : ℕ} (hi : i < 2 ^ 24) : sq^[23] (xc i) ≠ 0 := by
   omega
 
 /-- **`w₂₄` is `1` on the coset.** -/
-theorem w24_coset {i : ℕ} (hi : i < 2 ^ 24) : sq^[24] (xc i) = 1 := by
+theorem w24_coset {i : ℕ} (hi : i < 2 ^ 24) : QuotientSecurity.sq^[24] (xc i) = 1 := by
   rw [iterate_coset le_rfl hi, Nat.div_eq_of_lt hi, Membership.Claims.point_zero, add_zero]
   exact Membership.F0.cB.zero
 
@@ -257,7 +258,7 @@ noncomputable def BE : CantorBasis E basisSize where
     show ofK (betaAt 0) = 1
     rw [show betaAt 0 = 1 from Membership.F0.cB.zero, ofK_one]
   succ k hk := by
-    show sq (ofK (betaAt (k + 1))) = ofK (betaAt k)
+    show QuotientSecurity.sq (ofK (betaAt (k + 1))) = ofK (betaAt k)
     rw [← ofK_sq]
     exact congrArg ofK (Membership.F0.cB.succ k hk)
 

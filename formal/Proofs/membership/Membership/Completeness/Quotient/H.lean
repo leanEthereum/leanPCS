@@ -56,9 +56,13 @@ noncomputable abbrev I0 : Membership.F1.Index (params Membership.F0.wiring) :=
 /-- The deployed half domain. -/
 noncomputable abbrev P0 : Membership.F1.Params K := params Membership.F0.wiring
 
-theorem I0_sigmaU : I0.sigmaU = nov 0 23 (fun j => deployedIndex.sigmaU.getD j 0) := tablePoly_getD _
+theorem I0_sigmaU : I0.sigmaU = nov 0 23 (fun j => deployedIndex.sigmaU.getD j 0) := by
+  show tablePoly (fun b : Fin 23 → Bool ↦ deployedIndex.sigmaU.getD (cubeIdx b) 0) = _
+  exact tablePoly_getD _
 
-theorem I0_sigmaV : I0.sigmaV = nov 0 23 (fun j => deployedIndex.sigmaV.getD j 0) := tablePoly_getD _
+theorem I0_sigmaV : I0.sigmaV = nov 0 23 (fun j => deployedIndex.sigmaV.getD j 0) := by
+  show tablePoly (fun b : Fin 23 → Bool ↦ deployedIndex.sigmaV.getD (cubeIdx b) 0) = _
+  exact tablePoly_getD _
 
 theorem sigmaU_eval_point {p : ℕ} (hp : p < 2 ^ 23) : I0.sigmaU.eval (point p) = sVals.1.getD p 0 := by
   rw [I0_sigmaU, Membership.Claims.deployedIndex_sigmaU]
@@ -68,11 +72,13 @@ theorem sigmaV_eval_point {p : ℕ} (hp : p < 2 ^ 23) : I0.sigmaV.eval (point p)
   rw [I0_sigmaV, Membership.Claims.deployedIndex_sigmaV]
   exact coefficients_eval_K sVals.2 (Membership.Claims.sigmaValues_snd_size _) hp
 
-theorem msg₁_u (u v : Array K) : (msg₁ u v).u = nov 0 23 (fun j => (coefficients 23 0 u).getD j 0) :=
-  tablePoly_getD _
+theorem msg₁_u (u v : Array K) : (msg₁ u v).u = nov 0 23 (fun j => (coefficients 23 0 u).getD j 0) := by
+  show tablePoly (fun b : Fin 23 → Bool ↦ (coefficients 23 0 u).getD (cubeIdx b) 0) = _
+  exact tablePoly_getD _
 
-theorem msg₁_v (u v : Array K) : (msg₁ u v).v = nov 0 23 (fun j => (coefficients 23 0 v).getD j 0) :=
-  tablePoly_getD _
+theorem msg₁_v (u v : Array K) : (msg₁ u v).v = nov 0 23 (fun j => (coefficients 23 0 v).getD j 0) := by
+  show tablePoly (fun b : Fin 23 → Bool ↦ (coefficients 23 0 v).getD (cubeIdx b) 0) = _
+  exact tablePoly_getD _
 
 theorem msg₁_u_eval (u v : Array K) (hu : u.size = 2 ^ 23) {p : ℕ} (hp : p < 2 ^ 23) :
     (msg₁ u v).u.eval (point p) = u.getD p 0 := by
@@ -127,7 +133,8 @@ theorem ne_label {α : E} (hα : α ∉ alphaBad) (c : Cell P0.R') : α + algebr
   have hc : Membership.F0.idx c < 2 ^ 24 := by have := Membership.F0.idx_lt c; norm_num at this ⊢; omega
   refine hα (Finset.mem_union_left _ (Finset.mem_image.mpr ⟨labelIndex (Membership.F0.idx c) (2 ^ 24),
     Finset.mem_range.mpr (Membership.F0.labelIndex_lt hc), ?_⟩))
-  rw [e, Membership.Claims.params_ℓ]
+  have hl : P0.ℓ c = cellLabel (Membership.F0.idx c) (2 ^ 24) := Membership.Claims.params_ℓ c
+  rw [e, hl]
   rfl
 
 /-! ## The identity on `T'` -/
