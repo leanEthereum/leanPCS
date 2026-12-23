@@ -274,6 +274,7 @@ def leanpcs(lists):
     uni.EPS_WHIR = EPS_LEANPCS
     try:
         pi1 = {x: uni.pi1(x, "rec4") for x in (8, 128, 400)}
+        pi1.update({("rec5", x): uni.pi1(x, "rec5") for x in (8, 128, 400)})
         worst, pi2_bits = pi2_bound()
         calc, _ = recursion_bits()
         v7 = pi2v7_bound(), pi2v7_rounds()
@@ -333,6 +334,14 @@ def main():
         print(f"  lists {name}: pi1-rec4 {pi1[128]['total']:.2f} (128 signatures; weakest: {pi1[128]['weakest'][0]},"
               f" {bits(pi1[128]['weakest'][1]):.2f}), {pi1[400]['total']:.2f} (400), {pi1[8]['total']:.2f} (8); pi2 {pi2_bits:.2f} (weakest"
               f" {bits(worst):.2f}); the recursion {calc:.2f} bits as Q / ε at Q = 2^64")
+        r5 = {x: pi1[("rec5", x)] for x in (8, 128, 400)}
+        print(f"    pi1-rec5 (docs/night/pi1fs.md): {r5[128]['total']:.2f} (128 signatures; weakest:"
+              f" {r5[128]['weakest'][0]}, {bits(r5[128]['weakest'][1]):.2f}), {r5[400]['total']:.2f} (400),"
+              f" {r5[8]['total']:.2f} (8)")
+        for label, num, b, count, union in r5[8]["rounds"]:
+            e = err(num, b)
+            print(f"      8 signatures: {label:72s} {bits(e):6.1f} {bits(e * union):6.1f}"
+                  + (f"   (x{count})" if count > 1 else ""))
         print(f"    pi2v7 (docs/night/rlcvp.md, lists {lw7} · {lq7}): {b7:.2f} bits (weakest {bits(w7):.2f}); the recursion"
               f" stays pi1-rec4's")
         for label, num, union in rs7:

@@ -39,6 +39,8 @@ use crate::pi2::verifier::{Reduced, Spec};
 pub struct Options {
     /// π2's rows: `compile::LOG_WIDTH` (D8t's rows of 8) or `compile::S32_LOG_WIDTH` (S32's rows of 32).
     pub log_width: u8,
+    /// π1's variant: [`crate::PI1`] (π1-rec4), or `KECCAK_REC5` (π1-rec5, `docs/night/pi1fs.md`).
+    pub pi1: leanvm_univariate::Variant,
     /// The fast provers (π1's `C1` codeword and π2's `Q` codeword kept for their openings, `Q`'s stack kept between
     /// proofs) rather than the low-memory ones (`docs/night/rprov.md`).
     pub fast: bool,
@@ -161,13 +163,13 @@ impl Pipeline {
         let pi1_f = SetupCommitment::new(&shape, &leanvm_univariate::prover::columns::setup_polys(&trace));
         let roots = pi1_f.roots();
         let config = Config {
-            variant: crate::PI1,
+            variant: options.pi1,
             low_memory: !options.fast,
             check: false,
             garbage: false,
             roots,
         };
-        let recorded = record_verifier_with(&shape, crate::PI1, &roots);
+        let recorded = record_verifier_with(&shape, options.pi1, &roots);
         let pi1 = started.elapsed().as_secs_f64();
         let public = trace.public_input();
         // π2's circuit and its witness plan depend on π1's verifier only: compiled on a zero stream.

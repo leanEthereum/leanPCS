@@ -11,7 +11,7 @@
 
 #![allow(dead_code)]
 
-use leanvm_univariate::{KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, Shape, Variant};
+use leanvm_univariate::{KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, KECCAK_REC5, Shape, Variant};
 
 /// The four bytes the vectors' calldata starts with: the selector of `verify(bytes32,bytes)`, which π1's contracts took
 /// when the vectors were written. A contract's calldata is what follows.
@@ -35,12 +35,14 @@ pub struct Vector {
 }
 
 /// The configurations by name: `keccak` the Keccak VM's main line (`KECCAK_MAIN`), `keccak_rec3` its π1-rec3
-/// (`KECCAK_REC3`), `keccak_rec4` its π1-rec4 (`KECCAK_REC4`, the recursion's (`docs/leanvm/univariate/SPEC.md` §14.4)).
+/// (`KECCAK_REC3`), `keccak_rec4` its π1-rec4 (`KECCAK_REC4`, the recursion's (`docs/leanvm/univariate/SPEC.md` §14.4)),
+/// `keccak_rec5` its π1-rec5 (`KECCAK_REC5`, `docs/night/pi1fs.md`).
 pub fn variant_of(config: &str) -> Variant {
     match config {
         "keccak" => KECCAK_MAIN,
         "keccak_rec3" => KECCAK_REC3,
         "keccak_rec4" => KECCAK_REC4,
+        "keccak_rec5" => KECCAK_REC5,
         other => panic!("no configuration {other}"),
     }
 }
@@ -50,6 +52,7 @@ pub fn name_of(variant: Variant) -> &'static str {
         v if v == KECCAK_MAIN => "keccak",
         v if v == KECCAK_REC3 => "keccak_rec3",
         v if v == KECCAK_REC4 => "keccak_rec4",
+        v if v == KECCAK_REC5 => "keccak_rec5",
         _ => "keccak_other",
     }
 }
