@@ -368,6 +368,53 @@ theorem chunk_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c 
         Option.getD_some, chunkBytes]
       exact this
 
+theorem chunksBits_cons (tr : Trace) (ch : Chunk) (rest : List Chunk) (e : Nat) :
+    chunksBits tr (ch :: rest) e =
+      ((chunkBits tr e ch).1 ++ (chunksBits tr rest (e + (chunkBits tr e ch).2.length)).1,
+        (chunkBits tr e ch).2 ++ (chunksBits tr rest (e + (chunkBits tr e ch).2.length)).2) := by
+  simp only [chunksBits]
+
+theorem list_getD_append_left {α : Type} (l l' : List α) (d : α) {j : Nat} (h : j < l.length) :
+    (l ++ l').getD j d = l.getD j d := List.getD_append _ _ _ _ h
+
+/-- **The chunks' bits hold their bytes.** -/
+theorem chunks_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F tr = true) {cr : ClaimRec}
+    {iv P : Spec.Bytes} {X : Array Value}
+    (hXc : ∀ x < tr.nodes.size, operandsOf (tr.nodes.getD x default) = [] →
+      X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P (streamOf c F tr w) X)) :
+    ∀ (chunks : List Chunk) (e : Nat), (∀ x, Chunk.elem x ∈ chunks → x < tr.nodes.size) →
+      (∀ e' < (chunksBits tr chunks e).2.length, ∀ q < 192, mval c F w tr cr (.free (e + e') q) =
+        ofBool (msgBit (scalarBytes (X[(chunksBits tr chunks e).2.getD e' 0]!).toE) q)) →
+      (∀ k, MBit.stream k ∈ (chunksBits tr chunks e).1 → tr.hashed.getD (k / 8) false = true) →
+      (chunksBits tr chunks e).1.length = 8 * (chunks.flatMap (chunkBytes (streamOf c F tr w) X)).length ∧
+        ∀ j < (chunksBits tr chunks e).1.length, mval c F w tr cr ((chunksBits tr chunks e).1.getD j default) =
+          ofBool (msgBit (chunks.flatMap (chunkBytes (streamOf c F tr w) X)) j) := by
+  intro chunks
+  induction chunks with
+  | nil => intro e _ _ _; simp [chunksBits]
+  | cons ch rest ih =>
+    intro e hx hfree hstream
+    rw [chunksBits_cons] at hfree hstream ⊢
+    simp only [List.length_append] at hfree
+    obtain ⟨h1, h2⟩ := chunk_bits hok hw hb (cr := cr) (e := e) ch hXc (fun x hch ↦ hx x (by rw [hch]; simp))
+      (fun e' he' q hq ↦ by
+        have := hfree e' (by omega) q hq
+        rwa [list_getD_append_left _ _ _ he'] at this)
+      (fun k hk ↦ hstream k (List.mem_append_left _ hk))
+    obtain ⟨h3, h4⟩ := ih (e + (chunkBits tr e ch).2.length) (fun x hxr ↦ hx x (List.mem_cons_of_mem _ hxr))
+      (fun e' he' q hq ↦ by
+        have := hfree ((chunkBits tr e ch).2.length + e') (by omega) q hq
+        rwa [List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left, ← Nat.add_assoc] at this)
+      (fun k hk ↦ hstream k (List.mem_append_right _ hk))
+    rw [List.flatMap_cons]
+    refine ⟨by rw [List.length_append, List.length_append, h1, h3]; ring, fun j hj ↦ ?_⟩
+    rw [msgBit_append]
+    by_cases hj1 : j < (chunkBits tr e ch).1.length
+    · rw [list_getD_append_left _ _ _ hj1, ite_eq_left (by omega)]
+      exact h2 j hj1
+    · rw [List.getD_append_right _ _ _ _ (by omega), ite_eq_right (by omega), ← h1]
+      exact h4 _ (by simp at hj; omega)
+
 end Pi2.Circuit
 
 end
