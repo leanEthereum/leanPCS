@@ -72,13 +72,15 @@ theorem Rel.default {w : Val} : Rel.R w (default : Nat × E) (default : E) :=
 /-! ## Moving hypotheses to a larger valuation -/
 
 open Lean Elab Tactic Meta in
-/-- **`rel_up hw`**, `hw : w.Le w'`: every hypothesis `Rel.R w a b` becomes `Rel.R w' a b`. -/
+/-- **`rel_up hw`**, `hw : w.Le w'`: every hypothesis `Rel.R w a b` becomes `Rel.R w' a b` (the relation
+hypotheses keep their order, so a name refers to the latest). -/
 elab "rel_up " hw:term : tactic => withMainContext do
   let hwE ← elabTerm hw none
   let hwTy ← instantiateMVars (← inferType hwE)
   unless hwTy.isAppOfArity ``Val.Le 2 do throwError "rel_up: {hwTy} is not a `Val.Le`"
   let w := hwTy.appFn!.appArg!
   let mut g ← getMainGoal
+  let mut moved := false
   for ldecl in ← getLCtx do
     if ldecl.isImplementationDetail then continue
     let ty ← instantiateMVars ldecl.type
@@ -86,6 +88,11 @@ elab "rel_up " hw:term : tactic => withMainContext do
       if ← isDefEq (ty.getArg! 3) w then
         let newE ← mkAppM ``Rel.mono #[hwE, ldecl.toExpr]
         let g1 ← g.assert ldecl.userName (← inferType newE) newE
+        let (_, g2) ← g1.intro1P
+        g ← g2.tryClear ldecl.fvarId
+        moved := true
+      else if moved then
+        let g1 ← g.assert ldecl.userName ty ldecl.toExpr
         let (_, g2) ← g1.intro1P
         g ← g2.tryClear ldecl.fvarId
   replaceMainGoal [g]
