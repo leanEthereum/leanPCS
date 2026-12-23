@@ -237,6 +237,155 @@ theorem batchSmall_reference : batchV Data.reference ≤ 64 := by
 theorem batchSmall_bench8 : batchV Data.bench8 ≤ 64 := by
   rw [batchV_eq, Pi1.Sound.Link.batchVars_bench8]; norm_num
 
+/-! ## `q_flock`'s block -/
+
+theorem fold_aligned : ∀ (P : List (Column × ℕ × ℕ)) (acc : List (Column × ℕ × ℕ × ℕ) × ℕ),
+    P.Pairwise (fun a b ↦ b.2.2 ≤ a.2.2) → (∀ x ∈ P, 2 ^ x.2.2 ∣ acc.2) →
+      ∀ b ∈ (P.foldl blkStep acc).1, b ∈ acc.1 ∨ 2 ^ b.2.2.1 ∣ b.2.2.2
+  | [], _, _, _, b, hb => Or.inl hb
+  | x :: P, (blocks, offset), hs, hd, b, hb => by
+    rw [List.foldl_cons] at hb
+    have hs' := List.pairwise_cons.mp hs
+    have hd' : ∀ y ∈ P, 2 ^ y.2.2 ∣ (blkStep (blocks, offset) x).2 := by
+      intro y hy
+      obtain ⟨c, l, v⟩ := x
+      simp only [blkStep]
+      exact Nat.dvd_add (hd y (List.mem_cons_of_mem _ hy))
+        (Nat.pow_dvd_pow 2 (hs'.1 y hy))
+    rcases fold_aligned P _ hs'.2 hd' b hb with h | h
+    · obtain ⟨c, l, v⟩ := x
+      simp only [blkStep, List.mem_append, List.mem_singleton] at h
+      rcases h with h | rfl
+      · exact Or.inl h
+      · exact Or.inr (hd _ List.mem_cons_self)
+    · exact Or.inr h
+
+theorem fold_inside : ∀ (P : List (Column × ℕ × ℕ)) (acc : List (Column × ℕ × ℕ × ℕ) × ℕ),
+    (∀ b ∈ acc.1, b.2.2.2 + 2 ^ b.2.2.1 ≤ acc.2) →
+      ∀ b ∈ (P.foldl blkStep acc).1, b.2.2.2 + 2 ^ b.2.2.1 ≤ (P.foldl blkStep acc).2
+  | [], _, h => h
+  | x :: P, (blocks, offset), h => by
+    refine fold_inside P _ fun b hb ↦ ?_
+    obtain ⟨c, l, v⟩ := x
+    simp only [blkStep, List.mem_append, List.mem_singleton] at hb ⊢
+    rcases hb with hb | rfl
+    · exact (h b hb).trans (Nat.le_add_right _ _)
+    · exact le_rfl
+
+theorem fold_proj : ∀ (P : List (Column × ℕ × ℕ)) (acc : List (Column × ℕ × ℕ × ℕ) × ℕ),
+    (P.foldl blkStep acc).1.map (fun b ↦ (b.1, b.2.1, b.2.2.1)) = acc.1.map (fun b ↦ (b.1, b.2.1, b.2.2.1)) ++ P
+  | [], _ => by simp
+  | x :: P, (blocks, offset) => by
+    rw [List.foldl_cons, fold_proj P]
+    obtain ⟨c, l, v⟩ := x
+    simp [blkStep]
+
+theorem le_two_pow_log2Ceil (n : ℕ) (h : 2 ≤ n) : n ≤ 2 ^ Spec.Pi1.log2Ceil n := by
+  unfold Spec.Pi1.log2Ceil
+  have hn : ¬ n ≤ 1 := by omega
+  simp only [hn, ↓reduceIte]
+  have := Nat.lt_log2_self (n := n - 1)
+  omega
+
+/-- `C1`'s pieces before the sort. -/
+def c1Pieces (S : Shape) : List (Column × ℕ × ℕ) :=
+  (c1Columns S).flatMap fun (column, vars, eValued) ↦
+    (List.range (if eValued then 3 else 1)).map fun limb ↦ (column, limb, vars)
+
+theorem c1Columns_tail (S : Shape) : ∀ c ∈ (c1Columns S).tail, c.1 ≠ .qflock := by
+  simp [c1Columns]
+  rintro a b (⟨t, -, (⟨k, -, rfl, -⟩ | ⟨rfl, -⟩)⟩ | ⟨k, -, rfl, -⟩ | ⟨rfl, -⟩) <;> simp
+
+theorem pieces_qflock (v : ℕ) (R : List (Column × ℕ × Bool)) (hR : ∀ c ∈ R, c.1 ≠ .qflock) :
+    (((Column.qflock, v, false) :: R).flatMap fun (column, vars, eValued) ↦
+      (List.range (if eValued then 3 else 1)).map fun limb ↦ (column, limb, vars)).filter
+        (fun x ↦ x.1 == .qflock) = [(.qflock, 0, v)] := by
+  rw [List.flatMap_cons, List.filter_append]
+  have h2 : (R.flatMap fun (column, vars, eValued) ↦
+      (List.range (if eValued then 3 else 1)).map fun limb ↦ (column, limb, vars)).filter
+        (fun x ↦ x.1 == .qflock) = [] := by
+    refine List.filter_eq_nil_iff.mpr fun x hx ↦ ?_
+    obtain ⟨c, hc, hx⟩ := List.mem_flatMap.mp hx
+    obtain ⟨col, vars, ev⟩ := c
+    obtain ⟨k, -, rfl⟩ := List.mem_map.mp hx
+    simpa using hR _ hc
+  rw [h2]
+  rfl
+
+theorem c1Pieces_qflock (S : Shape) :
+    (c1Pieces S).filter (fun x ↦ x.1 == .qflock) =
+      [(.qflock, 0, S.heights.getD Spec.KeccakVm.opSha3 0 + qflockRowBits)] := by
+  unfold c1Pieces
+  rw [show c1Columns S = (Column.qflock, S.heights.getD Spec.KeccakVm.opSha3 0 + qflockRowBits, false) ::
+    (c1Columns S).tail from rfl]
+  exact pieces_qflock _ _ (c1Columns_tail S)
+
+/-- **`q_flock` is one aligned block of `C1`.** -/
+theorem qfBlock (D : Dep) : QfBlock D := by
+  have hL : layoutOf D.shape .c1 = StackLayout.new (c1Columns D.shape) := rfl
+  have hn : _root_.KeccakVm.kWords + D.κ = D.shape.heights.getD Spec.KeccakVm.opSha3 0 + qflockRowBits := by
+    show 11 + kappa D.shape = _
+    unfold kappa qflockRowBits
+    omega
+  have hperm : (piecesOf (c1Columns D.shape)).Perm (c1Pieces D.shape) := List.mergeSort_perm _ _
+  have hsort : (piecesOf (c1Columns D.shape)).Pairwise (fun a b ↦ b.2.2 ≤ a.2.2) := by
+    have := List.pairwise_mergeSort (le := fun a b : Column × ℕ × ℕ ↦ decide (a.2.2 ≥ b.2.2))
+      (fun a b c h1 h2 ↦ by simp only [decide_eq_true_eq] at *; omega)
+      (fun a b ↦ by simp only [Bool.or_eq_true, decide_eq_true_eq]; omega) (c1Pieces D.shape)
+    exact this.imp fun h ↦ by simpa using h
+  have hq : (piecesOf (c1Columns D.shape)).filter (fun x ↦ x.1 == .qflock) =
+      [(.qflock, 0, _root_.KeccakVm.kWords + D.κ)] := by
+    have h1 := hperm.filter (fun x ↦ x.1 == .qflock)
+    rw [c1Pieces_qflock, ← hn] at h1
+    exact List.perm_singleton.mp h1
+  rcases hR : (piecesOf (c1Columns D.shape)).foldl blkStep ([], 0) with ⟨B, total⟩
+  have hproj := fold_proj (piecesOf (c1Columns D.shape)) ([], 0)
+  rw [hR] at hproj
+  simp only [List.map_nil, List.nil_append] at hproj
+  have hBf : (B.filter fun x ↦ x.1 == .qflock).map (fun b ↦ (b.1, b.2.1, b.2.2.1)) =
+      [(.qflock, 0, _root_.KeccakVm.kWords + D.κ)] := by
+    rw [← hq, ← hproj, List.filter_map]
+    rfl
+  obtain ⟨b, hb1, hb2⟩ := List.map_eq_singleton_iff.mp hBf
+  obtain ⟨c, l, v, o⟩ := b
+  simp only [Prod.mk.injEq] at hb2
+  obtain ⟨rfl, rfl, rfl⟩ := hb2
+  have hbmem : (Column.qflock, 0, _root_.KeccakVm.kWords + D.κ, o) ∈ B :=
+    List.mem_of_mem_filter (by rw [hb1]; exact List.mem_singleton_self _)
+  have hnew : (StackLayout.new (c1Columns D.shape)).blocks = B ∧
+      (StackLayout.new (c1Columns D.shape)).vars = max (Spec.Pi1.log2Ceil (max total 2)) minVariables := by
+    rw [stackLayout_new_eq, hR]
+    exact ⟨rfl, rfl⟩
+  have hlimbs : (layoutOf D.shape .c1).limbs .qflock = [(0, _root_.KeccakVm.kWords + D.κ, o)] := by
+    rw [hL]
+    show ((StackLayout.new (c1Columns D.shape)).blocks.filter fun x ↦ x.1 == .qflock).map _ = _
+    rw [hnew.1, hb1]
+    rfl
+  have hoff : qfOff D.shape = o := by
+    unfold qfOff
+    rw [hlimbs]
+    rfl
+  refine ⟨by rw [hlimbs, hoff], ?_, ?_⟩
+  · rw [hoff]
+    have h := fold_aligned (piecesOf (c1Columns D.shape)) ([], 0) hsort (by simp) _ (by rw [hR]; exact hbmem)
+    rcases h with h | h
+    · simp at h
+    · exact Nat.mod_eq_zero_of_dvd h
+  · rw [hoff, hL, hnew.2]
+    have h := fold_inside (piecesOf (c1Columns D.shape)) ([], 0) (by simp) _ (by rw [hR]; exact hbmem)
+    rw [hR] at h
+    have h2 := le_two_pow_log2Ceil (max total 2) (le_max_right _ _)
+    have h3 : 2 ^ Spec.Pi1.log2Ceil (max total 2) ≤ 2 ^ max (Spec.Pi1.log2Ceil (max total 2)) minVariables :=
+      Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
+    have h4 : total ≤ max total 2 := le_max_left _ _
+    exact h.trans (h4.trans (h2.trans h3))
+
+/-- info: 'Pi1.Ids.qfBlock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Ids.qfBlock
+
+/-- **`RingInner`** at a batch of at most `64` variables. -/
+theorem ringInner_holds (D : Dep) (hV : batchV D.shape ≤ 64) : RingInner D := ringInner_of D hV (qfBlock D)
+
 /-- info: 'Pi1.Ids.ringInner_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Ids.ringInner_of
 
