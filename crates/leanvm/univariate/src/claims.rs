@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! Linear relations on committed polynomials, and their combination into one weighted claim per commitment
-//! (SPEC.md §8).
+//! (docs/pi1.md).
 //!
 //! A *term* is `coefficient · col(point)` for a column of a commitment's layout, read at a point (the column's own
 //! coordinates, low first), optionally Frobenius-twisted (`eq(φ^k(point), ·)`, for the ring switch). A *relation* is
@@ -22,7 +22,7 @@ pub enum Commitment {
 
 pub const COMMITMENTS: [Commitment; 3] = [Commitment::C1, Commitment::C2, Commitment::Setup];
 
-/// A column of a commitment's layout (SPEC.md §3).
+/// A column of a commitment's layout (docs/pi1.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Column {
     /// `C1`: a table's column, by leanVM's opcode and local index (`SHA3`'s lanes are the univariate copies).

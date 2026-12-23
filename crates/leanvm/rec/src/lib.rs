@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Recursion for the univariate verifier of the Keccak VM (docs/leanvm/rec/SPEC-REC.md): `π2`, a SNARK of `π1`'s
+//! Recursion for the univariate verifier of the Keccak VM (docs/recursion.md): `π2`, a SNARK of `π1`'s
 //! verifier minus its openings, its circuit compiled from that verifier's recorded graph, and the contract that runs
 //! `π2`'s verifier.
 //!
@@ -10,7 +10,7 @@
 //! - [`eval`]: the graph evaluated on a real proof's calldata, every node's value: the witness `π2`'s prover starts
 //!   from, checked against the recorded claims of the committed test vectors.
 //! - [`circuit`]: `π2`'s circuit (D8t, rows of 8) and its witness, compiled from the graph; `circuit::spec` is the
-//!   PIOP's interface (SPEC-REC.md §10).
+//!   PIOP's interface (docs/recursion.md).
 //! - [`pi2`]: `π2`'s PIOP: prover, verifier, contract.
 //! - [`statement`]: the EIP draft's claim hashes and statement (`h40`, `pcs_statement`), which π2 returns.
 //! - [`pipeline`]: the recursion end to end, from a Keccak VM trace to π2's proof and openings.
@@ -25,8 +25,7 @@ pub mod statement;
 
 use leanvm_univariate::{KECCAK_REC4, Shape, Variant};
 
-/// π1's variant under the recursion: π1-rec4 (`docs/leanvm/univariate/SPEC.md` §14.4; π1-rec3 before it, which `formal/`
-/// states).
+/// π1's variant under the recursion: π1-rec4 (`docs/pi1.md`).
 pub const PI1: Variant = KECCAK_REC4;
 
 /// The committed real π1 proofs the recursion's tests read (`crates/leanvm/univariate/tests/vectors/`): at the

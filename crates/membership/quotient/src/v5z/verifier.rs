@@ -1,11 +1,11 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! v5z's verifier: the proof's stream replayed down to three PCS claims (`docs/membership/V5Z.md` §2), and their
+//! v5z's verifier: the proof's stream replayed down to three PCS claims (`docs/membership.md`), and their
 //! openings.
 //!
 //! **Transcript** (the Keccak-256 chain of [`crate::transcript`], label [`label`]):
 //! `W` (root, answer) → `α` → `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`.
 //!
-//! **Revealed** (v5c, `docs/night/mgas.md`): `X = ũ(s)`, `C = ṽ(s + 1)` (the gate's product and the copy slot at
+//! **Revealed** (v5c, `docs/membership.md`): `X = ũ(s)`, `C = ṽ(s + 1)` (the gate's product and the copy slot at
 //! `s`), `S = ũ(s + 1) + ṽ(s)` (`V + Y`, which the gate reads only as a sum).
 //!
 //! **Claims**, `p_k = w_k(s) / (1 + w_k(s))` the coordinates of `s` in the novel basis (`k < m − 1`):
@@ -24,7 +24,7 @@
 //!
 //! The verifier checks one nonzero product (`VerifyError::Degenerate` otherwise): of the inverted `1 + w_k(s)`,
 //! `1 + ζ`, `ζ + D_u D_v`, `s + p_k` (the pins), `1 + t + s`, and of `s` and `Z'(s)`. It does not reject `s ∈ K`: soundness does
-//! not need it, and zero knowledge counts `Pr[s ∈ K] = 2^-128` in its `ε_rev` (`V5Z_HIDING.md`).
+//! not need it, and zero knowledge counts `Pr[s ∈ K] = 2^-128` in its `ε_rev` (`docs/membership.md`).
 
 use primitives::field::{F64, F192};
 
@@ -286,7 +286,7 @@ pub fn verify(
 pub struct Openings(pub [opening::Proof; 3]);
 
 /// Open the claims on the tables the proof committed and the index. The tables are taken by value: `W` and `T` are
-/// opened **exactly once each** (`V5Z.md` §2: the zero-knowledge theorems cover one opening a commitment, a second
+/// opened **exactly once each** (`docs/membership.md`: the zero-knowledge theorems cover one opening a commitment, a second
 /// opening of either at another point would show more than the masks hide). [`super::prover::Tables`] is opaque and
 /// not `Clone`, and nothing else in the crate's API opens a table, so `W` and `T` cannot be opened twice through it.
 /// Each table is freed as its opening is done with it (its words and tree once its level-0 queries are answered),

@@ -2,9 +2,8 @@
 //! The recursion end to end, from a Keccak VM trace (leanVM 9d50c92a3, `crates/leanvm/univariate/src/prover/
 //! dump_keccak`) to π2's proof and openings (`leanvm_rec::pipeline`), timed: π1-rec4's proof (with its three openings), π2's witness (replayed
 //! on π1's stream from the circuit's witness plan, `circuit::plan`), π2's proof and its three openings. π2 runs on its own
-//! thread from π1's stream on: its witness is replayed while π1's openings run, then its proof waits for them (overlapping
-//! them was no faster, on x86 and on phones: `docs/PERF_PROVER.md`, "Rejected"; `docs/night/ppipe.md`). The first pass,
-//! cold, is printed apart: a phone's single proof.
+//! thread from π1's stream on: its witness is replayed while π1's openings run, then its proof waits for them
+//! (docs/prover.md). The first pass, cold, is printed apart: a phone's single proof.
 //!
 //! What depends on the program and the shape only is computed once, before the timed passes, and reported apart (the
 //! per-circuit setup): π1's setup root (its `F`), π1's recorded verifier, π2's circuit (adapted) and its witness plan,
@@ -14,13 +13,12 @@
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture`
 //! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s; `PIPELINE_FAST` for the provers keeping their
-//! codewords, on Android by default when 6 GiB are available, `PIPELINE_LOW` for the low-memory ones there,
-//! `PIPELINE_MEMPROF` for the big allocations at each phase's peak). Low memory (the default): `Q` committed in
-//! parts, the allocations of at least `PIPELINE_ARENA` MiB (2) from the provers' allocator's first-fit arena
-//! (`prover_alloc`); the trees and the openings' deeper codewords are `lean_pcs_prover`'s to keep or not.
-//! `PIPELINE_SMAPS` lists the resident mappings (`docs/night/rmem2.md`). `PIPELINE_FILES`: π2's big tables in files
-//! (by default on Android below 3 GiB available; `docs/night/mem2a.md`). `PI2_ROWS=32`: π2's circuit in S32's rows of
-//! 32 (`docs/night/s32gas.md`), D8t's rows of 8 by default.
+//! codewords, on Android by default when 6 GiB are available, `PIPELINE_LOW` for the low-memory ones there;
+//! `PIPELINE_TRACING` for the last pass's span tree). Low memory (the default): `Q` committed in parts, the allocations
+//! of at least 2 MiB from the provers' allocator's first-fit arena (`prover_alloc`); the trees and the openings' deeper
+//! codewords are `lean_pcs_prover`'s to keep or not. `PIPELINE_FILES`: π2's big tables in files (by default on Android
+//! below 3 GiB available, `PIPELINE_NO_FILES` to refuse; docs/prover.md). `PI2_ROWS=32`: π2's circuit in S32's rows of
+//! 32 (benchmark 2.b), D8t's rows of 8 by default.
 
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;
@@ -28,15 +26,12 @@ static ALLOC: memprof::Counting = memprof::Counting;
 /// jemalloc's options read last (`malloc_conf_2_conf_harder`, a weak symbol jemalloc 5.3 reads after `allocator`'s
 /// `malloc_conf` and the environment's): `retain:false` unmaps the virtual memory a freed extent leaves rather than
 /// keeping it to grow into, and `narenas:1` gives every thread one arena, so that π1's freed buffers serve π2 (which
-/// runs on its own thread) and each proof's serve the next: the warm passes' resident peak 15.8 GB → 10.8 GB on AVX2
-/// (an Intel Core Ultra 7 265), the time the same (`docs/night/rprov.md`). A proposal for leanVM's `allocator`.
+/// runs on its own thread) and each proof's serve the next: a lower resident peak at the same time (docs/prover.md).
 #[cfg(any(target_os = "linux", target_os = "android"))]
 #[unsafe(export_name = "_rjem_malloc_conf_2_conf_harder")]
 static MALLOC_CONF_LAST: &[u8; 23] = b"retain:false,narenas:1\0";
 
 mod memprof;
-
-use std::time::Instant;
 
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
@@ -51,12 +46,12 @@ const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "14de9120", "4d2e67
 /// The memory the system can give without swapping (`MemAvailable`) from which, on Android, the pipeline runs the fast
 /// provers: their resident peak is 6.3 to 6.8 GB at 8 signatures (π2 at `2^24` positions), the low-memory ones' 3.4 GB.
 /// A Galaxy S25 (12 GB, 6.7 GB available) runs them without swapping, 15% faster; an 8 GB phone (3.7 GB available)
-/// cannot (`docs/night/ppipe.md`).
+/// cannot (docs/mobile/PHONES.md).
 const FAST_MIN_AVAILABLE: u64 = 6 << 30;
 
 /// The memory available below which, on Android, the low-memory pipeline keeps π2's big tables in files: a 4 GB phone
 /// (1.5–1.7 GB available) cannot hold the 3.4 GB of the low-memory provers, and proves with files (a Galaxy A14 5G,
-/// a Pixel 3a: `docs/night/mem2a.md`); an 8 GB phone (3.7 GB available) keeps them in memory.
+/// a Pixel 3a: docs/mobile/PHONES.md); an 8 GB phone (3.7 GB available) keeps them in memory.
 const FILES_BELOW_AVAILABLE: u64 = 3 << 30;
 
 /// `MemAvailable` from `/proc/meminfo`, in bytes, where the system has it.
@@ -97,10 +92,9 @@ fn trace_to_recursion() {
         parallel::init();
         println!("threads {threads}");
         let tracing = std::env::var_os("PIPELINE_TRACING").is_some();
-        let memprof = std::env::var_os("PIPELINE_MEMPROF").is_some();
         // The low-memory provers unless `PIPELINE_FAST` (π1's `C1` codeword and π2's `Q` codeword encoded again for
-        // their openings, no stack kept between proofs: `docs/night/rprov.md`). On Android, unless `PIPELINE_LOW`, the
-        // fast provers when the system has the memory for them (`FAST_MIN_AVAILABLE`).
+        // their openings, no stack kept between proofs). On Android, unless `PIPELINE_LOW`, the fast provers when the
+        // system has the memory for them (`FAST_MIN_AVAILABLE`).
         let available = mem_available();
         let fast = std::env::var_os("PIPELINE_FAST").is_some()
             || (cfg!(target_os = "android")
@@ -112,33 +106,21 @@ fn trace_to_recursion() {
             available.unwrap_or(0) as f64 / 1e9
         );
         // The commitments and openings are `lean_pcs_prover`'s: its trees keep no level below 4, its deeper levels'
-        // codewords are kept or encoded again as it decides.
-        memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
-        // Low memory: the allocations of at least `PIPELINE_ARENA` MiB (default `prover_alloc::DEFAULT_ARENA_MIB`, 2;
-        // 0 for jemalloc's) from the provers' allocator's arena, first fit from its lowest address, their pages kept
-        // (`prover_alloc`, `docs/night/rmem2.md`).
-        if let Some(mib) = std::env::var("PIPELINE_ARENA")
-            .ok()
-            .map(|v| v.parse::<usize>().expect("MiB"))
-        {
-            prover_alloc::set_arena(mib);
-        } else if fast {
+        // codewords are kept or encoded again as it decides. Low memory: the allocations of at least
+        // `prover_alloc::DEFAULT_ARENA_MIB` (2 MiB) from the provers' allocator's arena, first fit from its lowest
+        // address, their pages kept (`prover_alloc`); the fast provers: jemalloc's.
+        if fast {
             prover_alloc::set_arena(0);
         }
-        // With `PIPELINE_PURGE`, the freed pages returned after each proof, inside its time (no gain with the arena
-        // and the level-1 codewords encoded again: `docs/night/rmem2.md`).
-        let purge = std::env::var_os("PIPELINE_PURGE").is_some();
-        // With `PIPELINE_LATE_STRIPE`, Flock's lincheck stripe made from `z` after the zerocheck.
-        let late_stripe = std::env::var_os("PIPELINE_LATE_STRIPE").is_some();
         // With `PIPELINE_FILES` (low memory), π2's big tables in files in the temporary directory
         // (`prover::Setup::map_files`), and on Android by default below `FILES_BELOW_AVAILABLE` (`PIPELINE_NO_FILES`
-        // to refuse); `PIPELINE_ANON` samples the anonymous resident memory's peak (which those leave out) either way.
+        // to refuse); then the anonymous resident memory's peak (which those leave out) is sampled.
         let files = !fast
             && (std::env::var_os("PIPELINE_FILES").is_some()
                 || (cfg!(target_os = "android")
                     && std::env::var_os("PIPELINE_NO_FILES").is_none()
                     && available.is_some_and(|a| a < FILES_BELOW_AVAILABLE)));
-        let anon = files || std::env::var_os("PIPELINE_ANON").is_some();
+        let anon = files;
         if anon {
             memprof::sample_anon();
         }
@@ -148,16 +130,7 @@ fn trace_to_recursion() {
 
         // The per-circuit setup.
         let log_width = log_width_from_env();
-        let pipeline = Pipeline::new(
-            std::path::Path::new(&dir),
-            Options {
-                log_width,
-                fast,
-                late_stripe,
-                files,
-            },
-        )
-        .expect("a trace");
+        let pipeline = Pipeline::new(std::path::Path::new(&dir), Options { log_width, fast, files }).expect("a trace");
         println!("{}", pipeline.described);
         let t = pipeline.times;
         println!(
@@ -172,7 +145,6 @@ fn trace_to_recursion() {
 
         // The per-circuit setup's freed pages returned.
         prover_alloc::release();
-        memprof::report("the per-circuit setup");
         println!("RSS after the per-circuit setup {:.2} GB", memprof::rss() as f64 / 1e9);
         if anon {
             println!(
@@ -195,7 +167,6 @@ fn trace_to_recursion() {
                 .lock()
                 .unwrap()
                 .push((name, peak, memprof::live(), memprof::rss(), anon_peak));
-            memprof::report(name);
         };
         let mut phases: Vec<(&str, Vec<f64>)> = Vec::new();
         // The first pass's proofs.
@@ -211,31 +182,10 @@ fn trace_to_recursion() {
             if anon {
                 memprof::take_anon_peak();
             }
-            memprof::report("before the pass");
 
             // The witness kept for the first pass's check alone.
             let out = pipeline.prove(pass == 0, &mark);
-            // With `purge`, the freed pages returned after each proof, inside its time.
-            let total = if purge {
-                let clock = Instant::now();
-                prover_alloc::release();
-                out.laps.total + clock.elapsed().as_secs_f64()
-            } else {
-                out.laps.total
-            };
-            if std::env::var_os("PI2_PROFILE").is_some() {
-                for (name, secs) in &out.pi2_timings {
-                    eprintln!("    prove: {secs:7.3} s  {name}");
-                }
-            }
-            if std::env::var_os("PIPELINE_NOTES").is_some() {
-                for (phase, secs) in &out.report.phases {
-                    eprintln!("    π1 phase: {secs:7.3} s  {phase}");
-                }
-                for note in &out.report.notes {
-                    eprintln!("    π1: {note}");
-                }
-            }
+            let total = out.laps.total;
             if pass == 0 || pass == repeat {
                 for (name, peak, live, rss, anon_peak) in peaks.lock().unwrap().iter() {
                     println!(
@@ -354,28 +304,6 @@ fn trace_to_recursion() {
                 warm_anon as f64 / 1e9,
                 memprof::rss_file() as f64 / 1e9
             );
-        }
-        // With `PIPELINE_SMAPS`, the mappings holding the most resident memory now.
-        if std::env::var_os("PIPELINE_SMAPS").is_some() {
-            let smaps = std::fs::read_to_string("/proc/self/smaps").unwrap_or_default();
-            let mut maps: Vec<(usize, String)> = vec![];
-            let mut head = String::new();
-            for line in smaps.lines() {
-                if line
-                    .split_whitespace()
-                    .next()
-                    .is_some_and(|w| w.contains('-') && !w.ends_with(':'))
-                {
-                    head = line.to_string();
-                } else if let Some(kb) = line.strip_prefix("Rss:") {
-                    let kb: usize = kb.trim().trim_end_matches(" kB").trim().parse().unwrap_or(0);
-                    maps.push((kb, head.clone()));
-                }
-            }
-            maps.sort_by(|a, b| b.0.cmp(&a.0));
-            for (kb, head) in maps.iter().take(12) {
-                println!("smaps: {:8.1} MB  {head}", *kb as f64 / 1e3);
-            }
         }
     });
 }

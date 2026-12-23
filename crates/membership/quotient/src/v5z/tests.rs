@@ -250,7 +250,7 @@ fn proofs_are_pinned() {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    // Re-pinned 2026-12-19 (`docs/night/eipfaithful.md`): v5d's label (the name `membership-v5d`, the proof frame's
+    // Re-pinned 2026-12-19 (`docs/frame.md`): v5d's label (the name `membership-v5d`, the proof frame's
     // resolved claim) changes every challenge and the masks' key; again for the 32-byte key (`k = 32`, 12 zero bytes).
     // Re-pinned 2026-12-20: leanPCS's WHIR shape (`crates/upstream/README.md`) changes the openings, not the proof.
     assert_eq!(hex, "92633263688740d287c0d4180b153a2167b53b705f20dd2f1ba67bff65608ec3");
@@ -360,7 +360,7 @@ fn the_tables_are_laid_out() {
             );
         }
     }
-    // The pruned layouts' zero lanes (`docs/night/mmask.md`): 29 of T's (22 with `MASK_EMPTY_GROUPS`), 22 of W's.
+    // The pruned layouts' zero lanes (`docs/membership.md`): 29 of T's (22 with `MASK_EMPTY_GROUPS`), 22 of W's.
     let lane_t = 1usize << (m - 2);
     let zero_t = pcs_claim::zero_lanes(&t, lane_t);
     assert!(
@@ -759,7 +759,7 @@ fn completeness_on_membership() {
     );
     assert_eq!(
         digest, "2cf6ebe89275bd1b99e74a8165b57bf3ded828ea7b287d1bba15067a0c6e64cf",
-        "the proof (the pruned masks, docs/night/mmask.md; v5d's label, docs/night/eipfaithful.md; leanPCS's WHIR shape, \
+        "the proof (the pruned masks, docs/membership.md; v5d's label, docs/frame.md; leanPCS's WHIR shape, \
          crates/upstream/README.md)"
     );
     assert_eq!(
@@ -803,7 +803,7 @@ fn coordinates(xs: &[F192]) -> Vec<F64> {
     xs.iter().flat_map(|x| [F64(x.c0), F64(x.c1), F64(x.c2)]).collect()
 }
 
-/// The revealed values are uniform by the padding rows (`V5Z.md` §4, `docs/night/mgas.md`), and how: on `T'` the
+/// The revealed values are uniform by the padding rows (`docs/membership.md`), and how: on `T'` the
 /// Lagrange basis is `L_j(s) = Z'(s) / (s + point(j))` (`Z'`'s linear coefficient is 1), and `L_j(s + 1) =
 /// L_{j ⊕ 1}(s)`. A padding row `r` sits at `ũ[2r] = X`, `ṽ[2r] = Y`, `ṽ[2r + 1] = C`, `ũ[2r + 1] = V`, and the
 /// revealed values are `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)`. With `a, b = L_{2r}(s), L_{2r+1}(s)` and
@@ -985,7 +985,7 @@ mod review_deployed {
 
     /// Every secret word a proof draws: the padding rows' `X, Y, C`, `W`'s masks and `T`'s (its `μ` words and its
     /// partner lanes' words), read off the tables the prover commits. Asserts on the way that no word outside the
-    /// pruned mask spaces `M'` (`docs/night/mmask.md` §2) is set: zero lanes zero, short runs short.
+    /// pruned mask spaces `M'` (`docs/membership.md`) is set: zero lanes zero, short runs short.
     fn secret_words(s: &Setup, randomness: &Randomness) -> Vec<u64> {
         let proved = s.prove_with(randomness);
         let m = s.circuit.cells().trailing_zeros() as usize;

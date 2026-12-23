@@ -4,7 +4,7 @@
 //! - at a skip of 6, the skip module's round 1 and whole zerocheck write what leanVM's own do, byte for byte;
 //! - at skips of 3, 4 and 5, on honest witnesses, the zerocheck's stream is accepted (its rounds re-checked with the
 //!   verifier's sumcheck), and its three claims are the witness's evaluations at the point;
-//! - the zerocheck also with π1-rec3's eq point (`EqPoint::Squares`, `FsShape::Rec3`: the sampled coordinates
+//! - with leanVM's eq point (`EqPoint::Sampled`) and π1-rec4's (`EqPoint::Squares`: the sampled coordinates
 //!   successive squares of one).
 //!
 //! Flock end to end on the Keccak-f block: `tests/flock_keccak.rs`.
@@ -19,7 +19,7 @@ use flock::zerocheck::univariate_skip_optimized::{
 };
 use flock::zerocheck::{PaddingSpec, prove_packed_padded};
 use leanvm_statement::field::E;
-use leanvm_statement::transcript::{Checks, FsShape, KeccakChannel, KeccakWriter, keccak_seed, sumcheck};
+use leanvm_statement::transcript::{Checks, KeccakChannel, KeccakWriter, keccak_seed, squares, sumcheck};
 use leanvm_univariate::prover::flock::Chain;
 use primitives::field::F192;
 use primitives::multilinear::eq_table;
@@ -298,13 +298,13 @@ fn zerocheck_at_six_is_leanvms() {
     }
 }
 
-/// At skips of 3 to 6, on honest witnesses, with leanVM's eq point and π1-rec's (its sampled coordinates squares of
+/// At skips of 3 to 6, on honest witnesses, with leanVM's eq point and π1-rec4's (its sampled coordinates squares of
 /// one): the verifier's checks of the zerocheck hold, and the claims are the witness's evaluations at the point.
 #[test]
 fn zerocheck_skips_verify_and_are_faithful() {
     let mut rng = Rng(0x5eed_0003);
-    let shapes = [(EqPoint::Sampled, FsShape::Main), (EqPoint::Squares, FsShape::Rec3)];
-    for (k, (eq, fs)) in (3..=6).flat_map(|k| shapes.map(|shape| (k, shape))) {
+    let shapes = [EqPoint::Sampled, EqPoint::Squares];
+    for (k, eq) in (3..=6).flat_map(|k| shapes.map(|shape| (k, shape))) {
         for m in [k + 8, 14, 17] {
             let padding = PaddingSpec {
                 k_log: 14,
@@ -330,7 +330,13 @@ fn zerocheck_skips_verify_and_are_faithful() {
                 .chain(medium_challenges())
                 .map(|x| Some(to_e(x)))
                 .collect();
-            r.extend(fs.draw(&mut channel, m - k - 7).into_iter().map(Some));
+            let count = m - k - 7;
+            let drawn: Vec<E> = match eq {
+                EqPoint::Sampled => channel.samples(count),
+                EqPoint::Squares if count == 0 => Vec::new(),
+                EqPoint::Squares => squares(channel.sample(), count),
+            };
+            r.extend(drawn.into_iter().map(Some));
             let coset = channel.next_scalars(1 << k).unwrap();
             let z = channel.sample();
             let values: Vec<E> = [vec![E::default(); 1 << k], coset].concat();

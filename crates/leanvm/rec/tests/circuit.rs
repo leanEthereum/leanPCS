@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! `π2`'s circuit compiled from `π1`'s recorded verifier (SPEC-REC.md §2, §10), its witness from the real Keccak VM
-//! proofs (`crates/leanvm/univariate/tests/vectors/`: π1-rec4's, π1-rec3's and the main line's).
+//! `π2`'s circuit compiled from `π1`'s recorded verifier (docs/recursion.md), its witness from the real π1-rec4 proofs
+//! (`crates/leanvm/univariate/tests/vectors/`).
 //!
 //! - every position's pull equals its push, and the public side holds (`spec::Circuit::check`);
 //! - the circuit's calls, on its public inputs, are exactly the vector's claims;
@@ -19,7 +19,7 @@
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2, pi2_with, pi2_within};
+use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, pi2_within};
 use leanvm_rec::circuit::spec::{CallWord, Failure};
 use leanvm_rec::eval::{Value, evaluate};
 use leanvm_statement::evm::record::Node;
@@ -65,12 +65,12 @@ fn real(name: &str) -> (vectors::Vector, Recorded, Vec<u8>, [u8; 32]) {
     (v, recorded, stream, iv)
 }
 
-/// The free values of π2's circuit on π1-rec4 and π1-rec3: the limbs of π1's three 24-byte stream scalars never hashed
+/// The free values of π2's circuit on π1-rec4: the limbs of π1's three 24-byte stream scalars never hashed
 /// (`compile`'s free limbs, bound by the zero checks and the claims that read them). A free value is any word the
 /// witness may take: one more would be a value no formula constrains.
 const FREE_VALUES: usize = 9;
 
-/// Keccak-f's positions a permutation in D8t (`docs/night/rd8t.md`; `circuit::tests::d8_rows_a_permutation`): 320 Θ
+/// Keccak-f's positions a permutation in D8t (`docs/recursion.md`; `circuit::tests::d8_rows_a_permutation`): 320 Θ
 /// rows and 320 Χ rows a round.
 const KECCAK_POSITIONS: usize = 8 * 24 * 640;
 
@@ -167,15 +167,15 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
         c.permutations * KECCAK_POSITIONS - c.planes_unmade * UNMADE_PLANE_POSITIONS,
         "{name}: Keccak-f's positions"
     );
-    // At most two blocks a region on average; three where the rows fill `2^L` but for a few (π1-rec3 at 400
-    // signatures with `C1`'s claim hashed in the circuit: 99.9%, little room to pad a region to fewer blocks).
+    // At most two blocks a region on average; three where the rows fill `2^L` but for a few (little room to pad a
+    // region to fewer blocks).
     assert!(
         s.blocks <= 3 * s.rows.len(),
         "{name}: at most three blocks a region on average"
     );
     let circuit = &c.finished.circuit;
     let w = &c.finished.witness;
-    // No setup constant `κ` (π2v8, `docs/night/rgas2.md`): the setup commits `σ` alone.
+    // No setup constant `κ` (π2v8, `docs/recursion.md`): the setup commits `σ` alone.
     assert!(circuit.kappa.is_empty() && s.kappa == 0, "{name}: no setup constant κ");
 
     // Every pull equals its push, and the public side holds.
@@ -363,13 +363,6 @@ fn keccak_rec4_400_d8t() {
     vectors::deep(|| run("keccak_rec4", 24, (0.90, 1.0), 1 << 24, &[0, 1, 2]));
 }
 
-/// π1-rec3 (the Lean's) at the reference shape: `compile::hashed_claims` gives its longer transcript room for `C1`'s
-/// claim alone (D16v: 94.6%).
-#[test]
-fn keccak_rec3_128_d8t() {
-    vectors::deep(|| run("keccak128_rec3", 24, (0.90, 0.99), 1 << 24, &[0]));
-}
-
 /// The claims hashed are as many as fit, the last dropped first: the reference circuit (π1-rec4, 128 signatures, its
 /// three claims hashed) compiled within one position fewer than it uses hashes `C1`'s and `C2`'s claims, the contract
 /// encoding `F`'s, and is checked as the full one is (`run`: the calls are the vector's claims, the circuit holds,
@@ -395,7 +388,7 @@ fn keccak_rec4_128_drops_the_last_claim_first() {
         let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| within(none - 1)))
             .expect_err("the compiler refuses a circuit that does not fit with no claim hashed");
         let message = refused.downcast::<String>().expect("a formatted panic");
-        assert!(message.contains("none of its claims hashed"), "{message}");
+        assert!(message.contains("none of π1's claims hashed"), "{message}");
     });
 }
 
@@ -438,115 +431,6 @@ fn keccak_rec4_128_any_stream() {
                 m.limbs.len(),
                 recorded.graph.zero.len()
             );
-        }
-    });
-}
-
-/// The main line (every challenge hashed, the batch one variable a round) at 32 signatures: in D16v it did not fit
-/// `2^24` (`2^25` at 53.6%), which is why the recursion proves π1-rec4 (π1-rec3 before it); D8t's rows fit it in
-/// `2^24`, none of its claims hashed (`compile::hashed_claims`), and its witness holds.
-#[test]
-fn keccak_32_d8t_fits() {
-    std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(|| {
-            let v = vectors::committed("keccak");
-            let recorded = record_verifier_with(&v.shape, vectors::variant_of(&v.config), &vectors::setup_roots(&v));
-            let stream = &v.calldata[vectors::PI1_STREAM_AT..];
-            let c = compiled(&recorded, recorded.iv(&PROGRAM_IV), v.public, stream);
-            report("keccak (main line, 32 signatures)", "D8t", &c);
-            assert_eq!(c.finished.stats.log_n, 24);
-            assert!(c.finished.circuit.hashed.is_empty());
-            assert!(c.finished.circuit.kappa.is_empty(), "no setup constant κ");
-            assert_eq!(c.finished.circuit.check(&c.finished.witness, &c.public), Ok(()));
-        })
-        .expect("a thread")
-        .join()
-        .expect("the main line compiles");
-}
-
-/// The budget of π2's circuit before the vectors exist (ignored): π1-rec4's recorded verifier at 128 and 400
-/// signatures compiled on a sample stream (the circuit depends on the graph only), its counts and fill reported.
-#[test]
-#[ignore = "compiles the circuit at 128 and 400 signatures on sample streams"]
-fn keccak_rec4_budget() {
-    vectors::deep(|| {
-        for (name, shape) in [
-            ("128", leanvm_rec::REFERENCE),
-            ("400", vectors::committed("keccak_rec4").shape),
-        ] {
-            let recorded = record_verifier_with(
-                &shape,
-                leanvm_univariate::KECCAK_REC4,
-                &leanvm_univariate::contract::SetupRoots::REFERENCE,
-            );
-            let stream = leanvm_univariate::contract::sample_stream(recorded.stream_len, 0x5eed);
-            let iv = recorded.iv(&PROGRAM_IV);
-            let c = compiled(&recorded, iv, [0x5a; 32], &stream);
-            report(&format!("rec4 at {name} signatures (sample stream)"), "D8t", &c);
-        }
-    });
-}
-
-/// D8t's count (`docs/night/rd8t.md`, ignored): π1-rec4's real proofs at 128 and 400 signatures compiled in rows of 8
-/// (`keccak8`) with π1's three claims hashed; the circuit's pulls and pushes checked (`spec::Circuit::check`) and its
-/// calls the vector's claims. (D16v's rows of 16, compared here before, are removed: 98.1% and 99.6% of `2^24`.)
-#[test]
-#[ignore = "compiles the real circuits at 128 and 400 signatures"]
-fn d8t_counts() {
-    vectors::deep(|| {
-        for name in ["keccak128_rec4", "keccak_rec4"] {
-            let (v, recorded, stream, _iv) = real(name);
-            let inputs = Inputs {
-                program_iv: PROGRAM_IV,
-                public: v.public,
-                stream: &stream,
-            };
-            let t = std::time::Instant::now();
-            let c = pi2_with(&recorded, &inputs, &[0, 1, 2], LOG_WIDTH);
-            report(name, "D8t", &c);
-            println!("  compiled in {:.1?}", t.elapsed());
-            c.finished
-                .circuit
-                .check(&c.finished.witness, &c.public)
-                .expect("the circuit holds");
-            let hashes: Vec<[u8; 40]> = v.claims[..3]
-                .iter()
-                .map(|c| leanvm_rec::statement::claim_hash(c))
-                .collect();
-            assert_eq!(c.public.claim_hashes, hashes, "{name}: the claims' hashes");
-        }
-    });
-}
-
-/// S32's count (`docs/night/s32gas.md`, ignored): π1-rec4's real proofs (`S32_VECTORS`, default `keccak128_rec4` and
-/// `keccak_rec4`) compiled in rows of 32 (`keccak32`: one row a slice) with π1's three claims hashed; the circuit's pulls
-/// and pushes checked (`spec::Circuit::check`) and its claim hashes the vector's.
-#[test]
-#[ignore = "compiles the real circuit in rows of 32"]
-fn s32_counts() {
-    vectors::deep(|| {
-        let names = std::env::var("S32_VECTORS").unwrap_or_else(|_| "keccak128_rec4,keccak_rec4".into());
-        for name in names.split(',') {
-            let (v, recorded, stream, _iv) = real(name);
-            let inputs = Inputs {
-                program_iv: PROGRAM_IV,
-                public: v.public,
-                stream: &stream,
-            };
-            let t = std::time::Instant::now();
-            let c = pi2(&recorded, &inputs, S32_LOG_WIDTH);
-            assert_eq!(c.finished.circuit.hashed, [0, 1, 2], "{name}: π1's three claims hashed");
-            report(name, "S32", &c);
-            println!("  compiled in {:.1?}", t.elapsed());
-            c.finished
-                .circuit
-                .check(&c.finished.witness, &c.public)
-                .expect("the circuit holds");
-            let hashes: Vec<[u8; 40]> = (0..3)
-                .map(|i| leanvm_rec::statement::claim_hash(&v.claims[i]))
-                .collect();
-            assert_eq!(c.public.claim_hashes, hashes, "{name}: the claim hashes");
         }
     });
 }

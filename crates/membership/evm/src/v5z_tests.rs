@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The v5z contract's tests: the PIOP contract of a leanPCS proof frame (`docs/night/eipfaithful.md`), on
+//! The v5z contract's tests: the PIOP contract of a leanPCS proof frame (`docs/frame.md`), on
 //! `evm_link::machine`'s `LEANPCS_VERIFIER` (pure context, exact gas) and the block's check of its statement by the
 //! claims' openings.
 
@@ -374,7 +374,7 @@ fn deployment_and_size() {
 }
 
 /// The v5z contracts' bytecode at the tests' circuit, pinned: the Keccak-256 of the contract's code and of the claims
-/// contract's (re-pinned 2026-12-19: the PIOP contract of a leanPCS proof frame, `docs/night/eipfaithful.md`; again
+/// contract's (re-pinned 2026-12-19: the PIOP contract of a leanPCS proof frame, `docs/frame.md`; again
 /// for the key of 32 bytes, `k = 32`, and its empty `piop_key` checked).
 #[test]
 fn v5z_bytecode_is_pinned() {

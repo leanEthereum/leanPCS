@@ -5,7 +5,7 @@ name = "leanvm_univariate"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "A univariate PIOP for the Keccak VM (leanVM 9d50c92a3): verifier generic over the scalar, its EVM contract, its prover"
+description = "π1-rec4, a univariate PIOP for the Keccak VM (leanVM 9d50c92a3): its verifier generic over the scalar (recorded for π2), its prover"
 
 [lints]
 workspace = true

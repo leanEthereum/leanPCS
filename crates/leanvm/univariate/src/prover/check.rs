@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! SPEC.md's identities on the domain itself, on a real trace, with no randomness but the bus's challenges: what
+//! docs/pi1.md's identities on the domain itself, on a real trace, with no randomness but the bus's challenges: what
 //! the quotients exist for. Each check names what it tests and how many rows break it.
 
 use leanvm_statement::layout::{OP_JUMP, OP_SHA3, keccak_slot, keccak_slot_offset, tables};
@@ -26,7 +26,7 @@ fn check(name: impl Into<String>, tested: usize, failures: usize) -> Check {
     }
 }
 
-/// Every identity of SPEC.md on `trace`'s domain, with the bus at `(alphas, beta)`.
+/// Every identity of docs/pi1.md on `trace`'s domain, with the bus at `(alphas, beta)`.
 pub fn on_domain(trace: &Trace, alphas: &[F192], beta: F192) -> Vec<Check> {
     let mut out = Vec::new();
     let layout = tables();
@@ -41,7 +41,7 @@ pub fn on_domain(trace: &Trace, alphas: &[F192], beta: F192) -> Vec<Check> {
             .count();
         out.push(check("JUMP: b + v_cond w = 0, v_cond (b + 1) = 0 (all rows)", n, bad));
     }
-    // Counters: every count column nonzero on every row (SPEC.md §13, F1: the padding rows' are set to 1).
+    // Counters: every count column nonzero on every row (docs/pi1.md: the padding rows' are set to 1).
     for t in &layout {
         let n = 1usize << trace.heights[t.opcode];
         let bad = (0..n)

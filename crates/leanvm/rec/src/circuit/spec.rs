@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! `π2`'s circuit as its PIOP sees it (SPEC-REC.md §2.3, §2.4): the interface between the circuit compiler
+//! `π2`'s circuit as its PIOP sees it (docs/recursion.md): the interface between the circuit compiler
 //! (`crate::circuit`) and `π2`'s prover and verifier (`crate::pi2::adapt`).
 //!
 //! **Positions.** `N = 2^log_n` positions `i = W·y + k`: row `y`, role `k < W`, rows of `W = 2^log_width`
-//! positions. `log_width = 3` is D8t (`docs/night/rd8t.md`). The witness `w` is one `K` word a
+//! positions. `log_width = 3` is D8t (`docs/recursion.md`). The witness `w` is one `K` word a
 //! position ([`Witness`]).
 //!
 //! **Pulls and pushes.** Every position `i` has a pull `(w_i, i)` and a push `(P_i, σ_i)`, with
@@ -22,11 +22,11 @@
 //!    the ports' positions, and port `J` (`ports[J]`) pushes to `N + J`.
 //! 2. Every push to a position equals that position's pull: `w_(σ_i) = P_i` whenever `σ_i < N`.
 //! 3. Every hole's pull is `0`. *π2's PIOP (the linear copy argument) forces it too: a hole pulls and nothing pushes to
-//!    it (`PI2.md`).*
+//!    it (`docs/recursion.md`).*
 //! 4. Port `J`'s push is the public fingerprint `F_J = Σ_l γ^l · L_(J,l)`, the limbs `L_J` given by the public
 //!    inputs ([`Circuit::public_limbs`]). The check compares the limbs, which is the fingerprint for every `γ`.
 //!
-//! **The copy argument** this is (SPEC-REC §2.3): with `D(v, τ) = α + v + β·ω(τ)`, (1)–(4) give, in characteristic 2,
+//! **The copy argument** this is (`docs/recursion.md`): with `D(v, τ) = α + v + β·ω(τ)`, (1)–(4) give, in characteristic 2,
 //!
 //! `Σ_(i<N) [1/D(w_i, i) + 1/D(P_i, σ_i)] = Σ_J 1/D(F_J, N + J) + Σ_(holes h) 1/D(0, h)`.
 //!
@@ -47,7 +47,7 @@ use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
 /// The witness: one `K` word a position, `N` of them.
 pub type Witness = Vec<K>;
 
-/// A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, and a constant term (`docs/night/rgas2.md`: a
+/// A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, and a constant term (`docs/recursion.md`: a
 /// region's constant replaces the setup's `κ` there; D8t's only one is the `one` region's, `keccak::Constants`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Poly {
@@ -158,14 +158,14 @@ pub enum Source {
     /// Element `i`: its limbs `c0, c1, c2`.
     Element(u32),
     /// The hash `h40("leanPCS-claim", claim)` of the `i`-th of `π1`'s claims [`Circuit::hashed`] (its leanPCS encoding,
-    /// the EIP draft's claim hash; π2v10, `docs/night/eipfaithful.md`): its five big-endian words, bytes `8l..8l+8`
+    /// the EIP draft's claim hash; π2v10, `docs/frame.md`): its five big-endian words, bytes `8l..8l+8`
     /// limb `l` ([`payload_limbs`]).
     ClaimHash(u32),
     /// A check of `π1`'s verifier: three zero limbs.
     Zero,
     /// Padding of the zero checks to a power of two: three zero limbs of constants, checking nothing. The zero ports and
     /// these are the first ports, so their outside tags `N … N + 2^k` are an aligned coset, whose public sum π2v1's
-    /// verifier took in closed form (`PI2.md` §9, lever 3c). π2v2's verifier reads no zero port (`PI2.md` §1); the
+    /// verifier took in closed form (`docs/recursion.md`, lever 3c). π2v2's verifier reads no zero port (`docs/recursion.md`); the
     /// padding stays, so that the circuit (and its setup) is the same.
     Pad,
 }
@@ -199,7 +199,7 @@ pub enum CallWord {
     /// An element, as `machine::element_word`: `c2, c1, c0` big-endian in bytes `8..32`.
     Element(u32),
     /// Coordinate `coordinate` of `transcript::pair_point` of element `element` (π1's paired batch,
-    /// univariate `SPEC.md` §14.1: a pair's challenge `z` is the port, its two coordinates `y_0(z) = z + β_1 y_1(z)`,
+    /// univariate `docs/pi1.md`: a pair's challenge `z` is the port, its two coordinates `y_0(z) = z + β_1 y_1(z)`,
     /// `y_1(z) = z² + z` words of the calls), as an element's word.
     Pair {
         element: u32,
@@ -293,7 +293,7 @@ pub struct Circuit {
     /// `π1`'s claims (their indices among all of them, increasing) whose hashes `h40("leanPCS-claim", claim)` the
     /// circuit computes, the public words of the [`Source::ClaimHash`] ports (five limbs each, in this order): π2's
     /// transcript carries them and its verifier hashes them into the statement, instead of encoding the claims (π2v10,
-    /// `docs/night/eipfaithful.md`; `docs/leanvm/rec/SPEC-REC.md` §2.4.6). As many of `compile::hashed_claims` as fit,
+    /// `docs/frame.md`; `docs/recursion.md`). As many of `compile::hashed_claims` as fit,
     /// the last dropped first.
     pub hashed: Vec<u32>,
     /// The elements that are narrow challenges (`c2 < 2^32`, `transcript::narrow`), increasing: π2 reads them as 20

@@ -1,38 +1,318 @@
 module
 
 public import Security.Pi1
+public import Spec.Pi2.Oracle
 public import Spec.Recursion
 
 /-!
 # The recursion's security statements
 
-For each fold: knowledge soundness as an explicit reduction (a break gives π2's bound, or a break of π1-rec4 at
-Keccak-f[1600], the merge hazard or an `h40` collision, for explicit adversaries) and completeness.
+For each fold of π2 (`Spec.Pi2.Fold`: D8t's fold values, S32's sumcheck), the leanVM recursion's frame: π2's PIOP
+contract, whose circuit runs π1-rec4's verifier on π1's proof and hashes π1's three claims, in a proof frame whose
+block proves π1's three claims and π2's own. In the random-permutation model (`Probability.lean`): both setups
+committed by leanPCS over the permutation, π2's transcript and every opening over the permutation; what π2's circuit
+computes (π1's Fiat–Shamir, the claims' `h40`) is Keccak-f[1600] itself, and so `pcs_statement`, which the block
+compares with the circuit's hashes.
 
-Port in progress (WP0 froze the names): what is marked `STUB(WP-…)` is a placeholder, an `opaque`
-constant or a placeholder body, which the named work package replaces by the transcription of the Rust,
-keeping the name. The signatures are WP0's best reading of the Rust; the package that fills a stub may refine
-its signature, and says so.
+* **Knowledge soundness as an explicit reduction** (`KnowledgeSoundnessReduction`): an adversary that makes a frame
+  accepted while π1's extractor finds no valid execution does so with probability at most π2's bound (`pi2Bound`,
+  148 bits as `Q/ε`), plus the probabilities that three adversaries built from it explicitly (with π2's extractor)
+  break π1-rec4 with Keccak-f[1600] as its Fiat–Shamir, hit the merge hazard (π1's recorded graph and its verifier
+  differ) or find two claim lists of one `pcs_statement`; π2's extractor is leanPCS's on `W`, decoded, so nothing in
+  them is chosen by the proof. Keccak-f[1600] is a fixed function: those three terms are
+  the Fiat–Shamir heuristic and Keccak-256's collision resistance for these adversaries, not bounds in the model.
+* **Completeness** (`Completeness`): the honest frame (π1's prover, then π2's) is accepted, but with probability at
+  most `completenessBound` and that of π1's honest run at Keccak-f[1600] failing on its own.
 -/
 
 @[expose] public section
 
 namespace Security.Recursion
 
-open Spec
+open Spec LeanVM.Parameters LeanVM.Semantics
 
-/-- **An extractor**: the Keccak VM's witness from the deployment, the public input and the record of the calls.
-STUB(WP-Sec) -/
+/-- **The deployments of a fold**: at 128 signatures (the reference) and 8 (the benchmark's). -/
+def deployments (fold : Spec.Pi2.Fold) : List Spec.Recursion.Deployment :=
+  [Spec.Recursion.reference fold, Spec.Recursion.bench8 fold]
+
+/-- **The setups**: π1's and π2's commitments, and the calls they made. -/
+structure Setup where
+  pi1 : LeanPcs.Commitment
+  pi2 : LeanPcs.Commitment
+  log : Rpm.Log
+  deriving Inhabited
+
+/-- **The setup** of a deployment and a program, in the model: π1's setup words committed by leanPCS over the random
+permutation, then π2's (`σ` of the circuit compiled at π1's setup commitment). None if either has no commitment. -/
+def setup (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) : Rpm.Comp (Option Setup) := do
+  let (pi1, pi1Log) ← Frame.honestCommitment (Spec.Pi1.setupShape deployment.pi1Shape)
+    (Spec.Pi1.setupWords program deployment.pi1Shape)
+  match pi1 with
+  | none => return none
+  | some pi1 =>
+    let (pi2, pi2Log) ← Frame.honestCommitment (Spec.Pi2.setupShape deployment.fold)
+      (Spec.Pi2.setupWords deployment.fold deployment.pi1Shape pi1)
+    return pi2.map fun pi2 ↦ ⟨pi1, pi2, pi1Log ++ pi2Log⟩
+
+/-- π1 as the recursion deploys it: the deployment's shape and the program. -/
+def pi1Deployment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) : Pi1.Deployment :=
+  ⟨deployment.pi1Shape, program⟩
+
+/-- **π2's PIOP contract in the model**: π2's verifier of the fold over the random permutation, at the setups,
+returning `Reduced.statement` (`pcs_statement` of π1's claim hashes and π2's claims). -/
+def piop (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (setup : Setup) (input : Bytes) :
+    Rpm.Comp (Option Bytes) :=
+  (·.map Spec.Pi2.Reduced.statement) <$> Spec.Pi2.verifyFrameWith Rpm.queryPermutation deployment.fold
+    deployment.pi1Shape (Spec.Pi1.programIv program) setup.pi1 setup.pi2 input
+
+/-- **A recursion frame accepted**: `Frame.frameAccepts` with π2's PIOP contract and `pcs_statement` at
+Keccak-f[1600]. -/
+def accepts (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (setup : Setup)
+    (attempt : Frame.Attempt) : Rpm.Comp Bool :=
+  Frame.frameAccepts (piop deployment program setup) Frame.concretePcsStatement attempt.data attempt.openings
+
+/-- The frame's message: π1's public input. -/
+def publicInputOf (data : Bytes) : Bytes := ((Spec.Frame.resolvedClaim data).map (·.msg)).getD []
+
+/-! ## Knowledge soundness -/
+
+/-- **An extractor**: the Keccak VM's witness from the deployment, the public input and the calls of the setups and
+the adversary with their answers. -/
 abbrev Extractor : Type := Spec.Recursion.Deployment → Bytes → Rpm.Log → Spec.KeccakVm.Witness
 
-/-- π2's bound of a fold at `Q` calls. STUB(WP-Sec) -/
-opaque pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat
+/-- **The recursion's extractor**: π1's, at the deployment's shape. -/
+def extractorOf (pi1Extractor : Pi1.Extractor) : Extractor := fun deployment ↦ pi1Extractor deployment.pi1Shape
 
-/-- **Knowledge soundness as a reduction**, of a fold. STUB(WP-Sec) -/
-opaque KnowledgeSoundnessReduction (fold : Spec.Pi2.Fold) (extractor : Extractor) : Prop
+/-- **π2's extractor**, explicit: π1's stream as π2's witness holds it, decoded (`Spec.Pi2.pi1StreamOf`) from the
+words leanPCS's extractor `pcsExtractor` reads under `W`'s commitment (`Spec.Pi2.witnessCommitment` of the frame's
+transcript) from the calls of the setups and the adversary; empty where there is no commitment or no words. It neither
+calls the permutation nor runs the adversary again. -/
+def pi2Extractor (pcsExtractor : LeanPcs.CommitmentExtractor) (deployment : Spec.Recursion.Deployment)
+    (attempt : Frame.Attempt) (log : Rpm.Log) : Bytes :=
+  let fold := deployment.fold
+  match (Spec.Frame.transcript attempt.data).bind (Spec.Pi2.witnessCommitment fold) with
+  | none => []
+  | some witness =>
+    match pcsExtractor (Spec.Pi2.witnessShape fold) witness log with
+    | none => []
+    | some words => Spec.Pi2.pi1StreamOf fold deployment.pi1Shape words
 
-/-- **Completeness**, of a fold. STUB(WP-Sec) -/
-opaque Completeness (fold : Spec.Pi2.Fold) : Prop
+/-- An adversary: given the setups, a frame and its openings, with coins, `π` and `π⁻¹`. -/
+abbrev Adversary : Type := Setup → Rpm.Comp Frame.Attempt
+
+/-- What the experiment outputs: the frame, the calls of the setups and the adversary, the verdict. -/
+structure Outcome where
+  attempt : Frame.Attempt
+  log : Rpm.Log
+  accepted : Bool
+
+/-- **The knowledge-soundness experiment**: the setups, the adversary given them (its calls recorded), then the frame
+checked. A setup with no commitment makes the frame rejected. -/
+def experiment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (adversary : Adversary) :
+    Rpm.Comp Outcome := do
+  match ← setup deployment program with
+  | none => return ⟨default, [], false⟩
+  | some setup =>
+    let (attempt, log) ← Frame.recorded (adversary setup)
+    let accepted ← accepts deployment program setup attempt
+    return ⟨attempt, setup.log ++ log, accepted⟩
+
+/-- **The adversary breaks knowledge soundness**: the frame is accepted, and the extracted witness is not a valid
+execution of the program on the frame's public input (`KvHolds`). -/
+def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Spec.Recursion.Deployment)
+    (program : Spec.KeccakVm.Program) (outcome : Outcome) : Prop :=
+  outcome.accepted = true ∧
+    ¬ Spec.KeccakVm.KvHolds (Spec.Pi1.programIv program) (publicInputOf outcome.attempt.data)
+      (extractor deployment (publicInputOf outcome.attempt.data) outcome.log)
+
+/-! ### π2's bound -/
+
+/-- **π2's weakest round after its lists** (`params/leanvm_rec_params.py`, `listHi`): `t`'s identity `I` of degree at
+most `4N + 1`, over `W`'s and `Q`'s lists, `L_W L_Q (4N + 1) / 2^192`: D8t `825 · 277 · (2^26 + 1) / 2^192`
+(`N = 2^24`, 148.20 bits at `2^64` calls, `docs/night/rgas2.md` §3), S32 `824 · 414 · (2^25 + 1) / 2^192` (`N = 2^23`,
+148.62 bits, `docs/night/s32gas.md` §2). -/
+def pi2RoundError : Spec.Pi2.Fold → Rat
+  | .values => 825 * 277 * (4 * 2 ^ 24 + 1) / 2 ^ 192
+  | .sumcheck => 824 * 414 * (4 * 2 ^ 23 + 1) / 2 ^ 192
+
+/-- **π2's bound** at `Q` calls of `π`, `π⁻¹`: its weakest round and `2^-156` for the openings (leanPCS's extraction,
+`W`'s and `Q`'s out-of-domain binding) a call, charged on the adversary's calls and `2^33` more (the setups', the
+verifier's, the block's), and the transcript's Keccak-256 collisions:
+`(Q + 2^33) (pi2RoundError fold + 2^-156) + (Q + 2^33)² / 2^255`. At `Q = 2^64`: 148.20 bits as `Q/ε` with the fold
+values, 148.62 with the sumcheck. -/
+def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
+  ((Q : Rat) + 2 ^ 33) * (pi2RoundError fold + 1 / 2 ^ 156) + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 255
+
+/-! ### The adversaries the reduction builds -/
+
+/-- **π1's adversary**: the adversary, its calls recorded; then π1's public input (the frame's), π1's stream (π2's
+extractor's) and the frame's first three openings (π1's claims). It makes the adversary's calls and no other. -/
+def pi1Adversary (pcsExtractor : LeanPcs.CommitmentExtractor) (deployment : Spec.Recursion.Deployment)
+    (adversary : Adversary) (setup : Setup) : Rpm.Comp Pi1.Attempt := do
+  let (attempt, log) ← Frame.recorded (adversary setup)
+  return ⟨publicInputOf attempt.data, pi2Extractor pcsExtractor deployment attempt (setup.log ++ log),
+    attempt.openings.take 3⟩
+
+/-- What π1's experiment outputs: the setups, π1's attempt, the calls of the setups and the adversary, π1's verdict
+with Keccak-f[1600] as its Fiat–Shamir. -/
+structure Pi1Outcome where
+  setup : Option Setup
+  attempt : Pi1.Attempt
+  log : Rpm.Log
+  accepted : Bool
+  deriving Inhabited
+
+/-- **π1-rec4's experiment with Keccak-f[1600] as its Fiat–Shamir**, in the recursion: the setups, an adversary given
+them (its calls recorded), then π1 checked (`Pi1.acceptsWith` at `Spec.Frame.keccakPermutation`, the openings over the
+random permutation). -/
+def pi1KeccakExperiment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp Pi1.Attempt) : Rpm.Comp Pi1Outcome := do
+  match ← setup deployment program with
+  | none => return default
+  | some setup =>
+    let (attempt, log) ← Frame.recorded (adversary setup)
+    let accepted ← Pi1.acceptsWith Spec.Frame.keccakPermutation (pi1Deployment deployment program) setup.pi1 attempt
+    return ⟨some setup, attempt, setup.log ++ log, accepted⟩
+
+/-- **π1 broken with Keccak-f[1600]**: π1 is accepted, and π1's extractor finds no valid execution. -/
+def Pi1Breaks (pi1Extractor : Pi1.Extractor) (deployment : Spec.Recursion.Deployment)
+    (program : Spec.KeccakVm.Program) (outcome : Pi1Outcome) : Prop :=
+  outcome.accepted = true ∧
+    ¬ Spec.KeccakVm.KvHolds (Spec.Pi1.programIv program) outcome.attempt.publicInput
+      (pi1Extractor deployment.pi1Shape outcome.attempt.publicInput outcome.log)
+
+/-- **The merge hazard** on a public input and a stream: π1's recorded graph (what π2's circuit runs) returns a
+statement, and π1's verifier, with Keccak-f[1600] as its Fiat–Shamir, does not return claims of that statement. -/
+def mergeHazard (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (pi1Setup : LeanPcs.Commitment) (publicInput stream : Bytes) : Bool :=
+  let graph := Spec.Evm.run (Spec.Pi1.record deployment.pi1Shape pi1Setup) (Spec.Pi1.graphInput publicInput stream)
+  let verifier := (Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape
+    (Spec.Pi1.programIv program) pi1Setup publicInput stream)).map Spec.Frame.pcsStatement
+  graph.isSome && graph != verifier
+
+/-- **The merge hazard on π1's experiment**. -/
+def HitsHazard (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (outcome : Pi1Outcome) :
+    Prop :=
+  ∃ setup, outcome.setup = some setup ∧
+    mergeHazard deployment program setup.pi1 outcome.attempt.publicInput outcome.attempt.stream = true
+
+/-- **The collision adversary**: the adversary, its calls recorded; then the frame's six (or seven) claims, and the
+same list with π1's three replaced by those π1's verifier returns, with Keccak-f[1600], on π2's extractor's stream. -/
+def collisionAdversary (pcsExtractor : LeanPcs.CommitmentExtractor) (deployment : Spec.Recursion.Deployment)
+    (program : Spec.KeccakVm.Program) (adversary : Adversary) (setup : Setup) :
+    Rpm.Comp (List Bytes × List Bytes) := do
+  let (attempt, log) ← Frame.recorded (adversary setup)
+  let publicInput := publicInputOf attempt.data
+  let stream := pi2Extractor pcsExtractor deployment attempt (setup.log ++ log)
+  let declared := attempt.openings.map Prod.fst
+  let pi1Claims := (Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape
+    (Spec.Pi1.programIv program) setup.pi1 publicInput stream)).getD []
+  return (declared, pi1Claims ++ declared.drop 3)
+
+/-- **The collision experiment**: the setups, then the collision adversary given them. -/
+def collisionExperiment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp (List Bytes × List Bytes)) : Rpm.Comp (Option (List Bytes × List Bytes)) := do
+  match ← setup deployment program with
+  | none => return none
+  | some setup => some <$> adversary setup
+
+/-- **Knowledge soundness of the recursion as an explicit reduction**, of a fold, for π1's extractor and leanPCS's: at
+each deployment and every program, an adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setups, breaks
+knowledge soundness (with π1's extractor) with probability at most `pi2Bound fold Q`, plus the probabilities that
+`pi1Adversary` breaks π1-rec4 with Keccak-f[1600] as its Fiat–Shamir, that it hits the merge hazard, and that
+`collisionAdversary` outputs two claim lists of one `pcs_statement`. Both are built from the adversary and π2's
+extractor (`pi2Extractor`, leanPCS's extractor on `W`, decoded) and make its calls only. -/
+def KnowledgeSoundnessReduction (fold : Spec.Pi2.Fold) (pi1Extractor : Pi1.Extractor)
+    (pcsExtractor : LeanPcs.CommitmentExtractor) : Prop :=
+  ∀ deployment ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
+    (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
+    Rpm.Pr (Rpm.run (experiment deployment program adversary))
+        (BreaksKnowledgeSoundness (extractorOf pi1Extractor) deployment program) ≤
+      pi2Bound fold Q +
+        Rpm.Pr (Rpm.run (pi1KeccakExperiment deployment program (pi1Adversary pcsExtractor deployment adversary)))
+          (Pi1Breaks pi1Extractor deployment program) +
+        Rpm.Pr (Rpm.run (pi1KeccakExperiment deployment program (pi1Adversary pcsExtractor deployment adversary)))
+          (HitsHazard deployment program) +
+        Rpm.Pr (Rpm.run (collisionExperiment deployment program
+            (collisionAdversary pcsExtractor deployment program adversary)))
+          (fun outcome ↦ ∃ pair, outcome = some pair ∧ Frame.StatementCollision pair.1 pair.2)
+
+/-! ## Completeness -/
+
+/-- **A completeness choice**: π1's public input, the witness, and the PIOP contract's address the frame names. -/
+structure CompletenessChoice where
+  publicInput : Bytes
+  witness : Spec.KeccakVm.Witness
+  address : Bytes
+  deriving Inhabited
+
+/-- **In scope**: a 32-byte public input, a witness that is a valid execution of the program on it and fits the
+shape, and a nonzero 20-byte address. -/
+def CompletenessChoice.Valid (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (choice : CompletenessChoice) : Prop :=
+  choice.publicInput.length = 32 ∧
+    Spec.KeccakVm.KvHolds (Spec.Pi1.programIv program) choice.publicInput choice.witness ∧
+    Spec.Pi1.Fits deployment.pi1Shape program choice.witness = true ∧
+    choice.address.length = Spec.Frame.piopBytes ∧ choice.address.any (· != 0) = true
+
+/-- What the completeness experiment outputs: the choice, the verdict, and whether π1's honest run at Keccak-f[1600]
+failed on its own (no proof, π1's verifier at Keccak-f[1600] not returning the proof's claims, or the merge hazard). -/
+structure CompletenessOutcome where
+  choice : CompletenessChoice
+  accepted : Bool
+  pi1Fails : Bool
+  deriving Inhabited
+
+/-- **The completeness experiment**: the setups, the adversary's choice, π1's honest prover (its Fiat–Shamir with
+Keccak-f[1600], its commitments and openings over the random permutation), π2's honest prover over the random
+permutation, then the frame (`claim ‖ pcs_statement of the claims ‖ π2's transcript`, π1's and π2's openings)
+checked. -/
+def completenessExperiment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp CompletenessChoice) : Rpm.Comp CompletenessOutcome := do
+  match ← setup deployment program with
+  | none => return ⟨← adversary default, false, false⟩
+  | some setup =>
+    let choice ← adversary setup
+    let programIv := Spec.Pi1.programIv program
+    match ← Spec.Pi1.proveWith Spec.Frame.keccakPermutation Rpm.queryPermutation deployment.pi1Shape program
+        choice.publicInput choice.witness with
+    | none => return ⟨choice, false, true⟩
+    | some pi1 =>
+      let pi1Claims := pi1.openings.map Prod.fst
+      let pi1Fails :=
+        Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape programIv setup.pi1
+            choice.publicInput pi1.stream) != some pi1Claims ||
+          mergeHazard deployment program setup.pi1 choice.publicInput pi1.stream
+      match ← Spec.Pi2.proveWith Rpm.queryPermutation deployment.fold deployment.pi1Shape programIv setup.pi1
+          setup.pi2 choice.publicInput pi1.stream pi1Claims with
+      | none => return ⟨choice, false, pi1Fails⟩
+      | some pi2 =>
+        let claims := pi1Claims ++ pi2.openings.map Prod.fst
+        let data := Spec.Frame.proofFrame ⟨Spec.Frame.emptyKey choice.address, choice.publicInput⟩
+          (Spec.Frame.pcsStatement claims) pi2.transcript
+        let accepted ← accepts deployment program setup ⟨data, pi1.openings ++ pi2.openings⟩
+        return ⟨choice, accepted, pi1Fails⟩
+
+/-- **The completeness bound** of a fold at `Q` calls of the adversary: `2^-164` for π2's honest run's degenerate
+events, once and again for each call the adversary may grind its choice with, and leanPCS's completeness for the
+frame's openings (π1's three and π2's own), the provers' `2^33` calls added to the adversary's:
+`(Q + 1) / 2^164 + (3 + ownClaims) · LeanPcs.completenessBound (Q + 2^33)`. -/
+def completenessBound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
+  ((Q : Rat) + 1) / 2 ^ 164 + ((3 + fold.ownClaims : Nat) : Rat) * LeanPcs.completenessBound (Q + 2 ^ 33)
+
+/-- **Completeness of the recursion**, of a fold: at each deployment and every program, an adversary of at most `Q`
+calls of `π`, `π⁻¹` chooses a public input, a witness and an address; the choice is in scope and yet the honest frame
+is rejected with probability at most `completenessBound fold Q` plus the probability that the choice is in scope and
+π1's honest run at Keccak-f[1600] fails on its own. -/
+def Completeness (fold : Spec.Pi2.Fold) : Prop :=
+  ∀ deployment ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : Nat),
+    (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
+    Rpm.Pr (Rpm.run (completenessExperiment deployment program adversary))
+        (fun outcome ↦ outcome.choice.Valid deployment program ∧ outcome.accepted = false) ≤
+      completenessBound fold Q +
+        Rpm.Pr (Rpm.run (completenessExperiment deployment program adversary))
+          (fun outcome ↦ outcome.choice.Valid deployment program ∧ outcome.pi1Fails = true)
 
 end Security.Recursion
 

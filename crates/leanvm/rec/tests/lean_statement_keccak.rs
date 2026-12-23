@@ -1,12 +1,12 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! π2's circuit as `formal/RecStatement` transcribes it, for the Keccak VM's π1-rec4 (`leanvm_rec::PI1`) at the
 //! 128-signature reference workload (`KECCAK_128`), π1's three claims hashed in the circuit (`compile::pi2`: D8t's
-//! rows of 8 since 2026-12-19; the checked-in `Data.lean` and the label [`render`] writes are D16v's until the Lean side
-//! follows). Self-contained: the
-//! renderer ([`render`], the circuit's tables and the instance's constants as Lean data) is here.
+//! rows of 8). Self-contained: the renderer ([`render`], the circuit's tables and the instance's constants as Lean data)
+//! is here.
 //!
-//! - `keccak_statement_data_is_current` (ignored: it compiles the circuit twice and commits its setup): the checked-in
-//!   `formal/RecStatement/RecStatement/Data.lean` is what [`render`] writes now; `UPDATE_LEAN=1` rewrites it.
+//! - `keccak_statement_data8_is_current` (ignored: it compiles the circuit twice and commits its setup): the checked-in
+//!   `formal/RecStatement/RecStatement/Data8.lean` is what [`render`] writes now; `UPDATE_LEAN=1` rewrites it (stale
+//!   until `formal/` is ported to π2v10).
 //!
 //! **The data** is what π2's verifier is built from (`pi2::verifier::Spec::of`): the circuit's shape, its formulas, its
 //! (block, role) pairs, the reads of the public data, the public terms and their holes (each term's hole position,
@@ -53,13 +53,10 @@ fn data_path(ns: &str) -> std::path::PathBuf {
         .join(format!("../../../formal/RecStatement/RecStatement/{ns}.lean"))
 }
 
-fn regenerate_command(ns: &str) -> String {
-    let test = if ns == "Data8" {
-        "keccak_statement_data8_is_current"
-    } else {
-        "keccak_statement_data_is_current"
-    };
-    format!("UPDATE_LEAN=1 cargo test --release -p leanvm_rec --test lean_statement_keccak -- --ignored {test}")
+fn regenerate_command(_ns: &str) -> String {
+    "UPDATE_LEAN=1 cargo test --release -p leanvm_rec --test lean_statement_keccak -- --ignored \
+     keccak_statement_data8_is_current"
+        .to_string()
 }
 
 /// The instance's constants the data carries.
@@ -126,8 +123,8 @@ const CHUNK: usize = 16;
 
 /// The Lean file of the circuit's tables and the instance's constants.
 ///
-/// `ns` is the Lean namespace's last component (`Data`: the checked-in D16v data; `Data8`: the current circuit, D8t of
-/// π2v8, whose formulas keep their constants in `Lin::constant`: `Spec8.of` strips them).
+/// `ns` is the Lean namespace's last component (`Data8`: the current circuit, D8t, whose formulas keep their constants
+/// in `Lin::constant`: `Spec8.of` strips them).
 fn render(circuit: &Circuit, calls: &[Vec<CallWord>], hashed: &[u32], c: &Constants, ns: &str) -> String {
     let mut out = String::new();
     let w = &mut out;
@@ -151,8 +148,7 @@ fn render(circuit: &Circuit, calls: &[Vec<CallWord>], hashed: &[u32], c: &Consta
     writeln!(w).unwrap();
     writeln!(
         w,
-        "`pi2::circuit::Circuit` of `circuit::compile::pi2(record_verifier(KECCAK_128, KECCAK_REC4))` ({}) through",
-        if ns == "Data8" { "D8t, π2v8" } else { "D16v" }
+        "`pi2::circuit::Circuit` of `circuit::compile::pi2(record_verifier(KECCAK_128, KECCAK_REC4))` (D8t) through"
     )
     .unwrap();
     writeln!(
@@ -386,21 +382,12 @@ fn summary(circuit: &Circuit, calls: &[Vec<CallWord>], c: &Constants) -> String 
     )
 }
 
-/// The checked-in Lean data is π2's circuit for the Keccak VM's π1-rec4: `UPDATE_LEAN=1` rewrites it.
+/// `Data8.lean`: π2's circuit for π1-rec4 (D8t: rows of 8, the setup commits σ alone), as π2v10 has it (three
+/// `ClaimHash` ports of `h40("leanPCS-claim", c)`, `Read::Hash`es in the stream, the seed over the resolved claim, the
+/// name `leanvm-rec-pi2v10`): the checked-in file is π2v8's until `formal/` is ported (it is not edited here);
+/// regenerate it with `UPDATE_LEAN=1` together with the Lean update.
 #[test]
-#[ignore = "compiles π2's circuit for the Keccak VM's π1-rec4 twice (2^24 positions) and commits its setup"]
-fn keccak_statement_data_is_current() {
-    data_is_current("Data");
-}
-
-/// `Data8.lean`: the same data for the current circuit (D8t, π2v8: rows of 8, the setup commits σ alone). **Stale since
-/// 2026-12-19** (π2v9, `docs/night/listhash.md`: π1's three claims hashed as one list, one `ClaimHash` port and one
-/// `Read::Frame`, the seed's name `leanvm-rec-pi2v9`), and since π2v10 (`docs/night/eipfaithful.md`: three `ClaimHash`
-/// ports of `h40("leanPCS-claim", c)`, `Read::Hash`es in the stream, the seed over the resolved claim, the name
-/// `leanvm-rec-pi2v10`): the checked-in `Data8.lean` is π2v8's until the Lean side follows (`formal/` is not edited
-/// here); regenerate it with `UPDATE_LEAN=1` together with the Lean update.
-#[test]
-#[ignore = "compiles π2's circuit twice and commits its setup; Data8.lean stale since π2v9 (listhash) until the Lean follows"]
+#[ignore = "compiles π2's circuit twice and commits its setup; formal/'s Data8.lean is π2v8's until the port"]
 fn keccak_statement_data8_is_current() {
     data_is_current("Data8");
 }

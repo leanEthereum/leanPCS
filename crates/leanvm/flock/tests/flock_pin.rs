@@ -1,6 +1,6 @@
 // New in this repository: pins of the Flock reduction's transcript (zerocheck with a skip, then lincheck) on Keccak-f
 // witnesses with many copied blocks, taken at the commit before the zerocheck skipped copied blocks (`83bc9728`), for
-// the review of that change (docs/night/pi1speed.md §1). It uses only what that commit has, so that it builds there.
+// the review of that change (docs/pi1.md). It uses only what that commit has, so that it builds there.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! `cargo test --release -p flock --test flock_pin -- --nocapture` (`FLOCK_PIN_PRINT=1` prints the digests instead of
 //! checking them).

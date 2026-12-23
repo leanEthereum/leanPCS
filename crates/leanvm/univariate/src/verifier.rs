@@ -1,8 +1,8 @@
 // Part of this repository. The tables, their flushes and constraints, the bus fingerprints, the public input's lines
 // and the Flock reduction are leanVM's at commit 42422001 (crates/verifier/src/{layout,bus,lib,flock}.rs there), read
-// through `leanvm_statement`'s port; the PIOP that checks them is new (SPEC.md), and so is its Fiat–Shamir shape π1-rec
-// (`docs/leanvm/rec/SPEC-REC.md` §1.4). MIT OR Apache-2.0; see AGENTS.md.
-//! The verifier of SPEC.md, generic over the scalar it computes on: from the proof's stream (two commitments, Flock's
+// through `leanvm_statement`'s port; the PIOP that checks them is new (docs/pi1.md), and so is its Fiat–Shamir shape
+// π1-rec4. MIT OR Apache-2.0; see AGENTS.md.
+//! The verifier of docs/pi1.md, generic over the scalar it computes on: from the proof's stream (two commitments, Flock's
 //! messages, the values at `t`) to one weighted claim per commitment.
 
 use leanvm_statement::VerifierError;
@@ -17,7 +17,7 @@ use leanvm_statement::layout::{
 use leanvm_statement::multilinear::{eq_kernel, log2_ceil};
 use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::{Scalar, enter};
-use leanvm_statement::transcript::{Channel, Draws, FsShape, squares, sumcheck, sumcheck_pairs_drawn};
+use leanvm_statement::transcript::{Channel, Draws, squares, sumcheck_pairs_drawn};
 
 use crate::claims::{COMMITMENTS, Column, Combined, Commitment, Relations, Term, term};
 use crate::domain::{
@@ -26,7 +26,7 @@ use crate::domain::{
 use crate::heap::{HeapLayout, Leaves};
 use crate::stacks::{EqCache, StackLayout, limb_basis};
 
-/// The sizes a contract is built for (SPEC.md §1): one shape per contract, so the proof announces none.
+/// The sizes a contract is built for (docs/pi1.md): one shape per contract, so the proof announces none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shape {
     pub log_memory: usize,
@@ -60,7 +60,7 @@ impl Shape {
         HeapLayout::new(self.log_memory, self.log_bytecode, &self.heights())
     }
 
-    /// The shapes a verifier can be built for (SPEC.md §13, F5): the quotients' degrees are computed without wrapping
+    /// The shapes a verifier can be built for (docs/pi1.md): the quotients' degrees are computed without wrapping
     /// ([`degree`]) at any height, so a shape is rejected only where the protocol needs more: the memory at least
     /// 2 cells (the public input's), every height below 32 (the counts are 32-bit), and `SHA3`'s height at least 7
     /// (Flock's zerocheck's seven fixed coordinates).
@@ -79,13 +79,13 @@ impl Shape {
     }
 }
 
-/// A quotient's degree `plus - minus`, or 0 where a small domain makes it negative (SPEC.md §13, F5).
+/// A quotient's degree `plus - minus`, or 0 where a small domain makes it negative (docs/pi1.md).
 pub fn degree(plus: u64, minus: u64) -> u64 {
     plus.saturating_sub(minus)
 }
 
 /// The columns whose values a table's rows send at `t` besides its counters: every factor of a product in its
-/// flushes and constraints (SPEC.md §8).
+/// flushes and constraints (docs/pi1.md).
 fn factor_columns(opcode: usize) -> &'static [&'static str] {
     match opcode {
         OP_MUL => &["fp", "pc", "va_0", "va_1", "va_2"],
@@ -268,7 +268,7 @@ pub fn flush_difference(pushed: &[Form], pulled: &[Form]) -> Vec<Form> {
 }
 
 /// The coefficients of a table block's leaf quotient at height `r`: `deg(R P_pull)` and `deg P_push` over `n - 1`,
-/// sized for the height's fewest rows ([`Shape::least_rows`], SPEC.md §13, F1).
+/// sized for the height's fewest rows ([`Shape::least_rows`], docs/pi1.md).
 pub fn table_leaf_count(table: &Table, r: usize) -> u64 {
     let n = 1u64 << r;
     let pull = 1 + table
@@ -326,7 +326,7 @@ pub struct Opening<S> {
 }
 
 /// What the verifier leaves before the batching sumcheck ([`reduce_combined`]): the commitments, the relations on each
-/// combined into one weighted claim (SPEC.md §8), and what the batch draws its weights with.
+/// combined into one weighted claim (docs/pi1.md), and what the batch draws its weights with.
 pub struct Combination<S> {
     pub roots: [[S; 2]; 2],
     pub oods: [S; 2],
@@ -337,13 +337,13 @@ pub struct Combination<S> {
     pub layouts: Vec<(Commitment, StackLayout)>,
     /// The ring switch's map, which the [`RING_TWIST`] term's weight reads.
     pub ring_map: Vec<S>,
-    /// The batch's `λ` when drawn with `ρ` (π1-rec4); else the batch draws it.
-    pub lambda: Option<S>,
+    /// The batch's `λ`, drawn with `ρ`.
+    pub lambda: S,
 }
 
 /// The twist field of the term that stands for the whole ring-switch weight `Φ(eq(p, ·))`: the batch's weight
 /// evaluates it at its point by [`ring_tower::weight_at`] (64 twisted eq products and the map's stages) rather than as
-/// 64 terms with explicit coefficients (SPEC.md §13).
+/// 64 terms with explicit coefficients (docs/pi1.md).
 pub const RING_TWIST: u8 = u8::MAX;
 
 /// `claim` with its ring-switch term ([`RING_TWIST`]) written as the 64 twisted terms of the same weight, their
@@ -372,61 +372,38 @@ pub fn expand_ring<S: Scalar>(claim: &Combined<S>, map: &[S]) -> Combined<S> {
     }
 }
 
-/// The Keccak VM's main line (`KECCAK.md`): the univariate skip of 3 (M3's cheaper terminal), the slices sent and the
-/// structured terminal, the point claims.
-pub const KECCAK_MAIN: Variant = Variant {
-    skip: 3,
-    fs: FsShape::Main,
-};
+/// The Keccak VM's π1-rec4, the recursion's inner proof (`docs/pi1.md`): Flock on the Keccak-f block with a univariate
+/// skip of 3, and π1-rec4's Fiat–Shamir shape: the bus's tuple weights `α` and Flock's zerocheck eq point after its
+/// seven fixed coordinates are each `c, c², c⁴, …` of one challenge `c`; the challenges no message separates are drawn
+/// from one Keccak-f ([`Channel::sample_wide`]): `α`'s `c`, `β`, `γ` and the zerocheck's `c` from the call that
+/// absorbs `C1`'s commitment ([`bus_challenges`]); `t` and the ring switch's map's `f_0 … f_3` after `C2`'s
+/// ([`point_challenge`]); `ρ`, the batch's `λ` and `f_4`, `f_5` after the values at `t` ([`late_challenges`]). The
+/// batching sumcheck takes two variables a round with narrow challenges ([`sumcheck_pairs_drawn`]). 107 Keccak-f in
+/// π1's transcript at the reference shape. It has no EVM contract of its own (`KECCAK256` gives no sponge rate):
+/// π2's circuit runs it.
+pub const KECCAK_REC4: Variant = Variant { skip: 3 };
 
-/// The Keccak VM's π1 under the recursion as `formal/` states it: [`KECCAK_MAIN`] with π1-rec3's
-/// Fiat–Shamir shape (`FsShape::Rec3`).
-pub const KECCAK_REC3: Variant = Variant {
-    skip: 3,
-    fs: FsShape::Rec3,
-};
-
-/// The Keccak VM's π1 under the recursion since π1-rec4 (`docs/leanvm/univariate/SPEC.md` §14.4): [`KECCAK_REC3`] with the
-/// challenges no message separates drawn from one Keccak-f each (`FsShape::Rec4`), 107 Keccak-f in its transcript at
-/// the reference shape on leanPCS (106 on version 1's 32-byte roots, against π1-rec3's 116 there). It has no EVM contract of its own (`KECCAK256` gives no sponge rate): π2's
-/// circuit runs it.
-pub const KECCAK_REC4: Variant = Variant {
-    skip: 3,
-    fs: FsShape::Rec4,
-};
-
-/// The challenges after `C1`'s commitment: the bus's `α` (one by one, or with π1-rec3 `c, c², c⁴, c⁸` of one `c`),
-/// `β`, the constraints' `γ`; under π1-rec4 one wide draw that also gives Flock's zerocheck its first eq coordinate.
-pub fn bus_challenges<S: Scalar>(fs: FsShape, draws: &mut impl Draws<S>) -> (Vec<S>, S, S, Option<S>) {
-    if fs.wide() {
-        let [c, beta, gamma, eq_first]: [S; 4] = draws.wide(4).try_into().unwrap_or_else(|_| panic!("four challenges"));
-        (squares(c, 4), beta, gamma, Some(eq_first))
-    } else {
-        let alphas = fs.draw(draws, 4);
-        let beta = draws.one();
-        (alphas, beta, draws.one(), None)
-    }
+/// The challenges after `C1`'s commitment, one wide draw: the bus's `α` (`c, c², c⁴, c⁸` of one `c`), `β`, the
+/// constraints' `γ`, and Flock's zerocheck's first eq coordinate.
+pub fn bus_challenges<S: Scalar>(draws: &mut impl Draws<S>) -> (Vec<S>, S, S, S) {
+    let [c, beta, gamma, eq_first]: [S; 4] = draws.wide(4).try_into().unwrap_or_else(|_| panic!("four challenges"));
+    (squares(c, 4), beta, gamma, eq_first)
 }
 
-/// The challenge after `C2`'s commitment, `t`; under π1-rec4 one wide draw that also gives the ring switch's map's
-/// first four challenges.
-pub fn point_challenge<S: Scalar>(fs: FsShape, draws: &mut impl Draws<S>) -> (S, Vec<S>) {
-    if fs.wide() {
-        let mut drawn = draws.wide(5);
-        let map = drawn.split_off(1);
-        (drawn[0], map)
-    } else {
-        (draws.one(), Vec::new())
-    }
+/// The challenges after `C2`'s commitment, one wide draw: `t` and the ring switch's map's first four.
+pub fn point_challenge<S: Scalar>(draws: &mut impl Draws<S>) -> (S, Vec<S>) {
+    let mut drawn = draws.wide(5);
+    let map = drawn.split_off(1);
+    (drawn[0], map)
 }
 
-/// π1-rec4's draw after the values at `t`: `ρ`, the batch's `λ` and the ring switch's map's last two challenges.
+/// The draw after the values at `t`: `ρ`, the batch's `λ` and the ring switch's map's last two challenges.
 pub fn late_challenges<S: Scalar>(draws: &mut impl Draws<S>) -> (S, S, [S; 2]) {
     let [rho, lambda, f4, f5]: [S; 4] = draws.wide(4).try_into().unwrap_or_else(|_| panic!("four challenges"));
     (rho, lambda, [f4, f5])
 }
 
-/// The verifier (SPEC.md §4–§8): `public_words` are the public input's four 64-bit words, low first. Its claims: one
+/// The verifier (docs/pi1.md): `public_words` are the public input's four 64-bit words, low first. Its claims: one
 /// point claim a commitment ([`reduce_combined`], then the batching sumcheck).
 pub fn reduce<S: Scalar + PartialEq, C: Channel<S>>(
     shape: &Shape,
@@ -435,7 +412,7 @@ pub fn reduce<S: Scalar + PartialEq, C: Channel<S>>(
     variant: Variant,
 ) -> Result<Reduced<S>, VerifierError> {
     let c = reduce_combined(shape, public_words, channel, variant)?;
-    let openings = batch(channel, variant.fs, &c.combined, &c.layouts, &c.ring_map, c.lambda)?;
+    let openings = batch(channel, &c.combined, &c.layouts, &c.ring_map, c.lambda)?;
     Ok(Reduced {
         roots: c.roots,
         oods: c.oods,
@@ -462,7 +439,7 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
     let r_w = shape.constraint_vars();
     let h = heap.h;
 
-    // 0. The tables' row counts (SPEC.md §13, F1): six 32-bit integers, absorbed with C1's root. A count is at most
+    // 0. The tables' row counts (docs/pi1.md): six 32-bit integers, absorbed with C1's root. A count is at most
     // its height's 2^r; the contract reads its bits 0..=r.
     let mut count_bits: Vec<Vec<S>> = Vec::with_capacity(N_TABLES);
     for &r in &heights {
@@ -473,37 +450,37 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
         count_bits.push((0..=r).map(|b| count.bits(b, 1)).collect());
     }
 
-    // 1. C1, then the bus's and the constraints' challenges: α drawn one by one, or with π1-rec (c, c², c⁴, c⁸) of
-    // one c (SPEC-REC.md §1.4; β stays independent of it).
+    // 1. C1, then the bus's and the constraints' challenges, one wide draw: α = (c, c², c⁴, c⁸) of one c (docs/pi1.md;
+    // β stays independent of it).
     // Its commitment: the root and the out-of-domain answer, which binds the root to one polynomial
-    // (docs/PCS_CLAIM.md) before the challenges.
+    // (docs/pcs.md) before the challenges.
     let root1 = channel.next_root()?;
     let ood1 = channel.next_scalar()?;
-    let (alphas, beta, gamma, eq_first) = bus_challenges(variant.fs, channel);
+    let (alphas, beta, gamma, eq_first) = bus_challenges(channel);
     let weights = {
         let _phase = enter("bus: fingerprints and leaf products");
         eq_kernel(&alphas)
     };
 
     // 2. Flock, on C1's q_flock: the zerocheck and the lincheck on the Keccak-f block (one permutation a `SHA3`
-    // row), its terminal by the block's structure, the slices sent; its ring switch's map and target (FLOCK.md).
+    // row), its terminal by the block's structure, the slices sent; its ring switch's map and target (docs/pi1.md).
     // π1-rec4: the ring switch's map is drawn later (with t, then with ρ).
     let log_flock = KECCAK_R1CS_LOG_SIZE + heights[OP_SHA3];
-    let (flock_point, flock_slices) = flock_min::verify_walked::<S, Keccak>(log_flock, variant, channel, eq_first)?;
-    let mut flock_end = (!variant.fs.wide()).then(|| flock_min::ring_end(&flock_slices, channel));
+    let (flock_point, flock_slices) =
+        flock_min::verify_walked::<S, Keccak>(log_flock, variant, channel, Some(eq_first))?;
 
     // 3. C2, then the point. π1-rec4: t and the ring switch's map's f_0 … f_3 are one wide draw, which absorbs the
     // slices and C2's commitment.
     let root2 = channel.next_root()?;
     let ood2 = channel.next_scalar()?;
-    let (t, mut ring_map_drawn) = point_challenge(variant.fs, channel);
+    let (t, mut ring_map_drawn) = point_challenge(channel);
     let digit_count = h.max(r_w + 4) + 2;
     let w = {
         let _phase = enter("digits, vanishing polynomials, coordinates");
         digits(t, digit_count)
     };
     // The active rows' vanishing polynomials Z_act(t), from the counts' bits: the active rows are the fixed cosets of
-    // the counts' set bits (SPEC.md §13). Z_pad = w_r / Z_act is never needed: the leaf identity is multiplied by
+    // the counts' set bits (docs/pi1.md). Z_pad = w_r / Z_act is never needed: the leaf identity is multiplied by
     // Z_act, and the counters are nonzero on every row.
     let active: Vec<S> = {
         let _phase = enter("row counts: Z_act from the bits");
@@ -704,15 +681,13 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
 
     // 8 (π1-rec4). ρ, the batch's λ and the map's f_4, f_5: one wide draw after the values at t. The ring switch's
     // relation, whose target the map gives, is then pushed where 7 pushes it, before the combination.
-    let late = variant.fs.wide().then(|| late_challenges(channel));
-    if let Some((_, _, tail)) = late {
-        ring_map_drawn.extend(tail);
-        flock_end = Some(flock_min::ring_end_at(&flock_slices, ring_map_drawn));
-    }
+    let (rho, lambda, tail) = late_challenges(channel);
+    ring_map_drawn.extend(tail);
+    let flock_end = flock_min::ring_end_at(&flock_slices, ring_map_drawn);
 
     // 7. Flock's claim on q_flock: the ring switch's weight `Φ(eq(p, ·))`, as one term evaluated at the batch's point
-    // (SPEC.md §13).
-    let End { map, target } = flock_end.expect("the ring switch's end");
+    // (docs/pi1.md).
+    let End { map, target } = flock_end;
     relations.push(
         vec![Term {
             column: Column::Qflock,
@@ -724,10 +699,6 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
     );
 
     // 8. One claim per commitment.
-    let rho = match late {
-        Some((rho, ..)) => rho,
-        None => channel.sample(),
-    };
     let combined: Vec<(Commitment, Combined<S>)> = {
         let _phase = enter("claims: combination (powers of rho, merging)");
         COMMITMENTS
@@ -742,11 +713,11 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
         relations: relations.list.len(),
         layouts: stack_layouts(shape, &c2_columns(h, &constraint_chunks, &leaf_chunks)),
         ring_map: map,
-        lambda: late.map(|(_, lambda, _)| lambda),
+        lambda,
     })
 }
 
-/// The three stacks' layouts of `shape` (SPEC.md §3): `C1`'s, `C2`'s and the setup's. They depend on the shape
+/// The three stacks' layouts of `shape` (docs/pi1.md): `C1`'s, `C2`'s and the setup's. They depend on the shape
 /// alone; `C2`'s columns are the ones [`reduce`] states (its quotients' chunks), read off a run of it.
 pub fn layouts(shape: &Shape) -> Vec<(Commitment, StackLayout)> {
     struct Null;
@@ -760,6 +731,9 @@ pub fn layouts(shape: &Shape) -> Vec<(Commitment, StackLayout)> {
         fn sample(&mut self) -> E {
             leanvm_statement::field::GEN
         }
+        fn sample_wide(&mut self, count: usize) -> Vec<E> {
+            vec![leanvm_statement::field::GEN; count]
+        }
         fn require_zero(&mut self, _: E, _: VerifierError) -> Result<(), VerifierError> {
             Ok(())
         }
@@ -771,7 +745,7 @@ pub fn layouts(shape: &Shape) -> Vec<(Commitment, StackLayout)> {
         }
     }
     let words = [E::default(); 4];
-    reduce_combined(shape, words, &mut Null, KECCAK_MAIN)
+    reduce_combined(shape, words, &mut Null, KECCAK_REC4)
         .expect("a valid shape")
         .layouts
 }
@@ -929,23 +903,17 @@ fn weight_at<S: Scalar>(claim: &Combined<S>, layout: &StackLayout, r: &[S], base
     total
 }
 
-/// The batching sumcheck (SPEC.md §8): `Σ_k λ^k Σ_u W_k(u) C_k(u)` over the longest stack, the others zero-extended;
-/// at its end point `r`, the prover sends each `C_k(r)` and the verifier checks the sum with `W_k(r)`. `λ` is drawn
-/// here unless π1-rec4 drew it with `ρ`; the rounds take one variable each (the main line) or, with narrow challenges,
-/// two (π1-rec3, π1-rec4: `SPEC.md` §14.1).
+/// The batching sumcheck (docs/pi1.md): `Σ_k λ^k Σ_u W_k(u) C_k(u)` over the longest stack, the others zero-extended;
+/// at its end point `r`, the prover sends each `C_k(r)` and the verifier checks the sum with `W_k(r)`. `λ` was drawn
+/// with `ρ`; the rounds take two variables each, with narrow challenges (`docs/pi1.md`).
 pub fn batch<S: Scalar + PartialEq, C: Channel<S>>(
     channel: &mut C,
-    fs: FsShape,
     combined: &[(Commitment, Combined<S>)],
     layouts: &[(Commitment, StackLayout)],
     ring_map: &[S],
-    drawn_lambda: Option<S>,
+    lambda: S,
 ) -> Result<Vec<(Commitment, Opening<S>)>, VerifierError> {
     let _phase = enter("claims: batching sumcheck to point claims");
-    let lambda = match drawn_lambda {
-        Some(lambda) => lambda,
-        None => channel.sample(),
-    };
     let vars = layouts.iter().map(|(_, l)| l.vars).max().expect("stacks");
     let mut target = S::zero();
     let mut scale = S::one();
@@ -953,12 +921,7 @@ pub fn batch<S: Scalar + PartialEq, C: Channel<S>>(
         target += scale * claim.value;
         scale *= lambda;
     }
-    let (r, last) = if fs.paired_batch() {
-        let (r, _, last) = sumcheck_pairs_drawn(channel, target, 2, vars, true)?;
-        (r, last)
-    } else {
-        sumcheck(channel, target, 3, &vec![None; vars])?
-    };
+    let (r, _, last) = sumcheck_pairs_drawn(channel, target, 2, vars, true)?;
     let values = channel.next_scalars(combined.len())?;
     let _weights = enter("claims: the batch's weights at its point (eq, selectors, twists)");
     let mut sum = S::zero();

@@ -1,12 +1,12 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! v5z's prover (`docs/membership/V5Z.md` §2).
+//! v5z's prover (`docs/membership.md`).
 //!
 //! 1. The cells, the padding rows filled ([`Randomness`]), as two columns `ũ`, `ṽ` over `T'`; their
 //!    coefficients `W`'s data, laid out masked ([`layout::committed_witness`], `2^(m+2)` words) and committed.
 //! 2. `α`; `h = (ũ S_u D_v + ṽ⁺ S_v D_u) / (D_u D_v)` on `T'` (`ṽ⁺(y) = ṽ(y + 1)`, the copy slot's second cell;
 //!    one inverse a point, Montgomery's trick), its coefficients.
 //! 3. `q` on the quotient's coset's two halves (the identity of [`super`], the gate and the pins with `Y^3`), its
-//!    coefficients (degree `< 2n'`); the `b` correction (`V5.md` §2): `b = q_{n'} / ((D_u D_v)_{n'} + c_u c_v)`,
+//!    coefficients (degree `< 2n'`); the `b` correction (`docs/membership.md`): `b = q_{n'} / ((D_u D_v)_{n'} + c_u c_v)`,
 //!    `q += b D_u D_v` made on `q`'s values before their interpolation (the index keeps no `E_k`), so `q = A_0 + ζ A_1` (`ζ = Z' y`, `A_1 = Q_h / y`), and `P = y h + ζ b`
 //!    (`B_0 = y h`, `B_1 = b`).
 //! 4. `T` in the kernel layout with partner lanes (`2^(m+4)` fresh words: `A_0`, `A_1`, `B_0` written into their runs
@@ -146,7 +146,7 @@ pub struct Proved {
     pub tables: Tables,
 }
 
-/// The membership prover's memory settings, process-wide (night `mmem2`, `docs/night/mmem2.md`), for a binary whose
+/// The membership prover's memory settings, process-wide (night `mmem2`, `docs/prover.md`), for a binary whose
 /// global allocator is `prover_alloc::ProverAlloc`: `prover_alloc`'s big-buffer arena off (this prover's peak is its
 /// live set: the arena lowers nothing here and costs +2–3% on AVX2; a binary may set it after, by
 /// `prover_alloc::set_arena`). The Merkle trees are `lean_pcs_prover`'s, their levels below 4 never stored.
@@ -200,34 +200,24 @@ mod cheat {
 #[cfg(test)]
 use super::tests::cheat;
 
-/// Whether the prover keeps `W`'s and `T`'s codewords from their commitments for their openings, which then read
-/// their queried rows rather than encode them again. Off, but for `V5Z_KEEP_CODEWORDS=1`: kept, `T`'s codeword
-/// (`2^29` words, 4 GiB) and `W`'s (1 GiB) take the prover's peak from about 6 to 11 GiB at `2^22` rows, and the
-/// time they save at the openings their commitments spend mapping them (a cold proof is no faster). The proofs are
-/// the same either way.
-fn keep_codewords() -> bool {
-    std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
-}
-
 /// The parts `T`'s commitment encodes each coset of its codeword in, a coset's buffer a `T_PARTS`-th at once
-/// (`lean_pcs_prover`'s `CommitOptions::parts`; it was the knob `V5Z_T_PARTS`, `docs/night/mmem2.md` §4). The same
+/// (`lean_pcs_prover`'s `CommitOptions::parts`, docs/prover.md). The same
 /// commitment. Four on iOS, whose per-app memory limit counts every page touched (`mobile/ios`): `T`'s commitment then
 /// peaks 0.3 GiB lower, for +8% on the reduction (a GitHub M1 runner).
 const T_PARTS: usize = if cfg!(target_os = "ios") { 4 } else { 2 };
 
-/// The parts `W`'s commitment encodes each coset in (it was the knob `V5Z_W_PARTS`). The same commitment.
+/// The parts `W`'s commitment encodes each coset in. The same commitment.
 const W_PARTS: usize = 1;
 
 const _: () = assert!(T_PARTS.is_power_of_two() && W_PARTS.is_power_of_two());
 
-/// The options of a commitment of the lanes `shapes`: its codeword kept ([`keep_codewords`]) in one part, or none,
-/// each coset in `parts` parts.
+/// The options of a commitment of the lanes `shapes`: its codeword not kept (the opening encodes the rows it queries
+/// again: `T`'s codeword is `2^29` words, 4 GiB, `W`'s 1 GiB), each coset in `parts` parts.
 fn commit_options(shapes: &[pcs_claim::lean_pcs::LaneShape], parts: usize) -> opening::Options<'_> {
-    let keep_codeword = keep_codewords();
     opening::Options {
         shapes,
-        keep_codeword,
-        parts: if keep_codeword { 1 } else { parts },
+        keep_codeword: false,
+        parts,
     }
 }
 
@@ -248,7 +238,7 @@ fn times_y3(e: Ex8) -> Ex8 {
 /// [`prove`] with its randomness given. Panics on a challenge the verifier rejects, and if the `b` correction's
 /// denominator `(D_u D_v)_{n'} + c_u c_v`, a nonzero quadratic in `α` ([`Index::new`] checks it), vanishes at `α`:
 /// probability at most `2/|E|` over `α`, which the verifier does not reject (a completeness error `≤ 2/|E|`, as
-/// `V5.md` §2 states).
+/// `docs/membership.md` states).
 pub(crate) fn prove_with_randomness(
     circuit: &HalfCircuit,
     index: &Index,

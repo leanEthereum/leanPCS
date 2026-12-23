@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Test vectors for the differential test of membership **v5z** (`docs/membership/V5Z.md`; the Lean side in
+//! Test vectors for the differential test of membership **v5z** (`docs/membership.md`; the Lean side in
 //! `formal/Statement5`): statements and proofs, honest and tampered, with what the Rust verifier makes of them, as
 //! the earlier membership protocol's generator (`examples/statement_vectors.rs`, removed) wrote them.
 //!
@@ -28,7 +28,7 @@
 //!
 //! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `10a632c8`, `pcs_claim::lean_pcs`): its bytes, in
 //! hex, as `lean_pcs_verifier::verify` reads them (scalars from the front, Merkle openings from the back). The Lean
-//! side (`formal/Statement5`) reads version 1's raw form and is to be adapted (`docs/membership/V5Z160.md`).
+//! side (`formal/Statement5`) reads version 1's raw form and is to be adapted (`docs/membership.md`).
 //!
 //! Tokens are separated by spaces: a hash is its bytes in hex (64 hex digits; a leanPCS root 80), an element of `E`
 //! its three limbs `c0:c1:c2` in hex, a word of `K` 16 hex digits.

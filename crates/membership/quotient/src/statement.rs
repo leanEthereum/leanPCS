@@ -42,7 +42,7 @@ pub fn key_of(address: [u8; 20]) -> [u8; KEY_BYTES] {
 }
 
 /// The public values: `y` and the Merkle root, and the PIOP contract the proof is for (the key of its leanPCS proof
-/// frame, `docs/night/eipfaithful.md`), whose transcript absorbs the frame's resolved claim.
+/// frame, `docs/frame.md`), whose transcript absorbs the frame's resolved claim.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Statement {
     pub y: [u8; 32],

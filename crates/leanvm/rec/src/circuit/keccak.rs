@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Keccak-256 as rows (SPEC-REC.md §2.4.1, §2.4.2): [`Sponge`], Keccak-256 over D8t's Keccak-f\[1600\] template
+//! Keccak-256 as rows (docs/recursion.md): [`Sponge`], Keccak-256 over D8t's Keccak-f\[1600\] template
 //! (`keccak8`, rows of 8): the first block's rate from the input bits and the padding (fresh constants),
 //! its capacity known zero; later blocks XORed into the rate; the digest the first four lanes.
 
@@ -19,7 +19,7 @@ pub const UNMADE: Value = u32::MAX;
 
 /// Fresh constants. A zero is an expression slot of formula 0 (its pull a free end): other regions' spare roles when
 /// offered, else rows of its own. A one is a slot of the `one` region, whose every role's formula is the constant 1
-/// (`docs/night/rgas2.md`: no setup constant `κ`); [`Constants::close`] fills its rows to a power of two, so no block
+/// (`docs/recursion.md`: no setup constant `κ`); [`Constants::close`] fills its rows to a power of two, so no block
 /// pads it with rows whose constant pushes would not be their pulls. [`Constants::fresh`] makes no other word: the
 /// compiler packs them from ones (`compile`), so its circuits have no `κ`; [`Constants::setup_constant`] makes the
 /// setup's `κ` at a zero slot, for tests of the verifier's sum of `κ`.
@@ -184,7 +184,7 @@ impl Xors {
 }
 
 /// Keccak-f's template, by the rows' width: [`D8`] in rows of 8 (π2's circuits, the default), [`S32`] in rows of 32
-/// (`docs/night/s32gas.md`).
+/// (`docs/recursion.md`).
 pub enum Template {
     D8(D8),
     S32(S32),

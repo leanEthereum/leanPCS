@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The masked layout of `docs/ZK_PLAIN_WHIR.md`: a table whose plain WHIR opening reveals nothing about its data
+//! The masked layout of `docs/membership.md`: a table whose plain WHIR opening reveals nothing about its data
 //! beyond the claim's value.
 //!
 //! A table of `n` variables (`d = n - 6` in-lane bits, six lane bits) holds data of `n - 2` variables at two fixed
@@ -54,13 +54,13 @@ pub fn embed_point(p: &[F192]) -> Vec<F192> {
     [&p[..d - 1], &[F192::ONE, F192::ZERO], &p[d - 1..]].concat()
 }
 
-/// The pruned layouts' partner lanes (`docs/night/mmask.md`). A lane is `a + 2 g`: `a` its bit 0 (the first variable
+/// The pruned layouts' partner lanes (`docs/membership.md`). A lane is `a + 2 g`: `a` its bit 0 (the first variable
 /// WHIR folds, the claim's coordinate `0`), `g` its group (lane bits `1 .. 5`). The partner lanes (`a = 1`) masked are
 /// those of the groups [`PARTNER_DENSE`] (masks at every in-lane position) and [`PARTNER_SHORT`] (masks at the first
 /// [`short_run`] positions, and at `h = 1` of `W` the first [`H_RUN`]); every other partner lane is zero, and so
 /// encoded and hashed as zero. `PARTNER_DENSE` holds a `K`-basis of the fold's weights (groups `0 .. 3`: the group's
 /// bits 0, 1 free); `PARTNER_DENSE ∪ PARTNER_SHORT` is the 3-cube on the group's bits 0, 1, 4 and the groups 4 and 8,
-/// on which the separating products of `docs/night/mmask.md` §3 live.
+/// on which the separating products of `docs/membership.md` live.
 pub const PARTNER_DENSE: [usize; 4] = [0, 1, 2, 3];
 /// See [`PARTNER_DENSE`].
 pub const PARTNER_SHORT: [usize; 6] = [4, 8, 16, 17, 18, 19];
@@ -74,7 +74,7 @@ pub fn partner_masked(g: usize) -> bool {
 }
 
 /// The short masks' run for a table of `n` variables opened once by leanPCS: `2^(r+3)` in-lane positions,
-/// `2^r >= |Q| + 2` with `|Q|` the first level's queries (`ZK_PLAIN_WHIR.md` §9.4, one out-of-domain answer): `2^12`
+/// `2^r >= |Q| + 2` with `|Q|` the first level's queries (`docs/membership.md`, one out-of-domain answer): `2^12`
 /// at `n = 24 .. 28`.
 pub fn short_run(n: usize) -> usize {
     let r = (crate::lean_pcs::first_level_queries(n) + 2)
@@ -402,7 +402,7 @@ mod tests {
         F64(rng.next_u64())
     }
 
-    /// Which lanes a layout's masks may use (`docs/night/mmask.md`): the groups whose `a = 0` lane is not zero
+    /// Which lanes a layout's masks may use (`docs/membership.md`): the groups whose `a = 0` lane is not zero
     /// (`a0`), and those whose partner lane (`a = 1`) is masked densely (`dense`) or at short runs (`short`).
     #[derive(Clone)]
     struct Support {
@@ -611,7 +611,7 @@ mod tests {
     }
 
     /// Lemma 3: `Δ = embed(δ) + ρ` with `V(Δ) = 0`, for `δ(p) = 0`, `ρ` in the lanes of `sup` alone (Lemma 3' of
-    /// `docs/night/mmask.md` for the pruned support): stage 1's basis among the dense partner lanes, the claim's moves
+    /// `docs/membership.md` for the pruned support): stage 1's basis among the dense partner lanes, the claim's moves
     /// in the masked partner lanes, stage 2 and 3 in the lanes not zero.
     fn cancel(delta: &[F64], c: &Coins, sup: &Support) -> Vec<F64> {
         let n = delta.len().trailing_zeros() as usize + 2;
@@ -904,14 +904,14 @@ mod tests {
         check_cancellation(26, &[(200, 1), (201, 2)]);
     }
 
-    /// Lemma 3' (`docs/night/mmask.md`): the construction inside `W`'s pruned support, ten partner lanes of 32.
+    /// Lemma 3' (`docs/membership.md`): the construction inside `W`'s pruned support, ten partner lanes of 32.
     #[test]
     fn the_pruned_construction_cancels_the_view() {
         check_cancellation_in(N, &[(110, 1), (111, 1), (112, 2), (113, 2)], &Support::pruned_w());
         check_cancellation_in(18, &[(114, 1)], &Support::pruned_w());
     }
 
-    /// Negative controls: the claim's five moves need eight partner groups whose points separate (`mmask.md` §3).
+    /// Negative controls: the claim's five moves need eight partner groups whose points separate (`docs/membership.md`).
     /// Five groups give two relations for five conditions; the 3-cube on the group bits `0 .. 2` (eight groups)
     /// confuses `R'_3` and `R'_4`, equal there but for a scale.
     #[test]
@@ -926,7 +926,7 @@ mod tests {
     }
 
     /// Eight partner groups not a cube (`{0, 1, 2, 3, 4, 8, 16, 17}`): the construction succeeds at random coins, but
-    /// no triangular separation covers them (`mmask.md` §3: its bound would be a Schwartz–Zippel one over `K`), so
+    /// no triangular separation covers them (`docs/membership.md`: its bound would be a Schwartz–Zippel one over `K`), so
     /// the deployed layouts take the ten groups of `PARTNER_DENSE ∪ PARTNER_SHORT`.
     #[test]
     fn eight_partner_groups_work_at_random_coins() {
@@ -967,14 +967,14 @@ mod tests {
         check_cancellation_in(n, cases, &Support::full_w());
     }
 
-    /// `ρ` in `W`'s mask space of `sup` (`docs/night/mmask.md` §2): zero in the lanes `sup` leaves zero; at `h = 0`
+    /// `ρ` in `W`'s mask space of `sup` (`docs/membership.md`): zero in the lanes `sup` leaves zero; at `h = 0`
     /// only below the short run; at `h = 1` of a short partner lane only below [`H_RUN`]; the data untouched.
     fn assert_in_w_masks(t: &[F64], delta: &[F64], n: usize, sup: &Support) {
         assert_in_w_masks_at(t, delta, n, sup, short_run(n));
     }
 
     /// [`assert_in_w_masks`] with the `h = 0` run `run` (`short_run(n)` for one out-of-domain answer, four times it
-    /// for two, `ZK_PLAIN_WHIR.md` §9.4).
+    /// for two, `docs/membership.md`).
     fn assert_in_w_masks_at(t: &[F64], delta: &[F64], n: usize, sup: &Support, run: usize) {
         let d = in_lane(n);
         let half = 1usize << (d - 1);
@@ -1086,7 +1086,7 @@ mod tests {
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // 4. The kernel layout: three bits read with fixed weights, no `h` and no `a` (`docs/ZK_PLAIN_WHIR.md` §9).
+    // 4. The kernel layout: three bits read with fixed weights, no `h` and no `a` (`docs/membership.md`).
 
     /// Gaussian elimination of `m` (`rows × cols`) once, for many right sides: some `x` with `m x = b`, the free
     /// unknowns zero.
@@ -1285,14 +1285,14 @@ mod tests {
         moved: Option<Vec<F64>>,
     }
 
-    /// The kernel layout's construction (`docs/ZK_PLAIN_WHIR.md` §9, Lemma 6): `Δ = δ + ρ` with `ρ` a mask (in every
+    /// The kernel layout's construction (`docs/membership.md`, Lemma 6): `Δ = δ + ρ` with `ρ` a mask (in every
     /// group and `x''`, a vector of `N` on the eight slots) and `V(Δ) = 0`, for `δ(P) = 0`. `N = N_κ ⊕ N'`:
     /// `N_κ` is `κ` alone in either lane (`κ ∈ K^4` the `K`-relation of `e_P = eq(P^f, ·)`), invisible to every
     /// point whose in-lane fixed coordinates are `P`'s; `N'` (three directions) is the rest. Stage 1 (`N'`, Lemma 3's
     /// `S`): `f_1 ≡ 0` modulo `E κ`, then the claim's points `R_1 .. R_5`; stage 2 (`N_κ`, Lemma 3's `A`): every row,
     /// and `f_1`'s `κ`-part; stage 3 (`N_κ ⊗ G`): the answers' points.
     ///
-    /// `sup` restricts `ρ` to its lanes (Lemma 6' of `docs/night/mmask.md` for the pruned support): `G_b` among the
+    /// `sup` restricts `ρ` to its lanes (Lemma 6' of `docs/membership.md` for the pruned support): `G_b` among the
     /// dense groups, the claim's moves in the masked partner groups, stage 2's basis lanes in the dense groups (whose
     /// masks are dense: they solve the dense `φ`), stage 3 in the lanes not zero.
     fn cancel_kernel(delta: &[F64], c: &KCoins, sup: &Support) -> Vec<F64> {
@@ -1587,7 +1587,7 @@ mod tests {
         check_kernel_cancellation_in(n, cases, fixed, data_slots, &Support::full_t());
     }
 
-    /// `ρ` in `T`'s mask space of `sup` (`docs/night/mmask.md` §2): zero in the lanes `sup` leaves zero, and outside
+    /// `ρ` in `T`'s mask space of `sup` (`docs/membership.md`): zero in the lanes `sup` leaves zero, and outside
     /// the dense groups only below the short run (`run`).
     fn assert_in_t_masks(rho: impl Fn(usize) -> F64, n: usize, sup: &Support, run: usize) {
         let d = in_lane(n);
@@ -1672,7 +1672,7 @@ mod tests {
                     assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
                 }
             }
-            // ρ lies in the sparse mask space M of §9.4: outside groups 0..3, only at x'' < 2^(r+3) for one
+            // ρ lies in the sparse mask space M (docs/membership.md): outside groups 0..3, only at x'' < 2^(r+3) for one
             // out-of-domain answer (as deployed), 2^(r+5) for two.
             let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
             let run = match m {
@@ -1737,7 +1737,7 @@ mod tests {
         check_kernel_cancellation_at(23, &[(346, 1)], partner_constants(), &[0, 1, 2]);
     }
 
-    /// Lemma 6' (`docs/night/mmask.md`): the partner kernel layout inside `T`'s pruned support (35 lanes of 64), one
+    /// Lemma 6' (`docs/membership.md`): the partner kernel layout inside `T`'s pruned support (35 lanes of 64), one
     /// and two out-of-domain answers.
     #[test]
     fn the_pruned_partner_kernel_layout_cancels_the_view() {
