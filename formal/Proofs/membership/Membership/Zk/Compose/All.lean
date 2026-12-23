@@ -8,6 +8,7 @@ public import Membership.Zk.Compose.EndClose.All
 public import Membership.Zk.Compose.Real.All
 public import Membership.Zk.Compose.Multi.All
 public import Membership.Zk.Compose.Holds
+public import Membership.Zk.Compose.Multi.Arith
 
 /-!
 # Membership v5d's zero knowledge: the composition (WP-M3c, WP-ZK2)
