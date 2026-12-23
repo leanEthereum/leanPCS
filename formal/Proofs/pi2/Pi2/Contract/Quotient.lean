@@ -193,10 +193,6 @@ theorem quotientPostR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {t den
     (List.Forall₂.cons he0 (List.Forall₂.cons he1 List.Forall₂.nil))))) _).weaken fun pt hpt ↦ ?_
   exact Holds.pure ⟨hpt, hvalue⟩
 
-omit C in
-theorem RMono.requireNonzeroR (i : Nat) : RMono (requireNonzeroR i) := fun _ _ _ h ↦ by
-  cases h; exact ⟨le_refl _, List.prefix_append _ _⟩
-
 /-- **The claim on `Q`.** -/
 theorem Sim.quotientClaim {w : Array Nat} {we : Array E} (hw : C.IsA w we) {alpha t sigmaT den cDen : Nat}
     {alphaE tE sigmaTE denE cDenE : E} (ha : C.Is alpha alphaE) (ht : C.Is t tE) (hs : C.Is sigmaT sigmaTE)
@@ -215,6 +211,11 @@ theorem Sim.quotientClaim {w : Array Nat} {we : Array E} (hw : C.IsA w we) {alph
   exact Sim.lift C (C.quotientPostR_is hw ht hd hc hq)
 
 end Ctx
+
+theorem RMono.quotientClaimR (ix : Index) (w : Array Nat) (alpha t sigmaT den cDen : Nat)
+    (num1 : Nat → Nat → Nat → Nat → Option Nat) : RMono (quotientClaimR ix w alpha t sigmaT den cDen num1) := by
+  unfold Pi2.Contract.quotientClaimR
+  rmono
 
 end Pi2.Contract
 

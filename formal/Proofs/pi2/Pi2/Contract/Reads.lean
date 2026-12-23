@@ -164,6 +164,55 @@ theorem Sim.readPublic {reads : List Read} (hreads : ∀ r ∈ reads, r = .hash)
 
 end Ctx
 
+/-! ## Monotonicity of the replay's channel steps -/
+
+theorem RMono.takeR (n : Nat) : RMono (Pi2.Contract.takeR n) := fun _ _ _ h ↦ by
+  cases h; exact ⟨Nat.le_add_right _ _, List.prefix_refl _⟩
+
+theorem RMono.requireNonzeroR (i : Nat) : RMono (Pi2.Contract.requireNonzeroR i) := fun _ _ _ h ↦ by
+  cases h; exact ⟨le_refl _, List.prefix_append _ _⟩
+
+theorem RMono.finishR : RMono Pi2.Contract.finishR := fun _ _ _ h ↦ by
+  cases h; exact ⟨le_refl _, List.prefix_refl _⟩
+
+theorem RMono.inputR (ix : Index) (n : Nat) : RMono (Pi2.Contract.inputR ix n) :=
+  RMono.bind (RMono.takeR n) fun _ ↦ RMono.lift _
+
+theorem RMono.sampleR (ix : Index) : RMono (Pi2.Contract.sampleR ix) := fun rs a rs' h ↦ by
+  unfold Pi2.Contract.sampleR at h
+  rcases hh : look ix (.hash rs.state (base + rs.absorbed) (base + rs.cursor)) with _ | h'
+  · simp [hh] at h
+  rcases hl : look ix (.low h') with _ | l
+  · simp [hh, hl] at h
+  simp only [hh, hl, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact ⟨le_refl _, List.prefix_refl _⟩
+
+theorem RMono.nextScalarsR (ix : Index) (n : Nat) : RMono (Pi2.Contract.nextScalarsR ix n) :=
+  RMono.mapM _ fun _ ↦ RMono.inputR ix 24
+
+theorem RMono.nextRootR (ix : Index) : RMono (Pi2.Contract.nextRootR ix) :=
+  RMono.bind (RMono.takeR 40) fun _ ↦ RMono.lift _
+
+theorem RMono.hashWordsR (ix : Index) : RMono (Pi2.Contract.hashWordsR ix) :=
+  RMono.bind (RMono.takeR 40) fun _ ↦ RMono.bind (RMono.lift _) fun _ ↦ RMono.pure _
+
+/-- Monotonicity of a replay step, by its parts. -/
+macro "rmono" : tactic => `(tactic| repeat (first
+  | exact RMono.pure _
+  | exact RMono.lift _
+  | exact RMono.takeR _
+  | exact RMono.requireNonzeroR _
+  | exact RMono.finishR
+  | exact RMono.inputR _ _
+  | exact RMono.sampleR _
+  | exact RMono.nextScalarsR _ _
+  | exact RMono.nextRootR _
+  | exact RMono.hashWordsR _
+  | apply RMono.bind
+  | intro _
+  | split))
+
 end Pi2.Contract
 
 end
