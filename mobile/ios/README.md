@@ -37,7 +37,7 @@ and S32's proof adds 1.1 GiB at half the positions. Membership in the same runs:
 the digests unchanged. Since 2026-12-23 the D8t run keeps π2's big tables in files (`Setup::map_files`,
 `docs/night/mem2a.md`): it proves, the prints x86's (`1a98876d`, `170fc185`), **peak footprint 1.13 GiB** (the
 per-circuit setup; 0.37 GiB through a proof), but slowly: 58.2 s median warm (44.1–61.8 s), 62.0 s cold, most of it
-`q` on the extension coset in its file mapping (30–67 s).
+`q` on the extension coset in its file mapping (30–67 s). Then `q` made and transformed on the heap, copied into its file once: **20.5 s** median warm (19.8–22.1 s), 19.5 s cold.
 
 On iOS, `prover_alloc` is the global allocator: the system allocator for small allocations, each buffer of 8 MiB or
 more a mapping of its own; the vendored crates' Apple-silicon tuning applies (`crates/upstream/README.md`).
