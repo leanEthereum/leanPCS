@@ -297,29 +297,50 @@ theorem runVal_coset (g : Nat → K) (hg0 : g 0 = 0) (hg : ∀ a b, g (a ^^^ b) 
     simp only [Function.comp, hval] at hy0
     exact hne y hy hy0
 
+/-- A run's denominator: `Z_R(X)`, `X = D(run.pair)` (`at_t`). -/
+def runDen (D : Nat → E) (run : IndicatorRun) : E := run.steps.foldl (fun z kap ↦ z * (z + kE kap)) (D run.pair)
+
+/-- **A run's denominator is its coset's product** `Π_(y ∈ span) (X + γ(y))`. -/
+theorem runDen_coset (g : Nat → K) (hg0 : g 0 = 0) (hg : ∀ a b, g (a ^^^ b) = g a + g b) (A : E) (D : Nat → E)
+    (k p : Nat) (basis : List Nat) (hX : D p = A + kE (g k)) :
+    runDen D ⟨p, basis.foldl (fun steps b ↦ steps ++ [steps.foldl (fun z kap ↦ z * (z + kap)) (g b)]) []⟩ =
+      ((spanPoints basis).map fun y ↦ A + kE (g (k ^^^ y))).prod := by
+  have hG0 : kE (g 0) = 0 := by rw [hg0]; exact kE_zero
+  have hGx : ∀ a b, kE (g (a ^^^ b)) = kE (g a) + kE (g b) := fun a b ↦ by rw [hg, kE_add]
+  have hsteps : (basis.foldl (fun steps b ↦ steps ++ [steps.foldl (fun z kap ↦ z * (z + kap)) (g b)]) []).map
+      kE = stepsOf (basis.map fun x ↦ kE (g x)) := by
+    rw [stepsOf_map, kE_eq_ofKHom', map_stepsOf, List.map_map]
+    rfl
+  unfold runDen
+  dsimp only
+  rw [foldl_kE, hsteps, subZ_stepsOf, ← map_spanPoints _ hG0 hGx basis, List.map_map]
+  exact congrArg List.prod (List.map_congr_left fun y _ ↦ by simp only [Function.comp]; rw [hX, hGx, add_assoc])
+
 /-- **The runs of a block add up to its pairs' `1/d_p`**: for pairs `(role, p)` of distinct roles whose
-denominators are `D p = A + γ(role)`, `γ = Ẑ_s ∘ ω` additive, all nonzero. -/
+denominators are `D p = A + γ(role)`, `γ = kE ∘ g` additive, and runs of nonzero denominators; then every pair's
+denominator is nonzero. -/
 theorem blockRuns_sum {all : List (List Nat × List Nat)}
     (hall : ∀ e ∈ all, e.1 = spanPoints e.2 ∧ (spanPoints e.2).Nodup) (g : Nat → K)
     (hg0 : g 0 = 0) (hg : ∀ a b, g (a ^^^ b) = g a + g b) (A : E) (D : Nat → E) :
     ∀ (fuel : Nat) (left : List (Nat × Nat)), left.length < fuel → (left.map (·.1)).Nodup →
-      (∀ e ∈ left, D e.2 = A + kE (g e.1)) → (∀ e ∈ left, D e.2 ≠ 0) →
-      ((blockRuns all g fuel left).map (runVal D)).sum = (left.map fun e ↦ (D e.2)⁻¹).sum := by
+      (∀ e ∈ left, D e.2 = A + kE (g e.1)) → (∀ run ∈ blockRuns all g fuel left, runDen D run ≠ 0) →
+      (∀ e ∈ left, D e.2 ≠ 0) ∧
+        ((blockRuns all g fuel left).map (runVal D)).sum = (left.map fun e ↦ (D e.2)⁻¹).sum := by
   intro fuel
   induction fuel with
   | zero => intro _ h; exact absurd h (Nat.not_lt_zero _)
   | succ fuel ih =>
   intro left
   cases left with
-  | nil => intro _ _ _ _; unfold blockRuns; rfl
+  | nil => intro _ _ _ _; refine ⟨by simp, ?_⟩; unfold blockRuns; rfl
   | cons e rest =>
-    intro hlen hnd hD hD0
+    intro hlen hnd hD hR
     obtain ⟨hk, hspan, hnodup⟩ := runFind_spec hall (e :: rest) (List.mem_map_of_mem List.mem_cons_self)
-    rw [blockRuns_cons]
-    generalize hkb : (runFind all (e :: rest)).getD (e.1, []) = kb at hk hspan hnodup ⊢
+    rw [blockRuns_cons] at hR ⊢
+    generalize hkb : (runFind all (e :: rest)).getD (e.1, []) = kb at hk hspan hnodup hR ⊢
     obtain ⟨k, basis⟩ := kb
-    simp only at hk hspan hnodup ⊢
-    generalize hleft : e :: rest = left at hk hspan hlen hnd hD hD0 ⊢
+    simp only at hk hspan hnodup hR ⊢
+    generalize hleft : e :: rest = left at hk hspan hlen hnd hD hR ⊢
     obtain ⟨S, hS⟩ : ∃ S, S = (spanPoints basis).map (k ^^^ ·) := ⟨_, rfl⟩
     have hSnd : S.Nodup := by
       rw [hS]
@@ -331,10 +352,6 @@ theorem blockRuns_sum {all : List (List Nat × List Nat)}
       obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
       obtain ⟨e', he', h'⟩ := List.mem_map.mp (hspan y hy)
       exact ⟨e', he', h'⟩
-    -- the denominators by role
-    have hδ : ∀ x ∈ S, ∃ e ∈ left, e.1 = x ∧ D e.2 = A + kE (g x) := fun x hx ↦ by
-      obtain ⟨e', he', h'⟩ := hSsub x hx
-      exact ⟨e', he', h', h' ▸ hD e' he'⟩
     -- the run's first pair
     obtain ⟨ek, hek, hek1⟩ := List.mem_map.mp hk
     have hfind : ((left.find? fun x ↦ decide (x.1 = k)).map (·.2)).getD 0 = ek.2 := by
@@ -349,10 +366,14 @@ theorem blockRuns_sum {all : List (List Nat × List Nat)}
         simp only [Option.map_some, Option.getD_some]
         have := (List.inj_on_of_nodup_map hnd) h2 hek (h1.trans hek1.symm)
         rw [this]
-    -- the run's value
-    have hrun := runVal_coset g hg0 hg A D k ek.2 basis (by rw [hD ek hek, hek1]) (fun y hy h0 ↦ by
-      obtain ⟨e', he', h1, h2⟩ := hδ (k ^^^ y) (hS ▸ List.mem_map_of_mem hy)
-      exact hD0 e' he' (h2.trans h0))
+    rw [hfind] at hR ⊢
+    have hX : D ek.2 = A + kE (g k) := by rw [hD ek hek, hek1]
+    -- the coset's denominators are nonzero
+    have hden := hR _ List.mem_cons_self
+    rw [runDen_coset g hg0 hg A D k ek.2 basis hX] at hden
+    have hne : ∀ y ∈ spanPoints basis, A + kE (g (k ^^^ y)) ≠ 0 := fun y hy h0 ↦
+      hden (List.prod_eq_zero_iff.mpr (List.mem_map.mpr ⟨y, hy, h0⟩))
+    have hrun := runVal_coset g hg0 hg A D k ek.2 basis hX hne
     replace hrun : runVal D ⟨ek.2, basis.foldl
         (fun steps b ↦ steps ++ [steps.foldl (fun z kap ↦ z * (z + kap)) (g b)]) []⟩ =
         (S.map fun x ↦ (A + kE (g x))⁻¹).sum := by rw [hrun, hS, List.map_map]; rfl
@@ -366,6 +387,7 @@ theorem blockRuns_sum {all : List (List Nat × List Nat)}
       constructor
       · rintro ⟨y, hy, hxy⟩; exact ⟨y, hy, (of_decide_eq_true hxy).symm⟩
       · rintro ⟨y, hy, hxy⟩; exact ⟨y, hy, decide_eq_true hxy.symm⟩
+    rw [hfilt] at hR ⊢
     have hek_rm : S.contains ek.1 = true := by
       rw [List.contains_iff_mem, hS]
       refine List.mem_map.mpr ⟨0, ?_, by rw [Nat.xor_zero, hek1]⟩
@@ -377,14 +399,177 @@ theorem blockRuns_sum {all : List (List Nat × List Nat)}
       have h2 : left.length ≤ fuel := Nat.lt_succ_iff.mp hlen
       omega
     have hsub := List.filter_sublist (p := fun x ↦ !(S.contains x.1)) (l := left)
-    rw [hfilt, List.map_cons, List.sum_cons, hfind, hrun,
-      ih _ hlen' ((hsub.map _).nodup hnd) (fun e' he' ↦ hD e' (hsub.mem he'))
-        (fun e' he' ↦ hD0 e' (hsub.mem he')), sum_filter_add left (fun x ↦ S.contains x.1),
+    obtain ⟨ihD, ihS⟩ := ih _ hlen' ((hsub.map _).nodup hnd) (fun e' he' ↦ hD e' (hsub.mem he'))
+      (fun run hrun' ↦ hR run (List.mem_cons_of_mem _ hrun'))
+    refine ⟨fun e' he' ↦ ?_, ?_⟩
+    · by_cases hc : S.contains e'.1 = true
+      · rw [List.contains_iff_mem, hS] at hc
+        obtain ⟨y, hy, hye⟩ := List.mem_map.mp hc
+        rw [hD e' he', ← hye]
+        exact hne y hy
+      · exact ihD e' (List.mem_filter.mpr ⟨he', by simpa using hc⟩)
+    rw [List.map_cons, List.sum_cons, hrun, ihS, sum_filter_add left (fun x ↦ S.contains x.1),
       ← sum_filter_of_nodup left hnd S hSnd hSsub (fun x ↦ (A + kE (g x))⁻¹)]
     have hmap : ((left.filter fun e ↦ S.contains e.1).map fun e ↦ (D e.2)⁻¹) =
         (left.filter fun e ↦ S.contains e.1).map fun e ↦ (A + kE (g e.1))⁻¹ :=
       List.map_congr_left fun e' he' ↦ by rw [hD e' (List.mem_of_mem_filter he')]
     rw [hmap]
+
+/-! ## `at_t`'s fold over a group's runs -/
+
+/-- `at_t`'s step: a run's `(n, d)` (`n = none` for one), added to the group's fraction. -/
+def atStep (spec : VerifierSpec) (t : E) (acc : Option (Option E × E)) (run : IndicatorRun) :
+    Option (Option E × E) :=
+  let pair := spec.pairs.getD run.pair default
+  let x := at! (blockVanishing spec t) pair.logRows + kE pair.z
+  let d := run.steps.foldl (fun z kap ↦ z * (z + kE kap)) x
+  let c := run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K)
+  let n : Option E := if c = 1 then none else some (kE c)
+  some (match acc with
+    | none => (n, d)
+    | some (an, ad) =>
+      let left := match an with | none => d | some an => an * d
+      let right := match n with | none => ad | some n => n * ad
+      (some (left + right), ad * d))
+
+theorem atT_groups (spec : VerifierSpec) (scalars : Array E) (alpha gamma t : E) :
+    (atT spec scalars alpha gamma t).groups =
+      spec.runs.map fun runs ↦ (runs.foldl (atStep spec t) none).getD (none, 1) := rfl
+
+/-- The verifier's denominator of pair `p` at `t` (`d_p = Ẑ_s(t) + z_p`). -/
+def specDen (spec : VerifierSpec) (t : E) (p : Nat) : E :=
+  at! (blockVanishing spec t) (spec.pairs.getD p default).logRows + kE (spec.pairs.getD p default).z
+
+/-- The value of an accumulated fraction: none is the empty sum. -/
+def accVal : Option (Option E × E) → E
+  | none => 0
+  | some (n, d) => n.getD 1 / d
+
+/-- The denominator of an accumulated fraction: none is one. -/
+def accDen : Option (Option E × E) → E
+  | none => 1
+  | some (_, d) => d
+
+theorem atStep_spec (spec : VerifierSpec) (t : E) (acc : Option (Option E × E)) (run : IndicatorRun) :
+    accDen (atStep spec t acc run) = accDen acc * runDen (specDen spec t) run ∧
+      (accDen acc * runDen (specDen spec t) run ≠ 0 →
+        accVal (atStep spec t acc run) = accVal acc + runVal (specDen spec t) run) := by
+  have hn : (if run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K) = 1 then none
+      else some (kE (run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K)))).getD 1 =
+      kE (run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K)) := by
+    split
+    · next h => rw [h]; exact (map_one ofKHom).symm
+    · rfl
+  cases acc with
+  | none =>
+    refine ⟨(one_mul _).symm, fun _ ↦ ?_⟩
+    simp only [atStep, accVal, zero_add]
+    rw [hn]
+    rfl
+  | some p =>
+    obtain ⟨an, ad⟩ := p
+    refine ⟨rfl, fun hne ↦ ?_⟩
+    have had : ad ≠ 0 := left_ne_zero_of_mul hne
+    have hd : runDen (specDen spec t) run ≠ 0 := right_ne_zero_of_mul hne
+    unfold runDen specDen at hd
+    simp only [atStep, accVal, runVal, specDen]
+    generalize List.foldl (fun z kap ↦ z * (z + kE kap)) (at! (blockVanishing spec t)
+      (spec.pairs.getD run.pair default).logRows + kE (spec.pairs.getD run.pair default).z) run.steps = d at hd ⊢
+    generalize List.foldl (fun acc kap ↦ acc * kap) (1 : K) run.steps = c
+    have hk1 : kE 1 = 1 := map_one ofKHom
+    cases an <;> split_ifs with hc <;> simp only [Option.getD_some, Option.getD_none] <;>
+      (try rw [hc, hk1]) <;> field_simp
+
+theorem foldl_atStep (spec : VerifierSpec) (t : E) : ∀ (runs : List IndicatorRun) (acc : Option (Option E × E)),
+    accDen (runs.foldl (atStep spec t) acc) = accDen acc * (runs.map (runDen (specDen spec t))).prod ∧
+      (accDen acc * (runs.map (runDen (specDen spec t))).prod ≠ 0 →
+        accVal (runs.foldl (atStep spec t) acc) = accVal acc + (runs.map (runVal (specDen spec t))).sum)
+  | [], acc => by simp
+  | run :: runs, acc => by
+    obtain ⟨h1, h2⟩ := atStep_spec spec t acc run
+    obtain ⟨ih1, ih2⟩ := foldl_atStep spec t runs (atStep spec t acc run)
+    rw [List.foldl_cons, List.map_cons, List.prod_cons, List.map_cons, List.sum_cons]
+    refine ⟨by rw [ih1, h1, mul_assoc], fun hne ↦ ?_⟩
+    have hne' : accDen (atStep spec t acc run) * (runs.map (runDen (specDen spec t))).prod ≠ 0 := by
+      rwa [h1, mul_assoc]
+    rw [ih2 hne', h2 (left_ne_zero_of_mul (by rwa [h1] at hne')), add_assoc]
+
+theorem foldl_atStep_some (spec : VerifierSpec) (t : E) : ∀ (runs : List IndicatorRun) (acc : Option (Option E × E)),
+    runs ≠ [] → ∃ q, runs.foldl (atStep spec t) acc = some q
+  | [], _, h => absurd rfl h
+  | [run], acc, _ => ⟨_, rfl⟩
+  | run :: run' :: runs, acc, _ => by
+    rw [List.foldl_cons]
+    exact foldl_atStep_some spec t (run' :: runs) _ (List.cons_ne_nil _ _)
+
+/-- **A group's entry of `at_t`**: its denominator is the product of its runs' and, when nonzero, its fraction is
+the sum of its runs' values. -/
+theorem atT_entry (spec : VerifierSpec) (t : E) (runs : List IndicatorRun) (hne : runs ≠ []) :
+    ((runs.foldl (atStep spec t) none).getD (none, 1)).2 = (runs.map (runDen (specDen spec t))).prod ∧
+      (((runs.foldl (atStep spec t) none).getD (none, 1)).2 ≠ 0 →
+        ((runs.foldl (atStep spec t) none).getD (none, 1)).1.getD 1 /
+          ((runs.foldl (atStep spec t) none).getD (none, 1)).2 = (runs.map (runVal (specDen spec t))).sum) := by
+  obtain ⟨q, hq⟩ := foldl_atStep_some spec t runs none hne
+  obtain ⟨h1, h2⟩ := foldl_atStep spec t runs none
+  rw [hq] at h1 h2 ⊢
+  simp only [accDen, accVal, one_mul, zero_add, Option.getD_some] at h1 h2 ⊢
+  exact ⟨h1, fun hd ↦ h2 (h1 ▸ hd)⟩
+
+/-! ## `indicator_runs` -/
+
+/-- A block's `γ` (`indicator_runs`' `gamma_of`): `Ẑ_s(ω_role)` in `K`. -/
+def gammaAt (c : Circuit) (s role : Nat) : K :=
+  vanishing (point role) (cosetConstants c.logRow (c.logN - c.logRow)) s *
+    (List.foldl (fun x1 x2 ↦ x1 * x2) 1 (List.take s (cosetConstants c.logRow (c.logN - c.logRow))))⁻¹
+
+/-- A pair's block key `(first row, log rows)`. -/
+def pairKey (c : Circuit) (p : Nat) : Nat × Nat := ((c.pairs.getD p default).firstRow, (c.pairs.getD p default).logRows)
+
+/-- A group's pairs in one block, as `(role, pair)` sorted by role. -/
+def blockLeft (c : Circuit) (g : Group) (x : Nat × Nat) : List (Nat × Nat) :=
+  (List.map (fun p ↦ ((c.pairs.getD p default).role, p))
+    (List.filter (fun p ↦ decide (((c.pairs.getD p default).firstRow, (c.pairs.getD p default).logRows) = (x.1, x.2)))
+      g.pairs)).mergeSort fun x y ↦ decide (x.1 ≤ y.1)
+
+/-- A group's blocks, sorted. -/
+def groupKeys (c : Circuit) (g : Group) : List (Nat × Nat) :=
+  (List.map (fun p ↦ ((c.pairs.getD p default).firstRow, (c.pairs.getD p default).logRows)) g.pairs).eraseDups.mergeSort
+    fun x y ↦ decide (x.1 < y.1) || decide (x.1 = y.1) && decide (x.2 ≤ y.2)
+
+theorem indicatorRuns_eq (c : Circuit) (gs : List Group) : indicatorRuns c gs = gs.map fun g ↦
+    (groupKeys c g).flatMap fun x ↦
+      blockRuns (subspaces c.logRow) (gammaAt c x.2) ((blockLeft c g x).length + 1) (blockLeft c g x) := by
+  unfold indicatorRuns
+  rfl
+
+section Cantor
+
+variable (h : CantorOK)
+include h
+
+theorem point_xor (a b : Nat) : point (a ^^^ b) = point a + point b := by
+  apply (ofKHom : K →+* E).injective
+  rw [map_add]
+  exact omega_xor h a b
+
+omit h in
+theorem gammaAt_kE (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) (role : Nat) :
+    kE (gammaAt c s role) = zHat c.logRow s (omega role) := by
+  rw [gammaAt, kE_eq_ofKHom, map_mul, map_inv₀, ← kE_eq_ofKHom, ← kE_eq_ofKHom, kE_vanishing _ hs, kE_norm _ hs]
+  rfl
+
+theorem gammaAt_xor (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) (a b : Nat) :
+    gammaAt c s (a ^^^ b) = gammaAt c s a + gammaAt c s b := by
+  apply (ofKHom : K →+* E).injective
+  rw [map_add]
+  simp only [← kE_eq_ofKHom']
+  rw [gammaAt_kE c hs, gammaAt_kE c hs, gammaAt_kE c hs, omega_xor h, zHat_add]
+
+theorem gammaAt_zero (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) : gammaAt c s 0 = 0 := by
+  apply (ofKHom : K →+* E).injective
+  rw [map_zero, ← kE_eq_ofKHom, gammaAt_kE c hs, omega_zero, zHat, zU_zero_arg, zero_div]
+
+end Cantor
 
 end Pi2.Piop
 

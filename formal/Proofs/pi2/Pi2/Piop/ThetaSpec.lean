@@ -244,19 +244,150 @@ theorem AccOK.fraction {W : ℕ} {acc : Array E → Array E → Option (E × E)}
   · exact ⟨1, fun _ _ ↦ 0, isBiaffOn_const W 0, fun p q hp hq ↦ by rw [h p q hp hq]; rfl⟩
   · exact ⟨D, N, hN, fun p q hp hq ↦ by rw [h p q hp hq]; rfl⟩
 
+theorem kappaShare_accOK (W : ℕ) (spec : VerifierSpec) (t : E) {acc : Array E → Array E → Option (E × E)}
+    (h : AccOK W acc) : AccOK W fun p q ↦ kappaShare spec t (acc p q) := by
+  unfold kappaShare
+  refine foldl_accOK W (fun _ _ acc x ↦ addFraction acc (kE x.2) (t + kE x.1.z)) ?_ spec.kappa acc h
+  intro x acc' h'
+  exact h'.addFraction (isBiaffOn_const W _) _
+
+theorem foldl_add_biaff (W : ℕ) (g : ℕ → Array E → Array E → E) (hg : ∀ a, IsBiaffOn W (g a)) :
+    ∀ (l : List ℕ) (init : Array E → Array E → E), IsBiaffOn W init →
+      IsBiaffOn W fun p q ↦ l.foldl (fun acc a ↦ acc + g a p q) (init p q)
+  | [], _, h => h
+  | a :: l, _, h => foldl_add_biaff W g hg l _ (h.add (hg a))
+
 /-- **`pushes_bilinear` is biaffine**: on arrays of `2^r` cells, its denominator reads no cell and its numerator is a
 biaffine form. -/
 theorem pushesBilinear_biaffine (spec : VerifierSpec) (at_ : AtT) :
     ∃ (D : E) (N : Array E → Array E → E), IsBiaffOn (2 ^ spec.logRow) N ∧
       ∀ p q, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow → pushesBilinear spec at_ p q = (N p q, D) := by
+  set W := 2 ^ spec.logRow
+  have hv0 : IsBiaffOn W fun p _ ↦ at! p 0 := (isAffOn_at W 0).left
   unfold pushesBilinear
   cases hs : spec.sums with
   | none =>
     dsimp only
-    done
+    refine AccOK.fraction (kappaShare_accOK W spec _ (foldl_accOK W _ ?_ _ _ (Or.inl fun _ _ _ _ ↦ rfl)))
+    intro x acc h
+    refine h.addFraction ?_ _
+    have hb := (isBiaffOn_bilinear W x.1.1.formula x.1.1.role at_.gammas).add hv0
+    cases x.1.2.1 with
+    | none => exact hb
+    | some n => exact hb.const_mul n
   | some plan =>
     dsimp only
-    done
+    have hf1 : ∀ (A : Array E → Array E → Array E), (∀ j, IsBiaffOn W fun p q ↦ at! (A p q) j) →
+        ∀ x : ℕ × ℕ, IsBiaffOn W fun p q ↦ at! p x.1 * at! q x.2 :=
+      fun _ _ x ↦ (isAffOn_at W x.1).mul (isAffOn_at W x.2)
+    obtain ⟨hs1, hj1⟩ := foldl_push_biaff W (fun p q (atoms : Array E) (x : ℕ × ℕ) ↦ atoms.push (at! p x.1 * at! q x.2))
+      (fun p q _ x ↦ at! p x.1 * at! q x.2) (fun _ _ _ _ ↦ rfl) hf1 plan.products W (fun p _ ↦ p)
+      (fun _ _ hp _ ↦ hp) (fun j ↦ (isAffOn_at W j).left)
+    have hf2 : ∀ (A : Array E → Array E → Array E), (∀ j, IsBiaffOn W fun p q ↦ at! (A p q) j) →
+        ∀ x : ℕ × ℕ, IsBiaffOn W fun p q ↦ at! (A p q) x.1 + at! (A p q) x.2 :=
+      fun _ hA x ↦ (hA x.1).add (hA x.2)
+    obtain ⟨-, hj2⟩ := foldl_push_biaff W (fun _ _ (atoms : Array E) (x : ℕ × ℕ) ↦
+        atoms.push (at! atoms x.1 + at! atoms x.2))
+      (fun _ _ A x ↦ at! A x.1 + at! A x.2) (fun _ _ _ _ ↦ rfl) hf2 plan.pairs _ _ hs1 hj1
+    refine AccOK.fraction (kappaShare_accOK W spec _ (foldl_accOK W _ ?_ _ _ (Or.inl fun _ _ _ _ ↦ rfl)))
+    intro x acc h
+    refine h.addFraction ?_ _
+    have he : IsBiaffOn W fun p q ↦ (match plan.groups.getD x.2 none with
+        | some (constant, set) =>
+          List.foldl (fun acc a ↦ acc + at! (List.foldl (fun atoms x ↦ atoms.push (at! atoms x.1 + at! atoms x.2))
+            (List.foldl (fun atoms x ↦ atoms.push (at! p x.1 * at! q x.2)) p plan.products) plan.pairs) a)
+            (kE constant) set
+        | none => x.1.1.formula.bilinear (fun c ↦ at! p (c ^^^ x.1.1.role))
+            (fun c ↦ at! q (c ^^^ x.1.1.role)) at_.gammas) := by
+      cases plan.groups.getD x.2 none with
+      | none => exact isBiaffOn_bilinear W x.1.1.formula x.1.1.role at_.gammas
+      | some cs =>
+        obtain ⟨constant, set⟩ := cs
+        exact foldl_add_biaff W _ hj2 set _ (isBiaffOn_const W _)
+    cases x.1.2.1 with
+    | none => exact he.add hv0
+    | some n => exact (he.add hv0).const_mul n
+
+/-! ## The verifier's cells and the diagonal -/
+
+/-- **`p̂ = eqCells w ρ g`** is `g · E_c(ρ)` (`eqY`), the cell's coordinates `y_l(c) = w_l + ω_(c >> l)`. -/
+theorem eqCells_eq_eqY (h : CantorOK) (w : Array E) (rho : List E) (root : E) {c : ℕ} (hc : c < 2 ^ rho.length) :
+    at! (eqCells w rho root) c =
+      root * eqY rho.length (fun l ↦ at! w l + omega (c >>> l)) (fun l ↦ rho.getD l 0) :=
+  eqCells_eq h w rho root hc
+
+/-- **`formula_bilinear` on the diagonal is the formula** (characteristic two: `a_c (b(p) + b(p)) = 0`). -/
+theorem Formula.bilinear_diag (f : Formula) (cell : ℕ → E) (gammas : ℕ → E) :
+    f.bilinear cell cell gammas = f.eval cell gammas := by
+  unfold Formula.bilinear Formula.eval
+  dsimp only
+  generalize f.lin.eval cell gammas = init
+  generalize f.products = ps
+  induction ps generalizing init with
+  | nil => rfl
+  | cons t ps ih =>
+    obtain ⟨c, a, b⟩ := t
+    simp only [List.foldl_cons]
+    rw [ih]
+    congr 1
+    cases a.constant with
+    | none => simp only [mul_assoc]
+    | some ac => simp only [CharTwo.add_self_eq_zero, mul_zero, add_zero, mul_assoc]
+
+/-- **The pushes' fraction at the cells `v`**, D8t-style (`reduce`'s accumulation over the groups, with `at_t`'s group
+fractions): every group's formula on the cells relative to its role, plus `v_0`. -/
+def pushesAt (spec : VerifierSpec) (at_ : AtT) (v : Array E) : E × E :=
+  let acc := (spec.groups.zip at_.groups).zipIdx.foldl (fun acc ((g, (numerator, denominator)), _) ↦
+    let value := g.formula.eval (fun c ↦ at! v (c ^^^ g.role)) at_.gammas + at! v 0
+    addFraction acc (match numerator with | none => value | some n => n * value) denominator) none
+  fractionOf (kappaShare spec (at! at_.zt 0) acc)
+
+/-- The sum plan's atoms at `(p, q)` (`pushes_bilinear`'s `atoms`). -/
+def planAtoms (plan : SumPlan) (p q : Array E) : Array E :=
+  plan.pairs.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! atoms a + at! atoms b))
+    (plan.products.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! p a * at! q b)) p)
+
+/-- **The sum plan is exact on the diagonal** (`SumPlan::new`'s contract; not proved here): every planned group's
+atoms, at `p = q = v`, sum to its formula. -/
+def PlanDiag (spec : VerifierSpec) (gammas : ℕ → E) : Prop :=
+  ∀ plan, spec.sums = some plan → ∀ v : Array E, v.size = 2 ^ spec.logRow →
+    ∀ gi (g : Group) constant set, spec.groups[gi]? = some g → plan.groups.getD gi none = some (constant, set) →
+      set.foldl (fun acc a ↦ acc + at! (planAtoms plan v v) a) (kE constant) =
+        g.formula.eval (fun c ↦ at! v (c ^^^ g.role)) gammas
+
+theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :
+    ∀ (l : List α) (init : β), (∀ x ∈ l, ∀ acc, f acc x = g acc x) → l.foldl f init = l.foldl g init
+  | [], _, _ => rfl
+  | x :: l, init, h => by
+    rw [List.foldl_cons, List.foldl_cons, h x (List.mem_cons_self ..) init]
+    exact foldl_congr_mem f g l _ fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
+
+/-- **On the diagonal, `pushes_bilinear` is the pushes' fraction at the cells**: unplanned groups by
+`Formula.bilinear_diag`, planned ones by the plan's exactness. -/
+theorem pushesBilinear_diag (spec : VerifierSpec) (at_ : AtT) (hplan : PlanDiag spec at_.gammas) (v : Array E)
+    (hv : v.size = 2 ^ spec.logRow) : pushesBilinear spec at_ v v = pushesAt spec at_ v := by
+  unfold pushesBilinear pushesAt
+  dsimp only
+  congr 2
+  refine foldl_congr_mem _ _ _ _ fun x hx acc ↦ ?_
+  obtain ⟨⟨g, ⟨numerator, denominator⟩⟩, gi⟩ := x
+  have hg : spec.groups[gi]? = some g := by
+    have h1 := List.mem_zipIdx_iff_getElem?.mp hx
+    rw [List.getElem?_zip_eq_some] at h1
+    exact h1.1
+  dsimp only
+  congr 2
+  cases hs : spec.sums with
+  | none => simp only [Formula.bilinear_diag]
+  | some plan =>
+    dsimp only
+    cases hpg : plan.groups.getD gi none with
+    | none => simp only [Formula.bilinear_diag]
+    | some cs =>
+      obtain ⟨constant, set⟩ := cs
+      dsimp only
+      rw [← hplan plan hs v hv gi g constant set hg hpg]
+      rfl
 
 end Pi2.Piop
 
