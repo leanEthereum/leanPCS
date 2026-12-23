@@ -3,6 +3,7 @@ module
 public import Pi2
 public import Security.Recursion
 public import Recursion.Natural
+public import Recursion.Couple
 
 /-!
 # Recursion
