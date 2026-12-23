@@ -1,8 +1,8 @@
 module
 
 public import Spec.Membership.Contract
-public import Spec.Membership.Oracle
-public import Spec.Pi2.Oracle
+public import Spec.Membership.Prover
+public import Spec.Recursion
 
 /-!
 # The contracts are the verifiers, and the model is the deployment
@@ -39,14 +39,15 @@ def MembershipModelIsDeployed : Prop :=
     (Id.run (Spec.Membership.verifyFrameWith Spec.Frame.keccakPermutation Spec.Membership.Data.indexCommitment
       input)).map Spec.Frame.pcsStatement
 
-/-- **π2's model is its verifier**, of a fold: with Keccak-f[1600], the reference deployment's π1 shape and setup, the
-deployed program IV and the fold's setup, the verifier over a permutation returns the reduction whose statement the
-deployed verifier returns, on every input. -/
+/-- **π2's model is its verifier**, of a fold: with Keccak-f[1600], π2's instance the games build
+(`Spec.Recursion.instanceAt`) at the reference deployment's π1 shape, the deployed program IV, π1's deployed setup
+commitment and the fold's deployed setup commitment returns, on every input, the statement the deployed verifier
+returns. -/
 def Pi2ModelIsDeployed (fold : Spec.Pi2.Fold) : Prop :=
   ∀ input, Spec.Pi2.verifyFrame fold input =
-    (Id.run (Spec.Pi2.verifyFrameWith Spec.Frame.keccakPermutation fold (Spec.Recursion.reference fold).pi1Shape
-      Spec.Pi2.deployedProgramIv (Spec.Recursion.reference fold).pi1Setup fold.setup input)).map
-        Spec.Pi2.Reduced.statement
+    Id.run ((Spec.Recursion.instanceAt fold (Spec.Recursion.reference fold).pi1Shape Spec.Pi1.Data.programIv
+      Spec.Pi1.Data.setupReference (Spec.Recursion.reference fold).inst.setup).verifyFrameWith
+        Spec.Frame.keccakPermutation input)
 
 /-- **The deployed index commitment is the honest one**: leanPCS's commitment of the index's words with
 Keccak-f[1600]. Evaluated, not proved here. -/

@@ -10,6 +10,8 @@ public import PcsUse.Fs
 public import PcsUse.Stable
 public import PcsUse.Complete
 public import PcsUse.Claim
+public import PcsUse.Zk.Layouts
+public import PcsUse.Zk.Instance
 
 /-!
 # PcsUse
@@ -34,5 +36,9 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   bound `completenessBound`), and **an honest commitment extracts to its words** (`honest_extracted`: leanPCS's
   extraction at a uniform point, its completeness and Schwartz–Zippel);
 * `PcsUse.Claim`: a claim's bytes decode to the claim (`decodeClaim_claimBytes`), so the verifier on them is the
-  verifier on the claim (`verifyBytesWith_claimBytes`).
+  verifier on the claim (`verifyBytesWith_claimBytes`);
+* `PcsUse.Zk`: leanPCS's zero-knowledge proof (vendored leanVM `3f48028f`, `LeanVM/Pcs/Zk`)
+  generalized to any masked layout (`ZkLayout`, namespace `LeanPcs.Zk.Masked`):
+  `zeroKnowledge_holds`, one opening simulated from the claim's value given the layout's facts;
+  `PcsUse.Zk.Layouts`, what the membership proof's `W` and `T` layouts must satisfy.
 -/

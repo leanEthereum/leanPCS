@@ -1,27 +1,27 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Test vectors for the Lean transcription of π1-rec4's verifier (`formal/UniKeccak`): `reduce` with the Keccak VM
-//! (docs/pi1.md) on random, accepting and mutated streams and on the real proofs of `tests/vectors/keccak*_rec4.txt`, each with the Rust verifier's verdict and its intermediate values (every challenge,
-//! every value it requires to be zero, its claims); and the Keccak-f block's structured lincheck
-//! terminal (`keccak_flock::structured_terminal`) on random inputs at every skip, with the walked terminal's value.
+//! Test vectors for the Lean transcription of π1-rec4's verifier (`formal/Spec/Pi1`, run by
+//! `formal/Proofs/all/Test/Pi1Differential.lean`, `lake exe pi1-differential <file>`): `reduce` at `KECCAK_REC4` on
+//! random, accepting and mutated streams and on the committed real proofs `tests/vectors/keccak{8,128,}_rec4.txt`,
+//! each with the Rust verifier's verdict and its intermediate values (every challenge, every value it requires to be
+//! zero, its claims); and the Keccak-f block's structured lincheck terminal (`keccak_flock::structured_terminal`) on
+//! random inputs at every skip, with the walked terminal's value.
 //!
 //! `KECCAK_VECTORS_OUT=$PWD/keccak_vectors.txt cargo test --release -p leanvm_univariate --test lean_keccak_vectors -- --ignored --nocapture`
 //!
-//! `formal/UniKeccak/UniKeccakTest/Runner.lean` reads the file. Each verifier vector carries the verifier's setup:
-//! `SETUPROOTS <f> <ood>` the setup commitment it binds (`SetupRoots::REFERENCE`, or for a real proof its own `F`, as
-//! `tests/evm_vectors.rs` records it: the root, then the out-of-domain answer as an element), `CONTRACTIV`
-//! `contract::contract_iv(shape, variant, program_iv, roots)`; an accepted run also `OODS 2 <C1> <C2>`, the
-//! commitments' out-of-domain answers the verifier read. The configuration (`<flock>` in the `VECTOR` line) is
-//! `keccak_rec4` (`KECCAK_REC4`). A real proof's vector carries its claims
-//! (`PCSCLAIM <hex>`, the vector file's `claim` lines: the EIP draft's PCS claims, `crates/pcs_claim`). Terminal
-//! vectors are one line each:
+//! Each verifier vector carries the contract's setup: `SETUPROOTS <f> <ood>` the setup commitment it binds
+//! (`SetupRoots::REFERENCE`, or for a real proof its own `F`: the root, then the out-of-domain answer as an element),
+//! `CONTRACTIV` `contract::contract_iv(shape, KECCAK_REC4, program_iv, roots)`; an accepted run also `OODS 2 <C1>
+//! <C2>`, the commitments' out-of-domain answers the verifier read. A real proof's vector carries the contract's
+//! claims (`PCSCLAIM <hex>`, the vector file's `claim` lines: the EIP draft's leanPCS claims, `crates/pcs_claim`),
+//! which the Lean verifier's claims must equal byte for byte. Terminal vectors are one line each:
 //!
 //! ```text
 //! TERMINAL <k> <z_skip | -> <row_low> <chi_in> <chi_in'> <s> <alpha> <structured> <walked>
 //! ```
 //!
 //! (each list a count then its elements; an element `c0:c1:c2`, lowercase hex limbs.) The logging channel and the
-//! accepting streams are this file's, with `sample_narrow` logged (the batch's) and each challenge of a `sample_wide`
-//! in order (the wide draws).
+//! accepting streams are this file's, with each challenge of a `sample_wide` logged in order and `sample_narrow`
+//! logged as drawn.
 
 use std::fmt::Write as _;
 
@@ -31,53 +31,21 @@ mod vectors;
 use vectors::{deep, hex};
 
 use leanvm_statement::VerifierError;
-use leanvm_statement::evm::record::{Recorder, record};
 use leanvm_statement::field::{E, ONE, ZERO};
 use leanvm_statement::flock_min::walked_terminal_with;
 use leanvm_statement::keccak_flock::{KeccakWalked, structured_terminal};
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, ROOT_BYTES, keccak_seed, narrow, scalar_bytes};
-use leanvm_univariate::claims::{Combined, Commitment};
+use leanvm_univariate::claims::Commitment;
 use leanvm_univariate::contract::{NAME, SetupRoots, contract_iv, record_verifier, sample_stream};
-use leanvm_univariate::verifier::expand_ring;
-use leanvm_univariate::{KECCAK_REC4, Opening, Shape, Variant, reduce, reduce_combined};
-
-/// How the vectors' verifier leaves its claims: point claims (`reduce`), or the combined claims before the batching
-/// sumcheck (`reduce_combined`, the ring switch's weight as its 64 twisted terms: extension W's weighted claims).
-#[derive(Clone, Copy)]
-enum Claims {
-    Point,
-    Weighted,
-}
-
-/// A claim as the vectors print it.
-enum Claim {
-    Point(Opening<E>),
-    Weighted(Combined<E>),
-}
+use leanvm_univariate::{KECCAK_REC4, Opening, Shape, Variant, reduce};
 
 /// What the verifier leaves, as the vectors print it.
 struct Reduced {
     relations: usize,
     oods: [E; 2],
     stack_vars: Vec<(Commitment, usize)>,
-    openings: Vec<(Commitment, Claim)>,
-}
-
-/// The stream's length the verifier reads in `claims`' mode.
-fn stream_len(shape: &Shape, variant: Variant, claims: Claims) -> usize {
-    match claims {
-        Claims::Point => record_verifier(shape, variant).stream_len,
-        Claims::Weighted => {
-            let (cursor, _) = record(|| {
-                let mut recorder = Recorder::new();
-                reduce_combined(shape, Recorder::statement(), &mut recorder, variant)
-                    .expect("a recorder rejects nothing");
-                recorder.cursor as usize
-            });
-            cursor
-        }
-    }
+    openings: Vec<(Commitment, Opening<E>)>,
 }
 
 /// The contract's chain, logging what the verifier draws and checks (narrow challenges as drawn).
@@ -141,6 +109,9 @@ impl Channel<E> for Logging<'_> {
     }
 }
 
+/// The variant every vector is of: π1-rec4.
+const VARIANT: Variant = KECCAK_REC4;
+
 /// What one run of the verifier gives.
 struct Run {
     result: Result<Reduced, VerifierError>,
@@ -157,22 +128,20 @@ impl Run {
     }
 }
 
-/// One configuration: a named shape, the Keccak variant, the claims' mode, the program's IV.
+/// One configuration: a named shape, the program's IV.
 #[derive(Clone)]
 struct Config {
     name: String,
     shape: Shape,
-    flock: (&'static str, Variant),
-    claims: (&'static str, Claims),
     program_iv: [u8; 32],
-    /// The setup root the verifier binds: `SetupRoots::REFERENCE`, or a real proof's own `F` (`tests/evm_vectors.rs`).
+    /// The setup root the contract binds: `SetupRoots::REFERENCE`, or a real proof's own `F` (`tests/evm_vectors.rs`).
     roots: SetupRoots,
 }
 
 impl Config {
-    /// The verifier's IV (`contract_iv`) at the configuration's setup root.
+    /// The Keccak contract's IV (`contract_iv`) at the configuration's setup root.
     fn contract_iv(&self) -> [u8; 32] {
-        contract_iv(&self.shape, self.flock.1, &self.program_iv, &self.roots)
+        contract_iv(&self.shape, VARIANT, &self.program_iv, &self.roots)
     }
 }
 
@@ -189,25 +158,12 @@ fn run(config: &Config, iv: &[u8; 32], public: &[u8; 32], stream: &[u8]) -> Run 
     };
     let words: [E; 4] =
         std::array::from_fn(|k| E::new(u64::from_be_bytes(public[8 * k..8 * k + 8].try_into().unwrap()), 0, 0));
-    let (shape, variant) = (&config.shape, config.flock.1);
-    let reduced = match config.claims.1 {
-        Claims::Point => reduce(shape, words, &mut channel, variant).map(|r| Reduced {
-            relations: r.relations,
-            oods: r.oods,
-            stack_vars: r.stack_vars,
-            openings: r.openings.into_iter().map(|(c, o)| (c, Claim::Point(o))).collect(),
-        }),
-        Claims::Weighted => reduce_combined(shape, words, &mut channel, variant).map(|r| Reduced {
-            relations: r.relations,
-            oods: r.oods,
-            stack_vars: r.layouts.iter().map(|(c, l)| (*c, l.vars)).collect(),
-            openings: r
-                .combined
-                .iter()
-                .map(|(c, claim)| (*c, Claim::Weighted(expand_ring(claim, &r.ring_map))))
-                .collect(),
-        }),
-    };
+    let reduced = reduce(&config.shape, words, &mut channel, VARIANT).map(|r| Reduced {
+        relations: r.relations,
+        oods: r.oods,
+        stack_vars: r.stack_vars,
+        openings: r.openings,
+    });
     let result = reduced.and_then(|reduced| {
         channel.inner.finish()?;
         Ok(reduced)
@@ -285,19 +241,6 @@ fn elements(xs: &[E]) -> String {
     out
 }
 
-fn combined(claim: &Combined<E>) -> String {
-    let mut out = format!("P {}", claim.points.len());
-    for point in &claim.points {
-        write!(out, " {}", elements(point)).unwrap();
-    }
-    write!(out, " T {}", claim.terms.len()).unwrap();
-    for &(column, p, twist, coefficient) in &claim.terms {
-        write!(out, " {:x} {p} {twist} {}", column.id(), element(coefficient)).unwrap();
-    }
-    write!(out, " V {} R {}", element(claim.value), claim.relations).unwrap();
-    out
-}
-
 /// The vectors written so far, and the verdicts by kind (accepted, rejected).
 #[derive(Default)]
 struct Writer {
@@ -324,8 +267,8 @@ impl Writer {
         let out = &mut self.out;
         writeln!(
             out,
-            "VECTOR {} {} {} {} {kind}",
-            self.id, config.name, config.flock.0, config.claims.0
+            "VECTOR {} {} {kind}",
+            self.id, config.name
         )
         .unwrap();
         let shape = config.shape;
@@ -372,24 +315,15 @@ impl Writer {
             }
             writeln!(out, "{vars}").unwrap();
             writeln!(out, "OPENINGS {}", reduced.openings.len()).unwrap();
-            for (commitment, opening) in &reduced.openings {
-                match opening {
-                    // `BITSLICE 0` and `MATRICES 0` below: fields of the format that the Keccak VM leaves empty.
-                    Claim::Point(Opening { point, value }) => {
-                        writeln!(
-                            out,
-                            "OPENING {commitment:?} POINT {} VALUE {} BITSLICE 0",
-                            elements(point),
-                            element(*value)
-                        )
-                        .unwrap();
-                    }
-                    Claim::Weighted(claim) => {
-                        writeln!(out, "OPENING {commitment:?} WEIGHTED {}", combined(claim)).unwrap()
-                    }
-                }
+            for (commitment, Opening { point, value }) in &reduced.openings {
+                writeln!(
+                    out,
+                    "OPENING {commitment:?} POINT {} VALUE {}",
+                    elements(point),
+                    element(*value)
+                )
+                .unwrap();
             }
-            writeln!(out, "MATRICES 0").unwrap();
         }
         out.push_str(extra);
         writeln!(out, "END").unwrap();
@@ -462,13 +396,11 @@ fn shape_of(cells: u64, rows: [u64; 6]) -> Shape {
     }
 }
 
-fn config(run: usize, flock: (&'static str, Variant), claims: (&'static str, Claims)) -> Config {
+fn config(run: usize) -> Config {
     let (name, cells, rows) = RUNS[run];
     Config {
         name: name.to_string(),
         shape: shape_of(cells, rows),
-        flock,
-        claims,
         program_iv: PROGRAM_IV,
         roots: SetupRoots::REFERENCE,
     }
@@ -508,36 +440,27 @@ fn terminal_vectors(out: &mut String, rng: &mut Rng) -> usize {
 }
 
 /// `KECCAK_VECTORS_OUT=<file> cargo test --release -p leanvm_univariate --test lean_keccak_vectors -- --ignored
-/// --nocapture` (`KECCAK_REAL_DIR`, default `tests/vectors`: the real proofs `keccak{8,128,}_rec4.txt`, if there).
+/// --nocapture` (`KECCAK_REAL_DIR`, default `tests/vectors`: the real proofs `keccak.txt`, `keccak{128,}_rec{3,4}.txt`, if there).
 #[test]
 #[ignore]
 fn lean_keccak_vectors() {
     deep(|| {
         let started = std::time::Instant::now();
         let path = std::env::var("KECCAK_VECTORS_OUT").unwrap_or_else(|_| "target/keccak_vectors.txt".to_string());
-        let rec4 = ("keccak_rec4", KECCAK_REC4);
-        let point = ("point", Claims::Point);
-        let weighted = ("weighted", Claims::Weighted);
         let mut w = Writer::default();
         writeln!(
             w.out,
-            "# leanvm_univariate Keccak VM differential test vectors (tests/lean_keccak_vectors.rs)"
+            "# leanvm_univariate π1-rec4 differential test vectors (tests/lean_keccak_vectors.rs)"
         )
         .unwrap();
         let mut rng = Rng(0x5EED_1EA4_0000_00CC);
         let terminals = terminal_vectors(&mut w.out, &mut rng);
 
-        // The full sets: at the reference shape (128 signatures), at 400 signatures, and at the smallest in both
-        // modes.
-        let full = [
-            (1, rec4, point),
-            (2, rec4, point),
-            (0, rec4, point),
-            (0, rec4, weighted),
-        ];
-        for (c, &(run_index, flock, claims)) in full.iter().enumerate() {
-            let config = config(run_index, flock, claims);
-            let len = stream_len(&config.shape, flock.1, claims.1);
+        // π1-rec4 at the smallest run (32 signatures), the reference (128) and 400 signatures.
+        let full = [0usize, 1, 2];
+        for (c, &run_index) in full.iter().enumerate() {
+            let config = config(run_index);
+            let len = record_verifier(&config.shape, VARIANT).stream_len;
             let iv = config.contract_iv();
             for s in 0..2u64 {
                 let public = rng.bytes32();
@@ -616,24 +539,7 @@ fn lean_keccak_vectors() {
             extended.extend([0u8; 24]);
             w.emit(&config, "extend", &iv, &public, &extended);
         }
-        // The other run: 1,000 signatures.
-        for (k, run_index) in [3usize].into_iter().enumerate() {
-            let config = config(run_index, rec4, point);
-            let len = record_verifier(&config.shape, rec4.1).stream_len;
-            let iv = config.contract_iv();
-            let salt = 0x300 + 16 * k as u64;
-            let public = rng.bytes32();
-            w.emit(&config, "random", &iv, &public, &sample_stream(len, salt));
-            let public = rng.bytes32();
-            let stream = accepting(&config, &iv, &public, len, salt + 1, &config.shape.table_rows);
-            w.emit(&config, "accept", &iv, &public, &stream);
-            let mut mutated = stream.clone();
-            let position = (rng.next() as usize) % mutated.len();
-            mutated[position] ^= rng.nonzero_byte();
-            w.emit(&config, "mutate", &iv, &public, &mutated);
-        }
-
-        // The real proofs, if there, with their claims, and three mutations each.
+        // The real Keccak proofs, if there, with the contract's claims, and three mutations each.
         let dir = std::env::var("KECCAK_REAL_DIR").unwrap_or_else(|_| "tests/vectors".to_string());
         for file in ["keccak8_rec4.txt", "keccak128_rec4.txt", "keccak_rec4.txt"] {
             let Ok(text) = std::fs::read_to_string(format!("{dir}/{file}")) else {
@@ -642,17 +548,12 @@ fn lean_keccak_vectors() {
             };
             let v = vectors::read(&text);
             let config_name = v.config.clone();
-            let flock = match config_name.as_str() {
-                "keccak_rec4" => rec4,
-                other => panic!("no configuration {other}"),
-            };
+            assert_eq!(config_name, "keccak_rec4", "a π1-rec4 proof");
             let config = Config {
                 name: format!("real-{}", file.trim_end_matches(".txt")),
                 shape: v.shape,
-                flock,
-                claims: point,
                 program_iv: PROGRAM_IV,
-                // The verifier binds the proof's own setup commitment `F` (the third claim's), as `tests/evm_vectors.rs`.
+                // The contract binds the proof's own setup commitment `F` (the third claim's), as `tests/evm_vectors.rs`.
                 roots: vectors::setup_roots(&v),
             };
             let iv = config.contract_iv();
