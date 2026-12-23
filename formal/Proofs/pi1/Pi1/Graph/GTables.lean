@@ -63,6 +63,97 @@ theorem rel_term {w : Val} (column : Column) {point : List (Nat × E)} {point' :
     (hp : Rel.R w point point') {c : Nat × E} {c' : E} (hc : Rel.R w c c') :
     Rel.R w (term column point c) (term column point' c') := ⟨rfl, hp, rfl, hc⟩
 
+theorem all_zip_rel {w : Val} :
+    ∀ {p q : List (Nat × E)} {p' q' : List E}, Rel.R w p p' → Rel.R w q q' →
+      ((p.zip q).all fun x ↦ Channel.same (M := PM env) x.1 x.2) =
+        ((p'.zip q').all fun x ↦ Channel.same (M := ChannelM Id) x.1 x.2)
+  | [], _, [], _, _, _ => rfl
+  | _ :: _, [], _ :: _, [], _, _ => rfl
+  | _ :: _, _ :: _, _ :: _, _ :: _, .cons ha hp, .cons hb hq => by
+    simp only [List.zip_cons_cons, List.all_cons, same_rel ha hb, all_zip_rel hp hq]
+
+theorem samePoint_rel {w : Val} {p q : List (Nat × E)} {p' q' : List E} (hp : Rel.R w p p') (hq : Rel.R w q q') :
+    samePoint (M := PM env) p q = samePoint (M := ChannelM Id) p' q' := by
+  unfold samePoint
+  rw [rel_length' hp, rel_length' hq]
+  congr 1
+  exact all_zip_rel hp hq
+
+theorem rel_commitment {w : Val} {r : Relation (Nat × E)} {r' : Relation E}
+    (h : Rel.R w r.terms r'.terms) : r.commitment = r'.commitment := by
+  unfold Relation.commitment
+  have h' : List.Forall₂ (Rel.R w) r.terms r'.terms := h
+  generalize r.terms = ts at h' ⊢
+  generalize r'.terms = ts' at h' ⊢
+  cases h' with
+  | nil => rfl
+  | cons ht _ => simp only [List.head?_cons, Option.map_some, Option.getD_some, ht.1]
+
+macro_rules | `(tactic| spred) => `(tactic| (intro _ _ _; rel_split; first
+  | rfl
+  | (apply samePoint_rel <;> assumption)
+  | (rw [rel_commitment (by assumption)])))
+
+/-! ## Data computed from related points -/
+
+theorem list_proj {w : Val} : ∀ {l : List (Nat × E)} {l' : List E}, Rel.R w l l' → l' = l.map (·.2)
+  | [], [], _ => rfl
+  | _ :: _, _ :: _, .cons ha hl => by rw [List.map_cons, ha.1, list_proj hl]
+
+theorem points_proj {w : Val} {l : Array (List (Nat × E))} {l' : Array (List E)} (h : Rel.R w l l') :
+    l' = l.map (·.map (·.2)) := by
+  apply Array.toList_inj.mp
+  rw [Array.toList_map]
+  have h' : List.Forall₂ (Rel.R w) l.toList l'.toList := h
+  generalize l.toList = L at h' ⊢
+  generalize l'.toList = L' at h' ⊢
+  induction h' with
+  | nil => rfl
+  | cons hx _ ih => rw [List.map_cons, ← list_proj hx, ih]
+
+theorem samePoint_map (a b : List (Nat × E)) :
+    samePoint (M := ChannelM Id) (a.map (·.2)) (b.map (·.2)) = samePoint (M := PM env) a b := by
+  unfold samePoint
+  simp only [List.length_map]
+  congr 1
+  rw [List.zip_map, List.all_map]
+  rfl
+
+theorem getElem!_map_pts (l : Array (List (Nat × E))) (i : Nat) :
+    (l.map (·.map (·.2)))[i]! = l[i]!.map (·.2) := by
+  simp only [getElem!_def, Array.getElem?_map]
+  cases l[i]? <;> rfl
+
+theorem rel_get_proj {w : Val} {pts : Array (List (Nat × E))} (h : Rel.R w pts (pts.map (·.map (·.2)))) (x : Nat) :
+    Rel.R w pts[x]! (pts[x]!.map (·.2)) := by
+  have := rel_arr_getElem! (w := w) (List.Forall₂.nil) h x
+  rwa [getElem!_map_pts] at this
+
+/-- **`sproj`**: related points (an array of lists of scalars) occurring in the goal: the verifier's replaced by the
+paired run's values, and the computations on them normalized (`samePoint` on values). -/
+syntax "sproj" : tactic
+
+open Lean Elab Tactic Meta in
+elab_rules : tactic
+  | `(tactic| sproj) => withMainContext do
+    let pts ← mkAppM ``Array #[← mkAppM ``List #[mkConst ``LeanVM.Parameters.E]]
+    let target ← instantiateMVars (← getMainTarget)
+    for ldecl in ← getLCtx do
+      if ldecl.isImplementationDetail then continue
+      let ty ← instantiateMVars ldecl.type
+      unless ty.isAppOfArity ``Rel.R 6 do continue
+      let q := ty.getArg! 5
+      unless q.isFVar do continue
+      unless target.containsFVar q.fvarId! do continue
+      unless ← isDefEq (← inferType q) pts do continue
+      evalTactic (← `(tactic| cases points_proj $(mkIdent ldecl.userName)))
+      evalTactic (← `(tactic| simp only [getElem!_map_pts, List.length_map, ← List.map_take, ← samePoint_map,
+        Array.size_map]))
+      return
+    throwError "sproj: no related points in the goal"
+
+macro_rules | `(tactic| sdata) => `(tactic| sproj)
+
 /-! ## Searches on related lists -/
 
 section Search
@@ -168,6 +259,10 @@ elab_rules : tactic
   let y := (goal.getArg! 6).consumeMData
   let x := if x.isAppOfArity ``Bind.bind 6 then (x.getArg! 4).consumeMData else x
   let y := if y.isAppOfArity ``Bind.bind 6 then (y.getArg! 4).consumeMData else y
+  let env ← getEnv
+  let isM := fun (e : Expr) ↦ (isMatcherAppCore env e) && !e.hasLooseBVars
+  let some x := x.find? isM | throwError "smatch: no match in {x}"
+  let some y := y.find? isM | throwError "smatch: no match in {y}"
   let some mx ← matchMatcherApp? x | throwError "smatch: no match in {x}"
   let some my ← matchMatcherApp? y | throwError "smatch: no match in {y}"
   if mx.discrs == my.discrs then

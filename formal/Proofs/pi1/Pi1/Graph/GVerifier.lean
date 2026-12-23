@@ -30,8 +30,11 @@ theorem sim_eqCacheSelector (offset : Nat) :
     sauto
 
 theorem sim_mergeTerm {w : Val} {terms : Array (Column × Nat × Nat × (Nat × E))} {terms' : Array (Column × Nat × Nat × E)}
-    (h : Rel.R w terms terms') (column : Column) (p twist : Nat) {c : Nat × E} {c' : E} (hc : Rel.R w c c') :
-    SimAt env w (mergeTerm (M := PM env) terms column p twist c) (mergeTerm (M := ChannelM Id) terms' column p twist c') := by
+    (h : Rel.R w terms terms') {column column' : Column} (hcol : column = column') {p p' : Nat} (hp : p = p')
+    {twist twist' : Nat} (htw : twist = twist') {c : Nat × E} {c' : E} (hc : Rel.R w c c') :
+    SimAt env w (mergeTerm (M := PM env) terms column p twist c)
+      (mergeTerm (M := ChannelM Id) terms' column' p' twist' c') := by
+  subst hcol hp htw
   unfold mergeTerm
   smatch
   · sauto
@@ -109,6 +112,20 @@ theorem sim_constraintRelation {w : Val} (shape : Shape) {parts : List (TablePar
       (constraintRelation (M := ChannelM Id) shape parts' pub' gamma' t' ws' cv') := by
   unfold constraintRelation
   sauto
+
+theorem sim_combine {w : Val} {relations : List (Relation (Nat × E))} {relations' : List (Relation E)}
+    (hr : Rel.R w relations relations') (commitment : Commitment) {rho : Nat × E} {rho' : E}
+    (hrho : Rel.R w rho rho') :
+    SimAt env w (combine (M := PM env) relations commitment rho) (combine (M := ChannelM Id) relations' commitment rho') := by
+  unfold combine
+  sauto
+  -- The points merged alike on both sides: the verifier's points are the paired run's values.
+  sproj
+  refine SimAt.pure (rel_some ⟨?_, ?_, ?_, ?_⟩) <;> dsimp only
+  · exact rel_map (rel_data_list _) fun x _ h ↦ by cases Rel.Data.eq h; exact rel_get_proj ‹_› x
+  · srel
+  · srel
+  · exact rel_length' (by srel)
 
 end Pi1.Graph
 

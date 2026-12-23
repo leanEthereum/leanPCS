@@ -477,6 +477,12 @@ theorem rel_ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] {a
 
 theorem rel_none {w : Val} {σ σ' : Type} [Rel σ σ'] : Rel.R w (none : Option σ) (none : Option σ') := trivial
 
+/-- **`spred`**: two predicates (or functions) agree on related values. -/
+syntax "spred" : tactic
+/-- **`sdata`**: an equality of data computed from related values (extended in later files). -/
+syntax "sdata" : tactic
+macro_rules | `(tactic| spred) => `(tactic| (intro _ _ _; rel_split; try rfl))
+
 open Lean Meta in
 /-- A projection of a structure that is not a class, applied to its constructor: the field (recursively). -/
 meta partial def reduceProj (e : Expr) : MetaM Expr := do
@@ -518,7 +524,14 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     return
   unless ty.isAppOfArity ``Rel.R 6 do
     -- An equality of data, or `True`.
-    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | exact trivial | assumption)))
+    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first
+      | exact rfl
+      | exact trivial
+      | assumption
+      | exact rel_arr_size (by assumption)
+      | exact rel_length' (by assumption)
+      | exact (rel_arr_size (by assumption)).symm
+      | sdata)))
     unless gs.isEmpty do throwError "rel: cannot close {ty}"
     return
   let a ← reduceProj (ty.getArg! 4)
@@ -567,6 +580,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     | ``Array.replicate => some ``rel_arr_replicate
     | ``List.zip => some ``rel_zip
     | ``List.zipIdx => some ``rel_zipIdx
+    | ``List.filter => some ``rel_filter
     | ``Option.some => some ``rel_some
     | ``Option.none => some ``rel_none
     | ``ForInStep.yield => some ``rel_yield
@@ -590,7 +604,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
       if (← g'.isAssigned) then continue
       let t ← instantiateMVars (← g'.getType)
       if t.isForall then
-        let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| (intro _ _ _; rel_split; try rfl))))
+        let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| spred)))
         unless gs'.isEmpty do throwError "rel: predicates"
       else relGoal g'
     return
@@ -603,6 +617,10 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     for g' in gs do
       let t ← instantiateMVars (← g'.getType)
       if t.isAppOfArity ``Val.Le 2 then continue
+      if t.isForall && !(← g'.isAssigned) then
+        let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| spred)))
+        unless gs'.isEmpty do throwError "rel: predicates {← gs'[0]!.getType}"
+        continue
       if (← g'.isAssigned) then continue
       relGoal g'
   | none =>
@@ -745,7 +763,7 @@ meta def stepLemma : Name → Option (TacticM Term)
   | ``Spec.Pi1.EqCache.row => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheRow) ?_ _ ?_ _ _)
   | ``Spec.Pi1.EqCache.rowFrom => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheRowFrom) ?_ _ ?_ _)
   | ``Spec.Pi1.EqCache.selector => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheSelector) _ _ ?_ _)
-  | ``Spec.Pi1.mergeTerm => some `($(mkIdent `_root_.Pi1.Graph.sim_mergeTerm) ?_ _ _ _ ?_)
+  | ``Spec.Pi1.mergeTerm => some `($(mkIdent `_root_.Pi1.Graph.sim_mergeTerm) ?_ ?_ ?_ ?_ ?_)
   | ``Spec.Pi1.weightPart => some `($(mkIdent `_root_.Pi1.Graph.sim_weightPart) _ ?_ ?_ ?_ _)
   | _ => none
 
@@ -768,6 +786,14 @@ elab "sop" : tactic => withMainContext do
       first | rfl | exact isEmpty_cond (by srel) | (rel_up hw; rel_split) | sauto)))
     return
   if ← isMatcher n then
+    evalTactic (← `(tactic| smatch))
+    return
+  -- A match on values in the step's arguments: split first.
+  let goal := (← instantiateMVars (← getMainTarget)).consumeMData
+  let x := (goal.getArg! 5).consumeMData
+  let x := if x.isAppOfArity ``Bind.bind 6 then (x.getArg! 4).consumeMData else x
+  let env ← getEnv
+  if (x.find? fun e ↦ isMatcherAppCore env e && !e.hasLooseBVars).isSome then
     evalTactic (← `(tactic| smatch))
     return
   if n == ``Bind.bind then
