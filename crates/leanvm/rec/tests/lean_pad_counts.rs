@@ -1,10 +1,11 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The vectors of `formal/RecCircuit/RecCircuitTest/PadCounts.lean`: `layout::pad_counts` on pseudo-random region
+//! The vectors of `formal/`'s `pi2-circuit-diff` runner (`pad` mode): `layout::pad_counts` on pseudo-random region
 //! counts (each region: its row count, its expression roles, its forward roles, whether it has a port), and on the
 //! carry case of the look-ahead (724,992 rows pad to 786,432 at both 2 and 3 digits). One line per case:
 //! `case <n> | <count> <exprs> <forwards> <port> ... | <padded> ...`.
 //!
-//! `cargo test --release -p leanvm_rec --test lean_pad_counts -- --nocapture`
+//! `LEAN_CIRCUIT_OUT=dir cargo test --release -p leanvm_rec --test lean_pad_counts -- --nocapture` (written to
+//! `dir/pad_counts.txt`).
 
 use leanvm_rec::circuit::layout::pad_counts;
 use leanvm_rec::circuit::spec::{Formula, Poly, Region};
@@ -71,5 +72,9 @@ fn vectors() {
     }
     for l in &lines {
         println!("{l}");
+    }
+    if let Ok(dir) = std::env::var("LEAN_CIRCUIT_OUT") {
+        std::fs::create_dir_all(&dir).expect("the output directory");
+        std::fs::write(format!("{dir}/pad_counts.txt"), lines.join("\n") + "\n").expect("the vectors");
     }
 }

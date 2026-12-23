@@ -100,3 +100,9 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "EipFormal"
+
+# π2's circuit compiler (`Spec.Pi2.Compile`) against the Rust's, on the vectors of
+# `crates/leanvm/rec/tests/{lean_circuit_keccak,lean_d8_circuit,lean_pad_counts}.rs`.
+[[lean_exe]]
+name = "pi2-circuit-diff"
+root = "Test.Pi2CircuitDiff"

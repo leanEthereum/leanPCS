@@ -1,10 +1,11 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The Keccak VM's π1-rec4 (`leanvm_rec::PI1`) at the reference shape (128 signatures, `leanvm_rec::REFERENCE`) as a
-//! vector of `formal/RecCircuit`'s differential runner (`RecCircuitTest/Main.lean`): its recorded graph as text (with
-//! the claims π2's circuit hashes, `Circuit::hashed`: as many of `compile::hashed_claims` as fit) and the circuit the
-//! Rust compiler makes of it (`compile::pi2`: D8t's rows of 8), in the format of the runner's vectors: its ports (the claims' hashes `H j` among
-//! them), the encoded calls, the hashed claims and the narrow elements. The circuit exercises `layout::pad_counts`'s
-//! look-ahead (at 400 signatures the one-digit greedy made 70).
+//! The vectors of `formal/`'s `pi2-circuit-diff` runner (`formal/Proofs/all/Test/Pi2CircuitDiff.lean`): π1-rec4's
+//! recordings of the committed real proofs (`keccak8_rec4`, 8 signatures; `keccak128_rec4`, the reference's 128), each
+//! with its own shape and setup commitment as `tests/pi2_real.rs` records them, as text (`<vector>.graph`: the nodes,
+//! checks, kernels, the claims' words, the roots' offsets, the stream's length, π1's contract IV and the claims the
+//! circuit may hash, `compile::hashed_claims`), and the circuits the Rust compiler makes of them (`compile::pi2`) in
+//! D8t's rows of 8 and S32's of 32 (`<vector>_d8t.circuit`, `<vector>_s32.circuit`: `support::circuit_text`, `σ` by
+//! its Keccak-256 and the PIOP circuit's digest included). The Lean compiler must print the same circuits.
 //!
 //! `LEAN_CIRCUIT_OUT=dir cargo test --release -p leanvm_rec --test lean_circuit_keccak -- --ignored --nocapture`
 
@@ -14,14 +15,16 @@ use std::fmt::Write;
 
 use support::{circuit_text, deep, hex, word_hex};
 
-use leanvm_rec::PI1;
-use leanvm_rec::REFERENCE;
-use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, pi2};
+#[path = "../../univariate/tests/vectors/mod.rs"]
+#[allow(dead_code)]
+mod vectors;
+
+use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, S32_LOG_WIDTH, hashed_claims, pi2};
 use leanvm_statement::VerifierError;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_univariate::contract::{Recorded, calls, record_verifier};
+use leanvm_univariate::contract::{Recorded, calls, record_verifier_with};
 
 fn node_line(node: &Node) -> String {
     match *node {
@@ -40,22 +43,18 @@ fn node_line(node: &Node) -> String {
     }
 }
 
-/// The graph as the Lean runner reads it, with the claims the circuit hashes (`Circuit::hashed`).
-fn graph_text(recorded: &Recorded, hashed: &[u32]) -> String {
+/// The recording as the Lean runner reads it.
+fn graph_text(recorded: &Recorded) -> String {
     let g = &recorded.graph;
     let mut out = String::new();
     let o = &mut out;
+    let list = |l: &[usize]| l.iter().map(|i| format!(" {i}")).collect::<String>();
     writeln!(o, "graph").unwrap();
     writeln!(o, "iv {}", hex(&recorded.iv(&PROGRAM_IV))).unwrap();
     writeln!(o, "stream_len {}", recorded.stream_len).unwrap();
-    writeln!(o, "roots_at {} {}", recorded.roots_at[0], recorded.roots_at[1]).unwrap();
-    writeln!(
-        o,
-        "hashed {}{}",
-        hashed.len(),
-        hashed.iter().map(|i| format!(" {i}")).collect::<String>()
-    )
-    .unwrap();
+    writeln!(o, "roots_at {}{}", recorded.roots_at.len(), list(&recorded.roots_at)).unwrap();
+    let hashable = hashed_claims(recorded.variant.fs);
+    writeln!(o, "hashable {}{}", hashable.len(), list(hashable)).unwrap();
     writeln!(o, "nodes {}", g.nodes.len()).unwrap();
     for n in &g.nodes {
         writeln!(o, "{}", node_line(n)).unwrap();
@@ -65,13 +64,7 @@ fn graph_text(recorded: &Recorded, hashed: &[u32]) -> String {
     writeln!(o, "nonzero {}{}", g.nonzero.len(), ids(&g.nonzero)).unwrap();
     writeln!(o, "kernels {}", g.kernels.len()).unwrap();
     for k in &g.kernels {
-        writeln!(
-            o,
-            "kernel {}{}",
-            k.len(),
-            k.iter().map(|i| format!(" {i}")).collect::<String>()
-        )
-        .unwrap();
+        writeln!(o, "kernel {}{}", k.len(), k.iter().map(|i| format!(" {i}")).collect::<String>()).unwrap();
     }
     let cs = calls(recorded);
     writeln!(o, "calls {}", cs.len()).unwrap();
@@ -91,46 +84,46 @@ fn graph_text(recorded: &Recorded, hashed: &[u32]) -> String {
     out
 }
 
-fn emit(name: &str, recorded: &Recorded) {
-    let stream: Vec<u8> = (0..recorded.stream_len).map(|i| (i * 37 + 11) as u8).collect();
-    let c = pi2(
-        recorded,
-        &Inputs {
+fn emit(name: &str) {
+    let v = vectors::committed(name);
+    let roots = vectors::setup_roots(&v);
+    let recorded = record_verifier_with(&v.shape, vectors::variant_of(&v.config), &roots);
+    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
+    let dir = std::env::var("LEAN_CIRCUIT_OUT").ok();
+    if let Some(dir) = &dir {
+        std::fs::create_dir_all(dir).expect("the output directory");
+        std::fs::write(format!("{dir}/{name}.graph"), graph_text(&recorded)).expect("the graph");
+    }
+    for (rows, log_width) in [("d8t", LOG_WIDTH), ("s32", S32_LOG_WIDTH)] {
+        let inputs = Inputs {
             program_iv: PROGRAM_IV,
-            public: [3; 32],
+            public: v.public,
             stream: &stream,
-        },
-        LOG_WIDTH,
-    );
-    let graph = graph_text(recorded, &c.finished.circuit.hashed);
-    let circuit = circuit_text(&c.finished.circuit, false);
-    println!(
-        "{name}: {} nodes ({} expanded), N = 2^{}, {} regions, {} blocks, {} ports, {} κ, {} permutations ({} planes \
-         unmade), hashed claims {:?}, roots ported at {:?}",
-        recorded.graph.nodes.len(),
-        c.expanded.nodes.len(),
-        c.finished.circuit.log_n,
-        c.finished.circuit.regions.len(),
-        c.finished.circuit.blocks.len(),
-        c.finished.circuit.ports.len(),
-        c.finished.circuit.kappa.len(),
-        c.permutations,
-        c.planes_unmade,
-        c.finished.circuit.hashed,
-        c.roots_at
-    );
-    if let Ok(dir) = std::env::var("LEAN_CIRCUIT_OUT") {
-        std::fs::create_dir_all(&dir).expect("the output directory");
-        std::fs::write(format!("{dir}/{name}.graph"), graph).expect("the graph");
-        std::fs::write(format!("{dir}/{name}.circuit"), circuit).expect("the circuit");
+        };
+        let c = pi2(&recorded, &inputs, log_width);
+        let circuit = &c.finished.circuit;
+        println!(
+            "{name} {rows}: {} nodes ({} expanded), N = 2^{}, {} regions, {} blocks, {} ports, hashed claims {:?}",
+            recorded.graph.nodes.len(),
+            c.expanded.nodes.len(),
+            circuit.log_n,
+            circuit.regions.len(),
+            circuit.blocks.len(),
+            circuit.ports.len(),
+            circuit.hashed,
+        );
+        if let Some(dir) = &dir {
+            std::fs::write(format!("{dir}/{name}_{rows}.circuit"), circuit_text(circuit)).expect("the circuit");
+        }
     }
 }
 
 #[test]
-#[ignore = "the Keccak VM's π1-rec4 graph and circuit (2^24 positions): about a minute"]
+#[ignore = "π1-rec4's recordings at 8 and 128 signatures and their circuits in rows of 8 and 32: a few minutes"]
 fn keccak_pi1_rec4() {
     deep(|| {
-        let recorded = record_verifier(&REFERENCE, PI1);
-        emit("keccak_pi1_rec4", &recorded)
+        for name in ["keccak8_rec4", "keccak128_rec4"] {
+            emit(name);
+        }
     });
 }

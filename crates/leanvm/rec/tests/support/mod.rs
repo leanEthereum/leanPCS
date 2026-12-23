@@ -42,7 +42,7 @@ pub fn xorshift(seed: &mut u64) -> u64 {
     *seed
 }
 
-fn formula_text(f: &Formula, constants: bool) -> String {
+fn formula_text(f: &Formula) -> String {
     match f {
         Formula::Forward => "F".into(),
         Formula::Expr(p) => {
@@ -54,7 +54,7 @@ fn formula_text(f: &Formula, constants: bool) -> String {
             for &(a, b, k) in &p.quadratic {
                 write!(s, " {a}:{b}:{:x}", k.0).unwrap();
             }
-            if constants && p.constant.0 != 0 {
+            if p.constant.0 != 0 {
                 write!(s, " C{:x}", p.constant.0).unwrap();
             }
             s
@@ -80,9 +80,11 @@ fn source_text(s: Source) -> String {
     }
 }
 
-/// The circuit's summary, as `formal/RecCircuit`'s runners print their own: the D8t sponge's runner reads the
-/// formulas' constant terms (`constants`), the Keccak VM circuit's does not.
-pub fn circuit_text(c: &Circuit, constants: bool) -> String {
+/// The circuit as `formal/`'s `pi2-circuit-diff` runner prints its own: the regions (the formulas' constant terms
+/// included), blocks, ports, calls, the hashed claims, the narrow elements, `κ`, `σ` by an FNV-1a hash and its
+/// Keccak-256 (of its little-endian `u32`s, as `pi2::circuit::Circuit::digest` hashes it), and the digest of the PIOP's
+/// circuit (`pi2::adapt`).
+pub fn circuit_text(c: &Circuit) -> String {
     let mut out = String::new();
     let o = &mut out;
     writeln!(o, "circuit").unwrap();
@@ -91,7 +93,7 @@ pub fn circuit_text(c: &Circuit, constants: bool) -> String {
     for r in &c.regions {
         writeln!(o, "region {}", r.name).unwrap();
         for f in &r.roles {
-            writeln!(o, " {}", formula_text(f, constants)).unwrap();
+            writeln!(o, " {}", formula_text(f)).unwrap();
         }
     }
     writeln!(o, "blocks {}", c.blocks.len()).unwrap();
@@ -128,6 +130,9 @@ pub fn circuit_text(c: &Circuit, constants: bool) -> String {
         h = (h ^ s as u64).wrapping_mul(0x0000_0100_0000_01b3);
     }
     writeln!(o, "sigma {} {h:x}", c.sigma.len()).unwrap();
+    let sigma: Vec<u8> = c.sigma.iter().flat_map(|s| s.to_le_bytes()).collect();
+    writeln!(o, "sigma_keccak {}", hex(&primitives::hash::hash(&sigma))).unwrap();
+    writeln!(o, "digest {}", hex(&leanvm_rec::pi2::adapt::adapt(c).digest())).unwrap();
     writeln!(o, "end").unwrap();
     out
 }
