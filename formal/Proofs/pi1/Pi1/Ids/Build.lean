@@ -71,8 +71,9 @@ s.2's counts)`, `stack s c = kvStack … c` (`Pi1.Stack.Mapping`), `input s = in
   `IdsMain/{Cvec,Constraints}.lean`, `UniSound/Ids/Cvec*.lean`).
 
 **`Bridges4 D hT (rel4 deployment) B P d n degBad np`** (this file):
-* `batchSmall : batchV D.shape ≤ 64` (`27`, `23`: `Pi1.Sound.Link.batchVars_reference`, `batchVars_bench8`; with it
-  `WeightAtLinear` and `CombineEq` hold: `Pi1.Ids.weightAtLinear`, `Pi1.Ids.combineEq`, `limbsSmall_of`) — owner A;
+* `batchSmall : batchV D.shape ≤ 64` (proved at both shapes: `Pi1.Ids.batchSmall_reference`, `batchSmall_bench8`,
+  `27`, `23`; with it `WeightAtLinear` and `CombineEq` hold: `Pi1.Ids.weightAtLinear`, `Pi1.Ids.combineEq`,
+  `limbsSmall_of`) — owner A;
 * `relOf : ∀ s c, B.MainHolds s c → KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c` (legacy `AuxOfFlockK`, `rel_of`,
   `IdsReal/LaneSlots.lean`) — owner B-bus;
 * `P` (the identities as polynomials in `t`: tree, root, constraint quotient times `zBad`, each heap block's leaf
@@ -84,7 +85,9 @@ s.2's counts)`, `stack s c = kvStack … c` (`Pi1.Stack.Mapping`), `input s = in
 * `diffsEval : (∀ x ∈ diffs D …, ∀ y ∈ x, y = 0) → ∀ Q ∈ P …, Q.eval t = 0` (legacy `DiffsEvalK`, `IdsEval/*`) —
   owner B-identities;
 * `diffsFlock : (∀ x ∈ diffs D …, ∀ y ∈ x, y = 0) → FlockEndHoldsK (qf D.shape D.κ c1) ((kFlockRbr3 F hT D.κ).prog.out
-  fd [])` (legacy `DiffsFlockK`, `Ids/FlockEnd.lean`; needs `targetE = Flock.towerTarget`) — owner B-identities;
+  fd [])` (legacy `DiffsFlockK`, `Ids/FlockEnd.lean`): proved from `batchSmall`,
+  `diffsFlock_of hT D (ringInner_holds D hV)` (`Pi1.Ids.BFlock`, `Pi1.Ids.RingIn`: `q_flock` one aligned block of
+  `C1`, `qfBlock`);
 * `relCount : (relsAt D s ch fd t vals).length ≤ n` (legacy `RelCountK`), `zbNe : zb D fd ≠ 0` (legacy
   `zBad_ne_zero` from `FunctionalsCorrect`), `zbDeg : (zb D fd).natDegree ≤ degBad`, `vars : batchV D.shape = 2 np + 1`
   (`27 = 2·13 + 1`, `23 = 2·11 + 1`) — owner A.
