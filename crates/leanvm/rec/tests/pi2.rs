@@ -352,7 +352,7 @@ fn sumcheck_fold_rejects_a_false_theta() {
 /// prove them; a flipped stream byte, a broken push, a public element or the public input changed: a false claim.
 #[test]
 fn small_d16v_block() {
-    let f = built_with(&synth::small_d16v(11), Fold::Block);
+    let f = built_with(&synth::small_block(11), Fold::Block);
     assert_eq!(f.spec.values(), 8 + 4, "P's four coefficients and the half row's eight values");
     assert_eq!(f.spec.claims(), 3, "W once");
     honest_and_mutated(&f, 24);
@@ -364,7 +364,7 @@ fn small_d16v_block() {
 /// false; with a value of the half row changed: `W`'s claim false.
 #[test]
 fn block_fold_rejects_a_false_theta() {
-    let f = built_with(&synth::small_d16v(11), Fold::Block);
+    let f = built_with(&synth::small_block(11), Fold::Block);
     let prove_as = |w: &[F64], cheat: Cheat| {
         prove_cheating(
             &f.circuit,
@@ -851,7 +851,7 @@ fn contract_d16v() {
 /// The block fold's contract = its Rust verifier (word for word), its statement the honest claims'.
 #[test]
 fn contract_d16v_block() {
-    contract_checks(synth::small_d16v(11), Fold::Block);
+    contract_checks(synth::small_block(11), Fold::Block);
 }
 
 /// The sumcheck fold's contract = its Rust verifier (word for word), its statement the honest claims'.
