@@ -19,10 +19,18 @@ answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier 
   edge's endpoint or of the query, or a repeated query with another answer than before.
 * `Always c P`: every path of the computation `c` ends in a value with `P`; recording composes
   (`always_recorded_bind`), and a game's probability reads `P` off every outcome
-  (`Pr_run_le_of_always`).
+  (`Pr_run_le_of_always`). Keccak-256 and SHAKE256-320 computed in a game are sponge runs of its
+  transcript (`always_recorded_keccak256With`, `always_recorded_shake256_320With`).
+* Keccak-256 collisions: two Keccak-256 runs of a transcript with one result are of one input
+  (`keccak_eq_of_runs`), unless a new Keccak-256 answer agrees on its first 256 bits with an earlier
+  one of another message (`keccakBad`, through `fresh_le`: `keccakCollision_le`,
+  `Q · Q · 2^64 / 2^320 + Q² / 2^508`).
 -/
 
 @[expose] public section
+
+/- The enumerations of the digests must never be unfolded by unification. -/
+attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
 
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -337,9 +345,21 @@ theorem answersOf_of_run {Bad : BadSet} {T : PermutationTranscript} (hcap : ¬ C
   answersOf_of_mem hT (mem_pcsEvaluations_of_run hcap hrun)
 
 /-- More queries, more runs. -/
-theorem FwdIn.mono {T T' : PermutationTranscript} (h : T <+: T') {p : SpSt × SpSt}
-    (hp : FwdIn T p) : FwdIn T' p :=
-  (h.map _).subset hp
+theorem FwdIn.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {p : SpSt × SpSt}
+    (hp : FwdIn T p) : FwdIn T' p := by
+  obtain ⟨e, he, hep⟩ := List.mem_map.mp hp
+  exact List.mem_map.mpr ⟨e, h e he, hep⟩
+
+/-- **A sponge run in a transcript is its answer, or the transcript has a bad step or a changed
+answer**, for any bad set. -/
+theorem answersOf_or_bad (Bad : BadSet) {T : PermutationTranscript} {m : Bytes} {t : SpSt}
+    (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad m) t) :
+    answersOf T m = some (pcsKit.digest.symm t.1.1) ∨ CapBad T ∨ FreshBad Bad T := by
+  by_cases hc : CapBad T
+  · exact Or.inr (Or.inl hc)
+  by_cases hf : FreshBad Bad T
+  · exact Or.inr (Or.inr hf)
+  exact Or.inl (answersOf_of_run hc hf hrun)
 
 /-! ## Every path of a computation -/
 
@@ -434,21 +454,35 @@ theorem always_recorded_pcsHashWith (x : Bytes) :
   rw [pcsHashWith_eq_kit, SpongeKit.hashWith, Common.spongeWith, recorded_map, recorded_map]
   exact always_map (always_map ((always_recorded_absorbAll _ _).mono fun p hp ↦ ⟨p.1, hp, rfl⟩))
 
+/-- **Keccak-256 computed in a game over the model's `π` is a sponge run of its transcript**: the
+run of its input with the suffix byte `0x01`, its result the first 256 bits of the run's end. -/
+theorem always_recorded_keccak256With (x : Bytes) :
+    Always (recorded (KeccakHash.keccak256With Rpm.queryPermutation x)) fun p ↦
+      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t ∧
+        p.1 = truncate256 (pcsKit.digest.symm t.1.1) := by
+  rw [← pcsHashWith_keccak, recorded_map]
+  exact always_map ((always_recorded_pcsHashWith _).mono fun _ ⟨t, ht, he⟩ ↦ ⟨t, ht, by rw [he]⟩)
+
+/-- **SHAKE256-320 computed in a game over the model's `π` is a sponge run of its transcript**: the
+run of its input with the suffix byte `0x1F`, its result the run end's digest part. -/
+theorem always_recorded_shake256_320With (x : Bytes) :
+    Always (recorded (shake256_320With Rpm.queryPermutation x)) fun p ↦
+      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧
+        p.1 = pcsKit.digest.symm t.1.1 := by
+  rw [← pcsHashWith_shake]
+  exact always_recorded_pcsHashWith _
+
 /-! ## A step of the simulator -/
 
 /-- `F` has been queried at recorded inputs only. -/
 abbrev FDom (σ : SimSt) (c : Hfs.QueryCache) : Prop := Common.FDom (Msg := Bytes) σ c
-
-/-- There are `2^512` capacities. -/
-theorem card_kCap : Fintype.card Common.KCap = 2 ^ 512 := by
-  rw [Common.card_vector_uInt8, show (256 : ℕ) = 2 ^ 8 from rfl, ← pow_mul]
 
 /-- **A uniform state's capacity falls in a set of `k` capacities with probability `k / 2^512`.** -/
 theorem prEvent_uniform_cap_le {A : Type} [Fintype A] [Nonempty A] [SampleableType A]
     [SampleableType (A × Common.KCap)] (F : Finset Common.KCap) :
     Pr{let u ← $ᵗ (A × Common.KCap)}[u.2 ∈ F] ≤ (F.card : ℝ≥0∞) / 2 ^ 512 := by
   classical
-  rw [SampleableType.prEvent_uniformSample, Fintype.card_prod, card_kCap]
+  rw [SampleableType.prEvent_uniformSample, Fintype.card_prod, Common.card_kCap]
   have hf : (Finset.univ.filter fun u : A × Common.KCap ↦ u.2 ∈ F) = Finset.univ ×ˢ F := by
     ext u
     simp
@@ -717,6 +751,184 @@ theorem capBad_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
   simp only [bind_pure] at hle
   exact hle.trans (prEvent_detRun_capBad_le hA)
 
+/-! ## Keccak-256 collisions -/
+
+/-- A message of Keccak-256: with the suffix byte `0x01`. -/
+def IsKeccakMsg (m : Bytes) : Prop := m.getLast? = some keccakTag
+
+/-- **The collisions' bad set**: a new Keccak-256 answer whose first 256 bits are those of an
+earlier Keccak-256 answer to another message. -/
+def keccakBad : BadSet := fun L m d ↦
+  IsKeccakMsg m ∧ ∃ p ∈ L, p.1 ≠ m ∧ IsKeccakMsg p.1 ∧ truncate256 p.2 = truncate256 d
+
+/-- A digest with given first 256 bits: `2^64` of them. -/
+theorem card_truncate256_le (h : Digest256) [Fintype {d : Digest320 // truncate256 d = h}] :
+    Fintype.card {d : Digest320 // truncate256 d = h} ≤ 2 ^ 64 := by
+  refine (Fintype.card_le_of_injective (fun d : {d : Digest320 // truncate256 d = h} ↦
+    (d.1 : Vector UInt64 5)[4]) fun a b hab ↦ Subtype.ext ?_).trans
+    (le_of_eq Rom.card_uint64)
+  have ha := a.2
+  have hb := b.2
+  refine Vector.ext fun i hi ↦ ?_
+  have h4 : a.1[4] = b.1[4] := hab
+  have hab' : truncate256 a.1 = truncate256 b.1 := ha.trans hb.symm
+  simp only [truncate256, Vector.mk.injEq, Array.mk.injEq, List.cons.injEq] at hab'
+  interval_cases i <;> simp_all
+
+/-- **The collisions' bad set has at most `2^64` digests for each evaluation before.** -/
+theorem card_keccakBad_le (L : Evals) (m : Bytes) [Fintype {d // keccakBad L m d}] :
+    Fintype.card {d // keccakBad L m d} ≤ L.length * 2 ^ 64 := by
+  classical
+  let fib : Bytes × Digest320 → Finset Digest320 := fun p ↦
+    Finset.univ.filter fun d ↦ truncate256 d = truncate256 p.2
+  have hsub : Finset.univ.filter (keccakBad L m) ⊆ L.toFinset.biUnion fib := fun d hd ↦ by
+    obtain ⟨-, p, hp, -, -, ht⟩ := (Finset.mem_filter.mp hd).2
+    exact Finset.mem_biUnion.mpr ⟨p, List.mem_toFinset.mpr hp,
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, ht.symm⟩⟩
+  calc Fintype.card {d // keccakBad L m d}
+      = (Finset.univ.filter (keccakBad L m)).card := Fintype.card_subtype _
+    _ ≤ (L.toFinset.biUnion fib).card := Finset.card_le_card hsub
+    _ ≤ ∑ p ∈ L.toFinset, (fib p).card := Finset.card_biUnion_le
+    _ ≤ ∑ _p ∈ L.toFinset, 2 ^ 64 := Finset.sum_le_sum fun p _ ↦ by
+        rw [← Fintype.card_subtype]
+        exact card_truncate256_le _
+    _ ≤ L.length * 2 ^ 64 := by
+        rw [Finset.sum_const, smul_eq_mul]
+        exact Nat.mul_le_mul_right _ (List.toFinset_card_le _)
+
+/-- The transcript's evaluations before any query: none. -/
+theorem pcsEvaluations_nil : pcsEvaluations [] = [] := by
+  rw [pcsEvaluations_eq, List.map_nil, simEvals, List.map_eq_nil_iff, ← List.length_eq_zero_iff]
+  exact length_simPaths_init
+
+/-- **Two messages of one step**: a step gives at most one message its first answer. -/
+theorem eq_of_born_same {T : PermutationTranscript} {k : ℕ} (hk : k < T.length) {m m' : Bytes}
+    (hm : answersOf (T.take k) m = none) (hm1 : answersOf (T.take (k + 1)) m ≠ none)
+    (hm' : answersOf (T.take k) m' = none) (hm1' : answersOf (T.take (k + 1)) m' ≠ none) :
+    m = m' := by
+  obtain ⟨l, hl1, hl⟩ := simEvals_replayStep_le
+    (Common.replay pcsKit.iv ((T.take k).map pcsKit.entryTo)) (pcsKit.entryTo T[k])
+  have hin : ∀ x, answersOf (T.take k) x = none → answersOf (T.take (k + 1)) x ≠ none →
+      ∃ e, (x, e) ∈ l := fun x hx hx1 ↦ by
+    rw [answersOf_take_succ T hk, simAnswers, hl] at hx1
+    obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp hx1
+    rcases List.mem_append.mp (lookupEval_mem he) with h | h
+    · exact ⟨e, h⟩
+    · exact absurd hx (by rw [answersOf_eq, simAnswers]; exact fun h' ↦
+        lookupEval_eq_none h' h)
+  obtain ⟨e, he⟩ := hin m hm hm1
+  obtain ⟨e', he'⟩ := hin m' hm' hm1'
+  rcases l with _ | ⟨p, _ | ⟨q, l⟩⟩
+  · cases he
+  · rw [List.mem_singleton] at he he'
+    exact congrArg Prod.fst (he.trans he'.symm)
+  · simp at hl1
+
+/-- The step at which a message answered at the end gets its first answer. -/
+theorem exists_birth_nil {T : PermutationTranscript} {m : Bytes} (h : answersOf T m ≠ none) :
+    ∃ k, k < T.length ∧ answersOf (T.take k) m = none ∧ answersOf (T.take (k + 1)) m ≠ none := by
+  obtain ⟨k, -, hk⟩ := exists_birth (t := 0) (Nat.zero_le _)
+    (by rw [List.take_zero, answersOf, pcsEvaluations_nil]; rfl) h
+  exact ⟨k, hk⟩
+
+/-- **Without a new answer in the collisions' bad set or a changed answer, two Keccak-256
+evaluations of a transcript with the same first 256 bits are of one message.** -/
+theorem keccak_inj {T : PermutationTranscript} (hT : ¬ FreshBad keccakBad T) {m m' : Bytes}
+    {d d' : Digest320} (hm : (m, d) ∈ pcsEvaluations T) (hm' : (m', d') ∈ pcsEvaluations T)
+    (hk : IsKeccakMsg m) (hk' : IsKeccakMsg m') (hdd : truncate256 d = truncate256 d') :
+    m = m' := by
+  by_contra hne
+  have ha := answersOf_of_mem hT hm
+  have ha' := answersOf_of_mem hT hm'
+  obtain ⟨k, hkT, hk0, hk1⟩ := exists_birth_nil (by rw [ha]; simp : answersOf T m ≠ none)
+  obtain ⟨k', hkT', hk0', hk1'⟩ := exists_birth_nil (by rw [ha']; simp : answersOf T m' ≠ none)
+  have key : ∀ {m m' : Bytes} {d d' : Digest320} {k k' : ℕ}, m ≠ m' → IsKeccakMsg m →
+      IsKeccakMsg m' → truncate256 d = truncate256 d' → answersOf T m = some d →
+      answersOf T m' = some d' → k < k' → k' < T.length →
+      answersOf (T.take (k + 1)) m ≠ none → answersOf (T.take k') m' = none →
+      answersOf (T.take (k' + 1)) m' ≠ none → False := by
+    intro m m' d d' k k' hne hk hk' hdd ha ha' hlt hk'T h1 h0' h1'
+    obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp h1
+    have he' : answersOf (T.take k') m = some e := answersOf_take_le hT he k' (by omega)
+    have hed : e = d := Option.some.inj ((answersOf_take_end hT he).symm.trans ha)
+    obtain ⟨f, hf⟩ := Option.ne_none_iff_exists'.mp h1'
+    have hfd : f = d' := Option.some.inj ((answersOf_take_end hT hf).symm.trans ha')
+    subst hed hfd
+    exact hT ⟨k', hk'T, m', f, hf, Or.inl ⟨h0', hk', (m, e), lookupEval_mem he', hne, hk, hdd⟩⟩
+  rcases lt_trichotomy k k' with hlt | heq | hgt
+  · exact key hne hk hk' hdd ha ha' hlt hkT' hk1 hk0' hk1'
+  · subst heq
+    exact hne (eq_of_born_same hkT hk0 hk1 hk0' hk1')
+  · exact key (Ne.symm hne) hk' hk hdd.symm ha' ha hgt hkT hk1' hk0 hk1
+
+open Classical in
+/-- **Keccak-256 collisions among the transcript's evaluations, in the random-permutation model**:
+in a recorded game of at most `Q` calls, a new Keccak-256 answer agrees on its first 256 bits with
+an earlier one of another message, or an answer changes, with probability at most
+`Q · Q · 2^64 / 2^320 + Q² / 2^508`. -/
+theorem keccakCollision_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
+    (hG : G.QueryCostAtMost Rpm.permutationCallCost Q) :
+    Rpm.Pr (Rpm.run (recorded G)) (fun p ↦ FreshBad keccakBad (commitQueries p.2)) ≤
+      (Q : ℚ) * ((Q * 2 ^ 64 : ℕ) : ℚ) / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
+  fresh_le G hG keccakBad fun L m hL ↦
+    (card_keccakBad_le L m).trans (Nat.mul_le_mul_right _ hL.le)
+
+/-- **Keccak-256 computed twice in a game, with one result, is computed on one input**, unless the
+transcript has a bad step, a new Keccak-256 answer colliding with an earlier one, or a changed
+answer. -/
+theorem keccak_eq_of_runs {T : PermutationTranscript} (hcap : ¬ CapBad T)
+    (hT : ¬ FreshBad keccakBad T) {x x' : Bytes} {t t' : SpSt}
+    (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t)
+    (hrun' : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x' ++ [keccakTag])) t')
+    (heq : truncate256 (pcsKit.digest.symm t.1.1) = truncate256 (pcsKit.digest.symm t'.1.1)) :
+    x = x' :=
+  List.append_cancel_right (keccak_inj hT (mem_pcsEvaluations_of_run hcap hrun)
+    (mem_pcsEvaluations_of_run hcap hrun') (by simp [IsKeccakMsg]) (by simp [IsKeccakMsg]) heq)
+
 end PcsUse
+
+/-- info: 'PcsUse.capBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.capBad_le
+
+/-- info: 'PcsUse.mem_pcsEvaluations_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.mem_pcsEvaluations_of_run
+
+/-- info: 'PcsUse.answersOf_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.answersOf_of_run
+
+/-- info: 'PcsUse.answersOf_or_bad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.answersOf_or_bad
+
+/-- info: 'PcsUse.always_recorded_pcsHashWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.always_recorded_pcsHashWith
+
+/-- info: 'PcsUse.always_recorded_keccak256With' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.always_recorded_keccak256With
+
+/-- info: 'PcsUse.always_recorded_shake256_320With' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.always_recorded_shake256_320With
+
+/-- info: 'PcsUse.Pr_run_le_of_always' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.Pr_run_le_of_always
+
+/-- info: 'PcsUse.always_recorded_bind' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.always_recorded_bind
+
+/-- info: 'PcsUse.keccakCollision_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.keccakCollision_le
+
+/-- info: 'PcsUse.keccak_eq_of_runs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.keccak_eq_of_runs
 
 end

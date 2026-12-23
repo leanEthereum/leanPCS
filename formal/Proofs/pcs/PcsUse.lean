@@ -30,6 +30,11 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
 * `PcsUse.Stable`: **the words under a root are fixed when the root is known** (`stable_le`,
   `wordUnder_prefix_eq`), and the extractor's words are a candidate's of that word
   (`pcsExtractor_mem_candidates`);
+* `PcsUse.Sponge`: **hashes computed in a game are answered in its transcript**: Keccak-256 and
+  SHAKE256-320 over the model's `π` are sponge runs of the transcript (`always_recorded_keccak256With`), the
+  transcript's answers (`answersOf_of_run`) unless a fresh answer repeats a capacity (`capBad_le`,
+  `Q · 2Q / 2^512 + Q² / 2^508`); and Keccak-256 collisions among them (`keccak_eq_of_runs`,
+  `keccakCollision_le`);
 * `PcsUse.Complete`: **an honest opening is accepted, however late it is verified** (`honestOpening_accepted`,
   bound `completenessBound`), and **an honest commitment extracts to its words** (`honest_extracted`: leanPCS's
   extraction at a uniform point, its completeness and Schwartz–Zippel).
