@@ -61,11 +61,12 @@ def openBad {shape : LeanPcs.Shape} {k : Nat} (committed : Prover.Committed shap
     | none => true
     | some folds => !((folds.take Whir.initialFold).all fun x ↦ !inK x)
 
-/-- **The deployed prover reporting its degenerate runs**, its sizes from `mv` (`proveCellsH` at `mv = index.vars`):
+/-- **The deployed prover reporting its degenerate runs**, its sizes from `mv`, its tables drawn by `wTbl`, `tTbl`
+(`proveCellsH` at `mv = index.vars` and the prover's draws, `proveCellsHFAt`):
 `true` where `oodBad` or `openBad` holds of `W`'s or `T`'s commitment or opening, or where `T`'s data is degenerate
 (`tableData` none) or a commitment is not made. Each report is kept to the end (`fun r ↦ (r.1, b || r.2)`). -/
-def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : Array K) :
-    m (Option Proof × Bool) := do
+def proveCellsHFG (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)) (mv : Nat) (index : Index)
+    (statement : Statement) (cells : Array K) : m (Option Proof × Bool) := do
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
   let some indexCommitted ← LeanPcs.Prover.commitH H π ⟨index.vars, Spec.Frame.logInvRate⟩
@@ -74,8 +75,7 @@ def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : A
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
-  let wWords ← (fun mk : Array (Array K) × Array (Array K) ↦
-    wTable (mv + 2) (uC ++ vC) (mk.1.getD · #[]) (mk.2.getD · #[])) <$> wMasksWith draw (mv + 2)
+  let wWords ← wTbl (uC ++ vC)
   let some wCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
     | return (none, true)
   let wBad ← oodBad π wCommitted
@@ -88,9 +88,7 @@ def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : A
   let (qC, ddC) := quotientCoefficients index statement.words uC vC hC alpha
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
     | return (none, true)
-  let chunks := 2 ^ kernelBits mv / maskChunk mv
-  let tWords ← (fun tMasks : Array (Array K) ↦ tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]) <$>
-    tMasksWith draw mv
+  let tWords ← tTbl data
   let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
     | return (none, true)
   let tBad ← oodBad π tCommitted
@@ -114,6 +112,21 @@ def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : A
   let pcsClaims := claims.pcsClaims indexCom commitments
   return (some ⟨wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes,
     pcsClaims.zip [wOpening, iOpening, tOpening]⟩, tOpenBad)
+
+/-- **The deployed prover's tables**: `W`'s, `wTable` of the data and of its mask runs drawn (`wMasksWith`). -/
+def deployedWTbl (mv : Nat) (data : Array K) : m (Array K) :=
+  (fun mk : Array (Array K) × Array (Array K) ↦ wTable (mv + 2) data (mk.1.getD · #[]) (mk.2.getD · #[])) <$>
+    wMasksWith draw (mv + 2)
+
+/-- `T`'s, `tTable` of the data and of its mask chunks drawn (`tMasksWith`). -/
+def deployedTTbl (mv : Nat) (data : TData) : m (Array K) :=
+  (fun tMasks : Array (Array K) ↦
+    tTable mv data fun lane c ↦ tMasks.getD (lane * (2 ^ kernelBits mv / maskChunk mv) + c) #[]) <$>
+    tMasksWith draw mv
+
+/-- **The deployed prover reporting its degenerate runs**, its sizes from `mv`, its masks drawn as the prover does. -/
+def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : Array K) : m (Option Proof × Bool) :=
+  proveCellsHFG H π draw (deployedWTbl draw mv) (deployedTTbl draw mv) mv index statement cells
 
 /-- **The deployed prover reporting its degenerate runs** (`proveCellsHFAt` at `index.vars`). -/
 def proveCellsHF (index : Index) (statement : Statement) (cells : Array K) : m (Option Proof × Bool) :=
