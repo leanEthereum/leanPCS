@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.Real.Coins
+public import Membership.Zk.Compose.Real.Couple
 
 /-!
 # Membership v5d's zero knowledge: the first step (WP-ZK4)
@@ -20,4 +20,8 @@ public import Membership.Zk.Compose.Real.Coins
   the provers' coupling (`ProverCoupling`) and the bad runs (`DeployedBad`): `realClosePre_of_provers`.
 * `Coins.lean`: the model's coins at a fixed permutation; the deployed and masked provers' tables of `W` and `T`
   coupled equal (`wTables_coupled`, `tTables_coupled`).
+* `Pure.lean`: the provers' pieces at functions for the oracles, as values; the mask draws at a fixed permutation.
+* `Couple.lean`: the deployed prover has the law of its form on uniform tables (`deployedF_relTriple_unif`);
+  `RealClosePre` from that form's coupling with the masked prover (`UnifCoupling`) and the bad runs
+  (`DeployedBad`): `realClosePre_of_unif`.
 -/
