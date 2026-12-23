@@ -6,6 +6,7 @@ public import Membership.Zk.Compose.Multi.Step
 public import Membership.Zk.Compose.Multi.HybR
 public import Membership.Zk.Compose.Multi.StepR
 public import Membership.Zk.Compose.Multi.ChainR
+public import Membership.Zk.Compose.Multi.Transfer
 
 /-!
 # Membership v5d's zero knowledge for several proofs (WP-ZK4)
