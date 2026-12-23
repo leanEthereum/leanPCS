@@ -4,6 +4,7 @@ public import Pi2
 public import Security.Recursion
 public import Recursion.Natural
 public import Recursion.Couple
+public import Recursion.Reduce
 
 /-!
 # Recursion
