@@ -293,6 +293,47 @@ theorem paddedR_is {is : List Nat} {es : List E} (h : C.IsL is es) (vars : Nat) 
   rw [h.length_eq]
   exact List.rel_append h (forall₂_replicate hz _)
 
+/-! ## The inversion -/
+
+omit C in
+/-- `x + (Y + Y²)(x >> 64) + (1 + Y²)(x >> 128)` is `x^(2^64)`. -/
+theorem frob_identity (e : E) :
+    e + (yE + yE * yE) * ⟨e.c1, e.c2, 0⟩ + (1 + yE * yE) * ⟨e.c2, 0, 0⟩ = E.frobenius e := by
+  have := instCharPK
+  obtain ⟨a, b, c⟩ := e
+  refine E.ext_c ?_ ?_ ?_ <;>
+    simp only [yE, E.add_def, E.mul_def, E.one_def, E.frobenius_def, E.c0_ofLimbs, E.c1_ofLimbs,
+      E.c2_ofLimbs] <;> ring_nf <;> reduce_mod_char!
+
+theorem frobR_is {x : Nat} {e : E} (hx : C.Is x e) : Holds (frobR C.ix x) fun k ↦ C.Is k (E.frobenius e) := by
+  unfold frobR
+  apply Holds.bind
+  intro u hu
+  have hun := look_spec C.hix hu
+  have hU : C.Is u ⟨e.c1, e.c2, 0⟩ := ⟨by rw [Ctx.V, V_bits64 C.hg C.d hun hx.2, show Base.Evm.V C.g C.d x = e from hx.1], by simp [isWord, hun]⟩
+  apply Holds.bind
+  intro v hv
+  have hvn := look_spec C.hix hv
+  have hV : C.Is v ⟨e.c2, 0, 0⟩ := ⟨by rw [Ctx.V, V_bits128 C.hg C.d hvn hx.2, show Base.Evm.V C.g C.d x = e from hx.1], by simp [isWord, hvn]⟩
+  apply Holds.bind
+  refine (C.cnst_is _).weaken fun c1 hc1 ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hc1 hU).weaken fun cu hcu ↦ ?_
+  apply Holds.bind
+  refine (C.cnst_is _).weaken fun c2 hc2 ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hc2 hV).weaken fun cv hcv ↦ ?_
+  apply Holds.bind
+  refine (C.add_is hx hcu).weaken fun s hs ↦ ?_
+  refine (C.add_is hs hcv).weaken fun r hr ↦ ?_
+  rwa [frob_identity] at hr
+
+theorem inverseR_is {x : Nat} {e : E} (hx : C.Is x e) : Holds (inverseR C.ix x) fun k ↦ C.Is k e⁻¹ := by
+  unfold inverseR
+  refine (inverseWith_spec C.hg C.hix C.d (fun a ha k hk ↦ ?_) hx.2).weaken fun k hk ↦ ⟨by rw [Ctx.V, hk.1, show Base.Evm.V C.g C.d x = e from hx.1], hk.2⟩
+  have := C.frobR_is (x := a) ⟨rfl, ha⟩ k hk
+  exact ⟨this.1, this.2⟩
+
 end Ctx
 
 end Pi2.Contract
