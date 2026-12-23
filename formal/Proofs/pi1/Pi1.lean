@@ -21,6 +21,7 @@ public import Pi1.Rounds.Draws
 -- Flock's soundness (WP-π1s, fork D1)
 public import Pi1.Flock.Core.All
 public import Pi1.Flock.Keccak.Setup
+public import Pi1.Sound.Rate
 
 /-!
 # Pi1
