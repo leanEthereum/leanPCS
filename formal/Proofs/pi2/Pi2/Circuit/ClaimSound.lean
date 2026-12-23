@@ -96,6 +96,135 @@ theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) (hXV
       rfl
     · cases h
 
+/-! ## Message bits -/
+
+variable {c : Layout.Circuit} {F : Flow} {w : Nat → K} {tr : Trace}
+
+/-- A message bit's word, as its source says. -/
+def mval (c : Layout.Circuit) (F : Flow) (w : Nat → K) (tr : Trace) (cr : ClaimRec) : MBit → K
+  | .const b => ofBool b
+  | .stream k => F.val c w (tr.bitSelf.getD k 0)
+  | .free e q => F.val c w ((cr.free.getD e default).bits.getD q 0)
+
+theorem mbitOk_val (hok : F.ok c = true) (hw : Satisfied c w) {cr : ClaimRec} {m : Bit} {b : MBit}
+    (h : mbitOk c F tr cr m b = true) : bitVal c F w m = mval c F w tr cr b := by
+  cases b with
+  | const b =>
+    simp only [mbitOk, beq_iff_eq] at h
+    subst h
+    cases b <;> rfl
+  | stream k =>
+    simp only [mbitOk, Bool.and_eq_true] at h
+    obtain ⟨_, h⟩ := h
+    cases m with
+    | v u =>
+      show F.val c w u = _
+      rw [← linAll_val hok hw, linEq_eval h, LinForm.eval_atom]; rfl
+    | zero => cases h
+    | one => cases h
+  | free e q =>
+    simp only [mbitOk] at h
+    cases m with
+    | v u =>
+      show F.val c w u = _
+      rw [← linAll_val hok hw, linEq_eval h, LinForm.eval_atom]; rfl
+    | zero => cases h
+    | one => cases h
+
+/-- Byte `p < 24` of an element's bytes: byte `p mod 8` of its limb `2 − p / 8`, big-endian. -/
+theorem scalarBytes_bit (x : E) {q : Nat} (hq : q < 192) :
+    msgBit (scalarBytes x) q =
+      (if q / 64 = 0 then x.c2 else if q / 64 = 1 then x.c1 else x.c0).toBitVec.getLsbD (freeExp q) := by
+  unfold msgBit scalarBytes freeExp
+  have hl : ∀ y : UInt64, (wordBe y).length = 8 := fun y ↦ by simp [wordBe]
+  by_cases h0 : q / 64 = 0
+  · rw [ite_eq_left h0, List.getD_append _ _ _ _ (by simp [hl]; omega), List.getD_append _ _ _ _ (by simp [hl]; omega),
+      wordBe_getD _ (by omega), shift_byte_bit _ (by omega) (Nat.mod_lt _ (by decide))]
+    congr 2; omega
+  · by_cases h1 : q / 64 = 1
+    · rw [ite_eq_right h0, ite_eq_left h1, List.getD_append _ _ _ _ (by simp [hl]; omega),
+        List.getD_append_right _ _ _ _ (by simp [hl]; omega), hl, wordBe_getD _ (by omega),
+        shift_byte_bit _ (by omega) (Nat.mod_lt _ (by decide))]
+      congr 2; omega
+    · rw [ite_eq_right h0, ite_eq_right h1, List.getD_append_right _ _ _ _ (by simp [hl]; omega), List.length_append, hl, hl,
+        wordBe_getD _ (by omega), shift_byte_bit _ (by omega) (Nat.mod_lt _ (by decide))]
+      congr 2; omega
+
+theorem freeExp_lt (q : Nat) : freeExp q < 64 := by unfold freeExp; omega
+
+theorem mono_ofBool_bit {e : Nat} (he : e < 64) (β : Bool) (j : Nat) :
+    (mono e * ofBool β).toBitVec.getLsbD j = (decide (j = e) && β) := by
+  cases β <;> simp [mono_bit he]
+
+/-- A limb's packing of its 64 free bits, bit by bit. -/
+theorem freePack_bit (b : Nat → Bool) {q : Nat} (hq : q < 192) :
+    ((((List.range 192).filter fun q' ↦ 2 - q' / 64 = 2 - q / 64).map fun q' ↦
+      mono (freeExp q') * ofBool (b q')).sum).toBitVec.getLsbD (freeExp q) = b q := by
+  rw [toBitVec_sum, List.foldr_map]
+  have := foldr_xor_single (fun q' ↦ (mono (freeExp q') * ofBool (b q')).toBitVec.getLsbD (freeExp q)) q
+    ((List.range 192).filter fun q' ↦ 2 - q' / 64 = 2 - q / 64) (List.nodup_range.filter _) (fun q' hq' hne ↦ by
+      simp only [List.mem_filter, List.mem_range, decide_eq_true_eq] at hq'
+      rw [mono_ofBool_bit (freeExp_lt q')]
+      have : freeExp q ≠ freeExp q' := by unfold freeExp; omega
+      simp [this])
+  rw [this, mono_ofBool_bit (freeExp_lt q)]
+  simp [hq]
+
+/-- **A free element's bits are its element's**: on a satisfying witness whose zero ports carry zeros, the free bits
+of a checked free element spell the element its limbs hold. -/
+theorem free_bits (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Bool} {fe : FreeElem} {x : Nat}
+    (h : freeOk c F tr stop fe x = true) (hz : ZeroPorts c w) (hW : width c ≤ 64) {v : E}
+    (hv : ElemOk (F.val c w) (limbsOf tr x) v) :
+    ∀ q < 192, F.val c w (fe.bits.getD q 0) = ofBool (msgBit (scalarBytes v) q) := by
+  unfold freeOk at h
+  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq, List.all_eq_true, List.mem_range,
+    List.any_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_, hL3⟩, _⟩, _⟩, _⟩, hb192⟩, hs3⟩, hbits⟩, hsum⟩, J, hJ, hsrc, hpl⟩ := h
+  have hbit : ∀ q < 192, F.val c w (fe.bits.getD q 0) = ofBool (toBool (F.val c w (fe.bits.getD q 0))) :=
+    fun q hq ↦ val_ofBool_toBool hok hw (hbits q hq) hW
+  -- Each limb is the packing of its free bits.
+  have hlimb : ∀ li < 3, F.val c w ((limbsOf tr x).getD li 0) =
+      ((((List.range 192).filter fun q ↦ 2 - q / 64 = li).map fun q ↦
+        mono (freeExp q) * F.val c w (fe.bits.getD q 0))).sum := by
+    intro li hli
+    have h0 : F.val c w (fe.sum.getD li 0) = 0 := by
+      have := portLimbsOk_val hok hw hpl li (by simp [hs3]; exact hli)
+      rw [← arr_getD_toList, hz J hJ li hli (Or.inl hsrc)] at this
+      exact this.symm
+    have e := linEq_eval (hsum li hli) (F.val c w)
+    rw [linE_val hok hw, h0, LinForm.eval_add, LinForm.eval_atom, LinForm.eval_sum, List.map_map] at e
+    have e2 := congrArg (· + F.val c w ((limbsOf tr x).getD li 0)) e
+    simp only [zero_add, add_assoc, CharTwo.add_self_eq_zero, add_zero] at e2
+    rw [e2]
+    congr 1
+    apply List.map_congr_left
+    intro q _
+    simp
+  intro q hq
+  rw [hbit q hq]
+  congr 1
+  rw [scalarBytes_bit v hq, ← hv.2]
+  have hsum' : ∀ li < 3, F.val c w ((limbsOf tr x).getD li 0) =
+      ((((List.range 192).filter fun q' ↦ 2 - q' / 64 = li).map fun q' ↦
+        mono (freeExp q') * ofBool (toBool (F.val c w (fe.bits.getD q' 0))))).sum := by
+    intro li hli
+    rw [hlimb li hli]
+    congr 1
+    apply List.map_congr_left
+    intro q' hq'
+    simp only [List.mem_filter, List.mem_range] at hq'
+    rw [← hbit q' hq'.1]
+  have key : ∀ li < 3, 2 - q / 64 = li →
+      (F.val c w ((limbsOf tr x).getD li 0)).toBitVec.getLsbD (freeExp q) = toBool (F.val c w (fe.bits.getD q 0)) := by
+    intro li hli hqli
+    rw [hsum' li hli, ← hqli]
+    exact freePack_bit (fun q' ↦ toBool (F.val c w (fe.bits.getD q' 0))) hq
+  split
+  · rename_i h0; exact (key 2 (by decide) (by omega)).symm
+  · split
+    · rename_i _ h1; exact (key 1 (by decide) (by omega)).symm
+    · rename_i h0 h1; exact (key 0 (by decide) (by omega)).symm
+
 end Pi2.Circuit
 
 end
