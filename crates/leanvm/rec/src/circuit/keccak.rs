@@ -7,6 +7,7 @@ use leanvm_statement::field::K;
 
 use super::keccak8::D8;
 use super::keccak32::S32;
+use super::keccak64::S64;
 use super::layout::{Builder, PolyBuilder, Units, Value, forwards};
 use super::spec::{Formula, Poly};
 
@@ -184,10 +185,11 @@ impl Xors {
 }
 
 /// Keccak-f's template, by the rows' width: [`D8`] in rows of 8 (π2's circuits, the default), [`S32`] in rows of 32
-/// (`docs/night/s32gas.md`).
+/// (`docs/night/s32gas.md`), [`S64`] in rows of 64 (`docs/night/s64.md`).
 pub enum Template {
     D8(D8),
     S32(S32),
+    S64(S64),
 }
 
 impl Template {
@@ -195,6 +197,7 @@ impl Template {
         match self {
             Template::D8(t) => t.permute(b, constants, input, lanes),
             Template::S32(t) => t.permute(b, constants, input, lanes),
+            Template::S64(t) => t.permute(b, constants, input, lanes),
         }
     }
 }
@@ -231,6 +234,7 @@ impl Sponge {
         let permutation = match b.width() {
             8 => Template::D8(D8::new(b)),
             32 => Template::S32(S32::new(b)),
+            64 => Template::S64(S64::new(b)),
             w => panic!("no Keccak-f template in rows of {w}"),
         };
         Self {

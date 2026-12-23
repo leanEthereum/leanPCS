@@ -79,13 +79,19 @@ pub const LOG_WIDTH: u8 = 3;
 /// hashes `log_row`).
 pub const S32_LOG_WIDTH: u8 = 5;
 
-/// The rows `PI2_ROWS` names for the tests and `bench.sh`: `8` (D8t's, [`LOG_WIDTH`], when unset) or `32` (S32's,
-/// [`S32_LOG_WIDTH`]).
+/// S64's rows: 64 positions ([`super::keccak64::S64`]: one row two slices, 49,152 positions a permutation, as S32's;
+/// `docs/night/s64.md`). An option for the measurements of that note: it fits the same `2^23` as S32 for four more
+/// values at `t` with the sumcheck fold.
+pub const S64_LOG_WIDTH: u8 = 6;
+
+/// The rows `PI2_ROWS` names for the tests and `bench.sh`: `8` (D8t's, [`LOG_WIDTH`], when unset), `32` (S32's,
+/// [`S32_LOG_WIDTH`]) or `64` (S64's, [`S64_LOG_WIDTH`]).
 pub fn log_width_from_env() -> u8 {
     match std::env::var("PI2_ROWS").as_deref() {
         Err(_) | Ok("8") => LOG_WIDTH,
         Ok("32") => S32_LOG_WIDTH,
-        Ok(other) => panic!("PI2_ROWS={other}: 8 or 32"),
+        Ok("64") => S64_LOG_WIDTH,
+        Ok(other) => panic!("PI2_ROWS={other}: 8, 32 or 64"),
     }
 }
 

@@ -28,7 +28,9 @@ static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Compiled, Inputs, S32_LOG_WIDTH, log_width_from_env, pi2, pi2_within};
+use leanvm_rec::circuit::compile::{
+    Compiled, Inputs, S32_LOG_WIDTH, S64_LOG_WIDTH, log_width_from_env, pi2, pi2_within,
+};
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, public_scalars, verify_openings};
@@ -67,14 +69,16 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
     (v, c, iv)
 }
 
-/// The rows' name: D8t's (8, deployed) or S32's (32), `S32sc` with the sumcheck fold (`PI2_FOLD=sumcheck`,
-/// `docs/night/s32diet.md`).
+/// The rows' name: D8t's (8, deployed), S32's (32) or S64's (64, `docs/night/s64.md`), `S32sc` and `S64sc` with the
+/// sumcheck fold (`PI2_FOLD=sumcheck`, `docs/night/s32diet.md`).
 fn rows(log_row: usize) -> &'static str {
-    match (log_row == S32_LOG_WIDTH as usize, Fold::from_env()) {
-        (true, Fold::Values) => "S32",
-        (true, Fold::Sumcheck) => "S32sc",
-        (false, Fold::Values) => "D8t",
-        (false, Fold::Sumcheck) => "D8tsc",
+    match (log_row, Fold::from_env()) {
+        (l, Fold::Values) if l == S32_LOG_WIDTH as usize => "S32",
+        (l, Fold::Sumcheck) if l == S32_LOG_WIDTH as usize => "S32sc",
+        (l, Fold::Values) if l == S64_LOG_WIDTH as usize => "S64",
+        (l, Fold::Sumcheck) if l == S64_LOG_WIDTH as usize => "S64sc",
+        (_, Fold::Values) => "D8t",
+        (_, Fold::Sumcheck) => "D8tsc",
     }
 }
 
@@ -447,8 +451,16 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         hex(&primitives::hash::hash(&code)),
         code.len()
     );
-    assert!(code.len() <= 24_576, "the contract fits EIP-170");
     let rows = rows(circuit.log_row);
+    // S64's contract is over EIP-170 (`docs/night/s64.md`: measured, not deployable); every other fits.
+    if circuit.log_row == S64_LOG_WIDTH as usize {
+        println!(
+            "{name} × {rows}: the contract is over EIP-170 ({} B): it does not deploy",
+            code.len()
+        );
+    } else {
+        assert!(code.len() <= 24_576, "the contract fits EIP-170");
+    }
     // The EIP draft's table (`bench.sh` reads this line).
     println!(
         "BENCH leanvm rows={rows} frame={} calldata={} piop={} claims={} standard={} total={} code={}",
@@ -531,4 +543,13 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "74871ba0c2ad8346655c15a29de699f57dde894e037184ad6c1029403012c7da",
         "75f8ac9b4c7a8eeec65e9a4e212a8b8b5e70ee8f2a15a6cf218151ad64756f35",
     ], (39_930, 59_438, 64_520)),
+    // S64 with the sumcheck fold (`PI2_ROWS=64 PI2_FOLD=sumcheck`, `docs/night/s64.md`; its contract over EIP-170),
+    // pinned 2026-12-23.
+    ("keccak8_rec4", "S64sc", [
+        "ac2590d4fea15cfdae06708cbbb40dddb88cb7e7792e2004c2eb6360862e8a8a",
+        "e07b07c55df35b471ddaea123aca1e8dd73128b6cef75a701f1ed7660a43eef813ce98de1fc0cdeb",
+        "a05dd8637387da3c251642e55dc9337568601dde26b7d38c9aee6df97f5e121a1b46470097b942a1",
+        "e97a6dec09718feabaade38337ee0756281e4506b2bbd7ec2ef9123d0884d9bd",
+        "8c9c1de848c04ffe4d51cd30bd27ad8d7f7a59af24aacaf5879959d6b1799f75",
+    ], (62_959, 84_003, 84_003)),
 ];

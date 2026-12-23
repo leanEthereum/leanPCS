@@ -302,7 +302,8 @@ def leanpcs(lists):
         v8 = pi2v8_bound(), pi2v8_rounds()
         s32 = pi2v8_bound(23, 32), pi2v8_rounds(23, 32)
         s32sc = pi2sc_bound(23, 32), pi2sc_rounds(23, 32)
-        return pi1, (worst, pi2_bits), calc, v7, v8, (s32, s32sc)
+        s64sc = pi2sc_bound(23, 64), pi2sc_rounds(23, 64)
+        return pi1, (worst, pi2_bits), calc, v7, v8, (s32, s32sc, s64sc)
     finally:
         uni.CERTIFIED_L0.clear()
         uni.CERTIFIED_L0.update(saved[0])
@@ -364,13 +365,17 @@ def main():
               f" {bits(w8):.2f}); the recursion stays pi1-rec4's")
         for label, num, union in rs8:
             print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
-        ((ws, bs), (lws, lqs, rss)), ((wc, bc), (_, _, rsc)) = s32
+        ((ws, bs), (lws, lqs, rss)), ((wc, bc), (_, _, rsc)), ((w64, b64), (_, _, rs64)) = s32
         print(f"    pi2v8 in S32's rows of 32 (docs/night/s32gas.md: N = 2^23, W at 2^23, Q at 2^27, lists {lws} · {lqs}):"
               f" {bs:.2f} bits (weakest {bits(ws):.2f})")
         for label, num, union in rss:
             print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
         print(f"    S32 with the sumcheck fold (docs/night/s32diet.md): {bc:.2f} bits (weakest {bits(wc):.2f})")
         for label, num, union in rsc:
+            print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
+        print(f"    S64 with the sumcheck fold (docs/night/s64.md: rows of 64, N = 2^23): {b64:.2f} bits (weakest"
+              f" {bits(w64):.2f})")
+        for label, num, union in rs64:
             print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
 
     print("\n== the arithmetizations (SPEC-REC.md §3), pi1-rec3 at 128 signatures (MODELLED: the rest as D16v's)")

@@ -483,10 +483,17 @@ impl GasReport {
         }
         line(
             &mut s,
-            format!(
-                "   deployment: {} B of code, {} execution, {} tx (EIP-7976 floor, no base)",
-                self.deployment.0, self.deployment.1, self.deployment.2
-            ),
+            if self.deployment.1 == 0 {
+                format!(
+                    "   deployment: {} B of code, over EIP-170's 24,576 B: does not deploy",
+                    self.deployment.0
+                )
+            } else {
+                format!(
+                    "   deployment: {} B of code, {} execution, {} tx (EIP-7976 floor, no base)",
+                    self.deployment.0, self.deployment.1, self.deployment.2
+                )
+            },
         );
         let t = self.transaction();
         line(
@@ -544,8 +551,12 @@ pub fn measure(inst: &Instance, recorded: &Recorded) -> GasReport {
 }
 
 /// `contract` deployed by a transaction (no constructor arguments): its code bytes, the deployment's execution, and
-/// its transaction gas with EIP-7976's floor, without the base.
+/// its transaction gas with EIP-7976's floor, without the base; `(code bytes, 0, 0)` for a code over EIP-170's limit,
+/// which does not deploy (so that a too wide circuit's gas can still be measured: `docs/night/s64.md`).
 fn deployment(contract: &Contract) -> (usize, u64, u64) {
+    if contract.code.len() > 24_576 {
+        return (contract.code.len(), 0, 0);
+    }
     let init = evm_link::creation_code(&contract.code);
     let mut chain = Chain::default();
     let (address, outcome) = chain.deploy(&init);

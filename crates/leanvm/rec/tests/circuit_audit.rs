@@ -29,7 +29,7 @@
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2};
+use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, S32_LOG_WIDTH, S64_LOG_WIDTH, pi2};
 use leanvm_rec::circuit::spec::{Failure, Formula, Source};
 use leanvm_rec::eval::evaluate;
 use leanvm_statement::field::K;
@@ -893,5 +893,430 @@ fn audit_s32_400() {
     vectors::deep(|| {
         audit("keccak_rec4", 8, S32_LOG_WIDTH);
         audit_s32("keccak_rec4");
+    });
+}
+
+/// S64's formulas, transcribed again from `docs/night/s64.md` §1 (slice `s`'s lane `x + 5y` at cell `25s + x + 5y`;
+/// `50 + x` the previous row's column sums; `55 + s` slice `s`'s ι bit): `χ_s[x, y] = c_s(x, y) + c_s(x + 2, y) +
+/// c_s(x + 1, y) c_s(x + 2, y)` (`+ c_(55+s)` at `(0, 0)`); slice 0's θ adds `C[x+1]` from cell `51 + x`, slice 1's the
+/// column `x + 1` of slice 0; roles `50 + x` push slice 1's column `x`; a `chi` row's ten plane-rows `5k + x`, their ι
+/// at `50 + k`.
+fn s64_expected(region: &str, role: usize) -> Monomials {
+    let mut m = Monomials::new();
+    let mut add = |k: (u8, u8)| {
+        let e = m
+            .entry((k.0.min(k.1), if k.1 == LIN { LIN } else { k.0.max(k.1) }))
+            .or_insert(0);
+        *e ^= 1;
+    };
+    let c = |s: usize, x: usize, y: usize| (25 * s + (x % 5) + 5 * y) as u8;
+    let linear = region == "keccak64/theta";
+    // χ_s[x, y] (the cell alone in the linear θ row).
+    let chi = |add: &mut dyn FnMut((u8, u8)), s: usize, x: usize, y: usize| {
+        add((c(s, x, y), LIN));
+        if !linear {
+            add((c(s, x + 2, y), LIN));
+            add((c(s, x + 1, y), c(s, x + 2, y)));
+            if x % 5 == 0 && y == 0 {
+                add(((55 + s) as u8, LIN));
+            }
+        }
+    };
+    match (region, role) {
+        ("keccak64/theta" | "keccak64/slice", 0..50) => {
+            let (s, x, y) = (role / 25, role % 5, (role % 25) / 5);
+            chi(&mut add, s, x, y);
+            for yy in 0..5 {
+                chi(&mut add, s, x + 4, yy);
+            }
+            if s == 0 {
+                add((50 + ((x + 1) % 5) as u8, LIN));
+            } else {
+                for yy in 0..5 {
+                    chi(&mut add, 0, x + 1, yy);
+                }
+            }
+        }
+        ("keccak64/theta" | "keccak64/slice", 50..55) => {
+            for yy in 0..5 {
+                chi(&mut add, 1, role - 50, yy);
+            }
+        }
+        ("keccak64/chi", 0..50) => {
+            let (k, x) = (role / 5, role % 5);
+            let cc = |x: usize| (5 * k + x % 5) as u8;
+            add((cc(x), LIN));
+            add((cc(x + 2), LIN));
+            add((cc(x + 1), cc(x + 2)));
+            if x == 0 {
+                add(((50 + k) as u8, LIN));
+            }
+        }
+        _ => {}
+    }
+    m.retain(|_, c| *c != 0);
+    m
+}
+
+/// The S64-specific audit of π1's proof `name` in rows of 64 (`docs/night/s64.md`): `audit_s32`'s checks with two
+/// slices a row (slice `s` of row `r` of a round's cycle is slice `2r + s`).
+fn audit_s64(name: &str) {
+    use primitives::hash::{PI, RC, RHO};
+    let v = vectors::committed(name);
+    let variant = vectors::variant_of(&v.config);
+    let recorded = record_verifier_with(&v.shape, variant, &vectors::setup_roots(&v));
+    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
+    let c = compiled(&recorded, v.public, &stream, S64_LOG_WIDTH);
+    let circuit = &c.finished.circuit;
+    let honest = &c.finished.witness;
+    assert_eq!(circuit.check(honest, &c.public), Ok(()));
+    let a = Audit::new(circuit);
+    let (n, w) = (circuit.n(), a.w);
+    assert_eq!(w, 64, "S64");
+    assert!(circuit.kappa.is_empty(), "{name}: a setup constant");
+    let region = |r: &str| {
+        circuit
+            .regions
+            .iter()
+            .position(|x| x.name == r)
+            .unwrap_or_else(|| panic!("region {r}")) as u16
+    };
+    let (theta, slice, chi, one) = (
+        region("keccak64/theta"),
+        region("keccak64/slice"),
+        region("keccak64/chi"),
+        region("one"),
+    );
+
+    // The formulas, role by role, against the transcription; roles 55 … 63 (a `chi` row's 50 … 63) push zero.
+    for r in [theta, slice, chi] {
+        let reg = &circuit.regions[r as usize];
+        for (role, f) in reg.roles.iter().enumerate() {
+            let Formula::Expr(poly) = f else {
+                panic!("{}: role {role} is not an expression", reg.name)
+            };
+            if role >= if r == chi { 50 } else { 55 } {
+                assert!(
+                    poly.linear.is_empty() && poly.quadratic.is_empty() && poly.constant == K(0),
+                    "{} role {role} spare",
+                    reg.name
+                );
+            } else {
+                assert_eq!(
+                    monomials_of(poly),
+                    s64_expected(&reg.name, role),
+                    "{} role {role}'s formula",
+                    reg.name
+                );
+            }
+        }
+    }
+
+    // The rows: padding rows (self-loops) aside.
+    let rows_of = |r: u16| -> Vec<usize> {
+        (0..n / w)
+            .filter(|&row| {
+                a.row_regions[row] == r && !(0..w).all(|k| circuit.sigma[row * w + k] as usize == row * w + k)
+            })
+            .collect()
+    };
+    let (theta_rows, slice_rows, chi_rows) = (rows_of(theta), rows_of(slice), rows_of(chi));
+    let perms = theta_rows.len() / 32;
+    assert_eq!(theta_rows.len(), 32 * perms);
+    assert_eq!(
+        slice_rows.len(),
+        23 * 32 * perms,
+        "{name}: 23 · 32 slice rows a permutation"
+    );
+    assert_eq!(perms, c.permutations, "{name}: one θ cycle a permutation");
+    // The θ sums: role `50 + x` of a row pushes to cell `50 + x` of the same next row, a cycle of 32 rows a round.
+    let mut next = vec![usize::MAX; n / w];
+    for &row in theta_rows.iter().chain(&slice_rows) {
+        let to = circuit.sigma[row * w + 50] as usize;
+        assert_eq!(to % w, 50, "{name}: row {row}'s C[0] to a cell 50");
+        for x in 0..5 {
+            assert_eq!(
+                circuit.sigma[row * w + 50 + x] as usize,
+                (to / w) * w + 50 + x,
+                "{name}: row {row}'s C[{x}]"
+            );
+        }
+        assert_eq!(
+            a.row_regions[to / w],
+            a.row_regions[row],
+            "{name}: the sums stay in their region"
+        );
+        next[row] = to / w;
+    }
+    let mut cycle = vec![usize::MAX; n / w];
+    let mut index = vec![0usize; n / w];
+    let mut cycles: Vec<Vec<usize>> = Vec::new();
+    for &row in theta_rows.iter().chain(&slice_rows) {
+        if cycle[row] != usize::MAX {
+            continue;
+        }
+        let mut members = vec![row];
+        let mut r = next[row];
+        while r != row {
+            members.push(r);
+            r = next[r];
+            assert!(members.len() <= 32, "{name}: a θ chain longer than 32");
+        }
+        assert_eq!(members.len(), 32, "{name}: a θ cycle of 32 rows");
+        for (i, &m) in members.iter().enumerate() {
+            cycle[m] = cycles.len();
+            index[m] = i;
+        }
+        cycles.push(members);
+    }
+    // A slice's place in its cycle: slice `s` of the cycle's `i`-th row is slice `2i + s`.
+    let zrel = |row: usize, s: usize| 2 * index[row] + s;
+    // ρπ: lane `l` of slice `s` goes to lane `π(l)` of a slice of the next round's cycle, `ρ(l)` past lane 0's.
+    let mut succ = vec![usize::MAX; cycles.len()];
+    let mut offset = vec![usize::MAX; cycles.len()];
+    for &row in theta_rows.iter().chain(&slice_rows) {
+        let target = |l: usize| circuit.sigma[row * w + l] as usize;
+        if a.row_regions[target(0) / w] == chi {
+            for s in 0..2 {
+                for l in (0..25).filter(|&l| PI[l] < 5) {
+                    let t = target(25 * s + l);
+                    assert_eq!(a.row_regions[t / w], chi, "{name}: the last round's lane {l}");
+                    assert_eq!((t % w) % 5, PI[l], "{name}: the last round's ρπ, lane {l}");
+                }
+            }
+            continue;
+        }
+        for s in 0..2 {
+            let t0 = target(25 * s);
+            assert_eq!(a.row_regions[t0 / w], slice, "{name}: lane 0 to a slice row");
+            assert!(t0 % w == 0 || t0 % w == 25, "{name}: lane 0 to lane 0");
+            let (from, to) = (cycle[row], cycle[t0 / w]);
+            assert!(
+                succ[from] == usize::MAX || succ[from] == to,
+                "{name}: one cycle's next round is one cycle"
+            );
+            succ[from] = to;
+            let z0 = zrel(t0 / w, (t0 % w) / 25);
+            let off = (z0 + 64 - zrel(row, s)) % 64;
+            assert!(
+                offset[from] == usize::MAX || offset[from] == off,
+                "{name}: lane 0 keeps the slice"
+            );
+            offset[from] = off;
+            for l in 1..25 {
+                let t = target(25 * s + l);
+                assert_eq!(a.row_regions[t / w], slice, "{name}: row {row}'s lane {l}");
+                assert!(t % w < 50, "{name}: lane {l} to a lane cell");
+                assert_eq!((t % w) % 25, PI[l], "{name}: lane {l} to cell π(l)");
+                assert_eq!(cycle[t / w], to, "{name}: lane {l} to the next round");
+                assert_eq!(
+                    zrel(t / w, (t % w) / 25),
+                    (z0 + RHO[l] as usize) % 64,
+                    "{name}: lane {l} rotated by ρ(l)"
+                );
+            }
+        }
+    }
+    // ι: slice `s` of a slice row of round `j` pulls a one at cell `55 + s` exactly at `RC_j`'s bits.
+    let pulls_one = |row: usize, s: usize| -> bool {
+        let cell = row * w + 55 + s;
+        let o = a.origin[cell];
+        assert!(o != FREE && o != HOLE, "{name}: ι's cell is free");
+        if o as usize == cell {
+            assert_eq!(honest[cell], K(0));
+            false
+        } else {
+            assert_eq!(
+                a.row_regions[o as usize / w],
+                one,
+                "{name}: ι's cell pulls neither a one nor its own zero"
+            );
+            assert_eq!(honest[cell], K(1));
+            true
+        }
+    };
+    let (mut rounds, mut iota_ones) = (0, 0usize);
+    for (ci, members) in cycles.iter().enumerate() {
+        if a.row_regions[members[0]] != theta {
+            continue;
+        }
+        let mut chain = Vec::new();
+        let mut cur = succ[ci];
+        while cur != usize::MAX {
+            chain.push(cur);
+            cur = succ[cur];
+        }
+        assert_eq!(chain.len(), 23, "{name}: 23 slice cycles after θ's");
+        let first: Vec<(usize, usize)> = cycles[chain[0]]
+            .iter()
+            .flat_map(|&r| [(r, 0), (r, 1)])
+            .filter(|&(r, s)| pulls_one(r, s))
+            .collect();
+        assert_eq!(first.len(), 1, "{name}: round 0's ι, one one");
+        let mut zero_at = zrel(first[0].0, first[0].1);
+        for (j, &cj) in chain.iter().enumerate() {
+            for &row in &cycles[cj] {
+                for s in 0..2 {
+                    let z = (zrel(row, s) + 64 - zero_at) % 64;
+                    assert_eq!(
+                        pulls_one(row, s),
+                        RC[j] >> z & 1 == 1,
+                        "{name}: round {j}'s ι at slice {z}"
+                    );
+                    iota_ones += pulls_one(row, s) as usize;
+                }
+            }
+            if j + 1 < chain.len() {
+                zero_at = (zero_at + offset[cj]) % 64;
+            }
+            rounds += 1;
+        }
+    }
+    assert_eq!(rounds, 23 * perms);
+    let rc_ones: usize = RC[..23].iter().map(|r| r.count_ones() as usize).sum();
+    assert_eq!(iota_ones, rc_ones * perms);
+    let mut last_ones = 0;
+    for &row in &chi_rows {
+        for k in 0..10 {
+            let cell = row * w + 50 + k;
+            let o = a.origin[cell];
+            if o == FREE || o == HOLE || o as usize == cell {
+                continue;
+            }
+            assert_eq!(a.row_regions[o as usize / w], one, "{name}: a chi row's ι cell");
+            last_ones += 1;
+        }
+    }
+    assert_eq!(
+        last_ones,
+        RC[23].count_ones() as usize * perms,
+        "{name}: the last round's ι"
+    );
+    println!(
+        "{name}: S64: {perms} permutations, {} θ, {} slice, {} chi rows; θ sums in cycles of 32, ρπ by π and ρ, ι at RC's \
+         bits ({iota_ones} + {last_ones} ones): from the description alone",
+        theta_rows.len(),
+        slice_rows.len(),
+        chi_rows.len()
+    );
+
+    // A wrong push at every role of the `theta`, `slice` and `chi` rows, kept consistent downstream: rejected at the slot.
+    let masks = a.port_masks();
+    let in_cone = |p: usize| masks[p] != [0, 0];
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut tried = 0;
+    for (r, roles) in [(theta, 0..55), (slice, 0..55), (chi, 0..50)] {
+        let rows = match r {
+            x if x == theta => &theta_rows,
+            x if x == slice => &slice_rows,
+            _ => &chi_rows,
+        };
+        for role in roles {
+            let slots: Vec<usize> = rows
+                .iter()
+                .map(|&row| row * w + role)
+                .filter(|&p| in_cone(p) && a.kind[p] == 1)
+                .collect();
+            assert!(
+                !slots.is_empty(),
+                "{} role {role} in the cone",
+                circuit.regions[r as usize].name
+            );
+            for _ in 0..2 {
+                let p = slots[xorshift(&mut seed) as usize % slots.len()];
+                let wrong = a.evaluate(honest, &HashMap::from([(p, Force::Add(K(1)))]));
+                let public = a.public_of(&wrong, &c.public);
+                match circuit.check(&wrong, &public) {
+                    Err(Failure::Push { position, .. }) => {
+                        assert_eq!(position as usize, p, "the slot's own formula rejects it")
+                    }
+                    other => panic!(
+                        "{name}: a wrong push at {p} ({} role {role}): {other:?}",
+                        circuit.regions[r as usize].name
+                    ),
+                }
+                tried += 1;
+            }
+        }
+    }
+    // ι: a one feeding a slice row's ι made zero, a spare zero feeding it made one, a one made a non-bit (both slices).
+    for s in 0..2 {
+        let ones_feeding: Vec<usize> = slice_rows
+            .iter()
+            .map(|&row| a.origin[row * w + 55 + s] as usize)
+            .filter(|&o| a.row_regions[o / w] == one)
+            .collect();
+        let spares_feeding: Vec<usize> = slice_rows
+            .iter()
+            .map(|&row| row * w + 55 + s)
+            .filter(|&cell| a.origin[cell] as usize == cell)
+            .collect();
+        for (label, pool, delta) in [
+            ("a one feeding ι", &ones_feeding, K(1)),
+            ("a spare zero feeding ι", &spares_feeding, K(1)),
+            ("a one feeding ι, a non-bit", &ones_feeding, K(6)),
+        ] {
+            for _ in 0..3 {
+                let p = pool[xorshift(&mut seed) as usize % pool.len()];
+                assert_eq!(a.kind[p], 1);
+                let wrong = a.evaluate(honest, &HashMap::from([(p, Force::Add(delta))]));
+                let public = a.public_of(&wrong, &c.public);
+                match circuit.check(&wrong, &public) {
+                    Err(Failure::Push { position, .. }) => {
+                        assert_eq!(position as usize, p, "the slot's own formula rejects it")
+                    }
+                    other => panic!("{name}: {label} (slice {s}) at {p}: {other:?}"),
+                }
+                tried += 1;
+            }
+        }
+    }
+    println!(
+        "{name}: {tried} wrong pushes (every role of the θ, slice and chi rows; ι's ones and spare zeros): rejected at the slot"
+    );
+
+    // ρπ's wiring is load-bearing: two lanes of a slice row (either slice) swapped, re-evaluated: the circuit fails.
+    let mut swaps = 0;
+    while swaps < 8 {
+        let row = slice_rows[xorshift(&mut seed) as usize % slice_rows.len()];
+        let (l1, l2) = (xorshift(&mut seed) as usize % 50, xorshift(&mut seed) as usize % 50);
+        let (p1, p2) = (row * w + l1, row * w + l2);
+        let push = |p: usize| honest[circuit.sigma[p] as usize];
+        if l1 == l2 || push(p1) == push(p2) || !in_cone(p1) || !in_cone(p2) {
+            continue;
+        }
+        let mut bad = circuit.clone();
+        bad.sigma.swap(p1, p2);
+        let b = Audit::new(&bad);
+        let rewired = b.evaluate(honest, &HashMap::new());
+        let public = b.public_of(&rewired, &c.public);
+        assert!(
+            bad.check(&rewired, &c.public).is_err(),
+            "{name}: lanes {l1}, {l2} of row {row} swapped: accepted"
+        );
+        assert!(
+            public != c.public || bad.check(&rewired, &public).is_err(),
+            "{name}: the swap changes what the ports read"
+        );
+        swaps += 1;
+    }
+    println!("{name}: {swaps} ρπ wire swaps (values differing), re-evaluated: rejected");
+}
+
+#[test]
+#[ignore]
+fn audit_s64_8() {
+    vectors::deep(|| {
+        audit("keccak8_rec4", 8, S64_LOG_WIDTH);
+        audit_s64("keccak8_rec4");
+    });
+}
+
+#[test]
+#[ignore]
+fn audit_s64_128() {
+    vectors::deep(|| {
+        audit("keccak128_rec4", 24, S64_LOG_WIDTH);
+        audit_s64("keccak128_rec4");
     });
 }

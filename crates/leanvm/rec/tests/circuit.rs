@@ -19,7 +19,9 @@
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2, pi2_with, pi2_within};
+use leanvm_rec::circuit::compile::{
+    Compiled, Inputs, LOG_WIDTH, S32_LOG_WIDTH, S64_LOG_WIDTH, pi2, pi2_with, pi2_within,
+};
 use leanvm_rec::circuit::spec::{CallWord, Failure};
 use leanvm_rec::eval::{Value, evaluate};
 use leanvm_statement::evm::record::Node;
@@ -525,7 +527,18 @@ fn d8t_counts() {
 #[test]
 #[ignore = "compiles the real circuit in rows of 32"]
 fn s32_counts() {
-    vectors::deep(|| {
+    counts_in(S32_LOG_WIDTH, "S32");
+}
+
+/// S64's count (`docs/night/s64.md`, ignored): as [`s32_counts`] in rows of 64 (`keccak64`: one row two slices).
+#[test]
+#[ignore = "compiles the real circuit in rows of 64"]
+fn s64_counts() {
+    counts_in(S64_LOG_WIDTH, "S64");
+}
+
+fn counts_in(log_width: u8, label: &'static str) {
+    vectors::deep(move || {
         let names = std::env::var("S32_VECTORS").unwrap_or_else(|_| "keccak128_rec4,keccak_rec4".into());
         for name in names.split(',') {
             let (v, recorded, stream, _iv) = real(name);
@@ -535,9 +548,9 @@ fn s32_counts() {
                 stream: &stream,
             };
             let t = std::time::Instant::now();
-            let c = pi2(&recorded, &inputs, S32_LOG_WIDTH);
+            let c = pi2(&recorded, &inputs, log_width);
             assert_eq!(c.finished.circuit.hashed, [0, 1, 2], "{name}: π1's three claims hashed");
-            report(name, "S32", &c);
+            report(name, label, &c);
             println!("  compiled in {:.1?}", t.elapsed());
             c.finished
                 .circuit
