@@ -60,7 +60,7 @@ def pairCoordinate (g : Array Node) (id : Nat) : Option (Nat × Nat) :=
     | .add a b => [(a, b), (b, a)].findSome? fun (z, product) ↦ match node product with
       | .mul c y => [(c, y), (y, c)].findSome? fun (c, y) ↦ match node c with
         | .const l0 l1 l2 =>
-          if (⟨⟨l0⟩, ⟨l1⟩, ⟨l2⟩⟩ : E) == cantorBeta1 && y1Of y == some z then some (z, 0) else none
+          if (⟨⟨l0⟩, ⟨l1⟩, ⟨l2⟩⟩ : E) == Spec.Pi1.cantorBeta1 && y1Of y == some z then some (z, 0) else none
         | _ => none
       | _ => none
     | _ => none

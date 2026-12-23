@@ -10,7 +10,9 @@ public import Spec.Pi2.Cantor
 the permutation `π` (`Spec.keccak256With π`, as leanPCS's `Spec`); the deployed chain is `π = keccakPerm`.
 
 The channel holds the stream, the bytes read (`cursor`), those absorbed and the state: a challenge is the state's low
-192 bits after `state ← keccak256(state ‖ stream[absorbed .. cursor])`.
+192 bits after `state ← keccak256(state ‖ stream[absorbed .. cursor])`. Scalars, roots and challenges are decoded as
+π1's channel decodes them (`Pi1.scalarOfBytes`, `Pi1.rootHeadOfBytes`, `Pi1.challengeOf`); the channel is π2's own
+(π1's `KeccakChannel` is generic over the scalar for the recorder and collects its zero checks; π2's rejects at once).
 -/
 
 @[expose] public section
@@ -40,11 +42,6 @@ def beK (bytes : Bytes) : K := K.ofBits (beNat bytes)
 /-- Bytes `a .. b` of a byte string. -/
 def slice (bytes : Bytes) (a b : Nat) : Bytes := (bytes.drop a).take (b - a)
 
-/-- The challenge a state gives: its low 192 bits, limb 0 lowest (`challenge_of`). -/
-def challengeOf (state : Bytes) : E := ⟨beK (slice state 24 32), beK (slice state 16 24), beK (slice state 8 16)⟩
-
-/-- A 24-byte scalar as the stream carries it: `c2, c1, c0`, big-endian. -/
-def scalarOf (bytes : Bytes) : E := ⟨beK (slice bytes 16 24), beK (slice bytes 8 16), beK (slice bytes 0 8)⟩
 
 section Ops
 
@@ -59,7 +56,7 @@ def take (n : Nat) : ChanM m Bytes := do
   else failure
 
 /-- The next scalar, 24 bytes (`next_scalar`). -/
-def nextScalar : ChanM m E := do return scalarOf (← take 24)
+def nextScalar : ChanM m E := do return Pi1.scalarOfBytes (← take 24)
 
 /-- The next `count` scalars (`next_scalars`). -/
 def nextScalars (count : Nat) : ChanM m (List E) := (List.range count).mapM fun _ ↦ nextScalar
@@ -69,7 +66,7 @@ as the second; and the 40 bytes. -/
 def nextRoot : ChanM m ((E × E) × Bytes) := do
   let head ← take 16
   let tail ← take 24
-  return ((⟨beK (slice head 8 16), beK (slice head 0 8), 0⟩, scalarOf tail), head ++ tail)
+  return ((Pi1.rootHeadOfBytes head, Pi1.scalarOfBytes tail), head ++ tail)
 
 /-- The next integer of `n` bytes, big-endian (`next_integer`). -/
 def nextInteger (n : Nat) : ChanM m E := do return ofK (beK (← take n))
@@ -92,7 +89,7 @@ def sampleWith (π : KeccakState → m KeccakState) : ChanM m E := do
   let c ← get
   let state ← (keccak256With π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
   set { c with absorbed := c.cursor, state }
-  return challengeOf state
+  return Pi1.challengeOf state
 
 end Ops
 

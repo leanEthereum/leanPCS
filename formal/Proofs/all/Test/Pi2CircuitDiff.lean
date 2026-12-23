@@ -1,4 +1,5 @@
 import Spec.Pi2.Compile
+import Spec.Recursion
 
 /-!
 # `pi2-circuit-diff`: the Lean compiler against the Rust's
@@ -12,6 +13,9 @@ be equal.
 - `pi2-circuit-diff graph G C…`: π1's recording `G` (`<vector>.graph`) compiled at each circuit file's width.
 - `pi2-circuit-diff sponge C…`: the sponge circuits `sponge_<W>_<n>_<lanes>.circuit`.
 - `pi2-circuit-diff pad P`: `layout::pad_counts`'s vectors.
+- `pi2-circuit-diff deployed`: `Spec.Recursion.deploymentsAgree`, the compiler's circuits of π1's recorded graphs
+  (`Spec.Pi1.Data.graph`, `graph8`) = the generated instances' (`Spec.Pi2.Data`), their encoded claims too, and π1's
+  contract IVs = `Spec.Pi1.contractIv` (`Deployment.pi1IvAgrees`), both folds at 128 and 8 signatures.
 -/
 
 open Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi2.Layout LeanVM.Parameters
@@ -213,5 +217,10 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"pad_counts: {lines.size - bad.length} of {lines.size} cases equal"
     for l in bad.take 3 do IO.println s!"  {l}"
     ok := bad.isEmpty
-  | _ => IO.println "usage: pi2-circuit-diff graph G C… | sponge C… | pad P"; ok := false
+  | ["deployed"] =>
+    for (what, agrees) in Spec.Recursion.deploymentsAgree do
+      let start ← IO.monoMsNow
+      IO.println s!"{what}: {if agrees then "equal" else "DIFFERENT"} ({(← IO.monoMsNow) - start} ms)"
+      ok := agrees && ok
+  | _ => IO.println "usage: pi2-circuit-diff graph G C… | sponge C… | pad P | deployed"; ok := false
   return if ok then 0 else 1

@@ -3,7 +3,7 @@
 //! recordings of the committed real proofs (`keccak8_rec4`, 8 signatures; `keccak128_rec4`, the reference's 128), each
 //! with its own shape and setup commitment as `tests/pi2_real.rs` records them, as text (`<vector>.graph`: the nodes,
 //! checks, kernels, the claims' words, the roots' offsets, the stream's length, π1's contract IV and the claims the
-//! circuit may hash, `compile::hashed_claims`), and the circuits the Rust compiler makes of them (`compile::pi2`) in
+//! circuit may hash, `compile::HASHED_CLAIMS`), and the circuits the Rust compiler makes of them (`compile::pi2`) in
 //! D8t's rows of 8 and S32's of 32 (`<vector>_d8t.circuit`, `<vector>_s32.circuit`: `support::circuit_text`, `σ` by
 //! its Keccak-256 and the PIOP circuit's digest included). The Lean compiler must print the same circuits.
 //!
@@ -19,7 +19,7 @@ use support::{circuit_text, deep, hex, word_hex};
 #[allow(dead_code)]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, S32_LOG_WIDTH, hashed_claims, pi2};
+use leanvm_rec::circuit::compile::{HASHED_CLAIMS, Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2};
 use leanvm_statement::VerifierError;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
@@ -53,7 +53,7 @@ fn graph_text(recorded: &Recorded) -> String {
     writeln!(o, "iv {}", hex(&recorded.iv(&PROGRAM_IV))).unwrap();
     writeln!(o, "stream_len {}", recorded.stream_len).unwrap();
     writeln!(o, "roots_at {}{}", recorded.roots_at.len(), list(&recorded.roots_at)).unwrap();
-    let hashable = hashed_claims(recorded.variant.fs);
+    let hashable = &HASHED_CLAIMS[..];
     writeln!(o, "hashable {}{}", hashable.len(), list(hashable)).unwrap();
     writeln!(o, "nodes {}", g.nodes.len()).unwrap();
     for n in &g.nodes {

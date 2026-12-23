@@ -63,9 +63,13 @@ def solveS (target : K) : K :=
         go fuel (image ^^^ pi) (source ^^^ ps)
   K.ofLane (go 65 target.lane 0 &&& ~~~1)
 
+/-- **The Cantor basis**' first `count` vectors: `β_0 = 1`, `β_(k+1) = solveS β_k` (`beta`; π2's `beta_ext` takes
+36). -/
+def cantorBasis (count : Nat) : Array K :=
+  (List.range (count - 1)).foldl (fun b _ ↦ b.push (solveS (b.back?.getD 1))) #[K.ofLane 1]
+
 /-- **The Cantor basis** `β_0 … β_31` (`beta`). -/
-def beta : Array K :=
-  (List.range (basisSize - 1)).foldl (fun b _ ↦ b.push (solveS (b.back?.getD 1))) #[K.ofLane 1]
+def beta : Array K := cantorBasis basisSize
 
 /-- `ω_i` (`point`). -/
 def point (index : Nat) : K :=

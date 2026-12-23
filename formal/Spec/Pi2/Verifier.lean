@@ -114,14 +114,9 @@ def extension : (E × E) × E :=
 /-- A point padded with zeros to a stack's variables (`padded`). -/
 def padded (point : List E) (vars : Nat) : List E := point ++ List.replicate (vars - point.length) 0
 
-/-- `β_1` of the Cantor basis as `transcript::cantor_beta1` computes it: `g^((2^64 − 1)/3)`, or it plus one, the one
-with its low bit clear. -/
-def cantorBeta1 : E :=
-  let x := g ^ ((2 ^ 64 - 1) / 3)
-  ofK (if x.lane &&& 1 = 0 then x else x + 1)
-
-/-- A pair's coordinates at its challenge `z` (`transcript::pair_point`): `y_1 = z² + z`, `y_0 = z + β_1 y_1`. -/
-def pairPoint (z : E) : E × E := let y1 := z * z + z; (z + cantorBeta1 * y1, y1)
+/-- A pair's coordinates at its challenge `z` (`transcript::pair_point`): `y_1 = z² + z`, `y_0 = z + β_1 y_1`
+(`Pi1.cantorBeta1`). -/
+def pairPoint (z : E) : E × E := let y1 := z * z + z; (z + Pi1.cantorBeta1 * y1, y1)
 
 /-! ## The reduction -/
 

@@ -124,15 +124,10 @@ def symMul (a b : Nat) : RM Nat := do
     else if y = some 1 then pure a
     else symNew (.mul (min a b) (max a b))
 
-/-- `E::bits` of an integer element: `(c0 >> shift) mod 2^width`. -/
-def eBits (x : E) (shift width : Nat) : E :=
-  let mask : UInt64 := if width ≥ 64 then 0xFFFFFFFFFFFFFFFF else ((1 : UInt64) <<< width.toUInt64) - 1
-  ⟨⟨(x.c0.lane >>> shift.toUInt64) &&& mask⟩, 0, 0⟩
-
 /-- `Sym::bits`. -/
 def symBits (v shift width : Nat) : RM Nat := do
   match ← symValue v with
-  | some x => symConst (eBits x shift width)
+  | some x => symConst (Spec.Pi1.eBits x shift width)
   | none => symNew (.bits v shift (min width 255))
 
 /-- `x · x`, `times` times. -/
@@ -201,13 +196,6 @@ where
     | fuel + 1, seen, id :: stack =>
       if seen.getD id true then go fuel seen stack
       else go fuel (seen.set! id true) (operands (nodes.getD id default) ++ stack)
-
-/-- **The Cantor basis's `β_1`** (`transcript::cantor_beta1`): `g^((2^64 − 1)/3)` (`g = x`), or it plus one, whichever
-has its low bit clear. -/
-def cantorBeta1 : E :=
-  let g : E := ⟨K.ofBits 2, 0, 0⟩
-  let x := g ^ ((2 ^ 64 - 1) / 3)
-  if x.c0.lane &&& 1 = 0 then x else x + 1
 
 end Spec.Pi2.Compile
 

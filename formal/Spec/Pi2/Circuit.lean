@@ -174,7 +174,7 @@ structure Circuit where
   kappa : List (Nat × K)
   sigmaHash : Bytes
   kappaHash : Bytes
-  deriving Inhabited
+  deriving Inhabited, DecidableEq
 
 /-- The public scalars: the public input's four words, then the reads' (`public_scalars`). -/
 def Circuit.publicScalars (c : Circuit) : Nat := 4 + (c.reads.map Read.scalars).sum
