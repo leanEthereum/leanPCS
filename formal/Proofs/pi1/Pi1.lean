@@ -62,6 +62,8 @@ public import Pi1.Ids.MainOk
 public import Pi1.Ids.RowPos
 public import Pi1.Ids.Realize
 public import Pi1.Ids.RealizeB
+public import Pi1.Ids.RealizeC
+public import Pi1.Ids.BusModel
 
 /-!
 # Pi1

@@ -80,7 +80,7 @@ theorem rowTuples_eq (D : Dep) (hp : D.program.Valid) (s : St4) (c : Stk) (t : F
   have hτ : x < 2 ^ (instK D hp s).τ (Lv42.Protocol.LeanIsa.opIdx t) :=
     lt_of_lt_of_le hx ((sizesK D s).rows_le t)
   unfold Heap.rowTuples rowTuplesK
-  rw [dif_pos hτ]
+  simp only [hτ, ↓reduceDIte]
   refine List.map_congr_left fun f _ ↦ ?_
   unfold Heap.flushTuple
   congr 1
@@ -88,8 +88,8 @@ theorem rowTuples_eq (D : Dep) (hp : D.program.Valid) (s : St4) (c : Stk) (t : F
   congr 1
   funext i
   unfold M3Instance.row
-  rw [column_kvStack]
-  fin_cases t <;> simp [kvColumn, c1Row, c1Val, sizesK, sizesOf]
+  refine (column_kvStack (KeccakVmProofs.progOf D.program hp) (sizesK D s) D.shape c _ _).trans ?_
+  fin_cases t <;> simp [kvColumn, c1Row, c1Val, sizesK, sizesOf, Lv42.Protocol.LeanIsa.opIdx]
 
 /-- **A table's sides**: the heap's block of `C1` and the instance's flushes of the table are permutations. -/
 theorem tableSide_perm (D : Dep) (hp : D.program.Valid) (hs : D.shape ∈ Security.Pi1.shapes) (s : St4) (c : Stk)
