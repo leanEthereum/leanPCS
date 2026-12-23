@@ -1,105 +1,101 @@
 module
 
-public import Spec.Pi1.Verifier
-public import Spec.Frame.Oracle
-public import Spec.Membership.Domain
+public import Spec.Pi1.Prover.Setup
+public import Spec.Pi1.Prover.Flock
+public import Spec.Pi1.Prover.Values
+public import Spec.Pi1.Prover.Batch
+public import Spec.Schemes.LeanPcsProver
 
 /-!
-# π1-rec4: the setup and the honest prover
+# π1-rec4: the honest prover
 
-`crates/leanvm/univariate/src/prover/setup.rs` (`f_stack`), `prover/columns.rs` (`setup_polys`,
-`Column::from_values`), `prover/stack.rs` (`Stack::filled`), `crates/membership/quotient/src/{ntt,domain}.rs`
-(`coefficients_from`, `subset_sums_from`: the additive transform to novel coefficients, then to basis-`B` ones) and
-`prover/prove.rs`: the setup commitment `F`'s shape and words (the bytecode's sixteen tuple slots interleaved, the
-memory's addresses, in basis `B`), a proof (its stream, its three claims with their openings), when a witness fits a
-shape, and the honest prover. The games of `Security.Pi1` and `Security.Recursion` run them over permutations.
+`crates/leanvm/univariate/src/prover/prove.rs` (`prove_streaming_with` at `KECCAK_REC4`, `F` committed by the prover,
+no garbage), phase by phase:
+
+1. the placed trace of the execution (`traceOf`), `q_flock`'s words (`qflockOf`), `C1`'s and the setup's commitments
+   by leanPCS's prover (`LeanPcs.Prover.commit`);
+2. the seed of the contract's IV (`contractIvWith`) and the public input; the six row counts, `C1`'s root and
+   out-of-domain answer; one wide draw: `α`'s `c`, `β`, `γ`, Flock's first eq coordinate;
+3. Flock on the Keccak-f block (`flockProve`);
+4. `C2` (`c2Of`: the heap, the quotients), its root and out-of-domain answer; one wide draw: `t` and the ring map's
+   `f_0 … f_3`;
+5. the values at `t` (`valuesAt`); one wide draw: `ρ`, `λ`, `f_4`, `f_5`;
+6. the combined claims, as the verifier makes them on the stream so far (`combinedOn`), and the batching sumcheck
+   (`batchProve`);
+7. one opening a combined claim (`C1`, `C2`, the setup), by leanPCS's prover (`LeanPcs.Prover.prove`) at the batch's
+   point cut to the stack's variables.
+
+Every hash of the Fiat–Shamir chain goes through `fs`, every hash of a commitment or an opening through `pcs`. π1's
+prover draws no coins.
 -/
 
 @[expose] public section
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
 
-/-- **The setup commitment's shape** at a shape (`f_stack`): the stack of `setup_columns`, at leanPCS's rate. -/
-def setupShape (shape : Shape) : LeanPcs.Shape := ⟨(StackLayout.new (setupColumns shape)).vars, Frame.logInvRate⟩
+/-- `squares(first, count)` on `E`: `first, first², first⁴, …`, `count` terms. -/
+def squaresE (first : E) (count : Nat) : List E :=
+  (List.range count).map fun k ↦ (List.range k).foldl (fun x _ ↦ x * x) first
 
-/-! ## A column's coefficients (`Column::from_values`) -/
+/-- The point's first `n` coordinates as a vector (zero past its end). -/
+def pointVector (point : List E) (n : Nat) : Vector E n := Vector.ofFn fun i ↦ point.getD i.val 0
 
-/-- **Values to novel coefficients** (`Column::from_values`: `quotient::ntt::coefficients_from(values, novel, 0)`, the
-additive transform `domain::coefficients` at offset `0`, `Spec.Membership.coefficients`) of a column of `2^m` values at
-`ω_0 … ω_(2^m − 1)`. -/
-def novelCoefficients (m : Nat) (values : Array K) : Array K := Spec.Membership.coefficients m 0 values
-
-/-- **Novel to `B` coefficients** (`subset_sums_from`: `b_k = Σ_(j ⊆ k) a_j`), one variable `l` at a time. -/
-def subsetSums (m : Nat) (d : Array K) : Array K :=
-  (List.range m).foldl (fun a l ↦ Array.ofFn (n := a.size) fun k ↦
-    if k.val.testBit l then a.getD k.val 0 + a.getD (k.val - 2 ^ l) 0 else a.getD k.val 0) d
-
-/-- **A column's `B` coefficients** (`Column::from_values(values).b`) of `2^m` values. -/
-def bCoefficients (m : Nat) (values : Array K) : Array K := subsetSums m (novelCoefficients m values)
-
-/-! ## The setup's words (`setup.rs`, `columns.rs`) -/
-
-/-- `SEP_BYTECODE`'s `K` limb (`layout.rs`: `E::new(4, 0, 0)`, `g²`). -/
-def sepBytecode : K := K.ofLane 4
-
-/-- **Slot `s` of instruction `i`'s bytecode tuple** (`setup_polys`): `SEP_BYTECODE`, the pc `g^i`, a zero (the count
-is the prover's), then the stacked bytecode's slots `3 … 15` (`Program.tuples`: the instruction's entry at slots
-`3 … 10`, zeros after); zero past the program. -/
-def tupleSlot (program : KeccakVm.Program) (s i : Nat) : K :=
-  if s = 0 then sepBytecode
-  else if s = 1 then KeccakVm.gk i
-  else if s = 2 then 0
-  else (program.tuples.getD i #[]).getD s 0
-
-/-- **The setup's committed words** at a shape (`f_stack` of `setup_polys`, `Stack::filled`): the bytecode's sixteen
-tuple slots' `B` coefficients interleaved (word `slot + 16 k` the `k`-th coefficient of slot `slot`, over the shape's
-`2^logBytecode` instructions) at the `bytecodeTuple` block, the `B` coefficients of the memory's addresses `g^i`
-(`2^logMemory` of them) at the `address` block, zero elsewhere. -/
-def setupWords (program : KeccakVm.Program) (shape : Shape) : Vector K (2 ^ (setupShape shape).n) :=
-  let layout := StackLayout.new (setupColumns shape)
-  let n := 2 ^ shape.logBytecode
-  let slots : Array (Array K) := Array.ofFn (n := 16) fun s ↦
-    bCoefficients shape.logBytecode (Array.ofFn (n := n) fun i ↦ tupleSlot program s.val i.val)
-  let addresses := bCoefficients shape.logMemory (Array.ofFn (n := 2 ^ shape.logMemory) fun i ↦ KeccakVm.gk i.val)
-  let (_, tupleVars, tupleOffset) := (layout.limbs .bytecodeTuple).headD (0, 0, 0)
-  let (_, addressVars, addressOffset) := (layout.limbs .address).headD (0, 0, 0)
-  Vector.ofFn fun w ↦
-    let w := w.val
-    if tupleOffset ≤ w ∧ w < tupleOffset + 2 ^ tupleVars then
-      let j := w - tupleOffset
-      (slots.getD (j % 16) #[]).getD (j / 16) 0
-    else if addressOffset ≤ w ∧ w < addressOffset + 2 ^ addressVars then
-      addresses.getD (w - addressOffset) 0
-    else 0
-
-/-- **A π1 proof**: the stream, and each of its three claims' bytes with the claim's opening. -/
-structure Proof where
-  stream : Bytes
-  openings : List (Bytes × Bytes)
-  deriving Inhabited
-
-/-- The six opcodes in table order (`OP_XOR … OP_SHA3`). -/
-def opcodes : List KeccakVm.Opcode := [.xor, .mulNative, .setConstant, .deref, .jump, .sha3]
-
-/-- **The witness fits the shape and the program**: the program has `2^logBytecode` instructions, the memory
-`2^logMemory` words, and each table's executed rows round up to the shape's height (`Shape::heights`), so that the
-prover's tables are the ones the verifier of the shape reads. -/
-def Fits (shape : Shape) (program : KeccakVm.Program) (witness : KeccakVm.Witness) : Bool :=
-  program.logSize == shape.logBytecode && witness.logMemory == shape.logMemory &&
-    opcodes.length == shape.heights.length &&
-    (opcodes.zip shape.heights).all fun (op, h) ↦ log2Ceil (witness.count program op) == h
+/-- **One opening**: the claim of the committed words at the point cut to their variables, its bytes and leanPCS's
+proof, over `pcs`; `none` if the opening fails (a proof of work with no nonce). -/
+def openingWith {m : Type → Type} [Monad m] (pcs : KeccakState → m KeccakState) {shape : LeanPcs.Shape}
+    (committed : LeanPcs.Prover.Committed shape) (point : List E) : m (Option (Bytes × Bytes)) := do
+  let p := pointVector point shape.n
+  let some proof ← LeanPcs.Prover.prove pcs committed p | pure none
+  pure (some (LeanPcs.claimBytes shape committed.commitment (committed.claimAt p), proof))
 
 /-- **π1-rec4's honest prover**, its Fiat–Shamir over `fs`, its commitments and openings (the setup's included) over
 `pcs`, at a shape and the program's IV: the stream and the three claims with their openings, or `none`
-(`prover::prove` at `KECCAK_REC4`). STUB(WP-π1c): a placeholder that proves nothing; the transcription of
-`crates/leanvm/univariate/src/prover/` (the tables, the heap, Flock's prover, the quotients, leanPCS's commitments and
-openings by `Spec.Schemes.LeanPcsProver`) is WP-π1c's. -/
-def proveWith {m : Type → Type} [Monad m] (_fs _pcs : KeccakState → m KeccakState) (_shape : Shape)
-    (_programIv : Bytes) (_program : KeccakVm.Program) (_publicInput : Bytes) (_witness : KeccakVm.Witness) :
-    m (Option Proof) :=
-  pure none
+(`prover::prove` at `KECCAK_REC4`). -/
+def proveWith {m : Type → Type} [Monad m] (fs pcs : KeccakState → m KeccakState) (shape : Shape)
+    (programIv : Bytes) (program : KeccakVm.Program) (publicInput : Bytes) (witness : KeccakVm.Witness) :
+    m (Option Proof) := do
+  let some trace := traceOf shape program publicInput witness | pure none
+  let z := qflockOf trace
+  let some c1 ← LeanPcs.Prover.commit pcs (c1Shape trace.shape) (c1Words trace z) | pure none
+  let some f ← LeanPcs.Prover.commit pcs (setupShape shape) (setupWords program shape) | pure none
+  let iv ← contractIvWith fs shape programIv f.commitment
+  let seed ← seedWith fs name iv publicInput
+  let run : WriterM m (Option (Σ c2 : C2Data, LeanPcs.Prover.Committed (c2Shape shape c2) ×
+      List Commitment × List E)) := do
+    for rows in shape.tableRows do sendInteger rows 4
+    sendRoot (LeanPcs.digestBytes c1.commitment.root)
+    send c1.commitment.oodValue
+    let bus ← sampleWideW fs 4
+    let alphas := squaresE (bus.getD 0 0) 4
+    let (beta, gamma, eqFirst) := (bus.getD 1 0, bus.getD 2 0, bus.getD 3 0)
+    let some _ ← flockProve fs (keccakR1csLogSize + shape.heights.getD opSha3 0) eqFirst z | pure none
+    let some c2 := c2Of trace z alphas beta gamma | pure none
+    let some committed2 ← StateT.lift (LeanPcs.Prover.commit pcs (c2Shape shape c2) (Vector.ofFn fun i ↦
+        c2.words.getD i.val 0)) | pure none
+    sendRoot (LeanPcs.digestBytes committed2.commitment.root)
+    send committed2.commitment.oodValue
+    let pointDraw ← sampleWideW fs 5
+    sendAll (valuesAt trace c1.words.toArray f.words.toArray c2 alphas beta (pointDraw.getD 0 0))
+    let _ ← sampleWideW fs 4
+    let some (combined, layouts, ringMap, lambda) ←
+      StateT.lift (combinedOn fs shape seed publicInput (← get).stream.toList) | pure none
+    let stacks : Commitment → Array K
+      | .c1 => c1.words.toArray
+      | .c2 => c2.words
+      | .setup => f.words.toArray
+    let some (point, _) ← batchProve fs combined layouts ringMap lambda stacks | pure none
+    pure (some ⟨c2, committed2, combined.map (·.1), point⟩)
+  let (result, channel) ← run.run (KeccakChannel.writer seed)
+  let some ⟨_, committed2, order, point⟩ := result | pure none
+  let openings ← order.mapM fun commitment ↦ match commitment with
+    | .c1 => openingWith pcs c1 point
+    | .c2 => openingWith pcs committed2 point
+    | .setup => openingWith pcs f point
+  if openings.all Option.isSome then
+    pure (some ⟨channel.stream.toList, openings.filterMap id⟩)
+  else pure none
 
 end Spec.Pi1
 
