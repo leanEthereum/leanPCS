@@ -343,6 +343,167 @@ theorem narrow_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array Nat
       show 12 + (4 - 1 - j / 8) = 8 + 0 + (8 - 1 - j / 8) by omega]
   · simp [hj32]
 
+/-! ## Bit fields -/
+
+theorem foldr_xor_single (f : Nat → Bool) (e0 : Nat) :
+    ∀ l : List Nat, l.Nodup → (∀ e ∈ l, e ≠ e0 → f e = false) →
+      l.foldr (fun e acc ↦ f e ^^ acc) false = (decide (e0 ∈ l) && f e0) := by
+  intro l
+  induction l with
+  | nil => simp
+  | cons x rest ih =>
+    intro hnd hf
+    rw [List.foldr_cons, ih (List.nodup_cons.mp hnd).2 (fun e he ↦ hf e (List.mem_cons_of_mem _ he))]
+    by_cases hx : x = e0
+    · subst hx
+      have : x ∉ rest := (List.nodup_cons.mp hnd).1
+      simp [this]
+    · rw [hf x (List.mem_cons_self) hx]
+      simp [List.mem_cons, Ne.symm hx]
+
+theorem mask_bit (width : Nat) {j : Nat} (hj : j < 64) :
+    (if width ≥ 64 then (0 : UInt64) - 1 else ((1 : UInt64) <<< width.toUInt64) - 1).toBitVec.getLsbD j =
+      (decide (64 ≤ width) || decide (j < width)) := by
+  split
+  · rename_i h
+    rw [← BitVec.testBit_toNat, UInt64.toNat_toBitVec, show ((0 : UInt64) - 1).toNat = 2 ^ 64 - 1 from rfl,
+      Nat.testBit_two_pow_sub_one]
+    simp [h, hj]
+  · rename_i h
+    have hw' : (width.toUInt64).toNat = width := UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
+    have h1 : ((1 : UInt64) <<< width.toUInt64).toNat = 2 ^ width := by
+      rw [UInt64.toNat_shiftLeft, hw', Nat.mod_eq_of_lt (by omega : width < 64), UInt64.toNat_one, Nat.one_shiftLeft,
+        Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega))]
+    rw [← BitVec.testBit_toNat, UInt64.toNat_toBitVec, UInt64.toNat_sub_of_le _ _ (by
+      rw [UInt64.le_iff_toNat_le, h1, UInt64.toNat_one]; exact Nat.one_le_two_pow), h1, UInt64.toNat_one,
+      Nat.testBit_two_pow_sub_one]
+    simp [show ¬ 64 ≤ width by omega]
+
+theorem inputOf_c0_bit (b : Spec.Bytes) (len : Nat) (hb : b.length = len) {j : Nat} (hj : j < 64) :
+    (inputOf b len).c0.toBitVec.getLsbD j = (decide (j < 8 * len) && byteBit b (len - 1 - j / 8) (j % 8)) := by
+  unfold inputOf
+  split
+  · rename_i h24
+    subst h24
+    unfold scalarOfBytes eNew
+    simp only [K.toBitVec_ofLane]
+    rw [beWord_bit _ hj]
+    have hl : ((b.drop 16).take 8).length = 8 := by simp; omega
+    rw [hl]
+    simp only [show j < 8 * 8 by omega, show j < 8 * 24 by omega, decide_true, Bool.true_and]
+    unfold byteBit
+    rw [getD_take_drop' _ (by omega), show 16 + (8 - 1 - j / 8) = 24 - 1 - j / 8 by omega]
+  · split
+    · rename_i _ h16
+      subst h16
+      unfold rootHeadOfBytes eNew
+      simp only [K.toBitVec_ofLane]
+      rw [beWord_bit _ hj]
+      have hl : ((b.drop 8).take 8).length = 8 := by simp; omega
+      rw [hl]
+      simp only [show j < 8 * 8 by omega, show j < 8 * 16 by omega, decide_true, Bool.true_and]
+      unfold byteBit
+      rw [getD_take_drop' _ (by omega), show 8 + (8 - 1 - j / 8) = 16 - 1 - j / 8 by omega]
+    · unfold eK eNew
+      simp only [K.toBitVec_ofLane]
+      rw [beWord_bit _ hj, hb]
+
+theorem shiftRight_bit (x : UInt64) {s : Nat} (hs : s < 64) (j : Nat) :
+    (x >>> s.toUInt64).toBitVec.getLsbD j = x.toBitVec.getLsbD (s + j) := by
+  have h' : (s.toUInt64).toNat = s := UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
+  rw [← BitVec.testBit_toNat, ← BitVec.testBit_toNat, UInt64.toNat_toBitVec, UInt64.toNat_toBitVec,
+    UInt64.toNat_shiftRight, h', Nat.mod_eq_of_lt hs, Nat.testBit_shiftRight]
+
+/-- A term `x^k · b` (or `0`), bit `j`. -/
+theorem term_bit (P : Prop) [Decidable P] {k : Nat} (hk : P → k < 64) (β : Bool) (j : Nat) :
+    (if P then mono k * ofBool β else 0).toBitVec.getLsbD j = (decide P && decide (j = k) && β) := by
+  split
+  · rename_i hp
+    cases β
+    · simp
+    · simp [mono_bit (hk hp) j, hp]
+  · rename_i hp
+    simp [hp]
+
+/-- **A bit field's limb holds it**: the packed bits of the field, of a hashed read. -/
+theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F tr = true) {L : Array Nat}
+    {offset len shift width : Nat} (hL : L.size = 3) (h1 : zeroVal c F (L.getD 1 0) = true)
+    (h2 : zeroVal c F (L.getD 2 0) = true) (hlen : offset + len ≤ tr.hashed.size)
+    (hh : ∀ i < len, tr.hashed.getD (offset + i) false = true) (hs : shift < 64)
+    (hc : shift + width ≤ 64 ∨ 8 * len ≤ 64)
+    (hp : packEq c F (L.getD 0 0) (fieldBits tr offset len shift width) = true) :
+    ElemOk (F.val c w) L (eBits (inputOf (Spec.bytesAt (streamOf c F tr w) offset len) len) shift width) := by
+  have hS : offset + len ≤ (streamOf c F tr w).length := by rw [streamOf_length]; exact hlen
+  set_option linter.unusedVariables false in
+  have hβ : ∀ e < 8 * len, F.val c w (tr.bitSelf.getD (8 * (offset + len - 1 - e / 8) + e % 8) 0) =
+      ofBool (byteBit ((streamOf c F tr w).drop offset |>.take len) (len - 1 - e / 8) (e % 8)) := by
+    intro e he
+    have hi := hh (len - 1 - e / 8) (by omega)
+    rw [show offset + (len - 1 - e / 8) = offset + len - 1 - e / 8 by omega] at hi
+    rw [streamOf_bit hok hw hb (by omega) hi (Nat.mod_lt _ (by decide))]
+    unfold msgBit byteBit
+    rw [getD_take_drop' _ (by omega), show (8 * (offset + len - 1 - e / 8) + e % 8) / 8 = offset + (len - 1 - e / 8) by omega,
+      show (8 * (offset + len - 1 - e / 8) + e % 8) % 8 = e % 8 by omega]
+  rw [bytesAt_eq _ hS]
+  generalize hB : ((streamOf c F tr w).drop offset).take len = B at hβ
+  have hBl : B.length = len := by rw [← hB]; simp; omega
+  -- The limb as a sum over the read's exponents.
+  have hv0 : F.val c w (L.getD 0 0) = ((List.range (8 * len)).map fun e ↦
+      if shift ≤ e ∧ e < shift + width then
+        mono (e - shift) * F.val c w (tr.bitSelf.getD (8 * (offset + len - 1 - e / 8) + e % 8) 0)
+      else 0).sum := by
+    rw [packEq_val hok hw hp]
+    unfold fieldBits
+    rw [beBits_eq, List.filterMap_map]
+    apply sum_filterMap
+    intro e
+    simp only [Function.comp_apply]
+    split
+    · rename_i hcond
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+      simp [Option.elim, hcond]
+    · rename_i hcond
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+      simp [Option.elim, hcond]
+  have hv : F.val c w (L.getD 0 0) = ((List.range (8 * len)).map fun e ↦
+      if shift ≤ e ∧ e < shift + width then mono (e - shift) * ofBool (byteBit B (len - 1 - e / 8) (e % 8))
+      else 0).sum := by
+    rw [hv0]
+    congr 1
+    apply List.map_congr_left
+    intro e he
+    rw [List.mem_range] at he
+    split
+    · rw [hβ e he]
+    · rfl
+  refine ⟨hL, ?_⟩
+  unfold eBits eK eNew
+  rw [zeroVal_val hok hw h1, zeroVal_val hok hw h2]
+  congr 1
+  rw [hv]
+  apply K.eq_of_bits
+  intro j hj
+  have hk : ∀ e < 8 * len, shift ≤ e ∧ e < shift + width → e - shift < 64 := fun e he hc' ↦ by omega
+  rw [toBitVec_sum, List.foldr_map, K.toBitVec_ofLane, UInt64.toBitVec_and, BitVec.getLsbD_and, mask_bit _ hj,
+    shiftRight_bit _ hs]
+  rw [foldr_xor_single (fun e ↦ (if shift ≤ e ∧ e < shift + width then
+      mono (e - shift) * ofBool (byteBit B (len - 1 - e / 8) (e % 8)) else 0).toBitVec.getLsbD j) (shift + j) _
+      List.nodup_range (fun e he hne ↦ by
+        rw [List.mem_range] at he
+        rw [term_bit _ (hk e he)]
+        by_cases hP : shift ≤ e ∧ e < shift + width
+        · simp [hP, show ¬ j = e - shift by omega]
+        · simp [hP])]
+  rw [term_bit _ (fun _ ↦ by omega)]
+  simp only [List.mem_range, Nat.add_sub_cancel_left]
+  by_cases h64 : shift + j < 64
+  · rw [show (inputOf B len).c0.lane.toBitVec = (inputOf B len).c0.toBitVec from rfl, inputOf_c0_bit B len hBl h64]
+    by_cases hA : shift + j < 8 * len <;> by_cases hW : j < width <;> by_cases hW64 : 64 ≤ width <;>
+      first | (exfalso; omega) | simp [hA, hW, hW64]
+  · rw [BitVec.getLsbD_of_ge _ _ (by omega)]
+    by_cases hA : shift + j < 8 * len <;> by_cases hW : j < width <;>
+      first | (exfalso; omega) | simp [hA, hW]
+
 end Pi2.Circuit
 
 end
