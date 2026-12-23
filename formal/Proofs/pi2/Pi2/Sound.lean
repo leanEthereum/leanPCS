@@ -10,6 +10,7 @@ public import Pi2.Sound.Core
 public import Pi2.Sound.Bound
 public import Pi2.Sound.Claims
 public import Pi2.Sound.PcsSplit
+public import Pi2.Sound.Openings
 
 /-!
 # π2's soundness in the recursion
