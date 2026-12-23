@@ -11,15 +11,20 @@ public import Membership.Completeness.Games
 
 The provers' calls at the deployed shapes, from leanPCS's counts level by level (`PcsUse.Cost`): the index's `2^24`
 words, `W`'s `2^26` and `T`'s `2^28` at rate `1/2`, each opening's grinds (`2^25` nonces a grind, its whole search
-counted) the bulk of them. For a statement in scope the label is two blocks (`blocks_label_inScope`).
+counted) the bulk of them. For a statement in scope the label is two blocks (`blocks_label_inScope`). Each bound is
+about `2^32.4`, below `2^33`:
 
 * **`maskedProverWith_cost`**: `hybW1`'s prover over any oracles whose tree hash costs the blocks of its message and
-  whose permutation one (`HashCost`), and whose coins are free, makes at most `maskedBudget` calls; so `maskedA`
-  (an environment's, `maskedA_cost`), `maskedZ` (the transfer's oracles, `maskedZ_cost`) and `maskedRpm` (the model's,
-  `maskedRpm_cost`).
-* `maskedBudget ≤ 2^33` (`maskedBudget_le`): about `2^32.38`, of which the openings' `81` grinds `2^32.34`.
+  whose permutation one (`HashCost`), its coins free, makes at most `maskedBudget` calls (`maskedBudget_le`); so in an
+  environment (`maskedA_cost`, `maskedE_cost`), in the transfer's oracles (`maskedZ_cost`) and in the model
+  (`maskedNone_cost`, through `toModel`).
+* **`honestProof_cost`**: the deployed prover in the model, through completeness's staged prover (`proveAll_cost'`,
+  with `PcsUse.commit_cost'`, `PcsUse.prove_cost'`).
+* **`fakeProof_cost`**: the simulator's proof as an environment's (`toE`): its parts in an environment read in the game
+  and back (`toE_embedE_cost`, a reprogramming three calls), the Merkle-lazy commitments and openings
+  (`lazyCommitE_cost'`, `lazyProveE_cost'`); `fakeBudget_le`.
+* **`proofCost_holds`**, **`proofCostR_holds`**: `ProofCost maskedE (2^33)` and `ProofCostR (2^33)`.
 -/
-
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -615,6 +620,30 @@ theorem proofCost_holds : ProofCost maskedE (2 ^ 33) where
   honest _ _ h := maskedE_cost h
 
 end Membership.Zk.Compose.Multi
+
+/-- info: 'Membership.Zk.Compose.Multi.maskedProverWith_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Zk.Compose.Multi.maskedProverWith_cost
+
+/-- info: 'Membership.Zk.Compose.Multi.maskedNone_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Zk.Compose.Multi.maskedNone_cost
+
+/-- info: 'Membership.Zk.Compose.Multi.honestProof_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Zk.Compose.Multi.honestProof_cost
+
+/-- info: 'Membership.Zk.Compose.Multi.fakeProof_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Zk.Compose.Multi.fakeProof_cost
+
+/-- info: 'Membership.Zk.Compose.Multi.maskedBudget_le' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Zk.Compose.Multi.maskedBudget_le
+
+/-- info: 'Membership.Zk.Compose.Multi.fakeBudget_le' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Zk.Compose.Multi.fakeBudget_le
 
 /-- info: 'Membership.Zk.Compose.Multi.maskedE_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

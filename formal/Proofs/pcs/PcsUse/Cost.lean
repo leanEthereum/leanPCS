@@ -439,6 +439,38 @@ end Rpm
 
 end PcsUse
 
+/-- info: 'LeanPcs.Zk.Masked.Calls.whirLevels_cost'' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanPcs.Zk.Masked.Calls.whirLevels_cost'
+
+/-- info: 'LeanPcs.Zk.Masked.Calls.verifyWhir_cost'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanPcs.Zk.Masked.Calls.verifyWhir_cost'
+
+/-- info: 'LeanPcs.Zk.Masked.Calls.commitH_cost'' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanPcs.Zk.Masked.Calls.commitH_cost'
+
+/-- info: 'LeanPcs.Zk.Masked.Calls.proveH_cost'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanPcs.Zk.Masked.Calls.proveH_cost'
+
+/-- info: 'LeanPcs.Zk.Masked.Calls.proveStopH_cost'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanPcs.Zk.Masked.Calls.proveStopH_cost'
+
+/-- info: 'LeanPcs.Zk.Masked.Calls.verifyFoldsH_cost'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanPcs.Zk.Masked.Calls.verifyFoldsH_cost'
+
+/-- info: 'LeanPcs.Zk.Masked.Calls.zkCommitH_cost'' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanPcs.Zk.Masked.Calls.zkCommitH_cost'
+
+/-- info: 'PcsUse.commit_cost'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.commit_cost'
+
 /-- info: 'LeanPcs.Zk.Masked.Calls.zkProveStopH_cost''' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanPcs.Zk.Masked.Calls.zkProveStopH_cost''
