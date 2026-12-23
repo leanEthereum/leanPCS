@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Piop.Sumcheck
+public import Pi2.Piop.Quotient
 -- `StateT.failure` is not exposed: its unfolding gives `failure_bind`.
 import all Init.Control.State
 
@@ -57,59 +58,27 @@ theorem liftOpt_bind_pure {m : Type → Type} [Monad m] [LawfulMonad m] {α β :
 
 /-! ## The claim on `Q`, pure -/
 
-/-- **`quotient_claim` as a pure function** (`Spec.Pi2.quotientClaim`): `none` iff `w_m Y₁ Y₂ B C_d c_h = 0`. -/
-def quotientClaimPure (w : Array E) (alpha t sigmaT den cDen : E) (num1 : E → E → E → E → E) : Option Claim :=
-  let mm := w.size - 1
-  let z := at! w mm
-  let aT := alpha + t
-  let aS := alpha + sigmaT
-  let cH := aT * aS
-  let tz := t * z
-  let y1 := cH + tz
-  let y2 := cH + tz * z
-  let n1 := num1 z aT aS cH
-  let p1 := z * y1
-  let p2 := p1 * y2
-  let p3 := p2 * den
-  let p4 := p3 * cDen
-  let all := p4 * cH
-  if all = 0 then none else
-  let invAll := all⁻¹
-  let invP4 := invAll * cH
-  let invP3 := invP4 * cDen
-  let invP2 := invP3 * den
-  let invY2 := invP2 * p1
-  let invP1 := invP2 * y2
-  let invY1 := invP1 * z
-  let invZ := invP1 * y1
-  let wInvs := ((List.range mm).reverse.foldl (fun (acc : List E) l ↦ (1 + at! w l) * acc.headD 0 :: acc) [invZ])
-  let ((ey0, ey1), scale) := extension
-  let z0 := tz * invY1
-  let z1 := tz * z * invY2
-  let value := scale * t * cH * n1 * invP4
-  let u := (List.range mm).map fun l ↦ 1 + wInvs.getD l 0 + wInvs.getD (l + 1) 0
-  let (_, qv, _) := stackVars mm
-  some (padded (u ++ [z0, z1, ey0, ey1]) qv, value)
+/-- **`quotient_claim` as an optional value** (`Pi2.Piop.Quotient`): `none` iff `w_m Y₁ Y₂ B C_d c_h = 0`. -/
+def quotientOpt (w : Array E) (alpha t sigmaT den cDen : E) (num1 : E → E → E → E → E) : Option Claim :=
+  if quotientAll w alpha t sigmaT den cDen = 0 then none else some (quotientPure w alpha t sigmaT den cDen num1)
 
-theorem quotientClaim_eq {m : Type → Type} [Monad m] [LawfulMonad m] (w : Array E) (alpha t sigmaT den cDen : E)
-    (num1 : E → E → E → E → E) :
+theorem quotientClaim_liftOpt {m : Type → Type} [Monad m] [LawfulMonad m] (w : Array E)
+    (alpha t sigmaT den cDen : E) (num1 : E → E → E → E → E) :
     (quotientClaim w alpha t sigmaT den cDen num1 : ChanM m Claim) =
-      liftOpt (quotientClaimPure w alpha t sigmaT den cDen num1) := by
-  unfold quotientClaim quotientClaimPure requireNonzero
-  dsimp only
-  split
-  · rw [failure_bind]; rfl
-  · rw [pure_bind]; rfl
+      liftOpt (quotientOpt w alpha t sigmaT den cDen num1) := by
+  rw [quotientClaim_eq]
+  unfold quotientOpt
+  split <;> rfl
 
 /-- The claim on `Q` requires its denominators nonzero: `w_m`, `B`, `C_d`. -/
-theorem quotientClaimPure_ne_zero {w : Array E} {alpha t sigmaT den cDen : E} {num1 : E → E → E → E → E}
-    {c : Claim} (h : quotientClaimPure w alpha t sigmaT den cDen num1 = some c) :
+theorem quotientOpt_ne_zero {w : Array E} {alpha t sigmaT den cDen : E} {num1 : E → E → E → E → E}
+    {c : Claim} (h : quotientOpt w alpha t sigmaT den cDen num1 = some c) :
     at! w (w.size - 1) ≠ 0 ∧ den ≠ 0 ∧ cDen ≠ 0 := by
-  unfold quotientClaimPure at h
-  simp only at h
+  unfold quotientOpt at h
   split at h
   · cases h
   · rename_i hall
+    unfold quotientAll at hall
     refine ⟨fun h0 ↦ hall ?_, fun h0 ↦ hall ?_, fun h0 ↦ hall ?_⟩ <;> simp [h0]
 
 /-! ## The tail of `reduce_sumcheck` -/
@@ -171,7 +140,7 @@ instance (tl : Tail) (t last sigma : E) : Decidable (tl.check t last sigma) :=
 the setup at `t`'s digits value `σ`, `Q`'s claim with `num_1 = w_m c_h C_n B + Θ`, `W` at `(r_2, w_r, …)` value
 `g_2 e_2`. -/
 def sumcheckFinish (spec : VerifierSpec) (head : Head) (theta : E) (tl : Tail) (g1 g2 sigma : E) : Option Reduced :=
-  (quotientClaimPure tl.at_.w head.alpha head.t sigma tl.den tl.at_.cDen
+  (quotientOpt tl.at_.w head.alpha head.t sigma tl.den tl.at_.cDen
       fun z _ _ cH ↦ z * cH * tl.at_.cNum * tl.den + theta).map fun quotient ↦
     let (mm, r) := (spec.logN, spec.logRow)
     let (wv, _, sv) := stackVars mm
@@ -213,7 +182,7 @@ theorem reduceSumcheckWith_eq (spec : VerifierSpec) (head : Head) :
   split
   · rw [failure_bind]
     rfl
-  · rw [pure_bind, quotientClaim_eq, ← liftOpt_bind_pure]
+  · rw [pure_bind, quotientClaim_liftOpt, ← liftOpt_bind_pure]
 
 end Reduce
 
@@ -252,7 +221,7 @@ theorem sumcheckFinish_ne_zero {spec : VerifierSpec} {head : Head} {theta : E} {
     (hw : tl.at_.w = digits head.t spec.logN) : head.t ≠ 0 ∧ tl.den ≠ 0 ∧ tl.at_.cDen ≠ 0 := by
   unfold sumcheckFinish at h
   obtain ⟨q, hq, -⟩ := Option.map_eq_some_iff.mp h
-  obtain ⟨hz, hd, hc⟩ := quotientClaimPure_ne_zero hq
+  obtain ⟨hz, hd, hc⟩ := quotientOpt_ne_zero hq
   rw [hw] at hz
   exact ⟨t_ne_zero_of_digits hz, hd, hc⟩
 

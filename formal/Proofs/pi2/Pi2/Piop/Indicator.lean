@@ -247,6 +247,12 @@ structure PairShape (m r s fr k : Nat) : Prop where
   width : r ≤ m
   small : m ≤ extBasis
 
+/-- **Position `j` is the pair's**: `j = (firstRow + y) 2^r + k` for some `y < 2^s`. -/
+def InPair (r s fr k j : Nat) : Prop := ∃ y < 2 ^ s, j = (fr + y) * 2 ^ r + k
+
+instance (r s fr k j : Nat) : Decidable (InPair r s fr k j) :=
+  inferInstanceAs (Decidable (∃ y < 2 ^ s, j = (fr + y) * 2 ^ r + k))
+
 /-- The pair's first position. -/
 def pairBase (r fr k : Nat) : Nat := fr * 2 ^ r + k
 
@@ -436,8 +442,8 @@ theorem indPoly_eval_mul (t : E) :
 
 /-- **The indicator on `V_m`**: one on the pair's positions `(firstRow + y) 2^r + k`, `y < 2^s`, zero elsewhere. -/
 theorem indPoly_eval_omega {i : Nat} (hi : i < 2 ^ m) :
-    (indPoly m r s fr k).eval (omega i) = if ∃ y < 2 ^ s, i = (fr + y) * 2 ^ r + k then 1 else 0 := by
-  by_cases hm : ∃ y < 2 ^ s, i = (fr + y) * 2 ^ r + k
+    (indPoly m r s fr k).eval (omega i) = if InPair r s fr k i then 1 else 0 := by
+  by_cases hm : InPair r s fr k i
   · rw [ite_eq_left hm]
     obtain ⟨y, hy, rfl⟩ := hm
     exact indPoly_eval_mem h hp (Finset.mem_image.mpr ⟨y, Finset.mem_range.mpr hy, rfl⟩)

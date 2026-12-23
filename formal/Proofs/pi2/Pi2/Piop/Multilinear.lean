@@ -159,6 +159,181 @@ theorem witnessByValues_point (a : Array E) (rho : E) (w : Array E) (r mm : ℕ)
   rw [List.range_succ, List.map_append, List.map_singleton, List.take_append_of_le_length (by simp),
     List.take_of_length_le (by simp)]
 
+/-! ## The layers of `foldCells` and `eqCells` -/
+
+/-- A list whose entries each give two: entry `2K + b` is child `b` of entry `K`. -/
+theorem flatMap_two_getD {α : Type} (G : α × ℕ → List α) (hG : ∀ x, (G x).length = 2) (d : α) :
+    ∀ (L : List α) (n K b : ℕ), K < L.length → b < 2 →
+      ((L.zipIdx n).flatMap G).getD (2 * K + b) d = (G (L.getD K d, n + K)).getD b d
+  | [], _, _, _, hK, _ => absurd hK (by simp)
+  | x :: L, n, K, b, hK, hb => by
+    rw [List.zipIdx_cons, List.flatMap_cons]
+    rcases K with _ | K
+    · rw [List.getD_append _ _ _ _ (by rw [hG]; omega)]
+      simp
+    · rw [List.getD_append_right _ _ _ _ (by rw [hG]; omega), hG,
+        show 2 * (K + 1) + b - 2 = 2 * K + b by omega, flatMap_two_getD G hG d L (n + 1) K b (by simpa using hK) hb]
+      simp [Nat.add_assoc, Nat.add_comm 1 K]
+
+theorem flatMap_two_length {α : Type} (G : α × ℕ → List α) (hG : ∀ x, (G x).length = 2) :
+    ∀ (L : List α) (n : ℕ), ((L.zipIdx n).flatMap G).length = 2 * L.length
+  | [], _ => rfl
+  | x :: L, n => by
+    rw [List.zipIdx_cons, List.flatMap_cons, List.length_append, hG, flatMap_two_length G hG L (n + 1)]
+    simp; ring
+
+/-- `ω_(2K + 1) = ω_(2K) + 1`: the odd child's coordinate. -/
+theorem omega_two_mul_add_one (h : CantorOK) (K : ℕ) : omega (2 * K + 1) = omega (2 * K) + 1 := by
+  rw [Heap.add_eq_xor_of_dvd (r := 1) (by simp) (by norm_num), omega_xor h, omega_eq h 1,
+    Heap.omega_one _ (by decide)]
+
+theorem omega_shift (h : CantorOK) (g r : ℕ) :
+    omega (g >>> r) = omega (2 * (g >>> (r + 1))) + (if (g >>> r) % 2 = 0 then 0 else 1) := by
+  have hg : g >>> r = 2 * (g >>> (r + 1)) + (g >>> r) % 2 := by rw [Nat.shiftRight_succ]; omega
+  split
+  · rename_i h0; rw [add_zero]; congr 1; omega
+  · rename_i h1
+    rw [← omega_two_mul_add_one h]; congr 1; omega
+
+/-- **The row's cells from the fold values** (`foldCells`, layer by layer): with the layers below `L`, entry `g`
+of the last layer is the multilinear extension of entry `g >> r` of `L` at `y_l = w_l + ω_(g >> l)`. -/
+theorem foldCells_layers (h : CantorOK) (w : Array E) :
+    ∀ (r : ℕ) (L : List (Array E)),
+      ((List.range r).reverse.foldl (fun (layer : List (Array E)) l ↦
+          let half := 2 ^ l
+          layer.zipIdx.flatMap fun (parent, k) ↦
+            let z := at! w l + kE (point (2 * k))
+            let d := (List.range half).map fun j ↦ at! parent j + at! parent (j + half)
+            let even := (List.range half).map fun j ↦ at! parent j + z * d.getD j 0
+            let odd := (List.range half).map fun j ↦ even.getD j 0 + d.getD j 0
+            [even.toArray, odd.toArray]) L).length = L.length * 2 ^ r ∧
+      ∀ g < L.length * 2 ^ r,
+        at! (((List.range r).reverse.foldl (fun (layer : List (Array E)) l ↦
+          let half := 2 ^ l
+          layer.zipIdx.flatMap fun (parent, k) ↦
+            let z := at! w l + kE (point (2 * k))
+            let d := (List.range half).map fun j ↦ at! parent j + at! parent (j + half)
+            let even := (List.range half).map fun j ↦ at! parent j + z * d.getD j 0
+            let odd := (List.range half).map fun j ↦ even.getD j 0 + d.getD j 0
+            [even.toArray, odd.toArray]) L).getD g default) 0 =
+          mleAt r (at! (L.getD (g >>> r) default)) (fun l ↦ at! w l + omega (g >>> l)) := by
+  intro r
+  induction r with
+  | zero => intro L; simp [mleAt_zero]
+  | succ r ih =>
+    intro L
+    rw [List.range_succ, List.reverse_append, List.reverse_singleton, List.singleton_append, List.foldl_cons]
+    have hG : ∀ x : Array E × ℕ, ((fun (x : Array E × ℕ) ↦ match x with
+        | (parent, k) =>
+          let z := at! w r + kE (point (2 * k))
+          let d := (List.range (2 ^ r)).map fun j ↦ at! parent j + at! parent (j + 2 ^ r)
+          let even := (List.range (2 ^ r)).map fun j ↦ at! parent j + z * d.getD j 0
+          let odd := (List.range (2 ^ r)).map fun j ↦ even.getD j 0 + d.getD j 0
+          [even.toArray, odd.toArray]) x).length = 2 := fun _ ↦ rfl
+    obtain ⟨hlen, hval⟩ := ih (List.flatMap _ (L.zipIdx))
+    rw [flatMap_two_length _ hG] at hlen hval
+    refine ⟨by rw [hlen, pow_succ]; ring, fun g hg ↦ ?_⟩
+    have hK : g >>> (r + 1) < L.length := by
+      rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_lt_of_lt_mul (by rw [mul_comm]; exact hg)
+    have hgr : g >>> r = 2 * (g >>> (r + 1)) + (g >>> r) % 2 := by rw [Nat.shiftRight_succ]; omega
+    rw [hval g (by rw [pow_succ] at hg; linarith), hgr, flatMap_two_getD _ hG _ L 0 _ _ hK (Nat.mod_lt _ (by norm_num)),
+      mleAt_succ]
+    refine mleAt_congr r (fun j hj ↦ ?_) _
+    rw [zero_add, omega_shift h g r]
+    rcases Nat.mod_two_eq_zero_or_one (g >>> r) with hb | hb
+    · simp only [hb, ite_true, add_zero]
+      simp [at!, Array.getD_eq_getD_getElem?, hj, omega, Nat.add_comm j]
+      ring
+    · simp only [hb, show (1 : ℕ) ≠ 0 by decide, ite_false]
+      simp [at!, Array.getD_eq_getD_getElem?, hj, omega, Nat.add_comm j]
+      ring
+
+theorem at!_map_toArray (L : List (Array E)) {c : ℕ} (hc : c < L.length) :
+    at! ((L.map fun v ↦ at! v 0).toArray) c = at! (L.getD c default) 0 := by
+  simp [at!, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, hc]
+
+/-- **The row's cells from the fold values** (`foldCells`): cell `c < 2^r` is `mleAt r a (y(c))`,
+`y_l(c) = w_l + ω_(c >> l)`. -/
+theorem foldCells_eq (h : CantorOK) (w a : Array E) (r : ℕ) {c : ℕ} (hc : c < 2 ^ r) :
+    at! (foldCells w a r) c = mleAt r (at! a) (fun l ↦ at! w l + omega (c >>> l)) := by
+  obtain ⟨hlen, hval⟩ := foldCells_layers h w r [a]
+  have hc' : c < [a].length * 2 ^ r := by simpa using hc
+  have hsh : c >>> r = 0 := by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt hc
+  have hv := hval c hc'
+  rw [hsh] at hv
+  simp only [List.getD_cons_zero] at hv
+  simp only [List.length_singleton, one_mul] at hlen
+  unfold foldCells
+  dsimp only
+  rw [at!_map_toArray _ (by rw [hlen]; exact hc)]
+  exact hv
+
+/-- **`p̂` layer by layer** (`eqCells`): entry `g` of the last layer is entry `g >> n` of `L` times
+`Π_(l<n) (1 + w_l + ρ_l + ω_(g >> l))`. -/
+theorem eqCells_layers (h : CantorOK) (w : Array E) (rho : List E) :
+    ∀ (n : ℕ) (L : List E),
+      ((List.range n).reverse.foldl (fun (layer : List E) l ↦
+          layer.zipIdx.flatMap fun (parent, k) ↦
+            let f := 1 + at! w l + rho.getD l 0 + kE (point (2 * k))
+            let even := parent * f
+            [even, even + parent]) L).length = L.length * 2 ^ n ∧
+      ∀ g < L.length * 2 ^ n,
+        ((List.range n).reverse.foldl (fun (layer : List E) l ↦
+          layer.zipIdx.flatMap fun (parent, k) ↦
+            let f := 1 + at! w l + rho.getD l 0 + kE (point (2 * k))
+            let even := parent * f
+            [even, even + parent]) L).getD g 0 =
+          L.getD (g >>> n) 0 * ∏ l ∈ range n, (1 + at! w l + rho.getD l 0 + omega (g >>> l)) := by
+  intro n
+  induction n with
+  | zero => intro L; simp
+  | succ n ih =>
+    intro L
+    rw [List.range_succ, List.reverse_append, List.reverse_singleton, List.singleton_append, List.foldl_cons]
+    have hG : ∀ x : E × ℕ, ((fun (x : E × ℕ) ↦ match x with
+        | (parent, k) =>
+          let f := 1 + at! w n + rho.getD n 0 + kE (point (2 * k))
+          let even := parent * f
+          [even, even + parent]) x).length = 2 := fun _ ↦ rfl
+    obtain ⟨hlen, hval⟩ := ih (List.flatMap _ (L.zipIdx))
+    rw [flatMap_two_length _ hG] at hlen hval
+    refine ⟨by rw [hlen, pow_succ]; ring, fun g hg ↦ ?_⟩
+    have hK : g >>> (n + 1) < L.length := by
+      rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_lt_of_lt_mul (by rw [mul_comm]; exact hg)
+    have hgr : g >>> n = 2 * (g >>> (n + 1)) + (g >>> n) % 2 := by rw [Nat.shiftRight_succ]; omega
+    have key : (List.flatMap (fun (x : E × ℕ) ↦ match x with
+        | (parent, k) =>
+          let f := 1 + at! w n + rho.getD n 0 + kE (point (2 * k))
+          let even := parent * f
+          [even, even + parent]) L.zipIdx).getD (2 * (g >>> (n + 1)) + (g >>> n) % 2) 0 =
+        L.getD (g >>> (n + 1)) 0 *
+          (1 + at! w n + rho.getD n 0 + omega (2 * (g >>> (n + 1)) + (g >>> n) % 2)) := by
+      rw [flatMap_two_getD _ hG _ L 0 _ _ hK (Nat.mod_lt _ (by norm_num)), zero_add]
+      rcases Nat.mod_two_eq_zero_or_one (g >>> n) with hb | hb
+      · rw [hb]; simp [omega]
+      · rw [hb, omega_two_mul_add_one h]; simp [omega]; ring
+    rw [← hgr] at key
+    rw [hval g (by rw [pow_succ] at hg; linarith), key, prod_range_succ]
+    ring
+
+/-- **`p̂ = eqCells w ρ g`**: cell `c < 2^|ρ|` is `g · Π_(l<|ρ|) (1 + y_l(c) + ρ_l)`, `y_l(c) = w_l + ω_(c >> l)`:
+`g · eq(y(c), ρ)` (`sum_eqW_mul_eqW`). -/
+theorem eqCells_eq (h : CantorOK) (w : Array E) (rho : List E) (root : E) {c : ℕ} (hc : c < 2 ^ rho.length) :
+    at! (eqCells w rho root) c = root * ∏ l ∈ range rho.length, (1 + (at! w l + omega (c >>> l)) + rho.getD l 0) := by
+  obtain ⟨hlen, hval⟩ := eqCells_layers h w rho rho.length [root]
+  have hc' : c < [root].length * 2 ^ rho.length := by simpa using hc
+  have hsh : c >>> rho.length = 0 := by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt hc
+  have hv := hval c hc'
+  rw [hsh] at hv
+  simp only [List.length_singleton, one_mul] at hlen
+  unfold eqCells
+  rw [show ∀ (L : List E), at! L.toArray c = L.getD c 0 from fun L ↦ by
+    simp [at!, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]]
+  rw [hv]
+  simp only [List.getD_cons_zero]
+  congr 1
+  exact prod_congr rfl fun l _ ↦ by ring
+
 end Pi2.Piop
 
 end
