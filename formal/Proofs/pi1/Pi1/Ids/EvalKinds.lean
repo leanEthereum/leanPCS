@@ -160,7 +160,7 @@ theorem constraintRelationE_cterms (S : Shape) (parts : List (TablePart E)) (pw 
 `y(t)`. -/
 def Kind (w y fp : List E) (r : Relation E) : Prop :=
   (r.commitment = .c1 → ∀ tm ∈ r.terms, (∃ k, tm.point = w.take k) ∨ tm.point = y ∨ tm.point = fp) ∧
-    ∀ tm ∈ r.terms, ∀ j, tm.column = .qflockSlot j → tm.point = y
+    ∀ tm ∈ r.terms, ∀ j, tm.column = .qflockSlot j → tm.point = y ∧ r.commitment = .c1
 
 theorem kind_of_other {w y fp : List E} {r : Relation E} {c : Commitment} (hc : c ≠ .c1)
     (h : ∀ tm ∈ r.terms, tm.column.commitment = c) : Kind w y fp r := by
@@ -223,7 +223,8 @@ theorem relsAt_kinds (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals
         · exact Or.inr (Or.inl h)
       · obtain ⟨-, -, ⟨k, -, h⟩ | ⟨j', -, h⟩⟩ := constraintRelationE_cterms _ _ _ _ _ _ _ tm htm
         · exact absurd hj (h j)
-        · exact h
+        · exact ⟨h, (commitment_of (fun tm htm ↦ (constraintRelationE_cterms _ _ _ _ _ _ _ tm htm).2.1) tm
+            htm).symm.trans (constraintRelationE_cterms _ _ _ _ _ _ _ tm htm).2.1⟩
   · exact kind_of_other (c := .c2) (by decide) fun tm htm ↦ by
       simp only [heapValRel, List.mem_singleton] at htm; subst htm; rfl
   · exact kind_of_other (c := .c2) (by decide) fun tm htm ↦ by
