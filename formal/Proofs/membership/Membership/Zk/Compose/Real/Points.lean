@@ -13,6 +13,8 @@ Pieces of `UnifCoupling`:
 * `wPoint_eq`: at a witness claim's point (`26` coordinates, `1, 0` at coordinates `19, 20`, as `embedPoint` makes
   them), `W`'s layout's point of its data point (`LeanPcs.Zk.point ∘ wPointOf`) is the point the deployed prover
   opens `W` at (`toPoint 26`);
+* `verifyWith_claimsAt`: the verifier's claims are `claimsAt`'s (so `witnessPoint_eq`, `copyPoint_eq` give their
+  points' shapes);
 * `tPoint_eq`: at a copy claim's point (`A ‖ (the limb coordinates, 0) ‖ B`, `20 + 3 + 5` coordinates, as
   `copyPoint_eq` gives it), `T`'s layout's point of its data point (`tPt ∘ tPointOf`) is the deployed prover's
   (`toPoint 28`).
@@ -82,6 +84,38 @@ theorem tPoint_eq {A B : List E} (hA : A.length = 20) (hB : B.length = 5) :
   rw [ht]
   rfl
 
+/-- **The reduction's claims are `claimsAt`'s**, at a function for the permutation. -/
+theorem reduceWith_claimsAt {p : KeccakState → KeccakState} {index : Commitment} {st : Statement} {stream : List E}
+    {red : Reduced} (h : reduceWith (m := Id) p index st stream logRows = some red) :
+    ∃ α s t r x c sum nU nV : E, claimsAt logRows st.words α s t r x c sum nU nV = some red.claims := by
+  unfold reduceWith at h
+  rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
+    ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
+  any_goals (simp at h; done)
+  dsimp only at h
+  split at h
+  · exact absurd h (by simp)
+  · simp only [bind, pure] at h
+    obtain ⟨cl, hcl, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact ⟨_, _, _, _, _, _, _, _, _, hcl⟩
+
+/-- **The verifier's claims are `claimsAt`'s**, at a function for the permutation. -/
+theorem verifyWith_claimsAt {p : KeccakState → KeccakState} {index : Commitment} {st : Statement} {stream : List E}
+    {r : Commitments × Claims} (h : (Spec.Membership.verifyWith (m := Id) p index st stream logRows).run = some r) :
+    ∃ α s t rr x c sum nU nV : E, claimsAt logRows st.words α s t rr x c sum nU nV = some r.2 := by
+  unfold Spec.Membership.verifyWith at h
+  split at h
+  on_goal 1 => simp at h
+  simp only [Id.run_bind] at h
+  split at h
+  on_goal 2 => simp at h
+  split at h
+  on_goal 2 => simp at h
+  split at h
+  on_goal 2 => simp at h
+  obtain rfl := Option.some.inj h
+  exact reduceWith_claimsAt (by assumption)
+
 /-- info: 'Membership.Zk.Compose.wPoint_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms wPoint_eq
@@ -89,6 +123,10 @@ theorem tPoint_eq {A B : List E} (hA : A.length = 20) (hB : B.length = 5) :
 /-- info: 'Membership.Zk.Compose.tPoint_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms tPoint_eq
+
+/-- info: 'Membership.Zk.Compose.verifyWith_claimsAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms verifyWith_claimsAt
 
 end Membership.Zk.Compose
 
