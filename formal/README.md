@@ -157,8 +157,24 @@ uniform, the openings at the verifier's points and values). The chain, its error
 The well-formed statements in the relation have resolved claims of `98` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
 
-The steps after the first are stated after any first phase (`envWWith`, `GoodStart`), so the pre-proof statement uses
-them unchanged. The ideal worlds are the simulator's games (`idealWorld_toProbComp`, `idealPre_Pr`). Not yet:
-`ZeroKnowledgeMulti` (a hybrid over the proofs, each step this chain after a first phase that holds the earlier
-simulated proofs; it needs `RealClose`'s and `EndClose`'s errors linear in the calls at a freshness scale, or the
-prover's calls counted at `2^33` a proof) and `SimExtractable`.
+The steps after the first are stated after any first phase (`envWWith`, `GoodStart`: in scope, or a constant
+decision), so the pre-proof statement uses them unchanged. The ideal worlds are the simulator's games
+(`idealWorld_toProbComp`, `idealPre_Pr`). `Compose/Holds.lean` puts them together: `zeroKnowledge_both_of`
+(one proof and pre-proof, from `DeployedClose`, `MaskedCost` and `EndClose`; `Compose/Real/`: `realClosePre_of`).
+
+**Several proofs** (`Compose/Multi/`, `zeroKnowledgeMulti_of`): `ZeroKnowledgeMulti simulator` from `DeployedClose`,
+`EndClose` and the provers' calls (`ProofCost maskedE C` in an environment's calls, `ProofCostR Cd` in the model's,
+`maskedZ` within `Cz`), when the errors fit `zkMultiBound`:
+
+| Step | Statement | Status |
+|---|---|---|
+| every deployed proof to `hybW1`'s prover, in the model | `chainR` (`hybR`, `cutR`, `stepR`: `DeployedClose` at each cut, `hybW1`'s refusal charged) | proved from `DeployedClose` |
+| the refusals at the cuts | `abortBound_of_end` (the cut moved to the random-oracle model, `abort_le`: the one-proof chain at the constant decision `true`) | proved from `EndClose` |
+| the hash transfer, once | `multiTransfer_of` (`transferZ`) | proved |
+| the hybrid over the requests in the random-oracle model | `zeroKnowledgeMulti_of` (`Multi/Chain.lean`: `hyb`, `cut`, `cut_honest`, `cut_fake`; `stepClose_of_end`: one request is the one-proof chain after a first phase holding the earlier simulated proofs) | proved from `EndClose` |
+
+The errors fit `zkMultiBound k Q` when a proof's calls are at most `2^33` (`C`, `Cd`), and not at `k = 0`, where
+`zkMultiBound 0 Q = 0` while the ideal world's simulator is only indifferentiable (the transfer's `Q²/2^508`).
+`SimExtractable` is not proved: its simulated proofs program `H`, and the verifier of the challenge frame may read
+the programmed answers (the weak notion in the fully programmable model, which the previous formalization did not
+prove either).
