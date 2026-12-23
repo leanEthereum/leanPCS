@@ -178,6 +178,149 @@ theorem exists_round {f : (ℕ → F) → F} (hf : Deg2 f) (j : ℕ) (x : ℕ �
 
 end Generic
 
+/-! ## The deployed rounds (`reduce_sumcheck`'s loop) -/
+
+section Spec
+
+open LeanVM.Parameters LeanVM.Semantics Spec.Pi2
+
+/-- A round's state: its coefficients `(c_0, c_1, c_2)`, the running sum, the point. -/
+abbrev RoundState := (E × E × E) × E × Array E
+
+/-- **The state before round `0`**: round `0`'s three coefficients `first`, the running sum `Θ = c_1 + c_2`, the
+point all zero. -/
+def initState (vars : ℕ) (first : List E) : RoundState :=
+  ((first.getD 0 0, first.getD 1 0, first.getD 2 0), first.getD 1 0 + first.getD 2 0, Array.replicate vars 0)
+
+/-- **One round, pure**: round `round > 0`'s message `(c_0, c_2)` makes the coefficients `(c_0, s + c_2, c_2)` (round
+`0` keeps the first three); the challenge `x` binds variable `vars − 1 − round`; the running sum becomes `g(x)`. -/
+def roundStep (vars round : ℕ) (st : RoundState) (msg : E × E) (x : E) : RoundState :=
+  let c := if round > 0 then (msg.1, st.2.1 + msg.2, msg.2) else st.1
+  (c, qeval c x, st.2.2.set! (vars - 1 - round) x)
+
+variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+/-- **One round as the verifier runs it**: `c_0, c_2` read (round `> 0`), the challenge drawn, then `roundStep`. -/
+def sumcheckRound (vars round : ℕ) (st : RoundState) : ChanM m RoundState := do
+  let msg ← if round > 0 then (do let c0 ← nextScalar; let c2 ← nextScalar; pure (c0, c2)) else pure (0, 0)
+  let x ← sampleWith π
+  pure (roundStep vars round st msg x)
+
+/-- A `forIn` whose body always yields is a `foldlM`. -/
+theorem forIn_yield_eq {n : Type → Type} [Monad n] [LawfulMonad n] {α β : Type} (l : List α) (init : β)
+    (f : α → β → n (ForInStep β)) (g : α → β → n β) (h : ∀ a b, f a b = ForInStep.yield <$> g a b) :
+    forIn l init f = l.foldlM (fun b a ↦ g a b) init := by
+  have : f = fun a b ↦ (fun c ↦ ForInStep.yield ((fun _ _ c ↦ c) a b c)) <$> g a b := funext fun a ↦ funext (h a)
+  rw [this, List.forIn_yield_eq_foldlM]
+  simp
+
+/-- **`sumcheckRounds` round by round** (`reduce_sumcheck`'s loop): round `0`'s three coefficients, then the rounds
+folded with `sumcheckRound`; it returns `Θ`, the point and the last running sum. -/
+theorem sumcheckRounds_eq [LawfulMonad m] (vars : ℕ) :
+    sumcheckRounds π vars = (do
+      let first ← nextScalars 3
+      let st ← (List.range vars).foldlM (fun st round ↦ sumcheckRound π vars round st) (initState vars first)
+      pure (first.getD 1 0 + first.getD 2 0, st.2.2, st.2.1)) := by
+  unfold sumcheckRounds
+  refine congrArg (nextScalars 3 >>= ·) (funext fun first ↦ ?_)
+  simp only
+  rw [forIn_yield_eq _ _ _ (fun round st ↦ sumcheckRound π vars round st)]
+  · simp only [bind_pure_comp, initState]
+  · intro round st
+    unfold sumcheckRound roundStep
+    by_cases hr : round > 0
+    · simp only [hr, ite_true, bind_assoc, pure_bind, map_bind]
+      refine congrArg (nextScalar >>= ·) (funext fun c0 ↦ congrArg (nextScalar >>= ·) (funext fun c2 ↦ ?_))
+      refine congrArg (sampleWith π >>= ·) (funext fun x ↦ ?_)
+      simp [qeval]
+    · simp only [hr, ite_false, pure_bind, map_bind]
+      refine congrArg (sampleWith π >>= ·) (funext fun x ↦ ?_)
+      obtain ⟨⟨c0, c1, c2⟩, s, pt⟩ := st
+      simp [qeval]
+
+/-- The point as a function. -/
+def pointOf (pt : Array E) : ℕ → E := fun l ↦ pt.getD l 0
+
+theorem pointOf_set (pt : Array E) {i : ℕ} (hi : i < pt.size) (x : E) :
+    pointOf (pt.set! i x) = Function.update (pointOf pt) i x := by
+  funext l
+  simp only [pointOf, Array.getD_eq_getD_getElem?, Function.update, Array.set!_eq_setIfInBounds,
+    Array.getElem?_setIfInBounds]
+  by_cases hl : l = i
+  · subst hl; simp [hi]
+  · simp [hl, Ne.symm hl]
+
+/-- **The good state after `i` of `vars` rounds**: the running sum is `f` summed over the cube of the `vars − i`
+still free (low) variables, the bound ones at the point. -/
+abbrev Good (f : (ℕ → E) → E) (vars i : ℕ) (st : RoundState) : Prop := st.2.1 = psum f (vars - i) (pointOf st.2.2)
+
+theorem pointOf_replicate (vars : ℕ) : pointOf (Array.replicate vars (0 : E)) = fun _ ↦ 0 := by
+  funext l
+  simp only [pointOf, Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+  split <;> rfl
+
+/-- **Before round `0`**: the state is good iff `Θ` is `f`'s sum over the cube (the point zero). -/
+theorem good_init_iff (f : (ℕ → E) → E) (vars : ℕ) (first : List E) :
+    Good f vars 0 (initState vars first) ↔ first.getD 1 0 + first.getD 2 0 = psum f vars (fun _ ↦ 0) := by
+  simp only [Good, Nat.sub_zero, initState, pointOf_replicate]
+
+/-- **After the last round**: the state is good iff the last running sum is `f` at the point. -/
+theorem good_last_iff (f : (ℕ → E) → E) (vars : ℕ) (st : RoundState) :
+    Good f vars vars st ↔ st.2.1 = f (pointOf st.2.2) := by
+  rw [Good, Nat.sub_self, psum_zero]
+
+theorem roundStep_size (vars round : ℕ) (st : RoundState) (msg : E × E) (x : E) :
+    (roundStep vars round st msg x).2.2.size = st.2.2.size := by
+  simp [roundStep]
+
+/-- Round `0`'s coefficients sum to `Θ`, the running sum. -/
+theorem initState_coeffs (vars : ℕ) (first : List E) :
+    (initState vars first).1.2.1 + (initState vars first).1.2.2 = (initState vars first).2.1 := rfl
+
+/-- **Round `round`'s soundness, counting form**: from a bad state (round `0`'s coefficients summing to the running
+sum, as `initState` has them), at most two challenges give a good state, whatever the message. Over the `vars`
+rounds: `2 · vars / |E|`. -/
+theorem card_sumcheckRound_le {f : (ℕ → E) → E} (hf : Deg2 f) {vars round : ℕ} (hr : round < vars)
+    (st : RoundState) (hsize : st.2.2.size = vars) (h0 : round = 0 → st.1.2.1 + st.1.2.2 = st.2.1)
+    (msg : E × E) (hbad : ¬ Good f vars round st) :
+    (Finset.univ.filter fun x ↦ Good f vars (round + 1) (roundStep vars round st msg x)).card ≤ 2 := by
+  classical
+  set j := vars - 1 - round with hj
+  have hj1 : vars - round = j + 1 := by omega
+  have hj2 : vars - (round + 1) = j := by omega
+  set c : E × E × E := if round > 0 then (msg.1, st.2.1 + msg.2, msg.2) else st.1 with hc
+  have hcs : c.2.1 + c.2.2 = st.2.1 := by
+    by_cases hr0 : round > 0
+    · rw [hc, ite_eq_left hr0]
+      show st.2.1 + msg.2 + msg.2 = st.2.1
+      rw [add_assoc, CharTwo.add_self_eq_zero, add_zero]
+    · rw [hc, ite_eq_right hr0]
+      exact h0 (by omega)
+  have hb : st.2.1 ≠ psum f (j + 1) (pointOf st.2.2) := by rw [← hj1]; exact hbad
+  refine (Finset.card_le_card fun x hx ↦ ?_).trans (card_round_le hf j (pointOf st.2.2) c st.2.1 hcs hb)
+  rw [Finset.mem_filter] at hx ⊢
+  refine ⟨hx.1, ?_⟩
+  have h := hx.2
+  unfold Good roundStep at h
+  simp only at h
+  rw [hj2, pointOf_set _ (by omega)] at h
+  exact h
+
+/-- **Completeness**: from a good state the honest message keeps the state good at every challenge. -/
+theorem exists_sumcheckRound {f : (ℕ → E) → E} (hf : Deg2 f) {vars round : ℕ} (hr : round < vars) (hround : 0 < round)
+    (st : RoundState) (hsize : st.2.2.size = vars) (hgood : Good f vars round st) :
+    ∃ msg : E × E, ∀ x, Good f vars (round + 1) (roundStep vars round st msg x) := by
+  obtain ⟨c, hc, hca⟩ := exists_round hf (vars - 1 - round) (pointOf st.2.2)
+  refine ⟨(c.1, c.2.2), fun x ↦ ?_⟩
+  have hc1 : st.2.1 + c.2.2 = c.2.1 := by
+    rw [hgood, show vars - round = vars - 1 - round + 1 by omega, ← hc, add_assoc, CharTwo.add_self_eq_zero,
+      add_zero]
+  unfold Good roundStep
+  simp only [ite_eq_left hround]
+  rw [pointOf_set _ (by omega), show vars - (round + 1) = vars - 1 - round by omega, hc1, ← hca]
+
+end Spec
+
 end Pi2.Piop
 
 end
