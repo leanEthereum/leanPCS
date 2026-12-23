@@ -420,12 +420,15 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | exact trivial)))
     unless gs.isEmpty do throwError "rel: cannot close {ty}"
     return
-  let mut a := (ty.getArg! 4).consumeMData
-  while a.isAppOfArity ``Prod.fst 3 || a.isAppOfArity ``Prod.snd 3 || a.isAppOfArity ``MProd.fst 3 ||
-      a.isAppOfArity ``MProd.snd 3 do
-    let a' ← whnfR a
+  let mut a := (← whnfCore (ty.getArg! 4)).consumeMData
+  for _ in [0:8] do
+    let some f := a.getAppFn.constName? | break
+    let some info ← getProjectionFnInfo? f | break
+    if info.fromClass then break
+    let some u ← unfoldDefinition? a | break
+    let a' := (← whnfCore u).consumeMData
     if a' == a then break
-    a := a'.consumeMData
+    a := a'
   let fn := a.getAppFn.constName?.getD .anonymous
   let lem : Option Name := match fn with
     | ``HAppend.hAppend => if (ty.getArg! 0).isAppOf ``Array then some ``rel_arr_append else some ``rel_append
@@ -476,8 +479,14 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
       for g' in gs do relGoal g'
       return
     -- Data, or a hypothesis up to unfolding.
-    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | assumption | exact rfl | exact Rel.default)))
-    unless gs.isEmpty do throwError "rel: cannot relate {a}"
+    let done ← try
+        let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | assumption | exact rfl | exact Rel.default)))
+        pure gs.isEmpty
+      catch _ => pure false
+    if done then return
+    -- A structure related componentwise.
+    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine ⟨?_, ?_⟩)))
+    for g' in gs do relGoal g'
 
 open Lean Elab Tactic Meta in
 elab "rel" : tactic => do
