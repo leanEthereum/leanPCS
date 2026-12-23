@@ -145,9 +145,10 @@ theorem suP_tuple_eval (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (c : E) 
         Array.ofFn (n := 2 ^ (lb + 4)) fun i ↦ setupStk D (off + i.val) := by
       unfold c1Block; rw [show setupLayout D.shape = StackLayout.new (setupColumns D.shape) from rfl, hl]
     rw [← setupStk_eq, e1] at hb
-    have := congrArg (fun a : Array K ↦ a.getD y 0) hb
-    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hy, ↓reduceDIte, Option.getD_some] at this
-    exact this
+    have h2 := congrArg (fun a : Array K ↦ a.getD y 0) hb
+    have hy' : y < 2 ^ (D.shape.logBytecode + 4) := hy
+    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hy, hy', ↓reduceDIte, Option.getD_some] at h2
+    rw [h2, Array.getD_eq_getD_getElem?]
   rw [show 2 ^ (lb + 4) = 2 ^ 4 * 2 ^ lb by rw [pow_add, mul_comm], sum_range_split _ 4 (2 ^ lb)]
   rw [Finset.sum_congr rfl fun u hu ↦ Finset.sum_congr rfl fun s hs' ↦ by
     rw [show lb + 4 = 4 + lb by omega, cubeEq_split α dig hα lb (Finset.mem_range.mp hs'),
@@ -167,7 +168,8 @@ theorem suP_tuple_eval (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (c : E) 
   congr 1
   set v := Array.ofFn (n := 2 ^ lb) fun i ↦ tupleSlot D.program s.val i.val
   have hv : v.size = 2 ^ lb := Array.size_ofFn
-  rw [← basisValue_bCoefficients (by omega) v hv hx]
+  have hvx : tupleSlot D.program s.val x = v.getD x 0 := by simp [v, Array.getD_eq_getD_getElem?, hx]
+  rw [hvx, ← basisValue_bCoefficients (by omega) v hv hx]
   unfold basisValue
   rw [mleK_eq_sum _ _ (by simp [bCoefficients_size, hv]), ofK_sum']
   simp only [List.length_map, List.length_range]

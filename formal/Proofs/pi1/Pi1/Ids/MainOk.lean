@@ -32,8 +32,7 @@ noncomputable abbrev fpOf (ch : List E) : Vector K 16 → E :=
 theorem channelSep_mem : Lv42.Arithmetization.channelSep Lv42.Arithmetization.MemPush.toRaw = g := by
   unfold Lv42.Arithmetization.channelSep
   split_ifs with h1 h2
-  · exact absurd h1 (by simp [Lv42.Arithmetization.MemPush, Lv42.Arithmetization.StatePull,
-      Lv42.Arithmetization.StatePush])
+  · exact absurd h1 (by decide)
   · exact pow_one g
   · exact absurd (Or.inr rfl) h2
   · exact absurd (Or.inr rfl) h2
@@ -42,6 +41,7 @@ theorem ofK_sepMemK : ofK sepMemK = sepMem := by
   rw [sepMemK, channelSep_mem]
   rfl
 
+include hs in
 /-- **The memory's pull fingerprint at `ω_x`** is the fingerprint of cell `x`'s pulled tuple. -/
 theorem memPullP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logMemory) :
     (memPullP D.shape c1 (setupStk D) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)).eval (pointE x) =
@@ -50,6 +50,7 @@ theorem memPullP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logMemory) :
   have hlm : D.shape.logMemory ≤ 32 := by have := (smallShape_of hs).2.1; omega
   have hm : ∀ k < 4, (c1P D.shape c1 (.memory k)).eval (pointE x) = ofK (c1Val D.shape c1 (.memory k) D.shape.logMemory x) :=
     fun k hk ↦ c1P_eval c1 (hc k hk) hlm hx
+  unfold fpOf
   rw [fp_expand]
   unfold memPullP
   simp only [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, eval_listSum, List.map_map,
@@ -58,35 +59,40 @@ theorem memPullP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logMemory) :
     ofK_sepMemK]
   ring
 
+include hs in
 /-- **The memory's push fingerprint at `ω_x`**. -/
 theorem memPushP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logMemory) :
     (memPullP D.shape c1 (setupStk D) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) +
         C ((weightsOf (ch.getD 0 0)).getD 2 0) * (1 + c1P D.shape c1 (.memory 3))).eval (pointE x) =
       fpOf ch (memTupleK D.shape c1 1 x) := by
   have hlm : D.shape.logMemory ≤ 32 := by have := (smallShape_of hs).2.1; omega
-  rw [Polynomial.eval_add, memPullP_eval D hs c1 ch hx, fp_expand, fp_expand]
+  rw [Polynomial.eval_add, memPullP_eval D hs c1 ch hx]
+  unfold fpOf
+  rw [fp_expand, fp_expand]
   simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_add, Polynomial.eval_one,
     c1P_eval c1 ((c1Single_of hs).2.2.1 3 (by norm_num)) hlm hx]
   simp [Fin.sum_univ_succ, memTupleK]
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
-  linear_combination (-((weightsOf (ch.getD 0 0)).getD 2 0 * ofK (c1Val D.shape c1 (Column.memory 3)
-    D.shape.logMemory x))) * h2
+  ring_nf
+  simp [h2]
 
 theorem fp_bcTupleK (cnt : K) (x : ℕ) :
     fpOf ch (bcTupleK D cnt x) = ch.getD 1 0 + ∑ s : Fin 16, (weightsOf (ch.getD 0 0)).getD s.val 0 *
       ofK (tupleSlot D.program s.val x) + (weightsOf (ch.getD 0 0)).getD 2 0 * ofK cnt := by
+  unfold fpOf
   rw [fp_expand]
   unfold bcTupleK
-  simp only [Vector.getElem_ofFn, ofK_add, mul_add, Finset.sum_add_distrib]
+  simp only [Fin.getElem_fin, Vector.getElem_ofFn, ofK_add, mul_add, Finset.sum_add_distrib]
   rw [add_assoc]
   congr 2
   rw [Finset.sum_eq_single ⟨2, by norm_num⟩]
   · simp
   · intro b _ hb
     have : b.val ≠ 2 := fun h ↦ hb (Fin.ext h)
-    simp [this, ofK_zero']
+    simp [this]
   · simp
 
+include hs in
 /-- **The bytecode's pull fingerprint at `ω_x`**. -/
 theorem bcPullP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logBytecode) :
     (bcPullP D.shape c1 (setupStk D) (squaresE (ch.getD 0 0) 4) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)).eval
@@ -97,6 +103,7 @@ theorem bcPullP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logBytecode) :
   simp only [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, suP_tuple_eval D hs _ hx,
     c1P_eval c1 (c1Single_of hs).2.2.2 hlb hx]
 
+include hs in
 /-- **The bytecode's push fingerprint at `ω_x`**. -/
 theorem bcPushP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logBytecode) :
     (bcPullP D.shape c1 (setupStk D) (squaresE (ch.getD 0 0) 4) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) +
@@ -107,8 +114,8 @@ theorem bcPushP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logBytecode) :
   simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_add, Polynomial.eval_one,
     c1P_eval c1 (c1Single_of hs).2.2.2 hlb hx, ofK_one]
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
-  linear_combination (-((weightsOf (ch.getD 0 0)).getD 2 0 * ofK (c1Val D.shape c1 Column.bytecodeFinal
-    D.shape.logBytecode x))) * h2
+  ring_nf
+  simp [h2]
 
 theorem tables_opcode (t : ℕ) (ht : t < 6) : (tables.getD t default).opcode = t := by
   interval_cases t <;> rfl
@@ -116,6 +123,7 @@ theorem tables_opcode (t : ℕ) (ht : t < 6) : (tables.getD t default).opcode = 
 theorem fpProd_single (a : Vector K 16) : Heap.fpProd (fpOf ch) [a] = fpOf ch a := by
   simp [Heap.fpProd]
 
+include hs in
 /-- **A heap block's leaves from its identity.** -/
 theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b ∈ D.shape.heap.blocks) (i : ℕ)
     (h0 : blockP D.shape c1 c2 (setupStk D) (countBitsE D.shape.heights s.2) (squaresE (ch.getD 0 0) 4)
@@ -133,16 +141,18 @@ theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b
     have : 2 ^ 33 ≤ 2 ^ b.r := Nat.pow_le_pow_right (by norm_num) (by omega)
     omega
   obtain ⟨hkm, hkb, hkt⟩ := block_kind hg hb
-  intro k hk
+  intro k hk0
+  have hk : k < 2 ^ b.r := by rw [Heap.LeafBlock.size, size_blockOfK] at hk0; exact hk0
   have hpk : b.position + k < 2 ^ 32 := by omega
   have hR := restriction_eval D.shape c2 b hal hk hpk
   have hw : (digitP b.r).eval (pointE k) = 0 := eval_digitP_pointE_low hr32 hk
   unfold blockP at h0
+  have hw8 : (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList = weightsOf (ch.getD 0 0) := rfl
   rcases hL : b.leaves with _ | _ | t | _
   · -- memory
     have hr := hkm hL
     rw [hL] at h0
-    simp only at h0
+    simp only [hw8] at h0
     have hk' : k < 2 ^ D.shape.logMemory := hr ▸ hk
     have := pair_of_leaf _ _ _ _ _ (pointE k) h0 hw
     rw [hR, memPullP_eval D hs c1 ch hk', memPushP_eval D hs c1 ch hk'] at this
@@ -151,7 +161,7 @@ theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b
   · -- bytecode
     have hr := hkb hL
     rw [hL] at h0
-    simp only at h0
+    simp only [hw8] at h0
     have hk' : k < 2 ^ D.shape.logBytecode := hr ▸ hk
     have := pair_of_leaf _ _ _ _ _ (pointE k) h0 hw
     rw [hR, bcPullP_eval D hs c1 ch hk', bcPushP_eval D hs c1 ch hk'] at this
@@ -160,7 +170,7 @@ theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b
   · -- a table
     obtain ⟨ht, hr⟩ := hkt t hL
     rw [hL] at h0
-    simp only at h0
+    simp only [hw8] at h0
     rw [leaf_form] at h0
     set n := (countsNat s).getD t 0 with hn
     have hS6 : D.shape.heights.length = 6 := Pi1.Sound.Inst.heights_length hs
@@ -185,16 +195,17 @@ theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b
       · rw [c1P_absent D.shape c1 (not_lt.mp hi), Polynomial.eval_zero]
     have hw' : (derivative (digitP b.r)).eval (pointE k) = 1 := by rw [derivative_digitP, Polynomial.eval_one]
     simp only [blockOfK, hL, tableBlockK, ht, ↓reduceDIte]
-    rw [← hr] at hZ hcol
+    have hZr : (zActP ((countBitsE D.shape.heights s.2).getD t []) (D.shape.heights.getD t 0)).eval (pointE k) = 0 ↔
+        rowActive n b.r k = true := by rw [hr]; exact hZ
     by_cases ha : rowActive n b.r k = true
-    · have hZ0 := hZ.mpr ha
+    · have hZ0 := hZr.mpr ha
       have hA := active_of_leaf _ _ _ _ (pointE k) h0 hw hw' hZ0
       simp only [Polynomial.eval_add, Polynomial.eval_mul, hZ0, mul_zero, add_zero] at hA
       rw [hR, pullP_eval ⟨t, ht⟩ _ _ _ ch hcol, pushP_eval ⟨t, ht⟩ _ _ _ ch hcol] at hA
       simp only [← hn, ha, ↓reduceIte]
       exact CharTwo.add_eq_zero.mp hA
-    · have hZ1 : (zActP ((countBitsE D.shape.heights s.2).getD t []) b.r).eval (pointE k) ≠ 0 :=
-        fun h ↦ ha (hZ.mp h)
+    · have hZ1 : (zActP ((countBitsE D.shape.heights s.2).getD t []) (D.shape.heights.getD t 0)).eval (pointE k) ≠ 0 :=
+        fun h ↦ ha (hZr.mp h)
       have hR1 := padding_of_leaf _ _ _ _ (pointE k) h0 hw hZ1
       rw [hR] at hR1
       simp only [← hn, ha, Bool.false_eq_true, ↓reduceIte, Heap.fpProd, List.map_nil, List.prod_nil, mul_one]
@@ -230,7 +241,9 @@ theorem mainOK_of_polys (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (s : St
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hb
       exact block_holds D hs c1 c2 ch s hfit _ hb i (h _ (List.mem_append_right _ (List.mem_map.mpr
         ⟨(D.shape.heap.blocks[i], i), List.mk_mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hi), rfl⟩)))
-    · rw [fp_initK, fp_finK]
+    · show heapT D.shape c2 1 * fpOf ch initK = fpOf ch (finK D.shape)
+      unfold fpOf
+      rw [fp_initK, fp_finK]
       exact root_of_rootP D.shape c2 _ _ (h _ (by simp))
     · rw [expandCh_gamma]
       exact cvec_of_wP D hs c1 c2 s (ch.getD 2 0) fd hfit (h _ (by simp))

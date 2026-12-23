@@ -59,6 +59,9 @@ public import Pi1.Ids.MainTree
 public import Pi1.Ids.MainLeaf
 public import Pi1.Ids.MainHeap
 public import Pi1.Ids.MainOk
+public import Pi1.Ids.RowPos
+public import Pi1.Ids.Realize
+public import Pi1.Ids.RealizeB
 
 /-!
 # Pi1
