@@ -124,7 +124,7 @@ pub enum Memory {
     Low,
 }
 
-/// The setup: `σ` and `κ` on the prover's extension coset `D` ([`extension_offset`]; fixed by the circuit, so
+/// The setup: `σ` and `κ` on the prover's extension coset `D` (`extension_offset`; fixed by the circuit, so
 /// computed once here, not per proof), and the committed stack of `σ`'s `B` coefficients
 /// (`docs/night/rgas2.md`: `κ` is not committed; the verifier sums it, and D8t's circuits have none).
 pub struct Setup {
@@ -721,7 +721,7 @@ where
     );
 }
 
-/// `q`'s values on `D = β_{m+1} + V_{m+1}` ([`extension_offset`]), limb by limb, eight consecutive points at a time
+/// `q`'s values on `D = β_{m+1} + V_{m+1}` (`extension_offset`), limb by limb, eight consecutive points at a time
 /// (`quotient::ntt`'s lanes: one carry-less product for eight), then its novel coefficients (degree below `2N`): `q =
 /// (h D + w (α + σ) + (P_v + κ)(α + x)) / Z_V`, `D = (α + x)(α + σ)`, `P_v = w + Σ_p I_p (E_p + w)` over every pair (the
 /// internal ones in `K`, the ports' fingerprints in `E`).

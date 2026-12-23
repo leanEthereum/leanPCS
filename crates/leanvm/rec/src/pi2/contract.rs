@@ -255,7 +255,7 @@ fn given_hashes(spec: &Spec) -> usize {
 
 /// The PIOP contract of π2's leanPCS proof frame: it reverts unless its input is π2's resolved claim and a transcript
 /// of the stream's length, and returns the statement (40 bytes): the EIP draft's `pcs_statement` of the claim hashes
-/// the transcript starts with ([`given_hashes`]) and of the claims it encodes ([`calls`]: π1's the circuit does not
+/// the transcript starts with (`given_hashes`) and of the claims it encodes ([`calls`]: π1's the circuit does not
 /// hash, then π2's three), each packed from its fields' words and hashed (`evm_link::Item::Statement`).
 pub fn compile_verifier(inst: &Instance, recorded: &Recorded, measure: bool) -> Contract {
     let ending = Ending::Statement {

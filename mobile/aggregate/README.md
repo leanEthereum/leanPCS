@@ -9,8 +9,8 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
   and its opening's, each after its length (`u32`, little-endian). The statement is what the contract returns,
   computed by running it on the proof's input in EIP-8141's pure context.
   - membership (3 claims): `crates/membership/evm/examples/membership_statement.rs`;
-  - leanVM 2.a and 2.b (6 claims: π1's three, then π2's three): `crates/leanvm/rec/examples/recursion_statement.rs`,
-    on an 8-signature trace, `PI2_ROWS=32` for 2.b.
+  - leanVM 2.a (6 claims: π1's three, then π2's three) and 2.b (7: π2's four, `W` twice):
+    `crates/leanvm/rec/examples/recursion_statement.rs`, on an 8-signature trace, `PI2_ROWS=32` for 2.b.
 - **Aggregate** (this directory): leanVM's aggregation (branch `lean-pcs-zk-for-free` at `6a633f64`, vendored in
   [`crates/upstream`](../../crates/upstream/README.md)), called as leanVM's API `lean_vm` calls it, with the
   provers' allocator (`prover_alloc`). It checks each opening with leanVM's `lean_pcs_verifier::verify` and each
@@ -36,8 +36,8 @@ Options: `--threads N` (0, the default: leanVM's count), `--repeat N` (warm proo
 x86 (AMD Ryzen 7 PRO 8700GE, 8 threads, `taskset -c 0-7`; 2026-12-23; the median of 3 warm proofs, the process's peak
 resident memory), the same proofs in both modes and as leanVM `6a633f64`'s:
 
-| | Membership (3 openings) | 2.a (6) | 2.b (6) |
+| | Membership (3 openings) | 2.a (6) | 2.b (7) |
 |---|---|---|---|
-| default | 0.47 s, 2.19 GB | 0.89 s, 4.13 GB | 0.89 s, 4.13 GB |
-| `--low-memory` | 0.68 s, **0.88 GB** | 1.38 s, **1.53 GB** | 1.38 s, **1.53 GB** |
-| leanVM `6a633f64`'s `--low-memory` (jemalloc) | 0.47 s, 2.27 GB | 0.95 s, 2.92 GB | 0.95 s, 2.92 GB |
+| default | 0.47 s, 2.19 GB | 0.89 s, 4.13 GB | 0.94 s, 4.44 GB |
+| `--low-memory` | 0.68 s, **0.88 GB** | 1.38 s, **1.53 GB** | 1.49 s, **1.63 GB** |
+| leanVM `6a633f64`'s `--low-memory` (jemalloc) | 0.47 s, 2.27 GB | 0.95 s, 2.92 GB | |

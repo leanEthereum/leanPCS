@@ -50,7 +50,7 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// tag, `h40("leanPCS-claim", claim)`, a public word ([`Source::ClaimHash`]) that π2's transcript carries and its
 /// verifier hashes into the statement, so that the claims' own words (their roots, out-of-domain answers, values, the
 /// coordinates no other claim has) leave calldata (π2v10, `docs/night/eipfaithful.md`; SPEC-REC.md §2.4.6). The compiler
-/// hashes as many of them as fit [`FIT_LOG_N`], the last dropped first ([`pi2`]): it compiles with this list and,
+/// hashes as many of them as fit `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and,
 /// while the circuit does not fit, drops the list's last claim and compiles again (a dropped claim the contract
 /// encodes and hashes, before π2's own). π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables
 /// at 128 signatures, 28 at 400, `C2`'s at 26 and 28, `F`'s at 23: tagged, 751, 727 and 655 bytes, twenty permutations;
@@ -254,14 +254,14 @@ fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
 /// `π2`'s circuit for `recorded` in rows of `2^log_width` ([`LOG_WIDTH`], D8t's, deployed; or [`S32_LOG_WIDTH`]),
 /// with the witness of a real proof's inputs. The circuit (`σ`, `κ`, the regions and blocks, the ports and calls, the
 /// claims it hashes) depends on `recorded` and the width only. π1's claims hashed in it are as many of
-/// [`hashed_claims`] as fit `2^`[`FIT_LOG_N`] positions, the last dropped first (`Circuit::hashed`); the contract
+/// [`hashed_claims`] as fit `2^FIT_LOG_N` positions, the last dropped first (`Circuit::hashed`); the contract
 /// encodes the others. It panics if the circuit does not fit even with none hashed (π1's main line fits with none in
 /// D8t's rows, at 32 signatures).
 pub fn pi2(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> Compiled {
     compile(recorded, inputs, false, 1 << FIT_LOG_N, log_width).0
 }
 
-/// [`pi2`] within `max_positions` used positions (and `2^`[`FIT_LOG_N`]): π1's claims of [`hashed_claims`] dropped,
+/// [`pi2`] within `max_positions` used positions (and `2^FIT_LOG_N`): π1's claims of [`hashed_claims`] dropped,
 /// the last first, until the circuit's used positions (`Stats::positions_used`) are at most `max_positions`. [`pi2`]
 /// is `pi2_within(…, 2^FIT_LOG_N, …)`; a smaller bound is for tests of the drop on the real shapes, which fit with all
 /// their claims hashed.
@@ -321,7 +321,7 @@ pub struct Trace {
 }
 
 /// Compile `recorded` on a real proof's inputs, as many of π1's claims [`hashed_claims`] hashed in the circuit as fit
-/// `2^`[`FIT_LOG_N`] positions and `max_positions` used ones, the last dropped first; with `keep`, its [`Trace`].
+/// `2^FIT_LOG_N` positions and `max_positions` used ones, the last dropped first; with `keep`, its [`Trace`].
 /// Whether a circuit fits depends on `recorded` alone (the layout does not read the stream), so every proof of
 /// `recorded` gets the same circuit.
 fn compile(

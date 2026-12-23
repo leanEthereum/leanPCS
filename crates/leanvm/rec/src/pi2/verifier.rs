@@ -773,15 +773,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let sigma_t = channel.next_scalar()?;
     let rho = channel.sample();
 
-    let w = {
-        let _phase = enter("pi2: digits");
-        let mut w = vec![t];
-        for l in 0..m {
-            let x = w[l];
-            w.push(x.square() + x);
-        }
-        w
-    };
+    let w = digits(t, m);
 
     // The row's cells: fold the top variable first, each fold splitting by the next bit of `c`. Siblings `2k`, `2k + 1`
     // fold at `z` and `z + 1` (`ω_{2k+1} = ω_{2k} + β_0`, `β_0 = 1`): the odd one is the even one plus the difference
@@ -805,17 +797,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         layer.into_iter().map(|v| v[0]).collect::<Vec<S>>()
     };
     let v0 = cells[0];
-
-    // `Ẑ_s(t)` for every block size.
-    let zt = {
-        let _phase = enter("pi2: indicators (block vanishing polynomials)");
-        let mut zt = vec![t];
-        for s in 1..=spec.max_log_rows() {
-            let z = zt[s - 1];
-            zt.push(z + base::<S>(spec.c[s - 1]) * z.square());
-        }
-        zt
-    };
+    let zt = block_vanishing(spec, t);
 
     // Each group's indicators, summed: `Σ_p 1/d_p = N_g / D_g`, by `N ← N d + D`, `D ← D d`. `Z_V(t) = w_m`
     // multiplies every indicator: it is factored out.
@@ -838,21 +820,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
             .collect()
     };
     let gammas = leanvm_statement::scalar::powers(gamma, spec.max_gamma + 1);
-
-    // The public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`: `N ← N d + D F`, `D ← D d`.
-    let (c_num, c_den) = {
-        let _phase = enter("pi2: public side (ports)");
-        let mut terms = spec.port_terms.iter().map(|j| {
-            (
-                lin(&j.value, &|c| public[c], &gammas),
-                alpha + base::<S>(point(j.tag as usize)),
-            )
-        });
-        match terms.next() {
-            None => (S::zero(), one),
-            Some((f, d)) => terms.fold((f, d), |(n, d), (f, x)| (n * x + d * f, d * x)),
-        }
-    };
+    let (c_num, c_den) = public_side(spec, &public, alpha, &gammas);
 
     // The pushes `A / B = Σ_g (N_g / D_g)(E_g + v_0)` over every group, one fraction: a group of one pair adds `X / d`
     // (3 products), a larger one its `N_g X / D_g` (4). `P_v(t) = v_0 + w_m A / B`.
@@ -891,6 +859,101 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     // / c_h`, `b = a w_m` (`z_0 = t w_m / Y_1`, `z_1 = t w_m² / Y_2`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so `1 +
     // z_0 = c_h / Y_1`, `1 + z_1 = c_h / Y_2`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its value `scale t² c_h R
     // / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
+    let quotient = quotient_claim(channel, &w, alpha, t, sigma_t, den, c_den, |z, a_t, a_s, c_h| {
+        z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t)
+    })?;
+    let [wv, _, sv] = stack_vars(m);
+
+    let mut rhos = vec![rho];
+    for l in 1..r {
+        rhos.push(rhos[l - 1].square());
+    }
+    let mut fold = a;
+    for l in (0..r).rev() {
+        let half = 1 << l;
+        for j in 0..half {
+            fold[j] = fold[j] + rhos[l] * (fold[j] + fold[j + half]);
+        }
+        fold.truncate(half);
+    }
+    let witness_point = padded([&rhos[..], &w[r..m]].concat(), wv);
+    // The setup, `σ`: at `t`'s digits, `σ(t)`.
+    let setup_point = padded(w[..m].to_vec(), sv);
+    let pair_points = public
+        .iter()
+        .map(|&x| leanvm_statement::transcript::pair_point(x))
+        .collect();
+    Ok(Reduced {
+        pair_points,
+        public,
+        roots: [witness_root, quotient_root],
+        oods: [witness_ood, quotient_ood],
+        witness: (witness_point, fold[0]),
+        quotient,
+        setup: (setup_point, sigma_t),
+        witness2: None,
+    })
+}
+
+/// A point padded with zeros to a stack's variables.
+fn padded<S: Scalar>(mut point: Vec<S>, vars: usize) -> Vec<S> {
+    point.resize(vars, S::zero());
+    point
+}
+
+/// `t`'s digits `w_0 = t`, `w_{l+1} = w_l^2 + w_l`, up to `w_m`.
+fn digits<S: Scalar>(t: S, m: usize) -> Vec<S> {
+    let _phase = enter("pi2: digits");
+    let mut w = vec![t];
+    for l in 0..m {
+        let x = w[l];
+        w.push(x.square() + x);
+    }
+    w
+}
+
+/// `Ẑ_s(t)` for every block size.
+fn block_vanishing<S: Limbs>(spec: &Spec, t: S) -> Vec<S> {
+    let _phase = enter("pi2: indicators (block vanishing polynomials)");
+    let mut zt = vec![t];
+    for s in 1..=spec.max_log_rows() {
+        let z = zt[s - 1];
+        zt.push(z + base::<S>(spec.c[s - 1]) * z.square());
+    }
+    zt
+}
+
+/// The public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`: `N ← N d + D F`, `D ← D d`.
+fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (S, S) {
+    let _phase = enter("pi2: public side (ports)");
+    let mut terms = spec.port_terms.iter().map(|j| {
+        (
+            lin(&j.value, &|c| public[c], gammas),
+            alpha + base::<S>(point(j.tag as usize)),
+        )
+    });
+    match terms.next() {
+        None => (S::zero(), S::one()),
+        Some((f, d)) => terms.fold((f, d), |(n, d), (f, x)| (n * x + d * f, d * x)),
+    }
+}
+
+/// The identity at `t` as the claim on `Q` (its point and value; `docs/night/rlcvp.md` §2): `num_1` given `w_m`,
+/// `α + t`, `α + σ(t)` and `c_h`, then one inversion, of `w_m`, `Y_1`, `Y_2`, `B`, `C_d` and `c_h` (nonzero: `1 + z_0`,
+/// `1 + z_1` are not zero, so the claim binds `H(t)`), and the digits' inverses down from it.
+#[allow(clippy::too_many_arguments)]
+fn quotient_claim<S: Limbs, C: Channel<S>>(
+    channel: &mut C,
+    w: &[S],
+    alpha: S,
+    t: S,
+    sigma_t: S,
+    den: S,
+    c_den: S,
+    num1: impl FnOnce(S, S, S, S) -> S,
+) -> Result<(Vec<S>, S), VerifierError> {
+    let m = w.len() - 1;
+    let one = S::one();
     let z = w[m];
     let a_t = alpha + t;
     let a_s = alpha + sigma_t;
@@ -898,9 +961,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let tz = t * z;
     let y1 = c_h + tz;
     let y2 = c_h + tz * z;
-    let num1 = z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t);
-    // One inversion: of `w_m`, `Y_1`, `Y_2`, `B`, `C_d` and `c_h` (nonzero: `1 + z_0`, `1 + z_1` are not zero, so the
-    // claim binds `H(t)`).
+    let num1 = num1(z, a_t, a_s, c_h);
     let p1 = z * y1;
     let p2 = p1 * y2;
     let p3 = p2 * den;
@@ -929,46 +990,10 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let z0 = tz * inv_y1;
     let z1 = tz * z * inv_y2;
     let quotient_value = scale * t * c_h * num1 * inv_p4;
-
     // `1/(1 + w_l) = 1/w_l + 1/w_{l+1}`.
     let u: Vec<S> = (0..m).map(|l| one + w_invs[l] + w_invs[l + 1]).collect();
-    let [wv, qv, sv] = stack_vars(m);
-    let padded = |point: Vec<S>, vars: usize| -> Vec<S> {
-        let mut point = point;
-        point.resize(vars, S::zero());
-        point
-    };
-    let quotient_point = padded([&u[..], &[z0, z1, y0, y1c]].concat(), qv);
-
-    let mut rhos = vec![rho];
-    for l in 1..r {
-        rhos.push(rhos[l - 1].square());
-    }
-    let mut fold = a;
-    for l in (0..r).rev() {
-        let half = 1 << l;
-        for j in 0..half {
-            fold[j] = fold[j] + rhos[l] * (fold[j] + fold[j + half]);
-        }
-        fold.truncate(half);
-    }
-    let witness_point = padded([&rhos[..], &w[r..m]].concat(), wv);
-    // The setup, `σ`: at `t`'s digits, `σ(t)`.
-    let setup_point = padded(w[..m].to_vec(), sv);
-    let pair_points = public
-        .iter()
-        .map(|&x| leanvm_statement::transcript::pair_point(x))
-        .collect();
-    Ok(Reduced {
-        pair_points,
-        public,
-        roots: [witness_root, quotient_root],
-        oods: [witness_ood, quotient_ood],
-        witness: (witness_point, fold[0]),
-        quotient: (quotient_point, quotient_value),
-        setup: (setup_point, sigma_t),
-        witness2: None,
-    })
+    let [_, qv, _] = stack_vars(m);
+    Ok((padded([&u[..], &[z0, z1, y0, y1c]].concat(), qv), quotient_value))
 }
 
 /// What [`reduce`] has read and drawn up to `t`.
@@ -994,26 +1019,8 @@ pub struct AtT<S> {
 
 /// [`AtT`] (the sumcheck fold's: its groups' indicators by runs).
 pub fn at_t<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gamma: S, t: S) -> AtT<S> {
-    let m = spec.log_n;
-    let one = S::one();
-    let w = {
-        let _phase = enter("pi2: digits");
-        let mut w = vec![t];
-        for l in 0..m {
-            let x = w[l];
-            w.push(x.square() + x);
-        }
-        w
-    };
-    let zt = {
-        let _phase = enter("pi2: indicators (block vanishing polynomials)");
-        let mut zt = vec![t];
-        for s in 1..=spec.max_log_rows() {
-            let z = zt[s - 1];
-            zt.push(z + base::<S>(spec.c[s - 1]) * z.square());
-        }
-        zt
-    };
+    let w = digits(t, spec.log_n);
+    let zt = block_vanishing(spec, t);
     // A run's fraction: `(c_R, Z_R(X))`, `X` its first pair's denominator; a group's, its runs' summed: `N ← N d + D n`,
     // `D ← D d`.
     let groups: Vec<(Option<S>, S)> = {
@@ -1048,19 +1055,7 @@ pub fn at_t<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gamma: S, t: S) -> At
             .collect()
     };
     let gammas = leanvm_statement::scalar::powers(gamma, spec.max_gamma + 1);
-    let (c_num, c_den) = {
-        let _phase = enter("pi2: public side (ports)");
-        let mut terms = spec.port_terms.iter().map(|j| {
-            (
-                lin(&j.value, &|c| public[c], &gammas),
-                alpha + base::<S>(point(j.tag as usize)),
-            )
-        });
-        match terms.next() {
-            None => (S::zero(), one),
-            Some((f, d)) => terms.fold((f, d), |(n, d), (f, x)| (n * x + d * f, d * x)),
-        }
-    };
+    let (c_num, c_den) = public_side(spec, public, alpha, &gammas);
     AtT {
         w,
         zt,
@@ -1239,49 +1234,10 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
     };
 
     // The identity at `t`, as [`reduce`]'s with `Θ` for the cells' share.
-    let z = w[m];
-    let a_t = alpha + t;
-    let a_s = alpha + sigma_t;
-    let c_h = a_t * a_s;
-    let tz = t * z;
-    let y1 = c_h + tz;
-    let y2 = c_h + tz * z;
-    let num1 = z * c_h * at.c_num * den + theta;
-    let p1 = z * y1;
-    let p2 = p1 * y2;
-    let p3 = p2 * den;
-    let p4 = p3 * at.c_den;
-    let all = p4 * c_h;
-    channel.require_nonzero(all, VerifierError::RecDegenerate)?;
-    let inv_all = {
-        let _phase = enter("pi2: the inversion");
-        inverse(all)
-    };
-    let inv_p4 = inv_all * c_h;
-    let inv_p3 = inv_p4 * at.c_den;
-    let inv_p2 = inv_p3 * den;
-    let inv_y2 = inv_p2 * p1;
-    let inv_p1 = inv_p2 * y2;
-    let inv_y1 = inv_p1 * z;
-    let inv_z = inv_p1 * y1;
-    let mut w_invs = vec![S::zero(); m + 1];
-    w_invs[m] = inv_z;
-    for l in (0..m).rev() {
-        w_invs[l] = (one + w[l]) * w_invs[l + 1];
-    }
-    let ([ey0, ey1], escale) = extension();
-    let (y0, y1c, scale) = (ext::<S>(ey0), ext::<S>(ey1), ext::<S>(escale));
-    let z0 = tz * inv_y1;
-    let z1 = tz * z * inv_y2;
-    let quotient_value = scale * t * c_h * num1 * inv_p4;
-    let u: Vec<S> = (0..m).map(|l| one + w_invs[l] + w_invs[l + 1]).collect();
-    let [wv, qv, sv] = stack_vars(m);
-    let padded = |point: Vec<S>, vars: usize| -> Vec<S> {
-        let mut point = point;
-        point.resize(vars, S::zero());
-        point
-    };
-    let quotient_point = padded([&u[..], &[z0, z1, y0, y1c]].concat(), qv);
+    let quotient = quotient_claim(channel, w, alpha, t, sigma_t, den, at.c_den, |z, _, _, c_h| {
+        z * c_h * at.c_num * den + theta
+    })?;
+    let [wv, _, sv] = stack_vars(m);
     let witness_point = |rho: &[S]| padded([rho, &w[r..m]].concat(), wv);
     let setup_point = padded(w[..m].to_vec(), sv);
     let pair_points = public
@@ -1294,7 +1250,7 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
         roots,
         oods,
         witness: (witness_point(r1), g1 * e1),
-        quotient: (quotient_point, quotient_value),
+        quotient,
         setup: (setup_point, sigma_t),
         witness2: Some((witness_point(r2), g2 * e2)),
     })
