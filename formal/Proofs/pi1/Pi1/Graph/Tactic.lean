@@ -39,6 +39,12 @@ instance {σ σ' : Type} [Rel σ σ'] : Rel (ForInStep σ) (ForInStep σ') where
 /-- Data that is not a scalar, related by equality (a lower priority than the structural instances). -/
 instance (priority := low) Rel.refl' {α : Type} : Rel α α := Rel.eq α
 
+theorem rel_yield {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w a b) :
+    Rel.R w (ForInStep.yield a) (ForInStep.yield b) := h
+
+theorem rel_some {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w a b) :
+    Rel.R w (some a) (some b) := h
+
 /-- **Data**: a relation that is equality. -/
 class Rel.Data (α : Type) [Rel α α] : Prop where
   eq : ∀ {w : Val} {a b : α}, Rel.R w a b → a = b
@@ -246,6 +252,20 @@ theorem rel_arr_getElem! [Inhabited α] [Inhabited β] (hd : Rel.R w (default : 
   have := rel_getElem! hd (rel_toList h) i
   simpa only [Array.getElem!_toList] using this
 
+theorem rel_map_getElem!_arr [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) {xs : Array α}
+    {xs' : Array β} (h : Rel.R w xs xs') {γ : Type} (L : List γ) (f : γ → Nat) :
+    Rel.R w (L.map fun j ↦ xs[f j]!) (L.map fun j ↦ xs'[f j]!) := by
+  induction L with
+  | nil => exact List.Forall₂.nil
+  | cons j L ih => exact List.Forall₂.cons (rel_arr_getElem! hd h _) ih
+
+theorem rel_map_getElem! [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) {xs : List α}
+    {xs' : List β} (h : Rel.R w xs xs') {γ : Type} (L : List γ) (f : γ → Nat) :
+    Rel.R w (L.map fun j ↦ xs[f j]!) (L.map fun j ↦ xs'[f j]!) := by
+  induction L with
+  | nil => exact List.Forall₂.nil
+  | cons j L ih => exact List.Forall₂.cons (rel_getElem! hd h _) ih
+
 theorem rel_set {l : List α} {l' : List β} (h : Rel.R w l l') (i : Nat) {a : α} {b : β} (ha : Rel.R w a b) :
     Rel.R w (l.set i a) (l'.set i b) := by
   induction h generalizing i with
@@ -349,22 +369,27 @@ theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] 
 syntax "rel_core" : tactic
 macro_rules | `(tactic| rel_core) => `(tactic| repeat' (first
   | assumption
-  | exact Rel.default
-  | exact List.Forall₂.nil
-  | exact rel_nil
+  | with_reducible exact rel_nil
+  | with_reducible exact Rel.default
   | exact (trivial : True)
-  | refine List.Forall₂.cons ?_ ?_
-  | refine rel_push ?_ ?_
-  | refine rel_append ?_ ?_
-  | refine rel_arr_append ?_ ?_
-  | refine rel_arr_getElem! Rel.default ?_ _
-  | refine rel_getElem! Rel.default ?_ _
-  | refine rel_take _ ?_
-  | refine rel_drop _ ?_
-  | refine rel_toList ?_
-  | refine rel_set! ?_ _ ?_
+  | with_reducible refine List.Forall₂.cons ?_ ?_
+  | with_reducible refine rel_cons ?_ ?_
+  | with_reducible refine rel_push ?_ ?_
+  | with_reducible refine rel_set! ?_ _ ?_
+  | with_reducible refine rel_append ?_ ?_
+  | with_reducible refine rel_arr_append ?_ ?_
+  | with_reducible refine rel_arr_getElem! Rel.default ?_ _
+  | with_reducible refine rel_getElem! Rel.default ?_ _
+  | with_reducible refine rel_map_getElem!_arr Rel.default ?_ _ _
+  | with_reducible refine rel_map_getElem! Rel.default ?_ _ _
+  | with_reducible refine rel_take _ ?_
+  | with_reducible refine rel_drop _ ?_
+  | with_reducible refine rel_toList ?_
+  | with_reducible refine rel_toArray ?_
+  | with_reducible refine rel_yield ?_
+  | with_reducible refine rel_some ?_
   | refine ⟨?_, ?_⟩
-  | rfl))
+  | exact rfl))
 
 macro "rel" : tactic => `(tactic| (rel_core <;> done))
 
@@ -376,24 +401,113 @@ macro "sstep " e:term : tactic =>
 /-- **`sdone`**: the code returns related values. -/
 macro "sdone" : tactic => `(tactic| (refine SimAt.pure ?_; rel))
 
-/-- **`sop`**: the next step is an operation of the machine or a generic function with a simulation lemma (the
-`macro_rules` below and in the files after this one). -/
-syntax "sop" : tactic
+theorem SimAt.of_bind_pure {w : Val} {α β : Type} [Rel α β] {x : PM env α} {y : ChannelM Id β}
+    (h : SimAt env w (x >>= Pure.pure) (y >>= Pure.pure)) : SimAt env w x y := by
+  rwa [bind_pure, bind_pure] at h
 
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_add ?_ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_mul ?_ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_const _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_bits ?_ _ _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_ringWeight ?_ ?_ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_requireZero ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep sim_nextScalar)
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_nextInteger _))
-macro_rules | `(tactic| sop) => `(tactic| sstep sim_sample)
-macro_rules | `(tactic| sop) => `(tactic| sstep sim_sampleNarrow)
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_sampleWide _))
+/-- A map over data (an array of a range), each element by `sauto`. -/
+syntax "smapA" : tactic
+/-- A map over data (a list), each element by `sauto`. -/
+syntax "smapL" : tactic
+/-- A sum over data, each term by `sauto`. -/
+syntax "ssum" : tactic
+/-- A grouped sum, each term by `sauto`. -/
+syntax "sgroup" : tactic
+/-- **`sauto`**: `sop` while it applies. -/
+syntax "sauto" : tactic
 
-/-- **`sauto`**: `sop` while it applies, then `sdone` if the code returns. -/
-macro "sauto" : tactic => `(tactic| ((repeat sop) <;> try sdone))
+open Lean Elab Tactic Meta in
+/-- The constant at the head of the paired code's next step, and whether more code follows it. -/
+meta def nextHead (goal : Expr) : MetaM (Option (Name × Bool)) := do
+  let goal := (← instantiateMVars goal).consumeMData
+  unless goal.isAppOfArity ``SimAt 7 do return none
+  let x := (goal.getArg! 5).consumeMData
+  if x.isAppOfArity ``Bind.bind 6 then
+    return ((x.getArg! 4).consumeMData.getAppFn.constName?.map (·, true))
+  return x.getAppFn.constName?.map (·, false)
+
+open Lean Elab Tactic Meta in
+/-- The simulation lemma of a step, its relation hypotheses `?_`. -/
+meta def stepLemma : Name → Option (TacticM Term)
+  | ``Spec.Pi1.Channel.add => some `($(mkIdent `_root_.Pi1.Graph.sim_add) ?_ ?_)
+  | ``Spec.Pi1.Channel.mul => some `($(mkIdent `_root_.Pi1.Graph.sim_mul) ?_ ?_)
+  | ``Spec.Pi1.Channel.const => some `($(mkIdent `_root_.Pi1.Graph.sim_const) _)
+  | ``Spec.Pi1.Channel.bits => some `($(mkIdent `_root_.Pi1.Graph.sim_bits) ?_ _ _)
+  | ``Spec.Pi1.Channel.ringWeight => some `($(mkIdent `_root_.Pi1.Graph.sim_ringWeight) ?_ ?_ ?_)
+  | ``Spec.Pi1.Channel.requireZero => some `($(mkIdent `_root_.Pi1.Graph.sim_requireZero) ?_)
+  | ``Spec.Pi1.Channel.nextScalar => some `($(mkIdent `_root_.Pi1.Graph.sim_nextScalar))
+  | ``Spec.Pi1.Channel.nextInteger => some `($(mkIdent `_root_.Pi1.Graph.sim_nextInteger) _)
+  | ``Spec.Pi1.Channel.sample => some `($(mkIdent `_root_.Pi1.Graph.sim_sample))
+  | ``Spec.Pi1.Channel.sampleNarrow => some `($(mkIdent `_root_.Pi1.Graph.sim_sampleNarrow))
+  | ``Spec.Pi1.Channel.sampleWide => some `($(mkIdent `_root_.Pi1.Graph.sim_sampleWide) _)
+  | ``Pure.pure => some `($(mkIdent `_root_.Pi1.Graph.SimAt.pure) ?_)
+  | ``Spec.Pi1.zero => some `($(mkIdent `_root_.Pi1.Graph.sim_zero))
+  | ``Spec.Pi1.one => some `($(mkIdent `_root_.Pi1.Graph.sim_one))
+  | ``Spec.Pi1.square => some `($(mkIdent `_root_.Pi1.Graph.sim_square) ?_)
+  | ``Spec.Pi1.squareN => some `($(mkIdent `_root_.Pi1.Graph.sim_squareN) _ ?_)
+  | ``Spec.Pi1.pow => some `($(mkIdent `_root_.Pi1.Graph.sim_pow) ?_ _)
+  | ``Spec.Pi1.sumList => some `($(mkIdent `_root_.Pi1.Graph.sim_sumList) ?_)
+  | ``Spec.Pi1.squares => some `($(mkIdent `_root_.Pi1.Graph.sim_squares) ?_ _)
+  | ``Spec.Pi1.powers => some `($(mkIdent `_root_.Pi1.Graph.sim_powers) ?_ _)
+  | ``Spec.Pi1.eqKernel => some `($(mkIdent `_root_.Pi1.Graph.sim_eqKernel) ?_)
+  | ``Spec.Pi1.eqEval => some `($(mkIdent `_root_.Pi1.Graph.sim_eqEval) ?_ ?_)
+  | ``Spec.Pi1.dot => some `($(mkIdent `_root_.Pi1.Graph.sim_dot) ?_ ?_)
+  | ``Spec.Pi1.polyEval => some `($(mkIdent `_root_.Pi1.Graph.sim_polyEval) ?_ ?_)
+  | ``Spec.Pi1.nextScalars => some `($(mkIdent `_root_.Pi1.Graph.sim_nextScalars) _)
+  | ``Spec.Pi1.samples => some `($(mkIdent `_root_.Pi1.Graph.sim_samples) _)
+  | ``Spec.Pi1.digits => some `($(mkIdent `_root_.Pi1.Graph.sim_digits) ?_ _)
+  | ``Spec.Pi1.coordinatesAt => some `($(mkIdent `_root_.Pi1.Graph.sim_coordinatesAt) ?_ _)
+  | ``Spec.Pi1.activeVanishingFromBits => some `($(mkIdent `_root_.Pi1.Graph.sim_activeVanishingFromBits) ?_ ?_ _)
+  | ``Spec.Pi1.vanishingRatio => some `($(mkIdent `_root_.Pi1.Graph.sim_vanishingRatio) ?_ _ _)
+  | ``Spec.Pi1.sumcheckRoundPoly => some `($(mkIdent `_root_.Pi1.Graph.sim_sumcheckRoundPoly) _ ?_ ?_)
+  | ``Spec.Pi1.sumcheckDrawn => some `($(mkIdent `_root_.Pi1.Graph.sim_sumcheckDrawn) ?_ _ ?_ _)
+  | ``Spec.Pi1.sumcheck => some `($(mkIdent `_root_.Pi1.Graph.sim_sumcheck) ?_ _ ?_)
+  | ``Spec.Pi1.pairPoint => some `($(mkIdent `_root_.Pi1.Graph.sim_pairPoint) ?_)
+  | ``Spec.Pi1.pairRoundPoly => some `($(mkIdent `_root_.Pi1.Graph.sim_pairRoundPoly) _ ?_)
+  | ``Spec.Pi1.sumcheckPairsDrawn => some `($(mkIdent `_root_.Pi1.Graph.sim_sumcheckPairsDrawn) ?_ _ _ _)
+  | ``Spec.Pi1.lagrangeWeights => some `($(mkIdent `_root_.Pi1.Graph.sim_lagrangeWeights) _ ?_)
+  | ``Spec.Pi1.lagrangeInterpolate => some `($(mkIdent `_root_.Pi1.Graph.sim_lagrangeInterpolate) _ ?_ ?_)
+  | ``Spec.Pi1.Tower.target => some `($(mkIdent `_root_.Pi1.Graph.sim_target) ?_ ?_)
+  | ``Spec.Pi1.Tower.targetLevel => some `($(mkIdent `_root_.Pi1.Graph.sim_targetLevel) ?_ _ ?_)
+  | ``Spec.Pi1.structuredTerminal => some `($(mkIdent `_root_.Pi1.Graph.sim_structuredTerminal) ?_ ?_ ?_ ?_ ?_ ?_)
+  | ``Spec.Pi1.zerocheck => some `($(mkIdent `_root_.Pi1.Graph.sim_zerocheck) _ _ ?_)
+  | ``Spec.Pi1.verifyWalked => some `($(mkIdent `_root_.Pi1.Graph.sim_verifyWalked) _ _ ?_)
+  | ``Spec.Pi1.equalRelation => some `($(mkIdent `_root_.Pi1.Graph.sim_equalRelation) _ ?_ ?_)
+  | ``Spec.Pi1.linearise => some `($(mkIdent `_root_.Pi1.Graph.sim_linearise) _ ?_ ?_)
+  | ``Spec.Pi1.tablePart => some `($(mkIdent `_root_.Pi1.Graph.sim_tablePart) _ _ ?_ ?_ ?_)
+  | ``Spec.Pi1.quotientTerms => some `($(mkIdent `_root_.Pi1.Graph.sim_quotientTerms) _ _ ?_ ?_)
+  | ``Spec.Pi1.weightAt => some `($(mkIdent `_root_.Pi1.Graph.sim_weightAt) ?_ _ ?_ _ ?_)
+  | ``Spec.Pi1.batch => some `($(mkIdent `_root_.Pi1.Graph.sim_batch) ?_ _ ?_ ?_)
+  | ``Spec.Pi1.constraintRelation => some `($(mkIdent `_root_.Pi1.Graph.sim_constraintRelation) _ ?_ ?_ ?_ ?_ ?_ ?_)
+  | ``Spec.Pi1.combine => some `($(mkIdent `_root_.Pi1.Graph.sim_combine) ?_ _ ?_)
+  | ``Spec.Pi1.EqCache.new => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheNew) ?_)
+  | ``Spec.Pi1.limbBasis => some `($(mkIdent `_root_.Pi1.Graph.sim_limbBasis))
+  | _ => none
+
+open Lean Elab Tactic Meta in
+/-- **`sop`**: the paired code's next step is an operation of the machine or a generic function with a simulation
+lemma (`stepLemma`, chosen by the step's head constant), applied, its relations by `rel`, the continuation's
+hypotheses moved to the new valuation; or a map or a sum over data, each element by `sauto`. A last step is first
+followed by `pure`. -/
+elab "sop" : tactic => withMainContext do
+  let some (n, more) ← nextHead (← getMainTarget) | throwError "sop: not a simulation goal: {← getMainTarget}"
+  unless more do
+    if n == ``Pure.pure then
+      evalTactic (← `(tactic| sdone))
+      return
+    evalTactic (← `(tactic| refine SimAt.of_bind_pure ?_))
+  match n with
+  | ``Spec.Pi1.sumMap => evalTactic (← `(tactic| ssum))
+  | ``Array.mapM => evalTactic (← `(tactic| smapA))
+  | ``List.mapM => evalTactic (← `(tactic| smapL))
+  | ``Spec.Pi1.grouped => evalTactic (← `(tactic| sgroup))
+  | _ =>
+    let some mk := stepLemma n | throwError "sop: no simulation lemma for {n}"
+    evalTactic (← `(tactic| sstep $(← mk)))
+
+macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (rel_toArray (rel_data_list _))) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | rel_up hw'))
+macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | rel_up hw'))
+macro_rules | `(tactic| sauto) => `(tactic| repeat sop)
 
 end Pi1.Graph
 

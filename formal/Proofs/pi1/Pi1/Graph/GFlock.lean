@@ -66,29 +66,6 @@ theorem sim_grouped {w : Val} (n : Nat) {weights : Array (Nat × E)} {weights' :
   · rel_up hw3
     exact sim_mul (rel_arr_getElem! Rel.default (by assumption) _) hs
 
-macro_rules | `(tactic| sop) => `(tactic| sstep sim_zero)
-macro_rules | `(tactic| sop) => `(tactic| sstep sim_one)
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_square ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_squareN _ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_pow ?_ _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_sumList ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_squares ?_ _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_eqKernel ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_eqEval ?_ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_dot ?_ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_polyEval ?_ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_nextScalars _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_digits ?_ _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_coordinatesAt ?_ _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_activeVanishingFromBits ?_ ?_ _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_vanishingRatio ?_ _ _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_sumcheckRoundPoly _ ?_ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_sumcheckDrawn ?_ _ ?_ _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_sumcheck ?_ _ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_pairPoint ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_sumcheckPairsDrawn ?_ _ _ _))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_lagrangeWeights _ ?_))
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_lagrangeInterpolate _ ?_ ?_))
 
 /-! ## The ring switch's target -/
 
@@ -154,7 +131,8 @@ theorem sim_target {w : Val} {slices map : List (Nat × E)} {slices' map' : List
   | [], [], _ => exact sim_zero
   | _ :: _, _ :: _, .cons hr _ => exact SimAt.pure hr
 
-macro_rules | `(tactic| sop) => `(tactic| sstep (sim_target ?_ ?_))
+
+macro_rules | `(tactic| sgroup) => `(tactic| ((refine SimAt.bind (sim_grouped _ ?_ (fun _ _ hw ↦ ?_)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | rel | (rel_up hw; sauto) | rel_up hw'))
 
 end Pi1.Graph
 

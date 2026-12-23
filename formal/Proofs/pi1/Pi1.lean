@@ -3,7 +3,7 @@ module
 public import PcsUse
 public import KeccakVmProofs
 public import Security.Pi1
-public import Pi1.Graph.GFlock
+public import Pi1.Graph.GTerminal
 
 /-!
 # Pi1
