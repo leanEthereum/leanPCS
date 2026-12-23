@@ -29,6 +29,14 @@ public import Pi1.Rounds.RingSplit
 public import Pi1.Flock.Uni.Catch
 public import Pi1.Flock.Uni.Transcription
 public import Pi1.Flock.Keccak.Terminal
+-- The Fiat–Shamir chain of n rounds (WP-π1s, fork E).
+public import Pi1.Sound.Chain.Defs
+public import Pi1.Sound.Chain.Count
+public import Pi1.Sound.Chain.Core
+public import Pi1.Sound.Chain.Words
+public import Pi1.Sound.Chain.Main
+public import Pi1.Sound.Chain.Bound
+public import Pi1.Sound.Chain.Sound
 
 /-!
 # Pi1
@@ -59,5 +67,10 @@ paired rounds, π1-rec3's batch (`Pi1.Rounds`, `Pi1.Heap`), Flock's generic soun
 (`Pi1.Flock`), the verifier's structured terminal on `E` equal to `KeccakFlock`'s and to its bilinear form
 (`Pi1.Flock.structuredTerminal_eq`, `structuredTerminal_eq_bilinear`), and the freshness of a Keccak-256 sponge's whole rate for the wide draws (`Pi1.Sound.Rate`).
 
-Not yet here: the code link, the identity model, the chain theorem, completeness.
+The Fiat–Shamir chain theorem for `n` rounds (`Pi1.Sound.Chain.Pr_lostWon_le`): in a game of at most `Q` calls, a
+chain of the transcript lost at its start and won at its end, for the words `pcsExtractor` reads under its
+commitments, has probability at most `chainBound`, from the round-by-round PIOP's counts and leanPCS's level-0 lists.
+
+Not yet here: π1's instance of the chain (its `ChainSpec`, the code link from `Spec.Pi1.reduce`), the identity
+model, the narrow rounds' count, completeness.
 -/
