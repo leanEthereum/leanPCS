@@ -234,6 +234,122 @@ theorem prEvent_stepBad_le (Bad : (Bytes → Option Digest320) → Bytes → Dig
       cases hx'
   · exact hzero False (fun _ _ _ _ hq _ _ _ _ ↦ by cases hq) id
 
+/-! ## The adversary's run with the simulator -/
+
+/-- The simulator's log: its queries on split states and their answers, oldest first. -/
+abbrev SimLog : Type := List (SpQuery × SpSt)
+
+/-- The adversary's run with the simulator, folded with the random oracles' cache, from `s`. -/
+noncomputable def simRun {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+    (s : (SimSt × SimLog) × Hfs.QueryCache) : ProbComp (α × (SimSt × SimLog) × Hfs.QueryCache) :=
+  (simulateQ (Common.foldRO (Common.advImplLog2 (Msg := Bytes) pcsKit.pad))
+    (simulateQ pcsKit.relP A)).run s
+
+/-- The simulator's state is replayed from its log, and its cache holds only its paths' answers. -/
+def SimInv (s : (SimSt × SimLog) × Hfs.QueryCache) : Prop :=
+  s.1.1 = Common.replay pcsKit.iv s.1.2 ∧ pcsKit.CacheInv s.1.1 s.2
+
+theorem replay_append (L : SimLog) (e : SpQuery × SpSt) :
+    Common.replay pcsKit.iv (L ++ [e]) = Common.replayStep (Common.replay pcsKit.iv L) e := by
+  simp [Common.replay, List.foldl_append]
+
+/-- One step of the run: the simulator's step, its query and answer appended to the log. -/
+theorem simRun_query_bind {α : Type} (q : Common.PermutationQuery KeccakState)
+    (k : KeccakState → OracleComp (Common.permutationOracleSpec KeccakState) α)
+    (s : (SimSt × SimLog) × Hfs.QueryCache) :
+    simRun (liftM ((Common.permutationOracleSpec KeccakState).query q) >>= k) s =
+      (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad
+        (mapQ pcsKit.state q)).run s.1.1)).run s.2 >>= fun v ↦
+          simRun (k (pcsKit.state.symm v.1.1)) ((v.1.2, s.1.2 ++ [(mapQ pcsKit.state q, v.1.1)]),
+            v.2) := by
+  unfold simRun
+  simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+    id_map, SpongeKit.relP, bind_map_left, StateT.run_bind]
+  rw [Common.foldRO_run]
+  have e : (Common.advImplLog2 (Msg := Bytes) pcsKit.pad (.inr (.inr (mapQ pcsKit.state q)))).run s.1 =
+      (fun z ↦ (z.1, (z.2, s.1.2 ++ [(mapQ pcsKit.state q, z.1)]))) <$>
+        (Common.simulator2 (Msg := Bytes) pcsKit.pad (mapQ pcsKit.state q)).run s.1.1 := rfl
+  rw [e, simulateQ_map, StateT.run_map, bind_map_left, bind_map_left]
+
+/-- **A step keeps the invariant.** -/
+theorem simInv_step {s : (SimSt × SimLog) × Hfs.QueryCache} (hs : SimInv s) (q : SpQuery)
+    {v : (SpSt × SimSt) × Hfs.QueryCache}
+    (hv : v ∈ support ((simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run
+      s.1.1)).run s.2)) :
+    SimInv ((v.1.2, s.1.2 ++ [(q, v.1.1)]), v.2) := by
+  refine ⟨?_, pcsKit.cacheInv_step q s.1.1 s.2 hs.2 hv⟩
+  rw [replay_append, ← hs.1]
+  exact Common.simulator2_step_replay pcsKit.pad q s.1.1 (Common.fst_mem_support_of_mem_support_rom hv)
+
+/-- **The run extends the log.** -/
+theorem log_prefix_simRun {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
+    ∀ (s : (SimSt × SimLog) × Hfs.QueryCache), ∀ w ∈ support (simRun A s), s.1.2 <+: w.2.1.2 := by
+  induction A using OracleComp.inductionOn with
+  | pure a =>
+    intro s w hw
+    simp only [simRun, simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hw
+    subst hw
+    exact List.prefix_refl _
+  | query_bind q k ih =>
+    intro s w hw
+    rw [simRun_query_bind, mem_support_bind_iff] at hw
+    obtain ⟨v, -, hw⟩ := hw
+    exact (List.prefix_append _ _).trans (ih _ _ w hw)
+
+/-- `n · β`, as `β` and `(n - 1) · β` for `n ≥ 1`. -/
+theorem add_mul_pred_eq {n : ℕ} (hn : 1 ≤ n) (β : ℝ≥0∞) :
+    β + ((n - 1 : ℕ) : ℝ≥0∞) * β = n * β := by
+  conv_rhs => rw [show n = (n - 1) + 1 by omega]
+  push_cast
+  ring
+
+open Classical in
+/-- **The run brings a fresh answer in the bad set with probability at most `Q · b / 2^320`**,
+for an adversary of at most `Q` queries, from a state with the invariant. -/
+theorem prEvent_simRun_le (Bad : (Bytes → Option Digest320) → Bytes → Digest320 → Prop) {b : ℕ}
+    (hb : ∀ H m, Fintype.card {d // Bad H m d} ≤ b) {α : Type}
+    (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
+    ∀ (Q : ℕ), A.IsTotalQueryBound Q → ∀ s, SimInv s →
+      Pr{let w ← simRun A s}[∃ t, s.1.2.length ≤ t ∧ ∃ h : t < w.2.1.2.length,
+        StepBad Bad (Common.replay pcsKit.iv (w.2.1.2.take t)) w.2.1.2[t]] ≤
+        Q * ((b : ℝ≥0∞) / 2 ^ 320) := by
+  induction A using OracleComp.inductionOn with
+  | pure a =>
+    intro Q _ s _
+    refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun w hw ⟨t, ht, h, _⟩ ↦ ?_)
+      zero_le
+    simp only [simRun, simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hw
+    subst hw
+    exact absurd h (by simp; omega)
+  | query_bind q k ih =>
+    intro Q hA s hs
+    rw [isTotalQueryBound_query_bind_iff] at hA
+    obtain ⟨hQ, hk⟩ := hA
+    rw [simRun_query_bind]
+    refine (prEvent_bind_le_prEvent_add_of_support _ _
+      (fun v ↦ StepBad Bad s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
+        ((b : ℝ≥0∞) / 2 ^ 320)) fun v hv hnot ↦ ?_).trans ?_
+    · have hs' := simInv_step hs _ hv
+      refine (prEvent_mono_of_support _ _ _ fun w hw ⟨t, ht, h, hbad⟩ ↦ ?_).trans
+        (ih _ (Q - 1) (hk _) _ hs')
+      obtain ⟨L, hL⟩ := log_prefix_simRun _ _ w hw
+      rcases Nat.lt_or_ge t (s.1.2.length + 1) with hlt | hge
+      · exfalso
+        have ht' : t = s.1.2.length := by omega
+        subst ht'
+        refine hnot ?_
+        have hw' : w.2.1.2 = s.1.2 ++ (mapQ pcsKit.state q, v.1.1) :: L := by
+          rw [← hL]
+          simp
+        simp only [hw', List.take_left', List.getElem_append_right (le_refl _), Nat.sub_self,
+          List.getElem_cons_zero] at hbad
+        rwa [← hs.1] at hbad
+      · exact ⟨t, by simpa using hge, h, hbad⟩
+    · have h1 := prEvent_stepBad_le Bad hb (mapQ pcsKit.state q) s.1.1 s.2 hs.2
+      calc _ ≤ (b : ℝ≥0∞) / 2 ^ 320 + ((Q - 1 : ℕ) : ℝ≥0∞) * ((b : ℝ≥0∞) / 2 ^ 320) :=
+            add_le_add h1 le_rfl
+        _ = _ := add_mul_pred_eq hQ _
+
 end PcsUse
 
 end
