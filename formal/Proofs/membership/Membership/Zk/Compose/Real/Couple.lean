@@ -73,6 +73,15 @@ theorem deployedF_relTriple_unif (σ : Equiv.Perm KeccakState) (st : Statement) 
     rw [tMasksWith_atPerm, ← atPerm_liftCoins_map]
     exact tTables_coupled σ d
 
+/-! ## Pieces of `UnifCoupling` -/
+
+/-- The masked prover's two tables are two uniform tables drawn in turn. -/
+theorem atPerm_draws_two (σ : Equiv.Perm KeccakState) {α : Type} (c : Rpm.Coins α) :
+    atPerm σ (Rpm.liftCoins (draws 2 c)) =
+      atPerm σ (Rpm.liftCoins c) >>= fun a ↦ atPerm σ (Rpm.liftCoins c) >>= fun b ↦ pure [a, b] := by
+  rw [atPerm_liftCoins, atPerm_liftCoins]
+  simp [draws, List.replicate, List.mapM_cons, Rpm.Coins.toProbComp, Rpm.Free.interp_bind]
+
 /-- **The deployed prover on uniform tables against the masked prover**, what is left of `ProverCoupling`: at every
 permutation fixed from the start, the reporting deployed prover with its tables drawn from uniform tables
 (`unifWTbl`, `unifTTbl`) and `hybW1`'s masked prover are coupled so that the masked one makes the deployed one's proof
