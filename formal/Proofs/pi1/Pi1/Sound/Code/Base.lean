@@ -106,20 +106,26 @@ theorem runC_read {α : Type} (f : KeccakChannel → Option (α × KeccakChannel
 theorem runC_nextScalar (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.nextScalar (S := E) (M := ChannelM m)) π c = pure (match c.read with
       | some (x, c') => (.ok x, c')
-      | none => (.error .streamExhausted, c)) :=
-  runC_read KeccakChannel.read π c
+      | none => (.error .streamExhausted, c)) := by
+  show runC (ChannelM.read KeccakChannel.read) π c = _
+  rw [runC_read]
+  cases c.read <;> rfl
 
 theorem runC_nextRoot (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.nextRoot (S := E) (M := ChannelM m)) π c = pure (match c.readRoot with
       | some (x, c') => (.ok x, c')
-      | none => (.error .streamExhausted, c)) :=
-  runC_read KeccakChannel.readRoot π c
+      | none => (.error .streamExhausted, c)) := by
+  show runC (ChannelM.read KeccakChannel.readRoot) π c = _
+  rw [runC_read]
+  cases c.readRoot <;> rfl
 
 theorem runC_nextInteger (bytes : Nat) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.nextInteger (S := E) (M := ChannelM m) bytes) π c = pure (match c.readInteger bytes with
       | some (x, c') => (.ok x, c')
-      | none => (.error .streamExhausted, c)) :=
-  runC_read (·.readInteger bytes) π c
+      | none => (.error .streamExhausted, c)) := by
+  show runC (ChannelM.read (·.readInteger bytes)) π c = _
+  rw [runC_read]
+  cases c.readInteger bytes <;> rfl
 
 /-- The channel with one more value required zero. -/
 def pushZero (c : KeccakChannel) (x : E) : KeccakChannel := { c with zeros := c.zeros.push x }
@@ -223,13 +229,13 @@ theorem take_pushZero (c : KeccakChannel) (x : E) (n : Nat) :
   split_ifs <;> rfl
 
 theorem zeroBlind_nextScalar : ZeroBlind (Channel.nextScalar (S := E) (M := ChannelM m)) :=
-  zeroBlind_read _ fun c x ↦ by
+  zeroBlind_read KeccakChannel.read fun c x ↦ by
     unfold KeccakChannel.read
     rw [take_pushZero]
     cases c.take 24 <;> rfl
 
 theorem zeroBlind_nextRoot : ZeroBlind (Channel.nextRoot (S := E) (M := ChannelM m)) :=
-  zeroBlind_read _ fun c x ↦ by
+  zeroBlind_read KeccakChannel.readRoot fun c x ↦ by
     unfold KeccakChannel.readRoot KeccakChannel.read
     rw [take_pushZero]
     rcases c.take 16 with _ | ⟨b, c1⟩
@@ -240,7 +246,7 @@ theorem zeroBlind_nextRoot : ZeroBlind (Channel.nextRoot (S := E) (M := ChannelM
 
 theorem zeroBlind_nextInteger (bytes : Nat) :
     ZeroBlind (Channel.nextInteger (S := E) (M := ChannelM m) bytes) :=
-  zeroBlind_read _ fun c x ↦ by
+  zeroBlind_read (·.readInteger bytes) fun c x ↦ by
     unfold KeccakChannel.readInteger
     rw [take_pushZero]
     cases c.take bytes <;> rfl
