@@ -92,6 +92,60 @@ theorem countBits_obsEq {β : Type} : ∀ (hs : List Nat) (K : List (List E) →
         List.cons_append, List.nil_append, requireZeros_cons, requireZeros_nil, bind_assoc, pure_bind]
 
 
+theorem length_eqKernel (point : List E) : (UniStatement.eqKernel point).size = 2 ^ point.length := by
+  unfold UniStatement.eqKernel
+  have : ∀ (l : List E) (a : Array E), (l.foldl (fun out r ↦ out.map (· * (1 + r)) ++ out.map (· * r)) a).size =
+      a.size * 2 ^ l.length := by
+    intro l; induction l with
+    | nil => intro a; simp
+    | cons x l ih => intro a; rw [List.foldl_cons, ih]; simp [pow_succ]; ring
+  rw [this]; simp
+
+theorem length_weights (c : E) : (UniStatement.eqKernel (squaresE c 4)).toList.length = 16 := by
+  rw [Array.length_toList, length_eqKernel, length_squaresE]; rfl
+
+/-! ## The link -/
+
+
+theorem equalRelation_eq (column : Column) (point : List E) (value : E) :
+    (equalRelation column point value : ChannelM m (Relation E)) = pure ⟨[term column point 1], value⟩ := by
+  simp [equalRelation]
+
+theorem mapM_map_result {α β γ : Type} (f : α → ChannelM m β) (g : β → γ) :
+    ∀ l : List α, l.mapM (fun a ↦ g <$> f a) = (·.map g) <$> l.mapM f
+  | [] => by simp
+  | a :: l => by
+    simp only [List.mapM_cons, mapM_map_result f g l, map_bind, bind_map_left, map_pure, List.map_cons]
+
+/-! ## The shape's rounds -/
+
+section Shape
+
+variable (shape : Shape)
+
+theorem zerocheckRounds_eq : zerocheckRounds shape = 14 + kappa shape := by
+  simp only [zerocheckRounds, flockLogN, kappa, nFixedChallenges, skip, keccakR1csLogSize]
+  omega
+
+theorem flockRounds_eq : flockRounds shape = ⟨false, 8, 0⟩ :: (List.replicate (14 + kappa shape) ⟨false, 2, 0⟩ ++
+    ⟨false, 2, 0⟩ :: List.replicate 11 ⟨false, 2, 0⟩) := by
+  rw [flockRounds, zerocheckRounds_eq]
+  simp [lincheckRounds, Keccak.logSize, packing, skip]
+
+theorem c2Round_eq : c2Round shape = 28 + kappa shape := by
+  rw [c2Round, flockRounds_eq]
+  simp
+  omega
+
+theorem rounds_eq : rounds shape = ⟨true, shape.heights.length + 1, 3⟩ :: (⟨false, 8, 0⟩ ::
+    (List.replicate (14 + kappa shape) ⟨false, 2, 0⟩ ++ ⟨false, 2, 0⟩ :: (List.replicate 11 ⟨false, 2, 0⟩ ++
+      ⟨true, Spec.Pi1.kBits + 1, 4⟩ :: ⟨false, valuesCount, 3⟩ :: batchRounds (batchVars shape)))) := by
+  rw [rounds, flockRounds_eq]
+  simp
+
+end Shape
+
+
 end Pi1.Sound.Code
 
 end
