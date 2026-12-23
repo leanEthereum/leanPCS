@@ -499,6 +499,106 @@ theorem t_existsData (p : Vector E (20 + 6)) (hp : wHides p = true) (value : E) 
       simp [hu0, dsAt, dsPart, tD_lowData, ht, mleK_zero]
     · simp
 
+/-- `κ`-masks on the first `2^12` cells of the data lane of group `0`. -/
+def kapOne (H : (Fin runBits → Bool) → K) : (Fin 6 → Bool) → (Fin 20 → Bool) → K := fun u x'' ↦
+  if u = lane0 then lowExt runBits (by simp [runBits, lowBits]) H x'' else 0
+
+theorem kapOne_supp (H : (Fin runBits → Bool) → K) (u : Fin 6 → Bool) (x'' : Fin 20 → Bool)
+    (h : kapOne H u x'' ≠ 0) : inLT u = true ∧ bitsToNat x'' < 2 ^ runBits := by
+  unfold kapOne at h
+  split_ifs at h with hu
+  · subst hu
+    exact ⟨by simp [inLT, lane0, bitsToNat], lt_of_lowExt_ne_zero h⟩
+  · exact absurd rfl h
+
+/-- **Masks set `T`'s first round message and keep the committed value, when the out-of-domain
+point reads the `κ`-masks** (`eKap ≠ 0`): the `κ`-masks of lane `0` give the coefficient, the free
+words of lane `1` cancel its value at the out-of-domain point. The condition is needed: the first
+round message's constant coefficient reads the lanes `a = 0` only, whose masks are `κ`-masks, at
+the out-of-domain point's slot coordinates. -/
+theorem t_firstMessage (p : Vector E (20 + 6)) (z : List E) (hlen : z.length = 20 + 6 + 2)
+    (hood : ∀ x ∈ z, inK x = false) (hkz : eKap (z.getD 20 0) (z.getD 21 0) ≠ 0) (ε : E)
+    (hε : ε ≠ 0) (c : E) :
+    ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
+      Masked.evalWords (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) z = 0 ∧
+      (LeanVM.Prover.prodRound (Masked.level0Fold ε (tPt p).toList z
+        (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) [])).headD 0 = c := by
+  set zf : Fin (20 + 1 + 7) → E := fun k ↦ z.getD k 0
+  have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := fun k ↦
+    notMem_range_of_inK_eq_false (hood _ (by
+      show z.getD k 0 ∈ z
+      rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _))
+  have hne1 : ∀ k, 1 - zf k ≠ 0 := fun k h ↦ hout k ⟨1, by rw [map_one]; exact (sub_eq_zero.mp h)⟩
+  have hne0 : ∀ k, zf k ≠ 0 := fun k h ↦ hout k ⟨0, by rw [map_zero]; exact h.symm⟩
+  have hkz' : eKap (zf ⟨20, by omega⟩) (zf hC) ≠ 0 := hkz
+  set g0 : E := ∏ b : Fin 5, (1 - zf (laneC b.succ))
+  have hg0 : g0 ≠ 0 := Finset.prod_ne_zero_iff.2 fun b _ ↦ hne1 _
+  -- the coefficient's lane `0`
+  set cA : E := ε * ((1 - zf (laneC 0)) * (g0 * eKap (zf ⟨20, by omega⟩) (zf hC)))
+  have hcA : cA ≠ 0 := mul_ne_zero hε (mul_ne_zero (hne1 _) (mul_ne_zero hg0 hkz'))
+  have hsurj : ∀ v : E, ∃ H : (Fin runBits → Bool) → K,
+      mleK (lowExt runBits (by simp [runBits, lowBits]) H) (wPos zf) = v := fun v ↦
+    lowExt_surjective (r := runBits) (e := 20) (by simp [runBits, lowBits]) (wPos zf)
+      (b₁ := 0) (b₂ := 1) (by decide) (hout _) (hout _) (fun _ _ ↦ ne_one_of_notMem (hout _)) v
+  obtain ⟨HA, hHA⟩ := hsurj (c / cA)
+  -- the value at the out-of-domain point
+  set cB : E := cubeEq (fun b ↦ zf (laneC b)) lane1 * (eqb (zf hC) false *
+    eqb (zf ⟨20, by omega⟩) false)
+  have hcB : cB ≠ 0 := weight_lane1 zf hout
+  set vA : E := cubeEq (fun b ↦ zf (laneC b)) lane0 * (eKap (zf ⟨20, by omega⟩) (zf hC) *
+    (c / cA))
+  obtain ⟨HB, hHB⟩ := hsurj (-vA / cB)
+  obtain ⟨masks, hcells⟩ := exists_masks_cells (freeOne HB) (kapOne HA) (freeOne_supp HB)
+    (kapOne_supp HA)
+  have hc : ∀ x h u, cell (tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) masks) x h u =
+      tCells (fun _ _ _ _ ↦ 0) (freeOne HB) (kapOne HA) x h u := fun x h u ↦ by
+    rw [hcells, tD_zero]
+  have hl01 : lane0 ≠ lane1 := fun h ↦ by simpa [lane0, lane1] using congrFun h 0
+  -- the table at any point: lane `0`'s `κ`-masks and lane `1`'s free words
+  have heval : ∀ w : Fin (20 + 1 + 7) → E,
+      tableEval (tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) masks) w =
+        cubeEq (fun b ↦ w (laneC b)) lane0 * (eKap (w ⟨20, by omega⟩) (w hC) *
+          mleK (lowExt runBits (by simp [runBits, lowBits]) HA) (wPos w)) +
+        cubeEq (fun b ↦ w (laneC b)) lane1 * (eqb (w hC) false * (eqb (w ⟨20, by omega⟩) false *
+          mleK (lowExt runBits (by simp [runBits, lowBits]) HB) (wPos w))) := fun w ↦ by
+    rw [tableEval_tCells _ _ _ _ hc, Finset.sum_eq_add lane0 lane1 hl01 (fun u _ hu ↦ ?_)
+      (by simp) (by simp)]
+    · have k0 : kapOne HA lane0 = lowExt runBits (by simp [runBits, lowBits]) HA := by
+        funext x''; simp [kapOne]
+      have k1 : kapOne HA lane1 = fun _ ↦ 0 := by
+        funext x''; simp [kapOne, Ne.symm hl01]
+      rw [k0, k1]
+      congr 1
+      · simp [dsAt, dsPart, lane0, mleK_zero]
+      · simp [dsAt, dsPart, lane1, freeOne, mleK_zero]
+    · have hk : kapOne HA u = fun _ ↦ 0 := by funext x''; simp [kapOne, hu.1]
+      cases hu0 : u 0
+      · simp [dsAt, dsPart, hu0, hk, mleK_zero]
+      · have ht : Fin.tail u ≠ fun _ ↦ false := by
+          intro h; apply hu.2; rw [← Fin.cons_self_tail u, hu0, h]; rfl
+        simp [dsAt, dsPart, hu0, freeOne, ht, hk, mleK_zero]
+  refine ⟨masks, ?_, ?_⟩
+  · show multilinearEval _ _ = _
+    rw [← LeanPcs.Zk.ofFn_getD z hlen, multilinearEval_toList, heval, hHA, hHB]
+    calc _ = vA + cB * (-vA / cB) := by simp only [vA, cB]; ring
+      _ = 0 := by rw [mul_div_cancel₀ _ hcB]; exact add_neg_cancel vA
+  · rw [tPt_toList, ← LeanPcs.Zk.ofFn_getD z hlen]
+    refine (headD_prodRound_level0 ε (tPointFn (d := 20) c₁T c₂T (qOf p)) zf _).trans ?_
+    have hlp : ∀ w : Fin (20 + 1 + 7) → E,
+        cubeEq (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) lane1 = 0 := fun w ↦ by
+      rw [lane1, cubeEq_cons]
+      simp [linePoint_lane, Rpt]
+    have hl0 : ∀ w : Fin (20 + 1 + 7) → E,
+        cubeEq (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) lane0 =
+          ∏ b : Fin 5, (1 - w (laneC b.succ)) := fun w ↦ by
+      rw [lane0, cubeEq_cons]
+      simp [linePoint_lane, Rpt, αB, cubeEq]
+    rw [heval, heval, hlp, hlp, hl0, hl0, linePoint_d, linePoint_d, linePoint_hC, linePoint_hC,
+      wPos_linePoint, wPos_linePoint, tPointFn_d, tPointFn_hC, eKap_limb, hHA]
+    simp only [zero_mul, mul_zero, add_zero, zero_add]
+    calc _ = cA * (c / cA) := by simp only [cA, g0]; ring
+      _ = c := mul_div_cancel₀ _ hcA
+
 end Facts
 
 end Membership.Zk.T
