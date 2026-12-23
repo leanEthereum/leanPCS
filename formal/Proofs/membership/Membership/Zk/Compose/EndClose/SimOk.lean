@@ -30,6 +30,7 @@ open scoped ENNReal
 /-- **The simulator's bookkeeping**: a path roots one state; a nonempty rooted path extends a rooted one by a block
 whose absorption is an edge; every point of `F` the cache answers is an edge. -/
 structure SimOk (s : RomSim) (c : RomCache) : Prop where
+  root : (Common.KState320.zero, []) ∈ s.chains
   paths : ∀ p ∈ s.chains, ∀ q ∈ s.chains, p.2 = q.2 → p.1 = q.1
   edge : ∀ p ∈ s.chains, p.2 ≠ [] → ∃ q ∈ s.chains, ∃ B, p.2 = q.2 ++ [B] ∧
     Common.forwardLookup s.edges (Common.absorb q.1 B) ≠ none
@@ -77,6 +78,7 @@ theorem mem_of_lookup : ∀ (edges : Common.PermutationEdges Common.KState320) (
 
 /-- The first states keep the bookkeeping. -/
 theorem simOk_init : SimOk (Common.SimState.init Common.KState320.zero) ∅ where
+  root := List.mem_singleton_self _
   paths p hp q hq _ := by
     simp only [Common.SimState.init, List.mem_singleton] at hp hq
     rw [hp, hq]
@@ -88,6 +90,7 @@ theorem simOk_init : SimOk (Common.SimState.init Common.KState320.zero) ∅ wher
 /-- **A new edge, no new rooted state**, the cache changed at most at `F`'s point of the input. -/
 theorem SimOk.unrooted {s : RomSim} {c c' : RomCache} (h : SimOk s c) {x y : Common.KState320}
     (hk : ∀ z, z ≠ x → c' (.inr z) = c (.inr z)) : SimOk ⟨(x, y) :: s.edges, s.chains⟩ c' where
+  root := h.root
   paths := h.paths
   edge p hp hne := by
     obtain ⟨q, hq, B, e, hl⟩ := h.edge p hp hne
@@ -115,7 +118,7 @@ theorem SimOk.rooted {s : RomSim} {c c' : RomCache} (h : SimOk s c) {x y r : Com
     have hr : q'.1 = r := h.paths q' hq' (r, β) hrβ h1.symm
     rw [← hB, hr, Common.absorb_blockTo hrx] at hl
     exact hl hx
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨List.mem_cons_of_mem _ h.root, ?_, ?_, ?_⟩
   · intro p hp q hq e
     rcases List.mem_cons.mp hp with rfl | hp <;> rcases List.mem_cons.mp hq with rfl | hq
     · rfl
@@ -187,7 +190,7 @@ theorem SimOk.query {s : RomSim} {c : RomCache} (h : SimOk s c) (t : LSpec.Domai
       lazyOps.hash data from rfl, runS_hash] at hw
     simp only [support_map, Set.mem_image] at hw
     obtain ⟨v, hv, rfl⟩ := hw
-    exact ⟨h.paths, h.edge, fun z hz ↦
+    exact ⟨h.root, h.paths, h.edge, fun z hz ↦
       h.inr z (by rwa [(Common.roStep_support _ c hv).2.2 _ (by simp)] at hz)⟩
   · rw [runS_permQuery] at hw
     simp only [support_map, Set.mem_image] at hw
@@ -197,7 +200,7 @@ theorem SimOk.query {s : RomSim} {c : RomCache} (h : SimOk s c) (t : LSpec.Domai
       lazyOps.program data digest from rfl, runS_program] at hw
     simp only [support_pure, Set.mem_singleton_iff] at hw
     subst hw
-    exact ⟨h.paths, h.edge, fun z hz ↦
+    exact ⟨h.root, h.paths, h.edge, fun z hz ↦
       h.inr z (by rwa [QueryCache.cacheQuery_of_ne c _ (by simp)] at hz)⟩
   · rw [show (liftM (LSpec.query (.inr (.inr leaves))) : OracleComp LSpec _) =
       lazyOps.note leaves from rfl, runS_note] at hw
