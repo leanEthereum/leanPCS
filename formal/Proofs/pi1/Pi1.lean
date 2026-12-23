@@ -74,6 +74,10 @@ The Fiat–Shamir chain theorem for `n` rounds (`Pi1.Sound.Chain.Pr_lostWon_le`)
 chain of the transcript lost at its start and won at its end, for the words `pcsExtractor` reads under its
 commitments, has probability at most `chainBound`, from the round-by-round PIOP's counts and leanPCS's level-0 lists.
 
-Not yet here: π1's instance of the chain (its `ChainSpec`, the code link from `Spec.Pi1.reduce`), the identity
+The code link's toolkit (`Pi1.Sound.Code`): runs of `ChannelM`, observational equality up to the zeros' order,
+chain programs on Spec's channel (`runW`), π1-rec4's rounds (`rounds`, `layout`), the sumcheck read as rounds
+(`sumcheckDrawn_eq`).
+
+Not yet here: the code link itself (`reduce` as `runW`), π1's instance of the chain (its `ChainSpec`), the identity
 model, the narrow rounds' count, completeness.
 -/
