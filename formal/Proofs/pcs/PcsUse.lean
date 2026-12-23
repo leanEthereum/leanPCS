@@ -3,6 +3,8 @@ module
 public import Base
 public import Security.Frame
 public import PcsUse.Basic
+public import PcsUse.Run
+public import PcsUse.Multi
 
 /-!
 # PcsUse
