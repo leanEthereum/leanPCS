@@ -32,7 +32,7 @@ use leanvm_rec::pi2::prover::{
     verify_openings,
 };
 use leanvm_rec::pi2::synth::{self, Built, Design};
-use leanvm_rec::pi2::verifier::Spec;
+use leanvm_rec::pi2::verifier::{Fold, Spec};
 use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::field::E;
 use primitives::field::{F64, F192};
@@ -50,11 +50,21 @@ struct Fixture {
 }
 
 fn fixture(circuit: Circuit, witness: Vec<F64>, public_input: [u8; 32], values: Vec<PublicValue>) -> Fixture {
+    fixture_with(circuit, witness, public_input, values, Fold::Values)
+}
+
+fn fixture_with(
+    circuit: Circuit,
+    witness: Vec<F64>,
+    public_input: [u8; 32],
+    values: Vec<PublicValue>,
+    fold: Fold,
+) -> Fixture {
     let public = public_scalars(&public_input, &values);
     circuit
         .check(&witness, &public, F192::new(0x1234, 0x5678, 0x9abc))
         .expect("the witness satisfies the circuit");
-    let spec = Spec::of(&circuit);
+    let spec = Spec::of(&circuit).with_fold(&circuit, fold);
     let setup = Setup::new(&circuit);
     let iv = prover::iv(&PI1_IV, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
     Fixture {
@@ -69,6 +79,10 @@ fn fixture(circuit: Circuit, witness: Vec<F64>, public_input: [u8; 32], values: 
 }
 
 fn built(design: &Design) -> Fixture {
+    built_with(design, Fold::Values)
+}
+
+fn built_with(design: &Design, fold: Fold) -> Fixture {
     let Built {
         circuit,
         witness,
@@ -76,7 +90,7 @@ fn built(design: &Design) -> Fixture {
         values,
         ..
     } = synth::build(design, 0x5eed);
-    fixture(circuit, witness, public_input, values)
+    fixture_with(circuit, witness, public_input, values, fold)
 }
 
 /// Positions whose value nothing constrains: spare self-loops no formula reads. (A hole's value is constrained: no push
@@ -98,6 +112,13 @@ fn unconstrained(circuit: &Circuit) -> Vec<bool> {
         .collect()
 }
 
+/// Every claim true but `Q`'s (the third).
+fn only_q_false(spec: &Spec) -> Vec<bool> {
+    let mut holds = vec![true; spec.claims()];
+    holds[2] = false;
+    holds
+}
+
 fn honest_and_mutated(f: &Fixture, mutations: usize) {
     let proved = prove(
         &f.circuit,
@@ -110,7 +131,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
     );
     assert_eq!(
         claims_hold(&proved, &f.setup),
-        [true; 3],
+        vec![true; f.spec.claims()],
         "the honest proof's claims hold"
     );
     let stream = proved.stream.clone();
@@ -137,18 +158,25 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         Ok(())
     );
 
-    // A flipped byte of the stream: the claims are not the ones the openings prove.
+    // A flipped byte of the stream: rejected (the sumcheck fold's last round), or the claims are not the ones the
+    // openings prove.
     for at in [0, stream.len() / 2, stream.len() - 1] {
         let mut bad = stream.clone();
         bad[at] ^= 0x20;
-        let (other, _) = leanvm_rec::pi2::verifier::verify(
+        let other = match leanvm_rec::pi2::verifier::verify(
             &f.spec,
             &f.iv,
             &contract::claim_of(&f.public_input),
             &bad,
             leanvm_statement::transcript::Checks::Enforce,
-        )
-        .expect("the length");
+        ) {
+            Ok((other, _)) => other,
+            Err(e) => {
+                assert_eq!(e, leanvm_statement::VerifierError::RecSumcheck, "byte {at} flipped");
+                assert_eq!(f.spec.fold, Fold::Sumcheck);
+                continue;
+            }
+        };
         assert!(
             verify_openings(
                 f.circuit.log_n,
@@ -214,7 +242,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
     // and the claim on `Q` is the false one.
     assert_eq!(
         claims_hold(&proved, &f.setup),
-        [true, true, false],
+        only_q_false(&f.spec),
         "a public element changed"
     );
     let mut public_input = f.public_input;
@@ -231,7 +259,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
     );
     assert_eq!(
         claims_hold(&proved, &f.setup),
-        [true, true, false],
+        only_q_false(&f.spec),
         "the public input changed"
     );
 }
@@ -239,6 +267,84 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
 #[test]
 fn small_d16v() {
     honest_and_mutated(&built(&synth::small_d16v(11)), 24);
+}
+
+/// The sumcheck fold (`docs/night/s32diet.md`) on the small circuit: the honest proof's four claims hold and the
+/// openings prove them; a flipped stream byte, a broken push, a public element or the public input changed: a false
+/// claim.
+#[test]
+fn small_d16v_sumcheck() {
+    let f = built_with(&synth::small_d16v(11), Fold::Sumcheck);
+    assert_eq!(
+        f.spec.values(),
+        4 * 4 + 4,
+        "σ(t), 4r + 1 coefficients, two scaled evaluations"
+    );
+    honest_and_mutated(&f, 24);
+}
+
+/// The sumcheck fold against a prover that sends a false `Θ` (what a broken witness needs for `Q`'s claim): the later
+/// rounds honest, so their sums carry the error, and `ĝ(r_1) / eq(0, r_1)` solved so that the last round checks. The
+/// verifier accepts the stream, but `W`'s first claim (its value `ĝ(r_1)` no longer `W`'s) and `Q`'s are false. On a
+/// broken witness, likewise. A stream with a round's coefficient changed is rejected outright (the last round).
+#[test]
+fn sumcheck_fold_rejects_a_false_theta() {
+    let f = built_with(&synth::small_d16v(11), Fold::Sumcheck);
+    let prove_as = |w: &[F64], cheat: Cheat| {
+        prove_cheating(
+            &f.circuit,
+            &f.spec,
+            &f.setup,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            &f.values,
+            w,
+            false,
+            cheat,
+        )
+    };
+    for e in [F192::new(1, 0, 0), F192::new(0, 7, 3)] {
+        let proved = prove_as(&f.witness, Cheat::ShiftTheta(e));
+        assert_eq!(claims_hold(&proved, &f.setup), [false, true, false, true], "Θ + {e:?}");
+    }
+    let free = unconstrained(&f.circuit);
+    let i = (0..f.circuit.n())
+        .rev()
+        .find(|&i| !free[i])
+        .expect("a constrained position");
+    let mut bad = f.witness.clone();
+    bad[i] += F64(3);
+    let honest = prove_as(&bad, Cheat::None);
+    assert_eq!(
+        claims_hold(&honest, &f.setup),
+        only_q_false(&f.spec),
+        "a broken witness"
+    );
+    let shifted = prove_as(&bad, Cheat::ShiftTheta(F192::new(0, 0, 5)));
+    assert_eq!(
+        claims_hold(&shifted, &f.setup),
+        [false, true, false, true],
+        "a broken witness, Θ off"
+    );
+    // A round's coefficient changed (after `σ(t)`: round 0's `c_0`, then later ones): the last round does not check.
+    let stream = &honest.stream;
+    let values_at = stream.len() - 24 * f.spec.values();
+    for k in [1usize, 2, 4, 9, 4 * 4 + 1] {
+        let mut bad_stream = stream.clone();
+        bad_stream[values_at + 24 * k + 23] ^= 1;
+        assert_eq!(
+            leanvm_rec::pi2::verifier::verify(
+                &f.spec,
+                &f.iv,
+                &contract::claim_of(&f.public_input),
+                &bad_stream,
+                leanvm_statement::transcript::Checks::Enforce,
+            )
+            .err(),
+            Some(leanvm_statement::VerifierError::RecSumcheck),
+            "value {k} after t changed"
+        );
+    }
 }
 
 /// `Memory::Low` (`Q`'s codeword encoded again, `σ` and `κ` on the extension coset made again, no stack kept) proves
@@ -551,9 +657,9 @@ fn small_pi1() -> Vec<Vec<CallWord>> {
     ]
 }
 
-fn contract_checks(design: Design) {
+fn contract_checks(design: Design, fold: Fold) {
     deep(move || {
-        let f = built(&design);
+        let f = built_with(&design, fold);
         let pi1 = small_pi1();
         let inst = Instance::new(&f.circuit, &f.spec, f.setup.root(), f.setup.ood(), &PI1_IV, &pi1);
         assert_eq!(inst.iv, f.iv, "the instance's IV is the prover's");
@@ -634,5 +740,11 @@ fn contract_checks(design: Design) {
 
 #[test]
 fn contract_d16v() {
-    contract_checks(synth::small_d16v(11));
+    contract_checks(synth::small_d16v(11), Fold::Values);
+}
+
+/// The sumcheck fold's contract = its Rust verifier (word for word), its statement the honest claims'.
+#[test]
+fn contract_d16v_sumcheck() {
+    contract_checks(synth::small_d16v(11), Fold::Sumcheck);
 }

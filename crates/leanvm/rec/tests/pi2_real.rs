@@ -32,7 +32,7 @@ use leanvm_rec::circuit::compile::{Compiled, Inputs, S32_LOG_WIDTH, log_width_fr
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, public_scalars, verify_openings};
-use leanvm_rec::pi2::verifier::Spec;
+use leanvm_rec::pi2::verifier::{Fold, Spec};
 use leanvm_statement::shapes::PROGRAM_IV;
 use pcs_claim::lean_pcs::PcsClaim;
 use primitives::field::F192;
@@ -67,12 +67,14 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
     (v, c, iv)
 }
 
-/// The rows' name: D8t's (8, deployed) or S32's (32).
+/// The rows' name: D8t's (8, deployed) or S32's (32), `S32sc` with the sumcheck fold (`PI2_FOLD=sumcheck`,
+/// `docs/night/s32diet.md`).
 fn rows(log_row: usize) -> &'static str {
-    if log_row == S32_LOG_WIDTH as usize {
-        "S32"
-    } else {
-        "D8t"
+    match (log_row == S32_LOG_WIDTH as usize, Fold::from_env()) {
+        (true, Fold::Values) => "S32",
+        (true, Fold::Sumcheck) => "S32sc",
+        (false, Fold::Values) => "D8t",
+        (false, Fold::Sumcheck) => "D8tsc",
     }
 }
 
@@ -83,7 +85,7 @@ fn peak_memory() -> String {
 fn gas(name: &str) {
     let (_, c, pi1_iv) = real(name);
     let circuit = adapt::adapt(&c.finished.circuit);
-    let spec = Spec::of(&circuit);
+    let spec = Spec::of(&circuit).with_fold(&circuit, Fold::from_env());
     let terms: usize = spec
         .groups
         .iter()
@@ -294,7 +296,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     circuit
         .check(&witness, &public_scalars(&public_input, &values), F192::new(3, 5, 7))
         .expect("the adapted circuit holds");
-    let spec = Spec::of(&circuit);
+    let spec = Spec::of(&circuit).with_fold(&circuit, Fold::from_env());
     println!(
         "{name} × {}: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
         rows(circuit.log_row),
@@ -318,7 +320,11 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     for (step, s) in &proved.timings {
         println!("   {s:>7.2} s  {step}");
     }
-    assert_eq!(claims_hold(&proved, &setup), [true; 3], "the claims hold on the stacks");
+    assert_eq!(
+        claims_hold(&proved, &setup),
+        vec![true; spec.claims()],
+        "the claims hold on the stacks"
+    );
     let stream = proved.stream.clone();
     let start = std::time::Instant::now();
     let (reduced, roots, openings) = open(proved, &setup);
@@ -517,4 +523,12 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "a4c187bcb9a485e0819bb265a1f6c125a0164cf2b5d6a5f06e08c61871a54179",
         "a3826066d3d4a3d771e106504b40fb4a0c30cb6064943ee6cced2a4ad9439c60",
     ], (51_739, 74_703, 78_344)),
+    // S32 with the sumcheck fold (`PI2_FOLD=sumcheck`, `docs/night/s32diet.md`), pinned 2026-12-23.
+    ("keccak8_rec4", "S32sc", [
+        "a01c7928379d806f3211ed7f42054f26d4328b3ac387f4cd87b22f974ac245c2",
+        "6ef09faa1be27e6e3afd1b80144ce7a9bdf2a6685cf51bf100b7fe7b1b6f427371a2d175f3a38bb3",
+        "3edb012568169f48cb34bdf6d53fba5dcc0b3b5ff58bb4d7dcdfee1a23baca800bb149a7a9ef597d",
+        "74871ba0c2ad8346655c15a29de699f57dde894e037184ad6c1029403012c7da",
+        "75f8ac9b4c7a8eeec65e9a4e212a8b8b5e70ee8f2a15a6cf218151ad64756f35",
+    ], (39_930, 59_438, 64_520)),
 ];

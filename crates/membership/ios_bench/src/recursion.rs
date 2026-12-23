@@ -42,6 +42,7 @@ fn prove(dir: &Path, log_width: u8, repeat: usize, tx: &mpsc::Sender<String>) ->
         dir,
         Options {
             log_width,
+            fold: leanvm_rec::pi2::verifier::Fold::Values,
             fast: false,
             late_stripe: false,
             // π2 at `2^24` positions (D8t): its big tables in files, which iOS does not count.

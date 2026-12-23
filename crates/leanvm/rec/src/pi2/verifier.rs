@@ -48,7 +48,7 @@ use leanvm_statement::transcript::{
 use primitives::field::{F64, F192};
 use quotient::domain::point;
 
-use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
+use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants, vanishing};
 
 /// The transcript's name (π2v10, `docs/night/eipfaithful.md`: the EIP draft's proof frame): the seed hashes the name,
 /// the IV and the frame's resolved claim ([`resolved_claim`]: `k ‖ m ‖ key ‖ msg`, the key the PIOP contract's
@@ -57,6 +57,37 @@ use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_c
 /// own claims. One name for every row width (D8t's 8, the tests' 16): the IV binds the width, as it hashes the
 /// circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment (`prover::iv`).
 pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
+
+/// The transcript's name with the sumcheck fold ([`Fold::Sumcheck`], `docs/night/s32diet.md`): its stream after `t` is
+/// not π2v10's, and the name keeps the two apart (the IV binds the circuit, not the fold).
+pub const NAME_SUMCHECK: &[u8] = b"leanvm-rec-pi2v10-sumcheck";
+
+/// How the verifier learns the row's cells at `t`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fold {
+    /// The `2^r` fold values `a_k` (π2v10), bound by one claim on `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …)`.
+    #[default]
+    Values,
+    /// A sumcheck over the fold values' cube (`docs/night/s32diet.md`): the identity reads the row's cells only through
+    /// one quadratic form `Θ(v)` (its pushes and `v_0`), which is `Σ_{k_1, k_2} M(k_1, k_2) a_{k_1} a_{k_2} + Σ_k
+    /// L(k) a_k + Θ_0` in the fold values `a_k = ĝ(k)` (`ĝ` the multilinear `W`'s claims evaluate at `(·, w_r, …)`).
+    /// The stream after `t`: `σ(t)`, then `2r` rounds of a degree-2 sumcheck over `(k_1, k_2) ∈ {0,1}^{2r}` (three
+    /// coefficients the first round, whose sum is `Θ`, two the others), then `ĝ(r_1) / eq(0, r_1)` and
+    /// `ĝ(r_2) / eq(0, r_2)`: `4r + 4` values (24 at `r = 5`, against `2^r + 1 = 33`). `W` has two claims, at
+    /// `(r_1, w_r, …)` and `(r_2, w_r, …)`.
+    Sumcheck,
+}
+
+impl Fold {
+    /// The fold `PI2_FOLD` names for the tests and `bench.sh`: `values` (π2v10's, when unset) or `sumcheck`.
+    pub fn from_env() -> Self {
+        match std::env::var("PI2_FOLD").as_deref() {
+            Err(_) | Ok("values") => Self::Values,
+            Ok("sumcheck") => Self::Sumcheck,
+            Ok(other) => panic!("PI2_FOLD={other}: values or sumcheck"),
+        }
+    }
+}
 
 /// The proof frame's key: the PIOP contract's 20-byte address, then its `piop_key`, 12 zero bytes (none: the
 /// contract's constants are its code; the EIP draft's `k = 32`). The one constant to change for another key length.
@@ -182,6 +213,25 @@ pub struct Spec {
     pub max_gamma: usize,
     /// In rows of 32 or more: the groups' formulas as sums of shared atoms ([`SumPlan`]), else `None`.
     pub sums: Option<SumPlan>,
+    /// How the verifier learns the row's cells at `t` ([`Fold`]; [`Spec::with_fold`]).
+    pub fold: Fold,
+    /// With [`Fold::Sumcheck`]: each group's pairs as runs of one block whose roles are a coset of a subspace, their
+    /// indicators summed by that subspace's polynomial ([`IndicatorRun`]); else every pair its own run.
+    pub runs: Vec<Vec<IndicatorRun>>,
+}
+
+/// Pairs of one group in one block whose roles are a coset `k + R` of a subspace `R` of the row: their indicators'
+/// sum `Σ_{ρ ∈ R} w_m / (X + γ(ρ))` (`X = Ẑ_s(t) + Ẑ_s(c_k)`, `γ = Ẑ_s` on the row's points, `F_2`-linear and injective
+/// there) is `w_m c_R / Z_R(X)`, `Z_R` the subspace polynomial of `γ(R)` (`Z_{j+1}(x) = Z_j(x) (Z_j(x) + Z_j(g_j))`)
+/// and `c_R = Π_j Z_j(g_j)` its linear coefficient: the same value as the pairs' fractions, with `2 dim R` products
+/// for `2^{dim R}` pairs. In rows of 32 a glue region's units share a formula relative to their role, so its pairs come
+/// in such runs (`docs/night/s32diet.md` §3).
+#[derive(Clone, Debug, PartialEq)]
+pub struct IndicatorRun {
+    /// The run's first pair (its coset's base `c_k`, its block size `s`).
+    pub pair: usize,
+    /// `Z_j(g_j)` for the subspace's basis `g_j = γ(b_j)`, in order (none: one pair).
+    pub steps: Vec<F64>,
 }
 
 /// The groups' formulas (relative to their role, [`Spec::of`]) as sums of shared atoms, in rows of 32 or more
@@ -318,6 +368,99 @@ pub fn kappa_terms(circuit: &Circuit) -> Vec<(SpecPair, F64)> {
         .collect()
 }
 
+/// The subspaces of `F_2^r` (as sets of their points, each with a basis), largest first.
+fn subspaces(r: usize) -> Vec<(Vec<usize>, Vec<usize>)> {
+    // Every basis in reduced echelon form: distinct leading bits, each vector's other leading bits clear.
+    let mut out: Vec<(Vec<usize>, Vec<usize>)> = Vec::new();
+    for leads in 0usize..1 << r {
+        let lead: Vec<usize> = (0..r).filter(|&b| leads >> b & 1 == 1).collect();
+        // Each basis vector `1 << l` plus free bits below `l` that are not leading bits.
+        let free: Vec<Vec<usize>> = lead
+            .iter()
+            .map(|&l| (0..l).filter(|&b| leads >> b & 1 == 0).collect())
+            .collect();
+        let choices: usize = free.iter().map(|f| f.len()).sum();
+        for mut pick in 0usize..1 << choices {
+            let basis: Vec<usize> = lead
+                .iter()
+                .zip(&free)
+                .map(|(&l, f)| {
+                    let mut v = 1 << l;
+                    for &b in f {
+                        if pick & 1 == 1 {
+                            v |= 1 << b;
+                        }
+                        pick >>= 1;
+                    }
+                    v
+                })
+                .collect();
+            let mut points = vec![0usize];
+            for &b in &basis {
+                let more: Vec<usize> = points.iter().map(|&x| x ^ b).collect();
+                points.extend(more);
+            }
+            out.push((points, basis));
+        }
+    }
+    out.sort_by_key(|(points, _)| std::cmp::Reverse(points.len()));
+    out
+}
+
+/// Each group's pairs as runs ([`IndicatorRun`]): the pairs of one block, their roles split greedily into the largest
+/// cosets of subspaces they hold.
+fn indicator_runs(circuit: &Circuit, spec: &Spec) -> Vec<Vec<IndicatorRun>> {
+    let (m, r) = (circuit.log_n, circuit.log_row);
+    let e = coset_constants(r, m - r);
+    let all = subspaces(r);
+    spec.groups
+        .iter()
+        .map(|g| {
+            let mut blocks: std::collections::BTreeMap<(usize, usize), Vec<usize>> = Default::default();
+            for &p in &g.pairs {
+                let pair = &circuit.pairs[p];
+                blocks.entry((pair.first_row, pair.log_rows)).or_default().push(p);
+            }
+            let mut runs = Vec::new();
+            for ((_, s), pairs) in blocks {
+                let norm = e[..s].iter().fold(F64::ONE, |acc, &x| acc * x);
+                let gamma = |role: usize| vanishing(point(role), &e, s) * norm.inv();
+                let mut left: std::collections::BTreeMap<usize, usize> =
+                    pairs.iter().map(|&p| (circuit.pairs[p].role, p)).collect();
+                while let Some((&first, _)) = left.iter().next() {
+                    // The largest coset `k + R` in what is left, `k` its least role.
+                    let (k, basis) = all
+                        .iter()
+                        .find_map(|(points, basis)| {
+                            left.keys()
+                                .find(|&&k| points.iter().all(|&x| left.contains_key(&(k ^ x))))
+                                .map(|&k| (k, basis.clone()))
+                        })
+                        .unwrap_or((first, Vec::new()));
+                    let mut points = vec![0usize];
+                    for &b in &basis {
+                        let more: Vec<usize> = points.iter().map(|&x| x ^ b).collect();
+                        points.extend(more);
+                    }
+                    let pair = left[&k];
+                    for x in points {
+                        left.remove(&(k ^ x));
+                    }
+                    // `κ_j = Z_j(g_{j+1})`, `Z_0(x) = x`, `Z_{j+1}(x) = Z_j(x) (Z_j(x) + κ_j)`.
+                    let mut steps: Vec<F64> = Vec::new();
+                    for &b in &basis {
+                        let z = steps.iter().fold(gamma(b), |z, &kappa| z * (z + kappa));
+                        assert_ne!(z, F64::ZERO, "γ is injective on the row");
+                        steps.push(z);
+                    }
+                    runs.push(IndicatorRun { pair, steps });
+                }
+            }
+            runs
+        })
+        .collect()
+}
+
 /// `Ẑ_s`'s recursion constants `c_1 … c_count`.
 fn normalised_constants(e: &[F64]) -> Vec<F64> {
     let mut norm = F64::ONE;
@@ -406,12 +549,44 @@ impl Spec {
             ports: circuit.public.len(),
             max_gamma: circuit.max_gamma(),
             sums,
+            fold: Fold::Values,
+            runs: Vec::new(),
         }
     }
 
-    /// Scalars the proof sends after the roots: the `2^r` fold values and `σ(t)`.
+    /// The verifier with `fold` ([`Fold`]): with the sumcheck, its groups' indicators by runs ([`IndicatorRun`]).
+    pub fn with_fold(mut self, circuit: &Circuit, fold: Fold) -> Self {
+        self.fold = fold;
+        self.runs = match fold {
+            Fold::Values => Vec::new(),
+            Fold::Sumcheck => indicator_runs(circuit, &self),
+        };
+        self
+    }
+
+    /// The transcript's name: π2v10's, or [`NAME_SUMCHECK`].
+    pub fn name(&self) -> &'static [u8] {
+        match self.fold {
+            Fold::Values => NAME,
+            Fold::Sumcheck => NAME_SUMCHECK,
+        }
+    }
+
+    /// π2's claims: `W`'s, the setup's, `Q`'s, and with the sumcheck `W`'s second.
+    pub fn claims(&self) -> usize {
+        match self.fold {
+            Fold::Values => CLAIMS,
+            Fold::Sumcheck => CLAIMS + 1,
+        }
+    }
+
+    /// Scalars the proof sends after the roots: the `2^r` fold values and `σ(t)`; with the sumcheck, `σ(t)`, the
+    /// rounds' `4r + 1` coefficients and the two scaled evaluations.
     pub fn values(&self) -> usize {
-        (1 << self.log_row) + 1
+        match self.fold {
+            Fold::Values => (1 << self.log_row) + 1,
+            Fold::Sumcheck => 4 * self.log_row + 4,
+        }
     }
 
     /// The largest block size.
@@ -436,6 +611,8 @@ pub struct Reduced<S> {
     pub quotient: (Vec<S>, S),
     /// The setup's `σ(t)`.
     pub setup: (Vec<S>, S),
+    /// With the sumcheck fold, `W`'s second claim (at `(r_2, w_r, …)`); the first is [`Reduced::witness`].
+    pub witness2: Option<(Vec<S>, S)>,
 }
 
 /// π2's three committed stacks, which its claims are on.
@@ -450,13 +627,17 @@ pub enum Pi2Stack {
 }
 
 impl<S> Reduced<S> {
-    /// The three claims in the contract's order, each with its stack: `W`, the setup, then `Q`.
-    pub fn claims(&self) -> [(Pi2Stack, &(Vec<S>, S)); CLAIMS] {
-        [
+    /// The claims in the contract's order, each with its stack: `W`, the setup, `Q`, then (sumcheck fold) `W`'s second.
+    pub fn claims(&self) -> Vec<(Pi2Stack, &(Vec<S>, S))> {
+        let mut out = vec![
             (Pi2Stack::Witness, &self.witness),
             (Pi2Stack::Setup, &self.setup),
             (Pi2Stack::Quotient, &self.quotient),
-        ]
+        ];
+        if let Some(second) = &self.witness2 {
+            out.push((Pi2Stack::Witness, second));
+        }
+        out
     }
 }
 
@@ -579,6 +760,17 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();
+    if spec.fold == Fold::Sumcheck {
+        let head = Head {
+            public,
+            roots: [witness_root, quotient_root],
+            oods: [witness_ood, quotient_ood],
+            alpha,
+            gamma,
+            t,
+        };
+        return reduce_sumcheck(spec, head, channel);
+    }
     let a = channel.next_scalars(1 << r)?;
     let sigma_t = channel.next_scalar()?;
     let rho = channel.sample();
@@ -798,13 +990,338 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         witness: (witness_point, fold[0]),
         quotient: (quotient_point, quotient_value),
         setup: (setup_point, sigma_t),
+        witness2: None,
+    })
+}
+
+/// What [`reduce`] has read and drawn up to `t`.
+struct Head<S> {
+    public: Vec<S>,
+    roots: [[S; 2]; 2],
+    oods: [S; 2],
+    alpha: S,
+    gamma: S,
+    t: S,
+}
+
+/// The quantities at `t` that read no cell: `t`'s digits, `Ẑ_s(t)`, each group's indicators as one fraction (by runs,
+/// [`IndicatorRun`]: a numerator `None` is one), `γ`'s powers, the public side `c(α) = C_n / C_d`.
+pub struct AtT<S> {
+    pub w: Vec<S>,
+    pub zt: Vec<S>,
+    pub groups: Vec<(Option<S>, S)>,
+    pub gammas: Vec<S>,
+    pub c_num: S,
+    pub c_den: S,
+}
+
+/// [`AtT`] (the sumcheck fold's: its groups' indicators by runs).
+pub fn at_t<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gamma: S, t: S) -> AtT<S> {
+    let m = spec.log_n;
+    let one = S::one();
+    let w = {
+        let _phase = enter("pi2: digits");
+        let mut w = vec![t];
+        for l in 0..m {
+            let x = w[l];
+            w.push(x.square() + x);
+        }
+        w
+    };
+    let zt = {
+        let _phase = enter("pi2: indicators (block vanishing polynomials)");
+        let mut zt = vec![t];
+        for s in 1..=spec.max_log_rows() {
+            let z = zt[s - 1];
+            zt.push(z + base::<S>(spec.c[s - 1]) * z.square());
+        }
+        zt
+    };
+    // A run's fraction: `(c_R, Z_R(X))`, `X` its first pair's denominator; a group's, its runs' summed: `N ← N d + D n`,
+    // `D ← D d`.
+    let groups: Vec<(Option<S>, S)> = {
+        let _phase = enter("pi2: indicators (denominators)");
+        spec.runs
+            .iter()
+            .map(|runs| {
+                let mut acc: Option<(Option<S>, S)> = None;
+                for run in runs {
+                    let pair = &spec.pairs[run.pair];
+                    let x = zt[pair.log_rows] + base::<S>(pair.z);
+                    let d = run.steps.iter().fold(x, |z, &kappa| z * (z + base::<S>(kappa)));
+                    let c = run.steps.iter().fold(F64::ONE, |acc, &kappa| acc * kappa);
+                    let n = (c != F64::ONE).then(|| base::<S>(c));
+                    acc = Some(match acc {
+                        None => (n, d),
+                        Some((an, ad)) => {
+                            let left = match an {
+                                None => d,
+                                Some(an) => an * d,
+                            };
+                            let right = match n {
+                                None => ad,
+                                Some(n) => n * ad,
+                            };
+                            (Some(left + right), ad * d)
+                        }
+                    });
+                }
+                acc.expect("a group has a pair")
+            })
+            .collect()
+    };
+    let gammas = leanvm_statement::scalar::powers(gamma, spec.max_gamma + 1);
+    let (c_num, c_den) = {
+        let _phase = enter("pi2: public side (ports)");
+        let mut terms = spec.port_terms.iter().map(|j| {
+            (
+                lin(&j.value, &|c| public[c], &gammas),
+                alpha + base::<S>(point(j.tag as usize)),
+            )
+        });
+        match terms.next() {
+            None => (S::zero(), one),
+            Some((f, d)) => terms.fold((f, d), |(n, d), (f, x)| (n * x + d * f, d * x)),
+        }
+    };
+    AtT {
+        w,
+        zt,
+        groups,
+        gammas,
+        c_num,
+        c_den,
+    }
+}
+
+/// A formula's value in the sumcheck's last round: its linear part at `p`, its products bilinear in `(p, q)` (`a`'s
+/// cells at `p`, `b`'s at `q`), its constants one. With `u` the row's cells, `(a(u) + a_c)(b(u) + b_c)` is
+/// `a(u) b(u) + b_c a(u) + a_c b(u) + a_c b_c`, so a product is `(a(p) + a_c)(b(q) + b_c) + a_c (b(p) + b(q))`.
+pub fn formula_bilinear<S: Scalar>(f: &Formula, p: &dyn Fn(usize) -> S, q: &dyn Fn(usize) -> S, gammas: &[S]) -> S {
+    f.products.iter().fold(lin(&f.lin, p, gammas), |acc, (c, a, b)| {
+        let mut x = lin(a, p, gammas) * lin(b, q, gammas);
+        if let Some(ac) = &a.constant {
+            let b_bare = Lin {
+                terms: b.terms.clone(),
+                constant: None,
+            };
+            x = x + coeff(ac, gammas) * (lin(&b_bare, p, gammas) + lin(&b_bare, q, gammas));
+        }
+        acc + if c.is_one() { x } else { coeff(c, gammas) * x }
+    })
+}
+
+/// The pushes' fraction `A / B = Σ_g (N_g / D_g)(E_g + v_0)` (and `κ`'s), every group's formula evaluated by
+/// [`formula_bilinear`] at `(p, q)` (the shared atoms of [`SumPlan`] likewise: a cell `p_c`, a product `p_a q_b`), `v_0`
+/// as `p_0`. At `p = q = u` it is the identity's `A / B` at the row's cells `u`; `B` reads no cell.
+pub fn pushes_bilinear<S: Limbs>(spec: &Spec, at: &AtT<S>, p: &[S], q: &[S]) -> (S, S) {
+    let _phase = enter("pi2: push formulas");
+    let one = S::one();
+    let v0 = p[0];
+    let mut acc: (Option<S>, Option<S>) = (None, None);
+    let atoms: Vec<S> = match &spec.sums {
+        None => Vec::new(),
+        Some(plan) => {
+            let mut atoms = p.to_vec();
+            for &(a, b) in &plan.products {
+                atoms.push(p[a] * q[b]);
+            }
+            for &(a, b) in &plan.pairs {
+                let x = atoms[a] + atoms[b];
+                atoms.push(x);
+            }
+            atoms
+        }
+    };
+    for (gi, (group, &(numerator, denominator))) in spec.groups.iter().zip(&at.groups).enumerate() {
+        let planned = spec.sums.as_ref().and_then(|plan| plan.groups[gi].as_ref());
+        let e = match planned {
+            Some((constant, set)) => set.iter().fold(base::<S>(*constant), |acc, &a| acc + atoms[a]),
+            None => formula_bilinear(
+                &group.formula,
+                &|c| p[c ^ group.role],
+                &|c| q[c ^ group.role],
+                &at.gammas,
+            ),
+        };
+        let value = e + v0;
+        let term = match numerator {
+            None => value,
+            Some(n) => n * value,
+        };
+        acc = match acc {
+            (Some(a), Some(b)) => (Some(a * denominator + b * term), Some(b * denominator)),
+            _ => (Some(term), Some(denominator)),
+        };
+    }
+    for &(pair, k) in &spec.kappa {
+        let (value, denominator) = (base::<S>(k), at.zt[0] + base::<S>(pair.z));
+        acc = match acc {
+            (Some(a), Some(b)) => (Some(a * denominator + b * value), Some(b * denominator)),
+            _ => (Some(value), Some(denominator)),
+        };
+    }
+    (acc.0.unwrap_or(S::zero()), acc.1.unwrap_or(one))
+}
+
+/// The identity's coefficients of `v_0` and `A` (`docs/night/s32diet.md` §1): `num_1 = w_m c_h C_n B + Θ`, `Θ = X v_0 +
+/// Y A`, `X = t C_d B ((α + σ(t)) + (α + t))`, `Y = t C_d w_m (α + t)`.
+pub fn theta_coefficients<S: Scalar>(at: &AtT<S>, alpha: S, t: S, sigma_t: S, den: S) -> (S, S) {
+    let z = at.w[at.w.len() - 1];
+    let (a_t, a_s) = (alpha + t, alpha + sigma_t);
+    (t * at.c_den * den * (a_s + a_t), t * at.c_den * z * a_t)
+}
+
+/// `p_c = root · eq(y(c), ρ)` for the row's cells `c < 2^r`, `y_l(c) = w_l + ω_{c >> l}` (the fold values' cube
+/// coordinates of cell `c`): `Π_l (1 + y_l(c) + ρ_l)`, by levels from the top, the odd child its even sibling plus its
+/// parent (`ω_{2k+1} = ω_{2k} + 1`): `2^r - 1` products.
+pub fn eq_cells<S: Scalar>(w: &[S], rho: &[S], root: S) -> Vec<S> {
+    let r = rho.len();
+    let one = S::one();
+    let mut layer = vec![root];
+    for l in (0..r).rev() {
+        let mut next = Vec::with_capacity(2 * layer.len());
+        for (k, &parent) in layer.iter().enumerate() {
+            let f = one + w[l] + rho[l] + base::<S>(point(2 * k));
+            let even = parent * f;
+            next.push(even);
+            next.push(even + parent);
+        }
+        layer = next;
+    }
+    layer
+}
+
+/// The sumcheck fold's reduction after `t` ([`Fold::Sumcheck`], `docs/night/s32diet.md`).
+fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
+    spec: &Spec,
+    head: Head<S>,
+    channel: &mut C,
+) -> Result<Reduced<S>, VerifierError> {
+    let (m, r) = (spec.log_n, spec.log_row);
+    let one = S::one();
+    let Head {
+        public,
+        roots,
+        oods,
+        alpha,
+        gamma,
+        t,
+    } = head;
+    let sigma_t = channel.next_scalar()?;
+    // The sumcheck over `x = k_1 + 2^r k_2`, its top bit first: round `i` binds bit `2r - 1 - i`. The first round's three
+    // coefficients sum to `Θ` (`p(0) + p(1) = c_1 + c_2`); the others' `c_1` is the previous round's value plus `c_2`.
+    let vars = 2 * r;
+    let (theta, point_x, last) = {
+        let _phase = enter("pi2: sumcheck");
+        let first = channel.next_scalars(3)?;
+        let theta = first[1] + first[2];
+        let mut coefficients = (first[0], first[1], first[2]);
+        let mut sum = theta;
+        let mut point_x = vec![S::zero(); vars];
+        for round in 0..vars {
+            if round > 0 {
+                let c0 = channel.next_scalar()?;
+                let c2 = channel.next_scalar()?;
+                coefficients = (c0, sum + c2, c2);
+            }
+            let x = channel.sample();
+            point_x[vars - 1 - round] = x;
+            let (c0, c1, c2) = coefficients;
+            sum = c0 + x * (c1 + x * c2);
+        }
+        (theta, point_x, sum)
+    };
+    // `ĝ(r_1) / eq(0, r_1)`, `ĝ(r_2) / eq(0, r_2)`.
+    let g1 = channel.next_scalar()?;
+    let g2 = channel.next_scalar()?;
+    let (r1, r2) = point_x.split_at(r);
+
+    let at = at_t(spec, &public, alpha, gamma, t);
+    let w = &at.w;
+    let (p, q) = {
+        let _phase = enter("pi2: the row's cells (eq)");
+        (eq_cells(w, r1, g1), eq_cells(w, r2, g2))
+    };
+    let (num, den) = pushes_bilinear(spec, &at, &p, &q);
+    let (x_coefficient, y_coefficient) = theta_coefficients(&at, alpha, t, sigma_t, den);
+    let _phase = enter("pi2: identity and claims");
+    // The last round: `F(r_1, r_2) = eq(0, r_1) eq(0, r_2) (X p_0 + Y A(p, q))`, `p, q` scaled by `g_1, g_2`.
+    let e1 = r1.iter().fold(one, |acc, &x| acc * (one + x));
+    let e2 = r2.iter().fold(one, |acc, &x| acc * (one + x));
+    let e12 = e1 * e2;
+    channel.require_zero(
+        last + e12 * (x_coefficient * p[0] + y_coefficient * num),
+        VerifierError::RecSumcheck,
+    )?;
+    channel.require_nonzero(e12, VerifierError::RecDegenerate)?;
+
+    // The identity at `t`, as [`reduce`]'s with `Θ` for the cells' share.
+    let z = w[m];
+    let a_t = alpha + t;
+    let a_s = alpha + sigma_t;
+    let c_h = a_t * a_s;
+    let tz = t * z;
+    let y1 = c_h + tz;
+    let y2 = c_h + tz * z;
+    let num1 = z * c_h * at.c_num * den + theta;
+    let p1 = z * y1;
+    let p2 = p1 * y2;
+    let p3 = p2 * den;
+    let p4 = p3 * at.c_den;
+    let all = p4 * c_h;
+    channel.require_nonzero(all, VerifierError::RecDegenerate)?;
+    let inv_all = {
+        let _phase = enter("pi2: the inversion");
+        inverse(all)
+    };
+    let inv_p4 = inv_all * c_h;
+    let inv_p3 = inv_p4 * at.c_den;
+    let inv_p2 = inv_p3 * den;
+    let inv_y2 = inv_p2 * p1;
+    let inv_p1 = inv_p2 * y2;
+    let inv_y1 = inv_p1 * z;
+    let inv_z = inv_p1 * y1;
+    let mut w_invs = vec![S::zero(); m + 1];
+    w_invs[m] = inv_z;
+    for l in (0..m).rev() {
+        w_invs[l] = (one + w[l]) * w_invs[l + 1];
+    }
+    let ([ey0, ey1], escale) = extension();
+    let (y0, y1c, scale) = (ext::<S>(ey0), ext::<S>(ey1), ext::<S>(escale));
+    let z0 = tz * inv_y1;
+    let z1 = tz * z * inv_y2;
+    let quotient_value = scale * t * c_h * num1 * inv_p4;
+    let u: Vec<S> = (0..m).map(|l| one + w_invs[l] + w_invs[l + 1]).collect();
+    let [wv, qv, sv] = stack_vars(m);
+    let padded = |point: Vec<S>, vars: usize| -> Vec<S> {
+        let mut point = point;
+        point.resize(vars, S::zero());
+        point
+    };
+    let quotient_point = padded([&u[..], &[z0, z1, y0, y1c]].concat(), qv);
+    let witness_point = |rho: &[S]| padded([rho, &w[r..m]].concat(), wv);
+    let setup_point = padded(w[..m].to_vec(), sv);
+    let pair_points = public
+        .iter()
+        .map(|&x| leanvm_statement::transcript::pair_point(x))
+        .collect();
+    Ok(Reduced {
+        pair_points,
+        public,
+        roots,
+        oods,
+        witness: (witness_point(r1), g1 * e1),
+        quotient: (quotient_point, quotient_value),
+        setup: (setup_point, sigma_t),
+        witness2: Some((witness_point(r2), g2 * e2)),
     })
 }
 
 /// The transcript's seed: the Keccak-256 of the name, the IV and the proof frame's resolved claim (π1's public input
 /// its message), so that the claim is absorbed before any challenge, as the EIP draft requires of a PIOP.
-pub fn seed(iv: &[u8; 32], claim: &[u8]) -> [u8; 32] {
-    keccak256(&[NAME, iv, claim].concat())
+pub fn seed(spec: &Spec, iv: &[u8; 32], claim: &[u8]) -> [u8; 32] {
+    keccak256(&[spec.name(), iv, claim].concat())
 }
 
 /// The verifier on `E` with the Keccak-256 chain, the contract's in Rust: `claim` is the proof frame's resolved claim
@@ -819,7 +1336,7 @@ pub fn verify(
     checks: Checks,
 ) -> Result<(Reduced<E>, Checks), VerifierError> {
     let public_input = public_input_of(claim)?;
-    let mut channel = KeccakChannel::new(seed(iv, claim), stream, checks);
+    let mut channel = KeccakChannel::new(seed(spec, iv, claim), stream, checks);
     let reduced = reduce(spec, statement_words(&public_input), &mut channel)?;
     channel.finish()?;
     Ok((reduced, channel.checks))

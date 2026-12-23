@@ -20,6 +20,7 @@ fn main() {
         pcs_claim::threads_from_env();
         let options = Options {
             log_width: log_width_from_env(),
+            fold: leanvm_rec::pi2::verifier::Fold::from_env(),
             fast: false,
             late_stripe: false,
             files: false,
@@ -29,10 +30,11 @@ fn main() {
         let statement = pipeline
             .contract_statement(&pass)
             .expect("the contract returns a statement");
-        let file = pcs_claim::lean_pcs::statement_file(&statement, &pipeline.opened(&pass));
+        let opened = pipeline.opened(&pass);
+        let file = pcs_claim::lean_pcs::statement_file(&statement, &opened);
         std::fs::write(&out, file).expect("written");
         let hex: String = statement.iter().map(|b| format!("{b:02x}")).collect();
-        println!("{out}: {}, 6 claims, statement {hex}", pipeline.described);
+        println!("{out}: {}, {} claims, statement {hex}", pipeline.described, opened.len());
     };
     let thread = std::thread::Builder::new().stack_size(1 << 30).spawn(job);
     thread.expect("a thread").join().expect("no panic");
