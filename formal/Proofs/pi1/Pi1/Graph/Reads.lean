@@ -313,6 +313,115 @@ theorem sim_sampleNarrow :
       (Channel.sampleNarrow (S := E) (M := ChannelM Id)) :=
   sim_challenge (env := env) true
 
+/-! ## A wide draw -/
+
+theorem wides_spec {h : Nat} {X : Bytes} : ∀ (ks : List Nat) {r : Recorder}, Good r → h < r.nodes.size →
+    valueAt env r h = .rate X →
+    ∃ is r', runR (ks.mapM fun k ↦ Record.node (.wide h k)) r = (.ok is, r') ∧ Good r' ∧ Le r r' ∧ Fixed r r' ∧
+      List.Forall₂ (fun i k ↦ i < r'.nodes.size ∧ valE env r' i = challengeAt X k) is ks
+  | [], r, hg, _, _ => ⟨[], r, rfl, hg, Le.refl r, Fixed.refl r, List.Forall₂.nil⟩
+  | k :: ks, r, hg, hh, hX => by
+    obtain ⟨i, r1, hrun, hn, hg1, hle1, hfix1, -, hv1⟩ :=
+      node_spec (env := env) (n := .wide h k) hg
+        ⟨fun a ha ↦ by simp only [nodeArgs, List.mem_singleton] at ha; rw [ha]; exact hh, by simp⟩
+    have hh1 : h < r1.nodes.size := Nat.lt_of_lt_of_le hh (by simpa using hle1.nodes.length_le)
+    have hX1 : valueAt env r1 h = .rate X := by rw [valueAt_of_le hg hle1 hh, hX]
+    obtain ⟨is, r', hrun', hg', hle', hfix', hall⟩ := wides_spec ks hg1 hh1 hX1
+    have hi : i < r1.nodes.size := (Array.getElem?_eq_some_iff.mp hn).1
+    refine ⟨i :: is, r', ?_, hg', hle1.trans hle', hfix1.trans hfix', List.Forall₂.cons ⟨?_, ?_⟩ hall⟩
+    · rw [List.mapM_cons, runR_bind, hrun]
+      dsimp only
+      rw [runR_bind, hrun']
+      rfl
+    · exact Nat.lt_of_lt_of_le hi (by simpa using hle'.nodes.length_le)
+    · rw [valE_of_le hg1 hle' hi]
+      unfold valE
+      rw [hv1]
+      simp only [nodeVal, Node.evalWith]
+      rw [show (vals env r)[h]! = valueAt env r h from rfl, hX]
+      rfl
+
+theorem runP_mapM_attach (r : Recorder) : ∀ l : List Nat,
+    runP (l.mapM (PM.attach (env := env))) r = (.ok (l.map fun i ↦ (i, valE env r i)), r)
+  | [] => rfl
+  | i :: l => by
+    rw [List.mapM_cons, runP_bind, runP_attach]
+    dsimp only
+    rw [runP_bind, runP_mapM_attach r l]
+    rfl
+
+theorem range_eq_cons {count : Nat} (h : count ≠ 0) : List.range count = 0 :: List.range' 1 (count - 1) := by
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero h
+  rw [List.range_eq_range', List.range'_succ]
+  rfl
+
+theorem sim_sampleWide (count : Nat) :
+    SimAt env w (Channel.sampleWide (S := Nat × E) (M := PM env) count)
+      (Channel.sampleWide (S := E) (M := ChannelM Id) count) := by
+  have hP : Channel.sampleWide (S := Nat × E) (M := PM env) count = if count = 0 then PM.hazard else
+      (PM.lift (Channel.sampleWide (S := Nat) (M := RecordM) count) >>= fun l ↦ l.mapM PM.attach) := rfl
+  rw [hP]
+  split
+  · exact SimAt.hazard
+  rename_i hcount
+  intro r hg _ hc
+  obtain ⟨h, r1, hstep, hg1, hle1, hfix1, hh, hv1⟩ := step_spec (env := env) hg
+  let r2 : Recorder := { r1 with state := h, absorbed := r.cursor }
+  have hg2 : Good r2 := good_step hg1 hh _
+  let X := keccak256RateWith env.π (chanOf env r).absorbing
+  have hvh : valueAt env r2 h = .rate X := by
+    rw [show valueAt env r2 h = valueAt env r1 h by
+      unfold valueAt; rw [vals_of_nodes (r := r1) (r' := r2) rfl rfl], hv1]
+  obtain ⟨i0, r3, hnode, hn3, hg3, hle3, hfix3, -, hv3⟩ :=
+    node_spec (env := env) (n := .low h) hg2
+      ⟨fun a ha ↦ by simp only [nodeArgs, List.mem_singleton] at ha; rw [ha]; exact hh, by simp⟩
+  have hi0 : i0 < r3.nodes.size := (Array.getElem?_eq_some_iff.mp hn3).1
+  have hh3 : h < r3.nodes.size := Nat.lt_of_lt_of_le hh (by simpa using hle3.nodes.length_le)
+  have hX3 : valueAt env r3 h = .rate X := by rw [valueAt_of_le hg2 hle3 hh, hvh]
+  obtain ⟨is, r4, hwides, hg4, hle4, hfix4, hall⟩ := wides_spec (env := env) (List.range' 1 (count - 1)) hg3 hh3 hX3
+  have hrunR : runR (Channel.sampleWide (S := Nat) (M := RecordM) count) r = (.ok (i0 :: is), r4) := by
+    show runR (do
+      let h ← Record.step
+      pure ((← Record.node (.low h)) :: (← (List.range' 1 (count - 1)).mapM fun k ↦ Record.node (.wide h k)))) r = _
+    rw [runR_bind, hstep]
+    dsimp only
+    rw [runR_bind, hnode]
+    dsimp only
+    rw [runR_bind, hwides]
+    rfl
+  have hrun : runP (PM.lift (env := env) (Channel.sampleWide (S := Nat) (M := RecordM) count) >>= fun l ↦
+      l.mapM PM.attach) r = (.ok ((i0 :: is).map fun i ↦ (i, valE env r4 i)), r4) := by
+    rw [runP_bind, runP_lift, hrunR]
+    exact runP_mapM_attach r4 (i0 :: is)
+  have hle24 : Le r r4 := (⟨hle1.nodes, hle1.kernels, hle1.roots⟩ : Le r r2).trans (hle3.trans hle4)
+  have hch : chanOf env r4 = afterChallenge (chanOf env r) (X.take 32) := by
+    rw [chanOf_fixed hg3 hle4 hfix4, chanOf_fixed hg2 hle3 hfix3]
+    rw [chanOf_step hg hle1 hfix1 hv1, keccak256With_eq]
+  rw [hrun]
+  refine ⟨hg4, hle24, by simp [hfix4.roots, hfix3.roots, hfix1.roots, r2],
+    Or.inr ⟨?_, .ok ((List.range count).map (challengeAt X)), ?_, ?_, fun _ _ ↦ trivial⟩⟩
+  · rw [hfix4.cursor, hfix3.cursor]; show r1.cursor ≤ _; rw [hfix1.cursor]; exact hc
+  · rw [runE_sampleWide, hch]
+  · show List.Forall₂ _ _ _
+    rw [range_eq_cons hcount, List.map_cons, List.map_cons]
+    refine List.Forall₂.cons ⟨?_, valOf_v hg4 i0, ?_⟩ ?_
+    · rw [valE_of_le hg3 hle4 hi0]
+      unfold valE
+      rw [hv3]
+      simp only [nodeVal, Node.evalWith]
+      rw [show (vals env r2)[h]! = valueAt env r2 h from rfl, hvh]
+      rfl
+    · rw [valOf_size hg4]; exact Nat.lt_of_lt_of_le hi0 (by simpa using hle4.nodes.length_le)
+    · rw [List.forall₂_map_left_iff, List.forall₂_map_right_iff]
+      exact hall.imp fun i k ⟨hi, hv⟩ ↦ ⟨hv, valOf_v hg4 i, by rw [valOf_size hg4]; exact hi⟩
+
+/-! ## Comparisons -/
+
+theorem same_rel {a : Nat × E} {b : Nat × E} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
+    Channel.same (M := PM env) a b = Channel.same (M := ChannelM Id) a' b' := by
+  show (a.2 == b.2) = (a' == b')
+  rw [ha.1, hb.1]
+
 end Pi1.Graph
 
 end
