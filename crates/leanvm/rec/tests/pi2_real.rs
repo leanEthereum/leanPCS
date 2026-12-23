@@ -319,8 +319,26 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     );
     println!("setup committed in {:.1} s", start.elapsed().as_secs_f64());
 
-    let start = std::time::Instant::now();
     let claim = contract::claim_of(&public_input);
+    // `PI2_WARM=n`: `n` more proofs first, each with its openings, in this process (the allocator and the setup's
+    // spare stack warm, as the pipeline's later passes): their times, and the median.
+    if let Some(n) = std::env::var("PI2_WARM").ok().and_then(|n| n.parse::<usize>().ok()) {
+        let mut times: Vec<(f64, f64)> = (0..n)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
+                let proving = start.elapsed().as_secs_f64();
+                let start = std::time::Instant::now();
+                drop(open(proved, &setup));
+                (proving, start.elapsed().as_secs_f64())
+            })
+            .collect();
+        let all: Vec<String> = times.iter().map(|(p, o)| format!("{:.3}", p + o)).collect();
+        times.sort_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
+        let (p, o) = times[n / 2];
+        println!("WARM {}: median prove {p:.3} s + open {o:.3} s = {:.3} s; {}", all.join(" "), p + o, peak_memory());
+    }
+    let start = std::time::Instant::now();
     let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
     let proving = start.elapsed().as_secs_f64();
     for (step, s) in &proved.timings {
