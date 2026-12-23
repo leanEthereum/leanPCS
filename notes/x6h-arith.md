@@ -10,22 +10,24 @@ option, proved end to end on the real 8-signature proof. 2.a and 2.b are unchang
 
 | | 2.a (D8t) | 2.b (S32 + fold) | **packed D8t** |
 |---|---:|---:|---:|
-| positions a Keccak-f | 122,880 | 49,152 | **64,164** (61,440, the packing, the odd one's partner) |
-| π2's circuit | 14,771,440 of `2^24` | 6,359,168 of `2^23` | **7,974,720 of `2^23`** (95.1%) |
+| positions a Keccak-f | 122,880 | 49,152 | **64,164** (61,440, the packing, the odd one's partner), and 1,630 of checks |
+| π2's circuit | 14,771,440 of `2^24` | 6,359,168 of `2^23` | **8,165,400 of `2^23`** (97.3%) |
 | `W` / `Q` (variables) | 24 / 28 | 23 / 27 | **23 / 27** |
 | proof frame | 570 B | 906 B | **570 B** |
-| PIOP execution | 19,206 | 39,777 | **22,902** |
-| standard / floor: **paid gas** | 35,554 / **41,480** | 61,501 / **62,984** | 39,250 / **41,480** |
-| contract code | 8,584 B | 18,586 B | 10,352 B |
+| PIOP execution | 19,206 | 39,777 | **24,050** |
+| standard / floor: **paid gas** | 35,554 / **41,480** | 61,501 / **62,984** | 40,398 / **41,480** |
+| contract code | 8,584 B | 18,586 B | 10,887 B |
 | PCS claims (openings to aggregate) | 6 | 7 | **6** |
 | π2's soundness (`Q/ε`, `listHi`) | 148.20 | 148.62 | **148.62** |
-| π2 alone, proof + openings (§5), Core Ultra: cold / warm | 1.51 / 1.41 s | 0.86 / 0.81 s | **1.25 / 1.19 s (−18% / −15% on 2.a)** |
-| the same on the Ryzen, warm | 1.98 s | 1.13 s | **1.83 s (−7% on 2.a)** |
+| π2 alone, proof + openings (§5), Core Ultra: cold / warm | 1.51 / 1.41 s | 0.86 / 0.81 s | **1.26 / 1.21 s (−17% / −14% on 2.a)** |
+| the same on the Ryzen, warm (before the checks of §2) | 1.98 s | 1.13 s | **1.83 s (−7% on 2.a)** |
 
-The gas is 2.a's to the unit (the floor binds, 64 · 570 + 5,000). Status: the circuit, π2's prover, verifier and
-contract run end to end on the real proof (openings verified, the contract's statement the six claims', every
-calldata byte flipped rejected); the prover's new steps are a first version (§5); the per-proof witness plan, the
-low-memory mode and the pipeline do not take the option yet (§7).
+The gas is 2.a's to the unit (the floor binds, 64 · 570 + 5,000; the standard side is 1,082 below it). Status: the
+circuit, π2's prover, verifier and contract run end to end on the real proof (openings verified, the contract's
+statement the six claims', every calldata byte flipped rejected), in `Memory::Fast` and `Memory::Low`; one
+independent review, which found a soundness gap in the circuit, fixed since (§2, §4). **Limits**: the per-proof
+witness plan does not take the option, so the pipeline, the aggregation and phones were not run (§7); **at 128 and
+400 signatures the packed circuit does not fit `2^23`** (§2), so the gain is the benchmark's (8 signatures) only.
 
 ## 1. The idea: bits packed across permutations, and a degree-3 AND
 
@@ -59,9 +61,9 @@ against the reference.
 
 D8t's Θ and `d` rows unchanged (sums); a Χ row's roles 0–4 push `χ'` (role 0 plus `ω² c_7`, ι); a `pack` row makes
 `ω c_{2k} + c_{2k+1}` from two bits; an `unpack` row makes `c + c²` and `ω² c + ω c²` (the two bits) from a cell. A
-pair of permutations takes D8t's rows of one. **Correctness**: D8t's induction on cells of `GF(4)`: packed inputs are
-`GF(4)`-combinations of bits (free bits, constants, earlier outputs), every formula has its coefficients in `GF(4)`
-and is, on `GF(4)`, the operation on both instances (the exhaustive test); unpacked outputs are bits.
+pair of permutations takes D8t's rows of one. **Correctness**: if a pair's packed inputs are `GF(4)`-combinations of
+bits, its cells stay in `GF(4)` (every formula has its coefficients there) and each formula is, on `GF(4)`, the
+operation on both instances (the exhaustive test); unpacked outputs are then bits, and Keccak-f's of the inputs.
 
 **The sponge pairs consecutive permutations** (`keccak::Template::D8p`). The second's input depends on the first's
 output, and a packed cell cannot be computed before both inputs: the first's output bits are *reserved* values whose
@@ -70,18 +72,31 @@ the pair's `unpack` slots once the second's input is known. This is a device of 
 circuit is the same, and the given words are checked as every pull is (`Circuit::check`, the copy argument). A
 permutation left alone runs with the zero state.
 
+**The second permutation's input bits are checked** (a fix found in review, §4). In a pair `(A, B)` of consecutive
+permutations, `B`'s input depends on `A`'s output, which is unpacked from the pair's own cells: a loop of
+constraints, on which "the inputs are bits" is no induction. (A cell `ω u + v` with `v` no bit unpacks to `u + v² +
+v`; an independent review exhibited solutions outside the bits for a toy system of this shape over `GF(256)`. For
+the real circuit such a solution is a fixed point of 24 packed rounds in at least 256 unknowns of `K`: no attack is
+known, but it would have been an assumption.) So every input bit of `B` that is a value pushes `c² + c` from its
+`pack` slot's other role to a **zero port**, three a port. Then `B`'s bits are bits whatever they depend on, `A`'s
+are by induction on the pairs (they depend on earlier pairs alone), and the correctness above applies pair by pair.
+At 8 signatures: 71,505 checked bits, 23,835 ports (190,680 positions, 2.3% of the circuit). A port of seven limbs
+(powers of `γ` up to 2) would take 1.14 positions a check instead of 2.67.
+
 | π1-rec4's verifier, every claim hashed | D8t | packed |
 |---|---:|---:|
-| 8 signatures (117 Keccak-f) | 14,771,440 (`2^24`) | **7,974,720 (`2^23`, 95.1%)** |
-| 128 signatures (127) | 16,025,416 (`2^24`) | 8,655,392: **3.2% over `2^23`** |
-| 400 signatures (129) | 16,289,000 (`2^24`) | 8,799,936: 4.9% over `2^23` |
+| 8 signatures (117 Keccak-f) | 14,771,440 (`2^24`) | **8,165,400 (`2^23`, 97.3%)** |
+| 128 signatures (127) | 16,025,416 (`2^24`) | 8,864,376: **5.7% over `2^23`** |
+| 400 signatures (129) | 16,289,000 (`2^24`) | 8,991,512: 7.2% over `2^23` |
 
 At 8 signatures: 7,507,152 Keccak positions, of which packing 150,992 and unpacking 136,192, and one permutation
-without a partner (61K). At 128 and 400 the circuit misses `2^23` by 267K and 411K positions; packing and unpacking
-are 307K and 311K there. Keeping a multi-block sponge's state packed from one block to the next (pairing chains, not
-consecutive permutations: about 7.5K positions a chained pair saved, some 30 of them) and taking a cell whose first
-bit is the constant zero without a `pack` slot should bring 128 signatures under; else the last claim's hash is
-dropped as today (55.8K gas). Not done.
+without a partner (61K), and the checks' ports 190,680. **At 128 and 400 signatures the circuit misses `2^23` by
+476K and 603K positions** (packing, unpacking and checks are about 0.5M there): as it is, the option gains nothing
+at the reference workload (the circuit is at `2^24`, half empty) unless the last claim's hash is dropped as today
+(55.8K gas). What would bring 128 signatures under: a multi-block sponge's state kept packed from one block to the
+next (pairing chains, not consecutive permutations: no unpacking, packing or check of the 1,600 state bits of a
+chained pair), denser check ports, a cell whose first bit is the constant zero taken without a `pack` slot. Not
+done, and not sized exactly.
 
 Tests: `keccak8p::tests` (pairs of Keccak-256, every pull its push, changes caught), `tests/circuit.rs`
 `keccak_rec4_8_packed` (the real proof: the circuit holds, the claims' hashes are the vector's, digests and elements
@@ -124,8 +139,13 @@ that finds `c` on a coset (`PI2_SLOTS_CHECK`, set by `tests/packed.rs`).
 3. The copy argument `(2N + 2J + 1) / |E|` over `L_W`: 158.3; `ρ`, `W`'s fold of degree 7: 170.8.
 
 **π2: 148.62 bits; the recursion stays π1-rec4's 137.63 at 8 signatures.** No new assumption: the circuit binds
-Keccak-f[1600] exactly on both instances (§2), cells are in `GF(4)` by the formulas, and `W`'s list element is
-`K`-valued as before. Not reviewed independently; not in Lean.
+Keccak-f[1600] exactly on both instances (§2: with the second permutations' input bits checked), and `W`'s list
+element is `K`-valued as before. The ports are now `J` = 23,927 (the model takes `2^15`): nothing moves.
+
+**Reviewed once, independently** (2026-12-23, by reading and a toy experiment): the layout lemma, the verifier's
+algebra, `adapt`'s factoring, the digest and the deployed paths found sound; **the loop of a pair found unsound as
+first written** (no booleanity on it), fixed as §2 says, the fix not reviewed again. Not reviewed: the prover's new
+steps (completeness only), the contract's bytes. Not in Lean.
 
 Tests: `tests/packed.rs` (a small packed circuit with a port: honest claims hold, openings verify, the contract is
 the verifier word for word; each fold value and `σ(t)` changed, and 256 changed cells over every Keccak region's
@@ -138,6 +158,11 @@ honest witness leaves a false claim on `Q`); `tests/pi2_real.rs` with
 `tests/pi2_real.rs`'s `real_end_to_end` at 8 signatures: **π2 alone** (its proof and its three or four openings), one
 cold proof a process, `Memory::Fast`, 8 threads (`taskset -c 0-7`), Intel Core Ultra 7 265, a shared machine under
 load (5 to 7): five interleaved rounds under the benchmark lock. The phases are a quiet round's (the fifth).
+
+**With the checks of §2** (the final circuit, 8,165,400 positions; three interleaved rounds, warm, `PI2_WARM=5`): 2.a
+1.410, 1.410, 1.491 s; 2.b 0.804, 0.808, 0.850 s; **packed 1.209, 1.187, 1.237 s: −14%, −16%, −17%** (a first, cold proof:
+1.257 s against 1.517, −17%). Every figure below this paragraph was measured before the checks were added
+(7,974,720 positions, 127 selector pairs instead of 142): the packed column moved by 0.02 s at most since.
 
 | seconds | 2.a (D8t, `2^24`) | 2.b (S32, `2^23`) | **packed D8t (`2^23`)** |
 |---|---:|---:|---:|
@@ -207,11 +232,11 @@ may be nearer the Core Ultra's or above; unknown until run.
 2. The prover's slots step and the χ groups' numerators (§5); the low-memory mode.
 
 3. 128 and 400 signatures under `2^23` (§2).
-4. An independent adversarial review (the layout lemma with `C`'s weight, the reserved values, the contract), the
-   pins, then the Lean.
+4. A second adversarial review (the fix of §2, the prover, the contract), the pins, then the Lean.
 
 ## 8. Commits
 
 `19d618c6` the algebra; `1ce705e1` the gadget; `8913c9f1` the real circuit; `8954eef4` π2's PIOP on cubic formulas,
 end to end; `4696013d` `tests/packed.rs`; `f24766a3`, `29b50ae5`, `2a0eefff`, `a5be09ca`, `621ebe04` the prover's slots
-(the constant from sums over `V`, three cosets, eight lanes, `σ` kept).
+(the constant from sums over `V`, three cosets, eight lanes, `σ` kept); `ebf3ae0e` the second input's bits checked
+(the soundness fix).
