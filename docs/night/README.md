@@ -43,6 +43,10 @@ Every protocol change was reviewed adversarially by an agent that did not write 
   ends.
 - [`s32gas.md`](s32gas.md): **S32**, π2's circuit in rows of 32 (`2^23`), an option (`PI2_ROWS=32`, benchmark 2.b):
   1,146 B and 78,344 gas for the recursion's prover −41% (−45% on a Galaxy S25).
+- [`pi1fs.md`](pi1fs.md) (2026-12-23): **π1-rec5**, an option (`PI1_FS=rec5`): the values at `t` carried in the
+  room of Flock's Keccak-256 calls, 14 Keccak-f fewer in π1's transcript at 8 signatures (99 → 85), the same stream,
+  claims and soundness; π2 stays at `2^24` (D8t) and `2^23` (S32), and why no Fiat–Shamir shape gets there (a
+  negative result for the targets); D8t then hashes π1's three claims up to 1,000 signatures.
 - [`nowhir.md`](nowhir.md): one WHIR prover: every commitment and opening by leanVM's `lean_pcs_prover`,
   `crates/whir` removed (membership +3.4% on AVX2).
 

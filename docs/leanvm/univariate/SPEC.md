@@ -550,7 +550,10 @@ subtracted). Modelled: the public input's byte swap (about 110 gas, not built). 
 is 122,880 of π2's `2^24` positions (D8t, SPEC-REC.md §2.4; 130,944 in D16v when these shapes were chosen). π1-rec3 and π1-rec4 shape the transcript for π2 and keep
 π1's stream, statement, relations and claims. π1-rec3 is `FsShape::Rec3`: the derived runs of `Rec` (`α` and Flock's
 zerocheck point as successive squares, SPEC-REC.md §1.4), the narrow batch challenges of `Rec2` (§13, entry 14) and
-the paired batch (§14.1). π1-rec4 is `FsShape::Rec4`: π1-rec3 with the wide draws (§14.4).
+the paired batch (§14.1). π1-rec4 is `FsShape::Rec4`: π1-rec3 with the wide draws (§14.4). π1-rec5
+(`FsShape::Rec5`, an option, [`docs/night/pi1fs.md`](../../night/pi1fs.md)) is π1-rec4 with `C2`'s commitment and `t`
+before Flock and the values at `t` carried in the room of Flock's calls: the same stream reordered, 14 Keccak-f fewer
+at 8 signatures, 15 at 128.
 
 ```sh
 cargo test --release -p leanvm_statement --lib transcript -- --nocapture
