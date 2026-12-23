@@ -9,6 +9,7 @@ public import PcsUse.Frame
 public import PcsUse.Fs
 public import PcsUse.Stable
 public import PcsUse.Complete
+public import PcsUse.Claim
 
 /-!
 # PcsUse
@@ -31,5 +32,7 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   (`pcsExtractor_mem_candidates`);
 * `PcsUse.Complete`: **an honest opening is accepted, however late it is verified** (`honestOpening_accepted`,
   bound `completenessBound`), and **an honest commitment extracts to its words** (`honest_extracted`: leanPCS's
-  extraction at a uniform point, its completeness and Schwartz–Zippel).
+  extraction at a uniform point, its completeness and Schwartz–Zippel);
+* `PcsUse.Claim`: a claim's bytes decode to the claim (`decodeClaim_claimBytes`), so the verifier on them is the
+  verifier on the claim (`verifyBytesWith_claimBytes`).
 -/
