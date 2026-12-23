@@ -188,6 +188,148 @@ theorem chalState_ne_ood {st : Bytes} (hst : st.length = 32) (root : Digest320) 
   rw [chalData_length hst, oodBytes_length] at this
   omega
 
+/-! ## A planted root -/
+
+/-- A predicate with at most one solution has the probability of one point. -/
+theorem prEvent_subsingleton_le {α : Type} (μ : ProbComp α) {δ : ℝ≥0∞} (hμ : ∀ a, Pr{let x ← μ}[x = a] ≤ δ)
+    (P : α → Prop) (hP : ∀ a b, P a → P b → a = b) : Pr{let x ← μ}[P x] ≤ δ := by
+  by_cases h : ∃ a, P a
+  · obtain ⟨a, ha⟩ := h
+    exact (prEvent_mono _ _ _ fun x hx ↦ hP x a hx ha).trans (hμ a)
+  · exact (prEvent_eq_zero_of_forall_mem_support _ _ fun x _ hx ↦ h ⟨x, hx⟩).le.trans zero_le
+
+/-- The family of the challenge's inputs after a root. -/
+def chalFamily (st : Bytes) (root : Digest320) : Common.KState320 → Prop := fun x ↦ ∃ v, x = chalState st root v
+
+/-- **The challenge's inputs after a fresh root are new**: for a root drawn uniformly and written in a cache of at
+most `M` answers, beside a simulator of at most `N` edges, some input is an edge or is asked at a point that holds an
+answer with probability at most `(N + M + 1) / 2^320`. -/
+theorem prEvent_not_readyF_le {st : Bytes} (hst : st.length = 32) (s : RomSim) {N M : Nat}
+    (hs : s.edges.length ≤ N) (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain)
+    (hL : KeysWithin c2 L2) (hM : L2.length ≤ M) :
+    Pr{let d ← $ᵗ Common.DigestBytes320}[¬ ReadyF s (c2.cacheQuery (.inl key) d)
+        (chalFamily st (digest320Equiv.symm d))] ≤ ((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
+  have hroot : ∀ {d d' : Common.DigestBytes320} {v v' : E},
+      chalState st (digest320Equiv.symm d) v = chalState st (digest320Equiv.symm d') v' → d = d' :=
+    fun h ↦ digest320Equiv.symm.injective (chalState_root hst h)
+  have hE : Pr{let d ← $ᵗ Common.DigestBytes320}[∃ e ∈ s.edges.map Prod.fst,
+      ∃ v, e = chalState st (digest320Equiv.symm d) v] ≤ (s.edges.map Prod.fst).length * (1 / 2 ^ 320) :=
+    Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.DigestBytes320) (s.edges.map Prod.fst)
+      (fun e d ↦ ∃ v, e = chalState st (digest320Equiv.symm d) v) (ε := 1 / 2 ^ 320) fun e _ ↦
+        prEvent_subsingleton_le _ prEvent_uniform_sDigest_eq _ fun a b ⟨v, hv⟩ ⟨v', hv'⟩ ↦
+          hroot (hv.symm.trans hv')
+  have hK : Pr{let d ← $ᵗ Common.DigestBytes320}[∃ k ∈ Sum.inl key :: L2,
+      ∃ v, simKey s (chalState st (digest320Equiv.symm d) v) = k] ≤
+        (Sum.inl key :: L2).length * (1 / 2 ^ 320) :=
+    Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.DigestBytes320) (Sum.inl key :: L2)
+      (fun k d ↦ ∃ v, simKey s (chalState st (digest320Equiv.symm d) v) = k) (ε := 1 / 2 ^ 320) fun k _ ↦
+        prEvent_subsingleton_le _ prEvent_uniform_sDigest_eq _ fun a b ⟨v, hv⟩ ⟨v', hv'⟩ ↦
+          hroot (simKey_inj (by rw [chalState_cap, chalState_cap]) (hv.trans hv'.symm))
+  refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans ((prEvent_or_le _ _ _).trans ((add_le_add hE hK).trans ?_))
+  · by_contra hc
+    rw [not_or] at hc
+    refine hd fun x ⟨v, hx⟩ ↦ ⟨?_, ?_⟩
+    · refine Common.fwdLookup_eq_none_iff.mpr fun hm ↦ hc.1 ⟨x, hm, v, hx⟩
+    · by_contra hk
+      exact hc.2 ⟨_, (hL.cacheQuery (.inl key) d) _ hk, v, hx ▸ rfl⟩
+  · rw [← add_mul, one_div, div_eq_mul_inv, List.length_map, List.length_cons]
+    gcongr
+    push_cast
+    have : (s.edges.length : ℝ≥0∞) ≤ N := by exact_mod_cast hs
+    have : ((L2.length : ℕ) : ℝ≥0∞) ≤ M := by exact_mod_cast hM
+    calc (s.edges.length : ℝ≥0∞) + ((L2.length : ℝ≥0∞) + 1) ≤ N + (M + 1) := by gcongr
+      _ = _ := by ring
+
+/-- **The bound on one attempt keeping the challenge's inputs new**: `attemptBound`'s terms and the family's
+`(2 N + 2^h + 1) / 2^320`. -/
+noncomputable def attemptBoundF (n h N : Nat) : ℝ≥0∞ :=
+  ((n + 2 : ℕ) : ℝ≥0∞) * coordError +
+    (((h : ℕ) : ℝ≥0∞) * (((N + 2 ^ h + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
+      (((n + 2 : ℕ) : ℝ≥0∞) * (((2 * N + 2 ^ h + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
+        ((2 * N + 2 ^ h + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320))
+
+/-- **One attempt keeps the challenge's inputs new, from states of bounded size.** From states of the oracles of size
+at most `N`, on an admitted layout, the first attempt of the commitment (`lazyCommit` on one masks) makes a commitment
+whose root's challenge inputs (`chalFamily`, for the chain state `st`) are not all new with probability at most
+`attemptBoundF`. -/
+theorem attempt_readyF_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
+    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    (m : Vector K (2 ^ (n + 2))) {st : Bytes} (hst : st.length = 32) :
+    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[
+        ∃ C, w.1.1 = some C ∧ ¬ ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)] ≤
+      attemptBoundF n (n - 4 + logInvRate) N := by
+  obtain ⟨hs, L, hLN, hL⟩ := h
+  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
+  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  have hh := levelHeight_first hv.zk hl
+  obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv.zk
+  dsimp only at h2
+  unfold LeanPcs.maxVariables at h2
+  unfold Zk.minVariables at h5
+  obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩
+  rw [hk]
+  rw [hk] at hh
+  simp only [lazyCommit, hmin, hl, ite_false, hh, oodPointWith_eq]
+  rw [runS_bind, runS_note, pure_bind, runS_bind, runS_plantLevels, bind_map_left]
+  dsimp only
+  have hFcap : ∀ (r : Digest320) x, chalFamily st r x → x.2 = Common.KState320.zero.2 := by
+    rintro r x ⟨v, rfl⟩
+    exact chalState_cap _ _ _
+  refine (prEvent_bind_le_prEvent_add _ _
+    (fun t : List (Array Digest320) × RomCache ↦ ¬ (Ready s t.2
+      ((List.range (n + 2)).map fun b ↦ oodState ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1) b) ∧
+        ReadyF s t.2 (chalFamily st (rootAt (k + 1) t.1)))) _
+    (ε := ((n + 2 : ℕ) : ℝ≥0∞) * coordError) fun t ht ↦ ?_).trans ?_
+  · obtain ⟨hready, hrF⟩ := not_not.mp ht
+    rw [runS_bind]
+    refine (prEvent_bind_le_prEvent_add _ _
+      (fun w ↦ ¬ (Settled w.1.2 ([] ++ (List.range (n + 2)).map fun b ↦
+          state320Equiv (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1) b)) ∧
+        ReadyF w.1.2 w.2 (chalFamily st (rootAt (k + 1) t.1)))) _ (ε := 0) fun w hw ↦ ?_).trans ?_
+    · obtain ⟨hset, hrw⟩ := not_not.mp hw
+      rw [List.nil_append] at hset
+      obtain ⟨ys, hrun, -⟩ := runS_settled (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1))
+        (List.range (n + 2)) w.1.2 w.2 hset
+      have hra : rootAt (k + 1) t.1 = (t.1.toArray.getD (k + 1) #[]).getD 0 default := rfl
+      rw [hra] at hrun
+      rw [runS_bind, hrun, pure_bind]
+      refine (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz hzc ↦ ?_).le
+      obtain ⟨C, hC, hnr⟩ := hzc
+      split_ifs at hz with hok
+      · rw [runS_pure, support_pure, Set.mem_singleton_iff] at hz
+        subst hz
+        simp only [Option.some.injEq] at hC
+        subst hC
+        exact hnr hrw
+      · rw [runS_pure, support_pure, Set.mem_singleton_iff] at hz
+        subst hz
+        simp at hC
+    · rw [add_zero]
+      have := prEvent_not_settledF_le (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1))
+        Common.KState320.zero.2 (chalFamily st (rootAt (k + 1) t.1)) (hFcap _)
+        (fun b ⟨v, hv⟩ ↦ chalState_ne_ood hst _ v _ _ b hv.symm) (List.range (n + 2)) [] s t.2
+        (List.nodup_range.map_on fun b hb b' hb' e ↦ (oodState_inj
+          ((List.mem_range.mp hb).trans_le (by omega))
+          ((List.mem_range.mp hb').trans_le (by omega)) e).2)
+        (fun x hx ↦ by obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx; exact oodState_cap _ _ _) hready
+        (fun _ h ↦ absurd h List.not_mem_nil) hrF
+      rw [List.length_range] at this
+      exact this
+  · have hroot := plantRun_root_le (N + 2 ^ (k + 1))
+      (fun root c' ↦ ¬ (Ready s c' ((List.range (n + 2)).map fun b ↦
+        oodState ⟨n + 2, logInvRate⟩ root b) ∧ ReadyF s c' (chalFamily st root)))
+      (((n + 2 : ℕ) : ℝ≥0∞) * (((N + (N + 2 ^ (k + 1)) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
+        ((N + (N + 2 ^ (k + 1)) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320)
+      (fun c2 key L2 hL2 hM2 _ ↦ by
+        refine (prEvent_mono _ _ _ fun d hd ↦ not_and_or.mp hd).trans ((prEvent_or_le _ _ _).trans
+          (add_le_add (prEvent_not_ready_le ⟨n + 2, logInvRate⟩ (by
+            show n + 2 ≤ 256
+            omega) s hs c2 key L2 hL2 hM2) (prEvent_not_readyF_le hst s hs c2 key L2 hL2 hM2))))
+      k c L hL (by omega)
+    refine (add_le_add hroot le_rfl).trans (le_of_eq ?_)
+    rw [attemptBoundF, show N + (N + 2 ^ (k + 1)) + 1 = 2 * N + 2 ^ (k + 1) + 1 by omega]
+    ring
+
 end LeanPcs.Zk.Masked
 
 end
