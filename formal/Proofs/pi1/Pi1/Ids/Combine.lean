@@ -122,6 +122,174 @@ theorem innerStep_eq (scale : E) (pt : Array (List E) × Array TermT) (t : Term 
     rw [show pt.1[p]! = pt.1[p] from getElem!_pos pt.1 p hlt]
     exact (samePointE_iff _ _).mp hs
 
+/-! ## The points: extended by pushes, without repetitions -/
+
+/-- `A`'s points are `B`'s first ones. -/
+def Pre (A B : Array (List E)) : Prop := A.size ≤ B.size ∧ ∀ i < A.size, B[i]! = A[i]!
+
+theorem Pre.refl (A : Array (List E)) : Pre A A := ⟨le_rfl, fun _ _ ↦ rfl⟩
+
+theorem Pre.trans {A B C : Array (List E)} (h1 : Pre A B) (h2 : Pre B C) : Pre A C :=
+  ⟨h1.1.trans h2.1, fun i hi ↦ (h2.2 i (by have := h1.1; omega)).trans (h1.2 i hi)⟩
+
+theorem pre_push (A : Array (List E)) (x : List E) : Pre A (A.push x) := by
+  refine ⟨by simp, fun i hi ↦ ?_⟩
+  rw [getElem!_pos A i hi, getElem!_pos (A.push x) i (by simp; omega), Array.getElem_push_lt hi]
+
+/-- A point's index: the first equal point's (`0` if none). -/
+def ix (P : Array (List E)) (p : List E) : ℕ := (P.findIdx? (samePointE · p)).getD 0
+
+theorem ix_eq {P : Array (List E)} (hP : P.toList.Nodup) {i : ℕ} (hi : i < P.size) {p : List E}
+    (h : P[i]! = p) : ix P p = i := by
+  rw [getElem!_pos P i hi] at h
+  unfold ix
+  rcases hf : P.findIdx? (fun x ↦ samePointE x p) with _ | j
+  · have := Array.findIdx?_eq_none_iff.mp hf P[i] (Array.getElem_mem hi)
+    rw [h] at this
+    exact absurd (this.symm.trans ((samePointE_iff p p).mpr rfl)) Bool.false_ne_true
+  · obtain ⟨hj, hs, -⟩ := Array.findIdx?_eq_some_iff_getElem.mp hf
+    have hpj : P[j] = p := (samePointE_iff _ _).mp hs
+    have := (List.Nodup.getElem_inj_iff hP (i := j) (j := i) (hi := by simpa using hj)
+      (hj := by simpa using hi)).mp (by simp [hpj, h])
+    exact this
+
+theorem innerStep_pre (s : E) (pt : Array (List E) × Array TermT) (t : Term E) :
+    Pre pt.1 (innerStep s pt t).1 ∧ (pt.1.toList.Nodup → (innerStep s pt t).1.toList.Nodup) := by
+  obtain ⟨p, h1, hle, -, -, hnew⟩ := innerStep_eq s pt t
+  rw [h1]
+  split_ifs with hlt
+  · exact ⟨Pre.refl _, id⟩
+  · refine ⟨pre_push _ _, fun h ↦ ?_⟩
+    have hnot : t.point ∉ pt.1.toList := by
+      intro hm
+      obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp hm
+      exact hnew (by omega) i (by simpa using hi) (by simpa using he)
+    rw [Array.toList_push]
+    exact List.Nodup.append h (List.nodup_singleton _) fun a ha hb ↦ hnot (by
+      rw [List.mem_singleton] at hb; exact hb ▸ ha)
+
+theorem inner_pre (s : E) : ∀ (ts : List (Term E)) (pt : Array (List E) × Array TermT),
+    Pre pt.1 (ts.foldl (innerStep s) pt).1 ∧ (pt.1.toList.Nodup → (ts.foldl (innerStep s) pt).1.toList.Nodup)
+  | [], _ => ⟨Pre.refl _, id⟩
+  | t :: ts, pt => by
+    have h1 := innerStep_pre s pt t
+    have h2 := inner_pre s ts (innerStep s pt t)
+    exact ⟨h1.1.trans h2.1, fun h ↦ h2.2 (h1.2 h)⟩
+
+theorem inner_phi (s : E) (P : Array (List E)) (hP : P.toList.Nodup) :
+    ∀ (ts : List (Term E)) (pt : Array (List E) × Array TermT), Pre (ts.foldl (innerStep s) pt).1 P →
+      (∀ tm ∈ ts, ix P tm.point < P.size) ∧ ∀ G, phi G (ts.foldl (innerStep s) pt).2 =
+        phi G pt.2 + s * (ts.map fun tm ↦ tm.coefficient * G tm.column (ix P tm.point) tm.twist).sum
+  | [], _, _ => ⟨by simp, fun G ↦ by simp⟩
+  | t :: ts, pt, hP' => by
+    obtain ⟨p, h1, hle, hget, h2, -⟩ := innerStep_eq s pt t
+    have hpre : Pre (innerStep s pt t).1 P := (inner_pre s ts (innerStep s pt t)).1.trans hP'
+    have hplt : p < (innerStep s pt t).1.size := by
+      rw [h1]; split_ifs with h
+      · exact h
+      · simp; omega
+    have hpP : p < P.size := lt_of_lt_of_le hplt hpre.1
+    have hix : ix P t.point = p := ix_eq hP hpP ((hpre.2 p hplt).trans hget)
+    obtain ⟨hb, hphi⟩ := inner_phi s P hP ts (innerStep s pt t) hP'
+    refine ⟨fun tm htm ↦ ?_, fun G ↦ ?_⟩
+    · rcases List.mem_cons.mp htm with rfl | htm
+      · rw [hix]; exact hpP
+      · exact hb tm htm
+    · rw [List.foldl_cons, hphi G, h2, mergeTermE_phi]
+      simp only [List.map_cons, List.sum_cons, hix]
+      ring
+
+theorem outerStep_eq (ρ : E) (acc : Array (List E) × Array TermT × E × E) (r : Relation E) :
+    outerStep ρ acc r = ((r.terms.foldl (innerStep acc.2.2.2) (acc.1, acc.2.1)).1,
+      (r.terms.foldl (innerStep acc.2.2.2) (acc.1, acc.2.1)).2, acc.2.2.1 + acc.2.2.2 * r.value, acc.2.2.2 * ρ) := by
+  obtain ⟨a, b, v, s⟩ := acc
+  rfl
+
+theorem outer_pre (ρ : E) : ∀ (ms : List (Relation E)) (acc : Array (List E) × Array TermT × E × E),
+    Pre acc.1 (ms.foldl (outerStep ρ) acc).1 ∧ (acc.1.toList.Nodup → (ms.foldl (outerStep ρ) acc).1.toList.Nodup)
+  | [], _ => ⟨Pre.refl _, id⟩
+  | r :: ms, acc => by
+    have h1 := inner_pre acc.2.2.2 r.terms (acc.1, acc.2.1)
+    have h2 := outer_pre ρ ms (outerStep ρ acc r)
+    rw [outerStep_eq] at h2
+    exact ⟨h1.1.trans h2.1, fun h ↦ h2.2 (h1.2 h)⟩
+
+/-- `Σ_i ρ^i X(l_i)`. -/
+theorem zsum_succ (ρ : E) (X : Relation E → E) : ∀ (l : List (Relation E)) (n : ℕ),
+    ((l.zipIdx (n + 1)).map fun ri ↦ ρ ^ ri.2 * X ri.1).sum = ρ * ((l.zipIdx n).map fun ri ↦ ρ ^ ri.2 * X ri.1).sum
+  | [], _ => by simp
+  | a :: l, n => by
+    simp only [List.zipIdx_cons, List.map_cons, List.sum_cons, zsum_succ ρ X l (n + 1)]
+    ring
+
+theorem zsum_cons (ρ : E) (X : Relation E → E) (a : Relation E) (l : List (Relation E)) :
+    (((a :: l).zipIdx).map fun ri ↦ ρ ^ ri.2 * X ri.1).sum = X a + ρ * ((l.zipIdx).map fun ri ↦ ρ ^ ri.2 * X ri.1).sum := by
+  simp only [List.zipIdx_cons, List.map_cons, List.sum_cons, zsum_succ ρ X l 0]
+  simp
+
+theorem outer_value (ρ : E) : ∀ (ms : List (Relation E)) (acc : Array (List E) × Array TermT × E × E),
+    (ms.foldl (outerStep ρ) acc).2.2.1 = acc.2.2.1 + acc.2.2.2 * ((ms.zipIdx).map fun ri ↦ ρ ^ ri.2 * ri.1.value).sum
+  | [], _ => by simp
+  | r :: ms, acc => by
+    rw [List.foldl_cons, outer_value ρ ms, outerStep_eq, zsum_cons]
+    ring
+
+theorem outer_phi (ρ : E) (P : Array (List E)) (hP : P.toList.Nodup) :
+    ∀ (ms : List (Relation E)) (acc : Array (List E) × Array TermT × E × E), Pre (ms.foldl (outerStep ρ) acc).1 P →
+      (∀ r ∈ ms, ∀ tm ∈ r.terms, ix P tm.point < P.size) ∧ ∀ G, phi G (ms.foldl (outerStep ρ) acc).2.1 =
+        phi G acc.2.1 + acc.2.2.2 * ((ms.zipIdx).map fun ri ↦ ρ ^ ri.2 *
+          (ri.1.terms.map fun tm ↦ tm.coefficient * G tm.column (ix P tm.point) tm.twist).sum).sum
+  | [], _, _ => ⟨by simp, fun G ↦ by simp⟩
+  | r :: ms, acc, hP' => by
+    rw [List.foldl_cons] at hP' ⊢
+    obtain ⟨hb, hphi⟩ := outer_phi ρ P hP ms (outerStep ρ acc r) hP'
+    have hpre := (outer_pre ρ ms (outerStep ρ acc r)).1.trans hP'
+    rw [outerStep_eq] at hpre
+    obtain ⟨hb1, hphi1⟩ := inner_phi acc.2.2.2 P hP r.terms (acc.1, acc.2.1) hpre
+    refine ⟨fun r' hr' ↦ ?_, fun G ↦ ?_⟩
+    · rcases List.mem_cons.mp hr' with rfl | hr'
+      · exact hb1
+      · exact hb r' hr'
+    · rw [hphi G]
+      simp only [outerStep_eq]
+      rw [hphi1 G, zsum_cons ρ (fun r : Relation E ↦
+        (r.terms.map fun tm ↦ tm.coefficient * G tm.column (ix P tm.point) tm.twist).sum)]
+      ring
+
+/-- `combinePoints`' step is the term step's points. -/
+theorem innerStep_fst (s : E) (pt : Array (List E) × Array TermT) (t : Term E) :
+    (innerStep s pt t).1 = match pt.1.findIdx? (samePointE · t.point) with
+      | some _ => pt.1
+      | none => pt.1.push t.point := by
+  unfold innerStep
+  rcases pt.1.findIdx? (fun x ↦ samePointE x t.point) with _ | p <;> rfl
+
+theorem inner_fst (s : E) : ∀ (ts : List (Term E)) (pt : Array (List E) × Array TermT),
+    (ts.foldl (innerStep s) pt).1 = ts.foldl (fun points tm ↦
+      match points.findIdx? (samePointE · tm.point) with
+      | some _ => points
+      | none => points.push tm.point) pt.1
+  | [], _ => rfl
+  | t :: ts, pt => by
+    rw [List.foldl_cons, inner_fst s ts, innerStep_fst, List.foldl_cons]
+
+theorem outer_fst (ρ : E) : ∀ (ms : List (Relation E)) (acc : Array (List E) × Array TermT × E × E),
+    (ms.foldl (outerStep ρ) acc).1 = ms.foldl (fun points r ↦ r.terms.foldl (fun points tm ↦
+      match points.findIdx? (samePointE · tm.point) with
+      | some _ => points
+      | none => points.push tm.point) points) acc.1
+  | [], _ => rfl
+  | r :: ms, acc => by
+    rw [List.foldl_cons, outer_fst ρ ms, outerStep_eq, List.foldl_cons, inner_fst]
+
+theorem combinePoints_eq (ρ : E) (ms : List (Relation E)) :
+    combinePoints ms = (ms.foldl (outerStep ρ) (#[], #[], 0, 1)).1 := by
+  rw [outer_fst]; rfl
+
+theorem combinePoints_nodup (ms : List (Relation E)) : (combinePoints ms).toList.Nodup := by
+  rw [combinePoints_eq 0]
+  exact (outer_pre 0 ms _).2 List.nodup_nil
+
 end Pi1.Ids
 
 end
