@@ -459,6 +459,46 @@ theorem tD_lowData (H : (Fin hRunBits → Bool) → K) (v : Fin 5 → Bool) (x''
       · rw [getD_ofFn' _ _ _, dite_eq_left (hsl F), lowData_getD, ite_eq_right (by omega)]
       · rfl
 
+/-- **At a point that hides the data, some data of `T` takes any value**: data on the first `2^6`
+positions of the slot `0` of group `0`. -/
+theorem t_existsData (p : Vector E (20 + 6)) (hp : wHides p = true) (value : E) :
+    ∃ data : Vector K tDataLen,
+      Masked.evalWords (tTab (n := 20 + 6) data (Vector.replicate _ 0)) (tPt p).toList = value := by
+  have hp1 : ∀ k : Fin (20 + 6), qOf p k ≠ 1 := fun k ↦
+    ne_one_of_wHides hp (by
+      show p.toList.getD k 0 ∈ p.toList
+      rw [List.getD_eq_getElem _ _ (by simp)]; exact List.getElem_mem _)
+  set P := tPointFn (d := 20) c₁T c₂T (qOf p)
+  set c0 : E := cubeEq (fun b ↦ P (laneC b)) lane0 * (eqb c₂T false * eqb c₁T false)
+  have hc0 : c0 ≠ 0 := by
+    refine mul_ne_zero ?_ fstar_limb
+    rw [lane0, cubeEq_cons]
+    refine mul_ne_zero (by simp [P, tPointFn_laneC_zero]) ?_
+    exact Finset.prod_ne_zero_iff.2 fun b _ ↦ by
+      simpa [αB, P, tPointFn_laneC_succ, qG] using sub_ne_zero.2 (Ne.symm (hp1 ⟨20 + b, by omega⟩))
+  obtain ⟨b₁, b₂, hb, h₁, h₂⟩ := exists_two_notK_six (by omega) p hp
+  obtain ⟨H, hH⟩ := lowExt_surjective (r := hRunBits) (e := 20) (by simp [hRunBits]) (qPos (qOf p))
+    hb (by simpa [qPos, qOf] using h₁) (by simpa [qPos, qOf] using h₂)
+    (fun b _ ↦ hp1 ⟨b, by omega⟩) (value / c0)
+  refine ⟨lowData H, ?_⟩
+  rw [eval_tTab_point, Finset.sum_eq_single lane0 (fun u _ hu ↦ ?_) (by simp)]
+  · have hm : mleK (lowExt hRunBits (by simp [hRunBits]) H) (qPos (qOf p)) = value / c0 := hH
+    simp [lane0, dsAt, dsPart, tD_lowData, mleK_zero, tPointFn_hC, wPos_tPointFn]
+    have h20 : tPointFn (d := 20) c₁T c₂T (qOf p) 20 = c₁T := by simp [tPointFn]
+    have hm' : mleK (fun x'' ↦ lowExt hRunBits (by simp [hRunBits]) H x'') (qPos (qOf p)) =
+        value / c0 := hm
+    rw [h20, hm']
+    have : cubeEq (fun b ↦ tPointFn (d := 20) c₁T c₂T (qOf p) (laneC b))
+        (Fin.cons false fun _ ↦ false) * ((1 - c₂T) * ((1 - c₁T) * (value / c0))) =
+        c0 * (value / c0) := by
+      simp only [c0, lane0, eqb_false, P]; ring
+    rw [this, mul_div_cancel₀ _ hc0]
+  · cases hu0 : u 0
+    · have ht : Fin.tail u ≠ fun _ ↦ false := by
+        intro h; apply hu; rw [← Fin.cons_self_tail u, hu0, h]; rfl
+      simp [hu0, dsAt, dsPart, tD_lowData, ht, mleK_zero]
+    · simp
+
 end Facts
 
 end Membership.Zk.T
