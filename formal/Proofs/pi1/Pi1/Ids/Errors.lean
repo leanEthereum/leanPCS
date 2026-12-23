@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Ids.Assemble
+public import Pi1.Sound.Link.Spec
 
 @[expose] public section
 
@@ -18,7 +19,7 @@ public import Pi1.Ids.Assemble
 | `29 + κ` (values) | `max n 1 + 1 + 30` (`ρ`, `λ`, `f_4, f_5`) |
 | batch | `8 · 2^32` a pair round, `2 · 2^32` the last |
 
-**`piop_count`**: the rate answers whose challenges (read as the layout draws them, `chalsOfDraw`) turn round `j`
+**`piop_count`**: the rate answers whose challenges (as the layout draws them, `Link.drawChals`) turn round `j`
 from lost to won number at most `errNum j · 2^896`: the chain's `B j` (`Pi1.Sound.Chain.Pr_lostWon_le`).
 -/
 
@@ -26,13 +27,6 @@ namespace Pi1.Ids
 
 open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset
 open scoped ENNReal
-
-/-- **A round's challenges off its rate answer**, as the layout draws them: a wide draw of `n` the rate's first `n`,
-a plain draw its first, a narrow draw its first cut. -/
-def chalsOfDraw : Draw → RateAns → List E
-  | .plain, a => chalsOf 1 a
-  | .wide n, a => chalsOf n a
-  | .narrow, a => [narrowE ((chalsOf 1 a).headD 0)]
 
 /-- `C2`'s round is round `28 + κ`. -/
 theorem c2Round_eq (S : Shape) : c2Round S = 28 + kappa S := by
@@ -93,7 +87,7 @@ theorem piop_err (j : ℕ) :
 theorem piop_count (j : ℕ) (hj : j < (rounds D.shape).length) (s : Spec.Bytes) (p : Op Pi1.Sound.Chain.Words)
     (mm : Option Pi1.Sound.Chain.Words × List E) (hp : p.length = j) :
     {a : RateAns | ¬ (piop D hT B P br hr hP).pre s p mm ∧
-        (piop D hT B P br hr hP).post s p mm (chalsOfDraw ((layout D.shape).draw j) a)}.ncard ≤
+        (piop D hT B P br hr hP).post s p mm (Pi1.Sound.Link.drawChals ((layout D.shape).draw j) a)}.ncard ≤
       errNum D.κ B.N B.ncv d n degBad np j * 2 ^ 896 := by
   have hfit := (layout_fits D.shape j hj).2
   have hg : (rounds D.shape).getD j ⟨false, 0, 0⟩ = (rounds D.shape)[j] := List.getD_eq_getElem _ _ hj

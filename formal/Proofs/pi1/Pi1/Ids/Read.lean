@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Ids.Errors
+public import Pi1.Sound.Link.Spec
 
 @[expose] public section
 
@@ -9,7 +10,7 @@ public import Pi1.Ids.Errors
 # A run's opened transcript, read as π1-rec3's
 
 The chain opens a run's transcript `done` (`Pi1.Sound.Code.prog`'s, on `Code.rounds`) with the candidate words of
-its commitments (`openedOf ws done`: `C1`'s words at round `0`, `C2`'s at `C2`'s round, `wsOf`). The PIOP's last
+its commitments (`Pi1.Sound.Link.openedOf ws done`: `C1`'s words at round `0`, `C2`'s at `C2`'s round, `wsOf`). The PIOP's last
 state reads it as π1-rec3's (`opT`): this file computes what that reading sees, in terms of `done`
 (`rd_opT_open_*`, `fdOf_opT_open`: Flock's transcript `fdD κ done`, `brOf_opT_open`: the batch's records).
 -/
@@ -17,11 +18,6 @@ state reads it as π1-rec3's (`opT`): this file computes what that reading sees,
 namespace Pi1.Ids
 
 open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
-
-/-- **The opened transcript of a run**: each round's message with its root replaced by the candidate `ws`
-names. -/
-def openedOf (ws : List (Option Pi1.Sound.Chain.Words)) (done : Done) : Op Pi1.Sound.Chain.Words :=
-  done.zipIdx.map fun ((m, c), k) ↦ ((ws.getD k none, m.2), c)
 
 /-- **π1-rec4's candidates**: `C1`'s words at round `0`, `C2`'s at round `28 + κ`. -/
 def wsOf (κ : ℕ) (w1 w2 : Pi1.Sound.Chain.Words) : List (Option Pi1.Sound.Chain.Words) :=
@@ -36,18 +32,18 @@ theorem map_zipIdx_fst {α β : Type} (h : α → β) : ∀ (l : List α) (k : �
   | x :: l, k => by simp [List.zipIdx_cons, map_zipIdx_fst h l (k + 1)]
 
 theorem proj_open (ws : List (Option Pi1.Sound.Chain.Words)) (done : Done) :
-    proj (mapOp (openedOf ws done)) = proj done := by
-  simp only [proj, mapOp, openedOf, mapMsg, List.map_map, Function.comp_def]
+    proj (mapOp (Pi1.Sound.Link.openedOf ws done)) = proj done := by
+  simp only [proj, mapOp, Pi1.Sound.Link.openedOf, mapMsg, List.map_map, Function.comp_def]
   exact map_zipIdx_fst (fun x : UMsg × List E ↦ (x.1.2, x.2)) done 0
 
 theorem length_open (ws : List (Option Pi1.Sound.Chain.Words)) (done : Done) :
-    (mapOp (openedOf ws done)).length = done.length := by
-  simp [mapOp, openedOf]
+    (mapOp (Pi1.Sound.Link.openedOf ws done)).length = done.length := by
+  simp [mapOp, Pi1.Sound.Link.openedOf]
 
 theorem rd_open (ws : List (Option Pi1.Sound.Chain.Words)) (done : Done) (j : ℕ) (hj : j < done.length) :
-    rd (mapOp (openedOf ws done)) j =
+    rd (mapOp (Pi1.Sound.Link.openedOf ws done)) j =
       (((ws.getD j none).map stk, (roundAt done j).1.2), (roundAt done j).2) := by
-  simp [rd, roundAt, mapOp, openedOf, mapMsg, List.getD_eq_getElem?_getD, hj]
+  simp [rd, roundAt, mapOp, Pi1.Sound.Link.openedOf, mapMsg, List.getD_eq_getElem?_getD, hj]
 
 theorem wsOf_zero (κ : ℕ) (w1 w2 : Pi1.Sound.Chain.Words) : (wsOf κ w1 w2).getD 0 none = some w1 := by
   simp [wsOf, List.getD_eq_getElem?_getD]
@@ -78,18 +74,18 @@ theorem take_map_proj {X : Type} (q : List ((X × List E) × List E)) (a b : ℕ
 
 theorem fdOf_opT_open (κ : ℕ) (ws : List (Option Pi1.Sound.Chain.Words)) (done : Done)
     (hl : 30 + κ ≤ done.length) :
-    fdOf (29 + κ) (opT κ (mapOp (openedOf ws done))) = fdD κ done := by
+    fdOf (29 + κ) (opT κ (mapOp (Pi1.Sound.Link.openedOf ws done))) = fdD κ done := by
   rw [fdOf_opT_ge _ (by rw [length_open]; exact hl)]
   unfold vFrontO lastOp fdD vFrontD lastD
   rw [rd_open ws done 0 (by omega), rd_open ws done (28 + κ) (by omega), rd_open ws done (29 + κ) (by omega)]
-  have e : (((mapOp (openedOf ws done)).drop 1).take (27 + κ)).map (fun x ↦ (((none : Option (E × E)), x.1.2), x.2)) =
+  have e : (((mapOp (Pi1.Sound.Link.openedOf ws done)).drop 1).take (27 + κ)).map (fun x ↦ (((none : Option (E × E)), x.1.2), x.2)) =
       ((done.drop 1).take (27 + κ)).map fun x ↦ ((none, x.1.2), x.2) := by
     rw [take_map_proj, take_map_proj, proj_open]
   simp only [e]
 
 theorem brOf_opT_open (κ : ℕ) (ws : List (Option Pi1.Sound.Chain.Words)) (done : Done)
     (hl : 30 + κ ≤ done.length) :
-    brOf (29 + κ) (opT κ (mapOp (openedOf ws done))) = (done.drop (30 + κ)).map fun x ↦ (x.1.2, x.2) := by
+    brOf (29 + κ) (opT κ (mapOp (Pi1.Sound.Link.openedOf ws done))) = (done.drop (30 + κ)).map fun x ↦ (x.1.2, x.2) := by
   rw [brOf_opT _ (by rw [length_open]; exact hl)]
   unfold brOf
   rw [show 27 + κ + 3 = 30 + κ by omega]
