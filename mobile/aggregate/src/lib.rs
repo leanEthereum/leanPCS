@@ -18,7 +18,8 @@ use std::time::Instant;
 use aggregation::{AggregateClaims, AggregateProof, OutputClaims, aggregate, unified_guest};
 pub use dispatch::Memory;
 use dispatch::TieredProver;
-use lean_pcs_verifier::{PcsClaim, STATEMENT_BYTES, statement as statement_of, verify};
+pub use lean_pcs_verifier::PcsClaim;
+use lean_pcs_verifier::{STATEMENT_BYTES, statement as statement_of, verify};
 /// The least rate exponent, the default.
 pub use verifier::MIN_LOG_INV_RATE;
 
@@ -27,6 +28,53 @@ fn setup(threads: usize) {
     TieredProver::set_num_threads(threads);
     TieredProver::init();
     unified_guest();
+}
+
+/// leanVM's thread pool (`threads` threads, 0: leanVM's count) and tier, without the guest ([`compile_guest`]).
+pub fn init(threads: usize) {
+    TieredProver::set_num_threads(threads);
+    TieredProver::init();
+}
+
+/// The guest compiled, once a process: one thread's work, on any thread, which a process that proves once can run
+/// while it makes the openings (`mobile/e2e`).
+pub fn compile_guest() {
+    unified_guest();
+}
+
+/// One node's proof of statements.
+pub struct Proved {
+    pub claims: AggregateClaims,
+    pub proof: AggregateProof,
+}
+
+/// One node of leanVM's `aggregation::aggregate` on `statements`, each its claims with their openings in its order
+/// (no signatures, no children), at the rate exponent `rate`, in leanVM's low-memory mode if `low_memory`. The
+/// openings are not checked first (the guest's execution fails on a false one). Panics if leanVM refuses.
+pub fn prove(statements: &[Vec<(PcsClaim, Vec<u8>)>], low_memory: bool, rate: usize) -> Proved {
+    TieredProver::set_low_memory(low_memory);
+    let (claims, proof, _) = aggregate(&[], vec![], vec![], statements.to_vec(), None, OutputClaims::All, rate)
+        .unwrap_or_else(|e| panic!("leanVM refuses to aggregate: {e}"));
+    Proved { claims, proof }
+}
+
+impl Proved {
+    pub fn bytes(&self) -> Vec<u8> {
+        self.proof.to_bytes()
+    }
+
+    /// The Keccak-256 of the proof, in hex.
+    pub fn print(&self) -> String {
+        hex(&keccak256::hash(&self.bytes()))
+    }
+
+    /// Whether the proof verifies and attests exactly `statements`.
+    pub fn proves(&self, statements: &[[u8; STATEMENT_BYTES]]) -> bool {
+        let mut wanted = statements.to_vec();
+        wanted.sort_unstable();
+        wanted.dedup();
+        self.claims.lean_pcs == wanted && self.proof.verify(&self.claims)
+    }
 }
 
 /// A statement file's contents: the statement, and its claims with their openings, in its order.
@@ -92,7 +140,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// The process's peak resident memory, in bytes.
-fn peak_rss() -> u64 {
+pub fn peak_rss() -> u64 {
     // SAFETY: `getrusage` writes only into the zeroed `rusage` it is given.
     let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
     unsafe { libc::getrusage(libc::RUSAGE_SELF, &raw mut usage) };
