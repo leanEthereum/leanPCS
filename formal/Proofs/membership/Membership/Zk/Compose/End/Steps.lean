@@ -139,12 +139,23 @@ theorem endError_nonneg (Q : Nat) : 0 ≤ endError Q := by unfold endError; posi
 def Budget (distinguisher : Security.Membership.Distinguisher) (Q : Nat) : Prop :=
   ∀ proof, (distinguisher proof).QueryCostAtMost Rpm.permutationCallCost Q
 
-/-- **The environments' calls**: besides the distinguisher's, `envW` and `envT` make at most `C` calls. -/
+/-- **A first phase in scope**: its pair is in the relation, or its decision ignores the proof and is `false`. -/
+def Start.Good (s : Start) : Prop := Relation s.1 s.2.1 ∨ ∀ proof, s.2.2 proof = pure false
+
+/-- A first phase's result in scope. -/
+abbrev GoodStart : Type := {s : Start // s.Good}
+
+/-- **A first phase and its decision make at most `Q` calls** (`envCost`) on every path, for every proof. -/
+def StartBudget {α : Type} (start : OracleComp ESpec α) (decide : α → Option Proof → OracleComp ESpec Bool)
+    (Q : Nat) : Prop :=
+  ∀ proof, Common.QueryCostAtMost (start >>= fun s ↦ decide s proof) envCost Q
+
+/-- **The environments' calls**: besides the first phase's and the decision's, `envWWith` and `envTWith` make at most
+`C` calls. -/
 def EnvCost (C : Nat) : Prop :=
-  ∀ (statement : Statement) (witness : Witness) (distinguisher : Security.Membership.Distinguisher) (Q : Nat),
-    Budget distinguisher Q →
-    @Environment.CallsAtMost wZkLayout (envW statement witness distinguisher) (Q + C) ∧
-      @Environment.CallsAtMost tZkLayout (envT statement witness distinguisher) (Q + C)
+  ∀ (start : OracleComp ESpec Start) (Q : Nat), StartBudget start (fun s ↦ s.2.2) Q →
+    @Environment.CallsAtMost wZkLayout (envWWith start) (Q + C) ∧
+      @Environment.CallsAtMost tZkLayout (envTWith start) (Q + C)
 
 /-- **The real world is close to `hybW1`**, within `realError Q`, for a statement and witness in the relation. -/
 def RealClose : Prop :=
@@ -156,20 +167,56 @@ def RealClose : Prop :=
           ENNReal.ofReal (Rpm.Pr (Rpm.run (Security.Membership.realWorld statement witness distinguisher))
             (· = true)) + ENNReal.ofReal (realError Q)
 
-/-- **`W` simulated, cut around `W` or around `T`, is one world.** -/
+/-- **`W` simulated, cut around `W` or around `T`, is one world**, after any first phase. -/
 def BoundaryEq : Prop :=
-  ∀ (statement : Statement) (witness : Witness) (distinguisher : Security.Membership.Distinguisher),
-    Pr{let b ← hybW2 statement witness distinguisher}[b = true] =
-      Pr{let b ← hybT1 statement witness distinguisher}[b = true]
+  ∀ start : OracleComp ESpec Start,
+    Pr{let b ← hybW2With start}[b = true] = Pr{let b ← hybT1With start}[b = true]
 
-/-- **`hybT2` is close to the ideal world**, within `endError Q`, for a statement and witness in the relation. -/
+/-- **The ideal world after a first phase**: the phase, the simulator's proof of its statement, its decision. -/
+noncomputable def idealWith (start : OracleComp ESpec GoodStart) : ProbComp Bool :=
+  runRom (simulateQ (lazyImpl plainBase)
+    (embedE start >>= fun s ↦ fakeProof s.1.1 >>= fun proof ↦ embedE (s.1.2.2 proof)))
+
+/-- **`hybT2` is close to the ideal world** after a first phase in scope, within `endError Q`. -/
 def EndClose : Prop :=
-  ∀ (statement : Statement) (witness : Witness), Relation statement witness →
-    ∀ (distinguisher : Security.Membership.Distinguisher) (Q : Nat), Budget distinguisher Q →
-      Pr{let b ← hybT2 statement witness distinguisher}[b = true] ≤
-          Pr{let b ← idealGame statement distinguisher}[b = true] + ENNReal.ofReal (endError Q) ∧
-        Pr{let b ← idealGame statement distinguisher}[b = true] ≤
-          Pr{let b ← hybT2 statement witness distinguisher}[b = true] + ENNReal.ofReal (endError Q)
+  ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
+    Pr{let b ← hybT2With (Subtype.val <$> start)}[b = true] ≤
+        Pr{let b ← idealWith start}[b = true] + ENNReal.ofReal (endError Q) ∧
+      Pr{let b ← idealWith start}[b = true] ≤
+        Pr{let b ← hybT2With (Subtype.val <$> start)}[b = true] + ENNReal.ofReal (endError Q)
+
+/-! ## One proof as a first phase -/
+
+/-- **One proof's first phase**: the statement, the witness, the distinguisher, nothing asked. -/
+def startOne (statement : Statement) (witness : Witness) (distinguisher : Security.Membership.Distinguisher)
+    (h : Relation statement witness) : OracleComp ESpec GoodStart :=
+  pure ⟨(statement, witness, fun proof ↦ liftE (distinguisher proof)), Or.inl h⟩
+
+section One
+
+variable (statement : Statement) (witness : Witness) (distinguisher : Security.Membership.Distinguisher)
+  (h : Relation statement witness)
+
+theorem val_startOne : Subtype.val <$> startOne statement witness distinguisher h =
+    pure (statement, witness, fun proof ↦ liftE (distinguisher proof)) := by
+  simp [startOne]
+
+theorem startBudget_one {Q : Nat} (hD : Budget distinguisher Q) :
+    StartBudget (startOne statement witness distinguisher h) (fun s ↦ s.1.2.2) Q := fun proof ↦ by
+  have _ : ZkLayout := wZkLayout
+  simpa [startOne] using liftE_cost _ Q (hD proof)
+
+theorem startBudget_one_val {Q : Nat} (hD : Budget distinguisher Q) :
+    StartBudget (Subtype.val <$> startOne statement witness distinguisher h) (fun s ↦ s.2.2) Q := fun proof ↦ by
+  have _ : ZkLayout := wZkLayout
+  simpa [startOne] using liftE_cost _ Q (hD proof)
+
+theorem idealWith_one :
+    idealWith (startOne statement witness distinguisher h) = idealGame statement distinguisher := by
+  have _ : ZkLayout := wZkLayout
+  simp only [idealWith, startOne, idealGame, embedE_pure, pure_bind, embedE_liftE]
+
+end One
 
 /-! ## The bound -/
 
@@ -227,7 +274,9 @@ zero knowledge within `zkBound` (`Security.Membership.ZeroKnowledge`). leanPCS's
 theorem zeroKnowledge_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost C) (hreal : RealClose)
     (hbound : BoundaryEq) (hend : EndClose) : Security.Membership.ZeroKnowledge simulator := by
   intro statement witness hrel distinguisher Q hD
-  obtain ⟨hWc, hTc⟩ := hcost statement witness distinguisher Q hD
+  have hval := val_startOne statement witness distinguisher hrel
+  obtain ⟨hWc, hTc⟩ := hcost _ Q (startBudget_one_val statement witness distinguisher hrel hD)
+  rw [hval] at hWc hTc
   have h0 := hreal statement witness hrel distinguisher Q hD
   have hW : Pr{let b ← hybW1 statement witness distinguisher}[b = true] ≤
         Pr{let b ← hybW2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + C)) ∧
@@ -241,8 +290,14 @@ theorem zeroKnowledge_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost C)
         Pr{let b ← hybT1 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + C)) := by
     exact @layout_close tZkLayout Membership.Zk.T.t_facts Membership.Zk.T.t_m2 Membership.Zk.T.t_rare
       Membership.Zk.T.t_layoutReq.2.2.2.2 _ _ hTc
-  have hB := hbound statement witness distinguisher
-  have hE := hend statement witness hrel distinguisher Q hD
+  have hB : Pr{let b ← hybW2 statement witness distinguisher}[b = true] =
+      Pr{let b ← hybT1 statement witness distinguisher}[b = true] := by
+    have := hbound (pure (statement, witness, fun proof ↦ liftE (distinguisher proof)))
+    exact this
+  have hE := hend _ Q (startBudget_one statement witness distinguisher hrel hD)
+  rw [hval, idealWith_one] at hE
+  change Pr{let b ← hybT2 statement witness distinguisher}[b = true] ≤ _ + _ ∧
+    _ ≤ Pr{let b ← hybT2 statement witness distinguisher}[b = true] + _ at hE
   rw [← ideal_Pr] at hE
   have hr := realError_nonneg Q
   have hl := layoutError_nonneg (Q + C)
