@@ -8,7 +8,8 @@ Reads the vectors `crates/leanvm/rec/tests/lean_statement_keccak.rs` writes (`Te
 a committed π1 proof, in D8t's or S32's rows) and checks, for the matching instance of `Spec.Pi2` (the reference
 shape at 128 signatures, the benchmark's at 8; and, as test data, the reference shape with `F`'s claim encoded by
 the contract, `Test/Pi2Dropped.lean`): the circuit's digest and the IV; the claims the contract encodes
-(`Instance.claims` of `Instance.verify`), byte-equal; the statement `Instance.verifyFrame` returns on
+(`Instance.claims` of `Instance.verify`), byte-equal; the statement, and at the reference shape the deployed
+contract's recorded graph (`Spec.Pi2.contract`, `Evm.run`) returning it too; the statement `Instance.verifyFrame` returns on
 `claim ‖ transcript`, byte-equal; and no statement, or another, on the transcript cut or with a byte flipped.
 
 `lake exe pi2-differential Test/Pi2Vectors/*.txt`
@@ -63,6 +64,11 @@ def runVector (ok : IO.Ref Bool) (path : String) : IO Unit := do
     check ok s!"the {claims.length} claims the contract encodes, byte-equal" (claims == encoded)
   let got := inst.verifyFrame (claim ++ stream)
   check ok s!"the statement {toHex statement}" (got == some statement)
+  if name = "keccak128_rec4" then
+    check ok "the deployed contract's graph returns it (`Evm.run`)" (contract fold (claim ++ stream) == some statement)
+    let bad := stream.modify 200 (· ^^^ 4)
+    check ok "the graph and the verifier agree with a byte flipped"
+      (contract fold (claim ++ bad) == inst.verifyFrame (claim ++ bad))
   check ok "no statement on the transcript cut" (inst.verifyFrame (claim ++ stream.dropLast) == none)
   let flips := [0, 40, 120, stream.length / 2, stream.length - 1]
   for i in flips do

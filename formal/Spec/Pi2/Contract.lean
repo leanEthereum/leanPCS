@@ -42,7 +42,7 @@ def verifyFrameWith {m : Type → Type} [Monad m] (π : KeccakState → m Keccak
 
 /-- The PIOP contract's function of a fold at the deployment, at the deployed chain. -/
 def verifyFrame (fold : Fold) (input : Bytes) : Option Bytes :=
-  Id.run (verifyFrameWith (fun s ↦ pure (keccakF1600 s)) fold input)
+  Id.run (verifyFrameWith keccakPerm fold input)
 
 /-- The contract's graph of a fold. -/
 def Fold.graph : Fold → Evm.Graph

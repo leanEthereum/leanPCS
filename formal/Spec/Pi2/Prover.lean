@@ -36,7 +36,7 @@ def proveWith {m : Type → Type} [Monad m] (_π : KeccakState → m KeccakState
 
 /-- The honest prover at the deployed chain. STUB(WP-RC) -/
 def prove (fold : Fold) (publicInput pi1Stream : Bytes) (pi1Claims : List Bytes) : Option Proof :=
-  Id.run (proveWith (fun s ↦ pure (keccakF1600 s)) fold publicInput pi1Stream pi1Claims)
+  Id.run (proveWith keccakPerm fold publicInput pi1Stream pi1Claims)
 
 end Spec.Pi2
 

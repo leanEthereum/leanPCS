@@ -11,7 +11,7 @@ public import Spec.Frame.Frame
 `crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_sumcheck`, `quotient_claim`, `at_t`, `pushes_bilinear`,
 `eq_cells`, `verify`, `public_input_of`, `seed`, `statement`) and `pi2/contract.rs` (`claim_words`,
 `expected_claims`, `Instance::new`, the statement the contract returns), over `E` with the Keccak-256 chain made of a
-permutation `π` (`Stream`), the deployed chain at `π = keccakF1600`.
+permutation `π` (`Stream`), the deployed chain at `π = keccakPerm` (Keccak-f[1600]).
 
 The stream: the public data (`Read`s: π1's claim hashes first), `W`'s root and out-of-domain answer, then `α, γ`;
 `Q`'s, then `t`. With the fold values (D8t): the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ`; the identity at
@@ -482,7 +482,7 @@ def Instance.verifyWith (inst : Instance) (claim stream : Bytes) : m (Option Red
   | none => return none
   | some publicInput =>
     let spec := inst.spec
-    let seed ← keccakWith π (spec.fold.name ++ inst.iv ++ claim)
+    let seed ← keccak256With π (spec.fold.name ++ inst.iv ++ claim)
     let run : ChanM m Reduced := do
       let reduced ← reduceAnyWith π spec (statementWords publicInput)
       finish
@@ -495,18 +495,18 @@ def Instance.verifyFrameWith (inst : Instance) (input : Bytes) : m (Option Bytes
   match ← inst.verifyWith π (input.take claimBytesLen) (input.drop claimBytesLen) with
   | none => return none
   | some reduced =>
-    let hashes ← (inst.claims reduced).mapM (claimHashWith π)
-    return some (← statementOfHashesWith π (reduced.hashes ++ hashes))
+    let hashes ← (inst.claims reduced).mapM (Frame.claimHashWith π)
+    return some (← Frame.statementOfHashesWith π (reduced.hashes ++ hashes))
 
 end Frame
 
 /-- The verifier at the deployed chain. -/
 def Instance.verify (inst : Instance) (claim stream : Bytes) : Option Reduced :=
-  Id.run (inst.verifyWith (fun s ↦ pure (keccakF1600 s)) claim stream)
+  Id.run (inst.verifyWith keccakPerm claim stream)
 
 /-- The PIOP contract's function at the deployed chain. -/
 def Instance.verifyFrame (inst : Instance) (input : Bytes) : Option Bytes :=
-  Id.run (inst.verifyFrameWith (fun s ↦ pure (keccakF1600 s)) input)
+  Id.run (inst.verifyFrameWith keccakPerm input)
 
 end Spec.Pi2
 

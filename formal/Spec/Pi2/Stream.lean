@@ -1,15 +1,13 @@
 module
 
 public import Spec.Pi2.Cantor
-public import Spec.Frame.H40
 
 /-!
 # π2: the transcript's Keccak-256 chain, over a permutation
 
 `crates/leanvm/statement/src/transcript.rs`'s `KeccakChannel`, the reads π2's verifier makes (`next_scalar`,
 `next_root`, `next_integer`, `next_narrow`, `sample`, `require_nonzero`, `finish`), with every Keccak-256 call made of
-the permutation `π` (`fooWith π`, as leanPCS's `Spec`); the deployed chain is `π = keccakF1600`. Also `h40`, a claim's
-hash and the statement of hashes (`crates/evm_link/src/wire.rs`) over `π`: `Spec.Frame`'s at `keccakF1600`.
+the permutation `π` (`Spec.keccak256With π`, as leanPCS's `Spec`); the deployed chain is `π = keccakPerm`.
 
 The channel holds the stream, the bytes read (`cursor`), those absorbed and the state: a challenge is the state's low
 192 bits after `state ← keccak256(state ‖ stream[absorbed .. cursor])`.
@@ -21,30 +19,6 @@ namespace Spec.Pi2
 
 open LeanVM.Parameters LeanVM.Semantics
 
-section With
-
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-
-/-- Keccak-256 of `data` over `π`, its 32 bytes. -/
-def keccakWith (data : Bytes) : m Bytes := do
-  return LeanVM.Protocol.KeccakHash.digestBytes (← LeanVM.Protocol.KeccakHash.keccak256With π data)
-
-/-- `K320(x) = keccak256(x ‖ 0x00) ‖ keccak256(x ‖ 0x01)[0..8]` over `π` (`lean_pcs::k320`). -/
-def k320With (x : Bytes) : m Bytes := do
-  let a ← keccakWith π (x ++ [0])
-  let b ← keccakWith π (x ++ [1])
-  return a ++ b.take 8
-
-/-- `h40(tag, x) = K320(tag32 ‖ x)` over `π` (`wire::h40`). -/
-def h40With (tag x : Bytes) : m Bytes := k320With π (Frame.tag32 tag ++ x)
-
-/-- A claim's hash over `π` (`wire::claim_hash`). -/
-def claimHashWith (claim : Bytes) : m Bytes := h40With π Frame.claimTag claim
-
-/-- The statement of claims' hashes over `π` (`wire::statement_of_hashes`). -/
-def statementOfHashesWith (hashes : List Bytes) : m Bytes := h40With π Frame.statementTag hashes.flatten
-
-end With
 
 /-- **The channel**'s state (`KeccakChannel`): the stream, the bytes read and absorbed, the Keccak state. -/
 structure Chan where
@@ -116,7 +90,7 @@ def finish : ChanM m Unit := do
 /-- A challenge over `π` (`sample`): the state hashed with the bytes read since the last challenge. -/
 def sampleWith (π : KeccakState → m KeccakState) : ChanM m E := do
   let c ← get
-  let state ← (keccakWith π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
+  let state ← (keccak256With π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
   set { c with absorbed := c.cursor, state }
   return challengeOf state
 
