@@ -34,8 +34,8 @@ theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : O
     sop
     refine SimAt.bind (SimAt.flatMapM (fun w1 m m' hw1 hm ↦ ?_) ?_) fun w2 eL eL' hw2 heL ↦ ?_
     · rel_up hw1
-      exact SimAt.mapM (fun w3 l l' hw3 hl ↦ by rel_up hw3; exact sim_mul hl hm) (by rel)
-    · rel
+      exact SimAt.mapM (fun w3 l l' hw3 hl ↦ by rel_up hw3; exact sim_mul hl hm) (by srel)
+    · srel
     rel_up hw2
     sop
     sop

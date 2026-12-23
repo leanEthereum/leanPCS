@@ -252,7 +252,7 @@ theorem sim_vanishingRatio {w : Val} {ws : List (Nat × E)} {ws' : List E} (hw :
   sstep (sim_add (rel_getElem! Rel.default (by assumption) _) (by assumption))
   exact sim_mul (by assumption) (by assumption)
 
-macro_rules | `(tactic| ssum) => `(tactic| ((refine SimAt.bind (sim_sumMap (by rel) (fun _ _ _ hw hg ↦ ?_)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| ssum) => `(tactic| ((refine SimAt.bind (sim_sumMap (by srel) (fun _ _ _ hw hg ↦ ?_)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| ssum) => `(tactic| ((refine SimAt.bind (sim_sumMap (rel_data_list _) (fun _ _ _ hw hg ↦ ?_)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
 
 end Pi1.Graph

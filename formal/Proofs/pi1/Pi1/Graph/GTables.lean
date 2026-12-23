@@ -190,7 +190,7 @@ elab_rules : tactic
     let hX := mkIdent (.mkSimple s!"hX{i}")
     let hY := mkIdent (.mkSimple s!"hY{i}")
     evalTactic (← `(tactic| obtain ⟨$o, $o', $ho, $hX, $hY⟩ : ∃ o o', Rel.R $ws o o' ∧ $xs = o ∧ $ys = o' :=
-      ⟨_, _, by rel, rfl, rfl⟩))
+      ⟨_, _, by srel, rfl, rfl⟩))
     evalTactic (← `(tactic| rw [$hX:ident, $hY:ident]))
   for i in [0:n] do
     if isOpt[i]! then
@@ -209,7 +209,7 @@ theorem sim_eqCacheNew {w : Val} {r : List (Nat × E)} {r' : List E} (h : Rel.R 
   refine SimAt.bind (SimAt.mapM (fun w1 x x' hw1 hx ↦ ?_) h) fun w2 o o' hw2 ho ↦ ?_
   · sauto
   · rel_up hw2
-    exact SimAt.pure ⟨by rel, ho, List.Forall₂.nil, List.Forall₂.nil, List.Forall₂.nil⟩
+    exact SimAt.pure ⟨by srel, ho, List.Forall₂.nil, List.Forall₂.nil, List.Forall₂.nil⟩
 
 theorem sim_twistedPoint {w : Val} {c : EqCache (Nat × E)} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
     {point : List (Nat × E)} {point' : List E} (hp : Rel.R w point point') :

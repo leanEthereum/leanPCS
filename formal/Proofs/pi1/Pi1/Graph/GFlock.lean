@@ -130,7 +130,7 @@ theorem sim_target {w : Val} {slices map : List (Nat × E)} {slices' map' : List
   | _ :: _, _ :: _, .cons hr _ => exact SimAt.pure hr
 
 
-macro_rules | `(tactic| sgroup) => `(tactic| ((refine SimAt.bind (sim_grouped _ ?_ (fun _ _ hw ↦ ?_)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | rel | (rel_up hw; sauto) | rel_up hw'))
+macro_rules | `(tactic| sgroup) => `(tactic| ((refine SimAt.bind (sim_grouped _ ?_ (fun _ _ hw ↦ ?_)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | srel | (rel_up hw; sauto) | rel_up hw'))
 
 end Pi1.Graph
 

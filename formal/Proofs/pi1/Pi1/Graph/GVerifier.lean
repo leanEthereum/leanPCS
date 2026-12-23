@@ -62,6 +62,22 @@ theorem sim_linearise {w : Val} (tuple : List KeccakVm.Form) {weights : List (Na
   unfold linearise
   sauto
 
+theorem sim_tablePart {w : Val} (t : KeccakVm.Table) (logHeight : Nat) {weights : List (Nat × E)}
+    {weights' : List E} (hw : Rel.R w weights weights') {beta : Nat × E} {beta' : E} (hb : Rel.R w beta beta')
+    {point : List (Nat × E)} {point' : List E} (hp : Rel.R w point point') :
+    SimAt env w (tablePart (M := PM env) t logHeight weights beta point)
+      (tablePart (M := ChannelM Id) t logHeight weights' beta' point') := by
+  unfold tablePart
+  sauto
+
+theorem sim_weightPart {w : Val} (layout : StackLayout) {basis : List (Nat × E)} {basis' : List E}
+    (hb : Rel.R w basis basis') {parts : List (Column × Nat × (Nat × E))} {parts' : List (Column × Nat × E)}
+    (hp : Rel.R w parts parts') {c : EqCache (Nat × E)} {c' : EqCache E} (hc : Rel.R w c c') (column : Column) :
+    SimAt env w (weightPart (M := PM env) layout basis parts c column)
+      (weightPart (M := ChannelM Id) layout basis' parts' c' column) := by
+  unfold weightPart
+  sauto
+
 end Pi1.Graph
 
 end

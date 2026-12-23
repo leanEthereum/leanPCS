@@ -129,6 +129,7 @@ elab "rel_split" : tactic => do
   let mut tried : List Name := []
   while progress do
     progress := false
+    if (← getGoals).isEmpty then break
     -- Candidates: (kind, hypothesis, p, q) with kind 0 data, 1 pair, 2 structure (its arity).
     let cands ← withMainContext do
       let mut out : Array (Nat × Name × Name × Name × Nat) := #[]
@@ -176,7 +177,7 @@ elab "rel_split" : tactic => do
         any := true
         break
       else tried := hn :: tried
-  if any then evalTactic (← `(tactic| try dsimp only))
+  if any && !(← getGoals).isEmpty then evalTactic (← `(tactic| try dsimp only))
 
 /-! ## Loops -/
 
@@ -228,6 +229,14 @@ theorem SimAt.ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] 
   by_cases h : c
   · rw [ite_pos h, ite_pos h]; exact h₁ h
   · rw [ite_neg h, ite_neg h]; exact h₂ h
+
+theorem SimAt.ite' {w : Val} {α β : Type} [Rel α β] {c c' : Prop} [Decidable c] [Decidable c'] (hc : c = c')
+    {x₁ x₂ : PM env α} {y₁ y₂ : ChannelM Id β} (h₁ : c → SimAt env w x₁ y₁) (h₂ : ¬c → SimAt env w x₂ y₂) :
+    SimAt env w (if c then x₁ else x₂) (if c' then y₁ else y₂) := by
+  subst hc
+  by_cases h : c
+  · simp only [h, ↓reduceIte]; exact h₁ h
+  · simp only [h, ↓reduceIte]; exact h₂ h
 
 /-- **A join point after a conditional** (the do-notation's `__do_jp`, inlined by `dsimp only`): both branches
 continue with the same code. -/
@@ -443,6 +452,10 @@ theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] 
         SimAt.bind (SimAt.flatMapM (fun w'' x x' hw' ↦ hf w'' x x' (hw.trans hw')) (Rel.mono hw hxs))
           fun w'' cs ds hw' hcds ↦ SimAt.pure (List.rel_append (Rel.mono hw' habs) hcds)
 
+theorem isEmpty_cond {w : Val} {α β : Type} [Rel α β] {l : List α} {l' : List β} (h : Rel.R w l l') :
+    (l.isEmpty = true) = (l'.isEmpty = true) := by
+  rw [rel_isEmpty h]
+
 /-! ## Tactics -/
 
 /-- **`rel`**: a related pair of values from the hypotheses, structurally; fails unless it closes the goal. -/
@@ -590,13 +603,20 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
       let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine ⟨?_, ?_⟩)))
       for g' in gs do relGoal g'
       return
-    -- A list map of `getElem!`s.
+    -- A list map: of `getElem!`s, of `some`, or by related values.
     if fn == ``List.map then
       let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first
         | refine rel_map_getElem!_arr Rel.default ?_ _ _
         | refine rel_map_getElem! Rel.default ?_ _ _
-        | refine rel_map_some ?_)))
-      for g' in gs do relGoal g'
+        | refine rel_map_some ?_
+        | refine rel_map ?_ ?_)))
+      for g' in gs do
+        if (← g'.isAssigned) then continue
+        let t ← instantiateMVars (← g'.getType)
+        if t.isForall then
+          let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| (intro _ _ _; rel_split))))
+          for g'' in gs' do relGoal g''
+        else relGoal g'
       return
     -- Data, or a hypothesis up to unfolding.
     let done ← try
@@ -610,7 +630,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     for g' in gs do relGoal g'
 
 open Lean Elab Tactic Meta in
-elab "rel" : tactic => do
+elab "srel" : tactic => do
   let g ← getMainGoal
   relGoal g
   replaceMainGoal []
@@ -618,10 +638,10 @@ elab "rel" : tactic => do
 /-- **`sstep e`**: the next step of the code is simulated by `e` (its relation hypotheses from the context); the
 continuation's values are related at the new valuation, and the hypotheses moved there. -/
 macro "sstep " e:term : tactic =>
-  `(tactic| ((refine SimAt.bind $e (fun _ _ _ hw _ ↦ ?_)) <;> (first | (rel_up hw; rel_split) | rel)))
+  `(tactic| ((refine SimAt.bind $e (fun _ _ _ hw _ ↦ ?_)) <;> (first | (rel_up hw; rel_split) | srel)))
 
 /-- **`sdone`**: the code returns related values. -/
-macro "sdone" : tactic => `(tactic| (refine SimAt.pure ?_; rel))
+macro "sdone" : tactic => `(tactic| (refine SimAt.pure ?_; srel))
 
 theorem SimAt.of_bind_pure {w : Val} {α β : Type} [Rel α β] {x : PM env α} {y : ChannelM Id β}
     (h : SimAt env w (x >>= Pure.pure) (y >>= Pure.pure)) : SimAt env w x y := by
@@ -709,6 +729,12 @@ meta def stepLemma : Name → Option (TacticM Term)
   | ``Spec.Pi1.combine => some `($(mkIdent `_root_.Pi1.Graph.sim_combine) ?_ _ ?_)
   | ``Spec.Pi1.EqCache.new => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheNew) ?_)
   | ``Spec.Pi1.limbBasis => some `($(mkIdent `_root_.Pi1.Graph.sim_limbBasis))
+  | ``Spec.Pi1.EqCache.twistedPoint => some `($(mkIdent `_root_.Pi1.Graph.sim_twistedPoint) ?_ _ ?_ _)
+  | ``Spec.Pi1.EqCache.row => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheRow) ?_ _ ?_ _ _)
+  | ``Spec.Pi1.EqCache.rowFrom => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheRowFrom) ?_ _ ?_ _)
+  | ``Spec.Pi1.EqCache.selector => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheSelector) _ _ ?_ _)
+  | ``Spec.Pi1.mergeTerm => some `($(mkIdent `_root_.Pi1.Graph.sim_mergeTerm) ?_ _ _ _ ?_)
+  | ``Spec.Pi1.weightPart => some `($(mkIdent `_root_.Pi1.Graph.sim_weightPart) _ ?_ ?_ ?_ _)
   | _ => none
 
 open Lean Elab Tactic Meta in
@@ -722,10 +748,12 @@ elab "sop" : tactic => withMainContext do
     evalTactic (← `(tactic| dsimp only))
     return
   if n == ``ite && !more then
-    evalTactic (← `(tactic| ((refine SimAt.ite _ (fun _ ↦ ?_) (fun _ ↦ ?_)) <;> sauto)))
+    evalTactic (← `(tactic| ((refine SimAt.ite' ?_ (fun _ ↦ ?_) (fun _ ↦ ?_)) <;>
+      first | rfl | exact isEmpty_cond (by srel) | sauto)))
     return
   if n == ``ite then
-    evalTactic (← `(tactic| ((refine SimAt.bind (SimAt.ite _ (fun _ ↦ ?_) (fun _ ↦ ?_)) (fun _ _ _ hw _ ↦ ?_)) <;> first | (rel_up hw; rel_split) | sauto)))
+    evalTactic (← `(tactic| ((refine SimAt.bind (SimAt.ite' ?_ (fun _ ↦ ?_) (fun _ ↦ ?_)) (fun _ _ _ hw _ ↦ ?_)) <;>
+      first | rfl | exact isEmpty_cond (by srel) | (rel_up hw; rel_split) | sauto)))
     return
   if ← isMatcher n then
     evalTactic (← `(tactic| smatch))
@@ -747,16 +775,21 @@ elab "sop" : tactic => withMainContext do
   | ``Spec.Pi1.grouped => evalTactic (← `(tactic| sgroup))
   | _ =>
     let some mk := stepLemma n | throwError "sop: no simulation lemma for {n}"
-    evalTactic (← `(tactic| sstep $(← mk)))
+    let e ← mk
+    -- The lemma must exist (a recursive function's own lemma does not yet).
+    let head := (if e.raw.isIdent then e.raw else e.raw.getArg 0).getId
+    unless (← getEnv).contains (head.replacePrefix `_root_ .anonymous) do
+      throwError "sop: {head} is not proved yet"
+    evalTactic (← `(tactic| sstep $e))
 
-macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (rel_toArray (rel_data_list _))) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ _ ↦ ?_) (by rel) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ _ ↦ ?_) (by rel) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_data_list _) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_toArray (rel_data_list _)) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ _ ↦ ?_) (by srel) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ _ ↦ ?_) (by srel) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_data_list _) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_toArray (rel_data_list _)) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| sauto) => `(tactic| repeat' sop)
 
 end Pi1.Graph
