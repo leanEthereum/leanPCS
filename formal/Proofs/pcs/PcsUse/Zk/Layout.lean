@@ -59,7 +59,8 @@ the table at `point p`; `value data p` is the value the claim reveals (`Facts.la
 opening is made only at a point that hides the data (`hides`). `good` are the challenges for which
 the layout's algebra completes the data's difference into an invisible table (`Facts.lean`), and
 `goodError`, `leafError` bound the probability that fresh challenges are not good
-(`ZkLayoutRare`). -/
+(`ZkLayoutRare`). `oodOk` are the out-of-domain points at which masks alone set the first round
+message; good challenges have one, so the probability of the others is part of `goodError`. -/
 class ZkLayout where
   /-- The admitted data sizes and rate exponents. -/
   Valid : Nat → Nat → Prop
@@ -84,6 +85,9 @@ class ZkLayout where
   value : {n : Nat} → Vector K (dataLen n) → Vector E n → E
   /-- Words of a row (`17` of them in leanPCS's layout) that masks alone move freely (`Facts`). -/
   rowBlock : List K → List K
+  /-- The out-of-domain points at which masks alone set the first round message
+  (`ZkLayoutFacts.firstMessage`); good challenges have such a point (`ZkLayoutFacts.oodOk_of_good`). -/
+  oodOk : List E → Prop
   /-- The challenges of an opening at which the layout's algebra holds. -/
   good : (n logInvRate : Nat) → Vector E n → List E → Level0Coins → Prop
   /-- A bound on the probability that fresh challenges are not good. -/

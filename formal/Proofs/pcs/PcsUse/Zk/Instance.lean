@@ -46,6 +46,7 @@ noncomputable def leanPcsLayout : ZkLayout where
   hides := LeanPcs.Zk.hides
   value data p := evalWords data p.toList
   rowBlock := List.take 17
+  oodOk _ := True
   good n logInvRate p z c := LeanPcs.Zk.good n logInvRate p z c.toZk
   goodError := 69 / 2 ^ 192 + 1024 / 2 ^ 256
   leafError := 2 ^ 36 / 2 ^ 192
@@ -80,7 +81,8 @@ theorem leanPcs_facts : ZkLayoutFacts where
       LeanPcs.Zk.algFacts'.moveBlock _ _ hv p z coins.toZk leaf hgood hleaf hq block hblock
     exact ⟨masks, invisible_of_zk h, hb⟩
   freeRows hv x hx := LeanPcs.Zk.free_family hv x hx
-  firstMessage hv p z hlen hood ε hε c := LeanPcs.Zk.exists_masks_firstMessage hv p z hlen hood ε hε c
+  oodOk_of_good _ := trivial
+  firstMessage hv p z hlen hood _ ε hε c := LeanPcs.Zk.exists_masks_firstMessage hv p z hlen hood ε hε c
 
 /-- **Two planted leaves of leanPCS's layout are equal rarely**, the vendored `plantedCollide_le`. -/
 theorem leanPcs_m2 : ZkLayoutM2 where
