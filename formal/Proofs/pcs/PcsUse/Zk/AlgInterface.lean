@@ -8,20 +8,21 @@ public import PcsUse.Zk.Hybrids
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/AlgInterface.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-The steps of `Hybrids.lean` rest on facts of linear algebra over `K` and `E` about the
-zero-knowledge layout, which `LeanVM/Pcs/Zk/Alg/` proves. This module states them on the
-specification's functions, as the hypotheses `AlgFacts` of the steps' proofs.
+The steps of `Hybrids.lean` rest on facts of linear algebra over `K` and `E` about the layout,
+which `LeanVM/Pcs/Zk/Alg/` proves for leanPCS's own. This module states them on the
+specification's functions, for any layout, as the class `ZkLayoutFacts` that the steps' proofs
+assume.
 
-* `Level0Coins`: the challenges of an opening that the view of level `0` depends on: the batching
-  challenge `ε`, the fold challenges of level `0`, the opened positions of level `0`.
-* `Invisible`: a table adds nothing to that view: its six round messages of level `0` are zero,
-  its folded table is zero, its opened rows are zero, and it is zero at the out-of-domain point.
-  The prover's moves are a function of the view, linear in the table over `K` at level `0`, so a
-  table and its sum with an invisible one have the same moves.
-* `AlgFacts good`: for challenges that are `good`, every data that is zero at the point is
-  completed by masks into an invisible table (`cancel`), and masks alone make an invisible table
-  with any first hashed block at a leaf that is not opened, for challenges that are good with that
-  leaf among the opened positions (`moveBlock`); and three facts on the layout.
+* `Invisible`: a table adds nothing to the view of level `0` (`Level0Coins`): its six round
+  messages of level `0` are zero, its folded table is zero, its opened rows are zero, and it is
+  zero at the out-of-domain point. The prover's moves are a function of the view, linear in the
+  table over `K` at level `0`, so a table and its sum with an invisible one have the same moves.
+* `ZkLayoutFacts`: for challenges that are `good`, every data that is zero at the point is
+  completed by masks into an invisible table (`cancel`); masks alone make an invisible table with
+  any words `rowBlock` of the row of a leaf that is not opened, for challenges that are good with
+  that leaf among the opened positions (`moveBlock`); masks of no data make `2^1088` distinct rows
+  at a leaf (`freeRows`) and any first round message (`firstMessage`); and the facts on the
+  layout's points and values.
 -/
 
 @[expose] public section

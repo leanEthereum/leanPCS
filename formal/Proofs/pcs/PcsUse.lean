@@ -3,6 +3,7 @@ module
 public import Base
 public import Security.Frame
 public import PcsUse.Zk.Layouts
+public import PcsUse.Zk.Instance
 
 /-!
 # PcsUse
