@@ -1338,15 +1338,8 @@ fn cubic_slots_fast(
         ntt::coefficients_cols(&mut cols, o);
     }
     lap("B': values, coefficients");
-    // L = Z / x: `X_N = W_m` divided by `x` in the novel basis.
-    let mut l_over_x = ntt::zeros(2 * n);
-    {
-        let mut zm = ntt::zeros(2 * n);
-        zm[n] = F64::ONE;
-        let rest = quotient::poly::div_x(&zm, &mut l_over_x);
-        assert_eq!(rest, F64::ZERO);
-    }
-    // A = r_0 + c L, C, B = r_2 + B'.
+    // A = r_0 + c L, C, B = r_2 + B'. `L = Z / x` is `Σ_(i < N) X_i` in the novel basis (`x X_i = X_(i+1) + X_(i + 1 +
+    // low(i+1))` telescopes; the reference divides `X_N` by `x`): every coefficient of `A` takes `c`.
     let (a0, rest0) = l0.split_at_mut(n);
     let (a1, rest1) = l1.split_at_mut(n);
     let (a2, rest2) = l2.split_at_mut(n);
@@ -1354,11 +1347,10 @@ fn cubic_slots_fast(
     let (cc1, rest1) = rest1.split_at_mut(n);
     let (cc2, rest2) = rest2.split_at_mut(n);
     let (b0, b1, b2) = (&mut rest0[..n], &mut rest1[..n], &mut rest2[..n]);
-    let (lx, cv, on) = (&l_over_x, &cv, &on);
-    chunks_mut3(a0, a1, a2, run, |chunk, x0, x1, x2| {
+    let (cv, on) = (&cv, &on);
+    chunks_mut3(a0, a1, a2, run, |_, x0, x1, x2| {
         for j in 0..x0.len() {
-            let v = c.mul_base(lx[chunk * run + j]);
-            (x0[j], x1[j], x2[j]) = (x0[j] + F64(v.c0), x1[j] + F64(v.c1), x2[j] + F64(v.c2));
+            (x0[j], x1[j], x2[j]) = (x0[j] + F64(c.c0), x1[j] + F64(c.c1), x2[j] + F64(c.c2));
         }
     });
     chunks_mut3(cc0, cc1, cc2, run, |chunk, x0, x1, x2| {
