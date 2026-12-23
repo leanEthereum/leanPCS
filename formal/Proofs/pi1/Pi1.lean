@@ -46,6 +46,7 @@ public import Pi1.Stack
 -- π1's instance of the chain (WP-π1s2)
 public import Pi1.Sound.Link
 public import Pi1.Sound.Inst
+public import Pi1.Sound.Code.Out
 -- WP-π1s2, fork PIOP: the round-by-round PIOP, its identity model, the last link.
 public import Pi1.Piop
 
