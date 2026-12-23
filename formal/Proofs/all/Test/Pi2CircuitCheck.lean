@@ -23,6 +23,7 @@ def main (args : List String) : IO UInt32 := do
     let t0 ← IO.monoMsNow
     let (c, s) := deployedRun d.fold.rows g d.inst.pi1Iv
     IO.println s!"{label}: log N {c.logN}, {c.blocks.length} blocks, {s.producer.size} values"
+    (← IO.getStdout).flush
     let t1 ← IO.monoMsNow
     let f := flowOf c s
     let ok := f.ok c
@@ -34,6 +35,13 @@ def main (args : List String) : IO UInt32 := do
     let t4 ← IO.monoMsNow
     IO.println s!"  D8t instances: {insts.length}, failing {bad.map (·.2) |>.take 5} ({t4 - t3} ms)"
     if !bad.isEmpty then failed := true
+    let t5 ← IO.monoMsNow
+    let insts32 := if d.fold.rows == .thirtyTwo then s32InstsOf s else []
+    let bad32 := insts32.zipIdx.filter fun (I, _) ↦ !(s32InstOk c f I)
+    let t6 ← IO.monoMsNow
+    IO.println s!"  S32 instances: {insts32.length}, failing {bad32.map (·.2) |>.take 5} ({t6 - t5} ms)"
+    if !bad32.isEmpty then failed := true
+    (← IO.getStdout).flush
     if !ok then
       failed := true
       let bad := (List.range (Lay.size c)).filter (fun q ↦ !(f.placeOk c q)) |>.take 5

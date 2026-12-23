@@ -76,6 +76,144 @@ def s32InstOk : Bool :=
 
 end Checks
 
+/-! ## Soundness -/
+
+section Sound
+
+variable {c : Layout.Circuit} {F : Flow} {I : S32Inst} {w : Nat → K}
+
+theorem s32RowOk_spec {j z : Nat} (h : s32RowOk c F I j z = true) :
+    I.rw j z + 32 ≤ size c ∧ rowRoles c (I.rw j z) = s32RowList (j == 0) ∧
+      (∀ r < 30, F.cellAt (I.rw j z + r) ≠ noneV) ∧
+      (∀ x < 5, F.producerOf (F.cellAt (I.rw j z + 25 + x)) = I.rw j ((z + 63) % 64) + 25 + x) ∧
+      (j = 0 ∨ (F.cellAt (I.rw j z + 30) ≠ noneV ∧ F.producerOf (F.cellAt (I.rw j z + 30)) < size c ∧
+        formulaAt c (F.producerOf (F.cellAt (I.rw j z + 30))) = .expr (constPoly (rcBit (j - 1) z)) ∧
+        ∀ l < 25, F.producerOf (F.cellAt (I.rw j z + l)) =
+          I.rw (j - 1) (srcSlice (l % 5) (l / 5) z) + srcLane (l % 5) (l / 5))) := by
+  unfold s32RowOk at h
+  simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, bne_iff_ne, ne_eq,
+    List.all_eq_true, List.mem_range, and_assoc] at h
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  exact ⟨h1, h2, h3, h4, h5⟩
+
+theorem s32ChiOk_spec {y z : Nat} (h : s32ChiOk c F I y z = true) :
+    I.cq y z + 32 ≤ size c ∧ rowRoles c (I.cq y z) = s32ChiList ∧
+      (∀ x' < 5, F.cellAt (I.cq y z + 5 * (planeRow y z).2 + x') ≠ noneV ∧
+        F.producerOf (F.cellAt (I.cq y z + 5 * (planeRow y z).2 + x')) = I.rw 23 (srcSlice x' y z) + srcLane x' y) ∧
+      F.cellAt (I.cq y z + 25 + (planeRow y z).2) ≠ noneV ∧
+      F.producerOf (F.cellAt (I.cq y z + 25 + (planeRow y z).2)) < size c ∧
+      formulaAt c (F.producerOf (F.cellAt (I.cq y z + 25 + (planeRow y z).2))) =
+        .expr (constPoly (if y = 0 then rcBit 23 z else 0)) := by
+  unfold s32ChiOk at h
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, bne_iff_ne, ne_eq, List.all_eq_true,
+    List.mem_range, and_assoc] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  exact ⟨h1, h2, fun x' hx' ↦ ⟨(h3 x' hx').1, (h3 x' hx').2⟩, h4, h5, h6⟩
+
+theorem s32InstOk_spec (h : s32InstOk c F I = true) :
+    c.logWidth = 5 ∧ c.kappa = [] ∧ 1 ≤ I.planes ∧ I.planes ≤ 5 ∧
+      (∀ j < 24, ∀ z < 64, s32RowOk c F I j z = true) ∧ (∀ y < I.planes, ∀ z < 64, s32ChiOk c F I y z = true) := by
+  unfold s32InstOk at h
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff, and_assoc] at h
+  obtain ⟨hw, hk, h1, h5, hr, hc⟩ := h
+  refine ⟨hw, hk, h1, h5, fun j hj z hz ↦ ?_, fun y hy z hz ↦ ?_⟩
+  · exact (allFrom_iff _ _ _).mp ((allFrom_iff _ _ _).mp hr j (Nat.zero_le _) hj) z (Nat.zero_le _) hz
+  · exact (allFrom_iff _ _ _).mp ((allFrom_iff _ _ _).mp hc y (Nat.zero_le _) hy) z (Nat.zero_le _) hz
+
+/-- The push of role `r` of a row with known roles, in a constant-free circuit. -/
+theorem push_role' {q r : Nat} {roles : List Layout.Formula} {P : Layout.Poly} (hk : c.kappa = [])
+    (hq : q % width c = 0) (hr : r < width c) (hroles : rowRoles c q = roles) (hne : roles ≠ [])
+    (hP : roles.getD r .forward = .expr P) : push c w (q + r) = P.eval (fun i ↦ w (q + i)) := by
+  rw [push_expr (by rw [formulaAt_row hq hr hroles hne, hP]) hk, rowCells_row hq hr]
+
+theorem width_eq32 (h : c.logWidth = 5) : width c = 32 := by unfold width; rw [h]; rfl
+
+theorem lin_iff (j : Nat) : (j == 0) = true ↔ j = 0 := by simp
+
+/-- The output of an S32 instance at lane `l`, slice `z`: the χ push. -/
+def s32Out (c : Layout.Circuit) (I : S32Inst) (w : Nat → K) (l z : Nat) : K :=
+  push c w (I.cq (l / 5) z + 5 * (planeRow (l / 5) z).2 + l % 5)
+
+/-- **A checked S32 instance's rows satisfy `S32Rel`** on a satisfying witness. -/
+theorem s32Inst_rel (hok : F.ok c = true) (hw : Satisfied c w) (hI : s32InstOk c F I = true) :
+    S32Rel I.planes (fun l z ↦ w (I.rw 0 z + l)) (s32Out c I w) (fun j z r ↦ w (I.rw j z + r))
+      (fun n r ↦ w (I.chi.getD n 0 * 32 + r)) := by
+  obtain ⟨hW, hk, _, _, hrow, hchi⟩ := s32InstOk_spec hI
+  have hsize := ((F.ok_iff c).mp hok).1
+  have cp : ∀ {q p : Nat}, q < size c → F.cellAt q ≠ noneV → F.producerOf (F.cellAt q) = p → p < size c →
+      w q = push c w p := by
+    intro q p hq hu hp hps
+    rw [F.cell_push c hok hw hq hu (by rw [hp]; omega), hp]
+  have hR := fun {j z} (hj : j < 24) (hz : z < 64) ↦ s32RowOk_spec (hrow j hj z hz)
+  have hC := fun {y z} (hy : y < I.planes) (hz : z < 64) ↦ s32ChiOk_spec (hchi y hy z hz)
+  have rw_mod : ∀ j z, I.rw j z % width c = 0 := fun j z ↦ by
+    rw [width_eq32 hW]; unfold S32Inst.rw; exact Nat.mul_mod_left _ _
+  have cq_mod : ∀ y z, I.cq y z % width c = 0 := fun y z ↦ by
+    rw [width_eq32 hW]; unfold S32Inst.cq; exact Nat.mul_mod_left _ _
+  have w32 := width_eq32 hW
+  -- A round row's lane push is `thetaPush`.
+  have lane_push : ∀ {j z l}, j < 24 → z < 64 → l < 25 →
+      push c w (I.rw j z + l) = thetaPush j (fun r ↦ w (I.rw j z + r)) l := by
+    intro j z l hj hz hl
+    rw [push_role' (P := (((stateB (j == 0) (l % 5) (l / 5)).add (column32 (l % 5 + 4) (j == 0))).linear
+        (25 + (l % 5 + 1) % 5) 1).build) hk (rw_mod j z) (by omega) (hR hj hz).2.1 (s32RowList_ne _)
+        (by rw [s32Row_lane _ hl]; rfl), s32_lane_eval _ (lin_iff j) hl]
+  have m63 : ∀ z, (z + 63) % 64 < 64 := fun z ↦ Nat.mod_lt _ (by decide)
+  have hsl : ∀ x y z, srcSlice x y z < 64 := fun _ _ _ ↦ Nat.mod_lt _ (by decide)
+  have hla : ∀ x y, srcLane x y < 25 := fun _ _ ↦ piInv_lt
+  refine ⟨fun _ _ _ _ ↦ rfl, ?sums, ?iota, ?bIn, ?bLast, ?iotaLast, ?out⟩
+  · intro j hj z hz x hx
+    obtain ⟨h1, _, h3, h4, _⟩ := hR hj hz
+    have e := cp (q := I.rw j z + 25 + x) (by omega) (h3 (25 + x) (by omega) |> fun h ↦ by rwa [Nat.add_assoc])
+      (h4 x hx) (by have := (hR hj (m63 z)).1; omega)
+    rw [show I.rw j z + (25 + x) = I.rw j z + 25 + x by omega, e, Nat.add_assoc,
+      push_role' hk (rw_mod j _) (by omega) (hR hj (m63 z)).2.1 (s32RowList_ne _) (s32Row_col _ hx),
+      s32_col_eval _ (lin_iff j)]
+  · intro j hj1 hj z hz
+    obtain ⟨h1, _, _, _, h5⟩ := hR hj hz
+    obtain ⟨hc, hp, hf, _⟩ := h5.resolve_left (by omega)
+    rw [cp (by omega) hc rfl hp, push_expr hf hk, constPoly_eval]
+  · intro j hj y' hy' x' hx' z' hz'
+    obtain ⟨h1, _, h3, _, h5⟩ := hR (j := j + 1) (by omega) hz'
+    obtain ⟨_, _, _, hl⟩ := h5.resolve_left (by omega)
+    have hl' := hl (x' + 5 * y') (by omega)
+    rw [show (x' + 5 * y') % 5 = x' by omega, show (x' + 5 * y') / 5 = y' by omega, Nat.add_sub_cancel] at hl'
+    rw [cp (by omega) (h3 _ (by omega)) hl' (by have := (hR (j := j) (by omega) (hsl x' y' z')).1; have := hla x' y'; omega),
+      lane_push (by omega) (hsl x' y' z') (hla x' y')]
+    rfl
+  · intro y' hy' hL x' hx' z' hz'
+    obtain ⟨h1, _, h3, _⟩ := hC hL hz'
+    have hk5 : (planeRow y' z').2 < 5 := Nat.mod_lt _ (by decide)
+    show w (I.cq y' z' + (5 * (planeRow y' z').2 + x')) = _
+    rw [← Nat.add_assoc, cp (by omega) (h3 x' hx').1 (h3 x' hx').2
+      (by have := (hR (j := 23) (by omega) (hsl x' y' z')).1; have := hla x' y'; omega),
+      lane_push (by omega) (hsl x' y' z') (hla x' y')]
+    rfl
+  · intro y hy hL z hz
+    obtain ⟨h1, _, _, h4, h5, h6⟩ := hC hL hz
+    have hk5 : (planeRow y z).2 < 5 := Nat.mod_lt _ (by decide)
+    show w (I.cq y z + (25 + (planeRow y z).2)) = _
+    rw [← Nat.add_assoc, cp (by omega) h4 rfl h5, push_expr h6 hk, constPoly_eval]
+  · intro y hy hL x hx z hz
+    obtain ⟨h1, h2, _⟩ := hC hL hz
+    have hk5 : (planeRow y z).2 < 5 := Nat.mod_lt _ (by decide)
+    unfold s32Out
+    rw [show (x + 5 * y) / 5 = y by omega, show (x + 5 * y) % 5 = x by omega, Nat.add_assoc,
+      push_role' hk (cq_mod y z) (by omega) h2 s32ChiList_ne (s32Chi_role hk5 hx), s32_chi_eval hk5 hx]
+    rfl
+
+/-- **A checked S32 instance computes Keccak-f[1600]**: on a satisfying witness whose θ rows hold the bits of a state
+`s`, the χ rows push `keccakF1600 s`, on the planes made. -/
+theorem s32_inst_keccakF (hok : F.ok c = true) (hw : Satisfied c w) (hI : s32InstOk c F I = true)
+    (s : KeccakState) (hs : ∀ l < 25, ∀ z < 64, w (I.rw 0 z + l) = wordsOf s l z) :
+    ∀ l < 25, l / 5 < I.planes → ∀ z < 64, s32Out c I w l z = wordsOf (keccakF1600 s) l z :=
+  s32_keccakF (s32Inst_rel hok hw hI) s hs
+
+end Sound
+
 end Pi2.Circuit
 
 end
+
+/-- info: 'Pi2.Circuit.s32_inst_keccakF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.s32_inst_keccakF

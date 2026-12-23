@@ -2,6 +2,7 @@ module
 
 public import Pi2.Circuit.Flow
 public import Pi2.Circuit.D8Check
+public import Pi2.Circuit.S32Check
 public import Spec.Pi2.Compile
 
 /-!
@@ -128,6 +129,32 @@ def d8InstsOf (s : St) : List D8Inst := Id.run do
         else break
       if j == 23 then planes := cnt / 64
     out := out.push ⟨theta, chi, planes⟩
+  return out.toList
+
+/-- **The S32 Keccak-f instances of a run** (`permute32` makes, at once, 64 θ rows, `23 · 64` slice rows, then
+`⌈64 · planes / 5⌉` χ rows), at their final rows. -/
+def s32InstsOf (s : St) : List S32Inst := Id.run do
+  let rowMap := rowMapOf s
+  let n := s.rowRegion.size
+  let regionOf := fun (r : Nat) ↦ s.rowRegion.getD r noneV
+  let mut out : Array S32Inst := #[]
+  let mut r := 0
+  for _ in [0:n] do
+    if r ≥ n then break
+    if regionOf r != s.t0 then
+      r := r + 1
+      continue
+    let mut rows : Array Nat := #[]
+    for k in [0:24 * 64] do rows := rows.push (rowMap.getD (r + k) 0)
+    r := r + 24 * 64
+    let mut chi : Array Nat := #[]
+    for _ in [0:64] do
+      if regionOf r == s.t2 then
+        chi := chi.push (rowMap.getD r 0)
+        r := r + 1
+      else break
+    let planes := ((List.range 6).find? fun p ↦ (64 * p + 4) / 5 == chi.size).getD 0
+    out := out.push ⟨rows, chi, planes⟩
   return out.toList
 
 /-- The deployed circuit's run: the circuit `Spec.Pi2.compileLayout` makes of π1's recorded graph, and the builder's
