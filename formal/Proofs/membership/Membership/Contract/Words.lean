@@ -170,6 +170,13 @@ theorem ofE_zero_iff (x : E) : ofE x = 0 ↔ x = 0 := by
 theorem toNat_toUInt64_mod (n : Nat) : (n % 2 ^ 64).toUInt64.toNat = n % 2 ^ 64 := by
   simp [Nat.toUInt64]
 
+/-- A word below `2^192` is its element's. -/
+theorem ofE_toE {w : Nat} (h : w < 2 ^ 192) : ofE (toE w) = w := by
+  show (w % 2 ^ 64).toUInt64.toNat + 2 ^ 64 * (w / 2 ^ 64 % 2 ^ 64).toUInt64.toNat +
+    2 ^ 128 * (w / 2 ^ 128 % 2 ^ 64).toUInt64.toNat = w
+  rw [toNat_toUInt64_mod, toNat_toUInt64_mod, toNat_toUInt64_mod]
+  omega
+
 /-- **`XOR` of words is the sum of elements.** -/
 theorem toE_xor (a b : Nat) : toE (a ^^^ b) = toE a + toE b := by
   have key : ∀ i : Nat, ((a ^^^ b) / 2 ^ i % 2 ^ 64).toUInt64 =
