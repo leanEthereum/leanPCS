@@ -123,6 +123,46 @@ theorem verifyFrame_eq (fold : Fold) {spec : VerifierSpec} (hspec : (referenceIn
       rw [mapM_id]
       rfl
 
+/-! ## The leaves -/
+
+namespace Ctx
+
+variable (C : Ctx)
+
+/-- The eight bytes at an offset of the calldata: an 8-byte word node, its element. -/
+theorem word8_at {i o : Nat} (h : C.L[i]? = some (.calldata o 8)) (ho : o + 8 ≤ C.d.length) :
+    C.Is i (ofK (Pi2.beK ((C.d.drop o).take 8))) := by
+  refine ⟨?_, by simp [isWord, h]⟩
+  have hl : ((C.d.drop o).take 8).length = 8 := by simp; omega
+  rw [Ctx.V, Base.Evm.V, W_calldata C.hg C.d h, bytesAt_eq ho, toE_calldata8 hl]
+  rfl
+
+/-- **The public input's words** are the message's calldata nodes. -/
+theorem statementR_is : Holds (statementR C.ix) fun st ↦ C.IsL st (statementWords ((C.d.take base).drop 34)) := by
+  refine holds_mapM _ fun k hk i hi ↦ ?_
+  have hk4 : k < 4 := List.mem_range.mp hk
+  have hl := look_spec C.hix hi
+  have e : slice ((C.d.take base).drop 34) (8 * k) (8 * k + 8) = (C.d.drop (2 + keyBytes + 8 * k)).take 8 := by
+    simp only [slice, Nat.add_sub_cancel_left, List.drop_take, List.take_take, List.drop_drop]
+    rw [show min 8 (base - 34 - 8 * k) = 8 by simp [base, claimBytesLen, keyBytes, msgBytes]; omega,
+      show 2 + keyBytes + 8 * k = 34 + 8 * k from rfl]
+  rw [e]
+  exact C.word8_at hl (by have := C.hd; simp [base, claimBytesLen, keyBytes, msgBytes] at this ⊢; omega)
+
+/-- **The seed**: the seed node's state is Keccak-256 of the name, the IV and the resolved claim. -/
+theorem W_seed {i : Nat} (h : C.L[i]? = some .seed) {pre : Bytes} (hpre : C.g.seedPrefix = pre)
+    (hlen : C.g.seedLen = base) :
+    wordBytes (C.W i) = keccak256 (pre ++ C.d.take base) := by
+  have hw : C.W i = beNat ((rateBytes (Id.run (keccakStateWith keccakPerm
+      (C.g.seedPrefix ++ bytesAt C.d 0 C.g.seedLen)))).take 32) := by
+    rw [Ctx.W, Base.Evm.W, wordAt, vals_seed C.hg C.d h]
+    rfl
+  rw [hw, wordBytes_beNat (by simp), hpre, hlen, bytesAt_eq (by simpa using C.hd), List.drop_zero]
+  show _ = LeanVM.Protocol.KeccakHash.digestBytes (Id.run (LeanVM.Protocol.KeccakHash.keccak256With keccakPerm _))
+  rw [digestBytes_keccak256]
+
+end Ctx
+
 end Pi2.Contract
 
 end
