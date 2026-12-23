@@ -54,3 +54,6 @@ def KvHolds (program : Program) (publicInput : Bytes) (witness : Witness) : Prop
 end Spec.KeccakVm
 
 end
+
+/-- info: 'Spec.KeccakVm.KvHolds' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Spec.KeccakVm.KvHolds

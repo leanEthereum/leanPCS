@@ -2,6 +2,7 @@ module
 
 public import Spec.Pi1.Verifier
 public import Std.Data.HashMap
+public import Spec.Evm.Graph
 
 /-!
 # π1: the recorded verifier
@@ -268,3 +269,15 @@ def Graph.run (g : Graph) (iv publicInput stream : Bytes) : Option (List Bytes) 
 end Spec.Pi1
 
 end
+
+/-- info: 'Spec.Pi1.verifyWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Spec.Pi1.verifyWith
+
+/-- info: 'Spec.Pi1.reduceWithK4' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Spec.Pi1.reduceWithK4
+
+/-- info: 'Spec.Pi1.record' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Spec.Pi1.record
+
+/-- info: 'Spec.Pi1.Graph.runWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Spec.Pi1.Graph.runWith
