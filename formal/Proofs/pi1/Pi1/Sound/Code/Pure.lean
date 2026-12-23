@@ -195,26 +195,31 @@ def addTermE (terms : Array (Nat × E)) (column : Nat) (coefficient : E) : Array
   | some i => terms.set! i (column, terms[i]!.2 + coefficient)
   | none => terms.push (column, coefficient)
 
+/-- `linearise`'s step on one monomial of a form of weight `weight`. -/
+def lineariseStepE (sent : Array (Option E)) (weight : E) (acc : E × Array (Nat × E)) (mc : List Nat × E) :
+    E × Array (Nat × E) :=
+  let (known, terms) := acc
+  if mc.2 = 0 then (known, terms)
+  else
+    let c := weight * mc.2
+    match mc.1 with
+    | [] => (known + c, terms)
+    | [i] => match sent[i]?.join with
+      | some value => (known + c * value, terms)
+      | none => (known, addTermE terms i c)
+    | [i, j] => match sent[i]?.join, sent[j]?.join with
+      | some a, some b => (known + c * a * b, terms)
+      | some a, none => (known, addTermE terms j (c * a))
+      | none, some b => (known, addTermE terms i (c * b))
+      | none, none => (known, terms)
+    | _ => (known, terms)
+
 /-- `linearise(tuple, weights, sent)`. -/
 def lineariseE (tuple : List Form) (weights : List E) (sent : Array (Option E)) : E × List (Nat × E) :=
-  let (known, terms) := (tuple.zip weights).foldl (fun (acc : E × Array (Nat × E)) (form, weight) ↦
-    form.terms.foldl (fun (acc : E × Array (Nat × E)) (monomial, coefficient) ↦
-      let (known, terms) := acc
-      if coefficient = 0 then (known, terms)
-      else
-        let c := weight * coefficient
-        match monomial with
-        | [] => (known + c, terms)
-        | [i] => match sent[i]?.join with
-          | some value => (known + c * value, terms)
-          | none => (known, addTermE terms i c)
-        | [i, j] => match sent[i]?.join, sent[j]?.join with
-          | some a, some b => (known + c * a * b, terms)
-          | some a, none => (known, addTermE terms j (c * a))
-          | none, some b => (known, addTermE terms i (c * b))
-          | none, none => (known, terms)
-        | _ => (known, terms)) acc) ((0 : E), (#[] : Array (Nat × E)))
-  (known, terms.toList)
+  let acc := (tuple.zip weights).foldl (fun acc fw ↦ fw.1.terms.foldl (lineariseStepE sent fw.2) acc)
+    ((0 : E), (#[] : Array (Nat × E)))
+  (acc.1, acc.2.toList)
+
 
 /-- **`table_part`** on the values it reads: the table's part, its relations, the values left. -/
 def tablePartE (t : KeccakVm.Table) (logHeight : Nat) (weights : List E) (beta : E) (point : List E)

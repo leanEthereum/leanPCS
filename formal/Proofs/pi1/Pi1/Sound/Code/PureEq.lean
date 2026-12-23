@@ -94,32 +94,24 @@ theorem linearise_eq (tuple : List KeccakVm.Form) (weights : List E) (sent : Arr
   unfold linearise lineariseE
   simp only [zero_eq, pure_bind]
   rw [foldlM_congr_pure _ (fun (acc : E × Array (Nat × E)) (p : KeccakVm.Form × E) ↦
-      p.1.terms.foldl (fun (acc : E × Array (Nat × E)) (mc : List Nat × E) ↦
-        let (known, terms) := acc
-        if mc.2 = 0 then (known, terms)
-        else
-          let c := p.2 * mc.2
-          match mc.1 with
-          | [] => (known + c, terms)
-          | [i] => match sent[i]?.join with
-            | some value => (known + c * value, terms)
-            | none => (known, addTermE terms i c)
-          | [i, j] => match sent[i]?.join, sent[j]?.join with
-            | some a, some b => (known + c * a * b, terms)
-            | some a, none => (known, addTermE terms j (c * a))
-            | none, some b => (known, addTermE terms i (c * b))
-            | none, none => (known, terms)
-          | _ => (known, terms)) acc) fun acc p ↦ ?_]
+      p.1.terms.foldl (lineariseStepE sent p.2) acc) fun acc p ↦ ?_]
   · rfl
   · obtain ⟨form, weight⟩ := p
     refine foldlM_congr_pure _ _ (fun acc mc ↦ ?_) _ _
     obtain ⟨known, terms⟩ := acc
     obtain ⟨monomial, coefficient⟩ := mc
+    unfold lineariseStepE
     by_cases hc : coefficient = 0
     · simp [hc]
     · simp only [hc, ↓reduceIte, const_eq, mul_eq, pure_bind]
       rcases monomial with _ | ⟨i, _ | ⟨j, _ | ⟨k, rest⟩⟩⟩
       · simp
+      · rcases h1 : sent[i]?.join with _ | a <;> simp only [h1] <;> simp [addTermE] <;> split <;> rename_i hf <;>
+          simp [hf]
+      · rcases h1 : sent[i]?.join with _ | a <;> rcases h2 : sent[j]?.join with _ | b <;> simp only [h1, h2] <;>
+          simp [addTermE] <;> split <;> rename_i hf <;> simp [hf]
+      · simp
+
       · rcases h1 : sent[i]?.join with _ | a <;> simp only [h1] <;> simp [addTermE] <;> split <;> rename_i hf <;> simp [hf]
       · rcases h1 : sent[i]?.join with _ | a <;> rcases h2 : sent[j]?.join with _ | b <;> simp only [h1, h2] <;>
           simp [addTermE] <;> split <;> rename_i hf <;> simp [hf]
