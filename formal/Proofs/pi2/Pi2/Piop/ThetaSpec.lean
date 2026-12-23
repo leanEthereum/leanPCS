@@ -335,7 +335,7 @@ theorem Formula.bilinear_diag (f : Formula) (cell : ℕ → E) (gammas : ℕ →
 
 /-- **The pushes' fraction at the cells `v`**, D8t-style (`reduce`'s accumulation over the groups, with `at_t`'s group
 fractions): every group's formula on the cells relative to its role, plus `v_0`. -/
-def pushesAt (spec : VerifierSpec) (at_ : AtT) (v : Array E) : E × E :=
+def pushesAtCells (spec : VerifierSpec) (at_ : AtT) (v : Array E) : E × E :=
   let acc := (spec.groups.zip at_.groups).zipIdx.foldl (fun acc ((g, (numerator, denominator)), _) ↦
     let value := g.formula.eval (fun c ↦ at! v (c ^^^ g.role)) at_.gammas + at! v 0
     addFraction acc (match numerator with | none => value | some n => n * value) denominator) none
@@ -364,8 +364,8 @@ theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :
 /-- **On the diagonal, `pushes_bilinear` is the pushes' fraction at the cells**: unplanned groups by
 `Formula.bilinear_diag`, planned ones by the plan's exactness. -/
 theorem pushesBilinear_diag (spec : VerifierSpec) (at_ : AtT) (hplan : PlanDiag spec at_.gammas) (v : Array E)
-    (hv : v.size = 2 ^ spec.logRow) : pushesBilinear spec at_ v v = pushesAt spec at_ v := by
-  unfold pushesBilinear pushesAt
+    (hv : v.size = 2 ^ spec.logRow) : pushesBilinear spec at_ v v = pushesAtCells spec at_ v := by
+  unfold pushesBilinear pushesAtCells
   cases hs : spec.sums with
   | none =>
     dsimp only
