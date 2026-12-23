@@ -4,6 +4,7 @@ public import Membership.Zk.Compose.Real.Unif
 public import Membership.Zk.Compose.Real.BadHit
 public import Membership.Zk.Compose.Real.Hides
 public import Membership.Zk.Compose.Real.Bad
+public import Membership.Zk.Compose.Real.BadCost
 
 /-!
 # Membership v5d's zero knowledge: the first step
@@ -33,4 +34,6 @@ public import Membership.Zk.Compose.Real.Bad
   `sNear`, `card_sNear_le`).
 * `Unif.lean`: `UnifCoupling` holds (`unifCoupling_holds`), so `RealClosePre` follows from `DeployedBad`
   (`realClosePre_of_bad`).
+* `BadCost.lean`: the reporting prover's calls, at most `2^33` for a well-formed statement (`deployedF_cost`), and
+  its game's (`deployedGameF_cost`).
 -/
