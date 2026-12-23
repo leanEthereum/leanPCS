@@ -19,6 +19,8 @@ public import Pi2.Circuit.SpongeMath
 public import Pi2.Circuit.Sponge
 public import Pi2.Circuit.Pack
 public import Pi2.Circuit.XSem
+public import Pi2.Circuit.Graph
+public import Pi2.Circuit.Words
 
 /-!
 # π2's circuit (WP-π2b)

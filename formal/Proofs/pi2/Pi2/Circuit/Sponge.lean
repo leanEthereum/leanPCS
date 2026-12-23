@@ -80,7 +80,7 @@ def padAt (msg : Array Bit) (T j : Nat) : Bit :=
   if j < msg.size then msg.getD j .zero else if j = msg.size ∨ j = 1088 * T - 1 then .one else .zero
 
 /-- The depth the sponges' linear forms are read to. -/
-def spongeFuel : Nat := 8
+def spongeFuel : Nat := 32
 
 section Check
 

@@ -136,6 +136,11 @@ root = "Test.Pi2CircuitDiff"
 name = "pi2-circuit-check"
 root = "Test.Pi2CircuitCheck"
 
+# The node checks of π2's compiled circuit on the deployed circuits (`Pi2.Circuit.nodeCheck`).
+[[lean_exe]]
+name = "pi2-graph-check"
+root = "Test.Pi2GraphCheck"
+
 # The membership specification against the Rust's vectors (`v5z_statement_vectors`).
 [[lean_exe]]
 name = "membership-differential"
