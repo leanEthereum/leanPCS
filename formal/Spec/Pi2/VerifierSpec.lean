@@ -1,6 +1,7 @@
 module
 
 public import Spec.Pi2.Cantor
+public import Spec.Pi2.Validate
 
 /-!
 # π2: the verifier's view of a circuit
@@ -250,7 +251,8 @@ def groupsOf (c : Circuit) : List Group :=
 def VerifierSpec.withFold (spec : VerifierSpec) (c : Circuit) (fold : Fold) : VerifierSpec :=
   { spec with fold, runs := match fold with | .values => [] | .sumcheck => indicatorRuns c spec.groups }
 
-/-- **The view of a circuit** (`Spec::of`): the fold values in rows below 32, the sumcheck from 32. -/
+/-- **The view of a circuit** (`Spec::of`): the fold values in rows below 32, the sumcheck from 32. The Rust asserts
+the circuit valid first (`Circuit.validate`, with its `σ`). -/
 def VerifierSpec.of (c : Circuit) : VerifierSpec :=
   let (m, r) := (c.logN, c.logRow)
   let e := cosetConstants r (m - r)

@@ -5,7 +5,7 @@ public import Spec.Evm.Graph
 /-!
 # π2: D8t's contract graph (generated)
 
-Written by a new `crates/leanvm/rec/tests/lean_pi2_graph.rs`; a placeholder. STUB(WP-C2)
+Written by `crates/leanvm/rec/tests/lean_pi2_graph.rs` (`UPDATE_LEAN=1`) in `Spec.Evm.Graph`'s form of WP-S1; a placeholder until that form is merged. STUB(WP-S1)
 -/
 
 @[expose] public section
