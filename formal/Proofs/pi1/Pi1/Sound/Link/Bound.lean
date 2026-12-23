@@ -151,9 +151,8 @@ theorem always_reach (adversary : Adversary) :
           Option.getD_some, hchl k hk', Nat.zero_add, List.getD_eq_getElem?_getD,
           List.getElem?_eq_getElem (show k < pa.rounds.length by omega), Option.getD_some]
       · simp only [hdone]
-        rw [getElem_doneOf pa.layout pa.rounds xs hxl, length_drawChals,
-          (pa.fits k (by omega)).2, List.getD_eq_getElem?_getD,
-          List.getElem?_eq_getElem (show k < pa.rounds.length by omega), Option.getD_some])
+        rw [getElem_doneOf pa.layout pa.rounds xs hxl]
+        exact ⟨_, rfl⟩)
     (by simp only [scalarsAt, List.length_map, List.length_range]; rfl) hzv
     (fun i hi c hc ↦ by
       rw [← hcl', ← hmap, List.getElem?_map] at hc

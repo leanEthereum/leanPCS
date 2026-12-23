@@ -87,7 +87,7 @@ structure Parts (deployment : Deployment) where
     (∀ k (hk : k < done.length), (done[k]).1 = parseRound layout k (rounds.getD k ⟨false, 0, 0⟩)
         ((chunksFrom layout 0 rounds stream).getD k []) ∧
       ((chunksFrom layout 0 rounds stream).getD k []).length = layout.roundBytes k (rounds.getD k ⟨false, 0, 0⟩) ∧
-      (done[k]).2.length = (rounds.getD k ⟨false, 0, 0⟩).ns + 1) →
+      ∃ a, (done[k]).2 = drawChals (layout.draw k) a) →
     tl.length = (prog (publicWords pi)).tail →
     (prog (publicWords pi)).ZerosVanish done tl →
     (∀ i < 3, ∀ c, (claims setup ((prog (publicWords pi)).out done tl))[i]? = some c →
