@@ -171,9 +171,9 @@ S32's rows of 32 ([`docs/night/s32gas.md`](docs/night/s32gas.md)), prover-optimi
 | The EIP's prover column (+ 0.1 s a claim) | 2.1 s (AVX2), 1.4 s (the EPYC's AVX-512, 2026-12-19) | 2.6 s (AVX2), 3.2 s (the Ryzen's AVX-512) | 1.8 s (AVX2), 2.1 s (the Ryzen's AVX-512) |
 | Soundness, as `Q/ε` | about 126 bits | π2 148.20 bits; the recursion 137.63 (π1-rec4's at 8 signatures) | π2 148.62 bits; the recursion 137.63 |
 
-- **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), one proof, 2026-12-22): 2.b takes 2.7 s on a Galaxy S25,
-  6.4 s on an iPhone 13, 8.4 s on a Galaxy A56, 8.8 s on a Galaxy S21 and 18–31 s on 4 GB Androids; 2.a needs about
-  3.4 GB (out of memory on 4 GB phones); membership 4.8 s to 70 s.
+- **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-23, the proof plus the aggregation of its
+  openings into one leanVM proof): 2.b takes 4.6 s on a Galaxy S25, 13.9–14.4 s on a Galaxy A56, a Galaxy S21 and an
+  iPhone 13, 46–49 s on 4 GB Androids; 2.a 6.3 s to 90 s; membership 5.6 s to 59 s.
 - **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 1,146 B and 78,344). 2.a at
   128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the recursion's prover 3.915 s
   on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords, `PIPELINE_FAST=1`), 2.007 s on the

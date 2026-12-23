@@ -1,10 +1,10 @@
 # The provers on phones
 
 Time to make what a benchmark needs on chain, on the phone: **its proof plus the aggregation of its leanPCS openings
-into one leanVM proof** (leanVM `lean-pcs-zk-for-free` at `6a633f64`, vendored, `mobile/aggregate`; one node, low
-memory). AWS Device Farm, 2026-12-22, commit `aaa1e9b1` for the provers; every proof byte-identical to x86's, every
-opening accepted and every statement equal to leanVM's. Medians of 3 interleaved runs (the 4 GB phones: one), the best
-build (SHA3 where the phone has it), 8 threads (the iPhone: 6).
+into one leanVM proof** (leanVM `lean-pcs-zk-for-free` at `6a633f64`, vendored in `crates/upstream`; `mobile/aggregate`,
+one node). AWS Device Farm, 2026-12-23, commit `0a4af615`; every proof byte-identical to x86's, every opening accepted
+and every statement equal to leanVM's. Medians of 2 rounds (the 4 GB phones: one), the best build (SHA3 where the
+phone has it), 8 threads (the iPhone: 6).
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas |
 |---|---|---|---|
@@ -17,20 +17,20 @@ openings are not sent: the leanVM proof that aggregates them (314–326 KB) goes
 
 | Phone | Released | RAM | Membership | leanVM 2.a | leanVM 2.b |
 |---|---|---|---|---|---|
-| Galaxy S25 | 2025 | 12 GB | 5.7 s | 6.5 s | **4.7 s** |
-| Galaxy A56 | 2025 | 8 GB | 16.3 s | 21.5 s | **14.4 s** |
-| Galaxy S21 | 2021 | 8 GB | 17.8 s | 22.7 s | **16.0 s** |
-| iPhone 13 | 2021 | 4 GB | 14.5 s | out of memory | **14.4 s** |
-| Pixel 3a | 2019 | 4 GB | 48.5 s | out of memory | 52.5 s |
-| Galaxy A15 5G | 2023 | 4 GB | 83.3 s | out of memory | 83.4 s |
-| Galaxy A14 5G | 2023 | 4 GB | 61.2 s | out of memory | **36.0 s** |
+| Galaxy S25 | 2025 | 12 GB | 5.6 s | 6.3 s | **4.6 s** |
+| Galaxy A56 | 2025 | 8 GB | 17.0 s | 21.2 s | **13.9 s** |
+| Galaxy S21 | 2021 | 8 GB | 17.5 s | 20.7 s | **14.2 s** |
+| iPhone 13 | 2021 | 4 GB | 14.5 s | 28.1 s | **14.4 s** |
+| Pixel 3a | 2019 | 4 GB | 55.4 s | 89.6 s | **48.6 s** |
+| Galaxy A15 5G | 2023 | 4 GB | 59.3 s | 76.7 s | **48.2 s** |
+| Galaxy A14 5G | 2023 | 4 GB | 56.8 s | 89.5 s | **46.3 s** |
 
-Aggregation alone: S25 0.9 s (3 openings) / 2.0 s (6), A56 2.9 / 6.0 s, S21 3.6 / 7.2 s, in leanVM's own low-memory
-mode, which peaks at 2.4 GB (3 openings) and 2.9 GB (6). The iPhone 13 and the A14 5G run this repository's low-memory
-mode (2026-12-23, `crates/upstream/README.md`; the same proofs): the iPhone 3.6 s (3 openings) / 7.6 s (2.a) / 8.0 s
-(2.b), peak footprint 1.31 GiB of its 2.05; the A14 8.2 / 19.1 / 18.0 s, peak 0.82 / 1.51 / 1.51 GB. The provers peak
-at 2.5 GiB (membership; the iPhone 1.91 GiB), 3.4 GB (2.a) and 1.8 GB (2.b; the iPhone 1.53 GiB). A 4 GB phone runs
-one such step at a time; more, or 2.a, stalls.
+The aggregation runs in leanVM's default mode on the phones of 8 GB or more (peak 2.2 GB for membership's 3 openings,
+4.1 GB for 6): S25 1.0 / 2.1 s, A56 3.1 / 5.5 s, S21 3.6 / 6.0 s. On the 4 GB phones it runs in this repository's
+low-memory mode (`--low-memory`, `crates/upstream/README.md`; the same proof, peak 0.85 / 1.5 GB): iPhone 13 3.6 / 7.6–8.0
+s, the Androids 8–11 / 17–24 s. The provers peak at 2.5 GB (membership; the iPhone 1.91 GiB), 3.4 GB for 2.a (2.0–2.4
+GB on 4 GB phones, its buffers in files) and 1.8–2.0 GB for 2.b. A 4 GB phone runs one step at a time. The iPhone 13's
+figures are from the same code's runs of 2026-12-23 (`mobile/ios`).
 
 ## Reproduce
 
@@ -68,7 +68,7 @@ LEANVM_TRACE=$T LEANVM_NUM_THREADS=8 RUSTFLAGS="-C target-cpu=native" taskset -c
 The openings aggregated by leanVM (one proof that every opening of the benchmarks' statements is valid):
 [`mobile/aggregate`](../../mobile/aggregate/README.md) writes each benchmark's statement with its openings, then proves
 them in one leanVM node. On a phone: `BENCH=aggregate NDK=... sh mobile/android/build.sh`, then
-`./aggregate_base --threads 8 --repeat 1 --low-memory membership.pcs` (likewise `a.pcs`, `b.pcs`); on the iPhone,
+`./aggregate_base --threads 8 --repeat 1 membership.pcs` (likewise `a.pcs`, `b.pcs`; `--low-memory` on 4 GB phones); on the iPhone,
 `testAggregation` ([`mobile/ios`](../../mobile/ios/README.md)) with the files in `mobile/ios/pcs/`.
 
 The devices (us-west-2): Galaxy S21 `BD033A4151EB4C06BB755BBB0715C3C9`, Pixel 3a `F1C3B0D61013491A8EE2FA19FAA80306`,
