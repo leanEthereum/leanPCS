@@ -27,6 +27,8 @@ public import Pi2.Piop.Theta
 public import Pi2.Piop.ThetaSpec
 public import Pi2.Piop.S32
 public import Pi2.Piop.SumPlan
+public import Pi2.Piop.BlockForm
+public import Pi2.Piop.Block
 
 /-!
 # π2's PIOP

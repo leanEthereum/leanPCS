@@ -274,6 +274,22 @@ def VerifierSpec.of (c : Circuit) : VerifierSpec :=
       runs := [] }
   spec.withFold c (if relative then .sumcheck else .values)
 
+/-- **The block fold's condition** (`Spec::block_diagonal`): every product the formulas read is of two cells of one
+half of the row (`0 .. 2^(r−1)` or the rest; a product of constants reads none), the sum plan's products likewise. -/
+def VerifierSpec.blockDiagonal (spec : VerifierSpec) : Bool :=
+  let top := 2 ^ (spec.logRow - 1)
+  let same := fun (a b : Nat) ↦ (a &&& top) == (b &&& top)
+  let planned := fun gi ↦ match spec.sums with
+    | none => false
+    | some plan => (plan.groups.getD gi none).isSome
+  (match spec.sums with
+    | none => true
+    | some plan => plan.products.all fun (a, b) ↦ same a b) &&
+  spec.groups.zipIdx.all fun (g, gi) ↦ planned gi || g.formula.products.all fun (_, a, b) ↦
+    match a.cells ++ b.cells with
+    | [] => true
+    | first :: rest => rest.all fun c ↦ same c first
+
 /-- The largest block size (`max_log_rows`). -/
 def VerifierSpec.maxLogRows (spec : VerifierSpec) : Nat := spec.pairs.foldl (fun acc p ↦ max acc p.logRows) 0
 

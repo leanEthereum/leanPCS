@@ -361,6 +361,109 @@ def reduceSumcheckWith (spec : VerifierSpec) (head : Head) : ChanM m Reduced := 
            witness := (witnessPoint r1, g1 * e1), quotient
            setup := (padded (w.toList.take mm) sv, sigmaT), witness2 := some (witnessPoint r2, g2 * e2) }
 
+/-! ## The block fold -/
+
+/-- The transcript's name with the block fold (`NAME_BLOCK`). -/
+def nameBlock : Bytes := ascii "leanvm-rec-pi2v10-block"
+
+/-- A formula with its constant terms weighed `k` (`formula_weighted`): its linear part at `p` plus `k` times its
+constant; a product `(a(u) + a_c)(b(u) + b_c)` as `a(p) b(q) + b_c a(p) + a_c b(p) + k a_c b_c` (`a, b` without
+their constants). -/
+def Formula.weighted (f : Formula) (p q : Nat → E) (gammas : Nat → E) (k : E) : E :=
+  let bare := fun (l : Lin) ↦ (⟨l.terms, none⟩ : Lin)
+  let init := (bare f.lin).eval p gammas + match f.lin.constant with
+    | none => 0
+    | some c => k * c.eval gammas
+  f.products.foldl (fun acc (c, a, b) ↦
+    let aP := (bare a).eval p gammas
+    let x := aP * (bare b).eval q gammas
+    let x := match b.constant with
+      | none => x
+      | some bc => x + bc.eval gammas * aP
+    let x := match a.constant with
+      | none => x
+      | some ac =>
+        let x := x + ac.eval gammas * (bare b).eval p gammas
+        match b.constant with
+        | none => x
+        | some bc => x + k * ac.eval gammas * bc.eval gammas
+    acc + c.eval gammas * x) init
+
+/-- `κ(t)`'s share of the pushes with its values weighed `k`: `k κ_i / (t + ω_i)`. -/
+def kappaShareWeighted (spec : VerifierSpec) (t k : E) (acc : Option (E × E)) : Option (E × E) :=
+  spec.kappa.foldl (fun acc (pair, kap) ↦ addFraction acc (k * kE kap) (t + kE pair.z)) acc
+
+/-- **The pushes' fraction `A / B` with the constants weighed `k`** (`pushes_weighted`): every group's formula weighed
+at `(p, q)`, or by the sum plan's atoms (a cell `p_c`, a product `p_a q_b`, a sum of two atoms) plus `k` times its
+constant; `v_0` as `p_0`; `κ`'s values weighed `k`. -/
+def pushesWeighted (spec : VerifierSpec) (at_ : AtT) (p q : Array E) (k : E) : E × E :=
+  let v0 := at! p 0
+  let atoms : Array E := match spec.sums with
+    | none => #[]
+    | some plan =>
+      let atoms := plan.products.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! p a * at! q b)) p
+      plan.pairs.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! atoms a + at! atoms b)) atoms
+  let planned := fun gi ↦ match spec.sums with
+    | none => none
+    | some plan => (plan.groups.getD gi none)
+  let acc := (spec.groups.zip at_.groups).zipIdx.foldl (fun acc ((g, (numerator, denominator)), gi) ↦
+    let e := match planned gi with
+      | some (constant, set) => set.foldl (fun acc a ↦ acc + at! atoms a) 0 + k * kE constant
+      | none => g.formula.weighted (fun c ↦ at! p (c ^^^ g.role)) (fun c ↦ at! q (c ^^^ g.role)) at_.gammas k
+    let value := e + v0
+    addFraction acc (match numerator with | none => value | some n => n * value) denominator) none
+  fractionOf (kappaShareWeighted spec (at! at_.zt 0) k acc)
+
+/-- **The row's cells of the block fold** (`block_cells`): both halves made of the same `2^(r−1)` values `b`, each by
+`foldCells`' folds below the top variable (the first half's subtree, then the second's). -/
+def blockCells (w : Array E) (b : Array E) (r : Nat) : Array E :=
+  let layers := (List.range (r - 1)).reverse.foldl (fun (layer : List (Array E)) l ↦
+    let half := 2 ^ l
+    layer.zipIdx.flatMap fun (parent, k) ↦
+      let z := at! w l + kE (point (2 * k))
+      let d := (List.range half).map fun j ↦ at! parent j + at! parent (j + half)
+      let even := (List.range half).map fun j ↦ at! parent j + z * d.getD j 0
+      let odd := (List.range half).map fun j ↦ even.getD j 0 + d.getD j 0
+      [even.toArray, odd.toArray]) [b, b]
+  (layers.map fun v ↦ at! v 0).toArray
+
+/-- The block fold's atoms at `μ = x` (`block_atoms`): `p = (1 + x) u` on the first half, `x u` on the second; the
+constants' weight `1 + x`. -/
+def blockAtoms (u : Array E) (x : E) : Array E × E :=
+  let half := u.size / 2
+  (u.zipIdx.map fun (v, c) ↦ if c < half then (1 + x) * v else x * v, 1 + x)
+
+/-- **The reduction with the block fold** after `t` (`reduce_block`, S32): `P`'s four coefficients (`Θ = c₁ + c₂ +
+c₃`), `x`, the half row's `2^(r−1)` values `b`, `ρ`; `σ(t)` solved from `P(x) = X p₀ + Y A(p, u)`,
+`σ(t) = t + (P(x) + Y A) / (t C_d B p₀)`; `W`'s claim D8t's on `b` with `t`'s digit `r − 1` moved by `x`, at
+`(ρ, …, ρ^(2^(r−2)), w_(r−1) + x, w_r, …)`. -/
+def reduceBlockWith (spec : VerifierSpec) (head : Head) : ChanM m Reduced := do
+  let (mm, r) := (spec.logN, spec.logRow)
+  let c ← nextScalars 4
+  let theta := c.getD 1 0 + c.getD 2 0 + c.getD 3 0
+  let x ← sampleWith π
+  let last := c.getD 0 0 + x * (c.getD 1 0 + x * (c.getD 2 0 + x * c.getD 3 0))
+  let b := (← nextScalars (2 ^ (r - 1))).toArray
+  let rho ← sampleWith π
+  let at_ := atT spec head.scalars.toArray head.alpha head.gamma head.t
+  let w := at_.w
+  let u := blockCells w b r
+  let atoms := blockAtoms u x
+  let fraction := pushesWeighted spec at_ atoms.1 u atoms.2
+  let t := head.t
+  let yCoefficient := t * at_.cDen * w.back! * (head.alpha + t)
+  let solve := t * at_.cDen * fraction.2 * at! atoms.1 0
+  requireNonzero solve
+  let sigmaT := t + (last + yCoefficient * fraction.1) * solve⁻¹
+  let quotient ← quotientClaim w head.alpha t sigmaT fraction.2 at_.cDen fun z _ _ cH ↦
+    z * cH * at_.cNum * fraction.2 + theta
+  let (_, _, sv) := stackVars mm
+  return { scalars := head.scalars, pairPoints := head.scalars.map pairPoint, hashes := head.hashes
+           publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
+           witnessOod := head.witnessOod, quotientOod := head.quotientOod
+           witness := witnessByValues b rho (w.set! (r - 1) (at! w (r - 1) + x)) (r - 1) mm, quotient
+           setup := (padded (w.toList.take mm) sv, sigmaT), witness2 := none }
+
 /-- **The verifier's reduction** over `π` (`reduce`): the public data, `W`'s commitment, `α, γ`, `Q`'s commitment,
 `t`, then the fold's. -/
 def reduceAnyWith (spec : VerifierSpec) (statement : List E) : ChanM m Reduced := do
