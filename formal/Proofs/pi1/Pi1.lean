@@ -21,6 +21,9 @@ public import Pi1.Rounds.Draws
 -- Flock's soundness (WP-π1s, fork D1)
 public import Pi1.Flock.Core.All
 public import Pi1.Flock.Keccak.Setup
+-- WP-π1s fork D1, part 2
+public import Pi1.Rounds.BusSq
+public import Pi1.Rounds.RingSplit
 
 /-!
 # Pi1
