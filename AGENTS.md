@@ -33,7 +33,9 @@ documents are indexed in [`docs/README.md`](docs/README.md); superseded protocol
   `leanvm-rec-pi2v10`, IV tag `leanvm-rec-iv-v4`.
 - **Two variants of the recursion** (2026-12-22, `bench.sh`'s benchmark 2 at 8 signatures): **2.a**, D8t, deployed
   and gas-optimized; **2.b**, S32 ([`docs/night/s32gas.md`](docs/night/s32gas.md)), π2v10's PIOP in rows of 32 at
-  `2^23` positions, prover-optimized, an option (`PI2_ROWS=32`; the IV binds the width). π1 is the same in both.
+  `2^23` positions with the row's values replaced by a sumcheck (2026-12-23, [`docs/night/s32diet.md`](docs/night/s32diet.md):
+  `W` claimed twice, `σ(t)` solved for; transcript `leanvm-rec-pi2v10-sumcheck`), prover-optimized, an option
+  (`PI2_ROWS=32`; the IV binds the width). π1 is the same in both.
 - **The security split**, as decided: what Ethereum enshrines (leanPCS, the statement) is at 160 bits; the PIOPs and
   their transcripts stay at 128 bits.
 - **Reviews**: every protocol change was reviewed adversarially (soundness, zero knowledge, the contract against the
@@ -116,7 +118,7 @@ commitments and claims are leanPCS's ([`docs/leanvm/rec/LEANPCS.md`](docs/leanvm
   [`docs/leanvm/univariate/`](docs/leanvm/univariate/).
 - `crates/leanvm/rec` (π2): π1-rec4's recorded verifier compiled into π2's circuit (`circuit`: D8t, `2^24`
   positions, π1's three claims hashed into five-limb ports; or, an option, S32's rows of 32 at `2^23`, `keccak32`,
-  [`docs/night/s32gas.md`](docs/night/s32gas.md); the witness replayed per proof from a plan made once per circuit,
+  [`docs/night/s32gas.md`](docs/night/s32gas.md), its verifier with the sumcheck fold, `verifier::Fold`; the witness replayed per proof from a plan made once per circuit,
   `circuit::plan`), π2's PIOP and its contract (`pi2`). The pipeline (`tests/pipeline.rs`) runs in a
   low-memory mode by default (`Memory::Low`: `Q` committed in parts, its codeword not kept, the big-buffer arena).
 - `crates/leanvm/statement` (`leanvm_statement`): the VM's tables, flushes and constraints, Flock's verifier, the
@@ -153,32 +155,32 @@ paid (`evm_link::frame::proof_frame_gas`; `gas_report`, `real_gas`, `real_end_to
 `lean_pcs_prover` ([`docs/night/nowhir.md`](docs/night/nowhir.md), [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md)), on an
 Intel Core Ultra 7 265 (AVX2 + GFNI + VPCLMULQDQ; the Core Ultra), an AMD Ryzen 7 PRO 8700GE (Zen 4, AVX-512; the
 Ryzen) and an AMD EPYC 9355P (AVX-512; the EPYC). The leanVM columns are `bench.sh`'s benchmark 2 at 8 signatures
-(2026-12-22: medians of 3 interleaved runs, each the median of 5 warm passes of `tests/pipeline.rs`, low memory; the
+(2026-12-22, 2.b 2026-12-23: medians of 3 interleaved runs, each the median of 5 warm passes of `tests/pipeline.rs`, low memory; the
 gas on the committed proof `keccak8_rec4.txt`): **2.a** π2 in D8t's rows of 8, deployed and gas-optimized; **2.b** in
-S32's rows of 32 ([`docs/night/s32gas.md`](docs/night/s32gas.md)), prover-optimized.
+S32's rows of 32 with the sumcheck fold ([`docs/night/s32gas.md`](docs/night/s32gas.md),
+[`docs/night/s32diet.md`](docs/night/s32diet.md)), prover-optimized.
 
 | | Membership (v5d) | leanVM 2.a (π2v10, D8t) | leanVM 2.b (π2v10, S32) |
 |---|---|---|---|
-| Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **1,146 B**: as 2.a, transcript 1,040 (π2's stream 920: 32 fold values at `t`) |
-| PIOP execution (pure context) | 12,120 | 19,206 | 49,139 |
-| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 14,720 | 21,806 | 51,739 |
-| Gas, standard / **floor (paid)** | 25,512 / **29,704** = 64 · 386 + 5,000 | 35,554 / **41,480** = 64 · 570 + 5,000 | 74,703 / **78,344** = 64 · 1,146 + 5,000 |
-| PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 |
-| Contract code (EIP-170: 24,576 B) | 5,082 B | 8,584 B | 22,718 B |
+| Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **906 B**: as 2.a, transcript 800 (π2's stream 680: the sumcheck's 21 coefficients and 2 evaluations at `t`) |
+| PIOP execution (pure context) | 12,120 | 19,206 | 39,777 |
+| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 14,720 | 21,806 | 42,377 |
+| Gas, standard / **floor (paid)** | 25,512 / **29,704** = 64 · 386 + 5,000 | 35,554 / **41,480** = 64 · 570 + 5,000 | 61,501 / **62,984** = 64 · 906 + 5,000 |
+| PCS claims | 3 | 6 (π1's 3, π2's 3) | 7 (π1's 3, π2's 4: `W` twice) |
+| Contract code (EIP-170: 24,576 B) | 5,082 B | 8,584 B | 18,586 B |
 | Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,771,440 positions of `2^24` | π2: 6,359,168 of `2^23` |
-| Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.167 s** on the Core Ultra (−41%); **1.476 s** on the Ryzen (−42%) |
-| Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.88 GB** (Core Ultra), 1.87 GB (Ryzen) |
-| The EIP's prover column (+ 0.1 s a claim) | 2.1 s (AVX2), 1.4 s (the EPYC's AVX-512, 2026-12-19) | 2.6 s (AVX2), 3.2 s (the Ryzen's AVX-512) | 1.8 s (AVX2), 2.1 s (the Ryzen's AVX-512) |
+| Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.195 s** on the Core Ultra (−39%); **1.498 s** on the Ryzen (−41%) |
+| Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.86 GB (Ryzen) |
+| The EIP's prover column (+ 0.1 s a claim) | 2.1 s (AVX2), 1.4 s (the EPYC's AVX-512, 2026-12-19) | 2.6 s (AVX2), 3.2 s (the Ryzen's AVX-512) | 1.9 s (AVX2), 2.2 s (the Ryzen's AVX-512) |
 | Soundness, as `Q/ε` | about 126 bits | π2 148.20 bits; the recursion 137.63 (π1-rec4's at 8 signatures) | π2 148.62 bits; the recursion 137.63 |
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-23, the proof plus the aggregation of its
   openings into one leanVM proof): 2.b takes 4.6 s on a Galaxy S25, 13.9–14.4 s on a Galaxy A56, a Galaxy S21 and an
   iPhone 13, 46–49 s on 4 GB Androids; 2.a 6.3 s to 90 s; membership 5.6 s to 59 s.
-- **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 1,146 B and 78,344). 2.a at
+- **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 906 B and 62,984). 2.a at
   128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the recursion's prover 3.915 s
   on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords, `PIPELINE_FAST=1`), 2.007 s on the
-  EPYC (2026-12-19); soundness 139.61 bits (π1-rec4's). 2.b at 128: PIOP 49,371, standard 74,935, 22,822 B of code
-  (22,719 at 400).
+  EPYC (2026-12-19); soundness 139.61 bits (π1-rec4's). 2.b at 128: PIOP 40,003, standard 61,727, 18,691 B of code.
 - **`h40`'s tag padded to 32 bytes** (2026-12-22: `keccak256(tag32 ‖ x ‖ ·)`, the tag then zeros, so `x` starts on a
   word in the EVM and in leanVM's Keccak): the EIP draft's vectors in `crates/pcs_claim/tests/eip_vectors.rs`.
 - **leanPCS's WHIR shape** (2026-12-20): membership prover 1.068 → **0.936 s** on an AMD EPYC 9575F, 8 threads
@@ -199,6 +201,7 @@ S32's rows of 32 ([`docs/night/s32gas.md`](docs/night/s32gas.md)), prover-optimi
   `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123`). Recursion: openings at `2^-160` a query, lists `listHi`;
   π1-rec4 139.61 bits at 128 signatures, 137.63 at 8, its narrow batch challenges the limit; π2 148.20 in D8t, 148.62
   in S32 ([`docs/night/rgas2.md`](docs/night/rgas2.md) §3, [`docs/night/s32gas.md`](docs/night/s32gas.md) §2,
+  [`docs/night/s32diet.md`](docs/night/s32diet.md) §4,
   `params/`). The statement: `h40` collisions at `2^160`. On the previous PCS's model (what the Lean states):
   π1-rec4 128.79, π2v7 `pi2Bound7 ≤ 2^-64`.
 
@@ -314,7 +317,8 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   cuts, claims swapped or changed) rejected, the honest frame accepted with exactly its `limits.execution` and its
   statement proven by the real openings (`membership/evm/src/v5z_tests.rs`, `src/adversarial.rs`;
   `leanvm/rec/tests/pi2_real.rs`); π2v8's soundness ([`docs/night/rgas2.md`](docs/night/rgas2.md) §3,
-  [`docs/night/rlcvp.md`](docs/night/rlcvp.md) §3) and the recursion's attack tests (`tests/d8t_attacks.rs`,
+  [`docs/night/rlcvp.md`](docs/night/rlcvp.md) §3), 2.b's sumcheck fold ([`docs/night/s32diet.md`](docs/night/s32diet.md)
+  §4, `tests/pi2.rs`) and the recursion's attack tests (`tests/d8t_attacks.rs`,
   `circuit_audit.rs`, `review_recursion.rs`); every leanPCS opening byte-equal to `lean_pcs_prover`'s and accepted by
   `lean_pcs_verifier` (`pcs_claim/tests/lean_pcs_reference.rs`, `review_deployed_layouts.rs`); (P5z) and the padded
   wiring evaluated as well as proved (`membership-p5z-check`, `membership-sigma-agree`); the real π1 proofs at 32, 128

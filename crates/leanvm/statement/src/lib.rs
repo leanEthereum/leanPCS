@@ -48,9 +48,6 @@ pub enum VerifierError {
     /// New here (`crates/leanvm/rec`, π2v10): the proof frame's resolved claim is not π2's (`k = 32`, `m = 32`, 66
     /// bytes).
     RecClaim,
-    /// New here (`crates/leanvm/rec`, π2's sumcheck fold, `docs/night/s32diet.md`): the sumcheck's last round is not
-    /// the row's quadratic form at its point.
-    RecSumcheck,
 }
 
 impl std::fmt::Display for VerifierError {

@@ -2,15 +2,16 @@
 //! π2 on the real instance (PI2.md): the circuit compiled from π1's recorded verifier with the witness of a real
 //! Keccak VM π1-rec4 proof (`leanvm_rec::PI1`; `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`, the
 //! reference shape, 128 signatures, the default; `keccak8_rec4.txt`, 8; `keccak_rec4.txt`, 400), through the adapter
-//! (`pi2::adapt`), in D8t's rows of 8 (deployed) or, with `PI2_ROWS=32`, S32's (`docs/night/s32gas.md`):
+//! (`pi2::adapt`), in D8t's rows of 8 (deployed) or, with `PI2_ROWS=32`, S32's with the sumcheck fold
+//! (`docs/night/s32gas.md`, `docs/night/s32diet.md`):
 //!
 //! - `real_gas`: the contract's gas on the real circuits (the verifier's gas depends on the circuit alone), parity
 //!   with the Rust verifier;
 //! - `real_end_to_end` (`PI2_VECTOR=keccak128_rec4|keccak8_rec4|keccak_rec4`, default `keccak128_rec4`): π2's prover
-//!   on the real witness, its three openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by
+//!   on the real witness, its openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by
 //!   the reference verifier `lean_pcs_verifier`, what the block's openings prove), and the contract returning the
 //!   statement (the EIP draft's `pcs_statement`, π2v10) of exactly its claims: π1's three (the vector's, which π1's
-//!   openings prove) and π2's three; the statement is not that of any other list of claims, and flipped calldata bytes
+//!   openings prove) and π2's (three in D8t, four in S32); the statement is not that of any other list of claims, and flipped calldata bytes
 //!   give no such statement (`statement_and_calldata_attacks`). Its gas is the frame transaction's (EIP-8141,
 //!   EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the per-frame costs), and the proof and contract are
 //!   pinned at the committed vectors (`PINS`).
@@ -32,7 +33,7 @@ use leanvm_rec::circuit::compile::{Compiled, Inputs, S32_LOG_WIDTH, log_width_fr
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, public_scalars, verify_openings};
-use leanvm_rec::pi2::verifier::{Fold, Spec};
+use leanvm_rec::pi2::verifier::Spec;
 use leanvm_statement::shapes::PROGRAM_IV;
 use pcs_claim::lean_pcs::PcsClaim;
 use primitives::field::F192;
@@ -67,15 +68,9 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
     (v, c, iv)
 }
 
-/// The rows' name: D8t's (8, deployed) or S32's (32), `S32sc` with the sumcheck fold (`PI2_FOLD=sumcheck`,
-/// `docs/night/s32diet.md`).
+/// The rows' name: D8t's (8, deployed) or S32's (32, with the sumcheck fold).
 fn rows(log_row: usize) -> &'static str {
-    match (log_row == S32_LOG_WIDTH as usize, Fold::from_env()) {
-        (true, Fold::Values) => "S32",
-        (true, Fold::Sumcheck) => "S32sc",
-        (false, Fold::Values) => "D8t",
-        (false, Fold::Sumcheck) => "D8tsc",
-    }
+    if log_row == S32_LOG_WIDTH as usize { "S32" } else { "D8t" }
 }
 
 fn peak_memory() -> String {
@@ -85,7 +80,7 @@ fn peak_memory() -> String {
 fn gas(name: &str) {
     let (_, c, pi1_iv) = real(name);
     let circuit = adapt::adapt(&c.finished.circuit);
-    let spec = Spec::of(&circuit).with_fold(&circuit, Fold::from_env());
+    let spec = Spec::of(&circuit);
     let terms: usize = spec
         .groups
         .iter()
@@ -296,7 +291,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     circuit
         .check(&witness, &public_scalars(&public_input, &values), F192::new(3, 5, 7))
         .expect("the adapted circuit holds");
-    let spec = Spec::of(&circuit).with_fold(&circuit, Fold::from_env());
+    let spec = Spec::of(&circuit);
     println!(
         "{name} × {}: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
         rows(circuit.log_row),
@@ -492,7 +487,8 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
 /// (`limits.execution`, standard, paid). D8t's at 128 signatures re-pinned 2026-12-19 for π2v10 (π1's claims hashed
 /// one by one with the EIP draft's tag, the seed over the resolved claim, the statement returned;
 /// `docs/night/eipfaithful.md`), its openings 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`), all
-/// 2026-12-22 for `h40`'s 32-byte tag (`evm_link::wire::tag32`); S32's and the 8-signature vector's pinned 2026-12-22.
+/// 2026-12-22 for `h40`'s 32-byte tag (`evm_link::wire::tag32`); the 8-signature vector's pinned 2026-12-22; S32's
+/// 2026-12-23, with the sumcheck fold (`docs/night/s32diet.md`).
 #[rustfmt::skip]
 const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
     ("keccak128_rec4", "D8t", [
@@ -503,12 +499,12 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "fdd8efcb3575e20e11d8a261326baac26f13f1fbb8568623a242c194bb9d665c",
     ], (24_348, 38_096, 41_480)),
     ("keccak128_rec4", "S32", [
-        "b359598c179fc67a558b0340324a621387412152146e7bbfbf52580d51c82c55",
+        "ef0021ad281eb257a731222049b6f01e87ed0bb4cacfee8c6ac9d2a48820ae51",
         "9363df70f4e11a619c3489dffe108aa3b2bac401353c549a32c6a36e41a85ae4fd78e9ef73a7b64a",
-        "e9249d71357c986adb7ab37600b8807aeea5b68adb7b6ffce84518402a11831086b092349b722d16",
-        "6073d9435ea2d47020eb7eeb288901966c7801bbc180dd3a86914a2c9b8e20c0",
-        "1e68575841de6d63e104c50352ac5ea1787b3c4a422e7bb3aef76a78270e6d7c",
-    ], (51_971, 74_935, 78_344)),
+        "4209d1a7fd91e86d7083447ae8a713ffb8e08deb4979d9f9c498070b14ddb60bee41a5c6ce5724aa",
+        "1d2d7f76a50caff146e2a2abeb1a84740d3475797fc3964612475f99f7656767",
+        "2c0691b528f4b83d256ac37e237b2f908e1c79c446ead35e8e6571328c05e302",
+    ], (42_603, 61_727, 62_984)),
     ("keccak8_rec4", "D8t", [
         "1a98876d9d84932f48abd1b6a1f8f33b5ebb0a24b7bf748f4a8d654cbaa1d222",
         "5e75d7b9966b32e4971fa78e158611e5a294768b557e23b3ee0a2f93efd0e20c41198306a948eac1",
@@ -517,19 +513,10 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "2857160a38d04a9274a045ceed327e742d4cb24ca9648bfa8c97dbe5145c7c49",
     ], (21_806, 35_554, 41_480)),
     ("keccak8_rec4", "S32", [
-        "2b631fb484853d4ca44149e257c9fce2adc6b3e46535d6da44986d32043365b9",
+        "e5f59ace11b7e10a4a9ac7d6b455bd65256cd2a7c221915ebb8f76fd07f1e449",
         "6ef09faa1be27e6e3afd1b80144ce7a9bdf2a6685cf51bf100b7fe7b1b6f427371a2d175f3a38bb3",
-        "ad76cf2ce2636dcb6dec8f7505afc0dbae4e07ad6368942426a8b41944574e6a04f0423244a0e8cb",
-        "a4c187bcb9a485e0819bb265a1f6c125a0164cf2b5d6a5f06e08c61871a54179",
-        "a3826066d3d4a3d771e106504b40fb4a0c30cb6064943ee6cced2a4ad9439c60",
-    ], (51_739, 74_703, 78_344)),
-    // S32 with the sumcheck fold (`PI2_FOLD=sumcheck`, `docs/night/s32diet.md`), pinned 2026-12-23; `σ(t)` solved for
-    // by the verifier (§12), re-pinned the same day.
-    ("keccak8_rec4", "S32sc", [
-        "2318512cfce17254c216b9ee20fe20ee0966b1182c59b194a7cc11180cfc995c",
-        "6ef09faa1be27e6e3afd1b80144ce7a9bdf2a6685cf51bf100b7fe7b1b6f427371a2d175f3a38bb3",
-        "eda8d973a7c6d5a53ce914b0f6def7c13e7ff26a60cfcb43d296e121dc8919447dccdc8c17c493c5",
-        "b1ca8dfd5f1aad1f6541c1108c154d8d2db4fa68d4093b98ed3e50f70166d2cb",
-        "ff942f1e5538c3d0d30404d3fdf0229c5d654b953cb90336d2f92374322aa0d7",
+        "3edb012568169f48cb34bdf6d53fba5dcc0b3b5ff58bb4d7dcdfee1a23baca800bb149a7a9ef597d",
+        "5ad22ddc8fbf4a3d1810afd2b915257fe50333e495d9e71e6538661a1a6bb2cc",
+        "0d2b318f2cd7dd070fed4244447fbaaf2d76c79ba57349db953ccbb3b637e0dc",
     ], (42_377, 61_501, 62_984)),
 ];

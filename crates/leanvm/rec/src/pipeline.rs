@@ -37,10 +37,9 @@ use crate::pi2::verifier::{Reduced, Spec};
 /// How the pipeline proves.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
-    /// π2's rows: `compile::LOG_WIDTH` (D8t's rows of 8) or `compile::S32_LOG_WIDTH` (S32's rows of 32).
+    /// π2's rows: `compile::LOG_WIDTH` (D8t's rows of 8) or `compile::S32_LOG_WIDTH` (S32's rows of 32, with the
+    /// sumcheck fold).
     pub log_width: u8,
-    /// How π2's verifier learns the row's cells at `t` (`verifier::Fold`: the fold values, or the sumcheck).
-    pub fold: crate::pi2::verifier::Fold,
     /// The fast provers (π1's `C1` codeword and π2's `Q` codeword kept for their openings, `Q`'s stack kept between
     /// proofs) rather than the low-memory ones (`docs/night/rprov.md`).
     pub fast: bool,
@@ -193,7 +192,7 @@ impl Pipeline {
         );
         let planned = started.elapsed().as_secs_f64();
         let circuit = adapt::adapt(&compiled.finished.circuit);
-        let spec = Spec::of(&circuit).with_fold(&circuit, options.fold);
+        let spec = Spec::of(&circuit);
         let memory = if options.fast {
             prover::Memory::Fast
         } else {
@@ -369,7 +368,7 @@ impl Pipeline {
         );
     }
 
-    /// The PCS claims of `pass`, in the statement's order (π1's three, then π2's three, four with the sumcheck fold),
+    /// The PCS claims of `pass`, in the statement's order (π1's three, then π2's: three in D8t, four in S32),
     /// each with its opening.
     pub fn opened(&self, pass: &Pass) -> Vec<(PcsClaim, pcs_claim::lean_pcs::Proof)> {
         let pi1 = pass.pi1.openings.iter().map(|o| (o.claim(), o.proof.clone()));

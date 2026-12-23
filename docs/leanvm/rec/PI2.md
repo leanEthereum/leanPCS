@@ -42,9 +42,12 @@ transcript`; the entry reverts on another length, on value, on lengths other tha
 packed and hashed by the contract (`Ending::Statement`). `LEANPCS_VERIFIER` accepts iff that is the frame's statement,
 which the block proves.
 
-**S32, an option** ([`s32gas.md`](../../night/s32gas.md); `PI2_ROWS=32`, `compile::S32_LOG_WIDTH`): the same PIOP in
-rows of 32 (`r = 5`, `m = 23`, one row a Keccak-f slice): 32 fold values at `t` (a 1,040-byte transcript), `W` and the
-setup at 23 variables, `Q` at 27; the IV binds the width. D8t is the default and its proofs are unchanged.
+**S32, an option (benchmark 2.b)** ([`s32gas.md`](../../night/s32gas.md), [`s32diet.md`](../../night/s32diet.md);
+`PI2_ROWS=32`, `compile::S32_LOG_WIDTH`): the same PIOP in rows of 32 (`r = 5`, `m = 23`, one row a Keccak-f slice),
+`W` and the setup at 23 variables, `Q` at 27; the IV binds the width. After `t`, a sumcheck over the fold values'
+cube replaces the 32 fold values, `σ(t)` and `ρ` (21 coefficients and 2 scaled evaluations, `σ(t)` solved from its last
+round; transcript `leanvm-rec-pi2v10-sumcheck`, 800 B): `W` has two claims, so the statement has seven. D8t is the
+default and its proofs are unchanged.
 
 **π1's claim hashes** are computed in π2's circuit: each claim with its tag (`Sponge::k320` of `"leanPCS-claim" ‖
 c`: 751, 727 and 655 bytes at 128 signatures, 20 Keccak-f), into its own five-limb port `ClaimHash(0..3)`

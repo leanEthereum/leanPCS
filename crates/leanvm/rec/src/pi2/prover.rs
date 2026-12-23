@@ -1696,7 +1696,7 @@ fn theta_form(spec: &Spec, public: &[E], [alpha, gamma, t]: [E; 3], sigma_t: E) 
         })
         .collect();
     let mut linear: Vec<E> = linear_at.iter().map(|&l| y * (l + c)).collect();
-    linear[0] = linear[0] + x;
+    linear[0] += x;
     ThetaForm {
         constant: y * c,
         linear,
@@ -1743,7 +1743,7 @@ fn sumcheck_fold(
         for k2 in 0..width {
             let mb = m * basis[cb][k2];
             for k1 in 0..width {
-                tp[k1 + (k2 << r)] = tp[k1 + (k2 << r)] + mb * basis[ca][k1];
+                tp[k1 + (k2 << r)] += mb * basis[ca][k1];
             }
         }
     }
@@ -1769,12 +1769,12 @@ fn sumcheck_fold(
             c[0] = c[0] + pa0 * b0 + r0 * a0 + s0;
             c[1] = c[1] + pa0 * b1 + pa1 * b0 + r0 * a1 + r1 * a0 + s1;
             c[2] = c[2] + pa1 * b1 + pa2 * b0 + r1 * a1;
-            c[3] = c[3] + pa2 * b1;
+            c[3] += pa2 * b1;
         }
         assert!(c[3].is_zero(), "the rounds are of degree 2");
         if round == 0 {
             if let Cheat::ShiftTheta(e) = cheat {
-                c[1] = c[1] + E::from(e);
+                c[1] += E::from(e);
             }
             [c[0], c[1], c[2]].into_iter().for_each(|x| writer.send(x));
         } else {

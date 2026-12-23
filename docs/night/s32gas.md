@@ -2,6 +2,9 @@
 
 # `s32gas`: gas for the recursion's prover time (S32, π2's circuit in rows of 32)
 
+**Since 2026-12-23, benchmark 2.b is S32 with the sumcheck fold** ([`s32diet.md`](s32diet.md): 906 B, 62,984 gas);
+the figures below are S32's with the fold values, as it was until then.
+
 Base: `zk-with-basic-WHIR` `1fcbc258` (π2v10 on D8t, 41,480 gas). Goal: the recursion's end-to-end prover at 8
 signatures fast on phones, paying up to 100,000 gas for the proof frame. **S32 is an option, not the default**
 (`PI2_ROWS=32` in the tests and `bench.sh`'s benchmark 2.b; `compile::pi2(…, S32_LOG_WIDTH)`); D8t's proofs, contract

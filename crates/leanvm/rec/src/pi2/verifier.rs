@@ -8,9 +8,10 @@
 //! virtual pushes).
 //!
 //! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ`; `Q`'s
-//! commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/night/rgas2.md`: the
-//! setup commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's own sum
-//! `κ(t) = w_m Σ_i κ_i / (t + ω_i)`, a pair of one position each). The copy argument is linear:
+//! commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/night/rgas2.md`: the setup
+//! commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's own sum `κ(t) = w_m Σ_i κ_i /
+//! (t + ω_i)`, a pair of one position each). In rows of 32 (S32) a sumcheck replaces what follows `t`
+//! ([`Fold::Sumcheck`], `reduce_sumcheck`, `docs/night/s32diet.md`). The copy argument is linear:
 //! on `V_m`, `h = w / (α + x) + (P_v + κ) / (α + σ)` (`P_v` every position's push: its pair's formula of its row, a
 //! port's fingerprint at a hole, its own pull at a forward), and `Σ_V h = c(α) = Σ_J F_J / (α + τ_J)` over the ports of
 //! nonzero value. At `t` the verifier computes, as fractions with one inversion at the end:
@@ -54,19 +55,20 @@ use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_c
 /// the IV and the frame's resolved claim ([`resolved_claim`]: `k ‖ m ‖ key ‖ msg`, the key the PIOP contract's
 /// address, the message π1's public input); the stream starts with the hashes `h40("leanPCS-claim", c)` of π1's claims
 /// hashed in π2's circuit (`Read::Hash`), and the verifier returns the statement ([`statement`]) of those and of π2's
-/// own claims. One name for every row width (D8t's 8, the tests' 16): the IV binds the width, as it hashes the
-/// circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment (`prover::iv`).
+/// own claims. One name for every row width with the fold values (D8t's 8, the tests' 16): the IV binds the width, as
+/// it hashes the circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment
+/// (`prover::iv`).
 pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
 
-/// The transcript's name with the sumcheck fold ([`Fold::Sumcheck`], `docs/night/s32diet.md`): its stream after `t` is
-/// not π2v10's, and the name keeps the two apart (the IV binds the circuit, not the fold).
-pub const NAME_SUMCHECK: &[u8] = b"leanvm-rec-pi2v10-sumcheck2";
+/// The transcript's name with the sumcheck fold ([`Fold::Sumcheck`], S32's): its stream after `t` is not the fold
+/// values', and the name keeps the two apart (the IV binds the circuit, and the tests run both folds on one circuit).
+pub const NAME_SUMCHECK: &[u8] = b"leanvm-rec-pi2v10-sumcheck";
 
-/// How the verifier learns the row's cells at `t`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, benchmark 2.a)
+/// and the sumcheck in rows of 32 (S32, benchmark 2.b).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fold {
     /// The `2^r` fold values `a_k` (π2v10), bound by one claim on `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …)`.
-    #[default]
     Values,
     /// A sumcheck over the fold values' cube (`docs/night/s32diet.md`): the identity reads the row's cells only through
     /// one quadratic form `Θ(v)` (its pushes and `v_0`), which is `Σ_{k_1, k_2} M(k_1, k_2) a_{k_1} a_{k_2} + Σ_k
@@ -77,17 +79,6 @@ pub enum Fold {
     /// in it, and the verifier solves it for `σ(t)`, which the setup's claim then asserts. `W` has two claims, at
     /// `(r_1, w_r, …)` and `(r_2, w_r, …)`.
     Sumcheck,
-}
-
-impl Fold {
-    /// The fold `PI2_FOLD` names for the tests and `bench.sh`: `values` (π2v10's, when unset) or `sumcheck`.
-    pub fn from_env() -> Self {
-        match std::env::var("PI2_FOLD").as_deref() {
-            Err(_) | Ok("values") => Self::Values,
-            Ok("sumcheck") => Self::Sumcheck,
-            Ok(other) => panic!("PI2_FOLD={other}: values or sumcheck"),
-        }
-    }
 }
 
 /// The proof frame's key: the PIOP contract's 20-byte address, then its `piop_key`, 12 zero bytes (none: the
@@ -553,10 +544,16 @@ impl Spec {
             fold: Fold::Values,
             runs: Vec::new(),
         }
+        .with_fold(circuit, if relative { Fold::Sumcheck } else { Fold::Values })
     }
 
-    /// The verifier with `fold` ([`Fold`]): with the sumcheck, its groups' indicators by runs ([`IndicatorRun`]).
+    /// The verifier with `fold` ([`Fold`]; the tests run both on rows of 16): with the sumcheck, its groups' indicators
+    /// by runs ([`IndicatorRun`]). In rows of 32 or more, the sumcheck only.
     pub fn with_fold(mut self, circuit: &Circuit, fold: Fold) -> Self {
+        assert!(
+            fold == Fold::Sumcheck || self.sums.is_none(),
+            "rows of 32 or more take the sumcheck fold"
+        );
         self.fold = fold;
         self.runs = match fold {
             Fold::Values => Vec::new(),
@@ -862,29 +859,8 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let (num, den) = {
         let _phase = enter("pi2: push formulas");
         let mut acc: (Option<S>, Option<S>) = (None, None);
-        // In rows of 32 or more, the shared atoms first ([`SumPlan`]).
-        let atoms: Vec<S> = match &spec.sums {
-            None => Vec::new(),
-            Some(plan) => {
-                let mut atoms = cells.clone();
-                for &(a, b) in &plan.products {
-                    let p = atoms[a] * atoms[b];
-                    atoms.push(p);
-                }
-                for &(a, b) in &plan.pairs {
-                    let x = atoms[a] + atoms[b];
-                    atoms.push(x);
-                }
-                atoms
-            }
-        };
-        for (gi, (group, &(numerator, denominator))) in spec.groups.iter().zip(&groups).enumerate() {
-            let planned = spec.sums.as_ref().and_then(|plan| plan.groups[gi].as_ref());
-            let e = match planned {
-                Some((constant, set)) => set.iter().fold(base::<S>(*constant), |acc, &a| acc + atoms[a]),
-                None => formula(&group.formula, &|c| cells[c ^ group.role], &gammas),
-            };
-            let value = e + v0;
+        for (group, &(numerator, denominator)) in spec.groups.iter().zip(&groups) {
+            let value = formula(&group.formula, &|c| cells[c ^ group.role], &gammas) + v0;
             let term = if group.pairs.len() == 1 {
                 value
             } else {
@@ -1106,7 +1082,7 @@ pub fn formula_bilinear<S: Scalar>(f: &Formula, p: &dyn Fn(usize) -> S, q: &dyn 
                 terms: b.terms.clone(),
                 constant: None,
             };
-            x = x + coeff(ac, gammas) * (lin(&b_bare, p, gammas) + lin(&b_bare, q, gammas));
+            x += coeff(ac, gammas) * (lin(&b_bare, p, gammas) + lin(&b_bare, q, gammas));
         }
         acc + if c.is_one() { x } else { coeff(c, gammas) * x }
     })

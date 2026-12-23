@@ -146,8 +146,8 @@ def pi2v8_rounds(log_n=LOG_N, row=ROW, ports=128):
 
 
 def pi2sc_rounds(log_n=23, row=32, ports=128):
-    """pi2v8's rounds with the sumcheck fold (docs/night/s32diet.md, transcript `leanvm-rec-pi2v10-sumcheck2`, `σ(t)` solved for): no ρ
-    fold of W; instead, after σ(t), a sumcheck over the fold values' cube (k_1, k_2) ∈ {0,1}^{2r} of the row's
+    """pi2v8's rounds with the sumcheck fold (benchmark 2.b, docs/night/s32diet.md, transcript `leanvm-rec-pi2v10-sumcheck`, `σ(t)`
+    solved for): no ρ fold of W; instead, after t, a sumcheck over the fold values' cube (k_1, k_2) ∈ {0,1}^{2r} of the row's
     quadratic form Θ (degree 2 in each variable, 2r rounds: 2 / |E| each), ending in two claims on W at (r_1, w_r, …)
     and (r_2, w_r, …). W and Q are bound before t, so the union is over both lists."""
     lw, lq, rs = pi2v8_rounds(log_n, row, ports)
@@ -364,12 +364,9 @@ def main():
               f" {bits(w8):.2f}); the recursion stays pi1-rec4's")
         for label, num, union in rs8:
             print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
-        ((ws, bs), (lws, lqs, rss)), ((wc, bc), (_, _, rsc)) = s32
-        print(f"    pi2v8 in S32's rows of 32 (docs/night/s32gas.md: N = 2^23, W at 2^23, Q at 2^27, lists {lws} · {lqs}):"
-              f" {bs:.2f} bits (weakest {bits(ws):.2f})")
-        for label, num, union in rss:
-            print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
-        print(f"    S32 with the sumcheck fold (docs/night/s32diet.md): {bc:.2f} bits (weakest {bits(wc):.2f})")
+        (_, (lws, lqs, _)), ((wc, bc), (_, _, rsc)) = s32
+        print(f"    2.b, S32's rows of 32 with the sumcheck fold (docs/night/s32gas.md, s32diet.md: N = 2^23, W at 2^23,"
+              f" Q at 2^27, lists {lws} · {lqs}): {bc:.2f} bits (weakest {bits(wc):.2f})")
         for label, num, union in rsc:
             print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
 

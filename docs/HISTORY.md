@@ -194,6 +194,15 @@ codewords not kept, trimmed trees, the big-buffer arena, now `crates/prover_allo
 ([`night/rgas2.md`](night/rgas2.md) §5). The night's first-principles surveys: [`night/ideas.md`](night/ideas.md),
 [`night/fable-ideas.md`](night/fable-ideas.md).
 
+### Benchmark 2.b: S32 with the fold values (2026-12-22 to 2026-12-23)
+
+S32 ([`night/s32gas.md`](night/s32gas.md)) sent the row's 32 fold values and `σ(t)` at `t`: 1,146 B (transcript
+1,040), PIOP 49,139 at 8 signatures (49,371 at 128), standard 74,703, paid **78,344** (the floor), 22,718 B of code,
+three claims for π2 (six in the statement); prover 1.167 s on the Core Ultra, 1.476 s on the Ryzen, 1.87–1.88 GB.
+Phones (`PHONES.md` at `0a4af615`, the proof plus its aggregation): Galaxy S25 4.6 s, A56 13.9 s, S21 14.2 s, iPhone 13
+14.4 s, Pixel 3a 48.6 s, A15 5G 48.2 s, A14 5G 46.3 s. Replaced by the sumcheck fold ([`night/s32diet.md`](night/s32diet.md):
+906 B, 62,984 gas).
+
 ### π1
 
 - **π1-rec3 → π1-rec4** (2026-11-11): π1-rec3 drew every challenge by its own Keccak-256 call (70 calls, 116

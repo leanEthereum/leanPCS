@@ -60,5 +60,6 @@ history describe code that is no longer deployed.
 - [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md): the recursion's move to leanPCS (2026-12-18): what changed for
   π1-rec4 and π2, the costs before and after, soundness.
 - [`night/s32gas.md`](night/s32gas.md): **S32**, π2's circuit in rows of 32 (`2^23`), the prover-optimized option
-  (benchmark 2.b: 78,344 gas, the recursion's prover −41%).
-- [`night/s32diet.md`](night/s32diet.md): S32 with the sumcheck fold (`PI2_FOLD=sumcheck`): 930 B, 64,520 gas.
+  (benchmark 2.b; the recursion's prover −41%).
+- [`night/s32diet.md`](night/s32diet.md): **2.b's sumcheck fold**: S32's 32 row values replaced by a sumcheck, 906 B
+  and 62,984 gas.
