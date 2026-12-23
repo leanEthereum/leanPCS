@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Piop.Theta
+public import Pi2.Piop.Solve
 
 /-!
 # π2's sumcheck fold: the verifier's last round is a biaffine form
@@ -391,6 +392,101 @@ theorem pushesBilinear_diag (spec : VerifierSpec) (at_ : AtT) (hplan : PlanDiag 
       dsimp only
       rw [← hplan plan hs v hv gi g constant set hg hpg]
       rfl
+
+/-! ## The last round's check is `F̂` at the point -/
+
+theorem Biaffine.eval_congr (B : Biaffine E) (W : ℕ) {p p' q q' : ℕ → E} (hp : ∀ c < W, p c = p' c)
+    (hq : ∀ c < W, q c = q' c) : B.eval W p q = B.eval W p' q' := by
+  unfold Biaffine.eval
+  have h1 : ∑ c ∈ range W, ∑ d ∈ range W, B.M c d * p c * q d = ∑ c ∈ range W, ∑ d ∈ range W, B.M c d * p' c * q' d :=
+    sum_congr rfl fun c hc ↦ sum_congr rfl fun d hd ↦ by rw [hp c (mem_range.mp hc), hq d (mem_range.mp hd)]
+  have h2 : ∑ c ∈ range W, B.L c * p c = ∑ c ∈ range W, B.L c * p' c :=
+    sum_congr rfl fun c hc ↦ by rw [hp c (mem_range.mp hc)]
+  have h3 : ∑ c ∈ range W, B.L' c * q c = ∑ c ∈ range W, B.L' c * q' c :=
+    sum_congr rfl fun c hc ↦ by rw [hq c (mem_range.mp hc)]
+  rw [h1, h2, h3]
+
+theorem eqCells_size (h : CantorOK) (w : Array E) (rho : List E) (root : E) :
+    (eqCells w rho root).size = 2 ^ rho.length := by
+  have := (eqCells_layers h w rho rho.length [root]).1
+  simp only [List.length_singleton, one_mul] at this
+  unfold eqCells
+  rw [List.size_toArray, this]
+
+/-- `Π (1 + x)` over a list, as the verifier's `e_i` folds it. -/
+theorem foldl_mul_one_add (l : List E) (init : E) :
+    l.foldl (fun acc x ↦ acc * (1 + x)) init = init * ∏ i ∈ range l.length, (1 + l.getD i 0) := by
+  induction l generalizing init with
+  | nil => simp
+  | cons x l ih =>
+    rw [List.foldl_cons, ih, List.length_cons, prod_range_succ']
+    simp only [List.getD_cons_succ, List.getD_cons_zero]
+    ring
+
+/-- **The last round's check is `F̂` at the point** (`reduce_sumcheck`): given the biaffine form `B` of
+`X p_0 + Y A(p, q)` at `σ(t) = σ` (`pushesBilinear_biaffine`) and `W`'s two claims as the multilinear extension `ĝ`
+of the fold values, `ĝ(r_i) = g_i e(r_i)`, the check `last = e_1 e_2 (X p̂_0 + Y A)` is `last = F̂(r)`. -/
+theorem tail_check_iff (h : CantorOK) (spec : VerifierSpec) (head : Head) (pointX : Array E)
+    (g1 g2 last sigma : E) (hsize : pointX.size = 2 * spec.logRow) (B : Biaffine E)
+    (hB : ∀ p q : Array E, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow →
+      (Tail.of spec head pointX g1 g2).xCoefficient head.t sigma * at! p 0 +
+        (Tail.of spec head pointX g1 g2).yCoefficient *
+          (pushesBilinear spec (Tail.of spec head pointX g1 g2).at_ p q).1 =
+        B.eval (2 ^ spec.logRow) (at! p) (at! q))
+    (a : ℕ → E) (hg1 : mleAt spec.logRow a (pointOf pointX) = g1 * e0 spec.logRow (pointOf pointX))
+    (hg2 : mleAt spec.logRow a (fun l ↦ pointOf pointX (spec.logRow + l)) =
+      g2 * e0 spec.logRow (fun l ↦ pointOf pointX (spec.logRow + l))) :
+    (Tail.of spec head pointX g1 g2).check head.t last sigma ↔
+      last = thetaZ B spec.logRow (fun c l ↦ at! (digits head.t spec.logN) l + omega (c >>> l)) a (pointOf pointX) := by
+  set tl := Tail.of spec head pointX g1 g2 with htl
+  have hl1 : tl.r1.length = spec.logRow := by simp [htl, Tail.of, hsize]; omega
+  have hl2 : tl.r2.length = spec.logRow := by simp [htl, Tail.of, hsize]; omega
+  have hr1 : ∀ l < spec.logRow, tl.r1.getD l 0 = pointOf pointX l := fun l hl ↦ by
+    simp [htl, Tail.of, pointOf, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, hl]
+  have hr2 : ∀ l < spec.logRow, tl.r2.getD l 0 = pointOf pointX (spec.logRow + l) := fun l hl ↦ by
+    simp [htl, Tail.of, pointOf, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
+  have hw : tl.at_.w = digits head.t spec.logN := rfl
+  have hp : tl.p = eqCells tl.at_.w tl.r1 g1 := rfl
+  have hq : tl.q = eqCells tl.at_.w tl.r2 g2 := rfl
+  have hps : tl.p.size = 2 ^ spec.logRow := by rw [hp, eqCells_size h, hl1]
+  have hqs : tl.q.size = 2 ^ spec.logRow := by rw [hq, eqCells_size h, hl2]
+  have he12 : tl.e12 = e0 spec.logRow (pointOf pointX) * e0 spec.logRow (fun l ↦ pointOf pointX (spec.logRow + l)) := by
+    show tl.e1 * tl.e2 = _
+    have h1 : tl.e1 = tl.r1.foldl (fun acc x ↦ acc * (1 + x)) 1 := rfl
+    have h2 : tl.e2 = tl.r2.foldl (fun acc x ↦ acc * (1 + x)) 1 := rfl
+    rw [h1, h2, foldl_mul_one_add, foldl_mul_one_add, hl1, hl2, one_mul, one_mul]
+    unfold e0
+    exact congrArg₂ (· * ·) (prod_congr rfl fun l hl ↦ by rw [hr1 l (mem_range.mp hl)])
+      (prod_congr rfl fun l hl ↦ by rw [hr2 l (mem_range.mp hl)])
+  have hnum : tl.num = (pushesBilinear spec tl.at_ tl.p tl.q).1 := rfl
+  have key : thetaZ B spec.logRow (fun c l ↦ at! (digits head.t spec.logN) l + omega (c >>> l)) a (pointOf pointX) =
+      tl.e12 * (tl.xCoefficient head.t sigma * tl.p0 + tl.yCoefficient * tl.num) := by
+    unfold thetaZ
+    rw [thetaPoly_last B spec.logRow _ a _ _ g1 g2 hg1 hg2, he12, hnum, Tail.p0, hB tl.p tl.q hps hqs]
+    refine congrArg (fun z ↦ e0 spec.logRow (pointOf pointX) *
+      e0 spec.logRow (fun l ↦ pointOf pointX (spec.logRow + l)) * z) ?_
+    refine Biaffine.eval_congr B _ (fun c hc ↦ ?_) (fun c hc ↦ ?_)
+    · rw [hp, eqCells_eq_eqY h _ _ _ (by rw [hl1]; exact hc), hl1, hw]
+      exact congrArg _ (eqY_congr spec.logRow _ fun l hl ↦ (hr1 l hl).symm)
+    · rw [hq, eqCells_eq_eqY h _ _ _ (by rw [hl2]; exact hc), hl2, hw]
+      exact congrArg _ (eqY_congr spec.logRow _ fun l hl ↦ (hr2 l hl).symm)
+  rw [Tail.check, key]
+
+/-- info: 'Pi2.Piop.pushesBilinear_biaffine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.pushesBilinear_biaffine
+
+/-- info: 'Pi2.Piop.pushesBilinear_diag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.pushesBilinear_diag
+
+/-- info: 'Pi2.Piop.tail_check_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.tail_check_iff
+
+/-- info: 'Pi2.Piop.Formula.bilinear_diag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.Formula.bilinear_diag
 
 end Pi2.Piop
 

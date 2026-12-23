@@ -321,6 +321,34 @@ theorem exists_sumcheckRound {f : (ℕ → E) → E} (hf : Deg2 f) {vars round :
 
 end Spec
 
+/-- info: 'Pi2.Piop.card_round_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.card_round_le
+
+/-- info: 'Pi2.Piop.exists_round' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.exists_round
+
+/-- info: 'Pi2.Piop.sumcheckRounds_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.sumcheckRounds_eq
+
+/-- info: 'Pi2.Piop.card_sumcheckRound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.card_sumcheckRound_le
+
+/-- info: 'Pi2.Piop.exists_sumcheckRound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.exists_sumcheckRound
+
+/-- info: 'Pi2.Piop.good_init_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.good_init_iff
+
+/-- info: 'Pi2.Piop.good_last_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.good_last_iff
+
 end Pi2.Piop
 
 end

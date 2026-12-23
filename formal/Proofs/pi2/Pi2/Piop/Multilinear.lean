@@ -72,6 +72,19 @@ theorem mleAt_succ (r : ℕ) (a : ℕ → F) (x : ℕ → F) :
 
 theorem mleAt_zero (a : ℕ → F) (x : ℕ → F) : mleAt 0 a x = a 0 := by simp [mleAt, eqW]
 
+/-- **The low variables first**: the multilinear extension of a table over `r + s` variables is the one over the low
+`r` of the fold values `k ↦ mle_s(h ↦ A_(k + 2^r h))(x_r, …)` — `W`'s claims read the row's fold values
+`a_k = ĝ(k)` so. -/
+theorem mleAt_split (r : ℕ) (A : ℕ → F) (z : ℕ → F) :
+    ∀ s, mleAt (r + s) A z = mleAt r (fun k ↦ mleAt s (fun h ↦ A (k + 2 ^ r * h)) (fun l ↦ z (r + l))) z
+  | 0 => by simp only [Nat.add_zero, mleAt_zero, mul_zero, Nat.add_zero]
+  | s + 1 => by
+    rw [← Nat.add_assoc, mleAt_succ, mleAt_split r _ z s]
+    refine mleAt_congr r (fun k _ ↦ ?_) z
+    rw [mleAt_succ]
+    refine mleAt_congr s (fun h _ ↦ ?_) _
+    rw [pow_add, show 2 ^ r * 2 ^ s + (k + 2 ^ r * h) = k + 2 ^ r * (2 ^ s + h) by ring]
+
 variable [CharP F 2]
 
 /-- `eq` on one coordinate: `a b + (1 + a)(1 + b) = 1 + a + b`. -/
@@ -333,6 +346,30 @@ theorem eqCells_eq (h : CantorOK) (w : Array E) (rho : List E) (root : E) {c : �
   simp only [List.getD_cons_zero]
   congr 1
   exact prod_congr rfl fun l _ ↦ by ring
+
+/-- info: 'Pi2.Piop.witnessByValues_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.witnessByValues_value
+
+/-- info: 'Pi2.Piop.witnessByValues_point' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.witnessByValues_point
+
+/-- info: 'Pi2.Piop.foldCells_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.foldCells_eq
+
+/-- info: 'Pi2.Piop.eqCells_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.eqCells_eq
+
+/-- info: 'Pi2.Piop.sum_eqW_mul_eqW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.sum_eqW_mul_eqW
+
+/-- info: 'Pi2.Piop.mleAt_split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.mleAt_split
 
 end Pi2.Piop
 

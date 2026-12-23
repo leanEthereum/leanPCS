@@ -365,6 +365,18 @@ theorem thetaZ_deg2 (Φ : Biaffine F) (r : ℕ) (y : ℕ → ℕ → F) (a : ℕ
 
 end Degree
 
+/-- info: 'Pi2.Piop.psum_thetaZ' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.psum_thetaZ
+
+/-- info: 'Pi2.Piop.thetaZ_deg2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.thetaZ_deg2
+
+/-- info: 'Pi2.Piop.thetaPoly_last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.thetaPoly_last
+
 end Pi2.Piop
 
 end
