@@ -4,6 +4,7 @@ public import Base.Field.Bridge
 public import Base.Rpm.Absorb
 public import Base.Rpm.Prob
 public import Base.Rpm.Rerun
+public import Base.Rpm.Paths
 public import Base.Bridge
 public import Base.Keccak.Chain
 public import Base.QuotientSecurity.RoundTwo
