@@ -16,7 +16,7 @@ public import KeccakVmProofs.KeccakFlock.Sound
 * the port quads: `X = V = keccakF1600 s` lane `q`, `Y = 1`, `C = s` lane `q` (`q < 25`), quad 25 `(2, 1, 0, 2)`,
   quads 26..31 `(0, 1, 0, 0)`;
 * `t_j[l] = ¬b[x+1] ∧ b[x+2]` (`tBit`, `b = πρθ` of the state after `j` rounds) and `A_j` = the state after `j + 1`
-  rounds (`stateAfter`, leanerVM's `Keccak.round` folded over the first round constants);
+  rounds (`stateAfter`, `Spec.Keccak`'s `Keccak.round` folded over the first round constants);
 * zero elsewhere.
 The states are computed once a block (`honestBlock`'s `sts`), the words bit by bit from them (`honestBit`).
 
@@ -33,7 +33,7 @@ open ProductCircuit (ofBool ofBool_and ofBool_injective)
 
 /-! ## The honest states -/
 
-/-- The state after the first `j` rounds of leanerVM's Keccak-f. -/
+/-- The state after the first `j` rounds of Keccak-f[1600]. -/
 def stateAfter (s : KeccakState) (j : ℕ) : KeccakState := (keccakRC.take j).foldl Keccak.round s
 
 theorem stateAfter_zero (s : KeccakState) : stateAfter s 0 = s := rfl

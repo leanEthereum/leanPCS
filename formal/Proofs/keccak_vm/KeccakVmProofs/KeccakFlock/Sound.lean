@@ -20,7 +20,7 @@ parities (`holds_rows`). Round by round (`state_of_rows`, as `RecCircuit.d16_sta
 * the bits `b[i][z]` a round's forms sum are `πρθ` of the state before it (`parity_bForm`);
 * the product rows give `t_j[x + 5y] = ¬b[x+1] ∧ b[x+2]`;
 * the lin-id rows give the next state `b ⊕ t ⊕ ι`, which is `KeccakBits.round` (`RecCircuit.round_apply`);
-so the output port holds the state after 24 rounds, `KeccakBits.keccakF` of the input port, which is leanerVM's
+so the output port holds the state after 24 rounds, `KeccakBits.keccakF` of the input port, which is `Spec.Keccak`'s
 `keccakF1600` bit by bit (`PcsCircuit.keccakF_bits`).
 -/
 

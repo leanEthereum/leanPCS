@@ -4,8 +4,8 @@
 -- The block is `crates/vendor/flock-42422001/src/keccak.rs`'s
 -- (its module documentation, `port_row`, `b_forms`, `row_values_walk`); its port layout is read as
 -- `crates/leanvm/statement/src/keccak_flock.rs` reads it (`state_word`, `port_word`, `CONSTANT_COLUMN`,
--- `row_values`). Keccak-f[1600] is leanerVM's (`Statement/Keccak.lean`), read bit by bit through `formal/Circuit`'s
--- `KeccakBits` and `formal/RecCircuit`'s `stAfter`.
+-- `row_values`). Keccak-f[1600] is `Spec.Keccak`'s, read bit by bit through
+-- `KeccakFlock.Bits` (`KeccakBits`, `stAfter`).
 module
 
 public import KeccakVmProofs.KeccakVm.Block

@@ -33,7 +33,7 @@ def piInv : Nat → Nat
   | 20 => 2 | 21 => 8 | 22 => 14 | 23 => 15 | 24 => 21
   | _ => 0
 
-/-- `RHO`: the left rotation of lane `i` (leanerVM's `keccakRho`, `rho_eq`). -/
+/-- `RHO`: the left rotation of lane `i` (`keccakRho`, `rho_eq`). -/
 def rho : Nat → Nat
   | 0 => 0 | 1 => 1 | 2 => 62 | 3 => 28 | 4 => 27
   | 5 => 36 | 6 => 44 | 7 => 6 | 8 => 55 | 9 => 20
@@ -111,13 +111,13 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
     · simp [hz]
       exact BitVec.getLsbD_of_ge _ _ (by omega)
 
-/-- `piInv` inverts leanerVM's `keccakPi`, and `rho` is its `keccakRho`. -/
+/-- `piInv` inverts `keccakPi`, and `rho` is its `keccakRho`. -/
 theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by decide
 theorem keccakPi_piInv : ∀ j < 25, keccakPi (piInv j) = j := by decide
 theorem rho_eq : ∀ i < 25, keccakRho.getD i 0 = rho i := by decide
 
 set_option maxHeartbeats 4000000 in
-/-- **A round, bit by bit, is leanerVM's `Keccak.round`.** -/
+/-- **A round, bit by bit, is `Spec.Keccak`'s `Keccak.round`.** -/
 theorem round_bits (a : KeccakState) (rc : UInt64) : ∀ i < 25, ∀ z < 64,
     laneBits (Keccak.round a rc) i z = KeccakBits.round (laneBits a) rc i z := by
   intro i hi z hz
@@ -163,7 +163,7 @@ theorem foldl_round_congr {s s' : Bits} (rcs : List UInt64) (h : BitsEq s s') :
   | nil => exact h
   | cons rc rcs ih => exact ih (round_congr rc h)
 
-/-- **Keccak-f[1600], bit by bit, is leanerVM's `keccakF1600`.** -/
+/-- **Keccak-f[1600], bit by bit, is `keccakF1600`.** -/
 theorem keccakF_bits (a : KeccakState) : BitsEq (laneBits (keccakF1600 a)) (KeccakBits.keccakF (laneBits a)) := by
   suffices ∀ (rcs : List UInt64) (a : KeccakState),
       BitsEq (laneBits (rcs.foldl Keccak.round a)) (rcs.foldl KeccakBits.round (laneBits a)) by

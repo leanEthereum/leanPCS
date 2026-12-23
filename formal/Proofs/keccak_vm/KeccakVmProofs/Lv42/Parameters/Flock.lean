@@ -104,7 +104,7 @@ end Flock
 end
 end Lv42.Parameters
 
-/-! ## `φ_8` on the skip nodes (moved from `formal/FlockSound`'s `FlockSound/Fields.lean`, names kept) -/
+/-! ## `φ_8` on the skip nodes -/
 
 namespace FlockSound
 

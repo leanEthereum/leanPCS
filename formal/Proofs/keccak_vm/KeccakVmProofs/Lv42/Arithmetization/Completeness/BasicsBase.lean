@@ -31,10 +31,7 @@ public import KeccakVmProofs.Lv42.Arithmetization.Flat
 /-!
 # Shared vocabulary of the completeness witness
 
-These are the row-generic facts that the hand-built `SatisfiedBy` witness proves in
-`tests/LeanVMTests/Arithmetization/Statement.lean`, moved here so that the construction of the
-witness for an arbitrary trace and the hand-built one use the same proofs; the test file imports
-them back and its proofs are unchanged.
+The row-generic facts the completeness witness of an arbitrary trace uses.
 
 * `rawRow` writes a typed row as the raw row Clean's tables hold (`toElements`).
 * `table_interactions_eq` reads a table's interactions through its row circuit
