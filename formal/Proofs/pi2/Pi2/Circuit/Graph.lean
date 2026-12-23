@@ -38,7 +38,7 @@ def byteOf (f : Nat → Bool) : UInt8 :=
 /-! ## What the checks read -/
 
 /-- The depth the nodes' linear forms are read to. -/
-def nodeFuel : Nat := 8
+def nodeFuel : Nat := 32
 
 /-- The bytes a read never hashed owns, by node (the last such read of each byte, in node order). -/
 def freeOwner (tr : Trace) : Array Nat :=

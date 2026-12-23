@@ -25,6 +25,7 @@ public import Pi2.Circuit.Nodes
 public import Pi2.Circuit.Expand
 public import Pi2.Circuit.Claims
 public import Pi2.Circuit.Ports
+public import Pi2.Circuit.ClaimSound
 public import Pi2.Circuit.Accepts
 
 /-!
