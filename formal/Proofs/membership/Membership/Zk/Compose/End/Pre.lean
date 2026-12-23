@@ -171,6 +171,36 @@ theorem zeroKnowledgePre_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost
   have hbnd := (errors_le hC N).trans (zkBound_le_pre N)
   constructor <;> linarith
 
+/-! ## One proof from the pre-proof steps -/
+
+/-- **The first step for one proof is the pre-proof one** with no call before the choice. -/
+theorem realClose_of_pre (h : RealClosePre) : RealClose := by
+  classical
+  intro statement witness hrel distinguisher Q hD
+  have hpre := h (pure ⟨statement, witness, distinguisher⟩) Q hD
+  have hreal : Security.Membership.realWorldPre (pure ⟨statement, witness, distinguisher⟩) =
+      Security.Membership.realWorld statement witness distinguisher := by
+    simp only [Security.Membership.realWorldPre, pure_bind]
+    rw [ite_eq_left hrel]
+    rfl
+  have hstart : Subtype.val <$> startPre (pure ⟨statement, witness, distinguisher⟩) =
+      pure (statement, witness, fun proof ↦ liftE (distinguisher proof)) := by
+    have _ : ZkLayout := wZkLayout
+    simp [startPre, goodOf, hrel, liftE]
+  rw [hreal, hstart] at hpre
+  exact hpre
+
+/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from the environments' calls, the first
+step with a first phase and the last step. -/
+theorem zeroKnowledge_both_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost C) (hreal : RealClosePre)
+    (hend : EndClose) :
+    Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
+  ⟨zeroKnowledge_of_steps hC hcost (realClose_of_pre hreal) hend, zeroKnowledgePre_of_steps hC hcost hreal hend⟩
+
+/-- info: 'Membership.Zk.Compose.zeroKnowledge_both_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms zeroKnowledge_both_of_steps
+
 /-- info: 'Membership.Zk.Compose.zeroKnowledgePre_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms zeroKnowledgePre_of_steps
