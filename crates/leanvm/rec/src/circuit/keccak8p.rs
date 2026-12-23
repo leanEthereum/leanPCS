@@ -131,8 +131,8 @@ impl D8p {
         b.produce(row, 2 * k)
     }
 
-    /// The bits `(x_A, x_B)` of a cell `x_A·ω + x_B`.
-    fn unpack(&mut self, b: &mut Builder, cell: Value) -> (Value, Value) {
+    /// The bits `(x_A, x_B)` of a cell `x_A·ω + x_B`; `x_A` is the reserved value `bound`, if any.
+    fn unpack(&mut self, b: &mut Builder, cell: Value, bound: Option<Value>) -> (Value, Value) {
         let (row, k) = match self.unpacking.take() {
             Some(slot) => slot,
             None => (b.row(self.unpack), 0),
@@ -141,20 +141,31 @@ impl D8p {
         if k < 3 {
             self.unpacking = Some((row, k + 1));
         }
-        (b.produce(row, k), b.produce(row, 4 + k))
+        let xa = match bound {
+            Some(v) => {
+                b.bind(v, row, k);
+                v
+            }
+            None => b.produce(row, k),
+        };
+        (xa, b.produce(row, 4 + k))
     }
 
     /// The permutations of `input_a` and `input_b` (index `64·lane + z`). Returns both outputs' 1600 values, of which
-    /// the caller reads lanes `0 .. lanes` only (the others are [`UNMADE`]).
+    /// the callers read lanes `0 .. lanes.0` and `0 .. lanes.1` only (the last round makes the larger's planes; the
+    /// bits past it are [`UNMADE`]). `bound`: the first output's values, reserved before (`Builder::reserve`, their
+    /// words the permutation's), which the unpacking binds.
     pub fn permute_pair(
         &mut self,
         b: &mut Builder,
         constants: &mut Constants,
         input_a: &[Bit],
         input_b: &[Bit],
-        lanes: usize,
+        lanes: (usize, usize),
+        bound: Option<&[Value]>,
     ) -> (Vec<Value>, Vec<Value>) {
         assert_eq!((input_a.len(), input_b.len()), (1600, 1600));
+        let lanes = lanes.0.max(lanes.1);
         assert!((1..=25).contains(&lanes));
         let last_planes = lanes.div_ceil(5);
         let rounds: Vec<(Vec<u32>, Vec<u32>)> = (0..24)
@@ -171,7 +182,7 @@ impl D8p {
             }
         }
         // The packed input: a zero cell where both bits are the constant zero, else a `pack` slot.
-        let mut bit = |b: &mut Builder, constants: &mut Constants, x: Bit| match x {
+        let bit = |b: &mut Builder, constants: &mut Constants, x: Bit| match x {
             Bit::V(v) => v,
             Bit::Zero => constants.fresh(b, K(0)),
             Bit::One => constants.fresh(b, K(1)),
@@ -250,7 +261,8 @@ impl D8p {
         // 24 χ's: the outputs are packed as the inputs.
         let (mut out_a, mut out_b) = (vec![UNMADE; 1600], vec![UNMADE; 1600]);
         for i in 0..64 * lanes {
-            (out_a[i], out_b[i]) = self.unpack(b, a[i]);
+            let reserved = bound.map(|v| v[i]).filter(|&v| v != UNMADE);
+            (out_a[i], out_b[i]) = self.unpack(b, a[i], reserved);
         }
         (out_a, out_b)
     }
@@ -315,7 +327,7 @@ mod tests {
             let before = b.rows();
             let (ia, ib) = (block(&mut b, &mut bools, ma), block(&mut b, &mut bools, mb));
             let free = b.rows() - before;
-            let (oa, ob) = keccak.permute_pair(&mut b, &mut constants, &ia, &ib, 4);
+            let (oa, ob) = keccak.permute_pair(&mut b, &mut constants, &ia, &ib, (4, 4), None);
             rows.push(b.rows() - before - free);
             digests.push((oa[..256].to_vec(), ob[..256].to_vec()));
         }

@@ -36,6 +36,8 @@ pub type Value = u32;
 const NONE: u32 = u32::MAX;
 /// A value's producer when it is free.
 const FREE: u32 = u32::MAX;
+/// A reserved value's producer until it is bound ([`Builder::reserve`]).
+const PENDING: u32 = u32::MAX - 1;
 
 /// `Σ coefficient · cell` and `Σ coefficient · cell_a · cell_b`, built term by term; equal terms cancel (char 2).
 #[derive(Clone, Debug, Default)]
@@ -175,6 +177,8 @@ pub struct Builder {
     producer: Vec<u32>,
     /// Words given for free values and self-referential slots.
     given: BTreeMap<Value, K>,
+    /// Words computed before the layout is finished ([`Builder::word`]): each value's, and whether it is.
+    lazy: Vec<(bool, K)>,
     pub calls: Vec<Vec<CallWord>>,
     pub narrow: Vec<u32>,
     pub hashed: Vec<u32>,
@@ -205,6 +209,7 @@ impl Builder {
             ports: BTreeMap::new(),
             producer: Vec::new(),
             given: BTreeMap::new(),
+            lazy: Vec::new(),
             calls: Vec::new(),
             narrow: Vec::new(),
             hashed: Vec::new(),
@@ -295,6 +300,59 @@ impl Builder {
         v
     }
 
+    /// A value whose slot is made later ([`Builder::bind`]), its word given: the packed Keccak-f's outputs of its
+    /// first permutation, which the circuit reads before the pair's rows exist (`keccak8p`). As every given word, it
+    /// is the witness's, checked by [`Circuit::check`] against its slot's push.
+    pub fn reserve(&mut self, word: K) -> Value {
+        let v = self.new_value(PENDING);
+        self.given.insert(v, word);
+        v
+    }
+
+    /// The reserved value `v` is the push of the slot at `(row, role)`.
+    pub fn bind(&mut self, v: Value, row: u32, role: usize) {
+        let p = self.pos(row, role);
+        assert!(
+            matches!(self.formula(row, role), Formula::Expr(_)),
+            "({row}, {role}) is not an expression slot"
+        );
+        assert_eq!(self.produced[p], NONE, "slot ({row}, {role}) produced twice");
+        assert_eq!(self.producer[v as usize], PENDING, "value {v} is not reserved");
+        self.producer[v as usize] = p as u32;
+        self.produced[p] = v;
+    }
+
+    /// The word of `v`, computed now from the cells placed so far (every cell its formulas read, transitively, must
+    /// be placed already).
+    pub fn word(&mut self, v: Value) -> K {
+        if self.lazy.len() <= v as usize {
+            self.lazy.resize(self.producer.len(), (false, K(0)));
+        }
+        if let (true, k) = self.lazy[v as usize] {
+            return k;
+        }
+        let k = match self.given.get(&v) {
+            Some(&g) => g,
+            None => {
+                let p = self.producer[v as usize] as usize;
+                assert!(p != FREE as usize && p != PENDING as usize, "value {v} has no slot and no word");
+                let w = self.width();
+                let (row, role) = ((p / w) as u32, p % w);
+                let reads = self.formula(row, role).reads();
+                let mut cells = vec![K(0); w];
+                for c in reads {
+                    let u = self.cell[self.pos(row, c as usize)];
+                    assert_ne!(u, NONE, "value {v} at ({row}, {role}) reads cell {c}, not placed yet");
+                    cells[c as usize] = self.word(u);
+                }
+                let k = self.kappa.get(&(p as u32)).copied().unwrap_or(K(0));
+                self.formula(row, role).eval(&cells, K(0), K(0)) + k
+            }
+        };
+        self.lazy[v as usize] = (true, k);
+        k
+    }
+
     /// A free value: any word, on a cycle of the forwards it is placed at.
     pub fn free(&mut self, word: K) -> Value {
         let v = self.new_value(FREE);
@@ -368,6 +426,7 @@ impl Builder {
             }
         }
         let values = self.producer.len();
+        assert!(!self.producer.contains(&PENDING), "a reserved value was never bound");
 
         // The invariant: slot placements, live reads, placed cells read.
         let mut slot_end: Vec<u32> = vec![NONE; values];

@@ -248,7 +248,7 @@ fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
 /// [`HASHED_CLAIMS`] as fit `2^FIT_LOG_N` positions, the last dropped first (`Circuit::hashed`); the contract
 /// encodes the others. It panics if the circuit does not fit even with none hashed.
 pub fn pi2(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> Compiled {
-    compile(recorded, inputs, false, 1 << FIT_LOG_N, log_width).0
+    compile(recorded, inputs, false, 1 << FIT_LOG_N, log_width, false).0
 }
 
 /// [`pi2`] within `max_positions` used positions (and `2^FIT_LOG_N`): π1's claims of [`HASHED_CLAIMS`] dropped,
@@ -256,18 +256,24 @@ pub fn pi2(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> Compiled {
 /// is `pi2_within(…, 2^FIT_LOG_N, …)`; a smaller bound is for tests of the drop on the real shapes, which fit with all
 /// their claims hashed.
 pub fn pi2_within(recorded: &Recorded, inputs: &Inputs, max_positions: usize, log_width: u8) -> Compiled {
-    compile(recorded, inputs, false, max_positions, log_width).0
+    compile(recorded, inputs, false, max_positions, log_width, false).0
+}
+
+/// [`pi2`] in D8t's rows with two permutations a cell (`keccak8p`, `notes/x6h-arith.md`): the circuit and its witness
+/// alone. π2's PIOP does not take its cubic χ, and the witness plan does not replay it.
+pub fn pi2_packed(recorded: &Recorded, inputs: &Inputs) -> Compiled {
+    compile(recorded, inputs, false, 1 << FIT_LOG_N, LOG_WIDTH, true).0
 }
 
 /// [`pi2`], and the [`Trace`] the witness plan reads (`super::plan`).
 pub fn pi2_traced(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> (Compiled, Trace) {
-    let (compiled, trace) = compile(recorded, inputs, true, 1 << FIT_LOG_N, log_width);
+    let (compiled, trace) = compile(recorded, inputs, true, 1 << FIT_LOG_N, log_width, false);
     (compiled, trace.expect("kept"))
 }
 
 /// `recorded` compiled with π1's claims `hashed` hashed in it, whether it fits or not: for the layouts' counts.
 pub fn pi2_with(recorded: &Recorded, inputs: &Inputs, hashed: &[usize], log_width: u8) -> Compiled {
-    compile_hashing(recorded, inputs, false, hashed, log_width).0
+    compile_hashing(recorded, inputs, false, hashed, log_width, false).0
 }
 
 /// Where a given word (a free value's, a self-referential slot's) comes from: the inputs' bits and bytes.
@@ -320,11 +326,12 @@ fn compile(
     keep: bool,
     max_positions: usize,
     log_width: u8,
+    packed: bool,
 ) -> (Compiled, Option<Trace>) {
     let claims = calls(recorded).len();
     let mut hashed: Vec<usize> = HASHED_CLAIMS.into_iter().filter(|&ci| ci < claims).collect();
     loop {
-        let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed, log_width);
+        let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed, log_width, packed);
         let stats = &compiled.finished.stats;
         if stats.log_n <= FIT_LOG_N && stats.positions_used <= max_positions {
             return (compiled, trace);
@@ -348,6 +355,7 @@ fn compile_hashing(
     keep: bool,
     hashed_claims: &[usize],
     log_width: u8,
+    packed: bool,
 ) -> (Compiled, Option<Trace>) {
     let mut given: Vec<(Value, Given)> = Vec::new();
     let (g, map) = expand(&recorded.graph);
@@ -377,7 +385,7 @@ fn compile_hashing(
     let live = live(&g, outputs);
 
     let mut b = Builder::new(log_width);
-    let mut sponge = Sponge::new(&mut b);
+    let mut sponge = Sponge::new_with(&mut b, packed);
     let mut bools = Bools::new(&mut b);
     let mut packer = Packer::new(&mut b);
     let mut arith = Arith::new(&mut b);

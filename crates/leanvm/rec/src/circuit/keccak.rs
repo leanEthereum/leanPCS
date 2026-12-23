@@ -6,6 +6,7 @@
 use leanvm_statement::field::K;
 
 use super::keccak8::D8;
+use super::keccak8p::D8p;
 use super::keccak32::S32;
 use super::layout::{Builder, PolyBuilder, Units, Value, forwards};
 use super::spec::{Formula, Poly};
@@ -188,6 +189,16 @@ impl Xors {
 pub enum Template {
     D8(D8),
     S32(S32),
+    /// D8t on two permutations a cell (`keccak8p`, `notes/x6h-arith.md`), and the permutation waiting for its
+    /// partner.
+    D8p(D8p, Option<Pending>),
+}
+
+/// The first permutation of a packed pair: its input, the lanes read, and its output's reserved values.
+pub struct Pending {
+    input: Vec<Bit>,
+    lanes: usize,
+    out: Vec<Value>,
 }
 
 impl Template {
@@ -195,6 +206,52 @@ impl Template {
         match self {
             Template::D8(t) => t.permute(b, constants, input, lanes),
             Template::S32(t) => t.permute(b, constants, input, lanes),
+            Template::D8p(t, pending) => match pending.take() {
+                // The first of a pair: its output's words now (the permutation of its input's words), as reserved
+                // values that the pair's rows bind once the second permutation's input is known.
+                None => {
+                    let mut state = [0u64; 25];
+                    for (i, &x) in input.iter().enumerate() {
+                        let w = match x {
+                            Bit::V(v) => b.word(v),
+                            Bit::Zero => K(0),
+                            Bit::One => K(1),
+                        };
+                        assert!(w.0 <= 1, "a permutation's input is bits");
+                        state[i / 64] |= w.0 << (i % 64);
+                    }
+                    primitives::hash::keccak_f(&mut state);
+                    let out: Vec<Value> = (0..1600)
+                        .map(|i| {
+                            if i < 64 * lanes {
+                                b.reserve(K(state[i / 64] >> (i % 64) & 1))
+                            } else {
+                                UNMADE
+                            }
+                        })
+                        .collect();
+                    *pending = Some(Pending {
+                        input: input.to_vec(),
+                        lanes,
+                        out: out.clone(),
+                    });
+                    out
+                }
+                Some(first) => {
+                    t.permute_pair(b, constants, &first.input, input, (first.lanes, lanes), Some(&first.out))
+                        .1
+                }
+            },
+        }
+    }
+
+    /// A packed permutation left without a partner runs with the zero state's.
+    fn flush(&mut self, b: &mut Builder, constants: &mut Constants) {
+        if let Template::D8p(t, pending) = self
+            && let Some(first) = pending.take()
+        {
+            let zeros = vec![Bit::Zero; 1600];
+            t.permute_pair(b, constants, &first.input, &zeros, (first.lanes, 1), Some(&first.out));
         }
     }
 }
@@ -228,7 +285,13 @@ pub struct Run {
 impl Sponge {
     /// The sponge on D8t's permutation template (rows of 8; S32's in rows of 32), its rows' regions made first.
     pub fn new(b: &mut Builder) -> Self {
+        Self::new_with(b, false)
+    }
+
+    /// [`Sponge::new`]; with `packed`, in rows of 8, two permutations a cell (`keccak8p`: the circuit layer only).
+    pub fn new_with(b: &mut Builder, packed: bool) -> Self {
         let permutation = match b.width() {
+            8 if packed => Template::D8p(D8p::new(b), None),
             8 => Template::D8(D8::new(b)),
             32 => Template::S32(S32::new(b)),
             w => panic!("no Keccak-f template in rows of {w}"),
@@ -258,6 +321,7 @@ impl Sponge {
     /// Every unused XOR slot of a fused bit gets a fresh zero (its push, the bit, is junk), and the `one` region is
     /// closed ([`Constants::close`]): the sponge's last step. Returns how many slots were unused.
     pub fn close_fused(&mut self, b: &mut Builder) -> usize {
+        self.permutation.flush(b, &mut self.constants);
         let mut slots: Vec<(u32, usize)> = self.fused.drain().map(|(_, slot)| slot).collect();
         slots.sort_unstable();
         for &(row, role) in &slots {

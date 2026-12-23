@@ -434,3 +434,84 @@ fn keccak_rec4_128_any_stream() {
         }
     });
 }
+
+/// D8t on two permutations a cell (`circuit::keccak8p`, `notes/x6h-arith.md`): π1-rec4's verifier on the real proof
+/// `name`, every claim hashed. The circuit holds on its witness (every pull its push, the public side), its claims'
+/// hashes are the vector's (`compile` asserts the circuit's words against `h40`), its digests and elements the
+/// evaluator's, a changed word or public input is caught. Returns `(log N, positions used)`.
+fn run_packed(name: &str) -> (u8, usize) {
+    let (v, recorded, stream, iv) = real(name);
+    let inputs = Inputs {
+        program_iv: PROGRAM_IV,
+        public: v.public,
+        stream: &stream,
+    };
+    let c = leanvm_rec::circuit::compile::pi2_packed(&recorded, &inputs);
+    assert_eq!(c.pi1_iv, iv);
+    report(name, "D8t, two permutations a cell", &c);
+    let (circuit, w, s) = (&c.finished.circuit, &c.finished.witness, &c.finished.stats);
+    assert_eq!(circuit.hashed, [0, 1, 2], "{name}: every claim hashed");
+    assert!(circuit.kappa.is_empty() && s.kappa == 0, "{name}: no setup constant κ");
+    assert_eq!(circuit.check(w, &c.public), Ok(()), "{name}: the circuit holds");
+    let hashes: Vec<[u8; 40]> = (0..3).map(|i| leanvm_rec::statement::claim_hash(&v.claims[i])).collect();
+    assert_eq!(c.public.claim_hashes, hashes, "{name}: the claims' hashes are the vector's claims'");
+    let seed = keccak_seed(&NAME, &iv, &v.public);
+    let values = evaluate(&c.expanded, seed, &v.public, &stream);
+    for (&id, digest) in &c.digests {
+        let mut bytes = [0u8; 32];
+        for (i, &d) in digest.iter().enumerate() {
+            bytes[i / 8] |= (c.finished.words[d as usize].0 as u8) << (i % 8);
+        }
+        assert_eq!(Value::State(bytes), values[id as usize], "{name}: digest of node {id}");
+    }
+    for (&id, limbs) in &c.limbs {
+        let x = values[id as usize].e();
+        let words = limbs.map(|l| c.finished.words[l as usize]);
+        assert_eq!(words, [K(x.c0), K(x.c1), K(x.c2)], "{name}: the limbs of node {id}");
+    }
+    // The Keccak rows: a pair of permutations in D8t's rows of one, and the packing.
+    let keccak: usize = (s.rows.iter())
+        .filter(|(r, _)| r.starts_with("keccak"))
+        .map(|(_, &n)| n << s.log_width)
+        .sum();
+    println!(
+        "  {} Keccak-f in {} pairs: {} Keccak positions, {:.0} a permutation (D8t: {KECCAK_POSITIONS})",
+        c.permutations,
+        c.permutations.div_ceil(2),
+        keccak,
+        keccak as f64 / c.permutations as f64
+    );
+    let mut other = c.public.clone();
+    other.statement[5] ^= 1;
+    assert!(matches!(circuit.check(w, &other), Err(Failure::Public { .. })), "{name}: the statement");
+    // A changed word at a wired position is caught: by a word of GF(4) (a packed cell's other values) and by a bit.
+    let wired: Vec<usize> = (0..s.positions_used).filter(|&i| circuit.sigma[i] as usize != i).collect();
+    let omega = leanvm_rec::circuit::pack4::omega();
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    for k in 0..24 {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        let i = wired[seed as usize % wired.len()];
+        let mut bad = w.clone();
+        bad[i] = bad[i] + if k % 2 == 0 { omega } else { K(1) };
+        assert!(circuit.check(&bad, &c.public).is_err(), "{name}: a change at {i} is caught");
+    }
+    (s.log_n, s.positions_used)
+}
+
+/// At 8 signatures (the benchmark) the packed circuit fits `2^23` positions, half of D8t's `2^24`.
+#[test]
+fn keccak_rec4_8_packed() {
+    let (log_n, _) = run_packed("keccak8_rec4");
+    assert_eq!(log_n, 23);
+}
+
+#[test]
+#[ignore = "the reference and the 400-signature circuits, packed: their counts"]
+fn keccak_rec4_128_400_packed() {
+    for name in ["keccak128_rec4", "keccak_rec4"] {
+        let (log_n, positions) = run_packed(name);
+        println!("{name}: 2^{log_n}, {positions} positions");
+    }
+}
