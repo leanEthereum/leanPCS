@@ -80,7 +80,6 @@ files in place); then bring the sources in by `rsync` (leaving out `.lake` and `
 | `lake exe pi2-circuit-diff graph G C… \| sponge C… \| pad P \| deployed` | `Spec.Pi2.Compile`: the compiler's circuit of π1's recording `G` at each width = the Rust's, line for line (regions, blocks, ports, calls, `σ`'s hash, the digest); D8t's and S32's sponges; `pad_counts`; `deployed`: `Spec.Recursion.deploymentsAgree`, the circuit `Spec.Pi2.compile` makes of `Spec.Pi1.Data.graph` (and `graph8`) = the generated instances' (`Spec.Pi2.Data`), with their encoded claims, and π1's contract IVs = `Spec.Pi1.contractIv` | written on demand: `LEAN_CIRCUIT_OUT=DIR cargo test --release -p leanvm_rec --test lean_circuit_keccak -- --ignored` (and `--test lean_d8_circuit -- --ignored`, `--test lean_pad_counts`) |
 | `lake exe pi2-circuit-check [LABEL…]` | `Pi2.Circuit.circuitCheck`, the evaluated hypothesis of `Pi2.Circuit.{placements_sound, keccak8_sound, keccak32_sound}`, on the four deployed circuits (D8t and S32, 8 and 128 signatures): the flow of the compiler's run (`Pi2.Circuit.Flow.ok`: every placement reached by `σ` from its value's producer) and every Keccak-f instance of the run (`d8InstOk`, `s32InstOk`) | none: it runs the compiler (`Spec.Pi2.compileLayout`) on `Spec.Pi1.Data.graph`, `graph8` |
 
-
 ## Membership v5d: knowledge soundness (`Proofs/membership`)
 
 `Membership.Soundness.knowledgeSoundness : Needs LeanPcs.pcsExtractor → Security.Membership.KnowledgeSoundness
