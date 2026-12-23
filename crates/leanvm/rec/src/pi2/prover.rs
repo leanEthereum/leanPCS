@@ -189,9 +189,21 @@ impl Setup {
                 Vec::new()
             }
         };
+        // With cubic formulas (`Circuit::cubic`) the quotient is taken on three cosets of `V_m` from the index `4N`, and
+        // its slots on the coset `β_m + V_m` (`cubic_slots`): `σ` on these four, in this order.
+        let sigma_on_d = if circuit.cubic() && fast {
+            assert!(kappa_zero, "cubic formulas: no setup constant κ");
+            let mut out = Vec::with_capacity(4 * n);
+            for first in [4 * n, 5 * n, 6 * n, n] {
+                out.extend(ntt::on_coset_prefix_cols(&[&sigma[..]], first, m).pop().expect("one column"));
+            }
+            out
+        } else {
+            on_d(&sigma)
+        };
         Self {
             sigma_on_v: Words::Heap(sigma_on_v),
-            sigma_on_d: Words::Heap(on_d(&sigma)),
+            sigma_on_d: Words::Heap(sigma_on_d),
             kappa_on_d: on_d(&kappa),
             kappa_novel: if fast { Vec::new() } else { kappa },
             oracle,
@@ -912,7 +924,8 @@ fn quotient_on_extension(
     // With `Memory::Low`, `σ`'s and `κ`'s values on each coset too, from their coefficients (`σ`'s kept on `D` in a
     // file with `Setup::map_files`): the setup's words are `σ`'s `B` coefficients, whose subset sums are its novel
     // ones; `κ`'s are kept (none in D8t's circuits).
-    let sigma_again = sd.is_empty() || spec.cubic;
+    let sigma_again = sd.is_empty();
+    assert!(sigma_again || sd.len() == (cosets + spec.cubic as usize) * n, "σ on the quotient's cosets");
     let kappa_again = !setup.kappa_novel.is_empty();
     let sk_clock = Instant::now();
     let kappa_zero = setup.kappa_on_d.is_empty() && !kappa_again;
@@ -1294,12 +1307,18 @@ fn cubic_slots_fast(
     // On the coset `β_m + V`: r_1, C, σ; then B' = (x r_1 + c + D C) / (x Z) there, and its coefficients.
     let o = beta()[m];
     let z_inv = chain(o, m + 1)[m].inv();
-    let sigma_novel = ntt::subset_sums_of_cols(&[&setup.words()[..n]]);
-    let mut on: Vec<Vec<F64>> = (0..7).map(|_| ntt::zeros(n)).collect();
+    // `σ` there: the setup's with `Memory::Fast` (after its three cosets of the quotient), else made from its words.
+    let sigma_kept = setup.sigma_on_d.len() == 4 * n;
+    let sigma_novel = if sigma_kept {
+        Vec::new()
+    } else {
+        ntt::subset_sums_of_cols(&[&setup.words()[..n]])
+    };
+    let mut on: Vec<Vec<F64>> = (0..if sigma_kept { 6 } else { 7 }).map(|_| ntt::zeros(n)).collect();
     {
         let mut srcs: Vec<&[F64]> = vec![&l0[n..2 * n], &l1[n..2 * n], &l2[n..2 * n]];
         srcs.extend(cv.iter().map(|c| &c[..]));
-        srcs.push(&sigma_novel[0]);
+        srcs.extend(sigma_novel.iter().map(|c| &c[..]));
         let mut dsts: Vec<&mut [F64]> = on.iter_mut().map(|b| &mut b[..]).collect();
         ntt::values_from_cols(&srcs, &mut dsts, o);
     }
@@ -1309,7 +1328,7 @@ fn cubic_slots_fast(
         let (r1o, rest) = on.split_at_mut(3);
         let (co, so) = rest.split_at(3);
         let co: [&[F64]; 3] = [&co[0], &co[1], &co[2]];
-        let so = &so[0];
+        let so: &[F64] = if sigma_kept { &setup.sigma_on_d[3 * n..] } else { &so[0] };
         let [a, b, cc] = r1o else { unreachable!() };
         chunks_mut3(&mut a[..], &mut b[..], &mut cc[..], run, |chunk, a, b, cc| {
             let start = chunk * run;
@@ -1338,8 +1357,9 @@ fn cubic_slots_fast(
         ntt::coefficients_cols(&mut cols, o);
     }
     lap("B': values, coefficients");
-    // A = r_0 + c L, C, B = r_2 + B'. `L = Z / x` is `Σ_(i < N) X_i` in the novel basis (`x X_i = X_(i+1) + X_(i + 1 +
-    // low(i+1))` telescopes; the reference divides `X_N` by `x`): every coefficient of `A` takes `c`.
+    // A = r_0 + c L, C, B = r_2 + B'. `L = Z / x` is `Σ_(i < N) X_i` in the novel basis: `x Σ X_i = X_N = Z`
+    // (`quotient::poly::mul_x`: coefficient `j ≥ 1` is `f[j − 1] + f[j + low(j) − 1] = 0`, the top one 1; the reference
+    // divides `X_N` by `x`). So every coefficient of `A` takes `c`.
     let (a0, rest0) = l0.split_at_mut(n);
     let (a1, rest1) = l1.split_at_mut(n);
     let (a2, rest2) = l2.split_at_mut(n);
