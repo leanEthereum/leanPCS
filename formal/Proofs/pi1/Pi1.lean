@@ -68,24 +68,26 @@ one run pairs the recorder's nodes with their values on the stream (`PM`), and e
 simulated by the verifier on `E` (`sim_*`, by the tactics of `Pi1.Graph.Tactic`), `reduce` included (`sim_reduce`);
 the claims' bytes are compared in `Pi1.Graph.Bytes` and `claims_eq`.
 
-**Knowledge soundness, in progress** (`Pi1.Sound`). The proof targets `Security.Pi1.KnowledgeSoundness`
-for the extractor `Pi1.Sound.extractor` (it reads `C1`’s commitment off the stream), on 32-byte public inputs. The experiment is a game with openings (`experiment_eq`, capped to 32-byte inputs:
-`Pr_capped`); its PCS layer is bounded (`Pr_openingsBroken_le`, `Pr_setupNotExtracted_le`); and
-`knowledgeSoundness_of` gives `KnowledgeSoundness` from the verifier's calls (`VerifierCost`), the rounds' bound
-(`RoundsBound`: π1-rec4's round-by-round soundness through the code link and the Fiat–Shamir chain) and the
-arithmetic. The rounds' parts ported so far: the round-by-round framework, the heap's bus, sumchecks, narrow and
-paired rounds, π1-rec3's batch (`Pi1.Rounds`, `Pi1.Heap`), Flock's generic soundness and the Keccak-f block's setup
-(`Pi1.Flock`), the verifier's structured terminal on `E` equal to `KeccakFlock`'s and to its bilinear form
-(`Pi1.Flock.structuredTerminal_eq`, `structuredTerminal_eq_bilinear`), and the freshness of a Keccak-256 sponge's whole rate for the wide draws (`Pi1.Sound.Rate`).
+**Knowledge soundness, down to the identity model** (`Pi1.Sound`). The proof targets
+`Security.Pi1.KnowledgeSoundness` for the extractor `Pi1.Sound.extractor` (`C1`'s words, extracted under the
+commitment the stream names, decoded by `Pi1.Sound.decode`: the memory read off `C1`'s columns, the halting step
+count). **`Pi1.Sound.Inst.knowledgeSoundness_of_pieces`** proves it from π1-rec4's PIOP's pieces (`Inst.Pieces`:
+the identity model's bridges at each deployment in scope) and the numeric check of the chain's sum over rounds
+(`chainSum ≤ 3 · 2^950`). Proved on the way, with no hypothesis:
 
-The Fiat–Shamir chain theorem for `n` rounds (`Pi1.Sound.Chain.Pr_lostWon_le`): in a game of at most `Q` calls, a
-chain of the transcript lost at its start and won at its end, for the words `pcsExtractor` reads under its
-commitments, has probability at most `chainBound`, from the round-by-round PIOP's counts and leanPCS's level-0 lists.
+* the experiment as a game with openings and its PCS layer (`Pi1.Sound.Game`, `Pcs`, `End`: `knowledgeSoundness_of`);
+* the code link (`Pi1.Sound.Code.reduce_obsEq`: the reduction is the chain program `prog`, observationally;
+  `outFacts`, `valuesCount_eq`) and the verifier's calls (`Pi1.Sound.Inst.verifierCost`: `2^8 + 2`);
+* the Fiat–Shamir chain theorem for `n` rounds (`Pi1.Sound.Chain.Pr_lostWon_le`), π1's instance of it: an
+  accepted run traced in the recorded game (`Pi1.Sound.Link`: `always_verify`, `chainIn_of_trace`, `always_reach`)
+  and the rounds' bound from an instance (`Link.Parts`, `roundsBound_of`);
+* the instance from the PIOP and the code link (`Pi1.Sound.Inst.partsOf`, `link_of`), the first link
+  (`Pi1.Sound.kvHolds_decode`, via `KeccakVmProofs.soundness`), the setup's words read back as the bytecode tuples and
+  the addresses (`Pi1.Stack`), the reference shapes evaluated (`Pi1.Sound.Link.Shapes`), the arithmetic
+  (`Pi1.Sound.Inst.arith_le`);
+* π1-rec4's PIOP from its identity model, its errors, counts and last link (`Pi1.Ids`, `Pi1.Piop`: `piop`,
+  `piop_count`, `lostWon`).
 
-The code link's toolkit (`Pi1.Sound.Code`): runs of `ChannelM`, observational equality up to the zeros' order,
-chain programs on Spec's channel (`runW`), π1-rec4's rounds (`rounds`, `layout`), the sumcheck read as rounds
-(`sumcheckDrawn_eq`).
-
-Not yet here: the code link itself (`reduce` as `runW`), π1's instance of the chain (its `ChainSpec`), the identity
-model, the narrow rounds' count, completeness.
+Left: the identity model's bridges (`Pi1.Ids.Bridges4`, the bus model `Pi1.Piop.BusModelG`, the identities as
+polynomials, `FinalBridges`; their catalog is in `Pi1.Ids.Build`), then the sum over rounds evaluated; completeness.
 -/
