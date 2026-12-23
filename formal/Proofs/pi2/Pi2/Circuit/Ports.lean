@@ -116,7 +116,7 @@ theorem E_zero_mk : (⟨0, 0, 0⟩ : E) = 0 := rfl
 zero and every live node holding its value. -/
 theorem zeroPorts_sound (hok : F.ok c = true) (hw : Satisfied c w) {graph : Spec.Pi1.Graph}
     (hz : zeroPortsOk c F tr graph = true) (hzp : ZeroPorts c w) {iv P S : Spec.Bytes} {X : Array Spec.Pi1.Value}
-    (hX : ∀ x < tr.nodes.size, (∀ a ∈ operandsOf (tr.nodes.getD x default), a < x) → X[x]! = Id.run
+    (hX : ∀ x < tr.nodes.size, operandsOf (tr.nodes.getD x default) = [] → X[x]! = Id.run
       ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P S X))
     (hn : ∀ x < tr.nodes.size, tr.live.getD x false = true → NodeOk (F.val c w) tr X x) :
     ∀ id ∈ graph.zero, (X[tr.map.getD id 0]!).toE = 0 := by
@@ -132,7 +132,7 @@ theorem zeroPorts_sound (hok : F.ok c = true) (hw : Satisfied c w) {graph : Spec
   | const a b c' =>
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨ha, hb⟩, hc⟩, hxs⟩ := h
-    rw [hX x hxs (by rw [hN]; simp [operandsOf]), hN, ha, hb, hc]
+    rw [hX x hxs (by rw [hN]; rfl), hN, ha, hb, hc]
     rfl
   | _ =>
     simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, List.any_eq_true, List.mem_range,
