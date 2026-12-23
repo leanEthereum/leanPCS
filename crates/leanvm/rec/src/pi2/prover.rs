@@ -39,7 +39,7 @@ use quotient::ntt::{self, ESplat, Ex8, Kx8, Kx8U, MixedSum};
 
 use super::circuit::{Circuit, Formula, Lin, Read};
 use super::verifier::{
-    EMPTY_SLOTS, Fold, Pi2Stack, QUOTIENT_SLOTS, Reduced, Spec, at_t, claim, h_slot, pushes_bilinear, q_slot,
+    EMPTY_SLOTS, Fold, Pi2Stack, QUOTIENT_SLOTS, Reduced, Spec, Top, at_t, claim, h_slot, pushes_bilinear, q_slot,
     stack_vars, theta_coefficients,
 };
 
@@ -48,6 +48,33 @@ use super::verifier::{
 /// stack's (`pcs_claim::lean_pcs::commit_leading`), and each leaf of its tree hashes its 20 zero lanes (160 bytes, a
 /// whole SHAKE256 block) from one precomputed state (`lean_pcs_prover`'s trees).
 const QUOTIENT_WORDS: usize = 11;
+
+/// With [`Top::K`], the leading slots the commitment takes: `q`'s top digit is `A` alone, in limb 0's slot (2), so
+/// limb 1's (6, zeroed) and limb 2's (10, cut) hold nothing: `7 N` words in the leading `10 N`.
+const QUOTIENT_WORDS_KTOP: usize = 10;
+
+/// With [`Top::K`]: `q`'s top digit `q_1 = (α + x) A + c_1` (`A` over `K`, `c_1` in `K`; `verifier::Top`) made `A`
+/// and `c_1`. In the limbs of `α = α_0 + α_1 Y + α_2 Y²`, `q_1`'s limb 1 is `α_1 A` and its limb 2 `α_2 A` (in any
+/// basis of the polynomials: the novel one here), and its limb 0 is `α_0 A + x A + c_1`, whose constant coefficient is
+/// `α_0 A_0 + c_1` (`x A` has none). `top0` (limb 0's top digit) becomes `A`; `top1`, `top2` are left as they are.
+/// Returns `c_1`.
+fn top_digit_in_k(alpha: F192, top0: &mut [F64], top1: &[F64], top2: &[F64]) -> F64 {
+    const RUN: usize = 1 << 15;
+    let (a0, a1, a2) = (F64(alpha.c0), F64(alpha.c1), F64(alpha.c2));
+    assert!(a1 != F64::ZERO, "α's limb 1 is zero: no proof at this α");
+    debug_assert!(
+        top1.iter().zip(top2).all(|(&x, &y)| x * a2 == y * a1),
+        "q's top digit is not (α + x) A + c_1 with A over K"
+    );
+    let inv = a1.inv();
+    let first = top0[0];
+    parallel::chunks_mut(top0, RUN, |i, c| {
+        for (o, &x) in c.iter_mut().zip(&top1[i * RUN..]) {
+            *o = x * inv;
+        }
+    });
+    first + a0 * top0[0]
+}
 
 /// Words copied by the workers in runs of this many (`parallel::map_collect` writes each run whole).
 const COPY_RUN: usize = 64;
@@ -1293,6 +1320,11 @@ mod cheat {
         /// ones (so their sums carry the error), and `ĝ(r_1) / eq(0, r_1)` the value that makes the last round check:
         /// the generic way to prove a false `Θ`.
         ShiftTheta(F192),
+        /// [`Top::K`](super::Top::K): an honest `Q`, the top digit's constant `c_1` sent off by this.
+        ShiftTopConstant(F64),
+        /// [`Top::K`](super::Top::K): an honest `Q` with this constant in limb 1 of the slot that holds `A` (an `A`
+        /// outside `K`).
+        FillTopLimb(F64),
     }
 }
 
@@ -1419,6 +1451,11 @@ fn prove_inner(
         }
     };
     let run = n.min(1 << 12);
+    // With `Top::K`: the top digit's constant `c_1`, and whether the stack's last slot held (10, the top digit's limb
+    // 2) is cut from the commitment's words (the stack on the heap, not kept between proofs, no cheat's whole stack).
+    let mut top_constant = F64::ZERO;
+    let cut_top =
+        spec.top == Top::K && files.is_none() && held == QUOTIENT_WORDS && setup.memory == Memory::Low;
     let public_side_value = public_side(spec, &public, alpha, &gammas);
     if check {
         let broken = broken_holes(circuit, &w, &public, &gammas);
@@ -1521,6 +1558,27 @@ fn prove_inner(
                 files.is_some(),
             );
         }
+        // With `Top::K`, `q`'s top digit made `A` (limb 0's slot) and `c_1`; limb 1's slot zeroed, limb 2's cut below
+        // (zeroed where the whole stack is kept).
+        if spec.top == Top::K {
+            assert!(
+                !matches!(cheat, Cheat::OverflowInQ),
+                "this cheat is the three-limb top digit's"
+            );
+            top_constant = top_digit_in_k(alpha, &mut q0[n..], &q1[n..], &q2[n..]);
+            // In a file mapping the words are written (`pcs_claim::zero_words` returns anonymous pages).
+            let zero = |words: &mut [F64]| {
+                if files.is_some() {
+                    parallel::chunks_mut(words, 1 << 12, |_, c| c.fill(F64::ZERO));
+                } else {
+                    pcs_claim::zero_words(words);
+                }
+            };
+            zero(&mut q1[n..]);
+            if !cut_top {
+                zero(&mut q2[n..]);
+            }
+        }
         // `H = x h'` (`quotient::poly::mul_x`: `x h` without its coefficient `N`, which is `x (h + Σ_V h · L_0)`, `h'`
         // for a witness), then `G`'s slots, which held `h`, zeroed.
         for (h, hh) in [(&mut *h0, &mut *hh0), (&mut *h1, &mut *hh1), (&mut *h2, &mut *hh2)] {
@@ -1532,7 +1590,8 @@ fn prove_inner(
             }
         }
         match cheat {
-            Cheat::None | Cheat::ShiftSigma(_) | Cheat::ShiftTheta(_) => {}
+            Cheat::None | Cheat::ShiftSigma(_) | Cheat::ShiftTheta(_) | Cheat::ShiftTopConstant(_) => {}
+            Cheat::FillTopLimb(x) => q1[n] = x,
             Cheat::AbsorbInG => (h0[0], h1[0], h2[0]) = (F64(delta.c0), F64(delta.c1), F64(delta.c2)),
             Cheat::AbsorbInK(slot) => k_words[(slot - 12) * n] = F64(delta.c0),
             Cheat::OverflowInQ => {
@@ -1557,6 +1616,9 @@ fn prove_inner(
 
     // With `Memory::Fast`, kept with its codeword (its nonzero lanes twice) until its opening, which reads the rows its
     // first queries open from it rather than encode them again.
+    if cut_top {
+        stack.truncate(QUOTIENT_WORDS_KTOP * n);
+    }
     let quotient_committed = match files_q {
         None => Stack::Heap(commit_quotient(stack, qv, setup.memory)),
         Some([q, h]) => {
@@ -1589,6 +1651,12 @@ fn prove_inner(
     };
     writer.send_root(&quotient_committed.root());
     writer.send(E::from(quotient_committed.ood()));
+    if spec.top == Top::K {
+        if let Cheat::ShiftTopConstant(e) = cheat {
+            top_constant += e;
+        }
+        writer.send_integer(top_constant.0, 8);
+    }
     let t = F192::from(writer.sample());
     lap("Q: table, commit", &mut timings);
 

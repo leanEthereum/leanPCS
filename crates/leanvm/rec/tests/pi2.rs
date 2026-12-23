@@ -32,7 +32,7 @@ use leanvm_rec::pi2::prover::{
     verify_openings,
 };
 use leanvm_rec::pi2::synth::{self, Built, Design};
-use leanvm_rec::pi2::verifier::{Fold, Spec};
+use leanvm_rec::pi2::verifier::{Fold, Spec, Top};
 use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::field::E;
 use primitives::field::{F64, F192};
@@ -659,8 +659,13 @@ fn small_pi1() -> Vec<Vec<CallWord>> {
 }
 
 fn contract_checks(design: Design, fold: Fold) {
+    contract_checks_top(design, fold, Top::Digit);
+}
+
+fn contract_checks_top(design: Design, fold: Fold, top: Top) {
     deep(move || {
-        let f = built_with(&design, fold);
+        let mut f = built_with(&design, fold);
+        f.spec = f.spec.with_top(top);
         let pi1 = small_pi1();
         let inst = Instance::new(&f.circuit, &f.spec, f.setup.root(), f.setup.ood(), &PI1_IV, &pi1);
         assert_eq!(inst.iv, f.iv, "the instance's IV is the prover's");
@@ -772,4 +777,140 @@ fn contract_d16v() {
 #[test]
 fn contract_d16v_sumcheck() {
     contract_checks(synth::small_d16v(11), Fold::Sumcheck);
+}
+
+/// `Top::K` (`verifier::Top`: `q`'s top digit as `(α + x) A + c_1`, `A` over `K` in one slot, `c_1` in the stream) on the
+/// small circuit: a fixture of [`built_with`]'s with it.
+fn built_ktop(design: &Design, fold: Fold) -> Fixture {
+    let mut f = built_with(design, fold);
+    f.spec = f.spec.with_top(Top::K);
+    f
+}
+
+/// `Top::K` with the fold values: the honest proof's claims hold and the openings prove them (so the top digit of the
+/// real quotient is `(α + x) A + c_1`: `Q`'s claim reads it so); a flipped stream byte, a broken push, a public element
+/// or the public input changed: a false claim. Its stream is the three-limb top digit's plus `c_1`'s 8 bytes.
+#[test]
+fn ktop_small_d16v() {
+    let f = built_ktop(&synth::small_d16v(11), Fold::Values);
+    honest_and_mutated(&f, 24);
+    let stream = |spec: &Spec| {
+        prove(
+            &f.circuit,
+            spec,
+            &f.setup,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            &f.values,
+            &f.witness,
+        )
+        .stream
+        .len()
+    };
+    assert_eq!(stream(&f.spec), stream(&f.spec.clone().with_top(Top::Digit)) + 8);
+}
+
+/// `Top::K` with the sumcheck fold.
+#[test]
+fn ktop_small_d16v_sumcheck() {
+    honest_and_mutated(&built_ktop(&synth::small_d16v(11), Fold::Sumcheck), 24);
+}
+
+/// `Top::K` against a prover that sends another `c_1`, or commits an `A` outside `K` (a word in limb 1 of its slot), in
+/// an otherwise honest proof: the verifier accepts the stream and `Q`'s claim is false. A stream whose `c_1` has a bit
+/// flipped: claims the honest openings do not prove.
+#[test]
+fn ktop_rejects_another_top_digit() {
+    for fold in [Fold::Values, Fold::Sumcheck] {
+        let f = built_ktop(&synth::small_d16v(11), fold);
+        let claim = contract::claim_of(&f.public_input);
+        let prove_as = |cheat: Cheat| {
+            prove_cheating(
+                &f.circuit, &f.spec, &f.setup, &f.iv, &claim, &f.values, &f.witness, true, cheat,
+            )
+        };
+        let honest = prove_as(Cheat::None);
+        assert_eq!(claims_hold(&honest, &f.setup), vec![true; f.spec.claims()]);
+        for cheat in [
+            Cheat::ShiftTopConstant(F64(1)),
+            Cheat::ShiftTopConstant(F64(0x8000_0000_0000_0000)),
+            Cheat::FillTopLimb(F64(1)),
+        ] {
+            let proved = prove_as(cheat);
+            assert_eq!(claims_hold(&proved, &f.setup), only_q_false(&f.spec), "{cheat:?}");
+        }
+        // `c_1` is the 8 bytes before the values after `t`.
+        let stream = honest.stream.clone();
+        let c1_at = stream.len() - 24 * f.spec.values() - 8;
+        let (_, roots, openings) = open(honest, &f.setup);
+        for bit in [0, 63] {
+            let mut bad = stream.clone();
+            bad[c1_at + 7 - bit / 8] ^= 1 << (bit % 8);
+            let (other, _) = leanvm_rec::pi2::verifier::verify(
+                &f.spec,
+                &f.iv,
+                &claim,
+                &bad,
+                leanvm_statement::transcript::Checks::Enforce,
+            )
+            .expect("the verifier reduces any stream");
+            assert!(
+                verify_openings(f.circuit.log_n, &other, &roots, &f.setup.root(), f.setup.ood(), &openings).is_err(),
+                "c_1's bit {bit} flipped"
+            );
+        }
+    }
+}
+
+/// `Top::K`: the low-memory provers' proof (the stack's last slot cut; with its tables in files) is the fast one's.
+#[test]
+fn ktop_low_memory_proves_the_same() {
+    let f = built_ktop(&synth::small_d16v(11), Fold::Values);
+    let low = Setup::with_memory(&f.circuit, prover::Memory::Low);
+    let mut files = Setup::with_memory(&f.circuit, prover::Memory::Low);
+    files
+        .map_files(&std::env::temp_dir())
+        .expect("files in the temporary directory");
+    let run = |setup: &Setup| {
+        let proved = prover::prove_owned(
+            &f.circuit,
+            &f.spec,
+            setup,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            &f.values,
+            f.witness.clone(),
+        );
+        assert_eq!(
+            claims_hold(&proved, setup),
+            vec![true; f.spec.claims()],
+            "{:?}, files {}",
+            setup.memory,
+            setup.has_files()
+        );
+        let stream = proved.stream.clone();
+        let (reduced, roots, openings) = open(proved, setup);
+        assert_eq!(
+            verify_openings(f.circuit.log_n, &reduced, &roots, &setup.root(), setup.ood(), &openings),
+            Ok(())
+        );
+        (stream, roots, format!("{:?}", openings.proofs))
+    };
+    let fast = run(&f.setup);
+    for _ in 0..2 {
+        assert!(run(&low) == fast, "Memory::Low's proof is Memory::Fast's");
+        assert!(run(&files) == fast, "with its tables in files");
+        assert!(run(&f.setup) == fast, "Memory::Fast's proof on its kept stack");
+    }
+}
+
+/// `Top::K`'s contract = its Rust verifier (word for word), its statement the honest claims', both folds.
+#[test]
+fn ktop_contract_d16v() {
+    contract_checks_top(synth::small_d16v(11), Fold::Values, Top::K);
+}
+
+#[test]
+fn ktop_contract_d16v_sumcheck() {
+    contract_checks_top(synth::small_d16v(11), Fold::Sumcheck, Top::K);
 }

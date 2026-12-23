@@ -190,7 +190,7 @@ impl Pipeline {
         );
         let planned = started.elapsed().as_secs_f64();
         let circuit = adapt::adapt(&compiled.finished.circuit);
-        let spec = Spec::of(&circuit);
+        let spec = Spec::of(&circuit).with_top(crate::pi2::verifier::top_from_env());
         let memory = if options.fast {
             prover::Memory::Fast
         } else {

@@ -212,6 +212,12 @@ fn trace_to_recursion() {
                 warm_anon = warm_anon.max(pass_anon);
             }
             let l = out.laps;
+            // With `PI2_PROFILE`, π2's proof by step (`pi2::prover::Proved::timings`).
+            if std::env::var_os("PI2_PROFILE").is_some() {
+                for (step, secs) in &out.pi2_timings {
+                    eprintln!("    π2: {secs:7.3} s  {step}");
+                }
+            }
             let laps: Vec<(&str, f64)> = vec![
                 ("π1-rec4: proof, to its stream", l.streamed),
                 (

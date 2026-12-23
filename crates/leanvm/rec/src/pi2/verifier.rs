@@ -81,6 +81,36 @@ pub enum Fold {
     Sumcheck,
 }
 
+/// The transcript's names with [`Top::K`] (the values' fold, the sumcheck fold).
+pub const NAME_KTOP: &[u8] = b"leanvm-rec-pi2v10-ktop";
+pub const NAME_SUMCHECK_KTOP: &[u8] = b"leanvm-rec-pi2v10-sumcheck-ktop";
+
+/// How `Q` holds `q`'s top digit `q_1` (`q = q_0 + Z_V q_1`; an option, `PI2_QTOP`, [`top_from_env`]; the deployed
+/// proofs are [`Top::Digit`]'s).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Top {
+    /// `q_1`'s three limbs in the slot `(0, 1)`: `Q` holds `9 N` words (π2v10).
+    Digit,
+    /// `q_1 = (α + x) A + c_1`, `A` a polynomial over `K` of degree below `N` and `c_1` in `K`: the slot `(0, 1)` holds
+    /// `A` alone (its limb 0: `Q` holds `7 N` words) and the stream carries `c_1` (8 bytes) after `Q`'s commitment,
+    /// before `t`. Every term of the identity's numerator but the `K` pushes' has degree below `2 N`, and the `K` pushes
+    /// `P` (a polynomial over `K`, `P = p_0 + Z_V p_1 + Z_V² p_2`) give `(α + x) P` the top digit `(α + x) p_2 + c_1`,
+    /// `c_1` the leading coefficient of `p_1`. The claim on `Q` weighs the slot by `b' = a w_m (α + t)` rather than
+    /// `b = a w_m` and moves `w_m² c_1` to the identity's other side. Soundness is [`Top::Digit`]'s: whatever the slot
+    /// and `c_1` hold, `q_0 + Z_V ((α + x) A + c_1)` is a polynomial fixed before `t`.
+    K,
+}
+
+/// The top digit `PI2_QTOP` names for the tests and the pipeline: `digit` ([`Top::Digit`], when unset) or `k`
+/// ([`Top::K`]).
+pub fn top_from_env() -> Top {
+    match std::env::var("PI2_QTOP").as_deref() {
+        Err(_) | Ok("digit") => Top::Digit,
+        Ok("k") => Top::K,
+        Ok(other) => panic!("PI2_QTOP={other}: digit or k"),
+    }
+}
+
 /// The proof frame's key: the PIOP contract's 20-byte address, then its `piop_key`, 12 zero bytes (none: the
 /// contract's constants are its code; the EIP draft's `k = 32`). The one constant to change for another key length.
 pub const KEY_BYTES: usize = 32;
@@ -207,6 +237,8 @@ pub struct Spec {
     pub sums: Option<SumPlan>,
     /// How the verifier learns the row's cells at `t` ([`Fold`]; [`Spec::with_fold`]).
     pub fold: Fold,
+    /// How `Q` holds `q`'s top digit ([`Top`]; [`Spec::with_top`]).
+    pub top: Top,
     /// With [`Fold::Sumcheck`]: each group's pairs as runs of one block whose roles are a coset of a subspace, their
     /// indicators summed by that subspace's polynomial ([`IndicatorRun`]); else every pair its own run.
     pub runs: Vec<Vec<IndicatorRun>>,
@@ -542,6 +574,7 @@ impl Spec {
             max_gamma: circuit.max_gamma(),
             sums,
             fold: Fold::Values,
+            top: Top::Digit,
             runs: Vec::new(),
         }
         .with_fold(circuit, if relative { Fold::Sumcheck } else { Fold::Values })
@@ -562,11 +595,19 @@ impl Spec {
         self
     }
 
-    /// The transcript's name: π2v10's, or [`NAME_SUMCHECK`].
+    /// The verifier with `top` ([`Top`]).
+    pub fn with_top(mut self, top: Top) -> Self {
+        self.top = top;
+        self
+    }
+
+    /// The transcript's name: π2v10's, or [`NAME_SUMCHECK`]; with [`Top::K`], theirs.
     pub fn name(&self) -> &'static [u8] {
-        match self.fold {
-            Fold::Values => NAME,
-            Fold::Sumcheck => NAME_SUMCHECK,
+        match (self.fold, self.top) {
+            (Fold::Values, Top::Digit) => NAME,
+            (Fold::Sumcheck, Top::Digit) => NAME_SUMCHECK,
+            (Fold::Values, Top::K) => NAME_KTOP,
+            (Fold::Sumcheck, Top::K) => NAME_SUMCHECK_KTOP,
         }
     }
 
@@ -757,6 +798,11 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let [alpha, gamma] = [(); 2].map(|_| channel.sample());
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
+    // With `Top::K`, the top digit's constant `c_1` (in `K`: 8 bytes), before `t`.
+    let top = match spec.top {
+        Top::Digit => None,
+        Top::K => Some(channel.next_integer(8)?),
+    };
     let t = channel.sample();
     if spec.fold == Fold::Sumcheck {
         let head = Head {
@@ -766,6 +812,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
             alpha,
             gamma,
             t,
+            top,
         };
         return reduce_sumcheck(spec, head, channel);
     }
@@ -859,7 +906,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     // / c_h`, `b = a w_m` (`z_0 = t w_m / Y_1`, `z_1 = t w_m² / Y_2`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so `1 +
     // z_0 = c_h / Y_1`, `1 + z_1 = c_h / Y_2`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its value `scale t² c_h R
     // / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
-    let quotient = quotient_claim(channel, &w, alpha, t, sigma_t, den, c_den, |z, a_t, a_s, c_h| {
+    let quotient = quotient_claim(channel, &w, alpha, t, sigma_t, den, c_den, top, |z, a_t, a_s, c_h| {
         z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t)
     })?;
     let [wv, _, sv] = stack_vars(m);
@@ -950,6 +997,7 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
     sigma_t: S,
     den: S,
     c_den: S,
+    top: Option<S>,
     num1: impl FnOnce(S, S, S, S) -> S,
 ) -> Result<(Vec<S>, S), VerifierError> {
     let m = w.len() - 1;
@@ -960,8 +1008,19 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
     let c_h = a_t * a_s;
     let tz = t * z;
     let y1 = c_h + tz;
-    let y2 = c_h + tz * z;
+    // `Top::K` (`top` its constant `c_1`): the slot `(0, 1)` holds `A`, weighed by `b' = a w_m (α + t) = t w_m² / (α +
+    // σ(t))`, so `z_1 = t w_m² / Y_2`, `Y_2 = (α + σ(t)) + t w_m²`, `1 + z_1 = (α + σ(t)) / Y_2`; and `H + a q_0 + b' A =
+    // t h' + a q + a w_m c_1 = (t / c_h)(R + w_m² c_1)`: `num_1` gains `w_m² c_1 t B C_d`, and the claim's value is
+    // `scale t (α + σ(t)) num_1 / (w_m Y_1 Y_2 B C_d)`.
+    let y2 = match top {
+        None => c_h + tz * z,
+        Some(_) => a_s + tz * z,
+    };
     let num1 = num1(z, a_t, a_s, c_h);
+    let num1 = match top {
+        None => num1,
+        Some(c1) => num1 + tz * z * c1 * den * c_den,
+    };
     let p1 = z * y1;
     let p2 = p1 * y2;
     let p3 = p2 * den;
@@ -989,7 +1048,10 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
     let (y0, y1c, scale) = (ext::<S>(ey0), ext::<S>(ey1), ext::<S>(escale));
     let z0 = tz * inv_y1;
     let z1 = tz * z * inv_y2;
-    let quotient_value = scale * t * c_h * num1 * inv_p4;
+    let quotient_value = match top {
+        None => scale * t * c_h * num1 * inv_p4,
+        Some(_) => scale * t * a_s * num1 * inv_p4,
+    };
     // `1/(1 + w_l) = 1/w_l + 1/w_{l+1}`.
     let u: Vec<S> = (0..m).map(|l| one + w_invs[l] + w_invs[l + 1]).collect();
     let [_, qv, _] = stack_vars(m);
@@ -1004,6 +1066,8 @@ struct Head<S> {
     alpha: S,
     gamma: S,
     t: S,
+    /// With [`Top::K`], the top digit's constant.
+    top: Option<S>,
 }
 
 /// The quantities at `t` that read no cell: `t`'s digits, `Ẑ_s(t)`, each group's indicators as one fraction (by runs,
@@ -1179,6 +1243,7 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
         alpha,
         gamma,
         t,
+        top,
     } = head;
     // The sumcheck over `x = k_1 + 2^r k_2`, its top bit first: round `i` binds bit `2r - 1 - i`. The first round's three
     // coefficients sum to `Θ` (`p(0) + p(1) = c_1 + c_2`); the others' `c_1` is the previous round's value plus `c_2`.
@@ -1234,7 +1299,7 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
     };
 
     // The identity at `t`, as [`reduce`]'s with `Θ` for the cells' share.
-    let quotient = quotient_claim(channel, w, alpha, t, sigma_t, den, at.c_den, |z, _, _, c_h| {
+    let quotient = quotient_claim(channel, w, alpha, t, sigma_t, den, at.c_den, top, |z, _, _, c_h| {
         z * c_h * at.c_num * den + theta
     })?;
     let [wv, _, sv] = stack_vars(m);
