@@ -203,6 +203,9 @@ pub struct Spec {
     /// The circuit's public terms (ports), all of them.
     pub ports: usize,
     pub max_gamma: usize,
+    /// Some formula is cubic (`Circuit::cubic`: the packed Keccak-f, `notes/x6h-arith.md`): `Q`'s slots are `H`, `A`,
+    /// `C`, `B` with `q = A + Z² B + (Z D / x) C` ([`quotient_claim`]).
+    pub cubic: bool,
     /// In rows of 32 or more: the groups' formulas as sums of shared atoms ([`SumPlan`]), else `None`.
     pub sums: Option<SumPlan>,
     /// How the verifier learns the row's cells at `t` ([`Fold`]; [`Spec::with_fold`]).
@@ -328,6 +331,9 @@ fn shifted(f: &Formula, role: usize) -> Formula {
     Formula {
         lin: lin(&f.lin),
         products: f.products.iter().map(|(c, a, b)| (*c, lin(a), lin(b))).collect(),
+        cubics: (f.cubics.iter())
+            .map(|(k, a, b, c)| (*k, lin(a), lin(b), lin(c)))
+            .collect(),
     }
 }
 
@@ -499,6 +505,7 @@ impl Spec {
         // EIP-170. In rows of 8 the groups are by role and formula as before, so D8t's verifier and contract are
         // unchanged.
         let relative = r >= 5;
+        assert!(!(relative && circuit.cubic()), "cubic formulas with the fold values only (rows below 32)");
         for (index, p) in circuit.pairs.iter().enumerate() {
             let (role, formula) = if relative {
                 (0, shifted(&circuit.formulas[p.formula], p.role))
@@ -540,6 +547,7 @@ impl Spec {
             kappa: kappa_terms(circuit),
             ports: circuit.public.len(),
             max_gamma: circuit.max_gamma(),
+            cubic: circuit.cubic(),
             sums,
             fold: Fold::Values,
             runs: Vec::new(),
@@ -666,9 +674,13 @@ fn lin<S: Scalar>(l: &Lin, cell: &dyn Fn(usize) -> S, gammas: &[S]) -> S {
 
 /// A formula on `S`, its cells given.
 pub fn formula<S: Scalar>(f: &Formula, cell: &dyn Fn(usize) -> S, gammas: &[S]) -> S {
-    f.products.iter().fold(lin(&f.lin, cell, gammas), |acc, (c, a, b)| {
+    let quadratic = f.products.iter().fold(lin(&f.lin, cell, gammas), |acc, (c, a, b)| {
         let p = lin(a, cell, gammas) * lin(b, cell, gammas);
         acc + if c.is_one() { p } else { coeff(c, gammas) * p }
+    });
+    f.cubics.iter().fold(quadratic, |acc, (k, a, b, c)| {
+        let p = lin(a, cell, gammas) * lin(b, cell, gammas) * lin(c, cell, gammas);
+        acc + if k.is_one() { p } else { coeff(k, gammas) * p }
     })
 }
 
@@ -859,7 +871,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     // / c_h`, `b = a w_m` (`z_0 = t w_m / Y_1`, `z_1 = t w_m² / Y_2`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so `1 +
     // z_0 = c_h / Y_1`, `1 + z_1 = c_h / Y_2`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its value `scale t² c_h R
     // / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
-    let quotient = quotient_claim(channel, &w, alpha, t, sigma_t, den, c_den, |z, a_t, a_s, c_h| {
+    let quotient = quotient_claim(channel, spec.cubic, &w, alpha, t, sigma_t, den, c_den, |z, a_t, a_s, c_h| {
         z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t)
     })?;
     let [wv, _, sv] = stack_vars(m);
@@ -944,6 +956,7 @@ fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (
 #[allow(clippy::too_many_arguments)]
 fn quotient_claim<S: Limbs, C: Channel<S>>(
     channel: &mut C,
+    cubic: bool,
     w: &[S],
     alpha: S,
     t: S,
@@ -960,7 +973,10 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
     let c_h = a_t * a_s;
     let tz = t * z;
     let y1 = c_h + tz;
-    let y2 = c_h + tz * z;
+    // With cubic formulas (`Spec::cubic`): the slots are `H`, `A`, `C`, `B` with `D H + x Z A + Z² D C + x Z³ B = x R`,
+    // so `C` weighs `b = w_m²` against `H` (not `a w_m`) and `B` the product `a b`: `z_1 = w_m² / Y_2`, `Y_2 = 1 +
+    // w_m²`, `1 + z_1 = 1 / Y_2`, and the value loses its factor `c_h`.
+    let y2 = if cubic { one + z * z } else { c_h + tz * z };
     let num1 = num1(z, a_t, a_s, c_h);
     let p1 = z * y1;
     let p2 = p1 * y2;
@@ -988,8 +1004,12 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
     let ([ey0, ey1], escale) = extension();
     let (y0, y1c, scale) = (ext::<S>(ey0), ext::<S>(ey1), ext::<S>(escale));
     let z0 = tz * inv_y1;
-    let z1 = tz * z * inv_y2;
-    let quotient_value = scale * t * c_h * num1 * inv_p4;
+    let z1 = if cubic { z * z * inv_y2 } else { tz * z * inv_y2 };
+    let quotient_value = if cubic {
+        scale * t * num1 * inv_p4
+    } else {
+        scale * t * c_h * num1 * inv_p4
+    };
     // `1/(1 + w_l) = 1/w_l + 1/w_{l+1}`.
     let u: Vec<S> = (0..m).map(|l| one + w_invs[l] + w_invs[l + 1]).collect();
     let [_, qv, _] = stack_vars(m);
@@ -1234,7 +1254,7 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
     };
 
     // The identity at `t`, as [`reduce`]'s with `Θ` for the cells' share.
-    let quotient = quotient_claim(channel, w, alpha, t, sigma_t, den, at.c_den, |z, _, _, c_h| {
+    let quotient = quotient_claim(channel, false, w, alpha, t, sigma_t, den, at.c_den, |z, _, _, c_h| {
         z * c_h * at.c_num * den + theta
     })?;
     let [wv, _, sv] = stack_vars(m);

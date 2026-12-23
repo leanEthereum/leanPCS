@@ -470,6 +470,8 @@ enum Compiled {
     K {
         lin: KLin,
         products: Vec<(F64, KLin, KLin)>,
+        /// Products of three (the packed Keccak-f's χ, `Circuit::cubic`).
+        cubics: Vec<(F64, KLin, KLin, KLin)>,
     },
     ELinear {
         terms: Vec<(ESplat, usize)>,
@@ -491,8 +493,20 @@ impl Compiled {
                     .iter()
                     .map(|(c, a, b)| (F64(c.value[0]), KLin::new(a, role), KLin::new(b, role)))
                     .collect(),
+                cubics: f
+                    .cubics
+                    .iter()
+                    .map(|(k, a, b, c)| {
+                        (
+                            F64(k.value[0]),
+                            KLin::new(a, role),
+                            KLin::new(b, role),
+                            KLin::new(c, role),
+                        )
+                    })
+                    .collect(),
             }
-        } else if f.products.is_empty() {
+        } else if f.products.is_empty() && f.cubics.is_empty() {
             Compiled::ELinear {
                 terms: f
                     .lin
@@ -670,8 +684,23 @@ fn ex8(x: [F192; 8]) -> Ex8 {
 
 /// A formula of `K`'s value at eight points' cells.
 #[inline(always)]
-fn k_value(lin: &KLin, products: &[(F64, KLin, KLin)], cells: &[Kx8]) -> Kx8 {
-    if products.is_empty() {
+fn k_value(
+    lin: &KLin,
+    products: &[(F64, KLin, KLin)],
+    cubics: &[(F64, KLin, KLin, KLin)],
+    cells: &[Kx8],
+) -> Kx8 {
+    if !cubics.is_empty() {
+        let p = products.iter().fold(Kx8U::zero(), |acc, (c, a, b)| {
+            let (x, y) = (a.eval(cells), b.eval(cells));
+            acc + Kx8U::product(if *c == F64::ONE { x } else { Kx8::splat(*c) * x }, y)
+        });
+        let q = cubics.iter().fold(p, |acc, (k, a, b, c)| {
+            let (x, y, z) = (a.eval(cells), b.eval(cells), c.eval(cells));
+            acc + Kx8U::product(Kx8::splat(*k) * x * y, z)
+        });
+        lin.eval(cells) + q.reduce()
+    } else if products.is_empty() {
         lin.eval(cells)
     } else {
         let p = products.iter().fold(Kx8U::zero(), |acc, (c, a, b)| {
@@ -686,7 +715,7 @@ impl Compiled {
     /// Its value at eight points' cells (`cells[c]` the cell `c` of the lanes' rows, before the role's permutation).
     fn eval(&self, cells: &[Kx8], gammas: &[F192]) -> Ex8 {
         match self {
-            Compiled::K { lin, products } => Ex8::from_k(k_value(lin, products, cells)),
+            Compiled::K { lin, products, cubics } => Ex8::from_k(k_value(lin, products, cubics, cells)),
             Compiled::ELinear { terms, constant } => {
                 let mut v = MixedSum::default();
                 terms.iter().for_each(|(c, cell)| v.add(c, cells[*cell]));
@@ -737,8 +766,10 @@ fn quotient_on_extension(
     in_file: bool,
 ) {
     let (m, r, n) = (circuit.log_n, circuit.log_row, circuit.n());
-    let big = 2 * n;
-    let offset = extension_offset(m);
+    // With cubic formulas `q` is below `3N`: its values on `β_{m+2} + V_{m+2}`, four cosets of `V_m`.
+    let cosets = if spec.cubic { 4 } else { 2 };
+    let big = cosets * n;
+    let offset = if spec.cubic { beta()[m + 2] } else { extension_offset(m) };
     let profile = std::env::var_os("PI2_PROFILE").is_some();
     let mut clock = Instant::now();
     let mut lap = |name: &str| {
@@ -777,8 +808,8 @@ fn quotient_on_extension(
 
     // `Z_V` on `D`: `w_m(β_{m+1}) + ω_{i >> m}`, one value per coset of `V_m`, and its inverses.
     let zv_off = chain(offset, m + 1)[m];
-    let zv: [F64; 2] = std::array::from_fn(|c| zv_off + point(c));
-    let zv_inv = zv.map(|z| z.inv());
+    let zv: Vec<F64> = (0..cosets).map(|c| zv_off + point(c)).collect();
+    let zv_inv: Vec<F64> = zv.iter().map(|z| z.inv()).collect();
 
     // The normalised `Ẑ_s` on `D`, linear: at `β_{m+1}`, and on the low and high bits of the index.
     let s_max = spec.max_log_rows();
@@ -848,10 +879,17 @@ fn quotient_on_extension(
     // chunk ([`Quadratic`]); their narrow pairs are evaluated group by group. The port groups (their fingerprints in
     // `E`) group by group.
     let internal: Vec<usize> = (0..groups.len()).filter(|&g| spec.groups[g].pulls).collect();
+    // The groups with a cubic formula (`Circuit::cubic`) are evaluated group by group, their indicators' sums whole.
+    let internal_cubic: Vec<usize> = (internal.iter().copied())
+        .filter(|&g| !spec.groups[g].formula.cubics.is_empty())
+        .collect();
     assert!(
         internal.iter().all(|&g| matches!(groups[g].0, Compiled::K { .. })),
         "the internal pushes are in K"
     );
+    let internal: Vec<usize> = (internal.iter().copied())
+        .filter(|g| !internal_cubic.contains(g))
+        .collect();
     let quadratic = Quadratic::new(spec, &internal, width);
     let has_wide: Vec<bool> = spec.groups.iter().map(|g| g.pairs.iter().any(|&p| wide[p])).collect();
     let internal_narrow: Vec<usize> = internal.iter().copied().filter(|&g| !groups[g].2.is_empty()).collect();
@@ -873,7 +911,7 @@ fn quotient_on_extension(
     // With `Memory::Low`, `σ`'s and `κ`'s values on each coset too, from their coefficients (`σ`'s kept on `D` in a
     // file with `Setup::map_files`): the setup's words are `σ`'s `B` coefficients, whose subset sums are its novel
     // ones; `κ`'s are kept (none in D8t's circuits).
-    let sigma_again = sd.is_empty();
+    let sigma_again = sd.is_empty() || spec.cubic;
     let kappa_again = !setup.kappa_novel.is_empty();
     let sk_clock = Instant::now();
     let kappa_zero = setup.kappa_on_d.is_empty() && !kappa_again;
@@ -903,10 +941,10 @@ fn quotient_on_extension(
     let parts = parts.min(n / run).max(1);
     let lp = parts.trailing_zeros() as usize;
     let per = n / parts;
-    for sub in 0..2 * parts {
+    for sub in 0..cosets * parts {
         let coset = sub / parts;
         let clock = Instant::now();
-        let first = ((2 * parts) + sub) << (m - lp);
+        let first = ((cosets * parts) + sub) << (m - lp);
         debug_assert_eq!(point(first), offset + point(sub * per));
         if sub == 0 || parts > 1 {
             // The last sub-coset's buffers freed first.
@@ -1001,8 +1039,17 @@ fn quotient_on_extension(
                     let (compiled, _, narrow) = &groups[g];
                     let narrow_sum = narrow.iter().fold(zero8, |acc, &p| acc + table[at[p] + j]);
                     selected = selected + narrow_sum;
-                    if let Compiled::K { lin, products } = compiled {
-                        pushed = pushed + Kx8U::product(narrow_sum, k_value(lin, products, &cells));
+                    if let Compiled::K { lin, products, cubics } = compiled {
+                        pushed = pushed + Kx8U::product(narrow_sum, k_value(lin, products, cubics, &cells));
+                    }
+                }
+                for &g in &internal_cubic {
+                    let (compiled, _, narrow) = &groups[g];
+                    let wide_part = if has_wide[g] { group_wide[g * pv + jw] } else { zero8 };
+                    let sum = narrow.iter().fold(wide_part, |acc, &p| acc + table[at[p] + j]);
+                    selected = selected + sum;
+                    if let Compiled::K { lin, products, cubics } = compiled {
+                        pushed = pushed + Kx8U::product(sum, k_value(lin, products, cubics, &cells));
                     }
                 }
                 let ix = i & (per - 1);
@@ -1052,6 +1099,211 @@ fn quotient_on_extension(
         ntt::coefficients_cols(&mut [l0, l1, l2], offset);
     }
     lap("q's coefficients");
+}
+
+/// The inverses of `d` (all nonzero) by one inversion.
+fn batch_inverse<T: Copy + std::ops::Mul<Output = T>>(d: &[T], one: T, inv: impl Fn(T) -> T) -> Vec<T> {
+    let mut prefix = Vec::with_capacity(d.len());
+    let mut acc = one;
+    for &x in d {
+        prefix.push(acc);
+        acc = acc * x;
+    }
+    let mut inverse = inv(acc);
+    let mut out = vec![one; d.len()];
+    for i in (0..d.len()).rev() {
+        out[i] = inverse * prefix[i];
+        inverse = inverse * d[i];
+    }
+    out
+}
+
+/// With cubic formulas (`Circuit::cubic`, `notes/x6h-arith.md`): `q`, of degree below `3N`, as `Q`'s three slots.
+///
+/// `l` holds `q`'s novel coefficients, limb by limb (`4N` each, the last `N` zero): `q = d_0 + Z d_1 + (Z² + Z) d_2 =
+/// r_0 + Z r_1 + Z² r_2` (`Z = W_m`, `r_1 = d_1 + d_2`, `r_2 = d_2`). The slots' weights at `t` are a product
+/// (`verifier::quotient_claim`): `H`, `A`, `C`, `B` with `D H + x Z A + Z² D C + x Z³ B = x R`, so
+///
+/// `q = A + Z² B + (Z D / x) C`, each below `N`.
+///
+/// With `L = Z / x` and a constant `c`: `A = r_0 + c L`, `B = r_2 + B'`, and `x Z B' + D C = x r_1 + c`: on `V`,
+/// `C = (x r_1 + c) / D` (`C = C_0 + c C_1`, interpolated), and `B' = (x r_1 + c + D C) / (x Z)` is a polynomial iff
+/// `M = (x r_1 + c + D C) / Z` vanishes at 0, iff `Σ M / x` over a coset of `V` is zero, which is linear in `c`. On
+/// return `l` holds `A`, `C`, `B` in its first `3N` words. A first version: 23 transforms of `N` words, none shared
+/// with the quotient's.
+fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3]) {
+    let (m, n) = (circuit.log_n, circuit.n());
+    let run = n.min(1 << 12);
+    let e3 = |c: &[Vec<F64>], i: usize| F192::new(c[0][i].0, c[1][i].0, c[2][i].0);
+    let zeros3 = || -> Vec<Vec<F64>> { (0..3).map(|_| ntt::zeros(n)).collect() };
+    for l in [&*l0, &*l1, &*l2] {
+        let clean = parallel::map_reduce(
+            n / run,
+            || true,
+            |chunk| l[3 * n + chunk * run..3 * n + (chunk + 1) * run].iter().all(|&x| x == F64::ZERO),
+            |a, b| a && b,
+        );
+        assert!(clean, "q is below 3N: the cubic identity holds on V");
+    }
+    // r_1 = d_1 + d_2, in d_1's place.
+    for l in [&mut *l0, &mut *l1, &mut *l2] {
+        let (low, high) = l.split_at_mut(2 * n);
+        parallel::chunks_mut(&mut low[n..], run, |chunk, out| {
+            for (i, o) in out.iter_mut().enumerate() {
+                *o += high[chunk * run + i];
+            }
+        });
+    }
+    let sv: &[F64] = &setup.sigma_on_v;
+    assert_eq!(sv.len(), n, "σ on V");
+    let d_at = |x: F64, sigma: F64| (alpha + F192::from(x)) * (alpha + F192::from(sigma));
+    // On V: C_1 = 1 / D, C_0 = x r_1 / D, then their coefficients.
+    let (mut c0, mut c1) = (zeros3(), zeros3());
+    {
+        let mut r1v = zeros3();
+        {
+            let r1: [&[F64]; 3] = [&l0[n..2 * n], &l1[n..2 * n], &l2[n..2 * n]];
+            let mut dsts: Vec<&mut [F64]> = r1v.iter_mut().map(|b| &mut b[..]).collect();
+            ntt::values_from_cols(&r1, &mut dsts, F64::ZERO);
+        }
+        {
+            let [a, b, c] = &mut c1[..] else { unreachable!() };
+            chunks_mut3(&mut a[..], &mut b[..], &mut c[..], run, |chunk, a, b, c| {
+                let start = chunk * run;
+                let d: Vec<F192> = (0..a.len()).map(|j| d_at(point(start + j), sv[start + j])).collect();
+                for (j, x) in batch_inverse(&d, F192::ONE, |x| x.inv()).iter().enumerate() {
+                    (a[j], b[j], c[j]) = (F64(x.c0), F64(x.c1), F64(x.c2));
+                }
+            });
+        }
+        {
+            let [a, b, c] = &mut c0[..] else { unreachable!() };
+            let (c1, r1v) = (&c1, &r1v);
+            chunks_mut3(&mut a[..], &mut b[..], &mut c[..], run, |chunk, a, b, c| {
+                for j in 0..a.len() {
+                    let i = chunk * run + j;
+                    let x = e3(r1v, i).mul_base(point(i)) * e3(c1, i);
+                    (a[j], b[j], c[j]) = (F64(x.c0), F64(x.c1), F64(x.c2));
+                }
+            });
+        }
+        let mut cols: Vec<&mut [F64]> = c0.iter_mut().chain(c1.iter_mut()).map(|b| &mut b[..]).collect();
+        ntt::coefficients_cols(&mut cols, F64::ZERO);
+    }
+    // On the coset `β_m + V`: r_1, C_0, C_1, σ.
+    let o = beta()[m];
+    let z = chain(o, m + 1)[m];
+    let sigma_novel = ntt::subset_sums_of_cols(&[&setup.words()[..n]]);
+    let mut on: Vec<Vec<F64>> = (0..10).map(|_| ntt::zeros(n)).collect();
+    {
+        let mut srcs: Vec<&[F64]> = vec![&l0[n..2 * n], &l1[n..2 * n], &l2[n..2 * n]];
+        srcs.extend(c0.iter().chain(c1.iter()).map(|c| &c[..]));
+        srcs.push(&sigma_novel[0]);
+        let mut dsts: Vec<&mut [F64]> = on.iter_mut().map(|b| &mut b[..]).collect();
+        ntt::values_from_cols(&srcs, &mut dsts, o);
+    }
+    drop(sigma_novel);
+    let (r1o, rest) = on.split_at(3);
+    let (c0o, rest) = rest.split_at(3);
+    let (c1o, so) = rest.split_at(3);
+    let so = &so[0];
+    // t_0 = (x r_1 + D C_0) / x, t_1 = (1 + D C_1) / x on the coset: `B' = (t_0 + c t_1) / Z`, `Σ (t_0 + c t_1) = 0`.
+    let (mut t0, mut t1) = (zeros3(), zeros3());
+    let x_inverses = |start: usize, len: usize| -> (Vec<F64>, Vec<F64>) {
+        let x: Vec<F64> = (0..len).map(|j| o + point(start + j)).collect();
+        let inv = batch_inverse(&x, F64::ONE, |x| x.inv());
+        (x, inv)
+    };
+    {
+        let [a, b, c] = &mut t0[..] else { unreachable!() };
+        chunks_mut3(&mut a[..], &mut b[..], &mut c[..], run, |chunk, a, b, c| {
+            let start = chunk * run;
+            let (x, inv) = x_inverses(start, a.len());
+            for j in 0..a.len() {
+                let i = start + j;
+                let v = (e3(r1o, i).mul_base(x[j]) + d_at(x[j], so[i]) * e3(c0o, i)).mul_base(inv[j]);
+                (a[j], b[j], c[j]) = (F64(v.c0), F64(v.c1), F64(v.c2));
+            }
+        });
+    }
+    {
+        let [a, b, c] = &mut t1[..] else { unreachable!() };
+        chunks_mut3(&mut a[..], &mut b[..], &mut c[..], run, |chunk, a, b, c| {
+            let start = chunk * run;
+            let (x, inv) = x_inverses(start, a.len());
+            for j in 0..a.len() {
+                let i = start + j;
+                let v = (F192::ONE + d_at(x[j], so[i]) * e3(c1o, i)).mul_base(inv[j]);
+                (a[j], b[j], c[j]) = (F64(v.c0), F64(v.c1), F64(v.c2));
+            }
+        });
+    }
+    let sum = |cols: &[Vec<F64>]| -> F192 {
+        parallel::map_reduce(
+            n / run,
+            || F192::ZERO,
+            |chunk| (chunk * run..(chunk + 1) * run).fold(F192::ZERO, |acc, i| acc + e3(cols, i)),
+            |a, b| a + b,
+        )
+    };
+    let (s0, s1) = (sum(&t0), sum(&t1));
+    assert!(s1 != F192::ZERO, "the cubic slots: a degenerate α");
+    let c = s0 * s1.inv();
+    drop(on);
+    // B' on the coset, then its coefficients; L = Z / x, likewise.
+    let z_inv = z.inv();
+    {
+        let [a, b, cc] = &mut t0[..] else { unreachable!() };
+        let t1 = &t1;
+        chunks_mut3(&mut a[..], &mut b[..], &mut cc[..], run, |chunk, a, b, cc| {
+            for j in 0..a.len() {
+                let i = chunk * run + j;
+                let v = (F192::new(a[j].0, b[j].0, cc[j].0) + c * e3(t1, i)).mul_base(z_inv);
+                (a[j], b[j], cc[j]) = (F64(v.c0), F64(v.c1), F64(v.c2));
+            }
+        });
+    }
+    drop(t1);
+    let mut l_over_x = ntt::zeros(n);
+    parallel::chunks_mut(&mut l_over_x, run, |chunk, out| {
+        let (_, inv) = x_inverses(chunk * run, out.len());
+        for (v, &i) in out.iter_mut().zip(&inv) {
+            *v = z * i;
+        }
+    });
+    {
+        let mut cols: Vec<&mut [F64]> = t0.iter_mut().map(|b| &mut b[..]).collect();
+        cols.push(&mut l_over_x[..]);
+        ntt::coefficients_cols(&mut cols, o);
+    }
+    // A = r_0 + c L, C = C_0 + c C_1, B = r_2 + B'.
+    let (a0, rest0) = l0.split_at_mut(n);
+    let (a1, rest1) = l1.split_at_mut(n);
+    let (a2, rest2) = l2.split_at_mut(n);
+    let (cc0, rest0) = rest0.split_at_mut(n);
+    let (cc1, rest1) = rest1.split_at_mut(n);
+    let (cc2, rest2) = rest2.split_at_mut(n);
+    let (b0, b1, b2) = (&mut rest0[..n], &mut rest1[..n], &mut rest2[..n]);
+    let (lx, c0, c1, t0) = (&l_over_x, &c0, &c1, &t0);
+    chunks_mut3(a0, a1, a2, run, |chunk, x0, x1, x2| {
+        for j in 0..x0.len() {
+            let v = c.mul_base(lx[chunk * run + j]);
+            (x0[j], x1[j], x2[j]) = (x0[j] + F64(v.c0), x1[j] + F64(v.c1), x2[j] + F64(v.c2));
+        }
+    });
+    chunks_mut3(cc0, cc1, cc2, run, |chunk, x0, x1, x2| {
+        for j in 0..x0.len() {
+            let i = chunk * run + j;
+            let v = e3(c0, i) + c * e3(c1, i);
+            (x0[j], x1[j], x2[j]) = (F64(v.c0), F64(v.c1), F64(v.c2));
+        }
+    });
+    chunks_mut3(b0, b1, b2, run, |chunk, x0, x1, x2| {
+        for j in 0..x0.len() {
+            let i = chunk * run + j;
+            (x0[j], x1[j], x2[j]) = (x0[j] + t0[0][i], x1[j] + t0[1][i], x2[j] + t0[2][i]);
+        }
+    });
 }
 
 /// `h = w / (α + x) + (P_v + κ) / (α + σ)` on `V_m`, limb by limb (`out`), `P_v` every position's push (a pair's
@@ -1391,10 +1643,12 @@ fn prove_inner(
     // below (`h_on_v` writes `h` into `G`'s slots, which are zeroed once `H = x h'` is made from them, `h`'s limb 2 in a
     // buffer of its own; then `quotient_on_extension`), whatever it held. A test's cheat writing the tail holds the
     // whole stack.
-    let held = if matches!(
-        cheat,
-        Cheat::AbsorbInK(_) | Cheat::FillK(..) | Cheat::AbsorbInG | Cheat::FillG(_)
-    ) {
+    let held = if spec.cubic
+        || matches!(
+            cheat,
+            Cheat::AbsorbInK(_) | Cheat::FillK(..) | Cheat::AbsorbInG | Cheat::FillG(_)
+        )
+    {
         QUOTIENT_SLOTS
     } else {
         QUOTIENT_WORDS
@@ -1498,7 +1752,27 @@ fn prove_inner(
         );
         let delta = top + public_side_value;
         lap("h on V_m, its coefficients", &mut timings);
-        if files.is_some() && Q_ON_HEAP {
+        // With cubic formulas: `q` below `3N` on the heap, then its slots `A`, `C` (the `q` slots) and `B` (`G`'s,
+        // written once `H` is made from the `h` they hold).
+        let mut cubic_b: Vec<F64> = Vec::new();
+        if spec.cubic {
+            assert!(files.is_none(), "cubic formulas: no file mode");
+            let mut q_heap = ntt::zeros(12 * n);
+            {
+                let (a, rest) = q_heap.split_at_mut(4 * n);
+                let (b, c) = rest.split_at_mut(4 * n);
+                let (hd, ab) = ([&*h0, &*h1, &*h2], [alpha, gamma]);
+                quotient_on_extension(circuit, spec, setup, &w_novel, hd, ab, [&mut *a, &mut *b, &mut *c], false);
+                lap("q on the extension coset (four cosets), its coefficients", &mut timings);
+                cubic_slots(circuit, setup, alpha, [a, b, c]);
+            }
+            cubic_b = ntt::zeros(3 * n);
+            for (k, q) in [&mut *q0, &mut *q1, &mut *q2].into_iter().enumerate() {
+                copy_into(q, &q_heap[4 * n * k..4 * n * k + 2 * n]);
+                copy_into(&mut cubic_b[k * n..(k + 1) * n], &q_heap[4 * n * k + 2 * n..4 * n * k + 3 * n]);
+            }
+            lap("q's slots A, C, B (cubic)", &mut timings);
+        } else if files.is_some() && Q_ON_HEAP {
             let mut q_heap = ntt::zeros(6 * n);
             {
                 let (a, rest) = q_heap.split_at_mut(2 * n);
@@ -1531,6 +1805,12 @@ fn prove_inner(
                 pcs_claim::zero_words(h);
             }
         }
+        if spec.cubic {
+            for (k, h) in [&mut *h0, &mut *h1, &mut *h2].into_iter().enumerate() {
+                copy_into(h, &cubic_b[k * n..(k + 1) * n]);
+            }
+            drop(cubic_b);
+        }
         match cheat {
             Cheat::None | Cheat::ShiftSigma(_) | Cheat::ShiftTheta(_) => {}
             Cheat::AbsorbInG => (h0[0], h1[0], h2[0]) = (F64(delta.c0), F64(delta.c1), F64(delta.c2)),
@@ -1557,6 +1837,10 @@ fn prove_inner(
 
     // With `Memory::Fast`, kept with its codeword (its nonzero lanes twice) until its opening, which reads the rows its
     // first queries open from it rather than encode them again.
+    // With cubic formulas the stack's twelve leading slots (`B` in `G`'s).
+    if spec.cubic {
+        stack.truncate(12 * n);
+    }
     let quotient_committed = match files_q {
         None => Stack::Heap(commit_quotient(stack, qv, setup.memory)),
         Some([q, h]) => {

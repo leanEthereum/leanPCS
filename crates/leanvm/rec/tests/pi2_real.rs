@@ -29,7 +29,7 @@ static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Compiled, Inputs, S32_LOG_WIDTH, log_width_from_env, pi2, pi2_within};
+use leanvm_rec::circuit::compile::{Compiled, Inputs, S32_LOG_WIDTH, log_width_from_env, pi2, pi2_packed, pi2_within};
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, public_scalars, verify_openings};
@@ -58,6 +58,7 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
     };
     let log_width = log_width_from_env();
     let c = match max_positions {
+        None if packed() => pi2_packed(&recorded, &inputs),
         None => pi2(&recorded, &inputs, log_width),
         Some(max) => pi2_within(&recorded, &inputs, max, log_width),
     };
@@ -69,6 +70,12 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
 }
 
 /// The rows' name: D8t's (8, deployed) or S32's (32, with the sumcheck fold).
+/// `PI2_PACKED=1`: D8t's rows with two permutations a cell (`circuit::keccak8p`, `notes/x6h-arith.md`), a cubic χ
+/// and a quotient of three digits; not pinned.
+fn packed() -> bool {
+    std::env::var_os("PI2_PACKED").is_some()
+}
+
 fn rows(log_row: usize) -> &'static str {
     if log_row == S32_LOG_WIDTH as usize { "S32" } else { "D8t" }
 }
@@ -460,7 +467,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     if let Some((_, _, prints, gas)) = PINS
         .iter()
         .find(|p| (p.0, p.1) == (name, rows))
-        .filter(|_| max_positions.is_none())
+        .filter(|_| max_positions.is_none() && !packed())
     {
         assert_eq!(
             [

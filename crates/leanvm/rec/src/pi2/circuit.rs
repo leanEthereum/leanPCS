@@ -166,11 +166,14 @@ impl Lin {
     }
 }
 
-/// A formula of degree at most 2 in a row's cells: a linear form plus products of two linear forms.
+/// A formula of degree at most 2 in a row's cells: a linear form plus products of two linear forms. The packed
+/// Keccak-f's χ (`circuit::keccak8p`, `notes/x6h-arith.md`) has products of three too (`cubics`, coefficients in
+/// `K`): a circuit with one has a quotient of three digits (`Circuit::cubic`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Formula {
     pub lin: Lin,
     pub products: Vec<(Coeff, Lin, Lin)>,
+    pub cubics: Vec<(Coeff, Lin, Lin, Lin)>,
 }
 
 impl Formula {
@@ -180,7 +183,11 @@ impl Formula {
     }
 
     pub fn linear(lin: Lin) -> Self {
-        Self { lin, products: vec![] }
+        Self {
+            lin,
+            products: vec![],
+            cubics: vec![],
+        }
     }
 
     pub fn cell(c: usize) -> Self {
@@ -198,6 +205,9 @@ impl Formula {
         for (_, a, b) in &self.products {
             out.extend(a.cells().chain(b.cells()));
         }
+        for (_, a, b, c) in &self.cubics {
+            out.extend(a.cells().chain(b.cells()).chain(c.cells()));
+        }
         out.sort_unstable();
         out.dedup();
         out
@@ -210,20 +220,31 @@ impl Formula {
                 .products
                 .iter()
                 .all(|(c, a, b)| c.is_base() && a.is_base() && b.is_base())
+            && self
+                .cubics
+                .iter()
+                .all(|(k, a, b, c)| k.is_base() && a.is_base() && b.is_base() && c.is_base())
     }
 
     pub fn eval(&self, cell: &dyn Fn(usize) -> F192, gammas: &[F192]) -> F192 {
-        self.products
+        let quadratic = self
+            .products
             .iter()
             .fold(self.lin.eval(cell, gammas), |acc, (c, a, b)| {
                 acc + c.eval(gammas) * a.eval(cell, gammas) * b.eval(cell, gammas)
-            })
+            });
+        self.cubics.iter().fold(quadratic, |acc, (k, a, b, c)| {
+            acc + k.eval(gammas) * a.eval(cell, gammas) * b.eval(cell, gammas) * c.eval(cell, gammas)
+        })
     }
 
     pub fn eval_k(&self, cell: &dyn Fn(usize) -> F64) -> F64 {
-        self.products.iter().fold(self.lin.eval_k(cell), |acc, (c, a, b)| {
+        let quadratic = self.products.iter().fold(self.lin.eval_k(cell), |acc, (c, a, b)| {
             let p = a.eval_k(cell) * b.eval_k(cell);
             acc + if c.is_one() { p } else { F64(c.value[0]) * p }
+        });
+        self.cubics.iter().fold(quadratic, |acc, (k, a, b, c)| {
+            acc + F64(k.value[0]) * a.eval_k(cell) * b.eval_k(cell) * c.eval_k(cell)
         })
     }
 }
@@ -364,6 +385,11 @@ impl Circuit {
             };
             own + F192::from(self.kappa[i])
         })
+    }
+
+    /// Some formula has a product of three linear forms: the quotient has three digits (`notes/x6h-arith.md`).
+    pub fn cubic(&self) -> bool {
+        self.formulas.iter().any(|f| !f.cubics.is_empty())
     }
 
     /// The highest power of `γ` a coefficient takes.
@@ -549,6 +575,17 @@ impl Circuit {
                 coeff(&mut bytes, c);
                 lin(&mut bytes, a);
                 lin(&mut bytes, b);
+            }
+            // The cubic terms, if any (none in D8t's and S32's circuits, whose digests are unchanged).
+            if !f.cubics.is_empty() {
+                put(&mut bytes, u64::MAX);
+                put(&mut bytes, f.cubics.len() as u64);
+                for (k, a, b, c) in &f.cubics {
+                    coeff(&mut bytes, k);
+                    lin(&mut bytes, a);
+                    lin(&mut bytes, b);
+                    lin(&mut bytes, c);
+                }
             }
         }
         put(&mut bytes, self.pairs.len() as u64);

@@ -460,6 +460,7 @@ fn e_units(width: usize) -> Vec<RowType> {
             mul.push(Role::Expr(Formula {
                 lin: Lin::default(),
                 products,
+                cubics: vec![],
             }));
         }
         mul.extend((0..3).map(|_| Role::Forward));

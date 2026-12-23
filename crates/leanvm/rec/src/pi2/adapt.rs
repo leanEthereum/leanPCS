@@ -49,10 +49,6 @@ pub fn port_formula(limbs: &[u8]) -> Formula {
 }
 
 fn expr(poly: &spec::Poly) -> Formula {
-    assert!(
-        poly.cubic.is_empty(),
-        "π2's PIOP takes formulas of degree 2: the packed gadget's cubic χ needs a third digit of q (notes/x6h-arith.md)"
-    );
     let mut f = Formula::default();
     for &(c, k) in &poly.linear {
         f.lin.terms.push((Coeff::k(k.0), c as u16));
@@ -60,6 +56,14 @@ fn expr(poly: &spec::Poly) -> Formula {
     for &(a, b, k) in &poly.quadratic {
         f.products
             .push((Coeff::k(k.0), Lin::cell(a as usize), Lin::cell(b as usize)));
+    }
+    for &(a, b, c, k) in &poly.cubic {
+        f.cubics.push((
+            Coeff::k(k.0),
+            Lin::cell(a as usize),
+            Lin::cell(b as usize),
+            Lin::cell(c as usize),
+        ));
     }
     if poly.constant != leanvm_statement::field::K(0) {
         f.lin.constant = Some(Coeff::k(poly.constant.0));
