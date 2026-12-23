@@ -165,15 +165,31 @@ theorem diffsEval_of_len (D : Dep) (hE : EvalShape D) :
     ∀ s c1 ch fd c2 t vals, (tables.map tableReadsE).sum ≤ vals.length →
       (∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) → ∀ Q ∈ polys D s c1 ch fd c2, Q.eval t = 0 := by
   intro s c1 ch fd c2 t vals hlen hd
-  by_cases hg : CountsFit D.shape s.2 ∧ FlockGood D.κ fd
+  by_cases hg : CountsFit D.shape s.2 ∧ FlockGood D.κ fd ∧ ValsFit vals
   · exact polys_eval ⟨hE.batch, holds_of_diffs D s c1 ch fd c2 t vals hg hd⟩ hE hg.1 hlen
   · exfalso
     have h1 := hd [1] (by unfold diffs; rw [ite_eq_right hg]; simp) 1 (by simp)
     exact one_ne_zero h1
 
+/-- **`diffsEval`**: the relations at `t` all zero give every identity at `t` (with fewer values than the verifier
+reads, the differences are degenerate, `ValsFit`). -/
+theorem diffsEval_of (D : Dep) (hE : EvalShape D) :
+    ∀ s c1 ch fd c2 t vals, (∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) →
+      ∀ Q ∈ polys D s c1 ch fd c2, Q.eval t = 0 := by
+  intro s c1 ch fd c2 t vals hd
+  by_cases hv : ValsFit vals
+  · exact diffsEval_of_len D hE s c1 ch fd c2 t vals hv hd
+  · exfalso
+    have h1 := hd [1] (by unfold diffs; rw [ite_eq_right (fun h ↦ hv h.2.2)]; simp) 1 (by simp)
+    exact one_ne_zero h1
+
 end Pi1.Ids
 
 end
+
+/-- info: 'Pi1.Ids.diffsEval_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Ids.diffsEval_of
 
 /-- info: 'Pi1.Ids.diffsEval_of_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

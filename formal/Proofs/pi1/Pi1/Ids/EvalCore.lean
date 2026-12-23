@@ -289,7 +289,7 @@ theorem eq_of_add_eq_zero' {a b : E} (h : a + b = 0) : a = b := by
   rwa [CharTwo.neg_eq] at this
 
 /-- **The differences, all zero, make every untwisted relation on one commitment hold** under `evAt`. -/
-theorem holds_of_diffs (hg : CountsFit D.shape s.2 ∧ FlockGood D.κ fd)
+theorem holds_of_diffs (hg : CountsFit D.shape s.2 ∧ FlockGood D.κ fd ∧ ValsFit vals)
     (hd : ∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) (r : Relation E)
     (hr : r ∈ relsAt D s ch fd t vals)
     (hterms : ∀ tm ∈ r.terms, tm.twist = 0 ∧ tm.column.commitment = r.commitment) :
