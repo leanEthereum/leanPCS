@@ -94,9 +94,9 @@ end Erase
 
 /-- The real world, read among the computations of `LSpec`, is the real world on the calls of the
 Merkle-lazy game. -/
-theorem embedZ_zkGame (env : Environment) :
-    embedZ (zkGame env) =
-      realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.env env := by
+theorem embedZ_zkGame (distinguisher : ZeroKnowledgeDistinguisher) :
+    embedZ (zkGame distinguisher) =
+      realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher := by
   rw [zkGame, realWorldStopWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind, lazyOps_hash,
     lazyOps_perm]
   have hL : (fun {α : Type} (c : Rpm.Comp α) ↦ embedZ (liftZ c)) =
@@ -104,6 +104,27 @@ theorem embedZ_zkGame (env : Environment) :
     funext α c
     exact (lazyOps_lift c).symm
   rw [hL]
+
+/-- **A distinguisher's real game with an environment** is its real world on the calls of the
+Merkle-lazy game. -/
+theorem realGameE_envOf (distinguisher : ZeroKnowledgeDistinguisher) :
+    realGameE (envOf distinguisher) =
+      realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher := by
+  unfold realGameE realWorldStopWith
+  simp only [lazyOps_env, embedE_envOf, bind_map_left]
+  refine bind_congr fun choice ↦ ?_
+  by_cases hvalid : ZkLayout.Valid choice.n choice.logInvRate
+  · simp only [ZeroKnowledgeChoice.toEnv, hvalid, ↓reduceIte]
+    refine bind_congr fun masks ↦ bind_congr fun made ↦ ?_
+    rcases made with _ | committed
+    · rfl
+    · simp only [embedE_map, embedE_liftE, bind_map_left]
+  · simp only [ZeroKnowledgeChoice.toEnv, hvalid, ↓reduceIte]
+
+/-- **Hybrid `H1` at a distinguisher's environment is `romWorld`.** -/
+theorem romWorld_eq_romWorldE (distinguisher : ZeroKnowledgeDistinguisher) :
+    romWorld distinguisher = romWorldE (envOf distinguisher) := by
+  rw [romWorld_eq, embedZ_zkGame, romWorldE, realGameE_envOf]
 
 /-- The empty caches are related. -/
 theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
@@ -117,11 +138,10 @@ theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
 theorem merkleLazy_untilBad : MerkleUntilBad := by
   intro env
   set σ₀ : RomSim := Common.SimState.init Common.KState320.zero with hσ₀
-  set R := realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.env env with hR
+  set R := realGameE env with hR
   set L := lazyWorldWith lazyOps false realPick env with hL
-  have hrom : romWorld env = (fun z ↦ z.1.1) <$> runR R σ₀ ∅ := by
-    rw [romWorld_eq, embedZ_zkGame]
-    simp [runRom, runR, StateT.run'_eq, hσ₀, hR]
+  have hrom : romWorldE env = (fun z ↦ z.1.1) <$> runR R σ₀ ∅ := by
+    simp [romWorldE, runRom, runR, StateT.run'_eq, hσ₀, hR]
   have hhyb : lazyWorld false realPick env = (fun z ↦ z.1.1) <$> runR L σ₀ ∅ := by
     simp [lazyWorld, lazyGame, runRom, runR, StateT.run'_eq, hσ₀, hL]
   have hlog : lazyWorldLogged env =

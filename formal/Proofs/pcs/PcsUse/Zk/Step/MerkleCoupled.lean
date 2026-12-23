@@ -175,6 +175,40 @@ theorem runR_cache_le {X : OracleComp LSpec α} (hX : IsZ X) (σ : RomSim) (c : 
   rw [runR, simulateQ_embedZ_run] at hz
   exact Common.le_of_mem_support_run _ c hz
 
+/-- **The logged run of a computation appends queries of `H` only.** -/
+def HashedL (Y : OracleComp LSpec α) : Prop :=
+  ∀ σ s, ∀ w ∈ support (runL Y σ s), ∃ w', w.2.2 = s.2 ++ w' ∧
+    ∀ ev ∈ w', ∃ i, ev = LazyEvent.hashed i
+
+/-- A computation of `ZSpec` appends queries of `H` only. -/
+theorem hashedL_of_isZ {Y : OracleComp LSpec α} (hY : IsZ Y) : HashedL Y := by
+  obtain ⟨Z, rfl⟩ := hY
+  intro σ s w hw
+  rw [runL, simulateQ_embedZ_run'] at hw
+  refine forall_mem_support_simulateQ_run_of_bad loggedBase.oracle
+    (fun s' ↦ ∃ w', s'.2 = s.2 ++ w' ∧ ∀ ev ∈ w', ∃ i, ev = LazyEvent.hashed i)
+    (fun t s' hs' z hz ↦ ?_) _ ⟨[], (List.append_nil _).symm, fun _ h ↦ absurd h List.not_mem_nil⟩
+    w hw
+  rw [loggedBase_oracle_run, support_map] at hz
+  obtain ⟨r, -, rfl⟩ := hz
+  obtain ⟨w', hw', hall⟩ := hs'
+  refine ⟨w' ++ hashedEvent t, by rw [hw', List.append_assoc], fun ev hev ↦ ?_⟩
+  rcases List.mem_append.mp hev with h | h
+  · exact hall ev h
+  · rcases t with _ | i | _ <;> simp [hashedEvent] at h
+    exact ⟨i, h⟩
+
+/-- Pending leaves stay pending when queries of `H` are logged. -/
+theorem pending_append_allHashed (e : List Bytes) (log w : List LazyEvent)
+    (hw : ∀ ev ∈ w, ∃ i, ev = LazyEvent.hashed i) (d : Bytes) :
+    Pending e (log ++ w) d ↔ Pending e log d := by
+  induction w using List.reverseRecOn with
+  | nil => simp
+  | append_singleton w ev ih =>
+    obtain ⟨i, rfl⟩ := hw ev (by simp)
+    rw [← List.append_assoc, pending_append_hashed]
+    exact ih fun ev' h ↦ hw ev' (List.mem_append_left _ h)
+
 /-! ## Coupled computations -/
 
 /-- **Two computations of the game are coupled**: from every state of the simulator and caches
@@ -286,6 +320,19 @@ theorem ofZ {X : OracleComp LSpec α} (hX : IsZ X) (e : List Bytes) :
   intro σ c s hg
   refine relTriple_post_mono (relTriple_embedZ e Z σ c s hg) fun z w h ↦ h.imp id fun h ↦ ?_
   exact ⟨congrArg Prod.snd h.1, congrArg Prod.fst h.1, h.2⟩
+
+/-- **The frame rule for a fact kept by queries of `H`**: beside a computation of `ZSpec` on the
+left and a computation that appends queries of `H` only on the right, a fact of the real cache
+and of the log that stays as the cache grows and queries of `H` are logged is kept. -/
+theorem frameH (hX : IsZ X) (hY : HashedL Y) {I : RomCache → List LazyEvent → Prop}
+    (hI : ∀ c c' l w, c ≤ c' → (∀ ev ∈ w, ∃ i, ev = LazyEvent.hashed i) → I c l → I c' (l ++ w))
+    (h : Coupled e X Y pre post) :
+    Coupled e X Y (fun c s ↦ pre c s ∧ I c s.2) fun a b c s ↦ post a b c s ∧ I c s.2 := by
+  intro σ c s hp
+  refine relTriple_post_mono (relTriple_support (h σ c s hp.1)) fun z w h ↦ ?_
+  obtain ⟨hR, hz, hw⟩ := h
+  obtain ⟨w', hw', hall⟩ := hY σ s w hw
+  exact hR.imp id fun h ↦ ⟨h.1, h.2, hw' ▸ hI _ _ _ _ (runR_cache_le hX σ c z hz) hall hp.2⟩
 
 /-- **The frame rule**: beside a computation of `ZSpec`, a fact of the real cache and of the log
 that stays as they grow is kept. -/
@@ -936,7 +983,7 @@ theorem CacheRel.reprogram {e : List Bytes} {c c₁ : RomCache} {s : RomCache ×
 /-- **An environment's query runs alike in the two runs**, from related caches: the same answer
 and state of the simulator, the caches related, or the log turns bad. A reprogrammed point is
 asked of `H` first: if it is a pending leaf, the query is `M1`. -/
-theorem Coupled.askE (e : List Bytes) (t : ESpec.Domain) :
+theorem Coupled.envQuery (e : List Bytes) (t : ESpec.Domain) :
     Coupled e (askE t) (askE t) (CacheRel e) fun a b c s ↦ a = b ∧ CacheRel e c s := by
   rcases t with t | ⟨data, digest⟩
   · exact Coupled.ofZ ⟨liftM (ZSpec.query t), by simp [embedZ, LeanPcs.Zk.Masked.askE]⟩ e
@@ -990,7 +1037,7 @@ theorem Coupled.ofE (e : List Bytes) (x : OracleComp ESpec α) :
         LeanPcs.Zk.Masked.askE t := by
       simp [embedE]
     rw [hq]
-    refine Coupled.bind' (Coupled.askE e t) fun a b ↦ ?_
+    refine Coupled.bind' (Coupled.envQuery e t) fun a b ↦ ?_
     refine Coupled.of_pre (P := a = b) (fun c s h ↦ h.1) ?_
     rintro rfl
     exact (ih a).mono (fun c s h ↦ h.2) fun _ _ _ _ h ↦ h
