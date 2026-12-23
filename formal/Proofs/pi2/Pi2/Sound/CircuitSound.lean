@@ -71,6 +71,27 @@ theorem layoutCheck_spec {fold : Fold} {graph : Spec.Pi1.Graph} {L : Layout.Circ
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
+/-- **The setup's tags are the layout's `σ`**, below `N + J`, when `σ`'s polynomial takes the layout's tags on
+`V_m`. -/
+theorem sigmaOf_eq {L : Layout.Circuit} {inst : Instance} (hinst : inst.circuit = adapt L)
+    (hS : shapeOk (adapt L) = true) (hsig : sigmaOk L = true)
+    (hσ : ∀ i < 2 ^ inst.circuit.logN, (sigmaPolyOf inst).eval (omega i) = omega (inst.circuit.sigma.getD i 0))
+    {i : Nat} (hi : i < 2 ^ L.logN) :
+    sigmaOf inst i = L.sigma.getD i 0 ∧ L.sigma.getD i 0 < 2 ^ L.logN + L.ports.length ∧
+      L.sigma.getD i 0 < 2 ^ extBasis := by
+  obtain ⟨-, h24, -, -, -, -, -, hJ, -, -, -⟩ := shapeOk_spec hS
+  rw [adapt_logN] at h24
+  rw [pubJ_adapt] at hJ
+  have hlt := (sigmaOk_spec hsig).1 i hi
+  have hN24 : 2 ^ L.logN ≤ 2 ^ 24 := Nat.pow_le_pow_right (by norm_num) h24
+  have hext : L.sigma.getD i 0 < 2 ^ extBasis := by
+    have : 2 ^ 24 + 2 ^ 24 < 2 ^ extBasis := by unfold extBasis; norm_num
+    omega
+  have e := hσ i (by rw [hinst, adapt_logN]; exact hi)
+  rw [hinst, adapt_sigma] at e
+  obtain ⟨hlt', he⟩ := sigmaOf_spec inst ⟨_, hext, e⟩
+  exact ⟨Pi2.Piop.omega_injOn cantorOK hlt' hext (he.symm.trans e), hlt, hext⟩
+
 /-- **π2's circuit part, on a layout**: from what the compiled circuit's check gives (`hacc`, its end fact
 `Pi2.Circuit.Pi2CircuitAccepts` on the layout `L`, its flow `F` and trace `tr`) and the layout's check. -/
 theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fold} {graph : Spec.Pi1.Graph}
@@ -106,14 +127,7 @@ theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fo
     rw [hm, eval_mlePoly_omega _ _ (hext x (by omega))]
   -- The setup's tags are the layout's `σ`.
   obtain ⟨hσlt, hσinj, hσhit⟩ := sigmaOk_spec hsig
-  have hσ' : ∀ i < 2 ^ L.logN, sigmaOf inst i = L.sigma.getD i 0 := by
-    intro i hi
-    have e := hσ i (by rw [hm]; exact hi)
-    rw [hinst, adapt_sigma] at e
-    have hex : ∃ j, j < 2 ^ extBasis ∧ (sigmaPolyOf inst).eval (omega i) = omega j :=
-      ⟨_, hext _ (hσlt i hi), e⟩
-    obtain ⟨hlt, he⟩ := sigmaOf_spec inst hex
-    exact Pi2.Piop.omega_injOn cantorOK hlt (hext _ (hσlt i hi)) (he.symm.trans e)
+  have hσ' : ∀ i < 2 ^ L.logN, sigmaOf inst i = L.sigma.getD i 0 := fun i hi ↦ (sigmaOf_eq hinst hS hsig hσ hi).1
   -- The copy is valid.
   have hV : CopyValid (2 ^ L.logN) (sigmaOf inst) L.ports.length (tauAll (adapt L)) := by
     refine ⟨fun i hi i' hi' he ↦ hσinj i hi i' hi' (by rw [← hσ' i hi, ← hσ' i' hi', he]), fun i hi ↦ ?_,
@@ -209,6 +223,9 @@ theorem circuit_sound {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} {fold 
     hashes hP hlen h40 hsat
 
 end Pi2.Sound
+
+/-- info: 'Pi2.Sound.sigmaOf_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Sound.sigmaOf_eq
 
 /-- info: 'Pi2.Sound.circuit_sound_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi2.Sound.circuit_sound_of
