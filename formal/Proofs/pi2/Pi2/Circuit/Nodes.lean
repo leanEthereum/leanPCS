@@ -1,0 +1,348 @@
+module
+
+public import Pi2.Circuit.Words
+
+/-!
+# π2's compiled circuit: every live node holds its value
+
+`nodes_ok`: on a satisfying witness, every live node of the expanded graph holds its value on the public input `P`
+and the stream the witness spells (`streamOf`): an element node's limbs its element's limbs, a seed's or a hash's
+digest (and rate) bits its rate's bits (`NodeOk`). By induction over the nodes, each case a lemma below; the public
+input's facts (`P`'s words are the statement limbs', its bits the public bits') are the statement port's, proved where
+the ports are.
+-/
+
+@[expose] public section
+
+namespace Pi2.Circuit
+
+open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay
+
+/-- **An element held by three limbs.** -/
+def ElemOk (bv : Nat → K) (L : Array Nat) (x : E) : Prop :=
+  L.size = 3 ∧ (⟨bv (L.getD 0 0), bv (L.getD 1 0), bv (L.getD 2 0)⟩ : E) = x
+
+/-- **A rate held by digest (and rate) bits**: 136 bytes; 256 digest bits, as many rate bits as there are. -/
+def HashOk (bv : Nat → K) (d r : Array Nat) (bytes : Spec.Bytes) : Prop :=
+  bytes.length = 136 ∧ d.size = 256 ∧ (∀ i < 256, bv (d.getD i 0) = ofBool (msgBit bytes i)) ∧
+    r.size ≤ 1088 ∧ (∀ i < r.size, bv (r.getD i 0) = ofBool (msgBit bytes i))
+
+/-- **Node `id` holds its value** `X[id]`. -/
+def NodeOk (bv : Nat → K) (tr : Trace) (X : Array Value) (id : Nat) : Prop :=
+  if isHashNode (tr.nodes.getD id default) then
+    HashOk bv (tr.digests.getD id #[]) (tr.rates.getD id #[]) (X[id]!).bytes
+  else ElemOk bv (limbsOf tr id) (X[id]!).toE
+
+theorem nodeReads_default (n : Spec.Pi1.Node) : nodeReads default n = operandsOf n := by
+  cases n <;> rfl
+
+variable {c : Layout.Circuit} {F : Flow} {w : Nat → K}
+
+/-! ## Element cases -/
+
+theorem linAll_val (hok : F.ok c = true) (hw : Satisfied c w) (u : Nat) :
+    (linAll c F u).eval (F.val c w) = F.val c w u := Flow.linOf_eval hok hw _ _ _
+
+theorem zeroVal_val (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} (h : zeroVal c F u = true) :
+    F.val c w u = 0 := by
+  unfold zeroVal at h
+  rw [← linAll_val hok hw, linEq_eval h, LinForm.eval_ofConst]
+
+theorem linEq_const (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {k : K}
+    (h : linEq (linAll c F u) (.ofConst k) = true) : F.val c w u = k := by
+  rw [← linAll_val hok hw, linEq_eval h, LinForm.eval_ofConst]
+
+theorem linE_val (hok : F.ok c = true) (hw : Satisfied c w) (stop : Nat → Bool) (u : Nat) :
+    (linE c F stop u).eval (F.val c w) = F.val c w u := Flow.linOf_eval hok hw _ _ _
+
+theorem linR_val (hok : F.ok c = true) (hw : Satisfied c w) (stop : Nat → Bool) (u : Nat) :
+    (linR c F stop u).eval (F.val c w) = F.val c w u := by
+  unfold linR
+  split
+  · simp
+  · exact linE_val hok hw stop u
+
+/-- A sum's limbs. -/
+theorem add_limbs (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Bool} {L A B : Array Nat}
+    (h : ∀ l < 3, linEq (linE c F stop (L.getD l 0)) ((LinForm.atom (A.getD l 0)).add (.atom (B.getD l 0))) = true)
+    {x y : E} (hx : ElemOk (F.val c w) A x) (hy : ElemOk (F.val c w) B y) (hL : L.size = 3) :
+    ElemOk (F.val c w) L (x + y) := by
+  have e : ∀ l < 3, F.val c w (L.getD l 0) = F.val c w (A.getD l 0) + F.val c w (B.getD l 0) := fun l hl ↦ by
+    rw [← linE_val hok hw stop, linEq_eval (h l hl), LinForm.eval_add, LinForm.eval_atom, LinForm.eval_atom]
+  refine ⟨hL, ?_⟩
+  rw [← hx.2, ← hy.2, e 0 (by decide), e 1 (by decide), e 2 (by decide)]
+  rfl
+
+theorem mulPoly_sem (l b : Nat) (hb : b + 6 ≤ 64) (f : Nat → K) :
+    (mulPoly l b).sem f = match l with
+      | 0 => f b * f (b + 3) + f (b + 1) * f (b + 5) + f (b + 2) * f (b + 4)
+      | 1 => f b * f (b + 4) + f (b + 1) * f (b + 3) + f (b + 1) * f (b + 5) + f (b + 2) * f (b + 4) +
+          f (b + 2) * f (b + 5)
+      | _ => f b * f (b + 5) + f (b + 1) * f (b + 4) + f (b + 2) * f (b + 3) + f (b + 2) * f (b + 5) := by
+  have hq : ∀ (p : PolyBuilder) (i j : Nat), i < 3 → j < 3 →
+      (p.quadratic (b + i) (b + 3 + j) 1).sem f = p.sem f + f (b + i) * f (b + 3 + j) := by
+    intro p i j hi hj
+    rw [sem_quadratic _ _ _ _ _ (by unfold linearKey; omega), ofLane_one, one_mul]
+  match l with
+  | 0 =>
+    simp only [mulPoly]
+    rw [hq _ _ _ (by decide) (by decide), hq _ _ _ (by decide) (by decide), hq _ _ _ (by decide) (by decide)]
+    show (PolyBuilder.mk []).sem f + _ + _ + _ = _
+    rw [sem_empty, zero_add]
+    ring_nf
+  | 1 =>
+    simp only [mulPoly]
+    rw [hq _ _ _ (by decide) (by decide), hq _ _ _ (by decide) (by decide), hq _ _ _ (by decide) (by decide),
+      hq _ _ _ (by decide) (by decide), hq _ _ _ (by decide) (by decide)]
+    show (PolyBuilder.mk []).sem f + _ + _ + _ + _ + _ = _
+    rw [sem_empty, zero_add]
+    ring_nf
+  | l + 2 =>
+    simp only [mulPoly]
+    rw [hq _ _ _ (by decide) (by decide), hq _ _ _ (by decide) (by decide), hq _ _ _ (by decide) (by decide),
+      hq _ _ _ (by decide) (by decide)]
+    show (PolyBuilder.mk []).sem f + _ + _ + _ + _ = _
+    rw [sem_empty, zero_add]
+    ring_nf
+
+/-- `E`'s product on limbs. -/
+theorem eMul_limbs (a0 a1 a2 b0 b1 b2 : K) :
+    (⟨a0, a1, a2⟩ * ⟨b0, b1, b2⟩ : E) =
+      ⟨a0 * b0 + a1 * b2 + a2 * b1, a0 * b1 + a1 * b0 + a1 * b2 + a2 * b1 + a2 * b2,
+        a0 * b2 + a1 * b1 + a2 * b0 + a2 * b2⟩ := by
+  show E.mul _ _ = _
+  unfold E.mul
+  simp only
+  congr 1 <;> ring
+
+/-- A product's limbs: an `e-mul` unit's. -/
+theorem mul_limbs (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Bool} {L A B : Array Nat}
+    (h : eMulOk c F stop L A B = true) {x y : E} (hx : ElemOk (F.val c w) A x) (hy : ElemOk (F.val c w) B y)
+    (hL : L.size = 3) : ElemOk (F.val c w) L (x * y) := by
+  unfold eMulOk at h
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range,
+    beq_iff_eq] at h
+  obtain ⟨⟨⟨⟨hp, hb6⟩, hW⟩, hl⟩, hcells⟩ := h
+  generalize hP : F.producerOf (L.getD 0 0) = p at *
+  have hwpos := width_pos c
+  -- Each cell of the unit holds its operand's limb.
+  have hcell : ∀ i < 6, F.val c w (F.cellAt (p - p % width c + (p % width c + i))) =
+      F.val c w (if i < 3 then A.getD i 0 else B.getD (i - 3) 0) := by
+    intro i hi
+    obtain ⟨⟨_, _⟩, he⟩ := hcells i hi
+    rw [← Nat.add_assoc, ← linR_val hok hw stop, linEq_eval he, LinForm.eval_atom]
+  have hval : ∀ l < 3, F.val c w (L.getD l 0) =
+      (mulPoly l (p % width c)).sem (fun r ↦ F.val c w (F.cellAt (p - p % width c + r))) := by
+    intro l hl3
+    obtain ⟨⟨⟨⟨hpl, hps⟩, hf⟩, hk⟩, hr⟩ := hl l hl3
+    have hpn : F.producerOf (L.getD l 0) ≠ noneV := by
+      rw [hpl]; intro h0
+      have := ((F.ok_iff c).mp hok).1
+      omega
+    have hrow' : (p + l) / width c * width c = p - p % width c := by
+      have hd := Nat.div_add_mod p (width c)
+      have h1 : (p + l) / width c = p / width c := by
+        apply Nat.div_eq_of_lt_le
+        · rw [Nat.mul_comm]; omega
+        · rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]; omega
+      rw [h1, Nat.mul_comm]; omega
+    have hrow : F.producerOf (L.getD l 0) / width c * width c = p - p % width c := by rw [hpl, hrow']
+    have hv := F.val_produced c hok hw hpn (by rw [hpl]; exact hf) (fun r hr' ↦ by
+      obtain ⟨h1, h2⟩ := hr r hr'
+      obtain ⟨⟨hs, hne⟩, _⟩ := hcells (r - p % width c) (by omega)
+      rw [hrow]
+      refine ⟨by rw [show p - p % width c + r = p - p % width c + p % width c + (r - p % width c) by omega]; exact hs,
+        by rw [show p - p % width c + r = p - p % width c + p % width c + (r - p % width c) by omega]; exact hne⟩)
+    rw [hv, hpl, hk, add_zero, build_eval, hrow']
+  have hb : p % width c + 6 ≤ 64 := by omega
+  have f0 : F.val c w (F.cellAt (p - p % width c + p % width c)) = F.val c w (A.getD 0 0) := by
+    have := hcell 0 (by decide); simpa using this
+  have f := fun i (hi : i < 6) ↦ hcell i hi
+  refine ⟨hL, ?_⟩
+  rw [← hx.2, ← hy.2, eMul_limbs, hval 0 (by decide), hval 1 (by decide), hval 2 (by decide),
+    mulPoly_sem _ _ hb, mulPoly_sem _ _ hb, mulPoly_sem _ _ hb]
+  simp only [f0, f 1 (by decide), f 2 (by decide), f 3 (by decide), f 4 (by decide), f 5 (by decide)]
+  simp
+
+/-! ## Reads, statement words, challenges -/
+
+theorem sub_slice (S : Spec.Bytes) (o a n m : Nat) (h : a + n ≤ m) :
+    (((S.drop o).take m).drop a).take n = (S.drop (o + a)).take n := by
+  rw [List.drop_take, List.take_take, List.drop_drop, Nat.min_eq_left (by omega), Nat.add_comm]
+
+theorem bytesAt_eq (S : Spec.Bytes) {o n : Nat} (h : o + n ≤ S.length) : Spec.bytesAt S o n = (S.drop o).take n := by
+  unfold Spec.bytesAt
+  rw [show n - (S.length - o) = 0 by omega, List.replicate_zero, List.append_nil]
+
+theorem K.ofLane_lane (x : K) : K.ofLane x.lane = x := rfl
+
+variable {tr : Trace}
+
+/-- **A packing of the stream's hashed bytes is their word.** -/
+theorem pack_stream (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F tr = true) {u first n : Nat}
+    (h : packBytes c F u tr.bitSelf first n = true)
+    (hr : ∀ i, first ≤ i → i < first + n → i < tr.hashed.size ∧ tr.hashed.getD i false = true)
+    (hn : first + n ≤ tr.hashed.size) :
+    F.val c w u = K.ofLane (Spec.Pi1.beWord (((streamOf c F tr w).drop first).take n)) :=
+  packBytes_val hok hw h (by rw [streamOf_length]; exact hn) fun p hp1 hp2 ↦ by
+    have := streamOf_bit hok hw hb (hr (p / 8) (by omega) (by omega)).1 (hr (p / 8) (by omega) (by omega)).2
+      (j := p % 8) (Nat.mod_lt _ (by decide))
+    rwa [Nat.div_add_mod] at this
+
+/-- **A hashed read's limbs hold its element.** -/
+theorem input_hashed (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F tr = true) {L : Array Nat}
+    {offset len : Nat} (hlen : offset + len ≤ tr.hashed.size)
+    (hh : ∀ i < len, tr.hashed.getD (offset + i) false = true) (hL : L.size = 3)
+    (hpack : (if len = 24 then
+          packBytes c F (L.getD 0 0) tr.bitSelf (offset + 16) 8 && packBytes c F (L.getD 1 0) tr.bitSelf (offset + 8) 8 &&
+            packBytes c F (L.getD 2 0) tr.bitSelf offset 8
+        else if len = 16 then
+          packBytes c F (L.getD 0 0) tr.bitSelf (offset + 8) 8 && packBytes c F (L.getD 1 0) tr.bitSelf offset 8 &&
+            zeroVal c F (L.getD 2 0)
+        else
+          decide (1 ≤ len) && packBytes c F (L.getD 0 0) tr.bitSelf offset len && zeroVal c F (L.getD 1 0) &&
+            zeroVal c F (L.getD 2 0)) = true) :
+    ElemOk (F.val c w) L (inputOf (Spec.bytesAt (streamOf c F tr w) offset len) len) := by
+  have hS : offset + len ≤ (streamOf c F tr w).length := by rw [streamOf_length]; exact hlen
+  have hr : ∀ a n, offset ≤ a → a + n ≤ offset + len → ∀ i, a ≤ i → i < a + n →
+      i < tr.hashed.size ∧ tr.hashed.getD i false = true := fun a n h1 h2 i hi1 hi2 ↦
+    ⟨by omega, by have := hh (i - offset) (by omega); rwa [Nat.add_sub_cancel' (by omega)] at this⟩
+  rw [bytesAt_eq _ hS]
+  unfold inputOf
+  refine ⟨hL, ?_⟩
+  split
+  · rename_i h24
+    subst h24
+    simp only [ite_true, Bool.and_eq_true] at hpack
+    obtain ⟨⟨h0, h1⟩, h2⟩ := hpack
+    rw [pack_stream hok hw hb h0 (hr _ _ (by omega) (by omega)) (by omega),
+      pack_stream hok hw hb h1 (hr _ _ (by omega) (by omega)) (by omega),
+      pack_stream hok hw hb h2 (hr _ _ (by omega) (by omega)) (by omega)]
+    unfold scalarOfBytes eNew
+    rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega)]
+  · rename_i h24
+    rw [ite_eq_right h24] at hpack
+    split
+    · rename_i h16
+      subst h16
+      simp only [ite_true, Bool.and_eq_true] at hpack
+      obtain ⟨⟨h0, h1⟩, h2⟩ := hpack
+      rw [pack_stream hok hw hb h0 (hr _ _ (by omega) (by omega)) (by omega),
+        pack_stream hok hw hb h1 (hr _ _ (by omega) (by omega)) (by omega), zeroVal_val hok hw h2]
+      unfold rootHeadOfBytes eNew
+      rw [sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega)]
+      rfl
+    · rename_i h16
+      rw [ite_eq_right h16] at hpack
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hpack
+      obtain ⟨⟨⟨_, h0⟩, h1⟩, h2⟩ := hpack
+      rw [pack_stream hok hw hb h0 (hr _ _ (by omega) (by omega)) (by omega), zeroVal_val hok hw h1,
+        zeroVal_val hok hw h2]
+      rfl
+
+theorem take8_wordBe (S : Spec.Bytes) {a : Nat} (x : UInt64) (ha : a + 8 ≤ S.length)
+    (h : ∀ q < 8, S.getD (a + q) 0 = (x >>> (8 * (7 - q)).toUInt64).toUInt8) :
+    (S.drop a).take 8 = Spec.Pi1.wordBe x := by
+  apply List.ext_getElem
+  · simp [Spec.Pi1.wordBe]; omega
+  · intro q h1 h2
+    have hq : q < 8 := by simp at h1; omega
+    rw [← List.getD_eq_getElem _ 0 h1, ← List.getD_eq_getElem _ 0 h2, getD_take_drop' _ hq, h q hq,
+      wordBe_getD _ hq]
+
+/-- **A read never hashed holds the element its free limbs spell** (the stream owns its bytes from them). -/
+theorem input_free {id offset : Nat} (hlen : offset + 24 ≤ tr.hashed.size)
+    (hq : ∀ q < 24, tr.hashed.getD (offset + q) false = false ∧ (freeOwner tr).getD (offset + q) noneV = id)
+    (hn : tr.nodes.getD id default = .input offset 24) (hL : (limbsOf tr id).size = 3) :
+    ElemOk (F.val c w) (limbsOf tr id) (inputOf (Spec.bytesAt (streamOf c F tr w) offset 24) 24) := by
+  have hS : offset + 24 ≤ (streamOf c F tr w).length := by rw [streamOf_length]; exact hlen
+  have hbyte : ∀ q < 24, (streamOf c F tr w).getD (offset + q) 0 =
+      ((F.val c w ((limbsOf tr id).getD (2 - q / 8) 0)).lane >>> (8 * (7 - q % 8)).toUInt64).toUInt8 := by
+    intro q hq'
+    rw [streamOf_getD tr (by omega)]
+    unfold streamByte
+    rw [(hq q hq').1, (hq q hq').2]
+    simp only [Bool.false_eq_true, ↓reduceIte, hn, Nat.add_sub_cancel_left]
+  have hw0 := take8_wordBe (streamOf c F tr w) (a := offset + 16) (F.val c w ((limbsOf tr id).getD 0 0)).lane
+    (by omega) fun q hq' ↦ by
+      rw [Nat.add_assoc, hbyte _ (by omega), show (16 + q) / 8 = 2 by omega, show (16 + q) % 8 = q by omega]
+  have hw1 := take8_wordBe (streamOf c F tr w) (a := offset + 8) (F.val c w ((limbsOf tr id).getD 1 0)).lane
+    (by omega) fun q hq' ↦ by
+      rw [Nat.add_assoc, hbyte _ (by omega), show (8 + q) / 8 = 1 by omega, show (8 + q) % 8 = q by omega]
+  have hw2 := take8_wordBe (streamOf c F tr w) (a := offset) (F.val c w ((limbsOf tr id).getD 2 0)).lane
+    (by omega) fun q hq' ↦ by
+      rw [hbyte _ (by omega), show q / 8 = 0 by omega, show q % 8 = q by omega]
+  rw [bytesAt_eq _ hS]
+  refine ⟨hL, ?_⟩
+  unfold inputOf scalarOfBytes eNew
+  simp only [ite_true]
+  rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega),
+    hw0, hw1, hw2, beWord_wordBe, beWord_wordBe, beWord_wordBe]
+
+/-- **A statement word's limbs hold it**, the public input's words being the statement limbs'. -/
+theorem statement_ok (hok : F.ok c = true) (hw : Satisfied c w) {L : Array Nat} {k : Nat} (hk : k < 4)
+    (hL : L.size = 3) (h0 : L.getD 0 0 = tr.statementLimb.getD k 0) (h1 : zeroVal c F (L.getD 1 0) = true)
+    (h2 : zeroVal c F (L.getD 2 0) = true) {P : Spec.Bytes}
+    (hP : (P.drop (8 * k)).take 8 = Spec.beBytes 8 (F.val c w (tr.statementLimb.getD k 0)).lane.toNat) :
+    ElemOk (F.val c w) L ((publicWords P).toArray[k]!) := by
+  refine ⟨hL, ?_⟩
+  have e : (publicWords P).toArray[k]! = eK (beWord ((P.drop (8 * k)).take 8)) := by
+    unfold publicWords
+    rw [getElem!_pos _ k (by simp; omega)]
+    simp
+  rw [e, hP, beBytes_eq_wordBe, UInt64.ofNat_toNat, beWord_wordBe, h0, zeroVal_val hok hw h1, zeroVal_val hok hw h2]
+  rfl
+
+/-- **A challenge's limbs hold it**: bytes `8 + 24k .. 32 + 24k` of its rate, packed from the bits holding them. -/
+theorem challenge_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array Nat} {bytes : Spec.Bytes} {k : Nat}
+    (hL : L.size = 3) (hlen : 32 + 24 * k ≤ bytes.length)
+    (hbits : ∀ p < 8 * (32 + 24 * k), F.val c w (bits.getD p 0) = ofBool (msgBit bytes p))
+    (h : ∀ i < 3, packBytes c F (L.getD i 0) bits (24 * k + 24 - 8 * i) 8 = true) :
+    ElemOk (F.val c w) L (challengeAt bytes k) := by
+  have hv : ∀ i < 3, F.val c w (L.getD i 0) =
+      K.ofLane (beWord ((bytes.drop (24 * k + 24 - 8 * i)).take 8)) := fun i hi ↦
+    packBytes_val hok hw (h i hi) (by omega) fun p _ hp ↦ hbits p (by omega)
+  refine ⟨hL, ?_⟩
+  rw [hv 0 (by decide), hv 1 (by decide), hv 2 (by decide)]
+  unfold challengeAt scalarOfBytes eNew
+  rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega),
+    show 24 * k + 24 - 8 * 0 = 8 + 24 * k + 16 by omega, show 24 * k + 24 - 8 * 1 = 8 + 24 * k + 8 by omega,
+    show 24 * k + 24 - 8 * 2 = 8 + 24 * k by omega]
+
+theorem mask32_bit (j : Nat) : (0xFFFFFFFF : UInt64).toBitVec.getLsbD j = decide (j < 32) := by
+  rw [← BitVec.testBit_toNat, UInt64.toNat_toBitVec, show (0xFFFFFFFF : UInt64).toNat = 2 ^ 32 - 1 from rfl,
+    Nat.testBit_two_pow_sub_one]
+
+/-- **A narrow challenge's limbs hold it**: its top limb the digest's bytes `12 .. 16`. -/
+theorem narrow_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array Nat} {bytes : Spec.Bytes}
+    (hL : L.size = 3) (hlen : 32 ≤ bytes.length)
+    (hbits : ∀ p < 256, F.val c w (bits.getD p 0) = ofBool (msgBit bytes p))
+    (h0 : packBytes c F (L.getD 0 0) bits 24 8 = true) (h1 : packBytes c F (L.getD 1 0) bits 16 8 = true)
+    (h2 : packBytes c F (L.getD 2 0) bits 12 4 = true) :
+    ElemOk (F.val c w) L (narrow (challengeAt bytes 0)) := by
+  have v0 := packBytes_val hok hw h0 (by omega) fun p _ hp ↦ hbits p (by omega)
+  have v1 := packBytes_val hok hw h1 (by omega) fun p _ hp ↦ hbits p (by omega)
+  have v2 := packBytes_val hok hw h2 (by omega) fun p _ hp ↦ hbits p (by omega)
+  refine ⟨hL, ?_⟩
+  rw [v0, v1, v2]
+  unfold narrow challengeAt scalarOfBytes eNew
+  simp only
+  rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega)]
+  congr 2
+  apply UInt64.toBitVec_inj.mp
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  rw [UInt64.toBitVec_and, BitVec.getLsbD_and, mask32_bit j, beWord_bit _ hj, beWord_bit _ hj]
+  have l1 : ((bytes.drop 12).take 4).length = 4 := by simp; omega
+  have l2 : ((bytes.drop (8 + 0)).take 8).length = 8 := by simp; omega
+  rw [l1, l2]
+  by_cases hj32 : j < 32
+  · simp only [hj32, decide_true, show j < 8 * 8 by omega, Bool.true_and, Bool.and_true]
+    unfold byteBit
+    rw [getD_take_drop' _ (by omega), getD_take_drop' _ (by omega),
+      show 12 + (4 - 1 - j / 8) = 8 + 0 + (8 - 1 - j / 8) by omega]
+  · simp [hj32]
+
+end Pi2.Circuit
+
+end

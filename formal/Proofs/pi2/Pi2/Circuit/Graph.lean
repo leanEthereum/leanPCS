@@ -132,7 +132,8 @@ def eMulOk (out a b : Array Nat) : Bool :=
   let row := p - base
   p != noneV && decide (base + 6 ≤ width c) && decide (width c ≤ 64) &&
     (List.range 3).all (fun l ↦ F.producerOf (out.getD l 0) == p + l && decide (p + l < size c) &&
-      formulaAt c (p + l) == .expr (mulPoly l base).build && kappaAt c (p + l) == 0) &&
+      formulaAt c (p + l) == .expr (mulPoly l base).build && kappaAt c (p + l) == 0 &&
+      (mulPoly l base).build.reads.all fun r ↦ decide (base ≤ r ∧ r < base + 6)) &&
     (List.range 6).all (fun i ↦ decide (row + base + i < size c) && F.cellAt (row + base + i) != noneV &&
       linEq (linR c F stop (F.cellAt (row + base + i)))
         (.atom (if i < 3 then a.getD i 0 else b.getD (i - 3) 0)))
@@ -199,7 +200,7 @@ def nodeCheck (id : Nat) : Bool :=
         ((LinForm.atom ((limbsOf tr a).getD l 0)).add (.atom ((limbsOf tr b).getD l 0)))
   | .mul a b =>
     L.size == 3 && (limbsOf tr a).size == 3 && (limbsOf tr b).size == 3 &&
-      eMulOk c F stop L (limbsOf tr a) (limbsOf tr b)
+      (eMulOk c F stop L (limbsOf tr a) (limbsOf tr b) || eMulOk c F stop L (limbsOf tr b) (limbsOf tr a))
   | .low h =>
     L.size == 3 && isHashNode (tr.nodes.getD h default) &&
       (List.range 3).all fun i ↦ packBytes c F (L.getD i 0) (tr.digests.getD h #[]) (24 - 8 * i) 8
