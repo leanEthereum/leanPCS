@@ -64,7 +64,7 @@ def proveWith {m : Type → Type} [Monad m] (fs pcs : KeccakState → m KeccakSt
   let seed ← seedWith fs name iv publicInput
   let run : WriterM m (Option (Σ c2 : C2Data, LeanPcs.Prover.Committed (c2Shape shape c2) ×
       List Commitment × List E)) := do
-    for rows in shape.tableRows do sendInteger rows 4
+    for rows in trace.shape.tableRows do sendInteger rows 4
     sendRoot (LeanPcs.digestBytes c1.commitment.root)
     send c1.commitment.oodValue
     let bus ← sampleWideW fs 4
