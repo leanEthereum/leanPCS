@@ -1,0 +1,26 @@
+name = "spec"
+version = "0.1.0"
+defaultTargets = ["Spec"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# No requirement: the specification imports only Lean's core and `Std.Data.HashMap`.
+
+# The specification: what an implementation of leanVM computes. The files are `Spec/*.lean`
+# (modules `Spec.<Name>`), the verifier's pieces `Spec/Verifier/*.lean`, the schemes' `Spec/Schemes/*.lean`, the honest prover's
+# `Spec/Prover/*.lean`; the package directory is `Spec/`, so the sources are found from its parent. leanVM's guest
+# (`Spec.Guest`, `Spec.Data`, `Spec.Aggregate`) is not vendored; those names stay reserved.
+[[lean_lib]]
+name = "Spec"
+srcDir = ".."
+globs = ["Spec.Keccak", "Spec.Field", "Spec.LeanIsa",
+  "Spec.LeanVm",
+  "Spec.Verifier.+", "Spec.Prover.+", "Spec.Schemes.+",
+  # The deployed protocols of this repository (not leanVM's): the bytes, the EIP proof frame, ChaCha12,
+  # the EVM graphs, the membership proof, the Keccak VM, π1, π2 and the recursion's deployment.
+  "Spec.Bytes", "Spec.Chacha", "Spec.Recursion",
+  "Spec.Frame.+", "Spec.Evm.+", "Spec.Membership.+", "Spec.KeccakVm.+", "Spec.Pi1.+", "Spec.Pi2.+"]

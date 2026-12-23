@@ -1,0 +1,102 @@
+# The build root: every package of `formal/`, and the end theorem `EipFormal.theorems_hold` (every theorem of
+# `Security.EipTheorems`).
+name = "eip-formal"
+version = "0.1.0"
+defaultTargets = ["EipFormal"]
+# Every git dependency of `formal/` is cloned once into `formal/.packages` (Lake reads `packagesDir` of the root
+# package only: build from `Proofs/all`).
+packagesDir = "../../.packages"
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them (as in leanVM's packages).
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
+
+# The statement (`Spec/`, `Security/`) and the vendored leanPCS proofs (`common`, `lean_vm`, leanVM `3f48028f`).
+[[require]]
+name = "spec"
+path = "../../Spec"
+
+[[require]]
+name = "security"
+path = "../../Security"
+
+[[require]]
+name = "common"
+path = "../common"
+
+[[require]]
+name = "lean-vm"
+path = "../lean_vm"
+
+# The packages below this one.
+[[require]]
+name = "eip-base"
+path = "../base"
+
+[[require]]
+name = "eip-pcs"
+path = "../pcs"
+
+[[require]]
+name = "eip-keccak-vm"
+path = "../keccak_vm"
+
+[[require]]
+name = "eip-membership"
+path = "../membership"
+
+[[require]]
+name = "eip-pi1"
+path = "../pi1"
+
+[[require]]
+name = "eip-pi2"
+path = "../pi2"
+
+[[require]]
+name = "eip-recursion"
+path = "../recursion"
+
+
+# The pins are leanVM `3f48028f`'s (`Proofs/lean_vm/lakefile.toml`), exactly: one revision of each in `formal/`.
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+[[require]]
+name = "Clean"
+git = "https://github.com/Verified-zkEVM/clean"
+rev = "b41c196b10cf0f389d2badf5e19e1435e78e6d98"
+
+[[require]]
+name = "Arklib"
+git = "https://github.com/Verified-zkEVM/ArkLib"
+rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
+
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
+
+[[lean_lib]]
+name = "EipFormal"
