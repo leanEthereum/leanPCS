@@ -137,26 +137,36 @@ configuration on loaded hosts (2.b on the Core Ultra: 1.21 → 1.25 s) and is no
 - **It is not a Pareto point.** −6% of the prover is −3% end to end in 2.a and −1% in 2.b, for +4.9% and +3.3% of
   gas and one opening more to aggregate. The second claim on `Q` gives back in openings (+0.08 s in 2.a) over a third
   of what the smaller commitment saves (0.21 s), and the aggregation takes 0.04 to 0.06 s more.
-- **The bound for this direction.** At similar gas the frame allows nothing that lowers `q`'s degree (§2), so `Q`
+- **What is left in this direction.** At similar gas the frame allows nothing that lowers `q`'s degree (§2), so `Q`
   keeps `H` and `q_0` (`6 N` words, three limbs each: `h` is over `E`) and the question is only where `A` lives and
   what its value at `t` costs. One claim cannot read it from `Q`'s eight slots (§3) nor, in 2.a, from `W` (its claim's
-  low coordinates are `ρ`'s, drawn after the fold values). The best layouts left, **modelled** from §1's fit, not
-  built:
-  - **2.b: `A` in `W`'s stack** (`2 N` words, one variable more; `A` and `c_1` depend on `w` alone, so they can be
-    committed before `α`), its value read by the sumcheck fold: one linear term `ω_A Σ_k eq(k, t's low digits)
-    Â(k, w_5, …)` in the sumcheck's function, `Â(r_1, …)` sent with `ĝ(r_1)` and bound by `W`'s first claim at one
-    more coordinate `ζ`. **No claim more**, +32 B (65,032 gas, +3.3%), `Q` at 26 variables with `6 N` words and one
-    claim. Modelled: 2.b's prover 1.19 → about 1.08 s (−9%), as many openings to aggregate (one variable less for
-    `Q`'s, one more for `W`'s two), so about −5% end to end. It needs the pushes' top digit before `α`: a `K`-only pass
-    on the extension coset, whose values the quotient's pass then reads instead of making them again; and the
-    sumcheck fold's prover and verifier changed.
-  - 2.a: `A` in `W`'s stack with a second claim on it (cheap at 25 variables): about −9% of the prover, one opening
-    more as here.
-- The first attempt (§3, `7ac534f3`) is the only variant with no claim more: +8 B (+1.2% gas), −2% of the prover.
+  low coordinates are `ρ`'s, drawn after the fold values). **`A` in `W`'s stack** is the better layout, not built:
+  `A` and `c_1` depend on `w` alone, so they can be committed with it, before `α` (`W`: `2 N` words, one variable
+  more), and `Q` is `H` and `q_0` alone, six slots of eight, one claim.
+  - **2.b**: `A`'s value is read by the sumcheck fold: one linear term `ω_A Σ_k eq(k, t's low digits) Â(k, w_5, …)`
+    in the sumcheck's function, `Â(r_1, …)` sent with `ĝ(r_1)` and bound by `W`'s first claim at one more coordinate
+    `ζ`. **No claim more**, +32 B (65,032 gas, +3.3%).
+  - **2.a**: a second claim on `W` (`A(t)` at `t`'s digits), 25 variables: 7 claims, +32 B, as here.
+  - leanPCS's part of it, **measured** on random stacks of these shapes (`tests/qcost_shapes.rs`, Core Ultra, the
+    commitments and openings of `W` and `Q`):
 
-So, for the quotient and the commitments: at most about a tenth of the prover (a twentieth end to end) at +3% of gas,
-and only for 2.b without a claim more. The larger costs are fixed by leanPCS (a leaf every 64 words of a rate-1/2
-codeword, an opening by its variables) and by `h` and `q_0` being over `E`.
+    | | today | `PI2_QTOP=k` | `A` in `W` |
+    |---|---:|---:|---:|
+    | 2.a | 1.10 s | 0.94 s (−0.16; the pipeline: −0.13) | **0.82 s (−0.28)** |
+    | 2.b | 0.59 s | 0.50 s (−0.09; the pipeline: −0.07) | **0.42 s (−0.17)** |
+
+  - The rest is **modelled**: it needs the pushes' top digit before `α`, that is the `K` groups' pushes on `V` and on
+    the extension coset in a pass of their own, kept (`3 N` words) for `h` and for the quotient's pass, which then
+    make them no more; what it adds is two transforms of `p` (about 0.05 s in 2.a, 0.025 in 2.b). So about
+    **2.a 1.95 → 1.72 s (−12%)** with one opening more (about −7% end to end), and **2.b 1.19 → 1.05 s (−12%) with
+    as many openings** (about −7% end to end), each for +32 B. To build: that pass, `W`'s stack and claims, and for
+    2.b the sumcheck fold's prover and verifier.
+- The first attempt (§3, `7ac534f3`) is the only variant measured with no claim more: +8 B (+1.2% gas), −2% of the
+  prover.
+
+So, for the quotient and the commitments, at similar gas: 6% of the prover measured (3% and 1% end to end), about 12%
+within reach (7% end to end) by the layout above, for +3 to 5% of gas. The larger costs are fixed by leanPCS (a leaf
+every 64 words of a rate-1/2 codeword, an opening by its variables) and by `h` and `q_0` being over `E`.
 
 ## 6. Reproduce
 
@@ -165,6 +175,7 @@ cargo test --release -p leanvm_rec --test pi2 ktop
 PI2_QTOP=k PI2_VECTOR=keccak8_rec4 cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture real_end_to_end
 PI2_QTOP=k PI2_PROFILE=1 LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture
 PI2_QTOP=k LEANVM_TRACE=<trace> cargo run --release -p leanvm_rec --example recursion_statement -- a.pcs   # then mobile/aggregate
+LEANVM_NUM_THREADS=8 cargo test --release -p leanvm_rec --test qcost_shapes -- --ignored --nocapture   # §5's table
 python3 -I params/leanvm_rec_params.py
 ```
 (`PI2_ROWS=32` for 2.b.)
