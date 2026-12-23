@@ -197,21 +197,32 @@ theorem RMono.nextRootR (ix : Index) : RMono (Pi2.Contract.nextRootR ix) :=
 theorem RMono.hashWordsR (ix : Index) : RMono (Pi2.Contract.hashWordsR ix) :=
   RMono.bind (RMono.takeR 40) fun _ ↦ RMono.bind (RMono.lift _) fun _ ↦ RMono.pure _
 
+theorem RMono.failure {α : Type} : RMono (Alternative.failure : RecM α) := fun rs _ _ h ↦ by
+  have e : (Alternative.failure : RecM α) rs = none := by
+    show (StateT.run (Alternative.failure : RecM α) rs) = none
+    rw [StateT.run_failure]
+    rfl
+  rw [e] at h
+  cases h
+
 /-- Monotonicity of a replay step, by its parts. -/
-macro "rmono" : tactic => `(tactic| repeat (first
-  | exact RMono.pure _
-  | exact RMono.lift _
-  | exact RMono.takeR _
-  | exact RMono.requireNonzeroR _
-  | exact RMono.finishR
-  | exact RMono.inputR _ _
-  | exact RMono.sampleR _
-  | exact RMono.nextScalarsR _ _
-  | exact RMono.nextRootR _
-  | exact RMono.hashWordsR _
-  | apply RMono.bind
-  | intro _
-  | split))
+syntax "rmono" : tactic
+
+macro_rules
+  | `(tactic| rmono) => `(tactic| first
+    | exact RMono.pure _
+    | exact RMono.lift _
+    | exact RMono.failure
+    | exact RMono.takeR _
+    | exact RMono.requireNonzeroR _
+    | exact RMono.finishR
+    | exact RMono.inputR _ _
+    | exact RMono.sampleR _
+    | exact RMono.nextScalarsR _ _
+    | exact RMono.nextRootR _
+    | exact RMono.hashWordsR _
+    | exact RMono.bind (by rmono) (fun _ ↦ by rmono)
+    | (split <;> rmono))
 
 end Pi2.Contract
 

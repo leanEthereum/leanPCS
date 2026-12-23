@@ -217,6 +217,9 @@ theorem RMono.quotientClaimR (ix : Index) (w : Array Nat) (alpha t sigmaT den cD
   unfold Pi2.Contract.quotientClaimR
   rmono
 
+macro_rules
+  | `(tactic| rmono) => `(tactic| exact RMono.quotientClaimR _ _ _ _ _ _ _ _)
+
 end Pi2.Contract
 
 end

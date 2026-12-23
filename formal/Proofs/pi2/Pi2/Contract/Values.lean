@@ -176,9 +176,9 @@ theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : Hea
   obtain ⟨hsc, hhs, hwr, hqr, hwo, hqo, ha, hg, ht⟩ := hh
   refine Sim.congr_right C (fun c ↦ by rw [reduceValuesWith_eq]) ?_
   unfold reduceValuesR
-  refine Sim.bind C (Sim.nextScalars C _) (by rmono) fun as asE has ↦ ?_
-  refine Sim.bind C (Sim.nextScalar C) (by rmono) fun sigmaT sigmaTE hs ↦ ?_
-  refine Sim.bind C (Sim.sample C) (by rmono) fun rho rhoE hrho ↦ ?_
+  refine Sim.bind C (Sim.nextScalars C _) (fun _ ↦ by rmono) fun as asE has ↦ ?_
+  refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun sigmaT sigmaTE hs ↦ ?_
+  refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun rho rhoE hrho ↦ ?_
   have hA : C.IsA as.toArray asE.toArray := by simpa [IsA] using has
   refine Sim.liftL C (Q := fun x ↦ C.IsA x.1 (digits he.t spec.logN) ∧
       C.IsA x.2.1 (foldCells (digits he.t spec.logN) asE.toArray spec.logRow) ∧
@@ -187,7 +187,7 @@ theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : Hea
       C.IsA x.2.2.2.2.1 (powers he.gamma (spec.maxGamma + 1)) ∧
       C.Is x.2.2.2.2.2.1 (publicSide spec he.scalars.toArray he.alpha (at! (powers he.gamma (spec.maxGamma + 1)))).1 ∧
       C.Is x.2.2.2.2.2.2 (publicSide spec he.scalars.toArray he.alpha (at! (powers he.gamma (spec.maxGamma + 1)))).2)
-    ?_ (by rmono) fun x hx ↦ ?_
+    ?_ (fun _ ↦ by rmono) fun x hx ↦ ?_
   · apply Holds.bind
     refine (C.digitsR_is ht _).weaken fun w hw ↦ ?_
     apply Holds.bind
@@ -206,7 +206,7 @@ theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : Hea
   obtain ⟨w, cells, zt, groups, gammas, cNum, cDen⟩ := x
   obtain ⟨hw, hcells, hzt, hgroups, hgammas, hcn, hcd⟩ := hx
   simp only
-  refine Sim.liftL C (C.pushesR_is spec hcells hgammas hzt hgroups) (by rmono) fun vnd hvnd ↦ ?_
+  refine Sim.liftL C (C.pushesR_is spec hcells hgammas hzt hgroups) (fun _ ↦ by rmono) fun vnd hvnd ↦ ?_
   obtain ⟨v0, num, den⟩ := vnd
   obtain ⟨hv0, hnum, hden⟩ := hvnd
   simp only
@@ -243,6 +243,32 @@ theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : Hea
   apply Holds.bind
   refine (C.paddedR_is (List.forall₂_take _ hw) _).weaken fun sp hsp ↦ ?_
   exact Holds.pure ⟨hhs, hwr, hqr, hwo, hqo, hwit, hq, ⟨hsp, hs⟩, trivial⟩
+
+/-- **The verifier's reduction**, D8t's. -/
+theorem Sim.reduce (spec : VerifierSpec) (hfold : spec.fold = .values) (hreads : ∀ r ∈ spec.reads, r = .hash)
+    (hr : 1 ≤ spec.logRow) {st : List Nat} {ste : List E} (hst : C.IsL st ste) :
+    C.Sim (reduceR C.ix spec st) (reduceAnyWith keccakPerm spec ste) C.RedRel := by
+  unfold reduceR reduceAnyWith
+  refine Sim.bind C (Sim.readPublic C hreads hst) (fun _ ↦ by rmono) fun pub pubE hpub ↦ ?_
+  obtain ⟨sc, hs, rts⟩ := pub
+  obtain ⟨sce, hse, rtse⟩ := pubE
+  obtain ⟨hsc, hhs, hrts, hrtse⟩ := hpub
+  simp only at hsc hhs hrts hrtse ⊢
+  refine Sim.bind C (Sim.nextRoot C) (fun _ ↦ by rmono) fun wr wre hwr ↦ ?_
+  obtain ⟨_, wp⟩ := wr
+  obtain ⟨_, wb⟩ := wre
+  simp only at hwr ⊢
+  refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun wo woe hwo ↦ ?_
+  refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun al ale hal ↦ ?_
+  refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun ga gae hga ↦ ?_
+  refine Sim.bind C (Sim.nextRoot C) (fun _ ↦ by rmono) fun qr qre hqr ↦ ?_
+  obtain ⟨_, qp⟩ := qr
+  obtain ⟨_, qb⟩ := qre
+  simp only at hqr ⊢
+  refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun qo qoe hqo ↦ ?_
+  refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun t te ht ↦ ?_
+  rw [hfold]
+  exact Sim.reduceValues C spec hr ⟨hsc, hhs, hwr, hqr, hwo, hqo, hal, hga, ht⟩
 
 end Ctx
 
