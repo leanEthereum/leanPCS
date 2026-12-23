@@ -19,7 +19,7 @@ read of the stream is a node at its byte offset, every challenge a node of the K
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters
+open LeanVM.Parameters LeanVM.Semantics
 
 /-- **A recorded value** (`record::Node`); operands are indices of earlier nodes. -/
 inductive Node where
@@ -187,6 +187,83 @@ def record (shape : Shape) (setup : LeanPcs.Commitment) : Graph :=
   match result with
   | .ok reduced => ⟨r.nodes, r.zero.toList, [], r.kernels, callWords setup r.roots.toList reduced, r.cursor⟩
   | .error _ => default
+
+/-! ## The graph's meaning -/
+
+/-- **A node's value**: an element of `E`, or (a seed or a hash) the sponge's rate after its last permutation,
+whose first 32 bytes are the digest, the transcript's next state. -/
+inductive Value where
+  | elem (x : E)
+  | rate (bytes : Bytes)
+  deriving Inhabited
+
+/-- A value as an element (a rate reads as `0`). -/
+def Value.toE : Value → E
+  | .elem x => x
+  | .rate _ => 0
+
+/-- A value as a rate (an element reads as no bytes). -/
+def Value.bytes : Value → Bytes
+  | .rate b => b
+  | .elem _ => []
+
+/-- The scalar a read of `len` bytes gives: a scalar (`24`), a root's head (`16`), a big-endian integer (`≤ 8`). -/
+def inputOf (bytes : Bytes) (len : Nat) : E :=
+  if len = 24 then scalarOfBytes bytes else if len = 16 then rootHeadOfBytes bytes else eK (beWord bytes)
+
+section With
+
+variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+/-- One node's value from the values before it, over `π`: `iv` the contract's IV. -/
+def Node.evalWith (g : Graph) (iv publicInput stream : Bytes) (values : Array Value) : Node → m Value
+  | .const c0 c1 c2 => pure (.elem (eNew c0 c1 c2))
+  | .statement k => pure (.elem (publicWords publicInput).toArray[k]!)
+  | .input offset len => pure (.elem (inputOf (bytesAt stream offset len) len))
+  | .add a b => pure (.elem (values[a]!.toE + values[b]!.toE))
+  | .mul a b => pure (.elem (values[a]!.toE * values[b]!.toE))
+  | .seed => do pure (.rate (← keccak256RateWith π (name ++ iv ++ publicInput)))
+  | .hash st f t => do
+    pure (.rate (← keccak256RateWith π (values[st]!.bytes.take 32 ++ (stream.drop f).take (t - f))))
+  | .low h => pure (.elem (challengeAt values[h]!.bytes 0))
+  | .narrow h => pure (.elem (Spec.Pi1.narrow (challengeAt values[h]!.bytes 0)))
+  | .wide h k => pure (.elem (challengeAt values[h]!.bytes k))
+  | .bits v shift width => pure (.elem (eBits values[v]!.toE shift width))
+  | .ringWeight kernel n =>
+    let operands := (g.kernels[kernel]!).map fun i ↦ values[i]!.toE
+    pure (.elem (Tower.ringWeightE (operands.take n) ((operands.drop n).take n) (operands.drop (2 * n))))
+
+/-- A claim word's 32 bytes: a node's element (eight zero bytes, then its 24), a constant, the stream's word. -/
+def Word.bytes (stream : Bytes) (values : Array Value) : Word → Bytes
+  | .node i => List.replicate 8 0 ++ scalarBytes values[i]!.toE
+  | .const w => beBytes 32 w
+  | .stream at_ => bytesAt stream at_ 32
+
+/-- A claim from its words (`PcsClaim::of_words`): the root's first word and the second's first 8 bytes, then each
+element's low 24 bytes. -/
+def claimOfWords (words : List Bytes) : Bytes :=
+  match words with
+  | root0 :: root1 :: ood :: rest =>
+    let point := rest.dropLast
+    [1, point.length.toUInt8] ++ root0 ++ root1.take 8 ++ ood.drop 8 ++ point.flatMap (·.drop 8) ++
+      ((rest.getLast?.map (·.drop 8)).getD [])
+  | _ => []
+
+/-- **The recorded graph run**, over `π`: on a stream of its length, the nodes' values in order; the claims' bytes if
+every value required zero is, `none` otherwise. `iv` is the contract's IV. -/
+def Graph.runWith (g : Graph) (iv publicInput stream : Bytes) : m (Option (List Bytes)) := do
+  if stream.length ≠ g.streamLen then return none
+  let values ← g.nodes.foldlM (fun values n ↦ do pure (values.push (← n.evalWith π g iv publicInput stream values)))
+    #[]
+  if g.zero.all (fun i ↦ values[i]!.toE == 0) && g.nonzero.all (fun i ↦ values[i]!.toE != 0) then
+    pure (some (g.calls.map fun words ↦ claimOfWords (words.map (Word.bytes stream values))))
+  else pure none
+
+end With
+
+/-- The recorded graph run over Keccak-f[1600]. -/
+def Graph.run (g : Graph) (iv publicInput stream : Bytes) : Option (List Bytes) :=
+  Id.run (g.runWith keccakPerm iv publicInput stream)
 
 end Spec.Pi1
 

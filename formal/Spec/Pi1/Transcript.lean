@@ -51,9 +51,6 @@ def rootBytes (head tail : E) : Bytes := wordBe head.c1.lane ++ wordBe head.c0.l
 /-- `challenge_of(state)`: the state's last 24 bytes, limb `0` the last 8, big-endian. -/
 def challengeOf (state : Bytes) : E := scalarOfBytes ((state.drop 8).take 24)
 
-/-- `RATE_BYTES`. -/
-def rateBytes : Nat := 136
-
 /-- `WIDE_MAX`: the most challenges one wide draw gives. -/
 def wideMax : Nat := 5
 
@@ -64,17 +61,12 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- `keccak256(data)`'s 32 bytes, over `π`. -/
-def keccak256BytesWith (data : Bytes) : m Bytes := do pure (digestBytes (← keccak256With π data))
-
-/-- `keccak256_rate(data)`, over `π`: Keccak-256's sponge on `data`, its whole rate after the last permutation
-(lanes `0 … 16`, little-endian), whose first 32 bytes are `keccak256(data)`. -/
-def keccak256RateWith (data : Bytes) : m Bytes := do
-  let state ← absorbWith π (data.length / rate) (Vector.replicate 25 0) data
-  pure ((List.range 17).flatMap fun l ↦ wordBytes (Keccak.lane state l))
+/-- `keccak256_rate(data)`, over `π`: Keccak-256's sponge on `data`, its whole rate after the last permutation,
+whose first 32 bytes are `keccak256(data)`. -/
+def keccak256RateWith (data : Bytes) : m Bytes := rateBytes <$> keccakStateWith π data
 
 /-- `keccak_seed(name, iv, public_input)`, over `π`. -/
-def seedWith (name iv publicInput : Bytes) : m Bytes := keccak256BytesWith π (name ++ iv ++ publicInput)
+def seedWith (name iv publicInput : Bytes) : m Bytes := keccak256With π (name ++ iv ++ publicInput)
 
 end With
 
@@ -172,7 +164,7 @@ def KeccakChannel.initWith {m : Type → Type} [Monad m] (π : KeccakState → m
 
 /-- The channel's start over Keccak-f[1600]. -/
 def KeccakChannel.init (name iv publicInput stream : Bytes) : KeccakChannel :=
-  Id.run (KeccakChannel.initWith (fun s ↦ pure (keccakF1600 s)) name iv publicInput stream)
+  Id.run (KeccakChannel.initWith keccakPerm name iv publicInput stream)
 
 /-- The next `n` bytes, if there are `n`. -/
 def KeccakChannel.take (c : KeccakChannel) (n : Nat) : Option (Bytes × KeccakChannel) :=
@@ -204,7 +196,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- `sample`, over `π`. -/
 def KeccakChannel.sampleWith (c : KeccakChannel) : m (E × KeccakChannel) := do
-  let state ← keccak256BytesWith π c.absorbing
+  let state ← keccak256With π c.absorbing
   pure (challengeOf state, { c with absorbed := c.cursor, state })
 
 /-- `sample_wide(count)`, over `π` (`wide_draw`). -/
@@ -216,7 +208,7 @@ end With
 
 /-- `sample_wide(count)` over Keccak-f[1600]. -/
 def KeccakChannel.sampleWide (c : KeccakChannel) (count : Nat) : List E × KeccakChannel :=
-  Id.run (c.sampleWideWith (fun s ↦ pure (keccakF1600 s)) count)
+  Id.run (c.sampleWideWith keccakPerm count)
 
 /-- **The verifier's monad on `E`**: the permutation, the errors before the checks, the channel (kept on an
 error). -/

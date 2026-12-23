@@ -367,7 +367,7 @@ def constraintRelation (shape : Shape) (parts : List (TablePart S)) (publicWords
 
 /-- **The verifier at π1-rec4** (`reduce` at `KECCAK_REC4`): `publicWords` the public input's four 64-bit words. -/
 def reduce (shape : Shape) (publicWords : List S) : M (Reduced S) := do
-  if !shape.validate then reject .invalidShape
+  if !shape.validate then Channel.reject (S := S) (M := M) (α := Unit) Error.invalidShape
   let heights := shape.heights
   let heap := shape.heap
   let rW := shape.constraintVars
@@ -506,7 +506,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-- **`contract_iv(shape, KECCAK_REC4, program_iv, setup)`**, over `π`: the Keccak-256 of the tag, the program's IV,
 the setup commitment (`F`'s root and out-of-domain answer as a claim encodes them), the shape and the variant. -/
 def contractIvWith (shape : Shape) (programIv : Bytes) (setup : LeanPcs.Commitment) : m Bytes :=
-  keccak256BytesWith π (ivTag ++ programIv ++ setup.bytes ++ shapeBytes shape ++ variantBytes)
+  keccak256With π (ivTag ++ programIv ++ setup.bytes ++ shapeBytes shape ++ variantBytes)
 
 /-- **The verifier on the stream**, over `π` (`rust_verifier_with`): the seed of the contract's IV and the public
 input, the reduction, nothing of the stream left. The reduction or its error, and the channel (whose `zeros` are
@@ -530,11 +530,11 @@ end With
 /-- **π1-rec4's verifier down to its claims**, over Keccak-f[1600]: `iv` the contract's IV (`contractIv`); `none` if
 it rejects. -/
 def reduceWithK4 (shape : Shape) (iv publicInput stream : Bytes) : Option (Reduced E) :=
-  accepted (Id.run (reduceWith (fun s ↦ pure (keccakF1600 s)) shape iv publicInput stream))
+  accepted (Id.run (reduceWith keccakPerm shape iv publicInput stream))
 
 /-- `contract_iv` over Keccak-f[1600]. -/
 def contractIv (shape : Shape) (programIv : Bytes) (setup : LeanPcs.Commitment) : Bytes :=
-  Id.run (contractIvWith (fun s ↦ pure (keccakF1600 s)) shape programIv setup)
+  Id.run (contractIvWith keccakPerm shape programIv setup)
 
 /-- A leanPCS claim's bytes on a root, an out-of-domain answer, a point and a value (`LeanPcs.claimBytes`). -/
 def claimOf (root : Bytes) (ood : E) (point : List E) (value : E) : Bytes :=
@@ -566,7 +566,7 @@ end With
 /-- π1-rec4's verifier over Keccak-f[1600]. -/
 def verify (shape : Shape) (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes) :
     Option (List Bytes) :=
-  Id.run (verifyWith (fun s ↦ pure (keccakF1600 s)) shape setup programIv publicInput stream)
+  Id.run (verifyWith keccakPerm shape setup programIv publicInput stream)
 
 end Spec.Pi1
 
