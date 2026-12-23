@@ -2,6 +2,9 @@
 module
 
 public import Pi1.Ids.Final
+public import LeanVM.Protocol.Whir.Complete.Tables
+public import LeanVM.Protocol.EndToEnd.Complete.TableMath
+public import Pi1.Rounds.Mle
 
 @[expose] public section
 
@@ -155,6 +158,60 @@ theorem not_relOfWords {RelK : Spec.Bytes → List ℕ → Pi1.Sound.Chain.Words
     (vals : List E) (w : Pi1.Sound.Chain.Words)
     (h : ¬ RelK pi ((vals.take 6).map fun x ↦ x.c0.lane.toNat) w) : ¬ relOfWords RelK (pi, vals.take 6) (stk w) :=
   fun hr ↦ h (hr w rfl)
+
+/-! ## A zero-extended stack's fold -/
+
+theorem foldl_range'_mul (f : ℕ → E) : ∀ (k a : ℕ) (c : E),
+    (List.range' a k).foldl (fun acc j ↦ acc * f j) c = c * ∏ i ∈ Finset.range k, f (a + i)
+  | 0, _, c => by simp
+  | k + 1, a, c => by
+    rw [List.range'_succ, List.foldl_cons, foldl_range'_mul f k (a + 1), Finset.prod_range_succ']
+    simp only [add_zero]
+    rw [show (∏ i ∈ Finset.range k, f (a + 1 + i)) = ∏ i ∈ Finset.range k, f (a + (i + 1)) from
+      Finset.prod_congr rfl fun i _ ↦ by rw [add_assoc, add_comm 1 i]]
+    ring
+
+/-- **`stackFold`**: a zero-extended stack's fold at a point is its multilinear extension at the point's first
+coordinates, times the extension's factors. -/
+theorem stackFold (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E) (hn : w.1 ≤ V) (hr : r.length = V) :
+    foldAll (stE (stk w) w.1) r 0 =
+      extOf w.1 V r * LeanVM.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1) := by
+  obtain ⟨n, W⟩ := w
+  simp only at hn ⊢
+  rw [UniSound.foldAll_eq_sum, hr]
+  simp only [zero_mul, zero_add]
+  have hpow : 2 ^ n ≤ 2 ^ V := Nat.pow_le_pow_right (by norm_num) hn
+  rw [← Finset.sum_subset (Finset.range_mono hpow) (fun u hu hu' ↦ by
+      simp only [Finset.mem_range, not_lt] at hu hu'
+      simp [stE, show ¬ u < 2 ^ n by omega])]
+  rw [LeanVM.Protocol.Whir.Complete.multilinearEval_eq_sum n _ _ (by simp) (by simp [hr]; omega), Finset.mul_sum]
+  refine Finset.sum_congr rfl fun u hu ↦ ?_
+  have hu' : u < 2 ^ n := Finset.mem_range.mp hu
+  have hst : stE (stk ⟨n, W⟩) n u = (W.toList.map ofK).getD u 0 := by
+    simp [stE, stk, hu', List.getD_eq_getElem?_getD]
+  have hcube : cubeEq r V u = cubeEq r n u * extOf n V r := by
+    unfold extOf
+    rw [foldl_range'_mul, one_mul]
+    unfold cubeEq
+    conv_lhs => rw [show V = n + (V - n) by omega, Finset.prod_range_add]
+    congr 1
+    refine Finset.prod_congr rfl fun i hi ↦ ?_
+    have hi' := Finset.mem_range.mp hi
+    rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hu' (Nat.pow_le_pow_right (by norm_num) (by omega)))]
+    simp only [Bool.false_eq_true, ↓reduceIte, add_zero]
+    rw [getElem!_pos r (n + i) (by omega), List.getD_eq_getElem _ _ (by omega)]
+    norm_num
+  have heq : LeanVM.Protocol.Verifier.eqEval (LeanVM.Protocol.EndToEnd.boolPoint n u) (r.take n) = cubeEq r n u := by
+    rw [LeanVM.Protocol.EndToEnd.Complete.eqEval_eq_prod_range _ _ n (by simp [LeanVM.Protocol.EndToEnd.boolPoint])
+      (by simp; omega)]
+    unfold cubeEq
+    refine Finset.prod_congr rfl fun k hk ↦ ?_
+    have hk' := Finset.mem_range.mp hk
+    simp only [LeanVM.Protocol.EndToEnd.boolPoint, List.getD_eq_getElem?_getD, List.getElem?_map,
+      List.getElem?_range hk', List.getElem?_take, hk', ↓reduceIte, Option.map_some, Option.getD_some]
+    split_ifs <;> ring
+  rw [hst, hcube, heq]
+  ring
 
 end Pi1.Ids
 
