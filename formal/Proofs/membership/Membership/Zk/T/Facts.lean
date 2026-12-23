@@ -163,6 +163,87 @@ theorem exists_masks_cells (S : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool 
     have hA0 : tA masks.toArray u (pos x) = 0 := by simp [tA, hu]
     simp only [Bool.true_eq_false, ↓reduceIte, hA0, mul_zero, add_zero, hW, hu']
 
+/-- An admitted shape is `T`'s: `2^(20 + 6)` data words. -/
+theorem valid_eq {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) :
+    n = 20 + 6 ∧ logInvRate = 1 := hv
+
+/-- **The claim reads the data alone** (C1). -/
+theorem t_layoutEval (data : Vector K tDataLen) (masks : Vector K (2 ^ (20 + 1 + 5 + 2)))
+    (p : Vector E (20 + 6)) :
+    Masked.evalWords (tTab (n := 20 + 1 + 5) data masks) (tPt p).toList =
+      Masked.evalWords (tTab (n := 20 + 1 + 5) data (Vector.replicate _ 0)) (tPt p).toList := by
+  rw [eval_tTab_point, eval_tTab_point]
+
+/-- The rows of level `0` of `T` are in `T`'s domain, where (C2) holds. -/
+theorem c2_inRange (Q : List ℕ) : ∀ y ∈ rowPoints (inRange (2 ^ (20 + 1 + 1 + 1)) Q),
+    cTwo 20 y ≠ 0 := by
+  rintro y ⟨π, hπ, rfl⟩
+  exact cTwo_ofBits_ne_zero π (by simpa [inRange] using (List.mem_filter.1 hπ).2)
+
+/-- **Lemma 6′'s cancelling masks in `T`'s layout.** -/
+theorem t_cancel (p : Vector E (20 + 6)) (z : List E) (coins : Masked.Level0Coins)
+    (hgood : ZkLayout.good (20 + 6) 1 p z coins) (data : Vector K tDataLen)
+    (hdata : ZkLayout.value data p = 0) :
+    ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
+      Masked.Invisible (20 + 6 + 2) 1 (ZkLayout.point p).toList z coins (ZkLayout.table data masks) := by
+  obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw, hkz⟩ := hgood
+  have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas z coins.queries := by
+    have := hbad 21 rfl
+    rwa [show (Masked.Level0Coins.toZk coins).alphas = coins.alphas from rfl, tShuffleN_eq] at this
+  have hN := tconds_of_not_bad (d := 20) (by norm_num) eKap_limb fstar_limb p hw coins.alphas z hα
+    hz hαK hzK coins.queries (2 ^ (20 + 1 + 1 + 1)) hQ hbad' (c2_inRange _) hkz
+  obtain ⟨S, A, hS, hA, hview⟩ := exists_cells_cancelling (R := 1) (by norm_num) coins.queries hN
+    (tD (tDataOf data.toArray)) (fun v x'' f₀ f₁ hv ↦ tD_high _ v hv x'' f₀ f₁)
+  obtain ⟨masks, hcells⟩ := exists_masks_cells S A hS hA
+  have hP : tableEval (tTab (n := 20 + 1 + 5) data masks) (tPointFn c₁T c₂T (qOf p)) = 0 := by
+    rw [← multilinearEval_toList, ← tPt_toList]
+    exact (t_layoutEval data masks p).trans hdata
+  have hv := hview (tTab data masks) (hcells data) hP
+  rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
+  refine ⟨masks, ?_⟩
+  rw [show (ZkLayout.point p).toList = _ from tPt_toList p]
+  exact invisible_of_zk (LeanPcs.Zk.invisible_of_viewVanishes hα hv)
+
+/-- **Lemma 6′'s row-moving masks in `T`'s layout.** -/
+theorem t_moveBlock (p : Vector E (20 + 6)) (z : List E) (coins : Masked.Level0Coins) (leaf : Nat)
+    (hgood : ZkLayout.good (20 + 6) 1 p z { coins with queries := leaf :: coins.queries })
+    (hleaf : leaf < 2 ^ (20 + 6 - 4 + 1))
+    (hq : ∀ q ∈ coins.queries, q < 2 ^ (20 + 6 - 4 + 1) ∧ q ≠ leaf)
+    (block : List K) (hblock : block.length = 17) :
+    ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
+      Masked.Invisible (20 + 6 + 2) 1 (ZkLayout.point p).toList z coins
+        (ZkLayout.table (Vector.replicate _ 0) masks) ∧
+      ZkLayout.rowBlock (LeanVM.Prover.stackWordFast (20 + 6 + 2) 1
+        (ZkLayout.table (Vector.replicate _ 0) masks).toArray leaf) = block := by
+  obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw, hkz⟩ := hgood
+  have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas z (leaf :: coins.queries) := by
+    have := hbad 21 rfl
+    rwa [show (Masked.Level0Coins.toZk { coins with queries := leaf :: coins.queries }).alphas =
+      coins.alphas from rfl, tShuffleN_eq] at this
+  have hin : inRange (2 ^ (20 + 1 + 1 + 1)) (leaf :: coins.queries) = leaf :: coins.queries := by
+    refine List.filter_eq_self.2 fun q hq' ↦ ?_
+    rcases List.mem_cons.1 hq' with rfl | hq'
+    · simpa using hleaf
+    · simpa using (hq q hq').1
+  have hN := tconds_of_not_bad (d := 20) (by norm_num) eKap_limb fstar_limb p hw coins.alphas z hα
+    hz hαK hzK (leaf :: coins.queries) (2 ^ (20 + 1 + 1 + 1)) hQ hbad' (c2_inRange _) hkz
+  rw [hin] at hN
+  obtain ⟨A, hA, hview⟩ := exists_cells_moving_row (R := 1) (by norm_num) (by norm_num)
+    coins.queries leaf hleaf hq hN (fun i : Fin 17 ↦ block.getD i 0)
+  obtain ⟨masks, hcells⟩ := exists_masks_cells (fun _ _ _ _ ↦ 0) A (fun _ _ _ _ h ↦ absurd rfl h) hA
+  have hc : ∀ x h u, cell (tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) masks) x h u =
+      tCells (fun _ _ _ _ ↦ 0) (fun _ _ _ _ ↦ 0) A x h u := fun x h u ↦ by
+    rw [hcells, tD_zero]
+  obtain ⟨hv, hτ⟩ := hview _ hc
+  rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
+  refine ⟨masks, ?_, ?_⟩
+  · rw [show (ZkLayout.point p).toList = _ from tPt_toList p]
+    exact invisible_of_zk (LeanPcs.Zk.invisible_of_viewVanishes hα hv)
+  have hb : List.ofFn (fun i : Fin 17 ↦ block.getD i 0) = block :=
+    List.ext_getElem (by simp [hblock]) fun i _ h2 ↦ by
+      rw [List.getElem_ofFn, List.getD_eq_getElem _ _ h2]
+  · exact hτ.trans hb
+
 end Facts
 
 end Membership.Zk.T
