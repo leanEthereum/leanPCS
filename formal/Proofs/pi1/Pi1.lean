@@ -4,6 +4,9 @@ public import PcsUse
 public import KeccakVmProofs
 public import Security.Pi1
 public import Pi1.Graph.Main
+-- WP-π1s: knowledge soundness
+public import Pi1.Sound.Statement
+public import Pi1.Sound.Game
 
 /-!
 # Pi1
