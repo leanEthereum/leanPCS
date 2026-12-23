@@ -170,43 +170,68 @@ def kappaShareR (spec : VerifierSpec) (t : Nat) (acc : Option (Nat × Nat)) : Op
 def paddedR (point : List Nat) (vars : Nat) : Option (List Nat) := do
   pure (point ++ List.replicate (vars - point.length) (← cnst g 0))
 
+/-- What `quotient_claim` computes before its one inversion. -/
+structure QPre (α : Type) where
+  z : α
+  aT : α
+  aS : α
+  cH : α
+  tz : α
+  y1 : α
+  y2 : α
+  n1 : α
+  p1 : α
+  p2 : α
+  p3 : α
+  p4 : α
+  all : α
+  deriving Inhabited, DecidableEq
+
+/-- `quotient_claim` before its inversion: `num₁`, and the product `w_m Y₁ Y₂ B C_d c_h` to invert. -/
+def quotientPreR (w : Array Nat) (alpha t sigmaT den cDen : Nat) (num1 : Nat → Nat → Nat → Nat → Option Nat) :
+    Option (QPre Nat) := do
+  let z ← atR w (w.size - 1)
+  let aT ← add g alpha t
+  let aS ← add g alpha sigmaT
+  let cH ← mul g aT aS
+  let tz ← mul g t z
+  let y1 ← add g cH tz
+  let y2 ← add g cH (← mul g tz z)
+  let n1 ← num1 z aT aS cH
+  let p1 ← mul g z y1
+  let p2 ← mul g p1 y2
+  let p3 ← mul g p2 den
+  let p4 ← mul g p3 cDen
+  let all ← mul g p4 cH
+  pure ⟨z, aT, aS, cH, tz, y1, y2, n1, p1, p2, p3, p4, all⟩
+
+/-- `quotient_claim` after its inversion: the claim's point and value. -/
+def quotientPostR (w : Array Nat) (t den cDen : Nat) (q : QPre Nat) : Option (List Nat × Nat) := do
+  let mm := w.size - 1
+  let invAll ← inverseR g q.all
+  let invP4 ← mul g invAll q.cH
+  let invP3 ← mul g invP4 cDen
+  let invP2 ← mul g invP3 den
+  let invY2 ← mul g invP2 q.p1
+  let invP1 ← mul g invP2 q.y2
+  let invY1 ← mul g invP1 q.z
+  let invZ ← mul g invP1 q.y1
+  let one ← cnst g 1
+  let wInvs ← (List.range mm).reverse.foldlM (fun (acc : List Nat) l ↦ do
+    pure ((← mul g (← add g one (← atR w l)) (acc.headD 0)) :: acc)) [invZ]
+  let z0 ← mul g q.tz invY1
+  let z1 ← mul g (← mul g q.tz q.z) invY2
+  let value ← mul g (← mul g (← mul g (← mul g (← cnst g extension.2) t) q.cH) q.n1) invP4
+  let u ← (List.range mm).mapM fun l ↦ add3 g one (wInvs.getD l 0) (wInvs.getD (l + 1) 0)
+  let point ← paddedR g (u ++ [z0, z1, ← cnst g extension.1.1, ← cnst g extension.1.2]) (stackVars mm).2.1
+  pure (point, value)
+
 /-- `quotient_claim`: the claim on `Q` from the identity at `t`, `num₁` given. -/
 def quotientClaimR (w : Array Nat) (alpha t sigmaT den cDen : Nat)
     (num1 : Nat → Nat → Nat → Nat → Option Nat) : RecM (List Nat × Nat) := do
-  let mm := w.size - 1
-  let z ← lift (atR w mm)
-  let aT ← lift (add g alpha t)
-  let aS ← lift (add g alpha sigmaT)
-  let cH ← lift (mul g aT aS)
-  let tz ← lift (mul g t z)
-  let y1 ← lift (add g cH tz)
-  let y2 ← lift (do add g cH (← mul g tz z))
-  let n1 ← lift (num1 z aT aS cH)
-  let p1 ← lift (mul g z y1)
-  let p2 ← lift (mul g p1 y2)
-  let p3 ← lift (mul g p2 den)
-  let p4 ← lift (mul g p3 cDen)
-  let all ← lift (mul g p4 cH)
-  requireNonzeroR all
-  lift do
-    let invAll ← inverseR g all
-    let invP4 ← mul g invAll cH
-    let invP3 ← mul g invP4 cDen
-    let invP2 ← mul g invP3 den
-    let invY2 ← mul g invP2 p1
-    let invP1 ← mul g invP2 y2
-    let invY1 ← mul g invP1 z
-    let invZ ← mul g invP1 y1
-    let one ← cnst g 1
-    let wInvs ← (List.range mm).reverse.foldlM (fun (acc : List Nat) l ↦ do
-      pure ((← mul g (← add g one (← atR w l)) (acc.headD 0)) :: acc)) [invZ]
-    let ((ey0, ey1), scale) := extension
-    let z0 ← mul g tz invY1
-    let z1 ← mul g (← mul g tz z) invY2
-    let value ← mul g (← mul g (← mul g (← mul g (← cnst g scale) t) cH) n1) invP4
-    let u ← (List.range mm).mapM fun l ↦ add3 g one (wInvs.getD l 0) (wInvs.getD (l + 1) 0)
-    let point ← paddedR g (u ++ [z0, z1, ← cnst g ey0, ← cnst g ey1]) (stackVars mm).2.1
-    pure (point, value)
+  let q ← lift (quotientPreR g w alpha t sigmaT den cDen num1)
+  requireNonzeroR q.all
+  lift (quotientPostR g w t den cDen q)
 
 /-! ## The reduction -/
 
