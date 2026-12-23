@@ -380,6 +380,42 @@ theorem commit_readyF_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
       subst hC'
       exact hA ⟨C, hC, hn⟩
 
+/-! ## The challenge -/
+
+/-- **The challenge after a root is one call of `π`** at its input, read as an out-of-domain coordinate. -/
+theorem sampleWith_chal {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
+    {st : Bytes} (hst : st.length = 32) (root : Digest320) (v : E) :
+    ((⟨st, []⟩ : Spec.Membership.Chain).absorbAll [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
+        (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v]).sampleWith π =
+      (fun y ↦ (oodCoord y, (⟨KeccakHash.digestBytes (stateDigest y), []⟩ : Spec.Membership.Chain))) <$>
+        π (blockInput (chalData st root v)) := by
+  have hin : ((⟨st, []⟩ : Spec.Membership.Chain).absorbAll
+      [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
+        (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v]) =
+      ⟨st, [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
+        (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v]⟩ := by
+    simp [Spec.Membership.Chain.absorbAll, Spec.Membership.Chain.absorb]
+  rw [hin, Spec.Membership.Chain.sampleWith]
+  simp only
+  rw [show st ++ [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
+      (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v].flatMap
+        (fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) = chalData st root v from rfl,
+    keccak256With_short π _ (by rw [chalData_length hst]; omega)]
+  simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def, oodCoord]
+  rfl
+
+/-- **A challenge after a root whose inputs are new** falls in a set as a uniform state's coordinate does. -/
+theorem prEvent_chal_le {st : Bytes} (hst : st.length = 32) {s : RomSim} {c : RomCache} (root : Digest320) (v : E)
+    (hr : ReadyF s c (chalFamily st root)) (B : E → Prop) :
+    Pr{let w ← runS (((⟨st, []⟩ : Spec.Membership.Chain).absorbAll
+        [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
+          (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v]).sampleWith lazyOps.perm) s c}[B w.1.1.1] =
+      Pr{let y ← $ᵗ Common.KState320}[B (oodCoord (state320Equiv.symm y))] := by
+  rw [sampleWith_chal _ hst, runS_map, runS_perm]
+  obtain ⟨next, hdist, -⟩ := simStep_fresh (hr _ ⟨v, rfl⟩)
+  rw [show state320Equiv (blockInput (chalData st root v)) = chalState st root v from rfl] at *
+  rw [prEvent_map, prEvent_map, hdist.prEvent_eq, prEvent_map]
+
 end LeanPcs.Zk.Masked
 
 end
