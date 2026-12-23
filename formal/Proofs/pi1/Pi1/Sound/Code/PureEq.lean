@@ -95,7 +95,7 @@ theorem linearise_eq (tuple : List KeccakVm.Form) (weights : List E) (sent : Arr
   simp only [zero_eq, pure_bind]
   rw [foldlM_congr_pure _ (fun (acc : E × Array (Nat × E)) (p : KeccakVm.Form × E) ↦
       p.1.terms.foldl (lineariseStepE sent p.2) acc) fun acc p ↦ ?_]
-  · rfl
+  · simp only [pure_bind]
   · obtain ⟨form, weight⟩ := p
     refine foldlM_congr_pure _ _ (fun acc mc ↦ ?_) _ _
     obtain ⟨known, terms⟩ := acc
@@ -106,13 +106,9 @@ theorem linearise_eq (tuple : List KeccakVm.Form) (weights : List E) (sent : Arr
     · simp only [hc, ↓reduceIte, const_eq, mul_eq, pure_bind]
       rcases monomial with _ | ⟨i, _ | ⟨j, _ | ⟨k, rest⟩⟩⟩
       · simp
-      · rcases h1 : sent[i]?.join with _ | a <;> simp only [h1] <;> simp [addTermE] <;> split <;> rename_i hf <;>
-          simp [hf]
-      · rcases h1 : sent[i]?.join with _ | a <;> rcases h2 : sent[j]?.join with _ | b <;> simp only [h1, h2] <;>
-          simp [addTermE] <;> split <;> rename_i hf <;> simp [hf]
-      · simp
-
-      · rcases h1 : sent[i]?.join with _ | a <;> simp only [h1] <;> simp [addTermE] <;> split <;> rename_i hf <;> simp [hf]
+      · rcases h1 : sent[i]?.join with _ | a
+        · simp only [h1]; simp only [addTermE]; split <;> (rename_i hf; simp [hf])
+        · simp [h1]
       · rcases h1 : sent[i]?.join with _ | a <;> rcases h2 : sent[j]?.join with _ | b <;> simp only [h1, h2] <;>
           simp [addTermE] <;> split <;> rename_i hf <;> simp [hf]
       · simp
@@ -128,7 +124,13 @@ theorem samePoint_eq (p q : List E) : samePoint (M := ChannelM m) p q = samePoin
 theorem mergeTerm_eq (terms : Array (Column × Nat × Nat × E)) (column : Column) (p twist : Nat) (c : E) :
     (mergeTerm terms column p twist c : ChannelM m _) = pure (mergeTermE terms column p twist c) := by
   unfold mergeTerm mergeTermE
-  split <;> simp
+  split
+  · rename_i i hi
+    have h' : terms.findIdx? (fun x ↦ x.1 == column && x.2.1 == p && x.2.2.1 == twist) = some i := hi
+    simp [h']
+  · rename_i hi
+    have h' : terms.findIdx? (fun x ↦ x.1 == column && x.2.1 == p && x.2.2.1 == twist) = none := hi
+    simp [h']
 
 theorem combine_eq (relations : List (Relation E)) (commitment : Commitment) (rho : E) :
     (combine relations commitment rho : ChannelM m (Option (Combined E))) =
@@ -149,6 +151,7 @@ theorem combine_eq (relations : List (Relation E)) (commitment : Commitment) (rh
         (points, terms, value, scale * rho)) fun acc relation ↦ ?_]
     · simp only [pure_bind]
       rw [arrayFoldlM_congr_pure _ _ (fun b a ↦ mergeTerm_eq _ _ _ _ _)]
+      simp only [pure_bind]
       rfl
     · obtain ⟨points, terms, value, scale⟩ := acc
       simp only [mul_eq, add_eq, pure_bind]
@@ -323,18 +326,18 @@ theorem constraintRelation_eq (shape : Shape) (parts : List (TablePart E)) (publ
     unfold constraintTableStepE
     simp only [vanishingRatio_eq, pure_bind]
     rw [foldlM_congr_pure _ (fun (acc : E) c ↦ acc * (part.sent.getD c none).getD default) (fun _ _ ↦ by simp)]
-    by_cases hj : table.opcode = opJump
-    · have hs : ¬ table.opcode = opSha3 := by rw [hj]; decide
-      simp [hj, hs]
-    · by_cases hs : table.opcode = opSha3
+    by_cases hj : table.opcode = KeccakVm.opJump
+    · have hs : ¬ table.opcode = KeccakVm.opSha3 := by rw [hj]; decide
+      simp [hj, KeccakVm.opJump, KeccakVm.opSha3]
+    · by_cases hs : table.opcode = KeccakVm.opSha3
       · simp only [hj, hs, ↓reduceIte, pure_bind, mul_eq, add_eq, coordinatesAt_eq]
         refine foldlM_congr_pure _ _ (fun acc nc ↦ ?_) _ _
         obtain ⟨known, terms, power⟩ := acc
         obtain ⟨name, column⟩ := nc
         unfold constraintSlotStepE
-        rcases hk : keccakSlot name with _ | slot
+        rcases hk : KeccakVm.keccakSlot name with _ | slot
         · simp [hk]
-        · by_cases ho : keccakSlotOffset name ≠ 0 <;> simp [hk, ho]
+        · by_cases ho : KeccakVm.keccakSlotOffset name ≠ 0 <;> simp [hk, ho, hs]
       · simp [hj, hs]
 
 

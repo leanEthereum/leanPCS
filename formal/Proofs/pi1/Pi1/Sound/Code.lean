@@ -5,7 +5,6 @@ public import Pi1.Sound.Code.Rounds
 public import Pi1.Sound.Code.Sumcheck
 public import Pi1.Sound.Code.Pure
 public import Pi1.Sound.Code.Program
-public import Pi1.Sound.Code.Values
 
 /-!
 # π1-rec4's code-level link
