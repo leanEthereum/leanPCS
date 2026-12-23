@@ -209,7 +209,7 @@ def HeapLayout.new (logMemory logBytecode : Nat) (heights : List Nat) : HeapLayo
     [(.memory, logMemory), (.bytecode, logBytecode)] ++ (heights.zipIdx.map fun (r, t) ↦ (.table t, r))
   let used := used.mergeSort fun a b ↦ a.2 > b.2 || (a.2 == b.2 && a.1.order ≤ b.1.order)
   let total := used.foldl (fun acc (_, r) ↦ acc + 2 ^ r) 0
-  let d := Nat.log2 (total - 1) + 1
+  let d := log2Ceil total
   let base := 2 ^ d
   let (blocks, offset) := used.foldl (fun (blocks, offset) (leaves, r) ↦
     (blocks ++ [⟨leaves, r, base + offset⟩], offset + 2 ^ r)) (([] : List Block), 0)
