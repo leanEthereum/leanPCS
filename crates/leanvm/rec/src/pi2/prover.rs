@@ -51,6 +51,32 @@ const QUOTIENT_WORDS: usize = 11;
 /// Words copied by the workers in runs of this many (`parallel::map_collect` writes each run whole).
 const COPY_RUN: usize = 64;
 
+/// `src` copied into `dst` (as long) by the workers.
+fn copy_into(dst: &mut [F64], src: &[F64]) {
+    const RUN: usize = 1 << 15;
+    assert_eq!(dst.len(), src.len());
+    parallel::chunks_mut(dst, RUN, |i, c| c.copy_from_slice(&src[i * RUN..][..c.len()]));
+}
+
+/// Each column's coefficients from its values on `offset + V`, the columns in a file mapping
+/// ([`Setup::map_files`]): one at a time through a buffer on the heap (copied in, transformed, copied back), so that
+/// the transform's passes run over anonymous memory and the file's pages are written once, not once a pass (a phone
+/// writes a mapping's dirty pages back to its storage, again after each pass that dirties them).
+fn coefficients_through_heap(cols: [&mut [F64]; 3], offset: F64) {
+    let mut buffer = ntt::zeros(cols[0].len());
+    for col in cols {
+        copy_into(&mut buffer, col);
+        ntt::coefficients_cols(&mut [&mut buffer[..]], offset);
+        copy_into(col, &buffer);
+    }
+}
+
+/// With [`Setup::map_files`], whether `q`'s values on the extension coset and their transforms are on the heap (its
+/// three columns, `6 N` words, 0.75 GiB at `2^24` positions), copied into `Q`'s file once made: on iOS, whose
+/// footprint has room for them (a 4 GB Android has not: there they are made in the file, each column transformed
+/// through the heap).
+const Q_ON_HEAP: bool = cfg!(target_os = "ios");
+
 /// The `B` coefficients from the novel ones (or back), into a new column (no copy of `novel` first).
 fn b_coefficients(novel: &[F64]) -> Vec<F64> {
     ntt::subset_sums_of_cols(&[novel]).pop().expect("one column")
@@ -68,8 +94,10 @@ const SUBCOSETS: usize = 2;
 /// The parts `Memory::Low` encodes each coset of `Q`'s codeword in (`lean_pcs_prover`'s `CommitOptions::parts`).
 const QUOTIENT_PARTS: usize = 2;
 
-/// The parts with [`Setup::map_files`]: the encode's buffer a quarter of a coset (0.34 GB at `2^24` positions).
-const FILES_QUOTIENT_PARTS: usize = 4;
+/// The parts with [`Setup::map_files`]: the encode's buffer a quarter of a coset (0.34 GB at `2^24` positions); on
+/// iOS, whose footprint has room for half a coset, two (four sweeps of `Q`'s file rather than eight; on a 4 GB Android
+/// two were slower).
+const FILES_QUOTIENT_PARTS: usize = if cfg!(target_os = "ios") { 2 } else { 4 };
 
 const _: () =
     assert!(QUOTIENT_PARTS.is_power_of_two() && FILES_QUOTIENT_PARTS.is_power_of_two() && SUBCOSETS.is_power_of_two());
@@ -697,6 +725,7 @@ fn quotient_on_extension(
     h_novel: [&[F64]; 3],
     [alpha, gamma]: [F192; 2],
     [l0, l1, l2]: [&mut [F64]; 3],
+    in_file: bool,
 ) {
     let (m, r, n) = (circuit.log_n, circuit.log_row, circuit.n());
     let big = 2 * n;
@@ -1007,13 +1036,9 @@ fn quotient_on_extension(
         eprintln!("    q: {numerator:7.3} s  the numerators over Z_V");
     }
     lap(""); // the clock, from here
-    // The three columns' transforms in the same dispatches.
-    // With files, one column at a time: each transform's passes stay within its own `2N` words (a working set a third
-    // as large, for a system short of memory).
-    if setup.files.is_some() {
-        for l in [l0, l1, l2] {
-            ntt::coefficients_cols(&mut [l], offset);
-        }
+    // The three columns' transforms in the same dispatches; in a file, one at a time through the heap.
+    if in_file {
+        coefficients_through_heap([l0, l1, l2], offset);
     } else {
         ntt::coefficients_cols(&mut [l0, l1, l2], offset);
     }
@@ -1419,25 +1444,37 @@ fn prove_inner(
         debug_assert_eq!((h_slot(1), q_slot(1), EMPTY_SLOTS), (4, 5, [3, 7, 11, 12, 13, 14, 15]));
         // `κ` read only if nonzero (none in D8t's circuits).
         let kappa_zero = setup.kappa_on_d.is_empty() && setup.kappa_novel.is_empty();
-        h_on_v(
-            circuit,
-            &setup.sigma_on_v,
-            (!kappa_zero).then_some(&circuit.kappa[..]),
-            &w,
-            alpha,
-            &gammas,
-            run,
-            [&mut *h0, &mut *h1, &mut *h2],
-        );
-        // Not read again (freed here if taken).
-        drop(w);
-        // The three columns' transforms in the same dispatches.
+        // With files, `h` made and transformed on the heap (`3 N` words, before the quotient's buffers), then written
+        // to its file once.
+        let mut h_heap = if files.is_some() { ntt::zeros(3 * n) } else { Vec::new() };
+        {
+            let [a, b, c] = if files.is_some() {
+                let (a, rest) = h_heap.split_at_mut(n);
+                let (b, c) = rest.split_at_mut(n);
+                [a, b, c]
+            } else {
+                [&mut *h0, &mut *h1, &mut *h2]
+            };
+            h_on_v(
+                circuit,
+                &setup.sigma_on_v,
+                (!kappa_zero).then_some(&circuit.kappa[..]),
+                &w,
+                alpha,
+                &gammas,
+                run,
+                [&mut *a, &mut *b, &mut *c],
+            );
+            // Not read again (freed here if taken).
+            drop(w);
+            // The three columns' transforms in the same dispatches.
+            ntt::coefficients_cols(&mut [a, b, c], F64::ZERO);
+        }
         if files.is_some() {
-            for h in [&mut *h0, &mut *h1, &mut *h2] {
-                ntt::coefficients_cols(&mut [h], F64::ZERO);
+            for (k, h) in [&mut *h0, &mut *h1, &mut *h2].into_iter().enumerate() {
+                copy_into(h, &h_heap[k * n..(k + 1) * n]);
             }
-        } else {
-            ntt::coefficients_cols(&mut [&mut *h0, &mut *h1, &mut *h2], F64::ZERO);
+            drop(h_heap);
         }
         // `Σ_V h` is `h`'s top novel coefficient (`Σ_V X_(N-1) = 1`): `H = x h'` fits its slot, and the claim on `Q`
         // holds, exactly when it is the public side's `c(α)`.
@@ -1448,15 +1485,29 @@ fn prove_inner(
         );
         let delta = top + public_side_value;
         lap("h on V_m, its coefficients", &mut timings);
-        quotient_on_extension(
-            circuit,
-            spec,
-            setup,
-            &w_novel,
-            [&*h0, &*h1, &*h2],
-            [alpha, gamma],
-            [&mut *q0, &mut *q1, &mut *q2],
-        );
+        if files.is_some() && Q_ON_HEAP {
+            let mut q_heap = ntt::zeros(6 * n);
+            {
+                let (a, rest) = q_heap.split_at_mut(2 * n);
+                let (b, c) = rest.split_at_mut(2 * n);
+                let (hd, ab) = ([&*h0, &*h1, &*h2], [alpha, gamma]);
+                quotient_on_extension(circuit, spec, setup, &w_novel, hd, ab, [a, b, c], false);
+            }
+            for (k, q) in [&mut *q0, &mut *q1, &mut *q2].into_iter().enumerate() {
+                copy_into(q, &q_heap[2 * n * k..2 * n * (k + 1)]);
+            }
+        } else {
+            quotient_on_extension(
+                circuit,
+                spec,
+                setup,
+                &w_novel,
+                [&*h0, &*h1, &*h2],
+                [alpha, gamma],
+                [&mut *q0, &mut *q1, &mut *q2],
+                files.is_some(),
+            );
+        }
         // `H = x h'` (`quotient::poly::mul_x`: `x h` without its coefficient `N`, which is `x (h + Σ_V h · L_0)`, `h'`
         // for a witness), then `G`'s slots, which held `h`, zeroed.
         for (h, hh) in [(&mut *h0, &mut *hh0), (&mut *h1, &mut *hh1), (&mut *h2, &mut *hh2)] {
