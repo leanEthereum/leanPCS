@@ -86,18 +86,18 @@ end Split
 /-- The cut's request, if any. -/
 def selR : CutR → Option (Statement × Witness)
   | .inl _ => none
-  | .inr (statement, witness, _) => some (statement, witness)
+  | .inr ⟨(statement, witness, _), _⟩ => some (statement, witness)
 
 /-- The cut's continuation. -/
 def decR : CutR → Option Proof → Rpm.Comp Bool
   | .inl b => fun _ ↦ pure b
-  | .inr (_, _, d) => d
+  | .inr ⟨(_, _, d), _⟩ => d
 
 /-- The cut with `hybW1`'s prover's answer at its request (none if `D` stopped first). -/
 noncomputable def withMasked (c : CutR) : Rpm.Comp (CutR × Option (Option Proof)) :=
   match c with
   | .inl _ => pure (c, none)
-  | .inr (statement, witness, _) => (c, ·) <$> maskedRpm statement witness
+  | .inr ⟨(statement, witness, _), _⟩ => (c, ·) <$> maskedRpm statement witness
 
 /-- `hybW1`'s prover refused at the cut's request. -/
 def refusedR : CutR × Option (Option Proof) → Bool
@@ -116,20 +116,21 @@ def finTrue : CutR → Bool
 /-- The rest of a cut, `false` if `D` stopped first. -/
 noncomputable def finishF (answer : Statement → Witness → Rpm.Comp (Option Proof)) : CutR → Rpm.Comp Bool
   | .inl _ => pure false
-  | .inr (statement, witness, d) => answer statement witness >>= d
+  | .inr ⟨(statement, witness, d), _⟩ => answer statement witness >>= d
 
 theorem finish_split (answer : Statement → Witness → Rpm.Comp (Option Proof)) (pre : Rpm.Comp CutR) :
     Rpm.Pr (Rpm.run (pre >>= finish answer)) (· = true) =
       Rpm.Pr (Rpm.run (pre >>= fun c ↦ pure (finTrue c))) (· = true) +
         Rpm.Pr (Rpm.run (pre >>= finishF answer)) (· = true) :=
-  pr_split pre _ _ finTrue (fun c hc ↦ by rcases c with b | x <;> simp_all [finTrue, finish, finishF])
-    (fun c hc ↦ by rcases c with b | x <;> simp_all [finTrue, finish, finishF])
+  pr_split pre _ _ finTrue
+    (fun c hc ↦ by rcases c with b | ⟨⟨st, w, d⟩, hs⟩ <;> simp_all [finTrue, finish, finishF])
+    (fun c hc ↦ by rcases c with b | ⟨⟨st, w, d⟩, hs⟩ <;> simp_all [finTrue, finish, finishF])
 
 theorem deployedGame_eq (pre : Rpm.Comp CutR) :
     deployedGame pre selR decR = pre >>= finishF Security.Membership.honestProof := by
   unfold deployedGame
   refine bind_congr fun c ↦ ?_
-  rcases c with b | ⟨st, w, d⟩ <;> rfl
+  rcases c with b | ⟨⟨st, w, d⟩, hs⟩ <;> rfl
 
 /-- `hybW1`'s prover, a refusal read as no proof, against `false` on a refusal: within the refusal's probability. -/
 theorem masked_close (pre : Rpm.Comp CutR) :
@@ -139,14 +140,14 @@ theorem masked_close (pre : Rpm.Comp CutR) :
         Rpm.Pr (Rpm.run (pre >>= finishF maskedNone)) (· = true) + abortR pre := by
   let f : CutR × Option (Option Proof) → Rpm.Comp Bool := fun a ↦ match a.1 with
     | .inl _ => pure false
-    | .inr (_, _, d) => d (a.2.getD none)
+    | .inr ⟨(_, _, d), _⟩ => d (a.2.getD none)
   let g : CutR × Option (Option Proof) → Rpm.Comp Bool := fun a ↦ match a.1 with
     | .inl _ => pure false
-    | .inr (_, _, d) => orFalse d a.2
+    | .inr ⟨(_, _, d), _⟩ => orFalse d a.2
   have ef : pre >>= finishF maskedNone = pre >>= withMasked >>= f := by
     rw [bind_assoc]
     refine bind_congr fun c ↦ ?_
-    rcases c with b | ⟨st, w, d⟩
+    rcases c with b | ⟨⟨st, w, d⟩, hs⟩
     · rfl
     · simp only [finishF, withMasked, maskedNone]
       rw [bind_map_left, bind_map_left]
@@ -154,13 +155,13 @@ theorem masked_close (pre : Rpm.Comp CutR) :
     unfold maskedGame
     rw [bind_assoc]
     refine bind_congr fun c ↦ ?_
-    rcases c with b | ⟨st, w, d⟩
+    rcases c with b | ⟨⟨st, w, d⟩, hs⟩
     · rfl
     · simp only [withMasked, selR, decR]
       rw [bind_map_left]
   have hfg : ∀ a, refusedR a = false → f a = g a := by
     rintro ⟨c, o⟩ ha
-    rcases c with b | ⟨st, w, d⟩
+    rcases c with b | ⟨⟨st, w, d⟩, hs⟩
     · rfl
     · rcases o with _ | p
       · simp [refusedR] at ha

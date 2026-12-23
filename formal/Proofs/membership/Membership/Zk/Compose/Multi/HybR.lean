@@ -54,7 +54,7 @@ noncomputable def hybR (j : Nat) : MultiDistinguisher → Nat → Rpm.Comp Bool
     else hybR j (k none) n
 
 /-- What the cut returns: `D`'s verdict, or a request in scope and the continuation on its answer. -/
-abbrev CutR : Type := Bool ⊕ (Statement × Witness × (Option Proof → Rpm.Comp Bool))
+abbrev CutR : Type := Bool ⊕ {x : Statement × Witness × (Option Proof → Rpm.Comp Bool) // InScope x.1 x.2.1}
 
 open Classical in
 /-- **`D` cut at its request in scope numbered `j`** (counted from `n`), the earlier ones answered by `maskedNone`,
@@ -63,15 +63,15 @@ noncomputable def cutR (j : Nat) : MultiDistinguisher → Nat → Rpm.Comp CutR
   | .pure b, _ => pure (.inl b)
   | .query (.model q) k, n => Rpm.Free.ask q >>= fun r ↦ cutR j (k r) n
   | .query (.prove statement witness) k, n =>
-    if InScope statement witness then
+    if h : InScope statement witness then
       if n < j then maskedNone statement witness >>= fun p ↦ cutR j (k p) (n + 1)
-      else pure (.inr (statement, witness, fun p ↦ (k p).interp Security.Membership.realAnswer))
+      else pure (.inr ⟨(statement, witness, fun p ↦ (k p).interp Security.Membership.realAnswer), h⟩)
     else cutR j (k none) n
 
 /-- The rest of a cut with an answer computation for its request. -/
 noncomputable def finish (answer : Statement → Witness → Rpm.Comp (Option Proof)) : CutR → Rpm.Comp Bool
   | .inl b => pure b
-  | .inr (statement, witness, d) => answer statement witness >>= d
+  | .inr ⟨(statement, witness, d), _⟩ => answer statement witness >>= d
 
 theorem realAnswer_prove (statement : Statement) (witness : Witness) [Decidable (InScope statement witness)] :
     Security.Membership.realAnswer (.prove statement witness) =
@@ -125,11 +125,11 @@ theorem hybR_cut_dep (j : Nat) : ∀ (D : MultiDistinguisher) (n : Nat), n ≤ j
     classical
     by_cases h : InScope statement witness
     · by_cases hj : n < j
-      · simp only [hybR, cutR, h, hj, ↓reduceIte, bind_assoc]
+      · simp only [hybR, cutR, h, hj, ↓reduceIte, ↓reduceDIte, bind_assoc]
         exact bind_congr fun p ↦ hybR_cut_dep j (k p) (n + 1) (by omega)
-      · simp only [hybR, cutR, h, hj, ↓reduceIte, pure_bind, finish]
+      · simp only [hybR, cutR, h, hj, ↓reduceIte, ↓reduceDIte, pure_bind, finish]
         exact bind_congr fun p ↦ hybR_real j (k p) (n + 1) (by omega)
-    · simp only [hybR, cutR, h, ↓reduceIte]
+    · simp only [hybR, cutR, h, ↓reduceIte, ↓reduceDIte]
       exact hybR_cut_dep j (k none) n hn
 
 /-- **Hybrid `j + 1` is the cut at `j`, then `hybW1`'s proof, then the continuation.** -/
@@ -144,11 +144,11 @@ theorem hybR_cut_mask (j : Nat) : ∀ (D : MultiDistinguisher) (n : Nat), n ≤ 
     have hj1 : n < j + 1 := by omega
     by_cases h : InScope statement witness
     · by_cases hj : n < j
-      · simp only [hybR, cutR, h, hj, hj1, ↓reduceIte, bind_assoc]
+      · simp only [hybR, cutR, h, hj, hj1, ↓reduceIte, ↓reduceDIte, bind_assoc]
         exact bind_congr fun p ↦ hybR_cut_mask j (k p) (n + 1) (by omega)
-      · simp only [hybR, cutR, h, hj, hj1, ↓reduceIte, pure_bind, finish]
+      · simp only [hybR, cutR, h, hj, hj1, ↓reduceIte, ↓reduceDIte, pure_bind, finish]
         exact bind_congr fun p ↦ hybR_real (j + 1) (k p) (n + 1) (by omega)
-    · simp only [hybR, cutR, h, ↓reduceIte]
+    · simp only [hybR, cutR, h, ↓reduceIte, ↓reduceDIte]
       exact hybR_cut_mask j (k none) n hn
 
 /-- info: 'Membership.Zk.Compose.Multi.hybR_cut_mask' depends on axioms: [propext, Classical.choice, Quot.sound] -/
