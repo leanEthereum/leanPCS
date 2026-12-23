@@ -311,6 +311,54 @@ theorem exists_masks_T (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool →
       by_contra hne
       exact hon (hμ v x'' (Ne.symm hne))
 
+/-! ## Additivity -/
+
+/-- A word of an array of `ofFn`, any default. -/
+theorem getD_ofFn' {α : Type} {n : ℕ} (f : Fin n → α) (i : ℕ) (d : α) :
+    (Array.ofFn f).getD i d = if h : i < n then f ⟨i, h⟩ else d := by
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
+  split_ifs <;> rfl
+
+/-- A word of a sum of tables. -/
+theorem getD_addWords' {m : ℕ} (a b : Vector K m) (j : ℕ) :
+    (LeanPcs.Zk.addWords a b).toArray.getD j 0 = a.toArray.getD j 0 + b.toArray.getD j 0 :=
+  LeanPcs.Zk.getD_addWords a b j
+
+/-- `T`'s data words are additive in the data. -/
+theorem word_tDataOf_add (a b : Vector K tDataLen) (f g x : ℕ) :
+    (tDataOf (LeanPcs.Zk.addWords a b).toArray).word tKernel f g x =
+      (tDataOf a.toArray).word tKernel f g x + (tDataOf b.toArray).word tKernel f g x := by
+  unfold TData.word tDataOf
+  simp only [getD_ofFn']
+  split_ifs <;> (try simp only [getD_ofFn']) <;> (try split_ifs) <;> (try simp only [getD_ofFn'])
+    <;> (try split_ifs) <;> first | simp only [getD_addWords'] | simp
+
+/-- **`T`'s words are additive** in the data and the masks together. -/
+theorem tWord_add (a b : Vector K tDataLen) (m m' : Vector K (2 ^ (20 + 1 + 5 + 2))) (X F L : ℕ) :
+    tWord (tDataOf (LeanPcs.Zk.addWords a b).toArray) (LeanPcs.Zk.addWords m m').toArray X F L =
+      tWord (tDataOf a.toArray) m.toArray X F L + tWord (tDataOf b.toArray) m'.toArray X F L := by
+  unfold tWord
+  simp only [LeanPcs.Zk.getD_addWords, word_tDataOf_add]
+  split_ifs <;> ring
+
+/-- Two tables with the same cells are equal. -/
+theorem eq_of_cells {e : ℕ} (a b : Vector K (2 ^ (e + 7))) (h : ∀ x hb u, cell a x hb u = cell b x hb u) :
+    a = b := by
+  refine Vector.ext fun i hi ↦ ?_
+  obtain ⟨⟨x, hb, u⟩, hp⟩ := (idx_bijective (e := e)).2 ⟨i, hi⟩
+  have hi' : idx x hb u = i := congrArg Fin.val hp
+  have := h x hb u
+  unfold cell at this
+  simp only [hi'] at this
+  exact this
+
+/-- **`T`'s table is additive** in the data and the masks together. -/
+theorem tTab_add (a b : Vector K tDataLen) (m m' : Vector K (2 ^ (20 + 1 + 5 + 2))) :
+    tTab (n := 20 + 1 + 5) (LeanPcs.Zk.addWords a b) (LeanPcs.Zk.addWords m m') =
+      LeanPcs.Zk.addWords (tTab a m) (tTab b m') := by
+  refine eq_of_cells (e := 20 + 1) _ _ fun x h u ↦ ?_
+  rw [cell_tTab, LeanPcs.Zk.M2.cell_addWords, cell_tTab, cell_tTab, tWord_add]
+
 end Membership.Zk.T
 
 end
