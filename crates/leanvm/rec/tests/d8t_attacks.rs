@@ -213,7 +213,7 @@ impl Piop {
             &adapt::witness(w),
             false,
         );
-        claims_hold(&proved, &self.setup)
+        claims_hold(&proved, &self.setup).try_into().expect("three claims")
     }
 }
 

@@ -61,3 +61,4 @@ history describe code that is no longer deployed.
   π1-rec4 and π2, the costs before and after, soundness.
 - [`night/s32gas.md`](night/s32gas.md): **S32**, π2's circuit in rows of 32 (`2^23`), the prover-optimized option
   (benchmark 2.b: 78,344 gas, the recursion's prover −41%).
+- [`night/s32diet.md`](night/s32diet.md): S32 with the sumcheck fold (`PI2_FOLD=sumcheck`): 930 B, 64,520 gas.

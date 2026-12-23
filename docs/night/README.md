@@ -43,6 +43,9 @@ Every protocol change was reviewed adversarially by an agent that did not write 
   ends.
 - [`s32gas.md`](s32gas.md): **S32**, π2's circuit in rows of 32 (`2^23`), an option (`PI2_ROWS=32`, benchmark 2.b):
   1,146 B and 78,344 gas for the recursion's prover −41% (−45% on a Galaxy S25).
+- [`s32diet.md`](s32diet.md): S32 with **the sumcheck fold** (`PI2_FOLD=sumcheck`): the row's 32 values replaced by a
+  sumcheck over the fold values' cube and a second claim on `W`, the indicators summed by subspace runs: 930 B and
+  64,520 gas (S32: 78,344).
 - [`nowhir.md`](nowhir.md): one WHIR prover: every commitment and opening by leanVM's `lean_pcs_prover`,
   `crates/whir` removed (membership +3.4% on AVX2).
 

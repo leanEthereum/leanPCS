@@ -39,7 +39,8 @@ use quotient::ntt::{self, ESplat, Ex8, Kx8, Kx8U, MixedSum};
 
 use super::circuit::{Circuit, Formula, Lin, Read};
 use super::verifier::{
-    CLAIMS, EMPTY_SLOTS, Pi2Stack, QUOTIENT_SLOTS, Reduced, Spec, claim, h_slot, q_slot, stack_vars,
+    EMPTY_SLOTS, Fold, Pi2Stack, QUOTIENT_SLOTS, Reduced, Spec, at_t, claim, h_slot, pushes_bilinear, q_slot,
+    stack_vars, theta_coefficients,
 };
 
 /// The leading slots of `Q`'s stack the prover holds and commits (`H`, `q`, `G` for limbs 0, 1; `H`, `q` for limb 2):
@@ -314,6 +315,14 @@ impl Stack {
         match self {
             Self::Heap(committed) => committed.ood,
             Self::Lent(oracle, _) => oracle.ood,
+        }
+    }
+
+    /// An opening of `claim` that keeps the stack (the sumcheck fold's second claim on `W`, before its last).
+    fn open_ref(&self, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
+        match self {
+            Self::Heap(committed) => pcs_claim::lean_pcs::open(committed, claim),
+            Self::Lent(oracle, words) => oracle.open(words, claim),
         }
     }
 
@@ -1280,6 +1289,10 @@ mod cheat {
         ConstH(F192),
         /// An honest `Q`, `σ(t)` sent off by this.
         ShiftSigma(F192),
+        /// The sumcheck fold: `Θ` sent off by this (the first round's `c_1`), the later rounds' polynomials the honest
+        /// ones (so their sums carry the error), and `ĝ(r_1) / eq(0, r_1)` the value that makes the last round check:
+        /// the generic way to prove a false `Θ`.
+        ShiftTheta(F192),
     }
 }
 
@@ -1328,7 +1341,7 @@ fn prove_inner(
     };
     let [wv, qv, _] = stack_vars(m);
     let public_input = &super::verifier::public_input_of(claim).expect("π2's resolved claim");
-    let mut writer = KeccakWriter::new(super::verifier::seed(iv, claim));
+    let mut writer = KeccakWriter::new(super::verifier::seed(spec, iv, claim));
     for (read, value) in circuit.reads.iter().zip(values) {
         match (*read, *value) {
             (Read::Integer(bytes), PublicValue::Integer(x)) => writer.send_integer(x, bytes as usize),
@@ -1519,7 +1532,7 @@ fn prove_inner(
             }
         }
         match cheat {
-            Cheat::None | Cheat::ShiftSigma(_) => {}
+            Cheat::None | Cheat::ShiftSigma(_) | Cheat::ShiftTheta(_) => {}
             Cheat::AbsorbInG => (h0[0], h1[0], h2[0]) = (F64(delta.c0), F64(delta.c1), F64(delta.c2)),
             Cheat::AbsorbInK(slot) => k_words[(slot - 12) * n] = F64(delta.c0),
             Cheat::OverflowInQ => {
@@ -1607,8 +1620,18 @@ fn prove_inner(
     if let Cheat::ShiftSigma(e) = cheat {
         sigma_t += e;
     }
-    folds.iter().chain([&sigma_t]).for_each(|&x| writer.send(E::from(x)));
-    let _rho = writer.sample();
+    match spec.fold {
+        Fold::Values => {
+            folds.iter().chain([&sigma_t]).for_each(|&x| writer.send(E::from(x)));
+            let _rho = writer.sample();
+        }
+        Fold::Sumcheck => {
+            // `σ(t)` is not sent: the verifier solves the last round's check for it.
+            let public: Vec<E> = public.iter().map(|&x| E::from(x)).collect();
+            let at = [alpha, gamma, t].map(E::from);
+            sumcheck_fold(spec, &public, at, E::from(sigma_t), &folds, &mut writer, cheat);
+        }
+    }
     lap("t: the values", &mut timings);
 
     let stream = writer.stream;
@@ -1624,12 +1647,190 @@ fn prove_inner(
     }
 }
 
-/// The three openings, one a claim: `W`'s, the setup's, `Q`'s (the contract's order).
-pub struct Openings {
-    pub proofs: [pcs_claim::lean_pcs::Proof; CLAIMS],
+/// The quadratic form `Θ(u) = Θ_0 + Σ_c L_c u_c + Σ_{(a, b)} M_ab u_a u_b` of the row's cells that the identity reads
+/// ([`super::verifier::Fold::Sumcheck`]): `X u_0 + Y A(u, u)` (`verifier::theta_coefficients`, `verifier::pushes_bilinear`),
+/// its coefficients read off the verifier's own function at unit vectors (`A(p, q)` is a constant, a linear form in `p`
+/// and a bilinear form in `(p, q)`, which is how the sumcheck's last round evaluates it).
+struct ThetaForm {
+    constant: E,
+    linear: Vec<E>,
+    bilinear: Vec<(usize, usize, E)>,
 }
 
-/// The three claims, in the contract's order (`W`, the setup, `Q`): each the EIP draft's PCS claim on its commitment
+fn theta_form(spec: &Spec, public: &[E], [alpha, gamma, t]: [E; 3], sigma_t: E) -> ThetaForm {
+    let width = 1usize << spec.log_row;
+    let at = at_t(spec, public, alpha, gamma, t);
+    let zero = vec![E::default(); width];
+    let unit = |c: usize| {
+        let mut v = zero.clone();
+        v[c] = E::new(1, 0, 0);
+        v
+    };
+    let (c, den) = pushes_bilinear(spec, &at, &zero, &zero);
+    let (x, y) = theta_coefficients(&at, alpha, t, sigma_t, den);
+    let linear_at: Vec<E> = (0..width)
+        .map(|a| pushes_bilinear(spec, &at, &unit(a), &zero).0)
+        .collect();
+    // The products the formulas read: the shared atoms' and every other formula's (cells relative to its role).
+    let mut pairs = std::collections::BTreeSet::new();
+    if let Some(plan) = &spec.sums {
+        pairs.extend(plan.products.iter().copied());
+    }
+    for (gi, g) in spec.groups.iter().enumerate() {
+        if spec.sums.as_ref().is_some_and(|plan| plan.groups[gi].is_some()) {
+            continue;
+        }
+        for (_, a, b) in &g.formula.products {
+            for (_, ca) in &a.terms {
+                for (_, cb) in &b.terms {
+                    pairs.insert((*ca as usize ^ g.role, *cb as usize ^ g.role));
+                }
+            }
+        }
+    }
+    let bilinear = pairs
+        .into_iter()
+        .map(|(a, b)| {
+            let m = pushes_bilinear(spec, &at, &unit(a), &unit(b)).0 + linear_at[a];
+            (a, b, y * m)
+        })
+        .collect();
+    let mut linear: Vec<E> = linear_at.iter().map(|&l| y * (l + c)).collect();
+    linear[0] = linear[0] + x;
+    ThetaForm {
+        constant: y * c,
+        linear,
+        bilinear,
+    }
+}
+
+/// The sumcheck fold's stream after `σ(t)` ([`super::verifier::Fold::Sumcheck`], `docs/night/s32diet.md`): the
+/// degree-2 sumcheck of `F(k_1, k_2) = M(k_1, k_2) a_{k_1} a_{k_2} + L(k_1) a_{k_1} [k_2 = 0] + Θ_0 [k_1 = k_2 = 0]`
+/// over `x = k_1 + 2^r k_2`, its top bit first (`M`, `L` the form's coefficients in the fold values' basis: the cell
+/// `c` is `Σ_k eq(k, y(c)) a_k`), then `ĝ(r_1) / eq(0, r_1)` and `ĝ(r_2) / eq(0, r_2)`.
+fn sumcheck_fold(
+    spec: &Spec,
+    public: &[E],
+    challenges: [E; 3],
+    sigma_t: E,
+    folds: &[F192],
+    writer: &mut KeccakWriter,
+    cheat: Cheat,
+) {
+    let r = spec.log_row;
+    let width = 1usize << r;
+    let one = E::new(1, 0, 0);
+    let form = theta_form(spec, public, challenges, sigma_t);
+    let t = challenges[2];
+    let mut w = vec![t];
+    for l in 0..r {
+        let x = w[l];
+        w.push(x.square() + x);
+    }
+    // `A[c][k] = eq(k, y(c))`, `y_l(c) = w_l + ω_{c >> l}`.
+    let basis: Vec<Vec<E>> = (0..width)
+        .map(|c| {
+            let y: Vec<E> = (0..r).map(|l| w[l] + E::from(F192::from(point(c >> l)))).collect();
+            (0..width)
+                .map(|k| (0..r).fold(one, |acc, l| acc * if k >> l & 1 == 1 { y[l] } else { one + y[l] }))
+                .collect()
+        })
+        .collect();
+    let a: Vec<E> = folds.iter().map(|&x| E::from(x)).collect();
+    let size = width * width;
+    let mut tp = vec![E::default(); size];
+    for &(ca, cb, m) in &form.bilinear {
+        for k2 in 0..width {
+            let mb = m * basis[cb][k2];
+            for k1 in 0..width {
+                tp[k1 + (k2 << r)] = tp[k1 + (k2 << r)] + mb * basis[ca][k1];
+            }
+        }
+    }
+    let mut tr = vec![E::default(); size];
+    for k in 0..width {
+        tr[k] = (0..width).fold(E::default(), |acc, c| acc + form.linear[c] * basis[c][k]);
+    }
+    let mut ts = vec![E::default(); size];
+    ts[0] = form.constant;
+    let mut ta: Vec<E> = (0..size).map(|x| a[x & (width - 1)]).collect();
+    let mut tb: Vec<E> = (0..size).map(|x| a[x >> r]).collect();
+    let mut sum = (0..size).fold(E::default(), |acc, x| {
+        acc + tp[x] * ta[x] * tb[x] + tr[x] * ta[x] + ts[x]
+    });
+    let mut point_x = vec![E::default(); 2 * r];
+    for round in 0..2 * r {
+        let half = tp.len() / 2;
+        let mut c = [E::default(); 4];
+        for j in 0..half {
+            let lin = |v: &[E]| (v[j], v[j] + v[j + half]);
+            let ((p0, p1), (a0, a1), (b0, b1), (r0, r1), (s0, s1)) = (lin(&tp), lin(&ta), lin(&tb), lin(&tr), lin(&ts));
+            let (pa0, pa1, pa2) = (p0 * a0, p0 * a1 + p1 * a0, p1 * a1);
+            c[0] = c[0] + pa0 * b0 + r0 * a0 + s0;
+            c[1] = c[1] + pa0 * b1 + pa1 * b0 + r0 * a1 + r1 * a0 + s1;
+            c[2] = c[2] + pa1 * b1 + pa2 * b0 + r1 * a1;
+            c[3] = c[3] + pa2 * b1;
+        }
+        assert!(c[3].is_zero(), "the rounds are of degree 2");
+        if round == 0 {
+            if let Cheat::ShiftTheta(e) = cheat {
+                c[1] = c[1] + E::from(e);
+            }
+            [c[0], c[1], c[2]].into_iter().for_each(|x| writer.send(x));
+        } else {
+            debug_assert!(
+                matches!(cheat, Cheat::ShiftTheta(_)) || c[1] + c[2] == sum,
+                "round {round}'s sum"
+            );
+            // The verifier's `c_1`: the honest one, unless `Θ` was sent off.
+            c[1] = sum + c[2];
+            [c[0], c[2]].into_iter().for_each(|x| writer.send(x));
+        }
+        let x = writer.sample();
+        point_x[2 * r - 1 - round] = x;
+        for v in [&mut tp, &mut ta, &mut tb, &mut tr, &mut ts] {
+            for j in 0..half {
+                v[j] = v[j] + x * (v[j] + v[j + half]);
+            }
+            v.truncate(half);
+        }
+        sum = c[0] + x * (c[1] + x * c[2]);
+    }
+    debug_assert!(
+        matches!(cheat, Cheat::ShiftTheta(_)) || sum == tp[0] * ta[0] * tb[0] + tr[0] * ta[0] + ts[0],
+        "the last round"
+    );
+    // `r_1`'s coordinates are `x`'s low bits, `r_2`'s its high bits.
+    let (alpha1, alpha2) = (ta[0], tb[0]);
+    let eq0 = |rho: &[E]| rho.iter().fold(one, |acc, &x| acc * (one + x));
+    let (r1, r2) = point_x.split_at(r);
+    let mut g1 = alpha1 * eq0(r1).inv();
+    let g2 = alpha2 * eq0(r2).inv();
+    if let Cheat::ShiftTheta(_) = cheat {
+        // The verifier's last round, `e_1 e_2 (X p_0 + Y A(p, q))` with `p = g eq(y(·), r_1)`, is affine in `g`: solved
+        // for the round's value `sum` (which carries the error).
+        let [alpha, gamma, t] = challenges;
+        let at = at_t(spec, public, alpha, gamma, t);
+        let q = super::verifier::eq_cells(&at.w, r2, g2);
+        let last = |g: E| {
+            let p = super::verifier::eq_cells(&at.w, r1, g);
+            let (num, den) = pushes_bilinear(spec, &at, &p, &q);
+            let (x, y) = theta_coefficients(&at, alpha, t, sigma_t, den);
+            eq0(r1) * eq0(r2) * (x * p[0] + y * num)
+        };
+        let (f0, f1) = (last(E::default()), last(one));
+        g1 = (sum + f0) * (f1 + f0).inv();
+    }
+    writer.send(g1);
+    writer.send(g2);
+}
+
+/// The openings, one a claim: `W`'s, the setup's, `Q`'s, and with the sumcheck fold `W`'s second (the contract's order).
+pub struct Openings {
+    pub proofs: Vec<pcs_claim::lean_pcs::Proof>,
+}
+
+/// π2's claims, in the contract's order (`W`, the setup, `Q`, and with the sumcheck fold `W`'s second): each the EIP draft's PCS claim on its commitment
 /// (the roots the proof commits, their out-of-domain answers, the setup's).
 pub fn claims(
     log_n: usize,
@@ -1637,7 +1838,7 @@ pub fn claims(
     roots: &[Hash; 2],
     setup_root: &Hash,
     setup_ood: F192,
-) -> [PcsClaim; CLAIMS] {
+) -> Vec<PcsClaim> {
     let [wv, qv, sv] = stack_vars(log_n);
     let pcs = |vars: usize, root: &Hash, ood: F192, c: &(Vec<E>, E)| {
         let (point, value) = claim(c);
@@ -1651,11 +1852,15 @@ pub fn claims(
         }
     };
     let [w_ood, q_ood] = reduced.oods.map(F192::from);
-    reduced.claims().map(|(stack, c)| match stack {
-        Pi2Stack::Witness => pcs(wv, &roots[0], w_ood, c),
-        Pi2Stack::Setup => pcs(sv, setup_root, setup_ood, c),
-        Pi2Stack::Quotient => pcs(qv, &roots[1], q_ood, c),
-    })
+    reduced
+        .claims()
+        .into_iter()
+        .map(|(stack, c)| match stack {
+            Pi2Stack::Witness => pcs(wv, &roots[0], w_ood, c),
+            Pi2Stack::Setup => pcs(sv, setup_root, setup_ood, c),
+            Pi2Stack::Quotient => pcs(qv, &roots[1], q_ood, c),
+        })
+        .collect()
 }
 
 pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) {
@@ -1676,15 +1881,18 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
         }
         proof
     };
-    let [cw, cs, cq] = claims(m, &reduced, &roots, &setup.root(), setup.ood());
+    let all = claims(m, &reduced, &roots, &setup.root(), setup.ood());
+    let (cw, cs, cq) = (&all[0], &all[1], &all[2]);
+    // The sumcheck fold's second claim on `W`, opened first: `W` is kept for it.
+    let pw2 = all
+        .get(3)
+        .map(|cw2| timed("W (second claim)", &mut || witness.open_ref(cw2)));
     let mut witness = Some(witness);
-    let pw = timed("W", &mut || {
-        witness.take().expect("W opened once").open_once(&cw, setup)
-    });
-    let ps = timed("setup", &mut || setup.open(&cs));
+    let pw = timed("W", &mut || witness.take().expect("W opened once").open_once(cw, setup));
+    let ps = timed("setup", &mut || setup.open(cs));
     let pq = match quotient {
         Stack::Heap(quotient) if setup.memory == Memory::Fast => {
-            let pq = timed("Q", &mut || pcs_claim::lean_pcs::open(&quotient, &cq));
+            let pq = timed("Q", &mut || pcs_claim::lean_pcs::open(&quotient, cq));
             // Q's stack back to the setup's spare, for the next proof's.
             if let Ok(mut spare) = setup.spare.lock() {
                 *spare = quotient.into_words();
@@ -1694,16 +1902,17 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
         quotient => {
             let mut quotient = Some(quotient);
             timed("Q", &mut || {
-                quotient.take().expect("Q opened once").open_once(&cq, setup)
+                quotient.take().expect("Q opened once").open_once(cq, setup)
             })
         }
     };
-    let proofs = [pw, ps, pq];
+    let mut proofs = vec![pw, ps, pq];
+    proofs.extend(pw2);
     (reduced, roots, Openings { proofs })
 }
 
-/// What the block's openings prove of π2's three claims: each opening with `pcs_claim::verify_claim` (the EIP draft's
-/// `pcs_verify`).
+/// What the block's openings prove of π2's claims (three; four with the sumcheck fold): one opening a claim, each with
+/// `pcs_claim::verify_claim` (the EIP draft's `pcs_verify`).
 pub fn verify_openings(
     log_n: usize,
     reduced: &Reduced<E>,
@@ -1712,26 +1921,35 @@ pub fn verify_openings(
     setup_ood: F192,
     openings: &Openings,
 ) -> Result<(), ::leanvm_verifier::VerifierError> {
-    for (claim, proof) in claims(log_n, reduced, roots, setup_root, setup_ood)
-        .iter()
-        .zip(&openings.proofs)
-    {
+    let claims = claims(log_n, reduced, roots, setup_root, setup_ood);
+    match openings.proofs.len().cmp(&claims.len()) {
+        std::cmp::Ordering::Less => return Err(::leanvm_verifier::VerifierError::ProofExhausted),
+        std::cmp::Ordering::Greater => return Err(::leanvm_verifier::VerifierError::ProofNotConsumed),
+        std::cmp::Ordering::Equal => {}
+    }
+    for (claim, proof) in claims.iter().zip(&openings.proofs) {
         pcs_claim::lean_pcs::verify_claim(claim, proof)?;
     }
     Ok(())
 }
 
-/// Whether each claim holds on the stacks (by evaluation), in the contract's order: `W`, the setup, `Q`.
-pub fn claims_hold(proved: &Proved, setup: &Setup) -> [bool; CLAIMS] {
+/// Whether each claim holds on the stacks (by evaluation), in the contract's order: `W`, the setup, `Q` (then `W`'s
+/// second claim with the sumcheck fold).
+pub fn claims_hold(proved: &Proved, setup: &Setup) -> Vec<bool> {
     let holds = |words: &[F64], c: &(Vec<E>, E)| {
         let (point, value) = claim(c);
         pcs_claim::evaluate_lanes(words, &point) == value
     };
-    proved.reduced.claims().map(|(stack, c)| match stack {
-        Pi2Stack::Witness => holds(proved.witness.words(), c),
-        Pi2Stack::Setup => holds(setup.words(), c),
-        Pi2Stack::Quotient => holds(proved.quotient.words(), c),
-    })
+    proved
+        .reduced
+        .claims()
+        .into_iter()
+        .map(|(stack, c)| match stack {
+            Pi2Stack::Witness => holds(proved.witness.words(), c),
+            Pi2Stack::Setup => holds(setup.words(), c),
+            Pi2Stack::Quotient => holds(proved.quotient.words(), c),
+        })
+        .collect()
 }
 
 #[cfg(test)]

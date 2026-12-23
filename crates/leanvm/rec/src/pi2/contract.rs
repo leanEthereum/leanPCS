@@ -39,7 +39,7 @@ use pcs_claim::lean_pcs::Root as Hash;
 use primitives::field::F192;
 
 use super::circuit::{Circuit, Read};
-use super::verifier::{CLAIM_BYTES, KEY_BYTES, NAME, Pi2Stack, Reduced, Spec, reduce, verify};
+use super::verifier::{CLAIM_BYTES, KEY_BYTES, Pi2Stack, Reduced, Spec, reduce, verify};
 use crate::circuit::spec::CallWord;
 
 /// What the contract is built for: the circuit's verifier, its IV, the setup's commitment, and π1's calls. Built by
@@ -239,7 +239,7 @@ pub fn claim_of_words(words: &[[u8; 32]]) -> PcsClaim {
 
 fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
     Entry {
-        name: NAME,
+        name: inst.spec.name(),
         iv: inst.iv,
         stream_len: recorded.stream_len,
         measure,
@@ -332,7 +332,7 @@ pub fn parity(inst: &Instance, recorded: &Recorded, claim: &[u8], stream: &[u8])
 }
 
 /// A verifying contract compiled, and the IV of its instance.
-type CachedCode = ([u8; 32], Vec<Vec<CallWord>>, Arc<Vec<u8>>);
+type CachedCode = (&'static [u8], [u8; 32], Vec<Vec<CallWord>>, Arc<Vec<u8>>);
 
 /// Gas enough for any run of the PIOP (the frame's limit is the transaction's to set).
 pub const AMPLE: u64 = 30_000_000;
@@ -340,15 +340,20 @@ pub const AMPLE: u64 = 30_000_000;
 /// The tests' chain: the verifying contract installed at [`PIOP`]. The contract is compiled once per instance (the
 /// last one asked for).
 pub fn chain(inst: &Instance, recorded: &Recorded) -> Chain {
-    // The contract is a function of the instance: its IV (π1's IV, the circuit's digest, the setup) and π1's calls.
+    // The contract is a function of the instance: its IV (π1's IV, the circuit's digest, the setup), π1's calls and its
+    // verifier's fold (its transcript's name).
     static CODE: OnceLock<Mutex<Option<CachedCode>>> = OnceLock::new();
     let code = {
         let mut cache = CODE.get_or_init(Default::default).lock().expect("the cached contract");
         match &*cache {
-            Some((iv, pi1, code)) if *iv == inst.iv && pi1.as_slice() == inst.pi1 => code.clone(),
+            Some((name, iv, pi1, code))
+                if *name == inst.spec.name() && *iv == inst.iv && pi1.as_slice() == inst.pi1 =>
+            {
+                code.clone()
+            }
             _ => {
                 let code = Arc::new(compile_verifier(inst, recorded, false).code);
-                *cache = Some((inst.iv, inst.pi1.to_vec(), code.clone()));
+                *cache = Some((inst.spec.name(), inst.iv, inst.pi1.to_vec(), code.clone()));
                 code
             }
         }

@@ -152,6 +152,7 @@ fn trace_to_recursion() {
             std::path::Path::new(&dir),
             Options {
                 log_width,
+                fold: leanvm_rec::pi2::verifier::Fold::from_env(),
                 fast,
                 late_stripe,
                 files,

@@ -241,7 +241,7 @@ fn false_statements_end_to_end() {
         for cheat in cheats {
             assert_eq!(
                 attempt("honest", &witness, &public_input, &values, &pi1_honest, cheat),
-                ([true; 3], true, true),
+                (vec![true; 3], true, true),
                 "the honest proof"
             );
         }
@@ -390,7 +390,7 @@ fn false_statements_end_to_end() {
                     &pi1,
                     Cheat::None
                 ),
-                ([true; 3], true, true)
+                (vec![true; 3], true, true)
             );
             let (hold, _, accepted) = attempt(
                 "the same, the real proof's claims declared",
@@ -469,7 +469,7 @@ fn false_statements_end_to_end() {
             &pi1_honest,
             Cheat::None,
         );
-        assert_eq!((hold, verified), ([true, true, false], false));
+        assert_eq!((hold, verified), (vec![true, true, false], false));
         let regions = c.row_regions();
         let one = c.regions.iter().position(|r| r.name == "one").expect("the one region") as u16;
         let one_rows: Vec<usize> = (0..regions.len()).filter(|&y| regions[y] == one).collect();
@@ -498,7 +498,7 @@ fn false_statements_end_to_end() {
                     &pi1_honest,
                     cheat,
                 );
-                assert_eq!((hold, verified), ([true, true, false], false));
+                assert_eq!((hold, verified), (vec![true, true, false], false));
             }
         }
         println!("{name}: every false statement leaves a false claim on Q, which its opening does not prove");
