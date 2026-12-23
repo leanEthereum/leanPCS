@@ -9,9 +9,9 @@ public import Security.Recursion
 
 `streamCells`: the cells of π2's circuit's plan at a deployment and π1's setup commitment, read off the compiler's run
 (`Pi2.Circuit.runFlow`, `Pi2.Circuit.runTrace`) as `Pi2.Circuit.streamOf` reads the stream: a hashed byte's eight free
-bits' anchors (`Flow.anchor` of the values `Trace.bitSelf`), a byte of a read never hashed its owner's limb's anchor
-(limb `2 − q/8`, byte `q % 8`). On a witness whose stream values are free (their producer `noneV`), these are the
-positions `streamOf` reads. And `valueAt` (what `Pi2.Sound.Table` proves `W`'s polynomial takes on `V_m`) is
+bits' places (`placeOf` of the values `Trace.bitSelf`: their producers), a byte of a read never hashed its owner's
+limb's place (limb `2 − q/8`, byte `q % 8`; a free value's anchor). Where each of those values sits at its place (the
+evaluated `Pi2.Sound.streamOk`), these are the positions `streamOf` reads (`Pi2.Sound.streamOf_eq`). And `valueAt` (what `Pi2.Sound.Table` proves `W`'s polynomial takes on `V_m`) is
 `Spec.Pi2.positionValue` (`valueAt_eq_positionValue`), the positions' values π2's extractor reads.
 -/
 
@@ -21,17 +21,20 @@ namespace Pi2.Sound
 
 open Finset LeanVM.Parameters Spec.Pi2 Pi2.Circuit
 
-/-- **The cells of a compiler's run**: per stream byte, its eight free bits' anchors, or its limb's anchor and index. -/
+/-- **Where a value sits**: its producer, or a free value's anchor. -/
+def placeOf (F : Flow) (u : Nat) : Nat :=
+  if F.producerOf u == Spec.Pi2.Compile.noneV then F.anchor.getD u Spec.Pi2.Compile.noneV else F.producerOf u
+
+/-- **The cells of a compiler's run**: per stream byte, its eight free bits' places, or its limb's place and index. -/
 def cellsOf (F : Flow) (tr : Trace) : List StreamCell :=
   let owner := freeOwner tr
   (List.range tr.hashed.size).map fun i ↦
     if tr.hashed.getD i false then
-      .bits ((List.range 8).map fun j ↦ F.anchor.getD (tr.bitSelf.getD (8 * i + j) 0) Spec.Pi2.Compile.noneV)
+      .bits ((List.range 8).map fun j ↦ placeOf F (tr.bitSelf.getD (8 * i + j) 0))
     else
       let id := owner.getD i Spec.Pi2.Compile.noneV
       match tr.nodes.getD id default with
-      | .input o _ => .limb (F.anchor.getD ((limbsOf tr id).getD (2 - (i - o) / 8) 0) Spec.Pi2.Compile.noneV)
-          ((i - o) % 8)
+      | .input o _ => .limb (placeOf F ((limbsOf tr id).getD (2 - (i - o) / 8) 0)) ((i - o) % 8)
       | _ => .zero
 
 /-- **π2's stream cells** at a deployment and π1's setup commitment: those of the compiler's run on π1's recorded

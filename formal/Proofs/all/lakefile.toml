@@ -141,6 +141,12 @@ root = "Test.Pi2CircuitCheck"
 name = "pi2-graph-check"
 root = "Test.Pi2GraphCheck"
 
+# π2's checks (`Pi2.Sound.setupCheck`: the compiled circuit's and its layout's) at the deployed setup commitments,
+# the hypothesis of `Pi2.Sound.checks`.
+[[lean_exe]]
+name = "pi2-checks"
+root = "Test.Pi2Checks"
+
 # The membership specification against the Rust's vectors (`v5z_statement_vectors`).
 [[lean_exe]]
 name = "membership-differential"
@@ -154,6 +160,11 @@ root = "Test.Pi2ContractCheck"
 [[lean_exe]]
 name = "membership-data-check"
 root = "Test.MembershipDataCheck"
+
+# π2's setup commitments computed in Lean (`Spec.Pi2.setupWords`, leanPCS's prover) against the deployed ones.
+[[lean_exe]]
+name = "pi2-setup-check"
+root = "Test.Pi2SetupCheck"
 
 # Membership's evaluated check `wiringCheck` (the `b` correction's denominator not zero), the hypothesis of its
 # completeness.

@@ -233,7 +233,12 @@ fn footer(w: &mut String, ns: &str) {
 fn render_circuits(rows: &str, made: &[(&Shape, Made)]) -> String {
     let mut out = String::new();
     let w = &mut out;
-    header(w, &format!("{rows}'s circuits"), &["Spec.Pi2.Circuit"], DATA);
+    header(
+        w,
+        &format!("{rows}'s circuits"),
+        &["Spec.Pi2.Compile", "Spec.Pi2.Data.Setup", "Spec.Pi1.Data.Graph", "Spec.Pi1.Data.Graph8"],
+        DATA,
+    );
     writeln!(w, "open LeanVM.Parameters").unwrap();
     writeln!(w).unwrap();
     for (shape, m) in made {
@@ -242,14 +247,19 @@ fn render_circuits(rows: &str, made: &[(&Shape, Made)]) -> String {
         } else {
             "8 signatures (`keccak8_rec4`'s setup roots)"
         };
-        circuit_def(w, rows, &format!("{}Circuit{}", rows.to_lowercase(), shape.suffix), at, &m.circuit);
+        // `σ` (`2^logN` tags) is not written out: the compiler's on π1's recorded graph, whose hash is `sigmaHash`.
+        let width = if rows == "D8t" { ".eight" } else { ".thirtyTwo" };
+        let (graph, iv) = if shape.suffix.is_empty() { ("graph", "pi1Iv") } else { ("graph8", "pi1Iv8") };
+        let sigma = format!("(compileLayout {width} Pi1.Data.{graph} {iv}).sigma");
+        let name = format!("{}Circuit{}", rows.to_lowercase(), shape.suffix);
+        circuit_def(w, rows, &name, at, &m.circuit, Some(&sigma));
     }
     footer(w, DATA);
     out
 }
 
-/// One circuit's Lean definition.
-fn circuit_def(w: &mut String, rows: &str, name: &str, at: &str, c: &Circuit) {
+/// One circuit's Lean definition; `σ` by the Lean expression `sigma`, or left empty (a circuit only a verifier reads).
+fn circuit_def(w: &mut String, rows: &str, name: &str, at: &str, c: &Circuit, sigma: Option<&str>) {
     {
         let spec = Spec::of(c);
         let (sigma_hash, kappa_hash) = column_hashes(c);
@@ -301,6 +311,9 @@ fn circuit_def(w: &mut String, rows: &str, name: &str, at: &str, c: &Circuit) {
         writeln!(w, "  kappa := [{}]", kappa.join(", ")).unwrap();
         writeln!(w, "  sigmaHash := {}", bytes_text(&sigma_hash)).unwrap();
         writeln!(w, "  kappaHash := {}", bytes_text(&kappa_hash)).unwrap();
+        if let Some(sigma) = sigma {
+            writeln!(w, "  sigma := {sigma}").unwrap();
+        }
         writeln!(w).unwrap();
     }
 }
@@ -444,7 +457,7 @@ fn vector_text(name: &str, log_width: u8, drop_one: bool) -> (String, Option<Str
         header(w, "the reference shape with a claim dropped, D8t (test data)", &["Spec.Pi2.Verifier"], TEST);
         writeln!(w, "open LeanVM.Parameters Spec.Pi2").unwrap();
         writeln!(w).unwrap();
-        circuit_def(w, "D8t", "circuit", "128 signatures, `F`'s claim encoded by the contract", &circuit);
+        circuit_def(w, "D8t", "circuit", "128 signatures, `F`'s claim encoded by the contract", &circuit, None);
         writeln!(
             w,
             "def dropped : Instance := ⟨circuit, ⟨LeanPcs.digestOfBytes {}, {}⟩, {},\n  [{}]⟩",

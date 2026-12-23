@@ -208,7 +208,7 @@ end Layout
 
 /-- **The PIOP's circuit** of the compiler's (`adapt::adapt`): every non-forward (block, role) a pair (a port's
 pull-less), formulas interned in first appearance; the reads: the hashed claims' hashes, the roots, the elements
-(narrow ones as such); a public term a port, tag `N + J`; `σ`'s and `κ`'s hashes. -/
+(narrow ones as such); a public term a port, tag `N + J`; `σ`'s and `κ`'s hashes, and `σ`. -/
 def adapt (c : Layout.Circuit) : Circuit :=
   let n := 2 ^ c.logN
   let (formulas, pairs) := c.pairsAndFormulas
@@ -220,7 +220,8 @@ def adapt (c : Layout.Circuit) : Circuit :=
     publicTerms := c.ports.zipIdx.map fun (p, j) ↦ ⟨n + j, c.portValue roots p.source⟩
     kappa
     sigmaHash := sigmaHashOf c.sigma
-    kappaHash := kappaHashOf n kappa }
+    kappaHash := kappaHashOf n kappa
+    sigma := c.sigma }
 
 end Spec.Pi2
 

@@ -53,6 +53,11 @@ path = "../keccak_vm"
 name = "eip-pi1"
 path = "../pi1"
 
+# Membership's additive transform (`Membership.Claims.Ntt`), which π2's setup shares (`ntt::coefficients`).
+[[require]]
+name = "eip-membership"
+path = "../membership"
+
 
 # The pins are leanVM `3f48028f`'s (`Proofs/lean_vm/lakefile.toml`), exactly: one revision of each in `formal/`.
 [[require]]

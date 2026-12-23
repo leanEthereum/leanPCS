@@ -2,11 +2,13 @@ module
 
 public import Spec.Pi2.Contract
 public import Spec.Schemes.LeanPcsProver
+public import Spec.Membership.Domain
 
 /-!
 # π2v10: the honest prover
 
-`crates/leanvm/rec/src/pi2/prover.rs` (`Setup`, `prove`, `open`) and `crates/leanvm/rec/src/circuit/plan.rs`: the
+`crates/leanvm/rec/src/pi2/prover.rs` (`Setup::new`, `prove`, `open`), `crates/membership/quotient/src/ntt.rs`
+(`coefficients_cols_of`, `subset_sums`) and `crates/leanvm/rec/src/circuit/plan.rs`: the
 setup's committed words, the honest prover, and where π2's witness holds π1's stream. For completeness and for the
 recursion's extractor.
 
@@ -20,10 +22,18 @@ namespace Spec.Pi2
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-- **The setup's committed words** of a circuit (`Setup::new`): `σ`'s novel-basis coefficients (`B`), `2^m` words,
-in its stack. STUB(WP-RC): the interpolation of `σ`'s points `ω_(σ(i))` is the honest prover's, not yet
-transcribed. -/
-opaque setupWords (c : Circuit) : Vector K (2 ^ c.setupShape.n) := Vector.replicate _ 0
+/-- **Novel to `B` coefficients** (`ntt::subset_sums` on `2^m` words): `b_k = Σ_(j ⊆ k) a_j`, one variable at a time. -/
+def subsetSums (m : Nat) (a : Array K) : Array K :=
+  (List.range m).foldl (fun a l ↦ Array.ofFn (n := a.size) fun p ↦
+    if p.val.testBit l then a.getD p.val 0 + a.getD (p.val - 2 ^ l) 0 else a.getD p.val 0) a
+
+/-- **The setup's committed words** of a circuit (`Setup::new`): `σ`'s values on `V_m`, the points `ω_(σ(i))`; their
+novel-basis coefficients (`ntt::coefficients_cols_of` at offset `0`, `Spec.Membership.coefficients`); their `B`
+coefficients (`subsetSums`), `2^m` words, the stack's leading ones (zero past them). -/
+def setupWords (c : Circuit) : Vector K (2 ^ c.setupShape.n) :=
+  let values : Array K := Array.ofFn (n := 2 ^ c.logN) fun i ↦ point (c.sigma.getD i.val 0)
+  let words := subsetSums c.logN (Membership.coefficients c.logN 0 values)
+  Vector.ofFn fun i ↦ words.getD i.val 0
 
 /-- **Position `i`'s value of a committed table** of `2^m` words: the words are the coefficients of the witness
 polynomial `w` in the novel basis on `V_m` (`prover.rs`), so `w(ω_i) = Σ_k words[k] Π_(l<m) (bit l of k ? S^l(ω_i) :
