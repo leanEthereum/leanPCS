@@ -60,17 +60,25 @@ def valuesCount : Nat := (tables.map tableReads).sum + 7
 
 /-! ## The batch's variables -/
 
-/-- **The batch's variables**: the largest stack's (`batch`'s `vars`), `C2`'s layout at the shape's chunks. -/
-def batchVars (shape : Shape) : Nat :=
-  let h := shape.heap.h
-  let constraintChunks := chunks (constraintCount shape)
-  let leafChunks := shape.heap.blocks.zipIdx.filterMap fun (block, index) ↦
+/-- **Each used heap block's leaf-quotient chunks** (`reduce`'s `leaf_chunks`): the memory's and the bytecode's
+`degree(2 (n − 1), n) + 1` coefficients, a table's `table_leaf_count`, `n = 2^r`. -/
+def leafChunksOf (shape : Shape) : List (Nat × List Nat) :=
+  shape.heap.blocks.zipIdx.filterMap fun (block, index) ↦
     match block.leaves with
     | .unused => none
     | .memory => some (index, chunks (degree (2 * (2 ^ block.r - 1)) (2 ^ block.r) + 1))
     | .bytecode => some (index, chunks (degree (2 * (2 ^ block.r - 1)) (2 ^ block.r) + 1))
     | .table tIdx => some (index, chunks (tableLeafCount (tables.getD tIdx default) block.r))
-  (stackLayouts shape (c2Columns h constraintChunks leafChunks)).foldl (fun m (_, l) ↦ max m l.vars) 0
+
+/-- **`C2`'s columns** as `reduce` lays them out at a shape. -/
+def c2ColumnsOf (shape : Shape) : List (Column × Nat × Bool) :=
+  c2Columns shape.heap.h (chunks (constraintCount shape)) (leafChunksOf shape)
+
+/-- **`C2`'s stack variables** at a shape. -/
+def c2Vars (shape : Shape) : Nat := (StackLayout.new (c2ColumnsOf shape)).vars
+
+/-- **The batch's variables**: the largest stack's (`batch`'s `vars`), `C2`'s layout at the shape's chunks. -/
+def batchVars (shape : Shape) : Nat := (stackLayouts shape (c2ColumnsOf shape)).foldl (fun m (_, l) ↦ max m l.vars) 0
 
 /-! ## The rounds -/
 
