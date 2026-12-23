@@ -8,17 +8,27 @@ members = [
     "crates/membership/*",
     "crates/leanvm/*",
     "crates/prover_alloc",
-    # leanVM 10a632c8, vendored (crates/upstream/README.md).
+    # leanVM, vendored (crates/upstream/README.md).
+    "crates/upstream/aggregation",
     "crates/upstream/allocator",
     "crates/upstream/bench_harness",
+    "crates/upstream/claims",
+    "crates/upstream/dispatch",
+    "crates/upstream/isa",
     "crates/upstream/keccak256",
+    "crates/upstream/lean_da",
+    "crates/upstream/lean_sphincs",
+    "crates/upstream/lean_xmss",
     "crates/upstream/verifier",
     "crates/upstream/lean_pcs/prover",
     "crates/upstream/lean_pcs/verifier",
     "crates/upstream/prover/fiat_shamir_prover",
+    "crates/upstream/prover/keccak_gkr",
+    "crates/upstream/prover/lean_vm_core",
     "crates/upstream/prover/parallel",
     "crates/upstream/prover/pcs",
     "crates/upstream/prover/primitives",
+    "crates/upstream/zkdsl_compiler",
 ]
 # Its own workspace: leanVM's aggregation of the benchmarks' openings, on leanVM's `lean_vm` crate by git.
 exclude = ["mobile/aggregate"]
@@ -63,6 +73,18 @@ keccak256 = { path = "crates/upstream/keccak256" }
 fiat_shamir_prover = { path = "crates/upstream/prover/fiat_shamir_prover" }
 pcs = { path = "crates/upstream/prover/pcs" }
 bench_harness = { path = "crates/upstream/bench_harness" }
+# leanVM 6a633f64's aggregation of leanPCS openings (and of signatures) into one leanVM proof, vendored in
+# `crates/upstream` with what it needs: the guest's compiler and ISA, the VM's prover and its Keccak GKR, the claims.
+aggregation = { path = "crates/upstream/aggregation" }
+claims = { path = "crates/upstream/claims" }
+dispatch = { path = "crates/upstream/dispatch" }
+isa = { path = "crates/upstream/isa" }
+keccak_gkr = { path = "crates/upstream/prover/keccak_gkr" }
+lean_da = { path = "crates/upstream/lean_da" }
+lean_sphincs = { path = "crates/upstream/lean_sphincs" }
+lean_vm_core = { path = "crates/upstream/prover/lean_vm_core" }
+lean_xmss = { path = "crates/upstream/lean_xmss" }
+zkdsl_compiler = { path = "crates/upstream/zkdsl_compiler" }
 # This repository.
 evm_link = { path = "crates/evm_link" }
 flock = { path = "crates/leanvm/flock" }

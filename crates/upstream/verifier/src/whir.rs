@@ -1,13 +1,12 @@
 //! WHIR opening.
 
 use crate::field::{E, K, powers};
+use crate::hash::Digest;
+use crate::layout::{MAX_STACKED_LOG, MIN_STACKED_LOG};
 use crate::multilinear::{eq_eval, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, sumcheck};
 use crate::{VerifierError, require};
 
-/// The PCS's least stack, as a log (upstream in `layout.rs`, removed here).
-pub const MIN_STACKED_LOG: usize = 16;
-pub const MAX_STACKED_LOG: usize = 30;
 /// The smallest `log_inv_rate` a proof can use, its code rate being `2^-log_inv_rate`.
 pub const MIN_LOG_INV_RATE: usize = 1;
 /// The largest `log_inv_rate` a proof can use.
@@ -172,6 +171,28 @@ pub trait Tree {
         row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError>;
+}
+
+/// leanVM's tree, of Keccak-256.
+pub struct KeccakTree;
+
+impl Tree for KeccakTree {
+    type Root = Digest;
+
+    fn next_root(transcript: &mut Transcript) -> Result<Digest, VerifierError> {
+        transcript.next_digest()
+    }
+
+    fn open(
+        transcript: &mut Transcript,
+        root: Digest,
+        height: usize,
+        queries: &[u64],
+        row_words: usize,
+        leaf_words: usize,
+    ) -> Result<Vec<Vec<K>>, VerifierError> {
+        transcript.merkle(root, height, queries, row_words, leaf_words)
+    }
 }
 
 /// Regroup a level's leaf words into the E values they encode, three per lane.

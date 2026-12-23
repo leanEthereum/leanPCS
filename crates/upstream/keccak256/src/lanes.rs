@@ -627,14 +627,12 @@ fn absorb_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], 
 
 /// Batched SHAKE256 of `data` split into `len`-byte inputs, each read to its first `out_len` bytes into `out`.
 /// `out_len` is a multiple of 8 up to 40: the first row of the state, which the last permutation alone computes. For
-/// public inputs of any length, where leanVM's `shake256_many` (secret inputs; not vendored here) takes one block and
-/// wipes its states.
+/// public inputs of any length, where [`shake256_many`](crate::shake256_many) takes one block and wipes its states.
 ///
 /// # Panics
 ///
 /// If `out_len` is not such a length, or `data` and `out` do not hold the same number of inputs.
-// `#[inline]` keeps it out of the crate's symbols, as leanVM's secret-input functions are (`hash_secret`; not vendored
-// here).
+// `#[inline]` keeps it out of the crate's symbols, as the secret-input functions are (`crate::hash_secret`).
 #[inline]
 pub fn shake256_hash_many(data: &[u8], len: usize, out: &mut [u8], out_len: usize) {
     shake256_hash_many_from_state(data, len, &[0; STATE_LANES], out, out_len);

@@ -13,3 +13,4 @@ workspace = true
 
 [dev-dependencies]
 sha3.workspace = true
+verifier.workspace = true

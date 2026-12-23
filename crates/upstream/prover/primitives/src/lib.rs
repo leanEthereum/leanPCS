@@ -24,6 +24,11 @@ pub fn log2_strict_usize(n: usize) -> usize {
     n.trailing_zeros() as usize
 }
 
+/// `ceil(log2(n))`, defined as 0 for `n <= 1`.
+pub fn log2_ceil_usize(n: usize) -> usize {
+    if n <= 1 { 0 } else { (n - 1).ilog2() as usize + 1 }
+}
+
 /// Plain data: no padding, and every bit pattern is a valid value.
 ///
 /// # Safety

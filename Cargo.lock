@@ -3,6 +3,29 @@
 version = 4
 
 [[package]]
+name = "aggregation"
+version = "0.1.0"
+dependencies = [
+ "claims",
+ "dispatch",
+ "fiat_shamir_prover",
+ "isa",
+ "keccak256",
+ "lean_da",
+ "lean_pcs_prover",
+ "lean_pcs_verifier",
+ "lean_sphincs",
+ "lean_vm_core",
+ "lean_xmss",
+ "pcs",
+ "primitives",
+ "rand 0.9.5",
+ "tracing",
+ "verifier",
+ "zkdsl_compiler",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -855,6 +878,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "claims"
+version = "0.1.0"
+dependencies = [
+ "lean_sphincs",
+ "lean_xmss",
+]
+
+[[package]]
 name = "const-hex"
 version = "1.19.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1149,6 +1180,15 @@ dependencies = [
  "block-buffer 0.12.1",
  "const-oid 0.10.2",
  "crypto-common 0.2.2",
+]
+
+[[package]]
+name = "dispatch"
+version = "0.1.0"
+dependencies = [
+ "isa",
+ "lean_vm_core",
+ "verifier",
 ]
 
 [[package]]
@@ -1621,6 +1661,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "isa"
+version = "0.1.0"
+dependencies = [
+ "verifier",
+]
+
+[[package]]
 name = "itertools"
 version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1748,6 +1795,20 @@ name = "keccak256"
 version = "0.1.0"
 dependencies = [
  "sha3",
+ "verifier",
+]
+
+[[package]]
+name = "keccak_gkr"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "parallel",
+ "pcs",
+ "primitives",
+ "rand 0.9.5",
+ "tracing",
+ "verifier",
 ]
 
 [[package]]
@@ -1772,6 +1833,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
+name = "lean_da"
+version = "0.1.0"
+dependencies = [
+ "keccak256",
+ "pcs",
+ "primitives",
+ "rand 0.9.5",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
 name = "lean_pcs_prover"
 version = "0.1.0"
 dependencies = [
@@ -1789,6 +1862,37 @@ name = "lean_pcs_verifier"
 version = "0.1.0"
 dependencies = [
  "verifier",
+]
+
+[[package]]
+name = "lean_sphincs"
+version = "0.1.0"
+dependencies = [
+ "keccak256",
+]
+
+[[package]]
+name = "lean_vm_core"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "isa",
+ "keccak_gkr",
+ "parallel",
+ "pcs",
+ "primitives",
+ "rand 0.9.5",
+ "tracing",
+ "verifier",
+ "zkdsl_compiler",
+]
+
+[[package]]
+name = "lean_xmss"
+version = "0.1.0"
+dependencies = [
+ "keccak256",
+ "rand 0.9.5",
 ]
 
 [[package]]
@@ -3609,6 +3713,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "zkdsl_compiler"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "isa",
+ "keccak256",
+ "lean_vm_core",
+ "parallel",
+ "primitives",
+ "verifier",
 ]
 
 [[package]]

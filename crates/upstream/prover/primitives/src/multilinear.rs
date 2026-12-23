@@ -24,6 +24,13 @@ pub fn interp_k(lo: F64, hi: F64, t: F192) -> F192 {
     F192::from(lo) + t.mul_base(lo + hi)
 }
 
+/// `eq(r, x) = ∏_i (1 + r_i + x_i)`. For Boolean `r`, this is the indicator
+/// of `x = r`; for arbitrary `r`, it is the multilinear interpolation weight.
+pub fn eq_eval(r: &[F192], x: &[F192]) -> F192 {
+    debug_assert_eq!(r.len(), x.len());
+    r.iter().zip(x).map(|(&ri, &xi)| F192::ONE + ri + xi).product()
+}
+
 /// The `eq(r, ·)` table over `n = r.len()` variables. See [`fill_eq_table`].
 pub fn eq_table(r: &[F192]) -> Vec<F192> {
     // SAFETY: the fill writes every element before it reads any.
@@ -112,6 +119,26 @@ fn fold_low_k(table: &[F64], chi: F192) -> Vec<F192> {
     (0..table.len() / 2)
         .map(|i| interp_k(table[2 * i], table[2 * i + 1], chi))
         .collect()
+}
+
+/// Marginalize the highest variable out of an `eq` table (in place), for a top-down sumcheck.
+/// `eq(r, 0) + eq(r, 1) = 1`, so summing the two halves drops `r` with no multiplies.
+pub fn shrink_eq_high(table: &mut Vec<F192>) {
+    let half = table.len() / 2;
+    {
+        // Split once, so the loop pays no reload or bounds check.
+        let (lo, hi) = (**table).split_at_mut(half);
+        for (l, h) in lo.iter_mut().zip(&*hi) {
+            *l += *h;
+        }
+    }
+    table.truncate(half);
+}
+
+/// A polynomial at `point`, by Horner over its coefficients, constant first.
+#[inline]
+pub fn poly_eval(coeffs: &[F192], point: F192) -> F192 {
+    coeffs.iter().rev().fold(F192::ZERO, |acc, &c| acc * point + c)
 }
 
 /// Evaluate the MLE of a `K`-valued truth table at an `E`-point (length `log2(len)`).

@@ -125,6 +125,8 @@ impl E {
     pub const ZERO: Self = Self::new(0, 0, 0);
     /// The multiplicative identity.
     pub const ONE: Self = Self::new(1, 0, 0);
+    /// The generator `g = x` of `K^*`, of order `2^64 - 1` (§sec:vm).
+    pub const GEN: Self = Self::new(2, 0, 0);
 
     pub const fn new(c0: u64, c1: u64, c2: u64) -> Self {
         Self { c0, c1, c2 }
@@ -137,6 +139,38 @@ impl E {
             *chunk = limb.to_le_bytes();
         }
         bytes
+    }
+
+    pub fn square(self) -> Self {
+        let (s0, s1, s2) = (spread(self.c0), spread(self.c1), spread(self.c2));
+        // y^4 = y^2 + y.
+        Self::new(reduce(s0), reduce(s2), reduce(s1 ^ s2))
+    }
+
+    /// `self^(2^64)`: K is fixed, and y maps to y^2.
+    fn frobenius(self) -> Self {
+        Self::new(self.c0, self.c2, self.c1 ^ self.c2)
+    }
+
+    pub fn pow(self, exponent: u64) -> Self {
+        let (mut base, mut out, mut n) = (self, Self::ONE, exponent);
+        while n != 0 {
+            if n & 1 == 1 {
+                out *= base;
+            }
+            base = base.square();
+            n >>= 1;
+        }
+        out
+    }
+
+    /// `self^(2^192 - 2)` through the norm to K: with `m` the product of the two conjugates, `self * m` lies in K.
+    /// Zero maps to zero.
+    pub fn inv(self) -> Self {
+        let conjugate = self.frobenius();
+        let m = conjugate * conjugate.frobenius();
+        let norm = self * m;
+        m * Self::from(K(norm.c0).inv())
     }
 }
 
@@ -366,7 +400,13 @@ mod tests {
         let e = |limbs: [u64; 3]| E::new(limbs[0], limbs[1], limbs[2]);
         for (a, b, c, s) in E_VECTORS {
             assert_eq!(e(a) * e(b), e(c));
-            assert_eq!(e(a) * e(a), e(s));
+            assert_eq!(e(a).square(), e(s));
+            for value in [e(a), e(b), e(c), E::new(a[0], 0, 0), E::new(0, 0, b[2])] {
+                assert_eq!(value * value.inv(), E::ONE);
+                let sixty_four_squarings = (0..64).fold(value, |v, _| v.square());
+                assert_eq!(value.frobenius(), sixty_four_squarings);
+            }
+            assert_eq!(e(a).pow(5), e(a).square().square() * e(a));
         }
         let y = E::new(0, 1, 0);
         assert_eq!(y * y * y, y + E::ONE);
@@ -376,5 +416,6 @@ mod tests {
                 assert_eq!(scaled.mul(value), e(a) * value);
             }
         }
+        assert_eq!(E::ZERO.inv(), E::ZERO);
     }
 }
