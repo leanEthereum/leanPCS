@@ -175,6 +175,101 @@ theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (
 #guard_msgs in
 #print axioms Pi2.Piop.pushPoly_eval_values
 
+/-! ## The claim on `Q` is the identity at `t` -/
+
+theorem sum_range_getD {α : Type} [Inhabited α] (f : α → E) :
+    ∀ l : List α, ∑ j ∈ Finset.range l.length, f (l.getD j default) = (l.map f).sum
+  | [] => by simp
+  | a :: l => by
+    rw [List.length_cons, Finset.sum_range_succ', List.map_cons, List.sum_cons, add_comm]
+    simp only [List.getD_cons_succ, List.getD_cons_zero]
+    rw [sum_range_getD f l]
+
+/-- The public side is `c(α)`. -/
+theorem publicSide_cOf (spec : VerifierSpec) (scalars : Array E) (alpha : E) (gammas : Nat → E)
+    (hd : (publicSide spec scalars alpha gammas).2 ≠ 0) :
+    (publicSide spec scalars alpha gammas).1 / (publicSide spec scalars alpha gammas).2 =
+      cOf omega spec.portTerms.length (tauOf spec) (pubOf spec scalars gammas) alpha := by
+  have hne : ∀ j ∈ spec.portTerms, alpha + kE (point j.tag) ≠ 0 := by
+    rw [publicSide_den] at hd
+    exact fun j hj ↦ ne_zero_of_prod_ne_zero hd _ (List.mem_map_of_mem hj)
+  rw [(publicSide_div spec scalars alpha gammas hne).2,
+    ← sum_range_getD (fun j : PortTerm ↦ j.value.eval (at! scalars) gammas / (alpha + kE (point j.tag)))]
+  unfold cOf
+  exact Finset.sum_congr rfl fun j _ ↦ by simp only [pubOf, tauOf, omega]
+
+/-- `t`'s top digit is `Z_V(t) = S^m(t)`. -/
+theorem topDigit_digits (t : E) (m : Nat) : topDigit (digits t m) = sq^[m] t := by
+  unfold topDigit
+  rw [digits_size, Nat.add_sub_cancel]
+  exact digits_getD t m le_rfl
+
+/-- **D8t: the verifier's claim on `Q`, with the true values, is the identity at `t`.** If the check passed
+(`valuesAll ≠ 0`), the cells are `w(t + ω_x)` (`W`'s claim, after `ρ`), `σ(t)` is the setup's, and `Q`'s claim reads its
+slots' values at `t` (`SlotsValue`), then `I(t) = 0` for the identity's polynomial with `P_v` the pushes and `c(α)` the
+public side. -/
+theorem d8t_identity {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (head : Head) (a : Array E) (sigmaT rho : E)
+    (wP σP H A0 A1 G : E[X]) (hall : valuesAll (VerifierSpec.of c) head a sigmaT ≠ 0)
+    (hcells : ∀ x < 2 ^ c.logRow, at! (valuesCells (VerifierSpec.of c) head a) x = wP.eval (head.t + omega x))
+    (hσ : sigmaT = σP.eval head.t)
+    (hQ : (valuesReduced (VerifierSpec.of c) head a sigmaT rho).quotient.2 =
+      SlotsValue extScale head.t (sq^[c.logN] head.t)
+        (head.t * sq^[c.logN] head.t /
+          ((head.alpha + head.t) * (head.alpha + sigmaT) + head.t * sq^[c.logN] head.t))
+        (head.t * sq^[c.logN] head.t * sq^[c.logN] head.t /
+          ((head.alpha + head.t) * (head.alpha + sigmaT) + head.t * sq^[c.logN] head.t * sq^[c.logN] head.t))
+        (H.eval head.t) (A0.eval head.t) (A1.eval head.t) (G.eval head.t)) :
+    (iPoly (QuotientSecurity.digitPoly c.logN) σP wP (pushPoly c wP (gammasOf (VerifierSpec.of c) head.gamma)) H
+      (A0 + QuotientSecurity.digitPoly c.logN * A1) G head.alpha
+      (cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c))
+        (pubOf (VerifierSpec.of c) head.scalars.toArray (gammasOf (VerifierSpec.of c) head.gamma)) head.alpha)).eval
+      head.t = 0 := by
+  set t := head.t
+  set α := head.alpha
+  set gammas := gammasOf (VerifierSpec.of c) head.gamma
+  set cells := valuesCells (VerifierSpec.of c) head a
+  set fr := valuesFraction (VerifierSpec.of c) t gammas cells
+  set ps := publicSide (VerifierSpec.of c) head.scalars.toArray α gammas
+  set w := digits t c.logN
+  have hz : topDigit w = sq^[c.logN] t := topDigit_digits t c.logN
+  set Zt := sq^[c.logN] t
+  have hall' : quotientAll w α t sigmaT fr.2 ps.2 ≠ 0 := hall
+  have hall2 := hall'
+  unfold quotientAll at hall2
+  simp only at hall2
+  rw [show at! w (w.size - 1) = Zt from hz] at hall2
+  have hcH : (α + t) * (α + sigmaT) ≠ 0 := right_ne_zero_of_mul hall2
+  have hcd : ps.2 ≠ 0 := right_ne_zero_of_mul (left_ne_zero_of_mul hall2)
+  have hden : fr.2 ≠ 0 := right_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul hall2))
+  have hy2 := right_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul hall2)))
+  have hy1 := right_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul
+    (left_ne_zero_of_mul hall2))))
+  have hZ := left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul
+    (left_ne_zero_of_mul hall2))))
+  have ht : t ≠ 0 := fun h0 ↦ hZ (by simp only [Zt, h0]; exact QuotientSecurity.sq_iterate_zero _)
+  have hv0 : at! cells 0 = wP.eval t := by
+    rw [hcells 0 (Nat.two_pow_pos _), omega_zero, add_zero]
+  -- the claim's value
+  have hval := quotientPure_value (num1 := valuesNum1 (VerifierSpec.of c) head a) hall'
+  rw [hz] at hval
+  have hq : (valuesReduced (VerifierSpec.of c) head a sigmaT rho).quotient =
+      quotientPure w α t sigmaT fr.2 ps.2 (valuesNum1 (VerifierSpec.of c) head a) := rfl
+  rw [hq, hval] at hQ
+  have hn1 : valuesNum1 (VerifierSpec.of c) head a Zt (α + t) (α + sigmaT) ((α + t) * (α + sigmaT)) =
+      Zt * ((α + t) * (α + sigmaT)) * ps.1 * fr.2 +
+        t * ps.2 * (fr.2 * (at! cells 0 * (α + sigmaT) + at! cells 0 * (α + t)) + Zt * fr.1 * (α + t)) := rfl
+  rw [hn1] at hQ
+  have hclaim := qClaim_of_value extScale_ne_zero ht hZ hden hcd hy1 hy2 hQ
+  rw [publicSide_cOf _ _ _ _ hcd, hv0,
+    ← pushPoly_eval_values S hrow wP gammas t cells hcells hden] at hclaim
+  refine iPoly_eval_eq_zero_of_qClaim (vanishing_omega S) ht ?_
+  rw [QuotientSecurity.digitPoly_eval, eval_add, eval_mul, QuotientSecurity.digitPoly_eval, ← hσ]
+  exact hclaim
+
+/-- info: 'Pi2.Piop.d8t_identity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.d8t_identity
+
 end Pi2.Piop
 
 end

@@ -320,19 +320,17 @@ theorem eqCells_eq_eqY (h : CantorOK) (w : Array E) (rho : List E) (root : E) {c
 theorem Formula.bilinear_diag (f : Formula) (cell : ℕ → E) (gammas : ℕ → E) :
     f.bilinear cell cell gammas = f.eval cell gammas := by
   unfold Formula.bilinear Formula.eval
-  dsimp only
   generalize f.lin.eval cell gammas = init
   generalize f.products = ps
   induction ps generalizing init with
-  | nil => rfl
+  | nil => simp only [List.foldl_nil]
   | cons t ps ih =>
     obtain ⟨c, a, b⟩ := t
-    simp only [List.foldl_cons]
-    rw [ih]
-    congr 1
-    cases a.constant with
-    | none => simp only [mul_assoc]
-    | some ac => simp only [CharTwo.add_self_eq_zero, mul_zero, add_zero, mul_assoc]
+    rw [List.foldl_cons, List.foldl_cons, ih]
+    apply congrArg (fun z ↦ List.foldl _ z ps)
+    cases hc : a.constant with
+    | none => simp only [hc, mul_assoc]
+    | some ac => simp only [hc, CharTwo.add_self_eq_zero, mul_zero, add_zero, mul_assoc]
 
 /-- **The pushes' fraction at the cells `v`**, D8t-style (`reduce`'s accumulation over the groups, with `at_t`'s group
 fractions): every group's formula on the cells relative to its role, plus `v_0`. -/
@@ -367,22 +365,27 @@ theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :
 theorem pushesBilinear_diag (spec : VerifierSpec) (at_ : AtT) (hplan : PlanDiag spec at_.gammas) (v : Array E)
     (hv : v.size = 2 ^ spec.logRow) : pushesBilinear spec at_ v v = pushesAt spec at_ v := by
   unfold pushesBilinear pushesAt
-  dsimp only
-  congr 2
-  refine foldl_congr_mem _ _ _ _ fun x hx acc ↦ ?_
-  obtain ⟨⟨g, ⟨numerator, denominator⟩⟩, gi⟩ := x
-  have hg : spec.groups[gi]? = some g := by
-    have h1 := List.mem_zipIdx_iff_getElem?.mp hx
-    rw [List.getElem?_zip_eq_some] at h1
-    exact h1.1
-  dsimp only
-  congr 2
   cases hs : spec.sums with
-  | none => simp only [Formula.bilinear_diag]
+  | none =>
+    dsimp only
+    refine congrArg (fun acc ↦ fractionOf (kappaShare spec (at! at_.zt 0) acc))
+      (foldl_congr_mem _ _ _ _ fun x _ acc ↦ ?_)
+    obtain ⟨⟨g, ⟨numerator, denominator⟩⟩, gi⟩ := x
+    dsimp only
+    rw [Formula.bilinear_diag]
+    rfl
   | some plan =>
     dsimp only
+    refine congrArg (fun acc ↦ fractionOf (kappaShare spec (at! at_.zt 0) acc))
+      (foldl_congr_mem _ _ _ _ fun x hx acc ↦ ?_)
+    obtain ⟨⟨g, ⟨numerator, denominator⟩⟩, gi⟩ := x
+    have hg : spec.groups[gi]? = some g := by
+      have h1 := List.mem_zipIdx_iff_getElem?.mp hx
+      rw [List.getElem?_zip_eq_some] at h1
+      exact h1.1
+    dsimp only
     cases hpg : plan.groups.getD gi none with
-    | none => simp only [Formula.bilinear_diag]
+    | none => simp only [Formula.bilinear_diag]; rfl
     | some cs =>
       obtain ⟨constant, set⟩ := cs
       dsimp only

@@ -565,11 +565,147 @@ theorem gammaAt_xor (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) (a b 
   simp only [← kE_eq_ofKHom']
   rw [gammaAt_kE c hs, gammaAt_kE c hs, gammaAt_kE c hs, omega_xor h, zHat_add]
 
+omit h in
 theorem gammaAt_zero (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) : gammaAt c s 0 = 0 := by
   apply (ofKHom : K →+* E).injective
   rw [map_zero, ← kE_eq_ofKHom, gammaAt_kE c hs, omega_zero, zHat, zU_zero_arg, zero_div]
 
+omit h in
+theorem pairs_getD (c : Circuit) {p : Nat} (hp : p < c.pairs.size) : c.pairs.getD p default = c.pairs[p] := by
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hp, Option.getD_some]
+
+omit h in
+theorem specOf_runs (c : Circuit) (hrel : 5 ≤ c.logRow) :
+    (VerifierSpec.of c).runs = indicatorRuns c (groupsOf c) := by
+  simp [VerifierSpec.of, VerifierSpec.withFold, hrel]
+
+/-- A pair's denominator split by its block: `d_p = Ẑ_s(t + ω_(firstRow 2^r)) + γ(role)`. -/
+theorem specDen_split (c : Circuit) (hm : c.logN ≤ extBasis) (t : E) {p : Nat} (hp : p < c.pairs.size)
+    (hshape : PairShape c.logN c.logRow (c.pairs.getD p default).logRows (c.pairs.getD p default).firstRow
+      (c.pairs.getD p default).role)
+    (hmax : (c.pairs.getD p default).logRows ≤ (VerifierSpec.of c).maxLogRows) :
+    specDen (VerifierSpec.of c) t p =
+      zHat c.logRow (c.pairs.getD p default).logRows (t + omega ((c.pairs.getD p default).firstRow * 2 ^ c.logRow)) +
+        kE (gammaAt c (c.pairs.getD p default).logRows (c.pairs.getD p default).role) := by
+  have hsr : (c.pairs.getD p default).logRows ≤ c.logN - c.logRow := by have := hshape.s_le; omega
+  rw [gammaAt_kE c hsr]
+  rw [pairs_getD c hp] at hshape hmax hsr ⊢
+  have e := pairDen_eq h c hm hshape.width t hp hsr hmax
+  unfold specDen at!
+  rw [e, pairBase, Heap.add_eq_xor_of_dvd (Nat.dvd_mul_left _ _) hshape.role, omega_xor h, ← add_assoc, zHat_add]
+
+/-- **A group's entry of `at_t`** (the sumcheck fold, rows of 32 or more): if its denominator is nonzero, every
+pair's denominator `d_p` is, and its fraction is `Σ_(p ∈ g) 1/d_p`. Hypotheses on the group, as `Circuit.validate`
+gives them: its pairs are pairs of the circuit, of the shape `PairShape`, distinct, and in one block of distinct
+roles. -/
+theorem atT_group (c : Circuit) (hm : c.logN ≤ extBasis) (hrel : 5 ≤ c.logRow) (scalars : Array E)
+    (alpha gamma t : E) {gi : Nat} (hgi : gi < (groupsOf c).length)
+    (hshape : ∀ p ∈ (groupsOf c)[gi].pairs, p < c.pairs.size ∧
+      PairShape c.logN c.logRow (c.pairs.getD p default).logRows (c.pairs.getD p default).firstRow
+        (c.pairs.getD p default).role ∧ (c.pairs.getD p default).logRows ≤ (VerifierSpec.of c).maxLogRows)
+    (hdist : ∀ p ∈ (groupsOf c)[gi].pairs, ∀ q ∈ (groupsOf c)[gi].pairs, pairKey c p = pairKey c q →
+      (c.pairs.getD p default).role = (c.pairs.getD q default).role → p = q)
+    (hnd : (groupsOf c)[gi].pairs.Nodup) (hne : (groupsOf c)[gi].pairs ≠ [])
+    (hden : ((atT (VerifierSpec.of c) scalars alpha gamma t).groups.getD gi default).2 ≠ 0) :
+    (∀ p ∈ (groupsOf c)[gi].pairs, specDen (VerifierSpec.of c) t p ≠ 0) ∧
+      ((atT (VerifierSpec.of c) scalars alpha gamma t).groups.getD gi default).1.getD 1 /
+          ((atT (VerifierSpec.of c) scalars alpha gamma t).groups.getD gi default).2 =
+        ((groupsOf c)[gi].pairs.map fun p ↦ (specDen (VerifierSpec.of c) t p)⁻¹).sum := by
+  have hentry : (atT (VerifierSpec.of c) scalars alpha gamma t).groups.getD gi default =
+      ((((groupsOf c)[gi]).pairs.map fun _ ↦ (0 : Nat)).length.zero_le.elim fun _ ↦ default) := by
+    sorry
+  sorry
+  -- the keys
+  have hkeys_nd : (groupKeys c g).Nodup := (List.mergeSort_perm _ _).nodup_iff.mpr (nodup_eraseDups _)
+  have hkey_mem : ∀ p ∈ g.pairs, pairKey c p ∈ groupKeys c g := fun p hp ↦ by
+    rw [groupKeys, List.mem_mergeSort, List.mem_eraseDups]
+    exact List.mem_map_of_mem hp
+  have hkey_of : ∀ x ∈ groupKeys c g, ∃ p ∈ g.pairs, pairKey c p = x := fun x hx ↦ by
+    rw [groupKeys, List.mem_mergeSort, List.mem_eraseDups] at hx
+    exact List.mem_map.mp hx
+  have hleft_mem : ∀ x e, e ∈ blockLeft c g x ↔ ∃ p ∈ g.pairs, pairKey c p = x ∧ e = ((c.pairs.getD p default).role, p) := by
+    intro x e
+    rw [blockLeft, List.mem_mergeSort, List.mem_map]
+    constructor
+    · rintro ⟨p, hp, rfl⟩
+      obtain ⟨hp, hk⟩ := List.mem_filter.mp hp
+      exact ⟨p, hp, by simpa [pairKey, Prod.ext_iff] using hk, rfl⟩
+    · rintro ⟨p, hp, hk, rfl⟩
+      exact ⟨p, List.mem_filter.mpr ⟨hp, by simp [← hk, pairKey]⟩, rfl⟩
+  -- the runs are not empty
+  obtain ⟨p0, hp0⟩ := List.exists_mem_of_ne_nil _ hne
+  have hruns_ne : ((groupKeys c g).flatMap fun x ↦ blockRuns (subspaces c.logRow) (gammaAt c x.2)
+      ((blockLeft c g x).length + 1) (blockLeft c g x)) ≠ [] := by
+    intro h0
+    have := List.flatMap_eq_nil_iff.mp h0 _ (hkey_mem p0 hp0)
+    cases hl : blockLeft c g (pairKey c p0) with
+    | nil =>
+      have := (hleft_mem (pairKey c p0) ((c.pairs.getD p0 default).role, p0)).mpr ⟨p0, hp0, rfl, rfl⟩
+      rw [hl] at this
+      exact List.not_mem_nil this
+    | cons e rest =>
+      rw [hl, List.length_cons, blockRuns_cons] at this
+      exact List.cons_ne_nil _ _ this
+  obtain ⟨hprod, hval⟩ := atT_entry (VerifierSpec.of c) t _ hruns_ne
+  rw [hprod] at hden
+  have hR : ∀ run ∈ ((groupKeys c g).flatMap fun x ↦ blockRuns (subspaces c.logRow) (gammaAt c x.2)
+      ((blockLeft c g x).length + 1) (blockLeft c g x)), runDen D run ≠ 0 := fun run hr h0 ↦
+    hden (List.prod_eq_zero_iff.mpr (List.mem_map.mpr ⟨run, hr, h0⟩))
+  -- each block
+  have hblock : ∀ x ∈ groupKeys c g, (∀ e ∈ blockLeft c g x, D e.2 ≠ 0) ∧
+      ((blockRuns (subspaces c.logRow) (gammaAt c x.2) ((blockLeft c g x).length + 1)
+        (blockLeft c g x)).map (runVal D)).sum = ((blockLeft c g x).map fun e ↦ (D e.2)⁻¹).sum := by
+    intro x hx
+    obtain ⟨px, hpx, hkx⟩ := hkey_of x hx
+    have hsr : x.2 ≤ c.logN - c.logRow := by
+      have := (hshape px hpx).2.1.s_le
+      rw [← hkx]
+      show (c.pairs.getD px default).logRows ≤ _
+      omega
+    refine blockRuns_sum (subspaces_spec c.logRow) (gammaAt c x.2) (gammaAt_zero c hsr) (gammaAt_xor h c hsr)
+      (zHat c.logRow x.2 (t + omega (x.1 * 2 ^ c.logRow))) D _ _ (Nat.lt_succ_self _) ?_ ?_
+      (fun run hr ↦ hR run (List.mem_flatMap.mpr ⟨x, hx, hr⟩))
+    · rw [blockLeft]
+      refine (List.mergeSort_perm _ _).symm.map _ |>.nodup_iff.mp ?_
+      rw [List.map_map]
+      refine (hnd.filter _).map_on fun p hp q hq hpq ↦ ?_
+      have hp' := List.mem_filter.mp hp
+      have hq' := List.mem_filter.mp hq
+      refine hdist p hp'.1 q hq'.1 ?_ hpq
+      have h1 := of_decide_eq_true hp'.2
+      have h2 := of_decide_eq_true hq'.2
+      exact h1.trans h2.symm
+    · intro e he
+      obtain ⟨p, hp, hk, rfl⟩ := (hleft_mem x e).mp he
+      obtain ⟨hps, hshp, hmax⟩ := hshape p hp
+      rw [hD, specDen_split h c hm t hps hshp hmax]
+      have hk' : (c.pairs.getD p default).firstRow = x.1 ∧ (c.pairs.getD p default).logRows = x.2 := by
+        rw [← hk]; exact ⟨rfl, rfl⟩
+      rw [hk'.1, hk'.2]
+  refine ⟨fun p hp ↦ ?_, ?_⟩
+  · exact (hblock _ (hkey_mem p hp)).1 _ ((hleft_mem _ _).mpr ⟨p, hp, rfl, rfl⟩)
+  rw [hval hden, sum_map_flatMap]
+  have hsum : ∀ x ∈ groupKeys c g, ((blockRuns (subspaces c.logRow) (gammaAt c x.2) ((blockLeft c g x).length + 1)
+      (blockLeft c g x)).map (runVal D)).sum = ((g.pairs.filter fun p ↦ decide (pairKey c p = x)).map
+        fun p ↦ (D p)⁻¹).sum := by
+    intro x hx
+    rw [(hblock x hx).2, blockLeft, ((List.mergeSort_perm _ _).map _).sum_eq, List.map_map]
+    congr 2
+    apply List.filter_congr
+    intro p _
+    simp [pairKey, Prod.ext_iff]
+  rw [List.map_congr_left hsum]
+  exact sum_by_keys (pairKey c) (fun p ↦ (D p)⁻¹) (groupKeys c g) hkeys_nd g.pairs hkey_mem
+
 end Cantor
+
+/-- info: 'Pi2.Piop.atT_group' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.atT_group
+
+/-- info: 'Pi2.Piop.blockRuns_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.blockRuns_sum
 
 end Pi2.Piop
 

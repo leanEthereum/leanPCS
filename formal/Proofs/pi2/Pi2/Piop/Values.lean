@@ -40,9 +40,9 @@ def gammasOf (spec : VerifierSpec) (gamma : E) : Nat → E := at! (powers gamma 
 /-- **D8t's identity numerator** `num₁` (`reduce`'s closure). -/
 def valuesNum1 (spec : VerifierSpec) (head : Head) (a : Array E) : E → E → E → E → E :=
   let cells := valuesCells spec head a
-  let (num, den) := valuesFraction spec head.t (gammasOf spec head.gamma) cells
-  let (cNum, cDen) := publicSide spec head.scalars.toArray head.alpha (gammasOf spec head.gamma)
-  fun z aT aS cH ↦ z * cH * cNum * den + head.t * cDen * (den * (at! cells 0 * aS + at! cells 0 * aT) + z * num * aT)
+  let fr := valuesFraction spec head.t (gammasOf spec head.gamma) cells
+  let ps := publicSide spec head.scalars.toArray head.alpha (gammasOf spec head.gamma)
+  fun z aT aS cH ↦ z * cH * ps.1 * fr.2 + head.t * ps.2 * (fr.2 * (at! cells 0 * aS + at! cells 0 * aT) + z * fr.1 * aT)
 
 /-- **The product D8t's claim on `Q` requires nonzero.** -/
 def valuesAll (spec : VerifierSpec) (head : Head) (a : Array E) (sigmaT : E) : E :=
