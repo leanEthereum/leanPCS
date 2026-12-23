@@ -4,6 +4,7 @@
 module
 
 public import Spec.Bytes
+public import Mathlib
 
 @[expose] public section
 
