@@ -354,6 +354,45 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
   constructor <;> exact congrArg List.prod (List.map_congr_left fun fl _ ↦ by
     simp [tupleP_eval])
 
+/-- **Each heap block's leaf identity at `t`.** -/
+theorem blockP_eval (hS : MainShape D.shape) (hH : HeapOK D.shape) (hfit : CountsFit D.shape s.2)
+    (hlen : (tables.map tableReadsE).sum ≤ vals.length) (bi : Block × ℕ) (hbi : bi ∈ D.shape.heap.blocks.zipIdx) :
+    (blockP D.shape c1 c2 (setupStk D) (countBitsE D.shape.heights s.2) (squaresE (ch.getD 0 0) 4) (ch.getD 1 0)
+      bi.1 bi.2).eval t = 0 := by
+  have hb := block_eval H hH bi hbi
+  have hbm : bi.1 ∈ D.shape.heap.blocks := List.fst_mem_of_mem_zipIdx hbi
+  have hr : bi.1.r < nD D.shape := lt_of_le_of_lt (hH.blocks_r _ hbm) (h_lt_nD _)
+  have hwr : (wOf D.shape t)[bi.1.r]! = (digitP bi.1.r).eval t := wOf_bang _ _ hr
+  have hW : (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList = weightsOf (ch.getD 0 0) := rfl
+  obtain ⟨⟨lv, r, pos⟩, i⟩ := bi
+  cases lv with
+  | unused =>
+    simp only [blockPPCS, chunks_zero, quotP, List.length_nil, List.range_zero, List.map_nil, List.sum_nil,
+      Polynomial.eval_zero, mul_zero, add_zero, one_mul] at hb
+    simp only [blockP, Polynomial.eval_add, Polynomial.eval_one, hb]
+    exact CharTwo.add_self_eq_zero 1
+  | memory =>
+    obtain ⟨m3, mp⟩ := mem_eval H hS
+    simp only [blockPPCS, hwr] at hb
+    rw [mOf_memoryPush, ← mOf_memoryPull D s ch t vals, mp, m3] at hb
+    simp only [blockP, hW, Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
+    simp only [bang_getD] at hb
+    grind
+  | bytecode =>
+    obtain ⟨b3, bp⟩ := bc_eval H hS
+    simp only [blockPPCS, hwr] at hb
+    rw [mOf_bytecodePush, ← mOf_bytecodePull D s ch t vals, bp, b3] at hb
+    simp only [blockP, hW, Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
+    simp only [bang_getD] at hb
+    grind
+  | table o =>
+    have ho : o < 6 := hS.blocks _ hbm o rfl
+    obtain ⟨pl, ps⟩ := part_eval H hS hlen o ho
+    have hz := active_eval (t := t) hS hfit o ho
+    simp only [blockPPCS, hwr, pl, ps, hz] at hb
+    simp only [blockP, hW, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_pow]
+    grind
+
 end Ids
 
 end Pi1.Ids
