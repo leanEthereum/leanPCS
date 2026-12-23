@@ -33,16 +33,14 @@ theorem sim_lagrangeWeights {w : Val} (count : Nat) {point : Nat × E} {point' :
     ⟨rel_arr_replicate _ (by assumption), rel_arr_replicate _ (by assumption)⟩) fun w3 p p' hw3 hp ↦ ?_
   · obtain rfl := Rel.Data.eq hi
     rel_up hw2
-    sstep (sim_mul (rel_arr_getElem! Rel.default hp.1 _) (rel_arr_getElem! Rel.default hd _))
-    sstep (sim_mul (rel_arr_getElem! Rel.default hp.2 _) (rel_arr_getElem! Rel.default hd _))
-    exact SimAt.pure ⟨rel_set! hp.1 _ (by assumption), rel_set! hp.2 _ (by assumption)⟩
+    obtain ⟨hp1, hp2⟩ := hp
+    sauto
   rel_up hw3
   sstep (sim_const _)
   refine SimAt.mapM (fun w4 i i' hw4 hi ↦ ?_) (rel_data_list _)
   obtain rfl := Rel.Data.eq hi
   rel_up hw4
-  sstep (sim_mul (rel_arr_getElem! Rel.default hp.1 _) (rel_arr_getElem! Rel.default hp.2 _))
-  exact sim_mul (by assumption) (by assumption)
+  sauto
 
 theorem sim_lagrangeInterpolate {w : Val} (count : Nat) {values : List (Nat × E)} {values' : List E}
     (hv : Rel.R w values values') {point : Nat × E} {point' : E} (h : Rel.R w point point') :

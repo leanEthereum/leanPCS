@@ -103,6 +103,35 @@ elab "rel_up " hw:term : tactic => withMainContext do
         g ← g2.tryClear ldecl.fvarId
   replaceMainGoal [g]
 
+open Lean Elab Tactic Meta in
+/-- **`rel_split`**: every related pair of local pairs `Rel.R w p q` is split into its components (and the code's
+`match` on them reduced). -/
+elab "rel_split" : tactic => do
+  let mut progress := true
+  let mut any := false
+  while progress do
+    progress := false
+    let found ← withMainContext do
+      for ldecl in ← getLCtx do
+        if ldecl.isImplementationDetail then continue
+        let ty ← instantiateMVars ldecl.type
+        unless ty.isAppOfArity ``Rel.R 6 do continue
+        let p := ty.getArg! 4
+        let q := ty.getArg! 5
+        unless p.isFVar && q.isFVar && p != q do continue
+        unless (← whnfR (← inferType p)).isAppOf ``Prod do continue
+        unless (← whnfR (← inferType q)).isAppOf ``Prod do continue
+        return some (← p.fvarId!.getUserName, ← q.fvarId!.getUserName, ldecl.userName)
+      return none
+    if let some (pn, qn, hn) := found then
+      evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent pn)))
+      evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent qn)))
+      evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent hn)))
+      evalTactic (← `(tactic| try dsimp only at *))
+      progress := true
+      any := true
+  if any then evalTactic (← `(tactic| try dsimp only))
+
 /-! ## Loops -/
 
 theorem SimAt.foldlM {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : σ → ι → PM env σ}
@@ -227,6 +256,11 @@ theorem rel_map {γ δ : Type} [Rel γ δ] {l : List α} {l' : List β} (h : Rel
   induction h with
   | nil => exact List.Forall₂.nil
   | cons hx _ ih => exact List.Forall₂.cons (hf _ _ hx) ih
+
+theorem rel_map_some {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w (l.map some) (l'.map some) := by
+  induction h with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih => exact List.Forall₂.cons hx ih
 
 theorem rel_reverse {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w l.reverse l'.reverse :=
   List.forall₂_reverse_iff.mpr h
@@ -366,37 +400,95 @@ theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] 
 /-! ## Tactics -/
 
 /-- **`rel`**: a related pair of values from the hypotheses, structurally; fails unless it closes the goal. -/
-syntax "rel_core" : tactic
-macro_rules | `(tactic| rel_core) => `(tactic| repeat' (first
-  | assumption
-  | with_reducible exact rel_nil
-  | with_reducible exact Rel.default
-  | exact (trivial : True)
-  | with_reducible refine List.Forall₂.cons ?_ ?_
-  | with_reducible refine rel_cons ?_ ?_
-  | with_reducible refine rel_push ?_ ?_
-  | with_reducible refine rel_set! ?_ _ ?_
-  | with_reducible refine rel_append ?_ ?_
-  | with_reducible refine rel_arr_append ?_ ?_
-  | with_reducible refine rel_arr_getElem! Rel.default ?_ _
-  | with_reducible refine rel_getElem! Rel.default ?_ _
-  | with_reducible refine rel_map_getElem!_arr Rel.default ?_ _ _
-  | with_reducible refine rel_map_getElem! Rel.default ?_ _ _
-  | with_reducible refine rel_take _ ?_
-  | with_reducible refine rel_drop _ ?_
-  | with_reducible refine rel_toList ?_
-  | with_reducible refine rel_toArray ?_
-  | with_reducible refine rel_yield ?_
-  | with_reducible refine rel_some ?_
-  | refine ⟨?_, ?_⟩
-  | exact rfl))
+theorem rel_none {w : Val} {σ σ' : Type} [Rel σ σ'] : Rel.R w (none : Option σ) (none : Option σ') := trivial
 
-macro "rel" : tactic => `(tactic| (rel_core <;> done))
+open Lean Elab Tactic Meta in
+/-- **`rel`**: a related pair of values `Rel.R w a b`, by the shape of `a`: the structural lemma of its head
+(appends, conses, pushes, sets, `getElem!`, takes, drops, maps, replicas, pairs, options, loop steps), else a
+hypothesis. Fails unless it closes the goal. -/
+meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
+  let ty ← instantiateMVars (← g.getType)
+  let ty := ty.consumeMData
+  -- A hypothesis first (reducible unification).
+  for ldecl in ← getLCtx do
+    if ldecl.isImplementationDetail then continue
+    if ← withReducible (isDefEq ldecl.type ty) then
+      g.assign ldecl.toExpr
+      return
+  unless ty.isAppOfArity ``Rel.R 6 do
+    -- An equality of data, or `True`.
+    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | exact trivial)))
+    unless gs.isEmpty do throwError "rel: cannot close {ty}"
+    return
+  let mut a := (ty.getArg! 4).consumeMData
+  while a.isAppOfArity ``Prod.fst 3 || a.isAppOfArity ``Prod.snd 3 || a.isAppOfArity ``MProd.fst 3 ||
+      a.isAppOfArity ``MProd.snd 3 do
+    let a' ← whnfR a
+    if a' == a then break
+    a := a'.consumeMData
+  let fn := a.getAppFn.constName?.getD .anonymous
+  let lem : Option Name := match fn with
+    | ``HAppend.hAppend => if (ty.getArg! 0).isAppOf ``Array then some ``rel_arr_append else some ``rel_append
+    | ``List.cons => some ``rel_cons
+    | ``List.nil => some ``rel_nil
+    | ``Array.push => some ``rel_push
+    | ``Array.set! => some ``rel_set!
+    | ``GetElem?.getElem! => if (a.getArg! 0).isAppOf ``Array then some ``rel_arr_getElem! else some ``rel_getElem!
+    | ``List.take => some ``rel_take
+    | ``List.drop => some ``rel_drop
+    | ``List.reverse => some ``rel_reverse
+    | ``Array.toList => some ``rel_toList
+    | ``List.toArray => some ``rel_toArray
+    | ``List.replicate => some ``rel_replicate
+    | ``Array.replicate => some ``rel_arr_replicate
+    | ``List.zip => some ``rel_zip
+    | ``Option.some => some ``rel_some
+    | ``Option.none => some ``rel_none
+    | ``ForInStep.yield => some ``rel_yield
+    | _ => none
+  match lem with
+  | some l =>
+    let gs ← Elab.Tactic.run g do
+      let e ← mkConstWithFreshMVarLevels l
+      let gs ← (← getMainGoal).apply e (cfg := { allowSynthFailures := true })
+      replaceMainGoal gs
+    for g' in gs do
+      let t ← instantiateMVars (← g'.getType)
+      if t.isAppOfArity ``Val.Le 2 then continue
+      -- `Rel.default` for the defaults of `getElem!`.
+      if t.isAppOfArity ``Rel.R 6 && ((t.getArg! 4).isAppOf ``Inhabited.default) then
+        let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| exact Rel.default)))
+        unless gs'.isEmpty do throwError "rel: default"
+        continue
+      if (← g'.isAssigned) then continue
+      relGoal g'
+  | none =>
+    if fn == ``Prod.mk then
+      let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine ⟨?_, ?_⟩)))
+      for g' in gs do relGoal g'
+      return
+    -- A list map of `getElem!`s.
+    if fn == ``List.map then
+      let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first
+        | refine rel_map_getElem!_arr Rel.default ?_ _ _
+        | refine rel_map_getElem! Rel.default ?_ _ _
+        | refine rel_map_some ?_)))
+      for g' in gs do relGoal g'
+      return
+    -- Data, or a hypothesis up to unfolding.
+    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | assumption | exact rfl | exact Rel.default)))
+    unless gs.isEmpty do throwError "rel: cannot relate {a}"
+
+open Lean Elab Tactic Meta in
+elab "rel" : tactic => do
+  let g ← getMainGoal
+  relGoal g
+  replaceMainGoal []
 
 /-- **`sstep e`**: the next step of the code is simulated by `e` (its relation hypotheses from the context); the
 continuation's values are related at the new valuation, and the hypotheses moved there. -/
 macro "sstep " e:term : tactic =>
-  `(tactic| ((refine SimAt.bind $e (fun _ _ _ hw _ ↦ ?_)) <;> (first | (rel_up hw) | rel)))
+  `(tactic| ((refine SimAt.bind $e (fun _ _ _ hw _ ↦ ?_)) <;> (first | (rel_up hw; rel_split) | rel)))
 
 /-- **`sdone`**: the code returns related values. -/
 macro "sdone" : tactic => `(tactic| (refine SimAt.pure ?_; rel))
@@ -422,6 +514,7 @@ meta def nextHead (goal : Expr) : MetaM (Option (Name × Bool)) := do
   let goal := (← instantiateMVars goal).consumeMData
   unless goal.isAppOfArity ``SimAt 7 do return none
   let x := (goal.getArg! 5).consumeMData
+  if x.isLet then return some (``letFun, false)
   if x.isAppOfArity ``Bind.bind 6 then
     return ((x.getArg! 4).consumeMData.getAppFn.constName?.map (·, true))
   return x.getAppFn.constName?.map (·, false)
@@ -491,6 +584,15 @@ hypotheses moved to the new valuation; or a map or a sum over data, each element
 followed by `pure`. -/
 elab "sop" : tactic => withMainContext do
   let some (n, more) ← nextHead (← getMainTarget) | throwError "sop: not a simulation goal: {← getMainTarget}"
+  if n == ``letFun then
+    evalTactic (← `(tactic| dsimp only))
+    return
+  if n == ``ite && !more then
+    evalTactic (← `(tactic| ((refine SimAt.ite _ (fun _ ↦ ?_) (fun _ ↦ ?_)) <;> sauto)))
+    return
+  if n == ``ite then
+    evalTactic (← `(tactic| ((refine SimAt.bind (SimAt.ite _ (fun _ ↦ ?_) (fun _ ↦ ?_)) (fun _ _ _ hw _ ↦ ?_)) <;> first | (rel_up hw; rel_split) | sauto)))
+    return
   unless more do
     if n == ``Pure.pure then
       evalTactic (← `(tactic| sdone))

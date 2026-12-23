@@ -59,9 +59,6 @@ theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : O
     · obtain rfl := Rel.Data.eq hzz
       rel_up hw5
       obtain ⟨hp1, hp2⟩ := hp
-      refine SimAt.ite _ (fun _ ↦ ?_) fun _ ↦ by sdone
-      sauto
-      refine SimAt.ite _ (fun _ ↦ ?_) fun _ ↦ by sdone
       sauto
     · assumption
     · assumption
@@ -77,6 +74,17 @@ theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : O
       sauto
     rel_up hw8
     sauto
+
+theorem sim_zerocheck {w : Val} (logN k : Nat) {eqFirst : Nat × E} {eqFirst' : E} (h : Rel.R w eqFirst eqFirst') :
+    SimAt env w (zerocheck (M := PM env) logN k eqFirst) (zerocheck (M := ChannelM Id) logN k eqFirst') := by
+  unfold zerocheck
+  sauto
+
+theorem sim_verifyWalked {w : Val} (logN k : Nat) {eqFirst : Nat × E} {eqFirst' : E}
+    (h : Rel.R w eqFirst eqFirst') :
+    SimAt env w (verifyWalked (M := PM env) logN k eqFirst) (verifyWalked (M := ChannelM Id) logN k eqFirst') := by
+  unfold verifyWalked
+  sauto
 
 end Pi1.Graph
 
