@@ -154,6 +154,9 @@ def pi2sc_rounds(log_n=23, row=32, ports=128):
     r = row.bit_length() - 1
     rounds = [x for x in rs if "W's fold" not in x[0]]
     rounds.append((f"the sumcheck fold: {2 * r} rounds of degree 2 (Θ, then W's two claims)", 2 * 2 * r, lw * lq))
+    # W's two claims must be answered by one list element: leanPCS's out-of-domain answer binds W's root to one table
+    # except with probability C(L_W, 2) · n / |E| a root (docs/PCS_CLAIM.md); π2's other rounds never relied on it.
+    rounds.append(("W's two claims on one table (leanPCS's out-of-domain binding)", math.comb(lw, 2) * log_n, 1))
     return lw, lq, rounds
 
 

@@ -1860,8 +1860,8 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
     (reduced, roots, Openings { proofs })
 }
 
-/// What the block's openings prove of π2's three claims: each opening with `pcs_claim::verify_claim` (the EIP draft's
-/// `pcs_verify`).
+/// What the block's openings prove of π2's claims (three; four with the sumcheck fold): one opening a claim, each with
+/// `pcs_claim::verify_claim` (the EIP draft's `pcs_verify`).
 pub fn verify_openings(
     log_n: usize,
     reduced: &Reduced<E>,
@@ -1870,16 +1870,20 @@ pub fn verify_openings(
     setup_ood: F192,
     openings: &Openings,
 ) -> Result<(), ::leanvm_verifier::VerifierError> {
-    for (claim, proof) in claims(log_n, reduced, roots, setup_root, setup_ood)
-        .iter()
-        .zip(&openings.proofs)
-    {
+    let claims = claims(log_n, reduced, roots, setup_root, setup_ood);
+    match openings.proofs.len().cmp(&claims.len()) {
+        std::cmp::Ordering::Less => return Err(::leanvm_verifier::VerifierError::ProofExhausted),
+        std::cmp::Ordering::Greater => return Err(::leanvm_verifier::VerifierError::ProofNotConsumed),
+        std::cmp::Ordering::Equal => {}
+    }
+    for (claim, proof) in claims.iter().zip(&openings.proofs) {
         pcs_claim::lean_pcs::verify_claim(claim, proof)?;
     }
     Ok(())
 }
 
-/// Whether each claim holds on the stacks (by evaluation), in the contract's order: `W`, the setup, `Q`.
+/// Whether each claim holds on the stacks (by evaluation), in the contract's order: `W`, the setup, `Q` (then `W`'s
+/// second claim with the sumcheck fold).
 pub fn claims_hold(proved: &Proved, setup: &Setup) -> Vec<bool> {
     let holds = |words: &[F64], c: &(Vec<E>, E)| {
         let (point, value) = claim(c);

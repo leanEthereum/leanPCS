@@ -115,10 +115,13 @@ the layout lemma; the copy argument). The union over `L_W L_Q` (824 · 414 at `2
 | copy argument `(α, γ)` | `(2N + 2J + 1)/|E|` over `L_W` | 158.3 |
 | `t`: `I`, degree `≤ 4N + 1` | over `L_W L_Q` | **148.6** |
 | the sumcheck fold, 10 rounds of degree 2 | `20/|E|` over `L_W L_Q` | 169.3 |
+| `W`'s two claims answered by one table | `C(L_W, 2) · n / |E|` (leanPCS's out-of-domain binding) | ≈169.1 |
 
 **148.62 bits** as `Q/ε` at `Q = 2^64` (S32's; with the Johnson lists `jl` 153.14). The recursion stays π1-rec4's.
-Completeness: π2v10's nonzero requirements and `e_1 e_2 ≠ 0` (`10/|E|`). No new assumption. The Lean (`formal/`) does
-not state it (nor S32).
+Completeness: π2v10's nonzero requirements and `e_1 e_2 ≠ 0` (`10/|E|`). One more ingredient than π2v10: `W`'s two
+claims must be answered by the same list element, which leanPCS's out-of-domain answer gives (`docs/PCS_CLAIM.md`;
+without it, the `t` round's union over `L_W² L_Q` would give 138.9 bits). The Lean (`formal/`) does not state it (nor
+S32).
 
 ## 5. Numbers
 
