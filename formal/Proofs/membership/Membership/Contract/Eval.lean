@@ -139,6 +139,8 @@ theorem vals_getD {k : Nat} {n : Node} (h : nodesL[k]? = some n) :
   intro a ha
   exact getD_go_take _ (operands_lt k hk a ha) hk.le _
 
+theorem W_vals (k : Nat) : W data k = ((vals data).getD k (.word 0)).toWord := rfl
+
 theorem W_eq {k : Nat} {n : Node} (h : nodesL[k]? = some n) :
     W data k = (step Data.graph data (vals data) n).toWord := by
   rw [W, wordAt, vals_getD h]
