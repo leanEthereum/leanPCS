@@ -43,7 +43,7 @@ def check (d : Dump) : IO Bool := do
   let (program, decoded) ← d.program
   let z ← d.kWords "qflock.bin"
   let bus := d.challenges "bus"
-  let alphas := squaresE (bus.getD 0 0) 4
+  let alphas := busSquares (bus.getD 0 0) 4
   let (beta, gamma) := (bus.getD 1 0, bus.getD 2 0)
   let stream ← d.bytes "stream.bin"
   IO.println s!"     c2: inputs read in {(← IO.monoMsNow) - started} ms (program decoded: {decoded})"
