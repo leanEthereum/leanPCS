@@ -49,6 +49,8 @@ public import Pi1.Sound.Inst
 public import Pi1.Sound.Code.Out
 -- WP-π1s2, fork PIOP: the round-by-round PIOP, its identity model, the last link.
 public import Pi1.Piop
+-- WP-π1s3 fork EVAL: the identities at `t` (`diffsEval`), the slots' points (`SlotsShort`).
+public import Pi1.Ids.EvalShapes
 
 /-!
 # Pi1
