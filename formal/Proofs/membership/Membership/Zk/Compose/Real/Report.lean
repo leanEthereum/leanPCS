@@ -10,7 +10,8 @@ With the tree hash and the permutation functions (the oracles `pure`), the repor
 (`oodBad_pure`, `openBad_pure`), and its proof is `proveCellsH`'s (**`fst_proveCellsHF_pure`**), in any monad: the
 reports change no draw. So at a permutation fixed from the start (`atPerm`), the deployed game is the reporting one's
 first output (`fst_atPerm_deployedGameF`), the first half of `DeployedCoupled`; what is left of it is the coupling
-(`DeployedCoupling`): **`realClosePre_of_coupling`**: `RealClosePre` from `DeployedCoupling` and `DeployedBad`.
+(`DeployedCoupling`), which follows from the provers' (`ProverCoupling`, `deployedCoupling_of`):
+**`realClosePre_of_provers`**: `RealClosePre` from `ProverCoupling` and `DeployedBad`.
 -/
 
 @[expose] public section
@@ -180,6 +181,44 @@ theorem realClosePre_of_coupling (hc : DeployedCoupling) (hb : DeployedBad) : Re
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms realClosePre_of_coupling
+
+/-- **The provers' coupling, what is left of `DeployedCoupling`**: at every permutation fixed from the start, the
+reporting deployed prover and `hybW1`'s masked prover are coupled so that the masked one makes the deployed one's proof
+(not refused) off the reported runs. -/
+def ProverCoupling : Prop :=
+  ∀ (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness),
+    OracleComp.ProgramLogic.Relational.RelTriple (atPerm σ (deployedF st w)) (atPerm σ (maskedRpm st w))
+      fun pb r ↦ pb.2 = true ∨ r = some pb.1
+
+open OracleComp.ProgramLogic.Relational in
+/-- **The games' coupling from the provers'**: the first phase and the decision run alike. -/
+theorem deployedCoupling_of (h : ProverCoupling) : DeployedCoupling := by
+  intro γ pre sel dec σ
+  simp only [deployedGameF, maskedGame, atPerm_bind]
+  refine relTriple_bind (relTriple_refl _) fun c c' hcc ↦ ?_
+  cases hcc
+  rcases sel c with _ | ⟨st, w⟩
+  · dsimp only
+    rw [atPerm_pure, atPerm_pure]
+    exact relTriple_pure_pure (Or.inr rfl)
+  · dsimp only
+    rw [atPerm_bind, atPerm_bind]
+    refine relTriple_bind (h σ st w) fun pb r hpr ↦ ?_
+    rw [atPerm_map, ← id_map (atPerm σ (orFalse (dec c) r))]
+    refine relTriple_map ?_
+    rcases hpr with hb | hr
+    · exact relTriple_post_const fun _ _ ↦ Or.inl hb
+    · subst hr
+      exact relTriple_post_mono (relTriple_refl _) fun x y hxy ↦ Or.inr hxy
+
+/-- **The first step, from the provers' coupling at every fixed permutation and the deployed prover's bad runs.** -/
+theorem realClosePre_of_provers (hc : ProverCoupling) (hb : DeployedBad) : RealClosePre :=
+  realClosePre_of_coupling (deployedCoupling_of hc) hb
+
+/-- info: 'Membership.Zk.Compose.realClosePre_of_provers' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms realClosePre_of_provers
 
 /-- info: 'Membership.Zk.Compose.prEvent_atPerm_deployedGameF' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

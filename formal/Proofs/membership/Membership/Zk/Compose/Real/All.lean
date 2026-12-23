@@ -17,5 +17,5 @@ public import Membership.Zk.Compose.Real.Report
 * `Pieces.lean`: the masked commitment and opening are the deployed ones off the degenerate runs, at a function
   (`maskedCommitH_first`, `zkProveStopH_eq_proveH`).
 * `Report.lean`: the reporting prover's proof is the deployed prover's at every fixed permutation; `RealClosePre` from
-  the coupling (`DeployedCoupling`) and the bad runs (`DeployedBad`): `realClosePre_of_coupling`.
+  the provers' coupling (`ProverCoupling`) and the bad runs (`DeployedBad`): `realClosePre_of_provers`.
 -/
