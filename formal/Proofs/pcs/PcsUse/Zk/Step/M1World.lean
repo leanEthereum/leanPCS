@@ -9,7 +9,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Worl
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
 `prEvent_m1_le_quiet`: `M1` in the logged Merkle-lazy world on the honest table has at most the
-probability of `M1On` in `leafWorld`: the distinguisher's choice, then on an admitted layout the
+probability of `M1On` in `leafWorld`: the environment's choice, then on an admitted layout the
 masks, the game's strategy in the environment over `quietBase` and the end, with the leaves of
 all the masks (`leafTail`). There the masks are a secret the environment never reads.
 
@@ -43,8 +43,8 @@ def allLeaves (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n))
   masks.flatMap (plantedLeaves n logInvRate data)
 
 /-- **The Merkle-lazy game on the honest table, with the leaves of all the masks.** -/
-def leafGame (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp LSpec (Bool × List Bytes) :=
-  lazyOps.lift distinguisher >>= fun choice ↦
+def leafGame (env : Environment) : OracleComp LSpec (Bool × List Bytes) :=
+  lazyOps.env env >>= fun choice ↦
     if ZkLayout.Valid choice.n choice.logInvRate then
       lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
         fun masks ↦ (fun b ↦ (b, allLeaves choice.n choice.logInvRate choice.data masks)) <$>
@@ -53,8 +53,8 @@ def leafGame (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp LSpec (Bo
     else pure (false, [])
 
 /-- The bit of `leafGame` is the Merkle-lazy game's. -/
-theorem fst_leafGame (distinguisher : ZeroKnowledgeDistinguisher) :
-    Prod.fst <$> leafGame distinguisher = lazyGame false realPick distinguisher := by
+theorem fst_leafGame (env : Environment) :
+    Prod.fst <$> leafGame env = lazyGame false realPick env := by
   rw [lazyGame_eq_commitTail, leafGame, map_bind]
   refine bind_congr fun choice ↦ ?_
   by_cases hvalid : ZkLayout.Valid choice.n choice.logInvRate
@@ -62,7 +62,7 @@ theorem fst_leafGame (distinguisher : ZeroKnowledgeDistinguisher) :
   · simp only [hvalid, ↓reduceIte, map_pure]
 
 /-- The game after the masks is the commitment and the game after it. -/
-theorem afterMasks_eq (choice : ZeroKnowledgeChoice)
+theorem afterMasks_eq (choice : EnvChoice)
     (masks : List (Vector K (2 ^ (choice.n + 2)))) :
     M2.afterMasks choice masks =
       lazyCommit lazyOps (realPick choice.n choice.data) choice.logInvRate masks >>=
@@ -83,8 +83,8 @@ theorem M2.Plants.map {α β : Type} {x : OracleComp LSpec α} {R : α → List 
   exact ⟨w, hw, y.1.1, rfl, hR⟩
 
 /-- **`leafGame` plants only leaves that it returns.** -/
-theorem plants_leafGame (distinguisher : ZeroKnowledgeDistinguisher) :
-    M2.Plants (leafGame distinguisher) fun a w ↦ ∀ data ∈ w, data ∈ a.2 := by
+theorem plants_leafGame (env : Environment) :
+    M2.Plants (leafGame env) fun a w ↦ ∀ data ∈ w, data ∈ a.2 := by
   unfold leafGame
   refine M2.Quiet.bind (M2.quiet_lift _) fun choice ↦ ?_
   by_cases hvalid : ZkLayout.Valid choice.n choice.logInvRate
@@ -98,9 +98,9 @@ theorem plants_leafGame (distinguisher : ZeroKnowledgeDistinguisher) :
     exact (M2.quiet_pure _).mono fun _ w hw data hdata ↦ by simp [hw] at hdata
 
 /-- **The logged world is the logged run of `leafGame`**, its leaves forgotten. -/
-theorem lazyWorldLogged_eq_leafGame (distinguisher : ZeroKnowledgeDistinguisher) :
-    lazyWorldLogged distinguisher = (fun z ↦ (z.1.1.1, z.2.2)) <$>
-      M2.run (leafGame distinguisher) (Common.SimState.init Common.KState320.zero) (∅, []) := by
+theorem lazyWorldLogged_eq_leafGame (env : Environment) :
+    lazyWorldLogged env = (fun z ↦ (z.1.1.1, z.2.2)) <$>
+      M2.run (leafGame env) (Common.SimState.init Common.KState320.zero) (∅, []) := by
   simp only [lazyWorldLogged, ← fst_leafGame, M2.run, simulateQ_map, StateT.run'_eq,
     StateT.run_map, Functor.map_map]
 
@@ -117,10 +117,10 @@ theorem inRom_quietBase_coin (n : Nat) (s : RomSim × QState) :
   rw [M2.run] at h2
   rw [inRom_run, h, h2, Functor.map_map]
 
-/-- **The game after the distinguisher's choice, as the strategy in the environment over
+/-- **The game after the environment's choice, as the strategy in the environment over
 `quietBase`, with the leaves of all the masks**: on an admitted layout the masks, the strategy's
 run from the game's first state, and the end; false with no leaf otherwise. -/
-noncomputable def leafTail (c : ZeroKnowledgeChoice × (RomSim × QState)) :
+noncomputable def leafTail (c : EnvChoice × (RomSim × QState)) :
     ProbComp ((Bool × List Bytes) × (RomSim × QState)) :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then do
     let masks ← masksLaw (c.1.n + 2)
@@ -135,15 +135,15 @@ noncomputable def quietStart : RomSim × QState :=
   (Common.SimState.init Common.KState320.zero, (∅, []))
 
 /-- **The Merkle-lazy world over `quietBase` with the leaves of all the masks**: the
-distinguisher's choice, then `leafTail`. -/
-noncomputable def leafWorld (distinguisher : ZeroKnowledgeDistinguisher) :
+environment's choice, then `leafTail`. -/
+noncomputable def leafWorld (env : Environment) :
     ProbComp ((Bool × List Bytes) × (RomSim × QState)) :=
-  choiceRun quietBase distinguisher quietStart >>= leafTail
+  choiceRun quietBase env quietStart >>= leafTail
 
 /-- **The run of `leafGame` on `quietBase` is the strategy in the environment.** -/
-theorem inRom_leafGame (distinguisher : ZeroKnowledgeDistinguisher) (s : RomSim × QState) :
-    (inRom quietBase (leafGame distinguisher)).run s =
-      choiceRun quietBase distinguisher s >>= leafTail := by
+theorem inRom_leafGame (env : Environment) (s : RomSim × QState) :
+    (inRom quietBase (leafGame env)).run s =
+      choiceRun quietBase env s >>= leafTail := by
   rw [leafGame, choiceRun, inRom_bind, StateT.run_bind]
   refine bind_congr fun c ↦ ?_
   by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
@@ -159,26 +159,26 @@ theorem inRom_leafGame (distinguisher : ZeroKnowledgeDistinguisher) (s : RomSim 
 
 /-- **`M1` in the logged world is `M1On` in the world over `quietBase`**, for the leaves of all
 the masks. A bound on the number of queries of `H` of the logged world is carried along. -/
-theorem prEvent_m1_le_quiet (distinguisher : ZeroKnowledgeDistinguisher) (N : Nat)
-    (hN : ∀ z ∈ support (lazyWorldLogged distinguisher), (hashedOf z.2).length ≤ N) :
-    Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2] ≤
-      Pr{let z ← leafWorld distinguisher}[
+theorem prEvent_m1_le_quiet (env : Environment) (N : Nat)
+    (hN : ∀ z ∈ support (lazyWorldLogged env), (hashedOf z.2).length ≤ N) :
+    Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤
+      Pr{let z ← leafWorld env}[
         M1On z.1.2 z.2.2.2 ∧ (hashedOf z.2.2.2).length ≤ N] := by
-  have hq := quiet_run (leafGame distinguisher) (Common.SimState.init Common.KState320.zero) (∅, [])
-  have hworld : leafWorld distinguisher =
+  have hq := quiet_run (leafGame env) (Common.SimState.init Common.KState320.zero) (∅, [])
+  have hworld : leafWorld env =
       (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> (Prod.map id quietState <$>
-        M2.run (leafGame distinguisher) (Common.SimState.init Common.KState320.zero) (∅, [])) := by
+        M2.run (leafGame env) (Common.SimState.init Common.KState320.zero) (∅, [])) := by
     rw [leafWorld, ← inRom_leafGame, inRom_run, M2.run, hq]
     rfl
   rw [hworld, prEvent_map, prEvent_map]
-  have hsupp : ∀ z ∈ support (M2.run (leafGame distinguisher)
+  have hsupp : ∀ z ∈ support (M2.run (leafGame env)
       (Common.SimState.init Common.KState320.zero) (∅, [])),
-      (z.1.1.1, z.2.2) ∈ support (lazyWorldLogged distinguisher) := fun z hz ↦ by
+      (z.1.1.1, z.2.2) ∈ support (lazyWorldLogged env) := fun z hz ↦ by
     rw [lazyWorldLogged_eq_leafGame, support_map]
     exact ⟨z, hz, rfl⟩
   rw [lazyWorldLogged_eq_leafGame, prEvent_map]
   refine prEvent_mono_of_support _ _ _ fun z hz hM ↦ ?_
-  obtain ⟨w, hw, hleaves⟩ := plants_leafGame distinguisher _ _ z hz
+  obtain ⟨w, hw, hleaves⟩ := plants_leafGame env _ _ z hz
   refine ⟨m1On_of_m1 (fun data hdata ↦ hleaves data ?_) hM, ?_⟩
   · rw [hw] at hdata
     simpa [M2.planted] using hdata

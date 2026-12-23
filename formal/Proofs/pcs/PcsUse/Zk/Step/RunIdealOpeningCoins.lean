@@ -1045,7 +1045,7 @@ theorem stopView_of_some {coins c : Level0Coins} {j : Nat}
 
 /-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view (`StopView`) of
 six uniform fold challenges and positions of the law `zkQueries`. -/
-theorem idealDriver_coins_le_proved {choice : ZeroKnowledgeChoice}
+theorem idealDriver_coins_le_proved {choice : EnvChoice}
     (hvalid : ZkLayout.Valid choice.n choice.logInvRate) (levels : Array (Array Digest320))
     (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
     (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))

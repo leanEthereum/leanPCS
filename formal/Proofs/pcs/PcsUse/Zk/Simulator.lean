@@ -101,7 +101,7 @@ commitment is made: they output `true` with the same probability. -/
 def IdealEq : Prop :=
   ∀ distinguisher : ZeroKnowledgeDistinguisher,
     ENNReal.ofReal (Rpm.Pr (idealWorld zkSimulator distinguisher) (· = true)) =
-      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) distinguisher}[b = true]
+      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) (envOf distinguisher)}[b = true]
 
 /-! ## The game's computations on the simulator's states -/
 
@@ -241,18 +241,19 @@ noncomputable def gameTail (choice : ZeroKnowledgeChoice) (committed : LazyCommi
 /-- **The Merkle-lazy game on the simulator's table that goes on when no commitment is made**,
 by the simulator's commitment. -/
 theorem lazyGame_fake (distinguisher : ZeroKnowledgeDistinguisher) :
-    lazyGame true (fun n _ ↦ fakePick n) distinguisher =
+    lazyGame true (fun n _ ↦ fakePick n) (envOf distinguisher) =
       (do
         let choice ← lazyOps.lift distinguisher
         if ZkLayout.Valid choice.n choice.logInvRate then
           let committed ← simCommit choice.n choice.logInvRate
           gameTail choice committed
         else pure false) := by
-  simp only [lazyGame, lazyWorldWith]
+  simp only [lazyGame, lazyWorldWith, lazyOps_env, embedE_envOf, bind_map_left]
   refine bind_congr fun choice ↦ ?_
   by_cases hvalid : ZkLayout.Valid choice.n choice.logInvRate
-  · simp only [hvalid, ↓reduceIte, simCommit, gameTail, bind_assoc, pure_bind, bind_map_left]
-  · simp only [hvalid, ↓reduceIte]
+  · simp only [ZeroKnowledgeChoice.toEnv, hvalid, ↓reduceIte, simCommit, gameTail, bind_assoc,
+      pure_bind, bind_map_left, embedE_map, embedE_liftE]
+  · simp only [ZeroKnowledgeChoice.toEnv, hvalid, ↓reduceIte]
 
 /-- **The ideal world's tail is the game's**, from a state that holds the commitment, which the
 game's run keeps. -/
@@ -283,7 +284,7 @@ theorem idealTail_run (choice : ZeroKnowledgeChoice) (committed : LazyCommitted 
 /-- **The ideal world on the simulator's states gives the game's bit**, from every state. -/
 theorem idealSteps_run (distinguisher : ZeroKnowledgeDistinguisher) (world : SimWorld) :
     Prod.fst <$> (idealSteps distinguisher).run world =
-      Prod.fst <$> world.run (lazyGame true (fun n _ ↦ fakePick n) distinguisher) := by
+      Prod.fst <$> world.run (lazyGame true (fun n _ ↦ fakePick n) (envOf distinguisher)) := by
   rw [lazyGame_fake, idealSteps, StateT.run_bind, SimWorld.run_bind, map_bind, map_bind]
   refine bind_congr fun r ↦ ?_
   by_cases hvalid : ZkLayout.Valid r.1.n r.1.logInvRate
@@ -299,7 +300,7 @@ theorem idealSteps_run (distinguisher : ZeroKnowledgeDistinguisher) (world : Sim
 theorem ideal_eq : IdealEq := by
   intro distinguisher
   have h : (idealWorld zkSimulator distinguisher).toProbComp =
-      lazyWorld true (fun n _ ↦ fakePick n) distinguisher := by
+      lazyWorld true (fun n _ ↦ fakePick n) (envOf distinguisher) := by
     rw [idealWorld_toProbComp, idealSteps_run, lazyWorld, runRom, SimWorld.run]
     simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
     rfl

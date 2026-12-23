@@ -4,12 +4,12 @@ public import LeanVM.Pcs.Zk.Step.LeafHiding
 public import PcsUse.Zk.Step.LeafEnv
 
 /-!
-# A distinguisher whose point hides the data turns the history bad as often
+# An environment whose point hides the data turns the history bad as often
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LeafHiding.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-A distinguisher is turned into one whose point always hides the data (`hidingDistinguisher`), of
+An environment is turned into one whose point always hides the data (`hidingDistinguisher`), of
 the same number of calls (`hidingDistinguisher_callsAtMost`). The history of its run turns bad
 (`LeafBad`) at least as often (`turnsLeafBadPlain_le_hiding`): the two runs are one until an
 `announce`, which the first answers by nothing where its point does not hide the data, ending the
@@ -34,28 +34,28 @@ open OracleComp OracleSpec
 open Rpm.Free (Trace)
 open scoped ENNReal
 
-/-! ## The distinguisher -/
+/-! ## The environment -/
 
-/-- **A distinguisher whose point hides the data**: its choice read through `hidingChoice`. -/
-noncomputable def hidingDistinguisher (distinguisher : ZeroKnowledgeDistinguisher) :
-    ZeroKnowledgeDistinguisher :=
-  distinguisher >>= fun c ↦ pure (hidingChoice c)
+/-- **An environment whose point hides the data**: its choice read through `hidingChoice`. -/
+noncomputable def hidingDistinguisher (env : Environment) :
+    Environment :=
+  env >>= fun c ↦ pure (hidingChoice c)
 
-/-- The distinguisher whose point hides the data makes as many calls. -/
-theorem hidingDistinguisher_callsAtMost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) : (hidingDistinguisher distinguisher).CallsAtMost Q := by
-  refine Rpm.Free.queryCostWithin_map _ hidingChoice _ distinguisher Q
-    (Rpm.Free.QueryCostWithin.mono (fun c rest h commitment ↦ ?_) distinguisher Q hD)
+/-- The environment whose point hides the data makes as many calls. -/
+theorem hidingDistinguisher_callsAtMost {env : Environment} {Q : Nat}
+    (hD : env.CallsAtMost Q) : (hidingDistinguisher env).CallsAtMost Q := by
+  refine Rpm.Free.queryCostWithin_map _ hidingChoice _ env Q
+    (Rpm.Free.QueryCostWithin.mono (fun c rest h commitment ↦ ?_) env Q hD)
   refine Rpm.Free.queryCostWithin_map _ (fun pd ↦ (hidePoint pd.1, pd.2)) _ _ rest
     (Rpm.Free.QueryCostWithin.mono (fun pd left h ↦ ?_) _ _ (h commitment))
   obtain ⟨p, decide⟩ := pd
   exact h
 
-/-- **The choice of the distinguisher whose point hides the data**, in the run: the
-distinguisher's choice read through `hidingChoice`, with the state it leaves. -/
-theorem choiceRun_hiding (distinguisher : ZeroKnowledgeDistinguisher) (s : RomSim × RomCache) :
-    choiceRun plainBase (hidingDistinguisher distinguisher) s =
-      choiceRun plainBase distinguisher s >>= fun c ↦ pure (hidingChoice c.1, c.2) := by
+/-- **The choice of the environment whose point hides the data**, in the run: the
+environment's choice read through `hidingChoice`, with the state it leaves. -/
+theorem choiceRun_hiding (env : Environment) (s : RomSim × RomCache) :
+    choiceRun plainBase (hidingDistinguisher env) s =
+      choiceRun plainBase env s >>= fun c ↦ pure (hidingChoice c.1, c.2) := by
   rw [choiceRun, choiceRun, hidingDistinguisher, lazyOps_lift_bind, inRom_bind, StateT.run_bind]
   refine bind_congr fun c ↦ ?_
   rw [lazyOps_lift_pure, inRom_pure, StateT.run_pure]
@@ -63,15 +63,15 @@ theorem choiceRun_hiding (distinguisher : ZeroKnowledgeDistinguisher) (s : RomSi
 /-! ## The two environments -/
 
 /-- The environment of a hiding choice plants as the choice's. -/
-theorem gameEnv_hiding_plant (c : ZeroKnowledgeChoice) :
+theorem gameEnv_hiding_plant (c : EnvChoice) :
     gameEnv plainBase (hidingChoice c) .plant = gameEnv plainBase c .plant := rfl
 
 /-- The environment of a hiding choice answers a move of the script as the choice's. -/
-theorem gameEnv_hiding_iop (c : ZeroKnowledgeChoice) (mv : Move Word) :
+theorem gameEnv_hiding_iop (c : EnvChoice) (mv : Move Word) :
     gameEnv plainBase (hidingChoice c) (.iop mv) = gameEnv plainBase c (.iop mv) := rfl
 
 /-- The script's moves run alike in the two environments. -/
-theorem runTrace_iopMoves_hiding (c : ZeroKnowledgeChoice) {α : Type}
+theorem runTrace_iopMoves_hiding (c : EnvChoice) {α : Type}
     (x : Rpm.Free (Move Word) Move.Answer α) (st : GameState c.n × (RomSim × RomCache)) :
     (iopMoves x).runTrace (gameEnv plainBase (hidingChoice c)) st =
       (iopMoves x).runTrace (gameEnv plainBase c) st := by
@@ -82,7 +82,7 @@ theorem runTrace_iopMoves_hiding (c : ZeroKnowledgeChoice) {α : Type}
     exact bind_congr fun z ↦ by rw [ih]
 
 /-- The moves of an opening run alike in the two environments. -/
-theorem runTrace_openingMoves_hiding (c : ZeroKnowledgeChoice) (pick : Pick c.n)
+theorem runTrace_openingMoves_hiding (c : EnvChoice) (pick : Pick c.n)
     (m : Vector K (2 ^ (c.n + 2))) (r : Option (Vector E c.n × E × List E))
     (st : GameState c.n × (RomSim × RomCache)) :
     (openingMoves pick c.logInvRate m r).runTrace (gameEnv plainBase (hidingChoice c)) st =
@@ -93,8 +93,8 @@ theorem runTrace_openingMoves_hiding (c : ZeroKnowledgeChoice) (pick : Pick c.n)
 
 /-- **The start of an opening at a point**, in the game's own state: the out-of-domain point and
 the seed, and the first state of the run of the opening. -/
-def announceOpen (c : ZeroKnowledgeChoice) (o : E) (g : GameState c.n) (p : Vector E c.n)
-    (decide : Option Proof → Rpm.Comp Bool) :
+def announceOpen (c : EnvChoice) (o : E) (g : GameState c.n) (p : Vector E c.n)
+    (decide : Option Proof → OracleComp ESpec Bool) :
     OracleComp LSpec (Option (Vector E c.n × E × List E) × GameState c.n) :=
   openStep c.n c.logInvRate ⟨plantedRoot c.n c.logInvRate g.levels, o⟩ p
       (ZkLayout.value c.data p) >>= fun w ↦
@@ -105,11 +105,11 @@ def announceOpen (c : ZeroKnowledgeChoice) (o : E) (g : GameState c.n) (p : Vect
         driver := openDriver c.n c.logInvRate g.levels
           ⟨plantedRoot c.n c.logInvRate g.levels, o⟩ p (ZkLayout.value c.data p) w.1 w.2 })
 
-/-- An `announce` in the game: the distinguisher's point, and the start of an opening there if
+/-- An `announce` in the game: the environment's point, and the start of an opening there if
 the point hides the data. -/
-theorem gameMove_announce_eq (c : ZeroKnowledgeChoice) (o : E) (g : GameState c.n) :
+theorem gameMove_announce_eq (c : EnvChoice) (o : E) (g : GameState c.n) :
     (gameMove c (.announce o)).run g =
-      lazyOps.lift (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels, o⟩) >>= fun pd ↦
+      lazyOps.env (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels, o⟩) >>= fun pd ↦
         if ZkLayout.hides pd.1 = true then announceOpen c o g pd.1 pd.2
         else pure (none,
           { g with
@@ -117,15 +117,15 @@ theorem gameMove_announce_eq (c : ZeroKnowledgeChoice) (o : E) (g : GameState c.
             decide := some pd.2, claim := none }) :=
   gameMove_announce_run c o g
 
-/-- An `announce` in the game of a hiding choice: the distinguisher's point, and the start of an
+/-- An `announce` in the game of a hiding choice: the environment's point, and the start of an
 opening at the point read through `hidePoint`. -/
-theorem gameMove_announce_hiding (c : ZeroKnowledgeChoice) (hn : ∃ q : Vector E c.n, ZkLayout.hides q = true) (o : E)
+theorem gameMove_announce_hiding (c : EnvChoice) (hn : ∃ q : Vector E c.n, ZkLayout.hides q = true) (o : E)
     (g : GameState c.n) :
     (gameMove (hidingChoice c) (.announce o)).run g =
-      lazyOps.lift (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels, o⟩) >>= fun pd ↦
+      lazyOps.env (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels, o⟩) >>= fun pd ↦
         announceOpen c o g (hidePoint pd.1) pd.2 := by
   rw [gameMove_announce_run]
-  show lazyOps.lift (c.choosePoint _ >>= fun pd ↦ pure (hidePoint pd.1, pd.2)) >>= _ = _
+  show lazyOps.env (c.choosePoint _ >>= fun pd ↦ pure (hidePoint pd.1, pd.2)) >>= _ = _
   rw [lazyOps_lift_bind, bind_assoc]
   refine bind_congr fun pd ↦ ?_
   rw [lazyOps_lift_pure, pure_bind]
@@ -134,7 +134,7 @@ theorem gameMove_announce_hiding (c : ZeroKnowledgeChoice) (hn : ∃ q : Vector 
 
 /-- A move of the environment, then a continuation, as the move in the game run in the
 random-oracle model. -/
-theorem gameEnv_run_bind (c : ZeroKnowledgeChoice) (q : GMove c.n)
+theorem gameEnv_run_bind (c : EnvChoice) (q : GMove c.n)
     (st : GameState c.n × (RomSim × RomCache)) {β : Type}
     (F : q.Answer × (GameState c.n × (RomSim × RomCache)) → ProbComp β) :
     (gameEnv plainBase c q).run st >>= F =
@@ -168,7 +168,7 @@ theorem prEvent_pure_le_of_imp (P : Prop) (mx : ProbComp Prop) (h : P → ∀ b 
 history that, if it holds when an `announce` answered by nothing ends the history, holds when the
 `announce` is answered by a point, however the history goes on, is at least as likely in the
 environment of the hiding choice. -/
-theorem attempt_le_hiding (c : ZeroKnowledgeChoice) (hn : ∃ q : Vector E c.n, ZkLayout.hides q = true) (pick : Pick c.n)
+theorem attempt_le_hiding (c : EnvChoice) (hn : ∃ q : Vector E c.n, ZkLayout.hides q = true) (pick : Pick c.n)
     (m : Vector K (2 ^ (c.n + 2))) (z₁ : List E) (ev : GHistory c.n → Prop)
     (hev : ∀ (o : E) (x : Vector E c.n × E × List E) (rest : GHistory c.n),
       ev [⟨.announce o, none⟩] → ev (⟨.announce o, some x⟩ :: rest))
@@ -204,7 +204,7 @@ theorem attempt_le_hiding (c : ZeroKnowledgeChoice) (hn : ∃ q : Vector E c.n, 
 when an `announce` answered by nothing ends the history, holds when the `announce` is answered by
 a point, however the history goes on, is at least as likely in the environment of the hiding
 choice. -/
-theorem strategy_le_hiding (c : ZeroKnowledgeChoice) (hn : ∃ q : Vector E c.n, ZkLayout.hides q = true) (pick : Pick c.n) :
+theorem strategy_le_hiding (c : EnvChoice) (hn : ∃ q : Vector E c.n, ZkLayout.hides q = true) (pick : Pick c.n) :
     ∀ (masks : List (Vector K (2 ^ (c.n + 2)))) (ev : GHistory c.n → Prop),
       (∀ (pre : GHistory c.n) (o : E) (x : Vector E c.n × E × List E) (rest : GHistory c.n),
         ev (pre ++ [⟨.announce o, none⟩]) → ev (pre ++ ⟨.announce o, some x⟩ :: rest)) →
@@ -280,7 +280,7 @@ theorem everBad_leafBad_none {n logInvRate : Nat} {data : Vector K (ZkLayout.dat
   · exact ⟨τ', hp'.trans (List.prefix_append _ _), hbad⟩
 
 /-- Whether the history of the run of a hiding choice turns bad. -/
-theorem turnsLeafBadPlain_hiding (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+theorem turnsLeafBadPlain_hiding (c : EnvChoice × (RomSim × RomCache)) :
     turnsLeafBadPlain (hidingChoice c.1, c.2) =
       if ZkLayout.Valid c.1.n c.1.logInvRate then
         masksLaw (c.1.n + 2) >>= fun masks ↦
@@ -291,7 +291,7 @@ theorem turnsLeafBadPlain_hiding (c : ZeroKnowledgeChoice × (RomSim × RomCache
 
 /-- **The history of the run of the hiding choice turns bad at least as often** as that of the
 choice, from each state. -/
-theorem turnsLeafBadPlain_le_hiding (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+theorem turnsLeafBadPlain_le_hiding (c : EnvChoice × (RomSim × RomCache)) :
     Pr{let b ← turnsLeafBadPlain c}[b] ≤
       Pr{let b ← turnsLeafBadPlain (hidingChoice c.1, c.2)}[b] := by
   rw [turnsLeafBadPlain_hiding, turnsLeafBadPlain]

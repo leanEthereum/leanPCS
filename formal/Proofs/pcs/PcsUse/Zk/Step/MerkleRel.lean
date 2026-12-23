@@ -190,11 +190,18 @@ theorem BadX.mono {e e' : List Bytes} {log log' : List LazyEvent} (h : BadX e lo
 
 /-! ## The relation between the caches -/
 
+/-- **Every opened point was planted, or asked of `H`, before it was opened**: the game opens
+planted leaves, and an environment reprograms a point after asking it (`askE`). -/
+def OpenedOK (log : List LazyEvent) : Prop :=
+  ∀ before after data, log = before ++ LazyEvent.opened data :: after →
+    (∃ event ∈ before, data ∈ event.leaves) ∨ LazyEvent.hashed (hKey data) ∈ before
+
 /-- **The caches of the real and of the logged run agree off the pending leaves.** The answers of
 `F` are the same; those of `H` are the same at every input that is not the input of the hash for
 a pending leaf (`hKey`), and the logged run has none at the input for a pending leaf; the logged
 run has an answer of `H` at the input for some bytes only where the log records a query there or
-the bytes as an opened leaf; and every opened leaf was planted before it was opened. -/
+the bytes as an opened point; and every opened point was planted, or asked of `H`, before it was
+opened (`OpenedOK`). -/
 structure CacheRel (e : List Bytes) (c : RomCache) (s : RomCache × List LazyEvent) : Prop where
   other : ∀ x, c (.inr x) = s.1 (.inr x)
   same : ∀ input, (∀ data, Pending e s.2 data → input ≠ hKey data) →
@@ -202,8 +209,7 @@ structure CacheRel (e : List Bytes) (c : RomCache) (s : RomCache × List LazyEve
   hidden : ∀ data, Pending e s.2 data → s.1 (.inl (hKey data)) = none
   touched : ∀ data, s.1 (.inl (hKey data)) ≠ none →
     LazyEvent.hashed (hKey data) ∈ s.2 ∨ LazyEvent.opened data ∈ s.2
-  opened : ∀ before after data, s.2 = before ++ LazyEvent.opened data :: after →
-    ∃ event ∈ before, data ∈ event.leaves
+  opened : OpenedOK s.2
 
 /-- A list with one more element, cut at an element: the cut is at the last, or before it. -/
 theorem append_singleton_eq_split {α : Type} {l before after : List α} {a b : α}
@@ -223,12 +229,9 @@ theorem pending_append_hashed (e : List Bytes) (log : List LazyEvent) (d data : 
     Pending e (log ++ [LazyEvent.hashed d]) data ↔ Pending e log data := by
   simp [Pending, Planted, LazyEvent.leaves]
 
-/-- The opened leaves were planted before, after a query of `H` is logged. -/
-theorem opened_append_hashed {log : List LazyEvent} {d : Bytes}
-    (h : ∀ before after data, log = before ++ LazyEvent.opened data :: after →
-      ∃ event ∈ before, data ∈ event.leaves) :
-    ∀ before after data, log ++ [LazyEvent.hashed d] = before ++ LazyEvent.opened data :: after →
-      ∃ event ∈ before, data ∈ event.leaves := by
+/-- `OpenedOK` is kept when a query of `H` is logged. -/
+theorem opened_append_hashed {log : List LazyEvent} {d : Bytes} (h : OpenedOK log) :
+    OpenedOK (log ++ [LazyEvent.hashed d]) := by
   intro before after data heq
   rcases append_singleton_eq_split heq with ⟨-, h2, -⟩ | ⟨after', -, h1⟩
   · cases h2

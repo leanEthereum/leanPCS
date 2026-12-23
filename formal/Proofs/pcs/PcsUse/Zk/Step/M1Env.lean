@@ -378,7 +378,7 @@ theorem hashOnly_openStep (n logInvRate : Nat) (commitment : Commitment) (p : Ve
     hashOnly_pure _
 
 /-- **A move of the script in the game appends what it appends in the run of the opening.** -/
-theorem logs_gameMove_iop (choice : ZeroKnowledgeChoice) (mv : Move Word)
+theorem logs_gameMove_iop (choice : EnvChoice) (mv : Move Word)
     (g : GameState choice.n) {R : mv.Answer × LazyDriver (List E) → List LazyEvent → Prop}
     (h : Logs ((driveLazy lazyOps grindTries (fun _ ↦ (0, [])) mv).run g.driver) R) :
     Logs ((gameMove choice (.iop mv)).run g) fun y w ↦
@@ -389,7 +389,7 @@ theorem logs_gameMove_iop (choice : ZeroKnowledgeChoice) (mv : Move Word)
 
 /-- A move of the game other than a `query` and a `rows` move of the script appends queries of
 `H` only. -/
-theorem hashOnly_gameMove (choice : ZeroKnowledgeChoice) (q : GMove choice.n)
+theorem hashOnly_gameMove (choice : EnvChoice) (q : GMove choice.n)
     (hq : q ≠ .iop .query) (hrows : ∀ opened, q ≠ .iop (.rows opened))
     (g : GameState choice.n) : HashOnly ((gameMove choice q).run g) := by
   cases q with
@@ -416,7 +416,7 @@ theorem hashOnly_lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vec
     split <;> exact hashOnly_pure _
 
 /-- The end of the game appends queries of `H` only. -/
-theorem hashOnly_gameEnd (choice : ZeroKnowledgeChoice) (g : GameState choice.n) :
+theorem hashOnly_gameEnd (choice : EnvChoice) (g : GameState choice.n) :
     HashOnly (gameEnd choice g) := by
   unfold gameEnd
   split
@@ -428,7 +428,7 @@ theorem hashOnly_gameEnd (choice : ZeroKnowledgeChoice) (g : GameState choice.n)
 /-! ## The environment -/
 
 /-- **A `query` of the script in the game** returns one answer and state, with no call. -/
-theorem gameMove_query_run (choice : ZeroKnowledgeChoice) (g : GameState choice.n) :
+theorem gameMove_query_run (choice : EnvChoice) (g : GameState choice.n) :
     ∃ v : Move.Answer (Move.query : Move Word) × LazyDriver (List E),
       (gameMove choice (.iop .query)).run g = pure (v.1, { g with driver := v.2 }) ∧
         ∀ ps : List Nat, v.1 = ((0, ps) : Move.Answer (Move.query : Move Word)) →
@@ -441,7 +441,7 @@ theorem gameMove_query_run (choice : ZeroKnowledgeChoice) (g : GameState choice.
   rfl
 
 /-- The support of a move of the environment over `quietBase`. -/
-theorem mem_support_gameEnv {choice : ZeroKnowledgeChoice} {q : GMove choice.n}
+theorem mem_support_gameEnv {choice : EnvChoice} {q : GMove choice.n}
     {s : GameState choice.n × (RomSim × QState)}
     {z : q.Answer × GameState choice.n × (RomSim × QState)}
     (hz : z ∈ support ((gameEnv quietBase choice q).run s)) :
@@ -452,7 +452,7 @@ theorem mem_support_gameEnv {choice : ZeroKnowledgeChoice} {q : GMove choice.n}
 
 /-- **A move of the environment keeps `EnvInv` and appends to the log** queries of `H` only, or
 programmed points only. -/
-theorem envInv_step (choice : ZeroKnowledgeChoice) (τ : GHistory choice.n) (q : GMove choice.n)
+theorem envInv_step (choice : EnvChoice) (τ : GHistory choice.n) (q : GMove choice.n)
     (s : GameState choice.n × (RomSim × QState)) (h : EnvInv τ s) :
     ∀ z ∈ support ((gameEnv quietBase choice q).run s),
       EnvInv (τ ++ [⟨q, z.1⟩]) z.2 ∧
@@ -502,7 +502,7 @@ theorem envInv_step (choice : ZeroKnowledgeChoice) (τ : GHistory choice.n) (q :
       exact hawait
 
 /-- **The end of the game appends queries of `H` only.** -/
-theorem gamePost_log (choice : ZeroKnowledgeChoice)
+theorem gamePost_log (choice : EnvChoice)
     (z : Unit × GameState choice.n × (RomSim × QState)) :
     ∀ out ∈ support (gamePost quietBase choice z),
       ∃ w, out.2.2.2 = logOf z.2 ++ w ∧ AllHashed w :=

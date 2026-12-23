@@ -25,7 +25,7 @@ The Merkle-lazy game's strategies on the honest table and on the simulator's
 * **The correspondence of the secrets** (`gameStrategy_same`). Along a history that is not bad the
   honest strategy on the masks `l` and the simulator's on `l.modify i g` are followed alike, `i`
   the attempt that is announced and `g` a bijection of the masks: the shift by masks that cancel
-  the data at the out-of-domain point before the distinguisher's point is known, and
+  the data at the out-of-domain point before the environment's point is known, and
   `shiftMasks` after, with the masks that complete the difference of the data into an invisible
   table at a good completion of the history.
 -/

@@ -46,14 +46,14 @@ open scoped ENNReal
 /-! ## The moves of the environment -/
 
 /-- **A move of the environment is the run of the game's move in the two random oracles.** -/
-theorem gameEnv_run (choice : ZeroKnowledgeChoice) (q : GMove choice.n) (st : GState choice.n) :
+theorem gameEnv_run (choice : EnvChoice) (q : GMove choice.n) (st : GState choice.n) :
     (gameEnv plainBase choice q).run st =
       (fun r ↦ (r.1.1.1, (r.1.1.2, (r.1.2, r.2)))) <$>
         runS ((gameMove choice q).run st.1) st.2.1 st.2.2 := by
   rw [gameEnv, inRomS_run, inRom_run, Functor.map_map]
 
 /-- **A move of cost at most `M` takes states of size `N` to states of size `N + M`.** -/
-theorem sized_gameEnv {choice : ZeroKnowledgeChoice} (q : GMove choice.n) (st : GState choice.n)
+theorem sized_gameEnv {choice : EnvChoice} (q : GMove choice.n) (st : GState choice.n)
     {N M : Nat} (hc : Common.QueryCostAtMost ((gameMove choice q).run st.1) callCost M)
     (hs : Sized N st.2.1 st.2.2) :
     ∀ z ∈ support ((gameEnv plainBase choice q).run st), Sized (N + M) z.2.2.1 z.2.2.2 := by
@@ -63,7 +63,7 @@ theorem sized_gameEnv {choice : ZeroKnowledgeChoice} (q : GMove choice.n) (st : 
   exact sized_of_mem_support_runS _ hc hs r hr
 
 /-- **`plant` costs at most `plantCost`** on an admitted layout. -/
-theorem plantMove_cost {choice : ZeroKnowledgeChoice}
+theorem plantMove_cost {choice : EnvChoice}
     (hvalid : ZkLayout.Valid choice.n choice.logInvRate) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice .plant).run g) callCost plantCost := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hvalid.zk
@@ -88,12 +88,12 @@ theorem plantMove_cost {choice : ZeroKnowledgeChoice}
   exact cost_bind (a := 32) (b := 0)
     ((Calls.oodPointWith_cost hashCost_callCost _ _).mono hn) (fun _ ↦ cost_pure _ 0) le_rfl
 
-/-- **`announce` costs at most the distinguisher's calls and `openCost`** on an admitted
+/-- **`announce` costs at most the environment's calls and `openCost`** on an admitted
 layout. -/
-theorem announceMove_cost {choice : ZeroKnowledgeChoice}
+theorem announceMove_cost {choice : EnvChoice}
     (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {Q₂ : Nat}
     (hcalls : ∀ commitment,
-      Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂)
+      Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
     (o : E) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice (.announce o)).run g) callCost (Q₂ + openCost) := by
   obtain ⟨⟨-, h2, -, -⟩, -⟩ := hvalid.zk
@@ -117,7 +117,7 @@ theorem announceMove_cost {choice : ZeroKnowledgeChoice}
   · exact cost_pure _ _
 
 /-- **The script's `sample` costs at most one entry.** -/
-theorem sampleMove_cost (choice : ZeroKnowledgeChoice) (g : GameState choice.n) :
+theorem sampleMove_cost (choice : EnvChoice) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice (.iop .sample)).run g) callCost 1 := by
   show Common.QueryCostAtMost ((fun y ↦ _) <$>
     (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) .sample).run g.driver) callCost 1
@@ -213,14 +213,14 @@ def sizeAfter {n : Nat} (N Q₂ : Nat) (τ : GHistory n) : Nat :=
 
 open Classical in
 /-- **No edge holds the first round message at the opening's first challenge**, the masks drawn:
-from states of size `N`, for a distinguisher that chooses its point in at most `Q₂` calls, the
+from states of size `N`, for an environment that chooses its point in at most `Q₂` calls, the
 run of the strategy of the honest table has a step with `Hit` with probability at most
 `hitErr N Q₂`. -/
-theorem hit_le_proved {choice : ZeroKnowledgeChoice}
+theorem hit_le_proved {choice : EnvChoice}
     (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (s : RomSim) (c : RomCache)
     (hs : Sized3 N s c)
     (hcalls : ∀ commitment,
-      Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂) :
+      Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂) :
     Pr{let b ← masksLaw (choice.n + 2) >>= fun l ↦
         (fun y ↦ Rpm.Free.Trace.Any (Hit choice.data l) (GameState.start choice.n, (s, c)) y.1) <$>
           (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).runTrace

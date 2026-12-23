@@ -94,9 +94,9 @@ end Erase
 
 /-- The real world, read among the computations of `LSpec`, is the real world on the calls of the
 Merkle-lazy game. -/
-theorem embedZ_zkGame (distinguisher : ZeroKnowledgeDistinguisher) :
-    embedZ (zkGame distinguisher) =
-      realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher := by
+theorem embedZ_zkGame (env : Environment) :
+    embedZ (zkGame env) =
+      realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.env env := by
   rw [zkGame, realWorldStopWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind, lazyOps_hash,
     lazyOps_perm]
   have hL : (fun {α : Type} (c : Rpm.Comp α) ↦ embedZ (liftZ c)) =
@@ -115,21 +115,21 @@ theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
 
 /-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
 theorem merkleLazy_untilBad : MerkleUntilBad := by
-  intro distinguisher
+  intro env
   set σ₀ : RomSim := Common.SimState.init Common.KState320.zero with hσ₀
-  set R := realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher with hR
-  set L := lazyWorldWith lazyOps false realPick distinguisher with hL
-  have hrom : romWorld distinguisher = (fun z ↦ z.1.1) <$> runR R σ₀ ∅ := by
+  set R := realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.env env with hR
+  set L := lazyWorldWith lazyOps false realPick env with hL
+  have hrom : romWorld env = (fun z ↦ z.1.1) <$> runR R σ₀ ∅ := by
     rw [romWorld_eq, embedZ_zkGame]
     simp [runRom, runR, StateT.run'_eq, hσ₀, hR]
-  have hhyb : lazyWorld false realPick distinguisher = (fun z ↦ z.1.1) <$> runR L σ₀ ∅ := by
+  have hhyb : lazyWorld false realPick env = (fun z ↦ z.1.1) <$> runR L σ₀ ∅ := by
     simp [lazyWorld, lazyGame, runRom, runR, StateT.run'_eq, hσ₀, hL]
-  have hlog : lazyWorldLogged distinguisher =
+  have hlog : lazyWorldLogged env =
       (fun w ↦ (w.1.1, w.2.2)) <$> runL L σ₀ (∅, []) := by
     simp [lazyWorldLogged, lazyGame, runL, StateT.run'_eq, hσ₀, hL]
   have hcoupled : RelTriple (runR R σ₀ ∅) (runL L σ₀ (∅, []))
       fun z w ↦ BadX [] w.2.2 ∨ (z.1.2 = w.1.2 ∧ z.1.1 = w.1.1) :=
-    Coupled.game distinguisher σ₀ ∅ (∅, []) cacheRel_empty
+    Coupled.game env σ₀ ∅ (∅, []) cacheRel_empty
   have herase : Pr{let z ← runR L σ₀ ∅}[z.1.1 = true] =
       Pr{let w ← runL L σ₀ (∅, [])}[w.1.1 = true] := by
     have h := relTriple_runR_runL L σ₀ (∅, [])

@@ -9,7 +9,7 @@ public import VCVio.EvalDist.Monad.Disagreement.Measure
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RefuseHead.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-`lazyWorldWith` reads as `lazyHead` (the distinguisher's choice, the masks and the commitment,
+`lazyWorldWith` reads as `lazyHead` (the environment's choice, the masks and the commitment,
 which may be refused) followed by `lazyTail` (everything after). The two worlds of the refusals'
 step (`total` false or true) share the head and differ in the tail only when the commitment is
 refused (`lazyTail_eq`), so their outputs are within the probability of that refusal
@@ -36,14 +36,14 @@ section Split
 variable {M : Type → Type} [Monad M] (ops : LazyOps M)
 
 /-- **What the commitment stage leaves**: none if the layout is not admitted; otherwise the
-distinguisher's choice and the commitment made, none if every attempt is refused. -/
-abbrev HeadResult : Type := Option ((choice : ZeroKnowledgeChoice) × Option (LazyCommitted choice.n))
+environment's choice and the commitment made, none if every attempt is refused. -/
+abbrev HeadResult : Type := Option ((choice : EnvChoice) × Option (LazyCommitted choice.n))
 
-/-- **The commitment stage of the Merkle-lazy world**: the distinguisher's choice and, if the
+/-- **The commitment stage of the Merkle-lazy world**: the environment's choice and, if the
 layout is admitted, the masks and the Merkle-lazy commitment. -/
 def lazyHead (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) : M HeadResult := do
-  let choice ← ops.lift distinguisher
+    (env : Environment) : M HeadResult := do
+  let choice ← ops.env env
   if ZkLayout.Valid choice.n choice.logInvRate then
     let masks ← ops.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
     let made ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate masks
@@ -61,10 +61,10 @@ def lazyTail (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) 
     match if total then some (made.getD (LazyCommitted.none choice.n)) else made with
     | none => pure false
     | some committed => do
-      let (p, decide) ← ops.lift (choice.choosePoint committed.commitment)
+      let (p, decide) ← ops.env (choice.choosePoint committed.commitment)
       let value := ZkLayout.value choice.data p
       let (proof, _) ← lazyProve ops (pick choice.n choice.data) choice.logInvRate committed p value
-      ops.lift (decide proof)
+      ops.env (decide proof)
 
 /-- Every attempt of a commitment stage was refused. -/
 def Refused : HeadResult → Prop
@@ -82,9 +82,9 @@ theorem lazyTail_eq (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick
 /-- **The world is the commitment stage and the rest.** -/
 theorem lazyWorldWith_eq [LawfulMonad M] (total : Bool)
     (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) :
-    lazyWorldWith ops total pick distinguisher =
-      lazyHead ops pick distinguisher >>= lazyTail ops total pick := by
+    (env : Environment) :
+    lazyWorldWith ops total pick env =
+      lazyHead ops pick env >>= lazyTail ops total pick := by
   simp only [lazyWorldWith, lazyHead, bind_assoc]
   refine bind_congr fun choice ↦ ?_
   by_cases h : ZkLayout.Valid choice.n choice.logInvRate
@@ -100,9 +100,9 @@ end Split
 
 /-- The commitment stage in the two-oracle random-oracle model, with the final states. -/
 noncomputable def headRun (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp (HeadResult × RomSim × RomCache) :=
+    (env : Environment) : ProbComp (HeadResult × RomSim × RomCache) :=
   (fun z ↦ (z.1.1, z.1.2, z.2)) <$>
-    (((simulateQ (lazyImpl plainBase) (lazyHead lazyOps pick distinguisher)).run
+    (((simulateQ (lazyImpl plainBase) (lazyHead lazyOps pick env)).run
       (Common.SimState.init Common.KState320.zero)).run ∅)
 
 /-- The rest, run from the states the commitment stage left. -/
@@ -112,21 +112,21 @@ noncomputable def tailRun (total : Bool) (pick : (n : Nat) → Vector K (ZkLayou
 
 /-- **The Merkle-lazy world in the random-oracle model is the commitment stage and the rest.** -/
 theorem lazyWorld_eq_head_tail (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) :
-    lazyWorld total pick distinguisher = headRun pick distinguisher >>= tailRun total pick := by
+    (env : Environment) :
+    lazyWorld total pick env = headRun pick env >>= tailRun total pick := by
   simp only [lazyWorld, lazyGame, runRom, lazyWorldWith_eq, simulateQ_bind, headRun, tailRun,
     StateT.run'_eq, StateT.run_bind, map_bind, bind_map_left]
 
 /-- **The two worlds of the refusals' step are within the probability that the commitment is
 refused**, both ways. -/
 theorem refuseClose_of_head (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) {ε : ℝ≥0∞}
-    (h : Pr{let z ← headRun pick distinguisher}[Refused z.1] ≤ ε) :
-    Pr{let b ← lazyWorld false pick distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld true pick distinguisher}[b = true] + ε ∧
-      Pr{let b ← lazyWorld true pick distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false pick distinguisher}[b = true] + ε := by
-  have hz : ∀ total, ∀ z ∈ support (headRun pick distinguisher), ¬Refused z.1 →
+    (env : Environment) {ε : ℝ≥0∞}
+    (h : Pr{let z ← headRun pick env}[Refused z.1] ≤ ε) :
+    Pr{let b ← lazyWorld false pick env}[b = true] ≤
+        Pr{let b ← lazyWorld true pick env}[b = true] + ε ∧
+      Pr{let b ← lazyWorld true pick env}[b = true] ≤
+        Pr{let b ← lazyWorld false pick env}[b = true] + ε := by
+  have hz : ∀ total, ∀ z ∈ support (headRun pick env), ¬Refused z.1 →
       Pr{let b ← tailRun total pick z}[b = true] ≤
         Pr{let b ← tailRun (!total) pick z}[b = true] + 0 := by
     intro total z _ hz
@@ -135,11 +135,11 @@ theorem refuseClose_of_head (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) 
     · simp only [tailRun, lazyTail_eq lazyOps pick hz, Bool.not_true, add_zero, le_refl]
   refine ⟨?_, ?_⟩
   · rw [lazyWorld_eq_head_tail, lazyWorld_eq_head_tail]
-    simpa using prEvent_bind_le_add_of_disagree (mx := headRun pick distinguisher)
+    simpa using prEvent_bind_le_add_of_disagree (mx := headRun pick env)
       (my := tailRun false pick) (oc := tailRun true pick) (q := fun b ↦ b = true)
       (D := fun z ↦ Refused z.1) (ε₁ := ε) (ε₂ := 0) h (hz false)
   · rw [lazyWorld_eq_head_tail, lazyWorld_eq_head_tail]
-    simpa using prEvent_bind_le_add_of_disagree (mx := headRun pick distinguisher)
+    simpa using prEvent_bind_le_add_of_disagree (mx := headRun pick env)
       (my := tailRun true pick) (oc := tailRun false pick) (q := fun b ↦ b = true)
       (D := fun z ↦ Refused z.1) (ε₁ := ε) (ε₂ := 0) h (hz true)
 

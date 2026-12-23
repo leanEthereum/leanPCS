@@ -6,12 +6,12 @@ public import PcsUse.Zk.Step.M1Env
 public import PcsUse.Zk.Step.M1Plain
 
 /-!
-# The histories of a distinguisher whose point hides the data
+# The histories of an environment whose point hides the data
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LeafEnv.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-A distinguisher's choice is turned into one whose point always hides the data (`hidingChoice`):
+An environment's choice is turned into one whose point always hides the data (`hidingChoice`):
 the point it chooses, or a fixed point that hides the data. In the environment of such a choice,
 from the game's first state, every history of the strategy's run (`hiding_run_ok`)
 
@@ -71,7 +71,7 @@ theorem hides_hidePoint {n : Nat} (hn : ∃ q : Vector E n, ZkLayout.hides q = t
 
 /-- **A choice whose point hides the data**: the same layout, data and decision, and the point
 of the choice read through `hidePoint`. Reducible, so that its layout is the choice's. -/
-@[reducible] noncomputable def hidingChoice (c : ZeroKnowledgeChoice) : ZeroKnowledgeChoice :=
+@[reducible] noncomputable def hidingChoice (c : EnvChoice) : EnvChoice :=
   ⟨c.n, c.logInvRate, c.data,
     fun commitment ↦ c.choosePoint commitment >>= fun pd ↦ pure (hidePoint pd.1, pd.2)⟩
 
@@ -205,13 +205,13 @@ def AnswerOk {n : Nat} (height : Nat) : (q : GMove n) → q.Answer → Prop
 
 /-- **An `announce` of a hiding choice is answered by a point**, and starts a run with the
 planted tree first. -/
-theorem keeps_announce_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
+theorem keeps_announce_hiding (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
     (o : E) (g : GameState c.n) :
     Keeps ((gameMove (hidingChoice c) (.announce o)).run g) fun y ↦
       TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧ y.1 ≠ none := by
   have hn := ZkLayoutFacts.existsHiding hvalid
   rw [gameMove_announce_run]
-  show Keeps (lazyOps.lift (c.choosePoint _ >>= fun pd ↦ pure (hidePoint pd.1, pd.2)) >>= _) _
+  show Keeps (lazyOps.env (c.choosePoint _ >>= fun pd ↦ pure (hidePoint pd.1, pd.2)) >>= _) _
   rw [lazyOps_lift_bind, bind_assoc]
   refine Keeps.bind (hashOnly_lift _) fun pd ↦ ?_
   rw [lazyOps_lift_pure, pure_bind]
@@ -221,7 +221,7 @@ theorem keeps_announce_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid
 
 /-- **A move of the environment of a hiding choice keeps the planted tree first and gives an
 answer with `AnswerOk`.** -/
-theorem keeps_gameMove_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
+theorem keeps_gameMove_hiding (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
     (q : GMove c.n) (g : GameState c.n) (hg : TreeInv (c.n - 4 + c.logInvRate) g.driver) :
     Keeps ((gameMove (hidingChoice c) q).run g) fun y ↦
       TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧
@@ -272,7 +272,7 @@ theorem keeps_gameMove_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid
 
 /-- **A move of the environment of a hiding choice over `plainBase`** keeps the planted tree
 first and gives an answer with `AnswerOk`, on the support of the move. -/
-theorem answerOk_step (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
+theorem answerOk_step (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
     (q : GMove c.n) (st : GameState c.n × (RomSim × RomCache))
     (hst : TreeInv (c.n - 4 + c.logInvRate) st.1.driver) :
     ∀ z ∈ support ((gameEnv plainBase (hidingChoice c) q).run st),
@@ -290,7 +290,7 @@ theorem answerOk_step (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid c.n c.l
 /-- **The histories of the run of a hiding choice**, on an admitted layout, from the game's
 first state: each `announce` is answered by a point, and the matrix `0` is opened at leaves of
 the tree of level `0` only. -/
-theorem hiding_run_ok (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate) {α : Type}
+theorem hiding_run_ok (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate) {α : Type}
     (strategy : Rpm.Free (GMove c.n) GMove.Answer α) (s : RomSim × RomCache) :
     ∀ y ∈ support (strategy.runTrace (gameEnv plainBase (hidingChoice c))
         (GameState.start c.n, s)),

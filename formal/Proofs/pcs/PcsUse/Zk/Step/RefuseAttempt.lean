@@ -9,7 +9,7 @@ public import PcsUse.Zk.Shapes
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RefuseAttempt.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-The commitment stage reads as the distinguisher's choice and the two masks (`lazyPre`, at most
+The commitment stage reads as the environment's choice and the two masks (`lazyPre`, at most
 `Q` calls of the permutation) followed by the attempts (`lazyPost`). Every attempt refused needs
 the first one refused (`lazyCommit_cons`), and the first attempt starts from a state of the
 oracles that a computation of cost at most `Q` reaches (`Reachable`).
@@ -42,10 +42,10 @@ section Split
 variable {M : Type → Type} [Monad M] (ops : LazyOps M)
 
 /-- **The choice and the two masks**: none if the layout is not admitted. -/
-def lazyPre (distinguisher : ZeroKnowledgeDistinguisher) :
-    M (Option ((choice : ZeroKnowledgeChoice) ×
+def lazyPre (env : Environment) :
+    M (Option ((choice : EnvChoice) ×
       (Vector K (2 ^ (choice.n + 2)) × Vector K (2 ^ (choice.n + 2))))) := do
-  let choice ← ops.lift distinguisher
+  let choice ← ops.env env
   if ZkLayout.Valid choice.n choice.logInvRate then
     let a ← ops.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
     let b ← ops.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
@@ -55,7 +55,7 @@ def lazyPre (distinguisher : ZeroKnowledgeDistinguisher) :
 
 /-- **The attempts** on the two masks. -/
 def lazyPost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
-    (Option ((choice : ZeroKnowledgeChoice) ×
+    (Option ((choice : EnvChoice) ×
       (Vector K (2 ^ (choice.n + 2)) × Vector K (2 ^ (choice.n + 2))))) → M HeadResult
   | none => pure none
   | some ⟨choice, (a, b)⟩ =>
@@ -87,8 +87,8 @@ theorem lazyHead_eq [LawfulMonad M]
     (hbind : ∀ {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β),
       ops.lift (c >>= f) = ops.lift c >>= fun a ↦ ops.lift (f a))
     (hpure : ∀ {α : Type} (a : α), ops.lift (pure a : Rpm.Comp α) = pure a) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) :
-    lazyHead ops pick distinguisher = lazyPre ops distinguisher >>= lazyPost ops pick := by
+    (env : Environment) :
+    lazyHead ops pick env = lazyPre ops env >>= lazyPost ops pick := by
   simp only [lazyHead, lazyPre, bind_assoc]
   refine bind_congr fun choice ↦ ?_
   by_cases h : ZkLayout.Valid choice.n choice.logInvRate

@@ -76,7 +76,7 @@ theorem plain_run {α : Type} (x : OracleComp LSpec α) (s : RomSim × QState) :
 
 /-- A move of the environment over `quietBase`, its log forgotten, is the move over
 `plainBase`. -/
-theorem plain_gameEnv (choice : ZeroKnowledgeChoice) (q : GMove choice.n)
+theorem plain_gameEnv (choice : EnvChoice) (q : GMove choice.n)
     (s : GameState choice.n × (RomSim × QState)) :
     (fun z ↦ (z.1, (z.2.1, plainState z.2.2))) <$> (gameEnv quietBase choice q).run s =
       (gameEnv plainBase choice q).run (s.1, plainState s.2) := by
@@ -85,9 +85,9 @@ theorem plain_gameEnv (choice : ZeroKnowledgeChoice) (q : GMove choice.n)
 /-! ## The bound, over `plainBase` -/
 
 /-- **Whether the history of the strategy's run over `plainBase` turns bad** (`LeafBad`), after
-the distinguisher's choice and the state it leaves: `turnsBad` on the honest table with the bad
+the environment's choice and the state it leaves: `turnsBad` on the honest table with the bad
 histories of `M1`. -/
-noncomputable def turnsLeafBadPlain (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+noncomputable def turnsLeafBadPlain (c : EnvChoice × (RomSim × RomCache)) :
     ProbComp Prop :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
@@ -97,17 +97,17 @@ noncomputable def turnsLeafBadPlain (c : ZeroKnowledgeChoice × (RomSim × RomCa
   else pure False
 
 /-- **The history turns bad with probability at most `ε Q`, over `plainBase`**: for a
-distinguisher of at most `Q` calls of `π` and `π⁻¹`, in the run of the honest table's strategy in
-the environment after the distinguisher's choice, the history turns bad (`LeafBad`) with
+environment of at most `Q` calls of `π` and `π⁻¹`, in the run of the honest table's strategy in
+the environment after the environment's choice, the history turns bad (`LeafBad`) with
 probability at most `ε Q`. It is `EverBadLe` with the bad histories of `M1` and the error `ε`. -/
 def LeafBadPlainLe (ε : Nat → ℝ≥0∞) : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+    Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         turnsLeafBadPlain}[b] ≤ ε Q
 
 /-- Whether the history turns bad over `quietBase` is whether it does over `plainBase`, from the
 state without its log. -/
-theorem turnsLeafBad_eq (c : ZeroKnowledgeChoice × (RomSim × QState)) :
+theorem turnsLeafBad_eq (c : EnvChoice × (RomSim × QState)) :
     turnsLeafBad c = turnsLeafBadPlain (c.1, plainState c.2) := by
   by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
   · simp only [turnsLeafBad, turnsLeafBadPlain, hvalid, ↓reduceIte]
@@ -122,18 +122,18 @@ theorem turnsLeafBad_eq (c : ZeroKnowledgeChoice × (RomSim × QState)) :
 
 /-- **The bound on the bad histories over `plainBase` gives the bound over `quietBase`.** -/
 theorem leafBadLe_of_plain {ε : Nat → ℝ≥0∞} (h : LeafBadPlainLe ε) : LeafBadLe ε := by
-  intro distinguisher Q hD
-  have hchoice : (fun r : ZeroKnowledgeChoice × (RomSim × QState) ↦ (r.1, plainState r.2)) <$>
-      choiceRun quietBase distinguisher quietStart =
-        choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) :=
+  intro env Q hD
+  have hchoice : (fun r : EnvChoice × (RomSim × QState) ↦ (r.1, plainState r.2)) <$>
+      choiceRun quietBase env quietStart =
+        choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) :=
     plain_run _ quietStart
-  have heq : choiceRun quietBase distinguisher quietStart >>= turnsLeafBad =
-      choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+  have heq : choiceRun quietBase env quietStart >>= turnsLeafBad =
+      choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         turnsLeafBadPlain := by
     rw [← hchoice, bind_map_left]
     exact bind_congr fun c ↦ turnsLeafBad_eq c
   rw [heq]
-  exact h distinguisher Q hD
+  exact h env Q hD
 
 end LeanPcs.Zk.Masked
 

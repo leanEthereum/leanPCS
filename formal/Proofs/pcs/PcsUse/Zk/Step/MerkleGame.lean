@@ -240,12 +240,12 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkLayout.Valid n r) (data : Vector K (
 
 /-- **The real game beside the Merkle-lazy game**: from related caches, the same bit; or the log
 turns bad. -/
-theorem Coupled.game (distinguisher : ZeroKnowledgeDistinguisher) :
-    Coupled [] (realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher)
-      (lazyWorldWith lazyOps false realPick distinguisher) (CacheRel [])
+theorem Coupled.game (env : Environment) :
+    Coupled [] (realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.env env)
+      (lazyWorldWith lazyOps false realPick env) (CacheRel [])
       fun b r _ _ ↦ b = r := by
   unfold realWorldStopWith lazyWorldWith
-  refine Coupled.bind' (Coupled.ofZ (isZ_lift distinguisher) []) fun choice choice' ↦ ?_
+  refine Coupled.bind' (Coupled.ofZ (isZ_lift env) []) fun choice choice' ↦ ?_
   refine Coupled.of_pre (P := choice = choice') (fun c s h ↦ h.1) ?_
   rintro rfl
   by_cases hv : ZkLayout.Valid choice.n choice.logInvRate

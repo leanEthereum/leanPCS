@@ -45,13 +45,13 @@ open scoped ENNReal
 
 /-! ## Events of the run -/
 
-/-- **Whether the strategy's run has an event**, after the distinguisher's choice and the state
+/-- **Whether the strategy's run has an event**, after the environment's choice and the state
 it leaves: on an admitted layout the masks are drawn and the strategy on the table that `pick`
 gives runs in the environment; the event is of the choice, the history of the run and the game's
 own last state. Never on another layout. -/
 noncomputable def runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (event : (choice : ZeroKnowledgeChoice) → GHistory choice.n → GameState choice.n → Prop)
-    (c : ZeroKnowledgeChoice × (RomSim × RomCache)) : ProbComp Prop :=
+    (event : (choice : EnvChoice) → GHistory choice.n → GameState choice.n → Prop)
+    (c : EnvChoice × (RomSim × RomCache)) : ProbComp Prop :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
       (fun y ↦ event c.1 y.1.transcript
@@ -62,9 +62,9 @@ noncomputable def runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) →
 
 /-! ## The error terms -/
 
-/-- **The freshness term**, for a distinguisher of at most `Q` calls. Its first part pays the
+/-- **The freshness term**, for an environment of at most `Q` calls. Its first part pays the
 terms over `2^192`: the batching challenge is zero, the challenge of a fresh answer to a call
-that the distinguisher may have made; an input of the permutation asked before holds the first
+that the environment may have made; an input of the permutation asked before holds the first
 round message's constant coefficient, uniform given the committed value; each at most the calls
 of the permutation before the opening's first round message over `2^192`, with the constants of
 the prover's own calls (at most `2^34.4 / 2^192` in all). Its second part pays the coincidences of fresh answers, each linear in the
@@ -246,7 +246,7 @@ noncomputable def invErr (N M : Nat) : ℝ :=
 `2^30` leaves and the calls of the out-of-domain point, twice. -/
 def plantCost : Nat := 2 ^ 32
 
-/-- The cost of `announce` beside the distinguisher's is at most this: the out-of-domain point
+/-- The cost of `announce` beside the environment's is at most this: the out-of-domain point
 and the seed of the claim. -/
 def openCost : Nat := 2 ^ 10
 
@@ -255,7 +255,7 @@ or an input of its out-of-domain point is not new (`2^5 (N + 2^31 + 1) / 2^320` 
 the invariant of the simulator is lost. -/
 noncomputable def plantErr (N : Nat) : ℝ := ((N : ℝ) + 2 ^ 32) / 2 ^ 315 + invErr N plantCost
 
-/-- **The error of `announce`** from states of size `N`, for a distinguisher that chooses its
+/-- **The error of `announce`** from states of size `N`, for an environment that chooses its
 point in at most `Q₂` calls: an inverse answer is an input of the out-of-domain point, `32` of
 them among `2^1600` states, a call; and the invariant of the simulator is lost. -/
 noncomputable def announceErr (N Q₂ : Nat) : ℝ :=

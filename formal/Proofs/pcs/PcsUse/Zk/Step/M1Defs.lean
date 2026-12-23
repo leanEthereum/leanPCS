@@ -110,9 +110,9 @@ def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) 
               ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf
 
 /-- **Whether the history of the strategy's run over `quietBase` turns bad** (`LeafBad`), after
-the distinguisher's choice and the state it leaves: on an admitted layout the masks are drawn and
+the environment's choice and the state it leaves: on an admitted layout the masks are drawn and
 the honest table's strategy runs in the environment, with its trace; never on another layout. -/
-noncomputable def turnsLeafBad (c : ZeroKnowledgeChoice × (RomSim × QState)) : ProbComp Prop :=
+noncomputable def turnsLeafBad (c : EnvChoice × (RomSim × QState)) : ProbComp Prop :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
       (fun y ↦ Rpm.Free.EverBad (LeafBad c.1.logInvRate c.1.data) y.1.transcript) <$>
@@ -120,19 +120,19 @@ noncomputable def turnsLeafBad (c : ZeroKnowledgeChoice × (RomSim × QState)) :
           (gameEnv quietBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 
-/-- **The history turns bad with probability at most `ε Q`**: for a distinguisher of at most `Q`
+/-- **The history turns bad with probability at most `ε Q`**: for an environment of at most `Q`
 calls of `π` and `π⁻¹`, in the run of the honest table's strategy in the environment over
-`quietBase` after the distinguisher's choice, the history turns bad (`LeafBad`) with probability
+`quietBase` after the environment's choice, the history turns bad (`LeafBad`) with probability
 at most `ε Q`. -/
 def LeafBadLe (ε : Nat → ℝ≥0∞) : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← choiceRun quietBase distinguisher quietStart >>= turnsLeafBad}[b] ≤ ε Q
+  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+    Pr{let b ← choiceRun quietBase env quietStart >>= turnsLeafBad}[b] ≤ ε Q
 
-/-- **The logged world makes at most `N Q` queries of `H`**, for a distinguisher of at most `Q`
+/-- **The logged world makes at most `N Q` queries of `H`**, for an environment of at most `Q`
 calls of `π` and `π⁻¹`. -/
 def HashedLe (N : Nat → Nat) : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    ∀ z ∈ support (lazyWorldLogged distinguisher), (hashedOf z.2).length ≤ N Q
+  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+    ∀ z ∈ support (lazyWorldLogged env), (hashedOf z.2).length ≤ N Q
 
 /-! ## The terms of the bound -/
 
@@ -144,7 +144,7 @@ noncomputable def leafProb : ℝ≥0∞ := 2 ^ 31 / 2 ^ 1088
 /-- **The bound on `M1`** for a run of at most `N` queries of `H` whose history turns bad with
 probability at most `ε`. The first term pays for the histories along which a leaf is not hidden.
 The second pays for the guesses: each query of `H` is counted once among those of the
-distinguisher's choice, once among those of the strategy's run and once among those of the end,
+environment's choice, once among those of the strategy's run and once among those of the end,
 and hits a hidden leaf with probability at most `leafProb`. -/
 noncomputable def m1Bound (ε : ℝ≥0∞) (N : Nat) : ℝ≥0∞ := ε + 3 * N * leafProb
 

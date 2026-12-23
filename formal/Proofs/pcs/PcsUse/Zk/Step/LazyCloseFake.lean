@@ -12,7 +12,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LazyCl
 `true` with probabilities within `wordsError Q` (`LazyCloseFake`), from the bound on the bad
 histories (`EverBadLe`), which `Step/EverBad.lean` proves.
 
-Each world is the distinguisher's choice, then the masks, the game's strategy in the environment
+Each world is the environment's choice, then the masks, the game's strategy in the environment
 and the end (`lazyWorld_eq_strategyWorld`). The strategies of the two tables, cut at the first bad
 history, are fixed-answer equivalent (`gameStrategy_fixedAnswerEquiv`), so the two worlds are
 within the probability that the history of the run turns bad
@@ -36,11 +36,11 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- **Whether the history of the strategy's run turns bad**, after the distinguisher's choice and
+/-- **Whether the history of the strategy's run turns bad**, after the environment's choice and
 the state it leaves: on an admitted layout the masks are drawn and the strategy on the table that
 `pick` gives runs in the environment, with its trace; never on another layout. -/
 noncomputable def turnsBad (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (c : ZeroKnowledgeChoice × (RomSim × RomCache)) : ProbComp Prop :=
+    (c : EnvChoice × (RomSim × RomCache)) : ProbComp Prop :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
       (fun y ↦ Rpm.Free.EverBad (GBad c.1.logInvRate c.1.data) y.1.transcript) <$>
@@ -48,17 +48,17 @@ noncomputable def turnsBad (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) �
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 
-/-- **The history turns bad rarely**: for a distinguisher of at most `Q` calls of `π` and `π⁻¹`,
-in the run of the honest table's strategy in the environment after the distinguisher's choice,
+/-- **The history turns bad rarely**: for an environment of at most `Q` calls of `π` and `π⁻¹`,
+in the run of the honest table's strategy in the environment after the environment's choice,
 the history turns bad (`GBad`) with probability at most `wordsError Q`. -/
 def EverBadLe : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+    Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         turnsBad realPick}[b] ≤ ENNReal.ofReal (wordsError Q)
 
 /-- **The history turns bad with the same probability on the two tables**, after each choice of
-the distinguisher. -/
-theorem prEvent_turnsBad_eq (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+the environment. -/
+theorem prEvent_turnsBad_eq (c : EnvChoice × (RomSim × RomCache)) :
     Pr{let b ← turnsBad realPick c}[b] = Pr{let b ← turnsBad (fun n _ ↦ fakePick n) c}[b] := by
   by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
   · have h := Common.Interactive.prEvent_everBad_eq (GBad c.1.logInvRate c.1.data)
@@ -68,15 +68,15 @@ theorem prEvent_turnsBad_eq (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
   · simp only [turnsBad, hvalid, ↓reduceIte]
 
 /-- **The history turns bad with the same probability on the two tables**, after any draw of the
-distinguisher's choice: the bound `EverBadLe` can be proved on either table. -/
-theorem prEvent_bind_turnsBad_eq (mx : ProbComp (ZeroKnowledgeChoice × (RomSim × RomCache))) :
+environment's choice: the bound `EverBadLe` can be proved on either table. -/
+theorem prEvent_bind_turnsBad_eq (mx : ProbComp (EnvChoice × (RomSim × RomCache))) :
     Pr{let b ← mx >>= turnsBad realPick}[b] =
       Pr{let b ← mx >>= turnsBad (fun n _ ↦ fakePick n)}[b] :=
   prEvent_bind_congr_of_support _ _ _ fun c _ ↦ prEvent_turnsBad_eq c
 
-/-- After each choice of the distinguisher, the game on the honest table outputs `true` with
+/-- After each choice of the environment, the game on the honest table outputs `true` with
 probability at most that on the simulator's plus the probability that the history turns bad. -/
-theorem strategyTail_real_le (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+theorem strategyTail_real_le (c : EnvChoice × (RomSim × RomCache)) :
     Pr{let x ← strategyTail plainBase realPick c}[x.1 = true] ≤
       Pr{let x ← strategyTail plainBase (fun n _ ↦ fakePick n) c}[x.1 = true] +
         Pr{let b ← turnsBad realPick c}[b] := by
@@ -91,9 +91,9 @@ theorem strategyTail_real_le (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
   · simp only [strategyTail, hvalid, ↓reduceIte]
     exact le_self_add
 
-/-- After each choice of the distinguisher, the game on the simulator's table outputs `true` with
+/-- After each choice of the environment, the game on the simulator's table outputs `true` with
 probability at most that on the honest table plus the probability that the history turns bad. -/
-theorem strategyTail_fake_le (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+theorem strategyTail_fake_le (c : EnvChoice × (RomSim × RomCache)) :
     Pr{let x ← strategyTail plainBase (fun n _ ↦ fakePick n) c}[x.1 = true] ≤
       Pr{let x ← strategyTail plainBase realPick c}[x.1 = true] +
         Pr{let b ← turnsBad realPick c}[b] := by
@@ -122,11 +122,11 @@ theorem prEvent_bind_le_add_of_tail {γ σ : Type} {mx : ProbComp γ} {f g : γ 
 run turns bad with probability at most `wordsError Q`, the Merkle-lazy worlds on the honest table
 and on the simulator's are close (`LazyCloseFake`). -/
 theorem lazy_close_fake_of (hbad : EverBadLe) : LazyCloseFake := by
-  intro distinguisher Q hD
-  have hb := hbad distinguisher Q hD
+  intro env Q hD
+  have hb := hbad env Q hD
   have key : ∀ pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n,
-      Pr{let b ← lazyWorld false pick distinguisher}[b = true] =
-        Pr{let x ← strategyRun plainBase pick distinguisher
+      Pr{let b ← lazyWorld false pick env}[b = true] =
+        Pr{let x ← strategyRun plainBase pick env
             (Common.SimState.init Common.KState320.zero, ∅)}[x.1 = true] := fun pick ↦ by
     rw [lazyWorld_eq_strategyWorld, strategyWorld, prEvent_map]
   rw [key, key]

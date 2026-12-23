@@ -28,8 +28,8 @@ namespace LeanPcs.Zk.Masked
 variable [ZkLayout] [ZkLayoutM2]
 
 /-- **`M2` is rare.** -/
-theorem m2_le_proved : M2Le := fun distinguisher ↦
-  prEvent_m2_le (fun _ _ data hv ↦ ZkLayoutM2.plantedCollide hv data) distinguisher
+theorem m2_le_proved : M2Le := fun env ↦
+  prEvent_m2_le (fun _ _ data hv ↦ ZkLayoutM2.plantedCollide hv data) env
 
 end LeanPcs.Zk.Masked
 

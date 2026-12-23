@@ -59,10 +59,10 @@ noncomputable def loggedBase : RomBase (StateT (RomCache × List LazyEvent) Prob
 
 /-- **The Merkle-lazy world on the honest table with its log**: the bit, and the events in
 order. -/
-noncomputable def lazyWorldLogged (distinguisher : ZeroKnowledgeDistinguisher) :
+noncomputable def lazyWorldLogged (env : Environment) :
     ProbComp (Bool × List LazyEvent) :=
   (fun r ↦ (r.1, r.2.2)) <$>
-    ((simulateQ (lazyImpl loggedBase) (lazyGame false realPick distinguisher)).run'
+    ((simulateQ (lazyImpl loggedBase) (lazyGame false realPick env)).run'
       (Common.SimState.init Common.KState320.zero)).run (∅, [])
 
 /-- **Bad event `M1`**: `H` is queried at the input of the hash for the bytes of a leaf of a
@@ -76,37 +76,37 @@ def M2 (log : List LazyEvent) : Prop := ¬ (log.flatMap LazyEvent.leaves).Nodup
 
 /-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
 def MerkleUntilBad : Prop :=
-  ∀ distinguisher : ZeroKnowledgeDistinguisher,
-    Pr{let b ← romWorld distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
-          Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2] ∧
-      Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
-        Pr{let b ← romWorld distinguisher}[b = true] +
-          Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2]
+  ∀ env : Environment,
+    Pr{let b ← romWorldE env}[b = true] ≤
+        Pr{let b ← lazyWorld false realPick env}[b = true] +
+          Pr{let z ← lazyWorldLogged env}[M1 z.2 ∨ M2 z.2] ∧
+      Pr{let b ← lazyWorld false realPick env}[b = true] ≤
+        Pr{let b ← romWorldE env}[b = true] +
+          Pr{let z ← lazyWorldLogged env}[M1 z.2 ∨ M2 z.2]
 
 /-- **`M1` is rare.** -/
 def M1Le : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2] ≤ ENNReal.ofReal (m1Error Q)
+  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+    Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤ ENNReal.ofReal (m1Error Q)
 
 /-- **`M2` is rare.** -/
 def M2Le : Prop :=
-  ∀ distinguisher : ZeroKnowledgeDistinguisher,
-    Pr{let z ← lazyWorldLogged distinguisher}[M2 z.2] ≤ ENNReal.ofReal m2Error
+  ∀ env : Environment,
+    Pr{let z ← lazyWorldLogged env}[M2 z.2] ≤ ENNReal.ofReal m2Error
 
 /-- **The Merkle-lazy step from its parts.** -/
 theorem rom_close_lazy_of (huntil : MerkleUntilBad) (hm1 : M1Le) (hm2 : M2Le) :
     RomCloseLazy := by
-  intro distinguisher Q hD
-  have hbad : Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2] ≤
+  intro env Q hD
+  have hbad : Pr{let z ← lazyWorldLogged env}[M1 z.2 ∨ M2 z.2] ≤
       ENNReal.ofReal (lazyError Q) := by
     refine (prEvent_or_le _ _ _).trans ?_
-    refine (add_le_add (hm1 distinguisher Q hD) (hm2 distinguisher)).trans ?_
+    refine (add_le_add (hm1 env Q hD) (hm2 env)).trans ?_
     rw [← ENNReal.ofReal_add
       (Rat.cast_nonneg.mpr (m1Error_nonneg Q))
       (by unfold m2Error; positivity)]
     exact ENNReal.ofReal_le_ofReal (by unfold lazyError; push_cast; exact le_rfl)
-  obtain ⟨h1, h2⟩ := huntil distinguisher
+  obtain ⟨h1, h2⟩ := huntil env
   exact ⟨h1.trans (by gcongr), h2.trans (by gcongr)⟩
 
 end LeanPcs.Zk.Masked

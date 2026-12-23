@@ -28,7 +28,13 @@ and the ideal world, and the errors of the steps between them, which `Main.lean`
 * **The game as a computation with oracles** (`LSpec`, `lazyGame`) and **its run in the
   random-oracle model** (`lazyImpl`, `lazyWorld`), where a programmed point is written in the
   cache of `H`.
-* **The steps** (`RomCloseLazy`, `LazyCloseFake`, `RefuseClose`) and their errors.
+* **The environment** (`ESpec`, `EnvChoice`, `Environment`): what is not the opening is a
+  computation that asks coins, `H`, `π` and `π⁻¹`, and may reprogram `H` at a point, asking it
+  there first (`askE`): a distinguisher (`envOf`), and beside it other commitments and openings,
+  honest or Merkle-lazy, that a protocol makes under the same oracles. `romWorldE`: hybrid `H1`
+  with such an environment.
+* **The steps** (`RomCloseLazy`, `LazyCloseFake`, `RefuseClose`), for every environment, and their
+  errors.
 -/
 
 @[expose] public section
@@ -84,6 +90,62 @@ noncomputable def fakePick (n : Nat) : Pick n where
   opened masks oodPoint p value :=
     ZkLayout.table (fakeData p value) (addWords masks (fakeMask oodPoint p value))
 
+/-! ## The environment -/
+
+/-- **An environment's queries**: those of `ZSpec` (a coin, SHAKE256-320's `H`, `π` and `π⁻¹`), and
+`H` reprogrammed at the bytes of a point with a digest. -/
+abbrev ESpec := ZSpec + ((Bytes × Digest320) →ₒ Unit)
+
+/-- A query of the statement's model as an environment's. -/
+def askEnv : (q : Rpm.Query) → OracleComp ESpec q.Answer
+  | .coin n => liftM (ESpec.query (.inl (.inl n)))
+  | .permutation (.forward x) => liftM (ESpec.query (.inl (.inr (.inr (.forward x)))))
+  | .permutation (.inverse y) => liftM (ESpec.query (.inl (.inr (.inr (.inverse y)))))
+
+/-- A computation of the statement's model as an environment's. -/
+def liftE {α : Type} (c : Rpm.Comp α) : OracleComp ESpec α := c.interp askEnv
+
+/-- **The cost of an environment's query**: a coin nothing, a call of `H`, `π` or `π⁻¹` one, a
+reprogramming two (`H` asked at the point, then programmed there). -/
+def envCost : ESpec.Domain → Nat
+  | .inl (.inl _) => 0
+  | .inl (.inr _) => 1
+  | .inr _ => 2
+
+/-- **An environment's choice**: the number of variables of the data, a rate exponent and the
+data; from the commitment, the data point and how to decide from the opening, as computations of
+the environment. -/
+structure EnvChoice where
+  n : Nat
+  logInvRate : Nat
+  data : Vector K (ZkLayout.dataLen n)
+  choosePoint : Commitment → OracleComp ESpec (Vector E n × (Option Proof → OracleComp ESpec Bool))
+
+/-- **An environment** of one opening: a computation of `ESpec` that outputs its choice. Besides a
+distinguisher (`envOf`), it may run other commitments and openings, honest or Merkle-lazy, under
+the same oracles. -/
+abbrev Environment : Type := OracleComp ESpec EnvChoice
+
+/-- **The environment makes at most `Q` calls on every path** (`envCost`), over its three phases
+together: its choice, the choice of the point from any commitment, and the decision from any
+opening. -/
+def Environment.CallsAtMost (env : Environment) (Q : Nat) : Prop :=
+  ∀ (commitment : Commitment) (proof : Option Proof),
+    Common.QueryCostAtMost (env >>= fun c ↦ c.choosePoint commitment >>= fun pd ↦ pd.2 proof)
+      envCost Q
+
+/-- A distinguisher's choice as an environment's. -/
+def ZeroKnowledgeChoice.toEnv (c : ZeroKnowledgeChoice) : EnvChoice where
+  n := c.n
+  logInvRate := c.logInvRate
+  data := c.data
+  choosePoint commitment :=
+    (fun pd ↦ (pd.1, fun proof ↦ liftE (pd.2 proof))) <$> liftE (c.choosePoint commitment)
+
+/-- **A distinguisher as an environment.** -/
+def envOf (distinguisher : ZeroKnowledgeDistinguisher) : Environment :=
+  ZeroKnowledgeChoice.toEnv <$> liftE distinguisher
+
 /-! ## The Merkle-lazy prover -/
 
 /-- A uniform lane, from one coin with `2^64` answers. -/
@@ -99,12 +161,13 @@ def uniformDigest : Rpm.Coins Digest320 := do
   return #v[a, b, c, d, e]
 
 /-- **What the Merkle-lazy game calls**, in a monad: the tree hash `H`, the permutation, the
-distinguisher's computations and the coins, the programming of `H` at a point, and the record of
-the leaves of a planted tree. -/
+coins, the environment's computations, the programming of `H` at a point, and the record of the
+leaves of a planted tree. -/
 structure LazyOps (M : Type → Type) where
   hash : Bytes → M Digest320
   perm : KeccakState → M KeccakState
   lift : {α : Type} → Rpm.Comp α → M α
+  env : {α : Type} → OracleComp ESpec α → M α
   program : Bytes → Digest320 → M Unit
   note : List Bytes → M Unit
 
@@ -290,24 +353,23 @@ def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyComm
   return (if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none,
     driver.heard)
 
-/-- **The Merkle-lazy world.** The distinguisher's choice; if the layout is admitted, the masks,
-the Merkle-lazy commitment (`lazyCommit`), the distinguisher's point, the Merkle-lazy opening
-(`lazyProve`) of the claim of the data's value there, and the distinguisher's bit. If no
-commitment is made, it is false, or, if `total`, the game goes on with the commitment that
-stands for none. -/
+/-- **The Merkle-lazy world.** The environment's choice; if the layout is admitted, the masks,
+the Merkle-lazy commitment (`lazyCommit`), the environment's point, the Merkle-lazy opening
+(`lazyProve`) of the claim of the data's value there, and the environment's bit. If no commitment
+is made, it is false, or, if `total`, the game goes on with the commitment that stands for none. -/
 def lazyWorldWith (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) : M Bool := do
-  let choice ← ops.lift distinguisher
+    (env : Environment) : M Bool := do
+  let choice ← ops.env env
   if ZkLayout.Valid choice.n choice.logInvRate then
     let masks ← ops.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
     let made ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate masks
     match if total then some (made.getD (LazyCommitted.none choice.n)) else made with
     | none => pure false
     | some committed =>
-      let (p, decide) ← ops.lift (choice.choosePoint committed.commitment)
+      let (p, decide) ← ops.env (choice.choosePoint committed.commitment)
       let value := ZkLayout.value choice.data p
       let (proof, _) ← lazyProve ops (pick choice.n choice.data) choice.logInvRate committed p value
-      ops.lift (decide proof)
+      ops.env (decide proof)
   else
     pure false
 
@@ -326,18 +388,105 @@ def askL : (q : Rpm.Query) → OracleComp LSpec q.Answer
   | .permutation (.forward x) => liftM (LSpec.query (.inl (.inr (.inr (.forward x)))))
   | .permutation (.inverse y) => liftM (LSpec.query (.inl (.inr (.inr (.inverse y)))))
 
+/-- **An environment's query among the game's**: a query of `ZSpec` as itself; a reprogramming
+as `H` asked at the point, then programmed there. -/
+def askE : (t : ESpec.Domain) → OracleComp LSpec (ESpec.Range t)
+  | .inl t => liftM (LSpec.query (.inl t))
+  | .inr (data, digest) =>
+    liftM (LSpec.query (.inl (.inr (.inl data)))) >>= fun _ ↦
+      liftM (LSpec.query (.inr (.inl (data, digest))))
+
+/-- **An environment's computation as one of the game.** -/
+def embedE {α : Type} (x : OracleComp ESpec α) : OracleComp LSpec α := simulateQ askE x
+
 /-- The calls of the Merkle-lazy game as queries of `LSpec`. -/
 def lazyOps : LazyOps (OracleComp LSpec) where
   hash data := liftM (LSpec.query (.inl (.inr (.inl data))))
   perm x := liftM (LSpec.query (.inl (.inr (.inr (.forward x)))))
   lift c := c.interp askL
+  env x := embedE x
   program data digest := liftM (LSpec.query (.inr (.inl (data, digest))))
   note leaves := liftM (LSpec.query (.inr (.inr leaves)))
 
+@[simp] theorem lazyOps_env {α : Type} (x : OracleComp ESpec α) : lazyOps.env x = embedE x := rfl
+
+theorem embedE_pure {α : Type} (a : α) : embedE (pure a : OracleComp ESpec α) = pure a := by
+  simp [embedE]
+
+theorem embedE_bind {α β : Type} (x : OracleComp ESpec α) (f : α → OracleComp ESpec β) :
+    embedE (x >>= f) = embedE x >>= fun a ↦ embedE (f a) := by
+  simp [embedE]
+
+theorem embedE_map {α β : Type} (f : α → β) (x : OracleComp ESpec α) :
+    embedE (f <$> x) = f <$> embedE x := by
+  simp [embedE]
+
+/-- **A computation of the statement's model, as an environment's, is the game's lift of it.** -/
+theorem embedE_liftE {α : Type} (c : Rpm.Comp α) : embedE (liftE c) = lazyOps.lift c := by
+  induction c with
+  | pure a => exact embedE_pure a
+  | query q k ih =>
+    show embedE (askEnv q >>= fun r ↦ liftE (k r)) = askL q >>= fun r ↦ lazyOps.lift (k r)
+    rw [embedE_bind]
+    refine congrArg₂ (· >>= ·) ?_ (funext ih)
+    rcases q with n | x | y <;> simp [embedE, askEnv, askE, askL]
+
+/-- **A distinguisher's environment in the game** is its lift, its choice read as an
+environment's. -/
+theorem embedE_envOf (distinguisher : ZeroKnowledgeDistinguisher) :
+    embedE (envOf distinguisher) = ZeroKnowledgeChoice.toEnv <$> lazyOps.lift distinguisher := by
+  rw [envOf, embedE_map, embedE_liftE]
+
+/-- A distinguisher's choice of the point, as an environment's, in the game. -/
+theorem embedE_toEnv_choosePoint (c : ZeroKnowledgeChoice) (commitment : Commitment) :
+    embedE (c.toEnv.choosePoint commitment) =
+      (fun pd ↦ (pd.1, fun proof ↦ liftE (pd.2 proof))) <$>
+        lazyOps.lift (c.choosePoint commitment) := by
+  simp only [ZeroKnowledgeChoice.toEnv, embedE_map, embedE_liftE]
+
+/-- **A property of the game's computations holds of every environment's**, if it holds of a
+returned value and of an environment's query (`askE`) and is kept by sequencing. -/
+theorem embedE_induction {P : ∀ {α : Type}, OracleComp LSpec α → Prop}
+    (hpure : ∀ {α : Type} (a : α), P (pure a : OracleComp LSpec α))
+    (hbind : ∀ {α β : Type} {x : OracleComp LSpec α} {f : α → OracleComp LSpec β}, P x →
+      (∀ a, P (f a)) → P (x >>= f))
+    (hask : ∀ t, P (askE t)) {α : Type} (x : OracleComp ESpec α) : P (embedE x) := by
+  induction x using OracleComp.inductionOn with
+  | pure a => rw [embedE_pure]; exact hpure a
+  | query_bind t k ih =>
+    rw [embedE_bind]
+    have hq : embedE (liftM (ESpec.query t) : OracleComp ESpec (ESpec.Range t)) = askE t := by
+      simp [embedE]
+    rw [hq]
+    exact hbind (hask t) ih
+
+/-- **An environment's phase, then a continuation, in the game's costs.** For a cost `w` of the
+game's queries under which an environment's query costs at most `envCost`: if the phase `x` and a
+continuation `g` of the environment cost at most `B` together, and in the game the continuation
+`f` costs at most `E` more than `g`, then `x` in the game, then `f`, cost at most `B + E`. -/
+theorem embedE_bind_cost {α β γ : Type} (w : LSpec.Domain → Nat)
+    (hw : ∀ t, Common.QueryCostAtMost (askE t) w (envCost t)) (x : OracleComp ESpec α)
+    (g : α → OracleComp ESpec γ) (f : α → OracleComp LSpec β) (B E : Nat)
+    (hx : Common.QueryCostAtMost (x >>= g) envCost B)
+    (hf : ∀ a r, Common.QueryCostAtMost (g a) envCost r → Common.QueryCostAtMost (f a) w (r + E)) :
+    Common.QueryCostAtMost (embedE x >>= f) w (B + E) := by
+  induction x using OracleComp.inductionOn generalizing B with
+  | pure a =>
+    rw [embedE_pure, pure_bind]
+    exact hf a B (by simpa using hx)
+  | query_bind t k ih =>
+    rw [bind_assoc, Common.isWeightBound_query_bind_iff] at hx
+    rw [embedE_bind, bind_assoc]
+    have hq : embedE (liftM (ESpec.query t) : OracleComp ESpec (ESpec.Range t)) = askE t := by
+      simp [embedE]
+    rw [hq]
+    refine ((hw t).bind (b := B - envCost t + E) fun u ↦ ih u (B - envCost t) (hx.2 u)).mono ?_
+    omega
+
 /-- **The Merkle-lazy game** as a computation with the oracles `LSpec`. -/
 def lazyGame (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp LSpec Bool :=
-  lazyWorldWith lazyOps total pick distinguisher
+    (env : Environment) : OracleComp LSpec Bool :=
+  lazyWorldWith lazyOps total pick env
 
 /-! ## The random-oracle run -/
 
@@ -380,8 +529,29 @@ noncomputable def runRom {α : Type} (x : StateT RomSim (StateT RomCache ProbCom
 
 /-- **The Merkle-lazy world in the two-oracle random-oracle model.** -/
 noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
-  runRom (simulateQ (lazyImpl plainBase) (lazyGame total pick distinguisher))
+    (env : Environment) : ProbComp Bool :=
+  runRom (simulateQ (lazyImpl plainBase) (lazyGame total pick env))
+
+/-- **The real world with an environment, the tree hash a call**: the environment's choice; on an
+admitted layout the masks, the honest commitment in the layout with SHAKE256-320 a call of `H`
+(`maskedCommitH`), the environment's point, the honest opening stopped at the first fold
+challenge of level `0` in `K` (`zkProveStopH`), and the environment's bit. -/
+def realGameE (env : Environment) : OracleComp LSpec Bool := do
+  let choice ← lazyOps.env env
+  if ZkLayout.Valid choice.n choice.logInvRate then
+    let masks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
+    match ← maskedCommitH lazyOps.hash lazyOps.perm choice.logInvRate choice.data masks with
+    | none => pure false
+    | some committed =>
+      let (p, decide) ← lazyOps.env (choice.choosePoint committed.commitment)
+      lazyOps.env (decide (← zkProveStopH lazyOps.hash lazyOps.perm committed p grindTries))
+  else
+    pure false
+
+/-- **Hybrid `H1` with an environment**: `realGameE` in the two-oracle random-oracle model. At a
+distinguisher's environment it is `romWorld` (`romWorld_eq_romWorldE`). -/
+noncomputable def romWorldE (env : Environment) : ProbComp Bool :=
+  runRom (simulateQ (lazyImpl plainBase) (realGameE env))
 
 /-! ## The error terms -/
 
@@ -430,38 +600,40 @@ the second, from any state the first leaves, with at most as much: the probabili
 the product. -/
 def refuseError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 41) / 2 ^ 200
 
-/-! ## The steps -/
+/-! ## The steps
+
+Each step is stated for every environment of at most `Q` calls (`Environment.CallsAtMost`); a
+distinguisher's (`envOf`) is one. -/
 
 /-- **`H1` and the Merkle-lazy world on the honest table** output `true` with probabilities
-within `lazyError Q`, both ways. -/
+within `lazyError Q`, both ways, for every environment of at most `Q` calls. -/
 def RomCloseLazy : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← romWorld distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
-          ENNReal.ofReal (lazyError Q) ∧
-      Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
-        Pr{let b ← romWorld distinguisher}[b = true] + ENNReal.ofReal (lazyError Q)
+  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+    Pr{let b ← romWorldE env}[b = true] ≤
+        Pr{let b ← lazyWorld false realPick env}[b = true] + ENNReal.ofReal (lazyError Q) ∧
+      Pr{let b ← lazyWorld false realPick env}[b = true] ≤
+        Pr{let b ← romWorldE env}[b = true] + ENNReal.ofReal (lazyError Q)
 
 /-- **The Merkle-lazy worlds on the honest table and on the simulator's** output `true` with
-probabilities within `wordsError Q`, both ways. -/
+probabilities within `wordsError Q`, both ways, for every environment of at most `Q` calls. -/
 def LazyCloseFake : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] +
+  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+    Pr{let b ← lazyWorld false realPick env}[b = true] ≤
+        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) env}[b = true] +
           ENNReal.ofReal (wordsError Q) ∧
-      Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
-          ENNReal.ofReal (wordsError Q)
+      Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) env}[b = true] ≤
+        Pr{let b ← lazyWorld false realPick env}[b = true] + ENNReal.ofReal (wordsError Q)
 
 /-- **The Merkle-lazy world on the simulator's table, false or going on when no commitment is
-made**, outputs `true` with probabilities within `refuseError Q`, both ways. -/
+made**, outputs `true` with probabilities within `refuseError Q`, both ways, for every
+environment of at most `Q` calls. -/
 def RefuseClose : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) distinguisher}[b = true] +
+  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+    Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) env}[b = true] ≤
+        Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) env}[b = true] +
           ENNReal.ofReal (refuseError Q) ∧
-      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] +
+      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) env}[b = true] ≤
+        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) env}[b = true] +
           ENNReal.ofReal (refuseError Q)
 
 end LeanPcs.Zk.Masked
