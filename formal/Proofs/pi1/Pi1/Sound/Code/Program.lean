@@ -85,14 +85,20 @@ structure MainRels where
   heapValue : E
   constraintValue : E
 
+/-- A table's part on its values, added to the parts and the relations. -/
+def mainTableStepE (heights : List Nat) (weights : List E) (beta : E) (w : List E)
+    (acc : Array (TablePart E) × Array (Relation E)) (table : KeccakVm.Table) (vs : List E) :
+    Array (TablePart E) × Array (Relation E) :=
+  let ((part, rels), _) := tablePartE table (heights.getD table.opcode 0) weights beta w vs
+  (acc.1.push part, acc.2 ++ rels.toArray)
+
 /-- **`mainRelsE`** on the values read at `t`. -/
 def mainRelsE (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E) (w vals : List E) :
     MainRels :=
   let heights := shape.heights
-  let (parts, relations, vals) := tables.foldl
-    (fun (acc : Array (TablePart E) × Array (Relation E) × List E) table ↦
-      let ((part, rels), vals) := tablePartE table (heights.getD table.opcode 0) weights beta w acc.2.2
-      (acc.1.push part, acc.2.1 ++ rels.toArray, vals)) ((#[] : Array (TablePart E)), (#[] : Array (Relation E)), vals)
+  let (parts, relations) := foldReads (mainTableStepE heights weights beta w) tableReadsE tables
+    ((#[] : Array (TablePart E)), (#[] : Array (Relation E))) vals
+  let vals := vals.drop (tables.map tableReadsE).sum
   let lm := shape.logMemory
   let memoryFinalCount := vals.getD 0 0
   let address := vals.getD 1 0
