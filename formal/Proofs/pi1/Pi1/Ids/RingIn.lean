@@ -5,6 +5,8 @@ module
 
 public import Pi1.Ids.BFlock
 public import Pi1.Ids.WMle
+public import Pi1.Sound.Link.Shapes
+public import Pi1.Sound.Code.Link
 
 @[expose] public section
 
@@ -215,6 +217,25 @@ theorem ringInner_of (D : Dep) (hV : batchV D.shape ≤ 64) (hq : QfBlock D) : R
     ring
   rw [Finset.prod_congr rfl hpr]
   ring
+
+/-! ## The batch's variables at the reference shapes -/
+
+theorem leafChunksOf_code (S : Shape) : leafChunksOf S = Pi1.Sound.Code.leafChunksOf S := by
+  unfold leafChunksOf heapRelationsE
+  dsimp only
+  rw [Pi1.Sound.Code.heapFold_snd, Pi1.Sound.Code.leafChunksOf_eq]
+  simp
+
+/-- **`batchV` is the code's `batchVars`.** -/
+theorem batchV_eq (S : Shape) : batchV S = batchVars S := by
+  unfold batchV layoutsOf batchVars c2ColumnsOf batchVarsOf
+  rw [leafChunksOf_code]
+
+theorem batchSmall_reference : batchV Data.reference ≤ 64 := by
+  rw [batchV_eq, Pi1.Sound.Link.batchVars_reference]; norm_num
+
+theorem batchSmall_bench8 : batchV Data.bench8 ≤ 64 := by
+  rw [batchV_eq, Pi1.Sound.Link.batchVars_bench8]; norm_num
 
 /-- info: 'Pi1.Ids.ringInner_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Ids.ringInner_of
