@@ -23,6 +23,7 @@ public import Pi1.Ids.BatchRun
 public import Pi1.Ids.FinalE
 public import Pi1.Ids.FinalBatch
 public import Pi1.Ids.Final
+public import Pi1.Ids.Proved
 
 /-!
 # π1-rec4's round-by-round PIOP
