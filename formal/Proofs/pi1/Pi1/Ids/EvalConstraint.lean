@@ -322,7 +322,7 @@ theorem constraintRelationE_read (pw : List E) (cv : E) (parts : List (TablePart
       A := by rw [pow_zero, hA]
   rw [hA'] at a1 a2
   have hlines : [(pw[0]!, pw[2]!), (pw[1]!, pw[3]!), ((0 : E), (0 : E))] = linesOf pw := by
-    simp only [linesOf, bang_getD]
+    simp only [linesOf, bangE]
   rw [hlines]
   obtain ⟨A1, A2, A3⟩ := A
   simp only at a2

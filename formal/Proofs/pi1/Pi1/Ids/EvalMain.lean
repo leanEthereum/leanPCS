@@ -136,6 +136,11 @@ end Main
 
 /-! ## The relations holding: `C1`'s and the setup's columns -/
 
+/-- A table block's index is one of the six tables'. -/
+def tableIdxOK : Leaves → Bool
+  | .table o => o < 6
+  | _ => true
+
 /-- **The main relations' shape facts**: six tables, the memory's, the bytecode's and the tables' heights inside
 the digits, the heap's table blocks on the six tables. -/
 structure MainShape (S : Shape) : Prop where
@@ -143,7 +148,7 @@ structure MainShape (S : Shape) : Prop where
   lm : S.logMemory ≤ nD S
   lb : S.logBytecode ≤ nD S
   heights : ∀ o < 6, S.heights.getD o 0 < nD S
-  blocks : ∀ b ∈ S.heap.blocks, ∀ o, b.leaves = .table o → o < 6
+  blocks : ∀ b ∈ S.heap.blocks, tableIdxOK b.leaves = true
 
 theorem foldl_mul_init {R : Type} [CommMonoid R] (f : ℕ → R) :
     ∀ (l : List ℕ) (c : R), l.foldl (fun a k ↦ a * f k) c = c * l.foldl (fun a k ↦ a * f k) 1
@@ -238,7 +243,7 @@ theorem mem_eval (hS : MainShape D.shape) :
   rw [mOf_memoryPull]
   simp only [memPullP, show List.range 3 = [0, 1, 2] from rfl, List.map_cons, List.map_nil, List.sum_cons,
     List.sum_nil, add_zero, Polynomial.eval_add, Polynomial.eval_mul, eval_C]
-  simp only [bang_getD] at h3
+  simp only [bangE] at h3
   grind
 
 /-- **The bytecode's relations at `t`**: its final counts, and its pull's value `P_bc(t)`. -/
@@ -275,7 +280,7 @@ theorem bc_eval (hS : MainShape D.shape) :
   refine ⟨h4.symm, ?_⟩
   rw [mOf_bytecodePull]
   simp only [bcPullP, Polynomial.eval_add, Polynomial.eval_mul, eval_C]
-  simp only [bang_getD] at h5
+  simp only [bangE] at h5
   grind
 
 omit H in
@@ -289,7 +294,7 @@ theorem active_eval (hS : MainShape D.shape) (hfit : CountsFit D.shape s.2) (o :
   have ho' : o < ((countBitsE D.shape.heights s.2).zip D.shape.heights).length := by
     simp [hl, hS.h6]; omega
   unfold activeOf
-  rw [bang_getD, List.getD_eq_getElem _ _ (by simpa using ho'), List.getElem_map, List.getElem_zip,
+  rw [bangE, List.getD_eq_getElem _ _ (by simpa using ho'), List.getElem_map, List.getElem_zip,
     List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ (by rw [hS.h6]; omega)]
   unfold activeVanishingFromBitsE zActP
   dsimp only
@@ -297,11 +302,11 @@ theorem active_eval (hS : MainShape D.shape) (hfit : CountsFit D.shape s.2) (o :
   have hr' : D.shape.heights[o]'(by rw [hS.h6]; omega) < nD D.shape := by
     rwa [List.getD_eq_getElem _ _ (by rw [hS.h6]; omega)] at hr
   congr 1
-  · rw [bang_getD, bang_getD (wOf D.shape t), wOf_getD _ _ hr']
+  · rw [bangE, bangE (wOf D.shape t), wOf_getD _ _ hr']
     simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
   · refine Finset.prod_congr rfl fun b hb ↦ ?_
     have := Finset.mem_range.mp hb
-    rw [bang_getD, bang_getD (wOf D.shape t), wOf_getD _ _ (show b < nD D.shape by omega)]
+    rw [bangE, bangE (wOf D.shape t), wOf_getD _ _ (show b < nD D.shape by omega)]
     simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one, Nat.cast_one]
 
 /-- **A table's part at `t`**: its pull and push products are the polynomials' at `t`. -/
@@ -378,17 +383,17 @@ theorem blockP_eval (hS : MainShape D.shape) (hH : HeapOK D.shape) (hfit : Count
     simp only [blockPPCS, hwr] at hb
     rw [mOf_memoryPush, ← mOf_memoryPull D s ch t vals, mp, m3] at hb
     simp only [blockP, hW, Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
-    simp only [bang_getD] at hb
+    simp only [bangE] at hb
     grind
   | bytecode =>
     obtain ⟨b3, bp⟩ := bc_eval H hS
     simp only [blockPPCS, hwr] at hb
     rw [mOf_bytecodePush, ← mOf_bytecodePull D s ch t vals, bp, b3] at hb
     simp only [blockP, hW, Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
-    simp only [bang_getD] at hb
+    simp only [bangE] at hb
     grind
   | table o =>
-    have ho : o < 6 := hS.blocks _ hbm o rfl
+    have ho : o < 6 := by simpa [tableIdxOK] using hS.blocks _ hbm
     obtain ⟨pl, ps, -⟩ := part_eval H hS hlen o ho
     have hz := active_eval (t := t) hS hfit o ho
     simp only [blockPPCS, hwr, pl, ps, hz] at hb
