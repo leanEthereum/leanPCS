@@ -26,6 +26,7 @@ public import Pi1.Rounds.BusSq
 public import Pi1.Rounds.RingSplit
 public import Pi1.Flock.Uni.Catch
 public import Pi1.Flock.Uni.Transcription
+public import Pi1.Flock.Keccak.Terminal
 
 /-!
 # Pi1

@@ -1,5 +1,7 @@
 -- Ported from `formal/legacy/FlockSound/FlockSoundUni/Shape.lean`: leanVM module style,
--- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
+-- imports renamed; its channel lemmas (`repeatM_fit`, `samples_fit`, `nextScalars_fit`, `readRounds_fit`,
+-- `readRounds_fit_replicate`) are not ported; the rest unchanged.
+-- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
@@ -10,11 +12,7 @@ public import Pi1.Flock.Uni.Decode
 /-!
 # Reads of a known length, and the sumcheck's claims by index
 
-The channel's reads (`nextScalars`, `samples`, `readRounds`) always return as many entries as they
-are asked for, but in an arbitrary monad that is not a fact one can read off a bound variable. Here
-it is an equation of programs instead: each read is its own result **fitted** to its length
-(`fitL`, `fitN`: padded or cut, the identity at the right length), so a later step may assume the
-length (`samples_fit`, `nextScalars_fit`, `readRounds_fit`).
+A read fitted to its length (`fitL`, `fitN`: padded or cut, the identity at the right length).
 
 The sumcheck's decoding (`decodeSC`) is a fold over its rounds; `scClaim c es d t` is its running
 claim before round `t`, by index (`scClaim_succ`), a function of the rounds before `t` only

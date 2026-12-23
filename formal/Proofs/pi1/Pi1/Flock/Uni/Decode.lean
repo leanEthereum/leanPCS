@@ -1,5 +1,7 @@
 -- Ported from `formal/legacy/FlockSound/FlockSoundUni/Decode.lean`: leanVM module style,
--- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
+-- imports renamed; its channel lemmas (`roundPoly_eq`, `samples_one`, `sumcheckR_eq`) are not ported (π1's
+-- code link is `Pi1.Sound.Code`'s); the rest unchanged.
+-- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
@@ -16,10 +18,8 @@ A sumcheck round of `Transcript.sumcheck` (`roundPoly`, three coefficients) read
 derives the third from the running claim. Here:
 
 * `decodeMsg c e vals`: the message `roundPoly` builds from the two scalars `vals`;
-* `roundPoly_eq`: `roundPoly 3 c e` is two reads, decoded;
-* **`sumcheckR_eq`**: the whole sumcheck is its rounds' reads and draws (`readRounds` of two-scalar
-  rounds), decoded round by round (`decodeSC`): the code-level link of the zerocheck's and the
-  lincheck's rounds;
+* `decodeSC`: the whole sumcheck decoded round by round from its rounds' reads (the code-level link,
+  that the verifier's sumcheck is these reads decoded, is not here);
 * **`decode_consistent`** (characteristic two): the decoded message, as a polynomial (`msgPoly`,
   degree at most `2`), has the halves the round's variable weights to the claim, and
   `polyEval` is its evaluation: the runs `decodeSC` reads are `Consistent` (`FlockSound.Sumcheck`).
