@@ -25,7 +25,6 @@ probability at most the knowledge-soundness adversary's (**`se_le_ideal`**), whi
 
 @[expose] public section
 
-set_option warningAsError false -- WIP
 
 namespace Membership.Se
 
@@ -81,7 +80,42 @@ def SeGood (full : Bool) : SeQuery → Prop
 theorem reduction_budget {adversary : SeAdversary} {Q : Nat}
     (hQ : ∀ index, (adversary index).QueryCostAtMost Security.Membership.SeQuery.callCost Q) (full : Bool) :
     Soundness.Budget (reduction adversary full) (Q + if full then 5 * 2 ^ 19 + 24 else 0) := by
-  sorry
+  have hcoins : ∀ {β : Type} (c : Rpm.Coins β), (Rpm.liftCoins c).QueryCostAtMost Rpm.permutationCallCost 0 := by
+    intro β c
+    induction c with
+    | pure _ => trivial
+    | query n k ih => exact ⟨Nat.le_refl 0, fun r ↦ ih r⟩
+  have hstep : ∀ (q : SeQuery) (b : RState),
+      ((rAnswer q).run b).QueryCostAtMost Rpm.permutationCallCost (SeQuery.callCost q) := by
+    intro q b
+    rcases q with (n | q) | st
+    · exact ⟨Nat.le_refl _, fun _ ↦ trivial⟩
+    · dsimp only [rAnswer, StateT.run]
+      split
+      · exact Soundness.cost_map _ (Soundness.cost_mono (hcoins _) (Nat.zero_le _))
+      · exact Soundness.cost_map _ ⟨Nat.le_refl _, fun _ ↦ trivial⟩
+    · dsimp only [rAnswer, StateT.run]
+      split
+      · exact Soundness.cost_map _ (hcoins _)
+      · trivial
+  have hrun : ∀ (c : Rpm.Free SeQuery SeQuery.Answer Security.Frame.Attempt) (B : Nat) (b : RState),
+      c.QueryCostAtMost SeQuery.callCost B → ((c.interp rAnswer).run b).QueryCostAtMost Rpm.permutationCallCost B := by
+    intro c
+    induction c with
+    | pure a => intro B b _; trivial
+    | query q k ih =>
+      intro B b hc
+      rw [Rpm.Free.interp_query, StateT.run_bind]
+      have h := Soundness.cost_bind (hstep q b) fun p ↦ ih p.1 (B - SeQuery.callCost q) p.2 (hc.2 p.1)
+      rwa [show SeQuery.callCost q + (B - SeQuery.callCost q) = B by have := hc.1; omega] at h
+  intro index
+  cases full
+  · simp only [reduction, Bool.false_eq_true, ↓reduceIte, pure_bind, Nat.add_zero]
+    exact Soundness.cost_map _ (hrun _ Q _ (hQ index))
+  · simp only [reduction, ↓reduceIte]
+    rw [Nat.add_comm]
+    exact Soundness.cost_bind (Soundness.cost_map _ (PcsUse.queryCostAtMost_recorded setupC_cost')) fun _ ↦
+      Soundness.cost_map _ (hrun _ Q _ (hQ index))
 
 end Membership.Se
 
