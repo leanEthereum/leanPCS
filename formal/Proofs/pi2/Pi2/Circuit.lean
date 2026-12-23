@@ -23,6 +23,9 @@ public import Pi2.Circuit.Graph
 public import Pi2.Circuit.Words
 public import Pi2.Circuit.Nodes
 public import Pi2.Circuit.Expand
+public import Pi2.Circuit.Claims
+public import Pi2.Circuit.Ports
+public import Pi2.Circuit.Accepts
 
 /-!
 # π2's circuit (WP-π2b)

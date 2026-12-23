@@ -48,6 +48,25 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"    node {id}: {kind (tr.nodes.getD id default)}"
     let b := bitsCheck c F tr
     IO.println s!"  bitsCheck: {b}"
+    let pi1e := expand pi1
+    IO.println s!"  typedOk {Pi2.Circuit.typedOk g}, nonzero empty {g.nonzero.isEmpty}, nodes {tr.nodes == pi1e.1}, map {tr.map == pi1e.2}, streamLen {tr.hashed.size == g.streamLen}, sizes {tr.map.size == g.nodes.size && tr.live.size == tr.nodes.size}"
+    IO.println s!"  stmtPortOk {stmtPortOk c F tr}, zeroPortsOk {zeroPortsOk c F tr g}, hashed {c.hashed == tr.claims.map (·.call)}"
+    for (cr, i) in tr.claims.zipIdx do
+      let words := g.calls.getD cr.call []
+      let ch := claimChunks tr.map words
+      let detail := match ch with
+        | none => "no chunks"
+        | some chunks =>
+          let (bits, frees) := chunksBits tr chunks 0
+          let mb := (bits.zipIdx.filter fun (bt, j) ↦ !mbitOk c F tr cr (cr.message.getD j .zero) bt).map (fun (p : Pi2.Circuit.MBit × Nat) ↦ p.2)
+          let fr := (cr.free.zip frees).all fun (fe, x) ↦ freeOk c F tr stop fe x
+          s!"msg {cr.message.size}/{bits.length}, free {cr.free.length}/{frees.length} ok {fr}, bad bits {mb.take 5}, hashOk {hashOk c F insts i cr}"
+      IO.println s!"  claim {i} (call {cr.call}): claimOk {claimOk c F tr insts stop g i cr}; {detail}"
     (← IO.getStdout).flush
-    if !bad.isEmpty || !b then failed := true
+    let t3 ← IO.monoMsNow
+    let acc := acceptsCheck d.fold.rows g iv
+    let t4 ← IO.monoMsNow
+    IO.println s!"  acceptsCheck: {acc} ({t4 - t3} ms)"
+    (← IO.getStdout).flush
+    if !bad.isEmpty || !b || !acc then failed := true
   return if failed then 1 else 0
