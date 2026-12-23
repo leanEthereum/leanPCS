@@ -339,7 +339,11 @@ mod tests {
             elements: vec![],
             claim_hashes: vec![],
         };
-        assert_eq!(f.circuit.check(&f.witness, &public), Ok(()), "every pull equals its push");
+        assert_eq!(
+            f.circuit.check(&f.witness, &public),
+            Ok(()),
+            "every pull equals its push"
+        );
         let bytes = |digest: &[Value]| {
             let mut out = [0u8; 32];
             for (i, &v) in digest.iter().enumerate() {
@@ -355,7 +359,10 @@ mod tests {
         }
         // Every Keccak cell is in GF(4): w⁴ = w on the whole witness (bits, packed cells, zeros).
         assert!(f.witness.iter().all(|&w| w.square().square() == w));
-        println!("rows a pair (a digest's lanes, packing included): {rows:?}; {:?}", f.stats);
+        println!(
+            "rows a pair (a digest's lanes, packing included): {rows:?}; {:?}",
+            f.stats
+        );
         let wired: Vec<usize> = (0..f.stats.positions_used)
             .filter(|&i| f.circuit.sigma[i] as usize != i)
             .collect();

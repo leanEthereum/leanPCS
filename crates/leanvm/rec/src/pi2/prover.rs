@@ -195,7 +195,11 @@ impl Setup {
             assert!(kappa_zero, "cubic formulas: no setup constant κ");
             let mut out = Vec::with_capacity(4 * n);
             for first in [4 * n, 5 * n, 6 * n, n] {
-                out.extend(ntt::on_coset_prefix_cols(&[&sigma[..]], first, m).pop().expect("one column"));
+                out.extend(
+                    ntt::on_coset_prefix_cols(&[&sigma[..]], first, m)
+                        .pop()
+                        .expect("one column"),
+                );
             }
             out
         } else {
@@ -696,12 +700,7 @@ fn ex8(x: [F192; 8]) -> Ex8 {
 
 /// A formula of `K`'s value at eight points' cells.
 #[inline(always)]
-fn k_value(
-    lin: &KLin,
-    products: &[(F64, KLin, KLin)],
-    cubics: &[(F64, KLin, KLin, KLin)],
-    cells: &[Kx8],
-) -> Kx8 {
+fn k_value(lin: &KLin, products: &[(F64, KLin, KLin)], cubics: &[(F64, KLin, KLin, KLin)], cells: &[Kx8]) -> Kx8 {
     if !cubics.is_empty() {
         let p = products.iter().fold(Kx8U::zero(), |acc, (c, a, b)| {
             let (x, y) = (a.eval(cells), b.eval(cells));
@@ -925,7 +924,10 @@ fn quotient_on_extension(
     // file with `Setup::map_files`): the setup's words are `σ`'s `B` coefficients, whose subset sums are its novel
     // ones; `κ`'s are kept (none in D8t's circuits).
     let sigma_again = sd.is_empty();
-    assert!(sigma_again || sd.len() == (cosets + spec.cubic as usize) * n, "σ on the quotient's cosets");
+    assert!(
+        sigma_again || sd.len() == (cosets + spec.cubic as usize) * n,
+        "σ on the quotient's cosets"
+    );
     let kappa_again = !setup.kappa_novel.is_empty();
     let sk_clock = Instant::now();
     let kappa_zero = setup.kappa_on_d.is_empty() && !kappa_again;
@@ -1199,13 +1201,7 @@ fn cubic_slots(
     }
 }
 
-fn cubic_slots_fast(
-    circuit: &Circuit,
-    setup: &Setup,
-    alpha: F192,
-    [l0, l1, l2]: [&mut [F64]; 3],
-    dinv: [&[F64]; 3],
-) {
+fn cubic_slots_fast(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3], dinv: [&[F64]; 3]) {
     let (m, n) = (circuit.log_n, circuit.n());
     let profile = std::env::var_os("PI2_PROFILE").is_some();
     let mut clock = Instant::now();
@@ -1221,7 +1217,9 @@ fn cubic_slots_fast(
     assert!(n >= 8, "eight points a vector");
     let sv: &[F64] = &setup.sigma_on_v;
     assert_eq!(sv.len(), n, "σ on V");
-    let load3 = |c: [&[F64]; 3], i: usize| Ex8::from_limbs([Kx8::load(&c[0][i..]), Kx8::load(&c[1][i..]), Kx8::load(&c[2][i..])]);
+    let load3 = |c: [&[F64]; 3], i: usize| {
+        Ex8::from_limbs([Kx8::load(&c[0][i..]), Kx8::load(&c[1][i..]), Kx8::load(&c[2][i..])])
+    };
     let lane_sum = |x: Ex8| x.to_array().into_iter().fold(F192::ZERO, |a, b| a + b);
     let k_sum = |x: Kx8| x.to_row().0.into_iter().fold(F64::ZERO, |a, b| a + b);
     // The points of a chunk's vectors: `offset + ω_start + ω_(8 j + l)`.
@@ -1247,8 +1245,12 @@ fn cubic_slots_fast(
                 let start = chunk * run;
                 let x_start = Kx8::splat(point(start));
                 // `v = 0` (the first point) takes no share: its inverse is replaced by zero.
-                let mask = Kx8::new(std::array::from_fn(|l| if start == 0 && l == 0 { F64::ZERO } else { F64::ONE }));
-                let fix = Kx8::new(std::array::from_fn(|l| if start == 0 && l == 0 { F64::ONE } else { F64::ZERO }));
+                let mask = Kx8::new(std::array::from_fn(|l| {
+                    if start == 0 && l == 0 { F64::ZERO } else { F64::ONE }
+                }));
+                let fix = Kx8::new(std::array::from_fn(|l| {
+                    if start == 0 && l == 0 { F64::ONE } else { F64::ZERO }
+                }));
                 let (mut g, mut e) = (Ex8::splat(F192::ZERO), Ex8::splat(F192::ZERO));
                 let (mut k, mut s) = (Kx8::splat(F64::ZERO), Kx8::splat(F64::ZERO));
                 for block in 0..(run / 8).div_ceil(BLOCK) {
@@ -1936,8 +1938,7 @@ fn prove_inner(
         || matches!(
             cheat,
             Cheat::AbsorbInK(_) | Cheat::FillK(..) | Cheat::AbsorbInG | Cheat::FillG(_)
-        )
-    {
+        ) {
         QUOTIENT_SLOTS
     } else {
         QUOTIENT_WORDS
@@ -2054,7 +2055,16 @@ fn prove_inner(
                 let (a, rest) = q_heap.split_at_mut(3 * n);
                 let (b, c) = rest.split_at_mut(3 * n);
                 let (hd, ab) = ([&*h0, &*h1, &*h2], [alpha, gamma]);
-                quotient_on_extension(circuit, spec, setup, &w_novel, hd, ab, [&mut *a, &mut *b, &mut *c], false);
+                quotient_on_extension(
+                    circuit,
+                    spec,
+                    setup,
+                    &w_novel,
+                    hd,
+                    ab,
+                    [&mut *a, &mut *b, &mut *c],
+                    false,
+                );
                 lap("q on three cosets, its digits", &mut timings);
                 let dinv = [&cubic_dinv[..n], &cubic_dinv[n..2 * n], &cubic_dinv[2 * n..]];
                 cubic_slots(circuit, setup, alpha, [a, b, c], dinv, check);
@@ -2062,7 +2072,10 @@ fn prove_inner(
             cubic_b = ntt::zeros(3 * n);
             for (k, q) in [&mut *q0, &mut *q1, &mut *q2].into_iter().enumerate() {
                 copy_into(q, &q_heap[3 * n * k..3 * n * k + 2 * n]);
-                copy_into(&mut cubic_b[k * n..(k + 1) * n], &q_heap[3 * n * k + 2 * n..3 * n * k + 3 * n]);
+                copy_into(
+                    &mut cubic_b[k * n..(k + 1) * n],
+                    &q_heap[3 * n * k + 2 * n..3 * n * k + 3 * n],
+                );
             }
             lap("q's slots A, C, B (cubic)", &mut timings);
         } else if files.is_some() && Q_ON_HEAP {

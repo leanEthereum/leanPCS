@@ -453,8 +453,13 @@ fn run_packed(name: &str) -> (u8, usize) {
     assert_eq!(circuit.hashed, [0, 1, 2], "{name}: every claim hashed");
     assert!(circuit.kappa.is_empty() && s.kappa == 0, "{name}: no setup constant κ");
     assert_eq!(circuit.check(w, &c.public), Ok(()), "{name}: the circuit holds");
-    let hashes: Vec<[u8; 40]> = (0..3).map(|i| leanvm_rec::statement::claim_hash(&v.claims[i])).collect();
-    assert_eq!(c.public.claim_hashes, hashes, "{name}: the claims' hashes are the vector's claims'");
+    let hashes: Vec<[u8; 40]> = (0..3)
+        .map(|i| leanvm_rec::statement::claim_hash(&v.claims[i]))
+        .collect();
+    assert_eq!(
+        c.public.claim_hashes, hashes,
+        "{name}: the claims' hashes are the vector's claims'"
+    );
     let seed = keccak_seed(&NAME, &iv, &v.public);
     let values = evaluate(&c.expanded, seed, &v.public, &stream);
     for (&id, digest) in &c.digests {
@@ -483,9 +488,14 @@ fn run_packed(name: &str) -> (u8, usize) {
     );
     let mut other = c.public.clone();
     other.statement[5] ^= 1;
-    assert!(matches!(circuit.check(w, &other), Err(Failure::Public { .. })), "{name}: the statement");
+    assert!(
+        matches!(circuit.check(w, &other), Err(Failure::Public { .. })),
+        "{name}: the statement"
+    );
     // A changed word at a wired position is caught: by a word of GF(4) (a packed cell's other values) and by a bit.
-    let wired: Vec<usize> = (0..s.positions_used).filter(|&i| circuit.sigma[i] as usize != i).collect();
+    let wired: Vec<usize> = (0..s.positions_used)
+        .filter(|&i| circuit.sigma[i] as usize != i)
+        .collect();
     let omega = leanvm_rec::circuit::pack4::omega();
     let mut seed = 0x9e37_79b9_7f4a_7c15u64;
     for k in 0..24 {
@@ -495,7 +505,10 @@ fn run_packed(name: &str) -> (u8, usize) {
         let i = wired[seed as usize % wired.len()];
         let mut bad = w.clone();
         bad[i] = bad[i] + if k % 2 == 0 { omega } else { K(1) };
-        assert!(circuit.check(&bad, &c.public).is_err(), "{name}: a change at {i} is caught");
+        assert!(
+            circuit.check(&bad, &c.public).is_err(),
+            "{name}: a change at {i} is caught"
+        );
     }
     (s.log_n, s.positions_used)
 }

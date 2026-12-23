@@ -505,7 +505,10 @@ impl Spec {
         // EIP-170. In rows of 8 the groups are by role and formula as before, so D8t's verifier and contract are
         // unchanged.
         let relative = r >= 5;
-        assert!(!(relative && circuit.cubic()), "cubic formulas with the fold values only (rows below 32)");
+        assert!(
+            !(relative && circuit.cubic()),
+            "cubic formulas with the fold values only (rows below 32)"
+        );
         for (index, p) in circuit.pairs.iter().enumerate() {
             let (role, formula) = if relative {
                 (0, shifted(&circuit.formulas[p.formula], p.role))
@@ -871,9 +874,17 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     // / c_h`, `b = a w_m` (`z_0 = t w_m / Y_1`, `z_1 = t w_m² / Y_2`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so `1 +
     // z_0 = c_h / Y_1`, `1 + z_1 = c_h / Y_2`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its value `scale t² c_h R
     // / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
-    let quotient = quotient_claim(channel, spec.cubic, &w, alpha, t, sigma_t, den, c_den, |z, a_t, a_s, c_h| {
-        z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t)
-    })?;
+    let quotient = quotient_claim(
+        channel,
+        spec.cubic,
+        &w,
+        alpha,
+        t,
+        sigma_t,
+        den,
+        c_den,
+        |z, a_t, a_s, c_h| z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t),
+    )?;
     let [wv, _, sv] = stack_vars(m);
 
     let mut rhos = vec![rho];
@@ -1248,10 +1259,11 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
     let y_coefficient = t * at.c_den * z_m * (alpha + t);
     let solve = e12 * t * at.c_den * den * p[0];
     channel.require_nonzero(solve, VerifierError::RecDegenerate)?;
-    let sigma_t = t + (last + e12 * y_coefficient * num) * {
-        let _phase = enter("pi2: σ(t)'s inversion");
-        inverse(solve)
-    };
+    let sigma_t = t
+        + (last + e12 * y_coefficient * num) * {
+            let _phase = enter("pi2: σ(t)'s inversion");
+            inverse(solve)
+        };
 
     // The identity at `t`, as [`reduce`]'s with `Θ` for the cells' share.
     let quotient = quotient_claim(channel, false, w, alpha, t, sigma_t, den, at.c_den, |z, _, _, c_h| {

@@ -77,7 +77,11 @@ fn packed() -> bool {
 }
 
 fn rows(log_row: usize) -> &'static str {
-    if log_row == S32_LOG_WIDTH as usize { "S32" } else { "D8t" }
+    if log_row == S32_LOG_WIDTH as usize {
+        "S32"
+    } else {
+        "D8t"
+    }
 }
 
 fn peak_memory() -> String {

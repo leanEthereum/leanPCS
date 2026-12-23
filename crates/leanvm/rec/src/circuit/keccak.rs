@@ -238,8 +238,15 @@ impl Template {
                     out
                 }
                 Some(first) => {
-                    t.permute_pair(b, constants, &first.input, input, (first.lanes, lanes), Some(&first.out))
-                        .1
+                    t.permute_pair(
+                        b,
+                        constants,
+                        &first.input,
+                        input,
+                        (first.lanes, lanes),
+                        Some(&first.out),
+                    )
+                    .1
                 }
             },
         }

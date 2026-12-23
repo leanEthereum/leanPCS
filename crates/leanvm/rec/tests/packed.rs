@@ -109,7 +109,8 @@ fn packed_piop() {
     assert_eq!(claims_hold(&proved, &setup), [true; 3], "the honest claims hold");
     let stream = proved.stream.clone();
     let (reduced, roots, openings) = open(proved, &setup);
-    verify_openings(circuit.log_n, &reduced, &roots, &setup.root(), setup.ood(), &openings).expect("the openings verify");
+    verify_openings(circuit.log_n, &reduced, &roots, &setup.root(), setup.ood(), &openings)
+        .expect("the openings verify");
     let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &pi1_iv, &f.circuit.calls);
     let recorded = record_verifier(&spec);
     contract::parity(&inst, &recorded, &claim, &stream);
@@ -160,10 +161,26 @@ fn packed_piop() {
             for delta in [om, om * om, K(1), K(0x1234_5678)] {
                 let mut bad = f.witness.clone();
                 bad[i] = bad[i] + delta;
-                assert!(f.circuit.check(&bad, &public).is_err(), "{name} role {role}: caught by the circuit");
-                let proved = prove_with(&circuit, &spec, &setup, &iv, &claim, &values, &adapt::witness(&bad), false);
+                assert!(
+                    f.circuit.check(&bad, &public).is_err(),
+                    "{name} role {role}: caught by the circuit"
+                );
+                let proved = prove_with(
+                    &circuit,
+                    &spec,
+                    &setup,
+                    &iv,
+                    &claim,
+                    &values,
+                    &adapt::witness(&bad),
+                    false,
+                );
                 let holds = claims_hold(&proved, &setup);
-                assert!(!holds[2], "{name} role {role} + {:#x}: the claim on Q is false ({holds:?})", delta.0);
+                assert!(
+                    !holds[2],
+                    "{name} role {role} + {:#x}: the claim on Q is false ({holds:?})",
+                    delta.0
+                );
                 tried += 1;
             }
         }

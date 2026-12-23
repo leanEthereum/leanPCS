@@ -10,7 +10,7 @@ option, proved end to end on the real 8-signature proof. 2.a and 2.b are unchang
 
 | | 2.a (D8t) | 2.b (S32 + fold) | **packed D8t** |
 |---|---:|---:|---:|
-| positions a Keccak-f | 122,880 | 49,152 | **64,164** (61,440 + packing) |
+| positions a Keccak-f | 122,880 | 49,152 | **64,164** (61,440, the packing, the odd one's partner) |
 | π2's circuit | 14,771,440 of `2^24` | 6,359,168 of `2^23` | **7,974,720 of `2^23`** (95.1%) |
 | `W` / `Q` (variables) | 24 / 28 | 23 / 27 | **23 / 27** |
 | proof frame | 570 B | 906 B | **570 B** |
@@ -19,7 +19,7 @@ option, proved end to end on the real 8-signature proof. 2.a and 2.b are unchang
 | contract code | 8,584 B | 18,586 B | 10,352 B |
 | PCS claims (openings to aggregate) | 6 | 7 | **6** |
 | π2's soundness (`Q/ε`, `listHi`) | 148.20 | 148.62 | **148.62** |
-| π2 alone, `real_end_to_end` (§5) | TIME_D8T | TIME_S32 | **TIME_PACKED** |
+| π2 alone (proof + openings, §5) | 1.51 s | 0.86 s | **1.25 s (−18% on 2.a)** |
 
 The gas is 2.a's to the unit (the floor binds, 64 · 570 + 5,000). Status: the circuit, π2's prover, verifier and
 contract run end to end on the real proof (openings verified, the contract's statement the six claims', every
@@ -46,8 +46,8 @@ bits). Only χ's AND is not linear, and the componentwise AND of two packed cell
   `χ'(a, b, c) = swap(a) + swap_and(b + ω², c) = ω (a + c)² + ω bc + ω² bc (b + c)`.
 
 The formula is symmetric in the instances, so every round applies the same one: the packing alternates and 24 rounds
-give back the input's. Packing `k` instances costs degree `≥ 2^{k-1} + 1` after the best output twist (3 conditions
-on `k` output scalars): a quotient word a bit `3 (d + 1) / k` is 9 at `(k, d) = (1, 2)`, **6 at `(2, 3)`**, 6 at
+give back the input's. Packing `k` instances costs degree `2^{k-1} + 1` at best (the output's `k` scalars kill `k − 1` of the top
+coefficients; whether such a twist chains from round to round was not looked at beyond `k = 2`): a quotient word a bit `3 (d + 1) / k` is 9 at `(k, d) = (1, 2)`, **6 at `(2, 3)`**, 6 at
 `(3, 5)`, 7.5 at `(4, 9)`. Two instances at degree 3 is the optimum, and `W` halves.
 
 `circuit/pack4.rs`: the identities on every input of `GF(4)`, and Keccak-f on two random states in packed cells
@@ -100,10 +100,11 @@ factor `c_h`; three lines). No more calldata, no more claims.
 
 **The prover** (`prover::quotient_on_extension`, `cubic_slots`): `q` on three cosets of `V` (on coset `j`,
 `q = r_0 + z_j r_1 + z_j² r_2` below `N`: the cosets' own coefficients, then the digits by Lagrange in `Z`); then with
-`L = Z / x` and a constant `c`: `A = r_0 + c L`, `B = r_2 + B'`, `x Z B' + D C = x r_1 + c`, so `C = (x r_1 + c) / D`
-on `V` and `B' = (x r_1 + c + D C) / (x Z)`, a polynomial iff `N = x r_1 + c + D C` has `N'(0) = 0`, which fixes `c`
-by sums over `V` (`f'(0) = Σ_{v ≠ 0} f(v) / v + κ f(0)`). 16 transforms of `N`; checked equal to a first version that
-finds `c` on a coset (`PI2_SLOTS_CHECK`).
+`L = Z / x` (all ones in the novel basis) and a constant `c`: `A = r_0 + c L`, `B = r_2 + B'`, `x Z B' + D C = x r_1 +
+c`, so `C = (x r_1 + c) / D` on `V` (`1 / D` there is `h`'s) and `B' = (x r_1 + c + D C) / (x Z)`, a polynomial iff
+`N = x r_1 + c + D C` has `N'(0) = 0`, which fixes `c` by sums over `V` (`f'(0) = Σ_{v ≠ 0} f(v) / v + κ f(0)`). 15
+transforms of `N` (`σ` on the cosets kept by the setup), eight points a vector; checked equal to a first version
+that finds `c` on a coset (`PI2_SLOTS_CHECK`, set by `tests/packed.rs`).
 
 ## 4. Soundness
 
@@ -131,23 +132,37 @@ roles — the other elements of `GF(4)` and a word outside it — each leave a f
 
 ## 5. Prover (measured)
 
-`real_end_to_end` at 8 signatures (one cold proof a process, `Memory::Fast`, 8 threads, `taskset -c 0-7`, Intel Core
-Ultra 7 265, a shared and loaded machine: FIVE interleaved runs, the median; π2's proof + its three or four
-openings):
+`tests/pi2_real.rs`'s `real_end_to_end` at 8 signatures: **π2 alone** (its proof and its three or four openings), one
+cold proof a process, `Memory::Fast`, 8 threads (`taskset -c 0-7`), Intel Core Ultra 7 265, a shared machine under
+load (5 to 7): five interleaved rounds under the benchmark lock. The phases are a quiet round's (the fifth).
 
-TIMING_TABLE
+| seconds | 2.a (D8t, `2^24`) | 2.b (S32, `2^23`) | **packed D8t (`2^23`)** |
+|---|---:|---:|---:|
+| `W`: transform, commit | 0.10 | 0.04 | 0.04 |
+| `h` on `V`, its coefficients | 0.12 | 0.06 | 0.08 |
+| `q`: its values, its digits | 0.38 (`2N`) | 0.25 | 0.36 (three cosets of `N`) |
+| the cubic slots `A`, `C`, `B` | | | 0.22 |
+| `Q`: commitment | 0.56 | 0.28 | 0.34 |
+| openings | 0.355 (3) | 0.227 (4) | 0.203 (3) |
+| **π2, the quiet rounds (4, 5)** | **1.515, 1.512** | **0.862, 0.862** | **1.244, 1.246** |
+| the five rounds | 1.684, 1.707, 1.668, 1.515, 1.512 | 0.953, 0.962, 0.863, 0.862, 0.862 | 1.361, 1.377, 1.232, 1.244, 1.246 |
+| peak RSS (this test, `Memory::Fast`) | 6.76 GB | 3.36 GB | 5.06 GB |
 
-The packed prover halves `W`, `h`, `Q`'s commitment and the openings (D8t's 1.1 s of them become 0.65 s), keeps the
-quotient's points (`3N` at `2^23` against `2N` at `2^24`) and adds the slots' step (0.29 s in this first version:
-scalar `E` arithmetic and fresh buffers; 1 / D on `V` is computed again though `h` had it). So today it is
-**PACKED_VS_D8T against 2.a at the same gas**; with the slots' step at about 0.1 s (SIMD lanes as `h_on_v`'s, 1 / D
-kept from `h`, a cubic form for the χ groups' numerators as the quadratic one) about −20%. It does not reach 2.b's
-prover (the quotient pass is the same work a state bit): **the point is 2.a's gas with fewer openings' bytes and
-half of 2.a's `W` and `Q`**, not 2.b's time.
+**Packed against 2.a, round by round: −19%, −19%, −26%, −18%, −18%** at the same paid gas. Against 2.b it is 44%
+slower (and 34% cheaper in gas).
 
-Not measured: the pipeline (π1 + π2, warm, low memory: the witness plan and `Memory::Low` do not take the option),
-the aggregation (six openings at 23, 23, 27 variables against 2.a's 24, 24, 28: the same count, shorter paths), peak
-memory in the low-memory mode (in `Memory::Fast`: 5.1 GB against D8t's 6.8 GB), phones.
+The packed prover halves `W`, `h`, `Q`'s commitment and the openings (D8t's 1.13 s of them become 0.66 s). The
+quotient pass does not shrink (three cosets of `2^23` with the cubic groups cost D8t's two cosets of `2^24`: the work
+a state bit is the same), and the slots' step adds 0.22 s (15 transforms of `N` and three passes). So the gain is 18%
+on π2, not the 40% of 2.b: **the point is 2.a's gas with half of 2.a's `W` and `Q`**. What is left to take: the
+slots' transforms shared with the quotient's (`σ` and `r_1` on a common coset), a cubic form for the χ groups'
+numerators (as the quadratic one), buffers reused: perhaps 0.1 s more.
+
+**Estimates, not measured**: the pipeline (π1 + π2, warm, low memory) is 1.959 s for 2.a on this machine, of which
+π2 about 1.75: with −18% on π2, about **1.64 s** (2.b: 1.195 s). With the aggregation (six openings, at 23, 23, 27
+variables against 2.a's 24, 24, 28: about 2.a's 0.89 s) on the Ryzen: about **3.0 s** end to end against 2.a's 3.43
+and 2.b's 2.44. The witness plan and `Memory::Low` do not take the option (§7), so neither the pipeline nor a phone
+was run.
 
 ## 6. What was counted and set aside
 
@@ -158,16 +173,17 @@ memory in the low-memory mode (in `Memory::Fast`: 5.1 GB against D8t's 6.8 GB), 
   the swap is `ω a²`, but mixed with χ it costs degree 4 or more cells. Two instances avoid it.
 - **Product cells** (`bc` as a cell, to stay at degree 2): 3.2 positions a bit and round, D8t's own. Degree × cells
   is conserved: only the quotient's layout gains.
-- **S32's rows packed** (`2^22`): fits (about 3.2M positions), but the sumcheck fold of a cubic form takes 15 rounds
-  and three claims on `W` (about 1,170 B, 80K gas), or 32 fold values (78K); the prover would gain about 20% on
-  2.b. Not built.
+- **S32's rows packed** (`2^22`): would fit (about 3.7M positions, estimated), but the sumcheck fold of a cubic form
+  takes 15 rounds and three claims on `W` (about 1,170 B, 80K gas), or 32 fold values (78K); by this note's
+  measures the prover would gain 15 to 20% on 2.b. Not built.
 - **Lookups for χ**: a second logarithmic-derivative column (`3N` more words in `Q`); no gain over degree 3.
 
 ## 7. Remaining
 
 1. The witness plan (`circuit::plan`) for the packed sponge (the first permutation's output as a native Keccak-f of
    replayed words, or two passes), then the pipeline, `Memory::Low`, files, phones.
-2. The prover's slots step and the χ groups' numerators (§5).
+2. The prover's slots step and the χ groups' numerators (§5); the low-memory mode.
+
 3. 128 and 400 signatures under `2^23` (§2).
 4. An independent adversarial review (the layout lemma with `C`'s weight, the reserved values, the contract), the
    pins, then the Lean.
@@ -175,4 +191,5 @@ memory in the low-memory mode (in `Memory::Fast`: 5.1 GB against D8t's 6.8 GB), 
 ## 8. Commits
 
 `19d618c6` the algebra; `1ce705e1` the gadget; `8913c9f1` the real circuit; `8954eef4` π2's PIOP on cubic formulas,
-end to end; `f24766a3`, `29b50ae5` the prover's slots and three cosets; `4696013d` `tests/packed.rs`.
+end to end; `4696013d` `tests/packed.rs`; `f24766a3`, `29b50ae5`, `2a0eefff`, `a5be09ca`, `621ebe04` the prover's slots
+(the constant from sums over `V`, three cosets, eight lanes, `σ` kept).

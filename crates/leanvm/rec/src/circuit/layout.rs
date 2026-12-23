@@ -335,7 +335,10 @@ impl Builder {
             Some(&g) => g,
             None => {
                 let p = self.producer[v as usize] as usize;
-                assert!(p != FREE as usize && p != PENDING as usize, "value {v} has no slot and no word");
+                assert!(
+                    p != FREE as usize && p != PENDING as usize,
+                    "value {v} has no slot and no word"
+                );
                 let w = self.width();
                 let (row, role) = ((p / w) as u32, p % w);
                 let reads = self.formula(row, role).reads();
