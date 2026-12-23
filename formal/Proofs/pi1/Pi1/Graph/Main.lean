@@ -125,6 +125,148 @@ theorem sim_top (shape : Shape) (hvalid : shape.validate = true) :
     rw [← hw.2.2]
     rfl
 
+/-! ## The claims' bytes -/
+
+/-- **A claim's bytes**: the header, the root's 40 bytes, each element's 24. -/
+def claimCanon (root : Bytes) (ood : E) (point : List E) (value : E) : Bytes :=
+  [1, point.length.toUInt8] ++ root ++ scalarBytes ood ++ point.flatMap scalarBytes ++ scalarBytes value
+
+theorem claimOf_eq {root : Bytes} (h : root.length = 40) (ood : E) (point : List E) (value : E) :
+    claimOf root ood point value = claimCanon root ood point value := by
+  have hf : LeanPcs.elementBytes = scalarBytes := funext elementBytes_eq_scalarBytes
+  unfold claimOf LeanPcs.claimBytes LeanPcs.Commitment.bytes claimCanon
+  rw [digestBytes_digestOfBytes h, hf]
+  simp only [List.append_assoc]
+  rfl
+
+theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by
+  simp [scalarBytes, wordBe]
+
+theorem claimOfWords_eq (r0 r1 o : Bytes) (pts : List Bytes) (v : Bytes) :
+    claimOfWords ([r0, r1, o] ++ pts ++ [v]) =
+      [1, pts.length.toUInt8] ++ r0 ++ r1.take 8 ++ o.drop 8 ++ pts.flatMap (·.drop 8) ++ v.drop 8 := by
+  simp only [List.cons_append, List.nil_append, claimOfWords, List.dropLast_concat, List.getLast?_concat,
+    Option.map_some, Option.getD_some]
+
+theorem drop_nodeBytes (x : E) : (List.replicate 8 (0 : UInt8) ++ scalarBytes x).drop 8 = scalarBytes x :=
+  List.drop_left' (by simp)
+
+theorem forall₂_map_eq {α β γ : Type} {R : α → β → Prop} {f : α → γ} {g : β → γ} (hfg : ∀ a b, R a b → f a = g b) :
+    ∀ {l : List α} {l' : List β}, List.Forall₂ R l l' → l.map f = l'.map g
+  | [], [], _ => rfl
+  | _ :: _, _ :: _, .cons h hs => by rw [List.map_cons, List.map_cons, hfg _ _ h, forall₂_map_eq hfg hs]
+
+theorem setup_root0 (setup : LeanPcs.Commitment) :
+    beBytes 32 (wordNat ((LeanPcs.digestBytes setup.root).take 32)) = (LeanPcs.digestBytes setup.root).take 32 := by
+  have hf := length_digestBytes setup.root
+  unfold wordNat
+  rw [beBytes_beNat _ 32 (by simp [hf]), show 32 - ((LeanPcs.digestBytes setup.root).take 32).length = 0 by simp [hf],
+    List.replicate_zero, List.nil_append]
+
+theorem setup_root1 (setup : LeanPcs.Commitment) :
+    (beBytes 32 (wordNat ((LeanPcs.digestBytes setup.root).drop 32 ++ List.replicate 24 0))).take 8 =
+      (LeanPcs.digestBytes setup.root).drop 32 := by
+  have hf := length_digestBytes setup.root
+  unfold wordNat
+  rw [beBytes_beNat _ 32 (by simp [hf]),
+    show 32 - ((LeanPcs.digestBytes setup.root).drop 32 ++ List.replicate 24 (0 : UInt8)).length = 0 by simp [hf],
+    List.replicate_zero, List.nil_append, List.take_left' (by simp [hf])]
+
+theorem setup_ood (x : E) : (beBytes 32 (wordNat (scalarBytes x))).drop 8 = scalarBytes x := by
+  unfold wordNat
+  rw [beBytes_beNat _ 32 (by simp [length_scalarBytes]), length_scalarBytes]
+  exact List.drop_left' (by simp)
+
+theorem rootRead {env : Env} {rF : Recorder} (hg : Good rF) {t : RootTag} (ht : Rel.R (valOf env rF) t ())
+    {a b : Nat × E} {a' b' : E} (ha : Rel.R (valOf env rF) a a') (hb : Rel.R (valOf env rF) b b')
+    (hta : t.head = a.1) (htb : t.tail = b.1) :
+    rootBytes a' b' = bytesAt env.stream t.offset 40 ∧ rF.roots.toList.getD t.index 0 = t.offset := by
+  obtain ⟨h1, -, -, h4, h5⟩ := ht
+  refine ⟨?_, ?_⟩
+  · have hva : a' = rootHeadOfBytes (bytesAt env.stream t.offset 16) := by
+      rw [← ha.1, ← ha.2.1, valOf_v hg, ← hta]
+      unfold valE
+      rw [valueAt_of_node hg h4]
+      rfl
+    have hvb : b' = scalarOfBytes (bytesAt env.stream (t.offset + 16) 24) := by
+      rw [← hb.1, ← hb.2.1, valOf_v hg, ← htb]
+      unfold valE
+      rw [valueAt_of_node hg h5]
+      rfl
+    rw [hva, hvb, rootBytes_of_bytes (length_bytesAt _ _ _) (length_bytesAt _ _ _), ← bytesAt_add]
+  · have : rF.roots.toList[t.index]? = some t.offset := h1
+    rw [List.getD_eq_getElem?_getD, this, Option.getD_some]
+
+theorem forall₂_flatMap_eq {α β γ : Type} {R : α → β → Prop} {f : α → List γ} {g : β → List γ}
+    (hfg : ∀ a b, R a b → f a = g b) :
+    ∀ {l : List α} {l' : List β}, List.Forall₂ R l l' → l.flatMap f = l'.flatMap g
+  | [], [], _ => rfl
+  | _ :: _, _ :: _, .cons h hs => by
+    rw [List.flatMap_cons, List.flatMap_cons, hfg _ _ h, forall₂_flatMap_eq hfg hs]
+
+theorem scal {env : Env} {rF : Recorder} (hg : Good rF) {a : Nat × E} {y : E} (h : Rel.R (valOf env rF) a y) :
+    (vals env rF)[a.1]!.toE = y := by
+  rw [← h.1, ← h.2.1, valOf_v hg]
+  rfl
+
+theorem words_claim {env : Env} {rF : Recorder} (hg : Good rF) {p : List (Nat × E)} {p' : List E}
+    (hp : Rel.R (valOf env rF) p p') {v : Nat × E} {v' : E} (hv : Rel.R (valOf env rF) v v') (r0 r1 o : Word) :
+    claimOfWords ((r0 :: r1 :: [] ++ [o] ++ List.map Word.node (p.map (·.1)) ++ [Word.node v.1]).map
+        (Word.bytes env.stream (vals env rF))) =
+      [1, p'.length.toUInt8] ++ Word.bytes env.stream (vals env rF) r0 ++
+        (Word.bytes env.stream (vals env rF) r1).take 8 ++ (Word.bytes env.stream (vals env rF) o).drop 8 ++
+        p'.flatMap scalarBytes ++ scalarBytes v' := by
+  have e : (r0 :: r1 :: [] ++ [o] ++ List.map Word.node (p.map (·.1)) ++ [Word.node v.1]).map
+      (Word.bytes env.stream (vals env rF)) = [Word.bytes env.stream (vals env rF) r0,
+        Word.bytes env.stream (vals env rF) r1, Word.bytes env.stream (vals env rF) o] ++
+        (p.map fun a ↦ Word.bytes env.stream (vals env rF) (.node a.1)) ++
+        [Word.bytes env.stream (vals env rF) (.node v.1)] := by
+    simp only [List.map_append, List.map_cons, List.map_nil, List.map_map, List.cons_append, List.nil_append,
+      Function.comp_def]
+  rw [e, claimOfWords_eq, List.length_map, List.Forall₂.length_eq hp, List.flatMap_map]
+  have hv' : (Word.bytes env.stream (vals env rF) (.node v.1)).drop 8 = scalarBytes v' := by
+    unfold Word.bytes
+    rw [drop_nodeBytes, scal hg hv]
+  rw [hv', forall₂_flatMap_eq (g := scalarBytes) (fun a a' ha ↦ ?_) hp]
+  unfold Word.bytes
+  rw [drop_nodeBytes, scal hg ha]
+
+/-- **The graph's claims are the verifier's**, at the end of a paired run related to the verifier's. -/
+theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : LeanPcs.Commitment)
+    {red : Reduced (Nat × E)} {red' : Reduced E} (h : Rel.R (valOf env rF) red red')
+    (hroots : RootsRead (valOf env rF) red) :
+    (callWords setup rF.roots.toList (fstR red)).map
+        (fun words ↦ claimOfWords (words.map (Word.bytes env.stream (vals env rF)))) = claims setup red' := by
+  obtain ⟨o1, o2, ht1, ht2⟩ := hroots
+  obtain ⟨⟨⟨hr11, hr12⟩, hr21, hr22⟩, ⟨ho1, ho2⟩, hops, -, -⟩ := h
+  obtain ⟨rb1, ri1⟩ := rootRead hg ht1 hr11 hr12 rfl rfl
+  obtain ⟨rb2, ri2⟩ := rootRead hg ht2 hr21 hr22 rfl rfl
+  unfold callWords claims fstR
+  dsimp only
+  rw [List.map_map, List.map_map]
+  refine forall₂_map_eq (fun op op' hop ↦ ?_) hops
+  obtain ⟨c, p, v⟩ := op
+  obtain ⟨c', p', v'⟩ := op'
+  obtain ⟨hc, hp, hv⟩ := hop
+  cases Rel.Data.eq hc
+  cases c
+  · simp only [Function.comp_def]
+    rw [words_claim hg hp hv, claimOf_eq (by rw [rb1]; exact length_bytesAt _ _ _), rb1, ri1]
+    have e : bytesAt env.stream o1 40 = bytesAt env.stream o1 32 ++ bytesAt env.stream (o1 + 32) 8 :=
+      bytesAt_add _ _ 32 8
+    simp only [Word.bytes, claimCanon, drop_nodeBytes, scal hg ho1, take_bytesAt _ _ (by omega : 8 ≤ 32), e,
+      List.append_assoc]
+  · simp only [Function.comp_def]
+    rw [words_claim hg hp hv, claimOf_eq (by rw [rb2]; exact length_bytesAt _ _ _), rb2, ri2]
+    have e : bytesAt env.stream o2 40 = bytesAt env.stream o2 32 ++ bytesAt env.stream (o2 + 32) 8 :=
+      bytesAt_add _ _ 32 8
+    simp only [Word.bytes, claimCanon, drop_nodeBytes, scal hg ho2, take_bytesAt _ _ (by omega : 8 ≤ 32), e,
+      List.append_assoc]
+  · simp only [Function.comp_def]
+    rw [words_claim hg hp hv, claimOf_eq (length_digestBytes _)]
+    simp only [Word.bytes, claimCanon, setup_root0, setup_root1, setup_ood, List.append_assoc]
+    rw [← List.append_assoc (List.take 32 _), List.take_append_drop]
+
 end Pi1.Graph
 
 end
