@@ -11,7 +11,7 @@ public import Mathlib.LinearAlgebra.Lagrange
 @[expose] public section
 
 /-!
-# v5z's reduction, as polynomials (F1 on the half domain)
+# the membership proof's reduction, as polynomials (F1 on the half domain)
 
 On `Membership.F1.Params` (rows `R'`, `T' = R' ∪ (R' + 1)`, `n' = |T'|`, `γ`, the wiring), over `K ⊂ E`, the protocol
 of `V5Z.md` §2 with its tables read as the polynomials they hold:

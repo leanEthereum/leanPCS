@@ -19,12 +19,12 @@ On `Membership.F1`'s wiring (`Wiring Row`: cells `Row × Fin 4`, terms `Row ⊕ 
   generic denominator `denom ℓ (mu σ (own W) t)` (`termDen_eq`).
 * **The cleared forms in `RatFunc K`**: `copyPart · denom ℓ 2 = numA ℓ 2` and `errorsPart · denom ℓ 2 = numB ℓ 2`
   (`copyPart_mul_denom`, `errorsPart_mul_denom`).
-* **`mergeY3 : MergeY3 K E`** (WP-J1).
-* **`linearCopyResidues : W.LinearCopyResidues ℓ`** (WP-J1, characteristic 2).
-* **`errorsZero : W.ErrorsZero ℓ`** (WP-J2): the induction along `Peeled`, each step `err_step`.
+* **`mergeY3 : MergeY3 K E`**.
+* **`linearCopyResidues : W.LinearCopyResidues ℓ`** (characteristic 2).
+* **`errorsZero : W.ErrorsZero ℓ`**: the induction along `Peeled`, each step `err_step`.
 * **`p5z_of_rank`**: a rank on the terms under which every term has a pole where every other term with a pole
   ranks lower gives (P5z) (for WP-K2).
-* **`card_round1`**, **`card_round1_le`** (WP-J2): under (P5z) and `Y³ ∉ K`, unless the copies hold and every
+* **`card_round1`**, **`card_round1_le`**: under (P5z) and `Y³ ∉ K`, unless the copies hold and every
   error is zero, at most `n + d` values `α ∈ E` off the labels make `A(α) + Y³ B(α)` vanish, at most `2n + d`
   counting the labels; `d` the cells with a double pole (`dCount`), `d ≤ n`.
 -/
@@ -119,13 +119,13 @@ theorem errors_zero_of_peeled {ℓ : Cell Row → K} (hℓ : Function.Injective 
     exact err_step hℓ hN ((ownsAt_iff W t x).mpr hx) fun s hst hsx =>
       ih s ((ownsAt_iff W s x).mp hsx) hst
 
-/-- **`ErrorsZero`** (`V5Z_POLES.md` §3; WP-J2): under (P5z), with distinct labels, `B ≡ 0` forces every
+/-- **`ErrorsZero`** (`V5Z_POLES.md` §3): under (P5z), with distinct labels, `B ≡ 0` forces every
 error to zero. -/
 theorem errorsZero (ℓ : Cell Row → K) : W.ErrorsZero ℓ := by
   intro hℓ hP ε hB t
   exact errors_zero_of_peeled W hℓ ((errorsPart_eq_zero_iff W ℓ ε).mp hB) (hP t)
 
-/-- **`LinearCopyResidues`** (`V3.md` §2; WP-J1): with distinct labels, in characteristic 2, `A ≡ 0` iff `w` is
+/-- **`LinearCopyResidues`** (`V3.md` §2): with distinct labels, in characteristic 2, `A ≡ 0` iff `w` is
 constant on `σ`'s cycles. -/
 theorem linearCopyResidues [CharP K 2] (ℓ : Cell Row → K) : W.LinearCopyResidues ℓ := by
   intro hℓ w
@@ -147,7 +147,7 @@ theorem p5z_of_rank {r : Term Row → ℕ} (hr : PeelRank W r) : W.P5z := by
 
 end Bridge
 
-/-- **`MergeY3`** (WP-J1): `1` and `θ ∉ K` are independent over `K`. -/
+/-- **`MergeY3`**: `1` and `θ ∉ K` are independent over `K`. -/
 theorem mergeY3 (K E : Type*) [Field K] [Field E] [Algebra K E] : MergeY3 K E :=
   fun _ hθ _ _ h => merge_Y3 hθ h
 
@@ -156,7 +156,7 @@ section Count
 variable {Row : Type*} [Fintype Row] [DecidableEq Row] (W : Wiring Row)
 variable {K E : Type*} [Field K] [Field E] [Algebra K E] [CharP K 2]
 
-/-- **The first challenge's count** (`V5Z_POLES.md` §1; WP-J2): under (P5z), with distinct labels and
+/-- **The first challenge's count** (`V5Z_POLES.md` §1): under (P5z), with distinct labels and
 `Y³ ∉ K`, unless `w` is constant on `σ`'s cycles and every error is zero, at most `n + d` values `α ∈ E` off the
 labels make `A(α) + Y³ B(α)` vanish. -/
 theorem card_round1 [Fintype E] [DecidableEq E] {ℓ : Cell Row → K} (hℓ : Function.Injective ℓ) (hP : W.P5z)

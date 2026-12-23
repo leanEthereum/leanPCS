@@ -34,7 +34,7 @@ through the merge by `Y³` (`MergeY3`).
   `ℓ(r, C) = y_r + 1 + γ`, `ℓ(r, V) = y_r + 1` (`half::label`), distinct; `T' = R' ∪ (R' + 1)` sums polynomials of
   degree `≤ |T'| − 2` to zero.
 
-The statements WP-J1 and WP-J2 prove: `MergeY3`, `LinearCopyResidues`, `ErrorsZero`.
+The statements proved (`Core.lean`): `MergeY3`, `LinearCopyResidues`, `ErrorsZero`.
 -/
 
 open Polynomial
@@ -101,19 +101,19 @@ noncomputable def errorsPart (ℓ : Cell Row → K) (ε : Term Row → K) : RatF
 noncomputable def copyPart (ℓ : Cell Row → K) (w : Cell Row → K) : RatFunc K :=
   ∑ c, algebraMap K[X] (RatFunc K) (C (w c + w (W.σ.symm c))) / algebraMap K[X] (RatFunc K) (X + C (ℓ c))
 
-/-- **The pole theorem** (`V5Z_POLES.md` §3; WP-J2): under (P5z), with distinct labels, `B ≡ 0` forces every error
+/-- **The pole theorem** (`V5Z_POLES.md` §3): under (P5z), with distinct labels, `B ≡ 0` forces every error
 to zero. -/
 def ErrorsZero (ℓ : Cell Row → K) : Prop :=
   Function.Injective ℓ → W.P5z → ∀ ε : Term Row → K, W.errorsPart ℓ ε = 0 → ∀ t, ε t = 0
 
-/-- **The linear copy argument's residues** (`V3.md` §2; WP-J1): with distinct labels, `A ≡ 0` iff the values are
+/-- **The linear copy argument's residues** (`V3.md` §2): with distinct labels, `A ≡ 0` iff the values are
 constant on `σ`'s cycles. -/
 def LinearCopyResidues (ℓ : Cell Row → K) : Prop :=
   Function.Injective ℓ → ∀ w : Cell Row → K, W.copyPart ℓ w = 0 ↔ ∀ c, w (W.σ c) = w c
 
 end Wiring
 
-/-- **The merge by `θ ∉ K`** (`V5Z_POLES.md` §1, "Merging by `Y³`"; WP-J1), on cleared numerators: `a + θ b = 0`
+/-- **The merge by `θ ∉ K`** (`V5Z_POLES.md` §1, "Merging by `Y³`"), on cleared numerators: `a + θ b = 0`
 over `E` with `a, b` over `K` forces `a = b = 0`. -/
 def MergeY3 (K E : Type*) [Field K] [Field E] [Algebra K E] : Prop :=
   ∀ θ : E, θ ∉ Set.range (algebraMap K E) → ∀ a b : K[X],

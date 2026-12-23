@@ -18,7 +18,7 @@ public import Base.Kc3.Cantor
 `Params.ofCantor5 B m hm wiring`: on a Cantor basis `β₀ = 1, β₁, …` of `K` with `m + 2 ≤ N` vectors, the rows'
 points `R' = span(β₁ … β_m)` (`cantorR'`), `γ = β_{m+1}`, the given wiring; `T' = R' ∪ (R' + 1) = span(β₀ … β_m)`
 (`T'_eq`), so **`T'` sums low-degree polynomials to zero** (`Kc3.sum_cells_eq_zero`), and the labels are the points
-of `span(β₀ … β_{m+1})` with distinct bits (`label_eq_point`), distinct (`CantorBasis.point_injective`). At v5z's
+of `span(β₀ … β_{m+1})` with distinct bits (`label_eq_point`), distinct (`CantorBasis.point_injective`). At the membership proof's
 size (`m = 22`: `2^22` rows, `n' = 2^23`, `n = 2^24` cells) and `|E| = 2^192`, the rounds' error is at most
 `2^-166` (`roundError_ofCantor5`).
 -/
@@ -133,7 +133,7 @@ theorem ofCantor5_card_R' (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring (cantorR
 
 variable {E : Type*} [Field E] [Algebra K E] [CharP E 2] [Fintype E] [DecidableEq E]
 
-/-- **At v5z's size** (`2^22` rows on a Cantor basis, `|E| = 2^192`): the rounds' error is at most `2^-166`. -/
+/-- **At the deployed size** (`2^22` rows on a Cantor basis, `|E| = 2^192`): the rounds' error is at most `2^-166`. -/
 theorem roundError_ofCantor5 (hN : 24 ≤ N) (wiring : Wiring (cantorR' B 22)) (hq : Fintype.card E = 2 ^ 192) :
     roundError (Params.ofCantor5 B 22 hN wiring) E ≤ (2⁻¹ : ℝ≥0∞) ^ 166 :=
   roundError_deployed (P := Params.ofCantor5 B 22 hN wiring) (E := E) (hR := ofCantor5_card_R' B 22 hN wiring)
