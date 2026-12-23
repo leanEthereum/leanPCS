@@ -16,10 +16,11 @@ for both folds, and the contracts', at the given extractors and simulators.
 namespace Security
 
 /-- **Every end statement** of `formal/`, at leanPCS's extractor and simulator, membership's extractor and simulator,
-π1-rec4's extractor (leanPCS's runs π2's in the recursion's reduction). -/
+π1-rec4's extractor, and where π2's witness holds π1's stream (π2's extractor in the recursion's reduction is
+leanPCS's, read there). -/
 structure EipTheorems (pcsExtractor : LeanPcs.CommitmentExtractor) (pcsSimulator : LeanPcs.Simulator)
     (membershipExtractor : Membership.Extractor) (membershipSimulator : Membership.Simulator)
-    (pi1Extractor : Pi1.Extractor) : Prop where
+    (pi1Extractor : Pi1.Extractor) (pi2StreamCells : Recursion.StreamCells) : Prop where
   /-- leanPCS: extraction, completeness, and in its zero-knowledge layout completeness and zero knowledge. -/
   leanPcs : LeanPcsTheorems pcsExtractor pcsSimulator
   /-- Membership: an accepted frame yields a witness, but with probability about `Q · 2^-126`. -/
@@ -43,7 +44,8 @@ structure EipTheorems (pcsExtractor : LeanPcs.CommitmentExtractor) (pcsSimulator
   /-- π1-rec4: the honest proof is accepted. -/
   pi1Completeness : Pi1.Completeness
   /-- The recursion, each fold: a break is π2's (148 bits as `Q/ε`) or one of three explicit adversaries'. -/
-  recursionKnowledgeSoundness : ∀ fold, Recursion.KnowledgeSoundnessReduction fold pi1Extractor pcsExtractor
+  recursionKnowledgeSoundness : ∀ fold,
+    Recursion.KnowledgeSoundnessReduction fold pi1Extractor pcsExtractor pi2StreamCells
   /-- The recursion, each fold: the honest frame is accepted unless π1's honest run fails on its own. -/
   recursionCompleteness : ∀ fold, Recursion.Completeness fold
   /-- π2's contract of each fold is its verifier. -/

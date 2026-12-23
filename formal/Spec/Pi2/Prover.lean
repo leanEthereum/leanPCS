@@ -25,10 +25,28 @@ in its stack. STUB(WP-RC): the interpolation of `σ`'s points `ω_(σ(i))` is th
 transcribed. -/
 opaque setupWords (c : Circuit) : Vector K (2 ^ c.setupShape.n) := Vector.replicate _ 0
 
-/-- **π1's stream as π2's witness holds it**: decoded from `W`'s words (the cells the circuit's plan gives π1's
-calldata bits, `circuit::plan`), for the recursion's extractor. STUB(WP-R): the plan's cell map is not yet
-transcribed. -/
-opaque pi1StreamOf (inst : Instance) (words : Vector K (2 ^ inst.circuit.witnessShape.n)) : Bytes
+/-- **Where π2's witness holds a byte of π1's stream** (the words `circuit::plan` gives from the stream, read back): a
+hashed byte's eight free bits, low bit first, each the position of a word `0` or `1`; a byte of a read never hashed,
+the position of its limb (a big-endian 64-bit word) and the byte's index in it; or no position (a zero byte). -/
+inductive StreamCell where
+  | bits (positions : List Nat)
+  | limb (position index : Nat)
+  | zero
+  deriving Inhabited, DecidableEq
+
+/-- The byte of eight bits, low bit first. -/
+def byteOfBits (bit : Nat → Bool) : UInt8 :=
+  UInt8.ofNat ((List.range 8).foldl (fun acc j ↦ acc + if bit j then 2 ^ j else 0) 0)
+
+/-- A stream byte from the witness's words (position `i`'s word `words[i]`, zero past the end). -/
+def StreamCell.byte (words : List K) : StreamCell → UInt8
+  | .bits positions => byteOfBits fun j ↦ words.getD (positions.getD j 0) 0 != 0
+  | .limb position index => ((words.getD position 0).lane >>> (8 * (7 - index)).toUInt64).toUInt8
+  | .zero => 0
+
+/-- **π1's stream as π2's witness holds it**, at the cells of a circuit's plan (`StreamCell`): for the recursion's
+extractor, which reads it from the words extracted under `W`'s commitment. -/
+def pi1StreamOf (cells : List StreamCell) (words : List K) : Bytes := cells.map (·.byte words)
 
 /-- **A proof**: the transcript (π1's claim hashes, then π2's stream), and each own claim's bytes with its opening. -/
 structure Proof where
