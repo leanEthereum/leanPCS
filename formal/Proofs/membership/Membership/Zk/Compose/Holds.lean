@@ -3,6 +3,7 @@ module
 
 public import Membership.Zk.Compose.Real.All
 public import Membership.Zk.Compose.Multi.All
+public import Membership.Zk.Compose.EndClose.All
 
 /-!
 # Membership v5d's zero knowledge: the end
@@ -52,6 +53,18 @@ theorem zeroKnowledgeMulti_of {C Cd Cz : Nat} (hd : DeployedClose) (hend : EndCl
       have := Multi.chainError_nonneg (Q + k * C)
       positivity)
     (Multi.multiTransfer_of hd hCd hz (Multi.abortBound_of_end hend hC hz)) hC harith
+
+/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from what is left of the first step
+(`DeployedClose`) and of the last (`HonestAccepts`), and the evaluated `wiringCheck`. -/
+theorem zeroKnowledge_both_of_open (hd : DeployedClose) (hc : MaskedCost)
+    (hW : Membership.Completeness.wiringCheck = true) (ha : HonestAccepts) :
+    Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
+  zeroKnowledge_both_of hd hc (endClose_of_accepts hW ha)
+
+/-- info: 'Membership.Zk.Compose.zeroKnowledge_both_of_open' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms zeroKnowledge_both_of_open
 
 /-- info: 'Membership.Zk.Compose.zeroKnowledgeMulti_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
