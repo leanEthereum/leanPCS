@@ -3902,7 +3902,8 @@ fn forged_large_pcs_opening_hints_are_rejected() {
     }
 }
 
-/// Prints the cost of one opening of each size in the guest, the claim's bytes and hashes apart.
+/// Prints the cost of one opening of each size in the guest, the claim's bytes and hashes apart (`PCS_MAX`: the sizes up
+/// to it only).
 #[test]
 #[ignore = "a measurement, on the openings cache"]
 fn print_pcs_opening_costs() {
@@ -3918,7 +3919,8 @@ fn print_pcs_opening_costs() {
     let tables = guest_snippet("    g_squares = exponent_tables()\n    return\n", 20);
     let base = execute(&tables, &[], [F192::ZERO, F192::ZERO]).unwrap();
     let opening = pcs_open_guest();
-    for n in lean_pcs_verifier::MIN_VARIABLES..=lean_pcs_verifier::MAX_VARIABLES {
+    let max = std::env::var("PCS_MAX").map_or(lean_pcs_verifier::MAX_VARIABLES, |n| n.parse().unwrap());
+    for n in lean_pcs_verifier::MIN_VARIABLES..=max {
         let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
         let mut hints = Hints::default();
         hints.push("pcs_n", vec![count(n - lean_pcs_verifier::MIN_VARIABLES)]);

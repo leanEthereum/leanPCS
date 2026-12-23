@@ -7,7 +7,9 @@ name = "aggregate"
 version = "0.1.0"
 dependencies = [
  "aggregation",
+ "bench_harness",
  "dispatch",
+ "isa",
  "keccak256",
  "lean_pcs_verifier",
  "libc",
