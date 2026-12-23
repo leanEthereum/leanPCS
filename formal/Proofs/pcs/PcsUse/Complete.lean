@@ -2,6 +2,8 @@ module
 
 public import PcsUse.Multi
 public import LeanVM.Pcs.Complete.Theorem
+public import LeanVM.Pcs.Zk.Alg.Layout
+public import LeanVM.Pcs.Zk.Alg.Count
 
 /-!
 # Honest openings in a protocol's run
@@ -210,6 +212,128 @@ theorem honestOpening_accepted (hv : shape.Valid) {Qpre Qmid Qpost : ℕ}
       (completenessAdversary_callsAtMost shape pre words mid hpre hmid))
 
 end Opening
+
+/-! ## Schwartz–Zippel for the words' extension -/
+
+section SZ
+
+open LeanPcs.ZkAlg LeanVM.Protocol.Whir LeanVM.Protocol.Verifier
+
+/-- The words' extension at a point is that of their table on the cube. -/
+theorem multilinearEval_eq_mleK {n : ℕ} (W : Vector K (2 ^ n)) (p : Fin n → E) :
+    multilinearEval (W.toList.map ofK) (List.ofFn p) =
+      mleK (fun x ↦ W.toList.getD (bitsToNat x) 0) p := by
+  have h := LeanPcs.Zk.multilinearEval_split (r := n) (s := 0) W.toList (by simp) p Fin.elim0
+  rw [List.ofFn_zero, List.append_nil] at h
+  rw [h, Fintype.sum_unique]
+  have hb : ∀ y : Fin 0 → Bool, bitsToNat y = 0 := fun y ↦ by simp [bitsToNat]
+  simp [cubeEq, hb]
+
+/-- **Two different tables have equal extensions at no more than `n |E|^(n-1)` points.** -/
+theorem card_multilinearEval_eq_le {n : ℕ} {W W' : Vector K (2 ^ n)} (hW : W ≠ W') :
+    (Finset.univ.filter fun p : Fin n → E ↦
+        multilinearEval (W.toList.map ofK) (List.ofFn p) =
+          multilinearEval (W'.toList.map ofK) (List.ofFn p)).card * Fintype.card E ≤
+      n * Fintype.card E ^ n := by
+  classical
+  set G : (Fin n → Bool) → E := fun x ↦
+    algebraMap K E (W.toList.getD (bitsToNat x) 0) - algebraMap K E (W'.toList.getD (bitsToNat x) 0)
+  have hG : G ≠ 0 := by
+    intro h0
+    refine hW (Vector.ext fun i hi ↦ ?_)
+    have hx := congrFun h0 ((bitsEquiv n).symm ⟨i, hi⟩)
+    have hbits : bitsToNat ((bitsEquiv n).symm ⟨i, hi⟩) = i := by
+      rw [← bitsEquiv_val, Equiv.apply_symm_apply]
+    simp only [G, hbits, Pi.zero_apply, sub_eq_zero] at hx
+    have hx' := (algebraMap K E).injective hx
+    rwa [List.getD_eq_getElem _ _ (by simpa using hi), List.getD_eq_getElem _ _ (by simpa using hi),
+      Vector.getElem_toList, Vector.getElem_toList] at hx'
+  have hfilter : (Finset.univ.filter fun p : Fin n → E ↦
+      multilinearEval (W.toList.map ofK) (List.ofFn p) =
+        multilinearEval (W'.toList.map ofK) (List.ofFn p)) =
+      Finset.univ.filter fun p ↦ mle G p = 0 := by
+    refine Finset.filter_congr fun p _ ↦ ?_
+    rw [multilinearEval_eq_mleK, multilinearEval_eq_mleK, ← sub_eq_zero]
+    simp only [mleK, mle, G, sub_mul, Finset.sum_sub_distrib]
+  rw [hfilter]
+  exact card_mle_eq_zero G hG
+
+end SZ
+
+/-! ## A uniform point -/
+
+/-- The points of `E^n` are as many as some coin's answers. -/
+theorem card_points_eq (n : ℕ) : Fintype.card (Fin n → E) - 1 + 1 = Fintype.card (Fin n → E) :=
+  Nat.sub_add_cancel Fintype.card_pos
+
+/-- **A uniform point of `E^n`**, from one coin. -/
+noncomputable def uniformPoint (n : ℕ) : Rpm.Coins (Vector E n) :=
+  (fun i ↦ Vector.ofFn ((Fintype.equivFin (Fin n → E)).symm (Fin.cast (card_points_eq n) i))) <$>
+    Rpm.coin (Fintype.card (Fin n → E) - 1)
+
+open Classical in
+/-- **An event of the uniform point** has the share of the points it holds at. -/
+theorem prEvent_uniformPoint_le (n k : ℕ) (P : Vector E n → Prop)
+    (hP : (Finset.univ.filter fun p : Fin n → E ↦ P (Vector.ofFn p)).card * Fintype.card E ≤
+      k * Fintype.card E ^ n) :
+    Pr{let z ← (uniformPoint n).toProbComp}[P z] ≤ (k : ℝ≥0∞) / Fintype.card E := by
+  classical
+  rw [uniformPoint, Rpm.Coins.toProbComp_map, Rpm.toProbComp_coin, prEvent_map,
+    ProbComp.prEvent_uniformFin]
+  set e : Fin (Fintype.card (Fin n → E) - 1 + 1) ≃ (Fin n → E) :=
+    (finCongr (card_points_eq n)).trans (Fintype.equivFin (Fin n → E)).symm
+  have hcard : (Finset.univ.filter fun i : Fin (Fintype.card (Fin n → E) - 1 + 1) ↦
+      P (Vector.ofFn ((Fintype.equivFin (Fin n → E)).symm (Fin.cast (card_points_eq n) i)))).card =
+      (Finset.univ.filter fun p : Fin n → E ↦ P (Vector.ofFn p)).card := by
+    refine Finset.card_bij (fun i _ ↦ e i) (fun i hi ↦ by simpa [e] using hi)
+      (fun i _ j _ h ↦ e.injective h) (fun p hp ↦ ⟨e.symm p, by simpa [e] using hp, by simp⟩)
+  rw [hcard, show ((Fintype.card (Fin n → E) - 1 : ℕ) : ℝ≥0∞) + 1 = Fintype.card (Fin n → E) by
+    exact_mod_cast card_points_eq n, Fintype.card_fun, Fintype.card_fin]
+  have hE : (Fintype.card E : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
+  have hN : ((Fintype.card E ^ n : ℕ) : ℝ≥0∞) ≠ 0 := by exact_mod_cast pow_ne_zero _ Fintype.card_ne_zero
+  rw [ENNReal.div_le_iff hN (ENNReal.natCast_ne_top _)]
+  calc _ = ((Finset.univ.filter fun p : Fin n → E ↦ P (Vector.ofFn p)).card : ℝ≥0∞) *
+          Fintype.card E / Fintype.card E :=
+        (ENNReal.mul_div_cancel_right hE (ENNReal.natCast_ne_top _)).symm
+    _ ≤ (k * (Fintype.card E ^ n : ℕ) : ℝ≥0∞) / Fintype.card E :=
+        ENNReal.div_le_div_right (by exact_mod_cast hP) _
+    _ = _ := by rw [div_eq_mul_inv, div_eq_mul_inv, mul_right_comm]
+
+/-- **Two different tables agree at a uniform point** with probability at most `n / |E|`. -/
+theorem prEvent_uniformPoint_eq_le {n : ℕ} {W W' : Vector K (2 ^ n)} (hW : W ≠ W') :
+    Pr{let z ← (uniformPoint n).toProbComp}[
+        LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) z.toList =
+          LeanVM.Protocol.Verifier.multilinearEval (W'.toList.map ofK) z.toList] ≤
+      (n : ℝ≥0∞) / Fintype.card E :=
+  prEvent_uniformPoint_le n n _ (by convert card_multilinearEval_eq_le hW using 4; rw [Vector.toList_ofFn])
+
+/-- Coins in the model leave the edges, their value of the coins' law. -/
+theorem run_liftCoins {γ : Type} :
+    ∀ (c : Rpm.Coins γ) (E : Edges), (simulateQ Common.lazyRandomPermutationOracles
+      (Rpm.toOracleComp (Rpm.liftCoins c))).run E = (fun z ↦ (z, E)) <$> c.toProbComp
+  | .pure a, E => by
+    have : Rpm.toOracleComp (Rpm.liftCoins (Rpm.Free.pure a : Rpm.Coins γ)) = pure a := rfl
+    rw [this]
+    simp
+  | .query n k, E => by
+    have : Rpm.toOracleComp (Rpm.liftCoins (Rpm.Free.query n k : Rpm.Coins γ)) =
+        liftM (Common.RandomPermutationOracles.query (.inl n)) >>= fun u ↦
+          Rpm.toOracleComp (Rpm.liftCoins (k u)) := rfl
+    rw [this, Rpm.Coins.toProbComp_query]
+    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      id_map, StateT.run_bind, map_bind]
+    simp only [Common.lazyRandomPermutationOracles]
+    simp [run_liftCoins]
+    rfl
+
+/-- **A draw of coins first**: an event that the continuation never has outside `P` of the coins
+has at most `P`'s probability. -/
+theorem Pr_runFrom_liftCoins_bind_le {γ δ : Type} (c : Rpm.Coins γ) (f : γ → Rpm.Comp δ)
+    (E : Edges) (P : γ → Prop) (q : δ → Prop)
+    (h : ∀ z E', ¬ P z → Pr{let y ← runFrom (f z) E'}[q y] = 0) :
+    Pr{let y ← runFrom (Rpm.liftCoins c >>= f) E}[q y] ≤ Pr{let z ← c.toProbComp}[P z] := by
+  rw [runFrom_bind, run_liftCoins, bind_map_left]
+  exact prEvent_bind_le_prEvent_of_support _ _ _ _ fun z _ hz ↦ h z E hz
 
 end PcsUse
 
