@@ -401,7 +401,8 @@ impl WitnessPlan {
                             panic!("a local value is an expression slot's")
                         };
                         assert!(
-                            poly.linear.iter().all(|&(_, k)| k == K(1))
+                            poly.cubic.is_empty()
+                                && poly.linear.iter().all(|&(_, k)| k == K(1))
                                 && poly.quadratic.iter().all(|&(_, _, k)| k == K(1)),
                             "a permutation's formulas have coefficients 1"
                         );
@@ -540,6 +541,7 @@ impl WitnessPlan {
                     panic!("a value is an expression slot's")
                 };
                 let at = |c: u8| cells.iter().position(|&x| x == c).expect("a read") as u8;
+                assert!(poly.cubic.is_empty(), "the witness plan replays formulas of degree 2");
                 kpolys.push(KPoly {
                     reads: cells.len(),
                     linear: poly.linear.iter().map(|&(c, k)| (at(c), k)).collect(),

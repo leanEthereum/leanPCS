@@ -49,6 +49,8 @@ pub type Witness = Vec<K>;
 
 /// A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, and a constant term (`docs/recursion.md`: a
 /// region's constant replaces the setup's `κ` there; D8t's only one is the `one` region's, `keccak::Constants`).
+/// The packed gadget's χ (`circuit::keccak8p`, `notes/x6h-arith.md`) has cubic terms too: the circuit layer takes
+/// them, π2's PIOP not yet (`pi2::adapt` refuses them).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Poly {
     /// `(cell, coefficient)`.
@@ -57,6 +59,8 @@ pub struct Poly {
     pub quadratic: Vec<(u8, u8, K)>,
     /// The constant term.
     pub constant: K,
+    /// `(cell a, cell b, cell c, coefficient)`, `a ≤ b ≤ c`: the packed gadget's alone.
+    pub cubic: Vec<(u8, u8, u8, K)>,
 }
 
 impl Poly {
@@ -78,6 +82,9 @@ impl Poly {
         for &(a, b, k) in &self.quadratic {
             out = out + scaled(k, cells[a as usize] * cells[b as usize]);
         }
+        for &(a, b, c, k) in &self.cubic {
+            out = out + scaled(k, cells[a as usize] * cells[b as usize] * cells[c as usize]);
+        }
         out
     }
 
@@ -87,6 +94,7 @@ impl Poly {
             .iter()
             .map(|&(c, _)| c)
             .chain(self.quadratic.iter().flat_map(|&(a, b, _)| [a, b]))
+            .chain(self.cubic.iter().flat_map(|&(a, b, c, _)| [a, b, c]))
     }
 }
 
@@ -680,11 +688,13 @@ pub fn example() -> (Circuit, Witness, PublicInputs) {
         linear: vec![],
         quadratic: vec![(0, 0, K(1))],
         constant: K(0),
+        cubic: vec![],
     });
     a[1] = Formula::Expr(Poly {
         linear: vec![],
         quadratic: vec![(2, 3, K(1))],
         constant: K(0),
+        cubic: vec![],
     });
     let mut p: Vec<Formula> = (0..16).map(|_| fwd()).collect();
     p[15] = Formula::Port(vec![0, 2, 4]);

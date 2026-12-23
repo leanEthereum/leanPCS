@@ -10,6 +10,7 @@ pub mod compile;
 pub mod keccak;
 pub mod keccak32;
 pub mod keccak8;
+pub mod keccak8p;
 pub mod layout;
 pub mod pack4;
 pub mod plan;

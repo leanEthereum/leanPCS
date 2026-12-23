@@ -49,6 +49,10 @@ pub fn port_formula(limbs: &[u8]) -> Formula {
 }
 
 fn expr(poly: &spec::Poly) -> Formula {
+    assert!(
+        poly.cubic.is_empty(),
+        "π2's PIOP takes formulas of degree 2: the packed gadget's cubic χ needs a third digit of q (notes/x6h-arith.md)"
+    );
     let mut f = Formula::default();
     for &(c, k) in &poly.linear {
         f.lin.terms.push((Coeff::k(k.0), c as u16));

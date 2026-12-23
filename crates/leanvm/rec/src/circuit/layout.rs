@@ -41,6 +41,8 @@ const FREE: u32 = u32::MAX;
 #[derive(Clone, Debug, Default)]
 pub struct PolyBuilder {
     terms: BTreeMap<(u8, u8), u64>,
+    /// Cubic terms (the packed gadget's χ, `circuit::keccak8p`), coefficients in `K`.
+    cubic: BTreeMap<(u8, u8, u8), u64>,
 }
 
 /// The marker of a linear term in [`PolyBuilder`]'s keys.
@@ -73,10 +75,23 @@ impl PolyBuilder {
         self
     }
 
+    /// `k · cell_a · cell_b · cell_c` (equal terms cancel).
+    pub fn cubic(mut self, a: usize, b: usize, c: usize, k: u64) -> Self {
+        let mut cells = [a as u8, b as u8, c as u8];
+        cells.sort_unstable();
+        let e = self.cubic.entry((cells[0], cells[1], cells[2])).or_insert(0);
+        *e ^= k;
+        self
+    }
+
     /// Adds `other`'s terms (equal terms cancel).
     pub fn add(&mut self, other: &PolyBuilder) {
         for (&key, &v) in &other.terms {
             let e = self.terms.entry(key).or_insert(0);
+            *e ^= v;
+        }
+        for (&key, &v) in &other.cubic {
+            let e = self.cubic.entry(key).or_insert(0);
             *e ^= v;
         }
     }
@@ -91,6 +106,11 @@ impl PolyBuilder {
                 p.linear.push((a, K(k)));
             } else {
                 p.quadratic.push((a, b, K(k)));
+            }
+        }
+        for ((a, b, c), k) in self.cubic {
+            if k != 0 {
+                p.cubic.push((a, b, c, K(k)));
             }
         }
         p
@@ -684,8 +704,8 @@ impl Builder {
                 match f {
                     Formula::Forward => {}
                     Formula::Expr(p) => {
-                        stats.formula_terms += p.linear.len() + p.quadratic.len();
-                        stats.formula_products += p.quadratic.len();
+                        stats.formula_terms += p.linear.len() + p.quadratic.len() + p.cubic.len();
+                        stats.formula_products += p.quadratic.len() + 2 * p.cubic.len();
                     }
                     Formula::Port(l) => stats.formula_terms += l.len(),
                 }
