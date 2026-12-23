@@ -2,35 +2,37 @@
 
 Time to make what a benchmark needs on chain, on the phone: **its proof plus the aggregation of its leanPCS openings
 into one leanVM proof** (leanVM `lean-pcs-zk-for-free` at `6a633f64`, vendored in `crates/upstream`; `mobile/aggregate`,
-one node). AWS Device Farm, 2026-12-23, commit `0a4af615`; every proof byte-identical to x86's, every opening accepted
-and every statement equal to leanVM's. Medians of 2 rounds (the 4 GB phones: one), the best build (SHA3 where the
+one node). AWS Device Farm, 2026-12-23, commit `0a4af615` (2.b: `eb96ae4d`); every proof byte-identical to x86's, every
+opening accepted and every statement equal to leanVM's. Medians of 2 rounds (the 4 GB phones: one), the best build (SHA3 where the
 phone has it), 8 threads (the iPhone: 6).
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas |
 |---|---|---|---|
 | **Membership** | a value is a leaf of a Keccak-256 Merkle tree of depth 32, without revealing which | 386 B | 29,704 |
 | **leanVM 2.a** | 8 leanXMSS signatures verified by leanVM (recursion), gas-optimized | 570 B | 41,480 |
-| **leanVM 2.b** | the same, prover-optimized | 1,146 B | 78,344 |
+| **leanVM 2.b** | the same, prover-optimized | 906 B | 62,984 |
 
 What the transaction carries is the proof frame: the claim, the 40-byte statement and the PIOP's transcript. The
-openings are not sent: the leanVM proof that aggregates them (314–326 KB) goes to the block.
+openings are not sent: the leanVM proof that aggregates them (314–332 KB) goes to the block.
 
 | Phone | Released | RAM | Membership | leanVM 2.a | leanVM 2.b |
 |---|---|---|---|---|---|
-| Galaxy S25 | 2025 | 12 GB | 5.6 s | 6.3 s | **4.6 s** |
-| Galaxy A56 | 2025 | 8 GB | 17.0 s | 21.2 s | **13.9 s** |
-| Galaxy S21 | 2021 | 8 GB | 17.5 s | 20.7 s | **14.2 s** |
-| iPhone 13 | 2021 | 4 GB | 14.5 s | 28.1 s | **14.4 s** |
-| Pixel 3a | 2019 | 4 GB | 55.4 s | 89.6 s | **48.6 s** |
-| Galaxy A15 5G | 2023 | 4 GB | 59.3 s | 76.7 s | **48.2 s** |
-| Galaxy A14 5G | 2023 | 4 GB | 56.8 s | 89.5 s | **46.3 s** |
+| Galaxy S25 | 2025 | 12 GB | 5.6 s | 6.3 s | **4.8 s** |
+| Galaxy A56 | 2025 | 8 GB | 17.0 s | 21.2 s | **14.6 s** |
+| Galaxy S21 | 2021 | 8 GB | 17.5 s | 20.7 s | **14.4 s** |
+| iPhone 13 | 2021 | 4 GB | 14.5 s | 28.1 s | **16.3 s** |
+| Pixel 3a | 2019 | 4 GB | 55.4 s | 89.6 s | **54.2 s** |
+| Galaxy A15 5G | 2023 | 4 GB | 59.3 s | 76.7 s | **46.7 s** |
+| Galaxy A14 5G | 2023 | 4 GB | 56.8 s | 89.5 s | — |
 
-The aggregation runs in leanVM's default mode on the phones of 8 GB or more (peak 2.2 GB for membership's 3 openings,
-4.1 GB for 6): S25 1.0 / 2.1 s, A56 3.1 / 5.5 s, S21 3.6 / 6.0 s. On the 4 GB phones it runs in this repository's
-low-memory mode (`--low-memory`, `crates/upstream/README.md`; the same proof, peak 0.85 / 1.5 GB): iPhone 13 3.6 / 7.6–8.0
-s, the Androids 8–11 / 17–24 s. The provers peak at 2.5 GB (membership; the iPhone 1.91 GiB), 3.4 GB for 2.a (2.0–2.4
-GB on 4 GB phones, its buffers in files) and 1.8–2.0 GB for 2.b. A 4 GB phone runs one step at a time. The iPhone 13's
-figures are from the same code's runs of 2026-12-23 (`mobile/ios`).
+The aggregation (membership / 2.a / 2.b: 3 / 6 / 7 openings) runs in leanVM's default mode on the phones of 8 GB or
+more (peak 2.2 / 4.1 / 4.4 GB): S25 1.0 / 2.1 / 2.2 s, A56 3.1 / 5.5 / 5.9 s, S21 3.6 / 6.0 / 6.4 s. On the 4 GB phones it
+runs in this repository's low-memory mode (`--low-memory`, `crates/upstream/README.md`; the same proof, peak 0.85 / 1.5
+/ 1.6 GB): iPhone 13 3.6 / 7.6–8.0 / 9.7 s, the Androids 8–11 / 17–24 / 18–25 s. The provers peak at 2.5 GB
+(membership; the iPhone 1.91 GiB), 3.4 GB for 2.a (2.0–2.4 GB on 4 GB phones, its buffers in files) and 1.7–1.8 GB for
+2.b (the iPhone 1.47 GiB). A 4 GB phone runs one step at a time. The iPhone 13's
+figures are from the same code's runs of 2026-12-23 (`mobile/ios`). The Galaxy A14 5G was not free on Device Farm for
+2.b's run at `eb96ae4d` (an hour waiting); with the fold values it took 46.3 s.
 
 ## Reproduce
 
