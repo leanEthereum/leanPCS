@@ -17,9 +17,10 @@ compares with the circuit's hashes.
   accepted while π1's extractor finds no valid execution does so with probability at most π2's bound (`pi2Bound`,
   148 bits as `Q/ε`), plus the probabilities that three adversaries built from it explicitly (with π2's extractor)
   break π1-rec4 with Keccak-f[1600] as its Fiat–Shamir, hit the merge hazard (π1's recorded graph and its verifier
-  differ) or find two claim lists of one `pcs_statement`; π2's extractor is leanPCS's on `W`, decoded, so nothing in
-  them is chosen by the proof. Keccak-f[1600] is a fixed function: those three terms are
-  the Fiat–Shamir heuristic and Keccak-256's collision resistance for these adversaries, not bounds in the model.
+  differ) or find an `h40` collision (two inputs of the frame's statement or of a claim's hash); π2's extractor is
+  leanPCS's on `W`, read at the cells of π2's circuit, so nothing in them is chosen by the proof. Keccak-f[1600] is a
+  fixed function: those three terms are the Fiat–Shamir heuristic and Keccak-256's collision resistance for these
+  adversaries, not bounds in the model.
 * **Completeness** (`Completeness`): the honest frame (π1's prover, then π2's) is accepted, but with probability at
   most `completenessBound` and that of π1's honest run at Keccak-f[1600] failing on its own.
 -/
@@ -236,38 +237,53 @@ def HitsHazard (deployment : Spec.Recursion.Deployment) (outcome : Pi1Outcome) :
   ∃ setup, outcome.setup = some setup ∧
     mergeHazard deployment setup.pi1 outcome.attempt.publicInput outcome.attempt.stream = true
 
-/-- **The collision adversary**: the adversary, its calls recorded; then the frame's six (or seven) claims, and the
-list whose statement π2's contract returns with π1's hashed claims replaced by those π1's verifier returns, with
-Keccak-f[1600], on π2's extractor's stream: those, then the claims π2's verifier in the model encodes on the frame
-(`reduceOf`, the frame's declared claims past π1's three if it rejects). -/
+/-- **An `h40` collision** at Keccak-f[1600]: a tag and two different inputs of one `h40` (each `h40` is two
+Keccak-256 calls, `Spec.Frame.k320`). -/
+def H40Collision (c : Bytes × Bytes × Bytes) : Prop :=
+  c.2.1 ≠ c.2.2 ∧ Spec.Frame.h40 c.1 c.2.1 = Spec.Frame.h40 c.1 c.2.2
+
+/-- **The `h40` inputs a frame's statement compares** (`statementOf` against the block's `pcs_statement`): the
+statement's, of the declared claims' hashes and of those π2's contract hashes (the stream's π1 claim hashes, then its
+own claims'); then each declared claim against the claim π2's contract hashes at its place: π1's hashed claims against
+`pi1Claims`, then π2's own claims. -/
+def h40Inputs (inst : Spec.Pi2.Instance) (reduced : Spec.Pi2.Reduced) (declared pi1Claims : List Bytes) :
+    List (Bytes × Bytes × Bytes) :=
+  let h := reduced.hashes.length
+  (Spec.Frame.statementTag, (declared.map Spec.Frame.claimHash).flatten,
+      (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash).flatten) ::
+    ((declared.take h).zip (pi1Claims.take h) ++ (declared.drop h).zip (inst.claims reduced)).map
+      fun (x, y) ↦ (Spec.Frame.claimTag, x, y)
+
+/-- **The collision adversary**: the adversary, its calls recorded; then π2's verifier in the model on the frame
+(`reduceOf`), and the `h40` inputs the frame's statement compares (`h40Inputs`), π1's hashed claims those π1's
+verifier returns, with Keccak-f[1600], on π2's extractor's stream; none if π2's verifier rejects. -/
 def collisionAdversary (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
     (deployment : Spec.Recursion.Deployment) (adversary : Adversary) (setup : Setup) :
-    Rpm.Comp (List Bytes × List Bytes) := do
+    Rpm.Comp (List (Bytes × Bytes × Bytes)) := do
   let (attempt, log) ← Frame.recorded (adversary setup)
-  let publicInput := publicInputOf attempt.data
   let stream := pi2Extractor cells pcsExtractor deployment setup attempt (setup.log ++ log)
-  let declared := attempt.openings.map Prod.fst
   let pi1Claims := (Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape setup.pi1 programIv
-    publicInput stream)).getD []
-  let reduced ← match Spec.Frame.piopInput attempt.data with
-    | some input => reduceOf deployment setup input
-    | none => pure none
-  return (declared, match reduced with
-    | some reduced => pi1Claims.take reduced.hashes.length ++ (instanceAt deployment setup).claims reduced
-    | none => pi1Claims ++ declared.drop 3)
+    (publicInputOf attempt.data) stream)).getD []
+  match Spec.Frame.piopInput attempt.data with
+  | none => pure []
+  | some input =>
+    return match ← reduceOf deployment setup input with
+      | some reduced =>
+        h40Inputs (instanceAt deployment setup) reduced (attempt.openings.map Prod.fst) pi1Claims
+      | none => []
 
 /-- **The collision experiment**: the setups, then the collision adversary given them. -/
 def collisionExperiment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
-    (adversary : Setup → Rpm.Comp (List Bytes × List Bytes)) : Rpm.Comp (Option (List Bytes × List Bytes)) := do
+    (adversary : Setup → Rpm.Comp (List (Bytes × Bytes × Bytes))) : Rpm.Comp (List (Bytes × Bytes × Bytes)) := do
   match ← setup deployment program with
-  | none => return none
-  | some setup => some <$> adversary setup
+  | none => return []
+  | some setup => adversary setup
 
 /-- **Knowledge soundness of the recursion as an explicit reduction**, of a fold, for π1's extractor and leanPCS's,
 π2's witness read at the cells `cells`: at each deployment and every program, an adversary of at most `Q` calls of
 `π`, `π⁻¹`, whatever the setups, breaks knowledge soundness (with π1's extractor) with probability at most
 `pi2Bound fold Q`, plus the probabilities that `pi1Adversary` breaks π1-rec4 with Keccak-f[1600] as its Fiat–Shamir,
-that it hits the merge hazard, and that `collisionAdversary` outputs two claim lists of one `pcs_statement`. Both are
+that it hits the merge hazard, and that `collisionAdversary` outputs an `h40` collision. Both are
 built from the adversary and π2's extractor (`pi2Extractor`, leanPCS's extractor on `W`, read at `cells`); the first
 makes the adversary's calls only, the second those and π2's verifier's. -/
 def KnowledgeSoundnessReduction (fold : Spec.Pi2.Fold) (pi1Extractor : Pi1.Extractor)
@@ -283,7 +299,7 @@ def KnowledgeSoundnessReduction (fold : Spec.Pi2.Fold) (pi1Extractor : Pi1.Extra
           (HitsHazard deployment) +
         Rpm.Pr (Rpm.run (collisionExperiment deployment program
             (collisionAdversary cells pcsExtractor deployment adversary)))
-          (fun outcome ↦ ∃ pair, outcome = some pair ∧ Frame.StatementCollision pair.1 pair.2)
+          (fun outcome ↦ ∃ c ∈ outcome, H40Collision c)
 
 /-! ## Completeness -/
 
