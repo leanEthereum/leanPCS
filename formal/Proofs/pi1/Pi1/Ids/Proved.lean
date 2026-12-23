@@ -15,7 +15,7 @@ public import Pi1.Ids.Final
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Pi1.Sound.Code
+open LeanVM.Parameters UniSound Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
 /-- A fold whose steps keep their accumulator's first component keeps it. -/
 theorem mem_foldl_fst {α β γ : Type} (l : List α) (f : Array β × γ → α → Array β × γ)
@@ -100,6 +100,61 @@ theorem layoutVars (S : Shape) (c : Commitment) : (layoutOf S c).vars ≤ batchV
   | some x =>
     simp only [Option.map_some, Option.getD_some]
     exact (key L 0).2 x (List.mem_of_find?_eq_some h)
+
+/-! ## Flock's result has its shape -/
+
+theorem length_decodeSC : ∀ (c : E) (es : List (Option E)) (d : Done),
+    (FlockSound.Uni.decodeSC c es d).1.length = min es.length d.length
+  | _, [], _ => by simp [FlockSound.Uni.decodeSC]
+  | c, e :: es, r :: d => by
+    simp only [FlockSound.Uni.decodeSC, List.length_cons, length_decodeSC _ es d]
+    omega
+  | _, _ :: _, [] => by simp [FlockSound.Uni.decodeSC]
+
+/-- **`FlockGood`**: Flock's point on a transcript of its `29 + κ` rounds has `11 + κ` coordinates. -/
+theorem flockGood_of_length (κ : ℕ) (fd : Done) (h : fd.length = 29 + κ) : FlockGood κ fd := by
+  unfold FlockGood UniKeccakSound.KF.kOutT UniKeccakSound.KF.kOutOf
+  simp only [List.length_append, List.length_reverse, length_decodeSC, List.length_drop, List.length_map,
+    List.length_take, List.length_replicate, UniKeccakSound.KF.sampRec3, FlockSound.Uni.length_squares,
+    FlockSound.Uni.length_fixedChallenges, h]
+  show _ = 11 + κ
+  omega
+
+/-- **`FlockGood` on a completed run.** -/
+theorem flockGood_fdD {n0 nV np : ℕ} (D : Dep) (done : Done) (hd : DoneFits (rec4Rounds n0 D.κ nV np) done) :
+    FlockGood D.κ (fdD D.κ done) := by
+  refine flockGood_of_length D.κ _ ?_
+  rw [FlockSound.Uni.doneFits_length (doneFits_fdD done hd), length_kProg3_rounds]
+
+/-! ## The claims -/
+
+/-- **`HoldsW` is leanPCS's `Holds`** on the claim at the point. -/
+theorem holdsW_iff (w : Pi1.Sound.Chain.Words) (pt : List E) (v : E) :
+    HoldsW w pt v ↔ ∃ h : pt.length = w.1, (⟨⟨pt.toArray, by simp [h]⟩, v⟩ : LeanPcs.PcsClaim w.1).Holds w.2 := by
+  constructor
+  · rintro ⟨h, he⟩
+    exact ⟨h.symm, by simpa [LeanPcs.PcsClaim.Holds] using he⟩
+  · rintro ⟨h, he⟩
+    exact ⟨h.symm, by simpa [LeanPcs.PcsClaim.Holds] using he⟩
+
+theorem wordsFor_setup (D : Dep) (w1 w2 : Pi1.Sound.Chain.Words) :
+    wordsFor D w1 w2 .setup = ⟨_, setupWords D.program D.shape⟩ := rfl
+
+theorem wordsFor_c1 (D : Dep) (w1 w2 : Pi1.Sound.Chain.Words) : wordsFor D w1 w2 .c1 = w1 := rfl
+
+theorem wordsFor_c2 (D : Dep) (w1 w2 : Pi1.Sound.Chain.Words) : wordsFor D w1 w2 .c2 = w2 := rfl
+
+/-! ## Round `0`'s relation -/
+
+/-- **Round `0`'s relation from a relation on words** (`RelK`, at the row counts as integers): every words whose
+stack is the candidate satisfy it. -/
+def relOfWords (RelK : Spec.Bytes → List ℕ → Pi1.Sound.Chain.Words → Prop) (s : St4) (c : Stk) : Prop :=
+  ∀ w, stk w = c → RelK s.1 (s.2.map fun x ↦ x.c0.lane.toNat) w
+
+theorem not_relOfWords {RelK : Spec.Bytes → List ℕ → Pi1.Sound.Chain.Words → Prop} (pi : Spec.Bytes)
+    (vals : List E) (w : Pi1.Sound.Chain.Words)
+    (h : ¬ RelK pi ((vals.take 6).map fun x ↦ x.c0.lane.toNat) w) : ¬ relOfWords RelK (pi, vals.take 6) (stk w) :=
+  fun hr ↦ h (hr w rfl)
 
 end Pi1.Ids
 
