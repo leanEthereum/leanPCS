@@ -73,6 +73,19 @@ def pi2_sumcheck_rounds(log_n, row, table):
     return lw, lq, rounds
 
 
+def pi2_packed_rounds(log_n, row, table):
+    """D8t's rows with two permutations a cell and a cubic chi (notes/x6h-arith.md, an exploration): Q holds H, A, C, B
+    with I = D H + x Z A + Z^2 D C + x Z^3 B + x R, R = c(α) (Z / x) D + w (α + σ) + (P_v + κ)(α + x): x R is below
+    4N - 1 (a cubic push under its indicator), x Z^3 B at most 4N."""
+    n = 1 << log_n
+    lw, lq = table[stack(n)], table[stack(16 * n)]
+    return lw, lq, [
+        ("copy argument (α, γ): N + J poles, D's zeros, the fingerprints", 2 * n + 2 * PORTS + 1, lw),
+        ("t: the copy identity as the claim on Q reads it (I, degree ≤ 4N)", 4 * n, lw * lq),
+        (f"ρ: W's fold (degree {row - 1})", row - 1, lw * lq),
+    ]
+
+
 def bound(rs):
     """The weakest round after its lists, and its bits at Q = 2^64 with the openings charged once."""
     worst = max(err(num, LOGQ) * union for _, num, union in rs)
@@ -96,6 +109,7 @@ def main():
         for label, (log_n, row), rounds in (
             ("2.a, D8t's rows of 8", D8T, pi2_rounds),
             ("2.b, S32's rows of 32 with the sumcheck fold", S32, pi2_sumcheck_rounds),
+            ("an exploration, D8t's rows on two permutations a cell (cubic χ)", (23, 8), pi2_packed_rounds),
         ):
             lw, lq, rs = rounds(log_n, row, table)
             worst, pi2_bits = bound(rs)

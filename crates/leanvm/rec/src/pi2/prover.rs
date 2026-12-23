@@ -766,8 +766,9 @@ fn quotient_on_extension(
     in_file: bool,
 ) {
     let (m, r, n) = (circuit.log_n, circuit.log_row, circuit.n());
-    // With cubic formulas `q` is below `3N`: its values on `β_{m+2} + V_{m+2}`, four cosets of `V_m`.
-    let cosets = if spec.cubic { 4 } else { 2 };
+    // With cubic formulas `q` is below `3N`: its values on three cosets of `V_m` in `β_{m+2} + V_{m+2}` (the indices
+    // from `4N`), then its digits in radix `Z` from the three cosets' own coefficients (below).
+    let (cosets, base) = if spec.cubic { (3, 4) } else { (2, 2) };
     let big = cosets * n;
     let offset = if spec.cubic { beta()[m + 2] } else { extension_offset(m) };
     let profile = std::env::var_os("PI2_PROFILE").is_some();
@@ -944,7 +945,7 @@ fn quotient_on_extension(
     for sub in 0..cosets * parts {
         let coset = sub / parts;
         let clock = Instant::now();
-        let first = ((cosets * parts) + sub) << (m - lp);
+        let first = ((base * parts) + sub) << (m - lp);
         debug_assert_eq!(point(first), offset + point(sub * per));
         if sub == 0 || parts > 1 {
             // The last sub-coset's buffers freed first.
@@ -1092,6 +1093,40 @@ fn quotient_on_extension(
         eprintln!("    q: {numerator:7.3} s  the numerators over Z_V");
     }
     lap(""); // the clock, from here
+    if spec.cubic {
+        // On coset `j` (`Z = z_j`) `q` is `r_0 + z_j r_1 + z_j² r_2`, below `N`: the cosets' coefficients (nine transforms
+        // of `N`), then the digits by Lagrange in `Z`: `r_2 = Σ_j c_j / d_j`, `r_1 = Σ_j c_j (z_a + z_b) / d_j`, `r_0 = Σ_j
+        // c_j z_a z_b / d_j`, `d_j = (z_j + z_a)(z_j + z_b)`.
+        let offsets: Vec<F64> = (0..9).map(|k| offset + point((k % 3) * n)).collect();
+        {
+            let mut cols: Vec<&mut [F64]> = Vec::with_capacity(9);
+            for l in [&mut *l0, &mut *l1, &mut *l2] {
+                let (a, rest) = l.split_at_mut(n);
+                let (b, c) = rest.split_at_mut(n);
+                cols.extend([a, b, c]);
+            }
+            ntt::coefficients_cols_each(&mut cols, &offsets);
+        }
+        let lagrange: [[F64; 3]; 3] = std::array::from_fn(|j| {
+            let (a, b) = (zv[(j + 1) % 3], zv[(j + 2) % 3]);
+            let d = ((zv[j] + a) * (zv[j] + b)).inv();
+            [a * b * d, (a + b) * d, d]
+        });
+        let run = n.min(1 << 12);
+        for l in [l0, l1, l2] {
+            let (a, rest) = l.split_at_mut(n);
+            let (b, c) = rest.split_at_mut(n);
+            chunks_mut3(a, b, c, run, |_, a, b, c| {
+                for j in 0..a.len() {
+                    let v = [a[j], b[j], c[j]];
+                    let digit = |i: usize| lagrange[0][i] * v[0] + lagrange[1][i] * v[1] + lagrange[2][i] * v[2];
+                    (a[j], b[j], c[j]) = (digit(0), digit(1), digit(2));
+                }
+            });
+        }
+        lap("q's digits (three cosets)");
+        return;
+    }
     // The three columns' transforms in the same dispatches; in a file, one at a time through the heap.
     if in_file {
         coefficients_through_heap([l0, l1, l2], offset);
@@ -1126,22 +1161,10 @@ fn batch_inverse<T: Copy + std::ops::Mul<Output = T>>(d: &[T], one: T, inv: impl
 /// D(v)`, `S_e = Σ_{v ≠ 0} 1 / (v D(v))`, and `N'(0) = r_1(0) + D'(0) C(0) + D(0) C'(0) = 0` gives
 /// `c (D'(0) / D(0) + D(0) S_e + κ) = r_1(0) + D(0) S_g`, `D'(0) = α + σ(0) + α σ'(0)`.
 ///
-/// `check`: `q` is asserted below `3N` (a witness's is); else its fourth digit is dropped (the tests' dishonest
-/// witnesses: the claim on `Q` is then false).
+/// `check`: the witness is one (the tests' dishonest witnesses leave a `q` that is no polynomial below `3N`, and a
+/// false claim on `Q`).
 fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3], check: bool) {
     let (m, n) = (circuit.log_n, circuit.n());
-    if check {
-        let run = n.min(1 << 12);
-        for l in [&*l0, &*l1, &*l2] {
-            let clean = parallel::map_reduce(
-                n / run,
-                || true,
-                |chunk| l[3 * n + chunk * run..3 * n + (chunk + 1) * run].iter().all(|&x| x == F64::ZERO),
-                |a, b| a && b,
-            );
-            assert!(clean, "q is below 3N: the cubic identity holds on V");
-        }
-    }
     if check && std::env::var_os("PI2_SLOTS_CHECK").is_some() {
         let mut copy = [l0.to_vec(), l1.to_vec(), l2.to_vec()];
         let [a, b, c] = &mut copy;
@@ -1169,15 +1192,6 @@ fn cubic_slots_fast(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]:
     let run = n.min(1 << 12);
     let e3 = |c: &[Vec<F64>], i: usize| F192::new(c[0][i].0, c[1][i].0, c[2][i].0);
     let zeros3 = || -> Vec<Vec<F64>> { (0..3).map(|_| ntt::zeros(n)).collect() };
-    // r_1 = d_1 + d_2, in d_1's place.
-    for l in [&mut *l0, &mut *l1, &mut *l2] {
-        let (low, high) = l.split_at_mut(2 * n);
-        parallel::chunks_mut(&mut low[n..], run, |chunk, out| {
-            for (i, o) in out.iter_mut().enumerate() {
-                *o += high[chunk * run + i];
-            }
-        });
-    }
     let sv: &[F64] = &setup.sigma_on_v;
     assert_eq!(sv.len(), n, "σ on V");
     let d_at = |x: F64, sigma: F64| (alpha + F192::from(x)) * (alpha + F192::from(sigma));
@@ -1330,8 +1344,8 @@ fn cubic_slots_fast(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]:
 
 /// With cubic formulas (`Circuit::cubic`, `notes/x6h-arith.md`): `q`, of degree below `3N`, as `Q`'s three slots.
 ///
-/// `l` holds `q`'s novel coefficients, limb by limb (`4N` each, the last `N` zero): `q = d_0 + Z d_1 + (Z² + Z) d_2 =
-/// r_0 + Z r_1 + Z² r_2` (`Z = W_m`, `r_1 = d_1 + d_2`, `r_2 = d_2`). The slots' weights at `t` are a product
+/// `l` holds `q`'s digits in radix `Z = W_m`, limb by limb (`3N` each): `q = r_0 + Z r_1 + Z² r_2`
+/// (`quotient_on_extension`). The slots' weights at `t` are a product
 /// (`verifier::quotient_claim`): `H`, `A`, `C`, `B` with `D H + x Z A + Z² D C + x Z³ B = x R`, so
 ///
 /// `q = A + Z² B + (Z D / x) C`, each below `N`.
@@ -1354,16 +1368,6 @@ fn cubic_slots_reference(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1,
     let run = n.min(1 << 12);
     let e3 = |c: &[Vec<F64>], i: usize| F192::new(c[0][i].0, c[1][i].0, c[2][i].0);
     let zeros3 = || -> Vec<Vec<F64>> { (0..3).map(|_| ntt::zeros(n)).collect() };
-    // r_1 = d_1 + d_2, in d_1's place.
-    for l in [&mut *l0, &mut *l1, &mut *l2] {
-        let (low, high) = l.split_at_mut(2 * n);
-        parallel::chunks_mut(&mut low[n..], run, |chunk, out| {
-            for (i, o) in out.iter_mut().enumerate() {
-                *o += high[chunk * run + i];
-            }
-        });
-    }
-    lap("digits checked, r_1");
     let sv: &[F64] = &setup.sigma_on_v;
     assert_eq!(sv.len(), n, "σ on V");
     let d_at = |x: F64, sigma: F64| (alpha + F192::from(x)) * (alpha + F192::from(sigma));
@@ -1972,19 +1976,19 @@ fn prove_inner(
         let mut cubic_b: Vec<F64> = Vec::new();
         if spec.cubic {
             assert!(files.is_none(), "cubic formulas: no file mode");
-            let mut q_heap = ntt::zeros(12 * n);
+            let mut q_heap = ntt::zeros(9 * n);
             {
-                let (a, rest) = q_heap.split_at_mut(4 * n);
-                let (b, c) = rest.split_at_mut(4 * n);
+                let (a, rest) = q_heap.split_at_mut(3 * n);
+                let (b, c) = rest.split_at_mut(3 * n);
                 let (hd, ab) = ([&*h0, &*h1, &*h2], [alpha, gamma]);
                 quotient_on_extension(circuit, spec, setup, &w_novel, hd, ab, [&mut *a, &mut *b, &mut *c], false);
-                lap("q on the extension coset (four cosets), its coefficients", &mut timings);
+                lap("q on three cosets, its digits", &mut timings);
                 cubic_slots(circuit, setup, alpha, [a, b, c], check);
             }
             cubic_b = ntt::zeros(3 * n);
             for (k, q) in [&mut *q0, &mut *q1, &mut *q2].into_iter().enumerate() {
-                copy_into(q, &q_heap[4 * n * k..4 * n * k + 2 * n]);
-                copy_into(&mut cubic_b[k * n..(k + 1) * n], &q_heap[4 * n * k + 2 * n..4 * n * k + 3 * n]);
+                copy_into(q, &q_heap[3 * n * k..3 * n * k + 2 * n]);
+                copy_into(&mut cubic_b[k * n..(k + 1) * n], &q_heap[3 * n * k + 2 * n..3 * n * k + 3 * n]);
             }
             lap("q's slots A, C, B (cubic)", &mut timings);
         } else if files.is_some() && Q_ON_HEAP {
