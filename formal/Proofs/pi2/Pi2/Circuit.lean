@@ -5,6 +5,8 @@ public import Pi2.Circuit.Poly
 public import Pi2.Circuit.Rounds
 public import Pi2.Circuit.D8t
 public import Pi2.Circuit.S32
+public import Pi2.Circuit.Sem
+public import Pi2.Circuit.Flow
 
 /-!
 # π2's circuit (WP-π2b)
