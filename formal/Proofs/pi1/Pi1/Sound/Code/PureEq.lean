@@ -227,6 +227,89 @@ theorem limbBasis_eq : (limbBasis : ChannelM m (List E)) = pure limbBasisE := by
   simp [limbBasis, limbBasisE]
 
 
+theorem weightPart_eq (layout : StackLayout) (basis : List E) (parts : List (Column × Nat × E)) (cache : EqCache E)
+    (column : Column) :
+    (weightPart layout basis parts cache column : ChannelM m _) = pure (weightPartE layout basis parts cache column) := by
+  unfold weightPart weightPartE
+  rcases hf : parts.find? (·.1 == column) with _ | ⟨c, vars, sum⟩
+  swap
+  · simp only [hf]
+  · simp only [hf, zero_eq, pure_bind]
+    rw [foldlM_congr_pure _ (fun (acc : E × EqCache E) (l : Nat × Nat × Nat) ↦
+        ((acc.1 + if l.1 = 0 then (selectorE acc.2 ((layout.limbs column).head?.map (·.2.1) |>.getD 0) l.2.2 64).1
+          else basis[l.1]! * (selectorE acc.2 ((layout.limbs column).head?.map (·.2.1) |>.getD 0) l.2.2 64).1),
+          (selectorE acc.2 ((layout.limbs column).head?.map (·.2.1) |>.getD 0) l.2.2 64).2)) fun acc l ↦ ?_]
+    · simp only [pure_bind]
+    · obtain ⟨sum, c⟩ := acc
+      obtain ⟨limb, v, offset⟩ := l
+      simp only [selector_eq, pure_bind]
+      split_ifs <;> simp
+theorem targetPairs_eq (j : Nat) (f t : E) : ∀ nodes : List E,
+    (Tower.targetLevel.pairs (M := ChannelM m) j f t nodes) = pure (targetPairsE t f j nodes)
+  | a :: b :: rest => by
+    unfold Tower.targetLevel.pairs targetPairsE
+    simp only [add_eq, mul_eq, squareN_eq, pure_bind, targetPairs_eq j f t rest]
+  | [] => by unfold Tower.targetLevel.pairs targetPairsE; rfl
+  | [_] => by unfold Tower.targetLevel.pairs targetPairsE; rfl
+
+theorem targetLevel_eq (nodes : List E) (j : Nat) (f : E) :
+    (Tower.targetLevel nodes j f : ChannelM m (List E)) = pure (targetLevelE nodes j f) := by
+  unfold Tower.targetLevel targetLevelE
+  simp only [const_eq, pure_bind, targetPairs_eq]
+
+theorem target_eq (slices map : List E) : (Tower.target slices map : ChannelM m E) = pure (targetE slices map) := by
+  unfold Tower.target targetE
+  simp only []
+  rw [arrayFoldlM_congr_pure _ (fun (vars : Array E) (ab : Nat × Nat) ↦ vars.push (vars[ab.1]! + vars[ab.2]!))
+    (fun _ _ ↦ by simp), pure_bind]
+  generalize Array.foldl _ slices.toArray Tower.xorNetwork.1 = vars
+  rw [mapM_congr_pure _ (fun sum ↦ sum.foldl (fun (acc : E) v ↦ acc + vars[v]!) 0) (fun sum ↦ by
+    simp only [zero_eq, pure_bind]
+    exact foldlM_congr_pure _ _ (fun _ _ ↦ by simp) _ _), pure_bind]
+  rw [foldlM_congr_pure _ (fun (nodes : List E) (fj : E × Nat) ↦ targetLevelE nodes fj.2 fj.1)
+    (fun _ fj ↦ by obtain ⟨f, j⟩ := fj; exact targetLevel_eq _ _ _), pure_bind]
+  generalize List.foldl _ _ _ = nodes
+  cases nodes <;> rfl
+
+
+theorem weightAt_eq (claim : Combined E) (layout : StackLayout) (r : List E) (baseId : Nat) (ringMap : List E) :
+    (weightAt claim layout r baseId ringMap : ChannelM m E) = pure (weightAtE claim layout r baseId ringMap) := by
+  unfold weightAt weightAtE
+  simp only [cacheNew_eq, limbBasis_eq, pure_bind]
+  rw [foldlM_congr_pure _ (weightTermStepE claim layout r ((layout.limbs .qflock).head?.map (·.2.1) |>.getD 0))
+    (fun acc t ↦ ?_)]
+  · simp only [pure_bind, zero_eq]
+    generalize List.foldl (weightTermStepE claim layout r _) _ claim.terms = acc
+    obtain ⟨rows, slots, slotBitsOf, parts, cache⟩ := acc
+    rw [arrayFoldlM_congr_pure _ (weightRowStepE claim baseId ringMap) (fun acc x ↦ ?_)]
+    · simp only [pure_bind]
+      generalize Array.foldl (weightRowStepE claim baseId ringMap) _ rows = rd
+      obtain ⟨total, cache'⟩ := rd
+      rw [arrayFoldlM_congr_pure _ (weightSlotStepE claim layout baseId slotBitsOf) (fun acc x ↦ ?_)]
+      · simp only [pure_bind]
+      · obtain ⟨total, parts, cache⟩ := acc
+        obtain ⟨p, sum⟩ := x
+        unfold weightSlotStepE
+        simp only [weightPart_eq, cacheRowFrom_eq, mul_eq, add_eq, pure_bind]
+    · obtain ⟨total, cache⟩ := acc
+      obtain ⟨⟨p, len, twist⟩, sum⟩ := x
+      unfold weightRowStepE
+      by_cases h : twist = ringTwist <;> simp [h, cacheRow_eq]
+  · obtain ⟨rows, slots, slotBitsOf, parts, cache⟩ := acc
+    obtain ⟨column, p, twist, coefficient⟩ := t
+    unfold weightTermStepE
+    cases column
+    case qflockSlot j =>
+      simp only [one_eq, pure_bind]
+      rw [foldlM_congr_pure _ (fun (acc : E) b ↦ acc * (if j.testBit b then r[b]! else cache.onePlusR[b]!))
+        (fun _ _ ↦ by simp)]
+      simp only [mul_eq, pure_bind]
+      split <;> rename_i hf <;> simp [hf]
+    all_goals
+      simp only [weightPart_eq, mul_eq, pure_bind]
+      split <;> rename_i hf <;> simp [hf]
+
+
 end Pi1.Sound.Code
 
 end

@@ -262,50 +262,65 @@ def weightPartE (layout : StackLayout) (basis : List E) (parts : List (Column ×
       (sum + v, cache)) ((0 : E), cache)
     ((vars, sum), parts ++ [(column, vars, sum)], cache)
 
+/-- `weight_at`'s accumulator over the claim's terms: the rows' sums, the slots' sums, each slot point's bits, the
+columns summed so far, the cache. -/
+abbrev WeightAcc : Type :=
+  Array ((Nat × Nat × Nat) × E) × Array (Nat × E) × List (Nat × Nat) × List (Column × Nat × E) × EqCache E
+
+/-- `weight_at`'s step on a term. -/
+def weightTermStepE (claim : Combined E) (layout : StackLayout) (r : List E) (qflockVars : Nat) (acc : WeightAcc)
+    (t : Column × Nat × Nat × E) : WeightAcc :=
+  let (rows, slots, slotBitsOf, parts, cache) := acc
+  let (column, p, twist, coefficient) := t
+  match column with
+  | .qflockSlot j =>
+    let slotBits := qflockVars - (claim.points.getD p []).length
+    let bits := (List.range slotBits).foldl (fun acc b ↦
+      acc * (if j.testBit b then r[b]! else cache.onePlusR[b]!)) 1
+    let c := coefficient * bits
+    let slotBitsOf := if slotBitsOf.any (·.1 == p) then slotBitsOf else slotBitsOf ++ [(p, slotBits)]
+    let slots := match slots.findIdx? (·.1 == p) with
+      | some i => slots.set! i (p, slots[i]!.2 + c)
+      | none => slots.push (p, c)
+    (rows, slots, slotBitsOf, parts, cache)
+  | _ =>
+    let ((vars, sum), parts, cache) := weightPartE layout limbBasisE parts cache column
+    let c := coefficient * sum
+    let rows := match rows.findIdx? (·.1 == (p, vars, twist)) with
+      | some i => rows.set! i ((p, vars, twist), rows[i]!.2 + c)
+      | none => rows.push ((p, vars, twist), c)
+    (rows, slots, slotBitsOf, parts, cache)
+
+/-- `weight_at`'s step on a row sum. -/
+def weightRowStepE (claim : Combined E) (baseId : Nat) (ringMap : List E) (acc : E × EqCache E)
+    (x : (Nat × Nat × Nat) × E) : E × EqCache E :=
+  let (total, cache) := acc
+  let ((p, len, twist), sum) := x
+  let point := claim.points.getD p []
+  let (row, cache) := if twist = ringTwist then
+      (Tower.ringWeightE (point.take len) (cache.onePlusR.take len) ringMap, cache)
+    else cacheRowE cache (baseId + p) point len twist
+  (total + row * sum, cache)
+
+/-- `weight_at`'s step on a slot sum. -/
+def weightSlotStepE (claim : Combined E) (layout : StackLayout) (baseId : Nat) (slotBitsOf : List (Nat × Nat))
+    (acc : E × List (Column × Nat × E) × EqCache E) (x : Nat × E) : E × List (Column × Nat × E) × EqCache E :=
+  let (total, parts, cache) := acc
+  let (p, sum) := x
+  let point := claim.points.getD p []
+  let ((_, qflock), parts, cache) := weightPartE layout limbBasisE parts cache .qflock
+  let slotBits := ((slotBitsOf.find? (·.1 == p)).map (·.2)).getD 0
+  let (inst, cache) := cacheRowFromE cache (baseId + 1000 + p) point slotBits
+  (total + sum * inst * qflock, parts, cache)
+
 /-- **`weight_at(claim, layout, r, base_id, ring_map)`**. -/
 def weightAtE (claim : Combined E) (layout : StackLayout) (r : List E) (baseId : Nat) (ringMap : List E) : E :=
-  let cache := cacheNewE r
-  let basis := limbBasisE
-  let qflockVars := ((layout.limbs .qflock).head?.map (·.2.1)).getD 0
-  let (rows, slots, slotBitsOf, parts, cache) := claim.terms.foldl
-    (fun (acc : Array ((Nat × Nat × Nat) × E) × Array (Nat × E) × List (Nat × Nat) × List (Column × Nat × E) ×
-        EqCache E) (column, p, twist, coefficient) ↦
-      let (rows, slots, slotBitsOf, parts, cache) := acc
-      match column with
-      | .qflockSlot j =>
-        let slotBits := qflockVars - (claim.points.getD p []).length
-        let bits := (List.range slotBits).foldl (fun acc b ↦
-          acc * (if j.testBit b then r[b]! else cache.onePlusR[b]!)) 1
-        let c := coefficient * bits
-        let slotBitsOf := if slotBitsOf.any (·.1 == p) then slotBitsOf else slotBitsOf ++ [(p, slotBits)]
-        let slots := match slots.findIdx? (·.1 == p) with
-          | some i => slots.set! i (p, slots[i]!.2 + c)
-          | none => slots.push (p, c)
-        (rows, slots, slotBitsOf, parts, cache)
-      | _ =>
-        let ((vars, sum), parts, cache) := weightPartE layout basis parts cache column
-        let c := coefficient * sum
-        let rows := match rows.findIdx? (·.1 == (p, vars, twist)) with
-          | some i => rows.set! i ((p, vars, twist), rows[i]!.2 + c)
-          | none => rows.push ((p, vars, twist), c)
-        (rows, slots, slotBitsOf, parts, cache))
+  let acc := claim.terms.foldl (weightTermStepE claim layout r ((layout.limbs .qflock).head?.map (·.2.1) |>.getD 0))
     ((#[] : Array ((Nat × Nat × Nat) × E)), (#[] : Array (Nat × E)), ([] : List (Nat × Nat)),
-      ([] : List (Column × Nat × E)), cache)
-  let (total, cache) := rows.foldl (fun (acc : E × EqCache E) ((p, len, twist), sum) ↦
-    let (total, cache) := acc
-    let point := claim.points.getD p []
-    let (row, cache) := if twist = ringTwist then
-        (Tower.ringWeightE (point.take len) (cache.onePlusR.take len) ringMap, cache)
-      else cacheRowE cache (baseId + p) point len twist
-    (total + row * sum, cache)) ((0 : E), cache)
-  let (total, _, _) := slots.foldl (fun (acc : E × List (Column × Nat × E) × EqCache E) (p, sum) ↦
-    let (total, parts, cache) := acc
-    let point := claim.points.getD p []
-    let ((_, qflock), parts, cache) := weightPartE layout basis parts cache .qflock
-    let slotBits := ((slotBitsOf.find? (·.1 == p)).map (·.2)).getD 0
-    let (inst, cache) := cacheRowFromE cache (baseId + 1000 + p) point slotBits
-    (total + sum * inst * qflock, parts, cache)) (total, parts, cache)
-  total
+      ([] : List (Column × Nat × E)), cacheNewE r)
+  let rowsDone := acc.1.foldl (weightRowStepE claim baseId ringMap) ((0 : E), acc.2.2.2.2)
+  (acc.2.1.foldl (weightSlotStepE claim layout baseId acc.2.2.1) (rowsDone.1, acc.2.2.2.1, rowsDone.2)).1
+
 
 /-- `pair_point(z)`. -/
 def pairPointE (z : E) : E × E := (z + cantorBeta1 * (z * z + z), z * z + z)
