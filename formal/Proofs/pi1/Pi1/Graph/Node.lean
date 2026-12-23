@@ -225,10 +225,12 @@ theorem chanOf_fixed {r r' : Recorder} (hg : Good r) (hle : Le r r') (hfix : Fix
 
 /-! ## Scalar operations -/
 
-/-- **A recorder operation making a scalar `y`**: from `r`, a node whose value is `y`, only nodes and kernels
-added. -/
-def ScalarSpec (env : Env) (x : RecordM Nat) (r : Recorder) (y : E) : Prop :=
-  ∃ i r', runR x r = (.ok i, r') ∧ Good r' ∧ Le r r' ∧ Fixed r r' ∧ i < r'.nodes.size ∧ valE env r' i = y
+/-- **A run making the scalar `y`** from `r`: a node whose value is `y`, only nodes and kernels added. -/
+def Makes (env : Env) (r : Recorder) (y : E) (p : Except Error Nat × Recorder) : Prop :=
+  ∃ i r', p = (.ok i, r') ∧ Good r' ∧ Le r r' ∧ Fixed r r' ∧ i < r'.nodes.size ∧ valE env r' i = y
+
+/-- **A recorder operation making the scalar `y`** from `r`. -/
+def ScalarSpec (env : Env) (x : RecordM Nat) (r : Recorder) (y : E) : Prop := Makes env r y (runR x r)
 
 /-- **The paired scalar operation simulates the verifier's**, when the recorder's makes the verifier's value. -/
 theorem sim_scalar {w : Val} {x : RecordM Nat} {y : E}
@@ -246,25 +248,172 @@ theorem sim_scalar {w : Val} {x : RecordM Nat} {y : E}
   · exact ⟨hv, valOf_v hg' i, by rw [valOf_size hg']; exact hi⟩
   · intro _ _; trivial
 
+/-- A scalar related at a recorder's valuation: its node exists and has its value. -/
+theorem rel_scalar {w : Val} {r : Recorder} (hg : Good r) (hr : w.Le (valOf env r)) {a : Nat × E} {y : E}
+    (h : Rel.R w a y) : a.1 < r.nodes.size ∧ valE env r a.1 = y := by
+  obtain ⟨h1, h2, h3⟩ := h
+  have hs : a.1 < (valOf env r).size := Nat.lt_of_lt_of_le h3 hr.1
+  refine ⟨by rw [valOf_size hg] at hs; exact hs, ?_⟩
+  rw [← valOf_v hg, ← (hr.2.1 _ h3).1, h2, h1]
+
+theorem makes_node {r : Recorder} (hg : Good r) {n : Node} (hn : NodeOk r n) {y : E}
+    (hv : (nodeVal env r n).toE = y) : Makes env r y (runR (Record.node n) r) := by
+  obtain ⟨i, r', hrun, hni, hg', hle, hfix, -, hval⟩ := node_spec (env := env) hg hn
+  refine ⟨i, r', hrun, hg', hle, hfix, (Array.getElem?_eq_some_iff.mp hni).1, ?_⟩
+  unfold valE; rw [hval, hv]
+
+theorem makes_pure {r : Recorder} (hg : Good r) {i : Nat} (hi : i < r.nodes.size) {y : E} (hv : valE env r i = y) :
+    Makes env r y (runR (pure i) r) :=
+  ⟨i, r, rfl, hg, Le.refl r, Fixed.refl r, hi, hv⟩
+
 theorem eNew_lanes (x : E) : eNew x.c0.lane x.c1.lane x.c2.lane = x := by
   obtain ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩ := x
   rfl
 
-/-- A constant node's value. -/
-theorem nodeVal_const (r : Recorder) (x : E) :
-    nodeVal env r (.const x.c0.lane x.c1.lane x.c2.lane) = .elem x := by
-  simp only [nodeVal, Node.evalWith, eNew_lanes]
-  rfl
+theorem makes_const {r : Recorder} (hg : Good r) {x y : E} (hv : x = y) : Makes env r y (runR (Record.const x) r) :=
+  makes_node hg ⟨by simp [nodeArgs], by simp⟩ (by simp only [nodeVal, Node.evalWith, eNew_lanes, hv]; rfl)
 
-theorem const_spec {r : Recorder} (hg : Good r) (x : E) : ScalarSpec env (Record.const x) r x := by
-  obtain ⟨i, r', hrun, hn, hg', hle, hfix, -, hv⟩ :=
-    node_spec (env := env) (n := .const x.c0.lane x.c1.lane x.c2.lane) hg ⟨by simp [nodeArgs], by simp⟩
-  refine ⟨i, r', hrun, hg', hle, hfix, (Array.getElem?_eq_some_iff.mp hn).1, ?_⟩
-  unfold valE; rw [hv, nodeVal_const]; rfl
+theorem const_spec {r : Recorder} (hg : Good r) (x : E) : ScalarSpec env (Record.const x) r x :=
+  makes_const hg rfl
 
-theorem sim_const {w : Val} (x : E) :
+/-- What `Record.value` reads: a constant node's element. -/
+def constOf (r : Recorder) (i : Nat) : Option E :=
+  match r.nodes[i]? with
+  | some (.const c0 c1 c2) => some (eNew c0 c1 c2)
+  | _ => none
+
+theorem runR_value (i : Nat) (r : Recorder) : runR (Record.value i) r = (.ok (constOf r i), r) := by
+  show Id.run ((match r.nodes[i]? with
+    | some (.const c0 c1 c2) => (pure (some (eNew c0 c1 c2)) : RecordM (Option E))
+    | _ => pure none).run.run r) = _
+  unfold constOf
+  rcases r.nodes[i]? with _ | n
+  · rfl
+  · cases n <;> rfl
+
+theorem valE_of_constOf {r : Recorder} (hg : Good r) {i : Nat} {x : E} (h : constOf r i = some x) :
+    valE env r i = x := by
+  unfold constOf at h
+  split at h
+  · rename_i c0 c1 c2 hn
+    cases h
+    unfold valE
+    rw [valueAt_of_node hg hn]
+    simp only [nodeVal, Node.evalWith]
+    rfl
+  · cases h
+
+theorem nodeVal_add (r : Recorder) (a b : Nat) :
+    (nodeVal env r (.add a b)).toE = valE env r a + valE env r b := by
+  simp only [nodeVal, Node.evalWith]; rfl
+
+theorem nodeVal_mul (r : Recorder) (a b : Nat) :
+    (nodeVal env r (.mul a b)).toE = valE env r a * valE env r b := by
+  simp only [nodeVal, Node.evalWith]; rfl
+
+theorem nodeOk_binary {r : Recorder} {a b : Nat} (ha : a < r.nodes.size) (hb : b < r.nodes.size)
+    (n : Node) (hn : n = .add (min a b) (max a b) ∨ n = .mul (min a b) (max a b)) : NodeOk r n := by
+  refine ⟨?_, ?_⟩
+  · intro x hx
+    rcases hn with rfl | rfl <;> simp only [nodeArgs, List.mem_cons, List.not_mem_nil, or_false] at hx <;>
+      rcases hx with rfl | rfl <;> omega
+  · intro k m h; rcases hn with rfl | rfl <;> cases h
+
+theorem add_min_max (x : Nat → E) (a b : Nat) : x (min a b) + x (max a b) = x a + x b := by
+  rcases Nat.le_total a b with h | h
+  · rw [Nat.min_eq_left h, Nat.max_eq_right h]
+  · rw [Nat.min_eq_right h, Nat.max_eq_left h, add_comm]
+
+theorem mul_min_max (x : Nat → E) (a b : Nat) : x (min a b) * x (max a b) = x a * x b := by
+  rcases Nat.le_total a b with h | h
+  · rw [Nat.min_eq_left h, Nat.max_eq_right h]
+  · rw [Nat.min_eq_right h, Nat.max_eq_left h, mul_comm]
+
+/-- **`Sym + Sym`** makes the sum. -/
+theorem add_spec {r : Recorder} (hg : Good r) {a b : Nat} (ha : a < r.nodes.size) (hb : b < r.nodes.size) :
+    ScalarSpec env (Record.add a b) r (valE env r a + valE env r b) := by
+  have hnode : Makes env r (valE env r a + valE env r b) (runR (Record.node (.add (min a b) (max a b))) r) :=
+    makes_node hg (nodeOk_binary ha hb _ (Or.inl rfl)) (by rw [nodeVal_add, add_min_max (valE env r)])
+  have hsame : a = b → Makes env r (valE env r a + valE env r b) (runR (Record.const 0) r) := by
+    rintro rfl; exact makes_const hg (CharTwo.add_self_eq_zero _).symm
+  unfold ScalarSpec Record.add
+  rw [runR_bind, runR_value]
+  dsimp only
+  rw [runR_bind, runR_value]
+  dsimp only
+  rcases hca : constOf r a with _ | x <;> rcases hcb : constOf r b with _ | y <;> dsimp only
+  · split
+    · exact hsame (beq_iff_eq.mp (by assumption))
+    · exact hnode
+  · have hy := valE_of_constOf (env := env) hg hcb
+    split
+    · rename_i h0; rw [beq_iff_eq] at h0
+      exact makes_pure hg ha (by rw [hy, h0, add_zero])
+    · split
+      · exact hsame (beq_iff_eq.mp (by assumption))
+      · exact hnode
+  · have hx := valE_of_constOf (env := env) hg hca
+    split
+    · rename_i h0; rw [beq_iff_eq] at h0
+      exact makes_pure hg hb (by rw [hx, h0, zero_add])
+    · split
+      · exact hsame (beq_iff_eq.mp (by assumption))
+      · exact hnode
+  · exact makes_const hg (by rw [valE_of_constOf hg hca, valE_of_constOf hg hcb])
+
+/-- **`Sym * Sym`** makes the product. -/
+theorem mul_spec {r : Recorder} (hg : Good r) {a b : Nat} (ha : a < r.nodes.size) (hb : b < r.nodes.size) :
+    ScalarSpec env (Record.mul a b) r (valE env r a * valE env r b) := by
+  have hnode : Makes env r (valE env r a * valE env r b) (runR (Record.node (.mul (min a b) (max a b))) r) :=
+    makes_node hg (nodeOk_binary ha hb _ (Or.inr rfl)) (by rw [nodeVal_mul, mul_min_max (valE env r)])
+  unfold ScalarSpec Record.mul
+  rw [runR_bind, runR_value]
+  dsimp only
+  rw [runR_bind, runR_value]
+  dsimp only
+  rcases hca : constOf r a with _ | x <;> rcases hcb : constOf r b with _ | y <;> dsimp only
+  · exact hnode
+  · have hy := valE_of_constOf (env := env) hg hcb
+    split
+    · rename_i h0; rw [beq_iff_eq] at h0
+      exact makes_const hg (by rw [hy, h0, mul_zero])
+    · split
+      · rename_i _ h1; rw [beq_iff_eq] at h1
+        exact makes_pure hg ha (by rw [hy, h1, mul_one])
+      · exact hnode
+  · have hx := valE_of_constOf (env := env) hg hca
+    split
+    · rename_i h0; rw [beq_iff_eq] at h0
+      exact makes_const hg (by rw [hx, h0, zero_mul])
+    · split
+      · rename_i _ h1; rw [beq_iff_eq] at h1
+        exact makes_pure hg hb (by rw [hx, h1, one_mul])
+      · exact hnode
+  · exact makes_const hg (by rw [valE_of_constOf hg hca, valE_of_constOf hg hcb])
+
+/-! ## The paired arithmetic simulates the verifier's -/
+
+variable {w : Val}
+
+theorem sim_const (x : E) :
     SimAt env w (Channel.const (S := Nat × E) (M := PM env) x) (Channel.const (S := E) (M := ChannelM Id) x) :=
   sim_scalar fun _ hg _ ↦ const_spec hg x
+
+theorem sim_add {a : Nat × E} {b : Nat × E} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
+    SimAt env w (Channel.add (S := Nat × E) (M := PM env) a b) (Channel.add (S := E) (M := ChannelM Id) a' b') :=
+  sim_scalar fun _ hg hr ↦ by
+    obtain ⟨ha1, ha2⟩ := rel_scalar hg hr ha
+    obtain ⟨hb1, hb2⟩ := rel_scalar hg hr hb
+    have := add_spec (env := env) hg ha1 hb1
+    rwa [ha2, hb2] at this
+
+theorem sim_mul {a : Nat × E} {b : Nat × E} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
+    SimAt env w (Channel.mul (S := Nat × E) (M := PM env) a b) (Channel.mul (S := E) (M := ChannelM Id) a' b') :=
+  sim_scalar fun _ hg hr ↦ by
+    obtain ⟨ha1, ha2⟩ := rel_scalar hg hr ha
+    obtain ⟨hb1, hb2⟩ := rel_scalar hg hr hb
+    have := mul_spec (env := env) hg ha1 hb1
+    rwa [ha2, hb2] at this
 
 end Pi1.Graph
 
