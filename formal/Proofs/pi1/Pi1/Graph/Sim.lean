@@ -142,7 +142,7 @@ class Rel (α : Type) (β : Type) where
   mono : ∀ {w w' : Val}, w.Le w' → ∀ {a : α} {b : β}, R w a b → R w' a b
 
 /-- A scalar: its value is the `E` value, and its node's. -/
-instance : Rel (Nat × E) E where
+instance instRelScalar : Rel (Nat × E) E where
   R w a y := a.2 = y ∧ w.v a.1 = a.2 ∧ a.1 < w.size
   mono := by
     intro w w' h a b hab
@@ -162,15 +162,15 @@ instance : Rel Error Error := Rel.eq Error
 instance : Rel Column Column := Rel.eq Column
 instance : Rel Commitment Commitment := Rel.eq Commitment
 
-instance {α β : Type} [Rel α β] : Rel (List α) (List β) where
+instance instRelList {α β : Type} [Rel α β] : Rel (List α) (List β) where
   R w l l' := List.Forall₂ (Rel.R w) l l'
   mono := by intro _ _ h _ _ hl; exact hl.imp fun _ _ ↦ Rel.mono h
 
-instance {α β : Type} [Rel α β] : Rel (Array α) (Array β) where
+instance instRelArray {α β : Type} [Rel α β] : Rel (Array α) (Array β) where
   R w l l' := List.Forall₂ (Rel.R w) l.toList l'.toList
   mono := by intro _ _ h _ _ hl; exact hl.imp fun _ _ ↦ Rel.mono h
 
-instance {α β : Type} [Rel α β] : Rel (Option α) (Option β) where
+instance instRelOption {α β : Type} [Rel α β] : Rel (Option α) (Option β) where
   R w o o' := match o, o' with
     | none, none => True
     | some a, some b => Rel.R w a b
@@ -180,11 +180,11 @@ instance {α β : Type} [Rel α β] : Rel (Option α) (Option β) where
     cases o <;> cases o' <;> simp_all only
     exact Rel.mono h ho
 
-instance {α β γ δ : Type} [Rel α β] [Rel γ δ] : Rel (α × γ) (β × δ) where
+instance instRelProd {α β γ δ : Type} [Rel α β] [Rel γ δ] : Rel (α × γ) (β × δ) where
   R w p q := Rel.R w p.1 q.1 ∧ Rel.R w p.2 q.2
   mono := by intro _ _ h _ _ hp; exact ⟨Rel.mono h hp.1, Rel.mono h hp.2⟩
 
-instance {α β γ δ : Type} [Rel α β] [Rel γ δ] : Rel (MProd α γ) (MProd β δ) where
+instance instRelMProd {α β γ δ : Type} [Rel α β] [Rel γ δ] : Rel (MProd α γ) (MProd β δ) where
   R w p q := Rel.R w p.1 q.1 ∧ Rel.R w p.2 q.2
   mono := by intro _ _ h _ _ hp; exact ⟨Rel.mono h hp.1, Rel.mono h hp.2⟩
 
