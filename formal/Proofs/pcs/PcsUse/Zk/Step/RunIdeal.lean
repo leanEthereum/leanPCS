@@ -278,10 +278,13 @@ variable {choice : ZeroKnowledgeChoice} (hvalid : ZkLayout.Valid choice.n choice
   (hmax : ∀ (z : List E) (p : Vector E choice.n) (ε : E), ZkLayout.hides p = true →
     Pr{let b ← idealCoins choice.logInvRate
         (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] ≤ Pr{let b ← G z}[b])
+  (hood : ∀ (p : Vector E choice.n) (z : List E) (c : Level0Coins), ¬ZkLayout.oodOk z →
+    B p z c)
 
-include hvalid hcalls hmax in
+include hvalid hcalls hmax hood in
 /-- **One attempt against the ideal challenges**, where `G z` bounds
-the views of the ideal challenges at `z` that are in `B`. -/
+the views of the ideal challenges at `z` that are in `B`, and `B` holds at the out-of-domain points
+the layout does not admit. -/
 theorem attempt_le (m : Vector K (2 ^ (choice.n + 2)))
     (rest : List (Vector K (2 ^ (choice.n + 2)))) (z : List E)
     (hacc : (z.all fun x ↦ !inK x) = true) (st : GState choice.n)
@@ -340,11 +343,35 @@ theorem attempt_le (m : Vector K (2 ^ (choice.n + 2)))
         by_cases hhit : ∃ e ∈ st2.2.1.edges, headOf e.1 = (prodRound (level0Fold ε
             (ZkLayout.point p).toList z' ((realPick choice.n choice.data).opened m z' p
               (ZkLayout.value choice.data p)) [])).headD 0
-        · -- an edge holds the first round message: the event does not hold
+        · by_cases hok : ZkLayout.oodOk z'
+          swap
+          · -- an out-of-domain point the layout does not admit: every challenge is in `B`
+            refine (prEvent_le_one _).trans (le_add_right (le_add_right ?_))
+            refine le_trans (le_of_eq ?_) (hmax z' p ε hhide)
+            have h1 := prEvent_eq_one_of_forall_mem_support (idealCoins choice.logInvRate
+              (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z' ε) (fun b ↦ b) fun b hb ↦ by
+                simp only [idealCoins, support_bind, support_pure, Set.mem_iUnion,
+                  Set.mem_singleton_iff, exists_prop] at hb
+                obtain ⟨a, -, pos, -, rfl⟩ := hb
+                obtain ⟨c, hc⟩ := StopView.exists ⟨ε, List.ofFn a, pos⟩
+                exact ⟨c, hc, hood p z' c hok⟩
+            simp only [id_map'] at h1
+            exact h1.symm
+          -- an edge holds the first round message: the event does not hold
           obtain ⟨e, he, hhead⟩ := hhit
           refine le_trans (le_of_eq ?_) zero_le
           refine prEvent_eq_zero_of_forall_not _ _ fun y hy ↦ hy.2 ?_
-          refine .inr (.inl ⟨ε, rfl, e, he, rfl, not_mismatch_attempt z' hz.1 _ p, hε0, ?_⟩)
+          have hokτ : OodOkIn [(⟨.plant, (z', z')⟩ : (q : GMove choice.n) × q.Answer),
+              ⟨.announce (evalWords ((realPick choice.n choice.data).committed m) z'),
+                some (p, ZkLayout.value choice.data p, z')⟩] := by
+            intro o p' v z'' hm
+            have e := announce_mem_attempt (hh := []) hm
+            injection e with e
+            injection e with e1 e
+            injection e with e2 e3
+            rw [← e3]
+            exact hok
+          refine .inr (.inl ⟨ε, rfl, e, he, rfl, not_mismatch_attempt z' hz.1 _ p, hokτ, hε0, ?_⟩)
           refine (firstCoeff_cons_plant choice.data m rest (z', z') _ ε).trans
             ((ite_eq_left hacc).trans ?_)
           rw [hhead]
@@ -398,8 +425,9 @@ theorem hit_cons_refused {n : Nat} {data : Vector K (ZkLayout.dataLen n)} (m : V
     (hacc : ¬(z.all fun x ↦ !inK x) = true) (τ : GHistory n) (q : GMove n) (s : GState n)
     (r : q.Answer) (s' : GState n) (h : Hit data rest τ q s r s') :
     Hit data (m :: rest) (⟨.plant, (z, z)⟩ :: τ) q s r s' := by
-  obtain ⟨ε, hε, e, he, hq, hmm, h0, hfc⟩ := h
-  refine ⟨ε, hε, e, he, hq, fun hm ↦ hmm (mismatch_of_cons_refused ?_ hacc hm), h0, ?_⟩
+  obtain ⟨ε, hε, e, he, hq, hmm, hok, h0, hfc⟩ := h
+  refine ⟨ε, hε, e, he, hq, fun hm ↦ hmm (mismatch_of_cons_refused ?_ hacc hm),
+    hok.cons_plant _, h0, ?_⟩
   · rintro (h | h)
     · exact h rfl
     · exact h hz
@@ -434,6 +462,8 @@ variable {choice : ZeroKnowledgeChoice} (hvalid : ZkLayout.Valid choice.n choice
   (hmax : ∀ (z : List E) (p : Vector E choice.n) (ε : E), ZkLayout.hides p = true →
     Pr{let b ← idealCoins choice.logInvRate
         (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] ≤ Pr{let b ← G z}[b])
+  (hood : ∀ (p : Vector E choice.n) (z : List E) (c : Level0Coins), ¬ZkLayout.oodOk z →
+    B p z c)
 
 /-- The strategy with no masks left has no bad run. -/
 theorem strategy_nil (st : GState choice.n) (hfail : st.1.driver.failed = false) :
@@ -448,7 +478,7 @@ theorem strategy_nil (st : GState choice.n) (hfail : st.1.driver.failed = false)
     rw [hfail] at hev'
     exact absurd hev' (by simp)
 
-include hvalid hcalls hmax in
+include hvalid hcalls hmax hood in
 /-- **One attempt more.** -/
 theorem strategy_cons_le (m : Vector K (2 ^ (choice.n + 2)))
     (rest : List (Vector K (2 ^ (choice.n + 2)))) {N : Nat} (st : GState choice.n)
@@ -483,7 +513,7 @@ theorem strategy_cons_le (m : Vector K (2 ^ (choice.n + 2)))
   · intro hP
     simp only [hP, ↓reduceIte]
     refine (prEvent_mono_of_support _ _ _ fun y _ hy ↦ ?_).trans
-      (attempt_le hvalid B G hcalls hmax m rest (List.ofFn u) hP st' (hs'.mono hN) hinv' hpt
+      (attempt_le hvalid B G hcalls hmax hood m rest (List.ofFn u) hP st' (hs'.mono hN) hinv' hpt
         hfail')
     obtain ⟨hev, hnh⟩ := hy
     have hev' : EvTail choice.data B (⟨.plant, (List.ofFn u, List.ofFn u)⟩ :: y.1.transcript) ∨
@@ -511,7 +541,7 @@ theorem strategy_cons_le (m : Vector K (2 ^ (choice.n + 2)))
     · exact .inl h
     · exact .inr h
 
-include hvalid hcalls hmax in
+include hvalid hcalls hmax hood in
 /-- **The strategy against the ideal commitment.** -/
 theorem strategy_le :
     ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))) (N : Nat) (st : GState choice.n),
@@ -525,7 +555,7 @@ theorem strategy_le :
   | [], N, st, _, _, _, hfail => (strategy_nil B st hfail).le.trans zero_le
   | [m], N, st, hN, hs, hinv, hfail => by
     have hN' : N + plantCost ≤ Nmax := by simpa using hN
-    refine (strategy_cons_le hvalid B G hcalls hmax m [] st hN' hs hinv hfail
+    refine (strategy_cons_le hvalid B G hcalls hmax hood m [] st hN' hs hinv hfail
       (fun u ↦ G (List.ofFn u)) 0 0 (fun st' _ _ hfail' ↦ (strategy_nil B st' hfail').le)
       fun u ↦ zero_le).trans (le_of_eq ?_)
     rw [show ([m].length - 1) = 0 from rfl, idealPoint]
@@ -539,7 +569,7 @@ theorem strategy_le :
     have hN2 : N + plantCost + (m' :: rest).length * plantCost ≤ Nmax := by
       simp only [List.length_cons, Nat.add_mul, one_mul] at hN ⊢
       omega
-    refine (strategy_cons_le hvalid B G hcalls hmax m (m' :: rest) st hN1 hs hinv hfail
+    refine (strategy_cons_le hvalid B G hcalls hmax hood m (m' :: rest) st hN1 hs hinv hfail
       (fun _ ↦ idealPoint (choice.n + 2) rest.length >>= fun w ↦ G (List.ofFn w)) _
       (pErr choice.n (m' :: rest).length (N + plantCost))
       (fun st' hs' hinv' hfail' ↦
@@ -572,6 +602,8 @@ theorem runHas_le (B : (n : Nat) → Nat → Vector E n → List E → Level0Coi
       Pr{let b ← idealCoins c.1.logInvRate
           (fun p z coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p z c') p z ε}[b] ≤
         Pr{let b ← G z}[b])
+    (hood : ∀ (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins),
+      ¬ZkLayout.oodOk z → B n logInvRate p z c)
     (hs : Sized3 Q₁ c.2.1 c.2.2) (hinv : SimInv c.2.1 c.2.2) :
     Pr{let b ← runHas realPick (fun choice τ g ↦
         Mismatch choice.data τ ∨ OpenedIn (B choice.n choice.logInvRate) τ ∨
@@ -616,7 +648,7 @@ theorem runHas_le (B : (n : Nat) → Nat → Vector E n → List E → Level0Coi
           attErr (Q₁ + zkAttempts * plantCost) Q₂ + pErr c.1.n zkAttempts Q₁ := by
     refine prEvent_bind_le _ _ fun l hl ↦ ?_
     have hlen := length_of_mem_support_masksLaw hl
-    have h := strategy_le hvalid (B c.1.n c.1.logInvRate) G hcalls hmax l Q₁
+    have h := strategy_le hvalid (B c.1.n c.1.logInvRate) G hcalls hmax (hood c.1.n c.1.logInvRate) l Q₁
       (GameState.start c.1.n, c.2) (by rw [hlen]) hs hinv rfl
     rw [hlen] at h
     exact h
@@ -733,7 +765,8 @@ theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 34 ≤ 2 ^ 191) :
 set_option exponentiation.threshold 600 in
 /-- **The run against the ideal opening.** Let `B` be a set of
 challenges that a view (`StopView`) of the challenges of the ideal opening meets with
-probability at most `δ`. Then in the Merkle-lazy run of the strategy on the honest
+probability at most `δ`, and that holds at the out-of-domain points the layout does not admit
+(`ZkLayout.oodOk`). Then in the Merkle-lazy run of the strategy on the honest
 table, after the choice of a distinguisher of at most `Q` calls, the history has a mismatch, or
 the challenges of its opening are in `B`, or a proof of work of the opening finds no nonce, with
 probability at most `δ` plus the freshness term and the term of the proofs of work. -/
@@ -745,7 +778,9 @@ theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
       ∀ queries : ProbComp (List Nat),
         (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
         Pr{let b ← idealOpening (fun p z coins ↦ ∃ c, StopView coins c ∧ B n logInvRate p z c)
-            choose queries}[b] ≤ δ) :
+            choose queries}[b] ≤ δ)
+    (hood : ∀ (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins),
+      ¬ZkLayout.oodOk z → B n logInvRate p z c) :
     Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         runHas realPick fun choice τ g ↦
           Mismatch choice.data τ ∨ OpenedIn (B choice.n choice.logInvRate) τ ∨
@@ -812,7 +847,7 @@ theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
             exact h
           · exact ⟨fun _ ↦ pure False, fun z p ε hp ↦ absurd ⟨p, hp⟩ hex,
               (prEvent_bind_le _ _ fun w _ ↦ (prEvent_pure_of_not id).le).trans zero_le⟩
-        refine (runHas_le B c hvalid G hcalls hmax hs hinv).trans ?_
+        refine (runHas_le B c hvalid G hcalls hmax hood hs hinv).trans ?_
         -- the terms
         have ha := announceErr_nonneg (Q₁ + zkAttempts * plantCost) Q₂
         have hb := invErr_nonneg (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1

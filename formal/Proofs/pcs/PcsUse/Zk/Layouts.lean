@@ -33,7 +33,9 @@ proofs are WP-M3's, from Lemmas 3′ and 6′ of `docs/night/mmask.md`.
     stage 2's basis lanes are chosen (`W`: 32 data lanes; `T`: the 21 data lanes at `a = 0` and
     the 6 partner lanes of `S` at `a = 1`).
   - `freeRows`, `firstMessage`: masks of no data give `2^1088` distinct rows at a leaf, and any
-    constant coefficient of the first round message, the out-of-domain answer kept.
+    constant coefficient of the first round message, the out-of-domain answer kept, at the
+    out-of-domain points the layout admits (`oodOk`: all for `W`; for `T` those that read the
+    `κ`-masks, `eKap(z₂₀, z₂₁) ≠ 0`, which its good challenges require: `oodOk_of_good`).
 * **`ZkLayoutM2`**: two planted leaves are equal with probability at most `m2Error = 2^-200`.
 * **`ZkLayoutRare`**: the ideal opening's challenges are not `good` with probability at most
   `goodError`, and are in `LeafOpen` with at most `goodError + leafError`: the bad set of
