@@ -161,6 +161,17 @@ def checkC (t : Array String) : Bool :=
   Chacha.words (hexBytes (t.getD 1 "")) (hexNat (t.getD 2 "")).toUInt64 count ==
     (List.range count).map fun i ↦ K.ofLane (hexNat (t.getD (4 + i) "")).toUInt64
 
+/-- `Chacha.words` computed block by block (the same words; `Chacha.words` is the specification's list form). -/
+def drawFast (key : Bytes) (stream : UInt64) (count : Nat) : List K := Id.run do
+  let mut out : Array K := Array.mkEmpty count
+  for c in [0:(count + 7) / 8] do
+    let block := (Chacha.block key stream c.toUInt64).toArray
+    for i in [0:8] do
+      if out.size < count then
+        out := out.push (K.ofLane ((List.range 8).foldl
+          (fun acc k ↦ acc ||| ((block.getD (8 * i + k) 0).toUInt64 <<< (8 * k).toUInt64)) 0))
+  return out.toList
+
 /-- A `Q` line: the key, and with `prover` the whole proof. -/
 def checkQ (t : Array String) (prover : Bool) : Option Bool := do
   let name := t.getD 1 ""
@@ -185,10 +196,23 @@ def checkQ (t : Array String) (prover : Bool) : Option Bool := do
   let transcript := (halvesRoot (stream.getD 0 0, stream.getD 1 0)).getD [] ++
     (halvesRoot (stream.getD 3 0, stream.getD 4 0)).getD [] ++
     ([2, 5, 6, 7, 8, 9, 10].map (stream.getD · 0)).flatMap elementBytes
-  let proof := Id.run (proveCellsWith perm (fun stream count ↦ pure (Chacha.words key stream count)) index st cells)
+  let proof := Id.run (proveCellsWith perm (fun stream count ↦ pure (drawFast key stream count)) index st cells)
   return keyOk && match proof with
     | none => false
     | some p => p.transcript == transcript && p.openings.map (·.2) == openings
+
+/-- The verdict on one line (`none`: not checked). -/
+def check (prover index : Bool) (line : String) : Option Bool :=
+  let t := (line.splitOn " ").toArray
+  match t.getD 0 "" with
+  | "R" => some (checkR t)
+  | "F" => some (checkF t)
+  | "P" => some (checkP t)
+  | "I" => checkI t index
+  | "K" => checkK t index
+  | "C" => some (checkC t)
+  | "Q" => checkQ t prover
+  | _ => none
 
 end MembershipDifferential
 
@@ -200,21 +224,13 @@ public def main (args : List String) : IO UInt32 := do
   let prover := args.contains "--prover"
   let index := args.contains "--index"
   let lines := (← IO.FS.lines path).filter (· ≠ "")
+  -- The lines are independent: one task each.
+  let tasks := lines.map fun line ↦ (line, Task.spawn fun _ ↦ check prover index line)
   let mut passed : Std.HashMap String Nat := {}
   let mut failed : Std.HashMap String Nat := {}
-  for line in lines do
-    let t := (line.splitOn " ").toArray
-    let kind := t.getD 0 ""
-    let verdict : Option Bool := match kind with
-      | "R" => some (checkR t)
-      | "F" => some (checkF t)
-      | "P" => some (checkP t)
-      | "I" => checkI t index
-      | "K" => checkK t index
-      | "C" => some (checkC t)
-      | "Q" => checkQ t prover
-      | _ => none
-    match verdict with
+  for (line, task) in tasks do
+    let kind := (line.splitOn " ").headD ""
+    match task.get with
     | some true => passed := passed.insert kind (passed.getD kind 0 + 1)
     | some false =>
       failed := failed.insert kind (failed.getD kind 0 + 1)
