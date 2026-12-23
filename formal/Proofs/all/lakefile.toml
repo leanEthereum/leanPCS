@@ -100,3 +100,13 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "EipFormal"
+
+# The membership specification against the Rust (`Test/MembershipDifferential.lean`).
+[[lean_exe]]
+name = "membership-differential"
+root = "Test.MembershipDifferential"
+
+# The membership specification's generated data, evaluated (`Test/MembershipDataCheck.lean`).
+[[lean_exe]]
+name = "membership-data-check"
+root = "Test.MembershipDataCheck"

@@ -21,6 +21,11 @@
 //!   stream it sends, and the three openings [`open`] makes (witness / wiring / copy) in `P`'s form, which the
 //!   Lean prover must reproduce exactly.
 //! - `C key stream count w_1 .. w_count`: [`layout::random_fill`]`(key, stream)`'s first `count` words.
+//! - `F log_rows index_root index_ood INPUT VERDICT`: the PIOP contract's function (`crates/membership/evm`'s
+//!   `v5z::contract`, which its tests check equal to this) on the input `claim ‖ transcript` (hex), `VERDICT` =
+//!   `REJECT` or `ACCEPT statement`: the input of 346 bytes, the claim's lengths `32, 64`, the statement and proof
+//!   it holds ([`frame_verdict`]: the `piop_key` empty), [`verify`], then `pcs_statement` of the three claims. The
+//!   random streams' inputs (a random PIOP address), with a header, a key, a length broken; the honest proofs'.
 //!
 //! Circuits: `small14` (256 inputs, some rows of XORs and χ gates, `y = root = x`, `2^14` rows), `toy` (one
 //! Keccak-256, `root = H(x ‖ x)`, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
@@ -38,9 +43,10 @@ use std::fmt::Write as _;
 use primitives::field::{F64, F192};
 use quotient::circuit::{Builder, Circuit, Src, membership, membership_inputs, public_words};
 use quotient::half;
+use pcs_claim::{element_bytes, element_of};
 use quotient::opening::{Claim, Commitment};
-use quotient::statement::{DEPTH, Secret, Statement, pair};
-use quotient::transcript::Proof;
+use quotient::statement::{DEPTH, Secret, Statement, key_of, pair};
+use quotient::transcript::{Proof, halves_root, root_halves};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::layout::{self, STREAM_PADDING, STREAM_T, STREAM_W};
@@ -107,6 +113,76 @@ fn reduction_line(log_rows: usize, index: &Commitment, statement: &Statement, st
         Err(_) => out.push_str(" REJECT"),
     }
     out
+}
+
+/// The PIOP contract's input of a statement and a proof's stream (`evm::v5z::input`): the resolved claim, the two
+/// roots, the other scalars; `None` for a stream of another length or a root's first scalar past 128 bits.
+fn frame_input(statement: &Statement, stream: &[F192]) -> Option<Vec<u8>> {
+    if stream.len() != stream::LEN {
+        return None;
+    }
+    let mut data = statement.resolved_claim().to_vec();
+    for at in [stream::WITNESS_ROOT, stream::TABLE_ROOT] {
+        data.extend(halves_root(&[stream[at], stream[at + 1]]).ok()?);
+    }
+    for (i, &x) in stream.iter().enumerate() {
+        if ![0, 1, 3, 4].contains(&i) {
+            data.extend(element_bytes(x));
+        }
+    }
+    Some(data)
+}
+
+/// The PIOP contract's function (`evm::v5z`'s `parse`, the entry's checks, [`verify`], `pcs_statement`): the
+/// statement it returns, or `None` where it reverts.
+fn frame_verdict(log_rows: usize, index: &Commitment, input: &[u8]) -> Option<[u8; 40]> {
+    if input.len() != 346 || input[..2] != [32, 64] {
+        return None;
+    }
+    let scalar = |i: usize| element_of(input[178 + 24 * i..][..24].try_into().unwrap());
+    let root = |k: usize| root_halves(input[98 + 40 * k..][..40].try_into().unwrap());
+    let mut stream = Vec::new();
+    for k in 0..2 {
+        stream.extend(root(k));
+        stream.push(scalar(k));
+    }
+    stream.extend((2..7).map(scalar));
+    let statement = Statement {
+        piop: input[2..34].try_into().unwrap(),
+        y: input[34..66].try_into().unwrap(),
+        root: input[66..98].try_into().unwrap(),
+    };
+    let (commitments, claims) = verify(index, &statement, &Proof { stream }, log_rows).ok()?;
+    Some(pcs_claim::lean_pcs::pcs_statement(&claims.pcs_claims(index, &commitments)))
+}
+
+/// An `F` line.
+fn frame_line(log_rows: usize, index: &Commitment, input: &[u8]) -> String {
+    let verdict = match frame_verdict(log_rows, index, input) {
+        Some(statement) => format!("ACCEPT {}", hex_hash(&statement)),
+        None => "REJECT".into(),
+    };
+    format!(
+        "F {log_rows} {} {} {} {verdict}",
+        hex_hash(&index.root),
+        hex_e(index.ood),
+        hex_hash(input)
+    )
+}
+
+/// `F` lines of a statement and a stream: its input, and with its header, its key or its length broken.
+fn frame_lines(lines: &mut Vec<String>, log_rows: usize, index: &Commitment, statement: &Statement, stream: &[F192]) {
+    let Some(input) = frame_input(statement, stream) else {
+        return;
+    };
+    lines.push(frame_line(log_rows, index, &input));
+    let mut broken = input.clone();
+    broken[0] = 33;
+    lines.push(frame_line(log_rows, index, &broken));
+    let mut broken = input.clone();
+    broken[25] ^= 1;
+    lines.push(frame_line(log_rows, index, &broken));
+    lines.push(frame_line(log_rows, index, &input[..input.len() - 1]));
 }
 
 /// An opening's tokens: its length, then its bytes (leanPCS's) in hex.
@@ -330,6 +406,11 @@ fn proofs(
             lines.last().unwrap().contains(" ACCEPT "),
             "the honest reduction is accepted"
         );
+        frame_lines(lines, s.circuit.log_rows, &s.commitment, statement, &stream);
+        assert!(
+            lines.iter().rev().nth(3).unwrap().contains(" ACCEPT "),
+            "the honest frame is accepted"
+        );
         if !whole {
             continue;
         }
@@ -414,6 +495,12 @@ fn main() {
                 _ => {}
             }
             lines.push(reduction_line(log_rows, &index, &statement, &stream));
+            // The PIOP contract's function on the same proof, for a random PIOP contract.
+            let framed = Statement {
+                piop: key_of(random_hash(&mut rng)),
+                ..statement
+            };
+            frame_lines(&mut lines, log_rows, &index, &framed, &stream);
         }
     }
 

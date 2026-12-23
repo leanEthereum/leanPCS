@@ -68,8 +68,11 @@ def firstLevelQueries (n : Nat) : Nat :=
   | some (first :: _) => first.whir.queries
   | _ => 0
 
+/-- The least `r < 64` with `x ≤ 2^r` (`next_power_of_two().trailing_zeros()`). -/
+def ceilLog2 (x : Nat) : Nat := ((List.range 64).find? fun r ↦ x ≤ 2 ^ r).getD 64
+
 /-- `short_run`: `2^(r+3)` in-lane positions, `2^r` the least power of two `≥ |Q| + 2`. -/
-def shortRun (n : Nat) : Nat := 2 ^ (Nat.log2 (2 * (firstLevelQueries n + 2) - 1) + 3)
+def shortRun (n : Nat) : Nat := 2 ^ (ceilLog2 (firstLevelQueries n + 2) + 3)
 
 /-- The streams of the key (`STREAM_W`, `STREAM_T`, `STREAM_PADDING`). -/
 def streamW : UInt64 := (1 : UInt64) <<< 56

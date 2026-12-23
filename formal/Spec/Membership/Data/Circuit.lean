@@ -1,19 +1,29 @@
 module
 
-public import Spec.Membership.Circuit
+public import Spec.Membership.Half
 
 /-!
 # Membership: the circuit's data (generated)
 
-Written by the Rust (`dump_v5z_circuit`); a placeholder until WP-S2 adds the writer. STUB(WP-S2)
+Written by `crates/membership/quotient/tests/lean_data.rs` (`write_membership_lean_data`; checked by
+`membership_lean_data_is_current`): the rows the deployed circuit (`circuit::membership`, `2^22` rows) uses, and
+the digest of its padded wiring (`half::padded_sigma`), which `lake exe membership-data-check` checks the Lean's
+`paddedSigma (membership logRows)` against.
 -/
 
 @[expose] public section
 
 namespace Spec.Membership.Data
 
-/-- The deployed circuit's wiring. STUB(WP-S2) -/
-def circuitSigma : Array Nat := #[]
+/-- The rows the deployed circuit uses. -/
+def circuitUsedRows : Nat := 3878615
+
+/-- `sigmaDigest` of the deployed circuit's padded wiring. -/
+def circuitDigest : Bytes :=
+  [0x29, 0xfd, 0x50, 0xdc, 0x8d, 0xf8, 0xf5, 0x41, 0x4c, 0xbb, 0x24, 0x51, 0x1f, 0x11, 0x03, 0x0d, 0xb1, 0xba, 0x91, 0xda, 0xb9, 0x7d, 0xd5, 0xd9, 0x3c, 0x72, 0x2e, 0x3e, 0x4e, 0x77, 0x51, 0x74]
+
+/-- The deployed circuit's padded wiring, as the Lean builds it. -/
+def circuitSigma : Array Nat := paddedSigma (membership logRows)
 
 end Spec.Membership.Data
 

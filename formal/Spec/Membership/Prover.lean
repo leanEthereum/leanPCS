@@ -150,8 +150,9 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (draw : UInt64 → Nat → m (List K))
 
-/-- **The honest prover** over `π` with the coins `draw` (`prove_with_randomness`, then `open`). -/
-def proveWith (index : Index) (statement : Statement) (witness : Witness) : m (Option Proof) := do
+/-- **The honest prover** over `π` with the coins `draw` (`prove_with_randomness`, then `open`), from the circuit's
+cells (`Circuit::cells`; the padding rows' overwritten). -/
+def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m (Option Proof) := do
   let mv := index.vars
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
@@ -159,7 +160,7 @@ def proveWith (index : Index) (statement : Statement) (witness : Witness) : m (O
   let indexCom := indexCommitted.commitment
   -- 1. The columns and `W`.
   let padding := (← draw streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
-  let (u, v) := columnsOf index (cells index.circuit witness) padding
+  let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
   let (lowDraws, highDraws) := wDraws (mv + 2)
   let mut maskLow : Array (Array K) := Array.replicate 64 #[]
@@ -201,6 +202,10 @@ def proveWith (index : Index) (statement : Statement) (witness : Witness) : m (O
   return some ⟨wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes,
     pcsClaims.zip [wOpening, iOpening, tOpening]⟩
 
+/-- **The honest prover** over `π` with the coins `draw`, on a witness. -/
+def proveWith (index : Index) (statement : Statement) (witness : Witness) : m (Option Proof) :=
+  proveCellsWith π draw index statement (cells index.circuit witness)
+
 end With
 
 /-- `KDF_CELLS`: the tag of the cells' digest. -/
@@ -214,13 +219,17 @@ def cellsDigest (cells : Array K) : Bytes :=
   let digest (k : Nat) : Bytes := keccak256 (((cells.extract (k * run) ((k + 1) * run)).toList).flatMap K.toBytes)
   keccak256 (kdfCells ++ (beBytes 8 cells.size).reverse ++ (List.range runs).flatMap digest)
 
-/-- **The deployed prover** on a 32-byte seed (`prove_with_seed`; `prove` draws the seed from the operating
+/-- **The deployed prover** on a circuit's cells and a 32-byte seed (`prove_with_seed`; `prove` draws the seed from the operating
 system): the key `Chacha.kdf seed label (cellsDigest cells)` (`Randomness::derive`), the coins ChaCha12's words of
 its streams (`random_fill`), Keccak-f[1600]. -/
+def proveCells (index : Index) (statement : Statement) (cells : Array K) (seed : Bytes) : Option Proof :=
+  let key := Chacha.kdf seed (label (indexCommitment index) statement) (cellsDigest cells)
+  Id.run (proveCellsWith (fun s ↦ pure (keccakF1600 s)) (fun stream count ↦ pure (Chacha.words key stream count))
+    index statement cells)
+
+/-- The deployed prover on a witness. -/
 def prove (index : Index) (statement : Statement) (witness : Witness) (seed : Bytes) : Option Proof :=
-  let key := Chacha.kdf seed (label (indexCommitment index) statement) (cellsDigest (cells index.circuit witness))
-  Id.run (proveWith (fun s ↦ pure (keccakF1600 s)) (fun stream count ↦ pure (Chacha.words key stream count))
-    index statement witness)
+  proveCells index statement (cells index.circuit witness) seed
 
 end Spec.Membership
 
