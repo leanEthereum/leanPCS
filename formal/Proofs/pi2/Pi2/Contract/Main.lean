@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Contract.Entry
+public import Pi2.Contract.Sumcheck
 public import Security.Contracts
 
 /-!
@@ -36,9 +37,8 @@ structure Facts (fold : Fold) (L : List Node) (spec : VerifierSpec) (R : Reduced
     (setup : Nat × Nat × Nat) : Prop where
   replayable : Replayable fold.graph L
   replay : verifyR (Index.of L) spec = some (R, rsF)
-  values : spec.fold = .values
   reads : ∀ r ∈ spec.reads, r = .hash
-  logRow : 1 ≤ spec.logRow
+  logRow : spec.fold = .values → 1 ≤ spec.logRow
   inputLen : fold.graph.inputLen = base + rsF.cursor
   keyLen : fold.graph.keyLen = 32
   msgLen : fold.graph.msgLen = 32
@@ -59,8 +59,8 @@ def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat 
   match verifyR (Index.of L) spec with
   | none => false
   | some (R, rsF) =>
-    checkNodes L fold.graph.kernels && decide (spec.fold = .values) && spec.reads.all (· == .hash) &&
-      decide (1 ≤ spec.logRow) && decide (fold.graph.inputLen = base + rsF.cursor) &&
+    checkNodes L fold.graph.kernels && spec.reads.all (· == .hash) &&
+      decide (spec.fold = .values → 1 ≤ spec.logRow) && decide (fold.graph.inputLen = base + rsF.cursor) &&
       decide (fold.graph.keyLen = 32) && decide (fold.graph.msgLen = 32) && decide (fold.graph.seedLen = base) &&
       decide (fold.graph.zero = []) && decide (fold.graph.nonzero = rsF.nonzero) && rsF.nonzero.all (isWord L) &&
       decide (fold.graph.given = (base, 3)) && decide (R.head.hashes = [0, 40, 80]) &&
@@ -78,8 +78,8 @@ theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setu
   rcases hv : verifyR (Index.of L) spec with _ | ⟨R, rsF⟩ <;> rw [hv] at h
   · cases h
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hn, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩ := h
-  exact ⟨R, rsF, Replayable.of_check hL hn, hv, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hn, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩ := h
+  exact ⟨R, rsF, Replayable.of_check hL hn, hv, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
 
 /-- **The deployment's facts the kernel does not evaluate**: the instance's verifier view (`VerifierSpec.of` of the
 circuit, by `GF(2^64)` arithmetic) is `spec`, and the graph's seed prefix is the transcript's name and the instance's
@@ -383,7 +383,7 @@ theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSp
   have hR0 : C.Rel ⟨0, 0, seed, [], false⟩
       (Chan.init (keccak256 (spec.fold.name ++ (referenceInstance fold).iv ++ d.take base)) (d.drop base)) :=
     ⟨rfl, rfl, rfl, (C.W_seed hseedNode hD.2 hF.seedLen).symm, Nat.zero_le _, by simp⟩
-  obtain ⟨ok, bad⟩ := (Ctx.Sim.reduce C spec hF.values hF.reads hF.logRow hst').2 _ _ _ _ hR0 hred
+  obtain ⟨ok, bad⟩ := (Ctx.Sim.reduce C spec hF.reads hF.logRow hst').2 _ _ _ _ hR0 hred
   dsimp only
   rw [runS_reduce_finish]
   simp only [Option.isSome_some, Bool.and_true]

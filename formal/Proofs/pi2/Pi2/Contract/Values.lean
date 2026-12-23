@@ -244,32 +244,6 @@ theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : Hea
   refine (C.paddedR_is (List.forall₂_take _ hw) _).weaken fun sp hsp ↦ ?_
   exact Holds.pure ⟨hhs, hwr, hqr, hwo, hqo, hwit, hq, ⟨hsp, hs⟩, trivial⟩
 
-/-- **The verifier's reduction**, D8t's. -/
-theorem Sim.reduce (spec : VerifierSpec) (hfold : spec.fold = .values) (hreads : ∀ r ∈ spec.reads, r = .hash)
-    (hr : 1 ≤ spec.logRow) {st : List Nat} {ste : List E} (hst : C.IsL st ste) :
-    C.Sim (reduceR C.ix spec st) (reduceAnyWith keccakPerm spec ste) C.RedRel := by
-  unfold reduceR reduceAnyWith
-  refine Sim.bind C (Sim.readPublic C hreads hst) (fun _ ↦ by rmono) fun pub pubE hpub ↦ ?_
-  obtain ⟨sc, hs, rts⟩ := pub
-  obtain ⟨sce, hse, rtse⟩ := pubE
-  obtain ⟨hsc, hhs, hrts, hrtse⟩ := hpub
-  simp only at hsc hhs hrts hrtse ⊢
-  refine Sim.bind C (Sim.nextRoot C) (fun _ ↦ by rmono) fun wr wre hwr ↦ ?_
-  obtain ⟨_, wp⟩ := wr
-  obtain ⟨_, wb⟩ := wre
-  simp only at hwr ⊢
-  refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun wo woe hwo ↦ ?_
-  refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun al ale hal ↦ ?_
-  refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun ga gae hga ↦ ?_
-  refine Sim.bind C (Sim.nextRoot C) (fun _ ↦ by rmono) fun qr qre hqr ↦ ?_
-  obtain ⟨_, qp⟩ := qr
-  obtain ⟨_, qb⟩ := qre
-  simp only at hqr ⊢
-  refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun qo qoe hqo ↦ ?_
-  refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun t te ht ↦ ?_
-  rw [hfold]
-  exact Sim.reduceValues C spec hr ⟨hsc, hhs, hwr, hqr, hwo, hqo, hal, hga, ht⟩
-
 end Ctx
 
 end Pi2.Contract

@@ -325,6 +325,18 @@ theorem inverseWith_spec {frob : Nat → Option Nat}
 
 end Ops
 
+/-- info: 'Base.Evm.Index.of_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Index.of_sound
+
+/-- info: 'Base.Evm.add_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms add_spec
+
+/-- info: 'Base.Evm.mul_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms mul_spec
+
+/-- info: 'Base.Evm.inverseWith_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms inverseWith_spec
+
 end Base.Evm
 
 end
