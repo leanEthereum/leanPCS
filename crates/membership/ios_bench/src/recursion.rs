@@ -2,28 +2,30 @@
 //! The recursion's pipeline (`leanvm_rec::pipeline`, which `crates/leanvm/rec/tests/pipeline.rs` times on hosts and
 //! Android) for the iOS app: π2 in S32's rows of 32 or D8t's of 8, the low-memory provers. The per-circuit setup once, then one cold
 //! proof and `repeat` warm ones; each proof's openings verified and its proofs the first's; the four prints (the
-//! Keccak-256s of π1's and π2's streams and openings) are the host's at the same trace. On Apple targets, each step's
+//! Keccak-256s of π1's and π2's streams and openings) are the host's at the same trace. S32's fold may be its values
+//! or the sumcheck (`Fold`, `docs/night/s32diet.md`). On Apple targets, each step's
 //! footprint and its peak since the step before.
 
 use std::path::Path;
 use std::sync::mpsc;
 use std::time::Duration;
 
+use leanvm_rec::pi2::verifier::Fold;
 use leanvm_rec::pipeline::{Options, Pipeline, Proofs};
 
 use crate::{machine, median, memory, phases};
 
 /// Runs the pipeline on the trace in `dir`, π2's rows of `1 << log_width` positions (`circuit::compile::LOG_WIDTH`,
-/// `S32_LOG_WIDTH`); each line of its report goes to `log`, and the summary line (medians of the warm proofs) is
-/// returned.
-pub fn run(dir: &Path, log_width: u8, repeat: usize, log: &mut dyn FnMut(&str)) -> String {
+/// `S32_LOG_WIDTH`), π2's fold `fold`; each line of its report goes to `log`, and the summary line (medians of the
+/// warm proofs) is returned.
+pub fn run(dir: &Path, log_width: u8, fold: Fold, repeat: usize, log: &mut dyn FnMut(&str)) -> String {
     phases::start();
     let (tx, rx) = mpsc::channel::<String>();
     let dir = dir.to_owned();
     // The recorder and the compiler recurse deeply: the pipeline on a thread with a deep stack, its lines sent here.
     let worker = std::thread::Builder::new()
         .stack_size(1 << 30)
-        .spawn(move || prove(&dir, log_width, repeat, &tx))
+        .spawn(move || prove(&dir, log_width, fold, repeat, &tx))
         .expect("a thread");
     for line in rx {
         log(&line);
@@ -31,7 +33,7 @@ pub fn run(dir: &Path, log_width: u8, repeat: usize, log: &mut dyn FnMut(&str)) 
     worker.join().unwrap_or_else(|e| std::panic::resume_unwind(e))
 }
 
-fn prove(dir: &Path, log_width: u8, repeat: usize, tx: &mpsc::Sender<String>) -> String {
+fn prove(dir: &Path, log_width: u8, fold: Fold, repeat: usize, tx: &mpsc::Sender<String>) -> String {
     let say = |line: String| {
         let _ = tx.send(line);
     };
@@ -42,7 +44,7 @@ fn prove(dir: &Path, log_width: u8, repeat: usize, tx: &mpsc::Sender<String>) ->
         dir,
         Options {
             log_width,
-            fold: leanvm_rec::pi2::verifier::Fold::Values,
+            fold,
             fast: false,
             late_stripe: false,
             // π2 at `2^24` positions (D8t): its big tables in files, which iOS does not count.

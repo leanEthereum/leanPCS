@@ -1,6 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 // The membership prover's benchmark (crates/membership/ios_bench, quotient's v5z_bench), the recursion's pipeline
-// (its `recursion`, on the trace bundled as `xmss8`, if any; π2 in S32's rows of 32 or D8t's of 8) and the
+// (its `recursion`, on the trace bundled as `xmss8`, if any; π2 in S32's rows of 32 or D8t's of 8; end to end with
+// the aggregation, S32's two folds) and the
 // aggregation of the benchmarks' openings (mobile/aggregate, on the statement files bundled as `pcs`, if any) on the
 // device: every line they report is logged with NSLog and printed behind the marker `LPQ-RESULT:`.
 #import <XCTest/XCTest.h>
@@ -9,7 +10,10 @@
 
 extern char *lpq_membership_bench(uint32_t repeat, void (*log)(const char *line));
 extern char *lpq_recursion_bench(const char *trace, uint32_t rows, uint32_t repeat, void (*log)(const char *line));
+extern char *lpq_recursion_fold_bench(const char *trace, uint32_t rows, uint32_t sumcheck, uint32_t repeat,
+                                      void (*log)(const char *line));
 extern char *lpq_aggregate_bench(const char *dir, uint32_t repeat, void (*log)(const char *line));
+extern char *lpq_aggregate_file_bench(const char *file, uint32_t repeat, void (*log)(const char *line));
 extern void lpq_free_string(char *s);
 
 static void lpq_log(const char *line) {
@@ -76,6 +80,34 @@ static NSString *lpq_done(char *summary) {
 
 - (void)testRecursionD8t {
     [self recursionWithRows:8];
+}
+
+// End to end, S32 (2.b) and S32 with the sumcheck fold (docs/night/s32diet.md) alternated: each round, for each, the
+// recursion's pipeline (one cold proof, one warm) then the aggregation of its openings (`pcs/b.pcs`, `pcs/sc.pcs`,
+// low memory, one cold proof, one warm), then a 30 s rest.
+- (void)testEndToEnd {
+    NSBundle *bundle = [NSBundle bundleForClass:[self class]];
+    NSString *trace = [bundle pathForResource:@"xmss8" ofType:nil];
+    NSString *pcs = [bundle pathForResource:@"pcs" ofType:nil];
+    if (trace == nil || pcs == nil) {
+        XCTSkip(@"no trace (traces/xmss8) or statement files (pcs) bundled");
+        return;
+    }
+    for (int round = 1; round <= 3; round++) {
+        for (uint32_t sumcheck = 0; sumcheck <= 1; sumcheck++) {
+            NSString *file = [pcs stringByAppendingPathComponent:sumcheck ? @"sc.pcs" : @"b.pcs"];
+            if (![[NSFileManager defaultManager] fileExistsAtPath:file]) {
+                continue;
+            }
+            lpq_start([NSString stringWithFormat:@"end to end, round %d, %@", round,
+                                                 sumcheck ? @"S32 with the sumcheck fold" : @"S32"]);
+            NSString *result = lpq_done(lpq_recursion_fold_bench(trace.fileSystemRepresentation, 32, sumcheck, 1, lpq_log));
+            XCTAssertFalse([result hasPrefix:@"panic"], @"%@", result);
+            result = lpq_done(lpq_aggregate_file_bench(file.fileSystemRepresentation, 1, lpq_log));
+            XCTAssertFalse([result hasPrefix:@"panic"], @"%@", result);
+            [NSThread sleepForTimeInterval:30];
+        }
+    }
 }
 
 @end

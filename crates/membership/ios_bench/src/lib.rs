@@ -314,6 +314,23 @@ pub unsafe extern "C" fn lpq_recursion_bench(
     log: Option<extern "C" fn(*const c_char)>,
 ) -> *mut c_char {
     // SAFETY: the caller's contract.
+    unsafe { lpq_recursion_fold_bench(trace, rows, 0, repeat, log) }
+}
+
+/// [`lpq_recursion_bench`] with π2's fold: `sumcheck` 0 for its values (π2v10), 1 for the sumcheck
+/// (`docs/night/s32diet.md`; rows of 32 only).
+///
+/// # Safety
+/// `trace` is a valid NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lpq_recursion_fold_bench(
+    trace: *const c_char,
+    rows: u32,
+    sumcheck: u32,
+    repeat: u32,
+    log: Option<extern "C" fn(*const c_char)>,
+) -> *mut c_char {
+    // SAFETY: the caller's contract.
     let dir = unsafe { std::ffi::CStr::from_ptr(trace) }
         .to_string_lossy()
         .into_owned();
@@ -323,7 +340,17 @@ pub unsafe extern "C" fn lpq_recursion_bench(
             32 => leanvm_rec::circuit::compile::S32_LOG_WIDTH,
             _ => panic!("rows of {rows}: 8 or 32"),
         };
-        recursion::run(std::path::Path::new(&dir), log_width, repeat.max(1) as usize, emit)
+        let fold = match sumcheck {
+            0 => leanvm_rec::pi2::verifier::Fold::Values,
+            _ => leanvm_rec::pi2::verifier::Fold::Sumcheck,
+        };
+        recursion::run(
+            std::path::Path::new(&dir),
+            log_width,
+            fold,
+            repeat.max(1) as usize,
+            emit,
+        )
     })
 }
 
@@ -360,6 +387,34 @@ pub unsafe extern "C" fn lpq_aggregate_bench(
             );
             emit(&format!("{name}: {}", memory()));
         }
+        summary
+    })
+}
+
+/// The C entry point of the aggregation of one statement file's openings (a NUL-terminated path), as
+/// [`lpq_aggregate_bench`] does for each of its files.
+///
+/// # Safety
+/// `file` is a valid NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lpq_aggregate_file_bench(
+    file: *const c_char,
+    repeat: u32,
+    log: Option<extern "C" fn(*const c_char)>,
+) -> *mut c_char {
+    // SAFETY: the caller's contract.
+    let file = unsafe { std::ffi::CStr::from_ptr(file) }.to_string_lossy().into_owned();
+    c_run(log, |emit| {
+        let summary = aggregate::run(
+            &[file],
+            0,
+            repeat.max(1) as usize,
+            aggregate::Memory::Low,
+            aggregate::MIN_LOG_INV_RATE,
+            None,
+            emit,
+        );
+        emit(&format!("after: {}", memory()));
         summary
     })
 }
