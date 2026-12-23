@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Sound.ChainDefs
+public import Pi2.Sound.CommitFacts
 
 /-!
 # π2's chain in the experiment
@@ -215,11 +216,6 @@ theorem Pr_chainHit_le (fold : Fold) (d : Spec.Recursion.Deployment) (program : 
       · exact fun h ↦ hV (chainHitV_of (fun rd h' ↦ by cases h'; exact ⟨rfl, rfl⟩) h)
 
 /-! ## The cut experiment's record -/
-
-theorem always_and {α : Type} {P Q : α → Prop} :
-    ∀ {c : Rpm.Comp α}, Always c P → Always c Q → Always c fun a ↦ P a ∧ Q a
-  | .pure _, hp, hq => ⟨hp, hq⟩
-  | .query _ k, hp, hq => fun r ↦ always_and (c := k r) (hp r) (hq r)
 
 /-- **A computation's property is its record's.** -/
 theorem always_recorded_fst {α : Type} {P : α → Prop} :
