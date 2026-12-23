@@ -154,3 +154,9 @@ theorem zeroPorts_sound (hok : F.ok c = true) (hw : Satisfied c w) {graph : Spec
 end Pi2.Circuit
 
 end
+
+/-- info: 'Pi2.Circuit.stmtPort_public' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.stmtPort_public
+
+/-- info: 'Pi2.Circuit.zeroPorts_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.zeroPorts_sound

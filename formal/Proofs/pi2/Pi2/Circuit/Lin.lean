@@ -275,3 +275,12 @@ end Flow
 end Pi2.Circuit
 
 end
+
+/-- info: 'Pi2.Circuit.Flow.linOf_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.Flow.linOf_eval
+
+/-- info: 'Pi2.Circuit.Flow.isBit_sq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.Flow.isBit_sq
+
+/-- info: 'Pi2.Circuit.linEq_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.linEq_eval

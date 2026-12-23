@@ -164,3 +164,9 @@ theorem constantBits_getD (B : Spec.Bytes) {i : Nat} (hi : i < 8 * B.length) :
 end Pi2.Circuit
 
 end
+
+/-- info: 'Pi2.Circuit.sum_bits_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.sum_bits_eq
+
+/-- info: 'Pi2.Circuit.beWord_bit' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.beWord_bit

@@ -514,3 +514,12 @@ theorem claim_msg (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F
 end Pi2.Circuit
 
 end
+
+/-- info: 'Pi2.Circuit.chunks_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.chunks_bytes
+
+/-- info: 'Pi2.Circuit.free_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.free_bits
+
+/-- info: 'Pi2.Circuit.claim_msg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.claim_msg

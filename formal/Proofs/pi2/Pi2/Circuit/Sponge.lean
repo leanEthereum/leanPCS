@@ -270,3 +270,9 @@ end Sound
 end Pi2.Circuit
 
 end
+
+/-- info: 'Pi2.Circuit.runInsts_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.runInsts_sound
+
+/-- info: 'Pi2.Circuit.chain_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.chain_sound

@@ -160,3 +160,9 @@ theorem claimPort_limbs (hok : F.ok c = true) (hw : Satisfied c w) {insts : Arra
 end Pi2.Circuit
 
 end
+
+/-- info: 'Pi2.Circuit.hash_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.hash_bits
+
+/-- info: 'Pi2.Circuit.claimPort_limbs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.claimPort_limbs

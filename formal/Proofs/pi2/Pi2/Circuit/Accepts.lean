@@ -181,3 +181,9 @@ theorem pi2CircuitAccepts_of_check (h : acceptsCheck rows graph iv = true) :
 end Pi2.Circuit
 
 end
+
+/-- info: 'Pi2.Circuit.graph_run_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.graph_run_eq
+
+/-- info: 'Pi2.Circuit.pi2CircuitAccepts_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Circuit.pi2CircuitAccepts_of_check
