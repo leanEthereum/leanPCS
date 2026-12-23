@@ -11,6 +11,8 @@ public import Pi1.Heap.LeanIsa
 public import Pi1.Rounds.RecStatement
 public import Pi1.Rounds.Bus
 public import Pi1.Rounds.Mle
+public import Pi1.Rounds.Batch3
+public import Pi1.Rounds.Draws
 
 /-!
 # Pi1
