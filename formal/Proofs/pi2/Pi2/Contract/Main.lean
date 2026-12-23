@@ -311,6 +311,91 @@ theorem runS_reduce_finish {β : Type} (s : ChanM Id β) (c : Chan) :
     rw [runS_bind, runS_finish]
     by_cases h : c'.cursor = c'.data.length <;> simp [h, runS_pure]
 
+theorem publicInputOf_some {claim pi : Bytes} (h : publicInputOf claim = some pi) : pi = claim.drop 34 := by
+  unfold publicInputOf at h
+  split at h
+  · split_ifs at h
+    cases h
+    rfl
+  · cases h
+
+theorem W_ne_zero {g : Graph} {L : List Node} (hg : Replayable g L) (d : Bytes) {i : Nat} (hi : isWord L i = true) :
+    W g d i ≠ 0 ↔ V g d i ≠ 0 := by
+  rw [ofE_V hg d hi, Ne, ofE_zero_iff]
+
+/-! ## The contract is the verifier -/
+
+/-- **The contract is the verifier**, on every calldata, given what the replay establishes of its graph and the
+deployment's facts. -/
+theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSpec} {R : ReducedR} {rsF : RS}
+    {setup : Nat × Nat × Nat} (hF : Facts fold L spec R rsF setup) (hD : Deployed fold spec) (d : Bytes) :
+    contract fold d = verifyFrame fold d := by
+  obtain ⟨seed, st, rs1, hseed, hst, hred, hcur, hnz⟩ := verifyR_parts hF.replay
+  have hseedNode := look_spec (Index.of_sound L) hseed
+  have hentry : entryOk fold.graph d =
+      (d.length == base + rsF.cursor && (publicInputOf (d.take base)).isSome) := by
+    rw [publicInputOf_take]
+    unfold entryOk
+    rw [hF.inputLen, hF.keyLen, hF.msgLen]
+    rcases h : d.length == base + rsF.cursor
+    · simp
+    · have hl : base ≤ d.length := by simp at h; omega
+      simp [hl]
+  rw [contract, run_eq _ hF.zero, verifyFrame_eq fold hD.1, hentry]
+  rcases hpi : publicInputOf (d.take base) with _ | pi
+  · simp
+  have hbase : base ≤ d.length := by
+    have := publicInputOf_take d
+    rw [hpi] at this
+    simp only [Option.isSome_some] at this
+    exact of_decide_eq_true (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp this.symm).1).1
+  have hpi_eq : pi = (d.take base).drop 34 := publicInputOf_some hpi
+  subst hpi_eq
+  let C : Ctx := ⟨fold.graph, L, Index.of L, d, hF.replayable, Index.of_sound L, hbase⟩
+  have hst' : C.IsL st (statementWords ((d.take base).drop 34)) := C.statementR_is st hst
+  have hR0 : C.Rel ⟨0, 0, seed, [], false⟩
+      (Chan.init (keccak256 (spec.fold.name ++ (referenceInstance fold).iv ++ d.take base)) (d.drop base)) :=
+    ⟨rfl, rfl, rfl, (C.W_seed hseedNode hD.2 hF.seedLen).symm, Nat.zero_le _, by simp⟩
+  obtain ⟨ok, bad⟩ := (Ctx.Sim.reduce C spec hF.values hF.reads hF.logRow hst').2 _ _ _ _ hR0 hred
+  dsimp only
+  rw [runS_reduce_finish]
+  simp only [Option.isSome_some, Bool.and_true]
+  by_cases hg : C.Good rs1
+  · obtain ⟨r, c', hrun, hrel, hR'⟩ := ok hg
+    rw [hrun]
+    obtain ⟨hd', hc', -, -, -⟩ := hR'
+    have hlen' : c'.data.length = d.length - base := by rw [hd']; exact List.length_drop
+    by_cases hl : d.length = base + rsF.cursor
+    · have hfin : c'.cursor = c'.data.length := by rw [hc', hlen', ← hcur]; omega
+      have hnz' : (fold.graph.nonzero.all fun i ↦ W fold.graph d i != 0) = true := by
+        rw [hF.nonzero, List.all_eq_true]
+        intro i hi
+        have := hg.2 i (by rw [← hnz]; exact hi)
+        simpa using (W_ne_zero hF.replayable d (hF.nonzeroWord i hi)).mpr this
+      simp only [hl, beq_self_eq_true, hnz', and_self, ↓reduceIte, hfin, Option.map_some]
+      congr 1
+      show _ = Frame.h40 Frame.statementTag (r.hashes ++ ((referenceInstance fold).claims r).map Frame.claimHash).flatten
+      have hh : r.hashes.flatten = bytesAt d base (40 * 3) := C.hashes_eq (by rw [← hF.hashes]; exact hrel.1)
+      have hc : ((referenceInstance fold).claims r).map Frame.claimHash =
+          fold.graph.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals fold.graph d) c) := by
+        rw [← C.claims_eq hF.calls hF.setupBytes hrel, hF.claims, List.map_map]
+        rfl
+      rw [hF.given, List.flatten_append, hh, hc]
+    · have hfin : ¬ c'.cursor = c'.data.length := by rw [hc', hlen', ← hcur]; omega
+      simp [hl, hfin]
+  · rw [bad hg]
+    simp only [Option.map_none]
+    split_ifs with hcond
+    · obtain ⟨hl, hnz'⟩ := hcond
+      simp only [beq_iff_eq] at hl
+      exfalso
+      apply hg
+      refine ⟨by show rs1.cursor ≤ (d.drop base).length; rw [List.length_drop, ← hcur]; omega, fun i hi ↦ ?_⟩
+      have hi' : i ∈ fold.graph.nonzero := by rw [hF.nonzero, hnz]; exact hi
+      have := List.all_eq_true.mp hnz' i hi'
+      exact (W_ne_zero hF.replayable d (hF.nonzeroWord i (by rw [hnz]; exact hi))).mp (by simpa using this)
+    · rfl
+
 end Pi2.Contract
 
 end
