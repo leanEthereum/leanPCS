@@ -444,6 +444,16 @@ theorem inverse_spec (x : Nat) (hx : isWord x = true) : Holds (inverse x) fun r 
   rw [hr, hs, hp1, hmv, hNv, ← pow_add, show 2 ^ 63 - 1 + (2 ^ 63 - 1) = 2 ^ 64 - 2 by norm_num, hpow,
     E.inv_def]
 
+
+/-- info: 'Membership.Contract.W_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.W_lt
+
+/-- info: 'Membership.Contract.inverse_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.inverse_spec
+
+/-- info: 'Membership.Contract.backInv_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.backInv_spec
+
 end Membership.Contract
 
 end

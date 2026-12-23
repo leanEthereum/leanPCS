@@ -527,6 +527,16 @@ theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) 
   have hprod : (den I).prod ≠ 0 := fun h ↦ hnz (by rw [checkVal, foldl_mul_eq_prod, h, zero_mul, zero_mul])
   exact stageC_spec I hI A hAok B hBok hprod hall o hC
 
+
+/-- info: 'Membership.Contract.Formula.claimsAt_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.Formula.claimsAt_eq
+
+/-- info: 'Membership.Contract.checkId_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.checkId_spec
+
+/-- info: 'Membership.Contract.reduceIds_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.reduceIds_spec
+
 end Membership.Contract
 
 end

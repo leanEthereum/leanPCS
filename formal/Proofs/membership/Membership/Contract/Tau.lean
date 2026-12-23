@@ -633,6 +633,10 @@ theorem tau_eq : rowsVanishing 23 = tauK := by
   rw [e, tauRows_eq, tauFold 22 le_rfl]
   decide +kernel
 
+
+/-- info: 'Membership.Contract.Program.tau_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.Program.tau_eq
+
 end Membership.Contract.Program
 
 end

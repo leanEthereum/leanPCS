@@ -29,6 +29,25 @@ theorem y3_eq : y3 = y3E := by decide +kernel
 
 theorem limbCoordinates_eq : limbCoordinates = ((e0E, e1E), scaleE) := by decide +kernel
 
+
+/-- info: 'Membership.Contract.Program.gamma_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.Program.gamma_eq
+
+/-- info: 'Membership.Contract.Program.pinPoints_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.Program.pinPoints_eq
+
+/-- info: 'Membership.Contract.Program.pinWeights_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.Program.pinWeights_eq
+
+/-- info: 'Membership.Contract.Program.pinConst_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.Program.pinConst_eq
+
+/-- info: 'Membership.Contract.Program.y3_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.Program.y3_eq
+
+/-- info: 'Membership.Contract.Program.limbCoordinates_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.Program.limbCoordinates_eq
+
 end Membership.Contract.Program
 
 end

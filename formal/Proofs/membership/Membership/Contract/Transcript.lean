@@ -240,6 +240,13 @@ theorem leafOK : LeafOK d (leafVals d) where
 
 end Leaves
 
+
+/-- info: 'Membership.Contract.reduce_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.reduce_eq
+
+/-- info: 'Membership.Contract.leafOK' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.leafOK
+
 end Membership.Contract
 
 end

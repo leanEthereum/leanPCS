@@ -171,6 +171,10 @@ theorem vals_absorb {k s : Nat} {xs : List Nat} (h : nodesL[k]? = some (.absorb 
 
 attribute [irreducible] W
 
+
+/-- info: 'Membership.Contract.vals_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.vals_getD
+
 end Membership.Contract
 
 end

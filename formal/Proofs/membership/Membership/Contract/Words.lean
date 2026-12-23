@@ -351,6 +351,19 @@ theorem toE_calldata16 {r : Bytes} (h : r.length = 40) :
   rw [← ofE_rootHalves_fst (by omega), wordModulus, Nat.mod_eq_of_lt (by have := ofE_lt (rootHalves r).1; omega),
     toE_ofE]
 
+
+/-- info: 'Membership.Contract.frobWord_ofE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.frobWord_ofE
+
+/-- info: 'Membership.Contract.toE_xor' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.toE_xor
+
+/-- info: 'Membership.Contract.wordBytes_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.wordBytes_tail
+
+/-- info: 'Membership.Contract.halvesRoot_rootHalves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Contract.halvesRoot_rootHalves
+
 end Membership.Contract
 
 end
