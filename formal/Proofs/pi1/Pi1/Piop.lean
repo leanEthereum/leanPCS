@@ -8,6 +8,8 @@ public import Pi1.Piop.Op4
 public import Pi1.Piop.Sound4a
 public import Pi1.Piop.Sound4b
 public import Pi1.Piop.Adapt
+public import Pi1.Piop.Counts
+public import Pi1.Piop.Narrow4
 
 /-!
 # π1-rec4's round-by-round PIOP
