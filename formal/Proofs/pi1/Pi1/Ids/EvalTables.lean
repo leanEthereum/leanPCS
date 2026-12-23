@@ -367,8 +367,181 @@ theorem flushStepE_spec (cols : List ℕ) (hS : SentOK sent (xOf t pt ev))
       · rw [← L1]; grind
       · rw [← L2]; grind
 
+/-- `table_part`'s flushes. -/
+def flushFoldE (L : List (List Form × List Form)) (acc : E × E × Array (Relation E)) (vs : List E) :
+    E × E × Array (Relation E) :=
+  foldReads (flushStepE t pt weights beta sent) (flushReadsE (sentPatternE t)) L acc vs
+
+theorem flushStepE_mono (acc : E × E × Array (Relation E)) (pp : List Form × List Form) (vs : List E) :
+    ∀ r ∈ acc.2.2, r ∈ (flushStepE t pt weights beta sent acc pp vs).2.2 := by
+  obtain ⟨pull, push, rels⟩ := acc
+  intro r hr
+  unfold flushStepE
+  dsimp only at hr ⊢
+  split_ifs <;> simp [hr]
+
+theorem flushFoldE_mono : ∀ (L : List (List Form × List Form)) (acc : E × E × Array (Relation E)) (vs : List E),
+    ∀ r ∈ acc.2.2, r ∈ (flushFoldE t pt weights beta sent L acc vs).2.2
+  | [], _, _, _, h => h
+  | fl :: L, acc, _, r, h => flushFoldE_mono L _ _ r (flushStepE_mono t pt weights beta sent acc fl _ r h)
+
+theorem flushStepE_rels (acc : E × E × Array (Relation E)) (pp : List Form × List Form) (vs : List E)
+    (h : TableRels t pt acc.2.2) : TableRels t pt (flushStepE t pt weights beta sent acc pp vs).2.2 := by
+  obtain ⟨pull, push, rels⟩ := acc
+  intro r hr tm htm
+  unfold flushStepE at hr
+  dsimp only at hr h
+  split_ifs at hr <;> simp only [Array.mem_push] at hr <;>
+    first
+    | exact h r hr tm htm
+    | (rcases hr with (hr | rfl) | rfl <;> first | exact h r hr tm htm |
+        (obtain ⟨ck, -, rfl⟩ := List.mem_map.mp htm; exact ⟨_, _, rfl⟩))
+    | (rcases hr with hr | rfl <;> first | exact h r hr tm htm |
+        (obtain ⟨ck, -, rfl⟩ := List.mem_map.mp htm; exact ⟨_, _, rfl⟩))
+
+theorem flushFoldE_rels : ∀ (L : List (List Form × List Form)) (acc : E × E × Array (Relation E)) (vs : List E),
+    TableRels t pt acc.2.2 → TableRels t pt (flushFoldE t pt weights beta sent L acc vs).2.2
+  | [], _, _, h => h
+  | fl :: L, acc, _, h => flushFoldE_rels L _ _ (flushStepE_rels t pt weights beta sent acc fl _ h)
+
+/-- A flush's facts: its tuples of one length, every product of two columns with a sent one. -/
+def FlushOK (cols : List ℕ) (fl : List Form × List Form) : Prop :=
+  fl.1.length = fl.2.length ∧ LinForms cols fl.1 = true ∧ LinForms cols fl.2 = true ∧
+    LinForms cols (flushDifference fl.2 fl.1) = true
+
+theorem flushFoldE_spec (cols : List ℕ) (hS : SentOK sent (xOf t pt ev))
+    (hsent : ∀ c ∈ cols, (sent[c]?.join).isSome) :
+    ∀ (L : List (List Form × List Form)) (acc : E × E × Array (Relation E)) (vs : List E),
+      (∀ fl ∈ L, FlushOK cols fl) →
+      (∀ r ∈ acc.2.2, r ∈ (flushFoldE t pt weights beta sent L acc vs).2.2) ∧
+      (TableRels t pt acc.2.2 → TableRels t pt (flushFoldE t pt weights beta sent L acc vs).2.2) ∧
+      ((∀ r ∈ (flushFoldE t pt weights beta sent L acc vs).2.2, RelHolds ev r) →
+        (flushFoldE t pt weights beta sent L acc vs).1 =
+          acc.1 * (L.map fun fl ↦ beta + tupleVal fl.1 weights (xOf t pt ev)).prod ∧
+        (flushFoldE t pt weights beta sent L acc vs).2.1 =
+          acc.2.1 * (L.map fun fl ↦ beta + tupleVal fl.2 weights (xOf t pt ev)).prod)
+  | [], acc, _, _ => ⟨fun _ h ↦ h, id, fun _ ↦ by simp [flushFoldE, foldReads]⟩
+  | fl :: L, acc, vs, hL => by
+    obtain ⟨hl, h1, h2, h3⟩ := hL fl List.mem_cons_self
+    have hstep := flushStepE_spec t pt weights beta sent ev cols hS hsent acc fl
+      (vs.take (flushReadsE (sentPatternE t) fl)) hl h1 h2 h3
+    have ih := flushFoldE_spec cols hS hsent L
+      (flushStepE t pt weights beta sent acc fl (vs.take (flushReadsE (sentPatternE t) fl)))
+      (vs.drop (flushReadsE (sentPatternE t) fl)) fun fl' h ↦ hL fl' (List.mem_cons_of_mem _ h)
+    have e : flushFoldE t pt weights beta sent (fl :: L) acc vs = flushFoldE t pt weights beta sent L
+        (flushStepE t pt weights beta sent acc fl (vs.take (flushReadsE (sentPatternE t) fl)))
+        (vs.drop (flushReadsE (sentPatternE t) fl)) := rfl
+    rw [e]
+    refine ⟨fun r hr ↦ ih.1 r (hstep.1 r hr), fun h ↦ ih.2.1 (hstep.2.1 h), fun hold ↦ ?_⟩
+    obtain ⟨i1, i2⟩ := ih.2.2 hold
+    obtain ⟨s1, s2⟩ := hstep.2.2 fun r hr ↦ hold r (ih.1 r hr)
+    rw [i1, i2, s1, s2, List.map_cons, List.prod_cons, List.map_cons, List.prod_cons, mul_assoc, mul_assoc]
+    exact ⟨rfl, rfl⟩
+
 end Flush
 
-end Pi1.Ids
+/-! ## A table's part -/
 
-end
+/-- **A table's facts**: its sent columns inside it, its flushes paired, each `FlushOK`. -/
+def LinTable (t : Table) : Bool :=
+  (sentColumns t).all (· < t.width) && t.flushes.pull.length == t.flushes.push.length &&
+    (t.flushes.pull.zip t.flushes.push).all fun fl ↦ fl.1.length == fl.2.length &&
+      LinForms (sentColumns t) fl.1 && LinForms (sentColumns t) fl.2 &&
+      LinForms (sentColumns t) (flushDifference fl.2 fl.1)
+
+set_option maxRecDepth 100000 in
+/-- **The Keccak VM's tables have their facts.** -/
+theorem linTable_tables : tables.all LinTable = true := by decide +kernel
+
+theorem tablePartE_eq (t : Table) (r : ℕ) (weights : List E) (beta : E) (w vals : List E) :
+    (tablePartE t r weights beta w vals).1 =
+      (⟨(flushFoldE t (w.take r) weights beta (tableSentE t (w.take r) (vals.take (sentColumns t).length)).1
+          (t.flushes.pull.zip t.flushes.push)
+          (1, 1, (tableSentE t (w.take r) (vals.take (sentColumns t).length)).2)
+          (vals.drop (sentColumns t).length)).1,
+        (flushFoldE t (w.take r) weights beta (tableSentE t (w.take r) (vals.take (sentColumns t).length)).1
+          (t.flushes.pull.zip t.flushes.push)
+          (1, 1, (tableSentE t (w.take r) (vals.take (sentColumns t).length)).2)
+          (vals.drop (sentColumns t).length)).2.1,
+        (tableSentE t (w.take r) (vals.take (sentColumns t).length)).1⟩,
+       (flushFoldE t (w.take r) weights beta (tableSentE t (w.take r) (vals.take (sentColumns t).length)).1
+          (t.flushes.pull.zip t.flushes.push)
+          (1, 1, (tableSentE t (w.take r) (vals.take (sentColumns t).length)).2)
+          (vals.drop (sentColumns t).length)).2.2.toList) := rfl
+
+theorem getD_getD_of_join {a : Array (Option E)} {c : ℕ} {v : E} (h : a[c]?.join = some v) :
+    (a.getD c none).getD default = v := by
+  rw [Array.getD_eq_getD_getElem?]
+  rcases hc : a[c]? with _ | x
+  · rw [hc] at h; cases h
+  · rw [hc] at h
+    simp only [Option.join_some] at h
+    subst h
+    rfl
+
+/-- **A table's part at `t`**, where its relations hold and its values suffice: its pull and push products are the
+flushes' fingerprints at the columns' claims, its sent values the claims. -/
+theorem tablePartE_spec (t : Table) (hlin : LinTable t = true) (r : ℕ) (weights : List E) (beta : E)
+    (w vals : List E) (ev : Column → List E → E) (hlen : (sentColumns t).length ≤ vals.length)
+    (hold : ∀ rel ∈ (tablePartE t r weights beta w vals).1.2, RelHolds ev rel) :
+    (tablePartE t r weights beta w vals).1.1.pull =
+        ((t.flushes.pull.zip t.flushes.push).map fun fl ↦ beta + tupleVal fl.1 weights (xOf t (w.take r) ev)).prod ∧
+      (tablePartE t r weights beta w vals).1.1.push =
+        ((t.flushes.pull.zip t.flushes.push).map fun fl ↦ beta + tupleVal fl.2 weights (xOf t (w.take r) ev)).prod ∧
+      ∀ c ∈ sentColumns t, ((tablePartE t r weights beta w vals).1.1.sent.getD c none).getD default =
+        xOf t (w.take r) ev c := by
+  simp only [LinTable, Bool.and_eq_true, List.all_eq_true, beq_iff_eq, decide_eq_true_eq] at hlin
+  obtain ⟨⟨hw, -⟩, hfl⟩ := hlin
+  rw [tablePartE_eq] at hold ⊢
+  simp only [Array.mem_toList_iff] at hold
+  generalize hS : tableSentE t (w.take r) (vals.take (sentColumns t).length) = S at hold ⊢
+  have hspec := tableSentE_spec t (w.take r) ((sentColumns t).zip (vals.take (sentColumns t).length))
+    (Array.replicate t.width none, #[]) (fun i v h ↦ by
+      simp only [Array.getElem?_replicate] at h; split_ifs at h <;> simp at h) (fun r h ↦ by simp at h)
+  have hSdef : tableSentE t (w.take r) (vals.take (sentColumns t).length) =
+      ((sentColumns t).zip (vals.take (sentColumns t).length)).foldl
+        (fun (acc : Array (Option E) × Array (Relation E)) cv ↦
+          (acc.1.set! cv.1 (some cv.2), acc.2.push ⟨[term (.table t.opcode cv.1) (w.take r) 1], cv.2⟩))
+        (Array.replicate t.width none, #[]) := rfl
+  rw [← hSdef, hS] at hspec
+  obtain ⟨hs1, -, hsz, hs4⟩ := hspec
+  have hmono := flushFoldE_mono t (w.take r) weights beta S.1 (t.flushes.pull.zip t.flushes.push) (1, 1, S.2)
+    (vals.drop (sentColumns t).length)
+  have hSok : SentOK S.1 (xOf t (w.take r) ev) := fun i v h ↦ by
+    have := hold _ (hmono _ (hs1 i v h))
+    simp only [RelHolds, term, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero,
+      one_mul] at this
+    exact this.symm
+  have hsent : ∀ c ∈ sentColumns t, (S.1[c]?.join).isSome := fun c hc ↦ hs4 c (Or.inl ⟨by
+      rw [List.map_fst_zip (by simp; omega)]; exact hc, by simpa using hw c hc⟩)
+  obtain ⟨-, -, hf⟩ := flushFoldE_spec t (w.take r) weights beta S.1 ev (sentColumns t) hSok hsent
+    (t.flushes.pull.zip t.flushes.push) (1, 1, S.2) (vals.drop (sentColumns t).length) fun fl h ↦ by
+      obtain ⟨⟨⟨a, b⟩, c⟩, d⟩ := hfl fl h
+      exact ⟨a, b, c, d⟩
+  obtain ⟨e1, e2⟩ := hf hold
+  refine ⟨by rw [e1, one_mul], by rw [e2, one_mul], fun c hc ↦ ?_⟩
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hsent c hc)
+  rw [getD_getD_of_join hv]
+  exact hSok c v hv
+
+/-- **A table's part's relations** are of the table's columns at `w_{<h}`. -/
+theorem tablePartE_terms (t : Table) (r : ℕ) (weights : List E) (beta : E) (w vals : List E) :
+    ∀ rel ∈ (tablePartE t r weights beta w vals).1.2, ∀ tm ∈ rel.terms,
+      ∃ c k, tm = term (.table t.opcode c) (w.take r) k := by
+  rw [tablePartE_eq]
+  simp only [Array.mem_toList_iff]
+  generalize hS : tableSentE t (w.take r) (vals.take (sentColumns t).length) = S
+  have hspec := tableSentE_spec t (w.take r) ((sentColumns t).zip (vals.take (sentColumns t).length))
+    (Array.replicate t.width none, #[]) (fun i v h ↦ by
+      simp only [Array.getElem?_replicate] at h; split_ifs at h <;> simp at h) (fun r h ↦ by simp at h)
+  have hSdef : tableSentE t (w.take r) (vals.take (sentColumns t).length) =
+      ((sentColumns t).zip (vals.take (sentColumns t).length)).foldl
+        (fun (acc : Array (Option E) × Array (Relation E)) cv ↦
+          (acc.1.set! cv.1 (some cv.2), acc.2.push ⟨[term (.table t.opcode cv.1) (w.take r) 1], cv.2⟩))
+        (Array.replicate t.width none, #[]) := rfl
+  rw [← hSdef, hS] at hspec
+  have h0 : TableRels t (w.take r) S.2 := fun rel hrel tm htm ↦ by
+    obtain ⟨i, v, rfl⟩ := hspec.2.1 rel hrel
+    simp only [List.mem_singleton] at htm
+    exact ⟨i, 1, htm⟩
+  exact flushFoldE_rels t (w.take r) weights beta S.1 _ _ _ h0
