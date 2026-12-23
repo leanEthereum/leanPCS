@@ -12,6 +12,7 @@ public import PcsUse.Sponge
 public import PcsUse.FrameRpm
 public import PcsUse.Complete
 public import PcsUse.Claim
+public import PcsUse.Games
 public import PcsUse.Zk.Layouts
 public import PcsUse.Zk.Instance
 
@@ -27,7 +28,8 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   opening's claim holds of the words leanPCS's extractor reads under its commitment from the game's log, but with
   probability `k · extractionBound (Q + Qpre + k · 2^15)`; claims on one commitment read one set of words;
 * `PcsUse.Frame`: **the frame** at Keccak-f[1600] (`pcsStatement_inj`: one `pcs_statement`, one list of claims, or a
-  Keccak-256 collision) and **a frame accepted, its openings extracted** (`frame_extracted`, at most 16 claims);
+  Keccak-256 collision) and **a frame accepted, its openings extracted** (`frame_extracted`, at most 16 claims;
+  `frame_extracted_lt`, the first `k`);
 * `PcsUse.Fs`: **fresh answers** (`fresh_le`): at some query of a recorded game's transcript a message gets its first
   hash answer in a bad set of at most `b` digests of the evaluations before it, or a changed answer, with probability
   at most `Q · b / 2^320 + Q² / 2^508`: the Fiat–Shamir challenges of the transcript's evaluations;
@@ -48,6 +50,9 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   extraction at a uniform point, its completeness and Schwartz–Zippel);
 * `PcsUse.Claim`: a claim's bytes decode to the claim (`decodeClaim_claimBytes`), so the verifier on them is the
   verifier on the claim (`verifyBytesWith_claimBytes`);
+* `PcsUse.Games`: a protocol's experiment as a recorded game (`recorded_seq`, `bind_recordedSeq`: a recorded setup and a
+  recorded adversary are one recorded game, the logs one after the other; `Pr_run_recorded`), and the calls
+  (`queryCostAtMost_bind`, `queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);
 * `PcsUse.Zk`: leanPCS's zero-knowledge proof (vendored leanVM `3f48028f`, `LeanVM/Pcs/Zk`)
   generalized to any masked layout (`ZkLayout`, namespace `LeanPcs.Zk.Masked`):
   `zeroKnowledge_holds`, one opening simulated from the claim's value given the layout's facts;

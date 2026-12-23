@@ -264,6 +264,60 @@ theorem frame_extracted {Q Qpiop : ℕ} (hgame : game.QueryCostAtMost Rpm.permut
     exact congrArg some (hv _ (List.getElem_mem hi'))
   · exact absurd hacc (by simp)
 
+/-- **A frame accepted, its first `k` openings extracted**: as `frame_extracted`, for the openings
+of index below `k` (where the frame's claims are known to number `k`, as a PIOP's), at
+`k · extractionBound (Q + Qpiop + k · verifierCallBound)`. -/
+theorem frame_extracted_lt (k : ℕ) {Q Qpiop : ℕ}
+    (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
+    (hpiop : ∀ a input, (piop a input).QueryCostAtMost Rpm.permutationCallCost Qpiop) :
+    Rpm.Pr (Rpm.run (frameExperiment game piop pcsStatementOf attempt))
+        (fun z ↦ z.2.2 = true ∧ ∃ i < k, ∃ o, (attempt z.1).openings[i]? = some o ∧
+          ¬ ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) ≤
+      k * LeanPcs.extractionBound (Q + (Qpiop + k * LeanPcs.verifierCallBound)) := by
+  have hpre : ∀ a, (framePre (piop a) (attempt a).data).QueryCostAtMost Rpm.permutationCallCost
+      Qpiop := fun a ↦ by
+    unfold framePre
+    split
+    · exact hpiop _ _
+    · exact trivial
+  let pre : α → Rpm.Comp (Option Bytes) := fun a ↦ framePre (piop a) (attempt a).data
+  let gate : α → Option Bytes → Bool := fun a b ↦ frameGate (attempt a).data b
+  let ops : α → List (Bytes × Bytes) := fun a ↦ (attempt a).openings
+  let post : α → Option Bytes → List Bool → Rpm.Comp (Option Bytes) :=
+    fun a b _ ↦ framePost pcsStatementOf (attempt a).data (attempt a).openings b
+  let B : OpeningOutcome α (Option Bytes) (Option Bytes) → Prop :=
+    fun z ↦ ∃ i < k, BrokenAt ops LeanPcs.pcsExtractor i z
+  have hfix := Pr_run_map (fixVerdicts gate ops) (openingExperiment game pre gate ops post) B
+  rw [← openingExperiment_fixVerdicts] at hfix
+  calc _ = Rpm.Pr (Rpm.run (openingExperiment game pre gate ops post)) (fun z ↦
+          frameVerdict (attempt (fixVerdicts gate ops z).value).data
+            (attempt (fixVerdicts gate ops z).value).openings (fixVerdicts gate ops z).checked
+            (fixVerdicts gate ops z).verdicts (fixVerdicts gate ops z).rest = true ∧
+          ∃ i < k, ∃ o, (attempt (fixVerdicts gate ops z).value).openings[i]? = some o ∧
+            ¬ ClaimExtracted LeanPcs.pcsExtractor (fixVerdicts gate ops z).log o.1) := by
+        rw [frameExperiment_eq, Pr_run_map, frameOpenings]
+        conv_lhs => rw [openingExperiment_fixVerdicts]
+        rw [Pr_run_map]
+    _ ≤ Rpm.Pr (Rpm.run (openingExperiment game pre gate ops post))
+          (fun z ↦ B (fixVerdicts gate ops z)) := Pr_run_mono _ ?_
+    _ = Rpm.Pr (Rpm.run (openingExperiment game pre gate ops post)) B := hfix.symm
+    _ ≤ _ := openings_extracted_lt game pre gate ops post LeanPcs.pcsExtractor
+          LeanPcs.extraction_holds k hgame hpre
+  rintro z ⟨hacc, i, hik, o, hoi, hno⟩
+  simp only [fixVerdicts, frameVerdict] at hacc hoi hno ⊢
+  split at hacc
+  · simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hacc
+    obtain ⟨⟨⟨⟨⟨hg, -⟩, -⟩, -⟩, hv⟩, -⟩ := hacc
+    have hi := (List.getElem?_eq_some_iff.mp hoi).1
+    refine ⟨i, hik, o, ?_, hoi, hno⟩
+    simp only [gate, hg, ite_true] at hv ⊢
+    have hi' : i < (fixLen (ops z.value).length z.verdicts).length := by
+      rw [length_fixLen]
+      exact hi
+    rw [List.getElem?_eq_getElem hi']
+    exact congrArg some (hv _ (List.getElem_mem hi'))
+  · exact absurd hacc (by simp)
+
 end FrameGame
 
 end PcsUse
