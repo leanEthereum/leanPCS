@@ -22,6 +22,8 @@ public import KeccakVmProofs.KeccakArith.SMemChannel
 public import KeccakVmProofs.KeccakArith.SStateWalk
 public import KeccakVmProofs.KeccakArith.Sha3Table
 public import KeccakVmProofs.KeccakArith.Walk
+public import KeccakVmProofs.Bridge
+public import KeccakVmProofs.End
 public import KeccakVmProofs.KeccakArith.WitnessOf
 public import KeccakVmProofs.KeccakFlock.Bits
 public import KeccakVmProofs.KeccakFlock.Block
