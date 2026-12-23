@@ -72,6 +72,48 @@ noncomputable def iPolyOf (scalars : List E) (W : WWords inst) (α γ : E) (Q : 
     (cOf omega (VerifierSpec.of inst.circuit).portTerms.length (tauOf (VerifierSpec.of inst.circuit))
       (pubOf (VerifierSpec.of inst.circuit) scalars.toArray (gammasOf (VerifierSpec.of inst.circuit) γ)) α)
 
+/-! ## The sumcheck's rounds -/
+
+/-- A head of the four values the sumcheck's tail reads: the public scalars, `α`, `γ`, `t`. -/
+def headOf (scalars : List E) (α γ t : E) : Head := ⟨scalars, [], [], [], [], 0, 0, α, γ, t⟩
+
+/-- The cells' points `y_l(c) = w_l + ω_(c >> l)`. -/
+def ySum (m : ℕ) (t : E) : ℕ → ℕ → E := fun c l ↦ at! (digits t m) l + omega (c >>> l)
+
+/-- A point of the sumcheck's `2r` variables, all zero. -/
+def pointZero (r : ℕ) : Array E := Array.replicate (2 * r) 0
+
+/-- **The last round's biaffine form** (`Pi2.Piop.tail_form`), chosen at the zero point. -/
+noncomputable def formOf (spec : VerifierSpec) (head : Head) (sigma : E) : Biaffine E :=
+  Classical.choose (tail_form spec head (pointZero spec.logRow) 0 0 sigma)
+
+/-- The pushes' denominator in the last round (`Pi2.Piop.tail_form`'s `D`). -/
+noncomputable def denOf (spec : VerifierSpec) (head : Head) (sigma : E) : E :=
+  Classical.choose (Classical.choose_spec (tail_form spec head (pointZero spec.logRow) 0 0 sigma))
+
+theorem formOf_spec (spec : VerifierSpec) (head : Head) (sigma : E) :
+    (∀ p q : Array E, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow →
+      (Tail.of spec head (pointZero spec.logRow) 0 0).xCoefficient head.t sigma * at! p 0 +
+        (Tail.of spec head (pointZero spec.logRow) 0 0).yCoefficient *
+          (pushesBilinear spec (Tail.of spec head (pointZero spec.logRow) 0 0).at_ p q).1 =
+        (formOf spec head sigma).eval (2 ^ spec.logRow) (at! p) (at! q)) ∧
+      ∀ p q : Array E, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow →
+        (pushesBilinear spec (Tail.of spec head (pointZero spec.logRow) 0 0).at_ p q).2 = denOf spec head sigma :=
+  Classical.choose_spec (Classical.choose_spec (tail_form spec head (pointZero spec.logRow) 0 0 sigma))
+
+/-- **The sumcheck's polynomial** `F̂`, at the true fold values of `W` at `t` and `σ(t) = sigma`. -/
+noncomputable def fOf (W : WWords inst) (scalars : List E) (α γ t sigma : E) : (ℕ → E) → E :=
+  thetaZ (formOf (VerifierSpec.of inst.circuit) (headOf scalars α γ t) sigma) inst.circuit.logRow
+    (ySum inst.circuit.logN t) (foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) t)
+
+/-- Round `round`'s message: `msgs[round − 1]`, none for round `0`. -/
+def msgOf (msgs : List (E × E)) (round : ℕ) : E × E := if round > 0 then msgs.getD (round - 1) (0, 0) else (0, 0)
+
+/-- **The state before round `i`**. -/
+def partialState (vars : ℕ) (first : List E) (msgs : List (E × E)) (xs : List E) (i : ℕ) : RoundState :=
+  (List.range i).foldl (fun st round ↦ roundStep vars round st (msgOf msgs round) (xs.getD round 0))
+    (initState vars first)
+
 /-- **What the bad sets take of an instance**: the circuit's shape, `σ` into the tags on `V_m` (read from the setup's
 polynomial), the tags below `2^36`, the sizes, the stacks' variables. -/
 structure Facts : Prop where
@@ -85,6 +127,7 @@ structure Facts : Prop where
   logRow : inst.circuit.logRow ≤ 5
   pubJ_le : pubJ inst.circuit ≤ 2 ^ 24
   maxGamma_le : inst.circuit.maxGamma ≤ 2 ^ 10
+  groupsInRow : ∀ g ∈ (VerifierSpec.of inst.circuit).groups, ∀ x ∈ g.formula.cells, x < 2 ^ inst.circuit.logRow
 
 /-! ## The bad sets -/
 
@@ -100,7 +143,12 @@ noncomputable def badSets : BadSets where
       at! a k ≠ foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) t k) ∧
     foldAt inst.circuit.logRow (at! a) ρ =
       foldAt inst.circuit.logRow (foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) t) ρ
-  x _ _ _ _ _ _ _ _ _ _ _ _ := False
+  x inst scalars W α γ _ t i first msgs xs x := Facts inst ∧ i < 2 * inst.circuit.logRow ∧
+    ¬ Good (fOf inst W scalars α γ t ((sigmaPolyOf inst).eval t)) (2 * inst.circuit.logRow) i
+      (partialState (2 * inst.circuit.logRow) first msgs xs i) ∧
+    Good (fOf inst W scalars α γ t ((sigmaPolyOf inst).eval t)) (2 * inst.circuit.logRow) (i + 1)
+      (roundStep (2 * inst.circuit.logRow) i (partialState (2 * inst.circuit.logRow) first msgs xs i) (msgOf msgs i)
+        x)
 
 open Classical in
 theorem card_alpha (scalars : List E) (W : WWords inst) :
@@ -167,6 +215,28 @@ theorem card_rho (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords in
         omega
     · rw [filter_false_of_mem fun ρ _ h ↦ hne h.2.1]; exact Nat.zero_le _
   · rw [filter_false_of_mem fun ρ _ h ↦ hf h.1]; exact Nat.zero_le _
+
+theorem partialState_size (vars : ℕ) (first : List E) (msgs : List (E × E)) (xs : List E) :
+    ∀ i, (partialState vars first msgs xs i).2.2.size = vars
+  | 0 => by simp [partialState, initState]
+  | i + 1 => by
+    unfold partialState
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, roundStep_size]
+    exact partialState_size vars first msgs xs i
+
+open Classical in
+theorem card_x (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst) (t : E) (i : ℕ) (first : List E)
+    (msgs : List (E × E)) (xs : List E) :
+    (univ.filter (badSets.x inst scalars W α γ Q t i first msgs xs)).card ≤ 2 ^ 10 := by
+  by_cases h : Facts inst ∧ i < 2 * inst.circuit.logRow ∧
+      ¬ Good (fOf inst W scalars α γ t ((sigmaPolyOf inst).eval t)) (2 * inst.circuit.logRow) i
+        (partialState (2 * inst.circuit.logRow) first msgs xs i)
+  · obtain ⟨-, hi, hbad⟩ := h
+    refine (card_le_card fun x hx ↦ ?_).trans ((card_sumcheckRound_le (thetaZ_deg2 _ _ _ _) hi _
+      (partialState_size _ _ _ _ i) (fun h0 ↦ by subst h0; exact initState_coeffs _ _) (msgOf msgs i) hbad).trans
+      (by norm_num))
+    exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hx).2.2.2.2⟩
+  · rw [filter_false_of_mem fun x _ hx ↦ h ⟨hx.1, hx.2.1, hx.2.2.1⟩]; exact Nat.zero_le _
 
 /-! ## The claims on words of `n` variables -/
 

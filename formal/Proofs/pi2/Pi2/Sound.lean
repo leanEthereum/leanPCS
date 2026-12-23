@@ -6,6 +6,7 @@ public import Pi2.Sound.Rel
 public import Pi2.Sound.Table
 public import Pi2.Sound.Slots
 public import Pi2.Sound.Good
+public import Pi2.Sound.S32
 
 /-!
 # π2's soundness in the recursion
