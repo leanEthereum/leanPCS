@@ -9,6 +9,7 @@ public import PcsUse.Frame
 public import PcsUse.Fs
 public import PcsUse.Stable
 public import PcsUse.Sponge
+public import PcsUse.FrameRpm
 public import PcsUse.Complete
 public import PcsUse.Claim
 public import PcsUse.Zk.Layouts
@@ -38,6 +39,10 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   transcript's answers (`answersOf_of_run`) unless a fresh answer repeats a capacity (`capBad_le`,
   `Q · 2Q / 2^512 + Q² / 2^508`); and Keccak-256 collisions among them (`keccak_eq_of_runs`,
   `keccakCollision_le`);
+* `PcsUse.FrameRpm`: **the frame's binding in the random-permutation model** (`statementCollision_le`): two lists of
+  claims with one `pcs_statement`, both computed in a recorded game over the model's `π`
+  (`always_recorded_pcsStatementWith`), with probability at most
+  `Q · 2Q / 2^512 + Q · Q · 2^64 / 2^320 + 2 Q² / 2^508`;
 * `PcsUse.Complete`: **an honest opening is accepted, however late it is verified** (`honestOpening_accepted`,
   bound `completenessBound`), and **an honest commitment extracts to its words** (`honest_extracted`: leanPCS's
   extraction at a uniform point, its completeness and Schwartz–Zippel);
