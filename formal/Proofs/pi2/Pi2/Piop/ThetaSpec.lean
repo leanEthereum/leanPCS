@@ -41,7 +41,7 @@ theorem isAffOn_at (W j : ℕ) : IsAffOn W fun p ↦ at! p j := by
   by_cases hj : j < W
   · refine ⟨fun c ↦ if c = j then 1 else 0, 0, fun p _ ↦ ?_⟩
     beta_reduce
-    rw [add_zero, sum_eq_single j (fun c _ hc ↦ by beta_reduce; rw [ite_eq_right hc, zero_mul])
+    rw [add_zero, sum_eq_single j (fun c _ hc ↦ by rw [ite_eq_right hc, zero_mul])
       (fun h ↦ absurd (mem_range.mpr hj) h), ite_eq_left rfl, one_mul]
   · exact (isAffOn_const W 0).congr fun p hp ↦ (at!_of_size_le (by omega)).symm
 
@@ -107,13 +107,16 @@ theorem IsAffOn.mul {W : ℕ} {φ ψ : Array E → E} (hφ : IsAffOn W φ) (hψ 
   ⟨⟨fun c d ↦ α c * β d, fun c ↦ α c * β0, fun d ↦ α0 * β d, α0 * β0⟩, fun p q hp hq ↦ by
     beta_reduce
     rw [hα p hp, hβ q hq]
-    simp only [Biaffine.eval, add_mul, mul_add, sum_mul_sum, sum_mul, mul_sum]
-    congr 1
-    congr 1
-    congr 1
-    · exact sum_congr rfl fun c _ ↦ sum_congr rfl fun d _ ↦ by ring
-    · exact sum_congr rfl fun c _ ↦ by ring
-    · exact sum_congr rfl fun c _ ↦ by ring⟩
+    have h1 : (∑ c ∈ range W, α c * at! p c) * (∑ d ∈ range W, β d * at! q d) =
+        ∑ c ∈ range W, ∑ d ∈ range W, α c * β d * at! p c * at! q d := by
+      rw [sum_mul_sum]; exact sum_congr rfl fun c _ ↦ sum_congr rfl fun d _ ↦ by ring
+    have h2 : (∑ c ∈ range W, α c * at! p c) * β0 = ∑ c ∈ range W, α c * β0 * at! p c := by
+      rw [sum_mul]; exact sum_congr rfl fun c _ ↦ by ring
+    have h3 : α0 * (∑ d ∈ range W, β d * at! q d) = ∑ d ∈ range W, α0 * β d * at! q d := by
+      rw [mul_sum]; exact sum_congr rfl fun c _ ↦ by ring
+    simp only [Biaffine.eval]
+    rw [← h1, ← h2, ← h3]
+    ring⟩
 
 /-! ## The formulas -/
 
@@ -159,6 +162,101 @@ theorem isBiaffOn_bilinear (W : ℕ) (f : Formula) (role : ℕ) (gammas : ℕ �
       exact ((isAffOn_lin W a role gammas).mul (isAffOn_lin W b role gammas)).add
         (IsBiaffOn.const_mul ((isAffOn_lin W ⟨b.terms, none⟩ role gammas).left.add
           (isAffOn_lin W ⟨b.terms, none⟩ role gammas).right) _)
+
+/-! ## The atoms of the sum plan -/
+
+theorem at!_push (arr : Array E) (x : E) (j : ℕ) :
+    at! (arr.push x) j = if j < arr.size then at! arr j else if j = arr.size then x else 0 := by
+  simp only [at!, Array.getD_eq_getD_getElem?, Array.getElem?_push]
+  split
+  · rename_i h; simp [h]
+  · rename_i h
+    split
+    · rename_i h'; simp [h']
+    · rename_i h'; simp [h']
+
+/-- **Pushing biaffine values keeps every entry biaffine** (the sizes uniform). -/
+theorem foldl_push_biaff' {α : Type} (W : ℕ) (f : Array E → Array E → Array E → α → E)
+    (hf : ∀ A : Array E → Array E → Array E, (∀ j, IsBiaffOn W fun p q ↦ at! (A p q) j) →
+      ∀ x, IsBiaffOn W fun p q ↦ f p q (A p q) x) :
+    ∀ (l : List α) (n : ℕ) (init : Array E → Array E → Array E),
+      (∀ p q, p.size = W → q.size = W → (init p q).size = n) → (∀ j, IsBiaffOn W fun p q ↦ at! (init p q) j) →
+      (∀ p q, p.size = W → q.size = W →
+        (l.foldl (fun A x ↦ A.push (f p q A x)) (init p q)).size = n + l.length) ∧
+      ∀ j, IsBiaffOn W fun p q ↦ at! (l.foldl (fun A x ↦ A.push (f p q A x)) (init p q)) j
+  | [], n, init, hs, hj => ⟨fun p q hp hq ↦ by simpa using hs p q hp hq, hj⟩
+  | x :: l, n, init, hs, hj => by
+    have hs' : ∀ p q, p.size = W → q.size = W → ((init p q).push (f p q (init p q) x)).size = n + 1 :=
+      fun p q hp hq ↦ by rw [Array.size_push, hs p q hp hq]
+    have hj' : ∀ j, IsBiaffOn W fun p q ↦ at! ((init p q).push (f p q (init p q) x)) j := by
+      intro j
+      by_cases h1 : j < n
+      · exact (hj j).congr fun p q hp hq ↦ by rw [at!_push, hs p q hp hq, ite_eq_left h1]
+      · by_cases h2 : j = n
+        · exact (hf init hj x).congr fun p q hp hq ↦ by
+            rw [at!_push, hs p q hp hq, ite_eq_right h1, ite_eq_left h2]
+        · exact (isBiaffOn_const W 0).congr fun p q hp hq ↦ by
+            rw [at!_push, hs p q hp hq, ite_eq_right h1, ite_eq_right h2]
+    obtain ⟨h1, h2⟩ := foldl_push_biaff' W f hf l (n + 1) _ hs' hj'
+    exact ⟨fun p q hp hq ↦ by rw [List.foldl_cons, h1 p q hp hq, List.length_cons]; ring, h2⟩
+
+/-- `foldl_push_biaff'` for any fold whose step pushes `f`. -/
+theorem foldl_push_biaff {α : Type} (W : ℕ) (step : Array E → Array E → Array E → α → Array E)
+    (f : Array E → Array E → Array E → α → E) (hstep : ∀ p q A x, step p q A x = A.push (f p q A x))
+    (hf : ∀ A : Array E → Array E → Array E, (∀ j, IsBiaffOn W fun p q ↦ at! (A p q) j) →
+      ∀ x, IsBiaffOn W fun p q ↦ f p q (A p q) x)
+    (l : List α) (n : ℕ) (init : Array E → Array E → Array E)
+    (hs : ∀ p q, p.size = W → q.size = W → (init p q).size = n) (hj : ∀ j, IsBiaffOn W fun p q ↦ at! (init p q) j) :
+    (∀ p q, p.size = W → q.size = W → (l.foldl (step p q) (init p q)).size = n + l.length) ∧
+      ∀ j, IsBiaffOn W fun p q ↦ at! (l.foldl (step p q) (init p q)) j := by
+  have he : ∀ p q, step p q = fun A x ↦ A.push (f p q A x) := fun p q ↦ funext fun A ↦ funext fun x ↦ hstep p q A x
+  simp only [he]
+  exact foldl_push_biaff' W f hf l n init hs hj
+
+/-! ## The pushes' fraction -/
+
+/-- **A running fraction biaffine in the cells**: never started, or with a numerator biaffine and a denominator
+that reads no cell. -/
+def AccOK (W : ℕ) (acc : Array E → Array E → Option (E × E)) : Prop :=
+  (∀ p q, p.size = W → q.size = W → acc p q = none) ∨
+    ∃ (D : E) (N : Array E → Array E → E), IsBiaffOn W N ∧ ∀ p q, p.size = W → q.size = W → acc p q = some (N p q, D)
+
+theorem AccOK.addFraction {W : ℕ} {acc : Array E → Array E → Option (E × E)} (h : AccOK W acc)
+    {val : Array E → Array E → E} (hv : IsBiaffOn W val) (d : E) :
+    AccOK W fun p q ↦ addFraction (acc p q) (val p q) d := by
+  right
+  rcases h with h | ⟨D, N, hN, h⟩
+  · exact ⟨d, val, hv, fun p q hp hq ↦ by beta_reduce; rw [h p q hp hq]; rfl⟩
+  · exact ⟨D * d, fun p q ↦ N p q * d + D * val p q, (hN.mul_const d).add (hv.const_mul D),
+      fun p q hp hq ↦ by beta_reduce; rw [h p q hp hq]; rfl⟩
+
+theorem foldl_accOK {α : Type} (W : ℕ) (step : Array E → Array E → Option (E × E) → α → Option (E × E))
+    (hstep : ∀ x (acc : Array E → Array E → Option (E × E)), AccOK W acc → AccOK W fun p q ↦ step p q (acc p q) x) :
+    ∀ (l : List α) (init : Array E → Array E → Option (E × E)), AccOK W init →
+      AccOK W fun p q ↦ l.foldl (step p q) (init p q)
+  | [], _, h => h
+  | x :: l, init, h => foldl_accOK W step hstep l _ (hstep x init h)
+
+theorem AccOK.fraction {W : ℕ} {acc : Array E → Array E → Option (E × E)} (h : AccOK W acc) :
+    ∃ (D : E) (N : Array E → Array E → E), IsBiaffOn W N ∧
+      ∀ p q, p.size = W → q.size = W → fractionOf (acc p q) = (N p q, D) := by
+  rcases h with h | ⟨D, N, hN, h⟩
+  · exact ⟨1, fun _ _ ↦ 0, isBiaffOn_const W 0, fun p q hp hq ↦ by rw [h p q hp hq]; rfl⟩
+  · exact ⟨D, N, hN, fun p q hp hq ↦ by rw [h p q hp hq]; rfl⟩
+
+/-- **`pushes_bilinear` is biaffine**: on arrays of `2^r` cells, its denominator reads no cell and its numerator is a
+biaffine form. -/
+theorem pushesBilinear_biaffine (spec : VerifierSpec) (at_ : AtT) :
+    ∃ (D : E) (N : Array E → Array E → E), IsBiaffOn (2 ^ spec.logRow) N ∧
+      ∀ p q, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow → pushesBilinear spec at_ p q = (N p q, D) := by
+  unfold pushesBilinear
+  cases hs : spec.sums with
+  | none =>
+    dsimp only
+    done
+  | some plan =>
+    dsimp only
+    done
 
 end Pi2.Piop
 

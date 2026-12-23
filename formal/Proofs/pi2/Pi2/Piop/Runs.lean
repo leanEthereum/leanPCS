@@ -123,7 +123,7 @@ def TopBit (l v : Nat) : Prop := 2 ^ l ≤ v ∧ v < 2 ^ (l + 1)
 theorem echelon_of_forall2 : ∀ {ls X : List Nat} (lo : Nat), List.Forall₂ TopBit ls X → ls.Pairwise (· < ·) →
     (∀ l ∈ ls, lo ≤ l) → Echelon lo X
   | [], [], _, _, _, _ => trivial
-  | l :: ls, v :: X, lo, List.Forall₂.cons hv hrest, hp, hlo =>
+  | l :: _, _ :: _, _, List.Forall₂.cons hv hrest, hp, hlo =>
     ⟨l, hlo l List.mem_cons_self, hv.1, hv.2, echelon_of_forall2 (l + 1) hrest (List.pairwise_cons.mp hp).2
       fun l' hl' ↦ (List.pairwise_cons.mp hp).1 l' hl'⟩
 
