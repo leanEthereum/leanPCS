@@ -6,6 +6,7 @@ public import Pi1.Sound.Rate.Unique
 public import Pi1.Sound.Rate.Fresh
 public import Pi1.Sound.Rate.Run
 public import Pi1.Sound.Rate.Count
+public import Pi1.Sound.Rate.Chals
 
 /-!
 # The freshness of a Keccak-256 sponge's whole rate
@@ -28,5 +29,7 @@ completing a message's path with the random oracle's digest and uniform bits for
   its bytes the run's end rate (`rateBytes_state_symm`), which is the transcript's rate answer unless a step is
   capacity-bad (`rateAnswersOf_of_run`, `PcsUse.capBad_le`).
 * `Rate.Count`: the rate blocks whose `count ≤ 5` challenges fall in a set of `c` tuples are at most
-  `c · 2^(1088 − 192 count)` (`card_chals_le`).
+  `c · 2^(1088 − 192 count)` (`card_chals_le`); with `freshRate_le`, a fresh wide draw of `1 ≤ count ≤ 5`
+  challenges falls in a set of at most `c` tuples with probability at most `Q · c / 2^192 + Q² / 2^508`
+  (`Rate.Chals`, `freshChals_le`).
 -/
