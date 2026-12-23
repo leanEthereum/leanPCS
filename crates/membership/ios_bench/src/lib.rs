@@ -8,7 +8,8 @@
 //! kernel's peak physical footprint (`task_vm_info`'s `ledger_phys_footprint_peak`, what iOS's memory limit counts),
 //! with each phase's footprint and peak (`phases`).
 //!
-//! [`recursion::run`] does the same for the recursion's pipeline (`leanvm_rec::pipeline`), from a trace in a directory.
+//! [`recursion::run`] does the same for the recursion's pipeline (`leanvm_rec::pipeline`), from a trace in a directory,
+//! and [`lpq_aggregate_bench`] for the aggregation of the benchmarks' openings (`aggregate::run`).
 
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::ffi::{CString, c_char};
@@ -326,6 +327,42 @@ pub unsafe extern "C" fn lpq_recursion_bench(
     })
 }
 
+/// The C entry point of the aggregation of the benchmarks' openings: `aggregate::run` in leanVM's low-memory mode,
+/// `repeat` warm proofs after a cold one, on each of `membership.pcs`, `a.pcs` and `b.pcs` (`mobile/aggregate`'s
+/// statement files) in the directory `dir` (a NUL-terminated path) that it holds, each line passed to `log` as
+/// [`lpq_membership_bench`] does, with the footprint after each file. Returns the last summary line.
+///
+/// # Safety
+/// `dir` is a valid NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lpq_aggregate_bench(
+    dir: *const c_char,
+    repeat: u32,
+    log: Option<extern "C" fn(*const c_char)>,
+) -> *mut c_char {
+    // SAFETY: the caller's contract.
+    let dir = unsafe { std::ffi::CStr::from_ptr(dir) }.to_string_lossy().into_owned();
+    c_run(log, |emit| {
+        let mut summary = String::from("no statement file");
+        for name in ["membership", "a", "b"] {
+            let file = format!("{dir}/{name}.pcs");
+            if !std::path::Path::new(&file).exists() {
+                continue;
+            }
+            summary = aggregate::run(
+                &[file],
+                0,
+                repeat.max(1) as usize,
+                true,
+                aggregate::MIN_LOG_INV_RATE,
+                emit,
+            );
+            emit(&format!("{name}: {}", memory()));
+        }
+        summary
+    })
+}
+
 /// Runs `f` with a logger calling `log`, and returns its summary line (or `panic: <message>`) as a C string.
 fn c_run(log: Option<extern "C" fn(*const c_char)>, f: impl FnOnce(&mut dyn FnMut(&str)) -> String) -> *mut c_char {
     let mut emit = |line: &str| {
@@ -348,7 +385,7 @@ fn c_run(log: Option<extern "C" fn(*const c_char)>, f: impl FnOnce(&mut dyn FnMu
     CString::new(line).unwrap_or_default().into_raw()
 }
 
-/// Frees a string [`lpq_membership_bench`] or [`lpq_recursion_bench`] returned.
+/// Frees a string [`lpq_membership_bench`], [`lpq_recursion_bench`] or [`lpq_aggregate_bench`] returned.
 ///
 /// # Safety
 /// `s` is null or a pointer one of them returned, not freed before.

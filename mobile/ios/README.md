@@ -22,6 +22,11 @@ The membership prover's benchmark (`quotient`'s `examples/v5z_bench.rs`, as the 
   (`crates/leanvm/univariate/src/prover/dump_keccak`) copied to `traces/xmss8/` (git-ignored; the test bundle carries
   it): one cold proof and three warm, each step's footprint. On the host: `PI2_ROWS=32 REPEAT=3 cargo run --release -p
   ios_bench --example recursion -- <trace dir>` (the prints of `tests/pipeline.rs`).
+- The aggregation of the openings (`testAggregation`, first in the run; skipped without statement files):
+  `mobile/aggregate`'s `run` in leanVM's low-memory mode on `membership.pcs`, `a.pcs` and `b.pcs`
+  ([`mobile/aggregate`](../aggregate/README.md)) copied to `pcs/` (git-ignored), one cold proof and one warm each, the
+  footprint after each. `project.yml` copies `traces/xmss8` and `pcs` into the test bundle: the build needs both
+  folders (remove an entry to build without it).
 
 **iPhone 13 (iOS 17.6.1, Device Farm, 2026-12-22), 6 threads.** The recursion at 8 signatures, S32: the same four
 prints as x86 (`42060b4b`, `6b89896b`, `2b631fb4`, `ead37814`); a warm proof 6.16 and 6.69 s (medians of 3 in two

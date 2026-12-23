@@ -1,13 +1,15 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-// The membership prover's benchmark (crates/membership/ios_bench, quotient's v5z_bench) and the recursion's pipeline
-// (its `recursion`, on the trace bundled as `xmss8`, if any; π2 in S32's rows of 32 or D8t's of 8) on the device:
-// every line they report is logged with NSLog and printed behind the marker `LPQ-RESULT:`.
+// The membership prover's benchmark (crates/membership/ios_bench, quotient's v5z_bench), the recursion's pipeline
+// (its `recursion`, on the trace bundled as `xmss8`, if any; π2 in S32's rows of 32 or D8t's of 8) and the
+// aggregation of the benchmarks' openings (mobile/aggregate, on the statement files bundled as `pcs`, if any) on the
+// device: every line they report is logged with NSLog and printed behind the marker `LPQ-RESULT:`.
 #import <XCTest/XCTest.h>
 #include <stdint.h>
 #include <stdio.h>
 
 extern char *lpq_membership_bench(uint32_t repeat, void (*log)(const char *line));
 extern char *lpq_recursion_bench(const char *trace, uint32_t rows, uint32_t repeat, void (*log)(const char *line));
+extern char *lpq_aggregate_bench(const char *dir, uint32_t repeat, void (*log)(const char *line));
 extern void lpq_free_string(char *s);
 
 static void lpq_log(const char *line) {
@@ -36,6 +38,18 @@ static NSString *lpq_done(char *summary) {
     lpq_free_string(summary);
     lpq_log([[NSString stringWithFormat:@"done: %@", result] UTF8String]);
     return result;
+}
+
+// First in the run (XCTest's order is by name), so that its peak footprint is its own.
+- (void)testAggregation {
+    NSString *dir = [[NSBundle bundleForClass:[self class]] pathForResource:@"pcs" ofType:nil];
+    if (dir == nil) {
+        XCTSkip(@"no statement files bundled (pcs)");
+        return;
+    }
+    lpq_start(@"aggregation, low memory");
+    NSString *result = lpq_done(lpq_aggregate_bench(dir.fileSystemRepresentation, 1, lpq_log));
+    XCTAssertFalse([result hasPrefix:@"panic"], @"%@", result);
 }
 
 - (void)testMembershipProver {

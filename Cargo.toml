@@ -85,6 +85,7 @@ lean_vm_core = { path = "crates/upstream/prover/lean_vm_core" }
 lean_xmss = { path = "crates/upstream/lean_xmss" }
 zkdsl_compiler = { path = "crates/upstream/zkdsl_compiler" }
 # This repository.
+aggregate = { path = "mobile/aggregate" }
 evm_link = { path = "crates/evm_link" }
 flock = { path = "crates/leanvm/flock" }
 pcs_claim = { path = "crates/pcs_claim" }

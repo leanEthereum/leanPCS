@@ -37,6 +37,11 @@ targets:
         type: folder
         buildPhase: resources
         optional: true
+      # The benchmarks' statement files (mobile/aggregate), copied into the test bundle as the folder `pcs`.
+      - path: pcs
+        type: folder
+        buildPhase: resources
+        optional: true
     dependencies:
       - target: LPQBench
     settings:
