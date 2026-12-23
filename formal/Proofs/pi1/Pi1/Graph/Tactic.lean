@@ -42,6 +42,9 @@ instance (priority := low) Rel.refl' {α : Type} : Rel α α := Rel.eq α
 theorem rel_yield {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w a b) :
     Rel.R w (ForInStep.yield a) (ForInStep.yield b) := h
 
+theorem rel_of_some {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w (some a) (some b)) :
+    Rel.R w a b := h
+
 theorem rel_some {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w a b) :
     Rel.R w (some a) (some b) := h
 
@@ -71,6 +74,18 @@ instance {α : Type} [Rel α α] [Rel.Data α] : Rel.Data (Array α) where
 instance {α β : Type} [Rel α α] [Rel.Data α] [Rel β β] [Rel.Data β] : Rel.Data (α × β) where
   eq h := Prod.ext (Rel.Data.eq h.1) (Rel.Data.eq h.2)
   refl w p := ⟨Rel.Data.refl w p.1, Rel.Data.refl w p.2⟩
+
+instance {α : Type} [Rel α α] [Rel.Data α] : Rel.Data (Option α) where
+  eq {w a b} h := by
+    cases a <;> cases b
+    · rfl
+    · exact (h : False).elim
+    · exact (h : False).elim
+    · exact congrArg some (Rel.Data.eq (w := w) h)
+  refl w o := by
+    cases o
+    · exact trivial
+    · exact Rel.Data.refl (α := α) w _
 
 theorem Rel.default {w : Val} : Rel.R w (default : Nat × E) (default : E) :=
   ⟨rfl, w.zero, w.pos⟩
@@ -111,9 +126,12 @@ elab "rel_split" : tactic => do
     (`Spec.Pi1.TablePart, 3), (`Spec.Pi1.EqCache, 5), (`Spec.Pi1.Reduced, 5)]
   let mut progress := true
   let mut any := false
+  let mut tried : List Name := []
   while progress do
     progress := false
-    let found ← withMainContext do
+    -- Candidates: (kind, hypothesis, p, q) with kind 0 data, 1 pair, 2 structure (its arity).
+    let cands ← withMainContext do
+      let mut out : Array (Nat × Name × Name × Name × Nat) := #[]
       for ldecl in ← getLCtx do
         if ldecl.isImplementationDetail then continue
         let ty ← instantiateMVars ldecl.type
@@ -121,37 +139,43 @@ elab "rel_split" : tactic => do
         let p := ty.getArg! 4
         let q := ty.getArg! 5
         let pTy ← whnfR (← inferType p)
-        -- A structure of the claims: its relation split into its fields'.
         if let some n := pTy.getAppFn.constName? then
           if let some (_, k) := structs.find? (·.1 == n) then
-            return some (some (none, k), ldecl.userName)
+            out := out.push (2, ldecl.userName, .anonymous, .anonymous, k)
+            continue
         unless p.isFVar && q.isFVar && p != q do continue
+        let pn ← p.fvarId!.getUserName
+        let qn ← q.fvarId!.getUserName
+        if (← inferType p) == (← inferType q) then
+          out := out.push (0, ldecl.userName, pn, qn, 0)
+          continue
         unless pTy.isAppOf ``Prod do continue
         unless (← whnfR (← inferType q)).isAppOf ``Prod do continue
-        return some (some (some (← p.fvarId!.getUserName, ← q.fvarId!.getUserName), 0), ldecl.userName)
-      return none
-    match found with
-    | some (some (some _, 1), hn) =>
-      evalTactic (← `(tactic| cases Rel.Data.eq $(mkIdent hn)))
-      progress := true
-      any := true
-    | some (some (some (pn, qn), _), hn) =>
-      evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent pn)))
-      evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent qn)))
-      evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent hn)))
-      evalTactic (← `(tactic| try dsimp only at *))
-      progress := true
-      any := true
-    | some (some (none, k), hn) =>
+        out := out.push (1, ldecl.userName, pn, qn, 0)
+      return out
+    for (kind, hn, pn, qn, k) in cands do
+      if tried.contains hn then continue
       let h := mkIdent hn
-      match k with
-      | 2 => evalTactic (← `(tactic| obtain ⟨_, _⟩ := $h))
-      | 3 => evalTactic (← `(tactic| obtain ⟨_, _, _⟩ := $h))
-      | 4 => evalTactic (← `(tactic| obtain ⟨_, _, _, _⟩ := $h))
-      | _ => evalTactic (← `(tactic| obtain ⟨_, _, _, _, _⟩ := $h))
-      progress := true
-      any := true
-    | _ => pure ()
+      let ok ← try
+          match kind with
+          | 0 => evalTactic (← `(tactic| cases Rel.Data.eq $h))
+          | 1 =>
+            evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent pn)))
+            evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent qn)))
+            evalTactic (← `(tactic| obtain ⟨_, _⟩ := $h))
+            evalTactic (← `(tactic| try dsimp only at *))
+          | _ => match k with
+            | 2 => evalTactic (← `(tactic| obtain ⟨_, _⟩ := $h))
+            | 3 => evalTactic (← `(tactic| obtain ⟨_, _, _⟩ := $h))
+            | 4 => evalTactic (← `(tactic| obtain ⟨_, _, _, _⟩ := $h))
+            | _ => evalTactic (← `(tactic| obtain ⟨_, _, _, _, _⟩ := $h))
+          pure true
+        catch _ => pure false
+      if ok then
+        progress := true
+        any := true
+        break
+      else tried := hn :: tried
   if any then evalTactic (← `(tactic| try dsimp only))
 
 /-! ## Loops -/
@@ -422,7 +446,33 @@ theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] 
 /-! ## Tactics -/
 
 /-- **`rel`**: a related pair of values from the hypotheses, structurally; fails unless it closes the goal. -/
+theorem rel_fst {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {p : α × γ} {q : β × δ} (h : Rel.R w p q) :
+    Rel.R w p.1 q.1 := h.1
+
+theorem rel_snd {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {p : α × γ} {q : β × δ} (h : Rel.R w p q) :
+    Rel.R w p.2 q.2 := h.2
+
+theorem rel_default_prod {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] [Inhabited α] [Inhabited β]
+    [Inhabited γ] [Inhabited δ] (h₁ : Rel.R w (default : α) (default : β)) (h₂ : Rel.R w (default : γ) (default : δ)) :
+    Rel.R w (default : α × γ) (default : β × δ) := ⟨h₁, h₂⟩
+
 theorem rel_none {w : Val} {σ σ' : Type} [Rel σ σ'] : Rel.R w (none : Option σ) (none : Option σ') := trivial
+
+open Lean Meta in
+/-- A projection of a structure that is not a class, applied to its constructor: the field (recursively). -/
+meta partial def reduceProj (e : Expr) : MetaM Expr := do
+  let e := (← whnfCore e).consumeMData
+  let some f := e.getAppFn.constName? | return e
+  let some info ← getProjectionFnInfo? f | return e
+  if info.fromClass then return e
+  let args := e.getAppArgs
+  unless args.size == info.numParams + 1 do return e
+  let s ← reduceProj args[info.numParams]!
+  unless s.isAppOf info.ctorName do return e
+  let fields := s.getAppArgs.extract info.numParams s.getAppArgs.size
+  match fields[info.i]? with
+  | some x => reduceProj x
+  | none => return e
 
 open Lean Elab Tactic Meta in
 /-- **`rel`**: a related pair of values `Rel.R w a b`, by the shape of `a`: the structural lemma of its head
@@ -431,12 +481,18 @@ hypothesis. Fails unless it closes the goal. -/
 meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
   let ty ← instantiateMVars (← g.getType)
   let ty := ty.consumeMData
-  -- A hypothesis first (reducible unification).
-  for ldecl in ← getLCtx do
-    if ldecl.isImplementationDetail then continue
-    if ← withReducible (isDefEq ldecl.type ty) then
-      g.assign ldecl.toExpr
-      return
+  -- A hypothesis first (reducible unification, the values' heads equal).
+  if ty.isAppOfArity ``Rel.R 6 then
+    let ga := (ty.getArg! 4).consumeMData
+    for ldecl in ← getLCtx do
+      if ldecl.isImplementationDetail then continue
+      let lt ← instantiateMVars ldecl.type
+      unless lt.isAppOfArity ``Rel.R 6 do continue
+      let ha := (lt.getArg! 4).consumeMData
+      unless ha.getAppFn == ga.getAppFn && ha.getAppNumArgs == ga.getAppNumArgs do continue
+      if ← withReducible (isDefEq lt ty) then
+        g.assign ldecl.toExpr
+        return
   if ty.isAppOfArity ``And 2 then
     let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine ⟨?_, ?_⟩)))
     for g' in gs do relGoal g'
@@ -446,15 +502,35 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | exact trivial)))
     unless gs.isEmpty do throwError "rel: cannot close {ty}"
     return
-  let mut a := (← whnfCore (ty.getArg! 4)).consumeMData
-  for _ in [0:8] do
-    let some f := a.getAppFn.constName? | break
-    let some info ← getProjectionFnInfo? f | break
-    if info.fromClass then break
-    let some u ← unfoldDefinition? a | break
-    let a' := (← whnfCore u).consumeMData
-    if a' == a then break
-    a := a'
+  let a ← reduceProj (ty.getArg! 4)
+  let b ← reduceProj (ty.getArg! 5)
+  -- Defaults: a scalar's, data's, a pair's componentwise.
+  if a.isAppOf ``Inhabited.default then
+    let ok ← try
+        let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact Rel.default | exact rfl | exact trivial)))
+        pure gs.isEmpty
+      catch _ => pure false
+    if ok then return
+    let gs ← Elab.Tactic.run g do
+      let e ← mkConstWithFreshMVarLevels ``rel_default_prod
+      let gs ← (← getMainGoal).apply e
+      replaceMainGoal gs
+    for g' in gs do
+      if (← g'.isAssigned) then continue
+      relGoal g'
+    return
+  -- A component of a pair that is not built here: the pair's relation.
+  if (a.isAppOfArity ``Prod.fst 3 && b.isAppOfArity ``Prod.fst 3) ||
+      (a.isAppOfArity ``Prod.snd 3 && b.isAppOfArity ``Prod.snd 3) then
+    let l := if a.isAppOfArity ``Prod.fst 3 then ``rel_fst else ``rel_snd
+    let gs ← Elab.Tactic.run g do
+      let e ← mkConstWithFreshMVarLevels l
+      let gs ← (← getMainGoal).apply e
+      replaceMainGoal gs
+    for g' in gs do
+      if (← g'.isAssigned) then continue
+      relGoal g'
+    return
   let fn := a.getAppFn.constName?.getD .anonymous
   let lem : Option Name := match fn with
     | ``HAppend.hAppend => if (ty.getArg! 0).isAppOf ``Array then some ``rel_arr_append else some ``rel_append
@@ -481,6 +557,22 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     | ``Option.join => some `Pi1.Graph.rel_join
     | ``GetElem?.getElem? => if (a.getArg! 0).isAppOf ``Array then some `Pi1.Graph.rel_arr_getElem? else none
     | _ => none
+  -- Searches by a predicate on related values: the predicates agree on related values.
+  if fn == ``Array.findIdx? || fn == ``List.findIdx? || fn == ``List.find? then
+    let l : Name := if fn == ``Array.findIdx? then `Pi1.Graph.rel_arr_findIdx?R
+      else if fn == ``List.findIdx? then `Pi1.Graph.rel_findIdx?R else `Pi1.Graph.rel_find?
+    let gs ← Elab.Tactic.run g do
+      let e ← mkConstWithFreshMVarLevels l
+      let gs ← (← getMainGoal).apply e (cfg := { allowSynthFailures := true })
+      replaceMainGoal gs
+    for g' in gs do
+      if (← g'.isAssigned) then continue
+      let t ← instantiateMVars (← g'.getType)
+      if t.isForall then
+        let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| (intro _ _ _; rel_split; try rfl))))
+        unless gs'.isEmpty do throwError "rel: predicates"
+      else relGoal g'
+    return
   match lem with
   | some l =>
     let gs ← Elab.Tactic.run g do
@@ -490,11 +582,6 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     for g' in gs do
       let t ← instantiateMVars (← g'.getType)
       if t.isAppOfArity ``Val.Le 2 then continue
-      -- `Rel.default` for the defaults of `getElem!`.
-      if t.isAppOfArity ``Rel.R 6 && ((t.getArg! 4).isAppOf ``Inhabited.default) then
-        let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| exact Rel.default)))
-        unless gs'.isEmpty do throwError "rel: default"
-        continue
       if (← g'.isAssigned) then continue
       relGoal g'
   | none =>
@@ -512,7 +599,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
       return
     -- Data, or a hypothesis up to unfolding.
     let done ← try
-        let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | assumption | exact rfl | exact Rel.default)))
+        let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | (with_reducible assumption))))
         pure gs.isEmpty
       catch _ => pure false
     if done then return

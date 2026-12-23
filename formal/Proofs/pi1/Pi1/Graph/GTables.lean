@@ -77,6 +77,24 @@ theorem rel_arr_findIdx? {l : Array α} {l' : Array β} (h : Rel.R w l l') {p : 
     List.findIdx?_toArray]
   exact rel_findIdx? h hpq
 
+theorem rel_arr_findIdx?R {l : Array α} {l' : Array β} (h : Rel.R w l l') {p : α → Bool} {q : β → Bool}
+    (hpq : ∀ a b, Rel.R w a b → p a = q b) : Rel.R w (l.findIdx? p) (l'.findIdx? q) := by
+  rw [rel_arr_findIdx? h hpq]; exact Rel.Data.refl _ _
+
+theorem rel_findIdx?R {l : List α} {l' : List β} (h : Rel.R w l l') {p : α → Bool} {q : β → Bool}
+    (hpq : ∀ a b, Rel.R w a b → p a = q b) : Rel.R w (l.findIdx? p) (l'.findIdx? q) := by
+  rw [rel_findIdx? h hpq]; exact Rel.Data.refl _ _
+
+theorem rel_find? {l : List α} {l' : List β} (h : Rel.R w l l') {p : α → Bool} {q : β → Bool}
+    (hpq : ∀ a b, Rel.R w a b → p a = q b) : Rel.R w (l.find? p) (l'.find? q) := by
+  induction h with
+  | nil => exact trivial
+  | cons hx _ ih =>
+    rw [List.find?_cons, List.find?_cons, hpq _ _ hx]
+    split
+    · exact hx
+    · exact ih
+
 theorem rel_lookup {κ : Type} [BEq κ] (k : κ) : ∀ {l : List (κ × α)} {l' : List (κ × β)},
     List.Forall₂ (fun a b ↦ a.1 = b.1 ∧ Rel.R w a.2 b.2) l l' → Rel.R w (l.lookup k) (l'.lookup k)
   | [], [], _ => trivial
@@ -163,8 +181,9 @@ elab_rules : tactic
     evalTactic (← `(tactic| obtain ⟨o, o', ho, hX, hY⟩ : ∃ o o', Rel.R $ws o o' ∧ $xs = o ∧ $ys = o' :=
       ⟨_, _, by rel, rfl, rfl⟩))
     evalTactic (← `(tactic| rw [hX, hY]))
-    evalTactic (← `(tactic| rcases o with _ | o <;> rcases o' with _ | o' <;> (try exact (ho : False).elim) <;>
-      (try rw [rel_some_iff] at ho)))
+    if (← whnfR (← inferType mx.discrs[i]!)).isAppOf ``Option then
+      evalTactic (← `(tactic| rcases o with _ | o <;> rcases o' with _ | o' <;> (try exact (ho : False).elim) <;>
+        (try rw [rel_some_iff] at ho)))
   evalTactic (← `(tactic| all_goals (rel_split; try dsimp only)))
 
 /-! ## The stacks' eq products -/

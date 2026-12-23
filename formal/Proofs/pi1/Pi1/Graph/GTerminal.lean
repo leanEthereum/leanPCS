@@ -27,7 +27,8 @@ theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : O
   unfold structuredTerminal
   simp only [hlen]
   sop
-  rcases zSkip with _ | z <;> rcases zSkip' with _ | z' <;> (try exact (hz : False).elim) <;> dsimp only <;>
+  rcases zSkip with _ | z <;> rcases zSkip' with _ | z' <;> (try exact (hz : False).elim) <;>
+    (try replace hz := rel_of_some hz) <;> dsimp only <;>
     first | sstep (SimAt.pure (rel_cons ?_ rel_nil)) | sop
   all_goals
     sop
@@ -49,7 +50,8 @@ theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : O
           p'.1[off % 2 ^ max (packing - rowLow.length) 3]! = o' :=
         ⟨_, _, rel_arr_getElem! (by exact trivial) hp1 _, rfl, rfl⟩
       rw [hpo, hpo']
-      rcases o with _ | q <;> rcases o' with _ | q' <;> (try exact (ho : False).elim) <;> dsimp only <;> sauto
+      rcases o with _ | q <;> rcases o' with _ | q' <;> (try exact (ho : False).elim) <;>
+        (try replace ho := rel_of_some ho) <;> dsimp only <;> sauto
     · exact ⟨rel_arr_replicate _ (by exact trivial), rel_arr_replicate _ (by assumption)⟩
     rel_up hw4
     obtain ⟨hcr1, hcr2⟩ := hcr
