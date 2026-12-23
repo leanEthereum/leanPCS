@@ -3,6 +3,8 @@ module
 
 public import Pi1.Sound.Code.Values
 public import Pi1.Flock.Bridge
+public import Pi1.Sound.Code.Program
+public import Pi1.Flock.Uni.TxBasic
 
 /-!
 # Flock's verifier as rounds
@@ -100,6 +102,119 @@ theorem verifyWalked_eq (κ : Nat) (c' : E) :
   rw [nextScalars_two]
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply]
   rfl
+
+/-! ## Flock's reads as legacy's chain program reads them -/
+
+/-- A round's values and its first challenge. -/
+def valsChal (x : UniSound.UMsg × List E) : List E × E := (x.1.2, x.2.headD 0)
+
+theorem polyEval_eq_polyEvalE (l : List E) (x : E) : UniStatement.polyEval l x = polyEvalE l x := by
+  simp [polyEvalE, UniStatement.polyEval, List.foldl_reverse]
+
+theorem roundPolyE_eq_decodeMsg (c : E) (e : Option E) (vals : List E) :
+    roundPolyE c e vals = FlockSound.Uni.decodeMsg c e vals := by
+  cases e <;> rfl
+
+theorem decodeSC_eq_sumcheckFold : ∀ (c : E) (es : List (Option E)) (d : UniSound.Done) (acc : Array E),
+    d.length = es.length →
+    (es.zip (d.map valsChal)).foldl
+        (fun (s : Array E × E) ar ↦ (s.1.push ar.2.2, polyEvalE (roundPolyE s.2 ar.1 ar.2.1) ar.2.2)) (acc, c) =
+      (acc ++ (FlockSound.Uni.decodeSC c es d).1.toArray, (FlockSound.Uni.decodeSC c es d).2)
+  | c, [], [], acc, _ => by simp [FlockSound.Uni.decodeSC]
+  | c, e :: es, r :: d, acc, h => by
+    have h' : d.length = es.length := by simpa using h
+    rw [List.map_cons, List.zip_cons_cons, List.foldl_cons, decodeSC_eq_sumcheckFold _ es d _ h']
+    simp only [FlockSound.Uni.decodeSC, valsChal, roundPolyE_eq_decodeMsg, ← polyEval_eq_polyEvalE]
+    simp
+  | _, [], _ :: _, _, h => absurd h (by simp)
+  | _, _ :: _, [], _, h => absurd h (by simp)
+
+theorem sumcheckFold_eq_decodeSC (c : E) (es : List (Option E)) (d : UniSound.Done) (h : d.length = es.length) :
+    sumcheckFold es (d.map valsChal) c = FlockSound.Uni.decodeSC c es d := by
+  unfold sumcheckFold
+  rw [decodeSC_eq_sumcheckFold c es d #[] h]
+  simp
+
+
+theorem squaresE_succ (first : E) (n : Nat) : squaresE first (n + 1) = UniStatement.squares first (n + 1) := by
+  have key : ∀ (l : List Nat) (acc : Array E) (x : E), ((l.foldl (fun (a : Array E × E) _ ↦
+      (a.1.push (a.2 * a.2), a.2 * a.2)) (acc, x)).1) = acc ++ (UniStatement.squares (x * x) l.length).toArray := by
+    intro l
+    induction l with
+    | nil => intro acc x; simp [UniStatement.squares]
+    | cons a l ih =>
+      intro acc x
+      rw [List.foldl_cons, ih]
+      simp [UniStatement.squares]
+  simp only [squaresE, key, List.length_range]
+  simp [UniStatement.squares]
+
+theorem squaresE_eq (first : E) : ∀ n, squaresE first n = UniStatement.squares first n
+  | 0 => rfl
+  | n + 1 => squaresE_succ first n
+
+theorem fixedChallenges_eq : Spec.Pi1.fixedChallenges = UniStatement.Flock.fixedChallenges := by
+  simp [Spec.Pi1.fixedChallenges, UniStatement.Flock.fixedChallenges, FlockSound.Uni.epow_eq, phi_eq]
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+theorem powE_two (a : E) : powE a 2 = UniStatement.epow a 2 := by
+  rw [FlockSound.Uni.epow_eq]; simp [powE, powLoopE]; ring
+
+theorem powE_three (a : E) : powE a 3 = UniStatement.epow a 3 := by
+  rw [FlockSound.Uni.epow_eq]; simp [powE, powLoopE]; ring
+
+
+theorem vFront4_eq (κ : Nat) (r0 r1 r4 : UniSound.UMsg × List E) (zc lc rest : UniSound.Done)
+    (hzc : zc.length = 14 + κ) (hlc : lc.length = 11) :
+    vFront4 κ (r0 :: r1 :: (zc ++ r4 :: (lc ++ rest))) =
+      ((none, []), [r0.2.getD 3 0]) :: r1 :: (zc ++ r4 :: lc) := by
+  unfold vFront4 roundAt
+  simp only [List.getD_cons_zero, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and]
+  rw [show r1 :: (zc ++ r4 :: (lc ++ rest)) = (r1 :: (zc ++ r4 :: lc)) ++ rest by simp]
+  exact List.take_left' (by simp [hzc, hlc]; omega)
+
+theorem flockArgs_eq (κ : Nat) (c' : E) (coset : List E) (z : E) (zc : UniSound.Done) (hzc : zc.length = 14 + κ) :
+    sumcheckFold ((Spec.Pi1.fixedChallenges ++ squaresE c' (keccakR1csLogSize + κ - skip - nFixedChallenges)).map
+        some) (zc.map valsChal) (UniStatement.dot (UniStatement.Flock.lagrangeWeights 16 z) (List.replicate 8 0 ++ coset)) =
+      FlockSound.Uni.decodeSC (UniStatement.Flock.lagrangeInterpolate 16 (List.replicate 8 0 ++ coset) z)
+        ((UniStatement.Flock.fixedChallenges ++ UniStatement.squares c' (7 + κ)).map some) zc := by
+  rw [sumcheckFold_eq_decodeSC _ _ _ (by
+    simp [length_squaresE, hzc, Spec.Pi1.fixedChallenges, keccakR1csLogSize, skip, nFixedChallenges]; omega),
+    fixedChallenges_eq, squaresE_eq,
+    show keccakR1csLogSize + κ - skip - nFixedChallenges = 7 + κ by
+      simp [keccakR1csLogSize, skip, nFixedChallenges]; omega]
+  rfl
+
+/-- **Flock's zero in the chain program is its reads'.** -/
+theorem flockZeroE_eq (κ : Nat) (r0 r1 r4 : UniSound.UMsg × List E) (zc lc rest : UniSound.Done)
+    (hzc : zc.length = 14 + κ) (hlc : lc.length = 11) (slices : List E) :
+    flockZeroE κ (r0 :: r1 :: (zc ++ r4 :: (lc ++ rest))) slices =
+      flockTermE κ (r0.2.getD 3 0) r1.1.2 (r1.2.headD 0) (zc.map valsChal) r4.1.2 (r4.2.headD 0) (lc.map valsChal)
+        slices := by
+  unfold flockZeroE
+  rw [vFront4_eq κ r0 r1 r4 zc lc rest hzc hlc, UniKeccakSound.KF.kTerm_shape _ _ _ _ _ _ hzc hlc,
+    UniKeccakSound.KF.sampRec3_cons]
+  unfold UniKeccakSound.KF.kTermOf flockTermE
+  simp only [List.headD_cons]
+  rw [flockArgs_eq κ _ r1.1.2 (r1.2.headD 0) zc hzc, sumcheckFold_eq_decodeSC _ _ _ (by rw [List.length_replicate]; exact hlc),
+    powE_two, powE_three]
+  rfl
+
+/-- **Flock's point in the chain program is its reads'.** -/
+theorem flockPointE_eq (κ : Nat) (r0 r1 r4 : UniSound.UMsg × List E) (zc lc rest : UniSound.Done)
+    (hzc : zc.length = 14 + κ) (hlc : lc.length = 11) :
+    flockPointE κ (r0 :: r1 :: (zc ++ r4 :: (lc ++ rest))) =
+      flockOutE κ (r0.2.getD 3 0) r1.1.2 (r1.2.headD 0) (zc.map valsChal) r4.1.2 (r4.2.headD 0) (lc.map valsChal) := by
+  unfold flockPointE
+  rw [vFront4_eq κ r0 r1 r4 zc lc rest hzc hlc]
+  simp only [List.cons_append, List.append_assoc]
+  rw [UniKeccakSound.KF.kOutT_shape _ _ _ _ _ _ _ hzc hlc, UniKeccakSound.KF.sampRec3_cons]
+  unfold UniKeccakSound.KF.kOutOf flockOutE
+  simp only [List.headD_cons]
+  rw [flockArgs_eq κ _ r1.1.2 (r1.2.headD 0) zc hzc, sumcheckFold_eq_decodeSC _ _ _ (by rw [List.length_replicate]; exact hlc),
+    powE_two, powE_three]
+  rfl
+
 
 end Pi1.Sound.Code
 
