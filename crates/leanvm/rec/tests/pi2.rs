@@ -779,8 +779,8 @@ fn contract_d16v_sumcheck() {
     contract_checks(synth::small_d16v(11), Fold::Sumcheck);
 }
 
-/// `Top::K` (`verifier::Top`: `q`'s top digit as `(α + x) A + c_1`, `A` over `K` in one slot, `c_1` in the stream) on the
-/// small circuit: a fixture of [`built_with`]'s with it.
+/// `Top::K` (`verifier::Top`: `q`'s top digit as `(α + x) A + c_1`, `A` over `K` in one slot of `Q`'s eight, `c_1` and
+/// `A(t)` in the stream, `Q` claimed twice) on the small circuit: a fixture of [`built_with`]'s with it.
 fn built_ktop(design: &Design, fold: Fold) -> Fixture {
     let mut f = built_with(design, fold);
     f.spec = f.spec.with_top(Top::K);
@@ -789,7 +789,8 @@ fn built_ktop(design: &Design, fold: Fold) -> Fixture {
 
 /// `Top::K` with the fold values: the honest proof's claims hold and the openings prove them (so the top digit of the
 /// real quotient is `(α + x) A + c_1`: `Q`'s claim reads it so); a flipped stream byte, a broken push, a public element
-/// or the public input changed: a false claim. Its stream is the three-limb top digit's plus `c_1`'s 8 bytes.
+/// or the public input changed: a false claim. Its stream is the three-limb top digit's plus `c_1`'s 8 bytes and
+/// `A(t)`'s 24; one claim more, `Q`'s second.
 #[test]
 fn ktop_small_d16v() {
     let f = built_ktop(&synth::small_d16v(11), Fold::Values);
@@ -807,7 +808,9 @@ fn ktop_small_d16v() {
         .stream
         .len()
     };
-    assert_eq!(stream(&f.spec), stream(&f.spec.clone().with_top(Top::Digit)) + 8);
+    let digit = f.spec.clone().with_top(Top::Digit);
+    assert_eq!(stream(&f.spec), stream(&digit) + 8 + 24);
+    assert_eq!(f.spec.claims(), digit.claims() + 1);
 }
 
 /// `Top::K` with the sumcheck fold.
@@ -816,9 +819,9 @@ fn ktop_small_d16v_sumcheck() {
     honest_and_mutated(&built_ktop(&synth::small_d16v(11), Fold::Sumcheck), 24);
 }
 
-/// `Top::K` against a prover that sends another `c_1`, or commits an `A` outside `K` (a word in limb 1 of its slot), in
-/// an otherwise honest proof: the verifier accepts the stream and `Q`'s claim is false. A stream whose `c_1` has a bit
-/// flipped: claims the honest openings do not prove.
+/// `Top::K` against a prover that sends another `c_1` or another `A(t)`, or fills `Q`'s eighth slot, in an otherwise
+/// honest proof: the verifier accepts the stream and a claim on `Q` is false (the identity's; with another `A(t)`,
+/// both). A stream whose `c_1` or `A(t)` has a bit flipped: claims the honest openings do not prove.
 #[test]
 fn ktop_rejects_another_top_digit() {
     for fold in [Fold::Values, Fold::Sumcheck] {
@@ -831,21 +834,28 @@ fn ktop_rejects_another_top_digit() {
         };
         let honest = prove_as(Cheat::None);
         assert_eq!(claims_hold(&honest, &f.setup), vec![true; f.spec.claims()]);
-        for cheat in [
-            Cheat::ShiftTopConstant(F64(1)),
-            Cheat::ShiftTopConstant(F64(0x8000_0000_0000_0000)),
-            Cheat::FillTopLimb(F64(1)),
+        let both_q_false = {
+            let mut holds = only_q_false(&f.spec);
+            *holds.last_mut().expect("Q's second claim") = false;
+            holds
+        };
+        for (cheat, expected) in [
+            (Cheat::ShiftTopConstant(F64(1)), only_q_false(&f.spec)),
+            (Cheat::ShiftTopConstant(F64(0x8000_0000_0000_0000)), only_q_false(&f.spec)),
+            (Cheat::FillSpare(F64(1)), only_q_false(&f.spec)),
+            (Cheat::ShiftTopValue(F192::new(1, 0, 0)), both_q_false.clone()),
+            (Cheat::ShiftTopValue(F192::new(0, 0, 7)), both_q_false.clone()),
         ] {
             let proved = prove_as(cheat);
-            assert_eq!(claims_hold(&proved, &f.setup), only_q_false(&f.spec), "{cheat:?}");
+            assert_eq!(claims_hold(&proved, &f.setup), expected, "{cheat:?}");
         }
-        // `c_1` is the 8 bytes before the values after `t`.
+        // `c_1` is the 8 bytes before the values after `t`, whose first is `A(t)`.
         let stream = honest.stream.clone();
-        let c1_at = stream.len() - 24 * f.spec.values() - 8;
+        let values_at = stream.len() - 24 * f.spec.values();
         let (_, roots, openings) = open(honest, &f.setup);
-        for bit in [0, 63] {
+        for at in [values_at - 8, values_at - 1, values_at, values_at + 23] {
             let mut bad = stream.clone();
-            bad[c1_at + 7 - bit / 8] ^= 1 << (bit % 8);
+            bad[at] ^= 0x80;
             let (other, _) = leanvm_rec::pi2::verifier::verify(
                 &f.spec,
                 &f.iv,
@@ -856,21 +866,17 @@ fn ktop_rejects_another_top_digit() {
             .expect("the verifier reduces any stream");
             assert!(
                 verify_openings(f.circuit.log_n, &other, &roots, &f.setup.root(), f.setup.ood(), &openings).is_err(),
-                "c_1's bit {bit} flipped"
+                "stream byte {at} flipped"
             );
         }
     }
 }
 
-/// `Top::K`: the low-memory provers' proof (the stack's last slot cut; with its tables in files) is the fast one's.
+/// `Top::K`: the low-memory prover's proof is the fast one's (its tables in files: not supported).
 #[test]
 fn ktop_low_memory_proves_the_same() {
     let f = built_ktop(&synth::small_d16v(11), Fold::Values);
     let low = Setup::with_memory(&f.circuit, prover::Memory::Low);
-    let mut files = Setup::with_memory(&f.circuit, prover::Memory::Low);
-    files
-        .map_files(&std::env::temp_dir())
-        .expect("files in the temporary directory");
     let run = |setup: &Setup| {
         let proved = prover::prove_owned(
             &f.circuit,
@@ -899,7 +905,6 @@ fn ktop_low_memory_proves_the_same() {
     let fast = run(&f.setup);
     for _ in 0..2 {
         assert!(run(&low) == fast, "Memory::Low's proof is Memory::Fast's");
-        assert!(run(&files) == fast, "with its tables in files");
         assert!(run(&f.setup) == fast, "Memory::Fast's proof on its kept stack");
     }
 }

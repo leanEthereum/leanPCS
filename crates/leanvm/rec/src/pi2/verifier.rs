@@ -89,17 +89,23 @@ pub const NAME_SUMCHECK_KTOP: &[u8] = b"leanvm-rec-pi2v10-sumcheck-ktop";
 /// proofs are [`Top::Digit`]'s).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Top {
-    /// `q_1`'s three limbs in the slot `(0, 1)`: `Q` holds `9 N` words (π2v10).
+    /// `q_1`'s three limbs in the slot `(0, 1)` of sixteen: `Q` holds `9 N` words of `16 N` (π2v10).
     Digit,
-    /// `q_1 = (α + x) A + c_1`, `A` a polynomial over `K` of degree below `N` and `c_1` in `K`: the slot `(0, 1)` holds
-    /// `A` alone (its limb 0: `Q` holds `7 N` words) and the stream carries `c_1` (8 bytes) after `Q`'s commitment,
-    /// before `t`. Every term of the identity's numerator but the `K` pushes' has degree below `2 N`, and the `K` pushes
-    /// `P` (a polynomial over `K`, `P = p_0 + Z_V p_1 + Z_V² p_2`) give `(α + x) P` the top digit `(α + x) p_2 + c_1`,
-    /// `c_1` the leading coefficient of `p_1`. The claim on `Q` weighs the slot by `b' = a w_m (α + t)` rather than
-    /// `b = a w_m` and moves `w_m² c_1` to the identity's other side. Soundness is [`Top::Digit`]'s: whatever the slot
-    /// and `c_1` hold, `q_0 + Z_V ((α + x) A + c_1)` is a polynomial fixed before `t`.
+    /// `q_1 = (α + x) A + c_1`, `A` a polynomial over `K` of degree below `N` and `c_1` in `K`: every term of the
+    /// identity's numerator but the `K` pushes' has degree below `2 N`, and the `K` pushes `P` (a polynomial over `K`,
+    /// `P = p_0 + Z_V p_1 + Z_V² p_2`) give `(α + x) P` the top digit `(α + x) p_2 + c_1`, `c_1` the leading
+    /// coefficient of `p_1`. `Q` is then **eight** slots of `N` ([`QUOTIENT_SLOTS_KTOP`], one variable less): slot
+    /// `d + 2 limb`, `H` at `d = 0` and `q_0` at `d = 1` for limbs 0..2, `A` in the slot `(0, limb code 3)` and the
+    /// slot `(1, limb code 3)` zero: `7 N` words, the leading ones. The stream carries `c_1` (8 bytes) after `Q`'s
+    /// commitment, before `t`, and `A(t)` after `t`; `Q` has two claims: the identity's at `(u, z_d, y_0, y_1)` (slot
+    /// ratio `a = t w_m / c_h`), whose value counts `A`'s slot (`Y³ A(t)`, its limb code's weight), and `A(t)`'s at
+    /// `(u, 0, 1, 1)`. Soundness is [`Top::Digit`]'s: whatever the slots and the stream hold, `q_0 + Z_V ((α + x) A +
+    /// c_1)` is a polynomial fixed before `t`, and `Q`'s two claims are on one table (its out-of-domain answer).
     K,
 }
+
+/// `Q`'s slots with [`Top::K`].
+pub const QUOTIENT_SLOTS_KTOP: usize = 8;
 
 /// The top digit `PI2_QTOP` names for the tests and the pipeline: `digit` ([`Top::Digit`], when unset) or `k`
 /// ([`Top::K`]).
@@ -164,6 +170,15 @@ pub fn stack_vars(log_n: usize) -> [usize; 3] {
         (log_n + 4).max(MIN_LOG_STACK),
         log_n.max(MIN_LOG_STACK),
     ]
+}
+
+/// [`stack_vars`] with `top`: [`Top::K`]'s `Q` is eight slots.
+pub fn stack_vars_of(log_n: usize, top: Top) -> [usize; 3] {
+    let [wv, qv, sv] = stack_vars(log_n);
+    match top {
+        Top::Digit => [wv, qv, sv],
+        Top::K => [wv, (log_n + 3).max(MIN_LOG_STACK), sv],
+    }
 }
 
 /// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 limb` (`docs/recursion.md`). For limbs 0, 1, 2:
@@ -611,21 +626,24 @@ impl Spec {
         }
     }
 
-    /// π2's claims: `W`'s, the setup's, `Q`'s, and with the sumcheck `W`'s second.
+    /// π2's claims: `W`'s, the setup's, `Q`'s, with the sumcheck `W`'s second, with [`Top::K`] `Q`'s second.
     pub fn claims(&self) -> usize {
-        match self.fold {
+        let folds = match self.fold {
             Fold::Values => CLAIMS,
             Fold::Sumcheck => CLAIMS + 1,
-        }
+        };
+        folds + (self.top == Top::K) as usize
     }
 
     /// Scalars the proof sends after the roots: the `2^r` fold values and `σ(t)`; with the sumcheck, `σ(t)`, the
     /// rounds' `4r + 1` coefficients and the two scaled evaluations.
     pub fn values(&self) -> usize {
-        match self.fold {
+        let folds = match self.fold {
             Fold::Values => (1 << self.log_row) + 1,
             Fold::Sumcheck => 4 * self.log_row + 3,
-        }
+        };
+        // With `Top::K`, `A(t)` first.
+        folds + (self.top == Top::K) as usize
     }
 
     /// The largest block size.
@@ -652,6 +670,8 @@ pub struct Reduced<S> {
     pub setup: (Vec<S>, S),
     /// With the sumcheck fold, `W`'s second claim (at `(r_2, w_r, …)`); the first is [`Reduced::witness`].
     pub witness2: Option<(Vec<S>, S)>,
+    /// With [`Top::K`], `Q`'s second claim: `A(t)`.
+    pub quotient2: Option<(Vec<S>, S)>,
 }
 
 /// π2's three committed stacks, which its claims are on.
@@ -675,6 +695,9 @@ impl<S> Reduced<S> {
         ];
         if let Some(second) = &self.witness2 {
             out.push((Pi2Stack::Witness, second));
+        }
+        if let Some(second) = &self.quotient2 {
+            out.push((Pi2Stack::Quotient, second));
         }
         out
     }
@@ -798,12 +821,16 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let [alpha, gamma] = [(); 2].map(|_| channel.sample());
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
-    // With `Top::K`, the top digit's constant `c_1` (in `K`: 8 bytes), before `t`.
-    let top = match spec.top {
+    // With `Top::K`, the top digit's constant `c_1` (in `K`: 8 bytes), before `t`, and `A(t)` after it.
+    let c1 = match spec.top {
         Top::Digit => None,
         Top::K => Some(channel.next_integer(8)?),
     };
     let t = channel.sample();
+    let top = match c1 {
+        None => None,
+        Some(c1) => Some((c1, channel.next_scalar()?)),
+    };
     if spec.fold == Fold::Sumcheck {
         let head = Head {
             public,
@@ -906,7 +933,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     // / c_h`, `b = a w_m` (`z_0 = t w_m / Y_1`, `z_1 = t w_m² / Y_2`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so `1 +
     // z_0 = c_h / Y_1`, `1 + z_1 = c_h / Y_2`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its value `scale t² c_h R
     // / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
-    let quotient = quotient_claim(channel, &w, alpha, t, sigma_t, den, c_den, top, |z, a_t, a_s, c_h| {
+    let (quotient, quotient2) = quotient_claim(channel, &w, alpha, t, sigma_t, den, c_den, top, |z, a_t, a_s, c_h| {
         z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t)
     })?;
     let [wv, _, sv] = stack_vars(m);
@@ -939,6 +966,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         quotient,
         setup: (setup_point, sigma_t),
         witness2: None,
+        quotient2,
     })
 }
 
@@ -997,9 +1025,9 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
     sigma_t: S,
     den: S,
     c_den: S,
-    top: Option<S>,
+    top: Option<(S, S)>,
     num1: impl FnOnce(S, S, S, S) -> S,
-) -> Result<(Vec<S>, S), VerifierError> {
+) -> Result<((Vec<S>, S), Option<(Vec<S>, S)>), VerifierError> {
     let m = w.len() - 1;
     let one = S::one();
     let z = w[m];
@@ -1008,19 +1036,12 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
     let c_h = a_t * a_s;
     let tz = t * z;
     let y1 = c_h + tz;
-    // `Top::K` (`top` its constant `c_1`): the slot `(0, 1)` holds `A`, weighed by `b' = a w_m (α + t) = t w_m² / (α +
-    // σ(t))`, so `z_1 = t w_m² / Y_2`, `Y_2 = (α + σ(t)) + t w_m²`, `1 + z_1 = (α + σ(t)) / Y_2`; and `H + a q_0 + b' A =
-    // t h' + a q + a w_m c_1 = (t / c_h)(R + w_m² c_1)`: `num_1` gains `w_m² c_1 t B C_d`, and the claim's value is
-    // `scale t (α + σ(t)) num_1 / (w_m Y_1 Y_2 B C_d)`.
+    // `Top::K` (`top`: `c_1` and `A(t)`): eight slots, no second digit's ratio (`Y_2` is one below).
     let y2 = match top {
         None => c_h + tz * z,
-        Some(_) => a_s + tz * z,
+        Some(_) => one,
     };
     let num1 = num1(z, a_t, a_s, c_h);
-    let num1 = match top {
-        None => num1,
-        Some(c1) => num1 + tz * z * c1 * den * c_den,
-    };
     let p1 = z * y1;
     let p2 = p1 * y2;
     let p3 = p2 * den;
@@ -1047,15 +1068,41 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
     let ([ey0, ey1], escale) = extension();
     let (y0, y1c, scale) = (ext::<S>(ey0), ext::<S>(ey1), ext::<S>(escale));
     let z0 = tz * inv_y1;
-    let z1 = tz * z * inv_y2;
-    let quotient_value = match top {
-        None => scale * t * c_h * num1 * inv_p4,
-        Some(_) => scale * t * a_s * num1 * inv_p4,
+    // `Top::K`: the claim at `(u, z_d, y_0, y_1)`, `z_d = z_0` (slot ratio `a`, `1 + z_d = c_h / Y_1`), is `scale (t /
+    // w_m)(1 + z_d)(H + a q_0 + Y³ A)(t)` (`A` in `H`'s limb code 3), and `H + a q_0 = t h' + a q + a w_m ((α + t) A +
+    // c_1) = (t / c_h)(R + w_m² ((α + t) A + c_1))`: its value `scale (t / (w_m Y_1)) (num_1 / (B C_d) + t w_m² (c_1 +
+    // (α + t) A(t)) + c_h Y³ A(t))`. `A(t)` is the claim at `(u, 0, 1, 1)`, of value `(t / w_m) A(t)`.
+    let (z1, quotient_value) = match top {
+        None => {
+            let z1 = tz * z * inv_y2;
+            (Some(z1), scale * t * c_h * num1 * inv_p4)
+        }
+        Some((c1, a_top)) => {
+            let y3 = ext::<S>(F192::Y * F192::Y * F192::Y);
+            let inv_bc = inv_p4 * p2;
+            let inner = num1 * inv_bc + tz * z * (c1 + a_t * a_top) + c_h * y3 * a_top;
+            (None, scale * t * inv_z * inv_y1 * inner)
+        }
     };
     // `1/(1 + w_l) = 1/w_l + 1/w_{l+1}`.
     let u: Vec<S> = (0..m).map(|l| one + w_invs[l] + w_invs[l + 1]).collect();
-    let [_, qv, _] = stack_vars(m);
-    Ok((padded([&u[..], &[z0, z1, y0, y1c]].concat(), qv), quotient_value))
+    match (z1, top) {
+        (Some(z1), _) => {
+            let [_, qv, _] = stack_vars(m);
+            Ok((
+                (padded([&u[..], &[z0, z1, y0, y1c]].concat(), qv), quotient_value),
+                None,
+            ))
+        }
+        (None, Some((_, a_top))) => {
+            let [_, qv, _] = stack_vars_of(m, Top::K);
+            Ok((
+                (padded([&u[..], &[z0, y0, y1c]].concat(), qv), quotient_value),
+                Some((padded([&u[..], &[S::zero(), one, one]].concat(), qv), t * inv_z * a_top)),
+            ))
+        }
+        (None, None) => unreachable!("the second digit's coordinate with the three-limb top digit"),
+    }
 }
 
 /// What [`reduce`] has read and drawn up to `t`.
@@ -1066,8 +1113,8 @@ struct Head<S> {
     alpha: S,
     gamma: S,
     t: S,
-    /// With [`Top::K`], the top digit's constant.
-    top: Option<S>,
+    /// With [`Top::K`], the top digit's constant `c_1` and `A(t)`.
+    top: Option<(S, S)>,
 }
 
 /// The quantities at `t` that read no cell: `t`'s digits, `Ẑ_s(t)`, each group's indicators as one fraction (by runs,
@@ -1299,7 +1346,7 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
     };
 
     // The identity at `t`, as [`reduce`]'s with `Θ` for the cells' share.
-    let quotient = quotient_claim(channel, w, alpha, t, sigma_t, den, at.c_den, top, |z, _, _, c_h| {
+    let (quotient, quotient2) = quotient_claim(channel, w, alpha, t, sigma_t, den, at.c_den, top, |z, _, _, c_h| {
         z * c_h * at.c_num * den + theta
     })?;
     let [wv, _, sv] = stack_vars(m);
@@ -1318,6 +1365,7 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
         quotient,
         setup: (setup_point, sigma_t),
         witness2: Some((witness_point(r2), g2 * e2)),
+        quotient2,
     })
 }
 
