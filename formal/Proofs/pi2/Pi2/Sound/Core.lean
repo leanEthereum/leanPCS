@@ -208,6 +208,75 @@ theorem viewSumcheck_results (statement : List E) (s : Bytes) (sts : List Bytes)
   refine ⟨_, rfl, ?_, rfl, rfl, rfl⟩
   rfl
 
+theorem sumcheckTail_head {spec : VerifierSpec} {head : Head} {theta : E} {pointX : Array E} {last g1 g2 : E}
+    {red : Reduced} (h : sumcheckTail spec head theta pointX last g1 g2 = some red) :
+    red.hashes = head.hashes ∧ red.witnessRoot = head.witnessRoot ∧ red.witnessOod = head.witnessOod ∧
+      red.quotientRoot = head.quotientRoot ∧ red.quotientOod = head.quotientOod := by
+  unfold sumcheckTail sumcheckFinish at h
+  by_cases hz : (Tail.of spec head pointX g1 g2).solve head.t = 0
+  · simp only [hz, ↓reduceIte, reduceCtorEq] at h
+  · simp only [hz, ↓reduceIte] at h
+    obtain ⟨q, -, hq⟩ := Option.map_eq_some_iff.mp h
+    subst hq
+    generalize stackVars _ = sv
+    obtain ⟨_, _, _⟩ := sv
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-! ## The events -/
+
+/-- `W`'s commitment of a reduction. -/
+def wCommit (R : Reduced) : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes R.witnessRoot, R.witnessOod⟩
+
+/-- `Q`'s commitment of a reduction. -/
+def qCommit (R : Reduced) : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes R.quotientRoot, R.quotientOod⟩
+
+variable (pcsExt : LeanPcs.CommitmentExtractor)
+
+/-- **π2's claims hold** of the words `pcsExt` extracts at `W` and `Q` from `log`, and of the setup's words. -/
+def ClaimsHold (d : Spec.Recursion.Deployment) (log : Rpm.Log) (v : ViewF) : Prop :=
+  ∃ W Q, pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) log = some W ∧
+    pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) log = some Q ∧
+    Holds W v.reduced.witness ∧ (∀ c, v.reduced.witness2 = some c → Holds W c) ∧
+    Holds (setupWords (instanceAt d v.st).circuit) v.reduced.setup ∧ Holds Q v.reduced.quotient
+
+/-- **π2's claims are the frame's last declared ones.** -/
+def Declared (d : Spec.Recursion.Deployment) (o : OutcomeF) (v : ViewF) : Prop :=
+  o.coarse.declared.drop (o.coarse.declared.length - ((instanceAt d v.st).claims v.reduced).length) =
+    (instanceAt d v.st).claims v.reduced
+
+/-- **leanPCS breaks**: an accepted frame declares π2's claims last, and they do not hold of the extracted words. -/
+def PcsBreak (fold : Fold) (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
+  o.coarse.accepted d = true ∧ ∃ v, Viewed fold d o v ∧ Declared d o v ∧ ¬ ClaimsHold pcsExt d o.log v
+
+/-- **A challenge in its bad set**, off the chain's states. -/
+def badHit (fold : Fold) (bad : BadSets) (inst : Instance) (statement : List E) (s : Bytes) (sts : List Bytes)
+    (W : WWords inst) (Q : QWords inst) : Prop :=
+  match fold with
+  | .values =>
+    match viewValues statement (results s 0 valuesBlocks sts) with
+    | some vv =>
+      bad.alpha inst vv.head.scalars W vv.head.alpha ∨ bad.gamma inst vv.head.scalars W vv.head.alpha vv.head.gamma ∨
+        bad.t inst vv.head.scalars W vv.head.alpha vv.head.gamma Q vv.head.t ∨
+        bad.rho inst vv.head.scalars W vv.head.alpha vv.head.gamma Q vv.head.t vv.a vv.sigmaT vv.rho
+    | none => False
+  | .sumcheck =>
+    match viewSumcheck statement (results s 0 sumcheckBlocks sts)
+        (chunks s ((sumcheckBlocks.map List.sum).sum) [24, 24]) with
+    | some sv =>
+      bad.alpha inst sv.head.scalars W sv.head.alpha ∨ bad.gamma inst sv.head.scalars W sv.head.alpha sv.head.gamma ∨
+        bad.t inst sv.head.scalars W sv.head.alpha sv.head.gamma Q sv.head.t ∨
+        ∃ i < 10, bad.x inst sv.head.scalars W sv.head.alpha sv.head.gamma Q sv.head.t i sv.first (sv.msgs.take i)
+          (sv.xs.take i) (sv.xs.getD i 0)
+    | none => False
+
+/-- **A challenge falls in its bad set**: an accepted frame, the words extracted at `W` and `Q`, a challenge of the
+verifier's chain in its bad set. -/
+def ChainHit (fold : Fold) (bad : BadSets) (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
+  o.coarse.accepted d = true ∧ ∃ v W Q, Viewed fold d o v ∧
+    pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W ∧
+    pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) o.log = some Q ∧
+    badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.states W Q
+
 end Pi2.Sound
 
 end
