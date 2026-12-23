@@ -4,6 +4,7 @@ module
 public import Membership.Zk.Compose.Multi.Abort
 public import Membership.Zk.Compose.Real.Cost
 public import PcsUse.Cost
+public import Membership.Completeness.Games
 
 /-!
 # A proof's calls
@@ -326,11 +327,100 @@ theorem maskedZ_cost {st : Statement} {w : Witness} (h : InScope st w) :
   exact (maskedProverWith_cost hashCost_zCost (fun c ↦ liftZ c) (fun c f E hf ↦ liftZ_liftCoins_bind_cost c f E hf)
     st w fun index ↦ (blocks_label_inScope h index).le).mono maskedBudget_le
 
+/-- **`toModel`'s steps cost what `zCost` charges**: a coin nothing, SHAKE256-320 over `π` the blocks of its
+message, a call of `π` one. -/
+theorem toModel_cost (t : ZSpec.Domain) :
+    Common.QueryCostAtMost (toModel t) Common.permutationCallCost (zCost t) := by
+  have _ : ZkLayout := wZkLayout
+  rcases t with n | data | q
+  · exact Common.isWeightBound_query Common.permutationCallCost (.inl n)
+  · rw [show zCost (.inr (.inl data)) = blocks data.length from Calls.shakePad_length data]
+    exact PcsUse.hashCost.1 data
+  · exact Common.isWeightBound_query Common.permutationCallCost (.inr q)
+
+/-- **`hybW1`'s prover in the model**, a refusal read as no proof, makes at most `2^33` calls of `π`, `π⁻¹`, for a
+statement in scope. -/
+theorem maskedNone_cost {st : Statement} {w : Witness} (h : InScope st w) :
+    (maskedNone st w).QueryCostAtMost Rpm.permutationCallCost (2 ^ 33) := by
+  have _ : ZkLayout := wZkLayout
+  unfold maskedNone
+  rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_map, toOracleComp_maskedRpm,
+    map_eq_bind_pure_comp]
+  exact cost_bind (Common.isWeightBound_simulateQ toModel zCost Common.permutationCallCost toModel_cost
+    (maskedZ_cost h)) (fun _ ↦ cost_pure _ 0) (by omega)
+
+/-! ## The deployed prover -/
+
+section Deployed
+
+open Membership.Completeness (CostE costE_bind costE_lift costE_pure costE_someOr costE_bind_always costE_mono
+  drawsW_cost stageA_cost alwaysOk_stageA stageS_cost commitS proveS proveAll Fail)
+
+theorem commitS_cost' {ε : Type} (err : Fail → ε) (shape : Shape) (words : Vector K (2 ^ shape.n)) (f : Fail) :
+    CostE (commitS Rpm.queryPermutation err shape words f) (commitCost shape) :=
+  costE_someOr (PcsUse.commit_cost' shape words) _
+
+theorem proveS_cost' {ε : Type} (err : Fail → ε) {shape : Shape} (hv : shape.Valid)
+    (c : Prover.Committed shape) (z : Vector E shape.n) (f : Fail) :
+    CostE (proveS Rpm.queryPermutation err c z f) (openCost grindTries shape) :=
+  costE_someOr (PcsUse.prove_cost' hv c z) _
+
+/-- **The deployed prover, staged, makes at most `2^33` calls** for a well-formed statement: the three commitments
+(`2^24`, `2^26`, `2^28` words), the chain and the three openings; about `2^32.36`. -/
+theorem proveAll_cost' {ε : Type} (err : Fail → ε) {st : Statement} (hwf : st.wellFormed = true) (cells : Array K) :
+    CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st cells) (2 ^ 33) := by
+  have hv0 : (⟨deployedIndex.vars, Spec.Frame.logInvRate⟩ : Shape).Valid := by
+    rw [Completeness.deployedIndex_vars]; decide
+  have hv2 : (⟨deployedIndex.vars + 2, Spec.Frame.logInvRate⟩ : Shape).Valid := by
+    rw [Completeness.deployedIndex_vars]; decide
+  have hv4 : (⟨deployedIndex.vars + 4, Spec.Frame.logInvRate⟩ : Shape).Valid := by
+    rw [Completeness.deployedIndex_vars]; decide
+  have h : CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st cells)
+      (commitCost ⟨deployedIndex.vars, Spec.Frame.logInvRate⟩ + (0 +
+        (commitCost ⟨deployedIndex.vars + 2, Spec.Frame.logInvRate⟩ + (3 +
+          (commitCost ⟨deployedIndex.vars + 4, Spec.Frame.logInvRate⟩ + (8 +
+            (openCost grindTries ⟨deployedIndex.vars + 2, Spec.Frame.logInvRate⟩ +
+              (openCost grindTries ⟨deployedIndex.vars, Spec.Frame.logInvRate⟩ +
+                (openCost grindTries ⟨deployedIndex.vars + 4, Spec.Frame.logInvRate⟩ + 0))))))))) := by
+    unfold proveAll
+    refine costE_bind (commitS_cost' _ _ _ _) fun ic ↦ ?_
+    refine costE_bind (costE_lift (drawsW_cost _)) fun d ↦ ?_
+    refine costE_bind (commitS_cost' _ _ _ _) fun wc ↦ ?_
+    refine costE_bind_always (stageA_cost _ _ hwf _ _ _ _) (alwaysOk_stageA _ _ _ _ _ _ _) fun a ha ↦ ?_
+    refine costE_bind (commitS_cost' _ _ _ _) fun tc ↦ ?_
+    refine costE_bind (stageS_cost _ _ Completeness.logRows_circuit _ _ _ _ _ ha _) fun v ↦ ?_
+    refine costE_bind (proveS_cost' _ hv2 _ _ _) fun _ ↦ costE_bind (proveS_cost' _ hv0 _ _ _) fun _ ↦ ?_
+    exact costE_bind (proveS_cost' _ hv4 _ _ _) fun _ ↦ costE_pure _ _
+  refine costE_mono h ?_
+  rw [Completeness.deployedIndex_vars]
+  decide +kernel
+
+/-- **The deployed prover makes at most `2^33` calls of `π`, `π⁻¹`** for a statement in scope. -/
+theorem honestProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
+    (Security.Membership.honestProof st w).QueryCostAtMost Rpm.permutationCallCost (2 ^ 33) := by
+  have hwf : st.wellFormed = true := Completeness.wellFormed_of_valid (choice := ⟨st, w⟩) ⟨h.1, h.2⟩
+  rw [Security.Membership.honestProof, Spec.Membership.proveWith, Spec.Membership.proveIndexWith,
+    Completeness.proveCellsWith_eq Rpm.queryPermutation Security.Membership.uniformDraw
+      (Completeness.failOut ⟨st, w⟩)]
+  exact Membership.Soundness.cost_map _ (proveAll_cost' _ hwf _)
+
+end Deployed
+
+/-- **A proof's calls in the model**: the deployed prover's and `hybW1`'s make at most `2^33` calls of `π`, `π⁻¹`
+for a request in scope. -/
+theorem proofCostR_holds : ProofCostR (2 ^ 33) where
+  deployed _ _ h := honestProof_cost h
+  masked _ _ h := maskedNone_cost h
+
 end Membership.Zk.Compose.Multi
 
 /-- info: 'Membership.Zk.Compose.Multi.maskedE_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.Zk.Compose.Multi.maskedE_cost
+
+/-- info: 'Membership.Zk.Compose.Multi.proofCostR_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Zk.Compose.Multi.proofCostR_holds
 
 /-- info: 'Membership.Zk.Compose.Multi.maskedZ_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

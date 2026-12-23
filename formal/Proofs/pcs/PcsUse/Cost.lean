@@ -2,6 +2,8 @@
 module
 
 public import PcsUse.Zk.Calls
+public import PcsUse.Zk.Instance
+public import PcsUse.Basic
 
 /-!
 # leanPCS's prover's calls, level by level
@@ -16,6 +18,7 @@ scalars and `μ` sumcheck rounds. A grind of the prover is its whole search, `2 
 * `commitH_cost'`, `proveH_cost'`, `proveStopH_cost'`, `verifyFoldsH_cost'`, `zkCommitH_cost'`,
   `zkProveStopH_cost''`: the commitment (the first level's tree, `5` calls a leaf of `64` words), the opening, the
   stopped opening, the verifier's run and their forms in a layout, within `commitCost`, `openCost` and `foldsCost`;
+* `PcsUse.commit_cost'`, `PcsUse.prove_cost'`: the commitment and the opening in the model, at SHAKE256-320 over `π`;
 * the numbers at leanPCS's shapes of `2^24`, `2^26` and `2^28` words at rate `1/2` (`openCost_24`, …), by kernel
   evaluation of the ladders.
 -/
@@ -381,9 +384,60 @@ theorem commitCost_28 : commitCost ⟨28, 1⟩ ≤ 5 * 2 ^ 23 + 28 := by decide 
 
 end LeanPcs.Zk.Masked.Calls
 
+namespace PcsUse
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics
+open LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls
+
+section Rpm
+
+-- `PcsUse.Zk.Calls`' counts are stated under a layout; any serves.
+attribute [local instance] leanPcsLayout
+
+/-- **SHAKE256-320 and `π` of the model, read in VCVio**, cost the blocks of the message and one call. -/
+theorem hashCost_toOracleComp :
+    HashCost Common.permutationCallCost (fun x ↦ Rpm.toOracleComp (LeanPcs.shake256_320With Rpm.queryPermutation x))
+      (fun x ↦ Rpm.toOracleComp (Rpm.queryPermutation x)) where
+  hash data := by
+    rw [LeanPcs.Natural.shake256_320With_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
+      (fun x f ↦ Rpm.toOracleComp_bind x f)]
+    simp only [Rpm.toOracleComp_queryPermutation]
+    exact hashCost.1 data
+  perm x := by
+    rw [Rpm.toOracleComp_queryPermutation]
+    exact queryPermutation_cost x
+
+/-- **The honest commitment** makes at most `commitCost` calls of `π` (`5 · 2^23 + 28` at `2^28` words). -/
+theorem commit_cost' (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
+    (LeanPcs.Prover.commit Rpm.queryPermutation shape w).QueryCostAtMost Rpm.permutationCallCost
+      (commitCost shape) := by
+  rw [LeanPcs.Prover.commit_eq_commitH, Rpm.queryCostAtMost_permutationCallCost_iff,
+    LeanPcs.Prover.commitH_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
+      (fun x f ↦ Rpm.toOracleComp_bind x f)]
+  exact commitH_cost' hashCost_toOracleComp shape w
+
+/-- **The honest opening** at a valid shape makes at most `openCost` calls of `π` (about `2^31` at `2^28` words, its
+grinds' searches nearly all of them). -/
+theorem prove_cost' {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs.Prover.Committed shape)
+    (z : Vector E shape.n) :
+    (LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost
+      (openCost LeanVM.Prover.grindTries shape) := by
+  rw [LeanPcs.Prover.prove_eq_proveH, Rpm.queryCostAtMost_permutationCallCost_iff,
+    LeanPcs.Prover.proveH_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
+      (fun x f ↦ Rpm.toOracleComp_bind x f)]
+  exact proveH_cost' hashCost_toOracleComp hv c z _
+
+end Rpm
+
+end PcsUse
+
 /-- info: 'LeanPcs.Zk.Masked.Calls.zkProveStopH_cost''' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanPcs.Zk.Masked.Calls.zkProveStopH_cost''
+
+/-- info: 'PcsUse.prove_cost'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.prove_cost'
 
 /-- info: 'LeanPcs.Zk.Masked.Calls.openCost_28' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
