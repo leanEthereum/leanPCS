@@ -122,10 +122,10 @@ theorem coefficientsF_values (c : Array K) (hc : c.size = 2 ^ 24) {p : ℕ} (hp 
 theorem coefficientsF_one {p : ℕ} (hp : p < 2 ^ 24) (hp0 : p ≠ 0) : coefficientsF lam24 24 (fun _ ↦ (1 : K)) p = 0 := by
   have hv : ∀ i < 2 ^ 24, (1 : K) = valuesF lam24 24 (fun j ↦ if j = 0 then 1 else 0) i := fun i hi => by
     rw [Membership.Claims.Ntt.valuesF_eval (Membership.Claims.Ntt.cantorUpTo (by decide)) _ (by decide) _ hi,
-      Membership.Claims.Ntt.nov, Finset.sum_eq_single 0 (fun j _ hj ↦ by rw [if_neg hj, mul_zero])
-        (fun h ↦ absurd (Finset.mem_range.mpr (by norm_num)) h), if_pos rfl, mul_one]
+      Membership.Claims.Ntt.nov, Finset.sum_eq_single 0 (fun j _ hj ↦ by rw [ite_eq_right hj, mul_zero])
+        (fun h ↦ absurd (Finset.mem_range.mpr (by norm_num)) h), ite_eq_left rfl, mul_one]
     simp [Membership.Claims.Ntt.X]
-  rw [coefficientsF_congr lam24 24 hv hp, Membership.Claims.Ntt.coefficientsF_valuesF, if_neg hp0]
+  rw [coefficientsF_congr lam24 24 hv hp, Membership.Claims.Ntt.coefficientsF_valuesF, ite_eq_right hp0]
 
 /-! ## `D_u D_v`'s parts in `α` -/
 

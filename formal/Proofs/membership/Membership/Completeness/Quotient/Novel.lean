@@ -113,20 +113,20 @@ theorem nov_single (k : ℕ) (f : ℕ → F) (h : ∀ j, 0 < j → j < 2 ^ k →
 theorem nov_add_const (k : ℕ) (f : ℕ → F) (c : F) :
     nov 0 k (fun j => f j + (if j = 0 then c else 0)) = nov 0 k f + C c := by
   have hs : nov 0 k (fun j => if j = 0 then c else 0) = C c :=
-    (nov_single k (fun j => if j = 0 then c else 0) (fun j hj _ => if_neg (Nat.pos_iff_ne_zero.mp hj))).trans
+    (nov_single k (fun j => if j = 0 then c else 0) (fun j hj _ => ite_eq_right (Nat.pos_iff_ne_zero.mp hj))).trans
       (by simp)
   rw [nov_add, hs]
 
 theorem basisAt_even (s k j : ℕ) : basisAt (F := F) s (k + 1) (2 * j) = basisAt (s + 1) k j := by
   unfold basisAt
-  rw [Finset.prod_range_succ', testBit_two_mul_zero, if_neg Bool.false_ne_true, mul_one]
+  rw [Finset.prod_range_succ', testBit_two_mul_zero, ite_eq_right Bool.false_ne_true, mul_one]
   refine Finset.prod_congr rfl fun i _ => ?_
   rw [Nat.testBit_succ, show 2 * j / 2 = j by omega, show s + (i + 1) = s + 1 + i by ring]
 
 theorem basisAt_odd (s k j : ℕ) :
     basisAt (F := F) s (k + 1) (2 * j + 1) = digitPoly s * basisAt (s + 1) k j := by
   unfold basisAt
-  rw [Finset.prod_range_succ', testBit_two_mul_add_one_zero, if_pos rfl, add_zero, mul_comm]
+  rw [Finset.prod_range_succ', testBit_two_mul_add_one_zero, ite_eq_left rfl, add_zero, mul_comm]
   congr 1
   refine Finset.prod_congr rfl fun i _ => ?_
   rw [Nat.testBit_succ, show (2 * j + 1) / 2 = j by omega, show s + (i + 1) = s + 1 + i by ring]
@@ -162,7 +162,7 @@ def mulCoeff {R : Type*} [Add R] [Zero R] (f : ℕ → R) (j : ℕ) : R :=
 theorem mulCoeff_odd {R : Type*} [Add R] [Zero R] (f : ℕ → R) (y : ℕ) :
     mulCoeff f (2 * y + 1) = f (2 * y) + f (2 * y + 1) := by
   unfold mulCoeff
-  rw [if_neg (Nat.succ_ne_zero _), lowBit_odd, show 2 * y + 1 - 1 = 2 * y by omega,
+  rw [ite_eq_right (Nat.succ_ne_zero _), lowBit_odd, show 2 * y + 1 - 1 = 2 * y by omega,
     show 2 * y + 1 + 1 - 1 = 2 * y + 1 by omega]
 
 theorem mulCoeff_even {R : Type*} [Add R] [Zero R] (f : ℕ → R) (y : ℕ) :
@@ -171,7 +171,7 @@ theorem mulCoeff_even {R : Type*} [Add R] [Zero R] (f : ℕ → R) (y : ℕ) :
   · simp [mulCoeff]
   · have hl := lowBit_pos hy
     unfold mulCoeff
-    rw [if_neg (by omega), if_neg (by omega), lowBit_even y hy, show 2 * y - 1 = 2 * (y - 1) + 1 by omega,
+    rw [ite_eq_right (by omega), ite_eq_right (by omega), lowBit_even y hy, show 2 * y - 1 = 2 * (y - 1) + 1 by omega,
       show 2 * y + 2 * lowBit y - 1 = 2 * (y + lowBit y - 1) + 1 by omega]
 
 /-- **The product by `w_s` in the novel basis.** -/
@@ -335,20 +335,20 @@ theorem divInv_step (g : Array F) (k : ℕ) (hk : k < g.size) (f : Array F)
   have hlow : 0 < lowBit (k + 1) := lowBit_pos (by omega)
   unfold divStep
   by_cases hk1 : k + 1 < g.size
-  · rw [if_pos hk1]
+  · rw [ite_eq_left hk1]
     have hkf : k < f.size := by rw [hI.size]; exact hk
     refine ⟨by simp [hI.size], fun i hi => ?_, fun i hi hi' => ?_, fun i hi hi' => ?_⟩
-    · rw [getD_set! f k i _ hkf, if_neg (by omega)]
+    · rw [getD_set! f k i _ hkf, ite_eq_right (by omega)]
       exact hI.below i (by omega)
     · rw [getD_set! f k i _ hkf, getD_set! f k _ _ hkf]
       by_cases hik : i = k
       · subst hik
-        rw [if_pos rfl, if_neg (by omega)]
-      · rw [if_neg hik, if_neg (by omega)]
+        rw [ite_eq_left rfl, ite_eq_right (by omega)]
+      · rw [ite_eq_right hik, ite_eq_right (by omega)]
         exact hI.recur i (by omega) hi'
-    · rw [getD_set! f k i _ hkf, if_neg (by omega)]
+    · rw [getD_set! f k i _ hkf, ite_eq_right (by omega)]
       exact hI.top i (by omega) hi'
-  · rw [if_neg hk1]
+  · rw [ite_eq_right hk1]
     refine ⟨hI.size, fun i hi => ?_, fun i hi hi' => ?_, fun i hi hi' => ?_⟩
     · by_cases hik : i = k
       · subst hik; exact hI.top i (by omega) (by omega)
@@ -396,6 +396,7 @@ theorem mulCoeff_divX (g : Array F) {j : ℕ} (hj : j < g.size) :
   · have := hI.recur (j - 1) (by omega) (by omega)
     rw [show j - 1 + 1 = j by omega] at this
     rw [show j + lowBit j - 1 = j - 1 + lowBit j by omega, this, add_assoc, CharTwo.add_self_eq_zero, add_zero]
+    simp [Array.getD, hj]
 
 /-- **The quotient by `x`**: `X · nov 0 k (divX g) = nov 0 k g − g 0`, for `g` of `2^k` entries. -/
 theorem X_mul_nov_divX (k : ℕ) (g : Array F) (hg : g.size = 2 ^ k) :
@@ -413,7 +414,7 @@ theorem X_mul_nov_divX (k : ℕ) (g : Array F) (hg : g.size = 2 ^ k) :
   simp only [↓reduceIte, C_0, zero_mul, add_zero]
   rw [show basisAt (F := F) 0 k 0 = 1 by simp [basisAt], mul_one]
   congr 1
-  exact Finset.sum_congr rfl fun j hj => by rw [if_neg (Finset.ne_of_mem_erase hj)]
+  exact Finset.sum_congr rfl fun j hj => by rw [ite_eq_right (Finset.ne_of_mem_erase hj)]
 
 /-- `X Σ_j c X_j = c w_k`. -/
 theorem X_mul_nov_const (k : ℕ) (c : F) : X * nov (F := F) 0 k (fun _ => c) = C c * digitPoly k := by

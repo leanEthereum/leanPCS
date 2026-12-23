@@ -42,8 +42,8 @@ theorem foldl_ite_mul (f : ℕ → K) (k : ℕ) (l : List ℕ) (a : K) :
 
 theorem prod_ite_erase {M : Type*} [CommMonoid M] (k : Fin 11) (f : Fin 11 → M) :
     ∏ j : Fin 11, (if (j : ℕ) = (k : ℕ) then 1 else f j) = ∏ j ∈ univ.erase k, f j := by
-  rw [← Finset.mul_prod_erase univ _ (mem_univ k), if_pos rfl, one_mul]
-  exact Finset.prod_congr rfl fun j hj => if_neg fun h => Finset.ne_of_mem_erase hj (Fin.ext h)
+  rw [← Finset.mul_prod_erase univ _ (mem_univ k), ite_eq_left rfl, one_mul]
+  exact Finset.prod_congr rfl fun j hj => ite_eq_right fun h => Finset.ne_of_mem_erase hj (Fin.ext h)
 
 theorem pinPos_eq' (k : Fin pinCount) : Membership.F1.pinPos P0 k = point (2 * (k : ℕ) + 1) := by
   rw [Membership.Claims.pinPos_eq (wiring := Membership.F0.wiring) (fun _ ↦ rfl),
@@ -151,8 +151,8 @@ theorem sq_iterate_one (k : ℕ) : sq^[k] (1 : K) = if k = 0 then 1 else 0 := by
   rw [show betaAt 0 = 1 from Membership.F0.cB.zero] at h
   rw [← Membership.Claims.Ntt.S_eq_sq, h]
   by_cases hk : k = 0
-  · subst hk; rw [if_pos le_rfl, if_pos rfl]; exact Membership.F0.cB.zero
-  · rw [if_neg (by omega), if_neg hk]
+  · subst hk; rw [ite_eq_left le_rfl, ite_eq_left rfl]; exact Membership.F0.cB.zero
+  · rw [ite_eq_right (by omega), ite_eq_right hk]
 
 /-- **`Z_{R'}(x + 1) = Z_{R'+1}(x)`**, as the prover computes it. -/
 theorem rows_eval (x : K) : evalLinearized (rowsVanishing 23) (x + 1) = (Membership.F1.vRows1 P0).eval x := by
@@ -167,7 +167,7 @@ theorem rows_eval (x : K) : evalLinearized (rowsVanishing 23) (x + 1) = (Members
     rw [Membership.Claims.chain_getD _ (by omega), sq_iterate_add, sq_iterate_one, mul_add, ofK_add, ofK_mul,
       ofK_mul, ofK_sq_iterate]
     split_ifs <;> simp
-  rw [Finset.sum_congr rfl e1, Finset.sum_add_distrib, Finset.sum_ite_eq' (range 23) 0, if_pos (by simp)]
+  rw [Finset.sum_congr rfl e1, Finset.sum_add_distrib, Finset.sum_ite_eq' (range 23) 0, ite_eq_left (by simp)]
   exact add_comm _ _
 
 /-! ## The numerator -/
@@ -434,7 +434,7 @@ theorem coeff_DuDv_top (α : E) :
     coeff_mul_add_eq_of_natDegree_le hA hB, coeff_mul_add_eq_of_natDegree_le (hlin _ _) (hlin _ _),
     coeff_mul_add_eq_of_natDegree_le (natDegree_add_le_of_degree_le (hc' α) hsu)
       (natDegree_add_le_of_degree_le (hc' α) hsv),
-    coeff_lin_one, coeff_lin_one, coeff_add, coeff_add, coeff_C, if_neg (show ¬ (2 ^ 23 - 1 = 0) by norm_num),
+    coeff_lin_one, coeff_lin_one, coeff_add, coeff_add, coeff_C, ite_eq_right (show ¬ (2 ^ 23 - 1 = 0) by norm_num),
     zero_add, htopU, htopV, sigmaTop, ofK_mul]
   ring
 

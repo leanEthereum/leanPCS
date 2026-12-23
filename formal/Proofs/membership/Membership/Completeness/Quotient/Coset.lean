@@ -192,7 +192,7 @@ theorem iterate_coset {k i : ℕ} (hk : k ≤ 24) (hi : i < 2 ^ 24) :
   unfold xc cosetOffset
   rw [sq_iterate_add, ← Membership.Claims.Ntt.S_eq_sq,
     Membership.Claims.Ntt.iterate_betaAt (Membership.Claims.Ntt.cantorUpTo (N := 25) (by decide)) (by norm_num),
-    if_pos hk, Membership.Claims.Ntt.iterate_point (Membership.Claims.Ntt.cantorUpTo (N := 24) (by decide))
+    ite_eq_left hk, Membership.Claims.Ntt.iterate_point (Membership.Claims.Ntt.cantorUpTo (N := 24) (by decide))
       (by decide) hi hk]
 
 /-- **`w₂₃` does not vanish on the coset.** -/
