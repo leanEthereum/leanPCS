@@ -203,4 +203,12 @@ structure Needs : Prop where
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.view_of_accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.view_of_accepted
+
+/-- info: 'Membership.Soundness.checked_of_accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.checked_of_accepted
+
 end

@@ -271,4 +271,28 @@ theorem extracts_of {o : TraceOutcome} (hacc : o.accepted = true) (hf : ¬ Frame
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.resolvedClaim_of_input' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.resolvedClaim_of_input
+
+/-- info: 'Membership.Soundness.claimsOfInput_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.claimsOfInput_spec
+
+/-- info: 'Membership.Soundness.card_bad₁' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.card_bad₁
+
+/-- info: 'Membership.Soundness.card_bad₂' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.card_bad₂
+
+/-- info: 'Membership.Soundness.card_bad₃' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.card_bad₃
+
+/-- info: 'Membership.Soundness.extracts_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.extracts_of
+
 end

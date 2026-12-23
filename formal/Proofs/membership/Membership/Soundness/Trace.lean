@@ -251,4 +251,20 @@ theorem Pr_experiment (adversary : Security.Membership.Adversary) (p : Outcome â
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.verifyFrameAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.verifyFrameAt_eq
+
+/-- info: 'Membership.Soundness.accepts_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.accepts_eq
+
+/-- info: 'Membership.Soundness.experiment_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.experiment_eq
+
+/-- info: 'Membership.Soundness.Pr_experiment' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.Pr_experiment
+
 end
