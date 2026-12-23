@@ -42,11 +42,12 @@ def stack(words):
     return uni.stack_vars(words, floor=16)
 
 
-def pi2_rounds(log_n, row, table):
+def pi2_rounds(log_n, row, table, q_slots=16):
     """pi2's rounds in D8t's rows (W's fold at rho): (label, error numerator over 2^192, union). Q holds H, q's two
-    digits and the zero slot G (16 slots of N)."""
+    digits and the zero slot G (16 slots of N); with `PI2_QTOP=k` (`q_slots=8`), H, q's low digit and A (the top
+    digit is (α + x) A + c_1): I = D² H + x Z_V D q_0 + x Z_V² D (α + x) A + x D (R + Z_V² c_1), degree ≤ 4N + 1."""
     n = 1 << log_n
-    lw, lq = table[stack(n)], table[stack(16 * n)]
+    lw, lq = table[stack(n)], table[stack(q_slots * n)]
     return lw, lq, [
         # Σ_V h − c(α) = Σ_p r_p / (α + p) over the N + J poles V ∪ T: nonzero unless every residue is (each pull the
         # push sent to it, each hole zero, each port's fingerprint F_J); its numerator below N + J; D vanishing on V_m
@@ -58,12 +59,12 @@ def pi2_rounds(log_n, row, table):
     ]
 
 
-def pi2_sumcheck_rounds(log_n, row, table):
+def pi2_sumcheck_rounds(log_n, row, table, q_slots=16):
     """pi2's rounds with the sumcheck fold (2.b, transcript `leanvm-rec-pi2v10-sumcheck`, `σ(t)` solved for): no ρ
     fold of W; instead, after t, a sumcheck over the fold values' cube (k_1, k_2) ∈ {0,1}^{2r} of the row's quadratic
     form Θ (degree 2 in each variable, 2r rounds: 2 / |E| each), ending in two claims on W at (r_1, w_r, …) and
     (r_2, w_r, …). W and Q are bound before t, so the union is over both lists."""
-    lw, lq, rs = pi2_rounds(log_n, row, table)
+    lw, lq, rs = pi2_rounds(log_n, row, table, q_slots)
     r = row.bit_length() - 1
     rounds = [x for x in rs if "W's fold" not in x[0]]
     rounds.append((f"the sumcheck fold: {2 * r} rounds of degree 2 (Θ, then W's two claims)", 2 * 2 * r, lw * lq))
@@ -71,6 +72,16 @@ def pi2_sumcheck_rounds(log_n, row, table):
     # except with probability C(L_W, 2) · n / |E| a root (docs/pcs.md).
     rounds.append(("W's two claims on one table (leanPCS's out-of-domain binding)", math.comb(lw, 2) * log_n, 1))
     return lw, lq, rounds
+
+
+def ktop(rounds):
+    """`rounds` with `PI2_QTOP=k` (`verifier::Top::K`): Q in eight slots, claimed twice (the identity, A(t)): the two
+    claims must be answered by one list element, which leanPCS's out-of-domain answer gives (as W's two)."""
+    def with_ktop(log_n, row, table):
+        lw, lq, rs = rounds(log_n, row, table, q_slots=8)
+        rs = rs + [("Q's two claims on one table (leanPCS's out-of-domain binding)", math.comb(lq, 2) * (log_n + 3), 1)]
+        return lw, lq, rs
+    return with_ktop
 
 
 def bound(rs):
@@ -96,11 +107,14 @@ def main():
         for label, (log_n, row), rounds in (
             ("2.a, D8t's rows of 8", D8T, pi2_rounds),
             ("2.b, S32's rows of 32 with the sumcheck fold", S32, pi2_sumcheck_rounds),
+            ("2.a with PI2_QTOP=k (Q in eight slots)", D8T, ktop(pi2_rounds)),
+            ("2.b with PI2_QTOP=k (Q in eight slots)", S32, ktop(pi2_sumcheck_rounds)),
         ):
             lw, lq, rs = rounds(log_n, row, table)
             worst, pi2_bits = bound(rs)
             rec = {x: recursion_bits(worst, pi1[x]["weakest"][1]) for x in (8, 128)}
-            print(f"  π2, {label} (N = 2^{log_n}, W at 2^{stack(1 << log_n)}, Q at 2^{stack(16 << log_n)}, lists"
+            q_slots = 8 if "QTOP" in label else 16
+            print(f"  π2, {label} (N = 2^{log_n}, W at 2^{stack(1 << log_n)}, Q at 2^{stack(q_slots << log_n)}, lists"
                   f" {lw} · {lq}): {pi2_bits:.2f} bits (weakest {bits(worst):.2f}); the recursion {rec[8]:.2f} at 8"
                   f" signatures, {rec[128]:.2f} at 128")
             for r_label, num, union in rs:

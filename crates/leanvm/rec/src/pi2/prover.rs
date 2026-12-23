@@ -56,18 +56,27 @@ const QUOTIENT_WORDS_KTOP: usize = QUOTIENT_SLOTS_KTOP - 1;
 /// With [`Top::K`]: `q`'s top digit `q_1 = (α + x) A + c_1` (`A` over `K`, `c_1` in `K`; `verifier::Top`) made `A`
 /// and `c_1`. In the limbs of `α = α_0 + α_1 Y + α_2 Y²`, `q_1`'s limb 1 is `α_1 A` and its limb 2 `α_2 A` (in any
 /// basis of the polynomials: the novel one here), and its limb 0 is `α_0 A + x A + c_1`, whose constant coefficient is
-/// `α_0 A_0 + c_1` (`x A` has none). `top1` (limb 1's top digit) becomes `A`, in place; `top0`'s first word is read.
-/// Returns `c_1`.
+/// `α_0 A_0 + c_1` (`x A` has none). `top1` (limb 1's top digit) becomes `A`, in place (from limb 2 if `α_1` is zero);
+/// `top0`'s first word is read. Returns `c_1`. No proof at an `α` in `K` (probability `2^-128`).
 fn top_digit_in_k(alpha: F192, top0: &[F64], top1: &mut [F64], top2: &[F64]) -> F64 {
     const RUN: usize = 1 << 15;
     let (a0, a1, a2) = (F64(alpha.c0), F64(alpha.c1), F64(alpha.c2));
-    assert!(a1 != F64::ZERO, "α's limb 1 is zero: no proof at this α");
     debug_assert!(
         top1.iter().zip(top2).all(|(&x, &y)| x * a2 == y * a1),
         "q's top digit is not (α + x) A + c_1 with A over K"
     );
-    let inv = a1.inv();
-    parallel::chunks_mut(top1, RUN, |_, c| c.iter_mut().for_each(|x| *x = *x * inv));
+    if a1 != F64::ZERO {
+        let inv = a1.inv();
+        parallel::chunks_mut(top1, RUN, |_, c| c.iter_mut().for_each(|x| *x = *x * inv));
+    } else {
+        assert!(a2 != F64::ZERO, "α in K: no proof at this α");
+        let inv = a2.inv();
+        parallel::chunks_mut(top1, RUN, |i, c| {
+            for (o, &x) in c.iter_mut().zip(&top2[i * RUN..]) {
+                *o = x * inv;
+            }
+        });
+    }
     top0[0] + a0 * top1[0]
 }
 
@@ -2044,6 +2053,35 @@ pub fn claims_hold(proved: &Proved, setup: &Setup) -> Vec<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// [`top_digit_in_k`] on the limbs of `(α + x) A + c_1` (limb 0 by `quotient::poly::mul_x`): `A` and `c_1`, from
+    /// limb 1, and from limb 2 where `α_1` is zero.
+    #[test]
+    fn top_digit_in_k_is_a_and_c1() {
+        let n = 1usize << 6;
+        let mut state = 0x243f_6a88_85a3_08d3u64;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            F64(state)
+        };
+        // `A` of degree below `N - 1`.
+        let mut a: Vec<F64> = (0..n).map(|_| next()).collect();
+        a[n - 1] = F64::ZERO;
+        let c1 = next();
+        let mut xa = vec![F64::ZERO; n];
+        assert_eq!(quotient::poly::mul_x(&a, &mut xa), F64::ZERO);
+        for alpha in [F192::new(next().0, next().0, next().0), F192::new(next().0, 0, next().0)] {
+            let (a0, a1, a2) = (F64(alpha.c0), F64(alpha.c1), F64(alpha.c2));
+            let mut top0: Vec<F64> = a.iter().zip(&xa).map(|(&x, &y)| a0 * x + y).collect();
+            top0[0] += c1;
+            let mut top1: Vec<F64> = a.iter().map(|&x| a1 * x).collect();
+            let top2: Vec<F64> = a.iter().map(|&x| a2 * x).collect();
+            assert_eq!(top_digit_in_k(alpha, &top0, &mut top1, &top2), c1);
+            assert_eq!(top1, a);
+        }
+    }
 
     /// `Q`'s slots: `H`, `q` (two digits) of three limbs and seven zero slots, sixteen in all, each where its bits say
     /// (`b_0 + 2 b_1 + 4 limb`): `H` at `(0, 0)`, the two digits at `(1, 0)` and `(0, 1)` (contiguous slots), `G` at
