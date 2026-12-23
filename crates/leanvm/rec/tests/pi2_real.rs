@@ -69,8 +69,15 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
 }
 
 /// The rows' name: D8t's (8, deployed) or S32's (32, with the sumcheck fold).
+/// `PI2_FOLD=one` (the one-claim sumcheck fold, an option with no pin): "S32-one".
 fn rows(log_row: usize) -> &'static str {
-    if log_row == S32_LOG_WIDTH as usize { "S32" } else { "D8t" }
+    if log_row != S32_LOG_WIDTH as usize {
+        "D8t"
+    } else if leanvm_rec::pi2::verifier::sumcheck_fold_from_env() == leanvm_rec::pi2::verifier::Fold::SumcheckOne {
+        "S32-one"
+    } else {
+        "S32"
+    }
 }
 
 fn peak_memory() -> String {

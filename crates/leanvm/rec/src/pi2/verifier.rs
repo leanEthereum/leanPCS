@@ -64,6 +64,9 @@ pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
 /// values', and the name keeps the two apart (the IV binds the circuit, and the tests run both folds on one circuit).
 pub const NAME_SUMCHECK: &[u8] = b"leanvm-rec-pi2v10-sumcheck";
 
+/// The transcript's name with the one-claim sumcheck fold ([`Fold::SumcheckOne`], an option for S32's rows).
+pub const NAME_SUMCHECK_ONE: &[u8] = b"leanvm-rec-pi2v10-sumcheck-one";
+
 /// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, benchmark 2.a)
 /// and the sumcheck in rows of 32 (S32, benchmark 2.b).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +82,24 @@ pub enum Fold {
     /// in it, and the verifier solves it for `σ(t)`, which the setup's claim then asserts. `W` has two claims, at
     /// `(r_1, w_r, …)` and `(r_2, w_r, …)`.
     Sumcheck,
+    /// [`Fold::Sumcheck`] with **one claim on `W`** (an option, `PI2_FOLD=one`; `notes/x6h-agg.md`): the same `4r + 3`
+    /// values in another order. After the first `r` rounds (which bind `k_2` to `r_2`) the summand is linear in the
+    /// `a_{k_1}`, with `ĝ(r_2)` its only other unknown: the prover sends `ĝ(r_2) / eq(0, r_2)` there, the verifier
+    /// draws `λ`, and the last `r` rounds run on `F(k_1, r_2) + λ eq(r_2, k_1) a_{k_1}`, whose sum is the running
+    /// claim plus `λ ĝ(r_2)` (`Σ_k eq(r_2, k) a_k = ĝ(r_2)`): they prove the claim at `r_2` with the sum. What is
+    /// left is `ĝ(r_1)` alone, the one claim on `W`, at `(r_1, w_r, …)`; the last round's check gains
+    /// `λ eq(r_1, r_2) ĝ(r_1)`.
+    SumcheckOne,
+}
+
+/// The fold `PI2_FOLD` names for the tests and the benchmarks in rows of 32: `two` (the deployed 2.b's
+/// [`Fold::Sumcheck`], when unset) or `one` ([`Fold::SumcheckOne`]).
+pub fn sumcheck_fold_from_env() -> Fold {
+    match std::env::var("PI2_FOLD").as_deref() {
+        Err(_) | Ok("two") => Fold::Sumcheck,
+        Ok("one") => Fold::SumcheckOne,
+        Ok(other) => panic!("PI2_FOLD={other}: two or one"),
+    }
 }
 
 /// The proof frame's key: the PIOP contract's 20-byte address, then its `piop_key`, 12 zero bytes (none: the
@@ -544,20 +565,20 @@ impl Spec {
             fold: Fold::Values,
             runs: Vec::new(),
         }
-        .with_fold(circuit, if relative { Fold::Sumcheck } else { Fold::Values })
+        .with_fold(circuit, if relative { sumcheck_fold_from_env() } else { Fold::Values })
     }
 
     /// The verifier with `fold` ([`Fold`]; the tests run both on rows of 16): with the sumcheck, its groups' indicators
     /// by runs ([`IndicatorRun`]). In rows of 32 or more, the sumcheck only.
     pub fn with_fold(mut self, circuit: &Circuit, fold: Fold) -> Self {
         assert!(
-            fold == Fold::Sumcheck || self.sums.is_none(),
+            fold != Fold::Values || self.sums.is_none(),
             "rows of 32 or more take the sumcheck fold"
         );
         self.fold = fold;
         self.runs = match fold {
             Fold::Values => Vec::new(),
-            Fold::Sumcheck => indicator_runs(circuit, &self),
+            Fold::Sumcheck | Fold::SumcheckOne => indicator_runs(circuit, &self),
         };
         self
     }
@@ -567,13 +588,14 @@ impl Spec {
         match self.fold {
             Fold::Values => NAME,
             Fold::Sumcheck => NAME_SUMCHECK,
+            Fold::SumcheckOne => NAME_SUMCHECK_ONE,
         }
     }
 
     /// π2's claims: `W`'s, the setup's, `Q`'s, and with the sumcheck `W`'s second.
     pub fn claims(&self) -> usize {
         match self.fold {
-            Fold::Values => CLAIMS,
+            Fold::Values | Fold::SumcheckOne => CLAIMS,
             Fold::Sumcheck => CLAIMS + 1,
         }
     }
@@ -583,7 +605,7 @@ impl Spec {
     pub fn values(&self) -> usize {
         match self.fold {
             Fold::Values => (1 << self.log_row) + 1,
-            Fold::Sumcheck => 4 * self.log_row + 3,
+            Fold::Sumcheck | Fold::SumcheckOne => 4 * self.log_row + 3,
         }
     }
 
@@ -758,7 +780,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();
-    if spec.fold == Fold::Sumcheck {
+    if spec.fold != Fold::Values {
         let head = Head {
             public,
             roots: [witness_root, quotient_root],
@@ -1183,6 +1205,9 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
     // The sumcheck over `x = k_1 + 2^r k_2`, its top bit first: round `i` binds bit `2r - 1 - i`. The first round's three
     // coefficients sum to `Θ` (`p(0) + p(1) = c_1 + c_2`); the others' `c_1` is the previous round's value plus `c_2`.
     let vars = 2 * r;
+    let one_claim = spec.fold == Fold::SumcheckOne;
+    // With one claim on `W` ([`Fold::SumcheckOne`]): `ĝ(r_2) / eq(0, r_2)` and `λ`, read and drawn after round `r - 1`.
+    let mut middle: Option<(S, S, S)> = None;
     let (theta, point_x, last) = {
         let _phase = enter("pi2: sumcheck");
         let first = channel.next_scalars(3)?;
@@ -1191,6 +1216,14 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
         let mut sum = theta;
         let mut point_x = vec![S::zero(); vars];
         for round in 0..vars {
+            if one_claim && round == r {
+                // `k_2` is bound to `r_2`: the claim `ĝ(r_2) = g_2 eq(0, r_2)` joins the sum, weighed by `λ`.
+                let g2 = channel.next_scalar()?;
+                let lambda = channel.sample();
+                let e2 = point_x[r..].iter().fold(one, |acc, &x| acc * (one + x));
+                sum += lambda * g2 * e2;
+                middle = Some((g2, lambda, e2));
+            }
             if round > 0 {
                 let c0 = channel.next_scalar()?;
                 let c2 = channel.next_scalar()?;
@@ -1203,9 +1236,12 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
         }
         (theta, point_x, sum)
     };
-    // `ĝ(r_1) / eq(0, r_1)`, `ĝ(r_2) / eq(0, r_2)`.
+    // `ĝ(r_1) / eq(0, r_1)`, `ĝ(r_2) / eq(0, r_2)` (the latter read after round `r - 1` with one claim on `W`).
     let g1 = channel.next_scalar()?;
-    let g2 = channel.next_scalar()?;
+    let g2 = match middle {
+        Some((g2, _, _)) => g2,
+        None => channel.next_scalar()?,
+    };
     let (r1, r2) = point_x.split_at(r);
 
     let at = at_t(spec, &public, alpha, gamma, t);
@@ -1222,12 +1258,23 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
     // `σ(t) = t + (F(r) + e_1 e_2 Y A) / (e_1 e_2 t C_d B p_0)`, and the setup's claim asserts the solution. A prover
     // whose last round would not check for the true `σ(t)` makes that claim false (`σ` is the setup's fixed table).
     let e1 = r1.iter().fold(one, |acc, &x| acc * (one + x));
-    let e2 = r2.iter().fold(one, |acc, &x| acc * (one + x));
+    let e2 = match middle {
+        Some((_, _, e2)) => e2,
+        None => r2.iter().fold(one, |acc, &x| acc * (one + x)),
+    };
     let e12 = e1 * e2;
     let z_m = at.w[at.w.len() - 1];
     let y_coefficient = t * at.c_den * z_m * (alpha + t);
     let solve = e12 * t * at.c_den * den * p[0];
     channel.require_nonzero(solve, VerifierError::RecDegenerate)?;
+    // With one claim on `W`, the last `r` rounds' summand has `λ eq(r_2, k_1) a_{k_1}` too: `λ eq(r_1, r_2) ĝ(r_1)` here.
+    let last = match middle {
+        Some((_, lambda, _)) => {
+            let eq12 = r1.iter().zip(r2).fold(one, |acc, (&x, &y)| acc * (one + x + y));
+            last + lambda * eq12 * g1 * e1
+        }
+        None => last,
+    };
     let sigma_t = t + (last + e12 * y_coefficient * num) * {
         let _phase = enter("pi2: σ(t)'s inversion");
         inverse(solve)
@@ -1252,7 +1299,7 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
         witness: (witness_point(r1), g1 * e1),
         quotient,
         setup: (setup_point, sigma_t),
-        witness2: Some((witness_point(r2), g2 * e2)),
+        witness2: (!one_claim).then(|| (witness_point(r2), g2 * e2)),
     })
 }
 

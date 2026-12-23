@@ -1293,6 +1293,10 @@ mod cheat {
         /// ones (so their sums carry the error), and `ĝ(r_1) / eq(0, r_1)` the value that makes the last round check:
         /// the generic way to prove a false `Θ`.
         ShiftTheta(F192),
+        /// The one-claim sumcheck fold (`Fold::SumcheckOne`): the folded claim `ĝ(r_2)` sent off by this after round
+        /// `r - 1`, the later rounds' polynomials the honest ones for the value sent (so their sums carry the error),
+        /// and `ĝ(r_1) / eq(0, r_1)` the value that makes the last round check: the generic way to fold a false claim.
+        ShiftFolded(F192),
     }
 }
 
@@ -1532,7 +1536,7 @@ fn prove_inner(
             }
         }
         match cheat {
-            Cheat::None | Cheat::ShiftSigma(_) | Cheat::ShiftTheta(_) => {}
+            Cheat::None | Cheat::ShiftSigma(_) | Cheat::ShiftTheta(_) | Cheat::ShiftFolded(_) => {}
             Cheat::AbsorbInG => (h0[0], h1[0], h2[0]) = (F64(delta.c0), F64(delta.c1), F64(delta.c2)),
             Cheat::AbsorbInK(slot) => k_words[(slot - 12) * n] = F64(delta.c0),
             Cheat::OverflowInQ => {
@@ -1625,7 +1629,7 @@ fn prove_inner(
             folds.iter().chain([&sigma_t]).for_each(|&x| writer.send(E::from(x)));
             let _rho = writer.sample();
         }
-        Fold::Sumcheck => {
+        Fold::Sumcheck | Fold::SumcheckOne => {
             // `σ(t)` is not sent: the verifier solves the last round's check for it.
             let public: Vec<E> = public.iter().map(|&x| E::from(x)).collect();
             let at = [alpha, gamma, t].map(E::from);
@@ -1707,7 +1711,9 @@ fn theta_form(spec: &Spec, public: &[E], [alpha, gamma, t]: [E; 3], sigma_t: E) 
 /// The sumcheck fold's stream after `σ(t)` ([`super::verifier::Fold::Sumcheck`], `docs/recursion.md`): the
 /// degree-2 sumcheck of `F(k_1, k_2) = M(k_1, k_2) a_{k_1} a_{k_2} + L(k_1) a_{k_1} [k_2 = 0] + Θ_0 [k_1 = k_2 = 0]`
 /// over `x = k_1 + 2^r k_2`, its top bit first (`M`, `L` the form's coefficients in the fold values' basis: the cell
-/// `c` is `Σ_k eq(k, y(c)) a_k`), then `ĝ(r_1) / eq(0, r_1)` and `ĝ(r_2) / eq(0, r_2)`.
+/// `c` is `Σ_k eq(k, y(c)) a_k`), then `ĝ(r_1) / eq(0, r_1)` and `ĝ(r_2) / eq(0, r_2)`. With one claim on `W`
+/// ([`super::verifier::Fold::SumcheckOne`]): `ĝ(r_2) / eq(0, r_2)` after round `r - 1`, then `λ`, and the last `r`
+/// rounds on the summand plus `λ eq(r_2, k_1) a_{k_1}` (their sum plus `λ ĝ(r_2)`).
 fn sumcheck_fold(
     spec: &Spec,
     public: &[E],
@@ -1759,7 +1765,28 @@ fn sumcheck_fold(
         acc + tp[x] * ta[x] * tb[x] + tr[x] * ta[x] + ts[x]
     });
     let mut point_x = vec![E::default(); 2 * r];
+    let eq0 = |rho: &[E]| rho.iter().fold(one, |acc, &x| acc * (one + x));
+    // With one claim on `W` ([`Fold::SumcheckOne`]): `λ`, drawn after round `r - 1`.
+    let one_claim = spec.fold == Fold::SumcheckOne;
+    let mut lambda = E::default();
     for round in 0..2 * r {
+        if one_claim && round == r {
+            // `k_2` is bound to `r_2` and `b`'s table is the constant `ĝ(r_2)`: it is sent (scaled), and the claim
+            // `Σ_k eq(r_2, k) a_k = ĝ(r_2)` joins the sum weighed by `λ`, as a linear term in the `a_{k_1}`.
+            let r2 = &point_x[r..];
+            let mut g_r2 = tb[0];
+            if let Cheat::ShiftFolded(e) = cheat {
+                g_r2 += E::from(e);
+                tb.iter_mut().for_each(|x| *x = g_r2);
+            }
+            writer.send(g_r2 * eq0(r2).inv());
+            lambda = writer.sample();
+            for (k, x) in tr.iter_mut().enumerate() {
+                let eq = (0..r).fold(one, |acc, l| acc * if k >> l & 1 == 1 { r2[l] } else { one + r2[l] });
+                *x += lambda * eq;
+            }
+            sum += lambda * g_r2;
+        }
         let half = tp.len() / 2;
         let mut c = [E::default(); 4];
         for j in 0..half {
@@ -1779,7 +1806,7 @@ fn sumcheck_fold(
             [c[0], c[1], c[2]].into_iter().for_each(|x| writer.send(x));
         } else {
             debug_assert!(
-                matches!(cheat, Cheat::ShiftTheta(_)) || c[1] + c[2] == sum,
+                matches!(cheat, Cheat::ShiftTheta(_) | Cheat::ShiftFolded(_)) || c[1] + c[2] == sum,
                 "round {round}'s sum"
             );
             // The verifier's `c_1`: the honest one, unless `Θ` was sent off.
@@ -1797,16 +1824,15 @@ fn sumcheck_fold(
         sum = c[0] + x * (c[1] + x * c[2]);
     }
     debug_assert!(
-        matches!(cheat, Cheat::ShiftTheta(_)) || sum == tp[0] * ta[0] * tb[0] + tr[0] * ta[0] + ts[0],
+        matches!(cheat, Cheat::ShiftTheta(_) | Cheat::ShiftFolded(_)) || sum == tp[0] * ta[0] * tb[0] + tr[0] * ta[0] + ts[0],
         "the last round"
     );
     // `r_1`'s coordinates are `x`'s low bits, `r_2`'s its high bits.
     let (alpha1, alpha2) = (ta[0], tb[0]);
-    let eq0 = |rho: &[E]| rho.iter().fold(one, |acc, &x| acc * (one + x));
     let (r1, r2) = point_x.split_at(r);
     let mut g1 = alpha1 * eq0(r1).inv();
     let g2 = alpha2 * eq0(r2).inv();
-    if let Cheat::ShiftTheta(_) = cheat {
+    if let Cheat::ShiftTheta(_) | Cheat::ShiftFolded(_) = cheat {
         // The verifier's last round, `e_1 e_2 (X p_0 + Y A(p, q))` with `p = g eq(y(·), r_1)`, is affine in `g`: solved
         // for the round's value `sum` (which carries the error).
         let [alpha, gamma, t] = challenges;
@@ -1816,13 +1842,21 @@ fn sumcheck_fold(
             let p = super::verifier::eq_cells(&at.w, r1, g);
             let (num, den) = pushes_bilinear(spec, &at, &p, &q);
             let (x, y) = theta_coefficients(&at, alpha, t, sigma_t, den);
-            eq0(r1) * eq0(r2) * (x * p[0] + y * num)
+            let batched = if one_claim {
+                let eq12 = r1.iter().zip(r2).fold(one, |acc, (&x, &y)| acc * (one + x + y));
+                lambda * eq12 * g * eq0(r1)
+            } else {
+                E::default()
+            };
+            eq0(r1) * eq0(r2) * (x * p[0] + y * num) + batched
         };
         let (f0, f1) = (last(E::default()), last(one));
         g1 = (sum + f0) * (f1 + f0).inv();
     }
     writer.send(g1);
-    writer.send(g2);
+    if !one_claim {
+        writer.send(g2);
+    }
 }
 
 /// The openings, one a claim: `W`'s, the setup's, `Q`'s, and with the sumcheck fold `W`'s second (the contract's order).

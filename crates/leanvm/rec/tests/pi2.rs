@@ -348,6 +348,96 @@ fn sumcheck_fold_rejects_a_false_theta() {
     }
 }
 
+/// The one-claim sumcheck fold (`Fold::SumcheckOne`, `notes/x6h-agg.md`) on the small circuit: the same number of
+/// values as the sumcheck fold, three claims (one on `W`), which hold for the honest proof and which the openings
+/// prove; a flipped stream byte, a broken push, a public element or the public input changed: a false claim.
+#[test]
+fn small_d16v_sumcheck_one() {
+    let two = built_with(&synth::small_d16v(11), Fold::Sumcheck);
+    let f = built_with(&synth::small_d16v(11), Fold::SumcheckOne);
+    assert_eq!(f.spec.values(), two.spec.values(), "the same values, in another order");
+    assert_eq!(f.spec.claims() + 1, two.spec.claims(), "one claim on W");
+    honest_and_mutated(&f, 24);
+}
+
+/// The one-claim sumcheck fold against its attacks. **The folded claim**: a prover that sends a false `ĝ(r_2)` after
+/// round `r - 1` (the later rounds honest for the value sent, `ĝ(r_1) / eq(0, r_1)` solved so that the last round
+/// checks) is accepted by the verifier, and `W`'s one claim is false: the last `r` rounds bind the value sent to `W`
+/// through `λ`. A false `Θ` (as `sumcheck_fold_rejects_a_false_theta`): `W`'s claim and `Q`'s false. A broken witness:
+/// `Q`'s claim false. A value of the stream changed (a round's coefficient, `g_2` in the middle, `g_1` at the end):
+/// the `σ(t)` solved for is not the setup's.
+#[test]
+fn sumcheck_one_rejects_a_false_folded_claim() {
+    let f = built_with(&synth::small_d16v(11), Fold::SumcheckOne);
+    let prove_as = |w: &[F64], cheat: Cheat| {
+        prove_cheating(
+            &f.circuit,
+            &f.spec,
+            &f.setup,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            &f.values,
+            w,
+            false,
+            cheat,
+        )
+    };
+    assert_eq!(claims_hold(&prove_as(&f.witness, Cheat::None), &f.setup), [true, true, true]);
+    for e in [F192::new(1, 0, 0), F192::new(0, 7, 3), F192::new(9, 0, 1)] {
+        let proved = prove_as(&f.witness, Cheat::ShiftFolded(e));
+        assert_eq!(claims_hold(&proved, &f.setup), [false, true, true], "ĝ(r_2) + {e:?}");
+        let proved = prove_as(&f.witness, Cheat::ShiftTheta(e));
+        assert_eq!(claims_hold(&proved, &f.setup), [false, true, false], "Θ + {e:?}");
+    }
+    let free = unconstrained(&f.circuit);
+    let i = (0..f.circuit.n())
+        .rev()
+        .find(|&i| !free[i])
+        .expect("a constrained position");
+    let mut bad = f.witness.clone();
+    bad[i] += F64(3);
+    assert_eq!(
+        claims_hold(&prove_as(&bad, Cheat::None), &f.setup),
+        only_q_false(&f.spec),
+        "a broken witness"
+    );
+    assert_eq!(
+        claims_hold(&prove_as(&bad, Cheat::ShiftTheta(F192::new(0, 0, 5))), &f.setup),
+        [false, true, false],
+        "a broken witness, Θ off"
+    );
+    assert_eq!(
+        claims_hold(&prove_as(&bad, Cheat::ShiftFolded(F192::new(0, 0, 5))), &f.setup),
+        [false, true, false],
+        "a broken witness, the folded claim off"
+    );
+    let stream = &prove_as(&f.witness, Cheat::None).stream;
+    let verify = |s: &[u8]| {
+        leanvm_rec::pi2::verifier::verify(
+            &f.spec,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            s,
+            leanvm_statement::transcript::Checks::Enforce,
+        )
+        .expect("a stream of the right length")
+        .0
+    };
+    let honest = verify(stream);
+    let values_at = stream.len() - 24 * f.spec.values();
+    // Every value after `t`: `g_2` is value `2r + 1 = 9`, `g_1` the last.
+    for k in 0..f.spec.values() {
+        let mut bad_stream = stream.clone();
+        bad_stream[values_at + 24 * k + 23] ^= 1;
+        let other = verify(&bad_stream);
+        assert_eq!(other.setup.0, honest.setup.0, "value {k}: the setup's point is fixed before the sumcheck");
+        assert_ne!(other.setup.1, honest.setup.1, "value {k} after t changed: σ(t) not the setup's");
+    }
+    // The two folds' transcripts differ from the first challenge on (their names).
+    let two = built_with(&synth::small_d16v(11), Fold::Sumcheck);
+    assert_ne!(f.spec.name(), two.spec.name());
+}
+
 /// `Memory::Low` (`Q`'s codeword encoded again, `σ` and `κ` on the extension coset made again, no stack kept) proves
 /// what `Memory::Fast` proves, byte for byte, twice in a row (the second `Fast` proof on the stack the first kept); so
 /// does `Memory::Low` with its tables in files (`Setup::map_files`; the second proof in the files the first handed
@@ -738,9 +828,10 @@ fn contract_checks(design: Design, fold: Fold) {
         );
         // The sumcheck fold: `g_1 = 0` makes `p_0`, so the denominator `σ(t)` is solved with, zero: the verifier and the
         // contract reject (`RecDegenerate`), the one reject path a flipped byte does not reach.
-        if fold == Fold::Sumcheck {
+        if fold != Fold::Values {
             let mut zeroed = stream.clone();
-            let g1_at = stream.len() - 2 * 24;
+            // `g_1` is the last value but one (the last with one claim on `W`).
+            let g1_at = stream.len() - if fold == Fold::Sumcheck { 2 * 24 } else { 24 };
             zeroed[g1_at..g1_at + 24].fill(0);
             assert_eq!(
                 leanvm_rec::pi2::verifier::verify(
@@ -772,4 +863,10 @@ fn contract_d16v() {
 #[test]
 fn contract_d16v_sumcheck() {
     contract_checks(synth::small_d16v(11), Fold::Sumcheck);
+}
+
+/// The one-claim sumcheck fold's contract = its Rust verifier (word for word), its statement the honest claims'.
+#[test]
+fn contract_d16v_sumcheck_one() {
+    contract_checks(synth::small_d16v(11), Fold::SumcheckOne);
 }
