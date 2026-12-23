@@ -4,6 +4,13 @@ public import PcsUse
 public import KeccakVmProofs
 public import Security.Pi1
 public import Pi1.Graph.Main
+-- The round-by-round algebra (WP-π1s, fork D2): the heap, the rounds.
+public import Pi1.Heap.Deployed
+public import Pi1.Heap.Honest
+public import Pi1.Heap.LeanIsa
+public import Pi1.Rounds.RecStatement
+public import Pi1.Rounds.Bus
+public import Pi1.Rounds.Mle
 
 /-!
 # Pi1
