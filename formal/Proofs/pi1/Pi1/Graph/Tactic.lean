@@ -31,10 +31,10 @@ instance {σ σ' : Type} [Rel σ σ'] : Rel (ForInStep σ) (ForInStep σ') where
     | .done a, .done b => Rel.R w a b
     | .yield a, .yield b => Rel.R w a b
     | _, _ => False
-  mono := by
+  monoV := by
     intro _ _ h s s' hs
     cases s <;> cases s' <;> simp_all only
-    all_goals exact Rel.mono h hs
+    all_goals exact Rel.monoV h hs
 
 /-- Data that is not a scalar, related by equality (a lower priority than the structural instances). -/
 instance (priority := low) Rel.refl' {α : Type} : Rel α α := Rel.eq α

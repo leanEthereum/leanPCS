@@ -139,12 +139,15 @@ theorem runE_pure {α : Type} (a : α) (c : KeccakChannel) : runE env (pure a : 
 /-- **How a paired value stands for a value of `E`** at a valuation, stably. -/
 class Rel (α : Type) (β : Type) where
   R : Val → α → β → Prop
-  mono : ∀ {w w' : Val}, w.Le w' → ∀ {a : α} {b : β}, R w a b → R w' a b
+  monoV : ∀ {w w' : Val}, w.LeV w' → ∀ {a : α} {b : β}, R w a b → R w' a b
+
+theorem Rel.mono {α β : Type} [Rel α β] {w w' : Val} (h : w.Le w') {a : α} {b : β} (hab : Rel.R w a b) :
+    Rel.R w' a b := Rel.monoV h.toV hab
 
 /-- A scalar: its value is the `E` value, and its node's. -/
 instance instRelScalar : Rel (Nat × E) E where
   R w a y := a.2 = y ∧ w.v a.1 = a.2 ∧ a.1 < w.size
-  mono := by
+  monoV := by
     intro w w' h a b hab
     obtain ⟨h1, h2, h3⟩ := hab
     exact ⟨h1, by rw [← (h.2.1 _ h3).1, h2], Nat.lt_of_lt_of_le h3 h.1⟩
@@ -152,7 +155,7 @@ instance instRelScalar : Rel (Nat × E) E where
 /-- Data: equal. -/
 abbrev Rel.eq (α : Type) : Rel α α where
   R _ a b := a = b
-  mono := by intro _ _ _ _ _ h; exact h
+  monoV := by intro _ _ _ _ _ h; exact h
 
 instance : Rel Nat Nat := Rel.eq Nat
 instance : Rel Bool Bool := Rel.eq Bool
@@ -164,29 +167,29 @@ instance : Rel Commitment Commitment := Rel.eq Commitment
 
 instance instRelList {α β : Type} [Rel α β] : Rel (List α) (List β) where
   R w l l' := List.Forall₂ (Rel.R w) l l'
-  mono := by intro _ _ h _ _ hl; exact hl.imp fun _ _ ↦ Rel.mono h
+  monoV := by intro _ _ h _ _ hl; exact hl.imp fun _ _ ↦ Rel.monoV h
 
 instance instRelArray {α β : Type} [Rel α β] : Rel (Array α) (Array β) where
   R w l l' := List.Forall₂ (Rel.R w) l.toList l'.toList
-  mono := by intro _ _ h _ _ hl; exact hl.imp fun _ _ ↦ Rel.mono h
+  monoV := by intro _ _ h _ _ hl; exact hl.imp fun _ _ ↦ Rel.monoV h
 
 instance instRelOption {α β : Type} [Rel α β] : Rel (Option α) (Option β) where
   R w o o' := match o, o' with
     | none, none => True
     | some a, some b => Rel.R w a b
     | _, _ => False
-  mono := by
+  monoV := by
     intro _ _ h o o' ho
     cases o <;> cases o' <;> simp_all only
-    exact Rel.mono h ho
+    exact Rel.monoV h ho
 
 instance instRelProd {α β γ δ : Type} [Rel α β] [Rel γ δ] : Rel (α × γ) (β × δ) where
   R w p q := Rel.R w p.1 q.1 ∧ Rel.R w p.2 q.2
-  mono := by intro _ _ h _ _ hp; exact ⟨Rel.mono h hp.1, Rel.mono h hp.2⟩
+  monoV := by intro _ _ h _ _ hp; exact ⟨Rel.monoV h hp.1, Rel.monoV h hp.2⟩
 
 instance instRelMProd {α β γ δ : Type} [Rel α β] [Rel γ δ] : Rel (MProd α γ) (MProd β δ) where
   R w p q := Rel.R w p.1 q.1 ∧ Rel.R w p.2 q.2
-  mono := by intro _ _ h _ _ hp; exact ⟨Rel.mono h hp.1, Rel.mono h hp.2⟩
+  monoV := by intro _ _ h _ _ hp; exact ⟨Rel.monoV h hp.1, Rel.monoV h hp.2⟩
 
 /-- Results: both a value, related, or both the same error. -/
 def ResRel {α β : Type} [Rel α β] (w : Val) : Except PError α → Except Error β → Prop

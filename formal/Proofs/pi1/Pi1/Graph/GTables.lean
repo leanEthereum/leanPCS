@@ -19,43 +19,43 @@ variable {env : Env}
 instance : Rel (Term (Nat × E)) (Term E) where
   R w t t' := t.column = t'.column ∧ Rel.R w t.point t'.point ∧ t.twist = t'.twist ∧
     Rel.R w t.coefficient t'.coefficient
-  mono := by
+  monoV := by
     intro _ _ h _ _ ht
-    exact ⟨ht.1, Rel.mono h ht.2.1, ht.2.2.1, Rel.mono h ht.2.2.2⟩
+    exact ⟨ht.1, Rel.monoV h ht.2.1, ht.2.2.1, Rel.monoV h ht.2.2.2⟩
 
 instance : Rel (Relation (Nat × E)) (Relation E) where
   R w r r' := Rel.R w r.terms r'.terms ∧ Rel.R w r.value r'.value
-  mono := by
+  monoV := by
     intro _ _ h _ _ hr
-    exact ⟨Rel.mono h hr.1, Rel.mono h hr.2⟩
+    exact ⟨Rel.monoV h hr.1, Rel.monoV h hr.2⟩
 
 instance : Rel (Combined (Nat × E)) (Combined E) where
   R w c c' := Rel.R w c.points c'.points ∧ Rel.R w c.terms c'.terms ∧ Rel.R w c.value c'.value ∧
     c.relations = c'.relations
-  mono := by
+  monoV := by
     intro _ _ h _ _ hc
-    exact ⟨Rel.mono h hc.1, Rel.mono h hc.2.1, Rel.mono h hc.2.2.1, hc.2.2.2⟩
+    exact ⟨Rel.monoV h hc.1, Rel.monoV h hc.2.1, Rel.monoV h hc.2.2.1, hc.2.2.2⟩
 
 instance : Rel (TablePart (Nat × E)) (TablePart E) where
   R w p p' := Rel.R w p.pull p'.pull ∧ Rel.R w p.push p'.push ∧ Rel.R w p.sent p'.sent
-  mono := by
+  monoV := by
     intro _ _ h _ _ hp
-    exact ⟨Rel.mono h hp.1, Rel.mono h hp.2.1, Rel.mono h hp.2.2⟩
+    exact ⟨Rel.monoV h hp.1, Rel.monoV h hp.2.1, Rel.monoV h hp.2.2⟩
 
 instance : Rel (EqCache (Nat × E)) (EqCache E) where
   R w c c' := Rel.R w c.r c'.r ∧ Rel.R w c.onePlusR c'.onePlusR ∧ Rel.R w c.rows c'.rows ∧
     Rel.R w c.selectors c'.selectors ∧ Rel.R w c.twisted c'.twisted
-  mono := by
+  monoV := by
     intro _ _ h _ _ hc
-    exact ⟨Rel.mono h hc.1, Rel.mono h hc.2.1, Rel.mono h hc.2.2.1, Rel.mono h hc.2.2.2.1,
-      Rel.mono h hc.2.2.2.2⟩
+    exact ⟨Rel.monoV h hc.1, Rel.monoV h hc.2.1, Rel.monoV h hc.2.2.1, Rel.monoV h hc.2.2.2.1,
+      Rel.monoV h hc.2.2.2.2⟩
 
 instance : Rel (Reduced (Nat × E)) (Reduced E) where
   R w r r' := Rel.R w r.roots r'.roots ∧ Rel.R w r.oods r'.oods ∧ Rel.R w r.openings r'.openings ∧
     r.relations = r'.relations ∧ r.stackVars = r'.stackVars
-  mono := by
+  monoV := by
     intro _ _ h _ _ hr
-    exact ⟨Rel.mono h hr.1, Rel.mono h hr.2.1, Rel.mono h hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
+    exact ⟨Rel.monoV h hr.1, Rel.monoV h hr.2.1, Rel.monoV h hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
 
 instance : Rel.Data (Column × Nat × Nat) := inferInstance
 

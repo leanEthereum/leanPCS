@@ -220,11 +220,24 @@ structure Val where
   zero : v 0 = 0
   pos : 0 < size
 
+/-- `w'` extends `w`: more nodes, the same before, more roots read. -/
+def Val.LeV (w w' : Val) : Prop :=
+  w.size ≤ w'.size ∧ (∀ a < w.size, w.v a = w'.v a ∧ w.node a = w'.node a) ∧ w.roots <+: w'.roots
+
+theorem Val.LeV.refl (w : Val) : w.LeV w := ⟨Nat.le_refl _, fun _ _ ↦ ⟨rfl, rfl⟩, List.prefix_refl _⟩
+
+theorem Val.LeV.trans {w w' w'' : Val} (h : w.LeV w') (h' : w'.LeV w'') : w.LeV w'' :=
+  ⟨Nat.le_trans h.1 h'.1, fun a ha ↦
+    ⟨(h.2.1 a ha).1.trans (h'.2.1 a (Nat.lt_of_lt_of_le ha h.1)).1,
+      (h.2.1 a ha).2.trans (h'.2.1 a (Nat.lt_of_lt_of_le ha h.1)).2⟩, h.2.2.trans h'.2.2⟩
+
 /-- `w'` extends `w`: more nodes, the same before, the same roots. -/
 def Val.Le (w w' : Val) : Prop :=
   w.size ≤ w'.size ∧ (∀ a < w.size, w.v a = w'.v a ∧ w.node a = w'.node a) ∧ w.roots = w'.roots
 
 theorem Val.Le.refl (w : Val) : w.Le w := ⟨Nat.le_refl _, fun _ _ ↦ ⟨rfl, rfl⟩, rfl⟩
+
+theorem Val.Le.toV {w w' : Val} (h : w.Le w') : w.LeV w' := ⟨h.1, h.2.1, h.2.2 ▸ List.prefix_refl _⟩
 
 theorem Val.Le.trans {w w' w'' : Val} (h : w.Le w') (h' : w'.Le w'') : w.Le w'' :=
   ⟨Nat.le_trans h.1 h'.1, fun a ha ↦
