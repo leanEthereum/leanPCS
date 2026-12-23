@@ -15,8 +15,8 @@ public input with the row counts; the chain (`Pi1.Sound.Chain`) opens a commitme
 
 * **`stk w`**: the words as a stack, zero past their end;
 * **`RbrPiop.cast`**: a PIOP on equal rounds;
-* **`RbrPiop.onWords R cnt`**: `R` on the chain's words, its statement the public input and the counts
-  `cnt` reads off round `0`'s values (`countsOf`: the first six, `c0`'s lane); the same states, the same errors.
+* **`RbrPiop.onWords R cnt`**: `R` on the chain's words, its statement the public input and what
+  `cnt` reads off round `0`'s values (the row counts); the same states, the same errors.
 -/
 
 namespace Pi1.Piop
@@ -64,8 +64,8 @@ def cast {r₁ r₂ : List Compose.RoundSpec} (h : r₁ = r₂) (R : RbrPiop r�
     exact R.sound j s p m hj hp
 
 /-- **On the chain's words and statements**: the statement `(publicInput, cnt (round 0's values))`. -/
-def onWords {rounds : List Compose.RoundSpec} {S : Type} (R : RbrPiop rounds (S × List ℕ) Stk)
-    (cnt : List E → List ℕ) : RbrPiop rounds S Pi1.Sound.Chain.Words where
+def onWords {rounds : List Compose.RoundSpec} {S T : Type} (R : RbrPiop rounds (S × T) Stk)
+    (cnt : List E → T) : RbrPiop rounds S Pi1.Sound.Chain.Words where
   pre s p m := R.pre (s, cnt (vals0 p m)) (mapOp p) (mapMsg m)
   post s p m c := R.post (s, cnt (vals0 p m)) (mapOp p) (mapMsg m) c
   pre_post s p m c m' h := by
@@ -74,16 +74,16 @@ def onWords {rounds : List Compose.RoundSpec} {S : Type} (R : RbrPiop rounds (S 
   err := R.err
   sound j s p m hj hp := R.sound j (s, cnt (vals0 p m)) (mapOp p) (mapMsg m) hj (by rw [length_mapOp, hp])
 
-theorem onWords_pre {rounds : List Compose.RoundSpec} {S : Type} (R : RbrPiop rounds (S × List ℕ) Stk)
-    (cnt : List E → List ℕ) (s : S) (p : Op Pi1.Sound.Chain.Words) (m : Option Pi1.Sound.Chain.Words × List E) :
+theorem onWords_pre {rounds : List Compose.RoundSpec} {S T : Type} (R : RbrPiop rounds (S × T) Stk)
+    (cnt : List E → T) (s : S) (p : Op Pi1.Sound.Chain.Words) (m : Option Pi1.Sound.Chain.Words × List E) :
     (onWords R cnt).pre s p m = R.pre (s, cnt (vals0 p m)) (mapOp p) (mapMsg m) := rfl
 
-theorem onWords_post {rounds : List Compose.RoundSpec} {S : Type} (R : RbrPiop rounds (S × List ℕ) Stk)
-    (cnt : List E → List ℕ) (s : S) (p : Op Pi1.Sound.Chain.Words) (m : Option Pi1.Sound.Chain.Words × List E)
+theorem onWords_post {rounds : List Compose.RoundSpec} {S T : Type} (R : RbrPiop rounds (S × T) Stk)
+    (cnt : List E → T) (s : S) (p : Op Pi1.Sound.Chain.Words) (m : Option Pi1.Sound.Chain.Words × List E)
     (c : List E) : (onWords R cnt).post s p m c = R.post (s, cnt (vals0 p m)) (mapOp p) (mapMsg m) c := rfl
 
-theorem onWords_err {rounds : List Compose.RoundSpec} {S : Type} (R : RbrPiop rounds (S × List ℕ) Stk)
-    (cnt : List E → List ℕ) : (onWords R cnt).err = R.err := rfl
+theorem onWords_err {rounds : List Compose.RoundSpec} {S T : Type} (R : RbrPiop rounds (S × T) Stk)
+    (cnt : List E → T) : (onWords R cnt).err = R.err := rfl
 
 end RbrPiop
 
