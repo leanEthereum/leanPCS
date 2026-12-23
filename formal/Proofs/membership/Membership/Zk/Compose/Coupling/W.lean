@@ -7,14 +7,15 @@ public import Membership.Zk.Compose.Coupling.Read
 
 The honest prover (`Spec.Membership.proveCellsWith`, `crates/membership/quotient/src/v5z/layout.rs`'s
 `masked_witness`) draws `W`'s masks run by run (`wDraws`: the `h = 0` run of every masked lane, of `shortRun` words,
-then the `h = 1` run of every masked partner lane, of `2^19` or `hRun` words) and stores each in its lane's entry;
-`wMasksWith` is that part of the prover, word for word. The zero-knowledge layout reads them from one table of
-`2^26` uniform words, each run at its own positions (`wMaskLow`, `wMaskHigh`, `PcsUse.Zk.Layouts`).
+then the `h = 1` run of every masked partner lane, of `2^(inLane n − 1)` or `hRun` words) and stores each in its
+lane's entry; `wMasksWith` is that part of the prover, word for word. The zero-knowledge layout reads them from one
+table of `2^n` uniform words, each run at its own positions (`wMaskLow`, `wMaskHigh`, `PcsUse.Zk.Layouts`).
 
 **`wTable_sameLaw`**: with fresh uniform words for the prover's draws, `W`'s table has the same law both ways, for
-any data. Both are `wTable` of the words the table reads (`wRead`): the prover's runs are uniform on the lists of
-their lengths (`mapM_draws_zUniformOn`), and so are the table's words at the runs' positions, which are distinct
-(the runs lie in distinct blocks of `2^19` words, `hRun ≤ 2^19`) (`read_zUniformOn`).
+any data, when `hRun ≤ 2^(inLane n − 1)` (`wTable_sameLaw_deployed`: at `2^26` words). Both are `wTable` of the words
+the table reads (`wRead`): the prover's runs are uniform on the lists of their lengths (`mapM_draws_zUniformOn`), and
+so are the table's words at the runs' positions, which are distinct (the runs lie in distinct blocks of
+`2^(inLane n − 1)` words) (`read_zUniformOn`).
 -/
 
 @[expose] public section
@@ -116,20 +117,20 @@ section Shape
 variable {n : Nat} (hn : hRun ≤ 2 ^ (inLane n - 1))
 include hn
 
-theorem six_le_inLane : 7 ≤ inLane n := by
+theorem seven_le_inLane : 7 ≤ inLane n := by
   by_contra hc
   have : 2 ^ (inLane n - 1) ≤ 2 ^ 5 := Nat.pow_le_pow_right (by norm_num) (by omega)
   simp only [hRun] at hn
   omega
 
 theorem two_pow_inLane : 2 ^ inLane n = 2 * 2 ^ (inLane n - 1) := by
-  have := six_le_inLane hn
+  have := seven_le_inLane hn
   rw [← pow_succ']
   congr 1
   omega
 
 theorem two_pow_n : 2 ^ n = 64 * 2 ^ inLane n := by
-  have := six_le_inLane hn
+  have := seven_le_inLane hn
   rw [show (64 : Nat) = 2 ^ 6 from rfl, ← pow_add]
   congr 1
   simp only [inLane, laneFold] at this ⊢
