@@ -1,9 +1,9 @@
 module
 
-public import Security.LeanPcs
+public import Base.Field.Bridge
 
 /-!
 # Base
 
-Generic lemmas shared by the proofs (WP-B fills it). Port in progress: for now it only imports what it is built on.
+Generic lemmas shared by the proofs: the statement's fields as CompPoly's (`Base.Field`), …
 -/
