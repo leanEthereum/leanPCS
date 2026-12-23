@@ -1,13 +1,19 @@
 module
 
 public import Membership.Zk.Compose.Reveal.Table
-public import Membership.Zk.Compose.Coupling.T
+public import Membership.Zk.Compose.Coupling.Deployed
 public import Membership.Zk.Compose.Link.Reveal
 
 /-!
-# Membership v5d's zero knowledge: the composition (WP-M3c)
+# Membership v5d's zero knowledge: the composition (WP-M3c, WP-ZK2)
 
 * `Reveal/`: the revealed values `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` are exactly uniform on `E³` over
   the padding rows' words, off a set of `x`-words of probability at most `|K|^17/|K|^N` (`revealedUniform`,
   `revealedUniform_table`, `revealedUniform_lagrange`: the Lagrange basis of an additive subgroup `T' ∋ 1`).
+* `Coupling/`: the honest prover's mask draws and the masks the layouts read from a uniform table have the same law
+  (`wTable_sameLaw`, any size with `hRun ≤ 2^(inLane n − 1)`; `tTable_sameLaw`, the deployed size); with the model's
+  coins (`wMasksWith_liftCoins`, `tMasksWith_liftCoins`); the committed tables are the layouts' (`toWords_wTable`,
+  `toWords_tTable`).
+* `Link/`: the Spec prover's revealed values are `revealedTable`'s on `T'` (`revealedAt_columns`), so the reveal step
+  holds of the Spec prover (`revealed_uniform`).
 -/
