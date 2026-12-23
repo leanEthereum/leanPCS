@@ -74,8 +74,8 @@ def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : A
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
-  let mk ← wMasksWith draw (mv + 2)
-  let wWords := wTable (mv + 2) (uC ++ vC) (mk.1.getD · #[]) (mk.2.getD · #[])
+  let wWords ← (fun mk : Array (Array K) × Array (Array K) ↦
+    wTable (mv + 2) (uC ++ vC) (mk.1.getD · #[]) (mk.2.getD · #[])) <$> wMasksWith draw (mv + 2)
   let some wCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
     | return (none, true)
   let wBad ← oodBad π wCommitted
@@ -89,8 +89,8 @@ def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : A
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
     | return (none, true)
   let chunks := 2 ^ kernelBits mv / maskChunk mv
-  let tMasks ← tMasksWith draw mv
-  let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
+  let tWords ← (fun tMasks : Array (Array K) ↦ tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]) <$>
+    tMasksWith draw mv
   let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
     | return (none, true)
   let tBad ← oodBad π tCommitted

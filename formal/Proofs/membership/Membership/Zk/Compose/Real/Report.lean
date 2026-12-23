@@ -57,7 +57,7 @@ theorem fst_proveCellsHF_pure (draw : UInt64 → Nat → m (List K)) (index : In
     Prod.fst <$> proveCellsHF (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) draw index statement cells =
       proveCellsH (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) draw index statement cells := by
   unfold proveCellsHF proveCellsHFAt proveCellsH wMasksWith tMasksWith
-  simp only [oodBad_pure, openBad_pure, map_bind, pure_bind, bind_assoc]
+  simp only [oodBad_pure, openBad_pure, map_bind, pure_bind, bind_assoc, bind_map_left]
   repeat' (first
     | (refine bind_congr fun _ ↦ ?_)
     | (split <;> simp_all only [map_bind, map_pure]))
