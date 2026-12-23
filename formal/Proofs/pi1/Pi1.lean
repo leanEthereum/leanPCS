@@ -59,11 +59,10 @@ one run pairs the recorder's nodes with their values on the stream (`PM`), and e
 simulated by the verifier on `E` (`sim_*`, by the tactics of `Pi1.Graph.Tactic`), `reduce` included (`sim_reduce`);
 the claims' bytes are compared in `Pi1.Graph.Bytes` and `claims_eq`.
 
-**Knowledge soundness, in progress** (`Pi1.Sound`). The proof targets `Pi1.Sound.KnowledgeSoundnessS`:
-`Security.Pi1`'s experiment and bound for an extractor that also reads the stream (it reads `C1`'s commitment off
-it), on 32-byte public inputs. The experiment is a game with openings (`experiment_eq`, capped to 32-byte inputs:
+**Knowledge soundness, in progress** (`Pi1.Sound`). The proof targets `Security.Pi1.KnowledgeSoundness`
+for the extractor `Pi1.Sound.extractor` (it reads `C1`’s commitment off the stream), on 32-byte public inputs. The experiment is a game with openings (`experiment_eq`, capped to 32-byte inputs:
 `Pr_capped`); its PCS layer is bounded (`Pr_openingsBroken_le`, `Pr_setupNotExtracted_le`); and
-`knowledgeSoundnessS_of` gives `KnowledgeSoundnessS` from the verifier's calls (`VerifierCost`), the rounds' bound
+`knowledgeSoundness_of` gives `KnowledgeSoundness` from the verifier's calls (`VerifierCost`), the rounds' bound
 (`RoundsBound`: π1-rec4's round-by-round soundness through the code link and the Fiat–Shamir chain) and the
 arithmetic. The rounds' parts ported so far: the round-by-round framework, the heap's bus, sumchecks, narrow and
 paired rounds, π1-rec3's batch (`Pi1.Rounds`, `Pi1.Heap`), Flock's generic soundness and the Keccak-f block's setup

@@ -6,12 +6,11 @@ public import Security.Pi1
 /-!
 # π1-rec4's knowledge soundness: the statement the proof targets
 
-`Security.Pi1.KnowledgeSoundness` gives its extractor the shape, the public input and the calls of the setup and the
-adversary, not the stream. The proof targets **`KnowledgeSoundnessS`**: the same experiment and bound, for an extractor
-that also reads the stream (`StreamExtractor`), and for public inputs of 32 bytes (`statement_words`'; the recursion's
-frames carry 32). The extractor reads `C1`'s commitment off the stream (`c1Commitment`: its root is the stream's bytes
-`24 … 64` after the six row counts, its out-of-domain answer the scalar after), extracts its words from the calls with
-leanPCS's extractor at `C1`'s shape (`c1Shape`), and decodes a witness from them (`extractor`).
+`Security.Pi1.KnowledgeSoundness`'s extractor reads the proof's stream, and its breaks are on public inputs of 32 bytes
+(`statement_words`'; the recursion's frames carry 32). π1's extractor reads `C1`'s commitment off the stream
+(`c1Commitment`: its root is the stream's bytes `24 … 64` after the six row counts, its out-of-domain answer the scalar
+after), extracts its words from the calls with leanPCS's extractor at `C1`'s shape (`c1Shape`), and decodes a witness
+from them (`extractor`).
 
 Why the stream and the length: without the stream the extractor must find `C1`'s root among every root the
 adversary's calls name, and the verifier hashes the whole public input, so its calls grow with it.
@@ -22,24 +21,6 @@ adversary's calls name, and the verifier hashes the whole public input, so its c
 namespace Pi1.Sound
 
 open Spec Security.Pi1
-
-/-- **A straight-line extractor that reads the stream**: the Keccak VM's witness from the shape, the public input, the
-stream and the calls of the setup and the adversary with their answers, oldest first. -/
-abbrev StreamExtractor : Type := Spec.Pi1.Shape → Bytes → Bytes → Rpm.Log → Spec.KeccakVm.Witness
-
-/-- **The adversary breaks knowledge soundness** on a public input of 32 bytes: π1 is accepted and the extracted
-witness is not a valid execution of the program on it. -/
-def BreaksS (extractor : StreamExtractor) (deployment : Deployment) (outcome : Outcome) : Prop :=
-  outcome.accepted = true ∧ outcome.attempt.publicInput.length = 32 ∧
-    ¬ Spec.KeccakVm.KvHolds deployment.program outcome.attempt.publicInput
-      (extractor deployment.shape outcome.attempt.publicInput outcome.attempt.stream outcome.log)
-
-/-- **Knowledge soundness of π1-rec4 for an extractor that reads the stream**, at each reference shape and every
-program in scope: `Security.Pi1.KnowledgeSoundness`'s experiment and bound. -/
-def KnowledgeSoundnessS (extractor : StreamExtractor) : Prop :=
-  ∀ deployment : Deployment, deployment.shape ∈ shapes → deployment.Valid →
-  ∀ (adversary : Adversary) (Q : Nat), (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
-    Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment deployment adversary)) (BreaksS extractor deployment) ≤ ksBound Q
 
 /-! ## The extractor -/
 
@@ -57,7 +38,7 @@ setup and the adversary, decoded by `decode` (with the shape and the stream's ro
 nothing is extracted. -/
 noncomputable def extractor (pcsExt : LeanPcs.CommitmentExtractor)
     (decode : (shape : Spec.Pi1.Shape) → Bytes → Vector LeanVM.Parameters.K (2 ^ (c1Shape shape).n) →
-      Spec.KeccakVm.Witness) : StreamExtractor :=
+      Spec.KeccakVm.Witness) : Extractor :=
   fun shape _ stream log ↦
     match pcsExt (c1Shape shape) (c1Commitment stream) log with
     | some words => decode shape (stream.take 24) words

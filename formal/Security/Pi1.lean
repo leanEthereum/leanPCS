@@ -11,8 +11,9 @@ In the random-permutation model (`Probability.lean`), π1-rec4 on its own: its s
 permutation, its verifier's Fiat–Shamir over the permutation, and its three claims proven by the block, each opening
 accepted by leanPCS's verifier (`acceptsWith`).
 
-* **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), for a
-  straight-line extractor, at the reference shapes and every program in scope (`Deployment.Valid`: `2^logBytecode`
+* **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), on
+  public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
+  every program in scope (`Deployment.Valid`: `2^logBytecode`
   instructions, the last not a `JUMP`); bound `ksBound Q`, about `Q · 2^-137`.
 * **Completeness** (`Completeness`) of the honest prover; bound `completenessBound Q`.
 
@@ -73,9 +74,10 @@ def acceptsWith (fs : KeccakState → Rpm.Comp KeccakState) (deployment : Deploy
 
 /-! ## Knowledge soundness -/
 
-/-- **A straight-line extractor**: the Keccak VM's witness from the shape, the public input and the calls of the setup
-and the adversary with their answers, oldest first. -/
-abbrev Extractor : Type := Spec.Pi1.Shape → Bytes → Rpm.Log → Spec.KeccakVm.Witness
+/-- **A straight-line extractor**: the Keccak VM's witness from the shape, the public input, the proof's stream and
+the calls of the setup and the adversary with their answers, oldest first. It runs nothing again: it reads the stream
+for the commitment it extracts under (`C1`'s root and out-of-domain answer). -/
+abbrev Extractor : Type := Spec.Pi1.Shape → Bytes → Bytes → Rpm.Log → Spec.KeccakVm.Witness
 
 /-- An adversary: given the setup commitment, a public input, a stream and openings, with coins, `π` and `π⁻¹`. -/
 abbrev Adversary : Type := LeanPcs.Commitment → Rpm.Comp Attempt
@@ -97,12 +99,13 @@ def knowledgeSoundnessExperiment (deployment : Deployment) (adversary : Adversar
     let accepted ← acceptsWith Rpm.queryPermutation deployment commitment attempt
     return ⟨attempt, setupLog ++ log, accepted⟩
 
-/-- **The adversary breaks knowledge soundness**: π1 is accepted, and the extracted witness is not a valid execution
-of the program on the public input (`KvHolds`). -/
+/-- **The adversary breaks knowledge soundness**: π1 is accepted on a public input of 32 bytes (the deployed one's
+length: the recursion's frames carry 32), and the extracted witness is not a valid execution of the program on it
+(`KvHolds`). -/
 def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (outcome : Outcome) : Prop :=
-  outcome.accepted = true ∧
+  outcome.accepted = true ∧ outcome.attempt.publicInput.length = 32 ∧
     ¬ Spec.KeccakVm.KvHolds deployment.program outcome.attempt.publicInput
-      (extractor deployment.shape outcome.attempt.publicInput outcome.log)
+      (extractor deployment.shape outcome.attempt.publicInput outcome.attempt.stream outcome.log)
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-137` a call (π1-rec4's weakest round after its
 lists, its narrow batch challenges: 137.63 bits at 8 signatures, 139.61 at 128, `params/`), charged on the adversary's
@@ -113,7 +116,8 @@ def ksBound (Q : Nat) : Rat :=
 
 /-- **Knowledge soundness of π1-rec4** for the extractor `extractor`, at each reference shape and every program in
 scope (`Deployment.Valid`): an adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setup commitment, makes π1
-accepted while the extracted witness does not satisfy `KvHolds` with probability at most `ksBound Q`. -/
+accepted on a 32-byte public input while the extracted witness does not satisfy `KvHolds` with probability at most
+`ksBound Q`. -/
 def KnowledgeSoundness (extractor : Extractor) : Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → deployment.Valid →
   ∀ (adversary : Adversary) (Q : Nat), (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
