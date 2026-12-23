@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Sound.Link.Bound
+public import Pi1.Sound.Link.Cost
 
 /-!
 # π1's instance of the Fiat–Shamir chain
