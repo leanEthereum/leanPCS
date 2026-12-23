@@ -188,7 +188,19 @@ and the benchmarks only, as `PI2_ROWS` is).
   **1.15 GB low**. An 8 GB phone (about 3.7 GB available) holds medium with a margin (full is at the limit); a 4 GB
   phone runs low at 1.15 GB, 0.5 GB under today's 1.63 GB, which is also what makes it swap less. On today's guest
   with seven openings the same phones need low (1.64 GB) and medium (3.1–3.5 GB, at the limit of 8 GB).
-- **Threads and the rate**: THREADS
+- **Threads** (the Ryzen, `taskset` to as many cores, the faster of two rounds; 8 threads from §0):
+
+  | threads | 2 | 4 | 6 | 8 |
+  |---|---:|---:|---:|---:|
+  | 7 openings, today's guest (with the speedups), full / low | 2.19 / 3.17 s | 1.29 / 1.83 | 1.02 / 1.44 | 0.89 / 1.23 |
+  | one claim and the candidate guest, full / low | 1.49 / 2.06 s | 0.90 / 1.23 | 0.74 / 0.96 | 0.61 / 0.84 |
+
+  The gain is the same at every count (−30% to −35%): it is work removed, not parallelism, so it carries to a
+  phone's two to four fast cores. From 4 to 8 threads the aggregation gains ×1.45, as before.
+- **The rate** (`--log-inv-rate 2`, the same security): 0.80 s against 0.60 s and 4.0 GB against 3.05 GB, for a proof
+  of 249 KB instead of 344 KB (one claim, the candidate guest); 1.31 s against 0.89 s on today's seven. Rate 1/2 (the
+  default) is the phone's setting; nothing to gain there. (The aggregate proof is 344 KB with the candidate guest's
+  six openings, 332 KB today.)
 
 ## 5. Phones (estimates, not run)
 
