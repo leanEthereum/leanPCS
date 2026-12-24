@@ -291,8 +291,13 @@ theorem bitOf_eq (bytes : List UInt8) (p t : ℕ) (ht : t < 8) :
   unfold PcsCircuit.bitOf
   rw [show (8 * p + t) / 8 = p by omega, show (8 * p + t) % 8 = t by omega]
 
-/-- **The secret's `y` and root are the statement's.** -/
-theorem bytes_eq (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx w) (hc : CopiesIdx w)
+/-- The builder has `8480` inputs. -/
+theorem inputs_size : qr.2.inputs.size = 8480 := by
+  rw [builder_facts.2.2.1]; rfl
+
+/-- **Cells satisfying the gates, the copies and the pins spell a secret of the statement**: the secret the input
+rows' `V` cells spell, read `= 1` (`secretOfW`), hashes to the statement's `y` and root. -/
+theorem relation_of_sat (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx w) (hc : CopiesIdx w)
     (hp : PinsIdx s w) : (secretOfW w).y = s.y ∧ (secretOfW w).root = s.root := by
   constructor
   · refine list_eq_of_bits (PcsCircuit.H_length _) hy fun p hp32 t ht => ?_
@@ -307,16 +312,6 @@ theorem bytes_eq (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx
       (8 * (7 - p % 8) + t) % 8 = 8 * p + t by omega, show 8 * ((4 + p / 8) % 4) + (7 - (8 * (7 - p % 8) + t) / 8) = p by
       omega, show (8 * (7 - p % 8) + t) % 8 = t by omega] at hb
     rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).2, hb]
-
-/-- The builder has `8480` inputs. -/
-theorem inputs_size : qr.2.inputs.size = 8480 := by
-  rw [builder_facts.2.2.1]; rfl
-
-/-- **Cells satisfying the gates, the copies and the pins spell a secret of the statement**: the secret the input
-rows' `V` cells spell, read `= 1` (`secretOfW`), hashes to the statement's `y` and root. -/
-theorem relation_of_sat (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx w) (hc : CopiesIdx w)
-    (hp : PinsIdx s w) : (secretOfW w).y = s.y ∧ (secretOfW w).root = s.root :=
-  bytes_eq hy hr hg hc hp
 
 end Membership.F0.Kc3Closed
 

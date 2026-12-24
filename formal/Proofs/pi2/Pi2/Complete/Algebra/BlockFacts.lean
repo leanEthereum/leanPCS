@@ -90,9 +90,9 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
   simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, id_bind, id_map,
     id_pure]
   have hD := LeanPcs.digestBytes_length wc.root
-  have hO := scalarBytes_length wc.oodValue
+  have hO := Pi1.Bytes.length_scalarBytes wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root
-  have hO' := scalarBytes_length qc.oodValue
+  have hO' := Pi1.Bytes.length_scalarBytes qc.oodValue
   simp (disch := omega) [comBytes, Pi2.slice, List.drop_append, List.take_append, hreads, hD, hO, hD', hO', hC,
     List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left]
   rfl
@@ -308,7 +308,7 @@ theorem block_exists (inst : Instance) (g : KeccakState → KeccakState) (claim 
   -- `x` drawn
   have hc4 := blockCoefficients_length x y
   have hC : (coefBytes x y).length = 96 := by
-    simp [coefBytes, scalarBytes_length, List.length_flatMap, hc4]
+    simp [coefBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc4]
   have hμx := blockXOf_honest g inst hr claim reads hreads wCom.commitment qCom.commitment (coefBytes x y)
     (halfBytes x y μ) hC publicInput hp
   have hxb := hx μ hμx

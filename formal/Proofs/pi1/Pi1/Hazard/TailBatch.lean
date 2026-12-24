@@ -26,13 +26,6 @@ section Lawful
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-theorem filterMapM_pure {α β : Type} (f : α → Option β) : ∀ l : List α,
-    (l.filterMapM fun a ↦ (pure (f a) : ChannelM m (Option β))) = pure (l.filterMap f)
-  | [] => by simp
-  | a :: l => by
-    rw [List.filterMapM_cons, pure_bind]
-    rcases h : f a with _ | b <;> simp [h, filterMapM_pure f l]
-
 /-- `combineAll` on `E` is `pure` of `combineAllE`. -/
 theorem combineAll_eq (rels : List (Relation E)) (rho : E) :
     (combineAll rels rho : ChannelM m (List (Commitment × Combined E))) = pure (combineAllE rels rho) := by

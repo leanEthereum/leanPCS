@@ -214,7 +214,7 @@ theorem claimsG_pure {m : Type → Type} [Monad m] [LawfulMonad m] (p : KeccakSt
     claimsG (m := m) (fun x ↦ pure (p x)) index st indexCom wCom tCom chain cols =
       pure (claimsG (m := Id) p index st indexCom wCom tCom chain cols).run := by
   unfold claimsG
-  simp only [sampleWith_pure, verifyWith_pure, pure_bind]
+  simp only [Completeness.sampleWith_pure, Completeness.verifyWith_pure, pure_bind]
   rfl
 
 theorem indexOpenG_pure {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320)
@@ -401,8 +401,9 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
       (maskedG (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) (fun c ↦ atPerm σ c) index st cells)
       fun pb r ↦ pb.2 = true ∨ r = some pb.1 := by
   unfold proveCellsHFG maskedG prefixG
-  simp only [commitH_pure, oodBad_pure, openBad_pure, proveH_pure, initWith_pure, sampleWith_pure, verifyWith_pure,
-    maskedCommitH_pure, zkProveStopH_pure, alphaWith_pure, claimsG_pure, indexOpenG_pure, pure_bind, bind_assoc]
+  simp only [commitH_pure, oodBad_pure, openBad_pure, proveH_pure, Completeness.initWith_pure,
+    Completeness.sampleWith_pure, Completeness.verifyWith_pure, maskedCommitH_pure,
+    zkProveStopH_pure, alphaWith_pure, claimsG_pure, indexOpenG_pure, pure_bind, bind_assoc]
   split
   next ic hI =>
     simp only [hI, indexComOfG_some, alphaWith_run, claimsG_run, columnsG, tDataAtG, wDataOf, streamOf]

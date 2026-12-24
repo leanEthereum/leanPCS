@@ -40,7 +40,7 @@ noncomputable def wiring : Membership.F1.Wiring R' := Kc5Deployed.wiring5
 /-- A cell's successor is the padded wiring's at the cell's number. -/
 theorem idx_sigma (i : Cell R') : idx (wiring.σ i) = (paddedSigma (membership logRows)).getD (idx i) 0 := by
   show idx (Kc5Deployed.sigma5 i) = _
-  rw [Kc5Deployed.idx_sigma5, Kc5Circuit.sigP_def, show logRows = 22 from rfl, paddedSigma_agree]
+  rw [Kc5Deployed.idx_sigma5, Kc5Circuit.sigP_def, show logRows = 22 from rfl, SigmaEq.paddedSigma_agree]
 
 /-- Pin `k`'s cell is anchor `k`'s `V` cell. -/
 theorem idx_pinCell (k : Fin Membership.F1.pinCount) : idx (wiring.pinCell k) = 4 * k + 3 :=

@@ -127,7 +127,7 @@ theorem experimentF_eq_setupAdv (fold : Fold) (d : Spec.Recursion.Deployment) (p
   rw [PcsUse.recorded_bind]
   conv_lhs => rw [← PcsUse.fst_recorded (Security.Recursion.setup d program), bind_map_left]
   simp only [bind_assoc]
-  refine bind_eq_of_always (always_recorded_setup d program) fun p hp ↦ ?_
+  refine PcsUse.Honest.bind_congr_always (always_recorded_setup d program) fun p hp ↦ ?_
   obtain ⟨s, l⟩ := p
   rcases s with _ | st
   · simp only [PcsUse.recorded_pure, map_pure, pure_bind]

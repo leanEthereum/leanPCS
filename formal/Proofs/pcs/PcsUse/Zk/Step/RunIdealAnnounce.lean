@@ -43,42 +43,6 @@ namespace Announce
 
 /-! ## The rooted states -/
 
-/-- **A step of the simulator adds at most one rooted state.** -/
-theorem chains_simStep (q : Common.PermutationQuery Common.KState320) (s : RomSim) (c : RomCache)
-    {w : (Common.KState320 × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
-    w.1.2.chains.length ≤ s.chains.length + 1 := by
-  cases q with
-  | inverse y =>
-    rcases hy : Common.inverseLookup s.edges y with _ | x
-    · rw [simStep_inverse_new c hy] at hw
-      simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-      obtain ⟨x, -, rfl⟩ := hw
-      exact Nat.le_succ _
-    · rw [simStep_inverse_hit c hy] at hw
-      simp only [support_pure, Set.mem_singleton_iff] at hw
-      subst hw
-      exact Nat.le_succ _
-  | forward x =>
-    rcases hx : Common.forwardLookup s.edges x with _ | y
-    · rcases hch : Common.chainOf s.chains x with _ | ⟨r, β⟩
-      · rw [simStep_of_chain_none c hx hch] at hw
-        simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-        obtain ⟨v, -, rfl⟩ := hw
-        exact Nat.le_succ _
-      · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
-        · rw [simStep_of_unpad_none c hx hch hm] at hw
-          simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-          obtain ⟨v, -, rfl⟩ := hw
-          exact (List.length_cons).le
-        · rw [simStep_of_unpad_some c hx hch hm] at hw
-          simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-          obtain ⟨v, -, ec, -, rfl⟩ := hw
-          exact (List.length_cons).le
-    · rw [simStep_hit c hx] at hw
-      simp only [support_pure, Set.mem_singleton_iff] at hw
-      subst hw
-      exact Nat.le_succ _
-
 /-- **A call adds at most its cost to the rooted states.** -/
 theorem chains_query (t : LSpec.Domain) (s : RomSim) (c : RomCache) :
     ∀ w ∈ support (runS (liftM (LSpec.query t)) s c),
@@ -97,7 +61,7 @@ theorem chains_query (t : LSpec.Domain) (s : RomSim) (c : RomCache) :
   · rw [runS_permQuery] at hw
     simp only [support_map, Set.mem_image] at hw
     obtain ⟨v, hv, rfl⟩ := hw
-    exact chains_simStep _ s c hv
+    exact simStep_chains _ s c hv
   · rw [show (liftM (LSpec.query (.inr (.inl (data, digest)))) : OracleComp LSpec _) =
       lazyOps.program data digest from rfl, runS_program] at hw
     simp only [support_pure, Set.mem_singleton_iff] at hw
@@ -365,7 +329,7 @@ theorem announce_step_proved {choice : EnvChoice}
   have hn : choice.n + 2 ≤ 32 := hvalid.zk.1.2.1
   have hcost := announceMove_cost hvalid hcalls o st.1
   have hsz := sized3_runS _ hcost hs
-  have hsim := simInv_kept _ hcost hs hinv
+  have hsim := simInv_kept_proved _ hcost hs hinv
   rw [gameEnv_run, prEvent_map]
   rw [gameMove_announce_run, runS_bind] at hsz hsim ⊢
   refine (prEvent_mono _ _ (fun r ↦ ¬SimInv r.1.2 r.2 ∨ (SimInv r.1.2 r.2 ∧

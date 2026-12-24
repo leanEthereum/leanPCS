@@ -31,10 +31,6 @@ theorem rho_eq (i : ℕ) (hi : i < 25) : Keccak.rho i = Base.Keccak.rho i := by
   revert i
   decide +kernel
 
-theorem piInv_lt (l : ℕ) (hl : l < 25) : Base.Keccak.piInv l < 25 := by
-  revert l
-  decide +kernel
-
 /-- `stateWord (j - 1) l` is `stWord j l` for `j ≤ 24`. -/
 theorem stateWord_eq (j l : ℕ) (hj : j ≤ 24) :
     Keccak.stateWord ((j : Int) - 1) l = KeccakFlock.stWord j l := by
@@ -77,7 +73,7 @@ theorem range5 : List.range 5 = [0, 1, 2, 3, 4] := by decide
 /-- **`b[l][z]`'s slots are the block's `bForm`.** -/
 theorem bSlots_eq (j l z : ℕ) (hj : j ≤ 24) (hl : l < 25) :
     FlockBlock.bSlots j l z = (KeccakFlock.bForm j l z).map Fin.val := by
-  have hs := piInv_lt l hl
+  have hs := Base.Keccak.piInv_lt l hl
   have hm : ∀ a, (a + 64 - Base.Keccak.rho (Base.Keccak.piInv l)) % 64 < 64 := fun _ ↦ Nat.mod_lt _ (by norm_num)
   unfold FlockBlock.bSlots KeccakFlock.bForm
   rw [source_getD l hl, rho_eq _ hs]
@@ -112,8 +108,6 @@ theorem stateForm_list (j l z : ℕ) (hj : j ≤ 23) (hl : l < 25) (hz : z < 64)
       simp [hl0, hb, KeccakFlock.cpos_val, Keccak.constantColumn, Keccak.portWord, Keccak.roleY]
 
 /-! ## The rows -/
-
-theorem itePos {α : Type} {c : Prop} [Decidable c] (h : c) (a b : α) : ite c a b = a := by simp [h]
 
 theorem iteNeg {α : Type} {c : Prop} [Decidable c] (h : ¬c) (a b : α) : ite c a b = b := by simp [h]
 
@@ -163,7 +157,7 @@ theorem rows_perm_port (s : ℕ) (hs : s < 2 ^ 17) (hw1 : s / 64 < 128) :
   rcases (show w % 4 = 0 ∨ w % 4 = 1 ∨ w % 4 = 2 ∨ w % 4 = 3 by omega) with hr | hr | hr | hr <;>
   rcases (show w / 4 < 25 ∨ w / 4 = 25 ∨ 25 < w / 4 by omega) with hq1 | hq1 | hq1 <;>
   rcases (show z = 0 ∨ z = 1 ∨ 2 ≤ z by omega) with hz1 | hz1 | hz1 <;>
-  simp (disch := omega) only [itePos, iteNeg] <;>
+  simp (disch := omega) only [Flock.ite_of, iteNeg] <;>
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- The prover's row `s` in a round's run (words `128` to `1663`, `KeccakFlock.roundRow`) at a product (lane field
@@ -173,7 +167,7 @@ theorem rows_perm_product (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw
     (rowA s).Perm ((KeccakFlock.row ⟨s, hs⟩).1.map Fin.val) ∧
       (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
   rows_unfold
-  simp (disch := omega) only [itePos, iteNeg]
+  simp (disch := omega) only [Flock.ite_of, iteNeg]
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- The prover's row `s` in a round's run at a state (lane field `32` to `56`), as the block's. -/
@@ -183,7 +177,7 @@ theorem rows_perm_state (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw2 
       (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
   rows_unfold
   rcases (show w / 64 - 2 + 1 < 24 ∨ 24 ≤ w / 64 - 2 + 1 by omega) with hj | hj <;>
-  simp (disch := omega) only [itePos, iteNeg] <;>
+  simp (disch := omega) only [Flock.ite_of, iteNeg] <;>
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- The prover's row `s` in a round's run at an empty lane field (`25` to `31`, or from `57`), as the block's. -/
@@ -194,7 +188,7 @@ theorem rows_perm_gap (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw2 : 
   rows_unfold
   rcases ho with ho | ho <;>
   rcases (show w / 64 - 2 + 1 < 24 ∨ 24 ≤ w / 64 - 2 + 1 by omega) with hj | hj <;>
-  simp (disch := omega) only [itePos, iteNeg] <;>
+  simp (disch := omega) only [Flock.ite_of, iteNeg] <;>
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- The prover's row `s` past the rounds' runs (words from `1664`, empty), as the block's. -/
@@ -202,7 +196,7 @@ theorem rows_perm_empty (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 1664 ≤ s / 64) :
     (rowA s).Perm ((KeccakFlock.row ⟨s, hs⟩).1.map Fin.val) ∧
       (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
   rows_unfold
-  simp (disch := omega) only [itePos, iteNeg]
+  simp (disch := omega) only [Flock.ite_of, iteNeg]
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- **The prover's row `s`, left and right, as the block's.** -/

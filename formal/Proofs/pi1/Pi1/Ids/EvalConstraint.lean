@@ -150,11 +150,6 @@ theorem slotFold_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w 
         rw [ho, eK_zeroE]
         ring
 
-theorem foldl_prod_map (f : ℕ → E) : ∀ (l : List ℕ) (c : E),
-    l.foldl (fun acc x ↦ acc * f x) c = c * (l.map f).prod
-  | [], c => by simp
-  | x :: l, c => by rw [List.foldl_cons, foldl_prod_map f l, List.map_cons, List.prod_cons]; ring
-
 theorem vanishingRatioE_eval (S : Shape) (t : E) (r : ℕ) (hr : S.constraintVars ≤ nD S) :
     vanishingRatioE (wOf S t) r S.constraintVars = (liftP r S.constraintVars).eval t := by
   unfold vanishingRatioE liftP
@@ -162,7 +157,7 @@ theorem vanishingRatioE_eval (S : Shape) (t : E) (r : ℕ) (hr : S.constraintVar
   have key : ∀ (l : List ℕ), (∀ j ∈ l, j < nD S) → l.foldl (fun acc j ↦ acc * ((wOf S t)[j]! + 1)) 1 =
       (l.map ((Polynomial.eval t) ∘ fun j ↦ digitP j + 1)).prod := by
     intro l hl
-    rw [foldl_prod_map (fun j ↦ (wOf S t)[j]! + 1), one_mul]
+    rw [KeccakVmProofs.Tables.foldl_mul_eq (fun j ↦ (wOf S t)[j]! + 1), one_mul]
     exact congrArg List.prod (List.map_congr_left fun j hj ↦ by
       simp [wOf_bang S t (hl j hj)])
   exact key _ fun j hj ↦ by simp at hj; omega
@@ -185,7 +180,7 @@ theorem tableStep_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w
       gamma ^ (k + (tableConstraintsP S c1 tab).length) := by
   have hcount : tab.countColumns.foldl (fun acc c ↦ acc * (part.sent.getD c none).getD default) 1 =
       (tab.countColumns.map fun c ↦ (c1P S c1 (.table tab.opcode c)).eval t).prod := by
-    rw [foldl_prod_map (fun c ↦ (part.sent.getD c none).getD default), one_mul]
+    rw [KeccakVmProofs.Tables.foldl_mul_eq (fun c ↦ (part.sent.getD c none).getD default), one_mul]
     exact congrArg List.prod (List.map_congr_left fun c hc ↦
       hsent c (List.mem_append_left _ hc))
   have hP : (tab.countColumns.map fun c ↦ (c1P S c1 (.table tab.opcode c)).eval t).prod =

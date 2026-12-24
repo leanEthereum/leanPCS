@@ -177,7 +177,7 @@ theorem verifyFrame_eq (g : KeccakState → KeccakState) (icom : LeanPcs.Commitm
 theorem vars_sub_one : deployedIndex.vars - 1 = 23 := by rw [deployedIndex_vars]
 
 /-- The deployed index's circuit has `logRows` equal to `logRows`. -/
-theorem logRows_circuit : deployedIndex.circuit.logRows = logRows := deployed_logRows
+theorem logRows_circuit : deployedIndex.circuit.logRows = logRows := Claims.membership_logRows
 
 /-- The honest `T` data is `tData`'s. -/
 theorem tdOf_eq (g : KeccakState → KeccakState) (st : Statement) (cs : Array K) (padding : List K) (ic wc) :

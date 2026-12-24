@@ -235,7 +235,7 @@ theorem always_recorded_setup_pi1 (d : Spec.Recursion.Deployment) (program : Spe
       ∀ st, z.1 = some st → ∃ L1 L2, z.2 = L1 ++ L2 ∧ P (some st.pi1, L1) := by
   unfold Security.Recursion.setup
   refine PcsUse.always_recorded_bind (P := fun p ↦ p.1.2 = p.2 ∧ P p.1)
-    (always_and (always_recorded_honestCommitment _ _) (always_recorded_fst hP)) fun p hp ↦ ?_
+    (PcsUse.Honest.always_and (always_recorded_honestCommitment _ _) (always_recorded_fst hP)) fun p hp ↦ ?_
   obtain ⟨⟨pi1, l1⟩, l1'⟩ := p
   obtain ⟨hl, hp⟩ := hp
   change l1 = l1' at hl

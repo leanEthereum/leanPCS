@@ -39,9 +39,6 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membe
 elaborator nor the kernel ever unfolds the run of millions of rows to compare two terms. -/
 irreducible_def qr : (List Src × List Src) × Builder := qrun membershipBuilder Builder.new
 
-theorem getD_toArray_map' (l : List Src) (k : ℕ) :
-    (l.map srcTr).toArray.getD k .zero = srcTr (l.getD k .zero) := getD_toArray_map l k
-
 /-- What `Kc3Circuit.spec_membershipBuild` proves of a builder run, read through `bTr` (for a general run). -/
 theorem facts_of (q : (List Src × List Src) × Builder) (y root : Array Kc3Circuit.Src) (bf : Kc3Circuit.Builder)
     (h2 : bTr q.2 = bf) (hy : y = (q.1.1.map srcTr).toArray) (hr : root = (q.1.2.map srcTr).toArray)
@@ -61,9 +58,9 @@ theorem facts_of (q : (List Src × List Src) × Builder) (y root : Array Kc3Circ
             Kc3Circuit.read v (srcTr (q.1.2.getD k .zero)) = PcsCircuit.bitOf s.root k := by
   subst h2 hy hr
   refine ⟨hwf, hsize, by rw [← hin, bTr_inputs], fun k hk => ?_, fun s hs v hv hsi k hk => ?_⟩
-  · rw [← getD_toArray_map', ← getD_toArray_map']
+  · rw [← Kc3Bridge.getD_toArray_map, ← Kc3Bridge.getD_toArray_map]
     exact hval k hk
-  · rw [← getD_toArray_map', ← getD_toArray_map']
+  · rw [← Kc3Bridge.getD_toArray_map, ← Kc3Bridge.getD_toArray_map]
     exact hsem s hs v hv (by rw [bTr_inputs]; exact hsi) k hk
 
 /-- **What the builder's rows compute**, through `Kc3Circuit`'s (stated on `qr`'s projections: the kernel

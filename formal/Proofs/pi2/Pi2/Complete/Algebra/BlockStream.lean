@@ -52,7 +52,6 @@ def streamBlockOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
       some (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ coefBytes x y ++
         halfBytes x y (Pi1.challengeOf st4), wCom, qCom)
 
-
 /-- **The honest stream at a permutation**, the block fold: `streamBlockOf`. -/
 theorem streamWith_eq_block (inst : Instance) (hf : inst.spec.fold = .block) (claim reads : Bytes) (w : Array K) :
     Id.run (streamWith (pg g) inst claim reads w) = streamBlockOf g inst claim reads w := by
@@ -94,8 +93,8 @@ theorem chunks_scalars (P S : Bytes) : ∀ (L : List E) (n : Nat), n = P.length 
     congr 1
     · subst hn
       rw [slice_app_right _ _ _ _ rfl (by omega), Nat.add_sub_cancel_left]
-      simp [slice, scalarBytes_length]
-    · have := chunks_scalars (P ++ Pi1.scalarBytes a) S L (n + 24) (by simp [hn, scalarBytes_length])
+      simp [slice, Pi1.Bytes.length_scalarBytes]
+    · have := chunks_scalars (P ++ Pi1.scalarBytes a) S L (n + 24) (by simp [hn, Pi1.Bytes.length_scalarBytes])
       simpa [List.append_assoc] using this
 
 /-- **The honest stream's segments with the block fold**: the reads and `W`'s commitment, nothing, `Q`'s, the
@@ -134,8 +133,8 @@ theorem verifyWith_honest_block (inst : Instance) (hr : inst.spec.reads = [.hash
         let st5 := kg g (st4 ++ b.flatMap Pi1.scalarBytes)
         blockTail inst.spec (honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeOf st2)
           (Pi1.challengeOf st3)) c (Pi1.challengeOf st4) b.toArray (Pi1.challengeOf st5) := by
-  have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [scalarBytes_length, List.length_flatMap, hc]
-  have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [scalarBytes_length, List.length_flatMap, hb]
+  have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc]
+  have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hb]
   rw [verifyWith_eq (pg g) inst .block hr hf hl]
   cases publicInputOf claim with
   | none => rfl

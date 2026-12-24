@@ -30,7 +30,7 @@ theorem mleB_bCoefficients (v : ℕ) (vals : Array K) (hvals : vals.size = 2 ^ v
     unfold novelK
     rw [Pi1.Stack.ofFn_getD vals hvals]
     rfl
-  rw [hnov, mleB_subsetSums v _ (C1.size_novelK v vals) _ (by rw [length_digitsE]; exact hn)]
+  rw [hnov, mleB_subsetSums v _ (Quot.novelK_size v vals) _ (by rw [length_digitsE]; exact hn)]
   show novelE v (fun j ↦ ofK ((novelK v vals).getD j 0)) (digitsE t n) = _
   rw [novelE_eval v _ fun l hl ↦ getD_digitsE t (by omega)]
   rfl

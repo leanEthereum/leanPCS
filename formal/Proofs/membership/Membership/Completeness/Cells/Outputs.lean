@@ -31,11 +31,6 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membe
 
 /-! ## The deployed circuit's rows -/
 
-/-- The deployed circuit has `2^22` rows. -/
-theorem drows_size : (membership 22).rows.size = 2 ^ 22 := by
-  rw [rows_eq_v5c]
-  simp only [circuitV5c, Array.size_ofFn, rows_size]
-
 /-- **Row `r` of the deployed circuit**: v5c's (`v5cRow`: the anchors `(0, 0, s_k)`, today's rows from `11` on). -/
 theorem drows_getD (r : ℕ) (hr : r < 2 ^ 22) : (membership 22).rows.getD r idle = v5cRow r := by
   have hr' : r < (membershipT 22).rows.size := by rw [rows_size]; exact hr
@@ -52,9 +47,6 @@ theorem finishT_packing (logRows : ℕ) (pub : List (List Src)) (b : Builder) :
 theorem dPacking : (membership 22).packing = (qr.2.rows.size, 504) := by
   rw [packing_v5c, membership_eq, finishT_packing, run_pw]
   simp [length_packAll_pw]
-
-/-- The deployed circuit's used rows are `usedR`. -/
-theorem dUsed : (membership 22).usedRows = usedR := by rw [usedRows_v5c, usedRows_eq]
 
 /-! ## The loops as folds -/
 
@@ -157,7 +149,7 @@ theorem gK_loc (r : ℕ) (v v' : Array K) (h : ∀ r', DReads r r' → v.getD r'
 /-! ## The honest outputs -/
 
 theorem inputsSet_size (ins : List Bool) : (inputsSet (membership 22) ins).size = 2 ^ 22 := by
-  unfold inputsSet; rw [size_foldl_setPairs, Array.size_replicate, drows_size]
+  unfold inputsSet; rw [size_foldl_setPairs, Array.size_replicate, SigmaEq.size5]
 
 /-- **The outputs' bits**: every row holds its gate's output on what it reads; an input row its input. -/
 theorem bits_facts (ins : List Bool) :
@@ -167,7 +159,7 @@ theorem bits_facts (ins : List Bool) :
         ((membership 22).outputs ins).getD r false = (inputsSet (membership 22) ins).getD r false) ∧
       ((membership 22).outputs ins).size = 2 ^ 22 := by
   have hL : List.range' publicRows ((membership 22).rows.size - publicRows) ++ List.range publicRows =
-      List.range' 11 (2 ^ 22 - 11) ++ List.range 11 := by rw [drows_size]; rfl
+      List.range' 11 (2 ^ 22 - 11) ++ List.range 11 := by rw [SigmaEq.size5]; rfl
   have hmem : ∀ r < 2 ^ 22, r ∈ List.range' 11 (2 ^ 22 - 11) ++ List.range 11 := by
     intro r hr
     simp only [List.mem_append, List.mem_range'_1, List.mem_range]
@@ -203,7 +195,7 @@ theorem inputsSet_input (ins : List Bool) (hl : ins.length = 8480) (k : ℕ) (hk
   refine foldl_setPairs false _ _ ?_ _ (List.getElem_mem hk') ?_
   · rw [List.map_fst_zip (by simp [hsz, hl])]
     exact (by simpa using builder_facts.1.sorted : qr.2.inputs.toList.Pairwise (· < ·)).imp ne_of_lt
-  · rw [hfst, Array.size_replicate, drows_size]
+  · rw [hfst, Array.size_replicate, SigmaEq.size5]
     have hm : qr.2.inputs.getD k 0 ∈ qr.2.inputs := by
       simp [Array.getD_eq_getD_getElem?, hsz, hk]
     have := inputs_lt _ hm

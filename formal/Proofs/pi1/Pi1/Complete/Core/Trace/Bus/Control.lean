@@ -19,7 +19,7 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete.Core.Trace.Bus
 
 open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
-open KeccakVmProofs.Tables (SP spEval)
+open KeccakVmProofs.Tables (SP spEval spEval_nil)
 
 theorem add_self_K (x : K) : x + x = 0 := by
   rw [← mul_one x, ← mul_add, Pi1.Complete.Core.Trace.two_eq_zero, mul_zero]

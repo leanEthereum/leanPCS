@@ -44,7 +44,7 @@ theorem lowAt_eq : ∀ (chi : List E) (t : Array E), t.size = 2 ^ chi.length →
     have hs : (foldLow t r).size = 2 ^ rest.length := by
       rw [foldLow_size, ht, List.length_cons, pow_succ]; omega
     have h1 : lowAt t (r :: rest) = lowAt (foldLow t r) rest := rfl
-    rw [h1, lowAt_eq rest _ hs, List.length_cons, pow_succ, mul_comm, FlockSound.Uni.tx_sum_range_two_mul]
+    rw [h1, lowAt_eq rest _ hs, List.length_cons, pow_succ, mul_comm, FlockSound.Uni.sum_range_double]
     refine Finset.sum_congr rfl fun y hy ↦ ?_
     have hy' := Finset.mem_range.mp hy
     have c0 := cubeEq_cons r rest rest.length y 0 (by norm_num)

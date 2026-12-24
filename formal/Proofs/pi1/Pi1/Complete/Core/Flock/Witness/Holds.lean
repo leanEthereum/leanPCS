@@ -26,7 +26,7 @@ theorem blockWitness : BlockWitness := by
   by_cases hw : w < (lanesOf trace).size
   · exact blockWitness! trace w hw
   · change (abWords (lanesOf trace)).1[w]! &&& (abWords (lanesOf trace)).2[w]! = (lanesOf trace)[w]!
-    rw [FlockWitness.getElem!_eq_getD, FlockWitness.getElem!_eq_getD, FlockWitness.getElem!_eq_getD,
+    rw [Core.Trace.Copies.bang_eq, Core.Trace.Copies.bang_eq, Core.Trace.Copies.bang_eq,
       Array.getElem?_eq_none (by omega), Array.getElem?_eq_none (by omega), Array.getElem?_eq_none (by omega)]
     exact FlockWitness.and_self' 0
 

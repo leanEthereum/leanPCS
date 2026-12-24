@@ -50,10 +50,6 @@ theorem alwaysE_someOr_never {ε α : Type} {x : Rpm.Comp (Option α)} (h : Alwa
   · cases ho
   · exact alwaysE_pure _ _
 
-theorem alwaysE_someOr {ε α : Type} (x : Rpm.Comp (Option α)) {e : ε} {P : ε → Prop} (h : P e) :
-    AlwaysE (someOr x e) P :=
-  PcsUse.Honest.alwaysE_someOr x h
-
 /-! ## The channel never fails -/
 
 /-- **A channel computation that never fails**, from any state. -/
@@ -220,15 +216,15 @@ theorem always_after0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deploymen
   unfold kT
   refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (noFail_tailQ _ _ _ _ _ _ _ _) _ _) fun r2 ↦ ?_
   unfold kV
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .verify (by decide))) fun reduced ↦ ?_
+  refine alwaysN_bind (Q := Q) (PcsUse.Honest.alwaysE_someOr _ (nv .verify (by decide))) fun reduced ↦ ?_
   unfold kS
   refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (always_commit_some vS _) _ _) fun sCom ↦ ?_
   unfold kPW
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .wProve (by decide))) fun pw ↦ ?_
+  refine alwaysN_bind (Q := Q) (PcsUse.Honest.alwaysE_someOr _ (nv .wProve (by decide))) fun pw ↦ ?_
   unfold kPS
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .sProve (by decide))) fun ps ↦ ?_
+  refine alwaysN_bind (Q := Q) (PcsUse.Honest.alwaysE_someOr _ (nv .sProve (by decide))) fun ps ↦ ?_
   unfold kPQ
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .qProve (by decide))) fun pq ↦ ?_
+  refine alwaysN_bind (Q := Q) (PcsUse.Honest.alwaysE_someOr _ (nv .qProve (by decide))) fun pq ↦ ?_
   unfold kF
   exact alwaysN_bind (Q := Q) (alwaysE_lift _ _) fun _ ↦ always_pure (not_neverEv_made rfl rfl)
 

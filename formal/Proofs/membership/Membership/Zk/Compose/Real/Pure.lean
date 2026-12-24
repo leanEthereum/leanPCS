@@ -8,7 +8,8 @@ public import Membership.Zk.Compose.Real.Coins
 
 With the tree hash and the permutation functions (`pure ∘ h`, `pure ∘ p`), each deterministic piece of the provers is
 the value of its run in `Id` (`commitH_pure`, `maskedCommitH_pure`, `zkProveStopH_pure`, `proveH_pure`,
-`alphaWith_pure`, `initWith_pure`, `sampleWith_pure`, `verifyWith_pure`), by naturality from `Id`. Pieces of `ProverCoupling`.
+`alphaWith_pure`, `Completeness.initWith_pure`, `Completeness.sampleWith_pure`, `Completeness.verifyWith_pure`),
+by naturality from `Id`. Pieces of `ProverCoupling`.
 -/
 
 @[expose] public section
@@ -60,25 +61,6 @@ theorem alphaWith_pure (statement : Statement) (indexCom wCom : Commitment) :
       pure (alphaWith (m := Id) p statement indexCom wCom).run :=
   (alphaWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) p statement indexCom wCom).symm
-
-/-- With a pure permutation, `initWith` is the value of its run in `Id`. -/
-theorem initWith_pure (label : Spec.Bytes) :
-    Chain.initWith (m := m) (fun x ↦ pure (p x)) label = pure (Chain.initWith (m := Id) p label).run :=
-  (Membership.Completeness.initWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) p label).symm
-
-/-- With a pure permutation, `sampleWith` is the value of its run in `Id`. -/
-theorem sampleWith_pure (chain : Chain) :
-    chain.sampleWith (m := m) (fun x ↦ pure (p x)) = pure (chain.sampleWith (m := Id) p).run :=
-  (Membership.Completeness.sampleWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) p chain).symm
-
-/-- With a pure permutation, `verifyWith` is the value of its run in `Id`. -/
-theorem verifyWith_pure (index : Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
-    verifyWith (m := m) (fun x ↦ pure (p x)) index statement stream logRows =
-      pure (verifyWith (m := Id) p index statement stream logRows).run :=
-  (Membership.Completeness.verifyWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) p index statement stream logRows).symm
 
 section Masks
 

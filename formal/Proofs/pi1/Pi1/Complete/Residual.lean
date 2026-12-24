@@ -142,17 +142,6 @@ def CoreAccepts (Bad : (KeccakState → KeccakState) → Deployment → Complete
 
 /-! ## The experiment, split -/
 
-/-- **A recorded computation's value** is the computation's. -/
-theorem fst_recorded {α : Type} : ∀ c : Rpm.Comp α, Prod.fst <$> Security.Frame.recorded c = c
-  | .pure a => rfl
-  | .query q k => by
-    rw [show (Rpm.Free.query q k : Rpm.Comp α) = ((Rpm.Free.ask q : Rpm.Comp q.Answer) >>= k : Rpm.Comp α) from rfl, PcsUse.recorded_bind, map_bind]
-    have e : Security.Frame.recorded (Rpm.Free.ask q) = (fun a ↦ (a, [⟨q, a⟩])) <$> Rpm.Free.ask q := rfl
-    rw [e, bind_map_left]
-    refine bind_congr fun a ↦ ?_
-    rw [Functor.map_map]
-    exact fst_recorded (k a)
-
 /-- The setup's commitment over the random permutation. -/
 def setupC (deployment : Deployment) : Rpm.Comp (Option LeanPcs.Commitment) :=
   (·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation (setupShape deployment.shape)
@@ -169,7 +158,7 @@ theorem expI_eq (deployment : Deployment) (adversary : CompletenessAdversary) :
     expI deployment adversary = setupC deployment >>= afterSetup deployment adversary := by
   have h : setupC deployment = Prod.fst <$> setup deployment := by
     unfold setupC setup Security.Frame.honestCommitment
-    rw [fst_recorded]
+    rw [PcsUse.fst_recorded]
   rw [h, bind_map_left]
   unfold expI expS stage0
   simp only [bind_assoc, PcsUse.Honest.run_lift_bind, map_bind]

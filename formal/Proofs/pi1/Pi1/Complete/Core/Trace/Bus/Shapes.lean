@@ -56,9 +56,6 @@ theorem ev_pad (R : ℕ → K) (l : List SP) (hl : l.length ≤ 16) : ev R (pad 
   · rw [min_eq_left h, max_eq_right h]
   · rw [min_eq_right h, max_eq_left h, mul_comm (R j)]
 
-/-- `spEval` of the empty list is `0`. -/
-@[simp] theorem spEval_nil (R : ℕ → K) : spEval R [] = 0 := rfl
-
 /-- `gen` is `ofK g`. -/
 theorem gen_eq_ofK : gen = ofK g := by decide
 

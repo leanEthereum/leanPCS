@@ -273,42 +273,6 @@ theorem prEvent_oodCoord_eq (z : E) :
 
 /-! ## The rooted states of the simulator -/
 
-/-- **A step of the simulator adds at most one rooted state.** -/
-theorem rooted_simStep (q : Common.PermutationQuery Common.KState320) (s : RomSim) (c : RomCache)
-    {w : (Common.KState320 × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
-    w.1.2.chains.length ≤ s.chains.length + 1 := by
-  cases q with
-  | inverse y =>
-    rcases hy : Common.inverseLookup s.edges y with _ | x
-    · rw [simStep_inverse_new c hy] at hw
-      simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-      obtain ⟨x, -, rfl⟩ := hw
-      simp
-    · rw [simStep_inverse_hit c hy] at hw
-      simp only [support_pure, Set.mem_singleton_iff] at hw
-      subst hw
-      simp
-  | forward x =>
-    rcases hx : Common.forwardLookup s.edges x with _ | y
-    · rcases hch : Common.chainOf s.chains x with _ | ⟨r, β⟩
-      · rw [simStep_of_chain_none c hx hch] at hw
-        simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-        obtain ⟨v, hv, rfl⟩ := hw
-        simp
-      · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
-        · rw [simStep_of_unpad_none c hx hch hm] at hw
-          simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-          obtain ⟨v, hv, rfl⟩ := hw
-          simp
-        · rw [simStep_of_unpad_some c hx hch hm] at hw
-          simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-          obtain ⟨v, hv, ec, -, rfl⟩ := hw
-          simp
-    · rw [simStep_hit c hx] at hw
-      simp only [support_pure, Set.mem_singleton_iff] at hw
-      subst hw
-      simp
-
 /-- **A call adds at most its cost to the rooted states.** -/
 theorem rooted_query (s : RomSim) (c : RomCache) (t : LSpec.Domain) :
     ∀ w ∈ support (runS (liftM (LSpec.query t)) s c),
@@ -327,7 +291,7 @@ theorem rooted_query (s : RomSim) (c : RomCache) (t : LSpec.Domain) :
   · rw [runS_permQuery] at hw
     simp only [support_map, Set.mem_image] at hw
     obtain ⟨v, hv, rfl⟩ := hw
-    exact rooted_simStep _ s c hv
+    exact simStep_chains _ s c hv
   · rw [show (liftM (LSpec.query (.inr (.inl (data, digest)))) : OracleComp LSpec _) =
       lazyOps.program data digest from rfl, runS_program] at hw
     simp only [support_pure, Set.mem_singleton_iff] at hw
@@ -911,7 +875,7 @@ theorem plant_step_proved {choice : EnvChoice}
     · have hroot := plantRun_not_ready_le ⟨choice.n + 2, choice.logInvRate⟩ hn hs.1 k
         (s := st.2.1) (c := st.2.2)
       rw [← hk] at hroot
-      have hsim := simInv_kept (plantStep choice.n choice.logInvRate) (plantStep_cost hvalid) hs
+      have hsim := simInv_kept_proved (plantStep choice.n choice.logInvRate) (plantStep_cost hvalid) hs
         hinv
       rw [runS_plantStep, prEvent_map] at hsim
       have h0 : (0 : ℝ) ≤ invErr N plantCost := by unfold invErr; positivity

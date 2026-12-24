@@ -214,14 +214,6 @@ theorem openingWith_at (g : KeccakState → KeccakState) {shape : LeanPcs.Shape}
     rw [hf]
     rfl
 
-/-- At a reference shape, the setup's opening is within `2^31` calls. -/
-theorem setup_open_le (shape : Shape) (hs : shape ∈ Security.Pi1.shapes) :
-    LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (setupShape shape) ≤ 2 ^ 31 := by
-  simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl
-  · rw [setupShape_reference]; exact openCost_23
-  · rw [setupShape_bench8]; exact openCost_23
-
 /-- The commitments' shapes are at leanPCS's rate. -/
 theorem c1Shape_rate (shape : Shape) : (c1Shape shape).logInvRate = Frame.logInvRate := rfl
 theorem c2Shape_rate (shape : Shape) (c2 : C2Data) : (c2Shape shape c2).logInvRate = Frame.logInvRate := rfl
@@ -314,7 +306,7 @@ theorem cost_proveAll (shape : Shape) (hs : shape ∈ Security.Pi1.shapes) (prog
   have hv1' : (c1Shape trace.shape).Valid := by rw [hts]; exact hv1
   refine costE_bind (costE_mono (costE_lift (openingWith_cost hv1' c1 point)) (by rw [hts]; exact ho1)) fun o1 ↦
     costE_bind (costE_mono (costE_lift (openingWith_cost hv2 c2c point)) hoc2) fun o2 ↦
-    costE_bind (costE_mono (costE_lift (openingWith_cost hvf f point)) (setup_open_le shape hs)) fun o3 ↦ ?_
+    costE_bind (costE_mono (costE_lift (openingWith_cost hvf f point)) (Bad.openCost_setup shape hs)) fun o3 ↦ ?_
   split
   · exact costE_pure _ _
   · exact costE_throw _ _

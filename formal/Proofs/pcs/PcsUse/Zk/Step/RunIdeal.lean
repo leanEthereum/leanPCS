@@ -24,7 +24,7 @@ term of the proofs of work. It is assembled here from the steps of `RunIdealStep
 * `strategy_le`: the attempts in turn, each `plant` against a uniform point (`plant_step`), give
   the out-of-domain point of the ideal commitment (`idealPoint`).
 * `runHas_le`: the masks drawn; an edge holds the first round message rarely (`hit_le`).
-* `run_le_ideal`: the environment's choice (`choice_step`), and the terms (`fresh_terms_le`).
+* `run_le_ideal`: the environment's choice (`choice_step_proved`), and the terms (`fresh_terms_le`).
 -/
 
 @[expose] public section
@@ -796,7 +796,7 @@ theorem run_le_ideal {env : Environment} {Q : Nat}
       _ ≤ δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
         le_add_right le_add_self
   · obtain ⟨tail, htail0, hβ0, hterms, htail⟩ := fresh_tail hsmall
-    refine (choice_step hD _ (δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail))
+    refine (choice_step_proved hD _ (δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail))
       fun c Q₁ Q₂ hQ hs hinv hcalls ↦ ?_).trans (le_of_eq ?_)
     · by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
       swap
@@ -837,7 +837,7 @@ theorem run_le_ideal {env : Environment} {Q : Nat}
               (fun p z coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p z c')
               (ch z).1 z (ch z).2, fun z p ε hp ↦ hch2 z p ε hp, ?_⟩
             have h := hB c.1.n c.1.logInvRate hvalid ch hch1 (zkQueries c.1.n c.1.logInvRate)
-              (zkQueries_length hvalid)
+              (zkQueries_length_proved hvalid)
             rw [idealOpening_eq] at h
             exact h
           · exact ⟨fun _ ↦ pure False, fun z p ε hp ↦ absurd ⟨p, hp⟩ hex,

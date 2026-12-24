@@ -65,11 +65,6 @@ theorem getD_foldl_modify (L : List ℕ) (w : E) (b : Array E) (c : ℕ) (hc : c
   rw [← List.sum_map_mul_left]
   exact congrArg _ (List.map_congr_left fun col _ ↦ by split_ifs <;> simp)
 
-theorem sum_list_range (N : ℕ) (f : ℕ → E) : ((List.range N).map f).sum = ∑ i ∈ range N, f i := by
-  induction N with
-  | zero => simp
-  | succ N ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
-
 /-- `rowStep` keeps the size. -/
 theorem rowStep_size (alpha : E) (e b : Array E) (a : ℕ) : (rowStep alpha e b a).size = b.size := by
   unfold rowStep
@@ -105,7 +100,7 @@ theorem marginalN_getD (N : ℕ) (alpha : E) (e : Array E) (c : ℕ) (hc : c < N
   have h0 : (Array.replicate N (0 : E)).getD c 0 = 0 := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
     split <;> rfl
-  rw [h0, sum_list_range, sum_list_range, Finset.sum_ite_eq' (range N) c, ite_eq_left (Finset.mem_range.mpr hc)]
+  rw [h0, sum_range_list, sum_range_list, Finset.sum_ite_eq' (range N) c, ite_eq_left (Finset.mem_range.mpr hc)]
   ring
 
 end Pi1.Complete.FlockCore

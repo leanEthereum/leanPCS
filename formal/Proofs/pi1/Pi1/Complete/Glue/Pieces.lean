@@ -77,16 +77,6 @@ theorem c2Layout_holds : C2Layout := by
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
-/-- The memory's addresses' relation, on the setup, is among the main relations. -/
-theorem setup_rel_mem (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E) (w vals : List E) :
-    ∃ r ∈ (mainRelsE shape publicWords alphas weights beta gamma t w vals).relations, r.commitment = .setup := by
-  unfold mainRelsE
-  simp only []
-  generalize foldReads (mainTableStepE shape.heights weights beta w) tableReadsE tables (#[], #[]) vals = fr
-  obtain ⟨parts, relations⟩ := fr
-  exact ⟨_, Array.mem_push_of_mem _ (Array.mem_push_of_mem _ (Array.mem_push_of_mem _
-    (Array.mem_push_of_mem _ Array.mem_push_self))), rfl⟩
-
 /-- The heap's value relation, on `C2`, is among the heap's relations. -/
 theorem c2_rel_mem (shape : Shape) (active weights : List E) (beta : E) (w : List E) (m : MainRels)
     (relations : Array (Relation E)) :
@@ -107,7 +97,7 @@ theorem rels_hasRel (s : Stages g deployment choice) (c : Commitment) : HasRel s
     unfold honestRelations relationsWith
     rw [Array.mem_toList_iff]
     exact hr
-  · obtain ⟨r, hr, hc⟩ := setup_rel_mem _ _ _ _ _ _ _ _ _
+  · obtain ⟨r, hr, hc⟩ := Ids.mainRelsE_setup _ _ _ _ _ _ _ _ _
     refine ⟨r, List.mem_append_left _ ?_, hc⟩
     unfold honestRelations relationsWith
     rw [Array.mem_toList_iff]

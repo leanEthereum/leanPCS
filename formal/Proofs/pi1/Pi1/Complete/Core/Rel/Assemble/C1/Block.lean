@@ -142,10 +142,6 @@ theorem stackK_c1 (trace : Trace) {col : Column} {v : ℕ}
 
 /-! ## A `K` column read back at the digits -/
 
-/-- `novelK v vals` has size `2^v`. -/
-theorem size_novelK (v : ℕ) (vals : Array K) : (novelK v vals).size = 2 ^ v := by
-  simp [novelK, novelCoefficients, Base.Ntt.coefficients_size]
-
 /-- **A `K` column of `C1` at the digits of `t`**: when its words are the basis-`B` coefficients of `2^v` values, it
 reads, at the first `v` digits, as the polynomial of the values' novel coefficients at `t`. -/
 theorem c1_read (trace : Trace) {col : Column} {v : ℕ}
@@ -163,7 +159,7 @@ theorem c1_read (trace : Trace) {col : Column} {v : ℕ}
     unfold novelK
     rw [Pi1.Stack.ofFn_getD vals hvals]
     rfl
-  rw [hnov, Values.mleB_subsetSums v _ (size_novelK v vals) _ (by rw [length_digitsE]; exact hn)]
+  rw [hnov, Values.mleB_subsetSums v _ (Quot.novelK_size v vals) _ (by rw [length_digitsE]; exact hn)]
   show novelE v (fun j ↦ ofK ((novelK v vals).getD j 0)) (digitsE t n) = _
   rw [novelE_eval v _ fun l hl ↦ getD_digitsE t (by omega)]
   rfl

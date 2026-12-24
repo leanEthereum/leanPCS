@@ -215,12 +215,6 @@ theorem StepOf.append {P : Bytes → Prop} {T₁ T₂ : PermutationTranscript} (
 
 theorem stepOf_nil (P : Bytes → Prop) : StepOf P [] := fun e he ↦ by simp at he
 
-/-- Two properties that always hold, always hold together. -/
-theorem always_and {α : Type} {P Q : α → Prop} :
-    ∀ {c : Rpm.Comp α}, Always c P → Always c Q → Always c fun a ↦ P a ∧ Q a
-  | .pure _, hp, hq => ⟨hp, hq⟩
-  | .query _ k, hp, hq => fun r ↦ always_and (c := k r) (hp r) (hq r)
-
 /-- A run, one more step. -/
 theorem runIn_snoc {P : SpSt × SpSt → Prop} {s t y : SpSt}
     {bs : List (Common.DigestBytes320 × Common.KRest320)} {B : Common.DigestBytes320 × Common.KRest320}
@@ -386,9 +380,9 @@ theorem always_recorded_commit_facts (shape : LeanPcs.Shape) (words : Vector K (
   unfold LeanPcs.Prover.commit
   split
   · rename_i first rest hl
-    refine PcsUse.always_recorded_bind (always_and (always_recorded_buildTreeM_answers _ _)
+    refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_buildTreeM_answers _ _)
       (always_recorded_buildTreeM_steps _ _)) fun p hp ↦ ?_
-    refine PcsUse.always_recorded_bind (always_and (always_recorded_oodPoint_answers shape p.1.root)
+    refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_oodPoint_answers shape p.1.root)
       (always_recorded_oodPoint_steps (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir)
         (LeanVM.Prover.stackWordFast shape.n shape.logInvRate words.toArray) shape p.1.root)) fun q hq ↦ ?_
     rw [PcsUse.recorded_pure]

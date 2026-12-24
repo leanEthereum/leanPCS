@@ -14,11 +14,10 @@ machine checks canonical (its `y²` limb zero, the lone lane-16 cell's `y` limb 
 
 @[expose] public section
 
-
 namespace Pi1.Complete.Core.Trace.Bus
 
 open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
-open KeccakVmProofs.Tables (SP spEval)
+open KeccakVmProofs.Tables (SP spEval spEval_nil)
 
 /-- **A `SHA3` row** of its operands, its reads (input cells then output cells, each with its count) and its count. -/
 def sha3Row (pc fp om0 om1 om2 om3 otail ocap oout bc : K) (rs : List (E × K)) : List K :=

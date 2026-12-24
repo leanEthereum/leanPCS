@@ -31,12 +31,6 @@ structure ColBlocks (L : StackLayout) (col : Column) : Prop where
   aligned : ∀ x ∈ L.limbs col, x.2.2 % 2 ^ lv L col = 0
   inside : ∀ x ∈ L.limbs col, x.2.2 + 2 ^ lv L col ≤ 2 ^ L.vars
 
-/-- Folding multiplication of `f k` over `range n` is the product. -/
-theorem foldl_mul_range (f : ℕ → E) : ∀ n : ℕ,
-    (List.range n).foldl (fun acc k ↦ acc * f k) 1 = ∏ k ∈ range n, f k
-  | 0 => by simp
-  | n + 1 => by rw [List.range_succ, List.foldl_append, foldl_mul_range f n, Finset.prod_range_succ]; rfl
-
 theorem frobN_succ (n : ℕ) (x : E) : frobN (n + 1) x = frobN n x * frobN n x := by
   unfold frobN
   rw [List.range_succ, List.foldl_append]

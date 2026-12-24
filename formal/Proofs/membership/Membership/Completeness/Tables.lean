@@ -37,12 +37,9 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.
 /-- The deployed index's circuit is `membership logRows`. -/
 theorem deployedIndex_circuit : deployedIndex.circuit = membership logRows := rfl
 
-/-- The deployed circuit's `logRows` is `22`. -/
-theorem deployed_logRows : (membership logRows).logRows = 22 := Membership.Claims.membership_logRows
-
 /-- The deployed index has `24` variables. -/
 theorem deployedIndex_vars : deployedIndex.vars = 24 := by
-  rw [Index.vars, deployedIndex_circuit, deployed_logRows]
+  rw [Index.vars, deployedIndex_circuit, Claims.membership_logRows]
 
 /-! ## The columns -/
 
@@ -51,17 +48,17 @@ abbrev cols (cells padding : Array K) : Array K × Array K := columnsOf deployed
 
 /-- The first prover column has `2^23` entries. -/
 theorem cols_fst_size (cells padding : Array K) : (cols cells padding).1.size = 2 ^ 23 := by
-  simp only [cols, columnsOf, deployedIndex_circuit, deployed_logRows, Array.size_ofFn]
+  simp only [cols, columnsOf, deployedIndex_circuit, Claims.membership_logRows, Array.size_ofFn]
 
 /-- The second prover column has `2^23` entries. -/
 theorem cols_snd_size (cells padding : Array K) : (cols cells padding).2.size = 2 ^ 23 := by
-  simp only [cols, columnsOf, deployedIndex_circuit, deployed_logRows, Array.size_ofFn]
+  simp only [cols, columnsOf, deployedIndex_circuit, Claims.membership_logRows, Array.size_ofFn]
 
 /-- `ũ` at position `j` is the padded cell `cellAt j 0`. -/
 theorem cols_fst_getD (cells padding : Array K) {j : ℕ} (hj : j < 2 ^ 23) :
     (cols cells padding).1.getD j 0 = padCells cells padding (cellAt j 0) := by
   simp only [cols, columnsOf, deployedIndex_circuit]
-  rw [ofFn_getD _ (by rw [deployed_logRows]; omega)]
+  rw [ofFn_getD _ (by rw [Claims.membership_logRows]; omega)]
   unfold padCells
   rcases Nat.even_or_odd' j with ⟨R, rfl | rfl⟩
   · rw [Membership.Claims.cellAt_even_zero, show 2 * R / 2 = R by omega, show 4 * R / 4 = R by omega,
@@ -76,7 +73,7 @@ theorem cols_fst_getD (cells padding : Array K) {j : ℕ} (hj : j < 2 ^ 23) :
 theorem cols_snd_getD (cells padding : Array K) {j : ℕ} (hj : j < 2 ^ 23) :
     (cols cells padding).2.getD j 0 = padCells cells padding (cellAt j 1) := by
   simp only [cols, columnsOf, deployedIndex_circuit]
-  rw [ofFn_getD _ (by rw [deployed_logRows]; omega)]
+  rw [ofFn_getD _ (by rw [Claims.membership_logRows]; omega)]
   unfold padCells
   rcases Nat.even_or_odd' j with ⟨R, rfl | rfl⟩
   · rw [Membership.Claims.cellAt_even_one, show 2 * R / 2 = R by omega, show (4 * R + 1) / 4 = R by omega,

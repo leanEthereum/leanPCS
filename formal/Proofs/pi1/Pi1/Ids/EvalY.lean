@@ -28,11 +28,6 @@ theorem sqIterE (t : E) : ∀ m, (fun x : E ↦ x * x)^[m] t = t ^ (2 ^ m)
   | m + 1 => by
     rw [Function.iterate_succ_apply', sqIterE t m, ← pow_two, ← pow_mul, pow_succ]
 
-theorem esum_eq (l : List E) (c : E) : l.foldl (· + ·) c = c + l.sum := by
-  induction l generalizing c with
-  | nil => simp
-  | cons x l ih => rw [List.foldl_cons, ih, List.sum_cons]; ring
-
 theorem zip_sum_range (g : K × E → E) (hg : ∀ x, g (0, x) = 0) (f : ℕ → E) :
     ∀ (n : ℕ) (l : List K), ((l.zip ((List.range n).map f)).map g).sum =
       ((List.range n).map fun m ↦ g (l.getD m 0, f m)).sum
@@ -65,7 +60,8 @@ theorem coordinatesAtE_getD (t : E) (a : Array (Array K)) (l : ℕ) (hl : l < a.
   have hrow : a.toList[l]'(by simpa using hl) = a.getD l #[] := by
     rw [Array.getElem_toList, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hl]
     rfl
-  rw [hrow, UniStatement.esum, esum_eq, zero_add, sum_filter_map _ _ _ (fun x hx ↦ by simp_all), successorsTakeE_eq,
+  rw [hrow, UniStatement.esum, KeccakFlock.Terminal.foldl_add_eq, zero_add,
+      sum_filter_map _ _ _ (fun x hx ↦ by simp_all), successorsTakeE_eq,
     zip_sum_range (fun p ↦ ofK p.1 * p.2) (fun x ↦ by simp) _ a.size]
   refine congrArg List.sum (List.map_congr_left fun m _ ↦ ?_)
   simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X, sqIterE]

@@ -229,13 +229,6 @@ theorem source_fst_lt (i : Nat) : (KeccakFlock.Terminal.source.getD i (0, 0)).1 
       omega)]
     decide
 
-theorem needed_lt {off : Nat} (h : KeccakFlock.Terminal.needed off = true) : off < 64 := by
-  have h63 : ∀ r ∈ KeccakFlock.Terminal.rhoTable, r < 63 := by decide
-  obtain ⟨rot, hrot, h⟩ := List.any_eq_true.mp h
-  have := h63 rot hrot
-  simp only [Bool.or_eq_true, beq_iff_eq] at h
-  omega
-
 /-! ## The correlations and `g` -/
 
 theorem getD_map_range_mod {α : Type} (f : Nat → α) (k x : Nat) (d : α) :
@@ -307,7 +300,7 @@ theorem corr_getD (p : Nat) (eLow eHigh sA : Array E) (off : Nat) :
     · simp [hn, hoff]
   · have hn : KeccakFlock.Terminal.needed off = false := by
       by_contra h
-      exact hoff (needed_lt (by simpa using h))
+      exact hoff (KeccakFlock.Core.needed_lt (by simpa using h))
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by rw [size_foldl_set]; simpa using hoff)]
     simp [hn]
 

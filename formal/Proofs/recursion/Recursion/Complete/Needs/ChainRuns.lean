@@ -42,9 +42,6 @@ section Draws
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
 
-theorem slice_whole (d : Bytes) (n : ℕ) (h : n = d.length) : slice d 0 n = d := by
-  subst h; simp [slice]
-
 theorem slice_mid4 (A1 A2 F S : Bytes) :
     slice (A1 ++ A2 ++ F ++ S) (A1.length + A2.length) (A1.length + A2.length + F.length + S.length) = F ++ S := by
   have e : A1 ++ A2 ++ F ++ S = (A1 ++ A2) ++ (F ++ S) := by simp
@@ -66,7 +63,7 @@ theorem runC_midWQ (seed reads : Bytes) (wc : LeanPcs.Commitment) :
   simp only [runC_bind, runC_sample, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply, runC_pure,
     chan0, Chan.init, List.nil_append, Nat.zero_add]
   have e : slice (reads ++ comBytes wc) 0 (reads.length + (comBytes wc).length) = reads ++ comBytes wc :=
-    slice_whole _ _ (by simp)
+    Pi2.Complete.Alg.slice_all _ _ (by simp)
   rw [e]
   simp [slice]
 

@@ -21,7 +21,7 @@ local notation "cB" => Pi2.Complete.Alg.comBytes
 
 open Polynomial Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open Pi2.Sound (verifyCore results chunks blocksOf blockBlocks headBlocks streamLen coreOf coreBlock viewBlock)
-open Pi2.Complete.Alg (honestHead scalarBytes_length comBytes_length chunks_head chunks_mid chunks_scalars
+open Pi2.Complete.Alg (honestHead comBytes_length chunks_head chunks_mid chunks_scalars
   scalarOfBytes_scalarBytes coefBytes halfBytes blockInputsOf foldInputsOf tBadBlock xBadBlock blockHead)
 
 /-- **The block fold's honest stream** at `α, γ, t, x`: the reads, the commitments, `P`'s coefficients and the half
@@ -39,8 +39,8 @@ theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes
         [s1, s2, s3, s4, s5] =
       Pi2.Piop.blockTail spec (honestHead publicInput reads wc qc (Pi1.challengeOf s1) (Pi1.challengeOf s2)
         (Pi1.challengeOf s3)) c (Pi1.challengeOf s4) b.toArray (Pi1.challengeOf s5) := by
-  have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [scalarBytes_length, List.length_flatMap, hc]
-  have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [scalarBytes_length, List.length_flatMap, hb]
+  have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc]
+  have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hb]
   have hlen : (reads ++ cB wc ++ cB qc ++ c.flatMap Pi1.scalarBytes ++
       b.flatMap Pi1.scalarBytes).length = 728 := by simp [hreads, comBytes_length, hC, hB]
   have hsl : streamLen .block = 728 := rfl

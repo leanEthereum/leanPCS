@@ -176,7 +176,7 @@ theorem sample_step_proved {choice : EnvChoice} {N : Nat} (st : GState choice.n)
         ¬SamplePost choice N st w] ≤ ENNReal.ofReal (invErr N 1) := by
   have hcost := sampleMove_cost choice st.1
   have hsz := Announce.sized3_runS _ hcost hs
-  have hsim := simInv_kept _ hcost hs hinv
+  have hsim := simInv_kept_proved _ hcost hs hinv
   rw [gameEnv_run, prEvent_map]
   refine (prEvent_mono_of_support _ _ _ fun r hr hpost hinv' ↦ hpost ?_).trans hsim
   have hsize := hsz r hr

@@ -46,10 +46,6 @@ theorem successorsTakeE_square (x : E) (count : ℕ) :
     simp only [Array.toList_append, List.nil_append]
     exact List.map_congr_left fun m _ ↦ iterate_square x m
 
-theorem esum_eq_sum (l : List E) : UniStatement.esum l = l.sum := by
-  unfold UniStatement.esum
-  rw [List.sum_eq_foldl]
-
 theorem sum_zip_map (row : List K) : ∀ (f : ℕ → E) (n : ℕ),
     ((row.zip ((List.range n).map f)).map fun p ↦ ofK p.1 * p.2).sum =
       ∑ m ∈ range (min row.length n), ofK (row.getD m 0) * f m := by
@@ -80,7 +76,7 @@ theorem coordinatesAtE_getD (t : E) {r l : ℕ} (hl : l < r) :
   have hsize := Pi1.Complete.Core.Quot.size_coordinateFunctionals r
   unfold coordinatesAtE Yl Ypoly
   rw [successorsTakeE_square, List.getD_eq_getElem?_getD, List.getElem?_map, Array.getElem?_toList,
-    Array.getElem?_eq_getElem (by omega), Option.map_some, Option.getD_some, esum_eq_sum,
+    Array.getElem?_eq_getElem (by omega), Option.map_some, Option.getD_some, KeccakFlock.Terminal.esum_eq,
     sum_filter_of_zero _ _ (fun p hp ↦ by
       obtain ⟨a, x⟩ := p
       simp only [decide_eq_false_iff_not, not_not] at hp

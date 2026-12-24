@@ -13,7 +13,7 @@ v5c's padded wiring (`half::padded_sigma`) is transcribed twice: `Spec.Membershi
 loop: each padding cell spliced out of its cycle, then fixed) and `Kc5Circuit.paddedSigma` (Spec's `wiring`
 of the rows with the padding rows free). **`paddedSigma_eq`** proves them equal for any circuit whose `σ` is the
 `wiring` of its rows, whose rows read slots in range, and whose used rows read only used rows; the deployed
-circuit is one (`Spec.Membership.membership 22`, `paddedSigma_membership`, `Membership.F0.paddedSigma_agree`).
+circuit is one (`Spec.Membership.membership 22`, `paddedSigma_agree`).
 
 The proof is program reasoning on the loop, not evaluation. The wiring is the cyclic successor in each slot's list of
 cells (`Kc3Wiring.joins_inv`). The loop's invariant (`Inv`) after the cells `[m, k)` are spliced out: `σ` is the
@@ -707,7 +707,7 @@ theorem paddedRows_membership5 : paddedRows (Spec.Membership.membership 22) = Kc
 
 /-- **The two padded wirings of the deployed circuit are equal** (`Spec.Membership.PaddedSigmaAgree`, proved), for
 v5c's circuit. -/
-theorem paddedSigma_membership :
+theorem paddedSigma_agree :
     Spec.Membership.paddedSigma (Spec.Membership.membership 22) = Kc5Circuit.paddedSigma := by
   have hU := Kc5Circuit.usedR_le
   have hN : qr.2.rows.size + 504 ≤ 2 ^ 22 := size_lt_random.trans (Nat.sub_le _ _)
@@ -731,15 +731,5 @@ theorem paddedSigma_membership :
 end Deployed
 
 end Membership.F0.SigmaEq
-
-namespace Membership.F0
-
-/-- **The deployed padded wiring is the wiring of the padded rows** (`half::padded_sigma`, the Rust's splice, equals
-the cyclic successor in each slot of the rows from `usedRows` on made free). -/
-theorem paddedSigma_agree :
-    Spec.Membership.paddedSigma (Spec.Membership.membership 22) = Kc5Circuit.paddedSigma :=
-  SigmaEq.paddedSigma_membership
-
-end Membership.F0
 
 end

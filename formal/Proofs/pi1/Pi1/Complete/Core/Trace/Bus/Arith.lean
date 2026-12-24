@@ -19,7 +19,7 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete.Core.Trace.Bus
 
 open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
-open KeccakVmProofs.Tables (SP spEval)
+open KeccakVmProofs.Tables (SP spEval spEval_nil)
 
 /-- **What a row puts on the bus**: it pulls the state, the instruction with its count `bc`, each word it reads with
 its count; it pushes the next state, the instruction with `g · bc`, each word with its count times `g`. -/

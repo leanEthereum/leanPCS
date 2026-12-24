@@ -17,7 +17,7 @@ between the code's indexing (a cube point as a number, low bit first; a point as
 `getD`) and the soundness proof's (`Cube n`, points `Fin n → E`):
 
 * `UniSound.epow_eq_pow`, `sqn_eq`: square and multiply is the power, `k` squarings the `2^k`-th power;
-* `eK_eq`, `gen_eq`, `ofLane_xor`: words of `K` as elements of `E`, the generator `x`;
+* `eK_eq`, `gen_eq_ofK`, `ofLane_xor`: words of `K` as elements of `E`, the generator `x`;
 * `ptOf p n`: a list as a point of `E^n` (`ptOf_append`); `sliceOf s`: a list as a table on the cube;
 * `cubeFin_val`, `cubeFin_append_val`, `sum_range_eq_sum_cube`: cube points as numbers;
 * `cubeEq_cubeFin`: the code's `eq` on a cube point's bits is `eqP` (characteristic two).
@@ -43,11 +43,6 @@ theorem sqn_eq : ∀ (x : E) (k : ℕ), sqn x k = x ^ 2 ^ k
     rw [sqn, sqn_eq (x * x) k, ← pow_two, ← pow_mul, pow_succ']
 
 /-! ## Words -/
-
-/-- The code's generator `gen` is `g` seen in `E`. -/
-theorem gen_eq : gen = ofK g := by
-  rw [gen, eK_eq]
-  rfl
 
 /-! ## Points and cube points -/
 
