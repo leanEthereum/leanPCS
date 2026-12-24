@@ -148,7 +148,8 @@ structure Pieces : Prop where
         gamma t (digitsAt trace.shape t)
         ((seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 6 0))
   used : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (c beta gamma t : E)
-    (heap : Array E), TraceFacts trace program publicInput → ¬ BadBeta trace program (busSquares c 4) beta →
+    (heap : Array E), TraceFacts trace program publicInput → DeployedSizes trace →
+    ¬ BadBeta trace program (busSquares c 4) beta →
     HeapFacts trace program (eqTableE (busSquares c 4)) beta heap →
     ∀ bi ∈ trace.shape.heap.blocks.zipIdx, bi.1.leaves ≠ .unused →
       RelationHolds (hst trace program (c2At trace program c beta gamma heap))
@@ -247,7 +248,7 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
       obtain ⟨hal, hr, -⟩ := hblk b hbm
       exact unused_rel trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH (by omega) hbm hu hal hr t
         fun l hl ↦ by rw [list_getElem!_eq]; exact hdig l (by omega)
-    · exact P.used trace program publicInput c beta gamma t heap hF hb hH (b, i) hbi hu
+    · exact P.used trace program publicInput c beta gamma t heap hF hD' hb hH (b, i) hbi hu
   · -- the constraint chunks
     rw [h]
     have hv : (mOf trace program c beta gamma t heap).constraintValue =
