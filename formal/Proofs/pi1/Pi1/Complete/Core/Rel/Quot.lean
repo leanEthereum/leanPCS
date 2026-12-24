@@ -12,6 +12,7 @@ public import Pi1.Complete.Core.Rel.Quot.Part
 public import Pi1.Complete.Core.Rel.Quot.Sum
 public import Pi1.Complete.Core.Rel.Quot.Coord
 public import Pi1.Complete.Core.Rel.Quot.Cube
+public import Pi1.Complete.Core.Rel.Quot.PartSha3
 
 /-!
 # The quotients
