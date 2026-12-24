@@ -212,4 +212,8 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
 
 end Recursion.Complete
 
+/-- info: 'Recursion.Complete.alwaysR_after0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.alwaysR_after0
+
 end

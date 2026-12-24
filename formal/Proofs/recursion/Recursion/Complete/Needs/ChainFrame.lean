@@ -129,4 +129,8 @@ theorem always_recorded_verifyTWith (inst : Instance) (hr : inst.spec.reads = [.
 
 end Recursion.Complete
 
+/-- info: 'Recursion.Complete.always_recorded_verifyTWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.always_recorded_verifyTWith
+
 end
