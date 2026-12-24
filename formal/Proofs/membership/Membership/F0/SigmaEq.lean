@@ -535,6 +535,42 @@ theorem cellsOf_padded {a : ℕ} (ha : a < c.usedRows + 3) :
   simp only [Function.comp, keep, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
   constructor <;> intro h' <;> omega
 
+/-- **A padding cell is fixed by the padded wiring**: in the padded rows a padding cell's slot is
+its own row's `V`-cell slot or none (`pslot_ge`), and that slot's cycle holds no used cell, since the
+used rows read only used rows. -/
+theorem paddedJoins_getD_ge (hu : c.usedRows ≤ c.rows.size)
+    (hs : ∀ r < c.rows.size, ∀ a, (kSlot (c.rows.getD r idle).x = some a ∨
+      kSlot (c.rows.getD r idle).y = some a ∨ kSlot (c.rows.getD r idle).c = some a) → a < c.rows.size + 3)
+    (hread : ∀ x < 4 * c.usedRows, ∀ a, slotOfCell c.rows x = some a → a < c.usedRows + 3) {x : ℕ}
+    (hxm : 4 * c.usedRows ≤ x) (hx : x < 4 * c.rows.size) :
+    ((joins (paddedRows c) c.rows.size).foldl (fun st p => PcsCircuit.join st p.1 p.2)
+      (joins₀ c.rows.size)).sigma.getD x 0 = x := by
+  have hPRsc := cell_slots_of_rows (prows_slots c hs)
+  rw [paddedRows_size] at hPRsc
+  have hJP := joins_inv (paddedRows c) c.rows.size hPRsc
+  have hps := pslot_ge c (by omega) hx
+  by_cases h3 : x % 4 = 3
+  · rw [ite_eq_left h3] at hps
+    have hmem := mem_cells (paddedRows c) c.rows.size hx hps
+    have hy := PcsCircuit.cyc_mem (hJP.cyc _ (by omega)) hmem
+    obtain ⟨hyN, hys⟩ := (mem_joins_iff _ _ _ _).mp (PcsCircuit.mem_cellsOf hy)
+    by_cases hym : ((joins (paddedRows c) c.rows.size).foldl
+        (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ c.rows.size)).sigma.getD x 0 < 4 * c.usedRows
+    · rw [pslot_lt c hu hym] at hys
+      have := hread _ hym _ hys
+      omega
+    · rw [pslot_ge c (by omega) hyN] at hys
+      by_cases h3' : ((joins (paddedRows c) c.rows.size).foldl
+          (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ c.rows.size)).sigma.getD x 0 % 4 = 3
+      · rw [ite_eq_left h3'] at hys
+        have := Option.some.inj hys
+        omega
+      · rw [ite_eq_right h3'] at hys; cases hys
+  · rw [ite_eq_right h3] at hps
+    exact hJP.fixed x hx (fun hm => by
+      obtain ⟨a, ha⟩ := mem_snd.mp hm
+      rw [((mem_joins_iff _ _ _ _).mp ha).2] at hps; cases hps)
+
 /-- **The two padded wirings are equal**, for a circuit whose `σ` is the Statement's wiring of its `2^logRows` rows,
 whose rows read slots in range and whose used rows read only used rows. -/
 theorem paddedSigma_eq (hσ : c.sigma = wiring c.logRows c.rows) (hn : c.rows.size = 2 ^ c.logRows)
@@ -588,30 +624,7 @@ theorem paddedSigma_eq (hσ : c.sigma = wiring c.logRows c.rows) (hn : c.rows.si
         have hc := hJP.cyc a haS
         rw [cellsOf_padded c haU] at hc
         exact cyclic_eq (hI.cyc a haS) hc hmem
-    · rw [hI.fixed x hx (Or.inr ⟨by omega, hx⟩)]
-      symm
-      have hps := pslot_ge c (by omega) hx
-      by_cases h3 : x % 4 = 3
-      · rw [ite_eq_left h3] at hps
-        have hmem := mem_cells (paddedRows c) c.rows.size hx hps
-        have hy := PcsCircuit.cyc_mem (hJP.cyc _ (by omega)) hmem
-        obtain ⟨hyN, hys⟩ := (mem_joins_iff _ _ _ _).mp (PcsCircuit.mem_cellsOf hy)
-        by_cases hym : ((joins (paddedRows c) c.rows.size).foldl
-            (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ c.rows.size)).sigma.getD x 0 < 4 * c.usedRows
-        · rw [pslot_lt c hu hym] at hys
-          have := hread _ hym _ hys
-          omega
-        · rw [pslot_ge c (by omega) hyN] at hys
-          by_cases h3' : ((joins (paddedRows c) c.rows.size).foldl
-              (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ c.rows.size)).sigma.getD x 0 % 4 = 3
-          · rw [ite_eq_left h3'] at hys
-            have := Option.some.inj hys
-            omega
-          · rw [ite_eq_right h3'] at hys; cases hys
-      · rw [ite_eq_right h3] at hps
-        exact hJP.fixed x hx (fun hm => by
-          obtain ⟨a, ha⟩ := mem_snd.mp hm
-          rw [((mem_joins_iff _ _ _ _).mp ha).2] at hps; cases hps)
+    · rw [hI.fixed x hx (Or.inr ⟨by omega, hx⟩), paddedJoins_getD_ge c hu hs hread (by omega) hx]
   apply Array.ext
   · rw [hI.sz, hJP.sigma_size]
   · intro i h1 h2
