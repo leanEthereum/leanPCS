@@ -5,15 +5,15 @@ public import Recursion.Couple
 /-!
 # The recursion's reduction
 
-The four games of `Security.Recursion.KnowledgeSoundnessReduction` (the knowledge-soundness experiment, traced; π1's
-experiment with `pi1Adversary`, twice; the collision experiment) share their first part: the setups, then the
-adversary, its calls recorded (`pre`). Each then checks the frame: the traced check (`acceptsT`), π1's check
+The three games of `Security.Recursion.KnowledgeSoundnessReduction` (the knowledge-soundness experiment, traced; π1's
+experiment with `pi1Adversary`; the collision experiment) share their first part: the setups, then the adversary, its
+calls recorded (`pre`). Each then checks the frame: the traced check (`acceptsT`), π1's check by its recorded graph
 (`pi1Accepts`), the collision adversary's `h40` inputs. With the permutation fixed (`Recursion.Couple`), each check is
-a value of the first part's outcome (`acceptsAt`, `pi1At`, `collisionAt`), and **a break is one of four events of
+a value of the first part's outcome (`acceptsAt`, `pi1At`, `collisionAt`), and **a break is one of three events of
 these values** (`break_cases`): π2 fails (`Pi2.Sound.Pi2Fails`); the claims of the frame's statement and of the
-contract's differ, an `h40` collision of the collision adversary's; π2's part holds but π1's recorded graph and
-its verifier at Keccak-f[1600] differ, the merge hazard; or π1, given π2's extractor's stream and the frame's first
-three openings, is accepted with Keccak-f[1600] as its Fiat–Shamir and π1's extractor finds no valid execution.
+contract's differ, an `h40` collision of the collision adversary's; or π1, given π2's extractor's stream and the
+frame's first three openings, is accepted by its recorded graph with Keccak-f[1600] as its Fiat–Shamir and π1's
+extractor finds no valid execution.
 
 **`knowledgeSoundnessReduction_of`**: π2's soundness (`Pi2.Sound.Pi2Sound`) gives the reduction.
 -/
@@ -55,10 +55,10 @@ def pi1Suffix : Pre → Rpm.Comp Pi1Outcome
     (fun acc ↦ ⟨some st, pi1Attempt cells pcsExtractor deployment st a log, st.log ++ log, acc⟩) <$>
       pi1Accepts (pi1Deployment deployment program) st.pi1 (pi1Attempt cells pcsExtractor deployment st a log)
 
-/-- π1's claims at Keccak-f[1600] on π2's extractor's stream. -/
+/-- π1's claims by its recorded graph at Keccak-f[1600] on π2's extractor's stream. -/
 def pi1ClaimsOf (st : Setup) (a : Security.Frame.Attempt) (log : Rpm.Log) : List Bytes :=
-  (Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape st.pi1 programIv
-    (publicInputOf a.data) (pi2Extractor cells pcsExtractor deployment st a (st.log ++ log)))).getD []
+  ((Spec.Pi1.record deployment.pi1Shape st.pi1).run (Spec.Pi1.contractIv deployment.pi1Shape programIv st.pi1)
+    (publicInputOf a.data) (pi2Extractor cells pcsExtractor deployment st a (st.log ++ log))).getD []
 
 /-- The collision adversary after the first part. -/
 def collisionSuffix : Pre → Rpm.Comp (List (Bytes × Bytes × Bytes))
@@ -182,8 +182,8 @@ theorem atPerm_mainSuffix (x : Pre) : atPerm σ (mainSuffix deployment x) = pure
 
 /-- π1's check at `σ`. -/
 def pi1AcceptsAt (st : Setup) (att : Security.Pi1.Attempt) : Bool :=
-  match Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape st.pi1 programIv
-      att.publicInput att.stream) with
+  match (Spec.Pi1.record deployment.pi1Shape st.pi1).run (Spec.Pi1.contractIv deployment.pi1Shape programIv st.pi1)
+      att.publicInput att.stream with
   | none => false
   | some claims =>
     att.openings.map Prod.fst == claims && claims.all Spec.Frame.wellFormed && (att.openings.map (verifyAt σ)).all id

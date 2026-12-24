@@ -43,9 +43,13 @@ structure EipTheorems (pcsExtractor : LeanPcs.CommitmentExtractor) (pcsSimulator
   membershipModel : Contracts.MembershipModelIsDeployed
   /-- π1-rec4: an accepted proof yields a valid execution, but with probability about `Q · 2^-136`. -/
   pi1KnowledgeSoundness : Pi1.KnowledgeSoundness pi1Extractor
+  /-- π1-rec4 as the recursion runs it, accepted by its recorded graph: the same, but with probability about
+  `Q · 2^-136` plus the merge hazard's `hazardBound Q`. -/
+  pi1RecordedKnowledgeSoundness : Pi1.RecordedKnowledgeSoundness pi1Extractor
   /-- π1-rec4: the honest proof is accepted. -/
   pi1Completeness : Pi1.Completeness
-  /-- The recursion, each fold: a break is π2's (148 bits as `Q/ε`) or one of three explicit adversaries'. -/
+  /-- The recursion, each fold: a break is π2's (148 bits as `Q/ε`) or one of two explicit adversaries' (π1's, by its
+  recorded graph, and an `h40` collision). -/
   recursionKnowledgeSoundness : ∀ fold,
     Recursion.KnowledgeSoundnessReduction fold pi1Extractor pcsExtractor pi2StreamCells
   /-- The recursion, each fold: the honest frame is accepted unless π1's honest run fails on its own. -/

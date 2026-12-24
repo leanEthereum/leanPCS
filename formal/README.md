@@ -248,16 +248,23 @@ Rust's byte for byte: `pi1-prover-diff`), on 32-byte public inputs. Its parts:
 | `Core.Batch.*` | `reduce = reduceCombined >>= finish`, the weights on the cube, the batch's target, the verifier's end on the honest proof |
 | `Pi1.Complete.Bad.*`, `Final` | the degenerate challenges: a vanishing bus fingerprint (`BadBetaAt`, bound through the commitment's binding: `treeFirst`, `treeUnique_keyed`, recorded queries) and `t` a root of the merge polynomial (`BadYAt`, `yEdges_exist`); `completeness_final`, `completeness_of_rel`, `completeness` |
 
-## The recursion: the merge hazard (`Proofs/recursion`, `Recursion.Hazard`)
+## The recursion: π1 by its recorded graph (`Proofs/pi1`, `Pi1.Hazard`; `Proofs/recursion`, `Recursion.Recorded`)
 
-The recursion's knowledge soundness charges `Pr[HitsHazard]`: π1's recorded graph (`Spec.Pi1.record`, what π2's
-circuit is compiled from) accepts a stream on which π1's verifier at Keccak-f[1600] returns other claims. They are one
-code over two scalars: the only scalar comparisons are `combine`'s merges of points (by node on the recorder, by value
-on `E`). A merge by value changes a weight's meaning only when `y(t)` merges into a longer point, at a root of
-`Z_bad = (y_0 + X)(y_0 + p_0)` (degree `2^(κ+1)`, `2^16` at 128 signatures), so the term is about `2^16/|E|` a query:
-**argued, not proved**. What is proved: `Pi1.Graph.graph_run_eq_verify`, the paired run (scalars `ℕ × E`, merged by
-value) equals the verifier; it assumes the link from the recorder's run to the paired run (`Pi1.Graph.NoMergeHazard`),
-which is not proved, so `Recursion.Hazard.Pr_hitsHazard_le` alone bounds nothing (`Merges` holds on a too-short
-stream). Like the π1 term beside it, the term is about π1's Fiat–Shamir at the fixed Keccak-f[1600]. The recorded graph
-is checked against π1's Rust verifier on the real proofs and on streams that are no proof (`pi1-differential`,
-`crates/leanvm/rec/tests/graph.rs`).
+π2's circuit runs π1's recorded graph (`Spec.Pi1.record`), so the recursion's knowledge soundness charges one π1 term:
+π1 accepted **by its recorded graph** at Keccak-f[1600] while π1's extractor finds no valid execution. Its analogue in
+the random-permutation model is proved with no hypothesis: **`Recursion.Recorded.recordedKnowledgeSoundness :
+Security.Pi1.RecordedKnowledgeSoundness (extractor LeanPcs.pcsExtractor decode)`**, at `ksBound Q + hazardBound Q`,
+`hazardBound Q = (Q + 2^41)/2^174 + (Q + 2^41)²/2^250`. The graph and the verifier are one code (`Spec.Pi1.reduce`)
+whose only scalar comparisons are `combine`'s merges of points, by node on the recorder and by value on `E`.
+
+| Module | Contents |
+|---|---|
+| `Pi1.Graph` | the recorder's run simulates the verifier on `E` (`SimG`, `Rel Nat E`: a node and its value), every function but `combine`; a read past the stream's end is the only escape (`sim_reduceRels`, `sim_batch`) |
+| `Pi1.Hazard.{Split,Nf,NfProof,Safe}` | `reduce` = its prefix before the merges, then the merges and the batch (`reduce_eq_rels`); the prefix's normal form on `E` and what its relations are (`PrefixFacts`: `MergeSafe`, the layouts) |
+| `Pi1.Hazard.{CombineT,CombineRec,Weights}` | the recorder's merges read at values (`combine_record`, `combineT`); off the roots of `Z_bad = (y_0 + X)(y_0 + p_0)` they give the verifier's weights (`weightAtE_combineT`: a merge by value strictly extends a point only at `y(t)`, and only there) |
+| `Pi1.Hazard.{Tail*,Main}` | **`graphOrHazard`**: wherever the graph returns claims, the verifier returns the same, or the stream is a merge hazard (`HazardRun`: `t` a root of `Z_bad`) |
+| `Pi1.Hazard.{Game,Chain*,Bound}` | **`Pr_hazard_le`**: in the random-permutation model, an adversary of `Q` calls hits the hazard with probability at most `hazardBound Q` (the chain theorem, one round, `Z_bad ≠ 0` of degree `≤ 2^16`) |
+| `Recursion.Recorded` | at a fixed permutation a recorded break is π1's break or a hazard (`break_cases`), averaged over permutations |
+
+Like the π2 term beside it, the recursion's π1 term is about π1's Fiat–Shamir at the fixed Keccak-f[1600]. The
+recorded graph is also checked against π1's Rust verifier (`pi1-differential`, `crates/leanvm/rec/tests/graph.rs`).

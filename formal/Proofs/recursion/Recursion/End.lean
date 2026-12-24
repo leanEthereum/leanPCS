@@ -7,10 +7,10 @@ public import Recursion.Reduce
 
 **`break_cases`**: at a fixed permutation, an accepted frame from which π1's extractor finds no valid execution is
 one of: π2 fails (`Pi2.Sound.Pi2Fails`); the collision adversary outputs an `h40` collision (the frame's statement
-and the contract's are one, of different `h40` inputs, `h40Inputs`); π2's part holds and π1's recorded graph and its
-verifier at Keccak-f[1600] differ (the merge hazard); or π1 is accepted, with Keccak-f[1600] as its Fiat–Shamir, on
-the frame's public input, π2's extractor's stream and the frame's first three openings, while π1's extractor finds
-no valid execution.
+and the contract's are one, of different `h40` inputs, `h40Inputs`); or π1 is accepted by its recorded graph (whose
+claims π2's part gives), with Keccak-f[1600] as its Fiat–Shamir, on the frame's public input (32 bytes, as π2's
+verifier requires), π2's extractor's stream and the frame's first three openings, while π1's extractor finds no valid
+execution.
 
 **`knowledgeSoundnessReduction_of`**: π2's soundness (`Pi2.Sound.Pi2Sound`) gives
 `Security.Recursion.KnowledgeSoundnessReduction`, for every π1 extractor.
@@ -92,13 +92,23 @@ theorem accepted_facts {st : Setup} {a : Security.Frame.Attempt}
     exact ⟨input, statement, reduced, rfl, rfl, h3, hs, h⟩
   · simp only [h1, h2, h3, hs, ↓reduceIte, verdict, Bool.false_eq_true] at h
 
-/-- **A break at a fixed permutation is one of four events.** -/
+/-- **The frame's public input has 32 bytes** where π2's verifier at `σ` accepts the PIOP's input. -/
+theorem publicInput_length {st : Setup} {a : Security.Frame.Attempt} {input : Bytes} {reduced : Spec.Pi2.Reduced}
+    (h1 : Spec.Frame.piopInput a.data = some input) (h3 : reduceAt deployment σ st input = some reduced) :
+    (publicInputOf a.data).length = 32 := by
+  rcases hp : Spec.Pi2.publicInputOf (input.take Spec.Pi2.claimBytesLen) with _ | P
+  · unfold reduceAt Spec.Pi2.Instance.verifyWith at h3
+    rw [hp] at h3
+    cases h3
+  · obtain ⟨-, he, hl⟩ := Pi2.Sound.frame_parts h1 hp
+    rw [he, hl]
+
+/-- **A break at a fixed permutation is one of three events.** -/
 theorem break_cases (x : Pre)
     (hb : BreaksKnowledgeSoundness (extractorOf pi1Extractor pcsExtractor cells) deployment program
       ((mainAt deployment σ x).outcome deployment)) :
     Pi2Fails cells pcsExtractor deployment (mainAt deployment σ x) ∨
       Pi1Breaks pi1Extractor deployment program (pi1At cells pcsExtractor deployment σ x) ∨
-      HitsHazard deployment (pi1At cells pcsExtractor deployment σ x) ∨
       ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c := by
   obtain ⟨hacc, hkv⟩ := hb
   rcases x with _ | ⟨st, a, log⟩
@@ -124,7 +134,7 @@ theorem break_cases (x : Pre)
   -- The statements' `h40` inputs.
   by_cases hflat : (D.map Spec.Frame.claimHash).flatten = (reduced.hashes ++ own.map Spec.Frame.claimHash).flatten
   swap
-  · refine Or.inr (Or.inr (Or.inr ⟨(Spec.Frame.statementTag, (D.map Spec.Frame.claimHash).flatten,
+  · refine Or.inr (Or.inr (⟨(Spec.Frame.statementTag, (D.map Spec.Frame.claimHash).flatten,
       (reduced.hashes ++ own.map Spec.Frame.claimHash).flatten), ?_, hflat, ?_⟩))
     · rw [hcoll]; exact List.mem_cons_self
     · show Spec.Frame.h40 Spec.Frame.statementTag (D.map Spec.Frame.claimHash).flatten =
@@ -137,7 +147,7 @@ theorem break_cases (x : Pre)
   by_cases hown : D.drop (D.length - own.length) = own
   swap
   · obtain ⟨p, hp, hne, heq⟩ := exists_pair_of_map_eq hdrop hown
-    exact Or.inr (Or.inr (Or.inr ⟨_, hmem_claim p (List.mem_append_right _ hp), hne, heq⟩))
+    exact Or.inr (Or.inr (⟨_, hmem_claim p (List.mem_append_right _ hp), hne, heq⟩))
   have hR : (mainAt deployment σ (some (st, a, log))).reduced = some reduced := by
     simp [mainAt, TraceOutcome.reduced, acceptsAt, h1, h2, h3, hs]
   by_cases hgood : Pi2Good cells pcsExtractor deployment (mainAt deployment σ (some (st, a, log)))
@@ -147,21 +157,14 @@ theorem break_cases (x : Pre)
   cases hst'
   rw [hR] at hR'
   cases hR'
-  -- The merge hazard.
+  -- π1's claims by its recorded graph, as π2's part gives them.
   set att := pi1Attempt cells pcsExtractor deployment st a log
-  by_cases hhaz : Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape st.pi1 programIv
-      att.publicInput att.stream) = some C
-  swap
-  · refine Or.inr (Or.inr (Or.inl ⟨st, rfl, ?_⟩))
-    simp only [mainAt] at hrun
-    simp only [att, pi1Attempt] at hhaz
-    simp only [mergeHazard, pi1At, pi1Attempt, hrun, Option.isSome_some, Bool.true_and, bne_iff_ne, ne_eq]
-    exact fun he ↦ hhaz he.symm
-  -- π1's hashed claims.
+  have hgraph : (Spec.Pi1.record deployment.pi1Shape st.pi1).run
+      (Spec.Pi1.contractIv deployment.pi1Shape programIv st.pi1) att.publicInput att.stream = some C := hrun
   have hpi1 : pi1ClaimsOf cells pcsExtractor deployment st a log = C := by
     unfold pi1ClaimsOf
-    simp only [att, pi1Attempt] at hhaz
-    rw [hhaz]
+    simp only [att, pi1Attempt] at hgraph
+    rw [hgraph]
     rfl
   rw [hhash] at htake
   have htake' := PcsUse.flatten_inj (n := 40) (by decide) claimHash_length_mem claimHash_length_mem htake
@@ -177,15 +180,15 @@ theorem break_cases (x : Pre)
   by_cases htk : D.take (D.length - own.length) = C
   swap
   · obtain ⟨p, hp, hne, heq⟩ := exists_pair_of_map_eq htake' htk
-    refine Or.inr (Or.inr (Or.inr ⟨_, hmem_claim p (List.mem_append_left _ ?_), hne, heq⟩))
+    refine Or.inr (Or.inr (⟨_, hmem_claim p (List.mem_append_left _ ?_), hne, heq⟩))
     rw [hpi1, hhl, ← hC3, List.take_length]
     exact hp
   -- π1 accepted.
   rw [hk] at htk
-  refine Or.inr (Or.inl ⟨?_, hkv⟩)
+  refine Or.inr (Or.inl ⟨?_, publicInput_length deployment σ h1 h3, hkv⟩)
   show pi1AcceptsAt deployment σ st att = true
   unfold pi1AcceptsAt
-  rw [hhaz]
+  rw [hgraph]
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true]
   refine ⟨⟨?_, fun c hc ↦ ?_⟩, fun b hb ↦ ?_⟩
   · simp only [att, pi1Attempt, List.map_take]
@@ -213,13 +216,10 @@ theorem knowledgeSoundnessReduction_of (fold : Spec.Pi2.Fold) (h : Pi2Sound fold
           Pr{let o ← atPerm σ (pre deployment program adversary >>=
             pi1Suffix cells pcsExtractor deployment program)}[Pi1Breaks pi1Extractor deployment program o] +
           Pr{let o ← atPerm σ (pre deployment program adversary >>=
-            pi1Suffix cells pcsExtractor deployment program)}[HitsHazard deployment o] +
-          Pr{let o ← atPerm σ (pre deployment program adversary >>=
             collisionSuffix cells pcsExtractor deployment)}[∃ c ∈ o, H40Collision c] := by
     intro σ
     rw [Pr_atPerm_bind σ _ _ _ (atPerm_mainSuffix deployment σ),
       Pr_atPerm_bind σ _ _ _ (atPerm_mainSuffix deployment σ),
-      Pr_atPerm_bind σ _ _ _ (atPerm_pi1Suffix cells pcsExtractor deployment program σ),
       Pr_atPerm_bind σ _ _ _ (atPerm_pi1Suffix cells pcsExtractor deployment program σ),
       Pr_atPerm_bind σ _ _ _ (atPerm_collisionSuffix cells pcsExtractor deployment σ)]
     have e1 : Pr{let x ← atPerm σ (pre deployment program adversary)}[
@@ -228,42 +228,29 @@ theorem knowledgeSoundnessReduction_of (fold : Spec.Pi2.Fold) (h : Pi2Sound fold
         Pr{let x ← atPerm σ (pre deployment program adversary)}[
           Pi2Fails cells pcsExtractor deployment (mainAt deployment σ x) ∨
             (Pi1Breaks pi1Extractor deployment program (pi1At cells pcsExtractor deployment σ x) ∨
-              (HitsHazard deployment (pi1At cells pcsExtractor deployment σ x) ∨
-                ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c))] :=
+              ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c)] :=
       prEvent_mono _ _ _ fun x hb ↦ break_cases cells pcsExtractor pi1Extractor deployment program σ x hb
     have e2 : Pr{let x ← atPerm σ (pre deployment program adversary)}[
           Pi2Fails cells pcsExtractor deployment (mainAt deployment σ x) ∨
             (Pi1Breaks pi1Extractor deployment program (pi1At cells pcsExtractor deployment σ x) ∨
-              (HitsHazard deployment (pi1At cells pcsExtractor deployment σ x) ∨
-                ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c))] ≤
+              ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c)] ≤
         Pr{let x ← atPerm σ (pre deployment program adversary)}[
           Pi2Fails cells pcsExtractor deployment (mainAt deployment σ x)] +
         Pr{let x ← atPerm σ (pre deployment program adversary)}[
             Pi1Breaks pi1Extractor deployment program (pi1At cells pcsExtractor deployment σ x) ∨
-              (HitsHazard deployment (pi1At cells pcsExtractor deployment σ x) ∨
-                ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c)] :=
+              ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c] :=
       prEvent_or_le _ _ _
     have e3 : Pr{let x ← atPerm σ (pre deployment program adversary)}[
             Pi1Breaks pi1Extractor deployment program (pi1At cells pcsExtractor deployment σ x) ∨
-              (HitsHazard deployment (pi1At cells pcsExtractor deployment σ x) ∨
-                ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c)] ≤
+              ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c] ≤
         Pr{let x ← atPerm σ (pre deployment program adversary)}[
           Pi1Breaks pi1Extractor deployment program (pi1At cells pcsExtractor deployment σ x)] +
         Pr{let x ← atPerm σ (pre deployment program adversary)}[
-          HitsHazard deployment (pi1At cells pcsExtractor deployment σ x) ∨
-            ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c] :=
-      prEvent_or_le _ _ _
-    have e4 : Pr{let x ← atPerm σ (pre deployment program adversary)}[
-          HitsHazard deployment (pi1At cells pcsExtractor deployment σ x) ∨
-            ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c] ≤
-        Pr{let x ← atPerm σ (pre deployment program adversary)}[
-          HitsHazard deployment (pi1At cells pcsExtractor deployment σ x)] +
-        Pr{let x ← atPerm σ (pre deployment program adversary)}[
           ∃ c ∈ collisionAt cells pcsExtractor deployment σ x, H40Collision c] :=
       prEvent_or_le _ _ _
-    rw [add_assoc, add_assoc]
-    exact e1.trans (e2.trans (add_le_add le_rfl (e3.trans (add_le_add le_rfl e4))))
-  have hsum := Pr_le_add4 _ _ _ _ _ _ _ _ _ _ key
+    rw [add_assoc]
+    exact e1.trans (e2.trans (add_le_add le_rfl e3))
+  have hsum := Pr_le_add3 _ _ _ _ _ _ _ _ key
   rw [← experimentT_eq, ← pi1Experiment_eq, ← collisionExperiment_eq] at hsum
   refine hsum.trans ?_
   gcongr
