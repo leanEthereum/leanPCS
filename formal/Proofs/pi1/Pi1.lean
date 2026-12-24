@@ -87,6 +87,8 @@ public import Pi1.Ids.Nums
 public import Pi1.Sound.Holds
 -- WP-π1c glue fork G: the deterministic core assembled from its pieces.
 public import Pi1.Complete.Glue
+-- WP-π1c fork P4: the phases' facts, the glue from the core.
+public import Pi1.Complete.Phase
 
 /-!
 # Pi1
