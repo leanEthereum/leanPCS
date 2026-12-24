@@ -2,13 +2,15 @@
 module
 
 public import Pi1.Hazard.ChainLink
+public import Pi1.Hazard.NfProof
 public import Pi1.Sound.Inst.Cost
 
 /-!
 # The merge hazard's probability
 
-**`Pr_hazard_le_of`**: with `reduceRels = nfRels` at valid shapes, at the reference shapes, an adversary of at
-most `Q` calls of `π`, `π⁻¹` hits the merge hazard with probability at most `hazardBound Q`. The game makes at most
+**`Pr_hazard_le`**: at the reference shapes, an adversary of at most `Q` calls of `π`, `π⁻¹` hits the merge hazard
+(`hazardExperiment`, `HitsHazard`) with probability at most `hazardBound Q` (`Pr_hazard_le_of`, from
+`reduceRels = nfRels`, `reduceRels_eq_nf`). The game makes at most
 `Q + 2^41` calls (the setup's commitment `2^40`, the contract's IV and the seed one each, the prefix's rounds at most
 `2^8`, `hazardExperiment_cost`); on its recorded run a hit is a capacity-bad step or a chain lost at the start and
 won at the end (`always_hazard`); the chain theorem at lists `1` and the counts `2^17 · 2^896` in `C2`'s round only
@@ -74,7 +76,7 @@ theorem hazardExperiment_cost {deployment : Deployment} (hd : deployment.shape �
   · unfold contractIvWith
     refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (length_keccak256With _) fun iv hiv ↦ ?_
     · simp only [List.length_append, length_commitment_bytes, shapeBytes, List.length_map,
-        Pi1.Sound.Inst.heights_length hd, List.length_cons, List.length_nil]
+        Pi1.Sound.Inst.heights_length hd, List.length_cons, List.length_nil, Deployment.programIv]
       decide
     exact Pi1.Sound.cost_map _ (relsWith_cost hd (hnf _) hiv h32 _)
   · exact trivial
@@ -159,14 +161,31 @@ theorem Pr_hazard_le_of
   intro deployment hd adversary Q h
   have hnf' := hnf deployment.shape (validate_of hd)
   have hc := hazardExperiment_cost hd hnf' h
+  have hn : (hazardSpec deployment.shape).rounds.length ≤ 64 := by
+    rw [hazardSpec_rounds, length_preRounds]
+    exact c2Round_le hd
+  have h1 : Rpm.Pr (Rpm.run (recorded (hazardExperiment deployment adversary)))
+      (fun r ↦ HitsHazard deployment r.1) ≤
+      Rpm.Pr (Rpm.run (recorded (hazardExperiment deployment adversary)))
+        (fun r ↦ PcsUse.CapBad (LeanPcs.commitQueries r.2)) +
+      Rpm.Pr (Rpm.run (recorded (hazardExperiment deployment adversary)))
+        (fun r ↦ LostWonIn (hazardSpec deployment.shape) (hazardR deployment.shape) (LeanPcs.commitQueries r.2)) :=
+    (Pr_le_of_always _ (always_hazard hnf' adversary) fun _ hP hE ↦ hP hE).trans (PcsUse.Pr_run_or_le _ _ _)
+  have h2 := PcsUse.capBad_le _ hc
+  have h3 := Pr_lostWon_le (hazardSpec deployment.shape) (hazardR deployment.shape) _ hc (listBound _) (counts_le hd)
+  have h4 := chainBound_le (chainSum_le deployment.shape) hn (Q + 2 ^ 41)
+  have h5 := arith_le Q
   rw [PcsUse.Pr_run_recorded]
-  refine (Pr_le_of_always _ (always_hazard hnf' adversary) fun _ hP hE ↦ hP hE).trans
-    ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
-  refine (add_le_add (PcsUse.capBad_le _ hc) (Pr_lostWon_le (hazardSpec deployment.shape) (hazardR deployment.shape)
-    _ hc (listBound _) (counts_le hd))).trans ?_
-  refine le_trans (add_le_add_left (chainBound_le (chainSum_le _) ?_ _) _) (arith_le Q)
-  rw [hazardSpec_rounds, length_preRounds]
-  exact c2Round_le hd
+  unfold capTerm at h5
+  exact h1.trans ((add_le_add h2 (h3.trans h4)).trans h5)
+
+/-- **The merge hazard's bound** (`Pi1.Hazard.Pr_hazard_le`): at the reference shapes, an adversary of at most `Q`
+calls of `π`, `π⁻¹` hits the merge hazard with probability at most `hazardBound Q`. -/
+theorem Pr_hazard_le :
+    ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : Adversary) (Q : ℕ),
+      (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
+        Rpm.Pr (Rpm.run (hazardExperiment deployment adversary)) (HitsHazard deployment) ≤ hazardBound Q :=
+  Pr_hazard_le_of fun shape hv pw ↦ reduceRels_eq_nf shape hv pw
 
 end Pi1.Hazard
 
@@ -179,3 +198,7 @@ end
 /-- info: 'Pi1.Hazard.Pr_hazard_le_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi1.Hazard.Pr_hazard_le_of
+
+/-- info: 'Pi1.Hazard.Pr_hazard_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Hazard.Pr_hazard_le

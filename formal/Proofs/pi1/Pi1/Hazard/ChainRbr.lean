@@ -26,6 +26,8 @@ namespace Pi1.Hazard
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Rate
   Pi1.Sound.Chain Polynomial
 
+set_option exponentiation.threshold 2048
+
 /-! ## `Z_bad` at the reference shapes -/
 
 /-- **`Z_bad ≠ 0`** at the reference shapes, at every `p_0` (`Pi1.Ids.zb_ne_zero`'s argument). -/
@@ -106,7 +108,7 @@ theorem hitOp_append {shape : Shape} {p : Op Words} (hp : c2Round shape < p.leng
 
 theorem hitOp_snoc {shape : Shape} {p : Op Words} (hp : p.length = c2Round shape) (m : Option Words × List E)
     (c : List E) (h : HitOp shape (p ++ [(m, c)])) :
-    (Pi1.Ids.zBad shape ((flockPointE (kappa shape) (doneOfOp p)).getD 0 0)).eval (c[0]!) = 0 := by
+    (Pi1.Ids.zBad shape ((flockPointE (kappa shape) (doneOfOp p)).getD 0 0)).eval (getElem! c 0) = 0 := by
   obtain ⟨-, h⟩ := h
   rwa [List.take_append_of_le_length hp.ge, List.take_of_length_le hp.le, chalsAt, List.getElem?_append_right hp.le,
     hp, Nat.sub_self, List.getElem?_cons_zero, Option.map_some, Option.getD_some] at h
@@ -122,15 +124,13 @@ theorem chalsOf_zero {n : ℕ} (hn : 1 ≤ n) (a : RateAns) : (chalsOf n a)[0]! 
 theorem card_roots_le (Z : Polynomial E) (hZ : Z ≠ 0)
     {d : DecidablePred fun v : Fin 1 → E ↦ Z.eval ((List.ofFn v)[0]!) = 0} :
     (@Finset.filter _ (fun v : Fin 1 → E ↦ Z.eval ((List.ofFn v)[0]!) = 0) d Finset.univ).card ≤ Z.natDegree := by
-  classical
-  calc _ ≤ Z.roots.toFinset.card :=
-        Finset.card_le_card_of_injOn (fun v ↦ v 0)
-          (fun v hv ↦ Finset.mem_coe.mpr (Multiset.mem_toFinset.mpr ((mem_roots hZ).mpr (by
-            have := (Finset.mem_filter.mp (Finset.mem_coe.mp hv)).2
-            simpa using this))))
-          (fun v _ w _ h ↦ funext fun i ↦ by rw [Subsingleton.elim i 0]; exact h)
-    _ ≤ Z.roots.card := Multiset.toFinset_card_le _
-    _ ≤ Z.natDegree := card_roots' _
+  refine le_trans ?_ ((Multiset.toFinset_card_le _).trans (card_roots' Z))
+  refine Finset.card_le_card_of_injOn (fun v : Fin 1 → E ↦ v 0) (fun v hv ↦ ?_)
+    (fun v _ w _ h ↦ _root_.funext fun i ↦ ?_)
+  · have := (Finset.mem_filter.mp (Finset.mem_coe.mp hv)).2
+    exact Finset.mem_coe.mpr (Multiset.mem_toFinset.mpr ((mem_roots hZ).mpr (by simpa using this)))
+  · rw [Subsingleton.elim i 0]
+    exact h
 
 /-- **The rate answers turning the state**: none outside `C2`'s round, at most `2^17 · 2^896` in it. -/
 def counts (shape : Shape) (j : ℕ) : ℕ := if j = c2Round shape then 2 ^ 17 * 2 ^ 896 else 0
@@ -159,9 +159,9 @@ theorem counts_le {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
       show Z.eval ((chalsOf 1 a)[0]!) = 0
       rwa [chalsOf_zero le_rfl]
     have hZ := zBad_ne_zero hs ((flockPointE (kappa shape) (doneOfOp p)).getD 0 0)
-    refine (Set.ncard_le_ncard hsub (Set.toFinite _)).trans ((ncard_chals_le (count := 1) (by norm_num) _
-      (card_roots_le Z hZ)).trans ?_)
-    rw [counts, if_pos rfl]
+    refine (Set.ncard_le_ncard hsub (Set.toFinite _)).trans ((ncard_chals_le (count := 1) (by norm_num)
+      (fun v : List E ↦ Z.eval (v[0]!) = 0) (card_roots_le Z hZ)).trans ?_)
+    simp only [counts, ↓reduceIte]
     exact Nat.mul_le_mul (natDegree_zBad_le hs _) (le_of_eq (by norm_num))
   · refine hempty _ (Set.eq_empty_iff_forall_notMem.mpr fun a ⟨h1, h2⟩ ↦ h1 ?_)
     exact (hitOp_append (by omega) _).mp h2
@@ -195,7 +195,7 @@ theorem hitOp_of_done (shape : Shape) (done : Done) (hl : done.length = c2Round 
     exact doneOfOp_openedOf [] done
   have h2 : chalsAt (openedOf [] done) (c2Round shape) = (roundAt done (c2Round shape)).2 := by
     have hlt' : c2Round shape < done.length := by omega
-    simp [chalsAt, roundAt, List.getElem?_eq_getElem hlt, List.getD_eq_getElem?_getD,
+    simp [chalsAt, roundAt, List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem hlt', openedOf]
   rw [h1, h2]
   exact h

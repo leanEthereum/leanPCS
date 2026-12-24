@@ -49,11 +49,13 @@ theorem always_nf (c : KeccakChannel) (ha : c.absorbed = c.cursor) :
     Always (recorded (runC (nfRels shape pw) Rpm.queryPermutation c)) fun r ↦ ∀ out, r.1.1 = .ok out →
       ∃ xs done c₁, RoundsTrace (preProg shape pw) (layout shape) r.2 (preRounds shape) [] c xs done c₁ ∧
         tf out = hazardOut shape done := by
-  have hok := always_ok_of_obsEq (nfRels_obsEq shape pw) c
-    (G := fun a L ↦ ∃ xs done c₁, RoundsTrace (preProg shape pw) (layout shape) L (preRounds shape) [] c xs done c₁ ∧
-      a = hazardOut shape done)
-    ((ok_runW (preProg shape pw) (layout shape) c ha (layout_fits_pre shape)).mono
-      fun a _ L ⟨xs, done, c₁, htr, _, _, he⟩ ↦ ⟨xs, done, c₁, htr, he⟩)
+  have h0 : Ok (runW (preProg shape pw) (layout shape)) c fun a _ L ↦ ∃ xs done c₁,
+      RoundsTrace (preProg shape pw) (layout shape) L (preRounds shape) [] c xs done c₁ ∧ a = hazardOut shape done :=
+    (ok_runW (preProg shape pw) (layout shape) c ha (layout_fits_pre shape)).mono
+      fun a _ L ⟨xs, done, c₁, htr, _, _, he⟩ ↦ ⟨xs, done, c₁, htr, he⟩
+  have hok := always_ok_of_obsEq (nfRels_obsEq shape pw) c (G := fun a L ↦ ∃ xs done c₁,
+    RoundsTrace (preProg shape pw) (layout shape) L (preRounds shape) [] c xs done c₁ ∧ a = hazardOut shape done)
+    (by unfold Ok at h0; exact h0)
   rw [runC_map, PcsUse.recorded_map] at hok
   refine (always_of_map _ _ hok).mono fun r hr out hout ↦ hr (tf out) ?_
   dsimp only
@@ -83,14 +85,14 @@ theorem always_rels (hnf : (reduceRels shape pw : ChannelM Rpm.Comp (RelsOut E))
   right
   rw [he] at htr
   have hs : (KeccakChannel.start ((rateOf t₀.1).take 32) stream).state.length = 32 := length_rateOf_take _
-  obtain ⟨hxl, hdone⟩ := trace_done (preProg shape pw) (layout shape) r.2 htr hs
+  obtain ⟨hxl, hdone⟩ := trace_done (preProg shape (publicWords publicInput)) (layout shape) r.2 htr hs
   have hT : ∀ e ∈ LeanPcs.commitQueries (q.2 ++ r.2), e ∈ LeanPcs.commitQueries (Lg ++ (q.2 ++ r.2)) :=
     fun e he ↦ by rw [PcsUse.commitQueries_append]; exact List.mem_append_right _ he
-  have htr' := RoundsTrace.mono (preProg shape pw) (layout shape) (Lg' := q.2 ++ r.2) (fun e he ↦ by
+  have htr' := RoundsTrace.mono (preProg shape (publicWords publicInput)) (layout shape) (Lg' := q.2 ++ r.2) (fun e he ↦ by
     rw [PcsUse.commitQueries_append]; exact List.mem_append_right _ he) htr
   have h₀ : Drawn (q.2 ++ r.2) (name ++ iv ++ publicInput) t₀ := Drawn.append_right ht₀ r.2
   refine ⟨name ++ iv ++ publicInput, xs.map fun p ↦ (p.1, p.2.1), (), [], 0, [],
-    chainIn_of_trace (preProg shape pw) (layout shape) (q.2 ++ r.2) hcap hT h₀ htr',
+    chainIn_of_trace (preProg shape (publicWords publicInput)) (layout shape) (q.2 ++ r.2) hcap hT h₀ htr',
     by simp [hazardSpec_rounds, hxl], rfl, by rw [List.take_zero]; rfl, Nat.zero_le _, fun k _ ↦ ?_, ?_⟩
   · simp [WordsAt, hazardSpec, specOf]
   · have ho : (hazardSpec shape).opened [] (xs.map fun p ↦ (p.1, p.2.1)) = openedOf [] done := by
