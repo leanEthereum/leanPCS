@@ -160,4 +160,24 @@ def E.invW (x : E) : E :=
 
 end
 
+/-- info: 'Test.Fast.instMulK_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.instMulK_eq
+
+/-- info: 'Test.Fast.E.mul_eq_mulW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.E.mul_eq_mulW
+
+/-- info: 'Test.Fast.instMulE_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.instMulE_eq
+
+/-- info: 'Test.Fast.K.inv_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.K.inv_eq
+
+/-- info: 'Test.Fast.E.inv_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.E.inv_eq
+
 end Test.Fast

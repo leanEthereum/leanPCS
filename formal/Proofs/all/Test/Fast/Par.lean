@@ -208,4 +208,28 @@ theorem parOfFnEach_eq {α : Type u} {n : Nat} (f : Fin n → α) : parOfFnEach 
 
 end
 
+/-- info: 'Test.Fast.parOfFn_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.parOfFn_eq
+
+/-- info: 'Test.Fast.parMap_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.parMap_eq
+
+/-- info: 'Test.Fast.parZipWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.parZipWith_eq
+
+/-- info: 'Test.Fast.parMapM_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.parMapM_eq
+
+/-- info: 'Test.Fast.parListMap_eq' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Test.Fast.parListMap_eq
+
+/-- info: 'Test.Fast.parOfFnEach_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.parOfFnEach_eq
+
 end Test.Fast

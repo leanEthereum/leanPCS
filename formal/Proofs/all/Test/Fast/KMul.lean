@@ -467,4 +467,8 @@ theorem wide_clmul64 (x y : UInt64) :
   obtain ⟨e1, e2⟩ := wide_inj (h1.trans (wide_clmul64 a.lane b.lane).symm)
   simp only [K.mul, mulK, e1, e2]
 
+/-- info: 'Test.Fast.K.mul_eq_mulK' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.K.mul_eq_mulK
+
 end Test.Fast

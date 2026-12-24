@@ -164,4 +164,20 @@ end With
 
 end Test.Fast
 
+/-- info: 'Test.Fast.hValues_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.hValues_eq
+
+/-- info: 'Test.Fast.qValues_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.qValues_eq
+
+/-- info: 'Test.Fast.limbwise_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.limbwise_eq
+
+/-- info: 'Test.Fast.streamWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.streamWith_eq
+
 fast_copy_modules_complete Spec

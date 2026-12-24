@@ -136,4 +136,12 @@ theorem sumRange_foldE (n : Nat) (f : Nat → E) : sumRange n f = foldE f 0 (Lis
 
 end
 
+/-- info: 'Test.Fast.sumCoeffs_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.sumCoeffs_eq
+
+/-- info: 'Test.Fast.sumRange_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.sumRange_eq
+
 end Test.Fast

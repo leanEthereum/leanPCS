@@ -76,4 +76,12 @@ def bDenominatorPar (index : Index) : K × K × K :=
 
 end Test.Fast
 
+/-- info: 'Test.Fast.indexOf_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.indexOf_eq
+
+/-- info: 'Test.Fast.bDenominator_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.bDenominator_eq
+
 fast_copy_modules_complete Spec

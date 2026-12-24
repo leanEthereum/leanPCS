@@ -207,4 +207,52 @@ def commitPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
 end Test.Fast
 
+/-- info: 'Test.Fast.layer_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.layer_eq
+
+/-- info: 'Test.Fast.stackCodes_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.stackCodes_eq
+
+/-- info: 'Test.Fast.levelCodes_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.levelCodes_eq
+
+/-- info: 'Test.Fast.foldPairsA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.foldPairsA_eq
+
+/-- info: 'Test.Fast.eqTable_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.eqTable_eq
+
+/-- info: 'Test.Fast.levelsM_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.levelsM_eq
+
+/-- info: 'Test.Fast.buildTreeM_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.buildTreeM_eq
+
+/-- info: 'Test.Fast.commit_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.commit_eq
+
+/-- info: 'Test.Fast.claimAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.claimAt_eq
+
+/-- info: 'Test.Fast.glueTablesA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.glueTablesA_eq
+
+/-- info: 'Test.Fast.queryTableA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.queryTableA_eq
+
+/-- info: 'Test.Fast.multilinearEval_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.multilinearEval_eq
+
 fast_copy_modules_complete Spec

@@ -62,4 +62,8 @@ theorem multilinearEval_eq_mleA (l point : List E) : multilinearEval l point = m
 
 end
 
+/-- info: 'Test.Fast.multilinearEval_eq_mleA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.multilinearEval_eq_mleA
+
 end Test.Fast
