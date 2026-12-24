@@ -3,6 +3,7 @@ module
 public import Test.Fast.Field
 public import Test.Fast.Par
 public import Test.Fast.Sum
+public import Test.Fast.Mle
 public import Fast.Keccak
 public import Spec.Evm.Run
 public import Spec.Chacha
@@ -31,7 +32,7 @@ leaves and levels, the folds of the sumcheck and the tables of WHIR.
 
 fast_copy_modules Spec holding Spec.Membership.layer LeanVM.Prover.stackCodes LeanVM.Prover.levelCodes
   LeanVM.Prover.foldPairsA LeanVM.Prover.stackTableA LeanVM.Prover.eqTable LeanPcs.Prover.buildTreeM
-  LeanPcs.Prover.levelsM
+  LeanPcs.Prover.levelsM LeanPcs.Prover.commit LeanPcs.Prover.Committed.claimAt
 
 namespace Test.Fast
 
@@ -132,6 +133,36 @@ def buildTreeMPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakSt
 @[csimp] theorem buildTreeM_eq : @LeanPcs.Prover.buildTreeM = @buildTreeMPar := by
   funext M _ π height word
   simp only [LeanPcs.Prover.buildTreeM, buildTreeMPar, parMapM_eq]
+
+theorem toArray_map_ofK {n : Nat} (v : Vector K n) : (v.toList.map ofK).toArray = v.toArray.map ofK := by
+  apply Array.ext'
+  simp [Vector.toList]
+
+/-- `LeanPcs.Prover.Committed.claimAt`, the multilinear extension on the words' array (`mleA`). -/
+def claimAtPar {shape : LeanPcs.Shape} (committed : LeanPcs.Prover.Committed shape) (point : Vector E shape.n) :
+    LeanPcs.PcsClaim shape.n :=
+  ⟨point, mleA (parMap ofK committed.words.toArray) point.toList⟩
+
+@[csimp] theorem claimAt_eq : @LeanPcs.Prover.Committed.claimAt = @claimAtPar := by
+  funext shape committed point
+  simp only [LeanPcs.Prover.Committed.claimAt, claimAtPar, multilinearEval_eq_mleA, toArray_map_ofK, parMap_eq]
+
+/-- `LeanPcs.Prover.commit`, the out-of-domain value on the words' array (`mleA`). -/
+def commitPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : LeanPcs.Shape)
+    (words : Vector K (2 ^ shape.n)) : M (Option (LeanPcs.Prover.Committed shape)) := do
+  let some (first :: _) := ladder shape.n shape.logInvRate | pure none
+  let tree ← LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir)
+    (stackWordFast shape.n shape.logInvRate words.toArray)
+  let oodPoint ← oodPointWith π shape tree.root
+  let oodValue := mleA (parMap ofK words.toArray) oodPoint
+  return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
+
+@[csimp] theorem commit_eq : @LeanPcs.Prover.commit = @commitPar := by
+  funext M _ π shape words
+  simp only [LeanPcs.Prover.commit, commitPar, multilinearEval_eq_mleA, toArray_map_ofK, parMap_eq]
+  cases ladder shape.n shape.logInvRate with
+  | none => rfl
+  | some l => cases l <;> rfl
 
 end Test.Fast
 
