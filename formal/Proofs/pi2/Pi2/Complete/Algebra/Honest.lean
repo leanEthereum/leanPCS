@@ -43,7 +43,7 @@ theorem hCOf_top {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c.
   exact sum_congr rfl fun i hi ↦ hPoly_eval_omega S w α γ (mem_range.mp hi)
 
 /-- **The identity's polynomial on the honest slots is zero.** -/
-theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (hrm : c.logRow ≤ c.logN)
+theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.logN)
     (h16 : minLogStack ≤ c.logN) (hm : c.logN + 2 ≤ extBasis) (w : Array K) (hw : w.size = 2 ^ c.logN)
     (scalars : Array E) {α : E} (h1 : ∀ i < 2 ^ c.logN, α + omega i ≠ 0)
     (h2 : ∀ i < 2 ^ c.logN, α + omega (c.sigma.getD i 0) ≠ 0) (γ : E)
@@ -73,7 +73,7 @@ theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (hr
   -- slots `1, 2`: `q`
   have hA : slotPoly m (tableOf (qTable c w α γ)) 1 +
       QuotientSecurity.digitPoly m * slotPoly m (tableOf (qTable c w α γ)) 2 = honestQ c w α γ := by
-    rw [hs 1 (by norm_num), hs 2 (by norm_num), ← novE_qCOf S hrow hrm h16 hm w hw γ h1 h2, novE, nov_split]
+    rw [hs 1 (by norm_num), hs 2 (by norm_num), ← novE_qCOf S hrm h16 hm w hw γ h1 h2, novE, nov_split]
     congr 1
     · exact nov_congr 0 m fun k _ ↦ by simp [slotElem]
     · congr 1

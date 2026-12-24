@@ -184,7 +184,7 @@ theorem kE_dPoint (m j : Nat) : kE (dPoint m j) = ofK (extensionOffset m + Spec.
   unfold dPoint; rw [membership_point_eq]; rfl
 
 /-- **`q`'s coefficients are the honest `q`'s novel-basis polynomial** on `D`'s `2N` points, off the poles. -/
-theorem novE_qCOf {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (hrm : c.logRow ≤ c.logN)
+theorem novE_qCOf {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.logN)
     (h16 : minLogStack ≤ c.logN) (hm : c.logN + 2 ≤ extBasis) (w : Array K) (hw : w.size = 2 ^ c.logN) {α : E}
     (γ : E) (h1 : ∀ i < 2 ^ c.logN, α + omega i ≠ 0) (h2 : ∀ i < 2 ^ c.logN, α + omega (c.sigma.getD i 0) ≠ 0) :
     novE (c.logN + 1) (qCOf c w α γ) = honestQ c w α γ := by
@@ -198,7 +198,7 @@ theorem novE_qCOf {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (hrm : c.log
   rw [limbwise_coefficients (c.logN + 1) _ _ (hqs _ _ _ _), novE_coefficients (by omega) _ _ (hqs _ _ _ _) hj,
     ← kE_dPoint]
   have hn : (Membership.padTo w (2 ^ c.logN)).size = 2 ^ c.logN := padTo_size _ _
-  rw [qValues_getD S hrow hrm hm (wPoly c.logN w) (sigmaPoly c) (hPoly c w α γ) _ _ _ _ α _ hj
+  rw [qValues_getD S hrm hm (wPoly c.logN w) (sigmaPoly c) (hPoly c w α γ) _ _ _ _ α _ hj
     (fun j hj ↦ by rw [onD_getD hm _ (by rw [Membership.Claims.Ntt.coefficients_size, hn]) hj, ← wPoly_eq h36])
     (by rw [onD_getD hm _ (by simp [Membership.Claims.Ntt.coefficients_size]) hj, novK_sigma h16 h36])
     (by

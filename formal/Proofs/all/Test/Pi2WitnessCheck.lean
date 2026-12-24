@@ -3,16 +3,17 @@ import Pi2
 /-!
 # `pi2-witness-check`: π2's honest witness's check at the deployed setup commitments
 
-For D8t's deployments (`Pi2.Sound.deployedSetups .values`: π1's recorded verifier at the reference shape and setup
-commitment, and at the benchmark's), prints `Pi2.Complete.witnessCheck`, the hypothesis of
+For both folds' deployments (`Pi2.Sound.deployedSetups`: π1's recorded verifier at the reference shape and setup
+commitment, and at the benchmark's; D8t's rows of 8 and S32's of 32), prints `Pi2.Complete.witnessCheck`, the hypothesis of
 `Pi2.Complete.witnessFacts` (with `Pi2.Complete.WitnessUniform`), its parts and their times. Arguments: label prefixes
-to run (default: both).
+to run (default: all four).
 -/
 
 open Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Complete
 
 def runs : List (String × Spec.Recursion.Deployment × LeanPcs.Commitment) :=
-  (Pi2.Sound.deployedSetups .values).zip ["D8t at 128 signatures", "D8t at 8 signatures"] |>.map fun ((d, s), l) ↦
+  ((Pi2.Sound.deployedSetups .values).zip ["D8t at 128 signatures", "D8t at 8 signatures"] ++
+    (Pi2.Sound.deployedSetups .block).zip ["S32 at 128 signatures", "S32 at 8 signatures"]).map fun ((d, s), l) ↦
     (l, d, s)
 
 def timed {α : Type} (label : String) (f : Unit → α) (show_ : α → String) : IO α := do
