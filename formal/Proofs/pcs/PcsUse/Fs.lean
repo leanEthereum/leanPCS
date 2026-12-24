@@ -397,6 +397,27 @@ theorem log_prefix_simRun {α : Type} (A : OracleComp (Common.permutationOracleS
     obtain ⟨v, -, hw⟩ := hw
     exact (List.prefix_append _ _).trans (ih _ _ w hw)
 
+/-- **A step event of the log after a first step that is not one**: if the log of `s`, its
+simulated state replayed, is extended by a step `e` with no event `Step`, a step of the extended
+log at or after the old length with the event is after the new length. -/
+theorem exists_step_after (Step : SimSt → SpQuery × SpSt → Prop)
+    {s : (SimSt × SimLog) × Hfs.QueryCache} (hs : s.1.1 = Common.replay pcsKit.iv s.1.2)
+    {e : SpQuery × SpSt} (hnot : ¬Step s.1.1 e) {log : SimLog} (hlog : ∃ L, log = s.1.2 ++ e :: L)
+    (h : ∃ t, s.1.2.length ≤ t ∧ ∃ h : t < log.length,
+      Step (Common.replay pcsKit.iv (log.take t)) log[t]) :
+    ∃ t, s.1.2.length + 1 ≤ t ∧ ∃ h : t < log.length,
+      Step (Common.replay pcsKit.iv (log.take t)) log[t] := by
+  obtain ⟨L, hw'⟩ := hlog
+  obtain ⟨t, ht, h, hbad⟩ := h
+  rcases Nat.lt_or_ge t (s.1.2.length + 1) with hlt | hge
+  · exfalso
+    obtain rfl : t = s.1.2.length := by omega
+    refine hnot ?_
+    simp only [hw', List.take_left', List.getElem_append_right (le_refl _), Nat.sub_self,
+      List.getElem_cons_zero] at hbad
+    rwa [← hs] at hbad
+  · exact ⟨t, hge, h, hbad⟩
+
 /-- `n · β`, as `β` and `(n - 1) · β` for `n ≥ 1`. -/
 theorem add_mul_pred_eq {n : ℕ} (hn : 1 ≤ n) (β : ℝ≥0∞) :
     β + ((n - 1 : ℕ) : ℝ≥0∞) * β = n * β := by
@@ -431,21 +452,11 @@ theorem prEvent_simRun_le (Bad : BadSet) {b N : ℕ}
       (fun v ↦ StepBad Bad s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
         ((b : ℝ≥0∞) / 2 ^ 320)) fun v hv hnot ↦ ?_).trans ?_
     · have hs' := simInv_step hs _ hv
-      refine (prEvent_mono_of_support _ _ _ fun w hw ⟨t, ht, h, hbad⟩ ↦ ?_).trans
+      refine (prEvent_mono_of_support _ _ _ fun w hw hbad ↦ ?_).trans
         (ih _ (Q - 1) (hk _) _ hs' (by simp; omega))
-      obtain ⟨L, hL⟩ := log_prefix_simRun _ _ w hw
-      rcases Nat.lt_or_ge t (s.1.2.length + 1) with hlt | hge
-      · exfalso
-        have ht' : t = s.1.2.length := by omega
-        subst ht'
-        refine hnot ?_
-        have hw' : w.2.1.2 = s.1.2 ++ (mapQ pcsKit.state q, v.1.1) :: L := by
-          rw [← hL]
-          simp
-        simp only [hw', List.take_left', List.getElem_append_right (le_refl _), Nat.sub_self,
-          List.getElem_cons_zero] at hbad
-        rwa [← hs.1] at hbad
-      · exact ⟨t, by simpa using hge, h, hbad⟩
+      obtain ⟨t, ht, h, hbad⟩ := exists_step_after _ hs.1 hnot
+        (by obtain ⟨L, hL⟩ := log_prefix_simRun _ _ w hw; exact ⟨L, by rw [← hL]; simp⟩) hbad
+      exact ⟨t, by simpa using ht, h, hbad⟩
     · have hlen : (simEvals s.1.1).length < N := by
         rw [simEvals, List.length_map]
         have := hs.2.2.2
