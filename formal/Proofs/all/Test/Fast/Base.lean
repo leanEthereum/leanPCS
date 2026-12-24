@@ -2,6 +2,7 @@ module
 
 public import Test.Fast.Field
 public import Test.Fast.Par
+public import Test.Fast.Sum
 public import Fast.Keccak
 public import Spec.Evm.Run
 public import Spec.Chacha
