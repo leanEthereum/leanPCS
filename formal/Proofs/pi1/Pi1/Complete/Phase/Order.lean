@@ -146,6 +146,8 @@ macro "alwc_step" : tactic => `(tactic| first
   | (simp only [pure_bind, bind_assoc]; done)
   | simp only [pure_bind, bind_assoc])
 
+set_option linter.unusedTactic false in
+set_option linter.extra.unreachableTactic false in
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
 /-- **What the prefix returns**: its combined claims on `C1`, `C2` and the setup, in order, and the shape's
@@ -167,8 +169,7 @@ theorem reduceCombined_out (shape : Shape) (pw : List E) :
     | (with_reducible apply hasRel_push_term); rfl
     | apply hasRel_push
     | apply (‹HeapFold _ _ _›).1))
-  all_goals try (rw [(‹HeapFold _ _ _›).2]; simp [c2ColumnsOf, leafChunksOf_eq]; done)
-  all_goals done
+  all_goals (rw [(‹HeapFold _ _ _›).2]; simp [c2ColumnsOf, leafChunksOf_eq])
 
 end Pi1.Complete
 
