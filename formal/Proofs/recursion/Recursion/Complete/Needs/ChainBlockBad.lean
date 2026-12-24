@@ -73,7 +73,8 @@ def tBB : BadSet := fun H m e ↦
 
 /-- **A degenerate `x` at the block fold**: at the `α`, `γ`, `t` and the witness of the chain's answers before it. -/
 def xBB : BadSet := fun H m e ↦
-  ∃ p q s r c1, prevOf H (m.take 32) = some p ∧ prevOf H (p.1.take 32) = some q ∧ prevOf H (q.1.take 32) = some s ∧
+  ∃ p q s r c1, prevOf H (m.take 32) = some p ∧ prevOf H (p.1.take 32) = some q ∧
+    prevOf H (q.1.take 32) = some s ∧
     RootOfMsg s.1 r ∧ c1At d program H = some c1 ∧
     chalOf e ∈ xBadBlock (Security.Recursion.circuitAt d c1)
       (wAt (Security.Recursion.circuitAt d c1) (LeanVM.RpmVcv.lookupEval H) r) (chalOfState (q.1.take 32))
@@ -129,7 +130,8 @@ theorem card_xBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (xBB d program
   refine (Finset.card_le_card (t := Finset.univ.filter fun e ↦ chalOf e ∈ xBadBlock c
     (wAt c (LeanVM.RpmVcv.lookupEval H) (LeanPcs.digestOfBytes (chunk40 152 s.1))) (chalOfState (q.1.take 32))
       (chalOfState (p.1.take 32)) (chalOfState (m.take 32)))
-    fun e he ↦ ?_).trans ((card_chal_mem_le _).trans (Nat.mul_le_mul_right _ (Pi2.Complete.Alg.card_xBadBlock _ _ _ _ _)))
+    fun e he ↦ ?_).trans ((card_chal_mem_le _).trans
+      (Nat.mul_le_mul_right _ (Pi2.Complete.Alg.card_xBadBlock _ _ _ _ _)))
   obtain ⟨p', q', s', r', c', hp', hq', hs', hr', hc', hb⟩ := (Finset.mem_filter.mp he).2
   rw [hp] at hp'; obtain rfl := Option.some.inj hp'
   rw [hq] at hq'; obtain rfl := Option.some.inj hq'

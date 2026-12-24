@@ -42,10 +42,10 @@ def HitVB (T : PermutationTranscript) (inst : Instance) (claim : Bytes) : Prop :
 
 theorem HitVB.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {inst : Instance} {claim : Bytes}
     (hV : HitVB T inst claim) : HitVB T' inst claim :=
-  let ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d4, d0', sts, hp, hreads, hw, hw0, h0, h1, h2, h3, h4, h0', hch, hv⟩ :=
-    hV
-  ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d4, d0', sts, hp, hreads, hw.mono h, hw0, h0.mono h, h1.mono h, h2.mono h,
-    h3.mono h, h4.mono h, h0'.mono h, hch.mono h, hv⟩
+  let ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d4, d0', sts, hp, hreads, hw, hw0, h0, h1, h2, h3, h4, h0', hch,
+    hv⟩ := hV
+  ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d4, d0', sts, hp, hreads, hw.mono h, hw0, h0.mono h, h1.mono h,
+    h2.mono h, h3.mono h, h4.mono h, h0'.mono h, hch.mono h, hv⟩
 
 theorem coefBytes_length (x : FoldInputs) (y : BlockInputs) : (coefBytes x y).length = 96 := by
   simp [coefBytes, Pi2.Complete.Alg.scalarBytes_length, List.length_flatMap,
@@ -107,8 +107,8 @@ theorem hitVB_hit {Bad : PcsUse.BadSet} {T : PermutationTranscript} {inst : Inst
   · rw [challengeOf_stateOf] at ha
     exact Or.inl ⟨lab, d0', reads ++ comBytes wc, e1, h0', k1, by simp [hreads, comBytes_length], ha⟩
   · simp only [challengeOf_stateOf] at ht
-    exact Or.inr (Or.inl ⟨stateOf d0', reads, wc, w, e1, e2, comBytes qc, e3, length_stateOf _, hreads, hw, k1, k2, k3,
-      comBytes_length _, ht⟩)
+    exact Or.inr (Or.inl ⟨stateOf d0', reads, wc, w, e1, e2, comBytes qc, e3, length_stateOf _, hreads, hw, k1, k2,
+      k3, comBytes_length _, ht⟩)
   · simp only [challengeOf_stateOf] at hx
     exact Or.inr (Or.inr ⟨stateOf d0', reads, wc, w, e1, e2, comBytes qc, e3, _, e4, length_stateOf _, hreads, hw, k1,
       k2, k3, comBytes_length _, k4, coefBytes_length _ _, hx⟩)

@@ -37,7 +37,8 @@ def Known (T : PermutationTranscript) (t : ℕ) (d : Digest320) : Prop :=
   ∀ z, answersOf T (z ++ [LeanPcs.shakeTag]) = some d → answersOf (T.take t) (z ++ [LeanPcs.shakeTag]) = some d
 
 theorem forall₂_imp_mem {α β : Type} {R S : α → β → Prop} :
-    ∀ {l : List α} {bs : List β}, List.Forall₂ R l bs → (∀ a b, b ∈ bs → R a b → S a b) → List.Forall₂ S l bs
+    ∀ {l : List α} {bs : List β}, List.Forall₂ R l bs → (∀ a b, b ∈ bs → R a b → S a b) →
+      List.Forall₂ S l bs
   | [], [], _, _ => List.Forall₂.nil
   | _ :: _, _ :: _, List.Forall₂.cons hr hrest, h =>
     List.Forall₂.cons (h _ _ List.mem_cons_self hr)
@@ -60,10 +61,12 @@ theorem shakeInj_take (t : ℕ) : ShakeInj (answersOf (T.take t)) := by
   have hne' : x ++ [LeanPcs.shakeTag] ≠ y ++ [LeanPcs.shakeTag] := fun h ↦ hne (List.append_cancel_right h)
   have ha := PcsUse.answersOf_take_end hT hx
   have ha' := PcsUse.answersOf_take_end hT hy
-  obtain ⟨k, hkT, hk0, hk1⟩ := PcsUse.exists_birth_nil (by rw [ha]; simp : answersOf T (x ++ [LeanPcs.shakeTag]) ≠ none)
+  obtain ⟨k, hkT, hk0, hk1⟩ :=
+    PcsUse.exists_birth_nil (by rw [ha]; simp : answersOf T (x ++ [LeanPcs.shakeTag]) ≠ none)
   obtain ⟨k', hkT', hk0', hk1'⟩ :=
     PcsUse.exists_birth_nil (by rw [ha']; simp : answersOf T (y ++ [LeanPcs.shakeTag]) ≠ none)
-  have key : ∀ {m m' : Bytes} {k k' : ℕ}, m ≠ m' → answersOf T m = some r → answersOf T m' = some r → k < k' →
+  have key : ∀ {m m' : Bytes} {k k' : ℕ}, m ≠ m' → answersOf T m = some r → answersOf T m' = some r →
+      k < k' →
       k' < T.length → answersOf (T.take (k + 1)) m ≠ none → answersOf (T.take k') m' = none →
       answersOf (T.take (k' + 1)) m' ≠ none → False := by
     intro m m' k k' _ ham ham' hlt hk'T h1 h0' h1'
@@ -84,7 +87,8 @@ variable {t : ℕ} (ht : t ≤ T.length)
 include ht
 
 /-- **A digest answered at a prefix is known there.** -/
-theorem known_of_answer {z₀ : Bytes} {d : Digest320} (h : answersOf (T.take t) (z₀ ++ [LeanPcs.shakeTag]) = some d) :
+theorem known_of_answer {z₀ : Bytes} {d : Digest320}
+    (h : answersOf (T.take t) (z₀ ++ [LeanPcs.shakeTag]) = some d) :
     Known T t d :=
   fun _ hz ↦ PcsUse.preimage_known hT ht hz h
 
@@ -177,7 +181,8 @@ theorem named_known {T : PermutationTranscript} (hT : ¬ FreshBad stableBad T) (
 open Classical in
 /-- **The named roots' bad set**: one digest for each evaluation before. -/
 theorem card_namedBad_le (L : PcsUse.Evals) (m : Bytes) : (Finset.univ.filter (namedBad L m)).card ≤ L.length := by
-  have hsub : Finset.univ.filter (namedBad L m) ⊆ (L.map fun p ↦ LeanPcs.digestOfBytes (chunk40 152 p.1)).toFinset :=
+  have hsub : Finset.univ.filter (namedBad L m) ⊆
+      (L.map fun p ↦ LeanPcs.digestOfBytes (chunk40 152 p.1)).toFinset :=
     fun d hd ↦ by
       obtain ⟨p, hp, hc⟩ := (Finset.mem_filter.mp hd).2
       refine List.mem_toFinset.mpr (List.mem_map.mpr ⟨p, hp, ?_⟩)

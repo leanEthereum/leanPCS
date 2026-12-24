@@ -123,7 +123,8 @@ theorem wAt_of_born {s0 reads : Bytes} {wc : LeanPcs.Commitment} {w : Array K} {
   exact wAt_eq h16 h36 hv (shakeInj_take hS k) ⟨hw.1, hgt, word, htr, rootOf_known hS hkT hroot hknown⟩
 
 /-- **A degenerate challenge of the block fold's honest chain is a capacity collision or a fresh bad answer.** -/
-theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitTB T (Security.Recursion.circuitAt d c1) ∨
+theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
+    HitTB T (Security.Recursion.circuitAt d c1) ∨
     HitXB T (Security.Recursion.circuitAt d c1)) : False := by
   have hR := not_rBad hfacts hpre hc hf h16 h36 hv
   have hS := rBad_stateBad d program

@@ -10,6 +10,7 @@ public import Recursion.Complete.End
 public import Recursion.Complete.Needs.Bound
 public import Recursion.Complete.Needs.ChainProb
 public import Recursion.Complete.Needs.End
+public import Recursion.Complete.Needs.ChainBlockProb
 public import Recursion.Complete.Main
 
 /-!
@@ -25,5 +26,8 @@ stops named (`expN`, `expT_eq_expN`). `Needs.Bound`: `Needs` at `proposedBound` 
 π2's refused openings (`OpenNeeds`), the chain's degenerate challenges (`ChainNeeds`) and the stops that never happen
 (`NeverNeeds`): `needs_of`, `completeness_with`. `Needs.Never`, `Needs.Open` (with `Needs.OpenGame`, an opening
 whose shape the run chooses, and `Needs.Cost`), `Needs.End`: the three bounds proved (`neverNeeds`, `openNeeds`,
-`costN` for `chainNeeds_of`), `completeness_holds`.
+`costN` for `chainNeeds_of`), `completeness_holds`. At the block fold, `Needs.ChainBlockProb`: the chain's bound
+(`chainNeeds_block`), the witness read back under `W`'s root (`Needs.WordsUnique`, `Needs.TreeKnown`,
+`Needs.ChainBlockBad`), the block fold's degenerate `t` and `x` as hits (`Needs.ChainBlockCore`, `Needs.ChainBlockHit`,
+`Needs.ChainBlockV`, `Needs.ChainBlockRuns`). `Main`: `completeness` (D8t) and `completeness_block` (S32).
 -/
