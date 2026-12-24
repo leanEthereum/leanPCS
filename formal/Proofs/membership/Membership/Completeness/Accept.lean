@@ -297,7 +297,8 @@ theorem honest_parse {st : Statement} (hy : st.y.length = 32) (hr : st.root.leng
       Frame.statement (Frame.proofFrame st.resolvedClaim S tr) = some S ∧
       (st.resolvedClaim.bytes ++ tr).length = inputLen ∧ (st.resolvedClaim.bytes ++ tr).take 2 = [32, 64] ∧
       parseInput (st.resolvedClaim.bytes ++ tr) =
-        (st, [(rootHalves wR).1, (rootHalves wR).2, wo, (rootHalves tR).1, (rootHalves tR).2, tO, x, c, sum, nU, nV]) := by
+        (st, [(rootHalves wR).1, (rootHalves wR).2, wo, (rootHalves tR).1, (rootHalves tR).2, tO,
+          x, c, sum, nU, nV]) := by
   obtain ⟨hpi, hstmt⟩ := frame_parse (rc := st.resolvedClaim) (S := S) (tr := tr) hk
     (by simp [Statement.resolvedClaim, Statement.msg, hy, hr]) hkz hS
   obtain ⟨hlen, h2, hparse⟩ := parse_honest st.piop st.y st.root wR tR wo tO x c sum nU nV hk hy hr hwR htR
