@@ -182,6 +182,168 @@ theorem blocks_eq (base : ℕ) :
 
 end Blocks
 
+/-! ## The inverse transform over `E` -/
+
+theorem coefficientsE_limbs {m : ℕ} (o : K) (v : Array E) (hv : v.size = 2 ^ m) (a : ℕ) :
+    ((coefficientsE m o v).getD a 0).c0 = (coefficients m o (v.map (·.c0))).getD a 0 ∧
+    ((coefficientsE m o v).getD a 0).c1 = (coefficients m o (v.map (·.c1))).getD a 0 ∧
+    ((coefficientsE m o v).getD a 0).c2 = (coefficients m o (v.map (·.c2))).getD a 0 := by
+  have hE : coefficientsE m o v = Array.ofFn (n := (coefficients m o (v.map (·.c0))).size) fun i ↦
+      ⟨(coefficients m o (v.map (·.c0))).getD i.val 0, (coefficients m o (v.map (·.c1))).getD i.val 0,
+        (coefficients m o (v.map (·.c2))).getD i.val 0⟩ := rfl
+  have hs : ∀ g : E → K, (coefficients m o (v.map g)).size = 2 ^ m := fun g ↦ by
+    rw [Membership.Claims.Ntt.coefficients_size, Array.size_map, hv]
+  rw [hE]
+  by_cases ha : a < 2 ^ m
+  · rw [getD_ofFn _ (by rw [hs]; exact ha)]
+    exact ⟨rfl, rfl, rfl⟩
+  · have hz : ∀ (b : Array K), b.size = 2 ^ m → b.getD a 0 = 0 := fun b hb ↦ by
+      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]; rfl
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by rw [Array.size_ofFn, hs]; omega)]
+    simp only [Option.getD_none, E.c0_zero, E.c1_zero, E.c2_zero]
+    exact ⟨(hz _ (hs _)).symm, (hz _ (hs _)).symm, (hz _ (hs _)).symm⟩
+
+/-- **`coefficientsE` interpolates**: its polynomial takes the values at `o + ω_p`. -/
+theorem nov_coefficientsE {m : ℕ} (hm : m ≤ basisSize) (o : K) (v : Array E) (hv : v.size = 2 ^ m) {p : ℕ}
+    (hp : p < 2 ^ m) :
+    (nov 0 m fun a ↦ (coefficientsE m o v).getD a 0).eval (ofK (o + point p)) = v.getD p 0 := by
+  rw [nov_eval_ofK_limbs]
+  have hl := coefficientsE_limbs (m := m) o v hv
+  have h0 : (nov 0 m fun a ↦ ((coefficientsE m o v).getD a 0).c0) =
+      nov 0 m fun a ↦ (coefficients m o (v.map (·.c0))).getD a 0 := nov_congr 0 m fun a _ ↦ (hl a).1
+  have h1 : (nov 0 m fun a ↦ ((coefficientsE m o v).getD a 0).c1) =
+      nov 0 m fun a ↦ (coefficients m o (v.map (·.c1))).getD a 0 := nov_congr 0 m fun a _ ↦ (hl a).2.1
+  have h2 : (nov 0 m fun a ↦ ((coefficientsE m o v).getD a 0).c2) =
+      nov 0 m fun a ↦ (coefficients m o (v.map (·.c2))).getD a 0 := nov_congr 0 m fun a _ ↦ (hl a).2.2
+  rw [h0, h1, h2, Membership.Completeness.Honest.nov_coefficients_K hm o _ (by rw [Array.size_map, hv]) hp,
+    Membership.Completeness.Honest.nov_coefficients_K hm o _ (by rw [Array.size_map, hv]) hp,
+    Membership.Completeness.Honest.nov_coefficients_K hm o _ (by rw [Array.size_map, hv]) hp,
+    getD_map_limb v _ E.c0_zero, getD_map_limb v _ E.c1_zero, getD_map_limb v _ E.c2_zero]
+
+/-- **The inverse transform on a coset gives back the coefficients**: values of `nov 0 m g` at `ω_(s + a)`,
+`2^m ∣ s`, transformed back from `ω_s`, are `g`'s first `2^m` coefficients. -/
+theorem coefficientsE_eq {m s : ℕ} (hm : m ≤ basisSize) (hdiv : 2 ^ m ∣ s) (hlt : s + 2 ^ m ≤ 2 ^ basisSize)
+    (v : Array E) (hv : v.size = 2 ^ m) (g : ℕ → E)
+    (hval : ∀ a < 2 ^ m, v.getD a 0 = (nov 0 m g).eval (ofK (point (s + a)))) :
+    ∀ a < 2 ^ m, (coefficientsE m (point s) v).getD a 0 = g a := by
+  apply nov_eq_of_eq m
+  apply eq_of_eval_points (base := s) (T := 2 ^ m) (Membership.Completeness.Novel.natDegree_nov_lt _ _)
+    (Membership.Completeness.Novel.natDegree_nov_lt _ _) hlt
+  intro a ha
+  rw [point_add_of_dvd hdiv ha, nov_coefficientsE hm _ v hv ha, hval a ha, point_add_of_dvd hdiv ha]
+
+/-! ## The polynomials of the blocks -/
+
+/-- **The interpolation's hypotheses**: the exponents strictly decreasing, below `36`; `2^(e_0 + 1) ∣ base`; the
+points below `2^36`; the coefficients zero from `T` on. -/
+structure Hyp (sz : List ℕ) (base : ℕ) (q : ℕ → E) : Prop where
+  desc : sz.Pairwise (· > ·)
+  small : ∀ j < sz.length, ex sz j < basisSize
+  dvd : 2 ^ (ex sz 0 + 1) ∣ base
+  fits : base + T sz ≤ 2 ^ basisSize
+  zero : ∀ a, T sz ≤ a → q a = 0
+
+/-- Block `j`'s polynomial's coefficients `q (S_j + ·)`. -/
+def fq (sz : List ℕ) (q : ℕ → E) (j a : ℕ) : E := q (S sz j + a)
+
+/-- `R_j`. -/
+noncomputable def Rp (sz : List ℕ) (q : ℕ → E) (j : ℕ) : E[X] := nov 0 basisSize (fq sz q j)
+
+/-- `λ_j = w_(e_j)(ω_(s_j))` (the prover's). -/
+def lam (sz : List ℕ) (base j : ℕ) : E := ofK (wK (ex sz j) (pointK (base + S sz j)))
+
+/-- `U_j`'s coefficients: `Q_j + λ_j R_(j+1)`. -/
+def ustar (sz : List ℕ) (base : ℕ) (q : ℕ → E) (j a : ℕ) : E := fq sz q j a + lam sz base j * fq sz q (j + 1) a
+
+/-- The point `ω_(base + i)` in `E`. -/
+def xp (base i : ℕ) : E := ofK (point (base + i))
+
+variable {sz : List ℕ} {base : ℕ} {q : ℕ → E}
+
+theorem ex_le_ex0 (h : Hyp sz base q) {j : ℕ} (hj : j < sz.length) : ex sz j ≤ ex sz 0 := by
+  rcases Nat.eq_zero_or_pos j with rfl | hpos
+  · exact le_rfl
+  · exact (ex_lt h.desc hpos hj).le
+
+/-- `2^(e_j + 1) ∣ s_j`. -/
+theorem dvd_start (h : Hyp sz base q) {j : ℕ} (hj : j < sz.length) : 2 ^ (ex sz j + 1) ∣ base + S sz j :=
+  Nat.dvd_add ((Nat.pow_dvd_pow 2 (by have := ex_le_ex0 h hj; omega)).trans h.dvd) (dvd_S h.desc hj)
+
+theorem fq_zero (h : Hyp sz base q) {j a : ℕ} (ha : T sz ≤ S sz j + a) : fq sz q j a = 0 := h.zero _ ha
+
+theorem tail_le (h : Hyp sz base q) {j : ℕ} (hj : j < sz.length) : T sz - S sz j < 2 ^ (ex sz j + 1) := by
+  have h1 := tail_lt h.desc hj
+  have h2 := S_succ sz hj
+  have h3 := S_le_T sz (j + 1)
+  rw [pow_succ]; omega
+
+/-- `R_j` on fewer digits. -/
+theorem Rp_digits (h : Hyp sz base q) (j : ℕ) {k : ℕ} (hk : k ≤ basisSize) (hT : T sz - S sz j ≤ 2 ^ k) :
+    Rp sz q j = nov 0 k (fq sz q j) := by
+  unfold Rp
+  have := nov_extend k (fq sz q j) (fun a ha ↦ fq_zero h (by omega)) (basisSize - k)
+  rwa [Nat.add_sub_cancel' hk] at this
+
+/-- **`R_j = Q_j + w_(e_j) R_(j+1)`.** -/
+theorem R_split (h : Hyp sz base q) {j : ℕ} (hj : j < sz.length) :
+    Rp sz q j = nov 0 (ex sz j) (fq sz q j) + digitPoly (ex sz j) * Rp sz q (j + 1) := by
+  have hsm := h.small j hj
+  rw [Rp_digits h j (k := ex sz j + 1) (by omega) (tail_le h hj).le, nov_split,
+    Rp_digits h (j + 1) (k := ex sz j) (by omega) (tail_lt h.desc hj).le]
+  refine congrArg (_ + ·) (congrArg (_ * ·) (nov_congr 0 _ fun a _ ↦ ?_))
+  unfold fq
+  rw [S_succ sz hj, add_assoc]
+
+/-- `U_j = Q_j + λ_j R_(j+1)`. -/
+theorem U_eq (h : Hyp sz base q) {j : ℕ} (hj : j < sz.length) :
+    nov 0 (ex sz j) (ustar sz base q j) = nov 0 (ex sz j) (fq sz q j) + C (lam sz base j) * Rp sz q (j + 1) := by
+  unfold ustar
+  rw [nov_add, nov_smul, Rp_digits h (j + 1) (k := ex sz j) (by have := h.small j hj; omega)
+    (tail_lt h.desc hj).le]
+
+theorem digitPoly_eval_ofK (k : ℕ) (x : K) : (digitPoly k : E[X]).eval (ofK x) = ofK (sMap^[k] x) := by
+  rw [digitPoly_eval, ← Membership.Completeness.Honest.ofK_sq_iterate, ← Membership.Claims.Ntt.S_eq_sq]
+
+theorem base_add_lt (h : Hyp sz base q) {i : ℕ} (hi : i < T sz) : base + i < 2 ^ basisSize := by
+  have := h.fits; omega
+
+/-- **On block `j`, `w_(e_j) = λ_j`.** -/
+theorem digit_block (h : Hyp sz base q) {j i : ℕ} (hj : j < sz.length) (h1 : S sz j ≤ i)
+    (h2 : i < S sz (j + 1)) : (digitPoly (ex sz j) : E[X]).eval (xp base i) = lam sz base j := by
+  have hT := S_le_T sz (j + 1)
+  have hs1 := S_succ sz hj
+  have hsm := (h.small j hj).le
+  have hpos := Nat.one_le_two_pow (n := ex sz j)
+  unfold xp lam
+  rw [digitPoly_eval_ofK, iterate_pointK (base_add_lt h (by omega)) hsm,
+    wK_pointK (by have := base_add_lt h (show S sz j < T sz by omega); omega) hsm]
+  congr 2
+  have hd : 2 ^ ex sz j ∣ base + S sz j := (Nat.pow_dvd_pow 2 (Nat.le_succ _)).trans (dvd_start h hj)
+  have := shift_add_small (l := 0) hd (i := i - S sz j) (by rw [S_succ sz hj] at h2; omega)
+  rw [add_zero, show base + S sz j + (i - S sz j) = base + i by omega] at this
+  exact this
+
+/-- **On the later blocks, `w_(e_j) = λ_j + 1`.** -/
+theorem digit_later (h : Hyp sz base q) {j i : ℕ} (hj : j < sz.length) (h1 : S sz (j + 1) ≤ i)
+    (h2 : i < T sz) : (digitPoly (ex sz j) : E[X]).eval (xp base i) = lam sz base j + 1 := by
+  have hsm := (h.small j hj).le
+  have htl := tail_lt h.desc hj
+  have hs1 := S_succ sz hj
+  have hb : base + S sz j < 2 ^ basisSize := by have := base_add_lt h h2; omega
+  unfold xp lam
+  rw [digitPoly_eval_ofK, iterate_pointK (base_add_lt h h2) hsm, wK_pointK hb hsm]
+  obtain ⟨c, hc⟩ := dvd_start h hj
+  have hshift : (base + i) >>> ex sz j = 2 * c + 1 := by
+    rw [Nat.shiftRight_eq_div_pow,
+      show base + i = 2 ^ ex sz j * (2 * c + 1) + (i - S sz (j + 1)) by
+        have : 2 ^ ex sz j * (2 * c + 1) = 2 ^ (ex sz j + 1) * c + 2 ^ ex sz j := by ring
+        omega,
+      Nat.mul_add_div (by positivity), Nat.div_eq_of_lt (by omega), add_zero]
+  have hshift0 : (base + S sz j) >>> ex sz j = 2 * c := by
+    rw [Nat.shiftRight_eq_div_pow, hc, pow_succ, mul_assoc, Nat.mul_div_cancel_left _ (by positivity)]
+  rw [hshift, hshift0, point_odd, ofK_add, ofK_one]
+  rfl
+
 end Pi1.Complete.Core.Quot
 
 end
