@@ -1,10 +1,5 @@
--- Ported from formal/legacy/Kc5/Kc5/Pole.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here: the Lean port of `docs/membership/V5Z_POLES.md` §2–3 (the residue equations and the peeling step) and
--- §1's count, in the style of `formal/Kc3/Pole.lean` but with multiplicities, by cleared numerators and their
--- derivative at a label (`docs/LEAN_V5Z_PLAN.md`, risk R2). Generic in the cells, the terms and their owned cells;
--- `Kc5.Core` instantiates it on `V5zCore.Kc5`'s wiring.
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Pole.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Membership.F1.Numerators
@@ -17,7 +12,7 @@ public import Membership.F1.Numerators
 Terms `τ` own the edges `c → σ c` of their cells `own t`; term `t` has a pole of order `mu σ own t x ∈ {0, 1, 2}` at
 the label of `x`. Over the common denominator `Π (X + a)²`, at the root `−a x₀`:
 
-* **`residue_eq₂`** (order 2, `V5Z_POLES.md` (R2)): `numB = Σ_{μ_t(x₀) = 2} ε_t ρ_t`;
+* **`residue_eq₂`** (order 2, `docs/membership.md` §5 (R2)): `numB = Σ_{μ_t(x₀) = 2} ε_t ρ_t`;
 * **`residue_eq₁`** (order 1, (R1), (R1′)): the derivative is `Σ_{μ_t(x₀) = 1} ε_t ρ_t + Σ_{μ_t(x₀) = 2} ε_t ρ'_t`;
   every `ρ_t ≠ 0` (`eval_rest_ne_zero`, the labels distinct).
 * **`err_step`**: if `B`'s numerator is zero and every other term with a pole at `x₀` has no error, neither has
@@ -169,7 +164,7 @@ theorem eval_merged (ℓ : ι → K) (k : ι → ℕ) (hk1 : ∀ x, 1 ≤ k x) (
   rw [eval_add, eval_mul, eval_C, map_numA, map_numB, eval_numA _ hk1 σ _ hα, eval_numB _ σ own hk _ hα]
   ring
 
-/-- **The first challenge's count, generically** (`V5Z_POLES.md` §1): `Y³ ∉ K`; `hzero` says that the cleared
+/-- **The first challenge's count, generically** (`docs/membership.md` §5): `Y³ ∉ K`; `hzero` says that the cleared
 numerators' vanishing over `Π (X + ℓ)²` forces the copies and every error (`linearCopy_residues`, the peeling).
 Unless the copies hold and every error is zero, at most `n + d` values `α ∈ E` with no vanishing factor make
 `A(α) + Y³ B(α)` vanish. -/

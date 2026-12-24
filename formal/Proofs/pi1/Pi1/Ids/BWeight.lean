@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniSound/UniSound/Ids/Facts.lean (`towerWeight`: `tw1_loop`, `G0_eq`, `tw2_loop`, `twStage_getD`,
+-- b928045d:formal/legacy/UniSound/UniSound/Ids/Facts.lean (`towerWeight`: `tw1_loop`, `G0_eq`, `tw2_loop`, `twStage_getD`,
 -- `towP`, `twSum_succ`, `stages_loop`), on `Spec.Pi1.Tower.ringWeightE` (its stage's state `(power, g)`), the
 -- coefficients read by `FlockSound.Uni.towerCoefficients_getD`.
 module

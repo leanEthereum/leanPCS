@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniSound/UniSound/Ids/WeightMle.lean (`Mle`, `foldAll_prod`, `mle_lin`, `mle_block`) and
--- formal/legacy/UniKeccakSound/UniKeccakSound/IdsW/WeightMle.lean, on `weightAtE`'s contributions (`Pi1.Ids.Weight`).
+-- b928045d:formal/legacy/UniSound/UniSound/Ids/WeightMle.lean (`Mle`, `foldAll_prod`, `mle_lin`, `mle_block`) and
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsW/WeightMle.lean, on `weightAtE`'s contributions (`Pi1.Ids.Weight`).
 module
 
 public import Pi1.Ids.Limbs

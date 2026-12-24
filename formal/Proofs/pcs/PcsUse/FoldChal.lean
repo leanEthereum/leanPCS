@@ -73,14 +73,6 @@ theorem runIn_append_single {P : SpSt × SpSt → Prop} {s t : SpSt}
   | nil s => exact .cons s B [] y y hp (.nil y)
   | cons s B' bs y' t hp' _ ih => exact .cons s B' (bs ++ [B]) y' y hp' (ih hp)
 
-/-- A recorded log's queries, after another's. -/
-theorem mem_commitQueries_of_right {L L' : Rpm.Log} {e : Common.PermutationQuery KeccakState × KeccakState}
-    (T0 : PermutationTranscript) (he : e ∈ T0 ++ commitQueries L') :
-    e ∈ (T0 ++ commitQueries L) ++ commitQueries L' := by
-  rcases List.mem_append.mp he with h | h
-  · exact List.mem_append_left _ (List.mem_append_left _ h)
-  · exact List.mem_append_right _ h
-
 theorem commitQueries_nil : commitQueries [] = [] := rfl
 
 theorem append_commitQueries (T0 : PermutationTranscript) (L L' : Rpm.Log) :

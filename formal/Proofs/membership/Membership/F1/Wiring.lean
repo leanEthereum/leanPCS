@@ -1,8 +1,5 @@
--- Ported from formal/legacy/V5zCore/V5zCore/Kc5.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (`docs/LEAN_V5Z_PLAN.md`, WP0; `docs/membership/V5Z_POLES.md`, `docs/membership/V5Z.md` §1, §3). The
--- cells, roles and gate follow `formal/Kc3/Protocol.lean`.
+-- Ported from b928045d:formal/legacy/V5zCore/V5zCore/Kc5.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Mathlib.Algebra.Polynomial.Eval.Defs
@@ -14,27 +11,25 @@ public import Mathlib.LinearAlgebra.Dimension.Finrank
 /-!
 # `Kc5`: the half domain's wiring, the terms, ownership and the pole condition (P5z)
 
-Abstract over a field `K` (the labels and the extracted witness are `K`-valued, `V5Z_POLES.md` §1); `E` enters only
+Abstract over a field `K` (the labels and the extracted witness are `K`-valued, `docs/membership.md` §5); `E` enters only
 through the merge by `Y³` (`MergeY3`).
 
 * **Cells** `Row × Fin 4`, roles `0 = X`, `1 = Y`, `2 = C`, `3 = V` (as `Kc3`); the gate `v + y + c + x c`.
-  **v5c** (`docs/night/mgas.md`): `X = ũ(y)`, `Y = ṽ(y)`, `C = ṽ(y + 1)`, `V = ũ(y + 1)` (the copy slot at `y` pairs
+  **v5c** (`docs/membership.md` §3): `X = ũ(y)`, `Y = ṽ(y)`, `C = ṽ(y + 1)`, `V = ũ(y + 1)` (the copy slot at `y` pairs
   `ũ(y)` with `ṽ(y + 1)`: a row's `X` and `C`).
 * **The wiring** (`Wiring Row`): the permutation `σ` of the cells and the eleven anchor rows, pin `k` the `V` cell of
   anchor `k` (a `ũ`-position on `R' + 1`).
 * **Terms** (`Term Row = Row ⊕ Fin 11`): a row's gate error, a pin's error. **Ownership** (`Owns`): the edge of cell
   `c` is `c → σ c`; row `r` owns the edges of `(r, X)` and `(r, C)`, pin `k` the edge of its cell. A term has a
   **pole at cell `x`** (`PoleAt`) when it owns `in(x)` (the edge of `σ⁻¹ x`) or `out(x)` (the edge of `x`).
-* **The peeling** (`Peeled`, `V5Z_POLES.md` §3): the least set of terms closed under "`t` has a pole at some `x`
+* **The peeling** (`Peeled`, `docs/membership.md` §5): the least set of terms closed under "`t` has a pole at some `x`
   where every other term with a pole at `x` is peeled". **(P5z)** (`P5z`): every term is peeled. (The peeling loop
   of `half::peel` ends with exactly the peeled terms.)
-* **The errors' part** `B(α) = Σ_t ε_t / Π_{owned edges c} (α + ℓ c)(α + ℓ σc)` (`errorsPart`) and **the copy part**
-  `A(α) = Σ_c (w c + w (σ⁻¹ c)) / (α + ℓ c)` (`copyPart`), in `RatFunc K`.
+* **The denominators** (`edgeDen`, `termDen`) of the errors' part `B(α) = Σ_t ε_t / Π_{owned edges c} (α + ℓ c)(α + ℓ σc)`
+  and of the copy part `A(α) = Σ_c (w c + w (σ⁻¹ c)) / (α + ℓ c)`; `MergeY3`, the merge by `Y³ ∉ K`.
 * **The half domain** (`Params`): the rows' points `R' ⊂ K`, `γ`, the labels `ℓ(r, X) = y_r`, `ℓ(r, Y) = y_r + γ`,
   `ℓ(r, C) = y_r + 1 + γ`, `ℓ(r, V) = y_r + 1` (`half::label`), distinct; `T' = R' ∪ (R' + 1)` sums polynomials of
   degree `≤ |T'| − 2` to zero.
-
-The statements proved (`Core.lean`): `MergeY3`, `LinearCopyResidues`, `ErrorsZero`.
 -/
 
 open Polynomial
@@ -73,7 +68,7 @@ def Owns : Term Row → Cell Row → Prop
 /-- **Term `t` has a pole at cell `x`**: it owns `in(x)`, the edge `σ⁻¹ x → x`, or `out(x)`, the edge `x → σ x`. -/
 def PoleAt (t : Term Row) (x : Cell Row) : Prop := W.Owns t (W.σ.symm x) ∨ W.Owns t x
 
-/-- **The peeling** (`V5Z_POLES.md` §3): `t` is peeled when it has a pole at a cell where every other term with a
+/-- **The peeling** (`docs/membership.md` §5): `t` is peeled when it has a pole at a cell where every other term with a
 pole there is peeled. -/
 inductive Peeled : Term Row → Prop
   | step (t : Term Row) (x : Cell Row) (hx : W.PoleAt t x)
@@ -92,28 +87,9 @@ noncomputable def termDen (ℓ : Cell Row → K) : Term Row → K[X]
   | .inl r => W.edgeDen ℓ (r, 0) * W.edgeDen ℓ (r, 2)
   | .inr k => W.edgeDen ℓ (W.pinCell k)
 
-/-- **The errors' part** `B(α) = Σ_t ε_t / termDen t` (`V5Z_POLES.md` §1, the constants `c_R`, `κ_k` folded into
-`ε`). -/
-noncomputable def errorsPart (ℓ : Cell Row → K) (ε : Term Row → K) : RatFunc K :=
-  ∑ t, algebraMap K[X] (RatFunc K) (C (ε t)) / algebraMap K[X] (RatFunc K) (W.termDen ℓ t)
-
-/-- **The copy part** `A(α) = Σ_c (w c + w (σ⁻¹ c)) / (α + ℓ c)` (`V3.md` §2; residues in `K`). -/
-noncomputable def copyPart (ℓ : Cell Row → K) (w : Cell Row → K) : RatFunc K :=
-  ∑ c, algebraMap K[X] (RatFunc K) (C (w c + w (W.σ.symm c))) / algebraMap K[X] (RatFunc K) (X + C (ℓ c))
-
-/-- **The pole theorem** (`V5Z_POLES.md` §3): under (P5z), with distinct labels, `B ≡ 0` forces every error
-to zero. -/
-def ErrorsZero (ℓ : Cell Row → K) : Prop :=
-  Function.Injective ℓ → W.P5z → ∀ ε : Term Row → K, W.errorsPart ℓ ε = 0 → ∀ t, ε t = 0
-
-/-- **The linear copy argument's residues** (`V3.md` §2): with distinct labels, `A ≡ 0` iff the values are
-constant on `σ`'s cycles. -/
-def LinearCopyResidues (ℓ : Cell Row → K) : Prop :=
-  Function.Injective ℓ → ∀ w : Cell Row → K, W.copyPart ℓ w = 0 ↔ ∀ c, w (W.σ c) = w c
-
 end Wiring
 
-/-- **The merge by `θ ∉ K`** (`V5Z_POLES.md` §1, "Merging by `Y³`"), on cleared numerators: `a + θ b = 0`
+/-- **The merge by `θ ∉ K`** (`docs/membership.md` §5, "Merging by `Y³`"), on cleared numerators: `a + θ b = 0`
 over `E` with `a, b` over `K` forces `a = b = 0`. -/
 def MergeY3 (K E : Type*) [Field K] [Field E] [Algebra K E] : Prop :=
   ∀ θ : E, θ ∉ Set.range (algebraMap K E) → ∀ a b : K[X],
@@ -126,7 +102,7 @@ def MergeY3 (K E : Type*) [Field K] [Field E] [Algebra K E] : Prop :=
 def label {K : Type*} [Field K] {R' : Finset K} (γ : K) (c : Cell R') : K :=
   c.1.1 + (if c.2 = 2 ∨ c.2 = 3 then 1 else 0) + (if c.2 = 1 ∨ c.2 = 2 then γ else 0)
 
-/-- **The half domain's parameters** (`V5Z.md` §1): the rows' points `R'` (`y_r = point(2r)`), `γ = β_23`, the
+/-- **The half domain's parameters** (`docs/membership.md` §2): the rows' points `R'` (`y_r = point(2r)`), `γ = β_23`, the
 wiring on the cells `R' × Fin 4`, the labels distinct, and `T' = R' ∪ (R' + 1)` summing low-degree polynomials to
 zero (`Cantor.sum_cells_eq_zero` on `T'`). -/
 structure Params (K : Type*) [Field K] [DecidableEq K] where

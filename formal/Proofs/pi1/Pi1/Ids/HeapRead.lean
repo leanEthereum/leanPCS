@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Model.lean (`c1ValK`, `tableBlockKK`, `memTupleKK`, `bcTupleKK`,
--- `blockKK`, `finKK`, `hdK`) and formal/legacy/UniSound/UniSound/Ids/Bridges.lean (`HeapGood`), on `Pi1.Stack`'s
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Model.lean (`c1ValK`, `tableBlockKK`, `memTupleKK`, `bcTupleKK`,
+-- `blockKK`, `finKK`, `hdK`) and b928045d:formal/legacy/UniSound/UniSound/Ids/Bridges.lean (`HeapGood`), on `Pi1.Stack`'s
 -- reading of `C1` (`kvColumn`) and the instance's flushes and boundary (`KeccakVm.keccakIsaInstance`).
 module
 

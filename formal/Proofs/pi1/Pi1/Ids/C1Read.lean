@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/IdsMain/Reading.lean (`c1LimbsK`, `c1AbsentK`, `setupLimbsK`) and
--- formal/legacy/UniSound/UniSound/Ids/Leaves.lean (`fp_eq`), on `Spec.Pi1.c1Columns`, `setupColumns`
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsMain/Reading.lean (`c1LimbsK`, `c1AbsentK`, `setupLimbsK`) and
+-- b928045d:formal/legacy/UniSound/UniSound/Ids/Leaves.lean (`fp_eq`), on `Spec.Pi1.c1Columns`, `setupColumns`
 -- (`crates/leanvm/univariate/src/verifier.rs`, `c1_columns`, `setup_columns`).
 module
 

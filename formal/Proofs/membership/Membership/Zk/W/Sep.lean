@@ -5,7 +5,7 @@ public import Membership.Zk.W.Basic
 /-!
 # Separation on a set of lanes: (N3′) and (N5′)
 
-`docs/night/mmask.md` §3: the eight (nine) `eq` vectors of the lines of the claim's (the
+`docs/membership.md` §6.4: the eight (nine) `eq` vectors of the lines of the claim's (the
 out-of-domain) point and the conjugates of the fold challenges stay independent when restricted to
 the groups `G` (the lanes `L`), by **triangular separation**: each point has a product
 `Π_b (t_b − κ_b)` that is not zero at it, is zero at the points after it, and is supported (as a
