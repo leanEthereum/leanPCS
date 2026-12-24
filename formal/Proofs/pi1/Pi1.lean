@@ -57,6 +57,7 @@ public import Pi1.Complete.Core.Rel
 public import Pi1.Complete.Core.Batch
 public import Pi1.Complete.TraceShape
 public import Pi1.Complete.Residual
+public import Pi1.Complete.Core.Flock
 
 /-!
 # Pi1
