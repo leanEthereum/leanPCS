@@ -459,6 +459,141 @@ theorem public_count_le (shape : Spec.Pi1.Shape) : 2 ^ shape.logMemory - 2 ≤ S
   dsimp only
   omega
 
+/-! ## `Q_W` -/
+
+theorem mem_partsFrom {shape : Spec.Pi1.Shape} {gamma : E} : ∀ (l : List Spec.KeccakVm.Table) (p : E)
+    (part : ConstraintPart), part ∈ AtT.partsFrom shape gamma l p →
+      ∃ table ∈ l, ∃ p', part = partOf shape gamma table p'
+  | [], _, _, h => by simp [AtT.partsFrom] at h
+  | t :: l, p, part, h => by
+    unfold AtT.partsFrom at h
+    rcases List.mem_cons.mp h with rfl | h'
+    · exact ⟨t, by simp, p, rfl⟩
+    · obtain ⟨table, hm, p', hp⟩ := mem_partsFrom l _ part h'
+      exact ⟨table, List.mem_cons_of_mem _ hm, p', hp⟩
+
+theorem mem_constraintParts {shape : Spec.Pi1.Shape} {gamma : E} {part : ConstraintPart}
+    (h : part ∈ (constraintParts shape gamma).1) : ∃ table ∈ Spec.KeccakVm.tables, ∃ p', part = partOf shape gamma table p' := by
+  rw [AtT.constraintParts_eq] at h
+  exact mem_partsFrom _ _ part h
+
+/-- A quotient that holds and fits has no coefficient from its count on. -/
+theorem getD_zero_of_fits {q : Quot} (hh : q.holds = true) (hf : q.fits = true) {i : ℕ} (hi : q.count ≤ i) :
+    q.novel.getD i 0 = 0 := by
+  unfold Quot.fits at hf
+  rw [hh] at hf
+  simp only [↓reduceIte, List.all_eq_true, List.mem_range', beq_iff_eq] at hf
+  by_cases hs : i < q.novel.size
+  · exact hf i ⟨i - q.count, by omega, by omega⟩
+  · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]; rfl
+
+theorem foldl_add_sum {α : Type} (f : α → E) : ∀ (l : List α) (a : E),
+    l.foldl (fun acc x ↦ acc + f x) a = a + (l.map f).sum
+  | [], a => by simp
+  | x :: l, a => by rw [List.foldl_cons, foldl_add_sum f l, List.map_cons, List.sum_cons]; ring
+
+/-- **A table's part at `c2Of`'s arguments**, with the quotient's own coefficients (`quoOfT`). -/
+theorem honest_part_quo {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
+    (hF : TraceFacts trace program publicInput)
+    (hok : coordOK (trace.shape.heights.getD Spec.KeccakVm.opSha3 0) = true)
+    (hsmall : ∀ t < Spec.KeccakVm.nTables, trace.shape.heights.getD t 0 ≤ 24) (gamma p : E)
+    {table : Spec.KeccakVm.Table} (ht : table ∈ Spec.KeccakVm.tables) :
+    numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
+        nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) *
+          digitPoly (trace.shape.heights.getD table.opcode 0) ∧
+      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+        (invOfT trace table.opcode) (qflockOf trace)).holds = true ∧
+      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+        (invOfT trace table.opcode) (qflockOf trace)).fits = true := by
+  obtain ⟨q, hq, hnum, hnov, hh, hf⟩ := honest_part_exact hF hok hsmall gamma p ht
+  refine ⟨?_, hh, hf⟩
+  rw [hnum]
+  have hpr : (partOf trace.shape gamma table p).r = trace.shape.heights.getD table.opcode 0 := partOf_r _ _ _ _
+  have hsm := hsmall _ (opcode_lt ht)
+  obtain ⟨-, -, -, hU⟩ := partOf_count trace.shape gamma p table
+  have hc : (partOf trace.shape gamma table p).count + 2 ^ (partOf trace.shape gamma table p).r ≤ 2 ^ 32 := by
+    rw [hpr]
+    have hn : 2 ^ trace.shape.heights.getD table.opcode 0 ≤ 2 ^ 24 := Nat.pow_le_pow_right (by norm_num) hsm
+    have h1 : (2 ^ trace.shape.heights.getD table.opcode 0 - 1) * (1 + table.countColumns.length) ≤
+        2 ^ trace.shape.heights.getD table.opcode 0 * 87 :=
+      Nat.mul_le_mul (Nat.sub_le _ _) (by have := countColumns_len ht; omega)
+    have h2 : trace.shape.heights.getD table.opcode 0 * (2 ^ trace.shape.heights.getD table.opcode 0 / 2) ≤
+        24 * 2 ^ trace.shape.heights.getD table.opcode 0 :=
+      Nat.mul_le_mul hsm (Nat.div_le_self _ _)
+    omega
+  have hcT := count_le_T (by rw [hpr]; omega) hc
+  have hn : nov 0 Spec.Membership.basisSize q =
+      nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) :=
+    Membership.Completeness.Novel.nov_congr 0 _ fun a _ ↦ by
+      unfold quoOfT
+      rw [partOf_t, hnov, getD_of_ofFn hq hcT]
+  rw [hn]
+
+/-- **`Q_W` at `c2Of`'s arguments is exact and fits**: each table's numerator is its quotient times `w_r`
+(`quoOfT`), the public part's numerator its quotient times `w_1`, and `Q_W`, the sum of the parts, holds, fits
+`constraintCount`, its coefficients the parts' sums. -/
+theorem constraint_exact {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
+    (hF : TraceFacts trace program publicInput)
+    (hok : coordOK (trace.shape.heights.getD Spec.KeccakVm.opSha3 0) = true)
+    (hsmall : ∀ t < Spec.KeccakVm.nTables, trace.shape.heights.getD t 0 ≤ 24)
+    (hlm30 : trace.shape.logMemory ≤ 30) (gamma : E) :
+    let lm := trace.shape.logMemory
+    let memory := (List.range 4).map fun k ↦ novelK lm (trace.memory.getD k #[])
+    let words := (List.range 4).map fun k ↦ Spec.Pi1.beWord ((trace.publicInput.drop (8 * k)).take 8)
+    let lines := [(K.ofLane (words.getD 0 0), K.ofLane (words.getD 2 0)),
+      (K.ofLane (words.getD 1 0), K.ofLane (words.getD 3 0)), (0, 0)]
+    let publicPart := publicQuotient lm (memory.take 3) (constraintParts trace.shape gamma).2 lines
+    let qp := fun a ↦ publicPart.novel.getD a 0
+    let tableParts := (constraintParts trace.shape gamma).1.map fun part ↦
+      constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)
+    (∀ table ∈ Spec.KeccakVm.tables, ∀ p,
+      numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
+        nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) *
+          digitPoly (trace.shape.heights.getD table.opcode 0)) ∧
+      pubNum lm (memory.take 3) (constraintParts trace.shape gamma).2 lines =
+        nov 0 Spec.Membership.basisSize qp * digitPoly 1 ∧
+      (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).holds = true ∧
+      (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).fits = true ∧
+      ∀ a, (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).novel.getD a 0 =
+        ((constraintParts trace.shape gamma).1.map fun part ↦ quoOfT trace part a).sum + qp a := by
+  intro lm memory words lines publicPart qp tableParts
+  obtain ⟨q0, hq0, hnum0, hnov0, hh0, hf0⟩ := publicQuotient_honest hF hlm30 (constraintParts trace.shape gamma).2
+  have hpq : ∀ a, qp a = q0 a := by
+    intro a
+    have hv := hF.valid
+    have hcT : 2 ^ lm - 2 ≤ T (prefixSizes (2 ^ lm - 2) (lm - 2)) := count_le_T (by omega) (by
+      have : 2 ^ lm ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hlm30
+      have : (2 : ℕ) ^ 30 + 2 ^ 30 ≤ 2 ^ 32 := by norm_num
+      omega)
+    show (publicQuotient lm (memory.take 3) (constraintParts trace.shape gamma).2 lines).novel.getD a 0 = q0 a
+    rw [hnov0, getD_of_ofFn hq0 hcT]
+  -- The parts' facts.
+  have hpart : ∀ part ∈ (constraintParts trace.shape gamma).1,
+      (constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)).holds = true ∧
+      (constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)).fits = true ∧
+      part.count ≤ Spec.Pi1.constraintCount trace.shape := by
+    intro part hp
+    obtain ⟨table, ht, p', rfl⟩ := mem_constraintParts hp
+    obtain ⟨-, hh, hf⟩ := honest_part_quo hF hok hsmall gamma p' ht
+    rw [partOf_t]
+    exact ⟨hh, hf, partOf_count_le ht⟩
+  refine ⟨fun table ht p ↦ (honest_part_quo hF hok hsmall gamma p ht).1, ?_, ?_⟩
+  · have hn : nov 0 Spec.Membership.basisSize q0 = nov 0 Spec.Membership.basisSize qp :=
+      Membership.Completeness.Novel.nov_congr 0 _ fun a _ ↦ (hpq a).symm
+    rw [hnum0, hn]
+  · have hok' := sumParts_ok (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape) (fun q hq ↦ by
+      rcases List.mem_append.mp hq with hq | hq
+      · obtain ⟨part, hp, rfl⟩ := List.mem_map.mp hq
+        obtain ⟨hh, hf, hle⟩ := hpart part hp
+        exact ⟨hh, fun i hi ↦ getD_zero_of_fits hh hf (le_trans hle hi)⟩
+      · rw [List.mem_singleton] at hq
+        subst hq
+        exact ⟨hh0, fun i hi ↦ getD_zero_of_fits hh0 hf0 (le_trans (public_count_le trace.shape) hi)⟩)
+    refine ⟨hok'.1, hok'.2, fun a ↦ ?_⟩
+    rw [sumParts_getD, List.foldl_append, foldl_add_sum, foldl_add_sum, zero_add, List.map_singleton,
+      List.sum_singleton, List.map_map]
+    rfl
+
 end Pi1.Complete.Core.QuotHonest
 
 end
