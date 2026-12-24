@@ -126,20 +126,21 @@ theorem dvd_T {L : List ℕ} {g : ℕ} (h : ∀ e ∈ L, g ≤ e) : 2 ^ g ∣ T 
 
 /-! ## `prefixQuotient` -/
 
-/-- **`prefixQuotient` on a numerator vanishing on `V_r`**: the quotient is `Q` with `N = Q · w_r`, `Q`'s coefficients
-`q` zero from `count` on; its check holds and it fits. -/
-theorem prefixQuotient_exact {r count : ℕ} {piece : ℕ → ℕ → Array E} {N : E[X]} (hr : r ≤ 32)
-    (hc : count + 2 ^ r ≤ 2 ^ 32) (hvan : ∀ j < 2 ^ r, N.eval (ofK (point j)) = 0)
-    (hdeg : N.natDegree < count + 2 ^ r)
+/-- **`prefixQuotient` on a numerator vanishing on `V_d`** (`d ≤ r`, the pieces divided by `w_d`): the quotient is `Q`
+with `N = Q · w_d`, `Q`'s coefficients `q` zero from `count` on; its check holds and it fits. -/
+theorem prefixQuotient_exact {r d count : ℕ} {piece : ℕ → ℕ → Array E} {N : E[X]} (hr : r ≤ 32) (hd : d ≤ r)
+    (hc : count + 2 ^ r ≤ 2 ^ 32) (hvan : ∀ j < 2 ^ d, N.eval (ofK (point j)) = 0)
+    (hdeg : N.natDegree < count + 2 ^ d)
     (hpiece : ∀ first p, 2 ^ r ≤ first → first + 2 ^ p ≤ 2 ^ basisSize →
       (piece first p).size = 2 ^ p ∧ ∀ i < 2 ^ p,
-        (piece first p).getD i 0 = N.eval (ofK (point (first + i))) * wInv r (first + i)) :
-    ∃ q : ℕ → E, (∀ a, count ≤ a → q a = 0) ∧ N = nov 0 basisSize q * digitPoly r ∧
+        (piece first p).getD i 0 = N.eval (ofK (point (first + i))) * wInv d (first + i)) :
+    ∃ q : ℕ → E, (∀ a, count ≤ a → q a = 0) ∧ N = nov 0 basisSize q * digitPoly d ∧
       (prefixQuotient r count piece).novel =
         Array.ofFn (n := T (prefixSizes count (r - 2))) (fun a ↦ q a.val) ∧
       (prefixQuotient r count piece).holds = true ∧ (prefixQuotient r count piece).fits = true := by
   have h36 : basisSize = 36 := rfl
   have h32 : (2 : ℕ) ^ 32 < 2 ^ basisSize := by rw [h36]; norm_num
+  have hdr : 2 ^ d ≤ 2 ^ r := Nat.pow_le_pow_right (by norm_num) hd
   obtain ⟨Q, hNQ, hQ⟩ := div_of_vanishing (by omega) hvan hdeg
   obtain ⟨q, hq, hqz⟩ := exists_nov basisSize Q (by
     rcases hQ with h | h
