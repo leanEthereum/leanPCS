@@ -8,8 +8,8 @@ public import Membership.Completeness.Frame
 # The deterministic core from its pieces
 
 **`Bad`**: the honest run's bus draw makes a pulled tuple's fingerprint (or the initial state's) vanish
-(`BadBetaAt`), or its point draw `t` is a point of the domain the verifier takes digits of (`BadTAt`), or `y_0(t)` is
-`t` or the first coordinate of Flock's point (`BadYAt`).
+(`BadBetaAt`), or its point draw makes `y_0(t)` (the first coordinate of the point the `SHA3` slots are read at) `t` or
+the first coordinate of Flock's point (`BadYAt`). The relations at `t` hold at every `t` (`RelationsAtT`).
 
 **`CorePieces`**: the facts the core is assembled from, each another fork's statement (`Defs.lean`): the honest
 trace's facts, the relations at `t`, `C2`'s layout and the claims' order, Flock's completeness and Flock's ring
@@ -39,10 +39,6 @@ def BadBetaAt (g : KeccakState → KeccakState) (deployment : Deployment) (choic
   ∃ a : StagesA g deployment choice,
     BadBeta a.trace deployment.program (busSquares (a.bus.getD 0 0) 4) (a.bus.getD 1 0)
 
-/-- **A degenerate point draw**: the honest run's `t` is a point of the domain the verifier takes digits of. -/
-def BadTAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) : Prop :=
-  ∃ s : Stages g deployment choice, BadT s.trace.shape (s.pointDraw.getD 0 0)
-
 /-- **A degenerate point draw for the slots**: on the honest run, `y_0(t)` is `t` or the first coordinate of Flock's
 point (`Stages.BadY`). -/
 def BadYAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) : Prop :=
@@ -50,7 +46,7 @@ def BadYAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice :
 
 /-- **The degenerate challenges** of the honest run at `g`. -/
 def Bad (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) : Prop :=
-  BadBetaAt g deployment choice ∨ BadTAt g deployment choice ∨ BadYAt g deployment choice
+  BadBetaAt g deployment choice ∨ BadYAt g deployment choice
 
 /-! ## The pieces -/
 

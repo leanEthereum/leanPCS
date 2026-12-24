@@ -164,9 +164,8 @@ theorem coreFacts_of_pieces (P : CorePieces) : CoreFacts Bad := by
     fun h ↦ hbad (Or.inl ⟨a, h⟩)
   obtain ⟨s, hs⟩ := stages_of P hD hV a hb
   subst hs
-  have ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0) := fun h ↦ hbad (Or.inr (Or.inl ⟨s, h⟩))
-  have hy : ¬ s.BadY := fun h ↦ hbad (Or.inr (Or.inr ⟨s, h⟩))
-  obtain ⟨point, values, c', B, hbatch, hw, hstream, hlen, hfin⟩ := batch_of P hD hV s hb ht hy
+  have hy : ¬ s.BadY := fun h ↦ hbad (Or.inr ⟨s, h⟩)
+  obtain ⟨point, values, c', B, hbatch, hw, hstream, hlen, hfin⟩ := batch_of P hD hV s hb hy
   have hp := proveAt_eq P hD hV s hbatch
   rcases h1 : Id.run (openingWith (permOf g) s.c1 point) with _ | a1 <;>
     rcases h2 : Id.run (openingWith (permOf g) s.c2c point) with _ | a2 <;>
