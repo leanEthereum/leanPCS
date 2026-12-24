@@ -8,7 +8,6 @@ module
 
 public import Membership.F0.Kc3.BridgeSim
 public import Membership.F0.Circ.Wiring
-public import Mathlib.Data.List.Nodup
 
 @[expose] public section
 

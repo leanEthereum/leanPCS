@@ -5,6 +5,10 @@ module
 
 public import Membership.F0.Today
 public import Membership.F0.Kc3.Membership
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Data.List.GetD
+public import Mathlib.Data.List.Nodup
 
 @[expose] public section
 
