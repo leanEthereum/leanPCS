@@ -758,13 +758,123 @@ theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 34 ≤ 2 ^ 191) :
 /-! ## The run and the ideal opening -/
 
 set_option exponentiation.threshold 600 in
+/-- The freshness term is at least one past its range. -/
+theorem one_le_freshError {Q : Nat} (hbig : ¬Q + 2 ^ 34 ≤ 2 ^ 191) : (1 : ℝ) ≤ freshError Q := by
+  have hbig : (2 : ℝ) ^ 191 ≤ (Q : ℝ) + 2 ^ 34 := by exact_mod_cast (not_le.mp hbig).le
+  unfold freshError
+  have := (one_le_div (by positivity : (0 : ℝ) < 2 ^ 191)).mpr hbig
+  have h20 : (0 : ℝ) ≤ ((Q : ℝ) + 2 ^ 36) / 2 ^ 309 := by positivity
+  linarith
+
+/-- **The best point and batching challenge at each out-of-domain point**: a bound `G z` on the
+views in `B` of the ideal challenges at `z`, over every point the layout hides and every batching
+challenge, whose average over the ideal out-of-domain points is at most `δ`, if every ideal
+opening meets `B` with probability at most `δ`. -/
+theorem exists_best_coins {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
+    (B : Vector E n → List E → Level0Coins → Prop) (δ : ℝ≥0∞)
+    (hB : ∀ choose : List E → Vector E n × E, (∀ z, ZkLayout.hides (choose z).1 = true) →
+      ∀ queries : ProbComp (List Nat),
+        (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
+        Pr{let b ← idealOpening (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c)
+            choose queries}[b] ≤ δ) :
+    ∃ G : List E → ProbComp Prop,
+      (∀ (z : List E) (p : Vector E n) (ε : E), ZkLayout.hides p = true →
+        Pr{let b ← idealCoins logInvRate (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c)
+            p z ε}[b] ≤ Pr{let b ← G z}[b]) ∧
+      Pr{let b ← idealPoint (n + 2) (zkAttempts - 1) >>= fun w ↦ G (List.ofFn w)}[b] ≤ δ := by
+  by_cases hex : ∃ p₀ : Vector E n, ZkLayout.hides p₀ = true
+  swap
+  · exact ⟨fun _ ↦ pure False, fun z p ε hp ↦ absurd ⟨p, hp⟩ hex,
+      (prEvent_bind_le _ _ fun w _ ↦ (prEvent_pure_of_not id).le).trans zero_le⟩
+  have : Finite (Vector E n) :=
+    Finite.of_injective (fun v : Vector E n ↦ fun i : Fin n ↦ v[i])
+      fun a b h ↦ Vector.ext fun i hi ↦ congrFun h ⟨i, hi⟩
+  let coins := fun (z : List E) (pe : Vector E n × E) ↦ prEvent (idealCoins logInvRate
+    (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) pe.1 z pe.2)
+  have hch : ∀ z : List E, ∃ pe : Vector E n × E, ZkLayout.hides pe.1 = true ∧
+      ∀ (p : Vector E n) (ε : E), ZkLayout.hides p = true → coins z (p, ε) ≤ coins z pe := by
+    intro z
+    obtain ⟨p₀, hp₀⟩ := hex
+    have : Nonempty {pe : Vector E n × E // ZkLayout.hides pe.1 = true} := ⟨⟨(p₀, 0), hp₀⟩⟩
+    obtain ⟨pe, hpe⟩ := Finite.exists_max
+      fun pe : {pe : Vector E n × E // ZkLayout.hides pe.1 = true} ↦ coins z pe.1
+    exact ⟨pe.1, pe.2, fun p ε hp ↦ hpe ⟨(p, ε), hp⟩⟩
+  choose ch hch1 hch2 using hch
+  refine ⟨fun z ↦ idealCoins logInvRate (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c)
+    (ch z).1 z (ch z).2, fun z p ε hp ↦ hch2 z p ε hp, ?_⟩
+  have h := hB ch hch1 (zkQueries n logInvRate) (zkQueries_length_proved hvalid)
+  rwa [idealOpening_eq] at h
+
+set_option exponentiation.threshold 600 in
+/-- **The terms of the run, added up**: `δ`, one attempt's error, the plants' and the hits' are
+within `δ`, the term of the proofs of work, the freshness term less its tail and the choice's
+term, when the steps' real terms are (`fresh_tail`). -/
+theorem runTerms_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) {Q₁ Q₂ : Nat}
+    (δ : ℝ≥0∞) {Q : Nat} {tail : ℝ} (hβ0 : 0 ≤ freshError Q - tail)
+    (hterms : hitErr Q₁ Q₂ + (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
+        invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
+        openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
+      (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost)) ≤
+      freshError Q - tail + (Q₂ : ℝ) / 2 ^ 192) :
+    δ + attErr (Q₁ + zkAttempts * plantCost) Q₂ + pErr n zkAttempts Q₁ +
+        ENNReal.ofReal (hitErr Q₁ Q₂) ≤
+      δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail) +
+        ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192) := by
+  have ha := announceErr_nonneg (Q₁ + zkAttempts * plantCost) Q₂
+  have hb := invErr_nonneg (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1
+  have hc := openErr_nonneg (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)
+  have hd := plantErr_nonneg Q₁
+  have he := plantErr_nonneg (Q₁ + plantCost)
+  have hh := hitErr_nonneg Q₁ Q₂
+  have e1 : attErr (Q₁ + zkAttempts * plantCost) Q₂ =
+      ENNReal.ofReal (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
+        invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
+        openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
+      ENNReal.ofReal grindError := by
+    rw [attErr, ENNReal.ofReal_add (add_nonneg ha hb) hc, ENNReal.ofReal_add ha hb]
+    ring
+  have e2 : pErr n zkAttempts Q₁ ≤
+      ENNReal.ofReal (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost)) := by
+    show ENNReal.ofReal (plantErr Q₁) + _ * (ENNReal.ofReal (plantErr (Q₁ + plantCost)) +
+      _ * 0) ≤ _
+    rw [mul_zero, add_zero, ENNReal.ofReal_add hd (mul_nonneg (by positivity) he),
+      ENNReal.ofReal_mul (by positivity)]
+    exact add_le_add le_rfl (mul_le_mul' (prEvent_refused_le hvalid) le_rfl)
+  calc _ ≤ δ + (ENNReal.ofReal (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
+          invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
+          openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
+        ENNReal.ofReal grindError) +
+        ENNReal.ofReal (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost)) +
+        ENNReal.ofReal (hitErr Q₁ Q₂) := by
+        rw [e1]
+        exact add_le_add (add_le_add le_rfl e2) le_rfl
+    _ = δ + ENNReal.ofReal grindError + ENNReal.ofReal (hitErr Q₁ Q₂ +
+          (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
+            invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
+            openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
+          (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost))) := by
+        rw [ENNReal.ofReal_add (add_nonneg hh (add_nonneg (add_nonneg ha hb) hc))
+            (add_nonneg hd (mul_nonneg (by positivity) he)),
+          ENNReal.ofReal_add hh (add_nonneg (add_nonneg ha hb) hc)]
+        ring
+    _ ≤ δ + ENNReal.ofReal grindError +
+          ENNReal.ofReal (freshError Q - tail + (Q₂ : ℝ) / 2 ^ 192) :=
+        add_le_add le_rfl (ENNReal.ofReal_le_ofReal hterms)
+    _ = δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail) +
+          ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192) := by
+        rw [ENNReal.ofReal_add hβ0 (by positivity)]
+        ring
+
+set_option exponentiation.threshold 600 in
 /-- **The run against the ideal opening.** Let `B` be a set of
 challenges that a view (`StopView`) of the challenges of the ideal opening meets with
 probability at most `δ`, and that holds at the out-of-domain points the layout does not admit
 (`ZkLayout.oodOk`). Then in the Merkle-lazy run of the strategy on the honest
 table, after the choice of an environment of at most `Q` calls, the history has a mismatch, or
 the challenges of its opening are in `B`, or a proof of work of the opening finds no nonce, with
-probability at most `δ` plus the freshness term and the term of the proofs of work. -/
+probability at most `δ` plus the freshness term and the term of the proofs of work. The choice of
+the environment (`choice_step_proved`), then the run for the best ideal challenges
+(`exists_best_coins`, `runHas_le`), the terms added up (`runTerms_le`). -/
 theorem run_le_ideal {env : Environment} {Q : Nat}
     (hD : env.CallsAtMost Q)
     (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop) (δ : ℝ≥0∞)
@@ -783,114 +893,26 @@ theorem run_le_ideal {env : Environment} {Q : Nat}
       δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
   by_cases hsmall : Q + 2 ^ 34 ≤ 2 ^ 191
   swap
-  · -- the freshness term is at least one
-    have h1 : (1 : ℝ) ≤ freshError Q := by
-      have hbig : (2 : ℝ) ^ 191 ≤ (Q : ℝ) + 2 ^ 34 := by exact_mod_cast (not_le.mp hsmall).le
-      unfold freshError
-      have := (one_le_div (by positivity : (0 : ℝ) < 2 ^ 191)).mpr hbig
-      have h20 : (0 : ℝ) ≤ ((Q : ℝ) + 2 ^ 36) / 2 ^ 309 := by positivity
-      linarith
-    calc _ ≤ (1 : ℝ≥0∞) := prEvent_le_one _
+  · calc _ ≤ (1 : ℝ≥0∞) := prEvent_le_one _
       _ = ENNReal.ofReal 1 := ENNReal.ofReal_one.symm
-      _ ≤ ENNReal.ofReal (freshError Q) := ENNReal.ofReal_le_ofReal h1
+      _ ≤ ENNReal.ofReal (freshError Q) := ENNReal.ofReal_le_ofReal (one_le_freshError hsmall)
       _ ≤ δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
         le_add_right le_add_self
-  · obtain ⟨tail, htail0, hβ0, hterms, htail⟩ := fresh_tail hsmall
-    refine (choice_step_proved hD _ (δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail))
-      fun c Q₁ Q₂ hQ hs hinv hcalls ↦ ?_).trans (le_of_eq ?_)
-    · by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
-      swap
-      · rw [runHas, ite_eq_right hvalid]
-        exact (prEvent_pure_of_not id).le.trans zero_le
-      · -- the best point and batching challenge for each out-of-domain point
-        obtain ⟨G, hmax, hJ⟩ : ∃ G : List E → ProbComp Prop,
-            (∀ (z : List E) (p : Vector E c.1.n) (ε : E), ZkLayout.hides p = true →
-              Pr{let b ← idealCoins c.1.logInvRate
-                  (fun p z coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p z c')
-                  p z ε}[b] ≤ Pr{let b ← G z}[b]) ∧
-            Pr{let b ← idealPoint (c.1.n + 2) (zkAttempts - 1) >>= fun w ↦ G (List.ofFn w)}[b] ≤
-              δ := by
-          by_cases hex : ∃ p₀ : Vector E c.1.n, ZkLayout.hides p₀ = true
-          · have : Finite (Vector E c.1.n) :=
-              Finite.of_injective (fun v : Vector E c.1.n ↦ fun i : Fin c.1.n ↦ v[i])
-                fun a b h ↦ Vector.ext fun i hi ↦ congrFun h ⟨i, hi⟩
-            have hch : ∀ z : List E, ∃ pe : Vector E c.1.n × E, ZkLayout.hides pe.1 = true ∧
-                ∀ (p : Vector E c.1.n) (ε : E), ZkLayout.hides p = true →
-                  prEvent (idealCoins c.1.logInvRate
-                    (fun p z coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p z c')
-                    p z ε) ≤
-                  prEvent (idealCoins c.1.logInvRate
-                    (fun p z coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p z c')
-                    pe.1 z pe.2) := by
-              intro z
-              obtain ⟨p₀, hp₀⟩ := hex
-              have : Nonempty {pe : Vector E c.1.n × E // ZkLayout.hides pe.1 = true} :=
-                ⟨⟨(p₀, 0), hp₀⟩⟩
-              obtain ⟨pe, hpe⟩ := Finite.exists_max
-                fun pe : {pe : Vector E c.1.n × E // ZkLayout.hides pe.1 = true} ↦
-                  prEvent (idealCoins c.1.logInvRate
-                    (fun p z coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p z c')
-                    pe.1.1 z pe.1.2)
-              exact ⟨pe.1, pe.2, fun p ε hp ↦ hpe ⟨(p, ε), hp⟩⟩
-            choose ch hch1 hch2 using hch
-            refine ⟨fun z ↦ idealCoins c.1.logInvRate
-              (fun p z coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p z c')
-              (ch z).1 z (ch z).2, fun z p ε hp ↦ hch2 z p ε hp, ?_⟩
-            have h := hB c.1.n c.1.logInvRate hvalid ch hch1 (zkQueries c.1.n c.1.logInvRate)
-              (zkQueries_length_proved hvalid)
-            rw [idealOpening_eq] at h
-            exact h
-          · exact ⟨fun _ ↦ pure False, fun z p ε hp ↦ absurd ⟨p, hp⟩ hex,
-              (prEvent_bind_le _ _ fun w _ ↦ (prEvent_pure_of_not id).le).trans zero_le⟩
-        refine (runHas_le B c hvalid G hcalls hmax hood hs hinv).trans ?_
-        -- the terms
-        have ha := announceErr_nonneg (Q₁ + zkAttempts * plantCost) Q₂
-        have hb := invErr_nonneg (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1
-        have hc := openErr_nonneg (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)
-        have hd := plantErr_nonneg Q₁
-        have he := plantErr_nonneg (Q₁ + plantCost)
-        have hh := hitErr_nonneg Q₁ Q₂
-        have e1 : attErr (Q₁ + zkAttempts * plantCost) Q₂ =
-            ENNReal.ofReal (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
-              invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
-              openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
-            ENNReal.ofReal grindError := by
-          rw [attErr, ENNReal.ofReal_add (add_nonneg ha hb) hc, ENNReal.ofReal_add ha hb]
-          ring
-        have e2 : pErr c.1.n zkAttempts Q₁ ≤
-            ENNReal.ofReal (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost)) := by
-          show ENNReal.ofReal (plantErr Q₁) + _ * (ENNReal.ofReal (plantErr (Q₁ + plantCost)) +
-            _ * 0) ≤ _
-          rw [mul_zero, add_zero, ENNReal.ofReal_add hd (mul_nonneg (by positivity) he),
-            ENNReal.ofReal_mul (by positivity)]
-          exact add_le_add le_rfl (mul_le_mul' (prEvent_refused_le hvalid) le_rfl)
-        have hterms := hterms Q₁ Q₂ hQ
-        calc _ ≤ δ + (ENNReal.ofReal (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
-                invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
-                openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
-              ENNReal.ofReal grindError) +
-              ENNReal.ofReal (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost)) +
-              ENNReal.ofReal (hitErr Q₁ Q₂) := by
-              rw [e1]
-              exact add_le_add (add_le_add (add_le_add hJ le_rfl) e2) le_rfl
-          _ = δ + ENNReal.ofReal grindError + ENNReal.ofReal (hitErr Q₁ Q₂ +
-                (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
-                  invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
-                  openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
-                (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost))) := by
-              rw [ENNReal.ofReal_add (add_nonneg hh (add_nonneg (add_nonneg ha hb) hc))
-                  (add_nonneg hd (mul_nonneg (by positivity) he)),
-                ENNReal.ofReal_add hh (add_nonneg (add_nonneg ha hb) hc)]
-              ring
-          _ ≤ δ + ENNReal.ofReal grindError +
-                ENNReal.ofReal (freshError Q - tail + (Q₂ : ℝ) / 2 ^ 192) :=
-              add_le_add le_rfl (ENNReal.ofReal_le_ofReal (by linarith))
-          _ = δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail) +
-                ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192) := by
-              rw [ENNReal.ofReal_add hβ0 (by positivity)]
-              ring
-    · rw [← htail, add_assoc, ← ENNReal.ofReal_add hβ0 htail0, sub_add_cancel]
-      ring
+  obtain ⟨tail, htail0, hβ0, hterms, htail⟩ := fresh_tail hsmall
+  refine (choice_step_proved hD _
+    (δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail))
+    fun c Q₁ Q₂ hQ hs hinv hcalls ↦ ?_).trans (le_of_eq ?_)
+  · by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
+    swap
+    · rw [runHas, ite_eq_right hvalid]
+      exact (prEvent_pure_of_not id).le.trans zero_le
+    obtain ⟨G, hmax, hJ⟩ := exists_best_coins hvalid (B c.1.n c.1.logInvRate) δ
+      (hB c.1.n c.1.logInvRate hvalid)
+    exact (runHas_le B c hvalid G hcalls hmax hood hs hinv).trans
+      ((add_le_add (add_le_add (add_le_add hJ le_rfl) le_rfl) le_rfl).trans
+        (runTerms_le hvalid δ hβ0 (hterms Q₁ Q₂ hQ)))
+  · rw [← htail, add_assoc, ← ENNReal.ofReal_add hβ0 htail0, sub_add_cancel]
+    ring
 
 end LeanPcs.Zk.Masked
 
