@@ -71,12 +71,6 @@ def minMu : ℕ := 15
 /-- The maximum stacked size, `MAX_MU` (`pcs.rs:51`). -/
 def maxMu : ℕ := 28
 
-/-- The WHIR rate check (`pcs/src/whir_config.rs:43-55`): the inverse rate's logarithm is in
-`[1, 4]`. A parameter of the commitment, read off the same announcement. -/
-def validRate (ρ : ℕ) : Prop := 1 ≤ ρ ∧ ρ ≤ 4
-
-instance (ρ : ℕ) : Decidable (validRate ρ) := inferInstanceAs (Decidable (_ ∧ _))
-
 /-! ## The five shared opcode tables -/
 
 /-- The five opcode tables both instruction sets have, in the ensemble's order: `XOR`,
@@ -126,10 +120,6 @@ theorem baseTable_constraints_nil : ∀ j : Fin 5, j ≠ 4 → (baseTable j).con
 
 /-- The index of opcode table `j` among the instance's tables. -/
 def opIdx (j : Fin 6) : Fin 9 := ⟨j + 3, by omega⟩
-
-/-- The sixteen-slot tuple of a message with the separator `σ`. -/
-def tupleOf (σ : K) (m : Array K) : Vector K 16 :=
-  Vector.ofFn fun k ↦ if k.val = 0 then σ else m[k.val - 1]?.getD 0
 
 end LeanIsa
 

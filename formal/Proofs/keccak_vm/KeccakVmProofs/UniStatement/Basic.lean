@@ -60,9 +60,6 @@ def sqn (x : E) : ℕ → E
 /-- `Σ values` (`Scalar::sum`). -/
 def esum (values : List E) : E := values.foldl (· + ·) 0
 
-/-- `Π values`. -/
-def eprod (values : List E) : E := values.foldl (· * ·) 1
-
 /-- `dot(left, right)` (`multilinear.rs`). -/
 def dot (left right : List E) : E := (left.zip right).foldl (fun acc (x, y) ↦ acc + x * y) 0
 
@@ -79,11 +76,6 @@ def foldOnce (cur : Array E) (r : E) : Array E :=
     let a := cur.getD (2 * i.val) 0
     let b := cur.getD (2 * i.val + 1) 0
     a + r * (a + b)
-
-/-- `multilinear_eval(mle, point)` (`multilinear.rs`): the multilinear extension of `mle` at `point`,
-low coordinate first. The Rust's size check (`MultilinearSize`) holds at every call of this verifier. -/
-def multilinearEval (mle : List E) (point : List E) : E :=
-  (point.foldl foldOnce mle.toArray).getD 0 0
 
 /-- `poly_eval(coefficients, x)` (`multilinear.rs`): Horner, constant first. -/
 def polyEval (coefficients : List E) (x : E) : E := coefficients.foldr (fun c acc ↦ acc * x + c) 0

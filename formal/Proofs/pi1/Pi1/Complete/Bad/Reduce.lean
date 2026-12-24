@@ -27,12 +27,6 @@ open OracleComp OracleSpec Common LeanVM.Semantics LeanPcs.Complete
 open LeanVM.Parameters Spec Spec.Pi1 Security.Pi1
 open scoped ENNReal
 
-/-- **A degenerate choice leaves a bad edge** on every outcome of the experiment. -/
-def Hits (Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop) (B : EdgeBad) : Prop :=
-  ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
-    Within adversary Q → Q < 2 ^ 200 → ∀ r ∈ support (simI deployment adversary),
-      r.1.choice.Valid deployment → Bad (gOf r.2) deployment r.1.choice → SomeBad B r.2
-
 /-- **The experiment's calls**: at most `Q + C` calls of `π`, `π⁻¹` for an adversary within `Q`. -/
 def ExpCost (C : Nat) : Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),

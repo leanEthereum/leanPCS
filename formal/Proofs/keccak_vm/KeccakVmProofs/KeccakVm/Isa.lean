@@ -259,11 +259,6 @@ def entry : Instr → Vector K 8
   | .deref o1 o2 o3 mode => Lv42.Arithmetization.entry (.deref o1 o2 o3 mode)
   | .jump oc od of => Lv42.Arithmetization.entry (.jump oc od of)
 
-/-- The sixteen slots of an instruction: the entry at slots `3` to `10`, zero elsewhere (Lv42's layout). -/
-def encodeSlots (i : Instr) : Vector K 16 :=
-  let e := entry i
-  #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], 0, 0, 0, 0, 0]
-
 end KeccakVm
 
 end

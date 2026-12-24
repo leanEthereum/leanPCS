@@ -29,8 +29,7 @@ block over any commutative ring, so one layout serves tables over different ring
 
 * `stackAt t μ pad` lays the tables out on `μ` variables and fills the rest with `pad`.
 * `unstack hμ q b` reads block `b` off any table `q` of `μ` variables, stack or not.
-* `extendPoint hμ b z` lifts a point of block `b` to the point `(z, selector bits)` of the stack;
-  `lowPoint` and `highPoint` split a point of the stack the same way.
+* `extendPoint hμ b z` lifts a point of block `b` to the point `(z, selector bits)` of the stack.
 * The selection identity: `stack_eval` for a stack, and `unstack_eval₂`, `stack_eval₂` for any
   table or a stack when the point lies in another ring than the entries.
   `unstack_eval₂_eq_sumCube` writes it as a sum over the cube against a Lagrange basis.
@@ -189,25 +188,6 @@ def extendPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (z : Vector 
     Vector R μ :=
   Vector.cast (Nat.add_sub_cancel' (B.size_le hμ b))
     (z ++ (boolVec (B.selector hμ b) : Vector R (μ - B.size b)))
-
-/-- The low coordinates of a point of the stack: a point of block `b`. -/
-def lowPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (z : Vector R μ) :
-    Vector R (B.size b) :=
-  lowVec (Vector.cast (Nat.add_sub_cancel' (B.size_le hμ b)).symm z)
-
-/-- The high coordinates of a point of the stack, on which block `b`'s selector is tested. -/
-def highPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (z : Vector R μ) :
-    Vector R (μ - B.size b) :=
-  highVec (Vector.cast (Nat.add_sub_cancel' (B.size_le hμ b)).symm z)
-
-@[simp] theorem lowPoint_extendPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n)
-    (z : Vector R (B.size b)) : B.lowPoint hμ b (B.extendPoint hμ b z) = z := by
-  simp [lowPoint, extendPoint]
-
-@[simp] theorem highPoint_extendPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n)
-    (z : Vector R (B.size b)) :
-    B.highPoint hμ b (B.extendPoint hμ b z) = boolVec (B.selector hμ b) := by
-  simp [highPoint, extendPoint]
 
 /-! ## Reading a block off a table -/
 
