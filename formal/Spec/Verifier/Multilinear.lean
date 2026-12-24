@@ -52,6 +52,27 @@ def foldPairs (r : E) : List E → List E
   | a :: b :: rest => (a * (1 + r) + b * r) :: foldPairs r rest
   | _ => []
 
+/-- `foldPairs` as a loop, the folded pairs pushed on an array: the compiled code of `foldPairs`
+(`foldPairs_eq_foldPairsTR`), whose own recursion is not a tail call and overflows the stack on
+the prover's tables (`2^28` words for π2's `Q`). -/
+def foldPairsTR (r : E) (values : List E) : List E := go values #[]
+where
+  /-- The folded pairs of `values` after `acc`. -/
+  go : List E → Array E → List E
+    | a :: b :: rest, acc => go rest (acc.push (a * (1 + r) + b * r))
+    | _, acc => acc.toList
+
+theorem foldPairsTR_go (r : E) :
+    ∀ (values : List E) (acc : Array E),
+      foldPairsTR.go r values acc = acc.toList ++ foldPairs r values
+  | a :: b :: rest, acc => by simp [foldPairsTR.go, foldPairs, foldPairsTR_go r rest]
+  | [], acc => by simp [foldPairsTR.go, foldPairs]
+  | [_], acc => by simp [foldPairsTR.go, foldPairs]
+
+@[csimp] theorem foldPairs_eq_foldPairsTR : @foldPairs = @foldPairsTR := by
+  funext r values
+  simp [foldPairsTR, foldPairsTR_go]
+
 /-- The multilinear extension of the table `mle` at `point`, the first coordinate folding
 adjacent entries. A table of the wrong size never reaches it (see the section note); `0` for an
 empty result. -/
