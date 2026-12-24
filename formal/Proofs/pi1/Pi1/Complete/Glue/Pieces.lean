@@ -4,6 +4,8 @@ module
 public import Pi1.Complete.Glue.End
 public import Pi1.Complete.Glue.Prefix
 public import Pi1.Complete.Glue.FlockForm
+public import Pi1.Complete.Core.Flock.Lin
+public import Pi1.Complete.Core.Flock.Skip
 public import Pi1.Complete.Core.Batch.Good.Pieces
 public import Pi1.Complete.Core.Trace.Honest
 public import Pi1.Complete.Core.Trace.Copies.Names
@@ -129,7 +131,7 @@ theorem ringMap_length (s : Stages g deployment choice) : (ringMapOf s.pointDraw
   have hP := s.hP
   rw [backPre_run] at hP
   have h1 := congrArg (fun x : (List E × List E) × KeccakChannel ↦ x.1.1) hP
-  simp only at h1
+  change _ = s.pointDraw at h1
   unfold ringMapOf
   rw [List.length_append, List.length_drop, ← h1]
   simp [drawW, KeccakChannel.sampleWideWith]
@@ -207,6 +209,16 @@ theorem coreFacts_of_open' (hrel : RelationsAtT) (hq : FlockCore.QflockSize) (hZ
     (hL : FlockCore.LinInitHolds) (hterms : TermsRead) (hf : Core.Values.flushesAgree = true) : CoreFacts Bad :=
   coreFacts_of_open hrel (FlockCore.flockComplete_of hq hZ hL) hterms hf
 
+/-- **The deterministic core from the open pieces**, Flock's completeness from `q_flock`'s block witness and rows (fork
+ZC2's `zcInitHolds_of`, fork FL4's `qflockSize`, `linInitHolds_of_rows`). -/
+theorem coreFacts_of_open_flock (hrel : RelationsAtT) (hW : FlockCore.BlockWitness)
+    (hrows : ∀ trace : Trace, trace.shape.validate = true →
+      FlockCore.RowsAt ((qflockOf trace).map (·.lane)) (FlockBlock.abWords ((qflockOf trace).map (·.lane))).1
+        (FlockBlock.abWords ((qflockOf trace).map (·.lane))).2 (FlockCore.sha3H trace))
+    (hterms : TermsRead) (hf : Core.Values.flushesAgree = true) : CoreFacts Bad :=
+  coreFacts_of_open' hrel FlockCore.qflockSize (FlockCore.zcInitHolds_of hW) (FlockCore.linInitHolds_of_rows hrows)
+    hterms hf
+
 end Pi1.Complete.Glue
 
 end
@@ -234,3 +246,6 @@ end
 
 /-- info: 'Pi1.Complete.Glue.coreFacts_of_open'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_open'
+
+/-- info: 'Pi1.Complete.Glue.coreFacts_of_open_flock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_open_flock

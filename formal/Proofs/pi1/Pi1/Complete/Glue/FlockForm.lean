@@ -90,7 +90,7 @@ end Pi1.Complete.FlockCore
 
 end
 
-/-- info: 'Pi1.Complete.FlockCore.linRounds_form' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi1.Complete.FlockCore.linRounds_form' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.FlockCore.linRounds_form
 
 /-- info: 'Pi1.Complete.FlockCore.flockProve_form' depends on axioms: [propext, Classical.choice, Quot.sound] -/
