@@ -311,126 +311,164 @@ theorem copy_mem (S : Shape) (c : Stk) {col slot : ℕ} (hcol : col < 86)
     exact mem_zipIdx_get _ _ _
   · simp only [hslot, Option.map_some]
 
+/-- **The tables' constraints vanish on their rows**: each table's constraint, lifted to the rows' variables, is zero
+at every row of the table's height. -/
+def TablesVanish (S : Shape) (c : Stk) : Prop :=
+  ∀ o < 6, ∀ W, (liftP (S.heights.getD o 0) S.constraintVars, W) ∈ tableConstraintsP S c (tables.getD o default) →
+    ∀ x < 2 ^ S.heights.getD o 0, W.eval (pointE x) = 0
+
+/-- The constraints vanishing on the rows' cube make the tables' vanish on their rows. -/
+theorem tablesVanish_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) {c : Stk} {pw : List E}
+    (hzero : ∀ mw ∈ constraintsP S c pw, ∀ x < 2 ^ S.constraintVars, (mw.1 * mw.2).eval (pointE x) = 0) :
+    TablesVanish S c := by
+  intro o ho W hW x hx
+  have hx' : x < 2 ^ S.constraintVars :=
+    lt_of_lt_of_le hx (Nat.pow_le_pow_right (by norm_num) (height_le_rW S o))
+  have hx32 : x < 2 ^ 32 :=
+    lt_of_lt_of_le hx' (Nat.pow_le_pow_right (by norm_num) (by have := (smallShape_of hs).2.2.2.1; omega))
+  have := hzero _ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, tables_mem ho, hW⟩)) x hx'
+  rwa [Polynomial.eval_mul, liftP_eval hx hx32, one_mul] at this
+
+/-- **`JUMP`'s two constraints** hold on its rows. -/
+theorem jump_rows {S : Shape} (hs : S ∈ Security.Pi1.shapes) {c : Stk} (htab : TablesVanish S c) :
+    ∀ x < 2 ^ S.heights.getD opJump 0,
+      c1Val S c (.table opJump 13) (S.heights.getD opJump 0) x +
+          c1Val S c (.table opJump 5) (S.heights.getD opJump 0) x *
+            c1Val S c (.table opJump 12) (S.heights.getD opJump 0) x = 0 ∧
+        c1Val S c (.table opJump 5) (S.heights.getD opJump 0) x *
+          (c1Val S c (.table opJump 13) (S.heights.getD opJump 0) x + 1) = 0 := by
+  intro x hx
+  obtain ⟨hb, hv, hw⟩ := jump_idx
+  have hmem1 : (liftP (S.heights.getD opJump 0) S.constraintVars,
+      c1P S c (.table opJump 13) + c1P S c (.table opJump 5) * c1P S c (.table opJump 12)) ∈
+        tableConstraintsP S c (tables.getD opJump default) := by
+    rw [jump_table]
+    dsimp only [tableConstraintsP]
+    rw [ite_eq_left_of_eq_true _ _ (eq_true rfl), hb, hv, hw]
+    simp
+  have hmem2 : (liftP (S.heights.getD opJump 0) S.constraintVars,
+      c1P S c (.table opJump 5) * (c1P S c (.table opJump 13) + 1)) ∈
+        tableConstraintsP S c (tables.getD opJump default) := by
+    rw [jump_table]
+    dsimp only [tableConstraintsP]
+    rw [ite_eq_left_of_eq_true _ _ (eq_true rfl), hb, hv]
+    simp
+  have e1 := htab opJump (by decide) _ hmem1 x hx
+  have e2 := htab opJump (by decide) _ hmem2 x hx
+  have hw' : ∀ i < 14, (c1P S c (.table opJump i)).eval (pointE x) =
+      ofK (c1Val S c (.table opJump i) (S.heights.getD opJump 0) x) := fun i hi ↦
+    c1P_table_eval hs c (by decide) (by rw [jump_table]; simpa [Table.width, jumpColumns] using hi) hx
+  simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_one] at e1 e2
+  rw [hw' 13 (by norm_num), hw' 5 (by norm_num), hw' 12 (by norm_num)] at e1
+  rw [hw' 13 (by norm_num), hw' 5 (by norm_num)] at e2
+  refine ⟨ofK_injective ?_, ofK_injective ?_⟩
+  · rw [ofK_add, ofK_mul, ofK_zero']
+    exact e1
+  · rw [ofK_mul, ofK_add, ofK_one, ofK_zero']
+    exact e2
+
+/-- **The counters**: on each table's rows, the inverse column times the counter columns' product is one. -/
+theorem counters_rows {S : Shape} (hs : S ∈ Security.Pi1.shapes) {c : Stk} (htab : TablesVanish S c) :
+    ∀ o < 6, ∀ x < 2 ^ S.heights.getD o 0,
+      c1Val S c (.inverse o) (S.heights.getD o 0) x *
+        ((tables.getD o default).countColumns.map fun j ↦ c1Val S c (.table o j) (S.heights.getD o 0) x).prod = 1 := by
+  intro o ho x hx
+  have hop := Pi1.Ids.tables_opcodeE o ho
+  have hmem : (liftP (S.heights.getD o 0) S.constraintVars, c1P S c (.inverse o) *
+      ((tables.getD o default).countColumns.map fun j ↦ c1P S c (.table o j)).prod + 1) ∈
+        tableConstraintsP S c (tables.getD o default) := by
+    dsimp only [tableConstraintsP]
+    rw [hop]
+    exact List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))
+  have e := htab o ho _ hmem x hx
+  rw [Polynomial.eval_add, Polynomial.eval_mul, eval_one, eval_list_prod, List.map_map,
+    c1P_inverse_eval hs c ho hx] at e
+  have hc : ∀ j ∈ (tables.getD o default).countColumns,
+      (Polynomial.eval (pointE x) ∘ fun j ↦ c1P S c (.table o j)) j =
+        ofK (c1Val S c (.table o j) (S.heights.getD o 0) x) := by
+    intro j hj
+    have : j < (tables.getD o default).width := by
+      unfold Table.countColumns at hj
+      exact List.mem_range.mp (List.mem_filter.mp hj).1
+    exact c1P_table_eval hs c ho this hx
+  rw [List.map_congr_left hc] at e
+  refine ofK_injective ?_
+  rw [ofK_mul, ofK_one, ofK_listProd, List.map_map]
+  exact CharTwo.add_eq_zero.mp e
+
+/-- **The lanes' copies**: on `SHA3`'s rows, its 25 input and 25 output lanes are `q_flock`'s, the input's with its
+offset. -/
+theorem copies_rows {S : Shape} (hs : S ∈ Security.Pi1.shapes) {c : Stk} (htab : TablesVanish S c) :
+    ∀ x < 2 ^ S.heights.getD opSha3 0, ∀ l : Fin 25,
+      c1Val S c (.table opSha3 (9 + l.val)) (S.heights.getD opSha3 0) x =
+          c (qfOff S + (4 * l.val + 2) + 2 ^ qflockRowBits * x) + _root_.KeccakVm.laneOffset l ∧
+        c1Val S c (.table opSha3 (34 + l.val)) (S.heights.getD opSha3 0) x =
+          c (qfOff S + 4 * l.val + 2 ^ qflockRowBits * x) := by
+  intro x hx l
+  have hq : qflockRowBits = 11 := rfl
+  have hwid : ∀ col < 86, col < (tables.getD opSha3 default).width := fun col h ↦ by
+    rw [sha3_table]
+    simpa [Table.width, sha3Columns_length] using h
+  obtain ⟨hin, hino⟩ := lanes_in l
+  obtain ⟨hout, houto⟩ := lanes_out l
+  have hl := l.isLt
+  have e1 := htab opSha3 (by decide) _ (copy_mem S c (by omega) hin) x hx
+  have e2 := htab opSha3 (by decide) _ (copy_mem S c (by omega) hout) x hx
+  rw [Polynomial.eval_add, Polynomial.eval_add, c1P_table_eval hs c (by decide) (hwid _ (by omega)) hx,
+    slotP_eval hs c (by omega) hx, eval_C, eK_eq, hino] at e1
+  rw [Polynomial.eval_add, Polynomial.eval_add, c1P_table_eval hs c (by decide) (hwid _ (by omega)) hx,
+    slotP_eval hs c (by omega) hx, eval_C, eK_eq, houto] at e2
+  refine ⟨(eq_of_ofK3 e1).trans ?_, (eq_of_ofK3 e2).trans ?_⟩
+  · rw [hq]
+    congr 2
+    omega
+  · rw [hq, add_zero]
+    congr 1
+    omega
+
+/-- **The public lines**: the memory's first two rows of its three public columns are the public words' lines. -/
+theorem lines_rows {S : Shape} (hs : S ∈ Security.Pi1.shapes) {c : Stk} {pw : List E}
+    (hzero : ∀ mw ∈ constraintsP S c pw, ∀ x < 2 ^ S.constraintVars, (mw.1 * mw.2).eval (pointE x) = 0) :
+    ∀ k < 3, ofK (c1Val S c (.memory k) S.logMemory 0) = ((linesOf pw).getD k (0, 0)).1 ∧
+      ofK (c1Val S c (.memory k) S.logMemory 1) = ((linesOf pw).getD k (0, 0)).2 := by
+  intro k hk
+  have h1 : 1 ≤ S.logMemory := (smallShape_of hs).2.2.2.2.2
+  have hlen : (linesOf pw).length = 3 := rfl
+  have hmem : (liftP 1 S.constraintVars,
+      c1P S c (.memory k) + C ((linesOf pw).getD k (0, 0)).1 +
+        X * C (((linesOf pw).getD k (0, 0)).1 + ((linesOf pw).getD k (0, 0)).2)) ∈
+          constraintsP S c pw := by
+    refine List.mem_append_right _ (List.mem_map.mpr ⟨((linesOf pw).getD k (0, 0), k), ?_, rfl⟩)
+    rw [List.getD_eq_getElem _ _ (by rw [hlen]; exact hk)]
+    exact mem_zipIdx_get _ _ _
+  have hrW : 1 ≤ S.constraintVars := h1.trans (logMemory_le_rW _)
+  have e0 := hzero _ hmem 0 (Nat.two_pow_pos _)
+  have e1 := hzero _ hmem 1 (Nat.one_lt_two_pow (by omega))
+  rw [Polynomial.eval_mul, liftP_eval (by norm_num) (by norm_num), one_mul] at e0 e1
+  simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, eval_X] at e0 e1
+  rw [c1P_memory_eval hs c (by omega) (Nat.two_pow_pos _), pointE_zero, zero_mul, add_zero] at e0
+  rw [c1P_memory_eval hs c (by omega) (Nat.one_lt_two_pow (by omega)), pointE_one, one_mul] at e1
+  refine ⟨CharTwo.add_eq_zero.mp e0, CharTwo.add_eq_zero.mp ?_⟩
+  set a := ((linesOf pw).getD k (0, 0)).1
+  set b := ((linesOf pw).getD k (0, 0)).2
+  have : ofK (c1Val S c (.memory k) S.logMemory 1) + a + (a + b) =
+      ofK (c1Val S c (.memory k) S.logMemory 1) + b := by
+    rw [← add_assoc, add_assoc _ a a, CharTwo.add_self_eq_zero, add_zero]
+  rw [← this]
+  exact e1
+
 /-- **The constraint vectors' vanishing gives the rows' constraints.** -/
 theorem rowConstraints_of (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (s : St4) (c : Stk)
     (hfit : CountsFit D.shape s.2)
     (hall : ∀ x < 2 ^ D.shape.constraintVars, ∀ v ∈ cvecOf D s c x, v = 0) :
     RowConstraints D.shape (publicWords s.1) c := by
-  have hsm := smallShape_of hs
   have hzero : ∀ mw ∈ constraintsP D.shape c (publicWords s.1), ∀ x < 2 ^ D.shape.constraintVars,
       (mw.1 * mw.2).eval (pointE x) = 0 := fun mw hmw x hx ↦ hall x hx _ (by
     unfold cvecOf
     rw [ite_eq_left_of_eq_true _ _ (eq_true hfit)]
     exact List.mem_map_of_mem hmw)
-  have hx32 : ∀ x < 2 ^ D.shape.constraintVars, x < 2 ^ 32 := fun x hx ↦
-    lt_of_lt_of_le hx (Nat.pow_le_pow_right (by norm_num) (by have := hsm.2.2.2.1; omega))
-  have htab : ∀ o < 6, ∀ W, (liftP (D.shape.heights.getD o 0) D.shape.constraintVars, W) ∈
-      tableConstraintsP D.shape c (tables.getD o default) →
-        ∀ x < 2 ^ D.shape.heights.getD o 0, W.eval (pointE x) = 0 := by
-    intro o ho W hW x hx
-    have hx' : x < 2 ^ D.shape.constraintVars :=
-      lt_of_lt_of_le hx (Nat.pow_le_pow_right (by norm_num) (height_le_rW D.shape o))
-    have := hzero _ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, tables_mem ho, hW⟩)) x hx'
-    rwa [Polynomial.eval_mul, liftP_eval hx (hx32 x hx'), one_mul] at this
-  refine ⟨fun x hx ↦ ?_, fun o ho x hx ↦ ?_, fun x hx l ↦ ?_, fun k hk ↦ ?_⟩
-  · -- `JUMP`'s two constraints
-    obtain ⟨hb, hv, hw⟩ := jump_idx
-    have hmem1 : (liftP (D.shape.heights.getD opJump 0) D.shape.constraintVars,
-        c1P D.shape c (.table opJump 13) + c1P D.shape c (.table opJump 5) * c1P D.shape c (.table opJump 12)) ∈
-          tableConstraintsP D.shape c (tables.getD opJump default) := by
-      rw [jump_table]
-      dsimp only [tableConstraintsP]
-      rw [ite_eq_left_of_eq_true _ _ (eq_true rfl), hb, hv, hw]
-      simp
-    have hmem2 : (liftP (D.shape.heights.getD opJump 0) D.shape.constraintVars,
-        c1P D.shape c (.table opJump 5) * (c1P D.shape c (.table opJump 13) + 1)) ∈
-          tableConstraintsP D.shape c (tables.getD opJump default) := by
-      rw [jump_table]
-      dsimp only [tableConstraintsP]
-      rw [ite_eq_left_of_eq_true _ _ (eq_true rfl), hb, hv]
-      simp
-    have e1 := htab opJump (by decide) _ hmem1 x hx
-    have e2 := htab opJump (by decide) _ hmem2 x hx
-    have hw' : ∀ i < 14, (c1P D.shape c (.table opJump i)).eval (pointE x) =
-        ofK (c1Val D.shape c (.table opJump i) (D.shape.heights.getD opJump 0) x) := fun i hi ↦
-      c1P_table_eval hs c (by decide) (by rw [jump_table]; simpa [Table.width, jumpColumns] using hi) hx
-    simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_one] at e1 e2
-    rw [hw' 13 (by norm_num), hw' 5 (by norm_num), hw' 12 (by norm_num)] at e1
-    rw [hw' 13 (by norm_num), hw' 5 (by norm_num)] at e2
-    refine ⟨ofK_injective ?_, ofK_injective ?_⟩
-    · rw [ofK_add, ofK_mul, ofK_zero']
-      exact e1
-    · rw [ofK_mul, ofK_add, ofK_one, ofK_zero']
-      exact e2
-  · -- the counters
-    have hop := Pi1.Ids.tables_opcodeE o ho
-    have hmem : (liftP (D.shape.heights.getD o 0) D.shape.constraintVars, c1P D.shape c (.inverse o) *
-        ((tables.getD o default).countColumns.map fun j ↦ c1P D.shape c (.table o j)).prod + 1) ∈
-          tableConstraintsP D.shape c (tables.getD o default) := by
-      dsimp only [tableConstraintsP]
-      rw [hop]
-      exact List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))
-    have e := htab o ho _ hmem x hx
-    rw [Polynomial.eval_add, Polynomial.eval_mul, eval_one, eval_list_prod, List.map_map,
-      c1P_inverse_eval hs c ho hx] at e
-    have hc : ∀ j ∈ (tables.getD o default).countColumns,
-        (Polynomial.eval (pointE x) ∘ fun j ↦ c1P D.shape c (.table o j)) j =
-          ofK (c1Val D.shape c (.table o j) (D.shape.heights.getD o 0) x) := by
-      intro j hj
-      have : j < (tables.getD o default).width := by
-        unfold Table.countColumns at hj
-        exact List.mem_range.mp (List.mem_filter.mp hj).1
-      exact c1P_table_eval hs c ho this hx
-    rw [List.map_congr_left hc] at e
-    refine ofK_injective ?_
-    rw [ofK_mul, ofK_one, ofK_listProd, List.map_map]
-    exact CharTwo.add_eq_zero.mp e
-  · -- the lanes' copies
-    have hq : qflockRowBits = 11 := rfl
-    have hwid : ∀ col < 86, col < (tables.getD opSha3 default).width := fun col h ↦ by
-      rw [sha3_table]
-      simpa [Table.width, sha3Columns_length] using h
-    obtain ⟨hin, hino⟩ := lanes_in l
-    obtain ⟨hout, houto⟩ := lanes_out l
-    have hl := l.isLt
-    have e1 := htab opSha3 (by decide) _ (copy_mem D.shape c (by omega) hin) x hx
-    have e2 := htab opSha3 (by decide) _ (copy_mem D.shape c (by omega) hout) x hx
-    rw [Polynomial.eval_add, Polynomial.eval_add, c1P_table_eval hs c (by decide) (hwid _ (by omega)) hx,
-      slotP_eval hs c (by omega) hx, eval_C, eK_eq, hino] at e1
-    rw [Polynomial.eval_add, Polynomial.eval_add, c1P_table_eval hs c (by decide) (hwid _ (by omega)) hx,
-      slotP_eval hs c (by omega) hx, eval_C, eK_eq, houto] at e2
-    refine ⟨(eq_of_ofK3 e1).trans ?_, (eq_of_ofK3 e2).trans ?_⟩
-    · rw [hq]
-      congr 2
-      omega
-    · rw [hq, add_zero]
-      congr 1
-      omega
-  · -- the public lines
-    have h1 : 1 ≤ D.shape.logMemory := hsm.2.2.2.2.2
-    have hlen : (linesOf (publicWords s.1)).length = 3 := rfl
-    have hmem : (liftP 1 D.shape.constraintVars,
-        c1P D.shape c (.memory k) + C ((linesOf (publicWords s.1)).getD k (0, 0)).1 +
-          X * C (((linesOf (publicWords s.1)).getD k (0, 0)).1 + ((linesOf (publicWords s.1)).getD k (0, 0)).2)) ∈
-            constraintsP D.shape c (publicWords s.1) := by
-      refine List.mem_append_right _ (List.mem_map.mpr ⟨((linesOf (publicWords s.1)).getD k (0, 0), k), ?_, rfl⟩)
-      rw [List.getD_eq_getElem _ _ (by rw [hlen]; exact hk)]
-      exact mem_zipIdx_get _ _ _
-    have hrW : 1 ≤ D.shape.constraintVars := h1.trans (logMemory_le_rW _)
-    have e0 := hzero _ hmem 0 (Nat.two_pow_pos _)
-    have e1 := hzero _ hmem 1 (Nat.one_lt_two_pow (by omega))
-    rw [Polynomial.eval_mul, liftP_eval (by norm_num) (by norm_num), one_mul] at e0 e1
-    simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, eval_X] at e0 e1
-    rw [c1P_memory_eval hs c (by omega) (Nat.two_pow_pos _), pointE_zero, zero_mul, add_zero] at e0
-    rw [c1P_memory_eval hs c (by omega) (Nat.one_lt_two_pow (by omega)), pointE_one, one_mul] at e1
-    refine ⟨CharTwo.add_eq_zero.mp e0, CharTwo.add_eq_zero.mp ?_⟩
-    set a := ((linesOf (publicWords s.1)).getD k (0, 0)).1
-    set b := ((linesOf (publicWords s.1)).getD k (0, 0)).2
-    have : ofK (c1Val D.shape c (.memory k) D.shape.logMemory 1) + a + (a + b) =
-        ofK (c1Val D.shape c (.memory k) D.shape.logMemory 1) + b := by
-      rw [← add_assoc, add_assoc _ a a, CharTwo.add_self_eq_zero, add_zero]
-    rw [← this]
-    exact e1
+  have htab := tablesVanish_of hs hzero
+  exact ⟨jump_rows hs htab, counters_rows hs htab, copies_rows hs htab, lines_rows hs hzero⟩
 
 /-! ## The Keccak VM's relation on `C1`'s stack -/
 
