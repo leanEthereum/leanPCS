@@ -131,6 +131,16 @@ theorem kappaMap_empty {s : St} (h : s.kappa = #[]) (q : Nat) : (kappaMap s).get
 theorem kappaAt_empty {L : Layout.Circuit} (h : L.kappa = []) (i : Nat) : kappaAt L i = 0 := by
   unfold kappaAt; rw [h]; rfl
 
+/-- **A port pushes outside**: a port's slot check holds only where `σ` sends it outside. -/
+theorem slotOk_port {rows invRow : Array Nat} {ends : Std.HashMap Nat Nat} {given : Std.HashMap Nat Given} {i : Nat}
+    (h : slotOk p rows invRow ends given i = true) {limbs : List Nat} (hf : formulaAt p.layout i = .port limbs) :
+    2 ^ p.layout.logN ≤ p.layout.sigma.getD i 0 := by
+  unfold slotOk at h
+  dsimp only at h
+  by_contra hlt
+  rw [ite_eq_left (Nat.lt_of_not_le hlt), hf] at h
+  cases h
+
 /-! ## Satisfied -/
 
 /-- **A produced value's word is its slot's push** on the honest witness. -/
