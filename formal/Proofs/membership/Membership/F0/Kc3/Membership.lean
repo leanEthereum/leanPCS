@@ -343,6 +343,25 @@ theorem msg_read {x : Array Src} (hx : x.size = 256) (byte : UInt8) (v : Nat →
   · exact hX p (by assumption)
   · exact constantBlock_read byte v _ (by omega)
 
+/-- **A Keccak-256 block of the message `x ‖ byte^32` reads the hash**: wires that hold the block's
+hash of the message's wires, under a satisfying valuation where `x` holds the bits of `X`, hold the
+bits of `H(X ‖ byte^32)`. -/
+theorem out_read {x : Array Src} (hxs : x.size = 256) {X : List UInt8} (hX : X.length = 32)
+    (byte : UInt8) (out : Array Src) (b : Builder)
+    (hout : ∀ k < 256, Out True (fun v => PcsCircuit.KeccakBits.hash
+      (fun p => read v ((x ++ constantBlock byte).getD p .zero)) k) (out.getD k .zero) b)
+    (v : Nat → Bool) (hv : Sat v b) (hxv : ∀ k < 256, read v (x.getD k .zero) = bitOf X k) :
+    ∀ k < 256, read v (out.getD k .zero) = bitOf (H (X ++ List.replicate 32 byte)) k := by
+  intro k hk
+  rw [(hout k hk).2.2 v hv]
+  exact pair_bits _ _ hX (by simp) _ (fun p hp => msg_read hxs byte v X hxv p hp) k hk
+
+/-- The dummy path's `32` siblings are `32` bytes each. -/
+theorem dummyPath_length : ∀ i < depth,
+    ((List.replicate 32 (List.replicate 32 (0 : UInt8))).getD i []).length = 32 := fun i hi => by
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate, show i < 32 by unfold depth at hi; omega,
+    ite_true, Option.getD_some, List.length_replicate]
+
 /-- The membershipT rows from any well-formed builder of `11` rows and no inputs. -/
 theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.size = publicRows)
     (hi0 : b0.inputs = #[]) :
@@ -401,12 +420,8 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
     rfl
   have hleafv : ∀ k < 256, Valid b3 (leaf.getD k .zero) ∧ IsRow (leaf.getD k .zero) :=
     fun k hk => ⟨(hleaf k hk).2.1, (hleaf k hk).1 trivial⟩
-  have hdummy : ∀ i < depth, ((List.replicate 32 (List.replicate 32 (0 : UInt8))).getD i []).length = 32 :=
-    fun i hi => by
-      simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate, show i < 32 by unfold depth at hi; omega,
-        ite_true, Option.getD_some, List.length_replicate]
   obtain ⟨e4, w4, z4, ⟨L, hL, hLs⟩, val4, -⟩ := spec_levels ⟨[], List.replicate 32 (List.replicate 32 0), 0⟩
-    hdummy (fun _ => False) depth (Nat.le_refl _) leaf (List.replicate 32 0) b3 hg3.wf (by simp) hleafv
+    dummyPath_length (fun _ => False) depth (Nat.le_refl _) leaf (List.replicate 32 0) b3 hg3.wf (by simp) hleafv
     (fun _ _ h => h.elim)
   have hin3 : b3.inputs = ((List.range 256).map (publicRows + ·)).toArray := by
     rw [hg3.ext.inputs_eq, hg2.ext.inputs_eq, h1inp, hi0]; simp
@@ -422,18 +437,11 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
     intro k hk
     rw [hxv k hk, read_row, ← hin.1 k hk, hL, array_append_getD, ite_eq_left (by omega), hin3,
       map_range_getD _ _ _ _ hk]
-  have hpair : ∀ (byte : UInt8) (out : Array Src) (b : Builder), (∀ k < 256, Out True
-      (fun v => PcsCircuit.KeccakBits.hash (fun p => read v ((x ++ constantBlock byte).getD p .zero)) k) (out.getD k .zero) b) →
-      ∀ v, Sat v b → (∀ k < 256, read v (x.getD k .zero) = bitOf s.x k) →
-      ∀ k < 256, read v (out.getD k .zero) = bitOf (H (s.x ++ List.replicate 32 byte)) k := by
-    intro byte out b hout v hv hxv' k hk
-    rw [(hout k hk).2.2 v hv]
-    exact pair_bits _ _ hs.1 (by simp) _ (fun p hp => msg_read hxs byte v s.x hxv' p hp) k hk
   have hsat2 : Sat v b2 := hv.of_rowsExt e24
   have hlev := (spec_levels s hs.2 (fun v => ∀ k < 256, read v (x.getD k .zero) = bitOf s.x k) depth
     (Nat.le_refl _) leaf (H (s.x ++ List.replicate 32 leafPad)) b3 hg3.wf (H_length _) hleafv
-    (fun v hv hq => hpair leafPad leaf b3 hleaf v hv hq)).2.2.2.2.2 v hv hx (by rw [hin3s]; exact hin.2) k hk
-  exact ⟨hpair yPad y b2 hy v hsat2 hx k hk, hlev⟩
+    (fun v hv hq => out_read hxs hs.1 leafPad leaf b3 hleaf v hv hq)).2.2.2.2.2 v hv hx (by rw [hin3s]; exact hin.2) k hk
+  exact ⟨out_read hxs hs.1 yPad y b2 hy v hsat2 hx k hk, hlev⟩
 /-- **The membershipT rows** (`membershipT` before `finishT`): well-formed, at most `4,002,123` rows,
 `256 + 257 · 32` inputs, and, for every valuation satisfying them whose input bits are a well-formed
 secret's, the wires of `y` and `root` hold the bits of `y = H(x ‖ 0x11^32)` and of the root. -/

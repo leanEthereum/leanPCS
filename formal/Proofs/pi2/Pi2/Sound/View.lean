@@ -151,7 +151,7 @@ theorem Pr_traced {fold : Fold} {d : Spec.Recursion.Deployment} (h : ∀ st, Sha
     (program : Spec.KeccakVm.Program) (adversary : Adversary) (p : TraceOutcome → Prop) :
     Rpm.Pr (Rpm.run (experimentT d program adversary)) p =
       Rpm.Pr (Rpm.run (experimentF fold d program adversary)) fun o ↦ p o.coarse := by
-  rw [experimentT_eq h, run_map, Pr_map]
+  rw [experimentT_eq h, PcsUse.run_map, PcsUse.Pr_map]
 
 end Pi2.Sound
 

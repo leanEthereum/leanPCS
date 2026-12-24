@@ -204,6 +204,15 @@ theorem challengeOf_take (out : Bytes) : challengeOf (out.take 32) = challengeAt
   rw [List.drop_take, List.take_take]
   rfl
 
+/-- Keccak-256 over any permutation is its rate's first 32 bytes. -/
+theorem keccak256With_eq_take {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
+    (d : Bytes) : Spec.keccak256With π d = (fun out ↦ out.take 32) <$> Spec.Pi1.keccak256RateWith π d := by
+  simp only [Spec.keccak256With, LeanVM.Protocol.KeccakHash.keccak256With, keccak256RateWith,
+    Spec.keccakStateWith, map_bind, Functor.map_map, map_pure]
+  rw [map_eq_bind_pure_comp]
+  refine bind_congr fun s ↦ ?_
+  simp only [Function.comp_apply, rateBytes_take]
+
 end Pi1.Bytes
 
 end

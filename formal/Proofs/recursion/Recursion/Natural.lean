@@ -2,6 +2,7 @@ module
 
 public import Pi2.Piop
 public import LeanVM.Pcs.Natural
+public import PcsUse.Basic
 
 /-!
 # π2's verifier through a monad morphism
@@ -172,19 +173,12 @@ theorem chanMap_readPublic (reads : List Read) (statement : List E) :
 variable [LawfulMonad m] [LawfulMonad n] (π : KeccakState → m KeccakState)
 
 include hpure hbind in
-/-- Keccak-256's bytes over `π` through a monad morphism. -/
-theorem keccak256With_natural (d : Bytes) : φ (keccak256With (m := m) π d) = keccak256With (m := n) (fun x ↦ φ (π x)) d := by
-  unfold keccak256With
-  rw [HashSig.OverPermutation.map_natural φ hpure hbind,
-    LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
-
-include hpure hbind in
 /-- `sampleWith π`, mapped by `φ`, is `sampleWith (φ ∘ π)`. -/
 theorem chanMap_sampleWith : chanMap φ (sampleWith (m := m) π) = sampleWith (m := n) (fun x ↦ φ (π x)) := by
   unfold sampleWith
   rw [chanMap_bind φ hpure hbind, chanMap_get φ hpure]
   refine bind_congr fun c ↦ ?_
-  rw [chanMap_bind φ hpure hbind, chanMap_lift φ hpure hbind, keccak256With_natural φ hpure hbind]
+  rw [chanMap_bind φ hpure hbind, chanMap_lift φ hpure hbind, PcsUse.keccak256With_natural φ hpure hbind]
   refine bind_congr fun st ↦ ?_
   rw [chanMap_bind φ hpure hbind, chanMap_set φ hpure]
   exact bind_congr fun _ ↦ chanMap_pure φ hpure _
@@ -229,7 +223,7 @@ theorem verifyWith_natural (inst : Instance) (claim stream : Bytes) :
   split
   · exact hpure _
   · rename_i publicInput _
-    rw [hbind, keccak256With_natural φ hpure hbind]
+    rw [hbind, PcsUse.keccak256With_natural φ hpure hbind]
     refine bind_congr fun seed ↦ ?_
     rw [hbind]
     have hmap : chanMap φ (do

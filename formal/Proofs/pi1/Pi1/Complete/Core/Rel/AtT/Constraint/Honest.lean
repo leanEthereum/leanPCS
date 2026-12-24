@@ -1,6 +1,7 @@
 -- New here: the constraint relation among the honest relations at `t`, and its truth (completeness).
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Parts
 public import Pi1.Complete.Core.Rel.Statement
 public import LeanVM.ToMathlib.List
@@ -61,14 +62,6 @@ theorem mem_heapRelationsE (shape : Shape) (active weights : List E) (beta : E) 
   exact Array.mem_push_of_mem _ (Array.mem_push_of_mem _ (Array.mem_push_of_mem _ hx))
 
 /-! ## The shape's facts -/
-
-/-- A table's height is at most `r_W`. -/
-theorem height_le_constraintVars (shape : Shape) (op : ℕ) : shape.heights.getD op 0 ≤ shape.constraintVars := by
-  unfold Shape.constraintVars
-  rcases h : shape.heights[op]? with _ | x
-  · simp [List.getD_eq_getElem?_getD, h]
-  · rw [List.getD_eq_getElem?_getD, h, Option.getD_some]
-    exact (List.foldl_max_ge _ _).2 x (List.mem_of_getElem? h)
 
 /-- `1 ≤ r_W` at a valid shape. -/
 theorem one_le_constraintVars (shape : Shape) (hv : shape.validate = true) : 1 ≤ shape.constraintVars := by

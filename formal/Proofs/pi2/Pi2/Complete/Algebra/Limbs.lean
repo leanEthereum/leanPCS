@@ -107,7 +107,7 @@ theorem limbwise_coefficients (m : Nat) (o : K) (a : Array E) (ha : a.size = 2 ^
     limbwise (Spec.Membership.coefficients m o) a = Spec.Membership.coefficients m o a := by
   have hs : ∀ l, (Spec.Membership.coefficients m o (a.map (Membership.limbOf · l))).size = 2 ^ m := fun l ↦ by
     rw [coefficients_size, Array.size_map, ha]
-  refine array_ext_getD_E (by rw [limbwise_size, hs, coefficients_size, ha]) fun p hp ↦ ?_
+  refine Base.array_ext_getD (by rw [limbwise_size, hs, coefficients_size, ha]) fun p hp ↦ ?_
   rw [limbwise_size, hs] at hp
   rw [limbwise_getD _ _ (by rw [hs]; exact hp), coefficients_limb m o a ha hp, coefficients_limb m o a ha hp,
     coefficients_limb m o a ha hp]

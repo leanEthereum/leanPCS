@@ -78,7 +78,7 @@ noncomputable def heapPoly (h : ℕ) (novel : Array E) : E[X] := nov 0 h fun j �
 noncomputable def treeNum (P : E[X]) : E[X] := (P.comp (digitPoly 1) + P * P.comp (X + 1)) * digitPoly 1
 
 theorem ofK_point_xor_one (j : ℕ) : ofK (point j) + 1 = ofK (point (j ^^^ 1)) := by
-  rw [Base.Novel.point_xor_one, FlockSound.Uni.tx_ofK_add, ofK_one']
+  rw [Base.Novel.point_xor_one, ofK_add, ofK_one]
 
 theorem treeNum_eval (P : E[X]) {j : ℕ} (hj : j < 2 ^ basisSize) :
     (treeNum P).eval (ofK (point j)) = (P.eval (ofK (point (j >>> 1))) +
@@ -110,9 +110,6 @@ theorem treeNum_natDegree {P : E[X]} {h : ℕ} (hP : P.natDegree < 2 ^ h) : (tre
   rw [pow_succ]
   omega
 
-theorem xor_one_odd (c : ℕ) : (2 * c + 1) ^^^ 1 = 2 * c := by
-  rw [← Heap.two_mul_xor_one, Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
-
 /-- **The numerator vanishes on `V_h`** when every inner node is its children's product. -/
 theorem treeNum_vanishes {h : ℕ} (hh : 1 ≤ h) (hh36 : h ≤ basisSize) (heap : Array E) (hsize : heap.size = 2 ^ h)
     (hnode : ∀ i, 1 ≤ i → i < 2 ^ (h - 1) → heap.getD i 0 = heap.getD (2 * i) 0 * heap.getD (2 * i + 1) 0) :
@@ -126,7 +123,7 @@ theorem treeNum_vanishes {h : ℕ} (hh : 1 ≤ h) (hh36 : h ≤ basisSize) (heap
   rw [treeNum_eval _ (by omega)]
   have hsh : j >>> 1 = j / 2 := by rw [Nat.shiftRight_eq_div_pow, pow_one]
   rcases Nat.eq_zero_or_pos (j >>> 1) with h0 | hpos
-  · rw [h0, Base.Ntt.point_zero, ofK_zero', mul_zero]
+  · rw [h0, Base.Ntt.point_zero, ofK_zero, mul_zero]
   · have hhalf : 2 ^ h = 2 * 2 ^ (h - 1) := by
       rw [← pow_succ']; congr 1; omega
     have hi : j / 2 < 2 ^ (h - 1) := by omega
@@ -134,11 +131,11 @@ theorem treeNum_vanishes {h : ℕ} (hh : 1 ≤ h) (hh36 : h ≤ basisSize) (heap
     have hxor : j ^^^ 1 < 2 ^ h := by
       rcases Nat.even_or_odd' j with ⟨c, rfl | rfl⟩
       · rw [Heap.two_mul_xor_one]; omega
-      · rw [xor_one_odd]; omega
+      · rw [Heap.xor_one_odd]; omega
     rw [hval _ (by omega), hval _ hj, hval _ hxor, hsh, hn]
     rcases Nat.even_or_odd' j with ⟨c, rfl | rfl⟩
     · rw [Heap.two_mul_xor_one, show 2 * c / 2 = c by omega, CharTwo.add_self_eq_zero, zero_mul]
-    · rw [xor_one_odd, show (2 * c + 1) / 2 = c by omega, mul_comm (heap.getD (2 * c + 1) 0),
+    · rw [Heap.xor_one_odd, show (2 * c + 1) / 2 = c by omega, mul_comm (heap.getD (2 * c + 1) 0),
         CharTwo.add_self_eq_zero, zero_mul]
 
 /-! ## The tree quotient -/
@@ -174,7 +171,7 @@ theorem treePiece_getD {h : ℕ} (hh36 : h ≤ basisSize) {heapNovel : Array E} 
   have hxi : i ^^^ 1 < 2 ^ p := by
     rcases Nat.even_or_odd' i with ⟨d, rfl | rfl⟩
     · rw [Heap.two_mul_xor_one]; omega
-    · rw [xor_one_odd]; omega
+    · rw [Heap.xor_one_odd]; omega
   have e2 := valuesOnE_getD hh36 heapNovel hs (first := 2 ^ p * c) (Dvd.intro c rfl) hlt hxi
   have hxj : 2 ^ p * c + (i ^^^ 1) = (2 ^ p * c + i) ^^^ 1 := by
     rw [add_eq_xor_of_dvd (Dvd.intro c rfl) hxi, add_eq_xor_of_dvd (Dvd.intro c rfl) hi, Nat.xor_assoc]

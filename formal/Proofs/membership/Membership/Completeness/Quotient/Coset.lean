@@ -36,10 +36,6 @@ open Base.Ntt (cubeIdx)
 /-- `ofK` is the algebra map from `K` to `E`. -/
 theorem ofK_eq (a : K) : ofK a = algebraMap K E a := rfl
 
-/-- `ofK` commutes with finite sums. -/
-theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) : ofK (∑ i ∈ s, f i) = ∑ i ∈ s, ofK (f i) :=
-  map_sum (algebraMap K E) f s
-
 /-! ## The polynomials at points -/
 
 /-- `coefficients 23 0` over `K` interpolates at `B(p)`. -/
@@ -157,7 +153,7 @@ noncomputable def BE : CantorBasis E basisSize where
 
 theorem BE_point {m : ℕ} (x : Fin m → Bool) : BE.point x = ofK (Base.Ntt.cB.point x) := by
   unfold CantorBasis.point
-  rw [ofK_sum]
+  rw [Base.ofK_sum]
   refine Finset.sum_congr rfl fun j _ => ?_
   split_ifs
   · rfl

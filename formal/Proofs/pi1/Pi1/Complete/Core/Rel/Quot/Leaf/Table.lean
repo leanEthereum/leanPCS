@@ -251,7 +251,7 @@ theorem vanP_eval (factors : List (ℕ × ℕ)) (hb : ∀ ba ∈ factors, ba.1 �
   suffices h : ∀ (l : List (ℕ × ℕ)) (a : E[X]) (b : K), (∀ ba ∈ l, ba.1 ≤ basisSize) → a.eval (ofK (point j)) = ofK b →
       (l.foldl (fun acc ba ↦ acc * (digitPoly ba.1 + C (ofK (pointK ba.2)))) a).eval (ofK (point j)) =
         ofK (l.foldl (fun acc (ba : ℕ × ℕ) ↦ acc * (pointK (j >>> ba.1) + pointK ba.2)) b) from
-    h _ 1 1 hb (by rw [Polynomial.eval_one, ofK_one'])
+    h _ 1 1 hb (by rw [Polynomial.eval_one, ofK_one])
   intro l
   induction l with
   | nil => intro a b _ h; exact h
@@ -259,8 +259,8 @@ theorem vanP_eval (factors : List (ℕ × ℕ)) (hb : ∀ ba ∈ factors, ba.1 �
     intro a b hl h
     rw [List.foldl_cons, List.foldl_cons]
     refine ih _ _ (fun x hx ↦ hl x (by simp [hx])) ?_
-    rw [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, h, digitPoly_eval_ofK, iterate_pointK hj (hl ba (by simp)), ofK_mul',
-      FlockSound.Uni.tx_ofK_add]
+    rw [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, h, digitPoly_eval_ofK, iterate_pointK hj (hl ba (by simp)), ofK_mul,
+      ofK_add]
     rfl
 
 theorem foldl_mul_zero {α : Type} (g : α → K) : ∀ (l : List α), (∃ a ∈ l, g a = 0) → ∀ b : K,
@@ -574,9 +574,9 @@ theorem colValue {r : ℕ} (hr : r ≤ basisSize) {columns : Array (Array K)}
     have h2 : columns.getD c #[] = #[] := Base.arr_getD_ge _ _ (by omega)
     rw [h1, h2]
     unfold memPoly
-    rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero',
+    rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero,
       Base.Novel.nov_zero_fun, Polynomial.eval_zero]
-    exact ofK_zero'
+    exact ofK_zero
 
 /-- **The pieces are the numerator's values over `w_r`.** -/
 theorem tablePiece_spec {trace : Trace} {t : ℕ} (hr : trace.shape.heights.getD t 0 ≤ basisSize)
@@ -664,9 +664,9 @@ theorem honestColumns_eval (trace : Trace) (t : ℕ) (hr : trace.shape.heights.g
     unfold Trace.cell
     rw [Base.arr_getD_ge (trace.tables.getD t #[]) #[] (by omega)]
     unfold memPoly
-    rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero',
+    rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero,
       Base.Novel.nov_zero_fun, Polynomial.eval_zero]
-    exact ofK_zero'.symm
+    exact ofK_zero.symm
 
 /-- **Table `t`'s leaf numerator vanishes on `V_r`** at its block of a heap with its facts. -/
 theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
@@ -699,11 +699,11 @@ theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {wei
   cases hact : isActive j rows r
   · rw [hact] at hleaf
     simp only [Bool.false_eq_true, ite_false, mul_one] at hleaf
-    rw [vanishing_padding hj hact, ofK_zero', mul_zero, mul_zero, zero_add, add_zero, hleaf, one_mul,
+    rw [vanishing_padding hj hact, ofK_zero, mul_zero, mul_zero, zero_add, add_zero, hleaf, one_mul,
       CharTwo.add_self_eq_zero]
   · rw [hact] at hleaf
     simp only [ite_true] at hleaf
-    rw [vanishing_active hj hact, ofK_zero', add_zero, add_zero, ← mul_assoc, hleaf, ← add_mul,
+    rw [vanishing_active hj hact, ofK_zero, add_zero, add_zero, ← mul_assoc, hleaf, ← add_mul,
       CharTwo.add_self_eq_zero, zero_mul]
 
 /-- **Table `t`'s leaf quotient on the honest trace** (`c2Of`'s arguments, the table's block of the heap): exact, its

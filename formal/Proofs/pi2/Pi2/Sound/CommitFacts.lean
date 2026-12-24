@@ -137,8 +137,8 @@ theorem always_recorded_levelsM_answers :
     rw [PcsUse.recorded_pure]
     refine PcsUse.always_pure fun A hA ↦ ?_
     simp only [List.append_nil] at hA
-    have hA1 := hA.anti PcsUse.mem_commitQueries_left
-    have hA2 := hA.anti PcsUse.mem_commitQueries_right
+    have hA1 := hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_left
+    have hA2 := hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_right
     have hps : (List.range (2 ^ k)).mapM (fun j ↦ A (LeanPcs.digestBytes (level.getD (2 * j) default) ++
         LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++ [LeanPcs.shakeTag])) = some p.1 := by
       refine (mapM_option_some_iff _ _ _).mpr ?_
@@ -162,8 +162,8 @@ theorem always_recorded_buildTreeM_answers (height : ℕ) (word : Word) :
   rw [PcsUse.recorded_pure]
   refine PcsUse.always_pure fun A hA ↦ ?_
   simp only [List.append_nil] at hA
-  have hA1 := hA.anti PcsUse.mem_commitQueries_left
-  have hA2 := hA.anti PcsUse.mem_commitQueries_right
+  have hA1 := hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_left
+  have hA2 := hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_right
   have hls : (List.range (2 ^ height)).mapM (fun x ↦ A (leafBytes word x ++ [LeanPcs.shakeTag])) = some p.1 := by
     refine (mapM_option_some_iff _ _ _).mpr ?_
     rw [← Array.toList_range]
@@ -394,8 +394,8 @@ theorem always_recorded_commit_facts (shape : LeanPcs.Shape) (words : Vector K (
       simp [treeOf, hl]
     refine ⟨fun A hA ↦ ?_, _, _, htree, ?_⟩
     · simp only [List.append_nil] at hA
-      have hr := hp.1 A (hA.anti PcsUse.mem_commitQueries_left)
-      have hz := hq.1 A (hA.anti PcsUse.mem_commitQueries_right)
+      have hr := hp.1 A (hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_left)
+      have hz := hq.1 A (hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_right)
       simp only [honestCommitOf, htree, Option.bind_eq_bind, Option.bind_some, hr, hz]
       rfl
     · show StepOf _ (LeanPcs.commitQueries (p.2 ++ (q.2 ++ [])))

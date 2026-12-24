@@ -4,6 +4,7 @@ public import Base.Ntt.Basis
 public import Spec.Membership.Half
 public import Common.FieldLaws
 public import Base.Kc3.Cantor
+public import Base.Facts
 
 /-!
 # The additive transform is the novel-basis evaluation
@@ -322,18 +323,11 @@ theorem coefficients_getD_E' (m : ℕ) (offset : K) (v : Array E) (hv : v.size =
       coefficientsF (lamAt (chain offset m)) m (fun i ↦ v.getD i 0) p :=
   foldl_stage_E false (chain offset m) (List.range m) (fun _ hk ↦ List.mem_range.mp hk) v hv p hp
 
-/-- Arrays over `E` of equal size and equal `getD` entries are equal. -/
-theorem array_ext_getD_E {a b : Array E} (hs : a.size = b.size)
-    (h : ∀ p < a.size, a.getD p 0 = b.getD p 0) : a = b := by
-  refine Array.ext hs fun i h1 h2 ↦ ?_
-  have := h i h1
-  simpa [Array.getD_eq_getD_getElem?, h1, h2] using this
-
 /-- **`values` inverts `coefficients`** on `2^m` entries of `E`, at every offset. -/
 theorem values_coefficients_E (m : ℕ) (offset : K) (v : Array E) (hv : v.size = 2 ^ m) :
     values m offset (coefficients m offset v) = v := by
   have hs : (coefficients m offset v).size = 2 ^ m := by rw [coefficients_size, hv]
-  refine array_ext_getD_E (by rw [values_size, hs, hv]) fun p hp ↦ ?_
+  refine Base.array_ext_getD (by rw [values_size, hs, hv]) fun p hp ↦ ?_
   rw [values_size, hs] at hp
   rw [values_getD_E' m offset _ hs p hp]
   unfold valuesF

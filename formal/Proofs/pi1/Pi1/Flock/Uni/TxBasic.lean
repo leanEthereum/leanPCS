@@ -17,7 +17,7 @@ between the code's indexing (a cube point as a number, low bit first; a point as
 `getD`) and the soundness proof's (`Cube n`, points `Fin n → E`):
 
 * `UniSound.epow_eq_pow`, `sqn_eq`: square and multiply is the power, `k` squarings the `2^k`-th power;
-* `eK_eq`, `gen_eq_ofK`, `ofLane_xor`: words of `K` as elements of `E`, the generator `x`;
+* `eK_eq`, `gen_eq_ofK`: words of `K` as elements of `E`, the generator `x`;
 * `ptOf p n`: a list as a point of `E^n` (`ptOf_append`); `sliceOf s`: a list as a table on the cube;
 * `cubeFin_val`, `cubeFin_append_val`, `sum_range_eq_sum_cube`: cube points as numbers;
 * `cubeEq_cubeFin`: the code's `eq` on a cube point's bits is `eqP` (characteristic two).
@@ -30,9 +30,6 @@ namespace FlockSound.Uni
 open UniStatement UniSound LeanVM.Parameters Finset
 
 /-! ## Characteristic two -/
-
-/-- `2 = 0` in `E`. -/
-theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
 
 /-! ## Powers -/
 
@@ -79,7 +76,7 @@ theorem cubeEq_cubeFin (p : List E) {n : ℕ} (b : Cube n) :
   rw [cubeEq, eqP, ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   rw [testBit_cubeFin]
-  have h2 := two_eq_zero_E
+  have h2 := Base.two_eq_zero_E
   cases b i
   · simp only [Bool.false_eq_true, ↓reduceIte, add_zero, eq1_false, ptOf, sub_eq_add_E]
   · simp only [↓reduceIte, eq1_true, ptOf]

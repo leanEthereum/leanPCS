@@ -112,6 +112,41 @@ theorem take_getD_zero (w : List E) (k : ℕ) (hk : k ≠ 0) : (w.take k).getD 0
   · exact absurd rfl hk
   · rcases w with _ | ⟨a, w⟩ <;> rfl
 
+/-- **A slot term's point is its own merged point**: no other `C1` point extends `y(t)`, the main relations' points
+starting with `t`'s digit and Flock's with its point's first coordinate, which `y_0(t)` is neither. -/
+theorem mergedPoint_yOf (hc : slotsCheck = true) (S : Shape) (hκ : 1 ≤ S.heights.getD opSha3 0) (pi : Bytes)
+    (alphas : List E) (beta gamma t : E) (vals point slices ringMap : List E)
+    (hy : (yOf S t).getD 0 0 ≠ t ∧ (yOf S t).getD 0 0 ≠ point.getD 0 0) {r : Relation E}
+    (hr : r ∈ mine (relationsWith S pi alphas beta gamma t vals ++
+      [⟨[⟨.qflock, point, ringTwist, 1⟩], targetE slices ringMap⟩]) .c1) {t' : Term E} (ht' : t' ∈ r.terms)
+    (hyp : t'.point = yOf S t) :
+    mergedPoint (mine (relationsWith S pi alphas beta gamma t vals ++
+      [⟨[⟨.qflock, point, ringTwist, 1⟩], targetE slices ringMap⟩]) .c1) t'.point = t'.point := by
+  have hyl : (yOf S t).length = S.heights.getD opSha3 0 := yOf_length S t
+  have hyne : yOf S t ≠ [] := fun h ↦ by
+    have h2 := hyl; rw [h, List.length_nil] at h2; omega
+  refine mergedPoint_self _ r hr t' ht' fun r' hr' tm' htm' hpre ↦ ?_
+  rw [hyp] at hpre ⊢
+  obtain ⟨hrel', hrc''⟩ := List.mem_filter.mp hr'
+  have hr1 : r'.commitment = .c1 := by simpa using hrc''
+  rcases List.mem_append.mp hrel' with h | h
+  · rcases (relationsWith_good hc S pi alphas beta gamma t vals r' h).points hr1 tm' htm' with ⟨k, hk⟩ | hk
+    · exfalso
+      rw [hk] at hpre
+      have hk0 : k ≠ 0 := fun h0 ↦ by
+        rw [h0, List.take_zero] at hpre
+        exact hyne (List.prefix_nil.mp hpre)
+      have := getD_zero_of_prefix hpre hyne
+      rw [take_getD_zero _ _ hk0, digitsAt, digitsE_getD _ _ 0 (by omega)] at this
+      exact hy.1 (by rw [← this]; simp [digitP])
+    · exact hk
+  · rw [List.mem_singleton] at h
+    subst h
+    simp only [List.mem_singleton] at htm'
+    subst htm'
+    exfalso
+    exact hy.2 (getD_zero_of_prefix hpre hyne).symm
+
 /-- **Every term of the honest relations' combined claims is read as written** (`TermGood`), Flock's
 relation at a point of `11 + h_SHA3` coordinates, `y_0(t)` neither `t` nor that point's first coordinate. -/
 theorem termGood_honest (hc : slotsCheck = true) (S : Shape) (hκ : 1 ≤ S.heights.getD opSha3 0) (pi : Bytes)
@@ -171,30 +206,8 @@ theorem termGood_honest (hc : slotsCheck = true) (S : Shape) (hκ : 1 ≤ S.heig
       subst hc1
       have hjlt : j < 2 ^ 11 := (hG.twsl t' ht').2 j hj
       have hyl : (yOf S t).length = S.heights.getD opSha3 0 := yOf_length S t
-      have hyne : yOf S t ≠ [] := fun h ↦ by
-        have h2 := hyl; rw [h, List.length_nil] at h2; omega
-      have hmy : mergedPoint (mine rels .c1) t'.point = t'.point := by
-        refine mergedPoint_self _ r hr t' ht' fun r' hr' tm' htm' hpre ↦ ?_
-        rw [hyp] at hpre ⊢
-        obtain ⟨hrel', hrc''⟩ := List.mem_filter.mp hr'
-        have hr1 : r'.commitment = .c1 := by simpa using hrc''
-        rcases List.mem_append.mp hrel' with h | h
-        · rcases (relationsWith_good hc S pi alphas beta gamma t vals r' h).points hr1 tm' htm' with ⟨k, hk⟩ | hk
-          · exfalso
-            rw [hk] at hpre
-            have hk0 : k ≠ 0 := fun h0 ↦ by
-              rw [h0, List.take_zero] at hpre
-              exact hyne (List.prefix_nil.mp hpre)
-            have := getD_zero_of_prefix hpre hyne
-            rw [take_getD_zero _ _ hk0, digitsAt, digitsE_getD _ _ 0 (by omega)] at this
-            exact hy.1 (by rw [← this]; simp [digitP])
-          · exact hk
-        · rw [List.mem_singleton] at h
-          subst h
-          simp only [List.mem_singleton] at htm'
-          subst htm'
-          exfalso
-          exact hy.2 (getD_zero_of_prefix hpre hyne).symm
+      have hmy : mergedPoint (mine rels .c1) t'.point = t'.point :=
+        mergedPoint_yOf hc S hκ pi alphas beta gamma t vals point slices ringMap hy hr ht' hyp
       refine ⟨qfOff S, ?_, ?_, ?_⟩
       · show (Pi1.Ids.layoutOf S .c1).limbs .qflock =
           [(0, lv (Pi1.Ids.layoutOf S .c1) .qflock, qfOff S)]

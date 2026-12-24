@@ -179,54 +179,18 @@ theorem tail_recorded (deployment : Deployment) (hd : deployment.shape ∈ shape
       ∃ t : List ℕ, ∀ x ∈ fwdLog (LeanPcs.Complete.gOf r.2) (tailG fwdF deployment cs.commitment r.1.choice) t,
         (x, LeanPcs.Complete.gOf r.2 x) ∈ r.2 := by
   unfold simI at hr
-  rw [expI_eq] at hr
-  obtain ⟨p, hp, hr⟩ := mem_support_sim_bind hr
-  obtain ⟨hext1, hlen1⟩ := LeanPcs.Complete.ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1
-    (setupC_cost deployment)) [] (by
-      have := (shapes_facts _ hd).2.2.1
-      simp only [List.length_nil, zero_add]; omega) p hp
+  obtain ⟨cs, q, hcs, hr⟩ := expI_tail deployment hd adversary Q hQ hQs r hr
   set g := LeanPcs.Complete.gOf r.2
-  have hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
-  obtain ⟨cs, hcs⟩ := commit_some_id (shapes_facts _ hd).2.1 g (setupWords deployment.program deployment.shape)
-  rw [← embed_setupF] at hp
-  obtain ⟨-, hsev⟩ := PcsUse.Honest.bridge g (setupF deployment) [] p hp
-  have hcost := fun c ↦ (Rpm.queryCostAtMost_permutationCallCost_iff _ _).1 (hQ c)
-  have hlen : p.2.length + Q < 2 ^ 255 := by
-    have := (shapes_facts _ hd).2.2.1
-    simp only [List.length_nil, zero_add] at hlen1
-    omega
-  have hsetup : ∀ q : CompletenessChoice × PcsUse.Edges, LeanPcs.Complete.Ext p.2 q.2 →
-      LeanPcs.Complete.Ext q.2 r.2 → p.1 = some cs.commitment := fun q h1 h2 ↦ by
-    obtain ⟨t, ht⟩ := hsev fun x y hxy ↦ hg x y (h2 x y (h1 x y hxy))
-    rw [evalAt_setupF, hcs] at ht
-    exact ht.symm
-  rcases hp1 : p.1 with _ | c
-  · rw [hp1] at hr
-    obtain ⟨q, hq, hr⟩ := mem_support_sim_bind hr
-    simp only [Rpm.toOracleComp_pure, simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hr
-    obtain ⟨hext2, -⟩ := LeanPcs.Complete.ext_of_support (hcost default) p.2 hlen q hq
-    have e := hsetup q hext2 (by rw [hr]; exact LeanPcs.Complete.Ext.refl _)
-    rw [hp1] at e
-    cases e
-  · rw [hp1] at hr
-    obtain ⟨q, hq, hr⟩ := mem_support_sim_bind hr
-    obtain ⟨hext2, -⟩ := LeanPcs.Complete.ext_of_support (hcost c) p.2 hlen q hq
-    rw [← embed_tailG] at hr
-    obtain ⟨hext3, -⟩ := PcsUse.Honest.bridge g (tailG fwdF deployment c q.1) q.2 r hr
-    have hc : c = cs.commitment := by
-      have := hsetup q hext2 hext3
-      rw [hp1] at this
-      exact Option.some.inj this
-    subst hc
-    obtain ⟨t, ht, hlog⟩ := bridge_log g (tailG fwdF deployment cs.commitment q.1) q.2 r hr hg
-    rw [evalAt_tailG] at ht
-    have hr1 : r.1 = Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment cs.commitment q.1) := ht.symm
-    have hch : r.1.choice = q.1 := by rw [hr1]; exact tailG_choice _ _ _ _
-    refine ⟨cs, hcs, ?_, t, ?_⟩
-    · rw [hch]; exact hr1
-    · intro x hx
-      rw [hch] at hx
-      exact mem_of_forwardLookup r.2 x (g x) (hlog x hx)
+  obtain ⟨t, ht, hlog⟩ := bridge_log g (tailG fwdF deployment cs.commitment q.1) q.2 r hr
+    (LeanPcs.Complete.gOf_agrees r.2)
+  rw [evalAt_tailG] at ht
+  have hr1 : r.1 = Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment cs.commitment q.1) := ht.symm
+  have hch : r.1.choice = q.1 := by rw [hr1]; exact tailG_choice _ _ _ _
+  refine ⟨cs, hcs, ?_, t, ?_⟩
+  · rw [hch]; exact hr1
+  · intro x hx
+    rw [hch] at hx
+    exact mem_of_forwardLookup r.2 x (g x) (hlog x hx)
 
 end Pi1.Complete.Bad
 

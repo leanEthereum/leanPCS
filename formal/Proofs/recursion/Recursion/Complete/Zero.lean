@@ -64,10 +64,8 @@ theorem evalAt_honestWith (hp : Pi1Honest) (g : KeccakState → KeccakState) (d 
     (program : Spec.KeccakVm.Program) (st : Setup) (choice : CompletenessChoice) :
     evalAt g (honestWith fwdF d program st choice) = pure (Id.run (honestWith (m := Id) g d program st choice)) := by
   have h1 : (fun y ↦ evalAt g (fwdF y)) = fun y ↦ pure (g y) := funext (evalAt_fwdF g)
-  rw [honestWith_natural (evalAt g) (evalAt_pure g) (evalAt_bind g) fwdF hp, h1]
+  rw [honestWith_natural (evalAt g) (PcsUse.Honest.evalAt_morphism_pure g) (evalAt_bind g) fwdF hp, h1]
   exact (honestWith_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind g hp d program st choice).symm
-where
-  evalAt_pure (g : KeccakState → KeccakState) {α : Type} (a : α) : evalAt g (pure a : FComp α) = pure a := rfl
 
 /-- **The honest part in `Id`**, its matches. -/
 theorem honestWith_id (g : KeccakState → KeccakState) (d : Spec.Recursion.Deployment)

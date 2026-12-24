@@ -92,8 +92,8 @@ theorem pull_row (hr : rowsOk p (rowsP p) (invRowP p) = true) {q r : Nat}
 theorem poly_eval_zero (P : Layout.Poly) {f : Nat → K} (h : ∀ r ∈ P.reads, f r = 0) : P.eval f = P.constant := by
   rw [poly_eval_congr P (g := fun _ ↦ 0) h]
   unfold Layout.Poly.eval
-  rw [foldl_add_eq (fun (x : Nat × Nat × K) ↦ x.2.2 * ((fun _ ↦ (0 : K)) x.1 * (fun _ ↦ (0 : K)) x.2.1)),
-    foldl_add_eq (fun (x : Nat × K) ↦ x.2 * (fun _ ↦ (0 : K)) x.1)]
+  rw [Base.foldl_add_eq (fun (x : Nat × Nat × K) ↦ x.2.2 * ((fun _ ↦ (0 : K)) x.1 * (fun _ ↦ (0 : K)) x.2.1)),
+    Base.foldl_add_eq (fun (x : Nat × K) ↦ x.2 * (fun _ ↦ (0 : K)) x.1)]
   simp
 
 theorem ofBits_mod2_sq (n : Nat) : K.ofBits (n % 2) * K.ofBits (n % 2) = K.ofBits (n % 2) := by

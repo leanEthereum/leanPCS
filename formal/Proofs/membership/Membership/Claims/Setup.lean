@@ -317,7 +317,7 @@ theorem ofK_pinWeights {k : ℕ} (hk : k < 11) :
     | nil => intro; rfl
     | cons j l ih => intro a; simp only [List.foldl_cons]; rw [ih]; split_ifs <;> simp
   rw [show publicRows = 11 from rfl, hstep, foldl_mul_eq_prod, one_mul, ← List.prod_toFinset _ (List.nodup_range),
-    List.toFinset_range, ofK_prod, ← Finset.prod_erase _ (a := k) (by simp)]
+    List.toFinset_range, Base.ofK_prod, ← Finset.prod_erase _ (a := k) (by simp)]
   refine prod_congr rfl fun j hj => ?_
   rw [ite_eq_right_iff.mpr (fun h => absurd h (Finset.ne_of_mem_erase hj)), ofK_add]
 

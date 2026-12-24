@@ -4,6 +4,7 @@ public import Pi2.Circuit.Rows
 public import Pi2.Circuit.Bits
 public import Pi2.Circuit.Poly
 public import Mathlib.Algebra.BigOperators.Ring.List
+public import Base.Facts
 
 /-!
 # π2's compiled circuit: values as linear forms of other values
@@ -179,7 +180,7 @@ variable {c F} {w : Nat → K}
 theorem poly_eval_linear (P : Layout.Poly) (hq : P.quadratic = []) (f : Nat → K) :
     P.eval f = P.constant + (P.linear.map fun t ↦ t.2 * f t.1).sum := by
   unfold Layout.Poly.eval
-  rw [hq, List.foldl_nil, foldl_add_eq (fun (x : Nat × K) ↦ x.2 * f x.1)]
+  rw [hq, List.foldl_nil, Base.foldl_add_eq (fun (x : Nat × K) ↦ x.2 * f x.1)]
 
 /-- **A linear step holds**: the value's word is the step's constant plus its terms on the cells' values. -/
 theorem linStep_eval (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {k0 : K} {terms : List (K × Nat)}

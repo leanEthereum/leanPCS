@@ -9,7 +9,7 @@ public import Membership.F0.Kc5.Deployed
 /-!
 # The deployed circuit's honest outputs
 
-For any free inputs `ins`, on the deployed circuit `membership 22` (its rows `v5cRow`, `drows_getD`):
+For any free inputs `ins`, on the deployed circuit `membership 22` (its rows `v5cRow`, `SigmaEq.rows5_getD`):
 
 * `Circuit.outputs` and `Circuit.outputsK` are folds of `Array.set!` (`outputs_fold`, `outputsK_fold`) whose rows read
   only rows set before them (`dOrder_pairwise`, from `Kc3Closed.order_pairwise`: v5c's anchors read less than
@@ -28,14 +28,6 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membe
   Spec.Membership.membership
 
 /-! ## The deployed circuit's rows -/
-
-/-- **Row `r` of the deployed circuit**: v5c's (`v5cRow`: the anchors `(0, 0, s_k)`, today's rows from `11` on). -/
-theorem drows_getD (r : ℕ) (hr : r < 2 ^ 22) : (membership 22).rows.getD r idle = v5cRow r := by
-  have hr' : r < (membershipT 22).rows.size := by rw [rows_size]; exact hr
-  rw [rows_eq_v5c, Array.getD_eq_getD_getElem?]
-  simp only [circuitV5c, Array.getElem?_ofFn, hr', dite_true, Option.getD_some]
-  rw [rows_getD r hr]
-  rfl
 
 theorem dInputs : (membership 22).inputs = qr.2.inputs := by rw [inputs_v5c, inputs_eq]
 
@@ -109,7 +101,7 @@ def DReads (r r' : ℕ) : Prop :=
 theorem dReads_reads {r r' : ℕ} (hr : r < 2 ^ 22) (h : DReads r r') : Reads r r' := by
   unfold DReads at h
   unfold Reads
-  rw [drows_getD r hr] at h
+  rw [SigmaEq.rows5_getD hr] at h
   rw [rows_getD r hr]
   unfold v5cRow at h
   split_ifs at h with h11
@@ -122,7 +114,7 @@ theorem dReads_self {a : ℕ} (ha : a < 2 ^ 22) (h : DReads a a) :
       (membership 22).rows.getD a idle = ⟨.row a, .row a, .row a⟩ := by
   obtain ⟨h1, h2, h3, h4⟩ := reads_self ha (dReads_reads ha h)
   refine ⟨h1, h2, h3, ?_⟩
-  rw [drows_getD a ha]
+  rw [SigmaEq.rows5_getD ha]
   unfold v5cRow
   rw [ite_eq_right (show ¬ a < 11 by omega), h4]
 
@@ -262,7 +254,7 @@ theorem outK_gate (ins : List Bool) (r : ℕ) (hr : r < usedR) :
   · have h3 : r < qr.2.rows.size := by omega
     rw [(K_facts ins).2 r hL, (bits_facts ins).1 r (by omega)]
     unfold gBits gK
-    rw [drows_getD r (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega), closedRow_built (by omega) (by omega) h3,
+    rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega), closedRow_built (by omega) (by omega) h3,
       gateBits_K]
     rcases builder_row r (by omega) h3 with ⟨-, hrow⟩ | ⟨-, hs⟩
     · rw [hrow]

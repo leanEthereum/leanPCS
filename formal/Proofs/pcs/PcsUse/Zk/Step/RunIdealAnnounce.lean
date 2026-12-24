@@ -42,38 +42,6 @@ open scoped ENNReal
 
 namespace Announce
 
-/-! ## The rooted states -/
-
-/-- **A call adds at most its cost to the rooted states.** -/
-theorem chains_query (t : LSpec.Domain) (s : RomSim) (c : RomCache) :
-    ∀ w ∈ support (runS (liftM (LSpec.query t)) s c),
-      w.1.2.chains.length ≤ s.chains.length + callCost t := by
-  intro w hw
-  rcases t with (n | data | q) | ⟨data, digest⟩ | leaves
-  · rw [runS_coin] at hw
-    simp only [support_map, Set.mem_image] at hw
-    obtain ⟨i, -, rfl⟩ := hw
-    exact Nat.le_add_right _ _
-  · rw [show (liftM (LSpec.query (.inl (.inr (.inl data)))) : OracleComp LSpec _) =
-      lazyOps.hash data from rfl, runS_hash] at hw
-    simp only [support_map, Set.mem_image] at hw
-    obtain ⟨v, -, rfl⟩ := hw
-    exact Nat.le_add_right _ _
-  · rw [runS_permQuery] at hw
-    simp only [support_map, Set.mem_image] at hw
-    obtain ⟨v, hv, rfl⟩ := hw
-    exact simStep_chains _ s c hv
-  · rw [show (liftM (LSpec.query (.inr (.inl (data, digest)))) : OracleComp LSpec _) =
-      lazyOps.program data digest from rfl, runS_program] at hw
-    simp only [support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    exact Nat.le_add_right _ _
-  · rw [show (liftM (LSpec.query (.inr (.inr leaves))) : OracleComp LSpec _) =
-      lazyOps.note leaves from rfl, runS_note] at hw
-    simp only [support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    exact Nat.le_add_right _ _
-
 /-! ## The forward calls at the inputs of a list -/
 
 /-- **The forward calls at the inputs of a list stay**: every forward call at an input of `xs`

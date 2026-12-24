@@ -140,27 +140,12 @@ theorem experiment_eq (deployment : Spec.Recursion.Deployment) (program : Spec.K
     rw [accepts_eq, bind_map_left]
     rfl
 
-/-- The probability of `p` after mapping by `f` is that of `p ∘ f`. -/
-theorem Pr_map {α β : Type} (f : α → β) (c : Rpm.Coins α) (p : β → Prop) :
-    Rpm.Pr (f <$> c) p = Rpm.Pr c fun a ↦ p (f a) := by
-  induction c with
-  | pure a => rfl
-  | query n k ih =>
-    show Rpm.Pr (Rpm.Free.query n fun r ↦ f <$> k r) p = _
-    rw [Rpm.Pr_query, Rpm.Pr_query]
-    simp only [ih]
-
-/-- `run` commutes with `map`. -/
-theorem run_map {α β : Type} (f : α → β) (g : Rpm.Comp α) : Rpm.run (f <$> g) = f <$> Rpm.run g := by
-  unfold Rpm.run
-  rw [Rpm.Free.interp_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map, Functor.map_map, Functor.map_map]
-
 /-- **An event of the experiment is the traced experiment's.** -/
 theorem Pr_experiment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Adversary) (p : Outcome → Prop) :
     Rpm.Pr (Rpm.run (experiment deployment program adversary)) p =
       Rpm.Pr (Rpm.run (experimentT deployment program adversary)) fun o ↦ p (o.outcome deployment) := by
-  rw [experiment_eq, run_map, Pr_map]
+  rw [experiment_eq, PcsUse.run_map, PcsUse.Pr_map]
 
 /-! ## π2's part, and π2 failing -/
 

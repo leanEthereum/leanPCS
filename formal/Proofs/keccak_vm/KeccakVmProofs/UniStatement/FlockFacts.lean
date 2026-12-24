@@ -5,6 +5,7 @@ public import KeccakVmProofs.UniStatement.FlockBase
 public import KeccakVmProofs.Lv42.Parameters.Flock
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Base.Facts
 
 /-!
 # Facts about Flock's PHI points and the skip's Lagrange weights
@@ -28,22 +29,10 @@ theorem sub_eq_add_E (a b : E) : a - b = a + b := CharTwo.sub_eq_add a b
 
 theorem ofLane_zero : K.ofLane 0 = 0 := rfl
 
-theorem ofLane_xor (a b : UInt64) : K.ofLane (a ^^^ b) = K.ofLane a + K.ofLane b := rfl
-
 /-- `eK c` is the lane `c` of `K` in `E`. -/
 theorem eK_eq (c : UInt64) : eK c = ofK (K.ofLane c) := by
   rw [ofK_eq_ofLimbs]
   rfl
-
-/-- Folding products over `range' s m` from `a` gives `a * ∏ k < m, f (s + k)`. -/
-theorem tx_foldl_mul_range' (f : ℕ → E) : ∀ (m s : ℕ) (a : E),
-    (List.range' s m).foldl (fun acc k ↦ acc * f k) a = a * ∏ k ∈ range m, f (s + k)
-  | 0, s, a => by simp
-  | m + 1, s, a => by
-    rw [List.range'_succ, List.foldl_cons, tx_foldl_mul_range' f m (s + 1), Finset.prod_range_succ']
-    simp only [add_zero]
-    rw [Finset.prod_congr rfl fun k _ ↦ show f (s + 1 + k) = f (s + (k + 1)) by congr 1; omega]
-    ring
 
 theorem tx_ofLane_phiFold (v : ℕ) : ∀ n : ℕ,
     K.ofLane ((List.range n).foldl (fun acc bit ↦
@@ -53,7 +42,7 @@ theorem tx_ofLane_phiFold (v : ℕ) : ∀ n : ℕ,
   | n + 1 => by
     rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Finset.sum_range_succ,
       ← tx_ofLane_phiFold v n]
-    split_ifs <;> simp [ofLane_xor]
+    split_ifs <;> simp [Base.ofLane_xor]
 
 /-- **`phi` is `φ_8`**: the code's `UInt64` xor of the basis words is the sum in `K`. -/
 theorem phi_eq (v : ℕ) : Flock.phi v = ofK (Lv42.Parameters.Flock.phi8 v) := by
@@ -64,12 +53,9 @@ theorem phi_eq (v : ℕ) : Flock.phi v = ofK (Lv42.Parameters.Flock.phi8 v) := b
     fin_cases i <;> rfl
   · simp only [h, Bool.false_eq_true, ↓reduceIte]
 
-/-- `ofK` is additive. -/
-theorem tx_ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b := map_add (algebraMap K E) a b
-
 /-- **`phi` is `F_2`-linear.** -/
 theorem phi_xor (a b : ℕ) : Flock.phi (a ^^^ b) = Flock.phi a + Flock.phi b := by
-  rw [phi_eq, phi_eq, phi_eq, phi8_xor, tx_ofK_add]
+  rw [phi_eq, phi_eq, phi_eq, phi8_xor, ofK_add]
 
 /-- The nodes below `128` are distinct (`phi8_injOn`). -/
 theorem phi_injOn {a b : ℕ} (ha : a < 128) (hb : b < 128) (h : Flock.phi a = Flock.phi b) : a = b := by
@@ -114,7 +100,7 @@ theorem tx_prod_window {n i : ℕ} (hi : i < 2 ^ n) :
 theorem windowDenominator_eq {n i : ℕ} (hi : i < 2 ^ n) :
     Flock.windowDenominator (2 ^ n) =
       (∏ j ∈ (range (2 ^ n)).erase i, (Flock.phi i - Flock.phi j))⁻¹ := by
-  rw [tx_prod_window hi, Flock.windowDenominator, tx_foldl_mul_range', one_mul]
+  rw [tx_prod_window hi, Flock.windowDenominator, Base.foldl_range'_mul, one_mul]
 
 /-- Prefix products pushed one by one. -/
 theorem tx_foldl_push (d : ℕ → E) : ∀ n : ℕ,

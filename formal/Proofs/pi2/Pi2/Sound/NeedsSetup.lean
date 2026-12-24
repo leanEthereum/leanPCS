@@ -62,7 +62,7 @@ theorem always_setup_known (d : Spec.Recursion.Deployment) (program : Spec.Kecca
     · cases h
     · cases h
       rw [hC]
-      exact (hq pi2 rfl).mono PcsUse.mem_commitQueries_right
+      exact (hq pi2 rfl).mono fun _ ↦ PcsUse.mem_commitQueries_append_right
 
 /-- **The experiment's log starts with the setups' log, which holds π2's setup commitment.** -/
 theorem always_experimentF_setup (fold : Fold) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
@@ -147,7 +147,7 @@ theorem Pr_logBad_le {fold : Fold} {d : Spec.Recursion.Deployment} (program : Sp
         (((2 ^ 41 + Q : ℕ) : ℚ) * ((3 * (2 ^ 41 + Q) : ℕ) : ℚ) / 2 ^ 320 + ((2 ^ 41 + Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) := by
   rw [experimentF_eq_setupAdv]
   have hc := setupAdv_cost (d := d) (program := program) hb
-  refine (Pi1.Sound.Pr_bind_le_prefix (recorded (setupAdv d program adversary)) _ (fun z ↦ LogBad z.2)
+  refine (PcsUse.Pr_bind_le_prefix (recorded (setupAdv d program adversary)) _ (fun z ↦ LogBad z.2)
     (fun o : OutcomeF ↦ LogBad o.log) fun z hz ↦ ?_).trans ?_
   · obtain ⟨⟨s, attempt⟩, log⟩ := z
     rcases s with _ | st
@@ -252,7 +252,7 @@ theorem Pr_setupLogNotExtracted_le_setup (fold : Fold) (d : Spec.Recursion.Deplo
       Rpm.Pr (Rpm.run (Security.Recursion.setup d program)) (fun s ↦ ∃ st, s = some st ∧
         LeanPcs.pcsExtractor (circuitAt d st.pi1).setupShape st.pi2 st.log ≠ some (setupWords (circuitAt d st.pi1))) := by
   unfold experimentF
-  refine Pi1.Sound.Pr_bind_le_prefix _ _ _ _ fun s hs ↦ ?_
+  refine PcsUse.Pr_bind_le_prefix _ _ _ _ fun s hs ↦ ?_
   rcases s with _ | st
   · exact fun ⟨_, h, _⟩ ↦ by cases h
   · refine PcsUse.always_bind (always_true _) fun q _ ↦ ?_

@@ -275,24 +275,39 @@ theorem buildTreeH_cost (height : Nat) (word : Word) :
   rw [Array.size_range] at h
   exact h
 
-/-- A planted tree of `2^height` leaves costs at most `2^height` queries of `H`. -/
-theorem plantLevels_cost (height : Nat) :
-    Common.QueryCostAtMost (plantLevels lazyOps height) askCost (2 ^ height) := by
+/-! ## The commitment, in any oracles -/
+
+section Generic
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat} (ops : LazyOps (OracleComp spec))
+  (hH : HashCost w ops.hash ops.perm)
+  (hlift : ∀ c : Rpm.Coins Digest320, Common.QueryCostAtMost (ops.lift (Rpm.liftCoins c)) w 0)
+
+omit [ZkLayoutFacts] [ZkLayoutM2] in
+include hH hlift in
+/-- **A planted tree of `2^height` leaves costs at most `2^height` calls**, in oracles whose lift
+of coins is free and whose hash and permutation cost as `HashCost` says. -/
+theorem plantLevels_cost_of (height : Nat) :
+    Common.QueryCostAtMost (plantLevels ops height) w (2 ^ height) := by
   unfold plantLevels
   refine cost_bind (a := 2 ^ height * 0) (b := 2 ^ height) ?_
-    (fun leaves ↦ cost_bind (Calls.levelsH_cost hashCost_lazyOps _ _)
+    (fun leaves ↦ cost_bind (Calls.levelsH_cost hH _ _)
       (fun _ ↦ cost_pure _ 0) le_rfl) (by omega)
-  have h := Calls.arrayMapM_cost (w := askCost) (fun _ ↦ lazyOps.lift
-    (Rpm.liftCoins uniformDigest)) 0 (Array.range (2 ^ height)) fun _ _ ↦ liftL_liftCoins_cost _
+  have h := Calls.arrayMapM_cost (w := w) (fun _ ↦ ops.lift (Rpm.liftCoins uniformDigest)) 0
+    (Array.range (2 ^ height)) fun _ _ ↦ hlift _
   rw [Array.size_range] at h
   exact h
 
-/-! ## The commitment -/
-
-/-- **The Merkle-lazy commitment** on `k` masks costs at most `k (2^54 + 64)` queries of `H`. -/
-theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
+omit [ZkLayoutFacts] [ZkLayoutM2] in
+include hH hlift in
+/-- **The Merkle-lazy commitment on `k` masks costs at most `k (2^54 + 64)` calls**, in oracles
+whose note of the leaves and lift of coins are free and whose hash and permutation cost as
+`HashCost` says: a masks' attempt plants its tree (`2^54`) and reads the out-of-domain point twice
+(`32` each). -/
+theorem lazyCommit_cost_of (hnote : ∀ l, Common.QueryCostAtMost (ops.note l) w 0) {n : Nat}
+    (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
-      Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate masks) askCost
+      Common.QueryCostAtMost (lazyCommit ops pick logInvRate masks) w
         (masks.length * (2 ^ 54 + 64))
   | [] => by
     unfold lazyCommit
@@ -313,17 +328,33 @@ theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLay
         Nat.pow_le_pow_right (by norm_num) hh
       simp only [hl']
       refine cost_bind (a := 0) (b := 2 ^ 54 + 32 + 32 + rest.length * (2 ^ 54 + 64))
-        (Common.isWeightBound_query (spec := LSpec) askCost (.inr (.inr _)))
-        (fun _ ↦ ?_) (by omega)
+        (hnote _) (fun _ ↦ ?_) (by omega)
       refine cost_bind (a := 2 ^ 54) (b := 32 + 32 + rest.length * (2 ^ 54 + 64))
-        ((plantLevels_cost _).mono hp) (fun _ ↦ ?_) (by omega)
+        ((plantLevels_cost_of ops hH hlift _).mono hp) (fun _ ↦ ?_) (by omega)
       refine cost_bind (a := 32) (b := 32 + rest.length * (2 ^ 54 + 64))
-        ((Calls.oodPointWith_cost hashCost_lazyOps _ _).mono hn) (fun _ ↦ ?_) (by omega)
+        ((Calls.oodPointWith_cost hH _ _).mono hn) (fun _ ↦ ?_) (by omega)
       refine cost_bind (a := 32) (b := rest.length * (2 ^ 54 + 64))
-        ((Calls.oodPointWith_cost hashCost_lazyOps _ _).mono hn) (fun _ ↦ ?_) (by omega)
+        ((Calls.oodPointWith_cost hH _ _).mono hn) (fun _ ↦ ?_) (by omega)
       split
       · exact cost_pure _ _
-      · exact (lazyCommit_cost pick logInvRate hv rest).mono (by omega)
+      · exact (lazyCommit_cost_of hnote pick logInvRate hv rest).mono (by omega)
+
+end Generic
+
+/-- A planted tree of `2^height` leaves costs at most `2^height` queries of `H`. -/
+theorem plantLevels_cost (height : Nat) :
+    Common.QueryCostAtMost (plantLevels lazyOps height) askCost (2 ^ height) :=
+  plantLevels_cost_of lazyOps hashCost_lazyOps liftL_liftCoins_cost height
+
+/-! ## The commitment -/
+
+/-- **The Merkle-lazy commitment** on `k` masks costs at most `k (2^54 + 64)` queries of `H`. -/
+theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
+    ∀ masks : List (Vector K (2 ^ (n + 2))),
+      Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate masks) askCost
+        (masks.length * (2 ^ 54 + 64)) :=
+  lazyCommit_cost_of lazyOps hashCost_lazyOps liftL_liftCoins_cost
+    (fun _ ↦ Common.isWeightBound_query (spec := LSpec) askCost (.inr (.inr _))) pick logInvRate hv
 
 /-! ## The opening -/
 

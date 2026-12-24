@@ -51,7 +51,7 @@ theorem cf_ne_of_shape {S : Shape} (hs : S ∈ Security.Pi1.shapes) :
     2 ≤ (coordinateFunctionals (S.heights.getD opSha3 0)).size ∧
       ((coordinateFunctionals (S.heights.getD opSha3 0)).getD 0 #[]).getD 1 0 ≠ 0 := by
   rw [size_coordinateFunctionals]
-  rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl
+  rcases Pi1.shape_cases hs with rfl | rfl
   · exact ⟨by decide, cf15_ne⟩
   · exact ⟨by decide, cf11_ne⟩
 

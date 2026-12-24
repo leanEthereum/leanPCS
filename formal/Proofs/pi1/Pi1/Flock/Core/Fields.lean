@@ -15,6 +15,7 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.LinearAlgebra.Vandermonde
 public import Mathlib.Tactic.LinearCombination
 public import LeanVM.Protocol.RingFields
+public import Base.Field.Facts
 
 @[expose] public section
 
@@ -38,23 +39,6 @@ namespace FlockSound
 open Lv42.Parameters Lv42.Protocol LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
 
 /-! ## `ofK` as a ring hom -/
-
-private theorem ofK_zero : ofK 0 = 0 := map_zero (algebraMap K E)
-
-private theorem ofK_one : ofK 1 = 1 := map_one (algebraMap K E)
-
-private theorem ofK_sub (a b : K) : ofK (a - b) = ofK a - ofK b := map_sub (algebraMap K E) a b
-
-/-- `ofK` commutes with powers. -/
-theorem ofK_pow (a : K) (n : ℕ) : ofK (a ^ n) = ofK a ^ n := map_pow (algebraMap K E) a n
-
-private theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) :
-    ofK (∑ i ∈ s, f i) = ∑ i ∈ s, ofK (f i) :=
-  map_sum (algebraMap K E) f s
-
-private theorem ofK_prod {ι : Type*} (s : Finset ι) (f : ι → K) :
-    ofK (∏ i ∈ s, f i) = ∏ i ∈ s, ofK (f i) :=
-  map_prod (algebraMap K E) f s
 
 /-! ## Frobenius periods, the conjugates of `x`, ring switching
 
@@ -115,7 +99,7 @@ private theorem betaK_independent : ∀ f : Fin (2 ^ 3) → Bool,
 /-- The low Lagrange basis of the fixed point is `betaK`. -/
 private theorem lagrangeBasis_low (a : Fin (2 ^ 3)) :
     (lagrangeBasis (lowVec (k := 3) (m := 4) Flock.fixedPoint))[a] = ofK (betaK a) := by
-  rw [Fin.getElem_fin, lagrangeBasis_getElem_nat _ a.isLt, betaK, ofK_prod]
+  rw [Fin.getElem_fin, lagrangeBasis_getElem_nat _ a.isLt, betaK, Base.ofK_prod]
   refine Finset.prod_congr rfl fun j _ ↦ ?_
   have hj : (lowVec (k := 3) (m := 4) Flock.fixedPoint)[j] = ofK (phiK j) := by
     simp only [lowVec, Fin.getElem_fin, Vector.getElem_ofFn]
@@ -324,7 +308,7 @@ theorem fixedWeights_independent (c : Fin (2 ^ 7) → E) (hc : ∀ v, c v = 0 �
   have hε : ∀ j : Fin (2 ^ 4),
       ∑ a : Fin (2 ^ 3), ofK (betaK a) * c (cubeIndex a j) = ofK (e j) := by
     intro j
-    simp only [he, ofK_sum]
+    simp only [he, Base.ofK_sum]
     refine Finset.sum_congr rfl fun a _ ↦ ?_
     rw [hbits]
     split_ifs

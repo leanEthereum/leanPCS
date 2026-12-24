@@ -61,6 +61,10 @@ def coordinatesAtE (t : E) (functionals : Array (Array K)) : List E :=
   functionals.toList.map fun row ↦
     UniStatement.esum (((row.toList.zip frobenius).filter fun (a, _) ↦ a ≠ 0).map fun (a, x) ↦ ofK a * x)
 
+/-- `coordinates_at` gives one coordinate a functional. -/
+theorem length_coordinatesAtE (t : E) (fs : Array (Array K)) : (coordinatesAtE t fs).length = fs.size := by
+  simp [coordinatesAtE]
+
 /-- `active_vanishing_from_bits(w, bits, r)`. -/
 def activeVanishingFromBitsE (w bits : List E) (r : Nat) : E :=
   (List.range r).foldl (fun product b ↦ product * (1 + bits[b]! * (w[b]! + (cosetOffset r b + 1))))

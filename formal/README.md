@@ -157,7 +157,8 @@ failing modules none of whose imports fail. The common breakages are local by co
   #print axioms` (`[propext, Classical.choice, Quot.sound]` or fewer).
 - One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.FunctionalsData`) is
   imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
-  `Base.Facts`), not copied.
+  `Base.Facts`, one on the fields `K` and `E` in `Base.Field.Facts`; leanVM's own, such as `ofK_add`, are not
+  restated), not copied.
 - Kernel evaluations stay cheap: arithmetic in `K` goes through `Base.KernelMul.mulNat` (the computation written over a
   product taken as an argument, equal to the statement's at `(· * ·)`; `Pi1.Ids.cf_eq_of`); the rewriting of deployed
   data before `decide +kernel` goes through a lemma stated for any argument (`Pi1.Ids.degTotal_le_of`), since the kernel

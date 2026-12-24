@@ -91,25 +91,11 @@ theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
       ¬ IsConst z.1.1.g ∧ Bad z.1.1.m.alpha] ≤
         commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelCalls +
           (labelCalls : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) + δ := by
-  unfold preAWith midWith padL
+  refine pr_preA_le_of_start start Q hQ _ (fun z he ↦ he.1) fun zg hzg hg hc hrel ↦ ?_
+  unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
-  rw [runR_bind]
-  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun zg hzg ↦ ?_
-  have hg : Sized Q zg.1.2 zg.2 := by
-    have := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ Q (hQ none).of_bind) sized_init zg hzg
-    rwa [Nat.zero_add] at this
   have hokg : SimOk zg.1.2 zg.2 := simOk_of_mem_support_runS _ simOk_init zg hzg
-  by_cases hc : IsConst zg.1.1
-  · refine (le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz he ↦ he.1 ?_)).trans zero_le
-    have hz' := mem_support_runR_fst hz
-    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
-    obtain ⟨_, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, he'⟩ := hz'
-    rw [he']
-    exact hc
-  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
-    rcases zg.1.1.2 with h | h
-    · exact claimBounded _ _ h.1 h.2
-    · exact absurd h hc
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := claimBounded _ _ hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
   have hi := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
   have hoki : SimOk zi.1.2 zi.2 := simOk_of_mem_support_runS _ hokg zi hzi
@@ -150,6 +136,25 @@ def halfError (Q : Nat) : Rat :=
     ((Q : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 + 1 / 2 ^ 128
 
 set_option exponentiation.threshold 600 in
+/-- **One attempt's bound at `W`'s shape, in closed form**: `attemptBoundG` from states of size `M` with a list of
+`L` inputs is at most the attempt's `26 / 2^128 + (M + 2^40) / 2^200`, the family's `(2 M + 2^21 + 1) / 2^320` and the
+list's `27 L / 2^320`. -/
+theorem attemptBoundG_w_le (M L : ℕ) :
+    attemptBoundG 24 21 M L ≤ ENNReal.ofReal ((24 + 2) / 2 ^ 128 + ((M : ℝ) + 2 ^ 40) / 2 ^ 200) +
+      ENNReal.ofReal (((2 * M + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+        ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) := by
+  have e : attemptBoundG 24 21 M L = attemptBound 24 21 M +
+      ENNReal.ofReal (((2 * M + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+        ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) := by
+    rw [← natCast_div_two_pow, ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast,
+      ← natCast_div_two_pow]
+    unfold attemptBoundG attemptBoundF attemptBound
+    ring
+  rw [e]
+  gcongr
+  exact attemptBound_le (by norm_num) (by norm_num)
+
+set_option exponentiation.threshold 600 in
 /-- **`α`'s bound in closed form**: for a first phase of fewer than `2^124` calls, `commitBoundG` at `W`'s shape, the
 label's term and a degenerate coordinate are within `halfError Q`. -/
 theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
@@ -174,14 +179,6 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
   have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
   have hL0 : (0 : ℝ) ≤ L := Nat.cast_nonneg L
-  have e : ∀ M : ℕ, attemptBoundG 24 21 M L = attemptBound 24 21 M +
-      ENNReal.ofReal (((2 * M + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
-        ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) := by
-    intro M
-    rw [← natCast_div_two_pow, ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast,
-      ← natCast_div_two_pow]
-    unfold attemptBoundG attemptBoundF attemptBound
-    ring
   have a : ∀ M : ℕ, attemptBound 24 21 M ≤ ENNReal.ofReal ((24 + 2) / 2 ^ 128 + ((M : ℝ) + 2 ^ 40) / 2 ^ 200) :=
     fun _ ↦ attemptBound_le (by norm_num) (by norm_num)
   have a1 : attemptBound 24 21 N ≤ 1 := by
@@ -218,8 +215,8 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
             ENNReal.ofReal ((24 + 2) / 2 ^ 128 + (((N + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 40) / 2 ^ 200)) +
           ENNReal.ofReal (L * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512)) +
           ENNReal.ofReal (((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
-        rw [e, e]
-        gcongr <;> exact a _
+        exact add_le_add (add_le_add (add_le_add (attemptBoundG_w_le N L)
+          (add_le_add (attemptBoundG_w_le _ L) (a _))) le_rfl) le_rfl
     _ = ENNReal.ofReal ((24 + 2) / 2 ^ 128 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200 +
           ((2 * N + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320 + L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320) +
           ((24 + 2) / 2 ^ 128 + (((N + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 40) / 2 ^ 200 +

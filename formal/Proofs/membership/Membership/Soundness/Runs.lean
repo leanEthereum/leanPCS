@@ -20,7 +20,7 @@ open PcsUse.Chain
 
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Security.Frame (recorded)
-open PcsUse (Always)
+open PcsUse (Always mem_commitQueries_append_left mem_commitQueries_append_right)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
 
@@ -47,13 +47,6 @@ theorem ChalRuns.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T')
   let ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, hp, hb⟩ := hr
   ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, hp, hb.mono h⟩
 
-theorem mem_left {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries L) : e ∈ LeanPcs.commitQueries (L ++ R) :=
-  PcsUse.mem_commitQueries_append_left he
-
-/-- A commit query of the right log is one of the appended log. -/
-theorem mem_right {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries R) : e ∈ LeanPcs.commitQueries (L ++ R) :=
-  PcsUse.mem_commitQueries_append_right he
-
 /-- **The five calls computed in a game are runs of its transcript.** -/
 theorem always_recorded_chalsBody (lab : Bytes) (ws ts xs : List E) :
     Always (recorded (chalsBody Rpm.queryPermutation lab ws ts xs)) fun p ↦
@@ -67,15 +60,15 @@ theorem always_recorded_chalsBody (lab : Bytes) (ws ts xs : List E) :
   rw [PcsUse.recorded_pure]
   rintro c hc
   cases hc
-  refine ⟨d0, dα, ds, dt, dr, h0.mono fun _ he ↦ mem_left he, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨d0, dα, ds, dt, dr, h0.mono fun _ he ↦ mem_commitQueries_append_left he, ?_, ?_, ?_, ?_, ?_⟩
   · rw [e0] at hα
-    exact hα.mono fun e he ↦ mem_right (mem_left he)
+    exact hα.mono fun e he ↦ mem_commitQueries_append_right (mem_commitQueries_append_left he)
   · rw [eα] at hs
-    exact hs.mono fun e he ↦ mem_right (mem_right (mem_left he))
+    exact hs.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
   · rw [es] at ht
-    exact ht.mono fun e he ↦ mem_right (mem_right (mem_right (mem_left he)))
+    exact ht.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
   · rw [et] at hr
-    exact hr.mono fun e he ↦ mem_right (mem_right (mem_right (mem_right (mem_left he))))
+    exact hr.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
   · rw [eα, es, et, er]
     rfl
 
@@ -132,19 +125,19 @@ theorem always_recorded_acceptsT (index : LeanPcs.Commitment) (attempt : Securit
         rw [PcsUse.recorded_pure]
         rintro reads hr
         cases hr
-        refine ⟨input, hin, hc.mono fun _ he ↦ mem_left he, fun claims' h' ↦ ?_, fun vs computed h' ↦ ?_⟩
+        refine ⟨input, hin, hc.mono fun _ ↦ mem_commitQueries_append_left, fun claims' h' ↦ ?_, fun vs computed h' ↦ ?_⟩
         · rw [hcl] at h'
           cases h'
-          exact hp2.mono fun e he ↦ mem_right (mem_left he)
+          exact hp2.mono fun e he ↦ mem_commitQueries_append_right (mem_commitQueries_append_left he)
         · cases h'
-          exact hp4.mono fun e he ↦ mem_right (mem_right (mem_right (mem_left he)))
+          exact hp4.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
       · rw [PcsUse.recorded_pure]
         rintro reads hr
         cases hr
-        refine ⟨input, hin, hc.mono fun _ he ↦ mem_left he, fun claims' h' ↦ ?_, fun vs computed h' ↦ by cases h'⟩
+        refine ⟨input, hin, hc.mono fun _ ↦ mem_commitQueries_append_left, fun claims' h' ↦ ?_, fun vs computed h' ↦ by cases h'⟩
         rw [hcl] at h'
         cases h'
-        exact hp2.mono fun e he ↦ mem_right (mem_left he)
+        exact hp2.mono fun e he ↦ mem_commitQueries_append_right (mem_commitQueries_append_left he)
   · rw [PcsUse.recorded_pure]
     rintro reads hr
     cases hr

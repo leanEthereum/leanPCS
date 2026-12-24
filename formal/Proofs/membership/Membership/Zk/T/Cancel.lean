@@ -35,9 +35,6 @@ noncomputable section
 
 variable {d : ℕ}
 
-/-- The extension of the zero table is zero. -/
-theorem mleK_zero' {r : ℕ} (p : Fin r → E) : mleK (0 : (Fin r → Bool) → K) p = 0 := mleK_zero p
-
 /-! ## The lanes and the conditions -/
 
 /-- `L_T`: the lanes `a = 0` of the groups below `25` and the partner lanes of `G`. -/
@@ -107,20 +104,8 @@ variable {c₁ c₂ : E} {α : Fin 6 → E} {z : Fin (d + 1 + 7) → E} {Y : Set
 /-- The weights of the partner lanes of `D` reach `E`. -/
 theorem spanLT (hN : TConds c₁ c₂ α z Y q) (x : E) :
     ∃ lam : (Fin 6 → Bool) → K, (∀ u, ¬ (u 0 = true ∧ inD (Fin.tail u) = true) → lam u = 0) ∧
-      ∑ u, algebraMap K E (lam u) * cubeEq α u = x := by
-  have hα0 : α 0 ≠ 0 := hN.lineP0
-  obtain ⟨V, hV0, hV⟩ := hN.spanD (x / α 0)
-  refine ⟨fun u ↦ if u 0 = true then V (Fin.tail u) else 0, fun u hu ↦ ?_, ?_⟩
-  · by_cases h0 : u 0 = true
-    · simp only [h0, ↓reduceIte]
-      exact hV0 _ (by simpa [h0] using hu)
-    · simp [h0]
-  · rw [sum_cons, sum_bool]
-    simp only [Fin.cons_zero, Fin.tail_cons, Bool.false_eq_true, ↓reduceIte, map_zero, zero_mul,
-      Finset.sum_const_zero, zero_add, cubeEq_cons, eqb_true]
-    have : ∑ v, algebraMap K E (V v) * (α 0 * cubeEq (αB α) v) = α 0 * mleK V (αB α) := by
-      rw [mleK_eq, Finset.mul_sum]; exact Finset.sum_congr rfl fun v _ ↦ by ring
-    rw [this, hV, mul_div_cancel₀ _ hα0]
+      ∑ u, algebraMap K E (lam u) * cubeEq α u = x :=
+  spanL_of hN.lineP0 hN.spanD x
 
 /-- A partner lane of `D` is in `L_T`. -/
 theorem inLT_of_inD {u : Fin 6 → Bool} (h0 : u 0 = true) (hD : inD (Fin.tail u) = true) :
@@ -145,10 +130,55 @@ theorem Rpt_tPointFn (j : ℕ) (hj1 : 1 ≤ j) (hj6 : j < 6) :
     · omega
     · exact tPointFn_laneC_succ b
 
+/-- The claim's reading of a lane's slots at `T`'s claim point: the slots' extensions at the
+in-lane coordinates of `q`, weighed by `eq(c₁, f₀) eq(c₂, f₁)`. -/
+def slotRead (c₁ c₂ : E) (q : Fin (d + 6) → E) : ((Fin d → Bool) × Bool × Bool → K) →ₗ[K] E where
+  toFun F := ∑ f₁ : Bool, eqb c₂ f₁ * ∑ f₀ : Bool, eqb c₁ f₀ *
+    mleK (fun x'' ↦ F (x'', f₀, f₁)) (qPos q)
+  map_add' F G := by
+    have h : ∀ f₀ f₁, mleK (fun x'' ↦ (F + G) (x'', f₀, f₁)) (qPos q) =
+        mleK (fun x'' ↦ F (x'', f₀, f₁)) (qPos q) + mleK (fun x'' ↦ G (x'', f₀, f₁)) (qPos q) :=
+      fun f₀ f₁ ↦ mleK_add _ _ _
+    simp only [h, mul_add, Finset.sum_add_distrib]
+  map_smul' a F := by
+    have h : ∀ f₀ f₁, mleK (fun x'' ↦ (a • F) (x'', f₀, f₁)) (qPos q) =
+        a • mleK (fun x'' ↦ F (x'', f₀, f₁)) (qPos q) := fun f₀ f₁ ↦
+      (mleKLin (qPos q)).map_smul a (fun x'' ↦ F (x'', f₀, f₁))
+    simp only [h]
+    simp only [RingHom.id_apply, Algebra.smul_def, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun _ _ ↦ Finset.sum_congr rfl fun _ _ ↦ by ring
+
+/-- Stage 1's moves in `T`'s layout: a table of the first `2^6` cells in the slot `(0, 0)`. -/
+def slotMove (h : hRunBits ≤ d) :
+    ((Fin hRunBits → Bool) → K) →ₗ[K] ((Fin d → Bool) × Bool × Bool → K) :=
+  (LinearMap.pi fun c : (Fin d → Bool) × Bool × Bool ↦
+    if c.2.1 = false ∧ c.2.2 = false then LinearMap.proj c.1 else 0).comp (lowExtLin hRunBits h)
+
+/-- A move is its table in the slot `(0, 0)`, zero in the others. -/
+theorem slotMove_apply (h : hRunBits ≤ d) (H : (Fin hRunBits → Bool) → K)
+    (c : (Fin d → Bool) × Bool × Bool) :
+    slotMove h H c = if c.2.1 = false ∧ c.2.2 = false then lowExt hRunBits h H c.1 else 0 := by
+  by_cases hc : c.2.1 = false ∧ c.2.2 = false <;> simp [slotMove, lowExtLin, hc]
+
+/-- A move read by the claim: `eq(c₂, 0) eq(c₁, 0)` times its extension at `q`. -/
+theorem slotRead_slotMove (h : hRunBits ≤ d) (H : (Fin hRunBits → Bool) → K) :
+    slotRead c₁ c₂ q (slotMove h H) =
+      eqb c₂ false * eqb c₁ false * mleK (lowExt hRunBits h H) (qPos q) := by
+  have h0 : mleK (fun _ : Fin d → Bool ↦ (0 : K)) (qPos q) = 0 := mleK_zero _
+  simp [slotRead, slotMove, lowExtLin, h0, mul_assoc]
+
+/-- A lane's reading at `T`'s claim point is `slotRead` of its data-or-free part. -/
+theorem dsAt_tPointFn (D S : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K)
+    (u : Fin 6 → Bool) :
+    dsAt D S u (tPointFn c₁ c₂ q) =
+      slotRead c₁ c₂ q (fun c ↦ dsPart D S u c.1 c.2.1 c.2.2) := by
+  simp only [dsAt, tPointFn_hC, tPointFn_d, wPos_tPointFn]
+  rfl
+
 /-- **Stage 1 in `T`'s layout.** Free words `S` of the partner lanes, dense on `D`, on the first
 `2^6` cells of the slot `(0, 0)` elsewhere in `G`, zero outside `G`, such that every slot of the
 lanes, weighed by `eq(α, ·)`, sums to zero, and the table is zero on the lines `1` to `5` of the
-claim's point. -/
+claim's point. `stage1_core` on the slots of a lane, read by `slotRead`, moved by `slotMove`. -/
 theorem stage1T (hN : TConds c₁ c₂ α z Y q) (D : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K) :
     ∃ S : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K,
       (∀ v x'' f₀ f₁, S v x'' f₀ f₁ ≠ 0 →
@@ -156,146 +186,30 @@ theorem stage1T (hN : TConds c₁ c₂ α z Y q) (D : (Fin 5 → Bool) → (Fin 
       (∀ x'' f₀ f₁, ∑ u, cubeEq α u * algebraMap K E (dsPart D S u x'' f₀ f₁) = 0) ∧
       ∀ j, 1 ≤ j → j < 6 →
         ∑ u, cubeEq (Rpt α (tPointFn c₁ c₂ q) j) u * dsAt D S u (tPointFn c₁ c₂ q) = 0 := by
-  classical
-  have hα0 : α 0 ≠ 0 := hN.lineP0
-  set eB : (Fin 5 → Bool) → E := cubeEq (αB α)
-  set wf : E := eqb c₂ false * eqb c₁ false with hwf
-  have hwf0 : wf ≠ 0 := hN.fstar
-  let Ds : (Fin d → Bool) → Bool → Bool → E := fun x'' f₀ f₁ ↦
-    ∑ v, eB v * algebraMap K E (D v x'' f₀ f₁)
-  choose S0 hS00 hS0 using fun (p : (Fin d → Bool) × Bool × Bool) ↦
-    hN.spanD (-((1 - α 0) * Ds p.1 p.2.1 p.2.2) / α 0)
-  -- the claim's reading of a lane's slots
-  let rd : ((Fin d → Bool) → Bool → Bool → K) → E := fun F ↦
-    ∑ f₁ : Bool, eqb c₂ f₁ * ∑ f₀ : Bool, eqb c₁ f₀ * mleK (fun x'' ↦ F x'' f₀ f₁) (qPos q)
-  let dP : (Fin 5 → Bool) → E := fun v ↦ rd (D v)
-  let σ0 : (Fin 5 → Bool) → E := fun v ↦ rd (fun x'' f₀ f₁ ↦ S0 (x'', f₀, f₁) v)
-  let U := {v : Fin 5 → Bool // inG v = true}
-  let M := (Fin hRunBits → Bool) → K
-  let ext : M →ₗ[K] ((Fin d → Bool) → K) := lowExtLin hRunBits hN.r6
-  let ev : M →ₗ[K] (Unit → E) := LinearMap.pi fun _ ↦ wf • (mleKLin (qPos q)).comp ext
-  have hev : Function.Surjective ev := fun f ↦ by
-    obtain ⟨H, hH⟩ := hN.claim (f () / wf)
-    refine ⟨H, funext fun _ ↦ ?_⟩
-    show wf • mleK (lowExt hRunBits hN.r6 H) (qPos q) = f ()
-    rw [hH, smul_eq_mul, mul_div_cancel₀ _ hwf0]
-  let τ : Unit → Fin 5 → E := fun _ i ↦
-    -(∑ v, cubeEq (R'q α q i) v * ((1 - α 0) * dP v + α 0 * σ0 v)) / α 0
-  have hli : ∀ k : Unit, LinearIndependent E (Sum.elim
-      ((fun (_ : Unit) (i : Fin 5) (v : U) ↦ cubeEq (R'q α q i) v.val) k)
-      (fun t : Fin 3 ↦ fun v : U ↦ frob^[t] ((fun v : U ↦ eB v.val) v))) := fun _ ↦ by
-    convert hN.sepP using 1
-    funext s v
-    rcases s with i | t
-    · rfl
-    · exact frob_iter_cubeEq t _ _
-  obtain ⟨X, hXrel, hXτ⟩ := steer_pairing (U := U) (fun v ↦ eB v.val) ev hev
-    (fun _ i v ↦ cubeEq (R'q α q i) v.val) hli τ
-  let Xf : (Fin 5 → Bool) → (Fin d → Bool) → K := fun v ↦
-    if h : inG v = true then ext (X ⟨v, h⟩) else 0
-  let S : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K := fun v x'' f₀ f₁ ↦
-    S0 (x'', f₀, f₁) v + if f₀ = false ∧ f₁ = false then Xf v x'' else 0
-  have hXf0 : ∀ x'', ∑ v, algebraMap K E (Xf v x'') * eB v = 0 := fun x'' ↦ by
-    have h := hXrel ((LinearMap.proj x'').comp ext)
-    rw [← sum_dite_subtype (fun v ↦ inG v = true)
-      (fun v : U ↦ algebraMap K E (((LinearMap.proj x'').comp ext) (X v)) * eB v.val)] at h
-    refine (Finset.sum_congr rfl fun v _ ↦ ?_).trans h
-    by_cases hv : inG v = true
-    · simp only [Xf, hv, ↓reduceDIte]; rfl
-    · simp only [Xf, hv, ↓reduceDIte, Pi.zero_apply, map_zero, zero_mul, Bool.false_eq_true]
-  have hXslot : ∀ x'' f₀ f₁, ∑ v, algebraMap K E (if f₀ = false ∧ f₁ = false then Xf v x'' else 0) *
-      eB v = 0 := fun x'' f₀ f₁ ↦ by
-    by_cases hf : f₀ = false ∧ f₁ = false
-    · simp only [hf, and_self, ↓reduceIte]; exact hXf0 x''
-    · simp only [hf, ↓reduceIte, map_zero, zero_mul, Finset.sum_const_zero]
-  refine ⟨S, fun v x'' f₀ f₁ hS ↦ ?_, fun x'' f₀ f₁ ↦ ?_, fun j hj1 hj6 ↦ ?_⟩
-  · by_cases hD : inD v = true
+  have hev : Function.Surjective ((slotRead c₁ c₂ q).comp (slotMove hN.r6)) := fun x ↦ by
+    obtain ⟨H, hH⟩ := hN.claim (x / (eqb c₂ false * eqb c₁ false))
+    refine ⟨H, ?_⟩
+    rw [LinearMap.comp_apply, slotRead_slotMove, hH, mul_div_cancel₀ _ hN.fstar]
+  obtain ⟨S, hsupp, hcell, hline⟩ := stage1_core hN.lineP0 hN.spanD (R'q α q) hN.sepP
+    (slotMove hN.r6) (slotRead c₁ c₂ q) hev fun v c ↦ D v c.1 c.2.1 c.2.2
+  refine ⟨fun v x'' f₀ f₁ ↦ S v (x'', f₀, f₁), fun v x'' f₀ f₁ hS ↦ ?_, fun x'' f₀ f₁ ↦ ?_,
+    fun j hj1 hj6 ↦ ?_⟩
+  · rcases hsupp v _ hS with hD | ⟨hD, hv, m, hm⟩
     · exact .inl hD
-    · have hS0' : S0 (x'', f₀, f₁) v = 0 := hS00 _ v (by simpa using hD)
-      have hXv : Xf v x'' ≠ 0 := by
-        by_contra hX
-        apply hS
-        simp only [S, hS0', zero_add]
-        split_ifs <;> simp [hX]
-      by_cases hv : inG v = true
-      · have hlt := lt_of_lowExt_ne_zero (h := hN.r6) (A := X ⟨v, hv⟩) (x := x'')
-          (by simpa [Xf, hv, ext, lowExtLin] using hXv)
-        have hD' : gD (bitsToNat v) = false := by simpa [inD] using hD
-        exact .inr ⟨by simpa [inS, inG, gG, hD'] using hv, hlt⟩
-      · exact absurd (by simp [Xf, hv]) hXv
+    · have hD' : gD (bitsToNat v) = false := by simpa [inD] using hD
+      refine .inr ⟨by simpa [inS, inG, gG, hD'] using hv, lt_of_lowExt_ne_zero (h := hN.r6)
+        (A := m) fun h0 ↦ hm ?_⟩
+      simp [slotMove_apply, h0]
   · rw [sum_cons, sum_bool]
     simp only [cubeEq_cons, dsPart, Fin.cons_zero, Fin.tail_cons, ↓reduceIte,
       Bool.true_eq_false, eqb_false, eqb_true]
-    have h1 : ∑ v, (1 - α 0) * eB v * algebraMap K E (D v x'' f₀ f₁) = (1 - α 0) * Ds x'' f₀ f₁ := by
-      rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun v _ ↦ by ring
-    have hS : ∑ v, algebraMap K E (S0 (x'', f₀, f₁) v) * eB v =
-        -((1 - α 0) * Ds x'' f₀ f₁) / α 0 := hS0 (x'', f₀, f₁)
-    have h2 : ∑ v, α 0 * eB v * algebraMap K E (S v x'' f₀ f₁) = -((1 - α 0) * Ds x'' f₀ f₁) := by
-      calc ∑ v, α 0 * eB v * algebraMap K E (S v x'' f₀ f₁)
-          = ∑ v, (α 0 * (algebraMap K E (S0 (x'', f₀, f₁) v) * eB v) +
-              α 0 * (algebraMap K E (if f₀ = false ∧ f₁ = false then Xf v x'' else 0) * eB v)) :=
-            Finset.sum_congr rfl fun v _ ↦ by simp only [S, map_add]; ring
-        _ = α 0 * ∑ v, algebraMap K E (S0 (x'', f₀, f₁) v) * eB v +
-              α 0 * ∑ v, algebraMap K E (if f₀ = false ∧ f₁ = false then Xf v x'' else 0) *
-                eB v := by
-            rw [Finset.sum_add_distrib, Finset.mul_sum, Finset.mul_sum]
-        _ = -((1 - α 0) * Ds x'' f₀ f₁) := by
-            rw [hS, hXslot, mul_zero, add_zero, mul_div_assoc', mul_div_cancel_left₀ _ hα0]
-    rw [h1, h2]
-    ring
+    exact hcell (x'', f₀, f₁)
   · obtain ⟨hR0, hRS⟩ := Rpt_tPointFn (c₁ := c₁) (c₂ := c₂) (q := q) (α := α) j hj1 hj6
     rw [sum_cons, sum_bool]
-    simp only [cubeEq_cons, hR0, hRS, eqb_false, eqb_true]
-    set R' := R'q α q ⟨j - 1, by omega⟩ with hR'
-    have hτ : ∑ v : U, cubeEq R' v.val * ev (X v) () = τ () ⟨j - 1, by omega⟩ :=
-      hXτ () ⟨j - 1, by omega⟩
-    have hdsA : ∀ v, dsAt D S (Fin.cons false v) (tPointFn c₁ c₂ q) = dP v := fun v ↦ by
-      simp only [dsAt, dsPart, Fin.cons_zero, Fin.tail_cons, ↓reduceIte, tPointFn_hC,
-        tPointFn_d, wPos_tPointFn, dP, rd]
-    have hXm : ∀ v, mleK (Xf v) (qPos q) * wf =
-        if h : inG v = true then ev (X ⟨v, h⟩) () else 0 := fun v ↦ by
-      by_cases hv : inG v = true
-      · simp only [Xf, hv, ↓reduceDIte]
-        show mleK (lowExt hRunBits hN.r6 (X ⟨v, hv⟩)) (qPos q) * wf =
-          wf • mleK (lowExt hRunBits hN.r6 (X ⟨v, hv⟩)) (qPos q)
-        rw [smul_eq_mul, mul_comm]
-      · simp only [Xf, hv, ↓reduceDIte, Bool.false_eq_true]
-        rw [mleK_zero', zero_mul]
-    have hdsB : ∀ v, dsAt D S (Fin.cons true v) (tPointFn c₁ c₂ q) =
-        σ0 v + mleK (Xf v) (qPos q) * wf := fun v ↦ by
-      simp only [dsAt, dsPart, Fin.cons_zero, Fin.tail_cons, Bool.true_eq_false, ↓reduceIte,
-        tPointFn_hC, tPointFn_d, wPos_tPointFn, σ0, rd, S]
-      have hadd : ∀ f₀ f₁, mleK (fun x'' ↦ S0 (x'', f₀, f₁) v +
-          if f₀ = false ∧ f₁ = false then Xf v x'' else 0) (qPos q) =
-          mleK (fun x'' ↦ S0 (x'', f₀, f₁) v) (qPos q) +
-            (if f₀ = false ∧ f₁ = false then mleK (Xf v) (qPos q) else 0) := fun f₀ f₁ ↦ by
-        rw [show (fun x'' ↦ S0 (x'', f₀, f₁) v + if f₀ = false ∧ f₁ = false then Xf v x'' else 0) =
-          (fun x'' ↦ S0 (x'', f₀, f₁) v) + (fun x'' ↦ if f₀ = false ∧ f₁ = false then Xf v x''
-            else 0) from rfl, mleK_add]
-        split_ifs
-        · rfl
-        · rw [mleK_zero]
-      simp only [hadd, sum_bool]
-      simp only [and_self, ↓reduceIte, Bool.true_eq_false, and_false, false_and, add_zero, hwf]
-      ring
-    have hXsum : ∑ v, cubeEq R' v * (mleK (Xf v) (qPos q) * wf) =
-        ∑ v : U, cubeEq R' v.val * ev (X v) () := by
-      rw [← sum_dite_subtype (fun v ↦ inG v = true) (fun v : U ↦ cubeEq R' v.val * ev (X v) ())]
-      refine Finset.sum_congr rfl fun v _ ↦ ?_
-      rw [hXm]
-      by_cases hv : inG v = true
-      · simp only [hv, ↓reduceDIte]
-      · simp only [hv, ↓reduceDIte, Bool.false_eq_true, mul_zero]
-    simp only [hdsA, hdsB]
-    calc _ = ∑ v, cubeEq R' v * ((1 - α 0) * dP v + α 0 * σ0 v) +
-          α 0 * ∑ v, cubeEq R' v * (mleK (Xf v) (qPos q) * wf) := by
-          rw [Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-          exact Finset.sum_congr rfl fun v _ ↦ by ring
-      _ = 0 := by
-          rw [hXsum, hτ]
-          simp only [τ]
-          rw [mul_div_assoc', mul_div_cancel_left₀ _ hα0]
-          ring
+    simp only [cubeEq_cons, hR0, hRS, eqb_false, eqb_true, dsAt_tPointFn, dsPart, Fin.cons_zero,
+      Fin.tail_cons, ↓reduceIte, Bool.true_eq_false]
+    rw [← hline ⟨j - 1, by omega⟩, ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl fun v _ ↦ by ring
 
 /-! ## Stage 2 -/
 
@@ -360,85 +274,7 @@ theorem stage3T (hN : TConds c₁ c₂ α z Y q) (B : (Fin 6 → Bool) → E)
       (∀ u, ∀ y ∈ Y, laneEval (hatW d) (A u) y = laneEval (hatW d) (A₂ u) y) ∧
       ∀ j < 6, ∑ u, cubeEq (Rpt α z j) u *
         (B u + eKap (z ⟨d, by omega⟩) (z hC) * mleK (A u) (wPos z)) = 0 := by
-  classical
-  let U := {u : Fin 6 → Bool // inLT u = true}
-  let G := GQ (hatW runBits) Y
-  let ext : ((Fin runBits → Bool) → K) →ₗ[K] ((Fin d → Bool) → K) := lowExtLin runBits hN.r12
-  let ev : G →ₗ[K] (Unit → E) :=
-    LinearMap.pi fun _ ↦ (mleKLin (wPos z)).comp (ext.comp G.subtype)
-  have hev : Function.Surjective ev := fun v ↦ by
-    obtain ⟨g, hg, hgv⟩ := hN.odd (v ())
-    exact ⟨⟨g, hg⟩, funext fun _ ↦ hgv⟩
-  let φ0 : (Fin 6 → Bool) → E := fun u ↦
-    B u + eKap (z ⟨d, by omega⟩) (z hC) * mleK (A₂ u) (wPos z)
-  let τ : Unit → Fin 6 → E := fun _ j ↦
-    -(∑ u, cubeEq (Rpt α z j) u * φ0 u) / eKap (z ⟨d, by omega⟩) (z hC)
-  have hli : ∀ k : Unit, LinearIndependent E (Sum.elim
-      ((fun (_ : Unit) (j : Fin 6) (u : U) ↦ cubeEq (Rpt α z j) u.val) k)
-      (fun t : Fin 3 ↦ fun u : U ↦ frob^[t] ((fun u : U ↦ cubeEq α u.val) u))) := fun _ ↦ by
-    convert hN.sepZ using 1
-    funext s u
-    rcases s with j | t
-    · rfl
-    · exact frob_iter_cubeEq t _ _
-  obtain ⟨X, hXrel, hXτ⟩ := steer_pairing (U := U) (J := Fin 6) (fun u ↦ cubeEq α u.val) ev hev
-    (fun _ j u ↦ cubeEq (Rpt α z j) u.val) hli τ
-  let Xf : (Fin 6 → Bool) → (Fin d → Bool) → K := fun u ↦
-    if h : inLT u = true then ext (X ⟨u, h⟩ : (Fin runBits → Bool) → K) else 0
-  refine ⟨fun u ↦ A₂ u + Xf u, fun u x hA ↦ ?_, fun x ↦ ?_, fun u y hy ↦ ?_, fun j hj ↦ ?_⟩
-  · have hX : Xf u x ≠ 0 := fun h ↦ hA (by simp [h])
-    by_cases hu : inLT u = true
-    · exact ⟨hu, lt_of_lowExt_ne_zero (h := hN.r12) (by simpa [Xf, hu, ext, lowExtLin] using hX)⟩
-    · exact absurd (by simp [Xf, hu]) hX
-  · have h0 : ∑ u, algebraMap K E (Xf u x) * cubeEq α u = 0 := by
-      have h := hXrel ((LinearMap.proj x).comp (ext.comp G.subtype))
-      rw [← sum_dite_subtype (fun u ↦ inLT u = true) (fun u : U ↦
-        algebraMap K E (((LinearMap.proj x).comp (ext.comp G.subtype)) (X u)) * cubeEq α u.val)]
-        at h
-      refine (Finset.sum_congr rfl fun u _ ↦ ?_).trans h
-      by_cases hu : inLT u = true
-      · simp only [Xf, hu, ↓reduceDIte]; rfl
-      · simp only [Xf, hu, ↓reduceDIte, Pi.zero_apply, map_zero, zero_mul, Bool.false_eq_true]
-    simp only [Pi.add_apply, map_add, mul_add, Finset.sum_add_distrib, hA₂, zero_add]
-    exact (Finset.sum_congr rfl fun u _ ↦ mul_comm _ _).trans h0
-  · rw [laneEval_add]
-    by_cases hu : inLT u = true
-    · have hmem := (X ⟨u, hu⟩).2
-      have : laneEval (hatW d) (Xf u) y = 0 := by
-        simp only [Xf, hu, ↓reduceDIte]
-        show laneEval (hatW d) (lowExt runBits hN.r12 _) y = 0
-        rw [laneEval_lowExt]
-        exact mem_GQ.1 hmem y hy
-      rw [this, add_zero]
-    · simp only [Xf, hu, ↓reduceDIte, Bool.false_eq_true]
-      rw [laneEval_zero', add_zero]
-  · have hne : eKap (z ⟨d, by omega⟩) (z hC) ≠ 0 := hN.kz
-    have hτ : ∑ u : U, cubeEq (Rpt α z j) u.val * ev (X u) () = τ () ⟨j, hj⟩ := hXτ () ⟨j, hj⟩
-    have hXm : ∀ u, mleK (Xf u) (wPos z) = if h : inLT u = true then ev (X ⟨u, h⟩) () else 0 :=
-      fun u ↦ by
-        by_cases hu : inLT u = true
-        · simp only [Xf, hu, ↓reduceDIte]; rfl
-        · simp only [Xf, hu, ↓reduceDIte, Bool.false_eq_true]; exact mleK_zero _
-    have hXsum : ∑ u, cubeEq (Rpt α z j) u * mleK (Xf u) (wPos z) =
-        ∑ u : U, cubeEq (Rpt α z j) u.val * ev (X u) () := by
-      rw [← sum_dite_subtype (fun u ↦ inLT u = true)
-        (fun u : U ↦ cubeEq (Rpt α z j) u.val * ev (X u) ())]
-      refine Finset.sum_congr rfl fun u _ ↦ ?_
-      rw [hXm]
-      by_cases hu : inLT u = true
-      · simp only [hu, ↓reduceDIte]
-      · simp only [hu, ↓reduceDIte, Bool.false_eq_true, mul_zero]
-    have hm : ∀ u, mleK (A₂ u + Xf u) (wPos z) = mleK (A₂ u) (wPos z) + mleK (Xf u) (wPos z) :=
-      fun u ↦ mleK_add _ _ _
-    calc _ = ∑ u, cubeEq (Rpt α z j) u * φ0 u +
-          eKap (z ⟨d, by omega⟩) (z hC) * ∑ u, cubeEq (Rpt α z j) u * mleK (Xf u) (wPos z) := by
-          rw [Finset.mul_sum, ← Finset.sum_add_distrib]
-          exact Finset.sum_congr rfl fun u _ ↦ by rw [hm u]; simp only [φ0]; ring
-      _ = 0 := by
-          rw [hXsum, hτ]
-          simp only [τ]
-          rw [mul_div_assoc', mul_div_cancel_left₀ _ hne]
-          ring
+  exact stage3_core inLT (Rpt α z) (wPos z) hN.r12 hN.odd hN.sepZ hN.kz B A₂ hA₂
 
 /-! ## The cancelling cells -/
 
@@ -512,17 +348,14 @@ theorem exists_cells_cancelling {R : ℕ} (he : d + 1 + 7 ≤ 64) (Q : List ℕ)
       _ = 0 := by rw [h, mul_zero, neg_zero]
   obtain ⟨A₂, hA₂s, hA₂row, hA₂F⟩ := stage2T hN T hT0 hT
   obtain ⟨A, hAs, hAF, hArow, hAz⟩ := stage3T hN (fun u ↦ dsAt D S u z) A₂ hA₂F
-  refine ⟨S, A, hS, fun u x h ↦ ?_, fun Δ hcell hP ↦ ?_⟩
-  · by_cases h2 : A u x = A₂ u x
-    · exact hA₂s u x (h2 ▸ h)
-    · exact hAs u x h2
-  · refine viewVanishes_tCells D S A he hN.kc α z Q Δ hcell hP hDS hAF (fun u y hy ↦ ?_) hLP hAz
-      hN.lineP0 hN.lineP hN.lineZ
-    rw [hArow u y hy, hA₂row u y hy]
-    have hc := hN.c2ne y hy
-    simp only [T]
-    field_simp
-    ring
+  refine ⟨S, A, hS, supp_of_correction hA₂s hAs, fun Δ hcell hP ↦ ?_⟩
+  refine viewVanishes_tCells D S A he hN.kc α z Q Δ hcell hP hDS hAF (fun u y hy ↦ ?_) hLP hAz
+    hN.lineP0 hN.lineP hN.lineZ
+  rw [hArow u y hy, hA₂row u y hy]
+  have hc := hN.c2ne y hy
+  simp only [T]
+  field_simp
+  ring
 
 /-! ## Moving a row that is not opened -/
 
@@ -546,9 +379,7 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
           tBlock (LeanVM.Prover.stackWordFast (d + 1 + 7) R Δ.toArray π) = List.ofFn τ := by
   classical
   set D0 : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K := fun _ _ _ _ ↦ 0 with hD0
-  have h64 : (2 : ℕ) ^ (d + 1 + 1 + R) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hR
-  have hyπ : ∀ q ∈ Q, K.ofBits q ≠ K.ofBits π := fun q hq h ↦
-    (hQπ q hq).2 (K.ofBits_injOn (lt_of_lt_of_le (hQπ q hq).1 h64) (lt_of_lt_of_le hπ h64) h)
+  have hyπ := ofBits_ne_of_ne hR hπ hQπ
   have hmemQ : ∀ y ∈ rowPoints (inRange (2 ^ (d + 1 + 1 + R)) Q), y ∈ rowPoints (π :: Q) :=
     fun y ⟨q, hq, hy⟩ ↦ ⟨q, List.mem_cons_of_mem _ (List.mem_filter.1 hq).1, hy⟩
   have hmemπ : K.ofBits π ∈ rowPoints (π :: Q) := ⟨π, List.mem_cons_self, rfl⟩
@@ -574,13 +405,8 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
       have := inLT_of_inD h.1 h.2
       rw [hu] at this; exact absurd this (by decide)
     simp [T, htv, hl]
-  have hT : ∀ y ∈ rowPoints (π :: Q), ∑ u, algebraMap K E (T u y) * cubeEq α u = 0 :=
-    fun y _ ↦ by
-      by_cases hy : y = K.ofBits π
-      · simp only [T, hy, ↓reduceIte, map_add, add_mul, Finset.sum_add_distrib, hlam,
-          add_neg_cancel]
-      · simp [T, hy]
-  obtain ⟨A₂, hA₂s, hA₂row, hA₂F⟩ := stage2T hN T hT0 hT
+  obtain ⟨A₂, hA₂s, hA₂row, hA₂F⟩ :=
+    stage2T hN T hT0 fun y _ ↦ sum_rowTarget tv lam hlam (K.ofBits π) y
   obtain ⟨A, hAs, hAF, hArow, hAz⟩ := stage3T hN (fun _ ↦ 0) A₂ hA₂F
   have hds : ∀ u, dsPart D0 D0 u = fun _ _ _ ↦ 0 := fun u ↦ by
     unfold dsPart; split_ifs <;> rfl
@@ -590,10 +416,7 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
   have hrow0 : ∀ u y, rowDS D0 D0 u y = 0 := fun u y ↦ by
     simp only [rowDS, hds]
     simp [laneEval, LeanPcs.ZkAlg.novel]
-  refine ⟨A, fun u x h ↦ ?_, fun Δ hcell ↦ ⟨?_, ?_⟩⟩
-  · by_cases h2 : A u x = A₂ u x
-    · exact hA₂s u x (h2 ▸ h)
-    · exact hAs u x h2
+  refine ⟨A, supp_of_correction hA₂s hAs, fun Δ hcell ↦ ⟨?_, ?_⟩⟩
   · refine viewVanishes_tCells D0 D0 A he hN.kc α z Q Δ hcell ?_ (fun _ _ _ ↦ ?_) hAF
       (fun u y hy ↦ ?_) (fun j _ _ ↦ ?_) (fun j hj ↦ ?_) hN.lineP0 hN.lineP hN.lineZ
     · rw [tableEval_tCells D0 D0 A Δ hcell, tPointFn_d, tPointFn_hC, hN.kc]
@@ -604,14 +427,7 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
     · simp [hdsAt]
     · have := hAz j hj
       simpa [hdsAt] using this
-  · rw [stackWordFast_eq_laneAt he]
-    unfold tBlock
-    refine List.ext_getElem (by simp) fun k h₁ h₂ ↦ ?_
-    have hk : k < 17 := by simpa using h₂
-    rw [List.getElem_map, List.getElem_range, List.getElem_ofFn,
-      List.getD_eq_getElem _ _ (by simp; omega), List.getElem_reverse, List.getElem_map,
-      List.getElem_range]
-    simp only [List.length_map, List.length_range, hπ, ↓reduceIte]
+  · refine block_stackWordFast he R Δ hπ 31 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
     have hs : 64 - 1 - (31 + 2 * k) = 32 - 2 * k := by omega
     have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - (31 + 2 * k)).testBit b) = 32 - 2 * k := by
       rw [hs]; exact nat_bits_lt64 _ (by omega)

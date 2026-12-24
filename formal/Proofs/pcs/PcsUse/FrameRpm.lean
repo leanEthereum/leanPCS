@@ -63,23 +63,6 @@ theorem StatementRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈
 
 /-! ## Computed in a game -/
 
-/-- The permutation queries of two logs one after the other. -/
-theorem commitQueries_append (l₁ l₂ : Rpm.Log) :
-    commitQueries (l₁ ++ l₂) = commitQueries l₁ ++ commitQueries l₂ :=
-  List.filterMap_append
-
-/-- An entry of a log's part is one of the whole log's. -/
-theorem mem_commitQueries_append_left {l₁ l₂ : Rpm.Log} {e} (he : e ∈ commitQueries l₁) :
-    e ∈ commitQueries (l₁ ++ l₂) := by
-  rw [commitQueries_append]
-  exact List.mem_append_left _ he
-
-/-- A query of the second log is a query of the appended log. -/
-theorem mem_commitQueries_append_right {l₁ l₂ : Rpm.Log} {e} (he : e ∈ commitQueries l₂) :
-    e ∈ commitQueries (l₁ ++ l₂) := by
-  rw [commitQueries_append]
-  exact List.mem_append_right _ he
-
 /-- Keccak-256 as bytes, computed in a game, is a run of its transcript. -/
 theorem always_recorded_keccak256Bytes (x : Spec.Bytes) :
     Always (recorded (Spec.keccak256With Rpm.queryPermutation x)) fun p ↦

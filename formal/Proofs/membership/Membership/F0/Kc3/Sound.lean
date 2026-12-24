@@ -67,7 +67,7 @@ theorem built_bit (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) :
     rw [hrow] at hcr ⊢
     have ho := out_eq hg hc hp r hr (by rw [hcr]; simp) (by rw [hcr]; simp) (by rw [hcr]; simp)
     simp only [hcr, valE] at ho
-    have hb := bit_of_input (w (4 * r + 3)) (by linear_combination (-1 : E) * ho + w (4 * r + 3) * two_eq_zero)
+    have hb := bit_of_input (w (4 * r + 3)) (by linear_combination (-1 : E) * ho + w (4 * r + 3) * Base.two_eq_zero_E)
     refine ⟨hb, ?_⟩
     simp only [rowTr, srcTr, Kc3Circuit.Row.eval, Kc3Circuit.read, Kc3Circuit.gateBits]
     cases vOf w r <;> rfl

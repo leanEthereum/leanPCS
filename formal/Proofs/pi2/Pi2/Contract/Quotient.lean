@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Contract.Reads
+import Base.Facts
 
 /-!
 # The claim on `Q`
@@ -155,14 +156,7 @@ theorem quotientPostR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {t den
     refine (C.mul_is hs hhead).weaken fun m hm ↦ Holds.pure ⟨List.Forall₂.cons hm h.1, by simp⟩
   have hwl : wInvs.length = (we.size - 1) + 1 := by
     rw [hwi.1.length_eq]
-    have key : ∀ (ls : List Nat) (acc : List E),
-        (ls.foldl (fun (acc : List E) l ↦ (1 + at! we l) * acc.headD 0 :: acc) acc).length =
-          acc.length + ls.length := by
-      intro ls
-      induction ls with
-      | nil => simp
-      | cons x ls ih => intro acc; simp only [List.foldl_cons, ih, List.length_cons]; omega
-    rw [key]
+    rw [Base.length_foldl_cons]
     simp only [List.length_cons, List.length_nil, List.length_reverse, List.length_range]
     omega
   apply Holds.bind

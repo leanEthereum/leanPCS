@@ -2,6 +2,7 @@
 -- completeness).
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.Quot.Interp
 
 /-!
@@ -21,23 +22,6 @@ namespace Pi1.Complete.Core.Quot
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov nov_extend nov_congr)
 open Base.Novel (getD_ofFn)
-
-/-! ## `Spec.Pi1.log2Ceil` -/
-
-/-- `v ≤ 2 ^ log2Ceil v`. -/
-theorem le_pow_log2Ceil (v : ℕ) : v ≤ 2 ^ Spec.Pi1.log2Ceil v := by
-  unfold Spec.Pi1.log2Ceil
-  split_ifs with h
-  · simp; omega
-  · have := Nat.lt_log2_self (n := v - 1); omega
-
-/-- `log2Ceil v ≤ k` when `v ≤ 2^k`. -/
-theorem log2Ceil_le {v k : ℕ} (hv : v ≤ 2 ^ k) : Spec.Pi1.log2Ceil v ≤ k := by
-  unfold Spec.Pi1.log2Ceil
-  split_ifs with h
-  · omega
-  · have := (Nat.log2_lt (n := v - 1) (k := k) (by omega)).mpr (by omega)
-    omega
 
 /-! ## The pieces put together -/
 

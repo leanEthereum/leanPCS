@@ -149,10 +149,9 @@ theorem lane_blockOf (data : Bytes) (i : ℕ) (hi : i < 17) :
   generalize padBlock data = pb
   simp [hi, show i < 25 by omega]
 
-/-- **The rate of a one-block message's input holds the message**: its first `n` bytes. -/
-theorem blockData_blockOf {data : Bytes} (h : data.length < rate) :
-    blockData data.length (blockOf data) = data := by
-  unfold blockData
+/-- **The rate of a one-block Keccak-256 input** is its message's padded block. -/
+theorem rateBytes_blockOf {data : Bytes} (h : data.length < rate) :
+    Spec.rateBytes (blockOf data) = padBlock data := by
   have hlen : (padBlock data).length = 8 * 17 := by
     unfold padBlock
     simp only [List.length_modify, List.length_append, List.length_replicate]
@@ -167,7 +166,12 @@ theorem blockData_blockOf {data : Bytes} (h : data.length < rate) :
       LeanVM.RpmVcv.lanesBytes ((List.range 17).map (Keccak.lane (blockOf data))) := by
     unfold Spec.rateBytes LeanVM.RpmVcv.lanesBytes
     rw [List.flatMap_map]
-  rw [h2, h1, LeanVM.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen, take_padBlock h]
+  rw [h2, h1, LeanVM.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen]
+
+/-- **The rate of a one-block message's input holds the message**: its first `n` bytes. -/
+theorem blockData_blockOf {data : Bytes} (h : data.length < rate) :
+    blockData data.length (blockOf data) = data := by
+  rw [blockData, rateBytes_blockOf h, take_padBlock h]
 
 /-- **The bus message's root**: bytes `56 … 96` are `C1`'s root. -/
 theorem busRoot_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace}

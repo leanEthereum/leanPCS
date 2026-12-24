@@ -176,6 +176,33 @@ theorem rowsOk_spec {p : Plan} {rows invRow : Array Nat} (h : rowsOk p rows invR
 theorem two_pow_sub_mul {a b : Nat} (h : b ≤ a) : 2 ^ (a - b) * 2 ^ b = 2 ^ a := by
   rw [← pow_add, Nat.sub_add_cancel h]
 
+/-- **A creation position read back from its final position `k'`**: when `invRow` inverts `rows` on the row region,
+the row of `q` is `invRow`'s at `k' / W` and its column is `k' % W`. -/
+theorem invRow_of_fposC {s : St} {rows invRow : Array Nat}
+    (hrows : ∀ r < s.rowRegion.size, invRow.getD (rows.getD r 0) noneV = r) {q : Nat}
+    (hq : q < s.rowRegion.size * 2 ^ s.logWidth) {k' : Nat} (e : fposC s rows q = k') :
+    invRow.getD (k' / 2 ^ s.logWidth) noneV = q / 2 ^ s.logWidth ∧ q % 2 ^ s.logWidth = k' % 2 ^ s.logWidth := by
+  have hW : 0 < 2 ^ s.logWidth := Nat.two_pow_pos _
+  have hqr : q / 2 ^ s.logWidth < s.rowRegion.size := by rw [Nat.div_lt_iff_lt_mul hW]; exact hq
+  have hm : q % 2 ^ s.logWidth < 2 ^ s.logWidth := Nat.mod_lt _ hW
+  have e' : rows.getD (q / 2 ^ s.logWidth) 0 * 2 ^ s.logWidth + q % 2 ^ s.logWidth = k' := e
+  have hd : k' / 2 ^ s.logWidth = rows.getD (q / 2 ^ s.logWidth) 0 := by
+    rw [← e', Nat.add_comm, Nat.add_mul_div_right _ _ hW, Nat.div_eq_of_lt hm, Nat.zero_add]
+  have hmod : k' % 2 ^ s.logWidth = q % 2 ^ s.logWidth := by
+    rw [← e', Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hm]
+  rw [hd, hrows _ hqr]
+  exact ⟨rfl, hmod.symm⟩
+
+/-- Two creation positions of the row region with one final position are one. -/
+theorem fposC_injOn {s : St} {rows invRow : Array Nat}
+    (hrows : ∀ r < s.rowRegion.size, invRow.getD (rows.getD r 0) noneV = r) {q q' : Nat}
+    (hq : q < s.rowRegion.size * 2 ^ s.logWidth) (hq' : q' < s.rowRegion.size * 2 ^ s.logWidth)
+    (e : fposC s rows q = fposC s rows q') : q = q' := by
+  obtain ⟨a1, b1⟩ := invRow_of_fposC hrows hq rfl
+  obtain ⟨a2, b2⟩ := invRow_of_fposC hrows hq' e.symm
+  rw [a1] at a2
+  rw [← Nat.div_add_mod q (2 ^ s.logWidth), ← Nat.div_add_mod q' (2 ^ s.logWidth), a2, b2, b1]
+
 /-- **The witness at a final position** is the word of the value it pulls (`pullF`), zero if none. -/
 theorem witness_getD (p : Plan) (ws : Array K)
     (hr : rowsOk p (rowMap p.state) (invRowOf (rowMap p.state) (2 ^ (p.layout.logN - p.state.logWidth))) = true)
@@ -194,25 +221,12 @@ theorem witness_getD (p : Plan) (ws : Array K)
   set FR := 2 ^ (p.layout.logN - s.logWidth)
   have hW : 0 < W := Nat.two_pow_pos _
   have hN : FR * W = 2 ^ p.layout.logN := two_pow_sub_mul hle
+  have hrows' : ∀ r < R, invRow.getD (rows.getD r 0) noneV = r := fun r hr ↦ (hrows r hr).2
   have hfpos : ∀ q, fposC s rows q = rows.getD (q / W) 0 * W + q % W := fun _ ↦ rfl
-  -- A creation position at final position `k'` is `invRow`'s.
-  have hat : ∀ q < R * W, ∀ k', fposC s rows q = k' → invRow.getD (k' / W) noneV = q / W ∧ q % W = k' % W := by
-    intro q hq k' e
-    have hqr : q / W < R := by rw [Nat.div_lt_iff_lt_mul hW]; exact hq
-    rw [hfpos] at e
-    have hm : q % W < W := Nat.mod_lt _ hW
-    have hd : k' / W = rows.getD (q / W) 0 := by rw [← e, Nat.add_comm, Nat.add_mul_div_right _ _ hW,
-      Nat.div_eq_of_lt hm, Nat.zero_add]
-    have hmod : k' % W = q % W := by rw [← e, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hm]
-    rw [hd, (hrows _ hqr).2]
-    exact ⟨rfl, hmod.symm⟩
+  have hat : ∀ q < R * W, ∀ k', fposC s rows q = k' → invRow.getD (k' / W) noneV = q / W ∧ q % W = k' % W :=
+    fun q hq k' e ↦ invRow_of_fposC hrows' hq e
   have hinj : ∀ q < R * W, ∀ q' < R * W, (pullC s ends q != noneV) = true → (pullC s ends q' != noneV) = true →
-      fposC s rows q = fposC s rows q' → q = q' := by
-    intro q hq q' hq' _ _ e
-    obtain ⟨a1, b1⟩ := hat q hq _ rfl
-    obtain ⟨a2, b2⟩ := hat q' hq' _ e.symm
-    rw [a1] at a2
-    rw [← Nat.div_add_mod q W, ← Nat.div_add_mod q' W, a2, b2, b1]
+      fposC s rows q = fposC s rows q' → q = q' := fun q hq q' hq' _ _ e ↦ fposC_injOn hrows' hq hq' e
   rw [witness_eq]
   dsimp only
   unfold pullF

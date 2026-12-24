@@ -9,9 +9,9 @@ public import Pi2.Sound.Good
 π2's claims hold (`W`'s, the setup's, `Q`'s), π2's relation with every public term holds. The setup's claim is
 `σ(t)`, and the deployed tail solves exactly it (`blockTail_eq_some_iff`), so `P(x)` is checked at the true `σ(t)`.
 `W`'s claim is the fold at `ρ` of the line through the true fold values at `w_(r−1) + x` (`block_witness_claim`), so,
-`ρ` not bad, the half row `b` is that line; then the check is `P(x) = P*(x)` for the true cubic
+`ρ` not bad, the half row `b` is that line (`halfRow_eq`); then the check is `P(x) = P*(x)` for the true cubic
 (`Pi2.Piop.blockTail_check`), so, `x` not bad, `P = P*`, which gives `Θ = X v_0 + Y A(v)` at the true cells
-(`Pi2.Piop.block_theta`); so `I(t) = 0` (`Pi2.Piop.block_identity`), and as for D8t the relation.
+(`Pi2.Piop.block_theta`, `block_cells`); so `I(t) = 0` (`Pi2.Piop.block_identity`), and as for D8t the relation.
 -/
 
 @[expose] public section
@@ -184,6 +184,68 @@ theorem quotientOpt_some {w : Array E} {alpha t sigmaT den cDen : E} {num1 : E �
   · rename_i hall
     exact ⟨hall, (Option.some.inj h).symm⟩
 
+/-- **`ρ` not bad, the half row is the true line**: `W`'s claim at the block fold's point is the fold at `ρ` of the
+line through the true fold values at `w_(r−1) + x` (`block_witness_claim`), so off the bad `ρ` the half row is it. -/
+theorem halfRow_eq (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow) {scalars : List E} {W : WWords inst}
+    {α γ : E} {Q : QWords inst} {t : E} {c : List E} {x : E} {b : Array E} {rho : E} {red : Reduced}
+    (hwit : red.witness = witnessByValues b rho ((digits t inst.circuit.logN).set! (inst.circuit.logRow - 1)
+      (at! (digits t inst.circuit.logN) (inst.circuit.logRow - 1) + x)) (inst.circuit.logRow - 1) inst.circuit.logN)
+    (hW : Holds W red.witness) (h5 : ¬ badSets.rhoBlock inst scalars W α γ Q t c x b rho) :
+    ∀ j < 2 ^ (inst.circuit.logRow - 1), at! b j = lineOf inst W t x j := by
+  have hr : inst.circuit.logRow ≤ inst.circuit.logN := by have := hf.logRow; have := hf.logN_ge; omega
+  have hWv : foldAt (inst.circuit.logRow - 1) (at! b) rho =
+      foldAt (inst.circuit.logRow - 1) (lineOf inst W t x) rho := by
+    unfold Holds at hW
+    rw [hwit, witnessByValues_value, block_witness_claim (witnessVars inst hf) (by omega) hr hf.logN_ge W b rho x t]
+      at hW
+    exact hW.symm
+  by_contra hne
+  push Not at hne
+  exact h5 ⟨hf, hne, hWv⟩
+
+/-- **The true cells make `Θ`**: where the block fold's polynomial is the true cubic at `W`'s fold values at `t`, the
+row of cells `v_y = w(t + ω_y)` gives the tail's pushes' denominator and `Θ = X v_0 + Y A(v)`
+(`Pi2.Piop.block_theta`, `Pi2.Piop.blockPoly_theta`). -/
+theorem block_cells (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow)
+    (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true) (W : WWords inst) (head : Head) (c : List E) (x : E)
+    (b : Array E) (sigma : E)
+    (hP : cubicOf c = blockPoly (VerifierSpec.of inst.circuit) (tailHeadOf head.scalars head.alpha head.gamma head.t)
+      (foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) head.t) sigma) :
+    ∃ v : Array E, (∀ y < 2 ^ inst.circuit.logRow, at! v y = (wPolyOf inst W).eval (head.t + omega y)) ∧
+      (BlockTail.of (VerifierSpec.of inst.circuit) head x b).den =
+        (pushesAtCells (VerifierSpec.of inst.circuit)
+          (atT (VerifierSpec.of inst.circuit) head.scalars.toArray head.alpha head.gamma head.t) v).2 ∧
+      thetaOf c = (BlockTail.of (VerifierSpec.of inst.circuit) head x b).xCoefficient head.t sigma * at! v 0 +
+        (BlockTail.of (VerifierSpec.of inst.circuit) head x b).yCoefficient *
+          (pushesAtCells (VerifierSpec.of inst.circuit)
+            (atT (VerifierSpec.of inst.circuit) head.scalars.toArray head.alpha head.gamma head.t) v).1 := by
+  have hr : inst.circuit.logRow ≤ inst.circuit.logN := by have := hf.logRow; have := hf.logN_ge; omega
+  set r := inst.circuit.logRow with hrdef
+  set m := inst.circuit.logN with hmdef
+  set spec := VerifierSpec.of inst.circuit with hspec
+  have hr1 : 1 ≤ spec.logRow := by show 1 ≤ r; omega
+  have hrole : ∀ g ∈ spec.groups, g.role = 0 := groupsOf_role inst.circuit hrel
+  set head' := tailHeadOf head.scalars head.alpha head.gamma head.t with hhead'
+  set a := foldValues m r (tableOf W.toList) head.t with ha
+  set v : Array E := ((List.range (2 ^ r)).map fun c ↦ mleAt r a (ySum m head.t c)).toArray with hv
+  have hvs : v.size = 2 ^ spec.logRow := by simp [hv]; rfl
+  have hcv : ∀ y < 2 ^ spec.logRow,
+      at! v y = mleAt spec.logRow a (fun l ↦ at! (digits head.t spec.logN) l + omega (y >>> l)) :=
+    fun y hy ↦ by rw [hv, at!_map_range (2 ^ r) _ hy]; rfl
+  have hplan : PlanDiag spec (atT spec head'.scalars.toArray head'.alpha head'.gamma head'.t).gammas :=
+    planDiag_of inst.circuit head.gamma hf.groupsInRow
+  have hden : (BlockTail.of spec head x b).den =
+      (pushesAtCells spec (atT spec head.scalars.toArray head.alpha head.gamma head.t) v).2 :=
+    (blockPoly_theta hd hrole hr1 head' a sigma hplan v hvs hcv x).2 b
+  have hdenv : (BlockTail.of spec head' x v).den =
+      (pushesAtCells spec (atT spec head.scalars.toArray head.alpha head.gamma head.t) v).2 :=
+    (blockPoly_theta hd hrole hr1 head' a sigma hplan v hvs hcv x).2 v
+  refine ⟨v, fun y hy ↦ by rw [hcv y hy]; exact cell_eq hr hf.shape.logN_le_ext _ head.t hy, hden, ?_⟩
+  rw [block_theta hd hrole hr1 head' a sigma hplan v hvs hcv c hP x]
+  unfold BlockTail.xCoefficient
+  rw [hden, hdenv]
+  rfl
+
 /-- **S32's chain**: off the bad sets, the block fold's reduction accepted and π2's claims holding, π2's relation
 holds. -/
 theorem block_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow)
@@ -197,9 +259,6 @@ theorem block_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow)
     (h4 : ¬ badSets.x inst head.scalars W head.alpha head.gamma Q head.t c x)
     (h5 : ¬ badSets.rhoBlock inst head.scalars W head.alpha head.gamma Q head.t c x b rho) :
     SatAll inst.circuit (sigmaOf inst) head.scalars (wPolyOf inst W) := by
-  have hm16 : minLogStack ≤ inst.circuit.logN := hf.logN_ge
-  have hr : inst.circuit.logRow ≤ inst.circuit.logN := by have := hf.logRow; have := hf.logN_ge; omega
-  have hext : inst.circuit.logN ≤ extBasis := hf.shape.logN_le_ext
   set r := inst.circuit.logRow with hrdef
   set m := inst.circuit.logN with hmdef
   set spec := VerifierSpec.of inst.circuit with hspec
@@ -214,88 +273,27 @@ theorem block_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow)
   swap
   · cases hread
   rename_i hcheck
-  set tl := BlockTail.of spec head x b with htl
   obtain ⟨hq, hwit, hset⟩ := blockFinish_fields hread
   simp only [show spec.logN = m from rfl, show spec.logRow = r from rfl] at hwit hset
-  have hw : tl.at_.w = digits head.t m := rfl
-  -- the setup's claim: `σ(t)`
-  have hσ : sigma = (sigmaPolyOf inst).eval head.t := by
-    rw [sigmaPolyOf, ← setup_claim_eval_of (setupVars inst hf) hm16 (setupWords inst.circuit) head.t]
-    have := hS
-    unfold Holds at this
-    rw [hset, hw] at this
-    exact this.symm
-  -- `W`'s claim and `ρ`: the half row is the line through the true fold values
-  set a := foldValues m r (tableOf W.toList) head.t with ha
-  have hWv : foldAt (r - 1) (at! b) rho = foldAt (r - 1) (lineOf inst W head.t x) rho := by
-    have := hW
-    unfold Holds at this
-    rw [hwit, witnessByValues_value, hw, block_witness_claim (witnessVars inst hf) (by omega) hr hm16 W b rho x
-      head.t] at this
-    exact this.symm
-  have hb : ∀ j < 2 ^ (r - 1), at! b j = lineOf inst W head.t x j := by
-    by_contra hne
-    push Not at hne
-    exact h5 ⟨hf, hne, hWv⟩
-  -- `x`: `P` is the true cubic
+  -- the setup's claim is `σ(t)`; `ρ` not bad, the half row is the true line
+  have hσ := setup_claim_sigma inst hf hset hS
+  have hb := halfRow_eq inst hf hrel hwit hW h5
+  -- `x` not bad: `P` is the true cubic
   set head' := tailHeadOf head.scalars head.alpha head.gamma head.t with hhead'
   have hcheck' : (BlockTail.of spec head' x b).check head'.t (lastOf c x) sigma := hcheck
-  have hPx := blockTail_check hd hrole hr1 head' a sigma c x b hb hcheck'
-  have hP : cubicOf c = blockPoly spec head' a sigma := by
+  have hPx := blockTail_check hd hrole hr1 head' (foldValues m r (tableOf W.toList) head.t) sigma c x b hb hcheck'
+  have hP : cubicOf c = blockPoly spec head' (foldValues m r (tableOf W.toList) head.t) sigma := by
     by_contra hne
     refine h4 ⟨hf, ?_, ?_⟩
     · rw [cubicTrue, ← hσ]; exact hne
     · rw [cubicTrue, ← hσ]; exact hPx
-  -- the true cells, `Θ` and the pushes' denominator
-  set v : Array E := ((List.range (2 ^ r)).map fun c ↦ mleAt r a (ySum m head.t c)).toArray with hv
-  have hvs : v.size = 2 ^ spec.logRow := by simp [hv]; rfl
-  have hcv : ∀ y < 2 ^ spec.logRow,
-      at! v y = mleAt spec.logRow a (fun l ↦ at! (digits head.t spec.logN) l + omega (y >>> l)) :=
-    fun y hy ↦ by rw [hv, at!_map_range (2 ^ r) _ hy]; rfl
-  have hplan : PlanDiag spec (atT spec head'.scalars.toArray head'.alpha head'.gamma head'.t).gammas :=
-    planDiag_of inst.circuit head.gamma hf.groupsInRow
-  have hΘ' := block_theta hd hrole hr1 head' a sigma hplan v hvs hcv c hP x
-  have hden : tl.den = (pushesAtCells spec (atT spec head.scalars.toArray head.alpha head.gamma head.t) v).2 :=
-    (blockPoly_theta hd hrole hr1 head' a sigma hplan v hvs hcv x).2 b
-  have hdenv : (BlockTail.of spec head' x v).den =
-      (pushesAtCells spec (atT spec head.scalars.toArray head.alpha head.gamma head.t) v).2 :=
-    (blockPoly_theta hd hrole hr1 head' a sigma hplan v hvs hcv x).2 v
-  have hΘ : thetaOf c = tl.xCoefficient head.t sigma * at! v 0 +
-      tl.yCoefficient * (pushesAtCells spec (atT spec head.scalars.toArray head.alpha head.gamma head.t) v).1 := by
-    rw [hΘ']
-    unfold BlockTail.xCoefficient
-    rw [hden, hdenv]
-    rfl
-  have hcells : ∀ y < 2 ^ r, at! v y = (wPolyOf inst W).eval (head.t + omega y) :=
-    fun y hy ↦ by rw [hcv y hy]; exact cell_eq hr hext _ head.t hy
-  -- `Q`'s claim
+  -- the true cells, `Θ`, `Q`'s claim: `I(t) = 0`
+  obtain ⟨v, hcells, hden, hΘ⟩ := block_cells inst hf hrel hd W head c x b sigma hP
   obtain ⟨hall, hqe⟩ := quotientOpt_some hq
-  have hQv : red.quotient.2 =
-      SlotsValue extScale head.t (sq^[m] head.t)
-        (head.t * sq^[m] head.t / ((head.alpha + head.t) * (head.alpha + sigma) + head.t * sq^[m] head.t))
-        (head.t * sq^[m] head.t * sq^[m] head.t /
-          ((head.alpha + head.t) * (head.alpha + sigma) + head.t * sq^[m] head.t * sq^[m] head.t))
-        ((hPolyOf inst Q).eval head.t) ((slotPoly m (tableOf Q.toList) 1).eval head.t)
-        ((slotPoly m (tableOf Q.toList) 2).eval head.t) ((gPolyOf inst Q).eval head.t) := by
-    have := hQ
-    unfold Holds at this
-    rw [← this, hqe]
-    rw [hw] at hall ⊢
-    exact quotient_claim_slots_of (quotientVars inst hf) (by have := hf.logN_ge; omega) hall Q
-  have hI := block_identity hf.shape hrel head x b rho (thetaOf c) sigma red (wPolyOf inst W) (sigmaPolyOf inst)
-    (hPolyOf inst Q) (slotPoly m (tableOf Q.toList) 1) (slotPoly m (tableOf Q.toList) 2) (gPolyOf inst Q) v hread
-    hcells hden hΘ hσ hQv
-  have hI0 : iPolyOf inst head.scalars W head.alpha head.gamma Q = 0 := by
-    by_contra hne
-    exact h3 ⟨hf, hne, hI⟩
-  have hσP : ∀ i < 2 ^ m, (sigmaPolyOf inst).eval (omega i) = omega (sigmaOf inst i) :=
-    fun i hi ↦ (sigmaOf_spec inst (hf.sigma i hi)).2
-  have hlc : LcAll inst.circuit (sigmaOf inst) head.scalars (wPolyOf inst W) head.alpha head.gamma :=
-    lcAll_of_iPoly inst.circuit (sigmaOf inst) head.scalars (wPolyOf inst W) hf.shape hf.tags hσP hI0
-      (natDegree_slotPoly_lt _ _ _)
-  by_contra hns
-  exact not_lcAll_of_good inst.circuit (sigmaOf inst) head.scalars (wPolyOf inst W)
-    (fun h ↦ h1 ⟨hf, h⟩) (fun h ↦ h2 ⟨hf, h⟩) hns hlc
+  have hQv := quotient_value_of inst hf Q hall hqe hQ
+  exact satAll_of_identity inst hf h1 h2 h3 (block_identity hf.shape hrel head x b rho (thetaOf c) sigma red
+    (wPolyOf inst W) (sigmaPolyOf inst) (hPolyOf inst Q) (slotPoly m (tableOf Q.toList) 1)
+    (slotPoly m (tableOf Q.toList) 2) (gPolyOf inst Q) v hread hcells hden hΘ hσ hQv)
 
 end Pi2.Sound
 

@@ -73,30 +73,11 @@ structure Deployed (F : Fold) : Prop where
     (VerifierSpec.of (circuitAt d s)).logRow = Pi2.Sound.foldLogRow F
   blockDiag : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment, Pi2.Sound.blockCheck F (circuitAt d s) = true
 
-open Pi2.Complete in
-/-- **What a reduction of the honest stream gives**: it names `W`'s and `Q`'s commitments, reads the reads' hashes,
-and its three claims hold on the committed words (`Pi2.Complete.AlgebraFacts`' second half). -/
-def ClaimsHold (inst : Instance) (reads : Bytes)
-    (wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩)
-    (reduced : Reduced) : Prop :=
-  reduced.witnessRoot = LeanPcs.digestBytes wCom.commitment.root ∧
-    reduced.witnessOod = wCom.commitment.oodValue ∧
-    reduced.quotientRoot = LeanPcs.digestBytes qCom.commitment.root ∧
-    reduced.quotientOod = qCom.commitment.oodValue ∧
-    reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
-    reduced.witness.1.length = inst.circuit.witnessShape.n ∧
-    reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
-    reduced.setup.1.length = inst.circuit.setupShape.n ∧
-    reduced.setup.2 =
-      LeanVM.Protocol.Verifier.multilinearEval ((setupWords inst.circuit).toList.map ofK) reduced.setup.1 ∧
-    reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
-    reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value
-
 open Pi2.Complete Pi2.Sound in
 /-- **The algebra's claims half, for a fold**: an instance of the fold, shaped (`Facts`, three hash reads, its rows,
 `blockCheck`), a witness holding π2's relation with every public term and of nonzero polynomial, the honest stream at a
-permutation `g` (with the block fold, its polynomial nonzero): off a degenerate `α`, any reduction of it gives `ClaimsHold`. From `AlgebraFacts .values`
+permutation `g` (with the block fold, its polynomial nonzero): off a degenerate `α`, any reduction of it gives
+`Pi2.Complete.HonestClaims`. From `AlgebraFacts .values`
 (`algebraClaims_values`) and `AlgebraFactsBlock` (`algebraClaims_block`). -/
 def AlgebraClaims (F : Fold) : Prop :=
   ∀ (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K) (publicInput : Bytes)
@@ -110,7 +91,7 @@ def AlgebraClaims (F : Fold) : Prop :=
     Id.run (streamWith (fun x ↦ pure (g x)) inst claim reads w) = some (stream, wCom, qCom) →
     headOf (fun x ↦ pure (g x)) inst claim stream = some head → head.alpha ∉ alphaBad inst.circuit →
     ∀ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced →
-      ClaimsHold inst reads wCom qCom reduced
+      HonestClaims inst reads wCom qCom reduced
 
 /-- **D8t's claims half** from its algebra's facts. -/
 theorem algebraClaims_values (ha : Pi2.Complete.AlgebraFacts .values) : AlgebraClaims .values := by

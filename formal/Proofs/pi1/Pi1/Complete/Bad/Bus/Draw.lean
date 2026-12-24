@@ -53,7 +53,7 @@ theorem seedOf_length_id (g : KeccakState → KeccakState) (shape : Spec.Pi1.Sha
     (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) shape programIv publicInput f)).length = 32 := by
   unfold seedOf seedWith
   simp only [Id.run_bind]
-  rw [Pi1.Sound.Link.keccak256With_eq_take]
+  rw [Pi1.Bytes.keccak256With_eq_take]
   simp [keccak256RateWith]
 
 /-- **The bus draw's writer, run**: the row counts, `C1`'s root and out-of-domain answer written, then the draw of

@@ -5,6 +5,7 @@ module
 public import Base.Evm.Look
 public import Base.Evm.Eval
 public import Common.FieldLaws
+public import Base.Field.Facts
 public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.ReduceModChar
@@ -210,9 +211,6 @@ theorem cnst_spec (c : E) : Holds (cnst ix c) fun k ↦ V k = c ∧ isWord L k =
   have hl := look_spec hix h
   exact ⟨V_const hg data hl, by simp [isWord, hl]⟩
 
-omit hg hix in
-theorem add_self (x : E) : x + x = 0 := CharTwo.add_self_eq_zero x
-
 /-- **A sum**, of any nodes. -/
 theorem add_val (a b : Nat) : Holds (add ix a b) fun k ↦ V k = V a + V b := by
   intro k h
@@ -220,7 +218,7 @@ theorem add_val (a b : Nat) : Holds (add ix a b) fun k ↦ V k = V a + V b := by
   split_ifs at h with h0 h1 h2
   · cases h; rw [constAt_val hg hix data h0, zero_add]
   · cases h; rw [constAt_val hg hix data h1, add_zero]
-  · subst h2; rw [(cnst_spec hg hix data _ k h).1, add_self]
+  · subst h2; rw [(cnst_spec hg hix data _ k h).1, add_self_E]
   · rcases hx : constAt ix a with _ | x <;> rcases hy : constAt ix b with _ | y <;> simp only [hx, hy] at h
     rotate_right
     · rw [(cnst_spec hg hix data _ k h).1, constAt_val hg hix data hx, constAt_val hg hix data hy]
@@ -265,7 +263,7 @@ theorem add_spec {a b : Nat} (ha : isWord L a = true) (hb : isWord L b = true) :
   split_ifs at h with h0 h1 h2
   · cases h; rw [constAt_val hg hix data h0, zero_add]; exact ⟨rfl, hb⟩
   · cases h; rw [constAt_val hg hix data h1, add_zero]; exact ⟨rfl, ha⟩
-  · subst h2; obtain ⟨e1, e2⟩ := cnst_spec hg hix data _ k h; rw [e1, add_self]; exact ⟨rfl, e2⟩
+  · subst h2; obtain ⟨e1, e2⟩ := cnst_spec hg hix data _ k h; rw [e1, add_self_E]; exact ⟨rfl, e2⟩
   · rcases hx : constAt ix a with _ | x <;> rcases hy : constAt ix b with _ | y <;> simp only [hx, hy] at h
     · exact hlook h
     · exact hlook h

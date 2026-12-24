@@ -13,7 +13,8 @@ public import PcsUse
 read by `toOutcome`). Its events on public inputs of 32 bytes are no likelier in the **capped** game, whose verifier
 returns nothing on other lengths (`preC`, `Pr_capped`), so that its calls are bounded by the verifier's on 32 bytes.
 
-* `Pr_bind_le_prefix`, `always_true`, `cost_*`: the probability and call lemmas the bounds use.
+* `always_true`, `cost_*`: the call lemmas the bounds use (the probability ones are `PcsUse`'s:
+  `Pr_bind_le_prefix`, `Pr_run_le_of_always`).
 -/
 
 @[expose] public section
@@ -27,26 +28,6 @@ open Security.Frame (recorded)
 open PcsUse (Always)
 
 /-! ## Probabilities and calls -/
-
-/-- **An event decided by a game's first part**: if every path of every continuation of a value outside `p` misses
-`q`, the game's `q` is no likelier than its first part's `p`. -/
-theorem Pr_bind_le_prefix {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) (p : α → Prop) (q : β → Prop)
-    (h : ∀ a, ¬ p a → Always (f a) fun b ↦ ¬ q b) :
-    Rpm.Pr (Rpm.run (c >>= f)) q ≤ Rpm.Pr (Rpm.run c) p := by
-  classical
-  refine PcsUse.Pr_run_le_of_runFrom _ _ _ _ ?_
-  rw [PcsUse.runFrom_bind]
-  have e : PcsUse.runFrom c [] = Prod.fst <$>
-      (simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run [] := rfl
-  rw [e, prEvent_map]
-  conv_rhs => rw [← bind_pure ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run [])]
-  refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun r ↦ ?_
-  by_cases hp : p r.1
-  · refine (prEvent_le_one _).trans (le_of_eq ?_)
-    rw [prEvent_pure]
-    simp [hp]
-  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun y hy hq ↦ ?_) zero_le
-    exact PcsUse.mem_support_of_always (h r.1 hp) y (support_simulateQ_run'_subset _ _ _ hy) hq
 
 export PcsUse (always_true)
 export PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)

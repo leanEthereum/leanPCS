@@ -85,6 +85,24 @@ def alphaBad (c : Circuit) : Finset E :=
     ((Finset.range (2 ^ c.logN)).image fun i ↦ kE (point (c.sigma.getD i 0))) ∪
     ((VerifierSpec.of c).portTerms.map fun j ↦ kE (point j.tag)).toFinset
 
+/-- **What a reduction of the honest stream gives**: it names `W`'s and `Q`'s commitments (their roots' bytes and
+out-of-domain answers), reads the reads' hashes, and its three claims hold on the committed words: `W`'s and `Q`'s
+(`Committed.claimAt`) and the setup's words (`setupWords`, their multilinear extension at the point). -/
+def HonestClaims (inst : Instance) (reads : Bytes) (wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape)
+    (qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩) (reduced : Reduced) :
+    Prop :=
+  reduced.witnessRoot = LeanPcs.digestBytes wCom.commitment.root ∧
+    reduced.witnessOod = wCom.commitment.oodValue ∧
+    reduced.quotientRoot = LeanPcs.digestBytes qCom.commitment.root ∧
+    reduced.quotientOod = qCom.commitment.oodValue ∧
+    reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
+    reduced.witness.1.length = inst.circuit.witnessShape.n ∧
+    reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
+    reduced.setup.1.length = inst.circuit.setupShape.n ∧
+    reduced.setup.2 = multilinearEval ((setupWords inst.circuit).toList.map ofK) reduced.setup.1 ∧
+    reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
+    reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value
+
 /-- **(B) The algebra**, for an instance of the fold whose circuit is shaped (`Pi2.Sound.Facts`; three hash reads, the
 fold's rows, `σ` below `2^36`), 120 bytes of reads, a witness holding π2's relation with the reads' scalars with every
 public term (`Pi2.Sound.SatAll`: `Holds` leaves out the zero public terms, whose tags `σ` may still reach), and the
@@ -92,9 +110,7 @@ honest stream at a permutation `g`: there are sets of degenerate `t`,
 at most `2^28` for each `α` (`tBad`), such that
 
 * off `alphaBad` and `tBad`, the verifier at `g` reduces the honest stream;
-* off `alphaBad`, any reduction of it names `W`'s and `Q`'s commitments (their roots' bytes and out-of-domain
-  answers), reads the reads' hashes, and its three claims hold on the committed words: `W`'s and `Q`'s
-  (`Committed.claimAt`) and the setup's words (`setupWords`, their multilinear extension at the point). -/
+* off `alphaBad`, any reduction of it gives `HonestClaims`. -/
 def AlgebraFacts (fold : Fold) : Prop :=
   ∃ tBad : Circuit → E → Finset E, (∀ c α, (tBad c α).card ≤ 2 ^ 28) ∧
     ∀ (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K) (publicInput : Bytes)
@@ -110,18 +126,7 @@ def AlgebraFacts (fold : Fold) : Prop :=
       (head.t ∉ tBad inst.circuit head.alpha →
         ∃ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced) ∧
       ∀ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced →
-        reduced.witnessRoot = LeanPcs.digestBytes wCom.commitment.root ∧
-        reduced.witnessOod = wCom.commitment.oodValue ∧
-        reduced.quotientRoot = LeanPcs.digestBytes qCom.commitment.root ∧
-        reduced.quotientOod = qCom.commitment.oodValue ∧
-        reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
-        reduced.witness.1.length = inst.circuit.witnessShape.n ∧
-        reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
-        reduced.setup.1.length = inst.circuit.setupShape.n ∧
-        reduced.setup.2 =
-          multilinearEval ((setupWords inst.circuit).toList.map ofK) reduced.setup.1 ∧
-        reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
-        reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value
+        HonestClaims inst reads wCom qCom reduced
 
 /-- **What the block fold's reduction draws after `t`** at a permutation: `x`, after `P`'s four coefficients (none if
 the claim is not π2's or the stream is short). -/
@@ -167,18 +172,7 @@ def AlgebraFactsBlock : Prop :=
           x ∉ xBad inst.circuit w head.alpha head.gamma head.t) →
         ∃ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced) ∧
       ∀ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced →
-        reduced.witnessRoot = LeanPcs.digestBytes wCom.commitment.root ∧
-        reduced.witnessOod = wCom.commitment.oodValue ∧
-        reduced.quotientRoot = LeanPcs.digestBytes qCom.commitment.root ∧
-        reduced.quotientOod = qCom.commitment.oodValue ∧
-        reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
-        reduced.witness.1.length = inst.circuit.witnessShape.n ∧
-        reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
-        reduced.setup.1.length = inst.circuit.setupShape.n ∧
-        reduced.setup.2 =
-          multilinearEval ((setupWords inst.circuit).toList.map ofK) reduced.setup.1 ∧
-        reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
-        reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value
+        HonestClaims inst reads wCom qCom reduced
 
 end Pi2.Complete
 

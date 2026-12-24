@@ -137,7 +137,7 @@ theorem ksAnswer_pub {q : Rpm.PermutationQuery} {t : RState × Rpm.Log × MemWor
     (((((rAnswer _).run t.1).interp Rpm.recordQuery).run t.2.1).interp simulator.handle).run t.2.2 = _
   rw [e]
   simp only [Rpm.Free.interp_map, StateT.run_map, Rpm.Free.interp_ask]
-  erw [PcsUse.run_recordQuery]
+  rw [PcsUse.run_recordQuery]
   simp only [Rpm.Free.interp_map, StateT.run_map, Rpm.Free.interp_ask, Functor.map_map]
   rfl
 
@@ -458,7 +458,7 @@ theorem se_le_ideal (adversary : SeAdversary) (full : Bool)
       Rpm.Pr (idealExperiment (reduction adversary full))
         (BreaksKnowledgeSoundness Soundness.membershipExtractor) := by
   classical
-  rw [seExperiment_eq, idealExperiment_eq, Soundness.Pr_map, Soundness.Pr_map]
+  rw [seExperiment_eq, idealExperiment_eq, PcsUse.Pr_map, PcsUse.Pr_map]
   refine PcsUse.Pr_bind_le_of_allLeaves allLeaves_setup fun z hz ↦ ?_
   obtain ⟨⟨index, L0⟩, W⟩ := z
   cases index with

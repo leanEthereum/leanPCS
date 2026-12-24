@@ -37,7 +37,7 @@ theorem sq_pointE_even {k : ℕ} (hk : 2 * k < 2 ^ 32) : QuotientSecurity.sq (po
   omega
 
 theorem pointE_odd {k : ℕ} (hk : 2 * k + 1 < 2 ^ 32) : pointE (2 * k + 1) = pointE (2 * k) + 1 := by
-  rw [pointE_eq hk, pointE_eq (by omega), Base.Ntt.point_two_mul_add_one, FlockSound.Uni.tx_ofK_add, ofK_one']
+  rw [pointE_eq hk, pointE_eq (by omega), Base.Ntt.point_two_mul_add_one, ofK_add, ofK_one]
 
 /-- `ofK (pointK a) = pointE a` for `a < 2^32`. -/
 theorem ofK_pointK {a : ℕ} (ha : a < 2 ^ 32) : ofK (pointK a) = pointE a := (pointE_eq ha).symm

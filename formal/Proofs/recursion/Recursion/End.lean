@@ -71,6 +71,33 @@ theorem split_hashes {D own : List Bytes} {X : Bytes}
   obtain ⟨h1, h2⟩ := List.append_inj' h hlen
   exact ⟨PcsUse.flatten_inj (n := 40) (by decide) claimHash_length_mem claimHash_length_mem h2, h1⟩
 
+/-! ## The `h40` inputs' collisions -/
+
+/-- **A statement collision**: if the declared claims' `pcs_statement` is the one π2's contract returns but the two
+`h40` inputs differ, the statement's pair in `h40Inputs` is a collision. -/
+theorem h40Inputs_statement {inst : Spec.Pi2.Instance} {reduced : Spec.Pi2.Reduced} {declared pi1Claims : List Bytes}
+    (hst : Spec.Frame.pcsStatement declared = statementOf inst reduced)
+    (hflat : (declared.map Spec.Frame.claimHash).flatten ≠
+      (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash).flatten) :
+    ∃ c ∈ h40Inputs inst reduced declared pi1Claims, H40Collision c := by
+  refine ⟨(Spec.Frame.statementTag, (declared.map Spec.Frame.claimHash).flatten,
+    (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash).flatten), List.mem_cons_self, hflat, ?_⟩
+  show Spec.Frame.h40 Spec.Frame.statementTag (declared.map Spec.Frame.claimHash).flatten =
+    Spec.Frame.h40 Spec.Frame.statementTag (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash).flatten
+  rw [← Spec.Frame.pcsStatement_eq, hst]
+  rfl
+
+/-- **A claim collision**: two claim lists with one list of hashes, different, whose places are among the pairs
+`h40Inputs` compares (a declared claim against π1's hashed claim or π2's own claim at its place), give a collision. -/
+theorem h40Inputs_of_map_eq {inst : Spec.Pi2.Instance} {reduced : Spec.Pi2.Reduced} {declared pi1Claims L M : List Bytes}
+    (hLM : L.map Spec.Frame.claimHash = M.map Spec.Frame.claimHash) (hne : L ≠ M)
+    (hsub : ∀ p ∈ L.zip M, p ∈ (declared.take (declared.length - (inst.claims reduced).length)).zip
+        (pi1Claims.take reduced.hashes.length) ++
+      (declared.drop (declared.length - (inst.claims reduced).length)).zip (inst.claims reduced)) :
+    ∃ c ∈ h40Inputs inst reduced declared pi1Claims, H40Collision c := by
+  obtain ⟨p, hp, hpne, heq⟩ := exists_pair_of_map_eq hLM hne
+  exact ⟨(Spec.Frame.claimTag, p.1, p.2), List.mem_cons_of_mem _ (List.mem_map.mpr ⟨p, hsub p hp, rfl⟩), hpne, heq⟩
+
 /-! ## A frame accepted at a fixed permutation -/
 
 variable (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor) (pi1Extractor : Security.Pi1.Extractor)
@@ -105,6 +132,28 @@ theorem publicInput_length {st : Setup} {a : Security.Frame.Attempt} {input : By
   · obtain ⟨-, he, hl⟩ := Pi2.Sound.frame_parts h1 hp
     rw [he, hl]
 
+/-- **The collision adversary's pairs of an accepted frame** are the `h40` inputs of its statement and claims. -/
+theorem collisionAt_some {st : Setup} {a : Security.Frame.Attempt} {log : Rpm.Log} {input : Bytes}
+    {reduced : Spec.Pi2.Reduced} (h1 : Spec.Frame.piopInput a.data = some input)
+    (h3 : reduceAt deployment σ st input = some reduced) :
+    collisionAt cells pcsExtractor deployment σ (some (st, a, log)) =
+      h40Inputs (instanceAt deployment st) reduced (a.openings.map Prod.fst)
+        (pi1ClaimsOf cells pcsExtractor deployment st a log) := by
+  simp only [collisionAt, h1, h3]
+
+/-- **π1 accepted by its recorded graph**: the graph's claims are the openings' claims, each well-formed, and each
+opening accepted by leanPCS's verifier at `σ`. -/
+theorem pi1AcceptsAt_of_graph {st : Setup} {att : Security.Pi1.Attempt} {C : List Bytes}
+    (hgraph : (Spec.Pi1.record deployment.pi1Shape st.pi1).run
+      (Spec.Pi1.contractIv deployment.pi1Shape programIv st.pi1) att.publicInput att.stream = some C)
+    (hC : att.openings.map Prod.fst = C) (hwf : ∀ c ∈ C, Spec.Frame.wellFormed c = true)
+    (hver : ∀ b ∈ att.openings.map (verifyAt σ), b = true) :
+    pi1AcceptsAt deployment σ st att = true := by
+  unfold pi1AcceptsAt
+  rw [hgraph]
+  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true]
+  exact ⟨⟨hC, hwf⟩, hver⟩
+
 /-- **A break at a fixed permutation is one of three events.** -/
 theorem break_cases (x : Pre)
     (hb : BreaksKnowledgeSoundness (extractorOf pi1Extractor pcsExtractor cells) deployment program
@@ -122,34 +171,17 @@ theorem break_cases (x : Pre)
   obtain ⟨⟨⟨⟨-, -⟩, hwf⟩, hver⟩, hst⟩ := hbl
   set D := a.openings.map Prod.fst with hD
   set own := (instanceAt deployment st).claims reduced
-  have hcoll : collisionAt cells pcsExtractor deployment σ (some (st, a, log)) =
-      h40Inputs (instanceAt deployment st) reduced D (pi1ClaimsOf cells pcsExtractor deployment st a log) := by
-    simp only [collisionAt, h1, h3]
-    rfl
-  have hmem_claim : ∀ p ∈ (D.take (D.length - own.length)).zip
-        ((pi1ClaimsOf cells pcsExtractor deployment st a log).take reduced.hashes.length) ++
-        (D.drop (D.length - own.length)).zip own,
-      (Spec.Frame.claimTag, p.1, p.2) ∈ collisionAt cells pcsExtractor deployment σ (some (st, a, log)) := by
-    intro p hp
-    rw [hcoll]
-    exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨p, hp, rfl⟩)
+  rw [collisionAt_some cells pcsExtractor deployment σ h1 h3]
   -- The statements' `h40` inputs.
   by_cases hflat : (D.map Spec.Frame.claimHash).flatten = (reduced.hashes ++ own.map Spec.Frame.claimHash).flatten
   swap
-  · refine Or.inr (Or.inr (⟨(Spec.Frame.statementTag, (D.map Spec.Frame.claimHash).flatten,
-      (reduced.hashes ++ own.map Spec.Frame.claimHash).flatten), ?_, hflat, ?_⟩))
-    · rw [hcoll]; exact List.mem_cons_self
-    · show Spec.Frame.h40 Spec.Frame.statementTag (D.map Spec.Frame.claimHash).flatten =
-        Spec.Frame.h40 Spec.Frame.statementTag (reduced.hashes ++ own.map Spec.Frame.claimHash).flatten
-      rw [← Spec.Frame.pcsStatement_eq, hst, ← hs]
-      rfl
+  · exact Or.inr (Or.inr (h40Inputs_statement (hst.trans hs.symm) hflat))
   rw [List.flatten_append] at hflat
   obtain ⟨hdrop, htake⟩ := split_hashes hflat
   -- π2's own claims.
   by_cases hown : D.drop (D.length - own.length) = own
   swap
-  · obtain ⟨p, hp, hne, heq⟩ := exists_pair_of_map_eq hdrop hown
-    exact Or.inr (Or.inr (⟨_, hmem_claim p (List.mem_append_right _ hp), hne, heq⟩))
+  · exact Or.inr (Or.inr (h40Inputs_of_map_eq hdrop hown fun p hp ↦ List.mem_append_right _ hp))
   have hR : (mainAt deployment σ (some (st, a, log))).reduced = some reduced := by
     simp [mainAt, TraceOutcome.reduced, acceptsAt, h1, h2, h3, hs]
   by_cases hgood : Pi2Good cells pcsExtractor deployment (mainAt deployment σ (some (st, a, log)))
@@ -173,31 +205,24 @@ theorem break_cases (x : Pre)
   have hk : D.length - own.length = 3 := by
     have := congrArg List.length htake'
     simp only [List.length_map, List.length_take, hC3] at this
-    have hge : own.length ≤ D.length := by
-      have := congrArg List.length hdrop
-      simp only [List.length_map, List.length_drop] at this
-      omega
+    have := congrArg List.length hdrop
+    simp only [List.length_map, List.length_drop] at this
     omega
   have hhl : reduced.hashes.length = 3 := by rw [hhash, List.length_map, hC3]
   by_cases htk : D.take (D.length - own.length) = C
   swap
-  · obtain ⟨p, hp, hne, heq⟩ := exists_pair_of_map_eq htake' htk
-    refine Or.inr (Or.inr (⟨_, hmem_claim p (List.mem_append_left _ ?_), hne, heq⟩))
+  · refine Or.inr (Or.inr (h40Inputs_of_map_eq htake' htk fun p hp ↦ List.mem_append_left _ ?_))
     rw [hpi1, hhl, ← hC3, List.take_length]
     exact hp
   -- π1 accepted.
   rw [hk] at htk
   refine Or.inr (Or.inl ⟨?_, publicInput_length deployment σ h1 h3, hkv⟩)
-  show pi1AcceptsAt deployment σ st att = true
-  unfold pi1AcceptsAt
-  rw [hgraph]
-  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true]
-  refine ⟨⟨?_, fun c hc ↦ ?_⟩, fun b hb ↦ ?_⟩
-  · simp only [att, pi1Attempt, List.map_take]
+  refine pi1AcceptsAt_of_graph deployment σ hgraph ?_ (fun c hc ↦ ?_) fun b hb ↦ ?_
+  · simp only [pi1Attempt, List.map_take]
     exact htk
   · rw [← htk] at hc
     exact hwf c (List.mem_of_mem_take hc)
-  · simp only [att, pi1Attempt, List.map_take] at hb
+  · simp only [pi1Attempt, List.map_take] at hb
     exact hver b (List.mem_of_mem_take hb)
 
 /-! ## The reduction -/

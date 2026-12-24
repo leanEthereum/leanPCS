@@ -201,6 +201,98 @@ theorem StopDich.prepend {X Y : Option Bytes} {T T' : Bytes → Prop} (pre : Byt
 
 end Steps
 
+/-- **`runFromH_stop_cases` at a program**: the prover's run on the stopped program and script is
+its run on the program and script, or returns bytes that start every proof of that run, after
+which the stopped program's run rejects. -/
+def StopCases (fuel : ℕ) {A : Type} (B : Type) [Inhabited B] (P : VerifierProgram A) : Prop :=
+  ∀ (s n : ℕ) (S : Option (Script B)) (sp : Sponge) (cs : List (Tree × ℕ)),
+    StopDich (runFromH (M := Id) H π fuel (stopInK s n P) (S.map (stopScript s n)) sp cs)
+      (runFromH (M := Id) H π fuel P S sp cs) fun front ↦
+        ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
+          runH (M := Id) H π (stopInK s n P) ⟨sp, front ++ back, roots⟩ = none
+
+/-- A read: the scalar sent, absorbed by both runs, then the program after it. -/
+theorem stopCases_read (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → VerifierProgram A}
+    (ih : ∀ x, StopCases H π fuel B (k x)) : StopCases H π fuel B (.read k) := by
+  intro s n S sp cs
+  show StopDich _ _ _
+  have h := ih (Script.msgOf S) s n (Script.afterSend S)
+    (absorb π sp (Script.msgOf S) dsObserve) cs
+  simp only [stopInK, runFromH_read_eq, msgOf_map_stopScript, afterSend_map_stopScript]
+  refine StopDich.prepend _ h fun front hf back roots ↦ ?_
+  rw [List.append_assoc]
+  rcases hg : sp.ground with _ | g
+  · simp only [runH, takeScalar_toBytes_append, hg]
+    exact hf back roots
+  · simp only [runH, takeScalar_toBytes_append, hg]
+    rfl
+
+/-- A sample: a challenge in `K` that the stopped program checks ends it; otherwise the program
+after it. -/
+theorem stopCases_sample (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → VerifierProgram A}
+    (ih : ∀ c, StopCases H π fuel B (k c)) : StopCases H π fuel B (.sample k) := by
+  intro s n S sp cs
+  show StopDich _ _ _
+  rcases s with _ | s
+  · rcases n with _ | n
+    · exact Or.inl (by rw [stopInK_zero, show Option.map (stopScript 0 0) S = S by
+        cases S <;> simp [stopScript_zero]])
+    · by_cases hc : inK (squeeze π sp).1 = true
+      · refine Or.inr ⟨[], ?_, fun proof _ ↦ ⟨proof, rfl⟩, fun back roots ↦ ?_⟩
+        · simp only [stopInK, runFromH_sample_eq, hc, ↓reduceIte]
+          rfl
+        · simp only [stopInK, runH_sample_eq, hc, ↓reduceIte]
+          rfl
+      · have hc' : inK (squeeze π sp).1 = false := by simpa using hc
+        have h := ih (squeeze π sp).1 0 n (Script.afterSample (squeeze π sp).1 S)
+          (squeeze π sp).2 cs
+        simp only [stopInK, runFromH_sample_eq, hc', afterSample_map_stopScript_zero n _ hc',
+          Bool.false_eq_true, ↓reduceIte]
+        refine StopDich.mono h fun front hf back roots ↦ ?_
+        simp only [runH_sample_eq, hc']
+        exact hf back roots
+  · have h := ih (squeeze π sp).1 s n (Script.afterSample (squeeze π sp).1 S) (squeeze π sp).2 cs
+    simp only [stopInK, runFromH_sample_eq, afterSample_map_stopScript_succ]
+    refine StopDich.mono h fun front hf back roots ↦ ?_
+    simp only [runH_sample_eq]
+    exact hf back roots
+
+/-- A proof of work: a nonce found is sent and checked by both runs, then the program after it. -/
+theorem stopCases_grind (fuel : ℕ) {A B : Type} [Inhabited B] {bits : ℕ} {k : VerifierProgram A}
+    (ih : StopCases H π fuel B k) : StopCases H π fuel B (.grind bits k) := by
+  intro s n S sp cs
+  show StopDich _ _ _
+  simp only [stopInK, runFromH_grind_eq]
+  rcases hn : LeanVM.Prover.findNonceBelow π bits sp fuel with _ | nonce
+  · exact Or.inl rfl
+  · simp only [afterGrind_map_stopScript]
+    refine StopDich.prepend _ (ih s n (Script.afterGrind S) (absorbNonce π sp nonce).2 cs)
+      fun front hf back roots ↦ ?_
+    rw [List.append_assoc]
+    rcases hg : sp.ground with _ | g
+    · simp only [runH, takeScalar_toBytes_append, hg]
+      by_cases hp : powOk bits (absorbNonce π sp nonce).1 = true
+      · simp only [bind, hp, ↓reduceIte]
+        exact hf back roots
+      · simp only [bind, hp]
+        rfl
+    · simp only [runH, takeScalar_toBytes_append, hg]
+      rfl
+
+/-- A commitment: the root sent and absorbed by both runs, then the program after it. -/
+theorem stopCases_commit (fuel : ℕ) {A B : Type} [Inhabited B] {ht w r : ℕ} {k : VerifierProgram A}
+    (ih : StopCases H π fuel B k) : StopCases H π fuel B (.commit ht w r k) := by
+  intro s n S sp cs
+  show StopDich _ _ _
+  simp only [stopInK, runFromH_commit_eq, afterCommit_map_stopScript, wordOf_map_stopScript]
+  refine StopDich.prepend _ (ih s n (Script.afterCommit S) _ _) fun front hf back roots ↦ ?_
+  rw [List.append_assoc]
+  rcases hg : sp.ground with _ | g
+  · simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg]
+    exact hf back _
+  · simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg]
+    rfl
+
 /-- **The prover's run on the stopped program and script.** It is the run on the program and
 script; or it returns bytes that start every proof of that run, after which the verifier's run of
 the stopped program rejects, whatever the bytes that follow and the roots. -/
@@ -218,79 +310,122 @@ theorem runFromH_stop_cases (fuel : ℕ) {A B : Type} [Inhabited B] (P : Verifie
   induction P with
   | ret a => intro s n S sp cs; exact Or.inl rfl
   | fail => intro s n S sp cs; exact Or.inl rfl
-  | read k ih =>
-    intro s n S sp cs
-    show StopDich _ _ _
-    have h := ih (Script.msgOf S) s n (Script.afterSend S)
-      (absorb π sp (Script.msgOf S) dsObserve) cs
-    simp only [stopInK, runFromH_read_eq, msgOf_map_stopScript, afterSend_map_stopScript]
-    refine StopDich.prepend _ h fun front hf back roots ↦ ?_
-    rw [List.append_assoc]
-    rcases hg : sp.ground with _ | g
-    · simp only [runH, takeScalar_toBytes_append, hg]
-      exact hf back roots
-    · simp only [runH, takeScalar_toBytes_append, hg]
-      rfl
-  | sample k ih =>
-    intro s n S sp cs
-    show StopDich _ _ _
-    rcases s with _ | s
-    · rcases n with _ | n
-      · exact Or.inl (by rw [stopInK_zero, show Option.map (stopScript 0 0) S = S by
-          cases S <;> simp [stopScript_zero]])
-      · by_cases hc : inK (squeeze π sp).1 = true
-        · refine Or.inr ⟨[], ?_, fun proof _ ↦ ⟨proof, rfl⟩, fun back roots ↦ ?_⟩
-          · simp only [stopInK, runFromH_sample_eq, hc, ↓reduceIte]
-            rfl
-          · simp only [stopInK, runH_sample_eq, hc, ↓reduceIte]
-            rfl
-        · have hc' : inK (squeeze π sp).1 = false := by simpa using hc
-          have h := ih (squeeze π sp).1 0 n (Script.afterSample (squeeze π sp).1 S)
-            (squeeze π sp).2 cs
-          simp only [stopInK, runFromH_sample_eq, hc', afterSample_map_stopScript_zero n _ hc',
-            Bool.false_eq_true, ↓reduceIte]
-          refine StopDich.mono h fun front hf back roots ↦ ?_
-          simp only [runH_sample_eq, hc']
-          exact hf back roots
-    · have h := ih (squeeze π sp).1 s n (Script.afterSample (squeeze π sp).1 S) (squeeze π sp).2 cs
-      simp only [stopInK, runFromH_sample_eq, afterSample_map_stopScript_succ]
-      refine StopDich.mono h fun front hf back roots ↦ ?_
-      simp only [runH_sample_eq]
-      exact hf back roots
-  | grind bits k ih =>
-    intro s n S sp cs
-    show StopDich _ _ _
-    simp only [stopInK, runFromH_grind_eq]
-    rcases hn : LeanVM.Prover.findNonceBelow π bits sp fuel with _ | nonce
-    · exact Or.inl rfl
-    · simp only [afterGrind_map_stopScript]
-      refine StopDich.prepend _ (ih s n (Script.afterGrind S) (absorbNonce π sp nonce).2 cs)
-        fun front hf back roots ↦ ?_
-      rw [List.append_assoc]
-      rcases hg : sp.ground with _ | g
-      · simp only [runH, takeScalar_toBytes_append, hg]
-        by_cases hp : powOk bits (absorbNonce π sp nonce).1 = true
-        · simp only [bind, hp, ↓reduceIte]
-          exact hf back roots
-        · simp only [bind, hp]
-          rfl
-      · simp only [runH, takeScalar_toBytes_append, hg]
-        rfl
-  | commit ht w r k ih =>
-    intro s n S sp cs
-    show StopDich _ _ _
-    simp only [stopInK, runFromH_commit_eq, afterCommit_map_stopScript, wordOf_map_stopScript]
-    refine StopDich.prepend _ (ih s n (Script.afterCommit S) _ _) fun front hf back roots ↦ ?_
-    rw [List.append_assoc]
-    rcases hg : sp.ground with _ | g
-    · simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg]
-      exact hf back _
-    · simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg]
-      rfl
+  | read k ih => exact stopCases_read H π fuel ih
+  | sample k ih => exact stopCases_sample H π fuel ih
+  | grind bits k ih => exact stopCases_grind H π fuel ih
+  | commit ht w r k ih => exact stopCases_commit H π fuel ih
   | query i ps k ih =>
     intro s n S sp cs
     left
     simp only [stopInK, runFromH, afterQuery_map_stopScript]
+
+/-- **`runH_stopInK_of_tracks` at a program**: if the program reports its challenges in its values
+(`Tracks`) after `cs` and its run from `st` returns `a`, some challenges `cs'` after `cs` are
+reported with `a`, and if those the stopped program checks are outside `K` its run returns the
+same. -/
+def StopTracks {A : Type} (p : ℕ → Prop) (Q : List E → A → Prop) (P : VerifierProgram A) : Prop :=
+  ∀ (s n : ℕ) (cs : List E) (st : PcsState) (a : A) (st' : PcsState),
+    Tracks p Q cs P → runH (M := Id) H π P st = some (a, st') →
+    ∃ cs', Q (cs ++ cs') a ∧ ((∀ x ∈ (cs'.drop s).take n, inK x = false) →
+      runH (M := Id) H π (stopInK s n P) st = some (a, st'))
+
+/-- A read: the scalar taken, then the program after it. -/
+theorem stopTracks_read {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop}
+    {k : E → VerifierProgram A}
+    (ih : ∀ x, StopTracks H π p Q (k x)) : StopTracks H π p Q (.read k) := by
+  intro s n cs st a' st' hT hr
+  rcases htk : takeScalar st.proof with _ | ⟨x, rest⟩
+  · simp [runH, htk] at hr
+  rcases hg : st.sponge.ground with _ | g
+  swap
+  · simp [runH, htk, hg] at hr
+  simp only [runH, htk, hg] at hr
+  obtain ⟨cs', hQ, himp⟩ := ih x s n cs _ a' st' (hT x) hr
+  refine ⟨cs', hQ, fun hall ↦ ?_⟩
+  simp only [stopInK, runH, htk, hg]
+  exact himp hall
+
+/-- A sample: the challenge reported first; the stopped program checks it if it is among the first
+`n` after `s`. -/
+theorem stopTracks_sample {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop}
+    {k : E → VerifierProgram A}
+    (ih : ∀ c, StopTracks H π p Q (k c)) : StopTracks H π p Q (.sample k) := by
+  intro s n cs st a' st' hT hr0
+  have hr : runH (M := Id) H π (k (squeeze π st.sponge).1)
+      { st with sponge := (squeeze π st.sponge).2 } = some (a', st') := hr0
+  rcases s with _ | s
+  · rcases n with _ | n
+    · obtain ⟨cs', hQ, -⟩ := ih (squeeze π st.sponge).1 0 0 (cs ++ [(squeeze π st.sponge).1])
+        _ a' st' (hT _) hr
+      exact ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun _ ↦ hr0⟩
+    · obtain ⟨cs', hQ, himp⟩ := ih (squeeze π st.sponge).1 0 n
+        (cs ++ [(squeeze π st.sponge).1]) _ a' st' (hT _) hr
+      refine ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun hall ↦ ?_⟩
+      have hc : inK (squeeze π st.sponge).1 = false := hall _ (by simp)
+      simp only [stopInK, runH_sample_eq, hc]
+      exact himp (fun x hx ↦ hall x (by simpa using Or.inr hx))
+  · obtain ⟨cs', hQ, himp⟩ := ih (squeeze π st.sponge).1 s n (cs ++ [(squeeze π st.sponge).1])
+      _ a' st' (hT _) hr
+    refine ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun hall ↦ ?_⟩
+    simp only [stopInK, runH_sample_eq]
+    exact himp (by simpa using hall)
+
+/-- A proof of work: the nonce taken and checked, then the program after it. -/
+theorem stopTracks_grind {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop}
+    {bits : ℕ} {k : VerifierProgram A}
+    (ih : StopTracks H π p Q k) : StopTracks H π p Q (.grind bits k) := by
+  intro s n cs st a' st' hT hr
+  rcases htk : takeScalar st.proof with _ | ⟨x, rest⟩
+  · simp [runH, htk] at hr
+  rcases hg : st.sponge.ground with _ | g
+  swap
+  · simp [runH, htk, hg] at hr
+  simp only [runH, htk, hg] at hr
+  by_cases hp : powOk bits (absorbNonce π st.sponge x).1 = true
+  · simp only [bind, hp, ↓reduceIte] at hr
+    obtain ⟨cs', hQ, himp⟩ := ih s n cs _ a' st' hT hr
+    refine ⟨cs', hQ, fun hall ↦ ?_⟩
+    simp only [stopInK, runH, htk, hg]
+    simp only [bind, hp, ↓reduceIte]
+    exact himp hall
+  · simp [bind, hp] at hr
+
+/-- A commitment: the root taken and absorbed, then the program after it. -/
+theorem stopTracks_commit {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop}
+    {ht w r : ℕ} {k : VerifierProgram A}
+    (ih : StopTracks H π p Q k) : StopTracks H π p Q (.commit ht w r k) := by
+  intro s n cs st a' st' hT hr0
+  rcases htk : takeRoot st.proof with _ | ⟨root, low, high, rest⟩
+  · simp [runH, htk] at hr0
+  rcases hg : st.sponge.ground with _ | g
+  swap
+  · simp [runH, htk, hg] at hr0
+  have hr : runH (M := Id) H π k
+      { sponge := absorb π (absorb π st.sponge low dsObserve) high dsObserve, proof := rest,
+        roots := st.roots ++ [(root, ht, w, r)] } = some (a', st') := by
+    simp only [runH, htk, hg] at hr0
+    exact hr0
+  obtain ⟨cs', hQ, himp⟩ := ih s n cs _ a' st' hT.2 hr
+  refine ⟨cs', hQ, fun hall ↦ ?_⟩
+  simp only [stopInK, runH, htk, hg]
+  exact himp hall
+
+/-- An opening: the rows taken, then the program after them, which the stopped program runs
+alike. -/
+theorem stopTracks_query {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop}
+    {i : ℕ} {ps : List ℕ}
+    {k : List (List K) → VerifierProgram A}
+    (ih : ∀ leaves, StopTracks H π p Q (k leaves)) : StopTracks H π p Q (.query i ps k) := by
+  intro s n cs st a' st' hT hr0
+  rcases hroot : st.roots[i]? with _ | ⟨root, height, width, row⟩
+  · simp [runH, hroot] at hr0
+  rcases hop : openH H root height width row ps st.proof with _ | ⟨leaves, rest⟩
+  · simp [runH, hroot, hop] at hr0
+  have hr : runH (M := Id) H π (k leaves) { st with proof := rest } = some (a', st') := by
+    simp only [runH, hroot, hop] at hr0
+    exact hr0
+  obtain ⟨cs', hQ, -⟩ := ih leaves s n cs _ a' st' (hT leaves) hr
+  exact ⟨cs', hQ, fun _ ↦ hr0⟩
 
 /-- **The verifier's run of the stopped program, where the reported challenges are outside
 `K`.** If a program reports its challenges in its values (`Tracks`) and its run returns `a`, some
@@ -308,81 +443,11 @@ theorem runH_stopInK_of_tracks {A : Type} {p : ℕ → Prop} {Q : List E → A �
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
     exact ⟨[], by rw [List.append_nil]; exact hT, fun _ ↦ hr⟩
   | fail => intro s n cs st a' st' hT hr; exact absurd hr (by simp [runH])
-  | read k ih =>
-    intro s n cs st a' st' hT hr
-    rcases htk : takeScalar st.proof with _ | ⟨x, rest⟩
-    · simp [runH, htk] at hr
-    rcases hg : st.sponge.ground with _ | g
-    swap
-    · simp [runH, htk, hg] at hr
-    simp only [runH, htk, hg] at hr
-    obtain ⟨cs', hQ, himp⟩ := ih x s n cs _ a' st' (hT x) hr
-    refine ⟨cs', hQ, fun hall ↦ ?_⟩
-    simp only [stopInK, runH, htk, hg]
-    exact himp hall
-  | sample k ih =>
-    intro s n cs st a' st' hT hr0
-    have hr : runH (M := Id) H π (k (squeeze π st.sponge).1)
-        { st with sponge := (squeeze π st.sponge).2 } = some (a', st') := hr0
-    rcases s with _ | s
-    · rcases n with _ | n
-      · obtain ⟨cs', hQ, -⟩ := ih (squeeze π st.sponge).1 0 0 (cs ++ [(squeeze π st.sponge).1])
-          _ a' st' (hT _) hr
-        exact ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun _ ↦ hr0⟩
-      · obtain ⟨cs', hQ, himp⟩ := ih (squeeze π st.sponge).1 0 n
-          (cs ++ [(squeeze π st.sponge).1]) _ a' st' (hT _) hr
-        refine ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun hall ↦ ?_⟩
-        have hc : inK (squeeze π st.sponge).1 = false := hall _ (by simp)
-        simp only [stopInK, runH_sample_eq, hc]
-        exact himp (fun x hx ↦ hall x (by simpa using Or.inr hx))
-    · obtain ⟨cs', hQ, himp⟩ := ih (squeeze π st.sponge).1 s n (cs ++ [(squeeze π st.sponge).1])
-        _ a' st' (hT _) hr
-      refine ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun hall ↦ ?_⟩
-      simp only [stopInK, runH_sample_eq]
-      exact himp (by simpa using hall)
-  | grind bits k ih =>
-    intro s n cs st a' st' hT hr
-    rcases htk : takeScalar st.proof with _ | ⟨x, rest⟩
-    · simp [runH, htk] at hr
-    rcases hg : st.sponge.ground with _ | g
-    swap
-    · simp [runH, htk, hg] at hr
-    simp only [runH, htk, hg] at hr
-    by_cases hp : powOk bits (absorbNonce π st.sponge x).1 = true
-    · simp only [bind, hp, ↓reduceIte] at hr
-      obtain ⟨cs', hQ, himp⟩ := ih s n cs _ a' st' hT hr
-      refine ⟨cs', hQ, fun hall ↦ ?_⟩
-      simp only [stopInK, runH, htk, hg]
-      simp only [bind, hp, ↓reduceIte]
-      exact himp hall
-    · simp [bind, hp] at hr
-  | commit ht w r k ih =>
-    intro s n cs st a' st' hT hr0
-    rcases htk : takeRoot st.proof with _ | ⟨root, low, high, rest⟩
-    · simp [runH, htk] at hr0
-    rcases hg : st.sponge.ground with _ | g
-    swap
-    · simp [runH, htk, hg] at hr0
-    have hr : runH (M := Id) H π k
-        { sponge := absorb π (absorb π st.sponge low dsObserve) high dsObserve, proof := rest,
-          roots := st.roots ++ [(root, ht, w, r)] } = some (a', st') := by
-      simp only [runH, htk, hg] at hr0
-      exact hr0
-    obtain ⟨cs', hQ, himp⟩ := ih s n cs _ a' st' hT.2 hr
-    refine ⟨cs', hQ, fun hall ↦ ?_⟩
-    simp only [stopInK, runH, htk, hg]
-    exact himp hall
-  | query i ps k ih =>
-    intro s n cs st a' st' hT hr0
-    rcases hroot : st.roots[i]? with _ | ⟨root, height, width, row⟩
-    · simp [runH, hroot] at hr0
-    rcases hop : openH H root height width row ps st.proof with _ | ⟨leaves, rest⟩
-    · simp [runH, hroot, hop] at hr0
-    have hr : runH (M := Id) H π (k leaves) { st with proof := rest } = some (a', st') := by
-      simp only [runH, hroot, hop] at hr0
-      exact hr0
-    obtain ⟨cs', hQ, -⟩ := ih leaves s n cs _ a' st' (hT leaves) hr
-    exact ⟨cs', hQ, fun _ ↦ hr0⟩
+  | read k ih => exact stopTracks_read H π ih
+  | sample k ih => exact stopTracks_sample H π ih
+  | grind bits k ih => exact stopTracks_grind H π ih
+  | commit ht w r k ih => exact stopTracks_commit H π ih
+  | query i ps k ih => exact stopTracks_query H π ih
 
 /-- **A proof the stopped verifier rejects is not accepted with folds outside `K`.** If the
 verifier's run of the program accepts bytes with the folds its reported challenges give, outside

@@ -66,7 +66,7 @@ theorem always_rels (hnf : (reduceRels shape pw : ChannelM Rpm.Comp (RelsOut E))
           LostWonIn (hazardSpec shape) (hazardR shape) (LeanPcs.commitQueries (Lg ++ r.2)) := by
   subst hpw
   unfold relsWith KeccakChannel.initWith seedWith
-  simp only [keccak256With_eq_take, bind_assoc, bind_map_left, pure_bind]
+  simp only [Pi1.Bytes.keccak256With_eq_take, bind_assoc, bind_map_left, pure_bind]
   refine always_recorded_bind (always_recorded_keccak256RateWith _) fun q hq ↦ ?_
   obtain ⟨t₀, ht₀, he⟩ := hq
   change Always (recorded (runC (reduceRels shape (publicWords publicInput)) Rpm.queryPermutation

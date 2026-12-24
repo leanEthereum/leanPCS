@@ -1,6 +1,7 @@
 -- New here: the honest values at `t`, split (the tables' values, then seven), at the verifier's digits and weights.
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.Values.Layout
 public import Pi1.Complete.Core.Rel.Count
 
@@ -83,11 +84,6 @@ theorem uniEqKernel_eq (alphas : List E) : UniStatement.eqKernel alphas = eqTabl
 theorem getElem!_toList (a : Array E) (i : Nat) : a.toList[i]! = a.getD i 0 := by
   rw [Array.getD_eq_getD_getElem?, getElem!_def, List.getElem?_toArray]
   rcases a[i]? with _ | x <;> rfl
-
-/-- `w[i]!` is `w.getD i 0`. -/
-theorem list_getElem!_eq (w : List E) (i : Nat) : w[i]! = w.getD i 0 := by
-  rw [getElem!_def, List.getD_eq_getElem?_getD]
-  rcases w[i]? with _ | x <;> rfl
 
 /-! ## The values, split -/
 

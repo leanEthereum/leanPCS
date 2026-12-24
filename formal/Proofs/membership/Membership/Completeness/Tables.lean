@@ -27,7 +27,7 @@ open Finset Polynomial
 namespace Membership.Completeness
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Base.Ntt (cubeIdx cubeIdx_lt)
+open Base.Ntt (cubeIdx cubeIdx_lt ey_cube)
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.membership
 
@@ -194,9 +194,6 @@ theorem readW_wWords (u v : Array K) (hu : u.size = 2 ^ 23) (hv : v.size = 2 ^ 2
   rfl
 
 /-! ## `T` -/
-
-/-- `Y³ = Y + 1`. -/
-theorem ey_cube : ey * ey * ey = ey + 1 := by decide +kernel
 
 /-- `1 + Y + Y³ = 0`: the masks' weight on the slots. -/
 theorem one_add_ey_add_cube : (1 : E) + ey + ey * ey * ey = 0 := by

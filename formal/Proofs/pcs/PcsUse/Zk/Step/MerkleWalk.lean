@@ -356,6 +356,27 @@ theorem Coupled.programLeaves (tree : Tree) :
 
 /-! ## The walk -/
 
+/-- **The walk at one program**: from related caches with the planted tree `T` of the real run in
+the real cache and in the log, if the script `S` follows the program `P` until it ends, the real
+run of `S` against `P` and the Merkle-lazy run of `S`'s moves from `P` give the same proof, the
+caches staying related; or the log turns bad. -/
+def WalkAt (fuel : ℕ) (fallback : History → ℕ × List ℕ) {A B : Type} (S : Script B)
+    (T : Tree × ℕ) (P : VerifierProgram A) : Prop :=
+  ∀ (sp : Sponge) (rest : List (Tree × ℕ)) (front back : Bytes) (heard : History),
+    WeakFollows S P ((T :: rest).map fun t ↦ (t.1.height, t.1.word)) →
+    Coupled [] (runFromH lazyOps.hash lazyOps.perm fuel P (some S) sp (T :: rest))
+      (((S.moves id ((T :: rest).map (·.1.word))).interp
+        (driveLazy lazyOps fuel fallback)).run
+        ⟨P, sp, eraseTrees T rest, front, back, heard, false, false, false⟩)
+      (fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 T.1)
+      fun r res c s ↦ CacheRel [] c s ∧
+        res.2.proof = r.map fun bytes ↦ front ++ bytes ++ back
+
+/-- The walk at every program. -/
+def WalkFrom (fuel : ℕ) (fallback : History → ℕ × List ℕ) (A : Type) {B : Type} (S : Script B)
+    (T : Tree × ℕ) : Prop :=
+  ∀ P : VerifierProgram A, WalkAt fuel fallback S T P
+
 section Walk
 
 variable {A B : Type} (fuel : ℕ) (fallback : History → ℕ × List ℕ)
@@ -370,16 +391,10 @@ theorem Coupled.stopped (c : Rpm.Free (Move Word) Move.Answer B) (d : LazyDriver
   rw [ha]
   exact Coupled.pure_pure fun c s h ↦ ⟨h, rfl, rfl⟩
 
-/-- Beside a real run that has ended, a script at a program that has ended. -/
-theorem Coupled.walk_ended (S : Script B) (P : VerifierProgram A)
-    (hP : (∃ a, P = .ret a) ∨ P = .fail) (sp : Sponge) (T : Tree × ℕ)
-    (rest : List (Tree × ℕ)) (front back : Bytes) (heard : History) :
-    Coupled [] (runFromH lazyOps.hash lazyOps.perm fuel P (some S) sp (T :: rest))
-      (((S.moves id ((T :: rest).map (·.1.word))).interp (driveLazy lazyOps fuel fallback)).run
-        ⟨P, sp, eraseTrees T rest, front, back, heard, false, false, false⟩)
-      (fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 T.1)
-      fun r res c s ↦ CacheRel [] c s ∧
-        res.2.proof = r.map fun bytes ↦ front ++ bytes ++ back := by
+/-- The walk at a program that has ended: both runs stop, the real one with the empty rest. -/
+theorem walkAt_ended {S : Script B} {T : Tree × ℕ} {P : VerifierProgram A}
+    (hP : (∃ a, P = .ret a) ∨ P = .fail) : WalkAt fuel fallback S T P := by
+  intro sp rest front back heard _
   obtain ⟨a, d', hrun, hproof⟩ := interp_driveLazy_done fuel fallback
     (S.moves id ((T :: rest).map (·.1.word)))
     (⟨P, sp, eraseTrees T rest, front, back, heard, false, false, false⟩ : LazyDriver A) hP
@@ -392,11 +407,203 @@ theorem Coupled.walk_ended (S : Script B) (P : VerifierProgram A)
   rw [hproof]
   simp [LazyDriver.proof]
 
+/-- The walk at a program the script never follows. -/
+theorem walkAt_never {S : Script B} {T : Tree × ℕ} {P : VerifierProgram A}
+    (h : ∀ cs, ¬WeakFollows S P cs) : WalkAt fuel fallback S T P :=
+  fun _ _ _ _ _ hF ↦ absurd hF (h _)
+
+/-- The real side ends in the same proof as the walk after it, with `bytes` sent first. -/
+theorem walk_sent {X : OracleComp LSpec (Option Bytes)} {Y : OracleComp LSpec (α × LazyDriver A)}
+    {pre : RomCache → RomCache × List LazyEvent → Prop} (front back bytes : Bytes)
+    (h : Coupled [] X Y pre fun r res c s ↦ CacheRel [] c s ∧
+      res.2.proof = r.map fun rest ↦ front ++ bytes ++ rest ++ back) :
+    Coupled [] (X >>= fun r ↦ pure (r.map fun rest ↦ bytes ++ rest)) Y pre
+      fun r res c s ↦ CacheRel [] c s ∧ res.2.proof = r.map fun rest ↦ front ++ rest ++ back :=
+  h.map_left _ fun r res c s h ↦ ⟨h.1, by
+    rw [h.2]
+    simp [Option.map_map, Function.comp_def, List.append_assoc]⟩
+
+/-- The real side ends in the same proof as the walk after it, with `bytes` sent last, the walk's
+own record of them `bytes'`. -/
+theorem walk_opened {X : OracleComp LSpec (Option Bytes)} {Y : OracleComp LSpec (α × LazyDriver A)}
+    {pre : RomCache → RomCache × List LazyEvent → Prop} (front back : Bytes) {bytes bytes' : Bytes}
+    (hb : bytes = bytes')
+    (h : Coupled [] X Y pre fun r res c s ↦ CacheRel [] c s ∧
+      res.2.proof = r.map fun rest ↦ front ++ rest ++ (bytes' ++ back)) :
+    Coupled [] (X >>= fun r ↦ pure (r.map fun rest ↦ rest ++ bytes)) Y pre
+      fun r res c s ↦ CacheRel [] c s ∧ res.2.proof = r.map fun rest ↦ front ++ rest ++ back :=
+  h.map_left _ fun r res c s h ↦ ⟨h.1, by
+    rw [h.2, ← hb]
+    simp [Option.map_map, Function.comp_def, List.append_assoc]⟩
+
+/-- **A scalar sent**, at a program that reads: absorbed on both sides, then the walk. -/
+theorem walkAt_send {x : E} {k : Script B} {T : Tree × ℕ} (ih : WalkFrom fuel fallback A k T)
+    (k' : E → VerifierProgram A) : WalkAt fuel fallback (.send x k) T (.read k') := by
+  intro sp rest front back heard hF
+  simp only [WeakFollows] at hF
+  simp only [runFromH, Script.msgOf, Script.afterSend, Script.moves, Rpm.Free.interp,
+    StateT.run_bind, driveLazy_send, bind_assoc, pure_bind]
+  refine Coupled.bindZ (isZ_absorb _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+    fun sponge ↦ ?_
+  exact walk_sent front back _ (ih (k' x) sponge rest (front ++ x.toBytes) back _ hF)
+
+/-- **A challenge asked**, at a program that samples: squeezed on both sides, then the walk. -/
+theorem walkAt_sample {k : E → Script B} {T : Tree × ℕ}
+    (ih : ∀ c, WalkFrom fuel fallback A (k c) T) (k' : E → VerifierProgram A) :
+    WalkAt fuel fallback (.sample k) T (.sample k') := by
+  intro sp rest front back heard hF
+  simp only [WeakFollows] at hF
+  simp only [runFromH, Script.afterSample, Script.moves, Rpm.Free.interp,
+    StateT.run_bind, driveLazy_sample, bind_assoc, pure_bind]
+  exact Coupled.bindZ (isZ_squeeze _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+    fun p ↦ ih p.1 (k' p.1) p.2 rest front back _ (hF p.1)
+
+/-- **A proof of work**, at a program that asks one: the same search on both sides; a nonce found
+is absorbed on both sides, then the walk; none found stops both runs. -/
+theorem walkAt_grind {k : Script B} {T : Tree × ℕ} (ih : WalkFrom fuel fallback A k T)
+    (bits : ℕ) (k' : VerifierProgram A) : WalkAt fuel fallback (.grind k) T (.grind bits k') := by
+  intro sp rest front back heard hF
+  simp only [WeakFollows] at hF
+  simp only [runFromH, Script.afterGrind, Script.moves, Rpm.Free.interp,
+    StateT.run_bind, driveLazy_grind, bind_assoc]
+  refine Coupled.bindZ (isZ_findNonceBelow _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+    fun r ↦ ?_
+  cases r with
+  | none =>
+    simp only [pure_bind]
+    exact (Coupled.stopped fuel fallback _ _ rfl none _).mono (fun _ _ h ↦ h)
+      fun r res c s h ↦ ⟨h.1.1, by rw [h.2.2, h.2.1]; rfl⟩
+  | some n =>
+    simp only [bind_assoc, pure_bind]
+    refine Coupled.bindZ (isZ_absorbNonce _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+      fun p ↦ ?_
+    exact walk_sent front back _ (ih k' p.2 rest (front ++ n.toBytes) back _ hF)
+
+/-- **A matrix committed**, at a program that reads a commitment: the same tree built and the same
+root absorbed on both sides, then the walk with the new tree appended. -/
+theorem walkAt_commit {word : Word} {k : Script B} {T : Tree × ℕ}
+    (ih : WalkFrom fuel fallback A k T) (height width row : ℕ) (k' : VerifierProgram A) :
+    WalkAt fuel fallback (.commit word k) T (.commit height width row k') := by
+  intro sp rest front back heard hF
+  simp only [WeakFollows] at hF
+  simp only [runFromH, Script.wordOf, Script.afterCommit, Script.moves,
+    Rpm.Free.interp, StateT.run_bind, driveLazy_commit, bind_assoc, pure_bind, id_eq,
+    buildTreeH_eq, map_eq_bind_pure_comp]
+  refine Coupled.bindZ (isZ_treeLevels height word) (I := fun c l ↦ TreesOK c l T.1)
+    TreesOK.mono fun levels ↦ ?_
+  refine Coupled.bindZ (isZ_absorb _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+    fun sp0 ↦ Coupled.bindZ (isZ_absorb _ _ _) TreesOK.mono fun sp1 ↦ ?_
+  have ih' := ih k' sp1 (rest ++ [(⟨height, word, levels⟩, row)])
+    (front ++ ((rootScalars (Tree.root ⟨height, word, levels⟩)).1.toBytes ++
+      (rootScalars (Tree.root ⟨height, word, levels⟩)).2.toBytes)) back
+    (heard ++ [⟨.commit word, ()⟩]) (by simpa using hF)
+  simp only [List.cons_append, List.map_cons, List.map_append, List.map_nil,
+    eraseTrees] at ih' ⊢
+  exact walk_sent front back _ ih'
+
+/-- The commitments of the Merkle-lazy run: where the real run has one, it has one with the same
+height, levels and row. -/
+theorem eraseTrees_getElem? {T : Tree × ℕ} {rest : List (Tree × ℕ)} {i : ℕ} {tree : Tree}
+    {row : ℕ} (hc : (T :: rest)[i]? = some (tree, row)) :
+    ∃ tl : Tree, (eraseTrees T rest)[i]? = some (tl, row) ∧
+      tl.height = tree.height ∧ tl.levels = tree.levels := by
+  cases i with
+  | zero =>
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
+    subst hc
+    exact ⟨⟨tree.height, fun _ ↦ [], tree.levels⟩, by simp [eraseTrees], rfl, rfl⟩
+  | succ i => exact ⟨tree, by simpa [eraseTrees] using hc, rfl, rfl⟩
+
+/-- The opening of a tree is that of the tree holding only its opened rows. -/
+theorem openingBytes_opened (tree : Tree) (row : ℕ) (ps : List ℕ) :
+    Tree.openingBytes tree row ps = Tree.openingBytes
+      { tree with word := fun x ↦ ((((ps.map (· % 2 ^ tree.height)).zip
+        (ps.map fun x ↦ tree.word (x % 2 ^ tree.height))).lookup x).getD []) } row ps := by
+  refine openingBytes_congr tree.height tree.levels tree.word _ row ps fun q hq ↦ ?_
+  rw [show ps.map (fun x ↦ tree.word (x % 2 ^ tree.height)) =
+      (ps.map (· % 2 ^ tree.height)).map tree.word from (List.map_map ..).symm,
+    lookup_zip_map tree.word (ps.map (· % 2 ^ tree.height)) (q % 2 ^ tree.height)
+      (List.mem_map.mpr ⟨q, hq, rfl⟩)]
+  rfl
+
+/-- **An opening of an existing commitment**, at a program that opens it: the real run sends the
+opened rows; the Merkle-lazy run names the positions, then hears the rows, programming `H` at their
+leaves if the tree is the planted one; then the walk. -/
+theorem walkAt_query_some {k : List (List K) → Script B} {T : Tree × ℕ}
+    (ih : ∀ rows, WalkFrom fuel fallback A (k rows) T) (i : ℕ) (ps : List ℕ)
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (rest : List (Tree × ℕ))
+    (front back : Bytes) (heard : History) (tree : Tree) (row : ℕ)
+    (hc : (T :: rest)[i]? = some (tree, row))
+    (hF : WeakFollows (.query k) (.query i ps k')
+      ((T :: rest).map fun t ↦ (t.1.height, t.1.word))) :
+    Coupled [] (runFromH lazyOps.hash lazyOps.perm fuel (.query i ps k') (some (.query k)) sp
+        (T :: rest))
+      ((((Script.query k).moves id ((T :: rest).map (·.1.word))).interp
+        (driveLazy lazyOps fuel fallback)).run
+        ⟨.query i ps k', sp, eraseTrees T rest, front, back, heard, false, false, false⟩)
+      (fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 T.1)
+      fun r res c s ↦ CacheRel [] c s ∧
+        res.2.proof = r.map fun bytes ↦ front ++ bytes ++ back := by
+  simp only [WeakFollows] at hF
+  have hword : ((T :: rest).map (·.1.word)).getD i (fun _ ↦ []) = tree.word := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map, hc]
+    rfl
+  have hF' := hF (tree.height, tree.word) (by rw [List.getElem?_map, hc]; rfl)
+  have hrows : (ps.map (· % 2 ^ tree.height)).map tree.word =
+      ps.map fun x ↦ tree.word (x % 2 ^ tree.height) := List.map_map ..
+  obtain ⟨tl, hl, hth, htl⟩ := eraseTrees_getElem? hc
+  simp only [runFromH, hc, Script.afterQuery, Script.moves]
+  rw [Rpm.Free.interp_query, StateT.run_bind,
+    driveLazy_query_some _ _ _ _ _ _ _ _ _ _ _ _ hl, pure_bind]
+  simp only [hword, hth]
+  rw [Rpm.Free.interp_query, StateT.run_bind,
+    driveLazy_rows _ _ _ _ _ _ _ _ _ _ _ _ _ hl, bind_assoc]
+  simp only [hword, hth, htl]
+  by_cases hi : i = 0
+  · subst hi
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
+    obtain rfl : T = (tree, row) := hc
+    have hprog := Coupled.programLeaves tree (ps.map (· % 2 ^ tree.height)) fun x hx ↦ by
+      obtain ⟨q, -, rfl⟩ := List.mem_map.mp hx
+      exact Nat.mod_lt _ (by positivity)
+    simp only [ite_true]
+    refine Coupled.bind_right (e₁ := [])
+      (mid := fun _ c s ↦ CacheRel [] c s ∧ TreesOK c s.2 tree) hprog (fun _ ↦ ?_)
+      fun _ ↦ badKeeps (List.Sublist.refl _) _
+    simp only [pure_bind, hrows]
+    exact walk_opened front back (openingBytes_opened tree row ps)
+      (ih _ (k' _) sp rest front _ _ hF')
+  · simp only [hi, ite_false, pure_bind, hrows]
+    exact walk_opened front back (openingBytes_opened tree row ps)
+      (ih _ (k' _) sp rest front _ _ hF')
+
+/-- **An opening**, at a program that opens: of a missing commitment, both runs stop; of an
+existing one, `walkAt_query_some`. -/
+theorem walkAt_query {k : List (List K) → Script B} {T : Tree × ℕ}
+    (ih : ∀ rows, WalkFrom fuel fallback A (k rows) T) (i : ℕ) (ps : List ℕ)
+    (k' : List (List K) → VerifierProgram A) :
+    WalkAt fuel fallback (.query k) T (.query i ps k') := by
+  intro sp rest front back heard hF
+  cases hc : (T :: rest)[i]? with
+  | some tr =>
+    exact walkAt_query_some fuel fallback ih i ps k' sp rest front back heard tr.1 tr.2 hc hF
+  | none =>
+    have hl : (eraseTrees T rest)[i]? = none := by
+      cases i with
+      | zero => simp at hc
+      | succ i => simpa [eraseTrees] using hc
+    simp only [runFromH, hc, Script.moves]
+    rw [Rpm.Free.interp_query, StateT.run_bind, driveLazy_query_none _ _ _ _ _ _ _ _ _ _ hl,
+      pure_bind]
+    exact (Coupled.stopped fuel fallback _ _ rfl (some []) _).mono (fun _ _ h ↦ h)
+      fun r res c s h ↦ ⟨h.1.1, by rw [h.2.2, h.2.1]; simp [LazyDriver.proof, LazyDriver.hear]⟩
+
 /-- **The prover's run beside the Merkle-lazy run of its moves.** For a script that follows the
 program until the program ends, from related caches with the planted tree of the real run in the
 real cache and in the log, the real run of the script against the program and the Merkle-lazy run
 of the script's moves, from the same program, sponge and trees, give the same proof, and the caches
-stay related; or the log turns bad. -/
+stay related; or the log turns bad. By induction on the script: at each move, the program has
+ended (`walkAt_ended`), takes the same step (`walkAt_send`, …), or is never followed. -/
 theorem Coupled.walk (S : Script B) (T : Tree × ℕ) :
     ∀ (P : VerifierProgram A) (sp : Sponge) (rest : List (Tree × ℕ)) (front back : Bytes)
       (heard : History),
@@ -410,185 +617,46 @@ theorem Coupled.walk (S : Script B) (T : Tree × ℕ) :
           res.2.proof = r.map fun bytes ↦ front ++ bytes ++ back := by
   induction S with
   | ret a =>
-    intro P sp rest front back heard hF
-    cases P with
-    | ret a =>
-      exact Coupled.walk_ended fuel fallback _ _ (Or.inl ⟨a, rfl⟩) sp T rest front back heard
-    | fail => exact Coupled.walk_ended fuel fallback _ _ (Or.inr rfl) sp T rest front back heard
-    | read k' => simp [WeakFollows] at hF
-    | sample k' => simp [WeakFollows] at hF
-    | grind bits k' => simp [WeakFollows] at hF
-    | commit h w r k' => simp [WeakFollows] at hF
-    | query i ps k' => simp [WeakFollows] at hF
+    intro P
+    cases P <;> first
+      | exact walkAt_ended fuel fallback (.inl ⟨_, rfl⟩)
+      | exact walkAt_ended fuel fallback (.inr rfl)
+      | exact walkAt_never fuel fallback (by simp [WeakFollows])
   | send x k ih =>
-    intro P sp rest front back heard hF
-    cases P with
-    | ret a =>
-      exact Coupled.walk_ended fuel fallback _ _ (Or.inl ⟨a, rfl⟩) sp T rest front back heard
-    | fail => exact Coupled.walk_ended fuel fallback _ _ (Or.inr rfl) sp T rest front back heard
-    | read k' =>
-      simp only [WeakFollows] at hF
-      simp only [runFromH, Script.msgOf, Script.afterSend, Script.moves, Rpm.Free.interp,
-        StateT.run_bind, driveLazy_send, bind_assoc, pure_bind]
-      refine Coupled.bindZ (isZ_absorb _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
-        fun sponge ↦ ?_
-      refine (ih (k' x) sponge rest (front ++ x.toBytes) back _ hF).map_left _
-        fun r res c s h ↦ ⟨h.1, ?_⟩
-      rw [h.2]
-      simp [Option.map_map, Function.comp_def, List.append_assoc]
-    | sample k' => simp [WeakFollows] at hF
-    | grind bits k' => simp [WeakFollows] at hF
-    | commit h w r k' => simp [WeakFollows] at hF
-    | query i ps k' => simp [WeakFollows] at hF
+    intro P
+    cases P <;> first
+      | exact walkAt_ended fuel fallback (.inl ⟨_, rfl⟩)
+      | exact walkAt_ended fuel fallback (.inr rfl)
+      | exact walkAt_send fuel fallback ih _
+      | exact walkAt_never fuel fallback (by simp [WeakFollows])
   | sample k ih =>
-    intro P sp rest front back heard hF
-    cases P with
-    | ret a =>
-      exact Coupled.walk_ended fuel fallback _ _ (Or.inl ⟨a, rfl⟩) sp T rest front back heard
-    | fail => exact Coupled.walk_ended fuel fallback _ _ (Or.inr rfl) sp T rest front back heard
-    | read k' => simp [WeakFollows] at hF
-    | sample k' =>
-      simp only [WeakFollows] at hF
-      simp only [runFromH, Script.afterSample, Script.moves, Rpm.Free.interp,
-        StateT.run_bind, driveLazy_sample, bind_assoc, pure_bind]
-      refine Coupled.bindZ (isZ_squeeze _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
-        fun p ↦ ?_
-      exact ih p.1 (k' p.1) p.2 rest front back _ (hF p.1)
-    | grind bits k' => simp [WeakFollows] at hF
-    | commit h w r k' => simp [WeakFollows] at hF
-    | query i ps k' => simp [WeakFollows] at hF
+    intro P
+    cases P <;> first
+      | exact walkAt_ended fuel fallback (.inl ⟨_, rfl⟩)
+      | exact walkAt_ended fuel fallback (.inr rfl)
+      | exact walkAt_sample fuel fallback ih _
+      | exact walkAt_never fuel fallback (by simp [WeakFollows])
   | grind k ih =>
-    intro P sp rest front back heard hF
-    cases P with
-    | ret a =>
-      exact Coupled.walk_ended fuel fallback _ _ (Or.inl ⟨a, rfl⟩) sp T rest front back heard
-    | fail => exact Coupled.walk_ended fuel fallback _ _ (Or.inr rfl) sp T rest front back heard
-    | read k' => simp [WeakFollows] at hF
-    | sample k' => simp [WeakFollows] at hF
-    | grind bits k' =>
-      simp only [WeakFollows] at hF
-      simp only [runFromH, Script.afterGrind, Script.moves, Rpm.Free.interp,
-        StateT.run_bind, driveLazy_grind, bind_assoc]
-      refine Coupled.bindZ (isZ_findNonceBelow _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
-        fun r ↦ ?_
-      cases r with
-      | none =>
-        simp only [pure_bind]
-        exact (Coupled.stopped fuel fallback _ _ rfl none _).mono (fun _ _ h ↦ h)
-          fun r res c s h ↦ ⟨h.1.1, by rw [h.2.2, h.2.1]; rfl⟩
-      | some n =>
-        simp only [bind_assoc, pure_bind]
-        refine Coupled.bindZ (isZ_absorbNonce _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
-          fun p ↦ ?_
-        refine (ih k' p.2 rest (front ++ n.toBytes) back _ hF).map_left _
-          fun r res c s h ↦ ⟨h.1, ?_⟩
-        rw [h.2]
-        simp [Option.map_map, Function.comp_def, List.append_assoc]
-    | commit h w r k' => simp [WeakFollows] at hF
-    | query i ps k' => simp [WeakFollows] at hF
+    intro P
+    cases P <;> first
+      | exact walkAt_ended fuel fallback (.inl ⟨_, rfl⟩)
+      | exact walkAt_ended fuel fallback (.inr rfl)
+      | exact walkAt_grind fuel fallback ih _ _
+      | exact walkAt_never fuel fallback (by simp [WeakFollows])
   | commit word k ih =>
-    intro P sp rest front back heard hF
-    cases P with
-    | ret a =>
-      exact Coupled.walk_ended fuel fallback _ _ (Or.inl ⟨a, rfl⟩) sp T rest front back heard
-    | fail => exact Coupled.walk_ended fuel fallback _ _ (Or.inr rfl) sp T rest front back heard
-    | read k' => simp [WeakFollows] at hF
-    | sample k' => simp [WeakFollows] at hF
-    | grind bits k' => simp [WeakFollows] at hF
-    | commit height width row k' =>
-      simp only [WeakFollows] at hF
-      simp only [runFromH, Script.wordOf, Script.afterCommit, Script.moves,
-        Rpm.Free.interp, StateT.run_bind, driveLazy_commit, bind_assoc, pure_bind, id_eq,
-        buildTreeH_eq, map_eq_bind_pure_comp]
-      refine Coupled.bindZ (isZ_treeLevels height word) (I := fun c l ↦ TreesOK c l T.1)
-        TreesOK.mono fun levels ↦ ?_
-      refine Coupled.bindZ (isZ_absorb _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
-        fun sp0 ↦ Coupled.bindZ (isZ_absorb _ _ _) TreesOK.mono fun sp1 ↦ ?_
-      have ih' := ih k' sp1 (rest ++ [(⟨height, word, levels⟩, row)])
-        (front ++ ((rootScalars (Tree.root ⟨height, word, levels⟩)).1.toBytes ++
-          (rootScalars (Tree.root ⟨height, word, levels⟩)).2.toBytes)) back
-        (heard ++ [⟨.commit word, ()⟩]) (by simpa using hF)
-      simp only [List.cons_append, List.map_cons, List.map_append, List.map_nil,
-        eraseTrees] at ih' ⊢
-      refine (ih'.map_left _ fun r res c s h ↦ ⟨h.1, ?_⟩)
-      rw [h.2]
-      simp [Option.map_map, Function.comp_def, List.append_assoc]
-    | query i ps k' => simp [WeakFollows] at hF
+    intro P
+    cases P <;> first
+      | exact walkAt_ended fuel fallback (.inl ⟨_, rfl⟩)
+      | exact walkAt_ended fuel fallback (.inr rfl)
+      | exact walkAt_commit fuel fallback ih _ _ _ _
+      | exact walkAt_never fuel fallback (by simp [WeakFollows])
   | query k ih =>
-    intro P sp rest front back heard hF
-    cases P with
-    | ret a =>
-      exact Coupled.walk_ended fuel fallback _ _ (Or.inl ⟨a, rfl⟩) sp T rest front back heard
-    | fail => exact Coupled.walk_ended fuel fallback _ _ (Or.inr rfl) sp T rest front back heard
-    | read k' => simp [WeakFollows] at hF
-    | sample k' => simp [WeakFollows] at hF
-    | grind bits k' => simp [WeakFollows] at hF
-    | commit h w r k' => simp [WeakFollows] at hF
-    | query i ps k' =>
-      simp only [WeakFollows] at hF
-      cases hc : (T :: rest)[i]? with
-      | none =>
-        have hl : (eraseTrees T rest)[i]? = none := by
-          cases i with
-          | zero => simp at hc
-          | succ i => simpa [eraseTrees] using hc
-        simp only [runFromH, hc, Script.moves]
-        rw [Rpm.Free.interp_query, StateT.run_bind, driveLazy_query_none _ _ _ _ _ _ _ _ _ _ hl,
-          pure_bind]
-        exact (Coupled.stopped fuel fallback _ _ rfl (some []) _).mono (fun _ _ h ↦ h)
-          fun r res c s h ↦ ⟨h.1.1, by rw [h.2.2, h.2.1]; simp [LazyDriver.proof, LazyDriver.hear]⟩
-      | some tr =>
-        obtain ⟨tree, row⟩ := tr
-        have hword : ((T :: rest).map (·.1.word)).getD i (fun _ ↦ []) = tree.word := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_map, hc]
-          rfl
-        have hF' := hF (tree.height, tree.word) (by rw [List.getElem?_map, hc]; rfl)
-        have hrows : (ps.map (· % 2 ^ tree.height)).map tree.word =
-            ps.map fun x ↦ tree.word (x % 2 ^ tree.height) := by
-          rw [List.map_map]
-          rfl
-        have hob : Tree.openingBytes tree row ps = Tree.openingBytes
-            { tree with word := fun x ↦ ((((ps.map (· % 2 ^ tree.height)).zip
-              (ps.map fun x ↦ tree.word (x % 2 ^ tree.height))).lookup x).getD []) } row ps := by
-          refine openingBytes_congr tree.height tree.levels tree.word _ row ps fun q hq ↦ ?_
-          rw [← hrows, lookup_zip_map tree.word (ps.map (· % 2 ^ tree.height))
-            (q % 2 ^ tree.height) (List.mem_map.mpr ⟨q, hq, rfl⟩)]
-          rfl
-        have hlt : ∃ tl : Tree, (eraseTrees T rest)[i]? = some (tl, row) ∧
-            tl.height = tree.height ∧ tl.levels = tree.levels := by
-          cases i with
-          | zero =>
-            simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
-            subst hc
-            exact ⟨⟨tree.height, fun _ ↦ [], tree.levels⟩, by simp [eraseTrees], rfl, rfl⟩
-          | succ i => exact ⟨tree, by simpa [eraseTrees] using hc, rfl, rfl⟩
-        obtain ⟨tl, hl, hth, htl⟩ := hlt
-        simp only [runFromH, hc, Script.afterQuery, Script.moves]
-        rw [Rpm.Free.interp_query, StateT.run_bind,
-          driveLazy_query_some _ _ _ _ _ _ _ _ _ _ _ _ hl, pure_bind]
-        simp only [hword, hth]
-        rw [Rpm.Free.interp_query, StateT.run_bind,
-          driveLazy_rows _ _ _ _ _ _ _ _ _ _ _ _ _ hl, bind_assoc]
-        simp only [hword, hth, htl]
-        by_cases hi : i = 0
-        · subst hi
-          simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
-          obtain rfl : T = (tree, row) := hc
-          have hprog := Coupled.programLeaves tree (ps.map (· % 2 ^ tree.height)) fun x hx ↦ by
-            obtain ⟨q, -, rfl⟩ := List.mem_map.mp hx
-            exact Nat.mod_lt _ (by positivity)
-          simp only [ite_true]
-          refine Coupled.bind_right (e₁ := [])
-            (mid := fun _ c s ↦ CacheRel [] c s ∧ TreesOK c s.2 tree) hprog (fun _ ↦ ?_)
-            fun _ ↦ badKeeps (List.Sublist.refl _) _
-          simp only [pure_bind, hrows]
-          refine (ih _ (k' _) sp rest front _ _ hF').map_left _ fun r res c s h ↦ ⟨h.1, ?_⟩
-          rw [h.2, ← hob]
-          simp [Option.map_map, Function.comp_def, List.append_assoc]
-        · simp only [hi, ite_false, pure_bind, hrows]
-          refine (ih _ (k' _) sp rest front _ _ hF').map_left _ fun r res c s h ↦ ⟨h.1, ?_⟩
-          rw [h.2, ← hob]
-          simp [Option.map_map, Function.comp_def, List.append_assoc]
+    intro P
+    cases P <;> first
+      | exact walkAt_ended fuel fallback (.inl ⟨_, rfl⟩)
+      | exact walkAt_ended fuel fallback (.inr rfl)
+      | exact walkAt_query fuel fallback ih _ _ _
+      | exact walkAt_never fuel fallback (by simp [WeakFollows])
 
 end Walk
 

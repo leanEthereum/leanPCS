@@ -104,7 +104,7 @@ theorem levelsOf_known : ∀ (k : ℕ) (level : Array Digest320) (ls : List (Arr
     obtain rfl : level :: rest = ls := Option.some.inj e
     rw [Pi1.Complete.Bad.getD_toArray_cons] at hk
     obtain ⟨hrest', hkn⟩ := levelsOf_known k ps.toArray rest hrest hk
-    have hl := mapM_length hps
+    have hl := Base.length_mapM_option hps
     simp only [List.length_range] at hl
     have hmem : ∀ b ∈ ps, Known T t b := fun b hb ↦ by
       obtain ⟨i, hi, rfl⟩ := getD_toArray_mem hb default
@@ -143,7 +143,7 @@ theorem rootOf_known {h : ℕ} {word : Word} {r : Digest320} (hr : Pi2.Sound.roo
   have e' := Option.some.inj e
   rw [← e'] at hk
   obtain ⟨hlv', hkn⟩ := levelsOf_known hT ht h _ _ hlv hk
-  have hl := mapM_length hls
+  have hl := Base.length_mapM_option hls
   simp only [List.length_range] at hl
   have hmem : ∀ b ∈ ls, Known T t b := fun b hb ↦ by
     obtain ⟨i, hi, rfl⟩ := getD_toArray_mem hb default

@@ -41,9 +41,10 @@ theorem filter_flatMap_pieces (col : Column) : ∀ columns : List (Column × ℕ
           simp [h]
       simp [h, this]
 
-/-- **A column listed once in `StackLayout.new` has aligned blocks.** -/
-theorem colBlocks_new (columns : List (Column × ℕ × Bool)) (col : Column) (v : ℕ) (ev : Bool)
-    (hone : columns.filter (fun x ↦ x.1 == col) = [(col, v, ev)]) : ColBlocks (StackLayout.new columns) col := by
+/-- **A column listed once keeps its pieces in order** through `piecesOf`'s sort: its pieces there are its own. -/
+theorem piecesOf_filter_one (columns : List (Column × ℕ × Bool)) (col : Column) (v : ℕ) (ev : Bool)
+    (hone : columns.filter (fun x ↦ x.1 == col) = [(col, v, ev)]) :
+    (piecesOf columns).filter (fun x ↦ x.1 == col) = piecesOne (col, v, ev) := by
   set c := piecesOne (col, v, ev)
   set p : Column × ℕ × ℕ → Bool := fun x ↦ x.1 == col
   have hraw : (columns.flatMap piecesOne).filter p = c := by
@@ -61,17 +62,19 @@ theorem colBlocks_new (columns : List (Column × ℕ × Bool)) (col : Column) (v
   have hcsub : List.Sublist c (piecesOf columns) := by
     rw [hpiecesEq]
     exact List.sublist_mergeSort hle_trans hle_total hcpair (by rw [← hraw]; exact List.filter_sublist)
-  have hF : (piecesOf columns).filter p = c := by
-    have hperm : ((piecesOf columns).filter p).Perm c := by
-      rw [← hraw, hpiecesEq]
-      exact (List.mergeSort_perm _ _).filter p
-    have hcp : c.filter p = c := by rw [← hraw, List.filter_filter]; simp
-    have hsub : List.Sublist c ((piecesOf columns).filter p) := by rw [← hcp]; exact hcsub.filter p
-    exact (hsub.eq_of_length hperm.length_eq.symm).symm
-  have hsort : (piecesOf columns).Pairwise (fun a b ↦ b.2.2 ≤ a.2.2) := by
-    have := List.pairwise_mergeSort (le := fun a b : Column × ℕ × ℕ ↦ decide (a.2.2 ≥ b.2.2)) hle_trans hle_total
-      (columns.flatMap piecesOne)
-    exact this.imp fun h ↦ by simpa using h
+  have hperm : ((piecesOf columns).filter p).Perm c := by
+    rw [← hraw, hpiecesEq]
+    exact (List.mergeSort_perm _ _).filter p
+  have hcp : c.filter p = c := by rw [← hraw, List.filter_filter]; simp
+  have hsub : List.Sublist c ((piecesOf columns).filter p) := by rw [← hcp]; exact hcsub.filter p
+  exact (hsub.eq_of_length hperm.length_eq.symm).symm
+
+/-- **A column listed once in `StackLayout.new` has aligned blocks.** -/
+theorem colBlocks_new (columns : List (Column × ℕ × Bool)) (col : Column) (v : ℕ) (ev : Bool)
+    (hone : columns.filter (fun x ↦ x.1 == col) = [(col, v, ev)]) : ColBlocks (StackLayout.new columns) col := by
+  set c := piecesOne (col, v, ev)
+  have hF : (piecesOf columns).filter (fun x ↦ x.1 == col) = c := piecesOf_filter_one columns col v ev hone
+  have hsort := Pi1.Ids.piecesOf_sorted columns
   rcases hR : (piecesOf columns).foldl blkStep ([], 0) with ⟨B, total⟩
   have hproj := fold_proj (piecesOf columns) ([], 0)
   rw [hR] at hproj
@@ -135,7 +138,7 @@ theorem colBlocks_new (columns : List (Column × ℕ × Bool)) (col : Column) (v
     rw [hlv, hnew.2]
     have h := fold_inside (piecesOf columns) ([], 0) (by simp) b (by rw [hR]; exact hbB)
     rw [hR, hbv] at h
-    have h2 := le_two_pow_log2Ceil (max total 2) (le_max_right _ _)
+    have h2 := le_pow_log2Ceil (max total 2)
     have h3 : 2 ^ Spec.Pi1.log2Ceil (max total 2) ≤ 2 ^ max (Spec.Pi1.log2Ceil (max total 2)) minVariables :=
       Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
     have h4 : total ≤ max total 2 := le_max_left _ _

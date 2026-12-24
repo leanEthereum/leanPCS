@@ -44,22 +44,8 @@ section Prog
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- **The prefix as its reads and draws**, then `outRelsE`. -/
-def nfRels (shape : Shape) (pw : List E) : ChannelM m (RelsOut E) := do
-  let countBits ← shape.heights.mapM fun r ↦ do
-    let count ← Channel.nextInteger (S := E) (M := ChannelM m) 4
-    Channel.requireZero (S := E) (M := ChannelM m) (eBits count (r + 1) 32)
-    Channel.requireZero (S := E) (M := ChannelM m) (eBits count r 1 * eBits count 0 r)
-    pure ((List.range (r + 1)).map fun b ↦ eBits count b 1)
-  let root1 ← Channel.nextRoot (S := E) (M := ChannelM m)
-  let ood1 ← Channel.nextScalar (S := E) (M := ChannelM m)
-  let bus ← Channel.sampleWide (S := E) (M := ChannelM m) 4
-  let fl ← (verifyWalked (keccakR1csLogSize + shape.heights.getD opSha3 0) skip bus[3]! : ChannelM m _)
-  let root2 ← Channel.nextRoot (S := E) (M := ChannelM m)
-  let ood2 ← Channel.nextScalar (S := E) (M := ChannelM m)
-  let pointDraw ← Channel.sampleWide (S := E) (M := ChannelM m) 5
-  let vals ← nextScalars (S := E) (M := ChannelM m) valuesCount
-  let late ← Channel.sampleWide (S := E) (M := ChannelM m) 4
-  pure (outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late)
+def nfRels (shape : Shape) (pw : List E) : ChannelM m (RelsOut E) :=
+  Pi1.Complete.Glue.prefixReads shape (outRelsE shape pw)
 
 end Prog
 

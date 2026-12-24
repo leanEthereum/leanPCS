@@ -195,10 +195,60 @@ theorem wrun_flockProve (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   try dsimp only
   rw [wrun_map, wrun_lincheckProve g p2.1 W.1.1 _ c4 p5 L hp5 hL]
 
-/-! ## The end theorem -/
+/-- **The prover's Flock, run, its stages named**: `q_flock`'s words and their two halves, the coset values written
+(`c1`), the skip's challenge (`p2`), the zerocheck's rounds (`W`), `v_a, v_b` written (`c4`), `α` (`p5`), the lincheck's
+tables (`U`, `V`) and rounds (`L`); the run's result and channel from them (`wrun_flockProve`). -/
+theorem flockProve_stages (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
+    (hz : z.size = 2 ^ (keccakR1csLogSize + κ - packing)) (c : KeccakChannel) :
+    ∃ (words A B : Array UInt64) (c1 c4 : KeccakChannel) (p2 p5 : E × KeccakChannel)
+      (W : (List E × E × E × E) × KeccakChannel) (U V : Array E) (L : (List E × Array E) × KeccakChannel),
+      words = z.map (·.lane) ∧ A = (FlockBlock.abWords words).1 ∧ B = (FlockBlock.abWords words).2 ∧
+      c1 = c.write ((cosetValues (14 + κ) (zcR (14 + κ) c') A B words).flatMap scalarBytes) ∧
+      p2 = Id.run (c1.sampleWith (pg g)) ∧
+      W = wrun (zcRounds (pg g) (zcR (14 + κ) c') [] (hatOf p2.1 (14 + κ) A) (hatOf p2.1 (14 + κ) B)
+        (hatOf p2.1 (14 + κ) words)) p2.2 ∧
+      c4 = W.2.write ([W.1.2.1, W.1.2.2.1].flatMap scalarBytes) ∧ p5 = Id.run (c4.sampleWith (pg g)) ∧
+      U = columnMarginal p5.1 (rowWeights p2.1 W.1.1) ∧ V = zFold words (FlockProver.eqTable (chiRest W.1.1)) ∧
+      L = wrun (linRounds (pg g) (Keccak.logSize - packing) [] U V) p5.2 ∧
+      wrun (flockProve (pg g) (keccakR1csLogSize + κ) c' z) c =
+        (some (L.1.1.reverse ++ chiRest W.1.1, L.1.2.toList), L.2.write (L.1.2.toList.flatMap scalarBytes)) :=
+  ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+    wrun_flockProve g κ hκ c' z hz c _ _ _ _ _ _ rfl rfl rfl rfl rfl rfl⟩
 
-/-- `x + x = 0` in `E`. -/
-theorem add_self_E (x : E) : x + x = 0 := by linear_combination x * h2
+/-- **The prover's channels along Flock are written**, and each is a prefix of any stream the last one is. -/
+theorem flockStages_pre {c c1 c4 : KeccakChannel} {p2 p5 : E × KeccakChannel}
+    {W : (List E × E × E × E) × KeccakChannel} {L : (List E × Array E) × KeccakChannel} {r : List E}
+    {a b d U V : Array E} {n : Nat} {bs S : Bytes} (hc : Written c) (hc1 : c1 = c.write bs)
+    (hp2 : p2 = Id.run (c1.sampleWith (pg g))) (hW : W = wrun (zcRounds (pg g) r [] a b d) p2.2)
+    (hc4 : c4 = W.2.write ([W.1.2.1, W.1.2.2.1].flatMap scalarBytes)) (hp5 : p5 = Id.run (c4.sampleWith (pg g)))
+    (hL : L = wrun (linRounds (pg g) n [] U V) p5.2) (hS : Pre (L.2.write (L.1.2.toList.flatMap scalarBytes)) S) :
+    (Written c1 ∧ Written p2.2 ∧ Written W.2 ∧ Written c4 ∧ Written p5.2 ∧ Written L.2) ∧
+      (Pre c1 S ∧ Pre W.2 S ∧ Pre c4 S ∧ Pre L.2 S) := by
+  have w1 : Written c1 := by rw [hc1]; exact hc.write _
+  have w2 : Written p2.2 := by rw [hp2]; exact sampleWith_written g w1
+  obtain ⟨w3, pre23⟩ := zcRounds_written g r [] a b d p2.2 w2
+  rw [← hW] at w3 pre23
+  have w4 : Written c4 := by rw [hc4]; exact w3.write _
+  have w5 : Written p5.2 := by rw [hp5]; exact sampleWith_written g w4
+  obtain ⟨w6, pre56⟩ := linRounds_written g n [] U V p5.2 w5
+  rw [← hL] at w6 pre56
+  have pre6 : Pre L.2 S := Pre.of_write hS
+  have pre4 : Pre c4 S := Pre.of_sample g (by rw [← hp5]; exact pre56.trans pre6)
+  have pre3 : Pre W.2 S := Pre.of_write (by rw [← hc4]; exact pre4)
+  have pre1 : Pre c1 S := Pre.of_sample g (by rw [← hp2]; exact pre23.trans pre3)
+  exact ⟨⟨w1, w2, w3, w4, w5, w6⟩, pre1, pre3, pre4, pre6⟩
+
+/-- **The zerocheck's outputs**: its `14 + κ` challenges, and the three tables' values at them. -/
+theorem zcStage_out {κ : Nat} {c' : E} {a b d : Array E} {p : KeccakChannel} {W : (List E × E × E × E) × KeccakChannel}
+    (hW : W = wrun (zcRounds (pg g) (zcR (14 + κ) c') [] a b d) p) :
+    W.1.1.length = 14 + κ ∧ W.1.2.1 = lowAt a W.1.1 ∧ W.1.2.2.1 = lowAt b W.1.1 ∧ W.1.2.2.2 = lowAt d W.1.1 := by
+  have hrlen : (zcR (14 + κ) c').length = 14 + κ := zcR_length (14 + κ) c' (by simp only [nFixedChallenges]; omega)
+  obtain ⟨new0, hout⟩ := zcRounds_out g (zcR (14 + κ) c') [] a b d p
+  rw [← hW] at hout
+  have hW1 : W.1.1 = new0 := by rw [hout]; simp
+  refine ⟨by rw [hW, zcRounds_length]; simp [hrlen], ?_, ?_, ?_⟩ <;> rw [hW1, hout]
+
+/-! ## The end theorem -/
 
 /-- **Flock's completeness on the honest prover**: on the stream `flockProve` writes from a written channel `c`
 (`q_flock`'s `2^(11 + κ)` words, at least eight blocks), the verifier's `verifyWalked (17 + κ) 3 c'`, at the reader
@@ -214,49 +264,15 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
       Written (wrun (flockProve (pg g) (keccakR1csLogSize + κ) c' z) c).2 ∧ Pre c S ∧
       vrun g (verifyWalked (keccakR1csLogSize + κ) skip c') (c.on S Zs) =
         (.ok (point, slices), (wrun (flockProve (pg g) (keccakR1csLogSize + κ) c' z) c).2.on S (Zs.push 0)) := by
-  obtain ⟨words, hw⟩ : ∃ w : Array UInt64, w = z.map (·.lane) := ⟨_, rfl⟩
-  obtain ⟨A, hA⟩ : ∃ a, a = (FlockBlock.abWords words).1 := ⟨_, rfl⟩
-  obtain ⟨B, hB⟩ : ∃ b, b = (FlockBlock.abWords words).2 := ⟨_, rfl⟩
-  obtain ⟨c1, hc1⟩ : ∃ c1, c1 = c.write ((cosetValues (14 + κ) (zcR (14 + κ) c') A B words).flatMap scalarBytes) :=
-    ⟨_, rfl⟩
-  obtain ⟨p2, hp2⟩ : ∃ p2, p2 = Id.run (c1.sampleWith (pg g)) := ⟨_, rfl⟩
-  obtain ⟨W, hW⟩ : ∃ W, W = wrun (zcRounds (pg g) (zcR (14 + κ) c') [] (hatOf p2.1 (14 + κ) A)
-      (hatOf p2.1 (14 + κ) B) (hatOf p2.1 (14 + κ) words)) p2.2 := ⟨_, rfl⟩
-  obtain ⟨c4, hc4⟩ : ∃ c4, c4 = W.2.write ([W.1.2.1, W.1.2.2.1].flatMap scalarBytes) := ⟨_, rfl⟩
-  obtain ⟨p5, hp5⟩ : ∃ p5, p5 = Id.run (c4.sampleWith (pg g)) := ⟨_, rfl⟩
-  obtain ⟨U, hU⟩ : ∃ u, u = columnMarginal p5.1 (rowWeights p2.1 W.1.1) := ⟨_, rfl⟩
-  obtain ⟨V, hV⟩ : ∃ v, v = zFold words (FlockProver.eqTable (chiRest W.1.1)) := ⟨_, rfl⟩
-  obtain ⟨L, hL'⟩ : ∃ l, l = wrun (linRounds (pg g) (Keccak.logSize - packing) [] U V) p5.2 := ⟨_, rfl⟩
-  have hrun := wrun_flockProve g κ hκ c' z hz c c1 c4 p2 p5 W L (by rw [hc1, hA, hB, hw]) hp2
-    (by rw [hW, hA, hB, hw]) hc4 hp5 (by rw [hL', hU, hV, hw])
+  obtain ⟨words, A, B, c1, c4, p2, p5, W, U, V, L, hw, hA, hB, hc1, hp2, hW, hc4, hp5, hU, hV, hL', hrun⟩ :=
+    flockProve_stages g κ hκ c' z hz c
   rw [hrun] at hS ⊢
   rw [← hw] at hZ hL
   -- The channels written, and the stream's prefixes.
-  have w1 : Written c1 := by rw [hc1]; exact hc.write _
-  have w2 : Written p2.2 := by rw [hp2]; exact sampleWith_written g w1
-  obtain ⟨w3, pre23⟩ := zcRounds_written g (zcR (14 + κ) c') [] (hatOf p2.1 (14 + κ) A) (hatOf p2.1 (14 + κ) B)
-    (hatOf p2.1 (14 + κ) words) p2.2 w2
-  rw [← hW] at w3 pre23
-  have w4 : Written c4 := by rw [hc4]; exact w3.write _
-  have w5 : Written p5.2 := by rw [hp5]; exact sampleWith_written g w4
-  obtain ⟨w6, pre56⟩ := linRounds_written g (Keccak.logSize - packing) [] U V p5.2 w5
-  rw [← hL'] at w6 pre56
-  have pre6 : Pre L.2 S := Pre.of_write hS
-  have pre5 : Pre p5.2 S := pre56.trans pre6
-  have pre4 : Pre c4 S := Pre.of_sample g (by rw [← hp5]; exact pre5)
-  have pre3 : Pre W.2 S := Pre.of_write (by rw [← hc4]; exact pre4)
-  have pre2 : Pre p2.2 S := pre23.trans pre3
-  have pre1 : Pre c1 S := Pre.of_sample g (by rw [← hp2]; exact pre2)
+  obtain ⟨⟨w1, w2, w3, w4, w5, w6⟩, pre1, pre3, pre4, pre6⟩ := flockStages_pre g hc hc1 hp2 hW hc4 hp5 hL' hS
   -- Lengths, sizes, and the zerocheck's outputs.
   have hrlen : (zcR (14 + κ) c').length = 14 + κ := zcR_length (14 + κ) c' (by simp only [nFixedChallenges]; omega)
-  have hchi : W.1.1.length = 14 + κ := by rw [hW, zcRounds_length]; simp [hrlen]
-  obtain ⟨new0, hout⟩ := zcRounds_out g (zcR (14 + κ) c') [] (hatOf p2.1 (14 + κ) A) (hatOf p2.1 (14 + κ) B)
-    (hatOf p2.1 (14 + κ) words) p2.2
-  rw [← hW] at hout
-  have hW1 : W.1.1 = new0 := by rw [hout]; simp
-  have hvA : W.1.2.1 = lowAt (hatOf p2.1 (14 + κ) A) W.1.1 := by rw [hW1, hout]
-  have hvB : W.1.2.2.1 = lowAt (hatOf p2.1 (14 + κ) B) W.1.1 := by rw [hW1, hout]
-  have hvC : W.1.2.2.2 = lowAt (hatOf p2.1 (14 + κ) words) W.1.1 := by rw [hW1, hout]
+  obtain ⟨hchi, hvA, hvB, hvC⟩ := zcStage_out g hW
   have hUs : U.size = 2 ^ ((Keccak.logSize - packing) + 6) := by rw [hU, columnMarginal_size]; rfl
   have hVs : V.size = U.size := by rw [hV, zFold_size, hUs]; rfl
   refine ⟨L.1.1.reverse ++ chiRest W.1.1, L.1.2.toList, rfl, w6.write _, Pre.of_write (by rw [← hc1]; exact pre1), ?_⟩
@@ -266,8 +282,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   rw [cosetValues_length, ← hc1] at v1
   rw [vrun_bind g v1]
   have v2 := vrun_sample g w1 pre1 Zs
-  rw [← hp2] at v2
-  rw [vrun_bind g v2]
+  rw [vrun_bind g (by rw [← hp2] at v2; exact v2)]
   -- The zerocheck's rounds.
   obtain ⟨new, hnew, hv3⟩ := zc_rounds g (zcR (14 + κ) c') [] (hatOf p2.1 (14 + κ) A) (hatOf p2.1 (14 + κ) B)
     (hatOf p2.1 (14 + κ) words) p2.2 S Zs #[]
@@ -285,8 +300,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   have hc4' : (W.2.write (scalarBytes W.1.2.1)).write (scalarBytes W.1.2.2.1) = c4 := by
     rw [write_write, hc4]; simp [List.flatMap_cons]
   have v4 := vrun_sample g w4 pre4 Zs
-  rw [← hp5] at v4
-  rw [hc4', vrun_bind g v4]
+  rw [hc4', vrun_bind g (by rw [← hp5] at v4; exact v4)]
   -- The lincheck's rounds.
   have hnew' : new = W.1.1 := by rw [hnew]; simp
   have hclaim : W.1.2.1 + p5.1 * W.1.2.2.1 +
@@ -294,7 +308,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
         W.1.2.1 * W.1.2.2.1) + Pi1.Sound.Code.powE p5.1 3 = linSum U V := by
     rw [hU, hV, hL p2.1 p5.1 W.1.1 hchi, ← hA, ← hB, ← hvA, ← hvB, ← hvC]
     dsimp only
-    linear_combination Pi1.Sound.Code.powE p5.1 2 * (W.1.2.1 * W.1.2.2.1) * h2
+    linear_combination Pi1.Sound.Code.powE p5.1 2 * (W.1.2.1 * W.1.2.2.1) * Base.two_eq_zero_E
   obtain ⟨new2, hrs, hvs, hv6⟩ := lin_rounds g 6 (Keccak.logSize - packing) [] U V p5.2 S Zs #[] _ w5
     (by rw [← hL']; exact pre6) hUs hVs hclaim
   rw [← hL'] at hrs hvs hv6
@@ -315,7 +329,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   have hl1 : (#[] ++ new.toArray).toList = W.1.1 := by rw [← hnew']; simp
   have hl2 : (#[] ++ new2.toArray).toList = new2 := by simp
   have hl3 : L.1.1 = new2 := by rw [hrs]; simp
-  simp only [hl1, hl2, hl3, ht, add_self_E, vrun_pure]
+  simp only [hl1, hl2, hl3, ht, Base.add_self_E, vrun_pure]
 
 end Pi1.Complete.FlockCore
 

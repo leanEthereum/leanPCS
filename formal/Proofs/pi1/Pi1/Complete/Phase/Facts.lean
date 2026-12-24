@@ -21,8 +21,8 @@ So **`openingBounds`**: each opening is refused at most with leanPCS's completen
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open PcsUse (Always always_bind always_pure)
-open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls length_keccak256With)
+open PcsUse (Always always_bind always_pure always_keccak256With_length)
+open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls)
 
 /-- A trace built by `traceOf` satisfies `TraceIn`. -/
 theorem traceIn_of_traceOf {shape : Shape} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
@@ -48,7 +48,7 @@ theorem frontCost_holds (shape : Shape) (hs : shape ∈ shapes) (program : Spec.
     have h := congrArg List.length ht.2.2.1
     simp only [Shape.heights, List.length_map] at h
     rw [h]
-    simpa [Shape.heights] using heights_length shape hs
+    simpa [Shape.heights] using heights_length hs
   have hh := heights_sha3_le shape hs
   obtain ⟨h1, h2⟩ := wcost_front shape program trace z c1 hrows (KeccakChannel.writer seed) 0 hseed
     (by simp [pending, KeccakChannel.writer, KeccakChannel.start])
@@ -85,10 +85,10 @@ theorem seedCost_holds (shape : Shape) (hs : shape ∈ shapes) (programIv public
     (hiv : programIv.length = 32) (hpi : publicInput.length = 32) :
     Calls (seedOf Rpm.queryPermutation shape programIv publicInput f) 2 := by
   unfold seedOf contractIvWith seedWith
-  refine calls_bind_always (a := 1) (b := 1) (calls_mono (keccak256With_calls _) ?_) (length_keccak256With _)
+  refine calls_bind_always (a := 1) (b := 1) (calls_mono (keccak256With_calls _) ?_) (always_keccak256With_length _)
     fun iv hiv' ↦ calls_mono (keccak256With_calls _) ?_
   · simp only [List.length_append, hiv, Pi1.Sound.Link.length_commitment_bytes, shapeBytes, List.length_map,
-      List.length_cons, List.length_nil, heights_length shape hs]
+      List.length_cons, List.length_nil, heights_length hs]
     decide
   · simp only [List.length_append, hiv', hpi]
     decide

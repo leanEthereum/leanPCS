@@ -161,7 +161,7 @@ theorem outOk_of (hv : KvHolds program publicInput witness) (hfit : Fits shape p
     rw [← heights_of_fits hfit, ← hc, List.map_map, List.getD_eq_getElem _ _ (by simpa using ht')]
     simp [Array.getD, ht']
   have hrowsle : (sf.rows.getD opSha3 #[]).size ≤ 2 ^ shape.heights.getD opSha3 0 := by
-    rw [hsizeT]; exact le_two_pow_log2Ceil _
+    rw [hsizeT]; exact le_pow_log2Ceil _
   have hcell : ∀ c < 86, ∀ i < 2 ^ shape.heights.getD opSha3 0,
       (traceOfState shape program publicInput witness sf).cell opSha3 c i =
         match (rowAt (sf.rows.getD opSha3 #[]).size (shape.heights.getD opSha3 0)).getD i none with

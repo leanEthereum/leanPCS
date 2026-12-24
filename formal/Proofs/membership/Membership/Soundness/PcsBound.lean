@@ -91,13 +91,6 @@ def piopAt (a : Option LeanPcs.Commitment × Security.Frame.Attempt) : Bytes →
   | some index => Security.Membership.piop index
   | none => fun _ ↦ pure none
 
-theorem frameAccepts_none (pso : List Bytes → Rpm.Comp Bytes) (data : Bytes) (openings : List (Bytes × Bytes)) :
-    Security.Frame.frameAccepts (fun _ ↦ pure none) pso data openings = pure false := by
-  unfold Security.Frame.frameAccepts
-  split
-  · rfl
-  · rfl
-
 /-- **The knowledge-soundness experiment is a frame game.** -/
 theorem ksExperiment_eq (adversary : Security.Membership.Adversary) :
     Security.Membership.knowledgeSoundnessExperiment adversary =
@@ -110,7 +103,7 @@ theorem ksExperiment_eq (adversary : Security.Membership.Adversary) :
   refine bind_congr fun p ↦ ?_
   obtain ⟨index, setupLog⟩ := p
   rcases index with _ | index
-  · simp only [adv, map_pure, PcsUse.recorded_pure, pure_bind, piopAt, frameAccepts_none, List.append_nil]
+  · simp only [adv, map_pure, PcsUse.recorded_pure, pure_bind, piopAt, PcsUse.frameAccepts_none, List.append_nil]
   · simp only [adv, PcsUse.recorded_map, bind_map_left]
     refine bind_congr fun q ↦ ?_
     obtain ⟨attempt, log⟩ := q
@@ -161,7 +154,7 @@ theorem Pr_indexNotExtracted_le (adversary : Security.Membership.Adversary) {Q :
       LeanPcs.completenessBound (0 + Q) + LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
         (indexShape.n : ℚ) / 2 ^ 192 := by
   rw [experimentT_eq]
-  refine (Pr_bind_le_prefix _ _ (fun z ↦ ∃ index, z.1.1 = some index ∧
+  refine (PcsUse.Pr_bind_le_prefix _ _ (fun z ↦ ∃ index, z.1.1 = some index ∧
     LeanPcs.pcsExtractor indexShape index (z.1.2 ++ z.2.2) ≠ some indexWords) _ fun z hz ↦ ?_).trans ?_
   · unfold checkWith
     split
@@ -203,7 +196,7 @@ theorem pcs_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budge
     (hQ : Q < 2 ^ 126) :
     Rpm.Pr (Rpm.run (experimentT adversary)) (PcsBreak LeanPcs.pcsExtractor) ≤
       3 * LeanPcs.extractionBound (Q + 2 ^ 33) + ((Q : Rat) + 2 ^ 33) / 2 ^ 128 := by
-  refine (Rpm.Pr_mono _ fun o h ↦ pcsBreak_imp h).trans ((Pr_or_le _ _ _).trans ?_)
+  refine (Rpm.Pr_mono _ fun o h ↦ pcsBreak_imp h).trans ((PcsUse.Pr_or_le _ _ _).trans ?_)
   exact (add_le_add (Pr_openingsBroken_le adversary hb)
     (Pr_indexNotExtracted_le adversary hb (by omega))).trans (pcs_arith Q hQ)
 

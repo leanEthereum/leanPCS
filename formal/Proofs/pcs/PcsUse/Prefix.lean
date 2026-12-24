@@ -57,18 +57,6 @@ theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ 
     {c : LeanPcs.Commitment} (hc : CommitKnown shape c T) : CommitKnown shape c T' :=
   ⟨hc.1.mono h, fun b hb ↦ (hc.2 b hb).mono h⟩
 
-/-- `commitQueries` of appended logs is the appended queries. -/
-theorem commitQueries_append (l l' : Rpm.Log) : commitQueries (l ++ l') = commitQueries l ++ commitQueries l' :=
-  List.filterMap_append
-
-/-- A log's queries are among those of a log it starts. -/
-theorem mem_commitQueries_left {l l' : Rpm.Log} : ∀ e ∈ commitQueries l, e ∈ commitQueries (l ++ l') :=
-  fun e he ↦ by rw [commitQueries_append]; exact List.mem_append_left _ he
-
-/-- A log's queries are among those of a log it ends. -/
-theorem mem_commitQueries_right {l l' : Rpm.Log} : ∀ e ∈ commitQueries l', e ∈ commitQueries (l ++ l') :=
-  fun e he ↦ by rw [commitQueries_append]; exact List.mem_append_right _ he
-
 /-! ## An honest commitment's record -/
 
 /-- **A list of computations, recorded**: what each computation's record gives of its input and value, on the whole
@@ -127,8 +115,8 @@ theorem always_recorded_levelsM :
       simp only [Array.toList_range, pow_zero, List.range_one, List.forall₂_cons, List.Forall₂.nil,
         and_true] at hfa
       rw [hb]
-      simpa using hfa.mono mem_commitQueries_left
-    · exact hq.mono mem_commitQueries_right
+      simpa using hfa.mono fun _ ↦ mem_commitQueries_append_left
+    · exact hq.mono fun _ ↦ mem_commitQueries_append_right
 
 /-- **A tree, recorded**: its root is a SHAKE256-320 result of its record. -/
 theorem always_recorded_buildTreeM (height : ℕ) (word : Word) :
@@ -158,8 +146,8 @@ theorem always_recorded_buildTreeM (height : ℕ) (word : Word) :
     simp only [Array.toList_range, pow_zero, List.range_one, List.forall₂_cons, List.Forall₂.nil,
       and_true] at hfa
     rw [hb]
-    simpa using hfa.mono mem_commitQueries_left
-  · exact hq.mono mem_commitQueries_right
+    simpa using hfa.mono fun _ ↦ mem_commitQueries_append_left
+  · exact hq.mono fun _ ↦ mem_commitQueries_append_right
 
 /-- **The out-of-domain point, recorded**: each coordinate's input is a Keccak-256 input of the record. -/
 theorem always_recorded_oodPointWith (shape : LeanPcs.Shape) (root : Digest320) :
@@ -191,7 +179,8 @@ theorem always_recorded_commit (shape : LeanPcs.Shape) (words : Vector K (2 ^ sh
     intro cm hcm
     cases hcm
     simp only [List.append_nil]
-    exact ⟨hp.mono mem_commitQueries_left, fun b hb ↦ (hq b hb).mono mem_commitQueries_right⟩
+    exact ⟨hp.mono fun _ ↦ mem_commitQueries_append_left,
+      fun b hb ↦ (hq b hb).mono fun _ ↦ mem_commitQueries_append_right⟩
   · rw [recorded_pure]
     intro cm hcm
     cases hcm

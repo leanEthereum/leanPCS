@@ -51,7 +51,7 @@ theorem foldl_eval_pub (lm : ℕ) (memory : List (Array K)) (x : K) (m : ℕ →
     congr 1
     show _ = eval (ofK x) acc + g * ofK (m k + low + x * (low + high))
     rw [eval_add, eval_mul, eval_C, eval_add, eval_add, eval_mul, eval_C, eval_C, eval_X, hm k]
-    simp only [FlockSound.Uni.tx_ofK_add, ofK_mul']
+    simp only [ofK_add, ofK_mul]
 
 /-- A sum keeps a common degree bound. -/
 theorem natDegree_lt_add {a b : E[X]} {n : ℕ} (ha : a.natDegree < n) (hb : b.natDegree < n) : (a + b).natDegree < n :=
@@ -91,7 +91,7 @@ theorem foldl_pub_zero (x : K) (m : ℕ → K) :
     have h0 := h ((g, (low, high)), k) (by simp)
     simp only at h0
     show List.foldl _ (acc + g * ofK (m k + low + x * (low + high))) l = acc
-    rw [h0, ofK_zero', mul_zero, add_zero]
+    rw [h0, ofK_zero, mul_zero, add_zero]
     exact foldl_pub_zero x m l (fun e he ↦ h e (by simp [he])) acc
 
 /-- `publicQuotient`'s piece. -/

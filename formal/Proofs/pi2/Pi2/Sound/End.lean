@@ -87,7 +87,7 @@ theorem pi2Sound_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : A
     refine (PcsUse.Pr_run_le_of_always (always_readsOk fold d program adversary)
       (q := fun o ↦ (OpeningsBroken d o ∨ SetupNotExtracted d o) ∨ ChainHit LeanPcs.pcsExtractor fold bad d o)
       fun o hok h ↦ (fails_imp alg hd hok h).imp_left (pcsBreak_imp alg hd)).trans ?_
-    refine (Pr_or_le _ _ _).trans ((add_le_add (Pr_or_le _ _ _) le_rfl).trans ?_)
+    refine (PcsUse.Pr_or_le _ _ _).trans ((add_le_add (PcsUse.Pr_or_le _ _ _) le_rfl).trans ?_)
     exact (add_le_add (add_le_add (Pr_openingsBroken_le (fun st ↦ alg.shaped hd st) program adversary hb)
       (needs.setup d hd program adversary Q hb hQ)) (needs.chain d hd program adversary Q hb hQ)).trans
       (bounds_le fold Q)

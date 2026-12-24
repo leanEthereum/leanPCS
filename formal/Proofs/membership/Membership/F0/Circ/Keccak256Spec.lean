@@ -35,17 +35,6 @@ theorem keccak256_eq (data : List UInt8) (h : data.length = 64) :
 theorem testBit_toNat8 (b : UInt8) (t : Nat) : b.toNat.testBit t = b.toBitVec.getLsbD t := by
   rw [← UInt8.toNat_toBitVec, BitVec.testBit_toNat]
 
-theorem wordBytes_bit (w : UInt64) (j t : Nat) (hj : j < 8) (ht : t < 8) :
-    ((wordBytes w).getD j 0).toNat.testBit t = w.toBitVec.getLsbD (8 * j + t) := by
-  simp only [wordBytes, Nat.toUInt64_eq, UInt64.ofNat_mul, UInt64.reduceOfNat, List.getD_eq_getElem?_getD,
-      List.length_map, List.length_range, hj, getElem?_pos, List.getElem_map, List.getElem_range, Option.getD_some,
-      UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.toNat_mul, UInt64.reduceToNat, UInt64.toNat_ofNat',
-      Nat.reducePow, Nat.mul_mod_mod, Nat.reduceDvd, Nat.mod_mod_of_dvd]
-  have h1 : 8 * j % 64 = 8 * j := Nat.mod_eq_of_lt (by omega)
-  rw [h1, show (256 : Nat) = 2 ^ 8 from rfl, Nat.testBit_mod_two_pow, Nat.testBit_shiftRight,
-    ← UInt64.toNat_toBitVec, BitVec.testBit_toNat]
-  simp [ht]
-
 theorem leLane_bit (bytes : List UInt8) (i z : Nat) (hz : z < 64) :
     (littleEndianLane bytes i).toBitVec.getLsbD z = (bytes.getD (8 * i + z / 8) 0).toNat.testBit (z % 8) := by
   rw [testBit_toNat8]
@@ -154,7 +143,7 @@ theorem keccak256_bits (data : List UInt8) (h : data.length = 64) (k : Nat) (hk 
   simp only [KeccakBits.hash, KeccakBits.keccakF] at hS ⊢
   rw [← hI, ← hS]
   unfold H bitOf
-  rw [keccak256_eq data h, digestBytes_getD _ _ _ _ _ (by omega), wordBytes_bit _ _ _ (Nat.mod_lt _ (by decide))
+  rw [keccak256_eq data h, digestBytes_getD _ _ _ _ _ (by omega), wordBytes_bit _ (Nat.mod_lt _ (by decide))
     (Nat.mod_lt _ (by decide))]
   have e : 8 * (k / 8 % 8) + k % 8 = k % 64 := by omega
   rw [e, show k / 8 / 8 = k / 64 by omega]

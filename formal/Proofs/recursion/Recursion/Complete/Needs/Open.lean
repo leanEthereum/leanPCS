@@ -90,7 +90,7 @@ theorem alwaysOk_preW (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (preW d program adversary) PreW := by
   unfold preW
   exact alwaysOk_bind (alwaysOk_pre0 d program adversary) fun b hb ↦
-    alwaysOk_bind (alwaysOk_lift _ (Pi2.Sound.always_keccak _)) fun _ hs ↦ alwaysOk_pure ⟨hb, hs⟩
+    alwaysOk_bind (alwaysOk_lift _ (PcsUse.always_keccak256With_length _)) fun _ hs ↦ alwaysOk_pure ⟨hb, hs⟩
 
 /-- **Before `W`'s commitment**, at most `2^31 + Q + 2^34 + 1` calls. -/
 theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F)
@@ -105,12 +105,6 @@ theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (h
 /-- A stop of π2's prover is not one of `s` unless it is. -/
 theorem stopB_ne {d : Spec.Recursion.Deployment} {b : B0} {s s' : Stop} (h : s ≠ s') : ¬ (stopB d b s).stop = some s' :=
   fun e ↦ h (Option.some.inj e)
-
-/-- `leanPCS`'s completeness bound grows with the calls. -/
-theorem completenessBound_mono {a b : ℕ} (h : a ≤ b) : LeanPcs.completenessBound a ≤ LeanPcs.completenessBound b := by
-  unfold LeanPcs.completenessBound
-  have : (a : ℚ) ≤ b := by exact_mod_cast h
-  gcongr
 
 /-! ## `W`'s opening -/
 
@@ -215,7 +209,7 @@ theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midW d) (always_restW d) (preW_cost hp d hd hdd program hb.1)
     (midW_cost d hd hdd) h1
   rw [← expN_eq_W] at key
-  exact key.trans (completenessBound_mono h2)
+  exact key.trans (PcsUse.completenessBound_mono h2)
 
 end W
 
@@ -345,7 +339,7 @@ theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midS d) (always_restS d) (preS_cost d hp hd hdd program hb.1)
     (fun y _ c ↦ midS_cost d hd hdd y c) h1
   rw [← expN_eq_S] at key
-  exact key.trans (completenessBound_mono h2)
+  exact key.trans (PcsUse.completenessBound_mono h2)
 
 end S
 
@@ -494,7 +488,7 @@ theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midQ d) (always_restQ d) (preQ_cost d hp hd hdd program hb.1)
     (midQ_cost d hd hdd) h1
   rw [← expN_eq_Q] at key
-  exact key.trans (completenessBound_mono h2)
+  exact key.trans (PcsUse.completenessBound_mono h2)
 
 end Q
 

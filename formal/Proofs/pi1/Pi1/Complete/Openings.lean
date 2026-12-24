@@ -25,12 +25,6 @@ by the setup and by the prover), the seed's, the writer's, `C2`'s commitment and
 (`2^31`). -/
 def proverCalls (Cf Cb Cs Cc : Nat) : Nat := 3 * 2 ^ 25 + Cs + Cf + 2 * Cc + Cb + 2 ^ 31
 
-/-- `completenessBound` is monotone. -/
-theorem completenessBound_mono {a b : Nat} (h : a ≤ b) : LeanPcs.completenessBound a ≤ LeanPcs.completenessBound b := by
-  unfold LeanPcs.completenessBound
-  have h' : (a : ℚ) ≤ b := by exact_mod_cast h
-  gcongr
-
 /-- **Each opening is refused with probability at most leanPCS's completeness bound** at the adversary's calls and
 `proverCalls`. -/
 theorem openingBounds_of {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (hC : Cf + Cb + Cs + Cc ≤ 2 ^ 40) :
@@ -39,10 +33,12 @@ theorem openingBounds_of {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (hC :
   obtain ⟨hv1, hvf, hcs, hc1, ho1⟩ := shapes_facts _ hd
   unfold proverCalls
   fin_cases k
-  · exact (Pr_refused0_le hF deployment hd hv1 adversary Q hQ (by omega)).trans (completenessBound_mono (by omega))
-  · exact (Pr_refused1_le hF deployment hd hv1 adversary Q hQ (by omega)).trans (completenessBound_mono (by omega))
+  · exact (Pr_refused0_le hF deployment hd hv1 adversary Q hQ (by omega)).trans
+      (PcsUse.completenessBound_mono (by omega))
+  · exact (Pr_refused1_le hF deployment hd hv1 adversary Q hQ (by omega)).trans
+      (PcsUse.completenessBound_mono (by omega))
   · exact (Pr_refused2_le hF deployment hd hv1 hvf adversary Q hQ (by omega)).trans
-      (completenessBound_mono (by omega))
+      (PcsUse.completenessBound_mono (by omega))
 
 end Pi1.Complete
 

@@ -28,7 +28,7 @@ def FunctionalsCorrect (r : ℕ) : Prop :=
 
 theorem functionalsCorrect_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) :
     FunctionalsCorrect (S.heights.getD opSha3 0) := by
-  rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl
+  rcases Pi1.shape_cases hs with rfl | rfl
   · show FunctionalsCorrect 15
     exact ⟨size_coordinateFunctionals 15, by rw [cf15_eq]; exact cfCheck15⟩
   · show FunctionalsCorrect 11
@@ -66,8 +66,8 @@ theorem eval_yP_pointE {r : ℕ} (hf : FunctionalsCorrect r) (hr : r ≤ 32) {l 
   rw [hsz, eval_listSum, List.map_map, Complete.FlockCore.Skip.list_sum_map_range]
   simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X]
   unfold pointE
-  simp only [← FlockSound.ofK_pow, ← LeanVM.Parameters.ofK_mul]
-  rw [← ofK_sum']
+  simp only [← ofK_pow, ← LeanVM.Parameters.ofK_mul]
+  rw [← Base.ofK_sum]
   have key : ∑ m ∈ range r, ((coordinateFunctionals r).getD l #[]).getD m 0 * point x ^ 2 ^ m =
       if x.testBit l then 1 else 0 := by
     rw [point_eq_sum_lt hr hx]

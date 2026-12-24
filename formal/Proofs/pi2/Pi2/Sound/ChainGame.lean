@@ -25,25 +25,12 @@ open PcsUse (Always RunIn FwdIn)
 
 /-! ## Keccak-256's states are sponge runs -/
 
-section Keccak
-
-variable {m : Type → Type} [Monad m] [LawfulMonad m]
-
-/-- **Keccak-256's digest is its rate's first 32 bytes**, over any permutation. -/
-theorem keccak256With_rate (π : KeccakState → m KeccakState) (x : Bytes) :
-    Spec.keccak256With π x = (fun r ↦ r.take 32) <$> Spec.Pi1.keccak256RateWith π x := by
-  unfold Spec.keccak256With Spec.Pi1.keccak256RateWith Spec.keccakStateWith KeccakHash.keccak256With
-  simp only [bind_pure_comp, Functor.map_map]
-  congr 1
-
-end Keccak
-
 /-- **Keccak-256 computed in a game is a sponge run of its record**, its digest the run end's state. -/
 theorem always_recorded_keccak256 (x : Bytes) :
     Always (recorded (Spec.keccak256With Rpm.queryPermutation x)) fun p ↦
       ∃ t, RunIn (FwdIn (LeanPcs.commitQueries p.2)) LeanPcs.pcsKit.iv
         (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.keccakTag])) t ∧ p.1 = stateOfA t.1 := by
-  rw [keccak256With_rate, PcsUse.recorded_map]
+  rw [Pi1.Bytes.keccak256With_eq_take, PcsUse.recorded_map]
   exact PcsUse.always_map ((always_recorded_keccak256RateWith x).mono fun p ⟨t, ht, he⟩ ↦
     ⟨t, ht, by rw [he]; rfl⟩)
 
@@ -216,15 +203,6 @@ theorem Pr_chainHit_le (fold : Fold) (d : Spec.Recursion.Deployment) (program : 
 
 /-! ## The cut experiment's record -/
 
-/-- **A computation's property is its record's.** -/
-theorem always_recorded_fst {α : Type} {P : α → Prop} :
-    ∀ {c : Rpm.Comp α}, Always c P → Always (recorded c) fun p ↦ P p.1
-  | .pure _, h => h
-  | .query q k, h => by
-    have e : Rpm.Free.query q k = Rpm.Free.ask q >>= k := rfl
-    rw [e, PcsUse.recorded_ask_bind]
-    exact fun r ↦ PcsUse.always_map (always_recorded_fst (h r))
-
 /-- **The setups' log starts with π1's honest commitment's record**, for any property `P` of that commitment's
 outcomes. -/
 theorem always_recorded_setup_pi1 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
@@ -232,31 +210,8 @@ theorem always_recorded_setup_pi1 (d : Spec.Recursion.Deployment) (program : Spe
     (hP : Always (Security.Frame.honestCommitment (Spec.Pi1.setupShape d.pi1Shape)
       (Spec.Pi1.setupWords program d.pi1Shape)) P) :
     Always (recorded (Security.Recursion.setup d program)) fun z ↦
-      ∀ st, z.1 = some st → ∃ L1 L2, z.2 = L1 ++ L2 ∧ P (some st.pi1, L1) := by
-  unfold Security.Recursion.setup
-  refine PcsUse.always_recorded_bind (P := fun p ↦ p.1.2 = p.2 ∧ P p.1)
-    (PcsUse.Honest.always_and (always_recorded_honestCommitment _ _) (always_recorded_fst hP)) fun p hp ↦ ?_
-  obtain ⟨⟨pi1, l1⟩, l1'⟩ := p
-  obtain ⟨hl, hp⟩ := hp
-  change l1 = l1' at hl
-  subst hl
-  rcases pi1 with _ | pi1
-  · rw [PcsUse.recorded_pure]
-    intro st h
-    cases h
-  · dsimp only
-    generalize Security.Recursion.circuitAt d pi1 = C
-    refine PcsUse.always_recorded_bind (always_recorded_honestCommitment C.setupShape (Spec.Pi2.setupWords C))
-      fun q hq ↦ ?_
-    obtain ⟨⟨pi2, l2⟩, l2'⟩ := q
-    change l2 = l2' at hq
-    subst hq
-    rw [PcsUse.recorded_pure]
-    intro st h
-    rcases pi2 with _ | pi2
-    · cases h
-    · cases h
-      exact ⟨l1, l2 ++ [], rfl, hp⟩
+      ∀ st, z.1 = some st → ∃ L1 L2, z.2 = L1 ++ L2 ∧ P (some st.pi1, L1) :=
+  (always_recorded_setup_split d program hP).mono fun _ h st hst ↦ (h st hst).2
 
 /-- **The log of the setups and the adversary starts with π1's honest commitment's record.** -/
 theorem always_recorded_setupAdv (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)

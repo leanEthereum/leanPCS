@@ -586,45 +586,8 @@ theorem mergedPointT_prefix (ms : List (Relation (ℕ × E))) {r : Relation (ℕ
 
 /-- **Every point of the fold is a term's point.** -/
 theorem combinePointsT_back (ms : List (Relation (ℕ × E))) :
-    ∀ x ∈ (combinePointsT ms).toList, ∃ r ∈ ms, ∃ tm ∈ r.terms, tm.point = x := by
-  have inner : ∀ (ts : List (Term (ℕ × E))) (P : Array TPoint), ∀ x ∈ (ts.foldl (fun points tm ↦
-      match points.findIdx? (samePointT · tm.point) with
-      | some _ => points
-      | none => points.push tm.point) P).toList, x ∈ P.toList ∨ ∃ tm ∈ ts, tm.point = x := by
-    intro ts
-    induction ts with
-    | nil => intro P x h; exact Or.inl h
-    | cons tm ts ih =>
-      intro P x h
-      rw [List.foldl_cons] at h
-      rcases ih _ x h with h | ⟨tm', h', rfl⟩
-      · split at h
-        · exact Or.inl h
-        · rw [Array.toList_push] at h
-          rcases List.mem_append.mp h with h | h
-          · exact Or.inl h
-          · exact Or.inr ⟨tm, List.mem_cons_self, (List.mem_singleton.mp h).symm⟩
-      · exact Or.inr ⟨tm', List.mem_cons_of_mem _ h', rfl⟩
-  have outer : ∀ (ms : List (Relation (ℕ × E))) (P : Array TPoint), ∀ x ∈ (ms.foldl (fun points r ↦
-      r.terms.foldl (fun points tm ↦ match points.findIdx? (samePointT · tm.point) with
-        | some _ => points
-        | none => points.push tm.point) points) P).toList,
-      x ∈ P.toList ∨ ∃ r ∈ ms, ∃ tm ∈ r.terms, tm.point = x := by
-    intro ms
-    induction ms with
-    | nil => intro P x h; exact Or.inl h
-    | cons r ms ih =>
-      intro P x h
-      rw [List.foldl_cons] at h
-      rcases ih _ x h with h | ⟨r', hr', tm, htm, rfl⟩
-      · rcases inner r.terms P x h with h | ⟨tm, htm, rfl⟩
-        · exact Or.inl h
-        · exact Or.inr ⟨r, List.mem_cons_self, tm, htm, rfl⟩
-      · exact Or.inr ⟨r', List.mem_cons_of_mem _ hr', tm, htm, rfl⟩
-  intro x hx
-  rcases outer ms #[] x hx with h | h
-  · simp at h
-  · exact h
+    ∀ x ∈ (combinePointsT ms).toList, ∃ r ∈ ms, ∃ tm ∈ r.terms, tm.point = x :=
+  pointsFold_back (·.point) _ (fun A tm ↦ by split <;> simp) ms
 
 end Pi1.Hazard
 

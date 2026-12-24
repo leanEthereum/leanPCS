@@ -29,10 +29,6 @@ open Base.Novel (nov)
 
 /-! ## `C1`'s column list -/
 
-theorem tables_getD_opcode {t : Table} (ht : t ∈ tables) : tables.getD t.opcode default = t := by
-  simp only [tables, List.mem_cons, List.mem_nil_iff, or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-
 theorem c1_table_mem (s : Shape) {t : Table} (ht : t ∈ tables) {c : ℕ} (hc : c < t.width) :
     (Column.table t.opcode c, s.heights.getD t.opcode 0, false) ∈ c1Columns s := by
   unfold c1Columns
@@ -117,7 +113,7 @@ theorem hcol_honest {trace : Trace} {program : Program} {publicInput : Bytes}
         ((digitsAt trace.shape t).take (trace.shape.heights.getD table.opcode 0)) =
       (Pi1.Complete.Core.Quot.colP (trace.shape.heights.getD table.opcode 0) (colsOfT trace table.opcode) c).eval t := by
   have hop := QuotHonest.opcode_lt ht
-  have htab := tables_getD_opcode ht
+  have htab := Pi1.Ids.tables_getD_opcode ht
   have hwidth : (trace.tables.getD table.opcode #[]).size = table.width := by
     rw [hF.table_width _ hop, htab]
   by_cases hc : c < table.width

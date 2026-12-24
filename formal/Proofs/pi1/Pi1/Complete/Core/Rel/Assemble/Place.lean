@@ -1,6 +1,7 @@
 -- New here: where the prover's placements (`placeLimb`, `placeE`) put a column's words in a stack (completeness).
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.AtT
 public import Pi1.Ids.Limbs
 public import Pi1.Ids.RingIn
@@ -60,7 +61,7 @@ theorem blocks_inside (columns : List (Column × Nat × Bool)) :
   intro b hb
   have h1 := fold_inside (piecesOf columns) ([], 0) (by simp) b (by rw [hR]; exact hb)
   rw [hR] at h1
-  have h2 : max total 2 ≤ 2 ^ log2Ceil (max total 2) := le_two_pow_log2Ceil _ (le_max_right _ _)
+  have h2 : max total 2 ≤ 2 ^ log2Ceil (max total 2) := le_pow_log2Ceil _
   have h3 : 2 ^ log2Ceil (max total 2) ≤ 2 ^ max (log2Ceil (max total 2)) minVariables :=
     Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
   exact h1.trans ((le_max_left _ _).trans (h2.trans h3))
@@ -99,12 +100,6 @@ theorem not_inBlock_of_ne {columns : List (Column × Nat × Bool)} {col col' : C
 
 /-! ## Writing a block -/
 
-theorem foldl_set_size (o : Nat) (f : Nat → K) : ∀ (l : List Nat) (words : Array K),
-    (l.foldl (fun w k ↦ w.set! (o + k) (f k)) words).size = words.size
-  | [], _ => rfl
-  | k :: l, words => by
-    rw [List.foldl_cons, foldl_set_size o f l, Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
-
 theorem foldl_set_getElem? (o : Nat) (f : Nat → K) : ∀ (l : List Nat) (words : Array K) (i : Nat),
     (l.foldl (fun w k ↦ w.set! (o + k) (f k)) words)[i]? =
       if o ≤ i ∧ i - o ∈ l ∧ i < words.size then some (f (i - o)) else words[i]?
@@ -130,13 +125,6 @@ theorem foldl_set_getElem? (o : Nat) (f : Nat → K) : ∀ (l : List Nat) (words
 /-- The subset sums `placeLimb` writes for a block of `vars` variables. -/
 def limbWords (vars : Nat) (novel : Array K) : Array K :=
   subsetSums vars (Array.ofFn (n := 2 ^ vars) fun k ↦ novel.getD k.val 0)
-
-theorem size_placeLimb (L : StackLayout) (col : Column) (limb : Nat) (novel words : Array K) :
-    (placeLimb L col limb novel words).size = words.size := by
-  unfold placeLimb
-  split
-  · rfl
-  · exact foldl_set_size _ _ _ _
 
 /-- **`placeLimb` writes the subset sums at the block `find?` gives**, nothing elsewhere. -/
 theorem placeLimb_getElem? (L : StackLayout) (col : Column) (limb : Nat) (novel words : Array K)
@@ -178,10 +166,6 @@ theorem placeLimb_out (L : StackLayout) (col : Column) (limb : Nat) (novel words
 theorem placeE_eq (L : StackLayout) (col : Column) (novel : Array E) (words : Array K) :
     placeE L col novel words = placeLimb L col 2 (novel.map (·.c2))
       (placeLimb L col 1 (novel.map (·.c1)) (placeLimb L col 0 (novel.map (·.c0)) words)) := rfl
-
-theorem size_placeE (L : StackLayout) (col : Column) (novel : Array E) (words : Array K) :
-    (placeE L col novel words).size = words.size := by
-  rw [placeE_eq, size_placeLimb, size_placeLimb, size_placeLimb]
 
 /-- **`placeE` leaves a position of none of the column's blocks.** -/
 theorem placeE_out (L : StackLayout) (col : Column) (novel : Array E) (words : Array K) {i : Nat}

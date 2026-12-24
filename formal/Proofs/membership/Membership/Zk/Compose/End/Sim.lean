@@ -113,15 +113,6 @@ made by `fake` on the same state. Reducible, so that its state is `MemWorld` to 
   prove world statement := Rpm.Coins.ofProbComp (world.run (fake statement))
   fromProof := memFromProof
 
-/-- A coin of the game in the random-oracle run (`LeanPcs.Zk.Masked.simulateQ_coin_run`, with no layout). -/
-theorem coin_run (n : Nat) (σ : RomSim) (cache : RomCache) :
-    ((simulateQ (lazyImpl plainBase) (askL (.coin n))).run σ).run cache =
-      (fun a ↦ ((a, σ), cache)) <$> ($[0..n] : ProbComp _) := by
-  have h : (unifFwdImpl HFS n).run cache = (fun x ↦ (x, cache)) <$> ($[0..n] : ProbComp _) := by
-    rw [unifFwdImpl, QueryImpl.liftTarget_apply_run]
-    rfl
-  simp [askL, lazyImpl, plainBase, toRSpec, Common.advImpl2, h]
-
 variable (fake : Statement → OracleComp LSpec (Option Proof))
 
 /-- The simulator answers a query of the model as the game's run does. -/
@@ -130,7 +121,7 @@ theorem liftState_handle (q : Rpm.Query) :
   funext world
   rcases q with n | p
   · show (StateT.lift (Rpm.coin n) world : Rpm.Coins _).toProbComp = world.run (askL (.coin n))
-    rw [MemWorld.run, coin_run, Functor.map_map]
+    rw [MemWorld.run, LeanPcs.Zk.Masked.simulateQ_coin_run, Functor.map_map]
     simp [StateT.lift, Rpm.Coins.toProbComp, Rpm.coin, Rpm.Free.ask, map_eq_bind_pure_comp]
   · exact Rpm.Coins.toProbComp_ofProbComp _
 

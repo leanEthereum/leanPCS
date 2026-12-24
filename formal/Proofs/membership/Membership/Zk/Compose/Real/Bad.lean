@@ -63,7 +63,7 @@ theorem always_recorded_deployedGameF (hW : Completeness.wiringCheck = true) {γ
     refine PcsUse.always_map ((PcsUse.Chain.always_true _).mono fun r _ h ↦ ?_)
     exact (hq h).mono fun e he ↦ by
       simp only [List.nil_append] at he
-      exact mem_right (mem_left he)
+      exact PcsUse.mem_commitQueries_append_right (PcsUse.mem_commitQueries_append_left he)
 
 /-! ## The bound -/
 

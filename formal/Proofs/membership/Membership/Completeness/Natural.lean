@@ -34,16 +34,6 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
-/-- A monad morphism commutes with a map. -/
-theorem map_natural' {α β : Type} (f : α → β) (x : m α) : φ (f <$> x) = f <$> φ x :=
-  HashSig.OverPermutation.map_natural φ hpure hbind f x
-
-/-- **Keccak-256 as bytes.** -/
-theorem keccak256With_natural' (d : Bytes) :
-    φ (Spec.keccak256With π d) = Spec.keccak256With (fun x ↦ φ (π x)) d := by
-  simp only [Spec.keccak256With, map_natural' φ hpure hbind,
-    LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
-
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The chain's start.** -/
 theorem initWith_natural (label : Bytes) :
@@ -84,7 +74,7 @@ theorem verifyWith_natural (index : LeanPcs.Commitment) (statement : Statement) 
 
 /-- **`K320`.** -/
 theorem k320With_natural (x : Bytes) : φ (Frame.k320With π x) = Frame.k320With (fun y ↦ φ (π y)) x := by
-  simp only [Frame.k320With, hbind, hpure, keccak256With_natural' φ hpure hbind]
+  simp only [Frame.k320With, hbind, hpure, PcsUse.keccak256With_natural φ hpure hbind]
 
 /-- **`pcs_statement`.** -/
 theorem pcsStatementWith_natural (claims : List Bytes) :

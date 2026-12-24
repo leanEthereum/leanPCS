@@ -41,7 +41,8 @@ theorem colliding_of_mismatch {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRu
   have h1 := hpiop _ (claimBytesOf_view hacc hv)
   have h2 := hblock _ _ hch
   rw [hcomp, ← hret] at h2
-  exact ⟨_, _, _, fun he ↦ hne he.symm, h1.mono fun _ he ↦ mem_right he, h2.mono fun _ he ↦ mem_right he⟩
+  exact ⟨_, _, _, fun he ↦ hne he.symm, h1.mono fun _ ↦ PcsUse.mem_commitQueries_append_right,
+    h2.mono fun _ ↦ PcsUse.mem_commitQueries_append_right⟩
 
 set_option exponentiation.threshold 1024 in
 /-- The frame's arithmetic. -/
