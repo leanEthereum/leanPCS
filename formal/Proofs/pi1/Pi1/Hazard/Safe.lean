@@ -416,6 +416,12 @@ theorem outRelsE_facts {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) (pw 
     subst hr
     exact ringRel_safe _ _ hfl _
 
+/-- **The batch point's length bounds every column's variables**: `batchVarsOf` of the prefix's layouts. -/
+theorem PrefixFacts.colVars_le_batchVarsOf {shape : Shape} {out : RelsOut E} (h : PrefixFacts shape out)
+    (col : Column) : colVars out.layouts col ≤ Pi1.Sound.Code.batchVarsOf out.layouts := by
+  rw [h.layouts]
+  exact colVars_batch shape col
+
 /-! ## On a run -/
 
 /-- **`mergeSafe_of_ok`**: at a reference shape, every `.ok out` of `reduceRels` on `ChannelM Id` (over every `π`,
@@ -472,3 +478,6 @@ end
 
 /-- info: 'Pi1.Hazard.relsWith_error' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.relsWith_error
+
+/-- info: 'Pi1.Hazard.PrefixFacts.colVars_le_batchVarsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Hazard.PrefixFacts.colVars_le_batchVarsOf
