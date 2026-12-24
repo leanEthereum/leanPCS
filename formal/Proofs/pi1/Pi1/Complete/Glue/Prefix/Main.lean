@@ -213,8 +213,7 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.V
   unfold nfProg prefixReads
   rw [show R (KeccakChannel.writer s.seed) (s.cP.stream.toList ++ rest) Z = R c0 (cb ++ (r1 ++ (o1 ++ (B ++
     (r2 ++ (o2 ++ (scalarsBytes vals ++ rest))))))) Z by rw [hstream]]
-  rw [runC_bind, runC_counts_R g _ _ (heights_length_rows hD hV s) hw0, pure_bind]
-  dsimp only
+  rw [runC_bind, runC_counts_R g _ _ (heights_length_rows hD hV s) hw0, pure_bind]; dsimp only
   rw [runC_bind, runC_nextRoot_R g (hw0.write _) (Pi1.Bytes.length_digestBytes _), pure_bind]; dsimp only
   rw [runC_bind, runC_nextScalar_R g ((hw0.write _).write _), pure_bind]; dsimp only
   rw [runC_bind, runC_sampleWide_R g hwX, pure_bind]; dsimp only
@@ -226,8 +225,7 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.V
   rw [runC_bind, runC_nextScalar_R g (hwF.write _), pure_bind]; dsimp only
   rw [runC_bind, runC_sampleWide_R g hwd1, pure_bind]; dsimp only
   rw [show valuesCount = vals.length from (valuesAt_length hr _ _ _ _ _ _ _).symm, runC_bind,
-    runC_nextScalars_R g hwp, pure_bind]
-  dsimp only
+    runC_nextScalars_R g hwp, pure_bind]; dsimp only
   rw [runC_bind, runC_sampleWide_R g hwd2, pure_bind]; dsimp only
   rw [runC_pure]
   have hout := outE_honest hD hV s
