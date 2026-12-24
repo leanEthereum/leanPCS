@@ -137,6 +137,83 @@ theorem cube_domain {part : ConstraintPart} {z : Array K} (hok : coordOK part.r 
   rw [cubePoly_eval, mleE_congr (pt' := fun l ↦ if i.testBit l then 1 else 0) _ _ (fun l hl ↦ by
     rw [coords_point hok hr36 hi hl]; split_ifs <;> simp [ofK_one', ofK_zero']), mleE_bits _ _ hi]
 
+theorem foldl_copies_eval' (r : ℕ) (columns : Array (Array K)) (x : K) :
+    ∀ (l : List (E × ℕ × ℕ × UInt64)) {vals : (E × ℕ × ℕ × UInt64) → E},
+      (∀ y ∈ l, vals y = (colP r columns y.2.1).eval (ofK x)) → ∀ (acc : E[X]),
+      l.foldl (fun acc y ↦ acc + y.1 * vals y) (acc.eval (ofK x)) =
+        (l.foldl (fun acc y ↦ acc + C y.1 * colP r columns y.2.1) acc).eval (ofK x)
+  | [], _, _, acc => rfl
+  | y :: l, vals, hv, acc => by
+    rw [List.foldl_cons, List.foldl_cons, hv y (by simp),
+      show acc.eval (ofK x) + y.1 * (colP r columns y.2.1).eval (ofK x) =
+        (acc + C y.1 * colP r columns y.2.1).eval (ofK x) by rw [eval_add, eval_mul, eval_C]]
+    exact foldl_copies_eval' r columns x l (fun y' hy' ↦ hv y' (by simp [hy'])) _
+
+/-- **The `SHA3` part's pieces** are its numerator's values over `w_r`. -/
+theorem partPieceSha3_spec {part : ConstraintPart} {columns : Array (Array K)} {inverse z : Array K}
+    (hne : part.copies ≠ []) (hok : coordOK part.r = true) (hr : part.r ≤ 32)
+    (hsz : ∀ c ∈ usedCols part, (columns.getD c #[]).size = 2 ^ part.r)
+    (hszc : ∀ x ∈ part.copies, (columns.getD x.2.1 #[]).size = 2 ^ part.r) (hinv : inverse.size = 2 ^ part.r)
+    {first p : ℕ} (hp : p ≤ part.r) (hdiv : 2 ^ p ∣ first) (hlt : first + 2 ^ p ≤ 2 ^ basisSize) :
+    (partPiece part columns inverse z first p).size = 2 ^ p ∧ ∀ i < 2 ^ p,
+      (partPiece part columns inverse z first p).getD i 0 =
+        (sha3Num part columns inverse z).eval (ofK (point (first + i))) * wInv part.r (first + i) := by
+  refine ⟨Array.size_ofFn, fun i hi ↦ ?_⟩
+  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  have hv : ∀ c, (columns.getD c #[]).size = 2 ^ part.r →
+      ofK ((valuesOnK part.r (columns.getD c #[]) first p).getD i 0) =
+        (colP part.r columns c).eval (ofK (point (first + i))) := by
+    intro c hc
+    rw [valuesOnK_getD hr36 _ hc hdiv hlt hi]
+    unfold colP
+    rw [memPoly_eval]
+  have hiv : ofK ((valuesOnK part.r inverse first p).getD i 0) =
+      (memPoly part.r inverse).eval (ofK (point (first + i))) := by
+    rw [valuesOnK_getD hr36 _ hinv hdiv hlt hi, memPoly_eval]
+  have hie : part.copies.isEmpty = false := by
+    cases h : part.copies with
+    | nil => exact absurd h hne
+    | cons _ _ => rfl
+  unfold partPiece
+  simp only [hie, Bool.false_eq_true, ↓reduceIte]
+  rw [getD_ofFn _ hi]
+  simp only
+  congr 1
+  unfold sha3Num
+  rw [eval_add]
+  congr 1
+  · unfold partNum counterNum
+    rw [eval_add, eval_mul, eval_C, eval_add, eval_one, List.foldl_map,
+      foldl_mul_eval part.r columns (point (first + i))
+        (fun c ↦ (valuesOnK part.r (columns.getD c #[]) first p).getD i 0) _
+        (fun c hc ↦ (hv c (hsz c (List.mem_append_left _ hc))).symm), ← hiv]
+    congr 1
+    unfold jumpNum
+    rcases hj : part.jump with _ | ⟨g1, g2⟩
+    · simp
+    · simp only [Option.isSome_some, ↓reduceIte, List.map_cons, List.map_nil, List.getD_cons_zero,
+        List.getD_cons_succ]
+      have hb := hv (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "b")
+        (hsz _ (by simp [usedCols]))
+      have hc := hv (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "v_cond")
+        (hsz _ (by simp [usedCols]))
+      have hw := hv (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "w")
+        (hsz _ (by simp [usedCols]))
+      rw [eval_add, eval_mul, eval_C, eval_add, eval_mul, eval_mul, eval_C, eval_mul, eval_add, eval_one, ← hb, ← hc,
+        ← hw]
+  · unfold copiesNum
+    rw [eval_add]
+    congr 1
+    · have hz := foldl_zip_map (fun x ↦ valuesOnK part.r (columns.getD x.2.1 #[]) first p)
+        (fun v ↦ ofK (v.getD i 0)) part.copies 0
+      refine hz.trans ?_
+      have := foldl_copies_eval' part.r columns (point (first + i)) part.copies
+        (vals := fun x ↦ ofK ((valuesOnK part.r (columns.getD x.2.1 #[]) first p).getD i 0))
+        (fun x hx ↦ hv x.2.1 (hszc x hx)) 0
+      rw [eval_zero] at this
+      exact this
+    · exact cube_piece hok hr hp hdiv hi
+
 end Pi1.Complete.Core.Quot
 
 end
