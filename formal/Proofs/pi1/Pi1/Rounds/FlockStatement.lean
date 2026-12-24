@@ -1,4 +1,4 @@
--- Ported from formal/legacy/UniStatement/UniStatement/Flock.lean: its pure part (the ring switch's tower order,
+-- Ported from b928045d:formal/legacy/UniStatement/UniStatement/Flock.lean: its pure part (the ring switch's tower order,
 -- `End`, `Pending`, `Front`), on `KeccakVmProofs.UniStatement.FlockBase`; its channel programs (`zerocheck`,
 -- `ringEnd`, over the legacy channel) are not ported: π1's verifier is `Spec.Pi1`'s. Its origin, as the legacy
 -- header gave it:

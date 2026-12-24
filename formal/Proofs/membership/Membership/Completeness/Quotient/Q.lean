@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Completeness5/Completeness5/{HonestQ2,HonestQ3,HonestQ4}.lean (the pins, the rows, the
+-- Ported from b928045d:formal/legacy/Completeness5/Completeness5/{HonestQ2,HonestQ3,HonestQ4}.lean (the pins, the rows, the
 -- numerator `N`, its degree and quotient, `code_point`, `nov_qRaw`, `nov_ddRaw`): leanVM module style, on
 -- `Spec.Membership.quotientCoefficients` of `deployedIndex`.
 module

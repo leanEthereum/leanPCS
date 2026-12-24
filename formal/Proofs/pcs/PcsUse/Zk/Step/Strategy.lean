@@ -314,29 +314,6 @@ theorem interp_iopMoves {n : Nat} {α : Type} {m : Type → Type} [Monad m]
   | pure a => rfl
   | query q k ih => exact congrArg (answer (.iop q) >>= ·) (funext fun r ↦ ih r)
 
-/-- A computation on the state of the opening's run, as one on the game's own state. -/
-def onDriver {n : Nat} {α : Type} (x : StateT (LazyDriver (List E)) (OracleComp LSpec) α) :
-    StateT (GameState n) (OracleComp LSpec) α :=
-  fun g ↦ (fun y ↦ (y.1, { g with driver := y.2 })) <$> x.run g.driver
-
-theorem onDriver_pure {n : Nat} {α : Type} (a : α) :
-    onDriver (n := n) (pure a : StateT (LazyDriver (List E)) (OracleComp LSpec) α) = pure a := by
-  refine StateT.ext fun g ↦ ?_
-  show (fun y ↦ (y.1, { g with driver := y.2 })) <$>
-    (pure (a, g.driver) : OracleComp LSpec (α × LazyDriver (List E))) = pure (a, g)
-  rw [map_pure]
-
-theorem onDriver_bind {n : Nat} {α β : Type}
-    (x : StateT (LazyDriver (List E)) (OracleComp LSpec) α)
-    (f : α → StateT (LazyDriver (List E)) (OracleComp LSpec) β) :
-    onDriver (n := n) (x >>= f) = onDriver x >>= fun a ↦ onDriver (f a) := by
-  refine StateT.ext fun g ↦ ?_
-  rw [StateT.run_bind]
-  show (fun y ↦ (y.1, { g with driver := y.2 })) <$> (x >>= f).run g.driver =
-    ((fun y ↦ (y.1, { g with driver := y.2 })) <$> x.run g.driver) >>= _
-  rw [StateT.run_bind, map_bind, bind_map_left]
-  rfl
-
 /-- **A script in the environment of the game's moves** runs as in `driveLazy`, on the state of
 the opening's run. -/
 theorem interp_iop_run {α : Type} (choice : EnvChoice)

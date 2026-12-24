@@ -13,7 +13,6 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Le.l
 `prEvent_m1_le`: in the logged Merkle-lazy world on the honest table, `M1` has probability at most
 `m1Bound (ε Q) (N Q)`, if the history of the strategy's run turns bad with probability at most
 `ε Q` (`LeafBadLe ε`) and the world makes at most `N Q` queries of `H` (`HashedLe N`).
-`m1_le_weak`: the same from the bound on the bad histories over `plainBase` (`LeafBadPlainLe`).
 `m1_le_proved`: `M1Le`, at `m1Error`, from `LeafBadPlainLe` at `leafBadError` and `HashedLe N` for
 any `N` within `hashedRoom`.
 
@@ -284,17 +283,6 @@ theorem prEvent_m1_le {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBa
   refine (prEvent_bind_le_add_const _ leafTail turnsLeafBad _ _ fun c ↦
     leafTail_le c (N Q)).trans ?_
   exact add_le_add (hbad env Q hD) le_rfl
-
-/-- **`M1` within `m1Bound`, from the bad histories over `plainBase`.** If the history of the
-strategy's run over `plainBase` turns bad (`LeafBad`) with probability at most `ε Q` and the
-logged world makes at most `N Q` queries of `H`, then `M1` has probability at most
-`m1Bound (ε Q) (N Q)`, for an environment of at most `Q` calls: the bound for any error of the
-bad histories and any count of the queries. -/
-theorem m1_le_weak {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBadPlainLe ε) (hN : HashedLe N)
-    (env : Environment) (Q : Nat)
-    (hD : env.CallsAtMost Q) :
-    Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤ m1Bound (ε Q) (N Q) :=
-  prEvent_m1_le (leafBadLe_of_plain hbad) hN env Q hD
 
 /-! ## At `m1Error` -/
 

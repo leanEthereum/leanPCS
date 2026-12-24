@@ -1,8 +1,5 @@
--- Ported from formal/legacy/Kc5/Kc5/Protocol.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (`docs/LEAN_V5Z_PLAN.md` WP-J3; `docs/membership/V5Z.md` §2–§3): v5z's reduction as polynomials on the
--- half domain, in the style of `formal/Kc3/Protocol.lean`.
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Protocol.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Membership.F1.Half
@@ -14,7 +11,7 @@ public import Mathlib.LinearAlgebra.Lagrange
 # the membership proof's reduction, as polynomials (F1 on the half domain)
 
 On `Membership.F1.Params` (rows `R'`, `T' = R' ∪ (R' + 1)`, `n' = |T'|`, `γ`, the wiring), over `K ⊂ E`, the protocol
-of `V5Z.md` §2 with its tables read as the polynomials they hold:
+of `docs/membership.md` §3 with its tables read as the polynomials they hold:
 
 * **The index** (`Index`): `σ_u, σ_v ∈ K[X]` of degree `< n'`, at position `y_r + j` the labels of the successors
   of the `ũ`- and `ṽ`-cells there (`Index.lagrange`: the interpolants).
@@ -38,7 +35,8 @@ of `V5Z.md` §2 with its tables read as the polynomials they hold:
   the rank-one point `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)` against the partial values of `ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`,
   the revealed triple read as `(X, S, 0, C)`, `expand`), the wiring claim `(1 + r) next_u + r next_v`, and the copy
   claim as `I(s) = 0` with the revealed values in place of the polynomials' (`copyCheck`).
-* **The states** `State₁ … State₆` and the rounds' error `roundError = E1 / |E|`, `E1 = 2n + d + 4`.
+* **The states** `State₁ … State₆`, and the counts `E1 = 2n + d + 4`, `D2 = 4 |T'|` of the first two rounds' bad
+  challenges.
 -/
 
 set_option linter.unusedSectionVars false
@@ -242,9 +240,6 @@ noncomputable def E1 : ℕ := 2 * Fintype.card (Cell P.R') + dCount P.wiring.σ 
 
 /-- The second challenge's: the identity's degree, at most `4 n'`. -/
 def D2 : ℕ := 4 * P.T'.card
-
-/-- **The rounds' error** `E1 / |F|`, `F` the challenges' field (`E`). -/
-noncomputable def roundError (F : Type*) [Fintype F] : ENNReal := (E1 P : ENNReal) / (Fintype.card F : ENNReal)
 
 end Membership.F1
 

@@ -1,13 +1,9 @@
--- Ported from formal/legacy/Kc5Cantor/Kc5Cantor.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (`docs/LEAN_V5Z_PLAN.md` WP-J3; `docs/membership/V5Z.md` §1): the half domain on a Cantor basis, from
--- `formal/Kc3/Cantor.lean`'s `sum_cells_eq_zero` and `formal/QuotientSecurity/Concrete.lean`'s
--- `CantorBasis.point_injective`.
+-- Ported from b928045d:formal/legacy/Kc5Cantor/Kc5Cantor.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Membership.F1.Rounds
-public import Membership.F1.Instance
+public import Membership.F1.Identity
 public import Base.Kc3.Cantor
 
 @[expose] public section
@@ -18,9 +14,7 @@ public import Base.Kc3.Cantor
 `Params.ofCantor5 B m hm wiring`: on a Cantor basis `β₀ = 1, β₁, …` of `K` with `m + 2 ≤ N` vectors, the rows'
 points `R' = span(β₁ … β_m)` (`cantorR'`), `γ = β_{m+1}`, the given wiring; `T' = R' ∪ (R' + 1) = span(β₀ … β_m)`
 (`T'_eq`), so **`T'` sums low-degree polynomials to zero** (`Kc3.sum_cells_eq_zero`), and the labels are the points
-of `span(β₀ … β_{m+1})` with distinct bits (`label_eq_point`), distinct (`CantorBasis.point_injective`). At the membership proof's
-size (`m = 22`: `2^22` rows, `n' = 2^23`, `n = 2^24` cells) and `|E| = 2^192`, the rounds' error is at most
-`2^-166` (`roundError_ofCantor5`).
+of `span(β₀ … β_{m+1})` with distinct bits (`label_eq_point`), distinct (`CantorBasis.point_injective`).
 -/
 
 set_option linter.unusedSectionVars false
@@ -133,20 +127,10 @@ theorem ofCantor5_card_R' (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring (cantorR
 
 variable {E : Type*} [Field E] [Algebra K E] [CharP E 2] [Fintype E] [DecidableEq E]
 
-/-- **At the deployed size** (`2^22` rows on a Cantor basis, `|E| = 2^192`): the rounds' error is at most `2^-166`. -/
-theorem roundError_ofCantor5 (hN : 24 ≤ N) (wiring : Wiring (cantorR' B 22)) (hq : Fintype.card E = 2 ^ 192) :
-    roundError (Params.ofCantor5 B 22 hN wiring) E ≤ (2⁻¹ : ℝ≥0∞) ^ 166 :=
-  roundError_deployed (P := Params.ofCantor5 B 22 hN wiring) (E := E) (hR := ofCantor5_card_R' B 22 hN wiring)
-    (hq := hq)
-
 end Membership.F1
 
 /-- info: 'Membership.F1.Params.ofCantor5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Membership.F1.Params.ofCantor5
-
-/-- info: 'Membership.F1.roundError_ofCantor5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Membership.F1.roundError_ofCantor5
 
 end

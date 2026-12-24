@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/Rec4/PiopSound4.lean (its second part).
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Rec4/PiopSound4.lean (its second part).
 module
 
 public import Pi1.Piop.Sound4a

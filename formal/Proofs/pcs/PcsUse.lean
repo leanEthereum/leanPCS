@@ -31,18 +31,16 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
 
 * `PcsUse.Basic`, `PcsUse.Run`: recorded games (`Security.Frame.recorded` composes), the model's probabilities
   (monotone, subadditive, read in VCVio), leanPCS's verifier's calls (`verifyBytesWith_cost`);
-* `PcsUse.Multi`: **several openings in one game** (`openings_extracted`, `openings_extracted_lt`): every accepted
+* `PcsUse.Multi`: **several openings in one game** (`openings_extracted_lt`): every accepted
   opening's claim holds of the words leanPCS's extractor reads under its commitment from the game's log, but with
   probability `k · extractionBound (Q + Qpre + k · 2^15)`; claims on one commitment read one set of words;
-* `PcsUse.Frame`: **the frame** at Keccak-f[1600] (`pcsStatement_inj`: one `pcs_statement`, one list of claims, or a
-  Keccak-256 collision) and **a frame accepted, its openings extracted** (`frame_extracted`, at most 16 claims;
+* `PcsUse.Frame`: **a frame accepted, its openings extracted** (`frame_extracted`, at most 16 claims;
   `frame_extracted_lt`, the first `k`);
 * `PcsUse.Fs`: **fresh answers** (`fresh_le`): at some query of a recorded game's transcript a message gets its first
   hash answer in a bad set of at most `b` digests of the evaluations before it, or a changed answer, with probability
   at most `Q · b / 2^320 + Q² / 2^508`: the Fiat–Shamir challenges of the transcript's evaluations;
-* `PcsUse.Stable`: **the words under a root are fixed when the root is known** (`stable_le`,
-  `wordUnder_prefix_eq`), and the extractor's words are a candidate's of that word
-  (`pcsExtractor_mem_candidates`);
+* `PcsUse.Stable`: **the words under a root are fixed when the root is known** (`wordUnder_take_eq`, off the bad
+  set `stableBad`), and the extractor's words are a candidate's of that word (`pcsExtractor_mem_candidates`);
 * `PcsUse.Sponge`: **hashes computed in a game are answered in its transcript**: Keccak-256 and
   SHAKE256-320 over the model's `π` are sponge runs of the transcript (`always_recorded_keccak256With`), the
   transcript's answers (`answersOf_of_run`) unless a fresh answer repeats a capacity (`capBad_le`,
@@ -57,11 +55,10 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   extraction at a uniform point, its completeness and Schwartz–Zippel);
 * `PcsUse.Claim`: a claim's bytes decode to the claim (`decodeClaim_claimBytes`), so the verifier on them is the
   verifier on the claim (`verifyBytesWith_claimBytes`);
-* `PcsUse.Games`: a protocol's experiment as a recorded game (`recorded_seq`, `bind_recordedSeq`: a recorded setup and a
-  recorded adversary are one recorded game, the logs one after the other; `Pr_run_recorded`), and the calls
+* `PcsUse.Games`: a protocol's experiment as a recorded game (`recorded_seq`: a recorded setup and a recorded
+  adversary are one recorded game, the logs one after the other; `Pr_run_recorded`), and the calls
   (`queryCostAtMost_bind`, `queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);
-* `PcsUse.Zk`: leanPCS's zero-knowledge proof (vendored leanVM `3f48028f`, `LeanVM/Pcs/Zk`)
-  generalized to any masked layout (`ZkLayout`, namespace `LeanPcs.Zk.Masked`):
-  `zeroKnowledge_holds`, one opening simulated from the claim's value given the layout's facts;
-  `PcsUse.Zk.Layouts`, what the membership proof's `W` and `T` layouts must satisfy.
+* `PcsUse.Zk`: the steps of leanPCS's zero-knowledge proof (vendored leanVM `3f48028f`, `LeanVM/Pcs/Zk`)
+  generalized to any masked layout (`ZkLayout`, namespace `LeanPcs.Zk.Masked`), which membership's zero knowledge
+  composes; `PcsUse.Zk.Layouts`, what the membership proof's `W` and `T` layouts must satisfy.
 -/
