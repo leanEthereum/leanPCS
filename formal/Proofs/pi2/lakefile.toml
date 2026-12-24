@@ -1,4 +1,4 @@
-# π2v10 (D8t's fold values and S32's sumcheck fold): the PIOP, the circuit compiled from π1's graph, soundness,
+# π2v10 (D8t's fold values and S32's block fold): the PIOP, the circuit compiled from π1's graph, soundness,
 # completeness and the contracts.
 name = "eip-pi2"
 version = "0.1.0"
