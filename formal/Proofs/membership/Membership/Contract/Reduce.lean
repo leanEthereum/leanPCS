@@ -344,8 +344,158 @@ theorem pinStep_spec (I : Vals) (hI : LeafOK data I) (pinInv : Nat → Nat)
       refine (ADD _ _).weaken fun r hr ↦ ?_
       rw [hr, hterm, hweight.1, ← pinConst_eq 10 (by omega), hpi 10 hk]
 
+/-- **The one inversion** (`backInv` after `inverse`): when the denominators do not vanish, the nodes it leaves
+hold, reversed, the inverses of the 37 denominators. -/
+theorem inverses_spec (I : Vals) (B : StageB) (hB : BOK data I B) (hnz : (den I).prod ≠ 0) (running : Nat)
+    (hrunning : V data running = (V data B.all)⁻¹) :
+    Holds (backInv running ((List.range B.dens.length).reverse.map fun i ↦ (B.pre.getD i 0, B.dens.getD i 0)))
+      fun invsRev ↦ ∀ i < 37, V data (invsRev.reverse.getD i 0) = ((den I).getD i 0)⁻¹ := by
+  set P : Nat → E := fun i ↦ ((List.range i).map fun j ↦ V data (B.dens.getD j 0)).prod with hPdef
+  have hPs : ∀ i, P (i + 1) = P i * V data (B.dens.getD i 0) := fun i ↦ by
+    simp [hPdef, List.range_succ]
+  have hPn : P B.dens.length = (den I).prod := by
+    rw [hPdef]; dsimp only
+    rw [← prod_take_eq _ _ le_rfl, List.take_length, hB.dens]
+  refine (backInv_spec (data := data) (fun i ↦ B.pre.getD i 0) (fun i ↦ B.dens.getD i 0) P hPs _ running
+    (fun i hi ↦ by rw [hB.pre i hi.le, prod_take_eq _ _ hi.le])
+    (by rw [hrunning, all_val I B hB, hPn]) (by rw [hPn]; exact hnz)).weaken fun invsRev h i hi ↦ ?_
+  rw [dens_length I B hB] at h
+  rw [h.2 i hi, getD_of_map_eq hB.dens i (by rw [length_den]; exact hi)]
+
+/-- **The witness claim's nodes** (`reduce`'s): `c₀ = (t + s)(1 + t + s)⁻¹` and the claim's value, from the nodes
+of `N_rest` and of `(1 + t + s)⁻¹`. -/
+theorem witness_spec {α : Type} (I : Vals) (hI : LeafOK data I) (conicInv nRest : Nat)
+    (hcon : V data conicInv = (1 + I.t + I.s)⁻¹) (hNR : V data nRest = Formula.nRest I)
+    {k : Nat → Nat → Option α} {Q : α → Prop}
+    (h : ∀ c0 wVal, V data c0 = (I.t + I.s) * (1 + I.t + I.s)⁻¹ → V data wVal = (claims I).witness.value →
+      Holds (k c0 wVal) Q) :
+    Holds (do
+      let ts ← add nodeIndex leaves₀.tc leaves₀.sp
+      let c0 ← mul nodeIndex ts conicInv
+      let t2 ← mul nodeIndex leaves₀.tc leaves₀.tc
+      let ot2 ← add nodeIndex leaves₀.one t2
+      let tt2 ← add nodeIndex leaves₀.tc t2
+      let q1 ← mul nodeIndex ot2 leaves₀.x
+      let q2 ← mul nodeIndex t2 leaves₀.c
+      let q3 ← add nodeIndex q1 q2
+      let q4 ← mul nodeIndex tt2 leaves₀.sum
+      let q5 ← add nodeIndex q3 q4
+      let nc ← mul nodeIndex nRest conicInv
+      let wVal ← mul nodeIndex nc q5
+      k c0 wVal) Q := by
+  stp (ADD _ _) => ts hts
+  stp (MUL _ _) => c0 hc0
+  stp (MUL _ _) => t2 ht2
+  stp (ADD _ _) => ot2 hot2
+  stp (ADD _ _) => tt2 htt2
+  stp (MUL _ _) => q1 hq1
+  stp (MUL _ _) => q2 hq2
+  stp (ADD _ _) => q3 hq3
+  stp (MUL _ _) => q4 hq4
+  stp (ADD _ _) => q5 hq5
+  stp (MUL _ _) => nc hnc
+  stp (MUL _ _) => wVal hwVal
+  refine h c0 wVal ?_ ?_
+  · rw [hc0, hts, hcon]; simp only [leaves₀]; rw [hI.tc, hI.sp]
+  · rw [hwVal, hnc, hNR, hcon, hq5, hq4, hq3, hq2, hq1, htt2, hot2, ht2, one_val]
+    simp only [leaves₀]
+    rw [hI.tc, hI.x, hI.c, hI.sm]
+    rfl
+
+/-- **The copy claim's sums** (`reduce`'s nodes): the gate `Σ + C + X·C`, `Z_rows(next)` from `τ` and the
+`w_k(s)`, and the pinned values' sum `pinned`, from the nodes of the `w_k(s)` and of the pins' inverses. -/
+theorem copySums_spec {α : Type} (I : Vals) (hI : LeafOK data I) (w : List Nat)
+    (hW : ∀ k < 24, V data (w.getD k 0) = wk I k) (pinInv : Nat → Nat)
+    (hpi : ∀ k < 11, V data (pinInv k) = (I.s + ofK (pinPoints.getD k 0))⁻¹)
+    {k : Nat → Nat → Nat → Option α} {Q : α → Prop}
+    (h : ∀ gate zr pinned, V data gate = I.sum + I.c + I.x * I.c → V data zr = zRowsNext I →
+      V data pinned = Formula.pinned I → Holds (k gate zr pinned) Q) :
+    Holds (do
+      let g2 ← add nodeIndex leaves₀.sum leaves₀.c
+      let g3 ← mul nodeIndex leaves₀.x leaves₀.c
+      let gate ← add nodeIndex g2 g3
+      let tau0 ← cnst nodeIndex (ofK (tauK.getD 0 0))
+      let zr ← foldO (fun acc k ↦ do
+          let tk ← cnst nodeIndex (ofK (tauK.getD k 0))
+          let m ← mul nodeIndex tk (w.getD k 0)
+          add nodeIndex acc m) tau0 (List.range 23)
+      let pp ← foldO (fun acc k ↦ mul nodeIndex acc (pinInv k)) leaves₀.one (List.range 11)
+      let p0 ← mul nodeIndex leaves₀.x pp
+      let pinned ← foldO (pinStep leaves₀ pinInv) p0 (List.range 11)
+      k gate zr pinned) Q := by
+  stp (ADD _ _) => g2 hg2
+  stp (MUL _ _) => g3 hg3
+  stp (ADD _ _) => gate hgate
+  stp (CNST _) => tau0 htau0
+  stp (foldO_spec (data := data)
+    (fun acc k ↦ acc + ofK ((rowsVanishing 23).getD k 0) * wk I k) (List.range 23)
+    (fun acc k hk ↦ by
+      stp (CNST _) => tk htk
+      stp (MUL _ _) => m hm
+      refine (ADD _ _).weaken fun r hr ↦ ?_
+      rw [hr, hm, htk.1, hW k (by simp at hk; omega), tau_eq]) tau0) => zr hzr
+  stp (foldO_spec (data := data) (fun acc k ↦ acc * (I.s + ofK (pinPoints.getD k 0))⁻¹) (List.range 11)
+    (fun acc k hk ↦ (MUL _ _).weaken fun r hr ↦ by
+      rw [hr, hpi k (by simpa using hk)]) leaves₀.one) => pp hpp
+  stp (MUL _ _) => p0 hp0
+  stp (foldO_spec (data := data) (pinStepF I) (List.range 11)
+    (fun acc k hk ↦ pinStep_spec I hI _ hpi acc k (by simpa using hk)) p0) => pinned hpinned
+  refine h gate zr pinned ?_ ?_ ?_
+  · rw [hgate, hg3, hg2]; simp only [leaves₀]; rw [hI.sm, hI.c, hI.x]
+  · rw [hzr, htau0.1, ← tau_eq]; rfl
+  · rw [hpinned, hp0, hpp, one_val]
+    simp only [leaves₀]
+    rw [hI.x]
+    rfl
+
+/-- **The copy claim's `rest`** (`reduce`'s nodes): `X(s + ν_U)D_v + C(s + γ + ν_V)D_u + y₃(Z'(s)·pinned·D_v +
+Z_rows(next)·gate)`, from the first stage's nodes and those of the copy claim's sums. -/
+theorem rest_spec {α : Type} (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data I A)
+    (gate zr pinned : Nat) (hgate : V data gate = I.sum + I.c + I.x * I.c) (hZR : V data zr = zRowsNext I)
+    (hPin : V data pinned = Formula.pinned I) {k : Nat → Option α} {Q : α → Prop}
+    (h : ∀ rest, V data rest = Formula.rest I → Holds (k rest) Q) :
+    Holds (do
+      let ns ← add nodeIndex leaves₀.sp leaves₀.nu
+      let xs ← mul nodeIndex leaves₀.x ns
+      let a1 ← mul nodeIndex xs A.dv
+      let sg ← add nodeIndex leaves₀.sp A.gamma
+      let sgn ← add nodeIndex sg leaves₀.nv
+      let ys ← mul nodeIndex leaves₀.c sgn
+      let a2 ← mul nodeIndex ys A.du
+      let a3 ← add nodeIndex a1 a2
+      let y3 ← cnst nodeIndex y3E
+      let zp ← mul nodeIndex (A.w.getD 23 0) pinned
+      let zpd ← mul nodeIndex zp A.dv
+      let zg ← mul nodeIndex zr gate
+      let inner ← add nodeIndex zpd zg
+      let yi ← mul nodeIndex y3 inner
+      let rest ← add nodeIndex a3 yi
+      k rest) Q := by
+  stp (ADD _ _) => ns hns
+  stp (MUL _ _) => xs hxs
+  stp (MUL _ _) => a1 ha1
+  stp (ADD _ _) => sg hsg
+  stp (ADD _ _) => sgn hsgn
+  stp (MUL _ _) => ys hys
+  stp (MUL _ _) => a2 ha2
+  stp (ADD _ _) => a3 ha3
+  stp (CNST _) => y3n hy3n
+  stp (MUL _ _) => zp hzp
+  stp (MUL _ _) => zpd hzpd
+  stp (MUL _ _) => zg hzg
+  stp (ADD _ _) => inner hinner
+  stp (MUL _ _) => yi hyi
+  stp (ADD _ _) => rest hrest
+  refine h rest ?_
+  rw [hrest, hyi, hinner, hzg, hzpd, hzp, ha3, ha2, ha1, hys, hsgn, hsg, hxs, hns, hy3n.1, ← y3_eq, hPin, hZR,
+    hgate, hA.du, hA.dv, hA.gamma, hA.w 23 (by norm_num)]
+  simp only [leaves₀]
+  rw [hI.sp, hI.x, hI.c, hI.nU, hI.nV]
+  rfl
+
 /-- **The claims' nodes** (`stageC`): when the denominators do not vanish, the nodes it leaves hold the verifier's
-claims. -/
+claims. The inversion (`inverses_spec`), the coordinates, then each claim's value (`witness_spec`, the wiring's,
+`copySums_spec` and `rest_spec`), then the points. -/
 theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data I A) (B : StageB)
     (hB : BOK data I B) (hnz : (den I).prod ≠ 0) (hall : isWord nodesL B.all = true) :
     Holds (stageC leaves₀ A B) fun o ↦
@@ -355,35 +505,14 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
   have hone := one_val (data := data)
   have hzero := zero_val (data := data)
   have hW := hA.w
-  have hdlen := dens_length I B hB
-  have hallv := all_val I B hB
   unfold stageC
   -- the inverses
   stp (inverse_spec (data := data) _ hall) => running hrunning
-  set P : Nat → E := fun i ↦ ((List.range i).map fun j ↦ V data (B.dens.getD j 0)).prod with hPdef
-  have hPs : ∀ i, P (i + 1) = P i * V data (B.dens.getD i 0) := fun i ↦ by
-    simp [hPdef, List.range_succ]
-  have hPn : P B.dens.length = (den I).prod := by
-    rw [hPdef]; dsimp only
-    rw [← prod_take_eq _ _ le_rfl, List.take_length, hB.dens]
-  stp (backInv_spec (data := data) (fun i ↦ B.pre.getD i 0)
-    (fun i ↦ B.dens.getD i 0) P hPs _ running
-    (fun i hi ↦ by rw [hB.pre i hi.le, prod_take_eq _ _ hi.le])
-    (by rw [hrunning, hallv, hPn]) (by rw [hPn]; exact hnz)) => invsRev hinvs
-  obtain ⟨-, hinvs⟩ := hinvs
-  rw [hdlen] at hinvs
-  have hInv : ∀ i < 37, V data (invsRev.reverse.getD i 0) = ((den I).getD i 0)⁻¹ := fun i hi ↦ by
-    rw [hinvs i hi, getD_of_map_eq hB.dens i (by rw [length_den]; exact hi)]
+  stp (inverses_spec I B hB hnz running hrunning) => invsRev hInv
   have hIw : ∀ k < 23, V data (invsRev.reverse.getD k 0) = (1 + wk I k)⁻¹ := fun k hk ↦ by
     rw [hInv k (by omega), den_w I k hk]
-  have hIz : V data (invsRev.reverse.getD 23 0) = (1 + zeta I)⁻¹ := by
-    rw [hInv 23 (by norm_num), den_23]
-  have hIc : V data (invsRev.reverse.getD (23 + 1) 0) = (zeta I + dd I)⁻¹ := by
-    rw [hInv 24 (by norm_num), den_24]
   have hpi : ∀ k < 11, V data (invsRev.reverse.getD (23 + 2 + k) 0) = (I.s + ofK (pinPoints.getD k 0))⁻¹ :=
     fun k hk ↦ by rw [hInv _ (by omega), show 23 + 2 + k = 25 + k by omega, den_pin I k hk]
-  have hIcon : V data (invsRev.reverse.getD (23 + 2 + 11) 0) = (1 + I.t + I.s)⁻¹ := by
-    rw [hInv _ (by norm_num), den_conic]
   -- the coordinates
   stp (mapO_spec (data := data) (fun k ↦ wk I k * (1 + wk I k)⁻¹) (List.range 23)
     (fun k hk ↦ (MUL _ _).weaken fun r hr ↦ by
@@ -400,25 +529,7 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
   stp (MUL _ _) => nAll hnAll
   have hNA : V data nAll = Formula.nAll I := by rw [hnAll, hNR, hIw 0 (by norm_num)]; rfl
   -- the witness claim
-  stp (ADD _ _) => ts hts
-  stp (MUL _ _) => c0 hc0
-  stp (MUL _ _) => t2 ht2
-  stp (ADD _ _) => ot2 hot2
-  stp (ADD _ _) => tt2 htt2
-  stp (MUL _ _) => q1 hq1
-  stp (MUL _ _) => q2 hq2
-  stp (ADD _ _) => q3 hq3
-  stp (MUL _ _) => q4 hq4
-  stp (ADD _ _) => q5 hq5
-  stp (MUL _ _) => nc hnc
-  stp (MUL _ _) => wVal hwVal
-  have hC0 : V data c0 = (I.t + I.s) * (1 + I.t + I.s)⁻¹ := by
-    rw [hc0, hts, hIcon]; simp only [leaves₀]; rw [hI.tc, hI.sp]
-  have hWV : V data wVal = (claims I).witness.value := by
-    rw [hwVal, hnc, hNR, hIcon, hq5, hq4, hq3, hq2, hq1, htt2, hot2, ht2, hone]
-    simp only [leaves₀]
-    rw [hI.tc, hI.x, hI.c, hI.sm]
-    rfl
+  refine witness_spec I hI _ nRest (by rw [hInv _ (by norm_num), den_conic]) hNR fun c0 wVal hC0 hWV ↦ ?_
   -- the wiring claim
   stp (ADD _ _) => r1 hr1
   stp (MUL _ _) => f1 hf1
@@ -431,50 +542,8 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
     rw [hI.r, hI.nU, hI.nV]
     rfl
   -- the copy claim
-  stp (ADD _ _) => g2 hg2
-  stp (MUL _ _) => g3 hg3
-  stp (ADD _ _) => gate hgate
-  stp (CNST _) => tau0 htau0
-  stp (foldO_spec (data := data)
-    (fun acc k ↦ acc + ofK ((rowsVanishing 23).getD k 0) * wk I k) (List.range 23)
-    (fun acc k hk ↦ by
-      stp (CNST _) => tk htk
-      stp (MUL _ _) => m hm
-      refine (ADD _ _).weaken fun r hr ↦ ?_
-      rw [hr, hm, htk.1, hW k (by simp at hk; omega), tau_eq]) tau0) => zr hzr
-  have hZR : V data zr = zRowsNext I := by rw [hzr, htau0.1, ← tau_eq]; rfl
-  stp (foldO_spec (data := data) (fun acc k ↦ acc * (I.s + ofK (pinPoints.getD k 0))⁻¹) (List.range 11)
-    (fun acc k hk ↦ (MUL _ _).weaken fun r hr ↦ by
-      rw [hr, hpi k (by simpa using hk)]) leaves₀.one) => pp hpp
-  stp (MUL _ _) => p0 hp0
-  stp (foldO_spec (data := data) (pinStepF I) (List.range 11)
-    (fun acc k hk ↦ pinStep_spec I hI _ hpi acc k (by simpa using hk)) p0) => pinned hpinned
-  have hPin : V data pinned = Formula.pinned I := by
-    rw [hpinned, hp0, hpp, hone]
-    simp only [leaves₀]
-    rw [hI.x]
-    rfl
-  stp (ADD _ _) => ns hns
-  stp (MUL _ _) => xs hxs
-  stp (MUL _ _) => a1 ha1
-  stp (ADD _ _) => sg hsg
-  stp (ADD _ _) => sgn hsgn
-  stp (MUL _ _) => ys hys
-  stp (MUL _ _) => a2 ha2
-  stp (ADD _ _) => a3 ha3
-  stp (CNST _) => y3n hy3n
-  stp (MUL _ _) => zp hzp
-  stp (MUL _ _) => zpd hzpd
-  stp (MUL _ _) => zg hzg
-  stp (ADD _ _) => inner hinner
-  stp (MUL _ _) => yi hyi
-  stp (ADD _ _) => rest hrest
-  have hRest : V data rest = Formula.rest I := by
-    rw [hrest, hyi, hinner, hzg, hzpd, hzp, ha3, ha2, ha1, hys, hsgn, hsg, hxs, hns, hy3n.1, ← y3_eq, hPin, hZR,
-      hgate, hg3, hg2, hA.du, hA.dv, hA.gamma, hW 23 (by norm_num)]
-    simp only [leaves₀]
-    rw [hI.sp, hI.x, hI.c, hI.sm, hI.nU, hI.nV]
-    rfl
+  refine copySums_spec I hI _ hW _ hpi fun gate zr pinned hgate hZR hPin ↦ ?_
+  refine rest_spec I hI A hA gate zr pinned hgate hZR hPin fun rest hRest ↦ ?_
   stp (CNST _) => sc hsc
   stp (MUL _ _) => v1 hv1
   stp (MUL _ _) => v2 hv2
@@ -486,6 +555,10 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
   stp (CNST _) => e0 he0
   stp (CNST _) => e1 he1
   apply Holds.pure
+  have hIz : V data (invsRev.reverse.getD 23 0) = (1 + zeta I)⁻¹ := by
+    rw [hInv 23 (by norm_num), den_23]
+  have hIc : V data (invsRev.reverse.getD (23 + 1) 0) = (zeta I + dd I)⁻¹ := by
+    rw [hInv 24 (by norm_num), den_24]
   have hCV : V data cVal = (claims I).copy.value := by
     rw [hcVal, hv4, hv3, hv2, hv1, hsc.1, hNA, hIz, hRest, hIc]
     simp only [leaves₀]
