@@ -153,7 +153,8 @@ def AlgebraFactsBlock : Prop :=
     ∀ (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K) (publicInput : Bytes)
       stream wCom qCom head,
       inst.spec.fold = .block → Facts inst → publicInputOf claim = some publicInput →
-      inst.spec.reads = [.hash, .hash, .hash] → inst.spec.logRow = foldLogRow .block → reads.length = 120 →
+      inst.spec.reads = [.hash, .hash, .hash] → inst.spec.logRow = foldLogRow .block →
+      inst.spec.blockDiagonal = true → reads.length = 120 →
       (∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) →
       Holds inst.circuit w (scalarsOf inst.spec publicInput reads) →
       SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) (scalarsOf inst.spec publicInput reads)
