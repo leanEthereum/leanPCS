@@ -260,8 +260,7 @@ theorem good_proveCellsHFG
   unfold proveCellsHFG
   -- the index's commitment
   refine good_bind (PcsUse.always_recorded_commitH_agree _ _) fun p1 hp1 ↦ ?_
-  obtain ⟨r1, L1⟩ := p1
-  rcases r1 with _ | ic
+  obtain ⟨_ | ic, L1⟩ := p1
   · exact good_pure _ _ fun _ ↦ ev_of_commitH_none hv0 (toWords index.vars index.table) hp1
   dsimp only
   -- the padding and `W`'s table
@@ -269,8 +268,7 @@ theorem good_proveCellsHFG
   refine good_bind' fun p3 ↦ ?_
   -- `W`'s commitment
   refine good_bind (PcsUse.always_recorded_commitH_agree _ _) fun p4 hp4 ↦ ?_
-  obtain ⟨r4, L4⟩ := p4
-  rcases r4 with _ | wc
+  obtain ⟨_ | wc, L4⟩ := p4
   · exact good_pure _ _ fun _ ↦ ev_of_commitH_none hv2 (toWords (mv + 2) p3.1) hp4
   dsimp only
   -- `W`'s out-of-domain point
@@ -294,8 +292,7 @@ theorem good_proveCellsHFG
   refine good_bind' fun p8 ↦ ?_
   -- `T`'s commitment
   refine good_bind (PcsUse.always_recorded_commitH_agree _ _) fun p9 hp9 ↦ ?_
-  obtain ⟨r9, L9⟩ := p9
-  rcases r9 with _ | tc
+  obtain ⟨_ | tc, L9⟩ := p9
   · exact good_pure _ _ fun _ ↦ ev_of_commitH_none hv4 (toWords (mv + 4) p8.1) hp9
   dsimp only
   refine good_bind (always_recorded_oodBad tc) fun p10 hp10 ↦ ?_
@@ -310,15 +307,13 @@ theorem good_proveCellsHFG
   rw [hrev, hlog]
   simp only [List.cons_append, List.nil_append]
   refine good_bind (always_recorded_verifyWith_some _ _ _ _ _ _ _ _ _ _ _ _ _) fun p12 hp12 ↦ ?_
-  obtain ⟨r12, L12⟩ := p12
-  rcases r12 with _ | ⟨commitments, claims⟩
+  obtain ⟨_ | ⟨commitments, claims⟩, L12⟩ := p12
   · exact good_pure _ _ fun h ↦ by cases h
   obtain ⟨α', s', t', rr, ys, yt, ds, dt, hcl, hs, hss, ht, htt⟩ := hp12 _ rfl
   dsimp only
   -- `W`'s opening
   refine good_bind (PcsUse.always_recorded_proveH_agree _ _ _) fun p13 hp13 ↦ ?_
-  obtain ⟨r13, L13⟩ := p13
-  rcases r13 with _ | wO
+  obtain ⟨_ | wO, L13⟩ := p13
   · exact good_pure _ _ fun h ↦ by cases h
   dsimp only
   refine good_bind (always_recorded_openBad hv2 _ _ _ _) fun p14 hp14 ↦ good_or (fun hb ↦
@@ -329,14 +324,12 @@ theorem good_proveCellsHFG
       (hp14 hb)) ?_
   -- the index's opening
   refine good_bind' fun p15 ↦ ?_
-  obtain ⟨r15, L15⟩ := p15
-  rcases r15 with _ | iO
+  obtain ⟨_ | iO, L15⟩ := p15
   · exact good_pure _ _ fun h ↦ by cases h
   dsimp only
   -- `T`'s opening
   refine good_bind (PcsUse.always_recorded_proveH_agree _ _ _) fun p16 hp16 ↦ ?_
-  obtain ⟨r16, L16⟩ := p16
-  rcases r16 with _ | tO
+  obtain ⟨_ | tO, L16⟩ := p16
   · exact good_pure _ _ fun h ↦ by cases h
   dsimp only
   refine good_bind (always_recorded_openBad hv4 _ _ _ _) fun p17 hp17 ↦ good_pure _ _ fun hb ↦
