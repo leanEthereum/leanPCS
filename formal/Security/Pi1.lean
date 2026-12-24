@@ -128,6 +128,14 @@ def KnowledgeSoundness (extractor : Extractor) : Prop :=
     Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment deployment adversary))
         (BreaksKnowledgeSoundness extractor deployment) ≤ ksBound Q
 
+/-- **The merge hazard's bound** at `Q` calls of `π`, `π⁻¹`: π2's circuit runs π1's recorded graph
+(`Spec.Pi1.record`), whose merges of points are by node where the verifier's are by value; they differ only at a root
+`t` of `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree at most `2^17`, `p_0` drawn before `t` (`Pi1.Hazard`). `2^-174` a call
+for `t`, charged on the adversary's calls and `2^41` more (the setup's commitment, the verifier's prefix); the chain's
+collisions, quadratic: `(Q + 2^41) / 2^174 + (Q + 2^41)² / 2^250`. -/
+def hazardBound (Q : Nat) : Rat :=
+  ((Q : Rat) + 2 ^ 41) / 2 ^ 174 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 250
+
 /-! ## Completeness -/
 
 /-- **A completeness choice**: a public input and a witness. -/
