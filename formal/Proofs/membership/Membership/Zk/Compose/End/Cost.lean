@@ -104,43 +104,93 @@ theorem chainOk_absorbAll {chain : Chain} (h : chain.state.length = 32) (hp : ch
   rw [absorbAll_pending, hp]
   simpa using hx
 
-/-- **The chain on a label** costs the blocks of the label. -/
-theorem initWith_cost (label : Spec.Bytes) :
-    Common.QueryCostAtMost (Chain.initWith envOps.perm label) envCost (blocks label.length) := by
-  unfold Chain.initWith
-  exact cost_bind (Calls.keccak256With_cost hashCost_envOps label) (fun _ ↦ cost_pure _ 0) (by omega)
+/-! ### Over any oracles whose hash costs its blocks and whose permutation one -/
 
-theorem mem_support_initWith {label : Spec.Bytes} {chain : Chain}
-    (h : chain ∈ support (Chain.initWith envOps.perm label)) : chain.state.length = 32 ∧ chain.pending = [] := by
+section AnyOracles
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Nat}
+  {H : List UInt8 → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
+
+/-- A chain on a label holds a digest and no scalars. -/
+theorem mem_support_initWithG {label : Spec.Bytes} {chain : Chain}
+    (h : chain ∈ support (Chain.initWith F label)) : chain.state.length = 32 ∧ chain.pending = [] := by
   unfold Chain.initWith at h
   simp only [bind_pure_comp, support_map, Set.mem_image] at h
   obtain ⟨d, -, rfl⟩ := h
   exact ⟨KeccakHash.digestBytes_length _, rfl⟩
 
+/-- A chain after a challenge holds a digest and no scalars. -/
+theorem mem_support_sampleWithG {chain : Chain} {r : E × Chain} (h : r ∈ support (chain.sampleWith F)) :
+    r.2.state.length = 32 ∧ r.2.pending = [] := by
+  unfold Chain.sampleWith at h
+  simp only [bind_pure_comp, support_map, Set.mem_image] at h
+  obtain ⟨d, -, rfl⟩ := h
+  exact ⟨KeccakHash.digestBytes_length _, rfl⟩
+
+variable (hc : HashCost cost H F)
+include hc
+
+/-- **The chain on a label** costs the blocks of the label. -/
+theorem initWithG_cost (label : Spec.Bytes) :
+    Common.QueryCostAtMost (Chain.initWith F label) cost (blocks label.length) := by
+  unfold Chain.initWith
+  exact cost_bind (Calls.keccak256With_cost hc label) (fun _ ↦ cost_pure _ 0) (by omega)
+
 /-- **A challenge** costs at most two calls from a chain within `ChainOk`. -/
-theorem sampleWith_cost {chain : Chain} (h : ChainOk chain) :
-    Common.QueryCostAtMost (chain.sampleWith envOps.perm) envCost 2 := by
+theorem sampleWithG_cost {chain : Chain} (h : ChainOk chain) :
+    Common.QueryCostAtMost (chain.sampleWith F) cost 2 := by
   unfold Chain.sampleWith
-  refine cost_bind (b := 0) (Calls.keccak256With_cost hashCost_envOps _) (fun _ ↦ cost_pure _ 0) ?_
-  have hl : ∀ l : List E, (l.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x).length = 32 * l.length := by
+  refine cost_bind (b := 0) (Calls.keccak256With_cost hc _) (fun _ ↦ cost_pure _ 0) ?_
+  have hl : ∀ l : List E,
+      (l.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x).length = 32 * l.length := by
     intro l
     induction l with
     | nil => rfl
     | cons x xs ih =>
       rw [List.flatMap_cons, List.length_append, ih, List.length_append, List.length_replicate,
-        show Spec.elementBytes x = LeanPcs.elementBytes x from rfl, Calls.elementBytes_length, List.length_cons]
+        show Spec.elementBytes x = LeanPcs.elementBytes x from rfl, Calls.elementBytes_length,
+        List.length_cons]
       ring
   rw [List.length_append, hl, h.1]
   have := h.2
   show (32 + 32 * chain.pending.length) / 136 + 1 + 0 ≤ 2
   omega
 
-theorem mem_support_sampleWith {chain : Chain} {r : E × Chain} (h : r ∈ support (chain.sampleWith envOps.perm)) :
-    r.2.state.length = 32 ∧ r.2.pending = [] := by
-  unfold Chain.sampleWith at h
-  simp only [bind_pure_comp, support_map, Set.mem_image] at h
-  obtain ⟨d, -, rfl⟩ := h
-  exact ⟨KeccakHash.digestBytes_length _, rfl⟩
+/-- **The verifier's run** (`verifyWith`) costs at most the label's blocks and eight calls. -/
+theorem verifyWithG_cost (index : Commitment) (statement : Statement) (stream : List E)
+    (logRows : Nat) :
+    Common.QueryCostAtMost (Spec.Membership.verifyWith F index statement stream logRows) cost
+      (blocks (label index statement).length + 8) := by
+  unfold Spec.Membership.verifyWith
+  split
+  · exact cost_pure _ _
+  refine cost_bind (a := blocks (label index statement).length + 8) (b := 0) ?_ (fun r ↦ ?_) (by omega)
+  · unfold reduceWith
+    split
+    · split
+      · exact cost_pure _ _
+      refine Calls.cost_bind_of_support (initWithG_cost hc _) fun c0 hc0 ↦ ?_
+      obtain ⟨h1, h2⟩ := mem_support_initWithG hc0
+      refine (Calls.cost_bind_of_support (b := 6) (sampleWithG_cost hc (chainOk_absorbAll h1 h2 (by simp)))
+        fun r1 hr1 ↦ ?_).mono (by omega)
+      obtain ⟨h1, h2⟩ := mem_support_sampleWithG hr1
+      refine (Calls.cost_bind_of_support (b := 4) (sampleWithG_cost hc (chainOk_absorbAll h1 h2 (by simp)))
+        fun r2 hr2 ↦ ?_).mono (by omega)
+      obtain ⟨h1, h2⟩ := mem_support_sampleWithG hr2
+      refine (Calls.cost_bind_of_support (b := 2) (sampleWithG_cost hc (chainOk_absorbAll h1 h2 (by simp)))
+        fun r3 hr3 ↦ ?_).mono (by omega)
+      obtain ⟨h1, h2⟩ := mem_support_sampleWithG hr3
+      refine (Calls.cost_bind_of_support (b := 0) (sampleWithG_cost hc ⟨h1, by simp [h2]⟩)
+        fun r4 _ ↦ cost_pure _ _).mono (by omega)
+    · exact cost_pure _ _
+  · rcases r with _ | reduced
+    · exact cost_pure _ _
+    · dsimp only
+      split
+      · split <;> exact cost_pure _ _
+      · exact cost_pure _ _
+
+end AnyOracles
 
 /-- **The label's length**: the name, the index's root and answer, the resolved claim. -/
 theorem label_length (index : Commitment) (statement : Statement) :
@@ -166,49 +216,16 @@ theorem alphaE_cost (statement : Statement) (indexCom wCom : Commitment) :
     Common.QueryCostAtMost (alphaE statement indexCom wCom) envCost
       (blocks (label indexCom statement).length + 2) := by
   unfold alphaE
-  refine Calls.cost_bind_of_support (initWith_cost _) fun chain hc ↦ ?_
-  obtain ⟨h1, h2⟩ := mem_support_initWith hc
-  exact sampleWith_cost (chainOk_absorbAll h1 h2 (by simp))
+  refine Calls.cost_bind_of_support (initWithG_cost hashCost_envOps _) fun chain hc ↦ ?_
+  obtain ⟨h1, h2⟩ := mem_support_initWithG hc
+  exact sampleWithG_cost hashCost_envOps (chainOk_absorbAll h1 h2 (by simp))
 
 theorem mem_support_alphaE {statement : Statement} {indexCom wCom : Commitment} {r : E × Chain}
     (h : r ∈ support (alphaE statement indexCom wCom)) : r.2.state.length = 32 ∧ r.2.pending = [] := by
   unfold alphaE at h
   simp only [mem_support_bind_iff] at h
   obtain ⟨_, -, h⟩ := h
-  exact mem_support_sampleWith h
-
-/-- **The verifier's run** (`verifyWith`) costs at most the label's blocks and eight calls. -/
-theorem verifyWith_cost (index : Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
-    Common.QueryCostAtMost (Spec.Membership.verifyWith envOps.perm index statement stream logRows) envCost
-      (blocks (label index statement).length + 8) := by
-  unfold Spec.Membership.verifyWith
-  split
-  · exact cost_pure _ _
-  refine cost_bind (a := blocks (label index statement).length + 8) (b := 0) ?_ (fun r ↦ ?_) (by omega)
-  · unfold reduceWith
-    split
-    · split
-      · exact cost_pure _ _
-      refine Calls.cost_bind_of_support (initWith_cost _) fun c0 hc0 ↦ ?_
-      obtain ⟨h1, h2⟩ := mem_support_initWith hc0
-      refine (Calls.cost_bind_of_support (b := 6) (sampleWith_cost (chainOk_absorbAll h1 h2 (by simp)))
-        fun r1 hr1 ↦ ?_).mono (by omega)
-      obtain ⟨h1, h2⟩ := mem_support_sampleWith hr1
-      refine (Calls.cost_bind_of_support (b := 4) (sampleWith_cost (chainOk_absorbAll h1 h2 (by simp)))
-        fun r2 hr2 ↦ ?_).mono (by omega)
-      obtain ⟨h1, h2⟩ := mem_support_sampleWith hr2
-      refine (Calls.cost_bind_of_support (b := 2) (sampleWith_cost (chainOk_absorbAll h1 h2 (by simp)))
-        fun r3 hr3 ↦ ?_).mono (by omega)
-      obtain ⟨h1, h2⟩ := mem_support_sampleWith hr3
-      refine (Calls.cost_bind_of_support (b := 0) (sampleWith_cost ⟨h1, by simp [h2]⟩)
-        fun r4 _ ↦ cost_pure _ _).mono (by omega)
-    · exact cost_pure _ _
-  · rcases r with _ | reduced
-    · exact cost_pure _ _
-    · dsimp only
-      split
-      · split <;> exact cost_pure _ _
-      · exact cost_pure _ _
+  exact mem_support_sampleWithG h
 
 /-- **`s`, the revealed values and the claims** cost the label's blocks and ten calls. -/
 theorem claimsE_cost (statement : Statement) (indexCom wCom tCom : Commitment) {chain : Chain}
@@ -217,8 +234,8 @@ theorem claimsE_cost (statement : Statement) (indexCom wCom tCom : Commitment) {
       (blocks (label indexCom statement).length + 10) := by
   unfold claimsE
   refine cost_bind (a := 2) (b := blocks (label indexCom statement).length + 8)
-    (sampleWith_cost (chainOk_absorbAll h1 h2 (by simp))) (fun _ ↦ ?_) (by omega)
-  exact cost_bind (verifyWith_cost _ _ _ _) (fun _ ↦ cost_pure _ 0) (by omega)
+    (sampleWithG_cost hashCost_envOps (chainOk_absorbAll h1 h2 (by simp))) (fun _ ↦ ?_) (by omega)
+  exact cost_bind (verifyWithG_cost hashCost_envOps _ _ _ _) (fun _ ↦ cost_pure _ 0) (by omega)
 
 /-! ## The honest commitments and openings -/
 
@@ -233,23 +250,26 @@ theorem indexShapeD_valid : indexShapeD.Valid := by
   rw [show indexShapeD = ⟨24, 1⟩ by simp [indexShapeD, Completeness.deployedIndex_vars]; rfl]
   decide
 
-/-- **The honest opening** (`Prover.proveH`) costs at most `openCalls`. -/
-theorem proveH_cost {shape : LeanPcs.Shape} (hv : shape.Valid) (committed : Prover.Committed shape)
-    (point : Vector E shape.n) :
-    Common.QueryCostAtMost (Prover.proveH envOps.hash envOps.perm committed point grindTries) envCost openCalls := by
+/-- **The honest opening** (`Prover.proveH`) costs at most `openCalls`, over any oracles whose hash
+costs its blocks and whose permutation one. -/
+theorem proveHG_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Nat}
+    {H : List UInt8 → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
+    (hc : HashCost cost H F) {shape : LeanPcs.Shape} (hv : shape.Valid)
+    (committed : Prover.Committed shape) (point : Vector E shape.n) :
+    Common.QueryCostAtMost (Prover.proveH H F committed point grindTries) cost openCalls := by
   obtain ⟨first, rest, hl, hcr⟩ := Calls.ladder_crude hv
   simp only [Prover.proveH, hl]
   have hn := hv.2.1
   unfold LeanPcs.maxVariables at hn
   have hcb := hcr.2
   refine cost_bind (a := 32) (b := 8 + (1 + 7 * Calls.levelCost (Calls.proverCosts grindTries 192 54 192)))
-    ((Calls.oodPointWith_cost hashCost_envOps _ _).mono hn) (fun _ ↦ ?_) (by unfold openCalls; omega)
+    ((Calls.oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by unfold openCalls; omega)
   refine cost_bind (a := 8) (b := 1 + 7 * Calls.levelCost (Calls.proverCosts grindTries 192 54 192))
-    ((Calls.claimSeedWith_cost hashCost_envOps _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
+    ((Calls.claimSeedWith_cost hc _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
   · have : blocks (90 + 24 * shape.n) ≤ blocks (90 + 24 * 32) := Calls.blocks_mono (by omega)
     have h7 : blocks (90 + 24 * 32) = 7 := by decide
     omega
-  refine Calls.runFromH_cost hashCost_envOps grindTries 192 54 192 (post := fun _ ↦ True) _ _ _ _ _ ?_
+  refine Calls.runFromH_cost hc grindTries 192 54 192 (post := fun _ ↦ True) _ _ _ _ _ ?_
     (Calls.wordsLe_proveWhir _ _ _ _ _ fun l hm ↦ ?_)
   · refine (Calls.verifyWhir_cost (c := Calls.proverCosts grindTries 192 54 192) ?_ (fun _ _ _ ↦ le_rfl)
       (le_refl _) (first :: rest) _ _ _ _ _ hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩)
@@ -278,7 +298,7 @@ theorem indexOpenE_cost (index : Option (Prover.Committed indexShapeD)) (r : Opt
     Common.QueryCostAtMost (indexOpenE index r) envCost openCalls := by
   unfold indexOpenE
   split
-  · exact proveH_cost indexShapeD_valid _ _
+  · exact proveHG_cost hashCost_envOps indexShapeD_valid _ _
   · exact cost_pure _ _
 
 /-- **The first phase** costs at most the index's commitment, and leaves `index`, the columns. -/
