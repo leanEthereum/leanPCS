@@ -44,7 +44,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanPcs
 def layerPar {M : Type} [Spec.Membership.Scalable M] (forward : Bool) (offsetDigits : List K) (k : Nat)
     (a : Array M) : Array M :=
   let half := 2 ^ k
-  let lambdas : Array K := Array.ofFn (n := a.size / (2 * half) + 1) fun j ↦
+  let lambdas : Array K := parOfFn (n := a.size / (2 * half) + 1) fun j ↦
     offsetDigits.getD k 0 + Spec.Membership.point (2 * j.val)
   parOfFn (n := a.size) fun p ↦
     let r := p.val % (2 * half)
