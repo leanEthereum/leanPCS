@@ -80,7 +80,8 @@ theorem hashedCount_oracle {α : Type} (X : OracleComp HFSpec α) (n : Nat)
     ∀ z ∈ support ((simulateQ loggedBase.oracle X).run s),
       hashedCount z.2.2 ≤ hashedCount s.2 + n := by
   induction X using OracleComp.inductionOn generalizing n s with
-  | pure a => intro z hz; simp at hz; subst hz; simp
+  | pure a => intro z hz; simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+                              Set.mem_singleton_iff] at hz; subst hz; simp
   | query_bind t k ih =>
     rw [Common.isWeightBound_query_bind_iff] at hX
     intro z hz
@@ -195,7 +196,8 @@ theorem hashedCount_le_of_cost {α : Type} (X : OracleComp LSpec α) (n : Nat)
     ∀ z ∈ support (((simulateQ (lazyImpl loggedBase) X).run σ).run s),
       hashedCount z.2.2 ≤ hashedCount s.2 + n := by
   induction X using OracleComp.inductionOn generalizing n σ s with
-  | pure a => intro z hz; simp at hz; subst hz; simp
+  | pure a => intro z hz; simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+                              Set.mem_singleton_iff] at hz; subst hz; simp
   | query_bind t k ih =>
     rw [Common.isWeightBound_query_bind_iff] at hX
     intro z hz

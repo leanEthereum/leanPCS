@@ -41,7 +41,7 @@ theorem size_foldl_eqStep : ∀ (r : List E) (acc : Array E), (r.foldl eqStep ac
 theorem eqTableE_getD (r : List E) : ∀ s, s < 2 ^ r.length →
     (eqTableE r).getD s 0 = ∏ l ∈ range r.length, (if s.testBit l then r.getD l 0 else 1 + r.getD l 0) := by
   induction r using List.reverseRecOn with
-  | nil => intro s hs; simp at hs; subst hs; simp [eqTableE]
+  | nil => intro s hs; simp only [List.length_nil, pow_zero, Order.lt_one_iff] at hs; subst hs; simp [eqTableE]
   | append_singleton r x ih =>
     intro s hs
     have hsz : (eqTableE r).size = 2 ^ r.length := by

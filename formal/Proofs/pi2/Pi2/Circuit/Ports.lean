@@ -72,7 +72,7 @@ theorem stmtPort_public (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChe
   obtain ⟨⟨⟨_, hs4⟩, hports⟩, hpack⟩ := h
   have hlimb : ∀ l < 4, portLimb c w (portOf c .statement) l = F.val c w (tr.statementLimb.getD l 0) := by
     intro l hl
-    rw [portLimbsOk_val hok hw hports l (by simp [hs4]; exact hl)]
+    rw [portLimbsOk_val hok hw hports l (by simp only [Array.length_toList, hs4]; exact hl)]
     simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   have hP : statementBytes c w = (List.range 4).flatMap fun l ↦
       Spec.beBytes 8 (F.val c w (tr.statementLimb.getD l 0)).lane.toNat := by
@@ -145,7 +145,7 @@ theorem zeroPorts_sound (hok : F.ok c = true) (hw : Satisfied c w) {graph : Spec
     obtain ⟨hL, hE⟩ := hok'
     have hv := portLimbsOk_val hok hw hpl
     have h0 : ∀ l < 3, F.val c w ((limbsOf tr x).getD l 0) = 0 := fun l hl ↦ by
-      have := hv l (by simp [hL]; exact hl)
+      have := hv l (by simp only [Array.length_toList, hL]; exact hl)
       rw [← arr_getD_toList, hzp J hJ l hl (Or.inl hsrc)] at this
       exact this.symm
     rw [← hE, h0 0 (by decide), h0 1 (by decide), h0 2 (by decide)]

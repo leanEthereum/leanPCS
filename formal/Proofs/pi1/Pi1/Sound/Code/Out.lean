@@ -158,8 +158,8 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
   obtain ⟨dA, dB, rfl, hA, hB⟩ := Pi1.Ids.doneFits_append_split _ _ _ hd
   obtain ⟨d01, dCV, rfl, h01, hCV⟩ := Pi1.Ids.doneFits_append_split _ _ _ hA
   obtain ⟨d0, dF, rfl, h0, hF⟩ := Pi1.Ids.doneFits_append_split _ _ _ h01
-  rcases d0 with _ | ⟨x0, _ | ⟨_, _⟩⟩ <;> simp [DoneFits] at h0
-  rcases dCV with _ | ⟨xc, _ | ⟨xv, _ | ⟨_, _⟩⟩⟩ <;> simp [DoneFits] at hCV
+  rcases d0 with _ | ⟨x0, _ | ⟨_, _⟩⟩ <;> simp only [DoneFits, Nat.reduceAdd, and_false] at h0
+  rcases dCV with _ | ⟨xc, _ | ⟨xv, _ | ⟨_, _⟩⟩⟩ <;> simp only [DoneFits, Nat.reduceAdd, and_false] at hCV
   rcases tl with _ | ⟨v1, _ | ⟨v2, _ | ⟨v3, _ | ⟨_, _⟩⟩⟩⟩ <;> simp at htl
   have hFl := hF.length_eq
   have hBl := hB.length_eq

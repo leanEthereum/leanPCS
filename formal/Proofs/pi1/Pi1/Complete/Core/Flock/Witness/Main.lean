@@ -60,7 +60,7 @@ theorem round_t (a : Array UInt64) (j : ℕ) {l : ℕ} (hl : l < lanes) :
       ~~~(piRhoTheta a)[(l % 5 + 1) % 5 + 5 * (l / 5)]! &&& (piRhoTheta a)[(l % 5 + 2) % 5 + 5 * (l / 5)]! := by
   unfold round
   simp only
-  rw [getElem!_pos _ _ (by simp; exact hl)]
+  rw [getElem!_pos _ _ (by simp only [Nat.mod_add_mod, Array.size_ofFn]; exact hl)]
   simp
 
 /-! ## One block -/

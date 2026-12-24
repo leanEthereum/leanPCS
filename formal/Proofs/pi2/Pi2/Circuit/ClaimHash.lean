@@ -154,7 +154,7 @@ theorem claimPort_limbs (hok : F.ok c = true) (hw : Satisfied c w) {insts : Arra
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hh
   obtain ⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, hl5⟩, hpack⟩, _⟩, hport⟩ := hh
   intro l hl
-  rw [portLimbsOk_val hok hw hport l (by simp [hl5]; exact hl), ← arr_getD_toList,
+  rw [portLimbsOk_val hok hw hport l (by simp only [Array.length_toList, hl5]; exact hl), ← arr_getD_toList,
     packBytes_val hok hw (hpack l hl) (by omega) (fun p _ hp ↦ hbits p (by omega)),
     ofLane_beWord _ (by simp)]
 

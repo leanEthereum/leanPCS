@@ -156,7 +156,8 @@ theorem squaresE_eq (first : E) : ∀ n, squaresE first n = UniStatement.squares
   | n + 1 => squaresE_succ first n
 
 theorem fixedChallenges_eq : Spec.Pi1.fixedChallenges = UniStatement.Flock.fixedChallenges := by
-  simp [Spec.Pi1.fixedChallenges, UniStatement.Flock.fixedChallenges, UniSound.epow_eq_pow, phi_eq]
+  simp only [fixedChallenges, phi_eq, pow_zero, pow_one, Nat.reducePow, UniStatement.Flock.fixedChallenges,
+      UniSound.epow_eq_pow, List.cons.injEq, and_true, true_and]
   exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem powE_two (a : E) : powE a 2 = UniStatement.epow a 2 := by

@@ -79,7 +79,8 @@ theorem countBits_obsEq {β : Type} : ∀ (hs : List Nat) (K : List (List E) →
         pure ((List.range (r + 1)).map fun b ↦ eBits count b 1)) >>= K)
       ((hs.mapM fun _ ↦ Channel.nextInteger (S := E) (M := ChannelM m) 4) >>= fun ints ↦
         requireZeros (countZerosE hs ints) >>= fun _ ↦ K (countBitsE hs ints))
-  | [], K => by simp [countZerosE, countBitsE, requireZeros_nil]; exact ObsEq.refl _
+  | [], K => by simp only [bind_pure_comp, List.mapM_nil, pure_bind, countZerosE, List.zip_nil_left, List.flatMap_nil,
+                    requireZeros_nil, countBitsE, List.map_nil]; exact ObsEq.refl _
   | r :: hs, K => by
     simp only [List.mapM_cons, bind_assoc, pure_bind]
     refine ObsEq.bind_right _ fun count ↦ ?_
@@ -323,7 +324,8 @@ theorem exists_push_self (arr : Array (Relation E)) (x : Relation E) {c : Commit
 theorem exists_push (arr : Array (Relation E)) (x : Relation E) {c : Commitment}
     (h : ∃ r ∈ arr.toList, r.commitment = c) : ∃ r ∈ (arr.push x).toList, r.commitment = c := by
   obtain ⟨r, hr, hc⟩ := h
-  exact ⟨r, by simp at hr ⊢; exact Or.inl hr, hc⟩
+  exact ⟨r, by simp only [Array.mem_toList_iff, Array.toList_push, List.mem_append, List.mem_cons, List.not_mem_nil,
+                   or_false] at hr ⊢; exact Or.inl hr, hc⟩
 
 theorem heapBlockStepE_fst (h : Nat) (active w : List E) (mr : MainRels)
     (acc : Array (Relation E) × Array (Nat × List Nat)) (bi : Block × Nat) : ∃ x, (heapBlockStepE h active w mr acc bi).1 = acc.1.push x := by

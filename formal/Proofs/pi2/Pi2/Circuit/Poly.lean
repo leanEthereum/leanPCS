@@ -122,7 +122,8 @@ theorem build_eval (p : PolyBuilder) (cells : Nat → K) : p.build.eval cells = 
       by_cases hk : k = 0
       · subst hk
         by_cases hb : b = linearKey
-        · simp [hb, termValue]; exact Or.inl rfl
+        · simp only [BEq.rfl, hb, bne_self_eq_false, Bool.or_false, ↓reduceIte, Option.elim_none, termValue,
+              zero_eq_mul]; exact Or.inl rfl
         · simp [hb]
       · by_cases hb : b = linearKey <;> simp [hk, hb, termValue]) p.terms
   have hquad := sum_filterMap
@@ -135,7 +136,7 @@ theorem build_eval (p : PolyBuilder) (cells : Nat → K) : p.build.eval cells = 
       · subst hk
         by_cases hb : b = linearKey
         · simp [hb]
-        · simp [hb, termValue]; exact Or.inl rfl
+        · simp only [BEq.rfl, Bool.true_or, ↓reduceIte, Option.elim_none, hb, termValue, zero_eq_mul, mul_eq_zero]; exact Or.inl rfl
       · by_cases hb : b = linearKey <;> simp [hk, hb, termValue]) p.terms
   rw [hlin, hquad, ← List.sum_map_add]
   congr 1

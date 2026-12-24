@@ -68,7 +68,7 @@ theorem ofK_tableOf {byte i : Nat} (hb : byte < 256) (hi : i < 8) :
   refine Finset.sum_congr rfl fun s hs ↦ ?_
   have hs8 := Finset.mem_range.mp hs
   split
-  · rw [lwOf, ofFn_getElem! _ hi, map_getElem! _ _ (by simp [lagrange]; exact hs8)]
+  · rw [lwOf, ofFn_getElem! _ hi, map_getElem! _ _ (by simp only [lagrange, Array.size_ofFn]; exact hs8)]
     show ofK _ = _
     rw [getElem!_eq_getD', ofK_c0 (inK_lagrange _ hs8)]
   · exact map_zero ofKHom

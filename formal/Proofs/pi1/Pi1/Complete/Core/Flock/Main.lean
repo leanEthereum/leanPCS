@@ -93,7 +93,7 @@ theorem foldlM_inv {α σ : Type} (P : σ → Prop) (l : List α) (init : σ) (f
 theorem zFold_size (z : Array UInt64) (eqOuter : Array E) : (zFold z eqOuter).size = 2 ^ Keccak.logSize := by
   unfold zFold
   generalize (2 : ℕ) ^ Keccak.logSize = N
-  simp [foldl_size_eq, Array.size_modify]
+  simp only [ne_eq, Nat.toUInt64_eq, bind_pure_comp, ite_not, List.forIn_yield_eq_foldlM, id_map', bind_pure]
   apply foldlM_inv (fun x : Array E ↦ x.size = N)
   · simp
   intro s a hs

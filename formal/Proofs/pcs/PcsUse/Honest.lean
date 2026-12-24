@@ -245,7 +245,9 @@ theorem bridge {α : Type} (g : KeccakState → KeccakState) :
     obtain ⟨s, hs, hr⟩ := hr
     have hs2 : s.2 = E := by
       simp only [Common.lazyRandomPermutationOracles] at hs
-      simp at hs
+      simp only [add_apply_inl, StateT.run_monadLift, monadLift_self, bind_pure_comp, MonadAttach.support_map,
+          support_liftM, OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ,
+          Set.mem_range] at hs
       obtain ⟨u, rfl⟩ := hs
       rfl
     rw [hs2] at hr

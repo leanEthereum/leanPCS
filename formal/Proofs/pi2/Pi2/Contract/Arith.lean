@@ -478,7 +478,8 @@ omit C in
 theorem size_sqFold (rho : E) (n : Nat) : (sqFold rho n).size = n + 1 := by
   induction n with
   | zero => rfl
-  | succ n ih => simp [sqFold, List.range_succ, List.foldl_append] at ih ⊢; exact ih
+  | succ n ih => simp only [sqFold, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Array.size_push,
+                     Nat.add_right_cancel_iff] at ih ⊢; exact ih
 
 omit C in
 theorem sqFold_take (rho : E) {r : Nat} (hr : 1 ≤ r) : (sqFold rho r).take r = sqFold rho (r - 1) := by

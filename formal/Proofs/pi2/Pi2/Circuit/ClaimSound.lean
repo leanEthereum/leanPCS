@@ -36,7 +36,7 @@ theorem restChunks_bytes (map : Array Nat) (S : Spec.Bytes) (X : Array Value) (V
       chunks.flatMap (chunkBytes S X) = (rest.map (Word.bytes S V)).flatMap (·.drop 8) := by
   intro rest
   induction rest with
-  | nil => intro _ chunks h; simp [restChunks] at h; subst h; rfl
+  | nil => intro _ chunks h; simp only [restChunks, Option.some.injEq, List.nil_eq] at h; subst h; rfl
   | cons w rest ih =>
     intro hXV chunks h
     have hXV' : ∀ id, Spec.Pi1.Word.node id ∈ rest → X[map.getD id 0]! = V[id]! :=
@@ -191,7 +191,7 @@ theorem free_bits (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Boo
         mono (freeExp q) * F.val c w (fe.bits.getD q 0))).sum := by
     intro li hli
     have h0 : F.val c w (fe.sum.getD li 0) = 0 := by
-      have := portLimbsOk_val hok hw hpl li (by simp [hs3]; exact hli)
+      have := portLimbsOk_val hok hw hpl li (by simp only [Array.length_toList, hs3]; exact hli)
       rw [← arr_getD_toList, hz J hJ li hli (Or.inl hsrc)] at this
       exact this.symm
     have e := linEq_eval (hsum li hli) (F.val c w)

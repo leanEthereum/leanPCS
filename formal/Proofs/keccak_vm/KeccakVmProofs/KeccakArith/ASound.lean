@@ -97,7 +97,9 @@ theorem imageOf_witnessOf (h : s.logMem ≤ maxLogMem) :
     fun i ↦ ?_
   have hi : (i : ℕ) < 2 ^ s.logMem := hsz ▸ (i.isLt.trans_le (by
     rw [hsz, Nat.log_pow (by norm_num), Nat.min_eq_left h]))
-  simp [imageRows, hi]
+  simp only [imageRows, Fin.isValue, Array.size_ofFn, hi, getElem?_pos, Array.getElem_ofFn, Option.map_some,
+      Vector.getElem_mk, List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ, Option.getD_some,
+      E.ofLimbs.injEq]
   exact ⟨rfl, rfl, rfl⟩
 
 /-- The three public lines fix the first two cells of the three memory columns. -/

@@ -42,7 +42,9 @@ theorem plan_reads_length (p : Plan) (w : Array K) (h : (adapt p.layout).reads =
     split at this <;> cases this
   have hh : p.layout.hashed.length = 3 := by
     have := congrArg List.length h
-    simp [hroot, hel] at this
+    simp only [hroot, List.replicate_zero, List.append_nil, List.contains_eq_mem, decide_eq_true_eq, hel,
+        List.range_zero, List.map_nil, List.length_replicate, List.reduceReplicate, List.length_cons, List.length_nil,
+        zero_add, Nat.reduceAdd] at this
     exact this
   unfold Plan.reads
   simp only [List.length_append, List.length_flatMap, hroot, hel, hh]

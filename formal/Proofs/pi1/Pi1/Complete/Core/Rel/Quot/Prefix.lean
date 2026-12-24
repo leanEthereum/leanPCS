@@ -102,7 +102,7 @@ theorem units_le (count grain : ℕ) : units count grain * 2 ^ grain ≤ max cou
 /-- The last exponent of a strictly decreasing list is the least. -/
 theorem getLast_le : ∀ (L : List ℕ), L.Pairwise (· > ·) → ∀ e ∈ L, L.getLast?.getD 0 ≤ e
   | [], _, e, he => by simp at he
-  | [a], _, e, he => by simp at he; subst he; simp
+  | [a], _, e, he => by simp only [List.mem_cons, List.not_mem_nil, or_false] at he; subst he; simp
   | a :: b :: L, hd, e, he => by
     rw [List.pairwise_cons] at hd
     have ih := getLast_le (b :: L) hd.2

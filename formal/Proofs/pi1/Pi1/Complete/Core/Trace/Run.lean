@@ -65,7 +65,7 @@ theorem eq_zero_iff_c0 {x : E} (hx : IsInK x) : x = 0 ↔ x.c0 = 0 := by
   obtain ⟨h1, h2⟩ := hx
   cases x
   simp only [E.limb] at h1 h2
-  simp_all
+  simp_all only [Fin.isValue, one_ne_zero, ↓reduceIte, Fin.reduceEq]
   constructor
   · intro h; cases h; rfl
   · intro h; subst h; rfl

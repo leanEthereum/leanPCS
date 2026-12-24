@@ -89,7 +89,7 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
   · subst n
     by_cases hz : z < 64
     · simp [hz, Nat.add_mod_right, Nat.mod_eq_of_lt hz]
-    · simp [hz]; exact BitVec.getLsbD_of_ge _ _ (by omega)
+    · simp only [hz, decide_false, tsub_zero, Nat.add_mod_right, Bool.false_and]; exact BitVec.getLsbD_of_ge _ _ (by omega)
   · rename_i hn0
     have h1 : (n.toUInt64.toBitVec % 64).toNat = n := by
       simp [UInt64.toNat_toBitVec]; omega
@@ -99,13 +99,13 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
       BitVec.shiftLeft_eq', BitVec.ushiftRight_eq', h1, h2, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight]
     by_cases hz : z < 64
     · by_cases hzn : z < n
-      · simp [hz, hzn]
+      · simp only [hz, decide_true, hzn, Bool.not_true, Bool.and_false, Bool.false_and, Bool.false_or, Bool.true_and]
         have : (z + 64 - n) % 64 = 64 - n + z := by omega
         rw [this]
-      · simp [hz, hzn]
+      · simp only [hz, decide_true, hzn, decide_false, Bool.not_false, Bool.and_self, Bool.true_and]
         have : (z + 64 - n) % 64 = z - n := by omega
         rw [this, BitVec.getLsbD_of_ge x.toBitVec (64 - n + z) (by omega), Bool.or_false]
-    · simp [hz]
+    · simp only [hz, decide_false, Bool.false_and, Bool.false_or]
       exact BitVec.getLsbD_of_ge _ _ (by omega)
 
 /-- `piInv` inverts `keccakPi`, and `rho` is its `keccakRho`. -/

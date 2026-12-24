@@ -250,7 +250,7 @@ theorem mleB_subsetSums (r : ℕ) (d : Array K) (hd : d.size = 2 ^ r) (w : List 
     refine Finset.sum_congr rfl fun k hk ↦ ?_
     rw [← subsetSums_eq]
     congr 1
-    · simp [Array.getD_eq_getD_getElem?, Array.getElem?_map]
+    · simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map]
       rcases (Spec.Pi1.subsetSums r d)[k]? with _ | x <;> simp
     · exact Finset.prod_congr rfl fun l hl ↦ by rw [hgetD l hl]
   rw [h1, stages_gvE r d hd r le_rfl f]

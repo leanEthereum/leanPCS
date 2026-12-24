@@ -140,7 +140,10 @@ theorem tx_lagrangeWeights_getD {count i : ℕ} (hi : i < count) (pt : E) :
         (∏ j ∈ range (count - 1 - i), (pt + Flock.phi (count - 1 - j))) * Flock.windowDenominator count := by
   simp only [Flock.lagrangeWeights]
   simp only [tx_foldl_push]
-  simp [List.getD_eq_getElem?_getD, hi, Array.getD_eq_getD_getElem?]
+  simp only [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map, List.reverse_toArray,
+      List.getD_eq_getElem?_getD, List.length_map, List.length_range, hi, getElem?_pos, List.getElem_map,
+      List.getElem_range, List.length_reverse, Order.lt_add_one_iff, Order.add_one_le_iff, List.getElem_reverse,
+      add_tsub_cancel_right, Option.getD_some, mul_eq_mul_right_iff]
   left
   rw [List.getElem?_range (by omega), Option.map_some, Option.getD_some]
   congr 1

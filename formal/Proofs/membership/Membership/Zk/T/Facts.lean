@@ -33,7 +33,9 @@ theorem tPt_toList (p : Vector E (20 + 6)) :
   have hi : i < 28 := by simpa using h1
   simp only [tPt, Vector.toList_ofFn, List.getElem_ofFn, tEmbedPoint, kernelBits_t, tPointFn, qOf]
   rcases lt_or_ge i 20 with h | h
-  · simp [h, List.getD_eq_getElem?_getD, List.getElem?_append_left, hl]
+  · simp only [Nat.reduceAdd, Nat.reduceSub, List.append_assoc, List.cons_append, List.nil_append,
+        List.getD_eq_getElem?_getD, List.length_take, hl, Nat.reduceLeDiff, inf_of_le_left, h, List.getElem?_append_left,
+        getElem?_pos, List.getElem_take, Vector.getElem_toList, Option.getD_some, ↓reduceDIte, Vector.getElem?_toList]
     rw [Vector.getElem?_eq_getElem (by omega)]; rfl
   · rcases (show i = 20 ∨ i = 21 ∨ i = 22 ∨ 23 ≤ i by omega) with rfl | rfl | rfl | h'
     · simp [List.getD_eq_getElem?_getD, hl, c₁T]
@@ -483,7 +485,10 @@ theorem t_existsData (p : Vector E (20 + 6)) (hp : wHides p = true) (value : E) 
   refine ⟨lowData H, ?_⟩
   rw [eval_tTab_point, Finset.sum_eq_single lane0 (fun u _ hu ↦ ?_) (by simp)]
   · have hm : mleK (lowExt hRunBits (by simp [hRunBits]) H) (qPos (qOf p)) = value / c0 := hH
-    simp [lane0, dsAt, dsPart, tD_lowData, mleK_zero, tPointFn_hC, wPos_tPointFn]
+    simp only [Nat.reduceAdd, lane0, Fin.isValue, Fin.cons_zero, ↓reduceIte, dsAt, Fintype.univ_bool, tPointFn_hC,
+        Fin.reduceFinMk, dsPart, Fin.tail_cons, tD_lowData, true_and, wPos_tPointFn, Finset.mem_singleton,
+        Bool.true_eq_false, not_false_eq_true, Finset.sum_insert, eqb_true, false_and, mleK_zero, mul_zero,
+        Finset.sum_singleton, eqb_false, zero_add]
     have h20 : tPointFn (d := 20) c₁T c₂T (qOf p) 20 = c₁T := by simp [tPointFn]
     have hm' : mleK (fun x'' ↦ lowExt hRunBits (by simp [hRunBits]) H x'') (qPos (qOf p)) =
         value / c0 := hm

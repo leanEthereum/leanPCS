@@ -537,10 +537,10 @@ theorem activeFactors_le (rows r : ℕ) : ∀ ba ∈ activeFactors rows r, ba.1 
   intro ba hba
   unfold activeFactors at hba
   split_ifs at hba
-  · simp at hba; rw [hba]
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hba; rw [hba]
   · obtain ⟨b, hb, he⟩ := List.mem_filterMap.mp hba
     split_ifs at he
-    · simp at he hb; rw [← he]; omega
+    · simp only [Option.some.injEq, List.mem_reverse, List.mem_range] at he hb; rw [← he]; omega
 
 theorem paddingFactors_le (rows r : ℕ) : ∀ ba ∈ paddingFactors rows r, ba.1 ≤ r := by
   intro ba hba
@@ -550,8 +550,8 @@ theorem paddingFactors_le (rows r : ℕ) : ∀ ba ∈ paddingFactors rows r, ba.
   · rcases List.mem_append.mp hba with h | h
     · obtain ⟨b, hb, he⟩ := List.mem_filterMap.mp h
       split_ifs at he
-      · simp at he hb; rw [← he]; omega
-    · simp at h; rw [h]; omega
+      · simp only [Option.some.injEq, List.mem_reverse, List.mem_range] at he hb; rw [← he]; omega
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h; rw [h]; omega
 
 /-- In range, `getD` of a mapped array is `f` of `getD`. -/
 theorem arr_getD_map {α β : Type} (a : Array α) (f : α → β) (d : β) (d' : α) {c : ℕ} (hc : c < a.size) :

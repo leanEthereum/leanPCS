@@ -99,7 +99,7 @@ theorem roundStep_out (i l : ℕ) (hi : i + 1 < rounds) (hl : l < lanes) (zs : A
   · intro z k hk; exact write2_ne _ _ _ _ z k _ hk
   · intro z hz
     unfold write2
-    rw [set!_self _ _ (by simp; rw [e]; omega)]
+    rw [set!_self _ _ (by simp only [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]; rw [e]; omega)]
   · intro k hk hW
     have := List.mem_range.mp hk
     rw [e, e] at hW
