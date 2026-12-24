@@ -196,5 +196,5 @@ end
 /-- info: 'Pi1.Complete.Bad.front_tailed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.front_tailed
 
-/-- info: 'Pi1.Complete.Bad.absorbing_length_ge' depends on axioms: [propext] -/
+/-- info: 'Pi1.Complete.Bad.absorbing_length_ge' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.absorbing_length_ge

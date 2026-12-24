@@ -5,6 +5,7 @@ public import Pi1.Complete.Bad.Chain.Recorded
 public import Pi1.Complete.Bad.Chain.Sponge
 public import Pi1.Complete.Bad.Chain.Tail
 public import Pi1.Complete.Bad.Chain.Pending
+public import Pi1.Complete.Bad.Chain.Point
 
 /-!
 # The honest run's recorded calls
