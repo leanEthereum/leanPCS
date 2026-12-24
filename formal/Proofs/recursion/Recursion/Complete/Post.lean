@@ -7,7 +7,7 @@ public import Recursion.Complete.Trace
 
 `Post x P`: every successful run of the channel computation `x` (in `Id`) ends with a value satisfying `P`. With it:
 the stream's reads hand back their bytes' counts (`post_take`, `post_readPublic`: each claim hash `40` bytes), D8t's
-reduction after `t` keeps the head's hashes (`post_tailWith_values`); the honest
+reduction after `t` keeps the head's hashes (`post_tailWith`); the honest
 stream's tables are leanPCS's commitments at the permutation (`streamWith_commits`); the traced verifier's head is
 `Pi2.Complete.headOf`'s (`headOf_of_verifyT`).
 -/
@@ -133,17 +133,26 @@ theorem post_headWith (spec : VerifierSpec) (statement : List E) :
     post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦
       post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_pure hp
 
-/-- **D8t's reduction after `t`** keeps the head's hashes. -/
-theorem post_tailWith_values (spec : VerifierSpec) (head : Head) (hf : spec.fold = .values) :
+/-- **The reduction after `t`** keeps the head's hashes, with either fold. -/
+theorem post_tailWith (spec : VerifierSpec) (head : Head) :
     Post (tailWith π spec head) fun r ↦ r.hashes = head.hashes := by
   unfold tailWith
-  rw [hf]
-  simp only
-  rw [Pi2.Piop.reduceValuesWith_eq]
-  refine post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ ?_
   split
-  · exact post_failure _
-  · exact post_pure rfl
+  · rw [Pi2.Piop.reduceValuesWith_eq]
+    refine post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ ?_
+    split
+    · exact post_failure _
+    · exact post_pure rfl
+  · rw [Pi2.Piop.reduceBlockWith_eq]
+    refine post_bind_true fun c ↦ post_bind_true fun x ↦ post_bind_true fun b ↦ post_bind_true fun rho ↦ ?_
+    rcases h : Pi2.Piop.blockTail spec head c x b.toArray rho with _ | r
+    · exact post_failure _
+    · refine post_pure ?_
+      simp only [Pi2.Piop.blockTail] at h
+      split_ifs at h
+      unfold Pi2.Piop.blockFinish at h
+      obtain ⟨q, -, rfl⟩ := Option.map_eq_some_iff.mp h
+      rfl
 
 /-- **The traced verifier's runs**: the head from the seed's channel, then the tail. -/
 theorem verifyT_parts {inst : Instance} {claim stream : Bytes} {head : Head} {r : Reduced}

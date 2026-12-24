@@ -195,8 +195,8 @@ theorem shape_valid {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) : (⟨n, Frame.log
 /-- **The honest frame is accepted at a function, off a degenerate `α`**: at `g`, π2's setup commitment `g`'s honest
 one, a choice in scope, π1's proof made (π1's Fiat–Shamir Keccak-f[1600]) with π1's recorded graph returning its
 claims, π2's proof made: the traced frame check draws a head, and accepts unless its `α` is in `alphaBad`. -/
-theorem honest_accepts (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
+theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Pi2.Complete.AlgebraFacts F)
+    (hp : Pi1Honest) (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (g : KeccakState → KeccakState) (program : Spec.KeccakVm.Program) (st : Setup)
     {sc : LeanPcs.Prover.Committed (circuitAt d st.pi1).setupShape}
     (hsc : Id.run (LeanPcs.Prover.commit (M := Id) g (circuitAt d st.pi1).setupShape
@@ -245,9 +245,9 @@ theorem honest_accepts (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Comple
   obtain ⟨publicInput', s₁, s₂, hpo', hrun1, hrun2⟩ := verifyT_parts g hT
   rw [hpo] at hpo'
   cases hpo'
-  have hfold : inst.spec.fold = .values := hd.fold d hdd st.pi1
+  have hfold : inst.spec.fold = F := hd.fold d hdd st.pi1
   have hfacts : Pi2.Sound.Facts inst := hd.facts d hdd st
-  have hhs := post_tailWith_values g inst.spec head hfold _ _ _ hrun2
+  have hhs := post_tailWith g inst.spec head _ _ _ hrun2
   obtain ⟨hhl, hh40⟩ := post_headWith g inst.spec _ _ _ _ hrun1
   have hreads3 : inst.spec.reads = List.replicate 3 .hash := hd.reads d hdd st.pi1
   rw [hreads3] at hhl
@@ -281,7 +281,7 @@ theorem honest_accepts (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Comple
   have hrl : reads.length = 120 := by
     rw [hreads, Recursion.Reduce.length_flatten_claimHash, hlen1]
   have hreads3' : inst.spec.reads = [.hash, .hash, .hash] := hreads3
-  have hrow : inst.spec.logRow = Pi2.Sound.foldLogRow .values := hd.logRow d hdd st.pi1
+  have hrow : inst.spec.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd st.pi1
   obtain ⟨hwr, hwo, hqr, hqo, hhash, hwl, hwv, hsl, hsv, hql, hqv⟩ :=
     (hA inst g claim reads w choice.publicInput stream wCom qCom head hfold hfacts hpo hreads3' hrow hrl hsig
       hholds hsat hstr hhead halpha).2 reduced hver
