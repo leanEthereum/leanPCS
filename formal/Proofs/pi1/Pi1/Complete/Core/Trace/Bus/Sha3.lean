@@ -93,7 +93,8 @@ theorem sha3_tuple (R : ℕ → K) (base cnt : ℕ) (addr : SP) (a : K) (rs : Li
     {c : ℕ} (hc : c < 13) (hx : Sha3Canonical c (cells.getD c 0))
     (hR : ∀ l < 25, R (base + l) = (stateLanes cells).getD l 0) (hcnt : R (cnt + c) = (rs.getD c default).2)
     (hcell : cells.getD c 0 = (rs.getD c default).1) (ha : spEval R addr = a) :
-    ev R (mtS addr (vr (cnt + c) e) (sha3Limbs base c)) = mtT a (kc e * (rs.getD c default).2) (rs.getD c default).1 := by
+    ev R (mtS addr (vr (cnt + c) e) (sha3Limbs base c)) =
+      mtT a (kc e * (rs.getD c default).2) (rs.getD c default).1 := by
   rw [sha3Limbs, eval_mtS, ha, spEval_vr, hcnt, sha3_cell R base cells hc hx hR, hcell]
 
 /-- The columns of a `SHA3` row. -/

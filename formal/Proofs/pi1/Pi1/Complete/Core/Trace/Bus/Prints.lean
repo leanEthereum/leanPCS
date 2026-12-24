@@ -117,7 +117,9 @@ end
 /-- info: 'Pi1.Complete.Core.BusBalanced.prod_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.BusBalanced.prod_eq
 
-/-- info: 'Pi1.Complete.Core.Trace.Bus.traceFacts_of_copies' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/--
+info: 'Pi1.Complete.Core.Trace.Bus.traceFacts_of_copies' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
 #guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.traceFacts_of_copies
 
 /-- info: 'Pi1.Complete.Core.Trace.Bus.run_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
