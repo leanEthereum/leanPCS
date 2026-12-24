@@ -378,15 +378,6 @@ theorem sim_chiA (t b : WireState) (ht : t.size = 1600) :
 
 /-! ## ι -/
 
-theorem shift_and_one (rc : UInt64) (z : ℕ) (hz : z < 64) :
-    (rc >>> z.toUInt64 &&& 1 = 1) ↔ rc.toNat.testBit z = true := by
-  rw [← UInt64.toNat_inj, UInt64.toNat_and, UInt64.toNat_shiftRight]
-  have hz' : z.toUInt64.toNat % 64 = z := by
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']
-    omega
-  rw [hz', UInt64.toNat_one, Nat.and_one_is_mod, Nat.testBit, Nat.one_and_eq_mod_two]
-  rcases Nat.mod_two_eq_zero_or_one (rc.toNat >>> z) with h | h <;> simp [h]
-
 theorem sim_iotaA (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
     SimR (Q.iotaA a rc) (Kc3Circuit.Builder.iota (a.map srcTr) rc)
       (fun s s' => s' = s.map srcTr ∧ s.size = 1600) := by
@@ -400,12 +391,12 @@ theorem sim_iotaA (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
     have hsa : Spec.Membership.Build.WireState.at s 0 i = Spec.Membership.Build.WireState.at a 0 i :=
       hs.getD (by omega)
     by_cases hb : rc.toNat.testBit i = true
-    · rw [ite_eq_left ((shift_and_one rc i hi).mpr hb), ite_eq_left hb, hsa, get_map]
+    · rw [ite_eq_left ((Base.testBit_lane rc i hi).mpr hb), ite_eq_left hb, hsa, get_map]
       refine (sim_not _).bind_left fun v c hvc => SimR.pure ⟨_, rfl, ?_⟩
       subst hvc
       rw [← hlen]
       exact hs.set (by omega) v
-    · rw [ite_eq_right (fun h => hb ((shift_and_one rc i hi).mp h)), ite_eq_right hb, get_map]
+    · rw [ite_eq_right (fun h => hb ((Base.testBit_lane rc i hi).mp h)), ite_eq_right hb, get_map]
       refine SimR.pure ⟨s, rfl, ?_⟩
       have := hs.keep (by omega)
       rw [hlen, show Spec.Membership.Build.WireState.at a 0 i = a.getD i .zero by

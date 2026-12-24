@@ -36,11 +36,6 @@ where
     rw [← membership_point_eq, ← membership_point_eq, ← membership_point_eq]
     exact Base.Novel.point_xor a b
 
-theorem foldl_add_sum {M ι : Type} [AddCommMonoid M] (f : ι → M) : ∀ (l : List ι) (a : M),
-    l.foldl (fun s p ↦ s + f p) a = a + (l.map f).sum
-  | [], a => by simp
-  | x :: l, a => by rw [List.foldl_cons, foldl_add_sum f l, List.map_cons, List.sum_cons, add_assoc]
-
 /-- **The prover's group sums at a point are the PIOP's pushes there**, the indicators `Z_V / d_p` and the cells
 `w(x + ω_k)` given. -/
 theorem groups_sum_eq {c : Circuit} (S : Shape c) (wP : E[X]) (gammas : Nat → E) (t : E)
@@ -132,7 +127,7 @@ theorem qValues_getD {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.logN)
   have hkl : ∀ (l : List Nat) (f : Nat → K), kE ((l.map f).sum) = (l.map fun p ↦ kE (f p)).sum := fun l f ↦ by
     rw [kE_eq_ofKHom, map_list_sum, List.map_map]; rfl
   have hkm : ∀ a b : K, kE (a * b) = kE a * kE b := fun a b ↦ map_mul ofKHom a b
-  simp only [foldl_add_sum, zero_add, hkl, hkm]
+  simp only [Base.foldl_add_eq, zero_add, hkl, hkm]
   rw [hw i hi, ← ht, groups_sum_eq S wP gammas t
       (fun p ↦ kE (QuotientSecurity.sq^[m] (dPoint m i)) * kE ((batchInverse xs).getD p 0)) hinv
       (fun k ↦ kE (wD.getD (i ^^^ k) 0)) hcell,

@@ -481,11 +481,6 @@ theorem getD_zero_of_fits {q : Quot} (hh : q.holds = true) (hf : q.fits = true) 
   · exact hf i ⟨i - q.count, by omega, by omega⟩
   · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]; rfl
 
-theorem foldl_add_sum {α : Type} (f : α → E) : ∀ (l : List α) (a : E),
-    l.foldl (fun acc x ↦ acc + f x) a = a + (l.map f).sum
-  | [], a => by simp
-  | x :: l, a => by rw [List.foldl_cons, foldl_add_sum f l, List.map_cons, List.sum_cons]; ring
-
 /-- **A table's part at `c2Of`'s arguments**, with the quotient's own coefficients (`quoOfT`). -/
 theorem honest_part_quo {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
     (hF : TraceFacts trace program publicInput)
@@ -584,7 +579,7 @@ theorem constraint_exact {trace : Trace} {program : Spec.KeccakVm.Program} {publ
         subst hq
         exact ⟨hh0, fun i hi ↦ getD_zero_of_fits hh0 hf0 (le_trans (public_count_le trace.shape) hi)⟩)
     refine ⟨hok'.1, hok'.2, fun a ↦ ?_⟩
-    rw [sumParts_getD, List.foldl_append, foldl_add_sum, foldl_add_sum, zero_add, List.map_singleton,
+    rw [sumParts_getD, List.foldl_append, Base.foldl_add_eq, Base.foldl_add_eq, zero_add, List.map_singleton,
       List.sum_singleton, List.map_map]
     rfl
 

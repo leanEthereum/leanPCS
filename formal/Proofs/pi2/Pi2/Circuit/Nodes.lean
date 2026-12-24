@@ -176,11 +176,6 @@ theorem sub_slice (S : Spec.Bytes) (o a n m : Nat) (h : a + n ≤ m) :
     (((S.drop o).take m).drop a).take n = (S.drop (o + a)).take n := by
   rw [List.drop_take, List.take_take, List.drop_drop, Nat.min_eq_left (by omega), Nat.add_comm]
 
-/-- Within bounds, `bytesAt S o n` is `S` with `o` bytes dropped and `n` taken. -/
-theorem bytesAt_eq (S : Spec.Bytes) {o n : Nat} (h : o + n ≤ S.length) : Spec.bytesAt S o n = (S.drop o).take n := by
-  unfold Spec.bytesAt
-  rw [show n - (S.length - o) = 0 by omega, List.replicate_zero, List.append_nil]
-
 variable {tr : Trace}
 
 /-- **A packing of the stream's hashed bytes is their word.** -/
@@ -212,7 +207,7 @@ theorem input_hashed (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck 
   have hr : ∀ a n, offset ≤ a → a + n ≤ offset + len → ∀ i, a ≤ i → i < a + n →
       i < tr.hashed.size ∧ tr.hashed.getD i false = true := fun a n h1 h2 i hi1 hi2 ↦
     ⟨by omega, by have := hh (i - offset) (by omega); rwa [Nat.add_sub_cancel' (by omega)] at this⟩
-  rw [bytesAt_eq _ hS]
+  rw [Base.Evm.bytesAt_eq hS]
   unfold inputOf
   refine ⟨hL, ?_⟩
   split
@@ -277,7 +272,7 @@ theorem input_free {id offset : Nat} (hlen : offset + 24 ≤ tr.hashed.size)
   have hw2 := take8_wordBe (streamOf c F tr w) (a := offset) (F.val c w ((limbsOf tr id).getD 2 0)).lane
     (by omega) fun q hq' ↦ by
       rw [hbyte _ (by omega), show q / 8 = 0 by omega, show q % 8 = q by omega]
-  rw [bytesAt_eq _ hS]
+  rw [Base.Evm.bytesAt_eq hS]
   refine ⟨hL, ?_⟩
   unfold inputOf scalarOfBytes eNew
   simp only [ite_true]
@@ -451,7 +446,7 @@ theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F t
     unfold msgBit byteBit
     rw [getD_take_drop' _ (by omega), show (8 * (offset + len - 1 - e / 8) + e % 8) / 8 = offset + (len - 1 - e / 8) by omega,
       show (8 * (offset + len - 1 - e / 8) + e % 8) % 8 = e % 8 by omega]
-  rw [bytesAt_eq _ hS]
+  rw [Base.Evm.bytesAt_eq hS]
   generalize hB : ((streamOf c F tr w).drop offset).take len = B at hβ
   have hBl : B.length = len := by rw [← hB]; simp; omega
   -- The limb as a sum over the read's exponents.

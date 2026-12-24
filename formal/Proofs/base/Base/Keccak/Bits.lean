@@ -231,6 +231,18 @@ theorem round_apply (t : Bits) (rc : UInt64) (x y z : ℕ) (hx : x < 5) :
 theorem keccakF_congr {s s' : Bits} (h : BitsEq s s') : BitsEq (KeccakBits.keccakF s) (KeccakBits.keccakF s') :=
   foldl_round_congr _ h
 
+/-- Bit `t` of byte `k` of a lane's little-endian bytes is the lane's bit `8k + t`. -/
+theorem wordBytes_bit (w : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
+    ((LeanVM.Protocol.KeccakHash.wordBytes w).getD k 0).toNat.testBit t = w.toBitVec.getLsbD (8 * k + t) := by
+  simp only [LeanVM.Protocol.KeccakHash.wordBytes, Nat.toUInt64_eq, UInt64.ofNat_mul, UInt64.reduceOfNat,
+    List.getD_eq_getElem?_getD, List.length_map, List.length_range, hk, getElem?_pos, List.getElem_map,
+    List.getElem_range, Option.getD_some, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.toNat_mul,
+    UInt64.reduceToNat, UInt64.toNat_ofNat', Nat.reducePow, Nat.mul_mod_mod, Nat.reduceDvd, Nat.mod_mod_of_dvd]
+  have h1 : 8 * k % 64 = 8 * k := Nat.mod_eq_of_lt (by omega)
+  rw [h1, show (256 : Nat) = 2 ^ 8 from rfl, Nat.testBit_mod_two_pow, Nat.testBit_shiftRight,
+    ← UInt64.toNat_toBitVec, BitVec.testBit_toNat]
+  simp [ht]
+
 end Base.Keccak
 
 end

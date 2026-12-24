@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Trace.Run
 public import KeccakVmProofs.Tables
 public import Pi1.Complete.Core.Trace.Copies.Sha3
+public import Base.Field.Facts
 
 /-!
 # The honest trace's rows

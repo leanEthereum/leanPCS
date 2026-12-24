@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.AtT.Digits
+public import Base.Facts
 
 /-!
 # The constraint quotient's relation at `t`
@@ -29,15 +30,6 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Cod
 
 /-! ## The lift -/
 
-theorem foldl_range'_mul (f : ℕ → E) : ∀ (k r : ℕ) (a : E),
-    (List.range' r k).foldl (fun acc j ↦ acc * f j) a = a * ∏ j ∈ range k, f (r + j)
-  | 0, _, a => by simp
-  | k + 1, r, a => by
-    rw [List.range'_succ, List.foldl_cons, foldl_range'_mul f k (r + 1), Finset.prod_range_succ']
-    simp only [Nat.add_zero]
-    rw [Finset.prod_congr rfl fun j _ ↦ show f (r + 1 + j) = f (r + (j + 1)) by rw [Nat.add_assoc, Nat.add_comm 1 j]]
-    ring
-
 theorem iterate_sq_succ (t : E) (j : ℕ) :
     QuotientSecurity.sq^[j + 1] t = QuotientSecurity.sq^[j] t * (QuotientSecurity.sq^[j] t + 1) := by
   rw [Function.iterate_succ_apply']; unfold QuotientSecurity.sq; ring
@@ -46,7 +38,7 @@ theorem iterate_sq_succ (t : E) (j : ℕ) :
 theorem lift_mul (t : E) {n r m : ℕ} (hrm : r ≤ m) (hm : m < n) :
     vanishingRatioE (digitsE t n) r m * QuotientSecurity.sq^[r] t = QuotientSecurity.sq^[m] t := by
   unfold vanishingRatioE
-  rw [foldl_range'_mul _ (m - r) r 1, one_mul]
+  rw [Base.foldl_range'_mul _ (m - r) r 1, one_mul]
   obtain ⟨k, rfl⟩ : ∃ k, m = r + k := ⟨m - r, by omega⟩
   rw [Nat.add_sub_cancel_left]
   have hd : ∀ j ∈ range k, (digitsE t n)[r + j]! + 1 = QuotientSecurity.sq^[r + j] t + 1 := fun j hj ↦ by

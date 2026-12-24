@@ -128,14 +128,6 @@ theorem fractionOf_foldl_den' {ι : Type} (l : List ι) (F : Option (E × E) →
     | none => simp [addFraction, fractionOf]
     | some p => obtain ⟨a, b⟩ := p; simp [addFraction, fractionOf]
 
-theorem mem_of_mem_zipIdx {β : Type} : ∀ (l : List β) (n : Nat) (x : β × Nat), x ∈ l.zipIdx n → x.1 ∈ l
-  | [], _, _, h => by simp at h
-  | y :: l, n, x, h => by
-    rw [List.zipIdx_cons] at h
-    rcases List.mem_cons.mp h with rfl | h
-    · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (mem_of_mem_zipIdx l (n + 1) x h)
-
 /-- **The pushes' weighted fraction has a nonzero denominator** when every group's entry of `at_t` has (`κ` empty). -/
 theorem pushesWeighted_den_ne {c : Circuit} (hk : c.kappa = []) (at_ : AtT) (p q : Array E) (k : E)
     (h : ∀ e ∈ at_.groups, e.2 ≠ 0) : (pushesWeighted (VerifierSpec.of c) at_ p q k).2 ≠ 0 := by
@@ -148,7 +140,7 @@ theorem pushesWeighted_den_ne {c : Circuit} (hk : c.kappa = []) (at_ : AtT) (p q
   · simp only [fractionOf, Option.getD_none, one_mul]
     refine List.prod_ne_zero fun h0 ↦ ?_
     obtain ⟨⟨⟨g, e⟩, gi⟩, hx, hx0⟩ := List.mem_map.mp h0
-    exact h e (List.of_mem_zip (mem_of_mem_zipIdx _ 0 _ hx)).2 hx0
+    exact h e (List.of_mem_zip (Base.mem_of_mem_zipIdx hx)).2 hx0
   · rintro acc ⟨⟨g, n, d⟩, gi⟩
     exact ⟨_, rfl⟩
 

@@ -1,6 +1,8 @@
 module
 
 public import Pi2.Circuit.Ports
+public import Base.Evm.Words
+public import Pi1.Bytes
 
 /-!
 # π2's compiled circuit: a hashed claim's message spells its claim
@@ -80,7 +82,7 @@ theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {wor
         obtain ⟨cs, hcs, rfl⟩ := h
         have ha := hroot a rfl
         simp only [List.flatMap_cons, chunkBytes, restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
-        have e1 : Spec.bytesAt S a 32 = (S.drop a).take 32 := bytesAt_eq S (by omega)
+        have e1 : Spec.bytesAt S a 32 = (S.drop a).take 32 := Base.Evm.bytesAt_eq (by omega)
         have e2 : (Spec.bytesAt S (a + 32) 32).take 8 = (S.drop (a + 32)).take 8 := by
           unfold Spec.bytesAt
           rw [List.take_append_of_le_length (by simp; omega), List.take_take, Nat.min_eq_left (by omega)]
@@ -240,28 +242,6 @@ theorem uint8_ext_bits {a b : UInt8} (h : ∀ t < 8, a.toNat.testBit t = b.toNat
   · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le a.toNat_lt (Nat.pow_le_pow_right (by decide) (by omega))),
       Nat.testBit_lt_two_pow (lt_of_lt_of_le b.toNat_lt (Nat.pow_le_pow_right (by decide) (by omega)))]
 
-theorem wordBe_beWord (B : Spec.Bytes) (hB : B.length = 8) : wordBe (beWord B) = B := by
-  apply List.ext_getElem
-  · simp [wordBe, hB]
-  · intro q h1 h2
-    have hq : q < 8 := by simpa [wordBe] using h1
-    rw [← List.getD_eq_getElem _ 0 h1, ← List.getD_eq_getElem _ 0 h2, wordBe_getD _ hq]
-    apply uint8_ext_bits
-    intro t ht
-    rw [shift_byte_bit _ (by omega) ht, beWord_bit _ (by omega), hB]
-    simp only [show 8 * (7 - q) + t < 8 * 8 by omega, decide_true, Bool.true_and]
-    unfold byteBit
-    rw [show 8 - 1 - (8 * (7 - q) + t) / 8 = q by omega, show (8 * (7 - q) + t) % 8 = t by omega]
-
-/-- **An element's bytes of its 24 bytes are those bytes.** -/
-theorem scalarBytes_scalarOfBytes (B : Spec.Bytes) (hB : B.length = 24) : scalarBytes (scalarOfBytes B) = B := by
-  unfold scalarOfBytes scalarBytes eNew
-  simp only
-  rw [wordBe_beWord _ (by simp; omega), wordBe_beWord _ (by simp; omega), wordBe_beWord _ (by simp; omega)]
-  conv_rhs => rw [← List.take_append_drop 8 B, ← List.take_append_drop 8 (B.drop 8)]
-  rw [List.drop_drop, List.take_of_length_le (l := B.drop 16) (by simp; omega)]
-  simp [List.append_assoc]
-
 /-- A constant element's word, past its first 8 bytes, is its bytes. -/
 theorem elementWord_drop (x : E) : (elementWord x).drop 8 = scalarBytes x := by
   unfold elementWord scalarBytes
@@ -358,8 +338,8 @@ theorem chunk_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c 
       have hX : X[x]! = .elem (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) := by
         rw [hXc x hxs (by rw [hN]; rfl), hN]; rfl
       have hB : scalarBytes (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) = ((streamOf c F tr w).drop o).take 24 := by
-        rw [bytesAt_eq _ (by rw [streamOf_length]; exact hlen)]
-        exact scalarBytes_scalarOfBytes _ (by simp [streamOf_length]; omega)
+        rw [Base.Evm.bytesAt_eq (by rw [streamOf_length]; exact hlen)]
+        exact Pi1.Bytes.scalarBytes_scalarOfBytes (by simp [streamOf_length]; omega)
       rw [hcb]
       simp only [chunkBytes, hX, Value.toE, hB]
       exact streamMBits_ok hok hw hb o 24 (hst o 24 (by rw [hcb]))

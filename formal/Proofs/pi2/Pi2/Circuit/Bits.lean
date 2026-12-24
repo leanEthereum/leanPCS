@@ -4,6 +4,7 @@ public import Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.Abel
 public import Mathlib.Tactic.Ring
+public import Base.Field.Facts
 
 /-!
 # π2's circuit: bits as words of `K`

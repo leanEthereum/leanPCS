@@ -524,26 +524,26 @@ theorem towerTheta_getD (j : ℕ) (hj : j < 6) : towerTheta.getD j 0 = ofK (gK ^
   by_cases h5 : j = 5
   · rw [ite_eq_left (by rw [towerStages_eq]; omega), h5, gen_eq_ofK, show thetaExp 5 = 1 by norm_num [thetaExp],
       pow_one]
-  · rw [ite_eq_right (by rw [towerStages_eq]; omega), UniSound.epow_eq_pow, gen_eq_ofK, ← FlockSound.ofK_pow]
+  · rw [ite_eq_right (by rw [towerStages_eq]; omega), UniSound.epow_eq_pow, gen_eq_ofK, ← ofK_pow]
     rfl
 
 /-- **`θ_j ∈ F_(j+1)`.** -/
 theorem theta_inF (j : ℕ) (hj : j < 6) : InF (j + 1) (towerTheta.getD j 0) := by
-  rw [towerTheta_getD j hj, InF, ← FlockSound.ofK_pow, theta_K_fixed j hj]
+  rw [towerTheta_getD j hj, InF, ← ofK_pow, theta_K_fixed j hj]
 
 /-- **`θ_j ∉ F_j`**: `θ_j + θ_j^(|F_j|) ≠ 0`, from `orderOf_g = 2^64 − 1`. -/
 theorem theta_conj_ne (j : ℕ) (hj : j < 6) :
     towerTheta.getD j 0 + conjugate (towerTheta.getD j 0) j ≠ 0 := by
-  rw [conjugate_eq, towerTheta_getD j hj, ← FlockSound.ofK_pow]
+  rw [conjugate_eq, towerTheta_getD j hj, ← ofK_pow]
   intro h
   exact theta_K_not_fixed j hj (ofK_injective ((FlockSound.add_eq_zero_iff_eq'.mp h).symm))
 
 theorem epow_gen_eq (i : ℕ) : epow gen i = ofK (gK ^ i) := by
-  rw [UniSound.epow_eq_pow, gen_eq_ofK, FlockSound.ofK_pow]
+  rw [UniSound.epow_eq_pow, gen_eq_ofK, ofK_pow]
 
 /-- `x^i ∈ F_6 = K`. -/
 theorem epow_gen_inF (i : ℕ) : InF 6 (epow gen i) := by
-  rw [epow_gen_eq, InF, ← FlockSound.ofK_pow, show (2 : ℕ) ^ 2 ^ 6 = 2 ^ 64 by norm_num,
+  rw [epow_gen_eq, InF, ← ofK_pow, show (2 : ℕ) ^ 2 ^ 6 = 2 ^ 64 by norm_num,
     LeanVM.Parameters.K.pow_two_pow_sixtyFour]
 
 /-! ## `towerLeaves`: the decomposition of `x^i` over the tower -/

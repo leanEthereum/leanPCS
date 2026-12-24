@@ -392,14 +392,6 @@ theorem post_sumcheckPairsDrawn (claim degree vars : Nat) (narrowed : Bool) :
       simp only [Array.length_toList]
       omega
 
-theorem mem_zipIdx_fst {ι : Type} : ∀ (l : List ι) (n : Nat) {x : ι × Nat}, x ∈ l.zipIdx n → x.1 ∈ l
-  | [], _, _, h => by simp at h
-  | a :: l, n, x, h => by
-    rw [List.zipIdx_cons, List.mem_cons] at h
-    rcases h with rfl | h
-    · exact List.mem_cons_self ..
-    · exact List.mem_cons_of_mem _ (mem_zipIdx_fst l (n + 1) h)
-
 /-- **`batch`**: the sumcheck, the stacks' values, each claim's weight, the terminal. -/
 theorem sim_batch {w : Val} {combined : List (Commitment × Combined Nat)}
     {combined' : List (Commitment × Combined E)} (hc : Rel.R w combined combined')
@@ -427,7 +419,7 @@ theorem sim_batch {w : Val} {combined : List (Commitment × Combined Nat)}
   sop
   refine SimAt.bind (SimAt.foldlM_inv (fun x ↦ x.1.1 ∈ combined) (fun _ ↦ True)
     (fun w2 a b x x' hw2 hab hx hP _ ↦ ?_) (fun _ _ _ _ ↦ Post.mono (Post.true' _) fun _ _ ↦ trivial) (by srel)
-    (by srel) (fun x hx ↦ (List.of_mem_zip (mem_zipIdx_fst _ _ hx)).1) trivial) fun w3 q q' hw3 hq ↦ ?_
+    (by srel) (fun x hx ↦ (List.of_mem_zip (Base.mem_of_mem_zipIdx hx)).1) trivial) fun w3 q q' hw3 hq ↦ ?_
   · obtain ⟨sum, scale, openings⟩ := a
     obtain ⟨sum', scale', openings'⟩ := b
     obtain ⟨⟨⟨commitment, claim⟩, value⟩, k⟩ := x

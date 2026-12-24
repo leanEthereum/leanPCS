@@ -4,6 +4,7 @@ module
 public import Membership.Zk.Compose.Reveal.Reveal
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic
+public import Base.Field.Facts
 
 /-!
 # The Lagrange basis of an additive subgroup meets `LagrangeAt`

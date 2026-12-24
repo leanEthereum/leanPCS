@@ -26,7 +26,8 @@ theorem keccak256_bit (data : Spec.Bytes) {p : Nat} (hp : p < 256) :
       wordBytes (Keccak.lane (Id.run (Spec.keccakStateWith Spec.keccakPerm data)) i) := rfl
   rw [e]
   unfold msgBit
-  rw [flatMap_chunk_getD _ (fun _ ↦ rfl) 4 _ (by omega), wordBytes_bit _ (by omega) (Nat.mod_lt _ (by decide)), sbit_eq,
+  rw [flatMap_chunk_getD _ (fun _ ↦ rfl) 4 _ (by omega),
+    Base.Keccak.wordBytes_bit _ (by omega) (Nat.mod_lt _ (by decide)), sbit_eq,
     show p / 8 / 8 = p / 64 by omega, show 8 * (p / 8 % 8) + p % 8 = p % 64 by omega]
 
 theorem beWord_toNat_aux (B : Spec.Bytes) :

@@ -111,11 +111,11 @@ theorem cvLoop_eq (N : Nat) (a b c : Array UInt64) (table : Array (Array K)) (pr
     have hi : i < 8 := by simpa using h2
     rw [List.getElem_map, List.getElem_range, Array.getElem_toList, ← getElem!_pos _ i (by
       simpa using h1)]
-    erw [houter.2 i hi]
+    rw [houter.2 i hi]
     rw [replicate_getElem! _ hi, zero_add]
     refine Finset.sum_congr rfl fun w _ ↦ ?_
     split
-    · erw [(hinner w).2 i hi]
+    · rw [(hinner w).2 i hi]
       rw [replicate_getElem! _ hi, zero_add]
       rfl
     · rfl

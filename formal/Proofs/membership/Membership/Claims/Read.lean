@@ -5,6 +5,7 @@ public import Membership.Claims.Setup
 public import Membership.Claims.Cut
 public import Membership.Claims.Ntt
 import Base.Ntt.Novel
+import Base.Heap.Tree
 
 /-!
 # The tables, read as F1's messages and index
@@ -191,14 +192,6 @@ theorem cellAt_odd_one (R : ℕ) : cellAt (2 * R + 1) 1 = 4 * R + 2 := by
   have : (2 * R + 1) % 2 = 1 := by omega
   simp [cellAt, Nat.and_one_is_mod, this]; omega
 
-theorem xor_one_odd (R : ℕ) : (2 * R + 1) ^^^ 1 = 2 * R := by
-  have h1 : ((2 * R + 1) ^^^ 1) % 2 = 0 := by rw [Nat.xor_mod_two_eq]; omega
-  have h2 : ((2 * R + 1) ^^^ 1) >>> 1 = R := by
-    rw [Nat.shiftRight_xor_distrib, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, pow_one,
-      show (2 * R + 1) / 2 = R by omega, show (1 : ℕ) / 2 = 0 by norm_num, Nat.xor_zero]
-  rw [Nat.shiftRight_eq_div_pow, pow_one] at h2
-  omega
-
 variable {wiring}
 
 /-- `y_r + j` as a point: `point (2 rowIdx r + j)`. -/
@@ -228,7 +221,7 @@ theorem idx_vCell (r : (params wiring).R') (j : Fin 2) :
     4 * rowIdx r + ((Membership.F1.vCell (params wiring) r j).2 : ℕ) from Membership.F0.idx_eq _]
   fin_cases j
   · simp [Membership.F1.vCell, cellAt_odd_one]
-  · simp [Membership.F1.vCell, xor_one_odd, cellAt_even_one]
+  · simp [Membership.F1.vCell, Heap.xor_one_odd, cellAt_even_one]
 
 /-- The position `2 · rowIdx r + j` is below `2^23`. -/
 theorem pos_lt (r : (params wiring).R') (j : Fin 2) : 2 * rowIdx r + j < 2 ^ 23 := by

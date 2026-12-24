@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Ids.BTower
+public import Base.Facts
 
 @[expose] public section
 
@@ -92,18 +93,12 @@ theorem splitLevel_toList (parts : Array E) (j : ℕ) :
   | nil => simp
   | cons c l ih => intro acc; rw [List.foldl_cons, ih]; simp
 
-theorem arr_ext {a b : Array E} (hs : a.size = b.size) (h : ∀ t < a.size, a.getD t 0 = b.getD t 0) : a = b := by
-  refine Array.ext hs fun t h1 h2 ↦ ?_
-  have := h t h1
-  rwa [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1, Array.getD_eq_getD_getElem?,
-    Array.getElem?_eq_getElem h2, Option.getD_some, Option.getD_some] at this
-
 theorem splitLevel_eq (parts : Array E) (j : ℕ) :
     splitLevel parts j = leafSplit UniStatement.Flock.towerTheta j parts := by
   have hl := splitLevel_toList parts j
   have hsz : (splitLevel parts j).size = 2 * parts.size := by
     rw [← Array.length_toList, hl, length_flatMap_pair, Array.length_toList]
-  refine arr_ext (by rw [hsz, leafSplit_size]) fun t ht ↦ ?_
+  refine Base.array_ext_getD (by rw [hsz, leafSplit_size]) fun t ht ↦ ?_
   rw [hsz] at ht
   rw [leafSplit_getD _ _ _ _ ht, ← toList_getD, hl, getD_flatMap_pair _ _ _ _ (by rwa [Array.length_toList]),
     toList_getD]

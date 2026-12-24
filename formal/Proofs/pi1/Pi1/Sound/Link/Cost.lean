@@ -67,7 +67,7 @@ theorem keccak256RateWith_calls (d : Bytes) :
 /-- `keccak256With` makes one call a block of the input. -/
 theorem keccak256With_calls (d : Bytes) :
     Calls (keccak256With Rpm.queryPermutation d) (LeanPcs.VCalls.blocks d.length) := by
-  rw [keccak256With_eq_take]
+  rw [Pi1.Bytes.keccak256With_eq_take]
   exact (calls_map_iff _ _ _).mpr (keccak256RateWith_calls d)
 
 /-! ## Reads and checks make no call -/

@@ -32,15 +32,6 @@ theorem ok_requireZeros (zs : List E) (c : KeccakChannel) :
   rw [runC_requireZeros, PcsUse.recorded_pure]
   exact always_pure fun _ _ ↦ rfl
 
-/-- Keccak-256 is its rate's first 32 bytes. -/
-theorem keccak256With_eq_take {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
-    (d : Bytes) : keccak256With π d = (fun out ↦ out.take 32) <$> keccak256RateWith π d := by
-  simp only [Spec.keccak256With, LeanVM.Protocol.KeccakHash.keccak256With, keccak256RateWith,
-    Spec.keccakStateWith, map_bind, Functor.map_map, map_pure]
-  rw [map_eq_bind_pure_comp]
-  refine bind_congr fun s ↦ ?_
-  simp only [Function.comp_apply, Pi1.Bytes.rateBytes_take]
-
 /-- **A draw**: a sponge run of the absorbed bytes in the calls, its challenges read off the run's end rate, the state
 its first 32 bytes, everything read absorbed. -/
 theorem ok_draw (d : Draw) (c : KeccakChannel) :
@@ -49,11 +40,11 @@ theorem ok_draw (d : Draw) (c : KeccakChannel) :
   unfold Ok
   cases d with
   | plain =>
-    rw [runC_drawPlain, keccak256With_eq_take, Functor.map_map, PcsUse.recorded_map]
+    rw [runC_drawPlain, Pi1.Bytes.keccak256With_eq_take, Functor.map_map, PcsUse.recorded_map]
     exact always_map ((always_recorded_keccak256RateWith _).mono fun p ⟨t, ht, he⟩ a ha ↦
       ⟨t, ht, by cases ha; rw [he, Pi1.Bytes.challengeOf_take]; rfl, by rw [he]⟩)
   | narrow =>
-    rw [runC_drawNarrow, keccak256With_eq_take, Functor.map_map, PcsUse.recorded_map]
+    rw [runC_drawNarrow, Pi1.Bytes.keccak256With_eq_take, Functor.map_map, PcsUse.recorded_map]
     exact always_map ((always_recorded_keccak256RateWith _).mono fun p ⟨t, ht, he⟩ a ha ↦
       ⟨t, ht, by cases ha; rw [he, Pi1.Bytes.challengeOf_take]; rfl, by rw [he]⟩)
   | wide n =>

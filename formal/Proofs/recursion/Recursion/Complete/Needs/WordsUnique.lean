@@ -43,11 +43,6 @@ theorem stackWordFast_len (μ R : ℕ) (stack : Array K) (x : ℕ) :
   unfold LeanVM.Prover.stackWordFast LeanVM.Prover.stackWordFast.stackWordOf
   simp
 
-/-- A successful `mapM` keeps the length. -/
-theorem mapM_length {α β : Type} {f : α → Option β} {l : List α} {bs : List β} (h : l.mapM f = some bs) :
-    bs.length = l.length :=
-  ((Pi2.Sound.mapM_option_some_iff f l bs).mp h).length_eq.symm
-
 section Tree
 
 variable {A : Bytes → Option Digest320} (hA : ShakeInj A)
@@ -72,8 +67,8 @@ theorem levelsOf_inj : ∀ (k : ℕ) (L₁ L₂ : Array Digest320) (ls₁ ls₂ 
     obtain rfl : L₁ :: rest₁ = ls₁ := Option.some.inj e₁
     obtain rfl : L₂ :: rest₂ = ls₂ := Option.some.inj e₂
     rw [Pi1.Complete.Bad.getD_toArray_cons, Pi1.Complete.Bad.getD_toArray_cons] at hr
-    have hl₁ := mapM_length hps₁
-    have hl₂ := mapM_length hps₂
+    have hl₁ := Base.length_mapM_option hps₁
+    have hl₂ := Base.length_mapM_option hps₂
     simp only [List.length_range] at hl₁ hl₂
     have hp : ps₁.toArray = ps₂.toArray :=
       levelsOf_inj k _ _ _ _ (by simpa using hl₁) (by simpa using hl₂) hrest₁ hrest₂ hr
@@ -107,8 +102,8 @@ theorem rootOf_inj {h : ℕ} {word₁ word₂ : Word} {r : Digest320} (h₁ : Pi
   simp only [Pi2.Sound.rootOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h₁ h₂
   obtain ⟨ls₁, hls₁, lv₁, hlv₁, e₁⟩ := h₁
   obtain ⟨ls₂, hls₂, lv₂, hlv₂, e₂⟩ := h₂
-  have hl₁ := mapM_length hls₁
-  have hl₂ := mapM_length hls₂
+  have hl₁ := Base.length_mapM_option hls₁
+  have hl₂ := Base.length_mapM_option hls₂
   simp only [List.length_range] at hl₁ hl₂
   have hL : ls₁.toArray = ls₂.toArray :=
     levelsOf_inj hA h _ _ _ _ (by simpa using hl₁) (by simpa using hl₂) hlv₁ hlv₂

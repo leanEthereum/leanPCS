@@ -2,6 +2,7 @@
 module
 
 public import KeccakVmProofs.KeccakFlock.TerminalCore
+public import Base.Field.Facts
 
 @[expose] public section
 

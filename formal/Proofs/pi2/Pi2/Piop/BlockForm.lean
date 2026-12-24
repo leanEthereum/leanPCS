@@ -339,10 +339,6 @@ theorem productWeighted_eq (c : Coeff) (a b : Lin) (p q : Nat → E) (gammas : N
   unfold constOf
   cases a.constant <;> cases b.constant <;> dsimp only <;> ring
 
-theorem foldl_add_eq {α : Type} (g : α → E) : ∀ (l : List α) (x : E), l.foldl (fun acc a ↦ acc + g a) x = x + (l.map g).sum
-  | [], _ => by simp
-  | a :: l, x => by rw [List.foldl_cons, foldl_add_eq g l, List.map_cons, List.sum_cons, add_assoc]
-
 /-- `formula_weighted` as its linear part, its weighed constant and the sum of its products. -/
 theorem Formula.weighted_eq (f : Formula) (p q : Nat → E) (gammas : Nat → E) (k : E) :
     f.weighted p q gammas k = (⟨f.lin.terms, none⟩ : Lin).eval p gammas +
@@ -353,7 +349,7 @@ theorem Formula.weighted_eq (f : Formula) (p q : Nat → E) (gammas : Nat → E)
   refine (List.foldl_ext _ (fun acc x ↦ acc + productWeighted x p q gammas k) _ fun acc x _ ↦ ?_).trans ?_
   · obtain ⟨c, a, b⟩ := x
     rfl
-  · rw [foldl_add_eq]
+  · rw [Base.foldl_add_eq]
     rfl
 
 theorem isBlockOn_list_sum {α : Type} (g : α → Array E → Array E → E → E) :
@@ -630,7 +626,7 @@ theorem Lin.eval_bare (l : Lin) (cell gammas : ℕ → E) :
   dsimp only
   rw [foldl_congr_list _ (fun acc (t : Coeff × ℕ) ↦ acc + t.1.eval gammas * cell t.2) _ _ fun _ _ _ ↦ rfl,
     foldl_congr_list _ (fun acc (t : Coeff × ℕ) ↦ acc + t.1.eval gammas * cell t.2) _ _ fun _ _ _ ↦ rfl,
-    foldl_add_eq, foldl_add_eq]
+    Base.foldl_add_eq, Base.foldl_add_eq]
   cases l.constant <;> simp only [zero_add] <;> ring
 
 /-- **`formula_weighted` on the diagonal with weight one is the formula.** -/
@@ -639,7 +635,7 @@ theorem Formula.weighted_diag (f : Formula) (cell gammas : ℕ → E) :
   rw [Formula.weighted_eq]
   unfold Formula.eval
   rw [foldl_congr_list _ (fun acc (x : Coeff × Lin × Lin) ↦ acc + x.1.eval gammas * x.2.1.eval cell gammas *
-    x.2.2.eval cell gammas) _ _ fun _ _ _ ↦ rfl, foldl_add_eq, Lin.eval_bare f.lin]
+    x.2.2.eval cell gammas) _ _ fun _ _ _ ↦ rfl, Base.foldl_add_eq, Lin.eval_bare f.lin]
   have hp : ∀ x ∈ f.products, productWeighted x cell cell gammas 1 =
       x.1.eval gammas * x.2.1.eval cell gammas * x.2.2.eval cell gammas := by
     rintro ⟨c, a, b⟩ _
@@ -689,7 +685,7 @@ theorem pushesWeighted_diag (spec : VerifierSpec) (at_ : AtT) (hplan : PlanDiag 
       dsimp only
       rw [← hplan plan hs v hv gi g constant set hg hpg]
       have hA : ∀ x : E, set.foldl (fun acc a ↦ acc + at! (planAtoms plan v v) a) x =
-          x + (set.map (at! (planAtoms plan v v))).sum := foldl_add_eq _ set
+          x + (set.map (at! (planAtoms plan v v))).sum := Base.foldl_add_eq _ set
       erw [hA, hA]
       rw [one_mul, zero_add, add_comm (kE constant)]
       cases numerator <;> rfl

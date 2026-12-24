@@ -15,6 +15,7 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.LinearAlgebra.Vandermonde
 public import Mathlib.Tactic.LinearCombination
 public import LeanVM.Protocol.RingFields
+public import Base.Field.Facts
 
 @[expose] public section
 

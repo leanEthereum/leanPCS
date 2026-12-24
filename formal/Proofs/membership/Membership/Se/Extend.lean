@@ -70,7 +70,7 @@ theorem ext_query (t : LSpec.Domain) (w : MemWorld) :
   rcases t with (n | data | q) | ⟨data, digest⟩ | leaves
   · have e : (liftM (LSpec.query (.inl (.inl n))) : OracleComp LSpec (LSpec.Range (.inl (.inl n)))) =
         askL (.coin n) := rfl
-    rw [e, MemWorld.run, coin_run] at hz
+    rw [e, MemWorld.run, LeanPcs.Zk.Masked.simulateQ_coin_run] at hz
     simp only [Functor.map_map, support_map, Set.mem_image] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact Ext.refl w

@@ -2,6 +2,7 @@
 module
 
 public import Membership.Claims.Read
+public import Base.Facts
 
 /-!
 # The claims hold of tables only if F1's verifier accepts their polynomials
@@ -245,19 +246,10 @@ noncomputable def normProd (s : E) : E := ∏ k : Fin 23, (1 + QuotientSecurity.
 /-- `∏_{1 ≤ k < 23} (1 + w_k(s))`. -/
 noncomputable def normProd' (s : E) : E := ∏ k : Fin 22, (1 + QuotientSecurity.sq^[(k : ℕ) + 1] s)
 
-theorem foldl_range'_mul (f : ℕ → E) : ∀ (n st : ℕ) (a : E),
-    (List.range' st n).foldl (fun acc k ↦ acc * f k) a = a * ∏ k ∈ range n, f (st + k)
-  | 0, _, a => by simp
-  | n + 1, st, a => by
-    rw [List.range'_succ, List.foldl_cons, foldl_range'_mul f n (st + 1), Finset.prod_range_succ']
-    simp only [add_zero]
-    rw [Finset.prod_congr rfl fun k _ => show f (st + 1 + k) = f (st + (k + 1)) by rw [add_assoc, add_comm 1 k]]
-    ring
-
 /-- The product of `(1 + w_k(s))⁻¹` over `1 ≤ k < 23` is `(normProd' s)⁻¹`. -/
 theorem nRest_eq (s : E) :
     (List.range' 1 (23 - 1)).foldl (fun acc k ↦ acc * (1 + wk s k)⁻¹) 1 = (normProd' s)⁻¹ := by
-  rw [foldl_range'_mul, one_mul, normProd', ← prod_inv_distrib,
+  rw [Base.foldl_range'_mul, one_mul, normProd', ← prod_inv_distrib,
     Fin.prod_univ_eq_prod_range (fun k => (1 + QuotientSecurity.sq^[k + 1] s)⁻¹) 22]
   refine Finset.prod_congr rfl fun k hk => ?_
   rw [wk_eq s (by simp at hk; omega), add_comm 1 k]

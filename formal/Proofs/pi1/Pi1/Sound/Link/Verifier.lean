@@ -125,7 +125,7 @@ theorem always_verify (shape : Shape) (setup : LeanPcs.Commitment) (programIv pu
   refine always_recorded_bind (Pi1.Sound.always_true _) fun p _ ↦ ?_
   rw [PcsUse.recorded_map]
   refine always_map ?_
-  simp only [KeccakChannel.initWith, seedWith, keccak256With_eq_take, bind_assoc, bind_map_left, pure_bind]
+  simp only [KeccakChannel.initWith, seedWith, Pi1.Bytes.keccak256With_eq_take, bind_assoc, bind_map_left, pure_bind]
   refine always_recorded_bind (always_recorded_keccak256RateWith _) fun q hq ↦ ?_
   obtain ⟨t₀, ht₀, he⟩ := hq
   rw [PcsUse.recorded_map]

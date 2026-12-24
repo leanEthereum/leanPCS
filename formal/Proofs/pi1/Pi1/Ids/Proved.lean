@@ -162,16 +162,6 @@ theorem not_relOfWords {RelK : Spec.Bytes → List ℕ → Pi1.Sound.Chain.Words
 
 /-! ## A zero-extended stack's fold -/
 
-theorem foldl_range'_mul (f : ℕ → E) : ∀ (k a : ℕ) (c : E),
-    (List.range' a k).foldl (fun acc j ↦ acc * f j) c = c * ∏ i ∈ Finset.range k, f (a + i)
-  | 0, _, c => by simp
-  | k + 1, a, c => by
-    rw [List.range'_succ, List.foldl_cons, foldl_range'_mul f k (a + 1), Finset.prod_range_succ']
-    simp only [add_zero]
-    rw [show (∏ i ∈ Finset.range k, f (a + 1 + i)) = ∏ i ∈ Finset.range k, f (a + (i + 1)) from
-      Finset.prod_congr rfl fun i _ ↦ by rw [add_assoc, add_comm 1 i]]
-    ring
-
 /-- **`stackFold`**: a zero-extended stack's fold at a point is its multilinear extension at the point's first
 coordinates, times the extension's factors. -/
 theorem stackFold (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E) (hn : w.1 ≤ V) (hr : r.length = V) :
@@ -192,7 +182,7 @@ theorem stackFold (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E) (hn : w.1 �
     simp [stE, stk, hu', List.getD_eq_getElem?_getD]
   have hcube : cubeEq r V u = cubeEq r n u * extOf n V r := by
     unfold extOf
-    rw [foldl_range'_mul, one_mul]
+    rw [Base.foldl_range'_mul, one_mul]
     unfold cubeEq
     conv_lhs => rw [show V = n + (V - n) by omega, Finset.prod_range_add]
     congr 1

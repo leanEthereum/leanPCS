@@ -53,7 +53,7 @@ theorem tailG_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] 
     (choice : CompletenessChoice) :
     φ (tailG fs deployment commitment choice) = tailG (fun x ↦ φ (fs x)) deployment commitment choice := by
   unfold tailG
-  rw [map_natural φ hpure hbind]
+  rw [HashSig.OverPermutation.map_natural φ hpure hbind]
   congr 1
   show NatE @φ _ _
   refine natE_bind @φ hpure hbind (proveAll_natural φ hpure hbind fs fs (failOut choice) _ _ _ _ _) fun proof ↦ ?_
@@ -181,7 +181,7 @@ def setupF (deployment : Deployment) : FComp (Option LeanPcs.Commitment) :=
 /-- `embed` of `setupF` is `setupC`. -/
 theorem embed_setupF (deployment : Deployment) : embed (setupF deployment) = setupC deployment := by
   unfold setupF setupC
-  rw [map_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x f),
+  rw [HashSig.OverPermutation.map_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x f),
     LeanPcs.Natural.commit_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x f)]
   have h : (fun x ↦ embed (fwdF x)) = Rpm.queryPermutation := funext embed_fwdF
   rw [h]
@@ -191,7 +191,7 @@ theorem evalAt_setupF (g : KeccakState → KeccakState) (deployment : Deployment
     evalAt g (setupF deployment) = pure ((Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
       (setupWords deployment.program deployment.shape))).map (·.commitment)) := by
   unfold setupF
-  rw [map_natural (fun {_} x ↦ evalAt g x) (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g a)
+  rw [HashSig.OverPermutation.map_natural (fun {_} x ↦ evalAt g x) (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g a)
     (fun x f ↦ evalAt_bind g x f), LeanPcs.Natural.commit_natural (fun {_} x ↦ evalAt g x)
     (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g a) (fun x f ↦ evalAt_bind g x f)]
   have h : (fun x ↦ evalAt g (fwdF x)) = fun x ↦ pure (g x) := funext (evalAt_fwdF g)
@@ -343,7 +343,8 @@ theorem badBound2_nonneg (Q : Nat) : 0 ≤ badBound2 Q := by unfold badBound2 ba
 `Security.Pi1.completenessBound`. -/
 theorem boundOf_le {C : Nat} (hC : C ≤ 2 ^ 33) (Q : Nat) : boundOf badBound2 C Q ≤ completenessBound Q := by
   unfold boundOf completenessBound badBound2 badBound
-  exact add_le_add le_rfl (mul_le_mul_of_nonneg_left (completenessBound_mono (show Q + C ≤ Q + 2 ^ 33 by omega))
+  exact add_le_add le_rfl (mul_le_mul_of_nonneg_left
+    (PcsUse.completenessBound_mono (show Q + C ≤ Q + 2 ^ 33 by omega))
     (by norm_num : (0 : ℚ) ≤ 3))
 
 /-- **π1-rec4's completeness** from the deterministic core (`CoreAccepts`), the degenerate challenges' bound at

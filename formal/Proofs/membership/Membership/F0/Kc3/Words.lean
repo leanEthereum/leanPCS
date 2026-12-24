@@ -4,6 +4,7 @@ module
 public import Membership.F0.Kc3.Secret
 public import LeanVM.Parameters.Field
 public import Base.Field.F64
+public import Base.Field.Facts
 
 @[expose] public section
 

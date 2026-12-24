@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Trace.Bus.Sha3
+public import Base.Facts
 
 /-!
 # An executed instruction's row
@@ -185,9 +186,9 @@ theorem instrRow_bus {env : TraceEnv} {κ : ℕ} (hidx : MemIndexed env κ) {i :
     obtain ⟨rfl, rfl, rfl⟩ := hrow
     have hm := readWords_det hidx hall hrd
     have hli : li.length = 13 := by
-      rw [Pi1.Complete.Core.Trace.Copies.length_mapM_option _ _ _ hi']; simp [stateCells]
+      rw [Base.length_mapM_option hi']; simp [stateCells]
     have hlol : lo.length = 13 := by
-      rw [Pi1.Complete.Core.Trace.Copies.length_mapM_option _ _ _ hlo']; simp [stateCells]
+      rw [Base.length_mapM_option hlo']; simp [stateCells]
     have hrsl : rs.length = 26 := by
       have := congrArg List.length hm
       simp only [List.length_map, List.length_append, hli, hlol] at this

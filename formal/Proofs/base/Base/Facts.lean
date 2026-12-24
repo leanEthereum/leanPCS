@@ -149,6 +149,60 @@ theorem getD_ofFn' {α : Type} {n : ℕ} (f : Fin n → α) (i : ℕ) (d : α) :
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   split_ifs <;> rfl
 
+/-- Folding `acc + f x` over `l` from `a` gives `a` plus the sum of `f` over `l`. -/
+theorem foldl_add_eq {M α : Type} [AddCommMonoid M] (f : α → M) :
+    ∀ (l : List α) (a : M), l.foldl (fun acc x ↦ acc + f x) a = a + (l.map f).sum
+  | [], a => by simp
+  | x :: l, a => by rw [List.foldl_cons, foldl_add_eq f l, List.map_cons, List.sum_cons, add_assoc]
+
+/-- Folding `acc * f k` over `List.range' s m` from `a` gives `a` times the product of `f (s + k)` over
+`range m`. -/
+theorem foldl_range'_mul {R : Type} [CommMonoid R] (f : ℕ → R) : ∀ (m s : ℕ) (a : R),
+    (List.range' s m).foldl (fun acc k ↦ acc * f k) a = a * ∏ k ∈ range m, f (s + k)
+  | 0, _, a => by simp
+  | m + 1, s, a => by
+    rw [List.range'_succ, List.foldl_cons, foldl_range'_mul f m (s + 1), prod_range_succ']
+    simp only [add_zero]
+    rw [prod_congr rfl fun k _ ↦ show f (s + 1 + k) = f (s + (k + 1)) by rw [add_assoc, add_comm 1 k], mul_assoc,
+      mul_comm (f s)]
+
+/-- Arrays of equal size whose entries agree (`getD … 0`) are equal. -/
+theorem array_ext_getD {α : Type} [Zero α] {a b : Array α} (hs : a.size = b.size)
+    (h : ∀ p < a.size, a.getD p 0 = b.getD p 0) : a = b := by
+  refine Array.ext hs fun i h1 h2 ↦ ?_
+  have := h i h1
+  simpa [Array.getD_eq_getD_getElem?, h1, h2] using this
+
+/-- An entry of `l.zipIdx n` has its first component in `l`. -/
+theorem mem_of_mem_zipIdx {α : Type} : ∀ {l : List α} {n : ℕ} {x : α × ℕ}, x ∈ l.zipIdx n → x.1 ∈ l
+  | [], _, _, h => by simp at h
+  | a :: l, n, x, h => by
+    rw [List.zipIdx_cons, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (mem_of_mem_zipIdx h)
+
+/-- A successful `mapM` in `Option` keeps the length. -/
+theorem length_mapM_option {α β : Type} {f : α → Option β} :
+    ∀ {l : List α} {r : List β}, l.mapM f = some r → r.length = l.length
+  | [], r, h => by
+    simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at h; subst h; rfl
+  | a :: l, r, h => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨b, -, bs, hbs, rfl⟩ := h
+    simp [length_mapM_option hbs]
+
+/-- Bit `z` of a lane read by a shift and a mask is the bit of its number. -/
+theorem testBit_lane (w : UInt64) (z : ℕ) (hz : z < 64) :
+    (w >>> z.toUInt64 &&& 1 = 1) ↔ w.toNat.testBit z = true := by
+  rw [← UInt64.toNat_inj, UInt64.toNat_and, UInt64.toNat_shiftRight]
+  have hz' : z.toUInt64.toNat % 64 = z := by
+    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']
+    omega
+  rw [hz', UInt64.toNat_one, Nat.and_one_is_mod, Nat.testBit, Nat.one_and_eq_mod_two]
+  rcases Nat.mod_two_eq_zero_or_one (w.toNat >>> z) with h | h <;> simp [h]
+
 end Base
 
 end

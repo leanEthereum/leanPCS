@@ -587,10 +587,10 @@ theorem cantorBeta1_eq :
     cantorBeta1 = if (cantorG.limb 0).lane &&& 1 = 0 then cantorG else cantorG + 1 := rfl
 
 theorem cantorG_eq : cantorG = ofK (LeanVM.Parameters.g ^ ((2 ^ 64 - 1) / 3)) := by
-  rw [cantorG, epow_eq_pow, gen_eq_ofK, FlockSound.ofK_pow]
+  rw [cantorG, epow_eq_pow, gen_eq_ofK, ofK_pow]
 
 theorem cantorG_pow_three : cantorG ^ 3 = 1 := by
-  rw [cantorG_eq, ← FlockSound.ofK_pow, ← pow_mul,
+  rw [cantorG_eq, ← ofK_pow, ← pow_mul,
     show (2 ^ 64 - 1) / 3 * 3 = 2 ^ 64 - 1 by norm_num, g_pow_card_sub_one, ofK_one]
 
 theorem cantorG_ne_one : cantorG ≠ 1 := by
