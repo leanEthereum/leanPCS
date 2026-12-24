@@ -195,8 +195,8 @@ theorem shape_valid {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) : (⟨n, Frame.log
 /-- **The honest frame is accepted at a function, off a degenerate `α`**: at `g`, π2's setup commitment `g`'s honest
 one, a choice in scope, π1's proof made (π1's Fiat–Shamir Keccak-f[1600]) with π1's recorded graph returning its
 claims, π2's proof made: the traced frame check draws a head, and accepts unless its `α` is in `alphaBad`. -/
-theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Pi2.Complete.AlgebraFacts F)
-    (hp : Pi1Honest) (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
+theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
+    (hwz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (g : KeccakState → KeccakState) (program : Spec.KeccakVm.Program) (st : Setup)
     {sc : LeanPcs.Prover.Committed (circuitAt d st.pi1).setupShape}
     (hsc : Id.run (LeanPcs.Prover.commit (M := Id) g (circuitAt d st.pi1).setupShape
@@ -276,15 +276,16 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Pi2.C
     split <;> rfl
   refine ⟨head, by rw [hcheck]; split <;> rfl, fun halpha ↦ ?_⟩
   -- the algebra
-  obtain ⟨tBad, -, hA⟩ := ha
   have hlen1 : pi1Claims.length = 3 := by rw [hpc, List.length_map, hl3]
   have hrl : reads.length = 120 := by
     rw [hreads, Recursion.Reduce.length_flatten_claimHash, hlen1]
   have hreads3' : inst.spec.reads = [.hash, .hash, .hash] := hreads3
   have hrow : inst.spec.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd st.pi1
+  have hdiag : Pi2.Sound.blockCheck F inst.circuit = true := hd.blockDiag d hdd st.pi1
   obtain ⟨hwr, hwo, hqr, hqo, hhash, hwl, hwv, hsl, hsv, hql, hqv⟩ :=
-    (hA inst g claim reads w choice.publicInput stream wCom qCom head hfold hfacts hpo hreads3' hrow hrl hsig
-      hholds hsat hstr hhead halpha).2 reduced hver
+    ha inst g claim reads w choice.publicInput stream wCom qCom head hfold hfacts hpo hreads3' hrow hdiag hrl hsig
+      hholds hsat (fun hb ↦ hwz hb d hdd st.pi1 choice.publicInput pi1.stream pi1Claims hpi hgraph) hstr hhead halpha
+      reduced hver
   obtain ⟨⟨ww, hwc⟩, ⟨qw, hqc⟩⟩ := streamWith_commits g hstr
   -- π2's claims and the hashes
   have hcl3 : inst.claims reduced = [claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness,

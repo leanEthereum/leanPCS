@@ -152,10 +152,10 @@ theorem proposedBound_big (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ proposedBound Q
 
 /-- **The recursion's completeness of a fold at `proposedBound`**, from the witness's and the algebra's facts,
 `Pi1Honest`, `Deployed` and the three events' bounds. -/
-theorem completeness_withF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Pi2.Complete.AlgebraFacts F)
-    (hp : Pi1Honest) (hd : Deployed F) (ho : OpenNeedsF F) (hc : ChainNeedsF F) (hn : NeverNeedsF F) :
-    CompletenessWith F proposedBound :=
-  completeness_of_needsF hw ha hp hd (needs_ofF hp ho hc hn) proposedBound_big
+theorem completeness_withF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
+    (hnz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) (ho : OpenNeedsF F) (hc : ChainNeedsF F)
+    (hn : NeverNeedsF F) : CompletenessWith F proposedBound :=
+  completeness_of_needsF hw ha hnz hp hd (needs_ofF hp ho hc hn) proposedBound_big
 
 /-- **The recursion's completeness at D8t at `proposedBound`**, from the witness's and the algebra's facts,
 `Pi1Honest`, `Deployed` and the three events' bounds. -/

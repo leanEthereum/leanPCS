@@ -62,6 +62,74 @@ structure Deployed (F : Fold) : Prop where
   reads : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment, (circuitAt d s).reads = List.replicate 3 .hash
   logRow : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment,
     (VerifierSpec.of (circuitAt d s)).logRow = Pi2.Sound.foldLogRow F
+  blockDiag : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment, Pi2.Sound.blockCheck F (circuitAt d s) = true
+
+open Pi2.Complete in
+/-- **What a reduction of the honest stream gives**: it names `W`'s and `Q`'s commitments, reads the reads' hashes,
+and its three claims hold on the committed words (`Pi2.Complete.AlgebraFacts`' second half). -/
+def ClaimsHold (inst : Instance) (reads : Bytes)
+    (wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape)
+    (qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩)
+    (reduced : Reduced) : Prop :=
+  reduced.witnessRoot = LeanPcs.digestBytes wCom.commitment.root ∧
+    reduced.witnessOod = wCom.commitment.oodValue ∧
+    reduced.quotientRoot = LeanPcs.digestBytes qCom.commitment.root ∧
+    reduced.quotientOod = qCom.commitment.oodValue ∧
+    reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
+    reduced.witness.1.length = inst.circuit.witnessShape.n ∧
+    reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
+    reduced.setup.1.length = inst.circuit.setupShape.n ∧
+    reduced.setup.2 =
+      LeanVM.Protocol.Verifier.multilinearEval ((setupWords inst.circuit).toList.map ofK) reduced.setup.1 ∧
+    reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
+    reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value
+
+open Pi2.Complete Pi2.Sound in
+/-- **The algebra's claims half, for a fold**: an instance of the fold, shaped (`Facts`, three hash reads, its rows,
+`blockCheck`), a witness holding π2's relation with every public term and of nonzero polynomial, the honest stream at a
+permutation `g` (with the block fold, its polynomial nonzero): off a degenerate `α`, any reduction of it gives `ClaimsHold`. From `AlgebraFacts .values`
+(`algebraClaims_values`) and `AlgebraFactsBlock` (`algebraClaims_block`). -/
+def AlgebraClaims (F : Fold) : Prop :=
+  ∀ (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K) (publicInput : Bytes)
+    stream wCom qCom head,
+    inst.spec.fold = F → Facts inst → Spec.Pi2.publicInputOf claim = some publicInput →
+    inst.spec.reads = [.hash, .hash, .hash] → inst.spec.logRow = foldLogRow F → blockCheck F inst.circuit = true →
+    reads.length = 120 → (∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) →
+    Holds inst.circuit w (scalarsOf inst.spec publicInput reads) →
+    SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) (scalarsOf inst.spec publicInput reads)
+      (wPoly inst.circuit.logN w) → (F = .block → wPoly inst.circuit.logN w ≠ 0) →
+    Id.run (streamWith (fun x ↦ pure (g x)) inst claim reads w) = some (stream, wCom, qCom) →
+    headOf (fun x ↦ pure (g x)) inst claim stream = some head → head.alpha ∉ alphaBad inst.circuit →
+    ∀ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced →
+      ClaimsHold inst reads wCom qCom reduced
+
+/-- **D8t's claims half** from its algebra's facts. -/
+theorem algebraClaims_values (ha : Pi2.Complete.AlgebraFacts .values) : AlgebraClaims .values := by
+  intro inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl _ hrl hs hh hsat _ hstr hhd ha' reduced hv
+  obtain ⟨_, -, hA⟩ := ha
+  exact (hA inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl hrl hs hh hsat hstr hhd ha').2
+    reduced hv
+
+/-- **The block fold's claims half** from its algebra's facts. -/
+theorem algebraClaims_block (ha : Pi2.Complete.AlgebraFactsBlock) : AlgebraClaims .block := by
+  intro inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl _ hrl hs hh hsat hnz hstr hhd ha'
+    reduced hv
+  obtain ⟨_, _, -, -, hA⟩ := ha
+  exact (hA inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl hrl hs hh hsat (hnz rfl) hstr hhd
+    ha').2 reduced hv
+
+/-- **The honest witness's polynomial is not zero** at the block fold's deployments, whenever π1's recorded graph accepts
+(the block fold's algebra takes it); nothing at the fold values. -/
+def WitnessNonzero (F : Fold) : Prop :=
+  F = .block → ∀ d ∈ deployments F, ∀ (s : LeanPcs.Commitment) (publicInput stream : Bytes) (claims : List Bytes),
+    publicInput.length = 32 →
+    (Spec.Pi1.record d.pi1Shape s).run (Spec.Pi1.contractIv d.pi1Shape programIv s) publicInput stream =
+      some claims →
+    let plan := planAt d.fold d.pi1Shape programIv s
+    Pi2.Complete.wPoly (adapt plan.layout).logN (plan.witness (plan.words publicInput stream)) ≠ 0
+
+/-- At the fold values, nothing. -/
+theorem witnessNonzero_values : WitnessNonzero .values := fun h ↦ nomatch h
 
 /-- **The recursion's completeness at a bound**: `Security.Recursion.Completeness`'s statement with `bound fold Q` for
 `completenessBound fold Q`. -/
@@ -80,6 +148,14 @@ theorem completeness_iff (fold : Fold) :
     Security.Recursion.Completeness fold ↔ CompletenessWith fold (completenessBound fold) := Iff.rfl
 
 end Recursion.Complete
+
+/-- info: 'Recursion.Complete.algebraClaims_values' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.algebraClaims_values
+
+/-- info: 'Recursion.Complete.algebraClaims_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.algebraClaims_block
 
 /-- info: 'Recursion.Complete.completeness_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

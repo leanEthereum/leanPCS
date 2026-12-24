@@ -168,7 +168,8 @@ def Zero (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (o : 
 
 set_option maxHeartbeats 1000000 in
 /-- **The honest frame is never rejected for no reason.** -/
-theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Pi2.Complete.AlgebraFacts F) (hp : Pi1Honest)
+theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F) (hnz : WitnessNonzero F)
+    (hp : Pi1Honest)
     (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ)
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) (hQs : Q < 2 ^ 200) :
@@ -241,7 +242,7 @@ theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Pi2.Complete.Al
   have hacc2 : (Id.run (checkTWith (m := Id) g d st (frameOf q.1 pi1 pi2))).2 = false := hacc
   have hhead2 : ∀ h, (Id.run (checkTWith (m := Id) g d st (frameOf q.1 pi1 pi2))).1 = some h →
       h.alpha ∉ Pi2.Complete.alphaBad (instanceAt d st).circuit := hhead
-  obtain ⟨head, hh, hacc'⟩ := honest_accepts hw ha hp hd hdd g program st hsc2 hsc2' hvalid2 h1 hpf2 h2
+  obtain ⟨head, hh, hacc'⟩ := honest_accepts hw ha hnz hp hd hdd g program st hsc2 hsc2' hvalid2 h1 hpf2 h2
   rw [hacc' (hhead2 head hh)] at hacc2
   cases hacc2
 

@@ -39,8 +39,8 @@ def NeedsF (F : Fold) (bound : ℕ → ℚ) : Prop :=
 abbrev Needs (bound : ℕ → ℚ) : Prop := NeedsF .values bound
 
 /-- **The recursion's completeness of a fold, from the honest run's bound.** -/
-theorem completeness_of_needsF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Pi2.Complete.AlgebraFacts F)
-    (hp : Pi1Honest) (hd : Deployed F) {bound : ℕ → ℚ} (hn : NeedsF F bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
+theorem completeness_of_needsF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
+    (hnz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) {bound : ℕ → ℚ} (hn : NeedsF F bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
     CompletenessWith F bound := by
   intro d hdd program adversary Q hQ
   rw [expT_eq hp, PcsUse.Pr_run_map, PcsUse.Pr_run_map]
@@ -58,7 +58,7 @@ theorem completeness_of_needsF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha
       · exact Or.inr (Or.inr ⟨hv, rfl⟩)
     refine (PcsUse.Pr_run_mono _ hev).trans ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
     refine add_le_add (hn d hdd program adversary Q hQ hQs) ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
-    rw [zero hw ha hp hd hdd program adversary Q hQ hQs, zero_add]
+    rw [zero hw ha hnz hp hd hdd program adversary Q hQ hQs, zero_add]
   · refine (Membership.Completeness.Pr_run_le_one _ _).trans ?_
     have h1 := hbig Q (Nat.le_of_not_lt hQs)
     have h2 := PcsUse.Pr_run_nonneg (expT d program adversary)
@@ -69,7 +69,7 @@ theorem completeness_of_needsF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha
 theorem completeness_of_needs (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
     (hp : Pi1Honest) (hd : Deployed .values) {bound : ℕ → ℚ} (hn : Needs bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
     CompletenessWith .values bound :=
-  completeness_of_needsF hw ha hp hd hn hbig
+  completeness_of_needsF hw (algebraClaims_values ha) witnessNonzero_values hp hd hn hbig
 
 /-- Security's bound reaches `1` past `2^200` calls. -/
 theorem completenessBound_big (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ completenessBound .values Q := by
