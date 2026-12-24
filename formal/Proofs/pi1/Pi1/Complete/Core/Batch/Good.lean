@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Good.Terms
+public import Pi1.Complete.Core.Batch.Good.Sizes
 
 /-!
 # The batch's side conditions on the honest claims
