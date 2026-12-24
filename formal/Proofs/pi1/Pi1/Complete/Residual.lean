@@ -341,6 +341,25 @@ theorem completeness_of_core {Bad : (KeccakState → KeccakState) → Deployment
     (hO : OpeningBounds C) (hb : ∀ Q, boundOf ε C Q ≤ completenessBound Q) : Security.Pi1.Completeness :=
   completeness_of_parts C ε hε hO (residual_of_core hε hC hB) hb
 
+/-- **The degenerate challenges' bound** `Security.Pi1.completenessBound` charges: `2^-160` a call of `Q + 2^34`. -/
+def badBound (Q : Nat) : ℚ := ((Q : ℚ) + 2 ^ 34) / 2 ^ 160
+
+theorem badBound_nonneg (Q : Nat) : 0 ≤ badBound Q := by unfold badBound; positivity
+
+/-- **The bounds' arithmetic**: with the honest run's calls before an opening at most `2^33`, the parts' bound is
+`Security.Pi1.completenessBound`. -/
+theorem boundOf_le {C : Nat} (hC : C ≤ 2 ^ 33) (Q : Nat) : boundOf badBound C Q ≤ completenessBound Q := by
+  unfold boundOf completenessBound badBound
+  exact add_le_add le_rfl (mul_le_mul_of_nonneg_left (completenessBound_mono (show Q + C ≤ Q + 2 ^ 33 by omega))
+    (by norm_num : (0 : ℚ) ≤ 3))
+
+/-- **π1-rec4's completeness** from the deterministic core (`CoreAccepts`), the degenerate challenges' bound at
+`badBound` (`BadBound`) and the openings' bound at the honest run's calls (`OpeningBounds`, at most `2^33` calls). -/
+theorem completeness_of_core' {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
+    {C : Nat} (hC : CoreAccepts Bad) (hB : BadBound Bad badBound) (hO : OpeningBounds C) (hCle : C ≤ 2 ^ 33) :
+    Security.Pi1.Completeness :=
+  completeness_of_core badBound_nonneg hC hB hO (boundOf_le hCle)
+
 end Pi1.Complete
 
 end
@@ -356,3 +375,7 @@ end
 /-- info: 'Pi1.Complete.tailG_natural' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi1.Complete.tailG_natural
+
+/-- info: 'Pi1.Complete.completeness_of_core'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Complete.completeness_of_core'
