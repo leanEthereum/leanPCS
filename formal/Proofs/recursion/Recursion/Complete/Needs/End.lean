@@ -34,11 +34,11 @@ abbrev checkCalls : ℕ := 2 ^ 6 + (6 * LeanPcs.verifierCallBound + 0)
 
 set_option maxHeartbeats 4000000 in
 /-- **The frame check's calls**: π2's verifier, then leanPCS's on each opening. -/
-theorem checkT_cost (hd : Deployed) (hdd : d ∈ deployments .values) (st : Setup) (att : Security.Frame.Attempt)
+theorem checkT_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (st : Setup) (att : Security.Frame.Attempt)
     (hl : att.openings.length ≤ 6) :
     (checkTWith Rpm.queryPermutation d st att).QueryCostAtMost Rpm.permutationCallCost checkCalls := by
   have hreads : (instanceAt d st).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd st.pi1
-  have hs : Pi2.Sound.Shaped .values (instanceAt d st) := ⟨hreads, hd.fold d hdd st.pi1, hd.logRow d hdd st.pi1⟩
+  have hs : Pi2.Sound.Shaped F (instanceAt d st) := ⟨hreads, hd.fold d hdd st.pi1, hd.logRow d hdd st.pi1⟩
   unfold checkTWith
   split
   · rename_i input statement _ _
@@ -91,15 +91,15 @@ theorem alwaysOk_pre0_three (hp : Pi1Honest) (program : Spec.KeccakVm.Program)
 /-- π2's prover's and the frame check's calls after π1's proof. -/
 abbrev after0Calls : ℕ := LeanPcs.VCalls.blocks 124 + (2 ^ 40 +
   ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) + (2 ^ 40 +
-    ((LeanPcs.VCalls.blocks 96 + LeanPcs.VCalls.blocks 248) + (2 ^ 6 + (2 ^ 40 + (2 ^ 60 + (2 ^ 60 + (2 ^ 60 +
+    (tailCalls + (2 ^ 6 + (2 ^ 40 + (2 ^ 60 + (2 ^ 60 + (2 ^ 60 +
       (checkCalls + 0))))))))))
 
 set_option maxHeartbeats 8000000 in
 /-- **π2's prover and the frame check**, after π1's proof. -/
-theorem after0_cost (hd : Deployed) (hdd : d ∈ deployments .values) (b : B0) (hb : PreOk3 b) :
+theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b : B0) (hb : PreOk3 b) :
     CostE (after0 d b) after0Calls := by
-  have hfold : (instOf d b).spec.fold = .values := hd.fold d hdd b.1.pi1
-  have hrow : (instOf d b).circuit.logRow = 3 := hd.logRow d hdd b.1.pi1
+  have hfold : (instOf d b).spec.fold = F := hd.fold d hdd b.1.pi1
+  have hrow : (instOf d b).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd b.1.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hb.1).1
   rw [after0_eq]
   refine costE_bind_always (costE_lift (seed_cost hb.1)) (alwaysOk_lift _ (Pi2.Sound.always_keccak _))
@@ -114,7 +114,7 @@ theorem after0_cost (hd : Deployed) (hdd : d ∈ deployments .values) (b : B0) (
   unfold kQ
   refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun qCom ↦ ?_
   unfold kT
-  refine costE_bind (costE_someOr (tailQ_cost hfold hrow (wOf d b) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
+  refine costE_bind (costE_someOr (tailQ_costF hfold hrow (wOf d b) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
     fun r2 ↦ ?_
   unfold kV
   refine costE_bind (costE_someOr (verify_cost hd hdd b.1 hcl) _) fun reduced ↦ ?_
@@ -132,24 +132,34 @@ theorem after0_cost (hd : Deployed) (hdd : d ∈ deployments .values) (b : B0) (
   omega
 
 set_option maxHeartbeats 4000000 in
-/-- **The staged experiment's calls**: at most `Q + 2^62`, given `Pi1Honest` and `Deployed`. -/
-theorem costN (hp : Pi1Honest) (hd : Deployed) : CostN := by
+/-- **The staged experiment's calls**: at most `Q + 2^62`, given `Pi1Honest` and `Deployed`, with either fold. -/
+theorem costNF (hp : Pi1Honest) {F : Fold} (hd : Deployed F) :
+    ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
+      (Q : ℕ), Budget adversary Q →
+      (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 62) := by
   intro d hdd program adversary Q hb
   have h := costE_bind_always (pre0_cost hp d program hb.1) (alwaysOk_pre0_three d hp program adversary)
     fun b hb' ↦ after0_cost d hd hdd b hb'
   have hle : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + after0Calls ≤ Q + 2 ^ 62 := by
-    simp only [after0Calls, checkCalls, LeanPcs.VCalls.blocks, LeanPcs.verifierCallBound]
+    simp only [after0Calls, checkCalls, LeanPcs.VCalls.blocks, LeanPcs.verifierCallBound, tailCalls]
     omega
   exact cost_map _ (cost_mono h hle)
+
+/-- **The staged experiment's calls** at D8t. -/
+theorem costN (hp : Pi1Honest) (hd : Deployed .values) : CostN := costNF hp hd
 
 /-- **The recursion's completeness at D8t at `proposedBound`**, from the witness's and the algebra's facts,
 `Pi1Honest` and `Deployed`: the honest run's three bounds proved (`openNeeds`, `chainNeeds_of` with `costN`,
 `neverNeeds`). -/
 theorem completeness_holds (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed) : CompletenessWith .values proposedBound :=
+    (hp : Pi1Honest) (hd : Deployed .values) : CompletenessWith .values proposedBound :=
   completeness_with hw ha hp hd (openNeeds hp hd) (chainNeeds_of hd (costN hp hd)) (neverNeeds hd)
 
 end Recursion.Complete
+
+/-- info: 'Recursion.Complete.costNF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.costNF
 
 /-- info: 'Recursion.Complete.costN' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

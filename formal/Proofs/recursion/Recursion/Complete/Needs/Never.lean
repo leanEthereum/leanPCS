@@ -84,20 +84,25 @@ theorem noFail_midWQ (wc : LeanPcs.Commitment) : NoFail (midWQ Rpm.queryPermutat
   noFail_bind (noFail_send _) fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦
     noFail_bind noFail_sampleWith fun _ ↦ noFail_pure _
 
-theorem noFail_tailQ {inst : Instance} (hf : inst.spec.fold = .values) (w : Array K) (claim reads : Bytes)
+theorem noFail_tailQ (inst : Instance) (w : Array K) (claim reads : Bytes)
     (alpha gamma : E) (qc : LeanPcs.Commitment) :
     NoFail (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) := by
   unfold tailQ
   refine noFail_bind (noFail_send _) fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦ ?_
-  rw [hf]
-  unfold foldStage valuesStage
-  refine noFail_bind (noFail_forIn _ (fun _ _ ↦ noFail_bind (noFail_send _) fun _ ↦ noFail_pure _) _ _)
-    fun _ ↦ noFail_bind (noFail_send _) fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦ noFail_pure _
+  cases inst.spec.fold
+  · unfold foldStage valuesStage
+    exact noFail_bind (noFail_forIn _ (fun _ _ ↦ noFail_bind (noFail_send _) fun _ ↦ noFail_pure _) _ _)
+      fun _ ↦ noFail_bind (noFail_send _) fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦ noFail_pure _
+  · unfold foldStage blockStage
+    exact noFail_bind (noFail_forIn _ (fun _ _ ↦ noFail_bind (noFail_send _) fun _ ↦ noFail_pure _) _ _)
+      fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦
+        noFail_bind (noFail_forIn _ (fun _ _ ↦ noFail_bind (noFail_send _) fun _ ↦ noFail_pure _) _ _)
+          fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦ noFail_pure _
 
 /-! ## Valid shapes -/
 
 /-- **π1's setup shapes at the deployments are valid.** -/
-theorem pi1SetupShape_valid : ∀ d ∈ deployments .values, (Spec.Pi1.setupShape d.pi1Shape).Valid := by
+theorem pi1SetupShape_valid {F : Fold} : ∀ d ∈ deployments F, (Spec.Pi1.setupShape d.pi1Shape).Valid := by
   intro d hd
   simp only [deployments, List.mem_cons, List.not_mem_nil, or_false] at hd
   rcases hd with rfl | rfl
@@ -134,7 +139,7 @@ theorem instanceAt_circuit (d : Spec.Recursion.Deployment) (st : Setup) :
 
 set_option maxHeartbeats 4000000 in
 /-- **The setup always has commitments**, given `Deployed`. -/
-theorem always_setup (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
+theorem always_setup {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) : Always (setup d program) fun o ↦ o.isSome := by
   unfold setup
   refine always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (shape := Spec.Pi1.setupShape d.pi1Shape)
@@ -175,7 +180,7 @@ theorem not_neverEv_made {d : Spec.Recursion.Deployment} {program : Spec.KeccakV
     cases h
 
 /-- **Before π2's prover**, no stop of `NeverEv`. -/
-theorem alwaysE_pre0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
+theorem alwaysE_pre0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     AlwaysE (pre0 d program adversary) fun o ↦ ¬ NeverEv d program o := by
   unfold pre0
@@ -197,12 +202,11 @@ theorem alwaysE_pre0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d �
 
 set_option maxHeartbeats 8000000 in
 /-- **π2's prover and the frame check**: no stop of `NeverEv`, and a proof made with no stop. -/
-theorem always_after0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
+theorem always_after0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) (b : B0) :
     Always (after0 d b).run fun r ↦ ¬ NeverEv d program (mergeE r) := by
   have hf := hd.facts d hdd b.1
   obtain ⟨vW, vQ, vS⟩ := pi2Shapes_valid hf
-  have hfold : (instOf d b).spec.fold = .values := hd.fold d hdd b.1.pi1
   have nv : ∀ s : Stop, s ≠ .setup ∧ s ≠ .pi1 ∧ s ≠ .scope ∧ s ≠ .commit →
       ¬ NeverEv d program (stopB d b s) := fun s hs ↦ not_neverEv_stopB b hs
   let Q : NOut → Prop := fun o ↦ ¬ NeverEv d program o
@@ -215,7 +219,7 @@ theorem always_after0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d �
   unfold kQ
   refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (always_commit_some vQ _) _ _) fun qCom ↦ ?_
   unfold kT
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (noFail_tailQ hfold _ _ _ _ _ _ _) _ _) fun r2 ↦ ?_
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (noFail_tailQ _ _ _ _ _ _ _ _) _ _) fun r2 ↦ ?_
   unfold kV
   refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .verify (by decide))) fun reduced ↦ ?_
   unfold kS
@@ -229,15 +233,22 @@ theorem always_after0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d �
   unfold kF
   exact alwaysN_bind (Q := Q) (alwaysE_lift _ _) fun _ ↦ not_neverEv_made rfl rfl
 
-/-- **The stops that never happen have probability zero**, given `Deployed`. -/
-theorem neverNeeds (hd : Deployed) : NeverNeeds := by
+/-- **The stops that never happen have probability zero**, given `Deployed`, with either fold. -/
+theorem neverNeedsF {F : Fold} (hd : Deployed F) : NeverNeedsF F := by
   intro d hdd program adversary Q _
   refine le_antisymm ((PcsUse.Pr_run_le_of_always (P := fun o ↦ ¬ NeverEv d program o) (q := fun _ ↦ False)
     (always_map ?_)
     fun o h hn ↦ h hn).trans (le_of_eq (PcsUse.Pr_run_false _))) (PcsUse.Pr_run_nonneg _ _)
   exact alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_pre0 hd hdd program adversary) fun b ↦ always_after0 hd hdd program b
 
+/-- **The stops that never happen have probability zero** at D8t. -/
+theorem neverNeeds (hd : Deployed .values) : NeverNeeds := neverNeedsF hd
+
 end Recursion.Complete
+
+/-- info: 'Recursion.Complete.neverNeedsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.neverNeedsF
 
 /-- info: 'Recursion.Complete.neverNeeds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -28,17 +28,20 @@ def Stopped (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (o
   o.choice.Valid d program ∧ o.pi1Fails = false ∧
     (o.made = false ∨ ∃ h, o.head = some h ∧ h.alpha ∈ Pi2.Complete.alphaBad o.circuit)
 
-/-- **What the PCS layer must bound** at a bound `bound`: the honest run's stops and degenerate challenges, below
-`2^200` calls of the adversary. -/
-def Needs (bound : ℕ → ℚ) : Prop :=
-  ∀ d ∈ deployments .values, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
+/-- **What the PCS layer must bound** for a fold at a bound `bound`: the honest run's stops and degenerate challenges,
+below `2^200` calls of the adversary. -/
+def NeedsF (F : Fold) (bound : ℕ → ℚ) : Prop :=
+  ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
     (Q : ℕ), (∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) → Q < 2 ^ 200 →
     Rpm.Pr (Rpm.run (expT d program adversary)) (Stopped d program) ≤ bound Q
 
-/-- **The recursion's completeness at D8t, from the honest run's bound.** -/
-theorem completeness_of_needs (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed) {bound : ℕ → ℚ} (hn : Needs bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
-    CompletenessWith .values bound := by
+/-- `NeedsF` at D8t. -/
+abbrev Needs (bound : ℕ → ℚ) : Prop := NeedsF .values bound
+
+/-- **The recursion's completeness of a fold, from the honest run's bound.** -/
+theorem completeness_of_needsF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
+    (hnz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) {bound : ℕ → ℚ} (hn : NeedsF F bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
+    CompletenessWith F bound := by
   intro d hdd program adversary Q hQ
   rw [expT_eq hp, PcsUse.Pr_run_map, PcsUse.Pr_run_map]
   simp only
@@ -55,12 +58,18 @@ theorem completeness_of_needs (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2
       · exact Or.inr (Or.inr ⟨hv, rfl⟩)
     refine (PcsUse.Pr_run_mono _ hev).trans ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
     refine add_le_add (hn d hdd program adversary Q hQ hQs) ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
-    rw [zero hw ha hp hd hdd program adversary Q hQ hQs, zero_add]
+    rw [zero hw ha hnz hp hd hdd program adversary Q hQ hQs, zero_add]
   · refine (Membership.Completeness.Pr_run_le_one _ _).trans ?_
     have h1 := hbig Q (Nat.le_of_not_lt hQs)
     have h2 := PcsUse.Pr_run_nonneg (expT d program adversary)
       (fun o ↦ o.choice.Valid d program ∧ o.pi1Fails = true)
     linarith
+
+/-- **The recursion's completeness at D8t, from the honest run's bound.** -/
+theorem completeness_of_needs (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
+    (hp : Pi1Honest) (hd : Deployed .values) {bound : ℕ → ℚ} (hn : Needs bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
+    CompletenessWith .values bound :=
+  completeness_of_needsF hw (algebraClaims_values ha) witnessNonzero_values hp hd hn hbig
 
 /-- Security's bound reaches `1` past `2^200` calls. -/
 theorem completenessBound_big (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ completenessBound .values Q := by
@@ -75,7 +84,7 @@ theorem completenessBound_big (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ completenes
 /-- **`Security.Recursion.Completeness` at D8t**, given the honest run's bound at Security's bound (`Needs`), the
 witness's and the algebra's facts, `Pi1Honest` and `Deployed`. -/
 theorem completeness_of (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed) (hn : Needs (completenessBound .values)) :
+    (hp : Pi1Honest) (hd : Deployed .values) (hn : Needs (completenessBound .values)) :
     Security.Recursion.Completeness .values :=
   (completeness_iff .values).2 (completeness_of_needs hw ha hp hd hn completenessBound_big)
 
@@ -88,5 +97,9 @@ end Recursion.Complete
 /-- info: 'Recursion.Complete.completeness_of_needs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Complete.completeness_of_needs
+
+/-- info: 'Recursion.Complete.completeness_of_needsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.completeness_of_needsF
 
 end
