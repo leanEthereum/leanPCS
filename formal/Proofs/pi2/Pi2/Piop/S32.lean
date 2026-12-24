@@ -100,23 +100,6 @@ theorem groupsOf_atT_entry {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (
   rw [hentry] at h2
   exact ⟨h1, h2⟩
 
-/-- **Every pair of the circuit is in a group** of `groupsOf c` (the groups' sum of the pair's indicator is one). -/
-theorem exists_group_of_pair (c : Circuit) {i : Nat} (hi : i < c.pairs.size) : ∃ g ∈ groupsOf c, i ∈ g.pairs := by
-  by_contra hall
-  push Not at hall
-  have hone := sum_groupsOf c (fun x ↦ if x = i then (1 : E) else 0)
-  rw [← finset_sum_range_eq, Finset.sum_ite_eq' (Finset.range c.pairs.size) i (fun _ ↦ (1 : E)),
-    ite_eq_left (Finset.mem_range.mpr hi)] at hone
-  have h0 : gsum (groupsOf c) (fun x ↦ if x = i then (1 : E) else 0) = 0 := by
-    unfold gsum
-    refine List.sum_eq_zero fun y hy ↦ ?_
-    obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hy
-    refine List.sum_eq_zero fun z hz ↦ ?_
-    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hz
-    rw [ite_eq_right (fun (hxi : x = i) ↦ hall g hg (hxi ▸ hx))]
-  rw [h0] at hone
-  exact zero_ne_one hone
-
 /-- **A group's value at the cells** (rows of 32 or more): with the cells `w(t + ω_x)`, a group of `groupsOf c`'s
 formula at the cells shifted by its role, plus the cell `0`, is `e_i(t) + w(t)` for each of its pairs `i`. -/
 theorem groupsOf_value {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (wP : E[X]) (gammas : Nat → E) (t : E)

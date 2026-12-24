@@ -86,6 +86,42 @@ theorem foldl_zip_map {α β : Type} (F : α → Group × β → α) (gf : Group
   | [], _ => rfl
   | g :: l, a => by simp only [List.map_cons, List.zip_cons_cons, List.foldl_cons]; exact foldl_zip_map F gf l _
 
+/-- **Every pair of the circuit is in a group** of `groupsOf c` (the groups' sum of the pair's indicator is one). -/
+theorem exists_group_of_pair (c : Circuit) {i : Nat} (hi : i < c.pairs.size) : ∃ g ∈ groupsOf c, i ∈ g.pairs := by
+  by_contra hall
+  push Not at hall
+  have hone := sum_groupsOf c (fun x ↦ if x = i then (1 : E) else 0)
+  rw [← finset_sum_range_eq, Finset.sum_ite_eq' (Finset.range c.pairs.size) i (fun _ ↦ (1 : E)),
+    ite_eq_left (Finset.mem_range.mpr hi)] at hone
+  have h0 : gsum (groupsOf c) (fun x ↦ if x = i then (1 : E) else 0) = 0 := by
+    unfold gsum
+    refine List.sum_eq_zero fun y hy ↦ ?_
+    obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hy
+    refine List.sum_eq_zero fun z hz ↦ ?_
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hz
+    rw [ite_eq_right (fun (hxi : x = i) ↦ hall g hg (hxi ▸ hx))]
+  rw [h0] at hone
+  exact zero_ne_one hone
+
+/-- **A group's value at the cells** (D8t, rows below 32): with the cells `w(t + ω_x)`, the value of a group of
+`groupsOf c` (`groupValue`) is `e_i(t) + w(t)` for each of its pairs `i`. -/
+theorem groupValue_eq {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (wP : E[X]) (gammas : Nat → E) (t : E)
+    (cells : Array E) (hcells : ∀ x < 2 ^ c.logRow, at! cells x = wP.eval (t + omega x)) {g : Group}
+    (hg : g ∈ groupsOf c) {i : Nat} (hi : i ∈ g.pairs) :
+    groupValue gammas cells g = (exprPoly c wP gammas i).eval t + wP.eval t := by
+  have hv0 : at! cells 0 = wP.eval t := by rw [hcells 0 (Nat.two_pow_pos _), omega_zero, add_zero]
+  obtain ⟨hlt, hkey, -⟩ := groupsOf_key c hg hi
+  have hk : (g.role, g.formula) = (c.pairs[i].role, formulaAt c i) := by
+    rw [hkey]; unfold pairKey formulaAt; rw [pairAt_eq c hlt]; simp only [ge_iff_le]; rw [ite_eq_right (by omega)]
+  simp only [Prod.mk.injEq] at hk
+  unfold groupValue
+  rw [hv0, eval_exprPoly, hk.1, hk.2, pairAt_eq c hlt]
+  refine congrArg (· + wP.eval t) (Formula_eval_congr _ (fun x hx ↦ ?_) gammas)
+  have hx' := S.inRow i hlt x hx
+  have hrole := (S.shaped i hlt).role
+  rw [pairAt_eq c hlt] at hrole
+  exact hcells _ (Nat.xor_lt_two_pow hx' hrole)
+
 /-- **D8t's pushes' fraction is `P_v(t)`**: with the cells `w(t + ω_x)` and its denominator nonzero, `P_v(t) = v_0 +
 w_m(t) · A/B`. -/
 theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (wP : E[X]) (gammas : Nat → E) (t : E)
@@ -94,8 +130,6 @@ theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (
     (pushPoly c wP gammas).eval t = wP.eval t + sq^[c.logN] t *
       ((valuesFraction (VerifierSpec.of c) t gammas cells).1 / (valuesFraction (VerifierSpec.of c) t gammas cells).2) := by
   have hgroups : (VerifierSpec.of c).groups = groupsOf c := rfl
-  have hv0 : at! cells 0 = wP.eval t := by
-    rw [hcells 0 (Nat.two_pow_pos _), omega_zero, add_zero]
   -- the fraction as a fold over the groups
   have hfrac : valuesFraction (VerifierSpec.of c) t gammas cells = fractionOf ((VerifierSpec.of c).groups.foldl (fun acc g ↦ addFraction acc
       (if g.pairs.length = 1 then groupValue gammas cells g else (gfold (groupDens c t g)).1 * groupValue gammas cells g)
@@ -119,39 +153,13 @@ theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (
   obtain ⟨-, hsum⟩ := fractionOf_foldl_addFraction (VerifierSpec.of c).groups V D hD
   rw [hsum]
   -- every pair is in a group, so its denominator is nonzero
-  have hpd : ∀ i < c.pairs.size, pairDen c t i ≠ 0 := by
-    intro i hi
-    obtain ⟨g, hg, hig⟩ : ∃ g ∈ (VerifierSpec.of c).groups, i ∈ g.pairs := by
-      by_contra hall
-      push Not at hall
-      have hone := sum_groupsOf c (fun x ↦ if x = i then (1 : E) else 0)
-      rw [← finset_sum_range_eq, Finset.sum_ite_eq' (Finset.range c.pairs.size) i (fun _ ↦ (1 : E)),
-        ite_eq_left (Finset.mem_range.mpr hi)] at hone
-      have h0 : gsum (groupsOf c) (fun x ↦ if x = i then (1 : E) else 0) = 0 := by
-        unfold gsum
-        refine List.sum_eq_zero fun y hy ↦ ?_
-        obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hy
-        refine List.sum_eq_zero fun z hz ↦ ?_
-        obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hz
-        rw [ite_eq_right (fun (hxi : x = i) ↦ hall g (hgroups ▸ hg) (hxi ▸ hx))]
-      rw [h0] at hone
-      exact zero_ne_one hone
+  have hpd : ∀ i < c.pairs.size, pairDen c t i ≠ 0 := fun i hi ↦ by
+    obtain ⟨g, hg, hig⟩ := exists_group_of_pair c hi
     exact (hG g hg).1 _ (List.mem_map_of_mem hig)
   -- a pair's group value is its formula's
   have hval : ∀ g ∈ (VerifierSpec.of c).groups, ∀ i ∈ g.pairs,
-      groupValue gammas cells g = (exprPoly c wP gammas i).eval t + wP.eval t := by
-    intro g hg i hi
-    obtain ⟨hlt, hkey, -⟩ := groupsOf_key c (hgroups ▸ hg) hi
-    have hk : (g.role, g.formula) = (c.pairs[i].role, formulaAt c i) := by
-      rw [hkey]; unfold pairKey formulaAt; rw [pairAt_eq c hlt]; simp only [ge_iff_le]; rw [ite_eq_right (by omega)]
-    simp only [Prod.mk.injEq] at hk
-    unfold groupValue
-    rw [hv0, eval_exprPoly, hk.1, hk.2, pairAt_eq c hlt]
-    refine congrArg (· + wP.eval t) (Formula_eval_congr _ (fun x hx ↦ ?_) gammas)
-    have hx' := S.inRow i hlt x hx
-    have hrole := (S.shaped i hlt).role
-    rw [pairAt_eq c hlt] at hrole
-    exact hcells _ (Nat.xor_lt_two_pow hx' hrole)
+      groupValue gammas cells g = (exprPoly c wP gammas i).eval t + wP.eval t :=
+    fun g hg i hi ↦ groupValue_eq S hrow wP gammas t cells hcells hg hi
   have hgsum : ((VerifierSpec.of c).groups.map fun g ↦ V g / D g).sum =
       gsum (groupsOf c) (fun i ↦ ((exprPoly c wP gammas i).eval t + wP.eval t) / pairDen c t i) := by
     unfold gsum
