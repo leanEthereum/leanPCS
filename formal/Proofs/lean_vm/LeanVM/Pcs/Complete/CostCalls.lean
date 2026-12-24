@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Pcs.Complete.Run
-public import LeanVM.Protocol.Rpm.Cost
+public import LeanVM.Protocol.Rpm.CostBase
 public import Common.QueryCost
 
 /-!

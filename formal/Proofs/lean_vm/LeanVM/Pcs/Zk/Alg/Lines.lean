@@ -6,7 +6,7 @@ import LeanVM.Protocol.EndToEnd.Complete.Gkr
 import LeanVM.Prover.Mle
 import LeanVM.Prover.Ntt
 import LeanVM.Prover.WhirTables
-import LeanVM.Prover.Assemble
+import LeanVM.Prover.WeightTable
 import LeanVM.ToMathlib.Finset
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
