@@ -43,18 +43,20 @@ def runOne (args : List String) (label : String) (d : Spec.Recursion.Deployment)
   let invRow := invRowOf rows (2 ^ (p.layout.logN - st.logWidth))
   let ends := freeEndValues st
   let given := givenMap p
-  let parts ← [("rowsOk", fun _ ↦ rowsOk p rows invRow), ("wordsOk", fun _ ↦ wordsOk p given),
+  let checks : List (String × (Unit → Bool)) := [("rowsOk", fun _ ↦ rowsOk p rows invRow),
+      ("wordsOk", fun _ ↦ wordsOk p given),
       ("slotsOk", fun _ ↦ slotsOk p rows invRow ends given),
       ("reachOk", fun _ ↦ reachOk p invRow ends (sinvOf p.layout)),
       ("givensStreamOk", fun _ ↦ givensStreamOk p invRow ends given F tr),
       ("givensPublicOk", fun _ ↦ givensPublicOk p invRow ends given F tr),
       ("givensFreeOk", fun _ ↦ givensFreeOk p rows invRow ends given F tr),
-      ("portsKindOk", fun _ ↦ portsKindOk p F tr graph), ("oneOk", fun _ ↦ oneOk p invRow ends given)].mapM
-    fun (l, f) ↦ timed l f toString
+      ("portsKindOk", fun _ ↦ portsKindOk p F tr graph), ("oneOk", fun _ ↦ oneOk p invRow ends given)]
+  let parts ← checks.mapM fun (l, f) ↦ timed l f toString
   let (sound, soundLine) := soundT.get
   let results := parts.map Task.get
   let ok := sound && results.all (·.1)
-  let lines := [label, s!"  the plan: {p.state.producer.size} values, {p.given.size} given, 2^{p.layout.logN} positions"] ++
+  let plan := s!"  the plan: {p.state.producer.size} values, {p.given.size} given, 2^{p.layout.logN} positions"
+  let lines := [label, plan] ++
     (if soundLine.isEmpty then [] else [soundLine]) ++ results.map (·.2) ++ [s!"{label}: witnessCheck {ok}"]
   return (lines, ok)
 

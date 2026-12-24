@@ -166,7 +166,8 @@ theorem mapM_eq_mapM_map {m : Type v → Type w} [Monad m] {α : Type u} {β : T
   exact h _ 0 _ rfl
 
 /-- `xs.mapM f` with the actions computed by tasks (`parMap`): in `Id`, the values. -/
-@[specialize] def parMapM {m : Type v → Type w} [Monad m] {α : Type u} {β : Type v} (f : α → m β) (xs : Array α) : m (Array β) :=
+@[specialize] def parMapM {m : Type v → Type w} [Monad m] {α : Type u} {β : Type v} (f : α → m β) (xs : Array α) :
+    m (Array β) :=
   (parMap f xs).mapM id
 
 theorem parMapM_eq {m : Type v → Type w} [Monad m] {α : Type u} {β : Type v} (f : α → m β) (xs : Array α) :
@@ -175,7 +176,8 @@ theorem parMapM_eq {m : Type v → Type w} [Monad m] {α : Type u} {β : Type v}
   exact (mapM_eq_mapM_map f xs).symm
 
 /-- `Array.zipWith f a b` by tasks (`parOfFn`). -/
-@[specialize] def parZipWith {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) (a : Array α) (b : Array β) : Array γ :=
+@[specialize] def parZipWith {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) (a : Array α) (b : Array β) :
+    Array γ :=
   parOfFn (n := min a.size b.size) fun i ↦
     f (a[i.val]'(Nat.lt_of_lt_of_le i.isLt (Nat.min_le_left _ _)))
       (b[i.val]'(Nat.lt_of_lt_of_le i.isLt (Nat.min_le_right _ _)))

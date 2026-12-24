@@ -335,7 +335,8 @@ theorem testBit_clmul32 (a b : UInt64) (k : ℕ) (hk : k < 64) :
           ((a.toNat &&& hm 2) * (b.toNat &&& hm 0)).testBit k ^^ ((a.toNat &&& hm 3) * (b.toNat &&& hm 3)).testBit k
       else
         ((a.toNat &&& hm 0) * (b.toNat &&& hm 3)).testBit k ^^ ((a.toNat &&& hm 1) * (b.toNat &&& hm 2)).testBit k ^^
-          ((a.toNat &&& hm 2) * (b.toNat &&& hm 1)).testBit k ^^ ((a.toNat &&& hm 3) * (b.toNat &&& hm 0)).testBit k := by
+          ((a.toNat &&& hm 2) * (b.toNat &&& hm 1)).testBit k ^^
+          ((a.toNat &&& hm 3) * (b.toNat &&& hm 0)).testBit k := by
   obtain ⟨m0, m1, m2, m3⟩ := testBit_m64 k hk
   simp only [clmul32, UInt64.toNat_or, UInt64.toNat_and, UInt64.toNat_xor, UInt64.toNat_mul,
     Nat.testBit_or, Nat.testBit_and, Nat.testBit_xor, Nat.testBit_mod_two_pow, hk, decide_true, Bool.true_and,
