@@ -361,6 +361,15 @@ theorem foldReads_append {σ α : Type} (step : σ → α → List E → σ) (k 
     rw [List.take_append_of_le_length (by omega), List.drop_append_of_le_length (by omega),
       foldReads_append step k l _ _ _ (by simp; omega)]
 
+/-- **The tables' values, then seven**: the tables' reads ignore the seven values after theirs, which are what
+follows them. -/
+theorem tableReads_seven {tv : List E} (htv : tv.length = (KeccakVm.tables.map tableReadsE).sum) (a b c d e f g : E) :
+    (∀ {σ : Type} (st : σ) (step : σ → KeccakVm.Table → List E → σ),
+      foldReads step tableReadsE KeccakVm.tables st (tv ++ [a, b, c, d, e, f, g]) =
+        foldReads step tableReadsE KeccakVm.tables st tv) ∧
+    (tv ++ [a, b, c, d, e, f, g]).drop (KeccakVm.tables.map tableReadsE).sum = [a, b, c, d, e, f, g] :=
+  ⟨fun _ _ ↦ foldReads_append _ _ _ _ _ _ htv, List.drop_left' htv⟩
+
 /-- `heapBlockStepE` on the fields of `MainRels` it reads. -/
 def heapBlockFieldsE (h : Nat) (active w : List E) (parts : List (TablePart E))
     (memoryPull memoryPush bytecodePull bytecodePush : E) : Array (Relation E) × Array (Nat × List Nat) → Block × Nat →
@@ -754,14 +763,8 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
   simp only [prog]
   obtain ⟨hi, ho⟩ := take_getD_append_singleton ints ood1 0 hints
   obtain ⟨hs1, hs2⟩ := take_getD_append_singleton (n := Spec.Pi1.kBits) slices ood2 0 hsl
-  have hfr : ∀ (st : Array (TablePart E) × Array (Relation E)) (step : Array (TablePart E) × Array (Relation E) →
-      KeccakVm.Table → List E → Array (TablePart E) × Array (Relation E)),
-      foldReads step tableReadsE KeccakVm.tables st (tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount,
-        bytecodePull, heapValue, constraintValue]) = foldReads step tableReadsE KeccakVm.tables st tv :=
-    fun st step ↦ foldReads_append _ _ _ _ _ _ htv
-  have hd7 : (tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount, bytecodePull, heapValue,
-      constraintValue]).drop (KeccakVm.tables.map tableReadsE).sum = [memoryFinalCount, address, memoryPull,
-      bytecodeFinalCount, bytecodePull, heapValue, constraintValue] := List.drop_left' htv
+  obtain ⟨hfr, hd7⟩ := tableReads_seven htv memoryFinalCount address memoryPull bytecodeFinalCount bytecodePull
+    heapValue constraintValue
   simp only [finalE, mainRelsE, heapRelationsE, roundAt_front_zero, roundAt_front_c2 shape hzc hlc,
     roundAt_front_vals shape hzc hlc, drop_front shape hzc hlc, flockPointE_front shape hzc hlc, hi, ho, hs1, hs2, hfr,
     hd7, Option.getD_some, heapFold_snd, ← leafChunksOf_eq, Array.empty_append, List.toList_toArray, hbv, List.map_map,

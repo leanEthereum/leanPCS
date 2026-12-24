@@ -213,7 +213,7 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.V
     · exact hzs x hx
   -- The verifier's prefix, read step by step.
   rw [reduceCombined_eq_nf deployment.shape (validate_of hD)]
-  unfold nfProg
+  unfold nfProg prefixReads
   rw [show R (KeccakChannel.writer s.seed) (s.cP.stream.toList ++ rest) Z = R c0 (cb ++ (r1 ++ (o1 ++ (B ++
     (r2 ++ (o2 ++ (scalarsBytes vals ++ rest))))))) Z by rw [hstream]]
   rw [runC_bind, runC_counts_R g _ _ (heights_length_rows hD hV s) hw0, pure_bind]

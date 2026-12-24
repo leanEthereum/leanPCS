@@ -84,7 +84,7 @@ theorem clearRoots_frontDone (ints : List E) (root1 : Option (E × E)) (ood1 : E
 (layout shape)`, for every lawful monad and permutation. -/
 theorem nfRels_obsEq (shape : Shape) (pw : List E) :
     ObsEq (tf <$> nfRels (m := m) shape pw) (runW (preProg shape pw) (layout shape)) := by
-  unfold nfRels
+  unfold nfRels Pi1.Complete.Glue.prefixReads
   simp only [verifyWalked_eq, bind_assoc, map_bind, map_pure, pure_bind]
   unfold runW
   rw [show (preProg shape pw).rounds = preRounds shape from rfl, preRounds_eq_front,

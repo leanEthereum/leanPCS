@@ -158,7 +158,7 @@ def NfOut (shape : Shape) (pw : List E) (out : RelsOut E) : Prop :=
 set_option maxRecDepth 100000 in
 /-- **The normal form ends well.** -/
 theorem nfRels_ends (shape : Shape) (pw : List E) : Ends (nfRels shape pw) (NfOut shape pw) := by
-  unfold nfRels
+  unfold nfRels Pi1.Complete.Glue.prefixReads
   have hcount : ∀ r : ℕ, Ends ((fun r ↦ do
       let count ← Channel.nextInteger (S := E) (M := ChannelM Id) 4
       Channel.requireZero (S := E) (M := ChannelM Id) (eBits count (r + 1) 32)
