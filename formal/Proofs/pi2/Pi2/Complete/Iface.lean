@@ -123,6 +123,61 @@ def AlgebraFacts (fold : Fold) : Prop :=
         reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
         reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value
 
+/-- **What the block fold's reduction draws after `t`** at a permutation: `x`, after `P`'s four coefficients (none if
+the claim is not π2's or the stream is short). -/
+def blockXOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stream : Bytes) : Option E :=
+  match publicInputOf claim with
+  | none => none
+  | some publicInput =>
+    let seed := Id.run (keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
+    let run : ChanM Id E := do
+      let _ ← readPublic inst.spec.reads (statementWords publicInput)
+      let _ ← nextRoot
+      let _ ← nextScalar
+      let _ ← sampleWith π
+      let _ ← sampleWith π
+      let _ ← nextRoot
+      let _ ← nextScalar
+      let _ ← sampleWith π
+      let _ ← nextScalars 4
+      sampleWith π
+    (run.run' (Chan.init seed stream)).run
+
+/-- **(B) The algebra on the block fold** (S32): `AlgebraFacts`' statement with two more degenerate events the block
+fold's solved `σ(t)` adds, which depend on the witness (its polynomial nonzero): `t` with `w(t) = w(t + ω_(2^(r−1))) = 0`
+(then `p₀` vanishes at every `x`) joins the degenerate `t`s (`tBad c w α`, at most `2^29`), and the challenge `x`
+after `P`'s coefficients is degenerate in at most two values (`xBad c w α γ t`: `x = 1`, or `p₀`'s other root). -/
+def AlgebraFactsBlock : Prop :=
+  ∃ (tBad : Circuit → Array K → E → Finset E) (xBad : Circuit → Array K → E → E → E → Finset E),
+    (∀ c w α, (tBad c w α).card ≤ 2 ^ 29) ∧ (∀ c w α γ t, (xBad c w α γ t).card ≤ 2) ∧
+    ∀ (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K) (publicInput : Bytes)
+      stream wCom qCom head,
+      inst.spec.fold = .block → Facts inst → publicInputOf claim = some publicInput →
+      inst.spec.reads = [.hash, .hash, .hash] → inst.spec.logRow = foldLogRow .block → reads.length = 120 →
+      (∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) →
+      Holds inst.circuit w (scalarsOf inst.spec publicInput reads) →
+      SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) (scalarsOf inst.spec publicInput reads)
+        (wPoly inst.circuit.logN w) → wPoly inst.circuit.logN w ≠ 0 →
+      Id.run (streamWith (fun x ↦ pure (g x)) inst claim reads w) = some (stream, wCom, qCom) →
+      headOf (fun x ↦ pure (g x)) inst claim stream = some head → head.alpha ∉ alphaBad inst.circuit →
+      (head.t ∉ tBad inst.circuit w head.alpha →
+        (∀ x, blockXOf (fun x ↦ pure (g x)) inst claim stream = some x →
+          x ∉ xBad inst.circuit w head.alpha head.gamma head.t) →
+        ∃ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced) ∧
+      ∀ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced →
+        reduced.witnessRoot = LeanPcs.digestBytes wCom.commitment.root ∧
+        reduced.witnessOod = wCom.commitment.oodValue ∧
+        reduced.quotientRoot = LeanPcs.digestBytes qCom.commitment.root ∧
+        reduced.quotientOod = qCom.commitment.oodValue ∧
+        reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
+        reduced.witness.1.length = inst.circuit.witnessShape.n ∧
+        reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
+        reduced.setup.1.length = inst.circuit.setupShape.n ∧
+        reduced.setup.2 =
+          multilinearEval ((setupWords inst.circuit).toList.map ofK) reduced.setup.1 ∧
+        reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
+        reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value
+
 end Pi2.Complete
 
 end

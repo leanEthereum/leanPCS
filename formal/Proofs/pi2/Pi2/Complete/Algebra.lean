@@ -220,7 +220,7 @@ theorem algebraFacts_values : AlgebraFacts .values := by
       (by omega) hall (stackOf _ (qWordsOf inst.circuit w α γ))
     have htop := hCOf_top_all S w hH.1 _ hsat hσ h1 h2 γ
     rw [hscal] at htop
-    have hI := iPoly_slots_honest S hrow5 hrm h16 hm w hH.1 _ h1 h2 γ htop
+    have hI := iPoly_slots_honest S hrm h16 hm w hH.1 _ h1 h2 γ htop
     rw [wPoly_eq_table h16 w] at hI
     have hd := d8t_value S hrow5 head (Spec.Pi2.foldValues x).toArray (sigmaAt x)
       (Pi1.challengeOf (kg g (st3 ++ tailBytes x))) (mlePoly inst.circuit.logN (tableOf (wTable inst.circuit w)))

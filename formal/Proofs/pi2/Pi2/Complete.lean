@@ -2,6 +2,7 @@ module
 
 public import Pi2.Complete.Iface
 public import Pi2.Complete.Algebra
+public import Pi2.Complete.Algebra.BlockFacts
 public import Pi2.Complete.Witness
 
 /-!

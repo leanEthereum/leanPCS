@@ -10,7 +10,7 @@ plan's), whenever π1's recorded graph accepts a 32-byte public input and a stre
 witness satisfies the compiled circuit (`satisfied`) and carries zeros at its zero ports (`zeroPorts_honest`); so the
 compiled circuit's end fact (`Pi2.Circuit.pi2CircuitAccepts_of_check`) puts the claims' hashes at their ports
 (`hashPorts`), the reads are those hashes (`reads_honest`), and π2's relation holds (`satAll_honest`, `holds_honest`).
-`witnessFacts_of`: `WitnessFacts .values` from the check at every setup commitment; `witnessFacts`: from the check
+`witnessFacts_of`: `WitnessFacts fold` from the check at every setup commitment; `witnessFacts`: from the check
 at the deployed ones and its uniformity (`WitnessUniform`, not proved: the compiled circuit moves with π1's setup
 commitment through its constants, as `Pi2.Sound.SetupUniform` says).
 -/
@@ -287,26 +287,26 @@ theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment}
       Nat.pow_le_pow_right (by decide) h24
     unfold extBasis; omega
 
-/-- **The witness's facts at D8t's deployments** (`Pi2.Complete.WitnessFacts .values`), from the check at every π1
-setup commitment. -/
-theorem witnessFacts_of (h : ∀ d ∈ Security.Recursion.deployments .values, ∀ s, witnessCheck d s = true) :
-    WitnessFacts .values :=
+/-- **The witness's facts at a fold's deployments** (`Pi2.Complete.WitnessFacts`), from the check at every π1 setup
+commitment. -/
+theorem witnessFacts_of {fold : Fold}
+    (h : ∀ d ∈ Security.Recursion.deployments fold, ∀ s, witnessCheck d s = true) : WitnessFacts fold :=
   fun d hd s _ _ _ hP hrun ↦ witnessFacts_at (h d hd s) hP hrun
 
-/-- **The check is uniform in π1's setup commitment** (not proved, as `Pi2.Sound.SetupUniform`): at each deployment,
-its value at every setup commitment is its value at the deployed one. -/
-def WitnessUniform : Prop :=
-  ∀ p ∈ Pi2.Sound.deployedSetups .values, ∀ s, witnessCheck p.1 s = witnessCheck p.1 p.2
+/-- **The check is uniform in π1's setup commitment** (not proved, as `Pi2.Sound.SetupUniform`): at each deployment
+of the fold, its value at every setup commitment is its value at the deployed one. -/
+def WitnessUniform (fold : Fold) : Prop :=
+  ∀ p ∈ Pi2.Sound.deployedSetups fold, ∀ s, witnessCheck p.1 s = witnessCheck p.1 p.2
 
-/-- **The witness's facts at D8t's deployments**, from the uniformity and the check evaluated at the deployed setup
+/-- **The witness's facts at a fold's deployments**, from the uniformity and the check evaluated at the deployed setup
 commitments (`lake exe pi2-witness-check`). -/
-theorem witnessFacts (hu : WitnessUniform)
-    (he : ∀ p ∈ Pi2.Sound.deployedSetups .values, witnessCheck p.1 p.2 = true) : WitnessFacts .values := by
+theorem witnessFacts {fold : Fold} (hu : WitnessUniform fold)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups fold, witnessCheck p.1 p.2 = true) : WitnessFacts fold := by
   refine witnessFacts_of fun d hd s ↦ ?_
   rcases List.mem_cons.mp hd with rfl | hd
   · exact (hu _ List.mem_cons_self s).trans (he _ List.mem_cons_self)
   · rcases List.mem_singleton.mp hd with rfl
-    have hm : (Spec.Recursion.bench8 .values, Spec.Pi1.Data.setupBench8) ∈ Pi2.Sound.deployedSetups .values := by
+    have hm : (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8) ∈ Pi2.Sound.deployedSetups fold := by
       simp [Pi2.Sound.deployedSetups]
     exact (hu _ hm s).trans (he _ hm)
 
