@@ -143,10 +143,11 @@ def blockXOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stre
       sampleWith π
     (run.run' (Chan.init seed stream)).run
 
-/-- **(B) The algebra on the block fold** (S32): `AlgebraFacts`' statement with two more degenerate events the block
-fold's solved `σ(t)` adds, which depend on the witness (its polynomial nonzero): `t` with `w(t) = w(t + ω_(2^(r−1))) = 0`
-(then `p₀` vanishes at every `x`) joins the degenerate `t`s (`tBad c w α`, at most `2^29`), and the challenge `x`
-after `P`'s coefficients is degenerate in at most two values (`xBad c w α γ t`: `x = 1`, or `p₀`'s other root). -/
+/-- **(B) The algebra on the block fold** (S32): `AlgebraFacts`' statement, for a block-diagonal view, with two more
+degenerate events the block fold's solved `σ(t)` adds, which depend on the witness (its polynomial `W` nonzero): `t` with
+`W(t) = 0` (then `p₀ = (1 + x) u₀(x)` may vanish at every `x`, `u₀(0) = W(t)`) joins the degenerate `t`s (`tBad c w α`,
+at most `2^29`), and the challenge `x` after `P`'s coefficients is degenerate in at most two values (`xBad c w α γ t`:
+`x = 1`, or `u₀`'s root). -/
 def AlgebraFactsBlock : Prop :=
   ∃ (tBad : Circuit → Array K → E → Finset E) (xBad : Circuit → Array K → E → E → E → Finset E),
     (∀ c w α, (tBad c w α).card ≤ 2 ^ 29) ∧ (∀ c w α γ t, (xBad c w α γ t).card ≤ 2) ∧
