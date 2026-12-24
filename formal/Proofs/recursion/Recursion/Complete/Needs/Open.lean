@@ -150,6 +150,72 @@ theorem expN_eq_W (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.C
   unfold kW kM kQ kT kV kS kPW midW restW
   simp only [bind_assoc, pure_bind]
 
+set_option maxHeartbeats 4000000 in
+theorem alwaysE_midW (x : B1) (c : LeanPcs.Commitment) :
+    AlwaysE (midW d x c) fun z ↦ ¬ z.stop = some .wProve := by
+  unfold midW
+  exact alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
+    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
+    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
+    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
+    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
+
+set_option maxHeartbeats 4000000 in
+theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d x.1).circuit.witnessShape.n)
+    (o : Bytes) : Always (restW d x c p o).run fun r ↦ ¬ (mergeE r).stop = some .wProve := by
+  unfold restW kPS
+  refine alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_someOr' _ (stopB_ne (by decide)))
+    fun _ ↦ ?_
+  unfold kPQ
+  refine alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_someOr' _ (stopB_ne (by decide)))
+    fun _ ↦ ?_
+  unfold kF
+  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
+
+/-- `W`'s game's calls between its commitment and its point. -/
+abbrev midWCalls : ℕ := (LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
+  (2 ^ 40 + ((LeanPcs.VCalls.blocks 96 + LeanPcs.VCalls.blocks 248) + (2 ^ 6 + (2 ^ 40 + 0))))
+
+set_option maxHeartbeats 4000000 in
+theorem midW_cost (hd : Deployed) (hdd : d ∈ deployments .values) (x : B1) (hx : PreW x) (c : LeanPcs.Commitment) :
+    (midW d x c).run.QueryCostAtMost Rpm.permutationCallCost midWCalls := by
+  have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
+    ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
+  have hfold : (instOf d x.1).spec.fold = .values := hd.fold d hdd x.1.1.pi1
+  have hrow : (instOf d x.1).circuit.logRow = 3 := hd.logRow d hdd x.1.1.pi1
+  have hcl := (Pi2.Sound.publicInputOf_spec hx.1).1
+  unfold midW
+  refine costE_bind_always (costE_someOr (midWQ_cost c 120 _ hok).1 _)
+    (alwaysOk_someOr _ _ (midWQ_cost c 120 _ hok).2) fun r1 hr1 ↦ ?_
+  refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun qCom ↦ ?_
+  refine costE_bind (costE_someOr (tailQ_cost hfold hrow (wOf d x.1) qCom.commitment r1.2 hr1).1 _)
+    fun _ ↦ ?_
+  refine costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ ?_
+  exact costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun _ ↦ costE_pure _ 0
+
+set_option maxHeartbeats 4000000 in
+/-- **`W`'s opening is refused** with probability at most leanPCS's completeness bound. -/
+theorem pr_wProve_le (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
+    Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .wProve) ≤
+      LeanPcs.completenessBound (Q + 2 ^ 62) := by
+  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls < 2 ^ 250 := by
+    have := hb.2
+    simp only [midWCalls, LeanPcs.VCalls.blocks]
+    omega
+  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^ 62 := by
+    simp only [midWCalls, LeanPcs.VCalls.blocks]
+    omega
+  have key := openingGameD_le (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape) (preW d program adversary)
+    (fun x ↦ stackOf (instOf d x.1).circuit.witnessShape.n (wWordsOf (instOf d x.1).circuit (wOf d x.1)))
+    (midW d) (fun x ↦ stopB d x.1 .commit) (fun x _ ↦ stopB d x.1 .wProve) (restW d)
+    (fun o ↦ o.stop = some .wProve) PreW (fun x _ ↦ (pi2Shapes_valid (hd.facts d hdd x.1.1)).1)
+    (alwaysE_preW d program adversary ⟨by decide, by decide, by decide⟩) (alwaysOk_preW d program adversary)
+    (fun _ ↦ stopB_ne (by decide)) (alwaysE_midW d) (always_restW d) (preW_cost hp d program hb.1)
+    (midW_cost d hd hdd) h1
+  rw [← expN_eq_W] at key
+  exact key.trans (completenessBound_mono h2)
+
 end W
 
 end Recursion.Complete
