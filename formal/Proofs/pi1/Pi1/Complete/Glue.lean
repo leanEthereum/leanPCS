@@ -8,3 +8,4 @@ public import Pi1.Complete.Glue.Stages
 public import Pi1.Complete.Glue.Back
 public import Pi1.Complete.Glue.Prover
 public import Pi1.Complete.Glue.Verify
+public import Pi1.Complete.Glue.End
