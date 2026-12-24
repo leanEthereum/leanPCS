@@ -4,7 +4,6 @@ public import Base.Ntt.Basis
 public import Spec.Membership.Half
 public import Common.FieldLaws
 public import Base.Kc3.Cantor
-public import Mathlib
 
 /-!
 # The additive transform is the novel-basis evaluation
