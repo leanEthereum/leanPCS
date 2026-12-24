@@ -343,14 +343,6 @@ theorem walkBound_sample_le {φ : E → List Nat → List E → List Nat → ℝ
   rw [walkBound_sampleChallenge]
   exact (Finset.sum_le_sum fun c _ ↦ mul_le_mul' le_rfl (h c)).trans (sum_prEvent_mul_le r)
 
-/-- A challenge worth at each value at most an event is worth at most the event after a uniform
-draw. -/
-theorem walkBound_sample_le_bind {φ : E → List Nat → List E → List Nat → ℝ≥0∞}
-    {g : E → ProbComp Prop} (h : ∀ c, φ c hts (cs ++ [c]) qs ≤ Pr{let b ← g c}[b]) :
-    walkBound τ φ VerifierProgram.sampleChallenge hts cs qs ≤ Pr{let b ← ($ᵗ E) >>= g}[b] := by
-  rw [walkBound_sampleChallenge, prEvent_bind_eq_sum]
-  exact Finset.sum_le_sum fun c _ ↦ mul_le_mul' le_rfl (h c)
-
 /-- A scalar read is worth the worst of its values. -/
 theorem walkBound_readScalar (τ : List E → List Nat → ℝ≥0∞)
     (φ : E → List Nat → List E → List Nat → ℝ≥0∞) (hts : List Nat) (cs : List E)
@@ -403,44 +395,6 @@ theorem walkBound_sampleChallenges_le (τ : List E → List Nat → ℝ≥0∞) 
     rw [walkBound_bind]
     refine walkBound_sampleChallenges_le τ n _ hts _ qs fun l cs' ↦ ?_
     simpa [walkBound] using h (c :: l) ([c] ++ cs')
-
-/-- **The fold rounds are worth at most an event after their challenges, drawn uniformly**, if
-they are worth at most the event at each value of the challenges, which join the challenges. -/
-theorem walkBound_foldRounds_le (τ : List E → List Nat → ℝ≥0∞) (bits : Nat) :
-    ∀ (k : Nat) (claim : E) (φ : List E × E → List Nat → List E → List Nat → ℝ≥0∞)
-      (hts : List Nat) (cs : List E) (qs : List Nat) (g : (Fin k → E) → ProbComp Prop),
-      (∀ (a : Fin k → E) (final : E),
-        φ (List.ofFn a, final) hts (cs ++ List.ofFn a) qs ≤ Pr{let b ← g a}[b]) →
-      walkBound τ φ (LeanPcs.foldRounds bits k claim) hts cs qs ≤
-        Pr{let b ← ($ᵗ (Fin k → E)) >>= g}[b]
-  | 0, claim, φ, hts, cs, qs, g, h => by
-    have h0 := h Fin.elim0 claim
-    simp only [List.ofFn_zero, List.append_nil] at h0
-    have hloss : Pr{let _ ← ($ᵗ (Fin 0 → E) : ProbComp (Fin 0 → E))}[True] = 1 :=
-      (SampleableType.prEvent_uniformSample_eq_one_iff _).mpr fun _ ↦ trivial
-    have heq := prEvent_bind_eq_of_forall_eq ($ᵗ (Fin 0 → E) : ProbComp (Fin 0 → E)) hloss g
-      (fun b ↦ b) (ε := Pr{let b ← g Fin.elim0}[b]) fun a ↦ by
-        rw [Subsingleton.elim a Fin.elim0]
-        simp only [id_map']
-    simp only [id_map'] at heq
-    rw [heq]
-    exact h0
-  | k + 1, claim, φ, hts, cs, qs, g, h => by
-    unfold LeanPcs.foldRounds
-    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-    rw [walkBound_bind]
-    refine walkBound_roundPoly_le claim fun m ↦ ?_
-    rw [walkBound_bind, walkBound_grindProofOfWork, walkBound_bind, prEvent_uniform_finCons]
-    refine walkBound_sample_le_bind fun c ↦ ?_
-    rw [walkBound_bind]
-    refine walkBound_foldRounds_le τ bits k _ _ hts _ qs (fun a ↦ g (Fin.cons c a))
-      fun a final ↦ ?_
-    have hc : List.ofFn (Fin.cons c a : Fin (k + 1) → E) = c :: List.ofFn a := by
-      rw [List.ofFn_succ]
-      simp only [Fin.cons_zero, Fin.cons_succ]
-    have := h (Fin.cons c a) final
-    rw [hc] at this
-    simpa [walkBound] using this
 
 end Bound
 
@@ -799,45 +753,6 @@ theorem one_le_endValue (Ev : List E → List Nat → Prop) (cs cs' : List E) (q
 theorem endValue_snoc_le (Ev : List E → List Nat → Prop) (cs : List E) (c : E) (qs : List Nat) :
     endValue Ev (cs ++ [c]) qs ≤ endValue Ev cs qs :=
   iSup₂_le fun cs' h ↦ one_le_endValue Ev cs ([c] ++ cs') qs (by rwa [← List.append_assoc])
-
-/-- **The bound of the levels, the first not the last**, from no fold challenge, the tree of the
-committed matrix `0` of height `h0`: the event is at most as likely as that more challenges make
-it hold after the fold challenges of the first level, drawn uniformly, at the positions that the
-query sampling of that level gives on uniform challenges, in the tree. -/
-theorem walkBound_whirLevels_le (Ev : List E → List Nat → Prop) (logN lf : Nat)
-    (basis : List E → E) (level : Whir.Level) (bits : Nat) (rest : List Level)
-    (hrest : rest ≠ []) (s : WhirState) (hs : s.alphas = []) (h0 : Nat) (cs : List E) :
-    walkBound (endValue Ev) (fun _ _ cs qs ↦ endValue Ev cs qs)
-        (LeanPcs.whirLevels logN lf basis 0 (⟨level, bits⟩ :: rest) s) [h0] cs [] ≤
-      Pr{let b ← ($ᵗ (Fin level.fold → E)) >>= fun a ↦
-          sampleRun (sampleQueries (logN - level.fold + level.logInvRate) level.queries) >>=
-            fun r ↦ pure (∃ cs', Ev (cs ++ List.ofFn a ++ cs')
-              ((r.getD []).map (· % 2 ^ h0)))}[b] := by
-  unfold LeanPcs.whirLevels
-  simp only [VerifierProgram.bind_eq]
-  rw [walkBound_bind]
-  refine walkBound_foldRounds_le _ bits level.fold s.claim _ _ _ _ _ fun a final ↦ ?_
-  cases rest with
-  | nil => exact absurd rfl hrest
-  | cons next rest' =>
-    obtain ⟨next, nextBits⟩ := next
-    dsimp only
-    simp only [hs, List.nil_append, List.length_ofFn]
-    rw [walkBound_bind, walkBound_readCommitment, walkBound_bind]
-    refine walkBound_sampleChallenges_le _ _ _ _ _ _ fun ood cs₁ ↦ ?_
-    rw [walkBound_bind, walkBound_readScalar]
-    refine iSup_le fun oodValue ↦ ?_
-    rw [walkBound_bind, walkBound_grindProofOfWork, walkBound_bind]
-    rw [← bind_pure_comp]
-    refine walkBound_le_sampleRun _ _ (onlySamples_sampleQueriesAux _ _ _) fun queries cs₂ ↦ ?_
-    rw [walkBound_bind]
-    refine walkBound_sample_le fun lam ↦ ?_
-    rw [walkBound_bind, walkBound_queryOpenings_zero (height := h0) _ rfl]
-    refine iSup_le fun rows ↦ ?_
-    refine (walkBound_le_of_noZero _ (endValue_snoc_le Ev) _ _ _ _
-      (noZero_whirLevels _ _ _ _ _ _ (by decide))).trans ?_
-    refine iSup₂_le fun cs' h ↦ one_le_prEvent_pure ⟨cs₁ ++ cs₂ ++ [lam] ++ cs', ?_⟩
-    simpa [List.append_assoc] using h
 
 /-- The stopped program of a round polynomial read, then a continuation: the read, then the
 stopped continuation. -/

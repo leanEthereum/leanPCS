@@ -357,49 +357,6 @@ theorem attempt_refused_le_sharp {N : Nat} {s : RomSim} {c : RomCache} (h : Size
   unfold LeanPcs.maxVariables at h2
   exact hb.trans (attemptBound_le_sharp (by omega) (by omega))
 
-/-- **One attempt is refused rarely, in closed form.** From states of the oracles of size at
-most `N`, on an admitted layout, the first attempt of the commitment is refused with probability
-at most `(n + 2) / 2^128 + (N + 2^40) / 2^200`. -/
-theorem attempt_refused_le_tight {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
-    (m : Vector K (2 ^ (n + 2))) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
-      ENNReal.ofReal (attemptErrorTight n N) := by
-  have hb := attempt_refused_le_exact h hv pick m
-  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv.zk
-  dsimp only at h2 h4
-  unfold LeanPcs.maxVariables at h2
-  exact hb.trans (attemptBound_le (by omega) (by omega))
-
-/-- **The bound on one attempt** from a state reached by a computation of cost at most `N`,
-whatever the layout. -/
-noncomputable def attemptError (N : Nat) : ℝ := 1 / 2 ^ 120 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200
-
-/-- The closed form is within `attemptError`, at the sizes of the layout. -/
-theorem attemptErrorTight_le {n : Nat} (hn : n ≤ 30) (N : Nat) :
-    attemptErrorTight n N ≤ attemptError N := by
-  unfold attemptErrorTight attemptError
-  have hn' : (n : ℝ) + 2 ≤ 32 := by exact_mod_cast (by omega : n + 2 ≤ 32)
-  have : ((n : ℝ) + 2) / 2 ^ 128 ≤ 1 / 2 ^ 120 :=
-    (div_le_div_of_nonneg_right hn' (by positivity)).trans (by norm_num)
-  linarith
-
-/-- **One attempt is refused rarely.** From a state of the oracles that a computation of cost at
-most `N` reaches, on an admitted layout, the first attempt of the commitment (`lazyCommit` on
-one masks) is refused with probability at most `attemptError N`. -/
-theorem attempt_refused_le {N : Nat} {s : RomSim} {c : RomCache} (h : Reachable N s c)
-    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
-    (m : Vector K (2 ^ (n + 2))) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
-      ENNReal.ofReal (attemptError N) := by
-  have hn : n ≤ 30 := by
-    have h2 := hv.zk.1.2.1
-    dsimp only at h2
-    unfold LeanPcs.maxVariables at h2
-    omega
-  exact (attempt_refused_le_tight h.sized hv pick m).trans
-    (ENNReal.ofReal_le_ofReal (attemptErrorTight_le hn N))
-
 /-! ## The commitment stage -/
 
 private theorem lazyOps_bind {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) :

@@ -102,9 +102,6 @@ theorem absorbAll_pending (c : Chain) (xs : List E) : (c.absorbAll xs).pending =
 theorem length_sample_state (c : Chain) : (Id.run (c.sampleWith keccakPerm)).2.state.length = 32 :=
   length_digestBytes _
 
-theorem sample_fst (c : Chain) :
-    (Id.run (c.sampleWith keccakPerm)).1 = elementOfBytes ((Id.run (c.sampleWith keccakPerm)).2.state.drop 8) := rfl
-
 theorem chain0_pending (d : Bytes) : (chain0 d).pending = [] := rfl
 
 theorem toWord_sponge (S : LeanVM.Semantics.KeccakState) : (Value.sponge S).toWord = beNat ((rateBytes S).take 32) :=
