@@ -66,12 +66,14 @@ theorem flockComplete_of (hq : QflockSize) (hZ : ZcInitHolds) (hL : LinInitHolds
         ++ rest) (List.prefix_append _ _) Z
     rw [hrun] at hrun'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrun')
-    show (pure (vrun g _ (R c (B ++ rest) Z)) : Id _) = _
+    show vrun g (verifyWalked (keccakR1csLogSize + sha3H trace) skip eqFirst) (R c (B ++ rest) Z) =
+      (.ok (point, slices), R (wrun (flockProve (pg g) (keccakR1csLogSize + sha3H trace) eqFirst (qflockOf trace))
+        c).2 rest (Z ++ [(0 : E)].toArray))
     have hR : R c (B ++ rest) Z = c.on ((wrun (flockProve (pg g) (keccakR1csLogSize + sha3H trace) eqFirst
         (qflockOf trace)) c).2.stream.toList ++ rest) Z := by
       rw [R, ← hB, List.append_assoc]
     rw [hR, hv']
-    simp [R, Array.push_eq_append_singleton]
+    rw [R, Array.push_eq_append]
 
 end Pi1.Complete.FlockCore
 
