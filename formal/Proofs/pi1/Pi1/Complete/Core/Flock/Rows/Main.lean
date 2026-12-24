@@ -12,7 +12,8 @@ On every block of `q_flock`'s lanes (`FlockWitness.lanesOf`: block `o` is `block
 `lanesOf_block`), row `s`'s `A₀` (`B₀`) columns' bits sum to bit `s` of the block of `abWords`' first (second) array
 (`abFold_get`), by the prover's rows being the block's (`rows_perm`), a sum of bits being their parity's bit
 (`KeccakFlock.sum_ofBool`) and one block's rows (`rowBits`); the constant column is one (`blockWords_y`): `RowsAt`
-(**`rowsAt_qflock`**), hence **`linInitHolds : LinInitHolds`** (`linInitHolds_of_rows`).
+(**`rowsAt_qflock`**), hence **`linInitHolds : LinInitHolds`** (`linInitHolds_of_rows`), and Flock's completeness from
+the zerocheck's first sum alone (`flockComplete_of_zcInit`).
 -/
 
 @[expose] public section
@@ -27,8 +28,8 @@ open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockB
 
 /-- A bit of a word, in `E`, is its `ofBool`. -/
 theorem bitE_ofBool (x : UInt64) {b : ℕ} (hb : b < 64) :
-    bitE x b = ProductCircuit.ofBool E (x.toBitVec.getLsbD b) := by
-  unfold bitE ProductCircuit.ofBool
+    bitE x b = Lv42.Protocol.ProductCircuit.ofBool E (x.toBitVec.getLsbD b) := by
+  unfold bitE Lv42.Protocol.ProductCircuit.ofBool
   by_cases h : x.toBitVec.getLsbD b = true
   · rw [ite_eq_left ((shift_and_one_iff x b hb).mpr h), h]; rfl
   · rw [ite_eq_right (fun h' ↦ h ((shift_and_one_iff x b hb).mp h')), Bool.eq_false_of_ne_true h]; rfl
@@ -62,7 +63,7 @@ theorem abBit_snd (trace : Trace) {o s : ℕ} (ho : o < FlockWitness.blockCount 
 /-- A row's list summed against a block's bits is the bit of its parity. -/
 theorem sum_row (trace : Trace) {o : ℕ} (ho : o < FlockWitness.blockCount trace) (L : List KeccakFlock.Pos) :
     ((L.map Fin.val).map (zBit (FlockWitness.lanesOf trace) o)).sum =
-      ProductCircuit.ofBool E (KeccakFlock.parity (betaOf (blockWords (rowInput trace o))) L) := by
+      Lv42.Protocol.ProductCircuit.ofBool E (KeccakFlock.parity (betaOf (blockWords (rowInput trace o))) L) := by
   rw [← KeccakFlock.sum_ofBool, List.map_map]
   congr 1
   refine List.map_congr_left fun p _ ↦ ?_
@@ -79,12 +80,14 @@ theorem rowsAt_qflock (trace : Trace) :
   have ho' : o < FlockWitness.blockCount trace := ho
   refine ⟨fun s hs ↦ ⟨?_, ?_⟩, ?_⟩
   · have hperm := ((rows_perm s hs).1.map (zBit (FlockWitness.lanesOf trace) o)).sum_eq
-    change ((rowA s).map (zBit (FlockWitness.lanesOf trace) o)).sum = _
+    change ((rowA s).map (zBit (FlockWitness.lanesOf trace) o)).sum =
+      zBit (abWords (FlockWitness.lanesOf trace)).1 o s
     rw [hperm, sum_row trace ho', abBit_fst trace ho' hs, bitE_ofBool _ (Nat.mod_lt _ (by norm_num)),
       (rowBits _ (s / 64) (s % 64) (Nat.mod_lt _ (by norm_num))).1]
     rfl
   · have hperm := ((rows_perm s hs).2.map (zBit (FlockWitness.lanesOf trace) o)).sum_eq
-    change ((rowB s).map (zBit (FlockWitness.lanesOf trace) o)).sum = _
+    change ((rowB s).map (zBit (FlockWitness.lanesOf trace) o)).sum =
+      zBit (abWords (FlockWitness.lanesOf trace)).2 o s
     rw [hperm, sum_row trace ho', abBit_snd trace ho' hs, bitE_ofBool _ (Nat.mod_lt _ (by norm_num)),
       (rowBits _ (s / 64) (s % 64) (Nat.mod_lt _ (by norm_num))).2]
     rfl
@@ -96,6 +99,10 @@ theorem rowsAt_qflock (trace : Trace) :
 /-- **`LinInitHolds`**: the lincheck's first sum on every trace's `q_flock`. -/
 theorem linInitHolds : LinInitHolds := linInitHolds_of_rows fun trace _ ↦ rowsAt_qflock trace
 
+/-- **Flock's completeness in the glue's form**, given the zerocheck's first sum (`ZcInitHolds`). -/
+theorem flockComplete_of_zcInit (hZ : ZcInitHolds) : Glue.FlockComplete :=
+  flockComplete_of qflockSize hZ linInitHolds
+
 end Pi1.Complete.FlockCore.RowsProof
 
 end
@@ -105,3 +112,6 @@ end
 
 /-- info: 'Pi1.Complete.FlockCore.RowsProof.linInitHolds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.linInitHolds
+
+/-- info: 'Pi1.Complete.FlockCore.RowsProof.flockComplete_of_zcInit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.flockComplete_of_zcInit
