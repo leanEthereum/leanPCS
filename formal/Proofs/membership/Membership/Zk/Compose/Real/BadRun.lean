@@ -156,6 +156,79 @@ theorem always_recorded_openBad {shape : LeanPcs.Shape} (hs : shape.Valid) {k : 
     obtain ⟨z, hz, hk⟩ := List.all_eq_false.mp h1
     exact Or.inr (Or.inr ⟨z, PcsUse.DuplexChal.mono sub_left (hdup folds hf z hz), by simpa using hk⟩)
 
+/-! ## The reports' degenerate events -/
+
+/-- **A commitment not made is a degenerate event**: at every function agreeing with the transcript
+it is made (`PcsUse.commitH_id_isSome`), so no function agrees. -/
+theorem ev_of_commitH_none {shape : LeanPcs.Shape} (hv : shape.Valid)
+    (words : Vector K (2 ^ shape.n)) {L L' : Rpm.Log}
+    (hp : ∀ f, FwdAgree f (LeanPcs.commitQueries L') →
+      none = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape
+        words).run) :
+    Ev (LeanPcs.commitQueries (L ++ L')) :=
+  ev_of_false fun f hf ↦ by
+    have h := PcsUse.commitH_id_isSome hv f words
+    rw [← hp f (hf.mono sub_right)] at h
+    cases h
+
+/-- **An out-of-domain coordinate in `K` is a degenerate event**: a Keccak-256 challenge in `K`. -/
+theorem ev_of_oodBad {L L' : Rpm.Log}
+    (h : ∃ x d, KRun (LeanPcs.commitQueries L') x d ∧ inK (chalOf d) = true) :
+    Ev (LeanPcs.commitQueries (L ++ L')) := by
+  obtain ⟨x, d, hr, hk⟩ := h
+  exact ev_of_kRun (hr.mono sub_right) (mem_fixedSet_k hk)
+
+/-- **A claim point that does not hide the data is a degenerate event**: by `hhide`, the verifier's
+`s` is in `sNear` or its `t` is `1`, both Keccak-256 challenges of the transcript. -/
+theorem ev_of_not_hides
+    (hhide : ∀ {words : List K} {α s t r x c sum nU nV : E} {cl : Claims},
+      claimsAt logRows words α s t r x c sum nU nV = some cl → s ∉ sNear → t ≠ 1 →
+        wHides (wPointOf cl.witness.point) = true ∧ wHides (tPointOf cl.copy.point) = true)
+    {T : PermutationTranscript} {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
+    {ys yt : Bytes} {ds dt : Digest320}
+    (hcl : claimsAt logRows words α s t r x c sum nU nV = some cl)
+    (hs : KRun T ys ds) (hss : s = chalOf ds) (ht : KRun T yt dt) (htt : t = chalOf dt)
+    (hn : wHides (wPointOf cl.witness.point) = false ∨ wHides (tPointOf cl.copy.point) = false) :
+    Ev T := by
+  by_cases hs' : s ∈ sNear
+  · exact ev_of_kRun hs (hss ▸ mem_fixedSet_s hs')
+  by_cases ht' : t = 1
+  · exact ev_of_kRun ht (by rw [← htt, ht']; exact mem_fixedSet_one)
+  obtain ⟨h1, h2⟩ := hhide hcl hs' ht'
+  rcases hn with hn | hn
+  · rw [h1] at hn; cases hn
+  · rw [h2] at hn; cases hn
+
+/-- **An opening's report is a degenerate event** (`always_recorded_openBad`), in a transcript `T`
+holding the commitment's (`Tc`), the opening's (`Tp`) and the report's (`To`): a data point that
+does not hide is one by `hide`; the honest opening is accepted at every function agreeing with `T`
+(`PcsUse.verifyFoldsH_id_proveH`); a duplex challenge in `K` is one. -/
+theorem ev_of_openReport {shape : LeanPcs.Shape} (hv : shape.Valid)
+    {words : Vector K (2 ^ shape.n)} {c : Committed shape} {point : Vector E shape.n}
+    {proof : Spec.Bytes} {k : Nat} {dataPoint : Vector E k} {T Tc Tp To : PermutationTranscript}
+    (hTc : ∀ e ∈ Tc, e ∈ T) (hTp : ∀ e ∈ Tp, e ∈ T) (hTo : ∀ e ∈ To, e ∈ T)
+    (hc : ∀ f, FwdAgree f Tc →
+      some c = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape
+        words).run)
+    (hp : ∀ f, FwdAgree f Tp →
+      some proof = (LeanPcs.Prover.proveH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f c
+        point grindTries).run)
+    (hide : wHides dataPoint = false → Ev T)
+    (hrep : wHides dataPoint = false ∨
+      (∀ f, FwdAgree f To →
+        (LeanPcs.verifyFoldsH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape c.commitment
+          (c.claimAt point) proof).run = none) ∨
+      ∃ c', DuplexChal To c' ∧ inK c' = true) :
+    Ev T := by
+  rcases hrep with hn | hn | ⟨c', hd, hk⟩
+  · exact hide hn
+  · refine ev_of_false fun f hf ↦ ?_
+    obtain ⟨folds, hfo⟩ := PcsUse.verifyFoldsH_id_proveH hv f _ (hc f (hf.mono hTc)).symm _
+      (hp f (hf.mono hTp)).symm
+    rw [hn f (hf.mono hTo)] at hfo
+    cases hfo
+  · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono hTo hd, hk⟩
+
 /-! ## The reporting prover -/
 
 section Prover
@@ -189,10 +262,7 @@ theorem good_proveCellsHFG
   refine good_bind (PcsUse.always_recorded_commitH_agree _ _) fun p1 hp1 ↦ ?_
   obtain ⟨r1, L1⟩ := p1
   rcases r1 with _ | ic
-  · exact good_pure _ _ fun _ ↦ ev_of_false fun f hf ↦ by
-      have h := PcsUse.commitH_id_isSome hv0 f (toWords index.vars index.table)
-      rw [← hp1 f (hf.mono sub_right)] at h
-      cases h
+  · exact good_pure _ _ fun _ ↦ ev_of_commitH_none hv0 (toWords index.vars index.table) hp1
   dsimp only
   -- the padding and `W`'s table
   refine good_bind' fun p2 ↦ ?_
@@ -201,16 +271,11 @@ theorem good_proveCellsHFG
   refine good_bind (PcsUse.always_recorded_commitH_agree _ _) fun p4 hp4 ↦ ?_
   obtain ⟨r4, L4⟩ := p4
   rcases r4 with _ | wc
-  · exact good_pure _ _ fun _ ↦ ev_of_false fun f hf ↦ by
-      have h := PcsUse.commitH_id_isSome hv2 f (toWords (mv + 2) p3.1)
-      rw [← hp4 f (hf.mono sub_right)] at h
-      cases h
+  · exact good_pure _ _ fun _ ↦ ev_of_commitH_none hv2 (toWords (mv + 2) p3.1) hp4
   dsimp only
   -- `W`'s out-of-domain point
   refine good_bind (always_recorded_oodBad wc) fun p5 hp5 ↦ ?_
-  refine good_or (fun hb ↦ ?_) ?_
-  · obtain ⟨x, d, hr, hk⟩ := hp5 hb
-    exact ev_of_kRun (hr.mono sub_right) (mem_fixedSet_k hk)
+  refine good_or (fun hb ↦ ev_of_oodBad (hp5 hb)) ?_
   -- `α`
   refine good_bind (Completeness.always_recorded_initWith _) fun p6 hp6 ↦ ?_
   obtain ⟨d0, -, hch0⟩ := hp6
@@ -231,15 +296,10 @@ theorem good_proveCellsHFG
   refine good_bind (PcsUse.always_recorded_commitH_agree _ _) fun p9 hp9 ↦ ?_
   obtain ⟨r9, L9⟩ := p9
   rcases r9 with _ | tc
-  · exact good_pure _ _ fun _ ↦ ev_of_false fun f hf ↦ by
-      have h := PcsUse.commitH_id_isSome hv4 f (toWords (mv + 4) p8.1)
-      rw [← hp9 f (hf.mono sub_right)] at h
-      cases h
+  · exact good_pure _ _ fun _ ↦ ev_of_commitH_none hv4 (toWords (mv + 4) p8.1) hp9
   dsimp only
   refine good_bind (always_recorded_oodBad tc) fun p10 hp10 ↦ ?_
-  refine good_or (fun hb ↦ ?_) ?_
-  · obtain ⟨x, d, hr, hk⟩ := hp10 hb
-    exact ev_of_kRun (hr.mono sub_right) (mem_fixedSet_k hk)
+  refine good_or (fun hb ↦ ev_of_oodBad (hp10 hb)) ?_
   -- `s`, the revealed values and the verifier's claims
   refine good_bind' fun p11 ↦ ?_
   obtain ⟨⟨s, chain'⟩, L11⟩ := p11
@@ -255,35 +315,18 @@ theorem good_proveCellsHFG
   · exact good_pure _ _ fun h ↦ by cases h
   obtain ⟨α', s', t', rr, ys, yt, ds, dt, hcl, hs, hss, ht, htt⟩ := hp12 _ rfl
   dsimp only
-  -- a point that does not hide: `s ∈ sNear` or `t = 1`
-  have hide : ∀ (T : PermutationTranscript), (∀ e ∈ LeanPcs.commitQueries L12, e ∈ T) →
-      (wHides (wPointOf claims.witness.point) = false ∨ wHides (tPointOf claims.copy.point) = false) → Ev T := by
-    intro T hT hn
-    by_cases hs' : s' ∈ sNear
-    · exact ev_of_kRun (hs.mono hT) (hss ▸ mem_fixedSet_s hs')
-    by_cases ht' : t' = 1
-    · exact ev_of_kRun (ht.mono hT) (by rw [← htt, ht']; exact mem_fixedSet_one)
-    obtain ⟨h1, h2⟩ := hhide hcl hs' ht'
-    rcases hn with hn | hn
-    · rw [h1] at hn; cases hn
-    · rw [h2] at hn; cases hn
   -- `W`'s opening
   refine good_bind (PcsUse.always_recorded_proveH_agree _ _ _) fun p13 hp13 ↦ ?_
   obtain ⟨r13, L13⟩ := p13
   rcases r13 with _ | wO
   · exact good_pure _ _ fun h ↦ by cases h
   dsimp only
-  refine good_bind (always_recorded_openBad hv2 _ _ _ _) fun p14 hp14 ↦ ?_
-  refine good_or (fun hb ↦ ?_) ?_
-  · rcases hp14 hb with hn | hn | ⟨c', hd, hk⟩
-    · exact hide _ (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) (Or.inl hn)
-    · refine ev_of_false fun f hf ↦ ?_
-      have hc := (hp4 f (hf.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])).symm
-      have hp := (hp13 f (hf.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])).symm
-      obtain ⟨folds, hfo⟩ := PcsUse.verifyFoldsH_id_proveH hv2 f _ hc _ hp
-      rw [hn f (hf.mono sub_right)] at hfo
-      cases hfo
-    · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono sub_right hd, hk⟩
+  refine good_bind (always_recorded_openBad hv2 _ _ _ _) fun p14 hp14 ↦ good_or (fun hb ↦
+    ev_of_openReport hv2 (fun e he ↦ by simp [PcsUse.commitQueries_append, he])
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) sub_right hp4 hp13
+      (fun hn ↦ ev_of_not_hides hhide hcl (hs.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])
+        hss (ht.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]) htt (.inl hn))
+      (hp14 hb)) ?_
   -- the index's opening
   refine good_bind' fun p15 ↦ ?_
   obtain ⟨r15, L15⟩ := p15
@@ -296,17 +339,12 @@ theorem good_proveCellsHFG
   rcases r16 with _ | tO
   · exact good_pure _ _ fun h ↦ by cases h
   dsimp only
-  refine good_bind (always_recorded_openBad hv4 _ _ _ _) fun p17 hp17 ↦ ?_
-  refine good_pure _ _ fun hb ↦ ?_
-  rcases hp17 hb with hn | hn | ⟨c', hd, hk⟩
-  · exact hide _ (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) (Or.inr hn)
-  · refine ev_of_false fun f hf ↦ ?_
-    have hc := (hp9 f (hf.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])).symm
-    have hp := (hp16 f (hf.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])).symm
-    obtain ⟨folds, hfo⟩ := PcsUse.verifyFoldsH_id_proveH hv4 f _ hc _ hp
-    rw [hn f (hf.mono sub_right)] at hfo
-    cases hfo
-  · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono sub_right hd, hk⟩
+  refine good_bind (always_recorded_openBad hv4 _ _ _ _) fun p17 hp17 ↦ good_pure _ _ fun hb ↦
+    ev_of_openReport hv4 (fun e he ↦ by simp [PcsUse.commitQueries_append, he])
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) sub_right hp9 hp16
+      (fun hn ↦ ev_of_not_hides hhide hcl (hs.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])
+        hss (ht.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]) htt (.inr hn))
+      (hp17 hb)
 
 end Prover
 
