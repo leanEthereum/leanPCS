@@ -3,6 +3,7 @@ module
 public import Pi2.Sound.Bad
 public import Pi2.Piop.Relation
 public import Pi2.Piop.Gamma
+public import Pi2.Eval.Sound.Rel
 
 /-!
 # π2's copy argument with every public term
@@ -27,9 +28,6 @@ namespace Pi2.Sound
 open Finset Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Piop
 
 variable (c : Circuit) (sigma : Nat → Nat) (scalars : List E) (wP : E[X])
-
-/-- The public terms' count. -/
-def pubJ : Nat := c.publicTerms.length
 
 /-- Public term `j`'s tag. -/
 def tauAll (j : Nat) : Nat := (c.publicTerms.getD j default).tag

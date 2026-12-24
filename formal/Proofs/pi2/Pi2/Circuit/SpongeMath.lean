@@ -4,6 +4,7 @@ public import Pi2.Circuit.Rounds
 public import Common.Lanes
 public import Spec.Bytes
 public import Base.Keccak.Bits
+public import Pi2.Eval.Circuit.SpongeMath
 
 /-!
 # Keccak-256's sponge, bit by bit
@@ -21,9 +22,6 @@ namespace Pi2.Circuit
 
 open LeanVM LeanVM.RpmVcv LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
   LeanVM.Protocol.KeccakGkr
-
-/-- Bit `i` of a byte string: bit `i mod 8` of byte `i / 8` (zero past its end). -/
-def msgBit (data : Spec.Bytes) (i : Nat) : Bool := (data.getD (i / 8) 0).toNat.testBit (i % 8)
 
 /-- Keccak-256's padded message, bit `i`: the message's, then `0x01`'s bit after it and `0x80`'s at the end of the
 last block (`Sponge::absorb`'s `bit_of`). -/

@@ -5,6 +5,7 @@ public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.Abel
 public import Mathlib.Tactic.Ring
 public import Base.Field.Facts
+public import Pi2.Eval.Circuit.Bits
 
 /-!
 # π2's circuit: bits as words of `K`
@@ -20,9 +21,6 @@ and `a + c + b·c` is χ's `a ⊕ (¬b ∧ c)` (`ofBool_xor`, `ofBool_chi`); a w
 namespace Pi2.Circuit
 
 open LeanVM.Parameters
-
-/-- A bit as a word of `K`. -/
-def ofBool (b : Bool) : K := if b then 1 else 0
 
 @[simp] theorem ofBool_true : ofBool true = 1 := rfl
 /-- `ofBool false` is `0`. -/
