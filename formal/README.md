@@ -117,7 +117,7 @@ systemd-run --scope -p MemoryMax=160G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 34,009 jobs, 21 min on 32 threads of an AMD EPYC 9355P. Build from `Proofs/all` only: Lake
+executable of `Test/` is 33,994 jobs, 21 min on 32 threads of an AMD EPYC 9355P. Build from `Proofs/all` only: Lake
 reads `packagesDir` of the root package alone.
 
 **Working from a prepared tree.** A tree where the commands above ran once serves as a seed for others on the same
