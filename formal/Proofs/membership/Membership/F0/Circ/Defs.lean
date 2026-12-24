@@ -90,6 +90,15 @@ def Secret.y (s : Secret) : List UInt8 := H (s.x ++ List.replicate 32 yPad)
 def Secret.root (s : Secret) : List UInt8 :=
   (List.range depth).foldl s.up (H (s.x ++ List.replicate 32 leafPad))
 
+/-- The `256` bits of `32` bytes, byte order, low bit first. -/
+def bytesBits (bytes : List UInt8) : List Bool :=
+  (List.range 256).map fun i => (bytes.getD (i / 8) 0).toNat.testBit (i % 8)
+
+/-- The free inputs of the circuit for a secret: `x`, then each level's sibling and direction. -/
+def Secret.inputs (s : Secret) : Array Bool :=
+  (bytesBits s.x ++ (List.range depth).flatMap fun i =>
+    bytesBits (s.siblings.getD i []) ++ [s.directions.testBit i]).toArray
+
 end Membership.F0.PcsCircuit
 
 end

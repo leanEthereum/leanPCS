@@ -71,6 +71,26 @@ section Bridge
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
+/-- **The commitment in the layout** is `maskedCommitH` at SHAKE256-320 over `π`. -/
+theorem maskedCommit_eq_commitH {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n))
+    (masks : List (Vector K (2 ^ (n + 2)))) :
+    maskedCommit π logInvRate data masks =
+      maskedCommitH (shake256_320With π) π logInvRate data masks := by
+  induction masks with
+  | nil => rfl
+  | cons masks rest ih =>
+    simp only [maskedCommit, maskedCommitH, LeanPcs.Prover.commit_eq_commitH, ih]
+    rfl
+
+/-- **The opening in the layout** is `maskedProveH` at SHAKE256-320 over `π`. -/
+theorem maskedProve_eq_proveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩)
+    (p : Vector E n) :
+    maskedProve π committed p =
+      maskedProveH (shake256_320With π) π committed p grindTries := by
+  simp only [maskedProve, maskedProveH, LeanPcs.Prover.prove_eq_proveH,
+    verifyFoldsWith_eq_verifyFoldsH]
+  rfl
+
 end Bridge
 
 /-! ## Through a monad morphism -/
@@ -103,6 +123,22 @@ theorem maskedCommitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (ZkL
         split
         · exact hpure _
         · exact maskedCommitH_natural logInvRate data rest
+
+/-- **A monad morphism commutes with the opening in the layout.** -/
+theorem maskedProveH_natural {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩)
+    (p : Vector E n) (fuel : Nat) :
+    φ (maskedProveH H π committed p fuel) =
+      maskedProveH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by
+  unfold maskedProveH
+  split
+  · exact hpure _
+  · simp only [hbind, LeanPcs.Prover.proveH_natural φ hpure hbind]
+    refine bind_congr fun r ↦ ?_
+    rcases r with _ | proof
+    · exact hpure _
+    · simp only [hbind, LeanPcs.verifyFoldsH_natural φ hpure hbind]
+      refine bind_congr fun r ↦ ?_
+      rcases r with _ | folds <;> exact hpure _
 
 end Natural
 

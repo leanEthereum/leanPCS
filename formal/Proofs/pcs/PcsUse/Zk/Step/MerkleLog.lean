@@ -49,6 +49,14 @@ theorem simulateQ_embedZ_run {α : Type} (x : OracleComp ZSpec α) (σ : RomSim)
       OracleQuery.input_query, id_map, lazyImpl, StateT.run_mk] at ih ⊢
     exact bind_congr fun p ↦ ih p.1 p.2
 
+/-- **Hybrid `H1` in the form of the worlds after it**: `romWorld` is the game `zkGame`, read
+among the computations of `LSpec`, run as they are. -/
+theorem romWorld_eq (distinguisher : ZeroKnowledgeDistinguisher) :
+    romWorld distinguisher =
+      runRom (simulateQ (lazyImpl plainBase) (embedZ (zkGame distinguisher))) := by
+  simp only [romWorld, zkAdversary, Common.romRun2, Common.advS2, runRom, StateT.run'_eq,
+    simulateQ_map, simulateQ_embedZ_run]
+
 end LeanPcs.Zk.Masked
 
 end

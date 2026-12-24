@@ -91,6 +91,12 @@ noncomputable def termDen (ℓ : Cell Row → K) : Term Row → K[X]
 
 end Wiring
 
+/-- **The merge by `θ ∉ K`** (`V5Z_POLES.md` §1, "Merging by `Y³`"), on cleared numerators: `a + θ b = 0`
+over `E` with `a, b` over `K` forces `a = b = 0`. -/
+def MergeY3 (K E : Type*) [Field K] [Field E] [Algebra K E] : Prop :=
+  ∀ θ : E, θ ∉ Set.range (algebraMap K E) → ∀ a b : K[X],
+    a.map (algebraMap K E) + C θ * b.map (algebraMap K E) = 0 → a = 0 ∧ b = 0
+
 /-! ## The half domain -/
 
 /-- The label of a cell on the half domain (`half::label`, v5c): `y`, `y + γ`, `y + 1 + γ`, `y + 1` for `X, Y, C, V`

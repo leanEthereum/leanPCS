@@ -98,6 +98,11 @@ section Shape
 
 variable {n : Nat} {data : Vector K (ZkLayout.dataLen n)} {B : Vector E n → List E → Level0Coins → Prop}
 
+theorem evAtt_cons_some (z : List E) (o : E) (p : Vector E n) (v : E) (z' : List E)
+    (τ : GHistory n) :
+    EvAtt data B z (⟨.announce o, some (p, v, z')⟩ :: τ) =
+      (v ≠ ZkLayout.value data p ∨ z ≠ z' ∨ B p z' (coinsOf (iopPart τ))) := rfl
+
 theorem evTail_cons_plant (z₁ z₂ : List E) (τ : GHistory n) :
     EvTail data B (⟨.plant, (z₁, z₂)⟩ :: τ) =
       ((z₁ ≠ z₂ ∨ z₁.length ≠ n + 2) ∨

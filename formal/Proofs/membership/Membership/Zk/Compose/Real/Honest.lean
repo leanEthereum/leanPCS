@@ -127,6 +127,16 @@ end Natural
 
 /-! ## In the games' monads -/
 
+/-- **The deployed prover in an environment's oracles** (`envOps`). -/
+def honestE (statement : Statement) (witness : Witness) : OracleComp ESpec (Option Proof) :=
+  proveCellsH envOps.hash envOps.perm (fun s c ↦ liftE (Security.Membership.uniformDraw s c)) deployedIndex
+    statement (cells deployedIndex.circuit witness)
+
+/-- **The deployed prover after a first phase, in the two-oracle random-oracle model**: the phase, the deployed
+prover's proof of its statement from its witness (`honestE`), its decision. -/
+noncomputable def honestWith (start : OracleComp ESpec Start) : ProbComp Bool :=
+  runRom (simulateQ (lazyImpl plainBase) (embedE (start >>= fun s ↦ honestE s.1 s.2.1 >>= s.2.2)))
+
 end Membership.Zk.Compose
 
 end

@@ -482,7 +482,95 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkLayout.Valid n logInvR
 
 end Fixed
 
+/-- **The real world and the stopped one are one computation** where the honest opening and the
+stopped one are, whatever the monad. -/
+theorem realWorldWith_eq_stop {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
+    (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α)
+    (distinguisher : ZeroKnowledgeDistinguisher)
+    (h : ∀ (n logInvRate : ℕ), ZkLayout.Valid n logInvRate → ∀ (committed : Committed ⟨n + 2, logInvRate⟩)
+      (p : Vector E n) (fuel : ℕ),
+      maskedProveH H π committed p fuel = zkProveStopH H π committed p fuel) :
+    realWorldWith H π lift distinguisher = realWorldStopWith H π lift distinguisher := by
+  simp only [realWorldWith, realWorldStopWith]
+  refine bind_congr fun choice ↦ ?_
+  split
+  · next hv =>
+    refine bind_congr fun masks ↦ ?_
+    refine bind_congr fun c ↦ ?_
+    rcases c with _ | committed
+    · rfl
+    · refine bind_congr fun ⟨p, decide⟩ ↦ ?_
+      rw [h _ _ hv]
+  · rfl
+
+/-- **The real game and the stopped real game are one computation for every permutation fixed
+from the start.** -/
+theorem simulateQ_fixedPerm_zkGame (σ : Equiv.Perm KeccakState)
+    (distinguisher : ZeroKnowledgeDistinguisher) :
+    simulateQ (Common.fixedPermutationOracles σ) (simulateQ toModel (realGame distinguisher)) =
+      simulateQ (Common.fixedPermutationOracles σ) (simulateQ toModel (zkGame distinguisher)) := by
+  let F := Common.fixedPermutationOracles σ
+  let π0 : KeccakState → Id KeccakState := fun y ↦ σ y
+  let φ : ∀ {α : Type}, OracleComp ZSpec α → ProbComp α :=
+    fun c ↦ simulateQ F (simulateQ toModel c)
+  have hp : ∀ {α : Type} (a : α), φ (pure a) = pure a := fun _ ↦ by simp [φ]
+  have hb : ∀ {α β : Type} (x : OracleComp ZSpec α) (f : α → OracleComp ZSpec β),
+      φ (x >>= f) = φ x >>= fun a ↦ φ (f a) := fun _ _ ↦ by simp [φ]
+  let φ0 : ∀ {α : Type}, Id α → ProbComp α := fun x ↦ pure x
+  have hp0 : ∀ {α : Type} (a : α), φ0 (pure a) = pure a := fun _ ↦ rfl
+  have hb0 : ∀ {α β : Type} (x : Id α) (f : α → Id β),
+      φ0 (x >>= f) = φ0 x >>= fun a ↦ φ0 (f a) :=
+    fun x f ↦ (pure_bind x (fun a ↦ (pure (f a) : ProbComp _))).symm
+  have hπ : (fun x ↦ φ (callPi x)) = fun x ↦ φ0 (π0 x) := by
+    funext x
+    simp [φ, φ0, π0, F, callPi, toModel, Common.fixedPermutationOracles]
+  have hH : (fun x ↦ φ (callH x)) = fun x ↦ φ0 (shake256_320With (M := Id) π0 x) := by
+    funext x
+    have h1 : φ (callH x) = simulateQ F (shake256_320With Common.queryPermutation x) := by
+      simp [φ, callH, toModel]
+    rw [h1, LeanPcs.Natural.shake256_320With_natural (fun c ↦ simulateQ F c)
+      (fun _ ↦ simulateQ_pure _ _) (fun _ _ ↦ simulateQ_bind _ _ _),
+      LeanPcs.Natural.shake256_320With_natural φ0 hp0 hb0]
+    congr 1
+  have e1 := realWorldWith_natural φ hp hb callH callPi liftZ distinguisher
+  have e2 := realWorldStopWith_natural φ hp hb callH callPi liftZ distinguisher
+  refine e1.trans (Eq.trans ?_ e2.symm)
+  rw [hπ, hH]
+  refine realWorldWith_eq_stop _ _ _ _ fun n logInvRate hv committed p fuel ↦ ?_
+  rw [← maskedProveH_natural φ0 hp0 hb0, ← zkProveStopH_natural φ0 hp0 hb0,
+    zkProveH_eq_stop _ _ hv]
+
+/-- **The real world and the real world with the stopped opening output `true` with one
+probability**, against the lazily sampled permutation. -/
+theorem zkGame_pr_eq_stop (distinguisher : ZeroKnowledgeDistinguisher) :
+    Pr{let b ← Common.runWithRandomPermutation (simulateQ toModel (realGame distinguisher))}[
+        b = true] =
+      Pr{let b ← Common.runWithRandomPermutation (simulateQ toModel (zkGame distinguisher))}[
+        b = true] :=
+  Common.prEvent_runWithRandomPermutation_congr _ _ _ fun σ ↦ by
+    rw [simulateQ_fixedPerm_zkGame]
+
 /-! ## The transfer -/
+
+/-- **From the real world to `H1`**: `RealCloseRom`. -/
+theorem real_close_rom : RealCloseRom := by
+  intro distinguisher Q hD
+  obtain ⟨h1, h2⟩ := Common.transfer2_320 (pure ()) (fun _ ↦ zkAdversary distinguisher)
+    (fun _ a ↦ pure a) (fun _ _ ↦ trivial) (Q + 2 ^ 82) (zkTransferGame_cost honestCalls hD) (· = true)
+  have hr : ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) =
+      Pr{let b ← (Common.realGame2 Common.padding320 Common.KState320.zero
+        (zkTransferGame distinguisher))}[b = true] := by
+    rw [Rpm.Pr_run, toOracleComp_realWorld, zkGame_pr_eq_stop]
+    exact (zkGame_evalDistEq distinguisher).prEvent_eq _
+  have hi : Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
+      Common.advS2 Common.padding320 Common.KState320.zero
+        ((fun _ ↦ zkAdversary distinguisher) x) >>= fun a ↦
+          (fun _ a ↦ (pure a : OracleComp HFSpec Bool)) x a) =
+      romWorld distinguisher := by
+    simp only [simulateQ_pure, pure_bind, bind_pure, romWorld]
+  rw [hi] at h1 h2
+  rw [hr]
+  exact ⟨h1, h2⟩
 
 end LeanPcs.Zk.Masked
 

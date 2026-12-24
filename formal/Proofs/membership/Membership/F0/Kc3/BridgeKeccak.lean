@@ -277,6 +277,8 @@ theorem getD_foldl_set_of_mem {α : Type} (k : ℕ) (v d : α) : ∀ (ps : List 
 
 theorem rho_lt : ∀ i < 25, PcsCircuit.Builder.rho i < 64 := by decide
 
+theorem keccakPi_lt : ∀ i < 25, LeanVM.Parameters.keccakPi i < 25 := by decide
+
 theorem rhoPiWrites_nodup (a : WireState) : ((rhoPiWrites a).map Prod.fst).Nodup := by
   simp only [rhoPiWrites, List.map_flatMap, List.map_map]
   rw [List.nodup_flatMap]

@@ -5,10 +5,7 @@ public import Common.RandomPermutation
 public import Common.QueryCost
 public import Common.Prob
 public import Base.Rpm.Rerun
-public import Common.Lanes
-public import Common.Sponge
-public import LeanVM.Protocol.Extraction.Extractor
-public import LeanVM.Protocol.WithHash
+public import Base.Rpm.Paths
 public import LeanVM.Protocol.ExperimentRpm
 public import Base.Keccak.Chain
 public import Base.QuotientSecurity.Protocol

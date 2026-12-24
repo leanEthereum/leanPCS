@@ -9,10 +9,8 @@ module
 public import Base.QuotientSecurity.Tables
 public import Base.QuotientSecurity.Degrees
 public import Base.QuotientSecurity.Completeness
-public import Base.QuotientSecurity.Cantor
-public import Mathlib.FieldTheory.Finite.GaloisField
-public import Base.QuotientSecurity.Protocol
-public import Mathlib
+public import Base.QuotientSecurity.CantorExists
+public import Base.QuotientSecurity.RoundOne
 
 @[expose] public section
 
@@ -67,6 +65,17 @@ theorem CantorBasis.point_injective {m : ℕ} (hm : m ≤ N) :
   have h3 := add_right_cancel h1
   refine hmem.2 ?_
   cases hx : x k <;> cases hx' : x' k <;> simp [hx, hx'] at h3 ⊢
+
+/-- The digit above the last vanishes on the points. -/
+theorem CantorBasis.iterate_point {m : ℕ} (hm : m ≤ N) (x : Fin m → Bool) :
+    sq^[m] (B.point x) = 0 := by
+  unfold CantorBasis.point
+  rw [sq_iterate_sum]
+  refine Finset.sum_eq_zero fun j _ => ?_
+  split_ifs
+  · rw [B.iterate _ _ (lt_of_lt_of_le j.2 hm)]
+    simp [not_le.mpr j.2]
+  · exact sq_iterate_zero _
 
 end Basis
 
@@ -161,6 +170,29 @@ theorem CantorBasis.exists_table {N : ℕ} (B : CantorBasis F N) {m : ℕ} (hm :
   exact B.digit_eq hm k x
 
 /-! ## The cells -/
+
+def roleBit0 : Fin 4 → Bool := ![false, true, false, true]
+
+def roleBit1 : Fin 4 → Bool := ![false, false, true, true]
+
+def roleOf (b0 b1 : Bool) : Fin 4 := if b1 then (if b0 then 3 else 2) else (if b0 then 1 else 0)
+
+/-- The bits of a cell: its role's two, then its row's. -/
+def cellBits {n : ℕ} : (Fin n → Bool) × Fin 4 ≃ (Fin (n + 1 + 1) → Bool) where
+  toFun p := Fin.cons (roleBit0 p.2) (Fin.cons (roleBit1 p.2) p.1)
+  invFun x := (Fin.tail (Fin.tail x), roleOf (x 0) (x (Fin.succ 0)))
+  left_inv := by
+    rintro ⟨y, c⟩
+    fin_cases c <;> simp [roleBit0, roleBit1, roleOf, Fin.tail_cons]
+  right_inv := by
+    intro x
+    have h0 : ∀ a b, roleBit0 (roleOf a b) = a := by decide
+    have h1 : ∀ a b, roleBit1 (roleOf a b) = b := by decide
+    simp only [h0, h1]
+    have e : (Fin.cons (x (Fin.succ 0)) (Fin.tail (Fin.tail x)) : Fin (n + 1) → Bool)
+        = Fin.tail x := Fin.cons_self_tail (Fin.tail x)
+    rw [e]
+    exact Fin.cons_self_tail x
 
 section Cells
 

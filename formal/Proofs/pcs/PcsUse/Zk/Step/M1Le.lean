@@ -285,6 +285,17 @@ theorem prEvent_m1_le {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBa
     leafTail_le c (N Q)).trans ?_
   exact add_le_add (hbad env Q hD) le_rfl
 
+/-- **`M1` within `m1Bound`, from the bad histories over `plainBase`.** If the history of the
+strategy's run over `plainBase` turns bad (`LeafBad`) with probability at most `ε Q` and the
+logged world makes at most `N Q` queries of `H`, then `M1` has probability at most
+`m1Bound (ε Q) (N Q)`, for an environment of at most `Q` calls: the bound for any error of the
+bad histories and any count of the queries. -/
+theorem m1_le_weak {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBadPlainLe ε) (hN : HashedLe N)
+    (env : Environment) (Q : Nat)
+    (hD : env.CallsAtMost Q) :
+    Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤ m1Bound (ε Q) (N Q) :=
+  prEvent_m1_le (leafBadLe_of_plain hbad) hN env Q hD
+
 /-! ## At `m1Error` -/
 
 /-- **The room for the queries of `H`** in `m1Error`: the guesses' term pays for any number of

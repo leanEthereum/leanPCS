@@ -6,8 +6,7 @@
 -- interpolation.
 module
 
-public import Base.Kc3.Protocol
-public import Mathlib
+public import Base.Kc3.States
 public import Base.QuotientSecurity.Concrete
 
 @[expose] public section

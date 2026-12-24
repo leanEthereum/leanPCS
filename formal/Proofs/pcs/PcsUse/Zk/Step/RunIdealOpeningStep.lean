@@ -33,6 +33,13 @@ open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
+/-- The history of the opening's run after the batching challenge is that challenge. -/
+theorem sampledDriver_heard (n logInvRate : Nat) (levels : Array (Array Digest320))
+    (commitment : Commitment) (p : Vector E n) (v : E) (z : List E) (seed state : KeccakState)
+    (ε : E) :
+    (sampledDriver (openDriver n logInvRate levels commitment p v z seed) ε state).heard =
+      [⟨.sample, ε⟩] := rfl
+
 /-- **The opening from a fresh start**: the challenges of level `0` of the history are a view (`StopView`) of the ideal ones. -/
 theorem opening_step_proved {choice : EnvChoice}
     (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)

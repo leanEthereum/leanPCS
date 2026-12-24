@@ -1,7 +1,6 @@
 module
 
-public import Base.Field.F192
-public import VCVio.OracleComp.Constructions.SampleableType.Basic
+public import Base.Field.Sampleable
 public import Common.FieldBridge
 public import LeanVM.Protocol.FieldOracle
 public import VCVio.OracleComp.Constructions.SampleableType.Measure

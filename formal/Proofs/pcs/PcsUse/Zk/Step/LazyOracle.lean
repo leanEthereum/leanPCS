@@ -121,10 +121,90 @@ theorem mem_of_forwardLookup : ∀ (edges : Common.PermutationEdges Common.KStat
     · simp only [hax, ↓reduceIte] at h
       exact List.mem_cons_of_mem _ (mem_of_forwardLookup edges x y h)
 
+/-- A forward call answered by a suffix of edges whose sources are distinct is answered alike by
+all of them. -/
+theorem forwardLookup_of_suffix : ∀ (ext edges : Common.PermutationEdges Common.KState320)
+    (x y : Common.KState320), ((ext ++ edges).map Prod.fst).Nodup →
+    Common.forwardLookup edges x = some y → Common.forwardLookup (ext ++ edges) x = some y
+  | [], _, _, _, _, h => h
+  | (a, b) :: ext, edges, x, y, hnd, h => by
+    rw [List.cons_append, List.map_cons, List.nodup_cons] at hnd
+    have ih := forwardLookup_of_suffix ext edges x y hnd.2 h
+    have hne : a ≠ x := by
+      rintro rfl
+      exact hnd.1 (List.mem_map.mpr ⟨(a, y), mem_of_forwardLookup _ _ _ ih, rfl⟩)
+    rw [List.cons_append, forwardLookup_cons]
+    simp only [hne, ↓reduceIte]
+    exact ih
+
+/-- **The forward calls stay under edges added with distinct sources.** -/
+theorem edgesLe_of_suffix {σ σ' : RomSim} (hs : σ.edges <:+ σ'.edges) (hnd : SrcNodup σ') :
+    EdgesLe σ σ' := by
+  obtain ⟨ext, he⟩ := hs
+  intro x y h
+  rw [← he]
+  exact forwardLookup_of_suffix ext σ.edges x y (by rw [he]; exact hnd) h
+
 /-- Edges with distinct sources have distinct sources at every suffix. -/
 theorem SrcNodup.of_suffix {σ σ' : RomSim} (hnd : SrcNodup σ') (hs : σ.edges <:+ σ'.edges) :
     SrcNodup σ :=
   List.Nodup.sublist (List.Sublist.map _ hs.sublist) hnd
+
+/-- A replayed step of the simulator only adds an edge. -/
+theorem replayStep_suffix (σ : RomSim)
+    (e : Common.PermutationQuery Common.KState320 × Common.KState320) :
+    σ.edges <:+ (Common.replayStep σ e).edges := by
+  obtain ⟨q, a⟩ := e
+  cases q with
+  | forward x =>
+    simp only [Common.replayStep]
+    split
+    · exact List.suffix_refl _
+    · split <;> exact List.suffix_cons _ _
+  | inverse y =>
+    simp only [Common.replayStep]
+    split
+    · exact List.suffix_refl _
+    · exact List.suffix_cons _ _
+
+/-- A call of the adversary's oracles only adds an edge. -/
+theorem advImpl2_suffix (t : RSpec.Domain) (σ : RomSim) {z}
+    (hz : z ∈ support ((Common.advImpl2 Common.padding320 t).run σ)) :
+    σ.edges <:+ z.2.edges := by
+  rcases t with n | m | q
+  · rw [Common.snd_eq_of_mem_support_liftM _ σ hz]
+  · rw [Common.snd_eq_of_mem_support_liftM _ σ hz]
+  · rw [Common.simulator2_step_replay Common.padding320 q σ hz]
+    exact replayStep_suffix _ _
+
+/-- **Any computation of the game only adds edges to the simulator's.** -/
+theorem runR_edges_suffix (X : OracleComp LSpec α) (σ : RomSim) (c : RomCache) :
+    ∀ z ∈ support (runR X σ c), σ.edges <:+ z.1.2.edges := by
+  induction X using OracleComp.inductionOn generalizing σ c with
+  | pure a =>
+    intro z hz
+    simp only [runR_pure, support_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    exact List.suffix_refl _
+  | query_bind t k ih =>
+    intro w hw
+    rw [runR_bind, mem_support_bind_iff] at hw
+    obtain ⟨z, hz, hw⟩ := hw
+    refine List.IsSuffix.trans ?_ (ih _ _ _ w hw)
+    rcases t with t | ⟨data, digest⟩ | leaves
+    · have hz' : z ∈ support (runR (liftM (LSpec.query (.inl t))) σ c) := hz
+      rw [runR_query_inl] at hz'
+      exact forall_mem_support_simulateQ_run_of_bad (Common.advImpl2 Common.padding320)
+        (fun σ' ↦ σ.edges <:+ σ'.edges) (fun q s hs y hy ↦ hs.trans (advImpl2_suffix q s hy)) _
+        (List.suffix_refl _) z.1 (Common.fst_mem_support_of_mem_support_rom hz')
+    · have hz' : z ∈ support (runR (lazyOps.program data digest) σ c) := hz
+      rw [runR_program, support_pure, Set.mem_singleton_iff] at hz'
+      subst hz'
+      exact List.suffix_refl _
+    · have hz' : z ∈ support (runR (lazyOps.note leaves) σ c) := hz
+      rw [runR_note, support_pure, Set.mem_singleton_iff] at hz'
+      subst hz'
+      exact List.suffix_refl _
 
 /-! ## A call of `H` and a forward call of the permutation -/
 
@@ -184,6 +264,9 @@ theorem mem_support_runR_perm {x : KeccakState} {σ : RomSim} {c : RomCache}
 /-- **The tree hash and the forward permutation as oracles.** -/
 abbrev HPSpec := (Bytes →ₒ Digest320) + (KeccakState →ₒ KeccakState)
 
+/-- A call of the tree hash. -/
+def hpHash (data : Bytes) : OracleComp HPSpec Digest320 := liftM (HPSpec.query (.inl data))
+
 /-- A forward call of the permutation. -/
 def hpPerm (x : KeccakState) : OracleComp HPSpec KeccakState := liftM (HPSpec.query (.inr x))
 
@@ -212,6 +295,9 @@ theorem hpGame_bind (X : OracleComp HPSpec α) (f : α → OracleComp HPSpec β)
     hpGame (X >>= f) = hpGame X >>= fun a ↦ hpGame (f a) := by
   simp [hpGame]
 
+theorem hpGame_hash (data : Bytes) : hpGame (hpHash data) = lazyOps.hash data := by
+  simp [hpGame, hpHash, hpImplL]
+
 theorem hpGame_perm (x : KeccakState) : hpGame (hpPerm x) = lazyOps.perm x := by
   simp [hpGame, hpPerm, hpImplL]
 
@@ -223,6 +309,14 @@ theorem hpId_bind (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakSt
     (X : OracleComp HPSpec α) (f : α → OracleComp HPSpec β) :
     hpId H π (X >>= f) = hpId H π X >>= fun a ↦ hpId H π (f a) := by
   simp [hpId]
+
+theorem hpId_hash (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState) (data : Bytes) :
+    hpId H π (hpHash data) = H data := by
+  simp [hpId, hpHash, hpImplId]
+
+theorem hpId_perm (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState)
+    (x : KeccakState) : hpId H π (hpPerm x) = π x := by
+  simp [hpId, hpPerm, hpImplId]
 
 /-- A call in the run: the oracles keep what they held, and every hash and permutation in `Id`
 that answer as they do then give the call's answer. -/

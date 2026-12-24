@@ -228,6 +228,10 @@ def State₃ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) : P
 def State₄ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E) : Prop :=
   State₃ Y3 I stmt g α R ∨ ConsistentAt5 Y3 I stmt g.1 R.1 α s
 
+def State₆ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E) (v : (Fin 3 → E) × E × E)
+    (c : E × E) : Prop :=
+  State₄ Y3 I stmt g α R s ∨ Accepts5 Y3 I stmt g.1 R.1 α s v.1 v.2.1 v.2.2 c.1 c.2
+
 variable (P)
 
 /-- The first challenge's count: `2n + d + 4` (`n` cells, `d` of them with a double pole, `4` for `D_u D_v(0)`). -/
@@ -235,6 +239,9 @@ noncomputable def E1 : ℕ := 2 * Fintype.card (Cell P.R') + dCount P.wiring.σ 
 
 /-- The second challenge's: the identity's degree, at most `4 n'`. -/
 def D2 : ℕ := 4 * P.T'.card
+
+/-- **The rounds' error** `E1 / |F|`, `F` the challenges' field (`E`). -/
+noncomputable def roundError (F : Type*) [Fintype F] : ENNReal := (E1 P : ENNReal) / (Fintype.card F : ENNReal)
 
 end Membership.F1
 

@@ -171,8 +171,15 @@ def c2 (x : F192) : UInt64 := (x.limb 2).toU64
 /-- `From<F64> for F192`: the `y^0` limb. It is `algebraMap F64 F192` (`ofF64_eq_algebraMap`). -/
 def ofF64 (a : F64) : F192 := Ext.ofBase a
 
+/-- **`F192::Y`**, the root `y` of `y^3 + y + 1`. -/
+def Y : F192 := new 0 1 0
+
 /-- **`F192::new(2, 0, 0)`**, the element `x` of the base field (`F64::G`). -/
 def G : F192 := new 2 0 0
+
+/-- The limbs as hexadecimal words, `F192::new(0x…, 0x…, 0x…)`, for `#eval`. -/
+def hex (x : F192) : String :=
+  s!"F192::new(0x{x.c0.toBitVec.toHex}, 0x{x.c1.toBitVec.toHex}, 0x{x.c2.toBitVec.toHex})"
 
 @[simp] theorem limb_ofLimbs (a b c : F64) (i : Fin 3) :
     (ofLimbs a b c).limb i = ![a, b, c] i := by
@@ -201,6 +208,10 @@ theorem ofLimbs_limb (x : F192) : ofLimbs (x.limb 0) (x.limb 1) (x.limb 2) = x :
 @[simp] theorem limb_zero (i : Fin 3) : (0 : F192).limb i = 0 :=
   Ext.coeff_zero (P := BF64.ext3Params) i
 
+theorem zero_eq : (0 : F192) = ofLimbs 0 0 0 := ext fun i => by fin_cases i <;> rfl
+
+theorem one_eq : (1 : F192) = ofLimbs 1 0 0 := ext fun i => by fin_cases i <;> rfl
+
 /-! ### The base field in `F192` -/
 
 @[simp] theorem ofF64_zero : ofF64 0 = 0 := map_zero (algebraMap F64 F192)
@@ -214,7 +225,27 @@ theorem ofLimbs_limb (x : F192) : ofLimbs (x.limb 0) (x.limb 1) (x.limb 2) = x :
 
 /-! ### `y` -/
 
+theorem Y_eq_gen : Y = BF64.ext3Gen := ext fun i => by fin_cases i <;> rfl
+
+/-- Every element is its limbs in the basis `1, y, y^2`. -/
+theorem eq_sum_limbs (x : F192) :
+    x = ofF64 (x.limb 0) + ofF64 (x.limb 1) * Y + ofF64 (x.limb 2) * Y ^ 2 := by
+  apply Ext.toQuot_injective
+  have hx : Ext.toQuot x = ∑ i : Fin 3,
+      algebraMap F64 (AdjoinRoot BF64.ext3Params.poly) (x.limb i) *
+        Ext.rt BF64.ext3Params ^ (i : ℕ) := rfl
+  rw [hx, Fin.sum_univ_three, Y_eq_gen]
+  simp [ofF64]
+
+/-- **`ofLimbs c0 c1 c2 = c0 + c1 y + c2 y^2`.** -/
+theorem ofLimbs_eq (a b c : F64) : ofLimbs a b c = ofF64 a + ofF64 b * Y + ofF64 c * Y ^ 2 := by
+  conv_lhs => rw [eq_sum_limbs (ofLimbs a b c)]
+  rfl
+
 /-! ### The count -/
+
+/-- **`F192` has `2^192` elements.** -/
+theorem card : Fintype.card F192 = 2 ^ 192 := BF64.card_ext3
 
 end F192
 

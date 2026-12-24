@@ -258,6 +258,11 @@ theorem omega_two_pow {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
 
 /-! ## Vanishing on executed and padding rows -/
 
+/-- **The vanishing factor of an aligned block** `[a, a + 2^b)`: `w_b(x) + ω_{a >> b}`, the factor
+`w[b] + point_e(start >> b)` of the crate's `prefix_vanishing` (`Z_act`, the executed rows
+`[0, rows)`) and `suffix_vanishing` (`Z_pad`, the padding rows `[rows, 2^r)`). -/
+def blockVanishing (b a : ℕ) (x : F) : F := QuotientSecurity.sq^[b] x + omega B (a >>> b)
+
 end Heap
 
 end

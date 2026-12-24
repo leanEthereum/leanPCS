@@ -82,8 +82,6 @@ end Verifier
 variable {d : Bytes}
 
 local notation "W" => Base.Evm.W Spec.Membership.Data.graph
-attribute [local irreducible] Base.Evm.W
-
 local notation "V" => Base.Evm.V Spec.Membership.Data.graph
 
 theorem absorbAll_state (c : Chain) (xs : List E) : (c.absorbAll xs).state = c.state := by

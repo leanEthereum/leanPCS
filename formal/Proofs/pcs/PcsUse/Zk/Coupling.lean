@@ -77,6 +77,19 @@ theorem evalWords_add {m : Nat} (a b : Vector K (2 ^ m)) (point : List E) :
   rw [evalWords, h, Whir.Complete.multilinearEval_axpy 1 point _ _ (by simp), one_mul]
   rfl
 
+/-- A word of a sum of tables, read with a default of zero. -/
+theorem getD_addWords {m : Nat} (a b : Vector K m) (j : Nat) :
+    (addWords a b).toArray.getD j 0 = a.toArray.getD j 0 + b.toArray.getD j 0 := by
+  by_cases hj : j < m
+  · have h : ∀ v : Vector K m, v.toArray.getD j 0 = v[j] := fun v ↦ by
+      rw [Array.getD_eq_getD_getElem?, Vector.getElem?_toArray, Vector.getElem?_eq_getElem hj,
+        Option.getD_some]
+    rw [h, h, h, addWords_getElem a b j hj]
+  · have h : ∀ v : Vector K m, v.toArray.getD j 0 = 0 := fun v ↦ by
+      rw [Array.getD_eq_getD_getElem?, Vector.getElem?_toArray,
+        Vector.getElem?_eq_none (Nat.not_lt.mp hj), Option.getD_none]
+    rw [h, h, h, add_zero]
+
 /-! ## Sums of tables in the layout -/
 
 /-- **The layout's table of sums** of data and of masks is the sum of the tables. -/
@@ -84,6 +97,13 @@ theorem table_add {n : Nat} (data data' : Vector K (ZkLayout.dataLen n)) (masks 
     ZkLayout.table (addWords data data') (addWords masks masks') =
       addWords (ZkLayout.table data masks) (ZkLayout.table data' masks') :=
   ZkLayout.table_add data data' masks masks'
+
+/-- A table in the layout is the table of its data with no masks plus that of its masks with no
+data. -/
+theorem table_eq_add {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (masks : Vector K (2 ^ (n + 2))) :
+    ZkLayout.table data masks =
+      addWords (ZkLayout.table data (Vector.replicate _ 0)) (ZkLayout.table (Vector.replicate _ 0) masks) := by
+  rw [← table_add, addWords_zero, zero_addWords]
 
 /-- **The value of the data is additive**, at an admitted shape. -/
 theorem value_add {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)

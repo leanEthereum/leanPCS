@@ -48,6 +48,10 @@ theorem Sats.bind_trivial {q : β → Prop} {x : m α} {f : α → m β} (hf : �
     Sats q (x >>= f) :=
   (Sats.trivial x).bind fun a _ ↦ hf a
 
+theorem Sats.imp {p q : α → Prop} {x : m α} (h : Sats p x) (hpq : ∀ a, p a → q a) : Sats q x := by
+  obtain ⟨y, rfl⟩ := h
+  exact ⟨(fun a ↦ ⟨a.1, hpq a.1 a.2⟩) <$> y, by simp⟩
+
 /-- In `StateT σ Id`, every run's result satisfies the predicate. -/
 theorem Sats.run {σ : Type} {p : α → Prop} {x : StateT σ Id α} (h : Sats p x) (s : σ) : p (x.run s).1 := by
   obtain ⟨y, rfl⟩ := h

@@ -264,6 +264,32 @@ theorem card_filter_inK_le :
   have h2 : c'.c1 = 0 ∧ c'.c2 = 0 := of_decide_eq_true (Finset.mem_filter.mp hc').2
   exact E.ext_c h (h1.1.trans h2.1.symm) (h1.2.trans h2.2.symm)
 
+/-- **The challenge of a uniform state lies in `K` with probability at most `2^-128`.** -/
+theorem prEvent_challengeOf_inK :
+    Pr{let y ← $ᵗ Common.KState320}[inK (challengeOf (state320Equiv.symm y)) = true] ≤
+      1 / 2 ^ 128 := by
+  rw [SampleableType.prEvent_uniformSample]
+  have hcard : (Finset.univ.filter fun y : Common.KState320 ↦
+      inK (challengeOf (state320Equiv.symm y)) = true).card =
+        (Finset.univ.filter fun v : KeccakState ↦ inK (challengeOf v) = true).card := by
+    rw [← Fintype.card_subtype, ← Fintype.card_subtype]
+    exact Fintype.card_congr (state320Equiv.symm.subtypeEquiv fun _ ↦ Iff.rfl)
+  have hsum : ∀ {γ : Type} [Fintype γ] (p : γ → Prop) [DecidablePred p],
+      (∑ u : γ, Rom.ind (p u)) = ((Finset.univ.filter p).card : ℝ≥0∞) := by
+    intro γ _ p _
+    rw [Finset.card_filter, Nat.cast_sum]
+    exact Finset.sum_congr rfl fun u _ ↦ by unfold Rom.ind; split_ifs <;> simp
+  have h := Rom.sum_challengeOf_div fun c ↦ Rom.ind (inK c = true)
+  rw [hsum, hsum, Rom.card_kstate, E.card] at h
+  rw [hcard, Common.card_kState320, h]
+  refine (ENNReal.div_le_div_right (Nat.cast_le.mpr card_filter_inK_le) _).trans (le_of_eq ?_)
+  rw [Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat,
+    show (2 : ℝ≥0∞) ^ 192 = 2 ^ 64 * 2 ^ 128 by rw [← pow_add]]
+  have h0 : (2 : ℝ≥0∞) ^ 64 ≠ 0 := pow_ne_zero _ (by norm_num)
+  have ht : (2 : ℝ≥0∞) ^ 64 ≠ ⊤ := ENNReal.pow_ne_top (by norm_num)
+  rw [ENNReal.div_eq_inv_mul, ENNReal.mul_inv (Or.inl h0) (Or.inl ht), mul_right_comm,
+    ENNReal.inv_mul_cancel h0 ht, one_mul, one_div]
+
 /-- **The capacity of a uniform state takes a value with probability at most `2^-512`.** -/
 theorem prEvent_cap_eq (k : Common.KCap) :
     Pr{let y ← $ᵗ Common.KState320}[y.2 = k] ≤ 1 / 2 ^ 512 := by

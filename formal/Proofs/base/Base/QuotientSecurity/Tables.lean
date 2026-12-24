@@ -26,6 +26,43 @@ namespace QuotientSecurity
 
 variable {F : Type*} [Field F] [CharP F 2]
 
+/-- The point of a claim, built from `t`: `w_k(t) / (1 + w_k(t))`, the digits from `first` on. -/
+noncomputable def claimPoint (first m : ℕ) (t : F) : Fin m → F :=
+  fun k => sq^[(k : ℕ) + first] t / (1 + sq^[(k : ℕ) + first] t)
+
+/-- The scale of such a claim: the product of the `1 + w_k(t)`. -/
+noncomputable def claimScale (first m : ℕ) (t : F) : F :=
+  ∏ k : Fin m, (1 + sq^[(k : ℕ) + first] t)
+
+/-- A first coordinate chooses between a table's two halves, like a last one. -/
+theorem mle_cons {m : ℕ} (c : (Fin (m + 1) → Bool) → F) (e : F) (u : Fin m → F) :
+    mle c (Fin.cons e u)
+      = (1 + e) * mle (fun b => c (Fin.cons false b)) u
+        + e * mle (fun b => c (Fin.cons true b)) u := by
+  unfold mle
+  rw [← Equiv.sum_comp (Fin.consEquiv fun _ : Fin (m + 1) => Bool), Fintype.sum_prod_type]
+  simp only [Fin.consEquiv, Equiv.coe_fn_mk, Fin.prod_univ_succ, Fin.cons_zero, Fin.cons_succ,
+    Fintype.sum_bool, Bool.false_eq_true, ite_false, ite_true]
+  rw [Finset.mul_sum, Finset.mul_sum, add_comm]
+  congr 1 <;> exact Finset.sum_congr rfl fun b _ => by ring
+
+/-- The row of a point is its second digit. -/
+theorem rowPoly_eval (t : F) : (rowPoly : F[X]).eval t = sq^[2] t := by
+  have two : (2 : F) = 0 := CharTwo.two_eq_zero
+  show (rowPoly : F[X]).eval t = sq (sq t)
+  simp only [rowPoly, eval_add, eval_pow, eval_X]
+  unfold sq
+  linear_combination (-(t ^ 3) - t ^ 2) * two
+
+/-- A claim at digits from the second on is an evaluation at the row. -/
+theorem mle_claimPoint_two {m : ℕ} (c : (Fin m → Bool) → F) (t : F)
+    (ht : ∀ k : Fin m, 1 + sq^[(k : ℕ) + 2] t ≠ 0) :
+    mle c (claimPoint 2 m t) = ((tablePoly c).comp rowPoly).eval t / claimScale 2 m t := by
+  refine (mle_eq_digitsEval_div c (fun k : Fin m => sq^[(k : ℕ) + 2] t) ht).trans ?_
+  rw [eval_comp, tablePoly_eval, rowPoly_eval]
+  unfold claimScale
+  congr 2
+
 /-- The two coordinates of the extension: with `y₀ = Y / (1 + Y)` and `y₁ = Y^2 / (1 + Y^2)`,
 four values enter as `(1, Y, Y^2, Y^3)` over `(1 + Y)(1 + Y^2)`. -/
 theorem limbs_combine {Y : F} (hY : 1 + Y ≠ 0) (hY2 : 1 + Y ^ 2 ≠ 0) (a b c d : F) :
@@ -46,9 +83,45 @@ theorem limbs_combine {Y : F} (hY : 1 + Y ≠ 0) (hY2 : 1 + Y ^ 2 ≠ 0) (a b c 
 
 /-! ## The witness claim -/
 
+/-- The four row polynomials a witness table holds: its first two coordinates choose one. -/
+noncomputable def witnessOfTable {k : ℕ} (c : (Fin (k + 1 + 1) → Bool) → F) : Params.Witness F :=
+  ![tablePoly fun b => c (Fin.cons false (Fin.cons false b)),
+    tablePoly fun b => c (Fin.cons true (Fin.cons false b)),
+    tablePoly fun b => c (Fin.cons false (Fin.cons true b)),
+    tablePoly fun b => c (Fin.cons true (Fin.cons true b))]
+
+/-- The witness table's claim, as its polynomials' values at the row. -/
+theorem witness_mle {k : ℕ} (c : (Fin (k + 1 + 1) → Bool) → F) (t ρ : F)
+    (ht : ∀ i : Fin k, 1 + sq^[(i : ℕ) + 2] t ≠ 0) :
+    mle c (Fin.cons ρ (Fin.cons (ρ ^ 2) (claimPoint 2 k t)))
+      = (∑ j, Params.opening ρ j * ((witnessOfTable c j).comp rowPoly).eval t)
+        / claimScale 2 k t := by
+  rw [mle_cons, mle_cons, mle_cons]
+  simp only [mle_claimPoint_two _ t ht, Fin.sum_univ_four, Params.opening, witnessOfTable,
+    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+  ring
+
 /-! ## The quotient table -/
 
+/-- One of the sixteen tables the last four coordinates of the quotient table choose from. -/
+def subTable {k : ℕ} (c : (Fin (k + 1 + 1 + 1 + 1) → Bool) → F) (κ τ e₀ e₁ : Bool) :
+    (Fin k → Bool) → F :=
+  fun b => c (Fin.snoc (Fin.snoc (Fin.snoc (Fin.snoc b κ) τ) e₀) e₁)
+
+/-- The polynomial of a slot of the quotient table: its four limbs on `1, Y, Y^2, Y^3`. -/
+noncomputable def slotPoly {k : ℕ} (Y : F) (c : (Fin (k + 1 + 1 + 1 + 1) → Bool) → F)
+    (κ τ : Bool) : F[X] :=
+  tablePoly (subTable c κ τ false false) + C Y * tablePoly (subTable c κ τ true false)
+    + C (Y ^ 2) * tablePoly (subTable c κ τ false true)
+    + C (Y ^ 3) * tablePoly (subTable c κ τ true true)
+
 /-! ## The claim at the fixed point -/
+
+/-- What a table of two more digits holds beyond its first chunk, over the cells' vanishing
+polynomial. -/
+noncomputable def highPart {m : ℕ} (c : (Fin (m + 1 + 1) → Bool) → F) : F[X] :=
+  tablePoly (fun b => c (Fin.snoc (Fin.snoc b true) false))
+    + (digitPoly m + 1) * tablePoly (fun b => c (Fin.snoc b true))
 
 /-! ## Degrees -/
 

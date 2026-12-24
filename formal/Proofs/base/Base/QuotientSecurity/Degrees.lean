@@ -43,6 +43,66 @@ structure Bounds where
 
 variable {P} (B : P.Bounds)
 
+/-- A first message within the bounds. -/
+def Bounds.Msg₁ (B : P.Bounds) : Type _ :=
+  { g : Params.Witness F // ∀ j, (g j).natDegree ≤ B.witness }
+
+/-- A second message within the bounds. -/
+def Bounds.Msg₂ (B : P.Bounds) : Type _ :=
+  { R : Params.Quotients F // R.h₀.natDegree ≤ B.quotient ∧ R.hHigh.natDegree ≤ B.quotient ∧
+      R.q.natDegree ≤ B.quotient ∧ R.qGate.natDegree ≤ B.quotient ∧
+      R.junk.natDegree ≤ B.quotient }
+
+/-- The degree of a cell's polynomial, of a denominator, and of the two identities: the largest
+of the bounds on the terms of either identity, `D D' h`, `v_cells q`, `D`, `D'`, `pub w D D'`,
+`v_rows (D D' q_gate + v_cells j)` and `D D' gate` (the gate is of degree 2, so its term is
+`2 * cell`). It bounds the product the verifier inverts, `(D D' + v_cells) v_rows`, too.
+`identity` is irreducible: on the instance's literal sizes, unfolding its `max` by evaluation
+exhausts the recursion depth (`Params.ofCantor_identity_eq` computes it). -/
+def Bounds.cell (B : P.Bounds) : ℕ := 3 + B.witness * 4
+
+def Bounds.denominator (B : P.Bounds) : ℕ := B.cell + B.sigma + 1
+
+@[irreducible] def Bounds.identity (B : P.Bounds) : ℕ :=
+  max (max (2 * B.denominator) B.cells + max B.cells B.rows + B.quotient)
+    (2 * B.denominator + max (B.pub + B.cell) (2 * B.cell))
+
+theorem natDegree_digit_le (j : Fin 4) : (digit j : F[X]).natDegree ≤ 3 := by
+  fin_cases j
+  · show (1 : F[X]).natDegree ≤ 3
+    simp
+  · show (X : F[X]).natDegree ≤ 3
+    exact natDegree_X_le.trans (by norm_num)
+  · show (X ^ 2 + X : F[X]).natDegree ≤ 3
+    compute_degree
+    norm_num
+  · show ((X ^ 2 + X) * X : F[X]).natDegree ≤ 3
+    compute_degree
+
+theorem natDegree_cellPoly_le (g : B.Msg₁) (c : Fin 4) :
+    (cellPoly P g.1 c).natDegree ≤ B.cell := by
+  unfold cellPoly Bounds.cell
+  refine natDegree_sum_le_of_forall_le _ _ fun j _ => ?_
+  refine natDegree_mul_le_of_le ?_ ?_
+  · refine natDegree_comp_le.trans ?_
+    have h1 := natDegree_digit_le (F := F) j
+    have h2 : (X + C (shift P.θ c) : F[X]).natDegree ≤ 1 := by compute_degree
+    calc (digit j : F[X]).natDegree * (X + C (shift P.θ c)).natDegree ≤ 3 * 1 :=
+          Nat.mul_le_mul h1 h2
+      _ = 3 := by norm_num
+  · refine natDegree_comp_le.trans ?_
+    have h2 : (rowPoly : F[X]).natDegree ≤ 4 := by unfold rowPoly; compute_degree
+    exact Nat.mul_le_mul (g.2 j) h2
+
+theorem natDegree_dPoly_le (g : B.Msg₁) (α β : F) :
+    (dPoly P g.1 α β).natDegree ≤ B.denominator := by
+  have hc := natDegree_cellPoly_le B g 0
+  unfold dPoly Bounds.denominator
+  refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le ?_ ?_) ?_
+  · rw [natDegree_C]; omega
+  · omega
+  · exact (natDegree_C_mul_le _ _).trans (natDegree_X_le.trans (by omega))
+
 end Params
 
 end QuotientSecurity
