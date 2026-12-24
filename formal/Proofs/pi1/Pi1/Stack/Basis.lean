@@ -183,12 +183,12 @@ theorem prod_upd (r l : ℕ) (hl : l < r) (f : ℕ → Bool → K) (k : ℕ) :
     ring
   · simp [upd]
 
-/-- The pairing `k ↦ k − 2^l` of the rows with bit `l` set with those without. -/
-theorem sum_pair (r l : ℕ) (hl : l < r) (A : ℕ → K) (P : ℕ → K) :
+/-- The pairing `k ↦ k − 2^l` of the rows with bit `l` set with those without, in any semiring. -/
+theorem sum_pair {R : Type} [NonUnitalNonAssocSemiring R] (r l : ℕ) (hl : l < r) (A : ℕ → R) (P : ℕ → R) :
     ∑ k ∈ range (2 ^ r), (if k.testBit l then A (k - 2 ^ l) * P k else 0) =
       ∑ k ∈ range (2 ^ r), (if k.testBit l then 0 else A k * P (k + 2 ^ l)) := by
   rw [← Finset.sum_filter]
-  have e : ∀ k, (if k.testBit l then (0 : K) else A k * P (k + 2 ^ l)) =
+  have e : ∀ k, (if k.testBit l then (0 : R) else A k * P (k + 2 ^ l)) =
       if k.testBit l = false then A k * P (k + 2 ^ l) else 0 := fun k ↦ by cases k.testBit l <;> rfl
   simp only [e]
   rw [← Finset.sum_filter]

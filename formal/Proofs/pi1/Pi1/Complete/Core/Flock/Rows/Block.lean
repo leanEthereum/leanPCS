@@ -90,7 +90,7 @@ theorem linParity (j l b : ℕ) (hj : j < 24) (hl : l < 25) (hb : b < 64) :
     betaOf_pos _ (KeccakFlock.tWord_lt hj hl) hb, t_word input j l hj hl, Pi1.Complete.FlockWitness.stateAt_succ, round_out _ j l hl,
     bit_xor, bit_xor, piRhoTheta_bit _ l hl b hb]
   have hR : (Spec.Pi1.Keccak.rc j).toBitVec.getLsbD b = KeccakFlock.rcBit j b := rfl
-  generalize KeccakFlock.KeccakBits.rhoPi (KeccakFlock.KeccakBits.theta (bitsOf (Pi1.Complete.FlockWitness.stateAt input j))) l b = A
+  generalize Base.Keccak.KeccakBits.rhoPi (Base.Keccak.KeccakBits.theta (bitsOf (Pi1.Complete.FlockWitness.stateAt input j))) l b = A
   generalize ((round (Pi1.Complete.FlockWitness.stateAt input j) j).2.1[l]?.getD 0).toBitVec.getLsbD b = T
   by_cases hl0 : l = 0
   · subst hl0

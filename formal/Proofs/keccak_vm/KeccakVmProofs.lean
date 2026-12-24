@@ -18,7 +18,6 @@ public import KeccakVmProofs.KeccakArith.SStateWalk
 public import KeccakVmProofs.KeccakArith.Sha3Table
 public import KeccakVmProofs.KeccakArith.Walk
 public import KeccakVmProofs.KeccakArith.WitnessOf
-public import KeccakVmProofs.KeccakFlock.Bits
 public import KeccakVmProofs.KeccakFlock.Block
 public import KeccakVmProofs.KeccakFlock.Complete
 public import KeccakVmProofs.KeccakFlock.Sound
@@ -122,9 +121,6 @@ its arithmetization and the Keccak-f block, as π1-rec4's proofs use them.
 
 /-- info: 'KeccakFlock.keccakFlockSpec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms KeccakFlock.keccakFlockSpec
-
-/-- info: 'KeccakFlock.keccakF_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KeccakFlock.keccakF_bits
 
 /-- info: 'KeccakFlock.Terminal.walkedTerminal_eq_bilinear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms KeccakFlock.Terminal.walkedTerminal_eq_bilinear

@@ -19,13 +19,14 @@ parities (`holds_rows`). Round by round (`state_of_rows`, as `RecCircuit.d16_sta
 * the product rows give `t_j[x + 5y] = ¬b[x+1] ∧ b[x+2]`;
 * the lin-id rows give the next state `b ⊕ t ⊕ ι`, which is `KeccakBits.round` (`RecCircuit.round_apply`);
 so the output port holds the state after 24 rounds, `KeccakBits.keccakF` of the input port, which is `Spec.Keccak`'s
-`keccakF1600` bit by bit (`PcsCircuit.keccakF_bits`).
+`keccakF1600` bit by bit (`Base.Keccak.keccakF_bits`).
 -/
 
 namespace KeccakFlock
 
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open LeanVM.Semantics LeanVM.Protocol Lv42.Protocol CompPoly
+open Base.Keccak
 open ProductCircuit (ofBool ofBool_and ofBool_injective)
 
 /-! ## Parities -/

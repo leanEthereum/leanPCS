@@ -2,13 +2,13 @@
 module
 
 public import Pi1.Complete.Core.Trace.Copies.Keccak
-public import KeccakVmProofs.KeccakFlock.Bits
+public import Base.Keccak.Bits
 
 /-!
 # The block's linear part, bit by bit
 
 Bit `z` of lane `i` of `Spec.Pi1.FlockBlock.piRhoTheta a` (`pi_rho_theta`) is `ρπθ` of `a`'s bits
-(`KeccakFlock.KeccakBits.rhoPi (theta …)`): `piRhoTheta_bit`. And the round's products and output, lane by lane
+(`Base.Keccak.KeccakBits.rhoPi (theta …)`): `piRhoTheta_bit`. And the round's products and output, lane by lane
 (`round_t`, `round_out`).
 -/
 
@@ -21,23 +21,23 @@ namespace Pi1.Complete.FlockCore.RowsProof
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies
 
 /-- The bits of an array of lanes (`0` past its end). -/
-def bitsOf (a : Array UInt64) : KeccakFlock.Bits := fun l z ↦ (a[l]?.getD 0).toBitVec.getLsbD z
+def bitsOf (a : Array UInt64) : Base.Keccak.Bits := fun l z ↦ (a[l]?.getD 0).toBitVec.getLsbD z
 
 /-- **Bit `z` of the block's `ρπθ` lane `i`.** -/
 theorem piRhoTheta_bit (a : Array UInt64) (i : ℕ) (hi : i < 25) (z : ℕ) (hz : z < 64) :
     ((piRhoTheta a)[i]?.getD 0).toBitVec.getLsbD z =
-      KeccakFlock.KeccakBits.rhoPi (KeccakFlock.KeccakBits.theta (bitsOf a)) i z := by
+      Base.Keccak.KeccakBits.rhoPi (Base.Keccak.KeccakBits.theta (bitsOf a)) i z := by
   obtain ⟨s, hs, rfl⟩ := pi_onto i hi
   have hr := rho_lt s hs
-  rw [piRhoTheta_pi a s hs, KeccakFlock.getLsbD_rot _ _ _ hr]
+  rw [piRhoTheta_pi a s hs, Base.Keccak.getLsbD_rot _ _ _ hr]
   simp only [hz, decide_true, Bool.true_and]
-  unfold KeccakFlock.KeccakBits.rhoPi
-  rw [KeccakFlock.piInv_keccakPi s hs, ← KeccakFlock.rho_eq s hs]
+  unfold Base.Keccak.KeccakBits.rhoPi
+  rw [Base.Keccak.piInv_keccakPi s hs, ← Base.Keccak.rho_eq s hs]
   generalize hzp : (z + 64 - keccakRho.getD s 0) % 64 = zp
   have hzp' : zp < 64 := by rw [← hzp]; exact Nat.mod_lt _ (by norm_num)
-  unfold thetaS colF KeccakFlock.KeccakBits.theta KeccakFlock.KeccakBits.thetaD
-  rw [KeccakFlock.thetaC_eq, KeccakFlock.thetaC_eq]
-  simp only [UInt64.toBitVec_xor, BitVec.getLsbD_xor, KeccakFlock.getLsbD_rot _ _ _ (show 1 < 64 by norm_num),
+  unfold thetaS colF Base.Keccak.KeccakBits.theta Base.Keccak.KeccakBits.thetaD
+  rw [Base.Keccak.thetaC_eq, Base.Keccak.thetaC_eq]
+  simp only [UInt64.toBitVec_xor, BitVec.getLsbD_xor, Base.Keccak.getLsbD_rot _ _ _ (show 1 < 64 by norm_num),
     hzp', decide_true, Bool.true_and, bitsOf]
   have e1 : (s + 4) % 5 = (s % 5 + 4) % 5 := by omega
   have e2 : (s + 1) % 5 = (s % 5 + 1) % 5 := by omega

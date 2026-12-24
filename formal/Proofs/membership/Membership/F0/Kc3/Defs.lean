@@ -126,7 +126,7 @@ def theta (a : State) : BuildM State := do
 /-- ρ and π, wiring only: lane `j` bit `z` reads lane `piInv j` bit `z - rho (piInv j)` (mod `64`). -/
 def rhoPi (a : State) : State :=
   ((List.range 1600).map fun k =>
-    a.get (PcsCircuit.Builder.piInv (k / 64)) ((k % 64 + 64 - PcsCircuit.Builder.rho (PcsCircuit.Builder.piInv (k / 64))) % 64)).toArray
+    a.get (Base.Keccak.piInv (k / 64)) ((k % 64 + 64 - Base.Keccak.rho (Base.Keccak.piInv (k / 64))) % 64)).toArray
 
 /-- χ: one row a bit, in the Rust's order (`y`, then `x`, then `z`, that is `64 i + z`). -/
 def chiStep (b : State) : BuildM State := do

@@ -21,6 +21,7 @@ With the row and column word weights factored as the eq tables of an 11-coordina
 namespace KeccakFlock.Core
 
 open LeanVM.Parameters Finset KeccakFlock.Terminal UniStatement
+open Base.Keccak
 
 /-- A word's eq weight from its lane, kind and round fields' tables. -/
 def wordW (lAt rAt : ℕ → E) (k5 : E) (w : ℕ) : E := lAt (w % 32) * kindW k5 (w / 32 % 2) * rAt (w / 64)

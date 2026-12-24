@@ -1,5 +1,4 @@
 # Files tools/lint.sh lets keep a maxHeartbeats override, one a line, with why. Each is debt: split the proof or keep
 # the large definition from unfolding, then delete the line.
-Proofs/pi1/Pi1/Complete/Core/Flock/Term/Rows.lean	rows_perm: one case split over the block's 45 row shapes
 Proofs/pi1/Pi1/Ids/Nums.lean	kernel evaluation of the identities' degrees at the reference shape
 Proofs/pi1/Pi1/Ids/FunctionalsData.lean	kernel evaluation of coordinateFunctionals at heights 11 and 15

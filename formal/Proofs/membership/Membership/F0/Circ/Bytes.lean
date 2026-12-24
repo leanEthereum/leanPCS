@@ -18,6 +18,7 @@ set_option maxRecDepth 10000
 namespace Membership.F0.PcsCircuit
 
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Base.Keccak
 
 /-! ## Numbers and bytes from bits -/
 

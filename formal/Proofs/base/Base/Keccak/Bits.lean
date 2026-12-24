@@ -2,22 +2,22 @@
 module
 
 public import Spec.Keccak
-import Fast.Keccak
+public import Fast.Keccak
 public import Mathlib.Tactic.IntervalCases
-public import KeccakVmProofs.Prelude
 
 /-!
 # Keccak-f[1600] bit by bit
 
-`KeccakBits.round` is a round of Keccak-f[1600] on a state of bits (`Bits`: bit `z` of lane `i`): θ's column
-parities as chains of four XORs, its mixes, ρ and π by the inverse lane map, χ, ι. `round_bits`: it is `Spec.Keccak`'s
-`Keccak.round`, bit `z` of lane `i`; `keccakF_bits`: the `24` rounds are `keccakF1600`. `stAfter s j`: the state after
-the first `j` rounds (`stAfter_succ`, `stAfter_24`); `round_apply`: a round at lane `x + 5y`, written out.
+`KeccakBits.round` is a round of Keccak-f[1600] on a state of bits (`Bits`: bit `z` of lane `i`), as the membership
+circuit and the Keccak VM's Keccak-f block compute it: θ's column parities as chains of four XORs, its mixes, ρ and π
+by the inverse lane map (`piInv`, `rho`), χ, ι. `round_bits`: it is `Spec.Keccak`'s `Keccak.round`, bit `z` of lane
+`i`; `keccakF_bits`: the `24` rounds are `keccakF1600`. `stAfter s j`: the state after the first `j` rounds
+(`stAfter_succ`, `stAfter_24`); `round_apply`: a round at lane `x + 5y`, written out.
 -/
 
 @[expose] public section
 
-namespace KeccakFlock
+namespace Base.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -79,6 +79,7 @@ def BitsEq (s s' : Bits) : Prop := ∀ i < 25, ∀ z < 64, s i z = s' i z
 
 /-! ## Lemmas on bits -/
 
+/-- `n % 64` is below `64`. -/
 theorem mod64_lt (n : Nat) : n % 64 < 64 := Nat.mod_lt _ (by decide)
 
 /-- Bit `z` of a lane rotated left by `n < 64`. -/
@@ -108,8 +109,10 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
     · simp only [hz, decide_false, Bool.false_and, Bool.false_or]
       exact BitVec.getLsbD_of_ge _ _ (by omega)
 
-/-- `piInv` inverts `keccakPi`, and `rho` is its `keccakRho`. -/
+/-- `piInv` inverts `keccakPi`. -/
 theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by decide
+/-- `piInv` is a right inverse of `keccakPi` on the `25` lanes. -/
+theorem keccakPi_piInv : ∀ j < 25, keccakPi (piInv j) = j := by decide
 /-- `keccakRho`'s entries are `rho`. -/
 theorem rho_eq : ∀ i < 25, keccakRho.getD i 0 = rho i := by decide
 
@@ -133,8 +136,10 @@ theorem round_bits (a : KeccakState) (rc : UInt64) : ∀ i < 25, ∀ z < 64,
 
 /-! ## The rounds -/
 
+/-- `BitsEq` is reflexive. -/
 theorem BitsEq.refl (s : Bits) : BitsEq s s := fun _ _ _ _ => rfl
 
+/-- `BitsEq` is transitive. -/
 theorem BitsEq.trans {s s' s'' : Bits} (h : BitsEq s s') (h' : BitsEq s' s'') : BitsEq s s'' :=
   fun i hi z hz => (h i hi z hz).trans (h' i hi z hz)
 
@@ -160,6 +165,7 @@ theorem round_congr {s s' : Bits} (rc : UInt64) (h : BitsEq s s') :
   simp only [KeccakBits.round, KeccakBits.iota, KeccakBits.chi]
   rw [hR i hi z hz, hR _ (by omega) z hz, hR _ (by omega) z hz]
 
+/-- Folding rounds from equal states gives equal states. -/
 theorem foldl_round_congr {s s' : Bits} (rcs : List UInt64) (h : BitsEq s s') :
     BitsEq (rcs.foldl KeccakBits.round s) (rcs.foldl KeccakBits.round s') := by
   induction rcs generalizing s s' with
@@ -225,6 +231,10 @@ theorem round_apply (t : Bits) (rc : UInt64) (x y z : ℕ) (hx : x < 5) :
 theorem keccakF_congr {s s' : Bits} (h : BitsEq s s') : BitsEq (KeccakBits.keccakF s) (KeccakBits.keccakF s') :=
   foldl_round_congr _ h
 
-end KeccakFlock
+end Base.Keccak
 
 end
+
+/-- info: 'Base.Keccak.keccakF_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Base.Keccak.keccakF_bits
