@@ -157,7 +157,7 @@ parallel on an AMD EPYC 9355P; wall time and peak memory):
 | `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 7.8 min | 7.0 GB |
 | `membership-data-check` | the circuit and the index commitment agree | 4.7 min | 5.8 GB |
 | `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 26 s | 63 MB |
-| `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | PI1_TIME | PI1_MEM |
+| `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | 56 min | 4.3 GB |
 | `pi2-differential` | all checks pass (5 real proofs) | 5.0 min | 7.6 GB |
 | `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 5.0 min | 7.6 GB |
 | `pi2-circuit-check` | `circuitCheck` true at the four deployments | 7.5 min | 6.6 GB |
