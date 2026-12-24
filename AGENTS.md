@@ -326,6 +326,6 @@ python3 -I params/leanvm_rec_params.py
 ```
 
 A trace is written by leanVM `9d50c92a3` itself, patched by `crates/leanvm/univariate/src/prover/dump_keccak/apply.sh`
-([`docs/pi1.md`](docs/pi1.md)). The Lean builds (a Linux machine with 64 GB of RAM for 32 threads, about 8 min, Lean
+([`docs/pi1.md`](docs/pi1.md)). The Lean builds (a Linux machine with 64 GB of RAM for 32 threads, about 5 min, Lean
 and Mathlib `v4.36.0`; leave out `.lake` and `.packages` when copying the repository):
 [`formal/README.md`](formal/README.md).
