@@ -133,17 +133,15 @@ end Final
 
 /-! ## The pieces -/
 
-/-- **What `RelationsAtT` still takes**: R2's evaluated checks (`flushesAgree`, `readsAgree`), facts of the shapes in
-scope, every quotient fitting (R3's `Q_W`, R5's tree and leaves), the constraint relation at `t` (the constraint
+/-- **What `RelationsAtT` still takes**: R2's evaluated checks (`flushesAgree`, `readsAgree`), the deployed shapes'
+heaps' heights and aligned blocks (evaluable, `Shape.heap` sorts by `List.mergeSort`, which the kernel does not
+reduce), every quotient fitting (R3's `Q_W`, R5's tree and leaves), the constraint relation at `t` (the constraint
 quotient's fold), and each used block's relation at `t` (R5's leaf quotients with the leaf identity at `t`). -/
 structure Pieces : Prop where
   flushes : flushesAgree = true
   reads : readsAgree = true
-  shapes : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes),
-    TraceFacts trace program publicInput →
-    trace.shape.logMemory ≤ trace.shape.logBytecode + 4 ∧ trace.shape.logBytecode ≤ tDigits trace.shape ∧
-      2 ≤ trace.shape.heap.h ∧ trace.shape.heap.h ≤ 30 ∧
-      ∀ b ∈ trace.shape.heap.blocks, 2 ^ b.r ∣ b.position ∧ b.r ≤ trace.shape.heap.h
+  heapShape : ∀ shape ∈ Security.Pi1.shapes, 2 ≤ shape.heap.h ∧ shape.heap.h ≤ 30 ∧
+    ∀ b ∈ shape.heap.blocks, 2 ^ b.r ∣ b.position ∧ b.r ≤ shape.heap.h
   fits : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (c beta gamma : E)
     (heap : Array E), TraceFacts trace program publicInput →
     HeapFacts trace program (eqTableE (busSquares c 4)) beta heap →
@@ -165,10 +163,40 @@ structure Pieces : Prop where
 
 theorem length_busSquares (c : E) (n : Nat) : (busSquares c n).length = n := by simp [busSquares]
 
+theorem le_foldl_max' (l : List Nat) : ∀ a : Nat, a ≤ l.foldl max a := by
+  induction l with
+  | nil => intro a; exact le_refl a
+  | cons x l ih => intro a; exact (le_max_left a x).trans (ih (max a x))
+
+/-- A deployed shape's memory and bytecode sizes. -/
+theorem deployed_sizes {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
+    shape.logMemory ≤ shape.logBytecode + 4 ∧ shape.logBytecode ≤ shape.logMemory + 6 := by
+  simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl <;> decide
+
+/-- The heap's layout reads only the sizes and the heights. -/
+theorem heap_congr {s s' : Shape} (hh : s.heights = s'.heights) (hlm : s.logMemory = s'.logMemory)
+    (hlb : s.logBytecode = s'.logBytecode) : s.heap = s'.heap := by
+  unfold Shape.heap
+  rw [hh, hlm, hlb]
+
+/-- The bytecode's size is below the digits of `t` the verifier takes. -/
+theorem logBytecode_le_tDigits {s : Shape} (h : s.logBytecode ≤ s.logMemory + 6) : s.logBytecode ≤ tDigits s := by
+  unfold tDigits Shape.constraintVars
+  have := le_foldl_max' s.heights s.logMemory
+  omega
+
 /-- **`RelationsAtT` from its pieces.** -/
 theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
-  intro trace program publicInput hF c beta gamma t hb _hT
-  obtain ⟨hlm, hlb, hh2, hh30, hblk⟩ := P.shapes trace program publicInput hF
+  intro trace program publicInput hF hD c beta gamma t hb _hT
+  obtain ⟨shape, hs, hsh, hslm, hslb⟩ := hD
+  have hheapEq := heap_congr hsh hslm hslb
+  obtain ⟨hh2, hh30, hblk⟩ := P.heapShape shape hs
+  rw [← hheapEq] at hh2 hh30 hblk
+  have hsz := deployed_sizes hs
+  have hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4 := by rw [hslm, hslb]; exact hsz.1
+  have hlb : trace.shape.logBytecode ≤ tDigits trace.shape :=
+    logBytecode_le_tDigits (by rw [hslm, hslb]; exact hsz.2)
   obtain ⟨heap, hheap, hroot, hH⟩ := heapOf_check trace program publicInput hF (busSquares c 4) beta hb
   refine ⟨c2At trace program c beta gamma heap,
     c2Of_eq trace program _ _ beta gamma hheap hroot (P.fits trace program publicInput c beta gamma heap hF hH), ?_⟩
