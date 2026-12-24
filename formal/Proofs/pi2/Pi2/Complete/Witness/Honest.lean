@@ -27,13 +27,14 @@ structure PlanFacts (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) 
   public_ : givensPublicOk p (invRowP p) (endsP p) (givenMap p) F tr = true
   free : givensFreeOk p (rowsP p) (invRowP p) (endsP p) (givenMap p) F tr = true
   ports : portsKindOk p F tr graph = true
+  one : oneOk p (invRowP p) (endsP p) (givenMap p) = true
 
 theorem planFacts_of {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Graph} (h : planCheck p F tr graph = true) :
     PlanFacts p F tr graph := by
   unfold planCheck givensOk at h
   simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, ⟨⟨h5, h6⟩, h7⟩⟩, h8⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, ⟨⟨h5, h6⟩, h7⟩⟩, h8⟩, h9⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 
 section Honest
 

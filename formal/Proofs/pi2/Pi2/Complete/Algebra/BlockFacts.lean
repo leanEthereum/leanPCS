@@ -91,8 +91,9 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
   have hO := scalarBytes_length wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root
   have hO' := scalarBytes_length qc.oodValue
-  simp (disch := omega) [comBytes, slice, List.drop_append, List.take_append, hreads, hD, hO, hD', hO', hC,
+  simp (disch := omega) [comBytes, Pi2.slice, List.drop_append, List.take_append, hreads, hD, hO, hD', hO', hC,
     List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left]
+  rfl
 
 /-- **The degenerate `t`** of the block fold: `tBad` and, past nothing above `2^24` positions, the roots of `W`
 (there `p₀` is `(1 + x) u₀(x)` with `u₀(0) = W(t)`). -/
@@ -122,7 +123,8 @@ noncomputable def xBadBlock (c : Circuit) (w : Array K) (α γ t : E) : Finset E
 theorem card_xBadBlock (c : Circuit) (w : Array K) (α γ t : E) : (xBadBlock c w α γ t).card ≤ 2 := by
   unfold xBadBlock
   refine (card_insert_le _ _).trans ?_
-  have := (Multiset.toFinset_card_le _).trans ((card_roots' _).trans (lineCellPoly_natDegree _ _ _ 0))
+  have := (Multiset.toFinset_card_le _).trans ((card_roots' _).trans (lineCellPoly_natDegree (VerifierSpec.of c)
+    (tailHeadOf [] α γ t) (at! (foldValues (foldInputsOf c w t)).toArray) 0))
   omega
 
 end Alg
@@ -349,8 +351,8 @@ theorem block_exists (inst : Instance) (g : KeccakState → KeccakState) (claim 
   set L := lineCellPoly (VerifierSpec.of inst.circuit) head (at! (foldValues x).toArray) 0 with hL
   have hL0 : L ≠ 0 := by
     intro h0
-    have := lineCell0_eval_zero hrm h16 h36 (by omega) w head
-    rw [← hL, h0, Polynomial.eval_zero] at this
+    have : L.eval 0 = (wPoly inst.circuit.logN w).eval head.t := lineCell0_eval_zero hrm h16 h36 (by omega) w head
+    rw [h0, Polynomial.eval_zero] at this
     exact hW this.symm
   have hu : L.eval μ ≠ 0 := by
     intro h0
