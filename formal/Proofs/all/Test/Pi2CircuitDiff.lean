@@ -1,4 +1,5 @@
 import Spec.Pi2.Compile
+import Test.Fast.Pi2
 import Spec.Recursion
 
 /-!
@@ -218,7 +219,7 @@ def main (args : List String) : IO UInt32 := do
     for l in bad.take 3 do IO.println s!"  {l}"
     ok := bad.isEmpty
   | ["deployed"] =>
-    for (what, agrees) in Spec.Recursion.deploymentsAgree do
+    for (what, agrees) in Spec.Recursion.deploymentsAgree () do
       let start ← IO.monoMsNow
       IO.println s!"{what}: {if agrees then "equal" else "DIFFERENT"} ({(← IO.monoMsNow) - start} ms)"
       ok := agrees && ok

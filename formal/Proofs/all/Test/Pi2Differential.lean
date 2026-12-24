@@ -1,4 +1,5 @@
 import Spec.Recursion
+import Test.Fast.Pi2
 import Test.Pi2Dropped
 
 /-!

@@ -1,4 +1,5 @@
 import Spec.Pi1.Data.Graph
+import Test.Fast.Pi1
 import Spec.Pi1.Data.Graph8
 import Spec.Pi1.Data.Shapes
 

@@ -83,8 +83,9 @@ def instanceAgrees (d : Deployment) (graph : Pi1.Graph) (pi1Setup : LeanPcs.Comm
   d.pi1IvAgrees Pi1.Data.programIv pi1Setup && Pi2.adapt layout == d.inst.circuit && layout.calls == d.inst.pi1Calls
 
 /-- The deployments' checks: both folds, at the reference shape (π1's setup `Pi1.Data.setupReference`) and the
-benchmark's (`Pi1.Data.setupBench8`). -/
-def deploymentsAgree : List (String × Bool) :=
+benchmark's (`Pi1.Data.setupBench8`). A function of `()`: a compiled constant would be evaluated when every program
+importing this module starts. -/
+def deploymentsAgree (_ : Unit) : List (String × Bool) :=
   [("D8t", Pi2.Fold.values), ("S32", Pi2.Fold.block)].flatMap fun (label, fold) ↦
     [(s!"{label} at 128 signatures", instanceAgrees (reference fold) Pi1.Data.graph Pi1.Data.setupReference),
       (s!"{label} at 8 signatures", instanceAgrees (bench8 fold) Pi1.Data.graph8 Pi1.Data.setupBench8)]

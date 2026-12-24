@@ -1,6 +1,7 @@
 module
 
 public import Spec.Membership.Prover
+public import Test.Fast.Membership
 public import Spec.Membership.Contract
 public import Spec.Membership.Data.Circuit
 public import Spec.Membership.Data.Layout
