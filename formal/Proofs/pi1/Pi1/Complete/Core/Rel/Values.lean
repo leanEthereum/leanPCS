@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.Values.Bridge
 public import Pi1.Complete.Core.Rel.Values.Layout
+public import Pi1.Complete.Core.Rel.Values.Sent
 
 /-!
 # The values at `t`
