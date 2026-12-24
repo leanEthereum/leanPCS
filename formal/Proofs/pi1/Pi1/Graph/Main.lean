@@ -230,3 +230,6 @@ theorem zeros_all {env : Env} {rF : Recorder} :
 end Pi1.Graph
 
 end
+
+/-- info: 'Pi1.Graph.claims_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Graph.claims_eq
