@@ -53,6 +53,10 @@ public import Pi1.Piop
 public import Pi1.Complete.Core
 public import Pi1.Complete.Sync
 public import Pi1.Complete.Core.Rel
+-- WP-π1c core fork D: the verifier's end on the honest proof
+public import Pi1.Complete.Core.Batch
+public import Pi1.Complete.TraceShape
+public import Pi1.Complete.Residual
 
 /-!
 # Pi1

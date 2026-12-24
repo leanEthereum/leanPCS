@@ -160,12 +160,13 @@ def completenessExperiment (deployment : Deployment) (adversary : CompletenessAd
       return (choice, ← acceptsWith Rpm.queryPermutation deployment commitment
         ⟨choice.publicInput, proof.stream, proof.openings⟩)
 
-/-- **The completeness bound** at `Q` calls of the adversary: `2^-169` for the honest run's degenerate events (a
-program IV of 32 to `2^16` bytes), once and again for each call the adversary may grind its choice with, and
-leanPCS's completeness for the three openings, the prover's `2^33` calls added to the adversary's:
-`(Q + 1) / 2^169 + 3 · LeanPcs.completenessBound (Q + 2^33)`. -/
+/-- **The completeness bound** at `Q` calls of the adversary: `2^-160` for each call whose answer may be one of the
+honest run's challenges (the adversary's, which may grind its choice, and the honest prover's and verifier's, at most
+`2^34`), the challenge degenerate (a bus `β` that makes a pulled fingerprint vanish on an active row, a point `t` where
+the verifier's vanishing ratios degenerate), and leanPCS's completeness for the three openings, the prover's `2^33`
+calls added to the adversary's: `(Q + 2^34) / 2^160 + 3 · LeanPcs.completenessBound (Q + 2^33)`. -/
 def completenessBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 1) / 2 ^ 169 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33)
+  ((Q : Rat) + 2 ^ 34) / 2 ^ 160 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33)
 
 /-- **Completeness of π1-rec4**, at each reference shape and every program: an adversary of at most `Q` calls of `π`,
 `π⁻¹` chooses a public input and a witness; the choice is in scope and yet the honest proof is rejected, or none is
