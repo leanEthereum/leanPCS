@@ -56,11 +56,11 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
 
 | Hypothesis (field of `EipFormal.Hypotheses`) | What it says | Evaluated by | Result |
 |---|---|---|---|
-| `wiring`: `Membership.Completeness.wiringCheck = true` | the `b` correction's denominator `Index.bDenominator` is not the zero polynomial | `lake exe eip-check-wiring` | true (`d0, d1, d2 ≠ 0`); 3.5 min, 3.2 GB |
-| `graph`: `Spec.Pi1.record reference setupReference = Spec.Pi1.Data.graph` | π1's verifier recorded in Lean is the Rust's recording, node for node | `lake exe pi1-differential` (its last check) | equal at both shapes, with every other check of the runner; 26 s, 63 MB |
-| `instances`: `Spec.Recursion.instanceAgrees (reference fold) … = true` | the deployed π2 instances are the compiler's, with π1's contract IVs | `lake exe pi2-circuit-diff deployed` | true, both folds at 128 and 8 signatures; 5.0 min, 7.6 GB |
-| `contracts`: `Pi2.Contract.Pi2Deployed` | π2's verifier views (`VerifierSpec.of`) and seeds are the written-out ones the contracts' proofs replay | `lake exe pi2-contract-check` | true, both folds; 8 s, 1.3 GB |
-| `witness`: `Pi2.Complete.witnessCheck d s = true` at the deployed π1 setup commitments | soundness's `Pi2.Sound.setupCheck` (the compiled circuit computes π1's recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe pi2-witness-check` | true at the four deployments; 28 min, 9.1 GB |
+| `wiring`: `Membership.Completeness.wiringCheck = true` | the `b` correction's denominator `Index.bDenominator` is not the zero polynomial | `lake exe eip-check-wiring` | true (`d0, d1, d2 ≠ 0`); 75 s, 6.1 GB |
+| `graph`: `Spec.Pi1.record reference setupReference = Spec.Pi1.Data.graph` | π1's verifier recorded in Lean is the Rust's recording, node for node | `lake exe pi1-differential` (its last check) | equal at both shapes, with every other check of the runner; 21 s, 126 MB |
+| `instances`: `Spec.Recursion.instanceAgrees (reference fold) … = true` | the deployed π2 instances are the compiler's, with π1's contract IVs | `lake exe pi2-circuit-diff deployed` | true, both folds at 128 and 8 signatures; 96 s, 7.1 GB |
+| `contracts`: `Pi2.Contract.Pi2Deployed` | π2's verifier views (`VerifierSpec.of`) and seeds are the written-out ones the contracts' proofs replay | `lake exe pi2-contract-check` | true, both folds; 9 s, 1.3 GB |
+| `witness`: `Pi2.Complete.witnessCheck d s = true` at the deployed π1 setup commitments | soundness's `Pi2.Sound.setupCheck` (the compiled circuit computes π1's recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe pi2-witness-check` | true at the four deployments; 5.0 min, 13.6 GB |
 
 **Named assumption.** It is about π1's setup commitment, which the model draws at random but the deployment fixes:
 
@@ -199,22 +199,31 @@ multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the compil
 definitions. The statement's own constants (the deployed index, the circuits' `σ`) are evaluated, by the statement's
 code, when a program that imports them starts.
 
-**Results** (the commit's clean build; the Rust's vectors written by `--locked` builds on the same machine; the runners
-in parallel on an AMD EPYC 9355P; wall time and peak memory):
+**Results** (the commit's build; the Rust's vectors written by `--locked` builds; each runner alone on an AMD EPYC
+9355P, 32 cores; wall time and peak memory):
 
 | Runner | Result | Time | Memory |
 |---|---|---|---|
-| `eip-vectors` | 96 of 96 checks pass | 0.03 s | 9 MB |
-| `evm-graph-diff` (membership, D8t, S32) | 43, 53, 54 cases agree (graphs of 525, 1,181, 2,434 nodes) | 0.2 s | 15 MB |
-| `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 7.8 min | 7.0 GB |
-| `membership-data-check` | the circuit and the index commitment agree | 4.7 min | 5.8 GB |
-| `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 26 s | 63 MB |
-| `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | 56 min | 4.3 GB |
-| `pi2-differential` | all checks pass (5 real proofs) | 5.0 min | 7.6 GB |
-| `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 5.0 min | 7.6 GB |
-| `pi2-setup-check` | `σ` and the four setup commitments agree | 15 min | 4.7 GB |
-| `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | all checks pass | 3.7 min | 2.0 GB |
-| `pi2-prover-diff --open` on `keccak8_rec4` (D8t, S32) | running: the plan, the witness, the public reads and `W`'s words agree; leanPCS's commitment of Q's `2^28` words alone runs in 56 min, 47 GB | hours | |
+| `eip-vectors` | 96 of 96 checks pass | 0.05 s | 75 MB |
+| `evm-graph-diff` (membership, D8t, S32) | 43, 53, 54 cases agree (graphs of 525, 1,181, 2,434 nodes) | 0.1 s | 79 MB |
+| `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 92 s | 7.7 GB |
+| `membership-data-check` | the circuit and the index commitment agree | 63 s | 6.2 GB |
+| `eip-check-wiring` | `wiringCheck: true` | 75 s | 6.1 GB |
+| `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 21 s | 126 MB |
+| `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | PI1_TIME | PI1_MEM |
+| `pi2-differential` | all checks pass (5 real proofs) | 38 s | 2.7 GB |
+| `pi2-circuit-diff graph G C…` (8, 128 signatures) | D8t and S32 equal the Rust's | 115 s, 95 s | 7.1 GB |
+| `pi2-circuit-diff sponge`, `pad` | the six sponges equal; 202 of 202 cases | 39 s, 42 s | 2.7 GB |
+| `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 96 s | 7.1 GB |
+| `pi2-contract-check` | D8t and S32: the verifier view is the written-out one, the seed prefix is the name and the IV | 8.6 s | 1.3 GB |
+| `pi2-setup-check` | `σ` and the four setup commitments agree | SETUP_TIME | SETUP_MEM |
+| `pi2-witness-check` | `witnessCheck` true at the four deployments | 5.0 min | 13.6 GB |
+| `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | all checks pass | 55 s | 2.7 GB |
+| `pi2-prover-diff --open` on `keccak8_rec4` (D8t) | all checks pass: the plan, the witness, the public reads, `W`'s words, the stream, the three claims and openings | D8T_TIME | D8T_MEM |
+| `pi2-prover-diff --open` on `keccak8_rec4_s32` (S32) | all checks pass, as for D8t | S32_TIME | S32_MEM |
+
+About 35 s of each π2 and membership runner's time is the statement's constants (the deployed index, the circuits'
+`σ`), which a program evaluates with the statement's own code when it starts.
 
 The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha_vectors`, `lean5`, `lean_eip_vectors`,
 `lean_statement_keccak`, `lean_evm_graph`, `lean_graph_keccak`).
