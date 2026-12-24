@@ -111,10 +111,6 @@ theorem block_value {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (head : 
     ← hσ] at hc
   exact hc
 
-/-- `BlockTail.of` reads only the head's scalars and challenges. -/
-theorem blockTail_of_head (spec : VerifierSpec) (head : Head) (x : E) (b : Array E) :
-    BlockTail.of spec head x b = BlockTail.of spec (tailHeadOf head.scalars head.alpha head.gamma head.t) x b := rfl
-
 set_option maxHeartbeats 800000 in
 /-- **The block tail's claims hold on the honest words**: on the true cubic's coefficients and the half row on the
 line of the true fold values at `w_(r−1) + μ`, a reduction of the deployed tail (`blockTail`) solved `σ(t)` back,

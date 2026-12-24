@@ -46,9 +46,6 @@ end Send
 theorem slice_all (a : Bytes) (n : Nat) (h : n = a.length) : slice a 0 n = a := by
   subst h; simp [slice]
 
-theorem slice_append_all (a b : Bytes) : slice (a ++ b) 0 (a.length + b.length) = a ++ b :=
-  slice_all _ _ (by simp)
-
 theorem slice_zero_length (a : Bytes) : slice a 0 a.length = a := slice_all _ _ rfl
 
 theorem slice_same (d : Bytes) (n : Nat) : slice d n n = [] := by simp [slice]
@@ -80,10 +77,6 @@ abbrev gammasAt (c : Circuit) (γ : E) : Nat → E := at! (powers γ ((VerifierS
 /-- `h`'s coefficients (`streamWith`'s step 2). -/
 def hCOf (c : Circuit) (w : Array K) (α γ : E) : Array E :=
   limbwise (Membership.coefficients c.logN 0) (hValues c w α (gammasAt c γ))
-
-/-- The novel coefficients' values on `D`. -/
-def onDOf (m : Nat) (novel : Array K) : Array K :=
-  Membership.values (m + 1) (extensionOffset m) (Membership.padTo novel (2 * 2 ^ m))
 
 /-- `q`'s coefficients (`streamWith`'s step 3). -/
 def qCOf (c : Circuit) (w : Array K) (α γ : E) : Array E :=

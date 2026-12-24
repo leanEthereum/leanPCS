@@ -6,7 +6,7 @@ public import Pi2.Complete.Algebra.BlockFacts
 public import Pi2.Complete.Witness
 
 /-!
-# π2's completeness (WP-RC)
+# π2's completeness
 
 `Pi2.Complete.Iface`: the honest prover's parts and the facts each gives (`WitnessFacts`, `AlgebraFacts`).
 `Pi2.Complete.Algebra`: `AlgebraFacts .values` (`algebraFacts_values`). `Pi2.Complete.Witness`: `WitnessFacts .values`

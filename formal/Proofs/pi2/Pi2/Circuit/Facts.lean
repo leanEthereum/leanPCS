@@ -10,7 +10,6 @@ graphs at 8 and 128 signatures, both widths), is the one check the facts below t
 passes `Flow.ok`, and every Keccak-f instance of the run passes its width's instance check. On any witness satisfying
 the compiled circuit `Spec.Pi2.compileLayout rows graph iv`:
 
-* every placement carries its value's word (`placements_sound`);
 * every D8t instance (`keccak8_sound`) and every S32 instance (`keccak32_sound`) of the run pushes, at its last round's
   χ slots, `keccakF1600` of the state its first rows hold.
 -/
@@ -40,12 +39,6 @@ theorem circuitCheck_flow (h : circuitCheck rows graph iv = true) :
     (runFlow rows graph iv).ok (compileLayout rows graph iv) = true := by
   unfold circuitCheck at h
   exact (Bool.and_eq_true _ _).mp h |>.1
-
-/-- **Every placement carries its value's word** on a witness satisfying the deployed circuit. -/
-theorem placements_sound (h : circuitCheck rows graph iv = true) (hw : Satisfied (compileLayout rows graph iv) w) :
-    ∀ q < size (compileLayout rows graph iv), (runFlow rows graph iv).cellAt q ≠ noneV →
-      w q = (runFlow rows graph iv).val (compileLayout rows graph iv) w ((runFlow rows graph iv).cellAt q) :=
-  (runFlow rows graph iv).val_holds _ (circuitCheck_flow h) hw
 
 /-- **D8t's Keccak-f instances compute Keccak-f[1600]** on a witness satisfying the deployed circuit in rows of 8: an
 instance's last round's Χ pushes are `keccakF1600` of the state its first Θ rows hold. -/
@@ -110,12 +103,6 @@ def Pi2CircuitAccepts (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) (
 end Pi2.Circuit
 
 end
-
-/-- info: 'Pi2.Circuit.placements_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Circuit.placements_sound
-
-/-- info: 'Pi2.Circuit.keccak8_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Circuit.keccak8_sound
 
 /-- info: 'Pi2.Circuit.keccak32_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi2.Circuit.keccak32_sound

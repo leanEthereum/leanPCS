@@ -129,16 +129,6 @@ theorem isExpr_iff {f : Layout.Formula} : isExpr f = true ↔ ∃ p, f = .expr p
 theorem isForward_iff {f : Layout.Formula} : isForward f = true ↔ f = .forward := by
   cases f <;> simp [isForward]
 
-theorem not_isPort_of_isExpr {i : Nat} (h : isExpr (formulaAt c i) = true) : ¬ IsPort c i := by
-  rintro ⟨l, hl⟩
-  rw [hl] at h
-  simp [isExpr] at h
-
-theorem not_isPort_of_isForward {i : Nat} (h : isForward (formulaAt c i) = true) : ¬ IsPort c i := by
-  rintro ⟨l, hl⟩
-  rw [hl] at h
-  simp [isForward] at h
-
 theorem placeOk_spec {q : Nat} (h : F.placeOk c q = true) :
     F.cellAt q = noneV ∨
       (F.inv.getD q 0 < size c ∧ sigmaAt c (F.inv.getD q 0) = q ∧

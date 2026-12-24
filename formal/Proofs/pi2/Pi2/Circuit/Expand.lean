@@ -149,8 +149,6 @@ theorem symNew_res {r : Rec} (hg : Good r) (n : Spec.Pi1.Node) (hn : ∀ a ∈ o
 theorem symConst_res {r : Rec} (hg : Good r) (x : E) : Res iv P S (symConst x) r x :=
   symNew_res iv P S hg _ (by simp [operandsOf]) rfl
 
-theorem symValue_run (i : Nat) (r : Rec) : (symValue i).run r = (constOf (r.nodes.getD i default), r) := rfl
-
 theorem constOf_val {r : Rec} (hg : Good r) {i : Nat} (hi : i < r.nodes.size) {y : E}
     (h : constOf (r.nodes.getD i default) = some y) : Val iv P S r i = .elem y := by
   rw [Val_eval iv P S hg hi]

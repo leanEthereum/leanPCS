@@ -30,7 +30,7 @@ public import Pi2.Circuit.ClaimHash
 public import Pi2.Circuit.Accepts
 
 /-!
-# π2's circuit (WP-π2b)
+# π2's circuit
 
 What a witness satisfying π2's compiled circuit (`Spec.Pi2.compileLayout`, both row widths) computes.
 -/

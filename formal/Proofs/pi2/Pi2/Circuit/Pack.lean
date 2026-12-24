@@ -77,8 +77,6 @@ theorem sum_bits_eq (f : Nat → Bool) {n : Nat} (hn : n ≤ 64) (x : K)
 /-- Bit `t` of byte `q`. -/
 def byteBit (B : Spec.Bytes) (q t : Nat) : Bool := (B.getD q 0).toNat.testBit t
 
-theorem msgBit_eq_byteBit (B : Spec.Bytes) (i : Nat) : msgBit B i = byteBit B (i / 8) (i % 8) := rfl
-
 theorem uint8_toUInt64_bit (b : UInt8) (j : Nat) : b.toUInt64.toBitVec.getLsbD j = (decide (j < 8) && b.toNat.testBit j) := by
   rw [← BitVec.testBit_toNat, UInt64.toNat_toBitVec, UInt8.toNat_toUInt64]
   by_cases h : j < 8

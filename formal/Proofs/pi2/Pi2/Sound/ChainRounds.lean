@@ -220,10 +220,6 @@ theorem streamOf_take {fold : Fold} {s : Bytes} {msgs : List Bytes} {j : ℕ} (h
 
 /-! ## Locality -/
 
-theorem segEnd_values : ∀ j < 4, segEnd .values j = [184, 184, 248, 464].getD j 0 := by decide
-
-theorem segEnd_block : ∀ j < 5, segEnd .block j = [184, 184, 248, 344, 728].getD j 0 := by decide
-
 /-- **Round `j`'s bad set reads the stream up to its segment's end, the states before it.** -/
 theorem roundBad_take {fold : Fold} {bad : BadSets} {inst : Instance} {statement : List E} {s : Bytes}
     {sts : List Bytes} {W : Option (WWords inst)} {Q : Option (QWords inst)} {c : E} :

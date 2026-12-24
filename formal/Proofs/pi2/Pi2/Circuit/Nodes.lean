@@ -174,8 +174,6 @@ theorem bytesAt_eq (S : Spec.Bytes) {o n : Nat} (h : o + n ≤ S.length) : Spec.
   unfold Spec.bytesAt
   rw [show n - (S.length - o) = 0 by omega, List.replicate_zero, List.append_nil]
 
-theorem K.ofLane_lane (x : K) : K.ofLane x.lane = x := rfl
-
 variable {tr : Trace}
 
 /-- **A packing of the stream's hashed bytes is their word.** -/

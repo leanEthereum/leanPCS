@@ -133,13 +133,6 @@ theorem chanMap_nextNarrow : chanMap φ (nextNarrow (m := m)) = nextNarrow := by
   unfold nextNarrow
   simp only [chanMap_bind φ hpure hbind, chanMap_take φ hpure hbind, chanMap_pure φ hpure]
 
-include hpure in
-theorem chanMap_requireNonzero (x : E) : chanMap φ (requireNonzero (m := m) x) = requireNonzero x := by
-  unfold requireNonzero
-  split
-  · exact chanMap_failure φ hpure
-  · exact chanMap_pure φ hpure _
-
 include hpure hbind in
 theorem chanMap_finish : chanMap φ (finish (m := m)) = finish := by
   unfold finish

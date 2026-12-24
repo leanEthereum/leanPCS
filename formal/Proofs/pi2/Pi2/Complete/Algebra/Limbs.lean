@@ -8,7 +8,7 @@ public import Membership.Completeness.Quotient.Coset
 
 `Spec.Pi2.limbwise f a` runs a transform of `K` arrays on each limb of an array of `E`: for the additive transforms
 (`Spec.Membership.values`, `coefficients`, `K`-linear) it is the transform of the array of `E` itself
-(`limbwise_coefficients`, `limbwise_values`).
+(`limbwise_coefficients`).
 -/
 
 @[expose] public section
@@ -55,9 +55,6 @@ theorem limbOf_foldr (fwd : Bool) (lamOf : Nat → Nat → K) (l : Nat) :
     congr 1
     funext i
     exact limbOf_foldr fwd lamOf l ks a i
-
-theorem limbOf_ext {x y : E} (h : ∀ l < 3, Membership.limbOf x l = Membership.limbOf y l) : x = y :=
-  E.ext_c (h 0 (by omega)) (h 1 (by omega)) (h 2 (by omega))
 
 theorem limbwise_getD (f : Array K → Array K) (a : Array E) {p : Nat}
     (hp : p < (f (a.map (Membership.limbOf · 0))).size) :
@@ -108,17 +105,6 @@ theorem limbwise_coefficients (m : Nat) (o : K) (a : Array E) (ha : a.size = 2 ^
   rw [limbwise_size, hs] at hp
   rw [limbwise_getD _ _ (by rw [hs]; exact hp), coefficients_limb m o a ha hp, coefficients_limb m o a ha hp,
     coefficients_limb m o a ha hp]
-  rfl
-
-/-- **`values`, limb by limb, is `values` on `E`.** -/
-theorem limbwise_values (m : Nat) (o : K) (a : Array E) (ha : a.size = 2 ^ m) :
-    limbwise (Spec.Membership.values m o) a = Spec.Membership.values m o a := by
-  have hs : ∀ l, (Spec.Membership.values m o (a.map (Membership.limbOf · l))).size = 2 ^ m := fun l ↦ by
-    rw [values_size, Array.size_map, ha]
-  refine array_ext_getD_E (by rw [limbwise_size, hs, values_size, ha]) fun p hp ↦ ?_
-  rw [limbwise_size, hs] at hp
-  rw [limbwise_getD _ _ (by rw [hs]; exact hp), values_limb m o a ha hp, values_limb m o a ha hp,
-    values_limb m o a ha hp]
   rfl
 
 end Pi2.Complete.Alg

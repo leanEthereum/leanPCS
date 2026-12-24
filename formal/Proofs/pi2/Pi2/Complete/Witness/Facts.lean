@@ -78,7 +78,6 @@ theorem portsKindOk_spec {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Gr
   | element _ => cases hk
 
 
-
 /-! ## At a deployment -/
 
 theorem planAt_eq (fold : Fold) (pi1Shape : Spec.Pi1.Shape) (programIv : Bytes) (s : LeanPcs.Commitment) :

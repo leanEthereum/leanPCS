@@ -72,11 +72,6 @@ theorem foldl_evalStep_keep (g : Graph) (iv pub stream : Spec.Bytes) (L : List N
     simp only [evalStep]
     rw [getElem!_pos (V.push _) k (by simp; omega), getElem!_pos V k hk, Array.getElem_push_lt]
 
-theorem valuesOf_size (g : Graph) (nodes : Array Node) (iv pub stream : Spec.Bytes) :
-    (valuesOf g nodes iv pub stream).size = nodes.size := by
-  rw [valuesOf, ← Array.foldl_toList, foldl_evalStep_size]
-  simp
-
 /-- **A node's value**, its operands before it: its evaluation on all the values. -/
 theorem valuesOf_get (g : Graph) (nodes : Array Node) (iv pub stream : Spec.Bytes) {i : Nat} (hi : i < nodes.size)
     (hreads : ∀ a ∈ nodeReads g nodes[i], a < i) :

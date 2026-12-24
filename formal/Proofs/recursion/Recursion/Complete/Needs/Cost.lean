@@ -64,19 +64,9 @@ theorem chanCost_send (b : Bytes) (pin : ℕ) : ChanCost (send (m := Rpm.Comp) b
     cases hp
     exact ⟨hs.1, by have := hs.2; dsimp only; omega⟩⟩
 
-theorem chanCost_liftChan {α : Type} (x : Rpm.Comp α) {n : ℕ} (hx : x.QueryCostAtMost Rpm.permutationCallCost n)
-    (pin : ℕ) : ChanCost (liftChan x) pin pin n := fun s hs ↦ by
-  rw [← bind_pure (liftChan x), run_liftChan_bind]
-  refine ⟨?_, always_bind (Membership.Soundness.always_true _) fun _ _ p hp ↦ by cases hp; exact hs⟩
-  rw [← Nat.add_zero n]
-  exact cost_bind hx fun _ ↦ cost_pure _ 0
-
 theorem chanCost_mono {α : Type} {x : ChanM Rpm.Comp α} {pin pout n pout' n' : ℕ} (h : ChanCost x pin pout n)
     (hp : pout ≤ pout') (hn : n ≤ n') : ChanCost x pin pout' n' := fun s hs ↦
   ⟨cost_mono (h s hs).1 hn, PcsUse.Always.mono (fun _ ho p hp' ↦ ⟨(ho p hp').1, (ho p hp').2.trans hp⟩) (h s hs).2⟩
-
-theorem chanCost_pre {α : Type} {x : ChanM Rpm.Comp α} {pin pin' pout n : ℕ} (h : ChanCost x pin pout n)
-    (hp : pin' ≤ pin) : ChanCost x pin' pout n := fun s hs ↦ h s ⟨hs.1, hs.2.trans hp⟩
 
 /-- **A challenge** hashes the state and the bytes pending: one call a block of at most `32 + pin` bytes. -/
 theorem chanCost_sampleWith (pin : ℕ) :

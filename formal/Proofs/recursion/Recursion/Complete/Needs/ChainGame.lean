@@ -125,10 +125,6 @@ theorem chainEv_stop {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Pr
   · exact hs (Option.some.inj h)
   · cases h
 
-theorem mem_app {T U : PermutationTranscript} {e} : e ∈ U → e ∈ T ++ U := List.mem_append_right _
-
-theorem mem_app' {T U : PermutationTranscript} {e} : e ∈ T → e ∈ T ++ U := List.mem_append_left _
-
 /-- **π2's prover staged and the frame check, recorded**: its chain's degenerate events are hits of its record. -/
 theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (b : B0)
     (hr : (instOf d b).spec.reads = [.hash, .hash, .hash]) (hf : (instOf d b).spec.fold = .values)

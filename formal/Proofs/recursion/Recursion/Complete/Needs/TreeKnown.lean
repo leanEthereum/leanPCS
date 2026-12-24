@@ -86,12 +86,6 @@ theorem shakeInj_take (t : ℕ) : ShakeInj (answersOf (T.take t)) := by
 variable {t : ℕ} (ht : t ≤ T.length)
 include ht
 
-/-- **A digest answered at a prefix is known there.** -/
-theorem known_of_answer {z₀ : Bytes} {d : Digest320}
-    (h : answersOf (T.take t) (z₀ ++ [LeanPcs.shakeTag]) = some d) :
-    Known T t d :=
-  fun _ hz ↦ PcsUse.preimage_known hT ht hz h
-
 /-- **A tree's levels under a known top are known.** -/
 theorem levelsOf_known : ∀ (k : ℕ) (level : Array Digest320) (ls : List (Array Digest320)),
     Pi2.Sound.levelsOf (answersOf T) k level = some ls → Known T t ((ls.toArray.getD k #[]).getD 0 default) →
