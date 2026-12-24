@@ -43,37 +43,56 @@ def stopOut (d : Spec.Recursion.Deployment) (st : Setup) (choice : CompletenessC
     (s : Stop) : NOut :=
   ⟨⟨choice, false, pi1FailsOf d st choice pi1, false, none, (instanceAt d st).circuit⟩, some s⟩
 
+/-- What the staged run holds before π2's prover: the setups, the choice, π1's proof, π1's public input. -/
+abbrev B0 : Type := Setup × CompletenessChoice × Spec.Pi1.Proof × Bytes
+
+/-- π2's instance of a staged run. -/
+abbrev instOf (d : Spec.Recursion.Deployment) (b : B0) : Instance := instanceAt d b.1
+
+/-- π2's witness of a staged run (`Spec.Pi2.proveWith`'s). -/
+abbrev wOf (d : Spec.Recursion.Deployment) (b : B0) : Array K :=
+  (planAt d.fold d.pi1Shape programIv b.1.pi1).witness
+    ((planAt d.fold d.pi1Shape programIv b.1.pi1).words b.2.2.2 b.2.2.1.stream)
+
+/-- The public reads of a staged run. -/
+abbrev readsOf (d : Spec.Recursion.Deployment) (b : B0) : Bytes :=
+  (planAt d.fold d.pi1Shape programIv b.1.pi1).reads (wOf d b)
+
+/-- A stop of a staged run. -/
+abbrev stopB (d : Spec.Recursion.Deployment) (b : B0) (s : Stop) : NOut := stopOut d b.1 b.2.1 b.2.2.1 s
+
+/-- **π2's prover staged, then the frame check**, from what the run holds before it. -/
+def after0 (d : Spec.Recursion.Deployment) (b : B0) : ExceptT NOut Rpm.Comp NOut := do
+  let inst := instOf d b
+  let claim := (claimOf b.2.1).bytes
+  let w := wOf d b
+  let seed ← (keccak256With Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim) : Rpm.Comp _)
+  let wCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
+    (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w))) (stopB d b .commit)
+  let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed (readsOf d b))).run
+    (stopB d b .commit)
+  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf inst.circuit)
+    (qWordsOf inst w r1.1.1 r1.1.2)) (stopB d b .commit)
+  let r2 ← someOr ((tailQ Rpm.queryPermutation inst w qCom.commitment).run r1.2).run (stopB d b .commit)
+  let reduced ← someOr (inst.verifyWith Rpm.queryPermutation claim r2.2.data) (stopB d b .verify)
+  let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.setupShape
+    (setupWords inst.circuit)) (stopB d b .commit)
+  let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation wCom (Membership.toPoint _ reduced.witness.1))
+    (stopB d b .wProve)
+  let ps ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
+    (stopB d b .sProve)
+  let pq ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation qCom (Membership.toPoint _ reduced.quotient.1))
+    (stopB d b .qProve)
+  let pi2 : Spec.Pi2.Proof := ⟨r2.2.data, ((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]⟩
+  let r ← (checkTWith Rpm.queryPermutation d b.1 (frameOf b.2.1 b.2.2.1 pi2) : Rpm.Comp _)
+  pure ⟨⟨b.2.1, r.2, pi1FailsOf d b.1 b.2.1 b.2.2.1, true, r.1, inst.circuit⟩, none⟩
+
 /-- **π2's prover staged, then the frame check**, after π1's proof. -/
 def honestN (d : Spec.Recursion.Deployment) (st : Setup) (choice : CompletenessChoice) (pi1 : Spec.Pi1.Proof) :
     ExceptT NOut Rpm.Comp NOut :=
-  let inst := instanceAt d st
-  let plan := planAt d.fold d.pi1Shape programIv st.pi1
-  let claim := (claimOf choice).bytes
-  let stop := stopOut d st choice pi1
-  match Spec.Pi2.publicInputOf claim with
-  | none => throw (stop .scope)
-  | some publicInput => do
-    let w := plan.witness (plan.words publicInput pi1.stream)
-    let reads := plan.reads w
-    let seed ← (keccak256With Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim) : Rpm.Comp _)
-    let wCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
-      (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w))) (stop .commit)
-    let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed reads)).run (stop .commit)
-    let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf inst.circuit)
-      (qWordsOf inst w r1.1.1 r1.1.2)) (stop .commit)
-    let r2 ← someOr ((tailQ Rpm.queryPermutation inst w qCom.commitment).run r1.2).run (stop .commit)
-    let reduced ← someOr (inst.verifyWith Rpm.queryPermutation claim r2.2.data) (stop .verify)
-    let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.setupShape
-      (setupWords inst.circuit)) (stop .commit)
-    let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation wCom (Membership.toPoint _ reduced.witness.1))
-      (stop .wProve)
-    let ps ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
-      (stop .sProve)
-    let pq ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation qCom (Membership.toPoint _ reduced.quotient.1))
-      (stop .qProve)
-    let pi2 : Spec.Pi2.Proof := ⟨r2.2.data, ((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]⟩
-    let r ← (checkTWith Rpm.queryPermutation d st (frameOf choice pi1 pi2) : Rpm.Comp _)
-    pure ⟨⟨choice, r.2, pi1FailsOf d st choice pi1, true, r.1, inst.circuit⟩, none⟩
+  match Spec.Pi2.publicInputOf (claimOf choice).bytes with
+  | none => throw (stopOut d st choice pi1 .scope)
+  | some publicInput => after0 d (st, choice, pi1, publicInput)
 
 /-- **The honest part staged**: π1's proof, then `honestN`. -/
 def honestS (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (st : Setup)
@@ -83,8 +102,8 @@ def honestS (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (s
   | none => throw ⟨⟨choice, false, true, false, none, (instanceAt d st).circuit⟩, some .pi1⟩
   | some pi1 => honestN d st choice pi1
 
-/-- **The staged experiment.** -/
-def expN (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+/-- The staged experiment, by its matches. -/
+def expN0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : ExceptT NOut Rpm.Comp NOut := do
   match ← (setup d program : Rpm.Comp _) with
   | none =>
@@ -184,7 +203,7 @@ theorem honestWith_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
     rcases hp : Spec.Pi2.publicInputOf (claimOf choice).bytes with _ | publicInput
     · simp only [hp, pure_bind, ExceptT.run_throw, map_pure]
       rfl
-    · simp only [hp]
+    · simp only [hp, after0]
       rw [proveWitnessWith_bind]
       simp only [liftM, bind_assoc, Membership.Completeness.run_lift_bind, Membership.Completeness.run_someOr_bind,
         map_bind]
@@ -237,11 +256,11 @@ theorem honestWith_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
       rfl
 
 set_option linter.unusedSimpArgs false in
-/-- **The traced experiment is the staged one, read.** -/
-theorem expT_eq_expN (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+/-- The traced experiment is `expN0`'s outcome, read. -/
+theorem expT_eq_expN0 (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    expT d program adversary = (fun r ↦ (mergeE r).out) <$> (expN d program adversary).run := by
-  unfold expT expN
+    expT d program adversary = (fun r ↦ (mergeE r).out) <$> (expN0 d program adversary).run := by
+  unfold expT expN0
   simp only [liftM, Membership.Completeness.run_lift_bind, map_bind]
   refine bind_congr fun s ↦ ?_
   rcases s with _ | st
@@ -250,6 +269,52 @@ theorem expT_eq_expN (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program :
   · simp only [Membership.Completeness.run_lift_bind, map_bind]
     refine bind_congr fun choice ↦ ?_
     rw [embed_honestWith hp, honestWith_eq]
+
+/-- **Before π2's prover**: the setups, the choice, π1's proof, π1's public input; each stop thrown. -/
+def pre0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp CompletenessChoice) : ExceptT NOut Rpm.Comp B0 := do
+  match ← (setup d program : Rpm.Comp _) with
+  | none =>
+    let choice ← (adversary default : Rpm.Comp _)
+    throw ⟨⟨choice, false, false, false, none, default⟩, some .setup⟩
+  | some st =>
+    let choice ← (adversary st : Rpm.Comp _)
+    match ← (Spec.Pi1.proveWith Spec.Frame.keccakPermutation Rpm.queryPermutation d.pi1Shape programIv program
+        choice.publicInput choice.witness : Rpm.Comp _) with
+    | none => throw ⟨⟨choice, false, true, false, none, (instanceAt d st).circuit⟩, some .pi1⟩
+    | some pi1 =>
+      match Spec.Pi2.publicInputOf (claimOf choice).bytes with
+      | none => throw (stopOut d st choice pi1 .scope)
+      | some publicInput => pure (st, choice, pi1, publicInput)
+
+/-- **The staged experiment**: before π2's prover, then π2's prover staged and the frame check. -/
+def expN (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp CompletenessChoice) : ExceptT NOut Rpm.Comp NOut :=
+  pre0 d program adversary >>= after0 d
+
+set_option linter.unusedSimpArgs false in
+theorem expN_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp CompletenessChoice) : expN d program adversary = expN0 d program adversary := by
+  unfold expN pre0 expN0 honestS honestN
+  simp only [liftM, bind_assoc]
+  apply ExceptT.ext
+  simp only [Membership.Completeness.run_lift_bind]
+  refine bind_congr fun s ↦ ?_
+  rcases s with _ | st
+  · simp only [Membership.Completeness.run_lift_bind, bind_assoc, Membership.Completeness.throw_bind']
+  · simp only [Membership.Completeness.run_lift_bind, bind_assoc]
+    refine bind_congr fun choice ↦ bind_congr fun o ↦ ?_
+    rcases o with _ | pi1
+    · simp only [Membership.Completeness.throw_bind']
+    · rcases Spec.Pi2.publicInputOf (claimOf choice).bytes with _ | publicInput
+      · simp only [Membership.Completeness.throw_bind']
+      · simp only [pure_bind]
+
+/-- **The traced experiment is the staged one, read.** -/
+theorem expT_eq_expN (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp CompletenessChoice) :
+    expT d program adversary = (fun r ↦ (mergeE r).out) <$> (expN d program adversary).run := by
+  rw [expN_eq, expT_eq_expN0 hp]
 
 end Recursion.Complete
 
