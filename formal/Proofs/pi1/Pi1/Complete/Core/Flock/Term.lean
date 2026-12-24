@@ -2,6 +2,8 @@
 module
 
 public import Pi1.Complete.Core.Flock.Term.Fold
+public import Pi1.Complete.Core.Flock.Term.Defs
+public import Pi1.Complete.Core.Flock.Term.Marginal
 public import Pi1.Complete.Core.Flock.Term.ZFold
 public import Pi1.Complete.Core.Flock.Term.Ring
 
