@@ -2,14 +2,16 @@
 module
 
 public import Pi1.Complete.Core.Rel.Quot.Basic
+public import Pi1.Ids.FunctionalsData
+public import Pi1.Stack.BetaAgree
 
 /-!
 # The coordinates `y(x)`
 
 `coordinatesK x functionals` (`coordinates_k`): `y_l(x) = Σ_m a_(l,m) x^(2^m)`. **`coordinatesK_getD`**: entry `l` is
 that sum (`ycoord`); it is additive in `x` (`ycoord_add`) and a polynomial of degree at most `2^(r−1)` (`Ypoly`).
-**`coords_point`**: at the Cantor functionals of `r = 11` and `15` (`SHA3`'s heights at the two shapes; checked by the
-kernel, `coordOK`), `y_l(ω_i)` is bit `l` of `i` for `i < 2^r`.
+**`coords_point`**: at the Cantor functionals of `r = 11` and `15` (`SHA3`'s heights at the two shapes; `coordOK`, from
+the kernel's check of the functionals, `Pi1.Ids.cfCheck`), `y_l(ω_i)` is bit `l` of `i` for `i < 2^r`.
 -/
 
 @[expose] public section
@@ -153,11 +155,6 @@ def coordOK (r : ℕ) : Bool :=
     (((Spec.Pi1.coordinateFunctionals r).getD l #[]).toList.zip ((List.range r).map
       (Spec.Pi1.frobK (betaAt j)))).foldl (fun acc (p : K × K) ↦ acc + p.1 * p.2) 0 == if l = j then 1 else 0
 
-set_option maxHeartbeats 0 in
-theorem coordOK_11 : coordOK 11 = true := by decide +kernel
-set_option maxHeartbeats 0 in
-theorem coordOK_15 : coordOK 15 = true := by decide +kernel
-
 theorem frobK_eq : ∀ (m : ℕ) (x : K), Spec.Pi1.frobK x m = x ^ (2 ^ m)
   | 0, x => by simp [Spec.Pi1.frobK]
   | m + 1, x => by
@@ -187,6 +184,31 @@ theorem coordOK_sum (row : Array K) (r : ℕ) (x : K) :
 
 theorem size_coordinateFunctionals (r : ℕ) : (Spec.Pi1.coordinateFunctionals r).size = r := by
   unfold Spec.Pi1.coordinateFunctionals; simp
+
+/-- **`coordOK` from the functionals' check** (`Pi1.Ids.cfCheck`, which the kernel evaluates once, in
+`Pi1.Ids.FunctionalsData`): the same sums, over the verifier's basis (`Pi1.Stack.beta_agree`). -/
+theorem coordOK_of_cfCheck {r : ℕ} (hr : r ≤ 32) (h : Pi1.Ids.cfCheck r (Spec.Pi1.coordinateFunctionals r) = true) :
+    coordOK r = true := by
+  unfold Pi1.Ids.cfCheck at h
+  unfold coordOK
+  simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at h ⊢
+  intro l hl j hj
+  have hsize : ((Spec.Pi1.coordinateFunctionals r).getD l #[]).size = r := by
+    simp [Spec.Pi1.coordinateFunctionals, Array.getD_eq_getD_getElem?, hl]
+  have hsum : ∀ (f : ℕ → K) (n : ℕ), ((List.range n).map f).sum = ∑ m ∈ range n, f m := by
+    intro f n
+    induction n with
+    | zero => simp
+    | succ n ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
+  have hb : Spec.Pi1.beta.getD j 0 = betaAt j := Pi1.Stack.beta_agree ⟨j, by omega⟩
+  rw [← h l hl j hj, coordOK_sum, ycoord, hsize, min_self, hsum]
+  exact Finset.sum_congr rfl fun m _ ↦ by rw [frobK_eq, hb]
+
+theorem coordOK_11 : coordOK 11 = true :=
+  coordOK_of_cfCheck (by norm_num) (by rw [Pi1.Ids.cf11_eq]; exact Pi1.Ids.cfCheck11)
+
+theorem coordOK_15 : coordOK 15 = true :=
+  coordOK_of_cfCheck (by norm_num) (by rw [Pi1.Ids.cf15_eq]; exact Pi1.Ids.cfCheck15)
 
 /-- **`y_l(ω_i)` is bit `l` of `i`** for `i < 2^r`, `l < r`, at an `r` the kernel checked. -/
 theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {i : ℕ} (hi : i < 2 ^ r) {l : ℕ}
@@ -239,8 +261,8 @@ end
 /-- info: 'Pi1.Complete.Core.Quot.ycoord_add' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Quot.ycoord_add
 
-/-- info: 'Pi1.Complete.Core.Quot.coordOK_11' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Pi1.Complete.Core.Quot.coordOK_11' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Quot.coordOK_11
 
-/-- info: 'Pi1.Complete.Core.Quot.coordOK_15' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Pi1.Complete.Core.Quot.coordOK_15' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Quot.coordOK_15
