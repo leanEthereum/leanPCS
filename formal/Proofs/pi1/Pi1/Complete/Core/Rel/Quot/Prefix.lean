@@ -131,7 +131,7 @@ with `N = Q · w_d`, `Q`'s coefficients `q` zero from `count` on; its check hold
 theorem prefixQuotient_exact {r d count : ℕ} {piece : ℕ → ℕ → Array E} {N : E[X]} (hr : r ≤ 32) (hd : d ≤ r)
     (hc : count + 2 ^ r ≤ 2 ^ 32) (hvan : ∀ j < 2 ^ d, N.eval (ofK (point j)) = 0)
     (hdeg : N.natDegree < count + 2 ^ d)
-    (hpiece : ∀ first p, 2 ^ r ≤ first → first + 2 ^ p ≤ 2 ^ basisSize →
+    (hpiece : ∀ first p, 2 ^ p ∣ first → 2 ^ r ≤ first → first + 2 ^ p ≤ 2 ^ basisSize →
       (piece first p).size = 2 ^ p ∧ ∀ i < 2 ^ p,
         (piece first p).getD i 0 = N.eval (ofK (point (first + i))) * wInv d (first + i)) :
     ∃ q : ℕ → E, (∀ a, count ≤ a → q a = 0) ∧ N = nov 0 basisSize q * digitPoly d ∧
@@ -200,8 +200,8 @@ theorem prefixQuotient_exact {r d count : ℕ} {piece : ℕ → ℕ → Array E}
     (Nat.dvd_add (Nat.pow_dvd_pow 2 (((min_le_left _ _).trans (min_le_right _ _)).trans (le_max_left _ _)))
       (dvd_T hgle))
     hfit hcount hqc
-    (fun first p _ h2 h3 ↦ by
-      obtain ⟨hs, hg⟩ := hpiece first p (by omega) (by omega)
+    (fun first p h1 h2 h3 ↦ by
+      obtain ⟨hs, hg⟩ := hpiece first p h1 (by omega) (by omega)
       refine ⟨hs, fun i hi ↦ ?_⟩
       rw [hg i hi, hq, piece_of_div (by omega) (by omega) (by omega) hNQ])
 
