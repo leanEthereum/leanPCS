@@ -113,6 +113,7 @@ theorem isNone_or {α : Type} (a b c : Option α) (h : ∀ x y z, a = some x →
     (a.isNone || b.isNone || c.isNone) = true := by
   cases a <;> cases b <;> cases c <;> simp_all
 
+set_option linter.unusedTactic false in
 /-- **The staged prover in `Id` stops only at a named stage**, and an opening's stop names a refused opening. -/
 theorem errIs_proveAll {ε : Type} (fs pcs : KeccakState → Id KeccakState) (err : Fail → ε) (shape : Shape)
     (programIv : Bytes) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (witness : Spec.KeccakVm.Witness) :
@@ -122,12 +123,10 @@ theorem errIs_proveAll {ε : Type} (fs pcs : KeccakState → Id KeccakState) (er
   repeat' (first
     | with_reducible refine errIs_bind ?_ fun _ ↦ ?_
     | with_reducible exact errIs_pure _ _
-    | with_reducible exact errIs_lift _ _
-    | with_reducible exact errIs_liftM _ _
     | with_reducible refine errIs_throw ⟨_, rfl, fun _ _ _ h ↦ ?_⟩
     | split
     | (intro _ he; cases he; done))
-  all_goals (cases h; first | done | exact isNone_or _ _ _ ‹_›)
+  all_goals (cases h <;> exact isNone_or _ _ _ ‹_›)
 
 /-! ## The deterministic core -/
 
@@ -142,6 +141,49 @@ def CoreAccepts (Bad : (KeccakState → KeccakState) → Deployment → Complete
         (setupWords deployment.program deployment.shape)) = some setup →
       (Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment setup.commitment choice)).verdict = true ∨
         ∃ k, Refused k (Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment setup.commitment choice))
+
+/-! ## The experiment, split -/
+
+/-- **A recorded computation's value** is the computation's. -/
+theorem fst_recorded {α : Type} : ∀ c : Rpm.Comp α, Prod.fst <$> Security.Frame.recorded c = c
+  | .pure a => rfl
+  | .query q k => by
+    rw [show (Rpm.Free.query q k : Rpm.Comp α) = ((Rpm.Free.ask q : Rpm.Comp q.Answer) >>= k : Rpm.Comp α) from rfl, PcsUse.recorded_bind, map_bind]
+    have e : Security.Frame.recorded (Rpm.Free.ask q) = (fun a ↦ (a, [⟨q, a⟩])) <$> Rpm.Free.ask q := rfl
+    rw [e, bind_map_left]
+    refine bind_congr fun a ↦ ?_
+    rw [Functor.map_map]
+    exact fst_recorded (k a)
+
+/-- The setup's commitment over the random permutation. -/
+def setupC (deployment : Deployment) : Rpm.Comp (Option LeanPcs.Commitment) :=
+  (·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation (setupShape deployment.shape)
+    (setupWords deployment.program deployment.shape)
+
+/-- What the experiment does after the setup's commitment. -/
+def afterSetup (deployment : Deployment) (adversary : CompletenessAdversary) : Option LeanPcs.Commitment →
+    Rpm.Comp IOut
+  | none => adversary default >>= fun choice ↦ pure (failOut choice .setup)
+  | some c => adversary c >>= fun choice ↦ tailG Rpm.queryPermutation deployment c choice
+
+/-- **The staged experiment, split**: the setup's commitment, then the adversary's choice and the honest tail. -/
+theorem expI_eq (deployment : Deployment) (adversary : CompletenessAdversary) :
+    expI deployment adversary = setupC deployment >>= afterSetup deployment adversary := by
+  have h : setupC deployment = Prod.fst <$> setup deployment := by
+    unfold setupC setup Security.Frame.honestCommitment
+    rw [fst_recorded]
+  rw [h, bind_map_left]
+  unfold expI expS stage0
+  simp only [bind_assoc, Membership.Completeness.run_lift_bind, map_bind]
+  refine bind_congr fun p ↦ ?_
+  obtain ⟨co, l⟩ := p
+  rcases co with _ | c
+  · simp only [afterSetup, bind_assoc, Membership.Completeness.run_lift_bind, map_bind,
+      Membership.Completeness.throw_bind', ExceptT.run_throw, map_pure]
+    rfl
+  · simp only [afterSetup, bind_assoc, Membership.Completeness.run_lift_bind, map_bind, pure_bind]
+    refine bind_congr fun choice ↦ ?_
+    rw [← expS_tail]
 
 end Pi1.Complete
 
