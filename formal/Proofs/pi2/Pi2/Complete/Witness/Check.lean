@@ -203,7 +203,7 @@ def portsKindOk (graph : Spec.Pi1.Graph) : Bool :=
     match (L.ports.getD J default).source with
     | .statement | .claimHash _ => true
     | .zero =>
-      graph.zero.any (fun id ↦
+      graph.zero.any (fun id ↦ decide (id < graph.nodes.size) &&
         let x := tr.map.getD id 0
         match tr.nodes.getD x default with
         | .const .. => false
