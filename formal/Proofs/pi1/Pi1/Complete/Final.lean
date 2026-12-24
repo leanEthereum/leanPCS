@@ -47,7 +47,9 @@ theorem busAt_of_stagesA {g : KeccakState → KeccakState} {deployment : Deploym
       (KeccakChannel.writer a.seed)) = (a.bus, a.cA) := a.hA
   have hs : startAt g deployment choice a.trace = some (a.c1, a.f.commitment, a.seed) := by
     unfold startAt
-    rw [h1, h2, h3]
+    rw [h1, h2]
+    dsimp only
+    rw [h3]
   unfold busAt
   rw [show traceAt deployment choice = some a.trace from a.htrace]
   simp only [Option.bind_eq_bind, Option.bind_some, hs, h4, Option.pure_def]
