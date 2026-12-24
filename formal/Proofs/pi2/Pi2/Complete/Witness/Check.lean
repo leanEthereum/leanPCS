@@ -70,23 +70,25 @@ def rowsOk : Bool :=
     (List.range fr).all fun y ↦ invRow.getD y noneV == noneV ||
       (decide (invRow.getD y noneV < s.rowRegion.size) && rows.getD (invRow.getD y noneV) 0 == y)
 
-/-- **Every value is made in value order**: a given bit of an earlier value, another given word, or a value produced
-by an expression slot whose read cells hold earlier values; no `κ`. -/
-def wordsOk : Bool :=
+/-- **Value `v` is made in value order**: a given bit of an earlier value, another given word, or a value produced
+by an expression slot whose read cells hold earlier values. -/
+def wordOk (v : Nat) : Bool :=
   let s := p.state
   let w := 2 ^ s.logWidth
-  s.kappa.isEmpty && p.layout.kappa.isEmpty &&
-    (List.range s.producer.size).all fun v ↦
-      match given.get? v with
-      | some (.bit u _) => decide (u < v)
-      | some _ => true
-      | none =>
-        let q := s.producer.getD v noneV
-        q != noneV && decide (q < s.rowRegion.size * w) &&
-          match s.formulaAt q with
-          | .expr P => P.reads.all fun r ↦ decide (r < w) &&
-              (let u := s.cell.getD (q / w * w + r) noneV; u != noneV && decide (u < v))
-          | _ => false
+  match given.get? v with
+  | some (.bit u _) => decide (u < v)
+  | some _ => true
+  | none =>
+    let q := s.producer.getD v noneV
+    q != noneV && decide (q < s.rowRegion.size * w) &&
+      match s.formulaAt q with
+      | .expr P => P.reads.all fun r ↦ decide (r < w) &&
+          (let u := s.cell.getD (q / w * w + r) noneV; u != noneV && decide (u < v))
+      | _ => false
+
+/-- **Every value is made in value order** (`wordOk`); no `κ`. -/
+def wordsOk : Bool :=
+  p.state.kappa.isEmpty && p.layout.kappa.isEmpty && (List.range p.state.producer.size).all (wordOk p given)
 
 /-- A given word's kind is a bit (the stream's, the public input's, a free element's). -/
 def givenIsBit : Given → Bool

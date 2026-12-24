@@ -115,6 +115,16 @@ def stepWord (p : Plan) (P S : Array UInt8) (a : Array K) (v : Nat) : K :=
         (kappaMap s).getD q 0
     | _ => 0
 
+theorem stepWord_some {p : Plan} {P S : Array UInt8} {a : Array K} {v : Nat} {g : Given}
+    (h : (givenMap p).get? v = some g) : stepWord p P S a v = g.word P S a := by
+  unfold stepWord; rw [h]
+
+theorem stepWord_expr {p : Plan} {P S : Array UInt8} {a : Array K} {v : Nat} {Pl : Layout.Poly}
+    (h : (givenMap p).get? v = none) (hf : p.state.formulaAt (p.state.producer.getD v noneV) = .expr Pl) :
+    stepWord p P S a v = Pl.eval (fun c ↦ a.getD (p.state.cell.getD (p.state.producer.getD v noneV /
+      2 ^ p.state.logWidth * 2 ^ p.state.logWidth + c) noneV) 0) + (kappaMap p.state).getD (p.state.producer.getD v noneV) 0 := by
+  unfold stepWord; rw [h]; dsimp only; rw [hf]
+
 theorem words_eq (p : Plan) (P S : Bytes) :
     p.words P S = pushFold (stepWord p P.toArray S.toArray) p.state.producer.size := by
   unfold Plan.words
