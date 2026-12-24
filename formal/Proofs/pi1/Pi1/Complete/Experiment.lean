@@ -21,7 +21,7 @@ set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Security.Pi1
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open Membership.Completeness (AlwaysE AlwaysE.mono alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE
   bind_congr_always)
 

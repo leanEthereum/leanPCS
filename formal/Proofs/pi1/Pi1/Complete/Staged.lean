@@ -23,7 +23,7 @@ never unfolded.
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.KeccakVm
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 
 /-- **Where the honest run stops.** -/
 inductive Fail where
@@ -51,16 +51,16 @@ def c2Vector (shape : Shape) (c2 : C2Data) : Vector K (2 ^ (c2Shape shape c2).n)
 
 /-- **The writer before `C2`'s commitment**: the row counts, `C1`'s root and out-of-domain answer, the bus's wide
 draw, Flock's prover, `C2`'s data; `C2`'s data, `α` and `β`, or `none`. -/
-def front (shape : Shape) (trace : Trace) (z : Array K) (c1 : LeanPcs.Commitment) :
+def front (shape : Shape) (program : KeccakVm.Program) (trace : Trace) (z : Array K) (c1 : LeanPcs.Commitment) :
     WriterM m (Option (C2Data × List E × E)) := do
-  for rows in shape.tableRows do sendInteger rows 4
+  for rows in trace.shape.tableRows do sendInteger rows 4
   sendRoot (LeanPcs.digestBytes c1.root)
   send c1.oodValue
   let bus ← sampleWideW fs 4
-  let alphas := squaresE (bus.getD 0 0) 4
+  let alphas := busSquares (bus.getD 0 0) 4
   let (beta, gamma, eqFirst) := (bus.getD 1 0, bus.getD 2 0, bus.getD 3 0)
   let some _ ← flockProve fs (keccakR1csLogSize + shape.heights.getD opSha3 0) eqFirst z | pure none
-  let some c2 := c2Of trace z alphas beta gamma | pure none
+  let some c2 := c2Of trace program z alphas beta gamma | pure none
   pure (some (c2, alphas, beta))
 
 /-- **The writer after `C2`'s commitment**: its root and out-of-domain answer, the point draw, the values at `t`, the
@@ -73,14 +73,13 @@ def back (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Ar
   let pointDraw ← sampleWideW fs 5
   sendAll (valuesAt trace c1w fw c2 alphas beta (pointDraw.getD 0 0))
   let _ ← sampleWideW fs 4
-  let some (combined, layouts, ringMap, lambda) ←
-    StateT.lift (combinedOn fs shape seed publicInput (← get).stream.toList) | pure none
+  let some out ← StateT.lift (combinedOn fs shape seed publicInput (← get).stream.toList) | pure none
   let stacks : Commitment → Array K
     | .c1 => c1w
     | .c2 => c2.words
     | .setup => fw
-  let some (point, _) ← batchProve fs combined layouts ringMap lambda stacks | pure none
-  pure (some (combined.map (·.1), point))
+  let some (point, _) ← batchProve fs out.combined out.layouts out.ringMap out.lambda stacks | pure none
+  pure (some (out.combined.map (·.1), point))
 
 /-- **One commitment's opening** at the batch's point. -/
 def openOf {s1 s2 s3 : LeanPcs.Shape} (c1 : LeanPcs.Prover.Committed s1) (c2 : LeanPcs.Prover.Committed s2)
@@ -101,7 +100,7 @@ def proveAll (shape : Shape) (programIv : Bytes) (program : KeccakVm.Program) (p
   let c1 ← commitS pcs err (c1Shape trace.shape) (c1Words trace (qflockOf trace))
   let f ← commitS pcs err (setupShape shape) (setupWords program shape)
   let seed ← (seedOf fs shape programIv publicInput f.commitment : m _)
-  let r ← ((front fs shape trace (qflockOf trace) c1.commitment).run (KeccakChannel.writer seed) : m _)
+  let r ← ((front fs shape program trace (qflockOf trace) c1.commitment).run (KeccakChannel.writer seed) : m _)
   let some (c2, alphas, beta) := r.1 | throw (err .front)
   let c2c ← commitS pcs err (c2Shape shape c2) (c2Vector shape c2)
   let r' ← ((back fs shape seed publicInput trace c1.words.toArray f.words.toArray c2 alphas beta
@@ -188,7 +187,7 @@ theorem proveWith_eq (shape : Shape) (programIv : Bytes) (program : KeccakVm.Pro
     refine bind_congr fun p1 ↦ bind_congr fun p2 ↦ bind_congr fun p3 ↦ bind_congr fun p4 ↦ bind_congr fun p5 ↦ ?_
     rcases p5 with ⟨_ | _, ch5⟩
     · simp only [StateT.run_pure, pure_bind, res_throw]
-    rcases hc : c2Of trace (qflockOf trace) (squaresE (p4.1.getD 0 0) 4) (p4.1.getD 1 0) (p4.1.getD 2 0) with _ | c2
+    rcases hc : c2Of trace program (qflockOf trace) (busSquares (p4.1.getD 0 0) 4) (p4.1.getD 1 0) (p4.1.getD 2 0) with _ | c2
     · simp only [StateT.run_pure, pure_bind, res_throw]
     simp only [StateT.run_pure, pure_bind, stateT_run_lift_bind, res_someOrS, bind_assoc, c2Vector]
     refine bind_congr fun o ↦ ?_
@@ -197,7 +196,7 @@ theorem proveWith_eq (shape : Shape) (programIv : Bytes) (program : KeccakVm.Pro
     simp only [back, StateT.run_bind, bind_assoc, res_liftM]
     refine bind_congr fun q1 ↦ bind_congr fun q2 ↦ bind_congr fun q3 ↦ bind_congr fun q4 ↦ bind_congr fun q5 ↦
       bind_congr fun q6 ↦ bind_congr fun q7 ↦ ?_
-    rcases q7 with ⟨_ | ⟨combined, layouts, ringMap, lambda⟩, ch7⟩
+    rcases q7 with ⟨_ | out, ch7⟩
     · simp only [StateT.run_pure, pure_bind, res_throw]
     simp only [StateT.run_bind, bind_assoc]
     refine bind_congr fun q8 ↦ ?_

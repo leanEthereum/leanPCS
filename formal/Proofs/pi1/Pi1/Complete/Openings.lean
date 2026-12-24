@@ -18,7 +18,7 @@ of the setup's and `C1`'s commitments and `C1`'s opening evaluated at the refere
 
 namespace Pi1.Complete
 
-open Spec Spec.Pi1 Security.Pi1 LeanPcs.Zk.Masked.Calls
+open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Zk.Masked.Calls
 
 /-- **The honest run's calls before an opening**: the setup's and `C1`'s commitments (`2^25` each; the setup's twice,
 by the setup and by the prover), the seed's, the writer's, `C2`'s commitment and opening (`Cc` each), `C1`'s opening

@@ -19,7 +19,7 @@ words at 8 signatures and `2^27` at 128, the setup `2^23` at both; each valid. T
 
 namespace Pi1.Complete
 
-open Spec Spec.Pi1 LeanPcs.Zk.Masked.Calls
+open Spec Spec.Pi1 Spec.Pi1.Prover LeanPcs.Zk.Masked.Calls
 
 theorem c1Shape_bench8 : c1Shape Data.bench8 = ⟨23, 1⟩ := by
   unfold c1Shape; rw [Pi1.Sound.Link.c1Vars_bench8]; rfl

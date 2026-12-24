@@ -26,7 +26,7 @@ set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Security.Pi1
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always)
 open Membership.Completeness (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE someOr
   bind_congr_always CostE costE_bind costE_lift costE_pure costE_throw costE_someOr costE_mono costE_bind_always
@@ -43,14 +43,14 @@ structure PhaseFacts (Cfront Cback Cseed Cc2 : Nat) : Prop where
       fun r ↦ ∀ order point, r.1 = some (order, point) → order = [.c1, .c2, .setup]
   /-- `C2`'s shape, as the writer before its commitment leaves it, is valid, and its commitment within `Cc2`
   calls. -/
-  c2Valid : ∀ shape ∈ shapes, ∀ trace z c1 ch,
-    Always ((front Rpm.queryPermutation shape trace z c1).run ch) fun r ↦ ∀ c2 alphas beta,
+  c2Valid : ∀ shape ∈ shapes, ∀ program trace z c1 ch,
+    Always ((front Rpm.queryPermutation shape program trace z c1).run ch) fun r ↦ ∀ c2 alphas beta,
       r.1 = some (c2, alphas, beta) →
         (c2Shape shape c2).Valid ∧ LeanPcs.Zk.Masked.Calls.commitCost (c2Shape shape c2) ≤ Cc2 ∧
           LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (c2Shape shape c2) ≤ Cc2
   /-- The writer's calls before `C2`'s commitment. -/
-  frontCost : ∀ shape ∈ shapes, ∀ trace z c1 ch,
-    ((front Rpm.queryPermutation shape trace z c1).run ch).QueryCostAtMost Rpm.permutationCallCost Cfront
+  frontCost : ∀ shape ∈ shapes, ∀ program trace z c1 ch,
+    ((front Rpm.queryPermutation shape program trace z c1).run ch).QueryCostAtMost Rpm.permutationCallCost Cfront
   /-- The writer's calls after `C2`'s commitment. -/
   backCost : ∀ shape ∈ shapes, ∀ seed publicInput trace c1w fw c2 alphas beta c2com ch,
     ((back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch).QueryCostAtMost
@@ -140,7 +140,7 @@ def mid1 (deployment : Deployment) (x : B1) (c1com : LeanPcs.Commitment) :
     (setupWords deployment.program deployment.shape)
   let seed ← (seedOf Rpm.queryPermutation deployment.shape deployment.programIv x.2.1.publicInput f.commitment :
     Rpm.Comp _)
-  let r ← ((front Rpm.queryPermutation deployment.shape x.2.2 (qflockOf x.2.2) c1com).run
+  let r ← ((front Rpm.queryPermutation deployment.shape deployment.program x.2.2 (qflockOf x.2.2) c1com).run
     (KeccakChannel.writer seed) : Rpm.Comp _)
   let some (c2, alphas, beta) := r.1 | throw (failOut x.2.1 .front)
   let c2c ← commitS Rpm.queryPermutation (failOut x.2.1) (c2Shape deployment.shape c2)
@@ -243,7 +243,7 @@ theorem mid1_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
   unfold mid1
   refine costE_bind (commitS_cost _ _ _) fun f ↦ ?_
   refine costE_bind (costE_lift (hF.seedCost _ hd _ _ _)) fun seed ↦ ?_
-  refine costE_bind_always (costE_lift (hF.frontCost _ hd _ _ _ _)) (alwaysOk_lift _ (hF.c2Valid _ hd _ _ _ _))
+  refine costE_bind_always (costE_lift (hF.frontCost _ hd _ _ _ _ _)) (alwaysOk_lift _ (hF.c2Valid _ hd _ _ _ _ _))
     fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · exact costE_throw _ _
@@ -392,7 +392,7 @@ def mid3 (deployment : Deployment) (x : B3) (fcom : LeanPcs.Commitment) (fw : Ar
     ExceptT IOut Rpm.Comp (Mid3 deployment.shape × Vector E (setupShape deployment.shape).n) := do
   let seed ← (seedOf Rpm.queryPermutation deployment.shape deployment.programIv x.choice.publicInput fcom :
     Rpm.Comp _)
-  let r ← ((front Rpm.queryPermutation deployment.shape x.trace (qflockOf x.trace) x.c1.commitment).run
+  let r ← ((front Rpm.queryPermutation deployment.shape deployment.program x.trace (qflockOf x.trace) x.c1.commitment).run
     (KeccakChannel.writer seed) : Rpm.Comp _)
   let some (c2, alphas, beta) := r.1 | throw (failOut x.choice .front)
   let c2c ← commitS Rpm.queryPermutation (failOut x.choice) (c2Shape deployment.shape c2)
@@ -523,7 +523,7 @@ theorem mid3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
       (Cs + (Cf + (Cc + (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + (Cc + 0)))))) := by
   unfold mid3
   refine costE_bind (costE_lift (hF.seedCost _ hd _ _ _)) fun seed ↦ ?_
-  refine costE_bind_always (costE_lift (hF.frontCost _ hd _ _ _ _)) (alwaysOk_lift _ (hF.c2Valid _ hd _ _ _ _))
+  refine costE_bind_always (costE_lift (hF.frontCost _ hd _ _ _ _ _)) (alwaysOk_lift _ (hF.c2Valid _ hd _ _ _ _ _))
     fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · exact costE_throw _ _
@@ -603,7 +603,7 @@ def pre2 (deployment : Deployment) (adversary : CompletenessAdversary) : ExceptT
     (setupWords deployment.program deployment.shape)
   let seed ← (seedOf Rpm.queryPermutation deployment.shape deployment.programIv b.2.publicInput f.commitment :
     Rpm.Comp _)
-  let r ← ((front Rpm.queryPermutation deployment.shape trace (qflockOf trace) c1.commitment).run
+  let r ← ((front Rpm.queryPermutation deployment.shape deployment.program trace (qflockOf trace) c1.commitment).run
     (KeccakChannel.writer seed) : Rpm.Comp _)
   let some (c2, alphas, beta) := r.1 | throw (failOut b.2 .front)
   pure ⟨b.1, b.2, trace, ⟨c1Words trace (qflockOf trace), c1.commitment, c1.tree⟩,
@@ -728,7 +728,7 @@ theorem alwaysOk_pre2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploym
   split
   · rename_i trace ht
     refine alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_true _) fun _ _ ↦
-      alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_lift _ (hF.c2Valid _ hd _ _ _ _))
+      alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_lift _ (hF.c2Valid _ hd _ _ _ _ _))
         fun r hr ↦ ?_
     rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
     · exact alwaysOk_throw _ _
@@ -748,7 +748,7 @@ theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
     refine costE_bind (costE_mono (commitS_cost _ _ _) (le_of_eq (by rw [hs]))) fun _ ↦
       costE_bind (commitS_cost _ _ _) fun _ ↦ ?_
     refine costE_bind (costE_lift (hF.seedCost _ hd _ _ _)) fun _ ↦
-      costE_bind (costE_lift (hF.frontCost _ hd _ _ _ _)) fun r ↦ ?_
+      costE_bind (costE_lift (hF.frontCost _ hd _ _ _ _ _)) fun r ↦ ?_
     rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
     · exact costE_throw _ _
     · exact costE_pure _ _

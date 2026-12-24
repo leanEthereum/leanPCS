@@ -27,7 +27,7 @@ opening that is made is accepted at every function (`LeanPcs.Complete.verifyFold
 namespace Pi1.Complete
 
 open OracleComp
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Security.Pi1
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 
 /-- **The staged prover at a function `g`**: its Fiat–Shamir and its commitments and openings over `g`. -/
 def proveAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) :
