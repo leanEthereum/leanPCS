@@ -8,6 +8,8 @@ public import Pi1.Complete.Core.Rel.Quot.On
 public import Pi1.Complete.Core.Rel.Quot.Div
 public import Pi1.Complete.Core.Rel.Quot.Prefix
 public import Pi1.Complete.Core.Rel.Quot.Public
+public import Pi1.Complete.Core.Rel.Quot.Tree
+public import Pi1.Complete.Core.Rel.Quot.Leaf
 
 /-!
 # The quotients
