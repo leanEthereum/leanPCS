@@ -25,7 +25,7 @@ open Finset Polynomial
 
 namespace Membership.F1
 
-open Membership.F1 (Wiring Cell Term MergeY3 pinCount)
+open Membership.F1 (Wiring Cell Term pinCount)
 
 section Bridge
 
