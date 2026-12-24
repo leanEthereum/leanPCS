@@ -6,6 +6,7 @@ public import Pi1.Complete.Core.Rel.Assemble.Read
 public import Pi1.Complete.Core.Rel.Assemble.C2
 public import Pi1.Complete.Core.Rel.Assemble.Columns
 public import Pi1.Complete.Core.Rel.Assemble.Reads
+public import Pi1.Complete.Core.Rel.Assemble.Block
 
 /-!
 # The relations at `t`, assembled
