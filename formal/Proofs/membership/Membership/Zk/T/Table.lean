@@ -1,6 +1,7 @@
 module
 
 public import Membership.Zk.T.Conds
+import Membership.Zk.Compose.Coupling.T
 
 /-!
 # `T`'s deployed table, by cells
@@ -47,15 +48,6 @@ def tWord (dt : TData) (masks : Array K) (X F L : ℕ) : K :=
     let mu := if on then masks.getD (L * 4194304 + c * 65536 + j) 0 else 0
     if F = 3 then mu else dt.word tKernel F (L / 2) X + (if F = 1 then 0 else mu)
 
-/-- A word of the masks of a chunk, read from the uniform table. -/
-theorem tMaskWords_getD (masks : Array K) (L c k : ℕ) (hk : k < 65536) :
-    (tMaskWords tKernel masks L c).getD k 0 = masks.getD (L * 4194304 + c * 65536 + k) 0 := by
-  have hk' : k < 4 * maskChunk tKernel := by rw [maskChunk_t]; omega
-  unfold tMaskWords
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left hk', Option.getD_some]
-  simp only [kernelBits_t, maskChunk_t]
-  norm_num
-
 /-- **`tTable`'s words** at `X + 2^20 F + 2^22 L`. -/
 theorem tTable_getD (dt : TData) (masks : Array K) (X F L : ℕ) (hX : X < 1048576) (hF : F < 4)
     (hL : L < 64) :
@@ -81,10 +73,10 @@ theorem tTable_getD (dt : TData) (masks : Array K) (X F L : ℕ) (hX : X < 10485
       have hj := hon.2
       generalize maskedInChunk tKernel (L / 2) (X / 16384) = cnt at hj hcount ⊢
       have hF : F * cnt ≤ 3 * 16384 := Nat.mul_le_mul (by omega) hcount
-      rw [tMaskWords_getD _ _ _ _ (by omega)]
+      rw [Compose.tMaskWords_getD' _ _ _ _ (by omega)]
     · rfl
   · simp only [ha, ↓reduceIte]
-    rw [tMaskWords_getD _ _ _ _ (by omega)]
+    rw [Compose.tMaskWords_getD' _ _ _ _ (by omega)]
 
 /-! ## The table by cells -/
 

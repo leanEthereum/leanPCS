@@ -36,11 +36,8 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.
 theorem toWords_toList (n : ℕ) (A : Array K) : (toWords n A).toList = (List.range (2 ^ n)).map fun i ↦ A.getD i 0 := by
   apply List.ext_getElem <;> simp [toWords]
 
-theorem keccak256_length (d : Bytes) : (keccak256 d).length = 32 := by
-  simp [keccak256, Spec.keccak256With, Base.Evm.length_digestBytes]
-
 /-- `pair a b` is `32` bytes long. -/
-theorem pair_length (a b : Bytes) : (Spec.Membership.pair a b).length = 32 := keccak256_length _
+theorem pair_length (a b : Bytes) : (Spec.Membership.pair a b).length = 32 := PcsUse.length_keccak256 _
 
 theorem foldl_pair_length {α : Type} (f : Bytes → α → Bytes) (hf : ∀ n a, (f n a).length = 32) :
     ∀ (l : List α) (init : Bytes), init.length = 32 → (l.foldl f init).length = 32

@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Rel.AtT
 public import Pi1.Ids.Limbs
 public import Pi1.Ids.RingIn
+import Pi1.Ids.EvalCore
 
 /-!
 # A column's words, placed
@@ -80,13 +81,6 @@ theorem pairwise_or {α : Type} {R : α → α → Prop} : ∀ {l : List α}, l.
       · exact Or.inr (hx a ha')
       · exact pairwise_or hl a ha' b hb' hab
 
-/-- A block of a column is a block of the layout. -/
-theorem mem_blocks_of_limbs {L : StackLayout} {col : Column} {x : Nat × Nat × Nat} (hx : x ∈ L.limbs col) :
-    (col, x.1, x.2.1, x.2.2) ∈ L.blocks := by
-  simp only [StackLayout.limbs, List.mem_map, List.mem_filter, beq_iff_eq] at hx
-  obtain ⟨⟨c, l, v, o⟩, ⟨hb, rfl⟩, rfl⟩ := hx
-  exact hb
-
 /-- A position in a block `(limb, vars, offset)`. -/
 def InBlock (x : Nat × Nat × Nat) (i : Nat) : Prop := x.2.2 ≤ i ∧ i < x.2.2 + 2 ^ x.2.1
 
@@ -96,8 +90,8 @@ instance (x : Nat × Nat × Nat) (i : Nat) : Decidable (InBlock x i) := inferIns
 theorem not_inBlock_of_ne {columns : List (Column × Nat × Bool)} {col col' : Column} {x y : Nat × Nat × Nat}
     (hx : x ∈ (StackLayout.new columns).limbs col) (hy : y ∈ (StackLayout.new columns).limbs col')
     (hne : (col, x) ≠ (col', y)) {i : Nat} (hi : InBlock x i) : ¬ InBlock y i := by
-  have hbx := mem_blocks_of_limbs hx
-  have hby := mem_blocks_of_limbs hy
+  have hbx := mem_limbs hx
+  have hby := mem_limbs hy
   have hne' : (col, x.1, x.2.1, x.2.2) ≠ (col', y.1, y.2.1, y.2.2) := fun h ↦ hne (by
     simp only [Prod.mk.injEq] at h ⊢
     exact ⟨h.1, Prod.ext h.2.1 (Prod.ext h.2.2.1 h.2.2.2)⟩)

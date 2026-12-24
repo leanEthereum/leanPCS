@@ -2,6 +2,8 @@ module
 
 public import Pi1.Graph.Reduce
 public import Pi1.Bytes
+import Base.Evm.Words
+import Base.Evm.Eval
 
 /-!
 # The recorded graph's start and its claims
@@ -73,7 +75,7 @@ theorem claimOf_eq {root : Bytes} (h : root.length = 40) (ood : E) (point : List
     claimOf root ood point value = claimCanon root ood point value := by
   have hf : LeanPcs.elementBytes = scalarBytes := funext elementBytes_eq_scalarBytes
   unfold claimOf LeanPcs.claimBytes LeanPcs.Commitment.bytes claimCanon
-  rw [digestBytes_digestOfBytes h, hf]
+  rw [Base.Evm.digestBytes_digestOfBytes h, hf]
   simp only [List.append_assoc]
   rfl
 
@@ -128,7 +130,7 @@ theorem rootRead {env : Env} {rF : Recorder} (hg : Good rF) {t : RootTag} (ht : 
       unfold valE
       rw [valueAt_of_node hg h5]
       rfl
-    rw [hva, hvb, rootBytes_of_bytes (length_bytesAt _ _ _) (length_bytesAt _ _ _), ← bytesAt_add]
+    rw [hva, hvb, rootBytes_of_bytes (Base.Evm.length_bytesAt _ _ _) (Base.Evm.length_bytesAt _ _ _), ← bytesAt_add]
   · have : rF.roots.toList[t.index]? = some t.offset := h1
     rw [List.getD_eq_getElem?_getD, this, Option.getD_some]
 
@@ -186,13 +188,13 @@ theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : LeanPcs.Co
   cases Rel.Data.eq hc
   cases c
   · simp only [Function.comp_def]
-    rw [words_claim hg hp hv, claimOf_eq (by rw [rb1]; exact length_bytesAt _ _ _), rb1, ri1]
+    rw [words_claim hg hp hv, claimOf_eq (by rw [rb1]; exact Base.Evm.length_bytesAt _ _ _), rb1, ri1]
     have e : bytesAt env.stream o1 40 = bytesAt env.stream o1 32 ++ bytesAt env.stream (o1 + 32) 8 :=
       bytesAt_add _ _ 32 8
     simp only [Word.bytes, claimCanon, drop_nodeBytes, scal hg ho1, take_bytesAt _ _ (by omega : 8 ≤ 32), e,
       List.append_assoc]
   · simp only [Function.comp_def]
-    rw [words_claim hg hp hv, claimOf_eq (by rw [rb2]; exact length_bytesAt _ _ _), rb2, ri2]
+    rw [words_claim hg hp hv, claimOf_eq (by rw [rb2]; exact Base.Evm.length_bytesAt _ _ _), rb2, ri2]
     have e : bytesAt env.stream o2 40 = bytesAt env.stream o2 32 ++ bytesAt env.stream (o2 + 32) 8 :=
       bytesAt_add _ _ 32 8
     simp only [Word.bytes, claimCanon, drop_nodeBytes, scal hg ho2, take_bytesAt _ _ (by omega : 8 ≤ 32), e,

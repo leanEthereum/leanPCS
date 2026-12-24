@@ -2,6 +2,7 @@ module
 
 public import Pi2.Circuit.Bits
 public import LeanVM.Protocol.Keccak.Bits
+import Base.Keccak.Bits
 
 /-!
 # Keccak-f[1600] as words of `K`, round by round
@@ -53,12 +54,10 @@ structure RoundRel (L : ℕ) (A C D : ℕ → ℕ → ℕ → K) : Prop where
 /-- The state of words of a state of lanes: lane `l`'s bit `z`. -/
 def wordsOf (s : KeccakState) (l z : ℕ) : K := ofBool (sbit s (64 * l + z))
 
-theorem keccakRC_length : keccakRC.length = 24 := rfl
-
 /-- `keccakF1600` is its 24 rounds. -/
 theorem keccakF1600_eq (s : KeccakState) : keccakF1600 s = roundsFrom 0 24 s := by
   unfold keccakF1600 roundsFrom
-  rw [List.drop_zero, List.take_of_length_le (by rw [keccakRC_length])]
+  rw [List.drop_zero, List.take_of_length_le (by rw [Base.Keccak.keccakRC_length])]
 
 theorem colSum_words (s : KeccakState) (x z : ℕ) :
     colSum (wordsOf s) x z = ofBool (colB (sbit s) x z) := by

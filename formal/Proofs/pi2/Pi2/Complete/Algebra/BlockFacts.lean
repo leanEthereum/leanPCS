@@ -3,6 +3,7 @@ module
 public import Pi2.Complete.Algebra.BlockBad
 public import Pi2.Complete.Algebra
 public import Pi2.Sound.Claims
+import Pi1.Complete.Sync
 
 /-!
 # π2's algebra on the block fold: `AlgebraFactsBlock`
@@ -248,8 +249,8 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
   obtain ⟨ewr, ewo, eqr, eqo, ehs⟩ := Alg.blockTail_head hred
   have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
     show max _ _ = _; unfold minLogStack; omega
-  refine ⟨ewr.trans (List.take_append_drop _ _), ewo.trans (scalarOfBytes_scalarBytes _),
-    eqr.trans (List.take_append_drop _ _), eqo.trans (scalarOfBytes_scalarBytes _), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨ewr.trans (List.take_append_drop _ _), ewo.trans (Pi1.Complete.scalarOfBytes_scalarBytes _),
+    eqr.trans (List.take_append_drop _ _), eqo.trans (Pi1.Complete.scalarOfBytes_scalarBytes _), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [ehs]; exact slices_flatten reads hreads
   · rw [witnessShape_n h16]; exact hlw
   · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]

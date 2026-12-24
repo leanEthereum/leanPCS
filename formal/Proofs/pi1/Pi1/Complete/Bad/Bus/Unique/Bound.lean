@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Bad.Bus.Unique.Words
 public import Pi1.Complete.Core.Rel.Values.Tuple
+import Pi1.Complete.Core.Rel.Assemble.Used.Reads
 
 /-!
 # One trace a bus message, at a shape
@@ -91,11 +92,6 @@ theorem table_mem_c1 (S : Spec.Pi1.Shape) {t c : ℕ} (ht : t < Spec.KeccakVm.nT
     ⟨_, mem_tables ht, List.mem_append_left _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, ?_⟩)⟩)))
   rw [opcode_tables ht]
 
-theorem bytecodeFinal_mem_c1 (S : Spec.Pi1.Shape) :
-    (Column.bytecodeFinal, S.logBytecode, false) ∈ c1Columns S := by
-  unfold c1Columns
-  exact List.mem_append_right _ (List.mem_singleton_self _)
-
 theorem array_ext_getD {α : Type} (d : α) {a b : Array α} (hs : a.size = b.size)
     (h : ∀ i < a.size, a.getD i d = b.getD i d) : a = b := by
   refine Array.ext hs fun i h1 h2 ↦ ?_
@@ -120,7 +116,7 @@ theorem c1Words_determine {T T' : Trace} (hs : T.shape = T'.shape) (hT : Sized T
   · rw [hms] at hk
     exact column_eq_of_words hs _ _ hw (Core.Assemble.C1.c1_memory_mem T.shape hk) h31.1
       (hmc k hk) (by rw [hmc' k hk, hs]) rfl rfl
-  · exact column_eq_of_words hs _ _ hw (bytecodeFinal_mem_c1 T.shape) h31.2 hbs (by rw [hbs', hs]) rfl rfl
+  · exact column_eq_of_words hs _ _ hw (Core.Assemble.c1_bytecodeFinal_mem T.shape) h31.2 hbs (by rw [hbs', hs]) rfl rfl
 
 /-- **The degenerate `β`s depend on the trace's data only.** -/
 theorem betaPairs_congr {T T' : Trace} (program : Spec.KeccakVm.Program) (hs : T.shape = T'.shape)

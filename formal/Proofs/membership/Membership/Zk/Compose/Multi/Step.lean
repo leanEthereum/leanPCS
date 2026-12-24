@@ -3,6 +3,7 @@ module
 
 public import Membership.Zk.Compose.Multi.Chain
 public import Membership.Zk.Compose.Real.Masked
+import Membership.Zk.Compose.EndClose.Flat
 
 /-!
 # Several proofs: one step from the one-proof chain

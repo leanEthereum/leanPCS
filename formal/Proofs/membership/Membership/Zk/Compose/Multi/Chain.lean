@@ -2,6 +2,7 @@
 module
 
 public import Membership.Zk.Compose.Multi.Hyb
+import Membership.Zk.Compose.EndClose.Flat
 
 /-!
 # Several proofs: the hybrid argument
@@ -77,13 +78,6 @@ theorem idealMulti_Pr (D : MultiDistinguisher) :
     ENNReal.ofReal (Rpm.Pr ((D.interp (Security.Membership.idealAnswer simulator)).run' simulator.start)
         (· = true)) = Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (D.interp idealL))}[b = true] := by
   rw [← idealMulti_toProbComp, Rpm.prEvent_toProbComp]
-
-/-- Two games that output alike from every state output `true` with the same probability from the first state. -/
-theorem pr_eq_of_oeq {X Y : OracleComp LSpec Bool} (h : OEq X Y) :
-    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) X)}[b = true] =
-      Pr{let b ← runRom (simulateQ (lazyImpl plainBase) Y)}[b = true] := by
-  rw [runRom_eq_runR, runRom_eq_runR]
-  exact prEvent_eq_of_relTriple_eqRel (relTriple_map (h _ _)) fun b ↦ b = true
 
 section Honest
 

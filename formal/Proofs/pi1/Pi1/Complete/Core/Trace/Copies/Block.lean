@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Trace.Copies.Keccak
+import Pi1.Complete.Core.Flock.Witness.AB
 
 /-!
 # The block's ports
@@ -187,9 +188,6 @@ theorem preWords_size (input : Array UInt64) : (preWords input).size = words := 
   simp only [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
   rw [size_write1, Array.size_replicate]
 
-/-- A block has `2048` words. -/
-theorem words_eq : words = 2048 := rfl
-
 /-- The input port before the rounds. -/
 theorem preWords_in (input : Array UInt64) (l : ℕ) (hl : l < 25) :
     (preWords input)[4 * l + 2]?.getD 0 = input[l]! := by
@@ -198,7 +196,7 @@ theorem preWords_in (input : Array UInt64) (l : ℕ) (hl : l < 25) :
   rw [size_write1] at h
   exact write1_hit (fun l ↦ portWord l roleC) (fun l ↦ input[l]!) (List.range lanes) _ l
     (List.mem_range.mpr hl) List.nodup_range (fun i _ e ↦ by simp only [portWord, roleC] at e; omega)
-    (by rw [h, words_eq]; simp only [portWord, roleC]; omega)
+    (by rw [h, FlockWitness.words_eq']; simp only [portWord, roleC]; omega)
 
 theorem bw_size (input : Array UInt64) : (bw input).size = words := by
   unfold bw
@@ -231,7 +229,7 @@ theorem blockWords_out (v : KeccakState) (l : ℕ) (hl : l < 25) :
     List.nodup_range (fun i hi e ↦ by
       rw [stateWord_nat, stateWord_nat] at e; simp at e; omega)
     (fun i hi ↦ by rw [stateWord_nat]; simp only [tWord, lanes] at hi ⊢; have := List.mem_range.mp hi; simp; omega)
-    (by rw [stateWord_nat, hsz, words_eq]; simp; omega), roundSteps_snd]
+    (by rw [stateWord_nat, hsz, FlockWitness.words_eq']; simp; omega), roundSteps_snd]
 
 end Pi1.Complete.Core.Trace.Copies
 

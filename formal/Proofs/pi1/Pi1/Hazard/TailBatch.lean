@@ -3,6 +3,7 @@ module
 
 public import Pi1.Hazard.Safe
 public import Pi1.Sound.Code.BatchLink
+import Pi1.Sound.Code.Out
 
 /-!
 # The batch on `E`, read through its claims
@@ -109,18 +110,11 @@ theorem pairStepE_size (acc : Array E × Array E × E) (rz : List E × E) :
   obtain ⟨point, ch, cl⟩ := acc
   simp [pairStepE]
 
-theorem foldl_pairStepE_size : ∀ (l : List (List E × E)) (acc : Array E × Array E × E),
-    (l.foldl pairStepE acc).1.size = acc.1.size + 2 * l.length
-  | [], acc => by simp
-  | rz :: l, acc => by
-    rw [List.foldl_cons, foldl_pairStepE_size l, pairStepE_size, List.length_cons]
-    omega
-
 /-- **The paired sumcheck's point** has at most its variables. -/
 theorem sumcheckPairsE_length (claim : E) (vars : Nat) (rounds : List (List E × E)) :
     (sumcheckPairsE claim 2 vars rounds).1.length ≤ vars := by
   rw [sumcheckPairsE_eq]
-  have h1 := foldl_pairStepE_size (rounds.take (vars / 2)) (#[], #[], claim)
+  have h1 := size_foldl_pairStepE (rounds.take (vars / 2)) (#[], #[], claim)
   have h2 : (rounds.take (vars / 2)).length ≤ vars / 2 := by simp
   dsimp only
   split

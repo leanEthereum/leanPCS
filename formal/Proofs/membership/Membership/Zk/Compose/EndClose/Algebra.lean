@@ -50,18 +50,13 @@ theorem tTable_congr_word (m : Nat) {dt dt' : TData} (masks : Nat → Nat → Ar
     · omega
     · exact Nat.mod_lt _ (by positivity)
 
-/-- An entry of an array of a function, below its size. -/
-theorem getD_ofFn {α : Type} {n : Nat} (f : Fin n → α) {i : Nat} (h : i < n) (d : α) :
-    (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
-  simp [Array.getD_eq_getD_getElem?, h]
-
 /-- `T`'s words of some data, read back at a column's word. -/
 theorem tWordsOf_getD (d : TData) {i : Nat} (hi : i < 9 * 2 ^ 23) :
     (tWordsOf (some d)).toArray.getD i 0 =
       ((d.columns.getD (i / 2 ^ 23 / 3) #[]).getD (i / 2 ^ 23 % 3) #[]).getD (i % 2 ^ 23) 0 := by
   have hi' : i < tDataLen := by unfold tDataLen; rw [Membership.Zk.T.kernelBits_t]; omega
   unfold tWordsOf
-  rw [Vector.toArray_ofFn, getD_ofFn _ hi']
+  rw [Vector.toArray_ofFn, Base.Novel.getD_ofFn _ hi']
   simp only [Membership.Zk.T.kernelBits_t, show (20 : ℕ) + 3 = 23 from rfl]
   split_ifs
   rfl
@@ -71,7 +66,7 @@ theorem tWordsOf_getD_b1 (d : TData) {l : Nat} (hl : l < 3) :
     (tWordsOf (some d)).toArray.getD (9 * 2 ^ 23 + l) 0 = d.b1.getD l 0 := by
   have hi' : 9 * 2 ^ 23 + l < tDataLen := by unfold tDataLen; rw [Membership.Zk.T.kernelBits_t]; omega
   unfold tWordsOf
-  rw [Vector.toArray_ofFn, getD_ofFn _ hi']
+  rw [Vector.toArray_ofFn, Base.Novel.getD_ofFn _ hi']
   simp only [Membership.Zk.T.kernelBits_t, show (20 : ℕ) + 3 = 23 from rfl]
   split_ifs with h
   · exact absurd h (by omega)
@@ -86,13 +81,13 @@ theorem tDataOf_getD (words : Array K) {col limb w : Nat} (hc : col < 3) (hl : l
     (((tDataOf words).columns.getD col #[]).getD limb #[]).getD w 0 =
       words.getD ((3 * col + limb) * 2 ^ (kernelBits tKernel + 3) + w) 0 := by
   unfold tDataOf
-  rw [getD_ofFn _ hc, getD_ofFn _ hl, getD_ofFn _ hw]
+  rw [Base.Novel.getD_ofFn _ hc, Base.Novel.getD_ofFn _ hl, Base.Novel.getD_ofFn _ hw]
 
 /-- `tDataOf` reads `B₁`'s limbs after the columns. -/
 theorem tDataOf_getD_b1 (words : Array K) {l : Nat} (hl : l < 3) :
     (tDataOf words).b1.getD l 0 = words.getD (9 * 2 ^ (kernelBits tKernel + 3) + l) 0 := by
   unfold tDataOf
-  rw [getD_ofFn _ hl]
+  rw [Base.Novel.getD_ofFn _ hl]
 
 /-- **The words `tWordsOf` keep `T`'s data** as `T`'s table reads it. -/
 theorem tDataOf_word (d : TData) {f g x : Nat} (hx : x < 2 ^ 20) :

@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Complete.Algebra.Claims
+import Pi1.Complete.Sync
 
 /-!
 # π2's algebra: `AlgebraFacts .values`
@@ -209,8 +210,8 @@ theorem algebraFacts_values : AlgebraFacts .values := by
   have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
     show max _ _ = _; unfold minLogStack; omega
   have hscal := scalarsOf_honest inst.spec hr publicInput reads hreads wCom.commitment qCom.commitment α γ t
-  refine ⟨List.take_append_drop _ _, scalarOfBytes_scalarBytes _, List.take_append_drop _ _,
-    scalarOfBytes_scalarBytes _, slices_flatten reads hreads, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨List.take_append_drop _ _, Pi1.Complete.scalarOfBytes_scalarBytes _, List.take_append_drop _ _,
+    Pi1.Complete.scalarOfBytes_scalarBytes _, slices_flatten reads hreads, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [witnessShape_n h16]; exact hlw
   · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]
     exact witness_claim_honest hrm h16 w _ _ t ha

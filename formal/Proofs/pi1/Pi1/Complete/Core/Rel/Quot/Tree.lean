@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Quot.Prefix
+import Base.Heap.Tree
 
 /-!
 # The tree quotient
@@ -111,11 +112,8 @@ theorem treeNum_natDegree {P : E[X]} {h : ℕ} (hP : P.natDegree < 2 ^ h) : (tre
   rw [pow_succ]
   omega
 
-theorem xor_one_even (c : ℕ) : (2 * c) ^^^ 1 = 2 * c + 1 :=
-  (add_eq_xor_of_dvd (e := 1) (by simp) (by norm_num)).symm
-
 theorem xor_one_odd (c : ℕ) : (2 * c + 1) ^^^ 1 = 2 * c := by
-  rw [← xor_one_even, Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
+  rw [← Heap.two_mul_xor_one, Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
 
 /-- **The numerator vanishes on `V_h`** when every inner node is its children's product. -/
 theorem treeNum_vanishes {h : ℕ} (hh : 1 ≤ h) (hh36 : h ≤ basisSize) (heap : Array E) (hsize : heap.size = 2 ^ h)
@@ -137,11 +135,11 @@ theorem treeNum_vanishes {h : ℕ} (hh : 1 ≤ h) (hh36 : h ≤ basisSize) (heap
     have hn := hnode (j / 2) (by omega) hi
     have hxor : j ^^^ 1 < 2 ^ h := by
       rcases Nat.even_or_odd' j with ⟨c, rfl | rfl⟩
-      · rw [xor_one_even]; omega
+      · rw [Heap.two_mul_xor_one]; omega
       · rw [xor_one_odd]; omega
     rw [hval _ (by omega), hval _ hj, hval _ hxor, hsh, hn]
     rcases Nat.even_or_odd' j with ⟨c, rfl | rfl⟩
-    · rw [xor_one_even, show 2 * c / 2 = c by omega, CharTwo.add_self_eq_zero, zero_mul]
+    · rw [Heap.two_mul_xor_one, show 2 * c / 2 = c by omega, CharTwo.add_self_eq_zero, zero_mul]
     · rw [xor_one_odd, show (2 * c + 1) / 2 = c by omega, mul_comm (heap.getD (2 * c + 1) 0),
         CharTwo.add_self_eq_zero, zero_mul]
 
@@ -177,7 +175,7 @@ theorem treePiece_getD {h : ℕ} (hh36 : h ≤ basisSize) {heapNovel : Array E} 
   have e1 := valuesOnE_getD hh36 heapNovel hs (first := 2 ^ p * c) (Dvd.intro c rfl) hlt hi
   have hxi : i ^^^ 1 < 2 ^ p := by
     rcases Nat.even_or_odd' i with ⟨d, rfl | rfl⟩
-    · rw [xor_one_even]; omega
+    · rw [Heap.two_mul_xor_one]; omega
     · rw [xor_one_odd]; omega
   have e2 := valuesOnE_getD hh36 heapNovel hs (first := 2 ^ p * c) (Dvd.intro c rfl) hlt hxi
   have hxj : 2 ^ p * c + (i ^^^ 1) = (2 ^ p * c + i) ^^^ 1 := by

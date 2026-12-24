@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Circuit.ClaimHash
+import PcsUse.Frame
 
 /-!
 # π2's compiled circuit computes π1's recorded graph
@@ -172,7 +173,7 @@ theorem pi2CircuitAccepts_of_check (h : acceptsCheck rows graph iv = true) :
   have hm := claim_msg hok hw hbits hcl hzp (iv := iv) (P := P) (by rw [hSd]; exact hXc) hNode hXV
   rw [hSd] at hm
   have hb := hash_bits hok hw hI hhash hm.1 hm.2
-  rw [claimPort_limbs hok hw hhash (by simp [k320_eq, keccak256_length]) hb l hl, hci,
+  rw [claimPort_limbs hok hw hhash (by simp [k320_eq, PcsUse.length_keccak256]) hb l hl, hci,
     List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hcin, Option.map_some, Option.getD_some]
   have hcw : graph.calls[cr.call] = graph.calls.getD cr.call [] := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hcin, Option.getD_some]

@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Ids.BatchRun
+import Pi1.Sound.Code.Link
 
 @[expose] public section
 
@@ -107,7 +108,7 @@ theorem finalE_eq_end (D : Dep) (pi : Spec.Bytes) (done : Done) (tl : List E) {n
     (finalE D.shape (publicWords pi) done tl).2 = (endOf D pi done tl).2 ∧
       (finalE D.shape (publicWords pi) done tl).1.openings = (endOf D pi done tl).1 := by
   have hc2 : c2Round D.shape = 28 + D.κ := c2Round_eq _
-  have hl := FlockSound.Uni.doneFits_length hd
+  have hl := DoneFits.length_eq hd
   rw [length_rec4Rounds] at hl
   obtain ⟨x0, M, y, v, B, hdone, hM, -, h0c, -, -, hyc, -, hvc, -⟩ := rec4_cut done hd
   have l0 : (roundAt done 0).2.length = 4 := by rw [hdone]; exact h0c

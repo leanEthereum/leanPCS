@@ -120,7 +120,7 @@ theorem stackK_c1 (trace : Trace) {col : Column} {v : ℕ}
       c1ColumnWords trace (qflockOf trace) col v := by
   obtain ⟨o, ho⟩ := kLimb _ hone hin
   have hmem : (0, v, o) ∈ (StackLayout.new (c1Columns trace.shape)).limbs col := List.mem_of_head? ho
-  have hb := Assemble.mem_blocks_of_limbs hmem
+  have hb := mem_limbs hmem
   have hinside : o + 2 ^ v ≤ 2 ^ (StackLayout.new (c1Columns trace.shape)).vars :=
     Assemble.blocks_inside (c1Columns trace.shape) _ hb
   unfold Spec.Pi1.Prover.stackK

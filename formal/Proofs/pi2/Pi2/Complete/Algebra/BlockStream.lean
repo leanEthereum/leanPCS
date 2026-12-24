@@ -2,6 +2,7 @@ module
 
 public import Pi2.Complete.Algebra.Block
 public import Pi2.Complete.Algebra.Verify
+import Pi1.Complete.Sync
 
 /-!
 # π2's algebra on the block fold: the honest stream and its reduction
@@ -185,7 +186,7 @@ theorem verifyWith_honest_block (inst : Instance) (hr : inst.spec.reads = [.hash
     rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _)]
     match c, hc, b, hb with
     | [c0, c1, c2, c3], _, [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], _ =>
-      simp only [coreBlock, viewBlock, List.map_cons, List.map_nil, scalarOfBytes_scalarBytes, Option.bind_some,
+      simp only [coreBlock, viewBlock, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes, Option.bind_some,
         honestHead]
       rfl
 

@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Flock.Algebra
+import Pi1.Flock.Uni.Decode
 
 /-!
 # The rounds, synchronised
@@ -39,10 +40,6 @@ theorem polyEval3 (c0 c1 c2 x : E) :
   congr 1
   ring
 
-theorem esum2 (x y : E) : UniStatement.esum [x, y] = x + y := by simp [UniStatement.esum]
-
-theorem esum1 (x : E) : UniStatement.esum [x] = x := by simp [UniStatement.esum]
-
 /-! ## The zerocheck -/
 
 /-- **One zerocheck round's run** of the verifier on the prover's `G(0) + G(1) + G_∞` and `G_∞`. -/
@@ -58,7 +55,7 @@ theorem vrun_zcStep (r0 claim s1 s2 : E) (pt : Array E) {c0 : KeccakChannel} (h 
   unfold stepV
   simp only [sumcheckRoundPoly, bind_assoc, show (3 - 1 : ℕ) = 2 from rfl]
   rw [vrun_bind g hR]
-  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.mul_eq, Pi1.Flock.add_eq, pure_bind, esum2, Bool.false_eq_true,
+  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.mul_eq, Pi1.Flock.add_eq, pure_bind, FlockSound.Uni.esum_two, Bool.false_eq_true,
     ↓reduceIte, List.singleton_append]
   rw [vrun_bind g (vrun_sample g (h.write _) (Pre.of_sample g hS) Z)]
   simp only [polyEval3, pure_bind]
@@ -174,7 +171,7 @@ theorem vrun_linStep (claim e0 eInf : E) (pt : Array E) {c0 : KeccakChannel} (h 
   simp only [sumcheckRoundPoly, bind_assoc, show (3 - 2 : ℕ) = 1 from rfl]
   rw [vrun_bind g hR1]
   rw [vrun_bind g hR2]
-  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.add_eq, pure_bind, esum1, Bool.false_eq_true, ↓reduceIte,
+  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.add_eq, pure_bind, FlockSound.Uni.esum_one, Bool.false_eq_true, ↓reduceIte,
     List.cons_append, List.nil_append]
   have hw : (c0.write (scalarBytes e0)).write ([eInf].flatMap scalarBytes) =
       c0.write ([e0, eInf].flatMap scalarBytes) := by simp [List.flatMap_cons, write_write]

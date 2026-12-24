@@ -4,12 +4,13 @@ module
 public import Pi1.Complete.Phase.Front
 public import Pi1.Complete.TraceShape
 public import Pi1.Complete.Openings
+import Pi1.Complete.Core.Trace.Some
 
 /-!
 # The phases' facts
 
 **`phaseFacts`**: `PhaseFacts (2^11) (2^12) 2 (2^31)` at the transcribed phases: the trace in scope
-(`traceOf_shape`, `traceOf_publicInput`), the claims' order (`back_order`), `C2`'s shape (`front_c2Valid`), the
+(`traceOf_shape`, `Core.Trace.length_of_traceOf`), the claims' order (`back_order`), `C2`'s shape (`front_c2Valid`), the
 writer's calls before `C2`'s commitment (`wcost_front`: at most `44` Keccak-256s of at most `3,816` bytes) and
 after it (`wcost_back`: at most `29` of at most `12,280` bytes and the verifier's prefix's `2^8`), the seed's two.
 So **`openingBounds`**: each opening is refused at most with leanPCS's completeness bound at `2^33` more calls.
@@ -25,25 +26,12 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.P
 open PcsUse (Always always_bind always_pure)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls length_keccak256With)
 
-/-- **The placed trace has a public input of 32 bytes.** -/
-theorem traceOf_publicInput {shape : Shape} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
-    {witness : Spec.KeccakVm.Witness} {trace : Trace} (h : traceOf shape program publicInput witness = some trace) :
-    publicInput.length = 32 := by
-  unfold traceOf at h
-  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨_, hg, -⟩ := h
-  unfold guard at hg
-  split at hg
-  · rename_i hp
-    exact hp.2.2.2.2.2
-  · cases hg
-
 /-- A trace built by `traceOf` satisfies `TraceIn`. -/
 theorem traceIn_of_traceOf {shape : Shape} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
     {witness : Spec.KeccakVm.Witness} {trace : Trace} (h : traceOf shape program publicInput witness = some trace) :
     TraceIn shape publicInput trace :=
   let ⟨h1, h2, h3⟩ := traceOf_shape h
-  ⟨h1, h2, h3, traceOf_publicInput h⟩
+  ⟨h1, h2, h3, Core.Trace.length_of_traceOf h⟩
 
 theorem blocks_le (a b : Nat) (h : a ≤ b) : blocks a ≤ b / 136 + 1 := by
   have := blocks_mono h

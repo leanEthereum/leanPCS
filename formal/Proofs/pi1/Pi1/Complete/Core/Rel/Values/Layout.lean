@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Values.Bridge
+import Pi1.Complete.Core.Rel.Quot.On
 
 /-!
 # A column's blocks in a stack, and its value
@@ -91,7 +92,7 @@ theorem limbs_vars {columns : List (Column × Nat × Bool)} {column : Column} {n
 /-! ## A column's value -/
 
 theorem log2Ceil_extract (words : Array K) (o v : Nat) : log2Ceil (words.extract o (o + 2 ^ v)).size ≤ v :=
-  log2Ceil_le (by rw [Array.size_extract]; exact Nat.sub_le_iff_le_add'.mpr (Nat.min_le_left _ _))
+  Quot.log2Ceil_le (by rw [Array.size_extract]; exact Nat.sub_le_iff_le_add'.mpr (Nat.min_le_left _ _))
 
 /-- Limb `l`'s value of a column: `mleB` of its block, `0` with none. -/
 def limbValue (layout : StackLayout) (words : Array K) (column : Column) (w : List E) (l : Nat) : E :=

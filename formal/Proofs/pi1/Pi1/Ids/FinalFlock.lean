@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Ids.Read
+import Pi1.Sound.Code.Link
 
 @[expose] public section
 
@@ -84,7 +85,7 @@ theorem rec4_cut {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Rounds n0
   · exact hR.2.2.elim
   obtain ⟨hy, hyc, hv, hvc, hB⟩ := hR
   refine ⟨(m0, c0), M, (my, cy), (mv, cv), B, rfl, ?_, h0, h0c, hM, hy, hyc, hv, hvc, hB⟩
-  rw [FlockSound.Uni.doneFits_length hM, length_kRoundsMid]
+  rw [DoneFits.length_eq hM, length_kRoundsMid]
 
 section Cut
 
@@ -151,7 +152,7 @@ theorem zerosVanish_fdD (S : Shape) (pw : List E) (done : Done) (tl : List E) {n
     (hd : DoneFits (rec4Rounds 7 (kappa S) nV np) done) (hz : (prog S pw).ZerosVanish done tl) :
     (UniKeccakSound.KF.kProg3 (kappa S)).ZerosVanish (fdD (kappa S) done) [] := by
   set κ := kappa S with hκ
-  have hl := FlockSound.Uni.doneFits_length hd
+  have hl := DoneFits.length_eq hd
   rw [length_rec4Rounds] at hl
   have hvl : (vFrontD κ done).length = 28 + κ := length_vFrontD κ done (by omega)
   refine ⟨fun j hj z hzj ↦ ?_, fun z hz' ↦ absurd (show z ∈ ([] : List E) from hz') List.not_mem_nil⟩

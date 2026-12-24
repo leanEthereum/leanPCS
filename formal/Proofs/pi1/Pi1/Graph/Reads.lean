@@ -1,6 +1,8 @@
 module
 
 public import Pi1.Graph.Ops
+import Pi1.Bytes
+import PcsUse.Frame
 
 /-!
 # The recorder's reads and challenges simulate the verifier's
@@ -22,27 +24,10 @@ variable {env : Env} {w : Val}
 
 /-! ## Keccak-256: the digest is the rate's first 32 bytes -/
 
-theorem length_wordBytes (w : UInt64) : (KeccakHash.wordBytes w).length = 8 := by
-  simp [KeccakHash.wordBytes]
-
-theorem rateBytes_take (s : KeccakState) :
-    (rateBytes s).take 32 =
-      KeccakHash.digestBytes #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2, Keccak.lane s 3] := by
-  have h17 : List.range 17 = [0, 1, 2, 3] ++ List.range' 4 13 := by decide
-  unfold rateBytes KeccakHash.digestBytes
-  rw [h17, List.flatMap_append]
-  apply List.take_left'
-  simp [length_wordBytes]
-
 /-- `keccak256With` is the first 32 bytes of `keccak256RateWith`. -/
 theorem keccak256With_eq (π : KeccakState → Id KeccakState) (d : Bytes) :
     keccak256With π d = (keccak256RateWith π d).take 32 :=
-  (rateBytes_take _).symm
-
-theorem challengeOf_take (out : Bytes) : challengeOf (out.take 32) = challengeAt out 0 := by
-  unfold challengeOf challengeAt
-  rw [List.drop_take, List.take_take]
-  rfl
+  (Bytes.rateBytes_take _).symm
 
 /-! ## The stream's bytes -/
 
@@ -269,9 +254,9 @@ theorem sim_challenge (narrowed : Bool) :
   rw [hch, hval]
   cases narrowed
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [runE_sample, keccak256With_eq, challengeOf_take]
+    rw [runE_sample, keccak256With_eq, Bytes.challengeOf_take]
   · simp only [↓reduceIte]
-    rw [runE_sampleNarrow, keccak256With_eq, challengeOf_take]
+    rw [runE_sampleNarrow, keccak256With_eq, Bytes.challengeOf_take]
 
 /-- `sample` on the recorder simulates `sample` on `E`. -/
 theorem sim_sample :

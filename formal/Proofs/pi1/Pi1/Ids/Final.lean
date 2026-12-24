@@ -42,7 +42,7 @@ theorem last_link (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : Li
     ∃ p m c, Pi1.Sound.Link.openedOf (wsOf D.κ w1 w2) done = p ++ [(m, c)] ∧
       (piop D hT B P br hr hP).post pi p m c := by
   rw [hr] at hd
-  have hl := FlockSound.Uni.doneFits_length hd
+  have hl := DoneFits.length_eq hd
   rw [length_rec4Rounds] at hl
   set Q := Pi1.Sound.Link.openedOf (wsOf D.κ w1 w2) done with hQ
   have hQl : Q.length = done.length := by simp [hQ, Pi1.Sound.Link.openedOf]
@@ -113,7 +113,7 @@ theorem lostWon (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : List
     (hrel : ¬ rel (pi, (roundAt done 0).1.2.take 6) (stk w1)) :
     (piop D hT B P br hr hP).LostWon pi (Pi1.Sound.Link.openedOf (wsOf D.κ w1 w2) done) := by
   obtain ⟨p, m, c, he, hpost⟩ := last_link D hT B P br hr hP fb pi done tl w1 w2 hd htl hz hcf hfg h6 hnar hclaims
-  have hl := FlockSound.Uni.doneFits_length hd
+  have hl := DoneFits.length_eq hd
   rw [hr, length_rec4Rounds] at hl
   obtain ⟨d0, rest, hdn⟩ := List.exists_cons_of_ne_nil (List.ne_nil_of_length_pos (by omega) : done ≠ [])
   have hQ : Pi1.Sound.Link.openedOf (wsOf D.κ w1 w2) done =

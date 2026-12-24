@@ -2,6 +2,7 @@
 module
 
 public import Membership.Completeness.Quotient.Q
+import Membership.Completeness.Tables
 
 /-!
 # The `b` correction's denominator

@@ -2,6 +2,7 @@
 module
 
 public import Membership.Completeness.Quotient.H
+import Membership.Completeness.Tables
 
 /-!
 # The prover's quotient on the coset

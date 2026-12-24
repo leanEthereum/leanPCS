@@ -3,6 +3,7 @@ module
 public import Membership.Zk.Compose.Link.Novel
 public import Membership.Zk.Compose.Reveal.Table
 import Mathlib.LinearAlgebra.Lagrange
+import Base.Ntt.Novel
 
 /-!
 # The prover's columns on the half domain
@@ -29,7 +30,6 @@ open Finset Polynomial
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.Claims (ofFn_getD)
 open Base.Ntt (cubeIdx cubeIdx_lt)
 
 /-! ## The half domain -/
@@ -201,13 +201,13 @@ theorem colFun_columnsOf_fst (cells padding : Array K) :
   · obtain ⟨h1, h2⟩ := not_padCell hh hused hj hlow
     rw [fill_off _ _ _ h1 h2, colFun_point hhb _ hj]
     simp only [columnsOf]
-    rw [ofFn_getD _ hj, ofFn_getD _ hj]
+    rw [Base.Novel.getD_ofFn _ hj, Base.Novel.getD_ofFn _ hj]
     simp only [hlow, ↓reduceIte]
   · have hi : j / 2 - index.circuit.usedRows < 2 ^ index.circuit.logRows - index.circuit.usedRows := by
       rw [pow_succ] at hj; omega
     let i : PadRow index := ⟨j / 2 - index.circuit.usedRows, hi⟩
     simp only [columnsOf]
-    rw [ofFn_getD _ hj]
+    rw [Base.Novel.getD_ofFn _ hj]
     simp only [hlow, ↓reduceIte]
     rcases Nat.mod_two_eq_zero_or_one j with hpar | hpar
     · have hpt : point j = padPoint index i := by
@@ -236,13 +236,13 @@ theorem colFun_columnsOf_snd (cells padding : Array K) :
   · obtain ⟨h1, h2⟩ := not_padCell hh hused hj hlow
     rw [fill_off _ _ _ h1 h2, colFun_point hhb _ hj]
     simp only [columnsOf]
-    rw [ofFn_getD _ hj, ofFn_getD _ hj]
+    rw [Base.Novel.getD_ofFn _ hj, Base.Novel.getD_ofFn _ hj]
     simp only [hlow, ↓reduceIte]
   · have hi : j / 2 - index.circuit.usedRows < 2 ^ index.circuit.logRows - index.circuit.usedRows := by
       rw [pow_succ] at hj; omega
     let i : PadRow index := ⟨j / 2 - index.circuit.usedRows, hi⟩
     simp only [columnsOf]
-    rw [ofFn_getD _ hj]
+    rw [Base.Novel.getD_ofFn _ hj]
     simp only [hlow, ↓reduceIte]
     rcases Nat.mod_two_eq_zero_or_one j with hpar | hpar
     · have hpt : point j = padPoint index i := by

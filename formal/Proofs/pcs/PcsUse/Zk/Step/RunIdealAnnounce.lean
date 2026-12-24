@@ -2,6 +2,7 @@ module
 
 public import PcsUse.Zk.Step.RunIdealHit
 public import PcsUse.Zk.Step.LazyOracle
+import PcsUse.Zk.Step.RunIdealPlant
 
 /-!
 # The run against the ideal opening: the announcement
@@ -13,7 +14,7 @@ The step S2 of `run_le_ideal` (`announce_step_proved`): from states that hold th
 point of the planted root, `announce` computes that point again and starts the opening from a seed
 that the simulator holds, but for a coincidence of a fresh answer.
 
-* `chains_runS`, `sized3_runS`: a computation of cost at most `Q` adds at most `Q` rooted states,
+* `rooted_of_mem_support_runS`, `sized3_of_mem_support_runS`: a computation of cost at most `Q` adds at most `Q` rooted states,
   so it takes states of size `N`, the rooted states counted, to states of size `N + Q`.
 * `HeldAt`, `prEvent_not_heldAt_le`: the forward calls that the simulator answers at the inputs of
   a list stay, but for an inverse answer that is one of the inputs, one input among all the states
@@ -72,38 +73,6 @@ theorem chains_query (t : LSpec.Domain) (s : RomSim) (c : RomCache) :
     simp only [support_pure, Set.mem_singleton_iff] at hw
     subst hw
     exact Nat.le_add_right _ _
-
-/-- **A computation of cost at most `Q` adds at most `Q` rooted states.** -/
-theorem chains_runS {α : Type} (X : OracleComp LSpec α) {Q : Nat} {s : RomSim} {c : RomCache}
-    (hX : Common.QueryCostAtMost X callCost Q) :
-    ∀ w ∈ support (runS X s c), w.1.2.chains.length ≤ s.chains.length + Q := by
-  induction X using OracleComp.inductionOn generalizing Q s c with
-  | pure a =>
-    intro w hw
-    rw [runS_pure] at hw
-    simp only [support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    exact Nat.le_add_right _ _
-  | query_bind t k ih =>
-    rw [Common.isWeightBound_query_bind_iff] at hX
-    intro w hw
-    rw [runS_bind] at hw
-    simp only [mem_support_bind_iff] at hw
-    obtain ⟨v, hv, hw⟩ := hw
-    have h1 := chains_query t s c v hv
-    have h2 := ih v.1.1 (hX.2 v.1.1) w hw
-    have h3 := hX.1
-    omega
-
-/-- **A computation of cost at most `Q` takes states of size `N`, the rooted states counted, to
-states of size `N + Q`.** -/
-theorem sized3_runS {α : Type} (X : OracleComp LSpec α) {Q N : Nat} {s : RomSim} {c : RomCache}
-    (hX : Common.QueryCostAtMost X callCost Q) (h : Sized3 N s c) :
-    ∀ w ∈ support (runS X s c), Sized3 (N + Q) w.1.2 w.2 := fun w hw ↦
-  ⟨sized_of_mem_support_runS X hX h.1 w hw, by
-    have h1 := chains_runS X hX w hw
-    have h2 := h.2
-    omega⟩
 
 /-! ## The forward calls at the inputs of a list -/
 
@@ -328,7 +297,7 @@ theorem announce_step_proved {choice : EnvChoice}
         ¬AnnouncePost choice N Q₂ st z o w] ≤ ENNReal.ofReal (announceErr N Q₂) := by
   have hn : choice.n + 2 ≤ 32 := hvalid.zk.1.2.1
   have hcost := announceMove_cost hvalid hcalls o st.1
-  have hsz := sized3_runS _ hcost hs
+  have hsz := sized3_of_mem_support_runS _ hcost hs
   have hsim := simInv_kept_proved _ hcost hs hinv
   rw [gameEnv_run, prEvent_map]
   rw [gameMove_announce_run, runS_bind] at hsz hsim ⊢

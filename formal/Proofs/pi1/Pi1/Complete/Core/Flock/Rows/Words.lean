@@ -130,7 +130,7 @@ theorem blockWords_v (input : Array UInt64) (l : ℕ) (hl : l < 25) :
     (fun l ↦ ((List.range rounds).foldl roundStep (preWords input, input)).2[l]!) (List.range lanes)
     ((List.range rounds).foldl roundStep (preWords input, input)).1 l (List.mem_range.mpr hl) List.nodup_range
     (fun i _ e ↦ by simp only [portWord, roleV] at e; omega)
-    (by rw [roundSteps_size, preWords_size]; simp only [portWord, roleV, words_eq]; omega), Pi1.Complete.FlockWitness.roundSteps_state]
+    (by rw [roundSteps_size, preWords_size]; simp only [portWord, roleV, FlockWitness.words_eq']; omega), Pi1.Complete.FlockWitness.roundSteps_state]
   rfl
 
 /-! ## The constants -/
@@ -165,7 +165,7 @@ theorem blockWords_y (input : Array UInt64) (q : ℕ) (hq : q < 32) : (blockWord
   have h := write1_hit (fun q ↦ portWord q roleY) (fun _ ↦ (1 : UInt64)) (List.range quads)
     (Array.replicate words 0) q (List.mem_range.mpr hq) List.nodup_range
     (fun i _ e ↦ by simp only [portWord, roleY] at e; omega)
-    (by simp only [portWord, roleY, Array.size_replicate, words_eq]; omega)
+    (by simp only [portWord, roleY, Array.size_replicate, FlockWitness.words_eq']; omega)
   simpa only [portWord, roleY] using h
 
 /-- **The `x` quad's `X` word is two.** -/
@@ -173,7 +173,7 @@ theorem blockWords_x (input : Array UInt64) : (blockWords input)[100]?.getD 0 = 
   rw [blockWords_pre input _ (by omega) (Or.inr (Or.inl rfl)), preWords_other _ _ (fun l _ ↦ by omega),
     getD_set!_ne _ _ (by simp only [portWord, xQuad, roleV]; omega),
     (show (100 : ℕ) = portWord xQuad roleX from rfl),
-    getD_set!_eq _ _ (by rw [size_write1]; simp [words_eq, portWord, xQuad, roleX])]
+    getD_set!_eq _ _ (by rw [size_write1]; simp [FlockWitness.words_eq', portWord, xQuad, roleX])]
 
 /-- **The `x` quad's `V` word is two.** -/
 theorem blockWords_xv (input : Array UInt64) : (blockWords input)[103]?.getD 0 = 2 := by
@@ -182,7 +182,7 @@ theorem blockWords_xv (input : Array UInt64) : (blockWords input)[103]?.getD 0 =
     getD_set!_eq _ _ (by
       simp only [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
       rw [size_write1]
-      simp [words_eq, portWord, xQuad, roleV])]
+      simp [FlockWitness.words_eq', portWord, xQuad, roleV])]
 
 end Pi1.Complete.FlockCore.RowsProof
 

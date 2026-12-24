@@ -2,6 +2,9 @@ module
 
 public import Spec.Pi1.Record
 public import Common.Lanes
+import PcsUse.Frame
+import Base.Evm.Words
+import Base.Evm.Eval
 
 /-!
 # π1's bytes
@@ -9,7 +12,7 @@ public import Common.Lanes
 Big-endian numbers and words read back (`beBytes_beNat`, `wordBe_beWord`), a scalar's and a root's bytes
 (`scalarBytes_scalarOfBytes`, `rootBytes_of_bytes`, `length_scalarBytes`), leanPCS's element bytes the transcript's
 (`elementBytes_eq_scalarBytes`), the stream's reads at consecutive offsets joined (`bytesAt_add`), a digest's bytes
-read back (`digestBytes_digestOfBytes`), and Keccak-256's digest as the rate's first 32 bytes (`rateBytes_take`,
+read back (`Base.Evm.digestBytes_digestOfBytes`), and Keccak-256's digest as the rate's first 32 bytes (`rateBytes_take`,
 `challengeOf_take`).
 -/
 
@@ -57,17 +60,6 @@ theorem beBytes_beNat (b : Bytes) : ∀ n, b.length ≤ n → beBytes n (beNat b
     obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp at hn; omega⟩
     rw [beNat_append_singleton, beBytes_succ, ih m (by simp at hn; omega)]
     simp
-
-/-- `beNat b < 256 ^ b.length`. -/
-theorem beNat_lt (b : Bytes) : beNat b < 256 ^ b.length := by
-  induction b using List.reverseRecOn with
-  | nil => simp [beNat]
-  | append_singleton b x ih =>
-    rw [beNat_append_singleton, List.length_append, List.length_singleton, Nat.pow_succ]
-    have := x.toNat_lt
-    calc beNat b * 256 + x.toNat < beNat b * 256 + 256 := by omega
-      _ = (beNat b + 1) * 256 := by ring
-      _ ≤ 256 ^ b.length * 256 := Nat.mul_le_mul_right _ ih
 
 /-! ## Big-endian words -/
 
@@ -127,7 +119,7 @@ theorem wordBe_eq (w : UInt64) : wordBe w = beBytes 8 w.toNat := by
 
 /-- **A big-endian word read back** from its eight bytes. -/
 theorem wordBe_beWord {b : Bytes} (hb : b.length = 8) : wordBe (beWord b) = b := by
-  have hlt := beNat_lt b
+  have hlt := Base.Evm.beNat_lt b
   rw [hb] at hlt
   rw [wordBe_eq, toNat_beWord, Nat.mod_eq_of_lt (by simpa using hlt), beBytes_beNat b 8 (by omega), hb]
   rfl
@@ -166,12 +158,6 @@ theorem elementBytes_eq_scalarBytes (x : E) : LeanPcs.elementBytes x = scalarByt
 
 /-! ## The stream's bytes -/
 
-/-- `bytesAt d o l` has length `l`. -/
-theorem length_bytesAt (d : Bytes) (o l : Nat) : (bytesAt d o l).length = l := by
-  unfold bytesAt
-  simp only [List.length_append, List.length_take, List.length_drop, List.length_replicate]
-  omega
-
 /-- **Reads at consecutive offsets join.** -/
 theorem bytesAt_add (d : Bytes) (o a b : Nat) : bytesAt d o (a + b) = bytesAt d o a ++ bytesAt d (o + a) b := by
   unfold bytesAt
@@ -186,16 +172,9 @@ theorem bytesAt_add (d : Bytes) (o a b : Nat) : bytesAt d o (a + b) = bytesAt d 
 
 /-- The first `k ≤ l` bytes of `bytesAt d o l` are `bytesAt d o k`. -/
 theorem take_bytesAt (d : Bytes) (o : Nat) {k l : Nat} (h : k ≤ l) : (bytesAt d o l).take k = bytesAt d o k := by
-  rw [show l = k + (l - k) by omega, bytesAt_add, List.take_left' (length_bytesAt d o k)]
+  rw [show l = k + (l - k) by omega, bytesAt_add, List.take_left' (Base.Evm.length_bytesAt d o k)]
 
 /-! ## Digests -/
-
-/-- `digestBytes` undoes `digestOfBytes` on `40` bytes. -/
-theorem digestBytes_digestOfBytes {b : Bytes} (hb : b.length = 40) :
-    LeanPcs.digestBytes (LeanPcs.digestOfBytes b) = b := by
-  unfold LeanPcs.digestBytes LeanPcs.digestOfBytes
-  rw [Vector.toList_ofFn]
-  exact lanesBytes_ofFn_leLane b 5 hb
 
 /-- A digest is `40` bytes. -/
 theorem length_digestBytes (d : LeanPcs.Digest320) : (LeanPcs.digestBytes d).length = 40 := by
@@ -209,9 +188,6 @@ theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by
 
 /-! ## Keccak-256: the digest is the rate's first 32 bytes -/
 
-theorem length_wordBytes (w : UInt64) : (KeccakHash.wordBytes w).length = 8 := by
-  simp [KeccakHash.wordBytes]
-
 /-- The first `32` rate bytes are the digest of the state's first four lanes. -/
 theorem rateBytes_take (s : KeccakState) :
     (rateBytes s).take 32 =
@@ -220,7 +196,7 @@ theorem rateBytes_take (s : KeccakState) :
   unfold rateBytes KeccakHash.digestBytes
   rw [h17, List.flatMap_append]
   apply List.take_left'
-  simp [length_wordBytes]
+  simp [PcsUse.length_wordBytes]
 
 /-- The challenge of the first `32` bytes of `out` is the challenge of `out` at `0`. -/
 theorem challengeOf_take (out : Bytes) : challengeOf (out.take 32) = challengeAt out 0 := by

@@ -93,8 +93,8 @@ theorem doneFits_batch (np : ℕ) (B : Done)
     (h : DoneFits (List.replicate np ⟨false, 8, 0⟩ ++ [⟨false, 2, 0⟩]) B) :
     B.length = np + 1 ∧ (∀ x ∈ B.take np, x.1.2.length = 8) ∧ ∀ x ∈ B.drop np, x.1.2.length = 2 := by
   obtain ⟨B1, B2, rfl, h1, h2⟩ := doneFits_append_split _ _ _ h
-  have l1 := FlockSound.Uni.doneFits_length h1
-  have l2 := FlockSound.Uni.doneFits_length h2
+  have l1 := DoneFits.length_eq h1
+  have l2 := DoneFits.length_eq h2
   simp only [List.length_replicate, List.length_singleton] at l1 l2
   refine ⟨by simp [l1, l2], ?_, ?_⟩
   · rw [List.take_left' l1]

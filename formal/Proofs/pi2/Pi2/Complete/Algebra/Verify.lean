@@ -2,6 +2,7 @@ module
 
 public import Pi2.Complete.Algebra.Stream
 public import Pi2.Circuit.Words
+import Pi1.Complete.Sync
 
 /-!
 # The verifier on the honest stream
@@ -16,16 +17,6 @@ its parts, so the chain is the prover's and the reduction reads back what the pr
 namespace Pi2.Complete.Alg
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
-
-theorem wordBe_length (x : UInt64) : (Pi1.wordBe x).length = 8 := by simp [Pi1.wordBe]
-
-/-- **A scalar's 24 bytes read back.** -/
-theorem scalarOfBytes_scalarBytes (x : E) : Pi1.scalarOfBytes (Pi1.scalarBytes x) = x := by
-  unfold Pi1.scalarOfBytes Pi1.scalarBytes Pi1.eNew
-  have h8 := wordBe_length
-  rw [List.drop_left' (by simp [h8]), List.take_of_length_le (by simp [h8]), List.append_assoc,
-    List.drop_left' (h8 _), List.take_left' (h8 _), List.take_left' (h8 _), Circuit.beWord_wordBe,
-    Circuit.beWord_wordBe, Circuit.beWord_wordBe]
 
 /-- A commitment takes `64` bytes. -/
 theorem comBytes_length (c : LeanPcs.Commitment) : (comBytes c).length = 64 := by
@@ -125,7 +116,7 @@ theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .has
       norm_num
       rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _), hTx,
         chunks_tail _ _ _ hreads (comBytes_length _) (comBytes_length _), hσ]
-      simp only [coreValues, viewValues, List.map_cons, List.map_nil, scalarOfBytes_scalarBytes, Option.bind_some,
+      simp only [coreValues, viewValues, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes, Option.bind_some,
         honestHead, chunks]
       rfl
 

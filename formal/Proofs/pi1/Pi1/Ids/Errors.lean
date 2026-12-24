@@ -3,6 +3,7 @@ module
 
 public import Pi1.Ids.Assemble
 public import Pi1.Sound.Link.Spec
+import Pi1.Sound.Code.Link
 
 @[expose] public section
 
@@ -27,13 +28,6 @@ namespace Pi1.Ids
 
 open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset
 open scoped ENNReal
-
-/-- `C2`'s round is round `28 + κ`. -/
-theorem c2Round_eq (S : Shape) : c2Round S = 28 + kappa S := by
-  simp only [c2Round, flockRounds, zerocheckRounds, flockLogN, kappa, List.length_append, List.length_cons,
-    List.length_nil, List.length_replicate, nFixedChallenges, skip, keccakR1csLogSize, lincheckRounds,
-    Keccak.logSize, packing]
-  omega
 
 /-- Flock's round `j`'s error, times `|E|`. -/
 def flErr (κ j : ℕ) : ℕ :=

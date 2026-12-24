@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Common
 public import Pi1.Complete.Core.Rel.Heap
+import Pi1.Complete.Core.Rel.Values.ReadBack
 
 /-!
 # The memory's leaf quotient
@@ -28,10 +29,6 @@ open Base.Novel (getD_ofFn)
 
 /-! ## The memory tuple's fingerprint -/
 
-theorem memoryPrint_three (w : Array E) (β a c l0 l1 l2 : E) :
-    memoryPrint w β a c [l0, l1, l2] = β + w.getD 0 0 * sepMem + w.getD 1 0 * a + w.getD 2 0 * c +
-      w.getD 3 0 * l0 + w.getD 4 0 * l1 + w.getD 5 0 * l2 := rfl
-
 /-- **`Bus::memory` on polynomials**: `β + w_0 SEP_MEM + w_1 A + w_2 C + Σ_k w_(3+k) L_k`. -/
 noncomputable def memPrintP (w : Array E) (β : E) (A Cnt L0 L1 L2 : E[X]) : E[X] :=
   C (β + w.getD 0 0 * sepMem) + C (w.getD 1 0) * A + C (w.getD 2 0) * Cnt + C (w.getD 3 0) * L0 +
@@ -41,7 +38,7 @@ noncomputable def memPrintP (w : Array E) (β : E) (A Cnt L0 L1 L2 : E[X]) : E[X
 theorem memPrintP_eval (w : Array E) (β : E) (A Cnt L0 L1 L2 : E[X]) (x : E) :
     (memPrintP w β A Cnt L0 L1 L2).eval x =
       memoryPrint w β (A.eval x) (Cnt.eval x) [L0.eval x, L1.eval x, L2.eval x] := by
-  rw [memoryPrint_three]
+  rw [Values.memoryPrint_three]
   simp only [memPrintP, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C]
 
 theorem memPrintP_natDegree {w : Array E} {β : E} {A Cnt L0 L1 L2 : E[X]} {n : ℕ} (hn : 0 < n)

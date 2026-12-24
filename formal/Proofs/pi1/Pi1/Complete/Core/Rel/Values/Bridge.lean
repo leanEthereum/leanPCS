@@ -3,6 +3,7 @@ module
 
 public import Pi1.Stack.Basis
 public import Spec.Pi1.Prover
+import Pi1.Complete.Core.Rel.Quot.On
 
 /-!
 # The multilinear of basis-`B` coefficients at `E` points
@@ -44,15 +45,6 @@ theorem log2Ceil_pow (r : ℕ) : log2Ceil (2 ^ r) = r := by
       have := Nat.one_le_two_pow (n := r)
       omega)
     have hhi : Nat.log2 (2 ^ (r + 1) - 1) < r + 1 := (Nat.log2_lt hne).mpr (by omega)
-    omega
-
-/-- `log2Ceil v ≤ k` when `v ≤ 2^k`. -/
-theorem log2Ceil_le {v k : ℕ} (h : v ≤ 2 ^ k) : log2Ceil v ≤ k := by
-  unfold log2Ceil
-  split_ifs with h1
-  · omega
-  · have hne : v - 1 ≠ 0 := by omega
-    have := (Nat.log2_lt hne).mpr (show v - 1 < 2 ^ k by omega)
     omega
 
 /-! ## The fold as a sum -/

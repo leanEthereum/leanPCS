@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Circuit.Graph
+import Pi1.Complete.Sync
 
 /-!
 # π2's compiled circuit: packed limbs are words of bytes
@@ -118,17 +119,6 @@ theorem shift_byte_bit (x : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
     ((x >>> (8 * k).toUInt64).toUInt8).toNat.testBit t = x.toBitVec.getLsbD (8 * k + t) := by
   have := wordBytes_bit x hk ht
   rwa [LeanVM.RpmVcv.wordBytes_getD x k hk] at this
-
-/-- `beWord` reads back the word that `wordBe` writes. -/
-theorem beWord_wordBe (x : UInt64) : Spec.Pi1.beWord (Spec.Pi1.wordBe x) = x := by
-  apply UInt64.toBitVec_inj.mp
-  apply BitVec.eq_of_getLsbD_eq
-  intro j hj
-  have hlen : (Spec.Pi1.wordBe x).length = 8 := by simp [Spec.Pi1.wordBe]
-  rw [beWord_bit _ hj, hlen, decide_eq_true (by omega : j < 8 * 8), Bool.true_and]
-  unfold byteBit
-  rw [wordBe_getD _ (by omega), shift_byte_bit _ (by omega) (by omega)]
-  congr 1; omega
 
 /-- `Spec.beBytes 8` is `wordBe` of its number's word. -/
 theorem beBytes_eq_wordBe (n : Nat) : Spec.beBytes 8 n = Spec.Pi1.wordBe (UInt64.ofNat n) := by
