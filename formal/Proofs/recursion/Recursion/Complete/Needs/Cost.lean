@@ -7,7 +7,7 @@ public import Membership.Completeness.Costs
 # The honest run's calls
 
 What each stage of the staged experiment calls of the permutation, for the opening games' budgets: before π2's prover
-(`pre0_cost`: the setup's two commitments, the adversary's `Q`, π1's prover's `2^32`), the label's hash on a claim of
+(`pre0_cost`: the setup's two commitments, the adversary's `Q`, π1's prover's `2^34`), the label's hash on a claim of
 π2's (`seed_cost`), the channel's steps (`ChanCost`: a challenge hashes the 32-byte state and the bytes sent since,
 `midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi2.Sound.reduceF_cost`).
 -/
@@ -306,11 +306,12 @@ theorem setup_cost (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Prog
     exact cost_bind (PcsUse.honestCommitment_cost (circuitAt d pi1).setupShape
       (Spec.Pi2.setupWords (circuitAt d pi1))) fun _ ↦ trivial
 
-/-- **Before π2's prover**, at most `2^41 + Q + 2^32` calls. -/
-theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+/-- **Before π2's prover**, at most `2^41 + Q + 2^34` calls. -/
+theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (hs : d.pi1Shape ∈ Security.Pi1.shapes)
+    (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
-    CostE (pre0 d program adversary) (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0))) := by
+    CostE (pre0 d program adversary) (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0))) := by
   unfold pre0
   refine costE_bind (costE_lift (setup_cost d program)) fun s ↦ ?_
   match s with
@@ -318,7 +319,7 @@ theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Sp
     refine costE_mono (costE_bind (costE_lift (hQ default)) fun _ ↦ costE_throw _ 0) (by omega)
   | some st =>
     refine costE_bind (costE_lift (hQ st)) fun choice ↦ ?_
-    refine costE_bind (costE_lift (hp.cost _ _ _ _ _)) fun o ↦ ?_
+    refine costE_bind (costE_lift (hp.cost _ hs _ _ _ _)) fun o ↦ ?_
     match o with
     | none => exact costE_throw _ _
     | some pi1 =>

@@ -88,13 +88,14 @@ theorem alwaysOk_preW (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
   exact alwaysOk_bind (alwaysOk_pre0 d program adversary) fun b hb ↦
     alwaysOk_bind (alwaysOk_lift _ (Pi2.Sound.always_keccak _)) fun _ hs ↦ alwaysOk_pure ⟨hb, hs⟩
 
-/-- **Before `W`'s commitment**, at most `2^41 + Q + 2^32 + 1` calls. -/
-theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+/-- **Before `W`'s commitment**, at most `2^41 + Q + 2^34 + 1` calls. -/
+theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (hs : d.pi1Shape ∈ Security.Pi1.shapes)
+    (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
-    CostE (preW d program adversary) (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0)) := by
+    CostE (preW d program adversary) (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0)) := by
   unfold preW
-  exact costE_bind_always (pre0_cost hp d program hQ) (alwaysOk_pre0 d program adversary) fun b hb ↦
+  exact costE_bind_always (pre0_cost hp d hs program hQ) (alwaysOk_pre0 d program adversary) fun b hb ↦
     costE_bind (costE_lift (seed_cost hb)) fun _ ↦ costE_pure _ _
 
 /-- A stop of π2's prover is not one of `s` unless it is. -/
@@ -200,11 +201,11 @@ theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .wProve) ≤
       LeanPcs.completenessBound (Q + 2 ^ 62) := by
-  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls < 2 ^ 250 := by
+  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls < 2 ^ 250 := by
     have := hb.2
     simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls]
     omega
-  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^ 62 := by
+  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^ 62 := by
     simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls]
     omega
   have key := openingGameD_le (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape) (preW d program adversary)
@@ -212,7 +213,7 @@ theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (midW d) (fun x ↦ stopB d x.1 .commit) (fun x _ ↦ stopB d x.1 .wProve) (restW d)
     (fun o ↦ o.stop = some .wProve) PreW (fun x _ ↦ (pi2Shapes_valid (hd.facts d hdd x.1.1)).1)
     (alwaysE_preW d program adversary ⟨by decide, by decide, by decide⟩) (alwaysOk_preW d program adversary)
-    (fun _ ↦ stopB_ne (by decide)) (alwaysE_midW d) (always_restW d) (preW_cost hp d program hb.1)
+    (fun _ ↦ stopB_ne (by decide)) (alwaysE_midW d) (always_restW d) (preW_cost hp d (pi1Shape_mem hdd) program hb.1)
     (midW_cost d hd hdd) h1
   rw [← expN_eq_W] at key
   exact key.trans (completenessBound_mono h2)
@@ -307,9 +308,9 @@ theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preS d program adversary)
-      (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls) := by
+      (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls) := by
   unfold preS
-  refine costE_bind_always (preW_cost hp d program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
+  refine costE_bind_always (preW_cost hp d (pi1Shape_mem hdd) program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
     ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
   have hfold : (instOf d x.1).spec.fold = F := hd.fold d hdd x.1.1.pi1
@@ -335,12 +336,12 @@ theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .sProve) ≤
       LeanPcs.completenessBound (Q + 2 ^ 62) := by
-  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (2 ^ 60 + 0) <
+  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (2 ^ 60 + 0) <
       2 ^ 250 := by
     have := hb.2
     simp only [preSCalls, LeanPcs.VCalls.blocks, tailCalls]
     omega
-  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (2 ^ 60 + 0) ≤
+  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (2 ^ 60 + 0) ≤
       Q + 2 ^ 62 := by
     simp only [preSCalls, LeanPcs.VCalls.blocks, tailCalls]
     omega
@@ -465,9 +466,9 @@ theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preQ d program adversary)
-      (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls) := by
+      (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls) := by
   unfold preQ
-  refine costE_bind_always (preW_cost hp d program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
+  refine costE_bind_always (preW_cost hp d (pi1Shape_mem hdd) program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
     ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
   refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun wCom ↦ ?_
@@ -492,12 +493,12 @@ theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .qProve) ≤
       LeanPcs.completenessBound (Q + 2 ^ 62) := by
-  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls <
+  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls <
       2 ^ 250 := by
     have := hb.2
     simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls]
     omega
-  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls ≤
+  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls ≤
       Q + 2 ^ 62 := by
     simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls]
     omega

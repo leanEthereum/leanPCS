@@ -211,7 +211,7 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
         (Id.run (checkTWith (m := Id) g d st (frameOf choice pi1 pi2))).2 = true) := by
   obtain ⟨hpi, -, -, haddr, hnz⟩ := hv
   set pi1Claims := pi1.openings.map Prod.fst with hpc
-  obtain ⟨hl3, hop1⟩ := hp.accepted g d.pi1Shape programIv program choice.publicInput choice.witness pi1 h1
+  obtain ⟨hl3, hop1⟩ := hp.accepted g d.pi1Shape (pi1Shape_mem hdd) programIv program choice.publicInput choice.witness pi1 h1
   have hgraph : (Spec.Pi1.record d.pi1Shape st.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1)
       choice.publicInput pi1.stream = some pi1Claims := by
     unfold pi1FailsOf at hf

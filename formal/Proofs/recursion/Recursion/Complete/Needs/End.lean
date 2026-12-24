@@ -138,9 +138,9 @@ theorem costNF (hp : Pi1Honest) {F : Fold} (hd : Deployed F) :
       (Q : ℕ), Budget adversary Q →
       (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 62) := by
   intro d hdd program adversary Q hb
-  have h := costE_bind_always (pre0_cost hp d program hb.1) (alwaysOk_pre0_three d hp program adversary)
+  have h := costE_bind_always (pre0_cost hp d (pi1Shape_mem hdd) program hb.1) (alwaysOk_pre0_three d hp program adversary)
     fun b hb' ↦ after0_cost d hd hdd b hb'
-  have hle : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + after0Calls ≤ Q + 2 ^ 62 := by
+  have hle : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 34 + 0)) + after0Calls ≤ Q + 2 ^ 62 := by
     simp only [after0Calls, checkCalls, LeanPcs.VCalls.blocks, LeanPcs.verifierCallBound, tailCalls]
     omega
   exact cost_map _ (cost_mono h hle)
