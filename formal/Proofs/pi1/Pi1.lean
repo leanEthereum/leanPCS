@@ -6,6 +6,9 @@ public import Pi1.Graph.Main
 public import Pi1.Hazard.Defs
 public import Pi1.Hazard.Nf
 public import Pi1.Hazard.Game
+public import Pi1.Hazard.CombineT
+public import Pi1.Hazard.CombineRec
+public import Pi1.Hazard.Weights
 
 /-!
 # π1-rec4
