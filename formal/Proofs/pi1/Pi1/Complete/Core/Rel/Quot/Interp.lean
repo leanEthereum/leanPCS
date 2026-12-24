@@ -561,6 +561,82 @@ theorem fwd_inv (h : Hyp sz base q) (values : Array E) (hv : values.size = T sz)
       linear_combination ((nov 0 (ex sz j) (fq sz q j)).eval (ofK (point (base + i))) +
         lam sz base j * (Rp sz q (j + 1)).eval (ofK (point (base + i)))) * h2
 
+/-! ## The back substitution -/
+
+/-- **The back substitution's invariant**: the steps of the blocks from `j` on give `R_j`'s coefficients. -/
+theorem back_inv (h : Hyp sz base q) (us : Array (Array E)) (hus : us.size = sz.length)
+    (husg : ∀ k < sz.length, ∀ a < 2 ^ ex sz k, (us.getD k #[]).getD a 0 = ustar sz base q k a) :
+    ∀ d ≤ sz.length,
+      let r := ((((prefixStarts sz base).zip sz).zip us.toList).drop (sz.length - d)).foldr
+        (fun x y ↦ backF y x) #[]
+      r.size = T sz - S sz (sz.length - d) ∧ ∀ a < T sz - S sz (sz.length - d), r.getD a 0 = fq sz q (sz.length - d) a
+  | 0, _ => by
+    have hl : (((prefixStarts sz base).zip sz).zip us.toList).length = sz.length := by
+      simp [List.length_zip, prefixStarts_eq, hus]
+    simp only [Nat.sub_zero]
+    rw [List.drop_of_length_le (by omega), S_length]
+    exact ⟨by simp, fun a ha ↦ by omega⟩
+  | d + 1, hd => by
+    have ih := back_inv h us hus husg d (by omega)
+    simp only at ih ⊢
+    set j := sz.length - (d + 1) with hjdef
+    have hjn : j < sz.length := by omega
+    have hj1 : sz.length - d = j + 1 := by omega
+    rw [hj1] at ih
+    obtain ⟨hrs, hrg⟩ := ih
+    have hl : j < (((prefixStarts sz base).zip sz).zip us.toList).length := by
+      simp [List.length_zip, prefixStarts_eq, hus]; omega
+    rw [List.drop_eq_getElem_cons hl, List.foldr_cons]
+    have hget : (((prefixStarts sz base).zip sz).zip us.toList)[j] = ((base + S sz j, ex sz j), us.getD j #[]) := by
+      rw [List.getElem_zip]
+      congr 1
+      · simp [blocks_eq]
+      · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by omega)]; simp
+    rw [hget]
+    set r := ((((prefixStarts sz base).zip sz).zip us.toList).drop (j + 1)).foldr (fun x y ↦ backF y x) #[]
+    have hs1 := S_succ sz hjn
+    have hT1 := S_le_T sz (j + 1)
+    have htl := tail_lt h.desc hjn
+    have hrfq : ∀ a, r.getD a 0 = fq sz q (j + 1) a := by
+      intro a
+      by_cases ha : a < T sz - S sz (j + 1)
+      · exact hrg a ha
+      · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega), Option.getD_none,
+          fq_zero h (by omega)]
+    have hb : backF r ((base + S sz j, ex sz j), us.getD j #[]) =
+        (Array.ofFn (n := 2 ^ ex sz j) fun i ↦ (us.getD j #[]).getD i.val 0 + lam sz base j * r.getD i.val 0) ++ r :=
+      rfl
+    rw [hb]
+    refine ⟨by rw [Array.size_append, Array.size_ofFn, hrs]; omega, fun a ha ↦ ?_⟩
+    by_cases hlo : a < 2 ^ ex sz j
+    · rw [getD_append_of_lt _ _ (by rw [Array.size_ofFn]; exact hlo), getD_ofFn _ hlo, husg j hjn a hlo, hrfq]
+      unfold ustar
+      rw [add_assoc, CharTwo.add_self_eq_zero, add_zero]
+    · rw [getD_append_of_ge _ _ (by rw [Array.size_ofFn]; omega), Array.size_ofFn, hrfq]
+      unfold fq
+      rw [hs1]
+      congr 1
+      omega
+
+/-- **`interpolatePrefix` returns the coefficients** of the polynomial of degree below `T` through the values at
+`ω_(base + i)`, `i < T`. -/
+theorem interpolatePrefix_eq (h : Hyp sz base q) (values : Array E) (hv : values.size = T sz)
+    (hval : ∀ i < T sz, values.getD i 0 = (nov 0 basisSize q).eval (xp base i)) :
+    interpolatePrefix sz base values = Array.ofFn (n := T sz) fun a ↦ q a.val := by
+  obtain ⟨hus, husg, -, -⟩ := fwd_inv h values hv hval sz.length le_rfl
+  rw [interpolatePrefix_passes, List.foldl_reverse]
+  have hb := back_inv h _ hus husg sz.length le_rfl
+  simp only [Nat.sub_self, List.drop_zero, S_zero, Nat.sub_zero] at hb
+  obtain ⟨hs, hg⟩ := hb
+  apply Array.ext
+  · rw [hs, Array.size_ofFn]
+  · intro a h1 h2
+    have := hg a (by rw [hs] at h1; exact h1)
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1, Option.getD_some] at this
+    rw [this, Array.getElem_ofFn]
+    unfold fq
+    rw [S_zero, zero_add]
+
 end Pi1.Complete.Core.Quot
 
 end
