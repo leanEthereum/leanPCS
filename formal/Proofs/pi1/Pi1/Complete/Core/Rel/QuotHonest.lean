@@ -169,6 +169,76 @@ theorem partOf_count (shape : Spec.Pi1.Shape) (gamma p : E) (table : Spec.Keccak
         ne_eq, not_true_eq_false, true_and]
       refine ⟨by omega, by omega⟩
 
+/-! ## `c2Of`'s columns and the rows' facts -/
+
+/-- `c2Of`'s novel columns of table `t` (`tableNovel.getD t`). -/
+def colsOfT (trace : Trace) (t : ℕ) : Array (Array K) :=
+  (trace.tables.getD t #[]).map (novelK (trace.shape.heights.getD t 0))
+
+/-- The counters' inverses on table `t`'s rows (`c2Of`'s `inverses`, as values). -/
+def invValsOf (trace : Trace) (t : ℕ) : Array K :=
+  Array.ofFn (n := 2 ^ trace.shape.heights.getD t 0) fun i ↦
+    ((Spec.KeccakVm.tables.getD t default).countColumns.foldl (fun acc c ↦ acc * trace.cell t c i.val) 1)⁻¹
+
+/-- `c2Of`'s inverse column of table `t`. -/
+def invOfT (trace : Trace) (t : ℕ) : Array K := novelK (trace.shape.heights.getD t 0) (invValsOf trace t)
+
+theorem foldl_mulK (f : ℕ → K) : ∀ (l : List ℕ) (a : K),
+    l.foldl (fun acc c ↦ acc * f c) a = a * l.foldl (fun acc c ↦ acc * f c) 1
+  | [], a => by simp
+  | c :: l, a => by
+    rw [List.foldl_cons, List.foldl_cons, foldl_mulK f l (a * f c), foldl_mulK f l (1 * f c)]
+    ring
+
+theorem foldl_mulK_ne (f : ℕ → K) : ∀ (l : List ℕ), (∀ c ∈ l, f c ≠ 0) → l.foldl (fun acc c ↦ acc * f c) 1 ≠ 0
+  | [], _ => one_ne_zero
+  | c :: l, h => by
+    rw [List.foldl_cons, foldl_mulK, one_mul]
+    exact mul_ne_zero (h c (by simp)) (foldl_mulK_ne f l (fun c' hc' ↦ h c' (by simp [hc'])))
+
+/-- **The inverse column times the counters is `1`** on every row. -/
+theorem inv_row {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
+    (hF : TraceFacts trace program publicInput) {t : ℕ} (ht : t < Spec.KeccakVm.nTables) {i : ℕ}
+    (hi : i < 2 ^ trace.shape.heights.getD t 0) :
+    (Spec.KeccakVm.tables.getD t default).countColumns.foldl (fun acc c ↦ acc * ((trace.tables.getD t #[]).getD c #[]).getD i 0)
+      ((invValsOf trace t).getD i 0) = 1 := by
+  unfold invValsOf
+  rw [Membership.Completeness.Honest.getD_ofFn _ hi, foldl_mulK]
+  apply inv_mul_cancel₀
+  exact foldl_mulK_ne _ _ fun c hc ↦ hF.counters_ne t ht i hi c hc
+
+/-- **`JUMP`'s constraints** on every row, in `K`. -/
+theorem jump_row {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
+    (hF : TraceFacts trace program publicInput) {i : ℕ}
+    (hi : i < 2 ^ trace.shape.heights.getD Spec.KeccakVm.opJump 0) :
+    let index := Spec.KeccakVm.colIndex Spec.KeccakVm.jumpColumns
+    let cell := fun c ↦ ((trace.tables.getD Spec.KeccakVm.opJump #[]).getD c #[]).getD i 0
+    cell (index "b") + cell (index "v_cond") * cell (index "w") = 0 ∧
+      cell (index "v_cond") * (cell (index "b") + 1) = 0 := by
+  intro index cell
+  have h := hF.jump i hi
+  have hw : (Spec.KeccakVm.tables.getD Spec.KeccakVm.opJump default).width = Spec.KeccakVm.jumpColumns.length := rfl
+  have hrow : ∀ c < Spec.KeccakVm.jumpColumns.length,
+      ((List.range (Spec.KeccakVm.tables.getD Spec.KeccakVm.opJump default).width).map
+        (rowValues trace Spec.KeccakVm.opJump i)).getD c 0 = ofK (cell c) := by
+    intro c hc
+    rw [hw, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc]
+    rfl
+  have hc : (Spec.KeccakVm.tables.getD Spec.KeccakVm.opJump default).constraints
+      ((List.range (Spec.KeccakVm.tables.getD Spec.KeccakVm.opJump default).width).map
+        (rowValues trace Spec.KeccakVm.opJump i)) =
+      Spec.KeccakVm.jumpConstraints ((List.range (Spec.KeccakVm.tables.getD Spec.KeccakVm.opJump default).width).map
+        (rowValues trace Spec.KeccakVm.opJump i)) := rfl
+  rw [hc] at h
+  unfold Spec.KeccakVm.jumpConstraints at h
+  dsimp only at h
+  rw [hrow _ jump_idx.1, hrow _ jump_idx.2.1, hrow _ jump_idx.2.2] at h
+  simp only [List.cons.injEq, and_true] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [← ofK_mul', ← ofK_add', ← ofK_zero'] at h1
+  rw [← ofK_one', ← ofK_add', ← ofK_mul', ← ofK_zero'] at h2
+  exact ⟨ofK_injective h1, ofK_injective h2⟩
+
 end Pi1.Complete.Core.QuotHonest
 
 end
