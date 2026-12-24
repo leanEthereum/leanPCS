@@ -5,6 +5,7 @@ public import Pi1.Complete.Core.Rel.AtT.Constraint.Sha3
 public import Pi1.Complete.Core.Rel.Quot.PartSha3
 public import Pi1.Complete.Core.Rel.Quot.Sum
 public import Pi1.Complete.Core.Trace.Copies.Names
+public import Security.Pi1
 
 /-!
 # `Q_W` on the placed trace
@@ -620,6 +621,45 @@ theorem constraintParts_t_lt {shape : Spec.Pi1.Shape} {gamma : E} {part : Constr
   rw [partOf_t]
   exact opcode_lt ht
 
+/-- **The deployed shapes meet `constraint_exact`'s bounds**: `SHA3`'s height (15 at 128 signatures, 11 at 8)
+passes the coordinate check, every table's height is at most 24, the memory's log size at most 30. -/
+theorem deployed_shape_facts {shape : Spec.Pi1.Shape} (hs : shape ∈ Security.Pi1.shapes) :
+    coordOK (shape.heights.getD Spec.KeccakVm.opSha3 0) = true ∧
+      (∀ t < Spec.KeccakVm.nTables, shape.heights.getD t 0 ≤ 24) ∧ shape.logMemory ≤ 30 := by
+  simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl
+  · have h : Spec.Pi1.Data.reference.heights.getD Spec.KeccakVm.opSha3 0 = 15 := by decide
+    exact ⟨by rw [h]; exact coordOK_15, by decide, by decide⟩
+  · have h : Spec.Pi1.Data.bench8.heights.getD Spec.KeccakVm.opSha3 0 = 11 := by decide
+    exact ⟨by rw [h]; exact coordOK_11, by decide, by decide⟩
+
+/-- **`constraint_exact` at a deployed shape**: the trace's facts and its shape's sizes and heights those of a shape
+of `Security.Pi1.shapes` (`traceOf_shape`) are all it takes. -/
+theorem constraint_exact_deployed {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
+    {shape : Spec.Pi1.Shape} (hF : TraceFacts trace program publicInput) (hs : shape ∈ Security.Pi1.shapes)
+    (hh : trace.shape.heights = shape.heights) (hlm : trace.shape.logMemory = shape.logMemory) (gamma : E) :
+    let lm := trace.shape.logMemory
+    let memory := (List.range 4).map fun k ↦ novelK lm (trace.memory.getD k #[])
+    let words := (List.range 4).map fun k ↦ Spec.Pi1.beWord ((trace.publicInput.drop (8 * k)).take 8)
+    let lines := [(K.ofLane (words.getD 0 0), K.ofLane (words.getD 2 0)),
+      (K.ofLane (words.getD 1 0), K.ofLane (words.getD 3 0)), (0, 0)]
+    let publicPart := publicQuotient lm (memory.take 3) (constraintParts trace.shape gamma).2 lines
+    let qp := fun a ↦ publicPart.novel.getD a 0
+    let tableParts := (constraintParts trace.shape gamma).1.map fun part ↦
+      constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)
+    (∀ table ∈ Spec.KeccakVm.tables, ∀ p,
+      numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
+        nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) *
+          digitPoly (trace.shape.heights.getD table.opcode 0)) ∧
+      pubNum lm (memory.take 3) (constraintParts trace.shape gamma).2 lines =
+        nov 0 Spec.Membership.basisSize qp * digitPoly 1 ∧
+      (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).holds = true ∧
+      (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).fits = true ∧
+      ∀ a, (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).novel.getD a 0 =
+        ((constraintParts trace.shape gamma).1.map fun part ↦ quoOfT trace part a).sum + qp a := by
+  obtain ⟨hok, hsmall, h30⟩ := deployed_shape_facts hs
+  exact constraint_exact hF (by rw [hh]; exact hok) (by rw [hh]; exact hsmall) (by rw [hlm]; exact h30) gamma
+
 end Pi1.Complete.Core.QuotHonest
 
 end
@@ -650,3 +690,9 @@ end
 
 /-- info: 'Pi1.Complete.Core.QuotHonest.copy_row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.copy_row
+
+/-- info: 'Pi1.Complete.Core.QuotHonest.deployed_shape_facts' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.deployed_shape_facts
+
+/-- info: 'Pi1.Complete.Core.QuotHonest.constraint_exact_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.constraint_exact_deployed
