@@ -299,12 +299,11 @@ theorem getElem?_of_le {r r' : Recorder} (hle : Le r r') {a : Nat} (ha : a < r.n
   obtain ⟨t, ht⟩ := hle.nodes
   rw [← ht, List.getElem?_append_left (by simpa using ha)]
 
-/-- The valuation grows with the recorder when the roots are unchanged. -/
-theorem valOf_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') (hroots : r'.roots = r.roots) :
-    (valOf env r).Le (valOf env r') := by
+/-- The valuation grows with the recorder, its roots extended. -/
+theorem valOf_leV {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') : (valOf env r).LeV (valOf env r') := by
   have hl := hle.nodes.length_le
   simp only [Array.length_toList] at hl
-  refine ⟨?_, fun a ha ↦ ?_, ?_⟩
+  refine ⟨?_, fun a ha ↦ ?_, hle.roots⟩
   · simp only [valOf]; omega
   · rw [valOf_size hg] at ha
     refine ⟨?_, ?_⟩
@@ -314,7 +313,12 @@ theorem valOf_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') (hr
       · exact (valE_of_le hg hle ha).symm
     · simp only [valOf]
       exact (getElem?_of_le hle ha).symm
-  · simp only [valOf, hroots]
+
+/-- The valuation grows with the recorder when the roots are unchanged. -/
+theorem valOf_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') (hroots : r'.roots = r.roots) :
+    (valOf env r).Le (valOf env r') := by
+  have h := valOf_leV (env := env) hg hle
+  exact ⟨h.1, h.2.1, by simp only [valOf, hroots]⟩
 
 /-! ## The channel a recorder stands for -/
 

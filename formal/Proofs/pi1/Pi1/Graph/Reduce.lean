@@ -40,21 +40,6 @@ instance : Rel RootTag Unit where
     · rw [← (h.2.1 _ h2).2, h4]
     · rw [← (h.2.1 _ h3).2, h5]
 
-theorem valOf_leV {r r' : Recorder} (hg : Good r) (hle : Le r r') : (valOf env r).LeV (valOf env r') := by
-  have hl := hle.nodes.length_le
-  simp only [Array.length_toList] at hl
-  refine ⟨?_, fun a ha ↦ ?_, ?_⟩
-  · simp only [valOf]; omega
-  · rw [valOf_size hg] at ha
-    refine ⟨?_, ?_⟩
-    · simp only [valOf]
-      split
-      · rfl
-      · exact (valE_of_le hg hle ha).symm
-    · simp only [valOf]
-      exact (getElem?_of_le hle ha).symm
-  · exact hle.roots
-
 theorem chanOf_moved {r r' : Recorder} (hg : Good r) (hle : Le r r') (hz : r'.zero = r.zero)
     (hs : r'.state = r.state) (ha : r'.absorbed = r.absorbed) :
     chanOf env r' = { chanOf env r with cursor := r'.cursor } := by
