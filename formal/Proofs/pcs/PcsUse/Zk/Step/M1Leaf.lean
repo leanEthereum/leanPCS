@@ -596,8 +596,143 @@ theorem attempt_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate
         exact .inl (attemptHidden_of_not_opened hvalid data o p v z' σ' x hx coins hgood
           hwithin hrange)
 
+/-- After an accepted answer to `plant`, the strategies on masks and on the masks with a later
+table replaced are followed alike: both attempt the first masks. -/
+theorem same_strategy_accepted_succ {n : Nat} (pick : Pick n) (logInvRate : Nat)
+    (g : Vector K (2 ^ (n + 2)) → Vector K (2 ^ (n + 2))) (j : Nat) {r : List E × List E}
+    (hacc : (r.2.all fun y ↦ !inK y) = true) (τ : GHistory n) :
+    ∀ l, Same (gameStrategy pick logInvRate l) (gameStrategy pick logInvRate (l.modify (j + 1) g))
+      (⟨.plant, r⟩ :: τ)
+  | [] => by
+    simp only [List.modify_nil]
+    exact same_refl _ _
+  | m :: rest => by
+    simp only [List.modify_succ_cons, gameStrategy]
+    refine same_query_cons_self ?_
+    simp only [hacc, ↓reduceIte]
+    exact same_refl _ _
+
+/-- After a refused answer to `plant`, the strategies on masks and on the masks with the first
+table replaced are followed alike: both go on with the rest. -/
+theorem same_strategy_refused_zero {n : Nat} (pick : Pick n) (logInvRate : Nat)
+    (g : Vector K (2 ^ (n + 2)) → Vector K (2 ^ (n + 2))) {r : List E × List E}
+    (hacc : ¬(r.2.all fun y ↦ !inK y) = true) (τ : GHistory n) :
+    ∀ l, Same (gameStrategy pick logInvRate l) (gameStrategy pick logInvRate (l.modify 0 g))
+      (⟨.plant, r⟩ :: τ)
+  | [] => by
+    simp only [List.modify_nil]
+    exact same_refl _ _
+  | m :: rest => by
+    simp only [List.modify_zero_cons, gameStrategy]
+    refine same_query_cons_self ?_
+    simp only [hacc]
+    exact same_refl _ _
+
+/-- After an accepted answer to `plant`, a leaf of the first masks hidden in the attempt is
+hidden. -/
+theorem leafFamily_accepted_zero {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
+    {r : List E × List E} (hacc : (r.2.all fun y ↦ !inK y) = true) {τ : GHistory n} {x : Nat}
+    (h : AttemptHidden logInvRate data r.1 τ x) :
+    LeafFamily logInvRate data (⟨.plant, r⟩ :: τ) 0 x := by
+  obtain ⟨T, inst, κ, hcard, hsame, hinj⟩ := h
+  refine ⟨T, inst, κ, hcard, fun t l ↦ ?_, hinj⟩
+  cases l with
+  | nil =>
+    simp only [List.modify_nil]
+    exact same_refl _ _
+  | cons m rest =>
+    simp only [List.modify_zero_cons, gameStrategy]
+    refine same_query_cons_self ?_
+    simp only [hacc, ↓reduceIte]
+    exact hsame t m
+
+/-- After an accepted answer to `plant`, a leaf of the first masks sent in the attempt is sent. -/
+theorem leafSent_accepted_zero {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
+    {r : List E × List E} (hacc : (r.2.all fun y ↦ !inK y) = true) {τ : GHistory n} {x : Nat}
+    (h : AttemptSent logInvRate data r.1 τ x) :
+    LeafSent logInvRate data (⟨.plant, r⟩ :: τ) 0 x := by
+  refine fun l m hm ↦ ?_
+  cases l with
+  | nil => exact absurd hm (by simp)
+  | cons m₀ rest =>
+    obtain rfl : m₀ = m := by simpa using hm
+    refine ⟨fun q hreach ↦ ?_, fun a hfol ↦ ?_⟩
+    · rw [gameStrategy, Rpm.Free.reaches_query_cons_self_iff] at hreach
+      simp only [hacc, ↓reduceIte] at hreach
+      exact ((h m₀).1 q hreach).cons _
+    · rw [gameStrategy, Rpm.Free.follows_query_cons_self_iff] at hfol
+      simp only [hacc, ↓reduceIte] at hfol
+      exact ((h m₀).2 a hfol).cons _
+
+/-- After a refused answer to `plant`, a leaf of the masks `j` of the rest hidden along the rest of
+the history is a leaf of the masks `j + 1` hidden. -/
+theorem leafFamily_refused_succ {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
+    {r : List E × List E} (hacc : ¬(r.2.all fun y ↦ !inK y) = true) {τ : GHistory n} {j x : Nat}
+    (h : LeafFamily logInvRate data τ j x) :
+    LeafFamily logInvRate data (⟨.plant, r⟩ :: τ) (j + 1) x := by
+  obtain ⟨T, inst, κ, hcard, hsame, hinj⟩ := h
+  refine ⟨T, inst, κ, hcard, fun t l ↦ ?_, hinj⟩
+  cases l with
+  | nil =>
+    simp only [List.modify_nil]
+    exact same_refl _ _
+  | cons m rest =>
+    simp only [List.modify_succ_cons, gameStrategy]
+    refine same_query_cons_self ?_
+    simp only [hacc]
+    exact hsame t rest
+
+/-- After a refused answer to `plant`, a leaf of the masks `j` of the rest sent along the rest of
+the history is a leaf of the masks `j + 1` sent. -/
+theorem leafSent_refused_succ {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
+    {r : List E × List E} (hacc : ¬(r.2.all fun y ↦ !inK y) = true) {τ : GHistory n} {j x : Nat}
+    (h : LeafSent logInvRate data τ j x) :
+    LeafSent logInvRate data (⟨.plant, r⟩ :: τ) (j + 1) x := by
+  refine fun l m hm ↦ ?_
+  cases l with
+  | nil => exact absurd hm (by simp)
+  | cons m₀ rest =>
+    have hm' : rest[j]? = some m := by simpa using hm
+    refine ⟨fun q hreach ↦ ?_, fun a hfol ↦ ?_⟩
+    · rw [gameStrategy, Rpm.Free.reaches_query_cons_self_iff] at hreach
+      simp only [hacc] at hreach
+      exact ((h rest m hm').1 q hreach).cons _
+    · rw [gameStrategy, Rpm.Free.follows_query_cons_self_iff] at hfol
+      simp only [hacc] at hfol
+      exact ((h rest m hm').2 a hfol).cons _
+
+/-- **An attempt's hypotheses on a history that is not bad**: after an accepted answer `r` to
+`plant`, the leaves have good challenges alone at `r.1`, and every later answer to `announce`
+claims the data's value, at `r.1`, with good challenges for each leaf the opening does not open. -/
+theorem attempt_hyps_of_not_leafBad {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
+    {r : List E × List E} (hacc : (r.2.all fun y ↦ !inK y) = true) {τ : GHistory n}
+    (hbad : ¬LeafBad logInvRate data (⟨.plant, r⟩ :: τ)) :
+    (∀ leaf < 2 ^ (n - 4 + logInvRate), ∃ (p : Vector E n) (coins : Level0Coins),
+      ZkLayout.good n logInvRate p r.1 coins ∧ coins.queries = [leaf]) ∧
+    ∀ (o : E) (p : Vector E n) (v : E) (z' : List E),
+      (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ →
+        v = ZkLayout.value data p ∧ z' = r.1 ∧
+          ∀ leaf < 2 ^ (n - 4 + logInvRate), ¬OpenedAt (iopPart τ) leaf →
+            ∃ coins : Level0Coins,
+              ZkLayout.good n logInvRate p z' { coins with queries := leaf :: coins.queries } ∧
+                Within coins (iopPart τ) ∧
+                  ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf := by
+  refine ⟨fun leaf hleaf ↦ ?_, fun o p v z' hmem ↦ ⟨?_, ?_, ?_⟩⟩
+  · by_contra hc
+    exact hbad (.inr (.inl ⟨r, List.mem_cons_self, hacc, leaf, hleaf, hc⟩))
+  · by_contra hv
+    exact hbad (.inl (.inr ⟨o, p, v, z', List.mem_cons_of_mem _ hmem, .inl hv⟩))
+  · by_contra hz'
+    exact hbad (.inl (.inr ⟨o, p, v, z', List.mem_cons_of_mem _ hmem,
+      .inr (.inl ⟨r, List.mem_cons_self, hacc, fun h ↦ hz' h.symm⟩)⟩))
+  · intro leaf hleaf hop
+    by_contra hc
+    exact hbad (.inr (.inr ⟨o, p, v, z', List.mem_cons_of_mem _ hmem, leaf, hleaf, hop, hc⟩))
+
 /-- **Each leaf of each masks is hidden by a family of shifts or sent**, along a history that is
-not bad. -/
+not bad. By induction on the history: before an answer to `plant`, every strategy is followed
+alike; after an accepted one, the first masks are attempted (`attempt_cases`) and the others kept;
+after a refused one, the first masks are kept and the others are the rest's. -/
 theorem leaf_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (ZkLayout.dataLen n)) :
     ∀ τ : GHistory n, ¬LeafBad logInvRate data τ → ∀ i x : Nat, x < 2 ^ (n - 4 + logInvRate) →
@@ -616,106 +751,19 @@ theorem leaf_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
       by_cases hacc : (r.2.all fun y ↦ !inK y) = true
       · cases i with
         | succ j =>
-          refine .inl (leafFamily_of_same hvalid data hx fun g l ↦ ?_)
-          cases l with
-          | nil =>
-            simp only [List.modify_nil]
-            exact same_refl _ _
-          | cons m rest =>
-            simp only [List.modify_succ_cons, gameStrategy]
-            refine same_query_cons_self ?_
-            simp only [hacc, ↓reduceIte]
-            exact same_refl _ _
+          exact .inl (leafFamily_of_same hvalid data hx fun g l ↦
+            same_strategy_accepted_succ _ _ g j hacc τ l)
         | zero =>
-          have hz : r.1 = r.2 ∧ r.1.length = n + 2 := by
-            by_contra hne
-            exact hbad (.inl (.inl ⟨r, List.mem_cons_self, by tauto⟩))
-          have hclause : ∀ leaf < 2 ^ (n - 4 + logInvRate),
-              ∃ (p : Vector E n) (coins : Level0Coins),
-                ZkLayout.good n logInvRate p r.1 coins ∧ coins.queries = [leaf] := fun leaf hleaf ↦ by
-            by_contra hc
-            exact hbad (.inr (.inl ⟨r, List.mem_cons_self, hacc, leaf, hleaf, hc⟩))
-          have hσ : ∀ (o : E) (p : Vector E n) (v : E) (z' : List E),
-              (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ →
-                v = ZkLayout.value data p ∧ z' = r.1 ∧
-                  ∀ leaf < 2 ^ (n - 4 + logInvRate), ¬OpenedAt (iopPart τ) leaf →
-                    ∃ coins : Level0Coins,
-                      ZkLayout.good n logInvRate p z' { coins with queries := leaf :: coins.queries } ∧
-                        Within coins (iopPart τ) ∧
-                          ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf := by
-            intro o p v z' hmem
-            refine ⟨?_, ?_, ?_⟩
-            · by_contra hv
-              exact hbad (.inl (.inr ⟨o, p, v, z', List.mem_cons_of_mem _ hmem, .inl hv⟩))
-            · by_contra hz'
-              exact hbad (.inl (.inr ⟨o, p, v, z', List.mem_cons_of_mem _ hmem,
-                .inr (.inl ⟨r, List.mem_cons_self, hacc, fun h ↦ hz' h.symm⟩)⟩))
-            · intro leaf hleaf hop
-              by_contra hc
-              exact hbad (.inr (.inr ⟨o, p, v, z', List.mem_cons_of_mem _ hmem, leaf, hleaf, hop,
-                hc⟩))
-          rcases attempt_cases hvalid data r.1 hclause τ hσ x hx with hfam | hsent
-          · obtain ⟨T, inst, κ, hcard, hsame, hinj⟩ := hfam
-            refine .inl ⟨T, inst, κ, hcard, fun t l ↦ ?_, hinj⟩
-            cases l with
-            | nil =>
-              simp only [List.modify_nil]
-              exact same_refl _ _
-            | cons m rest =>
-              simp only [List.modify_zero_cons, gameStrategy]
-              refine same_query_cons_self ?_
-              simp only [hacc, ↓reduceIte]
-              exact hsame t m
-          · refine .inr fun l m hm ↦ ?_
-            cases l with
-            | nil => exact absurd hm (by simp)
-            | cons m₀ rest =>
-              obtain rfl : m₀ = m := by simpa using hm
-              refine ⟨fun q hreach ↦ ?_, fun a hfol ↦ ?_⟩
-              · rw [gameStrategy, Rpm.Free.reaches_query_cons_self_iff] at hreach
-                simp only [hacc, ↓reduceIte] at hreach
-                exact ((hsent m₀).1 q hreach).cons _
-              · rw [gameStrategy, Rpm.Free.follows_query_cons_self_iff] at hfol
-                simp only [hacc, ↓reduceIte] at hfol
-                exact ((hsent m₀).2 a hfol).cons _
+          obtain ⟨hclause, hσ⟩ := attempt_hyps_of_not_leafBad hacc hbad
+          exact (attempt_cases hvalid data r.1 hclause τ hσ x hx).imp
+            (leafFamily_accepted_zero hacc) (leafSent_accepted_zero hacc)
       · cases i with
         | zero =>
-          refine .inl (leafFamily_of_same hvalid data hx fun g l ↦ ?_)
-          cases l with
-          | nil =>
-            simp only [List.modify_nil]
-            exact same_refl _ _
-          | cons m rest =>
-            simp only [List.modify_zero_cons, gameStrategy]
-            refine same_query_cons_self ?_
-            simp only [hacc]
-            exact same_refl _ _
+          exact .inl (leafFamily_of_same hvalid data hx fun g l ↦
+            same_strategy_refused_zero _ _ g hacc τ l)
         | succ j =>
-          rcases leaf_cases hvalid data τ (fun h ↦ hbad (leafBad_cons_plant r h)) j x hx with
-            hfam | hsent
-          · obtain ⟨T, inst, κ, hcard, hsame, hinj⟩ := hfam
-            refine .inl ⟨T, inst, κ, hcard, fun t l ↦ ?_, hinj⟩
-            cases l with
-            | nil =>
-              simp only [List.modify_nil]
-              exact same_refl _ _
-            | cons m rest =>
-              simp only [List.modify_succ_cons, gameStrategy]
-              refine same_query_cons_self ?_
-              simp only [hacc]
-              exact hsame t rest
-          · refine .inr fun l m hm ↦ ?_
-            cases l with
-            | nil => exact absurd hm (by simp)
-            | cons m₀ rest =>
-              have hm' : rest[j]? = some m := by simpa using hm
-              refine ⟨fun q hreach ↦ ?_, fun a hfol ↦ ?_⟩
-              · rw [gameStrategy, Rpm.Free.reaches_query_cons_self_iff] at hreach
-                simp only [hacc] at hreach
-                exact ((hsent rest m hm').1 q hreach).cons _
-              · rw [gameStrategy, Rpm.Free.follows_query_cons_self_iff] at hfol
-                simp only [hacc] at hfol
-                exact ((hsent rest m hm').2 a hfol).cons _
+          exact (leaf_cases hvalid data τ (fun h ↦ hbad (leafBad_cons_plant r h)) j x hx).imp
+            (leafFamily_refused_succ hacc) (leafSent_refused_succ hacc)
 
 /-- **A guess meets a hidden leaf rarely, given that the strategy reaches a move.** After a
 history that is not bad, bytes that the history and the move do not send for the tree of level
