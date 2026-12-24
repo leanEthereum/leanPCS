@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Parameters/Flock.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/Lv42/Lv42/Parameters/Flock.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Parameters.Flock
@@ -52,9 +52,6 @@ skip domain is `φ_8(0), …, φ_8(63)` and its coset `φ_8(64), …, φ_8(127)`
 
 namespace Flock
 
-/-- Log-size of a witness block of leanVM's hash circuit: `2 ^ 14` positions. -/
-abbrev kBlock : ℕ := 14
-
 /-- The univariate skip replaces the low `6` coordinates; `2 ^ 6 = 64` bits pack into one `K`
 element. -/
 abbrev kSkip : ℕ := 6
@@ -94,10 +91,6 @@ def mediumCoord (j : ℕ) : E := g0 ^ 2 ^ j / (1 + g0 ^ 2 ^ j)
 def fixedPoint : Vector E 7 :=
   #v[ofK (phi8 fixedBytes[0]), ofK (phi8 fixedBytes[1]), ofK (phi8 fixedBytes[2]),
     mediumCoord 0, mediumCoord 1, mediumCoord 2, mediumCoord 3]
-
-/-- The Frobenius shifts of the six stages of the ring-switching map: stage `p` adds
-`f_p · a^(2^(2^(5 − p)))`. -/
-def ringShifts : Vector ℕ 6 := #v[32, 16, 8, 4, 2, 1]
 
 end Flock
 

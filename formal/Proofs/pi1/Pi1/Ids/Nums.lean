@@ -132,11 +132,6 @@ theorem degTotal_le {S : Shape} (hs : S ∈ Security.Pi1.shapes) : degTotal S �
   · exact degTotal_reference
   · exact degTotal_bench8
 
-theorem relCountOf_le {S : Shape} (hs : S ∈ Security.Pi1.shapes) : relCountOf S ≤ 189 := by
-  rcases shapes_cases hs with rfl | rfl
-  · rw [relCountOf_reference]; norm_num
-  · rw [relCountOf_bench8]
-
 end Pi1.Ids
 
 end

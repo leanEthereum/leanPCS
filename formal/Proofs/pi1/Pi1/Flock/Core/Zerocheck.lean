@@ -84,16 +84,6 @@ theorem sampledTables_ne {n' f₀ ns : ℕ} (h : n' = f₀ + ns) {fixed : Fin f�
   rw [← hb'] at this
   exact hb this
 
-omit [DecidableEq F] [Fintype ι] [DecidableEq ι] in
-/-- **The point**: Boolean residuals, not all zero, stay so at `τ` unless a sampled coordinate is
-bad. -/
-theorem point_phase {n' f₀ ns : ℕ} (h : n' = f₀ + ns) {fixed : Fin f₀ → F} (hf : HFixed fixed)
-    {R : ι → Cube n' → F} (hbool : ∀ i b, R i b = 0 ∨ R i b = 1) (hne : ∃ i b, R i b ≠ 0)
-    {τs : Fin ns → F} (hgood : ∀ j, τs j ∉ pointBad ns (sampledTables h fixed R) τs j) :
-    ∃ i, mle (R i) (fullPoint h fixed τs) ≠ 0 := by
-  obtain ⟨i, hi⟩ := point_escape ns _ τs (sampledTables_ne h hf hbool hne) hgood
-  exact ⟨i, by rwa [mle_fullPoint]⟩
-
 /-! ## The rounds and the constant position -/
 
 /-- **A zerocheck round's bad challenges**: the sumcheck's when the round's claim is false, the
@@ -147,35 +137,10 @@ theorem zc_rounds {n : ℕ} (node : Bool × ι → F) (A B Z : ι → Cube n →
       exact hj
     · exact escape j.castSucc hcl
 
-/-- **The zerocheck's soundness.** A nonzero residual (Boolean, with `F_2`-independent fixed
-weights) or a nonzero constant-position table leaves the terminal values wrong or the table
-nonzero at the challenges, unless a sampled coordinate, the skip challenge or a round's challenge
-is bad. -/
-theorem zerocheck_sound {n' f₀ ns : ℕ} (h : n' = f₀ + ns) {node : Bool × ι → F}
-    (hinj : Function.Injective node) {fixed : Fin f₀ → F} (hf : HFixed fixed)
-    (A B Z : ι → Cube n' → F) (pin : Cube n' → F)
-    (hbool : ∀ i b, A i b * B i b + Z i b = 0 ∨ A i b * B i b + Z i b = 1)
-    (τs : Fin ns → F) (cv : ι → F) (z : F) (q : Fin n' → F[X]) (χ : Fin n' → F) (va vb vc : F)
-    (hc : Consistent 2 (fun i ↦ some (fullPoint h fixed τs i)) ((interp node cv).eval z) q χ)
-    (hend : claimAt ((interp node cv).eval z) q χ (Fin.last n') = va * vb + vc)
-    (hdoom : (∃ i b, A i b * B i b + Z i b ≠ 0) ∨ pin ≠ 0)
-    (hτ : ∀ j, τs j ∉ pointBad ns
-      (sampledTables h fixed fun i b ↦ A i b * B i b + Z i b) τs j)
-    (hz : z ∉ skipBad node A B Z (fullPoint h fixed τs) cv)
-    (hχ : ∀ j, χ j ∉ zcBad node A B Z pin (fullPoint h fixed τs) z ((interp node cv).eval z) q χ j) :
-    ¬ (va = skipVal node A z χ ∧ vb = skipVal node B z χ ∧ vc = skipVal node Z z χ) ∨
-      mle pin χ ≠ 0 := by
-  have hdoom' : (interp node cv).eval z ≠
-      cubeSum (fun i ↦ some (fullPoint h fixed τs i)) (zcFun node A B Z z) ∨ pin ≠ 0 := by
-    rcases hdoom with hr | hp
-    · exact Or.inl (skip_escape hinj A B Z _ cv (point_phase h hf hbool hr hτ) hz)
-    · exact Or.inr hp
-  rcases zc_rounds node A B Z pin _ z _ q χ hc hdoom' hχ with hl | hp
-  · refine Or.inl fun ⟨ha, hb, hz⟩ ↦ hl ?_
-    rw [hend, ha, hb, hz]
-    rfl
-  · exact Or.inr hp
-
 end FlockSound
 
 end
+
+/-- info: 'FlockSound.card_zcBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms FlockSound.card_zcBad_le

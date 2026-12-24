@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Arithmetization/Bytecode.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/Lv42/Lv42/Arithmetization/Bytecode.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Bytecode
@@ -76,8 +76,6 @@ def derefMode? (fpc ffp : K) : Option DerefMode :=
   else if fpc = 0 ∧ ffp = 1 then some .fp
   else none
 
-/-! ## The bus entry and the sixteen slots -/
-
 /-! ## The decoder -/
 
 /-- The opcode of a code, if it is one of the five. -/
@@ -134,57 +132,9 @@ theorem derefMode?_eq_some_iff {fpc ffp : K} {m : DerefMode} :
 theorem opcode?_code (o : Opcode) : opcode? o.code = some o := by
   cases o <;> simp [opcode?, Opcode.code_injective.eq_iff]
 
-/-- A word decodes to an opcode exactly when it is that opcode's code. -/
-theorem opcode?_eq_some_iff {a : K} {o : Opcode} : opcode? a = some o ↔ a = o.code := by
-  constructor
-  · intro h
-    unfold opcode? at h
-    split_ifs at h <;> cases h <;> assumption
-  · rintro rfl
-    exact opcode?_code o
-
-/-- Slot 3 is the opcode. -/
-theorem entry_getElem_zero (i : Instr) : (entry i)[0] = i.opcode.code := by
-  cases i <;> rfl
-
 /-- Every instruction's entry decodes to it. -/
 theorem decode_entry (i : Instr) : decode (entry i) = some i := by
   cases i <;> simp [decode, entry, opcode?_code, derefMode?_flags, ofLimbs_limb]
-
-/-- `decode` is the exact inverse of `entry`: a vector decodes to an instruction only when it is
-that instruction's entry. -/
-theorem decode_eq_some_iff {v : Vector K 8} {i : Instr} : decode v = some i ↔ v = entry i := by
-  constructor
-  · intro h
-    unfold decode at h
-    rcases hop : opcode? v[0] with _ | op
-    · rw [hop] at h
-      cases h
-    · rw [hop] at h
-      rw [opcode?_eq_some_iff] at hop
-      cases op <;> dsimp only at h
-      case deref =>
-        rcases hm : derefMode? v[4] v[5] with _ | mode
-        · rw [hm] at h
-          cases h
-        · rw [hm] at h
-          dsimp only at h
-          rw [derefMode?_eq_some_iff, Prod.mk.injEq] at hm
-          split_ifs at h with hz
-          cases h
-          refine Vector.ext fun j hj ↦ ?_
-          interval_cases j <;> simp [entry, hop, hm.1, hm.2, hz.1, hz.2]
-      all_goals
-        split_ifs at h with hz
-        cases h
-        refine Vector.ext fun j hj ↦ ?_
-        interval_cases j <;> simp [entry, hop, hz]
-  · rintro rfl
-    exact decode_entry i
-
-/-- A vector decodes to nothing exactly when it is no instruction's entry. -/
-theorem decode_eq_none_iff {v : Vector K 8} : decode v = none ↔ ∀ i, v ≠ entry i := by
-  simp only [Option.eq_none_iff_forall_ne_some, ne_eq, decode_eq_some_iff]
 
 /-- A `DEREF` tuple with free flags decodes exactly to the `DEREF` with its operands and the store
 mode whose flags it carries; a pair that is no mode's decodes to nothing. -/
@@ -202,18 +152,6 @@ theorem decode_deref_eq_some_iff {o1 o2 o3 fpc ffp : K} {i : Instr} :
       exact ⟨mode, h.symm, derefMode?_eq_some_iff.mp hm⟩
   · rintro ⟨mode, rfl, hf⟩
     rw [derefMode?_eq_some_iff.mpr hf]
-
-/-- Distinct instructions have distinct entries. -/
-theorem entry_injective : Function.Injective entry := by
-  intro i j h
-  have hi := decode_entry i
-  rw [h, decode_entry] at hi
-  exact (Option.some.inj hi).symm
-
-/-- The sixteen slots: the entry at slots 3 to 10, zero elsewhere (specification §8.1). -/
-theorem encodeSlots_getElem (i : Instr) (j : ℕ) (hj : j < 16) :
-    (encodeSlots i)[j] = if h : 3 ≤ j ∧ j < 11 then (entry i)[j - 3] else 0 := by
-  interval_cases j <;> simp [encodeSlots]
 
 /-! ## Well-formed entries -/
 

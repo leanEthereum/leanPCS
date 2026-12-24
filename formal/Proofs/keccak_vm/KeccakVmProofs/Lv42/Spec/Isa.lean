@@ -1,16 +1,15 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Spec/Isa.lean` (the leanerVM-`mumbai`-based tree) onto leanVM `3f48028f`'s
+-- Ported from `formal/Lv42/Lv42/Spec/Isa.lean` (the leanerVM-`mumbai`-based tree) onto leanVM `3f48028f`'s
 -- pins and Clean `b41c196b`.
 /-
   Lv42.Spec.Isa
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
   f0393df4, file lean_vm/LeanVM/Spec/Isa.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanVM` renamed
-  `Lv42`. Changed: the docstring of `run` cites the halting rule of leanVM `42422001`'s Rust
-  executor; the hash instruction is not ported (the Keccak VM, `KeccakVmProofs.KeccakVm`, has its `SHA3`
-  at opcode `g^5`).
+  `Lv42`. Changed: the hash instruction is not ported (the Keccak VM, `KeccakVmProofs.KeccakVm`, has its `SHA3` at
+  opcode `g^5`); the programs, runs and valid executions are not kept (the Keccak VM's are `KeccakVm.Isa`'s).
 
-  leanISA, the leanVM instruction set without its hash instruction: memory, instructions, programs, one step, valid
-  executions; and the encoding of an instruction as sixteen `K` slots.
+  leanISA, the leanVM instruction set without its hash instruction: memory, instructions, one step; and the encoding of
+  an instruction as sixteen `K` slots.
 -/
 
 module
@@ -140,19 +139,6 @@ def Instr.opcode : Instr → Opcode
   | .deref .. => .deref
   | .jump .. => .jump
 
-/-- A program: `2^logSize` instructions, instruction `i` at address `g^i`. -/
-structure Program where
-  /-- The log of the number of instructions. -/
-  logSize : ℕ
-  /-- At most `2^32` instructions. -/
-  logSize_le : logSize ≤ maxLogBytecode
-  /-- The instructions. -/
-  code : Fin (2 ^ logSize) → Instr
-
-/-- The instruction at address `pc`. -/
-noncomputable def Program.fetch (prog : Program) (pc : K) : Option Instr :=
-  (gLog? prog.logSize pc).map prog.code
-
 /-! ## One step -/
 
 /-- The registers: the program counter and the frame pointer. -/
@@ -209,74 +195,10 @@ def executeWith (read : K → Option E) (r : Regs K) : Instr → Option (Regs K)
 noncomputable def execute {κ : ℕ} (L : MemImage κ) (r : Regs K) : Instr → Option (Regs K) :=
   executeWith L.read r
 
-/-- One step: fetch the instruction at `pc` and execute it. -/
-noncomputable def step {κ : ℕ} (prog : Program) (L : MemImage κ) (r : Regs K) :
-    Option (Regs K) :=
-  prog.fetch r.pc >>= execute L r
-
 /-! ## Valid executions -/
 
 /-- The machine starts at `(pc, fp) = (1, 1)`. -/
 def Regs.initial : Regs K := ⟨1, 1⟩
-
-/-- The last bytecode slot, `g^(2^logSize − 1)`: reaching it halts the machine. -/
-def Program.finalPc (prog : Program) : K := addressOfIndex (2 ^ prog.logSize - 1)
-
-/-- The machine halts at `(finalPc, 1)`. -/
-def Regs.final (prog : Program) : Regs K := ⟨prog.finalPc, 1⟩
-
-/-- `n` steps from `r`, halting at `finalPc`: `none` if a step fails or the machine halts first.
-The machine halts when `pc` reaches `finalPc`, whatever `fp` is; a valid execution then asks
-`fp = 1` (`ValidExecution`, `Regs.final`). This is leanVM `42422001`'s rule: its executor stops
-at `pc == ending_pc`, the last slot, and fails there unless `fp` is main's frame `g^0`
-(`crates/leanvm_core/src/cpu/execute.rs:541-546`, `HaltOutsideMain`; registers start at
-`(g^0, g^0)`, `:302`). (leanerVM `6175f1a0`, for the Keccak-era leanVM, halts only at the final
-state, both registers.) -/
-noncomputable def run {κ : ℕ} (prog : Program) (L : MemImage κ) : ℕ → Regs K → Option (Regs K)
-  | 0, r => some r
-  | n + 1, r => if r.pc = prog.finalPc then none else step prog L r >>= run prog L n
-
-/-- An execution: a memory of `2^κ` words and a number of steps. -/
-structure Trace (prog : Program) where
-  /-- The log of the memory size. -/
-  κ : ℕ
-  /-- The memory. -/
-  image : MemImage κ
-  /-- The number of steps. -/
-  steps : ℕ
-
-/-- The memory has between `2^16` and `2^32` words and holds the public input in words `0`, `1`. -/
-def HasPublicBoundary {prog : Program} (input : PublicInput) (t : Trace prog) : Prop :=
-  minLogMem ≤ t.κ ∧ t.κ ≤ maxLogMem ∧
-    t.image.read (addressOfIndex 0) = some input.word0 ∧ t.image.read (addressOfIndex 1) = some input.word1
-
-/-- **A valid execution** of `prog` on `input`: the memory holds the public input, and `t.steps`
-steps from `(1, 1)` halt at `(finalPc, 1)`. -/
-def ValidExecution (prog : Program) (input : PublicInput) (t : Trace prog) : Prop :=
-  HasPublicBoundary input t ∧ run prog t.image t.steps Regs.initial = some (Regs.final prog)
-
-/-- The last instruction is not a `JUMP`: the one condition knowledge soundness puts on a
-program. leanVM's compiler always pads the last slot with a `SET`; the verifier does not check
-it, and for bytecode whose last instruction is a `JUMP` its constraints accept runs that are not
-valid executions. -/
-def SentinelSafe (prog : Program) : Prop :=
-  (prog.code ⟨2 ^ prog.logSize - 1, Nat.sub_lt (Nat.two_pow_pos _) (by decide)⟩).opcode ≠ .jump
-
-/-! ## Instruction counts -/
-
-/-- The number of instructions of opcode `op` executed in `n` steps from `r`, stepping as `run`
-does; the count stops at a step that fails. -/
-noncomputable def runCount {κ : ℕ} (prog : Program) (L : MemImage κ) (op : Opcode) :
-    ℕ → Regs K → ℕ
-  | 0, _ => 0
-  | n + 1, r =>
-    match prog.fetch r.pc, step prog L r with
-    | some ins, some r' => (if ins.opcode = op then 1 else 0) + runCount prog L op n r'
-    | _, _ => 0
-
-/-- The number of instructions of opcode `op` an execution executes. -/
-noncomputable def Trace.count {prog : Program} (t : Trace prog) (op : Opcode) : ℕ :=
-  runCount prog t.image op t.steps Regs.initial
 
 end
 end Lv42.Semantics
@@ -306,12 +228,6 @@ def entry : Instr → Vector K 8
   | .deref o1 o2 o3 mode =>
       #v[Opcode.deref.code, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0]
   | .jump oc od of => #v[Opcode.jump.code, oc, od, of, 0, 0, 0, 0]
-
-/-- The sixteen slots of an instruction (specification §8.1): the entry at slots 3 to 10, zero
-elsewhere. -/
-def encodeSlots (i : Instr) : Vector K 16 :=
-  let e := entry i
-  #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], 0, 0, 0, 0, 0]
 
 end
 end Lv42.Arithmetization

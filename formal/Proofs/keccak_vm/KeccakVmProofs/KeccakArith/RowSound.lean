@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakArith/KeccakArith/RowSound.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakArith/KeccakArith/RowSound.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 module
 
@@ -69,9 +69,6 @@ theorem sha3_row_sound (env : Environment K)
 /-- A lane of a sum is the `XOR` of the lanes. -/
 theorem lane_add (a b : K) : (a + b).lane = a.lane ^^^ b.lane := rfl
 
-/-- The zero element's lane is zero. -/
-theorem lane_zero : (0 : K).lane = 0 := rfl
-
 section Stack
 
 variable (F : KeccakFlockSpec) (prog : KeccakVm.Program) (s : Lv42.Protocol.LeanIsa.Sizes)
@@ -140,24 +137,6 @@ theorem sha3Relation_stackRow (h : KeccakAux F prog s q) (t : Fin (2 ^ s.τ 5)) 
   unfold Sha3Relation sha3Step
   rw [hout, hin]
   exact hstep
-
-/-- **Per-row soundness on the stack**: on a stack with `KeccakAux`, an executed `SHA3` row whose pulls carry their
-guarantees (its 26 memory pulls are reads of the image the data names, as Lv42's bus soundness makes them) is a step:
-its cells are bound to the image and the Keccak VM executes its `SHA3` to `(g·pc, fp)`. -/
-theorem sha3_stackRow_sound (h : KeccakAux F prog s q) (t : Fin (2 ^ s.τ 5)) (ht : t.val < s.rows 5)
-    (data : ProverData K)
-    (hg : ((component sha3Table) : Air.Flat.Component K).operations.FullGuarantees
-      (Environment.fromArray (Array.ofFn (stackCells prog s q t)) data)) :
-    Sha3Bindings (imageOf data).2 (stackRow prog s q t) ∧
-      KeccakVm.executeWith (imageOf data).2.read ⟨(stackRow prog s q t).pc, (stackRow prog s q t).fp⟩
-          (stackRow prog s q t).instr =
-        some ⟨g * (stackRow prog s q t).pc, (stackRow prog s q t).fp⟩ := by
-  have hr : ((component sha3Table) : Air.Flat.Component K).rowInput
-      (Environment.fromArray (Array.ofFn (stackCells prog s q t)) data) = stackRow prog s q t :=
-    valueFromOffset_ofFn _ _
-  have := sha3_row_sound _ (hr ▸ sha3Relation_stackRow F prog s q h t ht) hg
-  rw [hr] at this
-  exact this
 
 end Stack
 

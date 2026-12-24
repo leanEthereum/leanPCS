@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Protocol/Stack.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/Lv42/Lv42/Protocol/Stack.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Protocol.Stack
@@ -14,7 +14,7 @@
 module
 
 public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
-public import KeccakVmProofs.Lv42.Protocol.ToCompPoly.AmbientStacking
+public import KeccakVmProofs.Lv42.Protocol.ToCompPoly.Stacking
 
 /-!
 # The stack of columns
@@ -85,17 +85,6 @@ def Layout.comap {μ : ℕ} {ι ι' : Type} {κ : ι → ℕ} {κ' : ι' → ℕ
     conv_lhs => rw [hz]
     rw [eval₂Mle_cast, L.read_eval]
 
-/-- The union of two layouts: a left column is read through `L₁`, a right column through
-`L₂`. -/
-def Layout.piecewise {μ : ℕ} {ι₁ ι₂ : Type} {κ₁ : ι₁ → ℕ} {κ₂ : ι₂ → ℕ} (L₁ : Layout μ ι₁ κ₁)
-    (L₂ : Layout μ ι₂ κ₂) : Layout μ (ι₁ ⊕ ι₂) (Sum.elim κ₁ κ₂) where
-  extend
-    | .inl c => L₁.extend c
-    | .inr c => L₂.extend c
-  read_eval q
-    | .inl c => L₁.read_eval q c
-    | .inr c => L₂.read_eval q c
-
 namespace Blocks
 
 /-! ## Stacking and reading columns -/
@@ -151,66 +140,7 @@ def layout (hμ : B.total ≤ 2 ^ μ) : Layout μ (Fin B.n) B.size where
   extend := B.extendPoint hμ
   read_eval := fun q b z ↦ by rw [readWith_extendPoint]; exact B.readColumn_eval hμ q b z
 
-/-! ## Strided slots of a block -/
-
-/-- Reading through a strided lift: the column at slot `slot c` of block `b` is the low slice
-at that slot of the block read off the stack. -/
-private theorem readWith_strided (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (k : ℕ) {ι : Type}
-    {κ : ι → ℕ} (slot : ι → Fin (2 ^ k)) (h : ∀ c, B.size b = k + κ c) (q : Column μ)
-    (c : ι) :
-    (Layout.readWith (fun c (z : Vector E (κ c)) ↦
-        B.extendPoint hμ b (Vector.cast (h c).symm ((boolVec (slot c) : Vector E k) ++ z)))
-        q c).values =
-      sliceLow (Vector.cast (congrArg (2 ^ ·) (h c)) (B.readColumn hμ q b).values) (slot c) := by
-  have key : ∀ y : Fin (2 ^ B.size b),
-      q.values.get (boolIndex (B.extendPoint hμ b (boolVec y : Vector E (B.size b)))) =
-        (B.readColumn hμ q b).values[y] := by
-    intro y
-    rw [← B.readWith_extendPoint hμ q b]
-    simp [Layout.readWith]
-  apply Vector.ext
-  intro x hx
-  simp only [Layout.readWith, Vector.getElem_ofFn, boolVec_append, boolVec_cast, key, sliceLow,
-    Fin.getElem_fin, Vector.getElem_cast, Fin.val_cast]
-
-/-- The strided slots of block `b`, one column per slot: the low `k` coordinates of the block
-are frozen to the bits of the column's slot, and a point `z` of the column lifts to the stack's
-point `(slot bits, z, selector bits of b)`. The weight of such a claim is nonzero only at the
-cells `offset_b + slot + j · 2 ^ k`. -/
-def stridedLayout (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (k : ℕ) {ι : Type} {κ : ι → ℕ}
-    (slot : ι → Fin (2 ^ k)) (h : ∀ c, B.size b = k + κ c) : Layout μ ι κ where
-  extend := fun c z ↦
-    B.extendPoint hμ b (Vector.cast (h c).symm ((boolVec (slot c) : Vector E k) ++ z))
-  read_eval := fun q c z ↦ by
-    rw [B.readWith_strided hμ b k slot h q c, ← B.readColumn_eval hμ q b,
-      ← eval₂Mle_cast (algebraMap K E) (h c)]
-    simp only [Vector.cast_cast, Vector.cast_rfl]
-    rw [eval₂Mle, eval₂Mle, sliceLow_map, evalMle_boolVec_append]
-
-/-- A strided slot's cell `x` is the block's cell `slot + x · 2 ^ k`, at the block's offset. -/
-theorem get_stridedLayout (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (k : ℕ) {ι : Type}
-    {κ : ι → ℕ} (slot : ι → Fin (2 ^ k)) (h : ∀ c, B.size b = k + κ c) (q : Column μ) (c : ι)
-    (x : Fin (2 ^ κ c)) :
-    q.values.get (boolIndex ((B.stridedLayout hμ b k slot h).extend c (boolVec x))) =
-      q.values[(cubeIndex (slot c) x).val + B.offset b]'(by
-        have := B.offset_add_pow_le_total b
-        have h1 := (cubeIndex (slot c) x).isLt
-        have h2 : 2 ^ (k + κ c) = 2 ^ B.size b := by rw [h c]
-        omega) := by
-  simp only [stridedLayout, boolVec_append, boolVec_cast, get_extendPoint, Fin.val_cast]
-
 end Columns
-
-/-! ## The one-padded stack in characteristic two -/
-
-/-- The one-padded stack of `E`-tables at an arbitrary point (§5.4, equation (2)): the blocks'
-weighted evaluations, plus the weight `1 + Σ_b eq(sel_b, ζ_hi)` of the uncovered cells. -/
-theorem stack_eval_ambient_one (B : Blocks) (t : B.Tables E) {μ : ℕ} (hμ : B.total ≤ 2 ^ μ)
-    (ζ : Vector E μ) :
-    evalMle (B.stackAt t μ 1) ζ =
-      (∑ b : Fin B.n, B.selectorWeight hμ b ζ * evalMle (t b) (B.lowPoint hμ b ζ)) +
-        (1 + ∑ b : Fin B.n, B.selectorWeight hμ b ζ) := by
-  rw [B.stack_eval_ambient t hμ 1 ζ, one_mul, CharTwo.sub_eq_add]
 
 end Blocks
 

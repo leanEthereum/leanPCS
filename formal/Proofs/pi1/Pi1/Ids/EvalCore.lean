@@ -97,10 +97,6 @@ theorem aligned_layoutOf (S : Shape) (c : Commitment) : Aligned (layoutOf S c) :
   obtain ⟨X, hX⟩ := layoutOf_new S c
   rw [hX]; exact aligned_new X
 
-/-- **One size a column** in a stack's columns. -/
-def Consistent (columns : List (Column × ℕ × Bool)) : Prop :=
-  ∀ a ∈ columns, ∀ b ∈ columns, a.1 = b.1 → a.2.1 = b.2.1
-
 theorem mem_limbs {L : StackLayout} {col : Column} {x : ℕ × ℕ × ℕ} (h : x ∈ L.limbs col) :
     (col, x.1, x.2.1, x.2.2) ∈ L.blocks := by
   simp only [StackLayout.limbs, List.mem_map, List.mem_filter] at h
@@ -108,13 +104,6 @@ theorem mem_limbs {L : StackLayout} {col : Column} {x : ℕ × ℕ × ℕ} (h : 
   simp only [beq_iff_eq] at hc
   subst hc
   exact hb
-
-/-- **A column's limbs have its size**, where it has one in the columns. -/
-theorem new_limbs_vars {columns : List (Column × ℕ × Bool)} (hc : Consistent columns) {col : Column} {v : ℕ}
-    {ev : Bool} (hm : (col, v, ev) ∈ columns) : ∀ x ∈ (StackLayout.new columns).limbs col, x.2.1 = v := by
-  intro x hx
-  obtain ⟨-, -, -, e, he, h1, h2⟩ := new_blocks columns _ (mem_limbs hx)
-  exact h2.symm.trans (hc e he _ hm h1)
 
 theorem lv_of_vars {L : StackLayout} {col : Column} {v : ℕ} (h : ∀ x ∈ L.limbs col, x.2.1 = v) : lv L col ≤ v := by
   unfold lv

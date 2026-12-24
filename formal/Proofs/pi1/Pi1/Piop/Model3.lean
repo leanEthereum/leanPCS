@@ -117,17 +117,6 @@ def uniPreK3 (s : St) (p : Op Stk) (m : Option Stk × List E) : Prop :=
 def uniPostK3 (s : St) (p : Op Stk) (m : Option Stk × List E) (c : List E) : Prop :=
   uniSK3 F3 I BR s (p ++ [(m, c)])
 
-/-- **The rounds' errors.** -/
-noncomputable def uniErrK3 (j : ℕ) : ℝ≥0∞ :=
-  if j = 0 then I.errMain
-  else if j ≤ F3.prog.rounds.length then F3.err (j - 1)
-  else if j = F3.prog.rounds.length + 1 then
-    ((I.degSum + I.degBad : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
-  else if j = F3.prog.rounds.length + 2 then
-    ((I.nRel - 1 + (3 - 1) : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
-  else if j < F3.prog.rounds.length + 3 + np then BR.errPair
-  else BR.errLast
-
 end States
 
 end Pi1.Piop

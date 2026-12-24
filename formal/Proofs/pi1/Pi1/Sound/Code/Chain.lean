@@ -36,29 +36,12 @@ theorem zeroBlind_bind {α β : Type} {p : ChannelM m α} {f : α → ChannelM m
   · simp only [Function.comp_apply, pure_bind]
     exact hf a π c' x
 
-theorem zeroBlind_map {α β : Type} (g : α → β) {p : ChannelM m α} (hp : ZeroBlind p) : ZeroBlind (g <$> p) := by
-  rw [map_eq_bind_pure_comp]
-  exact zeroBlind_bind hp fun _ ↦ zeroBlind_pure _
-
 theorem zeroBlind_mapM {α β : Type} (f : α → ChannelM m β) (hf : ∀ a, ZeroBlind (f a)) :
     ∀ l : List α, ZeroBlind (l.mapM f)
   | [] => zeroBlind_pure _
   | a :: l => by
     rw [List.mapM_cons]
     exact zeroBlind_bind (hf a) fun _ ↦ zeroBlind_bind (zeroBlind_mapM f hf l) fun _ ↦ zeroBlind_pure _
-
-theorem zeroBlind_nextScalars (n : Nat) : ZeroBlind (nextScalars (S := E) (M := ChannelM m) n) :=
-  zeroBlind_mapM _ (fun _ ↦ zeroBlind_nextScalar) _
-
-theorem zeroBlind_readRound (L : Layout) (j : Nat) (s : Compose.RoundSpec) :
-    ZeroBlind (readRound (m := m) L j s) := by
-  unfold readRound
-  refine zeroBlind_bind (zeroBlind_mapM _ (fun _ ↦ zeroBlind_nextInteger 4) _) fun _ ↦
-    zeroBlind_bind (zeroBlind_nextScalars _) fun _ ↦ ?_
-  cases s.root <;> simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
-  · exact zeroBlind_bind (zeroBlind_nextScalars _) fun _ ↦ zeroBlind_pure _
-  · exact zeroBlind_bind (zeroBlind_map _ zeroBlind_nextRoot) fun _ ↦
-      zeroBlind_bind (zeroBlind_nextScalars _) fun _ ↦ zeroBlind_pure _
 
 /-! ## Moving zeros -/
 
@@ -69,12 +52,6 @@ omit [LawfulMonad m] in
 theorem requireZeros_cons (z : E) (zs : List E) :
     (requireZeros (z :: zs) : ChannelM m Unit) =
       Channel.requireZero (S := E) (M := ChannelM m) z >>= fun _ ↦ requireZeros zs := rfl
-
-theorem requireZeros_append (a b : List E) :
-    (requireZeros (a ++ b) : ChannelM m Unit) = requireZeros a >>= fun _ ↦ requireZeros b := by
-  induction a with
-  | nil => simp [requireZeros_nil]
-  | cons z zs ih => simp [requireZeros_cons, ih, bind_assoc]
 
 /-- **Values required zero move past a program blind to them**, observationally. -/
 theorem obsEq_requireZeros_read {α β : Type} (zs : List E) (p : ChannelM m α) (hp : ZeroBlind p)

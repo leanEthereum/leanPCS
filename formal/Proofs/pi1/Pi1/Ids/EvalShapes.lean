@@ -62,12 +62,6 @@ theorem evalShape_of (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) : EvalShap
   · exact ⟨by rw [h]; exact batchSmall_bench8, h ▸ mainShape_bench8, h ▸ heapOK_bench8,
       by rw [hκ, h, kappa_bench8]; omega⟩
 
-/-- **`diffsEval` at a deployment in scope**, where the values are as many as the verifier reads. -/
-theorem diffsEvalLen (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) :
-    ∀ s c1 ch fd c2 t vals, (tables.map tableReadsE).sum ≤ vals.length →
-      (∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) → ∀ Q ∈ polys D s c1 ch fd c2, Q.eval t = 0 :=
-  diffsEval_of_len D (evalShape_of D hs)
-
 /-- **`diffsEval` at a deployment in scope** (the bridge `Bridges4.diffsEval` at `P = polys D`). -/
 theorem diffsEval (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) :
     ∀ s c1 ch fd c2 t vals, (∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) →
@@ -81,10 +75,6 @@ theorem slotsShort (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) : SlotsShort
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.diffsEvalLen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.diffsEvalLen
 
 /-- info: 'Pi1.Ids.diffsEval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

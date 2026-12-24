@@ -115,21 +115,8 @@ def sampMain (d : Done) : List E := (rd d 0).2
 /-- π1-rec3's sampled coordinates: the `7 + κ` squares of round `0`'s challenge. -/
 def sampRec3 (κ : ℕ) (d : Done) : List E := squares ((rd d 0).2.headD 0) (7 + κ)
 
-/-- **The main line's Flock program** (`KECCAK_MAIN`). -/
-def kProg (κ : ℕ) : ChainProg (List E × Flock.End) := kProgWith κ (r0Main κ) sampMain
-
 /-- **π1-rec3's Flock program** (`KECCAK_REC3`). -/
 def kProg3 (κ : ℕ) : ChainProg (List E × Flock.End) := kProgWith κ r0Rec3 (sampRec3 κ)
-
-theorem kProgWith_root (κ : ℕ) (r0 : Compose.RoundSpec) (h0 : r0.root = false) (samp : Done → List E) :
-    ∀ s ∈ (kProgWith κ r0 samp).rounds, s.root = false := by
-  intro s hs
-  simp only [kProgWith, kRounds, kRoundsPre, List.mem_append, List.mem_cons, List.mem_replicate,
-    List.not_mem_nil, or_false] at hs
-  rcases hs with ((((h | h) | ⟨-, h⟩) | h) | ⟨-, h⟩) | h <;> subst h <;> first | exact h0 | rfl
-
-theorem kProgWith_tail (κ : ℕ) (r0 : Compose.RoundSpec) (samp : Done → List E) :
-    (kProgWith κ r0 samp).tail = 0 := rfl
 
 /-! ## The link -/
 
@@ -167,8 +154,6 @@ theorem kOutT_shape {κ : ℕ} (samp : Done → List E) (r0 r1 r4 r6 : UMsg × L
   have h2 : (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop 2 = zc ++ r4 :: (lc ++ [r6]) := rfl
   rw [kOutT, h2, h16, h17, h28, List.take_left' hzc, List.take_left' hlc]
   rfl
-
-theorem sampMain_cons (r0 : UMsg × List E) (d : Done) : sampMain (r0 :: d) = r0.2 := rfl
 
 theorem sampRec3_cons (κ : ℕ) (r0 : UMsg × List E) (d : Done) :
     sampRec3 κ (r0 :: d) = squares (r0.2.headD 0) (7 + κ) := rfl

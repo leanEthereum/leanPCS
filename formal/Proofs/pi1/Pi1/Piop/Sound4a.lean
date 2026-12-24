@@ -89,12 +89,6 @@ theorem state_of_empty {done : Done} {msg : UMsg} (h : stateOfK F B qf (done ++ 
   · obtain ⟨i, hi, -⟩ := h
     simp at hi
 
-theorem state_empty_of {done : Done} {msg : UMsg} (h : stateOfK F B qf done) :
-    stateOfK F B qf (done ++ [(msg, [])]) := by
-  rcases h with h | h
-  · exact Or.inl h
-  · exact Or.inr (hitInK_of_prefix B qf done _ h)
-
 end Hit
 
 /-! ## The states -/

@@ -5,10 +5,9 @@ public import Spec.KeccakVm.Isa
 /-!
 # The Keccak VM: the machine
 
-leanVM `42422001`'s machine (`crates/leanvm_core/src/cpu/execute.rs` there), as `legacy/Lv42`'s `Spec/Isa.lean` states
-it, with the Keccak VM's `SHA3` (leanVM `9d50c92a3`, `tables.rs::sha3_cells`). Two registers, `pc` and `fp`; the
-memory is fixed before the run and only read: every instruction checks a relation on the words it reads, so all
-nondeterminism is the choice of the memory. The machine starts at `(pc, fp) = (1, 1)` and halts when `pc` reaches the
+leanVM `42422001`'s machine (`crates/leanvm_core/src/cpu/execute.rs` there), with the Keccak VM's `SHA3` (leanVM
+`9d50c92a3`, `tables.rs::sha3_cells`). Two registers, `pc` and `fp`; the memory is fixed before the run and only
+read: every instruction checks a relation on the words it reads, so all nondeterminism is the choice of the memory. The machine starts at `(pc, fp) = (1, 1)` and halts when `pc` reaches the
 last bytecode slot, where a valid execution has `fp = 1` (`HaltOutsideMain`).
 -/
 

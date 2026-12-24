@@ -37,9 +37,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   from the Rust and checked against it), their end statements (`Security`) and proves them (`Proofs`), on leanPCS's
   own Lean (vendored from leanVM `3f48028f`). Proved: leanPCS; membership's contract = verifier, knowledge soundness and
   simulation-extractability with no hypothesis, completeness and zero knowledge given the evaluated `wiringCheck`;
-  π1-rec4's knowledge soundness with no hypothesis; π2's soundness in both folds and its contracts = verifiers; the
-  recursion's knowledge soundness given its evaluated checks and `SetupUniform`. In progress: π1's, π2's and the
-  recursion's completeness.
+  π1-rec4's knowledge soundness and completeness with no hypothesis (its honest prover in Lean, byte-equal to the
+  Rust's); π2's soundness in both folds and its contracts = verifiers; the recursion's knowledge soundness given its
+  evaluated checks and `SetupUniform`. In progress: π2's and the recursion's completeness.
 
 ## What the implementation adds to the EIP draft
 

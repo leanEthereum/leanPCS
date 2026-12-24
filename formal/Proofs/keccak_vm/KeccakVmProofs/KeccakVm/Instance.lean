@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakVm/KeccakVm/Instance.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakVm/KeccakVm/Instance.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- The instance follows `KeccakVmProofs.Lv42`'s
 -- `Protocol/LeanIsa.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0): its five opcode tables, its column groups,
@@ -407,10 +407,6 @@ def KeccakAux (q : Column (keccakIsaμ prog s)) : Prop :=
 /-- **The Keccak VM's relation**: `M3Holds` of the instance and the Keccak-f region with the lanes' copies. -/
 def KvHolds (input : Lv42.Semantics.PublicInput) (q : Column (keccakIsaμ prog s)) : Prop :=
   M3Holds (keccakIsaInstance prog s) input q ∧ KeccakAux F prog s q
-
-/-- **The relation completeness starts from**: `M3Honest` and the Keccak-f region with the lanes' copies. -/
-def KvHonest (input : Lv42.Semantics.PublicInput) (q : Column (keccakIsaμ prog s)) : Prop :=
-  M3Honest (keccakIsaInstance prog s) input q ∧ KeccakAux F prog s q
 
 end Aux
 

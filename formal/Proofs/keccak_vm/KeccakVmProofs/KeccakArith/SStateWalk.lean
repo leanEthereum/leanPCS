@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakArith/KeccakArith/SStateWalk.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakArith/KeccakArith/SStateWalk.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- `KeccakVmProofs.Lv42`'s `Arithmetization/Soundness/StateWalk.lean`
 -- and `Soundness/Theorem.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM.
@@ -30,18 +30,6 @@ open Lv42.Flat (EnsembleWitness component)
 variable {prog : KeccakVm.Program} {input : PublicInput} {w : EnsembleWitness (kEnsemble prog)}
 
 /-! ## The rows are steps -/
-
-/-- An interaction of a table is sent by one of its rows. -/
-theorem mem_rowSends_of_mem_interactions {t : Lv42.Flat.Table K} {i : Interaction K}
-    (hi : i ∈ t.interactions) :
-    ∃ row ∈ t.table, i.msg ∈ chanOf i.channel.name (rowSends t.component (t.environment row)) := by
-  unfold Lv42.Flat.Table.interactions at hi
-  obtain ⟨row, hrow, hi⟩ := List.mem_flatMap.mp hi
-  refine ⟨row, hrow, ?_⟩
-  rw [Component.interactionsValues_eq] at hi
-  unfold chanOf rowSends
-  refine List.mem_map.mpr ⟨(i.channel.name, i.msg), List.mem_filter.mpr ⟨?_, by simp⟩, rfl⟩
-  exact List.mem_map_of_mem hi
 
 /-- The interactions of a row of a witness's table are interactions of the witness. -/
 theorem eval_mem_interactions {t : Lv42.Flat.Table K} (ht : t ∈ w.tables) {row : Array K}

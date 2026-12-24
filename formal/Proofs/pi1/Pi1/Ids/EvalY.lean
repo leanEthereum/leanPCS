@@ -4,6 +4,7 @@
 module
 
 public import Pi1.Ids.EvalKinds
+public import Pi1.Ids.Degrees
 
 @[expose] public section
 
@@ -72,15 +73,12 @@ theorem coordinatesAtE_getD (t : E) (a : Array (Array K)) (l : ℕ) (hl : l < a.
   simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X, sqIterE]
   simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
-theorem size_coordinateFunctionals' (r : ℕ) : (coordinateFunctionals r).size = r := by
-  simp [coordinateFunctionals]
-
 theorem yOf_length (S : Shape) (t : E) : (yOf S t).length = S.heights.getD opSha3 0 := by
-  rw [yOf, coordinatesAtE_length, size_coordinateFunctionals']
+  rw [yOf, coordinatesAtE_length, Pi1.Ids.size_coordinateFunctionals]
 
 theorem yOf_getD (S : Shape) (t : E) {l : ℕ} (hl : l < S.heights.getD opSha3 0) :
     (yOf S t).getD l 0 = (yP (coordinateFunctionals (S.heights.getD opSha3 0)) l).eval t :=
-  coordinatesAtE_getD _ _ _ (by rw [size_coordinateFunctionals']; exact hl)
+  coordinatesAtE_getD _ _ _ (by rw [Pi1.Ids.size_coordinateFunctionals]; exact hl)
 
 /-- **`Z_bad` at `t`**: `(y_0(t) + t)(y_0(t) + p_0)`. -/
 theorem zb_eval (D : Dep) (fd : Done) (t : E) (hκ : 1 ≤ D.κ) :

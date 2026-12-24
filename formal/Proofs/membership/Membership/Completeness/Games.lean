@@ -8,13 +8,14 @@ public import Membership.Completeness.Costs
 # The guarded experiment and its openings
 
 **`expG`**: the staged experiment (`expS`) that runs the honest prover only on a well-formed statement (every choice
-in scope has one, `wellFormed_of_valid`), so that its calls are bounded: at most `Q + 2^62` (`expG_cost`: the setup's
-and the three commitments' `2^40` each, the openings' `2^60` each, the chain's and the frame's). An event of a choice
-in scope is no likelier in `expI` than in `expG` (`Pr_expI_le`).
+in scope has one, `wellFormed_of_valid`), so that its calls are bounded: at most `Q + 2^33` (`expG_cost`: the setup's
+and the prover's commitments at `commitCost`, its openings at `openCost`, the chain's and the frame's; about `2^32.4`
+besides the adversary's, `honestCalls_le`). An event of a choice in scope is no likelier in `expI` than in `expG`
+(`Pr_expI_le`).
 
 `expG` is a game with one honest opening (`openingGame`) three ways, one for each opening: `W`'s (`expG_eqW`), the
 index's (`expG_eqI`) and `T`'s (`expG_eqT`). So each opening is refused with probability at most leanPCS's
-`completenessBound (Q + 2^62)` (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`).
+`completenessBound (Q + 2^33)` (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`).
 -/
 
 @[expose] public section
@@ -30,6 +31,8 @@ attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.memb
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Membership.Soundness (cost_bind cost_pure cost_map cost_mono)
+open LeanPcs.Zk.Masked.Calls (commitCost openCost)
+open LeanVM.Prover (grindTries)
 
 /-! ## The guarded experiment -/
 
@@ -96,15 +99,56 @@ theorem Pr_expI_le (adversary : Security.Membership.CompletenessAdversary) (p : 
 
 /-! ## The guarded experiment's calls -/
 
-theorem setupF_cost : (embed setupF).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) := by
-  rw [embed_setupF, map_eq_bind_pure_comp]
-  exact PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (b := 0)
-    (PcsUse.honestCommitment_cost indexShape indexWords)
+theorem validI : LeanPcs.Shape.Valid ⟨deployedIndex.vars, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
+
+theorem validW : LeanPcs.Shape.Valid ⟨deployedIndex.vars + 2, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
+
+theorem validT : LeanPcs.Shape.Valid ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
+
+/-- **The setup's commitment's calls** (`PcsUse.commit_cost'`): the index, `2^24` words. -/
+def setupCost : ℕ := commitCost indexShape
+
+/-- The index's commitment's calls. -/
+def indexCommitCost : ℕ := commitCost ⟨deployedIndex.vars, Frame.logInvRate⟩
+
+/-- `W`'s commitment's calls (`2^26` words). -/
+def wCommitCost : ℕ := commitCost ⟨deployedIndex.vars + 2, Frame.logInvRate⟩
+
+/-- `T`'s commitment's calls (`2^28` words). -/
+def tCommitCost : ℕ := commitCost ⟨deployedIndex.vars + 4, Frame.logInvRate⟩
+
+/-- The index's opening's calls (`PcsUse.prove_cost'`). -/
+def indexOpenCost : ℕ := openCost grindTries ⟨deployedIndex.vars, Frame.logInvRate⟩
+
+/-- `W`'s opening's calls. -/
+def wOpenCost : ℕ := openCost grindTries ⟨deployedIndex.vars + 2, Frame.logInvRate⟩
+
+/-- `T`'s opening's calls. -/
+def tOpenCost : ℕ := openCost grindTries ⟨deployedIndex.vars + 4, Frame.logInvRate⟩
+
+/-- **The deployed prover's calls**: its three commitments, the chain's `11`, its three openings. -/
+def proverCalls : ℕ :=
+  indexCommitCost + wCommitCost + tCommitCost + 11 + wOpenCost + indexOpenCost + tOpenCost
+
+/-- **The honest run's calls besides the adversary's**: the setup's commitment, the prover's, the frame check's: at most
+`2^33` (about `2^32.4`, the openings' grinds nearly all of it). -/
+theorem honestCalls_le : setupCost + proverCalls + (2 ^ 8 + 2 ^ 20) ≤ 2 ^ 33 := by
+  unfold proverCalls setupCost indexCommitCost wCommitCost tCommitCost indexOpenCost wOpenCost tOpenCost
+  rw [deployedIndex_vars]
+  decide +kernel
+
+theorem setupF_cost : (embed setupF).QueryCostAtMost Rpm.permutationCallCost setupCost := by
+  rw [embed_setupF, map_eq_bind_pure_comp, Security.Membership.setup, Security.Frame.honestCommitment]
+  refine PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (a := setupCost) (b := 0)
+    (PcsUse.queryCostAtMost_recorded ?_)
     (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by omega)
+  rw [map_eq_bind_pure_comp]
+  exact PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (b := 0) (PcsUse.commit_cost' _ indexWords)
+    (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by rw [setupCost, Nat.add_zero])
 
 theorem stage0_cost {adversary : Security.Membership.CompletenessAdversary} {Q : ℕ}
     (hQ : ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) :
-    CostE (stage0 adversary) (2 ^ 40 + Q) := by
+    CostE (stage0 adversary) (setupCost + Q) := by
   unfold stage0
   refine costE_bind (costE_lift setupF_cost) fun i ↦ ?_
   rcases i with _ | index
@@ -113,34 +157,35 @@ theorem stage0_cost {adversary : Security.Membership.CompletenessAdversary} {Q :
   · rw [← Nat.add_zero Q]
     exact costE_bind (costE_lift (hQ _)) fun _ ↦ costE_pure _ _
 
-/-- **The honest prover of a well-formed statement makes at most `3 · 2^40 + 11 + 3 · 2^60` calls.** -/
-theorem proveAll_cost {ε : Type} (err : Fail → ε) (index : Index) (hl : index.circuit.logRows = logRows)
-    {st : Statement} (hwf : st.wellFormed = true) (cells : Array K) :
-    CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err index st cells)
-      (3 * 2 ^ 40 + 11 + 3 * 2 ^ 60) := by
-  have h : CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err index st cells)
-      (2 ^ 40 + (0 + (2 ^ 40 + (3 + (2 ^ 40 + (8 + (2 ^ 60 + (2 ^ 60 + (2 ^ 60 + 0))))))))) := by
+/-- **The deployed prover of a well-formed statement makes at most `proverCalls` calls.** -/
+theorem proveAll_cost {ε : Type} (err : Fail → ε) {st : Statement} (hwf : st.wellFormed = true) (cells : Array K) :
+    CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st cells) proverCalls := by
+  have h : CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st cells)
+      (indexCommitCost + (0 + (wCommitCost + (3 + (tCommitCost + (8 + (wOpenCost + (indexOpenCost +
+        (tOpenCost + 0))))))))) := by
     unfold proveAll
     refine costE_bind (commitS_cost _ _ _ _) fun ic ↦ ?_
     refine costE_bind (costE_lift (drawsW_cost _)) fun d ↦ ?_
     refine costE_bind (commitS_cost _ _ _ _) fun wc ↦ ?_
     refine costE_bind_always (stageA_cost _ _ hwf _ _ _ _) (alwaysOk_stageA _ _ _ _ _ _ _) fun a ha ↦ ?_
     refine costE_bind (commitS_cost _ _ _ _) fun tc ↦ ?_
-    refine costE_bind (stageS_cost _ _ hl _ _ _ _ _ ha _) fun v ↦ ?_
-    refine costE_bind (proveS_cost _ _ _ _) fun _ ↦ costE_bind (proveS_cost _ _ _ _) fun _ ↦ ?_
-    exact costE_bind (proveS_cost _ _ _ _) fun _ ↦ costE_pure _ _
-  exact costE_mono h (by norm_num)
+    refine costE_bind (stageS_cost _ _ logRows_circuit _ _ _ _ _ ha _) fun v ↦ ?_
+    refine costE_bind (proveS_cost _ validW _ _ _) fun _ ↦ costE_bind (proveS_cost _ validI _ _ _) fun _ ↦ ?_
+    exact costE_bind (proveS_cost _ validT _ _ _) fun _ ↦ costE_pure _ _
+  exact costE_mono h (by unfold proverCalls; omega)
 
 set_option maxRecDepth 100000 in
 theorem proveOf_cost {choice : Security.Membership.CompletenessChoice} (hwf : choice.statement.wellFormed = true) :
-    CostE (proveOf choice) (3 * 2 ^ 40 + 11 + 3 * 2 ^ 60) :=
-  proveAll_cost _ _ logRows_circuit hwf _
+    CostE (proveOf choice) proverCalls :=
+  proveAll_cost _ hwf _
 
-/-- **The guarded experiment makes at most `Q + 2^62` calls.** -/
+/-- **The guarded experiment makes at most `Q + 2^33` calls.** -/
 theorem expG_cost {adversary : Security.Membership.CompletenessAdversary} {Q : ℕ}
     (hQ : ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) :
-    CostE (expG adversary) (Q + 2 ^ 62) := by
-  have h : CostE (expG adversary) (2 ^ 40 + Q + ((3 * 2 ^ 40 + 11 + 3 * 2 ^ 60) + (2 ^ 8 + 2 ^ 20))) := by
+    CostE (expG adversary) (Q + 2 ^ 33) := by
+  have hle : setupCost + Q + (proverCalls + (2 ^ 8 + 2 ^ 20)) ≤ Q + 2 ^ 33 :=
+    le_of_eq_of_le (by ring) (Nat.add_le_add_left honestCalls_le Q)
+  have h : CostE (expG adversary) (setupCost + Q + (proverCalls + (2 ^ 8 + 2 ^ 20))) := by
     unfold expG
     refine costE_bind (stage0_cost hQ) fun b ↦ ?_
     split
@@ -148,9 +193,7 @@ theorem expG_cost {adversary : Security.Membership.CompletenessAdversary} {Q : �
       exact costE_bind_always (proveOf_cost hwf)
         (alwaysOk_proveAll _ _ _ logRows_circuit _ _) fun proof hp ↦ frameS_cost _ _ hp
     · exact costE_throw _ _
-  refine costE_mono h ?_
-  rw [Nat.add_comm (2 ^ 40) Q, Nat.add_assoc]
-  exact Nat.add_le_add_left (by norm_num) Q
+  exact costE_mono h hle
 
 
 /-! ## Stops -/
@@ -353,19 +396,13 @@ theorem completenessBound_mono {a b : ℕ} (h : a ≤ b) : LeanPcs.completenessB
   have : (a : ℚ) ≤ b := by exact_mod_cast h
   gcongr
 
-theorem validI : LeanPcs.Shape.Valid ⟨deployedIndex.vars, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
-
-theorem validW : LeanPcs.Shape.Valid ⟨deployedIndex.vars + 2, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
-
-theorem validT : LeanPcs.Shape.Valid ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
-
-theorem lt_two_pow_250 {Q a : ℕ} (hQ : Q < 2 ^ 200) (ha : a ≤ 2 ^ 62) : Q + a < 2 ^ 250 :=
-  calc Q + a < 2 ^ 200 + 2 ^ 62 := Nat.add_lt_add_of_lt_of_le hQ ha
+theorem lt_two_pow_250 {Q a : ℕ} (hQ : Q < 2 ^ 200) (ha : a ≤ Q + 2 ^ 33) : a < 2 ^ 250 :=
+  calc a < 2 ^ 200 + 2 ^ 33 := by omega
     _ ≤ 2 ^ 250 := by norm_num
 
-theorem bound_mono {Q a : ℕ} (ha : a ≤ 2 ^ 62) :
-    LeanPcs.completenessBound (Q + a) ≤ LeanPcs.completenessBound (Q + 2 ^ 62) :=
-  completenessBound_mono (Nat.add_le_add_left ha Q)
+theorem bound_mono {Q a : ℕ} (ha : a ≤ Q + 2 ^ 33) :
+    LeanPcs.completenessBound a ≤ LeanPcs.completenessBound (Q + 2 ^ 33) :=
+  completenessBound_mono ha
 
 section Bounds
 
@@ -375,30 +412,36 @@ variable (adversary : Security.Membership.CompletenessAdversary) {Q : ℕ}
 include hQ hQs
 
 set_option maxRecDepth 100000 in
-/-- **`W`'s opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^62)`. -/
+/-- **`W`'s opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^33)`. -/
 theorem Pr_wProve_le :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) (fun o ↦ o.fail = some .wProve) ≤
-      LeanPcs.completenessBound (Q + 2 ^ 62) := by
+      LeanPcs.completenessBound (Q + 2 ^ 33) := by
   rw [expG_eqW]
-  have cpre : CostE (preW adversary) (2 ^ 40 + Q + (2 ^ 40 + (0 + 0))) := by
+  have cpre : CostE (preW adversary) (setupCost + Q +
+      (indexCommitCost + (0 + 0))) := by
     unfold preW
     refine costE_bind (stage0_cost hQ) fun b ↦ ?_
     split
     · exact costE_bind (commitS_cost _ _ _ _) fun _ ↦ costE_bind (costE_lift (drawsW_cost _)) fun _ ↦ costE_pure _ _
     · exact costE_throw _ _
-  have cmid : ∀ x : BW, x.1.2.statement.wellFormed = true → ∀ c, CostE (midW x c) (3 + (2 ^ 40 + (8 + 0))) := by
+  have cmid : ∀ x : BW, x.1.2.statement.wellFormed = true → ∀ c,
+      CostE (midW x c) (3 + (tCommitCost + (8 + 0))) := by
     intro x hx c
     unfold midW
     have hl := logRows_circuit
     refine costE_bind_always (stageA_cost _ _ hx _ _ _ _) (alwaysOk_stageA _ _ _ _ _ _ _) fun a ha ↦ ?_
     exact costE_bind (commitS_cost _ _ _ _) fun _ ↦
       costE_bind (stageS_cost _ _ hl _ _ _ _ _ ha _) fun _ ↦ costE_pure _ _
-  have e : 2 ^ 40 + Q + (2 ^ 40 + (0 + 0)) + (3 + (2 ^ 40 + (8 + 0))) = Q + (3 * 2 ^ 40 + 11) := by ring
+  have calls : setupCost + Q + (indexCommitCost + (0 + 0)) +
+      (3 + (tCommitCost + (8 + 0))) ≤ Q + 2 ^ 33 := by
+    have := honestCalls_le
+    unfold proverCalls at this
+    omega
   refine (openingGame_le ⟨deployedIndex.vars + 2, Frame.logInvRate⟩ (preW adversary) wordsW midW
     (fun x ↦ failOut x.1.2 .commit) (fun x _ ↦ failOut x.1.2 .wProve) restW validW (fun o ↦ o.fail = some .wProve)
     (fun x ↦ x.1.2.statement.wellFormed = true) ?_ ?_
     (fun _ ↦ failOut_ne (by decide)) (fun x c ↦ ?_) (fun x c p o ↦ ?_) cpre cmid
-    (by rw [e]; exact lt_two_pow_250 hQs (by norm_num))).trans (by rw [e]; exact bound_mono (by norm_num))
+    (lt_two_pow_250 hQs calls)).trans (bound_mono calls)
   · unfold preW
     refine alwaysE_bind (alwaysE_stage0 _ (by decide)) fun b ↦ ?_
     split
@@ -422,34 +465,38 @@ theorem Pr_wProve_le :
       alwaysM_bind (alwaysE_proveS' _ _ (by decide)) fun _ ↦ always_frameS' _ _ _ _
 
 set_option maxRecDepth 100000 in
-/-- **The index's opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^62)`. -/
+/-- **The index's opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^33)`. -/
 theorem Pr_iProve_le :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) (fun o ↦ o.fail = some .iProve) ≤
-      LeanPcs.completenessBound (Q + 2 ^ 62) := by
+      LeanPcs.completenessBound (Q + 2 ^ 33) := by
   rw [expG_eqI]
-  have cpre : CostE (preI adversary) (2 ^ 40 + Q + 0) := by
+  have cpre : CostE (preI adversary) (setupCost + Q + 0) := by
     unfold preI
     refine costE_bind (stage0_cost hQ) fun b ↦ ?_
     split
     · exact costE_pure _ _
     · exact costE_throw _ _
   have cmid : ∀ b : LeanPcs.Commitment × Security.Membership.CompletenessChoice, b.2.statement.wellFormed = true →
-      ∀ c, CostE (midI deployedIndex b c) (0 + (2 ^ 40 + (3 + (2 ^ 40 + (8 + (2 ^ 60 + 0)))))) := by
+      ∀ c, CostE (midI deployedIndex b c) (0 + (wCommitCost + (3 +
+        (tCommitCost + (8 + (wOpenCost + 0)))))) := by
     intro b hb c
     unfold midI
     have hl := logRows_circuit
     refine costE_bind (costE_lift (drawsW_cost _)) fun _ ↦ costE_bind (commitS_cost _ _ _ _) fun _ ↦ ?_
     refine costE_bind_always (stageA_cost _ _ hb _ _ _ _) (alwaysOk_stageA _ _ _ _ _ _ _) fun a ha ↦ ?_
     exact costE_bind (commitS_cost _ _ _ _) fun _ ↦ costE_bind (stageS_cost _ _ hl _ _ _ _ _ ha _)
-      fun _ ↦ costE_bind (proveS_cost _ _ _ _) fun _ ↦ costE_pure _ _
-  have e : 2 ^ 40 + Q + 0 + (0 + (2 ^ 40 + (3 + (2 ^ 40 + (8 + (2 ^ 60 + 0)))))) = Q + (3 * 2 ^ 40 + 11 + 2 ^ 60) := by
-    ring
+      fun _ ↦ costE_bind (proveS_cost _ validW _ _ _) fun _ ↦ costE_pure _ _
+  have calls : setupCost + Q + 0 + (0 + (wCommitCost + (3 +
+      (tCommitCost + (8 + (wOpenCost + 0)))))) ≤ Q + 2 ^ 33 := by
+    have := honestCalls_le
+    unfold proverCalls at this
+    omega
   refine (openingGame_le ⟨deployedIndex.vars, Frame.logInvRate⟩ (preI adversary)
     (fun _ ↦ toWords deployedIndex.vars deployedIndex.table) (midI deployedIndex) (fun b ↦ failOut b.2 .commit)
     (fun b _ ↦ failOut b.2 .iProve) (restI deployedIndex) validI (fun o ↦ o.fail = some .iProve)
     (fun b ↦ b.2.statement.wellFormed = true) ?_ ?_
     (fun _ ↦ failOut_ne (by decide)) (fun b c ↦ ?_) (fun b c p o ↦ ?_) cpre cmid
-    (by rw [e]; exact lt_two_pow_250 hQs (by norm_num))).trans (by rw [e]; exact bound_mono (by norm_num))
+    (lt_two_pow_250 hQs calls)).trans (bound_mono calls)
   · unfold preI
     refine alwaysE_bind (alwaysE_stage0 _ (by decide)) fun b ↦ ?_
     split
@@ -473,12 +520,13 @@ theorem Pr_iProve_le :
       always_frameS' _ _ _ _
 
 set_option maxRecDepth 100000 in
-/-- **`T`'s opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^62)`. -/
+/-- **`T`'s opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^33)`. -/
 theorem Pr_tProve_le :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) (fun o ↦ o.fail = some .tProve) ≤
-      LeanPcs.completenessBound (Q + 2 ^ 62) := by
+      LeanPcs.completenessBound (Q + 2 ^ 33) := by
   rw [expG_eqT]
-  have cpre : CostE (preT deployedIndex adversary) (2 ^ 40 + Q + (2 ^ 40 + (0 + (2 ^ 40 + (3 + 0))))) := by
+  have cpre : CostE (preT deployedIndex adversary) (setupCost + Q +
+      (indexCommitCost + (0 + (wCommitCost + (3 + 0))))) := by
     unfold preT
     refine costE_bind (stage0_cost hQ) fun b ↦ ?_
     split
@@ -486,20 +534,24 @@ theorem Pr_tProve_le :
       exact costE_bind (commitS_cost _ _ _ _) fun _ ↦ costE_bind (costE_lift (drawsW_cost _)) fun _ ↦
         costE_bind (commitS_cost _ _ _ _) fun _ ↦ costE_bind (stageA_cost _ _ hwf _ _ _ _) fun _ ↦ costE_pure _ _
     · exact costE_throw _ _
-  have cmid : ∀ x : PreT deployedIndex, freshChain x.a.1 → ∀ c, CostE (midT deployedIndex x c) (8 + (2 ^ 60 + (2 ^ 60 + 0))) := by
+  have cmid : ∀ x : PreT deployedIndex, freshChain x.a.1 → ∀ c,
+      CostE (midT deployedIndex x c) (8 + (wOpenCost + (indexOpenCost + 0))) := by
     intro x hx c
     unfold midT
     have hl := logRows_circuit
     exact costE_bind (stageS_cost _ _ hl _ _ _ _ _ hx _) fun _ ↦
-      costE_bind (proveS_cost _ _ _ _) fun _ ↦ costE_bind (proveS_cost _ _ _ _) fun _ ↦ costE_pure _ _
-  have e : 2 ^ 40 + Q + (2 ^ 40 + (0 + (2 ^ 40 + (3 + 0)))) + (8 + (2 ^ 60 + (2 ^ 60 + 0))) =
-      Q + (3 * 2 ^ 40 + 11 + 2 * 2 ^ 60) := by ring
+      costE_bind (proveS_cost _ validW _ _ _) fun _ ↦ costE_bind (proveS_cost _ validI _ _ _) fun _ ↦ costE_pure _ _
+  have calls : setupCost + Q + (indexCommitCost + (0 + (wCommitCost + (3 + 0)))) +
+      (8 + (wOpenCost + (indexOpenCost + 0))) ≤ Q + 2 ^ 33 := by
+    have := honestCalls_le
+    unfold proverCalls at this
+    omega
   refine (openingGame_le ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ (preT deployedIndex adversary)
     (fun x ↦ toWords (deployedIndex.vars + 4) (tTable deployedIndex.vars x.a.2.1 (tMaskOf deployedIndex x.a.2.2)))
     (midT deployedIndex) (fun x ↦ failOut x.b.2 .commit) (fun x _ ↦ failOut x.b.2 .tProve) (restT deployedIndex) validT
     (fun o ↦ o.fail = some .tProve) (fun x ↦ freshChain x.a.1) ?_ ?_
     (fun _ ↦ failOut_ne (by decide)) (fun x c ↦ ?_) (fun x c p o ↦ ?_) cpre cmid
-    (by rw [e]; exact lt_two_pow_250 hQs (by norm_num))).trans (by rw [e]; exact bound_mono (by norm_num))
+    (lt_two_pow_250 hQs calls)).trans (bound_mono calls)
   · unfold preT
     refine alwaysE_bind (alwaysE_stage0 _ (by decide)) fun b ↦ ?_
     split

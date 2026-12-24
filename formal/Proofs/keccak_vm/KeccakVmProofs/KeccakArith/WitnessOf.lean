@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakArith/KeccakArith/WitnessOf.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakArith/KeccakArith/WitnessOf.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- The witness read off a stack follows `KeccakVmProofs.Lv42`'s
 -- `Protocol/LeanIsa.lean` (`witnessOf`, leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's
@@ -56,16 +56,6 @@ def opIdx (j : Fin 6) : Fin 9 := ⟨j + 3, by omega⟩
 /-- The instance's width of opcode table `j` is its component's. -/
 theorem kw (prog : KeccakVm.Program) (s : Sizes) (j : Fin 6) :
     (keccakIsaInstance prog s).width (opIdx j) = (kOpComponent j).width := by
-  fin_cases j <;> rfl
-
-/-- The instance's log-height of opcode table `j` is the announced one. -/
-theorem kτ (prog : KeccakVm.Program) (s : Sizes) (j : Fin 6) :
-    (keccakIsaInstance prog s).τ (opIdx j) = s.τ j := by
-  fin_cases j <;> rfl
-
-/-- The instance's row count of opcode table `j` is the announced one. -/
-theorem krows (prog : KeccakVm.Program) (s : Sizes) (j : Fin 6) :
-    (keccakIsaInstance prog s).rows (opIdx j) = s.rows j := by
   fin_cases j <;> rfl
 
 /-- A row of the instance's table `opIdx j`, read with its component's width. -/

@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakFlock/KeccakFlock/Block.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakFlock/KeccakFlock/Block.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- The block is `crates/vendor/flock-42422001/src/keccak.rs`'s
 -- (its module documentation, `port_row`, `b_forms`, `row_values_walk`); its port layout is read as
@@ -9,7 +9,7 @@
 module
 
 public import KeccakVmProofs.KeccakVm.Block
-public import KeccakVmProofs.Lv42.Protocol.ToArkLib.Flock.Builder
+public import KeccakVmProofs.Lv42.Protocol.ToArkLib.Flock.Circuit
 public import Batteries.Data.BitVec.Lemmas
 public import KeccakVmProofs.KeccakFlock.Bits
 

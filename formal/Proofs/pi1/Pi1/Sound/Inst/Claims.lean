@@ -12,7 +12,7 @@ the roots and answers its rounds read, and the setup's commitment itself. Extrac
 holds of the words leanPCS's extractor reads under the commitment its round's chunk names (`words_of_claim`), the
 setup's of the setup's words (`setup_of_claim`).
 
-**`OutFacts`** (the code link's, fork CODE's `out_*`): the chain program's result opens `C1`, `C2` and the setup, in
+**`OutFacts`** (the code link's, `out_*`): the chain program's result opens `C1`, `C2` and the setup, in
 that order, at points of their stacks' variables, on the roots and answers rounds `0` and `c2Round` read.
 -/
 
@@ -29,7 +29,7 @@ def c2Shape (shape : Shape) : LeanPcs.Shape := ⟨c2Vars shape, Spec.Frame.logIn
 def shapesOf (shape : Shape) (k : ℕ) : Option LeanPcs.Shape :=
   if k = 0 then some (c1Shape shape) else if k = c2Round shape then some (c2Shape shape) else none
 
-/-- **What the chain program's result opens** (fork CODE's `out_commitments`, `out_points`, `out_roots`). -/
+/-- **What the chain program's result opens** (`out_commitments`, `out_points`, `out_roots`). -/
 def OutFacts (shape : Shape) : Prop :=
   ∀ pw (done : Done) (tl : List E), DoneFits (rounds shape) done → tl.length = 3 →
     ∃ p1 v1 p2 v2 p3 v3, ((prog shape pw).out done tl).openings =

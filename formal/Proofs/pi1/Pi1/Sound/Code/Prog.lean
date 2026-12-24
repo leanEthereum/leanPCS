@@ -133,26 +133,8 @@ theorem runC_drawWide (n : Nat) (π : KeccakState → m KeccakState) (c : Keccak
         keccak256RateWith π c.absorbing :=
   runC_sampleWide n π c
 
-/-- **A draw is blind to the values required zero**, and never rejects. -/
-theorem zeroBlind_draw (d : Draw) : ZeroBlind (d.run (m := m)) := by
-  intro π c x
-  cases d with
-  | plain =>
-    rw [runC_drawPlain, runC_drawPlain, Functor.map_map]
-    rfl
-  | narrow =>
-    rw [runC_drawNarrow, runC_drawNarrow, Functor.map_map]
-    rfl
-  | wide n =>
-    rw [runC_drawWide, runC_drawWide, Functor.map_map]
-    rfl
-
 end Lemmas
 
 end Pi1.Sound.Code
 
 end
-
-/-- info: 'Pi1.Sound.Code.zeroBlind_draw' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Code.zeroBlind_draw

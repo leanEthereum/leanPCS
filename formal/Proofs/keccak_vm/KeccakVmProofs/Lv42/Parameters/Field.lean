@@ -23,9 +23,6 @@ def IsCanonical128 (x : E) : Prop := x.limb 2 = 0
 
 instance : DecidablePred IsCanonical128 := fun x ↦ inferInstanceAs (Decidable (x.limb 2 = 0))
 
-/-- The word of a cell of two limbs, `v₀ + v₁ y`. -/
-def E.ofCell (v : Vector K 2) : E := E.ofLimbs v[0] v[1] 0
-
 end Lv42.Parameters
 
 end

@@ -125,11 +125,6 @@ theorem sum_two_pow_lt (n : ℕ) : ∑ l ∈ range n, 2 ^ l < 2 ^ n := by
   | zero => simp
   | succ n ih => rw [sum_range_succ, pow_succ]; omega
 
-/-- A claim at the digits has degree below `2^n`. -/
-theorem natDegree_mlP_digits_lt (f : ℕ → E) (n : ℕ) : (mlP f n digitP).natDegree < 2 ^ n :=
-  lt_of_le_of_lt ((natDegree_mlP_le f n digitP).trans (sum_le_sum fun l _ ↦ natDegree_digitP l))
-    (sum_two_pow_lt n)
-
 end Pi1.Ids
 
 end

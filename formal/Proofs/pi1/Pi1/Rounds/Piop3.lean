@@ -47,72 +47,6 @@ namespace UniSound
 open LeanVM.Parameters UniStatement Finset
 open scoped ENNReal
 
-/-! ## The rounds -/
-
-/-- **π1-rec3's rounds**: `C1` and `c, β, γ`; Flock's; `C2` and `t`; the `nV` values and `ρ, λ`; `np` pair rounds;
-the last plain round. -/
-def rec3Rounds (flockRounds : List Compose.RoundSpec) (nV np : ℕ) (o : ℕ := 0) : List Compose.RoundSpec :=
-  [⟨true, o, 2⟩] ++ flockRounds ++ [⟨true, o, 0⟩, ⟨false, nV, 1⟩] ++ List.replicate np ⟨false, 8, 0⟩ ++
-    [⟨false, 2, 0⟩]
-
-section Rounds
-
-variable (Fr : List Compose.RoundSpec) (nV np : ℕ) {o : ℕ}
-
-theorem length_rec3Rounds : (rec3Rounds Fr nV np o).length = Fr.length + 4 + np := by
-  simp [rec3Rounds]
-  omega
-
-theorem rec3Rounds_zero : (rec3Rounds Fr nV np o).getD 0 ⟨false, 0, 0⟩ = ⟨true, o, 2⟩ := rfl
-
-theorem rec3Rounds_eq : rec3Rounds Fr nV np o =
-    [⟨true, o, 2⟩] ++ (Fr ++ ([⟨true, o, 0⟩, ⟨false, nV, 1⟩] ++ (List.replicate np ⟨false, 8, 0⟩ ++
-      [⟨false, 2, 0⟩]))) := by
-  simp [rec3Rounds]
-
-theorem rec3Rounds_flock (j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ Fr.length) :
-    (rec3Rounds Fr nV np o).getD j ⟨false, 0, 0⟩ = Fr.getD (j - 1) ⟨false, 0, 0⟩ := by
-  obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
-  rw [rec3Rounds_eq]
-  simp only [List.getD_eq_getElem?_getD, Nat.add_sub_cancel, List.singleton_append, List.getElem?_cons_succ]
-  rw [List.getElem?_append_left (by omega)]
-
-theorem rec3Rounds_c2 : (rec3Rounds Fr nV np o).getD (Fr.length + 1) ⟨false, 0, 0⟩ = ⟨true, o, 0⟩ := by
-  rw [rec3Rounds_eq]
-  simp only [List.getD_eq_getElem?_getD, List.singleton_append, List.getElem?_cons_succ]
-  rw [List.getElem?_append_right (le_refl _), Nat.sub_self]
-  rfl
-
-theorem rec3Rounds_vals : (rec3Rounds Fr nV np o).getD (Fr.length + 2) ⟨false, 0, 0⟩ = ⟨false, nV, 1⟩ := by
-  rw [rec3Rounds_eq]
-  simp only [List.getD_eq_getElem?_getD, List.singleton_append,
-    show Fr.length + 2 = (Fr.length + 1) + 1 by omega, List.getElem?_cons_succ]
-  rw [List.getElem?_append_right (by omega), show Fr.length + 1 - Fr.length = 1 by omega]
-  rfl
-
-theorem rec3Rounds_pair (j : ℕ) (h1 : Fr.length + 3 ≤ j) (h2 : j < Fr.length + 3 + np) :
-    (rec3Rounds Fr nV np o).getD j ⟨false, 0, 0⟩ = ⟨false, 8, 0⟩ := by
-  rw [rec3Rounds_eq]
-  obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
-  simp only [List.getD_eq_getElem?_getD, List.singleton_append, List.getElem?_cons_succ]
-  rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by simp; omega),
-    List.getElem?_append_left (by simp; omega), List.getElem?_replicate]
-  simp only [List.length_cons, List.length_nil]
-  rw [ite_eq_left (by omega)]
-  rfl
-
-theorem rec3Rounds_last : (rec3Rounds Fr nV np o).getD (Fr.length + 3 + np) ⟨false, 0, 0⟩ = ⟨false, 2, 0⟩ := by
-  rw [rec3Rounds_eq]
-  simp only [List.getD_eq_getElem?_getD, List.singleton_append,
-    show Fr.length + 3 + np = (Fr.length + 2 + np) + 1 by omega, List.getElem?_cons_succ]
-  rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by simp; omega),
-    List.getElem?_append_right (by simp; omega)]
-  simp only [List.length_cons, List.length_nil, List.length_replicate]
-  rw [show Fr.length + 2 + np - Fr.length - 2 - np = 0 by omega]
-  rfl
-
-end Rounds
-
 /-! ## The batch's rounds, abstractly -/
 
 /-- **The batching sumcheck at π1-rec3, round by round**: on a sum of products `P` over `2 np + 1` variables and its
@@ -126,10 +60,6 @@ structure PairBatch (np : ℕ) where
   step : ∀ (P : ProdSum) (tg : E) (rs : List (List E × List E)) (m : List E), P.vars = 2 * np + 1 →
     rs.length ≤ np → Pr{let c ← Compose.draws E 1}[¬ St P tg rs ∧ St P tg (rs ++ [(m, c)])] ≤
       if rs.length < np then errPair else errLast
-
-/-! ## The identity model -/
-
-/-! ## The states -/
 
 end UniSound
 

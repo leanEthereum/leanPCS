@@ -26,9 +26,6 @@ open LeanVM.Parameters UniSound
 /-- **The words as a stack**: word `i`, zero past the end. -/
 def stk (w : Pi1.Sound.Chain.Words) : Stk := fun i ↦ if h : i < 2 ^ w.1 then w.2[i] else 0
 
-/-- **The row counts round `0`'s values carry**: the first six, each in limb `0`. -/
-def countsOf (vals : List E) : List ℕ := (vals.take 6).map fun x ↦ x.c0.lane.toNat
-
 /-- A round's message on stacks. -/
 def mapMsg (m : Option Pi1.Sound.Chain.Words × List E) : Option Stk × List E := (m.1.map stk, m.2)
 
@@ -73,17 +70,6 @@ def onWords {rounds : List Compose.RoundSpec} {S T : Type} (R : RbrPiop rounds (
     exact R.pre_post _ _ _ _ _ h
   err := R.err
   sound j s p m hj hp := R.sound j (s, cnt (vals0 p m)) (mapOp p) (mapMsg m) hj (by rw [length_mapOp, hp])
-
-theorem onWords_pre {rounds : List Compose.RoundSpec} {S T : Type} (R : RbrPiop rounds (S × T) Stk)
-    (cnt : List E → T) (s : S) (p : Op Pi1.Sound.Chain.Words) (m : Option Pi1.Sound.Chain.Words × List E) :
-    (onWords R cnt).pre s p m = R.pre (s, cnt (vals0 p m)) (mapOp p) (mapMsg m) := rfl
-
-theorem onWords_post {rounds : List Compose.RoundSpec} {S T : Type} (R : RbrPiop rounds (S × T) Stk)
-    (cnt : List E → T) (s : S) (p : Op Pi1.Sound.Chain.Words) (m : Option Pi1.Sound.Chain.Words × List E)
-    (c : List E) : (onWords R cnt).post s p m c = R.post (s, cnt (vals0 p m)) (mapOp p) (mapMsg m) c := rfl
-
-theorem onWords_err {rounds : List Compose.RoundSpec} {S T : Type} (R : RbrPiop rounds (S × T) Stk)
-    (cnt : List E → T) : (onWords R cnt).err = R.err := rfl
 
 end RbrPiop
 

@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakArith/KeccakArith/ABus.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakArith/KeccakArith/ABus.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- `KeccakVmProofs.Lv42`'s `Protocol/LeanIsa/Bus.lean` (leanerVM
 -- `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's ensemble and instance.
@@ -662,12 +662,6 @@ theorem tables_eq_map (w : EnsembleWitness (kEnsemble prog)) :
   · intro n h₁ h₂
     rw [List.getElem_map, List.getElem_finRange]
     rfl
-
-/-- Filtering a mapped list before a loop is filtering and mapping inside it. -/
-private theorem filter_map_flatMap {α β γ : Type} (l : List α) (f : α → β) (p : β → Bool)
-    (g : β → List γ) : ((l.map f).filter p).flatMap g = (l.filter (p ∘ f)).flatMap (g ∘ f) := by
-  rw [List.filter_map, List.flatMap_map]
-  rfl
 
 /-- The instance's flush tuples, table by table. -/
 private theorem flushTuples_eq (side : Side) :

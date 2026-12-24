@@ -72,9 +72,6 @@ noncomputable def kFlockRbr3 (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK 
 theorem kFlockRbr3_prog (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) (κ : ℕ) :
     (kFlockRbr3 F hT κ).prog = kProg3 κ := rfl
 
-theorem kFlockRbr3_S (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) (κ : ℕ) :
-    (kFlockRbr3 F hT κ).S = stateOfK F (kBad3 F κ) := rfl
-
 /-- **Its rounds' errors**, by the family's sizes. -/
 theorem kFlockRbr3_err (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) (κ j : ℕ) :
     (kFlockRbr3 F hT κ).err j =

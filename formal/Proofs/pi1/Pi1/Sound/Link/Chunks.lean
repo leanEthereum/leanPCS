@@ -26,11 +26,6 @@ def chunksFrom (L : Layout) : Nat → List Compose.RoundSpec → Bytes → List 
   | _, [], _ => []
   | j, s :: rs, b => b.take (L.roundBytes j s) :: chunksFrom L (j + 1) rs (b.drop (L.roundBytes j s))
 
-theorem length_chunksFrom (L : Layout) : ∀ (j : Nat) (rs : List Compose.RoundSpec) (b : Bytes),
-    (chunksFrom L j rs b).length = rs.length
-  | _, [], _ => rfl
-  | j, _ :: rs, b => by simp [chunksFrom, length_chunksFrom L (j + 1) rs]
-
 theorem rest_after (zs : List E) (c : KeccakChannel) (n : Nat) (st : Bytes) :
     rest (afterDraw (zs.foldl pushZero (advance c n)) st) = (rest c).drop n := by
   obtain ⟨h1, -, -, h4⟩ := foldl_pushZero_cursor zs (advance c n)

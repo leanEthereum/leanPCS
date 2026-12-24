@@ -56,10 +56,6 @@ theorem doneFits_take_succ (rs : List Compose.RoundSpec) (j : ℕ) (h : j < rs.l
   obtain ⟨h1, h2, -⟩ := (doneFits_append_single _ done _ x hl').mp hd
   exact ⟨h1, h2⟩
 
-/-! ## Each round -/
-
-/-! ## The protocol -/
-
 end UniSound
 
 end

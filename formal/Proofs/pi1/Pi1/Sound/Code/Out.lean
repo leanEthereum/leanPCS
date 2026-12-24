@@ -209,9 +209,6 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
   · rw [getLast?_eq_getD hlc]
 
 
-
-
-
 end Pi1.Sound.Code
 
 end

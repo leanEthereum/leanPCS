@@ -105,10 +105,10 @@ theorem always_noStop (adversary : Security.Membership.CompletenessAdversary) :
 /-! ## The bound -/
 
 /-- **The bound of the honest run's stops and degenerate challenges** at `Q` calls of the adversary: the chain's
-degenerate challenges `(Q + 2^62) / 2^160 + (Q + 2^62)² / 2^250` and leanPCS's completeness for the three openings,
-`2^62` bounding the setup's, the honest prover's and the frame check's calls. -/
+degenerate challenges `(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250` and leanPCS's completeness for the three openings,
+`2^33` bounding the setup's, the honest prover's and the frame check's calls (`honestCalls_le`). -/
 noncomputable def needsBound (Q : ℕ) : ℚ :=
-  ((Q : ℚ) + 2 ^ 62) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 62) ^ 2 / 2 ^ 250 + 3 * LeanPcs.completenessBound (Q + 2 ^ 62)
+  ((Q : ℚ) + 2 ^ 33) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 33) ^ 2 / 2 ^ 250 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33)
 
 /-- **What the PCS layer bounds** on the traced experiment: a choice in scope, and no proof made (the honest prover
 stops: a degenerate challenge `α`, `s` or `t`, or an opening refused) or the frame check's `α` degenerate

@@ -402,21 +402,6 @@ theorem badAtK_congr (qf : Column (KeccakVm.kWords + κ)) {d d' : Done} {j i : �
     · rfl
   simp only [ite_eq_right h5]
 
-/-- **A challenge in its own parse's bad set is a hit of `kBad`.** -/
-theorem hitInK_of_mem (qf : Column (KeccakVm.kWords + κ)) {done : Done} {j i : ℕ} (hj : j < done.length)
-    (hi : i < (rd done j).2.length)
-    (hmem : (rd done j).2.getD i 0 ∈ badAtK F qf (parseK κ done) j i) : HitInK (kBad F κ) qf done := by
-  obtain ⟨r, ds, rfl⟩ : ∃ r ds, done = r :: ds :=
-    List.exists_cons_of_ne_nil (List.ne_nil_of_length_pos (by omega))
-  have hr := rd_eq_getElem hj
-  refine ⟨j, hj, i, by rw [← hr]; exact hi, ?_⟩
-  show _ ∈ kBad F κ qf ((r :: ds).take j) ((r :: ds)[j]).1 (((r :: ds)[j]).2.take i)
-  rw [← hr]
-  unfold kBad
-  rw [List.length_take, min_eq_left hj.le, List.length_take, min_eq_left hi.le,
-    badAtK_congr F qf (agree_pfx hj i)]
-  exact hmem
-
 end UniKeccakSound.KF
 
 end

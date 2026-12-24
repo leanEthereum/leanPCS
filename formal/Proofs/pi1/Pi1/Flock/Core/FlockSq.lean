@@ -101,25 +101,6 @@ theorem flock_front_sq (C : Setup F k l m κ f₀ ns) (hC : C.Valid)
   rw [← hs] at hlc
   exact add_ne_of_ne hlc hmat
 
-/-- **Flock's soundness, π1-rec3** (`verify_walked`: the lincheck's terminal walked, so the product-sum claim is
-checked exactly): if the rounds are consistent, the ring claim holds, the sampled coordinates are the squares of `c`
-and the product-sum claim is true, the R1CS holds or a challenge is bad. -/
-theorem flock_sound_walked (C : Setup F k l m κ f₀ ns) (hC : C.Valid)
-    (Z : Cube (k + l) → Cube m → Cube κ → F) (hZ : ∀ y c t, Z y c t = 0 ∨ Z y c t = 1)
-    (Q : Cube (m + κ) → F) (hpack : ∀ u, Q u = ∑ cy, C.w cy * wordBits Z cy u)
-    (R : Front F k l m κ ns C.sh.length) (c : F) (hτs : R.τs = sqPt ns c)
-    (hzc : Consistent 2 (fun i ↦ some (Front.τ C R i)) (Front.c₀ C R) R.zq R.zχ)
-    (hlin : Consistent 2 (fun _ ↦ none) (Front.linC₀ C R) R.lq R.lχ)
-    (hring : ∑ u, stagedMap C.sh R.f (eqP (Front.p C R) u) * Q u = Front.target C R)
-    (hmat : Front.matClaim C R = ∑ cy, matPart C.A C.B C.node R.z (Front.rl C R) (Front.rh C R)
-      (Front.χ' C R) R.α cy * R.s cy) :
-    R1CSHolds C.A C.B Z C.cpos ∨ Front.BadSq C R Z c := by
-  by_cases hold : R1CSHolds C.A C.B Z C.cpos
-  · exact Or.inl hold
-  rcases flock_front_sq C hC Z hZ Q hpack R c hτs hzc hlin hring hold with hbad | hfalse
-  · exact Or.inr hbad
-  · exact absurd hmat hfalse
-
 end FlockSound
 
 end
@@ -127,7 +108,3 @@ end
 /-- info: 'FlockSound.flock_front_sq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.flock_front_sq
-
-/-- info: 'FlockSound.flock_sound_walked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.flock_sound_walked

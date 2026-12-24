@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Sound.Link.Ok
-public import Pi1.Graph.Reads
+public import Pi1.Bytes
 
 /-!
 # The trace of a chain program's successful run
@@ -39,9 +39,7 @@ theorem keccak256With_eq_take {m : Type → Type} [Monad m] [LawfulMonad m] (π 
     Spec.keccakStateWith, map_bind, Functor.map_map, map_pure]
   rw [map_eq_bind_pure_comp]
   refine bind_congr fun s ↦ ?_
-  simp only [Function.comp_apply, Pi1.Graph.rateBytes_take]
-
-theorem narrow_eq (x : E) : narrow x = UniStatement.narrowE x := rfl
+  simp only [Function.comp_apply, Pi1.Bytes.rateBytes_take]
 
 /-- **A draw**: a sponge run of the absorbed bytes in the calls, its challenges read off the run's end rate, the state
 its first 32 bytes, everything read absorbed. -/
@@ -53,11 +51,11 @@ theorem ok_draw (d : Draw) (c : KeccakChannel) :
   | plain =>
     rw [runC_drawPlain, keccak256With_eq_take, Functor.map_map, PcsUse.recorded_map]
     exact always_map ((always_recorded_keccak256RateWith _).mono fun p ⟨t, ht, he⟩ a ha ↦
-      ⟨t, ht, by cases ha; rw [he, Pi1.Graph.challengeOf_take]; rfl, by rw [he]⟩)
+      ⟨t, ht, by cases ha; rw [he, Pi1.Bytes.challengeOf_take]; rfl, by rw [he]⟩)
   | narrow =>
     rw [runC_drawNarrow, keccak256With_eq_take, Functor.map_map, PcsUse.recorded_map]
     exact always_map ((always_recorded_keccak256RateWith _).mono fun p ⟨t, ht, he⟩ a ha ↦
-      ⟨t, ht, by cases ha; rw [he, Pi1.Graph.challengeOf_take]; rfl, by rw [he]⟩)
+      ⟨t, ht, by cases ha; rw [he, Pi1.Bytes.challengeOf_take]; rfl, by rw [he]⟩)
   | wide n =>
     rw [runC_drawWide, PcsUse.recorded_map]
     exact always_map ((always_recorded_keccak256RateWith _).mono fun p ⟨t, ht, he⟩ a ha ↦

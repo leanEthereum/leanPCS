@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Protocol/Spine/Instance.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/Lv42/Lv42/Protocol/Spine/Instance.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Protocol.Spine.Instance
@@ -125,11 +125,6 @@ inductive Coord (S : Shape) (κ : ℕ)
   | const (c : K)
   | known (col : Column κ)
   | committed (c : S.ColumnId) (h : S.τ c.1 = κ)
-
-/-- The committed column a coordinate names, if it names one. -/
-def Coord.committed? {S : Shape} {κ : ℕ} : Coord S κ → Option S.ColumnId
-  | .committed c _ => some c
-  | _ => none
 
 /-- A boundary block (§5.4): `2 ^ κ` tuples on one side of the bus, coordinate by coordinate. -/
 structure BoundaryBlock (S : Shape) where
@@ -309,63 +304,9 @@ instance instDecidableSumcheckTable (j : Fin I.ntab) : Decidable (I.SumcheckTabl
 /-- The sumcheck tables, as a type. -/
 abbrev SumcheckTables : Type := {j : Fin I.ntab // I.SumcheckTable j}
 
-/-- The largest log-height among the sumcheck tables: the number of rounds of the table
-sumcheck. -/
-def τmax : ℕ := Finset.univ.sup fun j : I.SumcheckTables ↦ I.τ j.1
-
-/-- Every sumcheck table's log-height is at most `τmax`. -/
-theorem τ_le_τmax (j : I.SumcheckTables) : I.τ j.1 ≤ I.τmax :=
-  Finset.le_sup (f := fun j : I.SumcheckTables ↦ I.τ j.1) (Finset.mem_univ j)
-
 /-- The number of constraints of the sumcheck tables: the batching challenge of the table
 sumcheck takes one power per constraint, then three for the bus sides. -/
 def B : ℕ := ∑ j : I.SumcheckTables, (I.constraints j.1).length
-
-/-- The number of leaves of the push side of the bus: one per row of every pushing boundary
-block and of every push flush of every table. -/
-def pushLeaves : ℕ :=
-  ((I.boundary.filter fun b ↦ decide (b.side = .push)).map fun b ↦ 2 ^ b.κ).sum +
-    ((List.finRange I.ntab).map fun j ↦
-      ((I.flushes j).filter fun f ↦ decide (f.1 = .push)).length * 2 ^ I.τ j).sum
-
-/-- The log-height of the bus's leaf stacks: the push side's leaves, stacked largest first at
-aligned offsets with no floor on the depth (`leaf.rs:141-148`). The pull and count trees take
-the same depth, which the deployed prover asserts of its layouts (`leaf.rs:115-138`, the count
-tree padded to it at `:654`; the verifier's own check, `leaf.rs:875-882` at `a386121f`, is removed
-at `127510d1`, whose verifier walks the three trees at the push side's depth,
-`crates/verifier/src/bus.rs:116`) and an instance does not guarantee: the bus phase assumes it of
-the instance. -/
-def μBus : ℕ := Nat.clog 2 I.pushLeaves
-
-/-- The committed columns the boundary blocks name, each once, in the order in which the sides,
-their blocks and their coordinates first name it: the columns the bus phase pools a claim on. -/
-def boundaryColumns : List I.ColumnId :=
-  (([Side.push, Side.pull].flatMap fun s ↦
-    (I.boundary.filter fun b ↦ decide (b.side = s)).flatMap fun b ↦
-      b.coords.toList.filterMap Coord.committed?)).eraseDups
-
-/-- The number of columns of the sumcheck tables: one claim each after the table sumcheck. -/
-def tableColumns : ℕ := ∑ j : I.SumcheckTables, I.width j.1
-
-/-- The number of weighted claims the Flock phase pools: one if there is a region. -/
-def flockClaims : ℕ :=
-  match I.flock with
-  | some _ => 1
-  | none => 0
-
-/-- The claims pooled after the bus phase: one per boundary column. -/
-abbrev busClaims : ℕ := I.boundaryColumns.length
-
-/-- The claims pooled after the table sumcheck: the bus phase's and one per column of each
-sumcheck table. -/
-abbrev tableClaims : ℕ := I.busClaims + I.tableColumns
-
-/-- The claims pooled after the public-input phase: one more per public line. -/
-abbrev pubClaims : ℕ := I.tableClaims + I.nLines
-
-/-- The claims the opening phase batches: the column claims and the Flock phase's weighted
-claims. -/
-abbrev poolSize : ℕ := I.pubClaims + I.flockClaims
 
 end M3Instance
 
@@ -424,18 +365,6 @@ Knowledge soundness extracts `M3Holds` only, since a padding row is free (Propos
 `prop:pad`). -/
 def M3Honest (I : M3Instance) (input : I.Stmt) (q : Column I.μ) : Prop :=
   M3Holds I input q ∧ I.PaddingHonest q
-
-/-- The one oracle of the protocol from the commit phase on: the stack. -/
-abbrev TheOracle (I : M3Instance) : Fin 1 → Type := OneOracle (Column I.μ)
-
-/-- `M3Holds` as ArkLib states relations: the statement is the public input with no oracle, the
-witness is the stack. -/
-def M3Rel (I : M3Instance) : Set ((I.Stmt × (∀ i, NoOracle i)) × Column I.μ) :=
-  {p | M3Holds I p.1.1 p.2}
-
-/-- `M3Honest` as ArkLib states relations: the relation completeness starts from. -/
-def M3HonestRel (I : M3Instance) : Set ((I.Stmt × (∀ i, NoOracle i)) × Column I.μ) :=
-  {p | M3Honest I p.1.1 p.2}
 
 end
 end Lv42.Protocol

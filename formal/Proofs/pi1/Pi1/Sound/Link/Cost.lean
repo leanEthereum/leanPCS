@@ -3,7 +3,7 @@ module
 
 public import Pi1.Sound.Link.Verifier
 public import Pi1.Sound.Pcs
-public import Pi1.Graph.Main
+public import Pi1.Bytes
 
 /-!
 # The verifier's calls
@@ -200,8 +200,8 @@ theorem free0_check {α : Type} (a : α) :
 /-- **π1's verifier's calls**: the contract's IV, the seed, and the rounds' of the chain program its reduction is,
 on public inputs of 32 bytes and the deployed program IV. -/
 theorem length_commitment_bytes (c : LeanPcs.Commitment) : c.bytes.length = 64 := by
-  rw [LeanPcs.Commitment.bytes, List.length_append, Pi1.Graph.length_digestBytes, Pi1.Graph.elementBytes_eq_scalarBytes,
-    Pi1.Graph.length_scalarBytes]
+  rw [LeanPcs.Commitment.bytes, List.length_append, Pi1.Bytes.length_digestBytes, Pi1.Bytes.elementBytes_eq_scalarBytes,
+    Pi1.Bytes.length_scalarBytes]
 
 /-- **π1's verifier's calls**: the contract's IV and the seed (one block each), and the rounds' of the chain program
 its reduction is, on public inputs of 32 bytes, the deployed program IV, at six tables. -/

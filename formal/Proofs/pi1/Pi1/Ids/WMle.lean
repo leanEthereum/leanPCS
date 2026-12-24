@@ -151,15 +151,6 @@ theorem mle_prod (V N : ℕ) (φ : ℕ → E → E) (hφ : ∀ k, Aff (φ k)) (c
 theorem aff_const (a : E) : Aff fun _ ↦ a := fun y ↦ by
   simp only [CharTwo.add_self_eq_zero, mul_zero, add_zero]
 
-theorem aff_lin (a b : E) : Aff fun y ↦ a + b * y := fun y ↦ by
-  linear_combination (-(y * a)) * (CharTwo.two_eq_zero : (2 : E) = 0)
-
-theorem aff_mul_const {φ : E → E} (h : Aff φ) (c : E) : Aff fun y ↦ φ y * c := fun y ↦ by
-  beta_reduce; rw [h y]; ring
-
-theorem aff_const_mul {φ : E → E} (h : Aff φ) (c : E) : Aff fun y ↦ c * φ y := fun y ↦ by
-  beta_reduce; rw [h y]; ring
-
 /-! ## The contributions' products -/
 
 theorem foldl_mul_range (f : ℕ → E) : ∀ n, (List.range n).foldl (fun a k ↦ a * f k) 1 = ∏ k ∈ range n, f k

@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakArith/KeccakArith/Rows.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakArith/KeccakArith/Rows.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- The shape of `KeccakVmProofs.Lv42`'s
 -- `Arithmetization/Soundness/Rows.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM.
@@ -50,12 +50,6 @@ def kInAddr (r : Sha3Row K) (c : ℕ) : K :=
   if h : c < 4 then r.fp * r.om[c]
   else if c < 8 then g ^ (c - 4) * (r.fp * r.otail)
   else g ^ (c - 8) * (r.fp * r.ocap)
-
-/-- `kInAddr` is the executor's address. -/
-theorem kInAddr_eq (r : Sha3Row K) (c : Fin 13) :
-    kInAddr r c = r.fp * sha3InOffset r.omF r.otail r.ocap c := by
-  unfold kInAddr sha3InOffset Sha3Row.omF
-  split_ifs <;> (try simp only [Vector.get, Fin.val_cast, Vector.getElem_toArray]) <;> ring_nf
 
 /-- The 26 reads of a `SHA3` row: the 13 input cells, then the 13 output cells, each `(address, count, limbs)`. -/
 def sha3Reads (r : Sha3Row K) : List (K × K × Vector K 3) :=

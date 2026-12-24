@@ -48,53 +48,6 @@ theorem fpProd_fp_eq_sideProduct (α : Fin 4 → E) (β : E) (l : List (Vector K
   rw [sideProduct, Multiset.map_coe, Multiset.prod_coe, fpProd]
   exact congrArg List.prod (List.map_congr_left fun t _ ↦ fp_eq_sub α β t)
 
-/-- **The bus error**: `4·N / |E|`, `N` bounding both sides' tuple counts. -/
-noncomputable def busError (N : ℕ) : ℝ≥0∞ := ((4 * N : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
-
-/-- `busError N = 4·N / 2^192`. -/
-theorem busError_eq (N : ℕ) : busError N = ((4 * N : ℕ) : ℝ≥0∞) / 2 ^ 192 := by
-  simp only [busError, LeanVM.Protocol.card_E, Nat.cast_pow, Nat.cast_ofNat]
-
-/-- A count of challenges `(α, β)` of at most `4·N·|E|⁴` is a probability of at most
-`busError N`. -/
-theorem prob_le_busError_of_card_le (p : (Fin 4 → E) × E → Prop) [DecidablePred p] {N : ℕ}
-    (h : (univ.filter p).card ≤ 4 * N * Fintype.card E ^ 4) :
-    Pr{let ab ← $ᵗ ((Fin 4 → E) × E)}[p ab] ≤ busError N := by
-  have hcard : Fintype.card ((Fin 4 → E) × E) = Fintype.card E * Fintype.card E ^ 4 := by
-    simp [mul_comm]
-  have hdiv : busError N =
-      ((4 * N * Fintype.card E ^ 4 : ℕ) : ℝ≥0∞) / (Fintype.card ((Fin 4 → E) × E) : ℝ≥0∞) := by
-    rw [busError, hcard, Nat.cast_mul (4 * N), Nat.cast_mul (Fintype.card E),
-      ENNReal.mul_div_mul_right _ _ (Nat.cast_ne_zero.mpr (pow_ne_zero _ Fintype.card_ne_zero))
-        (ENNReal.natCast_ne_top _)]
-  rw [hdiv, SampleableType.prEvent_uniformSample_le_div_iff]
-  exact h
-
-open Classical in
-/-- **Fingerprint soundness, counting form.** Two lists of at most `N` tuples that are not
-permutations of each other have equal fingerprint products at no more than `4·N·|E|⁴`
-challenges `(α, β)`. -/
-theorem card_fpProd_eq_le {l₁ l₂ : List (Vector K 16)} (h : ¬ l₁.Perm l₂) {N : ℕ}
-    (h₁ : l₁.length ≤ N) (h₂ : l₂.length ≤ N) :
-    (univ.filter fun ab : (Fin 4 → E) × E ↦
-        fpProd (fp ab.1 ab.2) l₁ = fpProd (fp ab.1 ab.2) l₂).card ≤
-      4 * N * Fintype.card E ^ 4 := by
-  have hne : (l₁ : Multiset (Vector K 16)) ≠ l₂ := fun he ↦ h (Multiset.coe_eq_coe.mp he)
-  have hc := card_sideProduct_collision_le hne (N := N) (by simpa using h₁) (by simpa using h₂)
-  rw [Nat.card_eq_fintype_card, Fintype.card_subtype, Nat.card_eq_fintype_card] at hc
-  refine le_of_eq_of_le (congrArg Finset.card (Finset.filter_congr fun ab _ ↦ ?_)) hc
-  rw [fpProd_fp_eq_sideProduct, fpProd_fp_eq_sideProduct]
-
-/-- **Fingerprint soundness.** Two lists of at most `N` tuples that are not permutations of each
-other have equal fingerprint products at a uniform challenge `(α, β)` with probability at most
-`busError N = 4·N / |E|`. -/
-theorem prob_fpProd_eq_le {l₁ l₂ : List (Vector K 16)} (h : ¬ l₁.Perm l₂) {N : ℕ}
-    (h₁ : l₁.length ≤ N) (h₂ : l₂.length ≤ N) :
-    Pr{let ab ← $ᵗ ((Fin 4 → E) × E)}[fpProd (fp ab.1 ab.2) l₁ = fpProd (fp ab.1 ab.2) l₂] ≤
-      busError N := by
-  classical
-  exact prob_le_busError_of_card_le _ (card_fpProd_eq_le h h₁ h₂)
-
 /-! ## The heap at the challenges -/
 
 /-- **A heap layout**: its depth `n` (`2^n` positions, `2^(n-1)` leaves), its blocks of leaves
@@ -136,41 +89,8 @@ theorem fpProd_eq_of_sat (hD : D.WellFormed) {α : Fin 4 → E} {β : E} (h : D.
   obtain ⟨T, hT⟩ := h
   exact heap_prod_eq hD.depth hD.fills hT
 
-open Classical in
-/-- **The heap's soundness, counting form.** If the heap's push and pull tuples are not
-permutations of each other, and each side has at most `N`, the heap holds at no more than
-`4·N·|E|⁴` challenges `(α, β)`. -/
-theorem card_sat_le (hD : D.WellFormed) (hne : ¬ D.pushes.Perm D.pulls) {N : ℕ}
-    (h₁ : D.pushes.length ≤ N) (h₂ : D.pulls.length ≤ N) :
-    (univ.filter fun ab : (Fin 4 → E) × E ↦ D.Sat ab.1 ab.2).card ≤ 4 * N * Fintype.card E ^ 4 :=
-  (card_le_card fun ab hab ↦ by
-      rw [mem_filter] at hab ⊢
-      exact ⟨hab.1, D.fpProd_eq_of_sat hD hab.2⟩).trans
-    (card_fpProd_eq_le hne h₁ h₂)
-
-/-- **The heap's soundness.** If the heap's push and pull tuples are not permutations of each
-other, and each side has at most `N`, the heap holds at a uniform `(α, β)` with probability at
-most `busError N`. -/
-theorem prob_sat_le (hD : D.WellFormed) (hne : ¬ D.pushes.Perm D.pulls) {N : ℕ}
-    (h₁ : D.pushes.length ≤ N) (h₂ : D.pulls.length ≤ N) :
-    Pr{let ab ← $ᵗ ((Fin 4 → E) × E)}[D.Sat ab.1 ab.2] ≤ busError N := by
-  classical
-  exact prob_le_busError_of_card_le _ (D.card_sat_le hD hne h₁ h₂)
-
 end HeapData
 
 end Heap
 
 end
-
-/-- info: 'Heap.prob_fpProd_eq_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.prob_fpProd_eq_le
-
-/-- info: 'Heap.HeapData.card_sat_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.HeapData.card_sat_le
-
-/-- info: 'Heap.HeapData.prob_sat_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.HeapData.prob_sat_le

@@ -370,33 +370,6 @@ noncomputable def uniPiopK4 (n0 : ℕ) : RbrPiop (rec4Rounds n0 κ I.nV np) St S
     rw [ite_eq_right h3, rec4_getD_batch n0 I.nV j (by omega) (by omega)]
     exact uniSoundK4_batch hT I BR j (by omega) (by omega) s p hp m
 
-/-- **The first state is the Keccak VM's relation.** -/
-theorem hpre_uniPiopK4 (n0 : ℕ) (s : St) (c : Stk) (m : List E)
-    (h : (uniPiopK4 hT I BR hzb hpolys n0).pre s [] (some c, m)) : rel s c := by
-  change uniPreK4 hT I BR s [] (some c, m) at h
-  unfold uniPreK4 at h
-  rw [ite_eq_left (List.length_nil : ([] : Op Stk).length = 0)] at h
-  obtain ⟨c', hc', hr⟩ := h
-  cases hc'
-  exact hr
-
-/-- **Every round's error is at most `e`.** -/
-theorem uniErrK4_le (e : ℝ≥0∞) (hMain : I.errMain + (kFlockRbr3 F hT κ).err 0 ≤ e)
-    (hFl : ∀ j, (kFlockRbr3 F hT κ).err j ≤ e)
-    (hdeg : ((I.degSum + I.degBad : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) +
-      ((60 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ≤ e)
-    (hrel : ((I.nRel - 1 + (3 - 1) : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) +
-      ((30 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ≤ e)
-    (hP : BR.errPair ≤ e) (hL : BR.errLast ≤ e) (j : ℕ) : uniErrK4 hT I BR j ≤ e := by
-  unfold uniErrK4
-  split_ifs
-  · exact hMain
-  · exact hFl _
-  · exact hdeg
-  · exact hrel
-  · exact hP
-  · exact hL
-
 end Sound
 
 end States

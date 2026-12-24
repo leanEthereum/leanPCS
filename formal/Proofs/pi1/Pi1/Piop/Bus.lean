@@ -67,11 +67,6 @@ def MainOK (s : St) (c : Stk) (ch : List E) : Prop :=
   (B.hd s c).Sat (fun i => ch.getD i.val 0) (ch.getD 4 0) ∧
     ∀ x < B.nrows, powComb (B.cvec s c x) (ch.getD 5 0) = 0
 
-/-- **`MainHolds` with `aux` is the instance's relation.** -/
-theorem m3Holds_of (s : St) (c : Stk) (h : B.MainHolds s c) (haux : (inst s).aux (stack s c)) :
-    Lv42.Protocol.M3Holds (inst s) (input s) (stack s c) :=
-  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, haux⟩
-
 noncomputable def errMainSq : ℝ≥0∞ :=
   ((16 * B.N : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) +
     ((B.ncv - 1 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
@@ -134,13 +129,6 @@ theorem mainSoundSq (s : St) (c : Stk) :
     convert (card_powComb_le _ ⟨v, hv, hv0⟩).trans (Nat.sub_le_sub_right (B.cvec_len s c x₀) 1)
       using 1
     convert card_filter_fin_one (fun ρ => powComb (B.cvec s c x₀) ρ = 0) using 2
-
-/-- Round `0`'s error with squares is at most `2^35 / |E|` when `16 N + ncv ≤ 2^35`. -/
-theorem errMainSq_le (h : 16 * B.N + B.ncv ≤ 2 ^ 35) :
-    B.errMainSq ≤ ((2 ^ 35 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
-  unfold errMainSq
-  rw [ENNReal.div_add_div_same, ← Nat.cast_add]
-  exact ENNReal.div_le_div_right (Nat.cast_le.mpr (by omega)) _
 
 end BusModelG
 

@@ -181,11 +181,6 @@ theorem eval_exprSP (n : ℕ) (R : ℕ → K) (data : ProverData K) (e : Express
 /-- No prover data (a flush's polynomials read none). -/
 def noData : ProverData K := fun _ _ ↦ #[]
 
-/-- An expression's polynomial on a row of `n` cells is its normal form's value. -/
-theorem toCMvPolynomial_eval (n : ℕ) (R : ℕ → K) (e : Expression K) :
-    (e.toCMvPolynomial n).eval (fun i : Fin n ↦ R i.val) = spEval R (spNorm (exprSP n e)) := by
-  rw [Expression.eval_toCMvPolynomial _ noData, eval_exprSP, spEval_spNorm]
-
 /-- An interaction of a Clean component as sixteen polynomials: its separator, its message, zeros. -/
 def aiSP (n : ℕ) (ai : AbstractInteraction K) : List SP :=
   (List.range 16).map fun k ↦
@@ -243,13 +238,6 @@ theorem getD_rowE (n : ℕ) (R : ℕ → K) (i : ℕ) : (rowE n R).getD i 0 = if
   split_ifs with h
   · simp [List.getD_eq_getElem?_getD, h]
   · simp [List.getD_eq_getElem?_getD, h]
-
-theorem getElem?_rowE (n : ℕ) (R : ℕ → K) (i : ℕ) :
-    (rowE n R)[i]? = if i < n then some (ofK (R i)) else none := by
-  unfold rowE
-  split_ifs with h
-  · simp [h]
-  · simp [h]
 
 theorem foldl_mul_eq (r : ℕ → E) : ∀ (m : List ℕ) (c : E), m.foldl (fun x i ↦ x * r i) c = c * (m.map r).prod
   | [], c => by simp
@@ -514,11 +502,6 @@ theorem flushes_eq (j : Fin 6) (side : Side) (R : ℕ → K) :
 
 /-! ## Constraints, count columns, widths -/
 
-set_option maxRecDepth 100000 in
-/-- The widths are the instance's. -/
-theorem width_eq : ∀ j : Fin 6, (specTable j).width = KeccakVm.KeccakIsa.width (opIdx j) := by
-  decide +kernel
-
 /-- The count columns of the six tables: the columns named `cnt…`. -/
 def counts : Fin 6 → List ℕ
   | 0 => [11, 12, 13, 14]
@@ -543,62 +526,6 @@ theorem countColumns_eq (j : Fin 6) :
       Spec.KeccakVm.sha3Columns, Spec.KeccakVm.sha3StateCells, List.range_succ, List.range'_succ,
       String.startsWith_string_iff, String.toList_append, toString_string]
 
-/-- `JUMP`'s two constraints as polynomials in its columns (`v_cond` 5, `w` 12, `b` 13). -/
-def jumpSP : List SP := [[([13], 1), ([5, 12], 1)], [([5, 13], 1), ([5], 1)]]
-
-set_option maxRecDepth 100000 in
-/-- `JUMP`'s constraints are the instance's, as normal forms. -/
-theorem jump_constraints_sp :
-    (baseComponent 4).rowOperations.constraints.map (fun e ↦ spNorm (exprSP (baseComponent 4).width e)) =
-      jumpSP.map spNorm := by
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem jump_columns : Spec.KeccakVm.colIndex Spec.KeccakVm.jumpColumns "b" = 13 ∧
-    Spec.KeccakVm.colIndex Spec.KeccakVm.jumpColumns "v_cond" = 5 ∧
-    Spec.KeccakVm.colIndex Spec.KeccakVm.jumpColumns "w" = 12 ∧ (specTable 4).width = 14 ∧
-    (specTable 4).opcode = Spec.KeccakVm.opJump := by
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem not_jump : ∀ j : Fin 6, j ≠ 4 → (specTable j).opcode ≠ Spec.KeccakVm.opJump := by
-  decide +kernel
-
-/-- **The constraints are the instance's**: on every row of `K`, table `j`'s constraints (`JUMP`'s two, none
-elsewhere) are, in order, the instance's constraint polynomials evaluated at the row. -/
-theorem constraints_eq (j : Fin 6) (R : ℕ → K) :
-    (specTable j).constraints (rowE (specTable j).width R) =
-      (KeccakVm.KeccakIsa.constraints (opIdx j)).map fun p ↦ ofK (p.eval fun i ↦ R i.val) := by
-  by_cases hj : j = 4
-  · subst hj
-    obtain ⟨hb, hv, hw, hwidth, hop⟩ := jump_columns
-    have hinst : (KeccakVm.KeccakIsa.constraints (opIdx 4)).map (fun p ↦ ofK (p.eval fun i ↦ R i.val)) =
-        (jumpSP.map spNorm).map fun p ↦ ofK (spEval R p) := by
-      rw [← jump_constraints_sp, List.map_map]
-      change ((baseComponent 4).rowOperations.constraints.map (·.toCMvPolynomial _)).map _ = _
-      rw [List.map_map]
-      refine List.map_congr_left fun e _ ↦ ?_
-      simp only [Function.comp_apply]
-      rw [toCMvPolynomial_eval]
-      rfl
-    rw [hinst]
-    simp [Spec.KeccakVm.Table.constraints, hop, Spec.KeccakVm.jumpConstraints, hb, hv, hw, hwidth,
-      jumpSP, spEval_spNorm, monoVal, ofK_add, ofK_mul, mul_add, getElem?_rowE]
-  · have h1 : (specTable j).constraints (rowE (specTable j).width R) = [] := by
-      simp [Spec.KeccakVm.Table.constraints, not_jump j hj]
-    rw [h1]
-    fin_cases j
-    · exact (List.map_eq_nil_iff.mpr (List.eq_nil_of_length_eq_zero
-        (baseTable_constraints_nil 0 (by decide)))).symm
-    · exact (List.map_eq_nil_iff.mpr (List.eq_nil_of_length_eq_zero
-        (baseTable_constraints_nil 1 (by decide)))).symm
-    · exact (List.map_eq_nil_iff.mpr (List.eq_nil_of_length_eq_zero
-        (baseTable_constraints_nil 2 (by decide)))).symm
-    · exact (List.map_eq_nil_iff.mpr (List.eq_nil_of_length_eq_zero
-        (baseTable_constraints_nil 3 (by decide)))).symm
-    · exact absurd rfl hj
-    · rfl
-
 end KeccakVmProofs.Tables
 
 end
@@ -606,11 +533,5 @@ end
 /-- info: 'KeccakVmProofs.Tables.flushes_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms KeccakVmProofs.Tables.flushes_eq
 
-/-- info: 'KeccakVmProofs.Tables.constraints_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KeccakVmProofs.Tables.constraints_eq
-
 /-- info: 'KeccakVmProofs.Tables.countColumns_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms KeccakVmProofs.Tables.countColumns_eq
-
-/-- info: 'KeccakVmProofs.Tables.width_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KeccakVmProofs.Tables.width_eq

@@ -6,7 +6,6 @@ public import Pi1.Sound.Rate.Unique
 public import Pi1.Sound.Rate.Fresh
 public import Pi1.Sound.Rate.Run
 public import Pi1.Sound.Rate.Count
-public import Pi1.Sound.Rate.Chals
 
 /-!
 # The freshness of a Keccak-256 sponge's whole rate

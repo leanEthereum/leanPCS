@@ -161,23 +161,9 @@ theorem mle_smul {m : ℕ} (a : F) (t : Cube m → F) (x : Fin m → F) :
     mle (fun b ↦ a * t b) x = a * mle t x := by
   simp only [mle, Finset.mul_sum, mul_assoc]
 
-theorem mle_smul_right {m : ℕ} (a : F) (t : Cube m → F) (x : Fin m → F) :
-    mle (fun b ↦ t b * a) x = mle t x * a := by
-  simp only [mle, Finset.sum_mul]
-  exact Finset.sum_congr rfl fun b _ ↦ by ring
-
-theorem mle_sum {m : ℕ} {ι : Type*} (s : Finset ι) (t : ι → Cube m → F) (x : Fin m → F) :
-    mle (fun b ↦ ∑ i ∈ s, t i b) x = ∑ i ∈ s, mle (t i) x := by
-  simp only [mle, Finset.sum_mul]
-  exact Finset.sum_comm
-
 theorem mle_sub {m : ℕ} (s t : Cube m → F) (x : Fin m → F) :
     mle (fun b ↦ s b - t b) x = mle s x - mle t x := by
   simp only [mle, sub_mul, Finset.sum_sub_distrib]
-
-/-- A table zero on the cube extends to zero. -/
-theorem mle_eq_zero {m : ℕ} {t : Cube m → F} (h : ∀ b, t b = 0) (x : Fin m → F) : mle t x = 0 := by
-  simp [mle, h]
 
 /-! ## Individual degrees -/
 
@@ -257,18 +243,6 @@ theorem IndDeg.zero {m : ℕ} {Φ : (Fin (m + 1) → F) → F} {d : ℕ} (hΦ : 
   obtain ⟨p, hp, hpe⟩ := hΦ (Fin.cons 0 r) 0
   refine ⟨p, hp, fun c ↦ ?_⟩
   rw [← hpe c, Fin.update_cons_zero]
-
-theorem indDeg_coord {m : ℕ} (j : Fin m) : IndDeg (fun r : Fin m → F ↦ r j) 1 := fun r i ↦ by
-  by_cases h : i = j
-  · subst h
-    exact ⟨X, natDegree_X_le, fun c ↦ by simp⟩
-  · exact ⟨C (r j), by simp, fun c ↦ by simp [Function.update, Ne.symm h]⟩
-
-theorem indDeg_eq1 {m : ℕ} (j : Fin m) (b : Bool) : IndDeg (fun r : Fin m → F ↦ eq1 (r j) b) 1 := by
-  cases b
-  · have := (indDeg_const (m := m) (1 : F) 1).add ((indDeg_coord (F := F) j).const_mul (-1))
-    simpa [sub_eq_add_neg] using this
-  · simpa using indDeg_coord (F := F) j
 
 /-- A product of functions of distinct coordinates, each of degree `1` in its own. -/
 theorem indDeg_eqP {m : ℕ} (b : Cube m) : IndDeg (fun x : Fin m → F ↦ eqP x b) 1 := fun r i ↦ by
