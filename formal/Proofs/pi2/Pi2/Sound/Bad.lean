@@ -8,10 +8,10 @@ import Mathlib.Tactic.Ring
 /-!
 # The round of `α`, then `γ`, drawn one after the other
 
-The verifier draws `α`, then `γ` (`Spec.Pi2.reduceAnyWith`). `Pi2.Piop.card_lcOK_le` counts the pairs `(α, γ)` reaching
-the state after them; for the Fiat–Shamir argument each draw needs its own bad set. Away from the poles `LCOK` at `α`
-is the pole sum of the residues vanishing (`lcOK_iff_poleSum`), and the residues are polynomials in `γ` of degree at
-most `d` (`Pi2.Piop.residueG`, `d = maxGamma`), so the pole sum is one in `γ` too (`poleG`):
+The verifier draws `α`, then `γ` (`Spec.Pi2.reduceAnyWith`); for the Fiat–Shamir argument each draw needs its own bad
+set. Away from the poles `LCOK` at `α` is the pole sum of the residues vanishing (`lcOK_iff_poleSum`), and the
+residues are polynomials in `γ` of degree at most `d` (`Pi2.Piop.pushG`, `d = maxGamma`), so the pole sum is one in
+`γ` too (`poleG`):
 
 * **`α`** (`card_lcOK_all_le`): if some residue polynomial is not zero, at most `2|T| − 1` values of `α` reach the state
   at every `γ`: the poles, and the zeros of the pole sum of one nonzero coefficient;

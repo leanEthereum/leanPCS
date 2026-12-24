@@ -15,11 +15,11 @@ public import Pi2.Sound.ChainEnd
 extractor: π2's soundness (`Pi2.Sound.pi2Sound_of`), then the reduction
 (`Recursion.Reduce.knowledgeSoundnessReduction_of`). **`knowledgeSoundness`**: the same at π2's witness's cells
 (`Pi2.Sound.streamCells`), the algebra from the facts of the compiled circuits at every π1 setup commitment
-(`Pi2.Sound.Checks`, `Pi2.Sound.algebra_holds`); its hypotheses are `Checks` (with `CircuitSound`, not yet proved)
-and the games' `Needs` (π2's setup's honest words extracted; the chain's challenges off their bad sets).
-**`knowledgeSoundness_of_chain`**: the same with `Needs.setup` proved (`Pi2.Sound.needs_of`), from `Checks` and the
-chain's bound (`Pi2.Sound.NeedsChain`). **`knowledgeSoundness_of_checks`**: the same with the chain's bound proved
-(`Pi2.Sound.needsChain`), from `Checks` alone.
+(`Pi2.Sound.Checks`, `Pi2.Sound.algebra_holds`), given `Checks` and the games' `Needs` (π2's setup's honest words
+extracted; the chain's challenges off their bad sets). **`knowledgeSoundness_of_chain`**: the same with `Needs.setup`
+proved (`Pi2.Sound.needs_of`), from `Checks` and the chain's bound (`Pi2.Sound.NeedsChain`).
+**`knowledgeSoundness_of_checks`**: the same with the chain's bound proved (`Pi2.Sound.needsChain`), from `Checks`
+alone, which the check evaluated at the deployed setup commitments gives (`Pi2.Sound.checks`).
 -/
 
 @[expose] public section

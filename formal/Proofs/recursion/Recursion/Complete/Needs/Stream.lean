@@ -15,6 +15,7 @@ commits to `Q`'s words (`qWordsOf`, of `α, γ`), then sends `Q`'s root and answ
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
+open Pi2.Complete.Alg (comBytes)
 
 /-- `W`'s words of a witness (`streamWith`'s `wWords`). -/
 abbrev wWordsOf (c : Circuit) (w : Array K) : Array K :=
@@ -46,9 +47,6 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- The channel after the reads. -/
 def chan0 (seed reads : Bytes) : Chan := { Chan.init seed [] with data := [] ++ reads, cursor := 0 + reads.length }
-
-/-- A commitment's root and answer, as the stream carries them. -/
-def comBytes (c : LeanPcs.Commitment) : Bytes := LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue
 
 /-- **Between `W`'s and `Q`'s commitments**: `W`'s root and answer sent, `α, γ` drawn. -/
 def midWQ (wc : LeanPcs.Commitment) : ChanM m (E × E) := do

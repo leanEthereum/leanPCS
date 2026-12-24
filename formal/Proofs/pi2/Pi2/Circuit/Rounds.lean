@@ -16,8 +16,7 @@ The value-level relations both of π2's Keccak-f gadgets give (D8t's rows of 8, 
   alone (a permutation whose caller reads lanes `0 .. lanes` makes round 23's planes `0 .. ⌈lanes/5⌉`).
 
 `roundRel_keccakF`: on bits, `A 24` is `keccakF1600` of `A 0` (Spec's `LeanVM.Semantics.keccakF1600`, read bit by bit
-through leanVM's `KeccakGkr.sbit_round`), on the lanes of the last round's planes made. `roundRel_honest`: the bits of
-the rounds of Keccak-f satisfy the relations.
+through leanVM's `KeccakGkr.sbit_round`), on the lanes of the last round's planes made.
 -/
 
 @[expose] public section
@@ -162,23 +161,9 @@ theorem roundRel_keccakF {L : ℕ} {A C D : ℕ → ℕ → ℕ → K} (h : Roun
   rw [keccakF1600_eq]
   exact roundRel_state h s hs 24 le_rfl l hl (Or.inr hL) z hz
 
-/-- **The honest relations**: the rounds of Keccak-f on a state of lanes, their column sums and `D`s. -/
-theorem roundRel_honest (s : KeccakState) :
-    RoundRel 5 (fun j ↦ wordsOf (roundsFrom 0 j s)) (fun j ↦ colSum (wordsOf (roundsFrom 0 j s)))
-      (fun j x z ↦ colSum (wordsOf (roundsFrom 0 j s)) ((x + 4) % 5) z +
-        colSum (wordsOf (roundsFrom 0 j s)) ((x + 1) % 5) ((z + 63) % 64)) where
-  col _ _ _ _ _ _ := rfl
-  d _ _ _ _ _ _ := rfl
-  chi j hj x hx y hy _ z hz := by
-    rw [roundsFrom_succ (by omega), round_words _ _ hx hy hz, Nat.zero_add]
-    rfl
-
 end Pi2.Circuit
 
 end
 
 /-- info: 'Pi2.Circuit.roundRel_keccakF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi2.Circuit.roundRel_keccakF
-
-/-- info: 'Pi2.Circuit.roundRel_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Circuit.roundRel_honest

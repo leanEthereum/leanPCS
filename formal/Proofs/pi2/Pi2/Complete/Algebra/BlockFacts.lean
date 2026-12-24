@@ -250,7 +250,7 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
   · rw [witnessShape_n h16]; exact hlw
   · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]
     exact hwv
-  · rw [Alg.setupShape_n h16]; exact hls
+  · rw [Pi2.Sound.setupShape_n h16]; exact hls
   · rw [hset]
     exact setup_claim_honest inst.circuit h16 w t
   · exact hlq.trans hqn.symm

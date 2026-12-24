@@ -20,6 +20,7 @@ open PcsUse (FreshBad answersOf)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
+open Pi2.Complete.Alg (comBytes comBytes_length)
 
 /-- **A state's challenge is its answer's.** -/
 theorem challengeOf_stateOf (d : Digest320) : Pi1.challengeOf (stateOf d) = chalOf d := by
@@ -46,9 +47,6 @@ theorem tailBytes_length {c : Circuit} (hl3 : c.logRow = 3) (w : Array K) (t : E
     (Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf c w t)).length = 216 := by
   simp [Pi2.Complete.Alg.tailBytes, Pi2.Complete.Alg.scalarBytes_length, List.length_flatMap, foldValues,
     Pi2.Complete.Alg.foldInputsOf, hl3, Function.comp_def, List.map_const']
-
-theorem comBytes_length (c : LeanPcs.Commitment) : (comBytes c).length = 64 :=
-  Pi2.Complete.Alg.comBytes_length c
 
 /-- **Off collisions and fresh bad answers, the prover's verifier refuses its stream only at a degenerate `α` or
 `t`.** -/

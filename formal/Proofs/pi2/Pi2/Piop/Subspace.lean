@@ -16,7 +16,7 @@ the Rust lists it (`spanList`: each vector doubles the list, `Spec.Pi2.spanPoint
   indicator run computes in `dim` products instead of `2^dim` inversions.
 
 The span of a basis of positions under an additive map is the span of the images (`map_spanPoints`), and a ring map
-carries the steps and the span (`map_subZ`, `map_stepsOf`, `map_spanList`).
+carries the steps (`map_subZ`, `map_stepsOf`).
 -/
 
 @[expose] public section
@@ -66,14 +66,6 @@ theorem spanList_nil : spanList ([] : List F) = [0] := rfl
 theorem spanList_append (g : List F) (b : F) : spanList (g ++ [b]) = spanList g ++ (spanList g).map (· + b) := by
   simp only [spanList, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
-theorem length_spanList (g : List F) : (spanList g).length = 2 ^ g.length := by
-  induction g using List.reverseRecOn with
-  | nil => rfl
-  | append_singleton g b ih =>
-    rw [spanList_append, List.length_append, List.length_map, ih, List.length_append, List.length_singleton,
-      pow_succ]
-    ring
-
 /-- The span starts at `0`. -/
 theorem spanList_eq_cons (g : List F) : spanList g = 0 :: (spanList g).tail := by
   induction g using List.reverseRecOn with
@@ -94,18 +86,6 @@ theorem map_stepsOf {G : Type} [Field G] (f : F →+* G) (g : List F) : (stepsOf
   | append_singleton g b ih =>
     simp only [stepsOf_append, List.map_append, List.map_singleton]
     rw [ih, map_subZ, ih]
-
-theorem map_spanList {G : Type} [Field G] (f : F →+* G) (g : List F) :
-    (spanList g).map f = spanList (g.map f) := by
-  induction g using List.reverseRecOn with
-  | nil => simp only [List.map_nil, spanList_nil, List.map_cons, map_zero]
-  | append_singleton g b ih =>
-    simp only [spanList_append, List.map_append, List.map_singleton, List.map_map]
-    rw [← ih, List.map_map]
-    congr 1
-    apply List.map_congr_left
-    intro u _
-    simp [map_add]
 
 /-! ## The span of positions -/
 

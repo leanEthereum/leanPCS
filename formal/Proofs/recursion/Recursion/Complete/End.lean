@@ -71,36 +71,7 @@ theorem completeness_of_needs (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2
     CompletenessWith .values bound :=
   completeness_of_needsF hw (algebraClaims_values ha) witnessNonzero_values hp hd hn hbig
 
-/-- Security's bound reaches `1` past `2^200` calls. -/
-theorem completenessBound_big {fold : Fold} (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ completenessBound fold Q := by
-  unfold completenessBound
-  have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast hQ
-  have h1 : (1 : ℚ) ≤ ((Q : ℚ) + 2 ^ 35) / 2 ^ 160 := by
-    rw [le_div_iff₀ (by positivity)]
-    have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
-    have : (0 : ℚ) ≤ 2 ^ 35 := by positivity
-    linarith
-  have h2 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250 := by positivity
-  have h3 : (0 : ℚ) ≤ (fold.ownClaims : ℚ) * LeanPcs.completenessBound (Q + 2 ^ 35) := by
-    unfold LeanPcs.completenessBound; positivity
-  exact le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 h2) h3
-
-/-- **`Security.Recursion.Completeness` at D8t**, given the honest run's bound at Security's bound (`Needs`), the
-witness's and the algebra's facts, `Pi1Honest` and `Deployed`. -/
-theorem completeness_of (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed .values) (hn : Needs (completenessBound .values)) :
-    Security.Recursion.Completeness .values :=
-  (completeness_iff .values).2 (completeness_of_needs hw ha hp hd hn completenessBound_big)
-
 end Recursion.Complete
-
-/-- info: 'Recursion.Complete.completeness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.completeness_of
-
-/-- info: 'Recursion.Complete.completeness_of_needs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.completeness_of_needs
 
 /-- info: 'Recursion.Complete.completeness_of_needsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

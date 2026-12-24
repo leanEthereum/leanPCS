@@ -19,11 +19,6 @@ namespace Pi2.Sound
 open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup deployments instanceAt)
 
-theorem length_padded {p : List E} {v : Nat} (h : p.length ≤ v) : (padded p v).length = v := by
-  unfold padded
-  simp only [List.length_append, List.length_replicate]
-  omega
-
 /-- **π2's claim bytes are leanPCS's**, on the commitment of the root's `40` bytes. -/
 theorem claimBytesOf_eq {root : Bytes} (hr : root.length = 40) (ood : E) (c : Spec.Pi2.Claim) :
     claimBytesOf root ood c = LeanPcs.claimBytes ⟨c.1.length, Spec.Frame.logInvRate⟩

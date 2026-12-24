@@ -14,7 +14,6 @@ public import Pi2.Circuit.S32Roles
 public import Pi2.Circuit.S32Check
 public import Pi2.Circuit.Facts
 public import Pi2.Circuit.Lin
-public import Pi2.Circuit.Trace
 public import Pi2.Circuit.SpongeMath
 public import Pi2.Circuit.Sponge
 public import Pi2.Circuit.Pack
@@ -30,7 +29,7 @@ public import Pi2.Circuit.ClaimHash
 public import Pi2.Circuit.Accepts
 
 /-!
-# π2's circuit (WP-π2b)
+# π2's circuit
 
 What a witness satisfying π2's compiled circuit (`Spec.Pi2.compileLayout`, both row widths) computes.
 -/

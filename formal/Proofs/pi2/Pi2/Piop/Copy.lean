@@ -17,10 +17,9 @@ relation; for a valid copy (`CopyValid`: `σ` injective into the tags, `τ` inje
 equals the push meant for it, every position no push reaches is zero, every public tag's push is its public value**
 (`balanced_iff`).
 
-**The round of `α, γ`** (`card_lcOK_le`): the values depend on `γ` (the ports' fingerprints, the public side). If at
-most `D` values of `γ` balance the copy, at most `(2|T| − 1 + D)·|F|` pairs `(α, γ)` reach the state after `α, γ`
-(`LCOK`: some `h` with `h D = w (α + ω_σ) + P (α + ω)` at every position and `Σ h = c(α)`, or `α` a pole). The `D` is
-the residues' degree in `γ` once one `γ` does not balance (`card_balanced_le`).
+**The state after `α, γ`** (`LCOK`): some `h` with `h D = w (α + ω_σ) + P (α + ω)` at every position and
+`Σ h = c(α)`, or `α` a pole; the values depend on `γ` (the ports' fingerprints, the public side). `Pi2.Sound.Bad`
+counts the `α` and the `γ` that reach it.
 -/
 
 @[expose] public section
@@ -204,125 +203,6 @@ theorem lcSum_eq_of_ok {ω : ℕ → F} {n J : ℕ} {σ τ : ℕ → ℕ} (hσ :
   rw [div_add_div _ _ h1 h2, div_eq_iff (mul_ne_zero h1 h2)]
   linear_combination (-1 : F) * hid i hi'
 
-/-- Pairs counted by their second coordinate. -/
-theorem card_pair_le [Fintype F] (Pr : F × F → Prop) [DecidablePred Pr] (c : ℕ)
-    (h : ∀ γ : F, (Finset.univ.filter fun α : F ↦ Pr (α, γ)).card ≤ c) :
-    (Finset.univ.filter Pr).card ≤ c * Fintype.card F := by
-  classical
-  rw [Finset.card_eq_sum_card_fiberwise (f := fun v : F × F ↦ v.2) (t := Finset.univ)
-    fun _ _ ↦ Finset.mem_univ _]
-  calc ∑ γ : F, ((Finset.univ.filter Pr).filter fun v ↦ v.2 = γ).card ≤ ∑ _γ : F, c := by
-        refine Finset.sum_le_sum fun γ _ ↦ ?_
-        have hsub : ((Finset.univ.filter Pr).filter fun v ↦ v.2 = γ) ⊆
-            (Finset.univ.filter fun α : F ↦ Pr (α, γ)).image fun α ↦ (α, γ) := by
-          intro v hv
-          rw [Finset.mem_filter, Finset.mem_filter] at hv
-          refine Finset.mem_image.mpr ⟨v.1, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩, ?_⟩
-          · rw [← hv.2]; exact hv.1.2
-          · rw [← hv.2]
-        exact (Finset.card_le_card hsub).trans (Finset.card_image_le.trans (h γ))
-    _ = c * Fintype.card F := by rw [Finset.sum_const, Finset.card_univ, smul_eq_mul, mul_comm]
-
-open Classical in
-/-- **The copy argument's soundness, counting form.** With the values' dependence on `γ` (`P γ`, `pub γ`) and at most
-`D` values of `γ` balancing the copy, at most `(2|T| − 1 + D)·|F|` pairs `(α, γ)` reach `LCOK`: `|T|·|F|` where `α` is a
-pole, `D·|F|` where `γ` balances, `(|T| − 1)·|F|` where the residues' rational function, not zero, vanishes at `α`. -/
-theorem card_lcOK_le [Fintype F] {ω : ℕ → F} {n J : ℕ} {σ τ : ℕ → ℕ} (hσ : ∀ i < n, σ i ∈ tags n J τ)
-    (hω : Set.InjOn ω (tags n J τ : Set ℕ)) (w : ℕ → F) (P pub : F → ℕ → F) (D : ℕ)
-    (hD : (Finset.univ.filter fun γ ↦ Balanced n σ J τ w (P γ) (pub γ)).card ≤ D) :
-    (Finset.univ.filter fun v : F × F ↦ LCOK ω n σ J τ w (P v.2) (pub v.2) v.1).card ≤
-      (2 * (tags n J τ).card - 1 + D) * Fintype.card F := by
-  set T := tags n J τ
-  set E1 := Finset.univ.filter fun v : F × F ↦ ∃ k ∈ T, v.1 = ω k
-  set E2 := Finset.univ.filter fun v : F × F ↦ Balanced n σ J τ w (P v.2) (pub v.2)
-  set E3 := Finset.univ.filter fun v : F × F ↦ (∀ k ∈ T, v.1 + ω k ≠ 0) ∧
-    ¬ Balanced n σ J τ w (P v.2) (pub v.2) ∧
-    ∑ k ∈ T, residue n σ J τ w (P v.2) (pub v.2) k / (v.1 + ω k) = 0
-  have hsub : (Finset.univ.filter fun v : F × F ↦ LCOK ω n σ J τ w (P v.2) (pub v.2) v.1) ⊆ E1 ∪ E2 ∪ E3 := by
-    intro v hv
-    obtain ⟨-, hv⟩ := Finset.mem_filter.mp hv
-    rw [Finset.mem_union, Finset.mem_union]
-    by_cases hb : Balanced n σ J τ w (P v.2) (pub v.2)
-    · exact Or.inl (Or.inr (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hb⟩))
-    by_cases hpole : ∃ k ∈ T, v.1 = ω k
-    · exact Or.inl (Or.inl (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hpole⟩))
-    right
-    have hα : ∀ k ∈ T, v.1 + ω k ≠ 0 := fun k hk h0 ↦ hpole ⟨k, hk, CharTwo.add_eq_zero.mp h0⟩
-    refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, hα, hb, ?_⟩
-    rcases hv with hv | hv
-    · rw [← lcSum_add_cOf ω hσ, lcSum_eq_of_ok hσ hα hv]
-      exact CharTwo.add_self_eq_zero _
-    · exact absurd hv hpole
-  have c1 : E1.card ≤ T.card * Fintype.card F := by
-    have : E1 ⊆ (T.image ω) ×ˢ (Finset.univ : Finset F) := by
-      intro v hv
-      obtain ⟨k, hk, he⟩ := (Finset.mem_filter.mp hv).2
-      exact Finset.mem_product.mpr ⟨Finset.mem_image.mpr ⟨k, hk, he.symm⟩, Finset.mem_univ _⟩
-    refine (Finset.card_le_card this).trans ?_
-    rw [Finset.card_product, Finset.card_univ]
-    exact Nat.mul_le_mul_right _ Finset.card_image_le
-  have c2 : E2.card ≤ D * Fintype.card F := by
-    have : E2 ⊆ (Finset.univ : Finset F) ×ˢ
-        (Finset.univ.filter fun γ ↦ Balanced n σ J τ w (P γ) (pub γ)) := by
-      intro v hv
-      exact Finset.mem_product.mpr ⟨Finset.mem_univ _,
-        Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hv).2⟩⟩
-    refine (Finset.card_le_card this).trans ?_
-    rw [Finset.card_product, Finset.card_univ, mul_comm]
-    exact Nat.mul_le_mul_right _ hD
-  have c3 : E3.card ≤ (T.card - 1) * Fintype.card F := by
-    refine card_pair_le _ _ fun γ ↦ ?_
-    by_cases hb : Balanced n σ J τ w (P γ) (pub γ)
-    · rw [Finset.filter_false_of_mem fun α _ h ↦ h.2.1 hb]
-      exact Nat.zero_le _
-    have hex : ∃ k ∈ T, residue n σ J τ w (P γ) (pub γ) k ≠ 0 := by
-      by_contra hall
-      push Not at hall
-      exact hb hall
-    refine (Finset.card_le_card fun α hα ↦ ?_).trans
-      (card_poleSum_eq_zero_le T ω (residue n σ J τ w (P γ) (pub γ)) hω hex)
-    obtain ⟨h1, -, h3⟩ := (Finset.mem_filter.mp hα).2
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h1, h3⟩
-  calc _ ≤ (E1 ∪ E2 ∪ E3).card := Finset.card_le_card hsub
-    _ ≤ E1.card + E2.card + E3.card := (Finset.card_union_le _ _).trans
-        (Nat.add_le_add_right (Finset.card_union_le _ _) _)
-    _ ≤ T.card * Fintype.card F + D * Fintype.card F + (T.card - 1) * Fintype.card F :=
-        Nat.add_le_add (Nat.add_le_add c1 c2) c3
-    _ = (T.card + D + (T.card - 1)) * Fintype.card F := by rw [← add_mul, ← add_mul]
-    _ ≤ _ := Nat.mul_le_mul_right _ (by omega)
-
-open Classical in
-/-- **The balancing values of `γ`**: if every residue is a polynomial in `γ` of degree at most `d` and some `γ` does not
-balance, at most `d` values do. -/
-theorem card_balanced_le [Fintype F] {n J : ℕ} {σ τ : ℕ → ℕ} (w : ℕ → F) (P pub : F → ℕ → F) (d : ℕ)
-    (hpoly : ∀ k ∈ tags n J τ, ∃ p : F[X], p.natDegree ≤ d ∧
-      ∀ γ, p.eval γ = residue n σ J τ w (P γ) (pub γ) k)
-    (hns : ∃ γ₀, ¬ Balanced n σ J τ w (P γ₀) (pub γ₀)) :
-    (Finset.univ.filter fun γ ↦ Balanced n σ J τ w (P γ) (pub γ)).card ≤ d := by
-  obtain ⟨γ₀, h₀⟩ := hns
-  obtain ⟨k, hk, hne⟩ : ∃ k ∈ tags n J τ, residue n σ J τ w (P γ₀) (pub γ₀) k ≠ 0 := by
-    by_contra hall
-    push Not at hall
-    exact h₀ hall
-  obtain ⟨p, hdeg, hp⟩ := hpoly k hk
-  have hp0 : p ≠ 0 := fun h ↦ hne (by rw [← hp, h, eval_zero])
-  refine (Finset.card_le_card fun γ hγ ↦ ?_).trans
-    ((Multiset.toFinset_card_le _).trans ((card_roots' p).trans hdeg))
-  rw [Multiset.mem_toFinset, mem_roots hp0, IsRoot.def, hp]
-  exact (Finset.mem_filter.mp hγ).2 k hk
-
 /-- info: 'Pi2.Piop.balanced_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi2.Piop.balanced_iff
-
-/-- info: 'Pi2.Piop.card_lcOK_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.card_lcOK_le
-
-/-- info: 'Pi2.Piop.card_balanced_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.card_balanced_le
-
-end Pi2.Piop
-
-end

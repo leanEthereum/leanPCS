@@ -6,8 +6,9 @@ public import Pi2.Complete.Witness.Piop
 # π2's honest witness: the public reads
 
 The plan's reads (`Spec.Pi2.Plan.reads`) on a layout whose ports are named or zero and that encodes no claim are the
-claim hashes' ports' limbs, big-endian (`reads_eq`); the scalars the verifier reads off three hashes are the public
-input's four words and each hash's five (`scalarsOf_hashes`).
+claim hashes' ports' limbs, big-endian (`portLimbs_eq`, `publicCounts_zero`; `Pi2.Complete.reads_honest`); the
+scalars the verifier reads off three hashes are the public input's four words and each hash's five
+(`scalarsOf_hashes`).
 -/
 
 @[expose] public section

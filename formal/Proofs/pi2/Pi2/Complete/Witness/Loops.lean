@@ -6,7 +6,7 @@ public import Pi2.Complete.Witness.Check
 # π2's honest witness: the plan's loops
 
 `Plan.words` is a fold pushing each value's word in value order (`words_getD`: value `v`'s word is `stepWord` on the
-words before it, `words_size`); `Plan.witness` a fold setting each creation position's final position
+words before it); `Plan.witness` a fold setting each creation position's final position
 (`witness_getD`: at final position `k`, the word of the value `k` pulls, `pullF`, given `rowsOk`).
 -/
 
@@ -138,9 +138,6 @@ theorem words_eq (p : Plan) (P S : Bytes) :
     split
     · rename_i heq; rw [heq]
     · rename_i heq; simp only [heq]; rfl
-
-theorem words_size (p : Plan) (P S : Bytes) : (p.words P S).size = p.state.producer.size := by
-  rw [words_eq, pushFold_size]
 
 /-- **Value `v`'s word is `stepWord` on the words before it.** -/
 theorem words_getD (p : Plan) (P S : Bytes) {v : Nat} (hv : v < p.state.producer.size) :

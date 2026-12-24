@@ -320,6 +320,16 @@ theorem expT_eq_expN (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program :
     expT d program adversary = (fun r ↦ (mergeE r).out) <$> (expN d program adversary).run := by
   rw [expN_eq, expT_eq_expN0 hp]
 
+/-- `Always` through a map, back. -/
+theorem always_of_map {α β : Type} {f : α → β} {P : β → Prop} :
+    ∀ {c : Rpm.Comp α}, PcsUse.Always (f <$> c) P → PcsUse.Always c fun a ↦ P (f a)
+  | .pure _, h => h
+  | .query _ k, h => fun r ↦ always_of_map (c := k r) (h r)
+
+theorem portLimbs_length (p : Plan) (w : Array K) (src : Layout.Source) : (p.portLimbs w src).length = src.limbs := by
+  unfold Plan.portLimbs
+  split <;> simp
+
 end Recursion.Complete
 
 /-- info: 'Recursion.Complete.expT_eq_expN' depends on axioms: [propext, Classical.choice, Quot.sound] -/

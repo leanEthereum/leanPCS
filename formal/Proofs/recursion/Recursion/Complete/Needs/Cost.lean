@@ -27,15 +27,9 @@ open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
   costE_mono costE_bind_always alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
+open Pi2.Complete.Alg (comBytes)
 
 /-! ## The channel's calls -/
-
-/-- A SHAKE256-320 digest is `40` bytes. -/
-theorem digestBytes_length40 (c : LeanPcs.Commitment) : (LeanPcs.digestBytes c.root).length = 40 := by
-  generalize c.root = d
-  obtain ⟨⟨l⟩, hl⟩ := d
-  match l, hl with
-  | [_, _, _, _, _], _ => rfl
 
 /-- A channel's state with a 32-byte Keccak state and at most `p` bytes sent since the last challenge. -/
 def ChanOk (p : ℕ) (s : Chan) : Prop := s.state.length = 32 ∧ s.cursor - s.absorbed ≤ p
@@ -67,19 +61,9 @@ theorem chanCost_send (b : Bytes) (pin : ℕ) : ChanCost (send (m := Rpm.Comp) b
     cases hp
     exact ⟨hs.1, by have := hs.2; dsimp only; omega⟩⟩
 
-theorem chanCost_liftChan {α : Type} (x : Rpm.Comp α) {n : ℕ} (hx : x.QueryCostAtMost Rpm.permutationCallCost n)
-    (pin : ℕ) : ChanCost (liftChan x) pin pin n := fun s hs ↦ by
-  rw [← bind_pure (liftChan x), run_liftChan_bind]
-  refine ⟨?_, always_bind (PcsUse.Chain.always_true _) fun _ _ p hp ↦ by cases hp; exact hs⟩
-  rw [← Nat.add_zero n]
-  exact cost_bind hx fun _ ↦ cost_pure _ 0
-
 theorem chanCost_mono {α : Type} {x : ChanM Rpm.Comp α} {pin pout n pout' n' : ℕ} (h : ChanCost x pin pout n)
     (hp : pout ≤ pout') (hn : n ≤ n') : ChanCost x pin pout' n' := fun s hs ↦
   ⟨cost_mono (h s hs).1 hn, PcsUse.Always.mono (fun _ ho p hp' ↦ ⟨(ho p hp').1, (ho p hp').2.trans hp⟩) (h s hs).2⟩
-
-theorem chanCost_pre {α : Type} {x : ChanM Rpm.Comp α} {pin pin' pout n : ℕ} (h : ChanCost x pin pout n)
-    (hp : pin' ≤ pin) : ChanCost x pin' pout n := fun s hs ↦ h s ⟨hs.1, hs.2.trans hp⟩
 
 /-- **A challenge** hashes the state and the bytes pending: one call a block of at most `32 + pin` bytes. -/
 theorem chanCost_sampleWith (pin : ℕ) :
@@ -124,7 +108,7 @@ theorem midWQ_cost (wc : LeanPcs.Commitment) (p : ℕ) :
     ChanCost (midWQ Rpm.queryPermutation wc) p 0
       (LeanPcs.VCalls.blocks (32 + (p + 64)) + LeanPcs.VCalls.blocks 32) := by
   have hc : (comBytes wc).length = 64 := by
-    rw [comBytes, List.length_append, digestBytes_length40 _,
+    rw [comBytes, List.length_append, LeanPcs.digestBytes_length _,
       Pi2.Complete.Alg.scalarBytes_length]
   have h : ChanCost (midWQ Rpm.queryPermutation wc) p 0
       (0 + (LeanPcs.VCalls.blocks (32 + (p + (comBytes wc).length)) + (LeanPcs.VCalls.blocks (32 + 0) + 0))) := by
@@ -143,7 +127,7 @@ theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.
     ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
       (LeanPcs.VCalls.blocks 96 + LeanPcs.VCalls.blocks 248) := by
   have hc : (comBytes qc).length = 64 := by
-    rw [comBytes, List.length_append, digestBytes_length40 _,
+    rw [comBytes, List.length_append, LeanPcs.digestBytes_length _,
       Pi2.Complete.Alg.scalarBytes_length]
   have hfv : ∀ t : E, (foldValues ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
       (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩).length = 8 := fun _ ↦ by
@@ -174,11 +158,6 @@ theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.
     exact chanCost_pure _ le_rfl
   exact chanCost_mono h le_rfl (le_of_eq (by simp [hc]))
 
-/-- **The block fold's four coefficients.** -/
-theorem blockCoefficients_length (x : FoldInputs) (y : BlockInputs) : (blockCoefficients x y).length = 4 := by
-  unfold blockCoefficients
-  simp [List.range_succ]
-
 /-- **The calls after `Q`'s commitment**, with either fold: at most `2^6` (`tailQ_costF`). -/
 abbrev tailCalls : ℕ := 2 ^ 6
 
@@ -192,7 +171,7 @@ theorem tailQ_costF {F : Fold} {inst : Instance} (hf : inst.spec.fold = F)
   · exact chanCost_mono (tailQ_cost hf hr w claim reads alpha gamma qc) le_rfl
       (by simp [LeanPcs.VCalls.blocks, tailCalls])
   · have hc : (comBytes qc).length = 64 := by
-      rw [comBytes, List.length_append, digestBytes_length40 _, Pi2.Complete.Alg.scalarBytes_length]
+      rw [comBytes, List.length_append, LeanPcs.digestBytes_length _, Pi2.Complete.Alg.scalarBytes_length]
     have hr5 : inst.circuit.logRow = 5 := hr
     have h : ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
         (0 + (LeanPcs.VCalls.blocks (32 + (0 + 64)) + (0 + (LeanPcs.VCalls.blocks (32 + (0 + 24 * 4)) +
@@ -206,7 +185,7 @@ theorem tailQ_costF {F : Fold} {inst : Instance} (hf : inst.spec.fold = F)
         (blockCoefficients ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
           (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩
           ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩) 0
-      rw [blockCoefficients_length] at h1
+      rw [Pi2.Complete.Alg.blockCoefficients_length] at h1
       refine chanCost_bind (pmid := 0 + 24 * 4) h1 fun _ ↦ ?_
       refine chanCost_bind (pmid := 0) (chanCost_sampleWith _) fun mu ↦ ?_
       have h2 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a) (fun a ↦ Pi2.Complete.Alg.scalarBytes_length a)
@@ -234,10 +213,6 @@ theorem length_flatMap_range_le {β : Type} (f : ℕ → List β) {c : ℕ} (h :
     have := h n
     simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
     omega
-
-theorem portLimbs_length (p : Plan) (w : Array K) (src : Layout.Source) : (p.portLimbs w src).length = src.limbs := by
-  unfold Plan.portLimbs
-  split <;> simp
 
 theorem limbBytes_length_le (p : Plan) (w : Array K) (src : Layout.Source) (h : src.limbs ≤ 5) :
     ((p.portLimbs w src).flatMap fun k ↦ beBytes 8 k.lane.toNat).length ≤ 40 := by

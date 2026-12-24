@@ -16,7 +16,7 @@ values spell (`Pi2.Circuit.streamOf`) is the one π2's extractor reads at the ce
 namespace Pi2.Sound
 
 open LeanVM.Parameters Spec.Pi2 Pi2.Circuit
-open Spec.Pi2.Compile (noneV)
+open Spec.Pi2.Compile (noneV Trace)
 
 variable {c : Layout.Circuit} {F : Flow} {tr : Trace} {w : Nat → K}
 

@@ -71,10 +71,6 @@ theorem poleNum_ne_zero (S : Finset ι) (a r : ι → F) (hinj : Set.InjOn a (S 
     simp
   · intro hk'; exact absurd hk hk'
 
-theorem poleSum_eq_zero_of_residues_zero (S : Finset ι) (a r : ι → F) (h : ∀ k ∈ S, r k = 0) (α : F) :
-    ∑ k ∈ S, r k / (α + a k) = 0 :=
-  Finset.sum_eq_zero fun k hk => by rw [h k hk, zero_div]
-
 /-- a rational function with a nonzero residue at some pole is nonzero except at at most |S|-1 points -/
 theorem card_poleSum_eq_zero_le [Fintype F] (S : Finset ι) (a r : ι → F)
     (hinj : Set.InjOn a (S : Set ι)) (hr : ∃ k ∈ S, r k ≠ 0) :

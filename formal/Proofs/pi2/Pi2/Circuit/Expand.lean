@@ -13,7 +13,7 @@ constant folding, `x + 0`, `x · 1`, `x · 0`, `x + x`), each ring weight expand
 its image's in the expanded graph (`expand_sound`), the recorder's nodes read only earlier ones.
 
 The recorder's state is read through its nodes' values (`Val`): every operation returns a node whose value is the
-operation's on its operands' (`symAdd_spec`, `symMul_spec`, …, `symWeightAt_spec`, against `Spec.Pi1.Tower.ringWeightE`),
+operation's on its operands' (`symAdd_res`, `symMul_res`, …, `symWeightAt_res`, against `Spec.Pi1.Tower.ringWeightE`),
 and only appends nodes (`Ext`), so values already made stay.
 -/
 
@@ -148,8 +148,6 @@ theorem symNew_res {r : Rec} (hg : Good r) (n : Spec.Pi1.Node) (hn : ∀ a ∈ o
 
 theorem symConst_res {r : Rec} (hg : Good r) (x : E) : Res iv P S (symConst x) r x :=
   symNew_res iv P S hg _ (by simp [operandsOf]) rfl
-
-theorem symValue_run (i : Nat) (r : Rec) : (symValue i).run r = (constOf (r.nodes.getD i default), r) := rfl
 
 theorem constOf_val {r : Rec} (hg : Good r) {i : Nat} (hi : i < r.nodes.size) {y : E}
     (h : constOf (r.nodes.getD i default) = some y) : Val iv P S r i = .elem y := by

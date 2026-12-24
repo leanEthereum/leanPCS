@@ -110,8 +110,6 @@ def ZeroPorts (c : Layout.Circuit) (w : Nat → K) : Prop :=
   ∀ J < c.ports.length, ∀ l < 3, ((c.ports.getD J default).source = .zero ∨ (c.ports.getD J default).source = .pad) →
     portLimb c w J l = 0
 
-theorem E_zero_mk : (⟨0, 0, 0⟩ : E) = 0 := rfl
-
 /-- **π1's zero checks hold** on the expanded graph's values: each zero check's image is `0`, given the zero ports
 zero and every live node holding its value. -/
 theorem zeroPorts_sound (hok : F.ok c = true) (hw : Satisfied c w) {graph : Spec.Pi1.Graph}

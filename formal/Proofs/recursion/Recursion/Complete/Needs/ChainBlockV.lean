@@ -23,7 +23,7 @@ open PcsUse (FreshBad answersOf)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
-open Pi2.Complete.Alg (coefBytes foldInputsOf blockInputsOf)
+open Pi2.Complete.Alg (comBytes comBytes_length coefBytes foldInputsOf blockInputsOf)
 
 /-- **The prover's verifier refusing its own block-fold stream, in a transcript.** -/
 def HitVB (T : PermutationTranscript) (inst : Instance) (claim : Bytes) : Prop :=

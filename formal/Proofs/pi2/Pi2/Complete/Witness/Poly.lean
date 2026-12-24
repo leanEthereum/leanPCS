@@ -4,12 +4,10 @@ public import Pi2.Complete.Witness.Zero
 public import Pi2.Complete.Iface
 
 /-!
-# π2's honest witness: its polynomial and its reads
+# π2's honest witness: its polynomial
 
 `wPoly` (what `W` commits, read at `t`'s digits) takes the witness's words on `V_m` (`wPoly_eval_omega`: the `B`
-coefficients of the novel ones, as `Pi2.Sound.valueAt_setupWords` for the setup); the plan's reads, when every port is
-named or zero (`readsShaped`), are the claim hashes' ports' limbs, big-endian (`reads_eq`), whose scalars, as the
-verifier reads them, are the statement's words and each hash's five (`scalarsOf_hashes`).
+coefficients of the novel ones, as `Pi2.Sound.valueAt_setupWords` for the setup).
 -/
 
 @[expose] public section

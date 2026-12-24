@@ -546,11 +546,6 @@ section Cantor
 variable (h : CantorOK)
 include h
 
-theorem point_xor (a b : Nat) : point (a ^^^ b) = point a + point b := by
-  apply (ofKHom : K →+* E).injective
-  rw [map_add]
-  exact omega_xor h a b
-
 omit h in
 theorem gammaAt_kE (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) (role : Nat) :
     kE (gammaAt c s role) = zHat c.logRow s (omega role) := by

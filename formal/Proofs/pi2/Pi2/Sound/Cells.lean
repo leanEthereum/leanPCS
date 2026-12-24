@@ -20,6 +20,7 @@ evaluated `Pi2.Sound.streamOk`), these are the positions `streamOf` reads (`Pi2.
 namespace Pi2.Sound
 
 open Finset LeanVM.Parameters Spec.Pi2 Pi2.Circuit
+open Spec.Pi2.Compile (Trace)
 
 /-- **Where a value sits**: its producer, or a free value's anchor. -/
 def placeOf (F : Flow) (u : Nat) : Nat :=

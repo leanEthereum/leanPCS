@@ -9,7 +9,7 @@ public import Pi2.Complete.Algebra.BadT
 The deployed tail requires `solve = t C_d B p₀ ≠ 0` and `quotient_claim`'s product nonzero. Off `alphaBad` and `tBad`:
 
 * `blockTail_den_ne`: **the pushes' denominator `B` is nonzero where `Z_V` is**, conversely to `Pi2.Piop.atT_group`:
-  `B` is the product of the groups' entries of `at_t` (`pushesWeighted_den`), each the product of its runs'
+  `B` is the product of the groups' entries of `at_t` (`pushesWeighted_den_ne`), each the product of its runs'
   denominators, each the product of its coset's `Ẑ_s(t + ω_base) + γ(role)` (`runDen_coset`), each a pair's
   denominator `d_p` (`blockRuns_den_ne`), nonzero off `V_m` (`pairDen_ne`);
 * `blockTail_exists_honest`: on the honest coefficients and half row, with `x ≠ 1` and the first cell `u₀(x)` nonzero

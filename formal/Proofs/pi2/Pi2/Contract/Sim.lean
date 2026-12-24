@@ -126,8 +126,6 @@ def Rel (rs : RS) (c : Chan) : Prop :=
     C.Good rs
 
 
-
-
 /-- **The replay step `r` simulates the verifier step `s`**, their results related by `P`. -/
 def Sim {α β : Type} (r : RecM α) (s : ChanM Id β) (P : α → β → Prop) : Prop :=
   RMono r ∧ ∀ rs c a rs', C.Rel rs c → r rs = some (a, rs') →

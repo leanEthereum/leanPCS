@@ -254,18 +254,6 @@ theorem foldCell_half (a : ℕ → E) (w : Array E) {r c : ℕ} (hr : 1 ≤ r) (
   rw [Nat.add_comm j]
   ring
 
-/-- **The top variable on the line**: `mleAt r a x` is the line's `mleAt (r−1)` at `X = x_(r−1)` (`W`'s claim at
-`(ρ, …, w_(r−1) + x, w_r, …)` reads the half row's values `bLine a h (w_(r−1) + x)`). -/
-theorem mleAt_top (a : ℕ → E) (x : ℕ → E) {r : ℕ} (hr : 1 ≤ r) :
-    mleAt r a x = mleAt (r - 1) (bLine a (2 ^ (r - 1)) (x (r - 1))) x := by
-  obtain ⟨s, rfl⟩ : ∃ s, r = s + 1 := ⟨r - 1, by omega⟩
-  simp only [Nat.add_sub_cancel]
-  rw [mleAt_succ]
-  refine mleAt_congr s (fun j _ ↦ ?_) _
-  simp only [bLine]
-  rw [Nat.add_comm j]
-  ring
-
 /-- `mleAt` is linear in the table. -/
 theorem mleAt_add_mul (r : ℕ) (f g : ℕ → E) (μ : E) (x : ℕ → E) :
     mleAt r (fun j ↦ f j + μ * g j) x = mleAt r f x + μ * mleAt r g x := by
@@ -644,19 +632,6 @@ theorem block_identity {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (head
 
 /-! ## `W`'s claim -/
 
-/-- **`W`'s claim: its value** is `foldAt (r−1) b ρ`, its first `r − 1` coordinates `ρ, ρ², …`. -/
-theorem blockFinish_witness {spec : VerifierSpec} {head : Head} {theta : E} {tl : BlockTail} {x : E}
-    {b : Array E} {rho sigma : E} {red : Reduced} (h : blockFinish spec head theta tl x b rho sigma = some red) :
-    red.witness.2 = foldAt (spec.logRow - 1) (at! b) rho ∧
-      red.witness.1.take (spec.logRow - 1) = (List.range (spec.logRow - 1)).map fun l ↦ rho ^ (2 ^ l) := by
-  unfold blockFinish at h
-  obtain ⟨q, _, rfl⟩ := Option.map_eq_some_iff.mp h
-  exact ⟨witnessByValues_value _ _ _ _ _, witnessByValues_point _ _ _ _ _⟩
-
-theorem card_block_rho_le {r : ℕ} {b b' : ℕ → E} (hne : ∃ j < 2 ^ r, b j ≠ b' j) :
-    (univ.filter fun ρ ↦ foldAt r b ρ = foldAt r b' ρ).card ≤ 2 ^ r - 1 :=
-  card_foldAt_eq_le r hne
-
 /-- info: 'Pi2.Piop.blockCells_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi2.Piop.blockCells_spec
@@ -665,25 +640,9 @@ theorem card_block_rho_le {r : ℕ} {b b' : ℕ → E} (hne : ∃ j < 2 ^ r, b j
 #guard_msgs in
 #print axioms Pi2.Piop.foldCell_half
 
-/-- info: 'Pi2.Piop.mleAt_top' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.mleAt_top
-
-/-- info: 'Pi2.Piop.exists_blockPoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.exists_blockPoly
-
-/-- info: 'Pi2.Piop.card_block_rho_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.card_block_rho_le
-
 /-- info: 'Pi2.Piop.reduceBlockWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi2.Piop.reduceBlockWith_eq
-
-/-- info: 'Pi2.Piop.blockTail_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.blockTail_eq_some_iff
 
 /-- info: 'Pi2.Piop.blockPoly_theta' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -700,10 +659,6 @@ theorem card_block_rho_le {r : ℕ} {b b' : ℕ → E} (hne : ∃ j < 2 ^ r, b j
 /-- info: 'Pi2.Piop.block_identity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi2.Piop.block_identity
-
-/-- info: 'Pi2.Piop.blockFinish_witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.blockFinish_witness
 
 end Pi2.Piop
 

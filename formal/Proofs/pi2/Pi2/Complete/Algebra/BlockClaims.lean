@@ -11,8 +11,8 @@ import Mathlib.Tactic.LinearCombination
 
 * `block_value`: conversely to `Pi2.Piop.block_identity`, with `Θ = X v₀ + Y A(v)` at the true cells, `σ` the setup's
   value at `t` and `I(t) = 0`, the tail's claim on `Q` is the slots' value at `t`;
-* `blockTail_check_honest`: on the honest coefficients (the true cubic's) and half row (the line), the tail's check
-  holds at the true `σ(t)`, so the deployed tail solves `σ(t)` back (`blockTail_honest`).
+* `blockTail_claims_honest`: on the honest coefficients (the true cubic's) and half row (the line), a reduction of
+  the deployed tail solved `σ(t)` back, and its three claims are the committed words' values.
 -/
 
 @[expose] public section
@@ -110,10 +110,6 @@ theorem block_value {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (head : 
   rw [QuotientSecurity.digitPoly_eval, Polynomial.eval_add, Polynomial.eval_mul, QuotientSecurity.digitPoly_eval,
     ← hσ] at hc
   exact hc
-
-/-- `BlockTail.of` reads only the head's scalars and challenges. -/
-theorem blockTail_of_head (spec : VerifierSpec) (head : Head) (x : E) (b : Array E) :
-    BlockTail.of spec head x b = BlockTail.of spec (tailHeadOf head.scalars head.alpha head.gamma head.t) x b := rfl
 
 set_option maxHeartbeats 800000 in
 /-- **The block tail's claims hold on the honest words**: on the true cubic's coefficients and the half row on the
