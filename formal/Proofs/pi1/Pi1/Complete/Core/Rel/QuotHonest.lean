@@ -543,33 +543,38 @@ theorem honest_part_quo {trace : Trace} {program : Spec.KeccakVm.Program} {publi
       rw [partOf_t, hnov, getD_of_ofFn hq hcT]
   rw [hn]
 
-/-- **`Q_W` at `c2Of`'s arguments is exact and fits**: each table's numerator is its quotient times `w_r`
-(`quoOfT`), the public part's numerator its quotient times `w_1`, and `Q_W`, the sum of the parts, holds, fits
-`constraintCount`, its coefficients the parts' sums. -/
+/-- **`Q_W` exact and fitting at `c2Of`'s arguments** (`constraint_exact`): each table's numerator is its quotient
+times `w_r` (`quoOfT`), the public part's numerator its quotient times `w_1`, and `Q_W`, the sum of the parts, holds,
+fits `constraintCount`, its coefficients the parts' sums. -/
+abbrev QuotientsExact (trace : Trace) (gamma : E) : Prop :=
+  let lm := trace.shape.logMemory
+  let memory := (List.range 4).map fun k ↦ novelK lm (trace.memory.getD k #[])
+  let words := (List.range 4).map fun k ↦ Spec.Pi1.beWord ((trace.publicInput.drop (8 * k)).take 8)
+  let lines := [(K.ofLane (words.getD 0 0), K.ofLane (words.getD 2 0)),
+    (K.ofLane (words.getD 1 0), K.ofLane (words.getD 3 0)), (0, 0)]
+  let publicPart := publicQuotient lm (memory.take 3) (constraintParts trace.shape gamma).2 lines
+  let qp := fun a ↦ publicPart.novel.getD a 0
+  let tableParts := (constraintParts trace.shape gamma).1.map fun part ↦
+    constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)
+  (∀ table ∈ Spec.KeccakVm.tables, ∀ p,
+    numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
+      nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) *
+        digitPoly (trace.shape.heights.getD table.opcode 0)) ∧
+    pubNum lm (memory.take 3) (constraintParts trace.shape gamma).2 lines =
+      nov 0 Spec.Membership.basisSize qp * digitPoly 1 ∧
+    (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).holds = true ∧
+    (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).fits = true ∧
+    ∀ a, (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).novel.getD a 0 =
+      ((constraintParts trace.shape gamma).1.map fun part ↦ quoOfT trace part a).sum + qp a
+
+/-- **`Q_W` at `c2Of`'s arguments is exact and fits** (`QuotientsExact`), on a trace with its facts, `SHA3`'s height
+passing the coordinate check, every height at most 24 and the memory's log size at most 30. -/
 theorem constraint_exact {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
     (hF : TraceFacts trace program publicInput)
     (hok : coordOK (trace.shape.heights.getD Spec.KeccakVm.opSha3 0) = true)
     (hsmall : ∀ t < Spec.KeccakVm.nTables, trace.shape.heights.getD t 0 ≤ 24)
-    (hlm30 : trace.shape.logMemory ≤ 30) (gamma : E) :
-    let lm := trace.shape.logMemory
-    let memory := (List.range 4).map fun k ↦ novelK lm (trace.memory.getD k #[])
-    let words := (List.range 4).map fun k ↦ Spec.Pi1.beWord ((trace.publicInput.drop (8 * k)).take 8)
-    let lines := [(K.ofLane (words.getD 0 0), K.ofLane (words.getD 2 0)),
-      (K.ofLane (words.getD 1 0), K.ofLane (words.getD 3 0)), (0, 0)]
-    let publicPart := publicQuotient lm (memory.take 3) (constraintParts trace.shape gamma).2 lines
-    let qp := fun a ↦ publicPart.novel.getD a 0
-    let tableParts := (constraintParts trace.shape gamma).1.map fun part ↦
-      constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)
-    (∀ table ∈ Spec.KeccakVm.tables, ∀ p,
-      numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
-        nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) *
-          digitPoly (trace.shape.heights.getD table.opcode 0)) ∧
-      pubNum lm (memory.take 3) (constraintParts trace.shape gamma).2 lines =
-        nov 0 Spec.Membership.basisSize qp * digitPoly 1 ∧
-      (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).holds = true ∧
-      (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).fits = true ∧
-      ∀ a, (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).novel.getD a 0 =
-        ((constraintParts trace.shape gamma).1.map fun part ↦ quoOfT trace part a).sum + qp a := by
+    (hlm30 : trace.shape.logMemory ≤ 30) (gamma : E) : QuotientsExact trace gamma := by
+  unfold QuotientsExact
   intro lm memory words lines publicPart qp tableParts
   obtain ⟨q0, hq0, hnum0, hnov0, hh0, hf0⟩ := publicQuotient_honest hF hlm30 (constraintParts trace.shape gamma).2
   have hpq : ∀ a, qp a = q0 a := by
@@ -651,25 +656,7 @@ of `Security.Pi1.shapes` (`traceOf_shape`) are all it takes. -/
 theorem constraint_exact_deployed {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
     {shape : Spec.Pi1.Shape} (hF : TraceFacts trace program publicInput) (hs : shape ∈ Security.Pi1.shapes)
     (hh : trace.shape.heights = shape.heights) (hlm : trace.shape.logMemory = shape.logMemory) (gamma : E) :
-    let lm := trace.shape.logMemory
-    let memory := (List.range 4).map fun k ↦ novelK lm (trace.memory.getD k #[])
-    let words := (List.range 4).map fun k ↦ Spec.Pi1.beWord ((trace.publicInput.drop (8 * k)).take 8)
-    let lines := [(K.ofLane (words.getD 0 0), K.ofLane (words.getD 2 0)),
-      (K.ofLane (words.getD 1 0), K.ofLane (words.getD 3 0)), (0, 0)]
-    let publicPart := publicQuotient lm (memory.take 3) (constraintParts trace.shape gamma).2 lines
-    let qp := fun a ↦ publicPart.novel.getD a 0
-    let tableParts := (constraintParts trace.shape gamma).1.map fun part ↦
-      constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)
-    (∀ table ∈ Spec.KeccakVm.tables, ∀ p,
-      numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
-        nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) *
-          digitPoly (trace.shape.heights.getD table.opcode 0)) ∧
-      pubNum lm (memory.take 3) (constraintParts trace.shape gamma).2 lines =
-        nov 0 Spec.Membership.basisSize qp * digitPoly 1 ∧
-      (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).holds = true ∧
-      (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).fits = true ∧
-      ∀ a, (sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape)).novel.getD a 0 =
-        ((constraintParts trace.shape gamma).1.map fun part ↦ quoOfT trace part a).sum + qp a := by
+    QuotientsExact trace gamma := by
   obtain ⟨hok, hsmall, h30⟩ := deployed_shape_facts hs
   exact constraint_exact hF (by rw [hh]; exact hok) (by rw [hh]; exact hsmall) (by rw [hlm]; exact h30) gamma
 
