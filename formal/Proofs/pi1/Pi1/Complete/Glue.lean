@@ -13,6 +13,7 @@ public import Pi1.Complete.Glue.Prefix
 public import Pi1.Complete.Glue.FlockForm
 public import Pi1.Complete.Glue.Pieces
 public import Pi1.Complete.Glue.Terms
+public import Pi1.Complete.Glue.Placed
 
 /-!
 # π1-rec4's deterministic core, assembled
