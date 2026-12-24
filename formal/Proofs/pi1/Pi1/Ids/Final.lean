@@ -2,6 +2,9 @@
 module
 
 public import Pi1.Ids.FinalBatch
+import Pi1.Ids.FinalFlock
+public import Pi1.Ids.Assemble
+import Pi1.Rounds.PiopSound
 
 @[expose] public section
 

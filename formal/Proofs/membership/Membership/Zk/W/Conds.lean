@@ -2,6 +2,11 @@ module
 
 public import Membership.Zk.W.Cancel
 import LeanVM.ToMathlib.List
+import Membership.Zk.W.Sep
+public import LeanVM.Pcs.Zk.Step.LeafEnv
+import LeanVM.Pcs.Zk.Alg.BadConds
+import LeanVM.Pcs.Zk.Alg.Interp
+import LeanVM.Parameters.Field
 
 /-!
 # `W`'s conditions outside leanPCS's bad challenges

@@ -5,6 +5,15 @@ public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Chain
 public import PcsUse.Honest
+import Recursion.Complete.Needs.Never
+public import Recursion.Complete.Needs.Stages
+import Pi2.Complete.Algebra.BlockFacts
+import Pi2.Sound.ChainMain
+import Pi2.Sound.Frame
+import Pi1.Bytes
+import Base.Evm.Words
+import LeanVM.Pcs.OpenPruned
+public import LeanVM.Pcs.Sound.Calls
 
 /-!
 # The honest run's calls

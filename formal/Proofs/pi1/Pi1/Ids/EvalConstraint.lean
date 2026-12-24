@@ -2,6 +2,10 @@
 module
 
 public import Pi1.Ids.EvalMain
+import Pi1.Ids.EvalTables
+public import Pi1.Ids.EvalHeap
+import Pi1.Basic
+import KeccakVmProofs.Tables
 
 @[expose] public section
 

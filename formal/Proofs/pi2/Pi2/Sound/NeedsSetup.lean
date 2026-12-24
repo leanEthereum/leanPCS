@@ -2,6 +2,12 @@ module
 
 public import Pi2.Sound.End
 public import Pi1.Sound.Game
+public import Pi2.Sound.Openings
+import PcsUse.Honest
+import PcsUse.Games
+public import PcsUse.Complete
+public import PcsUse.Prefix
+import PcsUse.Basic
 
 /-!
 # The setup's honest words, extracted

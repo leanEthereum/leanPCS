@@ -3,6 +3,9 @@ module
 public import Pi2.Sound.Openings
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
+public import Pi2.Sound.PcsSplit
+import Pi2.Sound.Bound
+import PcsUse.Honest
 
 /-!
 # π2's soundness in the recursion

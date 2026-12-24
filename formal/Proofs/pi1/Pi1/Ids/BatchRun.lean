@@ -3,6 +3,9 @@ module
 
 public import Pi1.Ids.FinalFlock
 public import Pi1.Rounds.Batch3
+import Pi1.Piop.Counts
+public import Pi1.Rounds.Pairs
+public import Pi1.Sound.Code.Pure
 
 @[expose] public section
 

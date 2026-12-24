@@ -5,6 +5,14 @@ public import Pi2.Complete.Algebra
 public import Pi2.Sound.Claims
 import Pi1.Complete.Sync
 import Base.Facts
+import Pi2.Complete.Algebra.BlockClaims
+public import Pi2.Complete.Algebra.BlockStream
+import Pi2.Complete.Algebra.Block
+public import Pi2.Complete.Algebra.BadT
+import Pi2.Sound.CircuitSetup
+import Pi2.Sound.S32
+import Pi1.Bytes
+import LeanVM.Pcs.OpenPruned
 
 /-!
 # π2's algebra on the block fold: `AlgebraFactsBlock`

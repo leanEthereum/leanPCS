@@ -4,6 +4,9 @@ module
 public import Pi1.Stack.Mapping
 public import Pi1.Sound.Statement
 public import Pi1.Sound.Chain.Defs
+public import Security.Pi1
+public import KeccakVmProofs.KeccakFlock.Complete
+public import KeccakVmProofs.Bridge
 
 /-!
 # The Keccak VM's relation on `C1`'s words

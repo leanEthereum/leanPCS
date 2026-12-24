@@ -1,6 +1,9 @@
 module
 
 public import Recursion.Complete.Needs.ChainBad
+import Pi2.Sound.ChainMain
+public import Pi2.Sound.CommitFacts
+import PcsUse.Prefix
 
 /-!
 # π2's honest chain: its degenerate challenges are bad answers

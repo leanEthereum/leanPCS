@@ -3,6 +3,12 @@ module
 public import Pi2.Complete.Algebra.QPoints
 public import Pi2.Complete.Algebra.Batch
 public import Pi2.Piop.S32
+import Pi2.Sound.CircuitSetup
+import Pi2.Piop.Identity
+import Pi2.Piop.Constants
+import Pi2.Piop.Groups
+import Base.Ntt.Novel
+import Base.Facts
 
 /-!
 # `q` of the honest prover

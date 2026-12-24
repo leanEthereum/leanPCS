@@ -1,6 +1,16 @@
 module
 
 public import Pi2.Complete.Witness.Fp
+import Pi2.Complete.Witness.Reads
+import Pi2.Complete.Witness.Piop
+import Pi2.Complete.Witness.Poly
+import Pi2.Complete.Witness.Zero
+public import Pi2.Complete.Witness.Honest
+public import Pi2.Complete.Iface
+import Pi2.Sound.CircuitSound
+import Pi2.Circuit.Words
+import Base.Evm.Words
+import PcsUse.Frame
 
 /-!
 # π2's honest witness: `WitnessFacts`

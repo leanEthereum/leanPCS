@@ -1,6 +1,10 @@
 module
 
 public import Membership.Zk.T.Cancel
+public import Membership.Zk.T.Cells
+import Base.Ntt.Basis
+public import Spec.Membership.Verifier
+import Base.Field.Facts
 
 /-!
 # `T`'s slot constants: (C1), (C2)

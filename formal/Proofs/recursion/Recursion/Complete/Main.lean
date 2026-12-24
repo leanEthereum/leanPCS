@@ -3,6 +3,11 @@ module
 public import Recursion.Complete.Needs.End
 public import Recursion.Complete.Pi1Honest
 public import Recursion.Complete.Needs.ChainBlockProb
+import Recursion.Complete.Needs.Open
+import Recursion.Complete.Needs.Never
+public import Recursion.Complete.Defs
+public import Pi2.Complete.Witness.Facts
+import Pi2.Complete.Algebra
 
 /-!
 # The recursion's completeness, from the evaluated checks
