@@ -3,6 +3,7 @@
 module
 
 public import Membership.Zk.Compose.Real.Masked
+public import Membership.Completeness.Games
 
 /-!
 # The first step: the real world to `hybW1`
@@ -76,14 +77,14 @@ def gapError (N : Nat) : Rat :=
 theorem gapError_nonneg (N : Nat) : 0 ≤ gapError N := by unfold gapError; positivity
 
 /-- **The deployed prover's step**, for any first phase of the random-permutation model: with at most `N` calls of
-`π`, `π⁻¹` in the phase and the decision together, and statements of at most `2^80` bytes, the deployed prover's game
+`π`, `π⁻¹` in the phase and the decision together, and well-formed statements, the deployed prover's game
 and the masked prover's output `true` with probabilities within `gapError N`. -/
 def DeployedClose : Prop :=
   ∀ {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) (dec : γ → Option Proof → Rpm.Comp Bool)
     (N : Nat),
     pre.QueryCostWithin Rpm.permutationCallCost N
         (fun c rest ↦ ∀ proof, (dec c proof).QueryCostAtMost Rpm.permutationCallCost rest) →
-      (∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 2 ^ 80) →
+      (∀ c st w, sel c = some (st, w) → st.wellFormed = true) →
       Rpm.Pr (Rpm.run (deployedGame pre sel dec)) (· = true) -
           Rpm.Pr (Rpm.run (maskedGame pre sel dec)) (· = true) ≤ gapError N ∧
         Rpm.Pr (Rpm.run (maskedGame pre sel dec)) (· = true) -
@@ -155,6 +156,17 @@ theorem selOf_bounded (c : ZkChoice) (st : Statement) (w : Witness) (h : selOf c
   · rename_i hc
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
     exact claimBounded _ _ hc.1 hc.2
+  · exact absurd h (by simp)
+
+/-- A choice's pair, if any, has a well-formed statement. -/
+theorem selOf_wellFormed (c : ZkChoice) (st : Statement) (w : Witness) (h : selOf c = some (st, w)) :
+    st.wellFormed = true := by
+  classical
+  unfold selOf at h
+  split at h
+  · rename_i hc
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+    exact Completeness.wellFormed_of_valid (choice := ⟨c.statement, c.witness⟩) ⟨hc.1, hc.2⟩
   · exact absurd h (by simp)
 
 /-- **The real world with a first phase is the deployed prover's game.** -/
@@ -247,7 +259,7 @@ prover's calls. -/
 theorem realClosePre_of (hd : DeployedClose) (hc : MaskedCost) : RealClosePre := by
   intro pre N hN
   have hb := selOf_bounded
-  have h1 := hd pre selOf (fun c ↦ c.distinguish) N hN (fun c st w h ↦ hb c st w h)
+  have h1 := hd pre selOf (fun c ↦ c.distinguish) N hN selOf_wellFormed
   obtain ⟨h2, h3⟩ := transferZ (maskedGameZ pre selOf fun c ↦ c.distinguish)
     (maskedGameZ_cost hc pre selOf (fun c ↦ c.distinguish) N hN fun c st w h ↦ hb c st w h)
   rw [← hybW1_pre_eq] at h2 h3

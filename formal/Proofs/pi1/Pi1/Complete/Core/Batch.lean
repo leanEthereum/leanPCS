@@ -5,6 +5,8 @@ public import Pi1.Complete.Core.Batch.Split
 public import Pi1.Complete.Core.Batch.End
 public import Pi1.Complete.Core.Batch.Cube
 public import Pi1.Complete.Core.Batch.Inner
+public import Pi1.Complete.Core.Batch.Weights
+public import Pi1.Complete.Core.Batch.Good
 
 /-!
 # π1's completeness: the verifier's end on the honest proof

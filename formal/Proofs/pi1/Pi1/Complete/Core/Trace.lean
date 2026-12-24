@@ -6,6 +6,9 @@ public import Pi1.Complete.Core.Trace.Place
 public import Pi1.Complete.Core.Trace.Rows
 public import Pi1.Complete.Core.Trace.Inv
 public import Pi1.Complete.Core.Trace.Facts
+public import Pi1.Complete.Core.Trace.Bus
+public import Pi1.Complete.Core.Trace.Copies
+public import Pi1.Complete.Core.Trace.Honest
 
 /-!
 # The honest trace
@@ -15,5 +18,7 @@ public import Pi1.Complete.Core.Trace.Facts
 * its indices are the machine's address search (`Trace.Index`: `powerIndex_gPowers`);
 * its run is the machine's run, one row an executed instruction in its opcode's table (`Trace.Run`:
   `traceRun_of_run`);
-* it exists, its shape the deployment's sizes with the execution's row counts (`Trace.Some`: `traceOf_some`).
+* it exists, its shape the deployment's sizes with the execution's row counts (`Trace.Some`: `traceOf_some`);
+* its bus balances (`Trace.Bus`: `Bus.busBalanced_of`), so it has `TraceFacts` once `SHA3`'s copies are given
+  (`Bus.traceFacts_of_copies`).
 -/

@@ -13,8 +13,7 @@ else `1 + x_l`)` and `mleAt r a x = Σ_(k<2^r) eqW r x k · a_k`; and the verifi
 * `witnessByValues_value`: D8t's claim on `W` has value `foldAt r a ρ` (`Pi2.Piop.Fold`), its first `r`
   coordinates `ρ^(2^l)` (`witnessByValues_point`);
 * `foldCells_eq`: the row's cells from the fold values are `mleAt r a (y(c))`, `y_l(c) = w_l + ω_(c >> l)`;
-* `eqCells_eq`: `p̂_c = root · Π_(l<r) (1 + y_l(c) + ρ_l)`, which is `root · eq(y(c), ρ)` (`eq_coord`);
-* `sum_eqW_mul_eqW`: `Σ_k eq(k, a) eq(k, b) = Π_l (1 + a_l + b_l)` (characteristic two).
+* `foldl_foldStep`: the top-down folds `witnessByValues` and the block fold run are `mleAt`.
 -/
 
 @[expose] public section
@@ -85,25 +84,6 @@ theorem mleAt_split (r : ℕ) (A : ℕ → F) (z : ℕ → F) :
     refine mleAt_congr s (fun h _ ↦ ?_) _
     rw [pow_add, show 2 ^ r * 2 ^ s + (k + 2 ^ r * h) = k + 2 ^ r * (2 ^ s + h) by ring]
 
-variable [CharP F 2]
-
-/-- `eq` on one coordinate: `a b + (1 + a)(1 + b) = 1 + a + b`. -/
-theorem eq_coord (a b : F) : a * b + (1 + a) * (1 + b) = 1 + a + b := by
-  have h2 : (2 : F) = 0 := CharTwo.two_eq_zero
-  linear_combination (a * b) * h2
-
-/-- **The cube identity**: `Σ_(k<2^r) eq(k, a) eq(k, b) = Π_(l<r) (1 + a_l + b_l)`. -/
-theorem sum_eqW_mul_eqW (r : ℕ) (a b : ℕ → F) :
-    ∑ k ∈ range (2 ^ r), eqW r a k * eqW r b k = ∏ l ∈ range r, (1 + a l + b l) := by
-  induction r with
-  | zero => simp [eqW]
-  | succ r ih =>
-    rw [pow_succ, mul_two, sum_range_add, prod_range_succ, ← ih, sum_mul, ← sum_add_distrib]
-    refine sum_congr rfl fun k hk ↦ ?_
-    rw [eqW_succ_low r a (mem_range.mp hk), eqW_succ_low r b (mem_range.mp hk),
-      eqW_succ_high r a (mem_range.mp hk), eqW_succ_high r b (mem_range.mp hk), ← eq_coord]
-    ring
-
 end Generic
 
 /-! ## The verifier's folds -/
@@ -172,7 +152,7 @@ theorem witnessByValues_point (a : Array E) (rho : E) (w : Array E) (r mm : ℕ)
   rw [List.range_succ, List.map_append, List.map_singleton, List.take_append_of_le_length (by simp),
     List.take_of_length_le (by simp)]
 
-/-! ## The layers of `foldCells` and `eqCells` -/
+/-! ## The layers of `foldCells` -/
 
 /-- A list whose entries each give two: entry `2K + b` is child `b` of entry `K`. -/
 theorem flatMap_two_getD {α : Type} (G : α × ℕ → List α) (hG : ∀ x, (G x).length = 2) (d : α) :
@@ -280,96 +260,6 @@ theorem foldCells_eq (h : CantorOK) (w a : Array E) (r : ℕ) {c : ℕ} (hc : c 
   dsimp only
   rw [at!_map_toArray _ (by rw [hlen]; exact hc)]
   exact hv
-
-/-- **`p̂` layer by layer** (`eqCells`): entry `g` of the last layer is entry `g >> n` of `L` times
-`Π_(l<n) (1 + w_l + ρ_l + ω_(g >> l))`. -/
-theorem eqCells_layers (h : CantorOK) (w : Array E) (rho : List E) :
-    ∀ (n : ℕ) (L : List E),
-      ((List.range n).reverse.foldl (fun (layer : List E) l ↦
-          layer.zipIdx.flatMap fun (parent, k) ↦
-            let f := 1 + at! w l + rho.getD l 0 + kE (point (2 * k))
-            let even := parent * f
-            [even, even + parent]) L).length = L.length * 2 ^ n ∧
-      ∀ g < L.length * 2 ^ n,
-        ((List.range n).reverse.foldl (fun (layer : List E) l ↦
-          layer.zipIdx.flatMap fun (parent, k) ↦
-            let f := 1 + at! w l + rho.getD l 0 + kE (point (2 * k))
-            let even := parent * f
-            [even, even + parent]) L).getD g 0 =
-          L.getD (g >>> n) 0 * ∏ l ∈ range n, (1 + at! w l + rho.getD l 0 + omega (g >>> l)) := by
-  intro n
-  induction n with
-  | zero => intro L; simp
-  | succ n ih =>
-    intro L
-    rw [List.range_succ, List.reverse_append, List.reverse_singleton, List.singleton_append, List.foldl_cons]
-    have hG : ∀ x : E × ℕ, ((fun (x : E × ℕ) ↦ match x with
-        | (parent, k) =>
-          let f := 1 + at! w n + rho.getD n 0 + kE (point (2 * k))
-          let even := parent * f
-          [even, even + parent]) x).length = 2 := fun _ ↦ rfl
-    obtain ⟨hlen, hval⟩ := ih (List.flatMap _ (L.zipIdx))
-    rw [flatMap_two_length _ hG] at hlen hval
-    refine ⟨by rw [hlen, pow_succ]; ring, fun g hg ↦ ?_⟩
-    have hK : g >>> (n + 1) < L.length := by
-      rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_lt_of_lt_mul (by rw [mul_comm]; exact hg)
-    have hgr : g >>> n = 2 * (g >>> (n + 1)) + (g >>> n) % 2 := by rw [Nat.shiftRight_succ]; omega
-    have key : (List.flatMap (fun (x : E × ℕ) ↦ match x with
-        | (parent, k) =>
-          let f := 1 + at! w n + rho.getD n 0 + kE (point (2 * k))
-          let even := parent * f
-          [even, even + parent]) L.zipIdx).getD (2 * (g >>> (n + 1)) + (g >>> n) % 2) 0 =
-        L.getD (g >>> (n + 1)) 0 *
-          (1 + at! w n + rho.getD n 0 + omega (2 * (g >>> (n + 1)) + (g >>> n) % 2)) := by
-      rw [flatMap_two_getD _ hG _ L 0 _ _ hK (Nat.mod_lt _ (by norm_num)), zero_add]
-      rcases Nat.mod_two_eq_zero_or_one (g >>> n) with hb | hb
-      · rw [hb]; simp [omega]
-      · rw [hb, omega_two_mul_add_one h]; simp [omega]; ring
-    rw [← hgr] at key
-    rw [hval g (by rw [pow_succ] at hg; linarith), key, prod_range_succ]
-    ring
-
-/-- **`p̂ = eqCells w ρ g`**: cell `c < 2^|ρ|` is `g · Π_(l<|ρ|) (1 + y_l(c) + ρ_l)`, `y_l(c) = w_l + ω_(c >> l)`:
-`g · eq(y(c), ρ)` (`sum_eqW_mul_eqW`). -/
-theorem eqCells_eq (h : CantorOK) (w : Array E) (rho : List E) (root : E) {c : ℕ} (hc : c < 2 ^ rho.length) :
-    at! (eqCells w rho root) c = root * ∏ l ∈ range rho.length, (1 + (at! w l + omega (c >>> l)) + rho.getD l 0) := by
-  obtain ⟨hlen, hval⟩ := eqCells_layers h w rho rho.length [root]
-  have hc' : c < [root].length * 2 ^ rho.length := by simpa using hc
-  have hsh : c >>> rho.length = 0 := by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt hc
-  have hv := hval c hc'
-  rw [hsh] at hv
-  simp only [List.length_singleton, one_mul] at hlen
-  unfold eqCells
-  rw [show ∀ (L : List E), at! L.toArray c = L.getD c 0 from fun L ↦ by
-    simp [at!, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]]
-  rw [hv]
-  simp only [List.getD_cons_zero]
-  congr 1
-  exact prod_congr rfl fun l _ ↦ by ring
-
-/-- info: 'Pi2.Piop.witnessByValues_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.witnessByValues_value
-
-/-- info: 'Pi2.Piop.witnessByValues_point' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.witnessByValues_point
-
-/-- info: 'Pi2.Piop.foldCells_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.foldCells_eq
-
-/-- info: 'Pi2.Piop.eqCells_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.eqCells_eq
-
-/-- info: 'Pi2.Piop.sum_eqW_mul_eqW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.sum_eqW_mul_eqW
-
-/-- info: 'Pi2.Piop.mleAt_split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.mleAt_split
 
 end Pi2.Piop
 

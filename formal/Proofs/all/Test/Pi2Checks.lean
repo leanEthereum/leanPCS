@@ -1,4 +1,4 @@
-import Pi2
+import Pi2.Sound.Checks
 
 /-!
 # `pi2-checks`: π2's checks at the deployed setup commitments
@@ -11,7 +11,7 @@ commitment, and at the benchmark's), prints `Pi2.Sound.setupCheck`, the hypothes
 open Spec Spec.Pi2 Pi2.Circuit Pi2.Sound
 
 def runs : List (String × Spec.Recursion.Deployment × LeanPcs.Commitment) :=
-  [("D8t", Fold.values), ("S32", Fold.sumcheck)].flatMap fun (label, fold) ↦
+  [("D8t", Fold.values), ("S32", Fold.block)].flatMap fun (label, fold) ↦
     (deployedSetups fold).zip [" at 128 signatures", " at 8 signatures"] |>.map fun ((d, s), at_) ↦
       (label ++ at_, d, s)
 

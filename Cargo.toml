@@ -9,6 +9,7 @@ members = [
     "crates/leanvm/*",
     "crates/prover_alloc",
     "mobile/aggregate",
+    "mobile/e2e",
     # leanVM, vendored (crates/upstream/README.md).
     "crates/upstream/aggregation",
     "crates/upstream/allocator",
