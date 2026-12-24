@@ -11,14 +11,14 @@ public import Base.Field.KernelMul
 
 `coordinateFunctionals r` at `r = 11` and `15` (the reference shapes' `SHA3` heights): its values (`cf11_eq`,
 `cf15_eq`), and that they invert the transposed Moore matrix `M[k][m] = β_k^(2^m)` (`cfCheck11`, `cfCheck15`), by
-the kernel, with `K`'s product on the lanes' values (`Base.KernelMul`): `coordinateFunctionals`, `frobK`, `K.inv` and
-`cfCheck` are written again over a product taken as an argument (`…With`), equal to the statement's at `(· * ·)`.
+the kernel, with `K`'s product on the lanes' values (`Base.KernelMul`): `coordinateFunctionals`, `frobK` and `cfCheck`
+are written again over a product taken as an argument (`…With`), equal to the statement's at `(· * ·)`.
 -/
 
 namespace Pi1.Ids
 
 open LeanVM.Parameters Spec Spec.Pi1
-open Base.KernelMul (mulNat mul_fun_eq)
+open Base.KernelMul (mulNat mul_fun_eq invWith inv_eq_with)
 
 /-- A `K` word from its lane's value. -/
 def mkK (n : Nat) : K := K.ofLane n.toUInt64
@@ -68,36 +68,6 @@ def frobWith (mul : K → K → K) (x : K) : Nat → K
 theorem frobK_eq_with : ∀ (m : Nat) (x : K), frobK x m = frobWith (· * ·) x m
   | 0, _ => rfl
   | m + 1, x => frobK_eq_with m (x * x)
-
-/-- `K.powTwoPow` over `mul`. -/
-def powTwoPowWith (mul : K → K → K) (a : K) : Nat → K
-  | 0 => a
-  | k + 1 => powTwoPowWith mul (mul a a) k
-
-theorem powTwoPow_eq_with : ∀ (k : Nat) (a : K), K.powTwoPow a k = powTwoPowWith (· * ·) a k
-  | 0, _ => rfl
-  | k + 1, a => powTwoPow_eq_with k (a * a)
-
-/-- `K.inv` over `mul`. -/
-def invWith (mul : K → K → K) (a : K) : K :=
-  if a = 0 then 0 else
-    let u1 := a
-    let u2 := mul (powTwoPowWith mul u1 1) u1
-    let u3 := mul (powTwoPowWith mul u2 1) u1
-    let u6 := mul (powTwoPowWith mul u3 3) u3
-    let u7 := mul (powTwoPowWith mul u6 1) u1
-    let u14 := mul (powTwoPowWith mul u7 7) u7
-    let u15 := mul (powTwoPowWith mul u14 1) u1
-    let u30 := mul (powTwoPowWith mul u15 15) u15
-    let u31 := mul (powTwoPowWith mul u30 1) u1
-    let u62 := mul (powTwoPowWith mul u31 31) u31
-    let u63 := mul (powTwoPowWith mul u62 1) u1
-    mul u63 u63
-
-theorem inv_eq_with : (fun a : K ↦ a⁻¹) = invWith (· * ·) := by
-  funext a
-  show K.inv a = _
-  simp only [K.inv, invWith, powTwoPow_eq_with]
 
 /-- `gaussStep` over `mul` and `inv`. -/
 def gaussStepWith (mul : K → K → K) (inv : K → K) (r : Nat) (rows : Array (Array K)) (col : Nat) :

@@ -8,8 +8,8 @@ public import Spec.Field
 
 `decide +kernel` evaluates `K.mul`'s carry-less product (`K.clmul`) through `UInt64`'s operations, each some layers
 over `Nat`'s. `clmulNat` is the same loop on the lanes' values, whose operations the kernel computes on `Nat`
-literals (GMP), and `mulNat` the product with it: about twenty times faster in the kernel. **`mul_eq_mulNat`**:
-`a * b = mulNat a b`. A computation is evaluated with `mulNat` by writing it over a product taken as an argument
+literals (GMP), and `mulNat` the product with it: about fifteen times faster in the kernel. **`mul_eq_mulNat`**:
+`a * b = mulNat a b`; `invWith mul` is `K.inv` over a given product (`inv_eq_with`). A computation is evaluated with `mulNat` by writing it over a product taken as an argument
 (`…With mul`), equal to the statement's at `(· * ·)` by definition, then at `mulNat` by `mul_eq_mulNat`.
 -/
 
@@ -73,6 +73,38 @@ theorem mul_eq_mulNat (a b : K) : a * b = mulNat a b := by
   rw [← h1, ← h2, ← reduce_toNat, UInt64.ofNat_toNat]
 
 theorem mul_fun_eq : (fun a b : K ↦ a * b) = mulNat := funext fun a ↦ funext (mul_eq_mulNat a)
+
+/-! ## `K.inv` over a given product -/
+
+/-- `K.powTwoPow` over `mul`. -/
+def powTwoPowWith (mul : K → K → K) (a : K) : Nat → K
+  | 0 => a
+  | k + 1 => powTwoPowWith mul (mul a a) k
+
+theorem powTwoPow_eq_with : ∀ (k : Nat) (a : K), K.powTwoPow a k = powTwoPowWith (· * ·) a k
+  | 0, _ => rfl
+  | k + 1, a => powTwoPow_eq_with k (a * a)
+
+/-- `K.inv` over `mul`. -/
+def invWith (mul : K → K → K) (a : K) : K :=
+  if a = 0 then 0 else
+    let u1 := a
+    let u2 := mul (powTwoPowWith mul u1 1) u1
+    let u3 := mul (powTwoPowWith mul u2 1) u1
+    let u6 := mul (powTwoPowWith mul u3 3) u3
+    let u7 := mul (powTwoPowWith mul u6 1) u1
+    let u14 := mul (powTwoPowWith mul u7 7) u7
+    let u15 := mul (powTwoPowWith mul u14 1) u1
+    let u30 := mul (powTwoPowWith mul u15 15) u15
+    let u31 := mul (powTwoPowWith mul u30 1) u1
+    let u62 := mul (powTwoPowWith mul u31 31) u31
+    let u63 := mul (powTwoPowWith mul u62 1) u1
+    mul u63 u63
+
+theorem inv_eq_with : (fun a : K ↦ a⁻¹) = invWith (· * ·) := by
+  funext a
+  show K.inv a = _
+  simp only [K.inv, invWith, powTwoPow_eq_with]
 
 end Base.KernelMul
 
