@@ -2,6 +2,10 @@ module
 
 public import Pi2.Sound.Core
 public import Base.Evm.Words
+public import Pi2.Sound.Algebra
+import PcsUse.Claim
+public import PcsUse.Multi
+public import LeanVM.Pcs.Sound.PcsExtractor
 
 /-!
 # π2's claims as leanPCS's

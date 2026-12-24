@@ -1,7 +1,7 @@
 module
 
 public import Security.Recursion
-public import PcsUse
+public import PcsUse.Run
 
 /-!
 # π2 in the recursion: the traced experiment and the event π2's soundness bounds

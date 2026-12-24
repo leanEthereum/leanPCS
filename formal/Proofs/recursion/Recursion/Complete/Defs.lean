@@ -1,7 +1,9 @@
 module
 
-public import Pi2.Complete
 public import Recursion.Natural
+public import Pi2.Complete.Iface
+public import Pi2.Sound.Checks
+public import PcsUse.Sponge
 
 /-!
 # The recursion's completeness: what it takes

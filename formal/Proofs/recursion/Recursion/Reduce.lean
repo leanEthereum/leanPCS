@@ -1,6 +1,8 @@
 module
 
 public import Recursion.Couple
+public import Pi2.Sound.Trace
+import PcsUse.Basic
 
 /-!
 # The recursion's reduction

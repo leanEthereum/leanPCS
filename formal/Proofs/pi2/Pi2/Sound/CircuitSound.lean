@@ -3,6 +3,11 @@ module
 public import Pi2.Sound.Holds
 public import Pi2.Sound.Circuit.Public
 public import Pi2.Sound.Circuit.Stream
+import Pi2.Sound.Circuit.PortLimbs
+import Pi2.Sound.Circuit.Pairs
+public import Pi2.Sound.Circuit.Check
+public import Pi2.Sound.Good
+import PcsUse.Frame
 
 /-!
 # π2's circuit part, from the evaluated checks

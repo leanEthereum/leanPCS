@@ -1,6 +1,9 @@
 module
 
 public import Pi2.Complete.Algebra.Limbs
+public import Pi2.Complete.Iface
+import Pi2.Sound.CircuitSetup
+public import Base.Ntt.Novel
 
 /-!
 # The prover's arrays as polynomials

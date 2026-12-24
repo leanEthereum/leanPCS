@@ -1,6 +1,7 @@
 module
 
-public import PcsUse
+public import LeanVM.Pcs.Zk.Alg.Layout
+public import LeanVM.Parameters.Field
 
 /-!
 # Tables on the low bits, and the groups of `W`'s pruned layout

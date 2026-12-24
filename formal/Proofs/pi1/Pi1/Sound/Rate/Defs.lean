@@ -2,8 +2,8 @@
 -- (`simEvals`, `answersOf`), with the whole rate of a path's end in place of its 320-bit digest.
 module
 
-public import PcsUse
 public import Spec.Pi1.Transcript
+public import PcsUse.Fs
 
 /-!
 # The rate answers of a transcript

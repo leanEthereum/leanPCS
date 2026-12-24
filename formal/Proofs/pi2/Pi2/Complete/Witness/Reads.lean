@@ -1,6 +1,10 @@
 module
 
 public import Pi2.Complete.Witness.Piop
+public import Pi2.Complete.Iface
+public import Pi2.Sound.Chan
+public import Pi2.Circuit.Facts
+import Base.Evm.Words
 
 /-!
 # π2's honest witness: the public reads

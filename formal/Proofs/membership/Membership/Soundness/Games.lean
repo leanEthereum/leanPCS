@@ -2,8 +2,12 @@ module
 
 public import Membership.Soundness.End
 public import Membership.Claims.Accepts
-public import PcsUse
 public import PcsUse.Chain
+public import PcsUse.Games
+public import PcsUse.Complete
+public import PcsUse.Sponge
+public import PcsUse.Basic
+public import LeanVM.Pcs.Sound.Calls
 
 /-!
 # The traced experiment as a recorded game

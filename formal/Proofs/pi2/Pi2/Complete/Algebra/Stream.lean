@@ -2,6 +2,8 @@ module
 
 public import Pi2.Complete.Iface
 import Base.Facts
+public import Pi2.Sound.Chan
+public import Spec.Pi2.Prover
 
 /-!
 # The honest stream

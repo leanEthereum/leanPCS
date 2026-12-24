@@ -1,6 +1,7 @@
 module
 
 public import Recursion.Complete.Trace
+import Pi2.Sound.Chan
 
 /-!
 # What every result of a channel computation satisfies

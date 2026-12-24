@@ -3,9 +3,11 @@ module
 public import Pi2.Piop.Multilinear
 public import Pi2.Piop.Values
 public import Base.QuotientSecurity.Tables
-public import PcsUse
 public import Common.FieldLaws
 import Base.Facts
+public import PcsUse.Complete
+public import LeanVM.Pcs.Zk.Alg.Cancel
+public import LeanVM.Protocol.Whir.NovelBasis
 
 /-!
 # A committed table as the polynomial the verifier reads
