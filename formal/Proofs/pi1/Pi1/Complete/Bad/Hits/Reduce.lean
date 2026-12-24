@@ -10,8 +10,9 @@ On an outcome of the experiment against the lazily sampled permutation, a choice
 at the final edges' function leaves a bad edge (`hits_of_binding`), given what the run's edges say of the honest
 draws:
 
-* **`PointQueried`**: the honest point draw's `t` is the first challenge of an edge's output whose input keeps the
-  capacity of an older edge's output (the last block of the point message's sponge chain);
+* **`PointQueried Col`**: the honest point draw's `t` is the first challenge of an edge's output whose input keeps
+  the capacity of an older edge's output (the last block of the point message's sponge chain), unless the edges
+  hold a collision;
 * **`BusBound bind Col`**: the honest bus draw's `[c, β]` are the first two challenges of an edge's output whose input
   is the block of a `120`-byte message, and the older edges bind its root to the honest trace (`bind`), unless the
   edges hold a collision (`SomeBad (Col deployment)`: the binding argument's events, e.g. two of `C1`'s trees with one
@@ -47,12 +48,15 @@ theorem SomeBad.mono {B C : EdgeBad} (h : ∀ E x y, B E x y → C E x y) :
   | (_, _) :: _, hF => hF.imp (h _ _ _) (SomeBad.mono h)
 
 /-- **The honest point draw is an edge's**: its `t` is the first challenge of an edge's output whose input keeps
-the capacity of an older edge's output (the last call of the point message's sponge, twelve blocks). -/
-def PointQueried : Prop :=
+the capacity of an older edge's output (the last call of the point message's sponge, twelve blocks), unless the
+edges hold a collision (`SomeBad (Col deployment)`: e.g. the chain's last input reached before the call before it,
+by an inverse call or a capacity hit). -/
+def PointQueried (Col : Deployment → EdgeBad) : Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
     Within adversary Q → Q < 2 ^ 200 → ∀ r ∈ support (simI deployment adversary),
       r.1.choice.Valid deployment → ∀ t, pointAt (gOf r.2) deployment r.1.choice = some t →
-        ∃ A x y E', r.2 = A ++ (x, y) :: E' ∧ (∃ e ∈ E', capOf x = capOf e.2) ∧ chalsOfState 1 y = [t]
+        SomeBad (Col deployment) r.2 ∨
+          ∃ A x y E', r.2 = A ++ (x, y) :: E' ∧ (∃ e ∈ E', capOf x = capOf e.2) ∧ chalsOfState 1 y = [t]
 
 /-- **The honest bus draw is bound to the honest trace**: its `[c, β]` are the first two challenges of an edge's
 output whose input is the block of a `120`-byte message whose root the older edges bind to the honest trace, unless
@@ -94,7 +98,7 @@ theorem busAt_trace {g : KeccakState → KeccakState} {deployment : Deployment} 
 
 /-- **The degenerate challenges leave a bad edge**: a `β` or `t` edge, or a collision. -/
 theorem hits_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
-    {Col : Deployment → EdgeBad} (hbus : BusBound bind Col) (hpt : PointQueried) (hsmall : PulledSmall) :
+    {Col : Deployment → EdgeBad} (hbus : BusBound bind Col) (hpt : PointQueried Col) (hsmall : PulledSmall) :
     HitsD (Degenerate Core.BadT) fun d E x y ↦ BetaTEdge bind d E x y ∨ Col d E x y := by
   intro deployment hd adversary Q hQ hQs r hr hv hbad
   obtain ⟨hT, hP⟩ := hsmall deployment hd
@@ -105,7 +109,8 @@ theorem hits_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → 
       refine someBad_of_split A (Or.inl (Or.inl ⟨hx, trace, hbind, ?_⟩))
       rw [hy]
       exact mem_betaPairs (hP r.1.choice hv trace (busAt_trace hb)) hB
-  · obtain ⟨A, x, y, E', hr2, hx, hy⟩ := hpt deployment hd adversary Q hQ hQs r hr hv t ht
+  · rcases hpt deployment hd adversary Q hQ hQs r hr hv t ht with hc | ⟨A, x, y, E', hr2, hx, hy⟩
+    · exact SomeBad.mono (fun _ _ _ h ↦ Or.inr h) hc
     rw [hr2]
     refine someBad_of_split A (Or.inl (Or.inr ⟨hx, ?_⟩))
     rw [hy]
@@ -141,7 +146,7 @@ whose count grows by `k` an edge, the point draw queried, the honest trace small
 `Q + C`, `C ≤ 2^34`. -/
 theorem badBound_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
     {Col : Deployment → EdgeBad} {k C : ℕ} (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k) (hC : C ≤ 2 ^ 34)
-    (hcost : ExpCost C) (hbus : BusBound bind Col) (hpt : PointQueried) (hsmall : PulledSmall) :
+    (hcost : ExpCost C) (hbus : BusBound bind Col) (hpt : PointQueried Col) (hsmall : PulledSmall) :
     BadBound (Degenerate Core.BadT) (badBoundCol (k + 2 ^ 1088)) := by
   intro deployment hd adversary Q hQ hQs
   refine le_trans ?_ (fresh_le_badBoundCol (Q := Q) (k := k + 2 ^ 1088) hC)
