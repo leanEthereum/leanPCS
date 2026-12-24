@@ -232,7 +232,8 @@ theorem firstCoeffShift_attempt {n logInvRate : Nat} (hvalid : ZkLayout.Valid n 
     (o : E) (p : Vector E n) (v : E) (z' : List E)
     (hτ : ¬Mismatch data [⟨.plant, z⟩, ⟨.announce o, some (p, v, z')⟩])
     (hzok : ZkLayout.oodOk z') (hacc : (z.2.all fun x ↦ !inK x) = true) :
-    ∃ ρ, FirstCoeffShift logInvRate data ε c [⟨.plant, z⟩, ⟨.announce o, some (p, v, z')⟩] 0 ρ := by
+    ∃ ρ, FirstCoeffShift logInvRate data ε c
+      [⟨.plant, z⟩, ⟨.announce o, some (p, v, z')⟩] 0 ρ := by
   have hz : z.1 = z.2 ∧ z.1.length = n + 2 := by
     by_contra hne
     exact hτ (.inl ⟨z, List.mem_cons_self, by tauto⟩)

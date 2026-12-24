@@ -217,6 +217,108 @@ theorem reported_append {A : Type} {Q : List E → A → Prop} {T0 : Permutation
   obtain ⟨cs', hQ, hall⟩ := hr as h
   exact ⟨cs', hQ, fun c hc ↦ by rw [← append_commitQueries]; exact hall c hc⟩
 
+/-- **`always_recorded_runH` at a program**: from a sponge of a duplex run and challenges `cs` of
+duplex runs, if the program reports its challenges (`Tracks`) after `cs`, every value its run
+returns is reported with challenges of duplex runs of the transcript. -/
+def RunReports (H : Bytes → Rpm.Comp Digest320) {A : Type} (p : ℕ → Prop)
+    (Q : List E → A → Prop) (P : VerifierProgram A) : Prop :=
+  ∀ (cs : List E) (s : PcsState) (T0 : PermutationTranscript),
+    LeanPcs.Zk.Masked.Tracks p Q cs P → SpOK T0 s.sponge → (∀ c ∈ cs, DuplexChal T0 c) →
+    Always (recorded (runH H Rpm.queryPermutation P s)) fun r ↦ ∀ as, r.1 = some as →
+      ∃ cs', Q cs' as.1 ∧ ∀ c ∈ cs', DuplexChal (T0 ++ commitQueries r.2) c
+
+/-- A read: the scalar absorbed, a duplex run of the transcript, then the program after it. -/
+theorem runReports_read (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ → Prop}
+    {Q : List E → A → Prop} {k : E → VerifierProgram A}
+    (ih : ∀ x, RunReports H p Q (k x)) : RunReports H p Q (.read k) := by
+  intro cs s T0 hT hs hcs
+  rcases htk : takeScalar s.proof with _ | ⟨x, rest⟩
+  · simp only [runH, htk]; exact always_none
+  rcases hg : s.sponge.ground with _ | g
+  swap
+  · simp only [runH, htk, hg]; exact always_none
+  simp only [runH, htk, hg]
+  refine always_recorded_bind (always_recorded_absorb s.sponge x _ hs.1) fun q hq ↦ ?_
+  refine (ih x cs { s with sponge := q.1, proof := rest } (T0 ++ commitQueries q.2) (hT x)
+    ⟨hq.1, fun c hc ↦ ?_⟩
+    fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
+    fun r hr ↦ reported_append hr
+  rw [hq.2, hg] at hc
+  cases hc
+
+/-- A sample: the challenge squeezed, a duplex run's, then the program after it. -/
+theorem runReports_sample (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ → Prop}
+    {Q : List E → A → Prop} {k : E → VerifierProgram A}
+    (ih : ∀ c, RunReports H p Q (k c)) : RunReports H p Q (.sample k) := by
+  intro cs s T0 hT hs hcs
+  simp only [runH]
+  refine always_recorded_bind (always_recorded_squeeze s.sponge hs) fun q hq ↦ ?_
+  obtain ⟨⟨c, sponge⟩, L⟩ := q
+  dsimp only at hq ⊢
+  refine (ih c (cs ++ [c]) { s with sponge := sponge } (T0 ++ commitQueries L) (hT c) hq.1
+    fun c' hc' ↦ ?_).mono fun r hr ↦ reported_append hr
+  rcases List.mem_append.mp hc' with h' | h'
+  · exact (hcs c' h').mono fun e he ↦ List.mem_append_left _ he
+  · rw [List.mem_singleton.mp h']; exact hq.2
+
+/-- A proof of work: the nonce absorbed, then the program after it. -/
+theorem runReports_grind (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ → Prop}
+    {Q : List E → A → Prop} {bits : ℕ} {k : VerifierProgram A}
+    (ih : RunReports H p Q k) : RunReports H p Q (.grind bits k) := by
+  intro cs s T0 hT hs hcs
+  rcases htk : takeScalar s.proof with _ | ⟨n, rest⟩
+  · simp only [runH, htk]; exact always_none
+  rcases hg : s.sponge.ground with _ | g
+  swap
+  · simp only [runH, htk, hg]; exact always_none
+  simp only [runH, htk, hg]
+  refine always_recorded_bind (always_recorded_absorbNonce s.sponge n hs.1) fun q hq ↦ ?_
+  obtain ⟨⟨pow, sponge⟩, L⟩ := q
+  dsimp only at hq ⊢
+  split
+  · refine (ih cs { s with sponge := sponge, proof := rest } (T0 ++ commitQueries L) hT hq
+      fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
+      fun r hr ↦ reported_append hr
+  · exact always_none
+
+/-- A commitment: the root's two scalars absorbed, then the program after it. -/
+theorem runReports_commit (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ → Prop}
+    {Q : List E → A → Prop} {ht w row : ℕ} {k : VerifierProgram A}
+    (ih : RunReports H p Q k) : RunReports H p Q (.commit ht w row k) := by
+  intro cs s T0 hT hs hcs
+  rcases htk : takeRoot s.proof with _ | ⟨root, low, high, rest⟩
+  · simp only [runH, htk]; exact always_none
+  rcases hg : s.sponge.ground with _ | g
+  swap
+  · simp only [runH, htk, hg]; exact always_none
+  simp only [runH, htk, hg]
+  refine always_recorded_bind (always_recorded_absorb s.sponge low _ hs.1) fun q hq ↦ ?_
+  refine always_recorded_bind (always_recorded_absorb q.1 high _ hq.1) fun q' hq' ↦ ?_
+  refine (ih cs { s with sponge := q'.1, proof := rest, roots := s.roots ++ [(root, ht, w, row)] }
+    (T0 ++ commitQueries q.2 ++ commitQueries q'.2) hT.2 ⟨hq'.1, fun c hc ↦ ?_⟩
+    fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ (List.mem_append_left _ he)).mono
+      fun r hr ↦ reported_append (r := (r.1, q'.2 ++ r.2)) (reported_append hr)
+  rw [hq'.2, hq.2, hg] at hc
+  cases hc
+
+/-- An opening: the rows read, then the program after them. -/
+theorem runReports_query (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ → Prop}
+    {Q : List E → A → Prop} {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram A}
+    (ih : ∀ leaves, RunReports H p Q (k leaves)) : RunReports H p Q (.query i ps k) := by
+  intro cs s T0 hT hs hcs
+  rcases hroot : s.roots[i]? with _ | ⟨root, height, width, row⟩
+  · simp only [runH, hroot]; exact always_none
+  simp only [runH, hroot]
+  refine always_recorded_bind (always_true _) fun q _ ↦ ?_
+  obtain ⟨o, L⟩ := q
+  rcases o with _ | ⟨leaves, rest⟩
+  · exact always_none
+  · dsimp only
+    refine (ih leaves cs { s with proof := rest } (T0 ++ commitQueries L) (hT leaves)
+      (hs.mono fun e he ↦ List.mem_append_left _ he)
+      fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
+      fun r hr ↦ reported_append hr
+
 /-- **The run of a program that reports its challenges (`Tracks`)**, from a sponge of a duplex run
 and challenges of duplex runs: every value it returns is reported with challenges of duplex runs of
 the transcript. -/
@@ -235,77 +337,11 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
     cases h
     exact ⟨cs, hT, fun c hc ↦ by simpa [commitQueries_nil] using hcs c hc⟩
   | fail => intro cs s T0 _ _ _; exact always_none
-  | read k ih =>
-    intro cs s T0 hT hs hcs
-    rcases htk : takeScalar s.proof with _ | ⟨x, rest⟩
-    · simp only [runH, htk]; exact always_none
-    rcases hg : s.sponge.ground with _ | g
-    swap
-    · simp only [runH, htk, hg]; exact always_none
-    simp only [runH, htk, hg]
-    refine always_recorded_bind (always_recorded_absorb s.sponge x _ hs.1) fun q hq ↦ ?_
-    refine (ih x cs { s with sponge := q.1, proof := rest } (T0 ++ commitQueries q.2) (hT x) ⟨hq.1, fun c hc ↦ ?_⟩
-      fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
-      fun r hr ↦ reported_append hr
-    rw [hq.2, hg] at hc
-    cases hc
-  | sample k ih =>
-    intro cs s T0 hT hs hcs
-    simp only [runH]
-    refine always_recorded_bind (always_recorded_squeeze s.sponge hs) fun q hq ↦ ?_
-    obtain ⟨⟨c, sponge⟩, L⟩ := q
-    dsimp only at hq ⊢
-    refine (ih c (cs ++ [c]) { s with sponge := sponge } (T0 ++ commitQueries L) (hT c) hq.1
-      fun c' hc' ↦ ?_).mono fun r hr ↦ reported_append hr
-    rcases List.mem_append.mp hc' with h' | h'
-    · exact (hcs c' h').mono fun e he ↦ List.mem_append_left _ he
-    · rw [List.mem_singleton.mp h']; exact hq.2
-  | grind bits k ih =>
-    intro cs s T0 hT hs hcs
-    rcases htk : takeScalar s.proof with _ | ⟨n, rest⟩
-    · simp only [runH, htk]; exact always_none
-    rcases hg : s.sponge.ground with _ | g
-    swap
-    · simp only [runH, htk, hg]; exact always_none
-    simp only [runH, htk, hg]
-    refine always_recorded_bind (always_recorded_absorbNonce s.sponge n hs.1) fun q hq ↦ ?_
-    obtain ⟨⟨pow, sponge⟩, L⟩ := q
-    dsimp only at hq ⊢
-    split
-    · refine (ih cs { s with sponge := sponge, proof := rest } (T0 ++ commitQueries L) hT hq
-        fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
-        fun r hr ↦ reported_append hr
-    · exact always_none
-  | commit ht w row k ih =>
-    intro cs s T0 hT hs hcs
-    rcases htk : takeRoot s.proof with _ | ⟨root, low, high, rest⟩
-    · simp only [runH, htk]; exact always_none
-    rcases hg : s.sponge.ground with _ | g
-    swap
-    · simp only [runH, htk, hg]; exact always_none
-    simp only [runH, htk, hg]
-    refine always_recorded_bind (always_recorded_absorb s.sponge low _ hs.1) fun q hq ↦ ?_
-    refine always_recorded_bind (always_recorded_absorb q.1 high _ hq.1) fun q' hq' ↦ ?_
-    refine (ih cs { s with sponge := q'.1, proof := rest, roots := s.roots ++ [(root, ht, w, row)] }
-      (T0 ++ commitQueries q.2 ++ commitQueries q'.2) hT.2 ⟨hq'.1, fun c hc ↦ ?_⟩
-      fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ (List.mem_append_left _ he)).mono
-        fun r hr ↦ reported_append (r := (r.1, q'.2 ++ r.2)) (reported_append hr)
-    rw [hq'.2, hq.2, hg] at hc
-    cases hc
-  | query i ps k ih =>
-    intro cs s T0 hT hs hcs
-    rcases hroot : s.roots[i]? with _ | ⟨root, height, width, row⟩
-    · simp only [runH, hroot]; exact always_none
-    simp only [runH, hroot]
-    refine always_recorded_bind (always_true _) fun q _ ↦ ?_
-    obtain ⟨o, L⟩ := q
-    rcases o with _ | ⟨leaves, rest⟩
-    · exact always_none
-    · dsimp only
-      refine (ih leaves cs { s with proof := rest } (T0 ++ commitQueries L) (hT leaves)
-        (hs.mono fun e he ↦ List.mem_append_left _ he)
-        fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
-        fun r hr ↦ reported_append hr
+  | read k ih => exact runReports_read H ih
+  | sample k ih => exact runReports_sample H ih
+  | grind bits k ih => exact runReports_grind H ih
+  | commit ht w row k ih => exact runReports_commit H ih
+  | query i ps k ih => exact runReports_query H ih
 
 /-- **The seed of an opening** is a state of a duplex run. -/
 theorem always_recorded_claimSeedWith (shape : LeanPcs.Shape) (commitment : Commitment)

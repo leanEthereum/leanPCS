@@ -1444,6 +1444,29 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logIn
     show _ ≤ 54
     omega
 
+/-- **The opening's driver after its batching challenge**: the stopped verification samples it and
+then reads a scalar, and the driver holds the planted tree, the challenge in its history, and that
+read next. -/
+theorem sampledDriver_openDriver_read {choice : EnvChoice} {first : Level} {rest' : List Level}
+    (hl' : zkLevels choice.n choice.logInvRate = first :: rest')
+    (hfold : first.whir.fold = Whir.initialFold) (levels : Array (Array Digest320))
+    (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
+    (seed state : KeccakState) (ε : E) :
+    ∃ (kV k' : E → VerifierProgram (List E)),
+      stopInK 1 Whir.initialFold (verifyWhir (first :: rest') (choice.n + 2)
+        (ZkLayout.point p).toList v z commitment.oodValue) = .sample kV ∧ kV ε = .read k' ∧
+      sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
+          state =
+        ⟨.read k', ⟨state, [], none⟩,
+          [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
+            (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
+          [], [], [⟨.sample, ε⟩], false, false, false⟩ := by
+  unfold openDriver
+  rw [hl']
+  obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
+  obtain rfl : fold = Whir.initialFold := hfold
+  exact ⟨_, _, rfl, rfl, rfl⟩
+
 /-- **The opening's run against the ideal driver's**: the program, ended at the first fold
 challenge of level `0` in `K`, keeps its moves and its budget. -/
 theorem opening_le_idealDriver {choice : EnvChoice}
@@ -1474,20 +1497,8 @@ theorem opening_le_idealDriver {choice : EnvChoice}
     hfold (ZkLayout.point p).toList z table
   rw [hl', hk] at hrest
   injection hrest with _ hrest'
-  obtain ⟨kV, k', hV, hR, hshape⟩ : ∃ (kV k' : E → VerifierProgram (List E)),
-      stopInK 1 Whir.initialFold (verifyWhir (first :: rest') (choice.n + 2) (ZkLayout.point p).toList
-        v z commitment.oodValue) = .sample kV ∧ kV ε = .read k' ∧
-      sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
-          state =
-        ⟨.read k', ⟨state, [], none⟩,
-          [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-            (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
-          [], [], [⟨.sample, ε⟩], false, false, false⟩ := by
-    unfold openDriver
-    rw [hl']
-    obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
-    obtain rfl : fold = Whir.initialFold := hfold
-    exact ⟨_, _, rfl, rfl, rfl⟩
+  obtain ⟨kV, k', hV, hR, hshape⟩ := sampledDriver_openDriver_read hl' hfold levels commitment p v z
+    seed state ε
   rw [hV] at hM hC
   have hM2 : LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True
       (fun _ ↦ True) (fun _ ↦ False) (kV ε) := hM ε
