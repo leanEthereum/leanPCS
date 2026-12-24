@@ -33,7 +33,8 @@ theorem forIn_id_yield {α β : Type} (l : List α) (init : β) (f : α → β �
 /-- The fold pushing `f a v` for `v < n`. -/
 def pushFold (f : Array K → Nat → K) (n : Nat) : Array K := (List.range n).foldl (fun a v ↦ a.push (f a v)) #[]
 
-theorem pushFold_succ (f : Array K → Nat → K) (n : Nat) : pushFold f (n + 1) = (pushFold f n).push (f (pushFold f n) n) := by
+theorem pushFold_succ (f : Array K → Nat → K) (n : Nat) :
+    pushFold f (n + 1) = (pushFold f n).push (f (pushFold f n) n) := by
   unfold pushFold; rw [List.range_succ, List.foldl_append]; rfl
 
 theorem pushFold_size (f : Array K → Nat → K) : ∀ n, (pushFold f n).size = n
@@ -88,8 +89,8 @@ theorem setFold_getD (c : Nat → Bool) (f : Nat → Nat) (g : Nat → K) (init 
     rw [setFold_succ]
     by_cases hqn : q = n
     · subst hqn
-      rw [ite_eq_left hc, Array.set!_eq_setIfInBounds, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds_self_of_lt
-        (by rw [setFold_size]; exact hf), Option.getD_some]
+      rw [ite_eq_left hc, Array.set!_eq_setIfInBounds, Array.getD_eq_getD_getElem?,
+        Array.getElem?_setIfInBounds_self_of_lt (by rw [setFold_size]; exact hf), Option.getD_some]
     · have ih' := ih (fun a ha b hb ↦ hinj a (by omega) b (by omega)) (by omega)
       split
       · rename_i hcn
@@ -122,7 +123,8 @@ theorem stepWord_some {p : Plan} {P S : Array UInt8} {a : Array K} {v : Nat} {g 
 theorem stepWord_expr {p : Plan} {P S : Array UInt8} {a : Array K} {v : Nat} {Pl : Layout.Poly}
     (h : (givenMap p).get? v = none) (hf : p.state.formulaAt (p.state.producer.getD v noneV) = .expr Pl) :
     stepWord p P S a v = Pl.eval (fun c ↦ a.getD (p.state.cell.getD (p.state.producer.getD v noneV /
-      2 ^ p.state.logWidth * 2 ^ p.state.logWidth + c) noneV) 0) + (kappaMap p.state).getD (p.state.producer.getD v noneV) 0 := by
+      2 ^ p.state.logWidth * 2 ^ p.state.logWidth + c) noneV) 0) +
+        (kappaMap p.state).getD (p.state.producer.getD v noneV) 0 := by
   unfold stepWord; rw [h]; dsimp only; rw [hf]
 
 theorem words_eq (p : Plan) (P S : Bytes) :

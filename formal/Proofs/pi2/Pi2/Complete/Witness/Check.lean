@@ -13,10 +13,10 @@ it satisfy the compiled circuit is not: the builder's state (`Plan.state`), its 
 * `rowsOk`: the row map one-to-one into the final rows (`invRow` its inverse);
 * `wordsOk`: every value made in value order (a given one, or produced by an expression slot whose read cells hold
   earlier values), `κ` empty;
-* `slotsOk`: at every final position, the push `σ` sends inside meets the value pulled there (a port's goes outside): a
-  forward passes its pull on; an expression slot is the producer of the value pulled where `σ` sends it (its formula the layout's, a
-  given bit's the square of its own cell), or a dead slot pushing `0` (its constant zero, its read cells pulling
-  nothing) to itself;
+* `slotsOk`: at every final position, the push `σ` sends inside meets the value pulled there (a port's goes
+  outside): a forward passes its pull on; an expression slot is the producer of the value pulled where `σ` sends it
+  (its formula the layout's, a given bit's the square of its own cell), or a dead slot pushing `0` (its constant zero,
+  its read cells pulling nothing) to itself;
 * `reachOk`: a position no push reaches pulls nothing;
 * `givensOk`: the given words are the trace's free bits and free limbs (the stream's, the public input's, the claims'
   free elements'), each placed where its flow puts it; every stream byte is hashed or owned by a read;

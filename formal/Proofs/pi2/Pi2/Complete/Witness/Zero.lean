@@ -139,7 +139,8 @@ theorem free_sum_zero (hf : PlanFacts p F tr graph) (hok : F.ok p.layout = true)
   rw [e, ← hL, valHere_val hf hok (hlimb li hli)]
   set y := (p.words P S).getD (fe.limbs.getD li 0) 0
   have hmap : (((List.range 192).filter fun q ↦ 2 - q / 64 = li).map
-      (LinForm.eval (F.val p.layout (hwOf p P S)) ∘ fun q ↦ (LinForm.atom (fe.bits.getD q 0)).scale (mono (freeExp q)))) =
+      (LinForm.eval (F.val p.layout (hwOf p P S)) ∘
+        fun q ↦ (LinForm.atom (fe.bits.getD q 0)).scale (mono (freeExp q)))) =
       ((List.range 192).filter fun q ↦ 2 - q / 64 = li).map fun q ↦
         mono (freeExp q) * ofBool (y.lane.toNat.testBit (freeExp q)) := by
     apply List.map_congr_left

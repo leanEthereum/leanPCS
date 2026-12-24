@@ -19,7 +19,8 @@ open Pi2.Sound (lin3_eval lin4_eval lin5_eval)
 
 section Fingerprints
 
-theorem formula_linear_eval (l : Lin) (cell gammas : Nat → E) : (Formula.linear l).eval cell gammas = l.eval cell gammas :=
+theorem formula_linear_eval (l : Lin) (cell gammas : Nat → E) :
+    (Formula.linear l).eval cell gammas = l.eval cell gammas :=
   rfl
 
 theorem portFormula_three : portFormula (List.range 3) =
