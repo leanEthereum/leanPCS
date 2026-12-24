@@ -23,18 +23,9 @@ over `K` (`Y³ = Y + 1`):
 namespace Membership.Zk.T
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
+open Base.Ntt (ey_cube one_add_ey_ne_zero one_add_ey_sq_ne_zero)
 
 /-! ## (C1) -/
-
-/-- `Y³ = Y + 1`. -/
-theorem ey_cube : Spec.Membership.ey * Spec.Membership.ey * Spec.Membership.ey =
-    Spec.Membership.ey + 1 := by
-  decide +kernel
-
-theorem one_add_ey_ne_zero : 1 + Spec.Membership.ey ≠ 0 := by decide +kernel
-
-theorem one_add_ey_sq_ne_zero : 1 + Spec.Membership.ey * Spec.Membership.ey ≠ 0 := by
-  decide +kernel
 
 /-- `2 = 0` in `E`. -/
 theorem two_eq_zero_E' : (2 : E) = 0 := CharTwo.two_eq_zero

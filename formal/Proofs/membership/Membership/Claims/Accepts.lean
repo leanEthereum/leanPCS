@@ -26,7 +26,7 @@ namespace Membership.Claims
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Membership.F0 (R' rowE rowIdx idx)
-open Base.Ntt (cB)
+open Base.Ntt (cB one_add_ey_ne_zero one_add_ey_sq_ne_zero)
 open Membership.F1 (Wiring Cell pinCount)
 
 /-! ## `claimsAt` at `2^22` rows -/
@@ -90,8 +90,6 @@ structure NonDeg (α s t nU nV : E) : Prop where
 
 /-- `wk s k` is `sq^[k] s` for `k < 24`. -/
 theorem wk_eq (s : E) {k : ℕ} (hk : k < 24) : wk s k = QuotientSecurity.sq^[k] s := chain_getD s hk
-
-theorem pinPoints_length : pinPoints.length = 11 := by simp [pinPoints, publicRows, publicWords]
 
 /-- The challenges are nondegenerate if the product of the denominators, `s` and `w₂₃(s)` is nonzero. -/
 theorem nonDeg_of {α s t nU nV : E} (h : (dens α s t nU nV).foldl (· * ·) 1 * s * wk s 23 ≠ 0) :
@@ -198,20 +196,6 @@ theorem claimsAt_lengths {words : List K} {α s t r x c sum nU nV : E} {cl : Cla
     rw [copyPoint_eq, List.length_ofFn]
 
 /-! ## `Y` -/
-
-theorem one_add_ey_ne_zero : (1 : E) + ey ≠ 0 := by
-  intro h
-  have h1 : ey = 1 := by
-    have two : (2 : E) = 0 := CharTwo.two_eq_zero
-    linear_combination h - two
-  have := congrArg (fun e : E ↦ e.c1) h1
-  exact one_ne_zero (this.trans (rfl : (1 : E).c1 = 0))
-
-theorem one_add_ey_sq_ne_zero : (1 : E) + ey * ey ≠ 0 := by
-  have two : (2 : E) = 0 := CharTwo.two_eq_zero
-  have e : (1 : E) + ey * ey = (1 + ey) * (1 + ey) := by linear_combination (-ey) * two
-  rw [e]
-  exact mul_ne_zero one_add_ey_ne_zero one_add_ey_ne_zero
 
 /-- **`Y³ = Y + 1` is not in `K`**: its limb `1` is `1`. -/
 theorem y3_not_mem_range : y3 ∉ Set.range (algebraMap K E) := by

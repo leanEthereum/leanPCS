@@ -89,7 +89,7 @@ theorem cell_src (ins : List Bool) (padding : Array K) {r j : ℕ} (hr : r < use
     padCells ((membership 22).cellsOf ins) padding (4 * r + j) = readK ((membership 22).outputsK ins) (srcAt r j) := by
   have hr' := usedR_lt hr
   unfold srcAt
-  rw [padCells_used _ _ (by omega), cellsOf_src _ _ r j (by rw [SigmaEq.size5]; exact hr') hj, drows_getD r hr']
+  rw [padCells_used _ _ (by omega), cellsOf_src _ _ r j (by rw [SigmaEq.size5]; exact hr') hj, SigmaEq.rows5_getD hr']
 
 /-- A used row's `V` cell holds its output. -/
 theorem cell_out (ins : List Bool) (padding : Array K) {r : ℕ} (hr : r < usedR) :
@@ -102,7 +102,7 @@ theorem out_src (ins : List Bool) {r : ℕ} (hr : r < usedR) :
       (readK ((membership 22).outputsK ins) (srcAt r 1)) (readK ((membership 22).outputsK ins) (srcAt r 2)) := by
   rw [outK_gate ins r hr, srcAt_zero, srcAt_one, srcAt_two]
   unfold gK
-  rw [drows_getD r (usedR_lt hr)]
+  rw [SigmaEq.rows5_getD (usedR_lt hr)]
 
 /-! ## The gates -/
 
@@ -223,7 +223,7 @@ theorem horner (ins : List Bool) (J : ℕ) (hJ : J < 8) :
     intro i hi
     rw [outK_gate ins _ (by rw [usedR_eq]; omega)]
     unfold gK
-    rw [drows_getD _ (by omega), v5cRow, ite_eq_right (show ¬ qr.2.rows.size + 63 * J + i < 11 by omega),
+    rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ qr.2.rows.size + 63 * J + i < 11 by omega),
       closedRow_packing J i hJ hi, ← wire_K ins J (62 - i) hJ (by omega)]
     show gateK (readK _ Src.three) (readK _ ((pw.getD J []).getD (62 - i) .zero))
       (readK _ (if i = 0 then (pw.getD J []).getD 63 .zero else .row (qr.2.rows.size + 63 * J + i - 1))) = _
@@ -279,7 +279,7 @@ theorem sat_bits (ins : List Bool) :
   have hS := size_lt_random
   rw [(bits_facts ins).1 r (by omega), bTr_rows_getD]
   unfold gBits
-  rw [drows_getD r (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega), closedRow_built (by omega) (by omega) h2]
+  rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega), closedRow_built (by omega) (by omega) h2]
   simp only [Kc3Circuit.Row.eval, rowTr, read_srcTr, Kc3Circuit.gateBits, gateBits]
 
 /-- The wires of `y` and the root hold the bits of the secret the input rows spell, for bits satisfying the built
@@ -315,7 +315,7 @@ theorem input_bit (ins : List Bool) (hl : ins.length = 8480) (k : ℕ) (hk : k <
   have hS := size_lt_random
   have hrow : (membership 22).rows.getD (qr.2.inputs.getD k 0) idle =
       ⟨.row (qr.2.inputs.getD k 0), .row (qr.2.inputs.getD k 0), .row (qr.2.inputs.getD k 0)⟩ := by
-    rw [drows_getD _ (by omega), v5cRow, ite_eq_right (by omega), closedRow_built (by omega) (by omega) h2]
+    rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (by omega), closedRow_built (by omega) (by omega) h2]
     rcases builder_row _ h1 h2 with ⟨-, h⟩ | ⟨hn, -⟩
     · exact h
     · exact absurd hm hn

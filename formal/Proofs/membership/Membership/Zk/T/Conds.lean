@@ -1,6 +1,7 @@
 module
 
 public import Membership.Zk.T.Kernel
+import LeanVM.ToMathlib.List
 
 /-!
 # `T`'s conditions outside leanPCS's bad challenges
@@ -36,10 +37,6 @@ theorem tShuffle_getD_group (p : Vector E (d + 6)) (b : ℕ) (hb : b < 5) :
   simp only [tShuffle, Vector.getElem_toList, Vector.getElem_ofFn, h1, h2, ↓reduceIte]
   exact getElem_congr_idx (by omega)
 
-private theorem getD_mem {l : List E} {i : ℕ} (h : i < l.length) : l.getD i 0 ∈ l := by
-  rw [List.getD_eq_getElem _ _ h]
-  exact List.getElem_mem h
-
 /-- **`T`'s conditions hold outside leanPCS's bad challenges** at the shuffled point: for slot
 constants with (C1) and a nonzero weight at the slot `(0, 0)`, a point that hides the data in
 `W`'s sense, fold challenges of level `0` and an out-of-domain point with no coordinate in `K`,
@@ -55,11 +52,11 @@ theorem tconds_of_not_bad (hd : 12 ≤ d) {c₁ c₂ : E} (hkc : eKap c₁ c₂ 
     TConds c₁ c₂ (fun b : Fin 6 ↦ αs.getD b 0) (fun k : Fin (d + 1 + 7) ↦ z.getD k 0)
       (rowPoints (inRange B Q)) (fun k : Fin (d + 6) ↦ p.toList.getD k 0) := by
   have hαK' : ∀ b : Fin 6, αs.getD b 0 ∉ Set.range (algebraMap K E) := fun b ↦
-    notMem_range_of_inK_eq_false (hαK _ (getD_mem (by have := b.2; omega)))
+    notMem_range_of_inK_eq_false (hαK _ (List.getD_mem (by have := b.2; omega)))
   have hzK' : ∀ k : Fin (d + 1 + 7), z.getD k 0 ∉ Set.range (algebraMap K E) := fun k ↦
-    notMem_range_of_inK_eq_false (hzK _ (getD_mem (by have := k.2; omega)))
+    notMem_range_of_inK_eq_false (hzK _ (List.getD_mem (by have := k.2; omega)))
   have hp1 : ∀ k : Fin (d + 6), p.toList.getD k 0 ≠ 1 := fun k ↦
-    ne_one_of_wHides hp (getD_mem (by simp))
+    ne_one_of_wHides hp (List.getD_mem (by simp))
   unfold Bad at hbad
   simp only [not_or, not_exists] at hbad
   obtain ⟨h1, h2, h3⟩ := hbad
