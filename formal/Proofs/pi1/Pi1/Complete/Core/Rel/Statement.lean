@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Rel.TraceFacts
 public import Pi1.Complete.Core.Rel.Holds
 public import Pi1.Sound.Code.Program
+public import Security.Pi1
 
 /-!
 # The relations at `t`, stated
@@ -81,12 +82,18 @@ def BadT (shape : Shape) (t : E) : Prop := ∃ j < 2 ^ tDigits shape, t = ofK (S
 
 /-! ## The claim -/
 
-/-- **The relations at `t` hold**: on a trace with its facts and non-degenerate `β` and `t`, `C2` is made and every
-relation at `t` holds on the honest stacks. -/
+/-- **A deployed shape's sizes**: the trace's heights, memory and bytecode sizes are those of a shape of
+`Security.Pi1.shapes` (`traceOf_shape`). -/
+def DeployedSizes (trace : Trace) : Prop :=
+  ∃ shape ∈ Security.Pi1.shapes, trace.shape.heights = shape.heights ∧ trace.shape.logMemory = shape.logMemory ∧
+    trace.shape.logBytecode = shape.logBytecode
+
+/-- **The relations at `t` hold**: on a trace with its facts, at a deployed shape's sizes, and a non-degenerate `β`,
+`C2` is made and every relation at `t` holds on the honest stacks, at every `t`. -/
 def RelationsAtT : Prop :=
   ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes),
-    TraceFacts trace program publicInput →
-  ∀ (c beta gamma t : E), ¬ BadBeta trace program (busSquares c 4) beta → ¬ BadT trace.shape t →
+    TraceFacts trace program publicInput → DeployedSizes trace →
+  ∀ (c beta gamma t : E), ¬ BadBeta trace program (busSquares c 4) beta →
     ∃ c2, c2Of trace program (qflockOf trace) (busSquares c 4) beta gamma = some c2 ∧
       ∀ r ∈ honestRelations trace program c2 (busSquares c 4) beta gamma t,
         RelationHolds (honestStacks trace.shape (c1Of trace) (setupOf trace program) c2) r
