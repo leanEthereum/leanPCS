@@ -98,6 +98,61 @@ def qsh (delta : Array K) (j k : ℕ) : E := (if k.testBit j then 1 else 0) + of
 theorem testBit_low {l j m c : ℕ} (hc : c < 2 ^ l) (hj : j < l) : (c + 2 ^ l * m).testBit j = c.testBit j := by
   rw [add_comm, Nat.testBit_two_pow_mul_add m hc j, ite_eq_left hj]
 
+/-- **A sum over `l + 1` bits, split at its top bit**: the terms with bit `l` clear, at block `2h`, weighted by
+`1 + q_l`, plus those with it set, at block `2h + 1`, weighted by `q_l`. -/
+theorem sum_split_top (folded : Array E) (q : ℕ → E) (l h : ℕ) :
+    ∑ c ∈ range (2 ^ (l + 1)), folded.getD (c + 2 ^ (l + 1) * h) 0 *
+        ∏ j ∈ range (l + 1), (if c.testBit j then q j else 1 + q j) =
+      (1 + q l) * ∑ c ∈ range (2 ^ l), folded.getD (c + 2 ^ l * (2 * h)) 0 *
+          ∏ j ∈ range l, (if c.testBit j then q j else 1 + q j) +
+        q l * ∑ c ∈ range (2 ^ l), folded.getD (c + 2 ^ l * (2 * h + 1)) 0 *
+          ∏ j ∈ range l, (if c.testBit j then q j else 1 + q j) := by
+  rw [pow_succ, mul_two, Finset.sum_range_add, Finset.mul_sum, Finset.mul_sum]
+  have hs1 : ∀ c ∈ range (2 ^ l), folded.getD (c + (2 ^ l + 2 ^ l) * h) 0 *
+      ∏ j ∈ range (l + 1), (if c.testBit j then q j else 1 + q j) =
+      (1 + q l) * (folded.getD (c + 2 ^ l * (2 * h)) 0 * ∏ j ∈ range l, (if c.testBit j then q j else 1 + q j)) := by
+    intro c hc
+    rw [Finset.prod_range_succ, Nat.testBit_eq_false_of_lt (Finset.mem_range.mp hc),
+      show c + (2 ^ l + 2 ^ l) * h = c + 2 ^ l * (2 * h) by ring]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    ring
+  have hs2 : ∀ c ∈ range (2 ^ l), folded.getD (2 ^ l + c + (2 ^ l + 2 ^ l) * h) 0 *
+      ∏ j ∈ range (l + 1), (if (2 ^ l + c).testBit j then q j else 1 + q j) =
+      q l * (folded.getD (c + 2 ^ l * (2 * h + 1)) 0 * ∏ j ∈ range l, (if c.testBit j then q j else 1 + q j)) := by
+    intro c hc
+    have hc' := Finset.mem_range.mp hc
+    rw [Finset.prod_range_succ, Nat.testBit_two_pow_add_eq, Nat.testBit_eq_false_of_lt hc',
+      show 2 ^ l + c + (2 ^ l + 2 ^ l) * h = c + 2 ^ l * (2 * h + 1) by ring]
+    have hlow : ∏ j ∈ range l, (if (2 ^ l + c).testBit j then q j else 1 + q j) =
+        ∏ j ∈ range l, (if c.testBit j then q j else 1 + q j) :=
+      Finset.prod_congr rfl fun j hj ↦ by rw [Nat.testBit_two_pow_add_gt (Finset.mem_range.mp hj)]
+    rw [hlow]
+    simp only [Bool.not_false, ↓reduceIte]
+    ring
+  rw [Finset.sum_congr rfl hs1, Finset.sum_congr rfl hs2]
+
+/-- **One shift step interpolates at the shifted coordinate**: the entry at `k` of the pair `lo, hi` (bit `l` of `k`
+clear or set) is `(1 + q_l(k)) lo + q_l(k) hi`. -/
+theorem shiftEntry_eq (delta : Array K) (l k : ℕ) (lo hi : E) :
+    (if k % (2 * 2 ^ l) < 2 ^ l then lo + ofK (delta.getD l 0) * (lo + hi)
+      else hi + ofK (delta.getD l 0) * (lo + hi)) = (1 + qsh delta l k) * lo + qsh delta l k * hi := by
+  have hmod2 : k % (2 * 2 ^ l) = k % 2 ^ l + 2 ^ l * (k / 2 ^ l % 2) := by
+    rw [show 2 * 2 ^ l = 2 ^ l * 2 by ring, Nat.mod_mul]
+  have hc0lt : k % 2 ^ l < 2 ^ l := Nat.mod_lt _ (by positivity)
+  have hbit : k.testBit l = decide (k / 2 ^ l % 2 = 1) := Nat.testBit_eq_decide_div_mod_eq
+  unfold qsh
+  by_cases hb : k / 2 ^ l % 2 = 1
+  · have hb1 : k.testBit l = true := by rw [hbit]; simp [hb]
+    have hcond : ¬ (k % (2 * 2 ^ l) < 2 ^ l) := by rw [hmod2, hb]; omega
+    rw [ite_eq_right hcond, hb1]
+    simp only [↓reduceIte]
+    linear_combination (-lo) * two_eq_zero_E
+  · have hb0 : k.testBit l = false := by rw [hbit]; simp [hb]
+    have hcond : k % (2 * 2 ^ l) < 2 ^ l := by rw [hmod2, show k / 2 ^ l % 2 = 0 by omega]; omega
+    rw [ite_eq_left hcond, hb0]
+    simp only [Bool.false_eq_true, ↓reduceIte, zero_add]
+    ring
+
 /-- **The shift's invariant** after the low `l` variables. -/
 theorem shift_spec (delta : Array K) (folded : Array E) {e : ℕ} (hsz : folded.size = 2 ^ e) :
     ∀ l ≤ e, ((List.range l).foldl (shiftStep delta) folded).size = 2 ^ e ∧
@@ -154,49 +209,8 @@ theorem shift_spec (delta : Array K) (folded : Array E) {e : ℕ} (hsz : folded.
         1 + qsh delta j (c0 + 2 ^ l * m)) = ∏ j ∈ range l, (if c.testBit j then qsh delta j k else 1 + qsh delta j k) :=
       fun m c ↦ Finset.prod_congr rfl fun j hj ↦ by rw [hq m j (Finset.mem_range.mp hj)]
     simp only [hP]
-    -- The target, split at its top bit.
-    rw [show 2 ^ (l + 1) = 2 ^ l + 2 ^ l by rw [pow_succ]; ring, Finset.sum_range_add]
-    have hs1 : ∀ c ∈ range (2 ^ l), folded.getD (c + (2 ^ l + 2 ^ l) * h) 0 *
-        ∏ j ∈ range (l + 1), (if c.testBit j then qsh delta j k else 1 + qsh delta j k) =
-        (1 + qsh delta l k) * (folded.getD (c + 2 ^ l * (2 * h)) 0 *
-          ∏ j ∈ range l, (if c.testBit j then qsh delta j k else 1 + qsh delta j k)) := by
-      intro c hc
-      rw [Finset.prod_range_succ, Nat.testBit_eq_false_of_lt (Finset.mem_range.mp hc),
-        show c + (2 ^ l + 2 ^ l) * h = c + 2 ^ l * (2 * h) by ring]
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      ring
-    have hs2 : ∀ c ∈ range (2 ^ l), folded.getD (2 ^ l + c + (2 ^ l + 2 ^ l) * h) 0 *
-        ∏ j ∈ range (l + 1), (if (2 ^ l + c).testBit j then qsh delta j k else 1 + qsh delta j k) =
-        qsh delta l k * (folded.getD (c + 2 ^ l * (2 * h + 1)) 0 *
-          ∏ j ∈ range l, (if c.testBit j then qsh delta j k else 1 + qsh delta j k)) := by
-      intro c hc
-      have hc' := Finset.mem_range.mp hc
-      rw [Finset.prod_range_succ, Nat.testBit_two_pow_add_eq, Nat.testBit_eq_false_of_lt hc',
-        show 2 ^ l + c + (2 ^ l + 2 ^ l) * h = c + 2 ^ l * (2 * h + 1) by ring]
-      have hlow : ∏ j ∈ range l, (if (2 ^ l + c).testBit j then qsh delta j k else 1 + qsh delta j k) =
-          ∏ j ∈ range l, (if c.testBit j then qsh delta j k else 1 + qsh delta j k) :=
-        Finset.prod_congr rfl fun j hj ↦ by rw [Nat.testBit_two_pow_add_gt (Finset.mem_range.mp hj)]
-      rw [hlow]
-      simp only [Bool.not_false, ↓reduceIte]
-      ring
-    rw [Finset.sum_congr rfl hs1, Finset.sum_congr rfl hs2, ← Finset.mul_sum, ← Finset.mul_sum]
-    set LO := ∑ c ∈ range (2 ^ l), folded.getD (c + 2 ^ l * (2 * h)) 0 *
-      ∏ j ∈ range l, (if c.testBit j then qsh delta j k else 1 + qsh delta j k)
-    set HI := ∑ c ∈ range (2 ^ l), folded.getD (c + 2 ^ l * (2 * h + 1)) 0 *
-      ∏ j ∈ range l, (if c.testBit j then qsh delta j k else 1 + qsh delta j k)
-    have hbit : k.testBit l = decide (k / 2 ^ l % 2 = 1) := Nat.testBit_eq_decide_div_mod_eq
-    unfold qsh
-    by_cases hb : k / 2 ^ l % 2 = 1
-    · have hb1 : k.testBit l = true := by rw [hbit]; simp [hb]
-      have hcond : ¬ (k % (2 * 2 ^ l) < 2 ^ l) := by rw [hmod2, hb]; omega
-      rw [ite_eq_right hcond, hb1]
-      simp only [↓reduceIte]
-      linear_combination (-LO) * two_eq_zero_E
-    · have hb0 : k.testBit l = false := by rw [hbit]; simp [hb]
-      have hcond : k % (2 * 2 ^ l) < 2 ^ l := by rw [hmod2, show k / 2 ^ l % 2 = 0 by omega]; omega
-      rw [ite_eq_left hcond, hb0]
-      simp only [Bool.false_eq_true, ↓reduceIte, zero_add]
-      ring
+    rw [sum_split_top]
+    exact shiftEntry_eq delta l k _ _
 
 theorem log2Ceil_pow (r : ℕ) : Spec.Pi1.log2Ceil (2 ^ r) = r := by
   have h1 := le_pow_log2Ceil (2 ^ r)
