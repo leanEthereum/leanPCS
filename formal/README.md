@@ -219,7 +219,7 @@ code, when a program that imports them starts.
 | `pi2-setup-check` | `σ` and the four setup commitments agree | 2.0 min | 8.3 GB |
 | `pi2-witness-check` | `witnessCheck` true at the four deployments | 5.0 min | 13.6 GB |
 | `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | all checks pass | 55 s | 2.7 GB |
-| `pi2-prover-diff --open` on `keccak8_rec4` (D8t) | all checks pass: the plan, the witness, the public reads, `W`'s words, the stream, the three claims and openings | D8T_TIME | D8T_MEM |
+| `pi2-prover-diff --open` on `keccak8_rec4` (D8t) | all checks pass: the plan, the witness, the public reads, `W`'s words, the stream, the three claims and openings | 26 min | 55 GB |
 | `pi2-prover-diff --open` on `keccak8_rec4_s32` (S32) | all checks pass, as for D8t | 29 min | 30 GB |
 
 About 35 s of each π2 and membership runner's time is the statement's constants (the deployed index, the circuits'
