@@ -208,3 +208,9 @@ theorem prefixQuotient_exact {r d count : ℕ} {piece : ℕ → ℕ → Array E}
 end Pi1.Complete.Core.Quot
 
 end
+
+/-- info: 'Pi1.Complete.Core.Quot.prefixQuotient_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.prefixQuotient_exact
+
+/-- info: 'Pi1.Complete.Core.Quot.T_prefixSizes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.T_prefixSizes

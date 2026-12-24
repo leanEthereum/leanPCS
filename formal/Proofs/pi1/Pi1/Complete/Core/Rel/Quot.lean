@@ -12,6 +12,15 @@ public import Pi1.Complete.Core.Rel.Quot.Public
 /-!
 # The quotients
 
-`c2Of`'s quotients (`Spec.Pi1.Prover.Quotients`) on the honest stacks: the novel basis on the points
-(`Quot.Basic`).
+`c2Of`'s quotients (`Spec.Pi1.Prover.Quotients`) on the honest stacks:
+
+* the novel basis on the points (`Quot.Basic`: `nov_eq_of_eq`, `eq_of_eval_points`, `point_add_of_dvd`);
+* the prover's coset evaluations are the polynomial's values (`Quot.Values`: `valuesOnK_getD`, `valuesOnE_getD`);
+* the prefix interpolation returns the coefficients (`Quot.Interp`: `interpolatePrefix_eq`);
+* a quotient whose pieces are a polynomial's values is that polynomial, its check holds, it fits (`Quot.On`:
+  `quotientOn_exact`);
+* a numerator vanishing on `V_d` is `Q · w_d` and the pieces off `V_d` are `Q`'s values (`Quot.Div`:
+  `div_of_vanishing`, `piece_of_div`); so `prefixQuotient` on such a numerator is exact and fits
+  (`Quot.Prefix`: `prefixQuotient_exact`);
+* `Q_W`'s public part (`Quot.Public`: `publicQuotient_exact`, `publicQuotient_honest`).
 -/

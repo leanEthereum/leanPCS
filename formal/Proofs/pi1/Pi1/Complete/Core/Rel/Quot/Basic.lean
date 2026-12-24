@@ -141,3 +141,12 @@ theorem eq_of_eval_points {P Q : E[X]} {base T : ℕ} (hP : P.natDegree < T) (hQ
 end Pi1.Complete.Core.Quot
 
 end
+
+/-- info: 'Pi1.Complete.Core.Quot.nov_eq_of_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.nov_eq_of_eq
+
+/-- info: 'Pi1.Complete.Core.Quot.eq_of_eval_points' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.eq_of_eval_points
+
+/-- info: 'Pi1.Complete.Core.Quot.point_add_of_dvd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.point_add_of_dvd

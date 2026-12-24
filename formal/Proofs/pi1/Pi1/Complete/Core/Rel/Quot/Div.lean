@@ -180,3 +180,15 @@ theorem piece_of_div {N Q : E[X]} {r j : ℕ} (hr : r ≤ basisSize) (hj : j < 2
 end Pi1.Complete.Core.Quot
 
 end
+
+/-- info: 'Pi1.Complete.Core.Quot.exists_nov' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.exists_nov
+
+/-- info: 'Pi1.Complete.Core.Quot.nov_coeff_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.nov_coeff_zero
+
+/-- info: 'Pi1.Complete.Core.Quot.div_of_vanishing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.div_of_vanishing
+
+/-- info: 'Pi1.Complete.Core.Quot.piece_of_div' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.piece_of_div

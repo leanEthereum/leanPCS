@@ -248,3 +248,9 @@ theorem valuesOnE_getD {m : ℕ} (hm : m ≤ basisSize) (c : Array E) (hc : c.si
 end Pi1.Complete.Core.Quot
 
 end
+
+/-- info: 'Pi1.Complete.Core.Quot.valuesOnK_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.valuesOnK_getD
+
+/-- info: 'Pi1.Complete.Core.Quot.valuesOnE_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.valuesOnE_getD

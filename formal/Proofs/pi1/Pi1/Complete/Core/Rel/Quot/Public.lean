@@ -273,3 +273,9 @@ theorem publicQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} 
 end Pi1.Complete.Core.Quot
 
 end
+
+/-- info: 'Pi1.Complete.Core.Quot.publicQuotient_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.publicQuotient_exact
+
+/-- info: 'Pi1.Complete.Core.Quot.publicQuotient_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.publicQuotient_honest

@@ -193,3 +193,6 @@ theorem quotientOn_exact {sizes : List ℕ} {base g cap count : ℕ} {piece : �
 end Pi1.Complete.Core.Quot
 
 end
+
+/-- info: 'Pi1.Complete.Core.Quot.quotientOn_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.quotientOn_exact
