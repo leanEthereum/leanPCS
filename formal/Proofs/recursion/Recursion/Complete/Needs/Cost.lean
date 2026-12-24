@@ -1,15 +1,15 @@
 module
 
-public import Recursion.Complete.Needs.Never
+public import Recursion.Complete.Needs.Calls
 public import Membership.Completeness.Costs
 
 /-!
 # The honest run's calls
 
 What each stage of the staged experiment calls of the permutation, for the opening games' budgets: before π2's prover
-(`pre0_cost`: the setup's two commitments, the adversary's `Q`, π1's prover's `2^32`), the label's hash on a claim of
-π2's (`seed_cost`), the channel's steps (`ChanCost`: a challenge hashes the 32-byte state and the bytes sent since,
-`midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi2.Sound.reduceF_cost`).
+(`pre0_cost`: the setup's two commitments, `2^30` each, the adversary's `Q`, π1's prover's `2^32`), the label's hash on
+a claim of π2's (`seed_cost`), the channel's steps (`ChanCost`: a challenge hashes the 32-byte state and the bytes sent
+since, `midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi2.Sound.reduceF_cost`).
 -/
 
 @[expose] public section
@@ -294,25 +294,26 @@ theorem verify_cost {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment}
 /-! ## Before π2's prover -/
 
 set_option maxHeartbeats 4000000 in
-/-- **The setup makes at most `2^41` calls.** -/
-theorem setup_cost (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) :
-    (setup d program).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40 + 2 ^ 40) := by
+/-- **The setup makes at most `2^31` calls**: π1's setup commitment and π2's, `2^30` each (`commit_costM`). -/
+theorem setup_cost (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
+    (program : Spec.KeccakVm.Program) :
+    (setup d program).QueryCostAtMost Rpm.permutationCallCost (commitMax + commitMax) := by
   unfold setup
-  refine cost_bind (PcsUse.honestCommitment_cost _ _) fun r ↦ ?_
+  refine cost_bind (honestCommitment_costM (pi1SetupShape_valid d hdd) rfl _) fun r ↦ ?_
   match r with
   | (none, _) => exact trivial
   | (some pi1, l1) =>
-    rw [← Nat.add_zero (2 ^ 40)]
-    exact cost_bind (PcsUse.honestCommitment_cost (circuitAt d pi1).setupShape
+    rw [← Nat.add_zero commitMax]
+    exact cost_bind (honestCommitment_costM (pi2Shapes_valid (hd.facts d hdd ⟨pi1, default, []⟩)).2.2 rfl
       (Spec.Pi2.setupWords (circuitAt d pi1))) fun _ ↦ trivial
 
-/-- **Before π2's prover**, at most `2^41 + Q + 2^32` calls. -/
-theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
-    {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
+/-- **Before π2's prover**, at most `2^31 + Q + 2^32` calls. -/
+theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F)
+    (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program) {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
-    CostE (pre0 d program adversary) (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0))) := by
+    CostE (pre0 d program adversary) (commitMax + commitMax + (Q + (2 ^ 32 + 0))) := by
   unfold pre0
-  refine costE_bind (costE_lift (setup_cost d program)) fun s ↦ ?_
+  refine costE_bind (costE_lift (setup_cost d hd hdd program)) fun s ↦ ?_
   match s with
   | none =>
     refine costE_mono (costE_bind (costE_lift (hQ default)) fun _ ↦ costE_throw _ 0) (by omega)

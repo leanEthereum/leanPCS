@@ -6,9 +6,9 @@ public import Recursion.Complete.Needs.ChainProb
 /-!
 # The staged experiment's calls, and the recursion's completeness
 
-**`costN`**: the staged experiment makes at most `Q + 2^62` calls (`CostN`, what the chain's bound takes): before π2's
-prover (`pre0_cost`), the label's hash, the three commitments (`2^40` each), the channel (`midWQ_cost`, `tailQ_cost`),
-the verifier (`verify_cost`), the three openings (`2^60` each) and the frame check (`checkT_cost`: π2's verifier and
+**`costN`**: the staged experiment makes at most `Q + 2^34` calls (`CostN`, what the chain's bound takes): before π2's
+prover (`pre0_cost`), the label's hash, the three commitments (`2^30` each), the channel (`midWQ_cost`, `tailQ_cost`),
+the verifier (`verify_cost`), the three openings (`2^31` each) and the frame check (`checkT_cost`: π2's verifier and
 leanPCS's on π1's three openings and π2's three). **`completeness_holds`**: the recursion's completeness at D8t at
 `proposedBound`, from the witness's and the algebra's facts, `Pi1Honest` and `Deployed`: `Needs` with its three bounds
 proved (`openNeeds`, `chainNeeds_of`, `neverNeeds`).
@@ -89,9 +89,9 @@ theorem alwaysOk_pre0_three (hp : Pi1Honest) (program : Spec.KeccakVm.Program)
         exact alwaysOk_pure ⟨hpi, ho pi1 rfl⟩
 
 /-- π2's prover's and the frame check's calls after π1's proof. -/
-abbrev after0Calls : ℕ := LeanPcs.VCalls.blocks 124 + (2 ^ 40 +
-  ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) + (2 ^ 40 +
-    (tailCalls + (2 ^ 6 + (2 ^ 40 + (2 ^ 60 + (2 ^ 60 + (2 ^ 60 +
+abbrev after0Calls : ℕ := LeanPcs.VCalls.blocks 124 + (commitMax +
+  ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) + (commitMax +
+    (tailCalls + (2 ^ 6 + (commitMax + (openMax + (openMax + (openMax +
       (checkCalls + 0))))))))))
 
 set_option maxHeartbeats 8000000 in
@@ -107,41 +107,45 @@ theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b 
   have hok : ChanOk 120 (chan0 seed (readsOf d b)) :=
     ⟨hs, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd b; omega⟩
   unfold kW
-  refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun wCom ↦ ?_
+  have hF := hd.facts d hdd b.1
+  refine costE_bind (costE_someOr (commitW_cost hF _) _) fun wCom ↦ ?_
   unfold kM
   refine costE_bind_always (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _)
     (alwaysOk_someOr _ _ (midWQ_cost wCom.commitment 120 _ hok).2) fun r1 hr1 ↦ ?_
   unfold kQ
-  refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun qCom ↦ ?_
+  refine costE_bind (costE_someOr (commitQ_cost hF _) _) fun qCom ↦ ?_
   unfold kT
   refine costE_bind (costE_someOr (tailQ_costF hfold hrow (wOf d b) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
     fun r2 ↦ ?_
   unfold kV
   refine costE_bind (costE_someOr (verify_cost hd hdd b.1 hcl) _) fun reduced ↦ ?_
   unfold kS
-  refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun sCom ↦ ?_
+  refine costE_bind (costE_someOr (commitS_cost hF _) _) fun sCom ↦ ?_
   unfold kPW
-  refine costE_bind (costE_someOr (PcsUse.prove_cost _ _ _) _) fun pw ↦ ?_
+  refine costE_bind (costE_someOr (proveW_cost hF _ _) _) fun pw ↦ ?_
   unfold kPS
-  refine costE_bind (costE_someOr (PcsUse.prove_cost _ _ _) _) fun ps ↦ ?_
+  refine costE_bind (costE_someOr (proveS_cost hF _ _) _) fun ps ↦ ?_
   unfold kPQ
-  refine costE_bind (costE_someOr (PcsUse.prove_cost _ _ _) _) fun pq ↦ ?_
+  refine costE_bind (costE_someOr (proveQ_cost hF _ _) _) fun pq ↦ ?_
   unfold kF
   refine costE_bind (costE_lift (checkT_cost d hd hdd b.1 _ ?_)) fun _ ↦ costE_pure _ 0
   simp only [frameOf, List.length_append, hb.2, List.length_zip, List.length_cons, List.length_nil]
   omega
 
 set_option maxHeartbeats 4000000 in
-/-- **The staged experiment's calls**: at most `Q + 2^62`, given `Pi1Honest` and `Deployed`, with either fold. -/
+/-- **The staged experiment's calls**: at most `Q + 2^34`, given `Pi1Honest` and `Deployed`, with either fold: the
+setups' two commitments and π2's three (`2^30` each), π1's prover (`2^32`), π2's three openings (`2^31` each), the
+channel, the verifier and the frame check (about `2^18`). -/
 theorem costNF (hp : Pi1Honest) {F : Fold} (hd : Deployed F) :
     ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
       (Q : ℕ), Budget adversary Q →
-      (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 62) := by
+      (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 34) := by
   intro d hdd program adversary Q hb
-  have h := costE_bind_always (pre0_cost hp d program hb.1) (alwaysOk_pre0_three d hp program adversary)
+  have h := costE_bind_always (pre0_cost hp d hd hdd program hb.1) (alwaysOk_pre0_three d hp program adversary)
     fun b hb' ↦ after0_cost d hd hdd b hb'
-  have hle : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + after0Calls ≤ Q + 2 ^ 62 := by
-    simp only [after0Calls, checkCalls, LeanPcs.VCalls.blocks, LeanPcs.verifierCallBound, tailCalls]
+  have hle : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + after0Calls ≤ Q + 2 ^ 34 := by
+    simp only [after0Calls, checkCalls, LeanPcs.VCalls.blocks, LeanPcs.verifierCallBound, tailCalls, commitMax,
+      openMax]
     omega
   exact cost_map _ (cost_mono h hle)
 

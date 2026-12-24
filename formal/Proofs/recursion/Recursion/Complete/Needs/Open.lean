@@ -10,7 +10,7 @@ The staged experiment is, three ways, a game with one honest opening whose shape
 (`Recursion.Complete.openingGameD`): `W`'s (`expN_eq_W`: before it, the label's hash; between its commitment and its
 point, `α, γ`, `Q`'s commitment, `t` and the fold, the verifier, the setup's commitment), the setup's (`expN_eq_S`)
 and `Q`'s (`expN_eq_Q`). So each is refused with probability at most leanPCS's `completenessBound` of the calls before
-the opening (`openingGameD_le`, `Cost.lean`), within `Q + 2^62`: **`openNeeds`**.
+the opening (`openingGameD_le`, `Cost.lean`), within `Q + 2^34`: **`openNeeds`**.
 -/
 
 @[expose] public section
@@ -88,13 +88,14 @@ theorem alwaysOk_preW (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
   exact alwaysOk_bind (alwaysOk_pre0 d program adversary) fun b hb ↦
     alwaysOk_bind (alwaysOk_lift _ (Pi2.Sound.always_keccak _)) fun _ hs ↦ alwaysOk_pure ⟨hb, hs⟩
 
-/-- **Before `W`'s commitment**, at most `2^41 + Q + 2^32 + 1` calls. -/
-theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+/-- **Before `W`'s commitment**, at most `2^31 + Q + 2^32 + 1` calls. -/
+theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F)
+    (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
-    CostE (preW d program adversary) (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0)) := by
+    CostE (preW d program adversary) (commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0)) := by
   unfold preW
-  exact costE_bind_always (pre0_cost hp d program hQ) (alwaysOk_pre0 d program adversary) fun b hb ↦
+  exact costE_bind_always (pre0_cost hp d hd hdd program hQ) (alwaysOk_pre0 d program adversary) fun b hb ↦
     costE_bind (costE_lift (seed_cost hb)) fun _ ↦ costE_pure _ _
 
 /-- A stop of π2's prover is not one of `s` unless it is. -/
@@ -175,7 +176,7 @@ theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d
 
 /-- `W`'s game's calls between its commitment and its point. -/
 abbrev midWCalls : ℕ := (LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
-  (2 ^ 40 + (tailCalls + (2 ^ 6 + (2 ^ 40 + 0))))
+  (commitMax + (tailCalls + (2 ^ 6 + (commitMax + 0))))
 
 set_option maxHeartbeats 4000000 in
 theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : B1) (hx : PreW x) (c : LeanPcs.Commitment) :
@@ -188,31 +189,31 @@ theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : 
   unfold midW
   refine costE_bind_always (costE_someOr (midWQ_cost c 120 _ hok).1 _)
     (alwaysOk_someOr _ _ (midWQ_cost c 120 _ hok).2) fun r1 hr1 ↦ ?_
-  refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun qCom ↦ ?_
+  refine costE_bind (costE_someOr (commitQ_cost (hd.facts d hdd x.1.1) _) _) fun qCom ↦ ?_
   refine costE_bind (costE_someOr (tailQ_costF hfold hrow (wOf d x.1) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
     fun _ ↦ ?_
   refine costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ ?_
-  exact costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun _ ↦ costE_pure _ 0
+  exact costE_bind (costE_someOr (commitS_cost (hd.facts d hdd x.1.1) _) _) fun _ ↦ costE_pure _ 0
 
 set_option maxHeartbeats 4000000 in
 /-- **`W`'s opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .wProve) ≤
-      LeanPcs.completenessBound (Q + 2 ^ 62) := by
-  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls < 2 ^ 250 := by
+      LeanPcs.completenessBound (Q + 2 ^ 34) := by
+  have h1 : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls < 2 ^ 250 := by
     have := hb.2
-    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls]
+    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax]
     omega
-  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^ 62 := by
-    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls]
+  have h2 : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^ 34 := by
+    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax]
     omega
   have key := openingGameD_le (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape) (preW d program adversary)
     (fun x ↦ stackOf (instOf d x.1).circuit.witnessShape.n (wWordsOf (instOf d x.1).circuit (wOf d x.1)))
     (midW d) (fun x ↦ stopB d x.1 .commit) (fun x _ ↦ stopB d x.1 .wProve) (restW d)
     (fun o ↦ o.stop = some .wProve) PreW (fun x _ ↦ (pi2Shapes_valid (hd.facts d hdd x.1.1)).1)
     (alwaysE_preW d program adversary ⟨by decide, by decide, by decide⟩) (alwaysOk_preW d program adversary)
-    (fun _ ↦ stopB_ne (by decide)) (alwaysE_midW d) (always_restW d) (preW_cost hp d program hb.1)
+    (fun _ ↦ stopB_ne (by decide)) (alwaysE_midW d) (always_restW d) (preW_cost hp d hd hdd program hb.1)
     (midW_cost d hd hdd) h1
   rw [← expN_eq_W] at key
   exact key.trans (completenessBound_mono h2)
@@ -299,50 +300,50 @@ theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instO
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
 
 /-- The setup's game's calls before its commitment, past `preW`'s. -/
-abbrev preSCalls : ℕ := 2 ^ 40 + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
-  (2 ^ 40 + (tailCalls + (2 ^ 6 + 0))))
+abbrev preSCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
+  (commitMax + (tailCalls + (2 ^ 6 + 0))))
 
 set_option maxHeartbeats 4000000 in
 theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preS d program adversary)
-      (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls) := by
+      (commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls) := by
   unfold preS
-  refine costE_bind_always (preW_cost hp d program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
+  refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
     ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
   have hfold : (instOf d x.1).spec.fold = F := hd.fold d hdd x.1.1.pi1
   have hrow : (instOf d x.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd x.1.1.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hx.1).1
-  refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun wCom ↦ ?_
+  refine costE_bind (costE_someOr (commitW_cost (hd.facts d hdd x.1.1) _) _) fun wCom ↦ ?_
   refine costE_bind_always (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _)
     (alwaysOk_someOr _ _ (midWQ_cost wCom.commitment 120 _ hok).2) fun r1 hr1 ↦ ?_
-  refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun qCom ↦ ?_
+  refine costE_bind (costE_someOr (commitQ_cost (hd.facts d hdd x.1.1) _) _) fun qCom ↦ ?_
   refine costE_bind (costE_someOr (tailQ_costF hfold hrow (wOf d x.1) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
     fun _ ↦ ?_
   exact costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ costE_pure _ 0
 
 set_option maxHeartbeats 4000000 in
-theorem midS_cost (y : SPre d) (c : LeanPcs.Commitment) :
-    (midS d y c).run.QueryCostAtMost Rpm.permutationCallCost (2 ^ 60 + 0) := by
+theorem midS_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : SPre d) (c : LeanPcs.Commitment) :
+    (midS d y c).run.QueryCostAtMost Rpm.permutationCallCost (openMax + 0) := by
   unfold midS
-  exact costE_bind (costE_someOr (PcsUse.prove_cost _ _ _) _) fun _ ↦ costE_pure _ 0
+  exact costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ costE_pure _ 0
 
 set_option maxHeartbeats 4000000 in
 /-- **The setup's opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .sProve) ≤
-      LeanPcs.completenessBound (Q + 2 ^ 62) := by
-  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (2 ^ 60 + 0) <
+      LeanPcs.completenessBound (Q + 2 ^ 34) := by
+  have h1 : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (openMax + 0) <
       2 ^ 250 := by
     have := hb.2
-    simp only [preSCalls, LeanPcs.VCalls.blocks, tailCalls]
+    simp only [preSCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
     omega
-  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (2 ^ 60 + 0) ≤
-      Q + 2 ^ 62 := by
-    simp only [preSCalls, LeanPcs.VCalls.blocks, tailCalls]
+  have h2 : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (openMax + 0) ≤
+      Q + 2 ^ 34 := by
+    simp only [preSCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
     omega
   have key := openingGameD_le (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
     (preS d program adversary) (fun y ↦ setupWords (instOf d y.1).circuit) (midS d)
@@ -350,7 +351,7 @@ theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (fun o ↦ o.stop = some .sProve) (fun _ ↦ True) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.1)).2.2)
     (alwaysE_preS d program adversary) ((Membership.Soundness.always_true _).mono fun _ _ _ _ ↦ trivial)
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midS d) (always_restS d) (preS_cost d hp hd hdd program hb.1)
-    (fun y _ c ↦ midS_cost d y c) h1
+    (fun y _ c ↦ midS_cost d hd hdd y c) h1
   rw [← expN_eq_S] at key
   exact key.trans (completenessBound_mono h2)
 
@@ -454,23 +455,23 @@ theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (qSha
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
 
 /-- `Q`'s game's calls before its commitment, past `preW`'s. -/
-abbrev preQCalls : ℕ := 2 ^ 40 + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) + 0)
+abbrev preQCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) + 0)
 
 /-- `Q`'s game's calls between its commitment and its point. -/
 abbrev midQCalls : ℕ := tailCalls +
-  (2 ^ 6 + (2 ^ 40 + (2 ^ 60 + (2 ^ 60 + 0))))
+  (2 ^ 6 + (commitMax + (openMax + (openMax + 0))))
 
 set_option maxHeartbeats 4000000 in
 theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preQ d program adversary)
-      (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls) := by
+      (commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls) := by
   unfold preQ
-  refine costE_bind_always (preW_cost hp d program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
+  refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
     ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
-  refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun wCom ↦ ?_
+  refine costE_bind (costE_someOr (commitW_cost (hd.facts d hdd x.1.1) _) _) fun wCom ↦ ?_
   exact costE_bind (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _) fun _ ↦ costE_pure _ 0
 
 set_option maxHeartbeats 4000000 in
@@ -482,24 +483,24 @@ theorem midQ_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : 
   unfold midQ
   refine costE_bind (costE_someOr (tailQ_costF hfold hrow (wOf d y.1) _ _ _ _ c y.2.2.2 hy.2).1 _) fun _ ↦ ?_
   refine costE_bind (costE_someOr (verify_cost hd hdd y.1.1 hcl) _) fun _ ↦ ?_
-  refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun _ ↦ ?_
-  refine costE_bind (costE_someOr (PcsUse.prove_cost _ _ _) _) fun _ ↦ ?_
-  exact costE_bind (costE_someOr (PcsUse.prove_cost _ _ _) _) fun _ ↦ costE_pure _ 0
+  refine costE_bind (costE_someOr (commitS_cost (hd.facts d hdd y.1.1) _) _) fun _ ↦ ?_
+  refine costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ ?_
+  exact costE_bind (costE_someOr (proveS_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ costE_pure _ 0
 
 set_option maxHeartbeats 4000000 in
 /-- **`Q`'s opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .qProve) ≤
-      LeanPcs.completenessBound (Q + 2 ^ 62) := by
-  have h1 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls <
+      LeanPcs.completenessBound (Q + 2 ^ 34) := by
+  have h1 : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls <
       2 ^ 250 := by
     have := hb.2
-    simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls]
+    simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
     omega
-  have h2 : 2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls ≤
-      Q + 2 ^ 62 := by
-    simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls]
+  have h2 : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls ≤
+      Q + 2 ^ 34 := by
+    simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
     omega
   have key := openingGameD_le (Γ := GQ d) (fun y : QPre d ↦ qShapeOf (instOf d y.1).circuit)
     (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.1) (wOf d y.1) y.2.2.1.1 y.2.2.1.2) (midQ d)

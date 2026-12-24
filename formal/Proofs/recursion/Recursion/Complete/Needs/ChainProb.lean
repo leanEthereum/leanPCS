@@ -9,7 +9,7 @@ public import Recursion.Complete.Needs.ChainReads
 Before π2's prover (`pre0`), the record starts with π1's setup commitment's facts and the claim is π2's
 (`alwaysR_pre0`); after it, the chain's degenerate events are hits (`alwaysR_after0`), and a hit is a capacity
 collision or a fresh answer in `rBad` (`hitV_hit`, `hit_bad`): `always_chain`. With at most `2^157 + (2N + 1) · 2^64`
-bad answers at `N = Q + 2^62` calls (`card_rBad_le`, `card_alphaBad_le`), **`chainNeeds_of`**: `ChainNeeds` from
+bad answers at `N = Q + 2^34` calls (`card_rBad_le`, `card_alphaBad_le`), **`chainNeeds_of`**: `ChainNeeds` from
 `Deployed` and the staged experiment's calls (`CostN`).
 -/
 
@@ -136,10 +136,10 @@ theorem always_chain (hd : Deployed .values) (hdd : d ∈ deployments .values)
   rw [PcsUse.recorded_map]
   exact PcsUse.always_map (alwaysR_chain d program hd hdd adversary)
 
-/-- **The staged experiment's calls**: at most `Q + 2^62` for an adversary of `Q`. -/
+/-- **The staged experiment's calls**: at most `Q + 2^34` for an adversary of `Q`. -/
 def CostN : Prop :=
   ∀ d ∈ deployments .values, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
-    (Q : ℕ), Budget adversary Q → (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 62)
+    (Q : ℕ), Budget adversary Q → (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 34)
 
 set_option exponentiation.threshold 1024 in
 /-- The chain's arithmetic. -/
@@ -172,10 +172,10 @@ theorem chainNeeds_of (hd : Deployed .values) (hcost : CostN) : ChainNeeds := by
     (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨ FreshBad (rBad d program) (LeanPcs.commitQueries p.2))
     fun p hp hm ↦ hp hm).trans ?_
   refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add (PcsUse.capBad_le _ hc)
-    (PcsUse.fresh_le _ hc (rBad d program) (b := 2 ^ 157 + (2 * (Q + 2 ^ 62) + 1) * 2 ^ 64) fun L m hL ↦ ?_)).trans ?_)
+    (PcsUse.fresh_le _ hc (rBad d program) (b := 2 ^ 157 + (2 * (Q + 2 ^ 34) + 1) * 2 ^ 64) fun L m hL ↦ ?_)).trans ?_)
   · refine (card_rBad_le d program hA L m).trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _)
     exact Nat.add_le_add_right (Nat.mul_le_mul_left 2 hL.le) 1
-  · refine le_of_eq_of_le ?_ (chainArith ((Q : ℚ) + 2 ^ 62) (by positivity))
+  · refine le_of_eq_of_le ?_ (chainArith ((Q : ℚ) + 2 ^ 34) (by positivity))
     push_cast
     ring
 

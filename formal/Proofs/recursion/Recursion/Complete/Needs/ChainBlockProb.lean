@@ -10,7 +10,7 @@ As at D8t (`ChainProb`): before π2's prover the record starts with π1's setup 
 π2's (`alwaysR_pre0`); after it, the chain's degenerate events are hits (`alwaysR_after0_block`, the honest witness's
 polynomial not zero by `WitnessNonzero`), and a hit is a capacity collision or a fresh answer in `rBadB`
 (`hitVB_hit`, `hit_bad_block`): `always_chain_block`. With at most `2^159 + (3N + 2) · 2^64` bad answers at
-`N = Q + 2^62` calls (`card_rBadB_le`), **`chainNeeds_block`**: `ChainNeedsF .block` from `Pi1Honest`, `Deployed` and
+`N = Q + 2^34` calls (`card_rBadB_le`), **`chainNeeds_block`**: `ChainNeedsF .block` from `Pi1Honest`, `Deployed` and
 `WitnessNonzero` at the block fold.
 -/
 
@@ -126,11 +126,11 @@ theorem chainNeeds_block (hp : Pi1Honest) (hd : Deployed .block) (hnz : WitnessN
       FreshBad (rBadB d program) (LeanPcs.commitQueries p.2))
     fun p hp hm ↦ hp hm).trans ?_
   refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add (PcsUse.capBad_le _ hc)
-    (PcsUse.fresh_le _ hc (rBadB d program) (b := 2 ^ 159 + (3 * (Q + 2 ^ 62) + 2) * 2 ^ 64)
+    (PcsUse.fresh_le _ hc (rBadB d program) (b := 2 ^ 159 + (3 * (Q + 2 ^ 34) + 2) * 2 ^ 64)
       fun L m hL ↦ ?_)).trans ?_)
   · refine (card_rBadB_le d program hA L m).trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _)
     exact Nat.add_le_add_right (Nat.mul_le_mul_left 3 hL.le) 2
-  · refine le_of_eq_of_le ?_ (chainArithB ((Q : ℚ) + 2 ^ 62) (by positivity))
+  · refine le_of_eq_of_le ?_ (chainArithB ((Q : ℚ) + 2 ^ 34) (by positivity))
     push_cast
     ring
 
