@@ -382,8 +382,7 @@ the seed's hash reads). -/
 def compileLayout (rows : Rows) (graph : Pi1.Graph) (iv : Bytes) : Layout.Circuit :=
   Compile.compileLayout rows (.ofGraph graph iv)
 
-/-- **π2's circuit compiled from π1's recorded graph** (`compile::pi2`, then `pi2::adapt`), `iv` π1's contract IV.
-(WP0's stub took an `Evm.Graph`; π1's recording is `Spec.Pi1.Graph`, with the contract's IV.) -/
+/-- **π2's circuit compiled from π1's recorded graph** (`compile::pi2`, then `pi2::adapt`), `iv` π1's contract IV. -/
 def compile (rows : Rows) (graph : Pi1.Graph) (iv : Bytes) : Circuit := adapt (compileLayout rows graph iv)
 
 end Spec.Pi2

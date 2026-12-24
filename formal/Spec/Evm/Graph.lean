@@ -102,10 +102,7 @@ structure Claim where
 the ring-weight kernels' operands, the values required zero and then nonzero; the statement's `given` claim hashes
 (calldata offset, count: 40 bytes each, which the contract copies unchecked) and its `claims`; the seed's constant
 prefix (the transcript's name, then the circuit's commitment or the program's IV) and how many calldata bytes it then
-hashes; the resolved claim's key and message lengths `k`, `m`; the calldata's length.
-
-Refines WP0's stub: `claims` are `Claim`s, and `kernels`, `given`, `seedPrefix`, `seedLen`, `keyLen`, `msgLen` are
-added. -/
+hashes; the resolved claim's key and message lengths `k`, `m`; the calldata's length. -/
 structure Graph where
   nodes : Array Node
   kernels : Array (List Nat)

@@ -353,8 +353,8 @@ def proveWitnessWith (inst : Instance) (claim reads : Bytes) (w : Array K) : m (
 /-- **The honest prover** over `π` of an instance whose circuit is the plan's (`compile::pi2` and
 `WitnessPlan::witness`, then `prove` and `open`), on the frame's resolved claim (its message π1's public input) and
 π1's stream: the witness and the public reads from the plan (`Plan.words`, `Plan.witness`, `Plan.reads`), then
-`proveWitnessWith`. None if the claim is not π2's (`publicInputOf`). (WP0's stub took π1's public input and claims:
-the seed hashes the whole resolved claim, and the claims' hashes are the circuit's, read off the witness.) -/
+`proveWitnessWith`. None if the claim is not π2's (`publicInputOf`): the seed hashes the whole resolved claim, and π1's
+claims' hashes are the circuit's, read off the witness. -/
 def proveWith (inst : Instance) (plan : Plan) (claim pi1Stream : Bytes) : m (Option Proof) :=
   match publicInputOf claim with
   | none => pure none
