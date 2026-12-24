@@ -273,8 +273,6 @@ theorem unstack_eval₂ {S : Type*} [CommRing S] (φ : R →+* S) {μ : ℕ}
   rw [eval₂Mle, eval₂Mle, ← B.unstack_map]
   exact B.unstack_eval hμ (CMlPolynomialEval.map φ q) b z
 
-/-! ## The product of a stack's cells -/
-
 end Blocks
 
 end

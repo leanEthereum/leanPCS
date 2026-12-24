@@ -32,8 +32,6 @@ theorem dBoundK_le (κ j i : ℕ) : dBoundK κ j i ≤ 15 := by
   unfold dBoundK
   split_ifs <;> omega
 
-/-! ## Flock's result, and the Fiat–Shamir layer's sizes -/
-
 end UniKeccakSound.KF
 
 end

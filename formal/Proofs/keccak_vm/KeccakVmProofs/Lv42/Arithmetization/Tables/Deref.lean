@@ -259,31 +259,4 @@ def derefTable : GeneralFormalCircuit K DerefRow Regs where
     simp only [Vector.getElem_map] at h3 h2 ⊢
     exact ⟨entryOk_entry (.deref _ _ _ mode), h1, h2, h3⟩
 
-/-! ## Rows from executions -/
-
-/-- The row of an execution of `DEREF o₁ o₂ o₃ mode` from `(pc, fp)` over the image `mem`: the
-registers, the operands, the mode's flags, the pointer's low limb and the local word read back
-from the image, and the counts as parameters. Noncomputable: it reads the image. -/
-noncomputable def derefRowOf {κ : ℕ} (mem : MemImage κ) (pc fp o1 o2 o3 : K) (mode : DerefMode)
-    (r1 r2 r3 rbc : K) : DerefRow K :=
-  ⟨pc, fp, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2,
-    (mem.limbsAt (fp * o1))[0], mem.limbsAt (fp * o3), r1, r2, r3, rbc⟩
-
-/-- A valid execution of `DEREF o₁ o₂ o₃ mode` is represented by `derefRowOf`, with any counts:
-the honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
-theorem derefRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp o1 o2 o3 : K} {mode : DerefMode}
-    {next : Regs K} (hexec : execute mem ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
-    (r1 r2 r3 rbc : K) :
-    DerefRefines mem (derefRowOf mem pc fp o1 o2 o3 mode r1 r2 r3 rbc) next := by
-  have h := hexec
-  simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨p, hp, u, hu, v3, hv3, -⟩ := h
-  have hin := guard_eq_some hu
-  refine ⟨mode, ⟨rfl, ?_, ?_⟩, hexec⟩
-  · show mem.read (fp * o1) = some (E.ofLimbs (mem.limbsAt (fp * o1))[0] 0 0)
-    rw [MemImage.limbsAt_getElem_zero hp, ofLimbs_of_isInK hin]; exact hp
-  · show mem.read (fp * o3) = some (E.ofLimbs (mem.limbsAt (fp * o3))[0]
-      (mem.limbsAt (fp * o3))[1] (mem.limbsAt (fp * o3))[2])
-    rw [MemImage.ofLimbs_limbsAt hv3]; exact hv3
-
 end Lv42.Arithmetization

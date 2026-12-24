@@ -205,8 +205,6 @@ theorem eval_congr {L : Form m} {z z' : Pos m → Bool}
 
 theorem pos_val {n : ℕ} (h : n < 2 ^ m) : ((pos n : Pos m) : ℕ) = n := Nat.mod_eq_of_lt h
 
-/-! ## The executable evaluation -/
-
 /-! ## The R1CS of a circuit -/
 
 section Ring
@@ -223,12 +221,6 @@ theorem ofBool_injective [Nontrivial R] : Function.Injective (ofBool R) := by
 variable [CharP R 2]
 
 end Ring
-
-/-! ## Schedules -/
-
-/-! ## The trace satisfies the circuit, and is the only block that does -/
-
-/-! ## Assembling bounded schedules -/
 
 end ProductCircuit
 

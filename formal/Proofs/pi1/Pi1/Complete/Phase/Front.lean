@@ -175,7 +175,7 @@ theorem wcost_front (shape : Shape) (program : Spec.KeccakVm.Program) (trace : T
       (24 + 64 + (48 * (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0) + 2160)) 0 := by
   unfold front
   refine WCost.mono (wcost_bind (wcost_forIn _ (S := 0) (W := 4) (C := 0) (fun a b ↦ ?row) _ _) fun _ ↦
-    wcost_bind (wcost_sendRoot _ (le_of_eq (Pi1.Graph.length_digestBytes _))) fun _ ↦
+    wcost_bind (wcost_sendRoot _ (le_of_eq (Pi1.Bytes.length_digestBytes _))) fun _ ↦
     wcost_bind (wcost_send _) fun _ ↦ wcost_bind (wcost_sampleWideW _) (fun bus ↦ ?tail)
       (S2 := keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0 + 11)
       (W2 := 48 * (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0) + 2160) (C2 := 0)) ?_ ?_ ?_

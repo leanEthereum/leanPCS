@@ -66,8 +66,6 @@ theorem Realizes.balanced_iff {q : LeanVM.Protocol.Column I.μ} {D : HeapData}
     (h : Realizes q D) : I.Balanced q ↔ D.pushes.Perm D.pulls :=
   ⟨fun hb ↦ h.push.trans (hb.trans h.pull.symm), fun hp ↦ h.push.symm.trans (hp.trans h.pull)⟩
 
-/-! ## Union-bounded over a list of candidates -/
-
 end Heap
 
 end

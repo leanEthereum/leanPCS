@@ -2,7 +2,7 @@
 module
 
 public import Spec.Pi1.Prover.Writer
-public import Pi1.Graph.Bytes
+public import Pi1.Bytes
 public import Base.Evm.Words
 public import Mathlib.Control.Lawful
 
@@ -38,7 +38,7 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1
 /-- A big-endian word's eight bytes read back. -/
 theorem beWord_wordBe (w : UInt64) : beWord (wordBe w) = w := by
   apply UInt64.toNat_inj.mp
-  rw [Pi1.Graph.toNat_beWord, Pi1.Graph.wordBe_eq, Base.Evm.beNat_beBytes, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num,
+  rw [Pi1.Bytes.toNat_beWord, Pi1.Bytes.wordBe_eq, Base.Evm.beNat_beBytes, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num,
     Nat.mod_mod, Nat.mod_eq_of_lt (UInt64.toNat_lt w)]
 
 theorem length_wordBe (w : UInt64) : (wordBe w).length = 8 := by simp [wordBe]

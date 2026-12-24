@@ -2,13 +2,13 @@
 module
 
 public import Pi1.Sound.Rate.Defs
-public import Pi1.Graph.Bytes
+public import Pi1.Bytes
 
 /-!
 # Counting rate blocks by their challenges
 
 A wide draw of `count ≤ 5` challenges reads them from disjoint 24-byte windows of the rate, bytes `8 + 24 k` to
-`32 + 24 k` (`chalAtRate`), each read as a scalar of `E` injectively (`Pi1.Graph.scalarBytes_scalarOfBytes`). So a
+`32 + 24 k` (`chalAtRate`), each read as a scalar of `E` injectively (`Pi1.Bytes.scalarBytes_scalarOfBytes`). So a
 rate block is its challenges and its other `136 − 24 count` bytes, and **`card_chals_le`**: the rate blocks whose
 challenges fall in a set of `c` tuples are at most `c · 2^(1088 − 192 count)`. With `freshRate_le`, a wide draw falls
 in a set of `c` tuples of `E^count` with probability at most `Q · c · 2^(1088 − 192 count) / 2^1088 + Q²/2^508`,
@@ -92,7 +92,7 @@ theorem chalsOf_restOf_injective {count : ℕ} (hc : count ≤ 5) :
       have := congrArg (·[k]?) hch
       simpa [chalsOf, List.getElem?_map, List.getElem?_range hk] using this
     have hw : ∀ b : RateAns, window (rateOf b) k = Spec.Pi1.scalarBytes (chalAtRate b k) := fun b ↦
-      (Pi1.Graph.scalarBytes_scalarOfBytes (length_window (length_rateOf b) (by omega))).symm
+      (Pi1.Bytes.scalarBytes_scalarOfBytes (length_window (length_rateOf b) (by omega))).symm
     rw [hw, hw, e]
 
 open Classical in

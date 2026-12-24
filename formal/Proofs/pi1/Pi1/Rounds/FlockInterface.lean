@@ -85,8 +85,6 @@ slice. -/
 def Pending.L (p : Flock.Pending) (u : ℕ) : E :=
   (if p.k > 0 then p.skipWeights.getD (u % 2 ^ p.k) 0 else 1) * (p.slices.getD []).getD (u / 2 ^ p.k) 0
 
-/-! ## The interface -/
-
 end UniSound
 
 end

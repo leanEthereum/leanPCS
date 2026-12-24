@@ -250,29 +250,4 @@ def xorTable : GeneralFormalCircuit K XorRow Regs where
     simp only [Vector.getElem_map] at hA hB hC ⊢
     exact ⟨entryOk_entry (.xor _ _ _), hA, hB, hC⟩
 
-/-! ## Rows from executions -/
-
-/-- The row of an execution of `XOR oA oB oC` from `(pc, fp)` over the image `mem`: the
-registers, the operands, the two operand words read back from the image, and the counts as
-parameters. Noncomputable: it reads the image. -/
-noncomputable def xorRowOf {κ : ℕ} (mem : MemImage κ) (pc fp oA oB oC rA rB rC rbc : K) :
-    XorRow K :=
-  ⟨pc, fp, oA, oB, oC, mem.limbsAt (fp * oA), mem.limbsAt (fp * oB), rA, rB, rC, rbc⟩
-
-/-- A valid execution of `XOR oA oB oC` is represented by `xorRowOf`, with any counts: the
-honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
-theorem xorRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp oA oB oC : K} {next : Regs K}
-    (hexec : execute mem ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K) :
-    XorRefines mem (xorRowOf mem pc fp oA oB oC rA rB rC rbc) next := by
-  have h := hexec
-  simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨a, ha, b, hb, -⟩ := h
-  refine ⟨⟨?_, ?_⟩, hexec⟩
-  · show mem.read (fp * oA) = some (E.ofLimbs (mem.limbsAt (fp * oA))[0]
-      (mem.limbsAt (fp * oA))[1] (mem.limbsAt (fp * oA))[2])
-    rw [MemImage.ofLimbs_limbsAt ha]; exact ha
-  · show mem.read (fp * oB) = some (E.ofLimbs (mem.limbsAt (fp * oB))[0]
-      (mem.limbsAt (fp * oB))[1] (mem.limbsAt (fp * oB))[2])
-    rw [MemImage.ofLimbs_limbsAt hb]; exact hb
-
 end Lv42.Arithmetization

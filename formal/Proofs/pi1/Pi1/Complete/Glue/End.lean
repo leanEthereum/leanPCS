@@ -66,9 +66,9 @@ theorem claimOf_eq {sh : LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : LeanPcs.Pr
 theorem rootBytes_rootScalarsOf (d : LeanPcs.Digest320) :
     rootBytes (rootScalarsOf (LeanPcs.digestBytes d)).1 (rootScalarsOf (LeanPcs.digestBytes d)).2 =
       LeanPcs.digestBytes d := by
-  have hl := Pi1.Graph.length_digestBytes d
+  have hl := Pi1.Bytes.length_digestBytes d
   unfold rootScalarsOf
-  rw [Pi1.Graph.rootBytes_of_bytes (by simp [hl]) (by simp [hl]), List.take_append_drop]
+  rw [Pi1.Bytes.rootBytes_of_bytes (by simp [hl]) (by simp [hl]), List.take_append_drop]
 
 /-! ## `C2`'s words -/
 

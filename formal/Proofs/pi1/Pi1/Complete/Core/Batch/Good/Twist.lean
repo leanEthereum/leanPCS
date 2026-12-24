@@ -114,52 +114,6 @@ theorem constraintRelationE_twsl (hc : slotsCheck = true) (S : Shape) (parts : L
   exact lineStep_twsl _ _ _ _ _ _ _ (tablesStep_twsl hc S gamma t w _ _
     (fun tp htp ↦ (List.of_mem_zip htp).1) (by simp)) tm htm
 
-/-- **The relations at `t`**: Flock's ring-switch relation, or untwisted terms with slots below `2^11`. -/
-theorem relsAt_twist_slots (hc : slotsCheck = true) (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E) :
-    ∀ r ∈ relsAt D s ch fd t vals, r = ringRel D fd ∨ ∀ tm ∈ r.terms, TwSl tm := by
-  intro r hr
-  have hplain : ∀ tm : Term E, tm.twist = 0 → (∀ j, tm.column ≠ .qflockSlot j) → TwSl tm :=
-    fun tm h1 h2 ↦ ⟨h1, fun j hj ↦ absurd hj (h2 j)⟩
-  rcases mem_relsAt_cases D s ch fd t vals r hr with rfl | hm | rfl | rfl | rfl | rfl | ⟨bi, -, rfl⟩
-  · exact Or.inl rfl
-  · refine Or.inr ?_
-    rw [mOf_relations] at hm
-    simp only [Array.mem_push] at hm
-    rcases hm with (((((hm | rfl) | rfl) | rfl) | rfl) | rfl) | rfl
-    · rcases mfold_back _ _ _ _ _ _ _ r hm with hm | ⟨tab, -, v, hv⟩
-      · simp at hm
-      · intro tm htm
-        obtain ⟨c, k, rfl⟩ := tablePartE_terms _ _ _ _ _ _ r hv tm htm
-        exact hplain _ rfl fun _ h ↦ by cases h
-    · intro tm htm; simp only [List.mem_singleton] at htm; subst htm; exact hplain _ rfl fun _ h ↦ by cases h
-    · intro tm htm; simp only [List.mem_singleton] at htm; subst htm; exact hplain _ rfl fun _ h ↦ by cases h
-    · intro tm htm
-      obtain ⟨k, -, rfl⟩ := List.mem_map.mp htm
-      exact hplain _ rfl fun _ h ↦ by cases h
-    · intro tm htm; simp only [List.mem_singleton] at htm; subst htm; exact hplain _ rfl fun _ h ↦ by cases h
-    · intro tm htm; simp only [List.mem_singleton] at htm; subst htm; exact hplain _ rfl fun _ h ↦ by cases h
-    · exact constraintRelationE_twsl hc _ _ _ _ _ _ _
-  · refine Or.inr fun tm htm ↦ ?_
-    simp only [heapValRel, List.mem_singleton] at htm; subst htm; exact hplain _ rfl fun _ h ↦ by cases h
-  · refine Or.inr fun tm htm ↦ ?_
-    simp only [treeRel, List.mem_cons, List.not_mem_nil, or_false] at htm
-    rcases htm with rfl | rfl | rfl | rfl <;> exact hplain _ rfl fun _ h ↦ by cases h
-  · refine Or.inr fun tm htm ↦ ?_
-    simp only [rootRel, List.mem_singleton] at htm; subst htm; exact hplain _ rfl fun _ h ↦ by cases h
-  · refine Or.inr fun tm htm ↦ ?_
-    simp only [cqRel, quotientTermsE_eq] at htm
-    obtain ⟨i, -, h1, -, h3⟩ := mem_qTermsR _ _ _ _ _ tm htm
-    exact hplain _ h3 fun _ h ↦ by rw [h1] at h; cases h
-  · refine Or.inr fun tm htm ↦ ?_
-    rw [blockRelE_eq] at htm
-    rcases List.mem_cons.mp htm with rfl | htm
-    · exact hplain _ rfl fun _ h ↦ by cases h
-    · obtain ⟨i, -, h1, -, h3⟩ := mem_qTermsR _ _ _ _ _ tm htm
-      exact hplain _ h3 fun _ h ↦ by rw [h1] at h; cases h
-
 end Pi1.Complete.Good
 
 end
-
-/-- info: 'Pi1.Complete.Good.relsAt_twist_slots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Good.relsAt_twist_slots

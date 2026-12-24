@@ -59,7 +59,5 @@ open CompPoly CMlPolynomialEval
 /-- The fixed address column with entry `g ^ i` at Boolean index `i`. -/
 def idxColumn (κ : ℕ) : Column κ := ⟨powersTable g κ⟩
 
-/-! ## The bytecode column -/
-
 end
 end Lv42.Protocol

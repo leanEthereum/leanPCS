@@ -47,14 +47,6 @@ namespace UniSound
 open LeanVM.Parameters UniStatement Finset
 open scoped ENNReal
 
-/-! ## The rounds -/
-
-section Rounds
-
-variable (Fr : List Compose.RoundSpec) (nV np : ℕ) {o : ℕ}
-
-end Rounds
-
 /-! ## The batch's rounds, abstractly -/
 
 /-- **The batching sumcheck at π1-rec3, round by round**: on a sum of products `P` over `2 np + 1` variables and its
@@ -68,10 +60,6 @@ structure PairBatch (np : ℕ) where
   step : ∀ (P : ProdSum) (tg : E) (rs : List (List E × List E)) (m : List E), P.vars = 2 * np + 1 →
     rs.length ≤ np → Pr{let c ← Compose.draws E 1}[¬ St P tg rs ∧ St P tg (rs ++ [(m, c)])] ≤
       if rs.length < np then errPair else errLast
-
-/-! ## The identity model -/
-
-/-! ## The states -/
 
 end UniSound
 

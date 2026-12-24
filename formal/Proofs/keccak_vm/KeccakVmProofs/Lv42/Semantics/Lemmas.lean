@@ -97,26 +97,6 @@ theorem MemImage.read_gpow {κ : ℕ} (hκ : κ < 64) (L : MemImage κ) (i : Fin
     L.read (addressOfIndex i) = some (L i) := by
   rw [MemImage.read, (gLog?_spec hκ).mpr rfl, Option.map_some]
 
-/-- A successful read is the word of the address's index. -/
-theorem MemImage.read_eq_some_iff {κ : ℕ} (hκ : κ < 64) (L : MemImage κ) {a : K} {v : E} :
-    L.read a = some v ↔ ∃ i : Fin (2 ^ κ), a = addressOfIndex i ∧ L i = v := by
-  simp only [MemImage.read, Option.map_eq_some_iff, gLog?_spec hκ]
-
-/-- The limbs read back at an address that holds a word form that word. -/
-theorem MemImage.ofLimbs_limbsAt {κ : ℕ} {L : MemImage κ} {a : K} {v : E}
-    (h : L.read a = some v) :
-    E.ofLimbs (L.limbsAt a)[0] (L.limbsAt a)[1] (L.limbsAt a)[2] = v := by
-  unfold MemImage.limbsAt
-  rw [h]
-  exact ofLimbs_limb v
-
-/-- The low limb read back at an address that holds a word is the word's. -/
-theorem MemImage.limbsAt_getElem_zero {κ : ℕ} {L : MemImage κ} {a : K} {v : E}
-    (h : L.read a = some v) : (L.limbsAt a)[0] = v.limb 0 := by
-  unfold MemImage.limbsAt
-  rw [h]
-  rfl
-
 /-! ## Instruction -/
 
 /-! ### Proof helpers -/
@@ -124,27 +104,6 @@ theorem MemImage.limbsAt_getElem_zero {κ : ℕ} {L : MemImage κ} {a : K} {v : 
 /-- The cap keeps the bytecode inside the address space `gLog?_spec` covers. -/
 private theorem Program.logSize_lt (prog : Program) : prog.logSize < 64 :=
   lt_of_le_of_lt prog.logSize_le (by decide)
-
-/-! ### Load-bearing lemmas -/
-
-/-- Fetching at the address of index `i` gives instruction `i`. -/
-theorem Program.fetch_gpow (prog : Program) (i : Fin (2 ^ prog.logSize)) :
-    prog.fetch (addressOfIndex i) = some (prog.code i) := by
-  rw [Program.fetch, (gLog?_spec prog.logSize_lt).mpr rfl, Option.map_some]
-
-/-- A successful fetch is the instruction of the counter's index. -/
-theorem Program.fetch_eq_some_iff (prog : Program) {pc : K} {ins : Instr} :
-    prog.fetch pc = some ins ↔ ∃ i : Fin (2 ^ prog.logSize), pc = addressOfIndex i ∧ prog.code i = ins := by
-  simp only [Program.fetch, Option.map_eq_some_iff, gLog?_spec prog.logSize_lt]
-
-/-! ## Step -/
-
-/-! ### Load-bearing lemmas -/
-
-/-- A counter that fetches nothing steps nowhere. -/
-theorem step_eq_none_of_fetch_eq_none {κ : ℕ} {prog : Program} {L : MemImage κ} {r : Regs K}
-    (h : prog.fetch r.pc = none) : step prog L r = none := by
-  rw [step, h]; rfl
 
 /-! ## Execution -/
 

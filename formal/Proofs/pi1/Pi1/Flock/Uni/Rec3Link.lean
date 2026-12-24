@@ -36,9 +36,6 @@ theorem length_squares : ∀ (c : E) (n : ℕ), (squares c n).length = n
   | _, 0 => rfl
   | c, n + 1 => by simp [squares, length_squares (c * c) n]
 
-/-! ## The main line's reading -/
-
-
 end FlockSound.Uni
 
 end

@@ -105,10 +105,6 @@ def rowSends (c : Component K) (env : Environment K) : List (String × Array K) 
   (c.rowOperations.interactions.map (AbstractInteraction.eval env)).map
     fun i ↦ (i.channel.name, i.msg)
 
-/-- The raw row of a `JUMP` row: its twelve columns, then the local witnesses `w` (the inverse of
-the condition) and `b` (its indicator). -/
-def jumpRaw (r : JumpRow K) (w b : K) : Array K := rawRow r ++ #[w, b]
-
 /-- Reading the row's variable at any environment whose first cells are the row, and whatever
 follows, gives back the row. -/
 theorem eval_rowVar_append {Row : TypeMap} [ProvableType Row] (r : Row K) (extra : Array K)

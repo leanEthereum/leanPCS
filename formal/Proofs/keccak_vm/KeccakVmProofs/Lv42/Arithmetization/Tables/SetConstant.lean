@@ -170,21 +170,4 @@ def setTable : GeneralFormalCircuit K SetRow Regs where
     simp only [Vector.getElem_map] at hk ⊢
     exact ⟨entryOk_entry (.setConstant _ (E.ofLimbs _ _ _)), hk⟩
 
-/-! ## Rows from executions -/
-
-/-- The row of an execution of `SET_CONSTANT o k` from `(pc, fp)`: the registers, the operand,
-the immediate's limbs, and the counts as parameters. -/
-def setRowOf (pc fp o : K) (k : E) (rc rbc : K) : SetRow K :=
-  ⟨pc, fp, o, #v[k.limb 0, k.limb 1, k.limb 2], rc, rbc⟩
-
-/-- A valid execution of `SET_CONSTANT o k` is represented by `setRowOf`, with any counts: the
-honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
-theorem setRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp o : K} {k : E} {next : Regs K}
-    (hexec : execute mem ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
-    SetRefines mem (setRowOf pc fp o k rc rbc) next :=
-  ⟨by
-    show execute mem ⟨pc, fp⟩ (.setConstant o (E.ofLimbs (k.limb 0) (k.limb 1) (k.limb 2))) =
-      some next
-    rw [ofLimbs_limb]; exact hexec⟩
-
 end Lv42.Arithmetization

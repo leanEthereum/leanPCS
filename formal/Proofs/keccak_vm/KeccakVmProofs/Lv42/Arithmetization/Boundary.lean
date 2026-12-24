@@ -186,11 +186,6 @@ def memTable : GeneralFormalCircuit K MemRow unit where
     subst hm
     simpa only [Vector.getElem_map] using h_assumptions.word_eq
 
-/-- The seed row of word `i` of the image `mem`, with finalize count `cntFin`: the address `g^i`
-and the word's limbs. -/
-def memRowOf {κ : ℕ} (mem : MemImage κ) (i : Fin (2 ^ κ)) (cntFin : K) : MemRow K :=
-  ⟨addressOfIndex i, cntFin, #v[(mem i).limb 0, (mem i).limb 1, (mem i).limb 2]⟩
-
 /-! ## The bytecode block -/
 
 /-- A row of the bytecode block: the counter `g^i` (the index column), the finalize count
@@ -239,12 +234,6 @@ def bytecodeTable : GeneralFormalCircuit K BytecodeRow unit where
     obtain ⟨_, _, _, hop⟩ := h_input
     subst hop
     exact h_assumptions.entry_eq
-
-/-! ## Proof helpers -/
-
-/-! ## The verifier -/
-
-/-! ## Load-bearing lemmas -/
 
 /-! ## Raw rows -/
 

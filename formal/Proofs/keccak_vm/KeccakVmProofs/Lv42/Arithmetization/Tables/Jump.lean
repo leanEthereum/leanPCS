@@ -250,33 +250,4 @@ def jumpTable : GeneralFormalCircuit K JumpRow Regs where
     exact ⟨(flags_complete _).1, (flags_complete _).2, entryOk_entry (.jump _ _ _),
       hc, hd, hf⟩
 
-/-! ## The witness discipline -/
-
-/-! ## Rows from executions -/
-
-/-- The row of an execution of `JUMP o_c o_d o_f` from `(pc, fp)` over the image `mem`: the
-registers, the operands, the three low limbs read back from the image, and the counts as
-parameters. Noncomputable: it reads the image. -/
-noncomputable def jumpRowOf {κ : ℕ} (mem : MemImage κ) (pc fp oc od of rc rd rf rbc : K) :
-    JumpRow K :=
-  ⟨pc, fp, oc, od, of, (mem.limbsAt (fp * oc))[0], (mem.limbsAt (fp * od))[0],
-    (mem.limbsAt (fp * of))[0], rc, rd, rf, rbc⟩
-
-/-- A valid execution of `JUMP o_c o_d o_f` is represented by `jumpRowOf`, with any counts: the
-honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
-theorem jumpRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp oc od of : K} {next : Regs K}
-    (hexec : execute mem ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K) :
-    JumpRefines mem (jumpRowOf mem pc fp oc od of rc rd rf rbc) next := by
-  have h := hexec
-  simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨c, hc, d, hd, f, hf, u, hu, -⟩ := h
-  obtain ⟨hcK, hdK, hfK⟩ := guard_eq_some hu
-  refine ⟨⟨?_, ?_, ?_⟩, hexec⟩
-  · show mem.read (fp * oc) = some (E.ofLimbs (mem.limbsAt (fp * oc))[0] 0 0)
-    rw [MemImage.limbsAt_getElem_zero hc, ofLimbs_of_isInK hcK]; exact hc
-  · show mem.read (fp * od) = some (E.ofLimbs (mem.limbsAt (fp * od))[0] 0 0)
-    rw [MemImage.limbsAt_getElem_zero hd, ofLimbs_of_isInK hdK]; exact hd
-  · show mem.read (fp * of) = some (E.ofLimbs (mem.limbsAt (fp * of))[0] 0 0)
-    rw [MemImage.limbsAt_getElem_zero hf, ofLimbs_of_isInK hfK]; exact hf
-
 end Lv42.Arithmetization

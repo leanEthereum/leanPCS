@@ -51,12 +51,6 @@ def kInAddr (r : Sha3Row K) (c : ℕ) : K :=
   else if c < 8 then g ^ (c - 4) * (r.fp * r.otail)
   else g ^ (c - 8) * (r.fp * r.ocap)
 
-/-- `kInAddr` is the executor's address. -/
-theorem kInAddr_eq (r : Sha3Row K) (c : Fin 13) :
-    kInAddr r c = r.fp * sha3InOffset r.omF r.otail r.ocap c := by
-  unfold kInAddr sha3InOffset Sha3Row.omF
-  split_ifs <;> (try simp only [Vector.get, Fin.val_cast, Vector.getElem_toArray]) <;> ring_nf
-
 /-- The 26 reads of a `SHA3` row: the 13 input cells, then the 13 output cells, each `(address, count, limbs)`. -/
 def sha3Reads (r : Sha3Row K) : List (K × K × Vector K 3) :=
   [(kInAddr r 0, r.cnt[0], cellLimbs r.inLane 0),

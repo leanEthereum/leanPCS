@@ -6,7 +6,7 @@ module
 
 public import KeccakVmProofs.UniStatement.FlockFacts
 public import Pi1.Rounds.FlockInterface
-public import Pi1.Flock.Core.Main
+public import Pi1.Flock.Core.Leanvm
 
 @[expose] public section
 
@@ -113,18 +113,6 @@ theorem cubeEq_cubeFin (p : List E) {n : ℕ} (b : Cube n) :
 /-- **A list's entries at a cube point's number** (`s.getD`), as a table on the cube: the slices'
 `ŝ(cy)`. -/
 def sliceOf (s : List E) {n : ℕ} (cy : Cube n) : E := s.getD (cubeFin n cy) 0
-
-/-- A concatenation of lists is the concatenation of their points. -/
-theorem ptOf_append (p q : List E) {a b : ℕ} (hp : p.length = a) :
-    ptOf (p ++ q) (a + b) = Fin.append (ptOf p a) (ptOf q b) := by
-  funext i
-  refine Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i
-  · simp only [ptOf, Fin.append_left, Fin.val_castAdd]
-    rw [List.getD_append _ _ _ _ (by omega)]
-  · simp only [ptOf, Fin.append_right, Fin.val_natAdd]
-    rw [List.getD_append_right _ _ _ _ (by omega)]
-    congr 1
-    omega
 
 end FlockSound.Uni
 

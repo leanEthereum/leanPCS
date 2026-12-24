@@ -87,12 +87,6 @@ instance [DecidableEq R] (z : CMlPolynomialEval R m) : Decidable (C.Holds z) :=
   match h : C.rows z with
   | w => decidable_of_iff (∀ k : Fin (2 ^ m), w.1[k] * w.2[k] = z[k]) (by rw [Holds, h])
 
-/-! ## Linearity -/
-
-/-! ## The adjoint identity -/
-
-/-! ## Boolean blocks -/
-
 /-! ## A batch of blocks -/
 
 /-- Block `t` of a batch stored as `2 ^ s` tables: position `j`, whose low `s` bits are `jsk` and

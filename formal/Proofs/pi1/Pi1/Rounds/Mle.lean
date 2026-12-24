@@ -67,8 +67,6 @@ theorem foldAll_eq_sum : ∀ (r : List E) (f : ℕ → E) (i : ℕ),
     rw [h2]
     ring
 
-/-! ## The pending matrices' term in the batch (lever 4a): the shape `UniFinal` needs -/
-
 end UniSound
 
 end

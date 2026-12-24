@@ -65,8 +65,6 @@ def pairPoint (z : E) : List E :=
   let y1 := z * z + z
   [z + cantorBeta1 * y1, y1]
 
-/-! ### The wide draw (`transcript::{keccak256_rate, challenge_at, wide_draw}`, π1-rec4) -/
-
 end UniStatement
 
 end

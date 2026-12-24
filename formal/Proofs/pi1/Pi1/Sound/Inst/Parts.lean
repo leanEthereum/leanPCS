@@ -34,8 +34,8 @@ theorem int_facts (b : Bytes) (hb : b.length ≤ 4) :
     (eK (beWord b)).c1 = 0 ∧ (eK (beWord b)).c2 = 0 ∧ (eK (beWord b)).c0.lane.toNat < 2 ^ 32 := by
   refine ⟨rfl, rfl, ?_⟩
   show (beWord b).toNat < 2 ^ 32
-  rw [Pi1.Graph.toNat_beWord]
-  have h1 := Pi1.Graph.beNat_lt b
+  rw [Pi1.Bytes.toNat_beWord]
+  have h1 := Pi1.Bytes.beNat_lt b
   have h2 : (256 : ℕ) ^ b.length ≤ 256 ^ 4 := Nat.pow_le_pow_right (by norm_num) hb
   have h3 : Spec.beNat b < 2 ^ 64 := by omega
   rw [Nat.mod_eq_of_lt h3]

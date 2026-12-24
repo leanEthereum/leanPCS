@@ -70,45 +70,7 @@ theorem rawRow_size {Row : TypeMap} [ProvableType Row] (r : Row K) :
     (rawRow r).size = size Row :=
   Vector.size_toArray _
 
-/-! ## A table's interactions through its row circuit -/
-
 /-! ## The components with no constraint -/
-
-/-- The `XOR` table asserts nothing: its constraints hold in every environment. -/
-theorem xor_constraints (env : Environment K) :
-    ((component xorTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, xorTable, memRead, bytecodeRead, -BitVec.reduceNeg]
-
-/-- The `MUL_NATIVE` table asserts nothing. -/
-theorem mul_constraints (env : Environment K) :
-    ((component mulTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, mulTable, memRead, bytecodeRead, -BitVec.reduceNeg]
-
-/-- The `SET_CONSTANT` table asserts nothing. -/
-theorem set_constraints (env : Environment K) :
-    ((component setTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, setTable, memRead, bytecodeRead, -BitVec.reduceNeg]
-
-/-- The `DEREF` table asserts nothing. -/
-theorem deref_constraints (env : Environment K) :
-    ((component derefTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, derefTable, memRead, bytecodeRead, -BitVec.reduceNeg]
-
-/-- The memory block asserts nothing. -/
-theorem mem_constraints (env : Environment K) :
-    ((component memTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, memTable, -BitVec.reduceNeg]
-
-/-- The bytecode block asserts nothing. -/
-theorem bytecode_constraints (env : Environment K) :
-    ((component bytecodeTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, bytecodeTable, -BitVec.reduceNeg]
 
 /-! ### Moved from `Completeness/Satisfied` (the shared `JUMP` table) -/
 

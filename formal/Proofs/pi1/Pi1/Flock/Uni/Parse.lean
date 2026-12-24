@@ -89,12 +89,6 @@ theorem zcBad_congr {ι : Type*} [Fintype ι] [DecidableEq ι] {n : ℕ} (node :
 
 end Congr
 
-/-! ## The main line's constants -/
-
-/-! ## The parse -/
-
-/-! ## The bad family -/
-
 end FlockSound.Uni
 
 end

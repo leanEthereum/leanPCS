@@ -36,11 +36,6 @@ theorem Program.fetch_gpow (prog : Program) (i : Fin (2 ^ prog.logSize)) :
     prog.fetch (addressOfIndex i) = some (prog.code i) := by
   rw [Program.fetch, (gLog?_spec prog.logSize_lt).mpr rfl, Option.map_some]
 
-/-- A successful fetch is the instruction of the counter's index. -/
-theorem Program.fetch_eq_some_iff (prog : Program) {pc : K} {ins : Instr} :
-    prog.fetch pc = some ins ↔ ∃ i : Fin (2 ^ prog.logSize), pc = addressOfIndex i ∧ prog.code i = ins := by
-  simp only [Program.fetch, Option.map_eq_some_iff, gLog?_spec prog.logSize_lt]
-
 /-! ## Steps -/
 
 /-- A step from a counter that fetches `ins` executes `ins`. -/

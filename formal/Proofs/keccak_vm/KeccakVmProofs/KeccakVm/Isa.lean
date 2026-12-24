@@ -264,8 +264,6 @@ def encodeSlots (i : Instr) : Vector K 16 :=
   let e := entry i
   #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], 0, 0, 0, 0, 0]
 
-/-! ## A check against SHA3-256 -/
-
 end KeccakVm
 
 end

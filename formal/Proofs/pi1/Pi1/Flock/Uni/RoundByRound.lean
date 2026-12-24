@@ -5,7 +5,7 @@
 module
 
 public import Pi1.Rounds.Prob
-public import Pi1.Flock.Core.Main
+public import Pi1.Flock.Core.Leanvm
 
 @[expose] public section
 

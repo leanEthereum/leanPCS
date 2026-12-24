@@ -954,10 +954,6 @@ end FlockSound.Uni
 #guard_msgs in
 #print axioms FlockSound.Uni.cubeEq_cubeFin
 
-/-- info: 'FlockSound.Uni.ptOf_append' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.ptOf_append
-
 /-- info: 'FlockSound.Uni.towerLeaves_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.towerLeaves_eq
@@ -1021,8 +1017,6 @@ end FlockSound.Uni
 /-- info: 'FlockSound.Uni.cubeEq_twist' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.cubeEq_twist
-
-/-! ## Axiom guards -/
 
 end
 

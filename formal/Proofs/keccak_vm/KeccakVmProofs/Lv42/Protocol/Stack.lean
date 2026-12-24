@@ -140,11 +140,7 @@ def layout (hμ : B.total ≤ 2 ^ μ) : Layout μ (Fin B.n) B.size where
   extend := B.extendPoint hμ
   read_eval := fun q b z ↦ by rw [readWith_extendPoint]; exact B.readColumn_eval hμ q b z
 
-/-! ## Strided slots of a block -/
-
 end Columns
-
-/-! ## The one-padded stack in characteristic two -/
 
 end Blocks
 

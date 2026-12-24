@@ -144,8 +144,6 @@ theorem uniSoundK3_batch (j : ℕ) (h1 : F3.prog.rounds.length + 3 ≤ j)
   rw [ite_eq_right (by omega)]
   exact hS
 
-/-! ## The protocol -/
-
 end Pi1.Piop
 
 end

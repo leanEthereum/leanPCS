@@ -82,17 +82,6 @@ open CompPoly CMlPolynomialEval
 
 variable {R : Type*} [CommRing R] {n : ℕ}
 
-section Domain
-
-variable [IsDomain R]
-
-end Domain
-
-section FiniteField
-
-variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
-
-end FiniteField
 
 end
 end LeanVM.Protocol.Eq4

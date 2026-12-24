@@ -44,8 +44,6 @@ namespace FlockSound.Uni
 
 open UniStatement UniSound LeanVM.Parameters Finset Polynomial
 
-/-! ## Folds -/
-
 /-! ## The constants (item 2) -/
 
 theorem mediumGenerator_eq : Flock.mediumGenerator = Lv42.Parameters.Flock.g0 := rfl
@@ -252,8 +250,6 @@ theorem tx_cubeFin_split {k l : ℕ} (cy : Cube (k + l)) :
   conv_lhs => rw [← append_lowPart_highPart cy]
   exact cubeFin_append_val _ _
 
-/-! ## The matrices (item 4) -/
-
 /-! ## The main line's forms (`k = l = 3`, the points as `List.ofFn`) -/
 
 theorem tx_ptOf_ofFn {n : ℕ} (f : Fin n → E) : ptOf (List.ofFn f) n = f := by
@@ -290,8 +286,6 @@ theorem tx_interp : ∀ (cv : Cube 3 → E) (z : E),
     rw [Equiv.symm_apply_apply]
   rw [hcv] at h
   exact h
-
-/-! ## `FlockTx`: the transcription, bundled -/
 
 end FlockSound.Uni
 
@@ -333,6 +327,4 @@ end FlockSound.Uni
 /-- info: 'FlockSound.Uni.tx_interp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.tx_interp
-/-! ## Axiom guards -/
-
 end

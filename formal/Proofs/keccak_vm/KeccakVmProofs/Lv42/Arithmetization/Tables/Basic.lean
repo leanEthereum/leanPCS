@@ -48,11 +48,4 @@ theorem guard_bind_eq_some_iff {α : Type} (p : Prop) [Decidable p] (f : Unit �
   · simp [h]
   · simp [h]
 
-/-- A guard that succeeds holds. -/
-theorem guard_eq_some {p : Prop} [Decidable p] {u : Unit} (h : (guard p : Option Unit) = some u) :
-    p := by
-  unfold guard at h
-  split_ifs at h with hp
-  exact hp
-
 end Lv42.Arithmetization

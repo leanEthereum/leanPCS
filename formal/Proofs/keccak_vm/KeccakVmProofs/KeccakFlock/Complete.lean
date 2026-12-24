@@ -311,4 +311,8 @@ def keccakFlockSpec : KeccakVm.KeccakFlockSpec where
 
 end KeccakFlock
 
+/-- **The Keccak-f block** of the Keccak VM's relation: `crates/leanvm/flock/src/keccak.rs`'s, one Keccak-f[1600] in
+`2^17` positions. -/
+abbrev KeccakVmProofs.flock : KeccakVm.KeccakFlockSpec := KeccakFlock.keccakFlockSpec
+
 end

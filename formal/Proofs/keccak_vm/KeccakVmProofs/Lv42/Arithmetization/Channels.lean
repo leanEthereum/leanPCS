@@ -290,18 +290,4 @@ def channelSep (c : RawChannel K) : K :=
   else if c.name = BytecodePull.name ∨ c.name = BytecodePush.name then addressOfIndex 2
   else 0
 
-/-! ## Load-bearing lemmas -/
-
-/-- Under the shape, every index of the image is a row of the `"mem"` table. -/
-theorem WellShapedData.memIndex_lt {data : ProverData K} (h : WellShapedData data)
-    (i : Fin (2 ^ (imageOf data).1)) : (i : ℕ) < (memRows data).size := by
-  rw [h.memRows_size]; exact i.isLt
-
-/-- Under the shape, word `i` of the image is row `i` of the `"mem"` table, as limbs. -/
-theorem imageOf_apply {data : ProverData K} (h : WellShapedData data)
-    (i : Fin (2 ^ (imageOf data).1)) {v : Vector K 3}
-    (hv : (memRows data)[(i : ℕ)]'(h.memIndex_lt i) = v) :
-    (imageOf data).2 i = E.ofLimbs v[0] v[1] v[2] := by
-  simp [imageOf, Array.getElem?_eq_getElem (h.memIndex_lt i), hv]
-
 end Lv42.Arithmetization

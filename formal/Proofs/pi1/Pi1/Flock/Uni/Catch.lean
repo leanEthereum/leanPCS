@@ -134,23 +134,6 @@ theorem eq_sliceList {l : List E} (h : l.length = 64) :
   funext i
   simp only [Equiv.apply_symm_apply]
 
-/-! ## What the code's evaluators must be -/
-
-/-! ## The code's result is the run's -/
-
-section Run
-
-variable {done : Done} (hF : Fits κ done)
-include hF
-
-end Run
-
-/-! ## Each bad event is a hit -/
-
-/-! ## The catch, and the interface -/
-
-/-! ## The rounds' errors -/
-
 end FlockSound.Uni
 
 end

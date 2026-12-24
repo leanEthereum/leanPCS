@@ -55,16 +55,10 @@ namespace UniSound
 open LeanVM.Parameters UniStatement Finset
 open scoped ENNReal
 
-/-! ## Round-by-round soundness on a list of rounds -/
-
 /-! ## The statement, the candidates -/
 
 /-- **A candidate**: a stack, word by word. -/
 abbrev Stk := ℕ → K
-
-/-! ## The rounds -/
-
-/-! ## The identity model -/
 
 /-! ## Reading an opened transcript -/
 
@@ -114,16 +108,6 @@ theorem length_brOf (nF : ℕ) (q : Op M) : (brOf nF q).length = q.length - (nF 
   simp [brOf]
 
 end Read
-
-/-! ## The rounds' specifications -/
-
-section Rounds
-
-variable (Fr : List Compose.RoundSpec) (nV V : ℕ) {o : ℕ}
-
-end Rounds
-
-/-! ## The states -/
 
 end UniSound
 

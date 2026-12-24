@@ -243,61 +243,6 @@ theorem sha3_refines_iff {κ : ℕ} (mem : MemImage κ) (r : Sha3Row K) (next : 
     refine ⟨sha3Canonical_cellWord r.inLane, fun c ↦ ?_⟩
     rw [stateOfCells_cellWord, ← hrel, cellsOfState_laneState]
 
-/-! ## Rows from executions -/
-
-/-- The lanes thirteen cells hold, as field elements (`stateOfCells`). -/
-def lanesOf (cells : Fin 13 → E) : Vector K 25 := Vector.ofFn fun l ↦ K.ofLane (stateOfCells cells)[l]
-
-/-- The cells of a state are canonical. -/
-theorem sha3Canonical_cellsOfState (S : KState) (c : Fin 13) : Sha3Canonical c (cellsOfState S c) := by
-  fin_cases c <;> exact ⟨rfl, by simp [sha3CellLanes, cellsOfState]⟩
-
-set_option maxHeartbeats 8000000 in
-/-- Canonical cells are the cell words of the lanes they hold. -/
-theorem cellWord_lanesOf {cells : Fin 13 → E} (h : ∀ c, Sha3Canonical c (cells c)) (c : Fin 13) :
-    cellWord (lanesOf cells) c = cells c := by
-  have h2 : ∀ c, (cells c).limb 2 = 0 := fun c ↦ (h c).1
-  have h81 : (cells 8).limb 1 = 0 := (h 8).2 rfl
-  refine E.ext fun i ↦ ?_
-  fin_cases c <;> fin_cases i <;>
-    simp [cellWord, cellLimbs, laneAt, lanesOf, stateOfCells, laneCell, sha3CellLanes, ofLane_lane, h2, h81]
-
-/-- The thirteen words of the image at the frame-relative offsets `offset`, `0` where a read fails. -/
-noncomputable def cellsAt {κ : ℕ} (mem : MemImage κ) (fp : K) (offset : Fin 13 → K) : Fin 13 → E :=
-  fun c ↦ (mem.read (fp * offset c)).getD 0
-
-/-- The row of an execution of `SHA3 om otail ocap oout` from `(pc, fp)` over the image `mem`: the registers, the
-operands, the lanes read back from the image, and the counts as parameters. -/
-noncomputable def sha3RowOf {κ : ℕ} (mem : MemImage κ) (pc fp : K) (om : Fin 4 → K) (otail ocap oout : K)
-    (cnt : Vector K 26) (cntBc : K) : Sha3Row K :=
-  ⟨pc, fp, Vector.ofFn om, otail, ocap, oout, lanesOf (cellsAt mem fp (sha3InOffset om otail ocap)),
-    lanesOf (cellsAt mem fp (sha3OutOffset oout)), cnt, cntBc⟩
-
-/-- **A valid execution of `SHA3` is represented by `sha3RowOf`**, with any counts: `Sha3Cells` makes every read
-cell canonical, so its lanes read it back. -/
-theorem sha3RowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp : K} {om : Fin 4 → K} {otail ocap oout : K}
-    {next : Regs K} (hexec : KeccakVm.executeWith mem.read ⟨pc, fp⟩ (.sha3 om otail ocap oout) = some next)
-    (cnt : Vector K 26) (cntBc : K) :
-    Sha3Refines mem (sha3RowOf mem pc fp om otail ocap oout cnt cntBc) next := by
-  have h := hexec
-  simp only [KeccakVm.executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨input, hin, output, hout, u, hu, -⟩ := h
-  obtain ⟨hcan, hcells⟩ := guard_eq_some hu
-  have hin' := (readCells_eq_some _ _ _ _).mp hin
-  have hout' := (readCells_eq_some _ _ _ _).mp hout
-  have hci : cellsAt mem fp (sha3InOffset om otail ocap) = input := funext fun c ↦ by simp [cellsAt, hin' c]
-  have hco : cellsAt mem fp (sha3OutOffset oout) = output := funext fun c ↦ by simp [cellsAt, hout' c]
-  have hcan' : ∀ c, Sha3Canonical c (output c) := fun c ↦ by
-    rw [hcells c]; exact sha3Canonical_cellsOfState _ c
-  have hom : (Vector.ofFn om).get = om := funext fun i ↦ by simp [Vector.get]; rfl
-  refine ⟨⟨fun c ↦ ?_, fun c ↦ ?_⟩, ?_⟩
-  · simp only [sha3RowOf, Sha3Row.omF, hom, hci, cellWord_lanesOf hcan c]
-    exact hin' c
-  · simp only [sha3RowOf, hco, cellWord_lanesOf hcan' c]
-    exact hout' c
-  · simp only [sha3RowOf, Sha3Row.instr, Sha3Row.omF, hom]
-    exact hexec
-
 /-! ## Evaluating the reads -/
 
 /-- A lane read off evaluated lanes. -/

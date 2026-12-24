@@ -4,24 +4,19 @@ public import Spec.Pi1.Record
 public import Common.Lanes
 
 /-!
-# The claims' bytes
+# π1's bytes
 
-The recorded graph writes a claim from 32-byte words (`claimOfWords`): a root's bytes read from the stream at its
-offset, every element as eight zero bytes then its 24 (`Word.bytes`), the setup's root and answer as constant
-words. The verifier writes it from the elements (`claimOf`, leanPCS's `claimBytes`). Both are `claimCanon`: the
-header, the 40 bytes of the root, then each element's 24 bytes, big-endian.
-
-* `beBytes_beNat`, `wordBe_beWord`: big-endian numbers and words read back.
-* `scalarBytes_scalarOfBytes`, `rootBytes_of_bytes`: a scalar's and a root's bytes read back.
-* `elementBytes_eq_scalarBytes`: leanPCS's element bytes are the transcript's.
-* `bytesAt_add`: reads at consecutive offsets join.
+Big-endian numbers and words read back (`beBytes_beNat`, `wordBe_beWord`), a scalar's and a root's bytes
+(`scalarBytes_scalarOfBytes`, `rootBytes_of_bytes`, `length_scalarBytes`), leanPCS's element bytes the transcript's
+(`elementBytes_eq_scalarBytes`), and Keccak-256's digest as the rate's first 32 bytes (`rateBytes_take`,
+`challengeOf_take`).
 -/
 
 @[expose] public section
 
-namespace Pi1.Graph
+namespace Pi1.Bytes
 
-open Spec Spec.Pi1 LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.RpmVcv
+open Spec Spec.Pi1 LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.RpmVcv
 
 /-! ## Big-endian numbers -/
 
@@ -200,6 +195,28 @@ theorem length_digestBytes (d : LeanPcs.Digest320) : (LeanPcs.digestBytes d).len
   rw [List.length_flatMap]
   simp [wordBytes_len]
 
-end Pi1.Graph
+theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by
+  simp [scalarBytes, wordBe]
+
+/-! ## Keccak-256: the digest is the rate's first 32 bytes -/
+
+theorem length_wordBytes (w : UInt64) : (KeccakHash.wordBytes w).length = 8 := by
+  simp [KeccakHash.wordBytes]
+
+theorem rateBytes_take (s : KeccakState) :
+    (rateBytes s).take 32 =
+      KeccakHash.digestBytes #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2, Keccak.lane s 3] := by
+  have h17 : List.range 17 = [0, 1, 2, 3] ++ List.range' 4 13 := by decide
+  unfold rateBytes KeccakHash.digestBytes
+  rw [h17, List.flatMap_append]
+  apply List.take_left'
+  simp [length_wordBytes]
+
+theorem challengeOf_take (out : Bytes) : challengeOf (out.take 32) = challengeAt out 0 := by
+  unfold challengeOf challengeAt
+  rw [List.drop_take, List.take_take]
+  rfl
+
+end Pi1.Bytes
 
 end

@@ -199,8 +199,6 @@ theorem T_full (r : List E) (hr : r.length = P.vars) :
 
 end ProdSum
 
-/-! ## The rounds' claims -/
-
 end UniSound
 
 end

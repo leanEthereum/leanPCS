@@ -408,10 +408,6 @@ def KeccakAux (q : Column (keccakIsaμ prog s)) : Prop :=
 def KvHolds (input : Lv42.Semantics.PublicInput) (q : Column (keccakIsaμ prog s)) : Prop :=
   M3Holds (keccakIsaInstance prog s) input q ∧ KeccakAux F prog s q
 
-/-- **The relation completeness starts from**: `M3Honest` and the Keccak-f region with the lanes' copies. -/
-def KvHonest (input : Lv42.Semantics.PublicInput) (q : Column (keccakIsaμ prog s)) : Prop :=
-  M3Honest (keccakIsaInstance prog s) input q ∧ KeccakAux F prog s q
-
 end Aux
 
 end KeccakVm

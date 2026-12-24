@@ -583,16 +583,6 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
     List.map_id']
 
 
-
-
-
-
-
-
-
-
-
-
 /-- **π1-rec4's verifier runs as its chain program**, at the reference shapes (128 and 8 signatures): `reduce` is
 observationally equal to `runW (prog shape publicWords) (layout shape)`, for every lawful monad and permutation. -/
 theorem reduce_obsEq (shape : Shape) (hs : shape ∈ Security.Pi1.shapes) (pw : List E) :
