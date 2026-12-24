@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Glue.End
 public import Pi1.Complete.Glue.Prefix
 public import Pi1.Complete.Glue.FlockForm
+public import Pi1.Complete.Glue.Flushes
 public import Pi1.Complete.Core.Flock.Lin
 public import Pi1.Complete.Core.Flock.Skip
 public import Pi1.Complete.Core.Flock.Witness.Holds
@@ -30,9 +31,11 @@ public import Pi1.Complete.Phase.Count
   `termsGood_stages`, `slotsCheck_eq`);
 * `sizes`: fork D4's `stackSizes`.
 
-The open ones are hypotheses: the relations at `t` (`RelationsAtT`), Flock's completeness (`FlockComplete`, or fork
-FL2's `QflockSize`, `ZcInitHolds`, `LinInitHolds`), the batch's reading of the relations' terms (`TermsRead`).
-**`coreFacts_of_open`**: those → `CoreFacts Bad`.
+The open ones are hypotheses: the relations at `t` (`RelationsAtT`), Flock's completeness (`FlockComplete`; of fork
+FL2's three facts `QflockSize` and `ZcInitHolds` are proved, `LinInitHolds` follows from `q_flock`'s rows, `RowsAt`),
+the batch's reading of the relations' terms (`TermsRead`) (`flushesAgree` is proved by the kernel, `flushesAgree_eq`).
+**`coreFacts_of_open`**: those → `CoreFacts Bad`; **`coreFacts_of_open_flock`**: the same with Flock's completeness
+from `RowsAt` alone.
 -/
 
 @[expose] public section
@@ -194,21 +197,19 @@ theorem termsGood_holds : TermsGood := by
 /-! ## The pieces and the core -/
 
 /-- **The pieces of the deterministic core**, from the open ones: the relations at `t`, Flock's completeness, the
-batch's reading of the relations' terms, and the evaluated `flushesAgree`. -/
-theorem corePieces_of (hrel : RelationsAtT) (hF : FlockComplete) (hterms : TermsRead)
-    (hf : Core.Values.flushesAgree = true) : CorePieces :=
-  ⟨Core.Trace.traceFacts_honest, hrel, c2Layout_holds, order_holds, hF, prefixRun_of hF readsAgree_eq hf,
+batch's reading of the relations' terms. -/
+theorem corePieces_of (hrel : RelationsAtT) (hF : FlockComplete) (hterms : TermsRead) : CorePieces :=
+  ⟨Core.Trace.traceFacts_honest, hrel, c2Layout_holds, order_holds, hF, prefixRun_of hF readsAgree_eq flushesAgree_eq,
     ringReads_holds, hterms, termsGood_holds, Pi1.Complete.Good.stackSizes⟩
 
 /-- **The deterministic core from the open pieces.** -/
-theorem coreFacts_of_open (hrel : RelationsAtT) (hF : FlockComplete) (hterms : TermsRead)
-    (hf : Core.Values.flushesAgree = true) : CoreFacts Bad :=
-  coreFacts_of_pieces (corePieces_of hrel hF hterms hf)
+theorem coreFacts_of_open (hrel : RelationsAtT) (hF : FlockComplete) (hterms : TermsRead) : CoreFacts Bad :=
+  coreFacts_of_pieces (corePieces_of hrel hF hterms)
 
 /-- **The deterministic core from the open pieces**, Flock's completeness from fork FL2's three facts. -/
 theorem coreFacts_of_open' (hrel : RelationsAtT) (hq : FlockCore.QflockSize) (hZ : FlockCore.ZcInitHolds)
-    (hL : FlockCore.LinInitHolds) (hterms : TermsRead) (hf : Core.Values.flushesAgree = true) : CoreFacts Bad :=
-  coreFacts_of_open hrel (FlockCore.flockComplete_of hq hZ hL) hterms hf
+    (hL : FlockCore.LinInitHolds) (hterms : TermsRead) : CoreFacts Bad :=
+  coreFacts_of_open hrel (FlockCore.flockComplete_of hq hZ hL) hterms
 
 /-- **The deterministic core from the open pieces**, Flock's completeness from `q_flock`'s rows (fork ZC1's
 `zcInitHolds`, fork FL4's `qflockSize`, `linInitHolds_of_rows`). -/
@@ -216,9 +217,8 @@ theorem coreFacts_of_open_flock (hrel : RelationsAtT)
     (hrows : ∀ trace : Trace, trace.shape.validate = true →
       FlockCore.RowsAt ((qflockOf trace).map (·.lane)) (FlockBlock.abWords ((qflockOf trace).map (·.lane))).1
         (FlockBlock.abWords ((qflockOf trace).map (·.lane))).2 (FlockCore.sha3H trace))
-    (hterms : TermsRead) (hf : Core.Values.flushesAgree = true) : CoreFacts Bad :=
-  coreFacts_of_open' hrel FlockCore.qflockSize FlockCore.zcInitHolds (FlockCore.linInitHolds_of_rows hrows)
-    hterms hf
+    (hterms : TermsRead) : CoreFacts Bad :=
+  coreFacts_of_open' hrel FlockCore.qflockSize FlockCore.zcInitHolds (FlockCore.linInitHolds_of_rows hrows) hterms
 
 end Pi1.Complete.Glue
 
