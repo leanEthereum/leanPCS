@@ -292,6 +292,31 @@ and the list's `Kl (n + 3) / 2^320`. -/
 noncomputable def attemptBoundG (n h N Kl : Nat) : ℝ≥0∞ :=
   attemptBoundF n h N + (Kl : ℝ≥0∞) * (((n + 2 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320)
 
+/-- **A fresh root's three conditions**: at a uniform digest programmed at a new key, the out-of-domain
+inputs are new, the family is new, and no input of a list `L` is in the family or an out-of-domain input,
+except with probability `n (N + M + 1) / 2^320 + (N + M + 1) / 2^320 + |L| (n + 1) / 2^320`. -/
+theorem prEvent_not_readyAll_le {Fam : Digest320 → Common.KState320 → Prop} (hF : RootFamily Fam)
+    (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim) {N M Kl : Nat} (hs : s.edges.length ≤ N)
+    (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain) (hL2 : KeysWithin c2 L2) (hM2 : L2.length ≤ M)
+    (L : List Common.KState320) (hK : L.length ≤ Kl) :
+    Pr{let d ← $ᵗ Common.DigestBytes320}[¬ (Ready s (c2.cacheQuery (.inl key) d)
+        ((List.range shape.n).map fun b ↦ oodState shape (digest320Equiv.symm d) b) ∧
+      ReadyF s (c2.cacheQuery (.inl key) d) (Fam (digest320Equiv.symm d)) ∧
+        ¬ ∃ p ∈ L, Fam (digest320Equiv.symm d) p ∨
+          ∃ b ∈ List.range shape.n, p = oodState shape (digest320Equiv.symm d) b)] ≤
+      ((shape.n : ℕ) : ℝ≥0∞) * (((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
+        ((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 + (Kl : ℝ≥0∞) * (((shape.n + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) := by
+  refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans ((prEvent_or_le _ _ _).trans
+    (add_le_add ((prEvent_or_le _ _ _).trans
+      (add_le_add (prEvent_not_ready_le shape hn s hs c2 key L2 hL2 hM2)
+        (prEvent_not_readyG_le hF s hs c2 key L2 hL2 hM2)))
+      ((prEvent_avoid_le hF shape hn L).trans (by gcongr))))
+  rcases not_and_or.mp hd with h1 | h1
+  · exact Or.inl (Or.inl h1)
+  rcases not_and_or.mp h1 with h1 | h1
+  · exact Or.inl (Or.inr h1)
+  · exact Or.inr (not_not.mp h1)
+
 /-- **One attempt keeps a family new and a list out of it.** From states of size at most `N`, on an admitted layout,
 the first attempt of the commitment makes a commitment whose root's family is not all new, or meets the list of the
 state after it, with probability at most `attemptBoundG`; the list depends only on the edges' answers at it. -/
@@ -363,20 +388,9 @@ theorem attempt_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c
           ∃ b ∈ List.range (n + 2), p = oodState ⟨n + 2, logInvRate⟩ root b))
       (((n + 2 : ℕ) : ℝ≥0∞) * (((N + (N + 2 ^ (k + 1)) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
         ((N + (N + 2 ^ (k + 1)) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 + (Kl : ℝ≥0∞) * (((n + 2 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320))
-      (fun c2 key L2 hL2 hM2 _ ↦ by
-        refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans ((prEvent_or_le _ _ _).trans
-          (add_le_add ((prEvent_or_le _ _ _).trans
-            (add_le_add (prEvent_not_ready_le ⟨n + 2, logInvRate⟩ (by
-              show n + 2 ≤ 256
-              omega) s hs c2 key L2 hL2 hM2) (prEvent_not_readyG_le hF s hs c2 key L2 hL2 hM2)))
-            ((prEvent_avoid_le hF ⟨n + 2, logInvRate⟩ (by
-              show n + 2 ≤ 256
-              omega) (Lf s)).trans (by gcongr; exact_mod_cast hK s))))
-        rcases not_and_or.mp hd with h1 | h1
-        · exact Or.inl (Or.inl h1)
-        rcases not_and_or.mp h1 with h1 | h1
-        · exact Or.inl (Or.inr h1)
-        · exact Or.inr (not_not.mp h1))
+      (fun c2 key L2 hL2 hM2 _ ↦ prEvent_not_readyAll_le hF ⟨n + 2, logInvRate⟩ (by
+        show n + 2 ≤ 256
+        omega) s hs c2 key L2 hL2 hM2 (Lf s) (hK s))
       k c L hL (by omega)
     refine (add_le_add hroot le_rfl).trans (le_of_eq ?_)
     rw [attemptBoundG, attemptBoundF, show N + (N + 2 ^ (k + 1)) + 1 = 2 * N + 2 ^ (k + 1) + 1 by omega]
