@@ -130,9 +130,9 @@ theorem levelsOf_known : ∀ (k : ℕ) (level : Array Digest320) (ls : List (Arr
       simp only [chunk40, merkle_digestBytes, List.append_assoc]
       rcases hij with rfl | rfl
       · left
-        rw [List.drop_zero, List.take_left' (digestBytes_len _)]
+        rw [List.drop_zero, List.take_left' (LeanPcs.digestBytes_length _)]
       · right
-        rw [List.drop_left' (digestBytes_len _), List.take_left' (digestBytes_len _)]
+        rw [List.drop_left' (LeanPcs.digestBytes_length _), List.take_left' (LeanPcs.digestBytes_length _)]
 
 /-- **A tree under a known root is read off the answers there.** -/
 theorem rootOf_known {h : ℕ} {word : Word} {r : Digest320} (hr : Pi2.Sound.rootOf (answersOf T) h word = some r)

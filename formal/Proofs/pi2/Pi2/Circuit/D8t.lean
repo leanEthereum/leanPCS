@@ -8,8 +8,8 @@ public import Spec.Pi2.Compile.Keccak
 # D8t's Keccak-f[1600]: the rows' constraints give Keccak-f of the inputs
 
 D8t (`crates/leanvm/rec/src/circuit/keccak8.rs`, `Spec.Pi2.Compile.permute8`): rows of 8 positions, two row arrays a
-round. This file states the **formulas** (`Spec.Pi2.Compile.initD8`'s regions, evaluated: `theta_eval`, `chi_eval`,
-`d_eval`) and the **wiring** the copy argument gives (every cell holds the push its value's producer makes), and
+round. This file states the **formulas** (`Spec.Pi2.Compile.initD8`'s regions, evaluated: `theta_b_eval`, `theta_c_eval`,
+`chi8_eval`, `dUnit_poly_eval`) and the **wiring** the copy argument gives (every cell holds the push its value's producer makes), and
 proves `d8_keccakF`: any assignment of the cells satisfying them, on the bits of a state, has outputs `keccakF1600` of
 it, on the lanes of the last round's planes made.
 

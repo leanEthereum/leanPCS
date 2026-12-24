@@ -13,7 +13,7 @@ public import Pi2.Piop.Subspace
 * the subspace polynomial of `U_s` (`zU r s`) is `Π_(y < 2^s) (x + ω_(y 2^r))` (`zU_eq_prod`), its steps the Rust's
   `coset_constants` (`cosetConstants_map`), nonzero (`kappa_ne_zero`); `vanishing` is it (`kE_vanishing`); the
   normalised `Ẑ_s = Z_(U_s) / Π e_j` (`zHat`) is what `pair_constants` and `block_vanishing` compute
-  (`kE_pairZ`, `blockVanishing_getD`); `Z_(V_m) = S^m`, the verifier's `w_m` (`zU_zero`);
+  (`Pi2.Piop.kE_specPair_z`, `blockVanishing_getD`); `Z_(V_m) = S^m`, the verifier's `w_m` (`zU_zero`);
 * **the indicator** `I_p = Π e_j · Π_(j ∉ p, j < N) (X + ω_j)` (`indPoly`): of degree `≤ N − 2^s`, one on the pair's
   positions, zero on the other positions of `V_m`, and `I_p(t) = w_m(t) / Ẑ_s(t + ω_base)`, which the verifier
   evaluates as `w_m(t) / (Ẑ_s(t) + Ẑ_s(ω_base))` when `t` is off the coset (`indPoly_eval`).

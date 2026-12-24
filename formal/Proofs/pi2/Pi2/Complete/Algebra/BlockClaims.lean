@@ -11,8 +11,8 @@ import Mathlib.Tactic.LinearCombination
 
 * `block_value`: conversely to `Pi2.Piop.block_identity`, with `Θ = X v₀ + Y A(v)` at the true cells, `σ` the setup's
   value at `t` and `I(t) = 0`, the tail's claim on `Q` is the slots' value at `t`;
-* `blockTail_check_honest`: on the honest coefficients (the true cubic's) and half row (the line), the tail's check
-  holds at the true `σ(t)`, so the deployed tail solves `σ(t)` back (`blockTail_honest`).
+* `blockTail_claims_honest`: on the honest coefficients (the true cubic's) and half row (the line), a reduction of
+  the deployed tail solved `σ(t)` back, and its three claims are the committed words' values.
 -/
 
 @[expose] public section

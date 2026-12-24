@@ -13,7 +13,7 @@ constant folding, `x + 0`, `x · 1`, `x · 0`, `x + x`), each ring weight expand
 its image's in the expanded graph (`expand_sound`), the recorder's nodes read only earlier ones.
 
 The recorder's state is read through its nodes' values (`Val`): every operation returns a node whose value is the
-operation's on its operands' (`symAdd_spec`, `symMul_spec`, …, `symWeightAt_spec`, against `Spec.Pi1.Tower.ringWeightE`),
+operation's on its operands' (`symAdd_res`, `symMul_res`, …, `symWeightAt_res`, against `Spec.Pi1.Tower.ringWeightE`),
 and only appends nodes (`Ext`), so values already made stay.
 -/
 

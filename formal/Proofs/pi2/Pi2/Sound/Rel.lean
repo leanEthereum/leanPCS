@@ -11,7 +11,7 @@ The verifier's public side (`VerifierSpec.of`'s `portTerms`) leaves out the term
 padding ports, whose pushes go to their outside tags `N + J` with nothing to meet them there. `Pi2.Piop.Relation`'s
 system (tags: the positions and the kept terms' tags) misses those tags. Here every public term is kept (`tauAll`,
 `pubAll`, zero for the dropped ones): the public side is the same (`cOf_all`), every push goes to a tag
-(`sigma_tags_all`, from the circuit's validity), and `Balanced` on it (`SatAll`) asks besides that every zero port's
+(from the circuit's validity), and `Balanced` on it (`SatAll`) asks besides that every zero port's
 push is zero.
 
 * `lcAll_of_iPoly`: `I = 0` gives the state after `α, γ` (`LcAll`) of this system;

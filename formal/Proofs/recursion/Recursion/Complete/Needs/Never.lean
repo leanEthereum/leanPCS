@@ -117,12 +117,6 @@ theorem pi2Shapes_valid {inst : Instance} (h : Pi2.Sound.Facts inst) :
   refine ⟨shape_valid ?_ ?_, shape_valid ?_ ?_, shape_valid ?_ ?_⟩ <;>
     simp only [stackVars, minLogStack] <;> omega
 
-/-- `Always` through a map, back. -/
-theorem always_of_map {α β : Type} {f : α → β} {P : β → Prop} :
-    ∀ {c : Rpm.Comp α}, Always (f <$> c) P → Always c fun a ↦ P (f a)
-  | .pure _, h => h
-  | .query _ k, h => fun r ↦ always_of_map (c := k r) (h r)
-
 /-- **An honest commitment of a valid shape is made.** -/
 theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
     Always (Security.Frame.honestCommitment shape w) fun r ↦ r.1.isSome := by
@@ -133,9 +127,6 @@ theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : 
       · cases h
       · rfl)
   exact always_of_map h
-
-theorem instanceAt_circuit (d : Spec.Recursion.Deployment) (st : Setup) :
-    (instanceAt d st).circuit = circuitAt d st.pi1 := rfl
 
 set_option maxHeartbeats 4000000 in
 /-- **The setup always has commitments**, given `Deployed`. -/

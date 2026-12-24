@@ -31,7 +31,7 @@ open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
 open Membership.Soundness (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
-open Pi2.Complete.Alg (tBadBlock xBadBlock)
+open Pi2.Complete.Alg (comBytes tBadBlock xBadBlock)
 
 /-- **`W`'s honest commitment of a witness, read off a transcript's answers.** -/
 def WFacts (T : PermutationTranscript) (c : Circuit) (wc : LeanPcs.Commitment) (w : Array K) : Prop :=
@@ -84,7 +84,7 @@ theorem rootOfMsg_alpha (s0 reads : Bytes) (h0 : s0.length = 32) (hr : reads.len
   have e : s0 ++ (reads ++ (LeanPcs.digestBytes wc.root ++ Pi1.scalarBytes wc.oodValue)) ++ [LeanPcs.keccakTag] =
       (s0 ++ reads) ++ (LeanPcs.digestBytes wc.root ++ (Pi1.scalarBytes wc.oodValue ++ [LeanPcs.keccakTag])) := by
     simp
-  rw [e, List.drop_left' (by simp [h0, hr]), List.take_left' (digestBytes_len _)]
+  rw [e, List.drop_left' (by simp [h0, hr]), List.take_left' (LeanPcs.digestBytes_length _)]
 
 section Hit
 

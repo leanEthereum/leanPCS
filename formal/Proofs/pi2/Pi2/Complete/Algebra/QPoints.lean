@@ -6,7 +6,7 @@ public import Pi2.Complete.Algebra.HPoly
 # `q` on the coset `D`
 
 `D = β_(m+1) + V_(m+1)`, `2N` points off `V_m`: `Z_V` there is `β_1` or `β_1 + 1`, nonzero (`zv_dPoint`), so every
-pair's denominator `Ẑ_s(x) + z_p` is nonzero there (`pairDen_dPoint_ne`, `Pi2.Piop.pairIndicator`). The prover's `Ẑ_s`
+pair's denominator `Ẑ_s(x) + z_p` is nonzero there (`pairDen_ne`, `Pi2.Piop.pairIndicator`). The prover's `Ẑ_s`
 (`zhats`, in `K`) is the verifier's `block_vanishing` (`zhats_getD`).
 -/
 

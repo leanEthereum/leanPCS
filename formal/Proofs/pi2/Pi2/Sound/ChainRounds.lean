@@ -14,7 +14,7 @@ public import Pi2.Sound.ChainDefs
   `segs_length_eq`, `segs_getD_length`).
 * **`card_roundBad_le`**: round `j`'s bad challenges are at most `roundB j` (`card_alpha` … `card_rhoBlock`).
 * **`badHit_instOf`**: the bad sets read the circuit only, not π2's setup commitment (`facts_iff_circuit`).
-* **The lists** (`listMax0_wShape0`, `listMax0_qShape0`, kernel-checked from the certificates), the chain's lists'
+* **The lists** (`listMax0_wShape0`, `listMax0_qShape0_values`, `listMax0_qShape0_block`, kernel-checked from the certificates), the chain's lists'
   bound (`listBound`), and **`chainSum_le`**: at most `2^43` bad challenges a call, counted over the lists.
 -/
 

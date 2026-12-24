@@ -27,7 +27,8 @@ open LeanPcs (Digest320)
 open Membership.Soundness (KRun stateOf chalOf length_stateOf)
 open Membership.Completeness (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
-open Pi2.Complete.Alg (coefBytes halfBytes foldInputsOf blockInputsOf)
+open Pi2.Complete.Alg (comBytes comBytes_length coefBytes halfBytes foldInputsOf blockInputsOf)
+open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
 theorem slice_append3 (A Q C : Bytes) :
     slice (A ++ Q ++ C) (A.length + Q.length) (A.length + Q.length + C.length) = C := by
@@ -100,12 +101,13 @@ theorem always_recorded_tailQ_block (inst : Instance) (hf : inst.spec.fold = .bl
     refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun q ⟨d4, h4, e4⟩ ↦ ?_
     refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun s _ ↦ ?_
     rw [PcsUse.recorded_pure]
-    refine ⟨d3, d4, h3.mono fun e he ↦ mem_left he, ?_, ?_⟩
+    refine ⟨d3, d4, h3.mono fun e he ↦ mem_commitQueries_append_left he, ?_, ?_⟩
     · rw [e3, challengeOf_stateOf] at h4
-      exact h4.mono fun e he ↦ by simp only [List.append_nil]; exact mem_right (mem_left he)
+      exact h4.mono fun e he ↦ by
+        simp only [List.append_nil]; exact mem_commitQueries_append_right (mem_commitQueries_append_left he)
     · rw [e3, e4, challengeOf_stateOf, challengeOf_stateOf]
   rw [PcsUse.recorded_map] at h
-  refine (always_of_map' h).mono fun p ⟨d3, d4, h3, h4, e3⟩ r hr ↦ ⟨d3, d4, h3, h4, ?_⟩
+  refine (always_of_map h).mono fun p ⟨d3, d4, h3, h4, e3⟩ r hr ↦ ⟨d3, d4, h3, h4, ?_⟩
   rw [hr, Option.map_some] at e3
   exact Option.some.inj e3
 
@@ -123,9 +125,9 @@ theorem always_recorded_verifyWith_block (inst : Instance) (hr : inst.spec.reads
   refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun p ⟨d0, h0, e0⟩ ↦ ?_
   rw [PcsUse.recorded_map]
   refine PcsUse.always_map ((always_recorded_chainK _ p.1).mono fun q hq ↦ ⟨d0, q.1, ?_, ?_, rfl⟩)
-  · exact h0.mono fun e he ↦ mem_left he
+  · exact h0.mono fun e he ↦ mem_commitQueries_append_left he
   · rw [← e0]
-    exact hq.mono fun e he ↦ mem_right he
+    exact hq.mono fun e he ↦ mem_commitQueries_append_right he
 
 attribute [local irreducible] Security.Recursion.instanceAt Spec.Pi2.planAt Security.Recursion.circuitAt
   Spec.Recursion.instanceAt Spec.Pi2.Plan.witness Spec.Pi2.Plan.words Spec.Pi2.Plan.reads

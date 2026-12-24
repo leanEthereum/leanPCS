@@ -34,9 +34,6 @@ theorem multilinearEval_range {n : Nat} (f : Nat → K) (pt : List E) (hp : pt.l
 theorem witnessShape_n {c : Circuit} (h16 : minLogStack ≤ c.logN) : c.witnessShape.n = c.logN := by
   show max _ _ = _; omega
 
-theorem setupShape_n {c : Circuit} (h16 : minLogStack ≤ c.logN) : c.setupShape.n = c.logN := by
-  show max _ _ = _; omega
-
 /-- `W`'s committed table. -/
 def wTable (c : Circuit) (w : Array K) : List K := (stackOf c.witnessShape.n (wWordsOf c w)).toList
 
@@ -99,7 +96,7 @@ theorem setup_claim_honest (c : Circuit) (h16 : minLogStack ≤ c.logN) (w : Arr
     sigmaAt (foldInputsOf c w t) =
       multilinearEval ((setupWords c).toList.map ofK)
         (padded ((digits t c.logN).toList.take c.logN) (stackVars c.logN).2.2) := by
-  rw [sigmaAt_honest c, setup_claim_eval_of (setupShape_n h16) h16 (setupWords c) t]
+  rw [sigmaAt_honest c, setup_claim_eval_of (Pi2.Sound.setupShape_n h16) h16 (setupWords c) t]
   rfl
 
 /-- **`W`'s polynomial is its committed table's.** -/

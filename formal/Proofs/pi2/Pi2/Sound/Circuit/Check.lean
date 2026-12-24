@@ -27,7 +27,7 @@ circuit `adapt L`, each an evaluable check whose meaning the lemmas below state:
 namespace Pi2.Sound
 
 open LeanVM.Parameters Spec.Pi2 Pi2.Circuit
-open Spec.Pi2.Compile (noneV)
+open Spec.Pi2.Compile (noneV Trace)
 
 /-- What `adapt` makes of a role's formula. -/
 def adaptFormula : Layout.Formula → Formula

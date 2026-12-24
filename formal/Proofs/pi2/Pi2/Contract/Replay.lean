@@ -18,7 +18,7 @@ program follows `Spec.Pi2`'s verifier step by step, in the Rust's order where th
 multiplies the product, `c · (a · b)`; `ρ`'s squares stop at `ρ^(2^(r−1))`).
 
 The replay depends on no calldata: it either finds every node and gives the claims' words and the nodes required
-nonzero, or fails. `Pi2.Contract.Check` evaluates it at the deployed graphs.
+nonzero, or fails. The kernel evaluates it at the deployed graphs (`Pi2.Contract.D8t`, `Pi2.Contract.S32`).
 -/
 
 @[expose] public section

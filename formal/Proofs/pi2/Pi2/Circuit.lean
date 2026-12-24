@@ -14,7 +14,6 @@ public import Pi2.Circuit.S32Roles
 public import Pi2.Circuit.S32Check
 public import Pi2.Circuit.Facts
 public import Pi2.Circuit.Lin
-public import Pi2.Circuit.Trace
 public import Pi2.Circuit.SpongeMath
 public import Pi2.Circuit.Sponge
 public import Pi2.Circuit.Pack

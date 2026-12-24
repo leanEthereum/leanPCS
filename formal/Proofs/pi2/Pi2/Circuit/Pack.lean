@@ -11,7 +11,7 @@ public import Spec.Pi2.Compile.Keccak
 What the compiler's packings compute (`crates/leanvm/rec/src/circuit/units.rs`, `Packer::pack`: `Σ b x^e` over bits
 `b` at distinct exponents `e < 64`) read as `K` words (`sum_bits_eq`), and the byte encodings Spec's π1 reads and
 writes: a big-endian word of at most 8 bytes (`Spec.Pi1.beWord`, `beWord_bit`), the circuit's constant bits
-(`constantBits_getD`), and an element's 24 bytes (`Spec.Pi1.scalarBytes`, `wordBe_bit`).
+(`constantBits_getD`).
 -/
 
 @[expose] public section

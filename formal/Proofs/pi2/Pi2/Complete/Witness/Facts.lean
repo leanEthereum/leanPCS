@@ -9,7 +9,7 @@ At a deployment and π1's setup commitment where the evaluated check holds (`wit
 plan's), whenever π1's recorded graph accepts a 32-byte public input and a stream with claims `claims`, the plan's
 witness satisfies the compiled circuit (`satisfied`) and carries zeros at its zero ports (`zeroPorts_honest`); so the
 compiled circuit's end fact (`Pi2.Circuit.pi2CircuitAccepts_of_check`) puts the claims' hashes at their ports
-(`hashPorts`), the reads are those hashes (`reads_honest`), and π2's relation holds (`satAll_honest`, `holds_honest`).
+(`hashPorts`), the reads are those hashes (`reads_honest`), and π2's relation holds (`satAll_honest`).
 `witnessFacts_of`: `WitnessFacts fold` from the check at every setup commitment; `witnessFacts`: from the check
 at the deployed ones and its uniformity (`WitnessUniform`, not proved: the compiled circuit moves with π1's setup
 commitment through its constants, as `Pi2.Sound.SetupUniform` says). `witnessFacts_wPoly`: likewise, the plan's
