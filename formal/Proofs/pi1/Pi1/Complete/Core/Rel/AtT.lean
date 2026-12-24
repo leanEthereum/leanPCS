@@ -8,6 +8,7 @@ public import Pi1.Complete.Core.Rel.AtT.Leaf
 public import Pi1.Complete.Core.Rel.AtT.Constraint
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Steps
 public import Pi1.Complete.Core.Rel.AtT.Constraint2
+public import Pi1.Complete.Core.Rel.AtT.Constraint.Parts
 
 /-!
 # The quotient identities at `t`
