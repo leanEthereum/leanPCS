@@ -214,7 +214,7 @@ theorem incs_lineNum (st : Stacks) (lm : ℕ) (w : List E) (t gamma P : E) (publ
     List.foldl_nil, h0, h1, h2, h3]
   rw [hmem 0 (by omega), hmem 1 (by omega), hmem 2 (by omega)]
   simp only [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_zero,
-    Quot.ofK_add', Quot.ofK_zero']
+    FlockSound.Uni.tx_ofK_add, Quot.ofK_zero']
   ring
 
 /-! ## Table by table -/

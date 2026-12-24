@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.Assemble.C1.Sent
 public import Pi1.Complete.Core.Flock.Lin.Size
+public import LeanVM.ToMathlib.List
 
 /-!
 # The honest constraint relation
@@ -98,7 +99,7 @@ theorem height_le_digits (shape : Shape) (op : ℕ) : shape.heights.getD op 0 �
 theorem logMemory_le_digits (shape : Shape) : shape.logMemory ≤ tDigits shape := by
   have : shape.logMemory ≤ shape.constraintVars := by
     unfold Shape.constraintVars
-    exact foldl_max_ge _ _
+    exact (List.foldl_max_ge _ _).1
   exact this.trans (constraintVars_lt_tDigits shape).le
 
 theorem memPoly_empty (r : ℕ) (t : E) : (Pi1.Complete.Core.Quot.memPoly r #[]).eval t = 0 := by

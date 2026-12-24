@@ -13,8 +13,8 @@ aligned block or three of that commitment's layout (`ColBlocks`), its point of a
 
 * the honest stacks are the layouts' at the deployment's shape and the committed words (`honestStacks_eq`);
 * a slot term is read at its own point `y(t)`, off the slots' degenerate point draw (`slot_self`), on `q_flock`'s block
-  (`Pi1.Ids.qfBlock`), by fork D3's `termReads_slot`;
-* a column term by fork D3's `termReads_column`, at the merged point it is a prefix of (`mergedPoint_take`).
+  (`Pi1.Ids.qfBlock`), by `termReads_slot`;
+* a column term by `termReads_column`, at the merged point it is a prefix of (`mergedPoint_take`).
 -/
 
 @[expose] public section
@@ -59,7 +59,7 @@ theorem honestStacks_eq (hD : deployment.shape ∈ shapes) (s : Stages g deploym
   cases c
   · refine Prod.ext ?_ ?_
     · show StackLayout.new (c1Columns s.trace.shape) = _
-      rw [layoutOf_c1]
+      rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1]
       unfold c1Columns
       rw [h1, h2, h3]
     · show c1Of s.trace = s.c1.words.toArray
@@ -79,18 +79,12 @@ theorem honestStacks_eq (hD : deployment.shape ∈ shapes) (s : Stages g deploym
     rfl
   · refine Prod.ext ?_ ?_
     · show StackLayout.new (setupColumns s.trace.shape) = _
-      rw [layoutOf_setup]
+      rw [Pi1.Complete.Good.layoutOf_layoutsOf_setup]
       unfold setupColumns
       rw [h1, h2]
     · show (setupWords deployment.program s.trace.shape).toArray = s.f.words.toArray
       rw [commit_words s.hf]
       exact setupWords_congr _ _ _ h1 h2
-
-theorem getD_zero_prefix {y P : List E} (h : y <+: P) (hy : y ≠ []) : P.getD 0 0 = y.getD 0 0 := by
-  obtain ⟨u, rfl⟩ := h
-  rcases y with _ | ⟨a, y⟩
-  · exact absurd rfl hy
-  · rfl
 
 /-- **A slot term is read at its own point**, `y(t)`, off the slots' degenerate point draw: no other point of `C1`'s
 relations extends it. -/
@@ -116,7 +110,7 @@ theorem slot_self (s : Stages g deployment choice) (hy : ¬ s.BadY) {r : Relatio
       have hk0 : k ≠ 0 := fun h0 ↦ by
         rw [h0, List.take_zero] at hpre
         exact hyne (List.prefix_nil.mp hpre)
-      have := getD_zero_prefix hpre hyne
+      have := Pi1.Complete.Good.getD_zero_of_prefix hpre hyne
       rw [Pi1.Complete.Good.take_getD_zero _ _ hk0, digitsAt, digitsE_getD _ _ 0 (by omega)] at this
       exact hy ((badY_iff s hκ).mpr (Or.inl (by rw [← this]; simp [digitP]; rfl)))
     · exact hk
@@ -125,7 +119,7 @@ theorem slot_self (s : Stages g deployment choice) (hy : ¬ s.BadY) {r : Relatio
     simp only [ringRelation, List.mem_singleton] at htm'
     subst htm'
     exfalso
-    exact hy ((badY_iff s hκ).mpr (Or.inr (getD_zero_prefix hpre hyne).symm))
+    exact hy ((badY_iff s hκ).mpr (Or.inr (Pi1.Complete.Good.getD_zero_of_prefix hpre hyne).symm))
 
 /-- **`TermsRead`** from the honest relations' column terms' placement. -/
 theorem termsRead_of (hP : TermsPlaced) : TermsRead := by

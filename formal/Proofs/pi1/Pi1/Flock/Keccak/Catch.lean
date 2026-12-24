@@ -190,7 +190,7 @@ theorem linK_consistent :
   · show _ = (parseK κ done).va + (parseK κ done).α * (parseK κ done).vb +
       (parseK κ done).α ^ 2 * (Front.running (kSetup F κ) (parseK κ done) + (parseK κ done).va *
         (parseK κ done).vb) + (parseK κ done).α ^ 3
-    rw [runningK_eq F hF, ← epow_eq, ← epow_eq]
+    rw [runningK_eq F hF, ← UniSound.epow_eq_pow, ← UniSound.epow_eq_pow]
     rfl
   · show msgPoly (decodeMsg _ none _) = msgPoly (decodeMsg _ _ _)
     rw [getD_replicate_none11]

@@ -1,4 +1,4 @@
--- New here: the prover's three stacks have their layouts' sizes (WP-π1c, core fork D4).
+-- New here: the prover's three stacks have their layouts' sizes.
 module
 
 public import Pi1.Complete.Core.Batch.Weights
@@ -8,7 +8,7 @@ public import Pi1.Sound.Link.Shapes
 /-!
 # The prover's stacks have their layouts' sizes
 
-Fork D's `batch_sync` and `batchEnd_honest` (and D3's `finish_of_reads`) take each stack of `2^vars` words, `vars` its
+`batch_sync` and `batchEnd_honest` (and `finish_of_reads`) take each stack of `2^vars` words, `vars` its
 layout's at π1's layouts (`layoutsOf`). The prover's stacks (`proverStacks`: `C1`'s and the setup's committed words,
 `C2`'s from `c2Of`) are so at a deployment in scope (**`proverStacks_size`**):
 

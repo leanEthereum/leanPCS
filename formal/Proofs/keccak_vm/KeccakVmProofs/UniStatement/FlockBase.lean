@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/UniStatement/UniStatement/FlockBase.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/UniStatement/UniStatement/FlockBase.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- Part of this repository. Moved from `formal/UniStatement`'s `UniStatement/Flock.lean`, which imports this module (the
 -- declarations keep their names and namespace): its constants and weights that do not depend on the block,

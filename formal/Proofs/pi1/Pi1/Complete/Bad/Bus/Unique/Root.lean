@@ -66,7 +66,7 @@ theorem parents_sub_levelLog (g : KeccakState → KeccakState) (k : ℕ) (level 
 /-! ## Two equal digests of children -/
 
 theorem length_pairMsg (level : Array Digest320) (j : ℕ) : (pairMsg level j).length = 80 := by
-  simp [pairMsg, length_digestBytes]
+  simp [pairMsg, Pi1.Bytes.length_digestBytes]
 
 theorem digestBytes_inj {a b : Digest320} (h : digestBytes a = digestBytes b) : a = b := by
   rw [← digestOfBytes_digestBytes a, h, digestOfBytes_digestBytes]
@@ -83,7 +83,7 @@ theorem pair_unique {E : PermutationEdges KeccakState} (L L' : Array Digest320) 
   · right
     have hm := shake_unique (gOf E) (by rw [length_pairMsg, length_pairMsg]) hnc h
     unfold pairMsg at hm
-    obtain ⟨h1, h2⟩ := List.append_inj hm (by rw [length_digestBytes, length_digestBytes])
+    obtain ⟨h1, h2⟩ := List.append_inj hm (by rw [Pi1.Bytes.length_digestBytes, Pi1.Bytes.length_digestBytes])
     exact ⟨digestBytes_inj h1, digestBytes_inj h2⟩
   · exact Or.inl hb
 

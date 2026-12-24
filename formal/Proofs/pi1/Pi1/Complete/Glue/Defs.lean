@@ -21,13 +21,13 @@ the verifier's prefix (`Spec.Pi1.Prover.reduceCombined`) leaves on the honest st
 
 The facts the deterministic core is assembled from (`Glue.lean`'s `CorePieces`) are stated here:
 * **`FlockComplete`**: Flock's prover writes what `verifyWalked` reads, every value it requires zero zero, and it
-  returns the prover's point and slices (forks FL2, FL3);
+  returns the prover's point and slices;
 * **`PrefixRun`**: the verifier's prefix on the honest stream reads what the writer wrote and returns `honestOut`,
   every value it requires zero zero;
 * **`RingReads`**, **`TermsRead`**: the batch reads Flock's ring-switch relation and every term of the other honest
-  relations (forks FL3, D3/D4);
+  relations;
 * **`TermsGood`**, **`StackSizes`**: the honest combined claims' terms are well placed in their layouts (`TermGood`),
-  off the slots' degenerate point draw (`Stages.BadY`), and the honest stacks have their layouts' sizes (fork D4).
+  off the slots' degenerate point draw (`Stages.BadY`), and the honest stacks have their layouts' sizes.
 -/
 
 @[expose] public section
@@ -197,7 +197,7 @@ def Stages.BadY {g : KeccakState → KeccakState} {deployment : Deployment} {cho
 
 /-! ## The facts -/
 
-/-- **Flock's completeness** (forks FL2, FL3): on a placed trace of a valid shape, from a written channel, Flock's
+/-- **Flock's completeness**: on a placed trace of a valid shape, from a written channel, Flock's
 prover writes bytes `B` and returns a point and slices; the verifier's `verifyWalked` reading `B` (any bytes after)
 returns them, every value it requires zero being zero. -/
 def FlockComplete : Prop :=
@@ -224,7 +224,7 @@ def PrefixRun : Prop :=
           (permOf g) (R (KeccakChannel.writer s.seed) (s.cP.stream.toList ++ rest) Z) =
         pure (.ok s.out, R s.cP rest (Z ++ zs.toArray))
 
-/-- **The batch reads Flock's ring-switch relation** (fork FL3): on the honest stages, the ring-switch weight at the
+/-- **The batch reads Flock's ring-switch relation**: on the honest stages, the ring-switch weight at the
 merged point of `C1`'s relations, summed against `C1`'s words, is the relation's value. -/
 def RingReads : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
@@ -233,7 +233,7 @@ def RingReads : Prop :=
       (batchVarsOf (layoutsOf deployment.shape)) s.c1.words.toArray (mergedPoint (mine s.rels .c1) s.point)
       (targetE s.slices (ringMapOf s.pointDraw s.late))
 
-/-- **The batch reads every term of the honest relations at `t`** (forks D3, D4): on the honest stages, off the
+/-- **The batch reads every term of the honest relations at `t`**: on the honest stages, off the
 slots' degenerate point draw, each term of a relation at `t` of commitment `c` reads its value (`TermReads`) at the
 merged point of `c`'s relations. -/
 def TermsRead : Prop :=
@@ -246,13 +246,13 @@ def TermsRead : Prop :=
       (Pi1.Complete.layoutOf (layoutsOf deployment.shape) c) (ringMapOf s.pointDraw s.late) (batchVarsOf (layoutsOf deployment.shape))
       (s.stacks c) (mergedPoint (mine s.rels c)) tm
 
-/-- **The honest combined claims' terms are well placed** (fork D4), off the slots' degenerate point draw. -/
+/-- **The honest combined claims' terms are well placed**, off the slots' degenerate point draw. -/
 def TermsGood : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
   ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice, ¬ s.BadY →
   ∀ x ∈ s.out.combined, ∀ tm ∈ x.2.terms, TermGood x.2 (Pi1.Complete.layoutOf (layoutsOf deployment.shape) x.1) tm
 
-/-- **The honest stacks have their layouts' sizes** (fork D4). -/
+/-- **The honest stacks have their layouts' sizes**. -/
 def StackSizes : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
   ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice,

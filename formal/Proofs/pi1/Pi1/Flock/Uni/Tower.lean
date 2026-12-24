@@ -7,6 +7,7 @@
 module
 
 public import Pi1.Flock.Uni.TxBasic
+public import Pi1.Complete.Core.Flock.Rows.ABDefs
 
 @[expose] public section
 
@@ -43,11 +44,6 @@ open UniStatement UniStatement.Flock UniSound LeanVM.Parameters Finset
 local notation "gK" => LeanVM.Parameters.g
 
 /-! ## The loops as folds -/
-
-theorem ite_pure_yield {β : Type} (c : Prop) [Decidable c] (a b : β) :
-    (if c then (pure (ForInStep.yield a) : Id (ForInStep β)) else pure (ForInStep.yield b)) =
-      pure (ForInStep.yield (if c then a else b)) := by
-  split <;> rfl
 
 theorem range_size_zero (n : ℕ) : [:n].size = n := by
   simp [Std.Legacy.Range.size]
@@ -89,7 +85,7 @@ theorem towerLeaves_eq : towerLeaves = leavesModel kBits towerStages towerTheta 
   generalize towerStages = ns
   generalize towerTheta = T
   generalize gen = gg
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range', range_size_zero, ite_pure_yield,
+  simp only [Std.Legacy.Range.forIn_eq_forIn_range', range_size_zero, Pi1.Complete.FlockCore.RowsProof.ite_pure_yield2,
     List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure, ← List.range_eq_range']
 
 /-- One level of `towerTarget`: the pairs `(2q, 2q + 1)` to `(a + θ_j b) + f_j (a^(|F_j|) + θ_j b^(|F_j|))`. -/
@@ -196,8 +192,6 @@ theorem frob_add (a b : E) (m : ℕ) : (a + b) ^ 2 ^ m = a ^ 2 ^ m + b ^ 2 ^ m :
 theorem frob_sum {ι : Type*} (s : Finset ι) (a : ι → E) (m : ℕ) :
     (∑ i ∈ s, a i) ^ 2 ^ m = ∑ i ∈ s, a i ^ 2 ^ m :=
   sum_pow_char_pow 2 m s a
-
-theorem ofK_pow' (a : K) (n : ℕ) : ofK (a ^ n) = ofK a ^ n := map_pow (algebraMap K E) a n
 
 /-! ## The stages of the map -/
 
@@ -548,26 +542,26 @@ theorem towerTheta_getD (j : ℕ) (hj : j < 6) : towerTheta.getD j 0 = ofK (gK ^
   by_cases h5 : j = 5
   · rw [ite_eq_left (by rw [towerStages_eq]; omega), h5, gen_eq, show thetaExp 5 = 1 by norm_num [thetaExp],
       pow_one]
-  · rw [ite_eq_right (by rw [towerStages_eq]; omega), epow_eq, gen_eq, ← ofK_pow']
+  · rw [ite_eq_right (by rw [towerStages_eq]; omega), UniSound.epow_eq_pow, gen_eq, ← FlockSound.ofK_pow]
     rfl
 
 /-- **`θ_j ∈ F_(j+1)`.** -/
 theorem theta_inF (j : ℕ) (hj : j < 6) : InF (j + 1) (towerTheta.getD j 0) := by
-  rw [towerTheta_getD j hj, InF, ← ofK_pow', theta_K_fixed j hj]
+  rw [towerTheta_getD j hj, InF, ← FlockSound.ofK_pow, theta_K_fixed j hj]
 
 /-- **`θ_j ∉ F_j`**: `θ_j + θ_j^(|F_j|) ≠ 0`, from `orderOf_g = 2^64 − 1`. -/
 theorem theta_conj_ne (j : ℕ) (hj : j < 6) :
     towerTheta.getD j 0 + conjugate (towerTheta.getD j 0) j ≠ 0 := by
-  rw [conjugate_eq, towerTheta_getD j hj, ← ofK_pow']
+  rw [conjugate_eq, towerTheta_getD j hj, ← FlockSound.ofK_pow]
   intro h
   exact theta_K_not_fixed j hj (ofK_injective ((FlockSound.add_eq_zero_iff_eq'.mp h).symm))
 
 theorem epow_gen_eq (i : ℕ) : epow gen i = ofK (gK ^ i) := by
-  rw [epow_eq, gen_eq, ofK_pow']
+  rw [UniSound.epow_eq_pow, gen_eq, FlockSound.ofK_pow]
 
 /-- `x^i ∈ F_6 = K`. -/
 theorem epow_gen_inF (i : ℕ) : InF 6 (epow gen i) := by
-  rw [epow_gen_eq, InF, ← ofK_pow', show (2 : ℕ) ^ 2 ^ 6 = 2 ^ 64 by norm_num,
+  rw [epow_gen_eq, InF, ← FlockSound.ofK_pow, show (2 : ℕ) ^ 2 ^ 6 = 2 ^ 64 by norm_num,
     LeanVM.Parameters.K.pow_two_pow_sixtyFour]
 
 /-! ## `towerLeaves`: the decomposition of `x^i` over the tower -/
@@ -942,9 +936,6 @@ end FlockSound.Uni
 
 /-! ## Axiom guards -/
 
-/-- info: 'FlockSound.Uni.epow_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.epow_eq
 
 /-- info: 'FlockSound.Uni.sqn_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

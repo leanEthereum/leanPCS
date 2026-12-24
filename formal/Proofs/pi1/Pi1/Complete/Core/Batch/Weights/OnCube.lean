@@ -1,4 +1,4 @@
--- New here: fork D's `WeightsOnCube` and the batch's side conditions, on π1's layouts.
+-- New here: `WeightsOnCube` and the batch's side conditions, on π1's layouts.
 module
 
 public import Pi1.Complete.Core.Batch.Weights.Layout
@@ -6,7 +6,7 @@ public import Pi1.Complete.Core.Batch.Weights.Layout
 /-!
 # The batch's weights on the cube, at π1's layouts
 
-* **`weightsOnCube_of`**: `WeightsOnCube` (fork D's hypothesis of `batchEnd_honest`), when the batch has at most `64`
+* **`weightsOnCube_of`**: `WeightsOnCube` (hypothesis of `batchEnd_honest`), when the batch has at most `64`
   variables, every layout's blocks are good (`LayoutGood`) and every combined claim's terms are read as written
   (`TermGood`);
 * at π1's layouts at a shape (`layoutsOf S`): every layout is good (`layoutGood_layoutsOf`), every stack has at least

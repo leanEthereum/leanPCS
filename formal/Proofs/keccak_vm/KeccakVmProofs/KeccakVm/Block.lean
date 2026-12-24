@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Split from `b928045d:formal/legacy/KeccakVm/KeccakVm/Instance.lean`
--- (WP-K): the Keccak-f block's interface, which reads a column and no table of the instance.
+-- the Keccak-f block's interface, which reads a column and no table of the instance.
 module
 
 public import KeccakVmProofs.KeccakVm.Isa

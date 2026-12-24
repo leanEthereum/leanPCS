@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Semantics/Lemmas.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/Lv42/Lv42/Semantics/Lemmas.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Semantics.Lemmas
@@ -63,30 +63,12 @@ theorem gLog?_eq_none_iff {κ : ℕ} {a : K} :
 
 /-! ## Readers and decision procedures -/
 
-/-- The limbs of the word at `a`, zero when there is none: `read`, as a row's three-limb column
-(the arithmetization's row builders); specified by `ofLimbs_limbsAt`. -/
-noncomputable def MemImage.limbsAt {κ : ℕ} (L : MemImage κ) (a : K) : Vector K 3 :=
-  match L.read a with
-  | some v => #v[v.limb 0, v.limb 1, v.limb 2]
-  | none => #v[0, 0, 0]
-
-/-- The two limbs of the word at `a`, zero when there is none: `read`, as a two-limb cell
-column; specified by `ofCell_cellAt`. -/
-noncomputable def MemImage.cellAt {κ : ℕ} (L : MemImage κ) (a : K) : Vector K 2 :=
-  match L.read a with
-  | some v => #v[v.limb 0, v.limb 1]
-  | none => #v[0, 0]
-
 /-- Register equality is decided field by field. Not derived: the derived instance decides the
 second field under `h ▸` for the first, whose `Eq.rec` makes the kernel compare two register
 values by definitional unfolding instead of evaluation, and `g * 1 = g ^ 1` then never
 decides. -/
 instance {F : Type} [DecidableEq F] : DecidableEq (Regs F) := fun x y ↦
   decidable_of_iff (x.pc = y.pc ∧ x.fp = y.fp) (by cases x; cases y; simp)
-
-/-- Sentinel safety is checked from the last typed instruction, without an address search. -/
-instance (prog : Program) : Decidable (SentinelSafe prog) :=
-  inferInstanceAs (Decidable (_ ≠ Lv42.Parameters.Opcode.jump))
 
 /-! ## Memory -/
 
@@ -96,80 +78,6 @@ instance (prog : Program) : Decidable (SentinelSafe prog) :=
 theorem MemImage.read_gpow {κ : ℕ} (hκ : κ < 64) (L : MemImage κ) (i : Fin (2 ^ κ)) :
     L.read (addressOfIndex i) = some (L i) := by
   rw [MemImage.read, (gLog?_spec hκ).mpr rfl, Option.map_some]
-
-/-! ## Instruction -/
-
-/-! ### Proof helpers -/
-
-/-- The cap keeps the bytecode inside the address space `gLog?_spec` covers. -/
-private theorem Program.logSize_lt (prog : Program) : prog.logSize < 64 :=
-  lt_of_le_of_lt prog.logSize_le (by decide)
-
-/-! ## Execution -/
-
-/-! ### The register sequence of a trace -/
-
-/-- The register sequence `r_0 = (1, 1), r_1, …, r_steps` of a trace; a prefix that fails to
-run is dropped, so a valid trace has exactly `steps + 1` entries (`Trace.regs_length`). -/
-noncomputable def Trace.regs {prog : Program} (t : Trace prog) : List (Regs K) :=
-  (List.range (t.steps + 1)).filterMap fun n ↦ run prog t.image n Regs.initial
-
-/-! ### Load-bearing lemmas -/
-
-section
-
-variable {κ : ℕ} {prog : Program} {L : MemImage κ}
-
-/-- Zero steps go nowhere. -/
-@[simp] theorem run_zero (r : Regs K) : run prog L 0 r = some r := rfl
-
-/-- The loop: test for the sentinel, then fetch, execute, and continue. -/
-theorem run_succ (n : ℕ) (r : Regs K) :
-    run prog L (n + 1) r = if r.pc = prog.finalPc then none else step prog L r >>= run prog L n :=
-  rfl
-
-/-- Away from the sentinel, a step is taken. -/
-theorem run_succ_of_ne {r : Regs K} (h : r.pc ≠ prog.finalPc) (n : ℕ) :
-    run prog L (n + 1) r = step prog L r >>= run prog L n := by
-  rw [run_succ, ite_eq_right h]
-
-/-- At the sentinel, no step is taken. -/
-theorem run_succ_of_eq {r : Regs K} (h : r.pc = prog.finalPc) (n : ℕ) :
-    run prog L (n + 1) r = none := by
-  rw [run_succ, ite_eq_left h]
-
-/-- Runs compose. -/
-theorem run_add (m n : ℕ) (r : Regs K) :
-    run prog L (m + n) r = run prog L m r >>= run prog L n := by
-  induction m generalizing r with
-  | zero => simp
-  | succ m ih =>
-    rw [show m + 1 + n = m + n + 1 by omega, run_succ, run_succ]
-    split_ifs
-    · rfl
-    · rw [bind_assoc]
-      exact bind_congr fun r' ↦ ih r'
-
-/-- A run of `m + n` steps passes through the registers after `m`. -/
-theorem run_prefix {m n : ℕ} {r r'' : Regs K} (h : run prog L (m + n) r = some r'') :
-    ∃ r', run prog L m r = some r' ∧ run prog L n r' = some r'' := by
-  rw [run_add] at h
-  exact Option.bind_eq_some_iff.mp h
-
-/-- A state that is stepped from is not at the sentinel. -/
-theorem pc_ne_finalPc_of_run_succ {n : ℕ} {r r' : Regs K} (h : run prog L (n + 1) r = some r') :
-    r.pc ≠ prog.finalPc :=
-  fun hpc ↦ by rw [run_succ_of_eq hpc] at h; exact Option.some_ne_none r' h.symm
-
-/-- Along a run, every state before the last is away from the sentinel: the halting test
-precedes every fetch. -/
-theorem run_intermediate {n : ℕ} {r r' : Regs K} (h : run prog L n r = some r') {m : ℕ}
-    (hm : m < n) : ∃ r₁, run prog L m r = some r₁ ∧ r₁.pc ≠ prog.finalPc := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = m + (k + 1) := ⟨n - m - 1, by omega⟩
-  obtain ⟨r₁, h₁, h₂⟩ := run_prefix h
-  exact ⟨r₁, h₁, pc_ne_finalPc_of_run_succ h₂⟩
-
-end
 
 end
 end Lv42.Semantics

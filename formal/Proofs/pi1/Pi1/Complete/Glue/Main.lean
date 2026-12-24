@@ -11,7 +11,7 @@ public import Membership.Completeness.Frame
 (`BadBetaAt`), or its point draw makes `y_0(t)` (the first coordinate of the point the `SHA3` slots are read at) `t` or
 the first coordinate of Flock's point (`BadYAt`). The relations at `t` hold at every `t` (`RelationsAtT`).
 
-**`CorePieces`**: the facts the core is assembled from, each another fork's statement (`Defs.lean`): the honest
+**`CorePieces`**: the facts the core is assembled from, each stated in `Defs.lean`: the honest
 trace's facts, the relations at `t`, `C2`'s layout and the claims' order, Flock's completeness and Flock's ring
 switch read by the batch, the verifier's prefix on the honest stream, the terms read and well placed, the stacks'
 sizes.
@@ -50,7 +50,7 @@ def Bad (g : KeccakState → KeccakState) (deployment : Deployment) (choice : Co
 
 /-! ## The pieces -/
 
-/-- **`C2`'s layout is the verifier's** (fork D4): on a trace with a reference shape's sizes and heights, the chunks
+/-- **`C2`'s layout is the verifier's**: on a trace with a reference shape's sizes and heights, the chunks
 `c2Of` gives are the verifier's counts'. -/
 def C2Layout : Prop :=
   ∀ S ∈ shapes, ∀ (trace : Trace), trace.shape.logMemory = S.logMemory → trace.shape.logBytecode = S.logBytecode →
@@ -59,36 +59,36 @@ def C2Layout : Prop :=
     c2Of trace program z alphas beta gamma = some c2 →
       c2.constraintChunks = chunks (constraintCount trace.shape) ∧ c2.leafChunks = Pi1.Ids.leafChunksOf trace.shape
 
-/-- **The honest claims are `C1`'s, `C2`'s and the setup's, in order** (fork P4). -/
+/-- **The honest claims are `C1`'s, `C2`'s and the setup's, in order**. -/
 def HonestOrder : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
   ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice,
     s.out.combined.map (·.1) = [.c1, .c2, .setup]
 
-/-- **The pieces of the deterministic core**, each another fork's statement. -/
+/-- **The pieces of the deterministic core.** -/
 structure CorePieces : Prop where
-  /-- The honest trace's facts (forks TR, TR2, TR3). -/
+  /-- The honest trace's facts. -/
   traceFacts : ∀ (shape : Shape) (program : Spec.KeccakVm.Program) (publicInput : Bytes)
     (witness : Spec.KeccakVm.Witness) (trace : Trace), KvHolds program publicInput witness →
     Fits shape program witness = true → shape.validate = true →
     traceOf shape program publicInput witness = some trace → TraceFacts trace program publicInput
-  /-- The relations at `t` (forks R, R1, R2, R3, R6). -/
+  /-- The relations at `t`. -/
   relations : RelationsAtT
-  /-- `C2`'s layout (fork D4). -/
+  /-- `C2`'s layout. -/
   c2Layout : C2Layout
-  /-- The claims' order (fork P4). -/
+  /-- The claims' order. -/
   order : HonestOrder
-  /-- Flock's completeness (fork FL2). -/
+  /-- Flock's completeness. -/
   flock : FlockComplete
   /-- The verifier's prefix on the honest stream. -/
   prefixRun : PrefixRun
-  /-- The batch reads Flock's ring switch (fork FL3). -/
+  /-- The batch reads Flock's ring switch. -/
   ring : RingReads
-  /-- The batch reads the terms of the relations at `t` (forks D3, D4). -/
+  /-- The batch reads the terms of the relations at `t`. -/
   terms : TermsRead
-  /-- The honest claims' terms are well placed (fork D4). -/
+  /-- The honest claims' terms are well placed. -/
   good : TermsGood
-  /-- The honest stacks' sizes (fork D4). -/
+  /-- The honest stacks' sizes. -/
   sizes : StackSizes
 
 end Pi1.Complete.Glue

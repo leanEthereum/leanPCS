@@ -58,10 +58,6 @@ def wStep (claim : Combined E) (layout : StackLayout) (images : Array E) (qflock
 /-- `q_flock`'s variables and offset in a layout (`weightTable`'s). -/
 def qfOf (layout : StackLayout) : ℕ × ℕ := ((layout.limbs .qflock).head?.map fun (_, v, o) ↦ (v, o)).getD (0, 0)
 
-theorem foldl_congr2 {α β : Type} (F G : α → β → α) (h : ∀ a b, F a b = G a b) (init : α) (l : List β) :
-    l.foldl F init = l.foldl G init := by
-  rw [show F = G from funext fun a ↦ funext fun b ↦ h a b]
-
 /-- `weightTable` as the fold of `wStep`. -/
 theorem weightTable_eq (claim : Combined E) (layout : StackLayout) (rm : List E) :
     weightTable claim layout rm = (claim.terms.foldl
@@ -69,7 +65,7 @@ theorem weightTable_eq (claim : Combined E) (layout : StackLayout) (rm : List E)
       (Array.replicate (2 ^ layout.vars) (0 : E), [])).1 := by
   unfold weightTable
   dsimp only
-  rw [foldl_congr2 _ (wStep claim layout (linearImages (ringCoefficients rm)) (qfOf layout).1 (qfOf layout).2)
+  rw [Pi1.Ids.TowerNet.foldl_congr' _ (wStep claim layout (linearImages (ringCoefficients rm)) (qfOf layout).1 (qfOf layout).2)
     fun acc tm ↦ ?_]
   obtain ⟨table, cache⟩ := acc
   obtain ⟨column, p, twist, coefficient⟩ := tm

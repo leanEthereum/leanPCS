@@ -176,7 +176,7 @@ theorem busRoot_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace}
     rw [List.length_append, hs, length_countsBytes, hr]
   have e : busMsg seed trace c1 = (seed ++ countsBytes trace.shape.tableRows) ++
       (LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue) := by simp [busMsg]
-  rw [busRoot, e, List.drop_left' hc, List.take_left' (length_digestBytes _)]
+  rw [busRoot, e, List.drop_left' hc, List.take_left' (Pi1.Bytes.length_digestBytes _)]
 
 /-- **The bus message's row counts**: bytes `32 … 56`. -/
 theorem busCounts_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace}

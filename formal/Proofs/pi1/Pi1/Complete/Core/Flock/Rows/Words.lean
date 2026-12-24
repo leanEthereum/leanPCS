@@ -2,15 +2,16 @@
 module
 
 public import Pi1.Complete.Core.Trace.Copies.Block
+public import Pi1.Complete.Core.Flock.Witness.Block
 
 /-!
 # The block's words
 
-`Spec.Pi1.FlockBlock.blockWords input` (`build_block_witness`'s `z`) holds, besides its input port (TR2's
-`blockWords_in`):
+`Spec.Pi1.FlockBlock.blockWords input` (`build_block_witness`'s `z`) holds, besides its input port
+(`blockWords_in`):
 
 * each round `j`'s products `t_j` at `tWord j l` (`blockWords_t`) and its output `A_j` at `stateWord j l`
-  (`blockWords_st`), the round run on the state `S j` after the first `j` rounds (`stateAt`);
+  (`blockWords_st`), the round run on the state `S j` after the first `j` rounds (`Pi1.Complete.FlockWitness.stateAt`);
 * the output's copy `V` at `4l + 3` (`blockWords_v`);
 * the constants: `1` in every quad's `Y` word (`blockWords_y`), `2` in the `x` quad's `X` and `V` words
   (`blockWords_x`, `blockWords_xv`).
@@ -24,15 +25,6 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete.FlockCore.RowsProof
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
-
-/-- **The state after the first `j` rounds** of the block. -/
-def stateAt (input : Array UInt64) (j : ℕ) : Array UInt64 :=
-  (List.range j).foldl (fun s j ↦ (round s j).2.2) input
-
-theorem stateAt_succ (input : Array UInt64) (j : ℕ) :
-    stateAt input (j + 1) = (round (stateAt input j) j).2.2 := by
-  unfold stateAt
-  rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
 /-! ## Writes -/
 
@@ -91,40 +83,20 @@ theorem bw_split (input : Array UInt64) (j : ℕ) (hj : j < 24) :
   rw [range_split j rounds hj]
   simp only [List.foldl_append, List.foldl_cons]
 
-theorem roundSteps_snd_eq (input : Array UInt64) (j : ℕ) :
-    ((List.range j).foldl roundStep (preWords input, input)).2 = stateAt input j := by
-  rw [roundSteps_snd]; rfl
-
 theorem size_stepped (input : Array UInt64) (j : ℕ) :
     ((List.range j).foldl roundStep (preWords input, input)).1.size = 2048 := by
   rw [roundSteps_size, preWords_size]; rfl
 
-set_option maxRecDepth 100000 in
-/-- **Round `j`'s products** at `tWord j l`. -/
+/-- **Round `j`'s products** at `tWord j l` (`FlockWitness.blockWords_t`). -/
 theorem blockWords_t (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l < 25) :
-    (blockWords input)[tWord j l]?.getD 0 = (round (stateAt input j) j).2.1[l]! := by
-  rw [blockWords_eq_bw, bw_split input j hj,
-    write1_other _ _ _ _ _ (fun i hi ↦ by
-      have := List.mem_range.mp hi; simp only [lanes] at this; simp only [portWord, roleV, tWord]; omega),
-    roundSteps_other _ _ (fun k hk i hi ↦ by
-      have hk' := List.mem_range'_1.mp hk
-      simp only [rounds] at hk'
-      refine ⟨by simp only [tWord]; omega, ?_⟩
-      rw [stateWord_nat]; split_ifs <;> simp only [tWord] <;> omega), roundStep_eq, roundSteps_snd_eq]
-  dsimp only
-  exact write2_hit1 (tWord j) (fun l ↦ (round (stateAt input j) j).2.1[l]!) (stateWord (j : Int))
-    (fun l ↦ (round (stateAt input j) j).2.2[l]!) (List.range lanes)
-    ((List.range j).foldl roundStep (preWords input, input)).1 l (List.mem_range.mpr hl)
-    List.nodup_range (fun i _ e ↦ by simp only [tWord] at e; omega)
-    (fun i hi ↦ by
-      have := List.mem_range.mp hi; simp only [lanes] at this
-      rw [stateWord_nat]; split_ifs <;> simp only [tWord] <;> omega)
-    (by rw [size_stepped]; simp only [tWord]; omega)
+    (blockWords input)[tWord j l]?.getD 0 = (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.1[l]! := by
+  rw [Pi1.Complete.FlockWitness.blockWords_t input hj hl]
+  rfl
 
 set_option maxRecDepth 100000 in
 /-- **Round `j`'s output** at `stateWord j l`. -/
 theorem blockWords_st (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l < 25) :
-    (blockWords input)[stateWord (j : Int) l]?.getD 0 = (round (stateAt input j) j).2.2[l]! := by
+    (blockWords input)[stateWord (j : Int) l]?.getD 0 = (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.2[l]! := by
   rw [blockWords_eq_bw, bw_split input j hj,
     write1_other _ _ _ _ _ (fun i hi ↦ by
       have := List.mem_range.mp hi
@@ -134,10 +106,10 @@ theorem blockWords_st (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l <
       have hk' := List.mem_range'_1.mp hk
       simp only [rounds] at hk'
       refine ⟨by rw [stateWord_nat]; split_ifs <;> simp only [tWord] <;> omega, ?_⟩
-      rw [stateWord_nat, stateWord_nat]; split_ifs <;> omega), roundStep_eq, roundSteps_snd_eq]
+      rw [stateWord_nat, stateWord_nat]; split_ifs <;> omega), roundStep_eq, Pi1.Complete.FlockWitness.roundSteps_state]
   dsimp only
-  exact write2_hit (tWord j) (fun l ↦ (round (stateAt input j) j).2.1[l]!) (stateWord (j : Int))
-    (fun l ↦ (round (stateAt input j) j).2.2[l]!) (List.range lanes)
+  exact write2_hit (tWord j) (fun l ↦ (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.1[l]!) (stateWord (j : Int))
+    (fun l ↦ (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.2[l]!) (List.range lanes)
     ((List.range j).foldl roundStep (preWords input, input)).1 l (List.mem_range.mpr hl)
     List.nodup_range (fun i hi e ↦ by
       have := List.mem_range.mp hi; simp only [lanes] at this
@@ -150,14 +122,14 @@ theorem blockWords_st (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l <
 set_option maxRecDepth 100000 in
 /-- **The output's copy** `V` at `4l + 3`. -/
 theorem blockWords_v (input : Array UInt64) (l : ℕ) (hl : l < 25) :
-    (blockWords input)[4 * l + 3]?.getD 0 = (stateAt input 24)[l]! := by
+    (blockWords input)[4 * l + 3]?.getD 0 = (Pi1.Complete.FlockWitness.stateAt input 24)[l]! := by
   rw [blockWords_eq_bw]
   simp only [bw]
   rw [show 4 * l + 3 = portWord l roleV from rfl, write1_hit (fun l ↦ portWord l roleV)
     (fun l ↦ ((List.range rounds).foldl roundStep (preWords input, input)).2[l]!) (List.range lanes)
     ((List.range rounds).foldl roundStep (preWords input, input)).1 l (List.mem_range.mpr hl) List.nodup_range
     (fun i _ e ↦ by simp only [portWord, roleV] at e; omega)
-    (by rw [roundSteps_size, preWords_size]; simp only [portWord, roleV, words_eq]; omega), roundSteps_snd_eq]
+    (by rw [roundSteps_size, preWords_size]; simp only [portWord, roleV, words_eq]; omega), Pi1.Complete.FlockWitness.roundSteps_state]
   rfl
 
 /-! ## The constants -/
@@ -215,7 +187,7 @@ end Pi1.Complete.FlockCore.RowsProof
 
 end
 
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.blockWords_t' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi1.Complete.FlockCore.RowsProof.blockWords_t' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.blockWords_t
 
 /-- info: 'Pi1.Complete.FlockCore.RowsProof.blockWords_st' depends on axioms: [propext, Classical.choice, Quot.sound] -/

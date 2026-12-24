@@ -1,5 +1,4 @@
--- New here: the relations at `t` are untwisted but Flock's, and their slots are `SHA3`'s lanes' (WP-π1c, core
--- fork D4).
+-- New here: the relations at `t` are untwisted but Flock's, and their slots are `SHA3`'s lanes'.
 module
 
 public import Pi1.Ids.EvalKinds

@@ -1,4 +1,4 @@
--- New here: what is left of π1-rec4's completeness, stated: the deterministic core and the degenerate challenges.
+-- New here: π1-rec4's completeness in two statements: the deterministic core and the degenerate challenges.
 module
 
 public import Pi1.Complete.Openings
@@ -6,8 +6,8 @@ public import Pi1.Complete.Openings
 /-!
 # The deterministic core and the degenerate challenges
 
-The residual (`Residual ε`: a choice in scope rejected with no opening refused) is bounded by two statements, stated
-here and not yet proved:
+The residual (`Residual ε`: a choice in scope rejected with no opening refused) is bounded by two statements (proved
+in `Glue` and `Bad`):
 
 * **`CoreFacts Bad`** (deterministic, the algebra): at every function `g` (the permutation as the run reads it) and
   every choice in scope whose run's challenges at `g` are not degenerate (`¬ Bad g …`), the honest staged prover at

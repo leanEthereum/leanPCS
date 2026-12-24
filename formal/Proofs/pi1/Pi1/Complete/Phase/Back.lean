@@ -7,6 +7,7 @@ public import Pi1.Complete.Phase.Count
 public import Pi1.Complete.Games
 public import Pi1.Complete.Core.Batch.Split
 public import Pi1.Sound.Inst.Cost
+public import Pi1.Complete.Core.Batch.Rounds
 
 /-!
 # The writer after `C2`'s commitment
@@ -132,8 +133,6 @@ theorem combinedOn_calls (shape : Shape) (hs : shape ∈ shapes) (seed publicInp
 
 /-! ## The batching sumcheck's calls -/
 
-theorem length_pairPolynomial' (g : Array E) : (pairPolynomial g).length = 9 := by simp [pairPolynomial]
-
 theorem size_fold_values (t : BatchTables) (r : E) (round : Nat) : (t.fold r round).values.size = t.values.size := by
   simp [BatchTables.fold]
 
@@ -151,7 +150,7 @@ theorem wcost_batchRounds (scales : List E) (vars : Nat) :
       · refine wcost_bind' (wcost_sendAll _) (fun _ ↦ wcost_bind' wcost_sampleNarrowW
           (fun _ ↦ wcost_batchRounds scales vars fuel _) (le_refl _) (le_refl _) (le_refl _)) ?_ ?_ ?_
         · omega
-        · simp only [List.length_append, List.length_take, List.length_drop, length_pairPolynomial']
+        · simp only [List.length_append, List.length_take, List.length_drop, Pi1.Complete.length_pairPolynomial]
           omega
         · omega
     · split

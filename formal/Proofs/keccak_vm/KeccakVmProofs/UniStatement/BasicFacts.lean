@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/UniStatement/UniStatement/BasicFacts.lean` (the leanerVM-`mumbai`-based tree) onto
+-- Ported from `formal/UniStatement/UniStatement/BasicFacts.lean` (the leanerVM-`mumbai`-based tree) onto
 -- leanVM `3f48028f`'s pins and Clean `b41c196b`.
 -- Moved from `formal/UniSound`'s `UniSound/Ids/Facts.lean`
 -- (`eqKernel_snoc`, `size_eqKernel`, `eqKernel_getElem`, `eqKernel_getD`) and `formal/FlockSound`'s

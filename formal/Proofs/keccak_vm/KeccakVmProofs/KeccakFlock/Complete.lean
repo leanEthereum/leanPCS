@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakFlock/KeccakFlock/Complete.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakFlock/KeccakFlock/Complete.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- The honest block is `crates/vendor/flock-42422001/src/keccak.rs`'s
 -- `build_block_witness`.

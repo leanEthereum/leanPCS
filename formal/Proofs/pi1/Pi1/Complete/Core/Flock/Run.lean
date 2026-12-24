@@ -9,7 +9,7 @@ public import Pi1.Flock.Bridge.Pure
 
 `vrun g v st`: the verifier's computation `v` in `Spec.Pi1.ChannelM Id` over the function `g`, from the channel
 `st`: its result (or error) and the channel it leaves. On a stream `S` the honest writer wrote, the reader sits at
-the writer's state (`KeccakChannel.on c S Z`, fork P's `Sync.lean`); each read returns the written value and each
+the writer's state (`KeccakChannel.on c S Z`, `Sync.lean`); each read returns the written value and each
 draw the writer's challenge, and the reader moves to the writer's next state (`vrun_nextScalar`, `vrun_sample`). The
 writer's operations, run in `Id`, keep `Written` and extend the stream (`Prefix`).
 -/

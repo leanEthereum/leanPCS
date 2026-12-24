@@ -54,7 +54,7 @@ theorem foldl_eval_pub (lm : ℕ) (memory : List (Array K)) (x : K) (m : ℕ →
     congr 1
     show _ = eval (ofK x) acc + g * ofK (m k + low + x * (low + high))
     rw [eval_add, eval_mul, eval_C, eval_add, eval_add, eval_mul, eval_C, eval_C, eval_X, hm k]
-    simp only [ofK_add', ofK_mul']
+    simp only [FlockSound.Uni.tx_ofK_add, ofK_mul']
 
 theorem natDegree_lt_add {a b : E[X]} {n : ℕ} (ha : a.natDegree < n) (hb : b.natDegree < n) : (a + b).natDegree < n :=
   (natDegree_add_le a b).trans_lt (max_lt ha hb)

@@ -105,11 +105,13 @@ absorbed before them: an accepted frame whose challenges fall in them; `ChainBad
 
 `Membership.Completeness.completeness_holds : wiringCheck = true → Security.Membership.Completeness`: the honest frame,
 made with uniform coins by the deployed prover of a statement it has a witness for, is rejected, or none is made, with
-probability at most `completenessBound Q = (Q + 2^62)/2^160 + (Q + 2^62)²/2^250 + 3 · LeanPcs.completenessBound (Q + 2^62)`
-(about `2^-98` at `Q = 0`), given the evaluated `wiringCheck` (`lake exe eip-check-wiring`, about 3.5 min: the `b`
+probability at most `completenessBound Q = (Q + 2^33)/2^160 + (Q + 2^33)²/2^250 + 3 · LeanPcs.completenessBound (Q + 2^33)`
+(about `2^-127` at `Q = 0`), given the evaluated `wiringCheck` (`lake exe eip-check-wiring`, about 3.5 min: the `b`
 correction's denominator `Index.bDenominator` is not the zero polynomial; it is not). Every call of the game is
-charged: the adversary's `Q` and `2^62` more, the setup's and the three commitments' `2^40` each, the three openings'
-`2^60` each (`PcsUse.prove_cost`, grinding included), the chain's and the frame check's (`Games.expG_cost`). The terms:
+charged: the adversary's `Q` and `2^33` more (`Games.honestCalls_le`, about `2^32.4`): the setup's and the three
+commitments at leanPCS's count level by level (`PcsUse.commit_cost'`, about `5 · 2^23` at `2^28` words), the three
+openings' (`PcsUse.prove_cost'`, about `2^31` each, grinding included), the chain's and the frame check's
+(`Games.expG_cost`). The terms:
 the chain's degenerate challenges, each a fresh Keccak-256 answer (`α`: `alphaBad` and `0, γ, σ_u(0), σ_v(0)`, at most
 `2^24 + 6`; `s`: the `5 · 2^23 + 12` roots of the reduction's denominators; `t = 1 + s`), `2^-166` a call, with the
 transcript's state reuses, Keccak-256 collisions, capacity collisions and changed answers (`PcsUse.fresh_le`,
@@ -126,8 +128,8 @@ it and its point (`PcsUse.honestOpening_accepted`). Its parts:
 | `Completeness.Natural`, `Run`, `Frame`, `Accept` | the prover and the verifier through monad morphisms; the honest run at a function `g` for the permutation (`walk`); the honest frame's bytes parse back, its openings are accepted (`verifyBytes_honest`), its claims well-formed; **`honest_accepts`**: at any `g` and any coins, every proof the deployed prover makes gives a frame the frame check at `g` accepts, unless the frame's `α` is in `alphaBad` |
 | `Completeness.Bridge`, `Experiment`, `End` | a run against the lazily sampled permutation of a computation of coins and forward calls is its run at any function agreeing with the final edges (`bridge`); the experiment traced (`expT_eq`); a choice in scope rejected with a proof made and no degenerate `α` never happens (`zero`); `completeness_of_needs`, `completeness_holds` |
 | `Completeness.Staged` | the deployed prover in `ExceptT`, each stop named (`Fail`: a commitment, `T`'s data, the verifier's refusal, each opening), equal to the prover with its stops forgotten (`proveCellsWith_eq`); the experiment with its stop named (`expI`, `expT_eq_expI`) |
-| `Completeness.Opening`, `Costs`, `Games` | a staged game with one honest opening refuses it at most as often as `PcsUse.honestOpeningGame` (`openingGame_le`); the honest run's calls; the experiment guarded by the statement's form (`expG`, `Pr_expI_le`, `expG_cost`), written three ways as a game with one opening (`expG_eqW`, `expG_eqI`, `expG_eqT`): each opening refused at most `LeanPcs.completenessBound (Q + 2^62)` (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`) |
-| `Completeness.BadS`, `Chain`, `Hits` | on the honest stream the reduction refuses only a degenerate `α`, `s` or `t` (`claimsAt_none`, `card_sBad_le`); the bad answers `cBad` (`card_cBad_le`), a degenerate challenge of the honest chain in the transcript a fresh bad answer or a capacity collision (`hit_bad`); the honest run's degenerate stops and the frame check's degenerate `α` are such hits of the record (`always_hit`), at most `(Q + 2^62)/2^160 + (Q + 2^62)²/2^250` (`Pr_chain_le`) |
+| `Completeness.Opening`, `Costs`, `Games` | a staged game with one honest opening refuses it at most as often as `PcsUse.honestOpeningGame` (`openingGame_le`); the honest run's calls (`proveAll_cost`, `honestCalls_le`); the experiment guarded by the statement's form (`expG`, `Pr_expI_le`, `expG_cost`), written three ways as a game with one opening (`expG_eqW`, `expG_eqI`, `expG_eqT`): each opening refused at most `LeanPcs.completenessBound (Q + 2^33)` (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`) |
+| `Completeness.BadS`, `Chain`, `Hits` | on the honest stream the reduction refuses only a degenerate `α`, `s` or `t` (`claimsAt_none`, `card_sBad_le`); the bad answers `cBad` (`card_cBad_le`), a degenerate challenge of the honest chain in the transcript a fresh bad answer or a capacity collision (`hit_bad`); the honest run's degenerate stops and the frame check's degenerate `α` are such hits of the record (`always_hit`), at most `(Q + 2^33)/2^160 + (Q + 2^33)²/2^250` (`Pr_chain_le`) |
 | `Completeness.Bound` | the stops that never happen (`always_noStop`: a commitment of a valid shape, a statement in scope well-formed); `Needs` and `needs_holds`, the PCS layer's bound `needsBound` |
 
 **`Needs`**, on `expT`, for an adversary of at most `Q < 2^200` calls: a choice in scope with no proof made (a
@@ -217,6 +219,7 @@ stream names and decoded (`Pi1.Sound.decode`: the memory read off `C1`'s columns
 | Module | What it proves |
 |---|---|
 | `Pi1.Sound.{Game,Pcs,End}` | the experiment as a game with openings, its PCS layer (`knowledgeSoundness_of`) |
+| `Pi1.Stack`, `Pi1.Sound.Decode` | `C1`'s words read as the Keccak VM's stack and decoded; the arithmetization's soundness (`KeccakArith.kvSoundness`, `Proofs/keccak_vm`) gives `KvHolds` (`kvHolds_decode`) |
 | `Pi1.Sound.Code`, `Pi1.Sound.Link`, `Pi1.Sound.Chain` | the reduction as a chain program (`reduce_obsEq`), the Fiat–Shamir chain theorem over `n` rounds (`Pr_lostWon_le`) and π1's instance of it |
 | `Pi1.Piop`, `Pi1.Rounds`, `Pi1.Flock` | π1-rec4's round-by-round PIOP from its identity model: round `0`'s bus (`mainSoundSq`), Flock on the Keccak-f block, the identities at `t`, the ring switch, the batch; its errors (`piop_count`) and last link (`lostWon`) |
 | `Pi1.Ids.{HeapRead,Realize*,MainOk,Cvec,BusModel}` | the bus model read off `C1` (`busModel`): the heap (`hdOf`) realizing the Keccak VM's bus, the constraint vectors' vanishing giving its constraints, counts, public lines and the lanes' copies (`cvec_ok`), the identities as polynomials giving round `0`'s state (`mainOfPolys`) |

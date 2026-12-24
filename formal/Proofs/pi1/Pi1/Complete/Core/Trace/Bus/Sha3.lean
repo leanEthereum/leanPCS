@@ -33,7 +33,7 @@ def sha3Addrs (fp om0 om1 om2 om3 otail ocap oout : K) : List K :=
 
 theorem length_sha3Row (pc fp om0 om1 om2 om3 otail ocap oout bc : K) (rs : List (E × K)) (h : rs.length = 26) :
     (sha3Row pc fp om0 om1 om2 om3 otail ocap oout bc rs).length = 86 := by
-  simp [sha3Row, Pi1.Complete.Core.Trace.stateLanes_length, h]
+  simp [sha3Row, Pi1.Complete.Core.Trace.Copies.length_stateLanes, h]
 
 /-- A cell's lanes: lane `lo` holds its limb `0`, lane `hi` its limb `1`. -/
 theorem stateLanes_lo (cells : List E) {c : ℕ} (hc : c < 13) :
@@ -107,8 +107,8 @@ theorem sha3Row_getD {pc fp om0 om1 om2 om3 otail ocap oout bc : K} {rs : List (
   intro row
   generalize hL1 : stateLanes ((rs.take stateCells).map (·.1)) = L1
   generalize hL2 : stateLanes ((rs.drop stateCells).map (·.1)) = L2
-  have l1 : L1.length = 25 := hL1 ▸ Pi1.Complete.Core.Trace.stateLanes_length _
-  have l2 : L2.length = 25 := hL2 ▸ Pi1.Complete.Core.Trace.stateLanes_length _
+  have l1 : L1.length = 25 := hL1 ▸ Pi1.Complete.Core.Trace.Copies.length_stateLanes _
+  have l2 : L2.length = 25 := hL2 ▸ Pi1.Complete.Core.Trace.Copies.length_stateLanes _
   have lc : (rs.map (·.2)).length = 26 := by simp [h]
   have hrow : row = [pc, fp, om0, om1, om2, om3, otail, ocap, oout] ++ (L1 ++ (L2 ++ (rs.map (·.2) ++ [bc]))) := by
     simp only [row, sha3Row, hL1, hL2, List.append_assoc, List.cons_append, List.nil_append]

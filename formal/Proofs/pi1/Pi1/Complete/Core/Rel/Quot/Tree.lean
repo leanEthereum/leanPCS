@@ -51,19 +51,12 @@ theorem exists_quot {N : E[X]} {d count : ℕ} (hd : d ≤ 32) (hc : count ≤ 2
 
 /-! ## `quotientOn` reads its pieces at given sizes only -/
 
-theorem foldl_congr_mem' {α β : Type} : ∀ (l : List α) (f g : β → α → β), (∀ a ∈ l, ∀ b, f b a = g b a) →
-    ∀ b, l.foldl f b = l.foldl g b
-  | [], _, _, _, _ => rfl
-  | a :: l, f, g, h, b => by
-    rw [List.foldl_cons, List.foldl_cons, h a (by simp) b]
-    exact foldl_congr_mem' l f g (fun a' ha' ↦ h a' (by simp [ha'])) _
-
 theorem prefixValues_congr {sizes : List ℕ} {base cap : ℕ} {piece piece' : ℕ → ℕ → Array E}
     (h : ∀ first, ∀ e ∈ sizes, piece first (min e cap) = piece' first (min e cap)) :
     prefixValues sizes base cap piece = prefixValues sizes base cap piece' := by
   unfold prefixValues
-  apply foldl_congr_mem'
-  rintro ⟨s, e⟩ hmem acc
+  refine List.foldl_ext _ _ _ fun acc x hmem ↦ ?_
+  obtain ⟨s, e⟩ := x
   have he : e ∈ sizes := (List.of_mem_zip hmem).2
   simp only
   congr 1
@@ -88,7 +81,7 @@ noncomputable def heapPoly (h : ℕ) (novel : Array E) : E[X] := nov 0 h fun j �
 noncomputable def treeNum (P : E[X]) : E[X] := (P.comp (digitPoly 1) + P * P.comp (X + 1)) * digitPoly 1
 
 theorem ofK_point_xor_one (j : ℕ) : ofK (point j) + 1 = ofK (point (j ^^^ 1)) := by
-  rw [Membership.Completeness.Honest.point_xor_one, ofK_add', ofK_one']
+  rw [Membership.Completeness.Honest.point_xor_one, FlockSound.Uni.tx_ofK_add, ofK_one']
 
 theorem treeNum_eval (P : E[X]) {j : ℕ} (hj : j < 2 ^ basisSize) :
     (treeNum P).eval (ofK (point j)) = (P.eval (ofK (point (j >>> 1))) +

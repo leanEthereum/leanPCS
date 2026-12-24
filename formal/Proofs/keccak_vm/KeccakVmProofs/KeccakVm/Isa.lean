@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakVm/KeccakVm/Isa.lean` (the leanerVM-`mumbai`-based tree) onto leanVM `3f48028f`'s
+-- Ported from `formal/KeccakVm/KeccakVm/Isa.lean` (the leanerVM-`mumbai`-based tree) onto leanVM `3f48028f`'s
 -- pins and Clean `b41c196b`.
 -- The five instructions other than the hash are
 -- `KeccakVmProofs.Lv42`'s (leanerVM `mumbai` f0393df4, leanVM 42422001), reused; the `SHA3` instruction is leanVM

@@ -1,4 +1,4 @@
--- New here: the honest relations' combined claims' terms are read as written (WP-π1c, core fork D4).
+-- New here: the honest relations' combined claims' terms are read as written.
 module
 
 public import Pi1.Complete.Core.Batch.Good.Combine
@@ -111,7 +111,7 @@ theorem take_getD_zero (w : List E) (k : ℕ) (hk : k ≠ 0) : (w.take k).getD 0
   · exact absurd rfl hk
   · rcases w with _ | ⟨a, w⟩ <;> rfl
 
-/-- **Every term of the honest relations' combined claims is read as written** (fork D2's `TermGood`), Flock's
+/-- **Every term of the honest relations' combined claims is read as written** (`TermGood`), Flock's
 relation at a point of `11 + h_SHA3` coordinates, `y_0(t)` neither `t` nor that point's first coordinate. -/
 theorem termGood_honest (hc : slotsCheck = true) (S : Shape) (hκ : 1 ≤ S.heights.getD opSha3 0) (pi : Bytes)
     (alphas : List E) (beta gamma t : E) (vals point slices ringMap : List E) (ρ : E)

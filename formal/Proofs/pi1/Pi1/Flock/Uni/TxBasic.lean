@@ -7,6 +7,7 @@ module
 public import KeccakVmProofs.UniStatement.FlockFacts
 public import Pi1.Rounds.FlockInterface
 public import Pi1.Flock.Core.Leanvm
+public import Pi1.Rounds.Pairs
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ The verifier's helpers on `E` (`UniStatement/Basic.lean`) as the field's operati
 between the code's indexing (a cube point as a number, low bit first; a point as a `List`, read by
 `getD`) and the soundness proof's (`Cube n`, points `Fin n → E`):
 
-* `epow_eq`, `sqn_eq`: square and multiply is the power, `k` squarings the `2^k`-th power;
+* `UniSound.epow_eq_pow`, `sqn_eq`: square and multiply is the power, `k` squarings the `2^k`-th power;
 * `eK_eq`, `gen_eq`, `ofLane_xor`: words of `K` as elements of `E`, the generator `x`;
 * `ptOf p n`: a list as a point of `E^n` (`ptOf_append`); `sliceOf s`: a list as a table on the cube;
 * `cubeFin_val`, `cubeFin_append_val`, `sum_range_eq_sum_cube`: cube points as numbers;
@@ -35,27 +36,6 @@ open UniStatement UniSound LeanVM.Parameters Finset
 theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
 
 /-! ## Powers -/
-
-theorem epowAux_eq : ∀ (fuel : ℕ) (base out : E) (n : ℕ), n < 2 ^ fuel →
-    epowAux fuel base out n = out * base ^ n
-  | 0, base, out, n, h => by
-    have : n = 0 := by simpa using h
-    simp [epowAux, this]
-  | fuel + 1, base, out, n, h => by
-    unfold epowAux
-    split_ifs with h0 h1
-    · simp [h0]
-    · rw [epowAux_eq fuel _ _ _ (by rw [pow_succ] at h; omega), ← pow_two, ← pow_mul, mul_assoc,
-        ← pow_succ']
-      congr 2
-      omega
-    · rw [epowAux_eq fuel _ _ _ (by rw [pow_succ] at h; omega), ← pow_two, ← pow_mul]
-      congr 2
-      omega
-
-/-- **Square and multiply is the power.** -/
-theorem epow_eq (x : E) (n : ℕ) : epow x n = x ^ n := by
-  rw [epow, epowAux_eq _ _ _ _ (Nat.lt_log2_self), one_mul]
 
 /-- **`k` squarings are the `2^k`-th power.** -/
 theorem sqn_eq : ∀ (x : E) (k : ℕ), sqn x k = x ^ 2 ^ k

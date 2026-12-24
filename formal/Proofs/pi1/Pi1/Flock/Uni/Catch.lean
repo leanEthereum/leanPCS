@@ -60,16 +60,6 @@ theorem doneFits_rd : ∀ {rs : List Compose.RoundSpec} {done : Done}, DoneFits 
   | [], _ :: _, h => h.elim
   | _ :: _, [], h => h.elim
 
-/-- **The transcript's shape**: `23 + κ` rounds, each of its round's reads and draws. -/
-structure Fits (κ : ℕ) (done : Done) : Prop where
-  len : done.length = 23 + κ
-  r0 : (rd done 0).2.length = 4 + κ
-  r1v : (rd done 1).1.2.length = 8
-  r1c : (rd done 1).2.length = 1
-  mid : ∀ a, 2 ≤ a → a < 22 + κ → (rd done a).1.2.length = 2 ∧ (rd done a).2.length = 1
-  r6v : (rd done (22 + κ)).1.2.length = 64
-  r6c : (rd done (22 + κ)).2.length = 6
-
 /-! ## The decoded rounds are consistent -/
 
 /-- **A decoded sumcheck is consistent** (`decode_consistent`): from the claim `c₀ = c`, rounds of

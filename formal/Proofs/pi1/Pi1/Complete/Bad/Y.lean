@@ -31,7 +31,7 @@ namespace Pi1.Complete.Bad
 open OracleComp OracleSpec Common LeanVM.Semantics LeanPcs.Complete
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 
-/-- **The `y` edges in the form fork GL's `BadYBound` takes**: `YEdge` and the chain breaks `CapOutColl`, sparse with
+/-- **The `y` edges in the form `BadYBound` takes**: `YEdge` and the chain breaks `CapOutColl`, sparse with
 `2^1437 + L · 2^1281`; a degenerate point draw for the slots leaves one of them, a binding collision (`BindColl`) or a
 broken capacity chain (`CapChain`). -/
 theorem yEdges_exist : ∃ YE : Deployment → EdgeBad, (∀ d, SparseLen (YE d) fun L ↦ 2 ^ 1437 + L * 2 ^ 1281) ∧
@@ -52,15 +52,6 @@ theorem yEdges_exist : ∃ YE : Deployment → EdgeBad, (∀ d, SparseLen (YE d)
     · exact Or.inl (Or.inl h)
     · exact Or.inr (Or.inr h)
     · exact Or.inl (Or.inr h)
-
-/-- Degenerate challenges of either kind leave a bad edge of either kind. -/
-theorem HitsD.or {Bad Bad' : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
-    {B B' : Deployment → EdgeBad} (h : HitsD Bad B) (h' : HitsD Bad' B') :
-    HitsD (fun g d ch ↦ Bad g d ch ∨ Bad' g d ch) fun d E x y ↦ B d E x y ∨ B' d E x y := by
-  intro deployment hd adversary Q hQ hQs r hr hv hbad
-  rcases hbad with hb | hb
-  · exact SomeBad.mono (fun _ _ _ h ↦ Or.inl h) (h deployment hd adversary Q hQ hQs r hr hv hb)
-  · exact SomeBad.mono (fun _ _ _ h ↦ Or.inr h) (h' deployment hd adversary Q hQ hQs r hr hv hb)
 
 end Pi1.Complete.Bad
 

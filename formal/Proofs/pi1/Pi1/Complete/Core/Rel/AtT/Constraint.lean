@@ -83,9 +83,6 @@ theorem constraint_holds_of (st : Stacks) (shape : Shape) (parts : List (TablePa
 
 /-! ## The steps -/
 
-theorem termValue_col (st : Stacks) (col : Column) (hcol : ∀ j, col ≠ .qflockSlot j) (pt : List E) (c : E) :
-    termValue st (term col pt c) = c * columnAt (st col.commitment) col pt := termValue_term st col hcol pt c
-
 /-- **A public line's step**: it adds `g (mem_k(t) + low + t (low + high))`, `g = power · lift`. -/
 theorem lineStep_value (st : Stacks) (lm : ℕ) (w : List E) (lift gamma t : E) (acc : ConstraintAcc)
     (line : (E × E) × ℕ) :
@@ -97,7 +94,7 @@ theorem lineStep_value (st : Stacks) (lm : ℕ) (w : List E) (lift gamma t : E) 
   unfold constraintLineStepE accValue
   simp only [Array.toList_push, List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons,
     List.sum_nil, add_zero]
-  rw [termValue_col st (.memory k) (fun _ h ↦ by cases h), show (Column.memory k).commitment = .c1 from rfl]
+  rw [Pi1.Complete.Core.Values.termValue_term st (.memory k) (fun _ h ↦ by cases h), show (Column.memory k).commitment = .c1 from rfl]
   ring
 
 /-- **A `SHA3` lane's step**: a lane `name` of slot `j` adds `g (lane(t) + q_flock_j(y) + offset)`,
@@ -116,7 +113,7 @@ theorem slotStep_value (st : Stacks) (table : KeccakVm.Table) (r : ℕ) (w y : L
   · simp [hk]
   · simp only [hk, Array.toList_push, List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons,
       List.sum_nil, add_zero]
-    rw [termValue_col st (.table table.opcode c) (fun _ h ↦ by cases h),
+    rw [Pi1.Complete.Core.Values.termValue_term st (.table table.opcode c) (fun _ h ↦ by cases h),
       show (Column.table table.opcode c).commitment = .c1 from rfl]
     have hs : termValue st (term (.qflockSlot j) y (power * lift)) = power * lift * slotAt (st .c1) j y := rfl
     rw [hs]

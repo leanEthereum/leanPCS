@@ -82,27 +82,6 @@ structure SumOracle where
   T_eq : ∀ r, r.length < vars → T r = (H r).eval 0 + (H r).eval 1
   deg_H : ∀ r, (H r).natDegree ≤ 2
 
-/-- **A round of the sumcheck is sound**: from a false claim, the round's challenge makes the next
-claim true with probability at most `2 / |E|`, whatever the message. -/
-theorem SumOracle.round_sound (O : SumOracle) (r : List E) (hr : r.length < O.vars)
-    (claim c0 c2 : E) :
-    Pr{let c ← Compose.draws E 1}[claim ≠ O.T r ∧
-        polyEval (roundCoeffs claim c0 c2) (c.headD 0) = O.T (r ++ [c.headD 0])] ≤
-      ((2 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
-  set D : Polynomial E := roundPolyP claim c0 c2 - O.H r with hD
-  have himp : ∀ c : List E, (claim ≠ O.T r ∧
-      polyEval (roundCoeffs claim c0 c2) (c.headD 0) = O.T (r ++ [c.headD 0])) →
-        ∃ p ∈ [D], p ≠ 0 ∧ p.eval (c.headD 0) = 0 := by
-    intro c ⟨hne, heq⟩
-    refine ⟨D, List.mem_singleton_self _, fun h0 => hne ?_, ?_⟩
-    · have h1 : roundPolyP claim c0 c2 = O.H r := sub_eq_zero.mp h0
-      rw [O.T_eq r hr, ← h1, roundPolyP_sum]
-    · rw [hD, Polynomial.eval_sub, ← polyEval_roundCoeffs, O.eval_H, heq, sub_self]
-  refine (prEvent_mono _ _ _ himp).trans ((prEvent_root_le [D]).trans ?_)
-  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
-  refine ENNReal.div_le_div_right (Nat.cast_le.mpr ?_) _
-  exact (natDegree_sub_le _ _).trans (max_le (natDegree_roundPolyP_le _ _ _) (O.deg_H r))
-
 /-! ## Products of tables -/
 
 /-- One fold of a table on its low coordinate at `x` (`foldOnce`): `f(2i) + x (f(2i) + f(2i+1))`. -/
@@ -202,10 +181,6 @@ end ProdSum
 end UniSound
 
 end
-
-/-- info: 'UniSound.SumOracle.round_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.SumOracle.round_sound
 
 /-- info: 'UniSound.ProdSum.T_full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

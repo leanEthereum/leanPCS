@@ -9,6 +9,7 @@ module
 
 public import Pi1.Rounds.Narrow
 public import LeanVM.Parameters.Generator
+public import Pi1.Flock.Core.Fields
 
 @[expose] public section
 
@@ -582,15 +583,13 @@ def cantorG : E := epow UniStatement.gen ((2 ^ 64 - 1) / 3)
 theorem cantorBeta1_eq :
     cantorBeta1 = if (cantorG.limb 0).lane &&& 1 = 0 then cantorG else cantorG + 1 := rfl
 
-theorem ofK_pow_rec3 (a : K) (n : ℕ) : ofK (a ^ n) = ofK a ^ n := map_pow (algebraMap K E) a n
-
 theorem ofK_one_rec3 : ofK (1 : K) = 1 := map_one (algebraMap K E)
 
 theorem cantorG_eq : cantorG = ofK (LeanVM.Parameters.g ^ ((2 ^ 64 - 1) / 3)) := by
-  rw [cantorG, epow_eq_pow, gen_eq_ofK, ofK_pow_rec3]
+  rw [cantorG, epow_eq_pow, gen_eq_ofK, FlockSound.ofK_pow]
 
 theorem cantorG_pow_three : cantorG ^ 3 = 1 := by
-  rw [cantorG_eq, ← ofK_pow_rec3, ← pow_mul,
+  rw [cantorG_eq, ← FlockSound.ofK_pow, ← pow_mul,
     show (2 ^ 64 - 1) / 3 * 3 = 2 ^ 64 - 1 by norm_num, g_pow_card_sub_one, ofK_one_rec3]
 
 theorem cantorG_ne_one : cantorG ≠ 1 := by

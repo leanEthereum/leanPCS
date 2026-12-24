@@ -1,4 +1,4 @@
--- New here: `C1`'s words hold `q_flock`'s at its block (WP-π1c, core fork D4).
+-- New here: `C1`'s words hold `q_flock`'s at its block.
 module
 
 public import Pi1.Ids.RingIn
@@ -9,7 +9,7 @@ public import Pi1.Complete.Core.Rel.Statement
 
 `StackLayout.new` places its blocks one after the other (`blocks_seq`: each ends before the next starts), so
 `fillStack` writes each block's words where no other block writes, and `C1`'s words at `q_flock`'s block (`qfOff`,
-`2^(11 + h_SHA3)` words) are the words given for `q_flock` (**`c1Words_qflock`**; fork FL3's hypothesis `hq` of
+`2^(11 + h_SHA3)` words) are the words given for `q_flock` (**`c1Words_qflock`**; hypothesis `hq` of
 `ringInnerHolds_dep`: **`c1Of_qflock`**).
 -/
 
@@ -200,7 +200,7 @@ theorem c1Words_qflock (trace : Trace) (z : Array K) (x : ℕ)
   simp only [c1ColumnWords, Array.getD_eq_getD_getElem?, Array.getElem?_extract]
   split_ifs <;> simp_all
 
-/-- **Fork FL3's `hq`**: `C1`'s honest words at `q_flock`'s block are `q_flock`'s words' lanes. -/
+/-- **`hq`**: `C1`'s honest words at `q_flock`'s block are `q_flock`'s words' lanes. -/
 theorem c1Of_qflock (trace : Trace) (x : ℕ) (hx : x < 2 ^ (11 + kappa trace.shape)) :
     (Core.c1Of trace).getD (qfOff trace.shape + x) 0 = K.ofLane ((qflockOf trace).map (·.lane))[x]! := by
   rw [Core.c1Of, c1Words_qflock trace _ x hx]

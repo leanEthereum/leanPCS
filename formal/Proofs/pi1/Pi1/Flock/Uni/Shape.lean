@@ -27,29 +27,11 @@ open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Fitting a read to its length -/
 
-/-- The first `n` entries of a list, padded with `0`: the list itself when it has `n`. -/
-def fitL : ℕ → List E → List E
-  | 0, _ => []
-  | n + 1, l => l.headD 0 :: fitL n l.tail
-
-@[simp] theorem length_fitL : ∀ (n : ℕ) (l : List E), (fitL n l).length = n
-  | 0, _ => rfl
-  | n + 1, l => by simp [fitL, length_fitL n]
-
 /-- A round past the end of a transcript. -/
 def noRound : UMsg × List E := ((none, []), [])
 
 /-- **Round `a` of a transcript** (`noRound` past its end). -/
 def rd (d : Done) (a : ℕ) : UMsg × List E := d.getD a noRound
-
-/-- The first `n` rounds of a transcript, padded with `noRound`: itself when it has `n`. -/
-def fitN : ℕ → Done → Done
-  | 0, _ => []
-  | n + 1, d => d.headD noRound :: fitN n d.tail
-
-@[simp] theorem length_fitN : ∀ (n : ℕ) (d : Done), (fitN n d).length = n
-  | 0, _ => rfl
-  | n + 1, d => by simp [fitN, length_fitN n]
 
 /-! ## Transcripts by index -/
 

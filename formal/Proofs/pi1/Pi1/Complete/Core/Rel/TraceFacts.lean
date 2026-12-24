@@ -7,7 +7,7 @@ public import Spec.Pi1.Prover
 # The placed trace's facts
 
 **`TraceFacts trace program publicInput`** is the interface between the placed trace of an execution
-(`Spec.Pi1.Prover.traceOf`, whose facts fork TR proves from `KvHolds`) and the relations the verifier states at `t`
+(`Spec.Pi1.Prover.traceOf`, whose facts `Core.Trace` proves from `KvHolds`) and the relations the verifier states at `t`
 (`Pi1.Complete.Core.Rel`): what the quotients, the heap and the values at `t` need of the trace, and nothing of the
 execution itself.
 

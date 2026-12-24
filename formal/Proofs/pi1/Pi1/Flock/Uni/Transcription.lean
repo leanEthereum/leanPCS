@@ -53,7 +53,7 @@ theorem mediumGenerator_eq : Flock.mediumGenerator = Lv42.Parameters.Flock.g0 :=
 theorem fixedChallenges_eq : Flock.fixedChallenges = List.ofFn fixedPt := by
   simp only [List.ofFn_succ, List.ofFn_zero]
   simp [fixedPt, Lv42.Parameters.Flock.fixedPoint, Lv42.Parameters.Flock.fixedBytes,
-    Flock.fixedChallenges, phi_eq, epow_eq, mediumGenerator_eq, Lv42.Parameters.Flock.mediumCoord,
+    Flock.fixedChallenges, phi_eq, UniSound.epow_eq_pow, mediumGenerator_eq, Lv42.Parameters.Flock.mediumCoord,
     div_eq_mul_inv]
 
 /-! ## The skip's nodes and weights (item 1) -/

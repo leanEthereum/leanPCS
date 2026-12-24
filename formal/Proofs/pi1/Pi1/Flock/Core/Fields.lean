@@ -49,7 +49,7 @@ private theorem ofK_one : ofK 1 = 1 := map_one (algebraMap K E)
 
 private theorem ofK_sub (a b : K) : ofK (a - b) = ofK a - ofK b := map_sub (algebraMap K E) a b
 
-private theorem ofK_pow (a : K) (n : ℕ) : ofK (a ^ n) = ofK a ^ n := map_pow (algebraMap K E) a n
+theorem ofK_pow (a : K) (n : ℕ) : ofK (a ^ n) = ofK a ^ n := map_pow (algebraMap K E) a n
 
 private theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) :
     ofK (∑ i ∈ s, f i) = ∑ i ∈ s, ofK (f i) :=

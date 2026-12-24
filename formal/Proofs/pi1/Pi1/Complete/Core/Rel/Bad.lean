@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Statement
+public import Pi1.Ids.EvalCore
 
 /-!
 # The degenerate challenges, counted
@@ -34,10 +35,6 @@ theorem fingerprint_eq (weights : Array E) (beta : E) (u : List E) :
   unfold fingerprint
   exact foldl_fingerprint_shift weights _ beta
 
-theorem eq_of_add_eq_zero {a b : E} (h : a + b = 0) : a = b := by
-  have h' : a + b = b + b := by rw [h, CharTwo.add_self_eq_zero]
-  exact add_right_cancel h'
-
 /-- **The degenerate `β`s** are among the tuples' fingerprints at `β = 0`. -/
 theorem badBeta_subset (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E)
     (h : BadBeta trace program alphas beta) :
@@ -45,7 +42,7 @@ theorem badBeta_subset (trace : Trace) (program : Spec.KeccakVm.Program) (alphas
   obtain ⟨u, hu, hz⟩ := h
   rw [fingerprint_eq] at hz
   rw [List.mem_toFinset, List.mem_map]
-  exact ⟨u, hu, (eq_of_add_eq_zero hz).symm⟩
+  exact ⟨u, hu, (Pi1.Ids.eq_of_add_eq_zero' hz).symm⟩
 
 /-- At most `|pulled| + 1` degenerate `β`s. -/
 theorem badBeta_card (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) :

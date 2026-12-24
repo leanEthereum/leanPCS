@@ -57,7 +57,6 @@ public import KeccakVmProofs.Lv42.Protocol.LeanIsaBase
 public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
 public import KeccakVmProofs.Lv42.Protocol.Stack
 public import KeccakVmProofs.Lv42.Protocol.ToArkLib.Flock.BlockR1CS
-public import KeccakVmProofs.Lv42.Protocol.ToArkLib.Flock.Builder
 public import KeccakVmProofs.Lv42.Protocol.ToArkLib.Flock.Circuit
 public import KeccakVmProofs.Lv42.Protocol.ToCompPoly.Stacking
 public import KeccakVmProofs.Lv42.Semantics.Lemmas

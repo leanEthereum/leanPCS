@@ -104,7 +104,7 @@ theorem tailed_sendAll {c : KeccakChannel} (h : Written c) (ha : c.absorbed = c.
   have hl : (scalarsBytes xs).length = 24 * xs.length := by
     unfold scalarsBytes
     rw [List.length_flatMap]
-    simp [length_scalarBytes, Nat.mul_comm]
+    simp [Pi1.Bytes.length_scalarBytes, Nat.mul_comm]
   simp only [KeccakChannel.write, hl]
   omega
 

@@ -1,4 +1,4 @@
--- New here: where a combined claim's terms and points come from (WP-π1c, core fork D4).
+-- New here: where a combined claim's terms and points come from.
 module
 
 public import Pi1.Ids.Combine

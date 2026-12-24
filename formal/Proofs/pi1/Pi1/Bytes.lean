@@ -160,35 +160,7 @@ theorem elementBytes_eq_scalarBytes (x : E) : LeanPcs.elementBytes x = scalarByt
   simp only [E.limb, List.reverse_append, wordBe_eq_reverse, List.append_assoc]
   rfl
 
-/-! ## The stream's bytes -/
-
-theorem length_bytesAt (d : Bytes) (o l : Nat) : (bytesAt d o l).length = l := by
-  unfold bytesAt
-  simp only [List.length_append, List.length_take, List.length_drop, List.length_replicate]
-  omega
-
-/-- **Reads at consecutive offsets join.** -/
-theorem bytesAt_add (d : Bytes) (o a b : Nat) : bytesAt d o (a + b) = bytesAt d o a ++ bytesAt d (o + a) b := by
-  unfold bytesAt
-  rw [List.take_add, List.drop_drop, List.append_assoc, List.append_assoc]
-  by_cases h : a ≤ d.length - o
-  · have h1 : a - (d.length - o) = 0 := by omega
-    rw [h1, List.replicate_zero, List.nil_append, show a + b - (d.length - o) = b - (d.length - (o + a)) by omega]
-  · have h2 : (List.drop (o + a) d) = [] := List.drop_eq_nil_of_le (by omega)
-    rw [h2, List.take_nil, List.nil_append, List.nil_append, ← List.replicate_add]
-    congr 2
-    omega
-
-theorem take_bytesAt (d : Bytes) (o : Nat) {k l : Nat} (h : k ≤ l) : (bytesAt d o l).take k = bytesAt d o k := by
-  rw [show l = k + (l - k) by omega, bytesAt_add, List.take_left' (length_bytesAt d o k)]
-
 /-! ## Digests -/
-
-theorem digestBytes_digestOfBytes {b : Bytes} (hb : b.length = 40) :
-    LeanPcs.digestBytes (LeanPcs.digestOfBytes b) = b := by
-  unfold LeanPcs.digestBytes LeanPcs.digestOfBytes
-  rw [Vector.toList_ofFn]
-  exact lanesBytes_ofFn_leLane b 5 hb
 
 theorem length_digestBytes (d : LeanPcs.Digest320) : (LeanPcs.digestBytes d).length = 40 := by
   unfold LeanPcs.digestBytes

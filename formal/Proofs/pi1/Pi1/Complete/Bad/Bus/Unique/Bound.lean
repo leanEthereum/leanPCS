@@ -56,7 +56,7 @@ theorem rows_lt {S : Spec.Pi1.Shape} (hv : S.validate = true) : ∀ v ∈ S.tabl
   intro v hv'
   simp only [Spec.Pi1.Shape.validate, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hv
   have h31 := hv.1.2 (Spec.Pi1.log2Ceil v) (List.mem_map.mpr ⟨v, hv', rfl⟩)
-  have := Core.Values.le_pow_log2Ceil v
+  have := Pi1.Complete.Core.HeapProof.log2Ceil_spec v
   have : 2 ^ Spec.Pi1.log2Ceil v ≤ 2 ^ 31 := Nat.pow_le_pow_right (by norm_num) h31
   omega
 

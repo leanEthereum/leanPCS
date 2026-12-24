@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Batch.Inner.Sum
 public import Pi1.Ids.Combine
+public import Pi1.Complete.Core.Rel.Bad
 
 /-!
 # A combined claim's inner product from its relations
@@ -21,11 +22,6 @@ namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement Finset Pi1.Sound.Code Pi1.Ids
 
-theorem eq_of_add_eq_zero_E {a b : E} (h : a + b = 0) : a = b := by
-  have := congrArg (· + b) h
-  simp only [add_assoc, CharTwo.add_self_eq_zero, add_zero, zero_add] at this
-  exact this
-
 theorem powComb_zero (a : List E) (ρ : E) (h : ∀ x ∈ a, x = 0) : powComb a ρ = 0 := by
   unfold powComb
   refine Finset.sum_eq_zero fun i _ ↦ ?_
@@ -42,7 +38,7 @@ theorem inner_of_relDiffs (rels : List (Relation E)) (c : Commitment) (ρ : E) (
     intro x hx
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hx
     exact hz r hr)] at h
-  exact eq_of_add_eq_zero_E h
+  exact Pi1.Ids.eq_of_add_eq_zero' h
 
 /-- **A relation's difference vanishes** when each term's coefficient times its inner product (at its merged point)
 is `f tm` and the `f tm` sum to the relation's value. -/

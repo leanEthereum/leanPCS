@@ -78,7 +78,7 @@ theorem coords_shift {r first i : ℕ} (hok : coordOK r = true) (hr : r ≤ basi
       qsh (coordinatesK (point first) (Spec.Pi1.coordinateFunctionals r)) l i := by
   have hir : i < 2 ^ r := lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) hp)
   rw [point_add_of_dvd hdiv hi, coordinatesK_getD, ycoord_add, ← coordinatesK_getD, ← coordinatesK_getD,
-    coords_point hok hr hir hl, ofK_add']
+    coords_point hok hr hir hl, FlockSound.Uni.tx_ofK_add]
   unfold qsh
   split_ifs <;> simp [ofK_one', ofK_zero', add_comm]
 

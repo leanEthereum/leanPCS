@@ -124,7 +124,7 @@ theorem wcost_writeBytes (b : Bytes) {W : Nat} (h : b.length ≤ W) :
   omega
 
 theorem wcost_send (x : E) : WCost (send x : WriterM Rpm.Comp Unit) 0 24 0 :=
-  wcost_writeBytes _ (le_of_eq (length_scalarBytes x))
+  wcost_writeBytes _ (le_of_eq (Pi1.Bytes.length_scalarBytes x))
 
 theorem wcost_sendRoot (root : Bytes) {W : Nat} (h : root.length ≤ W) :
     WCost (sendRoot root : WriterM Rpm.Comp Unit) 0 W 0 :=

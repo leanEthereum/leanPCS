@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Parts
 public import Pi1.Complete.Core.Rel.Statement
+public import LeanVM.ToMathlib.List
 
 /-!
 # The honest constraint relation
@@ -62,32 +63,19 @@ theorem mem_heapRelationsE (shape : Shape) (active weights : List E) (beta : E) 
 
 /-! ## The shape's facts -/
 
-theorem foldl_max_ge (l : List ℕ) : ∀ (a : ℕ), a ≤ l.foldl max a := by
-  induction l with
-  | nil => intro a; exact le_refl a
-  | cons x l ih => intro a; exact (le_max_left a x).trans (ih (max a x))
-
-theorem le_foldl_max : ∀ (l : List ℕ) (a : ℕ), ∀ x ∈ l, x ≤ l.foldl max a
-  | [], _, _, hx => by simp at hx
-  | y :: l, a, x, hx => by
-    rw [List.foldl_cons]
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact (le_max_right a x).trans (foldl_max_ge l _)
-    · exact le_foldl_max l _ x hx
-
 /-- A table's height is at most `r_W`. -/
 theorem height_le_constraintVars (shape : Shape) (op : ℕ) : shape.heights.getD op 0 ≤ shape.constraintVars := by
   unfold Shape.constraintVars
   rcases h : shape.heights[op]? with _ | x
   · simp [List.getD_eq_getElem?_getD, h]
   · rw [List.getD_eq_getElem?_getD, h, Option.getD_some]
-    exact le_foldl_max _ _ x (List.mem_of_getElem? h)
+    exact (List.foldl_max_ge _ _).2 x (List.mem_of_getElem? h)
 
 /-- `1 ≤ r_W` at a valid shape. -/
 theorem one_le_constraintVars (shape : Shape) (hv : shape.validate = true) : 1 ≤ shape.constraintVars := by
   unfold Shape.validate at hv
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hv
-  exact hv.1.1.2.trans (foldl_max_ge _ _)
+  exact hv.1.1.2.trans (List.foldl_max_ge _ _).1
 
 theorem constraintVars_lt_tDigits (shape : Shape) : shape.constraintVars < tDigits shape := by
   unfold tDigits; omega

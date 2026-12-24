@@ -19,7 +19,7 @@ public import Pi1.Complete.Glue.Placed
 # π1-rec4's deterministic core, assembled
 
 **`Pi1.Complete.Glue.coreFacts_of_pieces : CorePieces → CoreFacts Bad`**: the deterministic core of π1-rec4's
-completeness (fork P's `CoreFacts`) from its pieces (`CorePieces`, `Glue/Main.lean`), each another fork's statement:
+completeness (`CoreFacts`) from its pieces (`CorePieces`, `Glue/Main.lean`):
 the honest trace's facts, the relations at `t`, `C2`'s layout, the claims' order, Flock's completeness, the verifier's
 prefix on the honest stream (`PrefixRun`), the batch reading Flock's ring switch and every term, the terms well
 placed, the stacks' sizes. `Bad` (`Glue/Main.lean`) is a degenerate bus draw (`BadBeta` of the honest trace) or a

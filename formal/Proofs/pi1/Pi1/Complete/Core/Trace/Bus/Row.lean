@@ -54,16 +54,6 @@ theorem three_reads {env : TraceEnv} {κ : ℕ} (hidx : MemIndexed env κ) {a b 
     obtain ⟨rfl, rfl, rfl⟩ := hm
     exact ⟨ca, cb, cc, rfl⟩
 
-/-- A list read in `Option` has the length of the list. -/
-theorem length_of_mapM {α β : Type} (f : α → Option β) :
-    ∀ (l : List α) (r : List β), l.mapM f = some r → r.length = l.length
-  | [], r, h => by simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at h; subst h; rfl
-  | a :: l, r, h => by
-    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
-      Option.some.injEq] at h
-    obtain ⟨b, -, bs, hbs, rfl⟩ := h
-    simp [length_of_mapM f l bs hbs]
-
 /-- The cells of a state are canonical. -/
 theorem cellsOfState_canonical (st : LeanVM.Semantics.KeccakState) {c : ℕ} (hc : c < 13) :
     Sha3Canonical c ((cellsOfState st).getD c 0) := by
@@ -196,9 +186,9 @@ theorem instrRow_bus {env : TraceEnv} {κ : ℕ} (hidx : MemIndexed env κ) {i :
     obtain ⟨rfl, rfl, rfl⟩ := hrow
     have hm := readWords_det hidx hall hrd
     have hli : li.length = 13 := by
-      rw [length_of_mapM _ _ _ hi']; simp [stateCells]
+      rw [Pi1.Complete.Core.Trace.Copies.length_mapM_option _ _ _ hi']; simp [stateCells]
     have hlol : lo.length = 13 := by
-      rw [length_of_mapM _ _ _ hlo']; simp [stateCells]
+      rw [Pi1.Complete.Core.Trace.Copies.length_mapM_option _ _ _ hlo']; simp [stateCells]
     have hrsl : rs.length = 26 := by
       have := congrArg List.length hm
       simp only [List.length_map, List.length_append, hli, hlol] at this

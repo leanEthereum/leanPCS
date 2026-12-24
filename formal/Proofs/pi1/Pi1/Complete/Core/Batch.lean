@@ -1,4 +1,4 @@
--- New here: the end of π1-rec4's verifier on the honest proof (WP-π1c, core fork D).
+-- New here: the end of π1-rec4's verifier on the honest proof.
 module
 
 public import Pi1.Complete.Core.Batch.Split

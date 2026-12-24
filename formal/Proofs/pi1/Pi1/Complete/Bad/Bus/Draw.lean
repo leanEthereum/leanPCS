@@ -32,14 +32,6 @@ theorem absorbing_writes (seed a b c : Bytes) :
     List.append_assoc]
   omega
 
-/-- The digest bytes of a root are `40` bytes. -/
-theorem length_digestBytes (d : Digest320) : (LeanPcs.digestBytes d).length = 40 := by
-  simp [LeanPcs.digestBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-
-/-- A scalar's bytes are `24`. -/
-theorem length_scalarBytes' (x : E) : (scalarBytes x).length = 24 := by
-  simp [scalarBytes, wordBe]
-
 /-- The row counts' bytes: four a count. -/
 theorem length_countsBytes (vs : List Nat) : (countsBytes vs).length = 4 * vs.length := by
   induction vs with
@@ -53,7 +45,7 @@ theorem length_countsBytes (vs : List Nat) : (countsBytes vs).length = 4 * vs.le
 /-- **The bus draw's message has `120` bytes**, given a seed of `32` and six row counts. -/
 theorem length_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace} (hr : trace.shape.tableRows.length = 6)
     (c1 : LeanPcs.Commitment) : (busMsg seed trace c1).length = 120 := by
-  simp only [busMsg, List.length_append, hs, length_countsBytes, hr, length_digestBytes, length_scalarBytes']
+  simp only [busMsg, List.length_append, hs, length_countsBytes, hr, Pi1.Bytes.length_digestBytes, Pi1.Bytes.length_scalarBytes]
 
 /-- **The seed at a function is a digest of `32` bytes.** -/
 theorem seedOf_length_id (g : KeccakState → KeccakState) (shape : Spec.Pi1.Shape) (programIv publicInput : Bytes)

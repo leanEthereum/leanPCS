@@ -2,6 +2,7 @@
 module
 
 public import Spec.Pi1.Prover.Flock
+public import Pi1.Complete.Core.Flock.Rows.ABDefs
 
 /-!
 # The column marginal, its size a variable
@@ -36,11 +37,6 @@ def marginalN (N : Nat) (alpha : E) (e : Array E) : Array E := Id.run do
   pure (out.modify constantColumn (· + alpha2 * alpha))
 
 theorem columnMarginal_eq (alpha : E) (e : Array E) : columnMarginal alpha e = marginalN (2 ^ logSize) alpha e := rfl
-
-theorem ite_pure_yield' {β : Type} (c : Prop) [Decidable c] (a b : β) :
-    (if c then (pure (ForInStep.yield a) : Id (ForInStep β)) else pure (ForInStep.yield b)) =
-      pure (ForInStep.yield (if c then a else b)) := by
-  split <;> rfl
 
 /-- **One row's step** of the column marginal: its left form's columns and constant at its weight, its right
 form's at `α` times it. -/
@@ -77,7 +73,7 @@ theorem marginalN_eq_fold (N : Nat) (alpha : E) (e : Array E) : marginalN N alph
       ((List.range N).foldl (rowStep alpha e) (Array.replicate N 0))).modify constantColumn
         (fun x => x + alpha * alpha * alpha) := by
   unfold marginalN
-  simp only [ite_pure_yield', List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure]
+  simp only [Pi1.Complete.FlockCore.RowsProof.ite_pure_yield2, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure]
   rfl
 
 end Pi1.Complete.FlockCore

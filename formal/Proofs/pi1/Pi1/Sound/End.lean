@@ -12,7 +12,7 @@ execution) is, in the capped game, one of `OpeningsBroken`, `SetupNotExtracted`,
 accepted with its three openings' claims and the setup's words extracted, and yet no valid execution decoded from
 `C1`'s words (`breaks_imp`). The PCS layer bounds the first two (`Pcs.lean`); **`RoundsBound decode err`** names what the rounds
 must bound (π1-rec4's round-by-round soundness against the extracted words, through the code link and the
-Fiat–Shamir chain, WP-π1s's remaining work).
+Fiat–Shamir chain: `Pi1.Sound.Inst`, `Pi1.Sound.Holds`).
 
 **`knowledgeSoundness_le`**: with a verifier of at most `Qv` calls and the rounds' bound `err`, a break has
 probability at most `pcsTerm Qv Q + setupTerm deployment Q + err Q`.

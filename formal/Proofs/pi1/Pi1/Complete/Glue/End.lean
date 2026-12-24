@@ -123,7 +123,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     rw [hlen]; exact layoutOf_le _ c
   have v1 : (Pi1.Complete.layoutOf s.out.layouts .c1).vars = (c1Shape s.trace.shape).n := by
     show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c1).vars = _
-    rw [layoutOf_c1, c1Shape_traceOf s.htrace]
+    rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1, c1Shape_traceOf s.htrace]
     rfl
   have v2 : (Pi1.Complete.layoutOf s.out.layouts .c2).vars = (c2Shape deployment.shape s.c2).n := by
     show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c2).vars = _
@@ -131,7 +131,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     rfl
   have v3 : (Pi1.Complete.layoutOf s.out.layouts .setup).vars = (setupShape deployment.shape).n := by
     show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .setup).vars = _
-    rw [layoutOf_setup]
+    rw [Pi1.Complete.Good.layoutOf_layoutsOf_setup]
     rfl
   have l1 := hle .c1
   have l2 := hle .c2

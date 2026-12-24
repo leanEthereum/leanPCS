@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/UniStatement/UniStatement/FlockFacts.lean` (the leanerVM-`mumbai`-based tree) onto
+-- Ported from `formal/UniStatement/UniStatement/FlockFacts.lean` (the leanerVM-`mumbai`-based tree) onto
 -- leanVM `3f48028f`'s pins and Clean `b41c196b`.
 -- Moved from `formal/FlockSound`'s
 -- `FlockSoundUni/TxBasic.lean` (`sub_eq_add_E`, `ofLane_zero`, `ofLane_xor`,

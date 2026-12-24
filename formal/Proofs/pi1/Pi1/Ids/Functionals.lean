@@ -35,8 +35,6 @@ theorem functionalsCorrect_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) :
   · show FunctionalsCorrect 11
     exact ⟨size_coordinateFunctionals 11, by rw [cf11_eq]; exact cfCheck11⟩
 
-theorem ofK_pow' (a : K) (n : ℕ) : ofK (a ^ n) = ofK a ^ n := map_pow (algebraMap K E) a n
-
 theorem frobK_eq (x : K) : ∀ m, frobK x m = x ^ 2 ^ m
   | 0 => by simp [frobK]
   | m + 1 => by
@@ -69,7 +67,7 @@ theorem eval_yP_pointE {r : ℕ} (hf : FunctionalsCorrect r) (hr : r ≤ 32) {l 
   rw [hsz, eval_listSum, List.map_map, listSum_map_range]
   simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X]
   unfold pointE
-  simp only [← ofK_pow', ← LeanVM.Parameters.ofK_mul]
+  simp only [← FlockSound.ofK_pow, ← LeanVM.Parameters.ofK_mul]
   rw [← ofK_sum']
   have key : ∑ m ∈ range r, ((coordinateFunctionals r).getD l #[]).getD m 0 * point x ^ 2 ^ m =
       if x.testBit l then 1 else 0 := by

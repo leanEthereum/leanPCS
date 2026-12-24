@@ -50,8 +50,6 @@ theorem scalarOfBytes_scalarBytes (x : E) : scalarOfBytes (scalarBytes x) = x :=
     (show (wordBe x.c2.lane).length ≤ 16 by rw [length_wordBe]; omega)]
   simp [List.take_of_length_le, List.drop_eq_nil_of_le, length_wordBe, beWord_wordBe]
 
-theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by simp [scalarBytes, wordBe]
-
 /-! ## The reader at a writer's state -/
 
 /-- **Everything written is read**: the writer's invariant. -/
@@ -113,7 +111,7 @@ theorem read_on {c : KeccakChannel} (h : Written c) (x : E) (rest : Bytes) (Z : 
     (c.on (c.stream.toList ++ scalarBytes x ++ rest) Z).read =
       some (x, (c.write (scalarBytes x)).on ((c.write (scalarBytes x)).stream.toList ++ rest) Z) := by
   unfold KeccakChannel.read
-  rw [← length_scalarBytes x, take_on h]
+  rw [← Pi1.Bytes.length_scalarBytes x, take_on h]
   simp [scalarOfBytes_scalarBytes]
 
 /-- **A root read**: its 40 bytes as the two scalars `next_root` reads. -/

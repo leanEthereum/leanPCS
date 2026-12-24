@@ -13,10 +13,10 @@ At a function `g` (the permutation as the run reads it), the honest run of a dep
 coordinate), and after `C2`'s commitment the point's five (`pointAt`: `t` and the ring map's `f_0 … f_3`). The
 challenges are **degenerate** (`Degenerate tBad`) when
 
-* `β` makes a pulled tuple's fingerprint, or the initial state's, vanish (`BadBetaAt`: fork R's `Core.BadBeta` of
+* `β` makes a pulled tuple's fingerprint, or the initial state's, vanish (`BadBetaAt`: `Core.BadBeta` of
   the honest trace, at most `|pulled| + 1` values of `β` for given `α`, `Core.badBeta_card`), or
 * `t` is degenerate for the deployment's shape (`BadTAt tBad`: `tBad shape t`; the quotient identities need none,
-  fork R3, so `tBad` may be empty; fork R's `BadT` and R3's restricted one are instances).
+  so `tBad` may be empty; `BadT` is an instance).
 
 Each is decided by the answer of the permutation's call on a single block: the bus draw hashes the state, the six
 counts, `C1`'s root and its out-of-domain answer (`32 + 24 + 40 + 24 = 120` bytes), the point draw the state, `C2`'s

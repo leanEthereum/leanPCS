@@ -8,6 +8,7 @@ module
 public import Pi1.Rounds.Sumcheck
 public import Pi1.Rounds.RecStatement
 public import LeanVM.Parameters.Field
+public import KeccakVmProofs.KeccakArith.Sha3Table
 
 @[expose] public section
 
@@ -51,8 +52,6 @@ theorem narrowE_limb1 (x : E) : (narrowE x).limb 1 = x.limb 1 := rfl
 theorem narrowE_limb2 (x : E) :
     (narrowE x).limb 2 = K.ofLane ((x.limb 2).lane &&& 0xFFFFFFFF) := rfl
 
-theorem K_ofLane_lane (a : K) : K.ofLane a.lane = a := rfl
-
 theorem K_lane_ofLane (w : UInt64) : (K.ofLane w).lane = w := rfl
 
 /-- A 64-bit lane is its low `32` bits and its high `32`. -/
@@ -84,7 +83,7 @@ theorem eq_of_narrowE_eq {x y : E} (h : narrowE x = narrowE y) (ht : narrowTop x
     have hl : (x.limb 2).lane &&& 0xFFFFFFFF = (y.limb 2).lane &&& 0xFFFFFFFF := by
       rw [← K_lane_ofLane ((x.limb 2).lane &&& 0xFFFFFFFF),
         ← K_lane_ofLane ((y.limb 2).lane &&& 0xFFFFFFFF), ← narrowE_limb2, ← narrowE_limb2, h]
-    rw [← K_ofLane_lane (x.limb 2), ← K_ofLane_lane (y.limb 2), uint64_eq_of_and_of_div hl ht]
+    rw [← KeccakArith.ofLane_lane (x.limb 2), ← KeccakArith.ofLane_lane (y.limb 2), uint64_eq_of_and_of_div hl ht]
   refine E.ext fun i => ?_
   fin_cases i
   · exact h0

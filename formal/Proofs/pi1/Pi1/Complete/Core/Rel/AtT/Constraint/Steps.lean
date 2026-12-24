@@ -119,11 +119,11 @@ def tableNext (gamma : E) (table : KeccakVm.Table) (p : E) : E :=
 
 theorem termValue_table (st : Stacks) (op c : ℕ) (pt : List E) (k : E) :
     termValue st (term (.table op c) pt k) = k * columnAt (st .c1) (.table op c) pt :=
-  termValue_col st (.table op c) (fun _ h ↦ by cases h) pt k
+  Pi1.Complete.Core.Values.termValue_term st (.table op c) (fun _ h ↦ by cases h) pt k
 
 theorem termValue_inverse (st : Stacks) (op : ℕ) (pt : List E) (k : E) :
     termValue st (term (.inverse op) pt k) = k * columnAt (st .c1) (.inverse op) pt :=
-  termValue_col st (.inverse op) (fun _ h ↦ by cases h) pt k
+  Pi1.Complete.Core.Values.termValue_term st (.inverse op) (fun _ h ↦ by cases h) pt k
 
 theorem accValue_push (st : Stacks) (known : E) (terms : Array (Term E)) (x : Term E) (p : E) :
     accValue st (known, terms.push x, p) = accValue st (known, terms, p) + termValue st x := by

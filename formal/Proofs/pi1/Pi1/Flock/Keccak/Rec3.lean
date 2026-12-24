@@ -5,6 +5,7 @@
 module
 
 public import Pi1.Flock.Keccak.Catch
+public import Pi1.Rounds.BusSq
 
 @[expose] public section
 
@@ -31,13 +32,6 @@ open UniStatement LeanVM.Parameters LeanVM.Semantics Finset Polynomial FlockSoun
 open LeanVM.Protocol (Column)
 
 variable {κ : ℕ}
-
-/-- **`squares` is the point of squares.** -/
-theorem squares_eq_ofFnK : ∀ (c : E) (n : ℕ), squares c n = List.ofFn (FlockSound.sqPt n c)
-  | _, 0 => by simp [squares]
-  | c, n + 1 => by
-    rw [squares, FlockSound.sqPt_succ, List.ofFn_succ, squares_eq_ofFnK (c * c) n]
-    simp [sq]
 
 /-! ## The expanded transcript -/
 
@@ -115,7 +109,7 @@ theorem parseK_expandK_τs (d : Done) (hd : d ≠ []) :
     (parseK κ (expandK κ d)).τs = FlockSound.sqPt (7 + κ) ((rd d 0).2.headD 0) := by
   funext a
   show (rd (expandK κ d) 0).2.getD a 0 = _
-  rw [rd_expandK_zero κ d hd, squares_eq_ofFnK, getD_ofFn_sqK _ _ _ a.isLt]
+  rw [rd_expandK_zero κ d hd, UniSound.squares_eq_ofFn, getD_ofFn_sqK _ _ _ a.isLt]
 
 /-! ## The bad family -/
 
