@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Flock.Rounds
 public import Pi1.Complete.Core.Flock.Main
+public import Pi1.Complete.Core.Flock.Term
 
 /-!
 # Flock's completeness on the honest prover

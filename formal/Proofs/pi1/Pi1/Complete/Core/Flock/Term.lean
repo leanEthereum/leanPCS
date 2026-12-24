@@ -1,0 +1,12 @@
+-- New here: Flock's terminal and its ring-switch claim on the honest prover.
+module
+
+public import Pi1.Complete.Core.Flock.Term.Fold
+public import Pi1.Complete.Core.Flock.Term.ZFold
+public import Pi1.Complete.Core.Flock.Term.Ring
+
+/-!
+# Flock's terminal and the slices' meaning
+
+The lincheck's top folds and `z` folded at the instance point, entry by entry (`Term/Fold`, `Term/ZFold`).
+-/
