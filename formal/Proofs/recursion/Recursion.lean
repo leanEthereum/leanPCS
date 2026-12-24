@@ -7,6 +7,7 @@ public import Recursion.Couple
 public import Recursion.Reduce
 public import Recursion.End
 public import Recursion.Main
+public import Recursion.Complete
 
 /-!
 # Recursion

@@ -1,0 +1,11 @@
+module
+
+public import Recursion.Complete.Defs
+public import Recursion.Complete.ProverNatural
+
+/-!
+# The recursion's completeness (WP-RC)
+
+`Defs`: what the recursion's completeness takes (`Pi1Honest`, `Deployed`) and its statement at a bound
+(`CompletenessWith`). `ProverNatural`: π2's honest prover through a monad morphism.
+-/
