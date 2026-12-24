@@ -1,0 +1,4 @@
+-- New here: π1-rec4's deterministic core, assembled from its pieces.
+module
+
+public import Pi1.Complete.Glue.Defs

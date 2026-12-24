@@ -59,6 +59,8 @@ public import Pi1.Complete.TraceShape
 public import Pi1.Complete.Residual
 public import Pi1.Complete.Core.Flock
 public import Pi1.Complete.Core.Trace
+-- WP-π1c glue fork G: the deterministic core assembled from its pieces.
+public import Pi1.Complete.Glue
 
 /-!
 # Pi1
