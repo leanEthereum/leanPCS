@@ -7,9 +7,9 @@ import Pi1.Complete.Sync
 /-!
 # π2's verifier off its chain on the block fold's honest stream
 
-`Pi2.Sound.verifyCore .block` on the honest stream (the reads, `W`'s and `Q`'s commitments, `P`'s coefficients and
-the half row) and any five states is the block fold's tail at the states' challenges (`verifyCore_block_honest`); on
-the honest coefficients and half row (`blockStreamOf`) it refuses only at a degenerate `α`, `t` or `x`
+`Pi2.Sound.verifyCore .block` on the block fold's honest stream and any five states is the block fold's tail at the
+states' challenges (`Pi2.Complete.Alg.verifyCore_block_honest`); on the honest coefficients and half row
+(`blockStreamOf`) it refuses only at a degenerate `α`, `t` or `x`
 (`verifyCore_block_refused`: `Pi2.Complete.alphaBad`, `Pi2.Complete.Alg.tBadBlock`, `Pi2.Complete.Alg.xBadBlock`).
 -/
 
@@ -22,7 +22,7 @@ local notation "cB" => Pi2.Complete.Alg.comBytes
 
 open Polynomial Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open Pi2.Sound (verifyCore results chunks blocksOf blockBlocks headBlocks streamLen coreOf coreBlock viewBlock)
-open Pi2.Complete.Alg (honestHead comBytes_length chunks_head chunks_mid chunks_scalars
+open Pi2.Complete.Alg (honestHead verifyCore_block_honest
   coefBytes halfBytes blockInputsOf foldInputsOf tBadBlock xBadBlock blockHead)
 
 /-- **The block fold's honest stream** at `α, γ, t, x`: the reads, the commitments, `P`'s coefficients and the half
@@ -31,50 +31,6 @@ def blockStreamOf (inst : Instance) (claim reads : Bytes) (w : Array K) (wc qc :
     Bytes :=
   reads ++ cB wc ++ cB qc ++ coefBytes (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t) ++
     halfBytes (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t) μ
-
-/-- **The verifier off any five states on the block fold's stream**: the block fold's tail at their challenges. -/
-theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes) (hreads : reads.length = 120)
-    (wc qc : LeanPcs.Commitment) (c b : List E) (hc : c.length = 4) (hb : b.length = 16) (s1 s2 s3 s4 s5 : Bytes) :
-    verifyCore .block spec (statementWords publicInput)
-        (reads ++ cB wc ++ cB qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes)
-        [s1, s2, s3, s4, s5] =
-      Pi2.Piop.blockTail spec (honestHead publicInput reads wc qc (Pi1.challengeOf s1) (Pi1.challengeOf s2)
-        (Pi1.challengeOf s3)) c (Pi1.challengeOf s4) b.toArray (Pi1.challengeOf s5) := by
-  have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc]
-  have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hb]
-  have hlen : (reads ++ cB wc ++ cB qc ++ c.flatMap Pi1.scalarBytes ++
-      b.flatMap Pi1.scalarBytes).length = 728 := by simp [hreads, comBytes_length, hC, hB]
-  have hsl : streamLen .block = 728 := rfl
-  simp only [verifyCore, hsl, hlen, ↓reduceIte, coreOf]
-  have hcs := chunks_scalars (reads ++ cB wc ++ cB qc) (b.flatMap Pi1.scalarBytes) c 248
-    (by simp [hreads, comBytes_length])
-  have hbs := chunks_scalars (reads ++ cB wc ++ cB qc ++ c.flatMap Pi1.scalarBytes) [] b 344
-    (by simp [hreads, comBytes_length, hC])
-  rw [hc] at hcs
-  rw [hb] at hbs
-  simp only [List.append_nil, List.append_assoc] at hcs hbs
-  have hres : results (reads ++ cB wc ++ cB qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes)
-      0 blockBlocks [s1, s2, s3, s4, s5] =
-      [(chunks (reads ++ cB wc ++ cB qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes) 0
-          [40, 40, 40, 16, 24, 24], Pi1.challengeOf s1),
-       ([], Pi1.challengeOf s2),
-       (chunks (reads ++ cB wc ++ cB qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes) 184
-          [16, 24, 24], Pi1.challengeOf s3),
-       (c.map Pi1.scalarBytes, Pi1.challengeOf s4),
-       (b.map Pi1.scalarBytes, Pi1.challengeOf s5)] := by
-    simp only [results, blockBlocks, headBlocks, List.cons_append, List.nil_append, List.headD_cons, List.tail_cons,
-      List.sum_cons, List.sum_nil, List.sum_replicate, chunks]
-    norm_num
-    simp only [List.append_assoc] at *
-    exact ⟨hcs, hbs⟩
-  rw [show blocksOf Fold.block = blockBlocks from rfl]
-  erw [hres]
-  simp only [List.append_assoc]
-  rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _)]
-  match c, hc, b, hb with
-  | [c0, c1, c2, c3], _, [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], _ =>
-    simp only [coreBlock, viewBlock, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes, Option.bind_some,
-      honestHead]
 
 /-- **The block fold's honest stream refused off its chain's states**: `α` (the first state's challenge) is
 degenerate, or `t` (the third's) at the witness, or `x` (the fourth's) at the witness, `α`, `γ`, `t`. -/

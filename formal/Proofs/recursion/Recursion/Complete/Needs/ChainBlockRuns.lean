@@ -207,38 +207,8 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
       h0.mono fun e he ↦ by simp [he], h1.mono fun e he ↦ by simp [he], h2.mono fun e he ↦ by simp [he],
       h3.mono fun e he ↦ by simp [he], h4.mono fun e he ↦ by simp [he], h0'.mono fun e he ↦ by simp [he],
       hk.mono fun e he ↦ by simp [he], hv.symm⟩
-  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun sCom T6 ↦ ?_
-  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun pw T7 ↦ ?_
-  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun ps T8 ↦ ?_
-  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun pq T9 ↦ ?_
-  have hc6 := always_recorded_checkTWith d b.1 (frameOf b.2.1 b.2.2.1 ⟨r2.2.data,
-    (((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip [pw, ps, pq]⟩) hr
-  refine alwaysR_lift_bind (R := fun r T ↦ ∀ h, r.1 = some h → ∃ input P d0 sts,
-      Frame.piopInput (frameOf b.2.1 b.2.2.1 ⟨r2.2.data,
-        (((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip [pw, ps, pq]⟩).data = some input ∧
-      Spec.Pi2.publicInputOf (input.take claimBytesLen) = some P ∧
-      KRun T ((instanceAt d b.1).spec.fold.name ++ (instanceAt d b.1).iv ++ input.take claimBytesLen) d0 ∧
-      KChain T (stateOf d0) (Pi2.Sound.segs (input.drop claimBytesLen) 0 0 Pi2.Sound.headBlocks) sts ∧
-      headOfRs (statementWords P) (Pi2.Sound.results (input.drop claimBytesLen) 0 Pi2.Sound.headBlocks sts) = some h)
-    _ hc6 fun r T10 hr10 ↦ ?_
-  refine alwaysR_pure _ fun hc ↦ ?_
-  obtain ⟨⟨hpi, -, -, ha, hz⟩, -, hs⟩ := hc
-  rcases hs with hs | ⟨-, h, hh, hb⟩
-  · cases hs
-  right
-  obtain ⟨input, P, d0'', sts, hin, hP', k0, kc, khead⟩ := hr10 h hh
-  have hpi' : b.2.1.publicInput.length = 32 := hpi
-  obtain ⟨hk32, hm32, hkz, hcl, -⟩ := claimOf_facts hpi' ha hz
-  set L := b.2.2.1.openings.map Prod.fst ++ ((((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip
-      [pw, ps, pq]).map Prod.fst
-  have hS : (Frame.pcsStatement L).length = 40 :=
-    PcsUse.Honest.pcsStatement_length (fun x ↦ keccakF1600 x) L
-  change Frame.piopInput (Frame.proofFrame (claimOf b.2.1) (Frame.pcsStatement L) r2.2.data) = some input at hin
-  rw [(frame_parse32 hk32 hm32 hkz hS).1] at hin
-  obtain rfl := Option.some.inj hin
-  rw [List.take_left' hcl] at k0
-  rw [List.drop_left' hcl] at kc khead
-  exact (frame_hitA (by omega) k0 kc khead hb).mono fun e he ↦ by simp [he]
+  exact (alwaysR_after_verify d program b hr wCom qCom r2.2.data (by omega) reduced).mono
+    fun _ _ h hc ↦ Or.inr ((h hc).mono fun e he ↦ by simp [he])
 
 end Recursion.Complete
 
