@@ -69,13 +69,12 @@ theorem weightTable_eq (claim : Combined E) (layout : StackLayout) (rm : List E)
       (Array.replicate (2 ^ layout.vars) (0 : E), [])).1 := by
   unfold weightTable
   dsimp only
-  rw [foldl_congr2 _ (wStep claim layout (linearImages (ringCoefficients rm)) (qfOf layout).1 (qfOf layout).2)]
-  · rfl
-  · intro acc tm
-    obtain ⟨table, cache⟩ := acc
-    obtain ⟨column, p, twist, coefficient⟩ := tm
-    unfold wStep qfOf
-    cases column <;> rfl
+  rw [foldl_congr2 _ (wStep claim layout (linearImages (ringCoefficients rm)) (qfOf layout).1 (qfOf layout).2)
+    fun acc tm ↦ ?_]
+  obtain ⟨table, cache⟩ := acc
+  obtain ⟨column, p, twist, coefficient⟩ := tm
+  unfold wStep qfOf rowTableC
+  cases column <;> rfl
 
 /-! ## The cache -/
 
@@ -151,9 +150,7 @@ theorem wStep_row (claim : Combined E) (layout : StackLayout) (images : Array E)
         (coefficient * limbBasisE.getD x.1 0) (rowTableC claim images cache p (Pi1.Ids.lv layout column) twist).1)
         table, (rowTableC claim images cache p (Pi1.Ids.lv layout column) twist).2) := by
   unfold wStep
-  split
-  · rename_i j h; exact absurd h (hcol j)
-  · rfl
+  cases column <;> first | exact absurd rfl (hcol _) | rfl
 
 theorem termEntry_row (claim : Combined E) (layout : StackLayout) (images : Array E) (tm : Column × ℕ × ℕ × E)
     (u : ℕ) (hcol : ∀ j, tm.1 ≠ .qflockSlot j) :
@@ -162,10 +159,9 @@ theorem termEntry_row (claim : Combined E) (layout : StackLayout) (images : Arra
         if x.2.2 ≤ u ∧ u < x.2.2 + (rowTab claim images tm.2.1 (Pi1.Ids.lv layout tm.1) tm.2.2.1).size then
           tm.2.2.2 * limbBasisE.getD x.1 0 *
             (rowTab claim images tm.2.1 (Pi1.Ids.lv layout tm.1) tm.2.2.1).getD (u - x.2.2) 0 else 0).sum := by
+  obtain ⟨column, p, twist, coefficient⟩ := tm
   unfold termEntry
-  split
-  · rename_i j h; exact absurd h (hcol j)
-  · rfl
+  cases column <;> first | exact absurd rfl (hcol _) | rfl
 
 /-- **A step adds its term's entry**, keeps the size and the cache's invariant. -/
 theorem wStep_getD (claim : Combined E) (layout : StackLayout) (images : Array E)
