@@ -155,8 +155,68 @@ theorem tabsAt_tables0 (hsize : ∀ x ∈ combined, (stk x.1).size = 2 ^ (layout
     exact hext _ (layoutOf layouts (combined.get ⟨k, hk⟩).1).vars
       (by rw [Array.size_map]; exact hsize _ (List.get_mem _ _)) (hV _)
 
+/-- **The batch, prover and verifier**: when the verifier's target is the sum of products at the empty point, the
+prover makes a point of every variable and the stacks' values (each its stack's fold at its own variables); it writes
+bytes `B` that the verifier's `batch` reads at the reader of the stream, returning `batchEndE`'s openings at that point
+with the claim `P.T` there and requiring `batchEndE`'s terminal zero. -/
+theorem batch_sync (g : KeccakState → KeccakState) (c : KeccakChannel) (hc : Written c)
+    (hsize : ∀ x ∈ combined, (stk x.1).size = 2 ^ (layoutOf layouts x.1).vars)
+    (hpos : ∀ x ∈ combined, 0 < (layoutOf layouts x.1).vars)
+    (htarget : batchTargetE combined lambda = (prodOf combined layouts ringMap lambda stk).T []) :
+    ∃ (point values : List E) (c' : KeccakChannel) (B : Bytes),
+      (Spec.Pi1.Prover.batchProve (permOf g) combined layouts ringMap lambda stk).run c =
+        pure (some (point, values), c') ∧
+      Written c' ∧ c'.stream.toList = c.stream.toList ++ B ∧ point.length = batchVarsOf layouts ∧
+      values.length = combined.length ∧
+      (∀ k (hk : k < combined.length), values.getD k 0 = foldAll ((prodOf combined layouts ringMap lambda stk).B k)
+        (point.take (layoutOf layouts (combined.get ⟨k, hk⟩).1).vars) 0) ∧
+      ∀ (rest : Bytes) (Z : Array E),
+        runC (batch combined layouts ringMap lambda : ChannelM Id _) (permOf g) (R c (B ++ rest) Z) =
+          pure (.ok (batchEndE combined layouts ringMap lambda point
+              ((prodOf combined layouts ringMap lambda stk).T point) values).1,
+            R c' rest (Z.push (batchEndE combined layouts ringMap lambda point
+              ((prodOf combined layouts ringMap lambda stk).T point) values).2)) := by
+  set P := prodOf combined layouts ringMap lambda stk
+  have hs : ∀ k < P.n, (scalesOf combined lambda).getD k 0 = P.coef k := fun k hk ↦ by
+    simp [scalesOf, prodOf, P] at hk ⊢; simp [hk]
+  obtain ⟨t', r, cR, BR, recs, hrun, hT, hvars, hr, hcR, hstr, hread, hpt, hcl⟩ :=
+    rounds_sync g (scalesOf combined lambda) hs (tables0 combined layouts ringMap stk)
+      (tabsAt_tables0 combined layouts ringMap lambda stk hsize) c hc
+  set vals := t'.values.toList
+  have hvl : vals.length = combined.length := by simp [vals, hT.nvalues, P, prodOf]
+  refine ⟨r, vals, cR.write (scalarsBytes vals), BR ++ scalarsBytes vals, ?_, hcR.write _, ?_, hr, hvl,
+    fun k hk ↦ ?_, fun rest Z ↦ ?_⟩
+  · rw [batchProve_eq, target_eq, htarget, StateT.run_bind]
+    change (Spec.Pi1.Prover.batchRounds (permOf g) (scalesOf combined lambda) P.vars P.vars
+      (tables0 combined layouts ringMap stk, [], P.T [])).run c >>= _ = _
+    rw [hrun]
+    simp only [pure_bind, StateT.run_bind, sendAll_run]
+    rfl
+  · rw [write_stream, hstr, List.append_assoc]
+  · have hk' : k < P.n := by simp [P, prodOf, hk]
+    have hvk : t'.vars.getD k 0 = (layoutOf layouts (combined.get ⟨k, hk⟩).1).vars := by
+      rw [hvars]; simp only [tables0]; rw [getD_toArray_map _ _ _ _ hk]
+    rw [show vals.getD k 0 = t'.values.getD k 0 by simp [vals, Array.getD_eq_getD_getElem?],
+      hT.vals k hk' (by rw [hvk]; exact hpos _ (List.get_mem _ _))
+        (by rw [hvk, hr]; exact layoutOf_le layouts _), hvk]
+  · rw [batch_eq, runC_bind, List.append_assoc]
+    change runC (batchRoundsRead (m := Id) P.vars) (permOf g) (R c (BR ++ (scalarsBytes vals ++ rest)) Z) >>= _ = _
+    rw [hread]
+    simp only [pure_bind]
+    rw [runC_bind, ← hvl, runC_nextScalars_R g hcR vals rest Z]
+    simp only [pure_bind]
+    rw [show (sumcheckPairsE (batchTargetE combined lambda) 2 (batchVarsOf layouts) recs).1 = r from
+      by rw [htarget]; exact hpt, show (sumcheckPairsE (batchTargetE combined lambda) 2 (batchVarsOf layouts)
+        recs).2.2 = P.T r from by rw [htarget]; exact hcl]
+    rw [runC_bind, runC_requireZero]
+    simp only [pure_bind, runC_pure]
+    rfl
+
 end Batch
 
 end Pi1.Complete
 
 end
+
+/-- info: 'Pi1.Complete.batch_sync' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.batch_sync

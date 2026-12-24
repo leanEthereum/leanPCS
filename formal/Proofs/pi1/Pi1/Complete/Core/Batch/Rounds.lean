@@ -147,13 +147,14 @@ theorem pairs_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Lis
         recs.length = n ∧ more.length = 2 * n ∧
         (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars (n + fuel) (t, r, P.T r)).run c =
           (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars fuel (t', r ++ more, P.T (r ++ more))).run c' ∧
-        Written c' ∧ TabsAt P (r ++ more) t' ∧ c'.stream.toList = c.stream.toList ++ recsBytes recs ∧
+        Written c' ∧ TabsAt P (r ++ more) t' ∧ t'.vars = t.vars ∧ c'.stream.toList = c.stream.toList ++ recsBytes recs ∧
         (∀ (rest : Bytes) (Z : Array E), runC ((List.range n).mapM fun _ ↦ pairRound (m := Id)) (permOf g)
           (R c (recsBytes recs ++ rest) Z) = pure (.ok recs, R c' rest Z)) ∧
         recs.foldl pairStepE (pt, ch, P.T r) = (pt ++ more.toArray, ch ++ (recs.map (·.2)).toArray,
           P.T (r ++ more))
   | 0, fuel, t, r, c, pt, ch, hc, h, _ => by
-    refine ⟨[], t, [], c, rfl, rfl, by simp, hc, by simpa using h, by simp [recsBytes], fun rest Z ↦ ?_, by simp⟩
+    refine ⟨[], t, [], c, rfl, rfl, by simp, hc, by simpa using h, rfl, by simp [recsBytes], fun rest Z ↦ ?_,
+      by simp⟩
     simp [recsBytes, runC_pure]
   | n + 1, fuel, t, r, c, pt, ch, hc, h, hn => by
     have hr : r.length + 2 ≤ P.vars := by omega
@@ -165,11 +166,11 @@ theorem pairs_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Lis
     set u := Spec.Pi1.Prover.pairPointE z
     obtain ⟨hT, hclaim⟩ := pair_next h hr scales hs z
     have hc1 : Written s.2 := written_sample (hc.write _) g
-    obtain ⟨recs, t', more, c', hl, hm, hrun, hc', hT', hstr, hread, hfold⟩ :=
+    obtain ⟨recs, t', more, c', hl, hm, hrun, hc', hT', hvars, hstr, hread, hfold⟩ :=
       pairs_sync g scales hs n fuel _ _ s.2 ((pt.push u.1).push u.2) (ch.push z) hc1 hT (by simp; omega)
     simp only [List.append_assoc, List.cons_append, List.nil_append] at hrun hT' hfold
-    refine ⟨(msg, z) :: recs, t', u.1 :: u.2 :: more, c', by simp [hl], by simp [hm]; omega, ?_, hc', hT', ?_,
-      fun rest Z ↦ ?_, ?_⟩
+    refine ⟨(msg, z) :: recs, t', u.1 :: u.2 :: more, c', by simp [hl], by simp [hm]; omega, ?_, hc', hT', hvars,
+      ?_, fun rest Z ↦ ?_, ?_⟩
     · rw [show n + 1 + fuel = (n + fuel) + 1 by omega, pair_run g h hr scales hs (n + fuel) c]
       dsimp only
       rw [hclaim]
@@ -331,12 +332,12 @@ theorem rounds_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Li
       (recs : List (List E × E)),
       (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars P.vars (t, [], P.T [])).run c =
         pure (some (t', r, P.T r), c') ∧
-      TabsAt P r t' ∧ r.length = P.vars ∧ Written c' ∧ c'.stream.toList = c.stream.toList ++ B ∧
+      TabsAt P r t' ∧ t'.vars = t.vars ∧ r.length = P.vars ∧ Written c' ∧ c'.stream.toList = c.stream.toList ++ B ∧
       (∀ (rest : Bytes) (Z : Array E), runC (batchRoundsRead (m := Id) P.vars) (permOf g) (R c (B ++ rest) Z) =
         pure (.ok recs, R c' rest Z)) ∧
       (sumcheckPairsE (P.T []) 2 P.vars recs).1 = r ∧ (sumcheckPairsE (P.T []) 2 P.vars recs).2.2 = P.T r := by
   set np := P.vars / 2
-  obtain ⟨recs, t1, more, c1, hl, hm, hrun, hc1, hT1, hstr1, hread1, hfold1⟩ :=
+  obtain ⟨recs, t1, more, c1, hl, hm, hrun, hc1, hT1, hv1, hstr1, hread1, hfold1⟩ :=
     pairs_sync g scales hs np (P.vars - np) t [] c #[] #[] hc h (by simp; omega)
   simp only [List.nil_append] at hrun hT1 hfold1
   have hfuel : (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars P.vars (t, [], P.T [])).run c =
@@ -352,7 +353,7 @@ theorem rounds_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Li
     set z := narrow sm.1
     have hlast := last_eval hT1 (by omega) scales hs z
     refine ⟨t1.fold z more.length, more ++ [z], sm.2, recsBytes recs ++ scalarsBytes [q.1, q.2],
-      recs ++ [([q.1, q.2], z)], ?_, hT1.fold (by omega) z, by simp; omega,
+      recs ++ [([q.1, q.2], z)], ?_, hT1.fold (by omega) z, hv1, by simp; omega,
       written_sample (hc1.write _) g, ?_, fun rest Z ↦ ?_, ?_, ?_⟩
     · rw [hfuel, hrun, show P.vars - np = (P.vars - np - 1) + 1 by omega, last_run g hlen scales _ _ c1]
       dsimp only
@@ -376,7 +377,7 @@ theorem rounds_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Li
       exact hlast
   · -- no last round
     have hlen : more.length = P.vars := by omega
-    refine ⟨t1, more, c1, recsBytes recs, recs, ?_, hT1, hlen, hc1, hstr1, fun rest Z ↦ ?_, ?_, ?_⟩
+    refine ⟨t1, more, c1, recsBytes recs, recs, ?_, hT1, hv1, hlen, hc1, hstr1, fun rest Z ↦ ?_, ?_, ?_⟩
     · rw [hfuel, hrun, end_run g scales P.vars _ _ _ _ hlen]
     · unfold batchRoundsRead
       rw [runC_bind, hread1]
