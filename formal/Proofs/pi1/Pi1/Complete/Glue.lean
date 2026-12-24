@@ -9,6 +9,7 @@ public import Pi1.Complete.Glue.Back
 public import Pi1.Complete.Glue.Prover
 public import Pi1.Complete.Glue.Verify
 public import Pi1.Complete.Glue.End
+public import Pi1.Complete.Glue.Prefix
 
 /-!
 # π1-rec4's deterministic core, assembled
@@ -28,4 +29,6 @@ degenerate point draw (`BadT`).
 * `Prover`: the staged prover at `g` opens `C1`, `C2`, the setup (`proveAt_eq`);
 * `Verify`: the verifier at `g` accepts the honest stream (`verifyWith_honest`);
 * `End`: the claims are the openings' (`claims_eq`), and the core (`coreFacts_of_pieces`).
+* `Prefix`: the verifier's prefix on the honest stream (`prefixRun_of`: `PrefixRun` from `FlockComplete` and the evaluated
+  `readsAgree`).
 -/
