@@ -16,7 +16,7 @@ public import PcsUse.Claim
   `LeanPcs.Complete.verifyFoldsWith_prove`), at valid shapes: every opening of an honest proof at `g` is accepted at
   `g` (`proveAt_openings`).
 * **`coreAccepts_of_coreFacts`**: `CoreFacts → CoreAccepts`; so **`completeness_of_coreFacts`**:
-  `Security.Pi1.Completeness` from `CoreFacts Bad` and `BadBound Bad badBound`.
+  `Security.Pi1.Completeness` from `CoreFacts Bad` and `BadBound Bad badBound2`.
 -/
 
 @[expose] public section
@@ -250,7 +250,7 @@ theorem coreAccepts_of_coreFacts {Bad : (KeccakState → KeccakState) → Deploy
 /-- **π1-rec4's completeness from the deterministic core** and the degenerate challenges' bound: everything else (the
 staged run, the games, the three openings at `2^33` honest calls, the residual at a function) proved. -/
 theorem completeness_of_coreFacts {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
-    (hC : CoreFacts Bad) (hB : BadBound Bad badBound) : Security.Pi1.Completeness :=
+    (hC : CoreFacts Bad) (hB : BadBound Bad badBound2) : Security.Pi1.Completeness :=
   completeness_of_core' (coreAccepts_of_coreFacts hC) hB openingBounds proverCalls_le
 
 end Pi1.Complete

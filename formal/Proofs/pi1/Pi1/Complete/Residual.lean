@@ -341,24 +341,30 @@ theorem completeness_of_core {Bad : (KeccakState → KeccakState) → Deployment
     (hO : OpeningBounds C) (hb : ∀ Q, boundOf ε C Q ≤ completenessBound Q) : Security.Pi1.Completeness :=
   completeness_of_parts C ε hε hO (residual_of_core hε hC hB) hb
 
-/-- **The degenerate challenges' bound** `Security.Pi1.completenessBound` charges: `2^-160` a call of `Q + 2^34`. -/
+/-- **The degenerate challenges' bound** of the fresh challenges: `2^-160` a call of `Q + 2^34`. -/
 def badBound (Q : Nat) : ℚ := ((Q : ℚ) + 2 ^ 34) / 2 ^ 160
 
 theorem badBound_nonneg (Q : Nat) : 0 ≤ badBound Q := by unfold badBound; positivity
 
+/-- **The degenerate challenges' bound** `Security.Pi1.completenessBound` charges: `2^-160` a call of `Q + 2^34`, and
+`2^-318` a pair of them (the binding's collisions). -/
+def badBound2 (Q : Nat) : ℚ := badBound Q + ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 318
+
+theorem badBound2_nonneg (Q : Nat) : 0 ≤ badBound2 Q := by unfold badBound2 badBound; positivity
+
 /-- **The bounds' arithmetic**: with the honest run's calls before an opening at most `2^33`, the parts' bound is
 `Security.Pi1.completenessBound`. -/
-theorem boundOf_le {C : Nat} (hC : C ≤ 2 ^ 33) (Q : Nat) : boundOf badBound C Q ≤ completenessBound Q := by
-  unfold boundOf completenessBound badBound
+theorem boundOf_le {C : Nat} (hC : C ≤ 2 ^ 33) (Q : Nat) : boundOf badBound2 C Q ≤ completenessBound Q := by
+  unfold boundOf completenessBound badBound2 badBound
   exact add_le_add le_rfl (mul_le_mul_of_nonneg_left (completenessBound_mono (show Q + C ≤ Q + 2 ^ 33 by omega))
     (by norm_num : (0 : ℚ) ≤ 3))
 
 /-- **π1-rec4's completeness** from the deterministic core (`CoreAccepts`), the degenerate challenges' bound at
-`badBound` (`BadBound`) and the openings' bound at the honest run's calls (`OpeningBounds`, at most `2^33` calls). -/
+`badBound2` (`BadBound`) and the openings' bound at the honest run's calls (`OpeningBounds`, at most `2^33` calls). -/
 theorem completeness_of_core' {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
-    {C : Nat} (hC : CoreAccepts Bad) (hB : BadBound Bad badBound) (hO : OpeningBounds C) (hCle : C ≤ 2 ^ 33) :
+    {C : Nat} (hC : CoreAccepts Bad) (hB : BadBound Bad badBound2) (hO : OpeningBounds C) (hCle : C ≤ 2 ^ 33) :
     Security.Pi1.Completeness :=
-  completeness_of_core badBound_nonneg hC hB hO (boundOf_le hCle)
+  completeness_of_core badBound2_nonneg hC hB hO (boundOf_le hCle)
 
 end Pi1.Complete
 

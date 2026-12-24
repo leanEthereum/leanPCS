@@ -7,6 +7,7 @@ public import Pi1.Complete.Core.Flock.Complete
 public import Pi1.Complete.Core.Flock.End
 public import Pi1.Complete.Core.Flock.Term
 public import Pi1.Complete.Core.Flock.Witness
+public import Pi1.Complete.Core.Flock.Lin
 
 /-!
 # Flock's completeness on the honest prover
