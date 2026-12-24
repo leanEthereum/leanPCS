@@ -322,8 +322,8 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
   rw [mOf_relations] at hm
   obtain ⟨-, -, -, h4⟩ := mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
     tables (#[], #[]) vals hlen
-  obtain ⟨v, hv1, hv2, hv3⟩ := h4 o (by rw [tables_length]; exact ho)
-  have htab : tables[o]'(by rw [tables_length]; exact ho) = tables.getD o default :=
+  obtain ⟨v, hv1, hv2, hv3⟩ := h4 o (by rw [tables_lengthE]; exact ho)
+  have htab : tables[o]'(by rw [tables_lengthE]; exact ho) = tables.getD o default :=
     (List.getD_eq_getElem _ _ _).symm
   rw [htab] at hv1 hv2 hv3
   have hparts : (mOf D s ch t vals).parts.toArray[o]! = (tablePartE (tables.getD o default)
@@ -333,9 +333,9 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
     rw [show (#[] : Array (TablePart E)).size + o = o by simp] at hv2
     exact hv2
   have hmem : tables.getD o default ∈ tables := by
-    rw [List.getD_eq_getElem _ _ (by rw [tables_length]; exact ho)]; exact List.getElem_mem _
+    rw [List.getD_eq_getElem _ _ (by rw [tables_lengthE]; exact ho)]; exact List.getElem_mem _
   have hlin : LinTable (tables.getD o default) = true := List.all_eq_true.mp linTable_tables _ hmem
-  have hop : (tables.getD o default).opcode = o := tables_opcode o ho
+  have hop : (tables.getD o default).opcode = o := tables_opcodeE o ho
   have hrel : ∀ rel ∈ (tablePartE (tables.getD o default) (D.shape.heights.getD (tables.getD o default).opcode 0)
       (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t) v).1.2, rel ∈ relsAt D s ch fd t vals :=
     fun rel h ↦ hm rel (by have h' : rel ∈ (tfOf D ch t vals).2 := hv3 rel h; simp [h'])
@@ -359,7 +359,7 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
   rw [hparts, e1, e2, hX]
   refine ⟨?_, ?_, fun c hc ↦ by rw [e3 c hc, hX]⟩ <;>
     simp only [pullP, pushP, Polynomial.eval_list_prod, List.map_map] <;>
-    exact congrArg List.prod (List.map_congr_left fun fl _ ↦ by simp [tupleP_eval])
+    exact congrArg List.prod (List.map_congr_left fun fl _ ↦ by simp [tupleP_evalE])
 
 /-- **Each heap block's leaf identity at `t`.** -/
 theorem blockP_eval (hS : MainShape D.shape) (hH : HeapOK D.shape) (hfit : CountsFit D.shape s.2)

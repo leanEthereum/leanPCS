@@ -168,7 +168,7 @@ theorem height_le_rW (S : Shape) (o : ℕ) : S.heights.getD o 0 ≤ S.constraint
 
 theorem logMemory_le_rW (S : Shape) : S.logMemory ≤ S.constraintVars := (foldl_max_ge _ _).1
 
-theorem tables_opcode : ∀ o < 6, (tables.getD o default).opcode = o := by decide
+theorem tables_opcode_lt : ∀ o < 6, (tables.getD o default).opcode = o := by decide
 
 /-! ## The lanes' slots, `JUMP`'s columns, the counters -/
 
@@ -303,10 +303,10 @@ theorem ofK_listProd (l : List K) : ofK l.prod = (l.map ofK).prod := map_list_pr
 theorem mem_zipIdx_get {α : Type} (l : List α) (i : ℕ) (hi : i < l.length) : (l[i], i) ∈ l.zipIdx :=
   List.mem_iff_getElem.mpr ⟨i, by simpa using hi, by simp [List.getElem_zipIdx]⟩
 
-theorem tables_length : tables.length = 6 := by decide
+theorem tables_length_eq : tables.length = 6 := by decide
 
 theorem tables_mem {o : ℕ} (ho : o < 6) : tables.getD o default ∈ tables := by
-  rw [List.getD_eq_getElem _ _ (by rw [tables_length]; exact ho)]
+  rw [List.getD_eq_getElem _ _ (by rw [tables_length_eq]; exact ho)]
   exact List.getElem_mem _
 
 theorem sha3_table : tables.getD opSha3 default = ⟨opSha3, sha3Columns, flushesSha3⟩ := rfl
@@ -379,7 +379,7 @@ theorem rowConstraints_of (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (s : 
     · rw [ofK_mul, ofK_add, ofK_one, ofK_zero']
       exact e2
   · -- the counters
-    have hop := tables_opcode o ho
+    have hop := tables_opcode_lt o ho
     have hmem : (liftP (D.shape.heights.getD o 0) D.shape.constraintVars, c1P D.shape c (.inverse o) *
         ((tables.getD o default).countColumns.map fun j ↦ c1P D.shape c (.table o j)).prod + 1) ∈
           tableConstraintsP D.shape c (tables.getD o default) := by

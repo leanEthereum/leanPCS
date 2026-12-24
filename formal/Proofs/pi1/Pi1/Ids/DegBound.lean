@@ -135,7 +135,7 @@ def m3 (S : Shape) : ℕ := varsMax (setupColumns S) fun _ ↦ true
 theorem layoutOf_c2 (S : Shape) :
     layoutOf S .c2 = StackLayout.new (c2Columns S.heap.h (chunks (constraintCount S)) (leafChunksOf S)) := rfl
 
-theorem layoutOf_setup (S : Shape) : layoutOf S .setup = StackLayout.new (setupColumns S) := rfl
+theorem layoutOf_setup_new (S : Shape) : layoutOf S .setup = StackLayout.new (setupColumns S) := rfl
 
 section Cols
 
@@ -156,7 +156,7 @@ theorem c2P_digits (column : Column) : (c2P S c2 column digitP).natDegree ≤ 2 
 theorem suP_le (column : Column) (pt : ℕ → Polynomial E) :
     (suP S setup column pt).natDegree ≤ ∑ l ∈ range (m3 S), (pt l).natDegree := by
   unfold suP
-  rw [layoutOf_setup]
+  rw [layoutOf_setup_new]
   exact colPoly_le _ _ _ _ _ (limbs_vars_le _ _ column rfl)
 
 /-- A point whose coordinates have degree at most `2^l`, a column at it: below `2^v`. -/

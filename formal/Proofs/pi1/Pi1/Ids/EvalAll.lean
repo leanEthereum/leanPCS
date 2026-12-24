@@ -39,12 +39,12 @@ theorem isPt_table (hlen : (tables.map tableReadsE).sum ≤ vals.length) (o : �
     IsPt D s ch fd t vals .c1 ((wOf D.shape t).take (D.shape.heights.getD o 0)) := by
   obtain ⟨-, -, -, h4⟩ := mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
     tables (#[], #[]) vals hlen
-  obtain ⟨v, hv1, -, hv3⟩ := h4 o (by rw [tables_length]; exact ho)
-  have htab : tables[o]'(by rw [tables_length]; exact ho) = tables.getD o default :=
+  obtain ⟨v, hv1, -, hv3⟩ := h4 o (by rw [tables_lengthE]; exact ho)
+  have htab : tables[o]'(by rw [tables_lengthE]; exact ho) = tables.getD o default :=
     (List.getD_eq_getElem _ _ _).symm
   rw [htab] at hv1 hv3
   have hmem : tables.getD o default ∈ tables := by
-    rw [List.getD_eq_getElem _ _ (by rw [tables_length]; exact ho)]; exact List.getElem_mem _
+    rw [List.getD_eq_getElem _ _ (by rw [tables_lengthE]; exact ho)]; exact List.getElem_mem _
   have hlin : LinTable (tables.getD o default) = true := List.all_eq_true.mp linTable_tables _ hmem
   obtain ⟨c0, hc0⟩ := List.exists_mem_of_ne_nil _ (sentColumns_ne o ho)
   obtain ⟨v0, hv0⟩ := tablePartE_sentRel _ hlin (D.shape.heights.getD (tables.getD o default).opcode 0)
@@ -55,7 +55,7 @@ theorem isPt_table (hlen : (tables.map tableReadsE).sum ≤ vals.length) (o : �
     exact Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl
       (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl h'))))))))))))
   have := isPt_of (c := .c1) hr (by simp [term, Column.commitment]) (List.mem_singleton_self _)
-  rw [tables_opcode o ho] at this
+  rw [tables_opcodeE o ho] at this
   exact this
 
 omit H in
@@ -109,7 +109,7 @@ theorem wP_eval (hE : EvalShape D)
     have hsize := (mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
       tables (#[], #[]) vals hlen).1
     have hparts : (tfOf D ch t vals).1.toList.length = 6 := by
-      rw [Array.length_toList]; exact hsize.trans (by simp [tables_length])
+      rw [Array.length_toList]; exact hsize.trans (by simp [tables_lengthE])
     have hev : EvOK D.shape c1 t (wOf D.shape t) (evAt D s c1 ch fd c2 t vals) (yOf D.shape t)
         (fun tm ↦ tm ∈ CR.terms) := by
       refine ⟨fun o ho c ↦ ?_, fun o ho ↦ ?_, fun k ↦ ?_, fun j g hg ↦ ?_⟩

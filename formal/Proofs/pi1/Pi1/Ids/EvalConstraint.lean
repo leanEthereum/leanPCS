@@ -62,7 +62,7 @@ structure EvOK (y : List E) (InF : Term E → Prop) : Prop where
 /-- A sent value of a table's part. -/
 def sentVal (part : TablePart E) (c : ℕ) : E := (part.sent.getD c none).getD default
 
-theorem eK_zero' : eK 0 = 0 := rfl
+theorem eK_zeroE : eK 0 = 0 := rfl
 
 /-! ## The folds keep their terms -/
 
@@ -149,7 +149,7 @@ theorem slotFold_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w 
       split_ifs with ho
       · ring
       · simp only [not_not] at ho
-        rw [ho, eK_zero']
+        rw [ho, eK_zeroE]
         ring
 
 theorem foldl_prod_map (f : ℕ → E) : ∀ (l : List ℕ) (c : E),
@@ -290,7 +290,7 @@ theorem constraintRelationE_read (pw : List E) (cv : E) (parts : List (TablePart
         (constraintRelationE S parts pw gamma t w cv).value =
       cSum gamma t 0 (constraintsP S c1 pw) + cv * w[S.constraintVars]! := by
   have hrw : S.constraintVars ≤ nD S := by unfold nD; omega
-  have hlen6 : tables.length = 6 := tables_length
+  have hlen6 : tables.length = 6 := tables_lengthE
   have hF' : ∀ tm ∈ ((tables.zip parts).foldl (constraintTableStepE S gamma t w) ((0 : E), (#[] : Array (Term E)),
       gamma ^ 0)).2.1, InF tm := fun tm htm ↦ hF tm (by
     unfold constraintRelationE
@@ -303,11 +303,11 @@ theorem constraintRelationE_read (pw : List E) (cv : E) (parts : List (TablePart
     simp only [List.getElem_zip]
     have ht : tables[i]'(by omega) = tables.getD i default := (List.getD_eq_getElem _ _ _).symm
     have hp : parts[i]'(by omega) = parts.getD i default := (List.getD_eq_getElem _ _ _).symm
-    rw [ht, hp, tables_opcode i hi]
-    refine ⟨hi, fun c hc ↦ by rw [hsent i hi c hc, tables_opcode i hi], fun hj ↦ ?_, ?_⟩
+    rw [ht, hp, tables_opcodeE i hi]
+    refine ⟨hi, fun c hc ↦ by rw [hsent i hi c hc, tables_opcodeE i hi], fun hj ↦ ?_, ?_⟩
     · have := List.all_eq_true.mp jump_sent (tables.getD i default) (by
         rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _)
-      rw [tables_opcode i hi] at this
+      rw [tables_opcodeE i hi] at this
       simp only [hj, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, List.contains_iff_mem] at this
       rw [hj]; exact this
     · rw [hw]; exact vanishingRatioE_eval S t _ hrw) 0 #[] 0 hF'

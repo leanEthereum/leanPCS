@@ -54,7 +54,7 @@ theorem monoVal_add (X : ℕ → E) (m : List ℕ) (a b : E) : monoVal X (m, a +
   unfold monoVal
   rcases m with _ | ⟨i, _ | ⟨j, _ | ⟨k, l⟩⟩⟩ <;> simp <;> ring
 
-theorem formP_eval (f : Form) (cols : ℕ → Polynomial E) (t : E) :
+theorem formP_evalE (f : Form) (cols : ℕ → Polynomial E) (t : E) :
     (formP f cols).eval t = formVal f (fun i ↦ (cols i).eval t) := by
   unfold formP formVal
   rw [eval_listSum, List.map_map]
@@ -62,12 +62,12 @@ theorem formP_eval (f : Form) (cols : ℕ → Polynomial E) (t : E) :
   obtain ⟨m, c⟩ := mc
   rcases m with _ | ⟨i, _ | ⟨j, _ | ⟨k, l⟩⟩⟩ <;> simp [monoVal]
 
-theorem tupleP_eval (tuple : List Form) (weights : List E) (cols : ℕ → Polynomial E) (t : E) :
+theorem tupleP_evalE (tuple : List Form) (weights : List E) (cols : ℕ → Polynomial E) (t : E) :
     (tupleP tuple weights cols).eval t = tupleVal tuple weights (fun i ↦ (cols i).eval t) := by
   unfold tupleP tupleVal
   rw [eval_listSum, List.map_map]
   refine congrArg List.sum (List.map_congr_left fun fw _ ↦ ?_)
-  simp [formP_eval]
+  simp [formP_evalE]
 
 theorem addAt_val (X : ℕ → E) : ∀ (l : List (List ℕ × E)) (m : List ℕ) (v : E),
     ((Form.addAt l m v).map (monoVal X)).sum = (l.map (monoVal X)).sum + monoVal X (m, v)
@@ -562,9 +562,9 @@ theorem tablePartE_sentRel (t : Table) (hlin : LinTable t = true) (r : ℕ) (wei
   exact ⟨v, flushFoldE_mono t (w.take r) weights beta S.1 _ _ _ _ (hs1 c v hv)⟩
 
 /-- The tables are the opcodes' (each its index), each with sent columns. -/
-theorem tables_opcode : ∀ o < 6, (tables.getD o default).opcode = o := by decide +kernel
+theorem tables_opcodeE : ∀ o < 6, (tables.getD o default).opcode = o := by decide +kernel
 
-theorem tables_length : tables.length = 6 := rfl
+theorem tables_lengthE : tables.length = 6 := rfl
 
 set_option maxRecDepth 100000 in
 theorem sentColumns_ne : ∀ o < 6, sentColumns (tables.getD o default) ≠ [] := by decide +kernel
