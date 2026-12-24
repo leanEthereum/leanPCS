@@ -12,7 +12,7 @@ The prefix before the merges (`nfRels`) reads and draws π1-rec4's first rounds 
 program (`π1`'s zeros, no tail), its result what the merge hazard reads: `t` (`C2`'s round's first challenge) and
 Flock's point, read off the rounds before `C2`'s with their roots dropped (`hazardOut`). **`nfRels_obsEq`**: the
 prefix, read through `tf` (its `t` and Flock's point), is observationally equal to `runW (preProg shape pw)
-(layout shape)` (the first part of `Pi1.Sound.Code.reduce_obsEq_of`).
+(layout shape)`, by the front it shares with `Pi1.Sound.Code.reduce_obsEq_of` (`Pi1.Sound.Code.front_obsEq`).
 -/
 
 @[expose] public section
