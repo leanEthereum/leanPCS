@@ -234,11 +234,12 @@ def RingReads : Prop :=
       (batchVarsOf (layoutsOf deployment.shape)) s.c1.words.toArray (mergedPoint (mine s.rels .c1) s.point)
       (targetE s.slices (ringMapOf s.pointDraw s.late))
 
-/-- **The batch reads every term of the honest relations at `t`** (forks D3, D4): on the honest stages, each term of
-a relation at `t` of commitment `c` reads its value (`TermReads`) at the merged point of `c`'s relations. -/
+/-- **The batch reads every term of the honest relations at `t`** (forks D3, D4): on the honest stages, off the
+slots' degenerate point draw, each term of a relation at `t` of commitment `c` reads its value (`TermReads`) at the
+merged point of `c`'s relations. -/
 def TermsRead : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
-  ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice,
+  ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice, ¬ s.BadY →
   ∀ c, ∀ r ∈ mine s.rels c,
     r ∈ honestRelations s.trace deployment.program s.c2 (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0)
       (s.bus.getD 2 0) (s.pointDraw.getD 0 0) →

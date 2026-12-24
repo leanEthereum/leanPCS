@@ -92,7 +92,7 @@ theorem mem_rels {s : Stages g deployment choice} {r : Relation E} (h : r ∈ s.
 theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment)
     (s : Stages g deployment choice)
     (hb : ¬ BadBeta s.trace deployment.program (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0))
-    (ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0)) :
+    (ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0)) (hy : ¬ s.BadY) :
     ∀ c, ∀ r ∈ mine s.rels c,
       RelReads (honestStacks s.trace.shape (c1Of s.trace) (setupOf s.trace deployment.program) s.c2)
         (Pi1.Complete.layoutOf s.out.layouts c) s.out.ringMap (batchVarsOf s.out.layouts) (s.stacks c)
@@ -109,7 +109,7 @@ theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : ch
       (s.bus.getD 1 0) (s.bus.getD 2 0) (s.pointDraw.getD 0 0) hb ht
     rw [s.hc2] at hc2'
     cases hc2'
-    exact Or.inr ⟨hall r h, P.terms g deployment hD choice ⟨hkv, hfit, hpi⟩ s c r hr h⟩
+    exact Or.inr ⟨hall r h, P.terms g deployment hD choice ⟨hkv, hfit, hpi⟩ s hy c r hr h⟩
   · subst h
     have hc1 : Commitment.c1 = c := by
       simpa [ringRelation, Relation.commitment, Column.commitment] using hc
@@ -171,7 +171,7 @@ theorem batch_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choic
     (fun x _ ↦ P.sizes g deployment hD choice hV s x.1) (fun x _ ↦ vars_pos hD x.1) hS
     (fun c ↦ limbsSmall_of deployment.shape hS c) (fun x hx tm htm j hj ↦ ?_)
     (weightsOnCube_layoutsOf deployment.shape hD _ _ _ _ (P.good g deployment hD choice hV s hy))
-    (relReads_of P hD hV s hb ht)
+    (relReads_of P hD hV s hb ht hy)
   obtain ⟨_, -, hlen, -⟩ := (P.good g deployment hD choice hV s hy x hx tm htm).slot j hj
   exact hlen
 
