@@ -2,6 +2,7 @@ module
 
 public import Security.Frame
 public import Spec.Pi1.Prover
+public import Spec.Pi1.Record
 public import Spec.Pi1.Data.Shapes
 
 /-!
@@ -15,10 +16,13 @@ accepted by leanPCS's verifier (`acceptsWith`).
   public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
   every program in scope (`Deployment.Valid`: `2^logBytecode`
   instructions, the last not a `JUMP`); bound `ksBound Q`, about `Q · 2^-136`.
+* **Knowledge soundness by the recorded graph** (`RecordedKnowledgeSoundness`): the same with π1 accepted by its
+  recorded graph (`recordedAcceptsWith`: `Spec.Pi1.record`, what π2's circuit runs); bound
+  `ksBound Q + hazardBound Q`, the graph differing from the verifier only by the merge hazard.
 * **Completeness** (`Completeness`) of the honest prover; bound `completenessBound Q`.
 
-π1 has no contract of its own: in the recursion π2's circuit runs its verifier with Keccak-f[1600] itself
-(`Security.Recursion`), and `acceptsWith` is used there with `fs` Keccak-f[1600].
+π1 has no contract of its own: in the recursion π2's circuit runs its recorded graph with Keccak-f[1600] itself
+(`Security.Recursion`), where π1 is accepted as `recordedAcceptsWith` accepts it with `fs` Keccak-f[1600].
 -/
 
 @[expose] public section
@@ -127,6 +131,48 @@ def KnowledgeSoundness (extractor : Extractor) : Prop :=
   ∀ (adversary : Adversary) (Q : Nat), (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
     Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment deployment adversary))
         (BreaksKnowledgeSoundness extractor deployment) ≤ ksBound Q
+
+/-! ## Knowledge soundness by the recorded graph -/
+
+/-- **π1 accepted by its recorded graph**, its Fiat–Shamir over `fs`: the contract's IV, then π1's recorded graph
+(`Spec.Pi1.record`, what π2's circuit runs) returns three claims; the openings are checked as in `acceptsWith`. -/
+def recordedAcceptsWith (fs : KeccakState → Rpm.Comp KeccakState) (deployment : Deployment)
+    (setup : LeanPcs.Commitment) (attempt : Attempt) : Rpm.Comp Bool := do
+  let iv ← Spec.Pi1.contractIvWith fs deployment.shape deployment.programIv setup
+  match ← (Spec.Pi1.record deployment.shape setup).runWith fs iv attempt.publicInput attempt.stream with
+  | none => pure false
+  | some claims =>
+    let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
+      LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+    return attempt.openings.map Prod.fst == claims && claims.all Spec.Frame.wellFormed && verdicts.all id
+
+/-- **The knowledge-soundness experiment by the recorded graph**: `knowledgeSoundnessExperiment` with π1 accepted by
+its recorded graph over the random permutation (`recordedAcceptsWith`). -/
+def recordedExperiment (deployment : Deployment) (adversary : Adversary) : Rpm.Comp Outcome := do
+  let (commitment, setupLog) ← setup deployment
+  match commitment with
+  | none => return ⟨default, setupLog, false⟩
+  | some commitment =>
+    let (attempt, log) ← Frame.recorded (adversary commitment)
+    let accepted ← recordedAcceptsWith Rpm.queryPermutation deployment commitment attempt
+    return ⟨attempt, setupLog ++ log, accepted⟩
+
+/-- **The merge hazard's bound** at `Q` calls of `π`, `π⁻¹`: π2's circuit runs π1's recorded graph
+(`Spec.Pi1.record`), whose merges of points are by node where the verifier's are by value; they differ only at a root
+`t` of `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree at most `2^17`, `p_0` drawn before `t` (`Pi1.Hazard`). `2^-174` a call
+for `t`, charged on the adversary's calls and `2^41` more (the setup's commitment, the verifier's prefix); the chain's
+collisions, quadratic: `(Q + 2^41) / 2^174 + (Q + 2^41)² / 2^250`. -/
+def hazardBound (Q : Nat) : Rat :=
+  ((Q : Rat) + 2 ^ 41) / 2 ^ 174 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 250
+
+/-- **Knowledge soundness of π1-rec4 accepted by its recorded graph** (as π2's circuit runs it), for the extractor
+`extractor`, at each reference shape and every program in scope: as `KnowledgeSoundness`, at
+`ksBound Q + hazardBound Q` (the graph differs from the verifier only by the merge hazard). -/
+def RecordedKnowledgeSoundness (extractor : Extractor) : Prop :=
+  ∀ deployment : Deployment, deployment.shape ∈ shapes → deployment.Valid →
+  ∀ (adversary : Adversary) (Q : Nat), (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
+    Rpm.Pr (Rpm.run (recordedExperiment deployment adversary))
+        (BreaksKnowledgeSoundness extractor deployment) ≤ ksBound Q + hazardBound Q
 
 /-! ## Completeness -/
 

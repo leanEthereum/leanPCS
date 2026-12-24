@@ -5,7 +5,7 @@ public import Pi1.Graph.Reads
 /-!
 # Simulating generic code
 
-The verifier's code is generic over `Channel S M`; on the paired run and on `E` it is the same code. Its simulation
+The verifier's code is generic over `Channel S M`; on the recorder and on `E` it is the same code. Its simulation
 composes:
 
 * the loops and maps: `List.foldlM`, `List.mapM`, `forIn` over a list, `List.filterMapM`, `List.flatMapM`, on
@@ -87,8 +87,8 @@ instance {α : Type} [Rel α α] [Rel.Data α] : Rel.Data (Option α) where
     · exact trivial
     · exact Rel.Data.refl (α := α) w _
 
-theorem Rel.default {w : Val} : Rel.R w (default : Nat × E) (default : E) :=
-  ⟨rfl, w.zero, w.pos⟩
+theorem Rel.default {w : Val} : Rel.R w (default : Nat) (default : E) :=
+  ⟨w.pos, w.zero⟩
 
 /-! ## Moving hypotheses to a larger valuation -/
 
@@ -183,7 +183,7 @@ elab "rel_split" : tactic => do
 
 /-! ## Loops -/
 
-theorem SimAt.foldlM {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : σ → ι → PM env σ}
+theorem SimAt.foldlM {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : σ → ι → RecordM σ}
     {g : σ' → ι' → ChannelM Id σ'}
     (hf : ∀ w' a b x x', w.Le w' → Rel.R w' a b → Rel.R w' x x' → SimAt env w' (f a x) (g b x')) :
     ∀ {xs : List ι} {xs' : List ι'} {a : σ} {b : σ'}, Rel.R w xs xs' → Rel.R w a b →
@@ -196,7 +196,7 @@ theorem SimAt.foldlM {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] 
       exact SimAt.bind (hf w a b x x' (Val.Le.refl w) hab hx) fun w' a' b' hw hab' ↦
         SimAt.foldlM (fun w'' a b x x' hw' ↦ hf w'' a b x x' (hw.trans hw')) (Rel.mono hw hxs) hab'
 
-theorem SimAt.mapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → PM env α} {g : ι' → ChannelM Id β}
+theorem SimAt.mapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → RecordM α} {g : ι' → ChannelM Id β}
     (hf : ∀ w' x x', w.Le w' → Rel.R w' x x' → SimAt env w' (f x) (g x')) :
     ∀ {xs : List ι} {xs' : List ι'}, Rel.R w xs xs' → SimAt env w (xs.mapM f) (xs'.mapM g)
   | [], [], _ => SimAt.pure List.Forall₂.nil
@@ -208,7 +208,7 @@ theorem SimAt.mapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f :
         SimAt.bind (SimAt.mapM (fun w'' x x' hw' ↦ hf w'' x x' (hw.trans hw')) (Rel.mono hw hxs))
           fun w'' as bs hw' habs ↦ SimAt.pure (List.Forall₂.cons (Rel.mono hw' hab) habs)
 
-theorem SimAt.forIn {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : ι → σ → PM env (ForInStep σ)}
+theorem SimAt.forIn {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : ι → σ → RecordM (ForInStep σ)}
     {g : ι' → σ' → ChannelM Id (ForInStep σ')}
     (hf : ∀ w' x x' a b, w.Le w' → Rel.R w' x x' → Rel.R w' a b → SimAt env w' (f x a) (g x' b)) :
     ∀ {xs : List ι} {xs' : List ι'} {a : σ} {b : σ'}, Rel.R w xs xs' → Rel.R w a b →
@@ -225,7 +225,7 @@ theorem SimAt.forIn {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {
 
 /-! ## Conditionals -/
 
-theorem SimAt.ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] {x₁ x₂ : PM env α}
+theorem SimAt.ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] {x₁ x₂ : RecordM α}
     {y₁ y₂ : ChannelM Id β} (h₁ : c → SimAt env w x₁ y₁) (h₂ : ¬c → SimAt env w x₂ y₂) :
     SimAt env w (if c then x₁ else x₂) (if c then y₁ else y₂) := by
   by_cases h : c
@@ -233,7 +233,7 @@ theorem SimAt.ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] 
   · rw [ite_neg h, ite_neg h]; exact h₂ h
 
 theorem SimAt.ite' {w : Val} {α β : Type} [Rel α β] {c c' : Prop} [Decidable c] [Decidable c'] (hc : c = c')
-    {x₁ x₂ : PM env α} {y₁ y₂ : ChannelM Id β} (h₁ : c → SimAt env w x₁ y₁) (h₂ : ¬c → SimAt env w x₂ y₂) :
+    {x₁ x₂ : RecordM α} {y₁ y₂ : ChannelM Id β} (h₁ : c → SimAt env w x₁ y₁) (h₂ : ¬c → SimAt env w x₂ y₂) :
     SimAt env w (if c then x₁ else x₂) (if c' then y₁ else y₂) := by
   subst hc
   by_cases h : c
@@ -242,8 +242,8 @@ theorem SimAt.ite' {w : Val} {α β : Type} [Rel α β] {c c' : Prop} [Decidable
 
 /-- **A join point after a conditional** (the do-notation's `__do_jp`, inlined by `dsimp only`): both branches
 continue with the same code. -/
-theorem SimAt.jp_ite {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] (c : Prop) [Decidable c] {x₁ x₂ : PM env α}
-    {y₁ y₂ : ChannelM Id β} {k : α → PM env γ} {k' : β → ChannelM Id δ}
+theorem SimAt.jp_ite {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] (c : Prop) [Decidable c] {x₁ x₂ : RecordM α}
+    {y₁ y₂ : ChannelM Id β} {k : α → RecordM γ} {k' : β → ChannelM Id δ}
     (h : SimAt env w (if c then x₁ else x₂) (if c then y₁ else y₂))
     (hk : ∀ w' a b, w.Le w' → Rel.R w' a b → SimAt env w' (k a) (k' b)) :
     SimAt env w (if c then x₁ >>= k else x₂ >>= k) (if c then y₁ >>= k' else y₂ >>= k') := by
@@ -402,7 +402,7 @@ end Lists
 
 /-! ## Arrays -/
 
-theorem SimAt.foldlM_arr {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : σ → ι → PM env σ}
+theorem SimAt.foldlM_arr {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : σ → ι → RecordM σ}
     {g : σ' → ι' → ChannelM Id σ'}
     (hf : ∀ w' a b x x', w.Le w' → Rel.R w' a b → Rel.R w' x x' → SimAt env w' (f a x) (g b x'))
     {xs : Array ι} {xs' : Array ι'} {a : σ} {b : σ'} (hxs : Rel.R w xs xs') (hab : Rel.R w a b) :
@@ -410,7 +410,7 @@ theorem SimAt.foldlM_arr {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ �
   rw [← Array.foldlM_toList, ← Array.foldlM_toList]
   exact SimAt.foldlM hf hxs hab
 
-theorem SimAt.forIn_arr {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : ι → σ → PM env (ForInStep σ)}
+theorem SimAt.forIn_arr {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : ι → σ → RecordM (ForInStep σ)}
     {g : ι' → σ' → ChannelM Id (ForInStep σ')}
     (hf : ∀ w' x x' a b, w.Le w' → Rel.R w' x x' → Rel.R w' a b → SimAt env w' (f x a) (g x' b))
     {xs : Array ι} {xs' : Array ι'} {a : σ} {b : σ'} (hxs : Rel.R w xs xs') (hab : Rel.R w a b) :
@@ -418,19 +418,19 @@ theorem SimAt.forIn_arr {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ
   rw [← Array.forIn_toList, ← Array.forIn_toList]
   exact SimAt.forIn hf hxs hab
 
-theorem SimAt.mapM_arr {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → PM env α}
+theorem SimAt.mapM_arr {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → RecordM α}
     {g : ι' → ChannelM Id β} (hf : ∀ w' x x', w.Le w' → Rel.R w' x x' → SimAt env w' (f x) (g x'))
     {xs : Array ι} {xs' : Array ι'} (hxs : Rel.R w xs xs') : SimAt env w (xs.mapM f) (xs'.mapM g) := by
   rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList]
   exact SimAt.bind (SimAt.mapM hf hxs) fun _ _ _ _ h ↦ SimAt.pure h
 
-theorem SimAt.map {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {x : PM env α} {y : ChannelM Id β}
+theorem SimAt.map {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {x : RecordM α} {y : ChannelM Id β}
     {f : α → γ} {g : β → δ} (hx : SimAt env w x y) (hf : ∀ w' a b, Rel.R w' a b → Rel.R w' (f a) (g b)) :
     SimAt env w (f <$> x) (g <$> y) := by
   rw [map_eq_pure_bind, map_eq_pure_bind]
   exact SimAt.bind hx fun w' a b _ h ↦ SimAt.pure (hf w' a b h)
 
-theorem SimAt.filterMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → PM env (Option α)}
+theorem SimAt.filterMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → RecordM (Option α)}
     {g : ι' → ChannelM Id (Option β)}
     (hf : ∀ w' x x', w.Le w' → Rel.R w' x x' → SimAt env w' (f x) (g x')) :
     ∀ {xs : List ι} {xs' : List ι'}, Rel.R w xs xs' → SimAt env w (xs.filterMapM f) (xs'.filterMapM g)
@@ -445,7 +445,7 @@ theorem SimAt.filterMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β
       · exact SimAt.bind (SimAt.filterMapM (fun w'' x x' hw' ↦ hf w'' x x' (hw.trans hw')) (Rel.mono hw hxs))
           fun w'' as bs hw' habs ↦ SimAt.pure (List.Forall₂.cons (Rel.mono hw' ho) habs)
 
-theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → PM env (List α)}
+theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → RecordM (List α)}
     {g : ι' → ChannelM Id (List β)}
     (hf : ∀ w' x x', w.Le w' → Rel.R w' x x' → SimAt env w' (f x) (g x')) :
     ∀ {xs : List ι} {xs' : List ι'}, Rel.R w xs xs' → SimAt env w (xs.flatMapM f) (xs'.flatMapM g)
@@ -485,8 +485,6 @@ theorem rel_none {w : Val} {σ σ' : Type} [Rel σ σ'] : Rel.R w (none : Option
 
 /-- **`spred`**: two predicates (or functions) agree on related values. -/
 syntax "spred" : tactic
-/-- **`sdata`**: an equality of data computed from related values (extended in later files). -/
-syntax "sdata" : tactic
 macro_rules | `(tactic| spred) => `(tactic| (intro _ _ _; rel_split; try rfl))
 
 open Lean Meta in
@@ -536,8 +534,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
       | assumption
       | exact rel_arr_size (by assumption)
       | exact rel_length' (by assumption)
-      | exact (rel_arr_size (by assumption)).symm
-      | sdata)))
+      | exact (rel_arr_size (by assumption)).symm)))
     unless gs.isEmpty do throwError "rel: cannot close {ty}"
     return
   let a ← reduceProj (ty.getArg! 4)
@@ -686,7 +683,7 @@ macro "sstep " e:term : tactic =>
 /-- **`sdone`**: the code returns related values. -/
 macro "sdone" : tactic => `(tactic| (refine SimAt.pure ?_; srel))
 
-theorem SimAt.of_bind_pure {w : Val} {α β : Type} [Rel α β] {x : PM env α} {y : ChannelM Id β}
+theorem SimAt.of_bind_pure {w : Val} {α β : Type} [Rel α β] {x : RecordM α} {y : ChannelM Id β}
     (h : SimAt env w (x >>= Pure.pure) (y >>= Pure.pure)) : SimAt env w x y := by
   rwa [bind_pure, bind_pure] at h
 
@@ -708,7 +705,7 @@ syntax "smatch" : tactic
 syntax "sfilt" : tactic
 
 open Lean Elab Tactic Meta in
-/-- The constant at the head of the paired code's next step, and whether more code follows it. -/
+/-- The constant at the head of the recorder's next step, and whether more code follows it. -/
 meta def nextHead (goal : Expr) : MetaM (Option (Name × Bool)) := do
   let goal := (← instantiateMVars goal).consumeMData
   unless goal.isAppOfArity ``SimAt 7 do return none
@@ -725,13 +722,12 @@ meta def stepLemma : Name → Option (TacticM Term)
   | ``Spec.Pi1.Channel.mul => some `($(mkIdent `_root_.Pi1.Graph.sim_mul) ?_ ?_)
   | ``Spec.Pi1.Channel.const => some `($(mkIdent `_root_.Pi1.Graph.sim_const) _)
   | ``Spec.Pi1.Channel.bits => some `($(mkIdent `_root_.Pi1.Graph.sim_bits) ?_ _ _)
-  | ``Spec.Pi1.Channel.ringWeight => some `($(mkIdent `_root_.Pi1.Graph.sim_ringWeight) ?_ ?_ ?_)
   | ``Spec.Pi1.Channel.requireZero => some `($(mkIdent `_root_.Pi1.Graph.sim_requireZero) ?_)
   | ``Spec.Pi1.Channel.nextScalar => some `($(mkIdent `_root_.Pi1.Graph.sim_nextScalar))
-  | ``Spec.Pi1.Channel.nextInteger => some `($(mkIdent `_root_.Pi1.Graph.sim_nextInteger) _)
+  | ``Spec.Pi1.Channel.nextInteger => some `($(mkIdent `_root_.Pi1.Graph.sim_nextInteger) _ (by decide))
   | ``Spec.Pi1.Channel.sample => some `($(mkIdent `_root_.Pi1.Graph.sim_sample))
   | ``Spec.Pi1.Channel.sampleNarrow => some `($(mkIdent `_root_.Pi1.Graph.sim_sampleNarrow))
-  | ``Spec.Pi1.Channel.sampleWide => some `($(mkIdent `_root_.Pi1.Graph.sim_sampleWide) _)
+  | ``Spec.Pi1.Channel.sampleWide => some `($(mkIdent `_root_.Pi1.Graph.sim_sampleWide) _ (by decide))
   | ``Pure.pure => some `($(mkIdent `_root_.Pi1.Graph.SimAt.pure) ?_)
   | ``Spec.Pi1.zero => some `($(mkIdent `_root_.Pi1.Graph.sim_zero))
   | ``Spec.Pi1.one => some `($(mkIdent `_root_.Pi1.Graph.sim_one))
@@ -768,22 +764,18 @@ meta def stepLemma : Name → Option (TacticM Term)
   | ``Spec.Pi1.linearise => some `($(mkIdent `_root_.Pi1.Graph.sim_linearise) _ ?_ ?_)
   | ``Spec.Pi1.tablePart => some `($(mkIdent `_root_.Pi1.Graph.sim_tablePart) _ _ ?_ ?_ ?_)
   | ``Spec.Pi1.quotientTerms => some `($(mkIdent `_root_.Pi1.Graph.sim_quotientTerms) _ _ ?_ ?_)
-  | ``Spec.Pi1.weightAt => some `($(mkIdent `_root_.Pi1.Graph.sim_weightAt) ?_ _ ?_ _ ?_)
-  | ``Spec.Pi1.batch => some `($(mkIdent `_root_.Pi1.Graph.sim_batch) ?_ _ ?_ ?_)
   | ``Spec.Pi1.constraintRelation => some `($(mkIdent `_root_.Pi1.Graph.sim_constraintRelation) _ ?_ ?_ ?_ ?_ ?_ ?_)
-  | ``Spec.Pi1.combine => some `($(mkIdent `_root_.Pi1.Graph.sim_combine) ?_ _ ?_)
   | ``Spec.Pi1.EqCache.new => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheNew) ?_)
   | ``Spec.Pi1.limbBasis => some `($(mkIdent `_root_.Pi1.Graph.sim_limbBasis))
   | ``Spec.Pi1.EqCache.twistedPoint => some `($(mkIdent `_root_.Pi1.Graph.sim_twistedPoint) ?_ _ ?_ _)
   | ``Spec.Pi1.EqCache.row => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheRow) ?_ _ ?_ _ _)
   | ``Spec.Pi1.EqCache.rowFrom => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheRowFrom) ?_ _ ?_ _)
   | ``Spec.Pi1.EqCache.selector => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheSelector) _ _ ?_ _)
-  | ``Spec.Pi1.mergeTerm => some `($(mkIdent `_root_.Pi1.Graph.sim_mergeTerm) ?_ ?_ ?_ ?_ ?_)
   | ``Spec.Pi1.weightPart => some `($(mkIdent `_root_.Pi1.Graph.sim_weightPart) _ ?_ ?_ ?_ _)
   | _ => none
 
 open Lean Elab Tactic Meta in
-/-- **`sop`**: the paired code's next step is an operation of the machine or a generic function with a simulation
+/-- **`sop`**: the recorder's next step is an operation of the machine or a generic function with a simulation
 lemma (`stepLemma`, chosen by the step's head constant), applied, its relations by `rel`, the continuation's
 hypotheses moved to the new valuation; or a map or a sum over data, each element by `sauto`. A last step is first
 followed by `pure`. -/
@@ -864,7 +856,7 @@ elab_rules : tactic
       throwError "gop: no step"
     -- A hypothesis `hroots : w.roots = l` follows the valuation.
     let hr := mkIdent `hroots
-    evalTactic (← `(tactic| ((refine SimG.bind (fun l ↦ List.prefix_refl l) ?_ (fun _ _ _ hw _ ↦ ?_)) <;>
+    evalTactic (← `(tactic| ((refine SimG.bind ?_ (fun _ _ _ hw _ ↦ ?_)) <;>
       first | (rel_up hw; rel_split; try replace $hr:ident := hw.2.2.symm.trans $hr:ident) | (sauto; done))))
 
 /-- **`gauto`**: `gop` while it applies. -/

@@ -4,26 +4,21 @@ public import Spec.Pi1.Record
 public import Std.Data.HashMap.Lemmas
 
 /-!
-# Graph = verifier: the paired run
+# Graph = verifier: the recorder's runs and its nodes' values
 
 `Spec.Pi1.reduce` is written once against `Channel S M`: on `E` it is π1's verifier, on the recorder (`Nat`, node
 indices) it records the graph π2's circuit is compiled from. The two readings agree except where the code compares
 two scalars (`Channel.same`: on `E` by value, on the recorder by node), which `combine` does to merge equal points.
-
-To relate them this file runs the verifier a third way, **paired** (`PM env`): each scalar is a node and its value,
-every operation is the recorder's on the nodes, each new node's value its value in the graph recorded so far
-(`valE`), and two scalars are compared by value, as on `E`. The paired run follows the verifier on `E` step for step
-(`Sim.lean`); when it records the same graph as the recorder (`Main.lean`'s `NoMergeHazard`), the recorded graph's
-evaluation is the verifier's.
+To relate them, the recorder's run is read at the values its nodes take on a stream (`Sim.lean`).
 
 * `Env`: the permutation, the contract's IV, the public input and the stream a run reads.
+* `runR`: a recorder computation run from a recorder.
 * `vals env r`: the values of a recorder's nodes, as `Graph.runWith` computes them; `valE`, an element's.
 * `Good r`: the recorder's index names its nodes, its ring-weight nodes name existing kernels, its state and its
   zeros are nodes, node `0` is the seed.
 * `Le r r'`: `r'` extends `r`'s nodes and kernels.
 * `chanOf env r`: the verifier's channel the recorder's state stands for.
 -/
-
 @[expose] public section
 
 namespace Pi1.Graph
@@ -42,6 +37,24 @@ structure Env where
   iv : Bytes
   publicInput : Bytes
   stream : Bytes
+
+/-- A recorder computation run from a recorder. -/
+def runR {α : Type} (x : RecordM α) (r : Recorder) : Except Error α × Recorder := Id.run (x.run.run r)
+
+theorem runR_bind {α β : Type} (x : RecordM α) (f : α → RecordM β) (r : Recorder) :
+    runR (x >>= f) r = match (runR x r).1 with
+      | .ok a => runR (f a) (runR x r).2
+      | .error e => (.error e, (runR x r).2) := by
+  unfold runR
+  rw [ExceptT.run_bind, StateT.run_bind]
+  generalize (ExceptT.run x).run r = p
+  obtain ⟨e | a, r'⟩ := p <;> rfl
+
+theorem runR_bind_ok {α β : Type} {x : RecordM α} (f : α → RecordM β) {r : Recorder} {a : α}
+    (h : (runR x r).1 = .ok a) : runR (x >>= f) r = runR (f a) (runR x r).2 := by
+  rw [runR_bind, h]
+
+theorem runR_pure {α : Type} (a : α) (r : Recorder) : runR (pure a : RecordM α) r = (.ok a, r) := rfl
 
 /-- The graph of a recorder's nodes and kernels (`Node.evalWith` reads only its kernels). -/
 def graphOf (r : Recorder) : Spec.Pi1.Graph := ⟨r.nodes, r.zero.toList, [], r.kernels, [], r.cursor⟩
