@@ -65,6 +65,24 @@ theorem inner_of_reads (st : Stacks) (rels : List (Relation E)) (c : Commitment)
     InnerHolds V L rm ((combineE rels c ρ).getD zeroClaim) a :=
   inner_of_relDiffs rels c ρ L rm V a hV hL fun r hr ↦ relDiff_zero_of_reads st L rm V a _ r (hreads r hr)
 
+/-- **Every combined claim holds of its stack** (`combined`, as the verifier's prefix makes it from its relations and
+`ρ`: `combine` at `E` is `combineE`, `Pi1.Sound.Code.combine_eq`) when every relation of every commitment is read. -/
+theorem inner_of_combined (st : Stacks) (rels : List (Relation E)) (ρ : E) (lay : Commitment → StackLayout)
+    (stk : Commitment → Array K) (rm : List E) (V : ℕ) (hV : V ≤ 64) (hL : ∀ c, LimbsSmall (lay c))
+    (hreads : ∀ c, ∀ r ∈ mine rels c, RelReads st (lay c) rm V (stk c) (mergedPoint (mine rels c)) r) :
+    ∀ x ∈ commitments.filterMap (fun c ↦ (combineE rels c ρ).map (c, ·)),
+      InnerHolds V (lay x.1) rm x.2 (stk x.1) := by
+  intro x hx
+  obtain ⟨c, -, hc⟩ := List.mem_filterMap.mp hx
+  cases h : combineE rels c ρ with
+  | none => rw [h] at hc; exact absurd hc (by simp)
+  | some claim =>
+    rw [h] at hc
+    simp only [Option.map_some, Option.some.injEq] at hc
+    subst hc
+    have := inner_of_reads st rels c ρ (lay c) rm V (stk c) hV (hL c) (hreads c)
+    rwa [h, Option.getD_some] at this
+
 /-- **A column term reads its value**, on the stack of its column's commitment, its merged point extending its point
 (`Pi1.Ids.mergedPoint_take`) by at least the column's variables. -/
 theorem termReads_column (st : Stacks) (L : StackLayout) (rm : List E) (V : ℕ) (a : Array K) (tm : Term E)
@@ -92,3 +110,6 @@ end
 
 /-- info: 'Pi1.Complete.termReads_column' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.termReads_column
+
+/-- info: 'Pi1.Complete.inner_of_combined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.inner_of_combined
