@@ -192,6 +192,59 @@ theorem valuesOnK_getD {m : ℕ} (hm : m ≤ basisSize) (c : Array K) (hc : c.si
     rw [Finset.prod_congr rfl hw]
     ring
 
+/-! ## Sizes -/
+
+/-- `valuesOnK` has `2^p` entries. -/
+theorem valuesOnK_size (m : ℕ) (c : Array K) (hc : c.size = 2 ^ m) (first p : ℕ) :
+    (valuesOnK m c first p).size = 2 ^ p := by
+  unfold valuesOnK
+  split_ifs with hmp
+  · rw [(foldl_append_blocks m (fun j ↦ values m (pointK (first + j * 2 ^ m)) c)
+      (fun j ↦ by rw [Membership.Claims.Ntt.values_size, hc]) (2 ^ (p - m))).1, ← pow_add]
+    congr 1; omega
+  · rw [Membership.Claims.Ntt.values_size, Array.size_ofFn]
+
+/-! ## Over `E` -/
+
+theorem ofK_mul_limbs (a : K) (y : E) : ofK a * y = E.ofLimbs (a * y.c0) (a * y.c1) (a * y.c2) := by
+  rw [E.mul_def]
+  apply E.ext_c <;> simp
+
+theorem sum_limbs (s : Finset ℕ) (f : ℕ → E) :
+    ∑ j ∈ s, f j = E.ofLimbs (∑ j ∈ s, (f j).c0) (∑ j ∈ s, (f j).c1) (∑ j ∈ s, (f j).c2) := by
+  induction s using Finset.induction_on with
+  | empty => simp [E.zero_def]
+  | insert j s hj ih =>
+    rw [Finset.sum_insert hj, Finset.sum_insert hj, Finset.sum_insert hj, Finset.sum_insert hj, ih]
+    apply E.ext_c <;> simp
+
+/-- **A novel polynomial over `E` at a point of `K`**, limb by limb. -/
+theorem nov_eval_ofK_limbs (m : ℕ) (f : ℕ → E) (x : K) :
+    (nov 0 m f).eval (ofK x) = E.ofLimbs ((nov 0 m fun j ↦ (f j).c0).eval x)
+      ((nov 0 m fun j ↦ (f j).c1).eval x) ((nov 0 m fun j ↦ (f j).c2).eval x) := by
+  rw [nov_eval_ofK, nov_eval_K, nov_eval_K, nov_eval_K, sum_limbs]
+  apply E.ext_c <;> simp [ofK_mul_limbs]
+
+theorem getD_map_limb (a : Array E) (g : E → K) (hg : g 0 = 0) (j : ℕ) : (a.map g).getD j 0 = g (a.getD j 0) := by
+  rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_map]
+  generalize a[j]? = x
+  cases x <;> simp [hg]
+
+/-- **`valuesOnE`'s entries** are the polynomial's values at `ofK ω_(first + i)`. -/
+theorem valuesOnE_getD {m : ℕ} (hm : m ≤ basisSize) (c : Array E) (hc : c.size = 2 ^ m) {first p : ℕ}
+    (hdiv : 2 ^ p ∣ first) (hlt : first + 2 ^ p ≤ 2 ^ basisSize) {i : ℕ} (hi : i < 2 ^ p) :
+    (valuesOnE m c first p).getD i 0 = (nov 0 m fun j ↦ c.getD j 0).eval (ofK (point (first + i))) := by
+  have hE : valuesOnE m c first p = Array.ofFn (n := (valuesOnK m (c.map (·.c0)) first p).size) fun i ↦
+      ⟨(valuesOnK m (c.map (·.c0)) first p).getD i.val 0, (valuesOnK m (c.map (·.c1)) first p).getD i.val 0,
+        (valuesOnK m (c.map (·.c2)) first p).getD i.val 0⟩ := rfl
+  rw [hE]
+  have hs : ∀ (g : E → K), ((valuesOnK m (c.map g) first p)).size = 2 ^ p :=
+    fun g ↦ valuesOnK_size m _ (by rw [Array.size_map, hc]) first p
+  rw [getD_ofFn _ (by rw [hs]; exact hi), nov_eval_ofK_limbs]
+  have hv := fun (g : E → K) (hg : g 0 = 0) ↦ valuesOnK_getD hm (c.map g) (by rw [Array.size_map, hc]) hdiv hlt hi
+  rw [hv _ E.c0_zero, hv _ E.c1_zero, hv _ E.c2_zero]
+  simp only [getD_map_limb c _ E.c0_zero, getD_map_limb c _ E.c1_zero, getD_map_limb c _ E.c2_zero]
+
 end Pi1.Complete.Core.Quot
 
 end
