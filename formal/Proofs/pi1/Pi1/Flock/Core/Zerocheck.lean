@@ -71,7 +71,8 @@ def HFixed {f₀ : ℕ} (fixed : Fin f₀ → F) : Prop :=
   ∀ c : Cube f₀ → F, (∀ v, c v = 0 ∨ c v = 1) → ∑ v, eqP fixed v * c v = 0 → ∀ v, c v = 0
 
 omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] in
-/-- If `fixed` satisfies `HFixed` and the Boolean tables `R` are not all zero, some table of `sampledTables` is nonzero.
+/-- If `fixed` satisfies `HFixed` and the Boolean tables `R` are not all zero, some table of `sampledTables` is
+nonzero. -/
 theorem sampledTables_ne {n' f₀ ns : ℕ} (h : n' = f₀ + ns) {fixed : Fin f₀ → F}
     (hf : HFixed fixed) {R : ι → Cube n' → F} (hbool : ∀ i b, R i b = 0 ∨ R i b = 1)
     (hne : ∃ i b, R i b ≠ 0) : ∃ i, sampledTables h fixed R i ≠ 0 := by
