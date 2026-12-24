@@ -66,8 +66,7 @@ adversary trying `Q` roots finds a list with two members sharing their answer wi
 Hence every claim opened against `(root, ood)` is of the one list member with that answer: **claims on one commitment
 may be opened and proven separately, one opening a claim**, and the forward-compatibility upgrade by one
 Schwartz–Zippel point gets a commitment that binds one table. (Soundness only: a masked commitment of the membership
-proof must still be opened once, [`membership.md`](membership.md) §6.) The recursion's sumcheck fold needs it too:
-`W`'s two claims must be answered by one list member ([`recursion.md`](recursion.md) §7).
+proof must still be opened once, [`membership.md`](membership.md) §6.)
 
 ## 4. What is used of leanPCS, and what is not
 

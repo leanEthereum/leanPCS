@@ -9,7 +9,7 @@ public import Pi2.Sound.CircuitSetup
 `Checks fold cells` (`Pi2.Sound.Holds`) asks, at every deployment of the fold and every π1 setup commitment (the
 model's is random), the instance's `Facts`, its shape, and the circuit part (`CircuitSound`). Each is a consequence
 of one evaluable check at that setup commitment (`setupCheck`: the compiled circuit's, `Pi2.Circuit.acceptsCheck`,
-and its layout's, `layoutCheck`), `σ`'s setup words taking the layout's tags (`sigmaPolyOf_eval_omega`):
+its layout's, `layoutCheck`, and with the block fold the view's `blockDiagonal`, `blockCheck`), `σ`'s setup words taking the layout's tags (`sigmaPolyOf_eval_omega`):
 `checks_of`.
 
 The check is evaluated at the deployed setup commitments (`deployedSetups`, `lake exe pi2-checks`). It is **not**
@@ -27,14 +27,21 @@ open Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Circuit
 open Pi2.Piop (omega)
 open Security.Recursion (deployments instanceAt programIv)
 
+/-- **The block fold's condition** on a circuit's view (`Spec::block_diagonal`, which the Rust asserts): none with
+the fold values. -/
+def blockCheck : Fold → Circuit → Bool
+  | .values, _ => true
+  | .block, c => (VerifierSpec.of c).blockDiagonal
+
 /-- **The evaluated check of a deployment at π1's setup commitment**: the compiled circuit's and its layout's, on
-π1's verifier recorded there, with π1's contract IV there. -/
+π1's verifier recorded there, with π1's contract IV there, and the block fold's condition on its view. -/
 def setupCheck (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : Bool :=
   let graph := Spec.Pi1.record d.pi1Shape s
   let iv := Spec.Pi1.contractIv d.pi1Shape programIv s
   acceptsCheck d.fold.rows graph iv &&
     layoutCheck d.fold graph (compileLayout d.fold.rows graph iv) (runFlow d.fold.rows graph iv)
-      (runTrace d.fold.rows graph iv)
+      (runTrace d.fold.rows graph iv) &&
+    blockCheck d.fold (adapt (compileLayout d.fold.rows graph iv))
 
 section Of
 
@@ -51,19 +58,21 @@ theorem setupCheck_spec (h : setupCheck d st.pi1 = true) :
         (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape st.pi1) (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1))
         (runFlow d.fold.rows (Spec.Pi1.record d.pi1Shape st.pi1) (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1))
         (runTrace d.fold.rows (Spec.Pi1.record d.pi1Shape st.pi1) (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1))
-        = true :=
-  (Bool.and_eq_true _ _).mp h
+        = true ∧
+      blockCheck d.fold (instanceAt d st).circuit = true := by
+  obtain ⟨h12, h3⟩ := (Bool.and_eq_true _ _).mp h
+  exact ⟨((Bool.and_eq_true _ _).mp h12).1, ((Bool.and_eq_true _ _).mp h12).2, h3⟩
 
 theorem sigma_of (h : setupCheck d st.pi1 = true) :
     ∀ i < 2 ^ (instanceAt d st).circuit.logN, (sigmaPolyOf (instanceAt d st)).eval (omega i) =
       omega ((instanceAt d st).circuit.sigma.getD i 0) := by
-  obtain ⟨h16, h24, -⟩ := shapeOk_spec (layoutCheck_spec (setupCheck_spec h).2).2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨h16, h24, -⟩ := shapeOk_spec (layoutCheck_spec (setupCheck_spec h).2.1).2.2.2.2.2.2.2.2.2.2.1
   rw [← instanceAt_circuit_layout] at h16 h24
   exact fun i hi ↦ sigmaPolyOf_eval_omega _ h16 (by unfold extBasis; omega) hi
 
 /-- **The facts the bad sets take**, from the check. -/
 theorem facts_of (h : setupCheck d st.pi1 = true) : Facts (instanceAt d st) := by
-  obtain ⟨-, -, -, -, -, -, -, hK, -, -, hS, hsig, -, -⟩ := layoutCheck_spec (setupCheck_spec h).2
+  obtain ⟨-, -, -, -, -, -, -, hK, -, -, hS, hsig, -, -⟩ := layoutCheck_spec (setupCheck_spec h).2.1
   have hσ' := sigma_of h
   obtain ⟨h16, h24, h5, -, -, -, -, hJ, -, hmg, hgr⟩ := shapeOk_spec hS
   have hinst := instanceAt_circuit_layout d st
@@ -103,7 +112,7 @@ theorem facts_of (h : setupCheck d st.pi1 = true) : Facts (instanceAt d st) := b
 theorem circuitSound_of (h : setupCheck d st.pi1 = true) :
     CircuitSound d st (streamCells d st.pi1) := by
   intro W P hashes hP hlen h40 hsat
-  exact circuit_sound (instanceAt_circuit_layout d st) (setupCheck_spec h).1 (setupCheck_spec h).2 (sigma_of h) W P hashes
+  exact circuit_sound (instanceAt_circuit_layout d st) (setupCheck_spec h).1 (setupCheck_spec h).2.1 (sigma_of h) W P hashes
     hP hlen h40 hsat
 
 end Of
@@ -112,23 +121,31 @@ end Of
 theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupCheck d s = true) :
     Checks fold streamCells where
   facts d hd st := facts_of (h d hd st.pi1)
-  fold_eq d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).2.2.1.trans (by
+  fold_eq d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).2.2.1.trans (by
     rcases List.mem_cons.mp hd with rfl | hd
     · rfl
     · rcases List.mem_singleton.mp hd with rfl; rfl)
   logRow d hd st := by
-    rw [instanceAt_circuit_layout, adapt_logRow, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).2.1]
+    rw [instanceAt_circuit_layout, adapt_logRow, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).2.1]
     rcases List.mem_cons.mp hd with rfl | hd
     · rfl
     · rcases List.mem_singleton.mp hd with rfl; rfl
   logN d hd st := by
-    rw [instanceAt_circuit_layout, adapt_logN, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).1]
+    rw [instanceAt_circuit_layout, adapt_logN, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).1]
     rcases List.mem_cons.mp hd with rfl | hd
     · rfl
     · rcases List.mem_singleton.mp hd with rfl; rfl
-  reads d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).2.2.2.1
-  calls d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).2.2.2.2.1
+  reads d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).2.2.2.1
+  calls d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).2.2.2.2.1
   circuit d hd st := circuitSound_of (h d hd st.pi1)
+  blockDiag hfold d hd st := by
+    have hb := (setupCheck_spec (h d hd st.pi1)).2.2
+    have hdf : d.fold = fold := by
+      rcases List.mem_cons.mp hd with rfl | hd
+      · rfl
+      · rcases List.mem_singleton.mp hd with rfl; rfl
+    rw [hdf, hfold] at hb
+    exact hb
 
 /-! ## At the deployed setup commitments -/
 
