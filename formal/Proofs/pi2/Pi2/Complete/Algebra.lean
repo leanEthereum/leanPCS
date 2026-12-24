@@ -159,29 +159,6 @@ theorem slices_flatten (reads : Bytes) (h : reads.length = 120) :
   rw [show reads.drop 80 = (reads.drop 40).drop 40 by simp [List.drop_drop], List.take_append_drop,
     List.take_append_drop, List.take_of_length_le (by omega)]
 
-/-- **Off `alphaBad`, `α` is no pole** of `h`'s denominators: `α + ω_i ≠ 0` and `α + ω_(σ(i)) ≠ 0` at every
-position. -/
-theorem poles_of_not_alphaBad {c : Circuit} {α : E} (hα : α ∉ alphaBad c) :
-    (∀ i < 2 ^ c.logN, α + omega i ≠ 0) ∧ ∀ i < 2 ^ c.logN, α + omega (c.sigma.getD i 0) ≠ 0 :=
-  ⟨fun i hi h0 ↦ hα (mem_union_left _ (mem_union_left _ (mem_image.mpr ⟨i, mem_range.mpr hi, by
-      rw [CharTwo.add_eq_zero.mp h0]; rfl⟩))),
-    fun i hi h0 ↦ hα (mem_union_left _ (mem_union_right _ (mem_image.mpr ⟨i, mem_range.mpr hi, by
-      rw [CharTwo.add_eq_zero.mp h0]; rfl⟩)))⟩
-
-/-- **Every position's `σ(i)` is a tag of the copy argument** (`tags`), for a shaped instance whose `σ` stays below
-`2^36`. -/
-theorem sigma_mem_tags {inst : Instance} (hF : Facts inst)
-    (hσb : ∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) :
-    ∀ i < 2 ^ inst.circuit.logN,
-      inst.circuit.sigma.getD i 0 ∈ tags (2 ^ inst.circuit.logN) (pubJ inst.circuit) (tauAll inst.circuit) := by
-  intro i hi
-  have h16 : minLogStack ≤ inst.circuit.logN := hF.logN_ge
-  have h36 : inst.circuit.logN ≤ extBasis := by have := hF.logN_le; unfold extBasis; omega
-  obtain ⟨hlt, he⟩ := sigmaOf_spec inst (hF.sigma i hi)
-  have e := omega_injOn cantorOK hlt (hσb i hi) (he.symm.trans (sigmaPoly_eval_omega h16 h36 hi))
-  rw [← e]
-  exact hF.tags i hi
-
 /-- **D8t's claims hold on the committed words**: `W` and `Q` committed honestly (`Q` at `α, γ`), `α` off `alphaBad`,
 and the check passed at the honest head and the honest fold values at `t`: the reduction, at any `ρ`, gives
 `HonestClaims`. -/
@@ -215,7 +192,7 @@ theorem values_honestClaims {inst : Instance} (hF : Facts inst) (hr : inst.spec.
     fun k hk ↦ foldValues_honest hrm h16 w t hk
   obtain ⟨hlw, hls, hlq⟩ :=
     valuesReduced_lengths inst.spec head (Spec.Pi2.foldValues x).toArray (sigmaAt x) rho hrm hm16
-  obtain ⟨h1, h2⟩ := poles_of_not_alphaBad hα
+  obtain ⟨h1, h2⟩ := poles_of_not_mem_alphaBad hα
   have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
     show max _ _ = _; unfold minLogStack; omega
   refine ⟨List.take_append_drop _ _, Pi1.Complete.scalarOfBytes_scalarBytes _, List.take_append_drop _ _,
@@ -229,7 +206,7 @@ theorem values_honestClaims {inst : Instance} (hF : Facts inst) (hr : inst.spec.
   · rw [claimAt_value _ _ (by rw [hlq]; exact hqn.symm), hqW]
     have hQ := quotient_claim_slots_of hqn (num1 := valuesNum1 inst.spec head (Spec.Pi2.foldValues x).toArray)
       (by omega) hall (stackOf _ (qWordsOf inst.circuit w α γ))
-    have htop := hCOf_top_all S w hH.1 _ hsat (sigma_mem_tags hF hσb) h1 h2 γ
+    have htop := hCOf_top_honest hF hσb hH hsat hα γ
     rw [scalarsOf_honest inst.spec hr publicInput reads hreads wCom.commitment qCom.commitment α γ t] at htop
     have hI := iPoly_slots_honest S hrm h16 hm w hH.1 _ h1 h2 γ htop
     rw [wPoly_eq_table h16 w] at hI

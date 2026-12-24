@@ -280,10 +280,10 @@ theorem blockProves_of_accepted {L : List (Bytes × Bytes)} (h1 : 1 ≤ L.length
   simpa [h1, h16] using fun a b h ↦ (hL (a, b) h).2
 
 /-- **π2's three honest openings are well-formed and accepted**: on the claims of a reduction of the honest stream
-that hold on the committed words (`ClaimsHold`), `W`'s, the setup's and `Q`'s openings made by the honest prover. -/
+that hold on the committed words (`Pi2.Complete.HonestClaims`), `W`'s, the setup's and `Q`'s openings made by the honest prover. -/
 theorem pi2_openings_accepted {inst : Instance} (hf : Pi2.Sound.Facts inst) {claim reads : Bytes} {w : Array K}
     {stream : Bytes} {wCom qCom} (hstr : Id.run (streamWith π inst claim reads w) = some (stream, wCom, qCom))
-    {reduced : Reduced} (hc : ClaimsHold inst reads wCom qCom reduced)
+    {reduced : Reduced} (hc : Pi2.Complete.HonestClaims inst reads wCom qCom reduced)
     {sCom : LeanPcs.Prover.Committed inst.circuit.setupShape}
     (hsc : Id.run (LeanPcs.Prover.commit π inst.circuit.setupShape (setupWords inst.circuit)) = some sCom)
     (hset : inst.setup = sCom.commitment) {pw ps pq : Bytes}
