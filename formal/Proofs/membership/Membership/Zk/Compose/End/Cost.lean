@@ -388,15 +388,8 @@ theorem buildTreeE_cost (height : Nat) (word : Word) :
 
 /-- A planted tree of `2^height` leaves costs at most `2^height` queries of `H`. -/
 theorem plantLevelsE_cost (height : Nat) :
-    Common.QueryCostAtMost (plantLevels envOps height) envCost (2 ^ height) := by
-  unfold plantLevels
-  refine cost_bind (a := 2 ^ height * 0) (b := 2 ^ height) ?_
-    (fun leaves ↦ cost_bind (Calls.levelsH_cost hashCost_envOps _ _)
-      (fun _ ↦ cost_pure _ 0) le_rfl) (by omega)
-  have h := Calls.arrayMapM_cost (w := envCost) (fun _ ↦ envOps.lift
-    (Rpm.liftCoins uniformDigest)) 0 (Array.range (2 ^ height)) fun _ _ ↦ liftE_liftCoins_cost _
-  rw [Array.size_range] at h
-  exact h
+    Common.QueryCostAtMost (plantLevels envOps height) envCost (2 ^ height) :=
+  plantLevels_cost_of envOps hashCost_envOps liftE_liftCoins_cost height
 
 /-! ## The commitment -/
 
@@ -404,37 +397,8 @@ theorem plantLevelsE_cost (height : Nat) :
 theorem lazyCommitE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Common.QueryCostAtMost (lazyCommit envOps pick logInvRate masks) envCost
-        (masks.length * (2 ^ 54 + 64))
-  | [] => by
-    unfold lazyCommit
-    exact cost_pure _ _
-  | masks :: rest => by
-    unfold lazyCommit
-    rw [List.length_cons, Nat.succ_mul]
-    split
-    · exact cost_pure _ _
-    · obtain ⟨first, rest', hl, hcr⟩ := Calls.ladder_crude hv.zk.1
-      have hl' : ladder (n + 2) logInvRate = some (first :: rest') := hl
-      have hh : levelHeight (n + 2) first.whir ≤ 54 := Calls.levelHeight_le hv.zk.1 hcr
-      have hn : n + 2 ≤ 32 := by
-        have := hv.zk.1.2.1
-        unfold LeanPcs.maxVariables at this
-        exact this
-      have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 54 :=
-        Nat.pow_le_pow_right (by norm_num) hh
-      simp only [hl']
-      refine cost_bind (a := 0) (b := 2 ^ 54 + 32 + 32 + rest.length * (2 ^ 54 + 64))
-        (cost_pure _ _)
-        (fun _ ↦ ?_) (by omega)
-      refine cost_bind (a := 2 ^ 54) (b := 32 + 32 + rest.length * (2 ^ 54 + 64))
-        ((plantLevelsE_cost _).mono hp) (fun _ ↦ ?_) (by omega)
-      refine cost_bind (a := 32) (b := 32 + rest.length * (2 ^ 54 + 64))
-        ((Calls.oodPointWith_cost hashCost_envOps _ _).mono hn) (fun _ ↦ ?_) (by omega)
-      refine cost_bind (a := 32) (b := rest.length * (2 ^ 54 + 64))
-        ((Calls.oodPointWith_cost hashCost_envOps _ _).mono hn) (fun _ ↦ ?_) (by omega)
-      split
-      · exact cost_pure _ _
-      · exact (lazyCommitE_cost pick logInvRate hv rest).mono (by omega)
+        (masks.length * (2 ^ 54 + 64)) :=
+  lazyCommit_cost_of envOps hashCost_envOps liftE_liftCoins_cost (fun _ ↦ cost_pure _ _) pick logInvRate hv
 
 /-! ## The opening -/
 
