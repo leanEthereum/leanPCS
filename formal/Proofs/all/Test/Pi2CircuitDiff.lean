@@ -1,5 +1,5 @@
 import Spec.Pi2.Compile
-import Test.Fast
+import Test.Fast.Pi2
 import Spec.Recursion
 
 /-!

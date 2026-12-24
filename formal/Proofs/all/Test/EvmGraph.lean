@@ -1,7 +1,7 @@
 module
 
 public import Spec.Evm.Run
-public import Test.Fast
+public import Test.Fast.Base
 public import Test.Hex
 
 /-!

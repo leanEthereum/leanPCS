@@ -1,7 +1,7 @@
 module
 
 public import Spec.Membership.Index
-public import Test.Fast
+public import Test.Fast.Membership
 
 /-!
 # The evaluated check `wiringCheck`

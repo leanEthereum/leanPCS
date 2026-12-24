@@ -1,5 +1,5 @@
 import Pi2
-import Test.Fast
+import Test.Fast.Pi2Proofs
 
 /-!
 # `pi2-witness-check`: π2's honest witness's check at the deployed setup commitments
