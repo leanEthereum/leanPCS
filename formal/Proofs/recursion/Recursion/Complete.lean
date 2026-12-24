@@ -5,6 +5,7 @@ public import Recursion.Complete.ProverNatural
 public import Recursion.Complete.Trace
 public import Recursion.Complete.Post
 public import Recursion.Complete.Accept
+public import Recursion.Complete.Zero
 
 /-!
 # The recursion's completeness (WP-RC)
