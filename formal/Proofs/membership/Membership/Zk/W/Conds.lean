@@ -8,7 +8,7 @@ public import Membership.Zk.W.Cancel
 `wconds_of_not_bad`: for a point that hides the data in `W`'s sense (`wHides`) and challenges with
 no coordinate in `K` that are not leanPCS's bad ones (`Bad`), the conditions of `W`'s pruned
 cancelling masks (`WConds`) hold. Nothing beyond leanPCS's good challenges is asked of the
-challenges (`docs/night/mmask.md` §3: (N1′) needs `α_1, α_2 ∉ K`; (N3′) and (N5′)'s triangular
+challenges (`docs/membership.md` §6.4: (N1′) needs `α_1, α_2 ∉ K`; (N3′) and (N5′)'s triangular
 separation needs no `α_b` conjugate to the matching coordinate of the point, and no coordinate `1`);
 of the data's point, `wHides` asks two of its first six coordinates outside `K` (the claim's moves
 on `2^6` cells, (N2)) and no coordinate `1` (the separating products' `eq(t_b, 0)` factors).

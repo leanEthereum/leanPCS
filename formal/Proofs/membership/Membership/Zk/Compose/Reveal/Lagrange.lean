@@ -8,7 +8,7 @@ import Mathlib.Tactic
 /-!
 # The Lagrange basis of an additive subgroup meets `LagrangeAt`
 
-`docs/membership/V5Z_HIDING.md` §2: for `T' ⊂ K` an additive subgroup and `z ∉ K`, the Lagrange weight of `y ∈ T'`
+`docs/membership.md` §6.6: for `T' ⊂ K` an additive subgroup and `z ∉ K`, the Lagrange weight of `y ∈ T'`
 at `z`, `L_y(z) = Π_{y' ∈ T', y' ≠ y} (z + y')/(y + y')`, is `κ/(z + y)` with `κ = Z'(z)/c`,
 `Z'(z) = Π_{y ∈ T'} (z + y)` and `c = Π_{b ∈ T' \ 0} b` the same for every `y` (`lagrangeW_mul`: `y' ↦ y + y'` maps
 `T' \ y` onto `T' \ 0`). As `1 ∈ T'`, `Z'(z + 1) = Z'(z)` (`vanish_add_one`), so the same `κ` serves `s` and

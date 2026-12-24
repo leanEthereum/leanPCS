@@ -10,7 +10,7 @@ public import Membership.F1.Conic
 /-!
 # The three challenges, and the rounds' error
 
-* **`α`** (`card_round1_le5`, `V5Z.md` §3 step 4): if the cells of `W` fail the relation, at most
+* **`α`** (`card_round1_le5`, `docs/membership.md` §3): if the cells of `W` fail the relation, at most
   `E1 = 2n + d + 4` values `α ∈ E` admit a consistent second message: the labels (`n`), the roots of
   `D_u D_v(0)` (`4`), and off them `Kc5.Half`'s `card_round1_half` (`n + d`) through the sum by the layout
   (`consistent_sum5`) and the identity on `T'` (`identityOnT'_of`); no error and the copies give the relation
@@ -45,7 +45,7 @@ theorem card_cells (P : Params K) : Fintype.card (Cell P.R') = 4 * P.R'.card := 
   simp [Fintype.card_prod, mul_comm]
 
 open Classical in
-/-- **The first challenge** (`V5Z.md` §3, step 4): under (P5z) and `Y³ ∉ K`, if the cells of the first message
+/-- **The first challenge** (`docs/membership.md` §3): under (P5z) and `Y³ ∉ K`, if the cells of the first message
 fail the relation, at most `E1 = 2n + d + 4` values `α` admit a consistent second message. -/
 theorem card_round1_le5 [CharP E 2] [Fintype E] [DecidableEq E] (hP : P.P5z) (I : Index P)
     (stmt : Params.Stmt K) (g : Msg₁ P) (hY : Y3 ∉ Set.range (algebraMap K E))
@@ -211,7 +211,7 @@ theorem natDegree_identity5_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ 
     (t2.trans (by omega))) (t3.trans (by omega))
 
 open Classical in
-/-- **The second challenge** (`V5Z.md` §3, step 2): if the second message is not consistent, at most
+/-- **The second challenge** (`docs/membership.md` §3): if the second message is not consistent, at most
 `D2 = 4 n'` points `s` make the identity vanish. -/
 theorem card_round2_le5 [Fintype E] (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (R : Msg₂ P E) (α : E)
     (h : ¬ Consistent5 Y3 I stmt g.1 R.1 α) :

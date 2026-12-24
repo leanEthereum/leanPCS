@@ -9,8 +9,8 @@ public import Membership.F1.Cleared
 /-!
 # The copy part `A`, the errors' part `B`, and the merge by `Y³`
 
-* `copySum a σ v α = Σ_c v c (1/(α + a c) + 1/(α + a (σ c)))` (the linear copy argument, `V3.md` §2) and
-  `errSum a σ own e α = Σ_t e t / Π_{c ∈ own t} (α + a c)(α + a (σ c))` (`V5Z_POLES.md` §1: a row owns the edges of
+* `copySum a σ v α = Σ_c v c (1/(α + a c) + 1/(α + a (σ c)))` (the linear copy argument, `docs/membership.md` §5) and
+  `errSum a σ own e α = Σ_t e t / Π_{c ∈ own t} (α + a c)(α + a (σ c))` (`docs/membership.md` §5: a row owns the edges of
   its `X` and `Y` cells, a pin the edge of its cell).
 * Their **cleared numerators** over `denom a k` (`numA`, `numB`), polynomials with coefficients where `v`, `e` and
   the labels are: `eval_numA`, `eval_numB`.
@@ -132,7 +132,7 @@ theorem map_numB (a : ι → K) (k : ι → ℕ) (σ : Equiv.Perm ι) (own : τ 
       numB (fun x => algebraMap K E (a x)) k σ own (fun t => algebraMap K E (e t)) := by
   simp [numB, Polynomial.map_sum, map_cof]
 
-/-- **The merge by `Y³`** (`V5Z_POLES.md` §1, `V3.md` §2): `1` and `Y³ ∉ K` are independent over `K`, so
+/-- **The merge by `Y³`** (`docs/membership.md` §5): `1` and `Y³ ∉ K` are independent over `K`, so
 `p + Y³ q = 0` over `E`, with `p q : K[X]`, forces `p = q = 0`. -/
 theorem merge_Y3 {Y3 : E} (hY : Y3 ∉ Set.range (algebraMap K E)) {p q : K[X]}
     (h : p.map (algebraMap K E) + C Y3 * q.map (algebraMap K E) = 0) : p = 0 ∧ q = 0 := by
@@ -179,7 +179,7 @@ section Copy
 variable {F : Type*} [Field F] [CharP F 2]
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
-/-- **The linear copy argument's residues** (`V3.md` §2): over the denominator `Π (X + a)²`, the copy part's
+/-- **The linear copy argument's residues** (`docs/membership.md` §5): over the denominator `Π (X + a)²`, the copy part's
 numerator is zero iff `v` is constant on `σ`'s cycles. The derivative at `−a x₀` reads the residue
 `v x₀ + v (σ⁻¹ x₀)`. -/
 theorem linearCopy_residues {a : ι → F} (ha : Function.Injective a) (σ : Equiv.Perm ι) (v : ι → F) :

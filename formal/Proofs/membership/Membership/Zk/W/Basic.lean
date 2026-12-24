@@ -5,13 +5,13 @@ public import PcsUse
 /-!
 # Tables on the low bits, and the groups of `W`'s pruned layout
 
-`W`'s pruned layout (`Spec.Membership.wTable`, `docs/night/mmask.md` §2) keeps masks only at the
+`W`'s pruned layout (`Spec.Membership.wTable`, `docs/membership.md` §6.4) keeps masks only at the
 first `2^12` cells of a half lane (`shortRun = 4096`), and at the first `2^6` cells of the half
 `h = 1` of the short partner lanes (`hRun = 64`). The constructions of the cancelling masks build
 such half lanes as tables of `r` bits extended by zeros to `e` bits (`lowExt`), whose lanes and
 extensions are those of the `r`-bit tables (`laneEval_lowExt`, `mleK_lowExt`).
 
-The groups of lanes (`docs/night/mmask.md` §2): `D = {0, 1, 2, 3}` (`partnerDense`),
+The groups of lanes (`docs/membership.md` §6.4): `D = {0, 1, 2, 3}` (`partnerDense`),
 `S = {4, 8, 16, 17, 18, 19}` (`partnerShort`), `G = D ∪ S`; the lanes `L` that are not zero: every
 data lane (`a = 0`) and the partner lanes of `G`.
 -/

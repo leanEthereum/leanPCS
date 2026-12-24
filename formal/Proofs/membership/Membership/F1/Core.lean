@@ -76,7 +76,7 @@ section Count
 variable {Row : Type*} [Fintype Row] [DecidableEq Row] (W : Wiring Row)
 variable {K E : Type*} [Field K] [Field E] [Algebra K E] [CharP K 2]
 
-/-- **The first challenge's count** (`V5Z_POLES.md` §1): under (P5z), with distinct labels and
+/-- **The first challenge's count** (`docs/membership.md` §5): under (P5z), with distinct labels and
 `Y³ ∉ K`, unless `w` is constant on `σ`'s cycles and every error is zero, at most `n + d` values `α ∈ E` off the
 labels make `A(α) + Y³ B(α)` vanish. -/
 theorem card_round1 [Fintype E] [DecidableEq E] {ℓ : Cell Row → K} (hℓ : Function.Injective ℓ) (hP : W.P5z)

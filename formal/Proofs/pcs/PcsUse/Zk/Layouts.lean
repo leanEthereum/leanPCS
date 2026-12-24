@@ -8,11 +8,11 @@ public import Spec.Membership.Verifier
 # What the membership proof's two masked layouts must satisfy
 
 The membership proof commits `W` and `T` in masked layouts (`crates/pcs_claim/src/mask.rs`,
-`crates/membership/quotient/src/v5z/layout.rs`, `docs/night/mmask.md`) and opens each once with a
+`crates/membership/quotient/src/v5z/layout.rs`, `docs/membership.md` §6.4) and opens each once with a
 plain leanPCS opening. `zeroKnowledge_holds` (`Main.lean`) simulates such an opening from the
 claim's value, for any `ZkLayout` with its facts. This module states, as `Prop`s, what a `ZkLayout`
 must be and satisfy to stand for `W`'s and for `T`'s layout (`WLayoutReq`, `TLayoutReq`); their
-proofs are WP-M3's, from Lemmas 3′ and 6′ of `docs/night/mmask.md`.
+proofs are WP-M3's, from Lemmas 3′ and 6′ of `docs/membership.md` §6.4.
 
 * **The layout** (`IsWLayout`, `IsTLayout`): the shape admitted is the deployed one only (`W`:
   `2^24` data words in `2^26`; `T`: `TData`'s `9 · 2^23 + 3` words in `2^28`; rate `1/2`); the table
@@ -39,7 +39,7 @@ proofs are WP-M3's, from Lemmas 3′ and 6′ of `docs/night/mmask.md`.
 * **`ZkLayoutM2`**: two planted leaves are equal with probability at most `m2Error = 2^-200`.
 * **`ZkLayoutRare`**: the ideal opening's challenges are not `good` with probability at most
   `goodError`, and are in `LeafOpen` with at most `goodError + leafError`: the bad set of
-  `docs/night/mmask.md` §3 (`α_0, α_1, α_2 ∉ K`, (N2), (N4) and the separating points'
+  `docs/membership.md` §6.4 (`α_0, α_1, α_2 ∉ K`, (N2), (N4) and the separating points'
   distinctness conditions), at most about `2^-122` (`MembershipErrors`).
 
 **`T`'s first sponge block (the plan's Q1).** The proof here, leanPCS's, runs its Merkle hybrid
@@ -48,7 +48,7 @@ digest is `H` of the leaf's whole row. A planted leaf is hit when `H` is asked a
 so what the hybrid needs is `moveBlock` for any 17 words of the row (`ZkLayout.rowBlock`), not for
 the first sponge block. The current pruned `T` has 27 such lanes (one of them in the first block):
 it fails no hypothesis here, and neither `MASK_EMPTY_GROUPS` (option (a)) nor a hybrid from the
-second absorption (option (b)) is needed. The first-block argument of `docs/night/mmask.md` (V5) is
+second absorption (option (b)) is needed. The first-block argument of `docs/membership.md` §6.4 (V5) is
 that of the previous Lean's permutation-level hybrid.
 -/
 
@@ -135,7 +135,7 @@ structure IsTLayout [ZkLayout] : Prop where
   point : ∀ p : Vector E tDataVars, (ZkLayout.point p).toList = tEmbedPoint p.toList
 
 /-- **The bad challenges' bounds of a membership layout**: `goodError ≤ 2^-120` and
-`leafError ≤ 2^-150` (`docs/night/mmask.md` §3: about `2^-122`, and the leaves' lanes
+`leafError ≤ 2^-150` (`docs/membership.md` §6.4: about `2^-122`, and the leaves' lanes
 `2^-156`-type). -/
 def MembershipErrors [ZkLayout] : Prop :=
   ZkLayout.goodError ≤ 1 / 2 ^ 120 ∧ ZkLayout.leafError ≤ 1 / 2 ^ 150

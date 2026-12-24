@@ -8,8 +8,7 @@ public import Membership.F0.Kc5.Deployed
 @[expose] public section
 
 /-!
-# (P5z) of the deployed v5c wiring, by the structure (`docs/membership/V5Z_POLES.md` §3–4, `docs/night/mgas.md`
-§2.1)
+# (P5z) of the deployed v5c wiring, by the structure (`docs/membership.md` §5, §3)
 
 The peeling of `Membership.F1.Wiring.Peeled` on `Kc5Deployed.wiring5` reaches every term, proved from the circuit's
 structure (nothing evaluated). v5c's owners: a gate term owns the edges of its `X` and `C` cells, pin `k` the edge of
@@ -202,7 +201,7 @@ theorem p5z_wiring5 : wiring5.P5z := by
   | inl r => exact good_all (r, 0) (Sum.inl r) (Or.inl rfl)
   | inr k => exact good_all (wiring5.pinCell k) (Sum.inr k) rfl
 
-/-- **(P5z) of the deployed instance** (`V5Z_POLES.md` §4, by the structure). -/
+/-- **(P5z) of the deployed instance** (`docs/membership.md` §5, by the structure). -/
 theorem p5z_deployed : deployedParams5.P5z := p5z_wiring5
 
 end Membership.F0.Kc5Deployed

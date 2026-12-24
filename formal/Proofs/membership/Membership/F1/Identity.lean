@@ -11,7 +11,7 @@ public import Membership.F1.Protocol
 
 * **`hSum` over `E`** (`sum_T'_eval_eq_zero`): `Params.hSum` is over `K[X]`; by coordinates (`Σ_{T'} y^i = 0` for
   `i ≤ n' − 2`), a polynomial over `E` of degree `≤ n' − 2` sums to zero on `T'` too.
-* **The sum by the layout** (`consistent_sum5`, `V5Z.md` §3 step 3): if `I ≡ 0` and `D_u D_v(0) ≠ 0`, then
+* **The sum by the layout** (`consistent_sum5`, `docs/membership.md` §3): if `I ≡ 0` and `D_u D_v(0) ≠ 0`, then
   `P(0) = 0`, so `B₀(0) = 0`, `h := P / y = B₀ / y + Z' B₁` with `B₀ / y` of degree `≤ n' − 2`: `Σ_{T'} h = 0`, and
   dividing by `y`, `Z' q = h D_u D_v + rest` as polynomials.
 * **The identity on `T'`** (`identityOnT'_of`): there it is `Kc5.Half`'s `IdentityOnT'` with `κ = (Z'/Z_{P'})(ũ + v)`
@@ -167,7 +167,7 @@ theorem identityOnT'_of [CharP E 2] (I : Index P) (stmt : Params.Stmt K) (g : WM
   rw [rest_eval_pos] at e
   exact CharTwo.add_eq_zero.mp e.symm
 
-/-- **The sum, by the layout** (`V5Z.md` §3, step 3): a consistent second message whose `B₀` is below `n'`, at an
+/-- **The sum, by the layout** (`docs/membership.md` §3): a consistent second message whose `B₀` is below `n'`, at an
 `α` with `D_u D_v(0) ≠ 0`: `P = y h`, the identity divided by `y`, and `Σ_{T'} h = 0`. -/
 theorem consistent_sum5 [CharP E 2] (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E)
     (hB : R.B₀.natDegree < P.T'.card) (α : E) (h : Consistent5 Y3 I stmt g R α)

@@ -8,7 +8,7 @@ public import Membership.Zk.Compose.All
 # Membership v5d's zero knowledge
 
 * `W/`: `W`'s pruned masked layout (`Spec.Membership.wTable`) as a `ZkLayout`, and the facts of
-  leanPCS's zero-knowledge proof for it (Lemma 3′ of `docs/night/mmask.md`): `W.w_layoutReq`,
+  leanPCS's zero-knowledge proof for it (Lemma 3′ of `docs/membership.md` §6.4): `W.w_layoutReq`,
   `W.w_zeroKnowledge`.
 * `T/`: `T`'s pruned masked layout (`Spec.Membership.tTable`, masks at `r = 9`) likewise (Lemma 6′):
   `T.t_layoutReq`, `T.t_zeroKnowledge`.

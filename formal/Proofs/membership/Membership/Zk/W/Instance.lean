@@ -5,7 +5,7 @@ public import Membership.Zk.W.M2
 /-!
 # `W`'s pruned layout is a masked layout with leanPCS's facts (Lemma 3′)
 
-`wZkLayout`: `W`'s layout (`Spec.Membership.wTable`, `docs/night/mmask.md` §2) as a `ZkLayout`:
+`wZkLayout`: `W`'s layout (`Spec.Membership.wTable`, `docs/membership.md` §6.4) as a `ZkLayout`:
 the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`LeanPcs.Zk.table`,
 `LeanPcs.Zk.point`), its masks pruned to the words `W` masks (`pruneW`). Its points hide the data in
 `W`'s sense (`wHides`), its good challenges are leanPCS's at such points, and its bounds leanPCS's.

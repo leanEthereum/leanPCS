@@ -10,7 +10,7 @@ public import Membership.F0.Kc3.Order
 /-!
 # v5c's padding rows and wiring (`half::padded_sigma`)
 
-v5z/v5c (`docs/membership/V5Z.md` §1, `docs/night/mgas.md` §2) keep today's circuit `membershipT 22` and
+v5z/v5c (`docs/membership.md` §2, §3) keep today's circuit `membershipT 22` and
 make every row from its `usedRows` on (the idle rows and the `16` random rows' places) a **padding row**: its four
 cells are fixed points of the wiring, the other cells keep their cyclic order
 (`crates/membership/quotient/src/half.rs`, `padded_sigma`).
