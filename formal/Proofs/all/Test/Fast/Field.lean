@@ -1,9 +1,7 @@
 module
 
 public import Test.Fast.KMul
-public import Common.FieldLaws
-import Mathlib.Tactic.LinearCombination
-import Mathlib.Tactic.Ring
+public import Fast.FieldCopy
 
 /-!
 # The fields compiled on `mulK`
@@ -13,12 +11,14 @@ Here its definitions that multiply are compiled again (this module imports `Fast
 after it see its copies), on `K`'s product by integer products (`mulK`,
 `Test/Fast/KMul.lean`), each with a `@[csimp]` lemma: these lemmas come after `Fast/FieldCopy.lean`'s, so they are the
 ones in force where this module is imported. `E`'s product takes six products of `K` by Karatsuba (`E.mulW`), a
-square three (`E.sqW`); the rest are the statement's definitions, compiled here.
+square three (`E.sqW`); the rest are the statement's definitions, compiled here. Karatsuba's identities need of `K` only
+that `+` is `xor` and that the product distributes over it and commutes (`K.mul_add`, `K.mul_comm'`, from
+`Fast.Field`'s `clmulWide`).
 -/
 
 namespace Test.Fast
 
-open LeanVM.Parameters
+open LeanVM.Parameters LeanVM.Fast.Field
 
 @[expose] public section
 
@@ -46,34 +46,120 @@ def E.mulW (x y : E) : E :=
   else if y.c1.lane = 0 ∧ y.c2.lane = 0 then ⟨x.c0 * y.c0, x.c1 * y.c0, x.c2 * y.c0⟩
   else E.mulKaratsuba x y
 
-theorem K.add_self (z : K) : z + z = 0 := by
-  show (⟨z.lane ^^^ z.lane⟩ : K) = ⟨0⟩
-  rw [UInt64.xor_self]
+/-! ### `K`'s sum and product -/
+
+theorem K.ext' {a b : K} (h : a.lane = b.lane) : a = b := by
+  cases a; cases b; cases h; rfl
+
+theorem K.add_self (z : K) : z + z = 0 := K.ext' UInt64.xor_self
+
+theorem K.add_zero' (z : K) : z + 0 = z := K.ext' UInt64.xor_zero
+
+theorem K.zero_add' (z : K) : 0 + z = z := K.ext' UInt64.zero_xor
+
+theorem K.add_comm' (a b : K) : a + b = b + a := K.ext' (UInt64.xor_comm _ _)
+
+theorem K.add_assoc' (a b c : K) : a + b + c = a + (b + c) := K.ext' (UInt64.xor_assoc _ _ _)
+
+theorem K.add_left_comm' (a b c : K) : a + (b + c) = b + (a + c) := by
+  rw [← K.add_assoc', K.add_comm' a b, K.add_assoc']
+
+theorem K.add_cancel_left (a b : K) : a + (a + b) = b := by
+  rw [← K.add_assoc', K.add_self, K.zero_add']
 
 theorem K.eq_zero_of_lane {z : K} (h : z.lane = 0) : z = 0 := by
   cases z; cases h; rfl
 
+theorem xor_shiftLeft (a b c : UInt64) : (a ^^^ b) <<< c = a <<< c ^^^ b <<< c := by
+  simp [← UInt64.toBitVec_inj, BitVec.shiftLeft_xor_distrib]
+
+theorem xor_shiftRight (a b c : UInt64) : (a ^^^ b) >>> c = a >>> c ^^^ b >>> c := by
+  simp [← UInt64.toBitVec_inj, BitVec.ushiftRight_xor_distrib]
+
+theorem xor_left_comm64 (a b c : UInt64) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c) := by
+  rw [← UInt64.xor_assoc, UInt64.xor_comm a b, UInt64.xor_assoc]
+
+theorem K.tailLow_xor (h h' : UInt64) : K.tailLow (h ^^^ h') = K.tailLow h ^^^ K.tailLow h' := by
+  simp only [K.tailLow, xor_shiftLeft]
+  simp only [UInt64.xor_assoc, UInt64.xor_comm, xor_left_comm64]
+
+theorem K.tailHigh_xor (h h' : UInt64) : K.tailHigh (h ^^^ h') = K.tailHigh h ^^^ K.tailHigh h' := by
+  simp only [K.tailHigh, xor_shiftRight]
+  simp only [UInt64.xor_assoc, UInt64.xor_comm, xor_left_comm64]
+
+theorem K.reduce_xor (h l h' l' : UInt64) :
+    K.reduce (h ^^^ h') (l ^^^ l') = K.reduce h l ^^^ K.reduce h' l' := by
+  simp only [K.reduce, K.tailHigh_xor, K.tailLow_xor]
+  generalize K.tailLow h = a
+  generalize K.tailLow h' = a'
+  generalize K.tailLow (K.tailHigh h) = b
+  generalize K.tailLow (K.tailHigh h') = b'
+  simp only [UInt64.xor_comm, xor_left_comm64]
+
+/-- The product distributes over the sum: `clmulWide` is linear (`clmulWide_xor_right`), and so is `K.reduce`. -/
+theorem K.mul_add (a b c : K) : a * (b + c) = a * b + a * c := by
+  show K.mul a ⟨b.lane ^^^ c.lane⟩ = ⟨(K.mul a b).lane ^^^ (K.mul a c).lane⟩
+  have hb := wide_clmul 64 a.lane 0 b.lane 0 0
+  have hc := wide_clmul 64 a.lane 0 c.lane 0 0
+  have hbc := wide_clmul 64 a.lane 0 (b.lane ^^^ c.lane) 0 0
+  rw [wide_zero] at hb hc hbc
+  rw [show wide 0 (b.lane ^^^ c.lane) = wide 0 b.lane ^^^ wide 0 c.lane by
+      rw [← wide_xor, UInt64.xor_self], clmulWide_xor_right, ← hb, ← hc, ← wide_xor] at hbc
+  obtain ⟨e1, e2⟩ := wide_inj hbc
+  simp only [K.mul, e1, e2, K.reduce_xor]
+
+/-- The product commutes (`clmulWide_comm`). -/
+theorem K.mul_comm' (a b : K) : a * b = b * a := by
+  show K.mul a b = K.mul b a
+  have ha := wide_clmul 64 a.lane 0 b.lane 0 0
+  have hb := wide_clmul 64 b.lane 0 a.lane 0 0
+  rw [wide_zero] at ha hb
+  rw [clmulWide_comm a.lane b.lane 64 (BitVec.eq_of_getLsbD_eq fun _ _ ↦ by simp)] at ha
+  obtain ⟨e1, e2⟩ := wide_inj (ha.trans hb.symm)
+  simp only [K.mul, e1, e2]
+
+theorem K.add_mul (a b c : K) : (a + b) * c = a * c + b * c := by
+  rw [K.mul_comm', K.mul_add, K.mul_comm' c, K.mul_comm' c]
+
+theorem K.mul_zero' (a : K) : a * 0 = 0 := by
+  have h := K.mul_add a 0 0
+  rw [K.add_zero'] at h
+  have h2 := K.add_self (a * 0)
+  rwa [← h] at h2
+
+theorem K.zero_mul' (a : K) : 0 * a = 0 := by
+  rw [K.mul_comm', K.mul_zero']
+
+/-! ### `E`'s sum -/
+
+theorem E.add_assoc' (x y z : E) : x + y + z = x + (y + z) := by
+  show E.add (E.add x y) z = E.add x (E.add y z)
+  simp only [E.add, K.add_assoc']
+
+theorem E.add_zero' (x : E) : x + 0 = x := by
+  show E.add x E.zero = x
+  simp only [E.add, E.zero, K.add_zero']
+
+theorem E.zero_add' (x : E) : 0 + x = x := by
+  show E.add E.zero x = x
+  simp only [E.add, E.zero, K.zero_add']
+
 @[csimp] theorem E.mul_eq_mulW : @E.mul = @E.mulW := by
   funext x y
-  show x * y = _
-  rw [E.mul_def]
-  unfold E.mulW
+  obtain ⟨x0, x1, x2⟩ := x
+  obtain ⟨y0, y1, y2⟩ := y
+  simp only [E.mul, E.mulW, E.mulKaratsuba]
   split
   · rename_i h
     rw [K.eq_zero_of_lane h.1, K.eq_zero_of_lane h.2]
-    refine E.ext_c_iff.mpr ⟨?_, ?_, ?_⟩ <;> simp
+    simp only [K.zero_mul', K.add_zero']
   split
   · rename_i h
     rw [K.eq_zero_of_lane h.1, K.eq_zero_of_lane h.2]
-    refine E.ext_c_iff.mpr ⟨?_, ?_, ?_⟩ <;> simp
-  simp only [E.mulKaratsuba]
-  refine E.ext_c_iff.mpr ⟨?_, ?_, ?_⟩
-  · simp only
-    linear_combination -K.add_self (x.c1 * y.c1) - K.add_self (x.c2 * y.c2)
-  · simp only
-    linear_combination -K.add_self (x.c0 * y.c0) - K.add_self (x.c1 * y.c1)
-  · simp only
-    linear_combination -K.add_self (x.c0 * y.c0)
+    simp only [K.mul_zero', K.add_zero', K.zero_add']
+  simp only [K.mul_add, K.add_mul, E.ofLimbs.injEq]
+  refine ⟨?_, ?_, ?_⟩ <;>
+    simp only [K.add_assoc', K.add_comm', K.add_left_comm', K.add_self, K.add_cancel_left, K.add_zero']
 
 /-- `E`'s product instance on `E.mulW`. -/
 @[instance_reducible] def instMulEW : Mul E := ⟨E.mulW⟩

@@ -38,7 +38,7 @@ theorem addCoeffs_assoc (a b c : List E) : addCoeffs (addCoeffs a b) c = addCoef
     | cons y b =>
       cases c with
       | nil => simp only [addCoeffs, addCoeffs_nil_right]
-      | cons z c => simp only [addCoeffs, ih, add_assoc]
+      | cons z c => simp only [addCoeffs, ih, E.add_assoc']
 
 theorem foldCoeffs_acc (v : Nat → List E) (acc : List E) (l : List Nat) :
     foldCoeffs v acc l = addCoeffs acc (foldCoeffs v [] l) := by
@@ -65,7 +65,7 @@ decreasing_by all_goals omega
 
 theorem sumTree_eq (v : Nat → List E) (lo len : Nat) :
     sumTree v lo len = foldCoeffs v [] (List.range' lo len) := by
-  induction len using Nat.strong_induction_on generalizing lo with
+  induction len using Nat.strongRecOn generalizing lo with
   | _ len ih =>
     rw [sumTree]
     split
@@ -89,10 +89,10 @@ theorem sumTree_eq (v : Nat → List E) (lo len : Nat) :
 
 theorem foldE_acc (f : Nat → E) (acc : E) (l : List Nat) : foldE f acc l = acc + foldE f 0 l := by
   induction l generalizing acc with
-  | nil => simp [foldE]
+  | nil => simp [foldE, E.add_zero']
   | cons i l ih =>
     simp only [foldE, List.foldl_cons] at ih ⊢
-    rw [ih, ih (0 + f i), zero_add, add_assoc]
+    rw [ih, ih (0 + f i), E.zero_add', E.add_assoc']
 
 theorem foldE_append (f : Nat → E) (l₁ l₂ : List Nat) :
     foldE f 0 (l₁ ++ l₂) = foldE f 0 l₁ + foldE f 0 l₂ := by
@@ -110,7 +110,7 @@ termination_by len
 decreasing_by all_goals omega
 
 theorem sumTreeE_eq (f : Nat → E) (lo len : Nat) : sumTreeE f lo len = foldE f 0 (List.range' lo len) := by
-  induction len using Nat.strong_induction_on generalizing lo with
+  induction len using Nat.strongRecOn generalizing lo with
   | _ len ih =>
     rw [sumTreeE]
     split
@@ -136,11 +136,11 @@ theorem sumRange_foldE (n : Nat) (f : Nat → E) : sumRange n f = foldE f 0 (Lis
 
 end
 
-/-- info: 'Test.Fast.sumCoeffs_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Test.Fast.sumCoeffs_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Test.Fast.sumCoeffs_eq
 
-/-- info: 'Test.Fast.sumRange_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Test.Fast.sumRange_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Test.Fast.sumRange_eq
 
