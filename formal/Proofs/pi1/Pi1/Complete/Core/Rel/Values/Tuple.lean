@@ -130,6 +130,132 @@ theorem mleE_combo (pts : List E) (m : Nat) (wts : Nat → E) (cs : Nat → Arra
   rw [Finset.sum_mul]
   exact Finset.sum_congr rfl fun s _ ↦ by ring
 
+theorem size_foldl_foldE : ∀ (p : List E) (c : Array E), (p.foldl foldE c).size = c.size / 2 ^ p.length
+  | [], c => by simp
+  | a :: p, c => by
+    rw [List.foldl_cons, size_foldl_foldE p, foldE, Array.size_ofFn, List.length_cons, pow_succ,
+      Nat.div_div_eq_div_mul, mul_comm]
+
+/-! ## The setup's tuple block -/
+
+theorem le_pow_log2Ceil (v : Nat) : v ≤ 2 ^ log2Ceil v := by
+  unfold log2Ceil
+  split_ifs with h
+  · simp; omega
+  · have := Nat.lt_log2_self (n := v - 1)
+    rw [pow_succ]
+    omega
+
+section Setup
+
+variable (shape : Shape) (hlm : shape.logMemory ≤ shape.logBytecode + 4)
+include hlm
+
+theorem setupLayout_gen : StackLayout.new (setupColumns shape) =
+    ⟨max (log2Ceil (max (0 + 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory) 2)) minVariables,
+      [(.bytecodeTuple, 0, shape.logBytecode + 4, 0), (.address, 0, shape.logMemory, 0 + 2 ^ (shape.logBytecode + 4))]⟩ :=
+  stackLayout_two _ _ hlm
+
+theorem setup_tupleLimbs : (StackLayout.new (setupColumns shape)).limbs .bytecodeTuple =
+    [(0, shape.logBytecode + 4, 0)] := by
+  rw [setupLayout_gen shape hlm]
+  rfl
+
+theorem setup_addressLimbs : (StackLayout.new (setupColumns shape)).limbs .address =
+    [(0, shape.logMemory, 2 ^ (shape.logBytecode + 4))] := by
+  rw [setupLayout_gen shape hlm]
+  simp [StackLayout.limbs]
+
+theorem setup_fits : 2 ^ (shape.logBytecode + 4) ≤ 2 ^ (setupShape shape).n := by
+  unfold setupShape
+  rw [setupLayout_gen shape hlm]
+  refine le_trans ?_ (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))
+  refine le_trans ?_ (le_pow_log2Ceil _)
+  have h : 2 ^ (shape.logBytecode + 4) ≤ 0 + 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory := by
+    rw [Nat.zero_add]
+    exact Nat.le_add_right _ _
+  exact le_trans h (le_max_left _ _)
+
+/-- The setup's slot `s`'s basis-`B` coefficients. -/
+def slotB (program : Spec.KeccakVm.Program) (s : Nat) : Array K :=
+  bCoefficients shape.logBytecode (Array.ofFn (n := 2 ^ shape.logBytecode) fun i ↦ tupleSlot program s i.val)
+
+/-- **The setup's tuple block**, at any shape whose memory is at most sixteen times its bytecode. -/
+theorem setupTuple_block (program : Spec.KeccakVm.Program) :
+    (setupWords program shape).toArray.extract 0 (0 + 2 ^ (shape.logBytecode + 4)) =
+      Array.ofFn (n := 2 ^ (shape.logBytecode + 4)) fun j ↦
+        (slotB shape program (j.val % 16)).getD (j.val / 16) 0 := by
+  have hfit := setup_fits shape hlm
+  refine Array.ext (by simp; omega) fun j h1 h2 ↦ ?_
+  have hj : j < 2 ^ (shape.logBytecode + 4) := by simpa using h2
+  have hj' : j < 2 ^ (setupShape shape).n := lt_of_lt_of_le hj hfit
+  simp only [Array.getElem_extract, Nat.zero_add, Array.getElem_ofFn, Vector.getElem_toArray]
+  unfold setupWords
+  simp only [Vector.getElem_ofFn]
+  rw [setup_tupleLimbs shape hlm, setup_addressLimbs shape hlm]
+  simp only [List.headD_cons, Nat.zero_le, Nat.zero_add, hj, and_self, ↓reduceIte, Nat.sub_zero]
+  have h16 : j % 16 < 16 := Nat.mod_lt _ (by norm_num)
+  simp [Array.getD_eq_getD_getElem?, h16, slotB]
+
+end Setup
+
+/-! ## Zero slots -/
+
+theorem stageF_zero {M : Type} [CommRing M] [Algebra K M] (fwd : Bool) (lam : Nat → K) (k : Nat) :
+    Membership.Claims.Ntt.stageF fwd lam k (fun _ ↦ (0 : M)) = fun _ ↦ 0 := by
+  funext p
+  unfold Membership.Claims.Ntt.stageF
+  split_ifs <;> simp
+
+theorem coefficientsF_zero (lamOf : Nat → Nat → K) (m : Nat) :
+    Membership.Claims.Ntt.coefficientsF lamOf m (fun _ ↦ (0 : K)) = fun _ ↦ 0 := by
+  unfold Membership.Claims.Ntt.coefficientsF
+  generalize List.range m = l
+  induction l with
+  | nil => rfl
+  | cons k l ih =>
+    rw [List.foldl_cons, stageF_zero]
+    exact ih
+
+theorem ssStage_zero (n : Nat) (l : Nat) : ssStage (Array.replicate n (0 : K)) l = Array.replicate n 0 := by
+  refine Array.ext (by simp [ssStage]) fun k h1 h2 ↦ ?_
+  simp [ssStage, Array.getD_eq_getD_getElem?]
+  split_ifs <;> simp [Array.getElem?_replicate] <;> split_ifs <;> simp
+
+/-- **The basis-`B` coefficients of zeros are zeros.** -/
+theorem bCoefficients_zero (m : Nat) :
+    bCoefficients m (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) = Array.replicate (2 ^ m) 0 := by
+  have hc : Spec.Pi1.novelCoefficients m (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) = Array.replicate (2 ^ m) 0 := by
+    refine Array.ext (by simp [Spec.Pi1.novelCoefficients, Membership.Claims.Ntt.coefficients_size]) fun p h1 _ ↦ ?_
+    have hp : p < 2 ^ m := by
+      simpa [Spec.Pi1.novelCoefficients, Membership.Claims.Ntt.coefficients_size] using h1
+    have := Membership.Claims.Ntt.coefficients_getD_K' m 0 (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) (by simp) p hp
+    have hz : (fun i ↦ (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)).getD i 0) = fun _ ↦ 0 := by
+      funext i
+      simp [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
+      split_ifs <;> rfl
+    rw [hz, coefficientsF_zero] at this
+    rw [Array.getElem_replicate]
+    have h1' : p < (Membership.coefficients m 0 (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K))).size := h1
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1', Option.getD_some] at this
+    exact this
+  rw [Spec.Pi1.bCoefficients, hc, subsetSums_eq]
+  generalize List.range m = l
+  induction l with
+  | nil => rfl
+  | cons k l ih =>
+    rw [List.foldl_cons, ssStage_zero]
+    exact ih
+
+theorem slotB_two (shape : Shape) (program : Spec.KeccakVm.Program) (k : Nat) :
+    (slotB shape program 2).getD k 0 = 0 := by
+  have h : (Array.ofFn (n := 2 ^ shape.logBytecode) fun i ↦ tupleSlot program 2 i.val) =
+      Array.ofFn (n := 2 ^ shape.logBytecode) fun _ ↦ (0 : K) := by
+    congr 1
+  rw [slotB, h, bCoefficients_zero]
+  simp [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+  split_ifs <;> rfl
+
 end Pi1.Complete.Core.Values
 
 end
@@ -142,3 +268,9 @@ end
 
 /-- info: 'Pi1.Complete.Core.Values.mleE_combo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Values.mleE_combo
+
+/-- info: 'Pi1.Complete.Core.Values.setupTuple_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.setupTuple_block
+
+/-- info: 'Pi1.Complete.Core.Values.slotB_two' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.slotB_two
