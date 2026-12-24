@@ -70,6 +70,37 @@ theorem wcost_bind {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM 
     exact calls_mono (calls_bind_always h1 h2 fun r hr ↦ ((hf r.1) r.2 (u + W1) hr.1 hr.2).1) e
   · exact PcsUse.Always.mono (fun r' hr' ↦ ⟨hr'.1, by omega⟩) ((hf r.1) r.2 (u + W1) hr.1 hr.2).2
 
+theorem wcost_bind' {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM Rpm.Comp β} {S1 W1 C1 S2 W2 C2 S W C : Nat}
+    (hp : WCost p S1 W1 C1) (hf : ∀ a, WCost (f a) S2 W2 C2) (hS : S1 + S2 ≤ S) (hW : W1 + W2 ≤ W) (hC : C1 + C2 ≤ C) :
+    WCost (p >>= f) S W C :=
+  (wcost_bind hp hf).mono hS hW hC
+
+theorem always_and {α : Type} {P Q : α → Prop} : ∀ {c : Rpm.Comp α}, Always c P → Always c Q →
+    Always c fun a ↦ P a ∧ Q a
+  | .pure _, hp, hq => ⟨hp, hq⟩
+  | .query _ k, hp, hq => fun r ↦ always_and (c := k r) (hp r) (hq r)
+
+/-- A bind whose continuation's costs hold on the values the first part can take. -/
+theorem wcost_bind_always {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM Rpm.Comp β} {Q : α → Prop}
+    {S1 W1 C1 S2 W2 C2 S W C : Nat} (hp : WCost p S1 W1 C1) (ha : ∀ c, Always (p.run c) fun r ↦ Q r.1)
+    (hf : ∀ a, Q a → WCost (f a) S2 W2 C2) (hS : S1 + S2 ≤ S) (hW : W1 + W2 ≤ W) (hC : C1 + C2 ≤ C) :
+    WCost (p >>= f) S W C := by
+  refine WCost.mono ?_ hS hW hC
+  intro c u hs hu
+  obtain ⟨h1, h2⟩ := hp c u hs hu
+  have h12 := always_and h2 (ha c)
+  rw [StateT.run_bind]
+  refine ⟨?_, always_bind h12 fun r hr ↦ ?_⟩
+  · have e : (S1 + S2) * blocks (32 + u + (W1 + W2)) + (C1 + C2) ≥
+        (S1 * blocks (32 + u + W1) + C1) + (S2 * blocks (32 + (u + W1) + W2) + C2) := by
+      have b1 := blocks_mono (show 32 + u + W1 ≤ 32 + u + (W1 + W2) by omega)
+      have b2 : blocks (32 + (u + W1) + W2) = blocks (32 + u + (W1 + W2)) := by congr 1; omega
+      rw [b2, Nat.add_mul]
+      have := Nat.mul_le_mul_left S1 b1
+      omega
+    exact calls_mono (calls_bind_always h1 h12 fun r hr ↦ ((hf r.1 hr.2) r.2 (u + W1) hr.1.1 hr.1.2).1) e
+  · exact PcsUse.Always.mono (fun r' hr' ↦ ⟨hr'.1, by omega⟩) ((hf r.1 hr.2) r.2 (u + W1) hr.1.1 hr.1.2).2
+
 theorem wcost_map {α β : Type} (g : α → β) {p : WriterM Rpm.Comp α} {S W C : Nat} (hp : WCost p S W C) :
     WCost (g <$> p) S W C := by
   have h := wcost_bind hp fun a ↦ wcost_pure (g a)

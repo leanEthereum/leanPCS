@@ -130,6 +130,121 @@ theorem combinedOn_calls (shape : Shape) (hs : shape ∈ shapes) (seed publicInp
   · exact trivial
   · exact Pi1.Sound.Link.free0_check out c'
 
+/-! ## The batching sumcheck's calls -/
+
+theorem length_pairPolynomial (g : Array E) : (pairPolynomial g).length = 9 := by simp [pairPolynomial]
+
+theorem size_fold_values (t : BatchTables) (r : E) (round : Nat) : (t.fold r round).values.size = t.values.size := by
+  simp [BatchTables.fold]
+
+/-- **The batching sumcheck's rounds**: a challenge and at most `192` bytes a round. -/
+theorem wcost_batchRounds (scales : List E) (vars : Nat) :
+    ∀ (fuel : Nat) (st : BatchTables × List E × E),
+      WCost (batchRounds Rpm.queryPermutation scales vars fuel st) fuel (192 * fuel) 0
+  | 0, st => (wcost_pure _).mono (le_refl _) (Nat.zero_le _) (le_refl _)
+  | fuel + 1, (t, point, claim) => by
+    rw [Spec.Pi1.Prover.batchRounds]
+    split
+    · dsimp only
+      split
+      · exact (wcost_pure _).mono (Nat.zero_le _) (Nat.zero_le _) (le_refl _)
+      · refine wcost_bind' (wcost_sendAll _) (fun _ ↦ wcost_bind' wcost_sampleNarrowW
+          (fun _ ↦ wcost_batchRounds scales vars fuel _) (le_refl _) (le_refl _) (le_refl _)) ?_ ?_ ?_
+        · omega
+        · simp only [List.length_append, List.length_take, List.length_drop, length_pairPolynomial]
+          omega
+        · omega
+    · split
+      · refine wcost_bind' (wcost_send _) (fun _ ↦ wcost_bind' (wcost_send _) (fun _ ↦ wcost_bind'
+          wcost_sampleNarrowW (fun _ ↦ wcost_batchRounds scales vars fuel _) (le_refl _) (le_refl _) (le_refl _))
+          (le_refl _) (le_refl _) (le_refl _)) ?_ ?_ ?_ <;> omega
+      · exact (wcost_pure _).mono (Nat.zero_le _) (Nat.zero_le _) (le_refl _)
+
+/-- **The rounds keep the values' count.** -/
+theorem walw_batchRounds (scales : List E) (vars : Nat) :
+    ∀ (fuel : Nat) (st : BatchTables × List E × E),
+      WAlw (batchRounds Rpm.queryPermutation scales vars fuel st)
+        fun o ↦ ∀ t p c, o = some (t, p, c) → t.values.size = st.1.values.size
+  | 0, st => walw_pure fun t p c h ↦ by cases h; rfl
+  | fuel + 1, (t, point, claim) => by
+    rw [Spec.Pi1.Prover.batchRounds]
+    split
+    · dsimp only
+      split
+      · exact walw_pure fun _ _ _ h ↦ by cases h
+      · refine walw_bind_true fun _ ↦ walw_bind_true fun z ↦ ?_
+        refine fun c ↦ PcsUse.Always.mono (fun r hr t' p' c' h ↦ ?_) (walw_batchRounds scales vars fuel _ c)
+        rw [hr t' p' c' h]
+        simp only [size_fold_values]
+    · split
+      · refine walw_bind_true fun _ ↦ walw_bind_true fun _ ↦ walw_bind_true fun r ↦ ?_
+        refine fun c ↦ PcsUse.Always.mono (fun x hx t' p' c' h ↦ ?_) (walw_batchRounds scales vars fuel _ c)
+        rw [hx t' p' c' h]
+        simp only [size_fold_values]
+      · exact walw_pure fun _ _ _ h ↦ by cases h; rfl
+
+/-- A lifted computation's values. -/
+theorem always_lift_run {α : Type} {x : Rpm.Comp α} {Q : α → Prop} (h : Always x Q) (c : KeccakChannel) :
+    Always ((StateT.lift x : WriterM Rpm.Comp α).run c) fun r ↦ Q r.1 := by
+  rw [StateT.run_lift]
+  exact always_bind h fun a ha ↦ ha
+
+/-- **The batching sumcheck's calls**: a challenge a round of the batch's variables, at most `192` bytes a round and
+the stacks' values. -/
+theorem wcost_batchProve (combined : List (Commitment × Combined E)) (layouts : List (Commitment × StackLayout))
+    (ringMap : List E) (lambda : E) (stk : Commitment → Array K) :
+    WCost (batchProve Rpm.queryPermutation combined layouts ringMap lambda stk) (batchVarsOf layouts)
+      (192 * batchVarsOf layouts + 24 * combined.length) 0 := by
+  unfold batchProve
+  dsimp only
+  refine wcost_bind_always (wcost_batchRounds _ _ _ _)
+    (Q := fun o ↦ ∀ t p c, o = some (t, p, c) → t.values.size = (Array.replicate combined.length (0 : E)).size)
+    (fun c ↦ by exact walw_batchRounds _ _ _ _ c) (fun o ho ↦ ?tail)
+    (S2 := 0) (W2 := 24 * combined.length) (C2 := 0) (le_of_eq rfl) (le_of_eq rfl) le_rfl
+  case tail =>
+    rcases o with _ | ⟨t, point, c⟩
+    · exact (wcost_pure _).mono (Nat.zero_le _) (Nat.zero_le _) (le_refl _)
+    · have hs := ho t point c rfl
+      refine wcost_bind' (wcost_sendAll _) (fun _ ↦ wcost_pure _) (le_refl _) ?_ (le_refl _)
+      simp only [Array.length_toList, hs, Array.size_replicate]
+      omega
+
+theorem wcost_sendValues (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta t : E) :
+    WCost (sendAll (valuesAt trace c1w fw c2 alphas beta t) : WriterM Rpm.Comp Unit) 0 2832 0 := by
+  have h := wcost_sendAll (valuesAt trace c1w fw c2 alphas beta t)
+  rwa [valuesAt_length] at h
+
+/-- **The writer after `C2`'s commitment**: at most `batchVars + 2` challenges, `192 · batchVars + 2968` bytes, `2^8`
+other calls, from a seed of 32 bytes. -/
+theorem wcost_back (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : Bytes) (hseed : seed.length = 32)
+    (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) :
+    WCost (back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com)
+      (batchVars shape + 2) (192 * batchVars shape + 2968) (2 ^ 8) := by
+  unfold back
+  refine WCost.mono (wcost_bind (wcost_sendRoot _ (le_of_eq (Pi1.Graph.length_digestBytes _))) fun _ ↦
+    wcost_bind (wcost_send _) fun _ ↦
+    wcost_bind (wcost_sampleWideW _) fun pointDraw ↦
+    wcost_bind (wcost_sendValues _ _ _ _ _ _ _) fun _ ↦
+    wcost_bind (wcost_sampleWideW _) fun _ ↦
+    wcost_bind wcost_get fun st ↦
+    wcost_bind_always (wcost_lift (combinedOn_calls shape hs seed publicInput st.stream.toList hseed))
+      (always_lift_run (combinedOn_out shape seed publicInput st.stream.toList)) (fun o ho ↦ ?tail)
+      (S2 := batchVars shape) (W2 := 192 * batchVars shape + 72) (C2 := 0) le_rfl le_rfl le_rfl) ?_ ?_ ?_
+  case tail =>
+    rcases o with _ | out
+    · exact (wcost_pure _).mono (Nat.zero_le _) (Nat.zero_le _) (Nat.zero_le _)
+    · obtain ⟨h1, h2⟩ := ho out rfl
+      have hl : out.combined.length = 3 := by
+        have := congrArg List.length h1
+        simpa using this
+      have hv : batchVarsOf out.layouts = batchVars shape := by rw [h2]; rfl
+      refine wcost_bind' (wcost_batchProve _ _ _ _ _) (fun o2 ↦ ?_) (S2 := 0) (W2 := 0) (C2 := 0)
+        (by rw [hv]; omega) (by rw [hv, hl]) le_rfl
+      rcases o2 with _ | ⟨point, _⟩
+      · exact wcost_pure _
+      · exact wcost_pure _
+  all_goals omega
+
 end Pi1.Complete
 
 end
