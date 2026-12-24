@@ -439,11 +439,113 @@ theorem leafFamily_of_same {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logIn
   obtain ⟨T, inst, κ, hcard, hinj⟩ := free_family hvalid x hx
   exact ⟨T, inst, κ, hcard, fun t l ↦ h _ l, hinj⟩
 
+/-- **The leaf `x` is hidden in an attempt at `z` along `σ`**: a family of at least `2^1088`
+shifts of the masks that the attempt follows alike along `σ`, no two with tables of no data with
+one row at `x`. -/
+def AttemptHidden {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (z : List E)
+    (σ : GHistory n) (x : Nat) : Prop :=
+  ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (n + 2))),
+    2 ^ 1088 ≤ Fintype.card T ∧
+      (∀ t m, Same (attemptMoves (realPick n data) logInvRate m z)
+        (attemptMoves (realPick n data) logInvRate (addWords m (κ t)) z) σ) ∧
+      ∀ t t', rowAt n logInvRate (ZkLayout.table (Vector.replicate _ 0) (κ t)) x =
+        rowAt n logInvRate (ZkLayout.table (Vector.replicate _ 0) (κ t')) x → t = t'
+
+/-- **The leaf `x` is sent in an attempt at `z` along `σ`**: for every masks, where the attempt
+reaches a move after `σ`, `σ` and the move send the leaf, and where it follows `σ`, `σ` sends it. -/
+def AttemptSent {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (z : List E)
+    (σ : GHistory n) (x : Nat) : Prop :=
+  ∀ m, (∀ q, (attemptMoves (realPick n data) logInvRate m z).Reaches σ q →
+      SentRowAt σ q (leafOf n logInvRate data m x)) ∧
+    ∀ a, (attemptMoves (realPick n data) logInvRate m z).Follows σ a →
+      SentRow σ (leafOf n logInvRate data m x)
+
+/-- Shifting the masks by masks whose table of no data vanishes at `z` keeps the committed
+table's value at `z`. -/
+theorem evalWords_committed_addWords {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (z : List E)
+    (κ m : Vector K (2 ^ (n + 2)))
+    (h : evalWords (ZkLayout.table (Vector.replicate _ 0) κ) z = 0) :
+    evalWords ((realPick n data).committed (addWords m κ)) z =
+      evalWords ((realPick n data).committed m) z := by
+  show evalWords (ZkLayout.table data (addWords m κ)) z = evalWords (ZkLayout.table data m) z
+  rw [table_add_masks, evalWords_add, h, add_zero]
+
+/-- **A leaf the opening opens is sent**: along an answer to `announce` and a rest that opens the
+leaf `x`, the attempt sends it. -/
+theorem attemptSent_of_opened {n logInvRate : Nat} (data : Vector K (ZkLayout.dataLen n)) (o : E)
+    (p : Vector E n) (v : E) (z' : List E) (σ' : GHistory n) (x : Nat)
+    (hop : OpenedAt (iopPart σ') x) :
+    AttemptSent logInvRate data z' (⟨.announce o, some (p, v, z')⟩ :: σ') x := by
+  refine fun m ↦ ⟨fun q hreach ↦ ?_, fun a hfol ↦ ?_⟩
+  · unfold attemptMoves at hreach
+    by_cases ho : o = evalWords ((realPick n data).committed m) z'
+    · subst ho
+      rw [Rpm.Free.reaches_query_cons_self_iff] at hreach
+      obtain ⟨h, mv, rfl, rfl, k, hA⟩ := (reaches_iopMoves_iff _ _ _).mp hreach
+      rw [iopPart_liftHistory] at hop
+      obtain ⟨ps, hmem, hxps⟩ := hop
+      rcases moves_sent _ _ [] h _ hA ps x hmem hxps with hs | ⟨h₀, k', rfl, hc⟩
+      · exact .inl (hs.lift.cons _)
+      · obtain ⟨rfl, -⟩ := Rpm.Free.query.inj hc
+        exact .inr ⟨(⟨.announce _, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ::
+          liftHistory h₀, ps, _, _, by rw [liftHistory, List.map_append]; rfl, rfl,
+          mem_zip_rows _ hxps, rfl⟩
+    · exact absurd hreach (Rpm.Free.not_reaches_query_cons_of_ne
+        fun h ↦ ho (GMove.announce.inj h))
+  · unfold attemptMoves at hfol
+    by_cases ho : o = evalWords ((realPick n data).committed m) z'
+    · subst ho
+      rw [Rpm.Free.follows_query_cons_self_iff] at hfol
+      obtain ⟨h, rfl, hA⟩ := (follows_iopMoves_iff _ _ _).mp hfol
+      rw [iopPart_liftHistory] at hop
+      obtain ⟨ps, hmem, hxps⟩ := hop
+      rcases moves_sent _ _ [] h _ hA ps x hmem hxps with hs | ⟨h₀, k', rfl, hc⟩
+      · exact hs.lift.cons _
+      · exact nomatch hc
+    · exact absurd hfol (Rpm.Free.not_follows_query_cons_of_ne
+        fun h ↦ ho (GMove.announce.inj h))
+
+/-- **A leaf the opening does not open is hidden**: with good challenges for the leaf that the
+rest's moves stay within, shifts of the masks invisible to those challenges (`block_family`) keep
+the opening (`tableMoves_add_invisible`). -/
+theorem attemptHidden_of_not_opened {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
+    (data : Vector K (ZkLayout.dataLen n)) (o : E) (p : Vector E n) (v : E) (z' : List E)
+    (σ' : GHistory n) (x : Nat) (hx : x < 2 ^ (n - 4 + logInvRate)) (coins : Level0Coins)
+    (hgood : ZkLayout.good n logInvRate p z' { coins with queries := x :: coins.queries })
+    (hwithin : Within coins (iopPart (⟨.announce o, some (p, v, z')⟩ :: σ')))
+    (hrange : ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ x) :
+    AttemptHidden logInvRate data z' (⟨.announce o, some (p, v, z')⟩ :: σ') x := by
+  obtain ⟨first, rest, hladder, hfold, -⟩ := ladder_zkValid hvalid.zk
+  have hl : zkLevels n logInvRate = first :: rest := by
+    simp only [zkLevels, hladder, Option.getD_some]
+  obtain ⟨κ₂, hinv₂, hinj₂⟩ := block_family hvalid p z' coins x hgood hx hrange
+  refine ⟨Fin 17 → K, inferInstance, κ₂, card_block, fun b m ↦ ?_, hinj₂⟩
+  unfold attemptMoves
+  rw [evalWords_committed_addWords data z' _ m (hinv₂ b).ood]
+  by_cases ho : o = evalWords ((realPick n data).committed m) z'
+  · subst ho
+    refine same_query_cons_self ?_
+    show Same
+      (iopMoves (tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (ZkLayout.point p).toList z'
+        (ZkLayout.table data m)))
+      (iopMoves (tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (ZkLayout.point p).toList z'
+        (ZkLayout.table data (addWords m (κ₂ b))))) σ'
+    rw [table_add_masks, hl]
+    refine same_iopMoves fun history hh ↦ ?_
+    have hw : Within coins history := by
+      rw [iopPart_cons_announce, hh, iopPart_liftHistory] at hwithin
+      exact hwithin
+    exact tableMoves_add_invisible first rest hfold _ z' coins _ _ (hinv₂ b) history hw
+  · exact same_query_cons_of_ne (fun h ↦ ho (GMove.announce.inj h))
+      (fun h ↦ ho (GMove.announce.inj h))
+
 /-- **One attempt: the leaf is hidden by a family of shifts or sent.** After an accepted answer
 to `plant` whose out-of-domain point `z` has `n + 2` coordinates, none in `K`, and good challenges
 for each leaf alone, along a rest of the history whose answer to `announce`, if any, claims the
 data's value, gives the point `z` again and has, for each leaf it does not open, good challenges
-with that leaf that complete the script's moves. -/
+with that leaf that complete the script's moves. Before an answer to `announce` with a point,
+shifts invisible to the leaf's challenges alone keep the attempt; after it, the leaf is opened
+(`attemptSent_of_opened`) or not (`attemptHidden_of_not_opened`). -/
 theorem attempt_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (ZkLayout.dataLen n)) (z : List E)
     (hz : ∀ leaf < 2 ^ (n - 4 + logInvRate), ∃ (p : Vector E n) (coins : Level0Coins),
@@ -458,39 +560,19 @@ theorem attempt_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate
                 Within coins (iopPart σ) ∧
                   ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf)
     (x : Nat) (hx : x < 2 ^ (n - 4 + logInvRate)) :
-    (∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (n + 2))),
-      2 ^ 1088 ≤ Fintype.card T ∧
-        (∀ t m, Same (attemptMoves (realPick n data) logInvRate m z)
-          (attemptMoves (realPick n data) logInvRate (addWords m (κ t)) z) σ) ∧
-        ∀ t t', rowAt n logInvRate (ZkLayout.table (Vector.replicate _ 0) (κ t)) x =
-          rowAt n logInvRate (ZkLayout.table (Vector.replicate _ 0) (κ t')) x → t = t') ∨
-    ∀ m, (∀ q, (attemptMoves (realPick n data) logInvRate m z).Reaches σ q →
-        SentRowAt σ q (leafOf n logInvRate data m x)) ∧
-      ∀ a, (attemptMoves (realPick n data) logInvRate m z).Follows σ a →
-        SentRow σ (leafOf n logInvRate data m x) := by
+    AttemptHidden logInvRate data z σ x ∨ AttemptSent logInvRate data z σ x := by
   obtain ⟨p₀, coins₀, hgood₀, hq₀⟩ := hz x hx
   obtain ⟨ε₀, αs₀, qs₀⟩ := coins₀
   obtain rfl : qs₀ = [x] := hq₀
   obtain ⟨κ₁, hinv₁, hinj₁⟩ := block_family hvalid p₀ z ⟨ε₀, αs₀, []⟩ x hgood₀ hx (by simp)
-  have hshift : ∀ (κ m : Vector K (2 ^ (n + 2))),
-      evalWords (ZkLayout.table (Vector.replicate _ 0) κ) z = 0 →
-      evalWords ((realPick n data).committed (addWords m κ)) z =
-        evalWords ((realPick n data).committed m) z := fun κ m h ↦ by
-    show evalWords (ZkLayout.table data (addWords m κ)) z = evalWords (ZkLayout.table data m) z
-    rw [table_add_masks, evalWords_add, h, add_zero]
   have hfam₁ : (∀ (b : Fin 17 → K) m, Same (attemptMoves (realPick n data) logInvRate m z)
       (attemptMoves (realPick n data) logInvRate (addWords m (κ₁ b)) z) σ) →
-      ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (n + 2))),
-        2 ^ 1088 ≤ Fintype.card T ∧
-          (∀ t m, Same (attemptMoves (realPick n data) logInvRate m z)
-            (attemptMoves (realPick n data) logInvRate (addWords m (κ t)) z) σ) ∧
-          ∀ t t', rowAt n logInvRate (ZkLayout.table (Vector.replicate _ 0) (κ t)) x =
-            rowAt n logInvRate (ZkLayout.table (Vector.replicate _ 0) (κ t')) x → t = t' :=
+      AttemptHidden logInvRate data z σ x :=
     fun hsame ↦ ⟨Fin 17 → K, inferInstance, κ₁, card_block, hsame, hinj₁⟩
   rcases σ with _ | ⟨⟨q, r⟩, σ'⟩
   · refine .inl (hfam₁ fun b m ↦ ?_)
     unfold attemptMoves
-    rw [hshift _ m (hinv₁ b).ood]
+    rw [evalWords_committed_addWords data z _ m (hinv₁ b).ood]
     exact same_query_nil
   cases q with
   | plant =>
@@ -501,67 +583,18 @@ theorem attempt_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate
     rcases r with _ | ⟨p, v, z'⟩
     · refine .inl (hfam₁ fun b m ↦ ?_)
       unfold attemptMoves
-      rw [hshift _ m (hinv₁ b).ood]
+      rw [evalWords_committed_addWords data z _ m (hinv₁ b).ood]
       by_cases ho : o = evalWords ((realPick n data).committed m) z
       · subst ho
         exact same_query_cons_self (same_refl (.pure ()) _)
       · exact same_query_cons_of_ne (fun h ↦ ho (GMove.announce.inj h))
           (fun h ↦ ho (GMove.announce.inj h))
-    · obtain ⟨hv, hz', hcoins⟩ := hσ o p v z' List.mem_cons_self
-      subst hz'
-      obtain ⟨first, rest, hladder, hfold, -⟩ := ladder_zkValid hvalid.zk
-      have hl : zkLevels n logInvRate = first :: rest := by
-        simp only [zkLevels, hladder, Option.getD_some]
+    · obtain ⟨-, rfl, hcoins⟩ := hσ o p v z' List.mem_cons_self
       by_cases hop : OpenedAt (iopPart σ') x
-      · refine .inr fun m ↦ ⟨fun q hreach ↦ ?_, fun a hfol ↦ ?_⟩
-        · unfold attemptMoves at hreach
-          by_cases ho : o = evalWords ((realPick n data).committed m) z'
-          · subst ho
-            rw [Rpm.Free.reaches_query_cons_self_iff] at hreach
-            obtain ⟨h, mv, rfl, rfl, k, hA⟩ := (reaches_iopMoves_iff _ _ _).mp hreach
-            rw [iopPart_liftHistory] at hop
-            obtain ⟨ps, hmem, hxps⟩ := hop
-            rcases moves_sent _ _ [] h _ hA ps x hmem hxps with hs | ⟨h₀, k', rfl, hc⟩
-            · exact .inl (hs.lift.cons _)
-            · obtain ⟨rfl, -⟩ := Rpm.Free.query.inj hc
-              exact .inr ⟨(⟨.announce _, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ::
-                liftHistory h₀, ps, _, _, by rw [liftHistory, List.map_append]; rfl, rfl,
-                mem_zip_rows _ hxps, rfl⟩
-          · exact absurd hreach (Rpm.Free.not_reaches_query_cons_of_ne
-              fun h ↦ ho (GMove.announce.inj h))
-        · unfold attemptMoves at hfol
-          by_cases ho : o = evalWords ((realPick n data).committed m) z'
-          · subst ho
-            rw [Rpm.Free.follows_query_cons_self_iff] at hfol
-            obtain ⟨h, rfl, hA⟩ := (follows_iopMoves_iff _ _ _).mp hfol
-            rw [iopPart_liftHistory] at hop
-            obtain ⟨ps, hmem, hxps⟩ := hop
-            rcases moves_sent _ _ [] h _ hA ps x hmem hxps with hs | ⟨h₀, k', rfl, hc⟩
-            · exact hs.lift.cons _
-            · exact nomatch hc
-          · exact absurd hfol (Rpm.Free.not_follows_query_cons_of_ne
-              fun h ↦ ho (GMove.announce.inj h))
+      · exact .inr (attemptSent_of_opened data o p v z' σ' x hop)
       · obtain ⟨coins, hgood, hwithin, hrange⟩ := hcoins x hx hop
-        obtain ⟨κ₂, hinv₂, hinj₂⟩ := block_family hvalid p z' coins x hgood hx hrange
-        refine .inl ⟨Fin 17 → K, inferInstance, κ₂, card_block, fun b m ↦ ?_, hinj₂⟩
-        unfold attemptMoves
-        rw [hshift _ m (hinv₂ b).ood]
-        by_cases ho : o = evalWords ((realPick n data).committed m) z'
-        · subst ho
-          refine same_query_cons_self ?_
-          show Same
-            (iopMoves (tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (ZkLayout.point p).toList z'
-              (ZkLayout.table data m)))
-            (iopMoves (tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (ZkLayout.point p).toList z'
-              (ZkLayout.table data (addWords m (κ₂ b))))) σ'
-          rw [table_add_masks, hl]
-          refine same_iopMoves fun history hh ↦ ?_
-          have hw : Within coins history := by
-            rw [iopPart_cons_announce, hh, iopPart_liftHistory] at hwithin
-            exact hwithin
-          exact tableMoves_add_invisible first rest hfold _ z' coins _ _ (hinv₂ b) history hw
-        · exact same_query_cons_of_ne (fun h ↦ ho (GMove.announce.inj h))
-            (fun h ↦ ho (GMove.announce.inj h))
+        exact .inl (attemptHidden_of_not_opened hvalid data o p v z' σ' x hx coins hgood
+          hwithin hrange)
 
 /-- **Each leaf of each masks is hidden by a family of shifts or sent**, along a history that is
 not bad. -/
