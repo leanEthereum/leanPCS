@@ -6,6 +6,7 @@ public import Pi1.Complete.Glue.Prefix
 public import Pi1.Complete.Glue.FlockForm
 public import Pi1.Complete.Core.Flock.Lin
 public import Pi1.Complete.Core.Flock.Skip
+public import Pi1.Complete.Core.Flock.Witness.Holds
 public import Pi1.Complete.Core.Batch.Good.Pieces
 public import Pi1.Complete.Core.Trace.Honest
 public import Pi1.Complete.Core.Trace.Copies.Names
@@ -209,14 +210,14 @@ theorem coreFacts_of_open' (hrel : RelationsAtT) (hq : FlockCore.QflockSize) (hZ
     (hL : FlockCore.LinInitHolds) (hterms : TermsRead) (hf : Core.Values.flushesAgree = true) : CoreFacts Bad :=
   coreFacts_of_open hrel (FlockCore.flockComplete_of hq hZ hL) hterms hf
 
-/-- **The deterministic core from the open pieces**, Flock's completeness from `q_flock`'s block witness and rows (fork
-ZC2's `zcInitHolds_of`, fork FL4's `qflockSize`, `linInitHolds_of_rows`). -/
-theorem coreFacts_of_open_flock (hrel : RelationsAtT) (hW : FlockCore.BlockWitness)
+/-- **The deterministic core from the open pieces**, Flock's completeness from `q_flock`'s rows (fork ZC1's
+`zcInitHolds`, fork FL4's `qflockSize`, `linInitHolds_of_rows`). -/
+theorem coreFacts_of_open_flock (hrel : RelationsAtT)
     (hrows : ∀ trace : Trace, trace.shape.validate = true →
       FlockCore.RowsAt ((qflockOf trace).map (·.lane)) (FlockBlock.abWords ((qflockOf trace).map (·.lane))).1
         (FlockBlock.abWords ((qflockOf trace).map (·.lane))).2 (FlockCore.sha3H trace))
     (hterms : TermsRead) (hf : Core.Values.flushesAgree = true) : CoreFacts Bad :=
-  coreFacts_of_open' hrel FlockCore.qflockSize (FlockCore.zcInitHolds_of hW) (FlockCore.linInitHolds_of_rows hrows)
+  coreFacts_of_open' hrel FlockCore.qflockSize FlockCore.zcInitHolds (FlockCore.linInitHolds_of_rows hrows)
     hterms hf
 
 end Pi1.Complete.Glue
