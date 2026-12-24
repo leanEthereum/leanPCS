@@ -414,6 +414,14 @@ theorem stage3W {α : Fin 6 → E} {z : Fin (e + 7) → E} {Y : Set K} {p : Fin 
 
 /-! ## The cancelling masks -/
 
+/-- Stage 3's correction of stage 2's cells keeps their support's property. -/
+theorem supp_of_correction {m : ℕ} {P : (Fin 6 → Bool) → (Fin m → Bool) → Prop}
+    {A A₂ : (Fin 6 → Bool) → (Fin m → Bool) → K} (h₂ : ∀ u x, A₂ u x ≠ 0 → P u x)
+    (h : ∀ u x, A u x ≠ A₂ u x → P u x) : ∀ u x, A u x ≠ 0 → P u x := fun u x hA ↦ by
+  by_cases h2 : A u x = A₂ u x
+  · exact h₂ u x (h2 ▸ hA)
+  · exact h u x h2
+
 /-- The cells of the constructed table are where `W`'s layout has masks. -/
 theorem cellsOf_supp (B A : (Fin 6 → Bool) → (Fin e → Bool) → K)
     (S : (Fin 5 → Bool) → (Fin e → Bool) → K)
@@ -484,10 +492,7 @@ theorem exists_masks_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 
       ← Finset.mul_sum, hsum, mul_zero, neg_zero]
   obtain ⟨A₂, hA₂supp, hA₂row, hA₂F⟩ := stage2W hN T hT0 hT
   obtain ⟨A, hAsupp, hAF, hArow, hAz⟩ := stage3W hN (Bt δ S) A₂ hA₂F
-  have hA : ∀ u x, A u x ≠ 0 → inL u = true ∧ bitsToNat x < 2 ^ runBits := fun u x h ↦ by
-    by_cases h2 : A u x = A₂ u x
-    · exact hA₂supp u x (h2 ▸ h)
-    · exact hAsupp u x h2
+  have hA := supp_of_correction hA₂supp hAsupp
   obtain ⟨ρ, hρ⟩ := exists_masks_W (cellsOf (Bt δ S) A)
     (cellsOf_supp (Bt δ S) A S (Bt_cons_true δ S) hSsupp hA)
   have hcell : ∀ x h u, cell (table δ (pruneW ρ)) x h u = cellsOf (Bt δ S) A x h u :=
@@ -505,6 +510,42 @@ theorem exists_masks_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 
     simp only [T]; ring
 
 /-! ## Moving a row that is not opened -/
+
+/-- **The opened rows apart from the moved one**: positions below `2^N ≤ 2^64` other than `π` have
+points other than `π`'s. -/
+theorem ofBits_ne_of_ne {N : ℕ} (hN : N ≤ 64) {Q : List ℕ} {π : ℕ} (hπ : π < 2 ^ N)
+    (hQπ : ∀ q ∈ Q, q < 2 ^ N ∧ q ≠ π) : ∀ q ∈ Q, K.ofBits q ≠ K.ofBits π := fun q hq h ↦ by
+  have h64 : (2 : ℕ) ^ N ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hN
+  exact (hQπ q hq).2 (K.ofBits_injOn (lt_of_lt_of_le (hQπ q hq).1 h64) (lt_of_lt_of_le hπ h64) h)
+
+/-- **Lane values set on one row**: with `λ` cancelling the combination of the targets `tv`
+weighed by `eq(α, ·)`, the values `tv + λ` on the row `y₀` and zero on the others have a zero
+combination on every row. -/
+theorem sum_rowTarget {α : Fin 6 → E} (tv lam : (Fin 6 → Bool) → K)
+    (hlam : ∑ u, algebraMap K E (lam u) * cubeEq α u = -(∑ u, algebraMap K E (tv u) * cubeEq α u))
+    (y₀ y : K) :
+    ∑ u, algebraMap K E (if y = y₀ then tv u + lam u else 0) * cubeEq α u = 0 := by
+  by_cases hy : y = y₀
+  · simp only [hy, ↓reduceIte, map_add, add_mul, Finset.sum_add_distrib, hlam, add_neg_cancel]
+  · simp [hy]
+
+/-- **Every other word of a stacked row from `o`**: the words `o + 2k`, `k < 17`, of the stacked
+row `π` (in range) are the table's lanes `63 - (o + 2k)` at the row's point. -/
+theorem block_stackWordFast {m : ℕ} (he : m + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (m + 7)))
+    {π : ℕ} (hπ : π < 2 ^ (m + 1 + R)) (o : ℕ) (ho : o + 32 < 64) (f : Fin 17 → K)
+    (h : ∀ k : Fin 17,
+      laneAt t (fun b : Fin 6 ↦ (64 - 1 - (o + 2 * k)).testBit b) (K.ofBits π) = f k) :
+    (List.range 17).map (fun k ↦ (LeanVM.Prover.stackWordFast (m + 7) R t.toArray π).getD
+      (o + 2 * k) 0) = List.ofFn f := by
+  rw [stackWordFast_eq_laneAt he]
+  refine List.ext_getElem (by simp) fun k h₁ h₂ ↦ ?_
+  have hk : k < 17 := by simpa using h₂
+  rw [List.getElem_map, List.getElem_range, List.getElem_ofFn,
+    List.getD_eq_getElem _ _ (by simp; omega), List.getElem_reverse, List.getElem_map,
+    List.getElem_range]
+  simp only [List.length_map, List.length_range, hπ, ↓reduceIte]
+  exact h ⟨k, hk⟩
+
 
 /-- **The words of a row that `W`'s masks move**: words `1, 3, …, 33` of the row, those of the
 data lanes `62, 60, …, 30` (a row holds the lanes in reverse order). -/
@@ -524,9 +565,7 @@ theorem exists_masks_moving_row_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (hR : e 
         wBlock (LeanVM.Prover.stackWordFast (e + 5 + 2) R
           (table (Vector.replicate _ 0) (pruneW ρ)).toArray π) = List.ofFn τ := by
   classical
-  have h64 : (2 : ℕ) ^ (e + 1 + R) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hR
-  have hyπ : ∀ q ∈ Q, K.ofBits q ≠ K.ofBits π := fun q hq h ↦
-    (hQπ q hq).2 (K.ofBits_injOn (lt_of_lt_of_le (hQπ q hq).1 h64) (lt_of_lt_of_le hπ h64) h)
+  have hyπ := ofBits_ne_of_ne hR hπ hQπ
   have hmemQ : ∀ y ∈ rowPoints Q, y ∈ rowPoints (π :: Q) := fun y ⟨q, hq, hy⟩ ↦
     ⟨q, List.mem_cons_of_mem _ hq, hy⟩
   have hmemπ : K.ofBits π ∈ rowPoints (π :: Q) := ⟨π, List.mem_cons_self, rfl⟩
@@ -548,19 +587,11 @@ theorem exists_masks_moving_row_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (hR : e 
       simp [inL, inG, gG, inD, hu0] at hu h
       simp_all
     simp [T, htv, hl]
-  have hT : ∀ y ∈ rowPoints (π :: Q), ∑ u, algebraMap K E (T u y) * cubeEq α u = 0 :=
-    fun y _ ↦ by
-      by_cases hy : y = K.ofBits π
-      · simp only [T, hy, ↓reduceIte, map_add, add_mul, Finset.sum_add_distrib, hlam,
-          add_neg_cancel]
-      · simp [T, hy]
-  obtain ⟨A₂, hA₂supp, hA₂row, hA₂F⟩ := stage2W hN T hT0 hT
+  obtain ⟨A₂, hA₂supp, hA₂row, hA₂F⟩ :=
+    stage2W hN T hT0 fun y _ ↦ sum_rowTarget tv lam hlam (K.ofBits π) y
   let B : (Fin 6 → Bool) → (Fin e → Bool) → K := fun _ _ ↦ 0
   obtain ⟨A, hAsupp, hAF, hArow, hAz⟩ := stage3W hN B A₂ hA₂F
-  have hA : ∀ u x, A u x ≠ 0 → inL u = true ∧ bitsToNat x < 2 ^ runBits := fun u x h ↦ by
-    by_cases h2 : A u x = A₂ u x
-    · exact hA₂supp u x (h2 ▸ h)
-    · exact hAsupp u x h2
+  have hA := supp_of_correction hA₂supp hAsupp
   obtain ⟨ρ, hρ⟩ := exists_masks_W (cellsOf B A)
     (cellsOf_supp B A (fun _ _ ↦ 0) (fun _ ↦ rfl) (fun _ _ h ↦ absurd rfl h) hA)
   set Δ : Vector K (2 ^ (e + 7)) := table (Vector.replicate (2 ^ (e + 5)) 0) (pruneW ρ) with hΔ
@@ -585,22 +616,17 @@ theorem exists_masks_moving_row_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (hR : e 
       simp only [T, hneQ y hy, ↓reduceIte]
     · simp only [B, mleK_zero, mul_zero, Finset.sum_const_zero]
   · show wBlock (LeanVM.Prover.stackWordFast (e + 7) R Δ.toArray π) = List.ofFn τ
-    rw [stackWordFast_eq_laneAt he]
     unfold wBlock
-    refine List.ext_getElem (by simp) fun k h₁ h₂ ↦ ?_
-    have hk : k < 17 := by simpa using h₂
-    rw [List.getElem_map, List.getElem_range, List.getElem_ofFn,
-      List.getD_eq_getElem _ _ (by simp; omega), List.getElem_reverse, List.getElem_map,
-      List.getElem_range]
-    simp only [List.length_map, List.length_range, hπ, ↓reduceIte]
-    have hs : 64 - 1 - (2 * k + 1) = 62 - 2 * k := by omega
-    have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - (2 * k + 1)).testBit b) = 62 - 2 * k := by
+    simp only [show ∀ k, 2 * k + 1 = 1 + 2 * k from fun k ↦ Nat.add_comm _ _]
+    refine block_stackWordFast he R Δ hπ 1 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
+    have hs : 64 - 1 - (1 + 2 * k) = 62 - 2 * k := by omega
+    have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - (1 + 2 * k)).testBit b) = 62 - 2 * k := by
       rw [hs]; exact nat_bits_lt64 _ (by omega)
-    have hu0 : (64 - 1 - (2 * k + 1)).testBit (0 : Fin 6) = false := by
+    have hu0 : (64 - 1 - (1 + 2 * k)).testBit (0 : Fin 6) = false := by
       rw [hs]; simp only [Fin.val_zero, Nat.testBit_zero]; simp; omega
-    rw [laneAt, hA', hB', hBz (fun b : Fin 6 ↦ (64 - 1 - (2 * k + 1)).testBit b) (K.ofBits π), mul_zero, add_zero, hArow _ _ hmemπ,
-      hA₂row _ _ hmemπ]
-    have hl : lam (fun b : Fin 6 ↦ (64 - 1 - (2 * k + 1)).testBit b) = 0 :=
+    rw [laneAt, hA', hB', hBz (fun b : Fin 6 ↦ (64 - 1 - (1 + 2 * k)).testBit b) (K.ofBits π),
+      mul_zero, add_zero, hArow _ _ hmemπ, hA₂row _ _ hmemπ]
+    have hl : lam (fun b : Fin 6 ↦ (64 - 1 - (1 + 2 * k)).testBit b) = 0 :=
       hlam0 _ fun h ↦ by simp_all
     simp only [T, ↓reduceIte, hl, add_zero, tv]
     rw [dite_eq_left ⟨hu0, by rw [hnat]; omega⟩]

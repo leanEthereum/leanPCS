@@ -360,17 +360,14 @@ theorem exists_cells_cancelling {R : ℕ} (he : d + 1 + 7 ≤ 64) (Q : List ℕ)
       _ = 0 := by rw [h, mul_zero, neg_zero]
   obtain ⟨A₂, hA₂s, hA₂row, hA₂F⟩ := stage2T hN T hT0 hT
   obtain ⟨A, hAs, hAF, hArow, hAz⟩ := stage3T hN (fun u ↦ dsAt D S u z) A₂ hA₂F
-  refine ⟨S, A, hS, fun u x h ↦ ?_, fun Δ hcell hP ↦ ?_⟩
-  · by_cases h2 : A u x = A₂ u x
-    · exact hA₂s u x (h2 ▸ h)
-    · exact hAs u x h2
-  · refine viewVanishes_tCells D S A he hN.kc α z Q Δ hcell hP hDS hAF (fun u y hy ↦ ?_) hLP hAz
-      hN.lineP0 hN.lineP hN.lineZ
-    rw [hArow u y hy, hA₂row u y hy]
-    have hc := hN.c2ne y hy
-    simp only [T]
-    field_simp
-    ring
+  refine ⟨S, A, hS, supp_of_correction hA₂s hAs, fun Δ hcell hP ↦ ?_⟩
+  refine viewVanishes_tCells D S A he hN.kc α z Q Δ hcell hP hDS hAF (fun u y hy ↦ ?_) hLP hAz
+    hN.lineP0 hN.lineP hN.lineZ
+  rw [hArow u y hy, hA₂row u y hy]
+  have hc := hN.c2ne y hy
+  simp only [T]
+  field_simp
+  ring
 
 /-! ## Moving a row that is not opened -/
 
@@ -394,9 +391,7 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
           tBlock (LeanVM.Prover.stackWordFast (d + 1 + 7) R Δ.toArray π) = List.ofFn τ := by
   classical
   set D0 : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K := fun _ _ _ _ ↦ 0 with hD0
-  have h64 : (2 : ℕ) ^ (d + 1 + 1 + R) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hR
-  have hyπ : ∀ q ∈ Q, K.ofBits q ≠ K.ofBits π := fun q hq h ↦
-    (hQπ q hq).2 (K.ofBits_injOn (lt_of_lt_of_le (hQπ q hq).1 h64) (lt_of_lt_of_le hπ h64) h)
+  have hyπ := ofBits_ne_of_ne hR hπ hQπ
   have hmemQ : ∀ y ∈ rowPoints (inRange (2 ^ (d + 1 + 1 + R)) Q), y ∈ rowPoints (π :: Q) :=
     fun y ⟨q, hq, hy⟩ ↦ ⟨q, List.mem_cons_of_mem _ (List.mem_filter.1 hq).1, hy⟩
   have hmemπ : K.ofBits π ∈ rowPoints (π :: Q) := ⟨π, List.mem_cons_self, rfl⟩
@@ -422,13 +417,8 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
       have := inLT_of_inD h.1 h.2
       rw [hu] at this; exact absurd this (by decide)
     simp [T, htv, hl]
-  have hT : ∀ y ∈ rowPoints (π :: Q), ∑ u, algebraMap K E (T u y) * cubeEq α u = 0 :=
-    fun y _ ↦ by
-      by_cases hy : y = K.ofBits π
-      · simp only [T, hy, ↓reduceIte, map_add, add_mul, Finset.sum_add_distrib, hlam,
-          add_neg_cancel]
-      · simp [T, hy]
-  obtain ⟨A₂, hA₂s, hA₂row, hA₂F⟩ := stage2T hN T hT0 hT
+  obtain ⟨A₂, hA₂s, hA₂row, hA₂F⟩ :=
+    stage2T hN T hT0 fun y _ ↦ sum_rowTarget tv lam hlam (K.ofBits π) y
   obtain ⟨A, hAs, hAF, hArow, hAz⟩ := stage3T hN (fun _ ↦ 0) A₂ hA₂F
   have hds : ∀ u, dsPart D0 D0 u = fun _ _ _ ↦ 0 := fun u ↦ by
     unfold dsPart; split_ifs <;> rfl
@@ -438,10 +428,7 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
   have hrow0 : ∀ u y, rowDS D0 D0 u y = 0 := fun u y ↦ by
     simp only [rowDS, hds]
     simp [laneEval, LeanPcs.ZkAlg.novel]
-  refine ⟨A, fun u x h ↦ ?_, fun Δ hcell ↦ ⟨?_, ?_⟩⟩
-  · by_cases h2 : A u x = A₂ u x
-    · exact hA₂s u x (h2 ▸ h)
-    · exact hAs u x h2
+  refine ⟨A, supp_of_correction hA₂s hAs, fun Δ hcell ↦ ⟨?_, ?_⟩⟩
   · refine viewVanishes_tCells D0 D0 A he hN.kc α z Q Δ hcell ?_ (fun _ _ _ ↦ ?_) hAF
       (fun u y hy ↦ ?_) (fun j _ _ ↦ ?_) (fun j hj ↦ ?_) hN.lineP0 hN.lineP hN.lineZ
     · rw [tableEval_tCells D0 D0 A Δ hcell, tPointFn_d, tPointFn_hC, hN.kc]
@@ -452,14 +439,7 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
     · simp [hdsAt]
     · have := hAz j hj
       simpa [hdsAt] using this
-  · rw [stackWordFast_eq_laneAt he]
-    unfold tBlock
-    refine List.ext_getElem (by simp) fun k h₁ h₂ ↦ ?_
-    have hk : k < 17 := by simpa using h₂
-    rw [List.getElem_map, List.getElem_range, List.getElem_ofFn,
-      List.getD_eq_getElem _ _ (by simp; omega), List.getElem_reverse, List.getElem_map,
-      List.getElem_range]
-    simp only [List.length_map, List.length_range, hπ, ↓reduceIte]
+  · refine block_stackWordFast he R Δ hπ 31 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
     have hs : 64 - 1 - (31 + 2 * k) = 32 - 2 * k := by omega
     have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - (31 + 2 * k)).testBit b) = 32 - 2 * k := by
       rw [hs]; exact nat_bits_lt64 _ (by omega)
