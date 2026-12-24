@@ -8,7 +8,8 @@ public import Pi1.Complete.Core.Rel.Statement
 
 * **`badBeta_subset`**: for given weights, every degenerate `β` (`BadBeta`) is the fingerprint without `β` of one of
   the `|pulled| + 1` tuples (`β + v = 0` iff `β = v` in characteristic two): at most `|pulled| + 1` of them.
-* **`badT_subset`**: every degenerate `t` is `ofK x` for some `x : K`: at most `2^64` of them.
+* **`badT_subset`**, **`badT_card`**: every degenerate `t` is one of the `2^R` points `ω_j`, `j < 2^R`,
+  `R = tDigits shape`.
 -/
 
 @[expose] public section
@@ -53,8 +54,16 @@ theorem badBeta_card (trace : Trace) (program : Spec.KeccakVm.Program) (alphas :
   refine (List.toFinset_card_le _).trans ?_
   simp
 
-/-- **The degenerate `t`s** are `K`'s elements. -/
-theorem badT_subset (t : E) (h : BadT t) : t ∈ Set.range ofK := ⟨t.c0, h.symm⟩
+/-- **The degenerate `t`s** are the points of `V_R`. -/
+theorem badT_subset (shape : Shape) (t : E) (h : BadT shape t) :
+    t ∈ (Finset.range (2 ^ tDigits shape)).image fun j ↦ ofK (Membership.point j) := by
+  obtain ⟨j, hj, rfl⟩ := h
+  exact Finset.mem_image.mpr ⟨j, Finset.mem_range.mpr hj, rfl⟩
+
+/-- At most `2^R` degenerate `t`s. -/
+theorem badT_card (shape : Shape) :
+    ((Finset.range (2 ^ tDigits shape)).image fun j ↦ ofK (Membership.point j)).card ≤ 2 ^ tDigits shape :=
+  Finset.card_image_le.trans (Finset.card_range _).le
 
 end Pi1.Complete.Core
 
@@ -65,3 +74,6 @@ end
 
 /-- info: 'Pi1.Complete.Core.badBeta_card' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.badBeta_card
+
+/-- info: 'Pi1.Complete.Core.badT_card' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.badT_card
