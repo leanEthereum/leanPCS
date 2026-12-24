@@ -274,3 +274,12 @@ theorem constraintPart_exact (part : ConstraintPart) (cols : Array (Array K)) (i
 end Pi1.Complete.Core.Quot
 
 end
+
+/-- info: 'Pi1.Complete.Core.Quot.partNum_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.partNum_facts
+
+/-- info: 'Pi1.Complete.Core.Quot.constraintPart_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.constraintPart_exact
+
+/-- info: 'Pi1.Complete.Core.Quot.partPiece_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.partPiece_spec
