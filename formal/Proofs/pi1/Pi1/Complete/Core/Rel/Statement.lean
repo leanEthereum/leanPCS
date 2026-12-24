@@ -18,8 +18,8 @@ The degenerate challenges:
 * **`BadBeta`**: a pulled tuple's fingerprint, or the initial state's, vanishes (then a table's pull product, a
   memory cell's or an instruction's final fingerprint, or `expected_root`'s denominator is zero). For given weights
   at most `|pulled| + 1` values of `β` (`badBeta_card`);
-* **`BadT`**: `t` lies in `K` (`t = ofK t.c0`): every vanishing polynomial the identities divide by has its roots in
-  `K`. At most `2^64` values.
+* **`BadT`**: `t` is a point `ω_j` of `V_R`, `R = tDigits shape` the count of `t`'s digits the verifier takes: a root
+  of `w_R`, hence of every `w_r`, `r ≤ R`. At most `2^R` values (`badT_card`).
 
 **`RelationsAtT`** is what this part proves: on a trace with its facts (`TraceFacts`) and non-degenerate `β`, `t`,
 `C2` is made (`c2Of` is some) and every relation at `t` holds on the honest stacks.
@@ -73,8 +73,11 @@ def fingerprint (weights : Array E) (beta : E) (u : List E) : E :=
 def BadBeta (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E) : Prop :=
   ∃ u ∈ stateTuple 1 :: pulledTuples trace program, fingerprint (eqTableE alphas) beta u = 0
 
-/-- **A degenerate `t`**: it lies in `K`. -/
-def BadT (t : E) : Prop := t = ofK t.c0
+/-- The count of `t`'s digits the verifier takes at a shape (`digitsAt`'s). -/
+def tDigits (shape : Shape) : Nat := max shape.heap.h (shape.constraintVars + 4) + 2
+
+/-- **A degenerate `t`**: a point of `V_R`, `R = tDigits shape`. -/
+def BadT (shape : Shape) (t : E) : Prop := ∃ j < 2 ^ tDigits shape, t = ofK (Spec.Membership.point j)
 
 /-! ## The claim -/
 
@@ -83,7 +86,7 @@ relation at `t` holds on the honest stacks. -/
 def RelationsAtT : Prop :=
   ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes),
     TraceFacts trace program publicInput →
-  ∀ (c beta gamma t : E), ¬ BadBeta trace program (busSquares c 4) beta → ¬ BadT t →
+  ∀ (c beta gamma t : E), ¬ BadBeta trace program (busSquares c 4) beta → ¬ BadT trace.shape t →
     ∃ c2, c2Of trace program (qflockOf trace) (busSquares c 4) beta gamma = some c2 ∧
       ∀ r ∈ honestRelations trace program c2 (busSquares c 4) beta gamma t,
         RelationHolds (honestStacks trace.shape (c1Of trace) (setupOf trace program) c2) r
