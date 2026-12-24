@@ -247,7 +247,7 @@ theorem constraintPart_exact (part : ConstraintPart) (cols : Array (Array K)) (i
   rw [constraintPartQuotient_eq]
   exact prefixQuotient_exact (r := part.r) (d := part.r) (N := partNum part (cols.map (novelK part.r))
     (novelK part.r invVals)) hr le_rfl hc hvan hdeg
-    (fun first p hdiv _ hlt ↦ partPiece_spec hcopies hr
+    (fun first p _ hdiv _ hlt ↦ partPiece_spec hcopies hr
       (fun c hc ↦ by rw [hgetD c hc, novelK_size]) (novelK_size _ _) hdiv hlt)
 
 end Pi1.Complete.Core.Quot
