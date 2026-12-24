@@ -5,6 +5,8 @@ public import Pi1.Complete.Core.Rel.Quot.Leaf.Common
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Memory
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Bytecode
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Table
+public import Pi1.Complete.Core.Rel.Quot.Leaf.Block
+public import Pi1.Complete.Core.Rel.Quot.Leaf.All
 
 /-!
 # The leaf quotients
