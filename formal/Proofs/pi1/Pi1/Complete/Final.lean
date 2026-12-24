@@ -4,7 +4,7 @@ module
 public import Pi1.Complete.Bad
 public import Pi1.Complete.Glue
 public import Pi1.Complete.Phase
-public import Pi1.Complete.Core.Rel.Assemble
+public import Pi1.Complete.Core.Rel.Assemble.Final
 
 /-!
 # π1-rec4's completeness
