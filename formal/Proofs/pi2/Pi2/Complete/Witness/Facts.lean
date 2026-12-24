@@ -12,7 +12,8 @@ compiled circuit's end fact (`Pi2.Circuit.pi2CircuitAccepts_of_check`) puts the 
 (`hashPorts`), the reads are those hashes (`reads_honest`), and π2's relation holds (`satAll_honest`, `holds_honest`).
 `witnessFacts_of`: `WitnessFacts fold` from the check at every setup commitment; `witnessFacts`: from the check
 at the deployed ones and its uniformity (`WitnessUniform`, not proved: the compiled circuit moves with π1's setup
-commitment through its constants, as `Pi2.Sound.SetupUniform` says).
+commitment through its constants, as `Pi2.Sound.SetupUniform` says). `witnessFacts_wPoly`: likewise, the plan's
+witness is not zero (a final position pulls a `one`, `oneOk`), as `AlgebraFactsBlock` asks.
 -/
 
 @[expose] public section
@@ -310,6 +311,82 @@ theorem witnessFacts {fold : Fold} (hu : WitnessUniform fold)
       simp [Pi2.Sound.deployedSetups]
     exact (hu _ hm s).trans (he _ hm)
 
+/-! ## `W` is not zero -/
+
+/-- **The plan's witness is not zero**: a final position pulls a `one` (`oneOk`), whose word is `1`. -/
+theorem wPoly_ne_zero_of_facts {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Graph}
+    (hf : PlanFacts p F tr graph) (h36 : p.layout.logN ≤ extBasis) (Pb Sb : Bytes) :
+    wPoly p.layout.logN (p.witness (p.words Pb Sb)) ≠ 0 := by
+  obtain ⟨k, hk, hone⟩ : ∃ k, k < 2 ^ p.layout.logN ∧ oneAt p (invRowP p) (endsP p) (givenMap p) k = true := by
+    have h := hf.one
+    unfold oneOk at h
+    by_contra hall
+    have hall' : allFrom (fun k ↦ !oneAt p (invRowP p) (endsP p) (givenMap p) k) 0 (2 ^ p.layout.logN) = true :=
+      (allFrom_iff _ _ _).mpr fun k _ hk ↦ by
+        cases h1 : oneAt p (invRowP p) (endsP p) (givenMap p) k
+        · rfl
+        · exact absurd ⟨k, hk, h1⟩ hall
+    rw [hall'] at h
+    exact absurd h (by decide)
+  unfold oneAt at hone
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq, Option.isNone_iff_eq_none] at hone
+  obtain ⟨⟨⟨hv, hvs⟩, hg⟩, hfo⟩ := hone
+  generalize hfa : p.state.formulaAt (p.state.producer.getD (pullF p.state (endsP p) (invRowP p) k) noneV) = fa
+    at hfo
+  cases fa with
+  | forward => cases hfo
+  | port l => cases hfo
+  | expr Pl =>
+    simp only [Bool.and_eq_true, List.isEmpty_iff, beq_iff_eq] at hfo
+    obtain ⟨hreads, hconst⟩ := hfo
+    have hw1 : (p.witness (p.words Pb Sb)).getD k 0 = 1 := by
+      have e := hwOf_some (P := Pb) (S := Sb) hf.rows hk (v := pullP p k) rfl hv
+      unfold hwOf at e
+      rw [e, words_getD p Pb Sb hvs, stepWord_expr hg hfa, kappaMap_empty (wordsOk_spec hf.words).1, add_zero,
+        poly_eval_zero Pl (fun r hr ↦ by simp [hreads] at hr)]
+      exact hconst
+    intro h0
+    have e := wPoly_eval_omega h36 (p.witness (p.words Pb Sb)) hk
+    rw [h0, Polynomial.eval_zero, hw1] at e
+    exact zero_ne_one (e.trans (map_one ofKHom))
+
+/-- **The plan's witness is not zero** at a deployment and a setup commitment where the check holds. -/
+theorem wPoly_ne_zero_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment} (hc : witnessCheck d s = true)
+    (P S : Bytes) :
+    let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
+    wPoly (adapt plan.layout).logN (plan.witness (plan.words P S)) ≠ 0 := by
+  unfold witnessCheck at hc
+  obtain ⟨hsc, hpc⟩ := (Bool.and_eq_true _ _).mp hc
+  obtain ⟨hal, -⟩ := (Bool.and_eq_true _ _).mp hsc
+  obtain ⟨-, hlay⟩ := (Bool.and_eq_true _ _).mp hal
+  have hl := layoutFacts_of hlay
+  have hf := planFacts_of hpc
+  have h24 := (shapeOk_spec hl.shape).2.1
+  simp only [adapt_logN] at h24
+  dsimp only
+  rw [adapt_logN]
+  rw [planAt_eq] at hf ⊢
+  refine wPoly_ne_zero_of_facts hf ?_ P S
+  rw [planOf_layout]
+  unfold extBasis
+  omega
+
+/-- **The plan's witness is not zero at a fold's deployments**, from the uniformity and the check evaluated at the
+deployed setup commitments (as `witnessFacts`): what `AlgebraFactsBlock` asks of it. -/
+theorem witnessFacts_wPoly {fold : Fold} (hu : WitnessUniform fold)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups fold, witnessCheck p.1 p.2 = true) :
+    ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : LeanPcs.Commitment) (P S : Bytes),
+      let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
+      wPoly (adapt plan.layout).logN (plan.witness (plan.words P S)) ≠ 0 := by
+  intro d hd s P S
+  refine wPoly_ne_zero_at ?_ P S
+  rcases List.mem_cons.mp hd with rfl | hd
+  · exact (hu _ List.mem_cons_self s).trans (he _ List.mem_cons_self)
+  · rcases List.mem_singleton.mp hd with rfl
+    have hm : (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8) ∈ Pi2.Sound.deployedSetups fold := by
+      simp [Pi2.Sound.deployedSetups]
+    exact (hu _ hm s).trans (he _ hm)
+
 end Pi2.Complete
 
 end
@@ -325,3 +402,6 @@ end
 
 /-- info: 'Pi2.Complete.witnessFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi2.Complete.witnessFacts
+
+/-- info: 'Pi2.Complete.witnessFacts_wPoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Complete.witnessFacts_wPoly

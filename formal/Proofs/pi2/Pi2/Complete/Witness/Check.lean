@@ -22,6 +22,7 @@ it satisfy the compiled circuit is not: the builder's state (`Plan.state`), its 
   free elements'), each placed where its flow puts it; every stream byte is hashed or owned by a read;
 * `portsKindOk`: every port is the statement's, a claim hash's, a zero check's, a free element's sum or a padding of
   zero limbs;
+* `oneOk`: some final position pulls a produced value whose formula is the constant one (so `W` is not zero);
 
 besides soundness's checks (`Pi2.Sound.setupCheck`: the compiled circuit computes π1's graph, the layout's shape).
 -/
@@ -215,6 +216,18 @@ def portsKindOk (graph : Spec.Pi1.Graph) : Bool :=
         F.cellAt (portRow L J + l) != noneV && zeroVal L F (F.cellAt (portRow L J + l))
     | _ => false
 
+/-- A final position pulling a `one`: a produced value (not given) whose formula is the constant `1`, reading no
+cell. -/
+def oneAt (k : Nat) : Bool :=
+  let v := pullF p.state ends invRow k
+  v != noneV && decide (v < p.state.producer.size) && (given.get? v).isNone &&
+    match p.state.formulaAt (p.state.producer.getD v noneV) with
+    | .expr P => P.reads.isEmpty && P.constant == 1
+    | _ => false
+
+/-- **Some final position pulls a `one`.** -/
+def oneOk : Bool := !allFrom (fun k ↦ !oneAt p invRow ends given k) 0 (2 ^ p.layout.logN)
+
 end Checks
 
 /-- **The plan's checks** at a plan, its flow and trace, and π1's graph. -/
@@ -225,7 +238,8 @@ def planCheck (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) : Bool
   let ends := freeEndValues s
   let given := givenMap p
   rowsOk p rows invRow && wordsOk p given && slotsOk p rows invRow ends given &&
-    reachOk p invRow ends (sinvOf p.layout) && givensOk p rows invRow ends given F tr && portsKindOk p F tr graph
+    reachOk p invRow ends (sinvOf p.layout) && givensOk p rows invRow ends given F tr && portsKindOk p F tr graph &&
+    oneOk p invRow ends given
 
 /-- **The evaluated check of a deployment at π1's setup commitment**: soundness's (`Pi2.Sound.setupCheck`), and the
 plan's against the compiler's flow and trace (`planCheck`). -/
