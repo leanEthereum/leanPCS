@@ -1,7 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Mathlib
+public import Mathlib.Algebra.Ring.Defs
+public import Mathlib.Algebra.CharP.Two
 
 @[expose] public section
 

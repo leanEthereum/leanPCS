@@ -28,7 +28,6 @@ public import PcsUse.FoldChal
 public import Spec.Membership.Half
 public import Common.FieldLaws
 public import Base.Kc3.Cantor
-public import Mathlib
 public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 public import Base.QuotientSecurity.Concrete

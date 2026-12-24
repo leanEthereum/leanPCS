@@ -3,6 +3,7 @@ module
 
 public import Base.QuotientSecurity.Cantor
 public import Base.Heap.Tree
+public import Batteries.Data.Nat.Bitwise.Lemmas
 
 @[expose] public section
 

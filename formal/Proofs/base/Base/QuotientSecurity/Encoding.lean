@@ -2,7 +2,26 @@
 -- formal/quotient/QuotientSecurity/Encoding.lean. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Mathlib
+public import Mathlib.Algebra.BigOperators.Field
+public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Algebra.CharP.Two
+public import Mathlib.Algebra.Polynomial.BigOperators
+public import Mathlib.Algebra.Polynomial.Derivative
+public import Mathlib.Algebra.Polynomial.Roots
+public import Mathlib.Control.Lawful
+public import Mathlib.Data.Fintype.Pi
+public import Mathlib.Data.List.GetD
+public import Mathlib.Data.Nat.Bitwise
+public import Mathlib.Data.ZMod.Basic
+public import Mathlib.FieldTheory.Finite.Basic
+public import Mathlib.Logic.Equiv.Fin.Basic
+public import Mathlib.Tactic.FieldSimp
+public import Mathlib.Tactic.FinCases
+public import Mathlib.Tactic.IntervalCases
+public import Mathlib.Tactic.LinearCombination
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.Positivity
+public import Mathlib.Tactic.Push
 
 @[expose] public section
 

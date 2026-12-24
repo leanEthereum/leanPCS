@@ -1,6 +1,7 @@
 module
 
 public import Base.Field.F64
+public import Base.Field.KernelMul
 public import Base.Heap.Cantor
 public import Base.Kc3.Cantor
 public import Base.Kc3.Protocol
@@ -20,6 +21,7 @@ The generic lemmas the proofs share, on leanVM `3f48028f`'s `common` and `lean_v
   `Base.Evm.Ops`);
 * `Base.Field.F64`: CompPoly's `BF64` as `Primitives.F64`, the statement's `K` (`F64.ringEquivK`), a word the sum of
   its bits' powers of `x` (`F64.sum_testBit`);
+* `Base.Field.KernelMul`: `K`'s product on the lanes' values, for `decide +kernel` (`mul_eq_mulNat`);
 * `Base.Keccak.Bytes`: an element and its 24 bytes determine each other;
 * `Base.Rpm.Weight`: query weights of a prefix and through a simulation (leanerVM `mumbai`'s, which `3f48028f` lacks);
 * `Base.QuotientSecurity`, `Base.Kc3`, `Base.Heap`: the Cantor and novel bases, multilinear extensions, tables, the

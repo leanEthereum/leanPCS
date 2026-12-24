@@ -58,10 +58,10 @@ def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat 
   match verifyR (Index.of L) spec with
   | none => false
   | some (R, rsF) =>
-    checkNodes L fold.graph.kernels && spec.reads.all (· == .hash) &&
+    checkNodesAt (Index.of L) L fold.graph.kernels && spec.reads.all (· == .hash) &&
       decide (2 ≤ spec.logRow) && decide (fold.graph.inputLen = base + rsF.cursor) &&
       decide (fold.graph.keyLen = 32) && decide (fold.graph.msgLen = 32) && decide (fold.graph.seedLen = base) &&
-      decide (fold.graph.zero = []) && decide (fold.graph.nonzero = rsF.nonzero) && rsF.nonzero.all (isWord L) &&
+      decide (fold.graph.zero = []) && decide (fold.graph.nonzero = rsF.nonzero) && rsF.nonzero.all (isWordAt (Index.of L)) &&
       decide (fold.graph.given = (base, 3)) && decide (R.head.hashes = [0, 40, 80]) &&
       decide (fold.graph.claims = claimsOfR R setup) &&
       decide (wordBytes (setup.1 % wordModulus) ++
@@ -79,7 +79,8 @@ theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setu
   · cases h
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hn, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩ := h
-  exact ⟨R, rsF, Replayable.of_check hL hn, hv, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
+  exact ⟨R, rsF, Replayable.of_check hL (checkNodes_of_at hn), hv, h2, h3, h4, h5, h6, h7, h8, h9,
+    fun i hi ↦ isWord_of_at (Index.of_sound L) (h10 i hi), h11, h12, h13, h14, h15⟩
 
 /-- **The deployment's facts the kernel does not evaluate**: the instance's verifier view (`VerifierSpec.of` of the
 circuit, by `GF(2^64)` arithmetic) is `spec`, and the graph's seed prefix is the transcript's name and the instance's

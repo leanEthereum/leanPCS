@@ -143,6 +143,57 @@ theorem constAt_spec {a : Nat} {c : E} (h : constAt ix a = some c) : L[a]? = som
 
 end Lookups
 
+/-! ## The nodes' check through the index
+
+`checkNodes` reads each operand's node by its position in the list, which the kernel walks for every operand: on a
+graph of thousands of nodes, most of a contract's evaluated check. `checkNodesAt` reads it in the index's tree. -/
+
+/-- `isWord`, the node read in the index. -/
+def isWordAt (ix : Index) (k : Nat) : Bool :=
+  match nodeAt ix k with
+  | some (.const _) | some (.add _ _) | some (.mul _ _) | some (.frob _) | some (.low _) | some (.narrow _)
+  | some (.bits _ _ _) | some (.wide _ _) | some (.ringWeight _ _) => true
+  | some (.calldata _ len) => decide (len ≤ 24)
+  | _ => false
+
+/-- `wordClosed`, the operands read in the index. -/
+def wordClosedAt (ix : Index) : Node → Bool
+  | .add a b => isWordAt ix a && isWordAt ix b
+  | .frob a | .bits a _ _ => isWordAt ix a
+  | _ => true
+
+/-- `checkNodes`, the operands read in the index. -/
+def checkNodesAt (ix : Index) (L : List Node) (kernels : Array (List Nat)) : Bool :=
+  L.zipIdx.all fun (n, k) ↦ (n.operands kernels).all (· < k) && wordClosedAt ix n
+
+theorem isWord_of_at {ix : Index} {L : List Node} (hix : ix.Sound L) {k : Nat} (h : isWordAt ix k = true) :
+    isWord L k = true := by
+  unfold isWordAt at h
+  rcases hn : nodeAt ix k with _ | m
+  · rw [hn] at h; cases h
+  · rw [hn] at h
+    unfold isWord
+    rw [nodeAt_spec hix hn]
+    exact h
+
+theorem wordClosed_of_at {ix : Index} {L : List Node} (hix : ix.Sound L) :
+    ∀ n : Node, wordClosedAt ix n = true → wordClosed L n = true
+  | .add a b, h => by
+    simp only [wordClosedAt, Bool.and_eq_true] at h
+    simp only [wordClosed, Bool.and_eq_true]
+    exact ⟨isWord_of_at hix h.1, isWord_of_at hix h.2⟩
+  | .frob a, h => isWord_of_at hix h
+  | .bits a _ _, h => isWord_of_at hix h
+  | .const _, _ | .calldata _ _, _ | .mul _ _, _ | .seed, _ | .hash _ _ _, _ | .absorb _ _, _ | .low _, _
+  | .narrow _, _ | .wide _ _, _ | .ringWeight _ _, _ => rfl
+
+theorem checkNodes_of_at {L : List Node} {kernels : Array (List Nat)}
+    (h : checkNodesAt (Index.of L) L kernels = true) : checkNodes L kernels = true := by
+  unfold checkNodesAt at h
+  unfold checkNodes
+  simp only [List.all_eq_true, Bool.and_eq_true] at h ⊢
+  exact fun x hx ↦ ⟨(h x hx).1, wordClosed_of_at (Index.of_sound L) x.1 (h x hx).2⟩
+
 section Ops
 
 variable {g : Graph} {L : List Node} (hg : Replayable g L) {ix : Index} (hix : ix.Sound L) (data : Bytes)
