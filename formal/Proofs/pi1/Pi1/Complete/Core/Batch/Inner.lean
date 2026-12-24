@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Inner.Sum
+public import Pi1.Complete.Core.Batch.Inner.Rels
 
 /-!
 # The batch's target from the relations
