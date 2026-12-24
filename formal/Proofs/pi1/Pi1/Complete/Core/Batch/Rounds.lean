@@ -268,6 +268,42 @@ theorem last_eval {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables} (
   refine Finset.sum_congr rfl fun k _ ↦ Finset.sum_congr rfl fun i _ ↦ ?_
   linear_combination P.coef k * x * a1 k i * b1 k i * two_eq_zero_E
 
+/-- **The prover's last round, run** (`vars` odd, one variable left). -/
+theorem last_run (g : KeccakState → KeccakState) {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables}
+    (hr : r.length + 1 = P.vars) (scales : List E) (claim : E) (fuel : ℕ) (c : KeccakChannel) :
+    (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars (fuel + 1) (t, r, claim)).run c =
+      let q := lastQ scales t
+      let c1 := c.write (scalarsBytes [q.1, q.2])
+      let s := Id.run (c1.sampleWith (permOf g))
+      (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars fuel
+        (t.fold (narrow s.1) r.length, r ++ [narrow s.1],
+          q.1 + (claim + q.2) * narrow s.1 + q.2 * narrow s.1 * narrow s.1)).run s.2 := by
+  have h1 : ¬ r.length + 2 ≤ P.vars := by omega
+  have h2 : r.length < P.vars := by omega
+  simp only [Spec.Pi1.Prover.batchRounds, h1, h2, ↓reduceIte, ← lastQ.eq_1]
+  simp only [StateT.run_bind, send_run, pure_bind, sampleNarrowW_run, write_write, scalarsBytes]
+  rfl
+
+/-- **The verifier's last round** reads the prover's two coefficients and draws its narrow challenge. -/
+theorem runC_lastRound (g : KeccakState → KeccakState) {c : KeccakChannel} (h : Written c) (q0 q2 : E)
+    (rest : Bytes) (Z : Array E) :
+    runC (sumcheckRound (m := Id) 3 true) (permOf g) (R c (scalarsBytes [q0, q2] ++ rest) Z) =
+      pure (.ok ([q0, q2], narrow (Id.run ((c.write (scalarsBytes [q0, q2])).sampleWith (permOf g))).1),
+        R (Id.run ((c.write (scalarsBytes [q0, q2])).sampleWith (permOf g))).2 rest Z) := by
+  unfold sumcheckRound
+  rw [runC_bind, show 3 - 1 = [q0, q2].length from rfl, runC_nextScalars_R g h [q0, q2] rest Z]
+  simp only [pure_bind, ↓reduceIte]
+  rw [runC_bind, runC_sampleNarrow_R g (h.write _) rest Z]
+  simp only [pure_bind, runC_pure]
+
+/-- **The verifier's last fold** on the prover's last round is its claim. -/
+theorem sumcheckFold_last (q0 q2 claim z : E) :
+    sumcheckFold [none] [([q0, q2], z)] claim = ([z], q0 + (claim + q2) * z + q2 * z * z) := by
+  simp only [sumcheckFold, List.zip_cons_cons, List.zip_nil_left, List.foldl_cons, List.foldl_nil, roundPolyE,
+    Ids.polyEvalE_eq]
+  simp [UniStatement.polyEval, UniStatement.esum]
+  ring
+
 end Pi1.Complete
 
 end
