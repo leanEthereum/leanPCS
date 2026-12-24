@@ -111,21 +111,34 @@ theorem m2_bench8 : m2 Data.bench8 = 20 := by
   rw [Pi1.Sound.Link.heap_bench8, Pi1.Sound.Link.constraintCount_bench8]
   decide +kernel
 
-set_option maxHeartbeats 4000000 in
+/-- `degTotal` with `m1`, `m2`, `m3`, the heap and the constraints' count as arguments. -/
+def degTotalWith (S : Shape) (a1 a2 a3 : ℕ) (H : HeapLayout) (cc : ℕ) : ℕ :=
+  let r := S.heights.getD KeccakVm.opSha3 0
+  (2 ^ 1 + (2 * 2 ^ a2 + (2 ^ a2 + 2 ^ a2))) + (2 ^ H.h + (2 ^ a2 + (2 ^ H.h + 2 ^ a2))) +
+    (0 + ((2 * 2 ^ r + ((S.constraintVars * 2 ^ S.constraintVars +
+      (3 * 2 ^ a1 + maxCounts * 2 ^ a1 + (r + qflockRowBits) * 2 ^ r + 1)) +
+        ((2 ^ a2 + ((chunks cc).map (2 ^ ·)).sum) + 2 ^ S.constraintVars))) +
+      (H.blocks.map (blockB S.heights a1 a2 a3)).sum))
+
+/-- **`degTotal` at a shape whose numbers are known**, stated for any shape so that the kernel compares the open
+terms and never evaluates the shape's numbers (which it would, comparing them closed). -/
+theorem degTotal_le_of {S : Shape} {a1 a2 a3 cc : ℕ} {H : HeapLayout} (h1 : m1 S = a1) (h2 : m2 S = a2)
+    (h3 : m3 S = a3) (hH : S.heap = H) (hc : constraintCount S = cc) (h : degTotalWith S a1 a2 a3 H cc ≤ 2 ^ 31) :
+    degTotal S ≤ 2 ^ 31 := by
+  subst h1 h2 h3 hH hc
+  exact h
+
 set_option maxRecDepth 100000 in
 /-- **The identities' degrees at the reference shape**: at most `2^31`. -/
-theorem degTotal_reference : degTotal Data.reference ≤ 2 ^ 31 := by
-  unfold degTotal treeB wB consB slotB
-  simp only [m1_reference, m2_reference, m3_reference, Pi1.Sound.Link.heap_reference,
-    Pi1.Sound.Link.constraintCount_reference]
-  decide +kernel
+theorem degTotal_reference : degTotal Data.reference ≤ 2 ^ 31 :=
+  degTotal_le_of m1_reference m2_reference m3_reference Pi1.Sound.Link.heap_reference
+    Pi1.Sound.Link.constraintCount_reference (by decide +kernel)
 
 set_option maxRecDepth 100000 in
 /-- **The identities' degrees at the benchmark's shape**: at most `2^31`. -/
-theorem degTotal_bench8 : degTotal Data.bench8 ≤ 2 ^ 31 := by
-  unfold degTotal treeB wB consB slotB
-  simp only [m1_bench8, m2_bench8, m3_bench8, Pi1.Sound.Link.heap_bench8, Pi1.Sound.Link.constraintCount_bench8]
-  decide +kernel
+theorem degTotal_bench8 : degTotal Data.bench8 ≤ 2 ^ 31 :=
+  degTotal_le_of m1_bench8 m2_bench8 m3_bench8 Pi1.Sound.Link.heap_bench8
+    Pi1.Sound.Link.constraintCount_bench8 (by decide +kernel)
 
 theorem degTotal_le {S : Shape} (hs : S ∈ Security.Pi1.shapes) : degTotal S ≤ 2 ^ 31 := by
   rcases shapes_cases hs with rfl | rfl

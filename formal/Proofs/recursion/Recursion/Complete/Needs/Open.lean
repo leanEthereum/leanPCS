@@ -30,6 +30,9 @@ open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift c
   alwaysE_lift alwaysE_pure alwaysE_throw)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
 
+-- The programs' predicates, kept folded: elaborating against them would unfold the programs.
+attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost
+
 /-! ## Common pieces -/
 
 /-- What the run holds after the label's hash. -/
@@ -172,7 +175,7 @@ theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d
   refine alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_someOr' _ (stopB_ne (by decide)))
     fun _ ↦ ?_
   unfold kF
-  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
+  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `W`'s game's calls between its commitment and its point. -/
 abbrev midWCalls : ℕ := (LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
@@ -291,7 +294,7 @@ theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instO
   refine alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_someOr' _ (stopB_ne (by decide)))
     fun _ ↦ ?_
   unfold kF
-  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
+  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- The setup's game's calls before its commitment, past `preW`'s. -/
 abbrev preSCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
@@ -438,7 +441,7 @@ theorem alwaysE_midQ (y : QPre d) (c : LeanPcs.Commitment) :
 theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (qShapeOf (instOf d y.1).circuit).n)
     (o : Bytes) : Always (restQ d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .qProve := by
   unfold restQ kF
-  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
+  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `Q`'s game's calls before its commitment, past `preW`'s. -/
 abbrev preQCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) + 0)

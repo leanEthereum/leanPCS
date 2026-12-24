@@ -5,6 +5,7 @@ public import Pi2.Sound.CommitFacts
 public import Pi2.Complete.Witness.Poly
 public import LeanVM.Pcs.Complete.Levels
 public import LeanVM.Pcs.Sound.PartialPoint
+public import Pi1.Complete.Bad.Bus.Unique.Root
 
 /-!
 # A witness is the one under its honest commitment's root

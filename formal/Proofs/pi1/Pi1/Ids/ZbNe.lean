@@ -3,6 +3,7 @@ module
 
 public import Pi1.Ids.Degrees
 public import Pi1.Sound.Inst.Parts
+public import Pi1.Ids.FunctionalsData
 
 @[expose] public section
 
@@ -47,10 +48,10 @@ theorem yP_coeff_two (a : Array (Array K)) (l : ℕ) (h : 2 ≤ a.size) :
   · intro h1; exact absurd (Finset.mem_range.mpr (by omega)) h1
 
 /-- `a_{0,1}` at `SHA3`'s height at the reference shape. -/
-theorem cf15_ne : ((coordinateFunctionals 15).getD 0 #[]).getD 1 0 ≠ 0 := by decide +kernel
+theorem cf15_ne : ((coordinateFunctionals 15).getD 0 #[]).getD 1 0 ≠ 0 := by rw [cf15_eq]; decide +kernel
 
 /-- `a_{0,1}` at `SHA3`'s height at 8 signatures. -/
-theorem cf11_ne : ((coordinateFunctionals 11).getD 0 #[]).getD 1 0 ≠ 0 := by decide +kernel
+theorem cf11_ne : ((coordinateFunctionals 11).getD 0 #[]).getD 1 0 ≠ 0 := by rw [cf11_eq]; decide +kernel
 
 theorem cf_ne_of_shape {S : Shape} (hs : S ∈ Security.Pi1.shapes) :
     2 ≤ (coordinateFunctionals (S.heights.getD opSha3 0)).size ∧

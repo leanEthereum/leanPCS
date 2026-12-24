@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.Quot.Basic
 public import Pi1.Ids.FunctionalsData
+public import Pi1.Stack.BetaAgree
 
 /-!
 # The coordinates `y(x)`
@@ -214,8 +215,9 @@ theorem coordOK_of_cfCheck {r : ℕ} (h : Pi1.Ids.cfCheck r (Spec.Pi1.coordinate
   intro l hl j hj
   rw [coordOK_sum, ← h l hl j hj, hb j hj, cfCheck_sum _ _ _ (size_getD_coordinateFunctionals hl)]
 
-/-- Membership's Cantor basis is π1's, on the first `15` vectors (by kernel evaluation). -/
-theorem betaAt_eq_beta : ∀ j < 15, betaAt j = Spec.Pi1.beta.getD j 0 := by decide +kernel
+/-- Membership's Cantor basis is π1's, on the first `15` vectors (`Pi1.Stack.beta_agree`). -/
+theorem betaAt_eq_beta : ∀ j < 15, betaAt j = Spec.Pi1.beta.getD j 0 :=
+  fun j hj ↦ (Pi1.Stack.beta_agree ⟨j, by omega⟩).symm
 
 /-- **`coordOK 11`**, from the functionals' check the kernel made once (`Pi1.Ids.cfCheck11`). -/
 theorem coordOK_11 : coordOK 11 = true :=

@@ -123,11 +123,10 @@ def bw (input : Array UInt64) : Array UInt64 :=
   let zs := (List.range rounds).foldl roundStep (preWords input, input)
   (List.range lanes).foldl (write1 (fun l ↦ portWord l roleV) fun l ↦ zs.2[l]!) zs.1
 
-set_option maxRecDepth 100000 in
-/-- `blockWords` is its loop form `bw`. -/
+/-- `blockWords` is its loop form `bw`, with `Id.run` left folded (unfolding it by `simp` costs the kernel minutes). -/
 theorem blockWords_eq_bw (input : Array UInt64) : blockWords input = bw input := by
   unfold blockWords bw roundStep preWords write1
-  simp only [Id.run, pure_bind, List.forIn_pure_yield_eq_foldl]
+  simp only [pure_bind, List.forIn_pure_yield_eq_foldl]
   rfl
 
 /-- `roundStep` writes round `j`'s products and output lanes. -/
