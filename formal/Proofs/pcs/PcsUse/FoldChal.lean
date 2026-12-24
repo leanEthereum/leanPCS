@@ -14,7 +14,7 @@ leanPCS's verifier (`LeanPcs.verifyFoldsH`) draws its challenges from a duplex s
 lanes `8..24` are zero. Every permutation input of the duplex keeps lanes `16..24` of the state
 before it, so on states with a digest part of 40 bytes (`LeanPcs.pcsKit`) it is that state with a
 non-final block absorbed (`pcsKit_laws.keep`): the duplex is a sponge run of the transcript from the
-initial state by non-final blocks (`Rooted`).
+initial state by non-final blocks (`DuplexRooted`).
 
 * `DuplexChal T c`: `c` is the challenge (`challengeOf`) of the end of such a run of `T`, of at least
   one block.
@@ -39,7 +39,7 @@ open Security.Frame (recorded)
 
 /-- **A state of a duplex run of the transcript**: the end of a sponge run from the initial state by
 non-final blocks, at least one. -/
-def Rooted (T : PermutationTranscript) (st : KeccakState) : Prop :=
+def DuplexRooted (T : PermutationTranscript) (st : KeccakState) : Prop :=
   ∃ bs, RunIn (FwdIn T) pcsKit.iv bs (pcsKit.state st) ∧ bs ≠ [] ∧ ∀ B ∈ bs, pcsKit.NF B
 
 /-- **A challenge of a duplex run of the transcript**: the run from the initial state by non-final
@@ -48,8 +48,8 @@ def DuplexChal (T : PermutationTranscript) (c : E) : Prop :=
   ∃ bs t, RunIn (FwdIn T) pcsKit.iv bs t ∧ bs ≠ [] ∧ (∀ B ∈ bs, pcsKit.NF B) ∧
     c = challengeOf (pcsKit.state.symm t)
 
-theorem Rooted.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {st : KeccakState}
-    (hr : Rooted T st) : Rooted T' st :=
+theorem DuplexRooted.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {st : KeccakState}
+    (hr : DuplexRooted T st) : DuplexRooted T' st :=
   let ⟨bs, hrun, hne, hnf⟩ := hr
   ⟨bs, hrun.mono fun _ hp ↦ FwdIn.mono h hp, hne, hnf⟩
 
@@ -59,13 +59,13 @@ theorem DuplexChal.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T
   ⟨bs, t, hrun.mono fun _ hp ↦ FwdIn.mono h hp, hne, hnf, he⟩
 
 /-- The challenge of a state of a duplex run is a duplex challenge. -/
-theorem Rooted.duplexChal {T : PermutationTranscript} {st : KeccakState} (h : Rooted T st) :
+theorem DuplexRooted.duplexChal {T : PermutationTranscript} {st : KeccakState} (h : DuplexRooted T st) :
     DuplexChal T (challengeOf st) :=
   let ⟨bs, hrun, hne, hnf⟩ := h
   ⟨bs, _, hrun, hne, hnf, by rw [Equiv.symm_apply_apply]⟩
 
 /-- A run extended by a pair at its end. -/
-theorem runIn_snoc {P : SpSt × SpSt → Prop} {s t : SpSt}
+theorem runIn_append_single {P : SpSt × SpSt → Prop} {s t : SpSt}
     {bs : List (Common.DigestBytes320 × Common.KRest320)} (h : RunIn P s bs t)
     {B : Common.DigestBytes320 × Common.KRest320} {y : SpSt} (hp : P (Common.absorb t B, y)) :
     RunIn P s (bs ++ [B]) y := by
@@ -96,15 +96,15 @@ theorem fwdIn_query (x y : KeccakState) :
 
 /-- **A call of `π` at a state that keeps lanes `16..24` of a state of a duplex run** answers a
 state of a duplex run. -/
-theorem always_recorded_perm {T0 : PermutationTranscript} {st : KeccakState} (hr : Rooted T0 st)
+theorem always_recorded_perm {T0 : PermutationTranscript} {st : KeccakState} (hr : DuplexRooted T0 st)
     (x : KeccakState) (hx : ∀ i : Fin 25, 16 ≤ i.val → x[i] = st[i]) :
-    Always (recorded (Rpm.queryPermutation x)) fun p ↦ Rooted (T0 ++ commitQueries p.2) p.1 := by
+    Always (recorded (Rpm.queryPermutation x)) fun p ↦ DuplexRooted (T0 ++ commitQueries p.2) p.1 := by
   rw [Rpm.queryPermutation, recorded_ask]
   refine always_map fun y ↦ ?_
   obtain ⟨bs, hrun, hne, hnf⟩ := hr
   obtain ⟨hcap, hnfB⟩ := pcsKit_laws.keep x st hx
   refine ⟨bs ++ [Common.blockTo (pcsKit.state st) (pcsKit.state x)],
-    runIn_snoc (hrun.mono fun _ hp ↦ FwdIn.mono (fun e he ↦ List.mem_append_left _ he) hp) ?_,
+    runIn_append_single (hrun.mono fun _ hp ↦ FwdIn.mono (fun e he ↦ List.mem_append_left _ he) hp) ?_,
     by simp, fun B hB ↦ ?_⟩
   · rw [Common.absorb_blockTo hcap.symm]
     exact FwdIn.mono (fun e he ↦ List.mem_append_right _ he) (fwdIn_query x y)
@@ -115,7 +115,7 @@ theorem always_recorded_perm {T0 : PermutationTranscript} {st : KeccakState} (hr
 
 /-- **A call of `π` at a state whose lanes `16..24` are zero** answers a state of a duplex run. -/
 theorem always_recorded_perm_zero (x : KeccakState) (hx : ∀ i : Fin 25, 16 ≤ i.val → x[i] = 0) :
-    Always (recorded (Rpm.queryPermutation x)) fun p ↦ Rooted (commitQueries p.2) p.1 := by
+    Always (recorded (Rpm.queryPermutation x)) fun p ↦ DuplexRooted (commitQueries p.2) p.1 := by
   rw [Rpm.queryPermutation, recorded_ask]
   refine always_map fun y ↦ ?_
   obtain ⟨hcap, hnfB⟩ := pcsKit_laws.keep x (Vector.replicate 25 0) fun i hi ↦ by
@@ -148,24 +148,24 @@ theorem seedInput_zero (iv pub : Digest256) :
 /-- **A sponge of a duplex run**: its state is a state of a duplex run, and the challenge a grind drew
 is its state's. -/
 def SpOK (T : PermutationTranscript) (sp : Sponge) : Prop :=
-  Rooted T sp.state ∧ ∀ c, sp.ground = some c → c = challengeOf sp.state
+  DuplexRooted T sp.state ∧ ∀ c, sp.ground = some c → c = challengeOf sp.state
 
 theorem SpOK.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {sp : Sponge}
     (hs : SpOK T sp) : SpOK T' sp :=
   ⟨hs.1.mono h, hs.2⟩
 
-theorem always_recorded_duplex {T0 : PermutationTranscript} (sp : Sponge) (hr : Rooted T0 sp.state) :
+theorem always_recorded_duplex {T0 : PermutationTranscript} (sp : Sponge) (hr : DuplexRooted T0 sp.state) :
     Always (recorded (duplex Rpm.queryPermutation sp)) fun p ↦
-      Rooted (T0 ++ commitQueries p.2) p.1.state ∧ p.1.ground = sp.ground := by
+      DuplexRooted (T0 ++ commitQueries p.2) p.1.state ∧ p.1.ground = sp.ground := by
   unfold duplex
   refine always_recorded_bind (always_recorded_perm hr _ (duplexInput_keep sp)) fun p hp ↦ ?_
   rw [recorded_pure]
   exact ⟨by simpa using hp, rfl⟩
 
 theorem always_recorded_absorb {T0 : PermutationTranscript} (sp : Sponge) (x : E) (tag : Nat)
-    (hr : Rooted T0 sp.state) :
+    (hr : DuplexRooted T0 sp.state) :
     Always (recorded (LeanVM.Protocol.Compile.absorb Rpm.queryPermutation sp x tag)) fun p ↦
-      Rooted (T0 ++ commitQueries p.2) p.1.state ∧ p.1.ground = sp.ground := by
+      DuplexRooted (T0 ++ commitQueries p.2) p.1.state ∧ p.1.ground = sp.ground := by
   unfold LeanVM.Protocol.Compile.absorb
   split
   · refine always_recorded_bind (always_recorded_duplex sp hr) fun p hp ↦ ?_
@@ -182,17 +182,17 @@ theorem always_recorded_squeeze {T0 : PermutationTranscript} (sp : Sponge) (h : 
   · simp only
     refine always_recorded_bind (always_recorded_duplex sp h.1) fun p hp ↦ ?_
     rw [recorded_pure]
-    have hr : Rooted (T0 ++ commitQueries (p.2 ++ [])) p.1.state := by simpa using hp.1
+    have hr : DuplexRooted (T0 ++ commitQueries (p.2 ++ [])) p.1.state := by simpa using hp.1
     refine ⟨⟨hr, fun c hc ↦ ?_⟩, hr.duplexChal⟩
     rw [hp.2, hg] at hc
     cases hc
   · simp only
     rw [recorded_pure]
-    have hr : Rooted (T0 ++ commitQueries []) sp.state := by simpa [commitQueries_nil] using h.1
+    have hr : DuplexRooted (T0 ++ commitQueries []) sp.state := by simpa [commitQueries_nil] using h.1
     exact ⟨⟨hr, fun c' hc' ↦ by cases hc'⟩, by rw [h.2 c hg]; exact hr.duplexChal⟩
 
 theorem always_recorded_absorbNonce {T0 : PermutationTranscript} (sp : Sponge) (n : E)
-    (h : Rooted T0 sp.state) :
+    (h : DuplexRooted T0 sp.state) :
     Always (recorded (absorbNonce Rpm.queryPermutation sp n)) fun p ↦
       SpOK (T0 ++ commitQueries p.2) p.1.2 := by
   unfold absorbNonce
@@ -319,7 +319,7 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
 theorem always_recorded_claimSeedWith (shape : LeanPcs.Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) :
     Always (recorded (claimSeedWith Rpm.queryPermutation shape commitment claim)) fun p ↦
-      Rooted (commitQueries p.2) p.1 := by
+      DuplexRooted (commitQueries p.2) p.1 := by
   unfold claimSeedWith
   refine always_recorded_bind (always_true' _) fun q _ ↦ ?_
   refine (always_recorded_perm_zero _ (seedInput_zero _ _)).mono fun r hr ↦ ?_
