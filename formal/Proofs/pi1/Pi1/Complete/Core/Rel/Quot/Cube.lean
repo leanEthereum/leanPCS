@@ -202,6 +202,71 @@ theorem shift_spec (delta : Array K) (folded : Array E) {e : ℕ} (hsz : folded.
       simp only [Bool.false_eq_true, ↓reduceIte, zero_add]
       ring
 
+theorem log2Ceil_pow (r : ℕ) : Spec.Pi1.log2Ceil (2 ^ r) = r := by
+  have h1 := le_pow_log2Ceil (2 ^ r)
+  have h2 := log2Ceil_le (le_refl (2 ^ r))
+  have : r ≤ Spec.Pi1.log2Ceil (2 ^ r) := (Nat.pow_le_pow_iff_right (by norm_num)).mp h1
+  omega
+
+theorem shiftedCube_eq (values : Array E) (delta : Array K) (e : ℕ) :
+    shiftedCube values delta e = (List.range e).foldl (shiftStep delta)
+      ((List.range (Spec.Pi1.log2Ceil values.size - e)).reverse.foldl (topStep delta e) values) := rfl
+
+/-- **`shiftedCube`'s entries**: entry `i < 2^e` is the multilinear of the `2^r` values at `bits(i) + δ`. -/
+theorem shiftedCube_getD {values : Array E} {r e : ℕ} (hv : values.size = 2 ^ r) (he : e ≤ r) (delta : Array K)
+    {i : ℕ} (hi : i < 2 ^ e) :
+    (shiftedCube values delta e).getD i 0 = mleE (fun k ↦ values.getD k 0) r (fun j ↦ qsh delta j i) := by
+  rw [shiftedCube_eq, hv, log2Ceil_pow]
+  obtain ⟨hfs, hfg⟩ := foldTop_spec delta e (r - e) values (by rw [hv, Nat.add_sub_cancel' he])
+  obtain ⟨-, hsg⟩ := shift_spec delta _ hfs e le_rfl
+  rw [hsg i hi, Nat.div_eq_of_lt hi, mul_zero]
+  unfold mleE
+  have hsplit : 2 ^ r = 2 ^ e * 2 ^ (r - e) := by rw [← pow_add, Nat.add_sub_cancel' he]
+  rw [hsplit, sum_range_mul_blocks _ (2 ^ e) (2 ^ (r - e)), Finset.sum_comm]
+  refine Finset.sum_congr rfl fun c hc ↦ ?_
+  have hc' := Finset.mem_range.mp hc
+  rw [add_zero, hfg c hc', Finset.sum_mul]
+  refine Finset.sum_congr rfl fun b hb ↦ ?_
+  have hb' := Finset.mem_range.mp hb
+  rw [show r = e + (r - e) by omega, Finset.prod_range_add]
+  have hlow : ∀ j ∈ range e, (if (c + 2 ^ e * b).testBit j then qsh delta j i else 1 + qsh delta j i) =
+      (if c.testBit j then qsh delta j i else 1 + qsh delta j i) := fun j hj ↦ by
+    rw [testBit_low hc' (Finset.mem_range.mp hj)]
+  have hhigh : ∀ j ∈ range (r - e), (if (c + 2 ^ e * b).testBit (e + j) then qsh delta (e + j) i
+      else 1 + qsh delta (e + j) i) =
+      (if b.testBit j then ofK (delta.getD (e + j) 0) else 1 + ofK (delta.getD (e + j) 0)) := fun j _ ↦ by
+    rw [add_comm c, Nat.testBit_two_pow_mul_add b hc']
+    simp only [show ¬ (e + j < e) by omega, ↓reduceIte, Nat.add_sub_cancel_left]
+    unfold qsh
+    rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) (by omega)))]
+    simp
+  rw [Finset.prod_congr rfl hlow, Finset.prod_congr rfl hhigh, show e + (r - e) - e = r - e by omega]
+  ring
+
+/-- **The multilinear at a boolean point** is the entry. -/
+theorem mleE_bits (v : ℕ → E) (n : ℕ) {i : ℕ} (hi : i < 2 ^ n) :
+    mleE v n (fun j ↦ if i.testBit j then 1 else 0) = v i := by
+  unfold mleE
+  rw [Finset.sum_eq_single i]
+  · rw [Finset.prod_eq_one, mul_one]
+    intro j _
+    rcases hb : i.testBit j with _ | _ <;> simp [hb, CharTwo.add_self_eq_zero]
+  · intro k hk hne
+    obtain ⟨j, hj⟩ : ∃ j < n, k.testBit j ≠ i.testBit j := by
+      by_contra hc
+      push Not at hc
+      apply hne
+      apply Nat.eq_of_testBit_eq
+      intro j
+      by_cases hjn : j < n
+      · exact hc j hjn
+      · rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le (Finset.mem_range.mp hk)
+            (Nat.pow_le_pow_right (by norm_num) (by omega))),
+          Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) (by omega)))]
+    rw [Finset.prod_eq_zero (Finset.mem_range.mpr hj.1), mul_zero]
+    cases hk' : k.testBit j <;> cases hi' : i.testBit j <;> simp_all [CharTwo.add_self_eq_zero]
+  · intro h; exact absurd (Finset.mem_range.mpr hi) h
+
 end Pi1.Complete.Core.Quot
 
 end
