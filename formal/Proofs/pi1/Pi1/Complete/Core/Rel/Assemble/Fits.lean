@@ -99,7 +99,7 @@ theorem fits_of {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput :
     have hrows : ∀ t, b.leaves = .table t →
         2 ^ (b.r - 1) < trace.shape.tableRows.getD t 0 ∧ trace.shape.tableRows.getD t 0 ≤ 2 ^ b.r := by
       intro t ht
-      obtain ⟨hbr, htlt⟩ := block_r hF.valid hb hl'
+      obtain ⟨hbr, htlt⟩ := HeapProof.used_block hF.valid hb hl'
       have hrt : b.r = trace.shape.heights.getD t 0 := by rw [hbr, ht]; rfl
       refine ⟨?_, by rw [hrt]; exact hF.rows_le t (htlt t ht)⟩
       rw [hrt]

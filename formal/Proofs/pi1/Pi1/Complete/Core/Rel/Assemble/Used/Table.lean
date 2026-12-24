@@ -135,7 +135,7 @@ theorem table_block_rows (hF : TraceFacts trace program publicInput) {b : Block}
       ∀ t', b.leaves = .table t' →
         2 ^ (b.r - 1) < trace.shape.tableRows.getD t' 0 ∧ trace.shape.tableRows.getD t' 0 ≤ 2 ^ b.r := by
   have hu : b.leaves ≠ .unused := by rw [hk]; simp
-  obtain ⟨hr, htl⟩ := block_r hF.valid hbm hu
+  obtain ⟨hr, htl⟩ := HeapProof.used_block hF.valid hbm hu
   have hr' : b.r = trace.shape.heights.getD o 0 := by rw [hr, hk]; rfl
   obtain ⟨rows, hro⟩ : ∃ rows, trace.shape.tableRows[o]? = some rows := by
     rcases hv : trace.shape.tableRows[o]? with _ | rows
@@ -166,7 +166,7 @@ theorem table_rel (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
         (mOf trace program c beta gamma t heap) (b, i)) := by
   have hu : b.leaves ≠ .unused := by rw [hk]; simp
   have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
-  have ho : o < nTables := (block_r hF.valid hbm hu).2 o hk
+  have ho : o < nTables := (HeapProof.used_block hF.valid hbm hu).2 o hk
   obtain ⟨rows, hro, hh, hrw, hr', hrle, hrows⟩ := table_block_rows hF hbm hk U
   have hhon := leafQuotOf_honest hF.valid hH hbm hu U.hr2 U.hr25 hrows
   have hcnt : (c2Leaf trace program (busSquares c 4) beta heap b).count =

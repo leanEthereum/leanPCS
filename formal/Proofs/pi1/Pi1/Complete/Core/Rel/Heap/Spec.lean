@@ -315,7 +315,7 @@ theorem mem_blocksFrom_of_used (s : Shape) {b : Block} (hb : b ∈ s.heap.blocks
   exact hb.resolve_right fun h ↦ hu (unusedBlocks_mem _ _ _ b h).1
 
 /-- **A block with leaves**, in a valid shape: its size is its kind's, and a table's is one of the six. -/
-theorem used_block (s : Shape) (hv : s.validate = true) {b : Block} (hb : b ∈ s.heap.blocks)
+theorem used_block {s : Shape} (hv : s.validate = true) {b : Block} (hb : b ∈ s.heap.blocks)
     (hu : b.leaves ≠ .unused) : b.r = rOf s b.leaves ∧ ∀ t, b.leaves = .table t → t < nTables := by
   obtain ⟨hm, -, -⟩ := blocksFrom_mem _ (heapSorted s) 0 b (mem_blocksFrom_of_used s hb hu)
   obtain ⟨hr, -, ht⟩ := heapSorted_mem s hv _ hm
@@ -346,7 +346,7 @@ theorem leafDen_block_ne (trace : Trace) (program : Spec.KeccakVm.Program) (alph
   intro b hb' i hi
   by_cases hu : b.leaves = .unused
   · rw [hu]; exact one_ne_zero
-  · obtain ⟨hr, ht⟩ := used_block _ hv hb' hu
+  · obtain ⟨hr, ht⟩ := used_block hv hb' hu
     exact leafDen_ne trace program alphas beta hb b.leaves ht i (hr ▸ hi)
 
 /-! ## The placed leaves -/
@@ -390,7 +390,7 @@ theorem placedLeaves_leaf (trace : Trace) (program : Spec.KeccakVm.Program) (alp
     have := (unusedBlocks_mem _ _ _ b hbu).2
     rw [hu, placedLeaves_high trace program _ beta (by omega) (by omega)]
     simp only [leafDen, leafNum, mul_one]
-  · obtain ⟨hr, ht⟩ := used_block _ hv hb' hu
+  · obtain ⟨hr, ht⟩ := used_block hv hb' hu
     rw [placedLeaves_eq, fold_inBlock _ _ _ 0 _ (fun p hp ↦ (heapSorted_mem _ hv p hp).2.1) (used_fit _) b
       (mem_blocksFrom_of_used _ hb' hu) i hi]
     exact (leavesValues_spec trace program alphas beta hb b.leaves hu ht).2 i (hr ▸ hi)
@@ -463,7 +463,7 @@ theorem heapOf_spec (trace : Trace) (program : Spec.KeccakVm.Program) (publicInp
   have hdepth := one_le_heap_h trace.shape
   have hPs := size_placedLeaves trace program (eqTableE alphas) beta
   refine ⟨_, heapOf_eq trace program _ beta fun b hb' hu ↦
-    (leavesValues_spec trace program alphas beta hb b.leaves hu (used_block _ hv hb' hu).2).1, ?_⟩
+    (leavesValues_spec trace program alphas beta hb b.leaves hu (used_block hv hb' hu).2).1, ?_⟩
   obtain ⟨hTs, hT0, -⟩ := treeLevels_getD _ hdepth _ hPs
   refine ⟨hdepth, hTs, hT0, fun i h1 h2 ↦ treeLevels_node _ hdepth _ hPs h1 h2,
     fun b hb' ↦ by rw [pow_heap_pred, pow_heap]; exact block_level _ b hb', fun b hb' i hi ↦ ?_,

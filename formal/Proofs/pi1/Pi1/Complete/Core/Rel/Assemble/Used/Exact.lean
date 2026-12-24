@@ -58,7 +58,7 @@ theorem leafNum_exact {trace : Trace} {program : Spec.KeccakVm.Program} {weights
       2 ^ (b.r - 1) < trace.shape.tableRows.getD t 0 ∧ trace.shape.tableRows.getD t 0 ≤ 2 ^ b.r) :
     leafNumOf trace program heap weights beta b =
       nov 0 basisSize (fun a ↦ (leafQuotOf trace program heap weights beta b).novel.getD a 0) * digitPoly b.r := by
-  obtain ⟨hr, ht⟩ := block_r hv hb hl
+  obtain ⟨hr, ht⟩ := HeapProof.used_block hv hb hl
   have h25 : 2 ^ b.r ≤ 2 ^ 25 := Nat.pow_le_pow_right (by norm_num) hr25
   unfold leafQuotOf leafNumOf
   cases hk : b.leaves with
