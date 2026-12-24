@@ -17,12 +17,12 @@ outcome a degenerate choice leaves a bad edge (**`hits_glue`**) among
   up to a binding collision (`Bad.busBound_of`, from `TreeFirst`), the honest bus draw being the run's
   (`busAt_of_stagesA`);
 * the `y` edges (`BadYBound`: their set, at most `2^1437 + L · 2^1281` a call, `L` the older edges, with a degenerate
-  `t` leaving one of them or a collision);
+  `t` leaving one of them or a collision; `badYBound`, fork BY's `Bad.yEdges_exist`);
 * the collisions (`Bad.BindColl`, `Bad.CapChain`),
 
 whose union is sparse with `2^1439 + L · 2^1283`, so that the fresh edges' bound charges at most `badBound2`.
-**`completeness_final`**: `Security.Pi1.Completeness` from the relations at `t` (`RelationsAtT`), the tree's calls
-first answered before the bus draw (`TreeFirst`) and the `y` edges (`BadYBound`).
+**`completeness_final`**: `Security.Pi1.Completeness` from the relations at `t` (`RelationsAtT`) and the tree's calls
+first answered before the bus draw (`TreeFirst`).
 -/
 
 @[expose] public section
@@ -111,11 +111,13 @@ theorem badBound2_glue (hfirst : TreeFirst) (hy : BadYBound) : BadBound Glue.Bad
   simp only [List.length_nil, zero_add]
   omega
 
-/-- **π1-rec4's completeness** (`Security.Pi1.Completeness`), from the relations at `t`, the tree's calls first
-answered before the bus draw and the `y` edges. -/
-theorem completeness_final (hrel : Core.RelationsAtT) (hfirst : TreeFirst) (hy : BadYBound) :
-    Security.Pi1.Completeness :=
-  completeness_of_coreFacts (Glue.coreFacts_of_rel hrel) (badBound2_glue hfirst hy)
+/-- **The `y` edges exist** (`Bad.yEdges_exist`). -/
+theorem badYBound : BadYBound := yEdges_exist
+
+/-- **π1-rec4's completeness** (`Security.Pi1.Completeness`), from the relations at `t` and the tree's calls first
+answered before the bus draw. -/
+theorem completeness_final (hrel : Core.RelationsAtT) (hfirst : TreeFirst) : Security.Pi1.Completeness :=
+  completeness_of_coreFacts (Glue.coreFacts_of_rel hrel) (badBound2_glue hfirst badYBound)
 
 end Pi1.Complete
 
@@ -129,6 +131,9 @@ end
 
 /-- info: 'Pi1.Complete.badBound2_glue' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.badBound2_glue
+
+/-- info: 'Pi1.Complete.badYBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.badYBound
 
 /-- info: 'Pi1.Complete.completeness_final' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.completeness_final
