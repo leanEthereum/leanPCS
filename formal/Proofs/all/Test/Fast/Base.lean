@@ -179,14 +179,39 @@ theorem toArray_map_ofK {n : Nat} (v : Vector K n) : (v.toList.map ofK).toArray 
   apply Array.ext'
   simp [Vector.toList]
 
-/-- `LeanPcs.Prover.Committed.claimAt`, the multilinear extension on the words' array (`mleA`). -/
+/-- `foldPairsA r (t.map ofK)` read off `K`'s words: no table of `E` the size of `t`. -/
+def foldPairsK (r : E) (t : Array K) : Array E :=
+  parOfFn (n := t.size / 2) fun i ↦ ofK (t[2 * i.1]'(by omega)) * (1 + r) + ofK (t[2 * i.1 + 1]'(by omega)) * r
+
+theorem foldPairsA_map_ofK (r : E) (t : Array K) : foldPairsA r (t.map ofK) = foldPairsK r t := by
+  rw [foldPairsK, parOfFn_eq]
+  apply Array.ext
+  · simp [foldPairsA]
+  · intro i _ _
+    simp [foldPairsA]
+
+/-- `mleA` of a table over `K`, its first fold read off the words (`foldPairsK`). -/
+def mleKA (t : Array K) : List E → E
+  | [] => (t.map ofK).getD 0 0
+  | r :: point => mleA (foldPairsK r t) point
+
+theorem mleA_map_ofK (t : Array K) (point : List E) : mleA (t.map ofK) point = mleKA t point := by
+  cases point with
+  | nil => rfl
+  | cons r point => simp only [mleKA, mleA, List.foldl_cons, foldPairsA_map_ofK]
+
+@[csimp] theorem mleK_eq : @mleK = @mleKA := by
+  funext t point
+  exact mleA_map_ofK t point
+
+/-- `LeanPcs.Prover.Committed.claimAt`, the multilinear extension on the words' array (`mleKA`). -/
 def claimAtPar {shape : LeanPcs.Shape} (committed : LeanPcs.Prover.Committed shape) (point : Vector E shape.n) :
     LeanPcs.PcsClaim shape.n :=
-  ⟨point, mleA (parMap ofK committed.words.toArray) point.toList⟩
+  ⟨point, mleKA committed.words.toArray point.toList⟩
 
 @[csimp] theorem claimAt_eq : @LeanPcs.Prover.Committed.claimAt = @claimAtPar := by
   funext shape committed point
-  simp only [LeanPcs.Prover.Committed.claimAt, claimAtPar, multilinearEval_eq_mleA, toArray_map_ofK, parMap_eq]
+  simp only [LeanPcs.Prover.Committed.claimAt, claimAtPar, multilinearEval_eq_mleA, toArray_map_ofK, mleA_map_ofK]
 
 /-- `LeanPcs.Prover.commit`, the out-of-domain value on the words' array (`mleA`). -/
 def commitPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : LeanPcs.Shape)
@@ -195,12 +220,12 @@ def commitPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
   let tree ← LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir)
     (stackWordFast shape.n shape.logInvRate words.toArray)
   let oodPoint ← oodPointWith π shape tree.root
-  let oodValue := mleA (parMap ofK words.toArray) oodPoint
+  let oodValue := mleKA words.toArray oodPoint
   return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
 
 @[csimp] theorem commit_eq : @LeanPcs.Prover.commit = @commitPar := by
   funext M _ π shape words
-  simp only [LeanPcs.Prover.commit, commitPar, multilinearEval_eq_mleA, toArray_map_ofK, parMap_eq]
+  simp only [LeanPcs.Prover.commit, commitPar, multilinearEval_eq_mleA, toArray_map_ofK, mleA_map_ofK]
   cases ladder shape.n shape.logInvRate with
   | none => rfl
   | some l => cases l <;> rfl
@@ -256,3 +281,7 @@ end Test.Fast
 #print axioms Test.Fast.multilinearEval_eq
 
 fast_copy_modules_complete Spec
+
+/-- info: 'Test.Fast.mleK_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.mleK_eq

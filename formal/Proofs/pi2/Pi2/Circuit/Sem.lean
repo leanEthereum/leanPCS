@@ -2,6 +2,7 @@ module
 
 public import Spec.Pi2.Layout
 public import Common.FieldLaws
+public import Pi2.Eval.Circuit.Sem
 
 /-!
 # π2's compiled circuit: what a satisfying witness is
@@ -22,28 +23,6 @@ namespace Pi2.Circuit
 open LeanVM.Parameters Spec.Pi2
 
 namespace Lay
-
-/-- `W`. -/
-def width (c : Layout.Circuit) : Nat := 2 ^ c.logWidth
-
-/-- `N`. -/
-def size (c : Layout.Circuit) : Nat := 2 ^ c.logN
-
-/-- The region of the block holding a row (`Circuit::region_of_row`), if any. -/
-def regionAt (c : Layout.Circuit) (row : Nat) : Option Nat :=
-  (c.blocks.find? fun b ↦ decide (b.row ≤ row ∧ row < b.row + 2 ^ b.logRows)).map (·.region)
-
-/-- **The formula of position `i`**: its role's in its row's region, a forward in no block. -/
-def formulaAt (c : Layout.Circuit) (i : Nat) : Layout.Formula :=
-  match regionAt c (i / width c) with
-  | none => .forward
-  | some r => (c.regions.getD r default).roles.getD (i % width c) .forward
-
-/-- `κ_i` (zero but at its listed positions). -/
-def kappaAt (c : Layout.Circuit) (i : Nat) : K := ((c.kappa.find? (·.1 == i)).map (·.2)).getD 0
-
-/-- `σ(i)`. -/
-def sigmaAt (c : Layout.Circuit) (i : Nat) : Nat := c.sigma.getD i 0
 
 /-- The cells of position `i`'s row: cell `r` is position `W·row + r`'s word. -/
 def rowCells (c : Layout.Circuit) (w : Nat → K) (i : Nat) (r : Nat) : K := w (i / width c * width c + r)

@@ -7,6 +7,7 @@ public import Pi2.Piop.Groups
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.LinearCombination
+public import Pi2.Eval.Piop.Pushes
 
 /-!
 # The pushes as a polynomial
@@ -28,12 +29,6 @@ open LeanVM.Parameters Spec.Pi2 Polynomial
 local notation "sq" => QuotientSecurity.sq
 
 variable (c : Circuit)
-
-/-- Pair `i` of the circuit. -/
-def pairAt (i : Nat) : Pair := c.pairs.getD i default
-
-/-- Pair `i`'s formula. -/
-def formulaAt (i : Nat) : Formula := c.formulas.getD (pairAt c i).formula default
 
 /-- **Pair `i`'s indicator.** -/
 noncomputable def indOf (i : Nat) : E[X] :=

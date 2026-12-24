@@ -1,4 +1,4 @@
-import Pi2.Complete.Witness.Check
+import Pi2.Eval.Complete.Witness.Check
 import Test.Fast.Pi2Proofs
 
 /-!
@@ -32,10 +32,10 @@ def timed {α : Type} [Inhabited α] (label : String) (f : Unit → α) (show_ :
 def runOne (args : List String) (label : String) (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) :
     IO (List String × Bool) := do
   let graph := Spec.Pi1.record d.pi1Shape s
-  let iv := Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s
+  let iv := Spec.Pi1.contractIv d.pi1Shape Spec.Pi1.Data.programIv s
   let soundT ← if args.contains "--skip-sound" then pure (Task.pure (true, "")) else
     timed "soundness's setupCheck" (fun _ ↦ Pi2.Sound.setupCheck d s) toString
-  let p := planAt d.fold d.pi1Shape Security.Recursion.programIv s
+  let p := planAt d.fold d.pi1Shape Spec.Pi1.Data.programIv s
   let F := runFlow d.fold.rows graph iv
   let tr := runTrace d.fold.rows graph iv
   let st := p.state

@@ -3,6 +3,7 @@ module
 public import Pi2.Circuit.Bits
 public import LeanVM.Protocol.Keccak.Bits
 import Base.Keccak.Bits
+public import Pi2.Eval.Circuit.Rounds
 
 /-!
 # Keccak-f[1600] as words of `K`, round by round
@@ -25,12 +26,6 @@ through leanVM's `KeccakGkr.sbit_round`), on the lanes of the last round's plane
 namespace Pi2.Circuit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakGkr LeanVM.Protocol.Verifier
-
-/-- `ρ_l`. -/
-def rho (l : ℕ) : ℕ := keccakRho.getD l 0
-
-/-- Bit `z` of round `j`'s constant, as a word. -/
-def rcBit (j z : ℕ) : K := ofBool ((keccakRC.getD j 0).toBitVec.getLsbD z)
 
 /-- θ's column parity of a state of words (`A l z`: lane `l`, slice `z`). -/
 def colSum (A : ℕ → ℕ → K) (x z : ℕ) : K := A x z + A (x + 5) z + A (x + 10) z + A (x + 15) z + A (x + 20) z

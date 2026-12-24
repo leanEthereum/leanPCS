@@ -242,6 +242,7 @@ theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment}
   obtain ⟨hsc, hpc⟩ := (Bool.and_eq_true _ _).mp hc
   obtain ⟨hal, -⟩ := (Bool.and_eq_true _ _).mp hsc
   obtain ⟨hacc, hlay⟩ := (Bool.and_eq_true _ _).mp hal
+  rw [Pi2.Sound.programIv_spec] at hpc hacc hlay
   have hl := layoutFacts_of hlay
   have hf := planFacts_of hpc
   rw [planAt_eq] at hf

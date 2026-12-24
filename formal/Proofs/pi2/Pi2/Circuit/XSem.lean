@@ -2,6 +2,7 @@ module
 
 public import Spec.Pi1.Record
 public import Mathlib.Data.List.GetD
+public import Pi2.Eval.Circuit.XSem
 
 /-!
 # π1's recorded graph's values, node by node
@@ -17,15 +18,6 @@ values are the same function of its nodes (with no ring-weight node, it reads no
 namespace Pi2.Circuit
 
 open LeanVM.Parameters Spec.Pi1
-
-/-- The indices a node's value reads: its operands, a ring weight's kernel. -/
-def nodeReads (g : Graph) : Node → List Nat
-  | .add a b | .mul a b => [a, b]
-  | .hash s _ _ => [s]
-  | .low h | .narrow h | .wide h _ => [h]
-  | .bits v _ _ => [v]
-  | .ringWeight k _ => g.kernels[k]!
-  | _ => []
 
 /-- **A node reads only its operands.** -/
 theorem evalWith_congr (g : Graph) (iv pub stream : Spec.Bytes) (n : Node) {V V' : Array Value}

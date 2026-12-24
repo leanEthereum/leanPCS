@@ -2,6 +2,7 @@ module
 
 public import Pi2.Circuit.ClaimHash
 import PcsUse.Frame
+public import Pi2.Eval.Circuit.Accepts
 
 /-!
 # π2's compiled circuit computes π1's recorded graph
@@ -18,14 +19,6 @@ namespace Pi2.Circuit
 
 open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 
-/-- The compiler's trace of the deployed run. -/
-def runTrace (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) : Trace :=
-  let pi1 := Pi1Record.ofGraph graph iv
-  ((compileSteps pi1 (hashedOf rows.logWidth pi1)).run (emptySt rows.logWidth)).1
-
-/-- The trace's limbs as the stop set of the nodes' linear forms. -/
-def runStop (tr : Trace) : Nat → Bool := let S := limbSet tr; fun u ↦ S.contains u
-
 theorem claimOk_hash {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array InstIO} {stop : Nat → Bool}
     {graph : Spec.Pi1.Graph} {i : Nat} {cr : ClaimRec} (h : claimOk c F tr insts stop graph i cr = true) :
     hashOk c F insts i cr = true ∧ 4 ≤ (graph.calls.getD cr.call []).length := by
@@ -37,30 +30,6 @@ theorem claimOk_hash {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array
   · cases h
   · simp only [Bool.and_eq_true] at h
     exact h.2
-
-/-- π1's claims name nodes of its graph. -/
-def callsOk (graph : Spec.Pi1.Graph) : Bool :=
-  graph.calls.all (·.all fun w ↦ match w with
-    | .node id => decide (id < graph.nodes.size)
-    | _ => true)
-
-/-- **The evaluated check of π2's compiled circuit against π1's recorded graph.** -/
-def acceptsCheck (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) : Bool :=
-  let pi1 := Pi1Record.ofGraph graph iv
-  let c := (deployedRun rows graph iv).1
-  let s := (deployedRun rows graph iv).2
-  let F := flowOf c s
-  let tr := runTrace rows graph iv
-  let insts := runInsts rows s
-  let stop := runStop tr
-  circuitCheck rows graph iv && typedOk graph && callsOk graph && graph.nonzero.isEmpty &&
-    tr.nodes == (expand pi1).1 && tr.map == (expand pi1).2 && tr.hashed.size == graph.streamLen &&
-    tr.map.size == graph.nodes.size && tr.live.size == tr.nodes.size &&
-    bitsCheck c F tr &&
-    (List.range tr.nodes.size).all (fun id ↦ !(tr.live.getD id false) || nodeCheck c F tr insts stop iv id) &&
-    stmtPortOk c F tr && zeroPortsOk c F tr graph &&
-    c.hashed == tr.claims.map (·.call) &&
-    tr.claims.zipIdx.all fun (cr, i) ↦ claimOk c F tr insts stop graph i cr
 
 /-- **π1's graph run accepts** on a stream of its length whose zero checks hold. -/
 theorem graph_run_eq (graph : Spec.Pi1.Graph) (iv P S : Spec.Bytes) (hlen : S.length = graph.streamLen)
@@ -125,8 +94,6 @@ theorem claimPort_ok {c : Layout.Circuit} {F : Flow} {w : Nat → K} {tr : Trace
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hcin, Option.getD_some]
   rw [hcw]
   rfl
-
-
 
 /-- **π2's compiled circuit computes π1's recorded graph** (`Pi2CircuitAccepts`), given the evaluated check: on every
 witness satisfying the circuit whose zero and padding ports carry zeros, π1's graph run on the public input the

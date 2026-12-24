@@ -2,6 +2,7 @@ module
 
 public import Pi2.Sound.Trace
 public import Pi2.Piop
+public import Pi2.Eval.Sound.Algebra
 
 /-!
 # π2's soundness: what the algebra gives the games
@@ -44,16 +45,6 @@ def Holds {n : Nat} (words : Vector K (2 ^ n)) (c : Spec.Pi2.Claim) : Prop :=
 
 /-- A claim hash's five scalars, as π2's verifier reads them (`readPublic`'s `.hash`). -/
 def hashLimbs (b : Bytes) : List E := (List.range 5).map fun k ↦ ofK (beK (slice b (8 * k) (8 * k + 8)))
-
-/-- The row width's log of a fold (D8t's rows of 8, S32's of 32). -/
-def foldLogRow : Spec.Pi2.Fold → Nat
-  | .values => 3
-  | .block => 5
-
-/-- The positions' log of a fold (D8t's `2^24`, S32's `2^23`). -/
-def foldLogN : Spec.Pi2.Fold → Nat
-  | .values => 24
-  | .block => 23
 
 /-! ## The bad sets -/
 

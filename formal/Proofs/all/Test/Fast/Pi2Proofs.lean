@@ -1,7 +1,7 @@
 module
 
 public import Test.Fast.Pi2
-public import Pi2.Complete.Witness.Check
+public import Pi2.Eval.Complete.Witness.Check
 import Fast.Copy
 
 /-!

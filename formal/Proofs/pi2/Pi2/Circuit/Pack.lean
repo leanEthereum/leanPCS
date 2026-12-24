@@ -4,6 +4,7 @@ public import Pi2.Circuit.SpongeMath
 public import Common.KBits
 public import Spec.Pi1.Record
 public import Spec.Pi2.Compile.Keccak
+public import Pi2.Eval.Circuit.Pack
 
 /-!
 # Bits, bytes and words
@@ -21,9 +22,6 @@ namespace Pi2.Circuit
 open LeanVM LeanVM.Parameters Spec.Pi2.Compile
 
 /-! ## Sums of bits -/
-
-/-- `x^e`, a monomial of `K` (`1 << e`). -/
-def mono (e : Nat) : K := K.ofLane ((1 : UInt64) <<< e.toUInt64)
 
 /-- Bit `j` of the monomial `x^e`, `e < 64`, is set iff `j = e`. -/
 theorem mono_bit {e : Nat} (he : e < 64) (j : Nat) : (mono e).toBitVec.getLsbD j = decide (j = e) := by
