@@ -89,17 +89,8 @@ theorem reduceRels_natC (shape : Spec.Pi1.Shape) (pw : List E) :
   repeat' (first
     | with_reducible refine natC_bind @φ hpure hbind π ?_ fun _ ↦ ?_
     | with_reducible exact natC_pure @φ hpure hbind π _
-    | with_reducible refine natC_map @φ hpure hbind π _ ?_
     | with_reducible refine natC_mapM @φ hpure hbind π _ _ (fun _ ↦ ?_) _
     | with_reducible refine natC_foldlM @φ hpure hbind π _ _ (fun _ _ ↦ ?_) _ _
-    | with_reducible refine natC_filterMapM @φ hpure hbind π _ _ (fun _ ↦ ?_) _
-    | with_reducible exact natC_const @φ hpure hbind π _
-    | with_reducible exact natC_add @φ hpure hbind π _ _
-    | with_reducible exact natC_one @φ hpure hbind π
-    | with_reducible exact natC_zero @φ hpure hbind π
-    | with_reducible exact natC_mul @φ hpure hbind π _ _
-    | with_reducible exact natC_bits @φ hpure hbind π _ _ _
-    | with_reducible exact natC_ringWeight @φ hpure hbind π _ _ _
     | with_reducible exact natC_tablePart @φ hpure hbind π _ _ _ _ _
     | with_reducible exact natC_nextScalar @φ hpure hbind π
     | with_reducible exact natC_nextRoot @φ hpure hbind π
@@ -107,13 +98,9 @@ theorem reduceRels_natC (shape : Spec.Pi1.Shape) (pw : List E) :
     | with_reducible exact natC_nextScalars @φ hpure hbind π _
     | with_reducible exact natC_requireZero @φ hpure hbind π _
     | with_reducible exact natC_sample @φ hpure hbind π
-    | with_reducible exact natC_sampleNarrow @φ hpure hbind π
     | with_reducible exact natC_sampleWide @φ hpure hbind π _
     | with_reducible exact natC_sumcheckRound @φ hpure hbind π _ _
-    | with_reducible exact natC_batchRoundsRead @φ hpure hbind π _
     | with_reducible exact natC_reject @φ hpure hbind π _
-    | with_reducible exact natC_throw @φ hpure hbind π _
-    | with_reducible exact natC_get @φ hpure hbind π
     | split)
 
 /-- **The verifier's prefix on a stream through a monad morphism.** -/
