@@ -147,13 +147,13 @@ theorem pairs_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Lis
         recs.length = n ∧ more.length = 2 * n ∧
         (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars (n + fuel) (t, r, P.T r)).run c =
           (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars fuel (t', r ++ more, P.T (r ++ more))).run c' ∧
-        Written c' ∧ TabsAt P (r ++ more) t' ∧
+        Written c' ∧ TabsAt P (r ++ more) t' ∧ c'.stream.toList = c.stream.toList ++ recsBytes recs ∧
         (∀ (rest : Bytes) (Z : Array E), runC ((List.range n).mapM fun _ ↦ pairRound (m := Id)) (permOf g)
           (R c (recsBytes recs ++ rest) Z) = pure (.ok recs, R c' rest Z)) ∧
         recs.foldl pairStepE (pt, ch, P.T r) = (pt ++ more.toArray, ch ++ (recs.map (·.2)).toArray,
           P.T (r ++ more))
   | 0, fuel, t, r, c, pt, ch, hc, h, _ => by
-    refine ⟨[], t, [], c, rfl, rfl, by simp, hc, by simpa using h, fun rest Z ↦ ?_, by simp⟩
+    refine ⟨[], t, [], c, rfl, rfl, by simp, hc, by simpa using h, by simp [recsBytes], fun rest Z ↦ ?_, by simp⟩
     simp [recsBytes, runC_pure]
   | n + 1, fuel, t, r, c, pt, ch, hc, h, hn => by
     have hr : r.length + 2 ≤ P.vars := by omega
@@ -165,15 +165,17 @@ theorem pairs_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Lis
     set u := Spec.Pi1.Prover.pairPointE z
     obtain ⟨hT, hclaim⟩ := pair_next h hr scales hs z
     have hc1 : Written s.2 := written_sample (hc.write _) g
-    obtain ⟨recs, t', more, c', hl, hm, hrun, hc', hT', hread, hfold⟩ :=
+    obtain ⟨recs, t', more, c', hl, hm, hrun, hc', hT', hstr, hread, hfold⟩ :=
       pairs_sync g scales hs n fuel _ _ s.2 ((pt.push u.1).push u.2) (ch.push z) hc1 hT (by simp; omega)
     simp only [List.append_assoc, List.cons_append, List.nil_append] at hrun hT' hfold
-    refine ⟨(msg, z) :: recs, t', u.1 :: u.2 :: more, c', by simp [hl], by simp [hm]; omega, ?_, hc', hT',
+    refine ⟨(msg, z) :: recs, t', u.1 :: u.2 :: more, c', by simp [hl], by simp [hm]; omega, ?_, hc', hT', ?_,
       fun rest Z ↦ ?_, ?_⟩
     · rw [show n + 1 + fuel = (n + fuel) + 1 by omega, pair_run g h hr scales hs (n + fuel) c]
       dsimp only
       rw [hclaim]
       simpa only [List.append_assoc, List.cons_append, List.nil_append] using hrun
+    · rw [hstr, stream_sample, write_stream]
+      simp [recsBytes]
     · rw [mapM_range_succ, runC_bind]
       simp only [recsBytes, List.flatMap_cons, List.append_assoc]
       rw [runC_pairRound g hc msg (length_msg _) _ Z]
@@ -304,9 +306,93 @@ theorem sumcheckFold_last (q0 q2 claim z : E) :
   simp [UniStatement.polyEval, UniStatement.esum]
   ring
 
+/-! ## All the rounds -/
+
+/-- **With every variable bound** the prover's rounds return their state. -/
+theorem end_run (g : KeccakState → KeccakState) (scales : List E) (V fuel : ℕ) (t : Spec.Pi1.Prover.BatchTables)
+    (r : List E) (claim : E) (hr : r.length = V) (c : KeccakChannel) :
+    (Spec.Pi1.Prover.batchRounds (permOf g) scales V fuel (t, r, claim)).run c = pure (some (t, r, claim), c) := by
+  cases fuel with
+  | zero => rfl
+  | succ fuel =>
+    have h1 : ¬ r.length + 2 ≤ V := by omega
+    have h2 : ¬ r.length < V := by omega
+    simp only [Spec.Pi1.Prover.batchRounds, h1, h2, ↓reduceIte]
+    rfl
+
+/-- **The batch's rounds, prover and verifier**: from honest tables at the empty point, the prover's rounds
+(fuel `vars`) bind every variable and return honest tables at their point `r`, the claim `P.T r`; they write bytes
+`B` that the verifier's `batchRoundsRead` reads back as its records, whose `sumcheckPairsE` is the same point and
+claim. -/
+theorem rounds_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : List E)
+    (hs : ∀ k < P.n, scales.getD k 0 = P.coef k) (t : Spec.Pi1.Prover.BatchTables) (h : TabsAt P [] t)
+    (c : KeccakChannel) (hc : Written c) :
+    ∃ (t' : Spec.Pi1.Prover.BatchTables) (r : List E) (c' : KeccakChannel) (B : Bytes)
+      (recs : List (List E × E)),
+      (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars P.vars (t, [], P.T [])).run c =
+        pure (some (t', r, P.T r), c') ∧
+      TabsAt P r t' ∧ r.length = P.vars ∧ Written c' ∧ c'.stream.toList = c.stream.toList ++ B ∧
+      (∀ (rest : Bytes) (Z : Array E), runC (batchRoundsRead (m := Id) P.vars) (permOf g) (R c (B ++ rest) Z) =
+        pure (.ok recs, R c' rest Z)) ∧
+      (sumcheckPairsE (P.T []) 2 P.vars recs).1 = r ∧ (sumcheckPairsE (P.T []) 2 P.vars recs).2.2 = P.T r := by
+  set np := P.vars / 2
+  obtain ⟨recs, t1, more, c1, hl, hm, hrun, hc1, hT1, hstr1, hread1, hfold1⟩ :=
+    pairs_sync g scales hs np (P.vars - np) t [] c #[] #[] hc h (by simp; omega)
+  simp only [List.nil_append] at hrun hT1 hfold1
+  have hfuel : (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars P.vars (t, [], P.T [])).run c =
+      (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars (np + (P.vars - np)) (t, [], P.T [])).run c := by
+    rw [show np + (P.vars - np) = P.vars by omega]
+  have htake : recs.take (P.vars / 2) = recs := List.take_of_length_le (by omega)
+  by_cases hodd : P.vars % 2 = 1
+  · -- the last round
+    have hlen : more.length + 1 = P.vars := by omega
+    set q := lastQ scales t1
+    set c2 := c1.write (scalarsBytes [q.1, q.2])
+    set sm := Id.run (c2.sampleWith (permOf g))
+    set z := narrow sm.1
+    have hlast := last_eval hT1 (by omega) scales hs z
+    refine ⟨t1.fold z more.length, more ++ [z], sm.2, recsBytes recs ++ scalarsBytes [q.1, q.2],
+      recs ++ [([q.1, q.2], z)], ?_, hT1.fold (by omega) z, by simp; omega,
+      written_sample (hc1.write _) g, ?_, fun rest Z ↦ ?_, ?_, ?_⟩
+    · rw [hfuel, hrun, show P.vars - np = (P.vars - np - 1) + 1 by omega, last_run g hlen scales _ _ c1]
+      dsimp only
+      rw [hlast, end_run g scales P.vars _ _ _ _ (by simp; omega)]
+    · rw [stream_sample, write_stream, hstr1, List.append_assoc]
+    · unfold batchRoundsRead
+      rw [runC_bind, List.append_assoc, hread1]
+      simp only [pure_bind, hodd, ↓reduceIte]
+      rw [runC_bind, runC_map, runC_lastRound g hc1 q.1 q.2 rest Z]
+      simp only [map_pure, pure_bind, Except.map, runC_pure]
+      rfl
+    · rw [sumcheckPairsE_eq]
+      simp only [hodd, ↓reduceIte, List.take_append_of_le_length (show P.vars / 2 ≤ recs.length by omega), htake,
+        List.drop_append_of_le_length (show P.vars / 2 ≤ recs.length by omega), List.drop_of_length_le
+        (show recs.length ≤ P.vars / 2 by omega), List.nil_append, hfold1, sumcheckFold_last]
+      simp
+    · rw [sumcheckPairsE_eq]
+      simp only [hodd, ↓reduceIte, List.take_append_of_le_length (show P.vars / 2 ≤ recs.length by omega), htake,
+        List.drop_append_of_le_length (show P.vars / 2 ≤ recs.length by omega), List.drop_of_length_le
+        (show recs.length ≤ P.vars / 2 by omega), List.nil_append, hfold1, sumcheckFold_last]
+      exact hlast
+  · -- no last round
+    have hlen : more.length = P.vars := by omega
+    refine ⟨t1, more, c1, recsBytes recs, recs, ?_, hT1, hlen, hc1, hstr1, fun rest Z ↦ ?_, ?_, ?_⟩
+    · rw [hfuel, hrun, end_run g scales P.vars _ _ _ _ hlen]
+    · unfold batchRoundsRead
+      rw [runC_bind, hread1]
+      simp only [pure_bind, hodd, ↓reduceIte, runC_pure, List.append_nil]
+    · rw [sumcheckPairsE_eq]
+      simp only [hodd, ↓reduceIte, htake, hfold1]
+      simp
+    · rw [sumcheckPairsE_eq]
+      simp only [hodd, ↓reduceIte, htake, hfold1]
+
 end Pi1.Complete
 
 end
 
 /-- info: 'Pi1.Complete.pairCheck' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.pairCheck
+
+/-- info: 'Pi1.Complete.rounds_sync' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.rounds_sync
