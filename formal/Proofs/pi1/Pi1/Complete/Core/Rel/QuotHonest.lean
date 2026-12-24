@@ -239,6 +239,26 @@ theorem jump_row {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput 
   rw [← ofK_one', ← ofK_add', ← ofK_mul', ← ofK_zero'] at h2
   exact ⟨ofK_injective h1, ofK_injective h2⟩
 
+/-- **The lane copies** on every row: each lane is its `q_flock` word plus its offset. -/
+theorem copy_row {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
+    (hF : TraceFacts trace program publicInput) {gamma p : E} {table : Spec.KeccakVm.Table}
+    (hcols : table.columns = Spec.KeccakVm.sha3Columns) {i : ℕ}
+    (hi : i < 2 ^ trace.shape.heights.getD Spec.KeccakVm.opSha3 0) {x : E × ℕ × ℕ × UInt64}
+    (hx : x ∈ (partOf trace.shape gamma table p).copies) :
+    x.2.1 < Spec.KeccakVm.sha3Columns.length ∧
+      ((trace.tables.getD Spec.KeccakVm.opSha3 #[]).getD x.2.1 #[]).getD i 0 =
+        (qflockOf trace).getD ((i <<< Spec.Pi1.qflockRowBits) ||| x.2.2.1) 0 + K.ofLane x.2.2.2 := by
+  obtain ⟨name, hmem, hslot, hoff⟩ := partOf_copies_mem hx
+  rw [hcols] at hmem
+  obtain ⟨-, hlt, hname⟩ := List.mem_zipIdx hmem
+  simp only [Nat.zero_add, Nat.sub_zero] at hlt hname
+  have hgetD : Spec.KeccakVm.sha3Columns.getD x.2.1 "" = name := by
+    rw [List.getD_eq_getElem _ _ hlt, hname]
+  refine ⟨hlt, ?_⟩
+  have := hF.copies i hi x.2.1 hlt x.2.2.1 (by rw [hgetD]; exact hslot)
+  rw [hgetD, ← hoff] at this
+  exact this
+
 end Pi1.Complete.Core.QuotHonest
 
 end
