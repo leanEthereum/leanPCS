@@ -9,7 +9,7 @@ public import Pi1.Complete.Bad.Small
 # The binding's charge within the completeness bound
 
 `badBound_of_binding` bounds the degenerate challenges by `badBoundCol (k + 2^1088)`: `2^-160` a call and
-`k + 2^1088` collisions a pair of calls. With at most `2^1281` collisions a pair it is at most `badBound2`, the charge
+`k + 2^1088` collisions a pair of calls. With at most `2^1283` collisions a pair it is at most `badBound2`, the charge
 `Security.Pi1.completenessBound` makes (**`badBoundCol_le_badBound2`**), so `BadBound` at it follows (**`BadBound.mono`**,
 **`badBound2_of_binding`**).
 
@@ -35,22 +35,22 @@ theorem BadBound.mono {Bad : (KeccakState → KeccakState) → Deployment → Co
   intro deployment hd adversary Q hQ hQs
   exact (hB deployment hd adversary Q hQ hQs).trans (ENNReal.ofReal_le_ofReal (by exact_mod_cast h Q))
 
-/-- **The binding's charge** with at most `2^1281` collisions a pair of calls is within `badBound2`. -/
-theorem badBoundCol_le_badBound2 {k : ℕ} (hk : k ≤ 2 ^ 1281) (Q : Nat) : badBoundCol k Q ≤ badBound2 Q := by
+/-- **The binding's charge** with at most `2^1283` collisions a pair of calls is within `badBound2`. -/
+theorem badBoundCol_le_badBound2 {k : ℕ} (hk : k ≤ 2 ^ 1283) (Q : Nat) : badBoundCol k Q ≤ badBound2 Q := by
   unfold badBoundCol badBound2
   refine add_le_add le_rfl ?_
-  have hk' : (k : ℚ) ≤ 2 ^ 1281 := by exact_mod_cast hk
-  calc ((Q : ℚ) + 2 ^ 34) ^ 2 * (k : ℚ) / 2 ^ 1599 ≤ ((Q : ℚ) + 2 ^ 34) ^ 2 * 2 ^ 1281 / 2 ^ 1599 := by gcongr
-    _ = ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 318 := by ring
+  have hk' : (k : ℚ) ≤ 2 ^ 1283 := by exact_mod_cast hk
+  calc ((Q : ℚ) + 2 ^ 34) ^ 2 * (k : ℚ) / 2 ^ 1599 ≤ ((Q : ℚ) + 2 ^ 34) ^ 2 * 2 ^ 1283 / 2 ^ 1599 := by gcongr
+    _ = ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 316 := by ring
 
-/-- **The degenerate challenges' bound at `badBound2`** from the binding's facts, with at most `2^1280` collisions a
-pair of calls. -/
+/-- **The degenerate challenges' bound at `badBound2`** from the binding's facts, with at most `2^1282 + 2^1089`
+collisions a pair of calls. -/
 theorem badBound2_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
-    {Col : Deployment → EdgeBad} {k C : ℕ} (hk : k ≤ 2 ^ 1280) (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k)
+    {Col : Deployment → EdgeBad} {k C : ℕ} (hk : k ≤ 2 ^ 1282 + 2 ^ 1089) (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k)
     (hC : C ≤ 2 ^ 34) (hcost : ExpCost C) (hbus : BusBound bind Col) (hpt : PointQueried Col)
     (hsmall : PulledSmall) : BadBound (Degenerate Core.BadT) badBound2 :=
   BadBound.mono (badBoundCol_le_badBound2 (by
-    have : (2 : ℕ) ^ 1280 + 2 ^ 1088 ≤ 2 ^ 1281 := by norm_num
+    have : (2 : ℕ) ^ 1282 + 2 ^ 1089 + 2 ^ 1088 ≤ 2 ^ 1283 := by norm_num
     omega)) (badBound_of_binding hcol hC hcost hbus hpt hsmall)
 
 /-! ## The point draw from its sponge chain -/
@@ -83,13 +83,14 @@ theorem BusBound.mono {bind : PermutationEdges KeccakState → Spec.Bytes → Op
   · exact Or.inr hc
 
 /-- **The degenerate challenges' bound at `badBound2`** from the bus draw's binding (collisions `Col`, at most
-`2^1280` a pair of calls), the point draw's recorded chain, the honest trace small and the experiment's calls. -/
+`2^1282 + 2^1089` a pair of calls), the point draw's recorded chain, the honest trace small and the experiment's
+calls. -/
 theorem badBound2_of_chain {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
-    {Col : Deployment → EdgeBad} {k C : ℕ} (hk : k ≤ 2 ^ 1280) (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k)
+    {Col : Deployment → EdgeBad} {k C : ℕ} (hk : k ≤ 2 ^ 1282 + 2 ^ 1089) (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k)
     (hC : C ≤ 2 ^ 34) (hcost : ExpCost C) (hbus : BusBound bind Col) (hpt : PointChain) (hsmall : PulledSmall) :
     BadBound (Degenerate Core.BadT) badBound2 := by
-  have hk' : k + 2 ^ 1089 ≤ 2 ^ 1281 := by
-    have : (2 : ℕ) ^ 1280 + 2 ^ 1089 ≤ 2 ^ 1281 := by norm_num
+  have hk' : k + 2 ^ 1089 ≤ 2 ^ 1283 := by
+    have : (2 : ℕ) ^ 1282 + 2 ^ 1089 + 2 ^ 1089 ≤ 2 ^ 1283 := by norm_num
     omega
   refine BadBound.mono (badBoundCol_le_badBound2 hk') ?_
   intro deployment hd adversary Q hQ hQs
@@ -112,12 +113,14 @@ theorem badBound2_of_chain {bind : PermutationEdges KeccakState → Spec.Bytes �
   omega
 
 /-- **π1-rec4's completeness** from the deterministic core at the degenerate challenges (`CoreAccepts`), the bus
-draw's binding (collisions `Col`, at most `2^1280` a pair of calls), the point draw's recorded chain, the experiment's
-calls (`ExpCost`, at most `Q + 2^34`) and the openings' bound at the honest run's calls (at most `2^33`). -/
+draw's binding (collisions `Col`, at most `2^1282 + 2^1089` a pair of calls), the point draw's recorded chain, the
+experiment's calls (`ExpCost`, at most `Q + 2^34`) and the openings' bound at the honest run's calls (at most
+`2^33`). -/
 theorem completeness_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
-    {Col : Deployment → EdgeBad} {k C C' : ℕ} (hcore : CoreAccepts (Degenerate Core.BadT)) (hk : k ≤ 2 ^ 1280)
-    (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k) (hC : C ≤ 2 ^ 34) (hcost : ExpCost C) (hbus : BusBound bind Col)
-    (hpt : PointChain) (hO : OpeningBounds C') (hC' : C' ≤ 2 ^ 33) : Security.Pi1.Completeness :=
+    {Col : Deployment → EdgeBad} {k C C' : ℕ} (hcore : CoreAccepts (Degenerate Core.BadT))
+    (hk : k ≤ 2 ^ 1282 + 2 ^ 1089) (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k) (hC : C ≤ 2 ^ 34)
+    (hcost : ExpCost C) (hbus : BusBound bind Col) (hpt : PointChain) (hO : OpeningBounds C') (hC' : C' ≤ 2 ^ 33) :
+    Security.Pi1.Completeness :=
   completeness_of_core' hcore (badBound2_of_chain hk hcol hC hcost hbus hpt pulledSmall) hO hC'
 
 end Pi1.Complete.Bad
