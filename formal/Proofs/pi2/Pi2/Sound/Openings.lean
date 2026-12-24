@@ -27,14 +27,30 @@ theorem always_recorded_honestCommitment (shape : LeanPcs.Shape) (words : Vector
   rw [PcsUse.recorded_recorded]
   exact PcsUse.always_map ((always_true _).mono fun _ _ ↦ rfl)
 
-/-- **The setups' log is the record of their calls.** -/
-theorem always_recorded_setup (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) :
-    Always (recorded (Security.Recursion.setup d program)) fun p ↦ ∀ st, p.1 = some st → st.log = p.2 := by
+/-- **A computation's property is its record's.** -/
+theorem always_recorded_fst {α : Type} {P : α → Prop} :
+    ∀ {c : Rpm.Comp α}, Always c P → Always (recorded c) fun p ↦ P p.1
+  | .pure _, h => h
+  | .query q k, h => by
+    have e : Rpm.Free.query q k = Rpm.Free.ask q >>= k := rfl
+    rw [e, PcsUse.recorded_ask_bind]
+    exact fun r ↦ PcsUse.always_map (always_recorded_fst (h r))
+
+/-- **The setups' record**: the setups' log is the record of their calls, and it starts with π1's honest
+commitment's record, of which any property `P` of that commitment's outcomes holds. -/
+theorem always_recorded_setup_split (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    {P : Option LeanPcs.Commitment × Rpm.Log → Prop}
+    (hP : Always (Security.Frame.honestCommitment (Spec.Pi1.setupShape d.pi1Shape)
+      (Spec.Pi1.setupWords program d.pi1Shape)) P) :
+    Always (recorded (Security.Recursion.setup d program)) fun z ↦
+      ∀ st, z.1 = some st → st.log = z.2 ∧ ∃ L1 L2, z.2 = L1 ++ L2 ∧ P (some st.pi1, L1) := by
   unfold Security.Recursion.setup
-  refine PcsUse.always_recorded_bind (always_recorded_honestCommitment _ _) fun p hp ↦ ?_
+  refine PcsUse.always_recorded_bind (P := fun p ↦ p.1.2 = p.2 ∧ P p.1)
+    (PcsUse.Honest.always_and (always_recorded_honestCommitment _ _) (always_recorded_fst hP)) fun p hp ↦ ?_
   obtain ⟨⟨pi1, l1⟩, l1'⟩ := p
-  change l1 = l1' at hp
-  subst hp
+  obtain ⟨hl, hp⟩ := hp
+  change l1 = l1' at hl
+  subst hl
   rcases pi1 with _ | pi1
   · rw [PcsUse.recorded_pure]
     intro st h
@@ -51,7 +67,12 @@ theorem always_recorded_setup (d : Spec.Recursion.Deployment) (program : Spec.Ke
     rcases pi2 with _ | pi2
     · cases h
     · cases h
-      exact (congrArg (l1 ++ ·) (List.append_nil l2)).symm
+      exact ⟨(congrArg (l1 ++ ·) (List.append_nil l2)).symm, l1, l2 ++ [], rfl, hp⟩
+
+/-- **The setups' log is the record of their calls.** -/
+theorem always_recorded_setup (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) :
+    Always (recorded (Security.Recursion.setup d program)) fun p ↦ ∀ st, p.1 = some st → st.log = p.2 :=
+  (always_recorded_setup_split d program (always_true _)).mono fun _ h st hst ↦ (h st hst).1
 
 /-- The setups, then the adversary given them (the default frame where a setup has no commitment). -/
 def setupAdv (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (adversary : Adversary) :
