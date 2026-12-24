@@ -1,6 +1,7 @@
 -- New here: the prover's `mleB` (the Rust's `eval_k`) as a fold of its table.
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.Holds
 public import Pi1.Rounds.Mle
 
@@ -26,22 +27,6 @@ def mleStep (cur : Array E) (x : E) : Array E :=
 
 theorem mleB_def (b : Array K) (w : List E) :
     Spec.Pi1.Prover.mleB b w = ((w.take (log2Ceil b.size)).foldl mleStep (b.map ofK)).getD 0 0 := rfl
-
-/-- `log2Ceil (2^n) = n`. -/
-theorem log2Ceil_pow (n : ℕ) : log2Ceil (2 ^ n) = n := by
-  unfold log2Ceil
-  rcases n with _ | n
-  · simp
-  · have h1 : ¬ 2 ^ (n + 1) ≤ 1 := by
-      have := Nat.one_lt_two_pow (show n + 1 ≠ 0 by omega); omega
-    simp only [h1, ↓reduceIte]
-    have hlog : Nat.log2 (2 ^ (n + 1) - 1) = n := by
-      rw [Nat.log2_eq_iff (by have := Nat.one_lt_two_pow (show n + 1 ≠ 0 by omega); omega)]
-      constructor
-      · have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (Nat.le_succ n)
-        rw [pow_succ] at this ⊢; omega
-      · omega
-    omega
 
 theorem foldl_mleStep_getD : ∀ (l : List E) (c : Array E) (m : ℕ), c.size = 2 ^ m → l.length ≤ m → ∀ i,
     (l.foldl mleStep c).getD i 0 = foldAll (fun i ↦ c.getD i 0) l i

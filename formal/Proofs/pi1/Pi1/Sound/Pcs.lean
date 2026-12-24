@@ -137,7 +137,7 @@ theorem Pr_setupNotExtracted_le (adversary : Adversary) {Q : ℕ}
         ((Spec.Pi1.setupShape deployment.shape).n : ℚ) / 2 ^ 192 := by
   unfold experimentO
   rw [PcsUse.openingExperiment_eq]
-  refine (Pr_bind_le_prefix _ _ (fun p ↦ ∃ setup, p.1.1 = some setup ∧
+  refine (PcsUse.Pr_bind_le_prefix _ _ (fun p ↦ ∃ setup, p.1.1 = some setup ∧
     LeanPcs.pcsExtractor (Spec.Pi1.setupShape deployment.shape) setup p.2 ≠
       some (Spec.Pi1.setupWords deployment.program deployment.shape)) (SetupNotExtracted deployment)
     fun p hp ↦ (always_restOpen _ _ _ _ _ _).mono fun z hz hb ↦ ?_).trans ?_

@@ -98,9 +98,6 @@ theorem limbSc_eq (x : ℕ × ℕ × ℕ) : limbSc x = Spec.Pi1.Prover.limbBasis
   unfold limbSc
   rcases x with ⟨_ | _ | _ | l, v, o⟩ <;> rfl
 
-theorem getD_take' (l : List E) (n m : ℕ) (h : m < n) : (l.take n).getD m 0 = l.getD m 0 := by
-  simp [List.getD_eq_getElem?_getD, h]
-
 theorem getD_map0 (a : Array E) (f : E → E) (i : ℕ) (hi : i < a.size) : (a.map f).getD i 0 = f (a.getD i 0) := by
   simp [Array.getD_eq_getD_getElem?, hi]
 
@@ -143,7 +140,7 @@ theorem rowTab_eq_rowVal (claim : Combined E) (rm : List E) (p len tw V u i : �
     rw [length_coordsOf, hl1]
     refine Finset.sum_congr rfl fun k _ ↦ congrArg _ (Finset.prod_congr rfl fun m hm ↦ ?_)
     have hm' := Finset.mem_range.mp hm
-    rw [getD_coordsOf _ _ _ hm', getD_take' _ _ _ hm', getD_take' _ _ _ hm',
+    rw [getD_coordsOf _ _ _ hm', Pi1.Ids.take_getD _ hm', Pi1.Ids.take_getD _ hm',
       bitsE_getD_lt u V m hu, bitN_eq, hbits m hm', one_add_bit]
   · simp only [htw, ↓reduceIte]
     rw [eqTable_getD _ _ (by simpa [length_coordsOf] using hi), rowProd_eq hr, eqProd]
@@ -221,6 +218,51 @@ theorem bit_factor (a b : Bool) :
     (if a then (if b then (1 : E) else 0) else 1 + (if b then (1 : E) else 0)) = if b = a then 1 else 0 := by
   cases a <;> cases b <;> simp [CharTwo.add_self_eq_zero]
 
+/-- **A word of a slot's row**: `off + j + 2^sb · m`, in an aligned block of `2^n = 2^(sb + l)` words, with `j < 2^sb`
+and `m < 2^l`, lies in the block and has `j`'s low `sb` bits. -/
+theorem slot_word_hit {off j m u sb l n : ℕ} (hal : 2 ^ n ∣ off) (hn : sb + l = n) (hj : j < 2 ^ sb)
+    (hm : m < 2 ^ l) (he : off + j + 2 ^ sb * m = u) :
+    (off ≤ u ∧ u < off + 2 ^ n) ∧ ∀ k ∈ range sb, u.testBit k = j.testBit k := by
+  have h2n : 2 ^ sb * 2 ^ l = 2 ^ n := by rw [← pow_add, hn]
+  have hb : 2 ^ sb * m + j < 2 ^ n := by
+    rw [← h2n]
+    have : 2 ^ sb * m + 2 ^ sb ≤ 2 ^ sb * 2 ^ l := by
+      rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hm
+    omega
+  refine ⟨⟨by omega, by omega⟩, fun k hk ↦ ?_⟩
+  have hk' := Finset.mem_range.mp hk
+  obtain ⟨q, hq⟩ := hal
+  have e : u = 2 ^ n * q + (2 ^ sb * m + j) := by omega
+  rw [e, testBit_aligned q _ n k hb (by omega), testBit_aligned m j sb k hj hk']
+
+/-- **The slot's word at `u`**: a word `u` of an aligned block of `2^n = 2^(sb + l)` words, with the low `sb` bits of
+`j < 2^sb`, is `off + j + 2^sb · m` for an `m < 2^l` whose bits are `u`'s above `sb`. -/
+theorem slot_word_of {off j u sb l n : ℕ} (hal : 2 ^ n ∣ off) (hn : sb + l = n) (hj : j < 2 ^ sb) (h1 : off ≤ u)
+    (h2 : u < off + 2 ^ n) (hlow : ∀ k ∈ range sb, u.testBit k = j.testBit k) :
+    ∃ m < 2 ^ l, off + j + 2 ^ sb * m = u ∧ ∀ i < l, m.testBit i = u.testBit (sb + i) := by
+  have h2n : 2 ^ sb * 2 ^ l = 2 ^ n := by rw [← pow_add, hn]
+  set w := u - off with hw
+  have hwn : w < 2 ^ n := by omega
+  obtain ⟨q, hq⟩ := hal
+  have hu' : u = 2 ^ n * q + w := by omega
+  have hwbits : ∀ k < n, w.testBit k = u.testBit k := fun k hk ↦ by rw [hu', testBit_aligned q w n k hwn hk]
+  have hmod : w % 2 ^ sb = j := by
+    apply Nat.eq_of_testBit_eq
+    intro k
+    rw [Nat.testBit_mod_two_pow]
+    by_cases hk : k < sb
+    · simp only [hk, decide_true, Bool.true_and]
+      rw [hwbits k (by omega), hlow k (Finset.mem_range.mpr hk)]
+    · simp only [hk, decide_false, Bool.false_and]
+      exact (Nat.testBit_lt_two_pow (lt_of_lt_of_le hj (Nat.pow_le_pow_right (by norm_num) (by omega)))).symm
+  have hdm := Nat.div_add_mod w (2 ^ sb)
+  rw [hmod] at hdm
+  obtain ⟨m0, hm0⟩ : ∃ m0, w / 2 ^ sb = m0 := ⟨_, rfl⟩
+  rw [hm0] at hdm
+  refine ⟨m0, ?_, by omega, fun i hi ↦ ?_⟩
+  · rw [← hm0, Nat.div_lt_iff_lt_mul (by positivity), mul_comm, h2n]; exact hwn
+  · rw [← hm0, Nat.testBit_div_two_pow, hwbits _ (by omega), Nat.add_comm i sb]
+
 /-- **A slot term's entry is its contribution**, at a cube point. -/
 theorem termEntry_slot_eq (claim : Combined E) (L : StackLayout) (rm : List E) (V : ℕ) (hV : V ≤ 64)
     (hLV : L.vars ≤ V) (hL : LayoutGood L) (j p tw : ℕ) (c : E) (hT : TermGood claim L (.qflockSlot j, p, tw, c))
@@ -237,7 +279,6 @@ theorem termEntry_slot_eq (claim : Combined E) (L : StackLayout) (rm : List E) (
   have hnL : n ≤ L.vars := (Nat.pow_le_pow_iff_right (by norm_num : 1 < 2)).mp (by omega)
   have hpow : 2 ^ L.vars ≤ 2 ^ V := Nat.pow_le_pow_right (by norm_num) hLV
   have hsbP : sb + P.length = n := by omega
-  have h2n : 2 ^ sb * 2 ^ P.length = 2 ^ n := by rw [← pow_add, hsbP]
   -- the model's side
   have hpart : partSum (bitsE u V) L .qflock = if off ≤ u ∧ u < off + 2 ^ n then 1 else 0 := by
     unfold partSum
@@ -270,51 +311,14 @@ theorem termEntry_slot_eq (claim : Combined E) (L : StackLayout) (rm : List E) (
     unfold termEntry
     rw [qfOf_eq L off hlimbs]
   rw [hentry]
-  -- a word of the slot's row
-  have hhit : ∀ m < 2 ^ P.length, off + j + 2 ^ sb * m = u →
-      (off ≤ u ∧ u < off + 2 ^ n) ∧ ∀ k ∈ range sb, u.testBit k = j.testBit k := by
-    intro m hm he
-    have hb : 2 ^ sb * m + j < 2 ^ n := by
-      rw [← h2n]
-      have : 2 ^ sb * m + 2 ^ sb ≤ 2 ^ sb * 2 ^ P.length := by
-        rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hm
-      omega
-    refine ⟨⟨by omega, by omega⟩, fun k hk ↦ ?_⟩
-    have hk' := Finset.mem_range.mp hk
-    obtain ⟨q, hq⟩ := hal
-    have e : u = 2 ^ n * q + (2 ^ sb * m + j) := by omega
-    rw [e, testBit_aligned q _ n k hb (by omega), testBit_aligned m j sb k hj hk']
   by_cases hH : (off ≤ u ∧ u < off + 2 ^ n) ∧ ∀ k ∈ range sb, u.testBit k = j.testBit k
   · obtain ⟨⟨h1, h2⟩, hlow⟩ := hH
     rw [ite_eq_left (show u < 2 ^ L.vars by omega), ite_eq_left (show off ≤ u ∧ u < off + 2 ^ n from ⟨h1, h2⟩),
       ite_eq_left hlow, one_mul, one_mul]
-    -- the row: the word's bits above the slot's
-    set w := u - off with hw
-    have hwn : w < 2 ^ n := by omega
-    obtain ⟨q, hq⟩ := hal
-    have hu' : u = 2 ^ n * q + w := by omega
-    have hwbits : ∀ k < n, w.testBit k = u.testBit k := fun k hk ↦ by rw [hu', testBit_aligned q w n k hwn hk]
-    have hmod : w % 2 ^ sb = j := by
-      apply Nat.eq_of_testBit_eq
-      intro k
-      rw [Nat.testBit_mod_two_pow]
-      by_cases hk : k < sb
-      · simp only [hk, decide_true, Bool.true_and]
-        rw [hwbits k (by omega), hlow k (Finset.mem_range.mpr hk)]
-      · simp only [hk, decide_false, Bool.false_and]
-        exact (Nat.testBit_lt_two_pow (lt_of_lt_of_le hj (Nat.pow_le_pow_right (by norm_num) (by omega)))).symm
-    have hdm := Nat.div_add_mod w (2 ^ sb)
-    rw [hmod] at hdm
-    obtain ⟨m0, hm0⟩ : ∃ m0, w / 2 ^ sb = m0 := ⟨_, rfl⟩
-    rw [hm0] at hdm
-    have hm0lt : m0 < 2 ^ P.length := by
-      rw [← hm0, Nat.div_lt_iff_lt_mul (by positivity), mul_comm, h2n]; exact hwn
-    have he : off + j + 2 ^ sb * m0 = u := by omega
+    obtain ⟨m0, hm0lt, he, hmbits⟩ := slot_word_of hal hsbP hj h1 h2 hlow
     rw [Finset.sum_eq_single m0 (fun m hm hne ↦ ?_) (fun h ↦ absurd (Finset.mem_range.mpr hm0lt) h),
       ite_eq_left he, eqProd]
-    · refine congrArg _ (Finset.prod_congr rfl fun i hi ↦ ?_)
-      have hi' := Finset.mem_range.mp hi
-      rw [← hm0, Nat.testBit_div_two_pow, hwbits _ (by omega), Nat.add_comm i sb]
+    · exact congrArg _ (Finset.prod_congr rfl fun i hi ↦ by rw [hmbits i (Finset.mem_range.mp hi)])
     · refine ite_eq_right fun he' ↦ hne ?_
       have : 2 ^ sb * m = 2 ^ sb * m0 := by omega
       exact Nat.eq_of_mul_eq_mul_left (by positivity) this
@@ -324,7 +328,8 @@ theorem termEntry_slot_eq (claim : Combined E) (L : StackLayout) (rm : List E) (
       · rw [ite_eq_left ha, ite_eq_right (fun hb ↦ hH ⟨ha, hb⟩), mul_zero]
       · rw [ite_eq_right ha, zero_mul], zero_mul]
     split_ifs
-    · exact Finset.sum_eq_zero fun m hm ↦ ite_eq_right fun he ↦ hH (hhit m (Finset.mem_range.mp hm) he)
+    · exact Finset.sum_eq_zero fun m hm ↦ ite_eq_right fun he ↦
+        hH (slot_word_hit hal hsbP hj (Finset.mem_range.mp hm) he)
     · rfl
 
 /-! ## The whole table -/

@@ -53,29 +53,15 @@ theorem flockProve_form (κ : ℕ) (c' : E) (z : Array K) (c : KeccakChannel) {p
     have : ¬ keccakR1csLogSize + κ < Keccak.logSize + 3 := fun hl ↦ hcond (Or.inr hl)
     simp only [keccakR1csLogSize, Keccak.logSize] at this
     omega
-  obtain ⟨words, hw⟩ : ∃ w : Array UInt64, w = z.map (·.lane) := ⟨_, rfl⟩
-  obtain ⟨A, hA⟩ : ∃ a, a = (FlockBlock.abWords words).1 := ⟨_, rfl⟩
-  obtain ⟨B, hB⟩ : ∃ b, b = (FlockBlock.abWords words).2 := ⟨_, rfl⟩
-  obtain ⟨c1, hc1⟩ : ∃ c1, c1 = c.write ((cosetValues (14 + κ) (zcR (14 + κ) c') A B words).flatMap scalarBytes) :=
-    ⟨_, rfl⟩
-  obtain ⟨p2, hp2⟩ : ∃ p2, p2 = Id.run (c1.sampleWith (pg g)) := ⟨_, rfl⟩
-  obtain ⟨W, hW⟩ : ∃ W, W = wrun (zcRounds (pg g) (zcR (14 + κ) c') [] (hatOf p2.1 (14 + κ) A)
-      (hatOf p2.1 (14 + κ) B) (hatOf p2.1 (14 + κ) words)) p2.2 := ⟨_, rfl⟩
-  obtain ⟨c4, hc4⟩ : ∃ c4, c4 = W.2.write ([W.1.2.1, W.1.2.2.1].flatMap scalarBytes) := ⟨_, rfl⟩
-  obtain ⟨p5, hp5⟩ : ∃ p5, p5 = Id.run (c4.sampleWith (pg g)) := ⟨_, rfl⟩
-  obtain ⟨U, hU⟩ : ∃ u, u = columnMarginal p5.1 (rowWeights p2.1 W.1.1) := ⟨_, rfl⟩
-  obtain ⟨V, hV⟩ : ∃ v, v = zFold words (FlockProver.eqTable (chiRest W.1.1)) := ⟨_, rfl⟩
-  obtain ⟨L, hL'⟩ : ∃ l, l = wrun (linRounds (pg g) (Keccak.logSize - packing) [] U V) p5.2 := ⟨_, rfl⟩
-  have hrun := wrun_flockProve g κ hκ c' z hz c c1 c4 p2 p5 W L (by rw [hc1, hA, hB, hw]) hp2
-    (by rw [hW, hA, hB, hw]) hc4 hp5 (by rw [hL', hU, hV, hw])
+  obtain ⟨words, _, _, _, _, _, p5, W, U, V, L, hw, _, _, _, _, hW, _, _, hU, hV, hL', hrun⟩ :=
+    flockProve_stages g κ hκ c' z hz c
   rw [hrun] at h
   have h1 := congrArg Prod.fst h
   simp only [Option.some.injEq, Prod.mk.injEq] at h1
   obtain ⟨hpoint, hslices⟩ := h1
   obtain ⟨new, hrs, hvs, hlen⟩ := linRounds_form g (Keccak.logSize - packing) [] U V p5.2
   rw [← hL'] at hrs hvs
-  have hrlen : (zcR (14 + κ) c').length = 14 + κ := zcR_length (14 + κ) c' (by simp only [nFixedChallenges]; omega)
-  have hchi : W.1.1.length = 14 + κ := by rw [hW, zcRounds_length]; simp [hrlen]
+  have hchi := (zcStage_out g hW).1
   refine ⟨new, chiRest W.1.1, by rw [hlen]; rfl, ?_, ?_, ?_⟩
   · simp only [chiRest, List.length_drop, hchi, packing, Keccak.logSize]
     omega

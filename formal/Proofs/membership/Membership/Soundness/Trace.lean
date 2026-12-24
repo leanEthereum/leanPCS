@@ -2,6 +2,7 @@ module
 
 public import Security.Membership
 public import Common.Probability
+public import PcsUse.Run
 
 /-!
 # The knowledge-soundness experiment, traced
@@ -231,25 +232,11 @@ theorem experiment_eq (adversary : Security.Membership.Adversary) :
 
 /-! ## Probabilities -/
 
-/-- The probability of `p` under `f <$> c` is that of `p ∘ f` under `c`. -/
-theorem Pr_map {α β : Type} (f : α → β) (c : Rpm.Coins α) (p : β → Prop) :
-    Rpm.Pr (f <$> c) p = Rpm.Pr c fun a ↦ p (f a) := by
-  induction c with
-  | pure a => rfl
-  | query n k ih =>
-    show Rpm.Pr (Rpm.Free.query n fun r ↦ f <$> k r) p = _
-    rw [Rpm.Pr_query, Rpm.Pr_query]
-    simp only [ih]
-
-theorem run_map {α β : Type} (f : α → β) (g : Rpm.Comp α) : Rpm.run (f <$> g) = f <$> Rpm.run g := by
-  unfold Rpm.run
-  rw [Rpm.Free.interp_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map, Functor.map_map, Functor.map_map]
-
 /-- **An event of the experiment is the traced experiment's.** -/
 theorem Pr_experiment (adversary : Security.Membership.Adversary) (p : Outcome → Prop) :
     Rpm.Pr (Rpm.run (Security.Membership.knowledgeSoundnessExperiment adversary)) p =
       Rpm.Pr (Rpm.run (experimentT adversary)) fun o ↦ p o.outcome := by
-  rw [experiment_eq, run_map, Pr_map]
+  rw [experiment_eq, PcsUse.run_map, PcsUse.Pr_map]
 
 end Membership.Soundness
 

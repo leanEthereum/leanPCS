@@ -14,11 +14,11 @@ with every public term (`SatAll`) at the public scalars of a 32-byte public inpu
 π1's recorded graph accept that public input and the stream π2's witness holds at its cells, with three claims whose
 hashes are those. The steps:
 
-* the setup's tags are the layout's `σ`, a valid copy (`sigmaOk`), so the relation is the copy argument's clauses
-  (`Pi2.Piop.balanced_iff`);
+* the setup's tags are the layout's `σ`, a valid copy (`sigmaOk`, `copyValid_of_layout`), so the relation is the
+  copy argument's clauses (`clauses_of_satAll`);
 * the pulls equal the pushes, read in `K`, so the positions' words satisfy the compiled circuit (`Lay.Satisfied`,
-  `pushesAt_eq`);
-* the ports' fingerprints are the public values (`port_eq`): zero ports carry zeros, the statement port the public
+  `satisfied_of_pulls`);
+* the ports' fingerprints are the public values (`PortsPublic`): zero ports carry zeros, the statement port the public
   input, the claim hashes' ports the hashes;
 * the compiled circuit computes π1's graph (`Pi2.Circuit.pi2CircuitAccepts_of_check`), on the stream the witness
   holds at its cells (`streamOf_eq`); its hashed claims' ports give the hashes.
@@ -68,6 +68,16 @@ theorem layoutCheck_spec {fold : Fold} {graph : Spec.Pi1.Graph} {L : Layout.Circ
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
+/-- **Positions and public tags are below `2 ^ extBasis`**: the layout has at most `2 ^ 24` of each. -/
+theorem lt_extBasis {L : Layout.Circuit} (hS : shapeOk (adapt L) = true) {x : Nat}
+    (hx : x < 2 ^ L.logN + L.ports.length) : x < 2 ^ extBasis := by
+  obtain ⟨-, h24, -, -, -, -, -, hJ, -, -, -⟩ := shapeOk_spec hS
+  rw [adapt_logN] at h24
+  rw [pubJ_adapt] at hJ
+  have hN24 : 2 ^ L.logN ≤ 2 ^ 24 := Nat.pow_le_pow_right (by norm_num) h24
+  have : 2 ^ 24 + 2 ^ 24 < 2 ^ extBasis := by unfold extBasis; norm_num
+  omega
+
 /-- **The setup's tags are the layout's `σ`**, below `N + J`, when `σ`'s polynomial takes the layout's tags on
 `V_m`. -/
 theorem sigmaOf_eq {L : Layout.Circuit} {inst : Instance} (hinst : inst.circuit = adapt L)
@@ -76,18 +86,132 @@ theorem sigmaOf_eq {L : Layout.Circuit} {inst : Instance} (hinst : inst.circuit 
     {i : Nat} (hi : i < 2 ^ L.logN) :
     sigmaOf inst i = L.sigma.getD i 0 ∧ L.sigma.getD i 0 < 2 ^ L.logN + L.ports.length ∧
       L.sigma.getD i 0 < 2 ^ extBasis := by
-  obtain ⟨-, h24, -, -, -, -, -, hJ, -, -, -⟩ := shapeOk_spec hS
-  rw [adapt_logN] at h24
-  rw [pubJ_adapt] at hJ
   have hlt := (sigmaOk_spec hsig).1 i hi
-  have hN24 : 2 ^ L.logN ≤ 2 ^ 24 := Nat.pow_le_pow_right (by norm_num) h24
-  have hext : L.sigma.getD i 0 < 2 ^ extBasis := by
-    have : 2 ^ 24 + 2 ^ 24 < 2 ^ extBasis := by unfold extBasis; norm_num
-    omega
+  have hext := lt_extBasis hS hlt
   have e := hσ i (by rw [hinst, adapt_logN]; exact hi)
   rw [hinst, adapt_sigma] at e
   obtain ⟨hlt', he⟩ := sigmaOf_spec inst ⟨_, hext, e⟩
   exact ⟨Pi2.Piop.omega_injOn cantorOK hlt' hext (he.symm.trans e), hlt, hext⟩
+
+/-- **The setup's tags make a valid copy** with the layout's public tags (`CopyValid`), when they are the layout's
+`σ` (`sigmaOf_eq`) and the layout's `σ` passes its check (`sigmaOk`). -/
+theorem copyValid_of_layout {L : Layout.Circuit} {inst : Instance} (hinst : inst.circuit = adapt L)
+    (hS : shapeOk (adapt L) = true) (hsig : sigmaOk L = true)
+    (hσ : ∀ i < 2 ^ inst.circuit.logN, (sigmaPolyOf inst).eval (omega i) = omega (inst.circuit.sigma.getD i 0)) :
+    CopyValid (2 ^ L.logN) (sigmaOf inst) L.ports.length (tauAll (adapt L)) := by
+  obtain ⟨hσlt, hσinj, hσhit⟩ := sigmaOk_spec hsig
+  have hσ' : ∀ i < 2 ^ L.logN, sigmaOf inst i = L.sigma.getD i 0 := fun i hi ↦ (sigmaOf_eq hinst hS hsig hσ hi).1
+  refine ⟨fun i hi i' hi' he ↦ hσinj i hi i' hi' (by rw [← hσ' i hi, ← hσ' i' hi', he]), fun i hi ↦ ?_,
+    fun j hj j' hj' he ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_⟩
+  · rw [hσ' i hi]
+    by_cases hlt : L.sigma.getD i 0 < 2 ^ L.logN
+    · exact Or.inl hlt
+    · have := hσlt i hi
+      refine Or.inr ⟨L.sigma.getD i 0 - 2 ^ L.logN, by omega, ?_⟩
+      rw [tauAll_adapt (by omega)]
+      omega
+  · rw [tauAll_adapt hj, tauAll_adapt hj'] at he; omega
+  · rw [tauAll_adapt hj]; omega
+  · obtain ⟨i, hi, e⟩ := hσhit j hj
+    exact ⟨i, hi, by rw [hσ' i hi, e, tauAll_adapt hj]⟩
+
+/-- **The copy's clauses on a layout** (`Pi2.Piop.balanced_iff`): under `SatAll`, at every `γ`, a position's word
+pulled below `N` is its push, and the push to the public tag `N + j` is the public term `j`. -/
+theorem clauses_of_satAll {L : Layout.Circuit} {inst : Instance} (hinst : inst.circuit = adapt L)
+    (hS : shapeOk (adapt L) = true) (hsig : sigmaOk L = true)
+    (hσ : ∀ i < 2 ^ inst.circuit.logN, (sigmaPolyOf inst).eval (omega i) = omega (inst.circuit.sigma.getD i 0))
+    {scalars : List E} {wP : E[X]} (hsat : SatAll inst.circuit (sigmaOf inst) scalars wP) (γ : E) :
+    (∀ i < 2 ^ L.logN, L.sigma.getD i 0 < 2 ^ L.logN →
+        wP.eval (omega (L.sigma.getD i 0)) = pushesAt (adapt L) wP γ i) ∧
+      ∀ i < 2 ^ L.logN, ∀ j < L.ports.length, L.sigma.getD i 0 = 2 ^ L.logN + j →
+        pushesAt (adapt L) wP γ i = pubAll (adapt L) scalars γ j := by
+  have hσ' : ∀ i < 2 ^ L.logN, sigmaOf inst i = L.sigma.getD i 0 := fun i hi ↦ (sigmaOf_eq hinst hS hsig hσ hi).1
+  rw [hinst] at hsat
+  unfold SatAll at hsat
+  rw [adapt_logN, pubJ_adapt] at hsat
+  have hcl := (Pi2.Piop.balanced_iff _ _ _ (copyValid_of_layout hinst hS hsig hσ)).mp (hsat γ)
+  refine ⟨fun i hi hs ↦ ?_, fun i hi j hj he ↦ hcl.2.2 i hi j hj (by rw [hσ' i hi, he, tauAll_adapt hj])⟩
+  have e := hcl.1 i hi (by rw [hσ' i hi]; exact hs)
+  rwa [hσ' i hi] at e
+
+/-- **The positions' words satisfy the compiled circuit** (`Lay.Satisfied`) when every word pulled below `N` is its
+push (`pushesAt_eq`, read in `K`). -/
+theorem satisfied_of_pulls {L : Layout.Circuit} (hB : blocksOk L = true) (hP : pairsOk L (adapt L) = true)
+    (hS : shapeOk (adapt L) = true) (hK : L.kappa.all (·.2 == 0) = true) {wP : E[X]} {w : Nat → K}
+    (hw : ∀ x < 2 ^ L.logN, wP.eval (omega x) = kE (w x))
+    (hpull : ∀ i < 2 ^ L.logN, L.sigma.getD i 0 < 2 ^ L.logN →
+      wP.eval (omega (L.sigma.getD i 0)) = pushesAt (adapt L) wP 0 i) :
+    Lay.Satisfied L w := by
+  intro i hi hnp hs
+  have e : wP.eval (omega (Lay.sigmaAt L i)) = pushesAt (adapt L) wP 0 i := hpull i hi hs
+  rw [hw _ hs, pushesAt_eq hB hP hS hK (shape_of hS hK) hw 0 hi hnp] at e
+  exact kE_injective e
+
+/-- **The ports' fingerprints are the public values** of the public input `P` and the claim hashes, at every `γ`. -/
+def PortsPublic (L : Layout.Circuit) (w : Nat → K) (P : Bytes) (hashes : List Bytes) : Prop :=
+  ∀ J < L.ports.length, ∀ γ : E,
+    (portFormula (List.range (L.ports.getD J default).source.limbs)).eval (fun x ↦ kE (portLimb L w J x))
+        (gammasOf (VerifierSpec.of (adapt L)) γ) =
+      (L.portValue L.publicCounts.1 (L.ports.getD J default).source).eval
+        (at! ((scalarsK P hashes).map ofK).toArray) (gammasOf (VerifierSpec.of (adapt L)) γ)
+
+/-- **The pushes to the public tags make the ports' fingerprints the public values** (`port_eq`). -/
+theorem portsPublic_of {L : Layout.Circuit} (hB : blocksOk L = true) (hP : pairsOk L (adapt L) = true)
+    (hS : shapeOk (adapt L) = true) (hK : L.kappa.all (·.2 == 0) = true) (hPo : portsOk L = true) {wP : E[X]}
+    {w : Nat → K} (hw : ∀ x < 2 ^ L.logN, wP.eval (omega x) = kE (w x)) {P : Bytes} {hashes : List Bytes}
+    (hpub : ∀ γ : E, ∀ i < 2 ^ L.logN, ∀ j < L.ports.length, L.sigma.getD i 0 = 2 ^ L.logN + j →
+      pushesAt (adapt L) wP γ i = pubAll (adapt L) (statementWords P ++ hashes.flatMap hashLimbs) γ j) :
+    PortsPublic L w P hashes := fun J hJ γ ↦ by
+  rw [← scalars_eq]
+  exact port_eq hB hP hS hPo (shape_of hS hK) hw hpub hJ γ
+
+namespace PortsPublic
+
+variable {L : Layout.Circuit} {w : Nat → K} {P : Bytes} {hashes : List Bytes}
+
+/-- **Zero and padding ports carry zeros.** -/
+theorem zero (h : PortsPublic L w P hashes) : ∀ J < L.ports.length, ∀ l < 3,
+    ((L.ports.getD J default).source = .zero ∨ (L.ports.getD J default).source = .pad) → portLimb L w J l = 0 := by
+  intro J hJ l hl hsrc
+  obtain ⟨e0, e1, e2⟩ := zero_limbs (cell := fun x ↦ kE (portLimb L w J x)) (a := portLimb L w J) hsrc _ L
+    (fun _ ↦ rfl) (h J hJ 0)
+  interval_cases l
+  exacts [e0, e1, e2]
+
+/-- **The statement port spells the public input.** -/
+theorem statementBytes_eq (h : PortsPublic L w P hashes) (hP : P.length = 32) (hPo : portsOk L = true)
+    (hmg : 1 ≤ (VerifierSpec.of (adapt L)).maxGamma) : statementBytes L w = P := by
+  obtain ⟨hJs, hsrcs⟩ := portsOk_named hPo (src := .statement) (by simp [namedSources])
+  have hstmt := statement_limbs (cell := fun x ↦ kE (portLimb L w (portOf L .statement) x))
+    (a := portLimb L w (portOf L .statement)) hmg _ L (fun _ ↦ rfl) (at_map_ofK _)
+    (by have h' := h _ hJs; rw [hsrcs] at h'; exact h')
+  exact Pi2.Sound.statementBytes_eq L _ hP fun l hl ↦ by rw [hstmt l hl, scalarsK_statement P hashes hl]
+
+/-- **The claim hashes' ports spell the claims' hashes**, when they carry the hashes of the graph's claims (`hports`,
+what the compiled circuit gives) and the layout hashes claims `0, 1, 2`. -/
+theorem hashes_eq (h : PortsPublic L w P hashes) (hlen : hashes.length = 3) (h40 : ∀ h ∈ hashes, h.length = 40)
+    (hPo : portsOk L = true) (hmg : 1 ≤ (VerifierSpec.of (adapt L)).maxGamma) (hhashed : L.hashed = [0, 1, 2])
+    {claims : List Bytes} (hclen : claims.length = 3)
+    (hports : ∀ i < L.hashed.length, ∀ l < 5, portLimb L w (portOf L (.claimHash i)) l =
+      K.ofBits (Spec.beNat (((Spec.Frame.claimHash (claims.getD (L.hashed.getD i 0) [])).drop (8 * l)).take 8))) :
+    hashes = claims.map Spec.Frame.claimHash := by
+  refine List.ext_getElem (by rw [List.length_map, hclen, hlen]) fun i hi _ ↦ ?_
+  have hi3 : i < 3 := by rw [hlen] at hi; exact hi
+  obtain ⟨hJi, hsrci⟩ := portsOk_named hPo (src := .claimHash i) (by
+    simp only [namedSources, List.mem_cons, Layout.Source.claimHash.injEq, List.not_mem_nil, or_false]
+    omega)
+  have hlimb := claimHash_limbs (cell := fun x ↦ kE (portLimb L w (portOf L (.claimHash i)) x))
+    (a := portLimb L w (portOf L (.claimHash i))) hmg _ L i (fun _ ↦ rfl) (at_map_ofK _)
+    (by have h' := h _ hJi; rw [hsrci] at h'; exact h')
+  have hhi : L.hashed.getD i 0 = i := by rw [hhashed]; interval_cases i <;> rfl
+  rw [List.getElem_map]
+  refine bytes_eq_of_limbs 5 (h40 _ (List.getElem_mem hi)) (by rw [PcsUse.length_claimHash]) fun l hl ↦ ?_
+  rw [← scalarsK_hash P (by rw [hlen]; exact hi3) hl, ← hlimb l hl,
+    hports i (by rw [hhashed]; simpa using hi3) l hl, hhi, List.getD_eq_getElem _ _ (by rw [hclen]; exact hi3),
+    slice_eight]
+  rfl
+
+end PortsPublic
 
 /-- **π2's circuit part, on a layout**: from what the compiled circuit's check gives (`hacc`, its end fact
 `Pi2.Circuit.Pi2CircuitAccepts` on the layout `L`, its flow `F` and trace `tr`) and the layout's check. -/
@@ -107,102 +231,30 @@ theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fo
     ∃ claims, graph.run iv P (pi1StreamOf (cellsOf F tr) (positionValues inst.circuit.logN W.toList)) = some claims ∧
       claims.length = 3 ∧ hashes = claims.map Spec.Frame.claimHash := by
   obtain ⟨-, -, -, -, -, hhashed, hcalls, hK, hB, hP', hS, hsig, hPo, hst⟩ := layoutCheck_spec hlay
-  obtain ⟨-, h24, -, -, -, -, -, -, hmg, -, -⟩ := shapeOk_spec hS
-  rw [adapt_logN] at h24
-  have hS' : Shape (adapt L) := shape_of hS hK
+  have hmg : 1 ≤ (VerifierSpec.of (adapt L)).maxGamma := by
+    rw [specOf_maxGamma]
+    exact (shapeOk_spec hS).2.2.2.2.2.2.2.2.1
   have hm : inst.circuit.logN = L.logN := by rw [hinst, adapt_logN]
-  have hN24 : 2 ^ L.logN ≤ 2 ^ 24 := Nat.pow_le_pow_right (by norm_num) h24
-  have hJ24 : L.ports.length ≤ 2 ^ 24 := by
-    have := (shapeOk_spec hS).2.2.2.2.2.2.2.1
-    rwa [pubJ_adapt] at this
-  have hext : ∀ x < 2 ^ L.logN + L.ports.length, x < 2 ^ extBasis := fun x hx ↦ by
-    have : 2 ^ 24 + 2 ^ 24 < 2 ^ extBasis := by unfold extBasis; norm_num
-    omega
   -- The words on `V_m`.
   have hw : ∀ x < 2 ^ L.logN, (wPolyOf inst W).eval (omega x) = kE (valueAt L.logN W.toList x) := fun x hx ↦ by
     unfold wPolyOf
-    rw [hm, eval_mlePoly_omega _ _ (hext x (by omega))]
-  -- The setup's tags are the layout's `σ`.
-  obtain ⟨hσlt, hσinj, hσhit⟩ := sigmaOk_spec hsig
-  have hσ' : ∀ i < 2 ^ L.logN, sigmaOf inst i = L.sigma.getD i 0 := fun i hi ↦ (sigmaOf_eq hinst hS hsig hσ hi).1
-  -- The copy is valid.
-  have hV : CopyValid (2 ^ L.logN) (sigmaOf inst) L.ports.length (tauAll (adapt L)) := by
-    refine ⟨fun i hi i' hi' he ↦ hσinj i hi i' hi' (by rw [← hσ' i hi, ← hσ' i' hi', he]), fun i hi ↦ ?_,
-      fun j hj j' hj' he ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_⟩
-    · rw [hσ' i hi]
-      by_cases hlt : L.sigma.getD i 0 < 2 ^ L.logN
-      · exact Or.inl hlt
-      · have := hσlt i hi
-        refine Or.inr ⟨L.sigma.getD i 0 - 2 ^ L.logN, by omega, ?_⟩
-        rw [tauAll_adapt (by omega)]
-        omega
-    · rw [tauAll_adapt hj, tauAll_adapt hj'] at he; omega
-    · rw [tauAll_adapt hj]; omega
-    · obtain ⟨i, hi, e⟩ := hσhit j hj
-      exact ⟨i, hi, by rw [hσ' i hi, e, tauAll_adapt hj]⟩
-  rw [hinst] at hsat
-  unfold SatAll at hsat
-  rw [adapt_logN, pubJ_adapt] at hsat
-  have hcl := fun γ ↦ (Pi2.Piop.balanced_iff _ _ _ hV).mp (hsat γ)
-  -- The positions' words satisfy the compiled circuit.
-  have hsat' : Lay.Satisfied L (valueAt L.logN W.toList) := by
-    intro i hi hnp hs
-    have hs' : sigmaOf inst i < 2 ^ L.logN := by rw [hσ' i hi]; exact hs
-    have e := (hcl 0).1 i hi hs'
-    rw [hw _ hs', pushesAt_eq hB hP' hS hK hS' hw 0 hi hnp, hσ' i hi] at e
-    exact kE_injective e
-  -- The ports.
-  have hpub : ∀ γ : E, ∀ i < 2 ^ L.logN, ∀ j < L.ports.length, L.sigma.getD i 0 = 2 ^ L.logN + j →
-      pushesAt (adapt L) (wPolyOf inst W) γ i = pubAll (adapt L) (statementWords P ++ hashes.flatMap hashLimbs) γ j :=
-    fun γ i hi j hj he ↦ (hcl γ).2.2 i hi j hj (by rw [hσ' i hi, he, tauAll_adapt hj])
-  have hport := fun J hJ γ ↦ port_eq hB hP' hS hPo hS' hw hpub (J := J) hJ γ
-  rw [scalars_eq] at hport
-  have hmg' : 1 ≤ (VerifierSpec.of (adapt L)).maxGamma := by rw [specOf_maxGamma]; exact hmg
-  have hzero : ∀ J < L.ports.length, ∀ l < 3, ((L.ports.getD J default).source = .zero ∨
-      (L.ports.getD J default).source = .pad) → portLimb L (valueAt L.logN W.toList) J l = 0 := by
-    intro J hJ l hl hsrc
-    obtain ⟨e0, e1, e2⟩ := zero_limbs (cell := fun x ↦ kE (portLimb L (valueAt L.logN W.toList) J x))
-      (a := portLimb L (valueAt L.logN W.toList) J) hsrc _ L (fun _ ↦ rfl) (hport J hJ 0)
-    interval_cases l
-    exacts [e0, e1, e2]
-  have hsc : ∀ l, at! ((scalarsK P hashes).map ofK).toArray l = kE ((scalarsK P hashes).getD l 0) :=
-    at_map_ofK _
-  -- The compiled circuit computes π1's graph.
-  obtain ⟨claims, hrun, hports⟩ := hacc _ hsat' hzero
-  -- The statement port spells the public input.
-  obtain ⟨hJs, hsrcs⟩ := portsOk_named hPo (src := .statement) (by simp [namedSources])
-  have hstmt := statement_limbs (cell := fun x ↦ kE (portLimb L (valueAt L.logN W.toList) (portOf L .statement) x))
-    (a := portLimb L (valueAt L.logN W.toList) (portOf L .statement)) hmg' _ L (fun _ ↦ rfl) hsc
-    (by have h := hport _ hJs; rw [hsrcs] at h; exact h)
-  have hPb : statementBytes L (valueAt L.logN W.toList) = P :=
-    statementBytes_eq L _ hP fun l hl ↦ by rw [hstmt l hl, scalarsK_statement P hashes hl]
-  -- The stream at its cells.
+    rw [hm, eval_mlePoly_omega _ _ (lt_extBasis hS (by omega))]
+  -- The copy's clauses: the positions' words satisfy the compiled circuit, the ports carry the public values.
+  have hcl := clauses_of_satAll hinst hS hsig hσ hsat
+  have hsat' : Lay.Satisfied L (valueAt L.logN W.toList) := satisfied_of_pulls hB hP' hS hK hw (hcl 0).1
+  have hport : PortsPublic L (valueAt L.logN W.toList) P hashes :=
+    portsPublic_of hB hP' hS hK hPo hw fun γ ↦ (hcl γ).2
+  -- The compiled circuit computes π1's graph, at the public input and on the stream the witness holds at its cells.
+  obtain ⟨claims, hrun, hports⟩ := hacc _ hsat' hport.zero
   have hS2 : streamOf L F tr (valueAt L.logN W.toList) =
       pi1StreamOf (cellsOf F tr) (positionValues inst.circuit.logN W.toList) := by
     refine streamOf_eq hok hsat' hst fun q hq ↦ ?_
     unfold positionValues
     rw [hm, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hq, Option.map_some,
       Option.getD_some, ← valueAt_eq_positionValue]
-  rw [hPb, hS2] at hrun
+  rw [hport.statementBytes_eq hP hPo hmg, hS2] at hrun
   have hclen : claims.length = 3 := by rw [run_length hrun, hcalls]
-  refine ⟨claims, hrun, hclen, ?_⟩
-  -- The claim hashes.
-  refine List.ext_getElem (by rw [List.length_map, hclen, hlen]) fun i hi _ ↦ ?_
-  have hi3 : i < 3 := by rw [hlen] at hi; exact hi
-  obtain ⟨hJi, hsrci⟩ := portsOk_named hPo (src := .claimHash i) (by
-    simp only [namedSources, List.mem_cons, Layout.Source.claimHash.injEq, List.not_mem_nil, or_false]
-    omega)
-  have hlimb := claimHash_limbs
-    (cell := fun x ↦ kE (portLimb L (valueAt L.logN W.toList) (portOf L (.claimHash i)) x))
-    (a := portLimb L (valueAt L.logN W.toList) (portOf L (.claimHash i))) hmg' _ L i (fun _ ↦ rfl) hsc
-    (by have h := hport _ hJi; rw [hsrci] at h; exact h)
-  have hhi : L.hashed.getD i 0 = i := by rw [hhashed]; interval_cases i <;> rfl
-  rw [List.getElem_map]
-  refine bytes_eq_of_limbs 5 (h40 _ (List.getElem_mem hi)) (by rw [PcsUse.length_claimHash]) fun l hl ↦ ?_
-  rw [← scalarsK_hash P (by rw [hlen]; exact hi3) hl, ← hlimb l hl,
-    hports i (by rw [hhashed]; simpa using hi3) l hl, hhi, List.getD_eq_getElem _ _ (by rw [hclen]; exact hi3),
-    slice_eight]
-  rfl
+  exact ⟨claims, hrun, hclen, hport.hashes_eq hlen h40 hPo hmg hhashed hclen hports⟩
 
 /-- **π2's circuit part, from the checks**: the compiled circuit's (`Pi2.Circuit.acceptsCheck`) and the layout's
 (`layoutCheck`), on an instance whose circuit is `adapt` of the compiler's layout. -/

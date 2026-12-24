@@ -182,6 +182,55 @@ theorem pr_step {α β : Type} (A : OracleComp LSpec α) (K : α → OracleComp 
   rw [runR_bind]
   exact prEvent_bind_le_of_forall_le_of_support _ _ _ h
 
+/-- `preAWith` after the first phase's start `g`: the index, the padding, `midWith`, the revealed values and the
+verifier. -/
+noncomputable def preAFrom (wc : WCommit) (g : GoodStart) : OracleComp LSpec Run := do
+  let index ← indexL
+  let padding ← padL
+  let cols := columnsFrom g.1.2.1 padding.toArray
+  let m ← midWith wc g.1.1 index
+  let revealed := revealedAt deployedIndex cols.uC cols.vC m.s
+  let r ← verifyL g.1.1 index m revealed
+  return ⟨g, index, cols, m, revealed, r⟩
+
+/-- `preAWith` is the first phase's start, then `preAFrom`. -/
+theorem preAWith_eq (wc : WCommit) (start : OracleComp ESpec GoodStart) :
+    preAWith wc start = embedE start >>= preAFrom wc := rfl
+
+/-- The run from a start keeps the start. -/
+theorem g_of_mem_runR_preAFrom {wc : WCommit} {g : GoodStart} {σ : RomSim} {c : RomCache}
+    {z : (Run × RomSim) × RomCache} (hz : z ∈ support (runR (preAFrom wc g) σ c)) : z.1.1.g = g := by
+  have hz' := mem_support_runR_fst hz
+  simp only [preAFrom, midWith, padL, bind_assoc, pure_bind, mem_support_bind_iff, support_pure,
+    Set.mem_singleton_iff] at hz'
+  obtain ⟨_, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, he'⟩ := hz'
+  rw [he']
+
+/-- **The honest run of `hybT2`, from its start**: an event that holds only where the decision is not constant has
+probability at most `ε`, if it has from every start of the first phase's run that is not constant, whose statement is
+in the relation and well-formed, from the states of size `Q` that run leaves. -/
+theorem pr_preA_le_of_start (start : OracleComp ESpec GoodStart) (Q : Nat)
+    (hQ : StartBudget start (fun s ↦ s.1.2.2) Q) (Ev : (Run × RomSim) × RomCache → Prop)
+    (hEv : ∀ z, Ev z → ¬ IsConst z.1.1.g) {ε : ℝ≥0∞}
+    (h : ∀ zg ∈ support (runR (embedE start) (Common.SimState.init Common.KState320.zero) ∅),
+      Sized Q zg.1.2 zg.2 → ¬ IsConst zg.1.1 →
+      Relation zg.1.1.1.1 zg.1.1.1.2.1 ∧ Security.Membership.WellFormed zg.1.1.1.1 →
+        Pr{let z ← runR (preAFrom wCommitLazy zg.1.1) zg.1.2 zg.2}[Ev z] ≤ ε) :
+    Pr{let z ← runR (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[Ev z] ≤ ε := by
+  rw [preAWith_eq]
+  refine pr_step _ _ _ _ _ fun zg hzg ↦ ?_
+  have hg : Sized Q zg.1.2 zg.2 := by
+    have := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ Q (hQ none).of_bind) sized_init zg hzg
+    rwa [Nat.zero_add] at this
+  by_cases hc : IsConst zg.1.1
+  · refine (le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz he ↦ hEv z he ?_)).trans zero_le
+    rw [g_of_mem_runR_preAFrom hz]
+    exact hc
+  refine h zg hzg hg hc ?_
+  rcases zg.1.1.2 with h | h
+  · exact h
+  · exact absurd h hc
+
 /-- The calls before `s`: the first phase's, the index's commitment, `W`'s two attempts and `α`'s chain. -/
 def sCalls (Q : Nat) : Nat := Q + commitCalls + 2 ^ 33 + (labelCalls + 2)
 
@@ -194,24 +243,10 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
     Pr{let z ← runR (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[
       ¬ IsConst z.1.1.g ∧ Bad z.1.1.m.alpha z.1.1.m.s] ≤
         commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) + δ := by
-  unfold preAWith midWith padL
+  refine pr_preA_le_of_start start Q hQ _ (fun z he ↦ he.1) fun zg hzg hg hc hrel ↦ ?_
+  unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
-  rw [runR_bind]
-  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun zg hzg ↦ ?_
-  have hg : Sized Q zg.1.2 zg.2 := by
-    have := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ Q (hQ none).of_bind) sized_init zg hzg
-    rwa [Nat.zero_add] at this
-  by_cases hc : IsConst zg.1.1
-  · refine (le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz he ↦ he.1 ?_)).trans zero_le
-    have hz' := mem_support_runR_fst hz
-    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
-    obtain ⟨_, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, he'⟩ := hz'
-    rw [he']
-    exact hc
-  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
-    rcases zg.1.1.2 with h | h
-    · exact claimBounded _ _ h.1 h.2
-    · exact absurd h hc
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := claimBounded _ _ hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
   have hi := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
   generalize paddingCount = n

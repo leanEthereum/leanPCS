@@ -68,7 +68,7 @@ theorem slotsCheck_eq : Pi1.Complete.Good.slotsCheck = true := by
 theorem c2Layout_holds : C2Layout := by
   intro S hS trace h1 h2 h3 program z alphas beta gamma c2 hc2
   refine Pi1.Complete.Good.c2Layout_of trace program z alphas beta gamma c2 hc2 ?_
-  rw [Pi1.Complete.Good.heap_congr h1 h2 h3]
+  rw [Pi1.heap_congr h1 h2 h3]
   exact Pi1.Complete.Good.blocks_r_shapes S hS
 
 /-! ## The claims' order -/
@@ -177,7 +177,7 @@ theorem ringReads_holds : RingReads := by
 
 theorem eq_of_add_eq_zero_E {x y : E} (h : x + y = 0) : x = y := by
   calc x = x + (x + y) := by rw [h, add_zero]
-    _ = y := by rw [← add_assoc, FlockCore.add_self_E, zero_add]
+    _ = y := by rw [← add_assoc, Base.add_self_E, zero_add]
 
 /-- **`BadY` is `y_0(t) = t` or `y_0(t) = p_0`**, `SHA3`'s height positive. -/
 theorem badY_iff (s : Stages g deployment choice) (hκ : 1 ≤ s.trace.shape.heights.getD opSha3 0) :
@@ -191,8 +191,8 @@ theorem badY_iff (s : Stages g deployment choice) (hκ : 1 ≤ s.trace.shape.hei
     · exact Or.inl (eq_of_add_eq_zero_E h)
     · exact Or.inr (eq_of_add_eq_zero_E h)
   · rintro (h | h)
-    · exact Or.inl (by rw [h, FlockCore.add_self_E])
-    · exact Or.inr (by rw [h, FlockCore.add_self_E])
+    · exact Or.inl (by rw [h, Base.add_self_E])
+    · exact Or.inr (by rw [h, Base.add_self_E])
 
 /-- `SHA3`'s height is positive on the stages. -/
 theorem kappa_pos (hD : deployment.shape ∈ shapes) (s : Stages g deployment choice) :

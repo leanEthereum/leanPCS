@@ -1,6 +1,7 @@
 module
 
 public import PcsUse.Multi
+public import PcsUse.Sponge
 public import LeanVM.Pcs.Complete.Theorem
 public import LeanVM.Pcs.Zk.Alg.Layout
 public import LeanVM.Pcs.Zk.Alg.Count
@@ -13,7 +14,8 @@ opening verified right after it is made. A protocol's honest prover commits, goe
 commitments, Fiat–Shamir), opens, goes on again (other openings, the frame), and the block verifies
 the opening later. `honestOpening_accepted`: in such a run (`honestOpeningGame`), the opening is
 rejected, or none is made, with probability at most `completenessBound (Qpre + Qmid)`, the calls
-before the commitment and between it and the opening. What comes after the opening changes
+before the commitment and between it and the opening; the same when `pre`'s value chooses the shape
+(`honestOpeningGameD`, `honestOpeningD_accepted`). What comes after the opening changes
 nothing: an honest opening that is made is accepted by the verifier at every permutation
 (`LeanPcs.Complete.verifyFoldsWith_prove`), and the lazily sampled permutation only grows, so the
 verification, however late, reads the commitment's and the opening's answers
@@ -120,31 +122,86 @@ theorem completenessExperiment_adversary :
   refine bind_congr fun _ ↦ bind_congr fun o ↦ ?_
   rcases o with _ | ⟨_, _, _⟩ <;> rfl
 
+end Opening
+
+/-! ### Its shape chosen by the run -/
+
+section OpeningD
+
+variable {β γ δ ε : Type} (shape : β → LeanPcs.Shape) (pre : Rpm.Comp β)
+  (words : ∀ b, Vector K (2 ^ (shape b).n))
+  (mid : ∀ b, LeanPcs.Commitment → Rpm.Comp (γ × Vector E (shape b).n))
+  (post : β → γ → Option (List UInt8) → Rpm.Comp δ)
+  (after : β → γ → δ → Bool → Rpm.Comp ε)
+
+/-- **An honest opening in a protocol's run, its shape `pre`'s choice**. -/
+def honestOpeningGameD : Rpm.Comp (Option (γ × δ × Bool × ε)) :=
+  pre >>= fun b ↦ LeanPcs.Prover.commit Rpm.queryPermutation (shape b) (words b) >>= fun cm ↦
+    match cm with
+    | none => pure none
+    | some c =>
+      mid b c.commitment >>= fun p ↦ LeanPcs.Prover.prove Rpm.queryPermutation c p.2 >>= fun pf ↦
+        post b p.1 pf >>= fun d ↦ honestVerdict (shape b) c p.2 pf >>= fun v ↦
+          after b p.1 d v >>= fun e ↦ pure (some (p.1, d, v, e))
+
+/-- **The completeness adversary of the opening**: `pre`, then the shape, the words and, from the commitment,
+`mid`'s point. -/
+def completenessAdversaryD : LeanPcs.CompletenessAdversary :=
+  pre >>= fun b ↦ pure ⟨shape b, words b, fun c ↦ Prod.snd <$> mid b c⟩
+
+theorem completenessExperiment_adversaryD :
+    LeanPcs.completenessExperiment (completenessAdversaryD shape pre words mid) =
+      pre >>= fun b ↦ LeanPcs.honestOpening (shape b) (words b) (fun c ↦ Prod.snd <$> mid b c) >>=
+        fun o ↦ match o with
+          | none => pure (decide (shape b).Valid, false)
+          | some (commitment, claim, proof) =>
+            LeanPcs.verifyWith Rpm.queryPermutation (shape b) commitment claim proof >>= fun acc ↦
+              pure (decide (shape b).Valid, acc) := by
+  simp only [LeanPcs.completenessExperiment, completenessAdversaryD, bind_assoc, pure_bind]
+  refine bind_congr fun _ ↦ bind_congr fun o ↦ ?_
+  rcases o with _ | ⟨_, _, _⟩ <;> rfl
+
+/-- **The honest proof verifies**: under a permutation `g` that committed `words` and made the opening at `pt`,
+`verifyWith`'s folds succeed. -/
+theorem verifyFolds_honest (g : KeccakState → KeccakState) {sh : LeanPcs.Shape} (hs : sh.Valid)
+    (words : Vector K (2 ^ sh.n)) {c : LeanPcs.Prover.Committed sh}
+    (hc : LeanPcs.Prover.commit (M := Id) g sh words = some c) (pt : Vector E sh.n) {pf}
+    (hp : (LeanPcs.Complete.proveLog (M := Id) g c pt LeanVM.Prover.grindTries).1 = some pf) :
+    (LeanPcs.verifyFoldsWith (M := Id) g sh c.commitment (c.claimAt pt) pf).isSome = true := by
+  have hprove : LeanPcs.Prover.prove (M := Id) g c pt = some pf := by
+    rw [← LeanPcs.Complete.fst_proveLog]
+    exact hp
+  obtain ⟨folds, hfolds⟩ := LeanPcs.Complete.verifyFoldsWith_prove g hs words hc pt hprove
+  rw [hfolds]
+  rfl
+
 /-- **An honest opening is rejected at most as often as in leanPCS's completeness experiment.** -/
-theorem honestOpening_le (hv : shape.Valid) {Qpre Qmid Qpost : ℕ}
+theorem honestOpeningD_le (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid Qpost : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid)
     (hpost : ∀ b g pf, (post b g pf).QueryCostAtMost Rpm.permutationCallCost Qpost)
     (hQ : Qpre + Qmid + Qpost < 2 ^ 250) :
-    Rpm.Pr (Rpm.run (honestOpeningGame shape pre words mid post after)) OpeningRejected ≤
-      Rpm.Pr (Rpm.run (LeanPcs.completenessExperiment (completenessAdversary shape pre words mid)))
+    Rpm.Pr (Rpm.run (honestOpeningGameD shape pre words mid post after)) OpeningRejected ≤
+      Rpm.Pr (Rpm.run (LeanPcs.completenessExperiment (completenessAdversaryD shape pre words mid)))
         (fun o ↦ o.1 = true ∧ o.2 = false) := by
-  rw [Pr_run_le_Pr_run_iff, completenessExperiment_adversary]
-  unfold honestOpeningGame Common.runWithRandomPermutation
+  rw [Pr_run_le_Pr_run_iff, completenessExperiment_adversaryD]
+  unfold honestOpeningGameD Common.runWithRandomPermutation
   simp only [Rpm.toOracleComp_bind]
   refine lazy_bind_le _ _ _ _ _ [] fun r1 hr1 ↦ ?_
   obtain ⟨-, hl1⟩ := ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1 hpre) []
     (by simp; omega) r1 hr1
+  have hs : r1.1 ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp pre)).run' []) := by
+    rw [StateT.run'_eq, support_map]; exact ⟨r1, hr1, rfl⟩
+  have hvb : (shape r1.1).Valid := mem_support_of_always hv r1.1 (support_simulateQ_run'_subset _ _ _ hs)
   simp only [LeanPcs.honestOpening, Rpm.toOracleComp_bind, bind_assoc,
     LeanPcs.Complete.toOracleComp_commit]
   refine lazy_bind_le _ _ _ _ _ _ fun r2 hr2 ↦ ?_
   simp only [List.length_nil, Nat.zero_add] at hl1
-  obtain ⟨hx2, hl2⟩ := ext_of_support (qc_simulate (LeanPcs.Complete.qc_commit shape (words r1.1)))
+  obtain ⟨hx2, hl2⟩ := ext_of_support (qc_simulate (LeanPcs.Complete.qc_commit (shape r1.1) (words r1.1)))
     _ (by omega) r2 hr2
   rcases r2 with ⟨_ | c, E2⟩
-  · -- no commitment: the completeness experiment rejects too
-    refine (prEvent_le_one _).trans (le_of_eq ?_)
-    simp [hv, LeanPcs.Complete.toOracleComp_free_pure]
+  · refine (prEvent_le_one _).trans (le_of_eq ?_)
+    simp [hvb, LeanPcs.Complete.toOracleComp_free_pure]
   dsimp only at hx2 hl2 ⊢
   simp only [Rpm.toOracleComp_bind, bind_map_left, bind_assoc]
   refine lazy_bind_le _ _ _ _ _ _ fun r3 hr3 ↦ ?_
@@ -157,10 +214,8 @@ theorem honestOpening_le (hv : shape.Valid) {Qpre Qmid Qpost : ℕ}
   obtain ⟨hx4, hl4⟩ := ext_of_support (qc_simulate (LeanPcs.Complete.qc_proveLog c r3.1.2
     (by norm_num [LeanVM.Prover.grindTries]))) _ (by omega) r4 hr4
   rcases hpf : r4.1.1 with _ | pf
-  · -- no opening: the completeness experiment rejects too
-    refine (prEvent_le_one _).trans (le_of_eq ?_)
-    simp [hv, LeanPcs.Complete.toOracleComp_free_pure]
-  -- an opening: it is accepted, however late the verifier reads it
+  · refine (prEvent_le_one _).trans (le_of_eq ?_)
+    simp [hvb, LeanPcs.Complete.toOracleComp_free_pure]
   refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun y hy ↦ ?_) zero_le
   simp only [StateT.run'_eq, support_map, Set.mem_image] at hy
   obtain ⟨z, hz, rfl⟩ := hy
@@ -172,7 +227,7 @@ theorem honestOpening_le (hv : shape.Valid) {Qpre Qmid Qpost : ℕ}
   rw [hz']
   show ¬ r6.1 = false
   have hr6' : r6 ∈ support ((simulateQ Common.lazyRandomPermutationOracles
-      (simulateQ keccakCallsOverQueryPermutation (LeanPcs.verifyWith callKeccakF1600 shape
+      (simulateQ keccakCallsOverQueryPermutation (LeanPcs.verifyWith callKeccakF1600 (shape r1.1)
         c.commitment (c.claimAt r3.1.2) pf))).run r5.2) := by
     simpa only [honestVerdict, LeanPcs.Complete.toOracleComp_verifyWith] using hr6
   have hx5 := (ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1
@@ -186,29 +241,72 @@ theorem honestOpening_le (hv : shape.Valid) {Qpre Qmid Qpost : ℕ}
   rw [evalK_commit] at hc
   have hp := lazy_evalK _ (gOf r6.2) r3.2 r4 hr4 hg4
   rw [evalK_proveLog] at hp
-  have hprove : LeanPcs.Prover.prove (M := Id) (gOf r6.2) c r3.1.2 = some pf := by
-    rw [← LeanPcs.Complete.fst_proveLog]
-    change (LeanPcs.Complete.proveLog (M := Id) (gOf r6.2) c r3.1.2
-      LeanVM.Prover.grindTries).1 = some pf
-    rw [hp]
-    exact hpf
-  obtain ⟨folds, hfolds⟩ :=
-    LeanPcs.Complete.verifyFoldsWith_prove (gOf r6.2) hv (words r1.1) hc r3.1.2 hprove
   have hv6 := lazy_evalK _ (gOf r6.2) r5.2 r6 hr6' (gOf_agrees _)
   rw [evalK_verifyWith] at hv6
   rw [← hv6]
-  change ¬ (LeanPcs.verifyFoldsWith (M := Id) (gOf r6.2) shape c.commitment (c.claimAt r3.1.2)
+  change ¬ (LeanPcs.verifyFoldsWith (M := Id) (gOf r6.2) (shape r1.1) c.commitment (c.claimAt r3.1.2)
     pf).isSome = false
-  rw [hfolds]
+  rw [verifyFolds_honest (gOf r6.2) hvb (words r1.1) hc r3.1.2 (by rw [hp]; exact hpf)]
   simp
+
+/-- The completeness adversary makes `pre`'s calls, then `mid`'s. -/
+theorem completenessAdversaryD_callsAtMost {Qpre Qmid : ℕ}
+    (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
+    (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid) :
+    (completenessAdversaryD shape pre words mid).CallsAtMost (Qpre + Qmid) :=
+  queryCostWithin_bind_pure _ _ (fun b _ hr c ↦
+    queryCostAtMost_mono _ ((LeanPcs.queryCostAtMost_map _ _ _ _).2 (hmid b c)) hr) hpre
+
+/-- **An honest opening whose shape the run chooses is accepted**, however late the verifier reads it: rejected, or
+none made, with probability at most `completenessBound (Qpre + Qmid)`. -/
+theorem honestOpeningD_accepted (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid Qpost : ℕ}
+    (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
+    (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid)
+    (hpost : ∀ b g pf, (post b g pf).QueryCostAtMost Rpm.permutationCallCost Qpost)
+    (hQ : Qpre + Qmid + Qpost < 2 ^ 250) :
+    Rpm.Pr (Rpm.run (honestOpeningGameD shape pre words mid post after)) OpeningRejected ≤
+      LeanPcs.completenessBound (Qpre + Qmid) :=
+  (honestOpeningD_le shape pre words mid post after hv hpre hmid hpost hQ).trans
+    (LeanPcs.Complete.completeness_holds _ _
+      (completenessAdversaryD_callsAtMost shape pre words mid hpre hmid))
+
+end OpeningD
+
+section Opening
+
+variable {β γ δ ε : Type} (shape : LeanPcs.Shape) (pre : Rpm.Comp β)
+  (words : β → Vector K (2 ^ shape.n))
+  (mid : β → LeanPcs.Commitment → Rpm.Comp (γ × Vector E shape.n))
+  (post : β → γ → Option (List UInt8) → Rpm.Comp δ)
+  (after : β → γ → δ → Bool → Rpm.Comp ε)
+
+/-- `honestOpeningGame` is `honestOpeningGameD` at a constant shape. -/
+theorem honestOpeningGame_eq :
+    honestOpeningGame shape pre words mid post after = honestOpeningGameD (fun _ ↦ shape) pre words mid post after := by
+  unfold honestOpeningGame honestOpeningGameD
+  refine bind_congr fun _ ↦ bind_congr fun cm ↦ ?_
+  rcases cm with _ | _ <;> rfl
+
+/-- **An honest opening is rejected at most as often as in leanPCS's completeness experiment**: `honestOpeningD_le`
+at a constant shape. -/
+theorem honestOpening_le (hv : shape.Valid) {Qpre Qmid Qpost : ℕ}
+    (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
+    (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid)
+    (hpost : ∀ b g pf, (post b g pf).QueryCostAtMost Rpm.permutationCallCost Qpost)
+    (hQ : Qpre + Qmid + Qpost < 2 ^ 250) :
+    Rpm.Pr (Rpm.run (honestOpeningGame shape pre words mid post after)) OpeningRejected ≤
+      Rpm.Pr (Rpm.run (LeanPcs.completenessExperiment (completenessAdversary shape pre words mid)))
+        (fun o ↦ o.1 = true ∧ o.2 = false) := by
+  rw [honestOpeningGame_eq]
+  exact honestOpeningD_le (fun _ ↦ shape) pre words mid post after ((always_true pre).mono fun _ _ ↦ hv) hpre hmid
+    hpost hQ
 
 /-- The completeness adversary makes `pre`'s calls, then `mid`'s. -/
 theorem completenessAdversary_callsAtMost {Qpre Qmid : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hmid : ∀ b c, (mid b c).QueryCostAtMost Rpm.permutationCallCost Qmid) :
     (completenessAdversary shape pre words mid).CallsAtMost (Qpre + Qmid) :=
-  queryCostWithin_bind_pure _ _ (fun b _ hr c ↦
-    queryCostAtMost_mono _ ((LeanPcs.queryCostAtMost_map _ _ _ _).2 (hmid b c)) hr) hpre
+  completenessAdversaryD_callsAtMost (fun _ ↦ shape) pre words mid hpre hmid
 
 /-- **An honest opening in a protocol's run is accepted**, however late the verifier reads it: at
 a valid shape, with at most `Qpre` calls before the commitment, `Qmid` between the commitment and
@@ -705,11 +803,22 @@ theorem honest_extracted (hv : shape.Valid) {Qpre Qcont : ℕ}
 
 end Honest
 
+/-- leanPCS's completeness bound grows with the calls. -/
+theorem completenessBound_mono {a b : ℕ} (h : a ≤ b) :
+    LeanPcs.completenessBound a ≤ LeanPcs.completenessBound b := by
+  unfold LeanPcs.completenessBound
+  have : (a : ℚ) ≤ b := by exact_mod_cast h
+  gcongr
+
 end PcsUse
 
 /-- info: 'PcsUse.honestOpening_accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms PcsUse.honestOpening_accepted
+
+/-- info: 'PcsUse.honestOpeningD_accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.honestOpeningD_accepted
 
 /-- info: 'PcsUse.honest_extracted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

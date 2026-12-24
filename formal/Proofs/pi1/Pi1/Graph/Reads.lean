@@ -55,14 +55,14 @@ theorem runE_read {α : Type} (f : KeccakChannel → Option (α × KeccakChannel
   | none => rfl
   | some p => obtain ⟨x, c'⟩ := p; rfl
 
-/-- `Record.input len`: a node at the cursor, then the cursor moved. -/
+/-- `Record.input len`: an input node of the `len` bytes at the cursor, then the cursor moved. -/
 theorem input_spec {r : Recorder} (hg : Good r) (len : Nat) :
     ∃ i r1, runR (Record.input len) r = (.ok i, { r1 with cursor := r.cursor + len }) ∧ Good r1 ∧ Le r r1 ∧
-      Fixed r r1 ∧ i < r1.nodes.size ∧
+      Fixed r r1 ∧ r1.nodes[i]? = some (.input r.cursor len) ∧
       valE env r1 i = inputOf (bytesAt env.stream r.cursor len) len := by
   obtain ⟨i, r1, hrun, hn, hg1, hle, hfix, -, hv⟩ :=
     node_spec (env := env) (n := .input r.cursor len) hg ⟨by simp [nodeArgs], by simp⟩
-  refine ⟨i, r1, ?_, hg1, hle, hfix, (Array.getElem?_eq_some_iff.mp hn).1, ?_⟩
+  refine ⟨i, r1, ?_, hg1, hle, hfix, hn, ?_⟩
   · show runR (do
       let i ← Record.node (.input (← (MonadStateOf.get : RecordM Recorder)).cursor len)
       modify fun r ↦ { r with cursor := r.cursor + len }
@@ -112,7 +112,7 @@ theorem sim_input {len : Nat} {read : KeccakChannel → Option (E × KeccakChann
   dsimp only
   refine ⟨i, inputOf (bytesAt env.stream r.cursor len) len, rfl, good_cursor hg1 _, le_cursor hle _,
     Nat.le_add_right _ _, by simp [hfix.roots], ⟨?_, ?_⟩, trivial, ?_⟩
-  · rw [valOf_size (good_cursor hg1 _)]; exact hi
+  · rw [valOf_size (good_cursor hg1 _)]; exact (Array.getElem?_eq_some_iff.mp hi).1
   · rw [valOf_v (good_cursor hg1 _), valE_cursor, hv]
   by_cases hlen : r.cursor + len ≤ env.stream.length
   · right

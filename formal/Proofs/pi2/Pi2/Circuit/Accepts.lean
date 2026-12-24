@@ -80,6 +80,54 @@ theorem graph_run_eq (graph : Spec.Pi1.Graph) (iv P S : Spec.Bytes) (hlen : S.le
 
 variable {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes}
 
+/-- **A hashed claim's port carries its claim's hash** `h40("leanPCS-claim", ·)`, the claim read on π1's values `V`:
+given its claim check, the nodes holding their values `X` and the expansion's images holding `V`. -/
+theorem claimPort_ok {c : Layout.Circuit} {F : Flow} {w : Nat → K} {tr : Trace} {insts : Array InstIO}
+    {stop : Nat → Bool} (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w)
+    (hbits : bitsCheck c F tr = true) (hcalls : callsOk graph = true) (hhashed : c.hashed = tr.claims.map (·.call))
+    (hclaims : ∀ x ∈ tr.claims.zipIdx, claimOk c F tr insts stop graph x.2 x.1 = true) (hzp : ZeroPorts c w)
+    {P S : Spec.Bytes} {X V : Array Spec.Pi1.Value} (hS : streamOf c F tr w = S)
+    (hXc : ∀ x < tr.nodes.size, operandsOf (tr.nodes.getD x default) = [] →
+      X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P S X))
+    (hNode : ∀ id < tr.nodes.size, tr.live.getD id false = true → NodeOk (F.val c w) tr X id)
+    (hexp : ∀ i < graph.nodes.size, tr.map.getD i 0 < tr.nodes.size ∧ X[tr.map.getD i 0]! = V[i]!)
+    {i : Nat} (hi : i < c.hashed.length) {l : Nat} (hl : l < 5) :
+    portLimb c w (portOf c (.claimHash i)) l = K.ofBits (Spec.beNat (((Spec.Frame.claimHash
+      ((graph.calls.map fun words ↦ Spec.Pi1.claimOfWords (words.map (Spec.Pi1.Word.bytes S V))).getD
+        (c.hashed.getD i 0) [])).drop (8 * l)).take 8)) := by
+  rw [hhashed, List.length_map] at hi
+  have hcl := hclaims (tr.claims[i], i) (List.mem_zipIdx_iff_getElem?.mpr (by simp [List.getElem?_eq_getElem hi]))
+  dsimp only at hcl
+  have hci : c.hashed.getD i 0 = tr.claims[i].call := by
+    rw [hhashed, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi]; rfl
+  generalize tr.claims[i] = cr at hcl hci
+  obtain ⟨hhash, h4⟩ := claimOk_hash hcl
+  have hcin : cr.call < graph.calls.length := by
+    by_contra hc
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)] at h4
+    simp at h4
+  have hXV : ∀ id, Spec.Pi1.Word.node id ∈ graph.calls.getD cr.call [] → X[tr.map.getD id 0]! = V[id]! := by
+    intro id hid
+    have hlt : id < graph.nodes.size := by
+      unfold callsOk at hcalls
+      have hmem : graph.calls.getD cr.call [] ∈ graph.calls := by
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hcin, Option.getD_some]; exact List.getElem_mem _
+      have := (List.all_eq_true.mp hcalls) _ hmem
+      have := (List.all_eq_true.mp this) _ hid
+      simpa using this
+    exact (hexp id hlt).2
+  have hm := claim_msg hok hw hbits hcl hzp (iv := iv) (P := P) (by rw [hS]; exact hXc) hNode hXV
+  rw [hS] at hm
+  have hb := hash_bits hok hw hI hhash hm.1 hm.2
+  rw [claimPort_limbs hok hw hhash (by simp [k320_eq, PcsUse.length_keccak256]) hb l hl, hci,
+    List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hcin, Option.map_some, Option.getD_some]
+  have hcw : graph.calls[cr.call] = graph.calls.getD cr.call [] := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hcin, Option.getD_some]
+  rw [hcw]
+  rfl
+
+
+
 /-- **π2's compiled circuit computes π1's recorded graph** (`Pi2CircuitAccepts`), given the evaluated check: on every
 witness satisfying the circuit whose zero and padding ports carry zeros, π1's graph run on the public input the
 statement port spells and the stream the witness holds accepts, and each hashed claim's port carries
@@ -125,11 +173,8 @@ theorem pi2CircuitAccepts_of_check (h : acceptsCheck rows graph iv = true) :
   rw [hSd] at hNode
   generalize hXd : valuesOf default tr.nodes iv P S = X at hNode
   have hXc : ∀ x < tr.nodes.size, operandsOf (tr.nodes.getD x default) = [] →
-      X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P S X) := by
-    intro x hx hops
-    rw [← hXd, getD_eq_getElem' _ hx]
-    exact valuesOf_get _ _ _ _ _ hx (fun a ha ↦ by
-      rw [nodeReads_default, ← getD_eq_getElem' _ hx, hops] at ha; cases ha)
+      X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P S X) :=
+    fun x hx hops ↦ by rw [← hXd]; exact valuesOf_getD hx fun j hj ↦ by rw [hops] at hj; cases hj
   -- The expansion.
   have hexp := expand_sound iv P S graph (Pi1Record.ofGraph graph iv) rfl rfl hty
   rw [← htn, ← htm, hXd] at hexp
@@ -148,37 +193,7 @@ theorem pi2CircuitAccepts_of_check (h : acceptsCheck rows graph iv = true) :
   have hrun := graph_run_eq graph iv P S hSlen hnz (by rw [hVd]; exact hzV)
   rw [hVd] at hrun
   refine ⟨_, hrun, ?_⟩
-  intro i hi l hl
-  rw [hhashed, List.length_map] at hi
-  have hcl := hclaims (tr.claims[i], i) (List.mem_zipIdx_iff_getElem?.mpr (by simp [List.getElem?_eq_getElem hi]))
-  dsimp only at hcl
-  have hci : c.hashed.getD i 0 = tr.claims[i].call := by
-    rw [hhashed, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi]; rfl
-  generalize tr.claims[i] = cr at hcl hci
-  obtain ⟨hhash, h4⟩ := claimOk_hash hcl
-  have hcin : cr.call < graph.calls.length := by
-    by_contra hc
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)] at h4
-    simp at h4
-  have hXV : ∀ id, Spec.Pi1.Word.node id ∈ graph.calls.getD cr.call [] → X[tr.map.getD id 0]! = V[id]! := by
-    intro id hid
-    have hlt : id < graph.nodes.size := by
-      unfold callsOk at hcalls
-      have hmem : graph.calls.getD cr.call [] ∈ graph.calls := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hcin, Option.getD_some]; exact List.getElem_mem _
-      have := (List.all_eq_true.mp hcalls) _ hmem
-      have := (List.all_eq_true.mp this) _ hid
-      simpa using this
-    exact (hexp id hlt).2
-  have hm := claim_msg hok hw hbits hcl hzp (iv := iv) (P := P) (by rw [hSd]; exact hXc) hNode hXV
-  rw [hSd] at hm
-  have hb := hash_bits hok hw hI hhash hm.1 hm.2
-  rw [claimPort_limbs hok hw hhash (by simp [k320_eq, PcsUse.length_keccak256]) hb l hl, hci,
-    List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hcin, Option.map_some, Option.getD_some]
-  have hcw : graph.calls[cr.call] = graph.calls.getD cr.call [] := by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hcin, Option.getD_some]
-  rw [hcw]
-  rfl
+  exact fun i hi l hl ↦ claimPort_ok hok hw hI hbits hcalls hhashed hclaims hzp hSd hXc hNode hexp hi hl
 
 end Pi2.Circuit
 

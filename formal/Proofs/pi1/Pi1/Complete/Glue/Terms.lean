@@ -39,15 +39,6 @@ def TermsPlaced : Prop :=
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
-/-- The setup's words depend on the shape's sizes only. -/
-theorem setupWords_congr (program : Spec.KeccakVm.Program) :
-    ∀ (S S' : Shape), S.logMemory = S'.logMemory → S.logBytecode = S'.logBytecode →
-      (setupWords program S).toArray = (setupWords program S').toArray
-  | ⟨a, b, _⟩, ⟨a', b', _⟩, h1, h2 => by
-    simp only at h1 h2
-    subst h1 h2
-    rfl
-
 /-- **The honest stacks are the layouts' at the deployment's shape and the committed words.** -/
 theorem honestStacks_eq (hD : deployment.shape ∈ shapes) (s : Stages g deployment choice) (c : Commitment) :
     honestStacks s.trace.shape (c1Of s.trace) (setupOf s.trace deployment.program) s.c2 c =
@@ -64,9 +55,9 @@ theorem honestStacks_eq (hD : deployment.shape ∈ shapes) (s : Stages g deploym
       rfl
   · refine Prod.ext ?_ rfl
     obtain ⟨hcc, hlc⟩ := Pi1.Complete.Good.c2Layout_stages g deployment hD choice s
-    have hheap : s.trace.shape.heap = deployment.shape.heap := Pi1.Complete.Good.heap_congr h1 h2 h3
+    have hheap : s.trace.shape.heap = deployment.shape.heap := Pi1.heap_congr h1 h2 h3
     have hcv : constraintCount s.trace.shape = constraintCount deployment.shape :=
-      Pi1.Complete.Good.constraintCount_congr h1 h3
+      Pi1.constraintCount_congr h1 h3
     have hlc' : Pi1.Ids.leafChunksOf s.trace.shape = Pi1.Sound.Code.leafChunksOf deployment.shape := by
       rw [Pi1.Ids.leafChunksOf_code]
       unfold Pi1.Sound.Code.leafChunksOf
@@ -81,7 +72,7 @@ theorem honestStacks_eq (hD : deployment.shape ∈ shapes) (s : Stages g deploym
       rw [h1, h2]
     · show (setupWords deployment.program s.trace.shape).toArray = s.f.words.toArray
       rw [commit_words s.hf]
-      exact setupWords_congr _ _ _ h1 h2
+      exact setupWords_toArray h1 h2
 
 /-- **A slot term is read at its own point**, `y(t)`, off the slots' degenerate point draw: no other point of `C1`'s
 relations extends it. -/

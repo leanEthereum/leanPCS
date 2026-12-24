@@ -42,6 +42,23 @@ variable {κ : ℕ}
 /-! ## Counting the bad challenges of a round -/
 
 open Classical in
+/-- **Tuples whose first challenge is in `A`**: at most `|A| · |E|^n` of the `|E|^(n+1)`. -/
+theorem card_head_mem (n : ℕ) (A : Finset E) :
+    (univ.filter fun v : Fin (n + 1) → E ↦ v 0 ∈ A).card ≤ A.card * Fintype.card E ^ n := by
+  have : (univ.filter fun v : Fin (n + 1) → E ↦ v 0 ∈ A) =
+      (univ.filter fun v : Fin (n + 1) → E ↦ (Fin.consEquiv (fun _ ↦ E)).symm v ∈
+        A ×ˢ (univ : Finset (Fin n → E))) := by
+    ext v
+    simp [Fin.consEquiv]
+  rw [this]
+  refine (card_le_card_of_injOn (t := A ×ˢ (univ : Finset (Fin n → E)))
+    (Fin.consEquiv (fun _ ↦ E)).symm (fun v hv ↦ ?_)
+    (fun v _ w _ h ↦ (Fin.consEquiv (fun _ ↦ E)).symm.injective h)).trans ?_
+  · simp only [coe_filter, mem_univ, true_and] at hv
+    exact hv
+  · rw [card_product, card_univ, Fintype.card_fun, Fintype.card_fin]
+
+open Classical in
 /-- **`n + 1` challenges, one bad set each** (a function of the challenges before it, of size at
 most `d i`): at most `Σ_{i ≤ n} d i · |E|^n` of the `|E|^(n+1)` tuples hit one. -/
 theorem card_hit_le : ∀ (n : ℕ) (B' : List E → Finset E) (d : ℕ → ℕ),
@@ -84,20 +101,8 @@ theorem card_hit_le : ∀ (n : ℕ) (B' : List E → Finset E) (d : ℕ → ℕ)
     refine (card_le_card hsplit).trans ((card_union_le _ _).trans ?_)
     -- The first: `|B' []| · |E|^(n+1)`.
     have h1 : (univ.filter fun v : Fin (n + 2) → E ↦ v 0 ∈ B' []).card ≤
-        d 0 * Fintype.card E ^ (n + 1) := by
-      have : (univ.filter fun v : Fin (n + 2) → E ↦ v 0 ∈ B' []) =
-          (univ.filter fun v : Fin (n + 2) → E ↦ (Fin.consEquiv (fun _ ↦ E)).symm v ∈
-            (B' []) ×ˢ (univ : Finset (Fin (n + 1) → E))) := by
-        ext v
-        simp [Fin.consEquiv]
-      rw [this]
-      refine (card_le_card_of_injOn (t := (B' []) ×ˢ (univ : Finset (Fin (n + 1) → E)))
-        (Fin.consEquiv (fun _ ↦ E)).symm (fun v hv ↦ ?_)
-        (fun v _ w _ h ↦ (Fin.consEquiv (fun _ ↦ E)).symm.injective h)).trans ?_
-      · simp only [coe_filter, mem_univ, true_and] at hv
-        exact hv
-      · rw [card_product, card_univ, Fintype.card_fun, Fintype.card_fin]
-        exact Nat.mul_le_mul_right _ (hB [])
+        d 0 * Fintype.card E ^ (n + 1) :=
+      (card_head_mem (n + 1) (B' [])).trans (Nat.mul_le_mul_right _ (hB []))
     -- The second: for each first challenge, the tail's count.
     have h2 : (univ.filter fun v : Fin (n + 2) → E ↦
         ∃ i < (List.ofFn (Fin.tail v)).length, (List.ofFn (Fin.tail v)).getD i 0 ∈

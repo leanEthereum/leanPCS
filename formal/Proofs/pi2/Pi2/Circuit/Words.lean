@@ -117,7 +117,7 @@ theorem wordBe_getD (x : UInt64) {q : Nat} (hq : q < 8) :
 /-- Bit `t` of byte `k` of a word is its bit `8k + t`. -/
 theorem shift_byte_bit (x : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
     ((x >>> (8 * k).toUInt64).toUInt8).toNat.testBit t = x.toBitVec.getLsbD (8 * k + t) := by
-  have := wordBytes_bit x hk ht
+  have := Base.Keccak.wordBytes_bit x hk ht
   rwa [LeanVM.RpmVcv.wordBytes_getD x k hk] at this
 
 /-- `Spec.beBytes 8` is `wordBe` of its number's word. -/

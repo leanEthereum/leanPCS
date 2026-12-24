@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Trace.Run
 public import Pi1.Complete.Core.Trace.Copies.Keccak
+public import Base.Facts
 
 /-!
 # The honest trace's `SHA3` rows
@@ -51,17 +52,6 @@ theorem readWords_map_fst {env : TraceEnv} {κ : ℕ} (h : MemIndexed env κ) {a
   rw [hr, Option.some.injEq, Prod.mk.injEq] at h1
   rw [h1.1]; exact h2
 
-/-- A successful `mapM` in `Option` keeps the length. -/
-theorem length_mapM_option {α β : Type} (f : α → Option β) : ∀ (l : List α) (r : List β),
-    l.mapM f = some r → r.length = l.length
-  | [], r, h => by
-    simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at h; subst h; rfl
-  | a :: l, r, h => by
-    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
-      Option.some.injEq] at h
-    obtain ⟨b, -, bs, hbs, rfl⟩ := h
-    simp [length_mapM_option f l bs hbs]
-
 theorem row_in {ops rest : List K} (A B : List E) (hops : ops.length = 9) {l : ℕ} (hl : l < 25) :
     (ops ++ (stateLanes A ++ (stateLanes B ++ rest))).getD (9 + l) 0 = (stateLanes A).getD l 0 := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hops, show 9 + l - 9 = l by omega,
@@ -96,7 +86,7 @@ theorem instrRow_sha3_ok {env : TraceEnv} {κ : ℕ} (h : MemIndexed env κ) {pc
       some (li ++ lo) := by
     rw [List.mapM_append, hi', hlo']; rfl
   have hlen : li.length = 13 := by
-    rw [length_mapM_option _ _ _ hi']; simp [stateCells]
+    rw [Base.length_mapM_option hi']; simp [stateCells]
   simp only [instrRow, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at hrow
   obtain ⟨⟨rs, r1⟩, hrs, hrow⟩ := hrow
   have hmap := readWords_map_fst h hrs hall

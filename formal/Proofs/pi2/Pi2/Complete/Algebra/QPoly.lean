@@ -87,7 +87,7 @@ theorem limbwise_onD (m : Nat) (a : Array E) :
   have hs : ∀ l, (Spec.Membership.values (m + 1) (extensionOffset m)
       (Membership.padTo (a.map (Membership.limbOf · l)) (2 * 2 ^ m))).size = 2 ^ (m + 1) := fun l ↦ by
     rw [Base.Ntt.values_size, padTo_size]; ring
-  refine Base.Ntt.array_ext_getD_E (by rw [limbwise_size, hs, Base.Ntt.values_size, hsz])
+  refine Base.array_ext_getD (by rw [limbwise_size, hs, Base.Ntt.values_size, hsz])
     fun p hp ↦ ?_
   rw [limbwise_size, hs] at hp
   rw [limbwise_getD _ _ (by rw [hs]; exact hp)]

@@ -150,11 +150,6 @@ set_option maxRecDepth 100000 in
 theorem tablesShort : TablesShort := by
   unfold TablesShort; decide +kernel
 
-theorem foldl_add_eq {α : Type} (h : α → E) : ∀ (l : List α) (z : E),
-    l.foldl (fun acc a ↦ acc + h a) z = z + (l.map h).sum
-  | [], z => by simp
-  | a :: l, z => by rw [List.foldl_cons, foldl_add_eq h l, List.map_cons, List.sum_cons]; ring
-
 /-- **A form of monomials of at most two columns**, at a point where the columns are a row's values, is the form's
 value on the row. -/
 theorem formP_eval (f : Form) (cols : ℕ → Polynomial E) (row : List E) (θ : E)
@@ -162,7 +157,7 @@ theorem formP_eval (f : Form) (cols : ℕ → Polynomial E) (row : List E) (θ :
     (formP f cols).eval θ = f.evaluate row := by
   unfold formP Form.evaluate
   rw [eval_listSum, List.map_map]
-  have e := foldl_add_eq (fun mc : List ℕ × E ↦ mc.1.foldl (fun x i ↦ x * row.getD i 0) mc.2) f.terms 0
+  have e := Base.foldl_add_eq (fun mc : List ℕ × E ↦ mc.1.foldl (fun x i ↦ x * row.getD i 0) mc.2) f.terms 0
   simp only [zero_add] at e
   refine Eq.trans ?_ e.symm
   refine congrArg List.sum (List.map_congr_left fun mc hmc ↦ ?_)

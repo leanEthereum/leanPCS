@@ -341,6 +341,17 @@ theorem ready_settled_next {s : RomSim} {c : RomCache} {x : Common.KState320} {c
     · obtain rfl := List.mem_singleton.mp hd
       exact ⟨y, by rw [he]; exact forwardLookup_cons_self _ _ _, hy2⟩
 
+/-- The coordinates read at the inputs `u b` for `b :: bs`: one forward step at `u b`, then those of
+`bs`. -/
+theorem runS_mapM_oodCoord_cons {ι : Type} (u : ι → KeccakState) (b : ι) (bs : List ι)
+    (s : RomSim) (c : RomCache) :
+    runS ((b :: bs).mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c =
+      simStep (.forward (state320Equiv (u b))) s c >>= fun w ↦
+        (fun v ↦ ((oodCoord (state320Equiv.symm w.1.1) :: v.1.1, v.1.2), v.2)) <$>
+          runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) w.1.2 w.2 := by
+  rw [List.mapM_cons, runS_bind, runS_map, runS_perm]
+  simp only [bind_map_left, bind_pure_comp, runS_map]
+
 /-- **The calls of `π` at new inputs of one capacity settle them**: from a state at which the
 inputs are new and distinct, the calls leave each input an edge whose answer has its coordinate
 outside `K`, except with probability `coordError` for each. -/
@@ -367,13 +378,7 @@ theorem prEvent_not_settled_le {ι : Type} (u : ι → KeccakState) (cap : Commo
     obtain ⟨hxn, hnd'⟩ := List.nodup_cons.mp hnd
     have hx : FreshAt s c (state320Equiv (u b)) := hready _ List.mem_cons_self
     obtain ⟨next, hdist, hnext⟩ := simStep_fresh hx
-    have hrun : runS ((b :: bs).mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c =
-        simStep (.forward (state320Equiv (u b))) s c >>= fun w ↦
-          (fun v ↦ ((oodCoord (state320Equiv.symm w.1.1) :: v.1.1, v.1.2), v.2)) <$>
-            runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) w.1.2 w.2 := by
-      rw [List.mapM_cons, runS_bind, runS_map, runS_perm]
-      simp only [bind_map_left, bind_pure_comp, runS_map]
-    rw [hrun, (hdist.bind_left _).prEvent_eq, bind_map_left]
+    rw [runS_mapM_oodCoord_cons, (hdist.bind_left _).prEvent_eq, bind_map_left]
     refine (prEvent_bind_le_prEvent_add _ _
       (fun y : Common.KState320 ↦ y.2 = cap ∨ inK (oodCoord (state320Equiv.symm y)) = true) _
       (ε := bs.length * coordError) fun y hy ↦ ?_).trans ?_

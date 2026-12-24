@@ -969,6 +969,35 @@ theorem CacheRel.reprogram {e : List Bytes} {c c₁ : RomCache} {s : RomCache ×
       exact Or.inr (h3 ▸ by simp)
     · exact opened_append_hashed hg.opened before after' x h1
 
+/-- A reprogrammed point asked by the environment: `H` asked at it, then programmed, in the real
+run and in the logged run. -/
+theorem run_askE_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache)
+    (s : RomCache × List LazyEvent) :
+    runR (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ c =
+        runR (lazyOps.hash data) σ c >>= (fun z ↦ runR (lazyOps.program data digest) z.1.2 z.2) ∧
+      runL (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ s =
+        runL (lazyOps.hash data) σ s >>= fun z ↦ runL (lazyOps.program data digest) z.1.2 z.2 :=
+  ⟨runR_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ c,
+    runL_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ s⟩
+
+/-- **A pending leaf programmed is `M1`**: after `H` is asked at a leaf pending in the log and the
+leaf is programmed, the log is bad. -/
+theorem badX_of_pending {β : Type} {e : List Bytes} {data : Bytes} {s : RomCache × List LazyEvent}
+    (hp : Pending e s.2 data) (b : β) (σ : RomSim) (v : HFS.Range (.inl (hKey data))) :
+    ∀ w ∈ support (Common.roStep (.inl (hKey data)) s.1 >>= fun a ↦
+      pure ((b, σ), a.2.cacheQuery (.inl (hKey data)) v,
+        s.2 ++ [LazyEvent.hashed (hKey data)] ++ [LazyEvent.opened data])), BadX e w.2.2 := by
+  intro w hw
+  rw [mem_support_bind_iff] at hw
+  obtain ⟨r, -, hw⟩ := hw
+  rw [support_pure, Set.mem_singleton_iff] at hw
+  subst hw
+  refine Or.inl ⟨data, s.2, [LazyEvent.opened data], by simp, hp.2,
+    hp.1.mono (List.Subset.refl _) ?_⟩
+  intro x hx
+  simp only [List.append_assoc, List.cons_append, List.nil_append, List.mem_append, List.mem_cons]
+  exact Or.inl hx
+
 /-- **An environment's query runs alike in the two runs**, from related caches: the same answer
 and state of the simulator, the caches related, or the log turns bad. A reprogrammed point is
 asked of `H` first: if it is a pending leaf, the query is `M1`. -/
@@ -977,25 +1006,10 @@ theorem Coupled.envQuery (e : List Bytes) (t : ESpec.Domain) :
   rcases t with t | ⟨data, digest⟩
   · exact Coupled.ofZ ⟨liftM (ZSpec.query t), by simp [embedZ, LeanPcs.Zk.Masked.askE]⟩ e
   intro σ c s hg
-  have hR : runR (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ c =
-      runR (lazyOps.hash data) σ c >>= fun z ↦ runR (lazyOps.program data digest) z.1.2 z.2 := by
-    exact runR_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ c
-  have hL : runL (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ s =
-      runL (lazyOps.hash data) σ s >>= fun z ↦ runL (lazyOps.program data digest) z.1.2 z.2 := by
-    exact runL_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ s
-  rw [hR, hL, runR_hash, runL_hash, bind_map_left, bind_map_left]
+  rw [(run_askE_program data digest σ c s).1, (run_askE_program data digest σ c s).2, runR_hash, runL_hash, bind_map_left, bind_map_left]
   simp only [runR_program, runL_program]
   by_cases hp : Pending e s.2 data
-  · refine relTriple_of_bad fun w hw ↦ ?_
-    rw [mem_support_bind_iff] at hw
-    obtain ⟨r, -, hw⟩ := hw
-    rw [support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    refine Or.inl ⟨data, s.2, [LazyEvent.opened data], by simp, hp.2,
-      hp.1.mono (List.Subset.refl _) ?_⟩
-    intro x hx
-    simp only [List.append_assoc, List.cons_append, List.nil_append, List.mem_append, List.mem_cons]
-    exact Or.inl hx
+  · exact relTriple_of_bad (badX_of_pending hp _ _ _)
   · have hsame : c (.inl (hKey data)) = s.1 (.inl (hKey data)) :=
       hg.same _ fun x hx h ↦ hp ((hKey_injective h) ▸ hx)
     refine relTriple_bind (relTriple_roStep _ c s.1 hsame) fun p q h ↦ ?_

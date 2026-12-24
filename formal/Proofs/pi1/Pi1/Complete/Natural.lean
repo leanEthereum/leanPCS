@@ -34,31 +34,21 @@ include hpure hbind
 
 /-! ## Keccak-256 and the channel's draws -/
 
-/-- `φ` commutes with `<$>`. -/
-theorem map_natural {α β : Type} (f : α → β) (x : m α) : φ (f <$> x) = f <$> φ x :=
-  HashSig.OverPermutation.map_natural φ hpure hbind f x
-
 theorem keccakStateWith_natural (d : Bytes) :
     φ (keccakStateWith π d) = keccakStateWith (fun x ↦ φ (π x)) d := by
   unfold keccakStateWith
   exact LeanVM.Protocol.KeccakHash.absorbWith_natural φ hbind π _ _ _
 
-/-- `keccak256With` commutes with `φ`. -/
-theorem keccak256With_natural (d : Bytes) :
-    φ (keccak256With π d) = keccak256With (fun x ↦ φ (π x)) d := by
-  unfold keccak256With
-  rw [map_natural φ hpure hbind, LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
-
 /-- `keccak256RateWith` commutes with `φ`. -/
 theorem keccak256RateWith_natural (d : Bytes) :
     φ (keccak256RateWith π d) = keccak256RateWith (fun x ↦ φ (π x)) d := by
   unfold keccak256RateWith
-  rw [map_natural φ hpure hbind, keccakStateWith_natural φ hpure hbind]
+  rw [HashSig.OverPermutation.map_natural φ hpure hbind, keccakStateWith_natural φ hpure hbind]
 
 theorem sampleWith_natural (c : KeccakChannel) :
     φ (c.sampleWith π) = c.sampleWith (fun x ↦ φ (π x)) := by
   unfold KeccakChannel.sampleWith
-  rw [hbind, keccak256With_natural φ hpure hbind]
+  rw [hbind, PcsUse.keccak256With_natural φ hpure hbind]
   exact bind_congr fun _ ↦ hpure _
 
 theorem sampleWideWith_natural (c : KeccakChannel) (count : Nat) :
@@ -70,12 +60,12 @@ theorem sampleWideWith_natural (c : KeccakChannel) (count : Nat) :
 /-- `seedWith` commutes with `φ`. -/
 theorem seedWith_natural (name iv publicInput : Bytes) :
     φ (seedWith π name iv publicInput) = seedWith (fun x ↦ φ (π x)) name iv publicInput :=
-  keccak256With_natural φ hpure hbind π _
+  PcsUse.keccak256With_natural φ hpure hbind π _
 
 /-- `contractIvWith` commutes with `φ`. -/
 theorem contractIvWith_natural (shape : Shape) (programIv : Bytes) (setup : LeanPcs.Commitment) :
     φ (contractIvWith π shape programIv setup) = contractIvWith (fun x ↦ φ (π x)) shape programIv setup :=
-  keccak256With_natural φ hpure hbind π _
+  PcsUse.keccak256With_natural φ hpure hbind π _
 
 /-- `seedOf` commutes with `φ`. -/
 theorem seedOf_natural (shape : Shape) (programIv publicInput : Bytes) (f : LeanPcs.Commitment) :

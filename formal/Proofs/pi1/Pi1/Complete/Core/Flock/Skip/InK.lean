@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Flock.Skip.Defs
 public import Pi1.Complete.Core.Flock.Skip.Poly
+public import Base.Facts
 
 /-!
 # What lies in `K`
@@ -30,7 +31,7 @@ theorem inK_phi (m : Nat) : InK (Spec.Pi1.phi m) := ⟨_, (FlockSound.Uni.phi_eq
 
 theorem inK_windowDenominator (count : Nat) : InK (Spec.Pi1.windowDenominator count) := by
   unfold Spec.Pi1.windowDenominator InK
-  rw [FlockSound.Uni.tx_foldl_mul_range']
+  rw [Base.foldl_range'_mul]
   refine Subfield.inv_mem _ (Subfield.mul_mem _ (Subfield.one_mem _) (Subfield.prod_mem _ fun k _ ↦ inK_phi _))
 
 /-- **The prover's weights at a node lie in `K`.** -/

@@ -43,7 +43,7 @@ theorem eqKernel_sum (l : List E) : ∑ i ∈ range (2 ^ l.length), (eqKernel l)
         List.sum_append, List.sum_map_mul_right, List.sum_map_mul_right]
       simp only [List.map_id']
       rw [ih]
-      linear_combination r * two_eq_zero_E
+      linear_combination r * Base.two_eq_zero_E
   have hl : (eqKernel l).toList.length = 2 ^ l.length := by
     rw [Array.length_toList, UniSound.Ids.Facts.size_eqKernel]
   rw [← hl, ← hs l]
@@ -91,7 +91,7 @@ theorem eqEval_constantBits (c : List E) (hc : c.length = 11) : eqEval constantB
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj, Option.map_some, Option.getD_some,
     bitE]
   split_ifs
-  · linear_combination two_eq_zero_E
+  · linear_combination Base.two_eq_zero_E
   · ring
 
 /-! ## The walked form of the bilinear form -/

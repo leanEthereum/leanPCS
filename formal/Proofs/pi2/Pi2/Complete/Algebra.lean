@@ -62,6 +62,39 @@ theorem hCOf_top_all {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 
   rw [← sum_novE_top (vanishing_omega S), ← sum_hValues_all S w hw scalars hsat hσ h1 h2 γ]
   exact sum_congr rfl fun i hi ↦ hPoly_eval_omega S w α γ (mem_range.mp hi)
 
+/-- **Off `alphaBad`, `α` is no pole**: `α + ω_i ≠ 0` and `α + ω_σ(i) ≠ 0` for every position `i < 2^m`. -/
+theorem poles_of_not_mem_alphaBad {c : Circuit} {α : E} (hα : α ∉ alphaBad c) :
+    (∀ i < 2 ^ c.logN, α + omega i ≠ 0) ∧ (∀ i < 2 ^ c.logN, α + omega (c.sigma.getD i 0) ≠ 0) := by
+  refine ⟨fun i hi h0 ↦ hα (mem_union_left _ (mem_union_left _ (mem_image.mpr ⟨i, mem_range.mpr hi, ?_⟩))),
+    fun i hi h0 ↦ hα (mem_union_left _ (mem_union_right _ (mem_image.mpr ⟨i, mem_range.mpr hi, ?_⟩)))⟩ <;>
+  · rw [CharTwo.add_eq_zero.mp h0]; rfl
+
+/-- **`σ` maps every position to a tag** on a shaped instance (`Pi2.Sound.Facts`) whose `σ` values are below
+`2^36`: `σ(i)` is a position or a public term's tag (`omega` is injective below `2^36`). -/
+theorem sigma_mem_tags {inst : Instance} (hF : Facts inst)
+    (hσb : ∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) :
+    ∀ i < 2 ^ inst.circuit.logN,
+      inst.circuit.sigma.getD i 0 ∈ tags (2 ^ inst.circuit.logN) (pubJ inst.circuit) (tauAll inst.circuit) := by
+  have h16 : minLogStack ≤ inst.circuit.logN := hF.logN_ge
+  have h36 : inst.circuit.logN ≤ extBasis := by have := hF.logN_le; unfold extBasis; omega
+  intro i hi
+  obtain ⟨hlt, he⟩ := sigmaOf_spec inst (hF.sigma i hi)
+  rw [← omega_injOn cantorOK hlt (hσb i hi) (he.symm.trans (sigmaPoly_eval_omega h16 h36 hi))]
+  exact hF.tags i hi
+
+/-- **On the honest witness, off `alphaBad`, `h`'s top coefficient is `c(α)`** (`hCOf_top_all`): the witness holds
+π2's relation with every public term, on a shaped instance whose `σ` values are below `2^36`. -/
+theorem hCOf_top_honest {inst : Instance} (hF : Facts inst)
+    (hσb : ∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) {w : Array K} {scalars : List E}
+    (hH : Holds inst.circuit w scalars)
+    (hsat : SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) scalars (wPoly inst.circuit.logN w))
+    {α : E} (hα : α ∉ alphaBad inst.circuit) (γ : E) :
+    (hCOf inst.circuit w α γ).getD (2 ^ inst.circuit.logN - 1) 0 =
+      cOf omega (VerifierSpec.of inst.circuit).portTerms.length (tauOf (VerifierSpec.of inst.circuit))
+        (pubOf (VerifierSpec.of inst.circuit) scalars.toArray (gammasOf (VerifierSpec.of inst.circuit) γ)) α :=
+  hCOf_top_all hF.shape w hH.1 scalars hsat (sigma_mem_tags hF hσb) (poles_of_not_mem_alphaBad hα).1
+    (poles_of_not_mem_alphaBad hα).2 γ
+
 variable (g : KeccakState → KeccakState)
 
 /-- An honest commitment holds the words it was given. -/
@@ -126,6 +159,63 @@ theorem slices_flatten (reads : Bytes) (h : reads.length = 120) :
   rw [show reads.drop 80 = (reads.drop 40).drop 40 by simp [List.drop_drop], List.take_append_drop,
     List.take_append_drop, List.take_of_length_le (by omega)]
 
+/-- **D8t's claims hold on the committed words**: `W` and `Q` committed honestly (`Q` at `α, γ`), `α` off `alphaBad`,
+and the check passed at the honest head and the honest fold values at `t`: the reduction, at any `ρ`, gives
+`HonestClaims`. -/
+theorem values_honestClaims {inst : Instance} (hF : Facts inst) (hr : inst.spec.reads = [.hash, .hash, .hash])
+    (hl : inst.spec.logRow = 3) {reads : Bytes} (hreads : reads.length = 120) (publicInput : Bytes)
+    (hσb : ∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) {w : Array K}
+    (hH : Holds inst.circuit w (scalarsOf inst.spec publicInput reads))
+    (hsat : SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) (scalarsOf inst.spec publicInput reads)
+      (wPoly inst.circuit.logN w))
+    {wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape}
+    {qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩} {α γ t : E}
+    (hwW : wCom.words = stackOf _ (wWordsOf inst.circuit w))
+    (hqW : qCom.words = stackOf _ (qWordsOf inst.circuit w α γ)) (hα : α ∉ alphaBad inst.circuit)
+    (hall : valuesAll inst.spec (honestHead publicInput reads wCom.commitment qCom.commitment α γ t)
+      (Spec.Pi2.foldValues (foldInputsOf inst.circuit w t)).toArray (sigmaAt (foldInputsOf inst.circuit w t)) ≠ 0)
+    (rho : E) :
+    HonestClaims inst reads wCom qCom (valuesReduced inst.spec
+      (honestHead publicInput reads wCom.commitment qCom.commitment α γ t)
+      (Spec.Pi2.foldValues (foldInputsOf inst.circuit w t)).toArray (sigmaAt (foldInputsOf inst.circuit w t)) rho) := by
+  have S := hF.shape
+  have h16 : minLogStack ≤ inst.circuit.logN := hF.logN_ge
+  have hm16 : 16 ≤ inst.circuit.logN := h16
+  have hrow3 : inst.circuit.logRow = 3 := hl
+  have hrm : inst.circuit.logRow ≤ inst.circuit.logN := by omega
+  have hm : inst.circuit.logN + 2 ≤ extBasis := by have := hF.logN_le; unfold extBasis; omega
+  have h36 : inst.circuit.logN ≤ extBasis := by omega
+  set head := honestHead publicInput reads wCom.commitment qCom.commitment α γ t
+  set x := foldInputsOf inst.circuit w t
+  have ha : ∀ k < 2 ^ inst.circuit.logRow, at! (Spec.Pi2.foldValues x).toArray k =
+      Pi2.Sound.foldValues inst.circuit.logN inst.circuit.logRow (tableOf (wTable inst.circuit w)) t k :=
+    fun k hk ↦ foldValues_honest hrm h16 w t hk
+  obtain ⟨hlw, hls, hlq⟩ :=
+    valuesReduced_lengths inst.spec head (Spec.Pi2.foldValues x).toArray (sigmaAt x) rho hrm hm16
+  obtain ⟨h1, h2⟩ := poles_of_not_mem_alphaBad hα
+  have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
+    show max _ _ = _; unfold minLogStack; omega
+  refine ⟨List.take_append_drop _ _, Pi1.Complete.scalarOfBytes_scalarBytes _, List.take_append_drop _ _,
+    Pi1.Complete.scalarOfBytes_scalarBytes _, slices_flatten reads hreads, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [witnessShape_n h16]; exact hlw
+  · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]
+    exact witness_claim_honest hrm h16 w _ _ t ha
+  · rw [Pi2.Sound.setupShape_n h16]; exact hls
+  · exact setup_claim_honest inst.circuit h16 w t
+  · exact hlq.trans hqn.symm
+  · rw [claimAt_value _ _ (by rw [hlq]; exact hqn.symm), hqW]
+    have hQ := quotient_claim_slots_of hqn (num1 := valuesNum1 inst.spec head (Spec.Pi2.foldValues x).toArray)
+      (by omega) hall (stackOf _ (qWordsOf inst.circuit w α γ))
+    have htop := hCOf_top_honest hF hσb hH hsat hα γ
+    rw [scalarsOf_honest inst.spec hr publicInput reads hreads wCom.commitment qCom.commitment α γ t] at htop
+    have hI := iPoly_slots_honest S hrm h16 hm w hH.1 _ h1 h2 γ htop
+    rw [wPoly_eq_table h16 w] at hI
+    have hd := d8t_value S (by omega) head (Spec.Pi2.foldValues x).toArray (sigmaAt x) rho
+      (mlePoly inst.circuit.logN (tableOf (wTable inst.circuit w))) (sigmaPoly inst.circuit) _ _ _ _ hall
+      (fun y hy ↦ valuesCells_eq hrm h36 _ head _ ha hy) (sigmaAt_honest inst.circuit w t)
+      (by have e := congrArg (Polynomial.eval head.t) hI; rw [Polynomial.eval_zero] at e; exact e)
+    exact hd.trans hQ.symm
+
 end Alg
 
 open Alg
@@ -134,16 +224,9 @@ open Alg
 theorem algebraFacts_values : AlgebraFacts .values := by
   refine ⟨tBad, card_tBad, ?_⟩
   intro inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl hreads hσb hH hsat hs hh hα
-  have S := hF.shape
   have h16 : minLogStack ≤ inst.circuit.logN := hF.logN_ge
-  have h24 : inst.circuit.logN ≤ 24 := hF.logN_le
   have hl3 : inst.spec.logRow = 3 := hl
   have hrow3 : inst.circuit.logRow = 3 := hl
-  have hm16 : 16 ≤ inst.circuit.logN := h16
-  have hrm : inst.circuit.logRow ≤ inst.circuit.logN := by omega
-  have hrow5 : inst.circuit.logRow < 5 := by omega
-  have hm : inst.circuit.logN + 2 ≤ extBasis := by unfold extBasis; omega
-  have h36 : inst.circuit.logN ≤ extBasis := by omega
   have hfn : inst.spec.fold.name = Fold.values.name := by rw [hf]
   -- the stream
   have hs' : streamOf g inst claim reads w = some (stream, wCom, qCom) := by
@@ -164,8 +247,6 @@ theorem algebraFacts_values : AlgebraFacts .values := by
   rw [ehd] at hh
   obtain rfl := Option.some.inj hh
   set head := honestHead publicInput reads wCom.commitment qCom.commitment α γ t
-  have hα' : head.alpha = α := rfl
-  have ht' : head.t = t := rfl
   -- the verifier
   have hx : (Spec.Pi2.foldValues x).length = 8 := by simp [Spec.Pi2.foldValues, x, foldInputsOf, hrow3]
   have ev : Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim
@@ -176,61 +257,19 @@ theorem algebraFacts_values : AlgebraFacts .values := by
     have e := verifyWith_honest g inst hr hf hl3 claim reads hreads wCom.commitment qCom.commitment x hx
     rw [hp, ← hfn] at e
     exact e
-  have hσt : sigmaAt x = (sigmaPoly inst.circuit).eval t := sigmaAt_honest inst.circuit w t
-  have ha : ∀ k < 2 ^ inst.circuit.logRow, at! (Spec.Pi2.foldValues x).toArray k =
-      Pi2.Sound.foldValues inst.circuit.logN inst.circuit.logRow (tableOf (wTable inst.circuit w)) t k :=
-    fun k hk ↦ foldValues_honest hrm h16 w t hk
   refine ⟨fun ht ↦ ?_, fun reduced hred ↦ ?_⟩
   · rw [ev]
     split
     · rename_i h0
-      rw [hσt] at h0
-      exact absurd h0 (valuesAll_ne S h16 h24 head _ hα ht)
+      rw [sigmaAt_honest inst.circuit w t] at h0
+      exact absurd h0 (valuesAll_ne hF.shape h16 hF.logN_le head _ hα ht)
     · exact ⟨_, rfl⟩
   rw [ev] at hred
   split at hred
   · cases hred
   rename_i hall
   obtain rfl := Option.some.inj hred
-  obtain ⟨hlw, hls, hlq⟩ := valuesReduced_lengths inst.spec head (Spec.Pi2.foldValues x).toArray (sigmaAt x)
-    (Pi1.challengeOf (kg g (st3 ++ tailBytes x))) hrm hm16
-  -- the poles
-  have h1 : ∀ i < 2 ^ inst.circuit.logN, α + omega i ≠ 0 := fun i hi h0 ↦ by
-    refine hα (mem_union_left _ (mem_union_left _ (mem_image.mpr ⟨i, mem_range.mpr hi, ?_⟩)))
-    rw [hα', CharTwo.add_eq_zero.mp h0]; rfl
-  have h2 : ∀ i < 2 ^ inst.circuit.logN, α + omega (inst.circuit.sigma.getD i 0) ≠ 0 := fun i hi h0 ↦ by
-    refine hα (mem_union_left _ (mem_union_right _ (mem_image.mpr ⟨i, mem_range.mpr hi, ?_⟩)))
-    rw [hα', CharTwo.add_eq_zero.mp h0]; rfl
-  have hσ : ∀ i < 2 ^ inst.circuit.logN,
-      inst.circuit.sigma.getD i 0 ∈ tags (2 ^ inst.circuit.logN) (pubJ inst.circuit) (tauAll inst.circuit) := by
-    intro i hi
-    obtain ⟨hlt, he⟩ := sigmaOf_spec inst (hF.sigma i hi)
-    have e := omega_injOn cantorOK hlt (hσb i hi) (he.symm.trans (sigmaPoly_eval_omega h16 h36 hi))
-    rw [← e]
-    exact hF.tags i hi
-  have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
-    show max _ _ = _; unfold minLogStack; omega
-  have hscal := scalarsOf_honest inst.spec hr publicInput reads hreads wCom.commitment qCom.commitment α γ t
-  refine ⟨List.take_append_drop _ _, Pi1.Complete.scalarOfBytes_scalarBytes _, List.take_append_drop _ _,
-    Pi1.Complete.scalarOfBytes_scalarBytes _, slices_flatten reads hreads, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [witnessShape_n h16]; exact hlw
-  · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]
-    exact witness_claim_honest hrm h16 w _ _ t ha
-  · rw [Pi2.Sound.setupShape_n h16]; exact hls
-  · exact setup_claim_honest inst.circuit h16 w t
-  · exact hlq.trans hqn.symm
-  · rw [claimAt_value _ _ (by rw [hlq]; exact hqn.symm), hqW]
-    have hQ := quotient_claim_slots_of hqn (num1 := valuesNum1 inst.spec head (Spec.Pi2.foldValues x).toArray)
-      (by omega) hall (stackOf _ (qWordsOf inst.circuit w α γ))
-    have htop := hCOf_top_all S w hH.1 _ hsat hσ h1 h2 γ
-    rw [hscal] at htop
-    have hI := iPoly_slots_honest S hrm h16 hm w hH.1 _ h1 h2 γ htop
-    rw [wPoly_eq_table h16 w] at hI
-    have hd := d8t_value S hrow5 head (Spec.Pi2.foldValues x).toArray (sigmaAt x)
-      (Pi1.challengeOf (kg g (st3 ++ tailBytes x))) (mlePoly inst.circuit.logN (tableOf (wTable inst.circuit w)))
-      (sigmaPoly inst.circuit) _ _ _ _ hall (fun y hy ↦ valuesCells_eq hrm h36 _ head _ ha hy) hσt
-      (by have e := congrArg (Polynomial.eval head.t) hI; rw [Polynomial.eval_zero] at e; exact e)
-    exact hd.trans hQ.symm
+  exact values_honestClaims (α := α) (γ := γ) (t := t) hF hr hl hreads publicInput hσb hH hsat hwW hqW hα hall _
 
 end Pi2.Complete
 

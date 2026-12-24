@@ -53,7 +53,7 @@ theorem memory_rel (hR : readsAgree = true) (hF : TraceFacts trace program publi
         (mOf trace program c beta gamma t heap) (b, i)) := by
   have hu : b.leaves ≠ .unused := by rw [hk]; simp
   have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
-  obtain ⟨hr, -⟩ := block_r hF.valid hbm hu
+  obtain ⟨hr, -⟩ := HeapProof.used_block hF.valid hbm hu
   have hr' : b.r = trace.shape.logMemory := by rw [hr, hk]; rfl
   have hrows : ∀ t, b.leaves = .table t →
       2 ^ (b.r - 1) < trace.shape.tableRows.getD t 0 ∧ trace.shape.tableRows.getD t 0 ≤ 2 ^ b.r :=
@@ -115,7 +115,7 @@ theorem bytecode_rel (hR : readsAgree = true) (hF : TraceFacts trace program pub
         (mOf trace program c beta gamma t heap) (b, i)) := by
   have hu : b.leaves ≠ .unused := by rw [hk]; simp
   have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
-  obtain ⟨hr, -⟩ := block_r hF.valid hbm hu
+  obtain ⟨hr, -⟩ := HeapProof.used_block hF.valid hbm hu
   have hr' : b.r = trace.shape.logBytecode := by rw [hr, hk]; rfl
   have hrows : ∀ t, b.leaves = .table t →
       2 ^ (b.r - 1) < trace.shape.tableRows.getD t 0 ∧ trace.shape.tableRows.getD t 0 ≤ 2 ^ b.r :=

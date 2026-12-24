@@ -53,7 +53,7 @@ theorem run_interp_recordQuery {α : Type} :
     dsimp only
     have e₁ := run_interp_recordQuery (k r) (l ++ [⟨q, r⟩])
     have e₂ := run_interp_recordQuery (k r) ([] ++ [⟨q, r⟩])
-    erw [e₁, e₂, Functor.map_map]
+    rw [e₁, e₂, Functor.map_map]
     simp only [List.nil_append, List.append_assoc]
 
 /-- **The record of a sequence** is the record of the first computation, then that of the second,
@@ -236,6 +236,25 @@ theorem verifyBytesWith_cost (logInvRate : ℕ) (bytes proof : List UInt8) :
     exact LeanPcs.VCalls.cost_bind
       (LeanPcs.VCalls.verifyFoldsWithHash_cost hashCost keccak256With_cost _ _ _ _)
       (fun _ ↦ LeanPcs.VCalls.cost_pure _ 0) le_rfl
+
+/-- A frame whose PIOP contract answers nothing is refused. -/
+theorem frameAccepts_none (pso : List Spec.Bytes → Rpm.Comp Spec.Bytes) (data : Spec.Bytes)
+    (openings : List (Spec.Bytes × Spec.Bytes)) :
+    Security.Frame.frameAccepts (fun _ ↦ pure none) pso data openings = pure false := by
+  unfold Security.Frame.frameAccepts
+  split
+  · rfl
+  · rfl
+
+/-- A monad morphism `φ` commutes with Keccak-256 on bytes: computed over `π` and mapped by `φ`, it is Keccak-256
+over `φ ∘ π`. -/
+theorem keccak256With_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
+    (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
+    (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
+    (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) (d : Spec.Bytes) :
+    φ (Spec.keccak256With π d) = Spec.keccak256With (fun x ↦ φ (π x)) d := by
+  simp only [Spec.keccak256With, HashSig.OverPermutation.map_natural φ hpure hbind,
+    LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
 
 end PcsUse
 

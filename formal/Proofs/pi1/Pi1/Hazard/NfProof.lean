@@ -21,7 +21,7 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m]
 /-- **The prefix before its merges is its normal form** at a valid shape. -/
 theorem reduceRels_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List E) :
     (reduceRels shape pw : ChannelM m (RelsOut E)) = nfRels shape pw := by
-  unfold reduceRels nfRels
+  unfold reduceRels nfRels Pi1.Complete.Glue.prefixReads
   simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq, zero_eq,
     const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
     tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq,
@@ -54,14 +54,8 @@ theorem reduceRels_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List
     rcases hb : block.leaves with _ | _ | t | _ <;> simp [hb]
   simp only [pure_bind]
   refine bind_congr fun late ↦ ?_
-  have hfr : ∀ (st : Array (TablePart E) × Array (Relation E)) (step : Array (TablePart E) × Array (Relation E) →
-      KeccakVm.Table → List E → Array (TablePart E) × Array (Relation E)),
-      foldReads step tableReadsE KeccakVm.tables st (tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount,
-        bytecodePull, heapValue, constraintValue]) = foldReads step tableReadsE KeccakVm.tables st tv :=
-    fun st step ↦ foldReads_append _ _ _ _ _ _ htv
-  have hd7 : (tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount, bytecodePull, heapValue,
-      constraintValue]).drop (KeccakVm.tables.map tableReadsE).sum = [memoryFinalCount, address, memoryPull,
-      bytecodeFinalCount, bytecodePull, heapValue, constraintValue] := List.drop_left' htv
+  obtain ⟨hfr, hd7⟩ := tableReads_seven htv memoryFinalCount address memoryPull bytecodeFinalCount bytecodePull
+    heapValue constraintValue
   simp only [outRelsE, mainRelsE, heapRelationsE, hfr, hd7, List.getD_cons_succ, List.getD_cons_zero]
   simp only [heapBlockStepE_fields]
 

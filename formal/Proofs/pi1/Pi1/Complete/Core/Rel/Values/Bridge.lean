@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import Pi1.Basic
 public import Pi1.Stack.Basis
 public import Spec.Pi1.Prover
 import Pi1.Complete.Core.Rel.Quot.On
@@ -23,27 +24,6 @@ import Pi1.Complete.Core.Rel.Quot.On
 namespace Pi1.Complete.Core.Values
 
 open LeanVM.Parameters Finset Spec.Pi1 Spec.Pi1.Prover Pi1.Stack
-
-/-! ## `log2Ceil` of a power of two -/
-
-/-- `log2Ceil (2^r) = r`. -/
-theorem log2Ceil_pow (r : ℕ) : log2Ceil (2 ^ r) = r := by
-  unfold log2Ceil
-  rcases r with _ | r
-  · simp
-  · have h2 : ¬ 2 ^ (r + 1) ≤ 1 := by
-      have := Nat.one_lt_two_pow (n := r + 1) (by omega)
-      omega
-    simp only [h2, ↓reduceIte]
-    have hne : 2 ^ (r + 1) - 1 ≠ 0 := by
-      have := Nat.one_lt_two_pow (n := r + 1) (by omega)
-      omega
-    have hlo : r ≤ Nat.log2 (2 ^ (r + 1) - 1) := (Nat.le_log2 hne).mpr (by
-      rw [pow_succ]
-      have := Nat.one_le_two_pow (n := r)
-      omega)
-    have hhi : Nat.log2 (2 ^ (r + 1) - 1) < r + 1 := (Nat.log2_lt hne).mpr (by omega)
-    omega
 
 /-! ## The fold as a sum -/
 

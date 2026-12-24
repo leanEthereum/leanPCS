@@ -4,6 +4,7 @@ module
 public import Membership.F0.Kc3.Secret
 public import LeanVM.Parameters.Field
 public import Base.Field.F64
+public import Base.Field.Facts
 
 @[expose] public section
 
@@ -24,18 +25,13 @@ open LeanVM.Parameters
 /-- A bit as an element of `E`. -/
 def bE (b : Bool) : E := if b then 1 else 0
 
-/-- `2 = 0` in `E`. -/
-theorem two_eq_zero : (2 : E) = 0 := CharTwo.two_eq_zero
-
-theorem add_self (a : E) : a + a = 0 := CharTwo.add_self_eq_zero a
-
 /-- **The gate on bits, over `E`**: `Y + C + X·C` of three bits is the bit `Y ⊕ (C ∧ ¬X)`. -/
 theorem gate_bE (x y c : Bool) : bE y + bE c + bE x * bE c = bE (Spec.Membership.gateBits x y c) := by
-  cases x <;> cases y <;> cases c <;> simp [bE, Spec.Membership.gateBits, add_self]
+  cases x <;> cases y <;> cases c <;> simp [bE, Spec.Membership.gateBits, Base.add_self_E]
 
 /-- **An input row's value is a bit**: `v + v + v + v·v = 0` in characteristic two is `v (1 + v) = 0`. -/
 theorem bit_of_input (a : E) (h : a + a + a + a * a = 0) : a = 0 ∨ a = 1 := by
-  have h' : a * (a + 1) = 0 := by linear_combination h - a * two_eq_zero
+  have h' : a * (a + 1) = 0 := by linear_combination h - a * Base.two_eq_zero_E
   rcases mul_eq_zero.mp h' with h0 | h1
   · exact Or.inl h0
   · right

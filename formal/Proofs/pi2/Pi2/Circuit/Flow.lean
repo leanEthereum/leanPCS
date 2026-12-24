@@ -3,6 +3,7 @@ module
 public import Pi2.Circuit.Sem
 public import Spec.Pi2.Compile.Builder
 public import Pi2.Circuit.Poly
+public import Base.Facts
 
 /-!
 # π2's compiled circuit: every placement of a value carries one word
@@ -53,9 +54,10 @@ termination_by n - i
 /-- **A polynomial reads only its cells.** -/
 theorem poly_eval_congr (p : Layout.Poly) {f g : Nat → K} (h : ∀ r ∈ p.reads, f r = g r) : p.eval f = p.eval g := by
   unfold Layout.Poly.eval
-  rw [foldl_add_eq (fun (x : Nat × Nat × K) ↦ x.2.2 * (f x.1 * f x.2.1)),
-    foldl_add_eq (fun (x : Nat × K) ↦ x.2 * f x.1), foldl_add_eq (fun (x : Nat × Nat × K) ↦ x.2.2 * (g x.1 * g x.2.1)),
-    foldl_add_eq (fun (x : Nat × K) ↦ x.2 * g x.1)]
+  rw [Base.foldl_add_eq (fun (x : Nat × Nat × K) ↦ x.2.2 * (f x.1 * f x.2.1)),
+    Base.foldl_add_eq (fun (x : Nat × K) ↦ x.2 * f x.1),
+    Base.foldl_add_eq (fun (x : Nat × Nat × K) ↦ x.2.2 * (g x.1 * g x.2.1)),
+    Base.foldl_add_eq (fun (x : Nat × K) ↦ x.2 * g x.1)]
   unfold Layout.Poly.reads at h
   have hl : p.linear.map (fun (x : Nat × K) ↦ x.2 * f x.1) = p.linear.map (fun (x : Nat × K) ↦ x.2 * g x.1) := by
     apply List.map_congr_left

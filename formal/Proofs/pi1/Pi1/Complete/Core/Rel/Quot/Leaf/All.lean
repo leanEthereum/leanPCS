@@ -88,7 +88,7 @@ theorem leafQuotOf_honest {trace : Trace} {program : Spec.KeccakVm.Program} {wei
       leafNumOf trace program heap weights beta b = nov 0 basisSize q * digitPoly b.r) ∧
       (leafQuotOf trace program heap weights beta b).holds = true ∧
       (leafQuotOf trace program heap weights beta b).fits = true := by
-  obtain ⟨hr, ht⟩ := block_r hv hb hl
+  obtain ⟨hr, ht⟩ := HeapProof.used_block hv hb hl
   unfold leafQuotOf leafNumOf leafCountOf
   cases hk : b.leaves with
   | memory =>

@@ -15,7 +15,7 @@ witness when `A` answers no two tagged SHAKE256-320 messages alike (`ShakeInj`):
 honest trees have one root are equal (`underRoot_unique`). The root's tree gives the leaves (`levelsOf_inj`,
 `rootOf_inj`), the leaves the level-`0` word's rows, the rows the words (`stackWordFast_inj`: each lane's additive
 transform undone stage by stage on its first `2^κ` positions, `nttStage_inj`), and the words the witness
-(`Pi2.Complete.valueAt_subsetSums`).
+(`Pi2.Sound.valueAt_subsetSums`).
 -/
 
 @[expose] public section
@@ -43,11 +43,6 @@ theorem stackWordFast_len (μ R : ℕ) (stack : Array K) (x : ℕ) :
   unfold LeanVM.Prover.stackWordFast LeanVM.Prover.stackWordFast.stackWordOf
   simp
 
-/-- A successful `mapM` keeps the length. -/
-theorem mapM_length {α β : Type} {f : α → Option β} {l : List α} {bs : List β} (h : l.mapM f = some bs) :
-    bs.length = l.length :=
-  ((Pi2.Sound.mapM_option_some_iff f l bs).mp h).length_eq.symm
-
 section Tree
 
 variable {A : Bytes → Option Digest320} (hA : ShakeInj A)
@@ -72,8 +67,8 @@ theorem levelsOf_inj : ∀ (k : ℕ) (L₁ L₂ : Array Digest320) (ls₁ ls₂ 
     obtain rfl : L₁ :: rest₁ = ls₁ := Option.some.inj e₁
     obtain rfl : L₂ :: rest₂ = ls₂ := Option.some.inj e₂
     rw [Pi1.Complete.Bad.getD_toArray_cons, Pi1.Complete.Bad.getD_toArray_cons] at hr
-    have hl₁ := mapM_length hps₁
-    have hl₂ := mapM_length hps₂
+    have hl₁ := Base.length_mapM_option hps₁
+    have hl₂ := Base.length_mapM_option hps₂
     simp only [List.length_range] at hl₁ hl₂
     have hp : ps₁.toArray = ps₂.toArray :=
       levelsOf_inj k _ _ _ _ (by simpa using hl₁) (by simpa using hl₂) hrest₁ hrest₂ hr
@@ -107,8 +102,8 @@ theorem rootOf_inj {h : ℕ} {word₁ word₂ : Word} {r : Digest320} (h₁ : Pi
   simp only [Pi2.Sound.rootOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h₁ h₂
   obtain ⟨ls₁, hls₁, lv₁, hlv₁, e₁⟩ := h₁
   obtain ⟨ls₂, hls₂, lv₂, hlv₂, e₂⟩ := h₂
-  have hl₁ := mapM_length hls₁
-  have hl₂ := mapM_length hls₂
+  have hl₁ := Base.length_mapM_option hls₁
+  have hl₂ := Base.length_mapM_option hls₂
   simp only [List.length_range] at hl₁ hl₂
   have hL : ls₁.toArray = ls₂.toArray :=
     levelsOf_inj hA h _ _ _ _ (by simpa using hl₁) (by simpa using hl₂) hlv₁ hlv₂
@@ -323,9 +318,9 @@ theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.l
   -- The words are the witnesses' `B` coefficients; their values on `V_m` are the witnesses.
   have hval : ∀ i < 2 ^ c.logN, w₁.getD i 0 = w₂.getD i 0 := by
     intro i hi
-    have e₁ := Pi2.Complete.valueAt_subsetSums c.logN h36 (Spec.Membership.padTo w₁ (2 ^ c.logN))
+    have e₁ := Pi2.Sound.valueAt_subsetSums h36 (Spec.Membership.padTo w₁ (2 ^ c.logN))
       (by rw [Spec.Membership.padTo, Array.size_ofFn]) hi
-    have e₂ := Pi2.Complete.valueAt_subsetSums c.logN h36 (Spec.Membership.padTo w₂ (2 ^ c.logN))
+    have e₂ := Pi2.Sound.valueAt_subsetSums h36 (Spec.Membership.padTo w₂ (2 ^ c.logN))
       (by rw [Spec.Membership.padTo, Array.size_ofFn]) hi
     have hW : (wWordsOf c w₁).toList = (wWordsOf c w₂).toList := by
       have hsz : ∀ w : Array K, (wWordsOf c w).size = 2 ^ c.logN := fun w ↦ by

@@ -1,6 +1,7 @@
 -- New here: the prover's coordinates `y(x)` are additive and read a point's bits (π1's quotients, completeness).
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.Quot.Basic
 public import Pi1.Ids.FunctionalsData
 public import Pi1.Stack.BetaAgree
@@ -132,7 +133,7 @@ theorem Ypoly_eval (row : Array K) (n : ℕ) (x : K) : (Ypoly row n).eval (ofK x
     exact map_sum ofKHom f s
   rw [this]
   refine Finset.sum_congr rfl fun m _ ↦ ?_
-  rw [eval_mul, eval_C, eval_pow, eval_X, ofK_mul']
+  rw [eval_mul, eval_C, eval_pow, eval_X, ofK_mul]
   congr 1
   exact (map_pow ofKHom x _).symm
 
@@ -180,10 +181,6 @@ theorem coordOK_sum (row : Array K) (r : ℕ) (x : K) :
   have hm' := Finset.mem_range.mp hm
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (show m < r by omega),
     Option.map_some, Option.getD_some, frobK_eq, Array.getD_eq_getD_getElem?, Array.getElem?_toList]
-
-/-- There are `r` coordinate functionals. -/
-theorem size_coordinateFunctionals (r : ℕ) : (Spec.Pi1.coordinateFunctionals r).size = r := by
-  unfold Spec.Pi1.coordinateFunctionals; simp
 
 /-- `Pi1.Ids.cfCheck`'s sum is `ycoord`, on a row of `r` words. -/
 theorem cfCheck_sum (row : Array K) (r : ℕ) (x : K) (hrow : row.size = r) :

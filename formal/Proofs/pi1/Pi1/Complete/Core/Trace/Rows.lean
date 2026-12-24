@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Trace.Run
 public import KeccakVmProofs.Tables
 public import Pi1.Complete.Core.Trace.Copies.Sha3
+public import Base.Field.Facts
 
 /-!
 # The honest trace's rows
@@ -83,25 +84,56 @@ theorem widths' : (tables[0]?.getD default).width = 15 ∧ (tables[1]?.getD defa
 theorem countCols (j : Fin 6) : (tables.getD j default).countColumns = KeccakVmProofs.Tables.counts j :=
   (KeccakVmProofs.Tables.countColumns_eq j).trans (KeccakVmProofs.Tables.inst_counts j)
 
-/-- `1 + 1 = 0` in `K`. -/
-theorem two_eq_zero : (1 : K) + 1 = 0 := by decide
+/-- `readWords_facts` with the read words' multiplicities as a list, each nonzero. -/
+theorem readWords_mults {env : TraceEnv} (hp : PowOk env) {addrs : List K} {reads : Array ℕ} {out : List (E × K)}
+    {reads' : Array ℕ} (h : readWords env addrs reads = some (out, reads')) :
+    out.length = addrs.length ∧ (∀ x ∈ out.map (·.2), x ≠ 0) ∧ reads'.size = reads.size := by
+  obtain ⟨hl, hnz, hsz⟩ := readWords_facts hp _ _ _ _ h
+  refine ⟨hl, fun x hx ↦ ?_, hsz⟩
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+  exact hnz y hy
+
+/-- **`JUMP`'s row is a row of its table**: its counters nonzero, its two constraints (`b = v_cond · w` and
+`v_cond · (b + 1) = 0`, `w` the condition's inverse). -/
+theorem jump_rowOk {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc ≠ 0) {reads : Array ℕ}
+    {oc od of : K} {row : List K} {next : K × K} {reads' : Array ℕ}
+    (h : instrRow env pc fp bc reads (.jump oc od of) = some (row, next, reads')) :
+    RowOk (Instr.jump oc od of).opcode.index row ∧ reads'.size = reads.size := by
+  obtain ⟨-, -, -, -, w4, -⟩ := widths'
+  simp only [instrRow, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨⟨rs, r1⟩, hrs, he⟩ := h
+  simp only [Option.pure_def, Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, -, rfl⟩ := he
+  obtain ⟨hl, hM, hsz⟩ := readWords_mults hp hrs
+  simp only [List.length_cons, List.length_nil] at hl
+  match rs, hl, hM with
+  | [x, y, z], _, hM =>
+    refine ⟨⟨by simp [w4, Instr.opcode, Opcode.index], fun c hc ↦ ?_, fun _ ↦ ?_⟩, hsz⟩
+    · rw [show (Instr.jump oc od of).opcode.index = ((4 : Fin 6) : ℕ) from rfl, countCols] at hc
+      simp only [KeccakVmProofs.Tables.counts, List.mem_cons, List.not_mem_nil, or_false] at hc
+      apply counters_of [pc, fp, oc, od, of, x.1.c0, y.1.c0, z.1.c0] _ [_, _] _ hM hbc <;> simp <;> omega
+    · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.getD_cons_succ,
+        List.getD_cons_zero]
+      by_cases h0 : x.1.c0 = 0
+      · simp [h0]
+      · simp only [h0, ↓reduceIte]
+        rw [mul_inv_cancel₀ h0, Base.add_self_K 1, mul_zero]
+        exact ⟨Base.add_self_K 1, rfl⟩
 
 /-- **`instrRow`'s rows are rows of their tables**. -/
 theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc ≠ 0) {reads : Array ℕ}
     {ins : Instr} {row : List K} {next : K × K} {reads' : Array ℕ}
     (h : instrRow env pc fp bc reads ins = some (row, next, reads')) :
     RowOk ins.opcode.index row ∧ reads'.size = reads.size := by
-  obtain ⟨w0, w1, w2, w3, w4, w5⟩ := widths'
+  obtain ⟨w0, w1, w2, w3, -, w5⟩ := widths'
   cases ins with
   | xor oA oB oC | mulNative oA oB oC =>
     simp only [instrRow, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨⟨rs, r1⟩, hrs, he⟩ := h
     simp only [Option.pure_def, Option.some.injEq, Prod.mk.injEq] at he
     obtain ⟨rfl, -, rfl⟩ := he
-    obtain ⟨hl, hnz, hsz⟩ := readWords_facts hp _ _ _ _ hrs
+    obtain ⟨hl, hM, hsz⟩ := readWords_mults hp hrs
     simp only [List.length_cons, List.length_nil] at hl
-    have hM : ∀ x ∈ rs.map (·.2), x ≠ 0 := by
-      intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx; exact hnz y hy
     refine ⟨⟨by simp [limbs, hl, w0, w1, Instr.opcode, Opcode.index], fun c hc ↦ ?_,
       fun h ↦ absurd h (by simp [Instr.opcode, Opcode.index, opJump])⟩, hsz⟩
     first
@@ -114,10 +146,8 @@ theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc �
     obtain ⟨⟨rs, r1⟩, hrs, he⟩ := h
     simp only [Option.pure_def, Option.some.injEq, Prod.mk.injEq] at he
     obtain ⟨rfl, -, rfl⟩ := he
-    obtain ⟨hl, hnz, hsz⟩ := readWords_facts hp _ _ _ _ hrs
+    obtain ⟨hl, hM, hsz⟩ := readWords_mults hp hrs
     simp only [List.length_cons, List.length_nil] at hl
-    have hM : ∀ x ∈ rs.map (·.2), x ≠ 0 := by
-      intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx; exact hnz y hy
     refine ⟨⟨by simp [limbs, hl, w2, Instr.opcode, Opcode.index], fun c hc ↦ ?_,
       fun h ↦ absurd h (by simp [Instr.opcode, Opcode.index, opJump])⟩, hsz⟩
     rw [show (Instr.setConstant o k).opcode.index = ((2 : Fin 6) : ℕ) from rfl, countCols] at hc
@@ -128,50 +158,25 @@ theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc �
     obtain ⟨⟨rp, r1⟩, hrp, ⟨rs, r2⟩, hrs, he⟩ := h
     simp only [Option.pure_def, Option.some.injEq, Prod.mk.injEq] at he
     obtain ⟨rfl, -, rfl⟩ := he
-    obtain ⟨hl1, hnz1, hsz1⟩ := readWords_facts hp _ _ _ _ hrp
-    obtain ⟨hl2, hnz2, hsz2⟩ := readWords_facts hp _ _ _ _ hrs
+    obtain ⟨hl1, hM1, hsz1⟩ := readWords_mults hp hrp
+    obtain ⟨hl2, hM2, hsz2⟩ := readWords_mults hp hrs
     simp only [List.length_cons, List.length_nil] at hl1 hl2
     have hM : ∀ x ∈ (rp ++ rs).map (·.2), x ≠ 0 := by
-      intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-      rcases List.mem_append.mp hy with hy | hy
-      · exact hnz1 y hy
-      · exact hnz2 y hy
+      rw [List.map_append]
+      exact fun x hx ↦ (List.mem_append.mp hx).elim (hM1 x) (hM2 x)
     refine ⟨⟨by simp [limbs, hl1, hl2, w3, Instr.opcode, Opcode.index], fun c hc ↦ ?_,
       fun h ↦ absurd h (by simp [Instr.opcode, Opcode.index, opJump])⟩, by rw [hsz2, hsz1]⟩
     rw [show (Instr.deref o1 o2 o3 mode).opcode.index = ((3 : Fin 6) : ℕ) from rfl, countCols] at hc
     simp only [KeccakVmProofs.Tables.counts, List.mem_cons, List.not_mem_nil, or_false] at hc
     apply counters_of _ _ [] _ hM hbc <;> simp [limbs, hl1, hl2] <;> omega
-  | jump oc od of =>
-    simp only [instrRow, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨⟨rs, r1⟩, hrs, he⟩ := h
-    simp only [Option.pure_def, Option.some.injEq, Prod.mk.injEq] at he
-    obtain ⟨rfl, -, rfl⟩ := he
-    obtain ⟨hl, hnz, hsz⟩ := readWords_facts hp _ _ _ _ hrs
-    simp only [List.length_cons, List.length_nil] at hl
-    have hM : ∀ x ∈ rs.map (·.2), x ≠ 0 := by
-      intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx; exact hnz y hy
-    match rs, hl, hM with
-    | [x, y, z], _, hM =>
-      refine ⟨⟨by simp [w4, Instr.opcode, Opcode.index], fun c hc ↦ ?_, fun _ ↦ ?_⟩, hsz⟩
-      · rw [show (Instr.jump oc od of).opcode.index = ((4 : Fin 6) : ℕ) from rfl, countCols] at hc
-        simp only [KeccakVmProofs.Tables.counts, List.mem_cons, List.not_mem_nil, or_false] at hc
-        apply counters_of [pc, fp, oc, od, of, x.1.c0, y.1.c0, z.1.c0] _ [_, _] _ hM hbc <;> simp <;> omega
-      · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.getD_cons_succ,
-          List.getD_cons_zero]
-        by_cases h0 : x.1.c0 = 0
-        · simp [h0]
-        · simp only [h0, ↓reduceIte]
-          rw [mul_inv_cancel₀ h0, two_eq_zero, mul_zero]
-          exact ⟨two_eq_zero, rfl⟩
+  | jump oc od of => exact jump_rowOk hp hbc h
   | sha3 om0 om1 om2 om3 otail ocap oout =>
     simp only [instrRow, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨⟨rs, r1⟩, hrs, he⟩ := h
     simp only [Option.pure_def, Option.some.injEq, Prod.mk.injEq] at he
     obtain ⟨rfl, -, rfl⟩ := he
-    obtain ⟨hl, hnz, hsz⟩ := readWords_facts hp _ _ _ _ hrs
+    obtain ⟨hl, hM, hsz⟩ := readWords_mults hp hrs
     simp only [List.length_append, List.length_map, List.length_range, stateCells] at hl
-    have hM : ∀ x ∈ rs.map (·.2), x ≠ 0 := by
-      intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx; exact hnz y hy
     refine ⟨⟨by simp [Pi1.Complete.Core.Trace.Copies.length_stateLanes, hl, w5, Instr.opcode, Opcode.index], fun c hc ↦ ?_,
       fun h ↦ absurd h (by simp [Instr.opcode, Opcode.index, opJump])⟩, hsz⟩
     rw [show (Instr.sha3 om0 om1 om2 om3 otail ocap oout).opcode.index = ((5 : Fin 6) : ℕ) from rfl,

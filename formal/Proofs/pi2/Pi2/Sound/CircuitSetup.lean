@@ -14,8 +14,9 @@ table's polynomial as π2's verifier reads it takes `σ`'s points on `V_m`:
 * `bSum_subsetSumsF`: the `B` coefficients `b_k = Σ_(j ⊆ k) a_j` against the `B` basis `Π_l (k_l ? d_l : 1 + d_l)`
   are the novel coefficients `a` against the novel basis `Π_(bit l of j) d_l` (characteristic two), by the top
   variable;
-* `valueAt_setupWords`: position `i`'s value of the setup's words is `ω_(σ(i))`, by `Base.Ntt.Transform`'s
-  transform (`values_getD_K`, `values_coefficients_K`) and its points being π2's (`membership_point_eq`);
+* `valueAt_subsetSums`: the `B` coefficients of any `2^m` values on `V_m` take those values, by `Base.Ntt.Transform`'s
+  transform (`values_getD_K`, `values_coefficients_K`) and its points being π2's (`membership_point_eq`); so
+  (`valueAt_setupWords`) position `i`'s value of the setup's words is `ω_(σ(i))`;
 * `sigmaPolyOf_eval_omega`: the setup's polynomial sends `ω_i` to `ω_(σ(i))`.
 -/
 
@@ -182,35 +183,29 @@ theorem setupShape_n {c : Circuit} (h16 : minLogStack ≤ c.logN) : c.setupShape
   show max c.logN minLogStack = c.logN
   exact max_eq_left h16
 
-/-- **Position `i`'s value of the setup's words is `ω_(σ(i))`.** -/
-theorem valueAt_setupWords (c : Circuit) (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis) {i : ℕ}
-    (hi : i < 2 ^ c.logN) : valueAt c.logN (setupWords c).toList i = point (c.sigma.getD i 0) := by
-  set m := c.logN with hm
-  set vals : Array K := Array.ofFn (n := 2 ^ m) fun i ↦ point (c.sigma.getD i.val 0) with hvals
+/-- **`B` coefficients of values on `V_m` take those values**: the subset sums of the novel coefficients of `2^m`
+values `vals` (`Spec.Membership.coefficients`), read at `i < 2^m` (`valueAt`), give `vals[i]`. -/
+theorem valueAt_subsetSums {m : ℕ} (h36 : m ≤ extBasis) (vals : Array K) (hv : vals.size = 2 ^ m) {i : ℕ}
+    (hi : i < 2 ^ m) :
+    valueAt m (subsetSums m (Spec.Membership.coefficients m 0 vals)).toList i = vals.getD i 0 := by
   set co := Spec.Membership.coefficients m 0 vals with hco
-  have hvs : vals.size = 2 ^ m := Array.size_ofFn
-  have hcs : co.size = 2 ^ m := by rw [hco, Base.Ntt.coefficients_size, hvs]
+  have hcs : co.size = 2 ^ m := by rw [hco, Base.Ntt.coefficients_size, hv]
   have hB : Base.Ntt.CantorUpTo m := Base.Ntt.cantorUpTo h36
   -- The words are the subset sums of the novel coefficients.
-  have hw : ∀ k < 2 ^ m, (setupWords c).toList.getD k 0 = ssF m (fun q ↦ co.getD q 0) k := by
+  have hw : ∀ k < 2 ^ m, (subsetSums m co).toList.getD k 0 = ssF m (fun q ↦ co.getD q 0) k := by
     intro k hk
-    have hk' : k < 2 ^ c.setupShape.n := by rw [setupShape_n h16]; exact hk
-    rw [List.getD_eq_getElem?_getD, Vector.getElem?_toList, Vector.getElem?_eq_getElem hk', Option.getD_some]
-    unfold setupWords
-    simp only [Vector.getElem_ofFn]
+    rw [List.getD_eq_getElem?_getD, Array.getElem?_toList, ← Array.getD_eq_getD_getElem?]
     exact subsetSums_getD co m k (by rw [hcs]; exact hk)
   -- The digits of `ω_i`.
   set d : ℕ → K := fun l ↦ point (i >>> l) with hd
-  have hval : valueAt m (setupWords c).toList i = ∑ j ∈ range (2 ^ m), co.getD j 0 * nBasis m j d := by
+  have hval : valueAt m (subsetSums m co).toList i = ∑ j ∈ range (2 ^ m), co.getD j 0 * nBasis m j d := by
     rw [← bSum_subsetSumsF d m]
     unfold valueAt bBasis
     exact sum_congr rfl fun k hk ↦ by rw [hw k (mem_range.mp hk)]
   -- Membership's transform: the novel coefficients evaluate to the values.
-  have hv := Base.Ntt.values_getD_K hB h36 0 co hcs hi
-  rw [hco, Base.Ntt.values_coefficients_K m 0 vals hvs, ← hco] at hv
-  have hvi : vals.getD i 0 = point (c.sigma.getD i 0) := by
-    rw [hvals, getD_ofFn _ hi]
-  rw [hval, ← hvi, hv]
+  have hv' := Base.Ntt.values_getD_K hB h36 0 co hcs hi
+  rw [hco, Base.Ntt.values_coefficients_K m 0 vals hv, ← hco] at hv'
+  rw [hval, hv']
   refine sum_congr rfl fun j _ ↦ ?_
   rw [mul_comm]
   congr 1
@@ -218,6 +213,25 @@ theorem valueAt_setupWords (c : Circuit) (h16 : minLogStack ≤ c.logN) (h36 : c
   refine prod_congr rfl fun l hl ↦ ?_
   rw [zero_add, Base.Ntt.iterate_point hB h36 hi (mem_range.mp hl).le, membership_point_eq]
   simp only [d, Nat.shiftRight_eq_div_pow]
+
+/-- **Position `i`'s value of the setup's words is `ω_(σ(i))`.** -/
+theorem valueAt_setupWords (c : Circuit) (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis) {i : ℕ}
+    (hi : i < 2 ^ c.logN) : valueAt c.logN (setupWords c).toList i = point (c.sigma.getD i 0) := by
+  -- The setup's words are the subset sums of the novel coefficients of `σ`'s points, below `2^logN`.
+  have hw : ∀ k < 2 ^ c.logN, (setupWords c).toList.getD k 0 = (subsetSums c.logN (Spec.Membership.coefficients
+      c.logN 0 (Array.ofFn (n := 2 ^ c.logN) fun j ↦ point (c.sigma.getD j.val 0)))).toList.getD k 0 := by
+    intro k hk
+    have hk' : k < 2 ^ c.setupShape.n := by rw [setupShape_n h16]; exact hk
+    rw [List.getD_eq_getElem?_getD, Vector.getElem?_toList, Vector.getElem?_eq_getElem hk', Option.getD_some,
+      List.getD_eq_getElem?_getD, Array.getElem?_toList, ← Array.getD_eq_getD_getElem?]
+    unfold setupWords
+    simp only [Vector.getElem_ofFn]
+  have hval : valueAt c.logN (setupWords c).toList i =
+      valueAt c.logN (subsetSums c.logN (Spec.Membership.coefficients c.logN 0
+        (Array.ofFn (n := 2 ^ c.logN) fun j ↦ point (c.sigma.getD j.val 0)))).toList i := by
+    unfold valueAt
+    exact sum_congr rfl fun k hk ↦ by rw [hw k (mem_range.mp hk)]
+  rw [hval, valueAt_subsetSums h36 _ Array.size_ofFn hi, getD_ofFn _ hi]
 
 /-- **The setup's polynomial sends `ω_i` to `ω_(σ(i))`** on `V_m`. -/
 theorem sigmaPolyOf_eval_omega (inst : Instance) (h16 : minLogStack ≤ inst.circuit.logN)

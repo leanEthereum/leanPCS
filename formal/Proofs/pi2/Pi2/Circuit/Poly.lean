@@ -5,6 +5,7 @@ public import Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.Abel
 public import Mathlib.Tactic.Ring
+public import Base.Facts
 
 /-!
 # π2's circuit: what a built polynomial evaluates to
@@ -31,8 +32,6 @@ def _root_.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K
 /-- The word of lane `1` is `1`. -/
 theorem ofLane_one : K.ofLane 1 = 1 := rfl
 
-theorem ofLane_xor (a b : UInt64) : K.ofLane (a ^^^ b) = K.ofLane a + K.ofLane b := rfl
-
 theorem sem_insertTerm (cells : Nat → K) (key : Nat × Nat) (k : UInt64) (l : List ((Nat × Nat) × UInt64)) :
     ((PolyBuilder.insertTerm key k l).map (termValue cells)).sum =
       termValue cells (key, k) + (l.map (termValue cells)).sum := by
@@ -45,7 +44,7 @@ theorem sem_insertTerm (cells : Nat → K) (key : Nat × Nat) (k : UInt64) (l : 
     · have h' : key' = key := by simpa using h
       subst h'
       simp only [h, ↓reduceIte]
-      simp only [List.map_cons, List.sum_cons, termValue, ofLane_xor, add_mul]
+      simp only [List.map_cons, List.sum_cons, termValue, Base.ofLane_xor, add_mul]
       abel
     · simp only [h, Bool.false_eq_true, ↓reduceIte]
       split
@@ -88,13 +87,6 @@ theorem sem_quadratic (p : PolyBuilder) (cells : Nat → K) (a b : Nat) (k : UIn
     rw [ih, sem_insertTerm]
     abel
 
-/-- A fold adding `f x` is the initial value plus the sum of the `f x`. -/
-theorem foldl_add_eq {α : Type} (f : α → K) (l : List α) (init : K) :
-    l.foldl (fun acc x ↦ acc + f x) init = init + (l.map f).sum := by
-  induction l generalizing init with
-  | nil => simp
-  | cons x rest ih => rw [List.foldl_cons, ih, List.map_cons, List.sum_cons, add_assoc]
-
 /-- A sum over a `filterMap` is a sum over the list, dropped entries counting `0`. -/
 theorem sum_filterMap {α β : Type} (f : α → Option β) (g : β → K) (h : α → K)
     (hf : ∀ x, (f x).elim 0 g = h x) (l : List α) : ((l.filterMap f).map g).sum = (l.map h).sum := by
@@ -111,8 +103,8 @@ linear and quadratic terms parted. -/
 theorem build_eval (p : PolyBuilder) (cells : Nat → K) : p.build.eval cells = p.sem cells := by
   unfold Spec.Pi2.Layout.Poly.eval PolyBuilder.build PolyBuilder.sem
   simp only
-  rw [foldl_add_eq (fun (x : Nat × Nat × K) ↦ x.2.2 * (cells x.1 * cells x.2.1)),
-    foldl_add_eq (fun (x : Nat × K) ↦ x.2 * cells x.1)]
+  rw [Base.foldl_add_eq (fun (x : Nat × Nat × K) ↦ x.2.2 * (cells x.1 * cells x.2.1)),
+    Base.foldl_add_eq (fun (x : Nat × K) ↦ x.2 * cells x.1)]
   simp only [zero_add]
   -- Both parts as sums over the terms.
   have hlin := sum_filterMap (fun ((a, b), k) ↦ if k == 0 || b != linearKey then none else some (a, K.ofLane k))

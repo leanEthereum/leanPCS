@@ -2,6 +2,7 @@
 module
 
 public import LeanVM.Parameters.Field
+public import Base.Field.Facts
 public import Common.FieldLaws
 public import Security.Probability
 public import Mathlib.Algebra.BigOperators.Intervals
@@ -12,7 +13,7 @@ public import Mathlib.Control.Lawful
 # Generic facts
 
 Lemmas on lists, arrays, folds, monads, probabilities and the fields `K`, `E` that several packages' proofs use, each
-stated once here (none mentions a definition of the proofs' packages).
+stated once here (none mentions a definition of the proofs' packages); the fields' own facts are in `Base.Field.Facts`.
 -/
 
 @[expose] public section
@@ -112,6 +113,11 @@ theorem sum_two_pow_range (m : ℕ) : ∑ l ∈ range m, 2 ^ l + 1 = 2 ^ m := by
   | zero => simp
   | succ m ih => rw [sum_range_succ, pow_succ]; omega
 
+/-- Squaring `m` times is the power `2^m`. -/
+theorem iterate_square {M : Type*} [Monoid M] (x : M) : ∀ m : ℕ, (fun y : M ↦ y * y)^[m] x = x ^ 2 ^ m
+  | 0 => by rw [Function.iterate_zero_apply, pow_zero, pow_one]
+  | m + 1 => by rw [Function.iterate_succ_apply', iterate_square x m, ← pow_two, ← pow_mul, pow_succ]
+
 /-- `forIn` in `Id` whose every step yields `g` is the left fold of `g`. -/
 theorem forIn_id_yield {α β : Type} (l : List α) (init : β) (f : α → β → Id (ForInStep β))
     (g : β → α → β) (h : ∀ a b, f a b = pure (.yield (g b a))) :
@@ -147,6 +153,69 @@ theorem getD_ofFn' {α : Type} {n : ℕ} (f : Fin n → α) (i : ℕ) (d : α) :
     (Array.ofFn f).getD i d = if h : i < n then f ⟨i, h⟩ else d := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   split_ifs <;> rfl
+
+/-- Folding `acc + f x` over `l` from `a` gives `a` plus the sum of `f` over `l`. -/
+theorem foldl_add_eq {M α : Type} [AddCommMonoid M] (f : α → M) :
+    ∀ (l : List α) (a : M), l.foldl (fun acc x ↦ acc + f x) a = a + (l.map f).sum
+  | [], a => by simp
+  | x :: l, a => by rw [List.foldl_cons, foldl_add_eq f l, List.map_cons, List.sum_cons, add_assoc]
+
+/-- Folding `acc * f k` over `List.range' s m` from `a` gives `a` times the product of `f (s + k)` over
+`range m`. -/
+theorem foldl_range'_mul {R : Type} [CommMonoid R] (f : ℕ → R) : ∀ (m s : ℕ) (a : R),
+    (List.range' s m).foldl (fun acc k ↦ acc * f k) a = a * ∏ k ∈ range m, f (s + k)
+  | 0, _, a => by simp
+  | m + 1, s, a => by
+    rw [List.range'_succ, List.foldl_cons, foldl_range'_mul f m (s + 1), prod_range_succ']
+    simp only [add_zero]
+    rw [prod_congr rfl fun k _ ↦ show f (s + 1 + k) = f (s + (k + 1)) by rw [add_assoc, add_comm 1 k], mul_assoc,
+      mul_comm (f s)]
+
+/-- Arrays of equal size whose entries agree (`getD … 0`) are equal. -/
+theorem array_ext_getD {α : Type} [Zero α] {a b : Array α} (hs : a.size = b.size)
+    (h : ∀ p < a.size, a.getD p 0 = b.getD p 0) : a = b := by
+  refine Array.ext hs fun i h1 h2 ↦ ?_
+  have := h i h1
+  simpa [Array.getD_eq_getD_getElem?, h1, h2] using this
+
+/-- An entry of `l.zipIdx n` has its first component in `l`. -/
+theorem mem_of_mem_zipIdx {α : Type} : ∀ {l : List α} {n : ℕ} {x : α × ℕ}, x ∈ l.zipIdx n → x.1 ∈ l
+  | [], _, _, h => by simp at h
+  | a :: l, n, x, h => by
+    rw [List.zipIdx_cons, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (mem_of_mem_zipIdx h)
+
+/-- A fold that puts one entry in front of the accumulator for each element adds the list's length. -/
+theorem length_foldl_cons {α β : Type} (g : List α → β → α) :
+    ∀ (l : List β) (acc : List α), (l.foldl (fun acc x ↦ g acc x :: acc) acc).length = acc.length + l.length
+  | [], _ => by simp
+  | x :: l, acc => by
+    rw [List.foldl_cons, length_foldl_cons g l]
+    simp only [List.length_cons]
+    omega
+
+/-- A successful `mapM` in `Option` keeps the length. -/
+theorem length_mapM_option {α β : Type} {f : α → Option β} :
+    ∀ {l : List α} {r : List β}, l.mapM f = some r → r.length = l.length
+  | [], r, h => by
+    simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at h; subst h; rfl
+  | a :: l, r, h => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨b, -, bs, hbs, rfl⟩ := h
+    simp [length_mapM_option hbs]
+
+/-- Bit `z` of a lane read by a shift and a mask is the bit of its number. -/
+theorem testBit_lane (w : UInt64) (z : ℕ) (hz : z < 64) :
+    (w >>> z.toUInt64 &&& 1 = 1) ↔ w.toNat.testBit z = true := by
+  rw [← UInt64.toNat_inj, UInt64.toNat_and, UInt64.toNat_shiftRight]
+  have hz' : z.toUInt64.toNat % 64 = z := by
+    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']
+    omega
+  rw [hz', UInt64.toNat_one, Nat.and_one_is_mod, Nat.testBit, Nat.one_and_eq_mod_two]
+  rcases Nat.mod_two_eq_zero_or_one (w.toNat >>> z) with h | h <;> simp [h]
 
 end Base
 

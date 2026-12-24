@@ -344,6 +344,12 @@ theorem drop_length_add {α : Type} (A B : List α) (i : Nat) : (A ++ B).drop (A
   | nil => simp
   | cons a A ih => simp [Nat.add_right_comm, ih]
 
+/-- A list followed by one value: its first `n = l.length` values are the list, its value at `n` the one added. -/
+theorem take_getD_append_singleton {α : Type} (l : List α) (a d : α) {n : Nat} (h : l.length = n) :
+    (l ++ [a]).take n = l ∧ (l ++ [a]).getD n d = a := by
+  subst h
+  simp [List.getD_eq_getElem?_getD]
+
 /-- `foldReads` ignores values past those it reads. -/
 theorem foldReads_append {σ α : Type} (step : σ → α → List E → σ) (k : α → Nat) :
     ∀ (l : List α) (s : σ) (vs rest : List E), vs.length = (l.map k).sum →
@@ -354,6 +360,15 @@ theorem foldReads_append {σ α : Type} (step : σ → α → List E → σ) (k 
     simp only [foldReads]
     rw [List.take_append_of_le_length (by omega), List.drop_append_of_le_length (by omega),
       foldReads_append step k l _ _ _ (by simp; omega)]
+
+/-- **The tables' values, then seven**: the tables' reads ignore the seven values after theirs, which are what
+follows them. -/
+theorem tableReads_seven {tv : List E} (htv : tv.length = (KeccakVm.tables.map tableReadsE).sum) (a b c d e f g : E) :
+    (∀ {σ : Type} (st : σ) (step : σ → KeccakVm.Table → List E → σ),
+      foldReads step tableReadsE KeccakVm.tables st (tv ++ [a, b, c, d, e, f, g]) =
+        foldReads step tableReadsE KeccakVm.tables st tv) ∧
+    (tv ++ [a, b, c, d, e, f, g]).drop (KeccakVm.tables.map tableReadsE).sum = [a, b, c, d, e, f, g] :=
+  ⟨fun _ _ ↦ foldReads_append _ _ _ _ _ _ htv, List.drop_left' htv⟩
 
 /-- `heapBlockStepE` on the fields of `MainRels` it reads. -/
 def heapBlockFieldsE (h : Nat) (active w : List E) (parts : List (TablePart E))
@@ -376,18 +391,279 @@ theorem ObsEq.nextScalars_bind {γ : Type} (n : Nat) {g h : List E → ChannelM 
   rw [nextScalars_eq_vec, bind_map_left, bind_map_left]
   exact ObsEq.bind_right _ fun r ↦ hgh r.1 r.2
 
-/-! ## The link -/
+/-! ## The verifier's front: the row counts, `C1`, Flock, `C2` -/
 
-theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List E) :
-    ObsEq (Spec.Pi1.reduce (S := E) (M := ChannelM m) shape pw) (runW (prog shape pw) (layout shape)) := by
+/-- **The rounds before the values at `t`**: round `0` (the row counts, `C1`), Flock's, `C2`'s. -/
+def frontRounds (shape : Shape) : List Compose.RoundSpec :=
+  ⟨true, shape.heights.length + 1, 3⟩ :: (flockRounds shape ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩])
+
+/-- π1-rec4's rounds are the front's, the values' at `t`, then the batch's. -/
+theorem rounds_eq_front (shape : Shape) :
+    rounds shape = frontRounds shape ++ ⟨false, valuesCount, 3⟩ :: batchRounds (batchVars shape) := by
+  simp [rounds, frontRounds]
+
+/-- The front's rounds followed by `rest`, written out round by round. -/
+theorem frontRounds_append (shape : Shape) (rest : List Compose.RoundSpec) :
+    frontRounds shape ++ rest = ⟨true, shape.heights.length + 1, 3⟩ :: (⟨false, 8, 0⟩ ::
+      (List.replicate (14 + kappa shape) ⟨false, 2, 0⟩ ++ ⟨false, 2, 0⟩ :: (List.replicate 11 ⟨false, 2, 0⟩ ++
+        ⟨true, Spec.Pi1.kBits + 1, 4⟩ :: rest))) := by
+  rw [frontRounds, flockRounds_eq]
+  simp
+
+/-- **The transcript before `C2`'s round**: round `0`'s (the row counts `ints`, `C1`'s root and out-of-domain answer,
+the bus draw), then Flock's (the coset values and `z`, the zerocheck's rounds, `v_a, v_b` and `α`, the lincheck's). -/
+def frontDone (ints : List E) (root1 : Option (E × E)) (ood1 : E) (bus coset : List E) (z : E)
+    (zc : List (List E × E)) (vab : List E) (alpha : E) (lc : List (List E × E)) : Done :=
+  [((root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
+    List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ [(((none, vab) : UMsg), [alpha])] ++
+    List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc
+
+section Front
+
+variable (shape : Shape) {ints : List E} {root1 : Option (E × E)} {ood1 : E} {bus coset : List E} {z : E}
+  {zc : List (List E × E)} {vab : List E} {alpha : E} {lc : List (List E × E)}
+
+/-- The front's transcript has `c2Round shape` rounds. -/
+theorem length_frontDone (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) :
+    (frontDone ints root1 ood1 bus coset z zc vab alpha lc).length = c2Round shape := by
+  simp [frontDone, hzc, hlc, c2Round_eq]
+  omega
+
+/-- After the front, round `c2Round shape` is the next one. -/
+theorem roundAt_frontDone (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (r : UMsg × List E)
+    (rest : Done) : roundAt (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ r :: rest) (c2Round shape) = r := by
+  have hl : (frontDone ints root1 ood1 bus coset z zc vab alpha lc).length = c2Round shape :=
+    length_frontDone shape hzc hlc
+  rw [roundAt, ← hl, List.getD_append_right _ _ _ _ le_rfl, Nat.sub_self]
+  rfl
+
+/-- The first `c2Round shape` rounds of a transcript that starts with the front are the front. -/
+theorem take_frontDone (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (rest : Done) :
+    (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ rest).take (c2Round shape) =
+      frontDone ints root1 ood1 bus coset z zc vab alpha lc := by
+  have hl : (frontDone ints root1 ood1 bus coset z zc vab alpha lc).length = c2Round shape :=
+    length_frontDone shape hzc hlc
+  rw [← hl, List.take_left]
+
+/-! The rounds a whole transcript reads after the front: `C2`'s round `c`, the values' round `v`, then the batch's
+`rest`. -/
+
+/-- Round `0` of a whole transcript is the front's first. -/
+theorem roundAt_front_zero (c v : UMsg × List E) (rest : Done) :
+    roundAt (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ [c] ++ [v] ++ rest) 0 =
+      ((root1, ints ++ [ood1]), bus) := rfl
+
+/-- Round `c2Round shape` of a whole transcript is `C2`'s. -/
+theorem roundAt_front_c2 (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (c v : UMsg × List E)
+    (rest : Done) :
+    roundAt (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ [c] ++ [v] ++ rest) (c2Round shape) = c := by
+  simp only [List.append_assoc, List.singleton_append]
+  exact roundAt_frontDone shape hzc hlc _ _
+
+/-- Round `c2Round shape + 1` of a whole transcript is the values'. -/
+theorem roundAt_front_vals (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (c v : UMsg × List E)
+    (rest : Done) :
+    roundAt (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ [c] ++ [v] ++ rest) (c2Round shape + 1) = v := by
+  have hl : (frontDone ints root1 ood1 bus coset z zc vab alpha lc).length = c2Round shape :=
+    length_frontDone shape hzc hlc
+  simp only [List.append_assoc, List.singleton_append]
+  rw [roundAt, ← hl, List.getD_append_right _ _ _ _ (by omega), show ∀ a : Nat, a + 1 - a = 1 by omega]
+  rfl
+
+/-- The rounds of a whole transcript after the values' are `rest`. -/
+theorem drop_front (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (c v : UMsg × List E) (rest : Done) :
+    (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ [c] ++ [v] ++ rest).drop (c2Round shape + 2) = rest := by
+  have hl : (frontDone ints root1 ood1 bus coset z zc vab alpha lc).length = c2Round shape :=
+    length_frontDone shape hzc hlc
+  simp only [List.append_assoc, List.singleton_append]
+  rw [← hl, drop_length_add]
+  rfl
+
+/-- The front written as the rounds Flock's lemmas read: round `0`, the skip's, the zerocheck's, `v_a, v_b`'s, the
+lincheck's. -/
+theorem frontDone_append (rest : Done) : frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ rest =
+    ((root1, ints ++ [ood1]), bus) :: (((none, coset) : UMsg), [z]) ::
+      (List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ (((none, vab) : UMsg), [alpha]) ::
+        (List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc ++ rest)) := by
+  simp [frontDone]
+
+/-- **Flock's point** read off a transcript that starts with the front is Flock's output on what it read. -/
+theorem flockPointE_frontDone (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (rest : Done) :
+    flockPointE (kappa shape) (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ rest) =
+      flockOutE (shape.heights.getD KeccakVm.opSha3 0) bus[3]! coset z zc vab alpha lc := by
+  rw [frontDone_append, flockPointE_eq _ _ _ _ _ _ _ (by simpa using hzc) (by simpa using hlc)]
+  simp [valsChal, Function.comp_def]
+  rfl
+/-- Flock's point read off a whole transcript (the front, `C2`'s round, the values', then `rest`). -/
+theorem flockPointE_front (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (c v : UMsg × List E)
+    (rest : Done) :
+    flockPointE (kappa shape) (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ [c] ++ [v] ++ rest) =
+      flockOutE (shape.heights.getD KeccakVm.opSha3 0) bus[3]! coset z zc vab alpha lc := by
+  simp only [List.append_assoc]
+  exact flockPointE_frontDone shape hzc hlc _
+
+
+
+/-- **Flock's zero** in `C2`'s round, after the front, is Flock's terminal check on what it read. -/
+theorem flockZeroE_frontDone (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (slices : List E) :
+    flockZeroE (kappa shape) (frontDone ints root1 ood1 bus coset z zc vab alpha lc) slices =
+      flockTermE (shape.heights.getD KeccakVm.opSha3 0) bus[3]! coset z zc vab alpha lc slices := by
+  rw [← List.append_nil (frontDone ..), frontDone_append,
+    flockZeroE_eq _ _ _ _ _ _ _ (by simpa using hzc) (by simpa using hlc)]
+  simp [valsChal, kappa, Function.comp_def]
+  rfl
+
+
+/-- **`C2`'s round requires Flock's zero**: after the front, the chain program's zero on `C2`'s message (the `64`
+slices, then the out-of-domain answer) is Flock's terminal check. -/
+theorem prog_zeros_c2 (pw : List E) (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11)
+    (root2 : Option (E × E)) (slices : List E) (ood2 : E) (hsl : slices.length = 64) :
+    (prog shape pw).zeros (frontDone ints root1 ood1 bus coset z zc vab alpha lc) (root2, slices ++ [ood2]) =
+      [flockTermE (shape.heights.getD KeccakVm.opSha3 0) bus[3]! coset z zc vab alpha lc slices] := by
+  have hl : (frontDone ints root1 ood1 bus coset z zc vab alpha lc).length = c2Round shape :=
+    length_frontDone shape hzc hlc
   have hc2 := c2Round_eq shape
-  unfold Spec.Pi1.reduce
-  simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq,
-    zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
-    tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq, combine_eq, target_eq,
-    batch_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, bind_map_left]
-  unfold runW
-  rw [prog_rounds, rounds_eq, runRoundsW_cons]
+  simp only [prog, hl, show c2Round shape ≠ 0 by omega, ↓reduceIte]
+  rw [List.take_left' (by simpa [Spec.Pi1.kBits] using hsl), flockZeroE_frontDone shape hzc hlc]
+
+/-- **`C2`'s round runs as the verifier's reads**, observationally: after the front, the `64` slices, Flock's zero,
+`C2`'s root and out-of-domain answer and the point draw of five, then `K`, against `C2`'s round then `rest` and `T`,
+whenever `K` matches them on the transcript for every `64` slices. -/
+theorem c2_obsEq {γ : Type} (pw : List E) (rest : List Compose.RoundSpec) (hzc : zc.length = 14 + kappa shape)
+    (hlc : lc.length = 11) (K : List E → E × E → E → List E → ChannelM m γ) (T : Done → ChannelM m γ)
+    (hK : ∀ slices root2 ood2 pointDraw, slices.length = 64 →
+      ObsEq (K slices root2 ood2 pointDraw) (runRoundsW (prog shape pw) (layout shape) rest
+        (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ [((some root2, slices ++ [ood2]), pointDraw)]) >>= T)) :
+    ObsEq (do
+        let slices ← nextScalars (S := E) (M := ChannelM m) 64
+        Channel.requireZero (S := E) (M := ChannelM m)
+          (flockTermE (shape.heights.getD KeccakVm.opSha3 0) bus[3]! coset z zc vab alpha lc slices)
+        let root2 ← Channel.nextRoot (S := E) (M := ChannelM m)
+        let ood2 ← Channel.nextScalar (S := E) (M := ChannelM m)
+        let pointDraw ← Channel.sampleWide (S := E) (M := ChannelM m) 5
+        K slices root2 ood2 pointDraw)
+      (runRoundsW (prog shape pw) (layout shape) (⟨true, Spec.Pi1.kBits + 1, 4⟩ :: rest)
+        (frontDone ints root1 ood1 bus coset z zc vab alpha lc) >>= T) := by
+  have hl : (frontDone ints root1 ood1 bus coset z zc vab alpha lc).length = c2Round shape :=
+    length_frontDone shape hzc hlc
+  rw [runRoundsW_cons, hl, readRound_root _ _ _ _ (layout_c2 shape).1]
+  simp only [(layout_c2 shape).2.1, (layout_c2 shape).2.2,
+    show Spec.Pi1.kBits = 64 from rfl, show (64 : Nat) + 1 - 64 = 1 from rfl, nextScalars_one, bind_map_left,
+    bind_assoc, pure_bind, Draw.run]
+  refine ObsEq.nextScalars_bind 64 fun slices hsl ↦ ?_
+  rw [requireZero_bind]
+  refine (obsEq_requireZeros_read _ _ zeroBlind_nextRoot _).trans (ObsEq.bind_right _ fun root2 ↦ ?_)
+  refine (obsEq_requireZeros_read _ _ zeroBlind_nextScalar _).trans (ObsEq.bind_right _ fun ood2 ↦ ?_)
+  rw [prog_zeros_c2 shape pw hzc hlc _ _ _ hsl]
+  exact ObsEq.bind_right _ fun _ ↦ ObsEq.bind_right _ fun pointDraw ↦ hK slices root2 ood2 pointDraw hsl
+end Front
+
+/-- **The values' round** of the chain program, after `C2`'s: it reads the `valuesCount` values, requires no zero and
+draws four wide challenges. -/
+theorem runRoundsW_vals (shape : Shape) (pw : List E) (rest : List Compose.RoundSpec) (done : Done)
+    (h : done.length = c2Round shape + 1) :
+    runRoundsW (m := m) (prog shape pw) (layout shape) (⟨false, valuesCount, 3⟩ :: rest) done = (do
+      let vals ← nextScalars (S := E) (M := ChannelM m) valuesCount
+      let late ← Channel.sampleWide (S := E) (M := ChannelM m) 4
+      runRoundsW (prog shape pw) (layout shape) rest (done ++ [(((none, vals) : UMsg), late)])) := by
+  have hc2 := c2Round_eq shape
+  rw [runRoundsW_cons, h, readRound_noRoot _ _ _ _ (layout_vals shape).1 (layout_vals shape).2.1]
+  simp only [prog_zeros_mid shape pw done _ (by omega) (by omega), (layout_vals shape).2.2, requireZeros_nil,
+    bind_map_left, pure_bind, Draw.run]
+
+/-- **Flock's rounds run as its reads**, observationally: after round `0`, the coset values and `z`, the zerocheck's
+`14 + κ` rounds, `v_a, v_b` and `α`, the lincheck's `11` rounds, then `K`, against Flock's rounds then `rest` and `T`,
+whenever `K` matches them on the front's transcript for rounds of those lengths. -/
+theorem flock_obsEq {γ : Type} (shape : Shape) (pw : List E) (rest : List Compose.RoundSpec) (ints : List E)
+    (root1 : Option (E × E)) (ood1 : E) (bus : List E)
+    (K : List E → E → List (List E × E) → List E → E → List (List E × E) → ChannelM m γ) (T : Done → ChannelM m γ)
+    (hK : ∀ coset z zc vab alpha lc, zc.length = 14 + kappa shape → lc.length = 11 →
+      ObsEq (K coset z zc vab alpha lc) (runRoundsW (prog shape pw) (layout shape) rest
+        (frontDone ints root1 ood1 bus coset z zc vab alpha lc) >>= T)) :
+    ObsEq (do
+        let coset ← nextScalars (S := E) (M := ChannelM m) 8
+        let z ← Channel.sample (S := E) (M := ChannelM m)
+        let zc ← (List.range (14 + shape.heights.getD KeccakVm.opSha3 0)).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+        let vab ← nextScalars (S := E) (M := ChannelM m) 2
+        let alpha ← Channel.sample (S := E) (M := ChannelM m)
+        let lc ← (List.range 11).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+        K coset z zc vab alpha lc)
+      (runRoundsW (prog shape pw) (layout shape) (⟨false, 8, 0⟩ :: (List.replicate (14 + kappa shape) ⟨false, 2, 0⟩ ++
+        ⟨false, 2, 0⟩ :: (List.replicate 11 ⟨false, 2, 0⟩ ++ rest))) [((root1, ints ++ [ood1]), bus)] >>= T) := by
+  have hc2 := c2Round_eq shape
+  -- The skip's round: the coset values, `z`.
+  rw [runRoundsW_cons]
+  simp only [List.length_singleton]
+  have hz1 : ∀ msg, (prog shape pw).zeros [((root1, ints ++ [ood1]), bus)] msg = [] :=
+    fun msg ↦ prog_zeros_mid shape pw _ msg (by simp) (by simp; omega)
+  rw [readRound_noRoot _ 1 8 0 (layout_plain shape 1 le_rfl (by omega)).1 (layout_plain shape 1 le_rfl (by omega)).2.1]
+  simp only [hz1, (layout_plain shape 1 le_rfl (by omega)).2.2, requireZeros_nil]
+  simp only [bind_map_left, pure_bind, Draw.run, bind_assoc]
+  refine ObsEq.bind_right _ fun coset ↦ ObsEq.bind_right _ fun z ↦ ?_
+  -- The zerocheck's rounds.
+  rw [runRoundsW_append, runRoundsW_flock shape pw _ _ (by simp) (by simp; omega)]
+  simp only [bind_map_left, bind_assoc]
+  refine ObsEq.mapM_bind _ _ fun zc hzc ↦ ?_
+  simp only [List.length_range] at hzc
+  replace hzc : zc.length = 14 + kappa shape := hzc
+  -- `v_a, v_b`, `α`.
+  rw [runRoundsW_cons]
+  have hl4 : ([((root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
+      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc).length = 16 + kappa shape := by
+    simp [hzc]; omega
+  have hz4 : ∀ msg, (prog shape pw).zeros ([((root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
+      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc) msg = [] :=
+    fun msg ↦ prog_zeros_mid shape pw _ msg (by omega) (by omega)
+  rw [hl4, readRound_noRoot _ _ 2 0 (layout_plain shape _ (by omega) (by omega)).1
+    (layout_plain shape _ (by omega) (by omega)).2.1]
+  simp only [hz4, (layout_plain shape (16 + kappa shape) (by omega) (by omega)).2.2, requireZeros_nil,
+    bind_map_left, pure_bind, Draw.run, bind_assoc]
+  refine ObsEq.bind_right _ fun vab ↦ ObsEq.bind_right _ fun alpha ↦ ?_
+  -- The lincheck's rounds.
+  rw [runRoundsW_append, runRoundsW_flock shape pw _ _ (by simp) (by simp [hzc]; omega)]
+  simp only [bind_map_left, bind_assoc]
+  refine ObsEq.mapM_bind _ _ fun lc hlc ↦ ?_
+  simp only [List.length_range] at hlc
+  exact hK coset z zc vab alpha lc hzc hlc
+
+/-- **The verifier's front runs as the chain program's first rounds**, observationally: the row counts with their
+checks, `C1`'s root and out-of-domain answer, the bus draw, Flock's reads and its zero, `C2`'s root and out-of-domain
+answer and the point draw, then `K`, against the front's rounds then `rest` and `T`, whenever `K` on what was read
+matches `rest` and `T` on the transcript (the row counts `ints`, `zc`, `lc` and the `slices` of their lengths). -/
+theorem front_obsEq {γ : Type} (shape : Shape) (pw : List E) (rest : List Compose.RoundSpec)
+    (K : List (List E) → E × E → E → List E → List E → E → List (List E × E) → List E → E → List (List E × E) →
+      List E → E × E → E → List E → ChannelM m γ) (T : Done → ChannelM m γ)
+    (hK : ∀ ints root1 ood1 bus coset z zc vab alpha lc slices root2 ood2 pointDraw,
+      ints.length = shape.heights.length → zc.length = 14 + kappa shape → lc.length = 11 → slices.length = 64 →
+      ObsEq (K (countBitsE shape.heights ints) root1 ood1 bus coset z zc vab alpha lc slices root2 ood2 pointDraw)
+        (runRoundsW (prog shape pw) (layout shape) rest
+          (frontDone ints (some root1) ood1 bus coset z zc vab alpha lc ++
+            [((some root2, slices ++ [ood2]), pointDraw)]) >>= T)) :
+    ObsEq (do
+        let countBits ← shape.heights.mapM fun r ↦ do
+          let count ← Channel.nextInteger (S := E) (M := ChannelM m) 4
+          Channel.requireZero (S := E) (M := ChannelM m) (eBits count (r + 1) 32)
+          Channel.requireZero (S := E) (M := ChannelM m) (eBits count r 1 * eBits count 0 r)
+          pure ((List.range (r + 1)).map fun b ↦ eBits count b 1)
+        let root1 ← Channel.nextRoot (S := E) (M := ChannelM m)
+        let ood1 ← Channel.nextScalar (S := E) (M := ChannelM m)
+        let bus ← Channel.sampleWide (S := E) (M := ChannelM m) 4
+        let coset ← nextScalars (S := E) (M := ChannelM m) 8
+        let z ← Channel.sample (S := E) (M := ChannelM m)
+        let zc ← (List.range (14 + shape.heights.getD KeccakVm.opSha3 0)).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+        let vab ← nextScalars (S := E) (M := ChannelM m) 2
+        let alpha ← Channel.sample (S := E) (M := ChannelM m)
+        let lc ← (List.range 11).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+        let slices ← nextScalars (S := E) (M := ChannelM m) 64
+        Channel.requireZero (S := E) (M := ChannelM m)
+          (flockTermE (shape.heights.getD KeccakVm.opSha3 0) bus[3]! coset z zc vab alpha lc slices)
+        let root2 ← Channel.nextRoot (S := E) (M := ChannelM m)
+        let ood2 ← Channel.nextScalar (S := E) (M := ChannelM m)
+        let pointDraw ← Channel.sampleWide (S := E) (M := ChannelM m) 5
+        K countBits root1 ood1 bus coset z zc vab alpha lc slices root2 ood2 pointDraw)
+      (runRoundsW (prog shape pw) (layout shape) (frontRounds shape ++ rest) [] >>= T) := by
+  have hc2 := c2Round_eq shape
+  rw [frontRounds_append, runRoundsW_cons]
   simp only [List.length_nil, bind_assoc]
   -- Round 0: the row counts, `C1`'s root and out-of-domain answer, the wide draw of four.
   refine (countBits_obsEq shape.heights _).trans ?_
@@ -410,81 +686,35 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
   refine ObsEq.bind_right _ fun _ ↦ ?_
   rw [layout_draw_zero]
   refine ObsEq.bind_right _ fun bus ↦ ?_
-  -- Flock: the skip's round, the zerocheck's, `v_a, v_b`, the lincheck's.
-  rw [runRoundsW_cons]
-  simp only [List.nil_append, List.length_singleton]
-  have hz1 : ∀ msg, (prog shape pw).zeros [((some root1, ints ++ [ood1]), bus)] msg = [] :=
-    fun msg ↦ prog_zeros_mid shape pw _ msg (by simp) (by simp; omega)
-  rw [readRound_noRoot _ 1 8 0 (layout_plain shape 1 le_rfl (by omega)).1 (layout_plain shape 1 le_rfl (by omega)).2.1]
-  simp only [hz1, (layout_plain shape 1 le_rfl (by omega)).2.2, requireZeros_nil]
-  simp only [bind_map_left, pure_bind, Draw.run, bind_assoc]
-  refine ObsEq.bind_right _ fun coset ↦ ObsEq.bind_right _ fun z ↦ ?_
-  rw [runRoundsW_append, runRoundsW_flock shape pw _ _ (by simp) (by simp; omega)]
-  simp only [bind_map_left, bind_assoc]
-  refine ObsEq.mapM_bind _ _ fun zc hzc ↦ ?_
-  simp only [List.length_range] at hzc
-  replace hzc : zc.length = 14 + kappa shape := hzc
-  rw [runRoundsW_cons]
-  have hl4 : ([((some root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc).length = 16 + kappa shape := by
-    simp [hzc]; omega
-  have hz4 : ∀ msg, (prog shape pw).zeros ([((some root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc) msg = [] :=
-    fun msg ↦ prog_zeros_mid shape pw _ msg (by omega) (by omega)
-  rw [hl4, readRound_noRoot _ _ 2 0 (layout_plain shape _ (by omega) (by omega)).1
-    (layout_plain shape _ (by omega) (by omega)).2.1]
-  simp only [hz4, (layout_plain shape (16 + kappa shape) (by omega) (by omega)).2.2, requireZeros_nil,
-    bind_map_left, pure_bind, Draw.run, bind_assoc]
-  refine ObsEq.bind_right _ fun vab ↦ ObsEq.bind_right _ fun alpha ↦ ?_
-  rw [runRoundsW_append, runRoundsW_flock shape pw _ _ (by simp) (by simp [hzc]; omega)]
-  simp only [bind_map_left, bind_assoc]
-  refine ObsEq.mapM_bind _ _ fun lc hlc ↦ ?_
-  simp only [List.length_range] at hlc
-  -- `C2`'s round: the slices, `C2`'s root and out-of-domain answer, Flock's zero, the wide draw of five.
-  rw [runRoundsW_cons]
-  have hl1 : ([((some root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ [(((none, vab) : UMsg), [alpha])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc).length = c2Round shape := by
-    simp [hzc, hlc]; omega
-  rw [hl1, readRound_root _ _ _ _ (layout_c2 shape).1]
-  simp only [(layout_c2 shape).2.1, (layout_c2 shape).2.2,
-    show Spec.Pi1.kBits = 64 from rfl, show (64 : Nat) + 1 - 64 = 1 from rfl, nextScalars_one, bind_map_left, bind_assoc, pure_bind, Draw.run]
-  refine ObsEq.nextScalars_bind 64 fun slices hsl ↦ ?_
-  rw [requireZero_bind]
-  refine (obsEq_requireZeros_read _ _ zeroBlind_nextRoot _).trans (ObsEq.bind_right _ fun root2 ↦ ?_)
-  refine (obsEq_requireZeros_read _ _ zeroBlind_nextScalar _).trans (ObsEq.bind_right _ fun ood2 ↦ ?_)
-  have hzf : (prog shape pw).zeros ([((some root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ [(((none, vab) : UMsg), [alpha])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc) (some root2, slices ++ [ood2]) =
-      [flockTermE (shape.heights.getD KeccakVm.opSha3 0) bus[3]! coset z zc vab alpha lc slices] := by
-    have hne : c2Round shape ≠ 0 := by omega
-    simp only [prog, hl1, hne, ↓reduceIte, List.cons.injEq, and_true]
-    rw [List.take_left' (by simpa [Spec.Pi1.kBits] using hsl)]
-    have hD : [((some root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
-        List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ [(((none, vab) : UMsg), [alpha])] ++
-        List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc =
-        ((some root1, ints ++ [ood1]), bus) :: (((none, coset) : UMsg), [z]) ::
-          (List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ (((none, vab) : UMsg), [alpha]) ::
-            (List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc ++ [])) := by simp
-    rw [hD, flockZeroE_eq _ _ _ _ _ _ _ (by simpa using hzc) (by simpa using hlc)]
-    simp [valsChal, kappa, Function.comp_def]
-    rfl
-  rw [hzf]
-  refine ObsEq.bind_right _ fun _ ↦ ObsEq.bind_right _ fun pointDraw ↦ ?_
+  -- Flock's rounds, then `C2`'s.
+  rw [List.nil_append]
+  apply flock_obsEq
+  intro coset z zc vab alpha lc hzc hlc
+  apply c2_obsEq shape pw rest hzc hlc
+  intro slices root2 ood2 pointDraw hsl
+  exact hK ints root1 ood1 bus coset z zc vab alpha lc slices root2 ood2 pointDraw hints hzc hlc hsl
+
+/-! ## The link -/
+
+/-- **π1-rec4's verifier runs as its chain program** at a valid shape: the front (`front_obsEq`), the values at `t`
+with their pure relations and the heap's, the late draw, the batch, then the tail's reduction. -/
+theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List E) :
+    ObsEq (Spec.Pi1.reduce (S := E) (M := ChannelM m) shape pw) (runW (prog shape pw) (layout shape)) := by
+  unfold Spec.Pi1.reduce
+  simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq,
+    zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
+    tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq, combine_eq, target_eq,
+    batch_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, bind_map_left]
+  unfold runW
+  rw [prog_rounds, rounds_eq_front]
+  -- The row counts, `C1`, Flock, `C2`.
+  apply front_obsEq
+  intro ints root1 ood1 bus coset z zc vab alpha lc slices root2 ood2 pointDraw hints hzc hlc hsl
+  have hl1 : (frontDone ints (some root1) ood1 bus coset z zc vab alpha lc).length = c2Round shape :=
+    length_frontDone shape hzc hlc
   -- The values at `t`, the wide draw of four.
-  rw [runRoundsW_cons]
-  have hl2 : ([((some root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ [(((none, vab) : UMsg), [alpha])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc ++ [((some root2, slices ++ [ood2]), pointDraw)]).length =
-      c2Round shape + 1 := by
-    simp [hzc, hlc]; omega
-  rw [hl2, readRound_noRoot _ _ _ _ (layout_vals shape).1 (layout_vals shape).2.1]
-  have hz2 : ∀ msg, (prog shape pw).zeros ([((some root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ [(((none, vab) : UMsg), [alpha])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc ++ [((some root2, slices ++ [ood2]), pointDraw)]) msg = [] :=
-    fun msg ↦ prog_zeros_mid shape pw _ msg (by omega) (by omega)
-  simp only [hz2, (layout_vals shape).2.2, requireZeros_nil, bind_map_left, pure_bind, Draw.run, bind_assoc,
-    valuesCount, nextScalars_add, nextScalars_seven_bind]
+  rw [runRoundsW_vals shape pw _ _ (by simp [hl1])]
+  simp only [bind_assoc, valuesCount, nextScalars_add, nextScalars_seven_bind]
   rw [foldlM_reads_var _ tableReadsE (mainTableStepE shape.heights (UniStatement.eqKernel (squaresE bus[0]! 4)).toList
     bus[1]! (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2))) (fun s table ↦ by
       simp [mainTableStepE, map_eq_bind_pure_comp])]
@@ -516,7 +746,7 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
   simp only [hbv]
   refine ObsEq.bind_right _ fun late ↦ ?_
   -- The batch.
-  rw [runRoundsW_batch shape pw _ _ (by simp [hzc, hlc]; omega)]
+  rw [runRoundsW_batch shape pw _ _ (by simp [hl1])]
   simp only [bind_map_left]
   refine ObsEq.bind_right _ fun rs ↦ ?_
   rw [filterMap_combine_length _ _ ?h1 ?h2 ?h3]
@@ -531,55 +761,13 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
   rw [requireZero_bind]
   refine ObsEq.of_eq ?_
   simp only [prog]
-  set done := [((some root1, ints ++ [ood1]), bus)] ++ [(((none, coset) : UMsg), [z])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ [(((none, vab) : UMsg), [alpha])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc ++ [((some root2, slices ++ [ood2]), pointDraw)] ++
-      [(((none, tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount, bytecodePull, heapValue,
-        constraintValue]) : UMsg), late)] ++ List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) rs with hdone
-  have hPl : ([((some root1, ints ++ [ood1]), bus), (((none, coset) : UMsg), [z])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ [(((none, vab) : UMsg), [alpha])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc).length = c2Round shape := by
-    simp [hzc, hlc]; omega
-  have hP : done = ([((some root1, ints ++ [ood1]), bus), (((none, coset) : UMsg), [z])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ [(((none, vab) : UMsg), [alpha])] ++
-      List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc) ++ (((some root2, slices ++ [ood2]), pointDraw) ::
-      (((none, tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount, bytecodePull, heapValue,
-        constraintValue]) : UMsg), late) :: List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) rs) := by
-    simp [hdone]
-  have hr2 : roundAt done (c2Round shape) = ((some root2, slices ++ [ood2]), pointDraw) := by
-    rw [hP, ← hPl, roundAt, List.getD_append_right _ _ _ _ (le_refl _), Nat.sub_self]; rfl
-  have hrv : roundAt done (c2Round shape + 1) = (((none, tv ++ [memoryFinalCount, address, memoryPull,
-      bytecodeFinalCount, bytecodePull, heapValue, constraintValue]) : UMsg), late) := by
-    rw [hP, ← hPl, roundAt, List.getD_append_right _ _ _ _ (by omega), show ∀ a : Nat, a + 1 - a = 1 by omega]; rfl
-  have hdr : done.drop (c2Round shape + 2) = List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) rs := by
-    rw [hP, ← hPl, drop_length_add]; rfl
-  have hr0' : roundAt done 0 = ((some root1, ints ++ [ood1]), bus) := by rw [hdone]; rfl
-  have hfp : flockPointE (kappa shape) done =
-      flockOutE (shape.heights.getD KeccakVm.opSha3 0) bus[3]! coset z zc vab alpha lc := by
-    have : done = ((some root1, ints ++ [ood1]), bus) :: (((none, coset) : UMsg), [z]) ::
-        (List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) zc ++ (((none, vab) : UMsg), [alpha]) ::
-          (List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc ++ (((some root2, slices ++ [ood2]), pointDraw) ::
-            (((none, tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount, bytecodePull, heapValue,
-              constraintValue]) : UMsg), late) :: List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) rs))) := by
-      simp [hdone]
-    rw [this, flockPointE_eq _ _ _ _ _ _ _ (by simpa using hzc) (by simpa using hlc)]
-    simp [valsChal, Function.comp_def]
-    rfl
-  have hi : (ints ++ [ood1]).take shape.heights.length = ints := List.take_left' hints
-  have ho : (ints ++ [ood1]).getD shape.heights.length 0 = ood1 := by simp [List.getD_eq_getElem?_getD, hints]
-  have hs1 : (slices ++ [ood2]).take Spec.Pi1.kBits = slices := List.take_left' (by simpa [Spec.Pi1.kBits] using hsl)
-  have hs2 : (slices ++ [ood2]).getD Spec.Pi1.kBits 0 = ood2 := by
-    simp [List.getD_eq_getElem?_getD, hsl, Spec.Pi1.kBits]
-  have hfr : ∀ (st : Array (TablePart E) × Array (Relation E)) (step : Array (TablePart E) × Array (Relation E) →
-      KeccakVm.Table → List E → Array (TablePart E) × Array (Relation E)),
-      foldReads step tableReadsE KeccakVm.tables st (tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount,
-        bytecodePull, heapValue, constraintValue]) = foldReads step tableReadsE KeccakVm.tables st tv :=
-    fun st step ↦ foldReads_append _ _ _ _ _ _ htv
-  have hd7 : (tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount, bytecodePull, heapValue,
-      constraintValue]).drop (KeccakVm.tables.map tableReadsE).sum = [memoryFinalCount, address, memoryPull,
-      bytecodeFinalCount, bytecodePull, heapValue, constraintValue] := List.drop_left' htv
-  simp only [finalE, mainRelsE, heapRelationsE, hr0', hr2, hrv, hdr, hfp, hi, ho, hs1, hs2, hfr, hd7, Option.getD_some,
-    heapFold_snd, ← leafChunksOf_eq, Array.empty_append, List.toList_toArray, hbv, List.map_map,
+  obtain ⟨hi, ho⟩ := take_getD_append_singleton ints ood1 0 hints
+  obtain ⟨hs1, hs2⟩ := take_getD_append_singleton (n := Spec.Pi1.kBits) slices ood2 0 hsl
+  obtain ⟨hfr, hd7⟩ := tableReads_seven htv memoryFinalCount address memoryPull bytecodeFinalCount bytecodePull
+    heapValue constraintValue
+  simp only [finalE, mainRelsE, heapRelationsE, roundAt_front_zero, roundAt_front_c2 shape hzc hlc,
+    roundAt_front_vals shape hzc hlc, drop_front shape hzc hlc, flockPointE_front shape hzc hlc, hi, ho, hs1, hs2, hfr,
+    hd7, Option.getD_some, heapFold_snd, ← leafChunksOf_eq, Array.empty_append, List.toList_toArray, hbv, List.map_map,
     List.getD_cons_succ, List.getD_cons_zero]
   simp only [heapBlockStepE_fields, finalE.valsChalOf, Function.comp_def, List.headD_cons, Prod.mk.eta,
     List.map_id']

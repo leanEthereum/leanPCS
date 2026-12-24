@@ -49,6 +49,10 @@ theorem two_mul_xor_one (p : ℕ) : (2 * p) ^^^ 1 = 2 * p + 1 := by
       have := Nat.one_lt_two_pow (n := j + 1) (by omega); omega)
     simp [this]
 
+/-- The sibling of an odd position is the previous one. -/
+theorem xor_one_odd (p : ℕ) : (2 * p + 1) ^^^ 1 = 2 * p := by
+  rw [← two_mul_xor_one, Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
+
 /-- The parent of an even position. -/
 theorem two_mul_shiftRight_one (p : ℕ) : (2 * p) >>> 1 = p := by
   rw [Nat.shiftRight_one]

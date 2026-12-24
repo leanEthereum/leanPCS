@@ -407,25 +407,10 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
         (1 / 2 ^ 512 + ((3 * (sCalls Q + 2 ^ 33) + 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 +
           (((sCalls Q + 2 ^ 33 + 2 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 192)) := by
-  unfold preAWith midWith padL
+  refine pr_preA_le_of_start start Q hQ _ (fun z he ↦ he.1) fun zg hzg hg hc hrel ↦ ?_
+  unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
-  rw [runR_bind]
-  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun zg hzg ↦ ?_
-  have hg : Sized Q zg.1.2 zg.2 := by
-    have := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ Q (hQ none).of_bind) sized_init zg hzg
-    rwa [Nat.zero_add] at this
   have hokg : SimOk zg.1.2 zg.2 := simOk_of_mem_support_runS _ simOk_init zg hzg
-  by_cases hc : IsConst zg.1.1
-  · refine (le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz he ↦ he.1 ?_)).trans zero_le
-    have hz' := mem_support_runR_fst hz
-    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
-    obtain ⟨_, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, he'⟩ := hz'
-    rw [he']
-    exact hc
-  have hrel : Relation zg.1.1.1.1 zg.1.1.1.2.1 ∧ Security.Membership.WellFormed zg.1.1.1.1 := by
-    rcases zg.1.1.2 with h | h
-    · exact h
-    · exact absurd h hc
   have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := claimBounded _ _ hrel.1 hrel.2
   have hwf : zg.1.1.1.1.wellFormed = true := wellFormed_of_rel hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_

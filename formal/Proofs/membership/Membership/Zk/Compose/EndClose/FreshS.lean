@@ -85,13 +85,7 @@ theorem prEvent_not_settledG_le {ι : Type} (u : ι → KeccakState) (cap : Comm
     obtain ⟨hxn, hnd'⟩ := List.nodup_cons.mp hnd
     have hx : FreshAt s c (state320Equiv (u b)) := hready _ List.mem_cons_self
     obtain ⟨next, hdist, hnext⟩ := simStep_fresh hx
-    have hrun : runS ((b :: bs).mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c =
-        simStep (.forward (state320Equiv (u b))) s c >>= fun w ↦
-          (fun v ↦ ((oodCoord (state320Equiv.symm w.1.1) :: v.1.1, v.1.2), v.2)) <$>
-            runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) w.1.2 w.2 := by
-      rw [List.mapM_cons, runS_bind, runS_map, runS_perm]
-      simp only [bind_map_left, bind_pure_comp, runS_map]
-    rw [hrun, (hdist.bind_left _).prEvent_eq, bind_map_left]
+    rw [runS_mapM_oodCoord_cons, (hdist.bind_left _).prEvent_eq, bind_map_left]
     refine (prEvent_bind_le_prEvent_add _ _
       (fun y : Common.KState320 ↦ y.2 = cap ∨ inK (oodCoord (state320Equiv.symm y)) = true) _
       (ε := bs.length * coordError) fun y hy ↦ ?_).trans ?_
@@ -298,6 +292,31 @@ and the list's `Kl (n + 3) / 2^320`. -/
 noncomputable def attemptBoundG (n h N Kl : Nat) : ℝ≥0∞ :=
   attemptBoundF n h N + (Kl : ℝ≥0∞) * (((n + 2 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320)
 
+/-- **A fresh root's three conditions**: at a uniform digest programmed at a new key, the out-of-domain
+inputs are new, the family is new, and no input of a list `L` is in the family or an out-of-domain input,
+except with probability `n (N + M + 1) / 2^320 + (N + M + 1) / 2^320 + |L| (n + 1) / 2^320`. -/
+theorem prEvent_not_readyAll_le {Fam : Digest320 → Common.KState320 → Prop} (hF : RootFamily Fam)
+    (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim) {N M Kl : Nat} (hs : s.edges.length ≤ N)
+    (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain) (hL2 : KeysWithin c2 L2) (hM2 : L2.length ≤ M)
+    (L : List Common.KState320) (hK : L.length ≤ Kl) :
+    Pr{let d ← $ᵗ Common.DigestBytes320}[¬ (Ready s (c2.cacheQuery (.inl key) d)
+        ((List.range shape.n).map fun b ↦ oodState shape (digest320Equiv.symm d) b) ∧
+      ReadyF s (c2.cacheQuery (.inl key) d) (Fam (digest320Equiv.symm d)) ∧
+        ¬ ∃ p ∈ L, Fam (digest320Equiv.symm d) p ∨
+          ∃ b ∈ List.range shape.n, p = oodState shape (digest320Equiv.symm d) b)] ≤
+      ((shape.n : ℕ) : ℝ≥0∞) * (((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
+        ((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 + (Kl : ℝ≥0∞) * (((shape.n + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) := by
+  refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans ((prEvent_or_le _ _ _).trans
+    (add_le_add ((prEvent_or_le _ _ _).trans
+      (add_le_add (prEvent_not_ready_le shape hn s hs c2 key L2 hL2 hM2)
+        (prEvent_not_readyG_le hF s hs c2 key L2 hL2 hM2)))
+      ((prEvent_avoid_le hF shape hn L).trans (by gcongr))))
+  rcases not_and_or.mp hd with h1 | h1
+  · exact Or.inl (Or.inl h1)
+  rcases not_and_or.mp h1 with h1 | h1
+  · exact Or.inl (Or.inr h1)
+  · exact Or.inr (not_not.mp h1)
+
 /-- **One attempt keeps a family new and a list out of it.** From states of size at most `N`, on an admitted layout,
 the first attempt of the commitment makes a commitment whose root's family is not all new, or meets the list of the
 state after it, with probability at most `attemptBoundG`; the list depends only on the edges' answers at it. -/
@@ -312,19 +331,12 @@ theorem attempt_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c
           ∀ p ∈ Lf w.1.2, ¬ Fam C.commitment.root p)] ≤
       attemptBoundG n (n - 4 + logInvRate) N Kl := by
   obtain ⟨hs, L, hLN, hL⟩ := h
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
-  have hh := levelHeight_first hv.zk hl
   obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv.zk
   dsimp only at h2
   unfold LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩
-  rw [hk]
-  rw [hk] at hh
-  simp only [lazyCommit, hmin, hl, ite_false, hh, oodPointWith_eq]
-  rw [runS_bind, runS_note, pure_bind, runS_bind, runS_plantLevels, bind_map_left]
-  dsimp only
+  rw [runS_lazyCommit_one hv hk, hk]
   refine (prEvent_bind_le_prEvent_add _ _
     (fun t : List (Array Digest320) × RomCache ↦ ¬ (Ready s t.2
       ((List.range (n + 2)).map fun b ↦ oodState ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1) b) ∧
@@ -343,8 +355,6 @@ theorem attempt_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c
       rw [List.nil_append] at hset
       obtain ⟨ys, hrun, -⟩ := runS_settled (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1))
         (List.range (n + 2)) w.1.2 w.2 hset
-      have hra : rootAt (k + 1) t.1 = (t.1.toArray.getD (k + 1) #[]).getD 0 default := rfl
-      rw [hra] at hrun
       rw [runS_bind, hrun, pure_bind]
       refine (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz hzc ↦ ?_).le
       obtain ⟨C, hC, hnr⟩ := hzc
@@ -378,20 +388,9 @@ theorem attempt_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c
           ∃ b ∈ List.range (n + 2), p = oodState ⟨n + 2, logInvRate⟩ root b))
       (((n + 2 : ℕ) : ℝ≥0∞) * (((N + (N + 2 ^ (k + 1)) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
         ((N + (N + 2 ^ (k + 1)) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 + (Kl : ℝ≥0∞) * (((n + 2 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320))
-      (fun c2 key L2 hL2 hM2 _ ↦ by
-        refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans ((prEvent_or_le _ _ _).trans
-          (add_le_add ((prEvent_or_le _ _ _).trans
-            (add_le_add (prEvent_not_ready_le ⟨n + 2, logInvRate⟩ (by
-              show n + 2 ≤ 256
-              omega) s hs c2 key L2 hL2 hM2) (prEvent_not_readyG_le hF s hs c2 key L2 hL2 hM2)))
-            ((prEvent_avoid_le hF ⟨n + 2, logInvRate⟩ (by
-              show n + 2 ≤ 256
-              omega) (Lf s)).trans (by gcongr; exact_mod_cast hK s))))
-        rcases not_and_or.mp hd with h1 | h1
-        · exact Or.inl (Or.inl h1)
-        rcases not_and_or.mp h1 with h1 | h1
-        · exact Or.inl (Or.inr h1)
-        · exact Or.inr (not_not.mp h1))
+      (fun c2 key L2 hL2 hM2 _ ↦ prEvent_not_readyAll_le hF ⟨n + 2, logInvRate⟩ (by
+        show n + 2 ≤ 256
+        omega) s hs c2 key L2 hL2 hM2 (Lf s) (hK s))
       k c L hL (by omega)
     refine (add_le_add hroot le_rfl).trans (le_of_eq ?_)
     rw [attemptBoundG, attemptBoundF, show N + (N + 2 ^ (k + 1)) + 1 = 2 * N + 2 ^ (k + 1) + 1 by omega]

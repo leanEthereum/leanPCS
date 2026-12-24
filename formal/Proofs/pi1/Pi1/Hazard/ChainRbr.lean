@@ -48,7 +48,7 @@ theorem zBad_ne_zero {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) (p0 : 
 
 /-- At the reference shapes `kappa` is at most `15`. -/
 theorem kappa_le {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) : kappa shape ≤ 15 := by
-  rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl
+  rcases Pi1.shape_cases hs with rfl | rfl
   · rw [Pi1.Ids.kappa_reference]
   · rw [Pi1.Ids.kappa_bench8]; omega
 
@@ -59,7 +59,7 @@ theorem natDegree_zBad_le {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) (
   set r := shape.heights.getD KeccakVm.opSha3 0
   have hr : r ≤ 15 := kappa_le hs
   have hy := Pi1.Ids.natDegree_yP_le (coordinateFunctionals r) 0
-  rw [Pi1.Ids.size_coordinateFunctionals] at hy
+  rw [Pi1.size_coordinateFunctionals] at hy
   have h1 : (1 : ℕ) ≤ 2 ^ r := Nat.one_le_two_pow
   have h15 : 2 ^ r ≤ 2 ^ 15 := Nat.pow_le_pow_right (by norm_num) hr
   refine (natDegree_mul_le).trans ?_

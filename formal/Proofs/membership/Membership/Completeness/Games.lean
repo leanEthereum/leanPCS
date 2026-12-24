@@ -396,18 +396,13 @@ theorem expG_eqT (adversary : Security.Membership.CompletenessAdversary) :
 
 /-! ## The three openings' bounds -/
 
-theorem completenessBound_mono {a b : ℕ} (h : a ≤ b) : LeanPcs.completenessBound a ≤ LeanPcs.completenessBound b := by
-  unfold LeanPcs.completenessBound
-  have : (a : ℚ) ≤ b := by exact_mod_cast h
-  gcongr
-
 theorem lt_two_pow_250 {Q a : ℕ} (hQ : Q < 2 ^ 200) (ha : a ≤ Q + 2 ^ 33) : a < 2 ^ 250 :=
   calc a < 2 ^ 200 + 2 ^ 33 := by omega
     _ ≤ 2 ^ 250 := by norm_num
 
 theorem bound_mono {Q a : ℕ} (ha : a ≤ Q + 2 ^ 33) :
     LeanPcs.completenessBound a ≤ LeanPcs.completenessBound (Q + 2 ^ 33) :=
-  completenessBound_mono ha
+  PcsUse.completenessBound_mono ha
 
 section Bounds
 

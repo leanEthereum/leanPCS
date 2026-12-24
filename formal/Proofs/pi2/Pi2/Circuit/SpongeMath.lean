@@ -3,6 +3,7 @@ module
 public import Pi2.Circuit.Rounds
 public import Common.Lanes
 public import Spec.Bytes
+public import Base.Keccak.Bits
 
 /-!
 # Keccak-256's sponge, bit by bit
@@ -100,18 +101,10 @@ theorem keccakStateWith_eq (data : Spec.Bytes) :
 
 /-! ## Bits -/
 
-/-- Bit `t` of byte `k` of a lane's little-endian bytes is the lane's bit `8k + t`. -/
-theorem wordBytes_bit (w : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
-    ((wordBytes w).getD k 0).toNat.testBit t = w.toBitVec.getLsbD (8 * k + t) := by
-  have h8 : ((8 * k).toUInt64).toNat = 8 * k := UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
-  rw [wordBytes_getD w k hk, ← BitVec.testBit_toNat, UInt64.toNat_toBitVec, UInt64.toNat_toUInt8,
-    UInt64.toNat_shiftRight, h8, Nat.mod_eq_of_lt (by omega : 8 * k < 64), Nat.testBit_mod_two_pow,
-    Nat.testBit_shiftRight, decide_eq_true (by omega : t < 8), Bool.true_and]
-
 /-- A little-endian lane's bit `z` is its bytes' bit. -/
 theorem leLane_bit (bs : Spec.Bytes) (i : Nat) {z : Nat} (hz : z < 64) :
     (littleEndianLane bs i).toBitVec.getLsbD z = msgBit bs (64 * i + z) := by
-  have e := wordBytes_bit (littleEndianLane bs i) (k := z / 8) (t := z % 8) (by omega) (by omega)
+  have e := Base.Keccak.wordBytes_bit (littleEndianLane bs i) (k := z / 8) (t := z % 8) (by omega) (by omega)
   rw [show 8 * (z / 8) + z % 8 = z by omega, wordBytes_leLane_getD _ _ _ (by omega)] at e
   rw [← e]
   unfold msgBit
@@ -239,7 +232,7 @@ theorem msgBit_rateBytes (s : KeccakState) {i : Nat} (hi : i < 1088) :
         · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl, ← List.getD_eq_getElem?_getD,
             show q / 8 = n by omega, show q - 8 * n = q % 8 by omega]
     rw [key 17 (i / 8) (by omega), show i / 8 / 8 = i / 64 by omega]
-  rw [hget, wordBytes_bit _ (by omega) (by omega), sbit_eq, show 8 * (i / 8 % 8) + i % 8 = i % 64 by omega]
+  rw [hget, Base.Keccak.wordBytes_bit _ (by omega) (by omega), sbit_eq, show 8 * (i / 8 % 8) + i % 8 = i % 64 by omega]
 
 end Pi2.Circuit
 

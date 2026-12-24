@@ -267,88 +267,71 @@ open Classical in
 theorem card_roundBad_le (fold : Fold) (inst : Instance) (statement : List E) (s : Bytes) (sts : List Bytes)
     (W : Option (WWords inst)) (Q : Option (QWords inst)) {j : ℕ} (hj : j < roundCount fold) :
     (Finset.univ.filter (roundBad fold badSets inst statement s sts W Q j)).card ≤ roundB j := by
+  open PcsUse.Chain in
   rcases W with _ | W0
-  · rw [Finset.filter_false_of_mem fun c _ h ↦ by
-      unfold roundBad at h
-      obtain ⟨W', hW, -⟩ := h
-      cases hW]
+  · rw [card_filter_false fun c h ↦ by obtain ⟨W', hW, -⟩ := (by unfold roundBad at h; exact h); cases hW]
     exact Nat.zero_le _
   match j, hj with
   | 0, _ =>
-    refine (Finset.card_le_card fun c hc ↦ ?_).trans (card_alpha inst (scalarsOf statement s) W0)
-    have h := (Finset.mem_filter.mp hc).2
+    refine (card_filter_mono fun c h ↦ ?_).trans (card_alpha inst (scalarsOf statement s) W0)
     simp only [roundBad] at h
     obtain ⟨W', hW, h⟩ := h
     cases hW
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
+    exact h
   | 1, _ =>
-    refine (Finset.card_le_card fun c hc ↦ ?_).trans
-      (card_gamma inst (scalarsOf statement s) W0 (chOf sts 0))
-    have h := (Finset.mem_filter.mp hc).2
+    refine (card_filter_mono fun c h ↦ ?_).trans (card_gamma inst (scalarsOf statement s) W0 (chOf sts 0))
     simp only [roundBad] at h
     obtain ⟨W', hW, h⟩ := h
     cases hW
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
+    exact h
   | j + 2, _ =>
     rcases Q with _ | Q0
-    · rw [Finset.filter_false_of_mem fun c _ h ↦ by
-        rcases j with _ | i
-        · simp only [roundBad] at h
-          obtain ⟨W', -, Q', hQ, -⟩ := h
-          cases hQ
+    · rw [card_filter_false fun c h ↦ by
+        rcases j with _ | i <;>
         · simp only [roundBad] at h
           obtain ⟨W', -, Q', hQ, -⟩ := h
           cases hQ]
       exact Nat.zero_le _
     rcases j with _ | i
-    · refine (Finset.card_le_card fun c hc ↦ ?_).trans
+    · refine (card_filter_mono fun c h ↦ ?_).trans
         (card_t inst (scalarsOf statement s) W0 (chOf sts 0) (chOf sts 1) Q0)
-      have h := (Finset.mem_filter.mp hc).2
       simp only [roundBad] at h
       obtain ⟨W', hW, Q', hQ, h⟩ := h
       cases hW
       cases hQ
-      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
-    · show _ ≤ 2 ^ 10
-      cases fold with
-      | values =>
-        refine (Finset.card_le_card fun c hc ↦ ?_).trans
-          (card_rho inst (scalarsOf statement s) W0 (chOf sts 0) (chOf sts 1) Q0 (chOf sts 2) (foldValuesOf s)
-            (sigmaTOf s))
-        have h := (Finset.mem_filter.mp hc).2
+      exact h
+    show _ ≤ 2 ^ 10
+    cases fold with
+    | values =>
+      refine (card_filter_mono fun c h ↦ ?_).trans (card_rho inst (scalarsOf statement s) W0 (chOf sts 0)
+        (chOf sts 1) Q0 (chOf sts 2) (foldValuesOf s) (sigmaTOf s))
+      simp only [roundBad] at h
+      obtain ⟨W', hW, Q', hQ, -, h⟩ := h
+      cases hW
+      cases hQ
+      exact h
+    | block =>
+      rcases i with _ | _ | i
+      · refine (card_filter_mono fun c h ↦ ?_).trans (card_x inst (scalarsOf statement s) W0 (chOf sts 0)
+          (chOf sts 1) Q0 (chOf sts 2) (coeffsOf s))
         simp only [roundBad] at h
-        obtain ⟨W', hW, Q', hQ, -, h⟩ := h
-        cases hW
-        cases hQ
-        exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
-      | block =>
-        rcases i with _ | _ | i
-        · refine (Finset.card_le_card fun c hc ↦ ?_).trans
-            (card_x inst (scalarsOf statement s) W0 (chOf sts 0) (chOf sts 1) Q0 (chOf sts 2) (coeffsOf s))
-          have h := (Finset.mem_filter.mp hc).2
-          simp only [roundBad] at h
-          obtain ⟨W', hW, Q', hQ, h⟩ := h
-          cases hW
+        obtain ⟨W', hW, Q', hQ, ⟨-, h⟩ | ⟨h, -⟩⟩ := h
+        · cases hW
           cases hQ
-          rcases h with ⟨-, h⟩ | ⟨h, -⟩
-          · exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
-          · cases h
-        · refine (Finset.card_le_card fun c hc ↦ ?_).trans
-            (card_rhoBlock inst (scalarsOf statement s) W0 (chOf sts 0) (chOf sts 1) Q0 (chOf sts 2) (coeffsOf s)
-              (chOf sts 3) (halfRowOf s))
-          have h := (Finset.mem_filter.mp hc).2
-          simp only [roundBad] at h
-          obtain ⟨W', hW, Q', hQ, h⟩ := h
-          cases hW
+          exact h
+        · cases h
+      · refine (card_filter_mono fun c h ↦ ?_).trans (card_rhoBlock inst (scalarsOf statement s) W0 (chOf sts 0)
+          (chOf sts 1) Q0 (chOf sts 2) (coeffsOf s) (chOf sts 3) (halfRowOf s))
+        simp only [roundBad] at h
+        obtain ⟨W', hW, Q', hQ, ⟨h, -⟩ | ⟨-, h⟩⟩ := h
+        · cases h
+        · cases hW
           cases hQ
-          rcases h with ⟨h, -⟩ | ⟨-, h⟩
-          · cases h
-          · exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
-        · rw [Finset.filter_false_of_mem fun c _ h ↦ by
-            simp only [roundBad] at h
-            obtain ⟨W', -, Q', -, h⟩ := h
-            rcases h with ⟨h, -⟩ | ⟨h, -⟩ <;> omega]
-          exact Nat.zero_le _
+          exact h
+      · rw [card_filter_false fun c h ↦ by
+          simp only [roundBad] at h
+          obtain ⟨W', -, Q', -, ⟨h, -⟩ | ⟨h, -⟩⟩ := h <;> omega]
+        exact Nat.zero_le _
 
 /-! ## The bad sets read the circuit only -/
 

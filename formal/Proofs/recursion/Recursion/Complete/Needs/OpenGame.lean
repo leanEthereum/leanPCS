@@ -8,7 +8,7 @@ public import Pi1.Complete.Opening
 Membership's `openingGame_le` fixes the commitment's shape. π2's commitments take theirs from the circuit,
 which π1's setup commitment, a random value of the run, fixes. Here the shape is a function of what the run holds
 before the commitment, and the game stops when the opening is not made (`openingGameD`): **`openingGameD_le`**, the
-same bound, by π1's `Pi1.Complete.honestOpeningD_accepted`, which leanPCS's own completeness adversary gives
+same bound, by `PcsUse.honestOpeningD_accepted`, which leanPCS's own completeness adversary gives
 (`LeanPcs.CompletenessChoice.shape`).
 -/
 
@@ -20,10 +20,9 @@ open scoped ENNReal
 namespace Recursion.Complete
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open PcsUse (Always honestVerdict OpeningRejected)
+open PcsUse (Always honestVerdict OpeningRejected honestOpeningGameD honestOpeningD_accepted)
 open PcsUse.Honest (someOr mergeE AlwaysE exists_subtype_of_always always_and
   Pr_runFrom_bind_mono_always Pr_runFrom_eq_zero_of_always run_someOr_bind)
-open Pi1.Complete (honestOpeningGameD honestOpeningD_accepted)
 
 section Game
 

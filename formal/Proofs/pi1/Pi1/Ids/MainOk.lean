@@ -119,6 +119,33 @@ theorem bcPushP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logBytecode) :
 theorem fpProd_single (a : Vector K 16) : Heap.fpProd (fpOf ch) [a] = fpOf ch a := by
   simp [Heap.fpProd]
 
+/-- **A heap block lies below `2^32`**: it is aligned, its words `position … position + 2^r` are below `2^32`, and it
+has at most `32` levels. -/
+theorem block_fits {S : Shape} (hS : S ∈ Security.Pi1.shapes) {b : Block} (hb : b ∈ S.heap.blocks) :
+    2 ^ b.r ∣ b.position ∧ b.position + 2 ^ b.r ≤ 2 ^ 32 ∧ b.r ≤ 32 := by
+  have hg := heapGood_of hS
+  obtain ⟨hal, hlo, hhi⟩ := laidFrom_mem _ _ hg.laid b hb
+  rw [hg.fills] at hhi
+  have hh : 2 ^ (S.heap.h - 1) + 2 ^ (S.heap.h - 1) ≤ 2 ^ 32 := by
+    rw [← two_mul, ← pow_succ']
+    exact Nat.pow_le_pow_right (by norm_num) (by have := hg.depth32; omega)
+  refine ⟨hal, by omega, ?_⟩
+  by_contra hc
+  have : 2 ^ 33 ≤ 2 ^ b.r := Nat.pow_le_pow_right (by norm_num) (by omega)
+  omega
+
+/-- **The `t`-th row count, decoded**, of counts that fit: at most `2^{r_t}` and below `2^32`. -/
+theorem countsNat_getD_le {S : Shape} (hS : S ∈ Security.Pi1.shapes) (s : St4) (hfit : CountsFit S s.2) {t : ℕ}
+    (ht : t < 6) : (countsNat s).getD t 0 ≤ 2 ^ S.heights.getD t 0 ∧ (countsNat s).getD t 0 < 2 ^ 32 := by
+  have htl : t < s.2.length := by rw [hfit.1, Pi1.heights_length hS]; exact ht
+  obtain ⟨n', hn', hn32, he⟩ := hfit.2 t htl
+  have hnn : (countsNat s).getD t 0 = n' := by
+    unfold countsNat
+    rw [List.getD_eq_getElem _ _ (by simpa using htl), List.getElem_map, ← List.getD_eq_getElem _ 0 htl, he]
+    exact toNat_eK n' hn32
+  rw [hnn]
+  exact ⟨hn', hn32⟩
+
 include hs in
 /-- **A heap block's leaves from its identity.** -/
 theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b ∈ D.shape.heap.blocks) (i : ℕ)
@@ -127,15 +154,7 @@ theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b
     (blockOfK D (countsNat s) c1 b).Holds (fpOf ch) (heapT D.shape c2) b.position := by
   have hg := heapGood_of hs
   have hsm := smallShape_of hs
-  obtain ⟨hal, hlo, hhi⟩ := laidFrom_mem _ _ hg.laid b hb
-  rw [hg.fills] at hhi
-  have hh : 2 ^ (D.shape.heap.h - 1) + 2 ^ (D.shape.heap.h - 1) ≤ 2 ^ 32 := by
-    rw [← two_mul, ← pow_succ']
-    exact Nat.pow_le_pow_right (by norm_num) (by have := hg.depth32; omega)
-  have hr32 : b.r ≤ 32 := by
-    by_contra hc
-    have : 2 ^ 33 ≤ 2 ^ b.r := Nat.pow_le_pow_right (by norm_num) (by omega)
-    omega
+  obtain ⟨hal, hfit32, hr32⟩ := block_fits hs hb
   obtain ⟨hkm, hkb, hkt⟩ := block_kind hg hb
   intro k hk0
   have hk : k < 2 ^ b.r := by rw [Heap.LeafBlock.size, size_blockOfK] at hk0; exact hk0
@@ -169,14 +188,8 @@ theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b
     simp only [hw8] at h0
     rw [leaf_form] at h0
     set n := (countsNat s).getD t 0 with hn
-    have hS6 : D.shape.heights.length = 6 := Pi1.Sound.Inst.heights_length hs
-    have htl : t < s.2.length := by rw [hfit.1, hS6]; exact ht
-    obtain ⟨n', hn', hn32, he⟩ := hfit.2 t htl
-    have hnn : n = n' := by
-      rw [hn]
-      unfold countsNat
-      rw [List.getD_eq_getElem _ _ (by simpa using htl), List.getElem_map, ← List.getD_eq_getElem _ 0 htl, he]
-      exact toNat_eK n' hn32
+    have hS6 : D.shape.heights.length = 6 := Pi1.heights_length hs
+    have hnle := (countsNat_getD_le hs s hfit ht).1
     have hrt : D.shape.heights.getD t 0 ≤ 31 := hsm.1 t ht
     have hZ := zActP_eval_eq_zero_iff (D.shape.heights.getD t 0) n k hrt (by omega) (hr ▸ hk)
       ((countBitsE D.shape.heights s.2).getD t [])

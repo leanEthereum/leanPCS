@@ -81,7 +81,7 @@ theorem chanCost_sampleWith (pin : ℕ) :
       have := Pi2.Sound.length_slice_le s.data s.absorbed s.cursor
       have := hs.2
       omega
-    refine ⟨?_, always_bind (Pi2.Sound.always_keccak _) fun st hst ↦ ?_⟩
+    refine ⟨?_, always_bind (PcsUse.always_keccak256With_length _) fun st hst ↦ ?_⟩
     · rw [← Nat.add_zero (LeanPcs.VCalls.blocks (32 + pin))]
       exact cost_bind (Pi2.Sound.keccak_cost _ hl) fun _ ↦ trivial
     · exact fun p hp ↦ by cases hp; exact ⟨hst, by simp⟩

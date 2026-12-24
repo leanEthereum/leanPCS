@@ -71,6 +71,21 @@ theorem pair_restrict (S : (Fin m → Bool) → Prop) [DecidablePred S] (P : ι 
     rw [mul_sum]; exact sum_congr rfl fun i _ ↦ by ring
   rw [this, hx x, mul_zero]
 
+/-- **Triangular separation, one point at a time**: in a relation `g` of the `eq` vectors
+restricted to `S`, the coefficient of `P i0` is zero when a separating product supported in `S`
+is nonzero at `P i0` (`κ` differs from it everywhere) and zero at every other point whose
+coefficient is not already known to be zero (`κ` meets it somewhere). -/
+theorem coeff_eq_zero_of_sep [DecidableEq ι] (S : (Fin m → Bool) → Prop) [DecidablePred S]
+    (P : ι → Fin m → F) (g : ι → F) (hg : ∑ i, g i • (fun x : {x // S x} ↦ cubeEq (P i) x.val) = 0)
+    (i0 : ι) (κ : Fin m → F) (hκ : ∀ x, ¬ S x → sepProd κ x = 0) (hd : ∀ b, P i0 b ≠ κ b)
+    (ho : ∀ i, i ≠ i0 → g i = 0 ∨ ∃ b, P i b = κ b) : g i0 = 0 := by
+  have h := pair_restrict S P g hg κ hκ
+  rw [sum_eq_single i0 (fun i _ hi ↦ by
+    rcases ho i hi with h | ⟨b, hb⟩
+    · rw [h, zero_mul]
+    · rw [prod_eq_zero (mem_univ b) (sub_eq_zero.2 hb), mul_zero]) (by simp)] at h
+  exact (mul_eq_zero.1 h).resolve_right (prod_ne_zero_iff.2 fun b _ ↦ sub_ne_zero.2 (hd b))
+
 end Restrict
 
 /-! ## The lines against the conjugates, on a set of lanes -/
@@ -102,9 +117,102 @@ theorem frob_iter_ne_one {x : E} (hx : x ∉ Set.range (algebraMap K E)) (t : �
     frob^[t] x ≠ 1 := fun h ↦
   hx ⟨1, by rw [map_one]; exact (frob_iter_injective t (h.trans (frob_iter_one t).symm)).symm⟩
 
+/-- The separating product of `φ^t(α)` is supported in any set holding `SepSupp D`. -/
+theorem sepProd_κC_eq_zero (c a : Fin D → E) {S : (Fin D → Bool) → Prop}
+    (hS : ∀ x, SepSupp D x → S x) (t : ℕ) (x : Fin D → Bool) (hx : ¬ S x) :
+    sepProd (κC D c a t) x = 0 := by
+  have h1 : ¬ ∀ b : Fin D, 2 ≤ b.val → b.val + 2 ≤ D → x b = false :=
+    fun h ↦ hx (hS x (.inl h))
+  push Not at h1
+  obtain ⟨b, hb2, hbD, hb⟩ := h1
+  refine sepProd_eq_zero (b := b) ?_ (by simpa using hb)
+  simp only [κC]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+
+/-- The separating product of `R_j` is supported in any set holding `SepSupp D`. -/
+theorem sepProd_κP_eq_zero (c : Fin D → E) {S : (Fin D → Bool) → Prop}
+    (hS : ∀ x, SepSupp D x → S x) (j : ℕ) (x : Fin D → Bool) (hx : ¬ S x) :
+    sepProd (κP c j) x = 0 := by
+  have h1 : ¬ ∀ b b' : Fin D, x b = true → x b' = true → b = b' :=
+    fun h ↦ hx (hS x (.inr h))
+  push Not at h1
+  obtain ⟨b, b', hb, hb', hbb⟩ := h1
+  by_cases hj : b.val + 1 = j
+  · refine sepProd_eq_zero (b := b') ?_ hb'
+    simp only [κP]
+    rw [ite_eq_right (fun h ↦ hbb (Fin.ext (by omega)))]
+  · refine sepProd_eq_zero (b := b) ?_ hb
+    simp only [κP]
+    rw [ite_eq_right hj]
+
+/-- The separating product of `φ^t(α)` is not zero at `φ^t(α)`, for `t < 3`. -/
+theorem linePts_ne_κC (c a : Fin D → E) (ha : ∀ b, a b ∉ Set.range (algebraMap K E))
+    (hc : ∀ b, ¬ IsConjugate (a b) (c b)) (t : Fin 3) (b : Fin D) :
+    linePts c a (.inr t) b ≠ κC D c a t b := by
+  have hne : ∀ s s', frob^[s] (a b) ≠ frob^[s'] (c b) := iter_ne_iter_of_not_conj (hc b)
+  simp only [linePts, κC]
+  fin_cases t
+  · split_ifs with h1 h2 h3
+    · exact hne 0 0
+    · exact absurd h2.2 (by decide)
+    · exact absurd h3.2 (by decide)
+    · exact frob_iter_ne_one (ha b) 0
+  · split_ifs with h1 h2 h3
+    · exact hne 1 0
+    · exact frob_ne_self_of_notMem (ha b)
+    · exact frob_iter_ne_succ (ha b) 1
+    · exact frob_iter_ne_one (ha b) 1
+  · split_ifs with h1 h2 h3
+    · exact hne 2 0
+    · exact frob_frob_ne_self_of_notMem (ha b)
+    · exact absurd h3.2 (by decide)
+    · exact frob_iter_ne_one (ha b) 2
+
+/-- The separating product of `φ^t(α)` is zero at every `R_j`: they meet at the last coordinate. -/
+theorem linePts_meets_κC (hD : 3 ≤ D) (c a : Fin D → E) (t : ℕ) (j : Fin D) :
+    ∃ b, linePts c a (.inl j) b = κC D c a t b := by
+  refine ⟨⟨D - 1, by omega⟩, ?_⟩
+  simp only [linePts, LeanPcs.ZkAlg.linePt, κC]
+  rw [ite_eq_right (by have := j.isLt; omega), ite_eq_left (by omega)]
+
+/-- The separating product of `φ^t(α)`, `t ≠ 0`, is zero at `α`: they meet at coordinate `0`. -/
+theorem linePts_zero_meets_κC (hD : 3 ≤ D) (c a : Fin D → E) {t : ℕ} (ht : t ≠ 0) :
+    ∃ b, linePts c a (.inr 0) b = κC D c a t b := by
+  refine ⟨⟨0, by omega⟩, ?_⟩
+  simp only [linePts, κC]
+  rw [ite_eq_right (by omega), ite_eq_left (by simp [ht])]
+  rfl
+
+/-- The separating product of `φ(α)` is zero at `φ²(α)`: they meet at coordinate `1`. -/
+theorem linePts_two_meets_κC_one (hD : 3 ≤ D) (c a : Fin D → E) :
+    ∃ b, linePts c a (.inr 2) b = κC D c a 1 b := by
+  refine ⟨⟨1, by omega⟩, ?_⟩
+  simp only [linePts, κC]
+  rw [ite_eq_right (by omega), ite_eq_right (by simp), ite_eq_left (by simp)]
+  rfl
+
+/-- The separating product of `R_j` is not zero at `R_j`. -/
+theorem linePts_ne_κP (c a : Fin D → E) (ha : ∀ b, a b ∉ Set.range (algebraMap K E))
+    (hc1 : ∀ b, c b ≠ 1) (hc : ∀ b, ¬ IsConjugate (a b) (c b)) (j : Fin D) (b : Fin D) :
+    linePts c a (.inl j) b ≠ κP c j.val b := by
+  simp only [linePts, LeanPcs.ZkAlg.linePt, κP]
+  split_ifs with h1 h2 h2
+  · exact iter_ne_iter_of_not_conj (hc b) 0 0
+  · exact frob_iter_ne_one (ha b) 0
+  · omega
+  · exact hc1 b
+
+/-- The separating product of `R_j` is zero at every `R_{j'}`, `j' < j`: they meet at `j − 1`. -/
+theorem linePts_meets_κP (c a : Fin D → E) {j j' : Fin D} (h : j'.val < j.val) :
+    ∃ b, linePts c a (.inl j') b = κP c j.val b := by
+  refine ⟨⟨j.val - 1, by omega⟩, ?_⟩
+  simp only [linePts, LeanPcs.ZkAlg.linePt, κP]
+  rw [ite_eq_right (by omega), ite_eq_left (by omega)]
+
 /-- **The lines of `c` against the conjugates of `α`, restricted to a set that holds
 `SepSupp D`, are independent** over `E` (`D ≥ 3`), when every `α_b` is outside `K`, no `c_b` is
-`1`, and no `α_b` is a conjugate of `c_b`. -/
+`1`, and no `α_b` is a conjugate of `c_b`. Triangular separation (`coeff_eq_zero_of_sep`) in the
+order `φ(α)`, `φ²(α)`, `α` (by `κC`), then `R_{D−1}`, …, `R_0` (by `κP`). -/
 theorem linearIndependent_linePts_restrict (hD : 3 ≤ D) (c a : Fin D → E)
     (ha : ∀ b, a b ∉ Set.range (algebraMap K E)) (hc1 : ∀ b, c b ≠ 1)
     (hc : ∀ b, ¬ IsConjugate (a b) (c b))
@@ -113,101 +221,32 @@ theorem linearIndependent_linePts_restrict (hD : 3 ≤ D) (c a : Fin D → E)
   classical
   rw [Fintype.linearIndependent_iff]
   intro g hg
-  have hne : ∀ b s s', frob^[s] (a b) ≠ frob^[s'] (c b) := fun b ↦ iter_ne_iter_of_not_conj (hc b)
-  have step : ∀ (i0 : Fin D ⊕ Fin 3) (κ : Fin D → E), (∀ x, ¬ S x → sepProd κ x = 0) →
-      (∀ b, linePts c a i0 b ≠ κ b) →
-      (∀ i, i ≠ i0 → g i = 0 ∨ ∃ b, linePts c a i b = κ b) → g i0 = 0 := by
-    intro i0 κ hκ hd ho
-    have h := pair_restrict S (linePts c a) g hg κ hκ
-    rw [sum_eq_single i0 (fun i _ hi ↦ by
-      rcases ho i hi with h | ⟨b, hb⟩
-      · rw [h, zero_mul]
-      · rw [prod_eq_zero (mem_univ b) (sub_eq_zero.2 hb), mul_zero]) (by simp)] at h
-    exact (mul_eq_zero.1 h).resolve_right
-      (prod_ne_zero_iff.2 fun b _ ↦ sub_ne_zero.2 (hd b))
-  have suppC : ∀ t, ∀ x, ¬ S x → sepProd (κC D c a t) x = 0 := by
-    intro t x hx
-    have h1 : ¬ ∀ b : Fin D, 2 ≤ b.val → b.val + 2 ≤ D → x b = false :=
-      fun h ↦ hx (hS x (.inl h))
-    push Not at h1
-    obtain ⟨b, hb2, hbD, hb⟩ := h1
-    refine sepProd_eq_zero (b := b) ?_ (by simpa using hb)
-    simp only [κC]
-    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
-  have suppP : ∀ j, ∀ x, ¬ S x → sepProd (κP c j) x = 0 := by
-    intro j x hx
-    have h1 : ¬ ∀ b b' : Fin D, x b = true → x b' = true → b = b' :=
-      fun h ↦ hx (hS x (.inr h))
-    push Not at h1
-    obtain ⟨b, b', hb, hb', hbb⟩ := h1
-    by_cases hj : b.val + 1 = j
-    · refine sepProd_eq_zero (b := b') ?_ hb'
-      simp only [κP]
-      rw [ite_eq_right (fun h ↦ hbb (Fin.ext (by omega)))]
-    · refine sepProd_eq_zero (b := b) ?_ hb
-      simp only [κP]
-      rw [ite_eq_right hj]
-  have last : ∀ j : Fin D, linePts c a (.inl j) ⟨D - 1, by omega⟩ = c ⟨D - 1, by omega⟩ := by
-    intro j
-    simp only [linePts, LeanPcs.ZkAlg.linePt]
-    rw [ite_eq_right (by have := j.isLt; omega)]
-  have κC_last : ∀ t, κC D c a t ⟨D - 1, by omega⟩ = c ⟨D - 1, by omega⟩ := by
-    intro t; simp only [κC]; rw [ite_eq_left (by omega)]
-  -- `φ(α)`
-  have hC1 : g (.inr 1) = 0 := by
-    refine step (.inr 1) (κC D c a 1) (suppC 1) (fun b ↦ ?_) fun i hi ↦ .inr ?_
-    · simp only [linePts, κC]
-      split_ifs with h1 h2 h3
-      · exact hne b 1 0
-      · exact frob_ne_self_of_notMem (ha b)
-      · exact frob_iter_ne_succ (ha b) 1
-      · exact frob_iter_ne_one (ha b) 1
-    · rcases i with j | t
-      · exact ⟨⟨D - 1, by omega⟩, by rw [last, κC_last]⟩
-      · fin_cases t
-        · refine ⟨⟨0, by omega⟩, ?_⟩
-          simp only [linePts, κC]
-          rw [ite_eq_right (by omega), ite_eq_left (by simp)]
-          rfl
-        · exact absurd rfl hi
-        · refine ⟨⟨1, by omega⟩, ?_⟩
-          simp only [linePts, κC]
-          rw [ite_eq_right (by omega), ite_eq_right (by simp), ite_eq_left (by simp)]
-  -- `φ²(α)`
-  have hC2 : g (.inr 2) = 0 := by
-    refine step (.inr 2) (κC D c a 2) (suppC 2) (fun b ↦ ?_) fun i hi ↦ ?_
-    · simp only [linePts, κC]
-      split_ifs with h1 h2 h3
-      · exact hne b 2 0
-      · exact frob_frob_ne_self_of_notMem (ha b)
-      · exact absurd h3.2 (by decide)
-      · exact frob_iter_ne_one (ha b) 2
-    · rcases i with j | t
-      · exact .inr ⟨⟨D - 1, by omega⟩, by rw [last, κC_last]⟩
-      · fin_cases t
-        · refine .inr ⟨⟨0, by omega⟩, ?_⟩
-          simp only [linePts, κC]
-          rw [ite_eq_right (by omega), ite_eq_left (by simp)]
-          rfl
-        · exact .inl hC1
-        · exact absurd rfl hi
-  -- `α`
-  have hC0 : g (.inr 0) = 0 := by
-    refine step (.inr 0) (κC D c a 0) (suppC 0) (fun b ↦ ?_) fun i hi ↦ ?_
-    · simp only [linePts, κC]
-      split_ifs with h1 h2 h3
-      · exact hne b 0 0
-      · exact absurd h2.2 (by decide)
-      · exact absurd h3.2 (by decide)
-      · exact frob_iter_ne_one (ha b) 0
-    · rcases i with j | t
-      · exact .inr ⟨⟨D - 1, by omega⟩, by rw [last, κC_last]⟩
-      · fin_cases t
-        · exact absurd rfl hi
-        · exact .inl hC1
-        · exact .inl hC2
-  have hCt : ∀ t, g (.inr t) = 0 := by
-    intro t; fin_cases t
+  have peelC : ∀ t : Fin 3, (∀ i, i ≠ .inr t → g i = 0 ∨ ∃ b, linePts c a i b = κC D c a t b) →
+      g (.inr t) = 0 := fun t ↦
+    coeff_eq_zero_of_sep S _ g hg _ _ (sepProd_κC_eq_zero c a hS t) (linePts_ne_κC c a ha hc t)
+  have hC1 : g (.inr 1) = 0 := peelC 1 fun i hi ↦ .inr <| by
+    rcases i with j | t
+    · exact linePts_meets_κC hD c a 1 j
+    · fin_cases t
+      · exact linePts_zero_meets_κC hD c a one_ne_zero
+      · exact absurd rfl hi
+      · exact linePts_two_meets_κC_one hD c a
+  have hC2 : g (.inr 2) = 0 := peelC 2 fun i hi ↦ by
+    rcases i with j | t
+    · exact .inr (linePts_meets_κC hD c a 2 j)
+    · fin_cases t
+      · exact .inr (linePts_zero_meets_κC hD c a two_ne_zero)
+      · exact .inl hC1
+      · exact absurd rfl hi
+  have hC0 : g (.inr 0) = 0 := peelC 0 fun i hi ↦ by
+    rcases i with j | t
+    · exact .inr (linePts_meets_κC hD c a 0 j)
+    · fin_cases t
+      · exact absurd rfl hi
+      · exact .inl hC1
+      · exact .inl hC2
+  have hCt : ∀ t, g (.inr t) = 0 := fun t ↦ by
+    fin_cases t
     · exact hC0
     · exact hC1
     · exact hC2
@@ -220,21 +259,14 @@ theorem linearIndependent_linePts_restrict (hD : 3 ≤ D) (c a : Fin D → E)
       intro j hj
       by_cases hjk : D ≤ j.val + k
       · exact ih j hjk
-      · refine step (.inl j) (κP c j.val) (suppP j.val) (fun b ↦ ?_) fun i hi ↦ ?_
-        · simp only [linePts, LeanPcs.ZkAlg.linePt, κP]
-          split_ifs with h1 h2 h2
-          · exact fun h ↦ hne b 0 0 h
-          · exact frob_iter_ne_one (ha b) 0
-          · omega
-          · exact hc1 b
-        · rcases i with j' | t
-          · rcases lt_trichotomy j'.val j.val with h | h | h
-            · refine .inr ⟨⟨j.val - 1, by omega⟩, ?_⟩
-              simp only [linePts, LeanPcs.ZkAlg.linePt, κP]
-              rw [ite_eq_right (by omega), ite_eq_left (by omega)]
-            · exact absurd (congrArg Sum.inl (Fin.ext h)) hi
-            · exact .inl (ih j' (by omega))
-          · exact .inl (hCt t)
+      refine coeff_eq_zero_of_sep S _ g hg _ _ (sepProd_κP_eq_zero c hS j.val)
+        (linePts_ne_κP c a ha hc1 hc j) fun i hi ↦ ?_
+      rcases i with j' | t
+      · rcases lt_trichotomy j'.val j.val with h | h | h
+        · exact .inr (linePts_meets_κP c a h)
+        · exact absurd (congrArg Sum.inl (Fin.ext h)) hi
+        · exact .inl (ih j' (by omega))
+      · exact .inl (hCt t)
   intro i
   rcases i with j | t
   · exact hPk D j (by omega)

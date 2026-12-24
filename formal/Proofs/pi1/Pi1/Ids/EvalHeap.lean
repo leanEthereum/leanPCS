@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import Pi1.Basic
 public import Pi1.Ids.EvalCore
 import Base.Facts
 
@@ -21,10 +22,6 @@ import Base.Facts
 namespace Pi1.Ids
 
 open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Finset Polynomial
-
-theorem bangE (l : List E) (i : ℕ) : l[i]! = l.getD i 0 := by
-  rw [List.getElem!_eq_getElem?_getD, List.getD_eq_getElem?_getD]
-  rfl
 
 /-! ## A column's variables -/
 
@@ -151,8 +148,9 @@ theorem wOf_getD (S : Shape) (t : E) {l : ℕ} (hl : l < nD S) : (wOf S t).getD 
   digitsE_getD t _ l hl
 
 theorem wOf_bang (S : Shape) (t : E) {l : ℕ} (hl : l < nD S) : (wOf S t)[l]! = (digitP l).eval t := by
-  rw [bangE, wOf_getD S t hl]
+  rw [list_getElem!_eq_getD, wOf_getD S t hl]
 
+/-- Below `k`, `w.take k` reads as `w`. -/
 theorem take_getD (w : List E) {k l : ℕ} (hl : l < k) : (w.take k).getD l 0 = w.getD l 0 := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hl]
 
@@ -268,6 +266,7 @@ theorem mem_relsAt_of_heap {r : Relation E}
   rw [relsAt_eq, Array.toList_push]
   exact List.mem_append_left _ (Array.mem_toList_iff.mpr h)
 
+variable {D s ch fd t vals} in
 /-- **`mainRelsE`'s relations are at `t`.** -/
 theorem mem_relsAt_of_main {r : Relation E} (h : r ∈ (mOf D s ch t vals).relations) : r ∈ relsAt D s ch fd t vals :=
   mem_relsAt_of_heap D s ch fd t vals ((heapRelationsE_mems _ _ _ _ _ _ _).1 r h)
@@ -496,7 +495,7 @@ theorem treeP_eval : (treeP D.shape c2).eval t = 0 := by
       by_cases h0 : l = 0
       · subst h0
         simp only [↓reduceIte, hl', Option.getD_some, Polynomial.eval_add, Polynomial.eval_one]
-        rw [bangE, wtake_getD _ _ hh0.le hl]
+        rw [list_getElem!_eq_getD, wtake_getD _ _ hh0.le hl]
       · rw [ite_eq_right (Ne.symm h0), ← List.getD_eq_getElem?_getD, wtake_getD _ _ hh0.le hl]
         simp [h0]
   have eQ0 := ev_c2 H (.treeQuotient 0) rfl (fun _ h ↦ by cases h) ((wOf D.shape t).take D.shape.heap.h)
@@ -527,7 +526,7 @@ theorem rootP_eval : (rootP D.shape c2 (weightsOf (ch.getD 0 0)) (ch.getD 1 0)).
       by_cases h0 : l = 0 <;> simp [h0]
   simp only [RelHolds, rootRel, term, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero] at hh
   rw [e] at hh
-  simp only [bangE] at hh
+  simp only [list_getElem!_eq_getD] at hh
   simp only [rootP, rootInit, rootFin, Polynomial.eval_add, Polynomial.eval_mul, eval_C]
   rw [hh]
   exact CharTwo.add_self_eq_zero _

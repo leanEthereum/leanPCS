@@ -234,11 +234,6 @@ theorem toNat_shift (i : ℕ) (hi : i < 64) : ((1 : UInt64) <<< i.toUInt64).toNa
   rw [UInt64.toNat_shiftLeft, toNat_toUInt64_mod i hi, UInt64.toNat_one, Nat.one_shiftLeft,
     Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by norm_num) hi)]
 
-theorem testBit_lane (w : UInt64) (i : ℕ) (hi : i < 64) :
-    ((w >>> i.toUInt64) &&& 1 = 1) ↔ w.toNat.testBit i = true := by
-  rw [← UInt64.toNat_inj, UInt64.toNat_and, UInt64.toNat_shiftRight, toNat_toUInt64_mod i hi, UInt64.toNat_one,
-    Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow, Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_iff]
-
 /-- `applyLinear`'s fold over one lane. -/
 def limbF (images : Array E) (base : ℕ) (lane : UInt64) (acc : E) : E :=
   Nat.fold 64 (fun i _ acc ↦ if (lane >>> i.toUInt64) &&& 1 = 1 then acc + images.getD (base + i) 0 else acc) acc
@@ -262,7 +257,7 @@ theorem limbFold (c : Array E) (l base : ℕ) (hl : l < 3) (hbase : base = 64 * 
   | n + 1, hn => by
     rw [Nat.fold_succ, limbFold c l base hl hbase w acc n (by omega), mod_pow_succ_bit]
     by_cases hb : w.toNat.testBit n = true
-    · rw [ite_eq_left ((testBit_lane w n (by omega)).mpr hb), getD_linearImages c _ (by omega), hbase,
+    · rw [ite_eq_left ((Base.testBit_lane w n (by omega)).mpr hb), getD_linearImages c _ (by omega), hbase,
         bitBasis_eq l n (by omega), add_assoc, ← phi_add, ← emb_add, Pi1.Complete.Core.Trace.Copies.ofLane_add]
       simp only [hb, ↓reduceIte]
       congr 4
@@ -274,7 +269,7 @@ theorem limbFold (c : Array E) (l base : ℕ) (hl : l < 3) (hbase : base = 64 * 
         Nat.mod_eq_of_lt (show w.toNat % 2 ^ n + 2 ^ n < 2 ^ 64 by omega), Nat.xor_comm,
         ← Heap.add_eq_xor_of_dvd (dvd_refl _) hlt, Nat.add_comm]
     · have hb' : w.toNat.testBit n = false := by simpa using hb
-      rw [ite_eq_right (fun h ↦ hb ((testBit_lane w n (by omega)).mp h))]
+      rw [ite_eq_right (fun h ↦ hb ((Base.testBit_lane w n (by omega)).mp h))]
       simp [hb']
 
 theorem lane_eq (w : UInt64) : K.ofLane (UInt64.ofNat (w.toNat % 2 ^ 64)) = K.ofLane w := by

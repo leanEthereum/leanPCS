@@ -351,7 +351,7 @@ theorem nov_eval_ofK (m : ℕ) (f : ℕ → E) (x : K) :
   rw [eval_mul, eval_C, eval_prod, mul_comm (f j)]
   congr 1
   unfold Base.Ntt.X
-  rw [Base.Ntt.ofK_prod]
+  rw [Base.ofK_prod]
   refine Finset.prod_congr rfl fun t _ => ?_
   split_ifs
   · rw [zero_add, digitPoly_eval, ← ofK_sq_iterate, ← Base.Ntt.S_eq_sq]

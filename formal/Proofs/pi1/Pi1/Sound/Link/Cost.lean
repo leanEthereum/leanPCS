@@ -19,7 +19,7 @@ observationally the chain program, makes the program's calls (`cost_of_obsEq`).
 namespace Pi1.Sound.Link
 
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Rate
-open PcsUse (Always always_bind always_pure always_map)
+open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
 open Security.Frame (recorded)
 
 /-- A computation's calls at most `n`. -/
@@ -67,14 +67,8 @@ theorem keccak256RateWith_calls (d : Bytes) :
 /-- `keccak256With` makes one call a block of the input. -/
 theorem keccak256With_calls (d : Bytes) :
     Calls (keccak256With Rpm.queryPermutation d) (LeanPcs.VCalls.blocks d.length) := by
-  rw [keccak256With_eq_take]
+  rw [Pi1.Bytes.keccak256With_eq_take]
   exact (calls_map_iff _ _ _).mpr (keccak256RateWith_calls d)
-
-/-- `keccak256With` returns 32 bytes. -/
-theorem length_keccak256With (d : Bytes) :
-    Always (keccak256With Rpm.queryPermutation d) fun out ↦ out.length = 32 := by
-  rw [keccak256With_eq_take, keccak256RateWith, Functor.map_map]
-  exact always_map (PcsUse.Always.mono (fun s _ ↦ by simp) (Pi1.Sound.always_true _))
 
 /-! ## Reads and checks make no call -/
 
@@ -216,14 +210,14 @@ theorem calls_verifyWith (shape : Shape) (hh : shape.heights.length = 6) (setup 
     Calls (verifyWith Rpm.queryPermutation shape setup Data.programIv publicInput stream)
       (1 + (1 + (roundsCost L 0 P.rounds + 0) + 0)) := by
   unfold verifyWith contractIvWith
-  refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (length_keccak256With _) fun iv hiv ↦ ?_
+  refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (always_keccak256With_length _) fun iv hiv ↦ ?_
   · simp only [List.length_append, length_commitment_bytes, shapeBytes, List.length_map, hh, List.length_cons,
       List.length_nil]
     decide
   refine calls_bind ?_ fun _ ↦ trivial
   unfold reduceWith KeccakChannel.initWith seedWith
   rw [bind_assoc]
-  refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (length_keccak256With _) fun st hst ↦ ?_
+  refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (always_keccak256With_length _) fun st hst ↦ ?_
   · simp only [List.length_append, hiv, hpi]
     decide
   rw [pure_bind]

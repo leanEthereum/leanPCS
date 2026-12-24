@@ -94,7 +94,7 @@ theorem hcs_bench8 {ncv : ℕ} (h : ncv ≤ 1000) :
 theorem hcs_of {ncv : Shape → ℕ} (h : ∀ S ∈ shapes, ncv S ≤ 1000) :
     ∀ S ∈ shapes, Chain.chainSum (listsOf S) (countsOf' S (numsOf (ncv S) S)) (rounds S).length ≤ 3 * 2 ^ 950 := by
   intro S hS
-  rcases shapes_cases hS with rfl | rfl
+  rcases shape_cases hS with rfl | rfl
   · exact hcs_reference (h _ hS)
   · exact hcs_bench8 (h _ hS)
 
@@ -136,7 +136,7 @@ theorem knowledgeSoundness_of_ids
       P := polys (depOf deployment)
       br :=
         { batchSmall := hV
-          relOf := fun s c hm hf ↦ relOf deployment hval.1 (heights_six hd) _ (hcp _ _ _ _) s c hm hf
+          relOf := fun s c hm hf ↦ relOf deployment hval.1 (heights_length hd) _ (hcp _ _ _ _) s c hm hf
           mainOfPolys := hmain _ _ _ _
           degBound := fun s c1 ch fd c2 ↦ (degBound _ s c1 ch fd c2).trans (degTotal_le hd)
           diffsEval := hev _ hd

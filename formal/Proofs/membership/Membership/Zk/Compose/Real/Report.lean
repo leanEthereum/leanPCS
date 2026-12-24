@@ -96,7 +96,7 @@ theorem proveCellsHF_natural (draw : UInt64 → Nat → m' (List K)) (index : In
         Membership.Completeness.sampleWith_natural φ hpure hbind,
         Membership.Completeness.verifyWith_natural φ hpure hbind,
         LeanPcs.Prover.proveH_natural φ hpure hbind, oodBad_natural φ hpure hbind,
-        openBad_natural φ hpure hbind, Membership.Completeness.map_natural' φ hpure hbind]))
+        openBad_natural φ hpure hbind, HashSig.OverPermutation.map_natural φ hpure hbind]))
 
 end Natural
 

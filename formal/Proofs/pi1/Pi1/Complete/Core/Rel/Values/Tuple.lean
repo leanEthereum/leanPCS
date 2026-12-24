@@ -164,7 +164,7 @@ theorem setup_fits : 2 ^ (shape.logBytecode + 4) ≤ 2 ^ (setupShape shape).n :=
   unfold setupShape
   rw [setupLayout_gen shape hlm]
   refine le_trans ?_ (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))
-  refine le_trans ?_ (Pi1.Complete.Core.HeapProof.log2Ceil_spec _)
+  refine le_trans ?_ (Pi1.le_pow_log2Ceil _)
   have h : 2 ^ (shape.logBytecode + 4) ≤ 0 + 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory := by
     rw [Nat.zero_add]
     exact Nat.le_add_right _ _
@@ -301,13 +301,64 @@ theorem sevenOf_getD3 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas
   dsimp only
   rfl
 
-/-- **The bytecode tuple's relation holds** on the honest setup: its multilinear at `α ++ w` is `Σ_s eq(α, s)
-slot_s(w)`, slot `2` zero, the prover's pull fingerprint less its known part. At a shape whose memory is at most
-sixteen times its bytecode, `α` of four coordinates and at least `log_bytecode` digits. -/
-theorem tuple_holds (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) (hα : alphas.length = 4)
+/-- **Slot `s` of the setup's bytecode tuple column**: its value at each bytecode row `k`, word `s + 16k` of the
+column. -/
+def setupTupleSlot (shape : Shape) (setup : Array K) (s : ℕ) : Array K :=
+  Array.ofFn (n := 2 ^ shape.logBytecode) fun k ↦
+    (stackK (StackLayout.new (setupColumns shape)) setup .bytecodeTuple).getD (s + 16 * k.val) 0
+
+/-- A tuple slot's multilinear at `w` reads `w`'s first `log_bytecode` coordinates. -/
+theorem mleB_setupTupleSlot (shape : Shape) (setup : Array K) (s : ℕ) (w : List E) :
+    mleB (setupTupleSlot shape setup s) w = mleE ((setupTupleSlot shape setup s).map ofK) (w.take shape.logBytecode) := by
+  rw [mleB_eq, setupTupleSlot, Array.size_ofFn, log2Ceil_pow]
+
+/-- On the honest setup, slot `s` at row `k` is word `s + 16k` of the setup's tuple block. -/
+theorem setupTupleSlot_getD (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) (s k : ℕ)
+    (hk : k < 2 ^ trace.shape.logBytecode) :
+    ((setupTupleSlot trace.shape (setupOf trace program) s).map ofK).getD k 0 =
+      ofK (((setupOf trace program).extract 0 (0 + 2 ^ (trace.shape.logBytecode + 4))).getD (s + 16 * k) 0) := by
+  have hstack : stackK (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple =
+      (setupOf trace program).extract 0 (0 + 2 ^ (trace.shape.logBytecode + 4)) := by
+    unfold stackK
+    rw [setup_tupleLimbs trace.shape hlm]
+    rfl
+  rw [setupTupleSlot, ← hstack]
+  simp [Array.getD_eq_getD_getElem?, hk]
+
+/-- **Slot `2` of the honest setup's tuple column is zero**, so its multilinear vanishes. -/
+theorem setupTupleSlot_two (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) (w : List E)
+    (hw : trace.shape.logBytecode ≤ w.length) : mleB (setupTupleSlot trace.shape (setupOf trace program) 2) w = 0 := by
+  set lb := trace.shape.logBytecode with hlb
+  have hTe : (setupOf trace program).extract 0 (0 + 2 ^ (lb + 4)) =
+      Array.ofFn (n := 2 ^ (lb + 4)) fun j ↦ (slotB trace.shape program (j.val % 16)).getD (j.val / 16) 0 :=
+    setupTuple_block trace.shape hlm program
+  have hsz : ((setupTupleSlot trace.shape (setupOf trace program) 2).map ofK).size = 2 ^ (w.take lb).length := by
+    rw [setupTupleSlot, Array.size_map, Array.size_ofFn, List.length_take]
+    congr 1
+    omega
+  rw [mleB_setupTupleSlot]
+  refine mleE_zero _ _ hsz fun k ↦ ?_
+  by_cases hk : k < 2 ^ lb
+  · rw [setupTupleSlot_getD trace program hlm 2 k hk]
+    have hlt : 2 + 16 * k < 2 ^ (lb + 4) := by rw [pow_add]; omega
+    rw [hTe]
+    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hlt, ↓reduceDIte, Option.getD_some]
+    have hmod : (2 + 16 * k) % 16 = 2 := by omega
+    rw [hmod, ← Array.getD_eq_getD_getElem?, slotB_two, ofK_zero]
+  · have hk' : ((setupTupleSlot trace.shape (setupOf trace program) 2).map ofK).size ≤ k := by
+      rw [hsz, List.length_take]
+      have : min lb w.length = lb := by omega
+      rw [this]
+      omega
+    simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none hk']
+
+/-- **The tuple column's multilinear at `α ++ w`** is `Σ_s eq(α, s) slot_s(w)`, the setup's tuple block folded
+over `α`'s four coordinates. -/
+theorem tupleColumn_eq (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) (hα : alphas.length = 4)
     (w : List E) (hw : trace.shape.logBytecode ≤ w.length) :
-    RelationHolds (hst trace program c2)
-      (tupleRel trace alphas beta w (sevenOf trace.shape (c1Of trace) (setupOf trace program) c2 alphas beta w)) := by
+    columnAt (hst trace program c2 (Column.bytecodeTuple).commitment) .bytecodeTuple
+        (alphas ++ w.take trace.shape.logBytecode) =
+      ∑ s ∈ Finset.range 16, (eqTableE alphas).getD s 0 * mleB (setupTupleSlot trace.shape (setupOf trace program) s) w := by
   set lb := trace.shape.logBytecode with hlb
   set T := (setupOf trace program).extract 0 (0 + 2 ^ (lb + 4)) with hT
   have hTe : T = Array.ofFn (n := 2 ^ (lb + 4)) fun j ↦ (slotB trace.shape program (j.val % 16)).getD (j.val / 16) 0 :=
@@ -315,83 +366,65 @@ theorem tuple_holds (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4
   have hTsize : T.size = 2 ^ (lb + 4) := by rw [hTe, Array.size_ofFn]
   have hlimbs := setup_tupleLimbs trace.shape hlm
   have htl : (w.take lb).length = lb := by rw [List.length_take]; omega
-  set tupleW := stackK (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple
-    with htupleW
-  have hstack : tupleW = T := by
-    rw [htupleW]
-    unfold stackK
+  have hslotSize : ∀ s, ((setupTupleSlot trace.shape (setupOf trace program) s).map ofK).size = 2 ^ (w.take lb).length :=
+    fun s ↦ by rw [setupTupleSlot, Array.size_map, Array.size_ofFn, htl]
+  show mleLimbs (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple
+    (alphas ++ w.take lb) = _
+  rw [mleLimbs_eq, limbValue_none _ _ _ _ 1 (by rw [hlimbs]; rfl), limbValue_none _ _ _ _ 2 (by rw [hlimbs]; rfl),
+    mul_zero, mul_zero, add_zero, add_zero]
+  have hl0 : limbValue (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple
+      (alphas ++ w.take lb) 0 = mleB T (alphas ++ w.take lb) := by
+    unfold limbValue
     rw [hlimbs]
     rfl
-  set slotArr : Nat → Array K := fun s ↦ Array.ofFn (n := 2 ^ lb) fun k ↦ tupleW.getD (s + 16 * k.val) 0
-    with hslotArr
-  set W : Nat → E := fun s ↦ (eqTableE alphas).getD s 0 with hW
-  have hslotSize : ∀ s, ((slotArr s).map ofK).size = 2 ^ (w.take lb).length := fun s ↦ by
-    rw [hslotArr, Array.size_map, Array.size_ofFn, htl]
-  have hslot : ∀ s, mleB (slotArr s) w = mleE ((slotArr s).map ofK) (w.take lb) := fun s ↦ by
-    rw [mleB_eq, hslotArr, Array.size_ofFn, log2Ceil_pow]
-  have hslotGet : ∀ s k, k < 2 ^ lb → ((slotArr s).map ofK).getD k 0 = ofK (T.getD (s + 16 * k) 0) :=
-    fun s k hk ↦ by
-      rw [hslotArr, ← hstack]
-      simp [Array.getD_eq_getD_getElem?, hk]
-  have hslot2 : mleB (slotArr 2) w = 0 := by
-    rw [hslot]
-    refine mleE_zero _ _ (hslotSize 2) fun k ↦ ?_
-    by_cases hk : k < 2 ^ lb
-    · rw [hslotGet 2 k hk]
-      have hlt : 2 + 16 * k < 2 ^ (lb + 4) := by rw [pow_add]; omega
-      rw [hTe]
-      simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hlt, ↓reduceDIte, Option.getD_some]
-      have hmod : (2 + 16 * k) % 16 = 2 := by omega
-      rw [hmod, ← Array.getD_eq_getD_getElem?, slotB_two, ofK_zero]
-    · have hk' : ((slotArr 2).map ofK).size ≤ k := by rw [hslotSize, htl]; omega
-      simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none hk']
-  -- the left side
-  have hcol : columnAt (hst trace program c2 (Column.bytecodeTuple).commitment) .bytecodeTuple
-      (alphas ++ w.take lb) = ∑ s ∈ Finset.range 16, W s * mleB (slotArr s) w := by
-    show mleLimbs (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple
-      (alphas ++ w.take lb) = _
-    rw [mleLimbs_eq, limbValue_none _ _ _ _ 1 (by rw [hlimbs]; rfl), limbValue_none _ _ _ _ 2 (by rw [hlimbs]; rfl),
-      mul_zero, mul_zero, add_zero, add_zero]
-    have hl0 : limbValue (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple
-        (alphas ++ w.take lb) 0 = mleB T (alphas ++ w.take lb) := by
-      unfold limbValue
-      rw [hlimbs]
-      rfl
-    have hlen : (alphas ++ w.take lb).length = lb + 4 := by
-      rw [List.length_append, hα, htl]; omega
-    rw [hl0, mleB_eq, hTsize, log2Ceil_pow, List.take_of_length_le (by rw [hlen]), mleE_append]
-    have hsz : (T.map ofK).size = 2 ^ (alphas.length + lb) := by rw [Array.size_map, hTsize, hα]; ring_nf
-    have hfold : alphas.foldl foldE (T.map ofK) = Array.ofFn (n := 2 ^ (w.take lb).length) fun k ↦
-        ∑ s ∈ Finset.range 16, W s * ((slotArr s).map ofK).getD k.val 0 := by
-      refine Array.ext ?_ fun k h1 h2 ↦ ?_
-      · rw [size_foldl_foldE, Array.size_map, hTsize, Array.size_ofFn, hα, htl, pow_add,
-          Nat.mul_div_cancel _ (by norm_num)]
-      · have hk : k < 2 ^ lb := by simpa [htl] using h2
-        have hfl := fold_low alphas lb (T.map ofK) hsz k hk
-        rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1, Option.getD_some] at hfl
-        rw [hfl, Array.getElem_ofFn]
-        refine Finset.sum_congr (by rw [hα]; rfl) fun s hs ↦ ?_
-        have hs' : s < 16 := Finset.mem_range.mp hs
-        rw [← eqTableE_getD alphas s (by rw [hα]; exact hs'), hslotGet s k hk, hα]
-        congr 1
-        rw [show (2 : ℕ) ^ 4 * k = 16 * k by norm_num, Array.getD_eq_getD_getElem?, Array.getElem?_map,
-          Array.getD_eq_getD_getElem?]
-        rcases T[s + 16 * k]? with _ | x <;> simp
-    rw [hfold, mleE_combo (w.take lb) 16 W (fun s ↦ (slotArr s).map ofK) (fun s _ ↦ hslotSize s)]
-    exact Finset.sum_congr rfl fun s _ ↦ by rw [hslot]
-  -- the right side
+  have hlen : (alphas ++ w.take lb).length = lb + 4 := by
+    rw [List.length_append, hα, htl]; omega
+  rw [hl0, mleB_eq, hTsize, log2Ceil_pow, List.take_of_length_le (by rw [hlen]), mleE_append]
+  have hsz : (T.map ofK).size = 2 ^ (alphas.length + lb) := by rw [Array.size_map, hTsize, hα]; ring_nf
+  have hfold : alphas.foldl foldE (T.map ofK) = Array.ofFn (n := 2 ^ (w.take lb).length) fun k ↦
+      ∑ s ∈ Finset.range 16, (eqTableE alphas).getD s 0 *
+        ((setupTupleSlot trace.shape (setupOf trace program) s).map ofK).getD k.val 0 := by
+    refine Array.ext ?_ fun k h1 h2 ↦ ?_
+    · rw [size_foldl_foldE, Array.size_map, hTsize, Array.size_ofFn, hα, htl, pow_add,
+        Nat.mul_div_cancel _ (by norm_num)]
+    · have hk : k < 2 ^ lb := by simpa [htl] using h2
+      have hfl := fold_low alphas lb (T.map ofK) hsz k hk
+      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1, Option.getD_some] at hfl
+      rw [hfl, Array.getElem_ofFn]
+      refine Finset.sum_congr (by rw [hα]; rfl) fun s hs ↦ ?_
+      have hs' : s < 16 := Finset.mem_range.mp hs
+      rw [← eqTableE_getD alphas s (by rw [hα]; exact hs'), setupTupleSlot_getD trace program hlm s k hk, hα]
+      congr 1
+      rw [show (2 : ℕ) ^ 4 * k = 16 * k by norm_num, Array.getD_eq_getD_getElem?, Array.getElem?_map,
+        Array.getD_eq_getD_getElem?]
+      rcases T[s + 16 * k]? with _ | x <;> simp
+  rw [hfold, mleE_combo (w.take lb) 16 (fun s ↦ (eqTableE alphas).getD s 0)
+    (fun s ↦ (setupTupleSlot trace.shape (setupOf trace program) s).map ofK) (fun s _ ↦ hslotSize s)]
+  exact Finset.sum_congr rfl fun s _ ↦ by rw [mleB_setupTupleSlot]
+
+/-- **The bytecode tuple's relation holds** on the honest setup: its multilinear at `α ++ w` is `Σ_s eq(α, s)
+slot_s(w)`, slot `2` zero, the prover's pull fingerprint less its known part. At a shape whose memory is at most
+sixteen times its bytecode, `α` of four coordinates and at least `log_bytecode` digits. -/
+theorem tuple_holds (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) (hα : alphas.length = 4)
+    (w : List E) (hw : trace.shape.logBytecode ≤ w.length) :
+    RelationHolds (hst trace program c2)
+      (tupleRel trace alphas beta w (sevenOf trace.shape (c1Of trace) (setupOf trace program) c2 alphas beta w)) := by
+  have hslot2 := setupTupleSlot_two trace program hlm w hw
   unfold RelationHolds tupleRel
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
-  rw [termValue_term _ _ (fun _ h ↦ by cases h), one_mul, hcol, getElem!_toList, uniEqKernel_eq]
+  rw [termValue_term _ _ (fun _ h ↦ by cases h), one_mul, tupleColumn_eq trace program c2 alphas hlm hα w hw,
+    getElem!_toList, uniEqKernel_eq]
   have hpull : bytecodePullOf trace.shape (c1Of trace) (setupOf trace program) alphas beta w =
-      (List.range 16).foldl (fun acc s ↦ if s = 2 then acc else acc + W s * mleB (slotArr s) w)
-        (beta + W 2 * bytecodeFinalAt trace.shape (c1Of trace) w) := by
+      (List.range 16).foldl (fun acc s ↦ if s = 2 then acc else
+        acc + (eqTableE alphas).getD s 0 * mleB (setupTupleSlot trace.shape (setupOf trace program) s) w)
+        (beta + (eqTableE alphas).getD 2 0 * bytecodeFinalAt trace.shape (c1Of trace) w) := by
     unfold bytecodePullOf
     dsimp only
     rfl
-  rw [sevenOf_getD4, sevenOf_getD3, hpull, foldl_skip_two (fun s ↦ W s * mleB (slotArr s) w) (by simp only [hslot2, mul_zero]) 16]
+  rw [sevenOf_getD4, sevenOf_getD3, hpull, foldl_skip_two (fun s ↦ (eqTableE alphas).getD s 0 *
+    mleB (setupTupleSlot trace.shape (setupOf trace program) s) w) (by simp only [hslot2, mul_zero]) 16]
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
-  linear_combination (-(beta + W 2 * bytecodeFinalAt trace.shape (c1Of trace) w)) * h2
+  linear_combination (-(beta + (eqTableE alphas).getD 2 0 * bytecodeFinalAt trace.shape (c1Of trace) w)) * h2
 
 end Tuple
 

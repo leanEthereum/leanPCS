@@ -278,6 +278,51 @@ theorem prEvent_firstInput_le (data : Common.KState320 → Bytes)
     exact e2
   · exact (prEvent_eq_zero_of_forall_mem_support _ _ fun y _ hy ↦ h ⟨y, hy⟩).le.trans zero_le
 
+/-- **The two blocks' message at the first input is a given key's** with probability at most `|keys| / 2^256`: the
+first input determines the message, and takes each value with probability at most `2^-256`. -/
+theorem prEvent_firstInput_msg_le (σ : RomSim) (data : Common.KState320 → Bytes)
+    (hdata : ∀ y, rate ≤ (data y).length ∧
+      (data y).take 32 = KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)))
+    (keys : List HFS.Domain) :
+    Pr{let y ← $ᵗ Common.KState320}[∃ k ∈ keys, ∃ m, k = .inl m ∧ ∃ r β,
+      Common.chainOf σ.chains (firstInput (data y)) = some (r, β) ∧
+      Common.padding320.unpad (β ++ [Common.blockTo r (firstInput (data y)),
+        block320 (padBlock ((data y).drop rate))]) = some m] ≤ keys.length * (1 / 2 ^ 256) := by
+  have hpt := prEvent_firstInput_le data hdata
+  have zc : ∀ y, (firstInput (data y)).2 = Common.KState320.zero.2 := fun y ↦ firstInput_cap _
+  refine Common.Interactive.prEvent_exists_mem_list_le _ _ _ fun k _ ↦ hpt _ fun y y' ⟨m, hk, r, β, hch, hm⟩
+      ⟨m', hk', r', β', hch', hm'⟩ ↦ ?_
+  obtain rfl : m = m' := Sum.inl.inj (hk.symm.trans hk')
+  rw [chainOf_eq_of_cap ((zc y).trans (zc y').symm), hch'] at hch
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hch)
+  have e1 := ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm).symm.trans
+    ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm')
+  obtain ⟨-, e2⟩ := List.append_inj' e1 (by simp only [List.length_cons, List.length_nil])
+  have e3 : Common.blockTo r' (firstInput (data y)) = Common.blockTo r' (firstInput (data y')) :=
+    (List.cons.inj e2).1
+  have e4 : (firstInput (data y)).1 = (firstInput (data y')).1 := by
+    have := congrArg (Common.rxor r'.1) e3
+    simpa only [Common.blockTo, Common.rxor_cancel] using this
+  exact Prod.ext e4 ((zc y).trans (zc y').symm)
+
+/-- The guesses' terms: `(1 + e + l + (l + 1)) / 2^256 ≤ (3 N + 2) / 2^256` for `e, l ≤ N`. -/
+theorem tGood_terms_le {N e l : ℕ} (he : e ≤ N) (hl : l ≤ N) :
+    (1 : ℝ≥0∞) / 2 ^ 256 + ((e : ℝ≥0∞) * (1 / 2 ^ 256) + ((l : ℝ≥0∞) * (1 / 2 ^ 256) +
+      ((l + 1 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 256))) ≤ ((3 * N + 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 := by
+  have h1 : (e : ℝ≥0∞) ≤ N := by exact_mod_cast he
+  have h2 : (l : ℝ≥0∞) ≤ N := by exact_mod_cast hl
+  calc (1 : ℝ≥0∞) / 2 ^ 256 + ((e : ℝ≥0∞) * (1 / 2 ^ 256) + ((l : ℝ≥0∞) * (1 / 2 ^ 256) +
+        ((l + 1 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 256)))
+      = (1 + (e : ℝ≥0∞) + (l : ℝ≥0∞) + ((l : ℝ≥0∞) + 1)) * (1 / 2 ^ 256) := by
+        push_cast
+        ring
+    _ ≤ (1 + (N : ℝ≥0∞) + N + (N + 1)) * (1 / 2 ^ 256) := by gcongr
+    _ = ((3 * N + 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 := by
+      rw [mul_one_div]
+      congr 1
+      push_cast
+      ring
+
 /-- **After a new input answered by a uniform state, the first input of bytes holding its digest is new and `H` holds
 no answer at the two blocks' message**, and the answer is not of the zero capacity, except with probability
 `2^-512 + (3 N + 2) / 2^256`. -/
@@ -307,24 +352,7 @@ theorem prEvent_tGood_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) {N : Na
       L.length * (1 / 2 ^ 256) :=
     Common.Interactive.prEvent_exists_mem_list_le _ _ (fun k y ↦ simKey σ (firstInput (data y)) = k) fun _ _ ↦
       hpt _ fun _ _ h h' ↦ simKey_injective hok (h.trans h'.symm)
-  have he : Pr{let y ← $ᵗ Common.KState320}[∃ k ∈ simKey σ x :: L, ∃ m, k = .inl m ∧ ∃ r β,
-      Common.chainOf σ.chains (firstInput (data y)) = some (r, β) ∧
-      Common.padding320.unpad (β ++ [Common.blockTo r (firstInput (data y)),
-        block320 (padBlock ((data y).drop rate))]) = some m] ≤ (simKey σ x :: L).length * (1 / 2 ^ 256) :=
-    Common.Interactive.prEvent_exists_mem_list_le _ _ _ fun k _ ↦ hpt _ fun y y' ⟨m, hk, r, β, hch, hm⟩
-        ⟨m', hk', r', β', hch', hm'⟩ ↦ by
-      obtain rfl : m = m' := Sum.inl.inj (hk.symm.trans hk')
-      rw [chainOf_eq_of_cap ((zc y).trans (zc y').symm), hch'] at hch
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hch)
-      have e1 := ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm).symm.trans
-        ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm')
-      obtain ⟨-, e2⟩ := List.append_inj' e1 (by simp only [List.length_cons, List.length_nil])
-      have e3 : Common.blockTo r' (firstInput (data y)) = Common.blockTo r' (firstInput (data y')) :=
-        (List.cons.inj e2).1
-      have e4 : (firstInput (data y)).1 = (firstInput (data y')).1 := by
-        have := congrArg (Common.rxor r'.1) e3
-        simpa only [Common.blockTo, Common.rxor_cancel] using this
-      exact Prod.ext e4 ((zc y).trans (zc y').symm)
+  have he := prEvent_firstInput_msg_le σ data hdata (simKey σ x :: L)
   refine (prEvent_mono _ _ _ fun y hy ↦ ?_).trans ((prEvent_or_le _ _ _).trans (add_le_add (prEvent_cap_eq Common.KState320.zero.2)
     ((prEvent_or_le _ _ _).trans (add_le_add hb ((prEvent_or_le _ _ _).trans (add_le_add hc
       ((prEvent_or_le _ _ _).trans (add_le_add hd he)))))))) |>.trans ?_
@@ -354,21 +382,8 @@ theorem prEvent_tGood_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) {N : Na
       · rw [(hnext y).2.2 _ hx]
         by_contra hk
         exact h5 ⟨.inl m, List.mem_cons_of_mem _ (hL _ hk), m, rfl, r, β, hrb, hm⟩
-  · have h1 : (σ.edges.length : ℝ≥0∞) ≤ N := by exact_mod_cast hs
-    have h2 : (L.length : ℝ≥0∞) ≤ N := by exact_mod_cast hLN
-    rw [List.length_cons]
-    refine add_le_add le_rfl ?_
-    calc (1 : ℝ≥0∞) / 2 ^ 256 + (σ.edges.length * (1 / 2 ^ 256) + (L.length * (1 / 2 ^ 256) +
-          ((L.length + 1 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 256)))
-        = (1 + (σ.edges.length : ℝ≥0∞) + (L.length : ℝ≥0∞) + ((L.length : ℝ≥0∞) + 1)) * (1 / 2 ^ 256) := by
-          push_cast
-          ring
-      _ ≤ (1 + (N : ℝ≥0∞) + N + (N + 1)) * (1 / 2 ^ 256) := by gcongr
-      _ = ((3 * N + 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 := by
-        rw [mul_one_div]
-        congr 1
-        push_cast
-        ring
+  · rw [List.length_cons]
+    exact add_le_add le_rfl (tGood_terms_le hs hLN)
 
 /-- info: 'LeanPcs.Zk.Masked.twoCalls_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
