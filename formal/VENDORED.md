@@ -59,6 +59,10 @@ signature proofs, the CLI executables, the tests) is vendored.
     `lake build Common` builds it.
   - The packages are built from the root package `Proofs/all` (`README.md`), whose `packagesDir` is `formal/.packages`;
     the vendored packages' own manifests are kept, unused.
+- `Spec/Verifier/Multilinear.lean`: `foldPairsTR`, `foldPairs` with an accumulator, and the `@[csimp]` theorem
+  `foldPairs_eq_foldPairsTR`, so that the compiled `multilinearEval` folds in a loop: `foldPairs`' recursion is not a
+  tail call and overflowed the stack at `2^26` entries (π2's honest prover evaluates its `2^28`-word `Q` at the
+  out-of-domain point). The definitions are unchanged.
 - No other proof is changed. Everything this is not about is absent as whole modules.
 
 ## Build
