@@ -104,20 +104,8 @@ variable {c₁ c₂ : E} {α : Fin 6 → E} {z : Fin (d + 1 + 7) → E} {Y : Set
 /-- The weights of the partner lanes of `D` reach `E`. -/
 theorem spanLT (hN : TConds c₁ c₂ α z Y q) (x : E) :
     ∃ lam : (Fin 6 → Bool) → K, (∀ u, ¬ (u 0 = true ∧ inD (Fin.tail u) = true) → lam u = 0) ∧
-      ∑ u, algebraMap K E (lam u) * cubeEq α u = x := by
-  have hα0 : α 0 ≠ 0 := hN.lineP0
-  obtain ⟨V, hV0, hV⟩ := hN.spanD (x / α 0)
-  refine ⟨fun u ↦ if u 0 = true then V (Fin.tail u) else 0, fun u hu ↦ ?_, ?_⟩
-  · by_cases h0 : u 0 = true
-    · simp only [h0, ↓reduceIte]
-      exact hV0 _ (by simpa [h0] using hu)
-    · simp [h0]
-  · rw [sum_cons, sum_bool]
-    simp only [Fin.cons_zero, Fin.tail_cons, Bool.false_eq_true, ↓reduceIte, map_zero, zero_mul,
-      Finset.sum_const_zero, zero_add, cubeEq_cons, eqb_true]
-    have : ∑ v, algebraMap K E (V v) * (α 0 * cubeEq (αB α) v) = α 0 * mleK V (αB α) := by
-      rw [mleK_eq, Finset.mul_sum]; exact Finset.sum_congr rfl fun v _ ↦ by ring
-    rw [this, hV, mul_div_cancel₀ _ hα0]
+      ∑ u, algebraMap K E (lam u) * cubeEq α u = x :=
+  spanL_of hN.lineP0 hN.spanD x
 
 /-- A partner lane of `D` is in `L_T`. -/
 theorem inLT_of_inD {u : Fin 6 → Bool} (h0 : u 0 = true) (hD : inD (Fin.tail u) = true) :

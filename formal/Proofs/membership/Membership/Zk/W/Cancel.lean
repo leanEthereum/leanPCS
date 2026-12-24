@@ -87,14 +87,14 @@ structure WConds (α : Fin 6 → E) (z : Fin (e + 7) → E) (Y : Set K) (p : Fin
     (fun j : Fin 6 ↦ fun u : {u // inL u = true} ↦ cubeEq (Rpt α z j) u.val)
     (fun t : Fin 3 ↦ fun u : {u // inL u = true} ↦ cubeEq (fun b ↦ frob^[t] (α b)) u.val))
 
-/-- The weights of the partner lanes of `D` reach `E`: `Σ_u λ_u eq(α, u) = x`, `λ` zero off the
-partner lanes of `D`. -/
-theorem spanL {α : Fin 6 → E} {z : Fin (e + 7) → E} {Y : Set K} {p : Fin (e + 5) → E}
-    (hN : WConds α z Y p) (x : E) :
+/-- **The weights of the partner lanes of `D` reach `E`** (from (N1′) and `α₀ ≠ 0`):
+`Σ_u λ_u eq(α, u) = x`, `λ` zero off the partner lanes of `D`. -/
+theorem spanL_of {α : Fin 6 → E} (hα0 : α 0 ≠ 0)
+    (spanD : ∀ x : E, ∃ V : (Fin 5 → Bool) → K, (∀ v, inD v = false → V v = 0) ∧
+      mleK V (αB α) = x) (x : E) :
     ∃ lam : (Fin 6 → Bool) → K, (∀ u, ¬ (u 0 = true ∧ inD (Fin.tail u) = true) → lam u = 0) ∧
       ∑ u, algebraMap K E (lam u) * cubeEq α u = x := by
-  have hα0 : α 0 ≠ 0 := hN.base.lineP0
-  obtain ⟨V, hV0, hV⟩ := hN.spanD (x / α 0)
+  obtain ⟨V, hV0, hV⟩ := spanD (x / α 0)
   refine ⟨fun u ↦ if u 0 = true then V (Fin.tail u) else 0, fun u hu ↦ ?_, ?_⟩
   · by_cases h0 : u 0 = true
     · simp only [h0, ↓reduceIte]
@@ -107,7 +107,64 @@ theorem spanL {α : Fin 6 → E} {z : Fin (e + 7) → E} {Y : Set K} {p : Fin (e
       rw [mleK_eq, Finset.mul_sum]; exact Finset.sum_congr rfl fun v _ ↦ by ring
     rw [this, hV, mul_div_cancel₀ _ hα0]
 
+/-- The weights of the partner lanes of `D` reach `E`: `Σ_u λ_u eq(α, u) = x`, `λ` zero off the
+partner lanes of `D`. -/
+theorem spanL {α : Fin 6 → E} {z : Fin (e + 7) → E} {Y : Set K} {p : Fin (e + 5) → E}
+    (hN : WConds α z Y p) (x : E) :
+    ∃ lam : (Fin 6 → Bool) → K, (∀ u, ¬ (u 0 = true ∧ inD (Fin.tail u) = true) → lam u = 0) ∧
+      ∑ u, algebraMap K E (lam u) * cubeEq α u = x :=
+  spanL_of hN.base.lineP0 hN.spanD x
+
 /-! ## Stage 1 -/
+
+/-- **Moves steered on `G`** (N3′): cell values `X v` in the image of `ext` on the groups of `G`,
+zero elsewhere, whose combination weighed by `eq(α_B, ·)` vanishes on every cell and whose reads
+by `rd` on each line `R' i` of the claim sum to any `τ i`. -/
+theorem exists_steered_G {C M : Type*} [AddCommGroup M] [Module K M] {α : Fin 6 → E}
+    (R' : Fin 5 → Fin 5 → E)
+    (sepP : LinearIndependent E (Sum.elim
+      (fun i : Fin 5 ↦ fun v : {v // inG v = true} ↦ cubeEq (R' i) v.val)
+      (fun t : Fin 3 ↦ fun v : {v // inG v = true} ↦ cubeEq (fun b ↦ frob^[t] (αB α b)) v.val)))
+    (ext : M →ₗ[K] (C → K)) (rd : (C → K) →ₗ[K] E) (hev : Function.Surjective (rd.comp ext))
+    (τ : Fin 5 → E) :
+    ∃ Xf : (Fin 5 → Bool) → C → K,
+      (∀ v c, Xf v c ≠ 0 → inG v = true ∧ ∃ m, ext m c ≠ 0) ∧
+      (∀ c, ∑ v, algebraMap K E (Xf v c) * cubeEq (αB α) v = 0) ∧
+      ∀ i, ∑ v, cubeEq (R' i) v * rd (Xf v) = τ i := by
+  classical
+  let U := {v : Fin 5 → Bool // inG v = true}
+  let ev : M →ₗ[K] (Unit → E) := LinearMap.pi fun _ ↦ rd.comp ext
+  have hev' : Function.Surjective ev := fun f ↦ by
+    obtain ⟨m, hm⟩ := hev (f ())
+    exact ⟨m, funext fun _ ↦ hm⟩
+  have hli : ∀ k : Unit, LinearIndependent E (Sum.elim
+      ((fun (_ : Unit) (i : Fin 5) (v : U) ↦ cubeEq (R' i) v.val) k)
+      (fun t : Fin 3 ↦ fun v : U ↦ frob^[t] ((fun v : U ↦ cubeEq (αB α) v.val) v))) := fun _ ↦ by
+    convert sepP using 1
+    funext s v
+    rcases s with i | t
+    · rfl
+    · exact frob_iter_cubeEq t _ _
+  obtain ⟨X, hXrel, hXτ⟩ := steer_pairing (U := U) (fun v ↦ cubeEq (αB α) v.val) ev hev'
+    (fun _ i v ↦ cubeEq (R' i) v.val) hli fun _ ↦ τ
+  let Xf : (Fin 5 → Bool) → C → K := fun v ↦ if h : inG v = true then ext (X ⟨v, h⟩) else 0
+  refine ⟨Xf, fun v c hX ↦ ?_, fun c ↦ ?_, fun i ↦ ?_⟩
+  · by_cases hv : inG v = true
+    · exact ⟨hv, X ⟨v, hv⟩, by simpa [Xf, hv] using hX⟩
+    · exact absurd (by simp [Xf, hv]) hX
+  · have h := hXrel ((LinearMap.proj c).comp ext)
+    rw [← sum_dite_subtype (fun v ↦ inG v = true) (fun v : U ↦
+      algebraMap K E (((LinearMap.proj c).comp ext) (X v)) * cubeEq (αB α) v.val)] at h
+    refine (Finset.sum_congr rfl fun v _ ↦ ?_).trans h
+    by_cases hv : inG v = true
+    · simp only [Xf, hv, ↓reduceDIte]; rfl
+    · simp only [Xf, hv, ↓reduceDIte, Pi.zero_apply, map_zero, zero_mul, Bool.false_eq_true]
+  · rw [← hXτ () i, ← sum_dite_subtype (fun v ↦ inG v = true)
+      (fun v : U ↦ cubeEq (R' i) v.val * ev (X v) ())]
+    refine Finset.sum_congr rfl fun v _ ↦ ?_
+    by_cases hv : inG v = true
+    · simp only [Xf, hv, ↓reduceDIte]; rfl
+    · simp only [Xf, hv, ↓reduceDIte, Bool.false_eq_true, map_zero, mul_zero]
 
 /-- **Stage 1 on any cells**, read by a `K`-linear map `rd`, steered by the moves `ext` that `rd`
 reaches all of `E` with: free words `S` dense on `D` (N1′) and, elsewhere in `G`, in the image of
@@ -133,43 +190,13 @@ theorem stage1_core {C M : Type*} [AddCommGroup M] [Module K M] {α : Fin 6 → 
   set eB : (Fin 5 → Bool) → E := cubeEq (αB α)
   let Dc : C → E := fun c ↦ ∑ v, eB v * algebraMap K E (D v c)
   choose S0 hS00 hS0 using fun c ↦ spanD (-((1 - α 0) * Dc c) / α 0)
-  let U := {v : Fin 5 → Bool // inG v = true}
-  let ev : M →ₗ[K] (Unit → E) := LinearMap.pi fun _ ↦ rd.comp ext
-  have hev' : Function.Surjective ev := fun f ↦ by
-    obtain ⟨m, hm⟩ := hev (f ())
-    exact ⟨m, funext fun _ ↦ hm⟩
-  let τ : Unit → Fin 5 → E := fun _ i ↦
+  obtain ⟨Xf, hXs, hXf0, hXsum⟩ := exists_steered_G R' sepP ext rd hev fun i ↦
     -(∑ v, cubeEq (R' i) v * ((1 - α 0) * rd (D v) + α 0 * rd (fun c ↦ S0 c v))) / α 0
-  have hli : ∀ k : Unit, LinearIndependent E (Sum.elim
-      ((fun (_ : Unit) (i : Fin 5) (v : U) ↦ cubeEq (R' i) v.val) k)
-      (fun t : Fin 3 ↦ fun v : U ↦ frob^[t] ((fun v : U ↦ eB v.val) v))) := fun _ ↦ by
-    convert sepP using 1
-    funext s v
-    rcases s with i | t
-    · rfl
-    · exact frob_iter_cubeEq t _ _
-  obtain ⟨X, hXrel, hXτ⟩ := steer_pairing (U := U) (fun v ↦ eB v.val) ev hev'
-    (fun _ i v ↦ cubeEq (R' i) v.val) hli τ
-  let Xf : (Fin 5 → Bool) → C → K := fun v ↦ if h : inG v = true then ext (X ⟨v, h⟩) else 0
-  have hXf0 : ∀ c, ∑ v, algebraMap K E (Xf v c) * eB v = 0 := fun c ↦ by
-    have h := hXrel ((LinearMap.proj c).comp ext)
-    rw [← sum_dite_subtype (fun v ↦ inG v = true)
-      (fun v : U ↦ algebraMap K E (((LinearMap.proj c).comp ext) (X v)) * eB v.val)] at h
-    refine (Finset.sum_congr rfl fun v _ ↦ ?_).trans h
-    by_cases hv : inG v = true
-    · simp only [Xf, hv, ↓reduceDIte]; rfl
-    · simp only [Xf, hv, ↓reduceDIte, Pi.zero_apply, map_zero, zero_mul, Bool.false_eq_true]
-  have hrdX : ∀ v, rd (Xf v) = if h : inG v = true then ev (X ⟨v, h⟩) () else 0 := fun v ↦ by
-    by_cases hv : inG v = true
-    · simp only [Xf, hv, ↓reduceDIte]; rfl
-    · simp only [Xf, hv, ↓reduceDIte, Bool.false_eq_true, map_zero]
   refine ⟨fun v c ↦ S0 c v + Xf v c, fun v c hS ↦ ?_, fun c ↦ ?_, fun i ↦ ?_⟩
   · by_cases hD : inD v = true
     · exact .inl hD
     · have hXv : Xf v c ≠ 0 := by simpa [hS00 c v (by simpa using hD)] using hS
-      by_cases hv : inG v = true
-      · exact .inr ⟨by simpa using hD, hv, X ⟨v, hv⟩, by simpa [Xf, hv] using hXv⟩
-      · exact absurd (by simp [Xf, hv]) hXv
+      exact .inr ⟨by simpa using hD, hXs v c hXv⟩
   · have h2 : ∑ v, α 0 * eB v * algebraMap K E (S0 c v + Xf v c) =
         α 0 * ∑ v, algebraMap K E (S0 c v) * eB v +
           α 0 * ∑ v, algebraMap K E (Xf v c) * eB v := by
@@ -179,15 +206,7 @@ theorem stage1_core {C M : Type*} [AddCommGroup M] [Module K M] {α : Fin 6 → 
       mul_div_assoc', mul_div_cancel_left₀ _ hα0]
     simp only [Dc, Finset.mul_sum, ← mul_assoc]
     ring
-  · have hXsum : ∑ v, cubeEq (R' i) v * rd (Xf v) = τ () i := by
-      rw [← hXτ () i, ← sum_dite_subtype (fun v ↦ inG v = true)
-        (fun v : U ↦ cubeEq (R' i) v.val * ev (X v) ())]
-      refine Finset.sum_congr rfl fun v _ ↦ ?_
-      rw [hrdX]
-      by_cases hv : inG v = true
-      · simp only [hv, ↓reduceDIte]
-      · simp only [hv, ↓reduceDIte, Bool.false_eq_true, mul_zero]
-    have hS : ∀ v, rd (fun c ↦ S0 c v + Xf v c) = rd (fun c ↦ S0 c v) + rd (Xf v) := fun v ↦
+  · have hS : ∀ v, rd (fun c ↦ S0 c v + Xf v c) = rd (fun c ↦ S0 c v) + rd (Xf v) := fun v ↦
       (congrArg rd rfl).trans (map_add rd (fun c ↦ S0 c v) (Xf v))
     simp only [hS]
     calc _ = ∑ v, cubeEq (R' i) v * ((1 - α 0) * rd (D v) + α 0 * rd (fun c ↦ S0 c v)) +
@@ -196,7 +215,6 @@ theorem stage1_core {C M : Type*} [AddCommGroup M] [Module K M] {α : Fin 6 → 
           exact Finset.sum_congr rfl fun v _ ↦ by ring
       _ = 0 := by
           rw [hXsum]
-          simp only [τ]
           rw [mul_div_assoc', mul_div_cancel_left₀ _ hα0]
           ring
 
