@@ -40,29 +40,6 @@ instance : Rel RootTag Unit where
     · rw [← (h.2.1 _ h2).2, h4]
     · rw [← (h.2.1 _ h3).2, h5]
 
-theorem node_input_spec {r : Recorder} (hg : Good r) (len : Nat) :
-    ∃ i r1, runR (Record.input len) r = (.ok i, { r1 with cursor := r.cursor + len }) ∧ Good r1 ∧ Le r r1 ∧
-      Fixed r r1 ∧ r1.nodes[i]? = some (.input r.cursor len) ∧
-      valE env r1 i = inputOf (bytesAt env.stream r.cursor len) len := by
-  obtain ⟨i, r1, hrun, hn, hg1, hle, hfix, -, hv⟩ :=
-    node_spec (env := env) (n := .input r.cursor len) hg ⟨by simp [nodeArgs], by simp⟩
-  refine ⟨i, r1, ?_, hg1, hle, hfix, hn, ?_⟩
-  · show runR (do
-      let i ← Record.node (.input (← (MonadStateOf.get : RecordM Recorder)).cursor len)
-      modify fun r ↦ { r with cursor := r.cursor + len }
-      pure i) r = _
-    rw [runR_bind]
-    show runR (do
-      let i ← Record.node (.input r.cursor len)
-      modify fun r ↦ { r with cursor := r.cursor + len }
-      pure i) r = _
-    rw [runR_bind, hrun]
-    dsimp only
-    rw [runR_bind]
-    show (Except.ok i, { r1 with cursor := r1.cursor + len }) = _
-    rw [hfix.cursor]
-  · unfold valE; rw [hv]; rfl
-
 theorem valOf_leV {r r' : Recorder} (hg : Good r) (hle : Le r r') : (valOf env r).LeV (valOf env r') := by
   have hl := hle.nodes.length_le
   simp only [Array.length_toList] at hl
@@ -94,6 +71,65 @@ theorem good_roots {r : Recorder} (hg : Good r) (roots : Array Nat) : Good { r w
 theorem nextRoot_eq : Channel.nextRoot (S := E) (M := ChannelM Id) = ChannelM.read (m := Id) KeccakChannel.readRoot :=
   rfl
 
+/-- **The recorder reads a root**: it keeps the cursor as the root's offset, then reads an input node of the 16 bytes
+there and one of the 24 after; the cursor moves by 40, and of the rest only the nodes and the roots change. -/
+theorem runR_nextRoot {r : Recorder} (hg : Good r) :
+    ∃ i1 i2 r', runR (Channel.nextRoot (S := Nat) (M := RecordM)) r = (.ok (i1, i2), r') ∧ Good r' ∧ Le r r' ∧
+      r'.cursor = r.cursor + 16 + 24 ∧ r'.roots = r.roots.push r.cursor ∧ r'.zero = r.zero ∧
+      r'.state = r.state ∧ r'.absorbed = r.absorbed ∧ r'.nodes[i1]? = some (.input r.cursor 16) ∧
+      r'.nodes[i2]? = some (.input (r.cursor + 16) 24) ∧
+      valE env r' i1 = rootHeadOfBytes (bytesAt env.stream r.cursor 16) ∧
+      valE env r' i2 = scalarOfBytes (bytesAt env.stream (r.cursor + 16) 24) := by
+  let c := r.cursor
+  let r1 : Recorder := { r with roots := r.roots.push c }
+  have hle1 : Le r r1 := ⟨List.prefix_refl _, List.prefix_refl _, by simp [r1]⟩
+  obtain ⟨i1, r2, hrun2, hg2, hle2, hfix2, hn1, hv1⟩ := input_spec (env := env) (good_roots hg r1.roots) 16
+  let r2' : Recorder := { r2 with cursor := c + 16 }
+  obtain ⟨i2, r3, hrun3, hg3, hle3, hfix3, hn2, hv2⟩ := input_spec (env := env) (good_cursor hg2 r2'.cursor) 24
+  let r3' : Recorder := { r3 with cursor := c + 16 + 24 }
+  have hle23 : Le r2 r3' := ⟨hle3.nodes, hle3.kernels, hle3.roots⟩
+  have hi1 := (Array.getElem?_eq_some_iff.mp hn1).1
+  refine ⟨i1, i2, r3', ?_, good_cursor hg3 _,
+    hle1.trans ((⟨hle2.nodes, hle2.kernels, hle2.roots⟩ : Le r1 r2').trans ⟨hle3.nodes, hle3.kernels, hle3.roots⟩),
+    rfl, ?_, by rw [hfix3.zero, hfix2.zero], by rw [hfix3.state, hfix2.state], by rw [hfix3.absorbed, hfix2.absorbed],
+    by show r3'.nodes[i1]? = _; rw [getElem?_of_le hle23 hi1, hn1], by show r3'.nodes[i2]? = _; rw [hn2],
+    by rw [valE_of_le hg2 hle23 hi1, hv1]; rfl, by rw [valE_cursor, hv2]; rfl⟩
+  · change runR (modify (fun r : Recorder ↦ { r with roots := r.roots.push r.cursor }) >>= fun _ ↦
+      Record.input 16 >>= fun a ↦ Record.input 24 >>= fun b ↦ Pure.pure (a, b)) r = _
+    rw [runR_bind]
+    change runR (Record.input 16 >>= fun a ↦ Record.input 24 >>= fun b ↦ Pure.pure (a, b)) r1 = _
+    rw [runR_bind, hrun2]
+    change runR (Record.input 24 >>= fun b ↦ Pure.pure (i1, b)) r2' = _
+    rw [runR_bind, hrun3]
+    change (Except.ok (i1, i2), { r3 with cursor := r2'.cursor + 24 }) = _
+    rfl
+  · show r3.roots = _
+    rw [hfix3.roots]
+    show r2.roots = _
+    rw [hfix2.roots]
+
+/-- **The verifier reads a root** within the stream: the 16 bytes at the cursor as the root's head, the 24 after as its
+tail, the cursor moved by 40. -/
+theorem readRoot_chanOf {r : Recorder} (hlen : r.cursor + 40 ≤ env.stream.length) :
+    (chanOf env r).readRoot = some ((rootHeadOfBytes (bytesAt env.stream r.cursor 16),
+      scalarOfBytes (bytesAt env.stream (r.cursor + 16) 24)), { chanOf env r with cursor := r.cursor + 16 + 24 }) := by
+  have ht16 : (chanOf env r).take 16 = some ((env.stream.toArray.extract r.cursor (r.cursor + 16)).toList,
+      { chanOf env r with cursor := r.cursor + 16 }) := by
+    unfold KeccakChannel.take
+    rw [ite_pos (by simp [chanOf]; omega)]
+    rfl
+  have ht24 : ({ chanOf env r with cursor := r.cursor + 16 } : KeccakChannel).take 24 =
+      some ((env.stream.toArray.extract (r.cursor + 16) (r.cursor + 16 + 24)).toList,
+        { chanOf env r with cursor := r.cursor + 16 + 24 }) := by
+    unfold KeccakChannel.take
+    rw [ite_pos (by simp [chanOf]; omega)]
+    rfl
+  unfold KeccakChannel.readRoot KeccakChannel.read
+  rw [ht16]
+  change Option.map _ (({ chanOf env r with cursor := r.cursor + 16 } : KeccakChannel).take 24) >>= _ = _
+  rw [ht24, ← bytesAt_of_le _ (by omega), ← bytesAt_of_le _ (by omega)]
+  rfl
+
 /-- **Reading a root**: the recorder and the verifier read the same 40 bytes; the recorder keeps their offset, the
 root's nodes read them. -/
 theorem SimG.bind_nextRoot {w : Val} {γ δ : Type} [Rel γ δ]
@@ -105,99 +141,37 @@ theorem SimG.bind_nextRoot {w : Val} {γ δ : Type} [Rel γ δ]
     SimG env w (Channel.nextRoot (S := Nat) (M := RecordM) >>= f)
       (Channel.nextRoot (S := E) (M := ChannelM Id) >>= g) R Q := by
   intro r hg hr
-  -- The recorder: the offset kept, then the two reads.
-  let c := r.cursor
-  let r1 : Recorder := { r with roots := r.roots.push c }
-  have hg1 : Good r1 := good_roots hg _
-  have hle1 : Le r r1 := ⟨List.prefix_refl _, List.prefix_refl _, by simp [r1]⟩
-  obtain ⟨i1, r2, hrun2, hg2, hle2, hfix2, hn1, hv1⟩ := node_input_spec (env := env) hg1 16
-  let r2' : Recorder := { r2 with cursor := c + 16 }
-  have hg2' : Good r2' := good_cursor hg2 _
-  obtain ⟨i2, r3, hrun3, hg3, hle3, hfix3, hn2, hv2⟩ := node_input_spec (env := env) hg2' 24
-  let r3' : Recorder := { r3 with cursor := c + 16 + 24 }
-  have hg3' : Good r3' := good_cursor hg3 _
-  have hle23 : Le r2 r3' := ⟨hle3.nodes, hle3.kernels, hle3.roots⟩
-  have hle13 : Le r1 r3' :=
-    (⟨hle2.nodes, hle2.kernels, hle2.roots⟩ : Le r1 r2').trans ⟨hle3.nodes, hle3.kernels, hle3.roots⟩
-  have hle03 : Le r r3' := hle1.trans hle13
-  have hrunR : runR (Channel.nextRoot (S := Nat) (M := RecordM)) r = (.ok (i1, i2), r3') := by
-    change runR (modify (fun r : Recorder ↦ { r with roots := r.roots.push r.cursor }) >>= fun _ ↦
-      Record.input 16 >>= fun a ↦ Record.input 24 >>= fun b ↦ Pure.pure (a, b)) r = _
-    rw [runR_bind]
-    change runR (Record.input 16 >>= fun a ↦ Record.input 24 >>= fun b ↦ Pure.pure (a, b)) r1 = _
-    rw [runR_bind, hrun2]
-    change runR (Record.input 24 >>= fun b ↦ Pure.pure (i1, b)) r2' = _
-    rw [runR_bind, hrun3]
-    change (Except.ok (i1, i2), { r3 with cursor := r2'.cursor + 24 }) = _
-    rfl
-  rw [runR_bind_ok f (show (runR _ r).1 = .ok (i1, i2) by rw [hrunR])]
-  rw [hrunR]
+  -- The recorder's reads: two nodes of the bytes at the cursor, its offset kept.
+  obtain ⟨i1, i2, r', hrunR, hg', hle', hcur, hroots', hz, hs, ha, hn1, hn2, hv1, hv2⟩ := runR_nextRoot (env := env) hg
+  rw [runR_bind_ok f (show (runR _ r).1 = .ok (i1, i2) by rw [hrunR]), hrunR]
   dsimp only
-  -- The values the nodes take are the bytes read.
-  have hv1' : valE env r3' i1 = rootHeadOfBytes (bytesAt env.stream c 16) := by
-    rw [valE_of_le hg2 hle23 (Array.getElem?_eq_some_iff.mp hn1).1, hv1]
+  have hi1 : i1 < r'.nodes.size := (Array.getElem?_eq_some_iff.mp hn1).1
+  have hi2 : i2 < r'.nodes.size := (Array.getElem?_eq_some_iff.mp hn2).1
+  have hrel : Rel.R (valOf env r') (i1, i2)
+      (rootHeadOfBytes (bytesAt env.stream r.cursor 16), scalarOfBytes (bytesAt env.stream (r.cursor + 16) 24)) :=
+    ⟨⟨by rw [valOf_size hg']; exact hi1, by rw [valOf_v hg']; exact hv1⟩,
+      ⟨by rw [valOf_size hg']; exact hi2, by rw [valOf_v hg']; exact hv2⟩⟩
+  have hroots : (valOf env r').roots = w.roots ++ [r.cursor] := by
+    show r'.roots.toList = _
+    rw [hroots', Array.toList_push, hr.2.2]
     rfl
-  have hv2' : valE env r3' i2 = scalarOfBytes (bytesAt env.stream (c + 16) 24) := by
-    rw [valE_cursor, hv2]
-    rfl
-  have hi1 : i1 < r3'.nodes.size :=
-    Nat.lt_of_lt_of_le (Array.getElem?_eq_some_iff.mp hn1).1 (by simpa using hle23.nodes.length_le)
-  have hi2 : i2 < r3'.nodes.size := (Array.getElem?_eq_some_iff.mp hn2).1
-  have hrel : Rel.R (valOf env r3') (i1, i2)
-      (rootHeadOfBytes (bytesAt env.stream c 16), scalarOfBytes (bytesAt env.stream (c + 16) 24)) :=
-    ⟨⟨by rw [valOf_size hg3']; exact hi1, by rw [valOf_v hg3']; exact hv1'⟩,
-      ⟨by rw [valOf_size hg3']; exact hi2, by rw [valOf_v hg3']; exact hv2'⟩⟩
-  have hr3 : r3'.roots = r.roots.push c := by
-    show r3.roots = _
-    rw [hfix3.roots]
-    show r2.roots = _
-    rw [hfix2.roots]
-  have hroots : (valOf env r3').roots = w.roots ++ [c] := by
-    show r3'.roots.toList = _
-    rw [hr3, Array.toList_push, hr.2.2]
-    rfl
-  have htag : Rel.R (valOf env r3') (RootTag.mk i1 i2 w.roots.length c) () := by
-    refine ⟨by rw [hroots]; simp, by rw [valOf_size hg3']; exact hi1, by rw [valOf_size hg3']; exact hi2, ?_, ?_⟩
-    · show r3'.nodes[i1]? = _
-      rw [getElem?_of_le hle23 (Array.getElem?_eq_some_iff.mp hn1).1, hn1]
-    · show r3'.nodes[i2]? = _
-      rw [hn2]
-  have hwv : w.LeV (valOf env r3') := hr.toV.trans (valOf_leV hg hle03)
+  have htag : Rel.R (valOf env r') (RootTag.mk i1 i2 w.roots.length r.cursor) () :=
+    ⟨by rw [hroots]; simp, by rw [valOf_size hg']; exact hi1, by rw [valOf_size hg']; exact hi2, hn1, hn2⟩
+  -- The continuation.
   obtain ⟨a', b', hfa, hg4, hle4, hc4, hR4, hab', hQ, hx4⟩ :=
-    hf (valOf env r3') _ _ c hwv hroots hrel htag r3' hg3' (Val.Le.refl _)
-  have hc3 : r.cursor + 16 + 24 ≤ (runR (f (i1, i2)) r3').2.cursor := hc4
-  refine ⟨a', b', hfa, hg4, hle03.trans hle4, by omega, ?_, hab', hQ, ?_⟩
-  · apply hRR r.roots.toList c
-    have : r3'.roots.toList = r.roots.toList ++ [c] := by rw [hr3, Array.toList_push]
-    rw [← this]
+    hf (valOf env r') _ _ r.cursor (hr.toV.trans (valOf_leV hg hle')) hroots hrel htag r' hg' (Val.Le.refl _)
+  refine ⟨a', b', hfa, hg4, hle'.trans hle4, by omega, ?_, hab', hQ, ?_⟩
+  · apply hRR r.roots.toList r.cursor
+    rw [← Array.toList_push, ← hroots']
     exact hR4
+  -- The verifier reads the same bytes, while they are in the stream.
   by_cases hlen : r.cursor + 40 ≤ env.stream.length
   · rcases hx4 with h4 | h4
     · exact Or.inl h4
     right
-    -- The verifier reads the same bytes.
-    have ht16 : (chanOf env r).take 16 = some ((env.stream.toArray.extract c (c + 16)).toList,
-        { chanOf env r with cursor := c + 16 }) := by
-      unfold KeccakChannel.take
-      rw [ite_pos (by simp [chanOf]; omega)]
-      rfl
-    have ht24 : ({ chanOf env r with cursor := c + 16 } : KeccakChannel).take 24 =
-        some ((env.stream.toArray.extract (c + 16) (c + 16 + 24)).toList,
-          { chanOf env r with cursor := c + 16 + 24 }) := by
-      unfold KeccakChannel.take
-      rw [ite_pos (by simp [chanOf]; omega)]
-      rfl
-    have hread : (chanOf env r).readRoot = some ((rootHeadOfBytes (bytesAt env.stream c 16),
-        scalarOfBytes (bytesAt env.stream (c + 16) 24)), { chanOf env r with cursor := c + 16 + 24 }) := by
-      unfold KeccakChannel.readRoot KeccakChannel.read
-      rw [ht16]
-      change Option.map _ (({ chanOf env r with cursor := c + 16 } : KeccakChannel).take 24) >>= _ = _
-      rw [ht24, ← bytesAt_of_le _ (by omega), ← bytesAt_of_le _ (by omega)]
-      rfl
-    have hch : chanOf env r3' = { chanOf env r with cursor := c + 16 + 24 } :=
-      chanOf_moved hg hle03 (by rw [hfix3.zero, hfix2.zero]) (by rw [hfix3.state, hfix2.state])
-        (by rw [hfix3.absorbed, hfix2.absorbed])
-    rw [runE_bind, nextRoot_eq, runE_read, hread]
+    have hch : chanOf env r' = { chanOf env r with cursor := r.cursor + 16 + 24 } := by
+      rw [chanOf_moved hg hle' hz hs ha, hcur]
+    rw [runE_bind, nextRoot_eq, runE_read, readRoot_chanOf hlen]
     dsimp only
     rw [← hch]
     exact h4
