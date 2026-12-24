@@ -105,7 +105,9 @@ theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : ch
   rcases mem_rels hin with h | h
   · obtain ⟨hkv, hfit, hpi⟩ := hV
     have hTF := P.traceFacts _ _ _ _ _ hkv hfit (validate_of hD) s.htrace
-    obtain ⟨c2', hc2', hall⟩ := P.relations s.trace deployment.program choice.publicInput hTF (s.bus.getD 0 0)
+    obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
+    obtain ⟨c2', hc2', hall⟩ := P.relations s.trace deployment.program choice.publicInput hTF
+      ⟨deployment.shape, hD, hh, hlm, hlb⟩ (s.bus.getD 0 0)
       (s.bus.getD 1 0) (s.bus.getD 2 0) (s.pointDraw.getD 0 0) hb ht
     rw [s.hc2] at hc2'
     cases hc2'

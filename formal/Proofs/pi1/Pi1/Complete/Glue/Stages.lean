@@ -105,7 +105,8 @@ theorem stages_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     rwa [a.hA] at this
   obtain ⟨point, slices, cF, B, zs, hrun, -⟩ := P.flock g a.trace hTF.valid a.cA hW (a.bus.getD 3 0)
   rw [hh] at hrun
-  obtain ⟨c2, hc2, -⟩ := P.relations a.trace deployment.program choice.publicInput hTF (a.bus.getD 0 0)
+  obtain ⟨c2, hc2, -⟩ := P.relations a.trace deployment.program choice.publicInput hTF
+    ⟨deployment.shape, hD, hh, hlm, hlb⟩ (a.bus.getD 0 0)
     (a.bus.getD 1 0) (a.bus.getD 2 0) offK hb (not_badT_offK _)
   have hvalid : (c2Shape deployment.shape c2).Valid := by
     rw [c2_layout_vars P hD hc2 hlm hlb hh]; exact c2Vars_valid hD
