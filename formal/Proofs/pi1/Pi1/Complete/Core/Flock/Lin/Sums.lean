@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Flock.Main
 public import Pi1.Complete.Core.Flock.Term
+import Pi1.Complete.Core.Flock.Skip.Poly
 
 /-!
 # The two sides of the lincheck's first claim, as sums
@@ -15,8 +16,6 @@ public import Pi1.Complete.Core.Flock.Term
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete.FlockCore
 
@@ -44,7 +43,7 @@ theorem lowAt_eq : ∀ (chi : List E) (t : Array E), t.size = 2 ^ chi.length →
     have hs : (foldLow t r).size = 2 ^ rest.length := by
       rw [foldLow_size, ht, List.length_cons, pow_succ]; omega
     have h1 : lowAt t (r :: rest) = lowAt (foldLow t r) rest := rfl
-    rw [h1, lowAt_eq rest _ hs, List.length_cons, pow_succ, mul_comm, FlockSound.Uni.tx_sum_range_two_mul]
+    rw [h1, lowAt_eq rest _ hs, List.length_cons, pow_succ, mul_comm, FlockSound.Uni.sum_range_double]
     refine Finset.sum_congr rfl fun y hy ↦ ?_
     have hy' := Finset.mem_range.mp hy
     have c0 := cubeEq_cons r rest rest.length y 0 (by norm_num)
@@ -74,11 +73,6 @@ theorem byteOf_testBit (w : UInt64) {j s : ℕ} (hj : j < 8) (hs : s < 8) :
     interval_cases s <;> decide
   rw [h1, h2, Bool.and_true, add_comm]
 
-theorem byteOf_lt (w : UInt64) (j : ℕ) : FlockProver.byteOf w j < 256 := by
-  unfold FlockProver.byteOf
-  rw [UInt64.toNat_and]
-  exact lt_of_le_of_lt Nat.and_le_right (by decide)
-
 /-- `byteValue`'s loop, as a sum. -/
 theorem foldl_ite_add (f : ℕ → Bool) (g : ℕ → E) : ∀ (n : ℕ) (a : E),
     (List.range n).foldl (fun acc s ↦ if f s then acc + g s else acc) a =
@@ -98,7 +92,7 @@ theorem hatOf_getD (zSkip : E) (n : ℕ) (t : Array UInt64) {x : ℕ} (hx : x < 
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   simp only [hx, dite_true, Option.getD_some]
   rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
-  simp only [byteOf_lt, dite_true, Option.getD_some]
+  simp only [Skip.byteOf_lt, dite_true, Option.getD_some]
   unfold byteValue
   rw [foldl_ite_add, zero_add]
   refine Finset.sum_congr rfl fun s hs ↦ ?_

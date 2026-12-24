@@ -19,9 +19,7 @@ the padding words drawn before or after it (`pr_preL_sInK`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 

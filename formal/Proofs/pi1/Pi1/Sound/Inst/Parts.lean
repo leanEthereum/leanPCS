@@ -35,7 +35,7 @@ theorem int_facts (b : Bytes) (hb : b.length ≤ 4) :
   refine ⟨rfl, rfl, ?_⟩
   show (beWord b).toNat < 2 ^ 32
   rw [Pi1.Bytes.toNat_beWord]
-  have h1 := Pi1.Bytes.beNat_lt b
+  have h1 := Base.Evm.beNat_lt b
   have h2 : (256 : ℕ) ^ b.length ≤ 256 ^ 4 := Nat.pow_le_pow_right (by norm_num) hb
   have h3 : Spec.beNat b < 2 ^ 64 := by omega
   rw [Nat.mod_eq_of_lt h3]
@@ -172,7 +172,7 @@ theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape �
     (by rw [← hp2.1, ← hrd2]; exact hr2) (by rw [← hp2.1, ← hrd2]; exact ho2)
     (by rw [hl2]; exact c2Shape_valid hd) he1
   obtain ⟨W2', hW2', heq2⟩ := extracted_at (sh := c2Shape deployment.shape) (by rw [hl2]; rfl) hW2
-  have hκ : c2Round deployment.shape = 28 + (depOf deployment).κ := Pi1.Ids.c2Round_eq _
+  have hκ : c2Round deployment.shape = 28 + (depOf deployment).κ := c2Round_eq _
   have hc1c := chunk0_commitment _ h6 stream
   have hWc : LeanPcs.pcsExtractor (c1Shape deployment.shape) (c1Commitment stream) log = some W1' := by
     rw [← hc1c]; exact hW1'

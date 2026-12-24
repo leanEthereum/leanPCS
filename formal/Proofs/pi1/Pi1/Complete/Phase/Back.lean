@@ -23,8 +23,6 @@ public import Pi1.Complete.Core.Batch.Rounds
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Security.Pi1

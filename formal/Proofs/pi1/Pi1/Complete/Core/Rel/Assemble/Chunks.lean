@@ -15,8 +15,6 @@ holds (`nov_chunks'`, generalizing `AtT.nov_chunks`), so the verifier's chunk te
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Assemble

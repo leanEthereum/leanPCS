@@ -20,8 +20,6 @@ chunks uniform on the lists of their lengths and the table's words at the chunks
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters LeanPcs LeanPcs.Zk.Masked Spec.Membership

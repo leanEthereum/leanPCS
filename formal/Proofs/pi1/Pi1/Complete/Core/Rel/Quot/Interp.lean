@@ -16,8 +16,6 @@ back substitution `Q_j = U_j + λ_j R_(j+1)` gives the coefficients.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot
@@ -345,7 +343,7 @@ theorem digit_later (h : Hyp sz base q) {j i : ℕ} (hj : j < sz.length) (h1 : S
       Nat.mul_add_div (by positivity), Nat.div_eq_of_lt (by omega), add_zero]
   have hshift0 : (base + S sz j) >>> ex sz j = 2 * c := by
     rw [Nat.shiftRight_eq_div_pow, hc, pow_succ, mul_assoc, Nat.mul_div_cancel_left _ (by positivity)]
-  rw [hshift, hshift0, point_odd, ofK_add, ofK_one]
+  rw [hshift, hshift0, Base.Ntt.point_two_mul_add_one, ofK_add, ofK_one]
   rfl
 
 /-! ## The passes -/

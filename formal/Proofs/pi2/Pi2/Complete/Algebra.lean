@@ -1,6 +1,8 @@
 module
 
 public import Pi2.Complete.Algebra.Claims
+import Pi1.Complete.Sync
+import Base.Facts
 
 /-!
 # π2's algebra: `AlgebraFacts .values`
@@ -103,7 +105,7 @@ theorem scalarsOf_honest (spec : VerifierSpec) (hr : spec.reads = [.hash, .hash,
   unfold scalarsOf
   simp only [hr, readPublic, List.foldlM_cons, List.foldlM_nil, StateT.run']
   have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl
-  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_pure, Chan.init, id_bind, id_map, id_pure]
+  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_pure, Chan.init, Base.id_bind, id_map, Base.id_pure]
   simp [Spec.Pi2.slice, hreads, honestHead, Pi2.Sound.headOf, hashLimbs]
 
 /-- A claim at a point of the right length has the committed words' value there. -/
@@ -209,8 +211,8 @@ theorem algebraFacts_values : AlgebraFacts .values := by
   have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
     show max _ _ = _; unfold minLogStack; omega
   have hscal := scalarsOf_honest inst.spec hr publicInput reads hreads wCom.commitment qCom.commitment α γ t
-  refine ⟨List.take_append_drop _ _, scalarOfBytes_scalarBytes _, List.take_append_drop _ _,
-    scalarOfBytes_scalarBytes _, slices_flatten reads hreads, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨List.take_append_drop _ _, Pi1.Complete.scalarOfBytes_scalarBytes _, List.take_append_drop _ _,
+    Pi1.Complete.scalarOfBytes_scalarBytes _, slices_flatten reads hreads, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [witnessShape_n h16]; exact hlw
   · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]
     exact witness_claim_honest hrm h16 w _ _ t ha

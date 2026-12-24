@@ -17,8 +17,6 @@ first output (`fst_atPerm_deployedGameF`), the first half of `DeployedCoupled`; 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership

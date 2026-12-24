@@ -22,10 +22,6 @@ open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockB
 
 /-! ## Words -/
 
-/-- `z[w]!` is `z[w]?.getD 0`. -/
-theorem getElem!_eq_getD (z : Array UInt64) (w : ℕ) : z[w]! = z[w]?.getD 0 := by
-  rw [getElem!_def]; cases z[w]? <;> rfl
-
 theorem and_not_zero (x : UInt64) : x &&& ~~~0 = x := by
   apply UInt64.toBitVec_inj.mp; simp
 
@@ -71,7 +67,7 @@ theorem blOf_eq (input : Array UInt64) {j : ℕ} (hj : j < rounds) :
   unfold blOf
   apply piRhoTheta_congr
   intro i hi
-  rw [getElem!_pos _ _ (by rw [Array.size_ofFn]; exact hi), Array.getElem_ofFn, getElem!_eq_getD]
+  rw [getElem!_pos _ _ (by rw [Array.size_ofFn]; exact hi), Array.getElem_ofFn, Core.Trace.Copies.bang_eq]
   exact blockWords_state input hj (by unfold lanes; exact hi)
 
 theorem block_and_prod (input : Array UInt64) {j l : ℕ} (hj : j < rounds) (hl : l < lanes) :
@@ -86,7 +82,7 @@ theorem and_copy (z : Array UInt64) {j l : ℕ} (hj : j + 1 < rounds) (hl : l < 
     (abA z)[tWord j l + 32]?.getD 0 &&& (abB z)[tWord j l + 32]?.getD 0 = z[tWord j l + 32]?.getD 0 := by
   rw [abA_copy _ hj hl, abB_copy _ hj hl]
   simp only [Option.getD_some]
-  rw [and_not_zero, getElem!_eq_getD]
+  rw [and_not_zero, Core.Trace.Copies.bang_eq]
 
 /-- A port row, generically: `A₀ ∧ B₀ = z`. -/
 theorem and_port (z : Array UInt64) {w : ℕ} (hw : w < 128) (h : ConstRow w ∨ w / 4 < lanes) :
@@ -94,10 +90,10 @@ theorem and_port (z : Array UInt64) {w : ℕ} (hw : w < 128) (h : ConstRow w ∨
   by_cases hk : ConstRow w
   · rw [abA_port _ hw h, abB_const _ hw hk]
     simp only [Option.getD_some]
-    rw [and_self', getElem!_eq_getD]
+    rw [and_self', Core.Trace.Copies.bang_eq]
   · rw [abA_port _ hw h, abB_linId _ hw hk (h.resolve_left hk)]
     simp only [Option.getD_some]
-    rw [and_not_zero, getElem!_eq_getD]
+    rw [and_not_zero, Core.Trace.Copies.bang_eq]
 
 theorem block_and_zero (input : Array UInt64) {w : ℕ} (hw : w < 2048)
     (h1 : ¬ (w < 128 ∧ (ConstRow w ∨ w / 4 < lanes))) (h2 : ¬ ∃ j < rounds, ∃ l < lanes, LaneW j l w) :
@@ -247,7 +243,7 @@ theorem blockWitness (trace : Trace) :
 /-- **The block witness, in the form the zerocheck reads** (`getElem!`). -/
 theorem blockWitness! (trace : Trace) (i : ℕ) (hi : i < (lanesOf trace).size) :
     (abWords (lanesOf trace)).1[i]! &&& (abWords (lanesOf trace)).2[i]! = (lanesOf trace)[i]! := by
-  rw [getElem!_eq_getD, getElem!_eq_getD, getElem!_eq_getD]
+  rw [Core.Trace.Copies.bang_eq, Core.Trace.Copies.bang_eq, Core.Trace.Copies.bang_eq]
   exact (blockWitness trace).2.2 i hi
 
 end Pi1.Complete.FlockWitness

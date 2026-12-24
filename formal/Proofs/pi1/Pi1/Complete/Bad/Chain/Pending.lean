@@ -15,8 +15,6 @@ and the point draw hashes at least `136` bytes (**`absorbing_length_ge`**): more
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
@@ -86,7 +84,7 @@ theorem linRounds_spec : ∀ (count : Nat) (rs : List E) (u v : Array E) (c : Ke
     obtain ⟨hw, hs, ha⟩ := linRounds_spec count _ _ _ _ hW2
     rw [e]
     refine ⟨hw, ?_, fun _ ↦ ?_⟩
-    · rw [hs, foldTop_size, Nat.div_div_eq_div_mul, Nat.pow_succ, Nat.mul_comm]
+    · rw [hs, FlockCore.foldTop_size, Nat.div_div_eq_div_mul, Nat.pow_succ, Nat.mul_comm]
     · rcases count with _ | count
       · show ((sampleW (permOf g)).run ((c.write (scalarBytes e0)).write (scalarBytes eInf))).2.absorbed =
           ((sampleW (permOf g)).run ((c.write (scalarBytes e0)).write (scalarBytes eInf))).2.cursor
@@ -123,7 +121,7 @@ theorem lincheckProve_tailed (zSkip : E) (chi : List E) (z : Array UInt64) (c : 
   rw [e]
   refine tailed_sendAll hw (ha (by decide)) _ ?_
   simp only [Array.length_toList] at hs ⊢
-  rw [hs, zFold_size]
+  rw [hs, FlockCore.zFold_size]
   decide
 
 theorem run_map_snd {α β : Type} (f : α → β) (p : WriterM Id α) (c : KeccakChannel) :

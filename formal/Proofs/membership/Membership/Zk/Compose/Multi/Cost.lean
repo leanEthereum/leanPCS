@@ -27,7 +27,6 @@ about `2^32.4`, below `2^33`:
 -/
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 

@@ -16,8 +16,6 @@ block XORed into the zero state (**`firstIn`**, `absorbBlockWith`), the first of
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

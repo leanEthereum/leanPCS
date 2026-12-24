@@ -4,6 +4,7 @@ module
 public import Membership.Completeness.Quotient.Novel
 public import Spec.Membership.Prover
 public import Base.Ntt.Novel
+import Base.Facts
 
 /-!
 # The transforms as novel-basis polynomials, and the quotient's coset
@@ -19,8 +20,6 @@ public import Base.Ntt.Novel
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 open Finset Polynomial QuotientSecurity
 
@@ -42,11 +41,6 @@ theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) : ofK (∑ i ∈ s, 
   map_sum (algebraMap K E) f s
 
 /-! ## The polynomials at points -/
-
-/-- `getD` past the end of an array is the default. -/
-theorem getD_ge {A : Type} (a : Array A) (d : A) {j : ℕ} (h : a.size ≤ j) : a.getD j d = d := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
-  rfl
 
 /-- `coefficients 23 0` over `K` interpolates at `B(p)`. -/
 theorem coefficients_eval_K (v : Array K) (hv : v.size = 2 ^ 23) {p : ℕ} (hp : p < 2 ^ 23) :
@@ -135,7 +129,7 @@ theorem values_pad_K (a : Array K) (ha : a.size = 2 ^ 23) {N : ℕ} (hN : N = 2 
   rw [values_getD_nov_K (m := 24) (by decide) (cosetOffset 24) (padTo a (2 ^ 24)) (by simp [padTo]) hi,
     nov_congr 0 24 (g := fun j => a.getD j 0) fun j hj => padTo_getD_K a hj]
   rw [show (24 : ℕ) = 23 + 1 from rfl,
-    nov_extend 23 (fun j => a.getD j 0) (fun j hj => getD_ge a 0 (by omega)) 1]
+    nov_extend 23 (fun j => a.getD j 0) (fun j hj => Base.arr_getD_ge a 0 (by omega)) 1]
   rfl
 
 /-- **The coset values of `2^23` coefficients over `E`**, padded to `2^24`. -/
@@ -145,7 +139,7 @@ theorem values_pad_E (a : Array E) (ha : a.size = 2 ^ 23) {N : ℕ} (hN : N = 2 
   rw [values_getD_nov_E (m := 24) (by decide) (cosetOffset 24) (padTo a (2 ^ 24)) (by simp [padTo]) hi,
     nov_congr 0 24 (g := fun j => a.getD j 0) fun j hj => padTo_getD_E a hj]
   rw [show (24 : ℕ) = 23 + 1 from rfl,
-    nov_extend 23 (fun j => a.getD j 0) (fun j hj => getD_ge a 0 (by omega)) 1]
+    nov_extend 23 (fun j => a.getD j 0) (fun j hj => Base.arr_getD_ge a 0 (by omega)) 1]
   rfl
 
 /-! ## The top coefficient -/

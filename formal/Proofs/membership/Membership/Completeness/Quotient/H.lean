@@ -3,6 +3,7 @@ module
 
 public import Membership.Completeness.Quotient.Coset
 public import Membership.Completeness.Iface
+import Membership.Completeness.Tables
 
 /-!
 # `h` of the honest prover
@@ -16,8 +17,6 @@ public import Membership.Completeness.Iface
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 open Finset Polynomial QuotientSecurity
 
@@ -35,18 +34,10 @@ open Membership.F1 (Cell)
 
 /-! ## The deployed index -/
 
-theorem deployedIndex_circuit : deployedIndex.circuit = membership logRows := rfl
-
 theorem deployedIndex_sigma : deployedIndex.sigma = paddedSigma (membership logRows) := rfl
 
 theorem deployedIndex_logRows : deployedIndex.circuit.logRows = 22 := by
   rw [deployedIndex_circuit, Membership.Claims.membership_logRows]
-
-/-- The deployed index has `24` variables. -/
-theorem deployedIndex_vars : deployedIndex.vars = 24 := by
-  have := deployedIndex_logRows
-  unfold Index.vars
-  omega
 
 /-- `σ_u`'s and `σ_v`'s values on `T'`. -/
 noncomputable abbrev sVals : Array K × Array K := sigmaValues 22 (paddedSigma (membership logRows))

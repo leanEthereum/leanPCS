@@ -14,9 +14,6 @@ in row `s`'s left form (its columns, and the constant column if it adds it: `row
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Keccak Finset
@@ -65,11 +62,6 @@ theorem getD_foldl_modify (L : List ℕ) (w : E) (b : Array E) (c : ℕ) (hc : c
   rw [← List.sum_map_mul_left]
   exact congrArg _ (List.map_congr_left fun col _ ↦ by split_ifs <;> simp)
 
-theorem sum_list_range (N : ℕ) (f : ℕ → E) : ((List.range N).map f).sum = ∑ i ∈ range N, f i := by
-  induction N with
-  | zero => simp
-  | succ N ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
-
 /-- `rowStep` keeps the size. -/
 theorem rowStep_size (alpha : E) (e b : Array E) (a : ℕ) : (rowStep alpha e b a).size = b.size := by
   unfold rowStep
@@ -85,7 +77,7 @@ theorem rowStep_getD (alpha : E) (e b : Array E) (a c : ℕ) (hc : c < b.size) :
   simp only [Bool.false_eq_true, ↓reduceIte] <;>
   simp (disch := first | exact hc | (simp only [size_foldl_modify, Array.size_modify]; exact hc)) only
     [getD_modify_add, getD_foldl_modify, colCount_append, e1, e0] <;>
-  by_cases hk : constantColumn = c <;> simp only [hk, ↓reduceIte, add_zero, mul_one, mul_zero] <;> ring
+  by_cases hk : constantColumn = c <;> simp only [hk, ↓reduceIte, add_zero] <;> ring
 
 /-- **The column marginal's entries.** -/
 theorem marginalN_getD (N : ℕ) (alpha : E) (e : Array E) (c : ℕ) (hc : c < N) :
@@ -105,7 +97,7 @@ theorem marginalN_getD (N : ℕ) (alpha : E) (e : Array E) (c : ℕ) (hc : c < N
   have h0 : (Array.replicate N (0 : E)).getD c 0 = 0 := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
     split <;> rfl
-  rw [h0, sum_list_range, sum_list_range, Finset.sum_ite_eq' (range N) c, ite_eq_left (Finset.mem_range.mpr hc)]
+  rw [h0, sum_range_list, sum_range_list, Finset.sum_ite_eq' (range N) c, ite_eq_left (Finset.mem_range.mpr hc)]
   ring
 
 end Pi1.Complete.FlockCore

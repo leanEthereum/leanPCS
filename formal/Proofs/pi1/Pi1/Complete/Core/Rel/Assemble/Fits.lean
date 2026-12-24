@@ -16,8 +16,6 @@ last check passes (`c2Fits`): the tree quotient (R5's `treeQuotient_honest`), ea
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core

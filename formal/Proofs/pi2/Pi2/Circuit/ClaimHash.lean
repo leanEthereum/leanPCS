@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Circuit.ClaimSound
+import PcsUse.Frame
 
 /-!
 # π2's compiled circuit: a hashed claim's port carries `h40("leanPCS-claim", claim)`
@@ -90,8 +91,6 @@ theorem ofLane_beWord (B : Spec.Bytes) (hB : B.length ≤ 8) : K.ofLane (Spec.Pi
   rw [Nat.mod_eq_of_lt hlt]
   rfl
 
-theorem keccak256_length (data : Spec.Bytes) : (Spec.keccak256 data).length = 32 := rfl
-
 /-- `k320 D` is `keccak256 (D ++ [0])` followed by 8 bytes of `keccak256 (D ++ [1])`. -/
 theorem k320_eq (D : Spec.Bytes) :
     Spec.Frame.k320 D = Spec.keccak256 (D ++ [0]) ++ (Spec.keccak256 (D ++ [1])).take 8 := rfl
@@ -136,7 +135,7 @@ theorem hash_bits (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array Inst
   have d1 := chain_digest hok hw hI hc1 (hmsg 1).1 (hmsg 1).2
   intro p hp
   obtain ⟨hpn, hpe⟩ := hprod p hp
-  rw [val_of_producer hpe (by rw [← hpe]; exact hpn), k320_eq, msgBit_append, keccak256_length]
+  rw [val_of_producer hpe (by rw [← hpe]; exact hpn), k320_eq, msgBit_append, PcsUse.length_keccak256]
   by_cases h256 : p < 256
   · rw [ite_eq_left h256, ite_eq_left (show p < 8 * 32 by omega), d0 p h256]
   · rw [ite_eq_right h256, ite_eq_right (show ¬ p < 8 * 32 by omega), d1 (p - 256) (by omega)]

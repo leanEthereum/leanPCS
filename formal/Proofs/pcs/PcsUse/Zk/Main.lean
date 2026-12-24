@@ -32,7 +32,6 @@ Membership's zero knowledge composes them around `W` and `T` (`Membership.Zk.Com
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -53,6 +52,7 @@ def zkBound (Q : Nat) : Rat :=
     (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508)
 
 set_option exponentiation.threshold 1100 in
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **The errors of the steps sum to at most the bound.** -/
 theorem errors_le (Q : Nat) :
     ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 + (lazyError Q + wordsError Q + refuseError Q) ≤
@@ -72,6 +72,7 @@ theorem errors_le (Q : Nat) :
 
 /-! ## The chain -/
 
+omit [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- Four bounds in a row. -/
 theorem chain {a p1 p2 p3 b e1 e2 e3 e4 : ℝ≥0∞} (h1 : a ≤ p1 + e1) (h2 : p1 ≤ p2 + e2)
     (h3 : p2 ≤ p3 + e3) (h4 : p3 ≤ b + e4) : a ≤ b + (e1 + (e2 + e3 + e4)) :=

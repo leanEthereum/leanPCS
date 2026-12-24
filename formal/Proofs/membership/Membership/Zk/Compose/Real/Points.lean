@@ -22,8 +22,6 @@ Pieces of `UnifCoupling`:
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs LeanPcs.Zk.Masked Spec.Membership

@@ -20,8 +20,6 @@ The honest prover's round messages (`Spec.Pi1.FlockProver.roundMessage`, `topMes
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
@@ -46,7 +44,7 @@ theorem eqTable_getD (point : List E) {i : ℕ} (hi : i < 2 ^ point.length) :
 
 /-- `eqTable point` has size `2^point.length`. -/
 theorem eqTable_size (point : List E) : (eqTable point).size = 2 ^ point.length := by
-  rw [eqTable_eq]; exact FlockSound.Uni.eqKernel_size point
+  rw [eqTable_eq]; exact Ids.Facts.size_eqKernel point
 
 /-! ## The zerocheck -/
 
@@ -102,7 +100,7 @@ theorem zcSum_cons (r0 : E) (rest : List E) (a b c : Array E) :
       r0 * (roundMessage a b c (eqTable rest)).2.1 := by
   rw [roundMessage_eq, eqTable_size]
   unfold zcSum
-  rw [List.length_cons, pow_succ, mul_comm, FlockSound.Uni.tx_sum_range_two_mul, Finset.mul_sum, Finset.mul_sum,
+  rw [List.length_cons, pow_succ, mul_comm, FlockSound.Uni.sum_range_double, Finset.mul_sum, Finset.mul_sum,
     ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun y hy ↦ ?_
   rw [Finset.mem_range] at hy

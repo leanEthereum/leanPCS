@@ -46,7 +46,7 @@ def HitV (T : PermutationTranscript) (c : Circuit) : Prop :=
 /-- D8t's tail takes `216` bytes. -/
 theorem tailBytes_length {c : Circuit} (hl3 : c.logRow = 3) (w : Array K) (t : E) :
     (Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf c w t)).length = 216 := by
-  simp [Pi2.Complete.Alg.tailBytes, Pi2.Complete.Alg.scalarBytes_length, List.length_flatMap, foldValues,
+  simp [Pi2.Complete.Alg.tailBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, foldValues,
     Pi2.Complete.Alg.foldInputsOf, hl3, Function.comp_def, List.map_const']
 
 /-- **Off collisions and fresh bad answers, the prover's verifier refuses its stream only at a degenerate `α` or

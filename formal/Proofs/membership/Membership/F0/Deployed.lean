@@ -3,6 +3,7 @@ module
 
 public import Membership.F0.Kc5.Pole
 public import Membership.F0.SigmaEq
+import Base.Facts
 
 @[expose] public section
 
@@ -21,8 +22,6 @@ On the deployed circuit `Spec.Membership.membership logRows` (`2^22` rows) and i
 * **`p5z_deployed`**: the pole condition (P5z) of the deployed wiring, by the circuit's structure.
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset
 
 namespace Membership.F0
@@ -40,7 +39,7 @@ noncomputable def wiring : Membership.F1.Wiring R' := Kc5Deployed.wiring5
 /-- A cell's successor is the padded wiring's at the cell's number. -/
 theorem idx_sigma (i : Cell R') : idx (wiring.σ i) = (paddedSigma (membership logRows)).getD (idx i) 0 := by
   show idx (Kc5Deployed.sigma5 i) = _
-  rw [Kc5Deployed.idx_sigma5, Kc5Circuit.sigP_def, show logRows = 22 from rfl, paddedSigma_agree]
+  rw [Kc5Deployed.idx_sigma5, Kc5Circuit.sigP_def, show logRows = 22 from rfl, SigmaEq.paddedSigma_agree]
 
 /-- Pin `k`'s cell is anchor `k`'s `V` cell. -/
 theorem idx_pinCell (k : Fin Membership.F1.pinCount) : idx (wiring.pinCell k) = 4 * k + 3 :=
@@ -66,14 +65,6 @@ noncomputable def witnessOfCells (w : Cell R' → K) : Witness :=
     (List.range depth).map fun i => PcsCircuit.bytesOfBits fun j => bit (256 + 257 * i + j),
     PcsCircuit.bitsToNat ((List.range depth).map fun i => bit (256 + 257 * i + 256))⟩
 
-/-- Left folds agree when the step functions agree on the list's members. -/
-theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :
-    ∀ (l : List α) (b : β), (∀ x ∈ l, ∀ b, f b x = g b x) → l.foldl f b = l.foldl g b
-  | [], _, _ => rfl
-  | x :: l, b, h => by
-    rw [List.foldl_cons, List.foldl_cons, h x (List.mem_cons_self ..) b]
-    exact foldl_congr_mem f g l _ fun y hy => h y (List.mem_cons_of_mem _ hy)
-
 /-- A fold over `zipIdx` is a fold over the indices. -/
 theorem foldl_zipIdx {α β : Type} (G : β → α × ℕ → β) (d : α) :
     ∀ (L : List α) (n : ℕ) (a : β),
@@ -82,7 +73,7 @@ theorem foldl_zipIdx {α β : Type} (G : β → α × ℕ → β) (d : α) :
   | x :: L, n, a => by
     rw [List.zipIdx_cons, List.foldl_cons, foldl_zipIdx G d L (n + 1), List.length_cons, List.range'_succ,
       List.foldl_cons, Nat.sub_self, List.getD_cons_zero]
-    refine foldl_congr_mem _ _ _ _ fun i hi b => ?_
+    refine Base.foldl_congr_mem _ _ _ _ fun i hi b => ?_
     have hi' := (List.mem_range'_1.mp hi).1
     rw [show i - n = (i - (n + 1)) + 1 by omega, List.getD_cons_succ]
 

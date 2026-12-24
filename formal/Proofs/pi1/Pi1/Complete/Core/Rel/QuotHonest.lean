@@ -18,8 +18,6 @@ The parts `constraintParts` makes (`AtT.partOf`) at `c2Of`'s columns (`colsOfT`)
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.QuotHonest
@@ -89,15 +87,12 @@ theorem copiesFrom_ne_nil (gamma : E) : ∀ (l : List (String × ℕ)) (q : E),
       · simp [hnone] at hs
       · exact copiesFrom_ne_nil gamma l q ⟨nc, h', hs⟩
 
-theorem sha3Columns_length : Spec.KeccakVm.sha3Columns.length = 86 := by
-  simp [Spec.KeccakVm.sha3Columns, Spec.KeccakVm.sha3StateCells]
-
 theorem sha3_slot : ∃ nc ∈ Spec.KeccakVm.sha3Columns.zipIdx, (Spec.KeccakVm.keccakSlot nc.1).isSome := by
-  have h9 : 9 < Spec.KeccakVm.sha3Columns.zipIdx.length := by simp [sha3Columns_length]
+  have h9 : 9 < Spec.KeccakVm.sha3Columns.zipIdx.length := by simp [Ids.sha3Columns_length]
   refine ⟨Spec.KeccakVm.sha3Columns.zipIdx[9], List.getElem_mem h9, ?_⟩
   rw [List.getElem_zipIdx]
   have h := Pi1.Complete.Core.Trace.Copies.keccakSlot_sha3 9 (by norm_num)
-  rw [List.getD_eq_getElem _ _ (by rw [sha3Columns_length]; norm_num)] at h
+  rw [List.getD_eq_getElem _ _ (by rw [Ids.sha3Columns_length]; norm_num)] at h
   simp only at h ⊢
   rw [h]
   rfl

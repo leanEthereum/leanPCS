@@ -16,8 +16,6 @@ deployed prover's tables and the masked prover's tables read from a uniform tabl
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics

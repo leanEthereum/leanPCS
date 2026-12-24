@@ -2,6 +2,7 @@ module
 
 public import PcsUse.Zk.Step.RunIdealHit
 public import PcsUse.Zk.Step.LazyOracle
+import PcsUse.Zk.Step.RunIdealPlant
 
 /-!
 # The run against the ideal opening: the announcement
@@ -13,7 +14,7 @@ The step S2 of `run_le_ideal` (`announce_step_proved`): from states that hold th
 point of the planted root, `announce` computes that point again and starts the opening from a seed
 that the simulator holds, but for a coincidence of a fresh answer.
 
-* `chains_runS`, `sized3_runS`: a computation of cost at most `Q` adds at most `Q` rooted states,
+* `rooted_of_mem_support_runS`, `sized3_of_mem_support_runS`: a computation of cost at most `Q` adds at most `Q` rooted states,
   so it takes states of size `N`, the rooted states counted, to states of size `N + Q`.
 * `HeldAt`, `prEvent_not_heldAt_le`: the forward calls that the simulator answers at the inputs of
   a list stay, but for an inverse answer that is one of the inputs, one input among all the states
@@ -43,42 +44,6 @@ namespace Announce
 
 /-! ## The rooted states -/
 
-/-- **A step of the simulator adds at most one rooted state.** -/
-theorem chains_simStep (q : Common.PermutationQuery Common.KState320) (s : RomSim) (c : RomCache)
-    {w : (Common.KState320 × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
-    w.1.2.chains.length ≤ s.chains.length + 1 := by
-  cases q with
-  | inverse y =>
-    rcases hy : Common.inverseLookup s.edges y with _ | x
-    · rw [simStep_inverse_new c hy] at hw
-      simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-      obtain ⟨x, -, rfl⟩ := hw
-      exact Nat.le_succ _
-    · rw [simStep_inverse_hit c hy] at hw
-      simp only [support_pure, Set.mem_singleton_iff] at hw
-      subst hw
-      exact Nat.le_succ _
-  | forward x =>
-    rcases hx : Common.forwardLookup s.edges x with _ | y
-    · rcases hch : Common.chainOf s.chains x with _ | ⟨r, β⟩
-      · rw [simStep_of_chain_none c hx hch] at hw
-        simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-        obtain ⟨v, -, rfl⟩ := hw
-        exact Nat.le_succ _
-      · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
-        · rw [simStep_of_unpad_none c hx hch hm] at hw
-          simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-          obtain ⟨v, -, rfl⟩ := hw
-          exact (List.length_cons).le
-        · rw [simStep_of_unpad_some c hx hch hm] at hw
-          simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
-          obtain ⟨v, -, ec, -, rfl⟩ := hw
-          exact (List.length_cons).le
-    · rw [simStep_hit c hx] at hw
-      simp only [support_pure, Set.mem_singleton_iff] at hw
-      subst hw
-      exact Nat.le_succ _
-
 /-- **A call adds at most its cost to the rooted states.** -/
 theorem chains_query (t : LSpec.Domain) (s : RomSim) (c : RomCache) :
     ∀ w ∈ support (runS (liftM (LSpec.query t)) s c),
@@ -97,7 +62,7 @@ theorem chains_query (t : LSpec.Domain) (s : RomSim) (c : RomCache) :
   · rw [runS_permQuery] at hw
     simp only [support_map, Set.mem_image] at hw
     obtain ⟨v, hv, rfl⟩ := hw
-    exact chains_simStep _ s c hv
+    exact simStep_chains _ s c hv
   · rw [show (liftM (LSpec.query (.inr (.inl (data, digest)))) : OracleComp LSpec _) =
       lazyOps.program data digest from rfl, runS_program] at hw
     simp only [support_pure, Set.mem_singleton_iff] at hw
@@ -108,38 +73,6 @@ theorem chains_query (t : LSpec.Domain) (s : RomSim) (c : RomCache) :
     simp only [support_pure, Set.mem_singleton_iff] at hw
     subst hw
     exact Nat.le_add_right _ _
-
-/-- **A computation of cost at most `Q` adds at most `Q` rooted states.** -/
-theorem chains_runS {α : Type} (X : OracleComp LSpec α) {Q : Nat} {s : RomSim} {c : RomCache}
-    (hX : Common.QueryCostAtMost X callCost Q) :
-    ∀ w ∈ support (runS X s c), w.1.2.chains.length ≤ s.chains.length + Q := by
-  induction X using OracleComp.inductionOn generalizing Q s c with
-  | pure a =>
-    intro w hw
-    rw [runS_pure] at hw
-    simp only [support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    exact Nat.le_add_right _ _
-  | query_bind t k ih =>
-    rw [Common.isWeightBound_query_bind_iff] at hX
-    intro w hw
-    rw [runS_bind] at hw
-    simp only [mem_support_bind_iff] at hw
-    obtain ⟨v, hv, hw⟩ := hw
-    have h1 := chains_query t s c v hv
-    have h2 := ih v.1.1 (hX.2 v.1.1) w hw
-    have h3 := hX.1
-    omega
-
-/-- **A computation of cost at most `Q` takes states of size `N`, the rooted states counted, to
-states of size `N + Q`.** -/
-theorem sized3_runS {α : Type} (X : OracleComp LSpec α) {Q N : Nat} {s : RomSim} {c : RomCache}
-    (hX : Common.QueryCostAtMost X callCost Q) (h : Sized3 N s c) :
-    ∀ w ∈ support (runS X s c), Sized3 (N + Q) w.1.2 w.2 := fun w hw ↦
-  ⟨sized_of_mem_support_runS X hX h.1 w hw, by
-    have h1 := chains_runS X hX w hw
-    have h2 := h.2
-    omega⟩
 
 /-! ## The forward calls at the inputs of a list -/
 
@@ -364,8 +297,8 @@ theorem announce_step_proved {choice : EnvChoice}
         ¬AnnouncePost choice N Q₂ st z o w] ≤ ENNReal.ofReal (announceErr N Q₂) := by
   have hn : choice.n + 2 ≤ 32 := hvalid.zk.1.2.1
   have hcost := announceMove_cost hvalid hcalls o st.1
-  have hsz := sized3_runS _ hcost hs
-  have hsim := simInv_kept _ hcost hs hinv
+  have hsz := sized3_of_mem_support_runS _ hcost hs
+  have hsim := simInv_kept_proved _ hcost hs hinv
   rw [gameEnv_run, prEvent_map]
   rw [gameMove_announce_run, runS_bind] at hsz hsim ⊢
   refine (prEvent_mono _ _ (fun r ↦ ¬SimInv r.1.2 r.2 ∨ (SimInv r.1.2 r.2 ∧

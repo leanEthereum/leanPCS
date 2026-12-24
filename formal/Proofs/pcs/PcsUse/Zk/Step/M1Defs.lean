@@ -24,7 +24,6 @@ a guess of the bytes of a leaf. This module states what the bound on `M1` is mad
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -60,6 +59,7 @@ def SentRowAt {n : Nat} (τ : GHistory n) (q : GMove n) (g : Bytes) : Prop :=
       τ = τ₀ ++ [(⟨.iop .query, (0, ps)⟩ : (q : GMove n) × q.Answer)] ∧
         q = .iop (.rows opened) ∧ row ∈ (ps.zip opened).map Prod.snd ∧ g = rowBytes row
 
+omit [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] in
 /-- The rows a history with one more move sends are those the history and the move send. -/
 theorem sentRow_concat_iff {n : Nat} (τ : GHistory n) (q : GMove n) (r : q.Answer) (g : Bytes) :
     SentRow (τ ++ [⟨q, r⟩]) g ↔ SentRowAt τ q g := by

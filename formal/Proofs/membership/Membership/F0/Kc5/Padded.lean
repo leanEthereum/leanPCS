@@ -33,8 +33,6 @@ For the deployed circuit (`usedR = S + 504` rows used, `S` the builder's rows):
   today's slots but for the cells `37`, `41` (`copiesP_used`).
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc5Circuit
 
 open Spec.Membership Kc3Closed Kc3Wiring LeanVM.Parameters

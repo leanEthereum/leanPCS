@@ -17,6 +17,8 @@ weak.linter.unreachableTactic = false
 weak.linter.unnecessarySeqFocus = false
 linter.extra.unreachableTactic = true
 linter.extra.unnecessarySeqFocus = true
+# Mathlib's flexible linter: `simp` without `only` (and other flexible tactics) only where it closes the goal.
+weak.linter.flexible = true
 
 # The statement (`Spec/`, `Security/`) and the vendored leanPCS proofs (`common`, `lean_vm`, leanVM `3f48028f`).
 [[require]]

@@ -21,8 +21,6 @@ row. Here it is **proved** of `membershipT 22` from the structure of its rows an
   `r'` is read by some cell, so it is no random row.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc3Closed
 
 open Spec.Membership Kc3Bridge Kc3Wiring

@@ -15,8 +15,6 @@ call recorded, with the same root, are of the same words, unless some edge is a 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit

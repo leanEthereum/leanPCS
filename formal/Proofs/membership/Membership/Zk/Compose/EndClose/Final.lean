@@ -19,9 +19,7 @@ of the honest run, each proved rare: `α` degenerate (`alphaFresh`), `s` degener
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 

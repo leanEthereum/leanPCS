@@ -3,6 +3,7 @@ module
 
 public import Pi1.Stack.Basis
 public import Spec.Pi1.Prover
+import Pi1.Complete.Core.Rel.Quot.On
 
 /-!
 # The multilinear of basis-`B` coefficients at `E` points
@@ -18,8 +19,6 @@ public import Spec.Pi1.Prover
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete.Core.Values
 
@@ -44,15 +43,6 @@ theorem log2Ceil_pow (r : ℕ) : log2Ceil (2 ^ r) = r := by
       have := Nat.one_le_two_pow (n := r)
       omega)
     have hhi : Nat.log2 (2 ^ (r + 1) - 1) < r + 1 := (Nat.log2_lt hne).mpr (by omega)
-    omega
-
-/-- `log2Ceil v ≤ k` when `v ≤ 2^k`. -/
-theorem log2Ceil_le {v k : ℕ} (h : v ≤ 2 ^ k) : log2Ceil v ≤ k := by
-  unfold log2Ceil
-  split_ifs with h1
-  · omega
-  · have hne : v - 1 ≠ 0 := by omega
-    have := (Nat.log2_lt hne).mpr (show v - 1 < 2 ^ k by omega)
     omega
 
 /-! ## The fold as a sum -/
@@ -138,44 +128,6 @@ theorem prod_updE (r l : ℕ) (hl : l < r) (f : ℕ → Bool → E) (k : ℕ) :
     ring
   · simp [updE]
 
-theorem sum_pairE (r l : ℕ) (hl : l < r) (A : ℕ → E) (P : ℕ → E) :
-    ∑ k ∈ range (2 ^ r), (if k.testBit l then A (k - 2 ^ l) * P k else 0) =
-      ∑ k ∈ range (2 ^ r), (if k.testBit l then 0 else A k * P (k + 2 ^ l)) := by
-  rw [← Finset.sum_filter]
-  have e : ∀ k, (if k.testBit l then (0 : E) else A k * P (k + 2 ^ l)) =
-      if k.testBit l = false then A k * P (k + 2 ^ l) else 0 := fun k ↦ by cases k.testBit l <;> rfl
-  simp only [e]
-  rw [← Finset.sum_filter]
-  refine Finset.sum_nbij' (fun k ↦ k - 2 ^ l) (fun j ↦ j + 2 ^ l) ?_ ?_ ?_ ?_ ?_
-  · intro k hk
-    simp only [Finset.mem_filter, Finset.mem_range] at hk ⊢
-    have hge := Nat.ge_two_pow_of_testBit hk.2
-    refine ⟨lt_of_le_of_lt (Nat.sub_le _ _) hk.1, ?_⟩
-    have := Nat.testBit_two_pow_add_eq (k - 2 ^ l) l
-    rw [show 2 ^ l + (k - 2 ^ l) = k by omega, hk.2] at this
-    revert this
-    cases (k - 2 ^ l).testBit l <;> simp
-  · intro j hj
-    simp only [Finset.mem_filter, Finset.mem_range] at hj ⊢
-    refine ⟨Nat.lt_pow_two_of_testBit _ fun i hi ↦ ?_, ?_⟩
-    · rw [testBit_add_two_pow_of_false hj.2, decide_eq_false (by omega), Bool.false_or]
-      exact Nat.testBit_lt_two_pow (lt_of_lt_of_le hj.1 (Nat.pow_le_pow_right (by norm_num) hi))
-    · rw [testBit_add_two_pow_of_false hj.2]
-      simp
-  · intro k hk
-    simp only [Finset.mem_filter, Finset.mem_range] at hk
-    have := Nat.ge_two_pow_of_testBit hk.2
-    show k - 2 ^ l + 2 ^ l = k
-    omega
-  · intro j _
-    show j + 2 ^ l - 2 ^ l = j
-    omega
-  · intro k hk
-    simp only [Finset.mem_filter, Finset.mem_range] at hk
-    have := Nat.ge_two_pow_of_testBit hk.2
-    show A (k - 2 ^ l) * P k = A (k - 2 ^ l) * P (k - 2 ^ l + 2 ^ l)
-    rw [show k - 2 ^ l + 2 ^ l = k by omega]
-
 /-- **Stage `l` turns factor `l`**, over `E`. -/
 theorem stage_gvE (r l : ℕ) (hl : l < r) (f : ℕ → Bool → E) (a : Array K) (ha : a.size = 2 ^ r) :
     gvE r f (fun k ↦ ofK ((ssStage a l).getD k 0)) = gvE r (updE f l) (fun k ↦ ofK (a.getD k 0)) := by
@@ -196,7 +148,7 @@ theorem stage_gvE (r l : ℕ) (hl : l < r) (f : ℕ → Bool → E) (a : Array K
       rw [prod_updE r l hl]
       split_ifs <;> ring
   rw [Finset.sum_congr rfl hL, Finset.sum_congr rfl hR, Finset.sum_add_distrib, Finset.sum_add_distrib,
-    sum_pairE r l hl (fun k ↦ ofK (a.getD k 0)) fun k ↦ ∏ m ∈ range r, f m (k.testBit m)]
+    sum_pair r l hl (fun k ↦ ofK (a.getD k 0)) fun k ↦ ∏ m ∈ range r, f m (k.testBit m)]
 
 /-- The first `j` factors turned. -/
 def convE (j : ℕ) (f : ℕ → Bool → E) : ℕ → Bool → E := fun m b ↦

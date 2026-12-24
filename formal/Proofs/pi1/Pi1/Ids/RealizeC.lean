@@ -21,7 +21,6 @@ section Rows
 
 variable (D : Dep) (hp : D.program.Valid) (s : St4) (c : Stk)
 
-set_option linter.unusedSimpArgs false in
 theorem memPull_row (hs : D.shape ∈ Security.Pi1.shapes) :
     Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 4) =
       (List.range (2 ^ D.shape.logMemory)).map
@@ -33,7 +32,7 @@ theorem memPull_row (hs : D.shape ∈ Security.Pi1.shapes) :
   simp only [hx0, ↓reduceDIte]
   apply Vector.ext
   intro k hk
-  interval_cases k <;> simp [bndAt, List.cons_append, List.nil_append, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs,
+  interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs,
     Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, channelSep_mem_pull, channelSep_mem] <;> rfl
 
 include hp in
@@ -43,7 +42,8 @@ theorem tupleSlot_tail {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk1
   have e2 : ∀ ins : Spec.KeccakVm.Instr, (Spec.KeccakVm.encodeSlots ins).getD k 0 = 0 := by
     intro ins
     have hl : (Spec.KeccakVm.entry ins).length = 8 := by cases ins <;> rfl
-    rw [encodeSlots_getD, List.getD_append_right _ _ _ _ (by simp; rw [hl]; omega)]
+    rw [encodeSlots_getD, List.getD_append_right _ _ _ _ (by
+      simp only [List.cons_append, List.nil_append, List.length_cons, Order.add_one_le_iff]; rw [hl]; omega)]
     simp only [List.length_append, hl, List.length_cons, List.length_nil]
     interval_cases k <;> rfl
   unfold tupleSlot
@@ -70,7 +70,6 @@ theorem bc_slot (i : Fin 6) (hi : i = 2 ∨ i = 5) {x : ℕ} (hx : x < 2 ^ (bndA
     · rw [List.getD_eq_default _ _ (by simp [bndEntries]; omega), tupleSlot_tail D hp hxl (by omega) h16]
       rfl
 
-set_option linter.unusedSimpArgs false in
 theorem bcPush_row (hlb : D.program.logSize = D.shape.logBytecode) :
     Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 2) =
       (List.range (2 ^ D.shape.logBytecode)).map (bcTupleK D 1) := by
@@ -88,7 +87,6 @@ theorem bcPush_row (hlb : D.program.logSize = D.shape.logBytecode) :
     interval_cases k <;> simp [M3Instance.coordCell, tupleSlot, channelSep_bc_push, Spec.KeccakVm.gk,
       Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, KeccakVmProofs.progOf, Vector.get_ofFn]
 
-set_option linter.unusedSimpArgs false in
 theorem bcPull_row (hlb : D.program.logSize = D.shape.logBytecode) :
     Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 5) =
       (List.range (2 ^ D.shape.logBytecode)).map

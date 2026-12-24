@@ -49,12 +49,6 @@ theorem run_length {graph : Spec.Pi1.Graph} {iv P S : Bytes} {claims : List Byte
 /-- The verifier's view keeps the circuit's highest power of `γ`. -/
 theorem specOf_maxGamma (c : Circuit) : (VerifierSpec.of c).maxGamma = c.maxGamma := rfl
 
-/-- A claim hash has `40` bytes. -/
-theorem claimHash_length (c : Bytes) : (Spec.Frame.claimHash c).length = 40 := by
-  show (Spec.Frame.k320 _).length = 40
-  rw [Pi2.Circuit.k320_eq]
-  simp [Pi2.Circuit.keccak256_length]
-
 /-- A passing `acceptsCheck` implies `circuitCheck`. -/
 theorem acceptsCheck_circuit {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (h : acceptsCheck rows graph iv = true) :
     circuitCheck rows graph iv = true := by
@@ -204,7 +198,7 @@ theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fo
     (by have h := hport _ hJi; rw [hsrci] at h; exact h)
   have hhi : L.hashed.getD i 0 = i := by rw [hhashed]; interval_cases i <;> rfl
   rw [List.getElem_map]
-  refine bytes_eq_of_limbs 5 (h40 _ (List.getElem_mem hi)) (by rw [claimHash_length]) fun l hl ↦ ?_
+  refine bytes_eq_of_limbs 5 (h40 _ (List.getElem_mem hi)) (by rw [PcsUse.length_claimHash]) fun l hl ↦ ?_
   rw [← scalarsK_hash P (by rw [hlen]; exact hi3) hl, ← hlimb l hl,
     hports i (by rw [hhashed]; simpa using hi3) l hl, hhi, List.getD_eq_getElem _ _ (by rw [hclen]; exact hi3),
     slice_eight]

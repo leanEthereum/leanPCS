@@ -18,8 +18,6 @@ statement's pinned values spell a secret of the statement (the input rows' `V` c
 `Kc5Circuit.relation_of_sat5`.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc5Deployed
 
 open Base.Ntt

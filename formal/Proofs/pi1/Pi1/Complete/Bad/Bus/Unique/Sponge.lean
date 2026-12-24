@@ -14,8 +14,6 @@ SHAKE256-320 over the permutation `g` (in `Id`) is the kit's sponge over the blo
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

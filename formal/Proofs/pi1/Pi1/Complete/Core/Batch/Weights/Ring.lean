@@ -5,6 +5,7 @@ module
 public import Pi1.Complete.Core.Batch.Cube
 public import Pi1.Ids.BWeight
 public import Pi1.Complete.Core.Trace.Copies.Main
+import Base.Facts
 
 /-!
 # The prover's ring-switch map
@@ -70,7 +71,7 @@ theorem proj_vStep (i : ℕ) (hi : i < 64) (j : ℕ) (b : E × Array (Array E)) 
   unfold proj
   rw [Array.set!_eq_setIfInBounds, Array.set!_eq_setIfInBounds, Array.map_setIfInBounds]
   refine congrArg (Array.setIfInBounds (Array.map (fun x ↦ x.getD i 0) g) (kk * (2 * 2 ^ j))) ?_
-  rw [FlockSound.Uni.getD_ofFn]
+  rw [Base.getD_ofFn']
   simp only [show i < Tower.kBits from hi, ↓reduceDIte]
 
 theorem proj_foldl_vStep (i : ℕ) (hi : i < 64) (j : ℕ) :
@@ -105,7 +106,7 @@ theorem size_proj_units (i : ℕ) : (proj i units).size = 64 := by rw [proj, Arr
 theorem getD_proj_units (i : ℕ) (hi : i < 64) (k : ℕ) : (proj i units).getD k 0 = if k = i then 1 else 0 := by
   rw [getD_proj]
   by_cases hk : k < 64
-  · rw [getD_units k hk, FlockSound.Uni.getD_set!, Array.size_replicate]
+  · rw [getD_units k hk, Base.getD_set!, Array.size_replicate]
     by_cases hki : k = i
     · subst hki; simp [hk]
     · simp only [hki, false_and, ↓reduceIte, Array.getD_eq_getD_getElem?, Array.getElem?_replicate, hi,
@@ -137,8 +138,8 @@ def Inv64 (g : Array (Array E)) : Prop := g.size = 64 ∧ ∀ k < 64, (g.getD k 
 theorem inv64_vStep (j : ℕ) (b : E × Array (Array E)) (kk : ℕ) (h : Inv64 b.2) : Inv64 (vStep j b kk).2 := by
   unfold vStep
   dsimp only
-  refine ⟨by rw [FlockSound.Uni.size_set!, h.1], fun k hk ↦ ?_⟩
-  rw [FlockSound.Uni.getD_set!]
+  refine ⟨by rw [Base.size_set!, h.1], fun k hk ↦ ?_⟩
+  rw [Base.getD_set!]
   by_cases hc : kk * (2 * 2 ^ j) = k ∧ kk * (2 * 2 ^ j) < b.2.size
   · rw [ite_eq_left hc]; exact Array.size_ofFn.trans kBits_eq
   · rw [ite_eq_right hc]; exact h.2 k hk
@@ -156,7 +157,7 @@ theorem inv64_stages (map : List E) : ∀ (l : List ℕ) (g : Array (Array E)), 
     exact inv64_stages map l _ (inv64_foldl_vStep j _ (map.getD j 0, g) h)
 
 theorem inv64_units : Inv64 units :=
-  ⟨size_units, fun k hk ↦ by rw [getD_units k hk, FlockSound.Uni.size_set!, Array.size_replicate]⟩
+  ⟨size_units, fun k hk ↦ by rw [getD_units k hk, Base.size_set!, Array.size_replicate]⟩
 
 theorem size_ringCoefficients (map : List E) : (Spec.Pi1.Prover.ringCoefficients map).size = 64 := by
   rw [ringCoefficients_eq]
@@ -198,7 +199,7 @@ theorem foldl_image (x acc : E) : ∀ (l : List E),
 theorem getD_linearImages (c : Array E) (b : ℕ) (hb : b < 192) :
     (Spec.Pi1.Prover.linearImages c).getD b 0 = phi c (Spec.Pi1.Prover.bitBasis b) := by
   unfold Spec.Pi1.Prover.linearImages
-  rw [FlockSound.Uni.getD_ofFn]
+  rw [Base.getD_ofFn']
   simp only [hb, ↓reduceDIte]
   rw [← Array.foldl_toList, foldl_image, zero_add, Array.length_toList, phi]
   dsimp only

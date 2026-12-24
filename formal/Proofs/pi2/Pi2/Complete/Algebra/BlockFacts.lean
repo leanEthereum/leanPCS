@@ -3,6 +3,8 @@ module
 public import Pi2.Complete.Algebra.BlockBad
 public import Pi2.Complete.Algebra
 public import Pi2.Sound.Claims
+import Pi1.Complete.Sync
+import Base.Facts
 
 /-!
 # π2's algebra on the block fold: `AlgebraFactsBlock`
@@ -87,12 +89,12 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
   simp only [hp, hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, nextScalars, StateT.run',
     show List.range 4 = [0, 1, 2, 3] from rfl, List.mapM_cons, List.mapM_nil]
   have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl
-  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, id_bind, id_map,
-    id_pure]
+  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, Base.id_bind, id_map,
+    Base.id_pure]
   have hD := LeanPcs.digestBytes_length wc.root
-  have hO := scalarBytes_length wc.oodValue
+  have hO := Pi1.Bytes.length_scalarBytes wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root
-  have hO' := scalarBytes_length qc.oodValue
+  have hO' := Pi1.Bytes.length_scalarBytes qc.oodValue
   simp (disch := omega) [comBytes, Pi2.slice, List.drop_append, List.take_append, hreads, hD, hO, hD', hO', hC,
     List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left]
   rfl
@@ -248,8 +250,8 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
   obtain ⟨ewr, ewo, eqr, eqo, ehs⟩ := Alg.blockTail_head hred
   have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
     show max _ _ = _; unfold minLogStack; omega
-  refine ⟨ewr.trans (List.take_append_drop _ _), ewo.trans (scalarOfBytes_scalarBytes _),
-    eqr.trans (List.take_append_drop _ _), eqo.trans (scalarOfBytes_scalarBytes _), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨ewr.trans (List.take_append_drop _ _), ewo.trans (Pi1.Complete.scalarOfBytes_scalarBytes _),
+    eqr.trans (List.take_append_drop _ _), eqo.trans (Pi1.Complete.scalarOfBytes_scalarBytes _), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [ehs]; exact slices_flatten reads hreads
   · rw [witnessShape_n h16]; exact hlw
   · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]
@@ -308,7 +310,7 @@ theorem block_exists (inst : Instance) (g : KeccakState → KeccakState) (claim 
   -- `x` drawn
   have hc4 := blockCoefficients_length x y
   have hC : (coefBytes x y).length = 96 := by
-    simp [coefBytes, scalarBytes_length, List.length_flatMap, hc4]
+    simp [coefBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc4]
   have hμx := blockXOf_honest g inst hr claim reads hreads wCom.commitment qCom.commitment (coefBytes x y)
     (halfBytes x y μ) hC publicInput hp
   have hxb := hx μ hμx

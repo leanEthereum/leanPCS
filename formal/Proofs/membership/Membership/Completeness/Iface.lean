@@ -31,8 +31,6 @@ The algebra's two halves, as propositions (proved in `Cells.lean` and `Quotient.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.Completeness

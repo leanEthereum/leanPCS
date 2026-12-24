@@ -177,10 +177,6 @@ theorem eqKernel_toList (p : List E) :
         Nat.testBit_lt_two_pow hx, Bool.not_false, ↓reduceIte]
       linear_combination (-cubeEq ps ps.length x) * two_eq_zero_E
 
-/-- `eqKernel p` has `2^p.length` entries. -/
-theorem eqKernel_size (p : List E) : (eqKernel p).size = 2 ^ p.length := by
-  rw [← Array.length_toList, eqKernel_toList, List.length_map, List.length_range]
-
 /-- **`eqKernel`**'s entry `i` is `eq(p, i)`. -/
 theorem eqKernel_getD (p : List E) {i : ℕ} (hi : i < 2 ^ p.length) :
     (eqKernel p).getD i 0 = cubeEq p p.length i := by
@@ -199,14 +195,6 @@ theorem tx_foldOnce_getD (cur : Array E) (r : E) {i : ℕ} (hi : i < cur.size / 
     (foldOnce cur r).getD i 0 =
       cur.getD (2 * i) 0 + r * (cur.getD (2 * i) 0 + cur.getD (2 * i + 1) 0) := by
   simp [foldOnce, Array.getD, hi]
-
-/-- A sum over `range (2 * m)` is a sum of the pairs `f (2i) + f (2i + 1)`. -/
-theorem tx_sum_range_two_mul {M : Type*} [AddCommMonoid M] (f : ℕ → M) : ∀ m : ℕ,
-    ∑ i ∈ range (2 * m), f i = ∑ i ∈ range m, (f (2 * i) + f (2 * i + 1))
-  | 0 => by simp
-  | m + 1 => by
-    rw [show 2 * (m + 1) = 2 * m + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ,
-      tx_sum_range_two_mul f m, Finset.sum_range_succ, add_assoc]
 
 /-- A first coordinate `r` contributes the factor of the index's low bit to `cubeEq`. -/
 theorem tx_cubeEq_cons (r : E) (ps : List E) (n i : ℕ) :
@@ -254,11 +242,6 @@ theorem tx_cubeFin_split {k l : ℕ} (cy : Cube (k + l)) :
   exact cubeFin_append_val _ _
 
 /-! ## The main line's forms (`k = l = 3`, the points as `List.ofFn`) -/
-
-/-- `ptOf` of `List.ofFn f` is `f`. -/
-theorem tx_ptOf_ofFn {n : ℕ} (f : Fin n → E) : ptOf (List.ofFn f) n = f := by
-  funext i
-  simp [ptOf, List.getD_eq_getElem?_getD]
 
 /-- `getD` of `List.ofFn f` in range is `f i`. -/
 theorem tx_getD_ofFn {n : ℕ} (f : Fin n → E) {i : ℕ} (hi : i < n) :

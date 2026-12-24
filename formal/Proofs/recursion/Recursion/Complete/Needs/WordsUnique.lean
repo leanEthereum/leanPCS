@@ -30,11 +30,6 @@ open LeanVM.Protocol.Compile (Word)
 def ShakeInj (A : Bytes → Option Digest320) : Prop :=
   ∀ x y r, A (x ++ [LeanPcs.shakeTag]) = some r → A (y ++ [LeanPcs.shakeTag]) = some r → x = y
 
-/-- Entry `i + 1` of a `cons` is entry `i` of the tail. -/
-theorem getD_toArray_cons {α : Type} (a : α) (l : List α) (i : ℕ) (d : α) :
-    (a :: l).toArray.getD (i + 1) d = l.toArray.getD i d := by
-  simp [Array.getD_eq_getD_getElem?]
-
 theorem array_ext_getD {α : Type} {a b : Array α} {n : ℕ} (ha : a.size = n) (hb : b.size = n) (d : α)
     (h : ∀ i < n, a.getD i d = b.getD i d) : a = b := by
   refine Array.ext (ha.trans hb.symm) fun i h1 h2 ↦ ?_
@@ -76,7 +71,7 @@ theorem levelsOf_inj : ∀ (k : ℕ) (L₁ L₂ : Array Digest320) (ls₁ ls₂ 
     obtain ⟨ps₂, hps₂, rest₂, hrest₂, e₂⟩ := e₂
     obtain rfl : L₁ :: rest₁ = ls₁ := Option.some.inj e₁
     obtain rfl : L₂ :: rest₂ = ls₂ := Option.some.inj e₂
-    rw [getD_toArray_cons, getD_toArray_cons] at hr
+    rw [Pi1.Complete.Bad.getD_toArray_cons, Pi1.Complete.Bad.getD_toArray_cons] at hr
     have hl₁ := mapM_length hps₁
     have hl₂ := mapM_length hps₂
     simp only [List.length_range] at hl₁ hl₂

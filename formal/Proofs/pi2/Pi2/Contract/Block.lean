@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Contract.Values
+import Base.Facts
 
 /-!
 # The reduction with the block fold (S32)
@@ -411,7 +412,7 @@ theorem pushesWeightedR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E
       C.Is x.1.2.2 y.1.2.2)) ∧ x.2 = y.2)
     (F := fun (acc : Option (E × E)) (x : (Group × (Option E × E)) × Nat) ↦ addFraction acc
       (optMul x.1.2.1 (groupWeighted spec (atomsOf spec pe qe) (at! ge) pe qe ke x.1.1 x.2 + at! pe 0)) x.1.2.2)
-    (forall₂_zipIdx (forall₂_zip spec.groups hgr) 0) (fun x y hxy acc accE h ↦ ?_) none none trivial).weaken
+    (Base.forall₂_zipIdx (forall₂_zip spec.groups hgr) 0) (fun x y hxy acc accE h ↦ ?_) none none trivial).weaken
     fun acc hacc ↦ ?_
   · obtain ⟨⟨h1, h2, h3⟩, h4⟩ := hxy
     rw [← h1, ← h4]
@@ -436,7 +437,7 @@ theorem blockCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {b : Arr
     (F := fun layer l ↦ layer.zipIdx.flatMap (parentCells we l)) _ (fun l _ layer layerE h ↦ ?_) _ _
     (List.Forall₂.cons hb (List.Forall₂.cons hb List.Forall₂.nil))).weaken fun layers hl ↦ ?_
   · apply Holds.bind
-    refine (holds_mapM₂ (forall₂_zipIdx h 0) (R := List.Forall₂ C.IsA) (F := parentCells we l)
+    refine (holds_mapM₂ (Base.forall₂_zipIdx h 0) (R := List.Forall₂ C.IsA) (F := parentCells we l)
       fun p pe hpe ↦ C.parentCellsR_is hw l hpe.1 hpe.2).weaken fun next hn ↦ Holds.pure ?_
     rw [List.flatMap_def]
     exact forall₂_flatten hn
@@ -454,7 +455,7 @@ theorem blockAtomsR_is {u : Array Nat} {ue : Array E} (hu : C.IsA u ue) {x : Nat
   apply Holds.bind
   refine (C.add_is hone hx).weaken fun l0 hl0 ↦ ?_
   apply Holds.bind
-  refine (holds_mapM₂ (forall₂_zipIdx hu 0) (R := C.Is)
+  refine (holds_mapM₂ (Base.forall₂_zipIdx hu 0) (R := C.Is)
     (F := fun (vc : E × Nat) ↦ if vc.2 < ue.size / 2 then (1 + xe) * vc.1 else xe * vc.1)
     fun vc ve h ↦ ?_).weaken fun ps hps ↦ ?_
   · obtain ⟨v, c⟩ := vc

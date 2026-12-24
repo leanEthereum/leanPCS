@@ -111,7 +111,7 @@ theorem flockLast_lengths (κ : ℕ) (fd : Done) (h : DoneFits (UniKeccakSound.K
   rw [e] at h hl
   simp only [List.length_append, List.length_singleton] at hl
   obtain ⟨d1, d2, rfl, h1, h2⟩ := doneFits_append_split _ _ _ h
-  have l1 := FlockSound.Uni.doneFits_length h1
+  have l1 := DoneFits.length_eq h1
   rcases d2 with _ | ⟨⟨m, c⟩, _ | ⟨y, d2⟩⟩
   · exact h2.elim
   · obtain ⟨⟨-, hm⟩, hc, -⟩ := h2
@@ -128,7 +128,7 @@ theorem flockGood_fdD {n0 nV np : ℕ} (D : Dep) (done : Done) (hd : DoneFits (r
     FlockGood D.κ (fdD D.κ done) := by
   have h := doneFits_fdD done hd
   refine ⟨flockPoint_length D.κ _ ?_, flockLast_lengths D.κ _ h⟩
-  rw [FlockSound.Uni.doneFits_length h, length_kProg3_rounds]
+  rw [DoneFits.length_eq h, length_kProg3_rounds]
 
 /-! ## The claims -/
 

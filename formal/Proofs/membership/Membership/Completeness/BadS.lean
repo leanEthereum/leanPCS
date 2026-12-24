@@ -20,8 +20,6 @@ The verifier's reduction (`claimsAt`) refuses its challenges when a denominator 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.Completeness

@@ -14,8 +14,6 @@ At column values `at_` with the sent ones given (`SentAt`: a sent column's value
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Core.Values
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code

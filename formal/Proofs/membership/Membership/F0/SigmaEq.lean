@@ -3,6 +3,7 @@ module
 
 public import Spec.Membership.Half
 public import Membership.F0.Kc5.Padded
+import Base.Facts
 
 @[expose] public section
 
@@ -13,7 +14,7 @@ v5c's padded wiring (`half::padded_sigma`) is transcribed twice: `Spec.Membershi
 loop: each padding cell spliced out of its cycle, then fixed) and `Kc5Circuit.paddedSigma` (Spec's `wiring`
 of the rows with the padding rows free). **`paddedSigma_eq`** proves them equal for any circuit whose `σ` is the
 `wiring` of its rows, whose rows read slots in range, and whose used rows read only used rows; the deployed
-circuit is one (`Spec.Membership.membership 22`, `paddedSigma_membership`, `Membership.F0.paddedSigma_agree`).
+circuit is one (`Spec.Membership.membership 22`, `paddedSigma_agree`).
 
 The proof is program reasoning on the loop, not evaluation. The wiring is the cyclic successor in each slot's list of
 cells (`Kc3Wiring.joins_inv`). The loop's invariant (`Inv`) after the cells `[m, k)` are spliced out: `σ` is the
@@ -24,8 +25,6 @@ list with the padding cells filtered out is the padded rows' list of that slot (
 cells are fixed on both sides.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.SigmaEq
 
 open Spec.Membership Kc3Wiring
@@ -35,7 +34,7 @@ open Spec.Membership Kc3Wiring
 theorem cyclic_congr {f g : ℕ → ℕ} {l : List ℕ} (h : ∀ x ∈ l, f x = g x) (hc : PcsCircuit.Cyclic f l) :
     PcsCircuit.Cyclic g l := by
   intro i hi
-  rw [← h _ (PcsCircuit.getD_mem' hi)]
+  rw [← h _ (Base.getD_mem' hi)]
   exact hc i hi
 
 theorem cyclic_eq {f g : ℕ → ℕ} {l : List ℕ} (hf : PcsCircuit.Cyclic f l) (hg : PcsCircuit.Cyclic g l) {x : ℕ}
@@ -48,7 +47,7 @@ theorem cyclic_pred {f : ℕ → ℕ} {l : List ℕ} (h : PcsCircuit.Cyclic f l)
     ∃ q ∈ l, f q = x := by
   obtain ⟨i, hi, rfl⟩ := PcsCircuit.exists_getD' hx
   have hL : 0 < l.length := by omega
-  refine ⟨l.getD ((i + l.length - 1) % l.length) 0, PcsCircuit.getD_mem' (Nat.mod_lt _ hL), ?_⟩
+  refine ⟨l.getD ((i + l.length - 1) % l.length) 0, Base.getD_mem' (Nat.mod_lt _ hL), ?_⟩
   rw [h _ (Nat.mod_lt _ hL), Nat.mod_add_mod, show i + l.length - 1 + 1 = i + l.length by omega,
     Nat.add_mod_right, Nat.mod_eq_of_lt hi]
 
@@ -72,7 +71,7 @@ theorem cyclic_tail {f : ℕ → ℕ} {k p : ℕ} {t : List ℕ} (hnd : (k :: t)
   intro i hi
   have hkt : k ∉ t := (List.nodup_cons.mp hnd).1
   have ht : t.Nodup := (List.nodup_cons.mp hnd).2
-  have hx : t.getD i 0 ∈ t := PcsCircuit.getD_mem' hi
+  have hx : t.getD i 0 ∈ t := Base.getD_mem' hi
   have hxk : t.getD i 0 ≠ k := fun e => hkt (e ▸ hx)
   have hlen : (k :: t).length = t.length + 1 := rfl
   have hT : 0 < t.length := by omega
@@ -110,7 +109,7 @@ theorem cyclic_erase {f : ℕ → ℕ} {l : List ℕ} (hnd : l.Nodup) (h : PcsCi
     rw [hc _ (by rw [hlen]; omega), hlen, Nat.mod_self, List.getD_cons_zero]
   have hpm : p ∈ k :: (l2 ++ l1) := by rw [← hrot]; exact List.mem_rotate.mpr hp
   have hpe : p = (k :: (l2 ++ l1)).getD (l2 ++ l1).length 0 :=
-    PcsCircuit.cyc_inj hnd' hc hpm (PcsCircuit.getD_mem' (by rw [hlen]; omega)) (by rw [hpk, hlast])
+    PcsCircuit.cyc_inj hnd' hc hpm (Base.getD_mem' (by rw [hlen]; omega)) (by rw [hpk, hlast])
   have h3 := cyclic_rotate (cyclic_tail hnd' hc hpe) l2.length
   rw [List.rotate_append_length_eq] at h3
   have hk12 : k ∉ l2 ++ l1 := (List.nodup_cons.mp hnd').1
@@ -134,15 +133,15 @@ theorem paddedSigma_eq_fold (c : Circuit) : Spec.Membership.paddedSigma c =
       (c.sigma, Spec.Membership.predOf c.sigma)).1 := by
   unfold Spec.Membership.paddedSigma
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size]
-  rw [forIn_id_yield (g := step)]
+  rw [Base.forIn_id_yield (g := step)]
   · simp only [Nat.add_sub_cancel, Nat.div_one]; rfl
   · intro a b; rfl
 
 theorem predOf_eq_fold (σ : Array ℕ) : Spec.Membership.predOf σ =
     (List.range σ.size).foldl (fun pr c => pr.set! (σ.getD c 0) c) (Array.replicate σ.size 0) := by
   unfold Spec.Membership.predOf
-  simp only [forIn_range_id]
-  rw [forIn_id_yield (g := fun pr c => pr.set! (σ.getD c 0) c)]
+  simp only [Base.forIn_range_id]
+  rw [Base.forIn_id_yield (g := fun pr c => pr.set! (σ.getD c 0) c)]
   · rfl
   · intro a b; rfl
 
@@ -161,8 +160,8 @@ theorem predOf_spec (σ : Array ℕ) (N : ℕ) (hsz : σ.size = N) (hlt : ∀ x 
       intro hj
       obtain ⟨ih1, ih2⟩ := ih (by omega)
       rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-      refine ⟨by rw [PcsCircuit.size_set!, ih1], fun x hx => ?_⟩
-      rw [PcsCircuit.getD_set!]
+      refine ⟨by rw [Base.size_set!, ih1], fun x hx => ?_⟩
+      rw [Base.getD_set!]
       by_cases hxj : x = j
       · subst hxj; rw [ite_eq_left ⟨rfl, by rw [ih1]; exact hlt x (by omega)⟩]
       · rw [ite_eq_right (fun e => hxj (hinj x (by omega) j (by omega) e.1.symm)), ih2 x (by omega)]
@@ -261,8 +260,8 @@ theorem inv_step {P : List (ℕ × ℕ)} {S N m k : ℕ} {σ pr : Array ℕ} (hP
       if x = k then k else if x = pr.getD k 0 then σ.getD k 0 else σ.getD x 0 := by
     intro x
     simp only [step]
-    rw [getD_default σ k k hkσ, getD_default pr k k hkp, PcsCircuit.getD_set!, PcsCircuit.getD_set!,
-      PcsCircuit.size_set!, h.sz]
+    rw [getD_default σ k k hkσ, getD_default pr k k hkp, Base.getD_set!, Base.getD_set!,
+      Base.size_set!, h.sz]
     by_cases h1 : x = k
     · rw [ite_eq_left ⟨h1.symm, hk⟩, ite_eq_left h1]
     · rw [ite_eq_right (fun e => h1 e.1.symm), ite_eq_right h1]
@@ -273,8 +272,8 @@ theorem inv_step {P : List (ℕ × ℕ)} {S N m k : ℕ} {σ pr : Array ℕ} (hP
       if x = k then k else if x = σ.getD k 0 then pr.getD k 0 else pr.getD x 0 := by
     intro x
     simp only [step]
-    rw [getD_default σ k k hkσ, getD_default pr k k hkp, PcsCircuit.getD_set!, PcsCircuit.getD_set!,
-      PcsCircuit.size_set!, h.psz]
+    rw [getD_default σ k k hkσ, getD_default pr k k hkp, Base.getD_set!, Base.getD_set!,
+      Base.size_set!, h.psz]
     by_cases h1 : x = k
     · rw [ite_eq_left ⟨h1.symm, hk⟩, ite_eq_left h1]
     · rw [ite_eq_right (fun e => h1 e.1.symm), ite_eq_right h1]
@@ -290,7 +289,7 @@ theorem inv_step {P : List (ℕ × ℕ)} {S N m k : ℕ} {σ pr : Array ℕ} (hP
     intro x hx y hy e; rw [← h.left x hx, ← h.left y hy, e]
   have hpinj : ∀ x < N, ∀ y < N, pr.getD x 0 = pr.getD y 0 → x = y := by
     intro x hx y hy e; rw [← h.right x hx, ← h.right y hy, e]
-  refine ⟨by simp only [step, PcsCircuit.size_set!, h.sz], by simp only [step, PcsCircuit.size_set!, h.psz],
+  refine ⟨by simp only [step, Base.size_set!, h.sz], by simp only [step, Base.size_set!, h.psz],
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro x hx
     rw [eσ]
@@ -707,7 +706,7 @@ theorem paddedRows_membership5 : paddedRows (Spec.Membership.membership 22) = Kc
 
 /-- **The two padded wirings of the deployed circuit are equal** (`Spec.Membership.PaddedSigmaAgree`, proved), for
 v5c's circuit. -/
-theorem paddedSigma_membership :
+theorem paddedSigma_agree :
     Spec.Membership.paddedSigma (Spec.Membership.membership 22) = Kc5Circuit.paddedSigma := by
   have hU := Kc5Circuit.usedR_le
   have hN : qr.2.rows.size + 504 ≤ 2 ^ 22 := size_lt_random.trans (Nat.sub_le _ _)
@@ -731,15 +730,5 @@ theorem paddedSigma_membership :
 end Deployed
 
 end Membership.F0.SigmaEq
-
-namespace Membership.F0
-
-/-- **The deployed padded wiring is the wiring of the padded rows** (`half::padded_sigma`, the Rust's splice, equals
-the cyclic successor in each slot of the rows from `usedRows` on made free). -/
-theorem paddedSigma_agree :
-    Spec.Membership.paddedSigma (Spec.Membership.membership 22) = Kc5Circuit.paddedSigma :=
-  SigmaEq.paddedSigma_membership
-
-end Membership.F0
 
 end

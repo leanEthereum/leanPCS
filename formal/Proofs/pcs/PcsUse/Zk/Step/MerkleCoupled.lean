@@ -192,7 +192,7 @@ theorem hashedL_of_isZ {Y : OracleComp LSpec α} (hY : IsZ Y) : HashedL Y := by
   refine ⟨w' ++ hashedEvent t, by rw [hw', List.append_assoc], fun ev hev ↦ ?_⟩
   rcases List.mem_append.mp hev with h | h
   · exact hall ev h
-  · rcases t with _ | i | _ <;> simp [hashedEvent] at h
+  · rcases t with _ | i | _ <;> simp only [hashedEvent, List.mem_cons, List.not_mem_nil, or_false] at h
     exact ⟨i, h⟩
 
 /-- Pending leaves stay pending when queries of `H` are logged. -/

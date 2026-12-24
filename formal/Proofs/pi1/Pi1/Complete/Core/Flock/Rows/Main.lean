@@ -18,8 +18,6 @@ the zerocheck's first sum alone (`flockComplete_of_zcInit`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore.RowsProof
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock

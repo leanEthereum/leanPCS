@@ -13,8 +13,6 @@ variable shifted (`shift_spec`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset
 
 namespace Pi1.Complete.Core.Quot

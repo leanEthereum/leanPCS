@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Bad.Chain.Recorded
 public import Pi1.Complete.Glue.Defs
+import Base.Facts
 
 /-!
 # The point draw's calls are the honest tail's
@@ -16,8 +17,6 @@ channel's absorbed bytes. Each step, as forward calls, has at `g` the value of t
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete.Bad
 
@@ -72,13 +71,13 @@ variable {ε α β : Type} (g : KeccakState → KeccakState)
 theorem mem_lift_bind {x : FComp α} {f : α → ExceptT ε FComp β} {t t' : List ℕ} {a : α}
     (hx : (evalAt g x).run t = (a, t')) {y : KeccakState} (h : y ∈ fwdLog g (f a).run t') :
     y ∈ fwdLog g ((monadLift x : ExceptT ε FComp α) >>= f).run t := by
-  rw [run_lift_bind]
+  rw [Base.run_lift_bind]
   exact mem_fwdLog_bind_right g hx h
 
 /-- A forward call of `x` is a forward call of `lift x >>= f`. -/
 theorem mem_lift_bind_left {x : FComp α} {f : α → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
     (h : y ∈ fwdLog g x t) : y ∈ fwdLog g ((monadLift x : ExceptT ε FComp α) >>= f).run t := by
-  rw [run_lift_bind]
+  rw [Base.run_lift_bind]
   exact mem_fwdLog_bind_left g h
 
 /-- A forward call of the continuation on `c` is one of `commitS` followed by it. -/

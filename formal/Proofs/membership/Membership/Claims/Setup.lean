@@ -7,6 +7,7 @@ public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
 public import LeanVM.Parameters.Field
 public import Base.Ntt.Basis
+import Base.Facts
 
 /-!
 # The deployed half domain's fixed polynomials, as the verifier evaluates them
@@ -23,7 +24,6 @@ whose pin `k` is row `k`:
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 set_option maxRecDepth 20000
 
 open Finset Polynomial
@@ -148,13 +148,6 @@ theorem tauK_eq (k : ℕ) : (rowsVanishing 23).getD k 0 = K.ofLane (tauWords.get
 theorem tauK_last : tauK (Fin.last 22) = 1 := by
   unfold tauK; rw [tauK_eq]; decide +kernel
 
-theorem sum_range_eq_list {M : Type*} [AddCommMonoid M] (f : ℕ → M) :
-    ∀ n : ℕ, ∑ k ∈ range n, f k = ((List.range n).map f).sum
-  | 0 => by simp
-  | n + 1 => by
-    rw [Finset.sum_range_succ, List.range_succ, List.map_append, List.sum_append, sum_range_eq_list f n]
-    simp
-
 /-- The rows' polynomial vanishes on `β_j`, `1 ≤ j ≤ 22`. -/
 theorem rowsPoly_tauK_basis (j : ℕ) (hj : j < 23) (hj1 : 1 ≤ j) : (rowsPoly tauK).eval (cB.β j) = 0 := by
   rw [rowsPoly_eval]
@@ -164,7 +157,7 @@ theorem rowsPoly_tauK_basis (j : ℕ) (hj : j < 23) (hj1 : 1 ≤ j) : (rowsPoly 
     rw [cB.iterate _ _ (show j < basisSize by unfold basisSize; omega), mul_comm, tauK, tauK_eq]
     rfl
   rw [Finset.sum_congr rfl fun k _ => e k, Fin.sum_univ_eq_sum_range (fun k => (if k ≤ j then betaAt (j - k) else 0) *
-    K.ofLane (tauWords.getD k 0)) (22 + 1), sum_range_eq_list, tau_system j hj hj1]
+    K.ofLane (tauWords.getD k 0)) (22 + 1), Base.sum_range_eq_list, tau_system j hj hj1]
 
 /-- **`Z_{R'}` vanishes on `R' = span(β₁ … β₂₂)`.** -/
 theorem rowsPoly_tauK_root (x : Fin 22 → Bool) :

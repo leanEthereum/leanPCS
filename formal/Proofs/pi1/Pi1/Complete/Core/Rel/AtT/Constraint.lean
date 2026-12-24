@@ -21,8 +21,6 @@ characteristic two). Each step adds to that value (`accValue`) its part's numera
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.AtT

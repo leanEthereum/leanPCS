@@ -3,6 +3,7 @@ module
 
 public import Membership.F0.Kc3.BridgeLoops
 public import Membership.F0.Circ.Wiring
+import Base.Facts
 
 @[expose] public section
 
@@ -252,7 +253,7 @@ theorem rhoPiB_eq (a : WireState) :
 theorem size_foldl_set {α : Type} : ∀ (ps : List (ℕ × α)) (b : Array α),
     (ps.foldl (fun b p => b.set! p.1 p.2) b).size = b.size
   | [], _ => rfl
-  | p :: ps, b => by rw [List.foldl_cons, size_foldl_set ps, PcsCircuit.size_set!]
+  | p :: ps, b => by rw [List.foldl_cons, size_foldl_set ps, Base.size_set!]
 
 theorem getD_foldl_set_of_not_mem {α : Type} (k : ℕ) (d : α) : ∀ (ps : List (ℕ × α)) (b : Array α),
     k ∉ ps.map Prod.fst → (ps.foldl (fun b p => b.set! p.1 p.2) b).getD k d = b.getD k d
@@ -271,9 +272,9 @@ theorem getD_foldl_set_of_mem {α : Type} (k : ℕ) (v d : α) : ∀ (ps : List 
     simp only [List.map_cons, List.nodup_cons] at hn
     rcases List.mem_cons.mp hm with rfl | hm
     · rw [getD_foldl_set_of_not_mem k d ps _ hn.1, PcsCircuit.getD_set!_eq _ _ _ hk]
-    · exact getD_foldl_set_of_mem k v d ps _ hn.2 hm (by rw [PcsCircuit.size_set!]; exact hk)
+    · exact getD_foldl_set_of_mem k v d ps _ hn.2 hm (by rw [Base.size_set!]; exact hk)
 
-theorem rho_lt : ∀ i < 25, PcsCircuit.Builder.rho i < 64 := by decide
+theorem rho_lt : ∀ i < 25, Base.Keccak.rho i < 64 := by decide
 
 theorem rhoPiWrites_nodup (a : WireState) : ((rhoPiWrites a).map Prod.fst).Nodup := by
   simp only [rhoPiWrites, List.map_flatMap, List.map_map]
@@ -297,19 +298,19 @@ theorem rhoPiWrites_nodup (a : WireState) : ((rhoPiWrites a).map Prod.fst).Nodup
       have := Nat.mod_lt (z' + LeanVM.Parameters.keccakRho.getD j 0) (by norm_num : 0 < 64)
       omega
     apply hij
-    rw [← PcsCircuit.piInv_keccakPi i hi, ← PcsCircuit.piInv_keccakPi j hj, h1]
+    rw [← Base.Keccak.piInv_keccakPi i hi, ← Base.Keccak.piInv_keccakPi j hj, h1]
 
 theorem rhoPiWrites_mem (a : WireState) (k : ℕ) (hk : k < 1600) :
-    (k, a.at (PcsCircuit.Builder.piInv (k / 64)) ((k % 64 + 64 - PcsCircuit.Builder.rho (PcsCircuit.Builder.piInv (k / 64))) % 64))
+    (k, a.at (Base.Keccak.piInv (k / 64)) ((k % 64 + 64 - Base.Keccak.rho (Base.Keccak.piInv (k / 64))) % 64))
       ∈ rhoPiWrites a := by
   have hk64 : k / 64 < 25 := by omega
-  have hi := PcsCircuit.piInv_lt (k / 64) hk64
+  have hi := Base.Keccak.piInv_lt (k / 64) hk64
   have hr := rho_lt _ hi
   simp only [rhoPiWrites, List.mem_flatMap, List.mem_range, List.mem_map]
-  refine ⟨PcsCircuit.Builder.piInv (k / 64), hi,
-    (k % 64 + 64 - PcsCircuit.Builder.rho (PcsCircuit.Builder.piInv (k / 64))) % 64,
+  refine ⟨Base.Keccak.piInv (k / 64), hi,
+    (k % 64 + 64 - Base.Keccak.rho (Base.Keccak.piInv (k / 64))) % 64,
     Nat.mod_lt _ (by norm_num), ?_⟩
-  rw [PcsCircuit.rho_eq _ hi, PcsCircuit.keccakPi_piInv _ hk64]
+  rw [Base.Keccak.rho_eq _ hi, Base.Keccak.keccakPi_piInv _ hk64]
   refine Prod.ext ?_ rfl
   simp only
   omega

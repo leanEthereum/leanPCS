@@ -3,6 +3,7 @@ module
 public import Membership.Zk.Compose.Link.Novel
 public import Membership.Zk.Compose.Reveal.Table
 import Mathlib.LinearAlgebra.Lagrange
+import Base.Ntt.Novel
 
 /-!
 # The prover's columns on the half domain
@@ -29,7 +30,6 @@ open Finset Polynomial
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.Claims (ofFn_getD)
 open Base.Ntt (cubeIdx cubeIdx_lt)
 
 /-! ## The half domain -/
@@ -39,10 +39,6 @@ def halfDomain (h : ℕ) : Finset K := (Finset.range (2 ^ h)).image point
 
 theorem point_mem_halfDomain {h j : ℕ} (hj : j < 2 ^ h) : point j ∈ halfDomain h :=
   Finset.mem_image_of_mem _ (Finset.mem_range.mpr hj)
-
-theorem point_zero : point 0 = 0 := by
-  rw [Base.Ntt.point_eq_sum_of_lt (M := 0) (by decide) (by decide)]
-  simp
 
 /-- `B(a ⊕ b) = B(a) + B(b)`. -/
 theorem point_xor {M a b : ℕ} (hM : M ≤ basisSize) (ha : a < 2 ^ M) (hb : b < 2 ^ M) :
@@ -55,7 +51,7 @@ theorem point_xor {M a b : ℕ} (hM : M ≤ basisSize) (ha : a < 2 ^ M) (hb : b 
 
 /-- **`T'` is an additive subgroup.** -/
 theorem addClosed_halfDomain {h : ℕ} (hh : h ≤ basisSize) : AddClosed (halfDomain h) where
-  zero := by rw [← point_zero]; exact point_mem_halfDomain (by positivity)
+  zero := by rw [← Base.Ntt.point_zero]; exact point_mem_halfDomain (by positivity)
   add a ha b hb := by
     obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp ha
     obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hb
@@ -67,7 +63,7 @@ theorem addClosed_halfDomain {h : ℕ} (hh : h ≤ basisSize) : AddClosed (halfD
 theorem one_mem_halfDomain {h : ℕ} (hh : 1 ≤ h) : (1 : K) ∈ halfDomain h := by
   have : point 1 = 1 := by
     have := Base.Ntt.point_two_mul_add_one 0
-    rwa [Nat.mul_zero, point_zero, zero_add] at this
+    rwa [Nat.mul_zero, Base.Ntt.point_zero, zero_add] at this
   rw [← this]
   exact point_mem_halfDomain (Nat.one_lt_two_pow (by omega))
 
@@ -205,13 +201,13 @@ theorem colFun_columnsOf_fst (cells padding : Array K) :
   · obtain ⟨h1, h2⟩ := not_padCell hh hused hj hlow
     rw [fill_off _ _ _ h1 h2, colFun_point hhb _ hj]
     simp only [columnsOf]
-    rw [ofFn_getD _ hj, ofFn_getD _ hj]
+    rw [Base.Novel.getD_ofFn _ hj, Base.Novel.getD_ofFn _ hj]
     simp only [hlow, ↓reduceIte]
   · have hi : j / 2 - index.circuit.usedRows < 2 ^ index.circuit.logRows - index.circuit.usedRows := by
       rw [pow_succ] at hj; omega
     let i : PadRow index := ⟨j / 2 - index.circuit.usedRows, hi⟩
     simp only [columnsOf]
-    rw [ofFn_getD _ hj]
+    rw [Base.Novel.getD_ofFn _ hj]
     simp only [hlow, ↓reduceIte]
     rcases Nat.mod_two_eq_zero_or_one j with hpar | hpar
     · have hpt : point j = padPoint index i := by
@@ -240,13 +236,13 @@ theorem colFun_columnsOf_snd (cells padding : Array K) :
   · obtain ⟨h1, h2⟩ := not_padCell hh hused hj hlow
     rw [fill_off _ _ _ h1 h2, colFun_point hhb _ hj]
     simp only [columnsOf]
-    rw [ofFn_getD _ hj, ofFn_getD _ hj]
+    rw [Base.Novel.getD_ofFn _ hj, Base.Novel.getD_ofFn _ hj]
     simp only [hlow, ↓reduceIte]
   · have hi : j / 2 - index.circuit.usedRows < 2 ^ index.circuit.logRows - index.circuit.usedRows := by
       rw [pow_succ] at hj; omega
     let i : PadRow index := ⟨j / 2 - index.circuit.usedRows, hi⟩
     simp only [columnsOf]
-    rw [ofFn_getD _ hj]
+    rw [Base.Novel.getD_ofFn _ hj]
     simp only [hlow, ↓reduceIte]
     rcases Nat.mod_two_eq_zero_or_one j with hpar | hpar
     · have hpt : point j = padPoint index i := by

@@ -4,6 +4,7 @@ module
 
 public import Pi1.Flock.Uni.TxBasic
 public import Pi1.Complete.Core.Flock.Rows.ABDefs
+import Base.Facts
 
 @[expose] public section
 
@@ -82,7 +83,7 @@ theorem towerLeaves_eq : towerLeaves = leavesModel kBits towerStages towerTheta 
   generalize towerStages = ns
   generalize towerTheta = T
   generalize gen = gg
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range', range_size_zero, Pi1.Complete.FlockCore.RowsProof.ite_pure_yield2,
+  simp only [Std.Legacy.Range.forIn_eq_forIn_range', range_size_zero, Base.ite_pure_yield,
     List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure, ← List.range_eq_range']
 
 /-- One level of `towerTarget`: the pairs `(2q, 2q + 1)` to `(a + θ_j b) + f_j (a^(|F_j|) + θ_j b^(|F_j|))`. -/
@@ -132,28 +133,6 @@ theorem kBits_eq : kBits = 64 := by unfold kBits; rfl
 theorem towerStages_eq : towerStages = 6 := by unfold towerStages; rfl
 
 /-! ## Arrays -/
-
-/-- `getD` of `Array.ofFn f` is `f i` in range, the default outside. -/
-theorem getD_ofFn {α : Type} {n : ℕ} (f : Fin n → α) (i : ℕ) (d : α) :
-    (Array.ofFn f).getD i d = if h : i < n then f ⟨i, h⟩ else d := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
-  split <;> rfl
-
-/-- `getD` after `set!` is the new value at the written index in range, else the old one. -/
-theorem getD_set! {α : Type} (a : Array α) (i j : ℕ) (v d : α) :
-    (a.set! i v).getD j d = if i = j ∧ i < a.size then v else a.getD j d := by
-  rw [Array.set!_eq_setIfInBounds, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds,
-    Array.getD_eq_getD_getElem?]
-  by_cases h1 : i = j
-  · subst h1
-    by_cases h2 : i < a.size
-    · simp [h2]
-    · simp [h2]
-  · simp [h1]
-
-/-- `set!` keeps the array's size. -/
-theorem size_set! {α : Type} (a : Array α) (i : ℕ) (v : α) : (a.set! i v).size = a.size := by
-  rw [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
 
 /-- `getD` after `modify` applies `f` at the modified index only. -/
 theorem getD_modify {α : Type} (a : Array α) (i j : ℕ) (f : α → α) (d : α) (hj : j < a.size) :
@@ -424,8 +403,8 @@ theorem towerCoefficients_getD (map : List E) (k : ℕ) (hk : k < 64) :
       obtain ⟨hsize, hget⟩ := ih (by omega)
       rw [List.range'_concat, List.foldl_append, List.foldl_cons, List.foldl_nil]
       set d := (List.range' 1 m).foldl (coefStep map) (Array.replicate 64 1)
-      refine ⟨by rw [coefStep, size_set!, hsize], fun t ht ↦ ?_⟩
-      rw [coefStep, getD_set!, hsize]
+      refine ⟨by rw [coefStep, Base.size_set!, hsize], fun t ht ↦ ?_⟩
+      rw [coefStep, Base.getD_set!, hsize]
       have hk0 : 0 < 1 + 1 * m := by omega
       obtain ⟨hj6, hjb, _⟩ := trailingZeros_spec (1 + 1 * m) hk0 (by omega)
       have hpow := Nat.ge_two_pow_of_testBit hjb
@@ -543,9 +522,9 @@ theorem towerTheta_getD (j : ℕ) (hj : j < 6) : towerTheta.getD j 0 = ofK (gK ^
   simp only [Option.map_some, Option.getD_some]
   unfold intoSubfield
   by_cases h5 : j = 5
-  · rw [ite_eq_left (by rw [towerStages_eq]; omega), h5, gen_eq, show thetaExp 5 = 1 by norm_num [thetaExp],
+  · rw [ite_eq_left (by rw [towerStages_eq]; omega), h5, gen_eq_ofK, show thetaExp 5 = 1 by norm_num [thetaExp],
       pow_one]
-  · rw [ite_eq_right (by rw [towerStages_eq]; omega), UniSound.epow_eq_pow, gen_eq, ← FlockSound.ofK_pow]
+  · rw [ite_eq_right (by rw [towerStages_eq]; omega), UniSound.epow_eq_pow, gen_eq_ofK, ← FlockSound.ofK_pow]
     rfl
 
 /-- **`θ_j ∈ F_(j+1)`.** -/
@@ -560,7 +539,7 @@ theorem theta_conj_ne (j : ℕ) (hj : j < 6) :
   exact theta_K_not_fixed j hj (ofK_injective ((FlockSound.add_eq_zero_iff_eq'.mp h).symm))
 
 theorem epow_gen_eq (i : ℕ) : epow gen i = ofK (gK ^ i) := by
-  rw [UniSound.epow_eq_pow, gen_eq, FlockSound.ofK_pow]
+  rw [UniSound.epow_eq_pow, gen_eq_ofK, FlockSound.ofK_pow]
 
 /-- `x^i ∈ F_6 = K`. -/
 theorem epow_gen_inF (i : ℕ) : InF 6 (epow gen i) := by
@@ -584,8 +563,8 @@ theorem leafSplit_inv (T : List E) (j : ℕ) (parts : Array E) : ∀ m ≤ parts
   | m + 1, hm => by
     obtain ⟨hsize, hget⟩ := leafSplit_inv T j parts m (by omega)
     rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-    refine ⟨by rw [size_set!, size_set!, hsize], fun t ht ↦ ?_⟩
-    rw [getD_set!, getD_set!, size_set!, hsize]
+    refine ⟨by rw [Base.size_set!, Base.size_set!, hsize], fun t ht ↦ ?_⟩
+    rw [Base.getD_set!, Base.getD_set!, Base.size_set!, hsize]
     by_cases h1 : 2 * m + 1 = t
     · rw [ite_eq_left ⟨h1, by omega⟩, ite_eq_left (by omega), ite_eq_right (by omega),
         show t / 2 = m by omega]
@@ -812,7 +791,7 @@ theorem targetLevels_spec (T map : List E) (hT1 : ∀ j < 6, InF (j + 1) (T.getD
       rw [levelsAt, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ← levelsAt]
     rw [hlev]
     refine ⟨by rw [targetLevel, Array.size_ofFn, hsize, hpow]; omega, fun q hq ↦ ?_⟩
-    rw [targetLevel, getD_ofFn, dite_eq_left (by rw [hsize, hpow]; omega)]
+    rw [targetLevel, Base.getD_ofFn', dite_eq_left (by rw [hsize, hpow]; omega)]
     simp only
     rw [hget (2 * q) (by rw [hpow]; omega), hget (2 * q + 1) (by rw [hpow]; omega), sqn_eq, sqn_eq]
     have hst : ∀ a b : E, a + T.getD j 0 * b + map.getD j 0 * (a ^ 2 ^ 2 ^ j + T.getD j 0 * b ^ 2 ^ 2 ^ j) =
@@ -865,7 +844,7 @@ theorem towerTarget_eq (s map : List E) :
   have hleaf : ∀ r < 64, phiT f 6 (N0.getD r 0) =
       ∑ i ∈ range 64, (P i).getD r 0 * phiT f 6 (s.getD i 0) := by
     intro r hr
-    rw [hN0, leafNodes, getD_ofFn, dite_eq_left hr]
+    rw [hN0, leafNodes, Base.getD_ofFn', dite_eq_left hr]
     simp only
     rw [foldl_ite_sum, phiT_sum]
     refine Finset.sum_congr rfl fun i hi ↦ ?_

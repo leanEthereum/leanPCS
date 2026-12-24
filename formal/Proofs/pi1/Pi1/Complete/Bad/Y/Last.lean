@@ -13,8 +13,6 @@ of the channel's state after Flock (`challengeOf`), a `32`-byte digest (**`flock
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver

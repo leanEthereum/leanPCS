@@ -96,18 +96,9 @@ theorem countBits_obsEq {β : Type} : ∀ (hs : List Nat) (K : List (List E) →
       simp only [countZerosE, countBitsE, List.zip_cons_cons, List.flatMap_cons, List.map_cons,
         List.cons_append, List.nil_append, requireZeros_cons, requireZeros_nil, bind_assoc, pure_bind]
 
-theorem length_eqKernel (point : List E) : (UniStatement.eqKernel point).size = 2 ^ point.length := by
-  unfold UniStatement.eqKernel
-  have : ∀ (l : List E) (a : Array E), (l.foldl (fun out r ↦ out.map (· * (1 + r)) ++ out.map (· * r)) a).size =
-      a.size * 2 ^ l.length := by
-    intro l; induction l with
-    | nil => intro a; simp
-    | cons x l ih => intro a; rw [List.foldl_cons, ih]; simp [pow_succ]; ring
-  rw [this]; simp
-
 /-- The kernel of the four squares of `c` has 16 weights. -/
 theorem length_weights (c : E) : (UniStatement.eqKernel (squaresE c 4)).toList.length = 16 := by
-  rw [Array.length_toList, length_eqKernel, length_squaresE]; rfl
+  rw [Array.length_toList, Ids.Facts.size_eqKernel, length_squaresE]; rfl
 
 /-! ## The link -/
 
@@ -386,7 +377,6 @@ theorem ObsEq.nextScalars_bind {γ : Type} (n : Nat) {g h : List E → ChannelM 
   exact ObsEq.bind_right _ fun r ↦ hgh r.1 r.2
 
 /-! ## The link -/
-
 
 theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List E) :
     ObsEq (Spec.Pi1.reduce (S := E) (M := ChannelM m) shape pw) (runW (prog shape pw) (layout shape)) := by

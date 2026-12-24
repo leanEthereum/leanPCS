@@ -291,7 +291,10 @@ def c1Pieces (S : Shape) : List (Column × ℕ × ℕ) :=
     (List.range (if eValued then 3 else 1)).map fun limb ↦ (column, limb, vars)
 
 theorem c1Columns_tail (S : Shape) : ∀ c ∈ (c1Columns S).tail, c.1 ≠ .qflock := by
-  simp [c1Columns]
+  simp only [c1Columns, List.getD_eq_getElem?_getD, List.cons_append, List.nil_append, List.append_assoc,
+    List.tail_cons, List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil,
+    or_false, ne_eq, Prod.forall, Prod.mk.injEq, Bool.false_eq, Bool.forall_bool, and_true, Bool.true_eq_false,
+    and_false, exists_const, or_self, IsEmpty.forall_iff]
   rintro a b (⟨t, -, (⟨k, -, rfl, -⟩ | ⟨rfl, -⟩)⟩ | ⟨k, -, rfl, -⟩ | ⟨rfl, -⟩) <;> simp
 
 theorem pieces_qflock (v : ℕ) (R : List (Column × ℕ × Bool)) (hR : ∀ c ∈ R, c.1 ≠ .qflock) :

@@ -1,6 +1,8 @@
 module
 
 public import Membership.Zk.T.Conds
+import Membership.Zk.Compose.Coupling.T
+import Base.Facts
 
 /-!
 # `T`'s deployed table, by cells
@@ -47,15 +49,6 @@ def tWord (dt : TData) (masks : Array K) (X F L : ℕ) : K :=
     let mu := if on then masks.getD (L * 4194304 + c * 65536 + j) 0 else 0
     if F = 3 then mu else dt.word tKernel F (L / 2) X + (if F = 1 then 0 else mu)
 
-/-- A word of the masks of a chunk, read from the uniform table. -/
-theorem tMaskWords_getD (masks : Array K) (L c k : ℕ) (hk : k < 65536) :
-    (tMaskWords tKernel masks L c).getD k 0 = masks.getD (L * 4194304 + c * 65536 + k) 0 := by
-  have hk' : k < 4 * maskChunk tKernel := by rw [maskChunk_t]; omega
-  unfold tMaskWords
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left hk', Option.getD_some]
-  simp only [kernelBits_t, maskChunk_t]
-  norm_num
-
 /-- **`tTable`'s words** at `X + 2^20 F + 2^22 L`. -/
 theorem tTable_getD (dt : TData) (masks : Array K) (X F L : ℕ) (hX : X < 1048576) (hF : F < 4)
     (hL : L < 64) :
@@ -81,10 +74,10 @@ theorem tTable_getD (dt : TData) (masks : Array K) (X F L : ℕ) (hX : X < 10485
       have hj := hon.2
       generalize maskedInChunk tKernel (L / 2) (X / 16384) = cnt at hj hcount ⊢
       have hF : F * cnt ≤ 3 * 16384 := Nat.mul_le_mul (by omega) hcount
-      rw [tMaskWords_getD _ _ _ _ (by omega)]
+      rw [Compose.tMaskWords_getD' _ _ _ _ (by omega)]
     · rfl
   · simp only [ha, ↓reduceIte]
-    rw [tMaskWords_getD _ _ _ _ (by omega)]
+    rw [Compose.tMaskWords_getD' _ _ _ _ (by omega)]
 
 /-! ## The table by cells -/
 
@@ -315,12 +308,6 @@ theorem exists_masks_T (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool →
 
 /-! ## Additivity -/
 
-/-- A word of an array of `ofFn`, any default. -/
-theorem getD_ofFn' {α : Type} {n : ℕ} (f : Fin n → α) (i : ℕ) (d : α) :
-    (Array.ofFn f).getD i d = if h : i < n then f ⟨i, h⟩ else d := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
-  split_ifs <;> rfl
-
 /-- A word of a sum of tables. -/
 theorem getD_addWords' {m : ℕ} (a b : Vector K m) (j : ℕ) :
     (LeanPcs.Zk.addWords a b).toArray.getD j 0 = a.toArray.getD j 0 + b.toArray.getD j 0 :=
@@ -331,8 +318,8 @@ theorem word_tDataOf_add (a b : Vector K tDataLen) (f g x : ℕ) :
     (tDataOf (LeanPcs.Zk.addWords a b).toArray).word tKernel f g x =
       (tDataOf a.toArray).word tKernel f g x + (tDataOf b.toArray).word tKernel f g x := by
   unfold TData.word tDataOf
-  simp only [getD_ofFn']
-  split_ifs <;> (try simp only [getD_ofFn']) <;> (try split_ifs) <;> (try simp only [getD_ofFn'])
+  simp only [Base.getD_ofFn']
+  split_ifs <;> (try simp only [Base.getD_ofFn']) <;> (try split_ifs) <;> (try simp only [Base.getD_ofFn'])
     <;> (try split_ifs) <;> first | simp only [getD_addWords'] | simp
 
 /-- **`T`'s words are additive** in the data and the masks together. -/

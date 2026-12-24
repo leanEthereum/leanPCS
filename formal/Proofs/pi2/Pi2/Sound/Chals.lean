@@ -13,8 +13,6 @@ read whole, then the reduction read off what was read (`reduceValues_script` wit
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Sound
 
 open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
@@ -84,10 +82,12 @@ section Script
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
 
+omit [LawfulMonad m] in
 theorem liftOpt_ite {α : Type} (c : Prop) [Decidable c] (x : α) :
     (Pi2.Piop.liftOpt (if c then none else some x) : ChanM m α) = if c then failure else pure x := by
   split <;> rfl
 
+omit [Monad m] [LawfulMonad m] in
 /-- Two channel programs with the same runs are equal. -/
 theorem chanM_ext {α : Type} {x y : ChanM m α} (h : ∀ c, runC x c = runC y c) : x = y := by
   funext c

@@ -21,8 +21,6 @@ public import PcsUse.Honest
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open PcsUse.Honest
@@ -91,7 +89,7 @@ theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Lea
     rfl
   rw [hcl] at hf
   unfold Claim.bytes LeanPcs.verifyBytesWith
-  rw [Membership.Soundness.decodeClaim_claimBytes hv]
+  rw [PcsUse.decodeClaim_claimBytes hv]
   simp only [LeanPcs.verifyWith]
   show (LeanPcs.verifyFoldsWith (M := Id) g ⟨point.length, Frame.logInvRate⟩ c.commitment
     ⟨⟨point.toArray, by simp⟩, value⟩ op).isSome = true

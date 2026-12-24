@@ -42,11 +42,6 @@ theorem filterMap_combine_get (rels : List (Relation E)) (rho : E) (h1 : (combin
 def layoutOf (layouts : List (Commitment × StackLayout)) (c : Commitment) : StackLayout :=
   ((layouts.find? (·.1 == c)).map (·.2)).getD default
 
-theorem map_zipIdx_fst {α β : Type} (f : α → β) :
-    ∀ (l : List α) (n : Nat), (l.zipIdx n).map (fun x ↦ f x.1) = l.map f
-  | [], _ => rfl
-  | a :: l, n => by simp [List.zipIdx_cons, map_zipIdx_fst f l (n + 1)]
-
 theorem batchEndE_fst (combined : List (Commitment × Combined E)) (layouts : List (Commitment × StackLayout))
     (ringMap : List E) (lambda : E) (r : List E) (last : E) (values : List E) :
     (batchEndE combined layouts ringMap lambda r last values).1 =
@@ -65,7 +60,8 @@ theorem batchEndE_fst (combined : List (Commitment × Combined E)) (layouts : Li
       simp [batchStepE, layoutOf]
   unfold batchEndE
   simp only [key, List.nil_append]
-  exact map_zipIdx_fst (fun cv : (Commitment × Combined E) × E ↦ (cv.1.1, r.take (layoutOf layouts cv.1.1).vars, cv.2))
+  exact Ids.map_zipIdx_fst
+    (fun cv : (Commitment × Combined E) × E ↦ (cv.1.1, r.take (layoutOf layouts cv.1.1).vars, cv.2))
     _ 0
 
 /-! ## The batch's point -/

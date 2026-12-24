@@ -20,7 +20,6 @@ gives a frame that the frame check at `g` accepts (`accId`), unless the frame's 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 set_option maxRecDepth 20000
 
 namespace Membership.Completeness
@@ -36,11 +35,8 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.
 theorem toWords_toList (n : ℕ) (A : Array K) : (toWords n A).toList = (List.range (2 ^ n)).map fun i ↦ A.getD i 0 := by
   apply List.ext_getElem <;> simp [toWords]
 
-theorem keccak256_length (d : Bytes) : (keccak256 d).length = 32 := by
-  simp [keccak256, Spec.keccak256With, Base.Evm.length_digestBytes]
-
 /-- `pair a b` is `32` bytes long. -/
-theorem pair_length (a b : Bytes) : (Spec.Membership.pair a b).length = 32 := keccak256_length _
+theorem pair_length (a b : Bytes) : (Spec.Membership.pair a b).length = 32 := PcsUse.length_keccak256 _
 
 theorem foldl_pair_length {α : Type} (f : Bytes → α → Bytes) (hf : ∀ n a, (f n a).length = 32) :
     ∀ (l : List α) (init : Bytes), init.length = 32 → (l.foldl f init).length = 32
@@ -177,7 +173,7 @@ theorem verifyFrame_eq (g : KeccakState → KeccakState) (icom : LeanPcs.Commitm
 theorem vars_sub_one : deployedIndex.vars - 1 = 23 := by rw [deployedIndex_vars]
 
 /-- The deployed index's circuit has `logRows` equal to `logRows`. -/
-theorem logRows_circuit : deployedIndex.circuit.logRows = logRows := deployed_logRows
+theorem logRows_circuit : deployedIndex.circuit.logRows = logRows := Claims.membership_logRows
 
 /-- The honest `T` data is `tData`'s. -/
 theorem tdOf_eq (g : KeccakState → KeccakState) (st : Statement) (cs : Array K) (padding : List K) (ic wc) :

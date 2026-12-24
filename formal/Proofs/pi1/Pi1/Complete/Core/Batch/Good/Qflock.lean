@@ -3,6 +3,7 @@ module
 
 public import Pi1.Ids.RingIn
 public import Pi1.Complete.Core.Rel.Statement
+import Base.Facts
 
 /-!
 # `C1`'s `q_flock` block holds `q_flock`'s words
@@ -39,7 +40,7 @@ theorem writeFrom_out (off p : ℕ) : ∀ (l : List K) (k : ℕ) (a : Array K), 
     (writeFrom off l k a).getD p 0 = a.getD p 0
   | [], _, _, _ => rfl
   | x :: l, k, a, h => by
-    rw [writeFrom, writeFrom_out off p l (k + 1) _ (by simp at h; omega), getD_set!]
+    rw [writeFrom, writeFrom_out off p l (k + 1) _ (by simp at h; omega), Base.getD_set!]
     split_ifs with h1
     · simp at h; omega
     · rfl
@@ -50,7 +51,7 @@ theorem writeFrom_in (off p : ℕ) : ∀ (l : List K) (k : ℕ) (a : Array K), o
   | x :: l, k, a, h1, h2, h3 => by
     rw [writeFrom]
     by_cases hp : p = off + k
-    · rw [writeFrom_out off p l (k + 1) _ (by omega), getD_set!]
+    · rw [writeFrom_out off p l (k + 1) _ (by omega), Base.getD_set!]
       simp [hp, show off + k < a.size by omega]
     · rw [writeFrom_in off p l (k + 1) _ (by omega) (by simp at h2; omega) (by simp; omega)]
       rw [show p - off - k = (p - off - (k + 1)) + 1 by omega]

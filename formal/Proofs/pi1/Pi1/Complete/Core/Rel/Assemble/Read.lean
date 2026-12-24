@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Place
+import Pi1.Ids.EvalCore
 
 /-!
 # A placed `E` column read back
@@ -13,8 +14,6 @@ by `1, y, y²`). At the digits of `x` it is the column's polynomial at `x` (`AtT
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 open Finset
 
@@ -63,7 +62,7 @@ theorem find_limb (columns : List (Column × Nat × Bool)) {col : Column} {v : N
     simp at this
   · have hy := List.mem_of_find?_eq_some hf
     have hyl : y.1 = l' := by simpa using List.find?_some hf
-    obtain ⟨e, hey, -⟩ := mem_limbs hy
+    obtain ⟨e, hey, -⟩ := Values.mem_limbs hy
     have hyv : y.2.1 = v' := (hone _ _ hey).1
     exact ⟨y.2.2, by rw [hf]; obtain ⟨a, b, d⟩ := y; simp only at hyl hyv; rw [hyl, hyv]⟩
 
@@ -143,7 +142,7 @@ theorem limbValue_placeAll (columns : List (Column × Nat × Bool)) (P : List (C
   obtain ⟨o, hf⟩ := find_limb columns hone hin hl
   have hx := List.mem_of_find?_eq_some hf
   have hinside : o + 2 ^ v ≤ words.size := by
-    rw [hsize]; exact blocks_inside columns _ (mem_blocks_of_limbs hx)
+    rw [hsize]; exact blocks_inside columns _ (Ids.mem_limbs hx)
   unfold limbValue
   rw [hf]
   simp only

@@ -17,8 +17,6 @@ public import Membership.F1.Cleared
 * **`merge_Y3`**: for `p q : K[X]` and `Y³ ∈ E ∖ K`, `p + Y³ q = 0` over `E` iff `p = q = 0`.
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.F1
@@ -122,6 +120,7 @@ variable {K E : Type*} [Field K] [Field E] [Algebra K E]
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 variable {τ : Type*} [Fintype τ]
 
+omit [DecidableEq ι] in
 theorem map_cof (a : ι → K) (k m : ι → ℕ) :
     (cof a k m).map (algebraMap K E) = cof (fun x => algebraMap K E (a x)) k m := by
   simp [cof, Polynomial.map_prod]

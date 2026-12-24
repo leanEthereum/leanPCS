@@ -3,6 +3,7 @@ module
 
 public import Pi1.Rounds.Prob
 public import Pi1.Flock.Core.Leanvm
+import Pi1.Rounds.PiopSound
 
 @[expose] public section
 
@@ -135,14 +136,6 @@ theorem prob_hit_le (ns : ℕ) (B' : List E → Finset E) (d : ℕ → ℕ)
     Pr{let c ← Compose.draws E (ns + 1)}[∃ i < c.length, c.getD i 0 ∈ B' (c.take i)] ≤
       ((∑ i ∈ range (ns + 1), d i : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=
   prEvent_draws_le_of_card ns _ _ (card_hit_le ns B' d hB)
-
-/-- A fitting transcript has as many rounds as the specification. -/
-theorem doneFits_length : ∀ {rs : List Compose.RoundSpec} {done : Done}, DoneFits rs done →
-    done.length = rs.length
-  | [], [], _ => rfl
-  | _ :: _, _ :: _, h => by simp [doneFits_length h.2.2]
-  | [], _ :: _, h => h.elim
-  | _ :: _, [], h => h.elim
 
 end FlockSound.Uni
 

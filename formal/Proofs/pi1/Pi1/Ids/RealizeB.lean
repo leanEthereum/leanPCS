@@ -55,7 +55,6 @@ theorem channelSep_bc_pull :
   · exact addressOfIndex_two
   · exact absurd (Or.inl rfl) h3
 
-set_option linter.unusedSimpArgs false in
 /-- **The Spec's entry is the instance's**, slot by slot. -/
 theorem entry_instrOf (ins : Spec.KeccakVm.Instr) (k : ℕ) (hk : k < 8) :
     (Spec.KeccakVm.entry ins).getD k 0 = (KeccakVm.entry (KeccakVmProofs.instrOf ins))[k] := by
@@ -170,7 +169,6 @@ theorem rows_of (b : Lv42.Protocol.BoundaryBlock (instK D hp s).toShape) (f : �
   rw [← Heap.map_boundaryRow]
   exact List.map_congr_left fun x hx ↦ h x (List.mem_range.mp hx)
 
-set_option linter.unusedSimpArgs false in
 theorem init_row : Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 0) = [initK] := by
   rw [rows_of D hp s c _ (fun _ ↦ initK) fun x hx ↦ ?_]
   · show (List.range (2 ^ 0)).map _ = _
@@ -180,9 +178,8 @@ theorem init_row : Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D h
     simp only [hx0, ↓reduceDIte]
     apply Vector.ext
     intro k hk
-    interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, initK, sepStateK]
+    interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, initK, sepStateK]
 
-set_option linter.unusedSimpArgs false in
 theorem fin_row (hlb : D.program.logSize = D.shape.logBytecode) :
     Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 3) = [finK D.shape] := by
   rw [rows_of D hp s c _ (fun _ ↦ finK D.shape) fun x hx ↦ ?_]
@@ -193,10 +190,9 @@ theorem fin_row (hlb : D.program.logSize = D.shape.logBytecode) :
     simp only [hx0, ↓reduceDIte]
     apply Vector.ext
     intro k hk
-    interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, finK, channelSep_state_pull, sepStateK_eq, KeccakVm.Program.finalPc,
+    interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, finK, channelSep_state_pull, sepStateK_eq, KeccakVm.Program.finalPc,
       KeccakVmProofs.progOf, hlb]
 
-set_option linter.unusedSimpArgs false in
 theorem memPush_row (hs : D.shape ∈ Security.Pi1.shapes) :
     Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 1) =
       (List.range (2 ^ D.shape.logMemory)).map (memTupleK D.shape c 1) := by
@@ -207,7 +203,7 @@ theorem memPush_row (hs : D.shape ∈ Security.Pi1.shapes) :
   simp only [hx0, ↓reduceDIte]
   apply Vector.ext
   intro k hk
-  interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs,
+  interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs,
     Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable] <;> rfl
 
 end Rows

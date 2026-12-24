@@ -17,7 +17,6 @@ With `n = 0` nothing changes (`stopInK_zero`, `stopScript_zero`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -58,6 +57,7 @@ def stopScript {α : Type} [Inhabited α] : (skip n : Nat) → Script α → Scr
 
 variable {A B : Type}
 
+omit [ZkLayout] in
 /-- With no sample checked the program is unchanged. -/
 theorem stopInK_zero (P : VerifierProgram A) : ∀ s : Nat, stopInK s 0 P = P := by
   induction P with
@@ -73,6 +73,7 @@ theorem stopInK_zero (P : VerifierProgram A) : ∀ s : Nat, stopInK s 0 P = P :=
   | commit h w r k ih => intro s; exact congrArg (VerifierProgram.commit h w r) (ih s)
   | query i ps k _ => intro s; rfl
 
+omit [ZkLayout] in
 /-- With no challenge checked the script is unchanged. -/
 theorem stopScript_zero [Inhabited B] (S : Script B) : ∀ s : Nat, stopScript s 0 S = S := by
   induction S with

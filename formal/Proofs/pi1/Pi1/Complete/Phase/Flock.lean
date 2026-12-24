@@ -10,12 +10,10 @@ public import Pi1.Complete.Core.Flock.Main
 
 Flock's prover (`Spec/Pi1/Prover/Flock.lean`) draws the skip's challenge, one a zerocheck round, the lincheck's `α`
 and one a lincheck round, and writes the coset's `8` values, two a round, `v_a`, `v_b` and the `64` slices
-(`Pi1.Complete.FlockCore.cosetValues_length`, `zFold_size`, `linRounds_size`): **`wcost_flockProve`**.
+(`Pi1.Complete.FlockCore.cosetValues_length`, `FlockCore.zFold_size`, `linRounds_size`): **`wcost_flockProve`**.
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete
 
@@ -33,21 +31,6 @@ theorem id_forIn_inv {α β : Type} (P : β → Prop) (f : α → β → Id (For
     rcases r with b' | b'
     · exact h
     · exact id_forIn_inv P f hf l b' h
-
-/-- **`z` folded at the instance point has `2^17` columns.** -/
-theorem zFold_size (z : Array UInt64) (e : Array E) : (zFold z e).size = 2 ^ Keccak.logSize := by
-  unfold zFold
-  rw [Id.run_bind, Id.run_pure]
-  refine id_forIn_inv (fun s : Array E ↦ s.size = 2 ^ Keccak.logSize) _ (fun o s hs ↦ ?_) _ _ (by simp)
-  simp only [Id.run_bind, Id.run_pure, ForInStep.value]
-  refine id_forIn_inv (fun s : Array E ↦ s.size = 2 ^ Keccak.logSize) _ (fun w s hs ↦ ?_) _ _ hs
-  split
-  · simp only [Id.run_bind, Id.run_pure, ForInStep.value]
-    refine id_forIn_inv (fun s : Array E ↦ s.size = 2 ^ Keccak.logSize) _ (fun bit s hs ↦ ?_) _ _ hs
-    split
-    · simpa using hs
-    · exact hs
-  · exact hs
 
 /-! ## The rounds -/
 
@@ -69,9 +52,6 @@ theorem wcost_linRounds : ∀ (count : Nat) (rs : List E) (u v : Array E),
     refine WCost.mono (wcost_bind (wcost_send _) fun _ ↦ wcost_bind (wcost_send _) fun _ ↦
       wcost_bind wcost_sampleW fun r ↦ wcost_linRounds count _ _ _) ?_ ?_ ?_ <;> omega
 
-/-- `foldTop` halves the size. -/
-theorem foldTop_size (t : Array E) (r : E) : (foldTop t r).size = t.size / 2 := by simp [foldTop]
-
 /-- **The lincheck's rounds halve the folded `z`.** -/
 theorem walw_linRounds : ∀ (count : Nat) (rs : List E) (u v : Array E),
     WAlw (linRounds Rpm.queryPermutation count rs u v) fun o ↦ o.2.size = v.size / 2 ^ count
@@ -80,7 +60,7 @@ theorem walw_linRounds : ∀ (count : Nat) (rs : List E) (u v : Array E),
     unfold linRounds
     refine walw_bind_true fun _ ↦ walw_bind_true fun _ ↦ walw_bind_true fun r ↦ fun c ↦
       PcsUse.Always.mono (fun x hx ↦ ?_) (walw_linRounds count _ _ _ c)
-    rw [hx, foldTop_size, Nat.div_div_eq_div_mul, Nat.pow_succ, Nat.mul_comm]
+    rw [hx, FlockCore.foldTop_size, Nat.div_div_eq_div_mul, Nat.pow_succ, Nat.mul_comm]
 
 /-! ## Flock's prover -/
 
@@ -121,7 +101,7 @@ theorem wcost_lincheckProve (zSkip : E) (chi : List E) (z : Array UInt64) :
     (Q := fun o ↦ o.2.size = 64)
     (fun c ↦ PcsUse.Always.mono (fun r hr ↦ by
       simp only at hr
-      rw [hr, zFold_size]
+      rw [hr, FlockCore.zFold_size]
       rfl) (walw_linRounds _ _ _ _ c))
     (fun res hres ↦ ?tail) (S2 := 0) (W2 := 24 * 64) (C2 := 0) le_rfl le_rfl le_rfl)
     ?_ ?_ ?_

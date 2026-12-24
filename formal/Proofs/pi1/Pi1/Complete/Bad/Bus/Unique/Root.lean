@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Bad.Bus.Unique.Tree
 public import LeanVM.Pcs.OpenPruned
+import Base.Facts
 
 /-!
 # One tree of leaves a root
@@ -14,8 +15,6 @@ same leaves' words (**`tree_unique`**), unless some edge is a binding collision.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit
@@ -25,16 +24,11 @@ open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Ra
 
 /-! ## `mapM` in `Id` -/
 
-theorem idMapM_list {α β : Type} (f : α → Id β) :
-    ∀ l : List α, Id.run (l.mapM f) = l.map fun a ↦ Id.run (f a)
-  | [] => rfl
-  | a :: l => by rw [List.mapM_cons, List.map_cons, ← idMapM_list f l]; rfl
-
 theorem idMapM_range {β : Type} (f : ℕ → Id β) (n : ℕ) {j : ℕ} (hj : j < n) (d : β) :
     (Id.run ((Array.range n).mapM f)).getD j d = Id.run (f j) := by
   rw [Array.mapM_eq_mapM_toList]
   show (Id.run ((Array.range n).toList.mapM f)).toArray.getD j d = _
-  rw [idMapM_list, Array.toList_range]
+  rw [Base.idMapM_list, Array.toList_range]
   simp [Array.getD_eq_getD_getElem?, hj]
 
 /-- A parent at `g` is the hash of its children's bytes. -/

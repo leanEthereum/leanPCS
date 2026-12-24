@@ -39,7 +39,6 @@ hybrids of `Games.lean`:
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -74,6 +73,7 @@ section Layout
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
 set_option exponentiation.threshold 1100 in
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **The three steps' errors** are at most `layoutError` under the membership bounds. -/
 theorem steps_le (h : MembershipErrors) (Q : Nat) :
     lazyError Q + wordsError Q + refuseError Q ≤ layoutError Q := by

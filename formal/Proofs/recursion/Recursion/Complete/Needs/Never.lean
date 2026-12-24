@@ -9,6 +9,7 @@ public import Base.Ntt.Novel
 public import PcsUse.Chain
 public import PcsUse.Honest
 public import Pi1.Sound.End
+import Base.Facts
 
 /-!
 # The stops that never happen
@@ -23,8 +24,6 @@ choice in scope has π2's claim (`claimOf_facts`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 -- π1's recording and π2's layout are data the games only name: elaboration never unfolds them.
 attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 
@@ -34,7 +33,7 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
-  alwaysE_lift_bind always_commit_some run_lift_bind)
+  alwaysE_lift_bind always_commit_some)
 
 -- The programs' predicates, kept folded: elaborating against them would unfold the programs.
 attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost
@@ -49,10 +48,6 @@ theorem alwaysE_someOr_never {ε α : Type} {x : Rpm.Comp (Option α)} (h : Alwa
   rcases o with _ | c
   · cases ho
   · exact alwaysE_pure _ _
-
-theorem alwaysE_someOr {ε α : Type} (x : Rpm.Comp (Option α)) {e : ε} {P : ε → Prop} (h : P e) :
-    AlwaysE (someOr x e) P :=
-  PcsUse.Honest.alwaysE_someOr x h
 
 /-! ## The channel never fails -/
 
@@ -220,15 +215,15 @@ theorem always_after0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deploymen
   unfold kT
   refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (noFail_tailQ _ _ _ _ _ _ _ _) _ _) fun r2 ↦ ?_
   unfold kV
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .verify (by decide))) fun reduced ↦ ?_
+  refine alwaysN_bind (Q := Q) (PcsUse.Honest.alwaysE_someOr _ (nv .verify (by decide))) fun reduced ↦ ?_
   unfold kS
   refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (always_commit_some vS _) _ _) fun sCom ↦ ?_
   unfold kPW
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .wProve (by decide))) fun pw ↦ ?_
+  refine alwaysN_bind (Q := Q) (PcsUse.Honest.alwaysE_someOr _ (nv .wProve (by decide))) fun pw ↦ ?_
   unfold kPS
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .sProve (by decide))) fun ps ↦ ?_
+  refine alwaysN_bind (Q := Q) (PcsUse.Honest.alwaysE_someOr _ (nv .sProve (by decide))) fun ps ↦ ?_
   unfold kPQ
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .qProve (by decide))) fun pq ↦ ?_
+  refine alwaysN_bind (Q := Q) (PcsUse.Honest.alwaysE_someOr _ (nv .qProve (by decide))) fun pq ↦ ?_
   unfold kF
   exact alwaysN_bind (Q := Q) (alwaysE_lift _ _) fun _ ↦ always_pure (not_neverEv_made rfl rfl)
 

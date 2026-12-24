@@ -17,8 +17,6 @@ prover's rows are the block's (`rows_perm`), its row weights the terminal's (`ro
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset

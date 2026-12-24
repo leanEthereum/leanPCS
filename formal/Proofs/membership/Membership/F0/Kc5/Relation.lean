@@ -25,8 +25,6 @@ constant; a padding row's output cell is alone in its slot) and today's pins on 
 used (rows from `11` on), so it is read off `w` itself.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc5Circuit
 
 open Spec.Membership Kc3Closed Kc3Wiring LeanVM.Parameters
@@ -49,18 +47,14 @@ noncomputable def wT (w : ℕ → E) (c : ℕ) : E :=
 noncomputable def slotVal (w : ℕ → E) (a : ℕ) : E :=
   if a = 0 then 0 else if a = 1 then 1 else if a = 2 then ofK three else wT w (4 * (a - 3) + 3)
 
-theorem slot_cell (r j : ℕ) (hr : r < 2 ^ 22) (hj : j < 3) :
+/-- The slot of cell `4 * r + j` (`j < 3`) of today's circuit is row `r`'s `X`, `Y` or `C` source (`closedRow`). -/
+theorem slot_src (r j : ℕ) (hr : r < 2 ^ 22) (hj : j < 3) :
     slotOfCell (membershipT 22).rows (4 * r + j) =
       kSlot (if j = 0 then (closedRow r).x else if j = 1 then (closedRow r).y else (closedRow r).c) := by
   interval_cases j
   · exact slot_x r hr
   · exact slot_y r hr
   · exact slot_c r hr
-
-theorem slot_src (r j : ℕ) (hr : r < 2 ^ 22) (hj : j < 3) :
-    slotOfCell (membershipT 22).rows (4 * r + j) =
-      kSlot (if j = 0 then (closedRow r).x else if j = 1 then (closedRow r).y else (closedRow r).c) :=
-  slot_cell r j hr hj
 
 /-- **A padding row's `X`, `Y`, `C` cells read zero, one or nothing** in today's circuit. -/
 theorem pad_slot {r j : ℕ} (h1 : usedR ≤ r) (h2 : r < 2 ^ 22) (hj : j < 3) :

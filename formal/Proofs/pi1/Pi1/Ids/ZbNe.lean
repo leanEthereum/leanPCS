@@ -4,6 +4,7 @@ module
 public import Pi1.Ids.Degrees
 public import Pi1.Sound.Inst.Parts
 public import Pi1.Ids.FunctionalsData
+import Pi1.Complete.Core.Flock.Skip.Lag
 
 @[expose] public section
 
@@ -20,18 +21,11 @@ namespace Pi1.Ids
 
 open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Polynomial
 
-theorem listSum_map_range {R : Type} [AddCommMonoid R] (f : ℕ → R) :
-    ∀ n, ((List.range n).map f).sum = ∑ i ∈ Finset.range n, f i
-  | 0 => by simp
-  | n + 1 => by
-    rw [List.range_succ, List.map_append, List.sum_append, listSum_map_range f n, Finset.sum_range_succ]
-    simp
-
 /-- **`y_l`'s coefficient at `X²`** is `a_{l,1}`. -/
 theorem yP_coeff_two (a : Array (Array K)) (l : ℕ) (h : 2 ≤ a.size) :
     (yP a l).coeff 2 = ofK ((a.getD l #[]).getD 1 0) := by
   unfold yP
-  rw [listSum_map_range, show ∀ p : Polynomial E, p.coeff 2 = Polynomial.lcoeff E 2 p from fun _ ↦ rfl, map_sum]
+  rw [Complete.FlockCore.Skip.list_sum_map_range, show ∀ p : Polynomial E, p.coeff 2 = Polynomial.lcoeff E 2 p from fun _ ↦ rfl, map_sum]
   simp only [Polynomial.lcoeff_apply]
   rw [Finset.sum_eq_single 1]
   · rw [coeff_C_mul_X_pow]; simp

@@ -22,7 +22,6 @@ commitment stage from it.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -64,6 +63,7 @@ def lazyPost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
       pure (some ⟨choice, made⟩)
     else pure none
 
+omit [ZkLayout] in
 /-- Two draws of the layout's masks. -/
 theorem lift_draws_two [LawfulMonad M]
     (hbind : ∀ {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β),

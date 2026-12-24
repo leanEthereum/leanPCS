@@ -15,7 +15,6 @@ lists of `zkAttempts` tables, so a bijection of these lists keeps their law, as 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -29,6 +28,7 @@ open OracleComp
 
 /-! ## The masks are uniform -/
 
+omit [ZkLayout] in
 theorem forall₂_replicate {A : Type} {S : Set A} (c : Rpm.Coins A) :
     ∀ (n : Nat) (r : List A), List.Forall₂ (fun a (_ : Rpm.Coins A) ↦ a ∈ S) r (List.replicate n c) ↔
       r.length = n ∧ ∀ x ∈ r, x ∈ S
@@ -41,6 +41,7 @@ theorem forall₂_replicate {A : Type} {S : Set A} (c : Rpm.Coins A) :
       simp only [List.length_cons, List.mem_cons, forall_eq_or_imp]
       grind
 
+omit [ZkLayout] in
 /-- `n` independent draws are uniform on the lists of `n` entries of `S`. -/
 theorem draws_zUniformOn {A : Type} {c : Rpm.Coins A} {S : Set A} (h : c.ZUniformOn S) (n : Nat) :
     (draws n c).ZUniformOn {l | l.length = n ∧ ∀ x ∈ l, x ∈ S} := by
@@ -52,6 +53,7 @@ theorem draws_zUniformOn {A : Type} {c : Rpm.Coins A} {S : Set A} (h : c.ZUnifor
   rw [hs]
   exact this
 
+omit [ZkLayout] in
 /-- `K.ofBits ∘ Fin.val` enumerates `K`. -/
 theorem ofBits_bijective' : Function.Bijective fun i : Fin (2 ^ 64) ↦ K.ofBits i.val := by
   refine ⟨fun i j h ↦ Fin.ext ?_, fun x ↦ ⟨⟨x.1.toNat, x.1.toNat_lt⟩, ?_⟩⟩
@@ -59,6 +61,7 @@ theorem ofBits_bijective' : Function.Bijective fun i : Fin (2 ^ 64) ↦ K.ofBits
     simpa [K.ofBits, Nat.mod_eq_of_lt i.isLt, Nat.mod_eq_of_lt j.isLt] using this
   · cases x with | ofLane v => simp [K.ofBits]
 
+omit [ZkLayout] in
 /-- **`uniformWord` is uniform on `K`.** -/
 theorem uniformWord_zUniformOn : uniformWord.ZUniformOn Set.univ := by
   have hb : Function.Bijective fun i : Fin (2 ^ 64 - 1 + 1) ↦ K.ofBits i.val :=
@@ -66,6 +69,7 @@ theorem uniformWord_zUniformOn : uniformWord.ZUniformOn Set.univ := by
   have := Rpm.zUniformOn_map (Rpm.zUniformOn_coin (2 ^ 64 - 1)) hb.injective.injOn
   rwa [Set.image_univ, hb.surjective.range_eq] at this
 
+omit [ZkLayout] in
 /-- **A table of uniform words is uniform on the tables.** -/
 theorem uniformTable_zUniformOn (m : Nat) : (uniformTable m).ZUniformOn Set.univ := by
   let F : List K → Vector K (2 ^ m) := fun words ↦ Vector.ofFn fun i ↦ words.getD i.val 0
@@ -82,6 +86,7 @@ theorem uniformTable_zUniformOn (m : Nat) : (uniformTable m).ZUniformOn Set.univ
     simp [F]
   rwa [himg] at this
 
+omit [ZkLayout] in
 /-- **The masks are uniform on the lists of `zkAttempts` tables.** -/
 theorem draws_zkAttempts_zUniformOn (m : Nat) :
     (draws zkAttempts (uniformTable m)).ZUniformOn {l | l.length = zkAttempts} := by
@@ -92,6 +97,7 @@ theorem draws_zkAttempts_zUniformOn (m : Nat) :
 noncomputable def masksLaw (m : Nat) : ProbComp (List (Vector K (2 ^ m))) :=
   (draws zkAttempts (uniformTable m)).toProbComp
 
+omit [ZkLayout] in
 /-- Every draw of the masks has `zkAttempts` tables. -/
 theorem length_of_mem_support_masksLaw {m : Nat} {masks : List (Vector K (2 ^ m))}
     (h : masks ∈ support (masksLaw m)) : masks.length = zkAttempts := by
@@ -105,6 +111,7 @@ theorem length_of_mem_support_masksLaw {m : Nat} {masks : List (Vector K (2 ^ m)
   simp only [Rat.cast_zero, ENNReal.ofReal_zero] at this
   exact ((OracleComp.prEvent_eq_zero_iff _ _).mp this) masks h rfl
 
+omit [ZkLayout] in
 /-- **A bijection of the lists of `zkAttempts` tables keeps the masks' law.** -/
 theorem masksLaw_map_evalDistEq {m : Nat} (f : List (Vector K (2 ^ m)) → List (Vector K (2 ^ m)))
     (hf : Set.BijOn f {l | l.length = zkAttempts} {l | l.length = zkAttempts}) :
@@ -116,6 +123,7 @@ theorem masksLaw_map_evalDistEq {m : Nat} (f : List (Vector K (2 ^ m)) → List 
   refine evalDistEq_of_forall_prEvent_eq_output fun x ↦ ?_
   rw [Rpm.prEvent_toProbComp, Rpm.prEvent_toProbComp, hsame]
 
+omit [ZkLayout] in
 /-- **Replacing one table of the masks by a bijective image keeps their law.** -/
 theorem masksLaw_modify_evalDistEq {m : Nat} (i : Nat) {g : Vector K (2 ^ m) → Vector K (2 ^ m)}
     (hg : Function.Bijective g) : (fun masks ↦ masks.modify i g) <$> masksLaw m =ᵈ masksLaw m := by

@@ -21,8 +21,6 @@ the label of `x`. Over the common denominator `Π (X + a)²`, at the root `−a 
   has a double pole (`dCount`). With the `n` labels themselves, `(2n + d)/|E|`.
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.F1
@@ -37,6 +35,7 @@ variable {τ : Type*} [Fintype τ]
 def OwnsAt (σ : Equiv.Perm ι) (own : τ → Finset ι) (t : τ) (x : ι) : Prop :=
   x ∈ own t ∨ σ.symm x ∈ own t
 
+omit [Fintype ι] [Fintype τ] in
 theorem mu_pos_iff (σ : Equiv.Perm ι) (own : τ → Finset ι) (t : τ) (x : ι) :
     0 < mu σ own t x ↔ OwnsAt σ own t x := by
   unfold mu OwnsAt
@@ -121,9 +120,11 @@ noncomputable def kmin (σ : Equiv.Perm ι) (own : τ → Finset ι) (x : ι) : 
 noncomputable def dCount (σ : Equiv.Perm ι) (own : τ → Finset ι) : ℕ :=
   by classical exact (univ.filter fun x => ∃ t, mu σ own t x = 2).card
 
+omit [Fintype ι] in
 theorem one_le_kmin (σ : Equiv.Perm ι) (own : τ → Finset ι) (x : ι) : 1 ≤ kmin σ own x := by
   unfold kmin; split_ifs <;> omega
 
+omit [Fintype ι] in
 theorem kmin_le_two (σ : Equiv.Perm ι) (own : τ → Finset ι) (x : ι) : kmin σ own x ≤ 2 := by
   unfold kmin; split_ifs <;> omega
 

@@ -3,6 +3,7 @@ module
 
 public import Membership.Zk.Compose.EndClose.AlphaRun
 public import Membership.Zk.Compose.EndClose.TChal
+import Membership.Completeness.Costs
 
 /-!
 # The verifier on the honest run
@@ -20,9 +21,7 @@ two calls of `π` at the digest of `s`'s answer and the revealed values (`verify
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
@@ -95,16 +94,6 @@ theorem revealedAt_sigma (u v : Array K) (s : E) :
   rw [e u v (coefficients 23 0 #[]) (coefficients 23 0 #[]) 3 le_rfl,
     e u v (coefficients 23 0 #[]) (coefficients 23 0 #[]) 4 (by omega), Membership.Completeness.revealedAt_eq]
   exact ⟨rfl, rfl⟩
-
-/-- Scalars sent to a chain are pending. -/
-theorem absorbAll_mk (st : Spec.Bytes) : ∀ (p xs : List E),
-    (⟨st, p⟩ : Chain).absorbAll xs = ⟨st, p ++ xs⟩
-  | p, [] => by simp [Chain.absorbAll]
-  | p, x :: xs => by
-    have := absorbAll_mk st (p ++ [x]) xs
-    simp only [Chain.absorbAll, List.foldl_cons] at this ⊢
-    rw [show Chain.absorb ⟨st, p⟩ x = ⟨st, p ++ [x]⟩ from rfl, this]
-    simp
 
 /-! ## Calls of `π` again -/
 
@@ -268,7 +257,7 @@ theorem pr_verify_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (g : GoodSt
   have habs : ((⟨Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)), []⟩ : Chain).absorbAll
       [rv.getD 0 0, rv.getD 1 0, rv.getD 2 0, rv.getD 3 0, rv.getD 4 0]) =
       ⟨Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)), rv⟩ := by
-    rw [absorbAll_mk, List.nil_append, ← h5]
+    rw [Completeness.absorbAll_eq, List.nil_append, ← h5]
   simp only [habs, Chain.sampleWith, bind_assoc, pure_bind]
   rw [show (Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)) ++
       rv.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) = tBytes y rv from rfl, runR_bind]

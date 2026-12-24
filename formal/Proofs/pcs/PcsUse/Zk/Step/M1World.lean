@@ -20,7 +20,6 @@ all the masks (`leafTail`). There the masks are a secret the environment never r
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -52,6 +51,7 @@ def leafGame (env : Environment) : OracleComp LSpec (Bool × List Bytes) :=
             commitTail choice (realPick choice.n choice.data))
     else pure (false, [])
 
+omit [ZkLayoutM2] in
 /-- The bit of `leafGame` is the Merkle-lazy game's. -/
 theorem fst_leafGame (env : Environment) :
     Prod.fst <$> leafGame env = lazyGame false realPick env := by
@@ -61,6 +61,7 @@ theorem fst_leafGame (env : Environment) :
   · simp only [hvalid, ↓reduceIte, map_bind, Functor.map_map, id_map']
   · simp only [hvalid, ↓reduceIte, map_pure]
 
+omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- The game after the masks is the commitment and the game after it. -/
 theorem afterMasks_eq (choice : EnvChoice)
     (masks : List (Vector K (2 ^ (choice.n + 2)))) :
@@ -71,6 +72,7 @@ theorem afterMasks_eq (choice : EnvChoice)
   refine bind_congr fun made ↦ ?_
   cases made <;> rfl
 
+omit [ZkLayoutFacts] in
 /-- A mapped computation plants what the computation plants. -/
 theorem M2.Plants.map {α β : Type} {x : OracleComp LSpec α} {R : α → List Bytes → Prop}
     (hx : M2.Plants x R) (f : α → β) : M2.Plants (f <$> x) fun b w ↦ ∃ a, f a = b ∧ R a w := by
@@ -82,6 +84,7 @@ theorem M2.Plants.map {α β : Type} {x : OracleComp LSpec α} {R : α → List 
   obtain ⟨w, hw, hR⟩ := hx σ s y hy
   exact ⟨w, hw, y.1.1, rfl, hR⟩
 
+omit [ZkLayoutFacts] in
 /-- **`leafGame` plants only leaves that it returns.** -/
 theorem plants_leafGame (env : Environment) :
     M2.Plants (leafGame env) fun a w ↦ ∀ data ∈ w, data ∈ a.2 := by
@@ -97,6 +100,7 @@ theorem plants_leafGame (env : Environment) :
   · simp only [hvalid, ↓reduceIte]
     exact (M2.quiet_pure _).mono fun _ w hw data hdata ↦ by simp [hw] at hdata
 
+omit [ZkLayoutM2] in
 /-- **The logged world is the logged run of `leafGame`**, its leaves forgotten. -/
 theorem lazyWorldLogged_eq_leafGame (env : Environment) :
     lazyWorldLogged env = (fun z ↦ (z.1.1.1, z.2.2)) <$>

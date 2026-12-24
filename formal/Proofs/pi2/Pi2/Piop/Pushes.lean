@@ -21,8 +21,6 @@ verifier's: `P_v(t) = v_0 + w_m(t) · A/B` with `A/B` the pushes' fraction `redu
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Piop
 
 open LeanVM.Parameters Spec.Pi2 Polynomial

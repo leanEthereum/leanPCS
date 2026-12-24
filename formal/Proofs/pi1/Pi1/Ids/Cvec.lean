@@ -186,10 +186,7 @@ theorem repr_inj {a b : ℕ} (h : Nat.repr a = Nat.repr b) : a = b := by
   rw [Nat.toNat?_repr, Nat.toNat?_repr] at this
   exact Option.some.inj this
 
-theorem in16 : "in_" ++ Nat.repr 16 = "in_16" := by
-  rw [← String.toList_inj]
-  simp
-  decide +kernel
+theorem in16 : "in_" ++ Nat.repr 16 = "in_16" := by decide +kernel
 
 theorem in_beq_in16 (l : ℕ) : ("in_" ++ Nat.repr l == "in_16") = decide (l = 16) := by
   by_cases h : l = 16
@@ -292,10 +289,8 @@ theorem ofK_listProd (l : List K) : ofK l.prod = (l.map ofK).prod := map_list_pr
 theorem mem_zipIdx_get {α : Type} (l : List α) (i : ℕ) (hi : i < l.length) : (l[i], i) ∈ l.zipIdx :=
   List.mem_iff_getElem.mpr ⟨i, by simpa using hi, by simp [List.getElem_zipIdx]⟩
 
-theorem tables_length_eq : tables.length = 6 := by decide
-
 theorem tables_mem {o : ℕ} (ho : o < 6) : tables.getD o default ∈ tables := by
-  rw [List.getD_eq_getElem _ _ (by rw [tables_length_eq]; exact ho)]
+  rw [List.getD_eq_getElem _ _ (by rw [tables_lengthE]; exact ho)]
   exact List.getElem_mem _
 
 theorem sha3_table : tables.getD opSha3 default = ⟨opSha3, sha3Columns, flushesSha3⟩ := rfl

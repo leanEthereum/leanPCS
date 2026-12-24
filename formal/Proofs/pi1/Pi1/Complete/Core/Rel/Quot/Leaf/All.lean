@@ -15,8 +15,6 @@ the heights' and, for a table, that its row count is the one its height rounds (
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

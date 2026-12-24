@@ -5,6 +5,7 @@ public import Pi1.Complete.Phase.Facts
 public import Pi1.Complete.Residual
 public import Pi1.Complete.NaturalProver
 public import PcsUse.Claim
+import Base.Facts
 
 /-!
 # From the deterministic core to completeness
@@ -20,8 +21,6 @@ public import PcsUse.Claim
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete
 
@@ -194,13 +193,6 @@ theorem proveAll_openings (g : KeccakState → KeccakState) (deployment : Deploy
 
 /-! ## The core, accepted -/
 
-/-- `mapM` in `Id`. -/
-theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.mapM f) = l.map fun a ↦ Id.run (f a)
-  | [] => rfl
-  | a :: l => by
-    rw [List.mapM_cons, List.map_cons, ← mapM_id f l]
-    rfl
-
 /-- **The honest tail at `g`, when the core holds there**: accepted, or an opening refused. -/
 theorem coreAccepts_of_coreFacts {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
     (hC : CoreFacts Bad) : CoreAccepts Bad := by
@@ -238,7 +230,7 @@ theorem coreAccepts_of_coreFacts {Bad : (KeccakState → KeccakState) → Deploy
       (proof.openings.map Prod.fst).all Spec.Frame.wellFormed &&
       (Id.run (proof.openings.mapM fun (claim, pf) ↦
         LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Spec.Frame.logInvRate claim pf)).all id) = true
-    rw [mapM_id, hwf]
+    rw [Base.idMapM_list, hwf]
     simp only [beq_self_eq_true, Bool.true_and, List.all_map, List.all_eq_true, Function.comp_apply, id_eq]
     intro o ho
     exact hops o ho

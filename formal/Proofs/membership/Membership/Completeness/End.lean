@@ -31,8 +31,6 @@ probability zero):
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open PcsUse.Honest

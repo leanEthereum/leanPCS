@@ -1,14 +1,14 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The block is
 -- `crates/vendor/flock-42422001/src/keccak.rs`'s (its module documentation, `port_row`, `b_forms`, `row_values_walk`);
 -- its port layout is read as `crates/leanvm/statement/src/keccak_flock.rs` reads it (`state_word`, `port_word`,
--- `CONSTANT_COLUMN`, `row_values`). Keccak-f[1600] is `Spec.Keccak`'s, read bit by bit through `KeccakFlock.Bits`
+-- `CONSTANT_COLUMN`, `row_values`). Keccak-f[1600] is `Spec.Keccak`'s, read bit by bit through `Base.Keccak.Bits`
 -- (`KeccakBits`, `stAfter`).
 module
 
 public import KeccakVmProofs.KeccakVm.Block
 public import KeccakVmProofs.Lv42.Protocol.ToArkLib.Flock.Circuit
 public import Batteries.Data.BitVec.Lemmas
-public import KeccakVmProofs.KeccakFlock.Bits
+public import Base.Keccak.Bits
 
 @[expose] public section
 
@@ -53,6 +53,7 @@ namespace KeccakFlock
 
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open LeanVM.Semantics LeanVM.Protocol Lv42.Protocol CompPoly
+open Base.Keccak
 
 /-! ## Positions -/
 

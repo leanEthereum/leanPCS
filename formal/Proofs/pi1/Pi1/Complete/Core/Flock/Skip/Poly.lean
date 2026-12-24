@@ -16,8 +16,6 @@ the prover's `hatOf z n t` is it at `z` (`hatOf_getD`, `eval_hatP`). The skip po
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Polynomial UniSound

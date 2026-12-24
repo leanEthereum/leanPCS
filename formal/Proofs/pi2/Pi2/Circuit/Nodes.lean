@@ -1,6 +1,8 @@
 module
 
 public import Pi2.Circuit.Words
+import Pi1.Complete.Sync
+import Base.Evm.Words
 
 /-!
 # π2's compiled circuit: every live node holds its value
@@ -280,7 +282,7 @@ theorem input_free {id offset : Nat} (hlen : offset + 24 ≤ tr.hashed.size)
   unfold inputOf scalarOfBytes eNew
   simp only [ite_true]
   rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega),
-    hw0, hw1, hw2, beWord_wordBe, beWord_wordBe, beWord_wordBe]
+    hw0, hw1, hw2, Pi1.Complete.beWord_wordBe, Pi1.Complete.beWord_wordBe, Pi1.Complete.beWord_wordBe]
 
 /-- **A statement word's limbs hold it**, the public input's words being the statement limbs'. -/
 theorem statement_ok (hok : F.ok c = true) (hw : Satisfied c w) {L : Array Nat} {k : Nat} (hk : k < 4)
@@ -293,7 +295,7 @@ theorem statement_ok (hok : F.ok c = true) (hw : Satisfied c w) {L : Array Nat} 
     unfold publicWords
     rw [getElem!_pos _ k (by simp; omega)]
     simp
-  rw [e, hP, beBytes_eq_wordBe, UInt64.ofNat_toNat, beWord_wordBe, h0, zeroVal_val hok hw h1, zeroVal_val hok hw h2]
+  rw [e, hP, beBytes_eq_wordBe, UInt64.ofNat_toNat, Pi1.Complete.beWord_wordBe, h0, zeroVal_val hok hw h1, zeroVal_val hok hw h2]
   rfl
 
 /-- **A challenge's limbs hold it**: bytes `8 + 24k .. 32 + 24k` of its rate, packed from the bits holding them. -/
@@ -511,9 +513,6 @@ theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F t
 
 /-! ## Keccak-256 calls -/
 
-theorem rateBytes_length (s : KeccakState) : (Spec.rateBytes s).length = 136 := by
-  simp [Spec.rateBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-
 /-- A value with producer slot `p` holds the push of `p`. -/
 theorem val_of_producer {u p : Nat} (h1 : F.producerOf u = p) (h2 : p ≠ noneV) : F.val c w u = push c w p := by
   unfold Flow.val
@@ -545,7 +544,7 @@ theorem call_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
       Option.getD_some] at this
     rw [show tr.perm.getD id 0 + (msg.size / 1088 + 1) - 1 = tr.perm.getD id 0 + msg.size / 1088 by omega, this,
       hT, msgBit_rateBytes _ hi', wordsOf, show 64 * (i / 64) + i % 64 = i by omega]
-  refine ⟨rateBytes_length _, hd, fun i hi ↦ ?_, by omega, fun i hi ↦ ?_⟩
+  refine ⟨Base.Evm.length_rateBytes _, hd, fun i hi ↦ ?_, by omega, fun i hi ↦ ?_⟩
   · rw [val_of_producer (hdp i hi).2 (by rw [← (hdp i hi).2]; exact (hdp i hi).1)]
     exact hout i (by omega) (by omega)
   · rw [val_of_producer (hrp i hi).2 (by rw [← (hrp i hi).2]; exact (hrp i hi).1)]

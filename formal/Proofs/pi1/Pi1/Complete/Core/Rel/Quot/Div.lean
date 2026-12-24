@@ -15,8 +15,6 @@ public import Pi1.Complete.Core.Rel.Quot.On
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

@@ -24,8 +24,6 @@ row `r` the drawn `X, Y, C` and `V = Y + C + X C`):
 * **`sat_honest : SatHonest`**.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open Spec.Membership LeanVM.Parameters Membership.F0 Base.Ntt Membership.F0.Kc3Closed Membership.F0.Kc3Fold
@@ -46,7 +44,7 @@ theorem padCells_eq (cs padding : Array K) (c : ℕ) : padCells cs padding c =
     else if c % 4 = 2 then padding.getD (3 * (c / 4 - usedR) + 2) 0
     else padding.getD (3 * (c / 4 - usedR) + 1) 0 + padding.getD (3 * (c / 4 - usedR) + 2) 0 +
       padding.getD (3 * (c / 4 - usedR) + 0) 0 * padding.getD (3 * (c / 4 - usedR) + 2) 0 := by
-  have h : (membership logRows).usedRows = usedR := dUsed
+  have h : (membership logRows).usedRows = usedR := SigmaEq.usedRows5
   simp only [padCells, h]
 
 theorem padCells_used (cs padding : Array K) {c : ℕ} (h : c / 4 < usedR) : padCells cs padding c = cs.getD c 0 := by
@@ -91,12 +89,12 @@ theorem cell_src (ins : List Bool) (padding : Array K) {r j : ℕ} (hr : r < use
     padCells ((membership 22).cellsOf ins) padding (4 * r + j) = readK ((membership 22).outputsK ins) (srcAt r j) := by
   have hr' := usedR_lt hr
   unfold srcAt
-  rw [padCells_used _ _ (by omega), cellsOf_src _ _ r j (by rw [drows_size]; exact hr') hj, drows_getD r hr']
+  rw [padCells_used _ _ (by omega), cellsOf_src _ _ r j (by rw [SigmaEq.size5]; exact hr') hj, drows_getD r hr']
 
 /-- A used row's `V` cell holds its output. -/
 theorem cell_out (ins : List Bool) (padding : Array K) {r : ℕ} (hr : r < usedR) :
     padCells ((membership 22).cellsOf ins) padding (4 * r + 3) = ((membership 22).outputsK ins).getD r 0 := by
-  rw [padCells_used _ _ (by omega), cellsOf_out _ _ r (by rw [drows_size]; exact usedR_lt hr)]
+  rw [padCells_used _ _ (by omega), cellsOf_out _ _ r (by rw [SigmaEq.size5]; exact usedR_lt hr)]
 
 /-- A used row's output is its gate's on what its reading cells read. -/
 theorem out_src (ins : List Bool) {r : ℕ} (hr : r < usedR) :

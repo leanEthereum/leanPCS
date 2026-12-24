@@ -14,8 +14,6 @@ its push the same with count `1`, and the identity is the exact numerator's at `
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Assemble

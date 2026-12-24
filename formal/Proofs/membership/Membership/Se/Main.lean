@@ -181,10 +181,6 @@ theorem commitQueries_coin (L : Rpm.Log) (n : Nat) (r : Fin (n + 1)) :
     LeanPcs.commitQueries (L ++ [⟨.coin n, r⟩]) = LeanPcs.commitQueries L := by
   simp [LeanPcs.commitQueries]
 
-theorem commitQueries_app (L L' : Rpm.Log) :
-    LeanPcs.commitQueries (L ++ L') = LeanPcs.commitQueries L ++ LeanPcs.commitQueries L' := by
-  simp [LeanPcs.commitQueries]
-
 /-- The experiment's state after a call from no proof answered `a` (on lanes). -/
 abbrev sePub (s : SeState simulator) (q : Rpm.PermutationQuery) (a : Common.KState320) : SeState simulator :=
   { s with sim := stepW s.sim (toLanes q) a, log := s.log ++ [⟨.permutation q, LeanPcs.state320Equiv.symm a⟩] }
@@ -223,7 +219,8 @@ theorem coupled_step (full : Bool) (L0 L1 : Rpm.Log) (q : SeQuery) (hq : SeGood 
       · rw [ksAnswer_from hb, hw', answer_eq, PcsUse.coinLog_map, Functor.map_map]
       · refine Rpm.Free.AllLeaves.mono (fun z hz ↦ ?_) (PcsUse.allLeaves_coinLog _)
         exact ⟨hp, fun _ ↦ rfl, fun hf' ↦ absurd (hfull.symm.trans hf') (by simp), inv_private hinv hF z.1, X₁,
-          X₂ ++ z.2, h₁, by simp only [h₂, List.append_assoc], by rw [commitQueries_app, hz, List.append_nil, hX]⟩
+          X₂ ++ z.2, h₁, by simp only [h₂, List.append_assoc], by rw [PcsUse.commitQueries_append, hz,
+              List.append_nil, hX]⟩
     · have hf' : s.fromProofs (.permutation q) = false := by simpa using hf
       have hF : ¬ FromProofs s.proofs s.sim q := fun h' ↦ hf ((fromProofs_perm s q).2 h')
       have hb : t.1.fromProofs q = false := by
@@ -245,7 +242,8 @@ theorem coupled_step (full : Bool) (L0 L1 : Rpm.Log) (q : SeQuery) (hq : SeGood 
         refine ⟨hp, fun hfull ↦ by simp only [hw hfull], hn, inv_forwarded hinv hF a,
           X₁ ++ [⟨Rpm.Query.permutation q, LeanPcs.state320Equiv.symm a⟩],
           X₂ ++ [⟨Rpm.Query.permutation q, LeanPcs.state320Equiv.symm a⟩],
-          by simp only [h₁, List.append_assoc], by simp only [h₂, List.append_assoc], by rw [commitQueries_app, commitQueries_app, hX]⟩
+          by simp only [h₁, List.append_assoc], by simp only [h₂, List.append_assoc],
+              by rw [PcsUse.commitQueries_append, PcsUse.commitQueries_append, hX]⟩
   · have hfull : full = true := hq
     have hw' := hw hfull
     by_cases hS : Simulable st
@@ -260,7 +258,7 @@ theorem coupled_step (full : Bool) (L0 L1 : Rpm.Log) (q : SeQuery) (hq : SeGood 
           (PcsUse.allLeaves_coinLog _)).mono fun z hz ↦ ?_
         exact ⟨by simp only [hp, hw'], fun _ ↦ rfl, fun hf ↦ absurd (hfull.symm.trans hf) (by simp),
           inv_proof hinv hz.1, X₁, X₂ ++ z.2, h₁, by simp only [h₂, List.append_assoc],
-          by rw [commitQueries_app, hz.2, List.append_nil, hX]⟩
+          by rw [PcsUse.commitQueries_append, hz.2, List.append_nil, hX]⟩
     · exact ⟨Unit, pure (), fun _ ↦ none, fun _ ↦ s, fun _ ↦ t, seAnswer_not_sim hS s, ksAnswer_not_sim hS t,
         ⟨hp, hw, hn, hinv, X₁, X₂, h₁, h₂, hX⟩⟩
 
@@ -436,7 +434,7 @@ theorem extract_logs (full : Bool) (L0 X₁ X₂ : Rpm.Log)
     Soundness.membershipExtractor st data (L0 ++ ((if full then L0 else []) ++ X₂)) =
       Soundness.membershipExtractor st data (L0 ++ X₁) := by
   have h₂ : LeanPcs.commitQueries (L0 ++ X₂) = LeanPcs.commitQueries (L0 ++ X₁) := by
-    rw [commitQueries_app, commitQueries_app, hX]
+    rw [PcsUse.commitQueries_append, PcsUse.commitQueries_append, hX]
   cases full
   · simp only [Bool.false_eq_true, ↓reduceIte, List.nil_append]
     exact extractor_congr h₂ st data

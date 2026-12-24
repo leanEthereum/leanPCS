@@ -2,6 +2,7 @@
 module
 
 public import Membership.F0.Circ.Keccak256Spec
+import Base.Evm.Words
 
 @[expose] public section
 
@@ -18,6 +19,7 @@ set_option maxRecDepth 10000
 namespace Membership.F0.PcsCircuit
 
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Base.Keccak
 
 /-! ## Numbers and bytes from bits -/
 
@@ -107,13 +109,8 @@ theorem pair_bits (A B : List UInt8) (hA : A.length = 32) (hB : B.length = 32) (
   rw [keccak256_bits _ (by simp [hA, hB]) k hk]
   exact hash_congr (fun p hp => by rw [hm p hp, bitOf_append A B hA p hp]) k hk
 
-theorem digestBytes_length (d : Digest256) : (digestBytes d).length = 32 := by
-  obtain ⟨⟨l⟩, hl⟩ := d
-  match l, hl with
-  | [_, _, _, _], _ => simp [digestBytes, wordBytes]
-
 /-- `H` returns `32` bytes. -/
-theorem H_length (data : List UInt8) : (H data).length = 32 := digestBytes_length _
+theorem H_length (data : List UInt8) : (H data).length = 32 := Base.Evm.length_digestBytes _
 
 /-! ## The public words -/
 

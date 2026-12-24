@@ -20,8 +20,6 @@ as they are).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Core.Assemble.C1
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code Pi1.Complete.Core.AtT
@@ -120,7 +118,7 @@ theorem stackK_c1 (trace : Trace) {col : Column} {v : ℕ}
       c1ColumnWords trace (qflockOf trace) col v := by
   obtain ⟨o, ho⟩ := kLimb _ hone hin
   have hmem : (0, v, o) ∈ (StackLayout.new (c1Columns trace.shape)).limbs col := List.mem_of_head? ho
-  have hb := Assemble.mem_blocks_of_limbs hmem
+  have hb := mem_limbs hmem
   have hinside : o + 2 ^ v ≤ 2 ^ (StackLayout.new (c1Columns trace.shape)).vars :=
     Assemble.blocks_inside (c1Columns trace.shape) _ hb
   unfold Spec.Pi1.Prover.stackK
@@ -142,10 +140,6 @@ theorem stackK_c1 (trace : Trace) {col : Column} {v : ℕ}
 
 /-! ## A `K` column read back at the digits -/
 
-/-- `novelK v vals` has size `2^v`. -/
-theorem size_novelK (v : ℕ) (vals : Array K) : (novelK v vals).size = 2 ^ v := by
-  simp [novelK, novelCoefficients, Base.Ntt.coefficients_size]
-
 /-- **A `K` column of `C1` at the digits of `t`**: when its words are the basis-`B` coefficients of `2^v` values, it
 reads, at the first `v` digits, as the polynomial of the values' novel coefficients at `t`. -/
 theorem c1_read (trace : Trace) {col : Column} {v : ℕ}
@@ -163,7 +157,7 @@ theorem c1_read (trace : Trace) {col : Column} {v : ℕ}
     unfold novelK
     rw [Pi1.Stack.ofFn_getD vals hvals]
     rfl
-  rw [hnov, Values.mleB_subsetSums v _ (size_novelK v vals) _ (by rw [length_digitsE]; exact hn)]
+  rw [hnov, Values.mleB_subsetSums v _ (Quot.novelK_size v vals) _ (by rw [length_digitsE]; exact hn)]
   show novelE v (fun j ↦ ofK ((novelK v vals).getD j 0)) (digitsE t n) = _
   rw [novelE_eval v _ fun l hl ↦ getD_digitsE t (by omega)]
   rfl

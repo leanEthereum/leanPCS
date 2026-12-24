@@ -1,6 +1,7 @@
 module
 
 public import Membership.Zk.Compose.Link.Columns
+import Base.Ntt.Novel
 
 /-!
 # The reveal step on the Spec prover
@@ -17,8 +18,6 @@ words `3i`, `3i + 1`, `3i + 2`, `V = y + c + x c`).
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 open scoped ENNReal
 
@@ -64,7 +63,7 @@ theorem padWord_paddingOf {index : Index} (x c e : PadRow index → K) :
       if k = 0 then x i else if k = 1 then e i else c i := fun k i hk ↦ by
     have hi := i.isLt
     simp only [padWord, paddingOf]
-    rw [Membership.Claims.ofFn_getD _ (by omega)]
+    rw [Base.Novel.getD_ofFn _ (by omega)]
     have h1 : (3 * i.val + k) % 3 = k := by omega
     have h2 : (⟨(3 * i.val + k) / 3, by omega⟩ : PadRow index) = i := Fin.ext (by simp only; omega)
     simp only [h1, h2]

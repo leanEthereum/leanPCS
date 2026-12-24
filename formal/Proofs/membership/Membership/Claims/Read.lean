@@ -4,6 +4,7 @@ module
 public import Membership.Claims.Setup
 public import Membership.Claims.Cut
 public import Membership.Claims.Ntt
+import Base.Ntt.Novel
 
 /-!
 # The tables, read as F1's messages and index
@@ -21,8 +22,6 @@ On `P = params wiring` (`Setup`):
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 open Finset Polynomial
 
@@ -144,18 +143,13 @@ theorem sigmaValues_fst_size (σ : Array ℕ) : (sigmaValues 22 σ).1.size = 2 ^
 theorem sigmaValues_snd_size (σ : Array ℕ) : (sigmaValues 22 σ).2.size = 2 ^ 23 := by
   simp [sigmaValues]
 
-/-- Entry `p < n` of `Array.ofFn f` is `f p`. -/
-theorem ofFn_getD {α : Type} {n : ℕ} (f : Fin n → α) {p : ℕ} (hp : p < n) (d : α) :
-    (Array.ofFn f).getD p d = f ⟨p, hp⟩ := by
-  simp [Array.getD_eq_getD_getElem?, hp]
-
 theorem sigmaValues_fst_getD (L : ℕ) (σ : Array ℕ) {p : ℕ} (hp : p < 2 ^ (L + 2) / 2) :
     (sigmaValues L σ).1.getD p 0 = cellLabel (σ.getD (cellAt p 0) 0) (2 ^ (L + 2)) :=
-  ofFn_getD _ hp 0
+  Base.Novel.getD_ofFn _ hp 0
 
 theorem sigmaValues_snd_getD (L : ℕ) (σ : Array ℕ) {p : ℕ} (hp : p < 2 ^ (L + 2) / 2) :
     (sigmaValues L σ).2.getD p 0 = cellLabel (σ.getD (cellAt (p ^^^ 1) 1) 0) (2 ^ (L + 2)) :=
-  ofFn_getD _ hp 0
+  Base.Novel.getD_ofFn _ hp 0
 
 /-- The deployed `sigmaU` has `2^23` coefficients. -/
 theorem sigmaU_size : deployedIndex.sigmaU.size = 2 ^ 23 := by

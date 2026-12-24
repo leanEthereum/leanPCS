@@ -5,6 +5,7 @@ public import Pi2.Piop.Values
 public import Base.QuotientSecurity.Tables
 public import PcsUse
 public import Common.FieldLaws
+import Base.Facts
 
 /-!
 # A committed table as the polynomial the verifier reads
@@ -52,11 +53,6 @@ theorem eval_mlePoly (m : ℕ) (A : ℕ → E) (x : E) :
   · exact QuotientSecurity.digitPoly_eval l x
   · rw [Polynomial.eval_add, Polynomial.eval_one, QuotientSecurity.digitPoly_eval]
 
-theorem sum_two_pow_range (m : ℕ) : ∑ l ∈ range m, 2 ^ l + 1 = 2 ^ m := by
-  induction m with
-  | zero => simp
-  | succ m ih => rw [sum_range_succ, pow_succ]; omega
-
 /-- **The table's polynomial has degree below `2^m`.** -/
 theorem natDegree_mlePoly_lt (m : ℕ) (A : ℕ → E) : (mlePoly m A).natDegree < 2 ^ m := by
   have hterm : ∀ k, (C (A k) * ∏ l ∈ range m, (if k.testBit l then QuotientSecurity.digitPoly l
@@ -66,7 +62,7 @@ theorem natDegree_mlePoly_lt (m : ℕ) (A : ℕ → E) : (mlePoly m A).natDegree
     split
     · exact QuotientSecurity.natDegree_digitPoly_le l
     · exact (natDegree_add_le _ _).trans (max_le (by simp) (QuotientSecurity.natDegree_digitPoly_le l))
-  have := sum_two_pow_range m
+  have := Base.sum_two_pow_range m
   exact lt_of_le_of_lt (natDegree_sum_le_of_forall_le _ _ fun k _ ↦ hterm k) (by omega)
 
 /-- **A table's value at position `i`**, in `K`: `mle_m(words)` at `i`'s digits `ω_(i >> l)`. -/

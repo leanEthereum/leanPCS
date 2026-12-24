@@ -14,8 +14,6 @@ part of `Q_W`'s numerator at `t`; when that part is exact, `N_i(t) = Q_i(t) w_(r
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Core.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values

@@ -18,8 +18,6 @@ On `c2Data` (what `c2Of` makes from the honest heap), with C2's columns read bac
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Pi1.Complete.Core.Assemble
@@ -121,11 +119,6 @@ theorem tree_rel' (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh
   unfold treeNumerator treeNum heapPoly heapCoeff c2HeapNovel
   ring
 
-/-- `ω_1 = 1`. -/
-theorem point_one : Spec.Membership.point 1 = 1 := by
-  have := Pi1.Complete.Core.Quot.point_odd 0
-  simpa [Spec.Membership.point] using this
-
 /-- **The heap's polynomial at a leaf** `ω_j` is the leaf. -/
 theorem heapPoly_at (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh : trace.shape.heap.h ≤ 32)
     {j : Nat} (hj : j < 2 ^ trace.shape.heap.h) :
@@ -147,7 +140,7 @@ theorem root_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh 
   intro h W init fin
   refine root_holds (stOf trace program z alphas beta gamma heap) (heapCoeff trace heap) init fin
     (heap_read trace program z alphas beta gamma heap) ?_
-  have h1 : (1 : E) = ofK (Spec.Membership.point 1) := by rw [point_one]; rfl
+  have h1 : (1 : E) = ofK (Spec.Membership.point 1) := by rw [Base.Novel.point_one]; rfl
   have hpos : 1 < 2 ^ h := Nat.one_lt_two_pow (by have := hF.depth; omega)
   rw [h1, heapPoly_at trace program alphas beta heap hF hh hpos, hF.root]
   have hinit : init ≠ 0 := by

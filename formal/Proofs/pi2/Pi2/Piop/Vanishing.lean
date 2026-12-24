@@ -16,8 +16,6 @@ for a Cantor basis.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Piop
 
 open Finset Polynomial QuotientSecurity
@@ -35,6 +33,7 @@ structure Vanishing (N : ℕ) (ω : ℕ → F) (Z : F[X]) : Prop where
 
 /-! ## `S^m` -/
 
+omit [CharP F 2] in
 /-- **The digit polynomial `S^k` is monic of degree `2^k`.** -/
 theorem digitPoly_monic : ∀ k : ℕ, (digitPoly k : F[X]).Monic ∧ (digitPoly k : F[X]).natDegree = 2 ^ k
   | 0 => ⟨monic_X, by simp [digitPoly]⟩
@@ -94,6 +93,7 @@ theorem prod_erase_ne_zero {L : ℕ} (hL : L ≤ n) : ∏ k ∈ (range (2 ^ L)).
   exact Heap.omega_ne_zero B (Nat.pos_of_ne_zero hk.1)
     (lt_of_lt_of_le hk.2 (Nat.pow_le_pow_right (by norm_num) hL))
 
+omit [CharP F 2] in
 /-- **Lagrange's basis polynomial's coefficient of `x^(card − 1)`**: the product of the inverse differences. -/
 theorem coeff_basis_top [DecidableEq F] {ι : Type} [DecidableEq ι] (s : Finset ι) (v : ι → F) {i : ι} (hi : i ∈ s) :
     (Lagrange.basis s v i).coeff (s.card - 1) = ∏ j ∈ s.erase i, (v i - v j)⁻¹ := by

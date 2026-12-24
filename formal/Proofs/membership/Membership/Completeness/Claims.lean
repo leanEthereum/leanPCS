@@ -2,6 +2,7 @@
 module
 
 public import Membership.Completeness.Tables
+import Base.Ntt.Novel
 
 /-!
 # The honest claims hold
@@ -15,7 +16,6 @@ public import Membership.Completeness.Tables
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 set_option maxRecDepth 20000
 
 open Finset Polynomial
@@ -23,7 +23,7 @@ open Finset Polynomial
 namespace Membership.Completeness
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.Claims (ofFn_getD Holds iw)
+open Membership.Claims ( Holds iw)
 open Base.Ntt (cubeIdx cubeIdx_lt)
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.membership
@@ -55,7 +55,7 @@ theorem foldl_stepE : ∀ (L : ℕ) (w : Fin L → E) (cur : Array E), cur.size 
     funext b
     have hb := cubeIdx_lt b
     unfold stepE
-    rw [ofFn_getD _ (by rw [h, pow_succ]; omega), Base.Ntt.cubeIdx_cons,
+    rw [Base.Novel.getD_ofFn _ (by rw [h, pow_succ]; omega), Base.Ntt.cubeIdx_cons,
       Base.Ntt.cubeIdx_cons]
     simp [Nat.add_comm]
 
@@ -70,7 +70,7 @@ theorem novelEval_eq (coeffs : Array K) (first step L : ℕ) (w : Fin L → E) :
     foldl_stepE L w _ (by rw [Array.size_ofFn])]
   congr 1
   funext b
-  rw [ofFn_getD _ (cubeIdx_lt b)]
+  rw [Base.Novel.getD_ofFn _ (cubeIdx_lt b)]
 
 /-! ## The digits -/
 

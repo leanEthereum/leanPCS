@@ -4,6 +4,7 @@ module
 public import Membership.Completeness.Experiment
 public import Membership.Soundness.Games
 public import PcsUse.Honest
+import Base.Facts
 
 /-!
 # The completeness experiment, staged
@@ -17,8 +18,6 @@ commitment and its opening stand apart: `proveCellsWith = Except.toOption <$> (p
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 namespace Membership.Completeness
 
@@ -141,10 +140,6 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
 
 variable (π : KeccakState → m KeccakState) (draw : UInt64 → ℕ → m (List K)) (err : Fail → ε)
 
-theorem res_lift (x : m α) (k : α → ExceptT ε m β) :
-    Except.toOption <$> ((monadLift x : ExceptT ε m α) >>= k).run = x >>= fun a ↦ Except.toOption <$> (k a).run := by
-  rw [run_lift_bind, map_bind]
-
 theorem res_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail)
     (k : LeanPcs.Prover.Committed shape → ExceptT ε m β) :
     Except.toOption <$> (commitS π err shape w f >>= k).run =
@@ -152,7 +147,7 @@ theorem res_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fa
         | some c => Except.toOption <$> (k c).run
         | none => pure none := by
   unfold commitS someOr
-  rw [bind_assoc, run_lift_bind, map_bind]
+  rw [bind_assoc, Base.run_lift_bind, map_bind]
   refine bind_congr fun o ↦ ?_
   rcases o with _ | c
   · simp [ExceptT.run_throw, Except.toOption]
@@ -165,7 +160,7 @@ theorem res_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) 
         | some a => Except.toOption <$> (k a).run
         | none => pure none := by
   unfold proveS someOr
-  rw [bind_assoc, run_lift_bind, map_bind]
+  rw [bind_assoc, Base.run_lift_bind, map_bind]
   refine bind_congr fun o ↦ ?_
   rcases o with _ | a
   · simp [ExceptT.run_throw, Except.toOption]
@@ -180,11 +175,11 @@ theorem res_stageA (index : Index) (statement : Statement) (cells : Array K) (ic
           | some data => drawsT draw index >>= fun tm ↦ Except.toOption <$> (k (p.2, data, tm)).run
           | none => pure none := by
   unfold stageA
-  simp only [bind_assoc, res_lift]
+  simp only [bind_assoc, Base.res_lift]
   refine bind_congr fun chain ↦ bind_congr fun p ↦ ?_
   rcases h : tdAt index statement cells padding p.1 with _ | data
   · simp [ExceptT.run_throw, Except.toOption]
-  · simp only [bind_assoc, res_lift, pure_bind]
+  · simp only [bind_assoc, Base.res_lift, pure_bind]
 
 theorem res_stageS (index : Index) (statement : Statement) (cells : Array K) (padding : List K)
     (icom wcom : LeanPcs.Commitment) (chain : Chain) (tcom : LeanPcs.Commitment)
@@ -197,7 +192,7 @@ theorem res_stageS (index : Index) (statement : Statement) (cells : Array K) (pa
           | some r => Except.toOption <$> (k (revAt index cells padding q.1, r)).run
           | none => pure none := by
   unfold stageS
-  simp only [bind_assoc, res_lift]
+  simp only [bind_assoc, Base.res_lift]
   refine bind_congr fun q ↦ bind_congr fun o ↦ ?_
   rcases o with _ | r
   · simp [ExceptT.run_throw, Except.toOption]
@@ -207,7 +202,7 @@ theorem res_stageS (index : Index) (statement : Statement) (cells : Array K) (pa
 theorem proveCellsWith_eq (index : Index) (statement : Statement) (cells : Array K) :
     proveCellsWith π draw index statement cells = Except.toOption <$> (proveAll π draw err index statement cells).run := by
   unfold proveAll drawsW
-  simp only [res_commitS, res_proveS, res_lift, res_stageA, res_stageS, bind_assoc, pure_bind, ExceptT.run_pure,
+  simp only [res_commitS, res_proveS, Base.res_lift, res_stageA, res_stageS, bind_assoc, pure_bind, ExceptT.run_pure,
     map_pure, Except.toOption]
   unfold proveCellsWith Index.commitWith
   simp only
@@ -371,12 +366,12 @@ def expI (adversary : Security.Membership.CompletenessAdversary) : Rpm.Comp IOut
 theorem expT_eq_expI (adversary : Security.Membership.CompletenessAdversary) :
     expT adversary = IOut.forget <$> expI adversary := by
   unfold expT expI expS stage0
-  simp only [bind_assoc, run_lift_bind, map_bind, Functor.map_map]
+  simp only [bind_assoc, Base.run_lift_bind, map_bind, Functor.map_map]
   refine bind_congr fun i ↦ ?_
   rcases i with _ | index
-  · simp only [bind_assoc, run_lift_bind, map_bind, throw_bind', ExceptT.run_throw, map_pure]
+  · simp only [bind_assoc, Base.run_lift_bind, map_bind, Base.throw_bind', ExceptT.run_throw, map_pure]
     rfl
-  · simp only [bind_assoc, run_lift_bind, map_bind, pure_bind]
+  · simp only [bind_assoc, Base.run_lift_bind, map_bind, pure_bind]
     refine bind_congr fun choice ↦ ?_
     rw [embed_honestF, Security.Membership.honestProof, Spec.Membership.proveWith, proveIndexWith,
       proveCellsWith_eq Rpm.queryPermutation Security.Membership.uniformDraw (failOut choice), bind_map_left,
@@ -386,7 +381,7 @@ theorem expT_eq_expI (adversary : Security.Membership.CompletenessAdversary) :
     rcases r with e | proof
     · obtain ⟨f, rfl⟩ := hr _ rfl
       rfl
-    · simp only [Except.toOption, frameS, run_lift_bind, map_bind, ExceptT.run_pure, map_pure]
+    · simp only [Except.toOption, frameS, Base.run_lift_bind, map_bind, ExceptT.run_pure, map_pure]
       rfl
 
 end Membership.Completeness

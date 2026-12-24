@@ -3,6 +3,7 @@ module
 
 public import Spec.Pi1.Prover.Flock
 public import Pi1.Complete.Core.Flock.Rows.ABDefs
+import Base.Facts
 
 /-!
 # The column marginal, its size a variable
@@ -74,7 +75,7 @@ theorem marginalN_eq_fold (N : Nat) (alpha : E) (e : Array E) : marginalN N alph
       ((List.range N).foldl (rowStep alpha e) (Array.replicate N 0))).modify constantColumn
         (fun x => x + alpha * alpha * alpha) := by
   unfold marginalN
-  simp only [Pi1.Complete.FlockCore.RowsProof.ite_pure_yield2, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure]
+  simp only [Base.ite_pure_yield, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure]
   rfl
 
 end Pi1.Complete.FlockCore

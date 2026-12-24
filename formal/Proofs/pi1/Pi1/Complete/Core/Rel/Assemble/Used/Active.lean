@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.Assemble.Used.Memory
 public import Pi1.Ids.Points
+import Pi1.Complete.Core.Flock.Skip.Lag
 
 /-!
 # `Z_act` and `Z_pad` at `t`
@@ -17,8 +18,6 @@ At every `t`:
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 open Polynomial
 open QuotientSecurity (digitPoly digitPoly_eval)
@@ -38,7 +37,7 @@ theorem sq_pointE_even {k : ℕ} (hk : 2 * k < 2 ^ 32) : QuotientSecurity.sq (po
   omega
 
 theorem pointE_odd {k : ℕ} (hk : 2 * k + 1 < 2 ^ 32) : pointE (2 * k + 1) = pointE (2 * k) + 1 := by
-  rw [pointE_eq hk, pointE_eq (by omega), point_odd, FlockSound.Uni.tx_ofK_add, ofK_one']
+  rw [pointE_eq hk, pointE_eq (by omega), Base.Ntt.point_two_mul_add_one, FlockSound.Uni.tx_ofK_add, ofK_one']
 
 /-- `ofK (pointK a) = pointE a` for `a < 2^32`. -/
 theorem ofK_pointK {a : ℕ} (ha : a < 2 ^ 32) : ofK (pointK a) = pointE a := (pointE_eq ha).symm
@@ -119,11 +118,6 @@ theorem filterMap_pairs' (L : List ℕ) (P : ℕ → Bool) (f : ℕ → ℕ × �
   | nil => rfl
   | cons b L ih => by_cases h : P b <;> simp [h, ih]
 
-/-- A list product over `range r` is the finset product. -/
-theorem list_prod_range (h : ℕ → E) : ∀ r, ((List.range r).map h).prod = ∏ b ∈ Finset.range r, h b
-  | 0 => by simp
-  | r + 1 => by rw [List.range_succ, List.map_append, List.prod_append, list_prod_range h r, Finset.prod_range_succ]; simp
-
 /-- **`Z_act(t) Z_pad(t) = w_r(t)`.** -/
 theorem zact_zpad {rows r : ℕ} (hr : r ≤ 31) (x : E) :
     (vanP (activeFactors rows r)).eval x * (vanP (paddingFactors rows r)).eval x = QuotientSecurity.sq^[r] x := by
@@ -141,7 +135,7 @@ theorem zact_zpad {rows r : ℕ} (hr : r ≤ 31) (x : E) :
       filterMap_pairs' _ (rows.testBit ·) (fun b ↦ (b, 2 ^ (r - b) - 2)),
       List.map_append, List.prod_append, List.map_map, List.map_map, ← mul_assoc,
       prod_filterMap_split (List.range r).reverse (rows.testBit ·), List.map_reverse, List.prod_reverse,
-      list_prod_range]
+      FlockCore.Skip.list_prod_map_range]
     simp only [List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one, Function.comp_apply,
       Function.iterate_zero_apply]
     rw [ofK_pointK hlast]

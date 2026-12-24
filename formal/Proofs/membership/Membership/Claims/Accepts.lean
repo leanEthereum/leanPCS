@@ -18,7 +18,6 @@ points are the data's points with coordinates inserted (`Cut`), at the coordinat
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 set_option maxRecDepth 20000
 
 open Finset Polynomial

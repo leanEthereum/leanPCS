@@ -17,8 +17,6 @@ public import Base.Field.F64
 * `beNat_testBit`: bit `t` of the big-endian word of eight bytes is bit `t % 8` of byte `7 − t / 8`.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc3Words
 
 open LeanVM.Parameters

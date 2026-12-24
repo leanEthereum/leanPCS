@@ -16,7 +16,6 @@ of the opened positions gives at most `2^9 - 3` of them.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -28,6 +27,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.K
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open OracleComp OracleSpec
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- **Sampling run on uniform challenges, then mapped**: a result of `p` followed by a pure
 function is that function of a result of `p`. -/
 theorem sampleRun_bind_ret {α β : Type} (f : α → β) :
@@ -58,6 +58,7 @@ theorem sampleRun_bind_ret {α β : Type} (f : α → β) :
     simp only [VerifierProgram.bind, sampleRun, support_pure, Set.mem_singleton_iff] at h
     exact ⟨none, by simp [sampleRun], by simp [h]⟩
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- **The loop of the query sampling returns at most the count asked**, on any challenges. -/
 theorem sampleQueriesAux_length (depth : Nat) :
     ∀ (fuel remaining : Nat) (l : List Nat),
@@ -86,6 +87,7 @@ theorem sampleQueriesAux_length (depth : Nat) :
       simp only [List.length_append, List.length_map, List.length_range]
       omega
 
+omit [ZkLayoutFacts] in
 /-- **The ideal law of the opened positions gives at most `2^9 - 3` positions**, on an admitted
 layout. -/
 theorem zkQueries_length_proved {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) :

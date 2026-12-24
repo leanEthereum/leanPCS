@@ -23,8 +23,6 @@ table reads:
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters LeanPcs

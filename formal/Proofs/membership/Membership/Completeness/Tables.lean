@@ -2,6 +2,7 @@
 module
 
 public import Membership.Completeness.Iface
+import Base.Ntt.Novel
 
 /-!
 # The honest tables, read as F1's messages
@@ -19,7 +20,6 @@ On the deployed index (`2^22` rows, `T' = {B(j) : j < 2^23}`), for the prover's 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 set_option maxRecDepth 20000
 
 open Finset Polynomial
@@ -27,7 +27,6 @@ open Finset Polynomial
 namespace Membership.Completeness
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.Claims (ofFn_getD)
 open Base.Ntt (cubeIdx cubeIdx_lt)
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.membership
@@ -37,12 +36,9 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.
 /-- The deployed index's circuit is `membership logRows`. -/
 theorem deployedIndex_circuit : deployedIndex.circuit = membership logRows := rfl
 
-/-- The deployed circuit's `logRows` is `22`. -/
-theorem deployed_logRows : (membership logRows).logRows = 22 := Membership.Claims.membership_logRows
-
 /-- The deployed index has `24` variables. -/
 theorem deployedIndex_vars : deployedIndex.vars = 24 := by
-  rw [Index.vars, deployedIndex_circuit, deployed_logRows]
+  rw [Index.vars, deployedIndex_circuit, Claims.membership_logRows]
 
 /-! ## The columns -/
 
@@ -51,17 +47,17 @@ abbrev cols (cells padding : Array K) : Array K × Array K := columnsOf deployed
 
 /-- The first prover column has `2^23` entries. -/
 theorem cols_fst_size (cells padding : Array K) : (cols cells padding).1.size = 2 ^ 23 := by
-  simp only [cols, columnsOf, deployedIndex_circuit, deployed_logRows, Array.size_ofFn]
+  simp only [cols, columnsOf, deployedIndex_circuit, Claims.membership_logRows, Array.size_ofFn]
 
 /-- The second prover column has `2^23` entries. -/
 theorem cols_snd_size (cells padding : Array K) : (cols cells padding).2.size = 2 ^ 23 := by
-  simp only [cols, columnsOf, deployedIndex_circuit, deployed_logRows, Array.size_ofFn]
+  simp only [cols, columnsOf, deployedIndex_circuit, Claims.membership_logRows, Array.size_ofFn]
 
 /-- `ũ` at position `j` is the padded cell `cellAt j 0`. -/
 theorem cols_fst_getD (cells padding : Array K) {j : ℕ} (hj : j < 2 ^ 23) :
     (cols cells padding).1.getD j 0 = padCells cells padding (cellAt j 0) := by
   simp only [cols, columnsOf, deployedIndex_circuit]
-  rw [ofFn_getD _ (by rw [deployed_logRows]; omega)]
+  rw [Base.Novel.getD_ofFn _ (by rw [Claims.membership_logRows]; omega)]
   unfold padCells
   rcases Nat.even_or_odd' j with ⟨R, rfl | rfl⟩
   · rw [Membership.Claims.cellAt_even_zero, show 2 * R / 2 = R by omega, show 4 * R / 4 = R by omega,
@@ -76,7 +72,7 @@ theorem cols_fst_getD (cells padding : Array K) {j : ℕ} (hj : j < 2 ^ 23) :
 theorem cols_snd_getD (cells padding : Array K) {j : ℕ} (hj : j < 2 ^ 23) :
     (cols cells padding).2.getD j 0 = padCells cells padding (cellAt j 1) := by
   simp only [cols, columnsOf, deployedIndex_circuit]
-  rw [ofFn_getD _ (by rw [deployed_logRows]; omega)]
+  rw [Base.Novel.getD_ofFn _ (by rw [Claims.membership_logRows]; omega)]
   unfold padCells
   rcases Nat.even_or_odd' j with ⟨R, rfl | rfl⟩
   · rw [Membership.Claims.cellAt_even_one, show 2 * R / 2 = R by omega, show (4 * R + 1) / 4 = R by omega,
@@ -143,7 +139,7 @@ theorem wTable_dataIndex (data : Array K) (maskLow maskHigh : ℕ → Array K) {
     unfold dataIndex inLane laneFold; norm_num
   have hlt : dataIndex 26 j < 2 ^ 26 := by rw [hd]; omega
   unfold wTable
-  rw [ofFn_getD _ hlt]
+  rw [Base.Novel.getD_ofFn _ hlt]
   simp only [inLane, laneFold, show 26 - 6 = 20 from rfl, show 20 - 1 = 19 from rfl]
   have hl : dataIndex 26 j / 2 ^ 20 = 2 * (j / 2 ^ 19) := by rw [hd]; omega
   have hx : dataIndex 26 j % 2 ^ 20 = j % 2 ^ 19 + 2 ^ 19 := by rw [hd]; omega
@@ -227,7 +223,7 @@ theorem tTable_kernelIndex (dt : TData) (masks : ℕ → ℕ → Array K) {f g x
     unfold kernelIndex kernelBits; norm_num
   have hlt : kernelIndex 24 f 0 g x < 2 ^ (24 + 4) := by rw [hk]; omega
   unfold tTable
-  rw [ofFn_getD _ hlt]
+  rw [Base.Novel.getD_ofFn _ hlt]
   simp only [kernelBits, show 24 - 4 = 20 from rfl, maskChunk, show min (2 ^ 14) (2 ^ 20) = 2 ^ 14 from rfl]
   rw [show kernelIndex 24 f 0 g x % 2 ^ 20 = x by rw [hk]; omega,
     show kernelIndex 24 f 0 g x / 2 ^ 20 % 4 = f by rw [hk]; omega,

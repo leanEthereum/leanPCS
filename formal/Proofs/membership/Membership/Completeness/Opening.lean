@@ -19,8 +19,6 @@ compared, step by step on the lazily sampled permutation (`Pr_runFrom_bind_mono_
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open PcsUse.Honest

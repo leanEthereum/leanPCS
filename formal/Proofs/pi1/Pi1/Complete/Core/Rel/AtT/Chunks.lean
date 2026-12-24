@@ -19,8 +19,6 @@ which is what the verifier's chunk terms state at `t` (`quotientTermsE`: chunk `
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.AtT

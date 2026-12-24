@@ -20,16 +20,6 @@ open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
 open Security.Frame (recorded)
 open PcsUse (Always)
 
-/-- **A bind is fixed by its continuation on the values its computation reaches.** -/
-theorem bind_eq_of_always {α β : Type} {P : α → Prop} {f g : α → Rpm.Comp β} :
-    ∀ {c : Rpm.Comp α}, Always c P → (∀ a, P a → f a = g a) → c >>= f = c >>= g
-  | .pure a, h, hfg => hfg a h
-  | .query q k, h, hfg => by
-    show Rpm.Free.query q (fun r ↦ k r >>= f) = Rpm.Free.query q (fun r ↦ k r >>= g)
-    congr 1
-    funext r
-    exact bind_eq_of_always (c := k r) (h r) hfg
-
 /-- An honest commitment's log is its record. -/
 theorem always_recorded_honestCommitment (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     Always (recorded (Security.Frame.honestCommitment shape words)) fun p ↦ p.1.2 = p.2 := by
@@ -99,7 +89,7 @@ theorem experiment_frame (d : Spec.Recursion.Deployment) (program : Spec.KeccakV
   rw [PcsUse.recorded_bind]
   conv_lhs => rw [← PcsUse.fst_recorded (Security.Recursion.setup d program), bind_map_left]
   simp only [map_bind, bind_assoc, bind_map_left]
-  refine bind_eq_of_always (always_recorded_setup d program) fun p hp ↦ ?_
+  refine PcsUse.Honest.bind_congr_always (always_recorded_setup d program) fun p hp ↦ ?_
   obtain ⟨s, l⟩ := p
   rcases s with _ | st
   · simp only [PcsUse.recorded_pure, pure_bind, piopAt, frameAccepts_none, map_pure]

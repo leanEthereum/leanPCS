@@ -19,7 +19,6 @@ Both attempts are refused with probability at most the product of the two attemp
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -27,6 +26,7 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
+omit [ZkLayout] in
 /-- The refusals' error as a real number is the bound of `headRefused_le`. -/
 theorem refuseError_eq (Q : Nat) :
     ((refuseError Q : Rat) : ℝ) = ((Q : ℝ) + 2 ^ 41) / 2 ^ 200 := by

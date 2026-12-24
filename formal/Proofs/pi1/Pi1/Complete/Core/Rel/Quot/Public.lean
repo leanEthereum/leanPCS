@@ -15,8 +15,6 @@ holds the public input in cells `0` and `1` (**`publicQuotient_exact`**), so the
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

@@ -16,8 +16,6 @@ zero (`tupleSlot`), so this is the prover's pull fingerprint less its known part
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Core.Values
 
 open LeanVM.Parameters Finset Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Stack

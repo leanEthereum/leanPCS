@@ -21,8 +21,6 @@ honest tree has that root (`wAt`, unique off SHAKE256-320 collisions: `wAt_eq`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 /- The enumerations of the digests must never be unfolded by unification. -/
 attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
 

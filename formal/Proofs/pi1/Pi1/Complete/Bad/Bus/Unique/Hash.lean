@@ -17,8 +17,6 @@ At the edges' function, a pair of colliding recorded calls of two sponges is a b
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit
@@ -64,10 +62,6 @@ theorem length_spongeInputs (g : KeccakState → KeccakState) :
   | _, [] => rfl
   | s, B :: bs => by rw [spongeInputs_cons, List.length_cons, length_spongeInputs g _ bs, List.length_cons]
 
-/-- The kit state of `g` at a state is its output's: digest part and capacity. -/
-theorem kitAt_symm (g : KeccakState → KeccakState) (a : PcsUse.SpSt) :
-    kitAt g a = pcsKit.state (g (pcsKit.state.symm a)) := kitAt_eq g a
-
 theorem absorb_inj {s : PcsUse.SpSt} {B B' : Blk} (h : Common.absorb s B = Common.absorb s B') : B = B' := by
   have h1 : Common.rxor s.1 B = Common.rxor s.1 B' := congrArg Prod.fst h
   have := congrArg (Common.rxor s.1) h1
@@ -91,7 +85,7 @@ theorem sponge_unique (g : KeccakState → KeccakState) (s0 : PcsUse.SpSt) :
     obtain ⟨x, hxd⟩ : ∃ x, x = pcsKit.state.symm (Common.absorb (spongeEnd g s0 ds) D) := ⟨_, rfl⟩
     obtain ⟨x', hxd'⟩ : ∃ x', x' = pcsKit.state.symm (Common.absorb (spongeEnd g s0 ds') D') := ⟨_, rfl⟩
     have he' := he
-    rw [spongeEnd_snoc, spongeEnd_snoc, kitAt_symm, kitAt_symm, ← hxd, ← hxd'] at he'
+    rw [spongeEnd_snoc, spongeEnd_snoc, kitAt_eq, kitAt_eq, ← hxd, ← hxd'] at he'
     have hcap : capOf (g x) = capOf (g x') := by
       have h2' := congrArg Prod.snd he'
       rw [absorb_snd, absorb_snd] at h2'
@@ -157,7 +151,7 @@ theorem shake_unique (g : KeccakState → KeccakState) {x x' : Spec.Bytes} (hl :
   obtain ⟨x0, hx0⟩ : ∃ x0, x0 = pcsKit.state.symm (Common.absorb (spongeEnd g pcsKit.iv cs) C) := ⟨_, rfl⟩
   obtain ⟨x0', hx0'⟩ : ∃ x0', x0' = pcsKit.state.symm (Common.absorb (spongeEnd g pcsKit.iv cs') C') :=
     ⟨_, rfl⟩
-  rw [spongeEnd_snoc, spongeEnd_snoc, kitAt_symm, kitAt_symm, ← hx0, ← hx0'] at hd
+  rw [spongeEnd_snoc, spongeEnd_snoc, kitAt_eq, kitAt_eq, ← hx0, ← hx0'] at hd
   have hdig : digestPart (g x0) = digestPart (g x0') := hd
   have hxx : x0 = x0' := by
     by_contra hne

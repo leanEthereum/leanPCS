@@ -1,6 +1,7 @@
 module
 
 public import Recursion.Complete.Needs.ChainHit
+import Pi1.Complete.Sync
 
 /-!
 # π2's verifier off its chain, on the honest stream
@@ -18,8 +19,8 @@ namespace Recursion.Complete
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open Pi2.Sound (verifyCore valuesBlocks headBlocks results coreOf coreValues viewValues chunks streamLen blocksOf
   tailOf)
-open Pi2.Complete.Alg (honestHead tailBytes scalarBytes_length comBytes_length chunks_head chunks_mid
-  chunks_tail segs_honest scalarOfBytes_scalarBytes)
+open Pi2.Complete.Alg (honestHead tailBytes comBytes_length chunks_head chunks_mid
+  chunks_tail segs_honest)
 open Pi2.Piop (valuesAll valuesReduced)
 
 /-- **The verifier off any four states on the honest stream**: refused exactly when `valuesAll` is zero there. -/
@@ -32,7 +33,7 @@ theorem verifyCore_honest (spec : VerifierSpec) (publicInput reads : Bytes) (hre
       if valuesAll spec head (foldValues x).toArray (sigmaAt x) = 0 then none
       else some (valuesReduced spec head (foldValues x).toArray (sigmaAt x) (Pi1.challengeOf s4)) := by
   have hT : (tailBytes x).length = 216 := by
-    simp [tailBytes, scalarBytes_length, List.length_flatMap, hx]
+    simp [tailBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hx]
   obtain ⟨σ, hσ⟩ : ∃ σ, sigmaAt x = σ := ⟨_, rfl⟩
   match hfs : foldValues x, hx with
   | [f0, f1, f2, f3, f4, f5, f6, f7], _ =>
@@ -47,7 +48,7 @@ theorem verifyCore_honest (spec : VerifierSpec) (publicInput reads : Bytes) (hre
     norm_num
     rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _), hTx,
       chunks_tail _ _ _ hreads (comBytes_length _) (comBytes_length _), hσ]
-    simp only [coreValues, viewValues, List.map_cons, List.map_nil, scalarOfBytes_scalarBytes, Option.bind_some,
+    simp only [coreValues, viewValues, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes, Option.bind_some,
       honestHead, chunks]
     rfl
 

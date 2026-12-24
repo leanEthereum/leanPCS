@@ -22,7 +22,6 @@ within the probability that the history of the run turns bad
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -87,6 +86,7 @@ theorem strategyTail_fake_le (c : EnvChoice × (RomSim × RomCache)) :
   · simp only [strategyTail, hvalid, ↓reduceIte]
     exact le_self_add
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- Two computations after a common draw are within `ε`, if after each value of the draw they
 are within an event of a third whose probability after the draw is at most `ε`. -/
 theorem prEvent_bind_le_add_of_tail {γ σ : Type} {mx : ProbComp γ} {f g : γ → ProbComp (Bool × σ)}

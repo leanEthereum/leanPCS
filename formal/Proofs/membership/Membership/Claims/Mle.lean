@@ -18,8 +18,6 @@ of a table of novel-basis coefficients is its polynomial at `s`, scaled (`Quotie
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset
 
 namespace Membership.Claims
@@ -67,6 +65,7 @@ section Insert
 
 variable {F : Type*} [Field F] [CharP F 2]
 
+omit [CharP F 2] in
 /-- **A coordinate inserted at position `i` chooses between two halves.** -/
 theorem mle_insertNth {m : ℕ} (c : (Fin (m + 1) → Bool) → F) (i : Fin (m + 1)) (e : F) (u : Fin m → F) :
     mle c (Fin.insertNth i e u) =
@@ -80,6 +79,7 @@ theorem mle_insertNth {m : ℕ} (c : (Fin (m + 1) → Bool) → F) (i : Fin (m +
   rw [Finset.mul_sum, Finset.mul_sum, add_comm]
   congr 1 <;> exact Finset.sum_congr rfl fun b _ => by ring
 
+omit [CharP F 2] in
 /-- At a coordinate `0`, the first half. -/
 theorem mle_insertNth_zero {m : ℕ} (c : (Fin (m + 1) → Bool) → F) (i : Fin (m + 1)) (u : Fin m → F) :
     mle c (Fin.insertNth i 0 u) = mle (fun b => c (Fin.insertNth i false b)) u := by

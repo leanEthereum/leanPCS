@@ -2,6 +2,8 @@
 module
 
 public import Membership.Completeness.Quotient.Q
+import Membership.Completeness.Tables
+import Base.Facts
 
 /-!
 # The `b` correction's denominator
@@ -15,8 +17,6 @@ below `n'`: their coefficient `n'` is zero (`c4_eq_zero`, `c3_eq_zero`). The oth
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 open Finset Polynomial QuotientSecurity
 
@@ -39,6 +39,7 @@ theorem coefficientsF_congr (lamOf : ℕ → ℕ → K) (m : ℕ) {a b : ℕ →
     (hp : p < 2 ^ m) : coefficientsF lamOf m a p = coefficientsF lamOf m b p :=
   Base.Ntt.foldl_congr false lamOf (List.range m) (fun _ hk ↦ List.mem_range.mp hk) h p hp
 
+omit [CharP M 2] in
 theorem stageF_sum {ι : Type} (s : Finset ι) (a : ι → M) (gg : ι → ℕ → M) (fwd : Bool) (lam : ℕ → K)
     (k p : ℕ) :
     stageF fwd lam k (fun i ↦ ∑ j ∈ s, a j * gg j i) p = ∑ j ∈ s, a j * stageF fwd lam k (gg j) p := by
@@ -59,6 +60,7 @@ theorem coefficientsF_sum {ι : Type} (s : Finset ι) (a : ι → M) (lamOf : �
     rw [e, stageF_sum]
     exact Finset.sum_congr rfl fun j _ ↦ by rw [Base.Ntt.coefficientsF_succ]
 
+omit [CharP M 2] in
 theorem stageF_add (fwd : Bool) (lam : ℕ → K) (k : ℕ) (a b : ℕ → M) (p : ℕ) :
     stageF fwd lam k (fun i ↦ a i + b i) p = stageF fwd lam k a p + stageF fwd lam k b p := by
   unfold stageF
@@ -76,6 +78,7 @@ theorem coefficientsF_add (lamOf : ℕ → ℕ → K) : ∀ (m : ℕ) (a b : ℕ
       funext fun i ↦ coefficientsF_add lamOf m a b i
     rw [e, stageF_add]
 
+omit [CharP M 2] in
 theorem stageF_mul (fwd : Bool) (lam : ℕ → K) (k : ℕ) (c : M) (a : ℕ → M) (p : ℕ) :
     stageF fwd lam k (fun i ↦ c * a i) p = c * stageF fwd lam k a p := by
   unfold stageF
@@ -248,7 +251,7 @@ theorem c4_eq_zero : cE 4 = 0 := by
 theorem cv_coefficientsF (a : Array K) (ha : a.size = 2 ^ 23) :
     coefficientsF lam24 24 (fun i ↦ (cv 24 a).getD i 0) (2 ^ 23) = 0 := by
   rw [cv, coefficientsF_values _ (by rw [padTo, Array.size_ofFn]; norm_num) (by norm_num),
-    padTo_getD_K _ (by norm_num), getD_ge a 0 (le_of_eq ha)]
+    padTo_getD_K _ (by norm_num), Base.arr_getD_ge a 0 (le_of_eq ha)]
 
 theorem c3_eq_zero : cE 3 = 0 := by
   have e : eK (cv 24 deployedIndex.sigmaU) (cv 24 deployedIndex.sigmaV) 3 =

@@ -15,8 +15,6 @@ public import Membership.F0.Deployed
 * `secret_y`, `secret_root`: that secret's `y` and root are the statement's.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness.Honest
 
 open Spec.Membership Membership.F0 Base.Ntt

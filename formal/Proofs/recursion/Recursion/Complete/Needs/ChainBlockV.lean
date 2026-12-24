@@ -49,7 +49,7 @@ theorem HitVB.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {i
 
 /-- The coefficients of `P` take `96` bytes. -/
 theorem coefBytes_length (x : FoldInputs) (y : BlockInputs) : (coefBytes x y).length = 96 := by
-  simp [coefBytes, Pi2.Complete.Alg.scalarBytes_length, List.length_flatMap,
+  simp [coefBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap,
     Pi2.Complete.Alg.blockCoefficients_length]
 
 /-- The half row takes `384` bytes. -/
@@ -60,7 +60,7 @@ theorem halfBytes_length {c : Circuit} (hl : c.logRow = 5) (w : Array K) (t : E)
   rw [hx] at h16
   unfold Pi2.Complete.Alg.halfBytes
   rw [List.length_flatMap]
-  simp only [Pi2.Complete.Alg.scalarBytes_length, List.map_const', List.sum_replicate, h16, smul_eq_mul]
+  simp only [Pi1.Bytes.length_scalarBytes, List.map_const', List.sum_replicate, h16, smul_eq_mul]
   norm_num
 
 /-- **Off collisions and changed answers, the prover's verifier refuses its block-fold stream only at a degenerate

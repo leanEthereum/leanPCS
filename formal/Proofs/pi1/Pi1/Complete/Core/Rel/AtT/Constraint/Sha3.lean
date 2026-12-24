@@ -19,8 +19,6 @@ prover's numerator has `V(y(x))`, the multilinear of the rows' table at the coor
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.AtT
@@ -45,10 +43,6 @@ theorem successorsTakeE_square (x : E) (count : ℕ) :
   · rw [foldl_succ_fst (fun y : E ↦ y * y)]
     simp only [Array.toList_append, List.nil_append]
     exact List.map_congr_left fun m _ ↦ iterate_square x m
-
-theorem esum_eq_sum (l : List E) : UniStatement.esum l = l.sum := by
-  unfold UniStatement.esum
-  rw [List.sum_eq_foldl]
 
 theorem sum_zip_map (row : List K) : ∀ (f : ℕ → E) (n : ℕ),
     ((row.zip ((List.range n).map f)).map fun p ↦ ofK p.1 * p.2).sum =
@@ -80,7 +74,7 @@ theorem coordinatesAtE_getD (t : E) {r l : ℕ} (hl : l < r) :
   have hsize := Pi1.Complete.Core.Quot.size_coordinateFunctionals r
   unfold coordinatesAtE Yl Ypoly
   rw [successorsTakeE_square, List.getD_eq_getElem?_getD, List.getElem?_map, Array.getElem?_toList,
-    Array.getElem?_eq_getElem (by omega), Option.map_some, Option.getD_some, esum_eq_sum,
+    Array.getElem?_eq_getElem (by omega), Option.map_some, Option.getD_some, KeccakFlock.Terminal.esum_eq,
     sum_filter_of_zero _ _ (fun p hp ↦ by
       obtain ⟨a, x⟩ := p
       simp only [decide_eq_false_iff_not, not_not] at hp

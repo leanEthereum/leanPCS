@@ -132,7 +132,7 @@ files in place); then bring the sources in by `rsync` (leaving out `.lake` and `
 **One package, one module, one file.** From `Proofs/all`: `lake build Membership` builds one package and what it
 imports (`Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`), `lake build
 Membership.Claims.Tau` one module; `lake env lean ../membership/Membership/Claims/Tau.lean` elaborates one file
-against its built imports, and takes options: `-DwarningAsError=false`, `-Dweak.linter.flexible=true`.
+against its built imports, and takes options (`-DwarningAsError=false`).
 
 **After a Lean or Mathlib bump.** The pins move together: `lean-toolchain` and every `lakefile.toml`'s revisions are
 leanVM's. Build package by package in dependency order (`Spec`, `Security`, `Common`, `Fast`, `LeanVM`, then `Base`,
@@ -147,20 +147,24 @@ failing modules none of whose imports fail. The common breakages are local by co
 
 **Conventions**, so that a change breaks one place, visibly:
 - `simp` without `only` only where it closes the goal; elsewhere `simp only [...]` (`simp?` gives the list) or
-  `suffices` with the simplified goal. Mathlib's flexible linter finds the others: `lake env lean
-  -Dweak.linter.flexible=true FILE`.
+  `suffices` with the simplified goal: Mathlib's flexible linter, on in every proof package, rejects the others.
 - No `maxHeartbeats` override. A slow proof is split into lemmas, or a large definition is kept from unfolding
   (`attribute [local irreducible]`, an equation lemma), so that elaboration never unfolds it; `set_option
-  diagnostics true` names what it unfolds. The few left are listed, with why, in `tools/lint-allow.txt`.
+  diagnostics true` names what it unfolds. An override would have to be listed, with why, in `tools/lint-allow.txt`
+  (none is).
 - Every theorem other modules use has a docstring saying what it states; every module starts with a header
   (`/-! # … -/`) saying what it proves and where its pieces are; every exported theorem has `#guard_msgs in
   #print axioms` (`[propext, Classical.choice, Quot.sound]` or fewer).
 - One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.FunctionalsData`) is
-  imported, not checked again.
+  imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
+  `Base.Facts`), not copied.
 - Kernel evaluations stay cheap: arithmetic in `K` goes through `Base.KernelMul.mulNat` (the computation written over a
   product taken as an argument, equal to the statement's at `(· * ·)`; `Pi1.Ids.cf_eq_of`); the rewriting of deployed
   data before `decide +kernel` goes through a lemma stated for any argument (`Pi1.Ids.degTotal_le_of`), since the kernel
   re-evaluates closed terms it compares; a list read many times is read through a tree (`Base.Evm.checkNodesAt`).
+- The linters stay on: `linter.unusedSimpArgs` everywhere; `linter.unusedSectionVars` off only in the files where
+  `omit … in` would be needed more than three times (`set_option` at the top of the file); `linter.concreteInstances`
+  off only in the files it flags.
 - No module imports all of Mathlib, only what it uses: each process of the build then loads about 1 s and 2.6 GB of
   imports, not 2 s and 4.2 GB.
 - `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom`, heartbeat override or

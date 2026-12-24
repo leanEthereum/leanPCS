@@ -20,7 +20,8 @@ set_option maxRecDepth 10000
 
 namespace Membership.F0.Kc3Circuit
 
-open PcsCircuit (Bits bitOf hash_congr pair_bits H_length H Secret depth yPad leafPad)
+open Base.Keccak (Bits)
+open PcsCircuit (bitOf hash_congr pair_bits H_length H Secret depth yPad leafPad)
 
 open LeanVM.Parameters Builder
 

@@ -21,8 +21,6 @@ The facts the quotients' proofs use about the points `ω_j = B(j)` (`Spec.Member
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot
@@ -83,10 +81,6 @@ theorem add_eq_xor_of_dvd {s i e : ℕ} (hs : 2 ^ e ∣ s) (hi : i < 2 ^ e) : s 
 /-- **`ω_(s + i) = ω_s + ω_i`** when `2^e ∣ s` and `i < 2^e`. -/
 theorem point_add_of_dvd {s i e : ℕ} (hs : 2 ^ e ∣ s) (hi : i < 2 ^ e) : point (s + i) = point s + point i := by
   rw [add_eq_xor_of_dvd hs hi, Base.Novel.point_xor]
-
-/-- `ω_(2c + 1) = ω_(2c) + 1`. -/
-theorem point_odd (c : ℕ) : point (2 * c + 1) = point (2 * c) + 1 :=
-  Base.Ntt.point_two_mul_add_one c
 
 /-! ## The novel basis determines its coefficients -/
 

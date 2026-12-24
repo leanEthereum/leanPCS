@@ -2,6 +2,8 @@
 module
 
 public import Membership.Completeness.Quotient.H
+import Membership.Completeness.Tables
+import Base.Facts
 
 /-!
 # The prover's quotient on the coset
@@ -18,8 +20,6 @@ by `Z'(x)`, and `D_u D_v(x)`, then interpolates (`coefficients 24 β₂₄`):
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 open Finset Polynomial QuotientSecurity
 
@@ -39,7 +39,7 @@ open Membership.F1 (Cell pinCount)
 
 theorem foldl_ite_mul (f : ℕ → K) (k : ℕ) (l : List ℕ) (a : K) :
     l.foldl (fun pr j ↦ if j = k then pr else pr * f j) a = l.foldl (fun pr j ↦ pr * (if j = k then 1 else f j)) a :=
-  Membership.F0.foldl_congr_mem _ _ l a fun j _ pr => by split_ifs <;> simp
+  Base.foldl_congr_mem _ _ l a fun j _ pr => by split_ifs <;> simp
 
 theorem prod_ite_erase {M : Type*} [CommMonoid M] (k : Fin 11) (f : Fin 11 → M) :
     ∏ j : Fin 11, (if (j : ℕ) = (k : ℕ) then 1 else f j) = ∏ j ∈ univ.erase k, f j := by

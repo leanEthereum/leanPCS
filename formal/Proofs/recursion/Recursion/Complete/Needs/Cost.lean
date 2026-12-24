@@ -17,8 +17,6 @@ since, `midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 -- π1's recording is data the games only name: elaboration never unfolds it.
 attribute [local irreducible] Spec.Pi1.record
 
@@ -112,7 +110,7 @@ theorem midWQ_cost (wc : LeanPcs.Commitment) (p : ℕ) :
       (LeanPcs.VCalls.blocks (32 + (p + 64)) + LeanPcs.VCalls.blocks 32) := by
   have hc : (comBytes wc).length = 64 := by
     rw [comBytes, List.length_append, LeanPcs.digestBytes_length _,
-      Pi2.Complete.Alg.scalarBytes_length]
+      Pi1.Bytes.length_scalarBytes]
   have h : ChanCost (midWQ Rpm.queryPermutation wc) p 0
       (0 + (LeanPcs.VCalls.blocks (32 + (p + (comBytes wc).length)) + (LeanPcs.VCalls.blocks (32 + 0) + 0))) := by
     unfold midWQ
@@ -131,7 +129,7 @@ theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.
       (LeanPcs.VCalls.blocks 96 + LeanPcs.VCalls.blocks 248) := by
   have hc : (comBytes qc).length = 64 := by
     rw [comBytes, List.length_append, LeanPcs.digestBytes_length _,
-      Pi2.Complete.Alg.scalarBytes_length]
+      Pi1.Bytes.length_scalarBytes]
   have hfv : ∀ t : E, (foldValues ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
       (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩).length = 8 := fun _ ↦ by
     simp [foldValues, hr]
@@ -147,7 +145,7 @@ theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.
     refine chanCost_bind (pmid := 0) (b := 0 + (0 + (LeanPcs.VCalls.blocks (32 + (0 + 24 * 8 + 24)) + 0)))
       (chanCost_sampleWith _) fun t ↦ ?_
     have h1 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a)
-      (fun a ↦ Pi2.Complete.Alg.scalarBytes_length a) (foldValues ⟨inst.circuit.logN, inst.circuit.logRow,
+      (fun a ↦ Pi1.Bytes.length_scalarBytes a) (foldValues ⟨inst.circuit.logN, inst.circuit.logRow,
         wWordsOf inst.circuit w, (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩) 0
     rw [hfv t] at h1
     refine chanCost_bind (pmid := 0 + 24 * 8) (b := 0 + (LeanPcs.VCalls.blocks (32 + (0 + 24 * 8 + 24)) + 0)) h1
@@ -156,7 +154,7 @@ theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.
       fun _ ↦ ?_
     · have := chanCost_send (Pi1.scalarBytes (sigmaAt ⟨inst.circuit.logN, inst.circuit.logRow,
         wWordsOf inst.circuit w, (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩)) (0 + 24 * 8)
-      rwa [Pi2.Complete.Alg.scalarBytes_length] at this
+      rwa [Pi1.Bytes.length_scalarBytes] at this
     refine chanCost_bind (pmid := 0) (b := 0) (chanCost_sampleWith _) fun _ ↦ ?_
     exact chanCost_pure _ le_rfl
   exact chanCost_mono h le_rfl (le_of_eq (by simp [hc]))
@@ -174,7 +172,7 @@ theorem tailQ_costF {F : Fold} {inst : Instance} (hf : inst.spec.fold = F)
   · exact chanCost_mono (tailQ_cost hf hr w claim reads alpha gamma qc) le_rfl
       (by simp [LeanPcs.VCalls.blocks, tailCalls])
   · have hc : (comBytes qc).length = 64 := by
-      rw [comBytes, List.length_append, LeanPcs.digestBytes_length _, Pi2.Complete.Alg.scalarBytes_length]
+      rw [comBytes, List.length_append, LeanPcs.digestBytes_length _, Pi1.Bytes.length_scalarBytes]
     have hr5 : inst.circuit.logRow = 5 := hr
     have h : ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
         (0 + (LeanPcs.VCalls.blocks (32 + (0 + 64)) + (0 + (LeanPcs.VCalls.blocks (32 + (0 + 24 * 4)) +
@@ -184,14 +182,14 @@ theorem tailQ_costF {F : Fold} {inst : Instance} (hf : inst.spec.fold = F)
       simp only [foldStage, blockStage]
       refine chanCost_bind (pmid := 0 + 64) (chanCost_mono (chanCost_send _ 0) (by rw [hc]) le_rfl) fun _ ↦ ?_
       refine chanCost_bind (pmid := 0) (chanCost_sampleWith _) fun t ↦ ?_
-      have h1 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a) (fun a ↦ Pi2.Complete.Alg.scalarBytes_length a)
+      have h1 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a) (fun a ↦ Pi1.Bytes.length_scalarBytes a)
         (blockCoefficients ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
           (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩
           ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩) 0
       rw [Pi2.Complete.Alg.blockCoefficients_length] at h1
       refine chanCost_bind (pmid := 0 + 24 * 4) h1 fun _ ↦ ?_
       refine chanCost_bind (pmid := 0) (chanCost_sampleWith _) fun mu ↦ ?_
-      have h2 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a) (fun a ↦ Pi2.Complete.Alg.scalarBytes_length a)
+      have h2 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a) (fun a ↦ Pi1.Bytes.length_scalarBytes a)
         (blockHalf ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
           (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩
           ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩ mu).toList 0

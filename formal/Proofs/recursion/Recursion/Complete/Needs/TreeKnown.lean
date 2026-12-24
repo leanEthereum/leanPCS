@@ -102,7 +102,7 @@ theorem levelsOf_known : ∀ (k : ℕ) (level : Array Digest320) (ls : List (Arr
     simp only [Pi2.Sound.levelsOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at e
     obtain ⟨ps, hps, rest, hrest, e⟩ := e
     obtain rfl : level :: rest = ls := Option.some.inj e
-    rw [getD_toArray_cons] at hk
+    rw [Pi1.Complete.Bad.getD_toArray_cons] at hk
     obtain ⟨hrest', hkn⟩ := levelsOf_known k ps.toArray rest hrest hk
     have hl := mapM_length hps
     simp only [List.length_range] at hl

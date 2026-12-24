@@ -16,8 +16,6 @@ flushes has degree at most two (`lowDeg`), so the fingerprints are `prodP`'s at 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Polynomial
 
 namespace Pi1.Complete.Core.Assemble
@@ -83,12 +81,6 @@ theorem fingerprintAt_tupleVal (tuple : List Form) (W : Array E) (beta : E) (X :
     rw [List.foldl_cons, ih _ fun m hm ↦ hl m (List.mem_cons_of_mem _ hm), List.map_cons, List.sum_cons,
       formAt_eq_formVal fw.1 X (h fw.1 (hl fw List.mem_cons_self))]
     ring
-
-/-- Folding multiplication by `g x` multiplies by the product. -/
-theorem foldl_mul_prod {α : Type} (g : α → E) : ∀ (l : List α) (a : E),
-    l.foldl (fun acc x ↦ acc * g x) a = a * (l.map g).prod
-  | [], a => by simp
-  | x :: l, a => by rw [List.foldl_cons, foldl_mul_prod g l, List.map_cons, List.prod_cons]; ring
 
 /-! ## The relations' evaluation -/
 
@@ -156,7 +148,7 @@ theorem part_eval (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
       (w.take (trace.shape.heights.getD a.opcode 0)) = _
     rw [C1.hcol_honest hF t ha c, hop]
     rfl
-  rw [e1, e2, hX, prodP_eval, prodP_eval, foldl_mul_prod, foldl_mul_prod, one_mul, one_mul]
+  rw [e1, e2, hX, prodP_eval, prodP_eval, Ids.TowerNet.foldl_mul_gen, Ids.TowerNet.foldl_mul_gen, one_mul, one_mul]
   simp only [Pi1.Ids.LinTable, Bool.and_eq_true, beq_iff_eq] at hlin
   have hpl := hlin.1.2
   constructor

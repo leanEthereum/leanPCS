@@ -5,6 +5,7 @@ public import Pi1.Ids.Points
 public import Pi1.Ids.Degrees
 public import Pi1.Ids.ZbNe
 public import Pi1.Ids.FunctionalsData
+import Pi1.Complete.Core.Flock.Skip.Lag
 
 @[expose] public section
 
@@ -43,7 +44,7 @@ theorem cfCheck_iff {r : ℕ} {A : Array (Array K)} (h : cfCheck r A = true) (l 
   unfold cfCheck at h
   simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at h
   have := h l hl k hk
-  rw [listSum_map_range] at this
+  rw [Complete.FlockCore.Skip.list_sum_map_range] at this
   rw [← this]
   exact Finset.sum_congr rfl fun m _ ↦ by rw [frobK_eq]
 
@@ -62,7 +63,7 @@ theorem eval_yP_pointE {r : ℕ} (hf : FunctionalsCorrect r) (hr : r ≤ 32) {l 
     (yP (coordinateFunctionals r) l).eval (pointE x) = if x.testBit l then 1 else 0 := by
   obtain ⟨hsz, hc⟩ := hf
   unfold yP
-  rw [hsz, eval_listSum, List.map_map, listSum_map_range]
+  rw [hsz, eval_listSum, List.map_map, Complete.FlockCore.Skip.list_sum_map_range]
   simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X]
   unfold pointE
   simp only [← FlockSound.ofK_pow, ← LeanVM.Parameters.ofK_mul]

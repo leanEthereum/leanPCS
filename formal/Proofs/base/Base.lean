@@ -1,5 +1,6 @@
 module
 
+public import Base.Facts
 public import Base.Field.F64
 public import Base.Field.KernelMul
 public import Base.Heap.Cantor
@@ -8,6 +9,7 @@ public import Base.Kc3.Protocol
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import Base.Ntt.Novel
+public import Base.Keccak.Bits
 public import Base.Keccak.Bytes
 public import Base.Rpm.Weight
 
@@ -19,9 +21,12 @@ The generic lemmas the proofs share, on leanVM `3f48028f`'s `common` and `lean_v
 * `Base.Evm` (imported by the contracts' proofs, not here): a contract's words and bytes (`Base.Evm.Words`), its graph
   run node by node (`Base.Evm.Eval`), and a verifier replayed against a recorded graph (`Base.Evm.Look`,
   `Base.Evm.Ops`);
+* `Base.Facts`: generic lemmas on lists, arrays, folds, monads, each stated once for every package;
 * `Base.Field.F64`: CompPoly's `BF64` as `Primitives.F64`, the statement's `K` (`F64.ringEquivK`), a word the sum of
   its bits' powers of `x` (`F64.sum_testBit`);
 * `Base.Field.KernelMul`: `K`'s product on the lanes' values, for `decide +kernel` (`mul_eq_mulNat`);
+* `Base.Keccak.Bits`: Keccak-f[1600] bit by bit (`keccakF_bits`), which the membership circuit and the Keccak VM's
+  Keccak-f block compute;
 * `Base.Keccak.Bytes`: an element and its 24 bytes determine each other;
 * `Base.Rpm.Weight`: query weights of a prefix and through a simulation (leanerVM `mumbai`'s, which `3f48028f` lacks);
 * `Base.QuotientSecurity`, `Base.Kc3`, `Base.Heap`: the Cantor and novel bases, multilinear extensions, tables, the

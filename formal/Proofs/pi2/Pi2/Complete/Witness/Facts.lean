@@ -152,14 +152,14 @@ theorem reads_honest (hacc : acceptsCheck rows graph iv = true)
     obtain ⟨hJ, hs⟩ := portsOk_named hl.ports (src := .claimHash i) (by
       simp only [namedSources, List.mem_cons, Layout.Source.claimHash.injEq, List.not_mem_nil, or_false]; omega)
     rw [portLimbs_eq p _ hJ hs, List.flatMap_map]
-    conv_rhs => rw [← chunks_flatMap 5 (Spec.Frame.claimHash (claims.getD i [])) (by rw [claimHash_length])]
+    conv_rhs => rw [← chunks_flatMap 5 (Spec.Frame.claimHash (claims.getD i [])) (by rw [PcsUse.length_claimHash])]
     refine List.flatMap_congr fun l hlm ↦ ?_
     have hl5 : l < 5 := List.mem_range.mp hlm
     have e := hp i (by rw [hl.hashed]; simpa using hi) l hl5
     rw [hl.hashed, show [0, 1, 2].getD i 0 = i by interval_cases i <;> rfl] at e
     change Spec.beBytes 8 (portLimb (compileLayout rows graph iv) (hwOf p P S)
       (portOf (compileLayout rows graph iv) (.claimHash i)) l).lane.toNat = _
-    rw [e, be_limb (by rw [List.length_take, List.length_drop, claimHash_length]; omega), take_drop_eight]
+    rw [e, be_limb (by rw [List.length_take, List.length_drop, PcsUse.length_claimHash]; omega), take_drop_eight]
   unfold Plan.reads
   dsimp only
   rw [hpc]
@@ -265,7 +265,9 @@ theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment}
     | [c0, c1, c2], _, hrun =>
       have e : ([c0, c1, c2].map Spec.Frame.claimHash).flatten =
           Spec.Frame.claimHash c0 ++ Spec.Frame.claimHash c1 ++ Spec.Frame.claimHash c2 := by simp
-      rw [e, scalarsOf_hashes hl.reads P (claimHash_length _) (claimHash_length _) (claimHash_length _)]
+      rw [e,
+          scalarsOf_hashes hl.reads P (PcsUse.length_claimHash _)
+            (PcsUse.length_claimHash _) (PcsUse.length_claimHash _)]
       have hs := satAll_honest hacc hf hl hP hrun
       simp only [List.map_cons, List.map_nil] at hs
       exact hs

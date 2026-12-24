@@ -24,7 +24,6 @@ bounded whenever the choice leaves states of bounded size with the invariant of 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -39,6 +38,7 @@ open scoped ENNReal
 
 /-! ## The first states -/
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- **The first states have the invariant of the simulator**: no edge and no answer. -/
 theorem simInv_init : SimInv (Common.SimState.init Common.KState320.zero) ∅ := by
   refine ⟨fun x hx ↦ absurd rfl hx, fun x y hl ↦ ?_, fun x y hl ↦ ?_, fun x y hc ↦ ?_⟩
@@ -49,6 +49,7 @@ theorem simInv_init : SimInv (Common.SimState.init Common.KState320.zero) ∅ :=
   · have h : (none : Option Common.KState320) = some y := hc
     exact absurd h (by simp)
 
+omit [ZkLayoutFacts] in
 /-- **The first states have size `0`**, the first rooted state counted. -/
 theorem sized3_init : Sized3 0 (Common.SimState.init Common.KState320.zero) ∅ :=
   ⟨sized_init, Nat.le_refl 1⟩
@@ -61,6 +62,7 @@ coincidence of capacities, at most `(2 Q + 3) / 2^512` a call. -/
 noncomputable def choiceErr (Q B : Nat) : ℝ :=
   (B : ℝ) / 2 ^ 192 + (B : ℝ) * (2 * Q + 3) / 2 ^ 512
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- The error of a call from states of size at most that of the budget, and of the calls after
 it, is at most the error of them all, the denominators being any. -/
 theorem choiceErr_step_real (P D a N M Q : ℝ) (hD : 0 < D) (ha : 0 ≤ a) (hN : N ≤ Q) :

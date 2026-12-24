@@ -6,6 +6,7 @@ public import Pi1.Hazard.Defs
 public import Pi1.Complete.Glue.Placed.Walk
 public import Pi1.Ids.EvalShapes
 public import Pi1.Ids.Limbs
+import Base.Facts
 
 /-!
 # What the verifier's prefix before its merges computes
@@ -24,8 +25,6 @@ shapes (**`prefixFacts_of_ok`**, `PrefixFacts`):
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 namespace Pi1.Hazard
 
@@ -273,7 +272,7 @@ theorem heapRels_safe {S : Shape} (hM : MainShape S) (hH : HeapOK S) (pw alphas 
     · rw [h1]; rfl
     · rw [h1]; rfl
     · rw [zero_add] at h1
-      have he : (chunks (constraintCount S)).getD i 0 < nD S := hH.cq _ (getD_mem' hi)
+      have he : (chunks (constraintCount S)).getD i 0 < nD S := hH.cq _ (Base.getD_mem' hi)
       refine tplaced_of (by rw [h1]; exact colIn_cq hi) ?_
       rw [h1, h2, wtake_length S t he.le]
       exact le_refl _
@@ -302,7 +301,7 @@ theorem heapRels_safe {S : Shape} (hM : MainShape S) (hH : HeapOK S) (pw alphas 
         simp only at hu
         subst hu
         simp [blockSizes, leafChunkOf] at hi
-      have he : (blockSizes bi.1).getD i 0 < nD S := hH.sizes _ hb _ (getD_mem' hi)
+      have he : (blockSizes bi.1).getD i 0 < nD S := hH.sizes _ hb _ (Base.getD_mem' hi)
       refine tplaced_of (by rw [h1]; exact colIn_leaf (leafChunk_mem hbi hu) hi) ?_
       rw [h1, h2, wtake_length S t he.le]
       show (blockSizes (S.heap.blocks.getD bi.2 default)).getD i 0 ≤ _

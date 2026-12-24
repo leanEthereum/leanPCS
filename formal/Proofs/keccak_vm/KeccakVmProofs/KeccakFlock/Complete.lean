@@ -26,6 +26,7 @@ namespace KeccakFlock
 
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open LeanVM.Semantics LeanVM.Protocol Lv42.Protocol CompPoly
+open Base.Keccak
 open ProductCircuit (ofBool ofBool_and ofBool_injective)
 
 /-! ## The honest states -/

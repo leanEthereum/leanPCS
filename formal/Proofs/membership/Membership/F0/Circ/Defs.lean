@@ -8,8 +8,6 @@ public import Spec.Bytes
 /-!
 # The statement, bit-level helpers and the wiring's join
 
-* `Builder.piInv`, `Builder.rho`: the lane `π` sends to lane `j`, and lane `i`'s rotation (`keccakPi`, `keccakRho`
-  inverted and tabulated);
 * `join`: one step of `finish`'s wiring, a cell joining the cycle of its slot after its last cell;
 * the statement the circuit computes, natively: `Secret` (`x`, the siblings, the directions), `H` (Keccak-256,
   Spec's `keccak256`), `Secret.y`, `Secret.root`.
@@ -25,28 +23,6 @@ def depth : Nat := 32
 def yPad : UInt8 := 0x11
 /-- The pad of a leaf. -/
 def leafPad : UInt8 := 0x22
-
-namespace Builder
-
-/-- The lane π sends to lane `j` (`PI` inverted: `PI[piInv j] = j`). -/
-def piInv : Nat → Nat
-  | 0 => 0 | 1 => 6 | 2 => 12 | 3 => 18 | 4 => 24
-  | 5 => 3 | 6 => 9 | 7 => 10 | 8 => 16 | 9 => 22
-  | 10 => 1 | 11 => 7 | 12 => 13 | 13 => 19 | 14 => 20
-  | 15 => 4 | 16 => 5 | 17 => 11 | 18 => 17 | 19 => 23
-  | 20 => 2 | 21 => 8 | 22 => 14 | 23 => 15 | 24 => 21
-  | _ => 0
-
-/-- `RHO`: the left rotation of lane `i` (`keccakRho`, `rho_eq`). -/
-def rho : Nat → Nat
-  | 0 => 0 | 1 => 1 | 2 => 62 | 3 => 28 | 4 => 27
-  | 5 => 36 | 6 => 44 | 7 => 6 | 8 => 55 | 9 => 20
-  | 10 => 3 | 11 => 10 | 12 => 43 | 13 => 25 | 14 => 39
-  | 15 => 41 | 16 => 45 | 17 => 15 | 18 => 21 | 19 => 8
-  | 20 => 18 | 21 => 2 | 22 => 61 | 23 => 56 | 24 => 14
-  | _ => 0
-
-end Builder
 
 /-- The state of the wiring's construction: each slot's first and last cell so far (`NONE` as `none`), and σ. -/
 structure Joins where

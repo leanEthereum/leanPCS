@@ -15,8 +15,6 @@ most `|S| − 1`, and is nonzero when the poles are distinct and some residue is
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Piop
 
 open Finset Polynomial
@@ -27,6 +25,7 @@ variable {F : Type} [Field F] [CharP F 2] [DecidableEq F] {ι : Type} [Decidable
 noncomputable def poleNum (S : Finset ι) (a r : ι → F) : F[X] :=
   ∑ k ∈ S, C (r k) * ∏ l ∈ S.erase k, (X + C (a l))
 
+omit [CharP F 2] [DecidableEq F] in
 theorem eval_poleNum (S : Finset ι) (a r : ι → F) (α : F) (hα : ∀ k ∈ S, α + a k ≠ 0) :
     (poleNum S a r).eval α = (∏ k ∈ S, (α + a k)) * ∑ k ∈ S, r k / (α + a k) := by
   unfold poleNum
@@ -38,6 +37,7 @@ theorem eval_poleNum (S : Finset ι) (a r : ι → F) (α : F) (hα : ∀ k ∈ 
   have := hα k hk
   field_simp
 
+omit [CharP F 2] [DecidableEq F] in
 theorem natDegree_poleNum_le (S : Finset ι) (a r : ι → F) : (poleNum S a r).natDegree ≤ S.card - 1 := by
   unfold poleNum
   refine natDegree_sum_le_of_forall_le _ _ fun k hk => ?_
@@ -47,6 +47,7 @@ theorem natDegree_poleNum_le (S : Finset ι) (a r : ι → F) : (poleNum S a r).
   rw [Finset.sum_congr rfl this]
   simp [Finset.card_erase_of_mem hk]
 
+omit [DecidableEq F] in
 theorem poleNum_ne_zero (S : Finset ι) (a r : ι → F) (hinj : Set.InjOn a (S : Set ι))
     (hr : ∃ k ∈ S, r k ≠ 0) : poleNum S a r ≠ 0 := by
   obtain ⟨k, hk, hrk⟩ := hr

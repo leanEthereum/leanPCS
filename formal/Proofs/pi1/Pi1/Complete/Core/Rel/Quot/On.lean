@@ -14,8 +14,6 @@ quotient's coefficients are `q`'s first `T`, its check holds and it fits its cou
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

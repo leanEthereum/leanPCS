@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Flock.Keccak.Instance
+import Pi1.Rounds.PiopSound
 
 @[expose] public section
 
@@ -55,7 +56,7 @@ noncomputable def ofFamily (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E
   S_nil := stateOfK_nil F B
   step j hj qf done msg hfit _ := by
     have hlen : done.length = j := by
-      rw [FlockSound.Uni.doneFits_length hfit, List.length_take]
+      rw [DoneFits.length_eq hfit, List.length_take]
       omega
     have h := step_leK F B d hB qf done msg (P.rounds[j]'hj).ns
     rw [hlen] at h

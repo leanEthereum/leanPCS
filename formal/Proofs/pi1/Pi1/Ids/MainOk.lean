@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Ids.MainHeap
+import Pi1.Ids.EvalTables
 
 @[expose] public section
 
@@ -115,9 +116,6 @@ theorem bcPushP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logBytecode) :
   ring_nf
   simp [h2]
 
-theorem tables_opcode (t : ℕ) (ht : t < 6) : (tables.getD t default).opcode = t := by
-  interval_cases t <;> rfl
-
 theorem fpProd_single (a : Vector K 16) : Heap.fpProd (fpOf ch) [a] = fpOf ch a := by
   simp [Heap.fpProd]
 
@@ -187,7 +185,7 @@ theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b
         (KeccakVmProofs.Tables.rowE (KeccakVmProofs.Tables.specTable (⟨t, ht⟩ : Fin 6)).width
           (c1Row D.shape c1 t k)).getD i 0 := by
       intro i
-      rw [tables_opcode t ht, KeccakVmProofs.Tables.getD_rowE]
+      rw [tables_opcodeE t ht, KeccakVmProofs.Tables.getD_rowE]
       split_ifs with hi
       · exact c1P_eval c1 ((c1Single_of hs).1 t ht i hi) (by omega) (hr ▸ hk)
       · rw [c1P_absent D.shape c1 (not_lt.mp hi), Polynomial.eval_zero]

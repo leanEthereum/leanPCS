@@ -3,6 +3,7 @@ module
 public import Pi2.Piop.Cells
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.LinearCombination
+import Base.Facts
 
 /-!
 # The block fold: forms whose products lie in one half of the row
@@ -666,7 +667,7 @@ theorem pushesWeighted_diag (spec : VerifierSpec) (at_ : AtT) (hplan : PlanDiag 
   | none =>
     dsimp only
     refine congrArg (fun acc ↦ fractionOf (kappaShare spec (at! at_.zt 0) acc))
-      (foldl_congr_mem _ _ _ _ fun x _ acc ↦ ?_)
+      (Base.foldl_congr_mem _ _ _ _ fun x _ acc ↦ ?_)
     obtain ⟨⟨g, ⟨numerator, denominator⟩⟩, gi⟩ := x
     dsimp only
     rw [Formula.weighted_diag]
@@ -674,7 +675,7 @@ theorem pushesWeighted_diag (spec : VerifierSpec) (at_ : AtT) (hplan : PlanDiag 
   | some plan =>
     dsimp only
     refine congrArg (fun acc ↦ fractionOf (kappaShare spec (at! at_.zt 0) acc))
-      (foldl_congr_mem _ _ _ _ fun x hx acc ↦ ?_)
+      (Base.foldl_congr_mem _ _ _ _ fun x hx acc ↦ ?_)
     obtain ⟨⟨g, ⟨numerator, denominator⟩⟩, gi⟩ := x
     have hg : spec.groups[gi]? = some g := by
       have h1 := List.mem_zipIdx_iff_getElem?.mp hx

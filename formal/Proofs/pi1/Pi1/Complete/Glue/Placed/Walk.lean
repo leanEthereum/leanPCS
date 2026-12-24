@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Glue.Placed.Cols
 public import Pi1.Complete.Core.Rel.Statement
 public import Pi1.Ids.EvalKinds
+import Base.Facts
 
 /-!
 # The honest relations' terms are placed
@@ -206,7 +207,7 @@ theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi 
       obtain ⟨i, hi, h1, h2, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
     · rw [h1]; rfl
     · rw [zero_add] at h1
-      have he : (chunks (constraintCount X)).getD i 0 < nD X := hH.cq _ (getD_mem' hi)
+      have he : (chunks (constraintCount X)).getD i 0 < nD X := hH.cq _ (Base.getD_mem' hi)
       refine tplaced_of (by rw [h1]; exact colIn_cq hi) ?_
       rw [h1, h2, take_len hM t he.le]
       exact le_refl _
@@ -228,7 +229,7 @@ theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi 
           simp only at hu
           subst hu
           simp [blockSizes, leafChunkOf] at hi
-        have he : (blockSizes bi.1).getD i 0 < nD X := hH.sizes _ hb _ (getD_mem' hi)
+        have he : (blockSizes bi.1).getD i 0 < nD X := hH.sizes _ hb _ (Base.getD_mem' hi)
         refine tplaced_of (by rw [h1]; exact colIn_leaf (leafChunk_mem hbi hu) hi) ?_
         rw [h1, h2, take_len hM t he.le]
         show (blockSizes (X.heap.blocks.getD bi.2 default)).getD i 0 ≤ _

@@ -180,7 +180,7 @@ theorem leafChunks_nodup (S : Shape) : ((leafChunksOf S).map Prod.fst).Nodup := 
   rw [leafChunksOf_code, Pi1.Sound.Code.leafChunksOf_eq]
   refine List.Nodup.sublist (filterMap_sublist_map _ Prod.snd (fun bi p h ↦ ?_) _) ?_
   · unfold Pi1.Sound.Code.leafChunkOf at h
-    split at h <;> simp at h <;> rw [← h]
+    split at h <;> simp only [List.getD_eq_getElem?_getD, Option.some.injEq, reduceCtorEq] at h <;> rw [← h]
   · rw [List.zipIdx_map_snd]
     exact List.nodup_range' 1
 

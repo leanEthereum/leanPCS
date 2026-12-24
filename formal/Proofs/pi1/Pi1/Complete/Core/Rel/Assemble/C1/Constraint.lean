@@ -21,8 +21,6 @@ verifier reads, `(seven …).getD 6 0`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Core.Assemble.C1
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
@@ -34,10 +32,6 @@ open Base.Novel (nov)
 theorem tables_getD_opcode {t : Table} (ht : t ∈ tables) : tables.getD t.opcode default = t := by
   simp only [tables, List.mem_cons, List.mem_nil_iff, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-
-theorem opcode_lt {t : Table} (ht : t ∈ tables) : t.opcode < nTables := by
-  simp only [tables, List.mem_cons, List.mem_nil_iff, or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem c1_table_mem (s : Shape) {t : Table} (ht : t ∈ tables) {c : ℕ} (hc : c < t.width) :
     (Column.table t.opcode c, s.heights.getD t.opcode 0, false) ∈ c1Columns s := by
@@ -122,7 +116,7 @@ theorem hcol_honest {trace : Trace} {program : Program} {publicInput : Bytes}
     columnAt (StackLayout.new (c1Columns trace.shape), c1Of trace) (.table table.opcode c)
         ((digitsAt trace.shape t).take (trace.shape.heights.getD table.opcode 0)) =
       (Pi1.Complete.Core.Quot.colP (trace.shape.heights.getD table.opcode 0) (colsOfT trace table.opcode) c).eval t := by
-  have hop := opcode_lt ht
+  have hop := QuotHonest.opcode_lt ht
   have htab := tables_getD_opcode ht
   have hwidth : (trace.tables.getD table.opcode #[]).size = table.width := by
     rw [hF.table_width _ hop, htab]

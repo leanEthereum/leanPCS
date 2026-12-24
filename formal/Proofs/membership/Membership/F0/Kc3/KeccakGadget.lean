@@ -24,8 +24,7 @@ set_option maxRecDepth 10000
 
 namespace Membership.F0.Kc3Circuit
 
-open PcsCircuit (Bits mod64_lt piInv_lt)
-open PcsCircuit.Builder (piInv rho)
+open Base.Keccak
 
 open LeanVM.Parameters Builder
 
@@ -98,29 +97,29 @@ theorem spec_xorChain (l : List Nat) (f : Nat → Src) (F : Nat → (Nat → Boo
     exact (ih a _ b' hg.wf ha' fun y' hy' => (hf y' (by simp [hy'])).of_ext hg.ext).mono (Nat.le_refl _)
       fun r b'' _ ⟨hr', hc⟩ => ⟨fun h => hr' (hr (Or.inl h)), hc⟩
 
-/-- **θ** computes `PcsCircuit.KeccakBits.theta`, in at most `3200` rows; its result is rows when the input's
+/-- **θ** computes `KeccakBits.theta`, in at most `3200` rows; its result is rows when the input's
 lanes `0`–`3` are. -/
 theorem spec_theta {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (hb : WF b)
     (hs : StateComputes b st S) :
     Spec (theta st) b 3200 fun st' b' =>
-      StateComputes b' st' (fun v => PcsCircuit.KeccakBits.theta (S v)) ∧ (LowRows st → AllRows st') := by
+      StateComputes b' st' (fun v => KeccakBits.theta (S v)) ∧ (LowRows st → AllRows st') := by
   unfold theta
   -- the column parities
   have hc := Spec.mapM_range (fun k => [1, 2, 3, 4].foldlM
       (fun acc y => xorG acc (st.get (k / 64 + 5 * y) (k % 64))) (st.get (k / 64) (k % 64))) 320 b 4
     (fun k a b' => Out (IsRow (st.get (k / 64) (k % 64)))
-      (fun v => PcsCircuit.KeccakBits.thetaC (S v) (k / 64) (k % 64)) a b') (fun _ => Out.mono _ _)
+      (fun v => KeccakBits.thetaC (S v) (k / 64) (k % 64)) a b') (fun _ => Out.mono _ _)
     (fun k hk b' he hw => spec_xorChain [1, 2, 3, 4] _ (fun y v => S v (k / 64 + 5 * y) (k % 64)) _ _ b' hw
       ((hs _ (by omega) _ (by omega)).of_ext he)
       (fun y hy => (hs _ (by simp at hy; omega) _ (by omega)).of_ext he)) hb
   refine (Spec.bind (k := 4 * 320) (k' := 320 + 1600) hc fun cs b1 hg1 ⟨hlen1, hcs⟩ => ?_).mono
     (by omega) fun _ _ _ h => h
   have hcs' := lanes_of_mapM (n := 5) (b := b1)
-    (P := fun x z a b' => Out (IsRow (st.get x z)) (fun v => PcsCircuit.KeccakBits.thetaC (S v) x z) a b') (by omega) hcs
+    (P := fun x z a b' => Out (IsRow (st.get x z)) (fun v => KeccakBits.thetaC (S v) x z) a b') (by omega) hcs
   -- the mixes
   have hd := Spec.mapM_range (fun k => xorG (State.get cs.toArray ((k / 64 + 4) % 5) (k % 64))
       (State.get cs.toArray ((k / 64 + 1) % 5) ((k % 64 + 63) % 64))) 320 b1 1
-    (fun k a b' => Out (LowRows st) (fun v => PcsCircuit.KeccakBits.thetaD (S v) (k / 64) (k % 64)) a b')
+    (fun k a b' => Out (LowRows st) (fun v => KeccakBits.thetaD (S v) (k / 64) (k % 64)) a b')
     (fun _ => Out.mono _ _)
     (fun k hk b' he hw => by
       have h1 := hcs' ((k / 64 + 4) % 5) (by omega) (k % 64) (by omega)
@@ -134,11 +133,11 @@ theorem spec_theta {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (hb 
         rw [h1.2.2 v hv1, h2.2.2 v hv1]; rfl) hg1.wf
   refine Spec.bind (k := 1 * 320) (k' := 1600) hd fun ds b2 hg2 ⟨hlen2, hds⟩ => ?_
   have hds' := lanes_of_mapM (n := 5) (b := b2)
-    (P := fun x z a b' => Out (LowRows st) (fun v => PcsCircuit.KeccakBits.thetaD (S v) x z) a b') (by omega) hds
+    (P := fun x z a b' => Out (LowRows st) (fun v => KeccakBits.thetaD (S v) x z) a b') (by omega) hds
   -- the lanes
   have ha := Spec.mapM_range (fun k => xorG (st.get (k / 64) (k % 64))
       (State.get ds.toArray (k / 64 % 5) (k % 64))) 1600 b2 1
-    (fun k a b' => Out (LowRows st) (fun v => PcsCircuit.KeccakBits.theta (S v) (k / 64) (k % 64)) a b')
+    (fun k a b' => Out (LowRows st) (fun v => KeccakBits.theta (S v) (k / 64) (k % 64)) a b')
     (fun _ => Out.mono _ _)
     (fun k hk b' he hw => by
       have h0 := (hs (k / 64) (by omega) (k % 64) (by omega)).of_ext ((hg1.ext.trans hg2.ext).trans he)
@@ -150,14 +149,14 @@ theorem spec_theta {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (hb 
   refine (Spec.bind (k := 1 * 1600) (k' := 0) ha fun as b3 hg3 ⟨hlen3, has⟩ => Spec.pure hg3.wf ?_).mono
     (by omega) fun _ _ _ h => h
   have has' := lanes_of_mapM (n := 25) (b := b3)
-    (P := fun x z a b' => Out (LowRows st) (fun v => PcsCircuit.KeccakBits.theta (S v) x z) a b') (by omega) has
+    (P := fun x z a b' => Out (LowRows st) (fun v => KeccakBits.theta (S v) x z) a b') (by omega) has
   exact ⟨fun i hi z hz => (has' i hi z hz).2, fun hl i hi z hz => (has' i hi z hz).1 hl⟩
 
 /-! ## ρ and π -/
 
-/-- **ρ and π** (wiring only) compute `PcsCircuit.KeccakBits.rhoPi`. -/
+/-- **ρ and π** (wiring only) compute `KeccakBits.rhoPi`. -/
 theorem rhoPi_computes {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (hs : StateComputes b st S) :
-    StateComputes b (rhoPi st) fun v => PcsCircuit.KeccakBits.rhoPi (S v) := by
+    StateComputes b (rhoPi st) fun v => KeccakBits.rhoPi (S v) := by
   intro j hj z hz
   have hk : 64 * j + z < 1600 := by omega
   simp only [rhoPi, State.get]
@@ -173,17 +172,17 @@ theorem rhoPi_allRows {st : State} (h : AllRows st) : AllRows (rhoPi st) := by
 
 /-! ## χ -/
 
-/-- **χ** computes `PcsCircuit.KeccakBits.chi`, at most `kc` rows a bit when every wire's `chiCost` is at most
+/-- **χ** computes `KeccakBits.chi`, at most `kc` rows a bit when every wire's `chiCost` is at most
 `kc`; its result is rows when the input is. -/
 theorem spec_chiStep {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (kc : Nat) (hb : WF b)
     (hs : StateComputes b st S) (hk : ∀ i < 25, ∀ z < 64, chiCost (st.get i z) ≤ kc) :
     Spec (chiStep st) b (1600 * kc) fun st' b' =>
-      StateComputes b' st' (fun v => PcsCircuit.KeccakBits.chi (S v)) ∧ (AllRows st → AllRows st') := by
+      StateComputes b' st' (fun v => KeccakBits.chi (S v)) ∧ (AllRows st → AllRows st') := by
   unfold chiStep
   have ha := Spec.mapM_range (fun k => chiG (st.get (k / 64) (k % 64))
       (st.get ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
       (st.get ((k / 64 % 5 + 2) % 5 + 5 * (k / 64 / 5)) (k % 64))) 1600 b kc
-    (fun k a b' => Out (AllRows st) (fun v => PcsCircuit.KeccakBits.chi (S v) (k / 64) (k % 64)) a b')
+    (fun k a b' => Out (AllRows st) (fun v => KeccakBits.chi (S v) (k / 64) (k % 64)) a b')
     (fun _ => Out.mono _ _)
     (fun k hk' b' he hw => by
       have h0 := (hs (k / 64) (by omega) (k % 64) (by omega)).of_ext he
@@ -197,22 +196,19 @@ theorem spec_chiStep {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (k
   refine (Spec.bind (k := kc * 1600) (k' := 0) ha fun as b1 hg1 ⟨hlen1, has⟩ => Spec.pure hg1.wf ?_).mono
     (by rw [Nat.mul_comm]; omega) fun _ _ _ h => h
   have has' := lanes_of_mapM (n := 25) (b := b1)
-    (P := fun x z a b' => Out (AllRows st) (fun v => PcsCircuit.KeccakBits.chi (S v) x z) a b') (by omega) has
+    (P := fun x z a b' => Out (AllRows st) (fun v => KeccakBits.chi (S v) x z) a b') (by omega) has
   exact ⟨fun i hi z hz => (has' i hi z hz).2, fun hl i hi z hz => (has' i hi z hz).1 hl⟩
 
 /-! ## ι -/
 
-theorem testBit_toNat64 (w : UInt64) (z : Nat) : w.toNat.testBit z = w.toBitVec.getLsbD z := by
-  rw [← UInt64.toNat_toBitVec, BitVec.testBit_toNat]
-
-/-- **ι** computes `PcsCircuit.KeccakBits.iota`, in at most `64` rows. -/
+/-- **ι** computes `KeccakBits.iota`, in at most `64` rows. -/
 theorem spec_iota {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc : UInt64) (hb : WF b)
     (hs : StateComputes b st S) :
     Spec (iota st rc) b 64 fun st' b' =>
-      StateComputes b' st' (fun v => PcsCircuit.KeccakBits.iota rc (S v)) ∧ (AllRows st → AllRows st') := by
+      StateComputes b' st' (fun v => KeccakBits.iota rc (S v)) ∧ (AllRows st → AllRows st') := by
   unfold iota
   have ha := Spec.mapM_range (fun z => if rc.toNat.testBit z then notG (st.get 0 z) else pure (st.get 0 z))
-    64 b 1 (fun z a b' => Out (IsRow (st.get 0 z)) (fun v => PcsCircuit.KeccakBits.iota rc (S v) 0 z) a b')
+    64 b 1 (fun z a b' => Out (IsRow (st.get 0 z)) (fun v => KeccakBits.iota rc (S v) 0 z) a b')
     (fun _ => Out.mono _ _)
     (fun z hz b' he hw => by
       have h0 := (hs 0 (by omega) z hz).of_ext he
@@ -220,10 +216,10 @@ theorem spec_iota {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc :
       · simp only [hr, ite_true]
         refine (spec_notG hw h0.1).mono (Nat.le_refl _) fun a b'' hg ⟨hr', ha⟩ => ⟨hr', ha.congr fun v hv => ?_⟩
         rw [h0.2 v (hv.of_ext hg.ext)]
-        simp [PcsCircuit.KeccakBits.iota, ← testBit_toNat64, hr]
+        simp [KeccakBits.iota, ← testBit_toNat64, hr]
       · simp only [hr]
         refine Spec.pure hw ⟨id, h0.congr fun v hv => ?_⟩
-        simp [PcsCircuit.KeccakBits.iota, ← testBit_toNat64, hr]) hb
+        simp [KeccakBits.iota, ← testBit_toNat64, hr]) hb
   refine (Spec.bind (k := 1 * 64) (k' := 0) ha fun ls b1 hg1 ⟨hlen1, hls⟩ => Spec.pure hg1.wf ?_).mono
     (by omega) fun _ _ _ h => h
   have get_eq : ∀ i < 25, ∀ z < 64, State.get ((List.range 1600).map fun k =>
@@ -241,7 +237,7 @@ theorem spec_iota {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc :
     by_cases h0 : i = 0
     · subst h0; simp only [ite_true]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]; exact (hls z (by omega)).2
     · simp only [h0, ite_false]
-      exact ((hs i hi z hz).of_ext hg1.ext).congr fun v _ => by simp [PcsCircuit.KeccakBits.iota, h0]
+      exact ((hs i hi z hz).of_ext hg1.ext).congr fun v _ => by simp [KeccakBits.iota, h0]
   · rw [get_eq i hi z hz]
     by_cases h0 : i = 0
     · subst h0; simp only [ite_true]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
@@ -256,12 +252,12 @@ def chiRows (low : Bool) : Nat := if low then 1 else 2
 /-- The rows of a round: θ, χ, ι. -/
 def roundRows (low : Bool) : Nat := 3200 + 1600 * chiRows low + 64
 
-/-- **A round** computes `PcsCircuit.KeccakBits.round`; when `low`, the input's lanes `0`–`3` being rows, in at
+/-- **A round** computes `KeccakBits.round`; when `low`, the input's lanes `0`–`3` being rows, in at
 most `4864` rows, and its result is rows. -/
 theorem spec_round {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc : UInt64) (low : Bool)
     (hb : WF b) (hs : StateComputes b st S) (hlow : low = true → LowRows st) :
     Spec (Builder.round st rc) b (roundRows low) fun st' b' =>
-      StateComputes b' st' (fun v => PcsCircuit.KeccakBits.round (S v) rc) ∧ (low = true → AllRows st') := by
+      StateComputes b' st' (fun v => KeccakBits.round (S v) rc) ∧ (low = true → AllRows st') := by
   unfold Builder.round
   refine (Spec.bind (k := 3200) (k' := 1600 * chiRows low + 64) (spec_theta hb hs)
     fun a b1 hg1 ⟨ha, har⟩ => ?_).mono (by unfold roundRows; omega) fun _ _ _ h => h
@@ -281,19 +277,19 @@ theorem spec_round {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc 
 /-- The rows of Keccak-f[1600]. -/
 def keccakRows (low : Bool) : Nat := 24 * roundRows low
 
-/-- **Keccak-f[1600]** computes `PcsCircuit.KeccakBits.keccakF`, round by round; when `low`, in at most
+/-- **Keccak-f[1600]** computes `KeccakBits.keccakF`, round by round; when `low`, in at most
 `24 · 4864` rows, and its result is rows. -/
 theorem spec_keccakF {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (low : Bool) (hb : WF b)
     (hs : StateComputes b st S) (hlow : low = true → LowRows st) :
     Spec (keccakF st) b (keccakRows low) fun st' b' =>
-      StateComputes b' st' (fun v => PcsCircuit.KeccakBits.keccakF (S v)) ∧ (low = true → AllRows st') := by
+      StateComputes b' st' (fun v => KeccakBits.keccakF (S v)) ∧ (low = true → AllRows st') := by
   suffices ∀ (rcs : List UInt64) (st : State) (S : (Nat → Bool) → Bits) (b : Builder), WF b →
       StateComputes b st S → (low = true → LowRows st) →
       Spec (rcs.foldlM round st) b (rcs.length * roundRows low) fun st' b' =>
-        StateComputes b' st' (fun v => rcs.foldl PcsCircuit.KeccakBits.round (S v)) ∧
+        StateComputes b' st' (fun v => rcs.foldl KeccakBits.round (S v)) ∧
         (low = true → (AllRows st → AllRows st') ∧ (rcs ≠ [] → AllRows st')) by
     have := this keccakRC st S b hb hs hlow
-    unfold keccakF keccakRows PcsCircuit.KeccakBits.keccakF
+    unfold keccakF keccakRows KeccakBits.keccakF
     exact this.mono (by simp [keccakRC]) fun st' b' _ ⟨h1, h2⟩ =>
       ⟨h1, fun hl => (h2 hl).2 (by simp [keccakRC])⟩
   intro rcs
@@ -304,7 +300,7 @@ theorem spec_keccakF {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (l
     rw [List.foldlM_cons]
     refine (Spec.bind (k := roundRows low) (k' := rcs.length * roundRows low) (spec_round rc low hb hs hlow)
       fun a b1 hg1 ⟨ha, har⟩ => ?_).mono (by simp [Nat.succ_mul]; omega) fun _ _ _ h => h
-    exact (ih a (fun v => PcsCircuit.KeccakBits.round (S v) rc) b1 hg1.wf ha fun hl => (har hl).low).mono
+    exact (ih a (fun v => KeccakBits.round (S v) rc) b1 hg1.wf ha fun hl => (har hl).low).mono
       (Nat.le_refl _) fun st' b' _ ⟨h1, h2⟩ =>
         ⟨h1, fun hl => ⟨fun _ => (h2 hl).1 (har hl), fun _ => (h2 hl).1 (har hl)⟩⟩
 

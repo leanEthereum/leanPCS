@@ -26,7 +26,6 @@ The shift is a bijection of the masks (`shiftMasks_involutive`), so it keeps the
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -38,34 +37,42 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.V
 
 /-! ## Sums of words -/
 
+omit [ZkLayout] [ZkLayoutFacts] in
 theorem addWords_getElem {m : Nat} (a b : Vector K m) (i : Nat) (hi : i < m) :
     (addWords a b)[i] = a[i] + b[i] := by
   simp only [addWords, Vector.getElem_zipWith]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 theorem addWords_comm {m : Nat} (a b : Vector K m) : addWords a b = addWords b a :=
   Vector.ext fun i hi ↦ by rw [addWords_getElem, addWords_getElem, add_comm]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 theorem addWords_assoc {m : Nat} (a b c : Vector K m) :
     addWords (addWords a b) c = addWords a (addWords b c) :=
   Vector.ext fun i hi ↦ by simp only [addWords_getElem, add_assoc]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- Adding the zero vector on the right changes nothing. -/
 theorem addWords_zero {m : Nat} (a : Vector K m) : addWords a (Vector.replicate m 0) = a :=
   Vector.ext fun i hi ↦ by rw [addWords_getElem, Vector.getElem_replicate, add_zero]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- Adding the zero vector on the left changes nothing. -/
 theorem zero_addWords {m : Nat} (a : Vector K m) : addWords (Vector.replicate m 0) a = a := by
   rw [addWords_comm, addWords_zero]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- In characteristic two a table is its own opposite. -/
 theorem addWords_self {m : Nat} (a : Vector K m) : addWords a a = Vector.replicate m 0 :=
   Vector.ext fun i hi ↦ by
     rw [addWords_getElem, Vector.getElem_replicate, CharTwo.add_self_eq_zero]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- A table added twice is gone. -/
 theorem addWords_cancel_right {m : Nat} (a b : Vector K m) : addWords (addWords a b) b = a := by
   rw [addWords_assoc, addWords_self, addWords_zero]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- **The multilinear extension of a sum of tables** is the sum of theirs. -/
 theorem evalWords_add {m : Nat} (a b : Vector K (2 ^ m)) (point : List E) :
     evalWords (addWords a b) point = evalWords a point + evalWords b point := by
@@ -81,6 +88,7 @@ theorem evalWords_add {m : Nat} (a b : Vector K (2 ^ m)) (point : List E) :
 
 /-! ## Sums of tables in the layout -/
 
+omit [ZkLayoutFacts] in
 /-- **The layout's table of sums** of data and of masks is the sum of the tables. -/
 theorem table_add {n : Nat} (data data' : Vector K (ZkLayout.dataLen n)) (masks masks' : Vector K (2 ^ (n + 2))) :
     ZkLayout.table (addWords data data') (addWords masks masks') =
@@ -104,6 +112,7 @@ noncomputable def shiftMasks {n : Nat} (oodPoint : List E) (p : Vector E n) (val
     (completing masks : Vector K (2 ^ (n + 2))) : Vector K (2 ^ (n + 2)) :=
   addWords (addWords masks completing) (fakeMask oodPoint p value)
 
+omit [ZkLayoutFacts] in
 /-- The shift of the masks is its own inverse. -/
 theorem shiftMasks_involutive {n : Nat} (oodPoint : List E) (p : Vector E n) (value : E)
     (completing : Vector K (2 ^ (n + 2))) :
@@ -112,6 +121,7 @@ theorem shiftMasks_involutive {n : Nat} (oodPoint : List E) (p : Vector E n) (va
   rw [addWords_assoc (addWords masks completing), addWords_comm (fakeMask oodPoint p value),
     ← addWords_assoc (addWords masks completing), addWords_cancel_right, addWords_cancel_right]
 
+omit [ZkLayoutFacts] in
 /-- **The simulator opens the honest table plus the completed difference of the data**: at the
 shifted masks, the simulator's opened table is the honest prover's plus the table of the
 difference of the two data with the completing masks. -/
@@ -123,6 +133,7 @@ theorem fake_opened_eq {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (oodPoin
   simp only [fakePick, realPick, shiftMasks]
   rw [addWords_cancel_right, ← table_add, ← addWords_assoc, addWords_self, zero_addWords]
 
+omit [ZkLayoutFacts] in
 /-- **The simulator commits the honest value**: if the simulator's shift cancels its data at the
 out-of-domain point, and the completing masks cancel the difference of the two data there, then
 at the shifted masks the simulator's committed table takes at that point the value of the honest

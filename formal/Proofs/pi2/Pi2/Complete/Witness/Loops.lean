@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Complete.Witness.Check
+import Base.Facts
 
 /-!
 # π2's honest witness: the plan's loops
@@ -17,18 +18,6 @@ namespace Pi2.Complete
 open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit
 
 /-! ## Folds -/
-
-theorem forIn_range_id {β : Type} (n : Nat) (init : β) (f : Nat → β → Id (ForInStep β)) :
-    forIn [:n] init f = forIn (List.range n) init f := by
-  rw [Std.Legacy.Range.forIn_eq_forIn_range']
-  simp [Std.Legacy.Range.size, List.range_eq_range']
-
-theorem forIn_id_yield {α β : Type} (l : List α) (init : β) (f : α → β → Id (ForInStep β))
-    (g : β → α → β) (h : ∀ a b, f a b = pure (.yield (g b a))) :
-    forIn l init f = pure (l.foldl g init) := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a l ih => rw [List.forIn_cons, h, pure_bind, List.foldl_cons]; exact ih _
 
 /-- The fold pushing `f a v` for `v < n`. -/
 def pushFold (f : Array K → Nat → K) (n : Nat) : Array K := (List.range n).foldl (fun a v ↦ a.push (f a v)) #[]
@@ -133,7 +122,7 @@ theorem words_eq (p : Plan) (P S : Bytes) :
     p.words P S = pushFold (stepWord p P.toArray S.toArray) p.state.producer.size := by
   unfold Plan.words
   simp only [Id.run]
-  rw [forIn_range_id, forIn_id_yield _ _ _ (fun a v ↦ a.push (stepWord p P.toArray S.toArray a v))]
+  rw [Base.forIn_range_id, Base.forIn_id_yield _ _ _ (fun a v ↦ a.push (stepWord p P.toArray S.toArray a v))]
   · rfl
   · intro v a
     unfold stepWord givenMap kappaMap
@@ -159,7 +148,7 @@ theorem witness_eq (p : Plan) (ws : Array K) :
       (Array.replicate (2 ^ p.layout.logN) 0) (p.state.rowRegion.size * 2 ^ p.state.logWidth) := by
   unfold Plan.witness
   simp only [Id.run]
-  rw [forIn_range_id, forIn_id_yield _ _ _ (fun r q ↦
+  rw [Base.forIn_range_id, Base.forIn_id_yield _ _ _ (fun r q ↦
     if pullC p.state (freeEndValues p.state) q != noneV then
       r.set! (fposC p.state (rowMap p.state) q) (ws.getD (pullC p.state (freeEndValues p.state) q) 0) else r)]
   · rfl

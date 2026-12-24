@@ -2,6 +2,7 @@ module
 
 public import Recursion.Complete.Needs.ChainCore
 public import Pi2.Complete.Algebra.BlockFacts
+import Pi1.Complete.Sync
 
 /-!
 # π2's verifier off its chain on the block fold's honest stream
@@ -21,8 +22,8 @@ local notation "cB" => Pi2.Complete.Alg.comBytes
 
 open Polynomial Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open Pi2.Sound (verifyCore results chunks blocksOf blockBlocks headBlocks streamLen coreOf coreBlock viewBlock)
-open Pi2.Complete.Alg (honestHead scalarBytes_length comBytes_length chunks_head chunks_mid chunks_scalars
-  scalarOfBytes_scalarBytes coefBytes halfBytes blockInputsOf foldInputsOf tBadBlock xBadBlock blockHead)
+open Pi2.Complete.Alg (honestHead comBytes_length chunks_head chunks_mid chunks_scalars
+  coefBytes halfBytes blockInputsOf foldInputsOf tBadBlock xBadBlock blockHead)
 
 /-- **The block fold's honest stream** at `α, γ, t, x`: the reads, the commitments, `P`'s coefficients and the half
 row at `x`. -/
@@ -39,8 +40,8 @@ theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes
         [s1, s2, s3, s4, s5] =
       Pi2.Piop.blockTail spec (honestHead publicInput reads wc qc (Pi1.challengeOf s1) (Pi1.challengeOf s2)
         (Pi1.challengeOf s3)) c (Pi1.challengeOf s4) b.toArray (Pi1.challengeOf s5) := by
-  have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [scalarBytes_length, List.length_flatMap, hc]
-  have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [scalarBytes_length, List.length_flatMap, hb]
+  have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc]
+  have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hb]
   have hlen : (reads ++ cB wc ++ cB qc ++ c.flatMap Pi1.scalarBytes ++
       b.flatMap Pi1.scalarBytes).length = 728 := by simp [hreads, comBytes_length, hC, hB]
   have hsl : streamLen .block = 728 := rfl
@@ -72,7 +73,7 @@ theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes
   rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _)]
   match c, hc, b, hb with
   | [c0, c1, c2, c3], _, [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], _ =>
-    simp only [coreBlock, viewBlock, List.map_cons, List.map_nil, scalarOfBytes_scalarBytes, Option.bind_some,
+    simp only [coreBlock, viewBlock, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes, Option.bind_some,
       honestHead]
 
 /-- **The block fold's honest stream refused off its chain's states**: `α` (the first state's challenge) is

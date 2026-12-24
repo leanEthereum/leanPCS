@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.Assemble.Used.Part
 public import Pi1.Ids.MainLeaf
+import Pi1.Complete.Core.Flock.Skip.Lag
 
 /-!
 # A table's block at `t`
@@ -14,8 +15,6 @@ bits (**`active_eq_zact`**, `activeOf_at`), `P`, `P'` its part's pull and push (
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 open Polynomial
 
@@ -48,7 +47,7 @@ theorem active_eq_zact {rows r : ℕ} (hr : r ≤ 31) (hrows : rows ≤ 2 ^ r) (
   have h32 : 2 ^ r ≤ 2 ^ 31 := Nat.pow_le_pow_right (by norm_num) hr
   have hrows32 : rows < 2 ^ 32 := by omega
   unfold activeVanishingFromBitsE
-  rw [foldl_mul_prod, list_prod_range, vanP_eval_at, bit_at hrows32 le_rfl (by omega), hw r le_rfl]
+  rw [Ids.TowerNet.foldl_mul_gen, FlockCore.Skip.list_prod_map_range, vanP_eval_at, bit_at hrows32 le_rfl (by omega), hw r le_rfl]
   by_cases hfull : rows = 2 ^ r
   · subst hfull
     rw [Finset.prod_eq_one (fun b hb ↦ ?_), Nat.testBit_two_pow_self]
@@ -63,7 +62,7 @@ theorem active_eq_zact {rows r : ℕ} (hr : r ≤ 31) (hrows : rows ≤ 2 ^ r) (
     rw [Nat.testBit_eq_false_of_lt hlt]
     simp only [activeFactors, hfull, ↓reduceIte]
     rw [filterMap_pairs _ (rows.testBit ·) (fun b ↦ (b, 2 ^ (r - b) - 2)), List.map_map,
-      prod_filterMap_ite, List.map_reverse, List.prod_reverse, list_prod_range]
+      prod_filterMap_ite, List.map_reverse, List.prod_reverse, FlockCore.Skip.list_prod_map_range]
     simp only [Bool.false_eq_true, ↓reduceIte, zero_mul, add_zero, one_mul]
     refine Finset.prod_congr rfl fun b hb ↦ ?_
     have hb' := Finset.mem_range.mp hb

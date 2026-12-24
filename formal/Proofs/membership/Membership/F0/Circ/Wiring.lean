@@ -2,6 +2,7 @@
 module
 
 public import Membership.F0.Circ.Defs
+import Base.Facts
 
 @[expose] public section
 
@@ -18,27 +19,15 @@ yet joined is fixed. So, once every cell is joined, σ is the cyclic successor i
 
 namespace Membership.F0.PcsCircuit
 
-/-- `getD` after `set!` is the new value at the set index in range, else the old one. -/
-theorem getD_set! {α : Type} (a : Array α) (i j : Nat) (x d : α) :
-    (a.set! i x).getD j d = if i = j ∧ i < a.size then x else a.getD j d := by
-  simp only [Array.set!, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds]
-  by_cases h : i = j
-  · subst h; by_cases hi : i < a.size <;> simp [hi]
-  · simp [h]
-
-/-- `set!` keeps the size. -/
-theorem size_set! {α : Type} (a : Array α) (i : Nat) (x : α) : (a.set! i x).size = a.size := by
-  simp [Array.set!]
-
 /-- `set!` leaves the other entries unchanged. -/
 theorem getD_set!_ne {α : Type} (a : Array α) {i j : Nat} (x d : α) (h : i ≠ j) :
     (a.set! i x).getD j d = a.getD j d := by
-  rw [getD_set!, ite_eq_right (fun h' => h h'.1)]
+  rw [Base.getD_set!, ite_eq_right (fun h' => h h'.1)]
 
 /-- The entry set in range is the new value. -/
 theorem getD_set!_eq {α : Type} (a : Array α) {i : Nat} (x d : α) (h : i < a.size) :
     (a.set! i x).getD i d = x := by
-  rw [getD_set!, ite_eq_left ⟨rfl, h⟩]
+  rw [Base.getD_set!, ite_eq_left ⟨rfl, h⟩]
 
 /-- The cells joined to slot `a`, in order. -/
 def cellsOf (P : List (Nat × Nat)) (a : Nat) : List Nat := (P.filter fun p => p.1 == a).map Prod.snd
@@ -123,10 +112,6 @@ theorem getD_append_right' (l l' : List Nat) (i : Nat) (h : l.length ≤ i) :
 theorem getD_eq' {l : List Nat} {i : Nat} (h : i < l.length) : l.getD i 0 = l[i] := by
   simp [List.getD_eq_getElem?_getD, h]
 
-/-- `getD` in range is a member of the list. -/
-theorem getD_mem' {l : List Nat} {i : Nat} (h : i < l.length) : l.getD i 0 ∈ l := by
-  rw [getD_eq' h]; exact List.getElem_mem h
-
 /-- In a list without duplicates, equal entries in range have equal indices. -/
 theorem getD_inj' {l : List Nat} (hl : l.Nodup) {i j : Nat} (hi : i < l.length) (hj : j < l.length)
     (h : l.getD i 0 = l.getD j 0) : i = j := by
@@ -164,11 +149,11 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
     have hnil : cellsOf P a = [] := List.head?_eq_none_iff.mp hfa.symm
     refine ⟨by simp [hfs], by simp [hls], by simp [hss],
       fun b hb => ?_, fun b hb => ?_, fun b hb i hi => ?_, fun x hxN hx => ?_⟩
-    · rw [getD_set!, cellsOf_append]
+    · rw [Base.getD_set!, cellsOf_append]
       by_cases hab : a = b
       · subst hab; simp [hnil, hfs, haS]
       · simp [hab, hf b hb]
-    · rw [getD_set!, cellsOf_append]
+    · rw [Base.getD_set!, cellsOf_append]
       by_cases hab : a = b
       · subst hab; simp [hnil, hls, haS]
       · simp [hab, hl b hb]
@@ -181,7 +166,7 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
         simp only [List.getD_cons_zero, Nat.zero_add, Nat.mod_self]
         exact getD_set!_eq _ _ _ (by rw [hss]; exact hcN)
       · simp only [hab, ite_false, List.append_nil] at hi ⊢
-        rw [getD_set!_ne _ _ _ (fun h' => hcl b (by rw [h']; exact getD_mem' hi))]
+        rw [getD_set!_ne _ _ _ (fun h' => hcl b (by rw [h']; exact Base.getD_mem' hi))]
         exact hcyc b hb i hi
     · obtain ⟨hxc, hxP⟩ := hnew x hx
       rw [getD_set!_ne _ _ _ (Ne.symm hxc)]
@@ -205,7 +190,7 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
     have hprev : (last.getD a none).getD 0 = l.getD (l.length - 1) 0 := by
       rw [hla, List.getLast?_eq_getElem?, List.getD_eq_getElem?_getD]
     rw [hprev]
-    have hprev_mem : l.getD (l.length - 1) 0 ∈ l := getD_mem' (by omega)
+    have hprev_mem : l.getD (l.length - 1) 0 ∈ l := Base.getD_mem' (by omega)
     have hprevP : (a, l.getD (l.length - 1) 0) ∈ P := mem_cellsOf (hlP ▸ hprev_mem)
     have hprevN : l.getD (l.length - 1) 0 < N :=
       (hPN (a, l.getD (l.length - 1) 0) (List.mem_append_left _ hprevP)).2
@@ -214,8 +199,8 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
       intro b hba x hx
       refine ⟨fun h' => hcl b (by rw [← h']; exact hx), fun h' => hba ?_⟩
       exact slot_unique hP0 (mem_cellsOf hx) (by rw [h']; exact hprevP)
-    have hsz1 : (sigma.set! (l.getD (l.length - 1) 0) c).size = N := by rw [size_set!, hss]
-    refine ⟨hfs, by simp [hls], by rw [size_set!, hsz1],
+    have hsz1 : (sigma.set! (l.getD (l.length - 1) 0) c).size = N := by rw [Base.size_set!, hss]
+    refine ⟨hfs, by simp [hls], by rw [Base.size_set!, hsz1],
       fun b hb => ?_, fun b hb => ?_, fun b hb i hi => ?_, fun x hxN hx => ?_⟩
     · rw [hf b hb, cellsOf_append]
       by_cases hab : a = b
@@ -224,7 +209,7 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
         | nil => exact absurd hlen (by simp)
         | cons _ _ => rfl
       · simp [hab]
-    · rw [getD_set!, cellsOf_append]
+    · rw [Base.getD_set!, cellsOf_append]
       by_cases hab : a = b
       · subst hab; simp [hls, haS, hlP]
       · simp [hab, hl b hb]
@@ -235,7 +220,7 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
         by_cases hi1 : i < l.length - 1
         · rw [getD_append_left' _ _ _ (by omega), getD_append_left' _ _ _ (by
             rw [Nat.mod_eq_of_lt (by omega)]; omega)]
-          have hxne : l.getD i 0 ≠ c := fun h' => hcl' (h' ▸ getD_mem' (by omega))
+          have hxne : l.getD i 0 ≠ c := fun h' => hcl' (h' ▸ Base.getD_mem' (by omega))
           have hxne' : l.getD i 0 ≠ l.getD (l.length - 1) 0 :=
             fun h' => by have := getD_inj' hlnd (by omega) (by omega) h'; omega
           have hci : sigma.getD (l.getD i 0) 0 = l.getD ((i + 1) % l.length) 0 := hcya i (by omega)
@@ -254,7 +239,7 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
             rw [getD_append_right' _ _ _ (Nat.le_refl _), Nat.sub_self, List.getD_cons_zero,
               getD_set!_eq _ _ _ (by rw [hsz1]; exact hcN), Nat.mod_self, getD_append_left' _ _ _ hlen, hf0]
       · simp only [hab, ite_false, List.append_nil] at hi ⊢
-        obtain ⟨h1, h2⟩ := hother b (Ne.symm hab) _ (getD_mem' hi)
+        obtain ⟨h1, h2⟩ := hother b (Ne.symm hab) _ (Base.getD_mem' hi)
         rw [getD_set!_ne _ _ _ (Ne.symm h1), getD_set!_ne _ _ _ (Ne.symm h2)]
         exact hcyc b hb i hi
     · obtain ⟨hxc, hxP⟩ := hnew x hx
@@ -308,7 +293,7 @@ theorem cyc_reach {sigma : Nat → Nat} {l : List Nat} (h : Cyclic sigma l) {x y
 theorem cyc_mem {sigma : Nat → Nat} {l : List Nat} (h : Cyclic sigma l) {x : Nat} (hx : x ∈ l) :
     sigma x ∈ l := by
   obtain ⟨i, hi, rfl⟩ := exists_getD' hx
-  rw [h i hi]; exact getD_mem' (Nat.mod_lt _ (by omega))
+  rw [h i hi]; exact Base.getD_mem' (Nat.mod_lt _ (by omega))
 
 /-- The cyclic successor is injective on a list without repetitions. -/
 theorem cyc_inj {sigma : Nat → Nat} {l : List Nat} (hnd : l.Nodup) (h : Cyclic sigma l) {x y : Nat}

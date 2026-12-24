@@ -17,8 +17,6 @@ as the state and at most `u + W` bytes pending. It composes (`wcost_bind`), and 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1
@@ -79,11 +77,6 @@ theorem wcost_bind' {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM
     WCost (p >>= f) S W C :=
   (wcost_bind hp hf).mono hS hW hC
 
-theorem always_and {α : Type} {P Q : α → Prop} : ∀ {c : Rpm.Comp α}, Always c P → Always c Q →
-    Always c fun a ↦ P a ∧ Q a
-  | .pure _, hp, hq => ⟨hp, hq⟩
-  | .query _ k, hp, hq => fun r ↦ always_and (c := k r) (hp r) (hq r)
-
 /-- A bind whose continuation's costs hold on the values the first part can take. -/
 theorem wcost_bind_always {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM Rpm.Comp β} {Q : α → Prop}
     {S1 W1 C1 S2 W2 C2 S W C : Nat} (hp : WCost p S1 W1 C1) (ha : ∀ c, Always (p.run c) fun r ↦ Q r.1)
@@ -92,7 +85,7 @@ theorem wcost_bind_always {α β : Type} {p : WriterM Rpm.Comp α} {f : α → W
   refine WCost.mono ?_ hS hW hC
   intro c u hs hu
   obtain ⟨h1, h2⟩ := hp c u hs hu
-  have h12 := always_and h2 (ha c)
+  have h12 := PcsUse.Honest.always_and h2 (ha c)
   rw [StateT.run_bind]
   refine ⟨?_, always_bind h12 fun r hr ↦ ?_⟩
   · have e : (S1 + S2) * blocks (32 + u + (W1 + W2)) + (C1 + C2) ≥

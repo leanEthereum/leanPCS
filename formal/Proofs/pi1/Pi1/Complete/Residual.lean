@@ -9,6 +9,7 @@ public import Base.Ntt.Novel
 public import PcsUse.Chain
 public import PcsUse.Honest
 public import LeanVM.Pcs.Zk.Step.EverBad
+import Base.Facts
 
 /-!
 # The residual from the deterministic core
@@ -25,8 +26,6 @@ scope whose challenges at `g` are not degenerate, the honest tail at `g` accepts
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete
 
@@ -142,17 +141,6 @@ def CoreAccepts (Bad : (KeccakState → KeccakState) → Deployment → Complete
 
 /-! ## The experiment, split -/
 
-/-- **A recorded computation's value** is the computation's. -/
-theorem fst_recorded {α : Type} : ∀ c : Rpm.Comp α, Prod.fst <$> Security.Frame.recorded c = c
-  | .pure a => rfl
-  | .query q k => by
-    rw [show (Rpm.Free.query q k : Rpm.Comp α) = ((Rpm.Free.ask q : Rpm.Comp q.Answer) >>= k : Rpm.Comp α) from rfl, PcsUse.recorded_bind, map_bind]
-    have e : Security.Frame.recorded (Rpm.Free.ask q) = (fun a ↦ (a, [⟨q, a⟩])) <$> Rpm.Free.ask q := rfl
-    rw [e, bind_map_left]
-    refine bind_congr fun a ↦ ?_
-    rw [Functor.map_map]
-    exact fst_recorded (k a)
-
 /-- The setup's commitment over the random permutation. -/
 def setupC (deployment : Deployment) : Rpm.Comp (Option LeanPcs.Commitment) :=
   (·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation (setupShape deployment.shape)
@@ -169,17 +157,17 @@ theorem expI_eq (deployment : Deployment) (adversary : CompletenessAdversary) :
     expI deployment adversary = setupC deployment >>= afterSetup deployment adversary := by
   have h : setupC deployment = Prod.fst <$> setup deployment := by
     unfold setupC setup Security.Frame.honestCommitment
-    rw [fst_recorded]
+    rw [PcsUse.fst_recorded]
   rw [h, bind_map_left]
   unfold expI expS stage0
-  simp only [bind_assoc, PcsUse.Honest.run_lift_bind, map_bind]
+  simp only [bind_assoc, Base.run_lift_bind, map_bind]
   refine bind_congr fun p ↦ ?_
   obtain ⟨co, l⟩ := p
   rcases co with _ | c
-  · simp only [afterSetup, bind_assoc, PcsUse.Honest.run_lift_bind, map_bind,
-      PcsUse.Honest.throw_bind', ExceptT.run_throw, map_pure]
+  · simp only [afterSetup, bind_assoc, Base.run_lift_bind, map_bind,
+      Base.throw_bind', ExceptT.run_throw, map_pure]
     rfl
-  · simp only [afterSetup, bind_assoc, PcsUse.Honest.run_lift_bind, map_bind, pure_bind]
+  · simp only [afterSetup, bind_assoc, Base.run_lift_bind, map_bind, pure_bind]
     refine bind_congr fun choice ↦ ?_
     rw [← expS_tail]
 

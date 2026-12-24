@@ -169,18 +169,6 @@ theorem sum_range_two_mul_K (m : ℕ) (f : ℕ → K) :
     rw [show 2 * (m + 1) = 2 * m + 1 + 1 by ring, sum_range_succ, sum_range_succ, ih, sum_range_succ]
     ring
 
-theorem testBit_two_mul_add (i b k : ℕ) (hb : b < 2) : (2 * i + b).testBit (k + 1) = i.testBit k := by
-  rw [Nat.testBit_succ]
-  congr 1
-  omega
-
-theorem testBit_two_mul_add_zero (i b : ℕ) (hb : b < 2) : (2 * i + b).testBit 0 = decide (b = 1) := by
-  rw [Nat.testBit_zero]
-  rcases b with _ | _ | b
-  · simp [Nat.mul_mod_right]
-  · simp [Nat.add_mod]
-  · omega
-
 theorem cubeEqK_cons (r : K) (pt : List K) (n i b : ℕ) (hb : b < 2) :
     cubeEqK (r :: pt) (n + 1) (2 * i + b) = (if b = 1 then r else 1 + r) * cubeEqK pt n i := by
   unfold cubeEqK

@@ -20,8 +20,6 @@ message (`busCall_mem_tail`). So **`honestRecorded : HonestRecorded`**.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol

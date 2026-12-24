@@ -14,12 +14,10 @@ words its forms push for the written cell are the ones the machine reads there, 
 
 @[expose] public section
 
-set_option linter.unusedSimpArgs false
-
 namespace Pi1.Complete.Core.Trace.Bus
 
 open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
-open KeccakVmProofs.Tables (SP spEval)
+open KeccakVmProofs.Tables (SP spEval spEval_nil)
 
 /-- **What a row puts on the bus**: it pulls the state, the instruction with its count `bc`, each word it reads with
 its count; it pushes the next state, the instruction with `g · bc`, each word with its count times `g`. -/
@@ -81,9 +79,9 @@ theorem arith_bus (program : Program) {i : ℕ} {oA oB oC : K} (mul : Bool) {ins
       rw [h]
       bus_eval
       simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, ([] : SP), []].length ≤ 12), btT_eq hcode,
-        hc, E.add_def, spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul,
-        spEval_nil, ofK_zero, List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two,
-        add_assoc, spEval_cst]
+        hc, E.add_def, spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul,
+        spEval_nil, ofK_zero, and_true, List.map_cons, List.map_nil, kc_one, 
+        ]
       bus_slots hpc
     · have h := rowTuples_eq ⟨0, by decide⟩ false
         [pc, fp, oA, oB, oC, a.1.c0, a.1.c1, a.1.c2, b.1.c0, b.1.c1, b.1.c2, a.2, b.2, c.2, bc].toArray rfl
@@ -91,9 +89,9 @@ theorem arith_bus (program : Program) {i : ℕ} {oA oB oC : K} (mul : Bool) {ins
       rw [h]
       bus_eval
       simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, ([] : SP), []].length ≤ 12), btT_eq hcode,
-        hc, E.add_def, spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul,
-        spEval_nil, ofK_zero, List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two,
-        add_assoc, spEval_cst]
+        hc, E.add_def, spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul,
+        spEval_nil, ofK_zero, and_true, List.map_cons, List.map_nil, 
+        ]
       bus_slots hpc
   · simp only [↓reduceIte] at hcode hc ⊢
     refine ⟨?_, ?_⟩
@@ -103,9 +101,9 @@ theorem arith_bus (program : Program) {i : ℕ} {oA oB oC : K} (mul : Bool) {ins
       rw [h]
       bus_eval
       simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, ([] : SP), []].length ≤ 12), btT_eq hcode,
-        hc, E.mul_def, spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul,
-        spEval_nil, ofK_zero, List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two,
-        add_assoc, spEval_cst]
+        hc, E.mul_def, spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul,
+        spEval_nil, ofK_zero, and_true, List.map_cons, List.map_nil, kc_one, 
+        add_assoc]
       bus_slots hpc
     · have h := rowTuples_eq ⟨1, by decide⟩ false
         [pc, fp, oA, oB, oC, a.1.c0, a.1.c1, a.1.c2, b.1.c0, b.1.c1, b.1.c2, a.2, b.2, c.2, bc].toArray rfl
@@ -113,9 +111,9 @@ theorem arith_bus (program : Program) {i : ℕ} {oA oB oC : K} (mul : Bool) {ins
       rw [h]
       bus_eval
       simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, ([] : SP), []].length ≤ 12), btT_eq hcode,
-        hc, E.mul_def, spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul,
-        spEval_nil, ofK_zero, List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two,
-        add_assoc, spEval_cst]
+        hc, E.mul_def, spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul,
+        spEval_nil, ofK_zero, and_true, List.map_cons, List.map_nil, kc_one, 
+        add_assoc]
       bus_slots hpc
 
 end Pi1.Complete.Core.Trace.Bus

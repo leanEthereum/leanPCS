@@ -17,8 +17,6 @@ digests are SHAKE256-320 over `π`. `proveCellsH` is the same prover with those 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
