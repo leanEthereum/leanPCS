@@ -267,7 +267,7 @@ theorem commitS_cost {ε : Type} (err : Fail → ε) (shape : LeanPcs.Shape) (w 
     CostE (commitS Rpm.queryPermutation err shape w) (commitCost shape) :=
   costE_someOr (PcsUse.commit_cost' shape w) _
 
-/-- `mid1`'s cost is the setup commitment's plus the phases'. -/
+/-- `mid1` costs at most the setup's `commitCost` plus the phases' bounds `Cs`, `Cf`, `Cc`, `Cb`. -/
 theorem mid1_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (x : B1) (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2)
     (c1com : LeanPcs.Commitment) :

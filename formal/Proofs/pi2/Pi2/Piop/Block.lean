@@ -155,7 +155,7 @@ theorem blockFinish_setup {spec : VerifierSpec} {head : Head} {theta : E} {tl : 
   obtain ⟨q, _, rfl⟩ := Option.map_eq_some_iff.mp h
   rfl
 
-/-- An accepting `blockFinish` had nonzero `t`, denominator and `c_h`. -/
+/-- An accepting `blockFinish`, `w` the digits of `t`, had nonzero `t`, `den` and `cDen`. -/
 theorem blockFinish_ne_zero {spec : VerifierSpec} {head : Head} {theta : E} {tl : BlockTail} {x : E}
     {b : Array E} {rho sigma : E} {red : Reduced} (h : blockFinish spec head theta tl x b rho sigma = some red)
     (hw : tl.at_.w = digits head.t spec.logN) : head.t ≠ 0 ∧ tl.den ≠ 0 ∧ tl.at_.cDen ≠ 0 := by

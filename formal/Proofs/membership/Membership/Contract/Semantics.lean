@@ -51,7 +51,7 @@ theorem inverse_spec (x : Nat) (hx : isWord nodesL x = true) :
 /-- `w_{k+1} = w_k² + w_k`. -/
 def sq (x : E) : E := x * x + x
 
-/-- `wChain t n` gives the nodes of `sq^[k] t` for `k ≤ n`. -/
+/-- `wChain t n` gives `n + 1` nodes, the `k`-th holding `sq^[k]` of node `t`'s value. -/
 theorem wChain_spec (t : Nat) : ∀ n, Holds (wChain t n) fun ws ↦
     ws.length = n + 1 ∧ ∀ k < n + 1, V data (ws.getD k 0) = sq^[k] (V data t)
   | 0 => Holds.some ⟨rfl, fun k hk ↦ by

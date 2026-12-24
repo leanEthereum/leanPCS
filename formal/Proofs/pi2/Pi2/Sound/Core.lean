@@ -172,7 +172,8 @@ structure HeadFacts (statement : List E) (s : Bytes) (head : Head) : Prop where
   qRoot : head.quotientRoot = slice s 184 200 ++ slice s 200 224
   qOod : head.quotientOod = Pi1.scalarOfBytes (slice s 224 248)
 
-/-- The head of a stream of at least `248` bytes has the head's facts. -/
+/-- The head read from a stream of at least `248` bytes satisfies `HeadFacts`: three 40-byte hashes, its scalars, no
+  public roots, and `W`'s and `Q`'s roots and answers at their offsets. -/
 theorem headFacts (statement : List E) {s : Bytes} (hs : 248 ≤ s.length) (alpha gamma t : E) :
     HeadFacts statement s (headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
       (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) alpha gamma t) where

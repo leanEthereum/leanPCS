@@ -146,7 +146,7 @@ theorem drop_ofFn_insert {α : Type*} (L : List α) (x : α) {i : ℕ} (hi : i �
 def witnessData (s t : E) : Fin 24 → E :=
   Fin.snoc (Fin.cons ((t + s) * (1 + t + s)⁻¹) (fun k : Fin 22 ↦ coordFn s k.succ) : Fin 23 → E) t
 
-/-- The witness claim's point is the data point with `0` and `1` inserted at coordinate `19`. -/
+/-- The witness claim's point is `witnessData s t` with `1` inserted at coordinate `19` and `0` at `20`. -/
 theorem witnessPoint_eq (s t : E) :
     embedPoint ([(t + s) * (1 + t + s)⁻¹] ++ ((List.range 23).map fun k ↦ wk s k * (1 + wk s k)⁻¹).drop 1 ++ [t]) =
       List.ofFn (Fin.insertNth (19 : Fin 26) 1 (Fin.insertNth (19 : Fin 25) 0 (witnessData s t) : Fin 25 → E) :
