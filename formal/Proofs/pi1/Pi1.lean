@@ -2,7 +2,16 @@ module
 
 public import Pi1.Sound.Holds
 public import Pi1.Complete.Final
-public import Pi1.Graph.Main
+public import Pi1.Hazard.Defs
+public import Pi1.Hazard.Nf
+public import Pi1.Hazard.NfProof
+public import Pi1.Hazard.Safe
+public import Pi1.Hazard.Game
+public import Pi1.Hazard.Bound
+public import Pi1.Hazard.CombineT
+public import Pi1.Hazard.CombineRec
+public import Pi1.Hazard.Weights
+public import Pi1.Hazard.Main
 
 /-!
 # π1-rec4
@@ -34,10 +43,13 @@ leanPCS's completeness bound, the prover's calls `≤ 2^33`); the verifier on th
 copies, Flock's prover, the heap, the quotients, the reads of `C1`, `C2` and the setup, the batch); the degenerate
 challenges `β` and `t` bound through the commitment's binding (`Pi1.Complete.Bad`).
 
-**The recorded graph = the verifier** (`Pi1.Graph`): `Spec.Pi1.record shape setup` (what π2's circuit is compiled
-from) run on a stream gives the claims `Spec.Pi1.verifyWith` gives, for every valid shape, over any permutation of the
-identity monad, on every stream with no merge hazard (`Pi1.Graph.graph_eq_verifier`, `graph_run_eq_verify`;
-`NoMergeHazard`: the paired run, `same` by value, records `record`'s graph). The proof is a simulation
-(`Pi1.Graph.SimAt`, `SimG`): one run pairs the recorder's nodes with their values on the stream (`PM`), and each
-function of the verifier is simulated by the verifier on `E` (`sim_*`, by the tactics of `Pi1.Graph.Tactic`).
+**The recorded graph is the verifier, off the merge hazard** (`Pi1.Graph`, `Pi1.Hazard`):
+**`Pi1.Hazard.graphOrHazard : Pi1.Hazard.GraphOrHazard`**, with no hypothesis: at the reference shapes, over every
+permutation of the identity monad, wherever `Spec.Pi1.record shape setup`'s graph (what π2's circuit is compiled from)
+returns claims, the verifier accepts with those claims, or the stream is a merge hazard (`HazardRun`: the verifier's
+prefix completes at a root `t` of `Z_bad`). The recorder itself simulates the verifier (`Pi1.Graph.SimG`, `SimAt`: its
+nodes' values on the stream are the verifier's values, unless its cursor passes the stream's end; `sim_*`, by the
+tactics of `Pi1.Graph.Tactic`) on `reduce`'s code before its merges (`Pi1.Graph.sim_reduceRels`) and on the batch
+(`Pi1.Graph.sim_batch`); its merges by node, read at values, are the merges by tag (`combineT`), which off `Z_bad`'s
+roots give the claims of the verifier's merges by value their values and weights (`Pi1.Hazard.Tail`).
 -/

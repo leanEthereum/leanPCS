@@ -16,12 +16,12 @@ variable {env : Env}
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8000 in
-theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : Option E}
-    (hz : Rel.R w zSkip zSkip') {rowLow chiIn chiInPrime s : List (Nat × E)}
+theorem sim_structuredTerminal {w : Val} {zSkip : Option Nat} {zSkip' : Option E}
+    (hz : Rel.R w zSkip zSkip') {rowLow chiIn chiInPrime s : List Nat}
     {rowLow' chiIn' chiInPrime' s' : List E} (h1 : Rel.R w rowLow rowLow') (h2 : Rel.R w chiIn chiIn')
-    (h3 : Rel.R w chiInPrime chiInPrime') (h4 : Rel.R w s s') {alpha : Nat × E} {alpha' : E}
+    (h3 : Rel.R w chiInPrime chiInPrime') (h4 : Rel.R w s s') {alpha : Nat} {alpha' : E}
     (ha : Rel.R w alpha alpha') :
-    SimAt env w (structuredTerminal (M := PM env) zSkip rowLow chiIn chiInPrime s alpha)
+    SimAt env w (structuredTerminal (M := RecordM) zSkip rowLow chiIn chiInPrime s alpha)
       (structuredTerminal (M := ChannelM Id) zSkip' rowLow' chiIn' chiInPrime' s' alpha') := by
   have hlen : rowLow'.length = rowLow.length := (rel_length' h1).symm
   unfold structuredTerminal
@@ -40,7 +40,7 @@ theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : O
     sop
     sop
     -- The correlations.
-    refine SimAt.bind (SimAt.forIn (σ := Array (Option (Array (Nat × E))) × Array (Nat × E))
+    refine SimAt.bind (SimAt.forIn (σ := Array (Option (Array Nat)) × Array Nat)
       (σ' := Array (Option (Array E)) × Array E) (ι := Nat) (ι' := Nat)
       (fun w3 off off' p p' hw3 hoff hp ↦ ?_) (rel_data_list _) ?_) fun w4 cr cr' hw4 hcr ↦ ?_
     · obtain rfl := Rel.Data.eq hoff
@@ -57,7 +57,7 @@ theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : O
     obtain ⟨hcr1, hcr2⟩ := hcr
     sauto
     -- The round constants.
-    refine SimAt.bind (SimAt.forIn (σ := (Nat × E) × (Nat × E)) (σ' := E × E) (ι := Nat) (ι' := Nat)
+    refine SimAt.bind (SimAt.forIn (σ := Nat × Nat) (σ' := E × E) (ι := Nat) (ι' := Nat)
       (fun w5 z z' p p' hw5 hzz hp ↦ ?_) (rel_data_list _) ⟨?_, ?_⟩) fun w6 rc rc' hw6 hrc ↦ ?_
     · obtain rfl := Rel.Data.eq hzz
       rel_up hw5
@@ -69,7 +69,7 @@ theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : O
     obtain ⟨hrc1, hrc2⟩ := hrc
     sauto
     -- `b`'s terms.
-    refine SimAt.bind (SimAt.forIn (σ := Array (Nat × E)) (σ' := Array E) (ι := Nat) (ι' := Nat)
+    refine SimAt.bind (SimAt.forIn (σ := Array Nat) (σ' := Array E) (ι := Nat) (ι' := Nat)
       (fun w7 i i' p p' hw7 hii hp ↦ ?_) (rel_data_list _) (rel_arr_replicate _ (by assumption)))
       fun w8 g g' hw8 hg ↦ ?_
     · obtain rfl := Rel.Data.eq hii
@@ -78,14 +78,14 @@ theorem sim_structuredTerminal {w : Val} {zSkip : Option (Nat × E)} {zSkip' : O
     rel_up hw8
     sauto
 
-theorem sim_zerocheck {w : Val} (logN k : Nat) {eqFirst : Nat × E} {eqFirst' : E} (h : Rel.R w eqFirst eqFirst') :
-    SimAt env w (zerocheck (M := PM env) logN k eqFirst) (zerocheck (M := ChannelM Id) logN k eqFirst') := by
+theorem sim_zerocheck {w : Val} (logN k : Nat) {eqFirst : Nat} {eqFirst' : E} (h : Rel.R w eqFirst eqFirst') :
+    SimAt env w (zerocheck (M := RecordM) logN k eqFirst) (zerocheck (M := ChannelM Id) logN k eqFirst') := by
   unfold zerocheck
   sauto
 
-theorem sim_verifyWalked {w : Val} (logN k : Nat) {eqFirst : Nat × E} {eqFirst' : E}
+theorem sim_verifyWalked {w : Val} (logN k : Nat) {eqFirst : Nat} {eqFirst' : E}
     (h : Rel.R w eqFirst eqFirst') :
-    SimAt env w (verifyWalked (M := PM env) logN k eqFirst) (verifyWalked (M := ChannelM Id) logN k eqFirst') := by
+    SimAt env w (verifyWalked (M := RecordM) logN k eqFirst) (verifyWalked (M := ChannelM Id) logN k eqFirst') := by
   unfold verifyWalked
   sauto
 

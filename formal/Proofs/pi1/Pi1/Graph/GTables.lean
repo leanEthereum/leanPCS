@@ -16,45 +16,45 @@ variable {env : Env}
 
 /-! ## The claims' structures, related componentwise -/
 
-instance : Rel (Term (Nat × E)) (Term E) where
+instance : Rel (Term Nat) (Term E) where
   R w t t' := t.column = t'.column ∧ Rel.R w t.point t'.point ∧ t.twist = t'.twist ∧
     Rel.R w t.coefficient t'.coefficient
   monoV := by
     intro _ _ h _ _ ht
     exact ⟨ht.1, Rel.monoV h ht.2.1, ht.2.2.1, Rel.monoV h ht.2.2.2⟩
 
-instance : Rel (Relation (Nat × E)) (Relation E) where
+instance : Rel (Relation Nat) (Relation E) where
   R w r r' := Rel.R w r.terms r'.terms ∧ Rel.R w r.value r'.value
   monoV := by
     intro _ _ h _ _ hr
     exact ⟨Rel.monoV h hr.1, Rel.monoV h hr.2⟩
 
-instance : Rel (Combined (Nat × E)) (Combined E) where
+instance : Rel (Combined Nat) (Combined E) where
   R w c c' := Rel.R w c.points c'.points ∧ Rel.R w c.terms c'.terms ∧ Rel.R w c.value c'.value ∧
     c.relations = c'.relations
   monoV := by
     intro _ _ h _ _ hc
     exact ⟨Rel.monoV h hc.1, Rel.monoV h hc.2.1, Rel.monoV h hc.2.2.1, hc.2.2.2⟩
 
-instance : Rel (TablePart (Nat × E)) (TablePart E) where
+instance : Rel (TablePart Nat) (TablePart E) where
   R w p p' := Rel.R w p.pull p'.pull ∧ Rel.R w p.push p'.push ∧ Rel.R w p.sent p'.sent
   monoV := by
     intro _ _ h _ _ hp
     exact ⟨Rel.monoV h hp.1, Rel.monoV h hp.2.1, Rel.monoV h hp.2.2⟩
 
-theorem rel_tpull {w : Val} {p : TablePart (Nat × E)} {p' : TablePart E} (h : Rel.R w p p') :
+theorem rel_tpull {w : Val} {p : TablePart Nat} {p' : TablePart E} (h : Rel.R w p p') :
     Rel.R w p.pull p'.pull := h.1
 
-theorem rel_tpush {w : Val} {p : TablePart (Nat × E)} {p' : TablePart E} (h : Rel.R w p p') :
+theorem rel_tpush {w : Val} {p : TablePart Nat} {p' : TablePart E} (h : Rel.R w p p') :
     Rel.R w p.push p'.push := h.2.1
 
-theorem rel_tsent {w : Val} {p : TablePart (Nat × E)} {p' : TablePart E} (h : Rel.R w p p') :
+theorem rel_tsent {w : Val} {p : TablePart Nat} {p' : TablePart E} (h : Rel.R w p p') :
     Rel.R w p.sent p'.sent := h.2.2
 
-theorem rel_default_tablePart {w : Val} : Rel.R w (default : TablePart (Nat × E)) (default : TablePart E) :=
+theorem rel_default_tablePart {w : Val} : Rel.R w (default : TablePart Nat) (default : TablePart E) :=
   ⟨Rel.default, Rel.default, List.Forall₂.nil⟩
 
-instance : Rel (EqCache (Nat × E)) (EqCache E) where
+instance : Rel (EqCache Nat) (EqCache E) where
   R w c c' := Rel.R w c.r c'.r ∧ Rel.R w c.onePlusR c'.onePlusR ∧ Rel.R w c.rows c'.rows ∧
     Rel.R w c.selectors c'.selectors ∧ Rel.R w c.twisted c'.twisted
   monoV := by
@@ -62,7 +62,7 @@ instance : Rel (EqCache (Nat × E)) (EqCache E) where
     exact ⟨Rel.monoV h hc.1, Rel.monoV h hc.2.1, Rel.monoV h hc.2.2.1, Rel.monoV h hc.2.2.2.1,
       Rel.monoV h hc.2.2.2.2⟩
 
-instance : Rel (Reduced (Nat × E)) (Reduced E) where
+instance : Rel (Reduced Nat) (Reduced E) where
   R w r r' := Rel.R w r.roots r'.roots ∧ Rel.R w r.oods r'.oods ∧ Rel.R w r.openings r'.openings ∧
     r.relations = r'.relations ∧ r.stackVars = r'.stackVars
   monoV := by
@@ -71,27 +71,11 @@ instance : Rel (Reduced (Nat × E)) (Reduced E) where
 
 instance : Rel.Data (Column × Nat × Nat) := inferInstance
 
-theorem rel_term {w : Val} (column : Column) {point : List (Nat × E)} {point' : List E}
-    (hp : Rel.R w point point') {c : Nat × E} {c' : E} (hc : Rel.R w c c') :
+theorem rel_term {w : Val} (column : Column) {point : List Nat} {point' : List E}
+    (hp : Rel.R w point point') {c : Nat} {c' : E} (hc : Rel.R w c c') :
     Rel.R w (term column point c) (term column point' c') := ⟨rfl, hp, rfl, hc⟩
 
-theorem all_zip_rel {w : Val} :
-    ∀ {p q : List (Nat × E)} {p' q' : List E}, Rel.R w p p' → Rel.R w q q' →
-      ((p.zip q).all fun x ↦ Channel.same (M := PM env) x.1 x.2) =
-        ((p'.zip q').all fun x ↦ Channel.same (M := ChannelM Id) x.1 x.2)
-  | [], _, [], _, _, _ => rfl
-  | _ :: _, [], _ :: _, [], _, _ => rfl
-  | _ :: _, _ :: _, _ :: _, _ :: _, .cons ha hp, .cons hb hq => by
-    simp only [List.zip_cons_cons, List.all_cons, same_rel ha hb, all_zip_rel hp hq]
-
-theorem samePoint_rel {w : Val} {p q : List (Nat × E)} {p' q' : List E} (hp : Rel.R w p p') (hq : Rel.R w q q') :
-    samePoint (M := PM env) p q = samePoint (M := ChannelM Id) p' q' := by
-  unfold samePoint
-  rw [rel_length' hp, rel_length' hq]
-  congr 1
-  exact all_zip_rel hp hq
-
-theorem rel_commitment {w : Val} {r : Relation (Nat × E)} {r' : Relation E}
+theorem rel_commitment {w : Val} {r : Relation Nat} {r' : Relation E}
     (h : Rel.R w r.terms r'.terms) : r.commitment = r'.commitment := by
   unfold Relation.commitment
   have h' : List.Forall₂ (Rel.R w) r.terms r'.terms := h
@@ -103,68 +87,7 @@ theorem rel_commitment {w : Val} {r : Relation (Nat × E)} {r' : Relation E}
 
 macro_rules | `(tactic| spred) => `(tactic| (intro _ _ _; rel_split; first
   | rfl
-  | (apply samePoint_rel <;> assumption)
   | (rw [rel_commitment (by assumption)])))
-
-/-! ## Data computed from related points -/
-
-theorem list_proj {w : Val} : ∀ {l : List (Nat × E)} {l' : List E}, Rel.R w l l' → l' = l.map (·.2)
-  | [], [], _ => rfl
-  | _ :: _, _ :: _, .cons ha hl => by rw [List.map_cons, ha.1, list_proj hl]
-
-theorem points_proj {w : Val} {l : Array (List (Nat × E))} {l' : Array (List E)} (h : Rel.R w l l') :
-    l' = l.map (·.map (·.2)) := by
-  apply Array.toList_inj.mp
-  rw [Array.toList_map]
-  have h' : List.Forall₂ (Rel.R w) l.toList l'.toList := h
-  generalize l.toList = L at h' ⊢
-  generalize l'.toList = L' at h' ⊢
-  induction h' with
-  | nil => rfl
-  | cons hx _ ih => rw [List.map_cons, ← list_proj hx, ih]
-
-theorem samePoint_map (a b : List (Nat × E)) :
-    samePoint (M := ChannelM Id) (a.map (·.2)) (b.map (·.2)) = samePoint (M := PM env) a b := by
-  unfold samePoint
-  simp only [List.length_map]
-  congr 1
-  rw [List.zip_map, List.all_map]
-  rfl
-
-theorem getElem!_map_pts (l : Array (List (Nat × E))) (i : Nat) :
-    (l.map (·.map (·.2)))[i]! = l[i]!.map (·.2) := by
-  simp only [getElem!_def, Array.getElem?_map]
-  cases l[i]? <;> rfl
-
-theorem rel_get_proj {w : Val} {pts : Array (List (Nat × E))} (h : Rel.R w pts (pts.map (·.map (·.2)))) (x : Nat) :
-    Rel.R w pts[x]! (pts[x]!.map (·.2)) := by
-  have := rel_arr_getElem! (w := w) (List.Forall₂.nil) h x
-  rwa [getElem!_map_pts] at this
-
-/-- **`sproj`**: related points (an array of lists of scalars) occurring in the goal: the verifier's replaced by the
-paired run's values, and the computations on them normalized (`samePoint` on values). -/
-syntax "sproj" : tactic
-
-open Lean Elab Tactic Meta in
-elab_rules : tactic
-  | `(tactic| sproj) => withMainContext do
-    let pts ← mkAppM ``Array #[← mkAppM ``List #[mkConst ``LeanVM.Parameters.E]]
-    let target ← instantiateMVars (← getMainTarget)
-    for ldecl in ← getLCtx do
-      if ldecl.isImplementationDetail then continue
-      let ty ← instantiateMVars ldecl.type
-      unless ty.isAppOfArity ``Rel.R 6 do continue
-      let q := ty.getArg! 5
-      unless q.isFVar do continue
-      unless target.containsFVar q.fvarId! do continue
-      unless ← isDefEq (← inferType q) pts do continue
-      evalTactic (← `(tactic| cases points_proj $(mkIdent ldecl.userName)))
-      evalTactic (← `(tactic| simp only [getElem!_map_pts, List.length_map, ← List.map_take, ← samePoint_map,
-        Array.size_map]))
-      return
-    throwError "sproj: no related points in the goal"
-
-macro_rules | `(tactic| sdata) => `(tactic| sproj)
 
 /-! ## Searches on related lists -/
 
@@ -310,17 +233,17 @@ elab_rules : tactic
 
 /-! ## The stacks' eq products -/
 
-theorem sim_eqCacheNew {w : Val} {r : List (Nat × E)} {r' : List E} (h : Rel.R w r r') :
-    SimAt env w (EqCache.new (M := PM env) r) (EqCache.new (M := ChannelM Id) r') := by
+theorem sim_eqCacheNew {w : Val} {r : List Nat} {r' : List E} (h : Rel.R w r r') :
+    SimAt env w (EqCache.new (M := RecordM) r) (EqCache.new (M := ChannelM Id) r') := by
   unfold EqCache.new
   refine SimAt.bind (SimAt.mapM (fun w1 x x' hw1 hx ↦ ?_) h) fun w2 o o' hw2 ho ↦ ?_
   · sauto
   · rel_up hw2
     exact SimAt.pure ⟨by srel, ho, List.Forall₂.nil, List.Forall₂.nil, List.Forall₂.nil⟩
 
-theorem sim_twistedPoint {w : Val} {c : EqCache (Nat × E)} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
-    {point : List (Nat × E)} {point' : List E} (hp : Rel.R w point point') :
-    ∀ twist : Nat, SimAt env w (EqCache.twistedPoint (M := PM env) c id point twist)
+theorem sim_twistedPoint {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
+    {point : List Nat} {point' : List E} (hp : Rel.R w point point') :
+    ∀ twist : Nat, SimAt env w (EqCache.twistedPoint (M := RecordM) c id point twist)
       (EqCache.twistedPoint (M := ChannelM Id) c' id point' twist)
   | 0 => by unfold EqCache.twistedPoint; exact SimAt.pure ⟨hp, hc⟩
   | twist + 1 => by
@@ -330,18 +253,18 @@ theorem sim_twistedPoint {w : Val} {c : EqCache (Nat × E)} {c' : EqCache E} (hc
       sauto
     · sauto
 
-theorem sim_eqCacheRow {w : Val} {c : EqCache (Nat × E)} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
-    {point : List (Nat × E)} {point' : List E} (hp : Rel.R w point point') (len twist : Nat) :
-    SimAt env w (EqCache.row (M := PM env) c id point len twist) (EqCache.row (M := ChannelM Id) c' id point' len twist) := by
+theorem sim_eqCacheRow {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
+    {point : List Nat} {point' : List E} (hp : Rel.R w point point') (len twist : Nat) :
+    SimAt env w (EqCache.row (M := RecordM) c id point len twist) (EqCache.row (M := ChannelM Id) c' id point' len twist) := by
   unfold EqCache.row
   smatch
   · sstep (sim_twistedPoint ⟨‹_›, ‹_›, ‹_›, ‹_›, ‹_›⟩ id ‹_› twist)
     sauto
   · sauto
 
-theorem sim_eqCacheRowFrom {w : Val} {c : EqCache (Nat × E)} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
-    {point : List (Nat × E)} {point' : List E} (hp : Rel.R w point point') (start : Nat) :
-    SimAt env w (EqCache.rowFrom (M := PM env) c id point start)
+theorem sim_eqCacheRowFrom {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
+    {point : List Nat} {point' : List E} (hp : Rel.R w point point') (start : Nat) :
+    SimAt env w (EqCache.rowFrom (M := RecordM) c id point start)
       (EqCache.rowFrom (M := ChannelM Id) c' id point' start) := by
   unfold EqCache.rowFrom
   smatch
@@ -349,7 +272,7 @@ theorem sim_eqCacheRowFrom {w : Val} {c : EqCache (Nat × E)} {c' : EqCache E} (
   · sauto
 
 theorem sim_limbBasis {w : Val} :
-    SimAt env w (limbBasis (S := Nat × E) (M := PM env)) (limbBasis (S := E) (M := ChannelM Id)) := by
+    SimAt env w (limbBasis (S := Nat) (M := RecordM)) (limbBasis (S := E) (M := ChannelM Id)) := by
   unfold limbBasis
   refine SimAt.mapM (fun w1 x x' hw1 hx ↦ ?_) (rel_data_list _)
   cases Rel.Data.eq hx

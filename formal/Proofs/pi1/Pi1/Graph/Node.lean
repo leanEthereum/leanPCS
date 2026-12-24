@@ -10,8 +10,7 @@ public import Mathlib.Algebra.CharP.Two
 `Record.node n` appends `n` (or finds it, hash-consed) and the node's value in the graph is `n` evaluated on the
 values before it (`node_spec`, `nodeVal`). From it, each arithmetic operation of the recorder (`Record.const`,
 `Record.add`, `Record.mul`, the bits) makes a node whose value is the operation's on `E`, constants folded, zeros
-and ones dropped, `x + x = 0` (`ScalarSpec`), and the paired run's operation simulates the verifier's
-(`sim_scalar`).
+and ones dropped, `x + x = 0` (`ScalarSpec`), and simulates the verifier's (`sim_scalar`).
 -/
 
 @[expose] public section
@@ -21,29 +20,6 @@ namespace Pi1.Graph
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
 variable {env : Env}
-
-/-! ## Recorder runs -/
-
-/-- A recorder computation run from a recorder. -/
-def runR {α : Type} (x : RecordM α) (r : Recorder) : Except Error α × Recorder := Id.run (x.run.run r)
-
-theorem runR_bind {α β : Type} (x : RecordM α) (f : α → RecordM β) (r : Recorder) :
-    runR (x >>= f) r = match (runR x r).1 with
-      | .ok a => runR (f a) (runR x r).2
-      | .error e => (.error e, (runR x r).2) := by
-  unfold runR
-  rw [ExceptT.run_bind, StateT.run_bind]
-  generalize (ExceptT.run x).run r = p
-  obtain ⟨e | a, r'⟩ := p <;> rfl
-
-theorem runR_pure {α : Type} (a : α) (r : Recorder) : runR (pure a : RecordM α) r = (.ok a, r) := rfl
-
-theorem runP_lift {α : Type} (x : RecordM α) (r : Recorder) :
-    runP (PM.lift (env := env) x) r = ((runR x r).1.mapError PError.err, (runR x r).2) := rfl
-
-theorem runP_get (r : Recorder) : runP (PM.get (env := env)) r = (.ok r, r) := rfl
-
-theorem runP_attach (i : Nat) (r : Recorder) : runP (PM.attach (env := env) i) r = (.ok (i, valE env r i), r) := rfl
 
 /-! ## A node's value -/
 
@@ -232,29 +208,25 @@ def Makes (env : Env) (r : Recorder) (y : E) (p : Except Error Nat × Recorder) 
 /-- **A recorder operation making the scalar `y`** from `r`. -/
 def ScalarSpec (env : Env) (x : RecordM Nat) (r : Recorder) (y : E) : Prop := Makes env r y (runR x r)
 
-/-- **The paired scalar operation simulates the verifier's**, when the recorder's makes the verifier's value. -/
+/-- **The recorder's scalar operation simulates the verifier's**, when it makes the verifier's value. -/
 theorem sim_scalar {w : Val} {x : RecordM Nat} {y : E}
     (h : ∀ r, Good r → w.Le (valOf env r) → ScalarSpec env x r y) :
-    SimAt env w (PM.scalar x) (pure y : ChannelM Id E) := by
-  intro r hg hr hc
+    SimAt env w x (pure y : ChannelM Id E) := by
+  intro r hg hr
   obtain ⟨i, r', hx, hg', hle, hfix, hi, hv⟩ := h r hg hr
-  have hrun : runP (PM.scalar (env := env) x) r = (.ok (i, valE env r' i), r') := by
-    unfold PM.scalar
-    rw [runP_bind, runP_lift, hx]
-    rfl
-  rw [hrun]
-  refine ⟨hg', hle, by simp [hfix.roots], Or.inr ⟨by rw [hfix.cursor]; exact hc, .ok y, ?_, ?_, ?_⟩⟩
-  · rw [runE_pure, chanOf_fixed hg hle hfix]
-  · exact ⟨hv, valOf_v hg' i, by rw [valOf_size hg']; exact hi⟩
-  · intro _ _; trivial
+  rw [hx]
+  dsimp only
+  refine ⟨i, y, rfl, hg', hle, Nat.le_of_eq hfix.cursor.symm, by simp [hfix.roots],
+    ⟨by rw [valOf_size hg']; exact hi, by rw [valOf_v hg']; exact hv⟩, trivial, Or.inr ?_⟩
+  rw [runE_pure, chanOf_fixed hg hle hfix]
 
 /-- A scalar related at a recorder's valuation: its node exists and has its value. -/
-theorem rel_scalar {w : Val} {r : Recorder} (hg : Good r) (hr : w.Le (valOf env r)) {a : Nat × E} {y : E}
-    (h : Rel.R w a y) : a.1 < r.nodes.size ∧ valE env r a.1 = y := by
-  obtain ⟨h1, h2, h3⟩ := h
-  have hs : a.1 < (valOf env r).size := Nat.lt_of_lt_of_le h3 hr.1
+theorem rel_scalar {w : Val} {r : Recorder} (hg : Good r) (hr : w.Le (valOf env r)) {a : Nat} {y : E}
+    (h : Rel.R w a y) : a < r.nodes.size ∧ valE env r a = y := by
+  obtain ⟨h1, h2⟩ := h
+  have hs : a < (valOf env r).size := Nat.lt_of_lt_of_le h1 hr.1
   refine ⟨by rw [valOf_size hg] at hs; exact hs, ?_⟩
-  rw [← valOf_v hg, ← (hr.2.1 _ h3).1, h2, h1]
+  rw [← valOf_v hg, ← (hr.2.1 _ h1).1, h2]
 
 theorem makes_node {r : Recorder} (hg : Good r) {n : Node} (hn : NodeOk r n) {y : E}
     (hv : (nodeVal env r n).toE = y) : Makes env r y (runR (Record.node n) r) := by
@@ -391,24 +363,24 @@ theorem mul_spec {r : Recorder} (hg : Good r) {a b : Nat} (ha : a < r.nodes.size
       · exact hnode
   · exact makes_const hg (by rw [valE_of_constOf hg hca, valE_of_constOf hg hcb])
 
-/-! ## The paired arithmetic simulates the verifier's -/
+/-! ## The recorder's arithmetic simulates the verifier's -/
 
 variable {w : Val}
 
 theorem sim_const (x : E) :
-    SimAt env w (Channel.const (S := Nat × E) (M := PM env) x) (Channel.const (S := E) (M := ChannelM Id) x) :=
+    SimAt env w (Channel.const (S := Nat) (M := RecordM) x) (Channel.const (S := E) (M := ChannelM Id) x) :=
   sim_scalar fun _ hg _ ↦ const_spec hg x
 
-theorem sim_add {a : Nat × E} {b : Nat × E} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
-    SimAt env w (Channel.add (S := Nat × E) (M := PM env) a b) (Channel.add (S := E) (M := ChannelM Id) a' b') :=
+theorem sim_add {a b : Nat} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
+    SimAt env w (Channel.add (S := Nat) (M := RecordM) a b) (Channel.add (S := E) (M := ChannelM Id) a' b') :=
   sim_scalar fun _ hg hr ↦ by
     obtain ⟨ha1, ha2⟩ := rel_scalar hg hr ha
     obtain ⟨hb1, hb2⟩ := rel_scalar hg hr hb
     have := add_spec (env := env) hg ha1 hb1
     rwa [ha2, hb2] at this
 
-theorem sim_mul {a : Nat × E} {b : Nat × E} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
-    SimAt env w (Channel.mul (S := Nat × E) (M := PM env) a b) (Channel.mul (S := E) (M := ChannelM Id) a' b') :=
+theorem sim_mul {a b : Nat} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
+    SimAt env w (Channel.mul (S := Nat) (M := RecordM) a b) (Channel.mul (S := E) (M := ChannelM Id) a' b') :=
   sim_scalar fun _ hg hr ↦ by
     obtain ⟨ha1, ha2⟩ := rel_scalar hg hr ha
     obtain ⟨hb1, hb2⟩ := rel_scalar hg hr hb
