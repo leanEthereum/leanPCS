@@ -247,3 +247,14 @@ Rust's byte for byte: `pi1-prover-diff`), on 32-byte public inputs. Its parts:
 | `Core.Rel.*` | the heap, the quotients exact (tree, leaves, `Q_W`), the reads of `C1`, `C2` and the setup at `t`, every relation at `t` holding (`Assemble.relationsAtT : RelationsAtT`): the constraint relation, the heap's, each used block's (`memory_rel`, `bytecode_rel`, `table_rel`: the numerator exact at `t`, `Z_act(t) Z_pad(t) = w_r(t)`) |
 | `Core.Batch.*` | `reduce = reduceCombined >>= finish`, the weights on the cube, the batch's target, the verifier's end on the honest proof |
 | `Pi1.Complete.Bad.*`, `Final` | the degenerate challenges: a vanishing bus fingerprint (`BadBetaAt`, bound through the commitment's binding: `treeFirst`, `treeUnique_keyed`, recorded queries) and `t` a root of the merge polynomial (`BadYAt`, `yEdges_exist`); `completeness_final`, `completeness_of_rel`, `completeness` |
+
+## The recursion: the merge hazard (`Proofs/recursion`, `Recursion.Hazard`)
+
+The recursion's knowledge soundness charges `Pr[HitsHazard]`: π1's recorded graph (`Spec.Pi1.record`, what π2's
+circuit is compiled from) and π1's verifier at Keccak-f[1600] return different claims. They are one code and differ
+only where it compares scalars (`combine`'s merge of equal points: by node on the recorder, by value on `E`);
+`Pi1.Graph.graph_run_eq_verify` proves them equal when the paired run (`same` by value) records the recorder's graph
+(`Pi1.Graph.NoMergeHazard`), so the term is at most that merge event's probability (`Recursion.Hazard.Pr_hitsHazard_le`).
+Like the π1 term beside it, the term is about π1's Fiat–Shamir at the fixed Keccak-f[1600], which the model does not
+bound (a merge needs `t` among the roots of polynomials fixed before it is drawn: rare for a random `t`, argued, not
+proved).
