@@ -214,12 +214,12 @@ theorem partPieceSha3_spec {part : ConstraintPart} {columns : Array (Array K)} {
       exact this
     · exact cube_piece hok hr hp hdiv hi
 
-theorem foldl_congr_mem {α : Type} (f g : α → E) : ∀ (l : List α), (∀ x ∈ l, f x = g x) → ∀ acc : E,
+theorem copies_foldl_congr_mem {α : Type} (f g : α → E) : ∀ (l : List α), (∀ x ∈ l, f x = g x) → ∀ acc : E,
     l.foldl (fun acc x ↦ acc + f x) acc = l.foldl (fun acc x ↦ acc + g x) acc
   | [], _, acc => rfl
   | x :: l, h, acc => by
     rw [List.foldl_cons, List.foldl_cons, h x (by simp)]
-    exact foldl_congr_mem f g l (fun y hy ↦ h y (by simp [hy])) _
+    exact copies_foldl_congr_mem f g l (fun y hy ↦ h y (by simp [hy])) _
 
 theorem foldl_lanes_natDegree (r : ℕ) (columns : Array (Array K)) (n : ℕ) (hn : 2 ^ r - 1 < n) :
     ∀ (l : List (E × ℕ × ℕ × UInt64)) (acc : E[X]), acc.natDegree < n →
@@ -282,7 +282,7 @@ theorem constraintPartSha3_exact (part : ConstraintPart) (cols : Array (Array K)
     have hrow : (part.copies.foldl (fun acc x ↦ acc + x.1 * ofK ((cols.getD x.2.1 #[]).getD j 0)) 0) =
         part.copies.foldl (fun acc (x : E × ℕ × ℕ × UInt64) ↦
           acc + x.1 * ofK (z.getD ((j <<< Spec.Pi1.qflockRowBits) ||| x.2.2.1) 0 + K.ofLane x.2.2.2)) 0 :=
-      foldl_congr_mem _ _ _ (fun x hx ↦ by rw [hcopyRow j hj x hx]) 0
+      copies_foldl_congr_mem _ _ _ (fun x hx ↦ by rw [hcopyRow j hj x hx]) 0
     rw [hrow]
     exact CharTwo.add_self_eq_zero _
   rw [constraintPartQuotient_eq]

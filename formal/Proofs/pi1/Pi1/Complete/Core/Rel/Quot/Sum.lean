@@ -21,7 +21,7 @@ namespace Pi1.Complete.Core.Quot
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Membership.Completeness.Honest (getD_ofFn)
 
-theorem foldl_max_ge (parts : List Quot) : ∀ (m : ℕ), m ≤ parts.foldl (fun m q ↦ max m q.novel.size) m := by
+theorem parts_foldl_max_ge (parts : List Quot) : ∀ (m : ℕ), m ≤ parts.foldl (fun m q ↦ max m q.novel.size) m := by
   induction parts with
   | nil => intro m; exact le_rfl
   | cons q l ih => intro m; exact (le_max_left _ _).trans (ih _)
@@ -32,7 +32,7 @@ theorem size_le_foldl_max : ∀ (parts : List Quot) (m : ℕ), ∀ q ∈ parts,
   | p :: l, m, q, hq => by
     rw [List.foldl_cons]
     rcases List.mem_cons.mp hq with rfl | hq'
-    · exact (le_max_right _ _).trans (foldl_max_ge l _)
+    · exact (le_max_right _ _).trans (parts_foldl_max_ge l _)
     · exact size_le_foldl_max l _ q hq'
 
 theorem foldl_getD_zero (i : ℕ) : ∀ (parts : List Quot), (∀ q ∈ parts, q.novel.getD i 0 = 0) → ∀ acc : E,
