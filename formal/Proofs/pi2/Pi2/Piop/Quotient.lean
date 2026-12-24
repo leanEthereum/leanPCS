@@ -124,20 +124,20 @@ z₀ (1 + z₁) A₀ + (1 + z₀) z₁ A₁ + z₀ z₁ G)`, the slots' values a
 def SlotsValue (scale t Zt z0 z1 Ht A0t A1t Gt : E) : E :=
   scale * (t / Zt) * ((1 + z0) * (1 + z1) * Ht + z0 * (1 + z1) * A0t + (1 + z0) * z1 * A1t + z0 * z1 * Gt)
 
-/-- **The verifier's claim on `Q` is the layout lemma's**: from the value `scale · t · c_h · num₁ / (Z Y₁ Y₂ B C_d)`
-read through the slots, with `c(α) = C_n / C_d`, `p = v_0 + Z · A/B` and D8t's `num₁`. -/
-theorem qClaim_of_value {scale Zt t α σ' cNum cDen num den v0 Ht A0t A1t Gt : E} (hscale : scale ≠ 0) (ht : t ≠ 0)
-    (hZ : Zt ≠ 0) (hden : den ≠ 0) (hcd : cDen ≠ 0)
-    (hy1 : (α + t) * (α + σ') + t * Zt ≠ 0) (hy2 : (α + t) * (α + σ') + t * Zt * Zt ≠ 0)
-    (hval : scale * t * ((α + t) * (α + σ')) *
+/-- **The verifier's value on `Q` read through the slots is the layout lemma's claim**: the value
+`scale · t · c_h · num₁ / (Z Y₁ Y₂ B C_d)` equals the slots' reading at `(z₀, z₁)` iff `QClaim` holds, with
+`c(α) = C_n / C_d`, `p = v_0 + Z · A/B` and D8t's `num₁` (every factor of the inversion nonzero). -/
+theorem value_eq_slots_iff_qClaim {scale Zt t α σ' cNum cDen num den v0 Ht A0t A1t Gt : E} (hscale : scale ≠ 0)
+    (ht : t ≠ 0) (hZ : Zt ≠ 0) (hden : den ≠ 0) (hcd : cDen ≠ 0)
+    (hy1 : (α + t) * (α + σ') + t * Zt ≠ 0) (hy2 : (α + t) * (α + σ') + t * Zt * Zt ≠ 0) :
+    scale * t * ((α + t) * (α + σ')) *
         (Zt * ((α + t) * (α + σ')) * cNum * den +
           t * cDen * (den * (v0 * (α + σ') + v0 * (α + t)) + Zt * num * (α + t))) /
         (Zt * ((α + t) * (α + σ') + t * Zt) * ((α + t) * (α + σ') + t * Zt * Zt) * den * cDen) =
       SlotsValue scale t Zt (t * Zt / ((α + t) * (α + σ') + t * Zt))
-        (t * Zt * Zt / ((α + t) * (α + σ') + t * Zt * Zt)) Ht A0t A1t Gt) :
+        (t * Zt * Zt / ((α + t) * (α + σ') + t * Zt * Zt)) Ht A0t A1t Gt ↔
     QClaim Zt t α σ' (cNum / cDen) v0 (v0 + Zt * (num / den)) Ht (A0t + Zt * A1t) Gt := by
-  unfold SlotsValue at hval
-  unfold QClaim
+  unfold SlotsValue QClaim
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
   set cH := (α + t) * (α + σ') with hcH
   set y1 := cH + t * Zt with hy1d
@@ -148,7 +148,6 @@ theorem qClaim_of_value {scale Zt t α σ' cNum cDen num den v0 Ht A0t A1t Gt : 
   have e2 : 1 + t * Zt * Zt / y2 = cH / y2 := by
     rw [eq_div_iff hy2, add_mul, div_mul_cancel₀ _ hy2, one_mul, hy2d]
     linear_combination (t * Zt * Zt) * h2
-  rw [e1, e2] at hval
   have hK : scale * t / (Zt * y1 * y2) ≠ 0 :=
     div_ne_zero (mul_ne_zero hscale ht) (mul_ne_zero (mul_ne_zero hZ hy1) hy2)
   have k1 : scale * t * cH * (Zt * cH * cNum * den +
@@ -161,10 +160,43 @@ theorem qClaim_of_value {scale Zt t α σ' cNum cDen num den v0 Ht A0t A1t Gt : 
       scale * t / (Zt * y1 * y2) * (cH ^ 2 * Ht + t * Zt * cH * (A0t + Zt * A1t) + t ^ 2 * Zt ^ 3 * Gt) := by
     field_simp
     ring
-  rw [k1, k2] at hval
-  rw [← mul_left_cancel₀ hK hval]
-  field_simp
-  ring
+  rw [e1, e2, k1, k2, mul_right_inj' hK]
+  constructor
+  · intro h
+    rw [← h]
+    field_simp
+    ring
+  · intro h
+    rw [h]
+    field_simp
+    ring
+
+/-- **The verifier's claim on `Q` is the layout lemma's**: from the value `scale · t · c_h · num₁ / (Z Y₁ Y₂ B C_d)`
+read through the slots, with `c(α) = C_n / C_d`, `p = v_0 + Z · A/B` and D8t's `num₁`. -/
+theorem qClaim_of_value {scale Zt t α σ' cNum cDen num den v0 Ht A0t A1t Gt : E} (hscale : scale ≠ 0) (ht : t ≠ 0)
+    (hZ : Zt ≠ 0) (hden : den ≠ 0) (hcd : cDen ≠ 0)
+    (hy1 : (α + t) * (α + σ') + t * Zt ≠ 0) (hy2 : (α + t) * (α + σ') + t * Zt * Zt ≠ 0)
+    (hval : scale * t * ((α + t) * (α + σ')) *
+        (Zt * ((α + t) * (α + σ')) * cNum * den +
+          t * cDen * (den * (v0 * (α + σ') + v0 * (α + t)) + Zt * num * (α + t))) /
+        (Zt * ((α + t) * (α + σ') + t * Zt) * ((α + t) * (α + σ') + t * Zt * Zt) * den * cDen) =
+      SlotsValue scale t Zt (t * Zt / ((α + t) * (α + σ') + t * Zt))
+        (t * Zt * Zt / ((α + t) * (α + σ') + t * Zt * Zt)) Ht A0t A1t Gt) :
+    QClaim Zt t α σ' (cNum / cDen) v0 (v0 + Zt * (num / den)) Ht (A0t + Zt * A1t) Gt :=
+  (value_eq_slots_iff_qClaim hscale ht hZ hden hcd hy1 hy2).mp hval
+
+/-- **The claim on `Q` gives the verifier's value read through the slots** (the converse of `qClaim_of_value`). -/
+theorem value_of_qClaim {scale Zt t α σ' cNum cDen num den v0 Ht A0t A1t Gt : E} (hscale : scale ≠ 0) (ht : t ≠ 0)
+    (hZ : Zt ≠ 0) (hden : den ≠ 0) (hcd : cDen ≠ 0)
+    (hy1 : (α + t) * (α + σ') + t * Zt ≠ 0) (hy2 : (α + t) * (α + σ') + t * Zt * Zt ≠ 0)
+    (hq : QClaim Zt t α σ' (cNum / cDen) v0 (v0 + Zt * (num / den)) Ht (A0t + Zt * A1t) Gt) :
+    scale * t * ((α + t) * (α + σ')) *
+        (Zt * ((α + t) * (α + σ')) * cNum * den +
+          t * cDen * (den * (v0 * (α + σ') + v0 * (α + t)) + Zt * num * (α + t))) /
+        (Zt * ((α + t) * (α + σ') + t * Zt) * ((α + t) * (α + σ') + t * Zt * Zt) * den * cDen) =
+      SlotsValue scale t Zt (t * Zt / ((α + t) * (α + σ') + t * Zt))
+        (t * Zt * Zt / ((α + t) * (α + σ') + t * Zt * Zt)) Ht A0t A1t Gt :=
+  (value_eq_slots_iff_qClaim hscale ht hZ hden hcd hy1 hy2).mpr hq
 
 /-- info: 'Pi2.Piop.quotientClaim_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

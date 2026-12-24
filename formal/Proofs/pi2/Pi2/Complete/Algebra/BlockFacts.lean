@@ -9,12 +9,13 @@ import Base.Facts
 /-!
 # π2's algebra on the block fold: `AlgebraFactsBlock`
 
-`block_claims`: the second half of `AlgebraFactsBlock`. The honest stream is the prover's chain of states
-(`streamWith_eq_block`), which the verifier replays (`headOf_honest`, `verifyWith_honest_block`) up to the deployed
-tail on the honest coefficients (the true cubic's, `blockCoefficients_cubic`) and half row (the line,
-`blockHalf_eq`); any reduction names the commitments and the reads, and its claims hold on the committed words
-(`blockTail_claims_honest`). `block_exists`: the first half, off `tBadBlock` (`tBad` and the roots of `W`) and
-`xBadBlock` (`1` and the root of the line's first cell), by `blockTail_exists_honest`; `algebraFactsBlock`: both.
+The honest stream is the prover's chain of states (`streamWith_eq_block`), which the verifier replays up to the
+deployed tail on the honest coefficients and half row (`block_run_honest`); the coefficients are the true cubic's
+(`blockCoefficients_honest`). `block_claims`, the second half of `AlgebraFactsBlock`: any reduction names the
+commitments and the reads, and its claims hold on the committed words (`blockTail_claims_honest`, with `h`'s top
+coefficient `hCOf_top_honest`). `block_exists`, the first half: off `tBadBlock` (`tBad` and the roots of `W`) and
+`xBadBlock` (`1` and the root of the line's first cell, `lineCell_ne_zero_of_not_mem`), by `blockTail_exists_honest`;
+`algebraFactsBlock`: both.
 -/
 
 @[expose] public section
@@ -133,6 +134,115 @@ theorem card_xBadBlock (c : Circuit) (w : Array K) (α γ t : E) : (xBadBlock c 
     (tailHeadOf [] α γ t) (at! (foldValues (foldInputsOf c w t)).toArray) 0))
   omega
 
+/-- **Off the degenerate `t` and `x`, the line's first cell is nonzero at `x`**: `x ≠ 1`, and `u₀(x) ≠ 0` since `u₀`
+is nonzero (`u₀(0) = W(t) ≠ 0` off the roots of `W`, `lineCell0_eval_zero`) and `x` is not its root. -/
+theorem lineCell_ne_zero_of_not_mem {c : Circuit} (hrm : c.logRow ≤ c.logN) (h16 : minLogStack ≤ c.logN)
+    (h24 : c.logN ≤ 24) (hr : 1 ≤ c.logRow) (w : Array K) (hw0 : wPoly c.logN w ≠ 0) (head : Head) (μ : E)
+    (ht : head.t ∉ tBadBlock c w head.alpha) (hx : μ ∉ xBadBlock c w head.alpha head.gamma head.t) :
+    μ ≠ 1 ∧ (lineCellPoly (VerifierSpec.of c) head (at! (foldValues (foldInputsOf c w head.t)).toArray) 0).eval μ ≠ 0 := by
+  have hW : (wPoly c.logN w).eval head.t ≠ 0 := fun h0 ↦ ht (mem_union_right _ (by
+    simp only [h24, ↓reduceIte]
+    exact Multiset.mem_toFinset.mpr ((mem_roots hw0).mpr h0)))
+  set L := lineCellPoly (VerifierSpec.of c) head (at! (foldValues (foldInputsOf c w head.t)).toArray) 0
+  have hL0 : L ≠ 0 := fun h0 ↦ by
+    have e : L.eval 0 = (wPoly c.logN w).eval head.t :=
+      lineCell0_eval_zero hrm h16 (by unfold extBasis; omega) hr w head
+    rw [h0, Polynomial.eval_zero] at e
+    exact hW e.symm
+  exact ⟨fun h ↦ hx (by rw [h]; exact mem_insert_self _ _),
+    fun h0 ↦ hx (mem_insert_of_mem (Multiset.mem_toFinset.mpr ((mem_roots hL0).mpr h0)))⟩
+
+/-- **The honest coefficients are the true cubic's** (`blockCoefficients_cubic`): at the honest head's `α, γ, t`, the
+prover's `P` is `blockPoly` at the true fold values and `σ(t)`. -/
+theorem blockCoefficients_honest (inst : Instance) (claim reads publicInput : Bytes) (w : Array K)
+    (hp : publicInputOf claim = some publicInput) (hr : inst.spec.reads = [.hash, .hash, .hash])
+    (hl : inst.spec.logRow = foldLogRow .block) (hreads : reads.length = 120)
+    (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true) (wc qc : LeanPcs.Commitment) (α γ t : E) :
+    cubicOf (blockCoefficients (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t)) =
+      blockPoly (VerifierSpec.of inst.circuit) (tailHeadOf (honestHead publicInput reads wc qc α γ t).scalars α γ t)
+        (at! (foldValues (foldInputsOf inst.circuit w t)).toArray) (sigmaAt (foldInputsOf inst.circuit w t)) := by
+  set x := foldInputsOf inst.circuit w t
+  set y := blockInputsOf inst claim reads α γ t
+  have hrow5 : inst.circuit.logRow = 5 := hl
+  have hys : y.scalars.toList = (honestHead publicInput reads wc qc α γ t).scalars := by
+    show (publicScalars inst.spec claim reads).toList = _
+    rw [← scalarsOf_honest inst.spec hr publicInput reads hreads wc qc α γ t]
+    unfold publicScalars scalarsOf
+    rw [hp]
+    simp
+  have hhead : blockHead y = tailHeadOf (honestHead publicInput reads wc qc α γ t).scalars α γ t := by
+    unfold blockHead tailHeadOf
+    rw [hys]
+    rfl
+  have hspec : y.spec = VerifierSpec.of inst.circuit := rfl
+  have hrole : ∀ gr ∈ (VerifierSpec.of inst.circuit).groups, gr.role = 0 := groupsOf_role _ (by omega)
+  have hr1 : 1 ≤ (VerifierSpec.of inst.circuit).logRow := by show 1 ≤ inst.circuit.logRow; omega
+  exact blockCoefficients_cubic x y (blockPoly_natDegree _ _ _) fun ν ↦ by
+    rw [blockCubicAt_eq x y rfl ν, hspec, hhead, (blockPoly_spec _ _ _ hd hrole hr1).2]
+
+/-- **The honest block stream, replayed**: the stream is the prover's (`streamBlockOf`: the committed words, then the
+reads, the commitments, `P`'s coefficients and the half row), its head is the honest one at the transcript's `α, γ,
+t` (`headOf_honest`), the block fold draws some `μ` (`blockXOf_honest`), and the verifier is the deployed tail on the
+honest coefficients and the half row on the line of the true fold values at `w_(r−1) + μ` (`verifyWith_honest_block`,
+`blockHalf_eq`). -/
+theorem block_run_honest (inst : Instance) (claim reads : Bytes) (w : Array K) (publicInput stream : Bytes)
+    (wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape)
+    (qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩) (head : Head)
+    (hf : inst.spec.fold = .block) (hp : publicInputOf claim = some publicInput)
+    (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = foldLogRow .block)
+    (hreads : reads.length = 120)
+    (hs : Id.run (streamWith (fun x ↦ pure (g x)) inst claim reads w) = some (stream, wCom, qCom))
+    (hh : headOf (fun x ↦ pure (g x)) inst claim stream = some head) :
+    ∃ α γ t μ ρ : E, head = honestHead publicInput reads wCom.commitment qCom.commitment α γ t ∧
+      wCom.words = stackOf _ (wWordsOf inst.circuit w) ∧
+      qCom.words = stackOf _ (qWordsOf inst.circuit w α γ) ∧
+      blockXOf (fun x ↦ pure (g x)) inst claim stream = some μ ∧
+      Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) =
+        blockTail inst.spec head
+          (blockCoefficients (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t)) μ
+          (bArray (at! (foldValues (foldInputsOf inst.circuit w t)).toArray) (2 ^ (inst.circuit.logRow - 1))
+            (at! (digits t inst.circuit.logN) (inst.circuit.logRow - 1) + μ)) ρ := by
+  have hrow5 : inst.circuit.logRow = 5 := hl
+  have hfn : inst.spec.fold.name = Fold.block.name := by rw [hf]
+  have hs' : streamBlockOf g inst claim reads w = some (stream, wCom, qCom) := by
+    rw [← streamWith_eq_block g inst hf claim reads w]; exact hs
+  obtain ⟨hwW, hqW, rfl⟩ := streamBlockOf_some g hs'
+  set st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
+  set st2 := kg g (st1 ++ [])
+  set st3 := kg g (st2 ++ comBytes qCom.commitment)
+  set α := Pi1.challengeOf st1
+  set γ := Pi1.challengeOf st2
+  set t := Pi1.challengeOf st3
+  set x := foldInputsOf inst.circuit w t
+  set y := blockInputsOf inst claim reads α γ t
+  set μ := Pi1.challengeOf (kg g (st3 ++ coefBytes x y))
+  -- the head
+  have ehd : headOf (fun x ↦ pure (g x)) inst claim
+      (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ (coefBytes x y ++ halfBytes x y μ)) =
+      some (honestHead publicInput reads wCom.commitment qCom.commitment α γ t) :=
+    headOf_honest g inst hr claim reads hreads wCom.commitment qCom.commitment _ publicInput hp
+  rw [← List.append_assoc] at ehd
+  rw [ehd] at hh
+  obtain rfl := Option.some.inj hh
+  -- `x` drawn, the verifier
+  have hc4 := blockCoefficients_length x y
+  have hC : (coefBytes x y).length = 96 := by
+    simp [coefBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc4]
+  have hb16 : (blockHalf x y μ).toList.length = 16 := by rw [blockHalf_length]; simp [x, foldInputsOf, hrow5]
+  have ev := verifyWith_honest_block g inst hr hf (by rw [hl]; rfl) claim reads hreads wCom.commitment
+    qCom.commitment (blockCoefficients x y) (blockHalf x y μ).toList hc4 hb16
+  rw [hp, ← hfn] at ev
+  have hbh : blockHalf x y μ = bArray (at! (foldValues x).toArray) (2 ^ (inst.circuit.logRow - 1))
+      (at! (digits t inst.circuit.logN) (inst.circuit.logRow - 1) + μ) := blockHalf_eq x y μ
+  have ev' : Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim
+      (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ coefBytes x y ++ halfBytes x y μ)) =
+      blockTail inst.spec (honestHead publicInput reads wCom.commitment qCom.commitment α γ t)
+        (blockCoefficients x y) μ (blockHalf x y μ).toList.toArray
+        (Pi1.challengeOf (kg g (kg g (st3 ++ coefBytes x y) ++ halfBytes x y μ))) := ev
+  rw [Array.toArray_toList, hbh] at ev'
+  exact ⟨α, γ, t, μ, _, rfl, hwW, hqW, blockXOf_honest g inst hr claim reads hreads wCom.commitment qCom.commitment
+    (coefBytes x y) (halfBytes x y μ) hC publicInput hp, ev'⟩
+
 end Alg
 
 open Alg
@@ -166,86 +276,20 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
   intro reduced hred
   have S := hF.shape
   have h16 : minLogStack ≤ inst.circuit.logN := hF.logN_ge
-  have h24 : inst.circuit.logN ≤ 24 := hF.logN_le
   have hrow5 : inst.circuit.logRow = 5 := hl
   have hm16 : 16 ≤ inst.circuit.logN := h16
   have hrm : inst.circuit.logRow ≤ inst.circuit.logN := by omega
-  have hm : inst.circuit.logN + 2 ≤ extBasis := by unfold extBasis; omega
-  have h36 : inst.circuit.logN ≤ extBasis := by omega
-  have hfn : inst.spec.fold.name = Fold.block.name := by rw [hf]
-  -- the stream
-  have hs' : streamBlockOf g inst claim reads w = some (stream, wCom, qCom) := by
-    rw [← streamWith_eq_block g inst hf claim reads w]; exact hs
-  obtain ⟨hwW, hqW, rfl⟩ := streamBlockOf_some g hs'
-  set st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
-  set st2 := kg g (st1 ++ [])
-  set st3 := kg g (st2 ++ comBytes qCom.commitment)
-  set α := Pi1.challengeOf st1
-  set γ := Pi1.challengeOf st2
-  set t := Pi1.challengeOf st3
-  set x := foldInputsOf inst.circuit w t
-  set y := blockInputsOf inst claim reads α γ t
-  set μ := Pi1.challengeOf (kg g (st3 ++ coefBytes x y))
-  -- the head
-  have ehd : headOf (fun x ↦ pure (g x)) inst claim
-      (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ (coefBytes x y ++ halfBytes x y μ)) =
-      some (honestHead publicInput reads wCom.commitment qCom.commitment α γ t) :=
-    headOf_honest g inst hr claim reads hreads wCom.commitment qCom.commitment _ publicInput hp
-  rw [← List.append_assoc] at ehd
-  rw [ehd] at hh
-  obtain rfl := Option.some.inj hh
-  set head := honestHead publicInput reads wCom.commitment qCom.commitment α γ t
-  -- the verifier
-  have hc4 := blockCoefficients_length x y
-  have hb16 : (blockHalf x y μ).toList.length = 16 := by rw [blockHalf_length]; simp [x, foldInputsOf, hrow5]
-  have ev := verifyWith_honest_block g inst hr hf (by rw [hl]; rfl) claim reads hreads wCom.commitment
-    qCom.commitment (blockCoefficients x y) (blockHalf x y μ).toList hc4 hb16
-  rw [hp, ← hfn] at ev
-  have ev' : Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim
-      (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ coefBytes x y ++ halfBytes x y μ)) =
-      blockTail inst.spec head (blockCoefficients x y) μ (blockHalf x y μ).toList.toArray
-        (Pi1.challengeOf (kg g (kg g (st3 ++ coefBytes x y) ++ halfBytes x y μ))) := ev
-  rw [ev'] at hred
-  rw [Array.toArray_toList] at hred
-  -- the scalars, the line, the cubic
-  have hscal := scalarsOf_honest inst.spec hr publicInput reads hreads wCom.commitment qCom.commitment α γ t
-  have hys : y.scalars.toList = head.scalars := by
-    show (publicScalars inst.spec claim reads).toList = head.scalars
-    rw [← hscal]
-    unfold publicScalars scalarsOf
-    rw [hp]
-    simp
-  have hbh : blockHalf x y μ = bArray (at! (foldValues x).toArray) (2 ^ (inst.circuit.logRow - 1))
-      (at! (digits t inst.circuit.logN) (inst.circuit.logRow - 1) + μ) := blockHalf_eq x y μ
-  have hhead : blockHead y = tailHeadOf head.scalars head.alpha head.gamma head.t := by
-    unfold blockHead tailHeadOf
-    rw [hys]
-    rfl
-  have hspec : y.spec = VerifierSpec.of inst.circuit := rfl
-  have hrole : ∀ gr ∈ (VerifierSpec.of inst.circuit).groups, gr.role = 0 := groupsOf_role _ (by omega)
-  have hr1 : 1 ≤ (VerifierSpec.of inst.circuit).logRow := by show 1 ≤ inst.circuit.logRow; omega
-  have hP : cubicOf (blockCoefficients x y) = blockPoly (VerifierSpec.of inst.circuit)
-      (tailHeadOf head.scalars head.alpha head.gamma head.t) (at! (foldValues x).toArray) (sigmaAt x) :=
-    blockCoefficients_cubic x y (blockPoly_natDegree _ _ _) fun ν ↦ by
-      rw [blockCubicAt_eq x y rfl ν, hspec, hhead, (blockPoly_spec _ _ _ hd hrole hr1).2]
-  -- the poles
-  have h1 : ∀ i < 2 ^ inst.circuit.logN, α + omega i ≠ 0 := fun i hi h0 ↦ by
-    refine hα (mem_union_left _ (mem_union_left _ (mem_image.mpr ⟨i, mem_range.mpr hi, ?_⟩)))
-    rw [show head.alpha = α from rfl, CharTwo.add_eq_zero.mp h0]; rfl
-  have h2 : ∀ i < 2 ^ inst.circuit.logN, α + omega (inst.circuit.sigma.getD i 0) ≠ 0 := fun i hi h0 ↦ by
-    refine hα (mem_union_left _ (mem_union_right _ (mem_image.mpr ⟨i, mem_range.mpr hi, ?_⟩)))
-    rw [show head.alpha = α from rfl, CharTwo.add_eq_zero.mp h0]; rfl
-  have hσ : ∀ i < 2 ^ inst.circuit.logN,
-      inst.circuit.sigma.getD i 0 ∈ tags (2 ^ inst.circuit.logN) (pubJ inst.circuit) (tauAll inst.circuit) := by
-    intro i hi
-    obtain ⟨hlt, he⟩ := sigmaOf_spec inst (hF.sigma i hi)
-    have e := omega_injOn cantorOK hlt (hσb i hi) (he.symm.trans (sigmaPoly_eval_omega h16 h36 hi))
-    rw [← e]
-    exact hF.tags i hi
-  have htop := hCOf_top_all S w hH.1 _ hsat hσ h1 h2 γ
-  rw [hscal] at htop
-  obtain ⟨hset, hwv, hqv⟩ := blockTail_claims_honest S (by omega) hrm h16 hm hd hF.groupsInRow w hH.1 head
-    (blockCoefficients x y) μ _ reduced hP (by rw [hbh] at hred; exact hred) h1 h2 htop
+  have hm : inst.circuit.logN + 2 ≤ extBasis := by have := hF.logN_le; unfold extBasis; omega
+  obtain ⟨α, γ, t, μ, ρ, rfl, hwW, hqW, -, ev⟩ :=
+    block_run_honest g inst claim reads w publicInput stream wCom qCom head hf hp hr hl hreads hs hh
+  rw [ev] at hred
+  -- the claims, by the honest top coefficient `c(α)` of `h` off the poles
+  have htop := hCOf_top_honest hF hσb hH hsat hα γ
+  rw [scalarsOf_honest inst.spec hr publicInput reads hreads wCom.commitment qCom.commitment α γ t] at htop
+  obtain ⟨hset, hwv, hqv⟩ := blockTail_claims_honest S (by omega) hrm h16 hm hd hF.groupsInRow w hH.1 _ _ μ ρ reduced
+    (blockCoefficients_honest inst claim reads publicInput w hp hr hl hreads hd _ _ α γ t) hred
+    (poles_of_not_mem_alphaBad hα).1 (poles_of_not_mem_alphaBad hα).2 htop
+  -- the lengths and the commitments
   obtain ⟨hlw, hls, hlq⟩ := blockTail_lengths hred hrm hm16
   obtain ⟨ewr, ewo, eqr, eqo, ehs⟩ := Alg.blockTail_head hred
   have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
@@ -277,98 +321,17 @@ theorem block_exists (inst : Instance) (g : KeccakState → KeccakState) (claim 
     (hx : ∀ x, blockXOf (fun x ↦ pure (g x)) inst claim stream = some x →
       x ∉ xBadBlock inst.circuit w head.alpha head.gamma head.t) :
     ∃ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced := by
-  have S := hF.shape
   have h16 : minLogStack ≤ inst.circuit.logN := hF.logN_ge
   have h24 : inst.circuit.logN ≤ 24 := hF.logN_le
   have hrow5 : inst.circuit.logRow = 5 := hl
   have hm16 : 16 ≤ inst.circuit.logN := h16
-  have hrm : inst.circuit.logRow ≤ inst.circuit.logN := by omega
-  have h36 : inst.circuit.logN ≤ extBasis := by unfold extBasis; omega
-  have hfn : inst.spec.fold.name = Fold.block.name := by rw [hf]
-  -- the stream
-  have hs' : streamBlockOf g inst claim reads w = some (stream, wCom, qCom) := by
-    rw [← streamWith_eq_block g inst hf claim reads w]; exact hs
-  obtain ⟨-, -, rfl⟩ := streamBlockOf_some g hs'
-  set st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
-  set st2 := kg g (st1 ++ [])
-  set st3 := kg g (st2 ++ comBytes qCom.commitment)
-  set α := Pi1.challengeOf st1
-  set γ := Pi1.challengeOf st2
-  set t := Pi1.challengeOf st3
-  set x := foldInputsOf inst.circuit w t
-  set y := blockInputsOf inst claim reads α γ t
-  set μ := Pi1.challengeOf (kg g (st3 ++ coefBytes x y))
-  -- the head
-  have ehd : headOf (fun x ↦ pure (g x)) inst claim
-      (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ (coefBytes x y ++ halfBytes x y μ)) =
-      some (honestHead publicInput reads wCom.commitment qCom.commitment α γ t) :=
-    headOf_honest g inst hr claim reads hreads wCom.commitment qCom.commitment _ publicInput hp
-  rw [← List.append_assoc] at ehd
-  rw [ehd] at hh
-  obtain rfl := Option.some.inj hh
-  set head := honestHead publicInput reads wCom.commitment qCom.commitment α γ t
-  -- `x` drawn
-  have hc4 := blockCoefficients_length x y
-  have hC : (coefBytes x y).length = 96 := by
-    simp [coefBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc4]
-  have hμx := blockXOf_honest g inst hr claim reads hreads wCom.commitment qCom.commitment (coefBytes x y)
-    (halfBytes x y μ) hC publicInput hp
-  have hxb := hx μ hμx
-  -- the verifier
-  have hb16 : (blockHalf x y μ).toList.length = 16 := by rw [blockHalf_length]; simp [x, foldInputsOf, hrow5]
-  have ev := verifyWith_honest_block g inst hr hf (by rw [hl]; rfl) claim reads hreads wCom.commitment
-    qCom.commitment (blockCoefficients x y) (blockHalf x y μ).toList hc4 hb16
-  rw [hp, ← hfn] at ev
-  have ev' : Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim
-      (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ coefBytes x y ++ halfBytes x y μ)) =
-      blockTail inst.spec head (blockCoefficients x y) μ (blockHalf x y μ).toList.toArray
-        (Pi1.challengeOf (kg g (kg g (st3 ++ coefBytes x y) ++ halfBytes x y μ))) := ev
-  rw [ev', Array.toArray_toList]
-  -- the cubic
-  have hscal := scalarsOf_honest inst.spec hr publicInput reads hreads wCom.commitment qCom.commitment α γ t
-  have hys : y.scalars.toList = head.scalars := by
-    show (publicScalars inst.spec claim reads).toList = head.scalars
-    rw [← hscal]
-    unfold publicScalars scalarsOf
-    rw [hp]
-    simp
-  have hbh : blockHalf x y μ = bArray (at! (foldValues x).toArray) (2 ^ (inst.circuit.logRow - 1))
-      (at! (digits t inst.circuit.logN) (inst.circuit.logRow - 1) + μ) := blockHalf_eq x y μ
-  have hhead : blockHead y = tailHeadOf head.scalars head.alpha head.gamma head.t := by
-    unfold blockHead tailHeadOf
-    rw [hys]
-    rfl
-  have hspec : y.spec = VerifierSpec.of inst.circuit := rfl
-  have hrole : ∀ gr ∈ (VerifierSpec.of inst.circuit).groups, gr.role = 0 := groupsOf_role _ (by omega)
-  have hr1 : 1 ≤ (VerifierSpec.of inst.circuit).logRow := by show 1 ≤ inst.circuit.logRow; omega
-  have hP : cubicOf (blockCoefficients x y) = blockPoly (VerifierSpec.of inst.circuit)
-      (tailHeadOf head.scalars head.alpha head.gamma head.t) (at! (foldValues x).toArray) (sigmaAt x) :=
-    blockCoefficients_cubic x y (blockPoly_natDegree _ _ _) fun ν ↦ by
-      rw [blockCubicAt_eq x y rfl ν, hspec, hhead, (blockPoly_spec _ _ _ hd hrole hr1).2]
-  -- the degenerate challenges
-  have ht1 : head.t ∉ tBad inst.circuit head.alpha := fun h ↦ ht (mem_union_left _ h)
-  have hW : (wPoly inst.circuit.logN w).eval head.t ≠ 0 := by
-    intro h0
-    refine ht (mem_union_right _ ?_)
-    simp only [h24, ↓reduceIte]
-    rw [Multiset.mem_toFinset, mem_roots hw0]
-    exact h0
-  have hμ1 : μ ≠ 1 := fun h ↦ hxb (by rw [h]; exact mem_insert_self _ _)
-  set L := lineCellPoly (VerifierSpec.of inst.circuit) head (at! (foldValues x).toArray) 0 with hL
-  have hL0 : L ≠ 0 := by
-    intro h0
-    have : L.eval 0 = (wPoly inst.circuit.logN w).eval head.t := lineCell0_eval_zero hrm h16 h36 (by omega) w head
-    rw [h0, Polynomial.eval_zero] at this
-    exact hW this.symm
-  have hu : L.eval μ ≠ 0 := by
-    intro h0
-    refine hxb (mem_insert_of_mem ?_)
-    rw [Multiset.mem_toFinset]
-    exact (mem_roots hL0).mpr h0
-  obtain ⟨red, hred⟩ := blockTail_exists_honest S (by omega) h16 h24 hd w head (blockCoefficients x y) μ
-    (Pi1.challengeOf (kg g (kg g (st3 ++ coefBytes x y) ++ halfBytes x y μ))) hP hα ht1 hμ1 hu
-  rw [hbh]
-  exact ⟨red, hred⟩
+  obtain ⟨α, γ, t, μ, ρ, rfl, -, -, hμx, ev⟩ :=
+    block_run_honest g inst claim reads w publicInput stream wCom qCom head hf hp hr hl hreads hs hh
+  rw [ev]
+  obtain ⟨hμ1, hu⟩ := lineCell_ne_zero_of_not_mem (by omega) h16 h24 (by omega) w hw0 _ μ ht (hx μ hμx)
+  exact blockTail_exists_honest hF.shape (by omega) h16 h24 hd w _ _ μ ρ
+    (blockCoefficients_honest inst claim reads publicInput w hp hr hl hreads hd _ _ α γ t) hα
+    (fun h ↦ ht (mem_union_left _ h)) hμ1 hu
 
 /-- **(B) on the block fold** (`AlgebraFactsBlock`): off `alphaBad`, `tBadBlock` and `xBadBlock` the honest stream
 is reduced, and any reduction names the commitments and the reads, its claims holding on the committed words. -/

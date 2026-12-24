@@ -18,9 +18,9 @@ one (the line `bLine` through the true fold values at `w_(r−1) + x`); their si
 
 **D8t's chain** (`values_satAll`): at challenges outside the bad sets, where the reduction accepted and π2's claims
 hold, π2's relation with every public term holds (`SatAll`): `ρ` makes the fold values the true ones, so the cells are
-`w(t + ω_x)`; the setup's claim is `σ(t)`; `Q`'s is the slots' (`SlotsValue`); so `I(t) = 0`
-(`Pi2.Piop.d8t_identity`); `t` makes `I = 0`, which gives the state after `α, γ` (`lcAll_of_iPoly`), which `α, γ`
-make the relation.
+`w(t + ω_x)`; the setup's claim is `σ(t)` (`setup_claim_sigma`); `Q`'s is the slots' (`quotient_value_of`); so
+`I(t) = 0` (`Pi2.Piop.d8t_identity`); `t` makes `I = 0`, which gives the state after `α, γ` (`lcAll_of_iPoly`), which
+`α, γ` make the relation (`satAll_of_identity`, shared with S32's chain).
 -/
 
 @[expose] public section
@@ -252,7 +252,7 @@ theorem quotient_claim_slots_of {n m : ℕ} (hn : n = m + 4) {t alpha sigmaT den
   subst hn
   exact quotient_claim_slots hm hall Q
 
-/-! ## D8t's chain -/
+/-! ## The chains' common steps -/
 
 /-- At an instance with `Facts`, `W`'s shape has `logN` variables. -/
 theorem witnessVars (hf : Facts inst) : inst.circuit.witnessShape.n = inst.circuit.logN := by
@@ -265,6 +265,53 @@ theorem setupVars (hf : Facts inst) : inst.circuit.setupShape.n = inst.circuit.l
 /-- At an instance with `Facts`, `Q`'s shape has `logN + 4` variables. -/
 theorem quotientVars (hf : Facts inst) : (quotientShape inst.circuit).n = inst.circuit.logN + 4 := by
   show max _ _ = _; unfold minLogStack; have := hf.logN_ge; omega
+
+/-- **The setup's claim at `t`'s digits is `σ(t)`**, where it holds: its value is the setup's polynomial at `t`. -/
+theorem setup_claim_sigma (hf : Facts inst) {t sigma : E} {red : Reduced}
+    (hset : red.setup = (padded ((digits t inst.circuit.logN).toList.take inst.circuit.logN)
+      (stackVars inst.circuit.logN).2.2, sigma))
+    (hS : Holds (setupWords inst.circuit) red.setup) : sigma = (sigmaPolyOf inst).eval t := by
+  rw [sigmaPolyOf, ← setup_claim_eval_of (setupVars inst hf) hf.logN_ge (setupWords inst.circuit) t]
+  unfold Holds at hS
+  rw [hset] at hS
+  exact hS.symm
+
+/-- **`Q`'s claim value**, where its claim (`quotientPure` at `t`'s digits, its denominator nonzero) holds, is
+`SlotsValue` at `Q`'s four slot polynomials at `t`. -/
+theorem quotient_value_of (hf : Facts inst) (Q : QWords inst) {t alpha sigmaT den cDen : E}
+    {num1 : E → E → E → E → E} (hall : quotientAll (digits t inst.circuit.logN) alpha t sigmaT den cDen ≠ 0)
+    {q : Spec.Pi2.Claim} (hq : q = quotientPure (digits t inst.circuit.logN) alpha t sigmaT den cDen num1)
+    (hQ : Holds Q q) :
+    q.2 = SlotsValue extScale t (sq^[inst.circuit.logN] t)
+      (t * sq^[inst.circuit.logN] t / ((alpha + t) * (alpha + sigmaT) + t * sq^[inst.circuit.logN] t))
+      (t * sq^[inst.circuit.logN] t * sq^[inst.circuit.logN] t /
+        ((alpha + t) * (alpha + sigmaT) + t * sq^[inst.circuit.logN] t * sq^[inst.circuit.logN] t))
+      ((hPolyOf inst Q).eval t) ((slotPoly inst.circuit.logN (tableOf Q.toList) 1).eval t)
+      ((slotPoly inst.circuit.logN (tableOf Q.toList) 2).eval t) ((gPolyOf inst Q).eval t) := by
+  subst hq
+  rw [← hQ]
+  exact quotient_claim_slots_of (quotientVars inst hf) (by have := hf.logN_ge; omega) hall Q
+
+/-- **The relation from the identity at `t`**: off the bad `α`, `γ` and `t`, `I(t) = 0` gives π2's relation with
+every public term: `I = 0` (`t` not bad), so the state after `α, γ` (`lcAll_of_iPoly`), which `α, γ` not bad make the
+relation (`not_lcAll_of_good`). -/
+theorem satAll_of_identity (hf : Facts inst) {scalars : List E} {W : WWords inst} {Q : QWords inst} {α γ t : E}
+    (h1 : ¬ badSets.alpha inst scalars W α) (h2 : ¬ badSets.gamma inst scalars W α γ)
+    (h3 : ¬ badSets.t inst scalars W α γ Q t) (hI : (iPolyOf inst scalars W α γ Q).eval t = 0) :
+    SatAll inst.circuit (sigmaOf inst) scalars (wPolyOf inst W) := by
+  have hI0 : iPolyOf inst scalars W α γ Q = 0 := by
+    by_contra hne
+    exact h3 ⟨hf, hne, hI⟩
+  have hσP : ∀ i < 2 ^ inst.circuit.logN, (sigmaPolyOf inst).eval (omega i) = omega (sigmaOf inst i) :=
+    fun i hi ↦ (sigmaOf_spec inst (hf.sigma i hi)).2
+  have hlc : LcAll inst.circuit (sigmaOf inst) scalars (wPolyOf inst W) α γ :=
+    lcAll_of_iPoly inst.circuit (sigmaOf inst) scalars (wPolyOf inst W) hf.shape hf.tags hσP hI0
+      (natDegree_slotPoly_lt _ _ _)
+  by_contra hns
+  exact not_lcAll_of_good inst.circuit (sigmaOf inst) scalars (wPolyOf inst W)
+    (fun h ↦ h1 ⟨hf, h⟩) (fun h ↦ h2 ⟨hf, h⟩) hns hlc
+
+/-! ## D8t's chain -/
 
 /-- **D8t's chain**: off the bad sets, the reduction accepted and π2's claims holding, π2's relation holds. -/
 theorem values_satAll (hf : Facts inst) (hrow : inst.circuit.logRow < 5) (head : Head) (a : Array E)
@@ -294,38 +341,12 @@ theorem values_satAll (hf : Facts inst) (hrow : inst.circuit.logRow < 5) (head :
   have hcells : ∀ x < 2 ^ inst.circuit.logRow,
       at! (valuesCells (VerifierSpec.of inst.circuit) head a) x = (wPolyOf inst W).eval (head.t + omega x) :=
     fun x hx ↦ valuesCells_eq hr hext _ head a ha hx
-  -- the setup's claim
-  have hσ : sigmaT = (sigmaPolyOf inst).eval head.t := by
-    rw [sigmaPolyOf, ← setup_claim_eval_of (setupVars inst hf) hm16 (setupWords inst.circuit) head.t]
-    exact hS.symm
-  -- `Q`'s claim
-  have hQ' := quotient_claim_slots_of (quotientVars inst hf) (num1 := valuesNum1 (VerifierSpec.of inst.circuit) head a)
-    (by have := hf.logN_ge; omega) hall Q
-  have hQv : (valuesReduced (VerifierSpec.of inst.circuit) head a sigmaT rho).quotient.2 =
-      SlotsValue extScale head.t (sq^[inst.circuit.logN] head.t)
-        (head.t * sq^[inst.circuit.logN] head.t /
-          ((head.alpha + head.t) * (head.alpha + sigmaT) + head.t * sq^[inst.circuit.logN] head.t))
-        (head.t * sq^[inst.circuit.logN] head.t * sq^[inst.circuit.logN] head.t /
-          ((head.alpha + head.t) * (head.alpha + sigmaT) + head.t * sq^[inst.circuit.logN] head.t * sq^[inst.circuit.logN] head.t))
-        ((hPolyOf inst Q).eval head.t) ((slotPoly inst.circuit.logN (tableOf Q.toList) 1).eval head.t)
-        ((slotPoly inst.circuit.logN (tableOf Q.toList) 2).eval head.t) ((gPolyOf inst Q).eval head.t) := by
-    rw [← hQ]
-    exact hQ'
-  -- `I(t) = 0`, so `I = 0`
-  have hI := d8t_identity hf.shape hrow head a sigmaT rho (wPolyOf inst W) (sigmaPolyOf inst) (hPolyOf inst Q)
-    (slotPoly inst.circuit.logN (tableOf Q.toList) 1) (slotPoly inst.circuit.logN (tableOf Q.toList) 2) (gPolyOf inst Q) hall hcells hσ hQv
-  have hI0 : iPolyOf inst head.scalars W head.alpha head.gamma Q = 0 := by
-    by_contra hne
-    exact h3 ⟨hf, hne, hI⟩
-  -- the state after `α, γ`, then the relation
-  have hσP : ∀ i < 2 ^ inst.circuit.logN, (sigmaPolyOf inst).eval (omega i) = omega (sigmaOf inst i) :=
-    fun i hi ↦ (sigmaOf_spec inst (hf.sigma i hi)).2
-  have hlc : LcAll inst.circuit (sigmaOf inst) head.scalars (wPolyOf inst W) head.alpha head.gamma :=
-    lcAll_of_iPoly inst.circuit (sigmaOf inst) head.scalars (wPolyOf inst W) hf.shape hf.tags hσP hI0
-      (natDegree_slotPoly_lt _ _ _)
-  by_contra hns
-  exact not_lcAll_of_good inst.circuit (sigmaOf inst) head.scalars (wPolyOf inst W)
-    (fun h ↦ h1 ⟨hf, h⟩) (fun h ↦ h2 ⟨hf, h⟩) hns hlc
+  -- the setup's claim and `Q`'s, then `I(t) = 0`
+  have hσ := setup_claim_sigma inst hf rfl hS
+  have hQv := quotient_value_of inst hf Q (num1 := valuesNum1 (VerifierSpec.of inst.circuit) head a) hall rfl hQ
+  exact satAll_of_identity inst hf h1 h2 h3 (d8t_identity hf.shape hrow head a sigmaT rho (wPolyOf inst W)
+    (sigmaPolyOf inst) (hPolyOf inst Q) (slotPoly inst.circuit.logN (tableOf Q.toList) 1)
+    (slotPoly inst.circuit.logN (tableOf Q.toList) 2) (gPolyOf inst Q) hall hcells hσ hQv)
 
 end Pi2.Sound
 

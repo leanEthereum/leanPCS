@@ -156,6 +156,36 @@ theorem mleAt_two (a : ℕ → E) (y : ℕ → E) :
   simp only [pow_zero, pow_one, add_zero, Nat.reduceAdd]
   ring
 
+/-- **The digits' product**: `∏_(k < m) (1 + sq^k(t)) = sq^m(t) / t`, where `sq^m(t) ≠ 0`. -/
+theorem prod_one_add_digits {t : E} {m : ℕ} (hz0 : sq^[m] t ≠ 0) :
+    ∏ k : Fin m, (1 + sq^[(k : ℕ)] t) = sq^[m] t / t := by
+  have ht0 : t ≠ 0 := digits_ne_zero hz0 (Nat.zero_le m)
+  rw [Fin.prod_univ_eq_prod_range (fun k ↦ 1 + sq^[k] t), eq_div_iff ht0]
+  have := prod_digits t 0 m (Nat.zero_le m)
+  simpa [Nat.Ico_zero_eq_range] using this
+
+/-- `1 + Y² ≠ 0`. -/
+theorem one_add_yE_sq_ne_zero : (1 : E) + yE ^ 2 ≠ 0 := by
+  have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
+  have : (1 : E) + yE ^ 2 = (1 + yE) ^ 2 := by linear_combination (-yE) * h2
+  rw [this]
+  exact pow_ne_zero 2 one_add_yE_ne_zero
+
+/-- **Low table `h`** of a table over `m + 4` variables (its words `k + 2^m h`): its polynomial at `t` over
+`sq^m(t) / t`. -/
+noncomputable def lowAt (m : ℕ) (A : ℕ → E) (t : E) (h : ℕ) : E :=
+  (QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ A (LeanVM.Protocol.Whir.bitsToNat b + 2 ^ m * h))).eval t /
+    (sq^[m] t / t)
+
+/-- **A slot's polynomial at `t`** is its four limbs' low tables on `1, Y, Y², Y³`, times `sq^m(t) / t`. -/
+theorem slotPoly_eval {m : ℕ} (A : ℕ → E) {t : E} (hz0 : sq^[m] t ≠ 0) (ht0 : t ≠ 0) (s : ℕ) :
+    (slotPoly m A s).eval t = (sq^[m] t / t) * (lowAt m A t s + yE * lowAt m A t (s + 4) +
+      yE ^ 2 * lowAt m A t (s + 8) + yE ^ 3 * lowAt m A t (s + 12)) := by
+  unfold slotPoly lowAt
+  simp only [sum_range_succ, sum_range_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
+    zero_add, pow_zero, pow_one, mul_zero, add_zero, mul_one, Nat.reduceMul]
+  field_simp
+
 /-- **The claim on `Q` through the slots.** -/
 theorem quotient_claim_slots {t alpha sigmaT den cDen : E} {num1 : E → E → E → E → E} {m : ℕ} (hm : 12 ≤ m)
     (hall : quotientAll (digits t m) alpha t sigmaT den cDen ≠ 0) (Q : Vector K (2 ^ (m + 4))) :
@@ -170,6 +200,7 @@ theorem quotient_claim_slots {t alpha sigmaT den cDen : E} {num1 : E → E → E
     rw [digits_size, Nat.add_sub_cancel, at!, digits_getD _ _ le_rfl]
   have hz0 : sq^[m] t ≠ 0 := by
     intro h; apply hall; unfold quotientAll; rw [hz, h]; ring
+  have ht0 : t ≠ 0 := digits_ne_zero hz0 (Nat.zero_le m)
   rw [quotientPoint_eq hm hall, multilinearEval_eq_mleAt Q _ (by simp), mleAt_add_sum m 4]
   set A := tableOf Q.toList
   set pt := (List.range m).map (fun l ↦ sq^[l] t / (1 + sq^[l] t)) ++
@@ -187,50 +218,25 @@ theorem quotient_claim_slots {t alpha sigmaT den cDen : E} {num1 : E → E → E
     simp
   -- each low table's extension is its polynomial at `t` over `Π (1 + w_l)`
   have hht : ∀ k : Fin m, 1 + sq^[(k : ℕ)] t ≠ 0 := fun k ↦ one_add_digits_ne_zero hz0 k.isLt
-  have hmle : ∀ h, mleAt m (fun k ↦ A (k + 2 ^ m * h)) (fun l ↦ pt.getD l 0) =
-      (QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ A (LeanVM.Protocol.Whir.bitsToNat b + 2 ^ m * h))).eval t /
-        ∏ k : Fin m, (1 + sq^[(k : ℕ)] t) := fun h ↦ by
-    rw [mleAt_eq_qsMle, ← QuotientSecurity.mle_eq_tablePoly_eval _ t hht]
+  have hmle : ∀ h, mleAt m (fun k ↦ A (k + 2 ^ m * h)) (fun l ↦ pt.getD l 0) = lowAt m A t h := fun h ↦ by
+    rw [lowAt, ← prod_one_add_digits hz0, mleAt_eq_qsMle, ← QuotientSecurity.mle_eq_tablePoly_eval _ t hht]
     congr 1
     funext k
     exact hlow k k.isLt
-  have hprod : ∏ k : Fin m, (1 + sq^[(k : ℕ)] t) = sq^[m] t / t := by
-    have ht0 : t ≠ 0 := digits_ne_zero hz0 (Nat.zero_le m)
-    rw [Fin.prod_univ_eq_prod_range (fun k ↦ 1 + sq^[k] t), eq_div_iff ht0]
-    have := prod_digits t 0 m (Nat.zero_le m)
-    simpa [Nat.Ico_zero_eq_range] using this
-  have ht0 : t ≠ 0 := digits_ne_zero hz0 (Nat.zero_le m)
-  have hY : (1 : E) + yE ≠ 0 := one_add_yE_ne_zero
-  have hY2 : (1 : E) + yE ^ 2 ≠ 0 := by
-    have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
-    have : (1 : E) + yE ^ 2 = (1 + yE) ^ 2 := by linear_combination (-yE) * h2
-    rw [this]; exact pow_ne_zero 2 hY
-  set T : ℕ → E := fun h ↦
-    (QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ A (LeanVM.Protocol.Whir.bitsToNat b + 2 ^ m * h))).eval t /
-      (sq^[m] t / t) with hT
-  have hmle' : ∀ h, mleAt m (fun k ↦ A (k + 2 ^ m * h)) (fun l ↦ pt.getD l 0) = T h := fun h ↦ by
-    rw [hmle, hprod]
-  have hD : sq^[m] t / t ≠ 0 := div_ne_zero hz0 ht0
-  have hslot : ∀ s, (slotPoly m A s).eval t =
-      (sq^[m] t / t) * (T s + yE * T (s + 4) + yE ^ 2 * T (s + 8) + yE ^ 3 * T (s + 12)) := by
-    intro s
-    unfold slotPoly
-    simp only [sum_range_succ, sum_range_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
-      zero_add, pow_zero, pow_one, mul_zero, add_zero, mul_one, Nat.reduceMul, hT]
-    field_simp
-  clear_value T
-  have hV : ∀ s, mleAt 2 (fun h ↦ T (s + 2 ^ 2 * h)) (fun l ↦ pt.getD (m + (2 + l)) 0) =
+  -- the top two bits of each slot, then the slots
+  have hV : ∀ s, mleAt 2 (fun h ↦ lowAt m A t (s + 2 ^ 2 * h)) (fun l ↦ pt.getD (m + (2 + l)) 0) =
       extScale * (t / sq^[m] t) * (slotPoly m A s).eval t := by
     intro s
     rw [mleAt_two]
     simp only [Nat.reducePow, Nat.reduceMul, mul_zero, mul_one, add_zero]
     rw [hhigh 2 (by norm_num), hhigh 3 (by norm_num)]
     simp only [List.getD_cons_zero, List.getD_cons_succ]
-    rw [show yE * yE = yE ^ 2 from (pow_two yE).symm, QuotientSecurity.limbs_combine hY hY2, hslot s]
+    rw [show yE * yE = yE ^ 2 from (pow_two yE).symm,
+      QuotientSecurity.limbs_combine one_add_yE_ne_zero one_add_yE_sq_ne_zero, slotPoly_eval A hz0 ht0 s]
     unfold extScale extension
     simp only [show yE * yE = yE ^ 2 from (pow_two yE).symm]
     field_simp
-  simp only [hmle']
+  simp only [hmle]
   rw [show (4 : ℕ) = 2 + 2 from rfl, mleAt_split 2 _ _ 2, mleAt_two]
   simp only [hV]
   rw [hhigh 0 (by norm_num), hhigh 1 (by norm_num)]
