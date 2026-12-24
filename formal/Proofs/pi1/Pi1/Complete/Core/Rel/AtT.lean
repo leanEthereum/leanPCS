@@ -6,6 +6,11 @@ public import Pi1.Complete.Core.Rel.AtT.Chunks
 public import Pi1.Complete.Core.Rel.AtT.Tree
 public import Pi1.Complete.Core.Rel.AtT.Leaf
 public import Pi1.Complete.Core.Rel.AtT.Constraint
+public import Pi1.Complete.Core.Rel.AtT.Constraint.Steps
+public import Pi1.Complete.Core.Rel.AtT.Constraint2
+public import Pi1.Complete.Core.Rel.AtT.Constraint.Parts
+public import Pi1.Complete.Core.Rel.AtT.Constraint.Honest
+public import Pi1.Complete.Core.Rel.AtT.Constraint.Sha3
 
 /-!
 # The quotient identities at `t`
