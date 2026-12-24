@@ -55,7 +55,7 @@ noncomputable def blockPoly (r : ℕ) (heap : Array E) (pos : ℕ) : E[X] :=
 
 theorem size_extract_block {r : ℕ} {heap : Array E} {pos : ℕ} (h : pos + 2 ^ r ≤ heap.size) :
     (heap.extract pos (pos + 2 ^ r)).size = 2 ^ r := by
-  rw [Array.size_extract, Nat.min_eq_left h]; omega
+  rw [Array.size_extract, Nat.min_eq_left h, Nat.add_sub_cancel_left]
 
 theorem natDegree_blockPoly_lt (r : ℕ) (heap : Array E) (pos : ℕ) : (blockPoly r heap pos).natDegree < 2 ^ r :=
   natDegree_nov_lt _ _

@@ -39,7 +39,7 @@ noncomputable def bcPrintP (w : Array E) (β : E) (S : ℕ → E[X]) : E[X] := C
 theorem bcPrintP_eval (w : Array E) (β : E) (S : ℕ → E[X]) (x : E) :
     (bcPrintP w β S).eval x = bytecodePrint w β fun s ↦ (S s).eval x := by
   rw [bytecodePrint_eq_sum]
-  simp only [bcPrintP, eval_add, eval_C, eval_finset_sum, eval_mul]
+  simp only [bcPrintP, Polynomial.eval_add, Polynomial.eval_C, Polynomial.eval_finsetSum, Polynomial.eval_mul]
 
 theorem bcPrintP_natDegree {w : Array E} {β : E} {S : ℕ → E[X]} {n : ℕ} (hn : 0 < n)
     (hS : ∀ s, (S s).natDegree < n) : (bcPrintP w β S).natDegree < n := by
@@ -121,9 +121,9 @@ theorem bcPiece_spec {lb : ℕ} (hlb : lb ≤ basisSize) {slots : ℕ → Array 
       simp only [Option.getD_some, if_neg h2]
       exact ofK_valuesOnK hlb _ (hsz s hs) hdiv hlt hi
   rw [bytecodePrint_congr w β (hslot _ _ (ofK_valuesOnK hlb _ hfin hdiv hlt hi).symm),
-    bytecodePrint_congr w β (hslot 1 1 eval_one), blockPoly_valuesOnE hlb hpos hdiv hlt hi]
+    bytecodePrint_congr w β (hslot 1 1 Polynomial.eval_one), blockPoly_valuesOnE hlb hpos hdiv hlt hi]
   unfold bcNum
-  rw [eval_add, eval_mul, bcPrintP_eval, bcPrintP_eval]
+  rw [Polynomial.eval_add, Polynomial.eval_mul, bcPrintP_eval, bcPrintP_eval]
 
 /-! ## Exactness -/
 
@@ -152,16 +152,16 @@ theorem bytecodeLeafQuotient_exact {lb : ℕ} (hlb : 2 ≤ lb) (hlb30 : lb ≤ 3
 /-! ## On the honest trace -/
 
 /-- The honest slots' columns (`c2Of`'s `slots`). -/
-def honestSlots (lb : ℕ) (program : KeccakVm.Program) : Array (Array K) :=
+def honestSlots (lb : ℕ) (program : Spec.KeccakVm.Program) : Array (Array K) :=
   Array.ofFn (n := 16) fun s ↦ novelK lb (Array.ofFn (n := 2 ^ lb) fun i ↦ tupleSlotOf program.tuples s.val i.val)
 
-theorem honestSlots_getD (lb : ℕ) (program : KeccakVm.Program) {s : ℕ} (hs : s < 16) :
+theorem honestSlots_getD (lb : ℕ) (program : Spec.KeccakVm.Program) {s : ℕ} (hs : s < 16) :
     (honestSlots lb program).getD s #[] =
       novelK lb (Array.ofFn (n := 2 ^ lb) fun i ↦ tupleSlotOf program.tuples s i.val) := by
   unfold honestSlots; rw [getD_ofFn _ hs]
 
 /-- **The bytecode's leaf numerator vanishes on `V_lb`** at a bytecode block of a heap with its facts. -/
-theorem bcNum_vanishes {trace : Trace} {program : KeccakVm.Program} {weights : Array E} {beta : E}
+theorem bcNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
     {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .bytecode) (hbr : b.r = trace.shape.logBytecode)
     (hlb : trace.shape.logBytecode ≤ basisSize) :
@@ -169,9 +169,9 @@ theorem bcNum_vanishes {trace : Trace} {program : KeccakVm.Program} {weights : A
       ((honestSlots trace.shape.logBytecode program).getD · #[]) (novelK trace.shape.logBytecode trace.bytecodeFinal)
         (blockPoly trace.shape.logBytecode heap b.position) weights beta).eval (ofK (point j)) = 0 := by
   intro j hj
-  set lb := trace.shape.logBytecode
-  have hpos : b.position + 2 ^ lb ≤ heap.size := by
+  have hpos : b.position + 2 ^ trace.shape.logBytecode ≤ heap.size := by
     rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
+  set lb := trace.shape.logBytecode
   have hslot : ∀ (two : E[X]) (count : K), two.eval (ofK (point j)) = ofK count → ∀ s < 16,
       (slotPolys lb ((honestSlots lb program).getD · #[]) two s).eval (ofK (point j)) =
         ofK (if s = 2 then count else tupleSlotOf program.tuples s j) := by
@@ -179,18 +179,19 @@ theorem bcNum_vanishes {trace : Trace} {program : KeccakVm.Program} {weights : A
     unfold slotPolys
     split_ifs with h2
     · exact htwo
-    · rw [honestSlots_getD lb program hs, memPoly_novelK hlb _ hj, getD_ofFn _ hj]
+    · dsimp only
+      rw [honestSlots_getD lb program hs, memPoly_novelK hlb _ hj, getD_ofFn _ hj]
   have hleaf := hH.leaf b hb j (by rw [hbr]; exact hj)
   rw [hleaves] at hleaf
   unfold bcNum
-  rw [eval_add, eval_mul, bcPrintP_eval, bcPrintP_eval, blockPoly_eval hlb hpos hj,
+  rw [Polynomial.eval_add, Polynomial.eval_mul, bcPrintP_eval, bcPrintP_eval, blockPoly_eval hlb hpos hj,
     bytecodePrint_congr weights beta (hslot _ (trace.bytecodeFinal.getD j 0) (memPoly_novelK hlb _ hj)),
-    bytecodePrint_congr weights beta (hslot 1 1 (by rw [eval_one, ofK_one']))]
+    bytecodePrint_congr weights beta (hslot 1 1 (by rw [Polynomial.eval_one, ofK_one']))]
   exact add_eq_zero_of_eq hleaf
 
 /-- **The bytecode's leaf quotient on the honest trace** (`c2Of`'s arguments, a bytecode block of the heap): exact, its
 check holds, it fits. -/
-theorem bytecodeLeafQuotient_honest {trace : Trace} {program : KeccakVm.Program} {weights : Array E} {beta : E}
+theorem bytecodeLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
     {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .bytecode) (hbr : b.r = trace.shape.logBytecode)
     (hlb : 2 ≤ trace.shape.logBytecode) (hlb30 : trace.shape.logBytecode ≤ 30) :
@@ -206,10 +207,10 @@ theorem bytecodeLeafQuotient_honest {trace : Trace} {program : KeccakVm.Program}
           weights beta (2 ^ lb - 1)).holds = true ∧
       (bytecodeLeafQuotient lb slots final (coefficientsE lb 0 (heap.extract b.position (b.position + 2 ^ lb)))
           weights beta (2 ^ lb - 1)).fits = true := by
+  have hpos : b.position + 2 ^ trace.shape.logBytecode ≤ heap.size := by
+    rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   intro lb slots final
   have hlb36 : lb ≤ basisSize := by unfold basisSize; omega
-  have hpos : b.position + 2 ^ lb ≤ heap.size := by
-    rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   exact bytecodeLeafQuotient_exact hlb hlb30 (fun s hs ↦ by
       show ((honestSlots lb program).getD s #[]).size = _
       rw [honestSlots_getD lb program hs, novelK_size]) (novelK_size _ _) hpos weights beta

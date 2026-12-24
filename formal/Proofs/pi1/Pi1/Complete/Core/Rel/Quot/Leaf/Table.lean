@@ -59,28 +59,28 @@ theorem monoP_eval (m : List ℕ) (P : ℕ → E[X]) (x : E) :
     -- generalize the start
     suffices h : ∀ (a : E[X]) (b : E), a.eval x = b →
         (m.foldl (fun x i ↦ x * P i) a).eval x = m.foldl (fun y i ↦ y * (P i).eval x) b by
-      exact h _ _ (by rw [eval_mul, eval_C])
+      exact h _ _ (by rw [Polynomial.eval_mul, Polynomial.eval_C])
     clear ih this
     induction m with
     | nil => intro a b h; simpa using h
     | cons k m ih2 =>
       intro a b h
       rw [List.foldl_cons, List.foldl_cons]
-      exact ih2 _ _ (by rw [eval_mul, h])
+      exact ih2 _ _ (by rw [Polynomial.eval_mul, h])
 
 theorem formP_eval (f : Form) (P : ℕ → E[X]) (x : E) : (formP f P).eval x = formAt f fun i ↦ (P i).eval x := by
   unfold formP formAt
   suffices h : ∀ (l : List (List ℕ × E)) (a : E[X]) (b : E), a.eval x = b →
       (l.foldl (fun acc t ↦ acc + monoP t.1 t.2 P) a).eval x =
         l.foldl (fun acc (mc : List ℕ × E) ↦ acc + mc.1.foldl (fun y i ↦ y * (P i).eval x) mc.2) b by
-    exact h _ 0 0 eval_zero
+    exact h _ 0 0 Polynomial.eval_zero
   intro l
   induction l with
   | nil => intro a b h; simpa using h
   | cons t l ih =>
     intro a b h
     rw [List.foldl_cons, List.foldl_cons]
-    exact ih _ _ (by rw [eval_add, h, monoP_eval])
+    exact ih _ _ (by rw [Polynomial.eval_add, h, monoP_eval])
 
 theorem fingerprintP_eval (tuple : List Form) (w : Array E) (β : E) (P : ℕ → E[X]) (x : E) :
     (fingerprintP tuple w β P).eval x = fingerprintAt tuple w β fun i ↦ (P i).eval x := by
@@ -89,7 +89,7 @@ theorem fingerprintP_eval (tuple : List Form) (w : Array E) (β : E) (P : ℕ �
       (l.foldl (fun acc fs ↦ if fs.2 < w.size then acc + C (w.getD fs.2 0) * formP fs.1 P else acc) a).eval x =
         l.foldl (fun acc (fs : Form × ℕ) ↦ if fs.2 < w.size then acc + w.getD fs.2 0 * formAt fs.1
           (fun i ↦ (P i).eval x) else acc) b by
-    exact h _ _ _ (eval_C)
+    exact h _ _ _ (Polynomial.eval_C)
   intro l
   induction l with
   | nil => intro a b h; simpa using h
@@ -98,7 +98,7 @@ theorem fingerprintP_eval (tuple : List Form) (w : Array E) (β : E) (P : ℕ �
     rw [List.foldl_cons, List.foldl_cons]
     apply ih
     split_ifs
-    · rw [eval_add, eval_mul, eval_C, h, formP_eval]
+    · rw [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, h, formP_eval]
     · exact h
 
 theorem prodP_eval (tuples : List (List Form)) (w : Array E) (β : E) (P : ℕ → E[X]) (x : E) :
@@ -107,14 +107,14 @@ theorem prodP_eval (tuples : List (List Form)) (w : Array E) (β : E) (P : ℕ �
   suffices h : ∀ (l : List (List Form)) (a : E[X]) (b : E), a.eval x = b →
       (l.foldl (fun acc f ↦ acc * fingerprintP f w β P) a).eval x =
         l.foldl (fun acc f ↦ acc * fingerprintAt f w β fun i ↦ (P i).eval x) b by
-    exact h _ 1 1 eval_one
+    exact h _ 1 1 Polynomial.eval_one
   intro l
   induction l with
   | nil => intro a b h; simpa using h
   | cons f l ih =>
     intro a b h
     rw [List.foldl_cons, List.foldl_cons]
-    exact ih _ _ (by rw [eval_mul, h, fingerprintP_eval])
+    exact ih _ _ (by rw [Polynomial.eval_mul, h, fingerprintP_eval])
 
 /-! ## Degrees of forms and fingerprints -/
 
@@ -259,7 +259,7 @@ theorem vanP_eval (factors : List (ℕ × ℕ)) (hb : ∀ ba ∈ factors, ba.1 �
   suffices h : ∀ (l : List (ℕ × ℕ)) (a : E[X]) (b : K), (∀ ba ∈ l, ba.1 ≤ basisSize) → a.eval (ofK (point j)) = ofK b →
       (l.foldl (fun acc ba ↦ acc * (digitPoly ba.1 + C (ofK (pointK ba.2)))) a).eval (ofK (point j)) =
         ofK (l.foldl (fun acc (ba : ℕ × ℕ) ↦ acc * (pointK (j >>> ba.1) + pointK ba.2)) b) from
-    h _ 1 1 hb (by rw [eval_one, ofK_one'])
+    h _ 1 1 hb (by rw [Polynomial.eval_one, ofK_one'])
   intro l
   induction l with
   | nil => intro a b _ h; exact h
@@ -267,7 +267,7 @@ theorem vanP_eval (factors : List (ℕ × ℕ)) (hb : ∀ ba ∈ factors, ba.1 �
     intro a b hl h
     rw [List.foldl_cons, List.foldl_cons]
     refine ih _ _ (fun x hx ↦ hl x (by simp [hx])) ?_
-    rw [eval_mul, eval_add, eval_C, h, digitPoly_eval_ofK, iterate_pointK hj (hl ba (by simp)), ofK_mul',
+    rw [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, h, digitPoly_eval_ofK, iterate_pointK hj (hl ba (by simp)), ofK_mul',
       ofK_add']
     rfl
 
@@ -439,7 +439,7 @@ theorem vanP_padding_natDegree {rows r : ℕ} (hrows : rows ≤ 2 ^ r) :
 novel coefficients. -/
 noncomputable def tableNum (trace : Trace) (t : ℕ) (columns : Array (Array K)) (R : E[X]) (w : Array E) (β : E) :
     E[X] :=
-  let table := KeccakVm.tables.getD t default
+  let table := Spec.KeccakVm.tables.getD t default
   let r := trace.shape.heights.getD t 0
   let rows := trace.shape.tableRows.getD t 0
   let P := fun c ↦ memPoly r (columns.getD c #[])
@@ -451,17 +451,17 @@ theorem tableNum_natDegree {trace : Trace} {t : ℕ} (columns : Array (Array K))
     (hr : 2 ≤ trace.shape.heights.getD t 0)
     (hrows : 2 ^ (trace.shape.heights.getD t 0 - 1) < trace.shape.tableRows.getD t 0 ∧
       trace.shape.tableRows.getD t 0 ≤ 2 ^ trace.shape.heights.getD t 0)
-    (hpull : (KeccakVm.tables.getD t default).flushes.pull ≠ [])
+    (hpull : (Spec.KeccakVm.tables.getD t default).flushes.pull ≠ [])
     (hR : R.natDegree < 2 ^ trace.shape.heights.getD t 0) :
     (tableNum trace t columns R w β).natDegree <
-      tableLeafCount (KeccakVm.tables.getD t default) (trace.shape.heights.getD t 0) +
+      Spec.Pi1.tableLeafCount (Spec.KeccakVm.tables.getD t default) (trace.shape.heights.getD t 0) +
         2 ^ trace.shape.heights.getD t 0 := by
-  set table := KeccakVm.tables.getD t default
+  set table := Spec.KeccakVm.tables.getD t default
   set r := trace.shape.heights.getD t 0 with hr'
   set rows := trace.shape.tableRows.getD t 0
   set n := 2 ^ r with hn
-  set pS := (table.flushes.pull.map tupleDegree).sum
-  set qS := (table.flushes.push.map tupleDegree).sum
+  set pS := (table.flushes.pull.map Spec.Pi1.tupleDegree).sum
+  set qS := (table.flushes.push.map Spec.Pi1.tupleDegree).sum
   have hn4 : 4 ≤ n := by
     calc 4 = 2 ^ 2 := by norm_num
       _ ≤ 2 ^ r := Nat.pow_le_pow_right (by norm_num) hr
@@ -470,40 +470,43 @@ theorem tableNum_natDegree {trace : Trace} {t : ℕ} (columns : Array (Array K))
     obtain ⟨f, l, hfl⟩ := List.exists_cons_of_ne_nil hpull
     simp only [pS, hfl, List.map_cons, List.sum_cons]
     have := one_le_tupleDegree f; omega
-  have hlr : leastRows r = 2 ^ (r - 1) + 1 := by unfold leastRows; rw [if_neg (by omega)]
-  set D := max (1 + pS) qS * (n - 1) + (n - leastRows r) with hD
+  have hlr : Spec.Pi1.leastRows r = 2 ^ (r - 1) + 1 := by unfold Spec.Pi1.leastRows; rw [if_neg (by omega)]
+  set M := max (1 + pS) qS * (n - 1) with hM
+  set A := pS * (n - 1) with hA
+  set B := qS * (n - 1) with hB
+  have hMA : n - 1 + A ≤ M := by
+    have e : (1 + pS) * (n - 1) = n - 1 + A := by rw [hA]; ring
+    rw [← e]; exact Nat.mul_le_mul_right _ (le_max_left _ _)
+  have hMB : B ≤ M := Nat.mul_le_mul_right _ (le_max_right _ _)
+  have hA1 : n - 1 ≤ A := by rw [hA]; exact Nat.le_mul_of_pos_left _ hpS
+  set D := M + (n - Spec.Pi1.leastRows r) with hD
+  have hnD : n - 1 + n ≤ D := by rw [hD, hlr]; omega
   have hP : ∀ c, (memPoly r (columns.getD c #[])).natDegree ≤ n - 1 := fun c ↦ by
     have := natDegree_memPoly_lt r (columns.getD c #[]); omega
   have hPull := prodP_natDegree (tuples := table.flushes.pull) (w := w) (β := β) hP
   have hPush := prodP_natDegree (tuples := table.flushes.push) (w := w) (β := β) hP
   have hZa : (vanP (activeFactors rows r) : E[X]).natDegree ≤ n := vanP_active_natDegree (by omega)
-  have hZp : (vanP (paddingFactors rows r) : E[X]).natDegree ≤ n - leastRows r :=
+  have hZp : (vanP (paddingFactors rows r) : E[X]).natDegree ≤ n - Spec.Pi1.leastRows r :=
     (vanP_padding_natDegree hrows.2).trans (by rw [hlr]; omega)
-  have hmax1 : (1 + pS) * (n - 1) ≤ max (1 + pS) qS * (n - 1) := Nat.mul_le_mul_right _ (le_max_left _ _)
-  have hmax2 : qS * (n - 1) ≤ max (1 + pS) qS * (n - 1) := Nat.mul_le_mul_right _ (le_max_right _ _)
-  have h2 : 2 * (n - 1) ≤ (1 + pS) * (n - 1) := Nat.mul_le_mul_right _ (by omega)
   have hND : (tableNum trace t columns R w β).natDegree ≤ D := by
     unfold tableNum
     simp only
     refine (natDegree_add_le _ _).trans (max_le ((natDegree_add_le _ _).trans (max_le ?_ ?_)) ?_)
     · refine natDegree_mul_le.trans ?_
-      refine (add_le_add (Nat.le_pred_of_lt hR) ((natDegree_add_le _ _).trans (max_le
-        (natDegree_mul_le.trans (add_le_add hPull hZp)) hZa))).trans ?_
-      have : n - 1 + max (pS * (n - 1) + (n - leastRows r)) n ≤ D := by
-        rw [hD]
-        refine max_le_iff.mpr ⟨?_, ?_⟩ |> fun h ↦ ?_
-        · exact le_rfl
-        · exact le_rfl
-        · rcases le_total (pS * (n - 1) + (n - leastRows r)) n with hc | hc
-          · rw [max_eq_right hc]; rw [hlr] at hmax1 ⊢; nlinarith
-          · rw [max_eq_left hc]; rw [add_mul, one_mul] at hmax1; omega
-      exact (Nat.add_le_add_left (le_refl _) _).trans (by simpa using this)
+      have h1 := (natDegree_mul_le (p := prodP table.flushes.pull w β fun c ↦ memPoly r (columns.getD c #[]))
+        (q := vanP (paddingFactors rows r))).trans (add_le_add hPull hZp)
+      have hin := (natDegree_add_le (prodP table.flushes.pull w β (fun c ↦ memPoly r (columns.getD c #[])) *
+        vanP (paddingFactors rows r)) (vanP (activeFactors rows r))).trans (max_le_max h1 hZa)
+      have hRn : R.natDegree ≤ n - 1 := by omega
+      refine (add_le_add hRn hin).trans ?_
+      rcases le_total (A + (n - Spec.Pi1.leastRows r)) n with hc | hc
+      · rw [max_eq_right hc]; omega
+      · rw [max_eq_left hc]; omega
     · exact natDegree_mul_le.trans ((add_le_add hPush hZp).trans (by omega))
-    · exact hZa.trans (by rw [hD, hlr]; nlinarith)
-  have hcount : tableLeafCount table r = D - n + 1 := by
-    unfold tableLeafCount degree; rfl
+    · exact hZa.trans (by omega)
+  have hcount : Spec.Pi1.tableLeafCount table r = D - n + 1 := by
+    unfold Spec.Pi1.tableLeafCount Spec.Pi1.degree; rfl
   rw [hcount]
-  have : n ≤ D := by rw [hD]; nlinarith
   omega
 
 /-! ## The piece -/
@@ -511,7 +514,7 @@ theorem tableNum_natDegree {trace : Trace} {t : ℕ} (columns : Array (Array K))
 /-- `tableLeafQuotient`'s piece. -/
 def tablePiece (trace : Trace) (t : ℕ) (columns : Array (Array K)) (rNovel : Array E) (weights : Array E) (beta : E)
     (first p : ℕ) : Array E :=
-  let table := KeccakVm.tables.getD t default
+  let table := Spec.KeccakVm.tables.getD t default
   let r := trace.shape.heights.getD t 0
   let rows := trace.shape.tableRows.getD t 0
   let (act, pad) := (activeFactors rows r, paddingFactors rows r)
@@ -550,6 +553,13 @@ theorem paddingFactors_le (rows r : ℕ) : ∀ ba ∈ paddingFactors rows r, ba.
       · simp at he hb; rw [← he]; omega
     · simp at h; rw [h]; omega
 
+theorem arr_getD_map {α β : Type} (a : Array α) (f : α → β) (d : β) (d' : α) {c : ℕ} (hc : c < a.size) :
+    (a.map f).getD c d = f (a.getD c d') := by
+  simp [Array.getD_eq_getD_getElem?, hc]
+
+theorem arr_getD_ge {α : Type} (a : Array α) (d : α) {c : ℕ} (hc : a.size ≤ c) : a.getD c d = d := by
+  simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none hc]
+
 /-- A column's value on a block of points. -/
 theorem colValue {r : ℕ} (hr : r ≤ basisSize) {columns : Array (Array K)}
     (hcols : ∀ c < columns.size, (columns.getD c #[]).size = 2 ^ r) {first p : ℕ} (hdiv : 2 ^ p ∣ first)
@@ -558,22 +568,19 @@ theorem colValue {r : ℕ} (hr : r ≤ basisSize) {columns : Array (Array K)}
       (memPoly r (columns.getD c #[])).eval (ofK (point (first + i))) := by
   by_cases hc : c < columns.size
   · have hs := hcols c hc
-    rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem hc]
-    have hcg : columns.getD c #[] = columns[c] := by
-      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hc]; rfl
-    rw [hcg] at hs ⊢
-    have hne : columns[c].isEmpty = false := by
-      rw [Array.isEmpty_iff_size_eq_zero, hs]; positivity
-    simp only [Option.map_some, Option.getD_some, hne, Bool.false_eq_true, if_false]
+    rw [arr_getD_map columns _ #[] #[] hc]
+    have hne : (columns.getD c #[]).isEmpty = false := by
+      rw [Bool.eq_false_iff]; intro h
+      rw [Array.isEmpty_iff_size_eq_zero, hs] at h; exact absurd h (by positivity)
+    simp only [hne, Bool.false_eq_true, if_false]
     exact ofK_valuesOnK hr _ hs hdiv hlt hi
-  · have h1 : (columns.map fun c ↦ if c.isEmpty then #[] else valuesOnK r c first p).getD c #[] = #[] := by
-      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by rw [Array.size_map]; omega)]; rfl
-    have h2 : columns.getD c #[] = #[] := by
-      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]; rfl
+  · have h1 : (columns.map fun c ↦ if c.isEmpty then #[] else valuesOnK r c first p).getD c #[] = #[] :=
+      arr_getD_ge _ _ (by rw [Array.size_map]; omega)
+    have h2 : columns.getD c #[] = #[] := arr_getD_ge _ _ (by omega)
     rw [h1, h2]
     unfold memPoly
     rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero',
-      Membership.Completeness.Novel.nov_zero_fun, eval_zero]
+      Membership.Completeness.Novel.nov_zero_fun, Polynomial.eval_zero]
     exact ofK_zero'
 
 /-- **The pieces are the numerator's values over `w_r`.** -/
@@ -601,7 +608,7 @@ theorem tablePiece_spec {trace : Trace} {t : ℕ} (hr : trace.shape.heights.getD
     ← vanP_eval _ (fun ba hba ↦ (paddingFactors_le _ _ ba hba).trans hr) hj]
   unfold tableNum
   simp only
-  rw [eval_add, eval_add, eval_mul, eval_add, eval_mul, eval_mul, prodP_eval, prodP_eval]
+  rw [Polynomial.eval_add, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_mul, prodP_eval, prodP_eval]
 
 /-! ## Exactness -/
 
@@ -610,15 +617,15 @@ theorem tableLeafQuotient_exact {trace : Trace} {t : ℕ} (hr : 2 ≤ trace.shap
     (hr30 : trace.shape.heights.getD t 0 ≤ 30)
     (hrows : 2 ^ (trace.shape.heights.getD t 0 - 1) < trace.shape.tableRows.getD t 0 ∧
       trace.shape.tableRows.getD t 0 ≤ 2 ^ trace.shape.heights.getD t 0)
-    (hpull : (KeccakVm.tables.getD t default).flushes.pull ≠ [])
-    (hcnt : tableLeafCount (KeccakVm.tables.getD t default) (trace.shape.heights.getD t 0) +
+    (hpull : (Spec.KeccakVm.tables.getD t default).flushes.pull ≠ [])
+    (hcnt : Spec.Pi1.tableLeafCount (Spec.KeccakVm.tables.getD t default) (trace.shape.heights.getD t 0) +
       2 ^ trace.shape.heights.getD t 0 ≤ 2 ^ 32) {columns : Array (Array K)}
     (hcols : ∀ c < columns.size, (columns.getD c #[]).size = 2 ^ trace.shape.heights.getD t 0)
     {heap : Array E} {pos : ℕ} (hpos : pos + 2 ^ trace.shape.heights.getD t 0 ≤ heap.size) (w : Array E) (β : E)
     (hvan : ∀ j < 2 ^ trace.shape.heights.getD t 0,
       (tableNum trace t columns (blockPoly (trace.shape.heights.getD t 0) heap pos) w β).eval (ofK (point j)) = 0) :
     let r := trace.shape.heights.getD t 0
-    let count := tableLeafCount (KeccakVm.tables.getD t default) r
+    let count := Spec.Pi1.tableLeafCount (Spec.KeccakVm.tables.getD t default) r
     ∃ q : ℕ → E, (∀ a, count ≤ a → q a = 0) ∧
       tableNum trace t columns (blockPoly r heap pos) w β = nov 0 basisSize q * digitPoly r ∧
       (tableLeafQuotient trace t columns (coefficientsE r 0 (heap.extract pos (pos + 2 ^ r))) w β count).novel =
@@ -646,8 +653,7 @@ theorem honestColumns_size (trace : Trace) (t : ℕ) :
   intro c hc
   unfold honestColumns at hc ⊢
   rw [Array.size_map] at hc
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem hc]
-  simp only [Option.map_some, Option.getD_some]
+  rw [arr_getD_map _ _ #[] #[] hc]
   exact novelK_size _ _
 
 /-- The honest columns' polynomials take the trace's cells on `V_r`. -/
@@ -657,33 +663,28 @@ theorem honestColumns_eval (trace : Trace) (t : ℕ) (hr : trace.shape.heights.g
       ofK (trace.cell t c j) := by
   unfold honestColumns
   by_cases hc : c < (trace.tables.getD t #[]).size
-  · rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem hc]
-    simp only [Option.map_some, Option.getD_some]
-    rw [memPoly_novelK hr _ hj]
-    unfold Trace.cell
-    rw [Array.getD_eq_getD_getElem? (trace.tables.getD t #[]), Array.getElem?_eq_getElem hc]
+  · rw [arr_getD_map _ _ #[] #[] hc, memPoly_novelK hr _ hj]
     rfl
-  · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by rw [Array.size_map]; omega)]
+  · rw [arr_getD_ge _ _ (by rw [Array.size_map]; omega)]
     unfold Trace.cell
-    rw [Array.getD_eq_getD_getElem? (trace.tables.getD t #[]) c, Array.getElem?_eq_none (by omega)]
-    simp only [Option.getD_none]
+    rw [arr_getD_ge (trace.tables.getD t #[]) #[] (by omega)]
     unfold memPoly
     rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero',
-      Membership.Completeness.Novel.nov_zero_fun, eval_zero]
+      Membership.Completeness.Novel.nov_zero_fun, Polynomial.eval_zero]
     exact ofK_zero'.symm
 
 /-- **Table `t`'s leaf numerator vanishes on `V_r`** at its block of a heap with its facts. -/
-theorem tableNum_vanishes {trace : Trace} {program : KeccakVm.Program} {weights : Array E} {beta : E}
+theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
     {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block} {t : ℕ}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .table t) (hbr : b.r = trace.shape.heights.getD t 0)
     (hr : trace.shape.heights.getD t 0 ≤ basisSize) :
     ∀ j < 2 ^ trace.shape.heights.getD t 0, (tableNum trace t (honestColumns trace t)
       (blockPoly (trace.shape.heights.getD t 0) heap b.position) weights beta).eval (ofK (point j)) = 0 := by
   intro j hj
+  have hpos : b.position + 2 ^ trace.shape.heights.getD t 0 ≤ heap.size := by
+    rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   set r := trace.shape.heights.getD t 0
   set rows := trace.shape.tableRows.getD t 0
-  have hpos : b.position + 2 ^ r ≤ heap.size := by
-    rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   have hj36 : j < 2 ^ basisSize := lt_of_lt_of_le hj (Nat.pow_le_pow_right (by norm_num) hr)
   have hcol : (fun c ↦ (memPoly r ((honestColumns trace t).getD c #[])).eval (ofK (point j))) =
       fun c ↦ ofK (trace.cell t c j) := funext (honestColumns_eval trace t hr hj)
@@ -692,7 +693,7 @@ theorem tableNum_vanishes {trace : Trace} {program : KeccakVm.Program} {weights 
   simp only [HeapProof.leafDen, HeapProof.leafNum] at hleaf
   unfold tableNum
   simp only
-  rw [eval_add, eval_add, eval_mul, eval_add, eval_mul, eval_mul, prodP_eval, prodP_eval, hcol,
+  rw [Polynomial.eval_add, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_mul, prodP_eval, prodP_eval, hcol,
     vanP_eval _ (fun ba hba ↦ (activeFactors_le _ _ ba hba).trans hr) hj36,
     vanP_eval _ (fun ba hba ↦ (paddingFactors_le _ _ ba hba).trans hr) hj36,
     blockPoly_eval hr hpos hj]
@@ -703,8 +704,8 @@ theorem tableNum_vanishes {trace : Trace} {program : KeccakVm.Program} {weights 
   cases hact : isActive j rows r
   · rw [hact] at hleaf
     simp only [Bool.false_eq_true, if_false, mul_one] at hleaf
-    rw [vanishing_padding hj hact, ofK_zero', mul_zero, mul_zero, zero_add, add_zero, hleaf]
-    rw [← add_mul, CharTwo.add_self_eq_zero, zero_mul]
+    rw [vanishing_padding hj hact, ofK_zero', mul_zero, mul_zero, zero_add, add_zero, hleaf, one_mul,
+      CharTwo.add_self_eq_zero]
   · rw [hact] at hleaf
     simp only [if_true] at hleaf
     rw [vanishing_active hj hact, ofK_zero', add_zero, add_zero, ← mul_assoc, hleaf, ← add_mul,
@@ -712,17 +713,17 @@ theorem tableNum_vanishes {trace : Trace} {program : KeccakVm.Program} {weights 
 
 /-- **Table `t`'s leaf quotient on the honest trace** (`c2Of`'s arguments, the table's block of the heap): exact, its
 check holds, it fits. -/
-theorem tableLeafQuotient_honest {trace : Trace} {program : KeccakVm.Program} {weights : Array E} {beta : E}
+theorem tableLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
     {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block} {t : ℕ}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .table t) (hbr : b.r = trace.shape.heights.getD t 0)
     (hr : 2 ≤ trace.shape.heights.getD t 0) (hr30 : trace.shape.heights.getD t 0 ≤ 30)
     (hrows : 2 ^ (trace.shape.heights.getD t 0 - 1) < trace.shape.tableRows.getD t 0 ∧
       trace.shape.tableRows.getD t 0 ≤ 2 ^ trace.shape.heights.getD t 0)
-    (hpull : (KeccakVm.tables.getD t default).flushes.pull ≠ [])
-    (hcnt : tableLeafCount (KeccakVm.tables.getD t default) (trace.shape.heights.getD t 0) +
+    (hpull : (Spec.KeccakVm.tables.getD t default).flushes.pull ≠ [])
+    (hcnt : Spec.Pi1.tableLeafCount (Spec.KeccakVm.tables.getD t default) (trace.shape.heights.getD t 0) +
       2 ^ trace.shape.heights.getD t 0 ≤ 2 ^ 32) :
     let r := trace.shape.heights.getD t 0
-    let count := tableLeafCount (KeccakVm.tables.getD t default) r
+    let count := Spec.Pi1.tableLeafCount (Spec.KeccakVm.tables.getD t default) r
     ∃ q : ℕ → E, (∀ a, count ≤ a → q a = 0) ∧
       tableNum trace t (honestColumns trace t) (blockPoly r heap b.position) weights beta =
         nov 0 basisSize q * digitPoly r ∧

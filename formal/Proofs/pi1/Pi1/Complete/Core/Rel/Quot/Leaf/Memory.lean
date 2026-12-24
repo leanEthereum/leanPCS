@@ -43,7 +43,7 @@ theorem memPrintP_eval (w : Array E) (β : E) (A Cnt L0 L1 L2 : E[X]) (x : E) :
     (memPrintP w β A Cnt L0 L1 L2).eval x =
       memoryPrint w β (A.eval x) (Cnt.eval x) [L0.eval x, L1.eval x, L2.eval x] := by
   rw [memoryPrint_three]
-  simp only [memPrintP, eval_add, eval_mul, eval_C]
+  simp only [memPrintP, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C]
 
 theorem memPrintP_natDegree {w : Array E} {β : E} {A Cnt L0 L1 L2 : E[X]} {n : ℕ} (hn : 0 < n)
     (hA : A.natDegree < n) (hC : Cnt.natDegree < n) (h0 : L0.natDegree < n) (h1 : L1.natDegree < n)
@@ -58,16 +58,18 @@ theorem memPrintP_natDegree {w : Array E} {β : E} {A Cnt L0 L1 L2 : E[X]} {n : 
 /-- **The memory's leaf numerator** `R · D_fin + D_init`. -/
 noncomputable def memNum (lm : ℕ) (memory : List (Array K)) (address : Array K) (R : E[X]) (w : Array E) (β : E) :
     E[X] :=
-  let col := fun k ↦ memPoly lm (memory.getD k #[])
-  R * memPrintP w β (memPoly lm address) (col 3) (col 0) (col 1) (col 2) +
-    memPrintP w β (memPoly lm address) 1 (col 0) (col 1) (col 2)
+  R * memPrintP w β (memPoly lm address) (memPoly lm (memory.getD 3 #[])) (memPoly lm (memory.getD 0 #[]))
+      (memPoly lm (memory.getD 1 #[])) (memPoly lm (memory.getD 2 #[])) +
+    memPrintP w β (memPoly lm address) 1 (memPoly lm (memory.getD 0 #[])) (memPoly lm (memory.getD 1 #[]))
+      (memPoly lm (memory.getD 2 #[]))
 
 theorem memNum_natDegree {lm : ℕ} (memory : List (Array K)) (address : Array K) {R : E[X]}
     (hR : R.natDegree < 2 ^ lm) (w : Array E) (β : E) :
     (memNum lm memory address R w β).natDegree < 2 ^ lm - 1 + 2 ^ lm := by
   have hp : 0 < 2 ^ lm := by positivity
   have hfin := memPrintP_natDegree (w := w) (β := β) hp (natDegree_memPoly_lt lm address)
-    (natDegree_memPoly_lt lm _) (natDegree_memPoly_lt lm _) (natDegree_memPoly_lt lm _) (natDegree_memPoly_lt lm _)
+    (natDegree_memPoly_lt lm (memory.getD 3 #[])) (natDegree_memPoly_lt lm (memory.getD 0 #[]))
+    (natDegree_memPoly_lt lm (memory.getD 1 #[])) (natDegree_memPoly_lt lm (memory.getD 2 #[]))
   have hinit := memPrintP_natDegree (w := w) (β := β) (Cnt := 1) hp (natDegree_memPoly_lt lm address)
     (by rw [natDegree_one]; exact hp) (natDegree_memPoly_lt lm (memory.getD 0 #[]))
     (natDegree_memPoly_lt lm (memory.getD 1 #[])) (natDegree_memPoly_lt lm (memory.getD 2 #[]))
@@ -120,8 +122,7 @@ theorem memPiece_spec {lm : ℕ} (hlm : lm ≤ basisSize) {memory : List (Array 
   rw [hm 0 (by norm_num), hm 1 (by norm_num), hm 2 (by norm_num), hm 3 (by norm_num),
     ofK_valuesOnK hlm _ haddr hdiv hlt hi, blockPoly_valuesOnE hlm hpos hdiv hlt hi]
   unfold memNum
-  simp only
-  rw [eval_add, eval_mul, memPrintP_eval, memPrintP_eval, eval_one]
+  rw [Polynomial.eval_add, Polynomial.eval_mul, memPrintP_eval, memPrintP_eval, Polynomial.eval_one]
 
 /-! ## Exactness -/
 
@@ -155,7 +156,7 @@ def honestMemory (trace : Trace) : List (Array K) :=
   (List.range 4).map fun k ↦ novelK trace.shape.logMemory (trace.memory.getD k #[])
 
 /-- The honest addresses' column (`c2Of`'s `address`). -/
-def honestAddress (lm : ℕ) : Array K := novelK lm (Array.ofFn (n := 2 ^ lm) fun i ↦ KeccakVm.gk i.val)
+def honestAddress (lm : ℕ) : Array K := novelK lm (Array.ofFn (n := 2 ^ lm) fun i ↦ Spec.KeccakVm.gk i.val)
 
 theorem honestMemory_length (trace : Trace) : (honestMemory trace).length = 4 := by simp [honestMemory]
 
@@ -166,37 +167,36 @@ theorem honestMemory_getD (trace : Trace) {k : ℕ} (hk : k < 4) :
   rfl
 
 /-- **The memory's leaf numerator vanishes on `V_lm`** at a memory block of a heap with its facts. -/
-theorem memNum_vanishes {trace : Trace} {program : KeccakVm.Program} {weights : Array E} {beta : E}
-    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Block}
+theorem memNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
+    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .memory) (hbr : b.r = trace.shape.logMemory)
     (hlm : trace.shape.logMemory ≤ basisSize) :
     ∀ j < 2 ^ trace.shape.logMemory, (memNum trace.shape.logMemory (honestMemory trace)
       (honestAddress trace.shape.logMemory) (blockPoly trace.shape.logMemory heap b.position) weights beta).eval
         (ofK (point j)) = 0 := by
   intro j hj
-  set lm := trace.shape.logMemory
-  have hpos : b.position + 2 ^ lm ≤ heap.size := by
+  have hpos : b.position + 2 ^ trace.shape.logMemory ≤ heap.size := by
     rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
+  set lm := trace.shape.logMemory
   have hcol : ∀ k < 4, (memPoly lm ((honestMemory trace).getD k #[])).eval (ofK (point j)) =
       ofK (trace.memoryCell k j) := by
     intro k hk
     rw [honestMemory_getD trace hk, memPoly_novelK hlm _ hj]
     rfl
-  have haddr : (memPoly lm (honestAddress lm)).eval (ofK (point j)) = ofK (KeccakVm.gk j) := by
+  have haddr : (memPoly lm (honestAddress lm)).eval (ofK (point j)) = ofK (Spec.KeccakVm.gk j) := by
     rw [honestAddress, memPoly_novelK hlm _ hj, getD_ofFn _ hj]
   have hleaf := hH.leaf b hb j (by rw [hbr]; exact hj)
   rw [hleaves] at hleaf
   unfold memNum
-  simp only
-  rw [eval_add, eval_mul, memPrintP_eval, memPrintP_eval, eval_one, hcol 0 (by norm_num), hcol 1 (by norm_num),
+  rw [Polynomial.eval_add, Polynomial.eval_mul, memPrintP_eval, memPrintP_eval, Polynomial.eval_one, hcol 0 (by norm_num), hcol 1 (by norm_num),
     hcol 2 (by norm_num), hcol 3 (by norm_num), haddr, blockPoly_eval hlm hpos hj]
   apply add_eq_zero_of_eq
   exact hleaf
 
 /-- **The memory's leaf quotient on the honest trace** (`c2Of`'s arguments, a memory block of the heap): exact, its
 check holds, it fits. -/
-theorem memoryLeafQuotient_honest {trace : Trace} {program : KeccakVm.Program} {weights : Array E} {beta : E}
-    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Block}
+theorem memoryLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
+    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .memory) (hbr : b.r = trace.shape.logMemory)
     (hlm : 2 ≤ trace.shape.logMemory) (hlm30 : trace.shape.logMemory ≤ 30) :
     let lm := trace.shape.logMemory
@@ -212,10 +212,10 @@ theorem memoryLeafQuotient_honest {trace : Trace} {program : KeccakVm.Program} {
       (memoryLeafQuotient lm (honestMemory trace) (honestAddress lm)
           (coefficientsE lm 0 (heap.extract b.position (b.position + 2 ^ lm))) weights beta (2 ^ lm - 1)).fits =
         true := by
+  have hpos : b.position + 2 ^ trace.shape.logMemory ≤ heap.size := by
+    rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   intro lm
   have hlm36 : lm ≤ basisSize := by unfold basisSize; omega
-  have hpos : b.position + 2 ^ lm ≤ heap.size := by
-    rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   exact memoryLeafQuotient_exact hlm hlm30 (honestMemory_length trace)
     (fun k hk ↦ by rw [honestMemory_getD trace hk, novelK_size]) (novelK_size _ _) hpos weights beta
     (memNum_vanishes hH hb hleaves hbr hlm36)
