@@ -71,17 +71,24 @@ theorem completeness (hu : Pi2.Complete.WitnessUniform .values)
   completeness_holds (Pi2.Complete.witnessFacts hu he) Pi2.Complete.algebraFacts_values hp
     (deployed_of_witness hu he)
 
+/-- **The plan's honest witness is not zero** at the block fold's deployments (its constant ones), from the witness
+check (`Pi2.Complete.witnessFacts_wPoly`). -/
+theorem witnessNonzero_block (hu : Pi2.Complete.WitnessUniform .block)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups .block, Pi2.Complete.witnessCheck p.1 p.2 = true) :
+    WitnessNonzero .block :=
+  fun _ d hd s P S _ _ _ ↦ Pi2.Complete.witnessFacts_wPoly hu he d hd s P S
+
 /-- **The recursion's completeness at S32 (the block fold)**, given the witness check's uniformity and its values at
-the deployed setup commitments, the block fold's algebra (`Pi2.Complete.AlgebraFactsBlock`), the honest witness's
-polynomial nonzero (`WitnessNonzero`), π1's honest prover's facts, and the chain's degenerate challenges bounded at the
-block fold (`ChainNeedsF .block`): at most `proposedBound Q` plus π1's honest run failing on its own. The openings'
+the deployed setup commitments, π1's honest prover's facts, and the chain's degenerate challenges bounded at the block
+fold (`ChainNeedsF .block`); the block fold's algebra (`Pi2.Complete.algebraFactsBlock`) and the honest witness's
+polynomial nonzero (`witnessNonzero_block`) are proved: at most `proposedBound Q` plus π1's honest run failing on its own. The openings'
 refusals (`openNeedsF`), the stops that never happen (`neverNeedsF`) and the deterministic acceptance
 (`honest_accepts`) are proved for either fold. -/
 theorem completeness_block (hu : Pi2.Complete.WitnessUniform .block)
-    (he : ∀ p ∈ Pi2.Sound.deployedSetups .block, Pi2.Complete.witnessCheck p.1 p.2 = true)
-    (ha : Pi2.Complete.AlgebraFactsBlock) (hnz : WitnessNonzero .block) (hp : Pi1Honest) (hc : ChainNeedsF .block) :
-    CompletenessWith .block proposedBound :=
-  completeness_withF (Pi2.Complete.witnessFacts hu he) (algebraClaims_block ha) hnz hp (deployed_of_witness hu he)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups .block, Pi2.Complete.witnessCheck p.1 p.2 = true) (hp : Pi1Honest)
+    (hc : ChainNeedsF .block) : CompletenessWith .block proposedBound :=
+  completeness_withF (Pi2.Complete.witnessFacts hu he) (algebraClaims_block Pi2.Complete.algebraFactsBlock)
+    (witnessNonzero_block hu he) hp (deployed_of_witness hu he)
     (openNeedsF hp (deployed_of_witness hu he)) hc (neverNeedsF (deployed_of_witness hu he))
 
 end Recursion.Complete

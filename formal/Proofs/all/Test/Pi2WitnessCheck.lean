@@ -4,9 +4,9 @@ import Pi2
 # `pi2-witness-check`: π2's honest witness's check at the deployed setup commitments
 
 For both folds' deployments (`Pi2.Sound.deployedSetups`: π1's recorded verifier at the reference shape and setup
-commitment, and at the benchmark's; D8t's rows of 8 and S32's of 32), prints `Pi2.Complete.witnessCheck`, the hypothesis of
-`Pi2.Complete.witnessFacts` (with `Pi2.Complete.WitnessUniform`), its parts and their times. Arguments: label prefixes
-to run (default: all four).
+commitment, and at the benchmark's; D8t's rows of 8 and S32's of 32), prints `Pi2.Complete.witnessCheck`, the
+hypothesis of `Pi2.Complete.witnessFacts` and `Pi2.Complete.witnessFacts_wPoly` (with `Pi2.Complete.WitnessUniform`),
+its parts and their times. Arguments: label prefixes to run (default: all four).
 -/
 
 open Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Complete
@@ -51,7 +51,8 @@ def main (args : List String) : IO UInt32 := do
     let r5c ← timed "givensFreeOk" (fun _ ↦ givensFreeOk p rows invRow ends given F tr) toString
     let r5 := r5a && r5b && r5c
     let r6 ← timed "portsKindOk" (fun _ ↦ portsKindOk p F tr graph) toString
-    let ok := sound && r1 && r2 && r3 && r4 && r5 && r6
+    let r7 ← timed "oneOk" (fun _ ↦ oneOk p invRow ends given) toString
+    let ok := sound && r1 && r2 && r3 && r4 && r5 && r6 && r7
     IO.println s!"{label}: witnessCheck {ok}"
     if !ok then failed := true
   return if failed then 1 else 0

@@ -112,10 +112,10 @@ theorem algebraClaims_values (ha : Pi2.Complete.AlgebraFacts .values) : AlgebraC
 
 /-- **The block fold's claims half** from its algebra's facts. -/
 theorem algebraClaims_block (ha : Pi2.Complete.AlgebraFactsBlock) : AlgebraClaims .block := by
-  intro inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl _ hrl hs hh hsat hnz hstr hhd ha'
+  intro inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl hb hrl hs hh hsat hnz hstr hhd ha'
     reduced hv
   obtain ⟨_, _, -, -, hA⟩ := ha
-  exact (hA inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl hrl hs hh hsat (hnz rfl) hstr hhd
+  exact (hA inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl hb hrl hs hh hsat (hnz rfl) hstr hhd
     ha').2 reduced hv
 
 /-- **The honest witness's polynomial is not zero** at the block fold's deployments, whenever π1's recorded graph accepts
