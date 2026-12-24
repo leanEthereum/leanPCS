@@ -91,13 +91,13 @@ theorem mem_heapRelationsE (shape : Shape) (active weights : List E) (beta : E) 
 theorem heapValue_of (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E) (w vals : List E) :
     (mainRelsE shape publicWords alphas weights beta gamma t w vals).heapValue =
       (vals.drop (Spec.KeccakVm.tables.map tableReadsE).sum).getD 5 0 := by
-  unfold mainRelsE; dsimp only; split; rfl
+  unfold mainRelsE; dsimp only
 
 theorem constraintValue_of (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E)
     (w vals : List E) :
     (mainRelsE shape publicWords alphas weights beta gamma t w vals).constraintValue =
       (vals.drop (Spec.KeccakVm.tables.map tableReadsE).sum).getD 6 0 := by
-  unfold mainRelsE; dsimp only; split; rfl
+  unfold mainRelsE; dsimp only
 
 section Final
 

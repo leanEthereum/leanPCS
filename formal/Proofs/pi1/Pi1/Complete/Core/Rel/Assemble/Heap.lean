@@ -111,7 +111,8 @@ theorem tree_rel' (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh
     rw [hnov, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
     split_ifs with ha
     · rfl
-    · exact (hq0 a (by omega)).symm
+    · have := Nat.two_pow_pos (min 13 (trace.shape.heap.h - 1))
+      exact (hq0 a (by omega)).symm
   have hB : Spec.Membership.basisSize = 36 := rfl
   refine tree_rel trace program z alphas beta gamma heap hF (N := Spec.Membership.basisSize) (by omega) t heapValue
     hval (fun a ha ↦ by rw [hget]; exact hq0 a ha) ?_
