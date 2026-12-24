@@ -89,22 +89,13 @@ theorem sqIter_take (n : ℕ) : ∀ (k : ℕ) (p : List E), sqIter k (p.take n) 
 
 theorem rowProd_take (r q : List E) (len : ℕ) : rowProd r q len = rowProd r (q.take len) len := by
   unfold rowProd
-  have key : ∀ (l : List ℕ) (init : E), (∀ k ∈ l, k < len) →
-      l.foldl (fun product k ↦ product * ((opr r)[k]! + q[k]!)) init =
-        l.foldl (fun product k ↦ product * ((opr r)[k]! + (q.take len)[k]!)) init := by
-    intro l
-    induction l with
-    | nil => intro _ _; rfl
-    | cons k l ih =>
-      intro init h
-      have hk : (q.take len)[k]! = q[k]! := by
-        have hkl := h k List.mem_cons_self
-        by_cases hq : k < q.length
-        · rw [getElem!_pos _ k (by simp; omega), getElem!_pos _ k hq, List.getElem_take]
-        · rw [getElem!_neg _ k (by simp; omega), getElem!_neg _ k hq]
-      rw [List.foldl_cons, List.foldl_cons, hk]
-      exact ih _ fun k' hk' ↦ h k' (List.mem_cons_of_mem _ hk')
-  exact key _ _ fun k hk ↦ List.mem_range.mp hk
+  refine List.foldl_ext _ _ _ fun a k hk ↦ ?_
+  have hkl := List.mem_range.mp hk
+  have hk' : (q.take len)[k]! = q[k]! := by
+    by_cases hq : k < q.length
+    · rw [getElem!_pos _ k (by simp; omega), getElem!_pos _ k hq, List.getElem_take]
+    · rw [getElem!_neg _ k (by simp; omega), getElem!_neg _ k hq]
+  simp only [hk']
 
 theorem rowVal_take (r rm pt : List E) (len tw : ℕ) : rowVal r rm pt len tw = rowVal r rm (pt.take len) len tw := by
   unfold rowVal
@@ -164,7 +155,7 @@ theorem mergedPoint_back (ms : List (Relation E)) {r : Relation E} (hr : r ∈ m
   have hm : mergedPoint ms t.point = (combinePoints ms)[longestIdx (combinePoints ms) i]! := by
     rw [← hix]; rfl
   rw [hm]
-  exact combinePoints_back ms _ (by rw [getElem!_pos _ _ hq]; exact Array.getElem_mem_toList _)
+  exact combinePoints_back ms _ (by rw [getElem!_pos (combinePoints ms) _ hq]; exact Array.getElem_mem_toList _)
 
 /-! ## A term's reading at both merged points -/
 
@@ -230,7 +221,7 @@ theorem read_eq (hsafe : MergeSafe shape layouts t fp (projRels trels))
     rw [hT, hE]
   · have hs' : ∀ j, tm.column ≠ .qflockSlot j := fun j hj ↦ hs ⟨j, hj⟩
     have hlen : lv (layoutAt layouts c) tm.column ≤ (valsOf tm.point).length := by
-      have h2 := hsf.2 hs'
+      have h2 : colVars layouts tm.column ≤ (valsOf tm.point).length := hsf.2 hs'
       unfold colVars at h2
       rw [hcc] at h2
       exact h2
@@ -279,7 +270,8 @@ theorem combineT_relations (trels : List (Relation (ℕ × E))) (c : Commitment)
   · rw [(combineT_none hm ρ).1, (combineT_none hm ρ).2]
   · have he : ¬ ((mineT trels c).isEmpty = true) := by simpa using hm
     have he' : ¬ ((mine (projRels trels) c).isEmpty = true) := by simpa using mine_ne hm
-    rw [combineT_eq, combineE_eq, if_neg he, if_neg he', Option.getD_some, Option.getD_some]
+    rw [combineT_eq, combineE_eq]
+    simp only [he, he']
     show (mineT trels c).length = (mine (projRels trels) c).length
     rw [mine_projRels, projRels, List.length_map]
 
@@ -353,5 +345,5 @@ end
 /-- info: 'Pi1.Hazard.combineT_isSome' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.combineT_isSome
 
-/-- info: 'Pi1.Hazard.combineT_relations' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi1.Hazard.combineT_relations' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.combineT_relations

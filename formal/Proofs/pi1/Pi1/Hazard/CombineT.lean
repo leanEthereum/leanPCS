@@ -176,7 +176,7 @@ theorem mergeTermE_supp (Q : Column → ℕ → ℕ → Prop) (arr : Array TermT
     simp only [Array.set!_eq_setIfInBounds, Array.toList_setIfInBounds] at hy
     rcases List.mem_or_eq_of_mem_set hy with hy | rfl
     · exact h y hy
-    · exact h _ hmem
+    · exact h (a, b, k, e) hmem
   · intro y hy
     simp only [Array.toList_push, List.mem_append, List.mem_singleton] at hy
     rcases hy with hy | rfl
@@ -329,7 +329,7 @@ theorem outer_valueT (ρ : E) : ∀ (ms : List (Relation (ℕ × E))) (acc : TAc
       acc.2.2.1 + acc.2.2.2 * ((ms.zipIdx).map fun ri ↦ ρ ^ ri.2 * ri.1.value.2).sum
   | [], _ => by simp
   | r :: ms, acc => by
-    rw [List.foldl_cons, outer_valueT ρ ms, outerStepT_eq, zsumT_cons]
+    rw [List.foldl_cons, outer_valueT ρ ms, outerStepT_eq, zsumT_cons ρ (fun r : Relation (ℕ × E) ↦ r.value.2)]
     ring
 
 theorem outer_phiT (ρ : E) (P : Array TPoint) (hP : KNodup P) :
@@ -441,7 +441,7 @@ theorem longestIdxT_spec (P : Array TPoint) {p : ℕ} (hp : p < P.size) :
     simp [hl] at this
   · have hq := mem_candT.mp (List.mem_of_find?_eq_some hf)
     have hl : P[q]!.length = topT P p := by simpa using List.find?_some hf
-    simp only [Option.getD_some]
+    rw [hf, Option.getD_some]
     refine ⟨hq.1, hq.2, fun q' hq' hpre ↦ ?_⟩
     rw [hl]
     exact h1 q' (mem_candT.mpr ⟨hq', hpre⟩)
@@ -526,7 +526,6 @@ theorem combineEqT : CombineEqT := by
     refine congrArg List.sum (List.map_congr_left fun ri hri ↦ ?_)
     refine congrArg (ρ ^ ri.2 * ·) (congrArg List.sum (List.map_congr_left fun tm htm ↦ ?_))
     rw [renumT_get hnd (hb ri.1 (List.fst_mem_of_mem_zipIdx hri) tm htm).1, mergedPointT_eq, hPR]
-    rfl
 
 /-- **Each of the claim's terms is a relation's term's column and twist at its merged point.** -/
 theorem combineT_terms (rels : List (Relation (ℕ × E))) (c : Commitment) (ρ : E) {cb : Combined E}
@@ -577,7 +576,7 @@ theorem mergedPointT_prefix (ms : List (Relation (ℕ × E))) {r : Relation (ℕ
   obtain ⟨hq, hpre, -⟩ := longestIdxT_spec (combinePointsT ms) hi
   rw [hk] at hpre
   refine ⟨?_, hpre⟩
-  rw [mergedPointT_eq, getElem!_pos _ _ hq]
+  rw [mergedPointT_eq, getElem!_pos (combinePointsT ms) _ hq]
   exact Array.getElem_mem_toList _
 
 /-- **Every point of the fold is a term's point.** -/
@@ -635,5 +634,5 @@ end
 /-- info: 'Pi1.Hazard.mergedPointT_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.mergedPointT_prefix
 
-/-- info: 'Pi1.Hazard.combinePointsT_back' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi1.Hazard.combinePointsT_back' depends on axioms: [propext] -/
 #guard_msgs in #print axioms Pi1.Hazard.combinePointsT_back
