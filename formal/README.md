@@ -126,6 +126,38 @@ machine: copy its `formal/.packages` by hard links (`cp -al`), and its packages'
 files in place); then bring the sources in by `rsync` (leaving out `.lake` and `.packages`) and build. Never
 `lake update` or `lake clean` in a tree whose `.packages` is linked.
 
+## Maintaining the proofs
+
+**One package, one module, one file.** From `Proofs/all`: `lake build Membership` builds one package and what it
+imports (`Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`), `lake build
+Membership.Claims.Tau` one module; `lake env lean ../membership/Membership/Claims/Tau.lean` elaborates one file
+against its built imports, and takes options: `-DwarningAsError=false`, `-Dweak.linter.flexible=true`.
+
+**After a Lean or Mathlib bump.** The pins move together: `lean-toolchain` and every `lakefile.toml`'s revisions are
+leanVM's. Build package by package in dependency order (`Spec`, `Security`, `Common`, `Fast`, `LeanVM`, then `Base`,
+`PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`, `Test`) and repair the first failing
+package before the next: a failure downstream of a broken module says nothing. Within a package repair first the
+failing modules none of whose imports fail. The common breakages are local by construction:
+- a renamed or deprecated lemma: warnings are errors, and the deprecation names the replacement;
+- a `simp only [...]` whose list lost a lemma (renamed, or its form changed): the error shows the goal left;
+- a kernel evaluation (`decide +kernel` on deployed data) or a `rfl` that a changed library definition slows or breaks:
+  these sit in their own theorems, next to the data they check;
+- an axiom acquired: `#guard_msgs in #print axioms` after every exported theorem fails.
+
+**Conventions**, so that a change breaks one place, visibly:
+- `simp` without `only` only where it closes the goal; elsewhere `simp only [...]` (`simp?` gives the list) or
+  `suffices` with the simplified goal. Mathlib's flexible linter finds the others: `lake env lean
+  -Dweak.linter.flexible=true FILE`.
+- No `maxHeartbeats` override. A slow proof is split into lemmas, or a large definition is kept from unfolding
+  (`@[irreducible]`, `attribute [local irreducible]`, an equation lemma), so that elaboration never unfolds it.
+- Every theorem other modules use has a docstring saying what it states; every module starts with a header
+  (`/-! # … -/`) saying what it proves and where its pieces are; every exported theorem has `#guard_msgs in
+  #print axioms` (`[propext, Classical.choice, Quot.sound]` or fewer).
+- One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.FunctionalsData`) is
+  imported, not checked again.
+- `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom`, heartbeat override or
+  leftover of interactive work (`exact?`, `simp?`, `#exit`, …), and no `#print axioms` without `#guard_msgs`.
+
 ## Differential runners
 
 `Proofs/all/Test/` holds the runners that check `Spec` against the Rust and the evaluated checks of "Hypotheses" (the
