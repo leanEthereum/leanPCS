@@ -10,6 +10,7 @@ public import Pi1.Complete.Core.Rel.Quot.Prefix
 public import Pi1.Complete.Core.Rel.Quot.Public
 public import Pi1.Complete.Core.Rel.Quot.Part
 public import Pi1.Complete.Core.Rel.Quot.Sum
+public import Pi1.Complete.Core.Rel.Quot.Coord
 
 /-!
 # The quotients
