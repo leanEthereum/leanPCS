@@ -9,6 +9,7 @@ public import Pi1.Complete.Core.Rel.Values.Check
 public import Pi1.Complete.Core.Rel.Values.Linearise
 public import Pi1.Complete.Core.Rel.Values.Tables
 public import Pi1.Complete.Core.Rel.Values.Main
+public import Pi1.Complete.Core.Rel.Values.Tuple
 
 /-!
 # The values at `t`
