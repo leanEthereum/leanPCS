@@ -509,6 +509,7 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
       show e1E = limbCoordinates.1.2 by rw [limbCoordinates_eq]]
     rfl
 
+set_option maxRecDepth 100000 in
 /-- **What the graph's claim nodes hold.** The nodes `reduceIds` leaves (the graph's, `reduceIds_eq`) hold the
 verifier's claims at the leaves' values, when `checkVal` does not vanish. -/
 theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) :
