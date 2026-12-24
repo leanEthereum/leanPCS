@@ -156,6 +156,12 @@ failing modules none of whose imports fail. The common breakages are local by co
   #print axioms` (`[propext, Classical.choice, Quot.sound]` or fewer).
 - One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.FunctionalsData`) is
   imported, not checked again.
+- Kernel evaluations stay cheap: arithmetic in `K` goes through `Base.KernelMul.mulNat` (the computation written over a
+  product taken as an argument, equal to the statement's at `(· * ·)`; `Pi1.Ids.cf_eq_of`); the rewriting of deployed
+  data before `decide +kernel` goes through a lemma stated for any argument (`Pi1.Ids.degTotal_le_of`), since the kernel
+  re-evaluates closed terms it compares; a list read many times is read through a tree (`Base.Evm.checkNodesAt`).
+- No module imports all of Mathlib, only what it uses: each process of the build then loads about 1 s and 2.6 GB of
+  imports, not 2 s and 4.2 GB.
 - `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom`, heartbeat override or
   leftover of interactive work (`exact?`, `simp?`, `#exit`, …), and no `#print axioms` without `#guard_msgs`.
 
