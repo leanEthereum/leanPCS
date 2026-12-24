@@ -3,3 +3,5 @@ module
 
 public import Pi1.Complete.Glue.Defs
 public import Pi1.Complete.Glue.Writer
+public import Pi1.Complete.Glue.Main
+public import Pi1.Complete.Glue.Stages
