@@ -137,7 +137,6 @@ def restW (x : B1) (_ : WCom d x.1) (p : GW d x × Vector E (instOf d x.1).circu
     ExceptT NOut Rpm.Comp NOut :=
   kPS d x.1 p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 pw
 
-set_option maxHeartbeats 4000000 in
 /-- **The staged experiment is `W`'s opening game.** -/
 theorem expN_eq_W (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     expN d program adversary = openingGameD (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape)
@@ -195,7 +194,7 @@ theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : 
   refine costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ ?_
   exact costE_bind (costE_someOr (commitS_cost (hd.facts d hdd x.1.1) _) _) fun _ ↦ costE_pure _ 0
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 1000000 in
 /-- **`W`'s opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
@@ -259,7 +258,6 @@ def restS (y : SPre d) (_ : SCom d y.1) (p : Bytes × Vector E (instOf d y.1).ci
     ExceptT NOut Rpm.Comp NOut :=
   kPQ d y.1 y.2.2.1 y.2.2.2.1 y.2.2.2.2 p.1 ps
 
-set_option maxHeartbeats 4000000 in
 /-- **The staged experiment is the setup's opening game.** -/
 theorem expN_eq_S (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     expN d program adversary = openingGameD (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
@@ -284,13 +282,13 @@ theorem alwaysE_preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rp
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 theorem alwaysE_midS (y : SPre d) (c : LeanPcs.Commitment) :
     AlwaysE (midS d y c) fun z ↦ ¬ z.stop = some .sProve := by
   unfold midS
   exact alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instOf d y.1).circuit.setupShape.n)
     (o : Bytes) : Always (restS d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .sProve := by
   unfold restS kPQ
@@ -324,13 +322,13 @@ theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
     fun _ ↦ ?_
   exact costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ costE_pure _ 0
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 theorem midS_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : SPre d) (c : LeanPcs.Commitment) :
     (midS d y c).run.QueryCostAtMost Rpm.permutationCallCost (openMax + 0) := by
   unfold midS
   exact costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ costE_pure _ 0
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 /-- **The setup's opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
@@ -401,7 +399,6 @@ def restQ (y : QPre d) (_ : QCom d y.1) (p : GQ d y × Vector E (qShapeOf (instO
     ExceptT NOut Rpm.Comp NOut :=
   kF d y.1 p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 pq
 
-set_option maxHeartbeats 4000000 in
 /-- **The staged experiment is `Q`'s opening game.** -/
 theorem expN_eq_Q (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     expN d program adversary = openingGameD (Γ := GQ d) (fun y : QPre d ↦ qShapeOf (instOf d y.1).circuit)
@@ -415,7 +412,7 @@ theorem expN_eq_Q (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.C
   unfold kW kM kQ kT kV kS kPW kPS kPQ midQ restQ
   simp only [bind_assoc, pure_bind]
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 theorem alwaysE_preQ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     AlwaysE (preQ d program adversary) fun z ↦ ¬ z.stop = some .qProve := by
   unfold preQ
@@ -426,7 +423,7 @@ theorem alwaysE_preQ (program : Spec.KeccakVm.Program) (adversary : Setup → Rp
 /-- What the run holds before `Q`'s commitment: a claim of π2's form, nothing pending on the channel. -/
 def PreQ (y : QPre d) : Prop := PreOk y.1 ∧ ChanOk 0 y.2.2.2
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 1000000 in
 theorem alwaysOk_preQ {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (preQ d program adversary) (PreQ d) := by
   unfold preQ
@@ -448,7 +445,6 @@ theorem alwaysE_midQ (y : QPre d) (c : LeanPcs.Commitment) :
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
-set_option maxHeartbeats 4000000 in
 theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (qShapeOf (instOf d y.1).circuit).n)
     (o : Bytes) : Always (restQ d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .qProve := by
   unfold restQ kF
@@ -461,7 +457,7 @@ abbrev preQCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) 
 abbrev midQCalls : ℕ := tailCalls +
   (2 ^ 6 + (commitMax + (openMax + (openMax + 0))))
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 1000000 in
 theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
@@ -487,7 +483,6 @@ theorem midQ_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : 
   refine costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ ?_
   exact costE_bind (costE_someOr (proveS_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ costE_pure _ 0
 
-set_option maxHeartbeats 4000000 in
 /-- **`Q`'s opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :

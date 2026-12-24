@@ -77,7 +77,6 @@ theorem runWith_natural (g : Spec.Pi1.Graph) (iv publicInput stream : Bytes) :
     rw [h]
     exact bind_congr fun _ ↦ by split_ifs <;> exact hpure _
 
-set_option maxHeartbeats 4000000 in
 /-- **The verifier's prefix before its merges through a monad morphism.** -/
 theorem reduceRels_natC (shape : Spec.Pi1.Shape) (pw : List E) :
     NatC (n := n) @φ π (Pi1.Hazard.reduceRels (S := E) (M := Spec.Pi1.ChannelM m) shape pw)

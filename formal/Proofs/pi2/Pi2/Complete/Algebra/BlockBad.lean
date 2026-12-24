@@ -213,7 +213,6 @@ theorem zv_ne_of_tBad {c : Circuit} (S : Shape c) (h16 : minLogStack ≤ c.logN)
   simp only [Polynomial.eval_mul, QuotientSecurity.digitPoly_eval] at hP
   exact left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul hP))
 
-set_option maxHeartbeats 800000 in
 /-- **The block tail accepts the honest coefficients and half row** off `alphaBad`, `tBad`, `μ = 1` and the root of
 the line's first cell: `solve = t C_d B p₀ ≠ 0`, so `σ(t)` is solved back to the true one (where the check holds),
 and `quotient_claim`'s product is nonzero there. -/

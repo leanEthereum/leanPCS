@@ -161,14 +161,6 @@ theorem Sim.bind {α α' β β' : Type} {r : RecM α} {s : ChanM Id β} {P : α 
   · rw [bad1 g1]
     exact ⟨fun g2 ↦ absurd (Good.of_mono C m2 g2) g1, fun _ ↦ rfl⟩
 
-theorem Sim.weaken {α β : Type} {r : RecM α} {s : ChanM Id β} {P Q : α → β → Prop} (h : C.Sim r s P)
-    (hPQ : ∀ a b, P a b → Q a b) : C.Sim r s Q := by
-  refine ⟨h.1, fun rs c a rs' hR hr ↦ ?_⟩
-  obtain ⟨ok, bad⟩ := h.2 rs c a rs' hR hr
-  refine ⟨fun g ↦ ?_, bad⟩
-  obtain ⟨b, c', hs, hP, hR'⟩ := ok g
-  exact ⟨b, c', hs, hPQ a b hP, hR'⟩
-
 /-- **A step of arithmetic**: what `Holds` of a replay computation, of the verifier's value. -/
 theorem Sim.lift {α β : Type} {p : Option α} {b : β} {P : α → β → Prop} (h : Holds p fun a ↦ P a b) :
     C.Sim (Pi2.Contract.lift p) (Pure.pure b) P := by

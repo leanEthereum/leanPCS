@@ -111,7 +111,6 @@ theorem block_value {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (head : 
     ← hσ] at hc
   exact hc
 
-set_option maxHeartbeats 800000 in
 /-- **The block tail's claims hold on the honest words**: on the true cubic's coefficients and the half row on the
 line of the true fold values at `w_(r−1) + μ`, a reduction of the deployed tail (`blockTail`) solved `σ(t)` back,
 and its three claims are the committed words' values: the setup's, `W`'s (`block_witness_claim`), `Q`'s

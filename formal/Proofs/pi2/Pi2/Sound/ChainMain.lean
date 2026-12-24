@@ -159,7 +159,7 @@ theorem roundBad_q {fold : Fold} {bad : BadSets} {inst : Instance} {statement : 
 
 variable {fold : Fold} {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program}
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 400000 in
 /-- **A challenge of the chain in its bad set is a bad step, a fresh bad rate answer or an unstable root** of the
 transcript of the cut experiment's calls. -/
 theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)
