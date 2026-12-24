@@ -16,8 +16,6 @@ points `R' = span(β₁ … β_m)` (`cantorR'`), `γ = β_{m+1}`, the given wiri
 of `span(β₀ … β_{m+1})` with distinct bits (`label_eq_point`), distinct (`CantorBasis.point_injective`).
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 open scoped ENNReal
 
@@ -28,6 +26,7 @@ open QuotientSecurity (CantorBasis)
 
 variable {K : Type*} [Field K] [DecidableEq K] [CharP K 2] {N : ℕ} (B : CantorBasis K N)
 
+omit [DecidableEq K] [CharP K 2] in
 /-- The point of `(b, x)`: `b β₀ + Σ x_i β_{i+1}`. -/
 theorem point_cons {m : ℕ} (b : Bool) (x : Fin m → Bool) :
     B.point (Fin.cons b x : Fin (m + 1) → Bool) =
@@ -36,6 +35,7 @@ theorem point_cons {m : ℕ} (b : Bool) (x : Fin m → Bool) :
   rw [Fin.sum_univ_succ]
   simp [B.zero]
 
+omit [DecidableEq K] [CharP K 2] in
 /-- The point of `(z, b)`: the point of `z` plus `b β_m`. -/
 theorem point_snoc {m : ℕ} (z : Fin m → Bool) (b : Bool) :
     B.point (Fin.snoc z b : Fin (m + 1) → Bool) = B.point z + (if b then B.β m else 0) := by
@@ -43,6 +43,7 @@ theorem point_snoc {m : ℕ} (z : Fin m → Bool) (b : Bool) :
   rw [Fin.sum_univ_castSucc]
   simp [Fin.snoc_castSucc, Fin.snoc_last]
 
+omit [DecidableEq K] [CharP K 2] in
 theorem point_cons_eq {m : ℕ} (b : Bool) (x : Fin m → Bool) :
     B.point (Fin.cons b x : Fin (m + 1) → Bool) =
       B.point (Fin.cons false x : Fin (m + 1) → Bool) + (if b then 1 else 0) := by
@@ -50,6 +51,7 @@ theorem point_cons_eq {m : ℕ} (b : Bool) (x : Fin m → Bool) :
   simp only [Bool.false_eq_true, ↓reduceIte, zero_add]
   exact add_comm _ _
 
+omit [DecidableEq K] [CharP K 2] in
 theorem point_cons_true {m : ℕ} (x : Fin m → Bool) :
     B.point (Fin.cons true x : Fin (m + 1) → Bool) = B.point (Fin.cons false x : Fin (m + 1) → Bool) + 1 := by
   rw [point_cons, point_cons]
@@ -64,6 +66,7 @@ theorem card_cantorR' {m : ℕ} (hm : m + 1 ≤ N) : (cantorR' B m).card = 2 ^ m
   rw [cantorR', card_image_of_injective _ fun a b h => Fin.cons_right_injective _ (B.point_injective hm h)]
   simp
 
+omit [CharP K 2] in
 /-- `T' = R' ∪ (R' + 1)` is `span(β₀ … β_m)`. -/
 theorem T'_eq (m : ℕ) :
     cantorR' B m ∪ (cantorR' B m).image (· + 1) = univ.image (B.point : (Fin (m + 1) → Bool) → K) := by
@@ -83,6 +86,7 @@ theorem T'_eq (m : ℕ) :
 def cellBits {m : ℕ} (x : Fin m → Bool) (c : Fin 4) : Fin (m + 2) → Bool :=
   Fin.snoc (Fin.cons (decide (c = 2 ∨ c = 3)) x : Fin (m + 1) → Bool) (decide (c = 1 ∨ c = 2))
 
+omit [CharP K 2] in
 /-- **A cell's label is the point of its bits.** -/
 theorem label_eq_point {m : ℕ} (x : Fin m → Bool) (r : cantorR' B m)
     (hr : r.1 = B.point (Fin.cons false x : Fin (m + 1) → Bool)) (c : Fin 4) :

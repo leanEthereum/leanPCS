@@ -16,8 +16,6 @@ setup, in this order, and the stacks' layouts of the shape (`stackLayouts shape 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock

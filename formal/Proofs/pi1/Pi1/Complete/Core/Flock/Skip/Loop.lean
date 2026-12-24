@@ -15,8 +15,6 @@ folds in `Id` (`ite_pure_yield`, `List.forIn_pure_yield_eq_foldl`); a fold of `s
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset

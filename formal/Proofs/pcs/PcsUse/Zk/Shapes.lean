@@ -15,7 +15,6 @@ them all.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -35,11 +34,13 @@ def checkFirst (n logInvRate : Nat) : Bool :=
       decide (first.whir.queries + 3 ≤ 2 ^ 9) && !rest.isEmpty
   | _ => false
 
+omit [ZkLayout] in
 /-- The ladder has such a first level at each of the `60` shapes, by one kernel check. -/
 theorem checkFirst_all :
     (List.range' 16 15).all (fun n ↦ (List.range' 1 4).all (checkFirst n)) = true := by
   decide +kernel
 
+omit [ZkLayout] in
 /-- **A shape of the layout has levels**, the first folding the six lane variables. -/
 theorem ladder_zkValid {n logInvRate : Nat} (h : ZkValid n logInvRate) :
     ∃ first rest, ladder (n + 2) logInvRate = some (first :: rest) ∧
@@ -60,6 +61,7 @@ theorem ladder_zkValid {n logInvRate : Nat} (h : ZkValid n logInvRate) :
     exact ⟨first, rest, hl, hc.1.1.1, hc.1.1.2, hc.1.2, hc.2⟩
   · exact absurd hc (by simp)
 
+omit [ZkLayout] in
 /-- **The height of the tree of level `0`.** -/
 theorem levelHeight_first {n logInvRate : Nat} (h : ZkValid n logInvRate) {first : LeanPcs.Level}
     {rest : List LeanPcs.Level} (hl : ladder (n + 2) logInvRate = some (first :: rest)) :

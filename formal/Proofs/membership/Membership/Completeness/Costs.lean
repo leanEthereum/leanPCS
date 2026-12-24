@@ -19,8 +19,6 @@ the verifier's reduction a few Keccak-256 calls each, the label `176` bytes for 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open PcsUse.Honest

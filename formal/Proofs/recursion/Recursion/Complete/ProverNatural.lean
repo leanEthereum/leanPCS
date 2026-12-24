@@ -36,6 +36,7 @@ theorem chanMap_liftChan {α : Type} (x : m α) : chanMap φ (liftChan (m := m) 
   chanMap_lift φ hpure hbind x
 
 include hpure hbind in
+omit [LawfulMonad m] [LawfulMonad n] in
 theorem chanMap_forIn {α β : Type} (f : α → β → ChanM m (ForInStep β)) (l : List α) (b : β) :
     chanMap φ (forIn l b f) = forIn l b fun a b ↦ chanMap φ (f a b) :=
   PcsUse.Honest.forIn_natural (chanMap φ) (chanMap_pure φ hpure) (chanMap_bind φ hpure hbind) f l b

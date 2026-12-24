@@ -15,7 +15,6 @@ Merkle-lazy world on the honest table with that log, and `M1` and `M2` are the b
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -36,6 +35,7 @@ open scoped ENNReal
 def embedZ {α : Type} (x : OracleComp ZSpec α) : OracleComp LSpec α :=
   simulateQ (fun t ↦ liftM (LSpec.query (.inl t))) x
 
+omit [ZkLayout] in
 /-- A computation of `ZSpec`, read among those of `LSpec`, runs as in `romWorld`: read on bytes,
 the indifferentiability simulator answering `π` and `π⁻¹` over the two random oracles. -/
 theorem simulateQ_embedZ_run {α : Type} (x : OracleComp ZSpec α) (σ : RomSim) :

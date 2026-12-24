@@ -15,9 +15,6 @@ masked prover, both on uniform tables.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-set_option linter.concreteInstances false
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics

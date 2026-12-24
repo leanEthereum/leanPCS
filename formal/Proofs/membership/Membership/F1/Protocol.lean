@@ -38,8 +38,6 @@ of `docs/membership.md` §3 with its tables read as the polynomials they hold:
   challenges.
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.F1

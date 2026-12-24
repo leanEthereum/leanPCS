@@ -22,8 +22,6 @@ import all Init.Data.String.Pattern.String
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1

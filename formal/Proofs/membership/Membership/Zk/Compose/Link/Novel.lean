@@ -18,8 +18,6 @@ polynomial of `2^h` coefficients `c` (`tablePoly`):
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.Zk.Compose

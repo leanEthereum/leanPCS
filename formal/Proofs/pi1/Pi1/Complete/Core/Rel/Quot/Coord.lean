@@ -16,8 +16,6 @@ kernel, `coordOK`), `y_l(ω_i)` is bit `l` of `i` for `i < 2^r`.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Pi1.Complete.Core.Quot

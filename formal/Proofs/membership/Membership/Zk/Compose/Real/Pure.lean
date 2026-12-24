@@ -14,7 +14,6 @@ by naturality from `Id`. Pieces of `ProverCoupling`.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -70,11 +69,13 @@ variable {m' n' : Type → Type} [Monad m'] [Monad n'] [LawfulMonad m'] [LawfulM
 
 include hpure hbind
 
+omit [LawfulMonad m'] [LawfulMonad n'] in
 theorem wMasksWith_natural (draw : UInt64 → Nat → m' (List K)) (n : Nat) :
     φ (wMasksWith draw n) = wMasksWith (fun s c ↦ φ (draw s c)) n := by
   unfold wMasksWith
   simp only [hbind, hpure, PcsUse.Honest.forIn_natural φ hpure hbind]
 
+omit [LawfulMonad m'] [LawfulMonad n'] in
 theorem tMasksWith_natural (draw : UInt64 → Nat → m' (List K)) (mv : Nat) :
     φ (tMasksWith draw mv) = tMasksWith (fun s c ↦ φ (draw s c)) mv := by
   unfold tMasksWith

@@ -19,8 +19,6 @@ leaf is held by an older edge, and every call of its hash is old (`old_of_shake`
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

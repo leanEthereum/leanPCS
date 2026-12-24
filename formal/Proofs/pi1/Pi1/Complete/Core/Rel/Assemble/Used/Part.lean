@@ -16,8 +16,6 @@ flushes has degree at most two (`lowDeg`), so the fingerprints are `prodP`'s at 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Polynomial
 
 namespace Pi1.Complete.Core.Assemble

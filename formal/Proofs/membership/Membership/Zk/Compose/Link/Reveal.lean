@@ -19,8 +19,6 @@ words `3i`, `3i + 1`, `3i + 2`, `V = y + c + x c`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open scoped ENNReal
 
 namespace Membership.Zk.Compose

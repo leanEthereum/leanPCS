@@ -17,8 +17,6 @@ its prover's part's numerator at `t`, the parts' numerators and the public part'
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.AtT

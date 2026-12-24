@@ -29,7 +29,6 @@ What the comparison of the Merkle-lazy run on the honest table with the ideal op
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -90,6 +89,7 @@ abbrev GState (n : Nat) : Type := GameState n × (RomSim × RomCache)
 holds at most `N + 1` rooted states. -/
 def Sized3 (N : Nat) (s : RomSim) (c : RomCache) : Prop := Sized N s c ∧ s.chains.length ≤ N + 1
 
+omit [ZkLayoutFacts] in
 theorem Sized3.mono {N N' : Nat} {s : RomSim} {c : RomCache} (h : Sized3 N s c) (hN : N ≤ N') :
     Sized3 N' s c :=
   ⟨h.1.mono hN, h.2.trans (by omega)⟩
@@ -148,6 +148,7 @@ def SeedAt (s : RomSim) (seed : KeccakState) : Prop :=
 def FreshF (s : RomSim) (c : RomCache) (x : Common.KState320) : Prop :=
   Common.forwardLookup s.edges x = none ∧ simKey s x = .inr x ∧ c (.inr x) = none
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- Such an input is new. -/
 theorem FreshF.freshAt {s : RomSim} {c : RomCache} {x : Common.KState320} (h : FreshF s c x) :
     FreshAt s c x :=

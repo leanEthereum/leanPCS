@@ -20,7 +20,6 @@ The log is written and never read: a run over `quietBase`, its log forgotten, is
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -38,6 +37,7 @@ open scoped ENNReal
 /-- A state of the run over `quietBase` without its log. -/
 def plainState (s : RomSim × QState) : RomSim × RomCache := (s.1, s.2.1)
 
+omit [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] in
 /-- A call of the game over `quietBase`, its log forgotten, is the call over `plainBase`. -/
 theorem plain_step (t : LSpec.Domain) (σ : RomSim) (s : QState) :
     Prod.map id Prod.fst <$> ((lazyImpl quietBase t).run σ).run s =
@@ -52,6 +52,7 @@ theorem plain_step (t : LSpec.Domain) (σ : RomSim) (s : QState) :
   · rfl
   · rfl
 
+omit [ZkLayoutM2] in
 /-- **A run over `quietBase`, its log forgotten, is the run over `plainBase`.** -/
 theorem plain_run {α : Type} (x : OracleComp LSpec α) (s : RomSim × QState) :
     (fun r ↦ (r.1, plainState r.2)) <$> (inRom quietBase x).run s =
@@ -73,6 +74,7 @@ theorem plain_run {α : Type} (x : OracleComp LSpec α) (s : RomSim × QState) :
   rw [← key s.1 s.2, Functor.map_map, Functor.map_map]
   rfl
 
+omit [ZkLayoutM2] in
 /-- A move of the environment over `quietBase`, its log forgotten, is the move over
 `plainBase`. -/
 theorem plain_gameEnv (choice : EnvChoice) (q : GMove choice.n)
@@ -104,6 +106,7 @@ def LeafBadPlainLe (ε : Nat → ℝ≥0∞) : Prop :=
     Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         turnsLeafBadPlain}[b] ≤ ε Q
 
+omit [ZkLayoutM2] in
 /-- Whether the history turns bad over `quietBase` is whether it does over `plainBase`, from the
 state without its log. -/
 theorem turnsLeafBad_eq (c : EnvChoice × (RomSim × QState)) :
@@ -119,6 +122,7 @@ theorem turnsLeafBad_eq (c : EnvChoice × (RomSim × QState)) :
     simpa only [Functor.map_map] using h'
   · simp only [turnsLeafBad, turnsLeafBadPlain, hvalid, ↓reduceIte]
 
+omit [ZkLayoutM2] in
 /-- **The bound on the bad histories over `plainBase` gives the bound over `quietBase`.** -/
 theorem leafBadLe_of_plain {ε : Nat → ℝ≥0∞} (h : LeafBadPlainLe ε) : LeafBadLe ε := by
   intro env Q hD

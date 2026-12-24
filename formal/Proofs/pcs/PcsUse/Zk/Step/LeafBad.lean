@@ -24,7 +24,6 @@ probability at most `goodError + leafError` (`idealOpening_leafOpen_le`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -41,6 +40,7 @@ open scoped ENNReal
 /-! ## The error terms -/
 
 set_option exponentiation.threshold 400 in
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- The terms of the bound are `leafBadError Q`. -/
 theorem leafTerms_le (Q : Nat) :
     goodError + leafError + freshError Q + grindError ≤

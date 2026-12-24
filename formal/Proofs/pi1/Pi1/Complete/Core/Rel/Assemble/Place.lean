@@ -21,8 +21,6 @@ distinct blocks are disjoint.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids

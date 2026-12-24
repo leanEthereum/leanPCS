@@ -19,8 +19,6 @@ For any free inputs `ins`, on the deployed circuit `membership 22` (its rows `v5
 * `cellsOf_getD`: cell `4 r + j` holds what role `j` of row `r` reads, or the row's output.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness.Honest
 
 open Spec.Membership LeanVM.Parameters Membership.F0 Base.Ntt Membership.F0.Kc3Closed Membership.F0.Kc3Fold

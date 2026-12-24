@@ -42,8 +42,6 @@ the batch's reading of their terms (`TermsRead`, from `TermsPlaced` in `Terms.le
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Glue
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1

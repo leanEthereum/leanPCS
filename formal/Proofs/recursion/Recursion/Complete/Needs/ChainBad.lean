@@ -28,8 +28,6 @@ generic in a bad set holding `stateBad` and `keccakBad`.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 /- The enumerations of the digests must never be unfolded by unification. -/
 attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
 

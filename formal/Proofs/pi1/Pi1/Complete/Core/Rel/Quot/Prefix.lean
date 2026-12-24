@@ -15,8 +15,6 @@ the last is the least, and they sum to at least `count` (`prefixSizes_desc`, `T_
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

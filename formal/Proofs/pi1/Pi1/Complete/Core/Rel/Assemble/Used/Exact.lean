@@ -13,8 +13,6 @@ quotient's coefficients are `q`'s, on `T = Σ 2^e ≥ count` of them (`getD_ofFn
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Assemble

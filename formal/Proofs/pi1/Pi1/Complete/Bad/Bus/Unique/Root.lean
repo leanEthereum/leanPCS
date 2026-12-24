@@ -14,8 +14,6 @@ same leaves' words (**`tree_unique`**), unless some edge is a binding collision.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit

@@ -19,8 +19,6 @@ the heap's `2^r` values at the block's positions) and in columns' polynomials (`
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

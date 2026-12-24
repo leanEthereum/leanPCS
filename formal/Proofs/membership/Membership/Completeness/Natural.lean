@@ -18,7 +18,6 @@ is a function), and the model's interpretation at a function (`Bridge.lean`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 set_option linter.unusedTactic false
 set_option linter.unreachableTactic false
 
@@ -45,16 +44,19 @@ theorem keccak256With_natural' (d : Bytes) :
   simp only [Spec.keccak256With, map_natural' φ hpure hbind,
     LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
 
+omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The chain's start.** -/
 theorem initWith_natural (label : Bytes) :
     φ (Chain.initWith π label) = Chain.initWith (fun x ↦ φ (π x)) label := by
   simp only [Chain.initWith, hbind, hpure, LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
 
+omit [LawfulMonad m] [LawfulMonad n] in
 /-- **A challenge.** -/
 theorem sampleWith_natural (chain : Chain) :
     φ (chain.sampleWith π) = chain.sampleWith (fun x ↦ φ (π x)) := by
   simp only [Chain.sampleWith, hbind, hpure, LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
 
+omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The reduction.** -/
 theorem reduceWith_natural (index : LeanPcs.Commitment) (statement : Statement) (stream : List E)
     (logRows : ℕ) :
@@ -67,6 +69,7 @@ theorem reduceWith_natural (index : LeanPcs.Commitment) (statement : Statement) 
     | split
     | (simp only [hbind, hpure, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind]))
 
+omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The verifier.** -/
 theorem verifyWith_natural (index : LeanPcs.Commitment) (statement : Statement) (stream : List E)
     (logRows : ℕ) :

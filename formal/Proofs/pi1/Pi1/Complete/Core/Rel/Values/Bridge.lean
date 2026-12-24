@@ -20,8 +20,6 @@ import Pi1.Complete.Core.Rel.Quot.On
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Core.Values
 
 open LeanVM.Parameters Finset Spec.Pi1 Spec.Pi1.Prover Pi1.Stack

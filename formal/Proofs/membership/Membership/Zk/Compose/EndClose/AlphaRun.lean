@@ -17,9 +17,7 @@ states of the size the run's calls before it give (the first phase's `Q`, the in
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 

@@ -18,8 +18,6 @@ The parts `constraintParts` makes (`AtT.partOf`) at `c2Of`'s columns (`colsOfT`)
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.QuotHonest

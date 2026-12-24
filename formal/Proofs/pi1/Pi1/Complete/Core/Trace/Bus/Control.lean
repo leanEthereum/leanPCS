@@ -14,8 +14,6 @@ frame is in `K`.
 
 @[expose] public section
 
-set_option linter.unusedSimpArgs false
-
 namespace Pi1.Complete.Core.Trace.Bus
 
 open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
@@ -42,16 +40,16 @@ theorem set_bus (program : Program) {i : ℕ} {o : K} {k : E} (hcode : program.c
     rw [h]
     bus_eval
     simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, vr 5, ([] : SP)].length ≤ 12), btT_eq hcode,
-      spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
-      List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two, add_assoc, spEval_cst]
+      spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
+      List.map_cons, List.map_nil, kc_one, kc_two]
     bus_slots hpc
   · have h := rowTuples_eq ⟨2, by decide⟩ false [pc, fp, o, a.1.c0, a.1.c1, a.1.c2, a.2, bc].toArray rfl
     simp only [Bool.false_eq_true, ↓reduceIte] at h
     rw [h]
     bus_eval
     simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, vr 5, ([] : SP)].length ≤ 12), btT_eq hcode,
-      spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
-      List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two, add_assoc, spEval_cst]
+      spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
+      List.map_cons, List.map_nil, kc_two]
     bus_slots hpc
 
 /-- `DEREF`'s stored word at a row of its values: the source its mode selects. -/
@@ -60,7 +58,7 @@ theorem deref_store (mode : DerefMode) (pc fp : K) (l : E) :
         (g ^ 2 * (pc * (derefFlags mode).1) + fp * (derefFlags mode).2))),
       l.c1 + ((derefFlags mode).1 * l.c1 + (derefFlags mode).2 * l.c1),
       l.c2 + ((derefFlags mode).1 * l.c2 + (derefFlags mode).2 * l.c2)⟩ : E) = derefSource mode ⟨pc, fp⟩ l := by
-  cases mode <;> simp [derefFlags, derefSource, add_self_K, ofK, State.mk, ← add_assoc, mul_comm]
+  cases mode <;> simp [derefFlags, derefSource, add_self_K, ofK, ← add_assoc, mul_comm]
 
 /-- `DEREF`'s tuples at a row of its values. -/
 theorem deref_bus (program : Program) {i : ℕ} {o1 o2 o3 : K} {mode : DerefMode}
@@ -77,8 +75,8 @@ theorem deref_bus (program : Program) {i : ℕ} {o1 o2 o3 : K} {mode : DerefMode
     rw [h]
     bus_eval
     simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, vr 5, vr 6].length ≤ 12), btT_eq hcode,
-      spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
-      List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two, add_assoc, spEval_cst,
+      spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, 
+      true_and, List.map_cons, List.map_nil, kc_one, 
       eq_ofLimbs_of_inK hp, ht]
     refine ⟨?_, by rw [deref_store]⟩
     bus_slots hpc
@@ -89,8 +87,8 @@ theorem deref_bus (program : Program) {i : ℕ} {o1 o2 o3 : K} {mode : DerefMode
     rw [h]
     bus_eval
     simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, vr 5, vr 6].length ≤ 12), btT_eq hcode,
-      spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
-      List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two, add_assoc, spEval_cst,
+      spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, 
+      true_and, List.map_cons, List.map_nil, 
       eq_ofLimbs_of_inK hp, ht]
     refine ⟨?_, by rw [deref_store]⟩
     bus_slots hpc
@@ -109,8 +107,8 @@ theorem jump_bus (program : Program) {i : ℕ} {oc od of : K} (hcode : program.c
     rw [h]
     bus_eval
     simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, ([] : SP), []].length ≤ 12), btT_eq hcode,
-      spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
-      List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two, add_assoc, spEval_cst,
+      spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
+      and_true, List.map_cons, List.map_nil, kc_one, 
       eq_ofLimbs_of_inK hx, eq_ofLimbs_of_inK hy, eq_ofLimbs_of_inK hz]
     refine ⟨?_, ?_⟩
     · by_cases h0 : x.1.c0 = 0
@@ -124,8 +122,8 @@ theorem jump_bus (program : Program) {i : ℕ} {oc od of : K} (hcode : program.c
     rw [h]
     bus_eval
     simp only [eval_btS _ _ _ _ _ (by decide : [vr 2, vr 3, vr 4, ([] : SP), []].length ≤ 12), btT_eq hcode,
-      spEval_vr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
-      List.cons.injEq, and_true, true_and, List.map_cons, List.map_nil, kc_one, kc_two, add_assoc, spEval_cst,
+      spEval_vr, List.getD_cons_zero, List.getD_cons_succ, kc_zero, one_mul, spEval_nil, ofK_zero,
+      and_true, List.map_cons, List.map_nil, 
       eq_ofLimbs_of_inK hx, eq_ofLimbs_of_inK hy, eq_ofLimbs_of_inK hz]
     bus_slots hpc
 

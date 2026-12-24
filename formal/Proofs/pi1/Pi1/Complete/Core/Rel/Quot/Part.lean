@@ -15,8 +15,6 @@ product's inverse, nonzero on every row, `N` vanishes on `V_r` and the quotient 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

@@ -23,8 +23,6 @@ opening, whatever the earlier ones gave, before it stops. So here:
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec
 open scoped ENNReal
 

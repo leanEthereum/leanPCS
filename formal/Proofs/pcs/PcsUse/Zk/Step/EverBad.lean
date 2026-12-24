@@ -28,7 +28,6 @@ points are paid for in `goodError`.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -43,24 +42,14 @@ open scoped ENNReal
 
 /-! ## Events of the run -/
 
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- Whether the history turns bad is an event of the run. -/
 theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
     turnsBad pick = runHas pick fun choice τ _ ↦
       Rpm.Free.EverBad (GBad choice.logInvRate choice.data) τ :=
   rfl
 
-/-- An event that implies another on the possible values of a draw is at most as likely. -/
-theorem prEvent_mono_of_support {α : Type} (mx : ProbComp α) (p q : α → Prop)
-    (h : ∀ x ∈ support mx, p x → q x) : Pr{let x ← mx}[p x] ≤ Pr{let x ← mx}[q x] := by
-  classical
-  have h0 : Pr{let x ← mx}[p x ∧ ¬q x] = 0 :=
-    prEvent_eq_zero_of_forall_mem_support mx (fun x ↦ p x ∧ ¬q x) fun x hx hpq ↦
-      hpq.2 (h x hx hpq.1)
-  calc Pr{let x ← mx}[p x] ≤ Pr{let x ← mx}[q x ∨ (p x ∧ ¬q x)] :=
-        prEvent_mono _ _ _ fun x hx ↦ by tauto
-    _ ≤ Pr{let x ← mx}[q x] + Pr{let x ← mx}[p x ∧ ¬q x] := prEvent_or_le _ _ _
-    _ = Pr{let x ← mx}[q x] := by rw [h0, add_zero]
-
+omit [ZkLayoutM2] [ZkLayoutRare] in
 /-- An event of the run that implies another on the histories the strategy follows is at most
 as likely, after any draw of the environment's choice. -/
 theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
@@ -83,6 +72,7 @@ theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) 
 /-! ## The bound -/
 
 set_option exponentiation.threshold 400 in
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- The terms of the bound are `wordsError Q`. -/
 theorem goodError_add_le (Q : Nat) :
     goodError + freshError Q + grindError ≤ ((wordsError Q : ℚ) : ℝ) := by

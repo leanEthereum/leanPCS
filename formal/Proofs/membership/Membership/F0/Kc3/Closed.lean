@@ -24,8 +24,6 @@ general arguments (nothing evaluates the `2^22`-row run):
   packing row, or idle.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc3Closed
 
 open Spec.Membership Kc3Bridge

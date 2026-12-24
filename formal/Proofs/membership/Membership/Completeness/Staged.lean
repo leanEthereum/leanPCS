@@ -18,8 +18,6 @@ commitment and its opening stand apart: `proveCellsWith = Except.toOption <$> (p
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open PcsUse.Honest

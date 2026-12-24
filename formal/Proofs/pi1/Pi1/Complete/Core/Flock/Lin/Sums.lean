@@ -17,8 +17,6 @@ import Pi1.Complete.Core.Flock.Skip.Poly
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound

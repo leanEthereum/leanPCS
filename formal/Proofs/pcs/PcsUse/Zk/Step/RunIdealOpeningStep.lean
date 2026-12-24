@@ -18,7 +18,6 @@ ideal ones (`idealDriver_coins_le_proved`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 

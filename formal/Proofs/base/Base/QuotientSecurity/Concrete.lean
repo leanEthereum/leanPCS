@@ -17,8 +17,6 @@ public import Base.QuotientSecurity.Tables
 * `rowsPoly`: a sum of digits with constant coefficients, monic when the last is one (`rowsPoly_monic`).
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace QuotientSecurity
@@ -63,6 +61,7 @@ end Basis
 
 /-! ## Digits and tables -/
 
+omit [CharP F 2] in
 /-- A digit is monic, of degree its power of two. -/
 theorem digitPoly_monic_natDegree (k : ℕ) :
     (digitPoly k : F[X]).Monic ∧ (digitPoly k : F[X]).natDegree = 2 ^ k := by
@@ -165,6 +164,7 @@ theorem rowsPoly_eval (τ : Fin (n + 1) → F) (t : F) :
     (rowsPoly τ).eval t = ∑ k, τ k * sq^[(k : ℕ)] t := by
   simp [rowsPoly, eval_finsetSum, digitPoly_eval]
 
+omit [CharP F 2] in
 /-- `rowsPoly τ` with last coefficient `1` is monic of degree `2^n`. -/
 theorem rowsPoly_monic (τ : Fin (n + 1) → F) (hτ : τ (Fin.last n) = 1) :
     (rowsPoly τ).Monic ∧ (rowsPoly τ).natDegree = 2 ^ n := by

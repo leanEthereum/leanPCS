@@ -21,8 +21,6 @@ zerocheck's rounds, `v_a`, `v_b`, `α`, the lincheck's rounds, the slices, the r
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset UniSound

@@ -29,7 +29,6 @@ ends (`weakFollows_stopScript`). Its budget (`pCost_stopInK`) is in `Calls.lean`
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -46,6 +45,7 @@ section Program
 
 variable {A : Type}
 
+omit [ZkLayout] in
 /-- A program that starts with a sample, or returns, still does when stopped. -/
 theorem startsSample_stopInK {R : A → Prop} (s n : Nat) :
     ∀ {P : VerifierProgram A}, P.StartsSample R → (stopInK s n P).StartsSample R
@@ -58,6 +58,7 @@ theorem startsSample_stopInK {R : A → Prop} (s n : Nat) :
   | .commit _ _ _ _, h => h.elim
   | .query _ _ _, h => h.elim
 
+omit [ZkLayout] in
 /-- **The stopped program keeps its moves**: every move allowed, every proof of work followed by
 a challenge. -/
 theorem moves_stopInK {g : ℕ → Prop} {c : Prop} {Q G : A → Prop} (P : VerifierProgram A) :
@@ -88,11 +89,13 @@ end Program
 section Scripts
 
 variable {A B : Type}
+omit [ZkLayout] in
 /-- A script follows a program that has failed. -/
 theorem weakFollows_fail (S : Script B) (cs : List (ℕ × Word)) :
     WeakFollows S (.fail : VerifierProgram A) cs := by
   cases S <;> simp only [WeakFollows]
 
+omit [ZkLayout] in
 /-- **The stopped script follows the stopped program until it ends**, if the script follows the
 program until it ends. -/
 theorem weakFollows_stopScript [Inhabited B] (P : VerifierProgram A) :

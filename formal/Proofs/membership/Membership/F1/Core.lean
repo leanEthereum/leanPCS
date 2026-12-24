@@ -19,8 +19,6 @@ On `Membership.F1`'s wiring (`Wiring Row`: cells `Row × Fin 4`, terms `Row ⊕ 
   counting the labels; `d` the cells with a double pole (`dCount`), `d ≤ n`.
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.F1
@@ -36,9 +34,11 @@ def own : Term Row → Finset (Cell Row)
   | .inl r => {(r, 0), (r, 2)}
   | .inr k => {W.pinCell k}
 
+omit [Fintype Row] in
 theorem mem_own (t : Term Row) (c : Cell Row) : c ∈ own W t ↔ W.Owns t c := by
   cases t <;> simp [own, Wiring.Owns]
 
+omit [Fintype Row] in
 theorem ownsAt_iff (t : Term Row) (x : Cell Row) : OwnsAt W.σ (own W) t x ↔ W.PoleAt t x := by
   unfold OwnsAt Wiring.PoleAt
   rw [mem_own, mem_own, or_comm]

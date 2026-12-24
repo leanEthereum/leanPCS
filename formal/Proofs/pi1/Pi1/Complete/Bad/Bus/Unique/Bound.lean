@@ -22,8 +22,6 @@ memory and bytecode sizes equal, `C1`'s shape valid, the sizes of at most `31` v
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol

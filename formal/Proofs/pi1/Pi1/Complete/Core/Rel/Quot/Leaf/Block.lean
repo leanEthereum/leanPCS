@@ -15,8 +15,6 @@ public import Pi1.Complete.Core.Rel.Quot.Leaf.Table
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Pi1.Prover Spec.KeccakVm

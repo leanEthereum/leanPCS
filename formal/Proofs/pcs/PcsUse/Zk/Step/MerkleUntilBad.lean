@@ -18,7 +18,6 @@ the Merkle-lazy world computes (`relTriple_runR_runL`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -37,6 +36,7 @@ section Erase
 
 variable {α : Type}
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- A call of `ZSpec` in the real run: the indifferentiability simulator over the oracles. -/
 theorem runR_query_inl (t : ZSpec.Domain) (σ : RomSim) (c : RomCache) :
     runR (liftM (LSpec.query (.inl t))) σ c =
@@ -44,11 +44,13 @@ theorem runR_query_inl (t : ZSpec.Domain) (σ : RomSim) (c : RomCache) :
         ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run σ)).run c := by
   simp [runR, lazyImpl, plainBase]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- A record of planted leaves does nothing in the real run. -/
 theorem runR_note (leaves : List Bytes) (σ : RomSim) (c : RomCache) :
     runR (lazyOps.note leaves) σ c = pure (((), σ), c) := by
   simp [runR, lazyOps, lazyImpl, plainBase]
 
+omit [ZkLayoutFacts] in
 /-- **The logged run is the real run with a log**: the two runs of a computation of the game,
 from one cache, are coupled with the same value, state of the simulator and cache. -/
 theorem relTriple_runR_runL (Y : OracleComp LSpec α) (σ : RomSim)
@@ -85,6 +87,7 @@ end Erase
 
 /-! ## The step -/
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- The empty caches are related. -/
 theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
   other _ := rfl

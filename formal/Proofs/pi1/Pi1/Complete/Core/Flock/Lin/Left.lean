@@ -15,8 +15,6 @@ is `blockSum A + α blockSum B + α² blockSum z + α³`, the right side of `Lin
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound

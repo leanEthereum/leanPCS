@@ -20,8 +20,6 @@ half's coefficient `0` zero; `A₀` the low half, `A₁ = div_x(high) + q'_{2n'}
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 attribute [local irreducible] Spec.Membership.membership

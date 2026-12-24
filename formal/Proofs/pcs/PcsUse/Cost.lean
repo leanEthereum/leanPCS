@@ -25,7 +25,6 @@ scalars and `μ` sumcheck rounds. A grind of the prover is its whole search, `2 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -64,6 +63,7 @@ section Pieces
 
 variable {c : Costs}
 
+omit [ZkLayout] in
 /-- A grind, or nothing at `0` bits. -/
 theorem grindProofOfWork_cost' (bits : Nat) :
     PCost c (fun _ ↦ True) (VerifierProgram.grindProofOfWork bits) (grindCost c bits) := by
@@ -186,6 +186,7 @@ and leaves of at most `192` words. -/
 def Fits (levels : List Level) : Prop :=
   ∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.logInvRate ≤ 22
 
+omit [ZkLayout] in
 theorem fits_of_crude {levels : List Level} (h : Crude levels) : Fits levels :=
   fun l hm ↦ ⟨(h.2 l hm).1, (h.2 l hm).2.2⟩
 
@@ -196,6 +197,7 @@ theorem ladder_fits {shape : Shape} (h : shape.Valid) :
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude h
   exact ⟨first, rest, hl, fits_of_crude hcr⟩
 
+omit [ZkLayout] in
 /-- Levels that fit fit the costs of heights `54` and widths `192`. -/
 theorem fits_costs {levels : List Level} (hf : Fits levels) {n : Nat} (hn : n ≤ 32) {c : Costs}
     (hh : 54 ≤ c.height) (hw : 192 ≤ c.width) :

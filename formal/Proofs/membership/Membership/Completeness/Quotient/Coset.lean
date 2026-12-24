@@ -20,8 +20,6 @@ public import Base.Ntt.Novel
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Membership.Completeness.Honest

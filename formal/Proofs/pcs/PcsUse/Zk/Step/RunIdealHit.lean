@@ -27,7 +27,6 @@ with probability at most `hitErr N Q₂`.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -116,6 +115,7 @@ theorem announceMove_cost {choice : EnvChoice}
     omega
   · exact cost_pure _ _
 
+omit [ZkLayoutFacts] in
 /-- **The script's `sample` costs at most one entry.** -/
 theorem sampleMove_cost (choice : EnvChoice) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice (.iop .sample)).run g) callCost 1 := by
@@ -154,11 +154,13 @@ def isIop {n : Nat} (x : (q : GMove n) × q.Answer) : Bool :=
 def PreOpen {n : Nat} (τ : GHistory n) : Prop :=
   τ.countP isIop = 0 ∧ τ.countP isPlant ≤ zkAttempts ∧ τ.countP isAnnounce ≤ 1
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- The entries of a kind in a history with one more. -/
 theorem countP_snoc {α : Type} (p : α → Bool) (l : List α) (x : α) :
     (l ++ [x]).countP p = l.countP p + if p x then 1 else 0 := by
   rw [List.countP_append, List.countP_cons, List.countP_nil, Nat.zero_add]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- A history is before the opening if one that extends it is. -/
 theorem PreOpen.of_snoc {n : Nat} {τ : GHistory n} {x : (q : GMove n) × q.Answer}
     (h : PreOpen (τ ++ [x])) : PreOpen τ := by

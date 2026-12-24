@@ -14,14 +14,13 @@ On the conic `c₂₃ = t`, `c₀ = (t + s)/(1 + t + s)` it reads `x` through `(
 coefficients being independent quadratics in `t`, so a wrong triple passes for at most two `t` (`card_conic_le`).
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.F1
 
 variable {E : Type*} [Field E] [CharP E 2]
 
+omit [CharP E 2] in
 /-- `wRead` expanded (as `Kc5.wRead_eq` of `Rounds`, which this file does not import). -/
 private theorem wRead_eq' (c0 c23 s : E) (x : Fin 4 → E) :
     wRead c0 c23 s x =

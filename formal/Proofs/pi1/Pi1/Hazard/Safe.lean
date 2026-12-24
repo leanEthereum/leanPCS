@@ -25,8 +25,6 @@ shapes (**`prefixFacts_of_ok`**, `PrefixFacts`):
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Hazard
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Flock Pi1.Ids

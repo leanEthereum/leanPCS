@@ -17,7 +17,6 @@ adversary, then the honest prover and the frame check.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 set_option linter.unusedTactic false
 set_option linter.unreachableTactic false
 
@@ -92,6 +91,7 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
+omit [LawfulMonad m] [LawfulMonad n] in
 theorem chalsWith_natural (index : LeanPcs.Commitment) (input : Bytes) :
     φ (Membership.Soundness.chalsWith π index input) =
       Membership.Soundness.chalsWith (fun x ↦ φ (π x)) index input := by

@@ -21,8 +21,6 @@ random oracle and the indifferentiability simulator answers `π`, `π⁻¹`.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics

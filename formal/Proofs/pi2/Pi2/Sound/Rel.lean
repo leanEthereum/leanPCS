@@ -22,8 +22,6 @@ push is zero.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Sound
 
 open Finset Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Piop

@@ -18,8 +18,6 @@ degree at most `2^r − 1` (`foldPoly_spec`), and **two different vectors of fol
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Piop
 
 open Finset Polynomial

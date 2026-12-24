@@ -20,7 +20,6 @@ pieces, normalised to their reads and draws by the soundness side's restatements
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
@@ -245,8 +244,8 @@ theorem reduceCombined_natC (shape : Shape) (pw : List E) :
       (reduceCombined (S := E) (M := ChannelM n) shape pw) := by
   unfold reduceCombined
   simp only [bits_eq, mul_eq, add_eq, one_eq, zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq,
-    activeVanishingFromBits_eq, tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq,
-    combine_eq, target_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left]
+    activeVanishingFromBits_eq, constraintRelation_eq, quotientTerms_eq,
+    combine_eq, target_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc]
   natc_walk2
 
 /-- **The verifier's reduction through a monad morphism.** -/
@@ -254,9 +253,9 @@ theorem reduce_natC (shape : Shape) (pw : List E) :
     NatC (n := n) @φ π (reduce (S := E) (M := ChannelM m) shape pw) (reduce (S := E) (M := ChannelM n) shape pw) := by
   unfold reduce
   simp only [bits_eq, mul_eq, add_eq, one_eq, zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq,
-    activeVanishingFromBits_eq, tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq,
-    combine_eq, target_eq, verifyWalked_eq, equalRelation_eq, batch_eq, ite_pure, bind_assoc, map_bind,
-    bind_map_left]
+    activeVanishingFromBits_eq, constraintRelation_eq, quotientTerms_eq,
+    combine_eq, target_eq, verifyWalked_eq, equalRelation_eq, batch_eq, ite_pure, bind_assoc, 
+    ]
   natc_walk2
 
 /-- The check that the whole stream is read, after a program. -/

@@ -22,8 +22,6 @@ commitments and openings over the permutation. From π1's completeness (`Pi1.Com
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Recursion.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover PcsUse Pi1.Complete

@@ -15,8 +15,6 @@ and the point draw hashes at least `136` bytes (**`absorbing_length_ge`**): more
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver

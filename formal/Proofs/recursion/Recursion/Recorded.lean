@@ -27,9 +27,6 @@ stream is a merge hazard (`Pi1.Hazard.graphOrHazard`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-
 namespace Recursion.Recorded
 
 open OracleComp Spec LeanVM.Parameters LeanVM.Semantics Recursion.Couple Pi1.Complete Pi1.Sound.Code Pi1.Flock
@@ -45,6 +42,7 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
+omit [LawfulMonad m] [LawfulMonad n] in
 theorem foldlM_natural {α β : Type} (f : β → α → m β) (g : β → α → n β) (h : ∀ b a, φ (f b a) = g b a) :
     ∀ (l : List α) (b : β), φ (l.foldlM f b) = l.foldlM g b
   | [], b => hpure b
@@ -83,8 +81,8 @@ theorem reduceRels_natC (shape : Spec.Pi1.Shape) (pw : List E) :
       (Pi1.Hazard.reduceRels (S := E) (M := Spec.Pi1.ChannelM n) shape pw) := by
   unfold Pi1.Hazard.reduceRels
   simp only [bits_eq, mul_eq, add_eq, one_eq, zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq,
-    activeVanishingFromBits_eq, tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq,
-    Pi1.Sound.Code.target_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left]
+    activeVanishingFromBits_eq, constraintRelation_eq, quotientTerms_eq,
+    Pi1.Sound.Code.target_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc]
   repeat' (first
     | with_reducible refine natC_bind @φ hpure hbind π ?_ fun _ ↦ ?_
     | with_reducible exact natC_pure @φ hpure hbind π _

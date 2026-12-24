@@ -19,8 +19,6 @@ column of novel coefficients `v` read at a point `p` is the multilinear `novelE 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.AtT

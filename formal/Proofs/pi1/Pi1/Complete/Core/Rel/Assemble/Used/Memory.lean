@@ -13,8 +13,6 @@ fingerprints of the columns at `t`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Assemble

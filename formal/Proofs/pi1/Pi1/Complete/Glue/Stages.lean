@@ -16,8 +16,6 @@ draw it reaches the late draw (`stages_of`: Flock's prover, `C2`'s data and comm
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Glue
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1

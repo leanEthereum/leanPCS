@@ -17,8 +17,6 @@ public import Base.QuotientSecurity.Cantor
   `(1 + Y)(1 + Y^2)`.
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace QuotientSecurity
@@ -41,6 +39,7 @@ theorem limbs_combine {Y : F} (hY : 1 + Y ≠ 0) (hY2 : 1 + Y ^ 2 ≠ 0) (a b c 
   field_simp
   ring
 
+omit [CharP F 2] in
 /-- `digitPoly k` has degree at most `2^k`. -/
 theorem natDegree_digitPoly_le (k : ℕ) : (digitPoly k : F[X]).natDegree ≤ 2 ^ k := by
   induction k with
@@ -61,6 +60,7 @@ theorem sum_two_pow_fin (m : ℕ) : ∑ k : Fin m, 2 ^ (k : ℕ) < 2 ^ m := by
     have : 2 ^ (m + 1) = 2 ^ m + 2 ^ m := by ring
     omega
 
+omit [CharP F 2] in
 /-- Strictly below `2^m`, in fact. -/
 theorem natDegree_tablePoly_lt {m : ℕ} (c : (Fin m → Bool) → F) :
     (tablePoly c).natDegree < 2 ^ m := by
@@ -74,6 +74,7 @@ theorem natDegree_tablePoly_lt {m : ℕ} (c : (Fin m → Bool) → F) :
   · exact natDegree_digitPoly_le _
   · simp
 
+omit [CharP F 2] in
 /-- A monic polynomial with as many distinct roots as its degree is the product over them. -/
 theorem eq_prod_of_monic_of_roots {ι : Type*} [Fintype ι] {p : F[X]} (hmon : p.Monic)
     (hdeg : p.natDegree = Fintype.card ι) {f : ι → F} (hf : Function.Injective f)

@@ -17,9 +17,6 @@ offset; on a piece's coset `y(ω_(first+i)) = δ + bits(i)` and `shiftedCube` co
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot
@@ -79,7 +76,7 @@ theorem coords_shift {r first i : ℕ} (hok : coordOK r = true) (hr : r ≤ basi
   rw [point_add_of_dvd hdiv hi, coordinatesK_getD, ycoord_add, ← coordinatesK_getD, ← coordinatesK_getD,
     coords_point hok hr hir hl, FlockSound.Uni.tx_ofK_add]
   unfold qsh
-  split_ifs <;> simp [ofK_one', ofK_zero', add_comm]
+  split_ifs <;> simp [add_comm]
 
 /-- The lane copies' sum, from a zip with their own lanes. -/
 theorem foldl_zip_map {β : Type} (f : (E × ℕ × ℕ × UInt64) → β) (val : β → E) :
@@ -125,7 +122,7 @@ theorem cube_domain {part : ConstraintPart} {z : Array K} (hok : coordOK part.r 
     (cubePoly part.r (rowsTableOf part z)).eval (ofK (point i)) = (rowsTableOf part z).getD i 0 := by
   have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
   rw [cubePoly_eval, mleE_congr (pt' := fun l ↦ if i.testBit l then 1 else 0) _ _ (fun l hl ↦ by
-    rw [coords_point hok hr36 hi hl]; split_ifs <;> simp [ofK_one', ofK_zero']), mleE_bits _ _ hi]
+    rw [coords_point hok hr36 hi hl]; split_ifs <;> simp []), mleE_bits _ _ hi]
 
 theorem foldl_copies_eval' (r : ℕ) (columns : Array (Array K)) (x : K) :
     ∀ (l : List (E × ℕ × ℕ × UInt64)) {vals : (E × ℕ × ℕ × UInt64) → E},

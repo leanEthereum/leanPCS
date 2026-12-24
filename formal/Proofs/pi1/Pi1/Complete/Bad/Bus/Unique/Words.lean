@@ -18,8 +18,6 @@ counts (**`c1Words_determine`**), hence the same degenerate `β`s (**`betaPairs_
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol

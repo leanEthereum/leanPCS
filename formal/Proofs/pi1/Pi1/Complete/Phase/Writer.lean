@@ -17,8 +17,6 @@ as the state and at most `u + W` bytes pending. It composes (`wcost_bind`), and 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1

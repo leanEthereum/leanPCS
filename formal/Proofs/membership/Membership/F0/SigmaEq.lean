@@ -24,8 +24,6 @@ list with the padding cells filtered out is the padded rows' list of that slot (
 cells are fixed on both sides.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.SigmaEq
 
 open Spec.Membership Kc3Wiring

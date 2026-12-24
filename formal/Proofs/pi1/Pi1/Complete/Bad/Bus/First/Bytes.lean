@@ -17,8 +17,6 @@ byte `120` is the padding's `0x01` (**`pairCall_ne_blockOf`**). A digest's bytes
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

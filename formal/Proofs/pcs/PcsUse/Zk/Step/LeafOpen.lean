@@ -20,7 +20,6 @@ or opened alone, makes not good.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -35,6 +34,7 @@ open scoped ENNReal
 
 /-! ## The histories -/
 
+omit [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- A move of the script in the script's moves of a history is a move of the history. -/
 theorem mem_of_mem_iopPart {n : Nat} {τ : GHistory n} {x : (q : Move Word) × q.Answer}
     (h : x ∈ iopPart τ) : (⟨.iop x.1, x.2⟩ : (q : GMove n) × q.Answer) ∈ τ := by
@@ -57,6 +57,7 @@ def Announced {n : Nat} (τ : GHistory n) : Prop :=
   ∀ (o : E) (r : Option (Vector E n × E × List E)),
     (⟨.announce o, r⟩ : (q : GMove n) × q.Answer) ∈ τ → r ≠ none
 
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **A history of the strategy with an accepted answer to `plant` has an `announce`.** -/
 theorem announce_mem_of_plant {n : Nat} (pick : Pick n) (logInvRate : Nat) :
     ∀ (masks : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (a : Unit),
@@ -94,6 +95,7 @@ theorem announce_mem_of_plant {n : Nat} (pick : Pick n) (logInvRate : Nat) :
         · obtain ⟨o, r, h⟩ := announce_mem_of_plant pick logInvRate rest τ' a hz' z hmem hacc
           exact ⟨o, r, List.mem_cons_of_mem _ h⟩
 
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **An accepted out-of-domain point with no good challenges for some leaf alone** gives a
 mismatch or an opening whose challenges are in `LeafOpen`, in a history that the
 strategy follows and in which each `announce` is answered by a point. -/
@@ -119,6 +121,7 @@ theorem opened_of_plantClause {n logInvRate : Nat} {data : Vector K (ZkLayout.da
       exact hall ⟨coins, hcomp, hgood, leaf, hleaf, .inl (hzz ▸ hng)⟩
     · exact .inl (.inr ⟨o, p, v, z', hmem, .inr ⟨z, hz, hacc, hzz⟩⟩)
 
+omit [ZkLayoutM2] [ZkLayoutRare] in
 /-- **An opening with no good challenges for some leaf that a prefix of the history does not
 open** has its challenges in `LeafOpen`, in a history that opens the matrix `0` at leaves
 only. -/
@@ -146,6 +149,7 @@ theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ
   · have h := (List.mem_filter.mp hq).2
     rwa [decide_eq_true_eq] at h
 
+omit [ZkLayoutM2] [ZkLayoutRare] in
 /-- **A history of the game that turns bad for a leaf** (`LeafBad`) has a mismatch
 or an opening whose challenges are in `LeafOpen`, if the strategy follows it, each
 `announce` in it is answered by a point, and it opens the matrix `0` at leaves only. -/

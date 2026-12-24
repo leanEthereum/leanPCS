@@ -16,8 +16,6 @@ back substitution `Q_j = U_j + λ_j R_(j+1)` gives the coefficients.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

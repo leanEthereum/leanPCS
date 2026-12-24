@@ -20,8 +20,6 @@ The novel basis at level `s` over `k` digits: `X_j = Π_{bit i of j} w_{s+i}` (`
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Membership.Completeness.Novel
@@ -62,15 +60,18 @@ theorem tablePoly_getD {m : ℕ} (a : Array F) :
 def divStep (g : Array F) (i : ℕ) (f : Array F) : Array F :=
   if i + 1 < g.size then f.set! i (g.getD (i + 1) 0 + f.getD (i + lowBit (i + 1)) 0) else f
 
+omit [CharP F 2] in
 theorem divX_eq (g : Array F) :
     divX g = (List.range' 0 g.size).foldr (divStep g) (Array.replicate g.size 0) := by
   rw [← List.range_eq_range']
   rfl
 
+omit [CharP F 2] in
 theorem getD_replicate (n i : ℕ) : (Array.replicate n (0 : F)).getD i 0 = 0 := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
   split <;> rfl
 
+omit [CharP F 2] in
 theorem getD_set! (f : Array F) (k i : ℕ) (x : F) (hk : k < f.size) :
     (f.set! k x).getD i 0 = if i = k then x else f.getD i 0 := by
   simp only [Array.getD_eq_getD_getElem?, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds]
@@ -85,6 +86,7 @@ structure DivInv (g : Array F) (k : ℕ) (f : Array F) : Prop where
   recur : ∀ i, k ≤ i → i + 1 < g.size → f.getD i 0 = g.getD (i + 1) 0 + f.getD (i + lowBit (i + 1)) 0
   top : ∀ i, k ≤ i → g.size ≤ i + 1 → f.getD i 0 = 0
 
+omit [CharP F 2] in
 theorem divInv_step (g : Array F) (k : ℕ) (hk : k < g.size) (f : Array F)
     (hI : DivInv g (k + 1) f) : DivInv g k (divStep g k f) := by
   have hlow : 0 < lowBit (k + 1) := lowBit_pos (by omega)
@@ -115,6 +117,7 @@ theorem divInv_step (g : Array F) (k : ℕ) (hk : k < g.size) (f : Array F)
       · subst hik; exact hI.below i (by omega)
       · exact hI.top i (by omega) hi'
 
+omit [CharP F 2] in
 theorem divInv_fold (g : Array F) : ∀ n ≤ g.size,
     DivInv g (g.size - n) ((List.range' (g.size - n) n).foldr (divStep g) (Array.replicate g.size 0)) := by
   intro n
@@ -134,6 +137,7 @@ theorem divInv_fold (g : Array F) : ∀ n ≤ g.size,
     rw [hkn] at hI ⊢
     exact divInv_step g _ (by omega) _ hI
 
+omit [CharP F 2] in
 /-- **`divX` solves its recurrence**, its top entry zero. -/
 theorem divX_inv (g : Array F) : DivInv g 0 (divX g) := by
   have h := divInv_fold g g.size le_rfl

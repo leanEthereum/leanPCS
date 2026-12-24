@@ -19,8 +19,6 @@ prover's numerator has `V(y(x))`, the multilinear of the rows' table at the coor
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.AtT

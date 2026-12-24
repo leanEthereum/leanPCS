@@ -25,8 +25,6 @@ constant; a padding row's output cell is alone in its slot) and today's pins on 
 used (rows from `11` on), so it is read off `w` itself.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc5Circuit
 
 open Spec.Membership Kc3Closed Kc3Wiring LeanVM.Parameters

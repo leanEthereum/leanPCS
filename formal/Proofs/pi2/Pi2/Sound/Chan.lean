@@ -14,8 +14,6 @@ the stream (`runC_runBlocks`), its result there when every block fits.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Sound
 
 open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2
@@ -27,14 +25,17 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m]
 /-- **A channel program run from a channel**: its value and final channel, or `none` where it rejects. -/
 def runC {α : Type} (x : ChanM m α) (c : Chan) : m (Option (α × Chan)) := (x.run c).run
 
+omit [LawfulMonad m] in
 /-- `pure a` returns `a`, leaving the channel. -/
 theorem runC_pure {α : Type} (a : α) (c : Chan) : runC (pure a : ChanM m α) c = pure (some (a, c)) := by
   simp [runC]
 
+omit [LawfulMonad m] in
 /-- A failure runs to `none`. -/
 theorem runC_failure {α : Type} (c : Chan) : runC (failure : ChanM m α) c = pure none := by
   simp [runC, StateT.run_failure]
 
+omit [LawfulMonad m] in
 /-- Running a bind runs `x`, then `f` from its channel, unless `x` failed. -/
 theorem runC_bind {α β : Type} (x : ChanM m α) (f : α → ChanM m β) (c : Chan) :
     runC (x >>= f) c = runC x c >>= fun o ↦ match o with
@@ -203,6 +204,7 @@ def script {α : Type} (bl : List (List Nat)) (tl : List Nat)
   (finish : ChanM m Unit)
   Pi2.Piop.liftOpt (core bs ts)
 
+omit [LawfulMonad m] in
 /-- A lifted option returns it, leaving the channel. -/
 theorem runC_liftOpt {α : Type} (o : Option α) (c : Chan) :
     runC (Pi2.Piop.liftOpt o : ChanM m α) c = pure (o.map (·, c)) := by

@@ -20,8 +20,6 @@ index's (`expG_eqI`) and `T`'s (`expG_eqT`). So each opening is refused with pro
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open PcsUse.Honest

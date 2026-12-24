@@ -20,8 +20,6 @@ by `Z'(x)`, and `D_u D_v(x)`, then interpolates (`coefficients 24 β₂₄`):
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 attribute [local irreducible] Spec.Membership.membership

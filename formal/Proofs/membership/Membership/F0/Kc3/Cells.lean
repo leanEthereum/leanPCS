@@ -15,8 +15,6 @@ For values `w` of the cells (`c ↦ w c`, cell `4 r + role`) that σ keeps (`Cop
 row whose gate holds (`GatesIdx`) has the gate's output on what it reads in its `V` cell (`out_eq`).
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc3Closed
 
 open Spec.Membership Kc3Bridge Kc3Wiring LeanVM.Parameters

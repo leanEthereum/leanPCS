@@ -18,8 +18,6 @@ and `R P + P'` is zero when the heap's leaf is `P' / P`; a padding row's `Z_pad`
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

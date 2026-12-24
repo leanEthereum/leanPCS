@@ -24,8 +24,6 @@ No `a (1 + a)⁻¹` is `1` (characteristic two), `ζ = z s` is not zero where th
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Membership.Zk.Compose

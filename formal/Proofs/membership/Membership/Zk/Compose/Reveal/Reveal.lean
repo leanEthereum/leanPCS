@@ -34,8 +34,6 @@ of the uniform distribution is uniform (`map_uniform_of_card_fiber`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters
@@ -144,6 +142,7 @@ noncomputable def revealLin (L : K → E → E) (s : E) (t x : ι → K) : ((ι 
     refine Prod.ext ?_ (Prod.ext ?_ ?_) <;>
       exact Finset.sum_congr rfl fun i _ ↦ by ring
 
+omit [DecidableEq ι] in
 /-- `revealedPad` is `const + revealLin`. -/
 theorem revealedPad_eq (L : K → E → E) (s : E) (t x : ι → K) (w : E × E × E) (c e : ι → K) :
     revealedPad L s t w x c e =
@@ -155,6 +154,7 @@ theorem revealedPad_eq (L : K → E → E) (s : E) (t x : ι → K) (w : E × E 
   · rfl
   · simp only [add_assoc, ← Finset.sum_add_distrib]
 
+omit [Fintype ι] [DecidableEq ι] in
 /-- **The closed forms** (`docs/membership.md` §6.6): with `T = t_i`, `D = σ + τ_i = (s + T)(s + T + 1)`,
 `L_T(s) = L_{T+1}(s+1) = κ (s + T + 1)/D` and `L_{T+1}(s) = L_T(s+1) = κ (s + T)/D`. -/
 theorem padWeights {L : K → E → E} {κ s : E} {t : ι → K} (hL : LagrangeAt L κ s t) (i : ι)

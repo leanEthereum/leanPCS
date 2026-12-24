@@ -20,7 +20,6 @@ vectors at `n`'s bits (`point_eq_cB`). `cubeIdx b = Σ_{b k} 2^k`, the number wh
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 set_option maxRecDepth 20000
 
 namespace Base.Ntt
@@ -30,6 +29,7 @@ namespace Base.Ntt
 section
 open Finset Polynomial
 variable {K E : Type*} [Field K] [DecidableEq K] [CharP K 2] [Field E] [Algebra K E]
+omit [DecidableEq K] [CharP K 2] in
 /-- A polynomial over `K`, read over `E`, at a point of `K`. -/
 theorem mapE_eval (p : K[X]) (y : K) :
     (p.map (algebraMap K E)).eval (algebraMap K E y) = algebraMap K E (p.eval y) := by

@@ -16,8 +16,6 @@ block). Both sides are polynomials in `t` of degree below `2^r` (`mixedPoly`) ta
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Pi1.Complete.Core.Assemble

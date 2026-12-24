@@ -24,8 +24,6 @@ row `r` the drawn `X, Y, C` and `V = Y + C + X C`):
 * **`sat_honest : SatHonest`**.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open Spec.Membership LeanVM.Parameters Membership.F0 Base.Ntt Membership.F0.Kc3Closed Membership.F0.Kc3Fold

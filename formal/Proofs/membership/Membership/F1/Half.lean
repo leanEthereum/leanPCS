@@ -21,8 +21,6 @@ and `κ` off the pins' positions, that sum is `B(α)` with the errors `ε (row r
 `ε (pin k) = κ(y_k + 1)` (`errOf`). **`sum_eq_A_add_Y3B'`** combines them.
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.F1
@@ -88,6 +86,7 @@ theorem sum_cells {M : Type*} [AddCommMonoid M] (P : Params K) (f : Cell P.R' �
   simp [uCell, vCell]
   abel
 
+omit [CharP E 2] in
 /-- `Dc` is nonzero when `α` is off the labels. -/
 theorem Dc_ne_zero (P : Params K) {α : E} (hα : ∀ c, α + algebraMap K E (P.ℓ c) ≠ 0) (c : Cell P.R') :
     Dc P α c ≠ 0 := mul_ne_zero (hα c) (hα _)
@@ -130,6 +129,7 @@ def errOf (P : Params K) (kap z : K → K) : Term P.R' → K
   | .inl r => z r.1
   | .inr k => kap ((P.wiring.pins k).1 + 1)
 
+omit [CharP E 2] in
 /-- **The `κ`- and `z`-part is `B(α)`**, when `z` vanishes on `R' + 1` and `κ` on `R'` and off the pins. -/
 theorem errors_sum_eq (P : Params K) (kap z : K → K) (α : E)
     (hz : ∀ r : P.R', z (r.1 + 1) = 0) (hk0 : ∀ r : P.R', kap r.1 = 0)

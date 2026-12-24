@@ -20,8 +20,6 @@ slices, one value required zero, which is zero) from `flock_complete` and `termE
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Spec.KeccakVm

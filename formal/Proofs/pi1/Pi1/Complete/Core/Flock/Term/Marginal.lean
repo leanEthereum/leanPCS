@@ -14,9 +14,6 @@ in row `s`'s left form (its columns, and the constant column if it adds it: `row
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Keccak Finset
@@ -80,7 +77,7 @@ theorem rowStep_getD (alpha : E) (e b : Array E) (a c : ℕ) (hc : c < b.size) :
   simp only [Bool.false_eq_true, ↓reduceIte] <;>
   simp (disch := first | exact hc | (simp only [size_foldl_modify, Array.size_modify]; exact hc)) only
     [getD_modify_add, getD_foldl_modify, colCount_append, e1, e0] <;>
-  by_cases hk : constantColumn = c <;> simp only [hk, ↓reduceIte, add_zero, mul_one, mul_zero] <;> ring
+  by_cases hk : constantColumn = c <;> simp only [hk, ↓reduceIte, add_zero] <;> ring
 
 /-- **The column marginal's entries.** -/
 theorem marginalN_getD (N : ℕ) (alpha : E) (e : Array E) (c : ℕ) (hc : c < N) :

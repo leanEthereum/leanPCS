@@ -20,8 +20,6 @@ The honest prover's round messages (`Spec.Pi1.FlockProver.roundMessage`, `topMes
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound

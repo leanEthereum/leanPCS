@@ -17,8 +17,6 @@ since, `midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 -- π1's recording is data the games only name: elaboration never unfolds it.
 attribute [local irreducible] Spec.Pi1.record
 

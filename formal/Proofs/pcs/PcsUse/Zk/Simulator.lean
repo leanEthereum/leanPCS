@@ -15,7 +15,6 @@ simulator (`lazyImpl plainBase`), is a uniform draw that leaves the state as it 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -29,6 +28,7 @@ variable [ZkLayout]
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
+omit [ZkLayout] in
 /-- A coin of the game in the random-oracle run. -/
 theorem simulateQ_coin_run (n : Nat) (σ : RomSim) (cache : RomCache) :
     ((simulateQ (lazyImpl plainBase) (askL (.coin n))).run σ).run cache =

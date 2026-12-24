@@ -26,8 +26,6 @@ scope whose challenges at `g` are not degenerate, the honest tail at `g` accepts
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete
 
 open OracleComp OracleSpec

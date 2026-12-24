@@ -14,8 +14,6 @@ the rows of the Keccak-f block's matrices `KeccakFlock.matA`, `matB` (`KeccakFlo
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset

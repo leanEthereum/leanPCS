@@ -17,9 +17,7 @@ well-formed, decides `false`, as the real and ideal worlds do). The steps after 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 -- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 

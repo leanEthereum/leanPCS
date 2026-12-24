@@ -26,8 +26,6 @@ its denominators) is `I(t) = 0` with the true values at `t` (`iPoly_eval_eq_zero
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Piop
 
 open Finset Polynomial
@@ -45,6 +43,7 @@ noncomputable def rPoly (Z σP wP pP : F[X]) (α c : F) : F[X] :=
 noncomputable def iPoly (Z σP wP pP H A G : F[X]) (α c : F) : F[X] :=
   dPoly σP α ^ 2 * H + X * Z * dPoly σP α * A + X ^ 2 * Z ^ 3 * G + X * dPoly σP α * rPoly Z σP wP pP α c
 
+omit [CharP F 2] in
 theorem iPoly_X_mul (Z σP wP pP h A G : F[X]) (α c : F) :
     iPoly Z σP wP pP (X * h) A G α c = X * (dPoly σP α * (dPoly σP α * h + rPoly Z σP wP pP α c) +
       Z * dPoly σP α * A + X * Z ^ 3 * G) := by
@@ -55,14 +54,17 @@ section Layout
 
 variable {N J : ℕ} {ω : ℕ → F} {Z : F[X]} {σ τ : ℕ → ℕ}
 
+omit [CharP F 2] in
 theorem Vanishing.eval_zero (hZ : Vanishing N ω Z) : Z.eval 0 = 0 := by
   have := hZ.eval_omega 0 (by have := hZ.two_le; omega)
   rwa [hZ.omega_zero] at this
 
+omit [CharP F 2] in
 theorem Vanishing.X_mul_divX (hZ : Vanishing N ω Z) : X * (Z /ₘ X) = Z := by
   have h := (Polynomial.mul_divByMonic_eq_iff_isRoot (p := Z) (a := (0 : F))).mpr hZ.eval_zero
   simpa using h
 
+omit [CharP F 2] in
 theorem Vanishing.divX_eval (hZ : Vanishing N ω Z) {t : F} (ht : t ≠ 0) : (Z /ₘ X).eval t = Z.eval t / t := by
   have h := congrArg (fun p ↦ p.eval t) hZ.X_mul_divX
   simp only [eval_mul, eval_X] at h
@@ -115,10 +117,12 @@ theorem lcOK_of_iPoly (hZ : Vanishing N ω Z) (hσ : ∀ i < N, σ i ∈ tags N 
 
 /-! ## The degrees and the `t` round -/
 
+omit [CharP F 2] in
 /-- Adding a constant keeps a degree bound. -/
 theorem natDegree_C_add_le (α : F) {p : F[X]} {d : ℕ} (hp : p.natDegree ≤ d) : (C α + p).natDegree ≤ d :=
   natDegree_add_le_of_degree_le (by rw [natDegree_C]; exact Nat.zero_le _) hp
 
+omit [CharP F 2] in
 /-- `D = (α + x)(α + σ)` has degree at most `N`. -/
 theorem natDegree_dPoly_le {σP : F[X]} (hσ : σP.natDegree < N) (α : F) (h1 : 1 ≤ N) :
     (dPoly σP α).natDegree ≤ N := by
@@ -126,6 +130,7 @@ theorem natDegree_dPoly_le {σP : F[X]} (hσ : σP.natDegree < N) (α : F) (h1 :
   have h2 : (C α + σP).natDegree ≤ N - 1 := natDegree_C_add_le α (by omega)
   exact (natDegree_mul_le_of_le h1' h2).trans (by omega)
 
+omit [CharP F 2] in
 /-- **`I` has degree at most `4N + 1`**, for `w, σ, H, G` below `N`, `A` below `2N`, the pushes at most `3N − 3`. -/
 theorem natDegree_iPoly_le (hZ : Vanishing N ω Z) {σP wP pP H A G : F[X]} (hσ : σP.natDegree < N)
     (hw : wP.natDegree < N) (hp : pP.natDegree + 3 ≤ 3 * N) (hh : H.natDegree < N) (ha : A.natDegree < 2 * N)
@@ -158,6 +163,7 @@ theorem natDegree_iPoly_le (hZ : Vanishing N ω Z) {σP wP pP H A G : F[X]} (hσ
     (natDegree_add_le_of_degree_le (t1.trans ?_) (t2.trans ?_)) (t3.trans ?_)) (t4.trans ?_) <;> omega
 
 open Classical in
+omit [CharP F 2] in
 /-- **The `t` round**: unless `I` is zero, it vanishes at at most `4N + 1` points `t`. -/
 theorem card_iPoly_eval_eq_zero_le [Fintype F] (hZ : Vanishing N ω Z) {σP wP pP H A G : F[X]}
     (hσ : σP.natDegree < N) (hw : wP.natDegree < N) (hp : pP.natDegree + 3 ≤ 3 * N) (hh : H.natDegree < N)

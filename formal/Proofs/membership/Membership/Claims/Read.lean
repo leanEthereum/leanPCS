@@ -23,8 +23,6 @@ On `P = params wiring` (`Setup`):
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.Claims

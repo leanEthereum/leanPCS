@@ -12,8 +12,6 @@ and draws, then `outRelsE` (the proof of `Pi1.Complete.Glue.reduceCombined_eq_nf
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Hazard
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Flock

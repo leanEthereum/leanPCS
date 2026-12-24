@@ -16,8 +16,6 @@ made, a statement in scope is well-formed).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open PcsUse.Honest

@@ -14,8 +14,6 @@ at a node (`inK_lagrange`), and the eq weights of points in `K` (`inK_cubeEq`); 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound

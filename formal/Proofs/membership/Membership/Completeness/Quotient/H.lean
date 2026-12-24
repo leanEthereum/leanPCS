@@ -18,8 +18,6 @@ import Membership.Completeness.Tables
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 attribute [local irreducible] Spec.Membership.membership

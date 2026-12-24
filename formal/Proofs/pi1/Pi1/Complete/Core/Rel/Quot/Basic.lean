@@ -21,8 +21,6 @@ The facts the quotients' proofs use about the points `ω_j = B(j)` (`Spec.Member
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Quot

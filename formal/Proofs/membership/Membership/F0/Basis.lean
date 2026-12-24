@@ -20,8 +20,6 @@ kernel evaluation), so `point` is injective below `2^36` (`point_injOn`). On it:
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.F0

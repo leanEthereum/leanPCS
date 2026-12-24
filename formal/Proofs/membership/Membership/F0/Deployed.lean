@@ -21,8 +21,6 @@ On the deployed circuit `Spec.Membership.membership logRows` (`2^22` rows) and i
 * **`p5z_deployed`**: the pole condition (P5z) of the deployed wiring, by the circuit's structure.
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset
 
 namespace Membership.F0

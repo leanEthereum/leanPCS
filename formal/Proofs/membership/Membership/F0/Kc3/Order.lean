@@ -13,8 +13,6 @@ public import Membership.F0.Kc3.Folds
 unless it is an anchor.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc3Closed
 
 open Spec.Membership Kc3Bridge Kc3Wiring Kc3Words LeanVM.Parameters Kc3Fold

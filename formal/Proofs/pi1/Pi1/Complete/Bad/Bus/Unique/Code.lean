@@ -17,8 +17,6 @@ The stack's level-`0` word holds, at each leaf `p < 2^(μ-6+R)`, the `64` lanes'
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete

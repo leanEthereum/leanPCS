@@ -15,8 +15,6 @@ the opening (`openingGameD_le`, `Cost.lean`), within `Q + 2^35`: **`openNeeds`**
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 -- π1's recording and π2's layout are data the games only name: elaboration never unfolds them.
 attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 

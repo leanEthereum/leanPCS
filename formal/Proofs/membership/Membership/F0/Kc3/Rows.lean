@@ -12,8 +12,6 @@ public import Membership.F0.Kc3.Closed
 idle); the circuit's fields (`membership_fields`); the built rows and the wires, read back from `builder_facts`.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc3Closed
 
 open Spec.Membership Kc3Bridge

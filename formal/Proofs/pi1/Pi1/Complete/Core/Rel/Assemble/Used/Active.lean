@@ -19,8 +19,6 @@ At every `t`:
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Polynomial
 open QuotientSecurity (digitPoly digitPoly_eval)
 

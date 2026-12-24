@@ -19,9 +19,6 @@ of it is an edge of the final edges, `(x, gOf r.2 x) ∈ r.2`.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanVM.Semantics
@@ -116,7 +113,7 @@ theorem bridge_log {α : Type} (g : KeccakState → KeccakState) :
       Fin.ext (Nat.mod_eq_of_lt s.1.isLt)
     refine ⟨s.1.val :: t, ?_, ?_⟩
     · show ((fixedH g (.coin n) >>= fun r ↦ evalAt g (k r)).run (s.1.val :: t)).1 = r.1
-      simp only [fixedH, StateT.run_bind, List.headD_cons, List.tail_cons]
+      simp only [fixedH, StateT.run_bind]
       show ((evalAt g (k ⟨s.1.val % (n + 1), _⟩)).run t).1 = r.1
       rw [hv]
       exact ht

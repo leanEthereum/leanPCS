@@ -20,7 +20,6 @@ gives a frame that the frame check at `g` accepts (`accId`), unless the frame's 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
 set_option maxRecDepth 20000
 
 namespace Membership.Completeness

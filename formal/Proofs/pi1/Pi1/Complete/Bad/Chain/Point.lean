@@ -18,8 +18,6 @@ edges (`tail_recorded`); its first challenge is `t`. **`pointChain : PointChain`
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1

@@ -18,8 +18,6 @@ experiment makes at most `Q + 2^34` calls for an adversary of `Q` (**`expCost : 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1

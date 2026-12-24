@@ -20,8 +20,6 @@ it at the challenge (`dot_eq_eval`, `Skip/Interp.lean`).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset UniSound Polynomial Skip

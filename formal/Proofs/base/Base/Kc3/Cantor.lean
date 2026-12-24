@@ -13,8 +13,6 @@ the polynomial of its table in the novel basis (`CantorBasis.exists_table`), who
 coefficient (`CantorBasis.sum_tablePoly`, `mle_ones`), the coefficient of `X^(2^m − 1)` (`coeff_tablePoly_top`), zero.
 -/
 
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Kc3
@@ -32,6 +30,7 @@ theorem sum_two_pow_fin_add_one (m : ℕ) : ∑ k : Fin m, 2 ^ (k : ℕ) + 1 = 2
     rw [pow_succ]
     omega
 
+omit [CharP F 2] in
 /-- **The top coefficient of a table's polynomial is its last entry**: the coefficient of `X^(2^m − 1)`, which
 only the product of all the digits reaches. -/
 theorem coeff_tablePoly_top {m : ℕ} (c : (Fin m → Bool) → F) :

@@ -22,8 +22,6 @@ For values `w` of the cells of `membershipT 22` whose gates (`GatesIdx`), copies
    statement's `y` and root.
 -/
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.F0.Kc3Closed
 
 open Spec.Membership Kc3Bridge Kc3Wiring Kc3Words LeanVM.Parameters

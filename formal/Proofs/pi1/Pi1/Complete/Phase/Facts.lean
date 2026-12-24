@@ -18,8 +18,6 @@ So **`openingBounds`**: each opening is refused at most with leanPCS's completen
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1

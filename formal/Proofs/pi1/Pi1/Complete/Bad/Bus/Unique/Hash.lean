@@ -17,8 +17,6 @@ At the edges' function, a pair of colliding recorded calls of two sponges is a b
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit

@@ -19,8 +19,6 @@ so the membership prover's and verifier's specifications evaluate there to thems
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Completeness
 
 open PcsUse.Honest
