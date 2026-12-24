@@ -276,6 +276,113 @@ variable {choice : EnvChoice} (hvalid : ZkLayout.Valid choice.n choice.logInvRat
   (hood : ∀ (p : Vector E choice.n) (z : List E) (c : Level0Coins), ¬ZkLayout.oodOk z →
     B p z c)
 
+/-- At an out-of-domain point where `B` holds everywhere, the ideal challenges' views are in `B`
+for sure. -/
+theorem prEvent_idealCoins_eq_one {n logInvRate : Nat}
+    (B : Vector E n → List E → Level0Coins → Prop)
+    {z : List E} (hB : ∀ p c, B p z c) (p : Vector E n) (ε : E) :
+    Pr{let b ← idealCoins logInvRate (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] =
+      1 := by
+  have h1 := prEvent_eq_one_of_forall_mem_support (idealCoins logInvRate
+    (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε) (fun b ↦ b) fun b hb ↦ by
+      simp only [idealCoins, support_bind, support_pure, Set.mem_iUnion,
+        Set.mem_singleton_iff, exists_prop] at hb
+      obtain ⟨a, -, pos, -, rfl⟩ := hb
+      obtain ⟨c, hc⟩ := StopView.exists ⟨ε, List.ofFn a, pos⟩
+      exact ⟨c, hc, hB p c⟩
+  simpa only [id_map'] using h1
+
+/-- The plant and the announce of an attempt at an admitted point announce admitted points. -/
+theorem oodOkIn_attempt {n : Nat} {z' : List E} (hok : ZkLayout.oodOk z') (o : E)
+    (p : Vector E n) (v : E) :
+    OodOkIn [(⟨.plant, (z', z')⟩ : (q : GMove n) × q.Answer), ⟨.announce o, some (p, v, z')⟩] := by
+  intro o' p' v' z'' hm
+  have e := announce_mem_attempt (hh := []) hm
+  simp only [Option.some.injEq, Prod.mk.injEq] at e
+  exact e.2.2 ▸ hok
+
+include hvalid hmax hood in
+/-- **An attempt after its opening's first challenge `ε`**: the history is bad or a proof of work
+finds no nonce, and no edge holds the first round message of the masks, with probability at most
+`G z'` plus the opening's and the proofs of work's terms. Either an edge holds the first round
+message at `ε` (then the layout refuses `z'`, and `B` holds everywhere, or the event fails), or the
+opening starts fresh (`opening_step_proved`). -/
+theorem attempt_sampled_le (m : Vector K (2 ^ (choice.n + 2)))
+    (rest : List (Vector K (2 ^ (choice.n + 2)))) (st st' st2 : GState choice.n)
+    (p : Vector E choice.n) (z' : List E) (hacc : (z'.all fun x ↦ !inK x) = true)
+    (hhide : ZkLayout.hides p = true)
+    (hz : PointAt choice.n choice.logInvRate st.2.1
+      (plantedRoot choice.n choice.logInvRate st.1.levels) z')
+    (seed state : KeccakState)
+    (hdrv : st'.1.driver = openDriver choice.n choice.logInvRate st.1.levels
+      ⟨plantedRoot choice.n choice.logInvRate st.1.levels,
+        evalWords ((realPick choice.n choice.data).committed m) z'⟩
+      p (ZkLayout.value choice.data p) z' seed)
+    (R : Move.sample.Answer → Rpm.Free (Move Word) Move.Answer Unit)
+    (hR : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2) choice.logInvRate
+      (ZkLayout.point p).toList z'
+      ((realPick choice.n choice.data).opened m z' p (ZkLayout.value choice.data p)) =
+        Rpm.Free.query Move.sample R)
+    (ε : E) (hε0 : ε ≠ 0)
+    (hg2 : st2.1 = { st'.1 with driver := sampledDriver st'.1.driver ε state })
+    (hs2 : Sized3 (Nmax + Q₂ + openCost + 1) st2.2.1 st2.2.2)
+    (hfreshImp : ∀ g : E, (∀ e ∈ st2.2.1.edges, headOf e.1 ≠ g) →
+      FreshStartAt st2.2.1 st2.2.2 state g) :
+    Pr{let y ← Rpm.Free.runTrace (gameEnv plainBase choice) (iopMoves (R ε)) st2}[
+      (EvAtt choice.data B z' (Rpm.Free.Trace.transcript
+          (⟨GMove.announce (evalWords ((realPick choice.n choice.data).committed m) z'),
+              (some (p, ZkLayout.value choice.data p, z'), st')⟩ ::
+            (⟨GMove.iop Move.sample, (ε, st2)⟩ :: y.1, y.2).1)) ∨
+        (Rpm.Free.Trace.finalState st
+          (⟨GMove.announce (evalWords ((realPick choice.n choice.data).committed m) z'),
+              (some (p, ZkLayout.value choice.data p, z'), st')⟩ ::
+            (⟨GMove.iop Move.sample, (ε, st2)⟩ :: y.1, y.2).1)).1.driver.failed = true) ∧
+      ¬Rpm.Free.Trace.Any (fun τ ↦ Hit choice.data (m :: rest) (⟨GMove.plant, (z', z')⟩ :: τ)) st
+        (⟨GMove.announce (evalWords ((realPick choice.n choice.data).committed m) z'),
+            (some (p, ZkLayout.value choice.data p, z'), st')⟩ ::
+          (⟨GMove.iop Move.sample, (ε, st2)⟩ :: y.1, y.2).1)] ≤
+      Pr{let b ← G z'}[b] + ENNReal.ofReal (openErr (Nmax + Q₂ + openCost + 1)) +
+        ENNReal.ofReal grindError := by
+  by_cases hhit : ∃ e ∈ st2.2.1.edges, headOf e.1 = (prodRound (level0Fold ε
+      (ZkLayout.point p).toList z' ((realPick choice.n choice.data).opened m z' p
+        (ZkLayout.value choice.data p)) [])).headD 0
+  · by_cases hok : ZkLayout.oodOk z'
+    swap
+    · -- an out-of-domain point the layout does not admit: every challenge is in `B`
+      refine (prEvent_le_one _).trans (le_add_right (le_add_right ?_))
+      exact le_trans (prEvent_idealCoins_eq_one B (hood · z' · hok) p ε).ge
+        (hmax z' p ε hhide)
+    -- an edge holds the first round message: the event does not hold
+    obtain ⟨e, he, hhead⟩ := hhit
+    refine le_trans (le_of_eq ?_) zero_le
+    refine prEvent_eq_zero_of_forall_not _ _ fun y hy ↦ hy.2 ?_
+    refine .inr (.inl ⟨ε, rfl, e, he, rfl, not_mismatch_attempt z' hz.1 _ p,
+      oodOkIn_attempt hok _ _ _, hε0, ?_⟩)
+    refine (firstCoeff_cons_plant choice.data m rest (z', z') _ ε).trans
+      ((ite_eq_left hacc).trans ?_)
+    rw [hhead]
+    rfl
+  · -- a fresh start
+    have hfresh := hfreshImp _ fun e he h ↦ hhit ⟨e, he, h⟩
+    have hd2 : st2.1.driver = sampledDriver
+        (openDriver choice.n choice.logInvRate st.1.levels
+          ⟨plantedRoot choice.n choice.logInvRate st.1.levels,
+            evalWords ((realPick choice.n choice.data).committed m) z'⟩ p
+          (ZkLayout.value choice.data p) z' seed) ε state := by
+      rw [hg2, hdrv]
+    refine (prEvent_mono_of_support _ _ _ fun y _ hy ↦ ?_).trans
+      ((opening_step_proved hvalid st2 _ _ p _ z' seed state ε _ R hR hz.1 hd2 hs2 hfresh
+        B).trans (add_le_add (add_le_add (hmax z' p ε hhide) le_rfl) le_rfl))
+    obtain ⟨hev, -⟩ := hy
+    have hev' : (ZkLayout.value choice.data p ≠ ZkLayout.value choice.data p ∨
+        z' ≠ z' ∨ B p z' (coinsOf (⟨.sample, ε⟩ :: iopPart y.1.transcript))) ∨
+        (Rpm.Free.Trace.finalState st2 y.1).1.driver.failed = true := hev
+    rcases hev' with (h | h | h) | h
+    · exact absurd rfl h
+    · exact absurd rfl h
+    · exact .inl h
+    · exact .inr h
+
 include hvalid hcalls hmax hood in
 /-- **One attempt against the ideal challenges**, where `G z` bounds
 the views of the ideal challenges at `z` that are in `B`, and `B` holds at the out-of-domain points
@@ -335,62 +442,8 @@ theorem attempt_le (m : Vector K (2 ^ (choice.n + 2)))
       · obtain ⟨ε, st2⟩ := w2
         obtain ⟨state, hε, hε0, hg2, hs2, hinv2, hfreshImp⟩ := not_not.mp hpost2
         dsimp only at hε hε0 hg2 hs2 hinv2 hfreshImp
-        by_cases hhit : ∃ e ∈ st2.2.1.edges, headOf e.1 = (prodRound (level0Fold ε
-            (ZkLayout.point p).toList z' ((realPick choice.n choice.data).opened m z' p
-              (ZkLayout.value choice.data p)) [])).headD 0
-        · by_cases hok : ZkLayout.oodOk z'
-          swap
-          · -- an out-of-domain point the layout does not admit: every challenge is in `B`
-            refine (prEvent_le_one _).trans (le_add_right (le_add_right ?_))
-            refine le_trans (le_of_eq ?_) (hmax z' p ε hhide)
-            have h1 := prEvent_eq_one_of_forall_mem_support (idealCoins choice.logInvRate
-              (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z' ε) (fun b ↦ b) fun b hb ↦ by
-                simp only [idealCoins, support_bind, support_pure, Set.mem_iUnion,
-                  Set.mem_singleton_iff, exists_prop] at hb
-                obtain ⟨a, -, pos, -, rfl⟩ := hb
-                obtain ⟨c, hc⟩ := StopView.exists ⟨ε, List.ofFn a, pos⟩
-                exact ⟨c, hc, hood p z' c hok⟩
-            simp only [id_map'] at h1
-            exact h1.symm
-          -- an edge holds the first round message: the event does not hold
-          obtain ⟨e, he, hhead⟩ := hhit
-          refine le_trans (le_of_eq ?_) zero_le
-          refine prEvent_eq_zero_of_forall_not _ _ fun y hy ↦ hy.2 ?_
-          have hokτ : OodOkIn [(⟨.plant, (z', z')⟩ : (q : GMove choice.n) × q.Answer),
-              ⟨.announce (evalWords ((realPick choice.n choice.data).committed m) z'),
-                some (p, ZkLayout.value choice.data p, z')⟩] := by
-            intro o p' v z'' hm
-            have e := announce_mem_attempt (hh := []) hm
-            injection e with e
-            injection e with e1 e
-            injection e with e2 e3
-            rw [← e3]
-            exact hok
-          refine .inr (.inl ⟨ε, rfl, e, he, rfl, not_mismatch_attempt z' hz.1 _ p, hokτ, hε0, ?_⟩)
-          refine (firstCoeff_cons_plant choice.data m rest (z', z') _ ε).trans
-            ((ite_eq_left hacc).trans ?_)
-          rw [hhead]
-          rfl
-        · -- a fresh start
-          have hfresh := hfreshImp _ fun e he h ↦ hhit ⟨e, he, h⟩
-          have hd2 : st2.1.driver = sampledDriver
-              (openDriver choice.n choice.logInvRate st.1.levels
-                ⟨plantedRoot choice.n choice.logInvRate st.1.levels,
-                  evalWords ((realPick choice.n choice.data).committed m) z'⟩ p
-                (ZkLayout.value choice.data p) z' seed) ε state := by
-            rw [hg2, hdrv]
-          refine (prEvent_mono_of_support _ _ _ fun y _ hy ↦ ?_).trans
-            ((opening_step_proved hvalid st2 _ _ p _ z' seed state ε _ R hR hz.1 hd2 hs2 hfresh
-              B).trans (add_le_add (add_le_add (hmax z' p ε hhide) le_rfl) le_rfl))
-          obtain ⟨hev, -⟩ := hy
-          have hev' : (ZkLayout.value choice.data p ≠ ZkLayout.value choice.data p ∨
-              z' ≠ z' ∨ B p z' (coinsOf (⟨.sample, ε⟩ :: iopPart y.1.transcript))) ∨
-              (Rpm.Free.Trace.finalState st2 y.1).1.driver.failed = true := hev
-          rcases hev' with (h | h | h) | h
-          · exact absurd rfl h
-          · exact absurd rfl h
-          · exact .inl h
-          · exact .inr h
+        exact attempt_sampled_le hvalid B G hmax hood m rest st st' st2 p z' hacc hhide hz seed
+          state hdrv R hR ε hε0 hg2 hs2 hfreshImp
       · refine (add_le_add (sample_step_proved st' _ _ p _ z' seed hdrv hseed hs' hinv')
           le_rfl).trans (le_of_eq ?_)
         ring
