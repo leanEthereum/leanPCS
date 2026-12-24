@@ -18,8 +18,8 @@ about `2^32.4`, below `2^33`:
   whose permutation one (`HashCost`), its coins free, makes at most `maskedBudget` calls (`maskedBudget_le`); so in an
   environment (`maskedA_cost`, `maskedE_cost`), in the transfer's oracles (`maskedZ_cost`) and in the model
   (`maskedNone_cost`, through `toModel`).
-* **`honestProof_cost`**: the deployed prover in the model, through completeness's staged prover (`proveAll_cost'`,
-  with `PcsUse.commit_cost'`, `PcsUse.prove_cost'`).
+* **`honestProof_cost`**: the deployed prover in the model, through completeness's staged prover
+  (`Completeness.proveAll_cost`, with `PcsUse.commit_cost'`, `PcsUse.prove_cost'`).
 * **`fakeProof_cost`**: the simulator's proof as an environment's (`toE`): its parts in an environment read in the game
   and back (`toE_embedE_cost`, a reprogramming three calls), the Merkle-lazy commitments and openings
   (`lazyCommitE_cost'`, `lazyProveE_cost'`); `fakeBudget_le`.
@@ -359,47 +359,17 @@ theorem maskedNone_cost {st : Statement} {w : Witness} (h : InScope st w) :
 
 section Deployed
 
-open Membership.Completeness (CostE costE_bind costE_lift costE_pure costE_someOr costE_bind_always costE_mono
-  drawsW_cost stageA_cost alwaysOk_stageA stageS_cost commitS proveS proveAll Fail)
+open Membership.Completeness (proveAll_cost honestCalls_le proverCalls costE_mono)
 
-theorem commitS_cost' {ε : Type} (err : Fail → ε) (shape : Shape) (words : Vector K (2 ^ shape.n)) (f : Fail) :
-    CostE (commitS Rpm.queryPermutation err shape words f) (commitCost shape) :=
-  costE_someOr (PcsUse.commit_cost' shape words) _
-
-theorem proveS_cost' {ε : Type} (err : Fail → ε) {shape : Shape} (hv : shape.Valid)
-    (c : Prover.Committed shape) (z : Vector E shape.n) (f : Fail) :
-    CostE (proveS Rpm.queryPermutation err c z f) (openCost grindTries shape) :=
-  costE_someOr (PcsUse.prove_cost' hv c z) _
-
-/-- **The deployed prover, staged, makes at most `2^33` calls** for a well-formed statement: the three commitments
-(`2^24`, `2^26`, `2^28` words), the chain and the three openings; about `2^32.36`. -/
-theorem proveAll_cost' {ε : Type} (err : Fail → ε) {st : Statement} (hwf : st.wellFormed = true) (cells : Array K) :
-    CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st cells) (2 ^ 33) := by
-  have hv0 : (⟨deployedIndex.vars, Spec.Frame.logInvRate⟩ : Shape).Valid := by
-    rw [Completeness.deployedIndex_vars]; decide
-  have hv2 : (⟨deployedIndex.vars + 2, Spec.Frame.logInvRate⟩ : Shape).Valid := by
-    rw [Completeness.deployedIndex_vars]; decide
-  have hv4 : (⟨deployedIndex.vars + 4, Spec.Frame.logInvRate⟩ : Shape).Valid := by
-    rw [Completeness.deployedIndex_vars]; decide
-  have h : CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st cells)
-      (commitCost ⟨deployedIndex.vars, Spec.Frame.logInvRate⟩ + (0 +
-        (commitCost ⟨deployedIndex.vars + 2, Spec.Frame.logInvRate⟩ + (3 +
-          (commitCost ⟨deployedIndex.vars + 4, Spec.Frame.logInvRate⟩ + (8 +
-            (openCost grindTries ⟨deployedIndex.vars + 2, Spec.Frame.logInvRate⟩ +
-              (openCost grindTries ⟨deployedIndex.vars, Spec.Frame.logInvRate⟩ +
-                (openCost grindTries ⟨deployedIndex.vars + 4, Spec.Frame.logInvRate⟩ + 0))))))))) := by
-    unfold proveAll
-    refine costE_bind (commitS_cost' _ _ _ _) fun ic ↦ ?_
-    refine costE_bind (costE_lift (drawsW_cost _)) fun d ↦ ?_
-    refine costE_bind (commitS_cost' _ _ _ _) fun wc ↦ ?_
-    refine costE_bind_always (stageA_cost _ _ hwf _ _ _ _) (alwaysOk_stageA _ _ _ _ _ _ _) fun a ha ↦ ?_
-    refine costE_bind (commitS_cost' _ _ _ _) fun tc ↦ ?_
-    refine costE_bind (stageS_cost _ _ Completeness.logRows_circuit _ _ _ _ _ ha _) fun v ↦ ?_
-    refine costE_bind (proveS_cost' _ hv2 _ _ _) fun _ ↦ costE_bind (proveS_cost' _ hv0 _ _ _) fun _ ↦ ?_
-    exact costE_bind (proveS_cost' _ hv4 _ _ _) fun _ ↦ costE_pure _ _
-  refine costE_mono h ?_
-  rw [Completeness.deployedIndex_vars]
-  decide +kernel
+/-- **The deployed prover, staged, makes at most `2^33` calls** for a well-formed statement
+(`Completeness.proveAll_cost`): the three commitments (`2^24`, `2^26`, `2^28` words), the chain and the three openings;
+about `2^32.36`. -/
+theorem proveAll_cost' {ε : Type} (err : Completeness.Fail → ε) {st : Statement} (hwf : st.wellFormed = true)
+    (cells : Array K) :
+    Completeness.CostE (Completeness.proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st
+      cells) (2 ^ 33) :=
+  costE_mono (proveAll_cost err hwf cells)
+    (((Nat.le_add_left _ _).trans (Nat.le_add_right _ _)).trans honestCalls_le)
 
 /-- **The deployed prover makes at most `2^33` calls of `π`, `π⁻¹`** for a statement in scope. -/
 theorem honestProof_cost {st : Statement} {w : Witness} (h : InScope st w) :

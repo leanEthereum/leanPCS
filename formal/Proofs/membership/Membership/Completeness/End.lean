@@ -142,9 +142,12 @@ theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
   refine prEvent_eq_zero_of_forall_mem_support _ _ fun o ho hZ ↦ ?_
   obtain ⟨hvalid, hmade, hchal, hverdict⟩ := hZ
   obtain ⟨p, hp, ho⟩ := mem_support_runFrom_bind ho
-  have hp2 : p.2.length ≤ 2 ^ 40 :=
+  have hs : (embed setupF).QueryCostAtMost Rpm.permutationCallCost (2 ^ 33) :=
+    PcsUse.queryCostAtMost_mono _ setupF_cost
+      (((Nat.le_add_right _ _).trans (Nat.le_add_right _ _)).trans honestCalls_le)
+  have hp2 : p.2.length ≤ 2 ^ 33 :=
     by simpa using (LeanPcs.Complete.ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1
-      setupF_cost) [] (by norm_num) p hp).2
+      hs) [] (by norm_num) p hp).2
   rcases hpi : p.1 with _ | index
   · rw [hpi] at ho
     obtain ⟨q, -, ho⟩ := mem_support_runFrom_bind ho
@@ -230,12 +233,12 @@ theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) 
     exact h.bad adversary Q hQ hQs
   · refine (Pr_run_le_one _ _).trans ?_
     have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQs
-    have h3 := completenessBound_nonneg (Q + 2 ^ 62)
-    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + 2 ^ 62) / 2 ^ 160 := by
+    have h3 := completenessBound_nonneg (Q + 2 ^ 33)
+    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + 2 ^ 33) / 2 ^ 160 := by
       rw [le_div_iff₀ (by positivity)]
       have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
       linarith
-    have h5 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 62) ^ 2 / 2 ^ 250 := by positivity
+    have h5 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 33) ^ 2 / 2 ^ 250 := by positivity
     exact h4.trans (le_add_of_le_of_nonneg (le_add_of_nonneg_right h5) (by positivity))
 
 /-- **Membership v5d's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`) and the PCS
