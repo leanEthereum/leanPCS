@@ -56,8 +56,6 @@ def atomsE (plan : SumPlan) (p q : Array E) : Array E :=
   let atoms := plan.products.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! p a * at! q b)) p
   plan.pairs.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! atoms a + at! atoms b)) atoms
 
-/-- A group's value in the last round, on `E`. -/
-
 /-- The atoms, if the spec has a sum plan. -/
 def atomsOf (spec : VerifierSpec) (p q : Array E) : Array E :=
   match spec.sums with
@@ -81,7 +79,7 @@ theorem pushesWeighted_eq (spec : VerifierSpec) (at_ : AtT) (p q : Array E) (k :
   rcases spec.sums with _ | plan <;> rfl
 
 theorem blockCells_eq (we be : Array E) (r : Nat) : blockCells we be r =
-    (((List.range (r - 1)).reverse.foldl (fun layer l ↦ layer.zipIdx.flatMap (parentCells we l)) [be, be]).map
+    (((List.range (r - 1)).reverse.foldl (fun layer l ↦ layer.zipIdx.flatMap (Ctx.parentCells we l)) [be, be]).map
       fun v ↦ at! v 0).toArray := rfl
 
 /-- The reduction's result with the block fold. -/
@@ -126,8 +124,11 @@ theorem powers_zero (x : E) (n : Nat) : at! (powers x (n + 1)) 0 = 1 := by
         rcases Nat.eq_zero_or_pos out.size with h0 | h0
         · rw [Array.getElem?_eq_none (by omega)] at h; cases h
         · exact h0
-      rw [Array.getElem?_push, if_neg (by omega)]
-      exact h
+      dsimp only
+      rw [Array.getElem?_push]
+      split
+      · omega
+      · exact h
   have e : powers x (n + 1) = ((List.range n).map Nat.succ |>.foldl
       (fun (acc : Array E × E) (_ : Nat) ↦ (acc.1.push acc.2, acc.2 * x)) (#[1], 1 * x)).1 := by
     unfold powers
@@ -212,103 +213,110 @@ theorem runGroupR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E} (hz 
 variable {gs : Array Nat} {ge : Array E}
 
 
-theorem weightedR_is (hg : C.IsA gs ge) (hg0 : at! ge 0 = 1) (f : Formula) {p q : Nat → Option Nat}
-    {pe qe : Nat → E} (hp : ∀ i, Holds (p i) fun k ↦ C.Is k (pe i)) (hq : ∀ i, Holds (q i) fun k ↦ C.Is k (qe i))
-    {k : Nat} {ke : E} (hk : C.Is k ke) :
-    Holds (weightedR C.ix f p q gs k) fun r ↦ C.Is r (f.weighted pe qe (at! ge) ke) := by
-  unfold weightedR Formula.weighted
-  dsimp only
-  apply Holds.bind
-  refine (C.linR_is hg ⟨f.lin.terms, none⟩ hp).weaken fun i0 hi0 ↦ ?_
-  apply Holds.bind
-  have hinit : Holds (match f.lin.constant with
-      | none => pure i0
-      | some c => do add C.ix i0 (← mul C.ix k (← coeffR C.ix gs c)) : Option Nat) fun r ↦
-      C.Is r ((⟨f.lin.terms, none⟩ : Lin).eval pe (at! ge) + match f.lin.constant with
-        | none => 0
-        | some c => ke * c.eval (at! ge)) := by
-    rcases f.lin.constant with _ | c
-    · exact Holds.pure (by rw [add_zero]; exact hi0)
-    · apply Holds.bind
-      refine (C.coeffR_is hg c).weaken fun cc hcc ↦ ?_
-      apply Holds.bind
-      refine (C.mul_is hk hcc).weaken fun m hm ↦ ?_
-      exact C.add_is hi0 hm
-  refine hinit.weaken fun init hinit ↦ ?_
-  refine holds_foldlM (R := C.Is) _ (fun ⟨c, a, b⟩ _ acc accE h ↦ ?_) _ _ hinit
-  dsimp only
-  have fin : ∀ {x : Nat} {xe : E}, C.Is x xe →
-      Holds ((if c.isOne = true then pure x else do mul C.ix (← coeffR C.ix gs c) x) >>= fun y ↦ add C.ix acc y)
-        fun r ↦ C.Is r (accE + c.eval (at! ge) * xe) := by
-    intro x xe hx
-    by_cases h1 : c.isOne = true
-    · have hc : c = Coeff.one := by simpa [Coeff.isOne] using h1
-      have hce : c.eval (at! ge) = 1 := by
-        rw [hc]
-        show (1 : E) * at! ge 0 = 1
-        rw [hg0, one_mul]
-      rw [if_pos h1, hce, one_mul]
-      apply Holds.bind
-      exact Holds.pure (C.add_is h hx)
-    · rw [if_neg h1]
-      apply Holds.bind
-      apply Holds.bind
-      refine (C.coeffR_is hg c).weaken fun cc hcc ↦ ?_
-      apply Holds.bind
-      refine (C.mul_is hcc hx).weaken fun m hm ↦ ?_
-      exact Holds.pure (C.add_is h hm)
+theorem addConstR_is (hg : C.IsA gs ge) {x : Nat} {xe : E} (hx : C.Is x xe) (c : Option Coeff)
+    {y : Nat → Option Nat} {ye : E → E} (hy : ∀ {n : Nat} {e : E}, C.Is n e → Holds (y n) fun r ↦ C.Is r (ye e)) :
+    Holds (addConstR C.ix gs x c y) fun r ↦ C.Is r (match c with
+      | none => xe
+      | some c => xe + ye (c.eval (at! ge))) := by
+  unfold addConstR
+  rcases c with _ | c
+  · exact Holds.pure hx
+  · apply Holds.bind
+    refine (C.coeffR_is hg c).weaken fun cc hcc ↦ ?_
+    apply Holds.bind
+    refine (hy hcc).weaken fun m hm ↦ ?_
+    exact C.add_is hx hm
+
+theorem coeffMulR_is (hg : C.IsA gs ge) (hg0 : at! ge 0 = 1) (c : Coeff) {x : Nat} {xe : E} (hx : C.Is x xe) :
+    Holds (coeffMulR C.ix gs c x) fun r ↦ C.Is r (c.eval (at! ge) * xe) := by
+  unfold coeffMulR
+  by_cases h1 : c.isOne = true
+  · have hc : c = Coeff.one := by simpa [Coeff.isOne] using h1
+    have hce : c.eval (at! ge) = 1 := by
+      rw [hc]
+      show (1 : E) * at! ge 0 = 1
+      rw [hg0, one_mul]
+    simp only [h1, ↓reduceIte]
+    rw [hce, one_mul]
+    exact Holds.pure hx
+  · simp only [h1, Bool.false_eq_true, ↓reduceIte]
+    apply Holds.bind
+    refine (C.coeffR_is hg c).weaken fun cc hcc ↦ ?_
+    exact C.mul_is hcc hx
+
+omit C in
+/-- A product's term in `Formula.weighted`, on `E`. -/
+def weightedProduct (p q gammas : Nat → E) (k : E) (a b : Lin) : E :=
+  let aP := (⟨a.terms, none⟩ : Lin).eval p gammas
+  let x := aP * (⟨b.terms, none⟩ : Lin).eval q gammas
+  let x := match b.constant with
+    | none => x
+    | some bc => x + bc.eval gammas * aP
+  match a.constant with
+  | none => x
+  | some ac =>
+    let x := x + ac.eval gammas * (⟨b.terms, none⟩ : Lin).eval p gammas
+    match b.constant with
+    | none => x
+    | some bc => x + k * ac.eval gammas * bc.eval gammas
+
+theorem weightedProductR_is (hg : C.IsA gs ge) {p q : Nat → Option Nat} {pe qe : Nat → E}
+    (hp : ∀ i, Holds (p i) fun k ↦ C.Is k (pe i)) (hq : ∀ i, Holds (q i) fun k ↦ C.Is k (qe i))
+    {k : Nat} {ke : E} (hk : C.Is k ke) (a b : Lin) :
+    Holds (weightedProductR C.ix p q gs k a b) fun r ↦ C.Is r (weightedProduct pe qe (at! ge) ke a b) := by
+  unfold weightedProductR weightedProduct
   apply Holds.bind
   refine (C.linR_is hg ⟨a.terms, none⟩ hp).weaken fun aP haP ↦ ?_
   apply Holds.bind
   refine (C.linR_is hg ⟨b.terms, none⟩ hq).weaken fun bQ hbQ ↦ ?_
   apply Holds.bind
   refine (C.mul_is haP hbQ).weaken fun x0 hx0 ↦ ?_
-  have hb1 : ∀ bc, Holds (do add C.ix x0 (← mul C.ix (← coeffR C.ix gs bc) aP)) fun r ↦
-      C.Is r ((⟨a.terms, none⟩ : Lin).eval pe (at! ge) * (⟨b.terms, none⟩ : Lin).eval qe (at! ge) +
-        bc.eval (at! ge) * (⟨a.terms, none⟩ : Lin).eval pe (at! ge)) := fun bc ↦ by
-    apply Holds.bind
-    refine (C.coeffR_is hg bc).weaken fun cb hcb ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is hcb haP).weaken fun m hm ↦ ?_
-    exact C.add_is hx0 hm
-  have ha1 : ∀ {x1 : Nat} {x1e : E}, C.Is x1 x1e → ∀ ac,
-      Holds (do add C.ix x1 (← mul C.ix (← coeffR C.ix gs ac) (← linR C.ix ⟨b.terms, none⟩ p gs))) fun r ↦
-        C.Is r (x1e + ac.eval (at! ge) * (⟨b.terms, none⟩ : Lin).eval pe (at! ge)) := fun hx1 ac ↦ by
-    apply Holds.bind
+  apply Holds.bind
+  refine (C.addConstR_is hg hx0 b.constant (ye := (· * _)) fun hn ↦ C.mul_is hn haP).weaken fun x1 hx1 ↦ ?_
+  rcases hac : a.constant with _ | ac
+  · exact Holds.pure hx1
+  · apply Holds.bind
     refine (C.coeffR_is hg ac).weaken fun ca hca ↦ ?_
     apply Holds.bind
     refine (C.linR_is hg ⟨b.terms, none⟩ hp).weaken fun bP hbP ↦ ?_
     apply Holds.bind
     refine (C.mul_is hca hbP).weaken fun m hm ↦ ?_
-    exact C.add_is hx1 hm
-  rcases hbc : b.constant with _ | bc <;> rcases hac : a.constant with _ | ac <;> dsimp only
-  · apply Holds.bind
-    refine Holds.pure ?_
     apply Holds.bind
-    refine Holds.pure ?_
-    exact fin hx0
-  · apply Holds.bind
-    refine Holds.pure ?_
-    apply Holds.bind
-    refine (Holds.bind ((ha1 hx0 ac).weaken fun x1 hx1 ↦ Holds.pure hx1)).weaken fun x1 hx1 ↦ fin hx1
-  · apply Holds.bind
-    refine (hb1 bc).weaken fun x1 hx1 ↦ ?_
-    apply Holds.bind
-    refine Holds.pure ?_
-    exact fin hx1
-  · apply Holds.bind
-    refine (hb1 bc).weaken fun x1 hx1 ↦ ?_
-    apply Holds.bind
-    refine (Holds.bind ((ha1 hx1 ac).weaken fun x2 hx2 ↦ ?_)).weaken fun x3 hx3 ↦ fin hx3
-    apply Holds.bind
-    refine (C.coeffR_is hg ac).weaken fun ca hca ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is hk hca).weaken fun m1 hm1 ↦ ?_
-    apply Holds.bind
-    refine (C.coeffR_is hg bc).weaken fun cb hcb ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is hm1 hcb).weaken fun m2 hm2 ↦ ?_
-    exact C.add_is hx2 hm2
+    refine (C.add_is hx1 hm).weaken fun x2 hx2 ↦ ?_
+    refine (C.addConstR_is hg hx2 b.constant (ye := fun e ↦ ke * ac.eval (at! ge) * e) fun hn ↦ ?_).weaken
+      fun r hr ↦ ?_
+    · apply Holds.bind
+      refine (C.coeffR_is hg ac).weaken fun ca' hca' ↦ ?_
+      apply Holds.bind
+      refine (C.mul_is hk hca').weaken fun m1 hm1 ↦ ?_
+      exact C.mul_is hm1 hn
+    · generalize b.constant = ob at hr ⊢
+      rcases ob with _ | bc <;> exact hr
+
+theorem weightedR_is (hg : C.IsA gs ge) (hg0 : at! ge 0 = 1) (f : Formula) {p q : Nat → Option Nat}
+    {pe qe : Nat → E} (hp : ∀ i, Holds (p i) fun k ↦ C.Is k (pe i)) (hq : ∀ i, Holds (q i) fun k ↦ C.Is k (qe i))
+    {k : Nat} {ke : E} (hk : C.Is k ke) :
+    Holds (weightedR C.ix f p q gs k) fun r ↦ C.Is r (f.weighted pe qe (at! ge) ke) := by
+  unfold weightedR Formula.weighted
+  apply Holds.bind
+  refine (C.linR_is hg ⟨f.lin.terms, none⟩ hp).weaken fun i0 hi0 ↦ ?_
+  apply Holds.bind
+  refine (C.addConstR_is hg hi0 f.lin.constant (ye := (ke * ·)) fun hn ↦ C.mul_is hk hn).weaken
+    fun init hinit ↦ ?_
+  have hinit' : C.Is init ((⟨f.lin.terms, none⟩ : Lin).eval pe (at! ge) + match f.lin.constant with
+      | none => 0
+      | some c => ke * c.eval (at! ge)) := by
+    generalize f.lin.constant = oc at hinit ⊢
+    rcases oc with _ | c
+    · rw [add_zero]; exact hinit
+    · exact hinit
+  refine holds_foldlM (R := C.Is) _ (fun ⟨c, a, b⟩ _ acc accE h ↦ ?_) _ _ hinit'
+  show Holds _ fun r ↦ C.Is r (accE + c.eval (at! ge) * weightedProduct pe qe (at! ge) ke a b)
+  apply Holds.bind
+  refine (C.weightedProductR_is hg hp hq hk a b).weaken fun x hx ↦ ?_
+  apply Holds.bind
+  refine (C.coeffMulR_is hg hg0 c hx).weaken fun m hm ↦ ?_
+  exact C.add_is h hm
 
 theorem plannedWeightedR_is {atoms : Array Nat} {atomsE : Array E} (ha : C.IsA atoms atomsE) (constant : K)
     (set : List Nat) {k : Nat} {ke : E} (hk : C.Is k ke) :
@@ -318,7 +326,8 @@ theorem plannedWeightedR_is {atoms : Array Nat} {atomsE : Array E} (ha : C.IsA a
   apply Holds.bind
   refine (C.cnst_is 0).weaken fun z hz ↦ ?_
   apply Holds.bind
-  refine (holds_foldlM (R := C.Is) _ (fun a _ x xe h ↦ ?_) _ _ hz).weaken fun sum hsum ↦ ?_
+  refine (holds_foldlM (R := C.Is) (F := fun acc a ↦ acc + at! atomsE a) _ (fun a _ x xe h ↦ ?_) _ _
+    hz).weaken fun sum hsum ↦ ?_
   · apply Holds.bind
     exact (C.atR_is ha a).weaken fun v hv ↦ C.add_is h hv
   · split_ifs with h0 h1
@@ -462,7 +471,7 @@ theorem blockAtomsR_is {u : Array Nat} {ue : Array E} (hu : C.IsA u ue) {x : Nat
     · exact C.mul_is hl0 hv
     · exact C.mul_is hx hv
   · refine Holds.pure ⟨?_, hl0⟩
-    simp only [IsA, List.toList_toArray, Array.toList_map, Array.toList_zipIdx]
+    simp only [IsA, Array.toList_map, Array.toList_zipIdx]
     exact hps
 omit C in
 theorem forall₂_set {α β : Type} {R : α → β → Prop} {l : List α} {lE : List β} (h : List.Forall₂ R l lE) (i : Nat)
@@ -633,7 +642,7 @@ theorem Sim.reduceBlock (spec : VerifierSpec) (hr : 2 ≤ spec.logRow) {h : Head
   apply Holds.bind
   refine (C.add_is hwr' hx).weaken fun wx hwx ↦ ?_
   apply Holds.bind
-  refine (C.witnessByValuesR_is hB hrho (C.IsA.set! hw _ hwx) (by omega) spec.logN).weaken fun wit hwit ↦ ?_
+  refine (C.witnessByValuesR_is hB hrho (Ctx.IsA.set! C hw _ hwx) (by omega) spec.logN).weaken fun wit hwit ↦ ?_
   apply Holds.bind
   refine (C.paddedR_is (List.forall₂_take _ hw) _).weaken fun sp hsp ↦ ?_
   exact Holds.pure ⟨hhs, hwr, hqr, hwo, hqo, hwit, hq, ⟨hsp, hsig⟩⟩

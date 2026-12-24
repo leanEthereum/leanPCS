@@ -404,28 +404,35 @@ def atomsOfR (spec : VerifierSpec) (p q : Array Nat) : Option (Array Nat) :=
   | none => pure #[]
   | some plan => atomsR g plan p q
 
-/-- `formula_weighted`: the linear part at `p` without its constant, plus `k` times the constant; a product
-`a(p) b(q) + b_c a(p) + a_c b(p) + k a_c b_c` (`a, b` without their constants), times its coefficient unless it is
-one. -/
+/-- `x + y(c)`, `c` a constant a linear form may lack (`x` without it). -/
+def addConstR (gammas : Array Nat) (x : Nat) (c : Option Coeff) (y : Nat → Option Nat) : Option Nat :=
+  match c with
+  | none => pure x
+  | some c => do add g x (← y (← coeffR g gammas c))
+
+/-- A product's coefficient times `x`, `x` if the coefficient is one. -/
+def coeffMulR (gammas : Array Nat) (c : Coeff) (x : Nat) : Option Nat :=
+  if c.isOne then pure x else do mul g (← coeffR g gammas c) x
+
+/-- A product `(a(u) + a_c)(b(u) + b_c)` in `formula_weighted`: `a(p) b(q) + b_c a(p) + a_c b(p) + k a_c b_c`
+(`a, b` without their constants). -/
+def weightedProductR (p q : Nat → Option Nat) (gammas : Array Nat) (k : Nat) (a b : Lin) : Option Nat := do
+  let aP ← linR g ⟨a.terms, none⟩ p gammas
+  let x ← mul g aP (← linR g ⟨b.terms, none⟩ q gammas)
+  let x ← addConstR g gammas x b.constant (mul g · aP)
+  match a.constant with
+  | none => pure x
+  | some ac => do
+    let x ← add g x (← mul g (← coeffR g gammas ac) (← linR g ⟨b.terms, none⟩ p gammas))
+    addConstR g gammas x b.constant fun bc ↦ do mul g (← mul g k (← coeffR g gammas ac)) bc
+
+/-- `formula_weighted`: the linear part at `p` without its constant, plus `k` times the constant; each product's
+term (`weightedProductR`) times its coefficient. -/
 def weightedR (f : Formula) (p q : Nat → Option Nat) (gammas : Array Nat) (k : Nat) : Option Nat := do
   let init ← linR g ⟨f.lin.terms, none⟩ p gammas
-  let init ← match f.lin.constant with
-    | none => pure init
-    | some c => do add g init (← mul g k (← coeffR g gammas c))
+  let init ← addConstR g gammas init f.lin.constant (mul g k)
   f.products.foldlM (fun acc (c, a, b) ↦ do
-    let aP ← linR g ⟨a.terms, none⟩ p gammas
-    let x ← mul g aP (← linR g ⟨b.terms, none⟩ q gammas)
-    let x ← match b.constant with
-      | none => pure x
-      | some bc => do add g x (← mul g (← coeffR g gammas bc) aP)
-    let x ← match a.constant with
-      | none => pure x
-      | some ac => do
-        let x ← add g x (← mul g (← coeffR g gammas ac) (← linR g ⟨b.terms, none⟩ p gammas))
-        match b.constant with
-        | none => pure x
-        | some bc => do add g x (← mul g (← mul g k (← coeffR g gammas ac)) (← coeffR g gammas bc))
-    add g acc (← if c.isOne then pure x else mul g (← coeffR g gammas c) x)) init
+    add g acc (← coeffMulR g gammas c (← weightedProductR g p q gammas k a b))) init
 
 /-- A planned group's value weighed `k`: its atoms summed, plus its constant times `k` (none if zero, `k` if one). -/
 def plannedWeightedR (atoms : Array Nat) (constant : K) (set : List Nat) (k : Nat) : Option Nat := do
