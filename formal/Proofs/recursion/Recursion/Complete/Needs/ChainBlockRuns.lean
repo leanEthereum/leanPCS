@@ -30,11 +30,13 @@ open Pi2.Sound (runC runC_bind runC_pure runC_sample)
 open Pi2.Complete.Alg (comBytes comBytes_length coefBytes halfBytes foldInputsOf blockInputsOf)
 open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
+/-- The third of three appended strings, sliced at their lengths. -/
 theorem slice_append3 (A Q C : Bytes) :
     slice (A ++ Q ++ C) (A.length + Q.length) (A.length + Q.length + C.length) = C := by
   have := Pi2.Complete.Alg.slice_append_right (A ++ Q) C
   simpa using this
 
+/-- The fourth of four appended strings, sliced at their lengths. -/
 theorem slice_append4 (A Q C B : Bytes) :
     slice (A ++ Q ++ C ++ B) (A.length + Q.length + C.length) (A.length + Q.length + C.length + B.length) = B := by
   have := Pi2.Complete.Alg.slice_append_right (A ++ Q ++ C) B
