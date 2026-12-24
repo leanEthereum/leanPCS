@@ -7,6 +7,7 @@ public import Recursion.Complete.Post
 public import Recursion.Complete.Accept
 public import Recursion.Complete.Zero
 public import Recursion.Complete.End
+public import Recursion.Complete.Needs.Bound
 
 /-!
 # The recursion's completeness (WP-RC)
@@ -16,4 +17,8 @@ public import Recursion.Complete.End
 (`expT_eq`). `Post`: channel runs' results. `Accept`: the honest frame accepted at any permutation off a degenerate
 `α` (`honest_accepts`). `Zero`: never rejected for no reason (`zero`). `End`: `completeness_of_needs`,
 `completeness_of` (`Security.Recursion.Completeness .values`, given the honest run's bound `Needs`).
+`Needs.Stream`: π2's honest stream staged at its commitments (`streamWith_eq`). `Needs.Staged`: the experiment with its
+stops named (`expN`, `expT_eq_expN`). `Needs.Bound`: `Needs` at `proposedBound` (membership's form) from the bounds of
+π2's refused openings (`OpenNeeds`), the chain's degenerate challenges (`ChainNeeds`) and the stops that never happen
+(`NeverNeeds`): `needs_of`, `completeness_with`.
 -/

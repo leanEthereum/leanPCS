@@ -183,4 +183,12 @@ end With
 
 end Recursion.Complete
 
+/-- info: 'Recursion.Complete.streamWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.streamWith_eq
+
+/-- info: 'Recursion.Complete.streamWith_bind' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.streamWith_bind
+
 end

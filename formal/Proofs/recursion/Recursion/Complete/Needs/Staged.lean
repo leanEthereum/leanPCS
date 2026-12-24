@@ -322,4 +322,12 @@ end Recursion.Complete
 #guard_msgs in
 #print axioms Recursion.Complete.expT_eq_expN
 
+/-- info: 'Recursion.Complete.expN_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.expN_eq
+
+/-- info: 'Recursion.Complete.proveWitnessWith_bind' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Complete.proveWitnessWith_bind
+
 end
