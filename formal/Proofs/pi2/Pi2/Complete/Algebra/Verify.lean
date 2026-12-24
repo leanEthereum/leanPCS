@@ -105,8 +105,9 @@ theorem chunks_tail (R W Q : Bytes) (hR : R.length = 120) (hW : W.length = 64) (
     List.drop_of_length_le]
 
 /-- **The verifier on the honest stream**: the chain of the prover's states, the reads back, one check. -/
-theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash]) (hf : inst.spec.fold = .values)
-    (hl : inst.spec.logRow = 3) (claim reads : Bytes) (hreads : reads.length = 120) (wc qc : LeanPcs.Commitment)
+theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])
+    (hf : inst.spec.fold = .values) (hl : inst.spec.logRow = 3) (claim reads : Bytes) (hreads : reads.length = 120)
+    (wc qc : LeanPcs.Commitment)
     (x : FoldInputs) (hx : (foldValues x).length = 8) :
     Id.run (inst.verifyWith (pg g) claim (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x)) =
       match publicInputOf claim with

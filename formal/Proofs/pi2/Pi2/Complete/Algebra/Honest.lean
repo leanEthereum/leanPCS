@@ -7,7 +7,7 @@ public import Pi2.Complete.Algebra.Identity
 
 On the honest `Q` (`Spec.Pi2.quotientWords` stacked, `qTable`), slot `0` is `x h + c(α) Z_V` (`h`'s top coefficient
 is its sum over `V_m`, `c(α)` by the copy argument), slots `1, 2` are `q`'s halves and slot `3` is zero: the identity's
-polynomial is zero (`iPoly_slots_honest`).
+polynomial is zero (`iPoly_slots_honest`, given `h`'s top coefficient).
 -/
 
 @[expose] public section
@@ -45,11 +45,11 @@ theorem hCOf_top {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c.
 /-- **The identity's polynomial on the honest slots is zero.** -/
 theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (hrm : c.logRow ≤ c.logN)
     (h16 : minLogStack ≤ c.logN) (hm : c.logN + 2 ≤ extBasis) (w : Array K) (hw : w.size = 2 ^ c.logN)
-    (scalars : Array E) (hsat : Satisfies c (fun i ↦ c.sigma.getD i 0) scalars (wPoly c.logN w))
-    (hσ : ∀ i < 2 ^ c.logN, c.sigma.getD i 0 ∈ tags (2 ^ c.logN) (VerifierSpec.of c).portTerms.length
-      (tauOf (VerifierSpec.of c)))
-    {α : E} (hα : ∀ k ∈ tags (2 ^ c.logN) (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c)),
-      α + omega k ≠ 0) (γ : E) :
+    (scalars : Array E) {α : E} (h1 : ∀ i < 2 ^ c.logN, α + omega i ≠ 0)
+    (h2 : ∀ i < 2 ^ c.logN, α + omega (c.sigma.getD i 0) ≠ 0) (γ : E)
+    (htop : (hCOf c w α γ).getD (2 ^ c.logN - 1) 0 =
+      cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c))
+        (pubOf (VerifierSpec.of c) scalars (gammasOf (VerifierSpec.of c) γ)) α) :
     iPoly (QuotientSecurity.digitPoly c.logN) (sigmaPoly c) (wPoly c.logN w)
       (pushPoly c (wPoly c.logN w) (gammasOf (VerifierSpec.of c) γ))
       (slotPoly c.logN (tableOf (qTable c w α γ)) 0)
@@ -62,15 +62,13 @@ theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (hr
   have hL := fun j (hj : j < 16 * 2 ^ m) ↦ qTable_getD c w α γ hj
   have hs : ∀ s < 4, slotPoly m (tableOf (qTable c w α γ)) s = nov 0 m (slotElem m (hCOf c w α γ) (qCOf c w α γ) s) :=
     fun s hs ↦ slotPoly_quotient m _ _ _ hL hs
-  have h1 : ∀ i < 2 ^ m, α + omega i ≠ 0 := fun i hi ↦ hα i (mem_union_left _ (mem_range.mpr hi))
-  have h2 : ∀ i < 2 ^ m, α + omega (c.sigma.getD i 0) ≠ 0 := fun i hi ↦ hα _ (hσ i hi)
   -- slot `0`: `x h + c Z_V`
   have hH : slotPoly m (tableOf (qTable c w α γ)) 0 = X * hPoly c w α γ +
       C (cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c))
         (pubOf (VerifierSpec.of c) scalars (gammasOf (VerifierSpec.of c) γ)) α) * QuotientSecurity.digitPoly m := by
     rw [hs 0 (by norm_num), show nov 0 m (slotElem m (hCOf c w α γ) (qCOf c w α γ) 0) =
       novE m (Membership.mulX (hCOf c w α γ)) from nov_congr 0 m fun k _ ↦ by simp [slotElem],
-      novE_mulX _ (hCOf_size c w α γ), hCOf_top S w hw scalars hsat hσ hα γ]
+      novE_mulX _ (hCOf_size c w α γ), htop]
     rfl
   -- slots `1, 2`: `q`
   have hA : slotPoly m (tableOf (qTable c w α γ)) 1 +

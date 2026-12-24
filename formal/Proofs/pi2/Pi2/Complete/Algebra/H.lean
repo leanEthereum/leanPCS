@@ -47,7 +47,8 @@ theorem getD_rowsFold (r : Nat) (p : Pair) (v j : Nat) : ∀ (rows : List Nat) (
     · rw [ite_eq_left h1, ite_eq_left (let ⟨y', hy', e⟩ := h1; ⟨y', List.mem_cons_of_mem _ hy', e⟩)]
     · rw [ite_eq_right h1]
       by_cases h2 : j = (p.firstRow + y) * 2 ^ r + p.role
-      · rw [ite_eq_left ⟨y, List.mem_cons_self, h2⟩, h2, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds_self_of_lt
+      · rw [ite_eq_left ⟨y, List.mem_cons_self, h2⟩, h2, Array.getD_eq_getD_getElem?,
+          Array.getElem?_setIfInBounds_self_of_lt
           (by rw [← h2]; exact hj)]
         rfl
       · have hn : ¬ ∃ y' ∈ y :: rows, j = (p.firstRow + y') * 2 ^ r + p.role := by
@@ -79,7 +80,8 @@ theorem getD_coverFold_none (r j : Nat) : ∀ (L : List (Pair × Nat)) (a : Arra
     rw [List.foldl_cons, getD_coverFold_none r j L _ (by rw [size_coverStep]; exact hj)
       fun e' he' ↦ h e' (List.mem_cons_of_mem _ he'), getD_coverStep r a e hj, ite_eq_right (h e List.mem_cons_self)]
 
-theorem getD_coverFold_one (r j : Nat) (e : Pair × Nat) (he : CoversAt r e j) : ∀ (L : List (Pair × Nat)) (a : Array Nat),
+theorem getD_coverFold_one (r j : Nat) (e : Pair × Nat) (he : CoversAt r e j) :
+    ∀ (L : List (Pair × Nat)) (a : Array Nat),
     j < a.size → e ∈ L → (∀ e' ∈ L, CoversAt r e' j → e' = e) → (L.foldl (coverStep r) a).getD j 0 = e.2 + 1
   | [], _, _, hm, _ => absurd hm List.not_mem_nil
   | x :: L, a, hj, hm, hu => by

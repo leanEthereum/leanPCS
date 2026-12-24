@@ -7,8 +7,8 @@ public import Pi2.Complete.Algebra.Q
 
 The prover's values on `D` (`values` of the novel coefficients, zero-padded) are the polynomials there (`onD_getD`):
 `w`'s is `W`'s polynomial, `σ`'s the setup's (`novK_sigma`), `κ`'s zero, `h`'s `hPoly`. Off the degenerate `α`, the
-numerator `num` vanishes on `V_m` (`numPoly_eval_omega`), so `Z_V` divides it; `q = num / Z_V` has degree below `2N`, and
-`q`'s coefficients are its novel-basis polynomial on `D`'s `2N` points (`novE_qCOf`).
+numerator `num` vanishes on `V_m` (`numPoly_eval_omega`), so `Z_V` divides it; `q = num / Z_V` has degree below `2N`,
+and `q`'s coefficients are its novel-basis polynomial on `D`'s `2N` points (`novE_qCOf`).
 -/
 
 @[expose] public section

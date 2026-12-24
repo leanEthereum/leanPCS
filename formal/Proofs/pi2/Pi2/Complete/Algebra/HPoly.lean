@@ -75,7 +75,8 @@ theorem sum_novE_top {m : Nat} (hZ : Vanishing (2 ^ m) omega (QuotientSecurity.d
         rw [e, mul_one, novE, coeff_nov_top, sub_self]
     omega
   have hs := hZ.sum_low _ hlow
-  simp only [Polynomial.eval_sub, Polynomial.eval_mul, eval_C, Finset.sum_sub_distrib, ← Finset.mul_sum, sum_monic hZ hbm hbd,
+  simp only [Polynomial.eval_sub, Polynomial.eval_mul, eval_C, Finset.sum_sub_distrib, ← Finset.mul_sum,
+    sum_monic hZ hbm hbd,
     mul_one] at hs
   exact sub_eq_zero.mp hs
 

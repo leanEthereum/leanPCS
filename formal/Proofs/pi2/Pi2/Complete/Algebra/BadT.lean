@@ -92,7 +92,8 @@ theorem natDegree_xzz (m : Nat) :
     pow_succ]; ring
 
 /-- A sum whose second term has the larger degree is nonzero, of that degree. -/
-theorem add_ne_zero_of_deg {p q : E[X]} (h : p.natDegree < q.natDegree) : p + q ≠ 0 ∧ (p + q).natDegree = q.natDegree := by
+theorem add_ne_zero_of_deg {p q : E[X]} (h : p.natDegree < q.natDegree) :
+    p + q ≠ 0 ∧ (p + q).natDegree = q.natDegree := by
   have hd := natDegree_add_eq_right_of_natDegree_lt h
   refine ⟨fun h0 ↦ ?_, hd⟩
   rw [h0, natDegree_zero] at hd

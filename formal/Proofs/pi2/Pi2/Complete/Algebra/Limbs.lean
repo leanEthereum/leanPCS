@@ -17,7 +17,8 @@ namespace Pi2.Complete.Alg
 
 open LeanVM.Parameters Spec Spec.Pi2 Membership.Claims.Ntt
 
-theorem limbOf_add (x y : E) (l : Nat) : Membership.limbOf (x + y) l = Membership.limbOf x l + Membership.limbOf y l := by
+theorem limbOf_add (x y : E) (l : Nat) :
+    Membership.limbOf (x + y) l = Membership.limbOf x l + Membership.limbOf y l := by
   unfold Membership.limbOf; split_ifs <;> simp
 
 theorem limbOf_smul (a : K) (x : E) (l : Nat) :

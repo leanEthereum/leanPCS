@@ -81,8 +81,10 @@ def alphaBad (c : Circuit) : Finset E :=
     ((Finset.range (2 ^ c.logN)).image fun i ↦ kE (point (c.sigma.getD i 0))) ∪
     ((VerifierSpec.of c).portTerms.map fun j ↦ kE (point j.tag)).toFinset
 
-/-- **(B) The algebra**, for an instance of the fold whose circuit is shaped (`Pi2.Sound.Facts`), a witness holding
-π2's relation with the reads' scalars, and the honest stream at a permutation `g`: there are sets of degenerate `t`,
+/-- **(B) The algebra**, for an instance of the fold whose circuit is shaped (`Pi2.Sound.Facts`; three hash reads, the
+fold's rows, `σ` below `2^36`), 120 bytes of reads, a witness holding π2's relation with the reads' scalars with every
+public term (`Pi2.Sound.SatAll`: `Holds` leaves out the zero public terms, whose tags `σ` may still reach), and the
+honest stream at a permutation `g`: there are sets of degenerate `t`,
 at most `2^28` for each `α` (`tBad`), such that
 
 * off `alphaBad` and `tBad`, the verifier at `g` reduces the honest stream;
@@ -94,7 +96,11 @@ def AlgebraFacts (fold : Fold) : Prop :=
     ∀ (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K) (publicInput : Bytes)
       stream wCom qCom head,
       inst.spec.fold = fold → Facts inst → publicInputOf claim = some publicInput →
+      inst.spec.reads = [.hash, .hash, .hash] → inst.spec.logRow = foldLogRow fold → reads.length = 120 →
+      (∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) →
       Holds inst.circuit w (scalarsOf inst.spec publicInput reads) →
+      SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) (scalarsOf inst.spec publicInput reads)
+        (wPoly inst.circuit.logN w) →
       Id.run (streamWith (fun x ↦ pure (g x)) inst claim reads w) = some (stream, wCom, qCom) →
       headOf (fun x ↦ pure (g x)) inst claim stream = some head → head.alpha ∉ alphaBad inst.circuit →
       (head.t ∉ tBad inst.circuit head.alpha →
