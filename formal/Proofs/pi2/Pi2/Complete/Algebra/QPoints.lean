@@ -14,7 +14,7 @@ pair's denominator `Ẑ_s(x) + z_p` is nonzero there (`pairDen_dPoint_ne`, `Pi2.
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Membership.Claims.Ntt Base.Ntt
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Ntt
 
 /-- `D`'s point `i`: `β_(m+1) + ω_i`. -/
 def dPoint (m i : Nat) : K := extensionOffset m + point i

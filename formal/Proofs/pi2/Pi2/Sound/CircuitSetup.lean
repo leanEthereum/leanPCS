@@ -14,7 +14,7 @@ table's polynomial as π2's verifier reads it takes `σ`'s points on `V_m`:
 * `bSum_subsetSumsF`: the `B` coefficients `b_k = Σ_(j ⊆ k) a_j` against the `B` basis `Π_l (k_l ? d_l : 1 + d_l)`
   are the novel coefficients `a` against the novel basis `Π_(bit l of j) d_l` (characteristic two), by the top
   variable;
-* `valueAt_setupWords`: position `i`'s value of the setup's words is `ω_(σ(i))`, by `Membership.Claims.Ntt`'s
+* `valueAt_setupWords`: position `i`'s value of the setup's words is `ω_(σ(i))`, by `Base.Ntt.Transform`'s
   transform (`values_getD_K`, `values_coefficients_K`) and its points being π2's (`membership_point_eq`);
 * `sigmaPolyOf_eval_omega`: the setup's polynomial sends `ω_i` to `ω_(σ(i))`.
 -/

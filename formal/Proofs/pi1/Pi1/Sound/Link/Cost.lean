@@ -71,7 +71,7 @@ theorem length_rateBytes (s : KeccakState) : (rateBytes s).length = 136 := by
 theorem length_keccak256With (d : Bytes) :
     Always (keccak256With Rpm.queryPermutation d) fun out ↦ out.length = 32 := by
   rw [keccak256With_eq_take, keccak256RateWith, Functor.map_map]
-  exact always_map (PcsUse.Always.mono (fun s _ ↦ by simp [length_rateBytes]) (Pi1.Sound.always_true _))
+  exact always_map (PcsUse.Always.mono (fun s _ ↦ by simp) (Pi1.Sound.always_true _))
 
 /-! ## Reads and checks make no call -/
 

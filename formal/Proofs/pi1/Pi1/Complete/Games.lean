@@ -32,7 +32,7 @@ namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always)
-open Membership.Completeness PcsUse.Honest (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE someOr
+open PcsUse.Honest (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE someOr
   bind_congr_always CostE costE_bind costE_lift costE_pure costE_throw costE_someOr costE_mono costE_bind_always
   alwaysOk_lift AlwaysOk alwaysOk_bind alwaysOk_true alwaysOk_pure alwaysOk_throw always_and)
 

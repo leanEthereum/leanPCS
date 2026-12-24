@@ -33,7 +33,7 @@ namespace Pi1.Complete
 
 open OracleComp OracleSpec
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open Membership.Completeness PcsUse.Honest (FComp embed fwdF evalAt bridge mergeE embed_pure embed_bind embed_fwdF evalAt_bind
+open PcsUse.Honest (FComp embed fwdF evalAt bridge mergeE embed_pure embed_bind embed_fwdF evalAt_bind
   evalAt_fwdF liftId liftId_pure liftId_bind)
 
 /-! ## The honest tail -/

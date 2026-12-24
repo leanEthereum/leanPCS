@@ -15,7 +15,7 @@ steps).
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Membership.Completeness.Novel Base.Novel
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
 
 /-- **The identity's polynomial is zero** for `H = x h + c Z`, `Z A = D h + w (α + σ) + P (α + x)`, `G = 0`. -/
 theorem iPoly_honest {Z σP wP pP hP H A : E[X]} {α c : E} (hZ : X * (Z /ₘ X) = Z) (hH : H = X * hP + C c * Z)

@@ -27,7 +27,7 @@ set_option linter.unusedSimpArgs false
 namespace Recursion.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover PcsUse Pi1.Complete
-open Membership.Completeness PcsUse.Honest (AlwaysOk alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysOk_true CostE costE_bind
+open PcsUse.Honest (AlwaysOk alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysOk_true CostE costE_bind
   costE_lift costE_pure costE_throw costE_mono costE_bind_always)
 
 /-! ## Two monad morphisms -/

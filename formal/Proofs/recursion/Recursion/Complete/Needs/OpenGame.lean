@@ -24,7 +24,7 @@ namespace Recursion.Complete
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Always honestVerdict OpeningRejected)
-open Membership.Completeness PcsUse.Honest (someOr mergeE PcsUse.Honest.AlwaysE exists_subtype_of_always always_and
+open PcsUse.Honest (someOr mergeE AlwaysE exists_subtype_of_always always_and
   Pr_runFrom_bind_mono_always Pr_runFrom_eq_zero_of_always run_someOr_bind)
 open LeanPcs.Complete (lazy_bind_le lazy_evalK ext_of_support Ext gOf gOf_agrees evalK
   evalK_commit evalK_proveLog evalK_verifyWith qc_simulate fwdOnly_simulate)

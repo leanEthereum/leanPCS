@@ -34,12 +34,10 @@ documents are indexed in [`docs/README.md`](docs/README.md).
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
-  from the Rust and checked against it), their end statements (`Security`) and proves them (`Proofs`), on leanPCS's
-  own Lean (vendored from leanVM `3f48028f`). Proved: leanPCS; membership's contract = verifier, knowledge soundness and
-  simulation-extractability with no hypothesis, completeness and zero knowledge given the evaluated `wiringCheck`;
-  π1-rec4's knowledge soundness and completeness with no hypothesis (its honest prover in Lean, byte-equal to the
-  Rust's), and its knowledge soundness by its recorded graph, as π2 runs it (the merge hazard included); π2's soundness in both folds and its contracts = verifiers; the recursion's knowledge soundness given its
-  evaluated checks and `SetupUniform`. In progress: π2's and the recursion's completeness.
+  from the Rust and checked against it), their end statements (`Security`) and proves them all
+  (`EipFormal.theorems_hold`), on leanPCS's own Lean (vendored from leanVM `3f48028f`), given six evaluated checks of
+  the deployed data and two named assumptions (`SetupUniform`, `WitnessUniform`: π2's checks do not depend on π1's
+  setup commitment); the list is in the README's "What is proved".
 
 ## What the implementation adds to the EIP draft
 
@@ -172,7 +170,7 @@ the block fold, prover-optimized.
 
 ## What is tested
 
-The deployed code rests on these tests (the Lean is being ported, "Status"):
+The deployed code rests on these tests (and on the Lean, "Status"):
 
 - **The contracts = the Rust verifiers**: each contract on every input byte flipped, the frame's attacks (statement
   bytes, lengths, key, cuts, claims swapped or changed) rejected, the honest frame accepted with exactly its
@@ -223,10 +221,9 @@ The deployed code rests on these tests (the Lean is being ported, "Status"):
 
 ## Remaining
 
-- **The Lean of the deployed protocols** (`formal/`, being ported): membership v5d on leanPCS with the pruned masks,
-  π2v10 (D8t and S32) over π1-rec4, the proof frame.
-- Membership: the prover's memory toward 2 GiB (the index and the working buffer at `T`'s commitment); `WiringCheck5`
-  is evaluated, not proved.
+- **The Lean**: `SetupUniform` and `WitnessUniform` are assumed, not proved; the evaluated checks run as compiled
+  code, not in the kernel.
+- Membership: the prover's memory toward 2 GiB (the index and the working buffer at `T`'s commitment).
 - leanVM: capacity past 400 signatures (π2's circuit at 97.1% of `2^24` there).
 
 ## Provenance and licensing
@@ -280,17 +277,15 @@ derived file lists its changes against upstream in its header.
   hand. `tests/evm_vectors.rs` replays them; `tests/prove_real.rs` writes them (`WRITE_VECTORS=<dir>`,
   `VECTOR_FILE`).
 - **Lean-facing outputs.** These tests and examples write the inputs of `formal/`'s differential runners, or check
-  files there, in the current protocols' form, ahead of `formal/` (a change of their output goes with the Lean side;
-  the `*_lean_is_current` checks are ignored until the port):
-  - membership: `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`: the contract's graph,
-    `formal/Evm5/Evm5/Graph.lean`); `crates/membership/quotient/examples/{dump_circuit,dump_v5z_circuit,
-    v5z_statement_vectors}.rs` (the circuit, its half-domain wiring, statement and proof vectors);
-    `crates/membership/quotient/tests/{lean_beta_vector,lean_field_vectors}.rs` (the Cantor basis, `F192`);
-  - π1: `crates/leanvm/univariate/tests/lean_keccak_vectors.rs` (`formal/UniKeccak`);
-    `crates/leanvm/statement/tests/{lean_keccak_block,lean_keccak_tables}.rs` (the Keccak-f block, the tables);
-  - π2: `crates/leanvm/rec/tests/{lean_graph_keccak,lean_statement_keccak,lean_circuit_keccak,lean_d8_circuit,
-    lean_pad_counts,lean_pi2_prover}.rs` (π1-rec4's graph, π2's circuit and its data, D8t's sponge, the layout's
-    padding, π2's prover).
+  the files there they generated (`*_lean_is_current`; `LEAN_WRITE=1` or the `write_*` tests rewrite them); a change of
+  their output goes with the Lean side ([`formal/README.md`](formal/README.md), "Differential runners"):
+  - membership: `crates/membership/quotient/tests/{lean_data,lean_chacha_vectors}.rs`,
+    `crates/membership/quotient/examples/v5z_statement_vectors.rs`, `crates/membership/evm/src/{lean5,lean_evm}.rs`;
+  - the frame: `crates/pcs_claim/tests/lean_eip_vectors.rs`;
+  - π1: `crates/leanvm/univariate/tests/{lean_keccak_vectors,lean_pi1_prover}.rs`,
+    `crates/leanvm/statement/tests/{lean_keccak_block,lean_keccak_tables}.rs`;
+  - π2: `crates/leanvm/rec/tests/{lean_graph_keccak,lean_statement_keccak,lean_evm_graph,lean_circuit_keccak,
+    lean_d8_circuit,lean_pad_counts,lean_pi2_prover}.rs`.
 
 ## Build and test
 

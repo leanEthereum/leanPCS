@@ -15,7 +15,7 @@ and `q`'s coefficients are its novel-basis polynomial on `D`'s `2N` points (`nov
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Membership.Completeness.Novel Base.Novel
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
 
 /-- **The setup's polynomial**, `σ`'s: the multilinear extension of the setup's words read at `t`'s digits. -/
 noncomputable def sigmaPoly (c : Circuit) : E[X] := mlePoly c.logN (tableOf (setupWords c).toList)

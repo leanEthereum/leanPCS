@@ -17,7 +17,7 @@ public import Base.Ntt.Novel
 
 namespace Pi2.Complete.Alg
 
-open LeanVM.Parameters Spec Spec.Pi2 Membership.Claims.Ntt Base.Ntt
+open LeanVM.Parameters Spec Spec.Pi2 Base.Ntt
 
 theorem limbOf_add (x y : E) (l : Nat) :
     Membership.limbOf (x + y) l = Membership.limbOf x l + Membership.limbOf y l := by

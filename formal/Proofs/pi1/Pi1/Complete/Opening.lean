@@ -35,7 +35,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Always queryCostWithin_bind_pure queryCostAtMost_mono)
 open LeanPcs.Complete (lazy_bind_le lazy_evalK ext_of_support Ext gOf gOf_agrees evalK
   evalK_commit evalK_proveLog evalK_verifyWith qc_simulate fwdOnly_simulate)
-open Membership.Completeness PcsUse.Honest (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
+open PcsUse.Honest (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
   Pr_runFrom_eq_zero_of_always run_lift_bind)
 
 /-! ## The honest opening -/

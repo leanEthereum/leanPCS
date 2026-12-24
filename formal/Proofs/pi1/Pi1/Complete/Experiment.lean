@@ -25,7 +25,7 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open Membership.Completeness PcsUse.Honest (AlwaysE PcsUse.Honest.AlwaysE.mono alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE
+open PcsUse.Honest (AlwaysE AlwaysE.mono alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE
   bind_congr_always)
 
 /-- **π1 accepted, over one permutation** in any monad: `Security.Pi1.acceptsWith` with its openings' verifier over the

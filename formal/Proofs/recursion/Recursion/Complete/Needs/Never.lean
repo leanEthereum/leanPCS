@@ -30,7 +30,7 @@ namespace Recursion.Complete
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
-open Membership.Completeness PcsUse.Honest (someOr mergeE PcsUse.Honest.AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
+open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
   alwaysE_lift_bind always_commit_some run_lift_bind)
 
 /-! ## Staged runs -/
