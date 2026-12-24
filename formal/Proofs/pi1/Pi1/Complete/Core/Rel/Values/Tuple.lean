@@ -401,6 +401,30 @@ theorem tuple_holds (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4
 
 end Tuple
 
+/-! ## Every main relation but the constraint relation -/
+
+/-- **Every main relation at `t` holds on the honest stacks but the constraint relation** (the constraint quotient's
+identity): `mainRels_holds` with the bytecode tuple's relation (`tuple_holds`). Given the evaluated `flushesAgree`,
+`α` of four coordinates, and two facts of the shape (the memory at most sixteen times the bytecode, at least
+`log_bytecode` digits of `t`), which hold at the reference shapes. -/
+theorem mainRels_holds' (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
+    (beta gamma t : E) (hFA : flushesAgree = true) (hα : alphas.length = 4)
+    (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4)
+    (hw : trace.shape.logBytecode ≤ (digitsAt trace.shape t).length) :
+    let w := digitsAt trace.shape t
+    let weights := (UniStatement.eqKernel alphas).toList
+    let vals := valuesAt trace (c1Of trace) (setupOf trace program) c2 alphas beta t
+    let m := mainRelsE trace.shape (publicWords trace.publicInput) alphas weights beta gamma t w vals
+    ∀ r ∈ m.relations, RelationHolds (hst trace program c2) r ∨
+      r = constraintRelationE trace.shape m.parts (publicWords trace.publicInput) gamma t w
+        ((seven trace program c2 alphas beta t).getD 6 0) := by
+  intro w weights vals m r hr
+  rcases mainRels_holds trace program c2 alphas beta gamma t hFA hα r hr with h | h | h
+  · exact Or.inl h
+  · subst h
+    exact Or.inl (tuple_holds trace program c2 alphas beta hlm hα _ hw)
+  · exact Or.inr h
+
 end Pi1.Complete.Core.Values
 
 end
@@ -422,3 +446,6 @@ end
 
 /-- info: 'Pi1.Complete.Core.Values.tuple_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Values.tuple_holds
+
+/-- info: 'Pi1.Complete.Core.Values.mainRels_holds'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.mainRels_holds'
