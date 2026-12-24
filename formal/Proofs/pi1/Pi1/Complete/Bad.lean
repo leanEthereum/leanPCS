@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Bad.Engine
 public import Pi1.Complete.Bad.Reduce
 public import Pi1.Complete.Bad.Defs
+public import Pi1.Complete.Bad.Hits
 
 /-!
 # π1's degenerate challenges
