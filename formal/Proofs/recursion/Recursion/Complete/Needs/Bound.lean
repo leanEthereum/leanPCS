@@ -105,7 +105,6 @@ theorem stopped_split (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
     · exact Or.inl (Or.inr (Or.inl hs))
     · exact Or.inl (Or.inr (Or.inr hs))
 
-set_option maxHeartbeats 2000000 in
 /-- **`NeedsF` at `proposedBound`**, from the three events' bounds. -/
 theorem needs_ofF {F : Fold} (hp : Pi1Honest) (ho : OpenNeedsF F) (hc : ChainNeedsF F) (hn : NeverNeedsF F) :
     NeedsF F proposedBound := by

@@ -151,11 +151,6 @@ theorem shape_of (hS : shapeOk (adapt L) = true) (hK : L.kappa.all (·.2 == 0) =
 
 /-! ## Formulas in `K` -/
 
-theorem foldl_add_sum {M : Type} [AddCommMonoid M] {α : Type} (f : α → M) :
-    ∀ (l : List α) (init : M), l.foldl (fun acc x ↦ acc + f x) init = init + (l.map f).sum
-  | [], _ => by simp
-  | x :: l, init => by rw [List.foldl_cons, foldl_add_sum f l, List.map_cons, List.sum_cons, add_assoc]
-
 theorem gammas_zero (spec : VerifierSpec) (γ : E) : Pi2.Piop.gammasOf spec γ 0 = 1 := by
   unfold Pi2.Piop.gammasOf
   rw [Pi2.Piop.at_powers γ (by omega), pow_zero]

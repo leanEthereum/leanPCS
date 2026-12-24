@@ -61,7 +61,6 @@ theorem halfBytes_length {c : Circuit} (hl : c.logRow = 5) (w : Array K) (t : E)
   simp only [Pi2.Complete.Alg.scalarBytes_length, List.map_const', List.sum_replicate, h16, smul_eq_mul]
   norm_num
 
-set_option maxHeartbeats 1000000 in
 /-- **Off collisions and changed answers, the prover's verifier refuses its block-fold stream only at a degenerate
 `α`, `t` or `x`.** -/
 theorem hitVB_hit {Bad : PcsUse.BadSet} {T : PermutationTranscript} {inst : Instance} {claim : Bytes}

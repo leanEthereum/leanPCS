@@ -8,7 +8,7 @@ public import Common.RandomPermutationEager
 # Games compared with the permutation fixed
 
 The model's permutation is lazily sampled; a game's event has the average, over every permutation `σ` fixed from the
-start, of its probability when `π` is `σ` (`Common.prEvent_runWithRandomPermutation_eq_avg`; `ofReal_Pr_eq_avg`).
+start, of its probability when `π` is `σ` (`Common.prEvent_runWithRandomPermutation_eq_avg`).
 With `σ` fixed (`atPerm σ`) a computation keeps only its coins, and the verifiers, which flip none, are values:
 π2's verifier (`atPerm_verifyWith`, by `Recursion.Natural.verifyWith_natural` twice: into the run at `σ`, then out of
 `Id`) and leanPCS's (`atPerm_verifyBytesWith`, by `LeanPcs.Natural.verifyWith_natural`). So games that share their
@@ -87,14 +87,6 @@ theorem atPerm_verdicts (openings : List (Bytes × Bytes)) :
   atPerm_mapM σ _ _ (fun _ ↦ atPerm_verifyBytesWith σ _ _ _) openings
 
 /-! ## Eager sampling -/
-
-/-- **A game's probability is the average over the fixed permutations.** -/
-theorem ofReal_Pr_eq_avg {α : Type} (c : Rpm.Comp α) (p : α → Prop) :
-    ENNReal.ofReal (Rpm.Pr (Rpm.run c) p) =
-      (∑ σ : Equiv.Perm KeccakState, Pr{let a ← atPerm σ c}[p a]) /
-        (Fintype.card (Equiv.Perm KeccakState) : ℝ≥0∞) := by
-  rw [PcsUse.ofReal_Pr_run, Common.prEvent_runWithRandomPermutation_eq_avg]
-  rfl
 
 /-- **Games compared at every fixed permutation**: a game's event is no likelier than two others' together if so
 whenever `π` is fixed. -/

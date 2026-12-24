@@ -41,14 +41,6 @@ theorem runC_bind {α β : Type} (x : ChanM m α) (f : α → ChanM m β) (c : C
   refine bind_congr fun o ↦ ?_
   cases o <;> rfl
 
-theorem runC_map {α β : Type} (g : α → β) (x : ChanM m α) (c : Chan) :
-    runC (g <$> x) c = (Option.map fun p ↦ (g p.1, p.2)) <$> runC x c := by
-  rw [map_eq_bind_pure_comp, runC_bind, map_eq_bind_pure_comp]
-  refine bind_congr fun o ↦ ?_
-  rcases o with _ | ⟨a, c'⟩
-  · rfl
-  · simp [runC_pure]
-
 /-- **`take n`, run**: the `n` bytes at the cursor and the cursor past them, if they are in the stream. -/
 theorem runC_take (n : Nat) (c : Chan) :
     runC (take n : ChanM m Bytes) c =

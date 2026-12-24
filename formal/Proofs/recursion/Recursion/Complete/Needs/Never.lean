@@ -132,7 +132,7 @@ theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : 
       · rfl)
   exact always_of_map h
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 /-- **The setup always has commitments**, given `Deployed`. -/
 theorem always_setup {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) : Always (setup d program) fun o ↦ o.isSome := by

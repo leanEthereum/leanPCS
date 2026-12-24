@@ -170,7 +170,6 @@ def Zero (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (o : 
   o.choice.Valid d program ∧ o.made = true ∧ o.pi1Fails = false ∧
     (∀ h, o.head = some h → h.alpha ∉ Pi2.Complete.alphaBad o.circuit) ∧ o.accepted = false
 
-set_option maxHeartbeats 1000000 in
 /-- **The honest frame is never rejected for no reason.** -/
 theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F) (hnz : WitnessNonzero F)
     (hp : Pi1Honest)

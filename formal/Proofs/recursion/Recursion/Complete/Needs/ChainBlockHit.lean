@@ -58,17 +58,6 @@ def HitXB (T : PermutationTranscript) (c : Circuit) : Prop :=
     KRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
     chalOf dx ∈ xBadBlock c w (chalOf dα) (chalOf dγ) (chalOf dt)
 
-theorem HitTB.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hT : HitTB T c) :
-    HitTB T' c :=
-  let ⟨s0, reads, wc, w, dα, dγ, seg, dt, h0, hr, hw, h1, h2, h3, hl, hb⟩ := hT
-  ⟨s0, reads, wc, w, dα, dγ, seg, dt, h0, hr, hw.mono h, h1.mono h, h2.mono h, h3.mono h, hl, hb⟩
-
-theorem HitXB.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hX : HitXB T c) :
-    HitXB T' c :=
-  let ⟨s0, reads, wc, w, dα, dγ, seg, dt, seg2, dx, h0, hr, hw, h1, h2, h3, hl, h4, hl2, hb⟩ := hX
-  ⟨s0, reads, wc, w, dα, dγ, seg, dt, seg2, dx, h0, hr, hw.mono h, h1.mono h, h2.mono h, h3.mono h, hl, h4.mono h,
-    hl2, hb⟩
-
 theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : LeanPcs.Shape}
     {words : Vector K (2 ^ shape.n)} {c : LeanPcs.Commitment} (h : Pi2.Sound.honestCommitOf A shape words = some c) :
     ∃ hgt word, Pi2.Sound.treeOf shape words = some (hgt, word) ∧ Pi2.Sound.rootOf A hgt word = some c.root := by

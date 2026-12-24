@@ -31,7 +31,6 @@ def blockStreamOf (inst : Instance) (claim reads : Bytes) (w : Array K) (wc qc :
   reads ++ cB wc ++ cB qc ++ coefBytes (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t) ++
     halfBytes (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t) μ
 
-set_option maxHeartbeats 1000000 in
 /-- **The verifier off any five states on the block fold's stream**: the block fold's tail at their challenges. -/
 theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes) (hreads : reads.length = 120)
     (wc qc : LeanPcs.Commitment) (c b : List E) (hc : c.length = 4) (hb : b.length = 16) (s1 s2 s3 s4 s5 : Bytes) :

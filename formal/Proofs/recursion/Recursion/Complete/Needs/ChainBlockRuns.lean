@@ -132,7 +132,6 @@ theorem always_recorded_verifyWith_block (inst : Instance) (hr : inst.spec.reads
 attribute [local irreducible] Security.Recursion.instanceAt Spec.Pi2.planAt Security.Recursion.circuitAt
   Spec.Recursion.instanceAt Spec.Pi2.Plan.witness Spec.Pi2.Plan.words Spec.Pi2.Plan.reads
 
-set_option maxHeartbeats 2000000 in
 /-- **π2's prover staged and the frame check at the block fold, recorded**: its chain's degenerate events are hits
 of its record. -/
 theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (b : B0)

@@ -271,7 +271,7 @@ theorem verify_cost {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment}
 
 /-! ## Before π2's prover -/
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 1000000 in
 /-- **The setup makes at most `2^31` calls**: π1's setup commitment and π2's, `2^30` each (`commit_costM`). -/
 theorem setup_cost (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) :

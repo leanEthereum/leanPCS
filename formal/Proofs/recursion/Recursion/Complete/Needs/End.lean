@@ -32,7 +32,6 @@ variable (d : Spec.Recursion.Deployment)
 /-- The frame check's calls on at most six openings. -/
 abbrev checkCalls : ℕ := 2 ^ 6 + (6 * LeanPcs.verifierCallBound + 0)
 
-set_option maxHeartbeats 4000000 in
 /-- **The frame check's calls**: π2's verifier, then leanPCS's on each opening. -/
 theorem checkT_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (st : Setup) (att : Security.Frame.Attempt)
     (hl : att.openings.length ≤ 6) :
@@ -69,7 +68,6 @@ theorem checkT_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (st
 /-- What the run holds before π2's prover, and π1's proof's three openings. -/
 def PreOk3 (b : B0) : Prop := PreOk b ∧ b.2.2.1.openings.length = 3
 
-set_option maxHeartbeats 4000000 in
 theorem alwaysOk_pre0_three (hp : Pi1Honest) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (pre0 d program adversary) PreOk3 := by
   unfold pre0
@@ -132,7 +130,6 @@ theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b 
   simp only [frameOf, List.length_append, hb.2, List.length_zip, List.length_cons, List.length_nil]
   omega
 
-set_option maxHeartbeats 4000000 in
 /-- **The staged experiment's calls**: at most `Q + 2^35`, given `Pi1Honest` and `Deployed`, with either fold: the
 setups' two commitments and π2's three (`2^30` each), π1's prover (`2^34`), π2's three openings (`2^31` each), the
 channel, the verifier and the frame check (about `2^18`). -/
