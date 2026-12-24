@@ -7,6 +7,7 @@ public import Pi1.Complete.Core.Trace.Rows
 public import Pi1.Complete.Core.Trace.Inv
 public import Pi1.Complete.Core.Trace.Facts
 public import Pi1.Complete.Core.Trace.Bus
+public import Pi1.Complete.Core.Trace.Copies
 
 /-!
 # The honest trace
