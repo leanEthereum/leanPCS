@@ -8,16 +8,13 @@ public import Pi1.Complete.Bad.Small
 /-!
 # The binding's charge within the completeness bound
 
-`badBound_of_binding` bounds the degenerate challenges by `badBoundCol (k + 2^1088)`: `2^-160` a call and
-`k + 2^1088` collisions a pair of calls. With at most `2^1283` collisions a pair it is at most `badBound2`, the charge
-`Security.Pi1.completenessBound` makes (**`badBoundCol_le_badBound2`**), so `BadBound` at it follows (**`BadBound.mono`**,
-**`badBound2_of_binding`**).
+`badBoundCol k` charges `2^-160` a call and `k` collisions a pair of calls. With at most `2^1283` collisions a pair it is
+at most `badBound2`, the charge `Security.Pi1.completenessBound` makes (**`badBoundCol_le_badBound2`**); `BadBound` is
+monotone (**`BadBound.mono`**).
 
 **The point draw from its chain** (**`PointChain`**): the honest point draw is the last call of a sponge chain whose
 calls are all edges of the final edges. Then `PointQueried` holds up to a broken capacity chain (`CapChain`,
-`pointQueried_of_chain`), whose count has a constant part: **`badBound2_of_chain`** is `badBound2_of_binding` with
-`PointChain` for `PointQueried`, the bound unchanged. With it, π1-rec4's completeness from the deterministic core, the
-binding's facts, the experiment's calls and the openings' bound (**`completeness_of_binding`**).
+`pointQueried_of_chain`).
 -/
 
 @[expose] public section
@@ -43,16 +40,6 @@ theorem badBoundCol_le_badBound2 {k : ℕ} (hk : k ≤ 2 ^ 1283) (Q : Nat) : bad
   calc ((Q : ℚ) + 2 ^ 34) ^ 2 * (k : ℚ) / 2 ^ 1599 ≤ ((Q : ℚ) + 2 ^ 34) ^ 2 * 2 ^ 1283 / 2 ^ 1599 := by gcongr
     _ = ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 316 := by ring
 
-/-- **The degenerate challenges' bound at `badBound2`** from the binding's facts, with at most `2^1282 + 2^1089`
-collisions a pair of calls. -/
-theorem badBound2_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
-    {Col : Deployment → EdgeBad} {k C : ℕ} (hk : k ≤ 2 ^ 1282 + 2 ^ 1089) (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k)
-    (hC : C ≤ 2 ^ 34) (hcost : ExpCost C) (hbus : BusBound bind Col) (hpt : PointQueried Col)
-    (hsmall : PulledSmall) : BadBound (Degenerate Core.BadT) badBound2 :=
-  BadBound.mono (badBoundCol_le_badBound2 (by
-    have : (2 : ℕ) ^ 1282 + 2 ^ 1089 + 2 ^ 1088 ≤ 2 ^ 1283 := by norm_num
-    omega)) (badBound_of_binding hcol hC hcost hbus hpt hsmall)
-
 /-! ## The point draw from its sponge chain -/
 
 /-- **The honest point draw is the end of a recorded sponge chain**: on every outcome in scope, the honest point draw's
@@ -75,53 +62,12 @@ theorem pointQueried_of_chain {Col : Deployment → EdgeBad} (h : PointChain) :
   · exact Or.inr ⟨A, x n, y n, E', hr2, ⟨e, he, hc⟩, hy⟩
 
 /-- `BusBound` for a larger collision set. -/
-theorem BusBound.mono {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace} {Col Col' : Deployment → EdgeBad}
+theorem BusBound.mono {bind : Deployment → PermutationEdges KeccakState → Spec.Bytes → Option Trace} {Col Col' : Deployment → EdgeBad}
     (h : ∀ d E x y, Col d E x y → Col' d E x y) (hb : BusBound bind Col) : BusBound bind Col' := by
   intro deployment hd adversary Q hQ hQs r hr hv trace bus hbus
   rcases hb deployment hd adversary Q hQ hQs r hr hv trace bus hbus with hc | hc
   · exact Or.inl (SomeBad.mono (h deployment) hc)
   · exact Or.inr hc
-
-/-- **The degenerate challenges' bound at `badBound2`** from the bus draw's binding (collisions `Col`, at most
-`2^1282 + 2^1089` a pair of calls), the point draw's recorded chain, the honest trace small and the experiment's
-calls. -/
-theorem badBound2_of_chain {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
-    {Col : Deployment → EdgeBad} {k C : ℕ} (hk : k ≤ 2 ^ 1282 + 2 ^ 1089) (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k)
-    (hC : C ≤ 2 ^ 34) (hcost : ExpCost C) (hbus : BusBound bind Col) (hpt : PointChain) (hsmall : PulledSmall) :
-    BadBound (Degenerate Core.BadT) badBound2 := by
-  have hk' : k + 2 ^ 1089 ≤ 2 ^ 1283 := by
-    have : (2 : ℕ) ^ 1282 + 2 ^ 1089 + 2 ^ 1089 ≤ 2 ^ 1283 := by norm_num
-    omega
-  refine BadBound.mono (badBoundCol_le_badBound2 hk') ?_
-  intro deployment hd adversary Q hQ hQs
-  refine le_trans ?_ (fresh_le_badBoundCol (Q := Q) (k := k + 2 ^ 1089) hC)
-  refine le_trans (LeanPcs.Zk.prEvent_mono_of_support _ _ _ fun r hr h ↦
-    hits_of_binding (Col := fun d E x y ↦ CapChain E x y ∨ Col d E x y)
-      (BusBound.mono (fun _ _ _ _ h ↦ Or.inr h) hbus) (pointQueried_of_chain hpt) hsmall deployment hd adversary Q hQ hQs r hr
-      h.1 h.2) ?_
-  have hB : SparseLen (fun E x y ↦ BetaTEdge bind deployment E x y ∨ (CapChain E x y ∨ Col deployment E x y))
-      fun L ↦ 2 ^ 1439 + L * (k + 2 ^ 1089) := by
-    refine ((((sparse_betaEdge bind deployment.program).len.or (sparse_tEdge deployment.shape)).or
-      (sparseLen_capChain.or (hcol deployment))).mono fun L ↦ ?_)
-    have : (2 : ℕ) ^ 1438 + 2 ^ 1434 + 2 ^ 1088 ≤ 2 ^ 1439 := by norm_num
-    nlinarith
-  have hmono : Monotone fun L ↦ 2 ^ 1439 + L * (k + 2 ^ 1089) :=
-    fun a b h ↦ Nat.add_le_add_left (Nat.mul_le_mul_right _ h) _
-  refine Pr_someBad_le_len hB hmono _ (hcost deployment hd adversary Q hQ) [] ?_ (fun h ↦ h)
-  have : (2 : ℕ) ^ 200 + 2 ^ 34 < 2 ^ 255 := by norm_num
-  simp only [List.length_nil, zero_add]
-  omega
-
-/-- **π1-rec4's completeness** from the deterministic core at the degenerate challenges (`CoreAccepts`), the bus
-draw's binding (collisions `Col`, at most `2^1282 + 2^1089` a pair of calls), the point draw's recorded chain, the
-experiment's calls (`ExpCost`, at most `Q + 2^34`) and the openings' bound at the honest run's calls (at most
-`2^33`). -/
-theorem completeness_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
-    {Col : Deployment → EdgeBad} {k C C' : ℕ} (hcore : CoreAccepts (Degenerate Core.BadT))
-    (hk : k ≤ 2 ^ 1282 + 2 ^ 1089) (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k) (hC : C ≤ 2 ^ 34)
-    (hcost : ExpCost C) (hbus : BusBound bind Col) (hpt : PointChain) (hO : OpeningBounds C') (hC' : C' ≤ 2 ^ 33) :
-    Security.Pi1.Completeness :=
-  completeness_of_core' hcore (badBound2_of_chain hk hcol hC hcost hbus hpt pulledSmall) hO hC'
 
 end Pi1.Complete.Bad
 
@@ -130,14 +76,5 @@ end
 /-- info: 'Pi1.Complete.Bad.badBoundCol_le_badBound2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.badBoundCol_le_badBound2
 
-/-- info: 'Pi1.Complete.Bad.badBound2_of_binding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.badBound2_of_binding
-
 /-- info: 'Pi1.Complete.Bad.pointQueried_of_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.pointQueried_of_chain
-
-/-- info: 'Pi1.Complete.Bad.badBound2_of_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.badBound2_of_chain
-
-/-- info: 'Pi1.Complete.Bad.completeness_of_binding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.completeness_of_binding

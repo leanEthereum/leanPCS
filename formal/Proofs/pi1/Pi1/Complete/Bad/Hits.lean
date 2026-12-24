@@ -11,6 +11,7 @@ public import Pi1.Complete.Bad.Hits.Reduce
 
 * `Engine`: fresh edges with bad sets growing with the older edges (`Pr_someBad_le_len`), unions of bad sets.
 * `Window`: the outputs whose wide-draw challenges fall in a set, counted (`cardLe_chals`).
-* `Sets`: the bad `β` and `t` edges (`BetaEdge`, `TEdge`) and their counts (`sparse_betaT`).
-* `Reduce`: `BadBound` from the binding of the bus draw to the honest trace up to collisions (`badBound_of_binding`).
+* `Sets`: the bad `β` and `t` edges (`BetaEdge`, `TEdge`) and their counts (`sparse_betaEdge`, `sparse_tEdge`).
+* `Reduce`: what the run's edges say of the honest draws (`BusBound`, `PointQueried`), the collisions' charge
+  (`fresh_le_badBoundCol`).
 -/
