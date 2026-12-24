@@ -119,7 +119,7 @@ theorem tableLeafCount_log2 (shape : Shape) {o r : ℕ} (ho : o < nTables) (hr :
     (h25 : r ≤ 25) :
     Nat.log2 (tableLeafCount (tables.getD o default) r) < tDigits shape ∧
       Nat.log2 (tableLeafCount (tables.getD o default) r) + 1 ≤ 36 := by
-  have hcv := constraintVars_lt_tDigits shape
+  have hd : tDigits shape = max shape.heap.h (shape.constraintVars + 4) + 2 := rfl
   have hlog : Nat.log2 (tableLeafCount (tables.getD o default) r) < r + 6 := by
     by_cases h0 : tableLeafCount (tables.getD o default) r = 0
     · rw [h0, Nat.log2_zero]; omega
