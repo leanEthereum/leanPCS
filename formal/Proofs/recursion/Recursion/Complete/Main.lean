@@ -9,11 +9,12 @@ public import Recursion.Complete.Needs.ChainBlockProb
 `deployed_of`: a fold's deployments' circuit facts (`Deployed`) from the soundness side's evaluated `setupCheck` at
 every π1 setup commitment (its layout's check gives the fold, the three hash reads and the rows; its block check the
 block fold's condition). **`completeness`**: the recursion's completeness at D8t (`Security.Recursion.Completeness
-.values`, at its bound: `proposedBound_eq`) given the witness check's uniformity in π1's setup commitment (`Pi2.Complete.WitnessUniform`, assumed
-as soundness assumes `SetupUniform`), the check evaluated at the deployed setup commitments (`lake exe
-pi2-witness-check`) and π1's honest prover's facts (`Pi1Honest`). **`completeness_block`**: the same at S32's block
-fold, from the same hypotheses: the block fold's algebra (`Pi2.Complete.algebraFactsBlock`), the honest witness's
-polynomial nonzero (`witnessNonzero_block`) and the chain's bound there (`chainNeeds_block`) are proved.
+.values`, at its bound: `proposedBound_eq`) given the witness check's uniformity in π1's setup commitment
+(`Pi2.Complete.WitnessUniform`, assumed as soundness assumes `SetupUniform`), the check evaluated at the deployed setup
+commitments (`lake exe pi2-witness-check`) and π1's honest prover's facts (`Pi1Honest`). **`completeness_block`**: the
+same at S32's block fold, from the same hypotheses: the block fold's algebra (`Pi2.Complete.algebraFactsBlock`), the
+honest witness's polynomial nonzero (`witnessNonzero_block`) and the chain's bound there (`chainNeeds_block`) are
+proved.
 -/
 
 @[expose] public section

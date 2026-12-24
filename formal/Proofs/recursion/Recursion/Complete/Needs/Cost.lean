@@ -8,8 +8,8 @@ public import Membership.Completeness.Costs
 
 What each stage of the staged experiment calls of the permutation, for the opening games' budgets: before π2's prover
 (`pre0_cost`: the setup's two commitments, `2^30` each, the adversary's `Q`, π1's prover's `2^32`), the label's hash on
-a claim of π2's (`seed_cost`), the channel's steps (`ChanCost`: a challenge hashes the 32-byte state and the bytes sent since,
-`midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi2.Sound.reduceF_cost`).
+a claim of π2's (`seed_cost`), the channel's steps (`ChanCost`: a challenge hashes the 32-byte state and the bytes sent
+since, `midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi2.Sound.reduceF_cost`).
 -/
 
 @[expose] public section

@@ -83,7 +83,7 @@ theorem completenessBound_big {fold : Fold} (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 �
   have h2 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 250 := by positivity
   have h3 : (0 : ℚ) ≤ (fold.ownClaims : ℚ) * LeanPcs.completenessBound (Q + 2 ^ 34) := by
     unfold LeanPcs.completenessBound; positivity
-  linarith
+  exact le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 h2) h3
 
 /-- **`Security.Recursion.Completeness` at D8t**, given the honest run's bound at Security's bound (`Needs`), the
 witness's and the algebra's facts, `Pi1Honest` and `Deployed`. -/

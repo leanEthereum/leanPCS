@@ -203,10 +203,10 @@ theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
       LeanPcs.completenessBound (Q + 2 ^ 34) := by
   have h1 : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls < 2 ^ 250 := by
     have := hb.2
-    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
+    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax]
     omega
   have h2 : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^ 34 := by
-    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
+    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax]
     omega
   have key := openingGameD_le (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape) (preW d program adversary)
     (fun x ↦ stackOf (instOf d x.1).circuit.witnessShape.n (wWordsOf (instOf d x.1).circuit (wOf d x.1)))
