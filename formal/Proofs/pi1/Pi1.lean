@@ -6,6 +6,7 @@ public import Pi1.Graph.Main
 public import Pi1.Hazard.Defs
 public import Pi1.Hazard.Nf
 public import Pi1.Hazard.Game
+public import Pi1.Hazard.Bound
 
 /-!
 # π1-rec4
