@@ -21,7 +21,7 @@ abbrev wWordsOf (c : Circuit) (w : Array K) : Array K :=
   subsetSums c.logN (Membership.coefficients c.logN 0 (Membership.padTo w (2 ^ c.logN)))
 
 /-- `Q`'s shape. -/
-def qShapeOf (c : Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).2.1, Frame.logInvRate⟩
+abbrev qShapeOf (c : Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).2.1, Frame.logInvRate⟩
 
 /-- **`Q`'s words** at `α, γ` (`streamWith`'s `h`, `q` and slots). -/
 def qWordsOf (inst : Instance) (w : Array K) (alpha gamma : E) : Vector K (2 ^ (qShapeOf inst.circuit).n) :=
@@ -145,6 +145,39 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
         rcases r with _ | ⟨_, c2⟩
         · simp only [pure_bind, Option.map_none]
         · simp only [StateT.run_pure, OptionT.run_pure, pure_bind, Option.map_some]
+
+
+/-- **The honest stream, staged, then a continuation.** -/
+theorem streamWith_bind {β : Type} (inst : Instance) (claim reads : Bytes) (w : Array K)
+    (k : Option (Bytes × LeanPcs.Prover.Committed inst.circuit.witnessShape ×
+      LeanPcs.Prover.Committed (qShapeOf inst.circuit)) → m β) :
+    streamWith π inst claim reads w >>= k = (do
+      let seed ← keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
+      match ← LeanPcs.Prover.commit π inst.circuit.witnessShape
+          (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
+      | none => k none
+      | some wCom =>
+        match ← ((midWQ π wCom.commitment).run (chan0 seed reads)).run with
+        | none => k none
+        | some ((alpha, gamma), c1) =>
+          match ← LeanPcs.Prover.commit π (qShapeOf inst.circuit) (qWordsOf inst w alpha gamma) with
+          | none => k none
+          | some qCom =>
+            ((tailQ π inst w qCom.commitment).run c1).run >>= fun r ↦ k (r.map fun p ↦ (p.2.data, wCom, qCom))) := by
+  rw [streamWith_eq]
+  simp only [bind_assoc]
+  refine bind_congr fun seed ↦ bind_congr fun ow ↦ ?_
+  rcases ow with _ | wCom
+  · simp only [pure_bind]
+  simp only [bind_assoc]
+  refine bind_congr fun o ↦ ?_
+  rcases o with _ | ⟨⟨alpha, gamma⟩, c1⟩
+  · simp only [pure_bind]
+  simp only [bind_assoc]
+  refine bind_congr fun oq ↦ ?_
+  rcases oq with _ | qCom
+  · simp only [pure_bind]
+  simp only [bind_assoc, pure_bind]
 
 end With
 
