@@ -187,6 +187,15 @@ theorem mem_of_mem_zipIdx {α : Type} : ∀ {l : List α} {n : ℕ} {x : α × �
     · exact List.mem_cons_self ..
     · exact List.mem_cons_of_mem _ (mem_of_mem_zipIdx h)
 
+/-- A fold that puts one entry in front of the accumulator for each element adds the list's length. -/
+theorem length_foldl_cons {α β : Type} (g : List α → β → α) :
+    ∀ (l : List β) (acc : List α), (l.foldl (fun acc x ↦ g acc x :: acc) acc).length = acc.length + l.length
+  | [], _ => by simp
+  | x :: l, acc => by
+    rw [List.foldl_cons, length_foldl_cons g l]
+    simp only [List.length_cons]
+    omega
+
 /-- A successful `mapM` in `Option` keeps the length. -/
 theorem length_mapM_option {α β : Type} {f : α → Option β} :
     ∀ {l : List α} {r : List β}, l.mapM f = some r → r.length = l.length
