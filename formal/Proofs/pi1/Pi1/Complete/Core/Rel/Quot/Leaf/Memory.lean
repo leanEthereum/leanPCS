@@ -147,7 +147,7 @@ theorem memoryLeafQuotient_exact {lm : ℕ} (hlm : 2 ≤ lm) (hlm30 : lm ≤ 30)
     (by have : (2 : ℕ) ^ 30 + 2 ^ 30 ≤ 2 ^ 32 := by norm_num
         omega)
     hvan (memNum_natDegree memory address (natDegree_blockPoly_lt lm heap pos) w β)
-    (fun first p hdiv _ hlt ↦ memPiece_spec hlm36 hlen hsz haddr hpos w β hdiv hlt)
+    (fun first p _ hdiv _ hlt ↦ memPiece_spec hlm36 hlen hsz haddr hpos w β hdiv hlt)
 
 /-! ## On the honest trace -/
 

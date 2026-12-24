@@ -147,7 +147,7 @@ theorem bytecodeLeafQuotient_exact {lb : ℕ} (hlb : 2 ≤ lb) (hlb30 : lb ≤ 3
     (by have : (2 : ℕ) ^ 30 + 2 ^ 30 ≤ 2 ^ 32 := by norm_num
         omega)
     hvan (bcNum_natDegree slots final (natDegree_blockPoly_lt lb heap pos) w β)
-    (fun first p hdiv _ hlt ↦ bcPiece_spec hlb36 hsz hfin hpos w β hdiv hlt)
+    (fun first p _ hdiv _ hlt ↦ bcPiece_spec hlb36 hsz hfin hpos w β hdiv hlt)
 
 /-! ## On the honest trace -/
 

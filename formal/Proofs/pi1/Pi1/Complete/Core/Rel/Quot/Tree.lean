@@ -265,7 +265,8 @@ theorem treeQuotient_exact {h : ℕ} (hh : 2 ≤ h) (hh30 : h ≤ 30) (heap : Ar
     hbig
     (by rw [hT]; have : 1 ≤ 2 ^ m' := Nat.one_le_two_pow; omega)
     hqc
-    (fun first p hdiv hge hle ↦ by
+    (by omega)
+    (fun first p _ hdiv hge hle ↦ by
       by_cases hp : 1 ≤ p
       · simp only [piece', if_pos hp]
         refine ⟨Array.size_ofFn, fun i hi ↦ ?_⟩
