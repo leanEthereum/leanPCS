@@ -187,6 +187,87 @@ theorem pairs_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Lis
     · rw [List.foldl_cons, pairStepE_honest h hr scales hs, hclaim, hfold]
       simp [List.map_cons, u]
 
+/-! ## The last round -/
+
+/-- The last round's two coefficients (`batchRounds`' plain round). -/
+def lastQ (scales : List E) (t : Spec.Pi1.Prover.BatchTables) : E × E :=
+  (List.range t.stacks.size).foldl (fun (q0, q2) k ↦
+    let w := t.weights.getD k #[]
+    let s := t.stacks.getD k #[]
+    let (a, b) := Nat.fold (w.size / 2) (fun i _ (a, b) ↦
+      let (w0, w1, c0, c1) := (w.getD (2 * i) 0, w.getD (2 * i + 1) 0, s.getD (2 * i) 0, s.getD (2 * i + 1) 0)
+      (a + w0 * c0, b + (w0 + w1) * (c0 + c1))) ((0 : E), (0 : E))
+    (q0 + scales.getD k 0 * a, q2 + scales.getD k 0 * b)) ((0 : E), (0 : E))
+
+theorem fold_pair_sum (n : ℕ) (f h : ℕ → E) :
+    Nat.fold n (fun i _ (ab : E × E) ↦ (ab.1 + f i, ab.2 + h i)) ((0 : E), (0 : E)) =
+      (∑ i ∈ range n, f i, ∑ i ∈ range n, h i) := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [Nat.fold_succ, ih, Finset.sum_range_succ, Finset.sum_range_succ]
+
+theorem foldl_pair_sum (n : ℕ) (f h : ℕ → E) :
+    (List.range n).foldl (fun (ab : E × E) k ↦ (ab.1 + f k, ab.2 + h k)) ((0 : E), (0 : E)) =
+      (∑ k ∈ range n, f k, ∑ k ∈ range n, h k) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ih,
+      Finset.sum_range_succ, Finset.sum_range_succ]
+
+/-- **The last round's coefficients** as sums over the tables' pairs. -/
+theorem lastQ_eq (scales : List E) (t : Spec.Pi1.Prover.BatchTables) :
+    lastQ scales t =
+      (∑ k ∈ range t.stacks.size, scales.getD k 0 * ∑ i ∈ range ((t.weights.getD k #[]).size / 2),
+          (t.weights.getD k #[]).getD (2 * i) 0 * (t.stacks.getD k #[]).getD (2 * i) 0,
+        ∑ k ∈ range t.stacks.size, scales.getD k 0 * ∑ i ∈ range ((t.weights.getD k #[]).size / 2),
+          ((t.weights.getD k #[]).getD (2 * i) 0 + (t.weights.getD k #[]).getD (2 * i + 1) 0) *
+            ((t.stacks.getD k #[]).getD (2 * i) 0 + (t.stacks.getD k #[]).getD (2 * i + 1) 0)) := by
+  unfold lastQ
+  simp only [fold_pair_sum]
+  exact foldl_pair_sum _ _ _
+
+/-- **The last round's polynomial** at `x` is `P.T` one variable later. -/
+theorem last_eval {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables} (h : TabsAt P r t)
+    (hr : r.length < P.vars) (scales : List E) (hs : ∀ k < P.n, scales.getD k 0 = P.coef k) (x : E) :
+    (lastQ scales t).1 + (P.T r + (lastQ scales t).2) * x + (lastQ scales t).2 * x * x = P.T (r ++ [x]) := by
+  obtain ⟨m, hm⟩ : ∃ m, P.vars - r.length = m + 1 := ⟨P.vars - r.length - 1, by omega⟩
+  have hm1 : P.vars - (r.length + 1) = m := by omega
+  have hsz : ∀ k < P.n, (t.weights.getD k #[]).size / 2 = 2 ^ m := fun k hk ↦ by
+    rw [h.sizeW k hk, hm, pow_succ]; simp
+  have hp : 2 ^ (P.vars - r.length) = 2 * 2 ^ m := by rw [hm, pow_succ]; ring
+  set a0 := fun k i ↦ foldAll (P.A k) r (2 * i)
+  set a1 := fun k i ↦ foldAll (P.A k) r (2 * i + 1)
+  set b0 := fun k i ↦ foldAll (P.B k) r (2 * i)
+  set b1 := fun k i ↦ foldAll (P.B k) r (2 * i + 1)
+  have hq : lastQ scales t = (∑ k ∈ range P.n, ∑ i ∈ range (2 ^ m), P.coef k * (a0 k i * b0 k i),
+      ∑ k ∈ range P.n, ∑ i ∈ range (2 ^ m), P.coef k * ((a0 k i + a1 k i) * (b0 k i + b1 k i))) := by
+    rw [lastQ_eq, h.ns]
+    refine Prod.ext ?_ ?_ <;> dsimp only <;> refine Finset.sum_congr rfl fun k hk ↦ ?_ <;>
+      have hk' := Finset.mem_range.mp hk <;> rw [hs k hk', hsz k hk', Finset.mul_sum] <;>
+      refine Finset.sum_congr rfl fun i hi ↦ ?_ <;> have hi' := Finset.mem_range.mp hi
+    · rw [h.getW k hk' (2 * i) (by omega), h.getS k hk' (2 * i) (by omega)]
+    · rw [h.getW k hk' (2 * i) (by omega), h.getW k hk' (2 * i + 1) (by omega),
+        h.getS k hk' (2 * i) (by omega), h.getS k hk' (2 * i + 1) (by omega)]
+  have hT : P.T r = ∑ k ∈ range P.n, ∑ i ∈ range (2 ^ m), P.coef k * (a0 k i * b0 k i + a1 k i * b1 k i) := by
+    rw [P.T_eq r hr, P.eval_H, P.eval_H]
+    unfold ProdSum.T
+    simp only [List.length_append, List.length_singleton, foldAll_append, foldT, hm1, Finset.mul_sum,
+      ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun k _ ↦ Finset.sum_congr rfl fun i _ ↦ ?_
+    simp only [a0, a1, b0, b1]
+    linear_combination P.coef k * (2 * foldAll (P.A k) r (2 * i) * foldAll (P.B k) r (2 * i) +
+      foldAll (P.A k) r (2 * i) * foldAll (P.B k) r (2 * i + 1) +
+      foldAll (P.A k) r (2 * i + 1) * foldAll (P.B k) r (2 * i)) * two_eq_zero_E
+  have hTx : P.T (r ++ [x]) = ∑ k ∈ range P.n, ∑ i ∈ range (2 ^ m),
+      P.coef k * ((a0 k i + x * (a0 k i + a1 k i)) * (b0 k i + x * (b0 k i + b1 k i))) := by
+    unfold ProdSum.T
+    simp only [List.length_append, List.length_singleton, foldAll_append, foldT, hm1, Finset.mul_sum]
+    rfl
+  rw [hq, hT, hTx]
+  simp only [Finset.sum_mul, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun k _ ↦ Finset.sum_congr rfl fun i _ ↦ ?_
+  linear_combination P.coef k * x * a1 k i * b1 k i * two_eq_zero_E
+
 end Pi1.Complete
 
 end
