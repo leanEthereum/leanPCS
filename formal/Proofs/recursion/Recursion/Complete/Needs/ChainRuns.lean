@@ -76,9 +76,10 @@ theorem runC_midWQ (seed reads : Bytes) (wc : LeanPcs.Commitment) :
 
 /-- **`t` drawn and the fold values sent**: the state hashed with `Q`'s commitment; the stream then holds the fold
 values and `σ(t)` (`Pi2.Complete.Alg.tailBytes`). -/
-theorem runC_tailQ (inst : Instance) (hf : inst.spec.fold = .values) (w : Array K) (qc : LeanPcs.Commitment)
-    (c : Chan) (hc : c.absorbed = c.cursor) (hd : c.cursor = c.data.length) :
-    (Option.map fun p : Unit × Chan ↦ p.2.data) <$> runC (tailQ π inst w qc) c = (do
+theorem runC_tailQ (inst : Instance) (hf : inst.spec.fold = .values) (w : Array K) (claim reads : Bytes)
+    (alpha gamma : E) (qc : LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
+    (hd : c.cursor = c.data.length) :
+    (Option.map fun p : Unit × Chan ↦ p.2.data) <$> runC (tailQ π inst w claim reads alpha gamma qc) c = (do
       let st3 ← Spec.keccak256With π (c.state ++ comBytes qc)
       let _ ← Spec.keccak256With π (st3 ++ Pi2.Complete.Alg.tailBytes
         (Pi2.Complete.Alg.foldInputsOf inst.circuit w (Pi1.challengeOf st3)))
@@ -152,18 +153,19 @@ theorem always_recorded_midWQ (seed reads : Bytes) (wc : LeanPcs.Commitment) :
   · rw [e1, e2]
 
 /-- **`t` drawn and the fold sent, recorded**: the stream the channel then holds. -/
-theorem always_recorded_tailQ (inst : Instance) (hf : inst.spec.fold = .values) (w : Array K)
-    (qc : LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor) (hd : c.cursor = c.data.length) :
-    Always (recorded (runC (tailQ Rpm.queryPermutation inst w qc) c)) fun p ↦
+theorem always_recorded_tailQ (inst : Instance) (hf : inst.spec.fold = .values) (w : Array K) (claim reads : Bytes)
+    (alpha gamma : E) (qc : LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
+    (hd : c.cursor = c.data.length) :
+    Always (recorded (runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
       ∀ r, p.1 = some r → ∃ d3, KRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
         r.2.data = c.data ++ comBytes qc ++ Pi2.Complete.Alg.tailBytes
           (Pi2.Complete.Alg.foldInputsOf inst.circuit w (Pi1.challengeOf (stateOf d3))) := by
   have h : Always (recorded ((Option.map fun p : Unit × Chan ↦ p.2.data) <$>
-      runC (tailQ Rpm.queryPermutation inst w qc) c)) fun p ↦
+      runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
       ∃ d3, KRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
         p.1 = some (c.data ++ comBytes qc ++ Pi2.Complete.Alg.tailBytes
           (Pi2.Complete.Alg.foldInputsOf inst.circuit w (Pi1.challengeOf (stateOf d3)))) := by
-    rw [runC_tailQ _ inst hf w qc c hc hd]
+    rw [runC_tailQ _ inst hf w claim reads alpha gamma qc c hc hd]
     refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun p ⟨d3, h3, e3⟩ ↦ ?_
     refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun q _ ↦ ?_
     rw [PcsUse.recorded_pure]

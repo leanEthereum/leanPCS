@@ -147,7 +147,8 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
     _ _ (always_recorded_midWQ _ _ _) (fun T ⟨_, _, _, _, h⟩ ↦ absurd h (by simp)) fun r1 T2 ⟨d1, d2, h1, h2, hr1⟩ ↦ ?_
   obtain rfl := Option.some.inj hr1
   refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun qCom T3 ↦ ?_
-  have ht := always_recorded_tailQ (instOf d b) hf (wOf d b) qCom.commitment
+  have ht := always_recorded_tailQ (instOf d b) hf (wOf d b) (claimOf b.2.1).bytes (readsOf d b)
+    (Pi1.challengeOf (stateOf d1)) (Pi1.challengeOf (stateOf d2)) qCom.commitment
     { data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
       absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } rfl rfl
   unfold Pi2.Sound.runC at ht
