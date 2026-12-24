@@ -163,7 +163,7 @@ theorem mem_commitS_left {ε β : Type} {err : Fail → ε} {shape : LeanPcs.Sha
   exact mem_lift_bind_left g h
 
 /-- **The calls of `C1`'s commitment are the honest tail's.** -/
-theorem c1Call_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment) (choice : CompletenessChoice)
+theorem c1Call_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment) (choice : Security.Pi1.CompletenessChoice)
     {trace : Trace} (htr : traceOf deployment.shape deployment.program choice.publicInput choice.witness = some trace)
     (t : List ℕ) {y : KeccakState}
     (h : y ∈ fwdLog g (LeanPcs.Prover.commit fwdF (c1Shape trace.shape) (c1Words trace (qflockOf trace))) t) :
@@ -177,7 +177,7 @@ theorem c1Call_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitme
 
 /-- **The bus draw's call is the honest tail's**: the block of the bus message, given the honest run's values at `g`
 up to the seed. -/
-theorem busCall_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment) (choice : CompletenessChoice)
+theorem busCall_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment) (choice : Security.Pi1.CompletenessChoice)
     {trace : Trace} (htr : traceOf deployment.shape deployment.program choice.publicInput choice.witness = some trace)
     {c1 : LeanPcs.Prover.Committed (c1Shape trace.shape)}
     (hc1 : Id.run (LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))) = some c1)
@@ -185,7 +185,7 @@ theorem busCall_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitm
     (hf : Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
       (setupWords deployment.program deployment.shape)) = some f)
     (hlen : (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv
-      choice.publicInput f.commitment)) trace c1.commitment).length < rate)
+      choice.publicInput f.commitment)) trace c1.commitment).length < LeanVM.Protocol.KeccakHash.rate)
     (t : List ℕ) :
     blockOf (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv
       choice.publicInput f.commitment)) trace c1.commitment) ∈ fwdLog g (tailG fwdF deployment commitment choice) t := by
@@ -226,20 +226,21 @@ function and the bus draw's call are edges. -/
 theorem honestRecorded : HonestRecorded := by
   intro deployment hd adversary Q hQ hQs r hr hv trace c1 f seed ht hs
   obtain ⟨cs, -, -, tape, hrec⟩ := tail_recorded deployment hd adversary Q hQ hQs r hr
-  set g := LeanPcs.Complete.gOf r.2
-  obtain ⟨hc1, f', hf', rfl⟩ := startAt_some hs
+  obtain ⟨hc1, f', hf', hseed⟩ := startAt_some hs
   have htr : traceOf deployment.shape deployment.program r.1.choice.publicInput r.1.choice.witness = some trace := ht
-  refine ⟨fun c hc ↦ forwardLookup_isSome_of_mem r.2 c (g c) (hrec c (c1Call_mem_tail g deployment cs.commitment
+  refine ⟨fun c hc ↦ forwardLookup_isSome_of_mem r.2 c _ (hrec c (c1Call_mem_tail _ deployment cs.commitment
     r.1.choice htr tape (treeCalls_mem hc tape))), ?_⟩
   obtain ⟨hkv, hfit, -⟩ := id hv
   obtain ⟨-, hlen6, -⟩ := Core.Trace.traceSizes_of hkv hfit (validate_of hd) htr
-  have hml := length_busMsg (seedOf_length_id g deployment.shape deployment.programIv r.1.choice.publicInput
-    f'.commitment) hlen6 c1.commitment
-  have hlt : (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv
-      r.1.choice.publicInput f'.commitment)) trace c1.commitment).length < rate := by
-    rw [hml]; decide
+  have hml := length_busMsg (seedOf_length_id (LeanPcs.Complete.gOf r.2) deployment.shape deployment.programIv
+    r.1.choice.publicInput f'.commitment) hlen6 c1.commitment
+  have hlt : (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (LeanPcs.Complete.gOf r.2 x)) deployment.shape
+      deployment.programIv r.1.choice.publicInput f'.commitment)) trace c1.commitment).length <
+      LeanVM.Protocol.KeccakHash.rate := by
+    rw [hml]; exact (by decide : (120 : ℕ) < 136)
+  rw [hseed]
   exact forwardLookup_isSome_of_mem r.2 _ _
-    (hrec _ (busCall_mem_tail g deployment cs.commitment r.1.choice htr hc1 hf' hlt tape))
+    (hrec _ (busCall_mem_tail _ deployment cs.commitment r.1.choice htr hc1 hf' hlt tape))
 
 end Pi1.Complete.Bad
 
@@ -248,7 +249,7 @@ end
 /-- info: 'Pi1.Complete.Bad.logAt_run' depends on axioms: [propext] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.logAt_run
 
-/-- info: 'Pi1.Complete.Bad.treeCalls_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi1.Complete.Bad.treeCalls_mem' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.treeCalls_mem
 
 /-- info: 'Pi1.Complete.Bad.honestRecorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
