@@ -144,13 +144,12 @@ the block fold, prover-optimized.
 | The EIP's prover column (+ 0.1 s a claim) | 2.1 s (AVX2), 1.4 s (the EPYC's AVX-512, 2026-12-19) | 2.6 s (AVX2), 3.2 s (the Ryzen's AVX-512) | re-measuring (AVX2), 2.1 s (the Ryzen's AVX-512) |
 | Soundness, as `Q/ε` | about 126 bits | π2 148.20 bits; the recursion 137.63 (π1-rec4's at 8 signatures) | π2 148.62 bits; the recursion 137.63 |
 
-- **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into
-  one leanVM proof; 2.b's times are the previous sumcheck fold's, re-measuring): 2.b takes 4.8 s on a Galaxy S25, 14.4–16.3 s on a Galaxy A56, a Galaxy S21 and an iPhone 13,
-  47–54 s on 4 GB Androids; 2.a 6.3 s to 90 s; membership 5.6 s to 59 s.
+- **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
+  openings into one leanVM proof): 2.b (the block fold) takes 4.5 s on a Galaxy S25, 13.2–17.1 s on an iPhone 13, a
+  Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids; 2.a 6.3 s to 105 s; membership 5.6 s to 62 s.
 - **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README; the Ryzen, 8 threads,
-  2026-12-24): 2.b's 6 openings in 0.94 s (4.13 GB) by default, 1.36 s (1.53 GB) in low memory; 2.a's 6 in
-  0.89 / 0.97 / 1.17 s in the `full`, `medium` and `low` modes; membership's 3 in 0.47 / 0.53 / 0.62 s; the same proof
-  in every mode. **In one process from a cold start** (`mobile/e2e`, the setups overlapped,
+  2026-12-24): 2.b's 6 openings in 0.85 / 0.96 / 1.16 s (4.15 / 2.80 / 1.54 GB) in the `full`, `medium` and `low`
+  modes; 2.a's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same proof in every mode. **In one process from a cold start** (`mobile/e2e`, the setups overlapped,
   [`docs/prover.md`](docs/prover.md)): the trace to the aggregate proof in 4.90 s for 2.a on the Ryzen, against 6.89 s
   one after the other (−29%).
 - **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 834 B and 58,376). 2.a at

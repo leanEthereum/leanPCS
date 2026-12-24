@@ -53,7 +53,9 @@ the same proof bytes, and they are leanVM `6a633f64`'s:
 The host was shared with other jobs during these runs: the runs of one configuration spread by up to 15%.
 
 2.b in the block fold (six openings; 2026-12-24, before the prover's speedups, medians of 5 interleaved rounds):
-0.94 s, 4.13 GB by default; 1.36 s, **1.53 GB** with `--low-memory`.
+0.94 s, 4.13 GB by default; 1.36 s, **1.53 GB** with `--low-memory`. With the speedups (one run, the median of 3 warm
+proofs): 0.85 s, 4.15 GB (`full`); 0.96 s, 2.80 GB (`medium`); 1.16 s, **1.54 GB** (`low`); the same proof in every
+mode (325,360 B, Keccak-256 `0f28de1c…`).
 
 The recursion and its aggregation in one process, their setups overlapped (from a cold start, the same proofs):
 [`mobile/e2e`](../e2e/src/main.rs), [`docs/prover.md`](../../docs/prover.md). `BENCH=e2e sh mobile/android/build.sh`
