@@ -55,10 +55,10 @@ def relationsWith (shape : Shape) (publicInput : Bytes) (alphas : List E) (beta 
 def c1Of (trace : Trace) : Array K := (c1Words trace (qflockOf trace)).toArray
 
 /-- The setup's honest words. -/
-def setupOf (trace : Trace) (program : KeccakVm.Program) : Array K := (setupWords program trace.shape).toArray
+def setupOf (trace : Trace) (program : Spec.KeccakVm.Program) : Array K := (setupWords program trace.shape).toArray
 
 /-- **The honest relations at `t`**: on the values `valuesAt` sends from the honest stacks. -/
-def honestRelations (trace : Trace) (program : KeccakVm.Program) (c2 : C2Data) (alphas : List E)
+def honestRelations (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
     (beta gamma t : E) : List (Relation E) :=
   relationsWith trace.shape trace.publicInput alphas beta gamma t
     (valuesAt trace (c1Of trace) (setupOf trace program) c2 alphas beta t)
@@ -70,7 +70,7 @@ def fingerprint (weights : Array E) (beta : E) (u : List E) : E :=
   u.zipIdx.foldl (fun acc (x, s) ↦ acc + weights.getD s 0 * x) beta
 
 /-- **A degenerate `β`**: a pulled tuple's fingerprint vanishes, or the initial state's. -/
-def BadBeta (trace : Trace) (program : KeccakVm.Program) (alphas : List E) (beta : E) : Prop :=
+def BadBeta (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E) : Prop :=
   ∃ u ∈ stateTuple 1 :: pulledTuples trace program, fingerprint (eqTableE alphas) beta u = 0
 
 /-- **A degenerate `t`**: it lies in `K`. -/
@@ -81,7 +81,7 @@ def BadT (t : E) : Prop := t = ofK t.c0
 /-- **The relations at `t` hold**: on a trace with its facts and non-degenerate `β` and `t`, `C2` is made and every
 relation at `t` holds on the honest stacks. -/
 def RelationsAtT : Prop :=
-  ∀ (trace : Trace) (program : KeccakVm.Program) (publicInput : Bytes),
+  ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes),
     TraceFacts trace program publicInput →
   ∀ (c beta gamma t : E), ¬ BadBeta trace program (busSquares c 4) beta → ¬ BadT t →
     ∃ c2, c2Of trace program (qflockOf trace) (busSquares c 4) beta gamma = some c2 ∧

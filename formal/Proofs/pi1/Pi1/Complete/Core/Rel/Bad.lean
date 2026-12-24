@@ -38,7 +38,7 @@ theorem eq_of_add_eq_zero {a b : E} (h : a + b = 0) : a = b := by
   exact add_right_cancel h'
 
 /-- **The degenerate `β`s** are among the tuples' fingerprints at `β = 0`. -/
-theorem badBeta_subset (trace : Trace) (program : KeccakVm.Program) (alphas : List E) (beta : E)
+theorem badBeta_subset (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E)
     (h : BadBeta trace program alphas beta) :
     beta ∈ ((stateTuple 1 :: pulledTuples trace program).map (fingerprint (eqTableE alphas) 0)).toFinset := by
   obtain ⟨u, hu, hz⟩ := h
@@ -47,7 +47,7 @@ theorem badBeta_subset (trace : Trace) (program : KeccakVm.Program) (alphas : Li
   exact ⟨u, hu, (eq_of_add_eq_zero hz).symm⟩
 
 /-- At most `|pulled| + 1` degenerate `β`s. -/
-theorem badBeta_card (trace : Trace) (program : KeccakVm.Program) (alphas : List E) :
+theorem badBeta_card (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) :
     ((stateTuple 1 :: pulledTuples trace program).map (fingerprint (eqTableE alphas) 0)).toFinset.card ≤
       (pulledTuples trace program).length + 1 := by
   refine (List.toFinset_card_le _).trans ?_
