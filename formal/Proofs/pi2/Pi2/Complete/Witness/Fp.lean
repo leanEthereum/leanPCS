@@ -16,7 +16,6 @@ namespace Pi2.Complete
 open LeanVM.Parameters Spec.Pi2 Pi2.Circuit
 open Pi2.Sound (lin3_eval lin4_eval lin5_eval)
 
-
 section Fingerprints
 
 theorem formula_linear_eval (l : Lin) (cell gammas : Nat → E) :

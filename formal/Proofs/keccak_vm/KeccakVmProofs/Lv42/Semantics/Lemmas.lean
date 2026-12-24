@@ -1,5 +1,3 @@
--- Ported from `formal/Lv42/Lv42/Semantics/Lemmas.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
--- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Semantics.Lemmas
 
@@ -62,13 +60,6 @@ theorem gLog?_eq_none_iff {κ : ℕ} {a : K} :
   · exact ⟨fun _ ↦ not_exists.mp h, fun _ ↦ rfl⟩
 
 /-! ## Readers and decision procedures -/
-
-/-- Register equality is decided field by field. Not derived: the derived instance decides the
-second field under `h ▸` for the first, whose `Eq.rec` makes the kernel compare two register
-values by definitional unfolding instead of evaluation, and `g * 1 = g ^ 1` then never
-decides. -/
-instance {F : Type} [DecidableEq F] : DecidableEq (Regs F) := fun x y ↦
-  decidable_of_iff (x.pc = y.pc ∧ x.fp = y.fp) (by cases x; cases y; simp)
 
 /-! ## Memory -/
 

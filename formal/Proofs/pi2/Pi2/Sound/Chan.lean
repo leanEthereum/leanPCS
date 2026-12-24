@@ -67,7 +67,6 @@ theorem runC_finish (c : Chan) :
   simp only [runC, StateT.run_bind, StateT.run_get, pure_bind]
   split <;> simp [StateT.run_failure]
 
-
 /-! ## Takes, blocks, runs of blocks -/
 
 /-- `take`s of the sizes `ns`. -/

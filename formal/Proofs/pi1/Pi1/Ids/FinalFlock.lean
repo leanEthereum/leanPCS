@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Follows legacy
--- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Rec4/Final4.lean` (`rec4_cut`, `doneFits_toRec3`, `zerosVanish_toRec3`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.Read

@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The argument is legacy
--- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Final.lean`'s (the batch's terminal read as the sum's value at the
--- batch's point), on the code link's reduction.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.FinalE
@@ -21,7 +19,7 @@ commitments' words (`HoldsW`: `C1`'s `w1`, `C2`'s `w2`, the setup's words), the 
   `weightBase_of_linear weightAtLinear`, `limbsSmall_of`);
 * `slotsShort`: off `Z_bad`'s roots, every `q_flock` slot's point in a combined claim has at most `q_flock`'s
   variables (`SlotsShort`), so a combined claim's weight at the batch's point is the fold of its values on the cube
-  (`weightMle_of`, legacy `WeightMleK`);
+  (`weightMle_of`);
 * `stackFold`: a zero-extended stack's fold at a point is its multilinear extension at the point's first coordinates
   times the extension's factors `Π_j (1 + r_j)`;
 * `layoutVars`: every stack has at most the batch's variables.

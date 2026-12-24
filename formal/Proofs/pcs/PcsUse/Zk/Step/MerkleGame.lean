@@ -53,17 +53,6 @@ def CommitRel {n r : Nat} (data : Vector K (ZkLayout.dataLen n)) (c : RomCache) 
         TreesOK c log cm.tree
   | _, _ => False
 
-/-- The relation holds as the real cache and the log grow. -/
-theorem CommitRel.mono {n r : Nat} {data : Vector K (ZkLayout.dataLen n)} {c c' : RomCache}
-    {l l' : List LazyEvent} (hc : c ≤ c') (hl : l <+: l') :
-    ∀ {a : Option (Committed ⟨n + 2, r⟩)} {b : Option (LazyCommitted n)},
-      CommitRel data c l a b → CommitRel data c' l' a b
-  | none, none, _ => trivial
-  | some _, some _, ⟨h1, h2, first, rest, h3, h4, h5⟩ =>
-    ⟨h1, h2, first, rest, h3, h4, h5.mono c c' l l' hc hl⟩
-  | none, some _, h => h.elim
-  | some _, none, h => h.elim
-
 /-- The seed of an opening is a computation of `ZSpec`. -/
 theorem isZ_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     IsZ (claimSeedWith lazyOps.perm shape commitment claim) :=

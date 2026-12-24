@@ -1,5 +1,4 @@
--- The operations' specifications are ported from b928045d:formal/legacy/Evm5/Evm5/{Semantics,Blocks}.lean (this
--- repository; MIT OR Apache-2.0, see AGENTS.md), made generic in the graph; `mul_conj` is leanVM `3f48028f`'s
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `mul_conj` is leanVM `3f48028f`'s
 -- (`formal/Proofs/common/Common/FieldLaws.lean`, private there; MIT OR Apache-2.0).
 module
 
@@ -57,15 +56,7 @@ theorem map {p : Option α} {f : α → β} {S : β → Prop} (h : Holds p fun a
   · rw [hp] at hb; cases hb
   · rw [hp] at hb; cases hb; exact h a hp
 
-theorem and {p : Option α} (h₁ : Holds p Q) (h₂ : Holds p R) : Holds p fun a ↦ Q a ∧ R a :=
-  fun a ha ↦ ⟨h₁ a ha, h₂ a ha⟩
-
 end Holds
-
-/-- `xs[i]?` holds what `Q` says of every element. -/
-theorem holds_getElem? {α : Type} {Q : α → Prop} (xs : List α) (i : Nat) (h : ∀ x ∈ xs, Q x) : Holds xs[i]? Q := by
-  intro a ha
-  exact h a (List.mem_of_getElem? ha)
 
 /-! ## Lookups -/
 
@@ -198,10 +189,6 @@ theorem mul_val (a b : Nat) : Holds (mul ix a b) fun k ↦ V k = V a * V b := by
       rcases le_total a b with hle | hle
       · rw [min_eq_left hle, max_eq_right hle]
       · rw [min_eq_right hle, max_eq_left hle, mul_comm]
-
-omit hg in
-theorem isWord_of_constAt {a : Nat} {c : E} (h : constAt ix a = some c) : isWord L a = true := by
-  simp [isWord, constAt_spec hix h]
 
 /-- **A sum**: a value node, given value nodes. -/
 theorem add_spec {a b : Nat} (ha : isWord L a = true) (hb : isWord L b = true) :

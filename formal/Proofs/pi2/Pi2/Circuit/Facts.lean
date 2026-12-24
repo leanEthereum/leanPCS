@@ -5,8 +5,8 @@ public import Pi2.Circuit.Cert
 /-!
 # π2's compiled circuit: the facts, at the deployed circuits
 
-`circuitCheck rows graph iv`, evaluated by `lake exe pi2-circuit-check` on the deployed circuits (π1-rec4's recorded
-graphs at 8 and 128 signatures, both widths), is the one check the facts below take: the flow of the compiler's run
+`circuitCheck rows graph iv`, a part of `acceptsCheck` (evaluated by `lake exe pi2-witness-check` on the deployed
+circuits: π1-rec4's recorded graphs at 8 and 128 signatures, both widths), is the one check the facts below take: the flow of the compiler's run
 passes `Flow.ok`, and every Keccak-f instance of the run passes its width's instance check. On any witness satisfying
 the compiled circuit `Spec.Pi2.compileLayout rows graph iv`:
 
@@ -20,8 +20,8 @@ namespace Pi2.Circuit
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Spec.Pi2.Compile Lay
 
-/-- **The evaluated check of π2's compiled circuit** (`lake exe pi2-circuit-check`): the flow of the compiler's run
-passes, and so does every Keccak-f instance of the run, D8t's in rows of 8, S32's in rows of 32. -/
+/-- **The check of π2's compiled circuit** (a part of `acceptsCheck`): the flow of the compiler's run passes, and so
+does every Keccak-f instance of the run, D8t's in rows of 8, S32's in rows of 32. -/
 def circuitCheck (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) : Bool :=
   let (c, s) := deployedRun rows graph iv
   let f := flowOf c s

@@ -39,10 +39,10 @@ Phones heat up within one configuration: compare interleaved runs only ([`mobile
   default on Android below 3 GiB available) puts π2's big tables in file mappings (`Setup::map_files`;
   `pcs_claim::{FileWords, SharedWords}`) so a 4 GB phone can prove.
 - **`crates/prover_alloc`** (`ProverAlloc`, the provers' global allocator): leanVM's jemalloc, and on Linux the
-  allocations of at least `DEFAULT_ARENA_MIB` (2 MiB; `set_arena` changes it) from one reserved range, first fit from its lowest address,
-  freed ranges coalesced and kept with their pages; `release()` returns jemalloc's freed pages and the arena's free
-  ranges. No arena elsewhere (macOS, non-Linux aarch64). The membership prover runs with the arena off; the low-memory
-  pipeline with it on and jemalloc's `retain:false,narenas:1`, so π1's freed buffers serve π2.
+  allocations of at least `DEFAULT_ARENA_MIB` (2 MiB; `set_arena` changes it) from one reserved range, first fit from
+  its lowest address, freed ranges coalesced and kept with their pages; `release()` returns jemalloc's freed pages and
+  the arena's free ranges. No arena elsewhere (macOS, non-Linux aarch64). The membership prover runs with the arena off;
+  the low-memory pipeline with it on and jemalloc's `retain:false,narenas:1`, so π1's freed buffers serve π2.
 
 ## Where the time goes
 

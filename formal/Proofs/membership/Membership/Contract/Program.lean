@@ -1,7 +1,6 @@
--- The program transcribes `quotient::v5z::verifier::reduce` (crates/membership/quotient/src/v5z/verifier.rs),
--- `scalar::inverse` (crates/membership/quotient/src/scalar.rs) and the recorder's smart constructors
--- (crates/membership/evm/src/record.rs, `Sym`'s `Add`, `Mul`, `frobenius`), as b928045d:formal/legacy/Evm5/Evm5/Program.lean
--- (this repository; MIT OR Apache-2.0, see AGENTS.md) did for the previous graph.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The program transcribes `quotient::v5z::verifier::reduce`
+-- (crates/membership/quotient/src/v5z/verifier.rs), `scalar::inverse` (crates/membership/quotient/src/scalar.rs) and
+-- the recorder's smart constructors (crates/membership/evm/src/record.rs, `Sym`'s `Add`, `Mul`, `frobenius`).
 module
 
 public import Membership.Contract.Eval
@@ -330,7 +329,6 @@ set_option maxRecDepth 100000 in
 /-- The value it requires nonzero is the one the contract requires nonzero. -/
 theorem checkId_eq : checkId.map (fun c ↦ [c]) = some Spec.Membership.Data.graph.nonzero := by
   decide +kernel
-
 
 /-- info: 'Membership.Contract.Program.reduceIds_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Membership.Contract.Program.reduceIds_eq

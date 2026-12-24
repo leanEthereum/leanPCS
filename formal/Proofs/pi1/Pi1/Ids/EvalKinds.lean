@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/Ev.lean (`c1_pointsK`) and
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsW/WeightMle.lean (`relsAtK_kinds`), on the code link's relations.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.EvalConstraint
@@ -152,7 +150,6 @@ theorem constraintRelationE_cterms (S : Shape) (parts : List (TablePart E)) (pw 
   dsimp only at htm
   rw [Array.mem_toList_iff] at htm
   exact lineStep_cterms _ _ _ _ _ _ _ _ (tablesStep_cterms S gamma t w _ _ (by simp)) tm htm
-
 
 /-! ## Every relation's terms -/
 

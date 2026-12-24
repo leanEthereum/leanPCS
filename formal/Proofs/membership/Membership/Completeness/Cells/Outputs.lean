@@ -1,7 +1,3 @@
--- Ported from b928045d:formal/legacy/Kc3Circuit/Kc3Circuit/Honest.lean (the loops as folds, the honest outputs, the cells):
--- leanVM module style, on the deployed circuit `Spec.Membership.membership 22` (v5c's anchors `(0, 0, s_k)`, read
--- through `Membership.F0.rows_eq_v5c`) instead of today's, no random rows (the prover pads instead).
--- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 

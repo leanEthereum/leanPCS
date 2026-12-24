@@ -50,7 +50,6 @@ theorem atT_eq (spec : VerifierSpec) (scalars : Array E) (alpha gamma t : E) : a
   unfold atT runGroup runStep combine numOf optMul
   rfl
 
-
 /-- The sum plan's atoms, on `E`. -/
 def atomsE (plan : SumPlan) (p q : Array E) : Array E :=
   let atoms := plan.products.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! p a * at! q b)) p
@@ -61,7 +60,6 @@ def atomsOf (spec : VerifierSpec) (p q : Array E) : Array E :=
   match spec.sums with
   | none => #[]
   | some plan => atomsE plan p q
-
 
 /-- A group's value in the block fold's last check, on `E`. -/
 def groupWeighted (spec : VerifierSpec) (atoms : Array E) (gammas : Nat → E) (p q : Array E) (k : E) (g : Group)
@@ -211,7 +209,6 @@ theorem runGroupR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E} (hz 
 /-! ## `formula_weighted`, `pushes_weighted`, `block_cells`, `block_atoms` -/
 
 variable {gs : Array Nat} {ge : Array E}
-
 
 theorem addConstR_is (hg : C.IsA gs ge) {x : Nat} {xe : E} (hx : C.Is x xe) (c : Option Coeff)
     {y : Nat → Option Nat} {ye : E → E} (hy : ∀ {n : Nat} {e : E}, C.Is n e → Holds (y n) fun r ↦ C.Is r (ye e)) :
@@ -380,7 +377,6 @@ theorem atomsR_is (plan : SumPlan) {p q : Array Nat} {pe qe : Array E} (hp : C.I
     apply Holds.bind
     exact (C.add_is hu hv).weaken fun m hm ↦ Holds.pure (Ctx.IsA.push C h hm)
 
-
 theorem groupWeightedR_is (spec : VerifierSpec) {atoms : Array Nat} {atomsE : Array E} (ha : C.IsA atoms atomsE)
     (hg : C.IsA gs ge) (hg0 : at! ge 0 = 1) {p q : Array Nat} {pe qe : Array E} (hp : C.IsA p pe) (hq : C.IsA q qe)
     {k : Nat} {ke : E} (hk : C.Is k ke) (grp : Group) (gi : Nat) :
@@ -488,7 +484,6 @@ theorem IsA.set! {is : Array Nat} {es : Array E} (h : C.IsA is es) (i : Nat) {k 
   simp only [IsA, Array.set!_eq_setIfInBounds, Array.toList_setIfInBounds]
   exact forall₂_set h i hk
 
-
 /-! ## The reduction -/
 
 theorem atTR_is (spec : VerifierSpec) {h : HeadR} {he : Head} (hh : C.HeadRel h he) :
@@ -519,7 +514,6 @@ theorem atTR_is (spec : VerifierSpec) {h : HeadR} {he : Head} (hh : C.HeadRel h 
     (by simpa [IsA] using hsc) ha).weaken fun cs hcs ↦ ?_
   obtain ⟨cNum, cDen⟩ := cs
   exact Holds.pure ⟨hw, hzt, hgroups, hgammas, rfl, hcs.1, hcs.2⟩
-
 
 /-- **The reduction with the block fold.** -/
 theorem Sim.reduceBlock (spec : VerifierSpec) (hr : 2 ≤ spec.logRow) {h : HeadR} {he : Head}

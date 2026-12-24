@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Evm5/Evm5/{Formula,Reduce}.lean (this repository; MIT OR Apache-2.0, see AGENTS.md),
--- restated against `Spec.Membership.claimsAt`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Contract.Semantics
@@ -530,7 +529,6 @@ theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) 
     exact Option.some.inj e
   have hprod : (den I).prod ≠ 0 := fun h ↦ hnz (by rw [checkVal, foldl_mul_eq_prod, h, zero_mul, zero_mul])
   exact stageC_spec I hI A hAok B hBok hprod hall o hC
-
 
 /-- info: 'Membership.Contract.Formula.claimsAt_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Membership.Contract.Formula.claimsAt_eq

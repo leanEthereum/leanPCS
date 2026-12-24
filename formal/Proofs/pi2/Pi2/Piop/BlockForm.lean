@@ -692,7 +692,6 @@ theorem pushesWeighted_diag (spec : VerifierSpec) (at_ : AtT) (hplan : PlanDiag 
       rw [one_mul, zero_add, add_comm (kE constant)]
       cases numerator <;> rfl
 
-
 end Pushes
 
 /-- info: 'Pi2.Piop.pushesWeighted_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/

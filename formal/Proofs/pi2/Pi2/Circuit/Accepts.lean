@@ -5,9 +5,10 @@ public import Pi2.Circuit.ClaimHash
 /-!
 # π2's compiled circuit computes π1's recorded graph
 
-`acceptsCheck rows graph iv`, evaluable (`lake exe pi2-graph-check`), gathers the checks the end fact takes: the
-circuit's (`circuitCheck`: the flow and the Keccak-f instances), the trace's (it replays the expansion, every live node,
-the free bits, the ports, the hashed claims) and π1's graph's (`typedOk`, no nonzero check, the stream's length).
+`acceptsCheck rows graph iv`, a part of `Pi2.Sound.setupCheck` (evaluated by `lake exe pi2-witness-check`), gathers
+the checks the end fact takes: the circuit's (`circuitCheck`: the flow and the Keccak-f instances), the trace's (it
+replays the expansion, every live node, the free bits, the ports, the hashed claims) and π1's graph's (`typedOk`, no
+nonzero check, the stream's length).
 -/
 
 @[expose] public section

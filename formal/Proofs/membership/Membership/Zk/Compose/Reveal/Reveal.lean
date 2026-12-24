@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Zk5Reveal/Zk5Reveal/Reveal.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`
--- (`revealed5` renamed `revealedPad`, `revealedUniform5` `revealedUniform`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Zk.Compose.Reveal.Bad

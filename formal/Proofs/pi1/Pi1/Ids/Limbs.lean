@@ -39,7 +39,6 @@ theorem layoutVars (S : Shape) (c : Commitment) : (layoutOf S c).vars ≤ batchV
     simp only [Option.map_some, Option.getD_some]
     exact (key L 0).2 x (List.mem_of_find?_eq_some h)
 
-
 /-! ## The layouts' limbs -/
 
 /-- `StackLayout::new`'s pieces. -/

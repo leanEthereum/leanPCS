@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Kc3/Cantor.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM
--- module style, the sums over a Cantor subspace only.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Base.QuotientSecurity.Concrete

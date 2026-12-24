@@ -29,7 +29,6 @@ theorem y3_eq : y3 = y3E := by decide +kernel
 
 theorem limbCoordinates_eq : limbCoordinates = ((e0E, e1E), scaleE) := by decide +kernel
 
-
 /-- info: 'Membership.Contract.Program.gamma_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Membership.Contract.Program.gamma_eq
 

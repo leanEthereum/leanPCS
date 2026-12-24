@@ -1,9 +1,5 @@
--- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/Tower.lean`: leanVM module style,
--- imports renamed; `FlockSound.K.pow_two_pow_sixtyFour` read as `LeanVM.Parameters`'; the rest unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The evaluators are `formal/UniStatement`'s
--- (`UniStatement/Flock.lean`, transcribed from `crates/leanvm/statement/src/ring_tower.rs`); the staged map
--- is `FlockSound.Frobenius`'s.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The evaluators are transcribed from
+-- `crates/leanvm/statement/src/ring_tower.rs`; the staged map is `FlockSound.Frobenius`'s.
 module
 
 public import Pi1.Flock.Uni.TxBasic
@@ -468,10 +464,6 @@ theorem inF_zero_iff (c : E) : InF 0 c ↔ c = 0 ∨ c = 1 := by
 
 theorem inF_one (j : ℕ) : InF j 1 := by simp [InF]
 
-theorem InF.mul {j : ℕ} {a b : E} (ha : InF j a) (hb : InF j b) : InF j (a * b) := by
-  unfold InF at *
-  rw [mul_pow, ha, hb]
-
 theorem inF_prod {ι : Type*} (j : ℕ) (s : Finset ι) (a : ι → E) (h : ∀ i ∈ s, InF j (a i)) :
     InF j (∏ i ∈ s, a i) := by
   unfold InF at *
@@ -935,7 +927,6 @@ theorem tower_tx_target (s : Cube (3 + 3) → E) (f : Fin 6 → E) :
 end FlockSound.Uni
 
 /-! ## Axiom guards -/
-
 
 /-- info: 'FlockSound.Uni.sqn_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

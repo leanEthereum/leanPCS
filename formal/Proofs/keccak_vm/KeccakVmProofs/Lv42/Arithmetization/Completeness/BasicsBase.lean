@@ -1,5 +1,3 @@
--- Ported from `formal/Lv42/Lv42/Arithmetization/Completeness/BasicsBase.lean` (the leanerVM-`mumbai`-based
--- tree) onto leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Completeness.BasicsBase
 
@@ -72,7 +70,7 @@ theorem rawRow_size {Row : TypeMap} [ProvableType Row] (r : Row K) :
 
 /-! ## The components with no constraint -/
 
-/-! ### Moved from `Completeness/Satisfied` (the shared `JUMP` table) -/
+/-! ### The shared `JUMP` table -/
 
 /-- The `JUMP` row circuit's constraints, generically: they are exactly the two residuals of the
 local witnesses `w` and `b`, at slots `n` and `n + 1`. -/

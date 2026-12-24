@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/PcsBridge5/PcsBridge5/Tau5.lean (after b928045d:formal/legacy/EndToEnd/Bridge/Claims/Tau.lean):
--- leanVM module style, on `Spec.Membership.rowsVanishing`, `eliminate`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Spec.Membership.Half

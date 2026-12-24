@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The last link is legacy
--- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Rec4/Final4.lean`'s (`uniFinalK4`), on the code link's chain program.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.FinalBatch

@@ -1,9 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported from `formal/KeccakArith/KeccakArith/Sha3Table.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
--- `3f48028f`'s pins and Clean `b41c196b`.
--- Written after leanerVM's
--- `Arithmetization/Tables/Blake2s.lean` (`mumbai` f0393df4, MIT OR Apache-2.0); the `SHA3` table is
--- leanVM `9d50c92a3`'s (`crates/leanvm/statement/src/layout.rs::{SHA3_COLUMNS, flushes_sha3}`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Written after leanerVM's
+-- `Arithmetization/Tables/Blake2s.lean` (`mumbai` f0393df4, MIT OR Apache-2.0); the `SHA3` table is leanVM
+-- `9d50c92a3`'s (`crates/leanvm/statement/src/layout.rs::{SHA3_COLUMNS, flushes_sha3}`).
 module
 
 public import KeccakVmProofs.KeccakVm.Instance

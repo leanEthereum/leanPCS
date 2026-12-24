@@ -1,10 +1,5 @@
--- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/Transcription.lean`: leanVM module style,
--- imports renamed; `tx_matrixStack_getD` (leanVM `42422001`'s setup matrices, the main line's) is not
--- ported, and unused simp arguments are dropped; the rest unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The evaluators are `formal/UniStatement`'s
--- (`UniStatement/{Basic, Flock, Mapping, Security}.lean`, transcribed from `crates/leanvm/statement`), the
--- mathematical objects `formal/FlockSound`'s.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The evaluators are transcribed from
+-- `crates/leanvm/statement`.
 module
 
 public import Pi1.Flock.Uni.Tower

@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The network's invariant is ported from
--- b928045d:formal/legacy/RecGraph/RecGraph/Sim/FlockNet.lean (`NetInv`, `netInv_step`, `CountInv`, `xorNetwork_inv`), on
--- `Spec.Pi1.Tower.xorNetwork` (its recursion `go`, `mostFrequent`, the rows filtered).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Sound.Code.Pure

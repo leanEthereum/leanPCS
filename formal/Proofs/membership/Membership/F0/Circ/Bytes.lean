@@ -1,8 +1,4 @@
--- Ported from b928045d:formal/legacy/Circuit/Circuit/Bytes.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
--- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
--- /-
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- -/
 module
 
 public import Membership.F0.Circ.Keccak256Spec
@@ -69,7 +65,7 @@ theorem bitOf_bytesOfBits (f : Nat → Bool) (k : Nat) (hk : k < 256) : bitOf (b
   rw [byteOfBits_testBit _ _ (Nat.mod_lt _ (by decide))]
   congr 1; omega
 
-/-- The secret whose input bits (`Secret.inputs`) are `bits`: `x`, then each level's `256` sibling
+/-- The secret whose input bits are `bits`: `x`, then each level's `256` sibling
 bits and its direction bit. -/
 def secretOfBits (bits : Nat → Bool) : Secret where
   x := bytesOfBits bits

@@ -9,8 +9,7 @@ public import Pi1.Complete.Bad.Reduce
 `Pr_someBad_le` (`Bad/Engine.lean`) bounds a bad set of at most `b` points of each end, whatever the older edges.
 A collision set (an edge's answer equal, on some bytes, to an older edge's) has at most `k · |E'|` bad points, `E'`
 the older edges: **`Pr_someBad_le_len`** bounds such a set, for a count `b` monotone in the older edges' number, by
-`N · b (L + N) / 2^1599` after `N` calls from `L` edges (quadratic for a collision set). **`Sparse.or`**: the union
-of two bad sets is sparse with the sum of their counts.
+`N · b (L + N) / 2^1599` after `N` calls from `L` edges (quadratic for a collision set).
 -/
 
 @[expose] public section
@@ -92,11 +91,6 @@ theorem CardLe.or {S T : KeccakState → Prop} {a b : ℕ} (hS : CardLe S a) (hT
   obtain ⟨hy, hn⟩ := Finset.mem_filter.mp hy
   exact (hs y hy).resolve_left hn
 
-/-- **The union of two sparse sets** is sparse with the sum of their counts. -/
-theorem Sparse.or {B C : EdgeBad} {a b : ℕ} (hB : Sparse B a) (hC : Sparse C b) :
-    Sparse (fun E x y ↦ B E x y ∨ C E x y) (a + b) :=
-  ⟨fun E x ↦ (hB.1 E x).or (hC.1 E x), fun E y ↦ (hB.2 E y).or (hC.2 E y)⟩
-
 /-- **The union of two counted sets growing with the edges.** -/
 theorem SparseLen.or {B C : EdgeBad} {a b : ℕ → ℕ} (hB : SparseLen B a) (hC : SparseLen C b) :
     SparseLen (fun E x y ↦ B E x y ∨ C E x y) (fun L ↦ a L + b L) :=
@@ -111,6 +105,3 @@ end
 
 /-- info: 'Pi1.Complete.Bad.Pr_someBad_le_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.Pr_someBad_le_len
-
-/-- info: 'Pi1.Complete.Bad.Sparse.or' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.Sparse.or

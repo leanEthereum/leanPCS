@@ -1,5 +1,4 @@
--- New here, after b928045d:formal/legacy/Completeness5/Completeness5/BadS.lean: the degenerate challenges of the honest
--- reduction, counted.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Completeness.Claims

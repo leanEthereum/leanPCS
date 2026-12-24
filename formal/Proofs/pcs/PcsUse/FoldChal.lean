@@ -198,11 +198,6 @@ theorem always_recorded_absorbNonce {T0 : PermutationTranscript} (sp : Sponge) (
 
 /-! ## The verifier's run -/
 
-/-- Every path of a computation ends in `True`. -/
-theorem always_true' {α : Type} : ∀ c : Rpm.Comp α, Always c fun _ ↦ True
-  | .pure _ => trivial
-  | .query _ k => fun r ↦ always_true' (k r)
-
 /-- A step of the run that ends in `none`. -/
 theorem always_none {α : Type} {Q : α → Prop} :
     Always (recorded (pure none : Rpm.Comp (Option α))) fun r ↦ ∀ a, r.1 = some a → Q a := by
@@ -296,7 +291,7 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
     rcases hroot : s.roots[i]? with _ | ⟨root, height, width, row⟩
     · simp only [runH, hroot]; exact always_none
     simp only [runH, hroot]
-    refine always_recorded_bind (always_true' _) fun q _ ↦ ?_
+    refine always_recorded_bind (always_true _) fun q _ ↦ ?_
     obtain ⟨o, L⟩ := q
     rcases o with _ | ⟨leaves, rest⟩
     · exact always_none
@@ -313,7 +308,7 @@ theorem always_recorded_claimSeedWith (shape : LeanPcs.Shape) (commitment : Comm
     Always (recorded (claimSeedWith Rpm.queryPermutation shape commitment claim)) fun p ↦
       DuplexRooted (commitQueries p.2) p.1 := by
   unfold claimSeedWith
-  refine always_recorded_bind (always_true' _) fun q _ ↦ ?_
+  refine always_recorded_bind (always_true _) fun q _ ↦ ?_
   refine (always_recorded_perm_zero _ (seedInput_zero _ _)).mono fun r hr ↦ ?_
   rw [commitQueries_append]
   exact hr.mono fun e he ↦ List.mem_append_right _ he
@@ -332,7 +327,7 @@ theorem always_recorded_verifyFoldsH {shape : LeanPcs.Shape} (hs : shape.Valid) 
     LeanPcs.Zk.Masked.leanPcs_facts (fun _ ↦ True) (fun _ ↦ trivial) first rest hfold
   unfold LeanPcs.verifyFoldsH
   simp only [hl]
-  refine always_recorded_bind (always_true' _) fun q0 _ ↦ ?_
+  refine always_recorded_bind (always_true _) fun q0 _ ↦ ?_
   refine always_recorded_bind (always_recorded_claimSeedWith shape commitment claim) fun q1 hq1 ↦ ?_
   refine always_recorded_bind (always_recorded_runH _ _ [] _ (commitQueries q1.2) (htr _ _ _ _ _)
     ⟨hq1, fun c hc ↦ by cases hc⟩ fun c hc ↦ by cases hc) fun q2 hq2 ↦ ?_

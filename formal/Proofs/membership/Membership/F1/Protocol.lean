@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Kc5/Kc5/Protocol.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
--- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.F1.Half
@@ -228,10 +227,6 @@ def State₃ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) : P
 
 def State₄ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E) : Prop :=
   State₃ Y3 I stmt g α R ∨ ConsistentAt5 Y3 I stmt g.1 R.1 α s
-
-def State₆ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E) (v : (Fin 3 → E) × E × E)
-    (c : E × E) : Prop :=
-  State₄ Y3 I stmt g α R s ∨ Accepts5 Y3 I stmt g.1 R.1 α s v.1 v.2.1 v.2.2 c.1 c.2
 
 variable (P)
 

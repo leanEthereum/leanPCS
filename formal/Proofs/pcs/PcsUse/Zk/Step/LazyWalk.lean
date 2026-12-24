@@ -1,9 +1,11 @@
 module
 
 public import PcsUse.Zk.Stop.Defs
-public import PcsUse.Zk.Step.LazyTrees
+public import PcsUse.Zk.Step.LazyOracle
+public import LeanVM.Pcs.OpenPruned
 public import LeanVM.Pcs.Complete.Coupling
 public import LeanVM.Pcs.Complete.Moves
+import LeanVM.ToMathlib.List
 import LeanVM.Protocol.KeccakHash
 
 /-!
@@ -18,8 +20,6 @@ What the Merkle-lazy run of a script that follows the verifier's program determi
 * `Tracks`: a predicate on the verifier's programs, of the challenges sampled so far, the widths
   of the commitments read and the value returned. `tracks_verifyWhir`: the fold challenges of
   level `0` that the opening's program returns are its challenges `1` to `6`.
-* `BuiltOK`: a tree the opening built is in the cache of `H` (its leaves and nodes, `NodesIn`), and stays there
-  under what the opening keeps (`BuiltOK.frame`).
 -/
 
 @[expose] public section
@@ -246,44 +246,6 @@ theorem tracks_verifyWhir (hp : ∀ f, p (3 * 2 ^ f)) (first : Level) (rest : Li
   rw [List.take_left' hα, List.take_left' hα]
 
 end Tracks
-
-/-! ## The trees of the walk -/
-
-/-- The bytes of `l` words are `8` a word. -/
-theorem length_flatMap_toBytes (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    rw [List.flatMap_cons, List.length_append, ih, List.length_cons]
-    have : (K.toBytes a).length = 8 := wordBytes_length _
-    omega
-
-/-- **A tree the opening built, with its width and the words of a leaf the proof carries, is in
-the cache of `H`**: its leaves and nodes, its matrix fits its commitment, and its leaves have not
-`len` bytes. -/
-def BuiltOK (len : ℕ) (c : RomCache) (b : Tree × ℕ × ℕ) : Prop :=
-  LeavesIn c b.1.height b.1.word b.1.levels ∧ NodesIn c b.1.height b.1.levels ∧
-    RowShaped b.2.1 b.2.2 b.1.word ∧ 8 * b.2.1 ≠ len
-
-/-- The nodes of a tree stay in the cache under what the opening keeps, if its planted leaves
-have not the `80` bytes of two nodes. -/
-theorem NodesIn.frame {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest320} {n : ℕ} {c c' : RomCache}
-    {height : ℕ} {levels : Array (Array Digest320)} (h : NodesIn c height levels)
-    (hf : CFrame len lb ld n c c') (h80 : len ≠ 80) : NodesIn c' height levels :=
-  fun l hl j hj ↦ hf.off _ _
-    (by rw [List.length_append, digestBytes_length, digestBytes_length]; omega) (h l hl j hj)
-
-theorem BuiltOK.mono {len : ℕ} {c c' : RomCache} {b : Tree × ℕ × ℕ} (h : BuiltOK len c b)
-    (hc : c ≤ c') : BuiltOK len c' b :=
-  ⟨h.1.mono hc, fun l hl j hj ↦ hc (h.2.1 l hl j hj), h.2.2⟩
-
-/-- A built tree stays in the cache under what the opening keeps. -/
-theorem BuiltOK.frame {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest320} {n : ℕ} {c c' : RomCache}
-    {b : Tree × ℕ × ℕ} (h : BuiltOK len c b) (hf : CFrame len lb ld n c c') (h80 : len ≠ 80) :
-    BuiltOK len c' b :=
-  ⟨fun x hx ↦ hf.off _ _
-      (by rw [length_flatMap_toBytes, h.2.2.1.wellShaped x]; exact h.2.2.2) (h.1 x hx),
-    h.2.1.frame hf h80, h.2.2⟩
 
 end LeanPcs.Zk.Masked
 

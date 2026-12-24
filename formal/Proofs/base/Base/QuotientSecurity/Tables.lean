@@ -1,6 +1,6 @@
--- Ported from b928045d:formal/legacy/QuotientSecurity/Tables.lean (this repository; MIT OR Apache-2.0, see AGENTS.md),
--- adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6, file
--- formal/quotient/QuotientSecurity/Tables.lean (MIT OR Apache-2.0): leanVM module style, the lemmas the proofs use.
+-- Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6,
+-- file formal/quotient/QuotientSecurity/Tables.lean (MIT OR Apache-2.0): leanVM module style, the lemmas the proofs
+-- use.
 module
 
 public import Base.QuotientSecurity.Cantor
@@ -94,7 +94,6 @@ theorem eq_prod_of_monic_of_roots {ι : Type*} [Fintype ι] {p : F[X]} (hmon : p
   refine hne (eq_zero_of_natDegree_lt_card_of_eval_eq_zero _ hf (fun i => ?_) hlt)
   rw [eval_sub, eval_prod, Finset.prod_eq_zero (Finset.mem_univ i) (by simp), sub_zero]
   exact hroot i
-
 
 end QuotientSecurity
 

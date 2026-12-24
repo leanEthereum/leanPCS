@@ -29,20 +29,20 @@ openings are not sent: the leanVM proof that aggregates them (313–326 KB) goes
 | Galaxy A15 5G | 2023 | 4 GB | 62.0 s | 105.2 s | **46.3 s** |
 | Galaxy A14 5G | 2023 | 4 GB | — | — | — |
 
-The aggregation (membership / 2.a / 2.b: 3 / 6 / 6 openings) runs in its `full` mode (the default) on the phones of
-8 GB or more (peak 2.2 / 4.2 / 4.2 GB): S25 1.0 / 2.1 / 2.1 s, A56 2.9 / 5.5 / 5.5 s, S21 3.5 / 6.9 / 7.4 s. On the 4 GB
+The aggregation (membership / 2.a / 2.b: 3 / 6 / 6 openings) runs in its `full` mode (the default) on the phones of 8 GB
+or more (peak 2.2 / 4.2 / 4.2 GB): S25 1.0 / 2.1 / 2.1 s, A56 2.9 / 5.5 / 5.5 s, S21 3.5 / 6.9 / 7.4 s. On the 4 GB
 phones it runs in the `low` mode (`--memory low`, [`mobile/aggregate`](../../mobile/aggregate/README.md); the same
 proof, peak 0.85 / 1.5 / 1.5 GB): iPhone 13 3.3 / 6.3 / 6.5 s, the Androids 8–10 / 16–20 / 16–20 s (against 3.6 /
 7.6–8.0 / 9.7 s and 8–11 / 17–24 / 18–25 s before the aggregation's speedups and the block fold). The provers peak at
-2.4 GiB (membership; 2.0–2.2 GiB on the 4 GB Androids, the iPhone 1.91 GiB), 3.2–3.4 GB for 2.a on the 8 GB Androids (6.4 GB on the S25, whose 7 GB
-available take the fast provers; 1.9–2.4 GB on 4 GB phones, its buffers in files; the iPhone 1.49 GiB) and 1.7–1.8 GB
-for 2.b (3.4 GB on the S25, 1.9–2.0 GB on 4 GB phones; the iPhone 1.46 GiB). A 4 GB phone runs one step at a time.
-The S21 ran slower than on 2026-12-23 (its membership proof, unchanged, 15.5 s against 13.9 s), and the A15's 2.a took
-88.8 s for the proof with 1.63 GB available (2.05 GB at 2.b's): Device Farm gives one phone of a model, not the same
-one, and a 4 GB phone's time follows what it has free. The Galaxy A14 5G stalled in both runs (Device Farm's
-15-minute job limit ended each): the first proved membership in 46.0 s (the x86 digests) and then made no progress in
-its aggregation for 12 minutes, the second none in the membership proof, at a load average of 28 with 1.4–1.5 GB
-available; on 2026-12-23 it took 56.8 s (membership) and 89.5 s (2.a).
+2.4 GiB (membership; 2.0–2.2 GiB on the 4 GB Androids, the iPhone 1.91 GiB), 3.2–3.4 GB for 2.a on the 8 GB Androids
+(6.4 GB on the S25, whose 7 GB available take the fast provers; 1.9–2.4 GB on 4 GB phones, its buffers in files; the
+iPhone 1.49 GiB) and 1.7–1.8 GB for 2.b (3.4 GB on the S25, 1.9–2.0 GB on 4 GB phones; the iPhone 1.46 GiB). A 4 GB
+phone runs one step at a time. The S21 ran slower than on 2026-12-23 (its membership proof, unchanged, 15.5 s against
+13.9 s), and the A15's 2.a took 88.8 s for the proof with 1.63 GB available (2.05 GB at 2.b's): Device Farm gives one
+phone of a model, not the same one, and a 4 GB phone's time follows what it has free. The Galaxy A14 5G stalled in both
+runs (Device Farm's 15-minute job limit ended each): the first proved membership in 46.0 s (the x86 digests) and then
+made no progress in its aggregation for 12 minutes, the second none in the membership proof, at a load average of 28
+with 1.4–1.5 GB available; on 2026-12-23 it took 56.8 s (membership) and 89.5 s (2.a).
 
 **What bounds the phones.** At 8 signatures π2 is most of the recursion's time (its circuit is `2^24` positions in
 D8t, `2^23` in S32, whatever π1's size): `Q`'s commitment and opening lead, then `q` on the extension coset. The
@@ -71,13 +71,16 @@ BINS="v5z_base v5z_a78 v5z_a78 v5z_base" APP=any.apk sh mobile/android/devicefar
 leanVM by recursion: the trace (leanVM `9d50c92a3`, patched as `bench.sh` does), the pipeline, a run:
 
 ```sh
-git init -q lv && git -C lv fetch -q --depth 1 https://github.com/leanEthereum/leanVM 9d50c92a34aabb4df6b0c4502f056e1f07b26bab
-mkdir lvt && git -C lv archive FETCH_HEAD | tar -x -C lvt && sh crates/leanvm/univariate/src/prover/dump_keccak/apply.sh lvt
+git init -q lv && git -C lv fetch -q --depth 1 https://github.com/leanEthereum/leanVM \
+  9d50c92a34aabb4df6b0c4502f056e1f07b26bab
+mkdir lvt && git -C lv archive FETCH_HEAD | tar -x -C lvt
+sh crates/leanvm/univariate/src/prover/dump_keccak/apply.sh lvt
 T=$PWD/xmss8; (cd lvt && LEANVM_TRACE_DUMP=$T cargo leanvm aggregate --xmss 8 --log-inv-rate 1)   # 39 MB
 BENCH=leanvm CPU=cortex-a78 FEAT=+sha3 OUT=leanvm_sha3 NDK=/path/to/android-ndk-r27c sh mobile/android/build.sh
 BENCH=leanvm NDK=/path/to/android-ndk-r27c sh mobile/android/build.sh                             # -> leanvm_base
 adb push leanvm_sha3 xmss8/* mobile/android/leanvm_job.sh /data/local/tmp/
-adb shell 'cd /data/local/tmp && chmod +x leanvm_sha3 && BIN=leanvm_sha3 CONFIGS="PI2_ROWS=8 PI2_ROWS=32" sh leanvm_job.sh'   # 2.a, 2.b
+adb shell 'cd /data/local/tmp && chmod +x leanvm_sha3 &&
+  BIN=leanvm_sha3 CONFIGS="PI2_ROWS=8 PI2_ROWS=32" sh leanvm_job.sh'                              # 2.a, 2.b
 APP=any.apk JOB=mobile/android/leanvm_job.sh BIN=leanvm_sha3 CONFIGS="PI2_ROWS=8 PI2_ROWS=32" \
   bash mobile/android/devicefarm.sh DEVICE_ARN out/s25 \
   leanvm_sha3 xmss8/*
@@ -87,8 +90,8 @@ LEANVM_TRACE=$T LEANVM_NUM_THREADS=8 RUSTFLAGS="-C target-cpu=native" taskset -c
 
 The openings aggregated by leanVM (one proof that every opening of the benchmarks' statements is valid):
 [`mobile/aggregate`](../../mobile/aggregate/README.md) writes each benchmark's statement with its openings, then proves
-them in one leanVM node. On a phone: `BENCH=aggregate NDK=... sh mobile/android/build.sh`, then
-`./aggregate_base --threads 8 --repeat 1 membership.pcs` (likewise `a.pcs`, `b.pcs`; `--memory low` on 4 GB phones); on the iPhone,
+them in one leanVM node. On a phone: `BENCH=aggregate NDK=... sh mobile/android/build.sh`, then `./aggregate_base
+--threads 8 --repeat 1 membership.pcs` (likewise `a.pcs`, `b.pcs`; `--memory low` on 4 GB phones); on the iPhone,
 `testAggregation` ([`mobile/ios`](../../mobile/ios/README.md)) with the files in `mobile/ios/pcs/`.
 
 The figures above are warm proofs, with π2's per-circuit setup and the aggregation guest's compilation apart. A

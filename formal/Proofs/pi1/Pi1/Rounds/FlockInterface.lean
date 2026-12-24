@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/UniSound/UniSound/FlockInterface.lean: leanVM module style, imports renamed; only
--- its multilinear extensions are kept. Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Rounds.Rbr

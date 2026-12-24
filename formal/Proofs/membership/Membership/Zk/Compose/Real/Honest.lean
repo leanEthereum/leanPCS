@@ -13,7 +13,6 @@ digests are SHAKE256-320 over `π`. `proveCellsH` is the same prover with those 
 
 * `proveCellsWith_eq_proveCellsH`: at `H = SHAKE256-320` over `π` it is `proveCellsWith`.
 * `proveCellsH_natural`: a monad morphism commutes with it.
-* `honestE`: the deployed prover in an environment's oracles (`ESpec`, `envOps`).
 -/
 
 @[expose] public section
@@ -122,11 +121,6 @@ theorem proveCellsH_natural (H : List UInt8 → m Digest320) (π : KeccakState �
 end Natural
 
 /-! ## In the games' monads -/
-
-/-- **The deployed prover in an environment's oracles** (`envOps`). -/
-def honestE (statement : Statement) (witness : Witness) : OracleComp ESpec (Option Proof) :=
-  proveCellsH envOps.hash envOps.perm (fun s c ↦ liftE (Security.Membership.uniformDraw s c)) deployedIndex
-    statement (cells deployedIndex.circuit witness)
 
 end Membership.Zk.Compose
 

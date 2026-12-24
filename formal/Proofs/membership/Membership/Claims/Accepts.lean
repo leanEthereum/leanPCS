@@ -1,5 +1,4 @@
--- New here, after b928045d:formal/legacy/PcsBridge5/PcsBridge5/{Accepts,Claims}.lean (`accepts_of_claims5`, `claimsAt5_spec`,
--- `claimsAt5_lengths`, `y3_not_mem_range`), on `Spec.Membership.claimsAt`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Claims.Read

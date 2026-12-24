@@ -1,10 +1,7 @@
--- Ported from `b928045d:formal/legacy/FlockSound/FlockSound/Frobenius.lean`: leanVM module style,
--- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- `frobPair`, `frobPair_stage` and `card_frob_root_le_one` are leanerVM's
--- (https://github.com/Verified-zkEVM/leanerVM, branch `mumbai`, commit f0393df4,
--- `lean_vm/LeanVM/Protocol/ToArkLib/Flock/FrobeniusMap.lean`, MIT OR Apache-2.0), as they are; the
--- staged map with any order of the shifts (`stagedMap`, `rel`, `ring_escape`) is new here.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `frobPair`, `frobPair_stage` and
+-- `card_frob_root_le_one` are leanerVM's (https://github.com/Verified-zkEVM/leanerVM, branch `mumbai`, commit f0393df4,
+-- `lean_vm/LeanVM/Protocol/ToArkLib/Flock/FrobeniusMap.lean`, MIT OR Apache-2.0), as they are; the staged map with any
+-- order of the shifts (`stagedMap`, `rel`, `ring_escape`) is new here.
 module
 
 public import Mathlib.Algebra.CharP.Lemmas

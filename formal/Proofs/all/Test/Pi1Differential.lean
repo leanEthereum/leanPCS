@@ -201,7 +201,6 @@ def checkGraph (label : String) (lean rust : Graph) : List String :=
       s!"{lean.kernels == rust.kernels}, calls {lean.calls == rust.calls}, stream {lean.streamLen} vs " ++
       s!"{rust.streamLen})"]
 
-
 /-! ## The tables and the block's rows (`crates/leanvm/statement/tests/lean_keccak_{tables,block}.rs`) -/
 
 /-- A form as `lean_keccak_tables.rs` prints it. -/

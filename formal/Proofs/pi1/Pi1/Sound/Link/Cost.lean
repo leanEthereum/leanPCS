@@ -65,9 +65,6 @@ theorem keccak256With_calls (d : Bytes) :
   rw [keccak256With_eq_take]
   exact (calls_map_iff _ _ _).mpr (keccak256RateWith_calls d)
 
-theorem length_rateBytes (s : KeccakState) : (rateBytes s).length = 136 := by
-  simp [rateBytes, PcsUse.length_wordBytes]
-
 theorem length_keccak256With (d : Bytes) :
     Always (keccak256With Rpm.queryPermutation d) fun out ↦ out.length = 32 := by
   rw [keccak256With_eq_take, keccak256RateWith, Functor.map_map]

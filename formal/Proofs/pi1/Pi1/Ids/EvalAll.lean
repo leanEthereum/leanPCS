@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/Eval.lean (`wPK_eval`, `diffsEvalK4_of`,
--- `diffsEvalK4_of_heapGood`) on the code link's relations.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.EvalY

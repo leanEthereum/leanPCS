@@ -49,7 +49,6 @@ theorem c2Layout_stages (g : KeccakState → KeccakState) (deployment : Deployme
   rw [heap_congr h1 h2 h3]
   exact blocks_r_shapes _ hs
 
-
 /-- **`TermsGood` on the honest stages**, Flock's point of `11 + h_SHA3` coordinates and `t` off `Z_bad`'s roots. -/
 theorem termsGood_stages (hc : slotsCheck = true) (g : KeccakState → KeccakState) (deployment : Deployment)
     (hs : deployment.shape ∈ shapes) (choice : CompletenessChoice) (s : Stages g deployment choice)

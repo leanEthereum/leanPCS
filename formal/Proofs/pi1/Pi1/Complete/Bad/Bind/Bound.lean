@@ -42,14 +42,6 @@ theorem badBoundCol_le_badBound2 {k : ℕ} (hk : k ≤ 2 ^ 1283) (Q : Nat) : bad
 
 /-! ## The point draw from its sponge chain -/
 
-/-- `BusBound` for a larger collision set. -/
-theorem BusBound.mono {bind : Deployment → PermutationEdges KeccakState → Spec.Bytes → Option Trace} {Col Col' : Deployment → EdgeBad}
-    (h : ∀ d E x y, Col d E x y → Col' d E x y) (hb : BusBound bind Col) : BusBound bind Col' := by
-  intro deployment hd adversary Q hQ hQs r hr hv trace bus hbus
-  rcases hb deployment hd adversary Q hQ hQs r hr hv trace bus hbus with hc | hc
-  · exact Or.inl (SomeBad.mono (h deployment) hc)
-  · exact Or.inr hc
-
 end Pi1.Complete.Bad
 
 end

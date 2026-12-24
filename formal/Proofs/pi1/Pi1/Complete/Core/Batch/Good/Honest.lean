@@ -99,7 +99,6 @@ theorem relationsWith_good (hc : slotsCheck = true) (S : Shape) (pi : Bytes) (al
       · obtain ⟨i, -, h1, -, h3⟩ := mem_qTermsR _ _ _ _ _ tm htm
         exact ⟨h3, by rw [h1]; rfl⟩
 
-
 theorem getD_zero_of_prefix {y P : List E} (h : y <+: P) (hy : y ≠ []) : P.getD 0 0 = y.getD 0 0 := by
   obtain ⟨u, rfl⟩ := h
   rcases y with _ | ⟨a, y⟩

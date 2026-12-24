@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Zk5Reveal/Zk5Reveal/Bad.lean: leanVM module style; at `Spec.Field`'s `K` (`S` renamed
--- `padS`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Zk.Compose.Reveal.Recip
@@ -66,7 +65,6 @@ theorem coeffs_eq_zero {n : ℕ} (cf : Fin n → F) {ι : Type*} [Fintype ι] (f
   rw [← hcoeff j, hP, coeff_zero, Pi.zero_apply]
 
 end Vanish
-
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 

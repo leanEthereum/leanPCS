@@ -39,16 +39,17 @@ signature proofs, the CLI executables, the tests) is vendored.
   - `Spec/Schemes/LeanPcsVerifier.lean`: `initialReduction`, `subsequentFold`, `levelsFrom` and `ladderShape`, which
     `ladder` reads instead of `Whir.ladderShape`; the new `queryTable` and `foldGrindingTable`.
   - `Pcs/Ladder.lean`: `LadderFacts` for two to six levels, later folds of 5, 1 to 5 variables left.
-  - `Pcs/Params/Table.lean`: `pcsCertTable` written by the Rust search
-    (`cargo test --release -p lean_pcs_verifier --test whir_table write_lean_cert_table -- --ignored`, in
-    `crates/upstream`; its output path still names `formal/LeanPcs/Proofs/lean_vm/…`, to follow the move); `pcsShapeOK` checks it in exact arithmetic at every shape.
+  - `Pcs/Params/Table.lean`: `pcsCertTable` written by the Rust search (`cargo test --release -p lean_pcs_verifier
+    --test whir_table write_lean_cert_table -- --ignored`, in `crates/upstream`; its output path still names
+    `formal/LeanPcs/Proofs/lean_vm/…`, to follow the move); `pcsShapeOK` checks it in exact arithmetic at every shape.
   - Later leaves are `3 · 2^5 = 96` words, above the 64 of leanVM's cost calculus: `Pcs/Complete/CostProgram.lean`
     adds `RCosts W` (`VerifierProgram.Costs` with rows of `W` words), which `Complete/{Cost,CostRun,CostVerify}`
     use at 96, and `Sound/Calls.lean` counts the verifier's calls at widths of 96. Every bound of `Security/` is
     unchanged.
-- **The move to `formal/`'s root** (2026-12-23): `formal/LeanPcs/{Spec,Security,Proofs/common,Proofs/fast,Proofs/lean_vm}`
-  moved to `formal/{Spec,Security,Proofs/common,Proofs/fast,Proofs/lean_vm}`, unchanged; with `srcDir = ".."` the
-  module names are unchanged. The lakefiles' relative paths are unchanged (the packages keep their relative places).
+- **The move to `formal/`'s root** (2026-12-23):
+  `formal/LeanPcs/{Spec,Security,Proofs/common,Proofs/fast,Proofs/lean_vm}` moved to
+  `formal/{Spec,Security,Proofs/common,Proofs/fast,Proofs/lean_vm}`, unchanged; with `srcDir = ".."` the module names
+  are unchanged. The lakefiles' relative paths are unchanged (the packages keep their relative places).
   - `Spec/lakefile.toml`: the `Spec` library's globs drop the leanVM modules that are not vendored (`Spec.Aggregate`,
     `Spec.Data.+`, `Spec.Guest.+`) and add this repository's (`Spec.Bytes`, `Spec.Chacha`, `Spec.Recursion`,
     `Spec.{Frame,Evm,Membership,KeccakVm,Pi1,Pi2}.+`).

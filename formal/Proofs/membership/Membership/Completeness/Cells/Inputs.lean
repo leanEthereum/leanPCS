@@ -1,9 +1,4 @@
--- Ported from b928045d:formal/legacy/Kc3Circuit/Kc3Circuit/Inputs.lean (a secret's input bits, and the secret they spell):
--- leanVM module style, on `Spec.Membership`'s `Witness` (lists, its shape given by `Relation`) and
--- `membershipInputs`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Adapted from this repository's `formal/EndToEnd/Bridge/Circuit/Outputs.lean` and `Build.lean` (`u8_bit`)
--- (commit `f96a7938`): a secret's input bits, and `secretOfInputs` inverting them.
 module
 
 public import Membership.F0.Deployed

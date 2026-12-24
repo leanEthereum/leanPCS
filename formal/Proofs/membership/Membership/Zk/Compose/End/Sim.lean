@@ -7,7 +7,7 @@ public import Security.Membership
 /-!
 # Membership's simulator
 
-leanPCS's simulator (`LeanPcs.Zk.Masked.zkSimulator`) answers the distinguisher's calls of `π`, `π⁻¹` in the
+leanPCS's simulator (`LeanPcs.Zk.zkSimulator`) answers the distinguisher's calls of `π`, `π⁻¹` in the
 two-oracle random-oracle model, lazily sampled, by the indifferentiability simulator (`lazyImpl plainBase`), and makes
 its commitment and opening as Merkle-lazy computations of the game (`OracleComp LSpec`) on the same state.
 Membership's simulator does the same with a whole proof: given a computation of the game that makes a proof from the

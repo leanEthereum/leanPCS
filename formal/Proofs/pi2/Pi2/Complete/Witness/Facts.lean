@@ -11,9 +11,12 @@ witness satisfies the compiled circuit (`satisfied`) and carries zeros at its ze
 compiled circuit's end fact (`Pi2.Circuit.pi2CircuitAccepts_of_check`) puts the claims' hashes at their ports
 (`hashPorts`), the reads are those hashes (`reads_honest`), and π2's relation holds (`satAll_honest`).
 `witnessFacts_of`: `WitnessFacts fold` from the check at every setup commitment; `witnessFacts`: from the check
-at the deployed ones and its uniformity (`WitnessUniform`, not proved: the compiled circuit moves with π1's setup
-commitment through its constants, as `Pi2.Sound.SetupUniform` says). `witnessFacts_wPoly`: likewise, the plan's
-witness is not zero (a final position pulls a `one`, `oneOk`), as `AlgebraFactsBlock` asks.
+at the deployed ones and its uniformity (`WitnessUniform`, assumed, not proved: the compiled circuit depends on π1's
+setup commitment through constants, π1's contract IV and the setup claim's root and out-of-domain answer, which the
+compiler lays out as fresh zeros and packed words, so the layout's rows and `σ` move with their bits);
+`setupCheck_all`: soundness's check (`Pi2.Sound.setupCheck`, a part of `witnessCheck`) at every setup commitment,
+from the same. `witnessFacts_wPoly`: likewise, the plan's witness is not zero (a final position pulls a `one`,
+`oneOk`), as `AlgebraFactsBlock` asks.
 -/
 
 @[expose] public section
@@ -76,7 +79,6 @@ theorem portsKindOk_spec {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Gr
   | pad => exact Or.inr (Or.inr (Or.inr rfl))
   | root _ => cases hk
   | element _ => cases hk
-
 
 /-! ## At a deployment -/
 
@@ -168,7 +170,6 @@ theorem reads_honest (hacc : acceptsCheck rows graph iv = true)
   rw [hblock 0 (by decide), hblock 1 (by decide), hblock 2 (by decide)]
   match claims, h3 with
   | [c0, c1, c2], _ => simp
-
 
 /-- **π2's relation with every public term on the honest witness**, the scalars the public input's words and the
 claims' hashes' limbs. -/
@@ -293,22 +294,36 @@ theorem witnessFacts_of {fold : Fold}
     (h : ∀ d ∈ Security.Recursion.deployments fold, ∀ s, witnessCheck d s = true) : WitnessFacts fold :=
   fun d hd s _ _ _ hP hrun ↦ witnessFacts_at (h d hd s) hP hrun
 
-/-- **The check is uniform in π1's setup commitment** (not proved, as `Pi2.Sound.SetupUniform`): at each deployment
-of the fold, its value at every setup commitment is its value at the deployed one. -/
+/-- **The check is uniform in π1's setup commitment** (assumed, not proved: see the module's docstring): at each
+deployment of the fold, its value at every setup commitment is its value at the deployed one. -/
 def WitnessUniform (fold : Fold) : Prop :=
   ∀ p ∈ Pi2.Sound.deployedSetups fold, ∀ s, witnessCheck p.1 s = witnessCheck p.1 p.2
 
-/-- **The witness's facts at a fold's deployments**, from the uniformity and the check evaluated at the deployed setup
-commitments (`lake exe pi2-witness-check`). -/
-theorem witnessFacts {fold : Fold} (hu : WitnessUniform fold)
-    (he : ∀ p ∈ Pi2.Sound.deployedSetups fold, witnessCheck p.1 p.2 = true) : WitnessFacts fold := by
-  refine witnessFacts_of fun d hd s ↦ ?_
+/-- **`witnessCheck` at every π1 setup commitment** of a fold's deployments, from its uniformity and its values at the
+deployed ones. -/
+theorem witnessCheck_all {fold : Fold} (hu : WitnessUniform fold)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups fold, witnessCheck p.1 p.2 = true) :
+    ∀ d ∈ Security.Recursion.deployments fold, ∀ s, witnessCheck d s = true := by
+  intro d hd s
   rcases List.mem_cons.mp hd with rfl | hd
   · exact (hu _ List.mem_cons_self s).trans (he _ List.mem_cons_self)
   · rcases List.mem_singleton.mp hd with rfl
     have hm : (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8) ∈ Pi2.Sound.deployedSetups fold := by
       simp [Pi2.Sound.deployedSetups]
     exact (hu _ hm s).trans (he _ hm)
+
+/-- **Soundness's check at every π1 setup commitment** of a fold's deployments (`Pi2.Sound.checks_of`'s hypothesis),
+from the same: `witnessCheck` contains `Pi2.Sound.setupCheck`. -/
+theorem setupCheck_all {fold : Fold} (hu : WitnessUniform fold)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups fold, witnessCheck p.1 p.2 = true) :
+    ∀ d ∈ Security.Recursion.deployments fold, ∀ s, Pi2.Sound.setupCheck d s = true :=
+  fun d hd s ↦ ((Bool.and_eq_true _ _).mp (witnessCheck_all hu he d hd s)).1
+
+/-- **The witness's facts at a fold's deployments**, from the uniformity and the check evaluated at the deployed setup
+commitments (`lake exe pi2-witness-check`). -/
+theorem witnessFacts {fold : Fold} (hu : WitnessUniform fold)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups fold, witnessCheck p.1 p.2 = true) : WitnessFacts fold :=
+  witnessFacts_of (witnessCheck_all hu he)
 
 /-! ## `W` is not zero -/
 
@@ -376,15 +391,8 @@ theorem witnessFacts_wPoly {fold : Fold} (hu : WitnessUniform fold)
     (he : ∀ p ∈ Pi2.Sound.deployedSetups fold, witnessCheck p.1 p.2 = true) :
     ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : LeanPcs.Commitment) (P S : Bytes),
       let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
-      wPoly (adapt plan.layout).logN (plan.witness (plan.words P S)) ≠ 0 := by
-  intro d hd s P S
-  refine wPoly_ne_zero_at ?_ P S
-  rcases List.mem_cons.mp hd with rfl | hd
-  · exact (hu _ List.mem_cons_self s).trans (he _ List.mem_cons_self)
-  · rcases List.mem_singleton.mp hd with rfl
-    have hm : (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8) ∈ Pi2.Sound.deployedSetups fold := by
-      simp [Pi2.Sound.deployedSetups]
-    exact (hu _ hm s).trans (he _ hm)
+      wPoly (adapt plan.layout).logN (plan.witness (plan.words P S)) ≠ 0 :=
+  fun d hd s P S ↦ wPoly_ne_zero_at (witnessCheck_all hu he d hd s) P S
 
 end Pi2.Complete
 
@@ -398,6 +406,9 @@ end
 
 /-- info: 'Pi2.Complete.witnessFacts_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi2.Complete.witnessFacts_of
+
+/-- info: 'Pi2.Complete.setupCheck_all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Complete.setupCheck_all
 
 /-- info: 'Pi2.Complete.witnessFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi2.Complete.witnessFacts

@@ -1,11 +1,8 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported from `formal/KeccakFlock/KeccakFlock/Block.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
--- `3f48028f`'s pins and Clean `b41c196b`.
--- The block is `crates/vendor/flock-42422001/src/keccak.rs`'s
--- (its module documentation, `port_row`, `b_forms`, `row_values_walk`); its port layout is read as
--- `crates/leanvm/statement/src/keccak_flock.rs` reads it (`state_word`, `port_word`, `CONSTANT_COLUMN`,
--- `row_values`). Keccak-f[1600] is `Spec.Keccak`'s, read bit by bit through
--- `KeccakFlock.Bits` (`KeccakBits`, `stAfter`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The block is
+-- `crates/vendor/flock-42422001/src/keccak.rs`'s (its module documentation, `port_row`, `b_forms`, `row_values_walk`);
+-- its port layout is read as `crates/leanvm/statement/src/keccak_flock.rs` reads it (`state_word`, `port_word`,
+-- `CONSTANT_COLUMN`, `row_values`). Keccak-f[1600] is `Spec.Keccak`'s, read bit by bit through `KeccakFlock.Bits`
+-- (`KeccakBits`, `stAfter`).
 module
 
 public import KeccakVmProofs.KeccakVm.Block

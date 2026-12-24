@@ -1,5 +1,4 @@
--- New here, after b928045d:formal/legacy/PcsBridge5/PcsBridge5/{Read,Claims,Index}.lean: `W`'s, `T`'s and the index's tables
--- read as F1's polynomials, through the claims' points.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Claims.Setup

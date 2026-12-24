@@ -64,4 +64,3 @@ def busAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : 
 end Pi1.Complete.Bad
 
 end
-

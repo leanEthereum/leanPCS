@@ -59,10 +59,7 @@ open OracleComp OracleSpec
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
-/-- Every path ends in a value. -/
-theorem always_true {α : Type} : ∀ c : Rpm.Comp α, Always c fun _ ↦ True
-  | .pure _ => trivial
-  | .query _ k => fun r ↦ always_true (k r)
+export PcsUse (always_true)
 
 /-- **A sequence's calls**, the second part's counted on the values the first part can return. -/
 theorem cost_bind_always {α β : Type} :

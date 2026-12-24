@@ -1,8 +1,6 @@
--- Ported from b928045d:formal/legacy/UniSound/UniSound/Rec3/Narrow.lean: leanVM module style, imports renamed, declarations unchanged.
--- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The narrow challenges are π1-rec3's
--- (`crates/leanvm/statement/src/transcript.rs`: `NARROW_BITS`, `narrow`, `Channel::sample_narrow`,
--- `sumcheck_drawn`), transcribed as `UniStatement.narrowE` (`formal/UniStatement/UniStatement/Rec.lean`).
+-- (`crates/leanvm/statement/src/transcript.rs`: `NARROW_BITS`, `narrow`, `Channel::sample_narrow`, `sumcheck_drawn`),
+-- transcribed as `UniStatement.narrowE` (`formal/UniStatement/UniStatement/Rec.lean`).
 module
 
 public import Pi1.Rounds.Sumcheck

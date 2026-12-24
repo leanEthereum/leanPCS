@@ -1,7 +1,3 @@
--- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/Shape.lean`: leanVM module style,
--- imports renamed; its channel lemmas (`repeatM_fit`, `samples_fit`, `nextScalars_fit`, `readRounds_fit`,
--- `readRounds_fit_replicate`) are not ported; the rest unchanged.
--- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 

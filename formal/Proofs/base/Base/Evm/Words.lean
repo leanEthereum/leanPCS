@@ -159,9 +159,6 @@ theorem wordBytes_ofE (x : E) : wordBytes (ofE x) = List.replicate 8 0 ++ elemen
     Nat.div_eq_of_lt (by have := ofE_lt x; norm_num; omega)]
   rfl
 
-theorem ofE_injective : Function.Injective ofE := fun x y h ↦ by
-  rw [← toE_ofE x, h, toE_ofE]
-
 theorem ofE_zero_iff (x : E) : ofE x = 0 ↔ x = 0 := by
   constructor
   · intro h
@@ -354,11 +351,6 @@ theorem toE_calldata16 {r : Bytes} (h : r.length = 40) :
   rw [← ofE_rootHalves_fst (by omega), wordModulus, Nat.mod_eq_of_lt (by have := ofE_lt (rootHalves r).1; omega),
     toE_ofE]
 
-/-- `ofE` of a sum is the `XOR` of the words. -/
-theorem ofE_add (x y : E) : ofE (x + y) = ofE x ^^^ ofE y := by
-  have h : ofE x ^^^ ofE y < 2 ^ 192 := Nat.xor_lt_two_pow (ofE_lt x) (ofE_lt y)
-  rw [← ofE_toE h, toE_xor, toE_ofE, toE_ofE]
-
 /-- `x >> 64` of an element's word: the element `c₁ + c₂ y` (`Limbs::shifted`'s first). -/
 theorem toE_ofE_shift64 (x : E) : toE (bitsWord (ofE x) 64 64) = ⟨x.c1, x.c2, 0⟩ := by
   obtain ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩ := x
@@ -378,7 +370,6 @@ theorem toE_ofE_shift128 (x : E) : toE (bitsWord (ofE x) 128 64) = ⟨x.c2, 0, 0
     omega
   rw [hw, ← toE_ofE ⟨⟨c⟩, 0, 0⟩]
   congr 1
-
 
 /-! ## The transcript's decoders -/
 
@@ -445,24 +436,6 @@ theorem scalarOfBytes_eq {l : Bytes} (h : l.length = 24) : Pi1.scalarOfBytes l =
   · rw [beWord_toNat _ (by omega), toNat_toUInt64_mod]; omega
   · rw [beWord_toNat _ (by omega), toNat_toUInt64_mod]; omega
   · rw [beWord_toNat _ (by omega), toNat_toUInt64_mod]; omega
-
-/-- **A root's first 16 bytes** read as the number they make (`next_root`'s first scalar). -/
-theorem rootHeadOfBytes_eq {l : Bytes} (h : l.length = 16) : Pi1.rootHeadOfBytes l = toE (beNat l) := by
-  have ha : (l.take 8).length = 8 := by simp [h]
-  have hb : (l.drop 8).length = 8 := by simp [h]
-  have hb' : (l.drop 8).take 8 = l.drop 8 := List.take_of_length_le (by omega)
-  have e : beNat l = beNat (l.take 8) * 2 ^ 64 + beNat (l.drop 8) := by
-    conv_lhs => rw [← List.take_append_drop 8 l]
-    rw [beNat_append, hb]
-    norm_num
-  have ba := beNat_lt8 ha
-  have bb := beNat_lt8 hb
-  unfold Pi1.rootHeadOfBytes Pi1.eNew toE
-  rw [hb', e]
-  congr 1 <;> congr 1 <;> apply UInt64.toNat_inj.mp
-  · rw [beWord_toNat _ (by omega), toNat_toUInt64_mod]; omega
-  · rw [beWord_toNat _ (by omega), toNat_toUInt64_mod]; omega
-  · rw [toNat_toUInt64_mod]; simp only [UInt64.toNat_zero]; omega
 
 /-- **A 24-byte scalar** is the element its bytes encode. -/
 theorem scalarOfBytes_eq_elementOfBytes {l : Bytes} (h : l.length = 24) :

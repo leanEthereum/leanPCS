@@ -34,7 +34,6 @@ theorem digit_ne_one (k : ℕ) : (digitPoly k : E[X]) ≠ 1 := by
   rw [digit_natDegree, natDegree_one] at this
   exact absurd this (by positivity)
 
-
 /-- **A polynomial of degree below `2^k` is a novel-basis polynomial** on `k` digits, its coefficients zero from
 `2^k` on. -/
 theorem exists_nov : ∀ (k : ℕ) (P : E[X]), P.natDegree < 2 ^ k →

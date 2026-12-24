@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniSound/UniSound/Ids/Eval.lean (`coordinatesAt_getD`, `wP_eval`) and
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/{Ev,Eval}.lean (`y_selfK`, `ev_slotK`, `wPK_eval`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.EvalKinds

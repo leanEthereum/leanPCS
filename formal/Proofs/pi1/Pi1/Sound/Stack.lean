@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The relation is legacy
--- `UniKeccakSound/PiopK.lean`'s `RelK` (`KDeployment.Relation` at `kvStack`), on `Spec.Pi1`'s shapes.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Stack.Mapping
@@ -37,7 +36,7 @@ def CountsFit (shape : Spec.Pi1.Shape) (counts : List ℕ) : Prop :=
 abbrev sizesAt (deployment : Deployment) (counts : List ℕ) : Lv42.Protocol.LeanIsa.Sizes :=
   Pi1.Stack.sizesOf deployment.shape counts
 
-/-- **The Keccak VM's relation on `C1`'s words** (legacy `RelK`): the program is a program, and
+/-- **The Keccak VM's relation on `C1`'s words**: the program is a program, and
 the words read as the Keccak VM's stack at the row counts they satisfy `KeccakVm.KvHolds` with the
 Keccak-f block on the public input. -/
 def KvRel (deployment : Deployment) (publicInput : Bytes) (counts : List ℕ) (w : Chain.Words) : Prop :=

@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/V5zCore/V5zCore/Kc5.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
--- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Mathlib.Algebra.Polynomial.Eval.Defs
@@ -11,8 +10,7 @@ public import Mathlib.LinearAlgebra.Dimension.Finrank
 /-!
 # `Kc5`: the half domain's wiring, the terms, ownership and the pole condition (P5z)
 
-Abstract over a field `K` (the labels and the extracted witness are `K`-valued, `docs/membership.md` §5); `E` enters only
-through the merge by `Y³` (`MergeY3`).
+Abstract over a field `K` (the labels and the extracted witness are `K`-valued, `docs/membership.md` §5).
 
 * **Cells** `Row × Fin 4`, roles `0 = X`, `1 = Y`, `2 = C`, `3 = V` (as `Kc3`); the gate `v + y + c + x c`.
   **v5c** (`docs/membership.md` §3): `X = ũ(y)`, `Y = ṽ(y)`, `C = ṽ(y + 1)`, `V = ũ(y + 1)` (the copy slot at `y` pairs
@@ -25,8 +23,8 @@ through the merge by `Y³` (`MergeY3`).
 * **The peeling** (`Peeled`, `docs/membership.md` §5): the least set of terms closed under "`t` has a pole at some `x`
   where every other term with a pole at `x` is peeled". **(P5z)** (`P5z`): every term is peeled. (The peeling loop
   of `half::peel` ends with exactly the peeled terms.)
-* **The denominators** (`edgeDen`, `termDen`) of the errors' part `B(α) = Σ_t ε_t / Π_{owned edges c} (α + ℓ c)(α + ℓ σc)`
-  and of the copy part `A(α) = Σ_c (w c + w (σ⁻¹ c)) / (α + ℓ c)`; `MergeY3`, the merge by `Y³ ∉ K`.
+* **The errors' part** `B(α) = Σ_t ε_t / Π_{owned edges c} (α + ℓ c)(α + ℓ σc)` and the copy part
+  `A(α) = Σ_c (w c + w (σ⁻¹ c)) / (α + ℓ c)`.
 * **The half domain** (`Params`): the rows' points `R' ⊂ K`, `γ`, the labels `ℓ(r, X) = y_r`, `ℓ(r, Y) = y_r + γ`,
   `ℓ(r, C) = y_r + 1 + γ`, `ℓ(r, V) = y_r + 1` (`half::label`), distinct; `T' = R' ∪ (R' + 1)` sums polynomials of
   degree `≤ |T'| − 2` to zero.
@@ -79,21 +77,7 @@ def P5z : Prop := ∀ t, W.Peeled t
 
 variable {K : Type*} [Field K] [Fintype Row] [DecidableEq Row]
 
-/-- `(X + ℓ c)(X + ℓ σc)`: the denominator of cell `c`'s edge. -/
-noncomputable def edgeDen (ℓ : Cell Row → K) (c : Cell Row) : K[X] := (X + C (ℓ c)) * (X + C (ℓ (W.σ c)))
-
-/-- A term's denominator: the product of its owned edges' denominators. -/
-noncomputable def termDen (ℓ : Cell Row → K) : Term Row → K[X]
-  | .inl r => W.edgeDen ℓ (r, 0) * W.edgeDen ℓ (r, 2)
-  | .inr k => W.edgeDen ℓ (W.pinCell k)
-
 end Wiring
-
-/-- **The merge by `θ ∉ K`** (`docs/membership.md` §5, "Merging by `Y³`"), on cleared numerators: `a + θ b = 0`
-over `E` with `a, b` over `K` forces `a = b = 0`. -/
-def MergeY3 (K E : Type*) [Field K] [Field E] [Algebra K E] : Prop :=
-  ∀ θ : E, θ ∉ Set.range (algebraMap K E) → ∀ a b : K[X],
-    a.map (algebraMap K E) + C θ * b.map (algebraMap K E) = 0 → a = 0 ∧ b = 0
 
 /-! ## The half domain -/
 

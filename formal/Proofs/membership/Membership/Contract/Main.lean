@@ -69,11 +69,6 @@ theorem entryOk_iff (d : Bytes) : entryOk Data.graph d = true ↔
 
 /-! ## The contract, unfolded -/
 
-theorem mapM_id {α β : Type} (f : α → Id β) (l : List α) : Id.run (l.mapM f) = l.map (fun a ↦ Id.run (f a)) := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => rw [List.mapM_cons]; exact congrArg (List.cons _) ih
-
 /-- The deployed graph's run: the entry, the value required nonzero, the statement of the claims it packs. -/
 theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
     if entryOk Data.graph d = true then

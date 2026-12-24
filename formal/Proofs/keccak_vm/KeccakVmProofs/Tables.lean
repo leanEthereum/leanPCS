@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The normal form of polynomials and its readings of Clean's
--- expressions and interactions are `b928045d:formal/legacy/UniStatement/UniStatement/FormPoly.lean` and
--- `b928045d:formal/legacy/UniSound/UniSound/Ids/LvRealize.lean`'s, read here against `Spec.KeccakVm`'s forms.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import KeccakVmProofs.KeccakVm.Instance

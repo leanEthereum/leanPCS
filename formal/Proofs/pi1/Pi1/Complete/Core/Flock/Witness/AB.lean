@@ -109,7 +109,6 @@ theorem blockAB_eq (z : Array UInt64) : blockAB z = (abA z, abB z) := by
     funext j s
     rw [forIn_id _ _ _ _ rfl, pure_bind, foldl_pair (fun a l ↦ a2 z j a l) (fun b l ↦ b2 z j b l)]
 
-
 /-! ## Sizes -/
 
 theorem words_eq' : words = 2048 := rfl

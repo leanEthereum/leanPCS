@@ -88,20 +88,6 @@ def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
     (committed.claimAt point) proof | pure none
   return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
-/-- **The real world with the stopped opening**, its tree hash and permutation given. -/
-def realWorldStopWith (lift : ∀ {α : Type}, Rpm.Comp α → M α)
-    (distinguisher : ZeroKnowledgeDistinguisher) : M Bool := do
-  let choice ← lift distinguisher
-  if ZkLayout.Valid choice.n choice.logInvRate then
-    let masks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
-    match ← maskedCommitH H π choice.logInvRate choice.data masks with
-    | none => pure false
-    | some committed =>
-      let (p, decide) ← lift (choice.choosePoint committed.commitment)
-      lift (decide (← zkProveStopH H π committed p grindTries))
-  else
-    pure false
-
 end Defs
 
 section NaturalStop
@@ -143,28 +129,7 @@ theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' 
       refine bind_congr fun r ↦ ?_
       rcases r with _ | folds <;> exact hpure _
 
-/-- **A monad morphism commutes with `realWorldStopWith`.** -/
-theorem realWorldStopWith_natural (lift : ∀ {α : Type}, Rpm.Comp α → m α)
-    (distinguisher : ZeroKnowledgeDistinguisher) :
-    φ (realWorldStopWith H π lift distinguisher) =
-      realWorldStopWith (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c))
-        distinguisher := by
-  simp only [realWorldStopWith, hbind]
-  refine bind_congr fun choice ↦ ?_
-  split
-  · simp only [hbind]
-    refine bind_congr fun masks ↦ ?_
-    simp only [maskedCommitH_natural φ hpure hbind]
-    refine bind_congr fun c ↦ ?_
-    rcases c with _ | committed
-    · exact hpure _
-    · simp only [hbind]
-      refine bind_congr fun ⟨p, decide⟩ ↦ ?_
-      simp only [zkProveStopH_natural φ hpure hbind]
-  · exact hpure _
-
 end NaturalStop
-
 
 /-- **The game's oracles on lanes**: coins, SHAKE256-320 on bytes, `π` and `π⁻¹`. -/
 abbrev ZSpec := unifSpec + ((Bytes →ₒ Digest320) + Common.permutationOracleSpec KeccakState)
@@ -184,10 +149,6 @@ def askZ : (q : Rpm.Query) → OracleComp ZSpec q.Answer
 
 /-- A computation of the statement's model as one of `ZSpec`. -/
 def liftZ {α : Type} (c : Rpm.Comp α) : OracleComp ZSpec α := c.interp askZ
-
-/-- **The real world with the stopped opening and SHAKE256-320 a call**, on lanes. -/
-def zkGame (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp ZSpec Bool :=
-  realWorldStopWith callH callPi liftZ distinguisher
 
 /-! ## On bytes: the transfer's adversary -/
 
@@ -224,20 +185,8 @@ def toRSpec : QueryImpl ZSpec (OracleComp RSpec)
       (liftM (RSpec.query (.inr (.inr (RpmVcv.mapQ state320Equiv q)))) :
         OracleComp RSpec Common.KState320)
 
-/-- **The transfer's adversary**: the whole real world with the stopped opening, on bytes. -/
-def zkAdversary (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp RSpec Bool :=
-  simulateQ toRSpec (zkGame distinguisher)
-
 /-- The game's oracles in `common`'s two-oracle model, on bytes. -/
 abbrev D2Spec := Common.dSpec2 Bytes Common.DigestBytes320 Common.KState320
-
-/-- **Hybrid `H1`**: the real world in the two-oracle random-oracle model. The transfer's adversary
-runs with the indifferentiability simulator (`Common.simulator2`) answering its calls of `π` and
-`π⁻¹`; its Merkle hashing is the random oracle `H`, on the data with SHAKE's suffix byte; the
-simulator answers from `H` at the end of a padded sponge path and from the random function `F`
-elsewhere. -/
-noncomputable def romWorld (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
-  Common.romRun2 (Common.advS2 Common.padding320 Common.KState320.zero (zkAdversary distinguisher))
 
 /-! ## The calls -/
 

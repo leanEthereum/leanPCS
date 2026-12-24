@@ -1,6 +1,4 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported from `formal/KeccakFlock/KeccakFlock/TerminalFront.lean` (the leanerVM-`mumbai`-based tree) onto
--- leanVM `3f48028f`'s pins and Clean `b41c196b`.
 module
 
 public import KeccakVmProofs.KeccakFlock.TerminalEq

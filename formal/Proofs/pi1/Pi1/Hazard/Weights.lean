@@ -263,19 +263,6 @@ theorem combineT_isSome (trels : List (Relation (ℕ × E))) (c : Commitment) (�
     obtain ⟨cbE, hE, -⟩ := combineEq (projRels trels) c ρ (mine_ne hm)
     rw [hT, hE]; rfl
 
-/-- **The claims combine as many relations.** -/
-theorem combineT_relations (trels : List (Relation (ℕ × E))) (c : Commitment) (ρ : E) :
-    ((combineT trels c ρ).getD zeroClaim).relations =
-      ((combineE (projRels trels) c ρ).getD zeroClaim).relations := by
-  by_cases hm : mineT trels c = []
-  · rw [(combineT_none hm ρ).1, (combineT_none hm ρ).2]
-  · have he : ¬ ((mineT trels c).isEmpty = true) := by simpa using hm
-    have he' : ¬ ((mine (projRels trels) c).isEmpty = true) := by simpa using mine_ne hm
-    rw [combineT_eq, combineE_eq]
-    simp only [he, he']
-    show (mineT trels c).length = (mine (projRels trels) c).length
-    rw [mine_projRels, projRels, List.length_map]
-
 /-- **Every non-slot term of `combineT`'s claim sits at a point at least as long as its column's variables**: a merge
 by tag only lengthens points. From `MergeSafe`'s lengths alone (no `Z_bad` hypothesis). -/
 theorem combineT_ring_length {shape : Shape} {layouts : List (Commitment × StackLayout)} {t : E} {fp : List E}
@@ -321,15 +308,6 @@ theorem weightAtE_combineT {shape : Shape} {layouts : List (Commitment × StackL
     exact congrArg (tm.coefficient.2 * ·)
       (read_eq hsafe hz htag hκ (List.fst_mem_of_mem_zipIdx hri) htm r rm)
 
-/-- `SHA3`'s height is positive at the reference shapes. -/
-theorem kappa_of_shapes {shape : Shape} (hS : shape ∈ Security.Pi1.shapes) : 1 ≤ kappa shape :=
-  (evalShape_of ⟨shape, default⟩ hS).kappa
-
-/-- The prefix's layouts' limbs are small at the reference shapes. -/
-theorem limbsSmall_layoutsOf {shape : Shape} (hS : shape ∈ Security.Pi1.shapes) (c : Commitment) :
-    LimbsSmall (layoutAt (layoutsOf shape) c) :=
-  limbsSmall_of shape (evalShape_of ⟨shape, default⟩ hS).batch c
-
 /-- **`weightAtE_combineT` at the prefix's output**: the facts the prefix gives (`PrefixFacts`) and `t` not a root of
 `Z_bad` (`zbAt`), for tagged relations whose values are the prefix's. -/
 theorem weightAtE_combineT_out {shape : Shape} {out : RelsOut E} (hf : PrefixFacts shape out)
@@ -366,9 +344,6 @@ end
 
 /-- info: 'Pi1.Hazard.combineT_isSome' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.combineT_isSome
-
-/-- info: 'Pi1.Hazard.combineT_relations' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.combineT_relations
 
 /-- info: 'Pi1.Hazard.weightAtE_combineT_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.weightAtE_combineT_out

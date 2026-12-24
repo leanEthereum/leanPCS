@@ -29,7 +29,6 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.K
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script)
 
-
 /-! ## The stopped program and the stopped script -/
 
 /-- **The program that fails at the first of `n` samples, after `skip` samples and before any
@@ -56,7 +55,6 @@ def stopScript {α : Type} [Inhabited α] : (skip n : Nat) → Script α → Scr
   | s, n, .grind k => .grind (stopScript s n k)
   | s, n, .commit word k => .commit word (stopScript s n k)
   | _, _, .query k => .query k
-
 
 variable {A B : Type}
 

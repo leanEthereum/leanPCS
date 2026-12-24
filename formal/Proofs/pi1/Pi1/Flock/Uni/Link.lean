@@ -1,9 +1,5 @@
--- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/Link.lean`: leanVM module style,
--- imports renamed; its channel lemmas (`nextScalars_zero`, `nextScalars_two`) and the link's channel
--- equalities are not ported; the rest unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The verifier (`Flock.verifyDeferred`) is
--- `formal/UniStatement`'s, transcribed from `crates/leanvm/statement/src/flock_min.rs`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The verifier is transcribed from
+-- `crates/leanvm/statement/src/flock_min.rs`.
 module
 
 public import Pi1.Flock.Uni.Shape

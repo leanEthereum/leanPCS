@@ -1,7 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsReal/Realize.lean (`kvRealizesK`) and
--- b928045d:formal/legacy/UniSound/UniSound/Ids/LvRealize.lean, on `hdOf` and the Keccak VM's instance read off `C1`
--- (`Pi1.Stack.kvStack`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.RowPos

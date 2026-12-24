@@ -125,7 +125,6 @@ theorem c2Of_spec {trace : Trace} {program : Spec.KeccakVm.Program} {z : Array K
     · rfl
   · simp only [foldl_size, placeE_size, Array.size_replicate, implies_true]
 
-
 /-- A used block's leaf chunks are the verifier's when its memory or bytecode block has at least one variable. -/
 theorem leafChunks_eq (L : List (Block × ℕ))
     (hL : ∀ bi ∈ L, (bi.1.leaves = .memory ∨ bi.1.leaves = .bytecode) → 1 ≤ bi.1.r) :

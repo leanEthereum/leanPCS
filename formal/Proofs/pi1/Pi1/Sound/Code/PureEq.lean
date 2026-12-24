@@ -113,7 +113,6 @@ theorem linearise_eq (tuple : List KeccakVm.Form) (weights : List E) (sent : Arr
           simp [addTermE] <;> split <;> rename_i hf <;> simp [hf]
       · simp
 
-
 theorem arrayFoldlM_congr_pure {α β : Type} (f : β → α → ChannelM m β) (g : β → α → β)
     (h : ∀ b a, f b a = pure (g b a)) (l : Array α) (b : β) : l.foldlM f b = pure (l.foldl g b) := by
   rw [← Array.foldlM_toList, foldlM_congr_pure f g h, Array.foldl_toList]
@@ -221,7 +220,6 @@ theorem selector_eq (c : EqCache E) (fr offset : Nat) : ∀ fuel,
 theorem limbBasis_eq : (limbBasis : ChannelM m (List E)) = pure limbBasisE := by
   simp [limbBasis, limbBasisE]
 
-
 theorem weightPart_eq (layout : StackLayout) (basis : List E) (parts : List (Column × Nat × E)) (cache : EqCache E)
     (column : Column) :
     (weightPart layout basis parts cache column : ChannelM m _) = pure (weightPartE layout basis parts cache column) := by
@@ -266,7 +264,6 @@ theorem target_eq (slices map : List E) : (Tower.target slices map : ChannelM m 
   generalize List.foldl _ _ _ = nodes
   cases nodes <;> rfl
 
-
 theorem weightAt_eq (claim : Combined E) (layout : StackLayout) (r : List E) (baseId : Nat) (ringMap : List E) :
     (weightAt claim layout r baseId ringMap : ChannelM m E) = pure (weightAtE claim layout r baseId ringMap) := by
   unfold weightAt weightAtE
@@ -304,7 +301,6 @@ theorem weightAt_eq (claim : Combined E) (layout : StackLayout) (r : List E) (ba
       simp only [weightPart_eq, mul_eq, pure_bind]
       split <;> rename_i hf <;> simp [hf]
 
-
 set_option linter.unusedSimpArgs false in
 theorem constraintRelation_eq (shape : Shape) (parts : List (TablePart E)) (publicWords : List E) (gamma t : E)
     (w : List E) (constraintValue : E) :
@@ -339,7 +335,6 @@ theorem constraintRelation_eq (shape : Shape) (parts : List (TablePart E)) (publ
         · simp [hk]
         · by_cases ho : KeccakVm.keccakSlotOffset name ≠ 0 <;> simp [hk, ho, hs]
       · simp [hj, hs]
-
 
 end Pi1.Sound.Code
 

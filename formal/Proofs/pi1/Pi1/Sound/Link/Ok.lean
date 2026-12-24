@@ -162,7 +162,6 @@ theorem ok_nextRoot (c : KeccakChannel) :
     refine ⟨by omega, ?_, by rw [advance_advance]⟩
     rw [bytesAt_take c (by norm_num : 16 ≤ 40), bytesAt_advance, show (16 : Nat) + 24 = 40 by rfl]
 
-
 /-! ## Reads of fixed size, rounds' messages -/
 
 theorem take_drop_take {l : Bytes} {M a b : Nat} (h : a + b ≤ M) :

@@ -19,7 +19,8 @@ extractor: π2's soundness (`Pi2.Sound.pi2Sound_of`), then the reduction
 extracted; the chain's challenges off their bad sets). **`knowledgeSoundness_of_chain`**: the same with `Needs.setup`
 proved (`Pi2.Sound.needs_of`), from `Checks` and the chain's bound (`Pi2.Sound.NeedsChain`).
 **`knowledgeSoundness_of_checks`**: the same with the chain's bound proved (`Pi2.Sound.needsChain`), from `Checks`
-alone, which the check evaluated at the deployed setup commitments gives (`Pi2.Sound.checks`).
+alone, which `Pi2.Sound.checks_of` gives from `Pi2.Sound.setupCheck` at every π1 setup commitment
+(`Pi2.Complete.setupCheck_all`).
 -/
 
 @[expose] public section

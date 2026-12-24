@@ -475,7 +475,6 @@ theorem plants_afterMasks (choice : EnvChoice)
   · exact (quiet_env _).bind fun ⟨p, decide⟩ ↦
       (quiet_lazyProve _ _ _ _ _).bind fun ⟨proof, _⟩ ↦ quiet_env _
 
-
 end LeanPcs.Zk.Masked.M2
 
 namespace LeanPcs.Zk.Masked

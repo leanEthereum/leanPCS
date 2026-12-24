@@ -1,10 +1,4 @@
--- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Terminal.lean`: leanVM module style,
--- imports renamed; the bridge hypothesis `StructuredTerminalBridge` is gone (the zero reads
--- `KeccakFlock.Terminal.structuredTerminal` itself: `terminalSpecK`, no hypothesis), and the interfaces
--- `flockSoundK_*` are not ported; the rest unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The terminal's identity is
--- `formal/KeccakFlock`'s `KeccakFlock.Core.structuredTerminal_eq_bilinear`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Flock.Keccak.Instance
@@ -195,4 +189,3 @@ end
 /-- info: 'UniKeccakSound.KF.terminalSpecK' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms UniKeccakSound.KF.terminalSpecK
-

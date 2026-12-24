@@ -24,7 +24,7 @@ namespace Pi1.Complete
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1
 open PcsUse (Always always_bind always_pure always_map)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls keccak256RateWith_calls
-  length_keccak256With length_rateBytes)
+  length_keccak256With)
 
 /-- A Keccak-256's calls on `len` bytes. -/
 abbrev blocks (len : Nat) : Nat := LeanPcs.VCalls.blocks len

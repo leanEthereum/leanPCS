@@ -30,7 +30,6 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-
 namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
@@ -93,11 +92,6 @@ theorem Keeps.bind {x : OracleComp LSpec α} {f : α → OracleComp LSpec β}
     {R : α → List LazyEvent → Prop} {P : β → Prop} (hx : Logs x R)
     (hf : ∀ a, Keeps (f a) P) : Keeps (x >>= f) P :=
   Logs.bind hx hf fun _ _ _ _ _ h ↦ h
-
-/-- Values with `P` are values with a weaker condition. -/
-theorem Keeps.mono {x : OracleComp LSpec α} {P P' : α → Prop} (h : Keeps x P)
-    (himp : ∀ a, P a → P' a) : Keeps x P' :=
-  Logs.mono h fun a _ ↦ himp a
 
 /-- The value of a computation that returns it without a call has `P`. -/
 theorem Keeps.of_pure {P : α → Prop} {a : α} (h : Keeps (pure a : OracleComp LSpec α) P) :

@@ -1,7 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/FlockReg.lean (`auxOfFlockK`, `CopiesK`) and
--- b928045d:formal/legacy/UniSound/UniSound/Ids/LvLink.lean (`rpWalk`, `rowPosition_lt`), on `Pi1.Stack`'s `kvStack` and
--- `Pi1.Sound.RelK`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.Build
@@ -316,7 +313,7 @@ theorem sha3_cell (s : St4) (c : Stk) (i : ℕ) (hi : i < _root_.KeccakVm.Sha3Ta
   simp only [kvColumn, sha3Col, Vector.getElem_ofFn]
   rfl
 
-/-- **Flock's predicate on `q_flock` and the copies give `KeccakAux`** (legacy `auxOfFlockK`), for a Keccak-f block
+/-- **Flock's predicate on `q_flock` and the copies give `KeccakAux`**, for a Keccak-f block
 whose ports are the verifier's (input lane `l` at word `4 l + 2`, output lane `l` at `4 l`). -/
 theorem auxOfFlock (F : _root_.KeccakVm.KeccakFlockSpec)
     (hF : ∀ l : Fin 25, (F.inSlot l).val = 4 * l.val + 2 ∧ (F.outSlot l).val = 4 * l.val)

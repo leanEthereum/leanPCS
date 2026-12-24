@@ -103,7 +103,7 @@ theorem verifyWalked_eq (κ : Nat) (c' : E) :
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply]
   rfl
 
-/-! ## Flock's reads as legacy's chain program reads them -/
+/-! ## Flock's reads as the chain program reads them -/
 
 /-- A round's values and its first challenge. -/
 def valsChal (x : UniSound.UMsg × List E) : List E × E := (x.1.2, x.2.headD 0)
@@ -135,7 +135,6 @@ theorem sumcheckFold_eq_decodeSC (c : E) (es : List (Option E)) (d : UniSound.Do
   rw [decodeSC_eq_sumcheckFold c es d #[] h]
   simp
 
-
 theorem squaresE_succ (first : E) (n : Nat) : squaresE first (n + 1) = UniStatement.squares first (n + 1) := by
   have key : ∀ (l : List Nat) (acc : Array E) (x : E), ((l.foldl (fun (a : Array E × E) _ ↦
       (a.1.push (a.2 * a.2), a.2 * a.2)) (acc, x)).1) = acc ++ (UniStatement.squares (x * x) l.length).toArray := by
@@ -162,7 +161,6 @@ theorem powE_two (a : E) : powE a 2 = UniStatement.epow a 2 := by
 
 theorem powE_three (a : E) : powE a 3 = UniStatement.epow a 3 := by
   rw [UniSound.epow_eq_pow]; simp [powE, powLoopE]; ring
-
 
 theorem vFront4_eq (κ : Nat) (r0 r1 r4 : UniSound.UMsg × List E) (zc lc rest : UniSound.Done)
     (hzc : zc.length = 14 + κ) (hlc : lc.length = 11) :
@@ -214,7 +212,6 @@ theorem flockPointE_eq (κ : Nat) (r0 r1 r4 : UniSound.UMsg × List E) (zc lc re
   rw [flockArgs_eq κ _ r1.1.2 (r1.2.headD 0) zc hzc, sumcheckFold_eq_decodeSC _ _ _ (by rw [List.length_replicate]; exact hlc),
     powE_two, powE_three]
   rfl
-
 
 end Pi1.Sound.Code
 

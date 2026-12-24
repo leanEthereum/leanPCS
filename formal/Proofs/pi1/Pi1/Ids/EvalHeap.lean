@@ -1,7 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/{Ev,Eval,Layout}.lean (`heapK_fst`, `treePK_eval`,
--- `rootPK_eval`, `quotPK_cons`, `qTerms_val'`, `blockK_holds`) and b928045d:formal/legacy/UniSound/UniSound/Ids/Eval.lean, on
--- the code link's `heapRelationsE` (`Pi1.Sound.Code.Program`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.EvalCore
@@ -381,7 +378,6 @@ theorem qTerms_eval (S : Shape) (c2 : Stk) (ev : Column → List E → E) (w : L
       funext fun c ↦ by congr 1; omega
     rw [e1]
     ring_nf
-
 
 theorem qTermsR_get (column : ℕ → Column) (w : List E) :
     ∀ (sizes : List ℕ) (k : ℕ) (sc : E), ∀ i < sizes.length,

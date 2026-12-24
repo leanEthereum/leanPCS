@@ -67,10 +67,8 @@ abbrev Rel.eq (α : Type) : Rel α α where
   monoV := by intro _ _ _ _ _ h; exact h
 
 instance : Rel Nat Nat := Rel.eq Nat
-instance : Rel Bool Bool := Rel.eq Bool
 instance : Rel Unit Unit := Rel.eq Unit
 instance : Rel E E := Rel.eq E
-instance : Rel Error Error := Rel.eq Error
 instance : Rel Column Column := Rel.eq Column
 instance : Rel Commitment Commitment := Rel.eq Commitment
 
@@ -96,10 +94,6 @@ instance instRelProd {α β γ δ : Type} [Rel α β] [Rel γ δ] : Rel (α × �
   R w p q := Rel.R w p.1 q.1 ∧ Rel.R w p.2 q.2
   monoV := by intro _ _ h _ _ hp; exact ⟨Rel.monoV h hp.1, Rel.monoV h hp.2⟩
 
-instance instRelMProd {α β γ δ : Type} [Rel α β] [Rel γ δ] : Rel (MProd α γ) (MProd β δ) where
-  R w p q := Rel.R w p.1 q.1 ∧ Rel.R w p.2 q.2
-  monoV := by intro _ _ h _ _ hp; exact ⟨Rel.monoV h hp.1, Rel.monoV h hp.2⟩
-
 /-! ## The judgment -/
 
 /-- **The recorder's `x` simulates the verifier's `y`** from every well-formed recorder whose valuation extends `w`:
@@ -119,10 +113,6 @@ def SimAt {α β : Type} [Rel α β] (env : Env) (w : Val) (x : RecordM α) (y :
   SimG env w x y (· = ·) (fun _ _ ↦ True)
 
 variable {α β γ δ : Type} [Rel α β] [Rel γ δ]
-
-theorem SimG.mono_val {w w' : Val} {x : RecordM α} {y : ChannelM Id β} {R Q} (h : SimG env w x y R Q)
-    (hw : w.Le w') : SimG env w' x y R Q :=
-  fun r hg hr ↦ h r hg (hw.trans hr)
 
 theorem SimG.pure {w : Val} {a : α} {b : β} {R : List Nat → List Nat → Prop} {Q : Val → α → Prop}
     (hR : ∀ l, R l l) (h : Rel.R w a b) (hQ : ∀ w', w.Le w' → Q w' a) :
@@ -166,13 +156,6 @@ theorem SimAt.bind {w : Val} {x : RecordM α} {y : ChannelM Id β} {f : α → R
     (hx : SimAt env w x y) (hf : ∀ w' a b, w.Le w' → Rel.R w' a b → SimAt env w' (f a) (g b)) :
     SimAt env w (x >>= f) (y >>= g) :=
   SimG.bind hx hf
-
-/-- A `SimG` keeping the roots is a `SimAt`. -/
-theorem SimG.toSimAt {w : Val} {x : RecordM α} {y : ChannelM Id β} {Q : Val → α → Prop}
-    (h : SimG env w x y (· = ·) Q) : SimAt env w x y := by
-  intro r hg hr
-  obtain ⟨a, b, h1, h2, h3, h4, h5, h6, -, h8⟩ := h r hg hr
-  exact ⟨a, b, h1, h2, h3, h4, h5, h6, trivial, h8⟩
 
 end Pi1.Graph
 

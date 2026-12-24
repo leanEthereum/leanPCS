@@ -1,9 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported from `formal/KeccakVm/KeccakVm/Lemmas.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
--- `3f48028f`'s pins and Clean `b41c196b`.
--- The machine lemmas are `KeccakVmProofs.Lv42`'s
--- `Semantics/Lemmas.lean` and `Arithmetization/Bytecode.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), at
--- the Keccak VM's `Program`, `step` and `run`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The machine lemmas are `KeccakVmProofs.Lv42`'s
+-- `Semantics/Lemmas.lean` and `Arithmetization/Bytecode.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), at the
+-- Keccak VM's `Program`, `step` and `run`.
 module
 
 public import KeccakVmProofs.KeccakVm.Isa
@@ -58,10 +55,6 @@ variable {κ : ℕ} {prog : Program} {L : MemImage κ}
 theorem run_succ (n : ℕ) (r : Regs K) :
     run prog L (n + 1) r = if r.pc = prog.finalPc then none else step prog L r >>= run prog L n :=
   rfl
-
-theorem run_succ_of_ne {r : Regs K} (h : r.pc ≠ prog.finalPc) (n : ℕ) :
-    run prog L (n + 1) r = step prog L r >>= run prog L n := by
-  rw [run_succ, ite_eq_right h]
 
 theorem run_succ_of_eq {r : Regs K} (h : r.pc = prog.finalPc) (n : ℕ) :
     run prog L (n + 1) r = none := by

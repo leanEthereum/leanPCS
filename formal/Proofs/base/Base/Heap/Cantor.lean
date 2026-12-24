@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Heap/Heap/Cantor.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM
--- module style, the lemmas the proofs use.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Base.QuotientSecurity.Cantor
@@ -244,12 +243,6 @@ theorem add_eq_xor_of_dvd {r a k : ℕ} (ha : 2 ^ r ∣ a) (hk : k < 2 ^ r) : a 
       Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hk (Nat.pow_le_pow_right (by norm_num) (by omega)))
     simp [hj, this]
 
-/-- **An aligned offset adds**: for `2^r ∣ a` and `k < 2^r`, `ω_{a + k} = ω_a + ω_k`; a block
-of `2^r` leaves at an aligned position `a` is the coset `ω_a + V_r`. -/
-theorem omega_add_of_dvd {r a k : ℕ} (ha : 2 ^ r ∣ a) (hk : k < 2 ^ r) :
-    omega B (a + k) = omega B a + omega B k := by
-  rw [add_eq_xor_of_dvd ha hk, omega_xor]
-
 /-- `ω_{2^l} = β_l` for `l < n`. -/
 theorem omega_two_pow {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
   unfold omega
@@ -279,7 +272,3 @@ end
 /-- info: 'Heap.tree_of_quotient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Heap.tree_of_quotient
-
-/-- info: 'Heap.omega_add_of_dvd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.omega_add_of_dvd

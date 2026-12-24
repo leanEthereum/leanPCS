@@ -162,7 +162,7 @@ theorem always_recorded_tailQ (inst : Instance) (hf : inst.spec.fold = .values) 
     rw [PcsUse.recorded_pure]
     exact ⟨d3, h3.mono fun e he ↦ mem_commitQueries_append_left he, by rw [e3]⟩
   rw [PcsUse.recorded_map] at h
-  refine (always_of_map h).mono fun p ⟨d3, h3, e3⟩ r hr ↦ ⟨d3, h3, ?_⟩
+  refine (PcsUse.always_of_map h).mono fun p ⟨d3, h3, e3⟩ r hr ↦ ⟨d3, h3, ?_⟩
   rw [hr, Option.map_some] at e3
   exact Option.some.inj e3
 

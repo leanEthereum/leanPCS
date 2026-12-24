@@ -1,7 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported from `formal/KeccakVm/KeccakVm/Isa.lean` (the leanerVM-`mumbai`-based tree) onto leanVM `3f48028f`'s
--- pins and Clean `b41c196b`.
--- The five instructions other than the hash are
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The five instructions other than the hash are
 -- `KeccakVmProofs.Lv42`'s (leanerVM `mumbai` f0393df4, leanVM 42422001), reused; the `SHA3` instruction is leanVM
 -- `9d50c92a3`'s (`crates/leanvm_core/src/cpu/isa.rs`, `cpu/execute.rs`, `tables.rs::sha3_cells`,
 -- `hash_flock.rs::{CELL_LANES, state_of_cells, cells_of_state, step_cells}`, `crates/primitives/src/hash.rs::step`),
@@ -233,19 +230,6 @@ def ValidExecution (prog : Program) (input : Lv42.Semantics.PublicInput) (t : Tr
 /-- The last instruction is not a `JUMP` (Lv42's `SentinelSafe`). -/
 def SentinelSafe (prog : Program) : Prop :=
   (prog.code ⟨2 ^ prog.logSize - 1, Nat.sub_lt (Nat.two_pow_pos _) (by decide)⟩).opcode ≠ .jump
-
-/-- The number of instructions of opcode `op` executed in `n` steps from `r`, stepping as `run` does. -/
-noncomputable def runCount {κ : ℕ} (prog : Program) (L : Lv42.Semantics.MemImage κ) (op : Opcode) :
-    ℕ → Lv42.Semantics.Regs K → ℕ
-  | 0, _ => 0
-  | n + 1, r =>
-    match prog.fetch r.pc, step prog L r with
-    | some ins, some r' => (if ins.opcode = op then 1 else 0) + runCount prog L op n r'
-    | _, _ => 0
-
-/-- The number of instructions of opcode `op` an execution executes. -/
-noncomputable def Trace.count {prog : Program} (t : Trace prog) (op : Opcode) : ℕ :=
-  runCount prog t.image op t.steps Lv42.Semantics.Regs.initial
 
 /-! ## The bytecode encoding -/
 

@@ -1,6 +1,4 @@
--- New here: the prover's multilinear of basis-`B` coefficients over `E`, as a sum and as the novel-basis
--- polynomial (the `K` versions are `Pi1.Stack.Basis`'s `mleK_eq`, `stages_gv`, ported from the legacy
--- `UniSound/Ids/Deployed.lean`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Stack.Basis

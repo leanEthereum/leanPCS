@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- `formal/KeccakFlock/KeccakFlockTest/Honest.lean` (the leanerVM-`mumbai`-based tree).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 import KeccakVmProofs.KeccakFlock.Complete
 
 /-!

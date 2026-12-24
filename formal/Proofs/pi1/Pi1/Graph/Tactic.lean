@@ -55,7 +55,6 @@ class Rel.Data (α : Type) [Rel α α] : Prop where
 
 instance {α : Type} : @Rel.Data α Rel.refl' := @Rel.Data.mk α Rel.refl' (fun h ↦ h) (fun _ _ ↦ rfl)
 instance : Rel.Data Nat := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
-instance : Rel.Data Bool := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
 instance : Rel.Data E := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
 instance : Rel.Data Column := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
 instance : Rel.Data Commitment := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
@@ -350,13 +349,6 @@ theorem rel_map_getElem!_arr [Inhabited α] [Inhabited β] (hd : Rel.R w (defaul
   | nil => exact List.Forall₂.nil
   | cons j L ih => exact List.Forall₂.cons (rel_arr_getElem! hd h _) ih
 
-theorem rel_map_getElem! [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) {xs : List α}
-    {xs' : List β} (h : Rel.R w xs xs') {γ : Type} (L : List γ) (f : γ → Nat) :
-    Rel.R w (L.map fun j ↦ xs[f j]!) (L.map fun j ↦ xs'[f j]!) := by
-  induction L with
-  | nil => exact List.Forall₂.nil
-  | cons j L ih => exact List.Forall₂.cons (rel_getElem! hd h _) ih
-
 theorem rel_set {l : List α} {l' : List β} (h : Rel.R w l l') (i : Nat) {a : α} {b : β} (ha : Rel.R w a b) :
     Rel.R w (l.set i a) (l'.set i b) := by
   induction h generalizing i with
@@ -423,12 +415,6 @@ theorem SimAt.mapM_arr {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] 
     {xs : Array ι} {xs' : Array ι'} (hxs : Rel.R w xs xs') : SimAt env w (xs.mapM f) (xs'.mapM g) := by
   rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList]
   exact SimAt.bind (SimAt.mapM hf hxs) fun _ _ _ _ h ↦ SimAt.pure h
-
-theorem SimAt.map {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {x : RecordM α} {y : ChannelM Id β}
-    {f : α → γ} {g : β → δ} (hx : SimAt env w x y) (hf : ∀ w' a b, Rel.R w' a b → Rel.R w' (f a) (g b)) :
-    SimAt env w (f <$> x) (g <$> y) := by
-  rw [map_eq_pure_bind, map_eq_pure_bind]
-  exact SimAt.bind hx fun w' a b _ h ↦ SimAt.pure (hf w' a b h)
 
 theorem SimAt.filterMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → RecordM (Option α)}
     {g : ι' → ChannelM Id (Option β)}

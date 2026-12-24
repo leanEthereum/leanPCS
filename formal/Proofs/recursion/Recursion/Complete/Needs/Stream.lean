@@ -148,7 +148,6 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
         · simp only [pure_bind, Option.map_none]
         · simp only [StateT.run_pure, OptionT.run_pure, pure_bind, Option.map_some]
 
-
 /-- **The honest stream, staged, then a continuation.** -/
 theorem streamWith_bind {β : Type} (inst : Instance) (claim reads : Bytes) (w : Array K)
     (k : Option (Bytes × LeanPcs.Prover.Committed inst.circuit.witnessShape ×

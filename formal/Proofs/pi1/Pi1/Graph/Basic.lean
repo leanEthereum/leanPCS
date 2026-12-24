@@ -31,6 +31,14 @@ theorem ite_pos {α : Sort _} {c : Prop} [Decidable c] (h : c) {a b : α} : (if 
 theorem ite_neg {α : Sort _} {c : Prop} [Decidable c] (h : ¬c) {a b : α} : (if c then a else b) = b := by
   simp only [h, ↓reduceIte]
 
+/-- `bits` reads at most `255` bits: a wider read is the same. -/
+theorem eBits_min (x : E) (shift width : Nat) : eBits x shift (min width 255) = eBits x shift width := by
+  unfold eBits
+  by_cases h : 64 ≤ width
+  · have h' : 64 ≤ min width 255 := Nat.le_min.mpr ⟨h, by omega⟩
+    simp only [ge_iff_le, h, h', ↓reduceIte]
+  · rw [Nat.min_eq_left (by omega)]
+
 /-- **What a run reads**: the permutation, the contract's IV, the public input and the stream. -/
 structure Env where
   π : KeccakState → Id KeccakState
@@ -197,9 +205,6 @@ theorem valE_of_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') {
     (hi : i < r.nodes.size) : valE env r' i = valE env r i := by
   simp only [valE, valueAt_of_le hg hle hi]
 
-theorem size_vals (env : Env) (r : Recorder) : (vals env r).size = r.nodes.size := by
-  simp [vals, size_evalList]
-
 /-- The seed's value reads as zero. -/
 theorem valE_zero {env : Env} {r : Recorder} (hg : Good r) : valE env r 0 = 0 := by
   have h0 : 0 < r.nodes.size := by
@@ -236,8 +241,6 @@ structure Val where
 /-- `w'` extends `w`: more nodes, the same before, more roots read. -/
 def Val.LeV (w w' : Val) : Prop :=
   w.size ≤ w'.size ∧ (∀ a < w.size, w.v a = w'.v a ∧ w.node a = w'.node a) ∧ w.roots <+: w'.roots
-
-theorem Val.LeV.refl (w : Val) : w.LeV w := ⟨Nat.le_refl _, fun _ _ ↦ ⟨rfl, rfl⟩, List.prefix_refl _⟩
 
 theorem Val.LeV.trans {w w' w'' : Val} (h : w.LeV w') (h' : w'.LeV w'') : w.LeV w'' :=
   ⟨Nat.le_trans h.1 h'.1, fun a ha ↦

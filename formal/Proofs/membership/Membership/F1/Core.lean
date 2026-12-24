@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Kc5/Kc5/Core.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
--- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.F1.Pole
@@ -12,8 +11,7 @@ public import Membership.F1.Wiring
 
 On `Membership.F1`'s wiring (`Wiring Row`: cells `Row × Fin 4`, terms `Row ⊕ Fin 11`, `Owns`, `PoleAt`, `Peeled`):
 
-* `own W t`: the cells whose edges `t` owns (`mem_own`); `OwnsAt` is `PoleAt` (`ownsAt_iff`); `termDen` is the
-  generic denominator `denom ℓ (mu σ (own W) t)` (`termDen_eq`).
+* `own W t`: the cells whose edges `t` owns (`mem_own`); `OwnsAt` is `PoleAt` (`ownsAt_iff`).
 * **`errors_zero_of_peeled`**: with `B`'s numerator zero, every peeled term has no error (the induction along
   `Peeled`).
 * **`card_round1`**: under (P5z) and `Y³ ∉ K`, unless the copies hold and every
@@ -27,7 +25,7 @@ open Finset Polynomial
 
 namespace Membership.F1
 
-open Membership.F1 (Wiring Cell Term MergeY3 pinCount)
+open Membership.F1 (Wiring Cell Term pinCount)
 
 section Bridge
 
@@ -46,15 +44,6 @@ theorem ownsAt_iff (t : Term Row) (x : Cell Row) : OwnsAt W.σ (own W) t x ↔ W
   rw [mem_own, mem_own, or_comm]
 
 variable {K : Type*} [Field K]
-
-theorem termDen_eq (ℓ : Cell Row → K) (t : Term Row) : W.termDen ℓ t = denom ℓ (mu W.σ (own W) t) := by
-  rw [denom_mu]
-  cases t with
-  | inl r =>
-    have hne : ((r, 0) : Cell Row) ≠ (r, 2) := by simp
-    simp only [own, Wiring.termDen, Wiring.edgeDen]
-    rw [prod_pair hne]
-  | inr k => simp [own, Wiring.termDen, Wiring.edgeDen]
 
 /-- **The pole theorem's induction**: with `B`'s numerator zero, every peeled term has no error. -/
 theorem errors_zero_of_peeled {ℓ : Cell Row → K} (hℓ : Function.Injective ℓ) {ε : Term Row → K}

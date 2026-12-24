@@ -1,11 +1,7 @@
--- Ported from `b928045d:formal/legacy/FlockSound/FlockSound/Fields.lean`: leanVM module style,
--- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit
--- f0393df4: `lean_vm/LeanVM/Protocol/FlockFields.lean` (ring-switching injectivity, the fixed
--- coordinates' independence) and the packing and node lemmas of `lean_vm/LeanVM/Protocol/Flock.lean`
--- (`K.eq_sum_bits` to `phi8_injOn`), MIT OR Apache-2.0, unchanged but for the namespaces: the
--- Flock constants are `Lv42.Parameters.Flock`'s (`formal/Lv42`, the same values).
+-- Ported from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit f0393df4:
+-- `lean_vm/LeanVM/Protocol/FlockFields.lean` (ring-switching injectivity, the fixed coordinates' independence) and the
+-- packing and node lemmas of `lean_vm/LeanVM/Protocol/Flock.lean` (`K.eq_sum_bits` to `phi8_injOn`), MIT OR
+-- Apache-2.0, unchanged but for the namespaces: the Flock constants are `Lv42.Parameters.Flock`'s (the same values).
 module
 
 public import KeccakVmProofs.Lv42.Parameters.Flock
@@ -62,7 +58,7 @@ private theorem ofK_prod {ι : Type*} (s : Finset ι) (f : ι → K) :
 /-! ## Frobenius periods, the conjugates of `x`, ring switching
 
 leanVM `3f48028f` proves these in `LeanVM.Protocol.Ring` (`Protocol/RingFields.lean`, on its fields `K`, `E`):
-restated here under their legacy names. `K.pow_two_pow_sixtyFour` is `LeanVM.Parameters`'. -/
+restated here under the names the proofs use. `K.pow_two_pow_sixtyFour` is `LeanVM.Parameters`'. -/
 
 /-- In characteristic two, `x^(2^a) = x^(2^b)` with `a ≤ b` gives `x^(2^(b-a)) = x`. -/
 private theorem frob_cancel {R : Type*} [CommRing R] [IsReduced R] [ExpChar R 2] (x : R)
@@ -373,7 +369,6 @@ theorem fixedWeights_independent (c : Fin (2 ^ 7) → E) (hc : ∀ v, c v = 0 �
   intro v
   obtain ⟨⟨a, j⟩, rfl⟩ := (cubeSplit 3 4).surjective v
   simp only [cubeSplit_apply, hbits, hbits0, Bool.false_eq_true, ↓reduceIte]
-
 
 /-! ## Packing and the skip nodes (leanerVM's `Protocol/Flock.lean`) -/
 

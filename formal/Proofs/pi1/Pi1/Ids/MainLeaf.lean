@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniSound/UniSound/Ids/Leaves.lean (`formP_eval`, `tupleP_eval`, `pullP_eval`, `pushP_eval`) and
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/Eval.lean (`active_evalK`), on `Pi1.Ids.blockP`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. On `Pi1.Ids.blockP`
 -- (`crates/leanvm/univariate/src/verifier.rs`, the leaf identities; `domain.rs`, `active_vanishing_from_bits`).
 module
 

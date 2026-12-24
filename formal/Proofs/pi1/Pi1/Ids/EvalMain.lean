@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/Eval.lean (`mem_factsK`, `bc_factsK`, `active_evalK`,
--- `blockPK_eval`) and b928045d:formal/legacy/UniSound/UniSound/Ids/Eval.lean, on the code link's `mainRelsE`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.EvalTables

@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniSound/UniSound/Ids/Batch.lean (`comm_start`) and the bridges `WeightAtLinear`, `CombineEq` of
--- `UniSound/Ids/Bridges.lean`, on the code link's `weightAtE` and `combineE`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.Model

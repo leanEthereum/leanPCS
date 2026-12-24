@@ -1,7 +1,6 @@
--- Ported from b928045d:formal/legacy/QuotientSecurity/Concrete.lean (this repository; MIT OR Apache-2.0, see
--- AGENTS.md), adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit
--- 651453c6, file formal/quotient/QuotientSecurity/Concrete.lean (MIT OR Apache-2.0): leanVM module style, the lemmas
--- the proofs use.
+-- Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6,
+-- file formal/quotient/QuotientSecurity/Concrete.lean (MIT OR Apache-2.0): leanVM module style, the lemmas the proofs
+-- use.
 module
 
 public import Base.QuotientSecurity.Tables

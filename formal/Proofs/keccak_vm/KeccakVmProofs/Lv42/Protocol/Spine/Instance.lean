@@ -1,5 +1,3 @@
--- Ported from `formal/Lv42/Lv42/Protocol/Spine/Instance.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
--- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Protocol.Spine.Instance
 
@@ -48,8 +46,7 @@ public row `padRow j` (§8.3). `M3Holds I input q` is the relation: constraints 
 row, the tuples the executed rows and the boundary push and pull are one multiset (a
 permutation, counted in the integers: in characteristic two a tuple pushed twice and never
 pulled would sum to zero), executed count cells are nonzero, the public lines hold, the Flock
-predicate holds of its region. A padding row is free (Proposition `prop:pad`); completeness
-starts from `M3Honest`, which also asks the padding rows to be `padRow` (`PaddingHonest`). It is decidable, and every value is read from `q` through
+predicate holds of its region. A padding row is free (Proposition `prop:pad`). Every value is read from `q` through
 `I.layout`, so knowledge of `q` is exactly as strong as the layout is. Polynomials are CompPoly's
 computable `CMvPolynomial` and degrees its `totalDegree`; `fromCMvPolynomial` bridges to
 Mathlib's, whose degree lemmas prove a concrete instance's bound. The announced sizes are not a
@@ -290,24 +287,6 @@ def tuples (q : Column I.μ) (s : Side) : List (Vector K 16) :=
 def flockColumn (r : FlockRegion I.toShape) (q : Column I.μ) : Column (8 + r.kBatch) :=
   ⟨Vector.cast (congrArg (2 ^ ·) r.height) (I.column q r.col).values⟩
 
-/-! ## What the schedule reads off the instance -/
-
-/-- A table the table sumcheck visits: one with a constraint, a flush or a count column. The
-others are column groups the sumcheck never sees. -/
-def SumcheckTable (j : Fin I.ntab) : Prop :=
-  I.constraints j ≠ [] ∨ I.flushes j ≠ [] ∨ I.counts j ≠ []
-
-instance instDecidableSumcheckTable (j : Fin I.ntab) : Decidable (I.SumcheckTable j) :=
-  decidable_of_iff ((I.constraints j).isEmpty = false ∨ (I.flushes j).isEmpty = false ∨
-    (I.counts j).isEmpty = false) (by simp [SumcheckTable])
-
-/-- The sumcheck tables, as a type. -/
-abbrev SumcheckTables : Type := {j : Fin I.ntab // I.SumcheckTable j}
-
-/-- The number of constraints of the sumcheck tables: the batching challenge of the table
-sumcheck takes one power per constraint, then three for the bus sides. -/
-def B : ℕ := ∑ j : I.SumcheckTables, (I.constraints j.1).length
-
 end M3Instance
 
 /-! ## The relation, clause by clause -/
@@ -328,11 +307,6 @@ def CountsNonzero (q : Column I.μ) : Prop :=
   ∀ j, ∀ i ∈ I.counts j, ∀ x : Fin (2 ^ I.τ j), x.val < I.rows j →
     (I.column q ⟨j, i⟩).values.get x ≠ 0
 
-/-- Every padding row holds its table's public padding row: what an honest prover commits
-(§8.3), and what completeness, not soundness, needs. -/
-def PaddingHonest (q : Column I.μ) : Prop :=
-  ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val → I.row q j x = I.padRow j
-
 /-- Cells 0 and 1 of every column the statement fixes hold their values (§8.2). -/
 def PublicLinesHold (input : I.Stmt) (q : Column I.μ) : Prop :=
   ∀ l ∈ (I.publicLines input).toList,
@@ -347,8 +321,7 @@ def aux (q : Column I.μ) : Prop := ∀ r ∈ I.flock, r.Holds (I.flockColumn r 
 instance instDecidableAux (q : Column I.μ) : Decidable (I.aux q) :=
   inferInstanceAs (Decidable (∀ r ∈ I.flock, r.Holds (I.flockColumn r q)))
 
-deriving instance Decidable for ConstraintsVanish, Balanced, CountsNonzero, PublicLinesHold,
-  PaddingHonest
+deriving instance Decidable for ConstraintsVanish, Balanced, CountsNonzero, PublicLinesHold
 
 end M3Instance
 
@@ -356,15 +329,6 @@ end M3Instance
 the committed stack `q`. -/
 def M3Holds (I : M3Instance) (input : I.Stmt) (q : Column I.μ) : Prop :=
   I.ConstraintsVanish q ∧ I.Balanced q ∧ I.CountsNonzero q ∧ I.PublicLinesHold input q ∧ I.aux q
-
--- The relation is decidable: every clause is a finite check over computable data.
-deriving instance Decidable for M3Holds
-
-/-- The relation completeness starts from: `M3Holds`, and every padding row holds its public row.
-Knowledge soundness extracts `M3Holds` only, since a padding row is free (Proposition
-`prop:pad`). -/
-def M3Honest (I : M3Instance) (input : I.Stmt) (q : Column I.μ) : Prop :=
-  M3Holds I input q ∧ I.PaddingHonest q
 
 end
 end Lv42.Protocol
