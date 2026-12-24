@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Bad.Bus.Coll
 public import Pi1.Complete.Bad.Bus.Draw
 public import Pi1.Complete.Bad.Bus.Main
+public import Pi1.Complete.Bad.Bus.Unique
 
 /-!
 # The bus draw's binding
