@@ -73,6 +73,49 @@ theorem frame_hitA {T : PermutationTranscript} {c : Circuit} {lab stream : Bytes
   rw [← challengeOf_stateOf]
   exact hb
 
+/-- **The frame check, recorded**: where it draws a head, the frame parses, its claim is π2's, and the head is its
+verifier's, off the label's and the chain's runs. -/
+theorem always_recorded_checkTWith (d : Spec.Recursion.Deployment) (st : Setup) (att : Security.Frame.Attempt)
+    (hr : (instanceAt d st).spec.reads = [.hash, .hash, .hash]) :
+    Always (recorded (checkTWith Rpm.queryPermutation d st att)) fun p ↦
+      ∀ h, p.1.1 = some h → ∃ input P d0 sts, Frame.piopInput att.data = some input ∧
+        Spec.Pi2.publicInputOf (input.take claimBytesLen) = some P ∧
+        KRun (LeanPcs.commitQueries p.2)
+          ((instanceAt d st).spec.fold.name ++ (instanceAt d st).iv ++ input.take claimBytesLen) d0 ∧
+        KChain (LeanPcs.commitQueries p.2) (stateOf d0)
+          (Pi2.Sound.segs (input.drop claimBytesLen) 0 0 Pi2.Sound.headBlocks) sts ∧
+        headOfRs (statementWords P) (Pi2.Sound.results (input.drop claimBytesLen) 0 Pi2.Sound.headBlocks sts) =
+          some h := by
+  unfold checkTWith
+  rcases hi : Frame.piopInput att.data with _ | input
+  · rw [PcsUse.recorded_pure]; intro h hh; cases hh
+  rcases hs : Frame.statement att.data with _ | stmt
+  · rw [PcsUse.recorded_pure]; intro h hh; cases hh
+  dsimp only
+  rcases hp : Spec.Pi2.publicInputOf (input.take claimBytesLen) with _ | P
+  · have e : verifyTWith Rpm.queryPermutation (instanceAt d st) (input.take claimBytesLen)
+        (input.drop claimBytesLen) = pure none := by
+      unfold verifyTWith; rw [hp]
+    rw [e, pure_bind, PcsUse.recorded_pure]; intro h hh; cases hh
+  refine PcsUse.always_recorded_bind (always_recorded_verifyTWith _ hr _ _ _ hp) fun q hq ↦ ?_
+  rcases hq1 : q.1 with _ | ⟨head, red⟩
+  · rw [PcsUse.recorded_pure]; intro h hh; cases hh
+  obtain ⟨d0, sts, h0, hk, hh⟩ := hq head red hq1
+  dsimp only
+  split
+  · refine PcsUse.Always.mono (P := fun p ↦ p.1.1 = some head) (fun p' hp' h hh ↦ ?_) ?_
+    · rw [hp'] at hh
+      cases hh
+      exact ⟨input, P, d0, sts, rfl, hp, h0.mono fun e he ↦ mem_left he, hk.mono fun e he ↦ mem_left he, hh⟩
+    · refine PcsUse.always_recorded_bind (Q := fun (p : (Option Head × Bool) × Rpm.Log) ↦ p.1.1 = some head) ((Pi2.Sound.always_true _).mono
+        fun _ _ ↦ trivial) fun _ _ ↦ ?_
+      rw [PcsUse.recorded_pure]; rfl
+  · refine PcsUse.Always.mono (P := fun p ↦ p.1.1 = some head) (fun p' hp' h hh ↦ ?_) ?_
+    · rw [hp'] at hh
+      cases hh
+      exact ⟨input, P, d0, sts, rfl, hp, h0.mono fun e he ↦ mem_left he, hk.mono fun e he ↦ mem_left he, hh⟩
+    · rw [PcsUse.recorded_pure]; rfl
+
 end Recursion.Complete
 
 end
