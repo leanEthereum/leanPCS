@@ -43,7 +43,6 @@ theorem map_fst_addTermE (terms : Array (Nat × E)) (column : Nat) (c : E) :
     · rw [Array.getElem_setIfInBounds_ne _ hk]
   · simp_all
 
-
 theorem isSome_join (sent : Array (Option E)) (i : Nat) :
     (sent[i]?.join).isSome = (sent.map Option.isSome).getD i false := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -92,7 +91,6 @@ theorem lineariseE_cols (tuple : List Form) (weights : List E) (sent : Array (Op
   simp only [Array.toList_map.symm]
   rw [hall, map_fst_zip_take]
   simp
-
 
 /-! ## Reading fixed numbers of values -/
 
@@ -159,7 +157,6 @@ theorem mapM_nextScalar {α : Type} (l : List α) :
 
 end Reads
 
-
 /-! ## A table's part -/
 
 theorem pattern_tableSent (t : KeccakVm.Table) (pt x : List E) (hx : x.length = (sentColumns t).length) :
@@ -225,7 +222,6 @@ theorem tablePart_eq (t : KeccakVm.Table) (logHeight : Nat) (weights : List E) (
     cases h1 : (lineariseColsE pulled 16 (sentPatternE t)).isEmpty <;>
       cases h2 : (lineariseColsE (flushDifference pushed pulled) 16 (sentPatternE t)).isEmpty <;>
       simp [nextScalars_succ, nextScalars_zero]
-
 
 end Pi1.Sound.Code
 

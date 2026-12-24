@@ -69,8 +69,6 @@ instance : Rel (Reduced Nat) (Reduced E) where
     intro _ _ h _ _ hr
     exact ⟨Rel.monoV h hr.1, Rel.monoV h hr.2.1, Rel.monoV h hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
 
-instance : Rel.Data (Column × Nat × Nat) := inferInstance
-
 theorem rel_term {w : Val} (column : Column) {point : List Nat} {point' : List E}
     (hp : Rel.R w point point') {c : Nat} {c' : E} (hc : Rel.R w c c') :
     Rel.R w (term column point c) (term column point' c') := ⟨rfl, hp, rfl, hc⟩

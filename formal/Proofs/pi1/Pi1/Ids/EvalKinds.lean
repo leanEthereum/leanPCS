@@ -153,7 +153,6 @@ theorem constraintRelationE_cterms (S : Shape) (parts : List (TablePart E)) (pw 
   rw [Array.mem_toList_iff] at htm
   exact lineStep_cterms _ _ _ _ _ _ _ _ (tablesStep_cterms S gamma t w _ _ (by simp)) tm htm
 
-
 /-! ## Every relation's terms -/
 
 /-- **A relation's kind**: on `C1`, its terms at prefixes of the digits, `y(t)` or Flock's point; its slots at

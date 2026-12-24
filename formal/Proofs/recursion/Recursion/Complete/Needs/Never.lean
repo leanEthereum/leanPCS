@@ -130,7 +130,7 @@ theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : 
       rcases o with _ | c
       · cases h
       · rfl)
-  exact always_of_map h
+  exact PcsUse.always_of_map h
 
 set_option maxHeartbeats 2000000 in
 /-- **The setup always has commitments**, given `Deployed`. -/

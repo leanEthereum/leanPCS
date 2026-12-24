@@ -30,16 +30,7 @@ theorem valE_of_nodes {r r' : Recorder} (hn : r'.nodes = r.nodes) (hk : r'.kerne
     valE env r' i = valE env r i := by
   unfold valE valueAt; rw [vals_of_nodes hn hk]
 
-theorem Value.toE_elem (x : E) : (Value.elem x).toE = x := rfl
-
 /-! ## Bits -/
-
-theorem eBits_min (x : E) (shift width : Nat) : eBits x shift (min width 255) = eBits x shift width := by
-  unfold eBits
-  by_cases h : 64 ≤ width
-  · have h' : 64 ≤ min width 255 := Nat.le_min.mpr ⟨h, by omega⟩
-    simp only [ge_iff_le, h, h', ↓reduceIte]
-  · rw [Nat.min_eq_left (by omega)]
 
 theorem bits_spec {r : Recorder} (hg : Good r) {v : Nat} (hv : v < r.nodes.size) (shift width : Nat) :
     ScalarSpec env (Channel.bits (S := Nat) (M := RecordM) v shift width) r (eBits (valE env r v) shift width) := by
@@ -80,12 +71,6 @@ theorem rel_scalars {r : Recorder} (hg : Good r) (hr : w.Le (valOf env r)) :
         · exact ha1
         · exact hl1 x hx
       · simp only [List.map_cons, ha2, hl2]
-
-theorem rel_length {α β : Type} [Rel α β] : ∀ {l : List α} {l' : List β}, Rel.R w l l' → l.length = l'.length
-  | [], [], _ => rfl
-  | _ :: _, _ :: _, h => by
-    cases h with
-    | cons _ h2 => simp only [List.length_cons, rel_length h2]
 
 /-! ## The ring switch's weight -/
 

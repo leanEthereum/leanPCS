@@ -107,7 +107,7 @@ theorem always_recorded_tailQ_block (inst : Instance) (hf : inst.spec.fold = .bl
         simp only [List.append_nil]; exact mem_commitQueries_append_right (mem_commitQueries_append_left he)
     · rw [e3, e4, challengeOf_stateOf, challengeOf_stateOf]
   rw [PcsUse.recorded_map] at h
-  refine (always_of_map h).mono fun p ⟨d3, d4, h3, h4, e3⟩ r hr ↦ ⟨d3, d4, h3, h4, ?_⟩
+  refine (PcsUse.always_of_map h).mono fun p ⟨d3, d4, h3, h4, e3⟩ r hr ↦ ⟨d3, d4, h3, h4, ?_⟩
   rw [hr, Option.map_some] at e3
   exact Option.some.inj e3
 

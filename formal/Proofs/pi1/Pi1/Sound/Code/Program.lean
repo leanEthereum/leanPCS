@@ -305,7 +305,6 @@ theorem layout_fits (shape : Shape) : (layout shape).Fits (rounds shape) := by
     simp [show j ≠ 0 by omega, show ¬ j < c2Round shape by omega, show j ≠ c2Round shape by omega,
       show j ≠ c2Round shape + 1 by omega, Draw.count, this]
 
-
 end Pi1.Sound.Code
 
 end

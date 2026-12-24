@@ -230,7 +230,6 @@ theorem claimSeed_le {shape : Shape} (hv : shape.Valid) : blocks (90 + 24 * shap
   have h7 : blocks (90 + 24 * 32) = 7 := by decide
   omega
 
-
 section Counts
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}

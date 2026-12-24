@@ -1,6 +1,7 @@
 module
 
 public import Membership.Soundness.Core
+public import PcsUse.Honest
 
 /-!
 # Membership's knowledge soundness, from the PCS layer's bounds
@@ -41,17 +42,6 @@ theorem bounds_eq (Q : Nat) :
   generalize LeanPcs.extractionBound (Q + 2 ^ 33) = b
   ring
 
-/-- **A probability is at most one.** -/
-theorem Pr_le_one {α : Type} (c : Rpm.Coins α) (p : α → Prop) : Rpm.Pr c p ≤ 1 := by
-  induction c with
-  | pure a =>
-    simp only [Rpm.Pr_pure]
-    split_ifs <;> norm_num
-  | query n k ih =>
-    rw [Rpm.Pr_query, div_le_one (by positivity), List.sum_ofFn]
-    calc ∑ i, Rpm.Pr (k i) p ≤ ∑ _i : Fin (n + 1), (1 : Rat) := Finset.sum_le_sum fun i _ ↦ ih i
-      _ = (n : Rat) + 1 := by simp
-
 /-- From `2^126` calls on, `ksBound` is at least one. -/
 theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 126) : 1 ≤ Security.Membership.ksBound Q := by
   have hQ' : (2 : Rat) ^ 126 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQ
@@ -82,13 +72,9 @@ theorem knowledgeSoundness_of_needs (h : Needs pcsExt) :
     refine (Pr_or_le _ _ _).trans ((add_le_add le_rfl (Pr_or_le _ _ _)).trans ?_)
     exact add_le_add (h.frame adversary Q hQ hQ') (add_le_add (h.pcs adversary Q hQ hQ')
       (h.chain _ _ _ _ (card_bad₁ ing) (card_bad₂ ing) (card_bad₃t ing) (card_bad₃r ing) adversary Q hQ hQ'))
-  · exact (Pr_le_one _ _).trans (one_le_ksBound hQ')
+  · exact (PcsUse.Honest.Pr_le_one _ _).trans (one_le_ksBound hQ')
 
 end Membership.Soundness
-
-/-- info: 'Membership.Soundness.Pr_le_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.Pr_le_one
 
 /-- info: 'Membership.Soundness.one_le_ksBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

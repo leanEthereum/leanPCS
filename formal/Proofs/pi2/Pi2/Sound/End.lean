@@ -91,7 +91,7 @@ theorem pi2Sound_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : A
     exact (add_le_add (add_le_add (Pr_openingsBroken_le (fun st ↦ alg.shaped hd st) program adversary hb)
       (needs.setup d hd program adversary Q hb hQ)) (needs.chain d hd program adversary Q hb hQ)).trans
       (bounds_le fold Q)
-  · exact (Pr_le_one _ _).trans (one_le_pi2Bound fold hQ)
+  · exact (PcsUse.Honest.Pr_le_one _ _).trans (one_le_pi2Bound fold hQ)
 
 end Pi2.Sound
 

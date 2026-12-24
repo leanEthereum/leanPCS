@@ -374,7 +374,6 @@ theorem fixedWeights_independent (c : Fin (2 ^ 7) → E) (hc : ∀ v, c v = 0 �
   obtain ⟨⟨a, j⟩, rfl⟩ := (cubeSplit 3 4).surjective v
   simp only [cubeSplit_apply, hbits, hbits0, Bool.false_eq_true, ↓reduceIte]
 
-
 /-! ## Packing and the skip nodes (leanerVM's `Protocol/Flock.lean`) -/
 
 /-- A cell of `K` is its bits packed by the powers of `x`: `a = Σ_{i < 64} a_i · x^i`. -/

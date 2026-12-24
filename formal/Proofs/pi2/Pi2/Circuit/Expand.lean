@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Circuit.XSem
+public import Pi1.Graph.Basic
 public import Pi2.Circuit.Nodes
 public import Common.FieldLaws
 
@@ -268,12 +269,6 @@ theorem symMul_res {r : Rec} (hg : Good r) {a b : Nat} {x y : E} (ha : ValE iv P
     rw [← hca cx rfl, ← hcb cy rfl]
     exact symConst_res iv P S hg _
 
-theorem eBits_min (x : E) (shift width : Nat) : eBits x shift (min width 255) = eBits x shift width := by
-  unfold eBits
-  by_cases h : width ≤ 255
-  · rw [min_eq_left h]
-  · rw [min_eq_right (by omega), ite_eq_left (by omega : (255 : Nat) ≥ 64), ite_eq_left (by omega : width ≥ 64)]
-
 /-- **`Sym::bits`.** -/
 theorem symBits_res {r : Rec} (hg : Good r) {v : Nat} {x : E} (hv : ValE iv P S r v x) (shift width : Nat) :
     Res iv P S (symBits v shift width) r (eBits x shift width) := by
@@ -291,7 +286,7 @@ theorem symBits_res {r : Rec} (hg : Good r) {v : Nat} {x : E} (hv : ValE iv P S 
     have := hv.1
     refine symNew_res iv P S hg _ (by simp [operandsOf]; omega) ?_
     show Value.elem (eBits ((valuesOf default r.nodes iv P S)[v]!).toE shift (min width 255)) = _
-    rw [show (valuesOf default r.nodes iv P S)[v]! = Val iv P S r v from rfl, hv.2, eBits_min]
+    rw [show (valuesOf default r.nodes iv P S)[v]! = Val iv P S r v from rfl, hv.2, Pi1.Graph.eBits_min]
     rfl
 
 /-- **Repeated squaring** (`Spec.Pi1.Tower.frob`). -/
@@ -846,7 +841,6 @@ theorem expand_sound (graph : Graph) (pi1 : Pi1Record) (hnodes : pi1.nodes = gra
       rfl
 
 end Pi2.Circuit
-
 
 end
 

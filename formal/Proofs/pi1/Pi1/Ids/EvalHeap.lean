@@ -382,7 +382,6 @@ theorem qTerms_eval (S : Shape) (c2 : Stk) (ev : Column → List E → E) (w : L
     rw [e1]
     ring_nf
 
-
 theorem qTermsR_get (column : ℕ → Column) (w : List E) :
     ∀ (sizes : List ℕ) (k : ℕ) (sc : E), ∀ i < sizes.length,
       ∃ tm ∈ qTermsR column w sizes k sc, tm.column = column (k + i) ∧ tm.point = w.take (sizes.getD i 0)

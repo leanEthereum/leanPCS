@@ -67,7 +67,6 @@ theorem coeffs_eq_zero {n : ℕ} (cf : Fin n → F) {ι : Type*} [Fintype ι] (f
 
 end Vanish
 
-
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
 /-- `padS(t) = t² + t`, the padding point's image (`(s + t)(s + t + 1) = padS(s) + padS(t)` in characteristic 2). -/

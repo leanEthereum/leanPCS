@@ -95,14 +95,6 @@ theorem chain {a p1 p2 p3 b e1 e2 e3 e4 : ℝ≥0∞} (h1 : a ≤ p1 + e1) (h2 :
 #guard_msgs in
 #print axioms refuse_close
 
-/-- info: 'LeanPcs.Zk.Masked.romWorld_eq_romWorldE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms romWorld_eq_romWorldE
-
-/-- info: 'LeanPcs.Zk.Masked.envOf_callsAtMost' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms envOf_callsAtMost
-
 end LeanPcs.Zk.Masked
 
 end

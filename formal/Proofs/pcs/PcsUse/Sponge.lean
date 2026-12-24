@@ -376,6 +376,17 @@ theorem always_map {α β : Type} {P : β → Prop} {f : α → β} {c : Rpm.Com
   rw [map_eq_bind_pure_comp]
   exact always_bind h fun _ ha ↦ ha
 
+/-- `Always` through a map, back. -/
+theorem always_of_map {α β : Type} {f : α → β} {P : β → Prop} :
+    ∀ {c : Rpm.Comp α}, Always (f <$> c) P → Always c fun a ↦ P (f a)
+  | .pure _, h => h
+  | .query _ k, h => fun r ↦ always_of_map (c := k r) (h r)
+
+/-- Every path ends in a value. -/
+theorem always_true {α : Type} : ∀ c : Rpm.Comp α, Always c fun _ ↦ True
+  | .pure _ => trivial
+  | .query _ k => fun r ↦ always_true (k r)
+
 /-- **A recorded sequence**: what the first part's record satisfies, the second's continues. -/
 theorem always_recorded_bind {α β : Type} {P : α × Rpm.Log → Prop} {Q : β × Rpm.Log → Prop}
     {c : Rpm.Comp α} {f : α → Rpm.Comp β} (h : Always (recorded c) P)

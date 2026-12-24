@@ -79,14 +79,6 @@ def P5z : Prop := ∀ t, W.Peeled t
 
 variable {K : Type*} [Field K] [Fintype Row] [DecidableEq Row]
 
-/-- `(X + ℓ c)(X + ℓ σc)`: the denominator of cell `c`'s edge. -/
-noncomputable def edgeDen (ℓ : Cell Row → K) (c : Cell Row) : K[X] := (X + C (ℓ c)) * (X + C (ℓ (W.σ c)))
-
-/-- A term's denominator: the product of its owned edges' denominators. -/
-noncomputable def termDen (ℓ : Cell Row → K) : Term Row → K[X]
-  | .inl r => W.edgeDen ℓ (r, 0) * W.edgeDen ℓ (r, 2)
-  | .inr k => W.edgeDen ℓ (W.pinCell k)
-
 end Wiring
 
 /-- **The merge by `θ ∉ K`** (`docs/membership.md` §5, "Merging by `Y³`"), on cleared numerators: `a + θ b = 0`

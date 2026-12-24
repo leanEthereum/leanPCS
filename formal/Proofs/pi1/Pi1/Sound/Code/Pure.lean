@@ -220,7 +220,6 @@ def lineariseE (tuple : List Form) (weights : List E) (sent : Array (Option E)) 
     ((0 : E), (#[] : Array (Nat × E)))
   (acc.1, acc.2.toList)
 
-
 /-- `linearise`'s `add` on the columns alone. -/
 def addColE (cols : Array Nat) (column : Nat) : Array Nat :=
   match cols.findIdx? (· == column) with
@@ -294,7 +293,6 @@ def tablePartE (t : KeccakVm.Table) (logHeight : Nat) (weights : List E) (beta :
   let (pull, push, rels) := foldReads (flushStepE t pt weights beta sent) (flushReadsE (sentPatternE t))
     (t.flushes.pull.zip t.flushes.push) ((1 : E), (1 : E), rels) (vals.drop n)
   ((⟨pull, push, sent⟩, rels.toList), vals.drop (tableReadsE t))
-
 
 /-- `quotient_terms(column, sizes, w, scale)`. -/
 def quotientTermsE (column : Nat → Column) (sizes : List Nat) (w : List E) (scale : E) : List (Term E) :=
@@ -375,7 +373,6 @@ def weightAtE (claim : Combined E) (layout : StackLayout) (r : List E) (baseId :
   let rowsDone := acc.1.foldl (weightRowStepE claim baseId ringMap) ((0 : E), acc.2.2.2.2)
   (acc.2.1.foldl (weightSlotStepE claim layout baseId acc.2.2.1) (rowsDone.1, acc.2.2.2.1, rowsDone.2)).1
 
-
 /-- `pair_point(z)`. -/
 def pairPointE (z : E) : E × E := (z + cantorBeta1 * (z * z + z), z * z + z)
 
@@ -429,7 +426,6 @@ def batchEndE (combined : List (Commitment × Combined E)) (layouts : List (Comm
   let acc := (combined.zip values).zipIdx.foldl (batchStepE layouts ringMap lambda r)
     ((0 : E), (1 : E), (#[] : Array (Commitment × List E × E)))
   (acc.2.2.toList, acc.1 + last)
-
 
 /-- The constraint relation's accumulator: what the sent values give, the terms, the next power of `γ`. -/
 abbrev ConstraintAcc : Type := E × Array (Term E) × E
@@ -492,7 +488,6 @@ def constraintRelationE (shape : Shape) (parts : List (TablePart E)) (publicWord
   let acc := lines.zipIdx.foldl
     (constraintLineStepE shape.logMemory w (vanishingRatioE w 1 shape.constraintVars) gamma t) acc
   ⟨acc.2.1.toList, constraintValue * w[shape.constraintVars]! + acc.1⟩
-
 
 end Pi1.Sound.Code
 

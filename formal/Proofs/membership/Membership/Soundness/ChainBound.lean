@@ -90,7 +90,6 @@ theorem stOfLabel_label (index : LeanPcs.Commitment) {st : Statement} (h : st.we
       List.drop_left' hp, List.drop_left' hy, List.take_of_length_le hr.le]
   · rw [List.drop_left' hP, List.take_left' hp]
 
-
 /-! ## A challenge in its bad set is a bad answer -/
 
 section Main
@@ -210,7 +209,6 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
     exact ctxT_eq kr o3.le
 
 end Main
-
 
 /-! ## The bound -/
 

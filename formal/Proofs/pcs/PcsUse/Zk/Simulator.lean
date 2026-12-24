@@ -37,7 +37,6 @@ set_option linter.concreteInstances false
 open OracleComp OracleSpec
 open scoped ENNReal
 
-
 namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]

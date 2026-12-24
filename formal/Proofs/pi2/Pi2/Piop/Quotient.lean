@@ -117,7 +117,6 @@ theorem quotientPure_value (hall : quotientAll w alpha t sigmaT den cDen ≠ 0) 
 
 end Algebra
 
-
 /-! ## The claim on `Q` from the slots -/
 
 /-- **The value of the claim on `Q` read through the slots** at `(z₀, z₁)`: `scale · (t/w_m) · ((1 + z₀)(1 + z₁) H +

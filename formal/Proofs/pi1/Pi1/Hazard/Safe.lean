@@ -184,15 +184,6 @@ theorem reduceRels_ends (shape : Shape) (hv : shape.validate = true) (pw : List 
   rw [reduceRels_eq_nf shape hv]
   exact nfRels_ends shape pw
 
-/-- **The prefix fails only by exhausting the stream**, at a valid shape. -/
-theorem reduceRels_error (shape : Shape) (hv : shape.validate = true) (pw : List E) (π : KeccakState → Id KeccakState)
-    (c c' : KeccakChannel) (e : Error)
-    (h : Id.run (runC (reduceRels shape pw : ChannelM Id (RelsOut E)) π c) = (.error e, c')) :
-    e = .streamExhausted := by
-  have := reduceRels_ends shape hv pw π c
-  rw [h] at this
-  exact this
-
 /-! ## The relations at `t`: kinds and places -/
 
 /-- **A relation safe to merge**: its kind at `t` and Flock's point `fp`, and placed (`RPlaced`: its terms on one
@@ -449,23 +440,12 @@ theorem prefixFacts_of_relsWith {shape : Shape} (hs : shape ∈ Security.Pi1.sha
   mergeSafe_of_ok hs (publicWords publicInput) π (Id.run (KeccakChannel.initWith π Spec.Pi1.name iv publicInput stream))
     _ out ((relsWith_run π shape iv publicInput stream).symm.trans (Prod.ext h rfl))
 
-/-- **On a stream, the prefix fails only by exhausting it** (`relsWith`), at a valid shape. -/
-theorem relsWith_error {shape : Shape} (hv : shape.validate = true) (π : KeccakState → Id KeccakState)
-    (iv publicInput stream : Bytes) (e : Error)
-    (h : (Id.run (relsWith π shape iv publicInput stream)).1 = .error e) : e = .streamExhausted :=
-  reduceRels_error shape hv (publicWords publicInput) π
-    (Id.run (KeccakChannel.initWith π Spec.Pi1.name iv publicInput stream)) _ e
-    ((relsWith_run π shape iv publicInput stream).symm.trans (Prod.ext h rfl))
-
 end Pi1.Hazard
 
 end
 
 /-- info: 'Pi1.Hazard.reduceRels_ends' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.reduceRels_ends
-
-/-- info: 'Pi1.Hazard.reduceRels_error' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.reduceRels_error
 
 /-- info: 'Pi1.Hazard.outRelsE_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.outRelsE_facts
@@ -475,9 +455,6 @@ end
 
 /-- info: 'Pi1.Hazard.prefixFacts_of_relsWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.prefixFacts_of_relsWith
-
-/-- info: 'Pi1.Hazard.relsWith_error' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.relsWith_error
 
 /-- info: 'Pi1.Hazard.PrefixFacts.colVars_le_batchVarsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.PrefixFacts.colVars_le_batchVarsOf

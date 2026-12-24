@@ -47,15 +47,6 @@ theorem ownsAt_iff (t : Term Row) (x : Cell Row) : OwnsAt W.σ (own W) t x ↔ W
 
 variable {K : Type*} [Field K]
 
-theorem termDen_eq (ℓ : Cell Row → K) (t : Term Row) : W.termDen ℓ t = denom ℓ (mu W.σ (own W) t) := by
-  rw [denom_mu]
-  cases t with
-  | inl r =>
-    have hne : ((r, 0) : Cell Row) ≠ (r, 2) := by simp
-    simp only [own, Wiring.termDen, Wiring.edgeDen]
-    rw [prod_pair hne]
-  | inr k => simp [own, Wiring.termDen, Wiring.edgeDen]
-
 /-- **The pole theorem's induction**: with `B`'s numerator zero, every peeled term has no error. -/
 theorem errors_zero_of_peeled {ℓ : Cell Row → K} (hℓ : Function.Injective ℓ) {ε : Term Row → K}
     (hN : numB ℓ (fun _ => 2) W.σ (own W) ε = 0) {t : Term Row} (ht : W.Peeled t) : ε t = 0 := by

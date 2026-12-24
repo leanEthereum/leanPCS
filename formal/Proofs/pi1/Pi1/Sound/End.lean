@@ -82,17 +82,6 @@ theorem knowledgeSoundness_le {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode
   refine (PcsUse.Pr_run_or_le _ _ _).trans (add_le_add ?_ (hr deployment hd hval adversary Q h))
   exact Pr_setupNotExtracted_le deployment adversary h hQ hs
 
-/-- **A probability is at most one.** -/
-theorem Pr_le_one {α : Type} (c : Rpm.Coins α) (p : α → Prop) : Rpm.Pr c p ≤ 1 := by
-  induction c with
-  | pure a =>
-    simp only [Rpm.Pr_pure]
-    split_ifs <;> norm_num
-  | query n k ih =>
-    rw [Rpm.Pr_query, div_le_one (by positivity), List.sum_ofFn]
-    calc ∑ i, Rpm.Pr (k i) p ≤ ∑ _i : Fin (n + 1), (1 : Rat) := Finset.sum_le_sum fun i _ ↦ ih i
-      _ = (n : Rat) + 1 := by simp
-
 /-- The stack's offset after its blocks: the sum of their sizes. -/
 theorem foldl_offset : ∀ (l : List (Spec.Pi1.Column × Nat × Nat)) (bs : List (Spec.Pi1.Column × Nat × Nat × Nat))
     (o : Nat), (l.foldl (fun (acc : List (Spec.Pi1.Column × Nat × Nat × Nat) × Nat) (p : Spec.Pi1.Column × Nat × Nat) ↦
@@ -144,7 +133,7 @@ theorem knowledgeSoundness_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode
   by_cases hQ : Q < 2 ^ 136
   · exact (knowledgeSoundness_le deployment hv decode hr hd hval (setupShape_valid _ hd) adversary h
       (lt_trans hQ (by norm_num))).trans (harith deployment hd Q hQ)
-  · exact (Pr_le_one _ _).trans (one_le_ksBound (Nat.le_of_not_lt hQ))
+  · exact (PcsUse.Honest.Pr_le_one _ _).trans (one_le_ksBound (Nat.le_of_not_lt hQ))
 
 end Pi1.Sound
 

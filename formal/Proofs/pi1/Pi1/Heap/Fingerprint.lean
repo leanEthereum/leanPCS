@@ -82,7 +82,6 @@ open CompPoly CMlPolynomialEval
 
 variable {R : Type*} [CommRing R] {n : ℕ}
 
-
 end
 end LeanVM.Protocol.Eq4
 

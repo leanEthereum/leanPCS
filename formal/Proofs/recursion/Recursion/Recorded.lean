@@ -401,28 +401,6 @@ theorem recordedKnowledgeSoundness :
 
 /-! ## The recursion's π1 check -/
 
-/-- **The recursion's π1 check is `recordedAcceptsWith` at Keccak-f[1600].** -/
-theorem pi1Accepts_eq (deployment : Security.Pi1.Deployment) (setup : LeanPcs.Commitment)
-    (attempt : Security.Pi1.Attempt) :
-    Security.Recursion.pi1Accepts deployment setup attempt =
-      Security.Pi1.recordedAcceptsWith Spec.Frame.keccakPermutation deployment setup attempt := by
-  have hφ : ∀ {α β : Type} (x : Id α) (f : α → Id β),
-      (pure (Id.run (x >>= f)) : Rpm.Comp β) = pure (Id.run x) >>= fun a ↦ pure (Id.run (f a)) := by
-    intro α β x f
-    rw [pure_bind]
-    rfl
-  have hiv : (pure (Spec.Pi1.contractIv deployment.shape deployment.programIv setup) : Rpm.Comp Bytes) =
-      Spec.Pi1.contractIvWith Spec.Frame.keccakPermutation deployment.shape deployment.programIv setup :=
-    contractIvWith_natural (m := Id) (n := Rpm.Comp) (fun x ↦ pure (Id.run x)) (fun _ ↦ rfl) hφ keccakPerm _ _ _
-  have hrun : ∀ iv, (pure ((Spec.Pi1.record deployment.shape setup).run iv attempt.publicInput attempt.stream) :
-      Rpm.Comp (Option (List Bytes))) =
-      (Spec.Pi1.record deployment.shape setup).runWith Spec.Frame.keccakPermutation iv attempt.publicInput
-        attempt.stream :=
-    fun iv ↦ runWith_natural (m := Id) (n := Rpm.Comp) (fun x ↦ pure (Id.run x)) (fun _ ↦ rfl) hφ keccakPerm _ _ _ _
-  unfold Security.Recursion.pi1Accepts Security.Pi1.recordedAcceptsWith
-  rw [← hiv, pure_bind, ← hrun, pure_bind]
-  rfl
-
 end Recursion.Recorded
 
 end
@@ -441,6 +419,3 @@ end
 
 /-- info: 'Recursion.Recorded.recordedKnowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Recursion.Recorded.recordedKnowledgeSoundness
-
-/-- info: 'Recursion.Recorded.pi1Accepts_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Recorded.pi1Accepts_eq

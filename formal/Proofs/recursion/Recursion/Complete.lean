@@ -13,7 +13,6 @@ public import Recursion.Complete.Needs.End
 public import Recursion.Complete.Needs.ChainBlockProb
 public import Recursion.Complete.Main
 
-
 /-!
 # The recursion's completeness
 

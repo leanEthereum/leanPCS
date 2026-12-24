@@ -45,11 +45,6 @@ variable {ε α β : Type}
 
 end AlwaysR
 
-theorem always_of_map {α β : Type} {f : α → β} {P : β → Prop} :
-    ∀ {c : Rpm.Comp α}, Always (f <$> c) P → Always c fun a ↦ P (f a)
-  | .pure _, h => h
-  | .query _ k, h => fun r ↦ always_of_map (c := k r) (h r)
-
 /-- A transcript's part is in the transcript. -/
 theorem sub_right (T T' : PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' := fun _ h ↦ List.mem_append_right _ h
 
@@ -133,7 +128,7 @@ theorem always_recorded_chalsBody' (lab : Bytes) (ws ts xs : List E) :
   have h2' : Always (recorded (Membership.Soundness.chalsBody Rpm.queryPermutation lab ws ts xs))
       fun p ↦ p.1.isSome := by
     rw [← PcsUse.fst_recorded (Membership.Soundness.chalsBody Rpm.queryPermutation lab ws ts xs)] at h2
-    exact always_of_map h2
+    exact PcsUse.always_of_map h2
   refine (always_and h1 h2').mono fun p ⟨hb, hs⟩ ↦ ?_
   obtain ⟨ch, hch⟩ := Option.isSome_iff_exists.mp hs
   exact ⟨ch, hch, hb ch hch⟩
@@ -223,7 +218,7 @@ theorem alwaysR_of_alwaysE {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P : ε �
   unfold AlwaysR
   unfold AlwaysE at h
   rw [← PcsUse.fst_recorded x.run] at h
-  exact always_of_map h
+  exact PcsUse.always_of_map h
 
 /-- `T`'s data at the deployed index is `tData`'s. -/
 theorem tdAt_eq (st : Statement) (cs : Array K) (padding : List K) (α : E) :
@@ -332,7 +327,7 @@ theorem alwaysR_proveOf (hW : wiringCheck = true) {choice : Security.Membership.
 theorem always_recorded_of {α : Type} {c : Rpm.Comp α} {P : α → Prop} (h : Always c P) :
     Always (recorded c) fun p ↦ P p.1 := by
   rw [← PcsUse.fst_recorded c] at h
-  exact always_of_map h
+  exact PcsUse.always_of_map h
 
 theorem always_recorded_checkTWith (index : LeanPcs.Commitment) (att : Security.Frame.Attempt) :
     Always (recorded (checkTWith Rpm.queryPermutation index att)) fun p ↦
@@ -384,7 +379,7 @@ theorem alwaysR_of_always {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P : Excep
     AlwaysR x fun r _ ↦ P r := by
   unfold AlwaysR
   rw [← PcsUse.fst_recorded x.run] at h
-  exact always_of_map h
+  exact PcsUse.always_of_map h
 
 theorem alwaysR_and {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → PermutationTranscript → Prop}
     (h1 : AlwaysR x P) (h2 : AlwaysR x Q) : AlwaysR x fun r T ↦ P r T ∧ Q r T :=

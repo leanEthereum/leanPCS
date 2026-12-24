@@ -47,7 +47,6 @@ def stacksOf (c1w fw : Array K) (c2 : C2Data) : Commitment → Array K
   | .c2 => c2.words
   | .setup => fw
 
-
 section Phases
 
 variable {m : Type → Type} [Monad m] (fs : KeccakState → m KeccakState)

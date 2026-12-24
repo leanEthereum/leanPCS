@@ -64,7 +64,6 @@ theorem sim_grouped {w : Val} (n : Nat) {weights : Array Nat} {weights' : Array 
   · rel_up hw3
     exact sim_mul (rel_arr_getElem! Rel.default (by assumption) _) hs
 
-
 /-! ## The ring switch's target -/
 
 theorem sim_targetPairs {w : Val} (j : Nat) {f t : Nat} {f' t' : E} (hf : Rel.R w f f') (ht : Rel.R w t t') :
@@ -128,7 +127,6 @@ theorem sim_target {w : Val} {slices map : List Nat} {slices' map' : List E} (hs
   match roots, roots', hn' with
   | [], [], _ => exact sim_zero
   | _ :: _, _ :: _, .cons hr _ => exact SimAt.pure hr
-
 
 macro_rules | `(tactic| sgroup) => `(tactic| ((refine SimAt.bind (sim_grouped _ ?_ (fun _ _ hw ↦ ?_)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | srel | (rel_up hw; sauto) | rel_up hw'))
 

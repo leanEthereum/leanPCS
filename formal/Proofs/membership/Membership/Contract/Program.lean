@@ -331,7 +331,6 @@ set_option maxRecDepth 100000 in
 theorem checkId_eq : checkId.map (fun c ↦ [c]) = some Spec.Membership.Data.graph.nonzero := by
   decide +kernel
 
-
 /-- info: 'Membership.Contract.Program.reduceIds_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Membership.Contract.Program.reduceIds_eq
 

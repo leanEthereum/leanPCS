@@ -197,7 +197,6 @@ theorem expG_cost {adversary : Security.Membership.CompletenessAdversary} {Q : �
     · exact costE_throw _ _
   exact costE_mono h hle
 
-
 /-! ## Stops -/
 
 /-- A stop at `f` is not a stop at `g ≠ f`. -/

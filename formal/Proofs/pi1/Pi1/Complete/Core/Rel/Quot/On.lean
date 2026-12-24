@@ -190,7 +190,6 @@ theorem quotientOn_exact {sizes : List ℕ} {base g cap count : ℕ} {piece : �
   rintro i ⟨k, hk, rfl⟩
   rw [one_mul, getD_ofFn _ (Nat.add_lt_of_lt_sub' hk), hq _ (Nat.le_add_right _ _)]
 
-
 end Pi1.Complete.Core.Quot
 
 end

@@ -82,7 +82,6 @@ theorem constraint_holds_exact (st : Stacks) (shape : Shape) (parts : List (Tabl
     lift_mul t h1 hn, getElem!_digitsE t hn, hvalue]
   ring
 
-
 /-! ## From the parts' exact numerators -/
 
 theorem nov_sum (s k : ℕ) : ∀ (fs : List (ℕ → E)),

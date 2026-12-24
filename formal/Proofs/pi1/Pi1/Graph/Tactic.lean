@@ -55,7 +55,6 @@ class Rel.Data (α : Type) [Rel α α] : Prop where
 
 instance {α : Type} : @Rel.Data α Rel.refl' := @Rel.Data.mk α Rel.refl' (fun h ↦ h) (fun _ _ ↦ rfl)
 instance : Rel.Data Nat := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
-instance : Rel.Data Bool := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
 instance : Rel.Data E := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
 instance : Rel.Data Column := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
 instance : Rel.Data Commitment := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩

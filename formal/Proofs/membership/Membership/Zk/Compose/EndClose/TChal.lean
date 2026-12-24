@@ -254,7 +254,6 @@ theorem twoCalls_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (data : Byte
   rw [hdist2.prEvent_eq, prEvent_map]
   exact le_rfl
 
-
 /-! ## The two calls' inputs after a fresh answer -/
 
 /-- **`H` holds no answer at the two blocks' message** of some bytes, at states. -/

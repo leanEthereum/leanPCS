@@ -8,7 +8,7 @@ import Mathlib.Tactic.Linarith
 # π2 failing, off two events
 
 π2 failing is a leanPCS break or a challenge in its bad set (`fails_imp`); probabilities add (`Pr_or_le`) and are at
-most one (`Pr_le_one`); from `2^128` calls on, `pi2Bound` is at least one (`one_le_pi2Bound`).
+most one (`PcsUse.Honest.Pr_le_one`); from `2^128` calls on, `pi2Bound` is at least one (`one_le_pi2Bound`).
 -/
 
 @[expose] public section
@@ -30,17 +30,6 @@ theorem Pr_or_le {α : Type} (c : Rpm.Coins α) (p q : α → Prop) :
     refine div_le_div_of_nonneg_right ?_ (by positivity)
     rw [List.sum_ofFn, List.sum_ofFn, List.sum_ofFn, ← Finset.sum_add_distrib]
     exact Finset.sum_le_sum fun i _ ↦ ih i
-
-/-- **A probability is at most one.** -/
-theorem Pr_le_one {α : Type} (c : Rpm.Coins α) (p : α → Prop) : Rpm.Pr c p ≤ 1 := by
-  induction c with
-  | pure a =>
-    simp only [Rpm.Pr_pure]
-    split_ifs <;> norm_num
-  | query n k ih =>
-    rw [Rpm.Pr_query, div_le_one (by positivity), List.sum_ofFn]
-    calc ∑ i, Rpm.Pr (k i) p ≤ ∑ _i : Fin (n + 1), (1 : Rat) := Finset.sum_le_sum fun i _ ↦ ih i
-      _ = (n : Rat) + 1 := by simp
 
 theorem roundError_ge (fold : Fold) : (2 ^ 43 + 2 ^ 41) / 2 ^ 192 ≤ pi2RoundError fold := by
   cases fold <;> norm_num [pi2RoundError]

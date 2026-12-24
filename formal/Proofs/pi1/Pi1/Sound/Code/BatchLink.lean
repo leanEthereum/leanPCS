@@ -136,11 +136,9 @@ theorem batch_eq (combined : List (Commitment × Combined E)) (layouts : List (C
       (sumcheckPairsE (batchTargetE combined lambda) 2 (batchVarsOf layouts) rs).1[j]!)) (fun _ _ ↦ by simp)]
     simp [batchVarsOf]
 
-
 end Pi1.Sound.Code
 
 end
-
 
 /-- info: 'Pi1.Sound.Code.batch_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

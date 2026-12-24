@@ -123,19 +123,11 @@ theorem foldl_max_ge' {α : Type} (g : ℕ → α → ℕ) (hg : ∀ d a, d ≤ 
   | [], _ => le_rfl
   | a :: l, d => (hg d a).trans (foldl_max_ge' g hg l _)
 
-theorem foldl_max_mono {α : Type} (g : ℕ → α → ℕ) (hm : ∀ d d' a, d ≤ d' → g d a ≤ g d' a) :
-    ∀ (l : List α) (d d' : ℕ), d ≤ d' → l.foldl g d ≤ l.foldl g d'
-  | [], _, _, h => h
-  | a :: l, d, d', h => foldl_max_mono g hm l _ _ (hm d d' a h)
-
 /-- The fold of `Spec.Pi1.tupleDegree` over a form's terms. -/
 def termsDeg (d : ℕ) (f : Form) : ℕ := f.terms.foldl (fun d (mc : List ℕ × E) ↦ if mc.2 ≠ 0 then max d mc.1.length else d) d
 
 theorem termsDeg_ge (d : ℕ) (f : Form) : d ≤ termsDeg d f :=
   foldl_max_ge' _ (fun d mc ↦ by split_ifs <;> omega) _ _
-
-theorem termsDeg_mono (f : Form) {d d' : ℕ} (h : d ≤ d') : termsDeg d f ≤ termsDeg d' f :=
-  foldl_max_mono _ (fun d d' mc h ↦ by split_ifs <;> omega) _ _ _ h
 
 theorem term_le_termsDeg (f : Form) : ∀ mc ∈ f.terms, mc.2 ≠ 0 → ∀ d, mc.1.length ≤ termsDeg d f := by
   unfold termsDeg

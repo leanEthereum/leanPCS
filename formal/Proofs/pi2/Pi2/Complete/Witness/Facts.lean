@@ -80,7 +80,6 @@ theorem portsKindOk_spec {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Gr
   | root _ => cases hk
   | element _ => cases hk
 
-
 /-! ## At a deployment -/
 
 theorem planAt_eq (fold : Fold) (pi1Shape : Spec.Pi1.Shape) (programIv : Bytes) (s : LeanPcs.Commitment) :
@@ -171,7 +170,6 @@ theorem reads_honest (hacc : acceptsCheck rows graph iv = true)
   rw [hblock 0 (by decide), hblock 1 (by decide), hblock 2 (by decide)]
   match claims, h3 with
   | [c0, c1, c2], _ => simp
-
 
 /-- **π2's relation with every public term on the honest witness**, the scalars the public input's words and the
 claims' hashes' limbs. -/

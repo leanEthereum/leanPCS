@@ -62,11 +62,6 @@ theorem and {p : Option α} (h₁ : Holds p Q) (h₂ : Holds p R) : Holds p fun 
 
 end Holds
 
-/-- `xs[i]?` holds what `Q` says of every element. -/
-theorem holds_getElem? {α : Type} {Q : α → Prop} (xs : List α) (i : Nat) (h : ∀ x ∈ xs, Q x) : Holds xs[i]? Q := by
-  intro a ha
-  exact h a (List.mem_of_getElem? ha)
-
 /-! ## Lookups -/
 
 theorem NodeTree.mem_insert {e : Nat × Node} {key idx : Nat} {n : Node} {t : NodeTree} :
@@ -200,8 +195,6 @@ theorem mul_val (a b : Nat) : Holds (mul ix a b) fun k ↦ V k = V a * V b := by
       · rw [min_eq_right hle, max_eq_left hle, mul_comm]
 
 omit hg in
-theorem isWord_of_constAt {a : Nat} {c : E} (h : constAt ix a = some c) : isWord L a = true := by
-  simp [isWord, constAt_spec hix h]
 
 /-- **A sum**: a value node, given value nodes. -/
 theorem add_spec {a b : Nat} (ha : isWord L a = true) (hb : isWord L b = true) :

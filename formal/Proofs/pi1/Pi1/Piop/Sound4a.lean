@@ -306,7 +306,6 @@ theorem doneFits_last : ∀ (rs : List Compose.RoundSpec) (r : Compose.RoundSpec
   | _ :: rs, _, [], _, h => by
     rcases rs with _ | ⟨y, rs⟩ <;> exact h.2.2.elim
 
-
 end Sound
 
 end States

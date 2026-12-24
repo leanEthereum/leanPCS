@@ -182,15 +182,6 @@ theorem liftE_cost {α : Type} (c : Rpm.Comp α) (B : Nat)
       refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
         simp only [envCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
 
-/-- **A distinguisher's environment makes as many calls as the distinguisher.** -/
-theorem envOf_callsAtMost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) : (envOf distinguisher).CallsAtMost Q := by
-  intro commitment proof
-  simp only [envOf, ZeroKnowledgeChoice.toEnv, map_eq_bind_pure_comp, bind_assoc,
-    Function.comp_apply, pure_bind]
-  refine liftE_bind_cost _ Q _ hD _ fun choice rest h ↦ ?_
-  exact liftE_bind_cost _ rest _ (h commitment) _ fun pd left h' ↦ liftE_cost _ _ (h' proof)
-
 /-! ## The Merkle-lazy prover -/
 
 /-- A uniform lane, from one coin with `2^64` answers. -/
@@ -475,12 +466,6 @@ theorem embedE_liftE {α : Type} (c : Rpm.Comp α) : embedE (liftE c) = lazyOps.
     rw [embedE_bind]
     refine congrArg₂ (· >>= ·) ?_ (funext ih)
     rcases q with n | x | y <;> simp [embedE, askEnv, askE, askL]
-
-/-- **A distinguisher's environment in the game** is its lift, its choice read as an
-environment's. -/
-theorem embedE_envOf (distinguisher : ZeroKnowledgeDistinguisher) :
-    embedE (envOf distinguisher) = ZeroKnowledgeChoice.toEnv <$> lazyOps.lift distinguisher := by
-  rw [envOf, embedE_map, embedE_liftE]
 
 /-- **A property of the game's computations holds of every environment's**, if it holds of a
 returned value and of an environment's query (`askE`) and is kept by sequencing. -/

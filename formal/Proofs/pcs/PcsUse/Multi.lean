@@ -401,7 +401,6 @@ theorem openings_extracted_lt (extractor : LeanPcs.CommitmentExtractor)
 
 end Openings
 
-
 /-! ## The verdicts' length -/
 
 section Length

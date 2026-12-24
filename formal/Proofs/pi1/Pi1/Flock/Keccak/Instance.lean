@@ -35,4 +35,3 @@ theorem dBoundK_le (κ j i : ℕ) : dBoundK κ j i ≤ 15 := by
 end UniKeccakSound.KF
 
 end
-

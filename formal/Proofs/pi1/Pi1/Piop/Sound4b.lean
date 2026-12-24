@@ -35,7 +35,6 @@ variable (hzb : ∀ (fd : Done) (x y : UMsg × List E), fd.length = 28 + κ → 
   (hpolys : ∀ (s : St) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
     fd.length = 28 + κ → I.polys s c1 ch (fd ++ [x]) c2 = I.polys s c1 ch (fd ++ [y]) c2)
 
-
 include hzb hpolys in
 /-- **`C2`'s round, `t` and `f_0 … f_3`**: the identities' Schwartz–Zippel and the merge polynomial at `t`, the
 ring map's first four bad sets. -/
@@ -373,7 +372,6 @@ noncomputable def uniPiopK4 (n0 : ℕ) : RbrPiop (rec4Rounds n0 κ I.nV np) St S
 end Sound
 
 end States
-
 
 end Pi1.Piop
 

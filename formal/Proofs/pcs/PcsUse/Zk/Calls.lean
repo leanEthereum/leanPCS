@@ -56,7 +56,6 @@ theorem shakePad_length (msg : List UInt8) :
   rw [Common.padding320_pad_length, hKey, Common.tagSplit_concat (t := shakeTag) (by decide)]
   rfl
 
-
 /-- The bytes of `l` words are `8` a word. -/
 theorem flatMap_toBytes_length (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
   induction l with
@@ -292,7 +291,6 @@ theorem buildTreeH_cost (height L : Nat) (word : LeanVM.Protocol.Compile.Word)
   rw [Array.size_range] at h
   exact h
 
-
 /-- **The out-of-domain point** costs one call for each of its `n` coordinates. -/
 theorem oodPointWith_cost (shape : Shape) (root : Digest320) :
     Common.QueryCostAtMost (oodPointWith F shape root) w shape.n := by
@@ -418,7 +416,6 @@ theorem openH_cost (root : Digest320) (height width row : Nat) (ps : List Nat) (
       exact Nat.add_le_add (Nat.mul_le_mul_right _ hd) (Nat.mul_le_mul_right _ hd)
 
 end Generic2
-
 
 /-! ## A budget for a program -/
 
@@ -587,7 +584,6 @@ theorem sampleQueries_cost (depth count : Nat) :
   sampleQueriesAux_cost depth count count
 
 end Pieces
-
 
 /-! ## The verifier's program -/
 
@@ -801,7 +797,6 @@ theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
 
 end Runs
 
-
 /-! ## The prover's committed leaves -/
 
 /-- **A script commits leaves of at most `L` words.** -/
@@ -895,7 +890,6 @@ theorem levelWordFast_length (κ k R : Nat) (g : Array E) (x : Nat) :
   unfold LeanVM.Prover.levelWordFast LeanVM.Prover.levelWordFast.levelWordOf
   rw [length_flatMap_triple, List.length_range]
 
-
 /-- **The prover's levels** commit leaves of at most `L` words, `L` bounding `3 · 2^(ℓ_i)` on
 every level after the first. -/
 theorem wordsLe_levelsA {L : Nat} :
@@ -969,7 +963,6 @@ theorem wordOf (h : OWordsLe L S) (i : Nat) : (Script.wordOf S i).length ≤ L :
 
 end OWordsLe
 
-
 section Runs2
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
@@ -1034,7 +1027,6 @@ theorem runFromH_cost (fuel L height width : Nat) {α β : Type} {post : α → 
 
 end Runs2
 
-
 /-! ## The levels of a valid shape -/
 
 /-- **What the cost needs of the levels**: at most `7`, each folding at most `6` variables, opening
@@ -1074,7 +1066,6 @@ theorem ladder_crude {shape : Shape} (h : shape.Valid) :
   · rename_i first rest hl
     exact ⟨first, rest, hl, of_decide_eq_true hc⟩
   · exact absurd hc (by simp)
-
 
 /-! ## The commitment and the opening -/
 
@@ -1193,7 +1184,6 @@ theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
         · exact cost_pure _ _
         · exact (zkCommitH_cost logInvRate hv data rest).mono (by omega)
 
-
 /-- **The stopped opening** costs at most the opening's. -/
 theorem proveStopH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.Committed shape)
     (point : Vector E shape.n) (fuel : Nat) :
@@ -1272,7 +1262,6 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
   · split
     · exact cost_pure _ _
     · exact cost_pure _ _
-
 
 /-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
 theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)

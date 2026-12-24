@@ -297,10 +297,6 @@ others are column groups the sumcheck never sees. -/
 def SumcheckTable (j : Fin I.ntab) : Prop :=
   I.constraints j ≠ [] ∨ I.flushes j ≠ [] ∨ I.counts j ≠ []
 
-instance instDecidableSumcheckTable (j : Fin I.ntab) : Decidable (I.SumcheckTable j) :=
-  decidable_of_iff ((I.constraints j).isEmpty = false ∨ (I.flushes j).isEmpty = false ∨
-    (I.counts j).isEmpty = false) (by simp [SumcheckTable])
-
 /-- The sumcheck tables, as a type. -/
 abbrev SumcheckTables : Type := {j : Fin I.ntab // I.SumcheckTable j}
 
@@ -359,12 +355,6 @@ def M3Holds (I : M3Instance) (input : I.Stmt) (q : Column I.μ) : Prop :=
 
 -- The relation is decidable: every clause is a finite check over computable data.
 deriving instance Decidable for M3Holds
-
-/-- The relation completeness starts from: `M3Holds`, and every padding row holds its public row.
-Knowledge soundness extracts `M3Holds` only, since a padding row is free (Proposition
-`prop:pad`). -/
-def M3Honest (I : M3Instance) (input : I.Stmt) (q : Column I.μ) : Prop :=
-  M3Holds I input q ∧ I.PaddingHonest q
 
 end
 end Lv42.Protocol

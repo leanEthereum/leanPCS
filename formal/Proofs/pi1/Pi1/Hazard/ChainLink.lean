@@ -24,12 +24,6 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi
 open PcsUse (Always always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 
-/-- **A mapped computation's paths**: what holds of the map on every path of `f <$> c` holds of `f` on `c`'s. -/
-theorem always_of_map {α β : Type} {P : β → Prop} (f : α → β) :
-    ∀ c : Rpm.Comp α, Always (f <$> c) P → Always c fun a ↦ P (f a)
-  | .pure _, h => h
-  | .query _ k, h => fun r ↦ always_of_map f (k r) (h r)
-
 /-- **An observationally equal run has the same successful results on every path**, recorded. -/
 theorem always_ok_of_obsEq {α : Type} {p q : ChannelM Rpm.Comp α} (h : ObsEq p q) (c : KeccakChannel)
     {G : α → Rpm.Log → Prop}
@@ -39,7 +33,7 @@ theorem always_ok_of_obsEq {α : Type} {p q : ChannelM Rpm.Comp α} (h : ObsEq p
     rw [PcsUse.recorded_map]
     exact always_map hq
   rw [← h Rpm.queryPermutation c, PcsUse.recorded_map] at h1
-  exact always_of_map _ _ h1
+  exact PcsUse.always_of_map h1
 
 variable (shape : Shape) (pw : List E)
 
@@ -57,7 +51,7 @@ theorem always_nf (c : KeccakChannel) (ha : c.absorbed = c.cursor) :
     RoundsTrace (preProg shape pw) (layout shape) L (preRounds shape) [] c xs done c₁ ∧ a = hazardOut shape done)
     (by unfold Ok at h0; exact h0)
   rw [runC_map, PcsUse.recorded_map] at hok
-  refine (always_of_map _ _ hok).mono fun r hr out hout ↦ hr (tf out) ?_
+  refine (PcsUse.always_of_map hok).mono fun r hr out hout ↦ hr (tf out) ?_
   dsimp only
   rw [hout]
   rfl

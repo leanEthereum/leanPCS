@@ -60,10 +60,7 @@ def ReadsOk (fold : Fold) (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop 
       c.segs = segs (input.drop claimBytesLen) 0 0 (blocksOf fold) ∧
       verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.states = some R
 
-/-- Every path ends in a value. -/
-theorem always_true {α : Type} : ∀ c : Rpm.Comp α, Always c fun _ ↦ True
-  | .pure _ => trivial
-  | .query _ k => fun r ↦ always_true (k r)
+export PcsUse (always_true)
 
 theorem always_reduceF (fold : Fold) (inst : Instance) (input : Bytes) :
     Always (reduceF fold inst input) fun p ↦ ∀ R, p.2 = some R → ∃ c P, p.1 = some c ∧

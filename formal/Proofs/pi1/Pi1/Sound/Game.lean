@@ -48,30 +48,8 @@ theorem Pr_bind_le_prefix {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp 
   · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun y hy hq ↦ ?_) zero_le
     exact PcsUse.mem_support_of_always (h r.1 hp) y (support_simulateQ_run'_subset _ _ _ hy) hq
 
-/-- Every path ends in a value. -/
-theorem always_true {α : Type} : ∀ c : Rpm.Comp α, Always c fun _ ↦ True
-  | .pure _ => trivial
-  | .query _ k => fun r ↦ always_true (k r)
-
-theorem cost_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a)
-    (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost b) :
-    (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b) :=
-  PcsUse.queryCostAtMost_bind _ hc hf
-
-theorem cost_pure {α : Type} (x : α) (a : ℕ) :
-    (pure x : Rpm.Comp α).QueryCostAtMost Rpm.permutationCallCost a := trivial
-
-theorem cost_map {α β : Type} {c : Rpm.Comp α} (g : α → β) {a : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) :
-    (g <$> c).QueryCostAtMost Rpm.permutationCallCost a := by
-  rw [map_eq_bind_pure_comp, ← Nat.add_zero a]
-  exact cost_bind hc fun _ ↦ cost_pure _ 0
-
-theorem cost_mono {α : Type} {c : Rpm.Comp α} {a b : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (h : a ≤ b) :
-    c.QueryCostAtMost Rpm.permutationCallCost b :=
-  PcsUse.queryCostAtMost_mono _ hc h
+export PcsUse (always_true)
+export PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 
 /-! ## The game -/
 

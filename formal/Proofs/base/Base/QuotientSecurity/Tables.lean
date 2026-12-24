@@ -95,7 +95,6 @@ theorem eq_prod_of_monic_of_roots {ι : Type*} [Fintype ι] {p : F[X]} (hmon : p
   rw [eval_sub, eval_prod, Finset.prod_eq_zero (Finset.mem_univ i) (by simp), sub_zero]
   exact hroot i
 
-
 end QuotientSecurity
 
 end

@@ -16,7 +16,6 @@ asked, no setup run again): within `seBound k Q`.
 
 @[expose] public section
 
-
 namespace Membership.Se
 
 open Security.Membership (SeQuery seBound ksBound)

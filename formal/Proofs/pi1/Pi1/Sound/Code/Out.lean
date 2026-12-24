@@ -98,7 +98,6 @@ theorem length_sumcheckPairsE (claim : E) (vars : Nat) (rounds : List (List E ×
   · simp only [Array.length_toList, hs, ht]
     simp; omega
 
-
 theorem heapRelationsE_snd (shape : Shape) (active weights : List E) (beta : E) (w : List E) (m : MainRels)
     (rels : Array (Relation E)) :
     (heapRelationsE shape active weights beta w m rels).2 = (leafChunksOf shape).toArray := by
@@ -141,7 +140,6 @@ theorem stack_le_batchVars (shape : Shape) (c : Commitment × StackLayout)
       obtain ⟨h1, h2⟩ := ih (max a y.2.vars)
       exact ⟨le_trans (le_max_left _ _) h1, le_trans (le_max_right _ _) h1, h2⟩
   exact (key _ 0).2 c hc
-
 
 /-! ## The result's openings -/
 
@@ -207,7 +205,6 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
     obtain ⟨a, ha⟩ := hsc
     simp [ha]
   · rw [getLast?_eq_getD hlc]
-
 
 end Pi1.Sound.Code
 

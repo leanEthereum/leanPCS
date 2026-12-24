@@ -112,35 +112,7 @@ theorem experiment_frame (d : Spec.Recursion.Deployment) (program : Spec.KeccakV
 
 /-! ## Calls -/
 
-theorem cost_mono {α : Type} {c : Rpm.Comp α} {a b : ℕ} (hc : c.QueryCostAtMost Rpm.permutationCallCost a)
-    (h : a ≤ b) : c.QueryCostAtMost Rpm.permutationCallCost b :=
-  PcsUse.queryCostAtMost_mono _ hc h
-
-theorem cost_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost b) :
-    (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b) :=
-  PcsUse.queryCostAtMost_bind _ hc hf
-
-theorem cost_pure {α : Type} (x : α) (a : ℕ) : (pure x : Rpm.Comp α).QueryCostAtMost Rpm.permutationCallCost a :=
-  trivial
-
-theorem cost_map {α β : Type} {c : Rpm.Comp α} (g : α → β) {a : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) : (g <$> c).QueryCostAtMost Rpm.permutationCallCost a := by
-  rw [map_eq_bind_pure_comp, ← Nat.add_zero a]
-  exact cost_bind hc fun _ ↦ cost_pure _ 0
-
-/-- A sequence's calls, the second part's counted on the values the first part can return. -/
-theorem cost_bind_always {α β : Type} :
-    ∀ {c : Rpm.Comp α} {f : α → Rpm.Comp β} {P : α → Prop} {a b : ℕ},
-      c.QueryCostAtMost Rpm.permutationCallCost a → Always c P →
-      (∀ x, P x → (f x).QueryCostAtMost Rpm.permutationCallCost b) →
-      (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b)
-  | .pure x, _, _, _, _, _, hP, hf => PcsUse.queryCostAtMost_mono _ (hf x hP) (Nat.le_add_left _ _)
-  | .query q k, f, P, a, b, hc, hP, hf => ⟨by have := hc.1; omega, fun r ↦ by
-      have h := cost_bind_always (c := k r) (f := f) (hc.2 r) (hP r) hf
-      rw [show a + b - Rpm.permutationCallCost q = a - Rpm.permutationCallCost q + b by
-        have := hc.1; omega]
-      exact h⟩
+export PcsUse.Chain (cost_mono cost_bind cost_pure cost_map cost_bind_always)
 
 /-- **Keccak-256 over the model's `π` makes one call a block.** -/
 theorem keccak_cost (d : Bytes) {n : ℕ} (h : d.length ≤ n) :

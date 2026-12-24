@@ -137,22 +137,6 @@ root = "Test.Pi2Differential"
 name = "pi2-circuit-diff"
 root = "Test.Pi2CircuitDiff"
 
-# π2's circuit facts' evaluated checks (`Pi2.Circuit.circuitCheck`), on the deployed circuits.
-[[lean_exe]]
-name = "pi2-circuit-check"
-root = "Test.Pi2CircuitCheck"
-
-# π2's compiled circuit computes π1's graph: the evaluated check (`Pi2.Circuit.acceptsCheck`), deployed circuits.
-[[lean_exe]]
-name = "pi2-graph-check"
-root = "Test.Pi2GraphCheck"
-
-# π2's checks (`Pi2.Sound.setupCheck`: the compiled circuit's and its layout's) at the deployed setup commitments,
-# the hypothesis of `Pi2.Sound.checks`.
-[[lean_exe]]
-name = "pi2-checks"
-root = "Test.Pi2Checks"
-
 # The membership specification against the Rust's vectors (`v5z_statement_vectors`).
 [[lean_exe]]
 name = "membership-differential"
@@ -179,8 +163,8 @@ root = "Test.Pi2SetupCheck"
 name = "pi2-prover-diff"
 root = "Test.Pi2ProverDiff"
 
-# π2's honest witness's check (`Pi2.Complete.witnessCheck`) at the deployed setup commitments, the hypothesis of
-# `Pi2.Complete.witnessFacts`.
+# π2's check (`Pi2.Complete.witnessCheck`: soundness's `Pi2.Sound.setupCheck` and the honest witness plan's) at the
+# deployed setup commitments, the hypothesis `witness` of `EipFormal.theorems_hold`.
 [[lean_exe]]
 name = "pi2-witness-check"
 root = "Test.Pi2WitnessCheck"

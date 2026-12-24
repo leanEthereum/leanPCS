@@ -42,7 +42,6 @@ open LeanVM.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-
 /-- The first round message's constant coefficient is additive in the table (vendored
 `FirstMessage.lean`). -/
 theorem firstMessage_add {m : Nat} (epsilon : E) (point oodPoint : List E)

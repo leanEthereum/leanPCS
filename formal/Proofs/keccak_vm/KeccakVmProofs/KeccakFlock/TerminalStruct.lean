@@ -48,7 +48,6 @@ theorem grouped_eq (w x : ℕ → E) : grouped 25 w x = ∑ q ∈ range 25, w (q
   norm_num [Finset.sum_range_succ]
   ring
 
-
 theorem esum_filter (l : List ℕ) (p : ℕ → Bool) (g : ℕ → E) :
     esum ((l.filter p).map g) = esum (l.map fun x ↦ if p x then g x else 0) := by
   rw [esum_eq, esum_eq]

@@ -26,7 +26,6 @@ namespace Membership.F0.PcsCircuit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
-
 /-- The state Keccak-256 of a short message (one block) applies Keccak-f[1600] to. -/
 def absorbState (data : List UInt8) : KeccakState :=
   Vector.ofFn fun i => if i.val < 17 then Keccak.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (padBlock data) i
