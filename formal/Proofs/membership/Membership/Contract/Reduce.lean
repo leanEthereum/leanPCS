@@ -250,7 +250,8 @@ theorem all_val (I : Vals) (B : StageB) (hB : BOK data I B) : V data B.all = (de
 
 set_option maxRecDepth 100000 in
 /-- The value the batch inversion inverts is a word node. -/
-theorem all_isWord : (do let A ← stageA leaves₀; let B ← stageB leaves₀ A; pure (isWord nodesL B.all)) = some true := by
+theorem all_isWord : ((stageA leaves₀).bind fun A ↦ (stageB leaves₀ A).bind fun B ↦ some (isWord nodesL B.all)) =
+    some true := by
   decide +kernel
 
 /-- **What the graph requires nonzero** is `checkVal`. -/
@@ -509,7 +510,6 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
       show e1E = limbCoordinates.1.2 by rw [limbCoordinates_eq]]
     rfl
 
-set_option maxRecDepth 100000 in
 /-- **What the graph's claim nodes hold.** The nodes `reduceIds` leaves (the graph's, `reduceIds_eq`) hold the
 verifier's claims at the leaves' values, when `checkVal` does not vanish. -/
 theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) :
@@ -524,7 +524,7 @@ theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) 
   have hBok := stageB_spec (data := data) I hI A hAok B hB
   have hall : isWord nodesL B.all = true := by
     have e := all_isWord
-    simp only [Option.bind_eq_bind, hA, Option.bind_some, hB] at e
+    rw [hA, Option.bind_some, hB, Option.bind_some] at e
     exact Option.some.inj e
   have hprod : (den I).prod ≠ 0 := fun h ↦ hnz (by rw [checkVal, foldl_mul_eq_prod, h, zero_mul, zero_mul])
   exact stageC_spec I hI A hAok B hBok hprod hall o hC
