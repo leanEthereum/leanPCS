@@ -64,6 +64,46 @@ theorem mergeTermE_phi (G : Column → ℕ → ℕ → E) (arr : Array TermT) (c
 
 /-! ## `combineE`'s folds -/
 
+/-- **The points' fold keeps only terms' points**: folding relations' terms with a step that keeps the array or
+pushes the term's point (`combinePoints`, and `Pi1.Hazard.combinePointsT` on labelled scalars), every point kept is
+some relation's term's point. -/
+theorem pointsFold_back {S P : Type} (pt : Term S → P) (step : Array P → Term S → Array P)
+    (hstep : ∀ A tm, step A tm = A ∨ step A tm = A.push (pt tm)) (ms : List (Relation S)) :
+    ∀ x ∈ (ms.foldl (fun A r ↦ r.terms.foldl step A) #[]).toList, ∃ r ∈ ms, ∃ tm ∈ r.terms, pt tm = x := by
+  have inner : ∀ (ts : List (Term S)) (A : Array P), ∀ x ∈ (ts.foldl step A).toList,
+      x ∈ A.toList ∨ ∃ tm ∈ ts, pt tm = x := by
+    intro ts
+    induction ts with
+    | nil => intro A x h; exact Or.inl h
+    | cons tm ts ih =>
+      intro A x h
+      rw [List.foldl_cons] at h
+      rcases ih _ x h with h | ⟨tm', h', rfl⟩
+      · rcases hstep A tm with hs | hs <;> rw [hs] at h
+        · exact Or.inl h
+        · rw [Array.toList_push] at h
+          rcases List.mem_append.mp h with h | h
+          · exact Or.inl h
+          · exact Or.inr ⟨tm, List.mem_cons_self, (List.mem_singleton.mp h).symm⟩
+      · exact Or.inr ⟨tm', List.mem_cons_of_mem _ h', rfl⟩
+  have outer : ∀ (ms : List (Relation S)) (A : Array P), ∀ x ∈ (ms.foldl (fun A r ↦ r.terms.foldl step A) A).toList,
+      x ∈ A.toList ∨ ∃ r ∈ ms, ∃ tm ∈ r.terms, pt tm = x := by
+    intro ms
+    induction ms with
+    | nil => intro A x h; exact Or.inl h
+    | cons r ms ih =>
+      intro A x h
+      rw [List.foldl_cons] at h
+      rcases ih _ x h with h | ⟨r', hr', tm, htm, rfl⟩
+      · rcases inner r.terms A x h with h | ⟨tm, htm, rfl⟩
+        · exact Or.inl h
+        · exact Or.inr ⟨r, List.mem_cons_self, tm, htm, rfl⟩
+      · exact Or.inr ⟨r', List.mem_cons_of_mem _ hr', tm, htm, rfl⟩
+  intro x hx
+  rcases outer ms #[] x hx with h | h
+  · simp at h
+  · exact h
+
 theorem samePointE_iff (p q : List E) : samePointE p q = true ↔ p = q := by
   unfold samePointE
   constructor

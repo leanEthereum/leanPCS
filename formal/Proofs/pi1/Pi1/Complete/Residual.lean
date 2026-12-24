@@ -238,15 +238,17 @@ theorem mem_support_sim_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Co
   simp only [Rpm.toOracleComp_bind, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at h
   exact h
 
-/-- **On every outcome of the experiment, a choice in scope rejected with no opening refused has degenerate
-challenges** at the function of the run's final edges. -/
-theorem bad_of_rejected {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
-    (hC : CoreAccepts Bad) (deployment : Deployment) (hd : deployment.shape ∈ shapes)
-    (adversary : CompletenessAdversary) (Q : Nat) (hQ : Within adversary Q) (hQs : Q < 2 ^ 200)
-    (r : IOut × PcsUse.Edges)
-    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (expI deployment adversary))).run []))
-    (hv : r.1.choice.Valid deployment) (hf : r.1.verdict = false) (hn : ∀ k, ¬ Refused k r.1) :
-    Bad (LeanPcs.Complete.gOf r.2) deployment r.1.choice := by
+/-- **The experiment's outcome is the honest tail's at the setup's commitment**: at `g = gOf r.2` the setup commits to
+some `cs`, and the outcome is an outcome of the honest tail (`tailG fwdF`, embedded) with `cs`'s commitment and some
+choice, run from some edges. -/
+theorem expI_tail (deployment : Deployment) (hd : deployment.shape ∈ shapes) (adversary : CompletenessAdversary)
+    (Q : Nat) (hQ : Within adversary Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (expI deployment adversary))).run [])) :
+    ∃ (cs : LeanPcs.Prover.Committed (setupShape deployment.shape)) (q : CompletenessChoice × PcsUse.Edges),
+      Id.run (LeanPcs.Prover.commit (M := Id) (LeanPcs.Complete.gOf r.2) (setupShape deployment.shape)
+        (setupWords deployment.program deployment.shape)) = some cs ∧
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
+        (Rpm.toOracleComp (embed (tailG fwdF deployment cs.commitment q.1)))).run q.2) := by
   rw [expI_eq] at hr
   obtain ⟨p, hp, hr⟩ := mem_support_sim_bind hr
   obtain ⟨hext1, hlen1⟩ := LeanPcs.Complete.ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1
@@ -281,23 +283,37 @@ theorem bad_of_rejected {Bad : (KeccakState → KeccakState) → Deployment → 
     obtain ⟨q, hq, hr⟩ := mem_support_sim_bind hr
     obtain ⟨hext2, -⟩ := LeanPcs.Complete.ext_of_support (hcost c) p.2 hlen q hq
     rw [← embed_tailG] at hr
-    obtain ⟨hext3, hev⟩ := bridge g (tailG fwdF deployment c q.1) q.2 r hr
+    obtain ⟨hext3, -⟩ := bridge g (tailG fwdF deployment c q.1) q.2 r hr
     have hc : c = cs.commitment := by
       have := hsetup q hext2 hext3
       rw [hp1] at this
       exact Option.some.inj this
     subst hc
-    obtain ⟨t, ht⟩ := hev hg
-    rw [evalAt_tailG] at ht
-    have hr1 : r.1 = Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment cs.commitment q.1) := ht.symm
-    have hch : r.1.choice = q.1 := by rw [hr1]; exact tailG_choice _ _ _ _
-    rw [hch] at hv ⊢
-    by_contra hb
-    rcases hC deployment hd g q.1 hv hb cs hcs with h | ⟨k, hk⟩
-    · rw [hr1] at hf
-      rw [hf] at h
-      cases h
-    · exact hn k (hr1 ▸ hk)
+    exact ⟨cs, q, hcs, hr⟩
+
+/-- **On every outcome of the experiment, a choice in scope rejected with no opening refused has degenerate
+challenges** at the function of the run's final edges. -/
+theorem bad_of_rejected {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
+    (hC : CoreAccepts Bad) (deployment : Deployment) (hd : deployment.shape ∈ shapes)
+    (adversary : CompletenessAdversary) (Q : Nat) (hQ : Within adversary Q) (hQs : Q < 2 ^ 200)
+    (r : IOut × PcsUse.Edges)
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (expI deployment adversary))).run []))
+    (hv : r.1.choice.Valid deployment) (hf : r.1.verdict = false) (hn : ∀ k, ¬ Refused k r.1) :
+    Bad (LeanPcs.Complete.gOf r.2) deployment r.1.choice := by
+  obtain ⟨cs, q, hcs, hr⟩ := expI_tail deployment hd adversary Q hQ hQs r hr
+  set g := LeanPcs.Complete.gOf r.2
+  obtain ⟨-, hev⟩ := bridge g (tailG fwdF deployment cs.commitment q.1) q.2 r hr
+  obtain ⟨t, ht⟩ := hev (LeanPcs.Complete.gOf_agrees r.2)
+  rw [evalAt_tailG] at ht
+  have hr1 : r.1 = Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment cs.commitment q.1) := ht.symm
+  have hch : r.1.choice = q.1 := by rw [hr1]; exact tailG_choice _ _ _ _
+  rw [hch] at hv ⊢
+  by_contra hb
+  rcases hC deployment hd g q.1 hv hb cs hcs with h | ⟨k, hk⟩
+  · rw [hr1] at hf
+    rw [hf] at h
+    cases h
+  · exact hn k (hr1 ▸ hk)
 
 /-- The staged experiment's run against the lazily sampled permutation, its final edges kept. -/
 noncomputable def simI (deployment : Deployment) (adversary : CompletenessAdversary) :

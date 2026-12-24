@@ -84,6 +84,34 @@ theorem getElem_doneOf (L : Layout) (rounds : List Compose.RoundSpec) (xs : List
   simp [doneOf, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk',
     List.getElem?_eq_getElem (show k < rounds.length by omega)]
 
+/-- **A traced transcript is its chunks parsed**: round `k`'s message is its chunk parsed, the chunk of the layout's
+length, its challenges a draw of the layout's. -/
+theorem doneOf_parsed (L : Layout) (rounds : List Compose.RoundSpec) (xs : List (Bytes × SpSt)) (stream : Bytes)
+    (hxl : xs.length = rounds.length) (hch : xs.map (fun p ↦ p.1.drop 32) = chunksFrom L 0 rounds stream)
+    (hchl : ∀ k (hk : k < xs.length),
+      (xs[k].1.drop 32).length = L.roundBytes (0 + k) (rounds.getD k ⟨false, 0, 0⟩)) :
+    ∀ k (hk : k < (doneOf L [] rounds xs).length),
+      ((doneOf L [] rounds xs)[k]).1 = parseRound L k (rounds.getD k ⟨false, 0, 0⟩)
+          ((chunksFrom L 0 rounds stream).getD k []) ∧
+        ((chunksFrom L 0 rounds stream).getD k []).length = L.roundBytes k (rounds.getD k ⟨false, 0, 0⟩) ∧
+        ∃ a, ((doneOf L [] rounds xs)[k]).2 = drawChals (L.draw k) a := by
+  intro k hk
+  have hk' : k < xs.length := by simp [doneOf, hxl] at hk; omega
+  refine ⟨?_, ?_, ?_⟩
+  · rw [getElem_doneOf L rounds xs hxl, ← hch]
+  · rw [← hch, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk', Option.map_some,
+      Option.getD_some, hchl k hk', Nat.zero_add]
+  · rw [getElem_doneOf L rounds xs hxl]
+    exact ⟨_, rfl⟩
+
+/-- Words on a round's chunk (its message past the state) are the words at its message. -/
+theorem wordsAt_of_on {S : ChainSpec Bytes} {log : Rpm.Log} {k : ℕ} {x : Bytes} {w : Option Words}
+    (h : WordsOn S log k (x.drop 32) w) : WordsAt S log k x w := by
+  unfold WordsAt
+  split
+  · next h' => exact h.1 h'
+  · next sh cm h' => exact h.2 sh cm h'
+
 /-- **On every path of `gameV` recorded, a reached outcome has a capacity-bad step or a chain lost at the start and
 won at the end.** -/
 theorem always_reach (adversary : Adversary) :
@@ -139,17 +167,7 @@ theorem always_reach (adversary : Adversary) :
     rw [hdone]; simp [doneOf, hxl]
   obtain ⟨ws, hws, hlw⟩ := pa.link a.publicInput a.stream setup Lg' done (scalarsAt (rest c₁) (pa.prog pw).tail)
     h32 hdl
-    (fun k hk ↦ by
-      have hk' : k < xs.length := by omega
-      refine ⟨?_, ?_, ?_⟩
-      · simp only [hdone]
-        rw [getElem_doneOf pa.layout pa.rounds xs hxl, ← hch]
-      · rw [← hch, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk', Option.map_some,
-          Option.getD_some, hchl k hk', Nat.zero_add, List.getD_eq_getElem?_getD,
-          List.getElem?_eq_getElem (show k < pa.rounds.length by omega), Option.getD_some]
-      · simp only [hdone]
-        rw [getElem_doneOf pa.layout pa.rounds xs hxl]
-        exact ⟨_, rfl⟩)
+    (fun k hk ↦ by subst hdone; exact doneOf_parsed pa.layout pa.rounds xs a.stream hxl hch hchl k hk)
     (by simp only [scalarsAt, List.length_map, List.length_range]; rfl) hzv
     (fun i hi c hc ↦ by
       rw [← hcl', ← hmap, List.getElem?_map] at hc
@@ -165,10 +183,7 @@ theorem always_reach (adversary : Adversary) :
     rw [← hch, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk', Option.map_some,
       Option.getD_some] at this
     simp only [List.getElem_map]
-    unfold WordsAt
-    split
-    · next h => exact this.1 h
-    · next sh cm h => exact this.2 sh cm h
+    exact wordsAt_of_on this
   · have ho : pa.spec.opened ws (xs.map fun p ↦ (p.1, p.2.1)) = openedOf ws done := by
       rw [hdone]
       exact opened_eq pa.layout pa.rounds pa.shapes labelOf ws xs hxl

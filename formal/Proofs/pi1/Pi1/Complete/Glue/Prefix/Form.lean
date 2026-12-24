@@ -43,8 +43,11 @@ section Prog
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-/-- **The prefix as its reads and draws**, then `outE`. -/
-def nfProg (shape : Shape) (pw : List E) : ChannelM m (CombinedOut E) := do
+/-- **The prefix's reads and draws**, in `reduce`'s order: the six row counts (each with its range checks and bits),
+`C1`'s root and out-of-domain answer, the bus's wide draw, Flock (`verifyWalked`), `C2`'s root and out-of-domain
+answer, the point draw, the values at `t`, the late draw; then `out` of them. -/
+def prefixReads {α : Type} (shape : Shape) (out : List (List E) → E × E → E → List E → List E × List E → E × E → E →
+    List E → List E → List E → α) : ChannelM m α := do
   let countBits ← shape.heights.mapM fun r ↦ do
     let count ← Channel.nextInteger (S := E) (M := ChannelM m) 4
     Channel.requireZero (S := E) (M := ChannelM m) (eBits count (r + 1) 32)
@@ -59,12 +62,15 @@ def nfProg (shape : Shape) (pw : List E) : ChannelM m (CombinedOut E) := do
   let pointDraw ← Channel.sampleWide (S := E) (M := ChannelM m) 5
   let vals ← nextScalars (S := E) (M := ChannelM m) valuesCount
   let late ← Channel.sampleWide (S := E) (M := ChannelM m) 4
-  pure (outE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late)
+  pure (out countBits root1 ood1 bus fl root2 ood2 pointDraw vals late)
+
+/-- **The prefix as its reads and draws**, then `outE`. -/
+def nfProg (shape : Shape) (pw : List E) : ChannelM m (CombinedOut E) := prefixReads shape (outE shape pw)
 
 /-- **The prefix is its normal form** at a valid shape. -/
 theorem reduceCombined_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List E) :
     (reduceCombined shape pw : ChannelM m (CombinedOut E)) = nfProg shape pw := by
-  unfold reduceCombined nfProg
+  unfold reduceCombined nfProg prefixReads
   simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq, zero_eq,
     const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
     tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq, combine_eq,
@@ -97,14 +103,8 @@ theorem reduceCombined_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : 
     rcases hb : block.leaves with _ | _ | t | _ <;> simp [hb]
   simp only [pure_bind, filterMapM_pure]
   refine bind_congr fun late ↦ ?_
-  have hfr : ∀ (st : Array (TablePart E) × Array (Relation E)) (step : Array (TablePart E) × Array (Relation E) →
-      KeccakVm.Table → List E → Array (TablePart E) × Array (Relation E)),
-      foldReads step tableReadsE KeccakVm.tables st (tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount,
-        bytecodePull, heapValue, constraintValue]) = foldReads step tableReadsE KeccakVm.tables st tv :=
-    fun st step ↦ foldReads_append _ _ _ _ _ _ htv
-  have hd7 : (tv ++ [memoryFinalCount, address, memoryPull, bytecodeFinalCount, bytecodePull, heapValue,
-      constraintValue]).drop (KeccakVm.tables.map tableReadsE).sum = [memoryFinalCount, address, memoryPull,
-      bytecodeFinalCount, bytecodePull, heapValue, constraintValue] := List.drop_left' htv
+  obtain ⟨hfr, hd7⟩ := tableReads_seven htv memoryFinalCount address memoryPull bytecodeFinalCount bytecodePull
+    heapValue constraintValue
   simp only [outE, mainRelsE, heapRelationsE, hfr, hd7, List.getD_cons_succ, List.getD_cons_zero]
   simp only [heapBlockStepE_fields]
 

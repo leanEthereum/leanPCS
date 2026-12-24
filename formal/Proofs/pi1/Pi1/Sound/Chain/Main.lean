@@ -110,6 +110,32 @@ end Off
 
 /-! ## The chain is not lost and won -/
 
+/-- **A chain's answers are born in order**: off the bad answers, the label's answer before every message's, and each
+message's after every earlier one's (each message starts with the state its predecessor's answer leaves). -/
+theorem born_ordered {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T) {lab : Spec.Bytes}
+    {msgs : List (Spec.Bytes × RateAns)} {a₀ : RateAns} {kl : ℕ} (hl : Born T (lab ++ [keccakTag]) a₀ kl)
+    (hch : ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [keccakTag]) = some msgs[k].2 ∧
+      msgs[k].1.take 32 = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
+    (kb : ∀ i, i < msgs.length → ℕ) (hkb : ∀ i h, Born T (msgs[i].1 ++ [keccakTag]) msgs[i].2 (kb i h)) :
+    ∀ i (h : i < msgs.length), kl < kb i h ∧ ∀ i' (h' : i' < i), kb i' (by omega) < kb i h := by
+  intro i
+  induction i with
+  | zero =>
+    intro h
+    have h0 := (hch 0 h).2
+    simp only [List.getElem_cons_zero] at h0
+    exact ⟨born_before S R hf hl (hkb 0 h) (take_append_tag h0), fun _ h' ↦ absurd h' (Nat.not_lt_zero _)⟩
+  | succ i ih =>
+    intro h
+    have h1 := (hch (i + 1) h).2
+    simp only [List.getElem_cons_succ] at h1
+    have hlt := born_before S R hf (hkb i (by omega)) (hkb (i + 1) h) (take_append_tag h1)
+    obtain ⟨ih1, ih2⟩ := ih (by omega)
+    refine ⟨ih1.trans hlt, fun i' h' ↦ ?_⟩
+    rcases Nat.lt_succ_iff_lt_or_eq.mp h' with h'' | rfl
+    · exact (ih2 i' h'').trans hlt
+    · exact hlt
+
 /-- **A chain of a transcript off its bad answers is not lost at the start and won at the end.** -/
 theorem not_lostWon {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
     (hstab : ¬ FreshBad PcsUse.stableBad T) {lab : Spec.Bytes} {msgs : List (Spec.Bytes × RateAns)}
@@ -137,24 +163,7 @@ theorem not_lostWon {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S 
   have hB : ∀ i (h : i < msgs.length), ∃ k, Born T (msgs[i].1 ++ [keccakTag]) msgs[i].2 k :=
     fun i h ↦ born_of_answer (hch i h).1
   choose kb hkb using hB
-  have hord : ∀ i (h : i < msgs.length), kl < kb i h ∧ ∀ i' (h' : i' < i), kb i' (by omega) < kb i h := by
-    intro i
-    induction i with
-    | zero =>
-      intro h
-      have h0 := (hch 0 h).2
-      simp only [List.getElem_cons_zero] at h0
-      exact ⟨born_before S R hf hl (hkb 0 h) (take_append_tag h0), fun _ h' ↦ absurd h' (Nat.not_lt_zero _)⟩
-    | succ i ih =>
-      intro h
-      have h1 := (hch (i + 1) h).2
-      simp only [List.getElem_cons_succ] at h1
-      have hlt := born_before S R hf (hkb i (by omega)) (hkb (i + 1) h) (take_append_tag h1)
-      obtain ⟨ih1, ih2⟩ := ih (by omega)
-      refine ⟨ih1.trans hlt, fun i' h' ↦ ?_⟩
-      rcases Nat.lt_succ_iff_lt_or_eq.mp h' with h'' | rfl
-      · exact (ih2 i' h'').trans hlt
-      · exact hlt
+  have hord := born_ordered S R hf hl hch kb hkb
   set K := kb j hjl with hK
   have hKT : K ≤ T.length := (hkb j hjl).lt.le
   -- round `j`'s answer is bad at its birth

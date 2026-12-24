@@ -126,47 +126,33 @@ theorem bitsE_getD_V (u V m : ℕ) (hm : m < V) : (bitsE u V).getD m 0 = bitN u 
   unfold bitsE bitN
   simp [List.getD_eq_getElem?_getD, hm]
 
-/-- **`RingInner`**: the ring term's inner product with `C1` is `Σ_k d_k q̂(φ^k(p))`, where `q_flock` is one aligned
-block of `C1` and the batch has at most `64` variables. -/
-theorem ringInner_of (D : Dep) (hV : batchV D.shape ≤ 64) (hq : QfBlock D) : RingInner D := by
-  intro s c1 ch fd t vals _ hf
-  set L := layoutOf D.shape .c1 with hL
-  set V := batchV D.shape with hVdef
-  set n := _root_.KeccakVm.kWords + D.κ with hn
-  set off := qfOff D.shape with hoff
-  set p := flockPointAt D.κ fd with hpdef
-  set rm := ringMapAt D.κ fd with hrm
-  set MP := mergedPoint (mine (relsAt D s ch fd t vals) .c1) p with hMP
-  have hp : p.length = n := hf.1
-  have hMPt : MP.take n = p := by
-    have := mergedPoint_take (mine (relsAt D s ch fd t vals) .c1) (ringRel D fd) (ringRel_mem D s ch fd t vals)
-      ⟨.qflock, flockPointAt D.κ fd, ringTwist, 1⟩ (by simp [ringRel])
-    rw [← hp]
-    exact this
+/-- **The ring term against a stack whose `q_flock` is one aligned block**: `Σ_k d_k Σ_x eq(φ^k(p), x) q(x)`
+(any layout, merged point and stack). -/
+theorem ringInner_block (L : StackLayout) (rm : List E) (V n off : ℕ) (MP p : List E) (c1 : ℕ → K)
+    (hV : V ≤ 64) (hLs : LimbsSmall L) (hlimbs : L.limbs .qflock = [(0, n, off)]) (hal : off % 2 ^ n = 0)
+    (hin : off + 2 ^ n ≤ 2 ^ L.vars) (hLV : L.vars ≤ V) (hp : p.length = n) (hMPt : MP.take n = p) :
+    ∑ u ∈ range (2 ^ V), termW L rm V .qflock MP ringTwist u * stE c1 L.vars u =
+      ∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
+        ∑ x ∈ range (2 ^ n), cubeEq (twist p k) n x * ofK (c1 (off + x)) := by
   have hlv : lv L .qflock = n := by
     unfold lv
-    rw [hq.limbs]
+    rw [hlimbs]
     rfl
   have hnL : n ≤ L.vars := by
-    obtain ⟨X, hX⟩ := layoutOf_new D.shape .c1
-    have := new_limbs X .qflock (0, n, off) (by rw [← hX, hq.limbs]; exact List.mem_singleton_self _)
-    rw [← hX] at this
-    exact this
-  have hLV : L.vars ≤ V := layoutVars D.shape .c1
-  -- the term's weight at a cube point
+    have h2 : 2 ^ n ≤ 2 ^ L.vars := by omega
+    exact (Nat.pow_le_pow_iff_right (by norm_num)).mp h2
   have hterm : ∀ u, termW L rm V .qflock MP ringTwist u =
       (∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
         ∏ m ∈ range n, (1 + bitN u m + sqn (p.getD m 0) k)) * selT (bitsE u V) n off 64 := by
     intro u
     have hbl : (bitsE u V).length = V := bitsE_length' u V
     unfold termW
-    rw [weightAtE_eq _ _ _ _ _ (by rw [hbl]; exact hV) (limbsSmall_of D.shape hV .c1)]
+    rw [weightAtE_eq _ _ _ _ _ (by rw [hbl]; exact hV) hLs]
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, List.getD_cons_zero]
     rw [contrib_row _ _ _ _ _ _ _ (fun j h ↦ by cases h)]
-    simp only [rowVal, ↓reduceIte, partSum, hq.limbs, List.map_cons, List.map_nil, List.sum_cons,
+    simp only [rowVal, ↓reduceIte, partSum, hlimbs, List.map_cons, List.map_nil, List.sum_cons,
       List.sum_nil, add_zero, limbVal_eq, limbSc, one_mul]
-    have hlv' : lv (layoutOf D.shape .c1) .qflock = n := hlv
-    rw [hlv', hMPt]
+    rw [hlv, hMPt]
     have hopr : (opr (bitsE u V)).take n = ((bitsE u V).take n).map (1 + ·) := by
       simp only [opr, List.map_take]
     rw [hopr, TowerNet.ringWeightE_eq p ((bitsE u V).take n) rm (by simp [hp, hbl]; omega), hp]
@@ -177,14 +163,12 @@ theorem ringInner_of (D : Dep) (hV : batchV D.shape ≤ 64) (hq : QfBlock D) : R
     have hm' := Finset.mem_range.mp hm
     rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hm', ← List.getD_eq_getElem?_getD,
       bitsE_getD_V u V m (by omega)]
-  have hin : off + 2 ^ n ≤ 2 ^ L.vars := hq.inside
-  have hal : off % 2 ^ n = 0 := hq.aligned
   have hoff' : off % 2 ^ V / 2 ^ n * 2 ^ n = off := by
     have h1 : off < 2 ^ V := by
       have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hLV
       have := Nat.one_le_two_pow (n := n)
       omega
-    rw [Nat.mod_eq_of_lt h1, Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hq.aligned)]
+    rw [Nat.mod_eq_of_lt h1, Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hal)]
   have hsum : ∑ u ∈ range (2 ^ V), termW L rm V .qflock MP ringTwist u * stE c1 L.vars u =
       ∑ x ∈ range (2 ^ n), (∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
         ∏ m ∈ range n, (1 + bitN x m + sqn (p.getD m 0) k)) * ofK (c1 (off + x)) := by
@@ -204,7 +188,7 @@ theorem ringInner_of (D : Dep) (hV : batchV D.shape ≤ 64) (hq : QfBlock D) : R
   simp only [Finset.sum_mul]
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [mleE_qf, Finset.mul_sum]
+  rw [Finset.mul_sum]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   unfold cubeEq
   have hpr : ∀ m ∈ range n, (1 + bitN x m + sqn (p.getD m 0) k) =
@@ -216,6 +200,23 @@ theorem ringInner_of (D : Dep) (hV : batchV D.shape ≤ 64) (hq : QfBlock D) : R
     ring
   rw [Finset.prod_congr rfl hpr]
   ring
+
+/-- **`RingInner`**: the ring term's inner product with `C1` is `Σ_k d_k q̂(φ^k(p))`, where `q_flock` is one aligned
+block of `C1` and the batch has at most `64` variables. -/
+theorem ringInner_of (D : Dep) (hV : batchV D.shape ≤ 64) (hq : QfBlock D) : RingInner D := by
+  intro s c1 ch fd t vals _ hf
+  set n := _root_.KeccakVm.kWords + D.κ
+  set p := flockPointAt D.κ fd
+  set MP := mergedPoint (mine (relsAt D s ch fd t vals) .c1) p
+  have hp : p.length = n := hf.1
+  have hMPt : MP.take n = p := by
+    have := mergedPoint_take (mine (relsAt D s ch fd t vals) .c1) (ringRel D fd) (ringRel_mem D s ch fd t vals)
+      ⟨.qflock, flockPointAt D.κ fd, ringTwist, 1⟩ (by simp [ringRel])
+    rw [← hp]
+    exact this
+  rw [ringInner_block (layoutOf D.shape .c1) (ringMapAt D.κ fd) (batchV D.shape) n (qfOff D.shape) MP p c1 hV
+    (limbsSmall_of D.shape hV .c1) hq.limbs hq.aligned hq.inside (layoutVars D.shape .c1) hp hMPt]
+  exact Finset.sum_congr rfl fun k _ ↦ by rw [mleE_qf]
 
 /-! ## The batch's variables at the reference shapes -/
 

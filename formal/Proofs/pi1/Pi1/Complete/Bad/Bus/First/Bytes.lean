@@ -102,25 +102,6 @@ theorem windowAt_pair {c : KeccakState} {m : Spec.Bytes} (hm : m.length = 80) (h
   · simp [List.take_append, hm]
   · simp [List.drop_append, hm]
 
-/-- **The rate of a one-block Keccak-256 input** is its message's padded block. -/
-theorem rateBytes_blockOf {data : Spec.Bytes} (h : data.length < rate) :
-    Spec.rateBytes (blockOf data) = padBlock data := by
-  have hlen : (padBlock data).length = 8 * 17 := by
-    unfold padBlock
-    simp only [List.length_modify, List.length_append, List.length_replicate]
-    have hr : rate = 136 := rfl
-    omega
-  have h1 : (List.range 17).map (Keccak.lane (blockOf data)) =
-      List.ofFn fun i : Fin 17 ↦ littleEndianLane (padBlock data) i := by
-    refine List.ext_getElem (by simp) fun i h1 _ ↦ ?_
-    simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn]
-    exact lane_blockOf data i (by simpa using h1)
-  have h2 : Spec.rateBytes (blockOf data) =
-      LeanVM.RpmVcv.lanesBytes ((List.range 17).map (Keccak.lane (blockOf data))) := by
-    unfold Spec.rateBytes LeanVM.RpmVcv.lanesBytes
-    rw [List.flatMap_map]
-  rw [h2, h1, LeanVM.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen]
-
 /-- Byte `120` of a one-block Keccak-256 input of a `120`-byte message is the padding's `0x01`. -/
 theorem getD_blockOf_120 {msg : Spec.Bytes} (hl : msg.length = 120) :
     (Spec.rateBytes (blockOf msg)).getD 120 0 = 1 := by

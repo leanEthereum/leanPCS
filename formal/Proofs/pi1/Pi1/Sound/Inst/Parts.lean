@@ -86,6 +86,90 @@ theorem rounds_c2 (S : Shape) : (rounds S).getD (c2Round S) ⟨false, 0, 0⟩ = 
 /-- `C2`'s round is not round `0`. -/
 theorem c2Round_ne_zero (S : Shape) : c2Round S ≠ 0 := by unfold c2Round; omega
 
+/-- **A root's words**: a round with a root and one value after it, parsed from its chunk, whose claim at a point of
+`sh`'s variables was extracted, has words at `sh` under the chunk's commitment, which the claim holds of. -/
+theorem words_at {L : Layout} {j : ℕ} {s : Compose.RoundSpec} (hr : s.root = true)
+    (h1 : s.nv - L.ints j - L.pre j = 1) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
+    (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E} {ood : E}
+    (hroot : (parseRound L j s chunk).1 = some roots) (hood : (parseRound L j s chunk).2.getLast? = some ood)
+    {log : Rpm.Log} {sh : LeanPcs.Shape} {pt : List E} {v : E}
+    (hsh : (⟨pt.length, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = sh) (hv : sh.Valid)
+    (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf (rootBytes roots.1 roots.2) ood pt v)) :
+    ∃ W, LeanPcs.pcsExtractor sh (chunkCommitment L j chunk) log = some W ∧ Pi1.Ids.HoldsW ⟨sh.n, W⟩ pt v := by
+  obtain ⟨W, hW, hH⟩ := words_of_claim hr h1 hb hfit hroot hood (by rw [hsh]; exact hv) hext
+  obtain ⟨W', hW', heq⟩ := extracted_at hsh hW
+  exact ⟨W', hW', by rw [← heq]; exact (Pi1.Ids.holdsW_iff _ _ _).mpr ⟨rfl, hH⟩⟩
+
+/-- **The words on the chunks**, as the chain's spec asks: `C1`'s under round `0`'s chunk, `C2`'s under
+`c2Round`'s, none elsewhere. -/
+theorem wordsOn_wsOf {S : Shape} {log : Rpm.Log} {stream : Bytes} {W1 : Vector K (2 ^ (c1Shape S).n)}
+    {W2 : Vector K (2 ^ (c2Shape S).n)}
+    (hW1 : LeanPcs.pcsExtractor (c1Shape S)
+      (chunkCommitment (layout S) 0 ((chunksFrom (layout S) 0 (rounds S) stream).getD 0 [])) log = some W1)
+    (hW2 : LeanPcs.pcsExtractor (c2Shape S) (chunkCommitment (layout S) (c2Round S)
+      ((chunksFrom (layout S) 0 (rounds S) stream).getD (c2Round S) [])) log = some W2) (k : ℕ) :
+    WordsOn (specOf (rounds S) (layout S) (shapesOf S) labelOf) log k
+      ((chunksFrom (layout S) 0 (rounds S) stream).getD k []) ((Pi1.Ids.wsOf (kappa S) ⟨_, W1⟩ ⟨_, W2⟩).getD k none) := by
+  have hκ : c2Round S = 28 + kappa S := c2Round_eq _
+  refine ⟨fun h ↦ ?_, fun sh cm h ↦ ?_⟩
+  · simp only [specOf, Option.map_eq_none_iff, shapesOf] at h
+    split_ifs at h with h0 h2
+    exact wsOf_getD_other _ _ _ h0 (by rw [← hκ]; exact h2)
+  · simp only [specOf, Option.map_eq_some_iff, shapesOf] at h
+    obtain ⟨sh', hsh, he⟩ := h
+    cases he
+    split_ifs at hsh with h0 h2
+    · cases hsh
+      subst h0
+      exact ⟨W1, hW1, Pi1.Ids.wsOf_zero _ _ _⟩
+    · cases hsh
+      subst h2
+      refine ⟨W2, hW2, ?_⟩
+      rw [hκ]
+      exact Pi1.Ids.wsOf_c2 _ _ _
+
+/-- **The row counts read at round `0` are in range**: on a transcript whose round `0` is parsed from the stream and
+on which the chain program's zeros vanish, its six counts fit their heights. -/
+theorem countsFit_round0 {S : Shape} (hd : S ∈ shapes) (pw : List E) (stream : Bytes) {done : Done} {tl : List E}
+    (hdl0 : 0 < done.length)
+    (hp0 : (done[0]).1 = parseRound (layout S) 0 ((rounds S).getD 0 ⟨false, 0, 0⟩)
+      ((chunksFrom (layout S) 0 (rounds S) stream).getD 0 []))
+    (hz : (prog S pw).ZerosVanish done tl) : Pi1.Ids.CountsFit S ((roundAt done 0).1.2.take 6) := by
+  have h6 := heights_length hd
+  have hrd0 : roundAt done 0 = done[0] := by
+    simp [roundAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hdl0]
+  have hvals0 : (roundAt done 0).1.2 = chunkValues (layout S) 0 ((rounds S).getD 0 ⟨false, 0, 0⟩)
+      ((chunksFrom (layout S) 0 (rounds S) stream).getD 0 []) := by
+    rw [hrd0, hp0]; rfl
+  have htake : (roundAt done 0).1.2.take 6 = intsAt ((chunksFrom (layout S) 0 (rounds S) stream).getD 0 []) 6 := by
+    rw [hvals0, chunkValues, show (layout S).ints 0 = 6 by simp [layout, h6], List.append_assoc,
+      List.take_left' (length_intsAt _ _)]
+  have hz0 : ∀ z ∈ countZerosE S.heights ((roundAt done 0).1.2.take 6), z = 0 := by
+    have := hz.1 0 hdl0
+    rw [List.take_zero] at this
+    intro z hz'
+    apply this
+    simpa [prog, hrd0, h6] using hz'
+  refine Pi1.Ids.countsFit_of_zeros _ _ (by rw [htake, length_intsAt, h6]) (heights_le hd) (fun x hx ↦ ?_) hz0
+  rw [htake] at hx
+  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
+  exact int_facts _ (by simp)
+
+/-- **The batch's rounds drew narrow challenges**: on a transcript whose draws are the layout's, every round from
+`c2Round S + 2` on drew one narrow challenge. -/
+theorem narrow_of_draws {S : Shape} {done : Done}
+    (hdraw : ∀ k (hk : k < done.length), ∃ a, (done[k]).2 = drawChals ((layout S).draw k) a) :
+    ∀ x ∈ done.drop (c2Round S + 2), ∃ z, x.2 = [UniStatement.narrowE z] := by
+  intro x hx
+  obtain ⟨i, hi, hix⟩ := List.mem_iff_getElem.mp hx
+  rw [List.getElem_drop] at hix
+  have hj : c2Round S + 2 + i < done.length := by simp at hi; omega
+  obtain ⟨a, ha⟩ := hdraw _ hj
+  rw [← hix]
+  refine narrow_of ?_ ha
+  simp only [layout]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+
 section Link
 
 open Pi1.Ids Pi1.Piop
@@ -128,106 +212,54 @@ theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape �
     doneFits_of _ _ (layout_fits deployment.shape) _ done hdl fun k hk ↦ ⟨(hparse k hk).1, (hparse k hk).2.2⟩
   have htl3 : tl.length = 3 := htl.trans (prog_tail _ _)
   obtain ⟨p1, v1, p2, v2, p3, v3, hop, hl1, hl2, hl3, hr0, ho0, hr2, ho2⟩ := hout (publicWords pi) done tl hd' htl3
-  have hcls : claims setup ((prog deployment.shape (publicWords pi)).out done tl) =
-      [claimOf (rootBytes ((prog deployment.shape (publicWords pi)).out done tl).roots.1.1
-          ((prog deployment.shape (publicWords pi)).out done tl).roots.1.2)
-          ((prog deployment.shape (publicWords pi)).out done tl).oods.1 p1 v1,
-        claimOf (rootBytes ((prog deployment.shape (publicWords pi)).out done tl).roots.2.1
-          ((prog deployment.shape (publicWords pi)).out done tl).roots.2.2)
-          ((prog deployment.shape (publicWords pi)).out done tl).oods.2 p2 v2,
-        claimOf (LeanPcs.digestBytes setup.root) setup.oodValue p3 v3] := by
+  set out := (prog deployment.shape (publicWords pi)).out done tl
+  have hcls : claims setup out = [claimOf (rootBytes out.roots.1.1 out.roots.1.2) out.oods.1 p1 v1,
+      claimOf (rootBytes out.roots.2.1 out.roots.2.2) out.oods.2 p2 v2,
+      claimOf (LeanPcs.digestBytes setup.root) setup.oodValue p3 v3] := by
     simp [claims, hop]
   have he0 := hcl 0 (by norm_num) _ (by rw [hcls]; rfl)
   have he1 := hcl 1 (by norm_num) _ (by rw [hcls]; rfl)
   have he2 := hcl 2 (by norm_num) _ (by rw [hcls]; rfl)
-  -- C1's words, at round 0
+  -- `C1`'s words, at round `0`.
   have hrd0 : roundAt done 0 = done[0] := by
     simp [roundAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hdl0]
   have hc2 := c2Round_ne_zero deployment.shape
-  have hfit0 := (layout_fits deployment.shape 0 (by simp [rounds])).1
   have hs0 : (rounds deployment.shape).getD 0 ⟨false, 0, 0⟩ = ⟨true, deployment.shape.heights.length + 1, 3⟩ := rfl
   have hp0 := hparse 0 hdl0
-  obtain ⟨W1, hW1, hH1⟩ := words_of_claim (L := layout deployment.shape) (j := 0)
+  obtain ⟨W1, hW1, hH1⟩ := words_at (L := layout deployment.shape) (j := 0)
     (s := (rounds deployment.shape).getD 0 ⟨false, 0, 0⟩) (by rw [hs0]) (by rw [hs0]; simp [layout, h6, Ne.symm hc2])
-    hp0.2.1 (by rw [hs0]; exact hfit0) (by rw [← hp0.1, ← hrd0]; exact hr0) (by rw [← hp0.1, ← hrd0]; exact ho0)
-    (by rw [hl1]; exact c1Shape_valid hd) he0
-  obtain ⟨W1', hW1', heq1⟩ := extracted_at (sh := c1Shape deployment.shape) (by rw [hl1]; rfl) hW1
-  -- C2's words, at round c2Round
+    hp0.2.1 (by rw [hs0]; exact (layout_fits deployment.shape 0 (by simp [rounds])).1)
+    (by rw [← hp0.1, ← hrd0]; exact hr0) (by rw [← hp0.1, ← hrd0]; exact ho0) (by rw [hl1]; rfl) (c1Shape_valid hd) he0
+  -- `C2`'s words, at round `c2Round`.
   have hc2l : c2Round deployment.shape < done.length := by
     rw [hdl]; simp [rounds, c2Round]; omega
   have hrd2 : roundAt done (c2Round deployment.shape) = done[c2Round deployment.shape] := by
     simp [roundAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc2l]
-  have hfit2 := (layout_fits deployment.shape (c2Round deployment.shape) (by rw [← hdl]; exact hc2l)).1
   have hp2 := hparse _ hc2l
-  obtain ⟨W2, hW2, hH2⟩ := words_of_claim (L := layout deployment.shape) (j := c2Round deployment.shape)
+  obtain ⟨W2, hW2, hH2⟩ := words_at (L := layout deployment.shape) (j := c2Round deployment.shape)
     (s := (rounds deployment.shape).getD (c2Round deployment.shape) ⟨false, 0, 0⟩) (by rw [rounds_c2])
     (by rw [rounds_c2]; simp [layout, hc2]) hp2.2.1 (by rw [rounds_c2]; simp [layout, hc2])
-    (by rw [← hp2.1, ← hrd2]; exact hr2) (by rw [← hp2.1, ← hrd2]; exact ho2)
-    (by rw [hl2]; exact c2Shape_valid hd) he1
-  obtain ⟨W2', hW2', heq2⟩ := extracted_at (sh := c2Shape deployment.shape) (by rw [hl2]; rfl) hW2
+    (by rw [← hp2.1, ← hrd2]; exact hr2) (by rw [← hp2.1, ← hrd2]; exact ho2) (by rw [hl2]; rfl)
+    (c2Shape_valid hd) he1
   have hκ : c2Round deployment.shape = 28 + (depOf deployment).κ := c2Round_eq _
-  have hc1c := chunk0_commitment _ h6 stream
-  have hWc : LeanPcs.pcsExtractor (c1Shape deployment.shape) (c1Commitment stream) log = some W1' := by
-    rw [← hc1c]; exact hW1'
-  refine ⟨Pi1.Ids.wsOf (depOf deployment).κ ⟨_, W1'⟩ ⟨_, W2'⟩, fun k _ ↦ ⟨fun h ↦ ?_, fun sh cm h ↦ ?_⟩, ?_⟩
-  · simp only [specOf, Option.map_eq_none_iff, shapesOf] at h
-    split_ifs at h with h0 h2
-    exact wsOf_getD_other _ _ _ h0 (by rw [← hκ]; exact h2)
-  · simp only [specOf, Option.map_eq_some_iff, shapesOf] at h
-    obtain ⟨sh', hsh, he⟩ := h
-    cases he
-    split_ifs at hsh with h0 h2
-    · cases hsh
-      subst h0
-      exact ⟨W1', hW1', Pi1.Ids.wsOf_zero _ _ _⟩
-    · cases hsh
-      subst h2
-      refine ⟨W2', hW2', ?_⟩
-      rw [hκ]
-      exact Pi1.Ids.wsOf_c2 _ _ _
-  have hvals0 : (roundAt done 0).1.2 = chunkValues (layout deployment.shape) 0
-      ((rounds deployment.shape).getD 0 ⟨false, 0, 0⟩)
-      ((chunksFrom (layout deployment.shape) 0 (rounds deployment.shape) stream).getD 0 []) := by
-    rw [hrd0, hp0.1]; rfl
-  have htake : (roundAt done 0).1.2.take 6 =
-      intsAt ((chunksFrom (layout deployment.shape) 0 (rounds deployment.shape) stream).getD 0 []) 6 := by
-    rw [hvals0, chunkValues, show (layout deployment.shape).ints 0 = 6 by simp [layout, h6], List.append_assoc,
-      List.take_left' (length_intsAt _ _)]
-  have hz0 : ∀ z ∈ countZerosE deployment.shape.heights ((roundAt done 0).1.2.take 6), z = 0 := by
-    have := hz.1 0 hdl0
-    rw [List.take_zero] at this
-    intro z hz'
-    apply this
-    simpa [prog, hrd0, h6] using hz'
-  have hcf : Pi1.Ids.CountsFit deployment.shape ((roundAt done 0).1.2.take 6) :=
-    Pi1.Ids.countsFit_of_zeros _ _ (by rw [htake, length_intsAt, h6]) (heights_le hd) (fun x hx ↦ by
-      rw [htake] at hx
-      obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
-      exact int_facts _ (by simp)) hz0
-  have hfg := Pi1.Ids.flockGood_fdD (depOf deployment) done (hr ▸ hd')
-  have hnar : ∀ x ∈ done.drop (30 + (depOf deployment).κ), ∃ z, x.2 = [UniStatement.narrowE z] := by
-    intro x hx
-    obtain ⟨i, hi, hix⟩ := List.mem_iff_getElem.mp hx
-    rw [List.getElem_drop] at hix
-    have hj : 30 + (depOf deployment).κ + i < done.length := by simp at hi; omega
-    obtain ⟨a, ha⟩ := (hparse _ hj).2.2
-    rw [← hix]
-    refine narrow_of ?_ ha
-    simp only [layout]
-    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
-  have hclaims : ∀ op ∈ ((prog deployment.shape (publicWords pi)).out done tl).openings,
-      Pi1.Ids.HoldsW (Pi1.Ids.wordsFor (depOf deployment) ⟨_, W1'⟩ ⟨_, W2'⟩ op.1) op.2.1 op.2.2 := by
+  have hWc : LeanPcs.pcsExtractor (c1Shape deployment.shape) (c1Commitment stream) log = some W1 := by
+    rw [← chunk0_commitment _ h6 stream]; exact hW1
+  refine ⟨Pi1.Ids.wsOf (depOf deployment).κ ⟨_, W1⟩ ⟨_, W2⟩, fun k _ ↦ wordsOn_wsOf hW1 hW2 k, ?_⟩
+  -- The PIOP's `lostWon`: the counts in range, the batch's challenges narrow, the three claims on the words.
+  have hclaims : ∀ op ∈ out.openings,
+      Pi1.Ids.HoldsW (Pi1.Ids.wordsFor (depOf deployment) ⟨_, W1⟩ ⟨_, W2⟩ op.1) op.2.1 op.2.2 := by
     rw [hop]
     intro op hop'
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hop'
     rcases hop' with rfl | rfl | rfl
-    · rw [Pi1.Ids.wordsFor_c1, ← heq1]
-      exact (Pi1.Ids.holdsW_iff _ _ _).mpr ⟨rfl, hH1⟩
-    · rw [Pi1.Ids.wordsFor_c2, ← heq2]
-      exact (Pi1.Ids.holdsW_iff _ _ _).mpr ⟨rfl, hH2⟩
+    · rw [Pi1.Ids.wordsFor_c1]; exact hH1
+    · rw [Pi1.Ids.wordsFor_c2]; exact hH2
     · rw [Pi1.Ids.wordsFor_setup]
       exact setup_of_claim hsetup hl3 (Pi1.Sound.setupShape_valid _ hd) he2
-  exact Pi1.Ids.lostWon (depOf deployment) hT B P br hr hP fb pi done tl _ _ hd' htl3 hz hcf hfg h6 hnar hclaims
+  exact Pi1.Ids.lostWon (depOf deployment) hT B P br hr hP fb pi done tl _ _ hd' htl3 hz
+    (countsFit_round0 hd _ stream hdl0 hp0.1 hz) (Pi1.Ids.flockGood_fdD (depOf deployment) done (hr ▸ hd')) h6
+    (by rw [show 30 + (depOf deployment).κ = c2Round deployment.shape + 2 by omega]
+        exact narrow_of_draws fun k hk ↦ (hparse k hk).2.2) hclaims
     (Pi1.Ids.not_rel4 deployment pi _ _ (not_relK hd hval hWc hkv _))
 
 /-- **π1's instance of the chain** at a deployment in scope, from the code link's result facts, π1-rec4's PIOP on its
