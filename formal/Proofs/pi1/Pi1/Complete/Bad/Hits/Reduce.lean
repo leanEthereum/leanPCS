@@ -4,25 +4,22 @@ module
 public import Pi1.Complete.Bad.Hits.Sets
 
 /-!
-# The degenerate challenges' bound from the binding
+# What the run's edges say of the honest draws
 
-On an outcome of the experiment against the lazily sampled permutation, a choice in scope with degenerate challenges
-at the final edges' function leaves a bad edge (`hits_of_binding`), given what the run's edges say of the honest
-draws:
+On an outcome of the experiment against the lazily sampled permutation, the statements a degenerate choice's bad edge
+comes from (their use: `Pi1.Complete.Final`):
 
 * **`PointQueried Col`**: the honest point draw's `t` is the first challenge of an edge's output whose input keeps
   the capacity of an older edge's output (the last block of the point message's sponge chain), unless the edges
   hold a collision;
 * **`BusBound bind Col`**: the honest bus draw's `[c, β]` are the first two challenges of an edge's output whose input
-  is the block of a `120`-byte message, and the older edges bind its root to the honest trace (`bind`), unless the
-  edges hold a collision (`SomeBad (Col deployment)`: the binding argument's events, e.g. two of `C1`'s trees with one
-  root, a root drawn after the bus draw, a capacity reached by an inverse call);
+  is the block of a `120`-byte message, and the older edges bind it at the deployment to a trace with the honest
+  trace's degenerate `β`s (`bind`), unless the edges hold a collision (`SomeBad (Col deployment)`);
 * **`PulledSmall`**: the honest trace has fewer than `2^30` pulled tuples, and `tDigits ≤ 26`, at the deployed
   shapes.
 
-The collisions' count, and the point draw's (`L · 2^1088`), grow with the edges (`SparseLen (Col d) (· * k)`), so
-their charge is quadratic: **`badBound_of_binding`**: `BadBound (Degenerate Core.BadT) (badBoundCol (k + 2^1088))`,
-`badBoundCol k Q = badBound Q + (Q + 2^34)² · k / 2^1599`.
+A bad edge's count may grow with the edges (`SparseLen (Col d) (· * k)`), so its charge is quadratic: `badBoundCol k Q =
+badBound Q + (Q + 2^34)² · k / 2^1599` (**`fresh_le_badBoundCol`**).
 -/
 
 @[expose] public section
@@ -59,14 +56,15 @@ def PointQueried (Col : Deployment → EdgeBad) : Prop :=
           ∃ A x y E', r.2 = A ++ (x, y) :: E' ∧ (∃ e ∈ E', capOf x = capOf e.2) ∧ chalsOfState 1 y = [t]
 
 /-- **The honest bus draw is bound to the honest trace**: its `[c, β]` are the first two challenges of an edge's
-output whose input is the block of a `120`-byte message whose root the older edges bind to the honest trace, unless
-the edges hold a collision. -/
-def BusBound (bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace) (Col : Deployment → EdgeBad) : Prop :=
+output whose input is the block of a `120`-byte message the older edges bind at the deployment to a trace with the
+honest trace's degenerate `β`s, unless the edges hold a collision. -/
+def BusBound (bind : Deployment → PermutationEdges KeccakState → Spec.Bytes → Option Trace) (Col : Deployment → EdgeBad) :
+    Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
     Within adversary Q → Q < 2 ^ 200 → ∀ r ∈ support (simI deployment adversary),
       r.1.choice.Valid deployment → ∀ trace bus, busAt (gOf r.2) deployment r.1.choice = some (trace, bus) →
         SomeBad (Col deployment) r.2 ∨ ∃ A x y E', r.2 = A ++ (x, y) :: E' ∧ x = blockOf (blockData 120 x) ∧
-          (∃ trace', bind E' (blockData 120 x) = some trace' ∧
+          (∃ trace', bind deployment E' (blockData 120 x) = some trace' ∧
             betaPairs trace' deployment.program = betaPairs trace deployment.program) ∧
           chalsOfState 2 y = [bus.getD 0 0, bus.getD 1 0]
 
@@ -98,27 +96,6 @@ theorem busAt_trace {g : KeccakState → KeccakState} {deployment : Deployment} 
       simp only [hs, Option.bind_some, Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
       rw [h.1]
 
-/-- **The degenerate challenges leave a bad edge**: a `β` or `t` edge, or a collision. -/
-theorem hits_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
-    {Col : Deployment → EdgeBad} (hbus : BusBound bind Col) (hpt : PointQueried Col) (hsmall : PulledSmall) :
-    HitsD (Degenerate Core.BadT) fun d E x y ↦ BetaTEdge bind d E x y ∨ Col d E x y := by
-  intro deployment hd adversary Q hQ hQs r hr hv hbad
-  obtain ⟨hT, hP⟩ := hsmall deployment hd
-  rcases hbad with ⟨trace, bus, hb, hB⟩ | ⟨t, ht, hBt⟩
-  · rcases hbus deployment hd adversary Q hQ hQs r hr hv trace bus hb with hc | ⟨A, x, y, E', hr2, hx, hbind, hy⟩
-    · exact SomeBad.mono (fun _ _ _ h ↦ Or.inr h) hc
-    · obtain ⟨trace', hbind, hbeq⟩ := hbind
-      rw [hr2]
-      refine someBad_of_split A (Or.inl (Or.inl ⟨hx, trace', hbind, ?_⟩))
-      rw [hy, hbeq]
-      exact mem_betaPairs (hP r.1.choice hv trace (busAt_trace hb)) hB
-  · rcases hpt deployment hd adversary Q hQ hQs r hr hv t ht with hc | ⟨A, x, y, E', hr2, hx, hy⟩
-    · exact SomeBad.mono (fun _ _ _ h ↦ Or.inr h) hc
-    rw [hr2]
-    refine someBad_of_split A (Or.inl (Or.inr ⟨hx, ?_⟩))
-    rw [hy]
-    exact mem_tPoints hT hBt
-
 /-- **The degenerate challenges' bound with collisions**: `badBound Q` and the collisions' quadratic charge. -/
 def badBoundCol (k : ℕ) (Q : Nat) : ℚ := badBound Q + ((Q : ℚ) + 2 ^ 34) ^ 2 * k / 2 ^ 1599
 
@@ -144,33 +121,9 @@ theorem fresh_le_badBoundCol {Q C k : ℕ} (hC : C ≤ 2 ^ 34) :
   rw [zero_add]
   exact_mod_cast Nat.mul_le_mul_right k (Nat.add_le_add_left hC Q)
 
-/-- **The degenerate challenges' bound from the binding**: the bus draw bound to the honest trace up to collisions
-whose count grows by `k` an edge, the point draw queried, the honest trace small, and the experiment's calls at most
-`Q + C`, `C ≤ 2^34`. -/
-theorem badBound_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → Option Trace}
-    {Col : Deployment → EdgeBad} {k C : ℕ} (hcol : ∀ d, SparseLen (Col d) fun L ↦ L * k) (hC : C ≤ 2 ^ 34)
-    (hcost : ExpCost C) (hbus : BusBound bind Col) (hpt : PointQueried Col) (hsmall : PulledSmall) :
-    BadBound (Degenerate Core.BadT) (badBoundCol (k + 2 ^ 1088)) := by
-  intro deployment hd adversary Q hQ hQs
-  refine le_trans ?_ (fresh_le_badBoundCol (Q := Q) (k := k + 2 ^ 1088) hC)
-  refine le_trans (LeanPcs.Zk.prEvent_mono_of_support _ _ _ fun r hr h ↦
-    hits_of_binding hbus hpt hsmall deployment hd adversary Q hQ hQs r hr h.1 h.2) ?_
-  have hB : SparseLen (fun E x y ↦ BetaTEdge bind deployment E x y ∨ Col deployment E x y)
-      fun L ↦ 2 ^ 1439 + L * (k + 2 ^ 1088) :=
-    ((sparse_betaT bind deployment).or (hcol deployment)).mono fun L ↦ le_of_eq (by ring)
-  have hmono : Monotone fun L ↦ 2 ^ 1439 + L * (k + 2 ^ 1088) :=
-    fun a b h ↦ Nat.add_le_add_left (Nat.mul_le_mul_right _ h) _
-  refine Pr_someBad_le_len hB hmono _ (hcost deployment hd adversary Q hQ) [] ?_ (fun h ↦ h)
-  have : (2 : ℕ) ^ 200 + 2 ^ 34 < 2 ^ 255 := by norm_num
-  simp only [List.length_nil, zero_add]
-  omega
-
 end Pi1.Complete.Bad
 
 end
 
-/-- info: 'Pi1.Complete.Bad.hits_of_binding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.hits_of_binding
-
-/-- info: 'Pi1.Complete.Bad.badBound_of_binding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.badBound_of_binding
+/-- info: 'Pi1.Complete.Bad.fresh_le_badBoundCol' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Bad.fresh_le_badBoundCol

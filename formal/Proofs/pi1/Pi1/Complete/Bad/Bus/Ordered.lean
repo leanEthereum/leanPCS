@@ -1,8 +1,8 @@
--- New here: the tree before the bus draw, from its calls' first answers; π1-rec4's completeness from the binding.
+-- New here: the tree before the bus draw, from its calls' first answers.
 module
 
 public import Pi1.Complete.Bad.Bus.Recorded
-public import Pi1.Complete.Bad.Chain.End
+public import Pi1.Complete.Bad.Chain.Recorded
 
 /-!
 # The tree before the bus draw
@@ -15,10 +15,6 @@ its tree's calls is the same (`root_congr`), and so are the tree's calls.
 recorded tree with the bus message's root has every call first answered in the older edges `E'` (`forwardLookup` of
 `A ++ [e]` none), unless an edge confuses a digest or a capacity. Then the tree is recorded in `E'` with that root:
 **`treeOrdered_of_first : TreeFirst → TreeOrdered`**.
-
-**π1-rec4's completeness from the binding** (**`completeness_of_tree`**): from the deterministic core, `TreeFirst` and
-`TreeUnique`, with the honest calls recorded (`honestRecorded`) and the binding's collisions' count
-(`sparseLen_bindColl`).
 -/
 
 @[expose] public section
@@ -156,15 +152,6 @@ theorem treeOrdered_of_first (h : TreeFirst) : TreeOrdered := by
   · exact Or.inl hbad
   · exact Or.inr (treeIn_older hin hfirst)
 
-/-! ## π1-rec4's completeness from the binding -/
-
-/-- **π1-rec4's completeness** from the deterministic core at the degenerate challenges (`CoreAccepts`), the tree's
-calls first answered before the bus draw (`TreeFirst`) and one trace a bus message (`TreeUnique`). -/
-theorem completeness_of_tree (hcore : CoreAccepts (Degenerate Core.BadT)) (hf : TreeFirst) (hu : TreeUnique) :
-    Security.Pi1.Completeness :=
-  completeness_of_bus (Col := fun _ ↦ BindColl) hcore le_rfl (fun _ ↦ sparseLen_bindColl)
-    (busBound_of honestRecorded (treeOrdered_of_first hf) hu)
-
 end Pi1.Complete.Bad
 
 end
@@ -177,6 +164,3 @@ end
 
 /-- info: 'Pi1.Complete.Bad.treeOrdered_of_first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.treeOrdered_of_first
-
-/-- info: 'Pi1.Complete.Bad.completeness_of_tree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.completeness_of_tree

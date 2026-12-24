@@ -14,10 +14,9 @@ commitment calls give the same `C1` words (`commit_unique`), hence the same tabl
 collision.
 
 The memory's and the bytecode's sizes are not in the message (its seed binds them only through a hash), and the
-degenerate `β`s depend on them: BIND2's `TreeUnique` quantifies over traces of any sizes, so this file proves the keyed
-statement (**`TreeUniqueKeyed`**, `treeUniqueKeyed`): the two traces' memory and bytecode sizes equal, `C1`'s shape
-valid, the sizes of at most `31` variables (as at the deployed shapes). `Bound` should name the deployment's sizes
-for `BusBound` to use it.
+degenerate `β`s depend on them, so the statement is keyed (**`TreeUniqueKeyed`**, `treeUniqueKeyed`): the two traces'
+memory and bytecode sizes equal, `C1`'s shape valid, the sizes of at most `31` variables (as at the deployed shapes;
+`BoundAt` names the deployment's sizes).
 -/
 
 @[expose] public section
@@ -174,7 +173,7 @@ theorem treeUnique_keyed (E : PermutationEdges KeccakState) (msg : Spec.Bytes) (
       h31 (congrArg Vector.toArray hw)
     exact betaPairs_congr program rfl h1 h2 h3
 
-/-- **One trace a bus message, at given sizes**: BIND2's `TreeUnique` with the two traces' memory and bytecode sizes
+/-- **One trace a bus message, at given sizes**: two traces bound to one message, their memory and bytecode sizes
 equal, `C1`'s shape valid and the sizes of at most `31` variables. -/
 def TreeUniqueKeyed : Prop :=
   ∀ (E : PermutationEdges KeccakState) (msg : Spec.Bytes) (T T' : Trace) (program : Spec.KeccakVm.Program),
