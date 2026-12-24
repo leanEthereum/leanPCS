@@ -114,9 +114,26 @@ theorem leafQuotOf_honest {trace : Trace} {program : Spec.KeccakVm.Program} {wei
     exact ⟨⟨q, hq0, hN⟩, hh, hf⟩
   | unused => exact absurd hk hl
 
+/-- **The tree quotient on the honest heap** (`c2Of`'s `treeQuotient h (coefficientsE h 0 heap)`): exact, its check
+holds, it fits. -/
+theorem treeQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
+    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) (hh : 2 ≤ trace.shape.heap.h)
+    (hh30 : trace.shape.heap.h ≤ 30) :
+    let h := trace.shape.heap.h
+    ∃ q : ℕ → E, (∀ a, 2 ^ h + 1 ≤ a → q a = 0) ∧
+      treeNum (heapPoly h (coefficientsE h 0 heap)) = nov 0 basisSize q * digitPoly h ∧
+      (treeQuotient h (coefficientsE h 0 heap)).novel =
+        Array.ofFn (n := 2 ^ h + 2 ^ min 13 (h - 1)) (fun a ↦ q a.val) ∧
+      (treeQuotient h (coefficientsE h 0 heap)).holds = true ∧
+      (treeQuotient h (coefficientsE h 0 heap)).fits = true :=
+  treeQuotient_exact hh hh30 heap hH.size hH.node
+
 end Pi1.Complete.Core.Quot
 
 end
+
+/-- info: 'Pi1.Complete.Core.Quot.treeQuotient_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.treeQuotient_honest
 
 /-- info: 'Pi1.Complete.Core.Quot.leafQuotOf_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Quot.leafQuotOf_honest
