@@ -410,6 +410,123 @@ theorem copy_final (a0 a1 b0 b1 z s dd R : E)
   have two : (2 : E) = 0 := CharTwo.two_eq_zero
   linear_combination key + s * R * two
 
+section Claims
+
+variable {stmt : Statement} {α s t r x c sum nU nV : E}
+
+/-- The multilinear extension at `s`'s coordinates is the table's polynomial at `s` over `normProd s`, off a
+degenerate `s`. -/
+theorem mle_coordFn (ND : NonDeg α s t nU nV) (c : (Fin 23 → Bool) → E) :
+    mle c (coordFn s) = (tablePoly c).eval s / normProd s :=
+  mle_eq_tablePoly_eval c s (fun k => ND.one_add k k.isLt)
+
+/-- **The witness claim gives F1's conic check**: where it holds of `W`, off a degenerate `s`, the conic's read of
+`W`'s message's true values at `s` is that of the values `x, c, sum`. -/
+theorem conic_of_witness (W : Vector K (2 ^ 26)) (ND : NonDeg α s t nU nV)
+    (hW : Holds W (claimsBody stmt.words α s t r x c sum nU nV).witness) :
+    Membership.F1.wRead (Membership.F1.conicC0 t s) t s (Membership.F1.trueVals (readW wiring W).1 s) =
+      Membership.F1.wRead (Membership.F1.conicC0 t s) t s (Membership.F1.expand ![x, c, sum]) := by
+  have hN1 := normProd'_ne_zero ND.one_add
+  have h1 := (holds_iff_mle W _ _ (witnessPoint_eq s t)).mp hW
+  rw [witness_mle, witness_data_mle W s t ND.one_add] at h1
+  have hv : (claimsBody stmt.words α s t r x c sum nU nV).witness.value =
+      (normProd' s)⁻¹ * (1 + t + s)⁻¹ * ((1 + t * t) * x + t * t * c + (t + t * t) * sum) := by
+    rw [← nRest_eq]; rfl
+  rw [hv, div_eq_iff hN1] at h1
+  apply mul_left_cancel₀ ND.conic
+  rw [wRead_trueVals, Membership.F1.wRead_conic t s ND.conic]
+  unfold Membership.F1.conicC0
+  have hK : ∀ K0 : E, (1 + t + s) * ((normProd' s)⁻¹ * (1 + t + s)⁻¹ * K0 * normProd' s) = K0 := by
+    intro K0
+    have e1 := mul_inv_cancel₀ hN1
+    have e2 := mul_inv_cancel₀ ND.conic
+    linear_combination (K0 * normProd' s * (normProd' s)⁻¹) * e2 + K0 * e1
+  rw [h1, hK]
+  simp only [Membership.F1.expand, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+    Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
+  ring
+
+/-- **The wiring claim gives F1's wiring check**: where it holds of the index words, off a degenerate `s`,
+`nU, nV` are `σ_u(s), σ_v(s)` up to their combination by `r`. -/
+theorem sigma_of_wiring
+    (hσ : ∀ i, idx (wiring.σ i) = (paddedSigma (membership logRows)).getD (idx i) 0)
+    (ND : NonDeg α s t nU nV) (hI : Holds (indexWords : Vector K (2 ^ 24))
+      (claimsBody stmt.words α s t r x c sum nU nV).wiring) :
+    (1 + r) * (Membership.F1.mapE (index wiring hσ).sigmaU).eval s +
+        r * (Membership.F1.mapE (index wiring hσ).sigmaV).eval s = (1 + r) * nU + r * nV := by
+  have hN0 := normProd_ne_zero ND.one_add
+  have hc := mle_coordFn ND
+  have h2 := (holds_iff_mle iw _ _ (wiringPoint_eq s r)).mp hI
+  rw [wiring_mle, hc, hc] at h2
+  have hv : (claimsBody stmt.words α s t r x c sum nU nV).wiring.value =
+      (normProd s)⁻¹ * ((1 + r) * nU + r * nV) := by
+    rw [← nAll_eq]; rfl
+  rw [hv] at h2
+  have hsu : (Membership.F1.mapE (E := E) (index wiring hσ).sigmaU).eval s =
+      (tablePoly fun b ↦ ofK (suTab b)).eval s := by
+    show (Polynomial.map (algebraMap K E) (tablePoly suTab)).eval s = _
+    rw [map_tablePoly]; rfl
+  have hsv : (Membership.F1.mapE (E := E) (index wiring hσ).sigmaV).eval s =
+      (tablePoly fun b ↦ ofK (svTab b)).eval s := by
+    show (Polynomial.map (algebraMap K E) (tablePoly svTab)).eval s = _
+    rw [map_tablePoly]; rfl
+  rw [hsu, hsv]
+  apply mul_left_cancel₀ (inv_ne_zero hN0)
+  linear_combination h2
+
+/-- **The copy claim gives F1's copy check**: where it holds of `T`, off a degenerate `s`, `T`'s message passes the
+copy check at `α, s` and the values `x, c, sum, nU, nV`. -/
+theorem copyCheck_of_copy
+    (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_of_lt_of_le k.isLt (by decide)⟩)
+    (T : Vector K (2 ^ 28)) (ND : NonDeg α s t nU nV)
+    (hT : Holds T (claimsBody stmt.words α s t r x c sum nU nV).copy) :
+    Membership.F1.copyCheck y3 (params wiring) (fun k ↦ anchorValues stmt.words k.val) (readT wiring T).1 α s
+      ![x, c, sum] nU nV := by
+  have hN0 := normProd_ne_zero ND.one_add
+  have hc := mle_coordFn ND
+  have h3 := (holds_iff_mle T _ _ (copyPoint_eq s limbCoordinates.1.1 limbCoordinates.1.2
+    (wk s 23 * s * (1 + wk s 23 * s)⁻¹)
+    ((α + s) * (α + nU) * ((α + s + gammaE) * (α + nV)) *
+      (wk s 23 * s + (α + s) * (α + nU) * ((α + s + gammaE) * (α + nV)))⁻¹))).mp hT
+  unfold copyFn at h3
+  rw [copy_mle] at h3
+  dsimp only at h3
+  rw [slots_mle, slots_mle, slots_mle, slots_mle, hc, hc, hc, hc] at h3
+  have hv : (claimsBody stmt.words α s t r x c sum nU nV).copy.value =
+      limbCoordinates.2 * (normProd s)⁻¹ * (1 + wk s 23 * s)⁻¹ * s *
+        (x * (s + nU) * ((α + s + gammaE) * (α + nV)) + c * (s + gammaE + nV) * ((α + s) * (α + nU)) +
+          y3 * (wk s 23 * pinnedAt stmt.words s x * ((α + s + gammaE) * (α + nV)) +
+            rowsNextAt s * (sum + c + x * c))) *
+        (wk s 23 * s + (α + s) * (α + nU) * ((α + s + gammaE) * (α + nV)))⁻¹ := by
+    rw [← nAll_eq]; rfl
+  rw [hv, wk_eq s (by norm_num)] at h3
+  have hz := ND.zeta
+  have hcp := ND.copy
+  rw [one_add_div_self hz, one_add_div_add hcp] at h3
+  have hε : limbCoordinates.2 ≠ 0 := by
+    rw [scale_eq]; exact inv_ne_zero (mul_ne_zero one_add_ey_ne_zero one_add_ey_sq_ne_zero)
+  set z := QuotientSecurity.sq^[23] s
+  set dd := (α + s) * (α + nU) * ((α + s + gammaE) * (α + nV))
+  set R := x * (s + nU) * ((α + s + gammaE) * (α + nV)) + c * (s + gammaE + nV) * ((α + s) * (α + nU)) +
+    y3 * (z * pinnedAt stmt.words s x * ((α + s + gammaE) * (α + nV)) + rowsNextAt s * (sum + c + x * c))
+  have key : z * s * ((tablePoly (tCol T false false)).eval s + z * s * (tablePoly (tCol T true false)).eval s) +
+      dd * ((tablePoly (tCol T false true)).eval s + z * s * (tablePoly (tCol T true true)).eval s) = s * R := by
+    have hf : (z * s + dd)⁻¹ * (1 + z * s)⁻¹ * limbCoordinates.2 * (normProd s)⁻¹ ≠ 0 :=
+      mul_ne_zero (mul_ne_zero (mul_ne_zero (inv_ne_zero hcp) (inv_ne_zero hz)) hε) (inv_ne_zero hN0)
+    apply mul_left_cancel₀ hf
+    linear_combination h3
+  unfold Membership.F1.copyCheck
+  dsimp only
+  have hg : algebraMap K E ((params wiring).γ + 1) = gammaE := by rw [← gamma1_eq]; rfl
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons]
+  rw [kap_eq hpins stmt.words s x ND.pins, vRows1_eval, hg]
+  simp only [Membership.F1.qPoly, Membership.F1.xhPoly, Membership.F1.zeta, Polynomial.eval_add,
+    Polynomial.eval_mul, Polynomial.eval_X, vT'_eval, readT_A₀, readT_A₁, readT_B₀, readT_B₁]
+  exact copy_final _ _ _ _ _ _ _ _ key
+
+
+end Claims
+
 /-- **The claims hold of tables only if F1's verifier accepts their polynomials**: if `claimsAt` returns claims and
 `W`, the committed index words and `T` satisfy them, `Membership.F1.Accepts5 Y³` holds of `readW W`, `readT T` at
 the challenges and the stream's values, for the index `index wiring hσ`. -/
@@ -426,88 +543,8 @@ theorem accepts_of_claims
   split_ifs at h with hdeg
   obtain rfl := (Option.some.inj h).symm
   have ND := nonDeg_of hdeg
-  have hN0 := normProd_ne_zero ND.one_add
-  have hN1 := normProd'_ne_zero ND.one_add
-  have hc : ∀ c : (Fin 23 → Bool) → E, mle c (coordFn s) = (tablePoly c).eval s / normProd s := fun c =>
-    mle_eq_tablePoly_eval c s (fun k => ND.one_add k k.isLt)
-  refine ⟨⟨ND.conic, ?_⟩, ?_, ?_⟩
-  · -- the witness claim
-    have h1 := (holds_iff_mle W _ _ (witnessPoint_eq s t)).mp hW
-    rw [witness_mle, witness_data_mle W s t ND.one_add] at h1
-    have hv : (claimsBody stmt.words α s t r x c sum nU nV).witness.value =
-        (normProd' s)⁻¹ * (1 + t + s)⁻¹ * ((1 + t * t) * x + t * t * c + (t + t * t) * sum) := by
-      rw [← nRest_eq]; rfl
-    rw [hv, div_eq_iff hN1] at h1
-    apply mul_left_cancel₀ ND.conic
-    rw [wRead_trueVals, Membership.F1.wRead_conic t s ND.conic]
-    unfold Membership.F1.conicC0
-    have hK : ∀ K0 : E, (1 + t + s) * ((normProd' s)⁻¹ * (1 + t + s)⁻¹ * K0 * normProd' s) = K0 := by
-      intro K0
-      have e1 := mul_inv_cancel₀ hN1
-      have e2 := mul_inv_cancel₀ ND.conic
-      linear_combination (K0 * normProd' s * (normProd' s)⁻¹) * e2 + K0 * e1
-    rw [h1, hK]
-    simp only [Membership.F1.expand, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-      Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
-    ring
-  · -- the wiring claim
-    have h2 := (holds_iff_mle iw _ _ (wiringPoint_eq s r)).mp hI
-    rw [wiring_mle, hc, hc] at h2
-    have hv : (claimsBody stmt.words α s t r x c sum nU nV).wiring.value =
-        (normProd s)⁻¹ * ((1 + r) * nU + r * nV) := by
-      rw [← nAll_eq]; rfl
-    rw [hv] at h2
-    have hsu : (Membership.F1.mapE (E := E) (index wiring hσ).sigmaU).eval s =
-        (tablePoly fun b ↦ ofK (suTab b)).eval s := by
-      show (Polynomial.map (algebraMap K E) (tablePoly suTab)).eval s = _
-      rw [map_tablePoly]; rfl
-    have hsv : (Membership.F1.mapE (E := E) (index wiring hσ).sigmaV).eval s =
-        (tablePoly fun b ↦ ofK (svTab b)).eval s := by
-      show (Polynomial.map (algebraMap K E) (tablePoly svTab)).eval s = _
-      rw [map_tablePoly]; rfl
-    rw [hsu, hsv]
-    apply mul_left_cancel₀ (inv_ne_zero hN0)
-    linear_combination h2
-  · -- the copy claim
-    have h3 := (holds_iff_mle T _ _ (copyPoint_eq s limbCoordinates.1.1 limbCoordinates.1.2
-      (wk s 23 * s * (1 + wk s 23 * s)⁻¹)
-      ((α + s) * (α + nU) * ((α + s + gammaE) * (α + nV)) *
-        (wk s 23 * s + (α + s) * (α + nU) * ((α + s + gammaE) * (α + nV)))⁻¹))).mp hT
-    unfold copyFn at h3
-    rw [copy_mle] at h3
-    dsimp only at h3
-    rw [slots_mle, slots_mle, slots_mle, slots_mle, hc, hc, hc, hc] at h3
-    have hv : (claimsBody stmt.words α s t r x c sum nU nV).copy.value =
-        limbCoordinates.2 * (normProd s)⁻¹ * (1 + wk s 23 * s)⁻¹ * s *
-          (x * (s + nU) * ((α + s + gammaE) * (α + nV)) + c * (s + gammaE + nV) * ((α + s) * (α + nU)) +
-            y3 * (wk s 23 * pinnedAt stmt.words s x * ((α + s + gammaE) * (α + nV)) +
-              rowsNextAt s * (sum + c + x * c))) *
-          (wk s 23 * s + (α + s) * (α + nU) * ((α + s + gammaE) * (α + nV)))⁻¹ := by
-      rw [← nAll_eq]; rfl
-    rw [hv, wk_eq s (by norm_num)] at h3
-    have hz := ND.zeta
-    have hcp := ND.copy
-    rw [one_add_div_self hz, one_add_div_add hcp] at h3
-    have hε : limbCoordinates.2 ≠ 0 := by
-      rw [scale_eq]; exact inv_ne_zero (mul_ne_zero one_add_ey_ne_zero one_add_ey_sq_ne_zero)
-    set z := QuotientSecurity.sq^[23] s
-    set dd := (α + s) * (α + nU) * ((α + s + gammaE) * (α + nV))
-    set R := x * (s + nU) * ((α + s + gammaE) * (α + nV)) + c * (s + gammaE + nV) * ((α + s) * (α + nU)) +
-      y3 * (z * pinnedAt stmt.words s x * ((α + s + gammaE) * (α + nV)) + rowsNextAt s * (sum + c + x * c))
-    have key : z * s * ((tablePoly (tCol T false false)).eval s + z * s * (tablePoly (tCol T true false)).eval s) +
-        dd * ((tablePoly (tCol T false true)).eval s + z * s * (tablePoly (tCol T true true)).eval s) = s * R := by
-      have hf : (z * s + dd)⁻¹ * (1 + z * s)⁻¹ * limbCoordinates.2 * (normProd s)⁻¹ ≠ 0 :=
-        mul_ne_zero (mul_ne_zero (mul_ne_zero (inv_ne_zero hcp) (inv_ne_zero hz)) hε) (inv_ne_zero hN0)
-      apply mul_left_cancel₀ hf
-      linear_combination h3
-    unfold Membership.F1.copyCheck
-    dsimp only
-    have hg : algebraMap K E ((params wiring).γ + 1) = gammaE := by rw [← gamma1_eq]; rfl
-    simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons]
-    rw [kap_eq hpins stmt.words s x ND.pins, vRows1_eval, hg]
-    simp only [Membership.F1.qPoly, Membership.F1.xhPoly, Membership.F1.zeta, Polynomial.eval_add,
-      Polynomial.eval_mul, Polynomial.eval_X, vT'_eval, readT_A₀, readT_A₁, readT_B₀, readT_B₁]
-    exact copy_final _ _ _ _ _ _ _ _ key
+  exact ⟨⟨ND.conic, conic_of_witness wiring W ND hW⟩, sigma_of_wiring wiring hσ ND hI,
+    copyCheck_of_copy wiring hpins T ND hT⟩
 
 end Membership.Claims
 

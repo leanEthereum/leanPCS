@@ -155,12 +155,6 @@ theorem revealedAt_eq (u v : Array K) (s : E) :
 
 variable {st : Statement} {α s t r x c sum nU nV : E} {cl : Claims}
 
-/-- The multilinear extension at `s`'s coordinates is the table's polynomial at `s` over `normProd s`, off a
-degenerate `s`. -/
-theorem mle_coordFn (ND : Membership.Claims.NonDeg α s t nU nV) (c : (Fin 23 → Bool) → E) :
-    mle c (Membership.Claims.coordFn s) = (tablePoly c).eval s / Membership.Claims.normProd s :=
-  mle_eq_tablePoly_eval c s (fun k => ND.one_add k k.isLt)
-
 /-- **The witness claim holds** of `W` where `x, c, sum` are the true values of `W`'s message at `s`, off a
 degenerate `s`. -/
 theorem witness_holds (W : Vector K (2 ^ 26)) (ND : Membership.Claims.NonDeg α s t nU nV)
@@ -199,7 +193,7 @@ theorem wiring_holds (ND : Membership.Claims.NonDeg α s t nU nV)
     (hu : nU = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
     (hv : nV = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s) :
     Holds iw (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).wiring := by
-  have hcE := mle_coordFn ND
+  have hcE := Membership.Claims.mle_coordFn ND
   have hpt : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).wiring.point =
       List.ofFn (Fin.snoc (Membership.Claims.coordFn s) r : Fin 24 → E) := Membership.Claims.wiringPoint_eq s r
   rw [Membership.Claims.holds_iff_mle iw _ _ hpt, Membership.Claims.wiring_mle, hcE, hcE]
@@ -233,7 +227,7 @@ theorem copy_holds (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28)) (ND : Members
       (Membership.F0.stmtOf st) (Membership.Claims.readW Membership.F0.wiring W).1
       (Membership.Claims.readT Membership.F0.wiring T).1 α s) :
     Holds T (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).copy := by
-  have hcE := mle_coordFn ND
+  have hcE := Membership.Claims.mle_coordFn ND
   -- F1's identity at `s`, through the copy check with the true values
   have hcc := (Membership.F1.copyCheck_true y3 _ _ _ _ α s).mpr hcons
   rw [← hu, ← hv] at hcc
