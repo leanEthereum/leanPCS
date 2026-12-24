@@ -22,7 +22,7 @@ open LeanVM.Parameters LeanVM.Prover
 /-! ## Coefficient lists -/
 
 /-- The terms `v i`, `i ∈ l`, added to `acc`, in order: `sumCoeffs`' loop. -/
-def foldCoeffs (v : Nat → List E) (acc : List E) (l : List Nat) : List E :=
+@[specialize] def foldCoeffs (v : Nat → List E) (acc : List E) (l : List Nat) : List E :=
   l.foldl (fun a i ↦ addCoeffs a (v i)) acc
 
 theorem addCoeffs_nil_left (b : List E) : addCoeffs [] b = b := by cases b <;> rfl
@@ -54,7 +54,7 @@ theorem foldCoeffs_append (v : Nat → List E) (l₁ l₂ : List Nat) :
   rfl
 
 /-- The terms `v lo … v (lo + len − 1)` added: below `2^12` terms a loop, else the two halves, the first by a task. -/
-def sumTree (v : Nat → List E) (lo len : Nat) : List E :=
+@[specialize] def sumTree (v : Nat → List E) (lo len : Nat) : List E :=
   if len ≤ 2 ^ 12 then foldCoeffs v [] (List.range' lo len)
   else
     let half := len / 2
@@ -76,7 +76,7 @@ theorem sumTree_eq (v : Nat → List E) (lo len : Nat) :
         show len / 2 + (len - len / 2) = len by omega]
 
 /-- `sumCoeffs` by `sumTree`. -/
-def sumCoeffsPar (k n : Nat) (v : Nat → List E) : List E := addCoeffs (List.replicate k 0) (sumTree v 0 n)
+@[specialize] def sumCoeffsPar (k n : Nat) (v : Nat → List E) : List E := addCoeffs (List.replicate k 0) (sumTree v 0 n)
 
 @[csimp] theorem sumCoeffs_eq : @sumCoeffs = @sumCoeffsPar := by
   funext k n v
@@ -85,7 +85,7 @@ def sumCoeffsPar (k n : Nat) (v : Nat → List E) : List E := addCoeffs (List.re
 /-! ## Sums in `E` -/
 
 /-- The terms `f i`, `i ∈ l`, added to `acc`, in order. -/
-def foldE (f : Nat → E) (acc : E) (l : List Nat) : E := l.foldl (fun a i ↦ a + f i) acc
+@[specialize] def foldE (f : Nat → E) (acc : E) (l : List Nat) : E := l.foldl (fun a i ↦ a + f i) acc
 
 theorem foldE_acc (f : Nat → E) (acc : E) (l : List Nat) : foldE f acc l = acc + foldE f 0 l := by
   induction l generalizing acc with
@@ -100,7 +100,7 @@ theorem foldE_append (f : Nat → E) (l₁ l₂ : List Nat) :
   rfl
 
 /-- The terms `f lo … f (lo + len − 1)` added: below `2^12` terms a loop, else the two halves, the first by a task. -/
-def sumTreeE (f : Nat → E) (lo len : Nat) : E :=
+@[specialize] def sumTreeE (f : Nat → E) (lo len : Nat) : E :=
   if len ≤ 2 ^ 12 then foldE f 0 (List.range' lo len)
   else
     let half := len / 2
@@ -128,7 +128,7 @@ theorem sumRange_foldE (n : Nat) (f : Nat → E) : sumRange n f = foldE f 0 (Lis
     simp [foldE, List.foldl_append]
 
 /-- `sumRange` by `sumTreeE`. -/
-def sumRangePar (n : Nat) (f : Nat → E) : E := sumTreeE f 0 n
+@[specialize] def sumRangePar (n : Nat) (f : Nat → E) : E := sumTreeE f 0 n
 
 @[csimp] theorem sumRange_eq : @sumRange = @sumRangePar := by
   funext n f
