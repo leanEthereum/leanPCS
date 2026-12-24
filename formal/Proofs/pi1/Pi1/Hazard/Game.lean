@@ -7,9 +7,8 @@ public import Pi1.Hazard.Defs
 # The merge hazard's game
 
 **`hazardExperiment`**: π1's setup committed over the random permutation, the adversary given its commitment (its
-calls recorded), then, on a public input of 32 bytes (as π1's, and as π2 takes it), the verifier's prefix before its
-merges (`relsWith`) over the random permutation, at the contract's IV, on the attempt's public input and stream (the
-prefix hashes the public input into its seed: on longer ones its calls are not bounded). **`HitsHazard`**: the prefix completes and its `t` is a root of
+calls recorded), then the verifier's prefix before its merges (`relsWith`) over the random permutation, at the
+contract's IV, on the attempt's public input (32 bytes) and stream. **`HitsHazard`**: the prefix completes and its `t` is a root of
 `Z_bad` (`zbAt`).
 -/
 
@@ -20,8 +19,8 @@ namespace Pi1.Hazard
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Security.Pi1
 
 /-- **The merge hazard's game**: the setup, the adversary given its commitment, then the verifier's prefix before its
-merges over the random permutation on a 32-byte public input; `none` if the setup has no commitment or the public
-input is not of 32 bytes. -/
+merges over the random permutation, on a 32-byte public input (π2's frames carry 32 bytes; the seed hashes the
+public input, so the calls are bounded only on bounded inputs); `none` otherwise or if the setup has no commitment. -/
 def hazardExperiment (deployment : Deployment) (adversary : Adversary) :
     Rpm.Comp (Option (Except Error (RelsOut E) × KeccakChannel)) := do
   let (commitment, _) ← setup deployment
