@@ -1012,6 +1012,34 @@ theorem stopView_of_some {coins c : Level0Coins} {j : Nat}
   simp only [StopView, h]
   exact ⟨hε, hα, hq⟩
 
+/-- **The challenges read are a view**: if the fold challenges `a` first meet `K` at `j`, the
+event read at `ε`, the first `j + 1` of `a` and any later challenges, with no position; otherwise
+read at `ε`, `a` and any later challenges with the positions `qs`: either way the event holds at a
+view (`StopView`) of `ε`, `a` and `qs`. -/
+theorem exists_stopView_of_read (B : Level0Coins → Prop) (ε : E) (a : Fin Whir.initialFold → E)
+    (qs : List Nat)
+    (h : match (List.ofFn a).findIdx? (fun x ↦ inK x) with
+      | none => ∃ cs', coinsEvent B ([ε] ++ List.ofFn a ++ cs') qs
+      | some j => ∃ cs', coinsEvent B ([ε] ++ (List.ofFn a).take (j + 1) ++ cs') []) :
+    ∃ c, StopView ⟨ε, List.ofFn a, qs⟩ c ∧ B c := by
+  split at h
+  · rename_i hfind
+    obtain ⟨cs', h⟩ := h
+    rw [coinsEvent_append] at h
+    exact ⟨_, stopView_of_none hfind, h⟩
+  · rename_i j hfind
+    obtain ⟨cs', h⟩ := h
+    have hj : j < Whir.initialFold := by
+      have := (List.findIdx?_eq_some_iff_findIdx_eq.mp hfind).1
+      rwa [List.length_ofFn] at this
+    have h' : B ⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩ := h
+    refine ⟨⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩,
+      stopView_of_some (coins := ⟨ε, List.ofFn a, _⟩) hfind rfl ?_ rfl, h'⟩
+    show (((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold).take (j + 1) =
+      (List.ofFn a).take (j + 1)
+    rw [List.take_take, Nat.min_eq_left (by omega)]
+    exact List.take_left' (by rw [List.length_take, List.length_ofFn]; omega)
+
 /-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view (`StopView`) of
 six uniform fold challenges and positions of the law `zkQueries`. -/
 theorem idealDriver_coins_le_proved {choice : EnvChoice}
@@ -1090,26 +1118,7 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice}
   rw [idealCoins, hzq]
   simp only [bind_pure_comp, Functor.map_map]
   refine prEvent_bind_mono _ _ _ fun a ↦ prEvent_mono _ _ _ fun r ↦ ?_
-  have hc : challengesOf [(⟨.sample, ε⟩ : (q : Move Word) × q.Answer)] = [ε] := rfl
-  intro h
-  split at h
-  · rename_i hfind
-    obtain ⟨cs', h⟩ := h
-    rw [hc, coinsEvent_append] at h
-    exact ⟨_, stopView_of_none hfind, h⟩
-  · rename_i j hfind
-    obtain ⟨cs', h⟩ := h
-    rw [hc] at h
-    have hj : j < Whir.initialFold := by
-      have := (List.findIdx?_eq_some_iff_findIdx_eq.mp hfind).1
-      rwa [List.length_ofFn] at this
-    have h' : B p z ⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩ := h
-    refine ⟨⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩,
-      stopView_of_some (coins := ⟨ε, List.ofFn a, _⟩) hfind rfl ?_ rfl, h'⟩
-    show (((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold).take (j + 1) =
-      (List.ofFn a).take (j + 1)
-    rw [List.take_take, Nat.min_eq_left (by omega)]
-    exact List.take_left' (by rw [List.length_take, List.length_ofFn]; omega)
+  exact exists_stopView_of_read (B p z) ε a _
 
 end LeanPcs.Zk.Masked
 
