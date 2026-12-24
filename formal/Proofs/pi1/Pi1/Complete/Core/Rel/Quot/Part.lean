@@ -156,6 +156,93 @@ theorem foldl_ofK (vals : ℕ → K) : ∀ (l : List ℕ) (a : K),
   | [], a => rfl
   | c :: l, a => by rw [List.foldl_cons, List.foldl_cons, ← ofK_mul', foldl_ofK vals l]
 
+/-- The trace's columns, mapped to their multilinear values, at a column the part reads. -/
+theorem getD_map_novelK (part : ConstraintPart) (cols : Array (Array K)) (hidx : ∀ c ∈ usedCols part, c < cols.size) :
+    ∀ c ∈ usedCols part, (cols.map (novelK part.r)).getD c #[] = novelK part.r (cols.getD c #[]) := by
+  intro c hc
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getD_eq_getD_getElem?,
+    Array.getElem?_eq_getElem (hidx c hc)]
+  rfl
+
+
+/-- **The numerator's degree** is below `count + 2^r`, by the counters' and `JUMP`'s degree bounds. -/
+theorem partNum_natDegree_lt (part : ConstraintPart) (cols : Array (Array K)) (invVals : Array K)
+    (hdegC : (2 ^ part.r - 1) * (1 + (Spec.KeccakVm.tables.getD part.t default).countColumns.length) <
+      part.count + 2 ^ part.r)
+    (hdegJ : part.jump.isSome → 2 * (2 ^ part.r - 1) < part.count + 2 ^ part.r) :
+    (partNum part (cols.map (novelK part.r)) (novelK part.r invVals)).natDegree < part.count + 2 ^ part.r := by
+  unfold partNum
+  refine natDegree_lt_add ?_ ?_
+  · unfold jumpNum
+    rcases hj : part.jump with _ | ⟨g1, g2⟩
+    · simp only [natDegree_zero]; positivity
+    · have hJ := hdegJ (by rw [hj]; rfl)
+      have hcp : ∀ c, (colP part.r (cols.map (novelK part.r)) c).natDegree ≤ 2 ^ part.r - 1 := fun c ↦ by
+        have := natDegree_nov_lt part.r (fun j ↦ ofK (((cols.map (novelK part.r)).getD c #[]).getD j 0))
+        unfold colP memPoly; omega
+      simp only
+      refine natDegree_lt_add ((natDegree_C_mul_le _ _).trans_lt ?_) ((natDegree_C_mul_le _ _).trans_lt ?_)
+      · refine lt_of_le_of_lt (natDegree_add_le _ _) (max_lt (by have := hcp (Spec.KeccakVm.colIndex
+          (Spec.KeccakVm.tables.getD part.t default).columns "b"); omega) ?_)
+        exact lt_of_le_of_lt (natDegree_mul_le.trans (Nat.add_le_add (hcp _) (hcp _))) (by omega)
+      · refine lt_of_le_of_lt natDegree_mul_le ?_
+        have h1 := hcp (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "v_cond")
+        have h2 : (colP part.r (cols.map (novelK part.r))
+            (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "b") + 1).natDegree ≤
+              2 ^ part.r - 1 :=
+          (natDegree_add_le _ _).trans (max_le (hcp _) (by rw [natDegree_one]; omega))
+        omega
+  · unfold counterNum
+    refine (natDegree_C_mul_le _ _).trans_lt ?_
+    have hinvd : (memPoly part.r (novelK part.r invVals)).natDegree ≤ 2 ^ part.r - 1 := by
+      have := natDegree_nov_lt part.r (fun j ↦ ofK ((novelK part.r invVals).getD j 0)); unfold memPoly; omega
+    have hf := foldl_mul_natDegree part.r (cols.map (novelK part.r))
+      (Spec.KeccakVm.tables.getD part.t default).countColumns _ _ hinvd
+    refine (natDegree_add_le _ _).trans_lt (max_lt (lt_of_le_of_lt hf ?_) (by rw [natDegree_one]; positivity))
+    have : 2 ^ part.r - 1 + (Spec.KeccakVm.tables.getD part.t default).countColumns.length * (2 ^ part.r - 1) =
+        (2 ^ part.r - 1) * (1 + (Spec.KeccakVm.tables.getD part.t default).countColumns.length) := by ring
+    omega
+
+/-- **The numerator vanishes on `V_r`** when `JUMP`'s constraints and the counters' inverse hold on every row of the
+trace's columns. -/
+theorem partNum_vanish (part : ConstraintPart) (cols : Array (Array K)) (invVals : Array K) (hr : part.r ≤ 32)
+    (hidx : ∀ c ∈ usedCols part, c < cols.size)
+    (hjumpRow : ∀ g1 g2, part.jump = some (g1, g2) → ∀ i < 2 ^ part.r,
+      let index := Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns
+      let cell := fun c ↦ (cols.getD c #[]).getD i 0
+      cell (index "b") + cell (index "v_cond") * cell (index "w") = 0 ∧
+        cell (index "v_cond") * (cell (index "b") + 1) = 0)
+    (hinvRow : ∀ i < 2 ^ part.r, (Spec.KeccakVm.tables.getD part.t default).countColumns.foldl
+      (fun acc c ↦ acc * (cols.getD c #[]).getD i 0) (invVals.getD i 0) = 1) :
+    ∀ j < 2 ^ part.r,
+      (partNum part (cols.map (novelK part.r)) (novelK part.r invVals)).eval (ofK (point j)) = 0 := by
+  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  have hcolv : ∀ c ∈ usedCols part, ∀ j < 2 ^ part.r,
+      (colP part.r (cols.map (novelK part.r)) c).eval (ofK (point j)) = ofK ((cols.getD c #[]).getD j 0) := by
+    intro c hc j hj
+    unfold colP
+    rw [getD_map_novelK part cols hidx c hc, memPoly_eval,
+      novelK_eval hr36 _ hj]
+  have hinvv : ∀ j < 2 ^ part.r, (memPoly part.r (novelK part.r invVals)).eval (ofK (point j)) =
+      ofK (invVals.getD j 0) := by
+    intro j hj
+    rw [memPoly_eval, novelK_eval hr36 _ hj]
+  intro j hj
+  unfold partNum counterNum
+  rw [eval_add, eval_mul, eval_C, eval_add, eval_one,
+    foldl_mul_eval part.r _ (point j) (fun c ↦ (cols.getD c #[]).getD j 0) _
+      (fun c hc ↦ hcolv c (List.mem_append_left _ hc) j hj), hinvv j hj, foldl_ofK, hinvRow j hj, ofK_one',
+    CharTwo.add_self_eq_zero, mul_zero, add_zero]
+  unfold jumpNum
+  rcases hjj : part.jump with _ | ⟨g1, g2⟩
+  · simp
+  · obtain ⟨h1, h2⟩ := hjumpRow g1 g2 hjj j hj
+    simp only
+    rw [eval_add, eval_mul, eval_C, eval_add, eval_mul, eval_mul, eval_C, eval_mul, eval_add, eval_one,
+      hcolv _ (by simp [usedCols, hjj]) j hj, hcolv _ (by simp [usedCols, hjj]) j hj,
+      hcolv _ (by simp [usedCols, hjj]) j hj,
+      ← ofK_mul', ← FlockSound.Uni.tx_ofK_add, h1, ← ofK_one', ← FlockSound.Uni.tx_ofK_add, ← ofK_mul', h2, ofK_zero', mul_zero, mul_zero, add_zero]
+
 /-- **The numerator's facts** (any part): it vanishes on `V_r` and its degree is below `count + 2^r`; the columns it
 reads are the trace's. -/
 theorem partNum_facts (part : ConstraintPart) (cols : Array (Array K)) (invVals : Array K) (hr : part.r ≤ 32)
@@ -173,74 +260,9 @@ theorem partNum_facts (part : ConstraintPart) (cols : Array (Array K)) (invVals 
     (partNum part (cols.map (novelK part.r)) (novelK part.r invVals)).natDegree < part.count + 2 ^ part.r ∧
       (∀ j < 2 ^ part.r,
         (partNum part (cols.map (novelK part.r)) (novelK part.r invVals)).eval (ofK (point j)) = 0) ∧
-      ∀ c ∈ usedCols part, (cols.map (novelK part.r)).getD c #[] = novelK part.r (cols.getD c #[]) := by
-  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
-  have hgetD : ∀ c ∈ usedCols part, (cols.map (novelK part.r)).getD c #[] = novelK part.r (cols.getD c #[]) := by
-    intro c hc
-    rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getD_eq_getD_getElem?,
-      Array.getElem?_eq_getElem (hidx c hc)]
-    rfl
-  have hcolv : ∀ c ∈ usedCols part, ∀ j < 2 ^ part.r,
-      (colP part.r (cols.map (novelK part.r)) c).eval (ofK (point j)) = ofK ((cols.getD c #[]).getD j 0) := by
-    intro c hc j hj
-    unfold colP
-    rw [hgetD c hc, memPoly_eval, novelK_eval hr36 _ hj]
-  have hinvv : ∀ j < 2 ^ part.r, (memPoly part.r (novelK part.r invVals)).eval (ofK (point j)) =
-      ofK (invVals.getD j 0) := by
-    intro j hj
-    rw [memPoly_eval, novelK_eval hr36 _ hj]
-  -- The degree.
-  have hdeg : (partNum part (cols.map (novelK part.r)) (novelK part.r invVals)).natDegree < part.count + 2 ^ part.r := by
-    unfold partNum
-    refine natDegree_lt_add ?_ ?_
-    · unfold jumpNum
-      rcases hj : part.jump with _ | ⟨g1, g2⟩
-      · simp only [natDegree_zero]; positivity
-      · have hJ := hdegJ (by rw [hj]; rfl)
-        have hcp : ∀ c, (colP part.r (cols.map (novelK part.r)) c).natDegree ≤ 2 ^ part.r - 1 := fun c ↦ by
-          have := natDegree_nov_lt part.r (fun j ↦ ofK (((cols.map (novelK part.r)).getD c #[]).getD j 0))
-          unfold colP memPoly; omega
-        simp only
-        refine natDegree_lt_add ((natDegree_C_mul_le _ _).trans_lt ?_) ((natDegree_C_mul_le _ _).trans_lt ?_)
-        · refine lt_of_le_of_lt (natDegree_add_le _ _) (max_lt (by have := hcp (Spec.KeccakVm.colIndex
-            (Spec.KeccakVm.tables.getD part.t default).columns "b"); omega) ?_)
-          exact lt_of_le_of_lt (natDegree_mul_le.trans (Nat.add_le_add (hcp _) (hcp _))) (by omega)
-        · refine lt_of_le_of_lt natDegree_mul_le ?_
-          have h1 := hcp (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "v_cond")
-          have h2 : (colP part.r (cols.map (novelK part.r))
-              (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "b") + 1).natDegree ≤
-                2 ^ part.r - 1 :=
-            (natDegree_add_le _ _).trans (max_le (hcp _) (by rw [natDegree_one]; omega))
-          omega
-    · unfold counterNum
-      refine (natDegree_C_mul_le _ _).trans_lt ?_
-      have hinvd : (memPoly part.r (novelK part.r invVals)).natDegree ≤ 2 ^ part.r - 1 := by
-        have := natDegree_nov_lt part.r (fun j ↦ ofK ((novelK part.r invVals).getD j 0)); unfold memPoly; omega
-      have hf := foldl_mul_natDegree part.r (cols.map (novelK part.r))
-        (Spec.KeccakVm.tables.getD part.t default).countColumns _ _ hinvd
-      refine (natDegree_add_le _ _).trans_lt (max_lt (lt_of_le_of_lt hf ?_) (by rw [natDegree_one]; positivity))
-      have : 2 ^ part.r - 1 + (Spec.KeccakVm.tables.getD part.t default).countColumns.length * (2 ^ part.r - 1) =
-          (2 ^ part.r - 1) * (1 + (Spec.KeccakVm.tables.getD part.t default).countColumns.length) := by ring
-      omega
-  -- The vanishing on `V_r`.
-  have hvan : ∀ j < 2 ^ part.r,
-      (partNum part (cols.map (novelK part.r)) (novelK part.r invVals)).eval (ofK (point j)) = 0 := by
-    intro j hj
-    unfold partNum counterNum
-    rw [eval_add, eval_mul, eval_C, eval_add, eval_one,
-      foldl_mul_eval part.r _ (point j) (fun c ↦ (cols.getD c #[]).getD j 0) _
-        (fun c hc ↦ hcolv c (List.mem_append_left _ hc) j hj), hinvv j hj, foldl_ofK, hinvRow j hj, ofK_one',
-      CharTwo.add_self_eq_zero, mul_zero, add_zero]
-    unfold jumpNum
-    rcases hjj : part.jump with _ | ⟨g1, g2⟩
-    · simp
-    · obtain ⟨h1, h2⟩ := hjumpRow g1 g2 hjj j hj
-      simp only
-      rw [eval_add, eval_mul, eval_C, eval_add, eval_mul, eval_mul, eval_C, eval_mul, eval_add, eval_one,
-        hcolv _ (by simp [usedCols, hjj]) j hj, hcolv _ (by simp [usedCols, hjj]) j hj,
-        hcolv _ (by simp [usedCols, hjj]) j hj,
-        ← ofK_mul', ← FlockSound.Uni.tx_ofK_add, h1, ← ofK_one', ← FlockSound.Uni.tx_ofK_add, ← ofK_mul', h2, ofK_zero', mul_zero, mul_zero, add_zero]
-  exact ⟨hdeg, hvan, hgetD⟩
+      ∀ c ∈ usedCols part, (cols.map (novelK part.r)).getD c #[] = novelK part.r (cols.getD c #[]) :=
+  ⟨partNum_natDegree_lt part cols invVals hdegC hdegJ, partNum_vanish part cols invVals hr hidx hjumpRow hinvRow,
+    getD_map_novelK part cols hidx⟩
 
 /-- **`Q_W`'s part of a table without lane copies is exact**: `JUMP`'s constraints hold on every row, the inverse
 column times the counters is `1` on every row, and the count covers the numerator's degree. -/
