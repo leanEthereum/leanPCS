@@ -23,14 +23,14 @@ open LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.F
 variable (g : KeccakState → KeccakState)
 
 /-- A Keccak-256 digest's bytes are `32`. -/
-theorem length_digestBytes (d : Vector UInt64 4) : (LeanVM.Protocol.KeccakHash.digestBytes d).length = 32 := by
+theorem length_digestBytes' (d : Vector UInt64 4) : (LeanVM.Protocol.KeccakHash.digestBytes d).length = 32 := by
   unfold LeanVM.Protocol.KeccakHash.digestBytes
   rw [List.length_flatMap]
   simp [PcsUse.length_wordBytes]
 
 /-- A Keccak-256 digest at a function is `32` bytes. -/
 theorem length_keccak256With (data : Bytes) : (Id.run (keccak256With (permOf g) data)).length = 32 :=
-  length_digestBytes _
+  length_digestBytes' _
 
 theorem linRounds_zero (rs : List E) (u v : Array E) (c : KeccakChannel) :
     (linRounds (permOf g) 0 rs u v).run c = ((rs.reverse, v), c) := rfl

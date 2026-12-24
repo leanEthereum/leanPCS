@@ -44,6 +44,11 @@ theorem challengeOf_prefix {st : Bytes} (h : st.length = 32) (rest : Bytes) :
   unfold challengeOf
   rw [List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp [h])]
 
+/-- The bytes a challenge hashes after two writes: the channel's state, then the bytes not absorbed. -/
+theorem absorbing_write_write (c : KeccakChannel) (a b : Bytes) :
+    ((c.write a).write b).absorbing = c.state ++ (((c.write a).write b).stream.extract
+      ((c.write a).write b).absorbed ((c.write a).write b).cursor).toList := rfl
+
 /-- A list's first element by `getD 0`. -/
 theorem getD_zero_of_head? {α : Type} {l : List α} {a d : α} (h : l.head? = some a) : l.getD 0 d = a := by
   cases l with
@@ -53,9 +58,9 @@ theorem getD_zero_of_head? {α : Type} {l : List α} {a d : α} (h : l.head? = s
 /-- **A degenerate point draw for the slots leaves a bad edge**: `YEdge`, or a broken capacity chain. -/
 theorem hitsY : HitsD Glue.BadYAt YCol := by
   intro deployment hd adversary Q hQ hQs r hr _ hbad
-  obtain ⟨s, hbad⟩ := hbad
   obtain ⟨cs, -, -, tape, hrec⟩ := tail_recorded deployment hd adversary Q hQ hQs r hr
   set g := LeanPcs.Complete.gOf r.2 with hg
+  obtain ⟨s, hbad⟩ := hbad
   -- the writer before `C2`'s commitment
   have hfront : (front (permOf g) deployment.shape deployment.program s.trace (qflockOf s.trace)
       s.c1.commitment).run (KeccakChannel.writer s.seed) =
@@ -80,9 +85,10 @@ theorem hitsY : HitsD Glue.BadYAt YCol := by
     hrec _ (pointSponge_mem_tail g deployment cs.commitment r.1.choice s.htrace s.hc1 s.hf hr' s.hc2c tape
       (hmem i hi))
   -- `p_0` is the chain's first input's challenge
-  obtain ⟨hpt, hst⟩ := flockProve_last g _ _ _ s.cA s.hF
+  obtain ⟨hpt, hst⟩ := flockProve_last g (keccakR1csLogSize + deployment.shape.heights.getD Spec.KeccakVm.opSha3 0)
+    (s.bus.getD 3 0) (qflockOf s.trace) s.cA (point := s.point) (slices := s.slices) (c' := s.cF) s.hF
   have hp0 : s.point.getD 0 0 = p0Of (x 0) := by
-    rw [getD_zero_of_head? hpt, hx0, p0Of_firstIn hlen]
+    rw [getD_zero_of_head? hpt, hx0, p0Of_firstIn hlen, hW, absorbing_write_write]
     exact (challengeOf_prefix hst _).symm
   -- `t` is the chain's last output's first challenge
   have ht : s.pointDraw.getD 0 0 = (chalsOfState 1 (g (x n))).headD 0 := by
@@ -90,8 +96,8 @@ theorem hitsY : HitsD Glue.BadYAt YCol := by
     rw [Glue.backPre_run] at hP
     have hpd : s.pointDraw = (Glue.drawW g W 5).1 := (congrArg (·.1.1) hP).symm
     rw [hpd]
-    show ((List.range 5).map (challengeAt (Spec.rateBytes (Id.run (Spec.keccakStateWith (permOf g) W.absorbing)))))
-      |>.getD 0 0 = _
+    show List.getD ((List.range 5).map
+      (challengeAt (Spec.rateBytes (Id.run (Spec.keccakStateWith (permOf g) W.absorbing))))) 0 0 = _
     rw [show Id.run (Spec.keccakStateWith (permOf g) W.absorbing) = g (x n) from hend]
     simp [chalsOfState]
   -- `Z_bad` at the deployed shape
