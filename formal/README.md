@@ -247,3 +247,17 @@ Rust's byte for byte: `pi1-prover-diff`), on 32-byte public inputs. Its parts:
 | `Core.Rel.*` | the heap, the quotients exact (tree, leaves, `Q_W`), the reads of `C1`, `C2` and the setup at `t`, every relation at `t` holding (`Assemble.relationsAtT : RelationsAtT`): the constraint relation, the heap's, each used block's (`memory_rel`, `bytecode_rel`, `table_rel`: the numerator exact at `t`, `Z_act(t) Z_pad(t) = w_r(t)`) |
 | `Core.Batch.*` | `reduce = reduceCombined >>= finish`, the weights on the cube, the batch's target, the verifier's end on the honest proof |
 | `Pi1.Complete.Bad.*`, `Final` | the degenerate challenges: a vanishing bus fingerprint (`BadBetaAt`, bound through the commitment's binding: `treeFirst`, `treeUnique_keyed`, recorded queries) and `t` a root of the merge polynomial (`BadYAt`, `yEdges_exist`); `completeness_final`, `completeness_of_rel`, `completeness` |
+
+## The recursion: the merge hazard (`Proofs/recursion`, `Recursion.Hazard`)
+
+The recursion's knowledge soundness charges `Pr[HitsHazard]`: π1's recorded graph (`Spec.Pi1.record`, what π2's
+circuit is compiled from) accepts a stream on which π1's verifier at Keccak-f[1600] returns other claims. They are one
+code over two scalars: the only scalar comparisons are `combine`'s merges of points (by node on the recorder, by value
+on `E`). A merge by value changes a weight's meaning only when `y(t)` merges into a longer point, at a root of
+`Z_bad = (y_0 + X)(y_0 + p_0)` (degree `2^(κ+1)`, `2^16` at 128 signatures), so the term is about `2^16/|E|` a query:
+**argued, not proved**. What is proved: `Pi1.Graph.graph_run_eq_verify`, the paired run (scalars `ℕ × E`, merged by
+value) equals the verifier; it assumes the link from the recorder's run to the paired run (`Pi1.Graph.NoMergeHazard`),
+which is not proved, so `Recursion.Hazard.Pr_hitsHazard_le` alone bounds nothing (`Merges` holds on a too-short
+stream). Like the π1 term beside it, the term is about π1's Fiat–Shamir at the fixed Keccak-f[1600]. The recorded graph
+is checked against π1's Rust verifier on the real proofs and on streams that are no proof (`pi1-differential`,
+`crates/leanvm/rec/tests/graph.rs`).

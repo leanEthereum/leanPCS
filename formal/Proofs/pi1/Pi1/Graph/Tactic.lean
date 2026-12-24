@@ -1,0 +1,875 @@
+module
+
+public import Pi1.Graph.Reads
+
+/-!
+# Simulating generic code
+
+The verifier's code is generic over `Channel S M`; on the paired run and on `E` it is the same code. Its simulation
+composes:
+
+* the loops and maps: `List.foldlM`, `List.mapM`, `forIn` over a list, `List.filterMapM`, `List.flatMapM`, on
+  related lists;
+* `rel_up hw`: moves every relation hypothesis at `w` to `w'` (`hw : w.Le w'`), so that the hypotheses in scope are
+  at the current valuation;
+* `sim`: steps through the code, `bind` by `bind`, each step by a simulation lemma of `sim_lemmas` (the operations,
+  then the generic functions), the related values by `rel`.
+-/
+
+@[expose] public section
+
+namespace Pi1.Graph
+
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+
+variable {env : Env}
+
+/-! ## More related values -/
+
+instance {σ σ' : Type} [Rel σ σ'] : Rel (ForInStep σ) (ForInStep σ') where
+  R w s s' := match s, s' with
+    | .done a, .done b => Rel.R w a b
+    | .yield a, .yield b => Rel.R w a b
+    | _, _ => False
+  monoV := by
+    intro _ _ h s s' hs
+    cases s <;> cases s' <;> simp_all only
+    all_goals exact Rel.monoV h hs
+
+/-- Data that is not a scalar, related by equality (a lower priority than the structural instances). -/
+instance (priority := low) Rel.refl' {α : Type} : Rel α α := Rel.eq α
+
+theorem rel_yield {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w a b) :
+    Rel.R w (ForInStep.yield a) (ForInStep.yield b) := h
+
+theorem rel_of_some {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w (some a) (some b)) :
+    Rel.R w a b := h
+
+theorem rel_some {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w a b) :
+    Rel.R w (some a) (some b) := h
+
+/-- **Data**: a relation that is equality. -/
+class Rel.Data (α : Type) [Rel α α] : Prop where
+  eq : ∀ {w : Val} {a b : α}, Rel.R w a b → a = b
+  refl : ∀ (w : Val) (a : α), Rel.R w a a
+
+instance {α : Type} : @Rel.Data α Rel.refl' := @Rel.Data.mk α Rel.refl' (fun h ↦ h) (fun _ _ ↦ rfl)
+instance : Rel.Data Nat := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+instance : Rel.Data Bool := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+instance : Rel.Data E := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+instance : Rel.Data Column := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+instance : Rel.Data Commitment := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+
+instance {α : Type} [Rel α α] [Rel.Data α] : Rel.Data (List α) where
+  eq h := by
+    induction h with
+    | nil => rfl
+    | cons hx _ ih => rw [Rel.Data.eq hx, ih]
+  refl w l := List.forall₂_same.mpr fun a _ ↦ Rel.Data.refl w a
+
+instance {α : Type} [Rel α α] [Rel.Data α] : Rel.Data (Array α) where
+  eq h := Array.toList_inj.mp (Rel.Data.eq (α := List α) h)
+  refl w l := Rel.Data.refl (α := List α) w l.toList
+
+instance {α β : Type} [Rel α α] [Rel.Data α] [Rel β β] [Rel.Data β] : Rel.Data (α × β) where
+  eq h := Prod.ext (Rel.Data.eq h.1) (Rel.Data.eq h.2)
+  refl w p := ⟨Rel.Data.refl w p.1, Rel.Data.refl w p.2⟩
+
+instance {α : Type} [Rel α α] [Rel.Data α] : Rel.Data (Option α) where
+  eq {w a b} h := by
+    cases a <;> cases b
+    · rfl
+    · exact (h : False).elim
+    · exact (h : False).elim
+    · exact congrArg some (Rel.Data.eq (w := w) h)
+  refl w o := by
+    cases o
+    · exact trivial
+    · exact Rel.Data.refl (α := α) w _
+
+theorem Rel.default {w : Val} : Rel.R w (default : Nat × E) (default : E) :=
+  ⟨rfl, w.zero, w.pos⟩
+
+/-! ## Moving hypotheses to a larger valuation -/
+
+open Lean Elab Tactic Meta in
+/-- **`rel_up hw`**, `hw : w.Le w'`: every hypothesis `Rel.R w a b` becomes `Rel.R w' a b` (the relation
+hypotheses keep their order, so a name refers to the latest). -/
+elab "rel_up " hw:term : tactic => withMainContext do
+  let hwE ← elabTerm hw none
+  let hwTy ← instantiateMVars (← inferType hwE)
+  unless hwTy.isAppOfArity ``Val.Le 2 || hwTy.isAppOfArity ``Val.LeV 2 do
+    throwError "rel_up: {hwTy} is not a `Val.Le`"
+  let monoName := if hwTy.isAppOfArity ``Val.Le 2 then ``Rel.mono else ``Rel.monoV
+  let w := hwTy.appFn!.appArg!
+  let mut g ← getMainGoal
+  let mut moved := false
+  for ldecl in ← getLCtx do
+    if ldecl.isImplementationDetail then continue
+    let ty ← instantiateMVars ldecl.type
+    if ty.isAppOfArity ``Rel.R 6 then
+      if ← isDefEq (ty.getArg! 3) w then
+        let newE ← mkAppM monoName #[hwE, ldecl.toExpr]
+        let g1 ← g.assert ldecl.userName (← inferType newE) newE
+        let (_, g2) ← g1.intro1P
+        g ← g2.tryClear ldecl.fvarId
+        moved := true
+      else if moved then
+        let g1 ← g.assert ldecl.userName ty ldecl.toExpr
+        let (_, g2) ← g1.intro1P
+        g ← g2.tryClear ldecl.fvarId
+  replaceMainGoal [g]
+
+open Lean Elab Tactic Meta in
+/-- **`rel_split`**: every related pair of local pairs `Rel.R w p q` is split into its components (and the code's
+`match` on them reduced). -/
+elab "rel_split" : tactic => do
+  let structs : List (Name × Nat) := [(`Spec.Pi1.Term, 4), (`Spec.Pi1.Relation, 2), (`Spec.Pi1.Combined, 4),
+    (`Spec.Pi1.TablePart, 3), (`Spec.Pi1.EqCache, 5), (`Spec.Pi1.Reduced, 5)]
+  let mut progress := true
+  let mut any := false
+  let mut tried : List Name := []
+  while progress do
+    progress := false
+    if (← getGoals).isEmpty then break
+    -- Candidates: (kind, hypothesis, p, q) with kind 0 data, 1 pair, 2 structure (its arity).
+    let cands ← withMainContext do
+      let mut out : Array (Nat × Name × Name × Name × Nat) := #[]
+      for ldecl in ← getLCtx do
+        if ldecl.isImplementationDetail then continue
+        let ty ← instantiateMVars ldecl.type
+        unless ty.isAppOfArity ``Rel.R 6 do continue
+        let p := ty.getArg! 4
+        let q := ty.getArg! 5
+        let pTy ← whnfR (← inferType p)
+        if let some n := pTy.getAppFn.constName? then
+          if let some (_, k) := structs.find? (·.1 == n) then
+            out := out.push (2, ldecl.userName, .anonymous, .anonymous, k)
+            continue
+        unless p.isFVar && q.isFVar && p != q do continue
+        let pn ← p.fvarId!.getUserName
+        let qn ← q.fvarId!.getUserName
+        if (← inferType p) == (← inferType q) then
+          out := out.push (0, ldecl.userName, pn, qn, 0)
+          continue
+        unless pTy.isAppOf ``Prod do continue
+        unless (← whnfR (← inferType q)).isAppOf ``Prod do continue
+        out := out.push (1, ldecl.userName, pn, qn, 0)
+      return out
+    for (kind, hn, pn, qn, k) in cands do
+      if tried.contains hn then continue
+      let h := mkIdent hn
+      let ok ← try
+          match kind with
+          | 0 => evalTactic (← `(tactic| cases Rel.Data.eq $h))
+          | 1 =>
+            evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent pn)))
+            evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent qn)))
+            evalTactic (← `(tactic| obtain ⟨_, _⟩ := $h))
+            evalTactic (← `(tactic| try dsimp only at *))
+          | _ => match k with
+            | 2 => evalTactic (← `(tactic| obtain ⟨_, _⟩ := $h))
+            | 3 => evalTactic (← `(tactic| obtain ⟨_, _, _⟩ := $h))
+            | 4 => evalTactic (← `(tactic| obtain ⟨_, _, _, _⟩ := $h))
+            | _ => evalTactic (← `(tactic| obtain ⟨_, _, _, _, _⟩ := $h))
+          pure true
+        catch _ => pure false
+      if ok then
+        progress := true
+        any := true
+        break
+      else tried := hn :: tried
+  if any && !(← getGoals).isEmpty then evalTactic (← `(tactic| try dsimp only))
+
+/-! ## Loops -/
+
+theorem SimAt.foldlM {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : σ → ι → PM env σ}
+    {g : σ' → ι' → ChannelM Id σ'}
+    (hf : ∀ w' a b x x', w.Le w' → Rel.R w' a b → Rel.R w' x x' → SimAt env w' (f a x) (g b x')) :
+    ∀ {xs : List ι} {xs' : List ι'} {a : σ} {b : σ'}, Rel.R w xs xs' → Rel.R w a b →
+      SimAt env w (xs.foldlM f a) (xs'.foldlM g b)
+  | [], [], _, _, _, hab => SimAt.pure hab
+  | x :: xs, x' :: xs', a, b, hxs, hab => by
+    cases hxs with
+    | cons hx hxs =>
+      simp only [List.foldlM_cons]
+      exact SimAt.bind (hf w a b x x' (Val.Le.refl w) hab hx) fun w' a' b' hw hab' ↦
+        SimAt.foldlM (fun w'' a b x x' hw' ↦ hf w'' a b x x' (hw.trans hw')) (Rel.mono hw hxs) hab'
+
+theorem SimAt.mapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → PM env α} {g : ι' → ChannelM Id β}
+    (hf : ∀ w' x x', w.Le w' → Rel.R w' x x' → SimAt env w' (f x) (g x')) :
+    ∀ {xs : List ι} {xs' : List ι'}, Rel.R w xs xs' → SimAt env w (xs.mapM f) (xs'.mapM g)
+  | [], [], _ => SimAt.pure List.Forall₂.nil
+  | x :: xs, x' :: xs', hxs => by
+    cases hxs with
+    | cons hx hxs =>
+      simp only [List.mapM_cons]
+      exact SimAt.bind (hf w x x' (Val.Le.refl w) hx) fun w' a b hw hab ↦
+        SimAt.bind (SimAt.mapM (fun w'' x x' hw' ↦ hf w'' x x' (hw.trans hw')) (Rel.mono hw hxs))
+          fun w'' as bs hw' habs ↦ SimAt.pure (List.Forall₂.cons (Rel.mono hw' hab) habs)
+
+theorem SimAt.forIn {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : ι → σ → PM env (ForInStep σ)}
+    {g : ι' → σ' → ChannelM Id (ForInStep σ')}
+    (hf : ∀ w' x x' a b, w.Le w' → Rel.R w' x x' → Rel.R w' a b → SimAt env w' (f x a) (g x' b)) :
+    ∀ {xs : List ι} {xs' : List ι'} {a : σ} {b : σ'}, Rel.R w xs xs' → Rel.R w a b →
+      SimAt env w (forIn xs a f) (forIn xs' b g)
+  | [], [], _, _, _, hab => SimAt.pure hab
+  | x :: xs, x' :: xs', a, b, hxs, hab => by
+    cases hxs with
+    | cons hx hxs =>
+      simp only [List.forIn_cons]
+      refine SimAt.bind (hf w x x' a b (Val.Le.refl w) hx hab) fun w' s s' hw hs ↦ ?_
+      cases s <;> cases s' <;> simp only [Rel.R] at hs
+      · exact SimAt.pure hs
+      · exact SimAt.forIn (fun w'' x x' a b hw' ↦ hf w'' x x' a b (hw.trans hw')) (Rel.mono hw hxs) hs
+
+/-! ## Conditionals -/
+
+theorem SimAt.ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] {x₁ x₂ : PM env α}
+    {y₁ y₂ : ChannelM Id β} (h₁ : c → SimAt env w x₁ y₁) (h₂ : ¬c → SimAt env w x₂ y₂) :
+    SimAt env w (if c then x₁ else x₂) (if c then y₁ else y₂) := by
+  by_cases h : c
+  · rw [ite_pos h, ite_pos h]; exact h₁ h
+  · rw [ite_neg h, ite_neg h]; exact h₂ h
+
+theorem SimAt.ite' {w : Val} {α β : Type} [Rel α β] {c c' : Prop} [Decidable c] [Decidable c'] (hc : c = c')
+    {x₁ x₂ : PM env α} {y₁ y₂ : ChannelM Id β} (h₁ : c → SimAt env w x₁ y₁) (h₂ : ¬c → SimAt env w x₂ y₂) :
+    SimAt env w (if c then x₁ else x₂) (if c' then y₁ else y₂) := by
+  subst hc
+  by_cases h : c
+  · simp only [h, ↓reduceIte]; exact h₁ h
+  · simp only [h, ↓reduceIte]; exact h₂ h
+
+/-- **A join point after a conditional** (the do-notation's `__do_jp`, inlined by `dsimp only`): both branches
+continue with the same code. -/
+theorem SimAt.jp_ite {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] (c : Prop) [Decidable c] {x₁ x₂ : PM env α}
+    {y₁ y₂ : ChannelM Id β} {k : α → PM env γ} {k' : β → ChannelM Id δ}
+    (h : SimAt env w (if c then x₁ else x₂) (if c then y₁ else y₂))
+    (hk : ∀ w' a b, w.Le w' → Rel.R w' a b → SimAt env w' (k a) (k' b)) :
+    SimAt env w (if c then x₁ >>= k else x₂ >>= k) (if c then y₁ >>= k' else y₂ >>= k') := by
+  by_cases hc : c
+  · rw [ite_pos hc, ite_pos hc] at h ⊢; exact SimAt.bind h hk
+  · rw [ite_neg hc, ite_neg hc] at h ⊢; exact SimAt.bind h hk
+
+/-! ## Related lists and arrays -/
+
+section Lists
+
+variable {w : Val} {α β : Type} [Rel α β]
+
+theorem rel_refl_list {γ : Type} [Rel γ γ] (hrefl : ∀ a : γ, Rel.R w a a) (l : List γ) : Rel.R w l l :=
+  List.forall₂_same.mpr fun a _ ↦ hrefl a
+
+theorem rel_data_list {γ : Type} [Rel γ γ] [Rel.Data γ] (l : List γ) : Rel.R w l l :=
+  rel_refl_list (Rel.Data.refl w) l
+
+theorem rel_nil : Rel.R w ([] : List α) ([] : List β) := List.Forall₂.nil
+
+theorem rel_cons {a : α} {b : β} {l : List α} {l' : List β} (h : Rel.R w a b) (hl : Rel.R w l l') :
+    Rel.R w (a :: l) (b :: l') := List.Forall₂.cons h hl
+
+theorem rel_append {l₁ l₂ : List α} {l₁' l₂' : List β} (h₁ : Rel.R w l₁ l₁') (h₂ : Rel.R w l₂ l₂') :
+    Rel.R w (l₁ ++ l₂) (l₁' ++ l₂') := List.rel_append h₁ h₂
+
+theorem rel_take (n : Nat) {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w (l.take n) (l'.take n) :=
+  List.forall₂_take n h
+
+theorem rel_drop (n : Nat) {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w (l.drop n) (l'.drop n) :=
+  List.forall₂_drop n h
+
+theorem rel_arr_append {l₁ l₂ : Array α} {l₁' l₂' : Array β} (h₁ : Rel.R w l₁ l₁') (h₂ : Rel.R w l₂ l₂') :
+    Rel.R w (l₁ ++ l₂) (l₁' ++ l₂') := by
+  show List.Forall₂ _ (l₁ ++ l₂).toList (l₁' ++ l₂').toList
+  rw [Array.toList_append, Array.toList_append]
+  exact List.rel_append h₁ h₂
+
+theorem rel_zip {γ δ : Type} [Rel γ δ] {l : List α} {l' : List β} {m : List γ} {m' : List δ}
+    (h : Rel.R w l l') (hm : Rel.R w m m') : Rel.R w (l.zip m) (l'.zip m') := by
+  induction h generalizing m m' with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih =>
+    cases hm with
+    | nil => exact List.Forall₂.nil
+    | cons hy hm => exact List.Forall₂.cons ⟨hx, hy⟩ (ih hm)
+
+theorem rel_zipIdx {l : List α} {l' : List β} (h : Rel.R w l l') (n : Nat) :
+    Rel.R w (l.zipIdx n) (l'.zipIdx n) := by
+  induction h generalizing n with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih => exact List.Forall₂.cons ⟨hx, rfl⟩ (ih (n + 1))
+
+theorem rel_filter {l : List α} {l' : List β} (h : Rel.R w l l') {p : α → Bool} {p' : β → Bool}
+    (hp : ∀ a b, Rel.R w a b → p a = p' b) : Rel.R w (l.filter p) (l'.filter p') := by
+  induction h with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih =>
+    simp only [List.filter_cons, hp _ _ hx]
+    split
+    · exact List.Forall₂.cons hx ih
+    · exact ih
+
+theorem rel_map {γ δ : Type} [Rel γ δ] {l : List α} {l' : List β} (h : Rel.R w l l') {f : α → γ} {g : β → δ}
+    (hf : ∀ a b, Rel.R w a b → Rel.R w (f a) (g b)) : Rel.R w (l.map f) (l'.map g) := by
+  induction h with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih => exact List.Forall₂.cons (hf _ _ hx) ih
+
+theorem rel_map_some {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w (l.map some) (l'.map some) := by
+  induction h with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih => exact List.Forall₂.cons hx ih
+
+theorem rel_reverse {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w l.reverse l'.reverse :=
+  List.forall₂_reverse_iff.mpr h
+
+theorem rel_getElem! [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) :
+    ∀ {l : List α} {l' : List β}, Rel.R w l l' → ∀ i : Nat, Rel.R w l[i]! l'[i]!
+  | [], [], _, _ => hd
+  | _ :: _, _ :: _, h, 0 => by cases h with | cons h _ => exact h
+  | _ :: _, _ :: _, h, i + 1 => by cases h with | cons _ h => exact rel_getElem! hd h i
+
+theorem rel_toArray {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w l.toArray l'.toArray := h
+
+theorem rel_toList {l : Array α} {l' : Array β} (h : Rel.R w l l') : Rel.R w l.toList l'.toList := h
+
+theorem rel_push {l : Array α} {l' : Array β} {a : α} {b : β} (h : Rel.R w l l') (ha : Rel.R w a b) :
+    Rel.R w (l.push a) (l'.push b) := by
+  show List.Forall₂ _ (l.push a).toList (l'.push b).toList
+  rw [Array.toList_push, Array.toList_push]
+  exact List.rel_append h (List.Forall₂.cons ha List.Forall₂.nil)
+
+theorem rel_arr_getElem! [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) {l : Array α}
+    {l' : Array β} (h : Rel.R w l l') (i : Nat) : Rel.R w l[i]! l'[i]! := by
+  have := rel_getElem! hd (rel_toList h) i
+  simpa only [Array.getElem!_toList] using this
+
+theorem rel_map_getElem!_arr [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) {xs : Array α}
+    {xs' : Array β} (h : Rel.R w xs xs') {γ : Type} (L : List γ) (f : γ → Nat) :
+    Rel.R w (L.map fun j ↦ xs[f j]!) (L.map fun j ↦ xs'[f j]!) := by
+  induction L with
+  | nil => exact List.Forall₂.nil
+  | cons j L ih => exact List.Forall₂.cons (rel_arr_getElem! hd h _) ih
+
+theorem rel_map_getElem! [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) {xs : List α}
+    {xs' : List β} (h : Rel.R w xs xs') {γ : Type} (L : List γ) (f : γ → Nat) :
+    Rel.R w (L.map fun j ↦ xs[f j]!) (L.map fun j ↦ xs'[f j]!) := by
+  induction L with
+  | nil => exact List.Forall₂.nil
+  | cons j L ih => exact List.Forall₂.cons (rel_getElem! hd h _) ih
+
+theorem rel_set {l : List α} {l' : List β} (h : Rel.R w l l') (i : Nat) {a : α} {b : β} (ha : Rel.R w a b) :
+    Rel.R w (l.set i a) (l'.set i b) := by
+  induction h generalizing i with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih =>
+    cases i with
+    | zero => exact List.Forall₂.cons ha (by assumption)
+    | succ i => exact List.Forall₂.cons hx (ih i)
+
+theorem rel_opt_map {γ δ : Type} [Rel γ δ] {o : Option α} {o' : Option β} (h : Rel.R w o o') {f : α → γ}
+    {g : β → δ} (hf : ∀ a b, Rel.R w a b → Rel.R w (f a) (g b)) : Rel.R w (o.map f) (o'.map g) := by
+  cases o <;> cases o' <;> first | exact h.elim | exact trivial | exact hf _ _ h
+
+theorem rel_set! {l : Array α} {l' : Array β} (h : Rel.R w l l') (i : Nat) {a : α} {b : β} (ha : Rel.R w a b) :
+    Rel.R w (l.set! i a) (l'.set! i b) := by
+  show List.Forall₂ _ (l.set! i a).toList (l'.set! i b).toList
+  rw [Array.set!_eq_setIfInBounds, Array.set!_eq_setIfInBounds, Array.toList_setIfInBounds,
+    Array.toList_setIfInBounds]
+  exact rel_set h i ha
+
+theorem rel_replicate (n : Nat) {a : α} {b : β} (h : Rel.R w a b) :
+    Rel.R w (List.replicate n a) (List.replicate n b) := by
+  induction n with
+  | zero => exact List.Forall₂.nil
+  | succ n ih => exact List.Forall₂.cons h ih
+
+theorem rel_arr_replicate (n : Nat) {a : α} {b : β} (h : Rel.R w a b) :
+    Rel.R w (Array.replicate n a) (Array.replicate n b) := by
+  show List.Forall₂ _ (Array.replicate n a).toList (Array.replicate n b).toList
+  rw [Array.toList_replicate, Array.toList_replicate]
+  exact rel_replicate n h
+
+theorem rel_isEmpty {l : List α} {l' : List β} (h : Rel.R w l l') : l.isEmpty = l'.isEmpty := by
+  cases h <;> rfl
+
+theorem rel_length' {l : List α} {l' : List β} (h : Rel.R w l l') : l.length = l'.length :=
+  List.Forall₂.length_eq h
+
+theorem rel_arr_size {l : Array α} {l' : Array β} (h : Rel.R w l l') : l.size = l'.size := by
+  rw [← Array.length_toList, ← Array.length_toList]; exact List.Forall₂.length_eq h
+
+end Lists
+
+/-! ## Arrays -/
+
+theorem SimAt.foldlM_arr {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : σ → ι → PM env σ}
+    {g : σ' → ι' → ChannelM Id σ'}
+    (hf : ∀ w' a b x x', w.Le w' → Rel.R w' a b → Rel.R w' x x' → SimAt env w' (f a x) (g b x'))
+    {xs : Array ι} {xs' : Array ι'} {a : σ} {b : σ'} (hxs : Rel.R w xs xs') (hab : Rel.R w a b) :
+    SimAt env w (xs.foldlM f a) (xs'.foldlM g b) := by
+  rw [← Array.foldlM_toList, ← Array.foldlM_toList]
+  exact SimAt.foldlM hf hxs hab
+
+theorem SimAt.forIn_arr {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {f : ι → σ → PM env (ForInStep σ)}
+    {g : ι' → σ' → ChannelM Id (ForInStep σ')}
+    (hf : ∀ w' x x' a b, w.Le w' → Rel.R w' x x' → Rel.R w' a b → SimAt env w' (f x a) (g x' b))
+    {xs : Array ι} {xs' : Array ι'} {a : σ} {b : σ'} (hxs : Rel.R w xs xs') (hab : Rel.R w a b) :
+    SimAt env w (ForIn.forIn xs a f) (ForIn.forIn xs' b g) := by
+  rw [← Array.forIn_toList, ← Array.forIn_toList]
+  exact SimAt.forIn hf hxs hab
+
+theorem SimAt.mapM_arr {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → PM env α}
+    {g : ι' → ChannelM Id β} (hf : ∀ w' x x', w.Le w' → Rel.R w' x x' → SimAt env w' (f x) (g x'))
+    {xs : Array ι} {xs' : Array ι'} (hxs : Rel.R w xs xs') : SimAt env w (xs.mapM f) (xs'.mapM g) := by
+  rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList]
+  exact SimAt.bind (SimAt.mapM hf hxs) fun _ _ _ _ h ↦ SimAt.pure h
+
+theorem SimAt.map {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {x : PM env α} {y : ChannelM Id β}
+    {f : α → γ} {g : β → δ} (hx : SimAt env w x y) (hf : ∀ w' a b, Rel.R w' a b → Rel.R w' (f a) (g b)) :
+    SimAt env w (f <$> x) (g <$> y) := by
+  rw [map_eq_pure_bind, map_eq_pure_bind]
+  exact SimAt.bind hx fun w' a b _ h ↦ SimAt.pure (hf w' a b h)
+
+theorem SimAt.filterMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → PM env (Option α)}
+    {g : ι' → ChannelM Id (Option β)}
+    (hf : ∀ w' x x', w.Le w' → Rel.R w' x x' → SimAt env w' (f x) (g x')) :
+    ∀ {xs : List ι} {xs' : List ι'}, Rel.R w xs xs' → SimAt env w (xs.filterMapM f) (xs'.filterMapM g)
+  | [], [], _ => SimAt.pure List.Forall₂.nil
+  | x :: xs, x' :: xs', hxs => by
+    cases hxs with
+    | cons hx hxs =>
+      simp only [List.filterMapM_cons]
+      refine SimAt.bind (hf w x x' (Val.Le.refl w) hx) fun w' o o' hw ho ↦ ?_
+      cases o <;> cases o' <;> simp only [Rel.R] at ho
+      · exact SimAt.filterMapM (fun w'' x x' hw' ↦ hf w'' x x' (hw.trans hw')) (Rel.mono hw hxs)
+      · exact SimAt.bind (SimAt.filterMapM (fun w'' x x' hw' ↦ hf w'' x x' (hw.trans hw')) (Rel.mono hw hxs))
+          fun w'' as bs hw' habs ↦ SimAt.pure (List.Forall₂.cons (Rel.mono hw' ho) habs)
+
+theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] {f : ι → PM env (List α)}
+    {g : ι' → ChannelM Id (List β)}
+    (hf : ∀ w' x x', w.Le w' → Rel.R w' x x' → SimAt env w' (f x) (g x')) :
+    ∀ {xs : List ι} {xs' : List ι'}, Rel.R w xs xs' → SimAt env w (xs.flatMapM f) (xs'.flatMapM g)
+  | [], [], _ => by simp only [List.flatMapM_nil]; exact SimAt.pure List.Forall₂.nil
+  | x :: xs, x' :: xs', hxs => by
+    cases hxs with
+    | cons hx hxs =>
+      simp only [List.flatMapM_cons]
+      exact SimAt.bind (hf w x x' (Val.Le.refl w) hx) fun w' as bs hw habs ↦
+        SimAt.bind (SimAt.flatMapM (fun w'' x x' hw' ↦ hf w'' x x' (hw.trans hw')) (Rel.mono hw hxs))
+          fun w'' cs ds hw' hcds ↦ SimAt.pure (List.rel_append (Rel.mono hw' habs) hcds)
+
+theorem isEmpty_cond {w : Val} {α β : Type} [Rel α β] {l : List α} {l' : List β} (h : Rel.R w l l') :
+    (l.isEmpty = true) = (l'.isEmpty = true) := by
+  rw [rel_isEmpty h]
+
+/-! ## Tactics -/
+
+/-- **`rel`**: a related pair of values from the hypotheses, structurally; fails unless it closes the goal. -/
+theorem rel_fst {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {p : α × γ} {q : β × δ} (h : Rel.R w p q) :
+    Rel.R w p.1 q.1 := h.1
+
+theorem rel_snd {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {p : α × γ} {q : β × δ} (h : Rel.R w p q) :
+    Rel.R w p.2 q.2 := h.2
+
+theorem rel_default_prod {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] [Inhabited α] [Inhabited β]
+    [Inhabited γ] [Inhabited δ] (h₁ : Rel.R w (default : α) (default : β)) (h₂ : Rel.R w (default : γ) (default : δ)) :
+    Rel.R w (default : α × γ) (default : β × δ) := ⟨h₁, h₂⟩
+
+theorem rel_ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] {a b : α} {a' b' : β}
+    (h₁ : c → Rel.R w a a') (h₂ : ¬c → Rel.R w b b') : Rel.R w (if c then a else b) (if c then a' else b') := by
+  by_cases h : c
+  · simp only [h, ↓reduceIte]; exact h₁ h
+  · simp only [h, ↓reduceIte]; exact h₂ h
+
+theorem rel_none {w : Val} {σ σ' : Type} [Rel σ σ'] : Rel.R w (none : Option σ) (none : Option σ') := trivial
+
+/-- **`spred`**: two predicates (or functions) agree on related values. -/
+syntax "spred" : tactic
+/-- **`sdata`**: an equality of data computed from related values (extended in later files). -/
+syntax "sdata" : tactic
+macro_rules | `(tactic| spred) => `(tactic| (intro _ _ _; rel_split; try rfl))
+
+open Lean Meta in
+/-- A projection of a structure that is not a class, applied to its constructor: the field (recursively). -/
+meta partial def reduceProj (e : Expr) : MetaM Expr := do
+  let e := (← whnfCore e).consumeMData
+  let some f := e.getAppFn.constName? | return e
+  let some info ← getProjectionFnInfo? f | return e
+  if info.fromClass then return e
+  let args := e.getAppArgs
+  unless args.size == info.numParams + 1 do return e
+  let s ← reduceProj args[info.numParams]!
+  unless s.isAppOf info.ctorName do return e
+  let fields := s.getAppArgs.extract info.numParams s.getAppArgs.size
+  match fields[info.i]? with
+  | some x => reduceProj x
+  | none => return e
+
+open Lean Elab Tactic Meta in
+/-- **`rel`**: a related pair of values `Rel.R w a b`, by the shape of `a`: the structural lemma of its head
+(appends, conses, pushes, sets, `getElem!`, takes, drops, maps, replicas, pairs, options, loop steps), else a
+hypothesis. Fails unless it closes the goal. -/
+meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
+  let ty ← instantiateMVars (← g.getType)
+  let ty := ty.consumeMData
+  -- A hypothesis first (reducible unification, the values' heads equal).
+  if ty.isAppOfArity ``Rel.R 6 then
+    let ga := (ty.getArg! 4).consumeMData
+    for ldecl in ← getLCtx do
+      if ldecl.isImplementationDetail then continue
+      let lt ← instantiateMVars ldecl.type
+      unless lt.isAppOfArity ``Rel.R 6 do continue
+      let ha := (lt.getArg! 4).consumeMData
+      unless ha.getAppFn == ga.getAppFn && ha.getAppNumArgs == ga.getAppNumArgs do continue
+      if ← withReducible (isDefEq lt ty) then
+        g.assign ldecl.toExpr
+        return
+  if ty.isAppOfArity ``And 2 then
+    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine ⟨?_, ?_⟩)))
+    for g' in gs do relGoal g'
+    return
+  unless ty.isAppOfArity ``Rel.R 6 do
+    -- An equality of data, or `True`.
+    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first
+      | exact rfl
+      | exact trivial
+      | assumption
+      | exact rel_arr_size (by assumption)
+      | exact rel_length' (by assumption)
+      | exact (rel_arr_size (by assumption)).symm
+      | sdata)))
+    unless gs.isEmpty do throwError "rel: cannot close {ty}"
+    return
+  let a ← reduceProj (ty.getArg! 4)
+  let b ← reduceProj (ty.getArg! 5)
+  -- Defaults: a scalar's, data's, a pair's componentwise.
+  if a.isAppOf ``Inhabited.default then
+    let ok ← try
+        let dt := mkIdent `_root_.Pi1.Graph.rel_default_tablePart
+        let gs ← Elab.Tactic.run g (evalTactic
+          (← `(tactic| first | exact Rel.default | exact rfl | exact trivial | exact $dt)))
+        pure gs.isEmpty
+      catch _ => pure false
+    if ok then return
+    let gs ← Elab.Tactic.run g do
+      let e ← mkConstWithFreshMVarLevels ``rel_default_prod
+      let gs ← (← getMainGoal).apply e
+      replaceMainGoal gs
+    for g' in gs do
+      if (← g'.isAssigned) then continue
+      relGoal g'
+    return
+  -- A component of a pair that is not built here: the pair's relation.
+  if (a.isAppOfArity ``Prod.fst 3 && b.isAppOfArity ``Prod.fst 3) ||
+      (a.isAppOfArity ``Prod.snd 3 && b.isAppOfArity ``Prod.snd 3) then
+    let l := if a.isAppOfArity ``Prod.fst 3 then ``rel_fst else ``rel_snd
+    let gs ← Elab.Tactic.run g do
+      let e ← mkConstWithFreshMVarLevels l
+      let gs ← (← getMainGoal).apply e
+      replaceMainGoal gs
+    for g' in gs do
+      if (← g'.isAssigned) then continue
+      relGoal g'
+    return
+  let fn := a.getAppFn.constName?.getD .anonymous
+  let lem : Option Name := match fn with
+    | ``HAppend.hAppend => if (ty.getArg! 0).isAppOf ``Array then some ``rel_arr_append else some ``rel_append
+    | ``List.cons => some ``rel_cons
+    | ``List.nil => some ``rel_nil
+    | ``Array.push => some ``rel_push
+    | ``Array.set! => some ``rel_set!
+    | ``List.set => some ``rel_set
+    | ``Option.map => some ``rel_opt_map
+    | ``GetElem?.getElem! => if (a.getArg! 0).isAppOf ``Array then some ``rel_arr_getElem! else some ``rel_getElem!
+    | ``List.take => some ``rel_take
+    | ``List.drop => some ``rel_drop
+    | ``List.reverse => some ``rel_reverse
+    | ``Array.toList => some ``rel_toList
+    | ``List.toArray => some ``rel_toArray
+    | ``List.replicate => some ``rel_replicate
+    | ``Array.replicate => some ``rel_arr_replicate
+    | ``List.zip => some ``rel_zip
+    | ``List.zipIdx => some ``rel_zipIdx
+    | ``List.filter => some ``rel_filter
+    | ``Option.some => some ``rel_some
+    | ``Option.none => some ``rel_none
+    | ``ForInStep.yield => some ``rel_yield
+    | ``List.lookup => some `Pi1.Graph.rel_lookup'
+    | ``List.getD => some `Pi1.Graph.rel_getD
+    | `Spec.Pi1.term => some `Pi1.Graph.rel_term
+    | ``Array.getD => some `Pi1.Graph.rel_arr_getD
+    | ``Option.getD => some `Pi1.Graph.rel_opt_getD
+    | ``Option.join => some `Pi1.Graph.rel_join
+    | `Spec.Pi1.TablePart.pull => some `Pi1.Graph.rel_tpull
+    | `Spec.Pi1.TablePart.push => some `Pi1.Graph.rel_tpush
+    | `Spec.Pi1.TablePart.sent => some `Pi1.Graph.rel_tsent
+    | ``GetElem?.getElem? => if (a.getArg! 0).isAppOf ``Array then some `Pi1.Graph.rel_arr_getElem? else none
+    | _ => none
+  -- Searches by a predicate on related values: the predicates agree on related values.
+  if fn == ``Array.findIdx? || fn == ``List.findIdx? || fn == ``List.find? then
+    let l : Name := if fn == ``Array.findIdx? then `Pi1.Graph.rel_arr_findIdx?R
+      else if fn == ``List.findIdx? then `Pi1.Graph.rel_findIdx?R else `Pi1.Graph.rel_find?
+    let gs ← Elab.Tactic.run g do
+      let e ← mkConstWithFreshMVarLevels l
+      let gs ← (← getMainGoal).apply e (cfg := { allowSynthFailures := true })
+      replaceMainGoal gs
+    for g' in gs do
+      if (← g'.isAssigned) then continue
+      let t ← instantiateMVars (← g'.getType)
+      if t.isForall then
+        let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| spred)))
+        unless gs'.isEmpty do throwError "rel: predicates"
+      else relGoal g'
+    return
+  match lem with
+  | some l =>
+    let gs ← Elab.Tactic.run g do
+      let e ← mkConstWithFreshMVarLevels l
+      let gs ← (← getMainGoal).apply e (cfg := { allowSynthFailures := true })
+      replaceMainGoal gs
+    for g' in gs do
+      let t ← instantiateMVars (← g'.getType)
+      if t.isAppOfArity ``Val.Le 2 then continue
+      if t.isForall && !(← g'.isAssigned) then
+        let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| spred)))
+        for g'' in gs' do relGoal g''
+        continue
+      if (← g'.isAssigned) then continue
+      relGoal g'
+  | none =>
+    if fn == ``Prod.mk then
+      let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine ⟨?_, ?_⟩)))
+      for g' in gs do relGoal g'
+      return
+    -- A conditional value: each branch.
+    if fn == ``ite then
+      let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine rel_ite _ (fun _ ↦ ?_) (fun _ ↦ ?_))))
+      for g' in gs do relGoal g'
+      return
+    -- A list map: of `getElem!`s, of `some`, or by related values.
+    if fn == ``List.map then
+      let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first
+        | refine rel_map_getElem!_arr Rel.default ?_ _ _
+        | refine rel_map_getElem! Rel.default ?_ _ _
+        | refine rel_map_some ?_
+        | refine rel_map ?_ ?_)))
+      for g' in gs do
+        if (← g'.isAssigned) then continue
+        let t ← instantiateMVars (← g'.getType)
+        if t.isForall then
+          let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| (intro _ _ h; (try cases Rel.Data.eq h); rel_split))))
+          for g'' in gs' do relGoal g''
+        else relGoal g'
+      return
+    -- Data, or a hypothesis up to unfolding.
+    let done ← try
+        let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | (with_reducible assumption) |
+          exact Rel.Data.refl _ _)))
+        pure gs.isEmpty
+      catch _ => pure false
+    if done then return
+    -- A structure related componentwise.
+    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine ⟨?_, ?_⟩)))
+    for g' in gs do relGoal g'
+
+open Lean Elab Tactic Meta in
+elab "srel" : tactic => do
+  let g ← getMainGoal
+  relGoal g
+  replaceMainGoal []
+
+/-- **`sstep e`**: the next step of the code is simulated by `e` (its relation hypotheses from the context); the
+continuation's values are related at the new valuation, and the hypotheses moved there. -/
+macro "sstep " e:term : tactic =>
+  `(tactic| ((refine SimAt.bind $e (fun _ _ _ hw _ ↦ ?_)) <;> (first | (rel_up hw; rel_split) | srel)))
+
+/-- **`sdone`**: the code returns related values. -/
+macro "sdone" : tactic => `(tactic| (refine SimAt.pure ?_; srel))
+
+theorem SimAt.of_bind_pure {w : Val} {α β : Type} [Rel α β] {x : PM env α} {y : ChannelM Id β}
+    (h : SimAt env w (x >>= Pure.pure) (y >>= Pure.pure)) : SimAt env w x y := by
+  rwa [bind_pure, bind_pure] at h
+
+/-- A map over data (an array of a range), each element by `sauto`. -/
+syntax "smapA" : tactic
+/-- A map over data (a list), each element by `sauto`. -/
+syntax "smapL" : tactic
+/-- A sum over data, each term by `sauto`. -/
+syntax "ssum" : tactic
+/-- A grouped sum, each term by `sauto`. -/
+syntax "sgroup" : tactic
+/-- **`sauto`**: `sop` while it applies. -/
+syntax "sauto" : tactic
+/-- A fold over data or related values, each step by `sauto`. -/
+syntax "sfold" : tactic
+/-- A `match` of the code, on related or equal discriminants. -/
+syntax "smatch" : tactic
+/-- A `filterMapM` over data, each element by `sauto`. -/
+syntax "sfilt" : tactic
+
+open Lean Elab Tactic Meta in
+/-- The constant at the head of the paired code's next step, and whether more code follows it. -/
+meta def nextHead (goal : Expr) : MetaM (Option (Name × Bool)) := do
+  let goal := (← instantiateMVars goal).consumeMData
+  unless goal.isAppOfArity ``SimAt 7 do return none
+  let x := (goal.getArg! 5).consumeMData
+  if x.isLet then return some (``letFun, false)
+  if x.isAppOfArity ``Bind.bind 6 then
+    return ((x.getArg! 4).consumeMData.getAppFn.constName?.map (·, true))
+  return x.getAppFn.constName?.map (·, false)
+
+open Lean Elab Tactic Meta in
+/-- The simulation lemma of a step, its relation hypotheses `?_`. -/
+meta def stepLemma : Name → Option (TacticM Term)
+  | ``Spec.Pi1.Channel.add => some `($(mkIdent `_root_.Pi1.Graph.sim_add) ?_ ?_)
+  | ``Spec.Pi1.Channel.mul => some `($(mkIdent `_root_.Pi1.Graph.sim_mul) ?_ ?_)
+  | ``Spec.Pi1.Channel.const => some `($(mkIdent `_root_.Pi1.Graph.sim_const) _)
+  | ``Spec.Pi1.Channel.bits => some `($(mkIdent `_root_.Pi1.Graph.sim_bits) ?_ _ _)
+  | ``Spec.Pi1.Channel.ringWeight => some `($(mkIdent `_root_.Pi1.Graph.sim_ringWeight) ?_ ?_ ?_)
+  | ``Spec.Pi1.Channel.requireZero => some `($(mkIdent `_root_.Pi1.Graph.sim_requireZero) ?_)
+  | ``Spec.Pi1.Channel.nextScalar => some `($(mkIdent `_root_.Pi1.Graph.sim_nextScalar))
+  | ``Spec.Pi1.Channel.nextInteger => some `($(mkIdent `_root_.Pi1.Graph.sim_nextInteger) _)
+  | ``Spec.Pi1.Channel.sample => some `($(mkIdent `_root_.Pi1.Graph.sim_sample))
+  | ``Spec.Pi1.Channel.sampleNarrow => some `($(mkIdent `_root_.Pi1.Graph.sim_sampleNarrow))
+  | ``Spec.Pi1.Channel.sampleWide => some `($(mkIdent `_root_.Pi1.Graph.sim_sampleWide) _)
+  | ``Pure.pure => some `($(mkIdent `_root_.Pi1.Graph.SimAt.pure) ?_)
+  | ``Spec.Pi1.zero => some `($(mkIdent `_root_.Pi1.Graph.sim_zero))
+  | ``Spec.Pi1.one => some `($(mkIdent `_root_.Pi1.Graph.sim_one))
+  | ``Spec.Pi1.square => some `($(mkIdent `_root_.Pi1.Graph.sim_square) ?_)
+  | ``Spec.Pi1.squareN => some `($(mkIdent `_root_.Pi1.Graph.sim_squareN) _ ?_)
+  | ``Spec.Pi1.pow => some `($(mkIdent `_root_.Pi1.Graph.sim_pow) ?_ _)
+  | ``Spec.Pi1.sumList => some `($(mkIdent `_root_.Pi1.Graph.sim_sumList) ?_)
+  | ``Spec.Pi1.squares => some `($(mkIdent `_root_.Pi1.Graph.sim_squares) ?_ _)
+  | ``Spec.Pi1.powers => some `($(mkIdent `_root_.Pi1.Graph.sim_powers) ?_ _)
+  | ``Spec.Pi1.eqKernel => some `($(mkIdent `_root_.Pi1.Graph.sim_eqKernel) ?_)
+  | ``Spec.Pi1.eqEval => some `($(mkIdent `_root_.Pi1.Graph.sim_eqEval) ?_ ?_)
+  | ``Spec.Pi1.dot => some `($(mkIdent `_root_.Pi1.Graph.sim_dot) ?_ ?_)
+  | ``Spec.Pi1.polyEval => some `($(mkIdent `_root_.Pi1.Graph.sim_polyEval) ?_ ?_)
+  | ``Spec.Pi1.nextScalars => some `($(mkIdent `_root_.Pi1.Graph.sim_nextScalars) _)
+  | ``Spec.Pi1.samples => some `($(mkIdent `_root_.Pi1.Graph.sim_samples) _)
+  | ``Spec.Pi1.digits => some `($(mkIdent `_root_.Pi1.Graph.sim_digits) ?_ _)
+  | ``Spec.Pi1.coordinatesAt => some `($(mkIdent `_root_.Pi1.Graph.sim_coordinatesAt) ?_ _)
+  | ``Spec.Pi1.activeVanishingFromBits => some `($(mkIdent `_root_.Pi1.Graph.sim_activeVanishingFromBits) ?_ ?_ _)
+  | ``Spec.Pi1.vanishingRatio => some `($(mkIdent `_root_.Pi1.Graph.sim_vanishingRatio) ?_ _ _)
+  | ``Spec.Pi1.sumcheckRoundPoly => some `($(mkIdent `_root_.Pi1.Graph.sim_sumcheckRoundPoly) _ ?_ ?_)
+  | ``Spec.Pi1.sumcheckDrawn => some `($(mkIdent `_root_.Pi1.Graph.sim_sumcheckDrawn) ?_ _ ?_ _)
+  | ``Spec.Pi1.sumcheck => some `($(mkIdent `_root_.Pi1.Graph.sim_sumcheck) ?_ _ ?_)
+  | ``Spec.Pi1.pairPoint => some `($(mkIdent `_root_.Pi1.Graph.sim_pairPoint) ?_)
+  | ``Spec.Pi1.pairRoundPoly => some `($(mkIdent `_root_.Pi1.Graph.sim_pairRoundPoly) _ ?_)
+  | ``Spec.Pi1.sumcheckPairsDrawn => some `($(mkIdent `_root_.Pi1.Graph.sim_sumcheckPairsDrawn) ?_ _ _ _)
+  | ``Spec.Pi1.lagrangeWeights => some `($(mkIdent `_root_.Pi1.Graph.sim_lagrangeWeights) _ ?_)
+  | ``Spec.Pi1.lagrangeInterpolate => some `($(mkIdent `_root_.Pi1.Graph.sim_lagrangeInterpolate) _ ?_ ?_)
+  | ``Spec.Pi1.Tower.target => some `($(mkIdent `_root_.Pi1.Graph.sim_target) ?_ ?_)
+  | ``Spec.Pi1.Tower.targetLevel => some `($(mkIdent `_root_.Pi1.Graph.sim_targetLevel) ?_ _ ?_)
+  | ``Spec.Pi1.structuredTerminal => some `($(mkIdent `_root_.Pi1.Graph.sim_structuredTerminal) ?_ ?_ ?_ ?_ ?_ ?_)
+  | ``Spec.Pi1.zerocheck => some `($(mkIdent `_root_.Pi1.Graph.sim_zerocheck) _ _ ?_)
+  | ``Spec.Pi1.verifyWalked => some `($(mkIdent `_root_.Pi1.Graph.sim_verifyWalked) _ _ ?_)
+  | ``Spec.Pi1.equalRelation => some `($(mkIdent `_root_.Pi1.Graph.sim_equalRelation) _ ?_ ?_)
+  | ``Spec.Pi1.linearise => some `($(mkIdent `_root_.Pi1.Graph.sim_linearise) _ ?_ ?_)
+  | ``Spec.Pi1.tablePart => some `($(mkIdent `_root_.Pi1.Graph.sim_tablePart) _ _ ?_ ?_ ?_)
+  | ``Spec.Pi1.quotientTerms => some `($(mkIdent `_root_.Pi1.Graph.sim_quotientTerms) _ _ ?_ ?_)
+  | ``Spec.Pi1.weightAt => some `($(mkIdent `_root_.Pi1.Graph.sim_weightAt) ?_ _ ?_ _ ?_)
+  | ``Spec.Pi1.batch => some `($(mkIdent `_root_.Pi1.Graph.sim_batch) ?_ _ ?_ ?_)
+  | ``Spec.Pi1.constraintRelation => some `($(mkIdent `_root_.Pi1.Graph.sim_constraintRelation) _ ?_ ?_ ?_ ?_ ?_ ?_)
+  | ``Spec.Pi1.combine => some `($(mkIdent `_root_.Pi1.Graph.sim_combine) ?_ _ ?_)
+  | ``Spec.Pi1.EqCache.new => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheNew) ?_)
+  | ``Spec.Pi1.limbBasis => some `($(mkIdent `_root_.Pi1.Graph.sim_limbBasis))
+  | ``Spec.Pi1.EqCache.twistedPoint => some `($(mkIdent `_root_.Pi1.Graph.sim_twistedPoint) ?_ _ ?_ _)
+  | ``Spec.Pi1.EqCache.row => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheRow) ?_ _ ?_ _ _)
+  | ``Spec.Pi1.EqCache.rowFrom => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheRowFrom) ?_ _ ?_ _)
+  | ``Spec.Pi1.EqCache.selector => some `($(mkIdent `_root_.Pi1.Graph.sim_eqCacheSelector) _ _ ?_ _)
+  | ``Spec.Pi1.mergeTerm => some `($(mkIdent `_root_.Pi1.Graph.sim_mergeTerm) ?_ ?_ ?_ ?_ ?_)
+  | ``Spec.Pi1.weightPart => some `($(mkIdent `_root_.Pi1.Graph.sim_weightPart) _ ?_ ?_ ?_ _)
+  | _ => none
+
+open Lean Elab Tactic Meta in
+/-- **`sop`**: the paired code's next step is an operation of the machine or a generic function with a simulation
+lemma (`stepLemma`, chosen by the step's head constant), applied, its relations by `rel`, the continuation's
+hypotheses moved to the new valuation; or a map or a sum over data, each element by `sauto`. A last step is first
+followed by `pure`. -/
+elab "sop" : tactic => withMainContext do
+  let some (n, more) ← nextHead (← getMainTarget) | throwError "sop: not a simulation goal: {← getMainTarget}"
+  if n == ``letFun then
+    evalTactic (← `(tactic| dsimp only))
+    return
+  if n == ``ite && !more then
+    evalTactic (← `(tactic| ((refine SimAt.ite' ?_ (fun _ ↦ ?_) (fun _ ↦ ?_)) <;>
+      first | rfl | exact isEmpty_cond (by srel) | sauto)))
+    return
+  if n == ``ite then
+    evalTactic (← `(tactic| ((refine SimAt.bind (SimAt.ite' ?_ (fun _ ↦ ?_) (fun _ ↦ ?_)) (fun _ _ _ hw _ ↦ ?_)) <;>
+      first | rfl | exact isEmpty_cond (by srel) | (rel_up hw; rel_split) | sauto)))
+    return
+  if ← isMatcher n then
+    evalTactic (← `(tactic| smatch))
+    return
+  -- A match on values in the step's arguments: split first.
+  let goal := (← instantiateMVars (← getMainTarget)).consumeMData
+  let x := (goal.getArg! 5).consumeMData
+  let x := if x.isAppOfArity ``Bind.bind 6 then (x.getArg! 4).consumeMData else x
+  let env ← getEnv
+  if (x.find? fun e ↦ isMatcherAppCore env e && !e.hasLooseBVars).isSome then
+    evalTactic (← `(tactic| smatch))
+    return
+  if n == ``Bind.bind then
+    evalTactic (← `(tactic| simp only [bind_assoc]))
+    return
+  unless more do
+    if n == ``Pure.pure then
+      evalTactic (← `(tactic| sdone))
+      return
+    evalTactic (← `(tactic| refine SimAt.of_bind_pure ?_))
+  match n with
+  | ``Spec.Pi1.sumMap => evalTactic (← `(tactic| ssum))
+  | ``Array.mapM => evalTactic (← `(tactic| smapA))
+  | ``List.mapM => evalTactic (← `(tactic| smapL))
+  | ``List.foldlM => evalTactic (← `(tactic| sfold))
+  | ``List.filterMapM => evalTactic (← `(tactic| sfilt))
+  | ``Array.foldlM => evalTactic (← `(tactic| sfold))
+  | ``Spec.Pi1.grouped => evalTactic (← `(tactic| sgroup))
+  | _ =>
+    let some mk := stepLemma n | throwError "sop: no simulation lemma for {n}"
+    let e ← mk
+    -- The lemma must exist (a recursive function's own lemma does not yet).
+    let head := (if e.raw.isIdent then e.raw else e.raw.getArg 0).getId
+    unless (← getEnv).contains (head.replacePrefix `_root_ .anonymous) do
+      throwError "sop: {head} is not proved yet"
+    evalTactic (← `(tactic| sstep $e))
+
+macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (rel_toArray (rel_data_list _))) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ _ ↦ ?_) (by srel) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ _ ↦ ?_) (by srel) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_data_list _) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_toArray (rel_data_list _)) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sauto) => `(tactic| repeat' sop)
+macro_rules | `(tactic| sfilt) => `(tactic| ((refine SimAt.bind (SimAt.filterMapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+
+/-- **`gop`**: a step of the code under `SimG` (the roots read growing): a `let`, or the step by `sauto`. -/
+syntax "gop" : tactic
+
+open Lean Elab Tactic Meta in
+elab_rules : tactic
+  | `(tactic| gop) => withMainContext do
+    let goal := (← instantiateMVars (← getMainTarget)).consumeMData
+    unless goal.isAppOfArity ``SimG 9 do throwError "gop: not a SimG goal"
+    let x := (goal.getArg! 5).consumeMData
+    if x.isLet || x.isAppOf ``letFun then
+      evalTactic (← `(tactic| dsimp only))
+      return
+    unless x.isAppOfArity ``Bind.bind 6 do
+      if isMatcherAppCore (← getEnv) x then evalTactic (← `(tactic| smatch)); return
+      throwError "gop: no step"
+    -- A hypothesis `hroots : w.roots = l` follows the valuation.
+    let hr := mkIdent `hroots
+    evalTactic (← `(tactic| ((refine SimG.bind (fun l ↦ List.prefix_refl l) ?_ (fun _ _ _ hw _ ↦ ?_)) <;>
+      first | (rel_up hw; rel_split; try replace $hr:ident := hw.2.2.symm.trans $hr:ident) | (sauto; done))))
+
+/-- **`gauto`**: `gop` while it applies. -/
+macro "gauto" : tactic => `(tactic| repeat' gop)
+
+end Pi1.Graph
+
+end

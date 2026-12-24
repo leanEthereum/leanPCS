@@ -212,7 +212,9 @@ As `Q/ε` at `Q = 2^64`, leanPCS's lists `listHi` (`params/leanvm_rec_params.py`
 off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
 ([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on which π1's verifier (its graph,
 Keccak-256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add (π2's, π1-rec4's
-and the recorded graph's merge hazard, `2^16/|E|` a query): **the recursion is π1-rec4's 139.61 bits** at 128
+and the recorded graph's merge hazard: the graph accepts but differs from π1's verifier only if `t` is a root of
+`Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures), so `2^16/|E|` a query, argued, not
+proved in Lean): **the recursion is π1-rec4's 139.61 bits** at 128
 signatures (137.63 at 8, 140.77 at 400), π1's narrow batch the limit. Both layers are random-oracle Fiat–Shamir over
 Keccak-256 at 128 bits; the statement at 160.
 
