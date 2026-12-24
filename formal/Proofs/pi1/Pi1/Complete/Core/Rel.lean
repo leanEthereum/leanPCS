@@ -5,6 +5,7 @@ public import Pi1.Complete.Core.Rel.TraceFacts
 public import Pi1.Complete.Core.Rel.Holds
 public import Pi1.Complete.Core.Rel.Statement
 public import Pi1.Complete.Core.Rel.Bad
+public import Pi1.Complete.Core.Rel.Count
 
 /-!
 # The relations at `t` on the honest stacks
