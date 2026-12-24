@@ -98,19 +98,38 @@ impl Hints {
 /// # Panics
 ///
 /// If the statement holds no claim or more than `lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT`.
+#[cfg(test)]
 pub(super) fn lean_pcs_hints(openings: &[(PcsClaim, Vec<u8>)]) -> Result<SubHints, AggregateError> {
-    assert!((1..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT).contains(&openings.len()));
-    let mut hints: SubHints = vec![("pcs_claims", vec![count(openings.len() - 1)])];
-    for (claim, proof) in openings {
-        // An opening of a size leanPCS has not is none the native verifier accepts.
-        let size = (claim.n().checked_sub(lean_pcs_verifier::MIN_VARIABLES))
-            .filter(|_| claim.n() <= lean_pcs_verifier::MAX_VARIABLES)
-            .ok_or(AggregateError::InvalidOpening)?;
-        let opening = lean_pcs::opening_hints(claim, proof)?;
-        hints.push(("pcs_n", vec![count(size)]));
-        hints.extend(lean_pcs_claim_hints(claim));
-        hints.extend(opening);
+    let opened: Vec<_> = openings
+        .iter()
+        .map(|(claim, proof)| lean_pcs_opening_hints(claim, proof))
+        .collect();
+    lean_pcs_statement_hints(opened)
+}
+
+/// [`lean_pcs_hints`] from its openings' [`lean_pcs_opening_hints`], in the statement's order: what lets a node build
+/// its openings' hints in parallel. [Added here.]
+pub(super) fn lean_pcs_statement_hints(
+    opened: Vec<Result<SubHints, AggregateError>>,
+) -> Result<SubHints, AggregateError> {
+    assert!((1..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT).contains(&opened.len()));
+    let mut hints: SubHints = vec![("pcs_claims", vec![count(opened.len() - 1)])];
+    for opening in opened {
+        hints.extend(opening?);
     }
+    Ok(hints)
+}
+
+/// One opening's part of [`lean_pcs_hints`]: its size, its claim and the opening. [Split out here.]
+pub(super) fn lean_pcs_opening_hints(claim: &PcsClaim, proof: &[u8]) -> Result<SubHints, AggregateError> {
+    // An opening of a size leanPCS has not is none the native verifier accepts.
+    let size = (claim.n().checked_sub(lean_pcs_verifier::MIN_VARIABLES))
+        .filter(|_| claim.n() <= lean_pcs_verifier::MAX_VARIABLES)
+        .ok_or(AggregateError::InvalidOpening)?;
+    let opening = lean_pcs::opening_hints(claim, proof)?;
+    let mut hints: SubHints = vec![("pcs_n", vec![count(size)])];
+    hints.extend(lean_pcs_claim_hints(claim));
+    hints.extend(opening);
     Ok(hints)
 }
 

@@ -105,9 +105,11 @@ commitments and claims are leanPCS's.
 - `crates/prover_alloc`: the provers' global allocator (jemalloc, and on Linux one first-fit arena for allocations of
   at least 2 MiB; [`docs/prover.md`](docs/prover.md)).
 - `crates/upstream`: leanVM `10a632c8`'s crates, vendored in leanVM's layout (its README lists them and every change),
-  and leanVM `6a633f64`'s aggregation, with a low-memory mode, which `mobile/aggregate` runs on the benchmarks' openings.
+  and leanVM `6a633f64`'s aggregation, with a faster prover and three memory modes (`full`, `medium`, `low`; the same
+  proofs), which `mobile/aggregate` runs on the benchmarks' openings.
 - `mobile/`: the phone benchmarks (`android`, `ios`, with `crates/membership/ios_bench`) and the aggregation of the
-  openings (`aggregate`); [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md).
+  openings (`aggregate`), and the recursion with its aggregation in one process, their setups overlapped (`e2e`);
+  [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md).
 - `params/`: the soundness models of π1-rec4 and π2 on leanPCS's lists (Python, `python3 -I params/<file>.py`).
 - `formal/`: the Lean 4 proofs ([`formal/README.md`](formal/README.md)).
 
@@ -140,6 +142,12 @@ the sumcheck fold, prover-optimized.
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into
   one leanVM proof): 2.b takes 4.8 s on a Galaxy S25, 14.4–16.3 s on a Galaxy A56, a Galaxy S21 and an iPhone 13,
   47–54 s on 4 GB Androids; 2.a 6.3 s to 90 s; membership 5.6 s to 59 s.
+- **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README; the Ryzen, 8 threads,
+  2026-12-24): 2.b's 7 openings in 0.89 s (4.45 GB), 1.02 s (3.11 GB) or 1.29 s (1.64 GB) in the `full`, `medium` and
+  `low` modes; 2.a's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same proof in every mode.
+  **In one process from a cold start** (`mobile/e2e`, the setups overlapped, [`docs/prover.md`](docs/prover.md)): the
+  trace to the aggregate proof in 3.72 s for 2.b and 4.90 s for 2.a on the Ryzen, against 5.21 s and 6.89 s one after
+  the other (−29%).
 - **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 906 B and 62,984). 2.a at
   128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the recursion's prover 3.915 s
   on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords, `PIPELINE_FAST=1`), 2.007 s on the

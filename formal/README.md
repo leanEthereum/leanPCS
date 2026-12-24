@@ -200,6 +200,8 @@ The errors fit `zkMultiBound k Q` for every `k` (`multi_arith`; the bound charge
 `proofCostR_holds`, `maskedZ_cost`, from leanPCS's counts level by level in `PcsUse.Cost`; about `2^32.4`, the
 openings' 81 grinds of `2^25` nonces nearly all of it). So `zeroKnowledgeMulti_holds` takes only the evaluated
 `wiringCheck`. `SimExtractable` is stated for a frame whose check reads no
-answer a simulated proof programmed (`Simulator.fromProof`; membership's `memFromProof`: a call reading `H` at a point
-the proof wrote) and is not proved: the reduction to knowledge soundness needs the private emulation of the
-simulator's programming in the random-permutation model, through the indifferentiability simulator.
+answer a simulated proof programmed (`Simulator.fromProof`; membership's `memFromProof`: a call that hits an edge a
+simulated proof added, or extends a path a simulated proof tainted) and is **proved with no hypothesis**,
+`Membership.Se.simExtractable_holds` within `seBound k Q` (`Membership/Se/`): a reduction to knowledge soundness that
+reruns the setup and emulates the simulator's programming privately, coupled step by step with the experiment
+(`PcsUse.Couple.Pr_interp_le`, `Se/Main.lean se_le_ideal`).
