@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniSound/UniSound/Ids/Deployed.lean (`limbs_new_single`, `layoutAligned_new`) and
--- formal/legacy/UniKeccakSound/UniKeccakSound/IdsMain/Reading.lean (`c1LimbsK`, `c1AbsentK`, `setupLimbsK`), on
+-- b928045d:formal/legacy/UniSound/UniSound/Ids/Deployed.lean (`limbs_new_single`, `layoutAligned_new`) and
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsMain/Reading.lean (`c1LimbsK`, `c1AbsentK`, `setupLimbsK`), on
 -- `Spec.Pi1.StackLayout.new` (`crates/leanvm/univariate/src/stacks.rs`, `StackLayout::new`).
 module
 

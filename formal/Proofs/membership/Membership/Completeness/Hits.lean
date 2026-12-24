@@ -189,7 +189,7 @@ theorem always_recorded_chalsBody' (lab : Bytes) (ws ts xs : List E) :
   exact ⟨ch, hch, hb ch hch⟩
 
 theorem rootHalves_c2 {r : Bytes} (h : r.length = 40) : (rootHalves r).1.c2 = 0 := by
-  have := Membership.Contract.halvesRoot_rootHalves h
+  have := Base.Evm.halvesRoot_rootHalves h
   unfold halvesRoot at this
   split at this
   · assumption
@@ -217,8 +217,8 @@ theorem always_recorded_verifyWith (index : LeanPcs.Commitment) {st : Statement}
   · intro _
     refine ⟨ch, ?_, hcl⟩
     simpa [PcsUse.recorded_pure] using hb
-  · simp only [Option.map_some, Membership.Contract.halvesRoot_rootHalves hw,
-      Membership.Contract.halvesRoot_rootHalves ht]
+  · simp only [Option.map_some, Base.Evm.halvesRoot_rootHalves hw,
+      Base.Evm.halvesRoot_rootHalves ht]
     intro h
     cases h
 

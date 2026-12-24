@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/IdsMain/Main.lean (`cvec_of_wPK`, `tree_of_treePK`, `root_of_rootPK`,
--- `fp_finKK`) and formal/legacy/UniSound/UniSound/Ids/Leaf.lean (`mixP_eval_pointE`, `active_of_leaf`,
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsMain/Main.lean (`cvec_of_wPK`, `tree_of_treePK`, `root_of_rootPK`,
+-- `fp_finKK`) and b928045d:formal/legacy/UniSound/UniSound/Ids/Leaf.lean (`mixP_eval_pointE`, `active_of_leaf`,
 -- `padding_of_leaf`, `leaf_form`), on `Pi1.Ids.polys` (`crates/leanvm/univariate/src/verifier.rs`, steps 5 and 6).
 module
 

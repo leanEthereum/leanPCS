@@ -12,7 +12,7 @@ the PIOP's input and the frame's statement, what the check read, and the commitm
 the challenges read. The extractor (`extractor`) reads `W`'s commitment off the frame, extracts its words from the
 calls of the setup and the adversary with leanPCS's straight-line extractor, and decodes a witness from them.
 
-Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves, WP-P1):
+Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves):
 
 * `FrameMismatch`: the frame is accepted with openings of other claims than the PIOP's (`h40` collides);
 * `PcsBreak`: it is accepted with the PIOP's claims, and they do not hold of the words extracted at `W`, `T` (and of

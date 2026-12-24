@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/UniKeccakSound/UniKeccakSound/Flock/RoundByRound.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/RoundByRound.lean`: leanVM module style,
 -- imports renamed; `ofFamilyK`, `ofFamilyK_err` (the legacy interface `KFlockSound`, with the code link
 -- `verifyWalkedK = P.run`) are not ported; the rest unchanged.
 -- Its origin, as the legacy header gave it:

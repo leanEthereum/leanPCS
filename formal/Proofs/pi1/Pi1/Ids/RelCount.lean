@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The count is legacy
--- `formal/legacy/UniKeccakSound/UniKeccakSound/IdsNum/Counts.lean`'s (`relCountK_of`, `tablePartPure_rels_len`), on
+-- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsNum/Counts.lean`'s (`relCountK_of`, `tablePartPure_rels_len`), on
 -- the code link's relations (`Pi1.Sound.Code`: `tablePartE`, `mainRelsE`, `heapRelationsE`).
 module
 

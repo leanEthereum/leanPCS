@@ -1,8 +1,5 @@
--- Ported from formal/legacy/Kc5/Kc5/Half.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (`docs/LEAN_V5Z_PLAN.md` WP-J1; `docs/membership/V5Z_POLES.md` §1, "On `T'`"): on the half domain the
--- identity fixes `h`, and `Σ_{T'} h = A(α) + Y³ B(α)`.
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Half.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Membership.F1.Core
@@ -14,7 +11,7 @@ public import Membership.F1.Core
 
 On `Membership.F1.Params` (rows `R'`, `T' = R' ∪ (R' + 1)`): position `y_r + j` (`j ∈ {0, 1}`) carries the copy slot's
 `ũ`-cell `ũ(y_r + j)`, the cell `(r, 0)` (`X`) or `(r, 3)` (`V`), and its `ṽ`-cell `ṽ(y_r + j + 1)`, the cell `(r, 2)`
-(`C`) or `(r, 1)` (`Y`) (`uCell`, `vCell`, `half::label`; v5c, `docs/night/mgas.md`).
+(`C`) or `(r, 1)` (`Y`) (`uCell`, `vCell`, `half::label`; v5c, `docs/membership.md` §3).
 With `D(c) = (α + ℓ c)(α + ℓ σc)`, the identity at a position of `T'`, where `Z'` vanishes, reads
 
   `h D(u) D(v) = w(u) (ℓ u + ℓ σu) D(v) + w(v) (ℓ v + ℓ σv) D(u) + Y³ [κ D(v) + z]`
@@ -163,7 +160,7 @@ theorem errors_sum_eq (P : Params K) (kap z : K → K) (α : E)
     refine sum_congr rfl fun k _ => ?_
     simp [own, errOf, Wiring.pinCell, Dc]
 
-/-- **`Σ_{T'} h = A(α) + Y³ B(α)`** (`V5Z_POLES.md` §1). -/
+/-- **`Σ_{T'} h = A(α) + Y³ B(α)`** (`docs/membership.md` §5). -/
 theorem sum_eq_A_add_Y3B' (P : Params K) (w : Cell P.R' → K) (kap z : K → K) (α Y3 : E) (h : K → E)
     (hα : ∀ c, α + algebraMap K E (P.ℓ c) ≠ 0) (hI : IdentityOnT' P w kap z α Y3 h)
     (hz : ∀ r : P.R', z (r.1 + 1) = 0) (hk0 : ∀ r : P.R', kap r.1 = 0)
@@ -175,7 +172,7 @@ theorem sum_eq_A_add_Y3B' (P : Params K) (w : Cell P.R' → K) (kap z : K → K)
   rw [sum_eq_A_add_Y3B P w kap z α Y3 h hα hI, errors_sum_eq P kap z α hz hk0 hk1]
 
 open Classical in
-/-- **The copy round on the half domain** (`V5Z.md` §3, step 4): under (P5z), `Y³ ∉ K`, `z` zero on `R' + 1`
+/-- **The copy round on the half domain** (`docs/membership.md` §3): under (P5z), `Y³ ∉ K`, `z` zero on `R' + 1`
 and `κ` zero on `R'` and off the pins, unless `w` is constant on `σ`'s cycles and every error `errOf` is zero, at
 most `n + d` values `α ∈ E` off the labels admit an `h` meeting the identity on `T'` with `Σ_{T'} h = 0`. -/
 theorem card_round1_half [CharP K 2] [Fintype E] [DecidableEq E] (P : Params K) (hP : P.P5z)

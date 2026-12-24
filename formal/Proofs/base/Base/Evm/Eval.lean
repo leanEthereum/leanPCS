@@ -1,5 +1,3 @@
--- `step`, `go` and their lemmas are WP-M4's (formal/Proofs/membership/Membership/Contract/Eval.lean, branch
--- lean-v2-m4), made generic in the graph here.
 module
 
 public import Base.Evm.Words

@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc5Circuit/Kc5Circuit/Labels.lean and Deployed.lean (the basis, the labels, the rows
+-- Ported from b928045d:formal/legacy/Kc5Circuit/Kc5Circuit/Labels.lean and Deployed.lean (the basis, the labels, the rows
 -- and cells by number), restated on `Spec.Membership`'s `point`, `betaAt` and `cellLabel`.
 module
 
@@ -12,9 +12,8 @@ public import Common.FieldLaws
 `Spec.Membership.beta` (`crates/membership/quotient/src/domain.rs`, `beta_ext`) is a Cantor basis (`isCantorBasis`, by
 kernel evaluation), so `point` is injective below `2^36` (`point_injOn`). On it:
 
-* **the labels** (`cellLabel c (2^24)`, `half::label`): a bijection of the `2^24` cells onto `span(β₀ … β₂₃)`
-  (`cellLabel_injOn`), row `r`'s cells `X, Y, C, V` at `y, y + γ, y + 1 + γ, y + 1`, `y = point (2r)`, `γ = β₂₃`
-  (`cellLabel_row`);
+* **the labels** (`cellLabel c (2^24)`, `half::label`): a bijection of the `2^24` cells onto `span(β₀ … β₂₃)`, row
+  `r`'s cells `X, Y, C, V` at `y, y + γ, y + 1 + γ, y + 1`, `y = point (2r)`, `γ = β₂₃` (`cellLabel_row`);
 * **the rows' points** `R' = span(β₁ … β₂₂)` (`R'`, F1's `cantorR'`), row `r` at `point (2r)` (`rowE`); the cells
   `R' × Fin 4` by number, `(y, role) ↦ 4 · rowIdx y + role` (`idx`, `cellE`).
 -/
@@ -140,16 +139,6 @@ theorem labelIndex_eq (c : ℕ) : labelIndex c (2 ^ 24) = c / 2 + column c * 2 ^
 theorem labelIndex_lt {c : ℕ} (hc : c < 2 ^ 24) : labelIndex c (2 ^ 24) < 2 ^ 24 := by
   have := column_lt c; rw [labelIndex_eq]; omega
 
-theorem labelIndex_inj {c c' : ℕ} (hc : c < 2 ^ 24) (hc' : c' < 2 ^ 24)
-    (h : labelIndex c (2 ^ 24) = labelIndex c' (2 ^ 24)) : c = c' := by
-  have h1 := column_lt c
-  have h2 := column_lt c'
-  rw [labelIndex_eq, labelIndex_eq] at h
-  have e1 : c / 2 = c' / 2 := by omega
-  have e2 : column c = column c' := by omega
-  rw [column_eq, column_eq] at e2
-  omega
-
 /-- A cell's label: `point (c / 2)`, plus `γ` for a `ṽ`-cell. -/
 theorem cellLabel_eq {c : ℕ} (hc : c < 2 ^ 24) :
     cellLabel c (2 ^ 24) = point (c / 2) + if column c = 1 then gammaH else 0 := by
@@ -159,11 +148,6 @@ theorem cellLabel_eq {c : ℕ} (hc : c < 2 ^ 24) :
   rcases (by omega : column c = 0 ∨ column c = 1) with h | h
   · rw [h, ite_eq_right (by norm_num)]; simp
   · rw [h, ite_eq_left rfl, one_mul, point_add_two_pow (by decide) (by omega)]
-
-/-- **Distinct cells have distinct labels.** -/
-theorem cellLabel_injOn {c c' : ℕ} (hc : c < 2 ^ 24) (hc' : c' < 2 ^ 24)
-    (h : cellLabel c (2 ^ 24) = cellLabel c' (2 ^ 24)) : c = c' :=
-  labelIndex_inj hc hc' (point_injOn (labelIndex_lt hc) (labelIndex_lt hc') h)
 
 /-- **Row `r`'s labels** (v5c): `X, Y, C, V` at `y, y + γ, y + 1 + γ, y + 1`, `y = point (2r)`. -/
 theorem cellLabel_row {r j : ℕ} (hr : r < 2 ^ 22) (hj : j < 4) :

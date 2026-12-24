@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/UniSound/UniSound/Prog.lean`: its data (`ChainProg`, `ZerosVanish`), leanVM module
+-- Ported from `b928045d:formal/legacy/UniSound/UniSound/Prog.lean`: its data (`ChainProg`, `ZerosVanish`), leanVM module
 -- style. Its channel program (`requireZeros`, `runRounds`, `run`, over the legacy channel) is not ported: π1's
 -- verifier is `Spec.Pi1`'s, and its code-level link is `Pi1.Sound.Code`'s. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.

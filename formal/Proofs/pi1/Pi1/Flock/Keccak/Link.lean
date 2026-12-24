@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Link.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Link.lean`: leanVM module style,
 -- imports renamed; its channel equalities (`kProgWith_run`, `kflock_link`, `kflock_link3`) are not ported (π1's code
 -- link is `Pi1.Sound.Code`'s), and the zero reads `KeccakFlock.Terminal.structuredTerminal` (the legacy
 -- `UniKeccak.structuredTerminal`, its transcription of the same Rust, is not ported); the rest unchanged.

@@ -5,7 +5,7 @@ public import Membership.Zk.W.M2
 /-!
 # `W`'s pruned layout is a masked layout with leanPCS's facts (Lemma 3′)
 
-`wZkLayout`: `W`'s layout (`Spec.Membership.wTable`, `docs/night/mmask.md` §2) as a `ZkLayout`:
+`wZkLayout`: `W`'s layout (`Spec.Membership.wTable`, `docs/membership.md` §6.4) as a `ZkLayout`:
 the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`LeanPcs.Zk.table`,
 `LeanPcs.Zk.point`), its masks pruned to the words `W` masks (`pruneW`). Its points hide the data in
 `W`'s sense (`wHides`), its good challenges are leanPCS's at such points, and its bounds leanPCS's.
@@ -15,7 +15,7 @@ the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`Le
 * `w_facts`, `w_m2`, `w_rare`: the facts of the proof (`ZkLayoutFacts`, `ZkLayoutM2`,
   `ZkLayoutRare`), from the pruned constructions of `Cancel.lean`, `Extra.lean`, `M2.lean` and the
   vendored bounds on leanPCS's bad challenges.
-* `w_layoutReq`: `WLayoutReq`; `w_zeroKnowledge`: one opening of `W` is zero knowledge.
+* `w_layoutReq`: `WLayoutReq`.
 -/
 
 @[expose] public section
@@ -26,9 +26,6 @@ open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Pr
 open LeanPcs LeanPcs.Zk.Masked
 open OracleComp OracleSpec
 open scoped ENNReal
-
-/-- `W`'s data variables are `19 + 5`. -/
-theorem wDataVars_eq : wDataVars = 19 + 5 := rfl
 
 /-- **`W`'s pruned layout as a masked layout**: the shape `2^24` data words at leanPCS's rate;
 the table `LeanPcs.Zk.table` of the data and `W`'s pruned masks; leanPCS's point; the points that
@@ -131,12 +128,6 @@ theorem w_m2 : ZkLayoutM2 where
 attribute [local instance] w_facts
 
 /-! ## The ideal opening, as the vendored proof's -/
-
-/-- At a point that hides the data in `W`'s sense, `W`'s good challenges are leanPCS's. -/
-theorem good_iff {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
-    (hp : wHides p = true) :
-    ZkLayout.good n logInvRate p z c ↔ LeanPcs.Zk.good n logInvRate p z c.toZk :=
-  ⟨fun h ↦ h.1, fun h ↦ ⟨h, hp⟩⟩
 
 theorem goodStop_iff' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
     (hp : wHides p = true) :
