@@ -1,27 +1,21 @@
--- Ported from b928045d:formal/legacy/QuotientSecurity/Concrete.lean: leanVM module style, imports renamed to `Base.*`,
--- declarations unchanged but for the old protocol's ArkLib soundness instance (`rbrError_list_margin_ofCantor`,
--- `knowledgeSoundness_ofCantor`; with `Spec`, `RoundByRound`, `Bits`, `RandomOracle`, not ported: ArkLib's
--- `OracleReduction.Execution` does not build at the pins). Its origin, as the legacy header gave it:
--- Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6,
--- file formal/quotient/QuotientSecurity/Concrete.lean. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported from b928045d:formal/legacy/QuotientSecurity/Concrete.lean (this repository; MIT OR Apache-2.0, see
+-- AGENTS.md), adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit
+-- 651453c6, file formal/quotient/QuotientSecurity/Concrete.lean (MIT OR Apache-2.0): leanVM module style, the lemmas
+-- the proofs use.
 module
 
 public import Base.QuotientSecurity.Tables
-public import Base.QuotientSecurity.Degrees
-public import Base.QuotientSecurity.Completeness
-public import Base.QuotientSecurity.CantorExists
-public import Base.QuotientSecurity.RoundOne
 
 @[expose] public section
 
 /-!
-# The parameters of `quotient::protocol` on a Cantor basis
+# Tables on a Cantor basis
 
-The cells are the span of the first `n + 2` vectors of a Cantor basis, a row's four cells the
-shifts by `0, 1, θ, θ + 1` with `θ` the second vector. This file builds `Params` on them, with
-the cells' vanishing polynomial the basis's digit and the wiring polynomial the one a table
-holds, so the hypotheses of `claims_iff_accepts` and the sizes of the `_bits` theorems are met by
-an instance rather than assumed.
+* `CantorBasis.point_injective`: distinct bits are distinct points;
+* `digitPoly_monic_natDegree`: a digit is monic, of degree its power of two;
+* `exists_digitsEval`, `CantorBasis.exists_table`: every function on the span of `β₀ … β_{m−1}` is a table's
+  polynomial there;
+* `rowsPoly`: a sum of digits with constant coefficients, monic when the last is one (`rowsPoly_monic`).
 -/
 
 set_option linter.unusedSectionVars false
@@ -66,18 +60,9 @@ theorem CantorBasis.point_injective {m : ℕ} (hm : m ≤ N) :
   refine hmem.2 ?_
   cases hx : x k <;> cases hx' : x' k <;> simp [hx, hx'] at h3 ⊢
 
-/-- The digit above the last vanishes on the points. -/
-theorem CantorBasis.iterate_point {m : ℕ} (hm : m ≤ N) (x : Fin m → Bool) :
-    sq^[m] (B.point x) = 0 := by
-  unfold CantorBasis.point
-  rw [sq_iterate_sum]
-  refine Finset.sum_eq_zero fun j _ => ?_
-  split_ifs
-  · rw [B.iterate _ _ (lt_of_lt_of_le j.2 hm)]
-    simp [not_le.mpr j.2]
-  · exact sq_iterate_zero _
-
 end Basis
+
+/-! ## Digits and tables -/
 
 /-- A digit is monic, of degree its power of two. -/
 theorem digitPoly_monic_natDegree (k : ℕ) :
@@ -94,8 +79,6 @@ theorem digitPoly_monic_natDegree (k : ℕ) :
     rw [e]
     exact ⟨(hmon.pow 2).add_of_left (degree_lt_degree hlt),
       by rw [natDegree_add_eq_left_of_natDegree_lt hlt, h2]⟩
-
-/-! ## Every function on the cells is a table's polynomial -/
 
 /-- Triangular digits interpolate: any values on the cells are those of some coefficients. -/
 theorem exists_digitsEval : ∀ (m : ℕ) (g : Fin m → (Fin m → Bool) → F)
@@ -169,94 +152,11 @@ theorem CantorBasis.exists_table {N : ℕ} (B : CantorBasis F N) {m : ℕ} (hm :
   funext k
   exact B.digit_eq hm k x
 
-/-! ## The cells -/
+/-! ## The rows' vanishing polynomial -/
 
-def roleBit0 : Fin 4 → Bool := ![false, true, false, true]
+section Rows
 
-def roleBit1 : Fin 4 → Bool := ![false, false, true, true]
-
-def roleOf (b0 b1 : Bool) : Fin 4 := if b1 then (if b0 then 3 else 2) else (if b0 then 1 else 0)
-
-/-- The bits of a cell: its role's two, then its row's. -/
-def cellBits {n : ℕ} : (Fin n → Bool) × Fin 4 ≃ (Fin (n + 1 + 1) → Bool) where
-  toFun p := Fin.cons (roleBit0 p.2) (Fin.cons (roleBit1 p.2) p.1)
-  invFun x := (Fin.tail (Fin.tail x), roleOf (x 0) (x (Fin.succ 0)))
-  left_inv := by
-    rintro ⟨y, c⟩
-    fin_cases c <;> simp [roleBit0, roleBit1, roleOf, Fin.tail_cons]
-  right_inv := by
-    intro x
-    have h0 : ∀ a b, roleBit0 (roleOf a b) = a := by decide
-    have h1 : ∀ a b, roleBit1 (roleOf a b) = b := by decide
-    simp only [h0, h1]
-    have e : (Fin.cons (x (Fin.succ 0)) (Fin.tail (Fin.tail x)) : Fin (n + 1) → Bool)
-        = Fin.tail x := Fin.cons_self_tail (Fin.tail x)
-    rw [e]
-    exact Fin.cons_self_tail x
-
-section Cells
-
-variable [DecidableEq F] {N : ℕ} (B : CantorBasis F N) {n : ℕ}
-
-variable (hm : n + 2 ≤ N) (σ : Equiv.Perm (Fin (n + 2) → Bool)) (words : ℕ)
-  (wordSum : Fin words → ((Fin (n + 2) → Bool) → F) →ₗ[F] F) (pub : F → F[X])
-  (hPub : ∀ (γ : F) (w : (Fin (n + 2) → Bool) → F),
-    ∑ x, (pub γ).eval (B.point x) * w x = ∑ J : Fin words, γ ^ (J : ℕ) * wordSum J w)
-
-/-! ### The claims against `quotient::protocol::reduce`, coordinate by coordinate
-
-What Lean cannot check, compared by reading `crates/membership/quotient/src/protocol.rs` (`reduce`,
-`sum_point`, `extension`, the three layouts and how `prove` fills the tables) against
-`claims_iff_accepts_ofCantor` below. `m = n + 2 = log_rows + 2` (24 at the instance),
-`w_k = sq^[k] t` (`reduce`'s `w`, `k ≤ m + 1`), `u_k = w_k / (1 + w_k)` (`reduce`'s `u`, here
-`claimPoint`). Rust lists a point low coordinate first and coordinate `k` weighs bit `k` of a
-table's index by `eq` (`opening::eq_bits`, `multilinear::mle_eval_par`), which is `mle`'s
-coordinate `k` (`if b k then u k else 1 + u k`). The transcript is the same: the statement, the
-witness's root, `(α, β, γ)`, the quotient's root, `t`, `a_0..a_3` and `next` (here `a`, `s`), `ρ`.
-
-* **Witness table** (`witness_layout`, `m + 1` variables; entry `j + 4 i` is coefficient `i` of
-  `g_j`, the masks in the chunk of bit `m`). Point `[ρ, ρ^2, u_2, …, u_m]`, here
-  `Fin.cons ρ (Fin.cons (ρ ^ 2) (claimPoint 2 (n + 1) t))`; `witnessOfTable` reads coordinates 0
-  and 1 as `j` and the rest as `g_j`'s digits, composed with `rowPoly` (`w_{k+2} = w_k ∘ w_2`),
-  as `prove`'s `a_j = evaluate(w_hat, j, 4, digits[2..m]) + digits[m] * evaluate(mask, j, 4, ..)`.
-  Value `opened * middle * inverses[m]`: `opened = (1 + ρ^2)(a_0 + ρ (a_0 + a_1))
-  + ρ^2 (a_2 + ρ (a_2 + a_3)) = ∑ j, opening ρ j * a j` and `middle * inverses[m]
-  = ∏_{2 ≤ k ≤ m} (1 + w_k)⁻¹ = (claimScale 2 (n + 1) t)⁻¹`.
-* **Wiring table** (`wiring_layout`, `m` variables, the coefficients of the wiring polynomial).
-  Point `u[..m] = claimPoint 0 (n + 2) t`; value `next * wiring_scale`, `wiring_scale
-  = ∏_{k < m} (1 + w_k)⁻¹ = (claimScale 0 (n + 2) t)⁻¹`.
-* **Quotient table** (`quotient_layout`, `m + 6` variables). Chunk `c = index >> m`:
-  `digit = c & 3` is coordinates `m, m + 1`; `c & 4` chooses `h` or `q` (`κ`, coordinate `m + 2`);
-  `c & 8` the copy pair or the gate's (`τ`, `m + 3`); `c >> 4` the limb (`e₀ + 2 e₁`, coordinates
-  `m + 4, m + 5`), an element of `E` being `c0 + c1 Y + c2 Y^2` (`F192`). That is `subTable`'s
-  order and `slotPoly`'s `1, Y, Y^2, Y^3`, and `quotientsOfTable` sends the slots
-  `(κ, τ) = (0, 0), (1, 0), (0, 1), (1, 1)` to `h, q, qGate, junk`, where `prove` puts `h`, `q`,
-  the gate's quotient (limb 0 only, digits 0 and 1 only) and nothing. The layout's chunks are a
-  subset of the table, the rest zero: a table of the layout is a table here. Point
-  `[u_0, …, u_{m+1}, w_m * copy_inverse, ρ, y0, y1]`, here `claimPoint 0 (n + 2 + 1 + 1) t`, then
-  `vCells.eval t / claimDen` (`vCells = digitPoly m`, `copy_inverse = (d d' + w_m)⁻¹`), `ρ`,
-  `Y / (1 + Y)`, `Y^2 / (1 + Y^2)` (`extension`). Value `scale * quotient_scale * copy_inverse
-  * rows_inverse * identities`: `scale = ((1 + Y)(1 + Y^2))⁻¹`, `quotient_scale
-  = ∏_{k ≤ m + 1} (1 + w_k)⁻¹ = (claimScale 0 (n + 2 + 1 + 1) t)⁻¹`, `copy_inverse * rows_inverse
-  = (claimDen * vRows.eval t)⁻¹`, `rows = ∑_{k < m - 1} tau_k w_k = (rowsPoly tau).eval t`
-  (`rowsPoly_eq_vRows`), and `identities = (1 + ρ) copies rows + ρ product gate`, `claimValue`'s
-  numerator: `d = α + x + β t`, `d' = α + x + β next`, `product = d d'`,
-  `copies = d + d' + public x product` with `public` the product `pubProd` of `PublicWeight.lean`
-  (`b = coordinates(11)` is `invSeq`, `m_k` is `regionMu`), and `gate = v + x + c + y c` (this
-  file's `gate`) of the four cells `cell(shift, second) = a_0 + (t + shift) a_1 + w_1(t + shift)
-  (a_2 + (t + shift) a_3)`, which is `cellAt a t` (`digit`, `shift θ`), with `θ = beta()[1]
-  = B.β 1` and `w_1(θ) = w_1(θ + 1) = 1`.
-* **Sum claim.** Point `sum_point = [1; m] ++ [0; 4] ++ [y0, y1] = sumPoint (n + 2) Y`; value
-  `scale * target`, `target = s_0 + γ s_1 + γ^2 (s_2 + γ s_3) + γ^4`, which is
-  `target ![s 0, s 1, s 2, s 3, 1, 0, 0, 0] γ` (`membership_target`).
-* **Rejection.** `reduce` rejects when `∏_{k ≤ m + 1} (1 + w_k) * (d d' + w_m) * rows = 0`; here
-  `ht` and `hnz` assume the opposite. `Accepts` asks only `hnz`, so the model accepts more.
-
-No mismatch found. The constants are left as hypotheses: the basis (`beta()` is a Cantor basis,
-the Rust test `transform_matches_the_basis`), `tau` (`row_vanishing`, the linear system of
-`rowsPoly_eq_vRows`), and the bit weights `c`. -/
-
-/-! ## The rows' vanishing polynomial, as the verifier evaluates it -/
+variable {n : ℕ}
 
 /-- A sum of digits with constant coefficients. -/
 noncomputable def rowsPoly (τ : Fin (n + 1) → F) : F[X] := ∑ k, C (τ k) * digitPoly (k : ℕ)
@@ -282,30 +182,8 @@ theorem rowsPoly_monic (τ : Fin (n + 1) → F) (hτ : τ (Fin.last n) = 1) :
   exact ⟨hmon.add_of_right (degree_lt_degree hlow),
     by rw [natDegree_add_eq_right_of_natDegree_lt hlow, hdeg]⟩
 
-end Cells
-
-/-! ## At the protocol's sizes -/
-
-section Sizes
-
-variable {F : Type} [Field F] [DecidableEq F] [CharP F 2] [Fintype F]
-variable {N : ℕ} (B : CantorBasis F N) (hm : 22 + 2 ≤ N)
-  (σ : Equiv.Perm (Fin (22 + 2) → Bool))
-  (wordSum : Fin 8 → ((Fin (22 + 2) → Bool) → F) →ₗ[F] F) (pub : F → F[X])
-  (hPub : ∀ (γ : F) (w : (Fin (22 + 2) → Bool) → F),
-    ∑ x, (pub γ).eval (B.point x) * w x = ∑ J : Fin 8, γ ^ (J : ℕ) * wordSum J w)
-  (hd : ∀ γ, (pub γ).natDegree ≤ 2 ^ 24 + 9 * 2 ^ 10)
-
-end Sizes
+end Rows
 
 end QuotientSecurity
 
 end
-
-/-- info: 'QuotientSecurity.CantorBasis.exists_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.CantorBasis.exists_table
-
-/-- info: 'QuotientSecurity.CantorBasis.point_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.CantorBasis.point_injective

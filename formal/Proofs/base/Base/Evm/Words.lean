@@ -3,7 +3,7 @@ module
 public import Spec.Evm.Run
 public import Spec.Pi1.Transcript
 public import Spec.Membership.Transcript
-public import Base.Keccak.Chain
+public import Base.Keccak.Bytes
 public import Common.Lanes
 
 /-!

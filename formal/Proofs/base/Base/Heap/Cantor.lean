@@ -1,6 +1,5 @@
--- Ported from b928045d:formal/legacy/Heap/Heap/Cantor.lean: leanVM module style, imports renamed to `Base.*`,
--- declarations unchanged. Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported from b928045d:formal/legacy/Heap/Heap/Cantor.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM
+-- module style, the lemmas the proofs use.
 module
 
 public import Base.QuotientSecurity.Cantor
@@ -23,13 +22,12 @@ positions (`Heap.TreeHolds`) because of four facts of the basis, proved here for
 * `omega_injOn`: `ω` is injective on `[0, 2^n)` (`omega_ne_zero`: `ω_i ≠ 0` for `0 < i < 2^n`),
   so that `ω_i ∉ V_1` exactly when `i ≥ 2` (`omega_mem_V_one_iff`).
 
-Hence **`root_eq_prod_leaves_omega`**: the tree identity on `V_n \ V_1` gives
-`T(1) = Π_{2^(n-1) ≤ i < 2^n} T(ω_i)`. **`tree_of_quotient`** reads the identity off the quotient
+**`tree_of_quotient`** reads the tree identity off the quotient
 form the verifier checks, `w_1(x)·(T(s(x)) + T(x)·T(x + 1)) + w_n(x)·Q(x) = 0` on `V_n`
 (`crates/leanvm/univariate/src/verifier.rs`, step 6): `w_n = s^n` vanishes on `V_n`, and
 `w_1 = s` vanishes on `V_n` only on `V_1`. And for the leaf blocks: an aligned offset adds
 (`omega_add_of_dvd`, so `o_b + ω_k = ω_{pos_b + k}` for the coset `o_b + V_{r_b}` of a block at
-an aligned position), and the leaves are the coset `β_{n-1} + V_{n-1}` (`omega_two_pow_add`).
+an aligned position), and `ω_{2^k} = β_k` (`omega_two_pow`).
 
 Everything is generic in the field (of characteristic two) and in `n`; nothing is evaluated.
 -/
@@ -246,6 +244,12 @@ theorem add_eq_xor_of_dvd {r a k : ℕ} (ha : 2 ^ r ∣ a) (hk : k < 2 ^ r) : a 
       Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hk (Nat.pow_le_pow_right (by norm_num) (by omega)))
     simp [hj, this]
 
+/-- **An aligned offset adds**: for `2^r ∣ a` and `k < 2^r`, `ω_{a + k} = ω_a + ω_k`; a block
+of `2^r` leaves at an aligned position `a` is the coset `ω_a + V_r`. -/
+theorem omega_add_of_dvd {r a k : ℕ} (ha : 2 ^ r ∣ a) (hk : k < 2 ^ r) :
+    omega B (a + k) = omega B a + omega B k := by
+  rw [add_eq_xor_of_dvd ha hk, omega_xor]
+
 /-- `ω_{2^l} = β_l` for `l < n`. -/
 theorem omega_two_pow {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
   unfold omega
@@ -255,13 +259,6 @@ theorem omega_two_pow {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
     simp [Ne.symm hk]
   · intro h
     exact absurd (Finset.mem_range.mpr hl) h
-
-/-! ## Vanishing on executed and padding rows -/
-
-/-- **The vanishing factor of an aligned block** `[a, a + 2^b)`: `w_b(x) + ω_{a >> b}`, the factor
-`w[b] + point_e(start >> b)` of the crate's `prefix_vanishing` (`Z_act`, the executed rows
-`[0, rows)`) and `suffix_vanishing` (`Z_pad`, the padding rows `[rows, 2^r)`). -/
-def blockVanishing (b a : ℕ) (x : F) : F := QuotientSecurity.sq^[b] x + omega B (a >>> b)
 
 end Heap
 
@@ -282,3 +279,7 @@ end
 /-- info: 'Heap.tree_of_quotient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Heap.tree_of_quotient
+
+/-- info: 'Heap.omega_add_of_dvd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.omega_add_of_dvd

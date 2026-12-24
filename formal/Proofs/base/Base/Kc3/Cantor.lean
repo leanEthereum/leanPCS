@@ -1,25 +1,17 @@
--- Ported from b928045d:formal/legacy/Kc3/Cantor.lean: leanVM module style, imports renamed to `Base.*`,
--- declarations unchanged. Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- The deployed instance of `Kc3.Params` on a Cantor basis, from `formal/QuotientSecurity/{Cantor,Tables,Concrete}`
--- (adapted from leanVM, branch PCS-openings-aggregation, commit 651453c6) and `QuotientSecurity/Instance.lean`'s
--- interpolation.
+-- Ported from b928045d:formal/legacy/Kc3/Cantor.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM
+-- module style, the sums over a Cantor subspace only.
 module
 
-public import Base.Kc3.States
 public import Base.QuotientSecurity.Concrete
 
 @[expose] public section
 
 /-!
-# The instance on a Cantor basis
+# Sums over a Cantor subspace
 
-`Params.ofCantor B n hm σ pins random`: the cells the span of `β₀ … β_{n+1}` of a Cantor basis (a row the span of
-`β₂ …` plus the four shifts `0, 1, θ, θ + 1`, `θ = β₁`; `QuotientSecurity.cantorT`, `cantorCells`), the wiring `σ`
-carried by its interpolant, the given pins and random rows; and **the cells sum low-degree polynomials to zero**
-(`sum_cells_eq_zero`): a polynomial of degree `< 2^(n+2) − 1` is the polynomial of its table in the novel basis
-(`CantorBasis.exists_table`), whose sum over the cells is its top coefficient (`CantorBasis.sum_tablePoly`,
-`mle_ones`), the coefficient of `X^(2^(n+2) − 1)` (`coeff_tablePoly_top`), zero.
+**A polynomial of degree below `2^m − 1` sums to zero over the span of `β₀ … β_{m−1}`** (`sum_cells_eq_zero`): it is
+the polynomial of its table in the novel basis (`CantorBasis.exists_table`), whose sum over the span is its top
+coefficient (`CantorBasis.sum_tablePoly`, `mle_ones`), the coefficient of `X^(2^m − 1)` (`coeff_tablePoly_top`), zero.
 -/
 
 set_option linter.unusedSectionVars false
@@ -94,8 +86,6 @@ theorem sum_cells_eq_zero {m : ℕ} (hm : m ≤ N) (p : F[X]) (hp : p.natDegree 
       exact lt_of_le_of_lt (natDegree_sub_le _ _) (max_lt (natDegree_tablePoly_lt c) (by omega))
   rw [← heq, sum_tablePoly B hm, mle_ones, ← coeff_tablePoly_top c, heq]
   exact coeff_eq_zero_of_natDegree_lt (by omega)
-
-variable [DecidableEq F]
 
 end Kc3
 
