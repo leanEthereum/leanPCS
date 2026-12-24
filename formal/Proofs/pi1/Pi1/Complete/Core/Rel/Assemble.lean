@@ -1,0 +1,12 @@
+-- New here: the relations at `t`, assembled from their pieces (completeness).
+module
+
+public import Pi1.Complete.Core.Rel.Assemble.Place
+public import Pi1.Complete.Core.Rel.Assemble.Read
+
+/-!
+# The relations at `t`, assembled
+
+`C2`'s columns read back (`Place`, `Read`: a column the prover placed from its novel coefficients reads, at the digits
+of `x`, as its polynomial at `x`).
+-/
