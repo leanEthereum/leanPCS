@@ -194,14 +194,18 @@ loops, the prover's maps one entry at a time. Every runner imports a module of `
 statement's definitions again (`fast_copy_modules`, `Proofs/fast/Fast/Copy.lean`): each copy has the definition's value,
 the kernel checks the equation, and a `@[csimp]` lemma compiles the definition as the copy. Under them, proved forms:
 `K`'s product by integer products of words with holes, three by Karatsuba on halves (`Fast/KMul.lean`, against the
-statement's loop as polynomials over `ZMod 2`), `E`'s by Karatsuba and with a factor in `K` by three (`Fast/Field.lean`),
-Keccak's (`Proofs/fast/Fast/Keccak.lean`), and the prover's long loops by tasks, each proved equal to its loop
-(`Fast/Par.lean`, `Fast/Sum.lean`, `Fast/Mle.lean`; the copies by hand in `Fast/Base.lean` and `Fast/Pi2.lean`: the
-transforms' layers, the codewords' lanes, the Merkle trees, the sumchecks' rounds and folds, WHIR's tables, the
-multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the compiler; no `@[extern]`, `implemented_by` or
-`native_decide`. `tools/fast_check.py` reads the build's C and checks that no runner reaches the statement's slow
-definitions. The statement's own constants (the deployed index, the circuits' `σ`) are evaluated, by the statement's
-code, when a program that imports them starts.
+statement's loop on naturals with `xor` for the sum: a product of words with holes holds, at its class's bits, the
+parities of nibble digits that never carry), `E`'s by Karatsuba and with a factor in `K` by three (`Fast/Field.lean`,
+from `K`'s product distributing over `xor` and commuting), Keccak's (`Proofs/fast/Fast/Keccak.lean`), and the prover's
+long loops by tasks, each proved equal to its loop (`Fast/Par.lean`, `Fast/Sum.lean`, `Fast/Mle.lean`; the copies by
+hand in `Fast/Base.lean` and `Fast/Pi2.lean`: the transforms' layers, the codewords' lanes, the Merkle trees, the
+sumchecks' rounds and folds, WHIR's tables, the multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the
+compiler; no `@[extern]`, `implemented_by` or `native_decide`. `tools/fast_check.py` reads the build's C and checks that
+no runner reaches the statement's slow definitions. These proofs use no Mathlib, so every runner but
+`pi2-witness-check` compiles only `Spec`, `Proofs/fast` and `Test/` (42 to 108 modules); `pi2-witness-check` evaluates
+definitions that live among the `Pi2` library's proofs (`Pi2.Sound.setupCheck`, `Pi2.Complete.witnessCheck`), so it
+compiles their imports too (4,981 modules, Mathlib among them). The statement's own constants (the deployed index, the
+circuits' `σ`) are evaluated, by the statement's code, when a program that imports them starts.
 
 **Results** (the commit's build; the Rust's vectors written by `--locked` builds; each runner alone on an AMD EPYC
 9355P, 32 cores; wall time and peak memory):
