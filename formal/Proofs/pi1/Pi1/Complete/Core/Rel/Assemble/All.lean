@@ -140,7 +140,8 @@ structure Pieces : Prop where
   flushes : flushesAgree = true
   reads : readsAgree = true
   constraint : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (c beta gamma t : E)
-    (heap : Array E), TraceFacts trace program publicInput → ¬ BadBeta trace program (busSquares c 4) beta →
+    (heap : Array E), TraceFacts trace program publicInput → DeployedSizes trace →
+    ¬ BadBeta trace program (busSquares c 4) beta →
     HeapFacts trace program (eqTableE (busSquares c 4)) beta heap →
     RelationHolds (hst trace program (c2At trace program c beta gamma heap))
       (constraintRelationE trace.shape (mOf trace program c beta gamma t heap).parts (publicWords trace.publicInput)
@@ -176,6 +177,7 @@ theorem logBytecode_le_tDigits {s : Shape} (h : s.logBytecode ≤ s.logMemory + 
 /-- **`RelationsAtT` from its pieces.** -/
 theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
   intro trace program publicInput hF hD c beta gamma t hb
+  have hD' := hD
   obtain ⟨shape, hs, hsh, hslm, hslb⟩ := hD
   have hheapEq := heap_congr hsh hslm hslb
   obtain ⟨hh2, hh30, hblk⟩ := deployed_heap hs
@@ -205,7 +207,7 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
       P.flushes (length_busSquares c 4) hlm (by rw [hlen]; exact hlb) r h with h' | h'
     · exact h'
     · rw [h']
-      exact P.constraint trace program publicInput c beta gamma t heap hF hb hH
+      exact P.constraint trace program publicInput c beta gamma t heap hF hD' hb hH
   · -- the heap's value
     rw [h]
     have hv : (mOf trace program c beta gamma t heap).heapValue =
