@@ -98,6 +98,9 @@ def pinCell (k : Fin pinCount) : P.T × Fin 4 := (P.pins k, 2)
 /-- The pinned cells' points `p_k`. -/
 def pinPt (k : Fin pinCount) : F := P.pt (P.pinCell k)
 
+/-- `Z_P`: the pinned cells' vanishing polynomial. -/
+noncomputable def vPins : F[X] := ∏ k : Fin pinCount, (X - C (P.pinPt k))
+
 /-- `Z / Z_P`: the cells but the pinned ones. -/
 noncomputable def cofPins : F[X] :=
   ∏ i ∈ (univ.filter fun i : P.T × Fin 4 => ∀ k, i ≠ P.pinCell k), (X - C (P.pt i))

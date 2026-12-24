@@ -31,6 +31,11 @@ variable {F : Type*} [Field F] [DecidableEq F] [CharP F 2] (P : Params F)
 
 namespace Params
 
+theorem pinPt_injective : Function.Injective P.pinPt := by
+  intro k l h
+  have := P.pt_injective h
+  exact P.pins.injective (congrArg Prod.fst this)
+
 /-- The pins' interpolant takes the statement at the pins. -/
 theorem pinPoly_eval_pin (stmt : Stmt F) (k : Fin pinCount) : (P.pinPoly stmt).eval (P.pinPt k) = stmt k :=
   Lagrange.eval_interpolate_at_node _ P.pinPt_injective.injOn (Finset.mem_univ k)

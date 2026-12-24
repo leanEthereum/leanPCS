@@ -11,7 +11,7 @@ public import Membership.Zk.Compose.Holds
 public import Membership.Zk.Compose.Multi.Arith
 
 /-!
-# Membership v5d's zero knowledge: the composition (WP-M3c, WP-ZK2)
+# Membership v5d's zero knowledge: the composition
 
 * `Reveal/`: the revealed values `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` are exactly uniform on `E³` over
   the padding rows' words, off a set of `x`-words of probability at most `|K|^17/|K|^N` (`revealedUniform`,
@@ -22,4 +22,9 @@ public import Membership.Zk.Compose.Multi.Arith
   `toWords_tTable`).
 * `Link/`: the Spec prover's revealed values are `revealedTable`'s on `T'` (`revealedAt_columns`), so the reveal step
   holds of the Spec prover (`revealed_uniform`).
+* `End/`, `EndClose/`, `Real/`: the hybrids from the real world to the simulator's (`End/`), the last step
+  (`EndClose/`, `endClose`) and the first (`Real/`, `realClosePre_holds`, `deployedClose_holds`).
+* `Multi/`: several proofs on one state of the simulator, by a hybrid over the requests.
+* `Holds.lean`: **`zeroKnowledge_holds`**, **`zeroKnowledgePre_holds`**, **`zeroKnowledgeMulti_holds`**, given the
+  evaluated `wiringCheck`.
 -/

@@ -63,6 +63,9 @@ abbrev F64 : Type := BF64
 `BF64.Ext3`: three limbs, limb `i` the coefficient of `y^i`. -/
 abbrev F192 : Type := BF64.Ext3
 
+/-- A proof-only enumeration of `F64`. -/
+noncomputable instance instFintypeF64 : Fintype F64 := Fintype.ofFinite F64
+
 /-! ## `F64` -/
 
 namespace F64

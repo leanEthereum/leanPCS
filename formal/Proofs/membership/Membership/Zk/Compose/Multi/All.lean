@@ -12,7 +12,7 @@ public import Membership.Zk.Compose.Multi.Arith
 public import Membership.Zk.Compose.Multi.Cost
 
 /-!
-# Membership v5d's zero knowledge for several proofs (WP-ZK4)
+# Membership v5d's zero knowledge for several proofs
 
 * `Hyb.lean`: the hybrids over the requests (`hyb`), the distinguisher cut at a request (`cut`), each hybrid step as
   one first phase of the one-proof chain (`cut_honest`, `cut_fake`).

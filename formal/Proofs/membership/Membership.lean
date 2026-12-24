@@ -25,5 +25,7 @@ Membership v5d's proofs.
   (`Membership.Contract.contractIsVerifier`, `Security.Contracts.MembershipContractIsVerifier`).
 * `Membership.Completeness`: completeness, given the evaluated `wiringCheck`
   (`Membership.Completeness.completeness_holds`).
-* `Membership.Zk`: zero knowledge (in progress).
+* `Membership.Zk`: zero knowledge, one proof, with a pre-proof phase and several proofs, given the evaluated
+  `wiringCheck` (`Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds`, `zeroKnowledgeMulti_holds`).
+* `Membership.Se`: simulation-extractability (`Membership.Se.simExtractable_holds`).
 -/
