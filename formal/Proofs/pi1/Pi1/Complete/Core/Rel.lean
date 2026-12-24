@@ -8,6 +8,7 @@ public import Pi1.Complete.Core.Rel.Bad
 public import Pi1.Complete.Core.Rel.Count
 public import Pi1.Complete.Core.Rel.Quot
 public import Pi1.Complete.Core.Rel.Values
+public import Pi1.Complete.Core.Rel.AtT
 
 /-!
 # The relations at `t` on the honest stacks
