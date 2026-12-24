@@ -10,6 +10,7 @@ public import Recursion.Complete.End
 public import Recursion.Complete.Needs.Bound
 public import Recursion.Complete.Needs.ChainProb
 public import Recursion.Complete.Needs.End
+public import Recursion.Complete.Main
 
 /-!
 # The recursion's completeness (WP-RC)
