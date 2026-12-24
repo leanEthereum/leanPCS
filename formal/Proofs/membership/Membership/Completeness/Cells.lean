@@ -1,6 +1,6 @@
--- Ported from formal/legacy/Kc3Circuit/Kc3Circuit/Honest.lean (`gates_honest`, `slot_val`, `copies_honest`,
--- `pins_honest`), formal/legacy/Kc5Circuit/Kc5Circuit/Honest.lean (`gates_honest5`, `copies_honest5`,
--- `pins_honest5`, `sat_honest5`) and formal/legacy/Kc5Circuit/Kc5Circuit/Deployed.lean (`sat_honest_deployed5`):
+-- Ported from b928045d:formal/legacy/Kc3Circuit/Kc3Circuit/Honest.lean (`gates_honest`, `slot_val`, `copies_honest`,
+-- `pins_honest`), b928045d:formal/legacy/Kc5Circuit/Kc5Circuit/Honest.lean (`gates_honest5`, `copies_honest5`,
+-- `pins_honest5`, `sat_honest5`) and b928045d:formal/legacy/Kc5Circuit/Kc5Circuit/Deployed.lean (`sat_honest_deployed5`):
 -- leanVM module style, over `K`, on the deployed circuit's own cells (`Spec.Membership.cells`, v5c's anchors), not a
 -- patch of today's. Their origin, as the legacy headers gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.

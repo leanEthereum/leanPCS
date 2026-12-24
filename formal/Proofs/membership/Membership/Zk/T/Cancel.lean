@@ -5,7 +5,7 @@ public import Membership.Zk.T.View
 /-!
 # `T`'s pruned masks cancel a data difference (Lemma 6′)
 
-`docs/ZK_PLAIN_WHIR.md` §9.3 on the lanes `T`'s pruned layout masks (`docs/night/mmask.md` §2):
+`docs/membership.md` §6 on the lanes `T`'s pruned layout masks (`docs/membership.md` §6.4):
 the lanes `L_T` (`inLT`): the lanes `a = 0` of the groups `0 … 24`, the partner lanes `a = 1` of
 `G`. The three stages, under `TConds`:
 

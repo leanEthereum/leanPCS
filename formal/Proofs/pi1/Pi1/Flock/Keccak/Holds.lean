@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/UniKeccakSound/UniKeccakSound/FlockInterfaceK.lean` (its definitions `KFlockHolds`,
+-- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/FlockInterfaceK.lean` (its definitions `KFlockHolds`,
 -- `FlockEndHoldsK`; the interface `KFlockSound` there rests on the legacy chain programs and is not ported): leanVM module style.
 -- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.

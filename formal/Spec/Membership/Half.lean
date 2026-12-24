@@ -18,7 +18,7 @@ public import Spec.Membership.Domain
 **Padding rows** (`paddedSigma`): every cell of a row from `usedRows` on is taken out of its cycle and made a
 fixed point of the wiring.
 
-**The pole condition** (`peel`, `docs/membership/V5Z_POLES.md`): the errors' part of `Σ_{T'} h` has one term a row's
+**The pole condition** (`peel`, `docs/membership.md` §5): the errors' part of `Σ_{T'} h` has one term a row's
 gate (owning the edges `c → σ c` of its `X` and `C` cells) and one a pin (its `V` cell's edge); the lemma resolves a
 term when exactly one unresolved term owns one of a cell's two edges; `Peeling.complete` says every term is
 resolved. `Index::new` asserts it.

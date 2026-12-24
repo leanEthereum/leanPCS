@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/Ev.lean (`c1_pointsK`) and
--- formal/legacy/UniKeccakSound/UniKeccakSound/IdsW/WeightMle.lean (`relsAtK_kinds`), on the code link's relations.
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/Ev.lean (`c1_pointsK`) and
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsW/WeightMle.lean (`relsAtK_kinds`), on the code link's relations.
 module
 
 public import Pi1.Ids.EvalConstraint

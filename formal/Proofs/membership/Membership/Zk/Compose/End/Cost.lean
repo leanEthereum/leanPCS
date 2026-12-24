@@ -13,7 +13,7 @@ nothing, `H`, `π`, `π⁻¹` one, a reprogramming two). `envW` and `envT` (`Gam
 and their own: the index's honest commitment and opening, `T`'s honest commitment and opening (`envW`) or `W`'s
 Merkle-lazy ones (`envT`), the Keccak-256 chain of the transcript and the verifier's run. Their own are at most
 `envCalls = 2^84`, for a statement whose resolved claim has at most `2^80` bytes (the label the chain hashes twice):
-**`envW_callsAtMost`**, **`envT_callsAtMost`**.
+**`envWWith_callsAtMost`**, **`envTWith_callsAtMost`**.
 
 The counts are crude, from `PcsUse/Zk/Calls.lean`'s (`commitH_cost`, `zkCommitH_cost`, `zkProveStopH_cost'`) and,
 for `W`'s Merkle-lazy commitment and opening, from `Step/HashedLe.lean`'s driver count with a reprogramming of `H`
@@ -228,10 +228,6 @@ def openCalls : Nat := 32 + 8 + (1 + 7 * Calls.levelCost (Calls.proverCosts grin
 
 /-- The bound of the verifier's run of an opening (`Calls.verifyFoldsH_cost`'s). -/
 def foldsCalls : Nat := 32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))
-
-theorem openCalls_le : openCalls + foldsCalls ≤ 2 ^ 81 := by
-  simp only [openCalls, foldsCalls, Calls.levelCost, Calls.proverCosts, Calls.verifierCosts, blocks, grindTries]
-  norm_num
 
 /-- The index's shape is valid. -/
 theorem indexShapeD_valid : indexShapeD.Valid := by
@@ -687,9 +683,6 @@ theorem lazyProveE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLay
         · exact cost_pure _ _
         · exact cost_pure _ _
 
-/-! ## The game -/
-
-
 end LazyW
 
 /-! ## A first phase, the environment's work, a decision -/
@@ -771,15 +764,6 @@ theorem envWWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
     refine cost_bind (indexOpenE_cost _ _) (fun _ ↦ ?_) le_rfl
     exact cost_bind (tProve_cost _ _) (fun _ ↦ hr _) le_rfl
 
-/-- **`W`'s environment of a distinguisher of at most `Q` calls makes at most `Q + 2^84` calls**, for a statement
-whose resolved claim has at most `2^80` bytes. -/
-theorem envW_callsAtMost {distinguisher : Security.Membership.Distinguisher} {Q : Nat}
-    (hD : ∀ proof, (distinguisher proof).QueryCostAtMost Rpm.permutationCallCost Q) (statement : Statement)
-    (witness : Witness) (hst : statement.resolvedClaim.bytes.length ≤ 2 ^ 80) :
-    (envW statement witness distinguisher).CallsAtMost (Q + envCalls) :=
-  envWWith_callsAtMost (fun proof ↦ by simpa using liftE_cost _ _ (hD proof))
-    fun s hs ↦ by simp only [support_pure, Set.mem_singleton_iff] at hs; subst hs; exact hst
-
 end W
 
 section T
@@ -814,32 +798,15 @@ theorem envTWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
   refine cost_bind (indexOpenE_cost _ _) (fun _ ↦ ?_) le_rfl
   exact hr _
 
-/-- **`T`'s environment of a distinguisher of at most `Q` calls makes at most `Q + 2^84` calls**, for a statement
-whose resolved claim has at most `2^80` bytes. -/
-theorem envT_callsAtMost {distinguisher : Security.Membership.Distinguisher} {Q : Nat}
-    (hD : ∀ proof, (distinguisher proof).QueryCostAtMost Rpm.permutationCallCost Q) (statement : Statement)
-    (witness : Witness) (hst : statement.resolvedClaim.bytes.length ≤ 2 ^ 80) :
-    (envT statement witness distinguisher).CallsAtMost (Q + envCalls) :=
-  envTWith_callsAtMost (fun proof ↦ by simpa using liftE_cost _ _ (hD proof))
-    fun s hs ↦ by simp only [support_pure, Set.mem_singleton_iff] at hs; subst hs; exact hst
-
 end T
 
 /-- info: 'Membership.Zk.Compose.envWWith_callsAtMost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms envWWith_callsAtMost
 
-/-- info: 'Membership.Zk.Compose.envW_callsAtMost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms envW_callsAtMost
-
 /-- info: 'Membership.Zk.Compose.envTWith_callsAtMost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms envTWith_callsAtMost
-
-/-- info: 'Membership.Zk.Compose.envT_callsAtMost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms envT_callsAtMost
 
 end Membership.Zk.Compose
 

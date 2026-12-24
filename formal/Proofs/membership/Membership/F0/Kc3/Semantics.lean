@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc3Circuit/Kc3Circuit/Semantics.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
+-- Ported from b928045d:formal/legacy/Kc3Circuit/Kc3Circuit/Semantics.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
 -- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
 -- /-
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
@@ -90,9 +90,6 @@ def IsRow : Src → Prop
 
 theorem isRow_row (r : Nat) : IsRow (.row r) := trivial
 
-theorem prod_fst_mk {α β : Type} (a : α) (b : β) : (a, b).1 = a := rfl
-theorem prod_snd_mk {α β : Type} (a : α) (b : β) : (a, b).2 = b := rfl
-
 theorem valid_zero (b : Builder) : Valid b .zero := trivial
 
 theorem valid_one (b : Builder) : Valid b .one := trivial
@@ -178,8 +175,6 @@ theorem Computes.congr {b : Builder} {a : Src} {f g : (Nat → Bool) → Bool} (
 
 /-- Run a gadget from a builder. -/
 def runB {α : Type} (m : BuildM α) (b : Builder) : α × Builder := runBuild m b
-
-theorem runB_eq {α : Type} (m : BuildM α) (b : Builder) : runB m b = runBuild m b := rfl
 
 /-- `b` grows to `b'` by at most `k` rows, keeping its rows and inputs, well-formed. -/
 structure Grows (b b' : Builder) (k : Nat) : Prop where

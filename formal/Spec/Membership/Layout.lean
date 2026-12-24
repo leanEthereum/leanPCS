@@ -9,7 +9,7 @@ public import Spec.Chacha
 `crates/pcs_claim/src/mask.rs` (`LANE_FOLD`, `data_index`, `embed_point`, `PARTNER_DENSE`, `PARTNER_SHORT`, `H_RUN`,
 `partner_masked`, `short_run`) and `crates/membership/quotient/src/v5z/layout.rs` (`STREAM_*`, `w_lane_masked`,
 `masked_witness`, `w_lane_shapes`, `MASK_GROUPS`, `MASK_EMPTY_GROUPS`, `t_lane_masked`, `mask_run`, `kernel_bits`,
-`kernel_index`, `LIMB_SLOT`, `data_columns`, `put_b1`, `kernel_masks`, `t_lane_shapes`), `docs/night/mmask.md`.
+`kernel_index`, `LIMB_SLOT`, `data_columns`, `put_b1`, `kernel_masks`, `t_lane_shapes`), `docs/membership.md` §6.
 
 A table of `n` variables is `64` lanes (lane `a + 2g`: `a` the first variable WHIR folds, `g` the group) of
 `2^(n−6)` words.
