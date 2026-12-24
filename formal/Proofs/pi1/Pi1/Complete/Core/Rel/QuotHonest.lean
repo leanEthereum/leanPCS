@@ -103,6 +103,72 @@ theorem sha3_slot : ∃ nc ∈ Spec.KeccakVm.sha3Columns.zipIdx, (Spec.KeccakVm.
   rw [h]
   rfl
 
+/-! ## The parts' fields -/
+
+theorem jump_ne_sha3 : Spec.KeccakVm.opJump ≠ Spec.KeccakVm.opSha3 := by decide
+theorem sha3_ne_jump : Spec.KeccakVm.opSha3 ≠ Spec.KeccakVm.opJump := by decide
+
+theorem partOf_jump_some {shape : Spec.Pi1.Shape} {gamma p : E} {table : Spec.KeccakVm.Table} {g1 g2 : E}
+    (h : (partOf shape gamma table p).jump = some (g1, g2)) : table.opcode = Spec.KeccakVm.opJump := by
+  unfold partOf at h
+  by_contra hj
+  simp [hj] at h
+
+theorem partOf_copies_nil {shape : Spec.Pi1.Shape} {gamma p : E} {table : Spec.KeccakVm.Table}
+    (hs : table.opcode ≠ Spec.KeccakVm.opSha3) : (partOf shape gamma table p).copies = [] := by
+  unfold partOf
+  by_cases hj : table.opcode = Spec.KeccakVm.opJump <;> simp [hj, hs, jump_ne_sha3]
+
+theorem partOf_copies_mem {shape : Spec.Pi1.Shape} {gamma p : E} {table : Spec.KeccakVm.Table} {x : E × ℕ × ℕ × UInt64}
+    (hx : x ∈ (partOf shape gamma table p).copies) :
+    ∃ name, (name, x.2.1) ∈ table.columns.zipIdx ∧ Spec.KeccakVm.keccakSlot name = some x.2.2.1 ∧
+      x.2.2.2 = Spec.KeccakVm.keccakSlotOffset name := by
+  unfold partOf at hx
+  by_cases hs : table.opcode = Spec.KeccakVm.opSha3
+  · have hj : table.opcode ≠ Spec.KeccakVm.opJump := by rw [hs]; decide
+    simp only [hj, hs, ↓reduceIte] at hx
+    exact mem_copiesFrom gamma _ _ x hx
+  · by_cases hj : table.opcode = Spec.KeccakVm.opJump <;> simp [hj, hs, jump_ne_sha3] at hx
+
+theorem partOf_copies_ne {shape : Spec.Pi1.Shape} {gamma p : E} {table : Spec.KeccakVm.Table}
+    (hs : table.opcode = Spec.KeccakVm.opSha3) (hcols : table.columns = Spec.KeccakVm.sha3Columns) :
+    (partOf shape gamma table p).copies ≠ [] := by
+  unfold partOf
+  have hj : table.opcode ≠ Spec.KeccakVm.opJump := by rw [hs]; decide
+  simp only [hj, hs, ↓reduceIte, hcols]
+  exact copiesFrom_ne_nil gamma _ _ sha3_slot
+
+/-- **The part's count covers its numerator's degrees** (and is bounded). -/
+theorem partOf_count (shape : Spec.Pi1.Shape) (gamma p : E) (table : Spec.KeccakVm.Table) :
+    (2 ^ shape.heights.getD table.opcode 0 - 1) * (1 + table.countColumns.length) <
+        (partOf shape gamma table p).count + 2 ^ shape.heights.getD table.opcode 0 ∧
+      ((partOf shape gamma table p).jump.isSome →
+        2 * (2 ^ shape.heights.getD table.opcode 0 - 1) <
+          (partOf shape gamma table p).count + 2 ^ shape.heights.getD table.opcode 0) ∧
+      ((partOf shape gamma table p).copies ≠ [] →
+        shape.heights.getD table.opcode 0 * (2 ^ shape.heights.getD table.opcode 0 / 2) <
+          (partOf shape gamma table p).count + 2 ^ shape.heights.getD table.opcode 0) ∧
+      (partOf shape gamma table p).count ≤ (2 ^ shape.heights.getD table.opcode 0 - 1) *
+        (1 + table.countColumns.length) + 2 ^ shape.heights.getD table.opcode 0 +
+          shape.heights.getD table.opcode 0 * (2 ^ shape.heights.getD table.opcode 0 / 2) + 1 := by
+  unfold partOf Spec.Pi1.degree
+  dsimp only
+  generalize shape.heights.getD table.opcode 0 = r
+  have hpos : 1 ≤ 2 ^ r := Nat.one_le_two_pow
+  by_cases hj : table.opcode = Spec.KeccakVm.opJump
+  · simp only [hj, jump_ne_sha3, ↓reduceIte, Option.isSome_some, List.isEmpty_nil, ne_eq, not_true_eq_false,
+      IsEmpty.forall_iff, true_implies]
+    exact ⟨by omega, by omega, trivial, by omega⟩
+  · by_cases hs : table.opcode = Spec.KeccakVm.opSha3
+    · simp only [hj, hs, sha3_ne_jump, ↓reduceIte, Option.isSome_none, Bool.false_eq_true, IsEmpty.forall_iff,
+        true_and]
+      split_ifs with he
+      · refine ⟨by omega, fun h ↦ absurd (List.isEmpty_iff.mp he) h, by omega⟩
+      · refine ⟨by omega, fun _ ↦ by omega, by omega⟩
+    · simp only [hj, hs, ↓reduceIte, Option.isSome_none, Bool.false_eq_true, IsEmpty.forall_iff, List.isEmpty_nil,
+        ne_eq, not_true_eq_false, true_and]
+      refine ⟨by omega, by omega⟩
+
 end Pi1.Complete.Core.QuotHonest
 
 end
