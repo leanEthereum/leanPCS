@@ -29,7 +29,7 @@ theorem length_digestBytes' (d : Vector UInt64 4) : (LeanVM.Protocol.KeccakHash.
   simp [PcsUse.length_wordBytes]
 
 /-- A Keccak-256 digest at a function is `32` bytes. -/
-theorem length_keccak256With (data : Bytes) : (Id.run (keccak256With (permOf g) data)).length = 32 :=
+theorem length_keccak256With_id (data : Bytes) : (Id.run (keccak256With (permOf g) data)).length = 32 :=
   length_digestBytes' _
 
 theorem linRounds_zero (rs : List E) (u v : Array E) (c : KeccakChannel) :
@@ -57,7 +57,7 @@ theorem linRounds_last (count : Nat) (hc : count ≠ 0) : ∀ (rs : List E) (u v
     rw [e]
     generalize hP : (sampleW (permOf g)).run ((c.write (scalarBytes e0)).write (scalarBytes eInf)) = P
     have hP1 : P.1 = challengeOf P.2.state := by rw [← hP, sampleW_run_id]
-    have hP2 : P.2.state.length = 32 := by rw [← hP, sampleW_run_id]; exact length_keccak256With g _
+    have hP2 : P.2.state.length = 32 := by rw [← hP, sampleW_run_id]; exact length_keccak256With_id g _
     rcases count with _ | count
     · rw [linRounds_zero]
       simp only [List.reverse_reverse, List.head?_cons, hP1]

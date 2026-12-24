@@ -6,7 +6,7 @@ public import Pi1.Complete.Bad.Bind.Chain
 /-!
 # A sponge chain's first input, from the older edges
 
-Given the permutation's edges (newest first) and an input `x`, **`startOf`** walks a sponge chain back: an input of
+Given the permutation's edges (newest first) and an input `x`, **`chainStart`** walks a sponge chain back: an input of
 the zero state's capacity is a chain's first; otherwise the oldest edge whose output has `x`'s capacity is the call
 before, and the walk goes on from its input among the edges older than it. It is a function of the edges and `x`.
 
@@ -28,31 +28,31 @@ open Classical in
 /-- **The first input of the sponge chain ending at `x`**, walked back through the edges `E` (newest first): `x` if
 it has the zero state's capacity, else from the input of the oldest edge whose output has `x`'s capacity, among the
 edges older than it; `none` if there is no such edge. -/
-noncomputable def startOf : PermutationEdges KeccakState → KeccakState → Option KeccakState
+noncomputable def chainStart : PermutationEdges KeccakState → KeccakState → Option KeccakState
   | [], x => if capOf x = capZero then some x else none
   | e :: older, x =>
     if capOf x = capZero then some x
-    else if ∃ e' ∈ older, capOf e'.2 = capOf x then startOf older x
-    else if capOf e.2 = capOf x then startOf older e.1
+    else if ∃ e' ∈ older, capOf e'.2 = capOf x then chainStart older x
+    else if capOf e.2 = capOf x then chainStart older e.1
     else none
 
 /-- A chain's first input is its own start. -/
-theorem startOf_zero {x : KeccakState} (h : capOf x = capZero) : ∀ E, startOf E x = some x
-  | [] => by simp [startOf, h]
-  | _ :: _ => by simp [startOf, h]
+theorem chainStart_zero {x : KeccakState} (h : capOf x = capZero) : ∀ E, chainStart E x = some x
+  | [] => by simp [chainStart, h]
+  | _ :: _ => by simp [chainStart, h]
 
 /-- **The walk passes the newer edges** down to the oldest edge `e` whose output has `x`'s capacity. -/
-theorem startOf_skip {x : KeccakState} {e : KeccakState × KeccakState} (H : PermutationEdges KeccakState)
+theorem chainStart_skip {x : KeccakState} {e : KeccakState × KeccakState} (H : PermutationEdges KeccakState)
     (hx : capOf x ≠ capZero) (he : capOf e.2 = capOf x) (hH : ∀ e' ∈ H, capOf e'.2 ≠ capOf x) :
-    ∀ B : PermutationEdges KeccakState, startOf (B ++ e :: H) x = startOf H e.1
+    ∀ B : PermutationEdges KeccakState, chainStart (B ++ e :: H) x = chainStart H e.1
   | [] => by
     have hn : ¬ ∃ e' ∈ H, capOf e'.2 = capOf x := fun ⟨e', he', h⟩ ↦ hH e' he' h
-    simp only [List.nil_append, startOf, hx, ↓reduceIte, hn, he]
+    simp only [List.nil_append, chainStart, hx, ↓reduceIte, hn, he]
   | b :: B => by
     have hm : ∃ e' ∈ B ++ e :: H, capOf e'.2 = capOf x := ⟨e, by simp, he⟩
-    rw [List.cons_append, startOf]
+    rw [List.cons_append, chainStart]
     simp only [hx, hm, ↓reduceIte]
-    exact startOf_skip H hx he hH B
+    exact chainStart_skip H hx he hH B
 
 /-- The edges after position `q`, the edge at `q` and the edges after it. -/
 theorem drop_split {α : Type} {F : List α} {a b : ℕ} (hab : a < b) (hb : b < F.length) :
@@ -62,22 +62,22 @@ theorem drop_split {α : Type} {F : List α} {a b : ℕ} (hab : a < b) (hb : b <
 
 /-- **A recorded chain in order is walked back to its first input**, when no chain call's output has the zero
 state's capacity or an older output's. -/
-theorem startOf_chain (F : PermutationEdges KeccakState) (x y : ℕ → KeccakState) (n : ℕ) (p : ℕ → ℕ)
+theorem chainStart_chain (F : PermutationEdges KeccakState) (x y : ℕ → KeccakState) (n : ℕ) (p : ℕ → ℕ)
     (hp : ∀ i ≤ n, p i < F.length) (hget : ∀ i (hi : i ≤ n), F[p i]'(hp i hi) = (x i, y i))
     (hord : ∀ i < n, p (i + 1) < p i) (h0 : capOf (x 0) = capZero)
     (hstep : ∀ i < n, capOf (x (i + 1)) = capOf (y i)) (hnz : ∀ i < n, capOf (y i) ≠ capZero)
     (hfresh : ∀ i < n, ∀ e ∈ F.drop (p i + 1), capOf e.2 ≠ capOf (y i)) :
-    ∀ i ≤ n, startOf (F.drop (p i + 1)) (x i) = some (x 0)
-  | 0, _ => startOf_zero h0 _
+    ∀ i ≤ n, chainStart (F.drop (p i + 1)) (x i) = some (x 0)
+  | 0, _ => chainStart_zero h0 _
   | i + 1, hi => by
     have hsplit := drop_split (hord i (by omega)) (hp i (by omega))
     rw [hget i (by omega)] at hsplit
-    have hs := startOf_skip (x := x (i + 1)) (e := (x i, y i)) (F.drop (p i + 1))
+    have hs := chainStart_skip (x := x (i + 1)) (e := (x i, y i)) (F.drop (p i + 1))
       (by rw [hstep i (by omega)]; exact hnz i (by omega)) (hstep i (by omega)).symm
       (fun e he ↦ by rw [hstep i (by omega)]; exact hfresh i (by omega) e he)
       ((F.drop (p (i + 1) + 1)).take (p i - (p (i + 1) + 1)))
     rw [hsplit, hs]
-    exact startOf_chain F x y n p hp hget hord h0 hstep hnz hfresh i (by omega)
+    exact chainStart_chain F x y n p hp hget hord h0 hstep hnz hfresh i (by omega)
 
 /-- **A chain call's output of the zero state's capacity or an older output's**, its input of the zero state's
 capacity or an older output's. -/
@@ -152,7 +152,7 @@ theorem chain_start_or_bad (F : PermutationEdges KeccakState) (x y : ℕ → Kec
     (hmem : ∀ i ≤ n, (x i, y i) ∈ F) (h0 : capOf (x 0) = capZero)
     (hstep : ∀ i < n, capOf (x (i + 1)) = capOf (y i)) :
     SomeBad (fun E a b ↦ CapChain E a b ∨ CapOutColl E a b) F ∨
-      ∃ A E', F = A ++ (x n, y n) :: E' ∧ (∃ e ∈ E', capOf (x n) = capOf e.2) ∧ startOf E' (x n) = some (x 0) := by
+      ∃ A E', F = A ++ (x n, y n) :: E' ∧ (∃ e ∈ E', capOf (x n) = capOf e.2) ∧ chainStart E' (x n) = some (x 0) := by
   let p : ℕ → ℕ := fun i ↦ F.idxOf (x i, y i)
   have hp : ∀ i ≤ n, p i < F.length := fun i hi ↦ List.idxOf_lt_length_iff.mpr (hmem i hi)
   have hget : ∀ i (hi : i ≤ n), F[p i]'(hp i hi) = (x i, y i) := fun i hi ↦ List.getElem_idxOf (hp i hi)
@@ -191,7 +191,7 @@ theorem chain_start_or_bad (F : PermutationEdges KeccakState) (x y : ℕ → Kec
           have := hstep (n - 1) (by omega)
           rw [Nat.sub_add_cancel hn, h] at this
           exact hb2 (n - 1) (by omega) this.symm
-      · exact startOf_chain F x y n p hp hget hord h0 hstep hb2
+      · exact chainStart_chain F x y n p hp hget hord h0 hstep hb2
           (fun i hi e he h ↦ hb1 i hi e he h.symm) n le_rfl
 
 end Pi1.Complete.Bad

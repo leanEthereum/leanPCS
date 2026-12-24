@@ -13,8 +13,8 @@ public import Pi1.Complete.Core.Rel.QuotHonest
 
 On every outcome of the simulated experiment, at the final edges' function `g`, an honest run (`Glue.Stages`) whose
 point draw is degenerate for the slots (`Glue.Stages.BadY`: `t` a root of `Z_bad` at `p_0`) leaves a bad edge
-(**`hitsY`**). The point draw hashes the channel after Flock and `C2`'s root and answer, at least `136` bytes: a chain of
-recorded calls `x_0 … x_n` (`keccakStateWith_chain_hd`, `pointSponge_mem_tail`, `tail_recorded`), its first input
+(**`hitsY`**). The point draw hashes the channel after Flock and `C2`'s root and answer, at least `136` bytes: a chain
+of recorded calls `x_0 … x_n` (`keccakStateWith_chain_hd`, `pointSponge_mem_tail`, `tail_recorded`), its first input
 `firstIn` of the message, which starts with the channel's state after Flock, whose challenge is Flock's point's first
 coordinate `p_0` (`flockProve_last`): so `p_0 = p0Of x_0` (`challengeOf_prefix`, `p0Of_firstIn`). The chain is walked
 back to `x_0` from its last call among the older edges, or an edge broke it (`chain_start_or_bad`); the last call is
