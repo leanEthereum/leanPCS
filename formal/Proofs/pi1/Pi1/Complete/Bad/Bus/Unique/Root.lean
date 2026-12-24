@@ -25,7 +25,8 @@ open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Ra
 
 /-! ## `mapM` in `Id` -/
 
-theorem idMapM_list {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.mapM f) = l.map fun a ↦ Id.run (f a)
+theorem idMapM_list {α β : Type} (f : α → Id β) :
+    ∀ l : List α, Id.run (l.mapM f) = l.map fun a ↦ Id.run (f a)
   | [] => rfl
   | a :: l => by rw [List.mapM_cons, List.map_cons, ← idMapM_list f l]; rfl
 
@@ -37,7 +38,8 @@ theorem idMapM_range {β : Type} (f : ℕ → Id β) (n : ℕ) {j : ℕ} (hj : j
   simp [Array.getD_eq_getD_getElem?, hj]
 
 /-- A parent at `g` is the hash of its children's bytes. -/
-theorem parentsOf_getD (g : KeccakState → KeccakState) (k : ℕ) (level : Array Digest320) {j : ℕ} (hj : j < 2 ^ k) :
+theorem parentsOf_getD (g : KeccakState → KeccakState) (k : ℕ) (level : Array Digest320) {j : ℕ}
+    (hj : j < 2 ^ k) :
     (parentsOf g k level).getD j default = Id.run (shake256_320With (pureP g) (pairMsg level j)) :=
   idMapM_range _ _ hj _
 
@@ -133,7 +135,8 @@ theorem flatMap_toBytes_inj : ∀ {a b : List K}, a.length = b.length → a.flat
     have hxy : x = y := K.lane_injective (wordBytes_injective h1)
     rw [hxy, flatMap_toBytes_inj (by simpa using hl) h2]
 
-theorem leaf_sub_treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) {x : ℕ}
+theorem leaf_sub_treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word)
+    {x : ℕ}
     (hx : x < 2 ^ height) {c : KeccakState} (hc : c ∈ shakeCalls g (leafMsg word x)) : c ∈ treeLog g height word :=
   List.mem_append_right _ (mem_flatMap_range_rev hx (List.mem_reverse.mpr hc))
 
@@ -161,7 +164,8 @@ theorem tree_unique {E : PermutationEdges KeccakState} (height : ℕ) (w w' : Le
       intro x hx
       have hx' := hL x hx
       rw [leavesOf_getD _ height w hx, leavesOf_getD _ height w' hx] at hx'
-      rcases noColl_or_someBad (E := E) (shakeBlocks (leafMsg w x)) (shakeBlocks (leafMsg w' x)) (fun c hc ↦ hrec c (by
+      rcases noColl_or_someBad (E := E) (shakeBlocks (leafMsg w x)) (shakeBlocks (leafMsg w' x))
+          (fun c hc ↦ hrec c (by
           rcases List.mem_append.mp hc with hc | hc
           · exact List.mem_append_left _ (leaf_sub_treeLog _ height w hx hc)
           · exact List.mem_append_right _ (leaf_sub_treeLog _ height w' hx hc))) with hnc | hb'

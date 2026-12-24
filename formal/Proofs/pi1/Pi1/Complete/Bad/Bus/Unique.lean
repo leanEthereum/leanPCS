@@ -9,6 +9,7 @@ public import Pi1.Complete.Bad.Bus.Unique.Root
 public import Pi1.Complete.Bad.Bus.Unique.Code
 public import Pi1.Complete.Bad.Bus.Unique.Commit
 public import Pi1.Complete.Bad.Bus.Unique.Words
+public import Pi1.Complete.Bad.Bus.Unique.Bound
 
 /-!
 # One trace a bus message

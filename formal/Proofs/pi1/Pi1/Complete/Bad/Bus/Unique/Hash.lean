@@ -153,7 +153,8 @@ theorem shake_unique (g : KeccakState → KeccakState) {x x' : Spec.Bytes} (hl :
   unfold shakeCalls at hnc
   rw [hc, hc'] at hnc hd
   obtain ⟨x0, hx0⟩ : ∃ x0, x0 = pcsKit.state.symm (Common.absorb (spongeEnd g pcsKit.iv cs) C) := ⟨_, rfl⟩
-  obtain ⟨x0', hx0'⟩ : ∃ x0', x0' = pcsKit.state.symm (Common.absorb (spongeEnd g pcsKit.iv cs') C') := ⟨_, rfl⟩
+  obtain ⟨x0', hx0'⟩ : ∃ x0', x0' = pcsKit.state.symm (Common.absorb (spongeEnd g pcsKit.iv cs') C') :=
+    ⟨_, rfl⟩
   rw [spongeEnd_snoc, spongeEnd_snoc, kitAt_symm, kitAt_symm, ← hx0, ← hx0'] at hd
   have hdig : digestPart (g x0) = digestPart (g x0') := hd
   have hxx : x0 = x0' := by

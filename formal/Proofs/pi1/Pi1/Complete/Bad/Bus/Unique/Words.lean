@@ -87,7 +87,8 @@ theorem block_of_mem {S : Spec.Pi1.Shape} {col : Column} {h : ℕ} (hm : (col, h
 /-- **A column of `C1` read back**: two traces of one shape whose `C1` words agree have the same `2^h` values in a
 column of `C1` of `h ≤ 31` variables. -/
 theorem column_eq_of_words {T T' : Trace} (hs : T.shape = T'.shape) (z z' : Array K)
-    (hw : (c1Words T z).toArray = (c1Words T' z').toArray) {col : Column} {h : ℕ} (hm : (col, h, false) ∈ c1Columns T.shape)
+    (hw : (c1Words T z).toArray = (c1Words T' z').toArray) {col : Column} {h : ℕ}
+    (hm : (col, h, false) ∈ c1Columns T.shape)
     (hh : h ≤ 31) {a a' : Array K} (ha : a.size = 2 ^ h) (ha' : a'.size = 2 ^ h)
     (hc : c1ColumnWords T z col h = Spec.Pi1.bCoefficients h a)
     (hc' : c1ColumnWords T' z' col h = Spec.Pi1.bCoefficients h a') : a = a' := by
