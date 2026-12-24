@@ -1,0 +1,34 @@
+module
+
+public import Recursion.Complete.Defs
+public import Recursion.Complete.ProverNatural
+public import Recursion.Complete.Trace
+public import Recursion.Complete.Post
+public import Recursion.Complete.Accept
+public import Recursion.Complete.Zero
+public import Recursion.Complete.End
+public import Recursion.Complete.Needs.Bound
+public import Recursion.Complete.Needs.ChainProb
+public import Recursion.Complete.Needs.End
+public import Recursion.Complete.Needs.ChainBlockProb
+public import Recursion.Complete.Main
+
+
+/-!
+# The recursion's completeness (WP-RC)
+
+`Defs`: what the recursion's completeness takes (`Pi1Honest`, proved: `Pi1Honest.pi1Honest`; `Deployed`) and its
+statement at a bound (`CompletenessWith`). `ProverNatural`: π2's honest prover through a monad morphism. `Trace`: the
+experiment traced (`expT_eq`). `Post`: channel runs' results. `Accept`: the honest frame accepted at any permutation off a degenerate
+`α` (`honest_accepts`). `Zero`: never rejected for no reason (`zero`). `End`: `completeness_of_needs`,
+`completeness_of` (`Security.Recursion.Completeness .values`, given the honest run's bound `Needs`).
+`Needs.Stream`: π2's honest stream staged at its commitments (`streamWith_eq`). `Needs.Staged`: the experiment with its
+stops named (`expN`, `expT_eq_expN`). `Needs.Bound`: `Needs` at `proposedBound` (membership's form) from the bounds of
+π2's refused openings (`OpenNeeds`), the chain's degenerate challenges (`ChainNeeds`) and the stops that never happen
+(`NeverNeeds`): `needs_of`, `completeness_with`. `Needs.Never`, `Needs.Open` (with `Needs.OpenGame`, an opening
+whose shape the run chooses, and `Needs.Cost`), `Needs.End`: the three bounds proved (`neverNeeds`, `openNeeds`,
+`costN` for `chainNeeds_of`), `completeness_holds`. At the block fold, `Needs.ChainBlockProb`: the chain's bound
+(`chainNeeds_block`), the witness read back under `W`'s root (`Needs.WordsUnique`, `Needs.TreeKnown`,
+`Needs.ChainBlockBad`), the block fold's degenerate `t` and `x` as hits (`Needs.ChainBlockCore`, `Needs.ChainBlockHit`,
+`Needs.ChainBlockV`, `Needs.ChainBlockRuns`). `Main`: `completeness` (D8t) and `completeness_block` (S32).
+-/

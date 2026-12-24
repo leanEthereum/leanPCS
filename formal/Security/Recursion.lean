@@ -332,7 +332,8 @@ def CompletenessChoice.Valid (deployment : Spec.Recursion.Deployment) (program :
     choice.address.length = Spec.Frame.piopBytes ∧ choice.address.any (· != 0) = true
 
 /-- What the completeness experiment outputs: the choice, the verdict, and whether π1's honest run at Keccak-f[1600]
-failed on its own (no proof, π1's verifier at Keccak-f[1600] not returning the proof's claims, or the merge hazard). -/
+failed on its own (no proof, or π1's verifier at Keccak-f[1600] or π1's recorded graph, which π2's circuit computes,
+not returning the proof's claims: the graph differs from the verifier only by the merge hazard). -/
 structure CompletenessOutcome where
   choice : CompletenessChoice
   accepted : Bool
@@ -341,8 +342,9 @@ structure CompletenessOutcome where
 
 /-- **The completeness experiment**: the setups, the adversary's choice, π1's honest prover (its Fiat–Shamir with
 Keccak-f[1600], its commitments and openings over the random permutation), π2's honest prover over the random
-permutation, then the frame (`claim ‖ pcs_statement of the claims ‖ π2's transcript`, π1's and π2's openings)
-checked. -/
+permutation (on the frame's resolved claim and π1's stream, its witness by the plan of π2's circuit at π1's setup
+commitment, `Spec.Pi2.planAt`), then the frame (`claim ‖ pcs_statement of the claims ‖ π2's transcript`, π1's and
+π2's openings) checked. -/
 def completenessExperiment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : Rpm.Comp CompletenessOutcome := do
   match ← setup deployment program with
@@ -357,23 +359,27 @@ def completenessExperiment (deployment : Spec.Recursion.Deployment) (program : S
       let pi1Fails :=
         Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape setup.pi1 programIv
             choice.publicInput pi1.stream) != some pi1Claims ||
-          mergeHazard deployment setup.pi1 choice.publicInput pi1.stream
-      match ← Spec.Pi2.proveWith Rpm.queryPermutation (instanceAt deployment setup) choice.publicInput pi1.stream
-          pi1Claims with
+          (Spec.Pi1.record deployment.pi1Shape setup.pi1).run
+              (Spec.Pi1.contractIv deployment.pi1Shape programIv setup.pi1) choice.publicInput pi1.stream !=
+            some pi1Claims
+      let claim : Spec.Frame.ResolvedClaim := ⟨Spec.Frame.emptyKey choice.address, choice.publicInput⟩
+      match ← Spec.Pi2.proveWith Rpm.queryPermutation (instanceAt deployment setup)
+          (Spec.Pi2.planAt deployment.fold deployment.pi1Shape programIv setup.pi1) claim.bytes pi1.stream with
       | none => return ⟨choice, false, pi1Fails⟩
       | some pi2 =>
         let claims := pi1Claims ++ pi2.openings.map Prod.fst
-        let data := Spec.Frame.proofFrame ⟨Spec.Frame.emptyKey choice.address, choice.publicInput⟩
-          (Spec.Frame.pcsStatement claims) pi2.transcript
+        let data := Spec.Frame.proofFrame claim (Spec.Frame.pcsStatement claims) pi2.transcript
         let accepted ← accepts deployment setup ⟨data, pi1.openings ++ pi2.openings⟩
         return ⟨choice, accepted, pi1Fails⟩
 
-/-- **The completeness bound** of a fold at `Q` calls of the adversary: `2^-164` for π2's honest run's degenerate
-events, once and again for each call the adversary may grind its choice with, and leanPCS's completeness for the
-frame's openings (π1's three and π2's own), the provers' `2^33` calls added to the adversary's:
-`(Q + 1) / 2^164 + (3 + ownClaims) · LeanPcs.completenessBound (Q + 2^33)`. -/
+/-- **The completeness bound** of a fold at `Q` calls of the adversary, the honest run's calls (the setups', the
+provers' and the frame check's: at most `2^35`) added to the adversary's: `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250`
+for π2's run's degenerate challenges (a fresh answer in a bad set, or a collision of the permutation's answers), and
+leanPCS's completeness for π2's own openings (π1's refused make π1's run fail on its own):
+`(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250 + ownClaims · LeanPcs.completenessBound (Q + 2^35)`. -/
 def completenessBound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
-  ((Q : Rat) + 1) / 2 ^ 164 + ((3 + fold.ownClaims : Nat) : Rat) * LeanPcs.completenessBound (Q + 2 ^ 33)
+  ((Q : Rat) + 2 ^ 35) / 2 ^ 160 + ((Q : Rat) + 2 ^ 35) ^ 2 / 2 ^ 250 +
+    (fold.ownClaims : Rat) * LeanPcs.completenessBound (Q + 2 ^ 35)
 
 /-- **Completeness of the recursion**, of a fold: at each deployment and every program, an adversary of at most `Q`
 calls of `π`, `π⁻¹` chooses a public input, a witness and an address; the choice is in scope and yet the honest frame

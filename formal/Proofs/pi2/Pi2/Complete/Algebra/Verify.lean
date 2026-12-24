@@ -1,0 +1,182 @@
+module
+
+public import Pi2.Complete.Algebra.Stream
+public import Pi2.Circuit.Words
+
+/-!
+# The verifier on the honest stream
+
+`Pi2.Sound.verifyWith_eq`: the verifier is the chain of Keccak-256 calls over the stream's segments, then arithmetic. On
+the honest stream (`streamOf`'s: the reads, `W`'s and `Q`'s commitments, the fold values and `σ(t)`), the segments are
+its parts, so the chain is the prover's and the reduction reads back what the prover sent.
+-/
+
+@[expose] public section
+
+namespace Pi2.Complete.Alg
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
+
+theorem wordBe_length (x : UInt64) : (Pi1.wordBe x).length = 8 := by simp [Pi1.wordBe]
+
+theorem scalarBytes_length (x : E) : (Pi1.scalarBytes x).length = 24 := by
+  simp [Pi1.scalarBytes, wordBe_length]
+
+/-- **A scalar's 24 bytes read back.** -/
+theorem scalarOfBytes_scalarBytes (x : E) : Pi1.scalarOfBytes (Pi1.scalarBytes x) = x := by
+  unfold Pi1.scalarOfBytes Pi1.scalarBytes Pi1.eNew
+  have h8 := wordBe_length
+  rw [List.drop_left' (by simp [h8]), List.take_of_length_le (by simp [h8]), List.append_assoc,
+    List.drop_left' (h8 _), List.take_left' (h8 _), List.take_left' (h8 _), Circuit.beWord_wordBe,
+    Circuit.beWord_wordBe, Circuit.beWord_wordBe]
+
+theorem comBytes_length (c : LeanPcs.Commitment) : (comBytes c).length = 64 := by
+  simp [comBytes, scalarBytes_length, LeanPcs.digestBytes_length]
+
+/-- The verifier's view of the honest stream before `t`: the claim hashes, `W`'s and `Q`'s commitments, `α, γ, t`. -/
+def honestHead (statement reads : Bytes) (wc qc : LeanPcs.Commitment) (α γ t : E) : Head :=
+  Pi2.Sound.headOf (statementWords statement) (slice reads 0 40) (slice reads 40 80) (slice reads 80 120)
+    ((LeanPcs.digestBytes wc.root).take 16) ((LeanPcs.digestBytes wc.root).drop 16) (Pi1.scalarBytes wc.oodValue)
+    ((LeanPcs.digestBytes qc.root).take 16) ((LeanPcs.digestBytes qc.root).drop 16) (Pi1.scalarBytes qc.oodValue)
+    α γ t
+
+theorem slice_app_left (A B : Bytes) (n : Nat) (h : A.length = n) : slice (A ++ B) 0 n = A := by
+  subst h; simp [slice]
+
+theorem slice_app_right (A B : Bytes) (a b : Nat) (h : A.length = a) (hb : a ≤ b) :
+    slice (A ++ B) a b = slice B 0 (b - a) := by
+  subst h; simp [slice, List.drop_append_of_le_length (le_refl _)]
+
+/-- **The honest stream's segments**: the reads and `W`'s commitment, nothing, `Q`'s, the tail. -/
+theorem segs_honest (R W Q T : Bytes) (hR : R.length = 120) (hW : W.length = 64) (hQ : Q.length = 64)
+    (hT : T.length = 216) :
+    segs (R ++ W ++ Q ++ T) 0 0 valuesBlocks = [R ++ W, [], Q, T] := by
+  have hl : (R ++ W ++ Q ++ T).length = 464 := by simp [hR, hW, hQ, hT]
+  simp only [valuesBlocks, headBlocks, List.cons_append, List.nil_append, segs, List.sum_cons, List.sum_nil,
+    List.sum_replicate, hl]
+  norm_num
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+    simp [slice, List.drop_append, List.take_append, hR, hW, hQ, hT, List.take_of_length_le, List.drop_of_length_le]
+
+variable (g : KeccakState → KeccakState)
+
+theorem chainWith_four (st s1 s2 s3 s4 : Bytes) :
+    (chainWith (pg g) st [s1, s2, s3, s4] : List Bytes) =
+      [kg g (st ++ s1), kg g (kg g (st ++ s1) ++ s2), kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3),
+        kg g (kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3) ++ s4)] := rfl
+
+theorem slice_scalars (f : List E) (σ : E) {k : Nat} (hk : k < f.length) :
+    slice (f.flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ) (24 * k) (24 * k + 24) = Pi1.scalarBytes (f.getD k 0) := by
+  induction f generalizing k with
+  | nil => simp at hk
+  | cons a f ih =>
+    cases k with
+    | zero =>
+      simp [slice, scalarBytes_length]
+    | succ k =>
+      have hk' : k < f.length := by simpa using hk
+      have := ih hk'
+      simp only [slice] at this ⊢
+      rw [show 24 * (k + 1) = 24 + 24 * k by ring, ← List.drop_drop, List.flatMap_cons, List.append_assoc,
+        List.drop_left' (scalarBytes_length a)]
+      simpa using this
+
+theorem chunks_head (R Q T : Bytes) (c : LeanPcs.Commitment) (hR : R.length = 120) :
+    chunks (R ++ (comBytes c ++ (Q ++ T))) 0 [40, 40, 40, 16, 24, 24] =
+      [slice R 0 40, slice R 40 80, slice R 80 120, (LeanPcs.digestBytes c.root).take 16,
+        (LeanPcs.digestBytes c.root).drop 16, Pi1.scalarBytes c.oodValue] := by
+  have hD := LeanPcs.digestBytes_length c.root
+  have hO := scalarBytes_length c.oodValue
+  simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hD, hO, List.take_of_length_le,
+    List.drop_of_length_le]
+
+theorem chunks_mid (R W T : Bytes) (c : LeanPcs.Commitment) (hR : R.length = 120) (hW : W.length = 64) :
+    chunks (R ++ (W ++ (comBytes c ++ T))) 184 [16, 24, 24] =
+      [(LeanPcs.digestBytes c.root).take 16, (LeanPcs.digestBytes c.root).drop 16, Pi1.scalarBytes c.oodValue] := by
+  have hD := LeanPcs.digestBytes_length c.root
+  have hO := scalarBytes_length c.oodValue
+  simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hW, hD, hO, List.drop_of_length_le]
+
+theorem chunks_tail (R W Q : Bytes) (hR : R.length = 120) (hW : W.length = 64) (hQ : Q.length = 64)
+    (f0 f1 f2 f3 f4 f5 f6 f7 σ : E) :
+    chunks (R ++ (W ++ (Q ++ ([f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ)))) 248
+        [24, 24, 24, 24, 24, 24, 24, 24, 24] = [f0, f1, f2, f3, f4, f5, f6, f7, σ].map Pi1.scalarBytes := by
+  simp [chunks, slice, List.drop_append, hR, hW, hQ, scalarBytes_length, List.take_of_length_le,
+    List.drop_of_length_le]
+
+/-- **The verifier on the honest stream**: the chain of the prover's states, the reads back, one check. -/
+theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])
+    (hf : inst.spec.fold = .values) (hl : inst.spec.logRow = 3) (claim reads : Bytes) (hreads : reads.length = 120)
+    (wc qc : LeanPcs.Commitment)
+    (x : FoldInputs) (hx : (foldValues x).length = 8) :
+    Id.run (inst.verifyWith (pg g) claim (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x)) =
+      match publicInputOf claim with
+      | none => none
+      | some publicInput =>
+        let st1 := kg g (kg g (Fold.values.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
+        let st2 := kg g (st1 ++ [])
+        let st3 := kg g (st2 ++ comBytes qc)
+        let st4 := kg g (st3 ++ tailBytes x)
+        let head := honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeOf st2)
+          (Pi1.challengeOf st3)
+        if valuesAll inst.spec head (foldValues x).toArray (sigmaAt x) = 0 then none
+        else some (valuesReduced inst.spec head (foldValues x).toArray (sigmaAt x) (Pi1.challengeOf st4)) := by
+  have hT : (tailBytes x).length = 216 := by
+    simp [tailBytes, scalarBytes_length, List.length_flatMap, hx]
+  rw [verifyWith_eq (pg g) inst .values hr hf hl]
+  cases publicInputOf claim with
+  | none => rfl
+  | some publicInput =>
+    simp only [blocksOf]
+    rw [segs_honest _ _ _ _ hreads (comBytes_length _) (comBytes_length _) hT]
+    obtain ⟨σ, hσ⟩ : ∃ σ, sigmaAt x = σ := ⟨_, rfl⟩
+    match hfs : foldValues x, hx with
+    | [f0, f1, f2, f3, f4, f5, f6, f7], _ =>
+      have hTx : tailBytes x = [f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ := by
+        rw [tailBytes, hfs, hσ]
+      have hlen : (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x).length = 464 := by
+        simp [hreads, comBytes_length, hT]
+      simp only [id_bind, id_map, Id.run, chainWith_four, verifyCore, streamLen, hlen, blocksOf, tailOf,
+        valuesBlocks, headBlocks, List.cons_append, List.nil_append, results, List.sum_cons, List.sum_nil,
+        List.sum_replicate, coreOf, List.headD_cons, List.tail_cons, List.map_cons, List.map_nil]
+      norm_num
+      rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _), hTx,
+        chunks_tail _ _ _ hreads (comBytes_length _) (comBytes_length _), hσ]
+      simp only [coreValues, viewValues, List.map_cons, List.map_nil, scalarOfBytes_scalarBytes, Option.bind_some,
+        honestHead, chunks]
+      rfl
+
+theorem take_drop_40 (D : Bytes) (hD : D.length = 40) : D.take 16 ++ (D.drop 16).take 24 = D := by
+  rw [List.take_of_length_le (l := D.drop 16) (by simp [hD]), List.take_append_drop]
+
+/-- **What the reduction draws up to `t` on the honest stream**: the chain of the prover's states. -/
+theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash]) (claim reads : Bytes)
+    (hreads : reads.length = 120) (wc qc : LeanPcs.Commitment) (T : Bytes) (publicInput : Bytes)
+    (hp : publicInputOf claim = some publicInput) :
+    headOf (pg g) inst claim (reads ++ comBytes wc ++ comBytes qc ++ T) =
+      let st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
+      let st2 := kg g (st1 ++ [])
+      let st3 := kg g (st2 ++ comBytes qc)
+      some (honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeOf st2) (Pi1.challengeOf st3)) := by
+  unfold headOf
+  simp only [hp, hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, StateT.run']
+  have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl
+  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, id_bind, id_map,
+    id_pure]
+  have hD := LeanPcs.digestBytes_length wc.root
+  have hO := scalarBytes_length wc.oodValue
+  have hD' := LeanPcs.digestBytes_length qc.root
+  have hO' := scalarBytes_length qc.oodValue
+  simp (disch := omega) [comBytes, slice, List.drop_append, List.take_append, hreads, hD, hO, hD', hO',
+    List.take_of_length_le, List.drop_of_length_le, honestHead, Pi2.Sound.headOf, kg, ite_eq_left]
+  refine ⟨by simp [hashLimbs, slice], take_drop_40 _ hD, take_drop_40 _ hD', rfl, rfl, rfl⟩
+
+end Pi2.Complete.Alg
+
+/-- info: 'Pi2.Complete.Alg.headOf_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Complete.Alg.headOf_honest
+
+/-- info: 'Pi2.Complete.Alg.verifyWith_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Complete.Alg.verifyWith_honest
+
+end

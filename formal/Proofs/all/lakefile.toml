@@ -172,6 +172,18 @@ root = "Test.MembershipDataCheck"
 name = "pi2-setup-check"
 root = "Test.Pi2SetupCheck"
 
+# π2's honest prover (`Spec.Pi2.proveWitnessWith`, `streamWith`, the witness plan) against the Rust's
+# (`crates/leanvm/rec/tests/lean_pi2_prover.rs`).
+[[lean_exe]]
+name = "pi2-prover-diff"
+root = "Test.Pi2ProverDiff"
+
+# π2's honest witness's check (`Pi2.Complete.witnessCheck`) at the deployed setup commitments, the hypothesis of
+# `Pi2.Complete.witnessFacts`.
+[[lean_exe]]
+name = "pi2-witness-check"
+root = "Test.Pi2WitnessCheck"
+
 # Membership's evaluated check `wiringCheck` (the `b` correction's denominator not zero), the hypothesis of its
 # completeness.
 [[lean_exe]]
