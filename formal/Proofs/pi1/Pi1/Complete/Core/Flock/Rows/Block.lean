@@ -177,9 +177,83 @@ theorem rowBits_port (q r b : ℕ) (hq : q < 32) (hr : r < 4) (hb : b < 64) : Ro
     · simp only [show ¬ (q < 25) from by omega, show ¬ (q = 25) from by omega, false_and, or_false, false_or,
         show ¬ (3 = 1) from by decide, ↓reduceIte, bit_zero, KeccakFlock.parity_nil, and_self]
 
+/-- The state words the prover reads, by the block's names. -/
+theorem stateOf_bits (Z : Array UInt64) (j : ℕ) (hj : j ≤ 24) :
+    ∀ l < 25, ∀ z < 64, betaOf Z (KeccakFlock.pos (KeccakFlock.stWord j l) z) =
+      bitsOf (stateOf Z j) l z := fun l hl z hz ↦ by
+  rw [betaOf_pos _ (KeccakFlock.stWord_lt hj hl) hz]
+  unfold bitsOf stateOf
+  have hl' : l < Spec.Pi1.Keccak.lanes := hl
+  simp only [Array.getElem?_ofFn, hl', dite_true, Option.getD_some]
+  rw [stateWord_eq j l hj, bang_eq]
+
+set_option maxRecDepth 100000 in
+/-- **The round region's rows.** -/
+theorem rowBits_round (j r b : ℕ) (hj : j < 24) (hr : r < 64) (hb : b < 64) :
+    RowBits input (64 * (j + 2) + r) b := by
+  unfold RowBits
+  rw [KeccakFlock.rowW_round hj hr]
+  unfold KeccakFlock.roundRow
+  by_cases h25 : r < 25
+  · rw [ite_eq_left h25]
+    have ht : 64 * (j + 2) + r = Spec.Pi1.Keccak.tWord j r := rfl
+    rw [ht, blockAB_t_fst _ j r hj h25, blockAB_t_snd _ j r hj h25]
+    unfold gTa gTb
+    have hS := stateOf_bits (blockWords input) j (by omega)
+    have i1 : (r % 5 + 1) % 5 + 5 * (r / 5) < 25 := by omega
+    have i2 : (r % 5 + 2) % 5 + 5 * (r / 5) < 25 := by omega
+    rw [bit_not _ hb, bang_eq, bang_eq, piRhoTheta_bit _ _ i1 b hb, piRhoTheta_bit _ _ i2 b hb,
+      KeccakFlock.parity_cons, cpos_true, KeccakFlock.parity_bForm hS b i1, KeccakFlock.parity_bForm hS b i2,
+      Bool.true_xor]
+    exact ⟨rfl, rfl⟩
+  · rw [ite_eq_right h25]
+    by_cases ha : 32 ≤ r ∧ r < 57 ∧ j < 23
+    · rw [ite_eq_left ha]
+      obtain ⟨l, hl, rfl⟩ : ∃ l, l < 25 ∧ r = 32 + l := ⟨r - 32, by omega, by omega⟩
+      have hw : 64 * (j + 2) + (32 + l) = Spec.Pi1.Keccak.tWord j l + 32 := by
+        simp only [Spec.Pi1.Keccak.tWord]; omega
+      rw [hw, blockAB_s_fst _ j l ha.2.2 hl, blockAB_s_snd _ j l ha.2.2 hl, show 32 + l - 32 = l by omega,
+        parity_cpos, bit_allOnes b hb, linParity input j l b hj hl hb, bang_eq]
+      have hst := blockWords_st input j l hj hl
+      rw [stateWord_ge j l ha.2.2, show 64 * (j + 2) + 32 + l = Spec.Pi1.Keccak.tWord j l + 32 by
+        simp only [Spec.Pi1.Keccak.tWord]; omega] at hst
+      rw [hst, ← bang_eq]
+      exact ⟨congrArg (fun v : Array UInt64 ↦ (v[l]!).toBitVec.getLsbD b) (stateAt_succ input j).symm, rfl⟩
+    · rw [ite_eq_right ha]
+      have hf : RoundFree (64 * (j + 2) + r) := fun j' hj' l' hl' ↦ by
+        simp only [Spec.Pi1.Keccak.tWord, Spec.Pi1.Keccak.rounds]
+        refine ⟨by omega, fun _ ↦ by omega⟩
+      rw [blockAB_other_fst _ _ (by omega) hf, blockAB_other_snd _ _ (by omega) hf, bit_zero,
+        KeccakFlock.parity_nil]
+      exact ⟨rfl, rfl⟩
+
+/-- **Past the rounds, no row.** -/
+theorem rowBits_tail (w b : ℕ) (hw : 1664 ≤ w) : RowBits input w b := by
+  unfold RowBits
+  have hf : RoundFree w := fun j' hj' l' hl' ↦ by
+    simp only [Spec.Pi1.Keccak.tWord, Spec.Pi1.Keccak.rounds]
+    refine ⟨by omega, fun _ ↦ by omega⟩
+  unfold KeccakFlock.rowW
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), blockAB_other_fst _ _ (by omega) hf,
+    blockAB_other_snd _ _ (by omega) hf, bit_zero, KeccakFlock.parity_nil]
+  exact ⟨rfl, rfl⟩
+
+/-- **Every row of one honest block**: its two parities are the bits of `A₀ z` and `B₀ z`. -/
+theorem rowBits (w b : ℕ) (hb : b < 64) : RowBits input w b := by
+  by_cases h1 : w < 128
+  · have := rowBits_port input (w / 4) (w % 4) b (by omega) (Nat.mod_lt _ (by norm_num)) hb
+    rwa [show 4 * (w / 4) + w % 4 = w by omega] at this
+  · by_cases h2 : w < 1664
+    · have := rowBits_round input (w / 64 - 2) (w % 64) b (by omega) (Nat.mod_lt _ (by norm_num)) hb
+      rwa [show 64 * (w / 64 - 2 + 2) + w % 64 = w by omega] at this
+    · exact rowBits_tail input w b (by omega)
+
 end Pi1.Complete.FlockCore.RowsProof
 
 end
 
 /-- info: 'Pi1.Complete.FlockCore.RowsProof.linParity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.linParity
+
+/-- info: 'Pi1.Complete.FlockCore.RowsProof.rowBits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.rowBits
