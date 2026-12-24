@@ -285,8 +285,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   rw [cosetValues_length, ← hc1] at v1
   rw [vrun_bind g v1]
   have v2 := vrun_sample g w1 pre1 Zs
-  rw [← hp2] at v2
-  rw [vrun_bind g v2]
+  rw [vrun_bind g (by rw [← hp2] at v2; exact v2)]
   -- The zerocheck's rounds.
   obtain ⟨new, hnew, hv3⟩ := zc_rounds g (zcR (14 + κ) c') [] (hatOf p2.1 (14 + κ) A) (hatOf p2.1 (14 + κ) B)
     (hatOf p2.1 (14 + κ) words) p2.2 S Zs #[]
@@ -304,8 +303,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   have hc4' : (W.2.write (scalarBytes W.1.2.1)).write (scalarBytes W.1.2.2.1) = c4 := by
     rw [write_write, hc4]; simp [List.flatMap_cons]
   have v4 := vrun_sample g w4 pre4 Zs
-  rw [← hp5] at v4
-  rw [hc4', vrun_bind g v4]
+  rw [hc4', vrun_bind g (by rw [← hp5] at v4; exact v4)]
   -- The lincheck's rounds.
   have hnew' : new = W.1.1 := by rw [hnew]; simp
   have hclaim : W.1.2.1 + p5.1 * W.1.2.2.1 +
