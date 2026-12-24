@@ -84,6 +84,34 @@ theorem stagesA_of (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploym
   obtain ⟨f, hf⟩ := commit_some_id (setupShape_valid hD) g (setupWords deployment.program deployment.shape)
   exact ⟨⟨trace, htr, c1, hc1, f, hf, _, rfl, _, _, rfl⟩⟩
 
+/-- A point of `E` off `K`: no point of a domain. -/
+def offK : E := ⟨0, 1, 0⟩
+
+theorem not_badT_offK (shape : Shape) : ¬ BadT shape offK := by
+  rintro ⟨j, -, hj⟩
+  have := congrArg E.c1 hj
+  simp [offK, ofK] at this
+
+/-- **The honest run reaches the late draw**, off a degenerate bus draw, given the pieces. -/
+theorem stages_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment)
+    (a : StagesA g deployment choice)
+    (hb : ¬ BadBeta a.trace deployment.program (busSquares (a.bus.getD 0 0) 4) (a.bus.getD 1 0)) :
+    ∃ s : Stages g deployment choice, s.toStagesA = a := by
+  obtain ⟨hkv, hfit⟩ := hV
+  have hTF := P.traceFacts _ _ _ _ _ hkv hfit (validate_of hD) a.htrace
+  obtain ⟨hlm, hlb, hh⟩ := traceOf_shape a.htrace
+  have hW : Written a.cA := by
+    have := (ext_frontA g a.trace a.c1.commitment (KeccakChannel.writer a.seed) (Written.writer _)).1
+    rwa [a.hA] at this
+  obtain ⟨point, slices, cF, B, zs, hrun, -⟩ := P.flock g a.trace hTF.valid a.cA hW (a.bus.getD 3 0)
+  rw [hh] at hrun
+  obtain ⟨c2, hc2, -⟩ := P.relations a.trace deployment.program choice.publicInput hTF (a.bus.getD 0 0)
+    (a.bus.getD 1 0) (a.bus.getD 2 0) offK hb (not_badT_offK _)
+  have hvalid : (c2Shape deployment.shape c2).Valid := by
+    rw [c2_layout_vars P hc2 hlm hlb hh]; exact c2Vars_valid hD
+  obtain ⟨c2c, hc2c⟩ := commit_some_id hvalid g (c2Vector deployment.shape c2)
+  exact ⟨⟨a, point, slices, cF, hrun, c2, hc2, c2c, hc2c, _, _, _, rfl⟩, rfl⟩
+
 end Pi1.Complete.Glue
 
 end
