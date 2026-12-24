@@ -17,7 +17,7 @@ call of leanPCS's commitment at the edges' function is an edge's input, and its 
 **`busBound_of`**: `BusBound bind (fun _ ↦ BindColl)` from three statements:
 
 * **`HonestRecorded`**: on every outcome in scope, the honest run's calls at the final edges' function are edges: those
-  of `C1`'s commitment and the bus draw's (the run's forward calls are recorded);
+  of `C1`'s tree and the bus draw's (the run's forward calls are recorded);
 * **`TreeOrdered`** (deterministic, on the edges): a commitment recorded in the edges up to the bus draw's edge is
   recorded in the edges older than it, unless an edge confuses a digest or a capacity (`BindColl`);
 * **`TreeUnique`** (deterministic): two traces bound to one message have the same degenerate `β`s (`betaPairs`), unless
@@ -39,15 +39,21 @@ def logPerm (g : KeccakState → KeccakState) (x : KeccakState) : StateM (List K
   modify (x :: ·)
   pure (g x)
 
-/-- **The inputs leanPCS's commitment of `words` calls at `g`.** -/
-def commitCalls (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+/-- **The calls of leanPCS's tree of `words` at `g`**: the inputs of its leaves' and nodes' hashes (`buildTreeM`), in
+the commitment (not those of its out-of-domain point, which follow the root). -/
+def treeCalls (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     List KeccakState :=
-  ((LeanPcs.Prover.commit (M := StateM (List KeccakState)) (logPerm g) shape words).run []).2
+  match ladder shape.n shape.logInvRate with
+  | some (first :: _) =>
+    ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g)
+      (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir)
+      (LeanVM.Prover.stackWordFast shape.n shape.logInvRate words.toArray)).run []).2
+  | _ => []
 
-/-- **A trace's `C1` commitment recorded in the edges, with a root**: every call of the commitment at the edges'
-function is an edge's input, and the commitment's root has the given bytes. -/
+/-- **A trace's `C1` commitment recorded in the edges, with a root**: every call of the commitment's tree at the
+edges' function is an edge's input, and the commitment's root has the given bytes. -/
 def TreeIn (E : PermutationEdges KeccakState) (T : Trace) (root : Bytes) : Prop :=
-  (∀ c ∈ commitCalls (gOf E) (c1Shape T.shape) (c1Words T (qflockOf T)), ∃ y, forwardLookup E c = some y) ∧
+  (∀ c ∈ treeCalls (gOf E) (c1Shape T.shape) (c1Words T (qflockOf T)), ∃ y, forwardLookup E c = some y) ∧
     ∃ c, Id.run (LeanPcs.Prover.commit (M := Id) (gOf E) (c1Shape T.shape) (c1Words T (qflockOf T))) = some c ∧
       LeanPcs.digestBytes c.commitment.root = root
 
@@ -75,15 +81,15 @@ noncomputable def bind (E : PermutationEdges KeccakState) (msg : Bytes) : Option
 
 /-! ## The three statements -/
 
-/-- **The honest calls are recorded**: on every outcome in scope, the calls of `C1`'s commitment at the final edges'
-function and the bus draw's call are edges. -/
+/-- **The honest calls are recorded**: on every outcome in scope, the calls of `C1`'s tree at the final edges' function
+and the bus draw's call are edges. -/
 def HonestRecorded : Prop :=
   ∀ deployment : Security.Pi1.Deployment, deployment.shape ∈ shapes →
     ∀ (adversary : Security.Pi1.CompletenessAdversary) (Q : Nat),
     Within adversary Q → Q < 2 ^ 200 → ∀ r ∈ support (simI deployment adversary),
       r.1.choice.Valid deployment → ∀ trace c1 f seed, traceAt deployment r.1.choice = some trace →
         startAt (gOf r.2) deployment r.1.choice trace = some (c1, f, seed) →
-          (∀ c ∈ commitCalls (gOf r.2) (c1Shape trace.shape) (c1Words trace (qflockOf trace)),
+          (∀ c ∈ treeCalls (gOf r.2) (c1Shape trace.shape) (c1Words trace (qflockOf trace)),
             ∃ y, forwardLookup r.2 c = some y) ∧
           ∃ y, forwardLookup r.2 (blockOf (busMsg seed trace c1.commitment)) = some y
 
