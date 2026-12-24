@@ -193,7 +193,7 @@ theorem chainWith_cost {M : Nat} : ∀ (segs : List Bytes) (st : Bytes), st.leng
     rw [← Nat.add_zero (segs.length * _)]
     exact cost_bind (chainWith_cost segs st' hst' fun s hs ↦ hM s (List.mem_cons_of_mem _ hs)) fun _ ↦ cost_pure _ 0
 
-theorem blocks_le (fold : Fold) : ∀ ns ∈ blocksOf fold, ns.sum ≤ 216 := by
+theorem blocks_le (fold : Fold) : ∀ ns ∈ blocksOf fold, ns.sum ≤ 384 := by
   cases fold <;> decide
 
 /-- **π2's verifier in the model makes at most `2^6` calls.** -/
@@ -205,7 +205,7 @@ theorem reduceF_cost (fold : Fold) (inst : Instance) (input : Bytes) :
   · rename_i P hP
     have hcl : (input.take claimBytesLen).length ≤ 66 := by simp [claimBytesLen, keyBytes, msgBytes]
     have hn : fold.name.length ≤ 26 := by cases fold <;> decide
-    refine cost_mono (cost_bind_always (b := 13 * LeanPcs.VCalls.blocks (32 + 216))
+    refine cost_mono (cost_bind_always (b := 13 * LeanPcs.VCalls.blocks (32 + 384))
       (keccak_cost _ (n := 135) (by
         simp only [List.length_append, Instance.iv, PcsUse.length_keccak256]; omega))
       (always_keccak _) fun seed hseed ↦ ?_) (by decide)

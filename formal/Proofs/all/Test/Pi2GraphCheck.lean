@@ -1,4 +1,4 @@
-import Pi2
+import Pi2.Circuit
 import Spec.Recursion
 
 /-!
@@ -13,9 +13,9 @@ open Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit
 
 def deployments : List (String × Spec.Recursion.Deployment × Spec.Pi1.Graph) :=
   [("D8t at 8 signatures", Spec.Recursion.bench8 .values, Spec.Pi1.Data.graph8),
-   ("S32 at 8 signatures", Spec.Recursion.bench8 .sumcheck, Spec.Pi1.Data.graph8),
+   ("S32 at 8 signatures", Spec.Recursion.bench8 .block, Spec.Pi1.Data.graph8),
    ("D8t at 128 signatures", Spec.Recursion.reference .values, Spec.Pi1.Data.graph),
-   ("S32 at 128 signatures", Spec.Recursion.reference .sumcheck, Spec.Pi1.Data.graph)]
+   ("S32 at 128 signatures", Spec.Recursion.reference .block, Spec.Pi1.Data.graph)]
 
 def kind : Spec.Pi1.Node → String
   | .const .. => "const" | .statement .. => "statement" | .input o l => s!"input {o} {l}" | .add .. => "add"

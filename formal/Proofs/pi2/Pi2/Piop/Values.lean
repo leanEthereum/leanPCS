@@ -62,7 +62,7 @@ def valuesReduced (spec : VerifierSpec) (head : Head) (a : Array E) (sigmaT rho 
     quotient := quotientPure w head.alpha head.t sigmaT
       (valuesFraction spec head.t (gammasOf spec head.gamma) (valuesCells spec head a)).2
       (publicSide spec head.scalars.toArray head.alpha (gammasOf spec head.gamma)).2 (valuesNum1 spec head a)
-    setup := (padded (w.toList.take mm) sv, sigmaT), witness2 := none }
+    setup := (padded (w.toList.take mm) sv, sigmaT) }
 
 /-- **D8t's reduction after `t` is its reads, then arithmetic behind one check.** -/
 theorem reduceValuesWith_eq {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)

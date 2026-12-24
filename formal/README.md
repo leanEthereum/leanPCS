@@ -3,9 +3,9 @@
 # formal/: Lean 4 statements and proofs of the deployed protocols
 
 **Status: port in progress** (since 2026-12-23). `formal/` is being rewritten to state and prove the deployed
-protocols on leanPCS: membership v5d, π1-rec4, π2v10 in its two folds (D8t's fold values, S32's sumcheck) and the
-recursion, each PCS claim opened by leanPCS, each proof a proof frame of the EIP draft. The Lean states the Rust at
-commit `272b233f`. Until the port is done, the theorems of the previous tree (on the previous PCS) are in
+protocols on leanPCS: membership v5d, π1-rec4, π2v10 in its two folds (D8t's fold values, S32's block fold) and the
+recursion, each PCS claim opened by leanPCS, each proof a proof frame of the EIP draft. The Lean states the Rust of the
+same commit (the differential tests check it). Until the port is done, the theorems of the previous tree (on the previous PCS) are in
 [`legacy/`](legacy/README.md), unbuilt and read-only, and AGENTS.md's "What is proved" describes them.
 
 ## Layout
