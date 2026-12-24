@@ -125,86 +125,132 @@ theorem natDegree_pinPoly_le (P : Params K) (stmt : Params.Stmt K) : (pinPoly P 
     have h11 : pinCount = 11 := rfl
     omega
 
-/-- **The identity's degree**: at most `4 n'`. -/
-theorem natDegree_identity5_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (R : Msg₂ P E) (α : E) :
-    (identity5 Y3 I stmt g.1 R.1 α).natDegree ≤ 4 * P.T'.card := by
-  have hN : 22 ≤ P.T'.card := by rw [card_T']; have := eleven_le_card_R' P; omega
-  obtain ⟨g, hu, hv⟩ := g
-  obtain ⟨R, hA0, hA1, hB0, hB1⟩ := R
+/-- `T'` has at least `22` positions. -/
+theorem twentytwo_le_card_T' (P : Params K) : 22 ≤ P.T'.card := by
+  rw [card_T']; have := eleven_le_card_R' P; omega
+
+/-- **The denominators' degrees**: `D_u` and `D_v` have degree at most `n'`. -/
+theorem natDegree_D_le (I : Index P) (α : E) :
+    (DuPoly I α).natDegree ≤ P.T'.card ∧ (DvPoly I α).natDegree ≤ P.T'.card := by
   have hsu := I.hdu
   have hsv := I.hdv
-  have hZ : (vT' P).natDegree ≤ P.T'.card := natDegree_prod_sub_C_le _ _
-  have hR1 : (vRows1 P).natDegree ≤ P.T'.card :=
-    (natDegree_prod_sub_C_le _ _).trans (by rw [card_T']; omega)
-  have hcp : (cofPins P).natDegree ≤ P.T'.card := (natDegree_prod_sub_C_le _ _).trans (card_le_card sdiff_subset)
-  have hpin := natDegree_pinPoly_le P stmt
   have hX : (X : E[X]).natDegree ≤ 1 := natDegree_X_le
-  have hXK : (X : K[X]).natDegree ≤ 1 := natDegree_X_le
   have hCα := (natDegree_C (R := E) α).le
-  have hCY := (natDegree_C (R := E) Y3).le
   have hCγ := (natDegree_C (R := E) (algebraMap K E (P.γ + 1))).le
-  have hCγK := (natDegree_C (R := K) (P.γ + 1)).le
   have hmU := natDegree_mapE_le (E := E) I.sigmaU
   have hmV := natDegree_mapE_le (E := E) I.sigmaV
-  have hmZ := natDegree_mapE_le (E := E) (vT' P)
-  have hcu := natDegree_comp_X_add_one_le g.u
-  have hcv := natDegree_comp_X_add_one_le g.v
-  generalize P.T'.card = N at hN hu hv hA0 hA1 hB0 hB1 hsu hsv hZ hR1 hcp
-  have hDu : (DuPoly I α).natDegree ≤ N := by
-    unfold DuPoly
+  generalize P.T'.card = N at hsu hsv
+  constructor
+  · unfold DuPoly
     refine natDegree_mul_le_of_le (m := 1) (n := N - 1) ?_ ?_ |>.trans (by omega)
     · exact natDegree_add_le_of_degree_le (hCα.trans (by omega)) hX
     · exact natDegree_add_le_of_degree_le (hCα.trans (by omega)) (hmU.trans (by omega))
-  have hDv : (DvPoly I α).natDegree ≤ N := by
-    unfold DvPoly
+  · unfold DvPoly
     refine natDegree_mul_le_of_le (m := 1) (n := N - 1) ?_ ?_ |>.trans (by omega)
     · exact natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (hCα.trans (by omega)) hX)
         (hCγ.trans (by omega))
     · exact natDegree_add_le_of_degree_le (hCα.trans (by omega)) (hmV.trans (by omega))
-  have hSu : (SuPoly I).natDegree ≤ N - 1 := by
-    unfold SuPoly
+
+/-- **The wiring factors' degrees**: `S_u` and `S_v` have degree at most `n' - 1`. -/
+theorem natDegree_S_le (I : Index P) :
+    (SuPoly I).natDegree ≤ P.T'.card - 1 ∧ (SvPoly I).natDegree ≤ P.T'.card - 1 := by
+  have hN := twentytwo_le_card_T' P
+  have hsu := I.hdu
+  have hsv := I.hdv
+  have hXK : (X : K[X]).natDegree ≤ 1 := natDegree_X_le
+  have hCγK := (natDegree_C (R := K) (P.γ + 1)).le
+  generalize P.T'.card = N at hN hsu hsv
+  constructor
+  · unfold SuPoly
     exact natDegree_add_le_of_degree_le (hXK.trans (by omega)) (by omega)
-  have hSv : (SvPoly I).natDegree ≤ N - 1 := by
-    unfold SvPoly
+  · unfold SvPoly
     exact natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (hXK.trans (by omega))
       (hCγK.trans (by omega))) (by omega)
+
+/-- **`κ`'s and `z`'s degrees**: `κ = (Z'/Z_{P'}) (ũ + v)` at most `2 n' - 1`, `z = Z_{R'+1} G` at
+most `3 n' - 2`. -/
+theorem natDegree_kap_z_le (stmt : Params.Stmt K) (g : Msg₁ P) :
+    (kapPoly P stmt g.1).natDegree ≤ 2 * P.T'.card - 1 ∧
+      (zPoly P g.1).natDegree ≤ 3 * P.T'.card - 2 := by
+  have hN := twentytwo_le_card_T' P
+  obtain ⟨g, hu, hv⟩ := g
+  dsimp only
+  have hR1 : (vRows1 P).natDegree ≤ P.T'.card :=
+    (natDegree_prod_sub_C_le _ _).trans (by rw [card_T']; omega)
+  have hcp : (cofPins P).natDegree ≤ P.T'.card :=
+    (natDegree_prod_sub_C_le _ _).trans (card_le_card sdiff_subset)
+  have hpin := natDegree_pinPoly_le P stmt
+  have hcu := natDegree_comp_X_add_one_le g.u
+  have hcv := natDegree_comp_X_add_one_le g.v
+  generalize P.T'.card = N at hN hu hv hR1 hcp
+  constructor
+  · unfold kapPoly
+    refine (natDegree_mul_le_of_le (m := N) (n := N - 1) hcp ?_).trans (by omega)
+    exact natDegree_add_le_of_degree_le (by omega) (hpin.trans (by omega))
+  · have hG : (gPoly g).natDegree ≤ 2 * N - 2 := by
+      unfold gPoly
+      refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le
+        (by omega) (hcu.trans (by omega))) (hcv.trans (by omega))) ?_
+      exact (natDegree_mul_le_of_le (m := N - 1) (n := N - 1) (by omega) (hcv.trans (by omega))).trans
+        (by omega)
+    unfold zPoly
+    exact (natDegree_mul_le_of_le hR1 hG).trans (by omega)
+
+/-- **The rest's degree**: at most `3 n' - 1`. -/
+theorem natDegree_restPoly_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) :
+    (restPoly Y3 I stmt g.1 α).natDegree ≤ 3 * P.T'.card - 1 := by
+  have hN := twentytwo_le_card_T' P
+  obtain ⟨hDu, hDv⟩ := natDegree_D_le I α
+  obtain ⟨hSu, hSv⟩ := natDegree_S_le I
+  obtain ⟨hkap, hz⟩ := natDegree_kap_z_le stmt g
+  obtain ⟨g, hu, hv⟩ := g
+  dsimp only at hkap hz ⊢
+  have hcv := (natDegree_comp_X_add_one_le g.v).trans_lt hv
+  have hCY := (natDegree_C (R := E) Y3).le
+  generalize P.T'.card = N at hN hDu hDv hSu hSv hkap hz hu hv hcv
   have huS : (g.u * SuPoly I).natDegree ≤ 2 * N - 2 :=
     (natDegree_mul_le_of_le (m := N - 1) (n := N - 1) (by omega) hSu).trans (by omega)
   have hvS : (g.v.comp (X + 1) * SvPoly I).natDegree ≤ 2 * N - 2 :=
-    (natDegree_mul_le_of_le (m := N - 1) (n := N - 1) (hcv.trans (by omega)) hSv).trans (by omega)
-  have hkap : (kapPoly P stmt g).natDegree ≤ 2 * N - 1 := by
-    unfold kapPoly
-    refine (natDegree_mul_le_of_le (m := N) (n := N - 1) hcp ?_).trans (by omega)
-    exact natDegree_add_le_of_degree_le (by omega) (hpin.trans (by omega))
-  have hG : (gPoly g).natDegree ≤ 2 * N - 2 := by
-    unfold gPoly
-    refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le
-      (by omega) (hcu.trans (by omega))) (hcv.trans (by omega))) ?_
-    exact (natDegree_mul_le_of_le (m := N - 1) (n := N - 1) (by omega) (hcv.trans (by omega))).trans
-      (by omega)
-  have hz : (zPoly P g).natDegree ≤ 3 * N - 2 := by
-    unfold zPoly
-    exact (natDegree_mul_le_of_le hR1 hG).trans (by omega)
-  have hrest : (restPoly Y3 I stmt g α).natDegree ≤ 3 * N - 1 := by
-    unfold restPoly
-    have t1 := natDegree_mul_le_of_le ((natDegree_mapE_le (E := E) _).trans huS) hDv
-    have t2 := natDegree_mul_le_of_le ((natDegree_mapE_le (E := E) _).trans hvS) hDu
-    have t3 := natDegree_mul_le_of_le ((natDegree_mapE_le (E := E) _).trans hkap) hDv
-    have t4 := (natDegree_mapE_le (E := E) _).trans hz
-    have t5 : (mapE (kapPoly P stmt g) * DvPoly I α + mapE (zPoly P g)).natDegree ≤ 3 * N - 1 :=
-      natDegree_add_le_of_degree_le (t3.trans (by omega)) (t4.trans (by omega))
-    refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (t1.trans (by omega))
-      (t2.trans (by omega))) ?_
-    exact (natDegree_mul_le_of_le hCY t5).trans (by omega)
-  have hzeta : (zeta P : E[X]).natDegree ≤ N + 1 := natDegree_mul_le_of_le (hmZ.trans hZ) hX
-  have hq : (qPoly P R).natDegree ≤ 2 * N := by
-    unfold qPoly
+    (natDegree_mul_le_of_le (m := N - 1) (n := N - 1) (by omega) hSv).trans (by omega)
+  unfold restPoly
+  have t1 := natDegree_mul_le_of_le ((natDegree_mapE_le (E := E) _).trans huS) hDv
+  have t2 := natDegree_mul_le_of_le ((natDegree_mapE_le (E := E) _).trans hvS) hDu
+  have t3 := natDegree_mul_le_of_le ((natDegree_mapE_le (E := E) _).trans hkap) hDv
+  have t4 := (natDegree_mapE_le (E := E) _).trans hz
+  have t5 : (mapE (kapPoly P stmt g) * DvPoly I α + mapE (zPoly P g)).natDegree ≤ 3 * N - 1 :=
+    natDegree_add_le_of_degree_le (t3.trans (by omega)) (t4.trans (by omega))
+  refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (t1.trans (by omega))
+    (t2.trans (by omega))) ?_
+  exact (natDegree_mul_le_of_le hCY t5).trans (by omega)
+
+/-- **The quotient's and `y h`'s degrees**: `q = A₀ + ζ A₁` and `P = B₀ + ζ B₁` at most `2 n'`. -/
+theorem natDegree_q_xh_le (R : Msg₂ P E) :
+    (qPoly P R.1).natDegree ≤ 2 * P.T'.card ∧ (xhPoly P R.1).natDegree ≤ 2 * P.T'.card := by
+  obtain ⟨R, hA0, hA1, hB0, hB1⟩ := R
+  dsimp only
+  have hZ : (vT' P).natDegree ≤ P.T'.card := natDegree_prod_sub_C_le _ _
+  have hzeta : (zeta P : E[X]).natDegree ≤ P.T'.card + 1 :=
+    natDegree_mul_le_of_le ((natDegree_mapE_le (E := E) _).trans hZ) natDegree_X_le
+  generalize P.T'.card = N at hA0 hA1 hB0 hB1 hzeta ⊢
+  constructor
+  · unfold qPoly
     exact natDegree_add_le_of_degree_le (by omega)
       ((natDegree_mul_le_of_le hzeta (le_refl R.A₁.natDegree)).trans (by omega))
-  have hP : (xhPoly P R).natDegree ≤ 2 * N := by
-    unfold xhPoly
+  · unfold xhPoly
     exact natDegree_add_le_of_degree_le (by omega)
       ((natDegree_mul_le_of_le hzeta (le_refl R.B₁.natDegree)).trans (by omega))
+
+/-- **The identity's degree**: at most `4 n'`, from its terms' (`natDegree_D_le`,
+`natDegree_restPoly_le`, `natDegree_q_xh_le`). -/
+theorem natDegree_identity5_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (R : Msg₂ P E) (α : E) :
+    (identity5 Y3 I stmt g.1 R.1 α).natDegree ≤ 4 * P.T'.card := by
+  have hN := twentytwo_le_card_T' P
+  obtain ⟨hDu, hDv⟩ := natDegree_D_le I α
+  obtain ⟨hq, hP⟩ := natDegree_q_xh_le R
+  have hrest := natDegree_restPoly_le Y3 I stmt g α
+  have hX : (X : E[X]).natDegree ≤ 1 := natDegree_X_le
+  have hZ : (vT' P).natDegree ≤ P.T'.card := natDegree_prod_sub_C_le _ _
+  have hmZ := natDegree_mapE_le (E := E) (vT' P)
   unfold identity5
   have t1 := natDegree_mul_le_of_le (natDegree_mul_le_of_le hX (hmZ.trans hZ)) hq
   have t2 := natDegree_mul_le_of_le (natDegree_mul_le_of_le hDu hDv) hP

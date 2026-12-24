@@ -326,6 +326,36 @@ theorem mem_of_not_lastGood {c : RomCache} {L : List HFS.Domain} (hL : KeysWithi
     rw [pairKey_snoc_of_lt _ _ (by omega)] at e
     exact List.mem_append_right _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, congrArg _ e⟩)
 
+/-- **The next level's last pair is new**: after the hashes of a level's pairs but its last, the
+next level, the last pair's answer drawn, has its own last pair asked before with probability at
+most `(M + 1) / 2^320`, the cache holding at most `M + 1` answers. -/
+theorem prEvent_not_lastGood_le {M k : Nat} {level : Array Digest320} {L : List HFS.Domain}
+    {r : List Common.DigestBytes320 × RomCache}
+    (hLr : KeysWithin r.2 (L ++ ((List.range (2 ^ (k + 1) - 1)).map (pairKey level)).map Sum.inl))
+    (hlen : r.1.length = 2 ^ (k + 1) - 1) (hM : L.length + 2 ^ (k + 1 + 1) ≤ M + 2) :
+    Pr{let d ← $ᵗ Common.DigestBytes320}[¬ LastGood
+        (r.2.cacheQuery (.inl (pairKey level (2 ^ (k + 1) - 1))) d)
+        ((r.1 ++ [d]).map digest320Equiv.symm).toArray k] ≤ ((M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
+  have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
+  have hp1 : 2 ^ (k + 1) = 2 * 2 ^ k := by rw [pow_succ]; omega
+  have hp2 : 2 ^ (k + 1 + 1) = 2 * 2 ^ (k + 1) := by rw [pow_succ]; omega
+  refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans
+    ((prEvent_mem_list_le_of_point _ prEvent_uniform_sDigest_eq
+      ((lastKey_injective (r.1.map digest320Equiv.symm) k).comp
+        digest320Equiv.symm.injective)
+      ((Sum.inl (pairKey level (2 ^ (k + 1) - 1)) ::
+        (L ++ ((List.range (2 ^ (k + 1) - 1)).map (pairKey level)).map Sum.inl)) ++
+        (List.range (2 ^ k - 1)).map fun j ↦
+          Sum.inl (pairKey (r.1.map digest320Equiv.symm).toArray j))).trans ?_)
+  · rw [List.map_append, List.map_cons, List.map_nil] at hd
+    exact mem_of_not_lastGood
+      (hLr.cacheQuery (.inl (pairKey level (2 ^ (k + 1) - 1))) d)
+      (by rw [List.length_map]; omega) hd
+  · rw [one_div, div_eq_mul_inv]
+    gcongr
+    simp only [List.length_cons, List.length_append, List.length_map, List.length_range]
+    omega
+
 /-- **The root above a level whose last pair was not asked.** Take an event of the root and the
 cache that has probability at most `ε` when the root is a fresh uniform answer of `H`, written
 in a cache of at most `M` answers. From a level whose last pair was not asked (`LastGood`), in a
@@ -386,25 +416,7 @@ theorem levelsRun_root_le (M : Nat) (Q : Digest320 → RomCache → Prop) (ε : 
       exact ih _ _ _ (hLr.cacheQuery (.inl (pairKey level (2 ^ (k + 1) - 1))) d) (by
         simp only [List.length_cons, List.length_append, List.length_map, List.length_range]
         omega) (not_not.mp hd)
-    · have hbad : Pr{let d ← $ᵗ Common.DigestBytes320}[¬ LastGood
-          (r.2.cacheQuery (.inl (pairKey level (2 ^ (k + 1) - 1))) d)
-          ((r.1 ++ [d]).map digest320Equiv.symm).toArray k] ≤ ((M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
-        refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans
-          ((prEvent_mem_list_le_of_point _ prEvent_uniform_sDigest_eq
-            ((lastKey_injective (r.1.map digest320Equiv.symm) k).comp
-              digest320Equiv.symm.injective)
-            ((Sum.inl (pairKey level (2 ^ (k + 1) - 1)) ::
-              (L ++ ((List.range (2 ^ (k + 1) - 1)).map (pairKey level)).map Sum.inl)) ++
-              (List.range (2 ^ k - 1)).map fun j ↦
-                Sum.inl (pairKey (r.1.map digest320Equiv.symm).toArray j))).trans ?_)
-        · rw [List.map_append, List.map_cons, List.map_nil] at hd
-          exact mem_of_not_lastGood
-            (hLr.cacheQuery (.inl (pairKey level (2 ^ (k + 1) - 1))) d)
-            (by rw [List.length_map]; omega) hd
-        · rw [one_div, div_eq_mul_inv]
-          gcongr
-          simp only [List.length_cons, List.length_append, List.length_map, List.length_range]
-          omega
+    · have hbad := prEvent_not_lastGood_le (M := M) hLr hlen hM
       calc _ ≤ ((M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 + (k * (((M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) + ε) :=
             add_le_add hbad le_rfl
         _ = ((k + 1 : ℕ) : ℝ≥0∞) * (((M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) + ε := by

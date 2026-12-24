@@ -288,25 +288,10 @@ theorem Coupled.envQuery_tree (t : ESpec.Domain) (tree : Tree) :
       (I := fun c l ↦ TreesOK c l tree ∧ PendingRows tree l) (treesPending_mono tree)).mono
       (fun c s h ↦ ⟨h.1, h.2⟩) fun _ _ _ _ h ↦ ⟨h.1.1, h.1.2, h.2⟩
   intro σ c s ⟨hg, ht, hpr⟩
-  have hR : runR (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ c =
-      runR (lazyOps.hash data) σ c >>= fun z ↦ runR (lazyOps.program data digest) z.1.2 z.2 :=
-    runR_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ c
-  have hL : runL (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ s =
-      runL (lazyOps.hash data) σ s >>= fun z ↦ runL (lazyOps.program data digest) z.1.2 z.2 :=
-    runL_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ s
-  rw [hR, hL, runR_hash, runL_hash, bind_map_left, bind_map_left]
+  rw [(run_askE_program data digest σ c s).1, (run_askE_program data digest σ c s).2, runR_hash, runL_hash, bind_map_left, bind_map_left]
   simp only [runR_program, runL_program]
   by_cases hp : Pending [] s.2 data
-  · refine relTriple_of_bad fun w hw ↦ ?_
-    rw [mem_support_bind_iff] at hw
-    obtain ⟨r, -, hw⟩ := hw
-    rw [support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    refine Or.inl ⟨data, s.2, [LazyEvent.opened data], by simp, hp.2,
-      hp.1.mono (List.Subset.refl _) ?_⟩
-    intro x hx
-    simp only [List.append_assoc, List.cons_append, List.nil_append, List.mem_append, List.mem_cons]
-    exact Or.inl hx
+  · exact relTriple_of_bad (badX_of_pending hp _ _ _)
   · have hsame : c (.inl (hKey data)) = s.1 (.inl (hKey data)) :=
       hg.same _ fun x hx h ↦ hp ((hKey_injective h) ▸ hx)
     refine relTriple_bind (relTriple_roStep _ c s.1 hsame) fun p q h ↦ ?_

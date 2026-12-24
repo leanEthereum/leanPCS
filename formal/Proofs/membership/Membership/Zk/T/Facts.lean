@@ -517,6 +517,49 @@ theorem kapOne_supp (H : (Fin runBits → Bool) → K) (u : Fin 6 → Bool) (x''
     exact ⟨by simp [inLT, lane0, bitsToNat], lt_of_lowExt_ne_zero h⟩
   · exact absurd rfl h
 
+/-- **The table of lane `0`'s `κ`-masks `HA` and lane `1`'s free words `HB`** at any point `w`:
+lane `0`'s weight times `κ`'s and `HA`'s values, plus lane `1`'s weight times the free slot's and
+`HB`'s. -/
+theorem tableEval_kapOne_freeOne (HA HB : (Fin runBits → Bool) → K)
+    (Δ : Vector K (2 ^ (20 + 1 + 7)))
+    (hc : ∀ x h u, cell Δ x h u = tCells (fun _ _ _ _ ↦ 0) (freeOne HB) (kapOne HA) x h u)
+    (w : Fin (20 + 1 + 7) → E) :
+    tableEval Δ w =
+      cubeEq (fun b ↦ w (laneC b)) lane0 * (eKap (w ⟨20, by omega⟩) (w hC) *
+        mleK (lowExt runBits (by simp [runBits, lowBits]) HA) (wPos w)) +
+      cubeEq (fun b ↦ w (laneC b)) lane1 * (eqb (w hC) false * (eqb (w ⟨20, by omega⟩) false *
+        mleK (lowExt runBits (by simp [runBits, lowBits]) HB) (wPos w))) := by
+  have hl01 : lane0 ≠ lane1 := fun h ↦ by simpa [lane0, lane1] using congrFun h 0
+  rw [tableEval_tCells _ _ _ _ hc, Finset.sum_eq_add lane0 lane1 hl01 (fun u _ hu ↦ ?_)
+    (by simp) (by simp)]
+  · have k0 : kapOne HA lane0 = lowExt runBits (by simp [runBits, lowBits]) HA := by
+      funext x''; simp [kapOne]
+    have k1 : kapOne HA lane1 = fun _ ↦ 0 := by
+      funext x''; simp [kapOne, Ne.symm hl01]
+    rw [k0, k1]
+    congr 1
+    · simp [dsAt, dsPart, lane0, mleK_zero]
+    · simp [dsAt, dsPart, lane1, freeOne, mleK_zero]
+  · have hk : kapOne HA u = fun _ ↦ 0 := by funext x''; simp [kapOne, hu.1]
+    cases hu0 : u 0
+    · simp [dsAt, dsPart, hu0, hk, mleK_zero]
+    · have ht : Fin.tail u ≠ fun _ ↦ false := by
+        intro h; apply hu.2; rw [← Fin.cons_self_tail u, hu0, h]; rfl
+      simp [dsAt, dsPart, hu0, freeOne, ht, hk, mleK_zero]
+
+/-- On the line of the first fold, lane `1`'s weight is zero. -/
+theorem cubeEq_linePoint_lane1 (w : Fin (20 + 1 + 7) → E) :
+    cubeEq (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) lane1 = 0 := by
+  rw [lane1, cubeEq_cons]
+  simp [linePoint_lane, Rpt]
+
+/-- On the line of the first fold, lane `0`'s weight is that of the other five lane bits. -/
+theorem cubeEq_linePoint_lane0 (w : Fin (20 + 1 + 7) → E) :
+    cubeEq (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) lane0 =
+      ∏ b : Fin 5, (1 - w (laneC b.succ)) := by
+  rw [lane0, cubeEq_cons]
+  simp [linePoint_lane, Rpt, αB, cubeEq]
+
 /-- **Masks set `T`'s first round message and keep the committed value, when the out-of-domain
 point reads the `κ`-masks** (`eKap ≠ 0`): the `κ`-masks of lane `0` give the coefficient, the free
 words of lane `1` cancel its value at the out-of-domain point. The condition is needed: the first
@@ -559,30 +602,7 @@ theorem t_firstMessage (p : Vector E (20 + 6)) (z : List E) (hlen : z.length = 2
   have hc : ∀ x h u, cell (tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) masks) x h u =
       tCells (fun _ _ _ _ ↦ 0) (freeOne HB) (kapOne HA) x h u := fun x h u ↦ by
     rw [hcells, tD_zero]
-  have hl01 : lane0 ≠ lane1 := fun h ↦ by simpa [lane0, lane1] using congrFun h 0
-  -- the table at any point: lane `0`'s `κ`-masks and lane `1`'s free words
-  have heval : ∀ w : Fin (20 + 1 + 7) → E,
-      tableEval (tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) masks) w =
-        cubeEq (fun b ↦ w (laneC b)) lane0 * (eKap (w ⟨20, by omega⟩) (w hC) *
-          mleK (lowExt runBits (by simp [runBits, lowBits]) HA) (wPos w)) +
-        cubeEq (fun b ↦ w (laneC b)) lane1 * (eqb (w hC) false * (eqb (w ⟨20, by omega⟩) false *
-          mleK (lowExt runBits (by simp [runBits, lowBits]) HB) (wPos w))) := fun w ↦ by
-    rw [tableEval_tCells _ _ _ _ hc, Finset.sum_eq_add lane0 lane1 hl01 (fun u _ hu ↦ ?_)
-      (by simp) (by simp)]
-    · have k0 : kapOne HA lane0 = lowExt runBits (by simp [runBits, lowBits]) HA := by
-        funext x''; simp [kapOne]
-      have k1 : kapOne HA lane1 = fun _ ↦ 0 := by
-        funext x''; simp [kapOne, Ne.symm hl01]
-      rw [k0, k1]
-      congr 1
-      · simp [dsAt, dsPart, lane0, mleK_zero]
-      · simp [dsAt, dsPart, lane1, freeOne, mleK_zero]
-    · have hk : kapOne HA u = fun _ ↦ 0 := by funext x''; simp [kapOne, hu.1]
-      cases hu0 : u 0
-      · simp [dsAt, dsPart, hu0, hk, mleK_zero]
-      · have ht : Fin.tail u ≠ fun _ ↦ false := by
-          intro h; apply hu.2; rw [← Fin.cons_self_tail u, hu0, h]; rfl
-        simp [dsAt, dsPart, hu0, freeOne, ht, hk, mleK_zero]
+  have heval := tableEval_kapOne_freeOne HA HB _ hc
   refine ⟨masks, ?_, ?_⟩
   · show multilinearEval _ _ = _
     rw [← LeanPcs.Zk.ofFn_getD z hlen, multilinearEval_toList, heval, hHA, hHB]
@@ -590,16 +610,8 @@ theorem t_firstMessage (p : Vector E (20 + 6)) (z : List E) (hlen : z.length = 2
       _ = 0 := by rw [mul_div_cancel₀ _ hcB]; exact add_neg_cancel vA
   · rw [tPt_toList, ← LeanPcs.Zk.ofFn_getD z hlen]
     refine (headD_prodRound_level0 ε (tPointFn (d := 20) c₁T c₂T (qOf p)) zf _).trans ?_
-    have hlp : ∀ w : Fin (20 + 1 + 7) → E,
-        cubeEq (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) lane1 = 0 := fun w ↦ by
-      rw [lane1, cubeEq_cons]
-      simp [linePoint_lane, Rpt]
-    have hl0 : ∀ w : Fin (20 + 1 + 7) → E,
-        cubeEq (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) lane0 =
-          ∏ b : Fin 5, (1 - w (laneC b.succ)) := fun w ↦ by
-      rw [lane0, cubeEq_cons]
-      simp [linePoint_lane, Rpt, αB, cubeEq]
-    rw [heval, heval, hlp, hlp, hl0, hl0, linePoint_d, linePoint_d, linePoint_hC, linePoint_hC,
+    rw [heval, heval, cubeEq_linePoint_lane1, cubeEq_linePoint_lane1, cubeEq_linePoint_lane0,
+      cubeEq_linePoint_lane0, linePoint_d, linePoint_d, linePoint_hC, linePoint_hC,
       wPos_linePoint, wPos_linePoint, tPointFn_d, tPointFn_hC, eKap_limb, hHA]
     simp only [zero_mul, mul_zero, add_zero, zero_add]
     calc _ = cA * (c / cA) := by simp only [cA, g0]; ring

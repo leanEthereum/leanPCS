@@ -602,14 +602,172 @@ theorem walkBound_le_of_noZero {A : Type} (τ : List E → List Nat → ℝ≥0�
 
 /-! ## The ideal driver's run is within the bound of its program -/
 
+section IdealRun
+
+variable {A β : Type} (Ev : List E → List Nat → Prop) (τ : List E → List Nat → ℝ≥0∞)
+
+/-- **The ideal driver's run from the program `P` is within `P`'s bound**: from a state of the
+driver that has neither stopped nor awaits rows, with or without a challenge that a proof of work
+left (`gd`, drawn uniformly), for every script that follows `P` until it ends, the event `Ev` of
+the challenges and of the positions opened in the committed matrix `0` is at most as likely as the
+bound of `P`, worth `τ` at its end. -/
+def IdealRunLe (β : Type) (P : VerifierProgram A) : Prop :=
+  ∀ (S : Script β) (cs0 : List (Nat × Word)) (st : KeccakState) (pend : List (E × Nat))
+    (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) (failed : Bool)
+    (gd : ProbComp (Option E)),
+    WeakFollows S P cs0 → (gd = pure none ∨ gd = some <$> ($ᵗ E)) →
+    cs0.map (·.1) = trees.map (·.1.height) →
+    Pr{let w ← gd >>= fun g ↦
+        ((S.moves id (cs0.map (·.2))).interp (driveIdeal fun _ ↦ (0, []))).run
+          ⟨P, ⟨st, pend, g⟩, trees, front, back, heard, false, false, failed⟩}[
+      Ev (challengesOf w.2.heard) (zeroQueries w.2.heard)] ≤
+    walkBound τ (fun _ _ cs qs ↦ τ cs qs) P (cs0.map (·.1)) (challengesOf heard)
+      (zeroQueries heard)
+
+/-- At a program that has ended: the event's probability is at most `τ`, if `τ` is at least one
+wherever more challenges make the event hold. -/
+theorem idealRunLe_ended (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs qs)
+    {P : VerifierProgram A} (hP : (∃ a, P = .ret a) ∨ P = .fail) : IdealRunLe Ev τ β P := by
+  rcases hP with ⟨a, rfl⟩ | rfl <;>
+  exact fun _ _ _ _ _ _ _ _ _ _ _ _ _ ↦ prEvent_bind_le_of_forall_le _ _ _ fun _ ↦
+    prEvent_ended_le Ev τ hτ _ _ (by simp)
+
+/-- **A read**: the scalar the script sends, then the bound of the program after it. -/
+theorem idealRunLe_read {k : E → VerifierProgram A} (ih : ∀ x, IdealRunLe Ev τ β (k x)) :
+    IdealRunLe Ev τ β (.read k) := by
+  intro S cs0 st pend trees front back heard failed gd hF hgd hts
+  cases S <;> simp only [WeakFollows] at hF
+  rename_i x S
+  simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, driveIdeal_send, pure_bind,
+    walkBound]
+  have h := ih x S cs0 st pend trees front back
+    (heard ++ [(⟨.send x, ()⟩ : (q : Move Word) × q.Answer)]) failed gd hF hgd hts
+  rw [challengesOf_snoc_send, zeroQueries_snoc_send] at h
+  exact h.trans (le_iSup (fun x ↦ walkBound τ (fun _ _ cs qs ↦ τ cs qs) (k x) _ _ _) x)
+
+/-- **A challenge**: drawn uniformly (the one a proof of work left, or a fresh one), then the
+average of the bounds after it. -/
+theorem idealRunLe_sample {k : E → VerifierProgram A} (ih : ∀ c, IdealRunLe Ev τ β (k c)) :
+    IdealRunLe Ev τ β (.sample k) := by
+  intro S cs0 st pend trees front back heard failed gd hF hgd hts
+  cases S <;> simp only [WeakFollows] at hF
+  rename_i S
+  have hrun : (gd >>= fun g ↦
+      (((Script.sample S).moves id (cs0.map (·.2))).interp (driveIdeal fun _ ↦ (0, []))).run
+        ⟨.sample k, ⟨st, pend, g⟩, trees, front, back, heard, false, false, failed⟩) =
+      ($ᵗ E) >>= fun c ↦
+        (((S c).moves id (cs0.map (·.2))).interp (driveIdeal fun _ ↦ (0, []))).run
+          ⟨k c, ⟨st, pend, none⟩, trees, front, back,
+            heard ++ [(⟨.sample, c⟩ : (q : Move Word) × q.Answer)], false, false, failed⟩ := by
+    rcases hgd with rfl | rfl
+    · simp only [pure_bind, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
+        driveIdeal_sample_none, bind_assoc]
+    · simp only [bind_map_left, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
+        driveIdeal_sample_some, pure_bind]
+  rw [hrun, prEvent_bind_eq_sum_fintype]
+  simp only [walkBound]
+  refine Finset.sum_le_sum fun c _ ↦ mul_le_mul' le_rfl ?_
+  have h := ih c (S c) cs0 st pend trees front back
+    (heard ++ [(⟨.sample, c⟩ : (q : Move Word) × q.Answer)]) failed (pure none) (hF c)
+    (.inl rfl) hts
+  rwa [pure_bind, challengesOf_snoc_sample, zeroQueries_snoc_sample] at h
+
+/-- **A proof of work**: it leaves a uniform challenge for the next sample; the same bound. -/
+theorem idealRunLe_grind {bits : ℕ} {k : VerifierProgram A} (ih : IdealRunLe Ev τ β k) :
+    IdealRunLe Ev τ β (.grind bits k) := by
+  intro S cs0 st pend trees front back heard failed gd hF hgd hts
+  cases S <;> simp only [WeakFollows] at hF
+  rename_i S
+  simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, driveIdeal_grind, bind_assoc,
+    pure_bind, walkBound]
+  refine prEvent_bind_le_of_forall_le _ _ _ fun g ↦ ?_
+  have h := ih S cs0 st pend trees front back
+    (heard ++ [(⟨.grind, ()⟩ : (q : Move Word) × q.Answer)]) failed (some <$> ($ᵗ E)) hF
+    (.inr rfl) hts
+  rwa [bind_map_left, challengesOf_snoc_grind, zeroQueries_snoc_grind] at h
+
+/-- **A commitment**: the script's matrix appended to the committed ones and to the trees, with
+its height; the same bound. -/
+theorem idealRunLe_commit {height width row : ℕ} {k : VerifierProgram A}
+    (ih : IdealRunLe Ev τ β k) : IdealRunLe Ev τ β (.commit height width row k) := by
+  intro S cs0 st pend trees front back heard failed gd hF hgd hts
+  cases S <;> simp only [WeakFollows] at hF
+  rename_i W S
+  simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, id_eq, driveIdeal_commit,
+    pure_bind, walkBound]
+  have h := ih S (cs0 ++ [(height, W)]) st pend (trees ++ [(⟨height, W, #[]⟩, row)]) front back
+    (heard ++ [(⟨.commit W, ()⟩ : (q : Move Word) × q.Answer)]) failed gd hF hgd
+    (by simp [hts])
+  simp only [List.map_append, List.map_cons, List.map_nil] at h
+  rwa [challengesOf_snoc_commit, zeroQueries_snoc_commit] at h
+
+/-- The committed matrix at a position where the driver holds a tree, of the tree's height. -/
+theorem exists_committed_of_tree {cs0 : List (Nat × Word)} {trees : List (Tree × Nat)}
+    (hts : cs0.map (·.1) = trees.map (·.1.height)) {i : ℕ} {tree : Tree} {row : ℕ}
+    (htree : trees[i]? = some (tree, row)) : ∃ C, cs0[i]? = some C ∧ C.1 = tree.height := by
+  have hsome : (cs0.map (·.1))[i]? = some tree.height := by
+    rw [hts, List.getElem?_map, htree]
+    rfl
+  rw [List.getElem?_map] at hsome
+  cases hc : cs0[i]? with
+  | none => rw [hc] at hsome; exact absurd hsome (by simp)
+  | some C => rw [hc] at hsome; exact ⟨C, rfl, by simpa using hsome⟩
+
+/-- **An opening**: of a missing commitment, the run ends (bound `τ`); of an existing one, the
+rows of the committed matrix at the positions, then the bound of the program after them. -/
+theorem idealRunLe_query (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs qs) {i : ℕ}
+    {ps : List ℕ} {k : List (List K) → VerifierProgram A}
+    (ih : ∀ rows, IdealRunLe Ev τ β (k rows)) : IdealRunLe Ev τ β (.query i ps k) := by
+  intro S cs0 st pend trees front back heard failed gd hF hgd hts
+  cases S <;> simp only [WeakFollows] at hF
+  rename_i S
+  cases htree : trees[i]? with
+  | none =>
+    have hnone : (cs0.map (·.1))[i]? = none := by
+      rw [hts, List.getElem?_map, htree]
+      rfl
+    simp only [walkBound, hnone]
+    refine prEvent_bind_le_of_forall_le _ _ _ fun g ↦ ?_
+    simp only [Script.moves]
+    rw [Rpm.Free.interp_query, StateT.run_bind,
+      driveIdeal_query_none _ _ _ _ _ _ _ _ _ _ htree, pure_bind]
+    refine (prEvent_ended_le Ev τ hτ _ _ (.inl rfl)).trans_eq ?_
+    dsimp only
+    rw [challengesOf_snoc_query, zeroQueries_snoc_query]
+    simp
+  | some tr =>
+    obtain ⟨tree, row⟩ := tr
+    obtain ⟨C, hC, hC1⟩ := exists_committed_of_tree hts htree
+    have hsome : (cs0.map (·.1))[i]? = some tree.height := by
+      rw [List.getElem?_map, hC, ← hC1]
+      rfl
+    have hrows : (ps.map (· % 2 ^ tree.height)).map ((cs0.map (·.2)).getD i fun _ ↦ []) =
+        ps.map fun q ↦ C.2 (q % 2 ^ C.1) := by
+      rw [show (cs0.map (·.2)).getD i (fun _ ↦ []) = C.2 by
+        simp [List.getD_eq_getElem?_getD, hC], List.map_map, hC1]
+      rfl
+    have hF' := hF C hC
+    rw [← hrows] at hF'
+    simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind,
+      driveIdeal_query_some _ _ _ _ _ _ _ _ _ _ _ _ htree, pure_bind,
+      driveIdeal_rows _ _ _ _ _ _ _ _ _ _ _ _ _ htree, walkBound, hsome]
+    have h := ih _ (S _) cs0 st pend trees front back
+      (heard ++ [(⟨.query, (i, ps.map (· % 2 ^ tree.height))⟩ : (q : Move Word) × q.Answer)] ++
+        [(⟨.rows ((ps.map (· % 2 ^ tree.height)).map ((cs0.map (·.2)).getD i fun _ ↦ [])), ()⟩ :
+          (q : Move Word) × q.Answer)])
+      failed gd hF' hgd hts
+    rw [challengesOf_snoc_rows, challengesOf_snoc_query, zeroQueries_snoc_rows,
+      zeroQueries_snoc_query] at h
+    exact h.trans (le_iSup (fun rows ↦ walkBound τ (fun _ _ cs qs ↦ τ cs qs) (k rows) _ _ _) _)
+
 /-- **The ideal driver's run of a script that follows the program until the program ends is
 within the bound of the program.** From a state of the driver that has neither stopped nor
 awaits rows, with or without a challenge that a proof of work left, drawn uniformly, an event of
 the challenges and of the positions opened in the committed matrix `0` of the history is at most
 as likely as the bound of the program, worth `τ` at its end, if `τ` is at least one wherever more
-challenges make the event hold. -/
-theorem idealRun_le_walkBound {A β : Type} (Ev : List E → List Nat → Prop)
-    (τ : List E → List Nat → ℝ≥0∞) (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs qs)
+challenges make the event hold. By induction on the program, a step at a time
+(`idealRunLe_read`, …). -/
+theorem idealRun_le_walkBound (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs qs)
     (P : VerifierProgram A) :
     ∀ (S : Script β) (cs0 : List (Nat × Word)) (st : KeccakState) (pend : List (E × Nat))
       (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) (failed : Bool)
@@ -623,119 +781,15 @@ theorem idealRun_le_walkBound {A β : Type} (Ev : List E → List Nat → Prop)
       walkBound τ (fun _ _ cs qs ↦ τ cs qs) P (cs0.map (·.1)) (challengesOf heard)
         (zeroQueries heard) := by
   induction P with
-  | ret a =>
-    intro S cs0 st pend trees front back heard failed gd _ _ _
-    exact prEvent_bind_le_of_forall_le _ _ _ fun g ↦
-      prEvent_ended_le Ev τ hτ _ _ (.inr (.inl ⟨a, rfl⟩))
-  | fail =>
-    intro S cs0 st pend trees front back heard failed gd _ _ _
-    exact prEvent_bind_le_of_forall_le _ _ _ fun g ↦
-      prEvent_ended_le Ev τ hτ _ _ (.inr (.inr rfl))
-  | read k ih =>
-    intro S cs0 st pend trees front back heard failed gd hF hgd hts
-    cases S <;> simp only [WeakFollows] at hF
-    rename_i x S
-    simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, driveIdeal_send, pure_bind,
-      walkBound]
-    have h := ih x S cs0 st pend trees front back
-      (heard ++ [(⟨.send x, ()⟩ : (q : Move Word) × q.Answer)]) failed gd hF hgd hts
-    rw [challengesOf_snoc_send, zeroQueries_snoc_send] at h
-    exact h.trans (le_iSup (fun x ↦ walkBound τ (fun _ _ cs qs ↦ τ cs qs) (k x) _ _ _) x)
-  | sample k ih =>
-    intro S cs0 st pend trees front back heard failed gd hF hgd hts
-    cases S <;> simp only [WeakFollows] at hF
-    rename_i S
-    have hrun : (gd >>= fun g ↦
-        (((Script.sample S).moves id (cs0.map (·.2))).interp (driveIdeal fun _ ↦ (0, []))).run
-          ⟨.sample k, ⟨st, pend, g⟩, trees, front, back, heard, false, false, failed⟩) =
-        ($ᵗ E) >>= fun c ↦
-          (((S c).moves id (cs0.map (·.2))).interp (driveIdeal fun _ ↦ (0, []))).run
-            ⟨k c, ⟨st, pend, none⟩, trees, front, back,
-              heard ++ [(⟨.sample, c⟩ : (q : Move Word) × q.Answer)], false, false, failed⟩ := by
-      rcases hgd with rfl | rfl
-      · simp only [pure_bind, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
-          driveIdeal_sample_none, bind_assoc]
-      · simp only [bind_map_left, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
-          driveIdeal_sample_some, pure_bind]
-    rw [hrun, prEvent_bind_eq_sum_fintype]
-    simp only [walkBound]
-    refine Finset.sum_le_sum fun c _ ↦ mul_le_mul' le_rfl ?_
-    have h := ih c (S c) cs0 st pend trees front back
-      (heard ++ [(⟨.sample, c⟩ : (q : Move Word) × q.Answer)]) failed (pure none) (hF c)
-      (.inl rfl) hts
-    rw [pure_bind, challengesOf_snoc_sample, zeroQueries_snoc_sample] at h
-    exact h
-  | grind bits k ih =>
-    intro S cs0 st pend trees front back heard failed gd hF hgd hts
-    cases S <;> simp only [WeakFollows] at hF
-    rename_i S
-    simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, driveIdeal_grind, bind_assoc,
-      pure_bind, walkBound]
-    refine prEvent_bind_le_of_forall_le _ _ _ fun g ↦ ?_
-    have h := ih S cs0 st pend trees front back
-      (heard ++ [(⟨.grind, ()⟩ : (q : Move Word) × q.Answer)]) failed (some <$> ($ᵗ E)) hF
-      (.inr rfl) hts
-    rw [bind_map_left, challengesOf_snoc_grind, zeroQueries_snoc_grind] at h
-    exact h
-  | commit height width row k ih =>
-    intro S cs0 st pend trees front back heard failed gd hF hgd hts
-    cases S <;> simp only [WeakFollows] at hF
-    rename_i W S
-    simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, id_eq, driveIdeal_commit,
-      pure_bind, walkBound]
-    have h := ih S (cs0 ++ [(height, W)]) st pend (trees ++ [(⟨height, W, #[]⟩, row)]) front back
-      (heard ++ [(⟨.commit W, ()⟩ : (q : Move Word) × q.Answer)]) failed gd hF hgd
-      (by simp [hts])
-    simp only [List.map_append, List.map_cons, List.map_nil] at h
-    rw [challengesOf_snoc_commit, zeroQueries_snoc_commit] at h
-    exact h
-  | query i ps k ih =>
-    intro S cs0 st pend trees front back heard failed gd hF hgd hts
-    cases S <;> simp only [WeakFollows] at hF
-    rename_i S
-    cases htree : trees[i]? with
-    | none =>
-      have hnone : (cs0.map (·.1))[i]? = none := by
-        rw [hts, List.getElem?_map, htree]
-        rfl
-      simp only [walkBound, hnone]
-      refine prEvent_bind_le_of_forall_le _ _ _ fun g ↦ ?_
-      simp only [Script.moves]
-      rw [Rpm.Free.interp_query, StateT.run_bind,
-        driveIdeal_query_none _ _ _ _ _ _ _ _ _ _ htree, pure_bind]
-      refine (prEvent_ended_le Ev τ hτ _ _ (.inl rfl)).trans_eq ?_
-      dsimp only
-      rw [challengesOf_snoc_query, zeroQueries_snoc_query]
-      simp
-    | some tr =>
-      obtain ⟨tree, row⟩ := tr
-      have hsome : (cs0.map (·.1))[i]? = some tree.height := by
-        rw [hts, List.getElem?_map, htree]
-        rfl
-      obtain ⟨C, hC, hC1⟩ : ∃ C, cs0[i]? = some C ∧ C.1 = tree.height := by
-        rw [List.getElem?_map] at hsome
-        cases hc : cs0[i]? with
-        | none => rw [hc] at hsome; exact absurd hsome (by simp)
-        | some C => rw [hc] at hsome; exact ⟨C, rfl, by simpa using hsome⟩
-      have hword : (cs0.map (·.2)).getD i (fun _ ↦ []) = C.2 := by
-        simp [List.getD_eq_getElem?_getD, hC]
-      have hrows : (ps.map (· % 2 ^ tree.height)).map ((cs0.map (·.2)).getD i fun _ ↦ []) =
-          ps.map fun q ↦ C.2 (q % 2 ^ C.1) := by
-        rw [hword, List.map_map, hC1]
-        rfl
-      have hF' := hF C hC
-      rw [← hrows] at hF'
-      simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind,
-        driveIdeal_query_some _ _ _ _ _ _ _ _ _ _ _ _ htree, pure_bind,
-        driveIdeal_rows _ _ _ _ _ _ _ _ _ _ _ _ _ htree, walkBound, hsome]
-      have h := ih _ (S _) cs0 st pend trees front back
-        (heard ++ [(⟨.query, (i, ps.map (· % 2 ^ tree.height))⟩ : (q : Move Word) × q.Answer)] ++
-          [(⟨.rows ((ps.map (· % 2 ^ tree.height)).map ((cs0.map (·.2)).getD i fun _ ↦ [])), ()⟩ :
-            (q : Move Word) × q.Answer)])
-        failed gd hF' hgd hts
-      rw [challengesOf_snoc_rows, challengesOf_snoc_query, zeroQueries_snoc_rows,
-        zeroQueries_snoc_query] at h
-      exact h.trans (le_iSup (fun rows ↦ walkBound τ (fun _ _ cs qs ↦ τ cs qs) (k rows) _ _ _) _)
+  | ret a => exact idealRunLe_ended Ev τ hτ (.inl ⟨a, rfl⟩)
+  | fail => exact idealRunLe_ended Ev τ hτ (.inr rfl)
+  | read k ih => exact idealRunLe_read Ev τ ih
+  | sample k ih => exact idealRunLe_sample Ev τ ih
+  | grind bits k ih => exact idealRunLe_grind Ev τ ih
+  | commit height width row k ih => exact idealRunLe_commit Ev τ ih
+  | query i ps k ih => exact idealRunLe_query Ev τ hτ ih
+
+end IdealRun
 
 /-! ## The bound of the levels -/
 
@@ -958,6 +1012,34 @@ theorem stopView_of_some {coins c : Level0Coins} {j : Nat}
   simp only [StopView, h]
   exact ⟨hε, hα, hq⟩
 
+/-- **The challenges read are a view**: if the fold challenges `a` first meet `K` at `j`, the
+event read at `ε`, the first `j + 1` of `a` and any later challenges, with no position; otherwise
+read at `ε`, `a` and any later challenges with the positions `qs`: either way the event holds at a
+view (`StopView`) of `ε`, `a` and `qs`. -/
+theorem exists_stopView_of_read (B : Level0Coins → Prop) (ε : E) (a : Fin Whir.initialFold → E)
+    (qs : List Nat)
+    (h : match (List.ofFn a).findIdx? (fun x ↦ inK x) with
+      | none => ∃ cs', coinsEvent B ([ε] ++ List.ofFn a ++ cs') qs
+      | some j => ∃ cs', coinsEvent B ([ε] ++ (List.ofFn a).take (j + 1) ++ cs') []) :
+    ∃ c, StopView ⟨ε, List.ofFn a, qs⟩ c ∧ B c := by
+  split at h
+  · rename_i hfind
+    obtain ⟨cs', h⟩ := h
+    rw [coinsEvent_append] at h
+    exact ⟨_, stopView_of_none hfind, h⟩
+  · rename_i j hfind
+    obtain ⟨cs', h⟩ := h
+    have hj : j < Whir.initialFold := by
+      have := (List.findIdx?_eq_some_iff_findIdx_eq.mp hfind).1
+      rwa [List.length_ofFn] at this
+    have h' : B ⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩ := h
+    refine ⟨⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩,
+      stopView_of_some (coins := ⟨ε, List.ofFn a, _⟩) hfind rfl ?_ rfl, h'⟩
+    show (((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold).take (j + 1) =
+      (List.ofFn a).take (j + 1)
+    rw [List.take_take, Nat.min_eq_left (by omega)]
+    exact List.take_left' (by rw [List.length_take, List.length_ofFn]; omega)
+
 /-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view (`StopView`) of
 six uniform fold challenges and positions of the law `zkQueries`. -/
 theorem idealDriver_coins_le_proved {choice : EnvChoice}
@@ -1036,26 +1118,7 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice}
   rw [idealCoins, hzq]
   simp only [bind_pure_comp, Functor.map_map]
   refine prEvent_bind_mono _ _ _ fun a ↦ prEvent_mono _ _ _ fun r ↦ ?_
-  have hc : challengesOf [(⟨.sample, ε⟩ : (q : Move Word) × q.Answer)] = [ε] := rfl
-  intro h
-  split at h
-  · rename_i hfind
-    obtain ⟨cs', h⟩ := h
-    rw [hc, coinsEvent_append] at h
-    exact ⟨_, stopView_of_none hfind, h⟩
-  · rename_i j hfind
-    obtain ⟨cs', h⟩ := h
-    rw [hc] at h
-    have hj : j < Whir.initialFold := by
-      have := (List.findIdx?_eq_some_iff_findIdx_eq.mp hfind).1
-      rwa [List.length_ofFn] at this
-    have h' : B p z ⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩ := h
-    refine ⟨⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩,
-      stopView_of_some (coins := ⟨ε, List.ofFn a, _⟩) hfind rfl ?_ rfl, h'⟩
-    show (((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold).take (j + 1) =
-      (List.ofFn a).take (j + 1)
-    rw [List.take_take, Nat.min_eq_left (by omega)]
-    exact List.take_left' (by rw [List.length_take, List.length_ofFn]; omega)
+  exact exists_stopView_of_read (B p z) ε a _
 
 end LeanPcs.Zk.Masked
 

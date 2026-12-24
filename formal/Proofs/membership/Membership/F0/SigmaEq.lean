@@ -246,40 +246,99 @@ theorem inv_init {P : List (ℕ × ℕ)} {S N : ℕ} (m : ℕ) {st : PcsCircuit.
     · exact hJ.fixed x hx h
     · omega
 
-/-- **One splice keeps the invariant.** -/
+/-- **The splice of `k` on `σ`**: `k` fixed, its predecessor sent to its successor, the rest unchanged. -/
+theorem step_fst_getD {σ pr : Array ℕ} {k : ℕ} (hkσ : k < σ.size) (hkp : k < pr.size)
+    (hpN : pr.getD k 0 < σ.size) (x : ℕ) : (step (σ, pr) k).1.getD x 0 =
+      if x = k then k else if x = pr.getD k 0 then σ.getD k 0 else σ.getD x 0 := by
+  simp only [step]
+  rw [getD_default σ k k hkσ, getD_default pr k k hkp, Base.getD_set!, Base.getD_set!, Base.size_set!]
+  by_cases h1 : x = k
+  · rw [ite_eq_left ⟨h1.symm, hkσ⟩, ite_eq_left h1]
+  · rw [ite_eq_right (fun e => h1 e.1.symm), ite_eq_right h1]
+    by_cases h2 : x = pr.getD k 0
+    · rw [ite_eq_left ⟨h2.symm, hpN⟩, ite_eq_left h2]
+    · rw [ite_eq_right (fun e => h2 e.1.symm), ite_eq_right h2]
+
+/-- **The splice of `k` on `σ`'s inverse**: `k` fixed, its successor sent to its predecessor, the rest
+unchanged. -/
+theorem step_snd_getD {σ pr : Array ℕ} {k : ℕ} (hkσ : k < σ.size) (hkp : k < pr.size)
+    (hsN : σ.getD k 0 < pr.size) (x : ℕ) : (step (σ, pr) k).2.getD x 0 =
+      if x = k then k else if x = σ.getD k 0 then pr.getD k 0 else pr.getD x 0 := by
+  simp only [step]
+  rw [getD_default σ k k hkσ, getD_default pr k k hkp, Base.getD_set!, Base.getD_set!, Base.size_set!]
+  by_cases h1 : x = k
+  · rw [ite_eq_left ⟨h1.symm, hkp⟩, ite_eq_left h1]
+  · rw [ite_eq_right (fun e => h1 e.1.symm), ite_eq_right h1]
+    by_cases h2 : x = σ.getD k 0
+    · rw [ite_eq_left ⟨h2.symm, hsN⟩, ite_eq_left h2]
+    · rw [ite_eq_right (fun e => h2 e.1.symm), ite_eq_right h2]
+
+/-- Moving `k` out of the kept cells changes nothing in a list without `k`. -/
+theorem filter_keep_succ {l : List ℕ} {m k : ℕ} (h : ∀ x ∈ l, x ≠ k) :
+    l.filter (keep m (k + 1)) = l.filter (keep m k) := by
+  refine List.filter_congr fun x hx => ?_
+  have := h x hx
+  rw [Bool.eq_iff_iff]; simp only [keep, decide_eq_true_eq]
+  constructor <;> intro h' <;> omega
+
+/-- Moving `k`, at least `m`, out of the kept cells filters `k` out of them. -/
+theorem filter_keep_succ_eq (l : List ℕ) {m k : ℕ} (hmk : m ≤ k) :
+    l.filter (keep m (k + 1)) = (l.filter (keep m k)).filter (fun x => decide (x ≠ k)) := by
+  rw [List.filter_filter]
+  refine List.filter_congr fun x _ => ?_
+  rw [Bool.eq_iff_iff]; simp only [keep, Bool.and_eq_true, decide_eq_true_eq]
+  constructor <;> intro h' <;> omega
+
+/-- **One splice keeps each slot's list cyclic**: with `σ'` the splice of `k`, `σ'` is the cyclic successor in each
+slot's list with `k` filtered out too. In `k`'s own slot by `cyclic_erase`; elsewhere `σ'` is `σ`. -/
+theorem inv_step_cyc {P : List (ℕ × ℕ)} {S N m k : ℕ} {σ pr : Array ℕ} (hP : PcsCircuit.OneSlot P)
+    (hPN : ∀ q ∈ P, q.1 < S ∧ q.2 < N) (h : Inv P S N m k σ pr) (hmk : m ≤ k) (hk : k < N)
+    {σ' : ℕ → ℕ}
+    (eσ : ∀ x, σ' x = if x = k then k else if x = pr.getD k 0 then σ.getD k 0 else σ.getD x 0) :
+    ∀ a < S, PcsCircuit.Cyclic σ' ((PcsCircuit.cellsOf P a).filter (keep m (k + 1))) := by
+  intro a ha
+  by_cases hkj : k ∈ P.map Prod.snd
+  · obtain ⟨b, hb⟩ := mem_snd.mp hkj
+    have hkL : k ∈ (PcsCircuit.cellsOf P b).filter (keep m k) :=
+      List.mem_filter.mpr ⟨PcsCircuit.mem_cellsOf_of_mem hb, by simp [keep]⟩
+    obtain ⟨q, hqL, hq⟩ := cyclic_pred (h.cyc b (hPN _ hb).1) hkL
+    have hqP : (b, q) ∈ P := PcsCircuit.mem_cellsOf (List.mem_filter.mp hqL).1
+    have hqe : q = pr.getD k 0 := by rw [← hq, h.left q (hPN _ hqP).2]
+    by_cases hab : a = b
+    · subst hab
+      rw [filter_keep_succ_eq _ hmk]
+      exact cyclic_congr (fun x _ => (eσ x).symm) (cyclic_erase ((PcsCircuit.cellsOf_nodup hP a).filter _)
+        (h.cyc a ha) hkL (hqe ▸ hqL) (by rw [← hqe]; exact hq))
+    · have hnot : ∀ x, (a, x) ∈ P → x ≠ k ∧ x ≠ pr.getD k 0 := by
+        intro x hx
+        refine ⟨fun e => hab (PcsCircuit.slot_unique hP hx (e ▸ hb)), fun e => hab ?_⟩
+        rw [← hqe] at e
+        exact PcsCircuit.slot_unique hP hx (e ▸ hqP)
+      rw [filter_keep_succ fun x hx => (hnot x (PcsCircuit.mem_cellsOf hx)).1]
+      refine cyclic_congr (fun x hx => ?_) (h.cyc a ha)
+      obtain ⟨n1, n2⟩ := hnot x (PcsCircuit.mem_cellsOf (List.mem_filter.mp hx).1)
+      rw [eσ, ite_eq_right n1, ite_eq_right n2]
+  · have hσk : σ.getD k 0 = k := h.fixed k hk (Or.inl hkj)
+    have hpk' : pr.getD k 0 = k := by have := h.left k hk; rwa [hσk] at this
+    have hnot : ∀ x, (a, x) ∈ P → x ≠ k := fun x hx e => hkj (mem_snd.mpr ⟨a, e ▸ hx⟩)
+    rw [filter_keep_succ fun x hx => hnot x (PcsCircuit.mem_cellsOf hx)]
+    refine cyclic_congr (fun x hx => ?_) (h.cyc a ha)
+    have n1 := hnot x (PcsCircuit.mem_cellsOf (List.mem_filter.mp hx).1)
+    rw [eσ, ite_eq_right n1, hpk', ite_eq_right n1]
+
+/-- **One splice keeps the invariant**: sizes and ranges by `step_fst_getD` and `step_snd_getD`, the inverse
+both ways, the slots' lists by `inv_step_cyc`, the fixed cells. -/
 theorem inv_step {P : List (ℕ × ℕ)} {S N m k : ℕ} {σ pr : Array ℕ} (hP : PcsCircuit.OneSlot P)
     (hPN : ∀ q ∈ P, q.1 < S ∧ q.2 < N) (h : Inv P S N m k σ pr) (hmk : m ≤ k) (hk : k < N) :
     Inv P S N m (k + 1) (step (σ, pr) k).1 (step (σ, pr) k).2 := by
-  have hkσ : k < σ.size := by rw [h.sz]; exact hk
-  have hkp : k < pr.size := by rw [h.psz]; exact hk
   have hpN : pr.getD k 0 < N := h.plt k hk
   have hsN : σ.getD k 0 < N := h.lt k hk
   have hpk : σ.getD (pr.getD k 0) 0 = k := h.right k hk
   have hsk : pr.getD (σ.getD k 0) 0 = k := h.left k hk
-  have eσ : ∀ x, (step (σ, pr) k).1.getD x 0 =
-      if x = k then k else if x = pr.getD k 0 then σ.getD k 0 else σ.getD x 0 := by
-    intro x
-    simp only [step]
-    rw [getD_default σ k k hkσ, getD_default pr k k hkp, Base.getD_set!, Base.getD_set!,
-      Base.size_set!, h.sz]
-    by_cases h1 : x = k
-    · rw [ite_eq_left ⟨h1.symm, hk⟩, ite_eq_left h1]
-    · rw [ite_eq_right (fun e => h1 e.1.symm), ite_eq_right h1]
-      by_cases h2 : x = pr.getD k 0
-      · rw [ite_eq_left ⟨h2.symm, hpN⟩, ite_eq_left h2]
-      · rw [ite_eq_right (fun e => h2 e.1.symm), ite_eq_right h2]
-  have ep : ∀ x, (step (σ, pr) k).2.getD x 0 =
-      if x = k then k else if x = σ.getD k 0 then pr.getD k 0 else pr.getD x 0 := by
-    intro x
-    simp only [step]
-    rw [getD_default σ k k hkσ, getD_default pr k k hkp, Base.getD_set!, Base.getD_set!,
-      Base.size_set!, h.psz]
-    by_cases h1 : x = k
-    · rw [ite_eq_left ⟨h1.symm, hk⟩, ite_eq_left h1]
-    · rw [ite_eq_right (fun e => h1 e.1.symm), ite_eq_right h1]
-      by_cases h2 : x = σ.getD k 0
-      · rw [ite_eq_left ⟨h2.symm, hsN⟩, ite_eq_left h2]
-      · rw [ite_eq_right (fun e => h2 e.1.symm), ite_eq_right h2]
+  have eσ := step_fst_getD (σ := σ) (pr := pr) (by rw [h.sz]; exact hk) (by rw [h.psz]; exact hk)
+    (by rw [h.sz]; exact hpN)
+  have ep := step_snd_getD (σ := σ) (pr := pr) (by rw [h.sz]; exact hk) (by rw [h.psz]; exact hk)
+    (by rw [h.psz]; exact hsN)
   -- `s = k` exactly when `p = k`
   have hsp : σ.getD k 0 = k ↔ pr.getD k 0 = k := by
     constructor
@@ -290,23 +349,15 @@ theorem inv_step {P : List (ℕ × ℕ)} {S N m k : ℕ} {σ pr : Array ℕ} (hP
   have hpinj : ∀ x < N, ∀ y < N, pr.getD x 0 = pr.getD y 0 → x = y := by
     intro x hx y hy e; rw [← h.right x hx, ← h.right y hy, e]
   refine ⟨by simp only [step, Base.size_set!, h.sz], by simp only [step, Base.size_set!, h.psz],
-    ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, inv_step_cyc hP hPN h hmk hk eσ, ?_⟩
   · intro x hx
     rw [eσ]
-    by_cases h1 : x = k
-    · rw [ite_eq_left h1]; exact hk
-    · rw [ite_eq_right h1]
-      by_cases h2 : x = pr.getD k 0
-      · rw [ite_eq_left h2]; exact hsN
-      · rw [ite_eq_right h2]; exact h.lt x hx
+    split_ifs
+    exacts [hk, hsN, h.lt x hx]
   · intro x hx
     rw [ep]
-    by_cases h1 : x = k
-    · rw [ite_eq_left h1]; exact hk
-    · rw [ite_eq_right h1]
-      by_cases h2 : x = σ.getD k 0
-      · rw [ite_eq_left h2]; exact hpN
-      · rw [ite_eq_right h2]; exact h.plt x hx
+    split_ifs
+    exacts [hk, hpN, h.plt x hx]
   · intro x hx
     by_cases hxk : x = k
     · rw [eσ, ite_eq_left hxk, ep, ite_eq_left rfl, hxk]
@@ -325,63 +376,10 @@ theorem inv_step {P : List (ℕ × ℕ)} {S N m k : ℕ} {σ pr : Array ℕ} (hP
     · have h1 : pr.getD y 0 ≠ k := fun e => hys (by rw [← h.right y hy, e])
       have h2 : pr.getD y 0 ≠ pr.getD k 0 := fun e => hyk (hpinj y hy k hk e)
       rw [ep, ite_eq_right hyk, ite_eq_right hys, eσ, ite_eq_right h1, ite_eq_right h2, h.right y hy]
-  · intro a ha
-    by_cases hkj : k ∈ P.map Prod.snd
-    · obtain ⟨b, hb⟩ := mem_snd.mp hkj
-      have hbS := (hPN _ hb).1
-      have hkL : k ∈ (PcsCircuit.cellsOf P b).filter (keep m k) :=
-        List.mem_filter.mpr ⟨PcsCircuit.mem_cellsOf_of_mem hb, by simp [keep]⟩
-      obtain ⟨q, hqL, hq⟩ := cyclic_pred (h.cyc b hbS) hkL
-      have hqP : (b, q) ∈ P := PcsCircuit.mem_cellsOf (List.mem_filter.mp hqL).1
-      have hqe : q = pr.getD k 0 := by rw [← hq, h.left q (hPN _ hqP).2]
-      by_cases hab : a = b
-      · subst hab
-        have hfil : (PcsCircuit.cellsOf P a).filter (keep m (k + 1)) =
-            ((PcsCircuit.cellsOf P a).filter (keep m k)).filter (fun x => decide (x ≠ k)) := by
-          rw [List.filter_filter]
-          refine List.filter_congr fun x _ => ?_
-          rw [Bool.eq_iff_iff]; simp only [keep, Bool.and_eq_true, decide_eq_true_eq]
-          constructor <;> intro h' <;> omega
-        rw [hfil]
-        have := cyclic_erase ((PcsCircuit.cellsOf_nodup hP a).filter _) (h.cyc a ha) hkL (hqe ▸ hqL)
-          (by rw [← hqe]; exact hq)
-        exact cyclic_congr (fun x _ => (eσ x).symm) this
-      · have hnot : ∀ x, (a, x) ∈ P → x ≠ k ∧ x ≠ pr.getD k 0 := by
-          intro x hx
-          refine ⟨fun e => hab (PcsCircuit.slot_unique hP hx (e ▸ hb)), fun e => hab ?_⟩
-          rw [← hqe] at e
-          exact PcsCircuit.slot_unique hP hx (e ▸ hqP)
-        have hfil : (PcsCircuit.cellsOf P a).filter (keep m (k + 1)) =
-            (PcsCircuit.cellsOf P a).filter (keep m k) := by
-          refine List.filter_congr fun x hx => ?_
-          have := (hnot x (PcsCircuit.mem_cellsOf hx)).1
-          rw [Bool.eq_iff_iff]; simp only [keep, decide_eq_true_eq]
-          constructor <;> intro h' <;> omega
-        rw [hfil]
-        refine cyclic_congr (fun x hx => ?_) (h.cyc a ha)
-        obtain ⟨n1, n2⟩ := hnot x (PcsCircuit.mem_cellsOf (List.mem_filter.mp hx).1)
-        rw [eσ, ite_eq_right n1, ite_eq_right n2]
-    · have hσk : σ.getD k 0 = k := h.fixed k hk (Or.inl hkj)
-      have hpk' : pr.getD k 0 = k := hsp.mp hσk
-      have hnot : ∀ x, (a, x) ∈ P → x ≠ k := fun x hx e => hkj (mem_snd.mpr ⟨a, e ▸ hx⟩)
-      have hfil : (PcsCircuit.cellsOf P a).filter (keep m (k + 1)) =
-          (PcsCircuit.cellsOf P a).filter (keep m k) := by
-        refine List.filter_congr fun x hx => ?_
-        have := hnot x (PcsCircuit.mem_cellsOf hx)
-        rw [Bool.eq_iff_iff]; simp only [keep, decide_eq_true_eq]
-        constructor <;> intro h' <;> omega
-      rw [hfil]
-      refine cyclic_congr (fun x hx => ?_) (h.cyc a ha)
-      have n1 := hnot x (PcsCircuit.mem_cellsOf (List.mem_filter.mp hx).1)
-      rw [eσ, ite_eq_right n1, hpk', ite_eq_right n1]
   · intro x hx hc
     by_cases hxk : x = k
     · rw [eσ, ite_eq_left hxk, hxk]
-    have hc' : x ∉ P.map Prod.snd ∨ (m ≤ x ∧ x < k) := by
-      rcases hc with hc | hc
-      · exact Or.inl hc
-      · exact Or.inr ⟨hc.1, by omega⟩
-    have hfx := h.fixed x hx hc'
+    have hfx := h.fixed x hx (hc.imp_right fun hc => ⟨hc.1, by omega⟩)
     have hxp : x ≠ pr.getD k 0 := by
       intro e
       have := hpk; rw [← e, hfx] at this; exact hxk this
@@ -537,6 +535,42 @@ theorem cellsOf_padded {a : ℕ} (ha : a < c.usedRows + 3) :
   simp only [Function.comp, keep, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
   constructor <;> intro h' <;> omega
 
+/-- **A padding cell is fixed by the padded wiring**: in the padded rows a padding cell's slot is
+its own row's `V`-cell slot or none (`pslot_ge`), and that slot's cycle holds no used cell, since the
+used rows read only used rows. -/
+theorem paddedJoins_getD_ge (hu : c.usedRows ≤ c.rows.size)
+    (hs : ∀ r < c.rows.size, ∀ a, (kSlot (c.rows.getD r idle).x = some a ∨
+      kSlot (c.rows.getD r idle).y = some a ∨ kSlot (c.rows.getD r idle).c = some a) → a < c.rows.size + 3)
+    (hread : ∀ x < 4 * c.usedRows, ∀ a, slotOfCell c.rows x = some a → a < c.usedRows + 3) {x : ℕ}
+    (hxm : 4 * c.usedRows ≤ x) (hx : x < 4 * c.rows.size) :
+    ((joins (paddedRows c) c.rows.size).foldl (fun st p => PcsCircuit.join st p.1 p.2)
+      (joins₀ c.rows.size)).sigma.getD x 0 = x := by
+  have hPRsc := cell_slots_of_rows (prows_slots c hs)
+  rw [paddedRows_size] at hPRsc
+  have hJP := joins_inv (paddedRows c) c.rows.size hPRsc
+  have hps := pslot_ge c (by omega) hx
+  by_cases h3 : x % 4 = 3
+  · rw [ite_eq_left h3] at hps
+    have hmem := mem_cells (paddedRows c) c.rows.size hx hps
+    have hy := PcsCircuit.cyc_mem (hJP.cyc _ (by omega)) hmem
+    obtain ⟨hyN, hys⟩ := (mem_joins_iff _ _ _ _).mp (PcsCircuit.mem_cellsOf hy)
+    by_cases hym : ((joins (paddedRows c) c.rows.size).foldl
+        (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ c.rows.size)).sigma.getD x 0 < 4 * c.usedRows
+    · rw [pslot_lt c hu hym] at hys
+      have := hread _ hym _ hys
+      omega
+    · rw [pslot_ge c (by omega) hyN] at hys
+      by_cases h3' : ((joins (paddedRows c) c.rows.size).foldl
+          (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ c.rows.size)).sigma.getD x 0 % 4 = 3
+      · rw [ite_eq_left h3'] at hys
+        have := Option.some.inj hys
+        omega
+      · rw [ite_eq_right h3'] at hys; cases hys
+  · rw [ite_eq_right h3] at hps
+    exact hJP.fixed x hx (fun hm => by
+      obtain ⟨a, ha⟩ := mem_snd.mp hm
+      rw [((mem_joins_iff _ _ _ _).mp ha).2] at hps; cases hps)
+
 /-- **The two padded wirings are equal**, for a circuit whose `σ` is the Statement's wiring of its `2^logRows` rows,
 whose rows read slots in range and whose used rows read only used rows. -/
 theorem paddedSigma_eq (hσ : c.sigma = wiring c.logRows c.rows) (hn : c.rows.size = 2 ^ c.logRows)
@@ -590,30 +624,7 @@ theorem paddedSigma_eq (hσ : c.sigma = wiring c.logRows c.rows) (hn : c.rows.si
         have hc := hJP.cyc a haS
         rw [cellsOf_padded c haU] at hc
         exact cyclic_eq (hI.cyc a haS) hc hmem
-    · rw [hI.fixed x hx (Or.inr ⟨by omega, hx⟩)]
-      symm
-      have hps := pslot_ge c (by omega) hx
-      by_cases h3 : x % 4 = 3
-      · rw [ite_eq_left h3] at hps
-        have hmem := mem_cells (paddedRows c) c.rows.size hx hps
-        have hy := PcsCircuit.cyc_mem (hJP.cyc _ (by omega)) hmem
-        obtain ⟨hyN, hys⟩ := (mem_joins_iff _ _ _ _).mp (PcsCircuit.mem_cellsOf hy)
-        by_cases hym : ((joins (paddedRows c) c.rows.size).foldl
-            (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ c.rows.size)).sigma.getD x 0 < 4 * c.usedRows
-        · rw [pslot_lt c hu hym] at hys
-          have := hread _ hym _ hys
-          omega
-        · rw [pslot_ge c (by omega) hyN] at hys
-          by_cases h3' : ((joins (paddedRows c) c.rows.size).foldl
-              (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ c.rows.size)).sigma.getD x 0 % 4 = 3
-          · rw [ite_eq_left h3'] at hys
-            have := Option.some.inj hys
-            omega
-          · rw [ite_eq_right h3'] at hys; cases hys
-      · rw [ite_eq_right h3] at hps
-        exact hJP.fixed x hx (fun hm => by
-          obtain ⟨a, ha⟩ := mem_snd.mp hm
-          rw [((mem_joins_iff _ _ _ _).mp ha).2] at hps; cases hps)
+    · rw [hI.fixed x hx (Or.inr ⟨by omega, hx⟩), paddedJoins_getD_ge c hu hs hread (by omega) hx]
   apply Array.ext
   · rw [hI.sz, hJP.sigma_size]
   · intro i h1 h2

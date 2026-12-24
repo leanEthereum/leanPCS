@@ -692,21 +692,11 @@ theorem prEvent_simRun_capStep_le {α : Type}
       (fun v ↦ CapStep s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
         (((2 * N : ℕ) : ℝ≥0∞) / 2 ^ 512)) fun v hv hnot ↦ ?_).trans ?_
     · have hs' := simInv_step hs _ hv
-      refine (prEvent_mono_of_support _ _ _ fun w hw ⟨t, ht, h, hbad⟩ ↦ ?_).trans
+      refine (prEvent_mono_of_support _ _ _ fun w hw hbad ↦ ?_).trans
         (ih _ (Q - 1) (hk _) _ hs' (fDom_step hF _ hv) (by simp; omega))
-      obtain ⟨L, hL⟩ := log_prefix_simRun _ _ w hw
-      rcases Nat.lt_or_ge t (s.1.2.length + 1) with hlt | hge
-      · exfalso
-        have ht' : t = s.1.2.length := by omega
-        subst ht'
-        refine hnot ?_
-        have hw' : w.2.1.2 = s.1.2 ++ (mapQ pcsKit.state q, v.1.1) :: L := by
-          rw [← hL]
-          simp
-        simp only [hw', List.take_left', List.getElem_append_right (le_refl _), Nat.sub_self,
-          List.getElem_cons_zero] at hbad
-        rwa [← hs.1] at hbad
-      · exact ⟨t, by simpa using hge, h, hbad⟩
+      obtain ⟨t, ht, h, hbad⟩ := exists_step_after _ hs.1 hnot
+        (by obtain ⟨L, hL⟩ := log_prefix_simRun _ _ w hw; exact ⟨L, by rw [← hL]; simp⟩) hbad
+      exact ⟨t, by simpa using ht, h, hbad⟩
     · have hlen : 2 * s.1.1.edges.length + 2 ≤ 2 * N := by
         have := length_edges_replay s.1.2
         rw [← hs.1] at this
