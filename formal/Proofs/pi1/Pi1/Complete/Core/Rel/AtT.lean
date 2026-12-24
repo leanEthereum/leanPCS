@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Rel.AtT.Digits
 public import Pi1.Complete.Core.Rel.AtT.Chunks
 public import Pi1.Complete.Core.Rel.AtT.Tree
+public import Pi1.Complete.Core.Rel.AtT.Leaf
 
 /-!
 # The quotient identities at `t`
