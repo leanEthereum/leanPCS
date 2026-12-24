@@ -169,13 +169,13 @@ def placeTable (t r : Nat) (rows : Array (Array K)) : Array (Array K) :=
       | none => paddingValue t c.val
 
 /-- **The placed trace** of the witness's execution of the program (`witness.steps` steps from `(1, 1)`), if the run
-succeeds and fits the shape (`Fits`: the program's and the memory's sizes, each table's height); its shape carries the
-execution's row counts. -/
+succeeds and fits the shape (`Fits`: the program's and the memory's sizes, each table's height) and the public input
+has the Rust's 32 bytes (`Trace::public_input`); its shape carries the execution's row counts. -/
 def traceOf (shape : Shape) (program : Program) (publicInput : Bytes) (witness : Witness) : Option Trace := do
   let lm := shape.logMemory
   let lb := shape.logBytecode
   guard (program.logSize = lb ∧ program.code.size = 2 ^ lb ∧ witness.logMemory = lm ∧
-    witness.memory.size = 2 ^ lm ∧ shape.heights.length = nTables)
+    witness.memory.size = 2 ^ lm ∧ shape.heights.length = nTables ∧ publicInput.length = 32)
   let powers := gPowers (2 ^ max lm lb)
   let env : TraceEnv := ⟨program, witness.memory, powerIndex (powers.extract 0 (2 ^ lm)),
     powerIndex (powers.extract 0 (2 ^ lb)), powers⟩

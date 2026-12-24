@@ -295,11 +295,10 @@ def Accepted (x : Run) : Prop :=
 
 /-- **The honest run of `hybT2` is accepted, but rarely not.** After a first phase in scope of at most `Q` calls, the
 run of `hybT2` up to the verifier's claims (`preAWith wCommitLazy`) is accepted (`Accepted`) except with probability
-`runError Q`. Argued, not proved: the verifier rejects the honest stream only at a degenerate `s` or `t` (the roots of
-`claimsAt`'s factors), and each challenge is a fresh answer of the indifferentiability simulator (`α` after `W`'s fresh
-planted root, `s` after `T`'s, `t` after the fresh chain state `s` leaves) that lands in its degenerate set (`alphaBad`,
-`Completeness.card_sBad_le`'s roots, `1 + s`) rarely; `Final.lean` proves it from `AlphaFresh` and
-`VerifierAccepts`, `s`'s part proved. -/
+`runError Q`: the verifier rejects the honest stream only at a degenerate `α`, `s` or `t` (the roots of `claimsAt`'s
+factors), and each challenge is a fresh answer of the indifferentiability simulator (`α` after `W`'s fresh planted root
+and the label's hash, `s` after `T`'s, `t` after `s`'s answer) that lands in its degenerate set rarely. Proved
+(`honestAccepts`, `Final.lean`, from `alphaFresh`, `pr_preA_sBad_le`, `verifierAccepts`). -/
 def HonestAccepts : Prop :=
   ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
     Pr{let x ← runRom (simulateQ (lazyImpl plainBase) (preAWith wCommitLazy start))}[¬ Accepted x] ≤

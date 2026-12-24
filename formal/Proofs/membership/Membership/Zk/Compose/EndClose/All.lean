@@ -3,7 +3,7 @@ module
 public import Membership.Zk.Compose.EndClose.Final
 
 /-!
-# Membership v5d's zero knowledge: the last step (WP-ZK4)
+# Membership v5d's zero knowledge: the last step
 
 * `Flat.lean`: `hybT2` and the ideal world written flat (`gameA`, `gameB`, `gameLate`; `hybT2_pr`, `ideal_pr`); the
   simulator reveals from columns with no cell (`blankColumns`).
@@ -22,7 +22,17 @@ public import Membership.Zk.Compose.EndClose.Final
 * `FreshS.lean`: a challenge drawn after a Merkle-lazy commitment of two attempts is a uniform coordinate but rarely
   (`commit_chal_le`, `commitBoundF`).
 * `FreshSRun.lean`: `s` on the honest run (`pr_preA_s_le`); **`freshS`**, `FreshS` proved.
-* `Final.lean`: `endClose_of_good`, `endClose_of_accepts`; `s` degenerate at `α` but rarely (`pr_preA_sBad_le`);
-  `HonestAccepts` from `AlphaFresh` and `VerifierAccepts` (`honestAccepts_of`); **`endClose_of_fresh`**,
-  `zeroKnowledge_both_of_fresh`.
+* `SimOk.lean`: the indifferentiability simulator's bookkeeping holds on every run (`SimOk`); distinct inputs are asked
+  at distinct points (`simKey_injective`); a call outside a family of new inputs keeps it new (`readyF_step`).
+* `Label.lean`: a Keccak-256 hash run after a family of new inputs keeps it new but rarely (`absorb_readyF_pre`), and
+  `α`'s challenge after the label's hash is a uniform coordinate (`alpha_chal_le`).
+* `AlphaCommit.lean`: `W`'s commitment plants a root whose challenge inputs are new and avoid the label's inputs the
+  edges answer (`commit_readyG_le`, `commit_alpha_le`).
+* `AlphaRun.lean`: `α` on the honest run (`pr_preA_alpha_le`); **`alphaFresh`**, `AlphaFresh` proved.
+* `TChal.lean`: a challenge of two blocks after a fresh answer is a uniform coordinate (`twoCalls_le`,
+  `prEvent_tGood_le`).
+* `VerifierRun.lean`: the verifier recomputes `α` and `s` (`rerun`), then `t` after `s`'s answer
+  (`pr_verify_le`, `pr_sRest_le`, `pr_tRest_le`, `pr_preA_t_le`); **`verifierAccepts`**, `VerifierAccepts` proved.
+* `Final.lean`: `s` degenerate at `α` but rarely (`pr_preA_sBad_le`); `HonestAccepts` (`honestAccepts_of`,
+  **`honestAccepts`**); **`endClose`** and **`zeroKnowledge_both`**, given the evaluated `wiringCheck`.
 -/

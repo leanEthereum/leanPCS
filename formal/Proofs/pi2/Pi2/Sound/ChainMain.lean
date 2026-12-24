@@ -74,13 +74,13 @@ theorem length_iv (inst : Instance) : inst.iv.length = 32 := by
 theorem segs_getD_zero {fold : Fold} {s : Bytes} (hl : s.length = streamLen fold) :
     (segs s 0 0 (blocksOf fold)).getD 0 [] = slice s 0 184 := by
   cases fold <;>
-  · simp only [streamLen, blocksOf, tailOf, valuesBlocks, sumcheckBlocks, headBlocks] at hl ⊢
+  · simp only [streamLen, blocksOf, tailOf, valuesBlocks, blockBlocks, headBlocks] at hl ⊢
     simp [segs, hl]
 
 theorem segs_getD_two {fold : Fold} {s : Bytes} (hl : s.length = streamLen fold) :
     (segs s 0 0 (blocksOf fold)).getD 2 [] = slice s 184 248 := by
   cases fold <;>
-  · simp only [streamLen, blocksOf, tailOf, valuesBlocks, sumcheckBlocks, headBlocks] at hl ⊢
+  · simp only [streamLen, blocksOf, tailOf, valuesBlocks, blockBlocks, headBlocks] at hl ⊢
     simp [segs, hl]
 
 theorem segLen_ne {fold : Fold} {k : ℕ} (hk : k < roundCount fold) : segLen fold k ≠ 22 := by
@@ -107,13 +107,13 @@ theorem commits_of_verifyCore {fold : Fold} {spec : VerifierSpec} {statement : L
     refine ⟨?_, ?_⟩
     · simp only [wCommit, valuesReduced, HF.wRoot, HF.wOod, hw]
     · simp only [qCommit, valuesReduced, HF.qRoot, HF.qOod, hq]
-  | sumcheck =>
-    obtain ⟨sv, hsv, hhead, -, -, -⟩ := viewSumcheck_results statement s sts
-    simp only [coreOf, coreSumcheck, blocksOf, tailOf, hsv, Option.bind_some] at h
-    have hl : s.length = 800 := hlen.symm
-    have HF := headFacts statement (s := s) (by omega) sv.head.alpha sv.head.gamma sv.head.t
+  | block =>
+    obtain ⟨bv, hbv, hhead⟩ := viewBlock_results statement s sts
+    simp only [coreOf, coreBlock, blocksOf, hbv, Option.bind_some] at h
+    have hl : s.length = 728 := hlen.symm
+    have HF := headFacts statement (s := s) (by omega) bv.head.alpha bv.head.gamma bv.head.t
     rw [← hhead] at HF
-    obtain ⟨-, hwr, hwo, hqr, hqo⟩ := sumcheckTail_head h
+    obtain ⟨-, hwr, hwo, hqr, hqo⟩ := blockTail_head h
     unfold wCommit qCommit
     rw [hwr, hwo, hqr, hqo, HF.wRoot, HF.wOod, HF.qRoot, HF.qOod, hw, hq]
     exact ⟨rfl, rfl⟩

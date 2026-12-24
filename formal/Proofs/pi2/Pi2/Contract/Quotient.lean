@@ -220,38 +220,21 @@ theorem RMono.quotientClaimR (ix : Index) (w : Array Nat) (alpha t sigmaT den cD
 macro_rules
   | `(tactic| rmono) => `(tactic| exact RMono.quotientClaimR _ _ _ _ _ _ _ _)
 
-theorem RMono.roundR (ix : Index) (vars : Nat) (st : (Nat × Nat × Nat) × Nat × Array Nat) (round : Nat) :
-    RMono (roundR ix vars st round) := by
-  unfold Pi2.Contract.roundR
-  dsimp only
-  split <;> rmono
-
-macro_rules
-  | `(tactic| rmono) => `(tactic| exact RMono.roundR _ _ _ _)
-
-theorem RMono.sumcheckRoundsR (ix : Index) (vars : Nat) : RMono (sumcheckRoundsR ix vars) := by
-  unfold Pi2.Contract.sumcheckRoundsR
-  exact RMono.bind (RMono.nextScalarsR ix 3) fun _ ↦ RMono.bind (RMono.lift _) fun _ ↦
-    RMono.bind (RMono.foldlM _ (fun st r ↦ RMono.roundR ix vars st r) _) fun _ ↦ RMono.pure _
-
-macro_rules
-  | `(tactic| rmono) => `(tactic| exact RMono.sumcheckRoundsR _ _)
-
 theorem RMono.reduceValuesR (ix : Index) (spec : VerifierSpec) (head : HeadR) :
     RMono (reduceValuesR ix spec head) := by
   unfold Pi2.Contract.reduceValuesR
   rmono
 
-theorem RMono.reduceSumcheckR (ix : Index) (spec : VerifierSpec) (head : HeadR) :
-    RMono (reduceSumcheckR ix spec head) := by
-  unfold Pi2.Contract.reduceSumcheckR
+theorem RMono.reduceBlockR (ix : Index) (spec : VerifierSpec) (head : HeadR) :
+    RMono (reduceBlockR ix spec head) := by
+  unfold Pi2.Contract.reduceBlockR
   rmono
 
 macro_rules
   | `(tactic| rmono) => `(tactic| exact RMono.reduceValuesR _ _ _)
 
 macro_rules
-  | `(tactic| rmono) => `(tactic| exact RMono.reduceSumcheckR _ _ _)
+  | `(tactic| rmono) => `(tactic| exact RMono.reduceBlockR _ _ _)
 
 end Pi2.Contract
 

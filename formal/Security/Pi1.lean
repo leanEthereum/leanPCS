@@ -136,10 +136,12 @@ structure CompletenessChoice where
   witness : Spec.KeccakVm.Witness
   deriving Inhabited
 
-/-- **In scope**: the witness is a valid execution of the program on the public input, and it fits the shape. -/
+/-- **In scope**: the witness is a valid execution of the program on the public input, it fits the shape, and the
+public input has 32 bytes (the recursion's frames carry 32; the prover hashes the public input, so its calls are
+bounded only on bounded inputs). -/
 def CompletenessChoice.Valid (deployment : Deployment) (choice : CompletenessChoice) : Prop :=
   Spec.KeccakVm.KvHolds deployment.program choice.publicInput choice.witness ∧
-    Spec.Pi1.Fits deployment.shape deployment.program choice.witness = true
+    Spec.Pi1.Fits deployment.shape deployment.program choice.witness = true ∧ choice.publicInput.length = 32
 
 /-- A completeness adversary: given the setup commitment, a choice, with coins, `π` and `π⁻¹`. -/
 abbrev CompletenessAdversary : Type := LeanPcs.Commitment → Rpm.Comp CompletenessChoice

@@ -63,7 +63,7 @@ instance's χ pushes are `keccakF1600` of the state its θ rows hold. -/
 theorem keccak32_sound (h : circuitCheck .thirtyTwo graph iv = true)
     (hw : Satisfied (compileLayout .thirtyTwo graph iv) w) {I : S32Inst}
     (hI : I ∈ s32InstsOf (deployedRun .thirtyTwo graph iv).2) (s : KeccakState)
-    (hs : ∀ l < 25, ∀ z < 64, w (I.rw 0 z + l) = wordsOf s l z) :
+    (hs : ∀ l < 25, ∀ z < 64, w (I.rw 0 z + at32 l) = wordsOf s l z) :
     ∀ l < 25, l / 5 < I.planes → ∀ z < 64,
       s32Out (compileLayout .thirtyTwo graph iv) I w l z = wordsOf (keccakF1600 s) l z := by
   unfold circuitCheck at h

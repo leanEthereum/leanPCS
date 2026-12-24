@@ -5,6 +5,7 @@ public import Pi1.Complete.End
 public import Pi1.Complete.Opening
 public import Membership.Completeness.Costs
 public import PcsUse.Cost
+public import Pi1.Sound.Link.Cost
 
 /-!
 # The staged experiment as a game of each opening
@@ -30,34 +31,59 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.P
 open PcsUse (Always)
 open Membership.Completeness (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE someOr
   bind_congr_always CostE costE_bind costE_lift costE_pure costE_throw costE_someOr costE_mono costE_bind_always
-  alwaysOk_lift AlwaysOk alwaysOk_bind alwaysOk_true alwaysOk_pure alwaysOk_throw)
+  alwaysOk_lift AlwaysOk alwaysOk_bind alwaysOk_true alwaysOk_pure alwaysOk_throw always_and)
+
+/-- **The placed trace is in scope**: the shape's sizes and heights, a public input of 32 bytes. -/
+def TraceIn (shape : Shape) (publicInput : Bytes) (trace : Trace) : Prop :=
+  trace.shape.logMemory = shape.logMemory ∧ trace.shape.logBytecode = shape.logBytecode ∧
+    trace.shape.heights = shape.heights ∧ publicInput.length = 32
 
 /-- **What the honest run needs of its phases**, at a deployment's shape. -/
 structure PhaseFacts (Cfront Cback Cseed Cc2 : Nat) : Prop where
   /-- `C1`'s shape at the placed trace is the shape's (the trace keeps the shape's sizes and heights). -/
   traceShape : ∀ shape program publicInput witness trace,
     traceOf shape program publicInput witness = some trace → c1Shape trace.shape = c1Shape shape
+  /-- The placed trace is in scope. -/
+  traceIn : ∀ shape program publicInput witness trace,
+    traceOf shape program publicInput witness = some trace → TraceIn shape publicInput trace
   /-- The combined claims are `C1`'s, `C2`'s and the setup's, in this order. -/
   order : ∀ shape seed publicInput trace c1w fw c2 alphas beta c2com ch,
     Always ((back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch)
       fun r ↦ ∀ order point, r.1 = some (order, point) → order = [.c1, .c2, .setup]
-  /-- `C2`'s shape, as the writer before its commitment leaves it, is valid, and its commitment within `Cc2`
-  calls. -/
-  c2Valid : ∀ shape ∈ shapes, ∀ program trace z c1 ch,
+  /-- `C2`'s shape, as the writer before its commitment leaves it, is valid, and its commitment and opening within
+  `Cc2` calls. -/
+  c2Valid : ∀ shape ∈ shapes, ∀ program publicInput trace z c1 ch, TraceIn shape publicInput trace →
     Always ((front Rpm.queryPermutation shape program trace z c1).run ch) fun r ↦ ∀ c2 alphas beta,
       r.1 = some (c2, alphas, beta) →
         (c2Shape shape c2).Valid ∧ LeanPcs.Zk.Masked.Calls.commitCost (c2Shape shape c2) ≤ Cc2 ∧
           LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (c2Shape shape c2) ≤ Cc2
-  /-- The writer's calls before `C2`'s commitment. -/
-  frontCost : ∀ shape ∈ shapes, ∀ program trace z c1 ch,
-    ((front Rpm.queryPermutation shape program trace z c1).run ch).QueryCostAtMost Rpm.permutationCallCost Cfront
-  /-- The writer's calls after `C2`'s commitment. -/
-  backCost : ∀ shape ∈ shapes, ∀ seed publicInput trace c1w fw c2 alphas beta c2com ch,
+  /-- The writer's calls before `C2`'s commitment, from a seed of 32 bytes. -/
+  frontCost : ∀ shape ∈ shapes, ∀ program publicInput trace z c1 (seed : Bytes), TraceIn shape publicInput trace →
+    seed.length = 32 →
+    ((front Rpm.queryPermutation shape program trace z c1).run (KeccakChannel.writer seed)).QueryCostAtMost
+      Rpm.permutationCallCost Cfront
+  /-- The writer before `C2`'s commitment leaves a digest as the state and at most `2^12` bytes not absorbed. -/
+  frontPost : ∀ shape ∈ shapes, ∀ program publicInput trace z c1 (seed : Bytes), TraceIn shape publicInput trace →
+    seed.length = 32 →
+    Always ((front Rpm.queryPermutation shape program trace z c1).run (KeccakChannel.writer seed))
+      fun r ↦ r.2.state.length = 32 ∧ r.2.cursor - r.2.absorbed ≤ 2 ^ 12
+  /-- The writer's calls after `C2`'s commitment, from such a channel and a seed of 32 bytes. -/
+  backCost : ∀ shape ∈ shapes, ∀ (seed : Bytes) publicInput trace c1w fw c2 alphas beta c2com (ch : KeccakChannel),
+    seed.length = 32 → ch.state.length = 32 → ch.cursor - ch.absorbed ≤ 2 ^ 12 →
     ((back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch).QueryCostAtMost
       Rpm.permutationCallCost Cback
-  /-- The seed's calls. -/
-  seedCost : ∀ shape ∈ shapes, ∀ programIv publicInput f,
+  /-- The seed's calls, at a program IV and a public input of 32 bytes. -/
+  seedCost : ∀ shape ∈ shapes, ∀ (programIv publicInput : Bytes) f, programIv.length = 32 →
+    publicInput.length = 32 →
     (seedOf Rpm.queryPermutation shape programIv publicInput f).QueryCostAtMost Rpm.permutationCallCost Cseed
+
+/-- **The seed is a digest.** -/
+theorem seedOf_length (shape : Shape) (programIv publicInput : Bytes) (f : LeanPcs.Commitment) :
+    Always (seedOf Rpm.queryPermutation shape programIv publicInput f) fun seed ↦ seed.length = 32 := by
+  unfold seedOf seedWith
+  exact PcsUse.always_bind (Pi1.Sound.always_true _) fun _ _ ↦ Pi1.Sound.Link.length_keccak256With _
+
+theorem programIv_length (deployment : Deployment) : deployment.programIv.length = 32 := rfl
 
 /-! ## The openings, as the staged prover makes them -/
 
@@ -238,18 +264,21 @@ theorem commitS_cost {ε : Type} (err : Fail → ε) (shape : LeanPcs.Shape) (w 
   costE_someOr (PcsUse.commit_cost' shape w) _
 
 theorem mid1_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
-    (hd : deployment.shape ∈ shapes) (x : B1) (c1com : LeanPcs.Commitment) :
+    (hd : deployment.shape ∈ shapes) (x : B1) (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2)
+    (c1com : LeanPcs.Commitment) :
     CostE (mid1 deployment x c1com) (commitCost (setupShape deployment.shape) + (Cs + (Cf + (Cc + (Cb + 0))))) := by
   unfold mid1
   refine costE_bind (commitS_cost _ _ _) fun f ↦ ?_
-  refine costE_bind (costE_lift (hF.seedCost _ hd _ _ _)) fun seed ↦ ?_
-  refine costE_bind_always (costE_lift (hF.frontCost _ hd _ _ _ _ _)) (alwaysOk_lift _ (hF.c2Valid _ hd _ _ _ _ _))
+  refine costE_bind_always (costE_lift (hF.seedCost _ hd _ _ _ (programIv_length _) hx.2.2.2))
+    (alwaysOk_lift _ (seedOf_length _ _ _ _)) fun seed hseed ↦ ?_
+  refine costE_bind_always (costE_lift (hF.frontCost _ hd _ _ _ _ _ _ hx hseed))
+    (alwaysOk_lift _ (always_and (hF.c2Valid _ hd _ _ _ _ _ _ hx) (hF.frontPost _ hd _ _ _ _ _ _ hx hseed)))
     fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · exact costE_throw _ _
   dsimp only
-  refine costE_bind (costE_mono (commitS_cost _ _ _) (hr c2 alphas beta rfl).2.1) fun c2c ↦ ?_
-  refine costE_bind (costE_lift (hF.backCost _ hd _ _ _ _ _ _ _ _ _ _)) fun r' ↦ ?_
+  refine costE_bind (costE_mono (commitS_cost _ _ _) (hr.1 c2 alphas beta rfl).2.1) fun c2c ↦ ?_
+  refine costE_bind (costE_lift (hF.backCost _ hd _ _ _ _ _ _ _ _ _ _ hseed hr.2.1 hr.2.2)) fun r' ↦ ?_
   rcases r' with ⟨_ | ⟨order, point⟩, ch'⟩
   · exact costE_throw _ _
   · exact costE_pure _ _
@@ -286,12 +315,13 @@ theorem alwaysE_pre1 (k : Fin 3) (deployment : Deployment) (adversary : Complete
 
 theorem alwaysOk_pre1 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (adversary : CompletenessAdversary) :
-    AlwaysOk (pre1 deployment adversary) fun x ↦ c1Shape x.2.2.shape = c1Shape deployment.shape := by
+    AlwaysOk (pre1 deployment adversary) fun x ↦ c1Shape x.2.2.shape = c1Shape deployment.shape ∧
+      TraceIn deployment.shape x.2.1.publicInput x.2.2 := by
   unfold pre1
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
   split
   · rename_i trace ht
-    exact alwaysOk_pure (hF.traceShape _ _ _ _ _ ht)
+    exact alwaysOk_pure ⟨hF.traceShape _ _ _ _ _ ht, hF.traceIn _ _ _ _ _ ht⟩
   · exact alwaysOk_throw _ _
 
 theorem alwaysE_commitS (k : Fin 3) (choice : CompletenessChoice) (shape : LeanPcs.Shape)
@@ -355,11 +385,12 @@ theorem Pr_refused0_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
   unfold expI
   rw [expS_eq1 hF]
   exact openingGameD_le shape1 (pre1 deployment adversary) words1 (mid1 deployment) (fun x ↦ failOut x.2.1 .commit)
-    (rest1 deployment) (c1Shape deployment.shape) (Refused 0) (fun x ↦ c1Shape x.2.2.shape = c1Shape deployment.shape) hv1
-    (fun x hx ↦ by simpa only [shape1, hx] using hv1) (alwaysE_pre1 0 deployment adversary)
+    (rest1 deployment) (c1Shape deployment.shape) (Refused 0)
+    (fun x ↦ c1Shape x.2.2.shape = c1Shape deployment.shape ∧ TraceIn deployment.shape x.2.1.publicInput x.2.2) hv1
+    (fun x hx ↦ by simpa only [shape1, hx.1] using hv1) (alwaysE_pre1 0 deployment adversary)
     (alwaysOk_pre1 hF deployment adversary) (fun x ↦ not_refused_failOut _ _ (by simp))
     (fun x c ↦ alwaysE_mid1 0 deployment x c) (fun x c p a ↦ always_rest1 deployment x c p a)
-    (pre1_cost deployment hQ) (fun x _ c ↦ mid1_cost hF deployment hd x c) hQs
+    (pre1_cost deployment hQ) (fun x hx c ↦ mid1_cost hF deployment hd x hx.2 c) hQs
 
 /-! ## The setup's opening -/
 
@@ -518,38 +549,43 @@ theorem pre3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
 
 theorem mid3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (hv1 : (c1Shape deployment.shape).Valid) (x : B3)
-    (hx : c1Shape x.trace.shape = c1Shape deployment.shape) (fcom : LeanPcs.Commitment) (fw : Array K) :
+    (hx : c1Shape x.trace.shape = c1Shape deployment.shape ∧ TraceIn deployment.shape x.choice.publicInput x.trace)
+    (fcom : LeanPcs.Commitment) (fw : Array K) :
     CostE (mid3 deployment x fcom fw)
       (Cs + (Cf + (Cc + (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + (Cc + 0)))))) := by
   unfold mid3
-  refine costE_bind (costE_lift (hF.seedCost _ hd _ _ _)) fun seed ↦ ?_
-  refine costE_bind_always (costE_lift (hF.frontCost _ hd _ _ _ _ _)) (alwaysOk_lift _ (hF.c2Valid _ hd _ _ _ _ _))
+  refine costE_bind_always (costE_lift (hF.seedCost _ hd _ _ _ (programIv_length _) hx.2.2.2.2))
+    (alwaysOk_lift _ (seedOf_length _ _ _ _)) fun seed hseed ↦ ?_
+  refine costE_bind_always (costE_lift (hF.frontCost _ hd _ _ _ _ _ _ hx.2 hseed))
+    (alwaysOk_lift _ (always_and (hF.c2Valid _ hd _ _ _ _ _ _ hx.2) (hF.frontPost _ hd _ _ _ _ _ _ hx.2 hseed)))
     fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · exact costE_throw _ _
   dsimp only
-  have h2 := hr c2 alphas beta rfl
+  have h2 := hr.1 c2 alphas beta rfl
   refine costE_bind (costE_mono (commitS_cost _ _ _) h2.2.1) fun c2c ↦ ?_
-  refine costE_bind (costE_lift (hF.backCost _ hd _ _ _ _ _ _ _ _ _ _)) fun r' ↦ ?_
+  refine costE_bind (costE_lift (hF.backCost _ hd _ _ _ _ _ _ _ _ _ _ hseed hr.2.1 hr.2.2)) fun r' ↦ ?_
   rcases r' with ⟨_ | ⟨order, point⟩, ch'⟩
   · exact costE_throw _ _
   dsimp only
-  have hv1' : (c1Shape x.trace.shape).Valid := by rw [hx]; exact hv1
+  have hv1' : (c1Shape x.trace.shape).Valid := by rw [hx.1]; exact hv1
   refine costE_bind (costE_lift ?_) fun _ ↦ costE_bind (costE_lift (Membership.Soundness.cost_mono
     (openingWith_cost h2.1 _ _) h2.2.2)) fun _ ↦ costE_pure _ _
   have := openingWith_cost hv1' x.c1 point
   have e : openCost LeanVM.Prover.grindTries (c1Shape x.trace.shape) =
-      openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) := by rw [hx]
+      openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) := by rw [hx.1]
   rwa [e] at this
 
 theorem alwaysOk_pre3 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (adversary : CompletenessAdversary) :
-    AlwaysOk (pre3 deployment adversary) fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape := by
+    AlwaysOk (pre3 deployment adversary) fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧
+      TraceIn deployment.shape x.choice.publicInput x.trace := by
   unfold pre3
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
   split
   · rename_i trace ht
-    exact alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_pure (hF.traceShape _ _ _ _ _ ht)
+    exact alwaysOk_bind (alwaysOk_true _) fun _ _ ↦
+      alwaysOk_pure ⟨hF.traceShape _ _ _ _ _ ht, hF.traceIn _ _ _ _ _ ht⟩
   · exact alwaysOk_throw _ _
 
 /-- **The setup's opening is refused with probability at most leanPCS's completeness bound** at the adversary's
@@ -572,7 +608,8 @@ theorem Pr_refused2_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
     (fun _ ↦ setupWords deployment.program deployment.shape)
     (fun x c ↦ mid3 deployment x c (setupWords deployment.program deployment.shape).toArray)
     (fun x ↦ failOut x.choice .commit) (rest3 deployment) (setupShape deployment.shape) (Refused 2)
-    (fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape) hvf (fun _ _ ↦ hvf) (alwaysE_pre3 2 deployment adversary)
+    (fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧ TraceIn deployment.shape x.choice.publicInput x.trace)
+    hvf (fun _ _ ↦ hvf) (alwaysE_pre3 2 deployment adversary)
     (alwaysOk_pre3 hF deployment adversary) (fun x ↦ not_refused_failOut _ _ (by simp))
     (fun x c ↦ alwaysE_mid3 2 deployment x c _) (fun x c p a ↦ always_rest3 deployment x c p a)
     (pre3_cost hF deployment hQ) (fun x hx c ↦ mid3_cost hF deployment hd hv1 x hx c _) hQs
@@ -722,17 +759,19 @@ theorem always_rest2 (deployment : Deployment) (x : B2 deployment.shape)
 theorem alwaysOk_pre2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (adversary : CompletenessAdversary) :
     AlwaysOk (pre2 deployment adversary) fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧
-      (c2Shape deployment.shape x.c2).Valid := by
+      (c2Shape deployment.shape x.c2).Valid ∧ x.seed.length = 32 ∧ x.ch.state.length = 32 ∧
+        x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12 := by
   unfold pre2
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
   split
   · rename_i trace ht
+    have htr := hF.traceIn _ _ _ _ _ ht
     refine alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_true _) fun _ _ ↦
-      alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_lift _ (hF.c2Valid _ hd _ _ _ _ _))
-        fun r hr ↦ ?_
+      alwaysOk_bind (alwaysOk_lift _ (seedOf_length _ _ _ _)) fun seed hseed ↦ alwaysOk_bind (alwaysOk_lift _
+        (always_and (hF.c2Valid _ hd _ _ _ _ _ _ htr) (hF.frontPost _ hd _ _ _ _ _ _ htr hseed))) fun r hr ↦ ?_
     rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
     · exact alwaysOk_throw _ _
-    · exact alwaysOk_pure ⟨hF.traceShape _ _ _ _ _ ht, (hr c2 alphas beta rfl).1⟩
+    · exact alwaysOk_pure ⟨hF.traceShape _ _ _ _ _ ht, (hr.1 c2 alphas beta rfl).1, hseed, hr.2.1, hr.2.2⟩
   · exact alwaysOk_throw _ _
 
 theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
@@ -747,8 +786,10 @@ theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
     have hs := hF.traceShape _ _ _ _ _ ht
     refine costE_bind (costE_mono (commitS_cost _ _ _) (le_of_eq (by rw [hs]))) fun _ ↦
       costE_bind (commitS_cost _ _ _) fun _ ↦ ?_
-    refine costE_bind (costE_lift (hF.seedCost _ hd _ _ _)) fun _ ↦
-      costE_bind (costE_lift (hF.frontCost _ hd _ _ _ _ _)) fun r ↦ ?_
+    have htr := hF.traceIn _ _ _ _ _ ht
+    refine costE_bind_always (costE_lift (hF.seedCost _ hd _ _ _ (programIv_length _) htr.2.2.2))
+      (alwaysOk_lift _ (seedOf_length _ _ _ _)) fun seed hseed ↦
+      costE_bind (costE_lift (hF.frontCost _ hd _ _ _ _ _ _ htr hseed)) fun r ↦ ?_
     rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
     · exact costE_throw _ _
     · exact costE_pure _ _
@@ -756,18 +797,19 @@ theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
 
 theorem mid2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (hv1 : (c1Shape deployment.shape).Valid) (x : B2 deployment.shape)
-    (hx : c1Shape x.trace.shape = c1Shape deployment.shape) (c2com : LeanPcs.Commitment) :
+    (hx : c1Shape x.trace.shape = c1Shape deployment.shape ∧ x.seed.length = 32 ∧ x.ch.state.length = 32 ∧
+      x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12) (c2com : LeanPcs.Commitment) :
     CostE (mid2 deployment x c2com)
       (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + 0)) := by
   unfold mid2
-  refine costE_bind (costE_lift (hF.backCost _ hd _ _ _ _ _ _ _ _ _ _)) fun r' ↦ ?_
+  refine costE_bind (costE_lift (hF.backCost _ hd _ _ _ _ _ _ _ _ _ _ hx.2.1 hx.2.2.1 hx.2.2.2)) fun r' ↦ ?_
   rcases r' with ⟨_ | ⟨order, point⟩, ch'⟩
   · exact costE_throw _ _
   dsimp only
-  have hv1' : (c1Shape x.trace.shape).Valid := by rw [hx]; exact hv1
+  have hv1' : (c1Shape x.trace.shape).Valid := by rw [hx.1]; exact hv1
   have := openingWith_cost hv1' x.c1 point
   have e : openCost LeanVM.Prover.grindTries (c1Shape x.trace.shape) =
-      openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) := by rw [hx]
+      openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) := by rw [hx.1]
   rw [e] at this
   exact costE_bind (costE_lift this) fun _ ↦ costE_pure _ _
 
@@ -789,12 +831,14 @@ theorem Pr_refused1_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
     (fun x : B2 deployment.shape ↦ c2Vector deployment.shape x.c2) (mid2 deployment)
     (fun x : B2 deployment.shape ↦ failOut x.choice .commit) (rest2 deployment)
     (c1Shape deployment.shape) (Refused 1)
-    (fun x : B2 deployment.shape ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧ (c2Shape deployment.shape x.c2).Valid) hv1
-    (fun _ hx ↦ hx.2)
+    (fun x : B2 deployment.shape ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧
+      (c2Shape deployment.shape x.c2).Valid ∧ x.seed.length = 32 ∧ x.ch.state.length = 32 ∧
+        x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12) hv1
+    (fun _ hx ↦ hx.2.1)
     (alwaysE_pre2 1 deployment adversary) (alwaysOk_pre2 hF deployment hd adversary)
     (fun x ↦ not_refused_failOut _ _ (by simp)) (fun x c ↦ alwaysE_mid2 1 deployment x c)
     (fun x c p a ↦ always_rest2 deployment x c p a) (pre2_cost hF deployment hd hQ)
-    (fun x hx c ↦ mid2_cost hF deployment hd hv1 x hx.1 c) hQs
+    (fun x hx c ↦ mid2_cost hF deployment hd hv1 x ⟨hx.1, hx.2.2⟩ c) hQs
 
 end Pi1.Complete
 

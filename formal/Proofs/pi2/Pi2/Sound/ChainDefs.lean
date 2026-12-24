@@ -10,7 +10,7 @@ public import Pi2.Sound.Good
 π2's verifier hashes its label (`fold.name ‖ iv ‖ claim`), then a chain of Keccak-256 messages, each the state its
 predecessor's answer leaves (`32` bytes) and the stream's segment since the last challenge, round `j`'s challenge
 read off its message's answer (`Pi1.challengeOf` of the state, `chalAtRate a 0`): `α, γ, t` then D8t's `ρ`
-(`roundCount`: 4) or S32's ten sumcheck challenges (13). Round `0`'s segment names `W`'s commitment, round `2`'s `Q`'s
+(`roundCount`: 4) or S32's `x` and `ρ` (5). Round `0`'s segment names `W`'s commitment, round `2`'s `Q`'s
 (`commitOfSeg`): as a π1 chain specification, `chainSpec`, whose lists and walk π2's chain reuses.
 
 **`roundBad`**: round `j`'s challenge in its bad set (`Pi2.Sound.BadSets`), from the stream read so far, the states
@@ -33,10 +33,10 @@ open Security.Recursion (Setup instanceAt)
 
 /-! ## The chain's rounds -/
 
-/-- The rounds of a fold's chain: `α, γ, t` and D8t's `ρ`, or S32's ten sumcheck challenges. -/
+/-- The rounds of a fold's chain: `α, γ, t` and D8t's `ρ`, or S32's `x` and `ρ`. -/
 def roundCount : Fold → ℕ
   | .values => 4
-  | .sumcheck => 13
+  | .block => 5
 
 /-- `W`'s shape at a fold's positions. -/
 def wShape0 (fold : Fold) : LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).1, Spec.Frame.logInvRate⟩
@@ -89,16 +89,12 @@ def foldValuesOf (s : Bytes) : Array E :=
 /-- D8t's `σ(t)`. -/
 def sigmaTOf (s : Bytes) : E := Pi1.scalarOfBytes (slice s 440 464)
 
-/-- S32's round `0` coefficients (`viewSumcheck`). -/
-def firstOf (s : Bytes) : List E := (List.range 3).map fun k ↦ Pi1.scalarOfBytes (slice s (248 + 24 * k) (272 + 24 * k))
+/-- S32's `P` coefficients (`viewBlock`). -/
+def coeffsOf (s : Bytes) : List E := (List.range 4).map fun k ↦ Pi1.scalarOfBytes (slice s (248 + 24 * k) (272 + 24 * k))
 
-/-- S32's later rounds' messages. -/
-def msgsOf (s : Bytes) : List (E × E) :=
-  (List.range 9).map fun k ↦
-    (Pi1.scalarOfBytes (slice s (320 + 48 * k) (344 + 48 * k)), Pi1.scalarOfBytes (slice s (344 + 48 * k) (368 + 48 * k)))
-
-/-- S32's sumcheck challenges, rounds `3 …` of the chain. -/
-def xsOf (sts : List Bytes) : List E := (List.range 10).map fun k ↦ chOf sts (3 + k)
+/-- S32's half row. -/
+def halfRowOf (s : Bytes) : Array E :=
+  ((List.range 16).map fun k ↦ Pi1.scalarOfBytes (slice s (344 + 24 * k) (368 + 24 * k))).toArray
 
 /-- **Round `j`'s challenge `c` in its bad set**, of what precedes it: the stream read `s`, the states `sts` of the
 rounds before, `W`'s words, and `Q`'s from round `3` on. -/
@@ -113,8 +109,9 @@ def roundBad (fold : Fold) (bad : BadSets) (inst : Instance) (statement : List E
       match fold with
       | .values => i = 0 ∧ bad.rho inst (scalarsOf statement s) W' (chOf sts 0) (chOf sts 1) Q' (chOf sts 2)
           (foldValuesOf s) (sigmaTOf s) c
-      | .sumcheck => i < 10 ∧ bad.x inst (scalarsOf statement s) W' (chOf sts 0) (chOf sts 1) Q' (chOf sts 2) i
-          (firstOf s) ((msgsOf s).take i) ((xsOf sts).take i) c
+      | .block => (i = 0 ∧ bad.x inst (scalarsOf statement s) W' (chOf sts 0) (chOf sts 1) Q' (chOf sts 2)
+          (coeffsOf s) c) ∨ (i = 1 ∧ bad.rhoBlock inst (scalarsOf statement s) W' (chOf sts 0) (chOf sts 1) Q'
+          (chOf sts 2) (coeffsOf s) (chOf sts 3) (halfRowOf s) c)
 
 /-- Round `j`'s bound on its bad challenges. -/
 def roundB : ℕ → ℕ
