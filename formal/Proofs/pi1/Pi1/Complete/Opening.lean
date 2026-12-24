@@ -73,6 +73,20 @@ theorem completenessExperiment_adversaryD :
   refine bind_congr fun _ ↦ bind_congr fun o ↦ ?_
   rcases o with _ | ⟨_, _, _⟩ <;> rfl
 
+/-- **The honest proof verifies**: under a permutation `g` that committed `words` and made the opening at `pt`,
+`verifyWith`'s folds succeed. -/
+theorem verifyFolds_honest (g : KeccakState → KeccakState) {sh : LeanPcs.Shape} (hs : sh.Valid)
+    (words : Vector K (2 ^ sh.n)) {c : LeanPcs.Prover.Committed sh}
+    (hc : LeanPcs.Prover.commit (M := Id) g sh words = some c) (pt : Vector E sh.n) {pf}
+    (hp : (LeanPcs.Complete.proveLog (M := Id) g c pt LeanVM.Prover.grindTries).1 = some pf) :
+    (LeanPcs.verifyFoldsWith (M := Id) g sh c.commitment (c.claimAt pt) pf).isSome = true := by
+  have hprove : LeanPcs.Prover.prove (M := Id) g c pt = some pf := by
+    rw [← LeanPcs.Complete.fst_proveLog]
+    exact hp
+  obtain ⟨folds, hfolds⟩ := LeanPcs.Complete.verifyFoldsWith_prove g hs words hc pt hprove
+  rw [hfolds]
+  rfl
+
 /-- **An honest opening is rejected at most as often as in leanPCS's completeness experiment.** -/
 theorem honestOpeningD_le (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid Qpost : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
@@ -139,20 +153,12 @@ theorem honestOpeningD_le (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid
   rw [evalK_commit] at hc
   have hp := lazy_evalK _ (gOf r6.2) r3.2 r4 hr4 hg4
   rw [evalK_proveLog] at hp
-  have hprove : LeanPcs.Prover.prove (M := Id) (gOf r6.2) c r3.1.2 = some pf := by
-    rw [← LeanPcs.Complete.fst_proveLog]
-    change (LeanPcs.Complete.proveLog (M := Id) (gOf r6.2) c r3.1.2
-      LeanVM.Prover.grindTries).1 = some pf
-    rw [hp]
-    exact hpf
-  obtain ⟨folds, hfolds⟩ :=
-    LeanPcs.Complete.verifyFoldsWith_prove (gOf r6.2) hvb (words r1.1) hc r3.1.2 hprove
   have hv6 := lazy_evalK _ (gOf r6.2) r5.2 r6 hr6' (gOf_agrees _)
   rw [evalK_verifyWith] at hv6
   rw [← hv6]
   change ¬ (LeanPcs.verifyFoldsWith (M := Id) (gOf r6.2) (shape r1.1) c.commitment (c.claimAt r3.1.2)
     pf).isSome = false
-  rw [hfolds]
+  rw [verifyFolds_honest (gOf r6.2) hvb (words r1.1) hc r3.1.2 (by rw [hp]; exact hpf)]
   simp
 
 /-- The completeness adversary makes `pre`'s calls, then `mid`'s. -/
