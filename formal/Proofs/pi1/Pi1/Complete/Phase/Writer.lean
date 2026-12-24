@@ -108,12 +108,6 @@ theorem wcost_map {α β : Type} (g : α → β) {p : WriterM Rpm.Comp α} {S W 
   rw [map_eq_bind_pure_comp]
   exact h
 
-theorem wcost_ite {α : Type} (P : Prop) [Decidable P] {p q : WriterM Rpm.Comp α} {S W C : Nat} (hp : WCost p S W C)
-    (hq : WCost q S W C) : WCost (if P then p else q) S W C := by
-  split
-  · exact hp
-  · exact hq
-
 /-! ## The operations -/
 
 theorem pending_write (c : KeccakChannel) (b : Bytes) : pending (c.write b) ≤ pending c + b.length := by
@@ -130,7 +124,7 @@ theorem wcost_writeBytes (b : Bytes) {W : Nat} (h : b.length ≤ W) :
   omega
 
 theorem wcost_send (x : E) : WCost (send x : WriterM Rpm.Comp Unit) 0 24 0 :=
-  wcost_writeBytes _ (le_of_eq (length_scalarBytes x))
+  wcost_writeBytes _ (le_of_eq (Pi1.Bytes.length_scalarBytes x))
 
 theorem wcost_sendRoot (root : Bytes) {W : Nat} (h : root.length ≤ W) :
     WCost (sendRoot root : WriterM Rpm.Comp Unit) 0 W 0 :=
@@ -190,15 +184,6 @@ theorem wcost_lift {α : Type} {x : Rpm.Comp α} {C : Nat} (h : Calls x C) :
 theorem wcost_get : WCost (get : WriterM Rpm.Comp KeccakChannel) 0 0 0 := fun c u hs hu ↦ ⟨trivial, ⟨hs, by omega⟩⟩
 
 /-! ## Loops -/
-
-/-- `forM` of a list, each step within the same costs. -/
-theorem wcost_forM {α : Type} (f : α → WriterM Rpm.Comp PUnit) {S W C : Nat} (hf : ∀ a, WCost (f a) S W C) :
-    ∀ l : List α, WCost (l.forM f) (l.length * S) (l.length * W) (l.length * C)
-  | [] => by simpa using wcost_pure ()
-  | a :: l => by
-    show WCost (f a >>= fun _ ↦ l.forM f) _ _ _
-    refine (wcost_bind (hf a) fun _ ↦ wcost_forM f hf l).mono ?_ ?_ ?_ <;>
-      simp only [List.length_cons, Nat.succ_mul] <;> omega
 
 /-- `forIn` of a list, each step within the same costs. -/
 theorem wcost_forIn {α β : Type} (f : α → β → WriterM Rpm.Comp (ForInStep β)) {S W C : Nat}

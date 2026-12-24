@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Arithmetization/Completeness/MessagesBase.lean` (the leanerVM-`mumbai`-based
+-- Ported from `formal/Lv42/Lv42/Arithmetization/Completeness/MessagesBase.lean` (the leanerVM-`mumbai`-based
 -- tree) onto leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Completeness.MessagesBase
@@ -104,10 +104,6 @@ theorem bytecodeMsg_toArray {F : Type} (b : BytecodeMsg F) :
 def rowSends (c : Component K) (env : Environment K) : List (String × Array K) :=
   (c.rowOperations.interactions.map (AbstractInteraction.eval env)).map
     fun i ↦ (i.channel.name, i.msg)
-
-/-- The raw row of a `JUMP` row: its twelve columns, then the local witnesses `w` (the inverse of
-the condition) and `b` (its indicator). -/
-def jumpRaw (r : JumpRow K) (w b : K) : Array K := rawRow r ++ #[w, b]
 
 /-- Reading the row's variable at any environment whose first cells are the row, and whatever
 follows, gives back the row. -/
@@ -280,14 +276,5 @@ theorem bytecode_sends_gen (x : Var BytecodeRow K) (env : Environment K) (n : �
   obtain ⟨idx, cntFin, opcode, op⟩ := x
   simp only [Operations.interactionValues, circuit_norm, bytecodeTable, AbstractInteraction.eval,
     Vector.toArray_map, bytecodeMsg_toArray, -BitVec.reduceNeg]
-
-/-- The sends of the verifier: the push of the initial state and the pull of the final one, in
-every environment. -/
-theorem verifier_sends (prog : Program) (env : Environment K) :
-    rowSends (component (leanIsaVerifier prog)) env =
-      [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.finalPc, 1])] := by
-  unfold rowSends
-  simp only [circuit_norm, leanIsaVerifier, AbstractInteraction.eval,
-    Vector.toArray_map, regs_toArray, -BitVec.reduceNeg]
 
 end Lv42.Arithmetization

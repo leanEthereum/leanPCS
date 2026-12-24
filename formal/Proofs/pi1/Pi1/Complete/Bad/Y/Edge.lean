@@ -82,23 +82,9 @@ theorem sparse_yEdge (shape : Spec.Pi1.Shape) :
 def YCol (deployment : Deployment) : EdgeBad := fun E x y ↦
   YEdge deployment.shape E x y ∨ CapChain E x y ∨ CapOutColl E x y
 
-/-- **`YCol` is sparse with `2^1434 + L · 2^1090`.** -/
-theorem sparse_yCol (deployment : Deployment) : SparseLen (YCol deployment) fun L ↦ 2 ^ 1434 + L * 2 ^ 1090 :=
-  ((sparse_yEdge deployment.shape).or (sparseLen_capChain.or sparseLen_capOutColl)).mono fun L ↦ by
-    have h1 : (2 : ℕ) ^ 1090 = 4 * 2 ^ 1088 := by norm_num
-    have h2 : (2 : ℕ) ^ 1433 + 3 * 2 ^ 1088 ≤ 2 ^ 1434 := by norm_num
-    rw [h1]
-    generalize (2 : ℕ) ^ 1088 = c at h2 ⊢
-    generalize (2 : ℕ) ^ 1433 = a at h2 ⊢
-    generalize (2 : ℕ) ^ 1434 = b at h2 ⊢
-    nlinarith [Nat.zero_le (L * c)]
-
 end Pi1.Complete.Bad
 
 end
 
 /-- info: 'Pi1.Complete.Bad.sparse_yEdge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.sparse_yEdge
-
-/-- info: 'Pi1.Complete.Bad.sparse_yCol' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.sparse_yCol

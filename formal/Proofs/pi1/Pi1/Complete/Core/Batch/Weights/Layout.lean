@@ -3,6 +3,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Weights.Entry
+public import Pi1.Ids.EvalHeap
 
 /-!
 # The layouts' blocks
@@ -133,11 +134,6 @@ def c2VarsOf (h : ℕ) (cc : List ℕ) (lc : List (ℕ × List ℕ)) : Column �
   | .leafQuotient block chunk => ((lc.lookup block).getD []).getD chunk 0
   | _ => 0
 
-theorem getD_of_mem_zipIdx {α : Type} {l : List α} {x : α} {i : ℕ} (d : α) (h : (x, i) ∈ l.zipIdx) :
-    l.getD i d = x := by
-  rw [List.mem_zipIdx_iff_getElem?] at h
-  simp [List.getD_eq_getElem?_getD, h]
-
 theorem lookup_of_mem_nodup {β : Type} : ∀ {l : List (ℕ × β)} {k : ℕ} {v : β}, (l.map Prod.fst).Nodup →
     (k, v) ∈ l → l.lookup k = some v
   | [], _, _, _, h => by simp at h
@@ -159,11 +155,11 @@ theorem functional_c2 (h : ℕ) (cc : List ℕ) (lc : List (ℕ × List ℕ)) (h
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
       rcases he with rfl | rfl | rfl <;> rfl
     · obtain ⟨⟨x, c⟩, hx, rfl⟩ := List.mem_map.mp he
-      exact (getD_of_mem_zipIdx 0 hx).symm
+      exact (Pi1.Ids.getD_of_mem_zipIdx 0 hx).symm
   · obtain ⟨⟨block, sizes⟩, hb, he⟩ := List.mem_flatMap.mp he
     obtain ⟨⟨y, chunk⟩, hy, rfl⟩ := List.mem_map.mp he
     show y = ((lc.lookup block).getD []).getD chunk 0
-    rw [lookup_of_mem_nodup hn hb, Option.getD_some, getD_of_mem_zipIdx 0 hy]
+    rw [lookup_of_mem_nodup hn hb, Option.getD_some, Pi1.Ids.getD_of_mem_zipIdx 0 hy]
 
 /-! ## The leaf blocks are distinct -/
 

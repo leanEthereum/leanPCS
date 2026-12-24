@@ -99,10 +99,6 @@ theorem rowsAt_qflock (trace : Trace) :
 /-- **`LinInitHolds`**: the lincheck's first sum on every trace's `q_flock`. -/
 theorem linInitHolds : LinInitHolds := linInitHolds_of_rows fun trace _ ↦ rowsAt_qflock trace
 
-/-- **Flock's completeness in the glue's form**, given the zerocheck's first sum (`ZcInitHolds`). -/
-theorem flockComplete_of_zcInit (hZ : ZcInitHolds) : Glue.FlockComplete :=
-  flockComplete_of qflockSize hZ linInitHolds
-
 end Pi1.Complete.FlockCore.RowsProof
 
 end
@@ -112,6 +108,3 @@ end
 
 /-- info: 'Pi1.Complete.FlockCore.RowsProof.linInitHolds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.linInitHolds
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.flockComplete_of_zcInit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.flockComplete_of_zcInit

@@ -14,14 +14,15 @@ import all Init.Data.String.Pattern.Basic
 import all Init.Data.String.Pattern.String
 import all Init.Data.Repr
 import all Init.Data.ToString.Basic
+public import Pi1.Ids.Cvec
 
 /-!
 # The stacks' column lists
 
 Each commitment's column list (`Pi1.Ids.columnsOf`) names each column once (`nodup_columnsOf`): `C1`'s keys do not depend
-on the shape (`c1Columns_fst`, by the kernel at one shape), `C2`'s by fork R7's `c2Columns_nodup` with the leaf blocks
+on the shape (`c1Columns_fst`, by the kernel at one shape), `C2`'s by `c2Columns_nodup` with the leaf blocks
 distinct, the setup's two. A column listed once with its variables (**`ColIn`**) has aligned blocks in its layout
-(`colBlocks_of_colIn`, by fork D3's `colBlocks_new`), and its layout's variables for it are at most its own
+(`colBlocks_of_colIn`, by `colBlocks_new`), and its layout's variables for it are at most its own
 (`lv_le_colV`). Where the relations' columns sit: `colIn_table`, `colIn_inverse`, `colIn_memory`, …
 -/
 
@@ -82,17 +83,13 @@ theorem table_mem {tab : Table} (h : tab ∈ tables) : tab.opcode < 6 ∧ tables
   simp only [tables, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, rfl⟩
 
-theorem getD_tables_mem {o : ℕ} (ho : o < 6) : tables.getD o default ∈ tables := by
-  rw [List.getD_eq_getElem _ _ (by rw [tables_lengthE]; exact ho)]
-  exact List.getElem_mem _
-
 theorem colIn_table {X : Shape} {o c : ℕ} (ho : o < 6) (hc : c < (tables.getD o default).width) :
     ColIn X (.table o c) := by
   refine ⟨false, ?_⟩
   show (Column.table o c, X.heights.getD o 0, false) ∈ c1Columns X
   unfold c1Columns
   apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
-  refine List.mem_flatMap.mpr ⟨tables.getD o default, getD_tables_mem ho, ?_⟩
+  refine List.mem_flatMap.mpr ⟨tables.getD o default, Pi1.Ids.tables_mem ho, ?_⟩
   apply List.mem_append_left
   refine List.mem_map.mpr ⟨c, List.mem_range.mpr hc, ?_⟩
   rw [tables_opcodeE o ho]
@@ -102,7 +99,7 @@ theorem colIn_inverse {X : Shape} {o : ℕ} (ho : o < 6) : ColIn X (.inverse o) 
   show (Column.inverse o, X.heights.getD o 0, false) ∈ c1Columns X
   unfold c1Columns
   apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
-  refine List.mem_flatMap.mpr ⟨tables.getD o default, getD_tables_mem ho, ?_⟩
+  refine List.mem_flatMap.mpr ⟨tables.getD o default, Pi1.Ids.tables_mem ho, ?_⟩
   apply List.mem_append_right
   rw [tables_opcodeE o ho]
   exact List.mem_singleton_self _

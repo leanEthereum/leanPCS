@@ -43,12 +43,6 @@ theorem esum_cons (a : E) (l : List E) : UniStatement.esum (a :: l) = a + UniSta
   simp only [UniStatement.esum, List.foldl_cons, zero_add]
   exact foldl_add l a
 
-theorem esum_append (l₁ l₂ : List E) :
-    UniStatement.esum (l₁ ++ l₂) = UniStatement.esum l₁ + UniStatement.esum l₂ := by
-  induction l₁ with
-  | nil => simp [UniStatement.esum]
-  | cons a l ih => rw [List.cons_append, esum_cons, esum_cons, ih, add_assoc]
-
 /-- A list's slice summed: a range's sum of its entries, read by `getD`. -/
 theorem esum_take_drop (l : List E) (k n : Nat) :
     UniStatement.esum ((l.drop k).take n) = UniStatement.esum ((List.range' k n).map fun i ↦ l.getD i 0) := by

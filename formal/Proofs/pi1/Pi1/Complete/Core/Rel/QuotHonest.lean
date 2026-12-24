@@ -236,8 +236,8 @@ theorem jump_row {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput 
   rw [hrow _ jump_idx.1, hrow _ jump_idx.2.1, hrow _ jump_idx.2.2] at h
   simp only [List.cons.injEq, and_true] at h
   obtain ⟨h1, h2⟩ := h
-  rw [← ofK_mul', ← ofK_add', ← ofK_zero'] at h1
-  rw [← ofK_one', ← ofK_add', ← ofK_mul', ← ofK_zero'] at h2
+  rw [← ofK_mul', ← FlockSound.Uni.tx_ofK_add, ← ofK_zero'] at h1
+  rw [← ofK_one', ← FlockSound.Uni.tx_ofK_add, ← ofK_mul', ← ofK_zero'] at h2
   exact ⟨ofK_injective h1, ofK_injective h2⟩
 
 /-- **The lane copies** on every row: each lane is its `q_flock` word plus its offset. -/

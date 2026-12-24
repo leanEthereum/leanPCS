@@ -115,18 +115,6 @@ theorem card_sumBad_le (d : ℕ) : ∀ (m : ℕ) (w : Fin m → Option F) (Φ : 
     · simp only [sumBad, Fin.cases_succ]
       exact card_sumBad_le d m _ _ _ _ (hΦ.cons _) j
 
-/-- Round `j`'s bad challenges depend on the challenges before `j` only. -/
-theorem sumBad_congr (d : ℕ) : ∀ (m : ℕ) (w : Fin m → Option F) (Φ : (Fin m → F) → F)
-    (q : Fin m → F[X]) (χ χ' : Fin m → F) (j : Fin m), (∀ i : Fin m, i.val < j.val → χ i = χ' i) →
-    sumBad d m w Φ q χ j = sumBad d m w Φ q χ' j
-  | 0, _, _, _, _, _, j, _ => j.elim0
-  | m + 1, w, Φ, q, χ, χ', j, h => by
-    refine Fin.cases (fun _ ↦ ?_) (fun j h ↦ ?_) j h
-    · simp only [sumBad, Fin.cases_zero]
-    · simp only [sumBad, Fin.cases_succ]
-      rw [h 0 (Nat.succ_pos _)]
-      exact sumBad_congr d m _ _ _ _ _ j fun i hi ↦ h i.succ (by simpa using hi)
-
 end Bad
 
 /-- The run's claims: `c₀`, then each message at its challenge. -/
@@ -249,3 +237,15 @@ theorem sumcheck_sound [Fintype F] [DecidableEq F] {d m : ℕ} {w : Fin m → Op
 end FlockSound
 
 end
+
+/-- info: 'FlockSound.sumcheck_escape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms FlockSound.sumcheck_escape
+
+/-- info: 'FlockSound.sumcheck_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms FlockSound.sumcheck_sound
+
+/-- info: 'FlockSound.card_sumBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms FlockSound.card_sumBad_le

@@ -9,7 +9,7 @@ public import Pi1.Flock.Bridge.Pure
 
 `vrun g v st`: the verifier's computation `v` in `Spec.Pi1.ChannelM Id` over the function `g`, from the channel
 `st`: its result (or error) and the channel it leaves. On a stream `S` the honest writer wrote, the reader sits at
-the writer's state (`KeccakChannel.on c S Z`, fork P's `Sync.lean`); each read returns the written value and each
+the writer's state (`KeccakChannel.on c S Z`, `Sync.lean`); each read returns the written value and each
 draw the writer's challenge, and the reader moves to the writer's next state (`vrun_nextScalar`, `vrun_sample`). The
 writer's operations, run in `Id`, keep `Written` and extend the stream (`Prefix`).
 -/
@@ -116,9 +116,6 @@ theorem Pre.of_write {c : KeccakChannel} {b : Bytes} {S : Bytes} (h : Pre (c.wri
 
 theorem Pre.of_sample {c : KeccakChannel} {S : Bytes} (h : Pre (Id.run (c.sampleWith (pg g))).2 S) : Pre c S := by
   unfold Pre at *; rwa [sampleWith_stream] at h
-
-theorem Pre.sample {c : KeccakChannel} {S : Bytes} (h : Pre c S) : Pre (Id.run (c.sampleWith (pg g))).2 S := by
-  unfold Pre at *; rwa [sampleWith_stream]
 
 /-- `send` of each scalar: the stream the scalars' bytes. -/
 theorem wrun_sendAll (xs : List E) (c : KeccakChannel) :

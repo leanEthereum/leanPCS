@@ -3,12 +3,13 @@ module
 
 public import Pi1.Complete.Core.Rel.Assemble.Used.Active
 public import Pi1.Ids.EvalTables
+public import Pi1.Ids.Cvec
 
 /-!
 # A table's part at `t`
 
 The verifier's part of table `o` (`tablePartE` on the prover's values at `t`) has its pull and push the products of the
-flushes' fingerprints at the columns at `t` (WP-π1s3's `Pi1.Ids.tablePartE_spec`, its relations holding by R2's
+flushes' fingerprints at the columns at `t` (`Pi1.Ids.tablePartE_spec`, its relations holding by R2's
 `tablePart_holds`); the columns at `t` are their polynomials' (`hcol_honest`), and every monomial of the tables'
 flushes has degree at most two (`lowDeg`), so the fingerprints are `prodP`'s at `t` (**`part_eval`**).
 -/
@@ -91,7 +92,7 @@ theorem foldl_mul_prod {α : Type} (g : α → E) : ∀ (l : List α) (a : E),
 
 /-! ## The relations' evaluation -/
 
-/-- The honest stacks' columns, as WP-π1s3's evaluation. -/
+/-- The honest stacks' columns, as evaluation. -/
 def evOf (st : Stacks) : Column → List E → E := fun col pt ↦ columnAt (st col.commitment) col pt
 
 theorem relHolds_of (st : Stacks) (rel : Relation E)
@@ -111,10 +112,6 @@ section Part
 
 variable {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
 
-theorem tables_getD_mem {o : ℕ} (ho : o < 6) : tables.getD o default ∈ tables := by
-  rw [List.getD_eq_getElem _ _ (by rw [Pi1.Ids.tables_lengthE]; exact ho)]
-  exact List.getElem_mem _
-
 theorem parts_getElem! (F : Table → TablePart E) {o : ℕ} (ho : o < 6) :
     (tables.map F).toArray[o]! = F (tables.getD o default) := by
   have hl : o < (tables.map F).length := by rw [List.length_map, Pi1.Ids.tables_lengthE]; exact ho
@@ -132,7 +129,7 @@ theorem part_eval (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
         (prodP (tables.getD o default).flushes.push (eqTableE alphas) beta
           fun c ↦ memPoly (trace.shape.heights.getD o 0) ((honestColumns trace o).getD c #[])).eval t := by
   set a := tables.getD o default with hadef
-  have ha : a ∈ tables := tables_getD_mem ho
+  have ha : a ∈ tables := Pi1.Ids.tables_mem ho
   have hop : a.opcode = o := Pi1.Ids.tables_opcodeE o ho
   set w := digitsAt trace.shape t
   set r := trace.shape.heights.getD o 0

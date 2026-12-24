@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Arithmetization/Tables/Jump.lean` (the leanerVM-`mumbai`-based tree) onto
+-- Ported from `formal/Lv42/Lv42/Arithmetization/Tables/Jump.lean` (the leanerVM-`mumbai`-based tree) onto
 -- leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Tables.Jump
@@ -249,78 +249,5 @@ def jumpTable : GeneralFormalCircuit K JumpRow Regs where
     rw [hw, hb]
     exact ⟨(flags_complete _).1, (flags_complete _).2, entryOk_entry (.jump _ _ _),
       hc, hd, hf⟩
-
-/-! ## The witness discipline -/
-
-/-- A witness program's conditional on a decided field equality is the conditional on the
-equality of the evaluations. Applied before `circuit_norm` descends into the `decide` (the `↓`
-below): rewriting underneath a `decide` leaves its `Decidable` instance behind, an ill-typed
-term no later rewrite can touch. -/
-private theorem ite_feq {α : Type} (ctx : Witgen.Ctx K) (x y : Witgen.FExpr K) (a b : α) :
-    (if (Witgen.BExpr.feq x y).eval ctx = true then a else b) =
-      if x.eval ctx = y.eval ctx then a else b := by
-  simp only [Witgen.BExpr.eval_feq_iff]
-
-/-- A prover environment uses the two local witnesses of a `JUMP` row exactly when slot
-`offset` is the honest inverse and slot `offset + 1` the honest indicator of the condition. -/
-theorem jump_env_iff (env : ProverEnvironment K) (offset : ℕ) (r : Var JumpRow K) :
-    env.UsesLocalWitnessesCompleteness offset ((jumpTable.main r).operations offset) ↔
-      env.get offset = (if (eval env r).vcond = 0 then 0 else (eval env r).vcond⁻¹) ∧
-        env.get (offset + 1) = (if (eval env r).vcond = 0 then 0 else 1) := by
-  -- As `circuit_proof_start` does: the row destructured into its columns, the table unfolded
-  -- by `dsimp` (unfolding it by `simp` exhausts the recursion depth), then `circuit_norm`,
-  -- with `ite_feq` reading the witness programs' `Bool` conditions back as propositions before
-  -- the descent.
-  obtain ⟨pc, fp, oc, od, of, vcond, vpc, vfp, rc, rd, rf, rbc⟩ := r
-  dsimp only [jumpTable]
-  simp only [↓ite_feq, circuit_norm, memRead, bytecodeRead, -BitVec.reduceNeg]
-  -- The two sides differ only in the instance paths of `K`'s field structure.
-  exact Iff.rfl
-
-/-- The honest prover environment of a `JUMP` row over `data`: slot `0` the inverse `w`, slot
-`1` the indicator `b`, as the two witness programs compute them; the data; no hints. -/
-def jumpEnv (data : ProverData K) (r : JumpRow K) : ProverEnvironment K :=
-  ⟨⟨fun j ↦ if j = 0 then (if r.vcond = 0 then 0 else r.vcond⁻¹)
-      else if j = 1 then (if r.vcond = 0 then 0 else 1) else 0, data⟩, default⟩
-
-/-! ## Rows from executions -/
-
-/-- The row of an execution of `JUMP o_c o_d o_f` from `(pc, fp)` over the image `mem`: the
-registers, the operands, the three low limbs read back from the image, and the counts as
-parameters. Noncomputable: it reads the image. -/
-noncomputable def jumpRowOf {κ : ℕ} (mem : MemImage κ) (pc fp oc od of rc rd rf rbc : K) :
-    JumpRow K :=
-  ⟨pc, fp, oc, od, of, (mem.limbsAt (fp * oc))[0], (mem.limbsAt (fp * od))[0],
-    (mem.limbsAt (fp * of))[0], rc, rd, rf, rbc⟩
-
-/-- A valid execution of `JUMP o_c o_d o_f` is represented by `jumpRowOf`, with any counts: the
-honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
-theorem jumpRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp oc od of : K} {next : Regs K}
-    (hexec : execute mem ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K) :
-    JumpRefines mem (jumpRowOf mem pc fp oc od of rc rd rf rbc) next := by
-  have h := hexec
-  simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨c, hc, d, hd, f, hf, u, hu, -⟩ := h
-  obtain ⟨hcK, hdK, hfK⟩ := guard_eq_some hu
-  refine ⟨⟨?_, ?_, ?_⟩, hexec⟩
-  · show mem.read (fp * oc) = some (E.ofLimbs (mem.limbsAt (fp * oc))[0] 0 0)
-    rw [MemImage.limbsAt_getElem_zero hc, ofLimbs_of_isInK hcK]; exact hc
-  · show mem.read (fp * od) = some (E.ofLimbs (mem.limbsAt (fp * od))[0] 0 0)
-    rw [MemImage.limbsAt_getElem_zero hd, ofLimbs_of_isInK hdK]; exact hd
-  · show mem.read (fp * of) = some (E.ofLimbs (mem.limbsAt (fp * of))[0] 0 0)
-    rw [MemImage.limbsAt_getElem_zero hf, ofLimbs_of_isInK hfK]; exact hf
-
-/-- Every valid `JUMP` execution has a satisfying row, witnesses included, from the execution
-alone: the constraints of `main` hold of `jumpRowOf` in its honest environment over the data. -/
-theorem jump_exec_complete {data : ProverData K} {pc fp oc od of : K} {next : Regs K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K) :
-    ConstraintsHold.Completeness
-      (jumpEnv data (jumpRowOf (imageOf data).2 pc fp oc od of rc rd rf rbc))
-      ((jumpTable.main
-        (const (jumpRowOf (imageOf data).2 pc fp oc od of rc rd rf rbc))).operations 0) :=
-  (jumpTable.completeness 0 (jumpEnv data _) (const _)
-    -- `jumpEnv` holds the honest inverse and indicator of the row's condition (`jump_env_iff`).
-    (by rw [jump_env_iff, ProvableType.eval_const_prover]; exact ⟨rfl, rfl⟩) _
-    ProvableType.eval_const_prover ⟨_, jumpRowOf_refines hexec rc rd rf rbc⟩).1
 
 end Lv42.Arithmetization

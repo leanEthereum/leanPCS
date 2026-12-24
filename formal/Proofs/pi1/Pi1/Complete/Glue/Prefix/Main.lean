@@ -214,7 +214,7 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.V
     (r2 ++ (o2 ++ (scalarsBytes vals ++ rest))))))) Z by rw [hstream]]
   rw [runC_bind, runC_counts_R g _ _ hlenh hw0, pure_bind]
   dsimp only
-  rw [runC_bind, runC_nextRoot_R g (hw0.write _) (Pi1.Graph.length_digestBytes _), pure_bind]
+  rw [runC_bind, runC_nextRoot_R g (hw0.write _) (Pi1.Bytes.length_digestBytes _), pure_bind]
   dsimp only
   rw [runC_bind, runC_nextScalar_R g ((hw0.write _).write _), pure_bind]
   dsimp only
@@ -225,7 +225,7 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.V
   rw [getElem!_eq_getD, show keccakR1csLogSize + deployment.shape.heights.getD opSha3 0 =
     keccakR1csLogSize + s.trace.shape.heights.getD opSha3 0 by rw [hheights], runC_bind, hver, pure_bind]
   dsimp only
-  rw [runC_bind, runC_nextRoot_R g hwF (Pi1.Graph.length_digestBytes _), pure_bind]
+  rw [runC_bind, runC_nextRoot_R g hwF (Pi1.Bytes.length_digestBytes _), pure_bind]
   dsimp only
   rw [runC_bind, runC_nextScalar_R g (hwF.write _), pure_bind]
   dsimp only

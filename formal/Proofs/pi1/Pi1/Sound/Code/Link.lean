@@ -149,9 +149,6 @@ end Shape
 
 /-! ## The chain program's run, unrolled -/
 
-/-- A round with no root of the transcript. -/
-def toRound (r : List E × List E) : UMsg × List E := ((none, r.1), r.2)
-
 theorem layout_plain (shape : Shape) (j : Nat) (h0 : 1 ≤ j) (h1 : j < c2Round shape) :
     (layout shape).ints j = 0 ∧ (layout shape).pre j = 0 ∧ (layout shape).draw j = .plain := by
   simp [layout, show j ≠ 0 by omega, show j ≠ c2Round shape by omega, h1]
@@ -584,16 +581,6 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
     List.getD_cons_succ, List.getD_cons_zero]
   simp only [heapBlockStepE_fields, finalE.valsChalOf, Function.comp_def, List.headD_cons, Prod.mk.eta, List.map_id'',
     List.map_id']
-
-
-
-
-
-
-
-
-
-
 
 
 /-- **π1-rec4's verifier runs as its chain program**, at the reference shapes (128 and 8 signatures): `reduce` is

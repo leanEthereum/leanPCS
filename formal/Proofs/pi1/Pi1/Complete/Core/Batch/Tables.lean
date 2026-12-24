@@ -37,10 +37,6 @@ structure TabsAt (P : ProdSum) (r : List E) (t : Spec.Pi1.Prover.BatchTables) : 
   vals : ∀ k < P.n, 0 < t.vars.getD k 0 → t.vars.getD k 0 ≤ r.length →
     t.values.getD k 0 = foldAll (P.B k) (r.take (t.vars.getD k 0)) 0
 
-theorem getD_map_arr {α β : Type} (a : Array α) (f : α → β) (k : ℕ) (d : α) (hk : k < a.size) :
-    (a.map f).getD k (f d) = f (a.getD k d) := by
-  simp [Array.getD_eq_getD_getElem?, hk]
-
 theorem getD_ofFn_E {n : ℕ} (f : Fin n → E) (i : ℕ) (hi : i < n) :
     (Array.ofFn f).getD i 0 = f ⟨i, hi⟩ := by
   simp [Array.getD_eq_getD_getElem?, hi]

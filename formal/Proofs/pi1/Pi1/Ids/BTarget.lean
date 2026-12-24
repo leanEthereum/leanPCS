@@ -37,11 +37,9 @@ theorem squareNE_eq_sqn : ∀ (x : E) (k : ℕ), squareNE x k = UniStatement.sqn
 theorem conjugate_eq_flock (c : E) (j : ℕ) : conjugate c j = UniStatement.Flock.conjugate c j :=
   frob_eq_sqn c (2 ^ j)
 
-theorem gen_eq_gen : Spec.Pi1.gen = UniStatement.gen := rfl
-
 theorem intoSubfield_eq (j : ℕ) : intoSubfield Spec.Pi1.gen j = UniStatement.Flock.intoSubfield UniStatement.gen j := by
   unfold intoSubfield UniStatement.Flock.intoSubfield
-  rw [epow_eq]
+  rw [UniSound.epow_eq_pow]
   rfl
 
 theorem theta_getD (j : ℕ) : theta.getD j 0 = UniStatement.Flock.towerTheta.getD j 0 := by
@@ -117,7 +115,7 @@ theorem leaves_eq : leaves = UniStatement.Flock.towerLeaves := by
   have hk : Spec.Pi1.Tower.kBits = 64 := rfl
   have hs : stages = 6 := rfl
   rw [hk, hs, show (List.range 6).reverse = [5, 4, 3, 2, 1, 0] from rfl, show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl]
-  simp only [List.foldl_cons, List.foldl_nil, splitLevel_eq, epow_eq]
+  simp only [List.foldl_cons, List.foldl_nil, splitLevel_eq, UniSound.epow_eq_pow]
   rfl
 
 /-! ## The leaves' sums -/

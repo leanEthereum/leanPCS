@@ -65,15 +65,6 @@ theorem sum_range_list (n : ℕ) (f : ℕ → E) : ((List.range n).map f).sum = 
   | zero => simp
   | succ n ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
 
-/-- The loop of three sums (`do`-notation's state). -/
-theorem foldl_mprod (f₀ f₁ f₂ : ℕ → E) : ∀ (l : List ℕ) (x₀ x₁ x₂ : E),
-    l.foldl (fun (s : MProd E (MProd E E)) y ↦ ⟨s.1 + f₀ y, s.2.1 + f₁ y, s.2.2 + f₂ y⟩) ⟨x₀, x₁, x₂⟩ =
-      ⟨x₀ + (l.map f₀).sum, x₁ + (l.map f₁).sum, x₂ + (l.map f₂).sum⟩
-  | [], _, _, _ => by simp
-  | y :: l, x₀, x₁, x₂ => by
-    rw [List.foldl_cons, foldl_mprod f₀ f₁ f₂ l]
-    simp only [List.map_cons, List.sum_cons, add_assoc]
-
 /-- **The zerocheck round's message**: `G(0)`, `G(1)`, `G_∞` as sums. -/
 theorem roundMessage_eq (a b c w : Array E) :
     roundMessage a b c w =

@@ -81,40 +81,11 @@ theorem structuredTerminal_eq (zSkip : Option E) (rowLow chiIn chiInPrime s : Li
       | (split <;> rename_i h <;> simp only [h, ↓reduceIte])
       | (refine ite_congr₂ ?_ ?_ ?_ <;> with_unfolding_all rfl))
 
-/-- **The structured terminal on `E` is the walked one** (`KeccakFlock.Terminal.walkedTerminal`), at the shapes the
-verifier passes: at most 6 packing bits left to rounds, none only without a skip, `chi_in` and `chi_in'` of 11. -/
-theorem structuredTerminal_eq_walked (zSkip : Option E) (rowLow chiIn chiInPrime s : List E) (alpha : E)
-    (hrl : rowLow.length ≤ 6) (hz : zSkip = none → rowLow.length = 6) (hci : chiIn.length = 11)
-    (hcp : chiInPrime.length = 11) :
-    (structuredTerminal zSkip rowLow chiIn chiInPrime s alpha : ChannelM m E) =
-      pure (KeccakFlock.Terminal.walkedTerminal zSkip rowLow chiIn chiInPrime s alpha) := by
-  rw [structuredTerminal_eq, KeccakFlock.Core.structuredTerminal_eq_walked _ _ _ _ _ _ hrl hz hci hcp]
-
-/-- **The structured terminal on `E` is the bilinear form** of the Keccak-f block's matrices, with the `C = I`
-claim's and the constant position's terms. -/
-theorem structuredTerminal_eq_bilinear (zSkip : Option E) (rowLow chiIn chiInPrime s : List E) (alpha : E)
-    (hrl : rowLow.length ≤ 6) (hz : zSkip = none → rowLow.length = 6) (hci : chiIn.length = 11)
-    (hcp : chiInPrime.length = 11) :
-    (structuredTerminal zSkip rowLow chiIn chiInPrime s alpha : ChannelM m E) =
-      pure (KeccakFlock.Terminal.bilinear zSkip rowLow chiIn chiInPrime s alpha +
-        alpha * alpha * UniStatement.eqEval chiIn chiInPrime *
-          UniStatement.dot (UniStatement.Flock.rowLowWeights zSkip rowLow).2 s +
-        alpha * alpha * alpha * UniStatement.eqEval KeccakFlock.Terminal.constantBits chiInPrime * s.getD 0 0) := by
-  rw [structuredTerminal_eq, KeccakFlock.Core.structuredTerminal_eq_bilinear _ _ _ _ _ _ hrl hz hci hcp]
-
 end Pi1.Flock
 
 /-- info: 'Pi1.Flock.structuredTerminal_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi1.Flock.structuredTerminal_eq
-
-/-- info: 'Pi1.Flock.structuredTerminal_eq_walked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.structuredTerminal_eq_walked
-
-/-- info: 'Pi1.Flock.structuredTerminal_eq_bilinear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.structuredTerminal_eq_bilinear
 
 /-- info: 'Pi1.Flock.lagrangeWeights_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

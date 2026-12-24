@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Arithmetization/Tables/MulNative.lean` (the leanerVM-`mumbai`-based tree) onto
+-- Ported from `formal/Lv42/Lv42/Arithmetization/Tables/MulNative.lean` (the leanerVM-`mumbai`-based tree) onto
 -- leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Tables.MulNative
@@ -216,43 +216,5 @@ def mulTable : GeneralFormalCircuit K MulRow Regs where
     subst hvA hvB
     simp only [Vector.getElem_map] at hA hB hC ⊢
     exact ⟨entryOk_entry (.mulNative _ _ _), hA, hB, hC⟩
-
-/-! ## Rows from executions -/
-
-/-- The row of an execution of `MUL_NATIVE oA oB oC` from `(pc, fp)` over the image `mem`: the
-registers, the operands, the two operand words read back from the image, and the counts as
-parameters. Noncomputable: it reads the image. -/
-noncomputable def mulRowOf {κ : ℕ} (mem : MemImage κ) (pc fp oA oB oC rA rB rC rbc : K) :
-    MulRow K :=
-  ⟨pc, fp, oA, oB, oC, mem.limbsAt (fp * oA), mem.limbsAt (fp * oB), rA, rB, rC, rbc⟩
-
-/-- A valid execution of `MUL_NATIVE oA oB oC` is represented by `mulRowOf`, with any counts:
-the honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
-theorem mulRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp oA oB oC : K} {next : Regs K}
-    (hexec : execute mem ⟨pc, fp⟩ (.mulNative oA oB oC) = some next) (rA rB rC rbc : K) :
-    MulRefines mem (mulRowOf mem pc fp oA oB oC rA rB rC rbc) next := by
-  have h := hexec
-  simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨a, ha, b, hb, -⟩ := h
-  refine ⟨⟨?_, ?_⟩, hexec⟩
-  · show mem.read (fp * oA) = some (E.ofLimbs (mem.limbsAt (fp * oA))[0]
-      (mem.limbsAt (fp * oA))[1] (mem.limbsAt (fp * oA))[2])
-    rw [MemImage.ofLimbs_limbsAt ha]; exact ha
-  · show mem.read (fp * oB) = some (E.ofLimbs (mem.limbsAt (fp * oB))[0]
-      (mem.limbsAt (fp * oB))[1] (mem.limbsAt (fp * oB))[2])
-    rw [MemImage.ofLimbs_limbsAt hb]; exact hb
-
-/-- Every valid `MUL_NATIVE` execution has a satisfying row, from the execution alone: the
-constraints of `main` hold of `mulRowOf` in the row environment over the data. -/
-theorem mul_exec_complete {data : ProverData K} {pc fp oA oB oC : K} {next : Regs K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.mulNative oA oB oC) = some next)
-    (rA rB rC rbc : K) :
-    ConstraintsHold.Completeness (rowEnv data)
-      ((mulTable.main (const (mulRowOf (imageOf data).2 pc fp oA oB oC rA rB rC rbc))).operations
-        0) :=
-  (mulTable.completeness 0 (rowEnv data) (const _)
-    -- No witness slot: the row environment uses the local witnesses vacuously.
-    (by simp only [circuit_norm, mulTable, memRead, bytecodeRead, -BitVec.reduceNeg]) _
-    ProvableType.eval_const_prover ⟨_, mulRowOf_refines hexec rA rB rC rbc⟩).1
 
 end Lv42.Arithmetization

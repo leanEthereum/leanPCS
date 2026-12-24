@@ -3,7 +3,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The bus is `formal/Heap`'s.
 module
 
-public import Pi1.Rounds.Bus
+public import Pi1.Rounds.Piop
 public import Pi1.Flock.Core.Kronecker
 public import Pi1.Rounds.RecStatement
 public import Pi1.Heap.Realize
@@ -293,13 +293,6 @@ theorem expandCh_beta (ch : List E) : (expandCh ch).getD 4 0 = ch.getD 1 0 := by
 theorem expandCh_gamma (ch : List E) : (expandCh ch).getD 5 0 = ch.getD 2 0 := by
   simp [expandCh]
 
-/-- **`expandCh` agrees with the transcription**: its first four are `squares c 4`. -/
-theorem expandCh_take (c β γ : E) : (expandCh [c, β, γ]).take 4 = squares c 4 := by
-  have h := expandCh_alpha [c, β, γ]
-  rw [List.getD_cons_zero] at h
-  rw [squares_eq_ofFn, ← h]
-  simp [expandCh, List.ofFn_succ]
-
 namespace BusModel
 
 /-- Two challenges are `(c, β)`. -/
@@ -342,7 +335,3 @@ end
 /-- info: 'UniSound.squares_eq_ofFn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms UniSound.squares_eq_ofFn
-
-/-- info: 'UniSound.expandCh_take' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.expandCh_take

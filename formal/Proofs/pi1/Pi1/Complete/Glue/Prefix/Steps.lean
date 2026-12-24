@@ -152,7 +152,7 @@ theorem integerBytes_eq (v n : Nat) : integerBytes v n = beBytes n v := by
 /-- **An integer of at most 32 bits** reads back as itself. -/
 theorem beWord_integerBytes {v : Nat} (hv : v < 2 ^ 32) : beWord (integerBytes v 4) = v.toUInt64 := by
   apply UInt64.toNat_inj.mp
-  rw [Pi1.Graph.toNat_beWord, integerBytes_eq, Base.Evm.beNat_beBytes]
+  rw [Pi1.Bytes.toNat_beWord, integerBytes_eq, Base.Evm.beNat_beBytes]
   simp only [Nat.toUInt64, UInt64.toNat_ofNat']
   norm_num
   omega

@@ -241,7 +241,7 @@ theorem partNum_facts (part : ConstraintPart) (cols : Array (Array K)) (invVals 
       rw [eval_add, eval_mul, eval_C, eval_add, eval_mul, eval_mul, eval_C, eval_mul, eval_add, eval_one,
         hcolv _ (by simp [usedCols, hjj]) j hj, hcolv _ (by simp [usedCols, hjj]) j hj,
         hcolv _ (by simp [usedCols, hjj]) j hj,
-        ← ofK_mul', ← ofK_add', h1, ← ofK_one', ← ofK_add', ← ofK_mul', h2, ofK_zero', mul_zero, mul_zero, add_zero]
+        ← ofK_mul', ← FlockSound.Uni.tx_ofK_add, h1, ← ofK_one', ← FlockSound.Uni.tx_ofK_add, ← ofK_mul', h2, ofK_zero', mul_zero, mul_zero, add_zero]
   exact ⟨hdeg, hvan, hgetD⟩
 
 /-- **`Q_W`'s part of a table without lane copies is exact**: `JUMP`'s constraints hold on every row, the inverse

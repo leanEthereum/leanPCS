@@ -105,9 +105,6 @@ theorem linear_pi (a : Array UInt64) (h : a.size = 25) (s : ℕ) (hs : s < 25) :
     (fun i hi e ↦ pi_inj i (List.mem_range.mp hi) s hs e) (pi_lt s hs)]
   rw [thetaV_lane a h s hs]
 
-theorem piRhoTheta_size (a : Array UInt64) : (piRhoTheta a).size = 25 := by
-  simp [piRhoTheta, Spec.Pi1.Keccak.lanes]
-
 /-- **The block's linear part** at lane `π(s)`. -/
 theorem piRhoTheta_pi (a : Array UInt64) (s : ℕ) (hs : s < 25) :
     (piRhoTheta a)[keccakPi s]?.getD 0 = Keccak.rot (thetaS a s) (keccakRho.getD s 0) := by

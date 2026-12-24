@@ -120,15 +120,10 @@ theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : ch
 
 /-! ## The layouts -/
 
-theorem layoutOf_c1 (S : Shape) : Pi1.Complete.layoutOf (layoutsOf S) .c1 = StackLayout.new (c1Columns S) := rfl
-
 theorem layoutOf_c2 (S : Shape) :
     Pi1.Complete.layoutOf (layoutsOf S) .c2 = StackLayout.new (c2ColumnsOf S) := by
   show StackLayout.new (c2Columns S.heap.h (chunks (constraintCount S)) (Pi1.Ids.leafChunksOf S)) = _
   rw [Pi1.Ids.leafChunksOf_code]
-  rfl
-
-theorem layoutOf_setup (S : Shape) : Pi1.Complete.layoutOf (layoutsOf S) .setup = StackLayout.new (setupColumns S) :=
   rfl
 
 /-- **Every stack has variables**, at the reference shapes. -/
@@ -138,7 +133,7 @@ theorem vars_pos (hD : deployment.shape ∈ shapes) (c : Commitment) :
   have h3 : (StackLayout.new (setupColumns deployment.shape)).vars = (setupShape deployment.shape).n := rfl
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   cases c
-  · rw [layoutOf_c1, h1]
+  · rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1, h1]
     rcases hD with h | h <;> rw [h]
     · rw [c1Shape_reference]; decide
     · rw [c1Shape_bench8]; decide
@@ -147,7 +142,7 @@ theorem vars_pos (hD : deployment.shape ∈ shapes) (c : Commitment) :
     rcases hD with h | h <;> rw [h]
     · rw [Pi1.Sound.Link.c2Vars_reference]; decide
     · rw [Pi1.Sound.Link.c2Vars_bench8]; decide
-  · rw [layoutOf_setup, h3]
+  · rw [Pi1.Complete.Good.layoutOf_layoutsOf_setup, h3]
     rcases hD with h | h <;> rw [h]
     · rw [setupShape_reference]; decide
     · rw [setupShape_bench8]; decide

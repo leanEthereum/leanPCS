@@ -11,7 +11,7 @@ The prover fills `C1` by `fillStack` (`Spec.Pi1.Prover.c1Words`): each block of 
 holds its column's words (`c1ColumnWords`), the basis-`B` coefficients of the column's values (`q_flock` its words
 as they are).
 
-* **`c1Words_block`**: `C1`'s words at any block are the block's column's words (D4's `c1Words_qflock`, for any block).
+* **`c1Words_block`**: `C1`'s words at any block are the block's column's words (`c1Words_qflock`, for any block).
 * **`kLimb`**: a `K` column listed once has its one block, limb `0`, of the column's variables.
 * **`stackK_c1`**: a `K` column's block of the honest `C1` is the column's words.
 * **`c1_read`**: a `K` column whose words are the basis-`B` coefficients of `2^v` values reads, at the first `v` digits
@@ -124,7 +124,7 @@ theorem stackK_c1 (trace : Trace) {col : Column} {v : ℕ}
   have hb := Assemble.mem_blocks_of_limbs hmem
   have hinside : o + 2 ^ v ≤ 2 ^ (StackLayout.new (c1Columns trace.shape)).vars :=
     Assemble.blocks_inside (c1Columns trace.shape) _ hb
-  unfold stackK
+  unfold Spec.Pi1.Prover.stackK
   rw [ho]
   dsimp only
   have hsz : (c1Of trace).size = 2 ^ (StackLayout.new (c1Columns trace.shape)).vars := size_c1Of trace

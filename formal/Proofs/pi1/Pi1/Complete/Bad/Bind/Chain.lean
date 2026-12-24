@@ -75,68 +75,9 @@ theorem split_at {α : Type} {F : List α} {p : ℕ} (hp : p < F.length) :
   conv_lhs => rw [← List.take_append_drop p F]
   rw [List.drop_eq_getElem_cons hp]
 
-/-- **A sponge chain's calls in the edges**: if every call `x_i → y_i` (`i ≤ n`, `n ≥ 1`) is an edge, `x_0` has the zero
-state's capacity and `x_(i+1)` has `y_i`'s, then either the last call's input has an older edge's output's capacity,
-or some edge broke a capacity chain. -/
-theorem chain_or_capChain (F : Common.PermutationEdges KeccakState) (x y : ℕ → KeccakState)
-    (n : ℕ) (hn : 0 < n) (hmem : ∀ i ≤ n, (x i, y i) ∈ F) (h0 : capOf (x 0) = capZero)
-    (hstep : ∀ i < n, capOf (x (i + 1)) = capOf (y i)) :
-    SomeBad CapChain F ∨ ∃ A E', F = A ++ (x n, y n) :: E' ∧ ∃ e ∈ E', capOf (x n) = capOf e.2 := by
-  let p : ℕ → ℕ := fun i ↦ F.idxOf (x i, y i)
-  have hp : ∀ i ≤ n, p i < F.length := fun i hi ↦ List.idxOf_lt_length_iff.mpr (hmem i hi)
-  have hget : ∀ i (hi : i ≤ n), F[p i]'(hp i hi) = (x i, y i) := fun i hi ↦ List.getElem_idxOf (hp i hi)
-  by_cases hlast : p n < p (n - 1)
-  · right
-    refine ⟨F.take (p n), F.drop (p n + 1), ?_, (x (n - 1), y (n - 1)), ?_, ?_⟩
-    · have := split_at (hp n le_rfl)
-      rwa [hget n le_rfl] at this
-    · have := mem_drop_of_lt (hp (n - 1) (by omega)) hlast
-      rwa [hget (n - 1) (by omega)] at this
-    · have := hstep (n - 1) (by omega)
-      rwa [Nat.sub_add_cancel hn] at this
-  · left
-    have hex : ∃ i, i < n ∧ p i ≤ p (i + 1) := ⟨n - 1, by omega, by rw [Nat.sub_add_cancel hn]; omega⟩
-    classical
-    let i := Nat.find hex
-    have hi : i < n ∧ p i ≤ p (i + 1) := Nat.find_spec hex
-    have hmin : ∀ j < i, ¬ (j < n ∧ p j ≤ p (j + 1)) := fun j hj ↦ Nat.find_min hex hj
-    have hsplit := split_at (hp i (by omega))
-    rw [hget i (by omega)] at hsplit
-    rw [hsplit]
-    refine someBad_of_split _ ⟨?_, ?_⟩
-    · rcases Nat.lt_or_eq_of_le hi.2 with hlt | heq
-      · left
-        refine ⟨(x (i + 1), y (i + 1)), ?_, (hstep i hi.1).symm⟩
-        have := mem_drop_of_lt (hp (i + 1) (by omega)) hlt
-        rwa [hget (i + 1) (by omega)] at this
-      · right
-        have e1 := hget i (by omega)
-        have e2 := hget (i + 1) (by omega)
-        have e3 : F[p i]'(hp i (by omega)) = F[p (i + 1)]'(hp (i + 1) (by omega)) := by
-          simp only [heq]
-        rw [e1, e2] at e3
-        rw [← hstep i hi.1, ← (Prod.mk.inj e3).1]
-    · rcases Nat.eq_zero_or_pos i with hi0 | hipos
-      · right
-        rw [hi0] at hsplit ⊢
-        exact h0
-      · left
-        have hlt : p i < p (i - 1) := by
-          have := hmin (i - 1) (by omega)
-          rw [Nat.sub_add_cancel hipos] at this
-          omega
-        refine ⟨(x (i - 1), y (i - 1)), ?_, ?_⟩
-        · have := mem_drop_of_lt (hp (i - 1) (by omega)) hlt
-          rwa [hget (i - 1) (by omega)] at this
-        · have := hstep (i - 1) (by omega)
-          rwa [Nat.sub_add_cancel hipos] at this
-
 end Pi1.Complete.Bad
 
 end
 
 /-- info: 'Pi1.Complete.Bad.sparseLen_capChain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.sparseLen_capChain
-
-/-- info: 'Pi1.Complete.Bad.chain_or_capChain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.chain_or_capChain

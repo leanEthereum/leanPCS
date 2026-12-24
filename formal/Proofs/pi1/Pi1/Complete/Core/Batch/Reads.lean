@@ -33,9 +33,6 @@ def scalarsBytes (xs : List E) : Bytes := xs.flatMap scalarBytes
 theorem scalarsBytes_cons (x : E) (xs : List E) : scalarsBytes (x :: xs) = scalarBytes x ++ scalarsBytes xs := by
   simp [scalarsBytes]
 
-theorem scalarsBytes_append (xs ys : List E) : scalarsBytes (xs ++ ys) = scalarsBytes xs ++ scalarsBytes ys := by
-  simp [scalarsBytes]
-
 theorem write_nil (c : KeccakChannel) : c.write [] = c := by
   simp [KeccakChannel.write]
 
@@ -48,9 +45,6 @@ theorem sendAll_run (xs : List E) (c : KeccakChannel) :
     unfold sendAll at ih ⊢
     show StateT.run (send x >>= fun _ ↦ List.forM xs send) c = _
     rw [StateT.run_bind, send_run, pure_bind, ih, scalarsBytes_cons, write_write]
-
-theorem written_R {c : KeccakChannel} (rest : Bytes) (Z : Array E) : R c rest Z = c.on (c.stream.toList ++ rest) Z :=
-  rfl
 
 /-- **The next `n` scalars read** are the `n` written. -/
 theorem runC_nextScalars_R (g : KeccakState → KeccakState) {c : KeccakChannel} (h : Written c) (xs : List E)

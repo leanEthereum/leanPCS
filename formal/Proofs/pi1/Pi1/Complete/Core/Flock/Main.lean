@@ -54,16 +54,6 @@ def LinInit (κ : Nat) (words : Array UInt64) : Prop :=
         alpha * lowAt (hatOf zSkip (14 + κ) (FlockBlock.abWords words).2) chi +
         Pi1.Sound.Code.powE alpha 2 * lowAt (hatOf zSkip (14 + κ) words) chi + Pi1.Sound.Code.powE alpha 3
 
-/-- **The structured terminal**: at every skip challenge, zerocheck point, `α` and lincheck challenges, against
-every table of `2^17` entries folded at them, the structured terminal is the column marginal folded at them against
-it. -/
-def TermEq : Prop :=
-  ∀ (zSkip alpha : E) (chi new : List E) (v : Array E), new.length = Keccak.logSize - packing →
-    v.size = 2 ^ Keccak.logSize →
-    KeccakFlock.Terminal.structuredTerminal (some zSkip) (chi.take (packing - 3))
-        ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) new.reverse (new.foldl foldTop v).toList alpha =
-      linSum (new.foldl foldTop (columnMarginal alpha (rowWeights zSkip chi))) (new.foldl foldTop v)
-
 variable (g : KeccakState → KeccakState)
 
 /-! ## Sizes and lengths -/

@@ -3,6 +3,7 @@ module
 
 public import Membership.Completeness.Quotient.Coset
 public import Spec.Pi1.Prover.Quotients
+public import KeccakVmProofs.UniStatement.FlockFacts
 
 /-!
 # Points, digits and the novel basis
@@ -33,7 +34,6 @@ open Membership.Completeness.Novel (nov nov_split nov_extend natDegree_nov_lt no
 theorem ofK_zero' : ofK (0 : K) = 0 := map_zero ofKHom
 theorem ofK_one' : ofK (1 : K) = 1 := map_one ofKHom
 theorem ofK_mul' (a b : K) : ofK (a * b) = ofK a * ofK b := map_mul ofKHom a b
-theorem ofK_add' (a b : K) : ofK (a + b) = ofK a + ofK b := map_add ofKHom a b
 
 /-! ## Digits -/
 

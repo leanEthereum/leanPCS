@@ -27,12 +27,6 @@ open OracleComp OracleSpec Common LeanVM.Semantics LeanPcs.Complete
 open LeanVM.Parameters Spec Spec.Pi1 Security.Pi1
 open scoped ENNReal
 
-/-- **A degenerate choice leaves a bad edge** on every outcome of the experiment. -/
-def Hits (Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop) (B : EdgeBad) : Prop :=
-  ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
-    Within adversary Q → Q < 2 ^ 200 → ∀ r ∈ support (simI deployment adversary),
-      r.1.choice.Valid deployment → Bad (gOf r.2) deployment r.1.choice → SomeBad B r.2
-
 /-- **The experiment's calls**: at most `Q + C` calls of `π`, `π⁻¹` for an adversary within `Q`. -/
 def ExpCost (C : Nat) : Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
@@ -57,22 +51,6 @@ theorem fresh_le_badBound {Q C b : ℕ} (hb : b ≤ 2 ^ 1439) (hC : C ≤ 2 ^ 34
   rw [e, ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast, ENNReal.ofReal_pow (by norm_num),
     ENNReal.ofReal_ofNat]
 
-/-- **The degenerate challenges' bound from bad edges.** -/
-theorem badBound_of_hits {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
-    {B : EdgeBad} {b C : ℕ} (hB : Sparse B b) (hb : b ≤ 2 ^ 1439) (hC : C ≤ 2 ^ 34) (hcost : ExpCost C)
-    (hH : Hits Bad B) : BadBound Bad badBound := by
-  intro deployment hd adversary Q hQ hQs
-  refine le_trans ?_ (fresh_le_badBound (Q := Q) hb hC)
-  refine le_trans (LeanPcs.Zk.prEvent_mono_of_support _ _ _ fun r hr h ↦
-    hH deployment hd adversary Q hQ hQs r hr h.1 h.2) ?_
-  refine Pr_someBad_le hB _ (hcost deployment hd adversary Q hQ) [] ?_ (fun h ↦ h)
-  have : (2 : ℕ) ^ 200 + 2 ^ 34 < 2 ^ 255 := by norm_num
-  simp only [List.length_nil, zero_add]
-  omega
-
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.badBound_of_hits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.badBound_of_hits

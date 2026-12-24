@@ -270,7 +270,7 @@ theorem vanP_eval (factors : List (ℕ × ℕ)) (hb : ∀ ba ∈ factors, ba.1 �
     rw [List.foldl_cons, List.foldl_cons]
     refine ih _ _ (fun x hx ↦ hl x (by simp [hx])) ?_
     rw [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, h, digitPoly_eval_ofK, iterate_pointK hj (hl ba (by simp)), ofK_mul',
-      ofK_add']
+      FlockSound.Uni.tx_ofK_add]
     rfl
 
 theorem foldl_mul_zero {α : Type} (g : α → K) : ∀ (l : List α), (∃ a ∈ l, g a = 0) → ∀ b : K,

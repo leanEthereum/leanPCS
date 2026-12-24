@@ -113,7 +113,6 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
 
 /-- `piInv` inverts `keccakPi`, and `rho` is its `keccakRho`. -/
 theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by decide
-theorem keccakPi_piInv : ∀ j < 25, keccakPi (piInv j) = j := by decide
 theorem rho_eq : ∀ i < 25, keccakRho.getD i 0 = rho i := by decide
 
 set_option maxHeartbeats 4000000 in

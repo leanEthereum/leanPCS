@@ -38,11 +38,6 @@ theorem eqP_append {a b : ℕ} (x : Fin a → F) (y : Fin b → F) (bx : Cube a)
     eqP (Fin.append x y) (Fin.append bx by') = eqP x bx * eqP y by' := by
   simp only [eqP, Fin.prod_univ_add, Fin.append_left, Fin.append_right]
 
-theorem cube_append {a b : ℕ} (bx : Cube a) (by' : Cube b) :
-    (cube (Fin.append bx by') : Fin (a + b) → F) = Fin.append (cube bx) (cube by') := by
-  funext i
-  refine Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i <;> simp [cube]
-
 /-- The extension at a split point: the high block's extension of the low block's. -/
 theorem mle_append {a b : ℕ} (t : Cube (a + b) → F) (x : Fin a → F) (y : Fin b → F) :
     mle t (Fin.append x y) = mle (fun by' ↦ mle (fun bx ↦ t (Fin.append bx by')) x) y := by
@@ -60,28 +55,6 @@ theorem append_lowPart_highPart {a b : ℕ} {α : Type*} (x : Fin (a + b) → α
 
 @[simp] theorem highPart_append {a b : ℕ} {α : Type*} (x : Fin a → α) (y : Fin b → α) :
     highPart (Fin.append x y) = y := funext fun j ↦ Fin.append_right x y j
-
-/-- A table of the high coordinates only extends to its own extension there. -/
-theorem mle_high {a b : ℕ} (t : Cube b → F) (x : Fin a → F) (y : Fin b → F) :
-    mle (fun c : Cube (a + b) ↦ t (highPart c)) (Fin.append x y) = mle t y := by
-  rw [mle_append]
-  simp only [highPart_append, mle_const]
-
-/-- A table of the low coordinates only extends to its own extension there. -/
-theorem mle_low {a b : ℕ} (t : Cube a → F) (x : Fin a → F) (y : Fin b → F) :
-    mle (fun c : Cube (a + b) ↦ t (lowPart c)) (Fin.append x y) = mle t x := by
-  rw [mle_append]
-  simp only [lowPart_append, mle_const]
-
-/-- Moving the outer of four sums innermost. -/
-theorem sum_comm_in3 {α β γ δ M : Type*} [Fintype α] [Fintype β] [Fintype γ] [Fintype δ]
-    [AddCommMonoid M] (f : α → β → γ → δ → M) :
-    ∑ a, ∑ b, ∑ c, ∑ d, f a b c d = ∑ b, ∑ c, ∑ d, ∑ a, f a b c d := by
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun b _ ↦ ?_
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun c _ ↦ ?_
-  rw [Finset.sum_comm]
 
 theorem mle_split {a b : ℕ} (t : Cube (a + b) → F) (x : Fin (a + b) → F) :
     mle t x = mle (fun by' ↦ mle (fun bx ↦ t (Fin.append bx by')) (lowPart x)) (highPart x) := by

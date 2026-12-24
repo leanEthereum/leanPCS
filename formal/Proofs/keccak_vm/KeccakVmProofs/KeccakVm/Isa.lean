@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakVm/KeccakVm/Isa.lean` (the leanerVM-`mumbai`-based tree) onto leanVM `3f48028f`'s
+-- Ported from `formal/KeccakVm/KeccakVm/Isa.lean` (the leanerVM-`mumbai`-based tree) onto leanVM `3f48028f`'s
 -- pins and Clean `b41c196b`.
 -- The five instructions other than the hash are
 -- `KeccakVmProofs.Lv42`'s (leanerVM `mumbai` f0393df4, leanVM 42422001), reused; the `SHA3` instruction is leanVM
@@ -92,15 +92,6 @@ def Instr.opcode : Instr → Opcode
   | .jump .. => .jump
   | .sha3 .. => .sha3
 
-/-- The instructions Lv42 has too, as Lv42's; `SHA3` has none. -/
-def Instr.base? : Instr → Option Lv42.Semantics.Instr
-  | .xor oA oB oC => some (.xor oA oB oC)
-  | .mulNative oA oB oC => some (.mulNative oA oB oC)
-  | .setConstant o k => some (.setConstant o k)
-  | .deref o1 o2 o3 mode => some (.deref o1 o2 o3 mode)
-  | .jump oc od of => some (.jump oc od of)
-  | .sha3 .. => none
-
 /-! ## `SHA3` -/
 
 /-- `END_BIT = 0x80 << 56` (`primitives::hash::END_BIT`): SHA3's last padding bit, in rate lane `16`. -/
@@ -125,15 +116,6 @@ def laneCell (l : ℕ) : ℕ × Fin 2 :=
   if l < 16 then (l / 2, ⟨l % 2, Nat.mod_lt _ (by decide)⟩)
   else if l = 16 then (8, 0)
   else ((l + 1) / 2, ⟨(l + 1) % 2, Nat.mod_lt _ (by decide)⟩)
-
-/-- `laneCell` inverts `sha3CellLanes`: every lane is held once, at the cell and limb `laneCell` names. -/
-theorem laneCell_cellLanes :
-    (∀ l < 25, (laneCell l).1 < 13 ∧
-      (if (laneCell l).2 = 0 then (sha3CellLanes (laneCell l).1).1 = l
-       else (sha3CellLanes (laneCell l).1).2 = some l)) ∧
-    ∀ c < 13, laneCell (sha3CellLanes c).1 = (c, 0) ∧
-      ∀ h, (sha3CellLanes c).2 = some h → laneCell h = (c, 1) := by
-  decide
 
 /-- The state thirteen cells hold (`hash_flock::state_of_cells`): lane `l` is the limb of the cell that holds it. -/
 def stateOfCells (cells : Fin 13 → E) : KeccakState :=
@@ -196,12 +178,6 @@ def executeWith (read : K → Option E) (r : Lv42.Semantics.Regs K) : Instr → 
     let output ← readCells read r.fp (sha3OutOffset oout)
     guard (Sha3Cells input output)
     pure r.next
-
-/-- The five instructions Lv42 has execute as in Lv42. -/
-theorem executeWith_base (read : K → Option E) (r : Lv42.Semantics.Regs K) (i : Instr)
-    (b : Lv42.Semantics.Instr) (h : i.base? = some b) :
-    executeWith read r i = Lv42.Semantics.executeWith read r b := by
-  cases i <;> simp only [Instr.base?, Option.some.injEq, reduceCtorEq] at h <;> subst h <;> rfl
 
 /-! ## Programs and valid executions (Lv42's, with this instruction set) -/
 
@@ -282,23 +258,6 @@ def entry : Instr → Vector K 8
   | .setConstant o k => Lv42.Arithmetization.entry (.setConstant o k)
   | .deref o1 o2 o3 mode => Lv42.Arithmetization.entry (.deref o1 o2 o3 mode)
   | .jump oc od of => Lv42.Arithmetization.entry (.jump oc od of)
-
-/-- The sixteen slots of an instruction: the entry at slots `3` to `10`, zero elsewhere (Lv42's layout). -/
-def encodeSlots (i : Instr) : Vector K 16 :=
-  let e := entry i
-  #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], 0, 0, 0, 0, 0]
-
-/-! ## A check against SHA3-256 -/
-
-/-- The little-endian lane of eight bytes. -/
-def leLane (b : List UInt8) : UInt64 :=
-  (List.range 8).foldl (fun acc i ↦ acc ||| ((b.getD i 0).toUInt64 <<< (8 * i).toUInt64)) 0
-
-/-- The state of a final block of at most 128 message bytes before its step: the message and SHA3's suffix `0x06`
-in lanes `0..16`, the rest zero (`hash::final_block` without its last byte, which the step supplies). -/
-def finalState (msg : List UInt8) : KeccakState :=
-  let bytes := (msg ++ [0x06]) ++ List.replicate (128 - msg.length - 1) 0
-  Vector.ofFn fun l : Fin 25 ↦ if l.val < 16 then leLane (bytes.drop (8 * l.val)) else 0
 
 end KeccakVm
 

@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Statement
+public import Pi1.Ids.EvalCore
 
 /-!
 # The degenerate challenges, counted
@@ -34,10 +35,6 @@ theorem fingerprint_eq (weights : Array E) (beta : E) (u : List E) :
   unfold fingerprint
   exact foldl_fingerprint_shift weights _ beta
 
-theorem eq_of_add_eq_zero {a b : E} (h : a + b = 0) : a = b := by
-  have h' : a + b = b + b := by rw [h, CharTwo.add_self_eq_zero]
-  exact add_right_cancel h'
-
 /-- **The degenerate `β`s** are among the tuples' fingerprints at `β = 0`. -/
 theorem badBeta_subset (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E)
     (h : BadBeta trace program alphas beta) :
@@ -45,7 +42,7 @@ theorem badBeta_subset (trace : Trace) (program : Spec.KeccakVm.Program) (alphas
   obtain ⟨u, hu, hz⟩ := h
   rw [fingerprint_eq] at hz
   rw [List.mem_toFinset, List.mem_map]
-  exact ⟨u, hu, (eq_of_add_eq_zero hz).symm⟩
+  exact ⟨u, hu, (Pi1.Ids.eq_of_add_eq_zero' hz).symm⟩
 
 /-- At most `|pulled| + 1` degenerate `β`s. -/
 theorem badBeta_card (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) :
@@ -53,17 +50,6 @@ theorem badBeta_card (trace : Trace) (program : Spec.KeccakVm.Program) (alphas :
       (pulledTuples trace program).length + 1 := by
   refine (List.toFinset_card_le _).trans ?_
   simp
-
-/-- **The degenerate `t`s** are the points of `V_R`. -/
-theorem badT_subset (shape : Shape) (t : E) (h : BadT shape t) :
-    t ∈ (Finset.range (2 ^ tDigits shape)).image fun j ↦ ofK (Membership.point j) := by
-  obtain ⟨j, hj, rfl⟩ := h
-  exact Finset.mem_image.mpr ⟨j, Finset.mem_range.mpr hj, rfl⟩
-
-/-- At most `2^R` degenerate `t`s. -/
-theorem badT_card (shape : Shape) :
-    ((Finset.range (2 ^ tDigits shape)).image fun j ↦ ofK (Membership.point j)).card ≤ 2 ^ tDigits shape :=
-  Finset.card_image_le.trans (Finset.card_range _).le
 
 end Pi1.Complete.Core
 
@@ -74,6 +60,3 @@ end
 
 /-- info: 'Pi1.Complete.Core.badBeta_card' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.badBeta_card
-
-/-- info: 'Pi1.Complete.Core.badT_card' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.badT_card

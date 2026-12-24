@@ -1,4 +1,4 @@
--- New here: the batch's target from the relations (WP-π1c, core fork D3).
+-- New here: the batch's target from the relations.
 module
 
 public import Pi1.Complete.Core.Batch.Inner.Sum

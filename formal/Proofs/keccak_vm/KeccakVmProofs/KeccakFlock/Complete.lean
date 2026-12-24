@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakFlock/KeccakFlock/Complete.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakFlock/KeccakFlock/Complete.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- The honest block is `crates/vendor/flock-42422001/src/keccak.rs`'s
 -- `build_block_witness`.
@@ -46,10 +46,6 @@ theorem stateAfter_succ (s : KeccakState) (j : ℕ) (hj : j < 24) :
   unfold stateAfter
   rw [List.take_add_one, List.foldl_append, h1]
   rfl
-
-theorem stateAfter_24 (s : KeccakState) : stateAfter s 24 = keccakF1600 s := by
-  unfold stateAfter keccakF1600
-  rw [List.take_of_length_le (by rw [keccakRC_length])]
 
 /-! ## The honest block -/
 
@@ -314,5 +310,9 @@ def keccakFlockSpec : KeccakVm.KeccakFlockSpec where
   in_gen := in_gen
 
 end KeccakFlock
+
+/-- **The Keccak-f block** of the Keccak VM's relation: `crates/leanvm/flock/src/keccak.rs`'s, one Keccak-f[1600] in
+`2^17` positions. -/
+abbrev KeccakVmProofs.flock : KeccakVm.KeccakFlockSpec := KeccakFlock.keccakFlockSpec
 
 end

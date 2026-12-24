@@ -9,6 +9,7 @@ module
 
 public import Pi1.Rounds.Narrow
 public import LeanVM.Parameters.Generator
+public import Pi1.Flock.Core.Fields
 
 @[expose] public section
 
@@ -77,19 +78,9 @@ def V2 : List E := [0, 1, b, b + 1]
 /-- **`pair_point(z)`** at `β_1 = b`: a pair's coordinates `(y_0(z), y_1(z)) = (z + b (z² + z), z² + z)`, low first. -/
 def pairPoint (z : E) : List E := [z + b * (z * z + z), z * z + z]
 
-/-- **The verifier's `pairPoint` is `pairPoint cantorBeta1`.** -/
-theorem pairPoint_cantorBeta1 (z : E) : UniStatement.pairPoint z = pairPoint cantorBeta1 z := rfl
-
 theorem length_pairPoint (z : E) : (pairPoint b z).length = 2 := rfl
 
 variable {b}
-
-theorem sq_of_hb (hb : b * b + b = 1) : b * b = b + 1 := by
-  linear_combination hb - b * (CharTwo.two_eq_zero : (2 : E) = 0)
-
-/-- **`b^3 = 1`.** -/
-theorem cube_of_hb (hb : b * b + b = 1) : b ^ 3 = 1 := by
-  linear_combination (b - 1) * hb + (b - 1) * (CharTwo.two_eq_zero : (2 : E) = 0)
 
 /-- `b + 1` is the other root. -/
 theorem hb_succ (hb : b * b + b = 1) : (b + 1) * (b + 1) + (b + 1) = 1 := by
@@ -151,24 +142,6 @@ theorem psum8 : (0 : E) ^ 8 + 1 ^ 8 + b ^ 8 + (b + 1) ^ 8 = 0 := by
   linear_combination (46 + 38 * b + 56 * b ^ 2 + 38 * b ^ 3 + 24 * b ^ 4 + 6 * b ^ 5 + 2 * b ^ 6) * hb +
     24 * (CharTwo.two_eq_zero : (2 : E) = 0)
 
-/-- **The power sums over `V_2 = GF(4)`**: `Σ_(x ∈ V_2) x^e` is `1` at `e = 3, 6` and `0` at the other `e ≤ 8`. -/
-theorem psum_V2 (e : ℕ) (he : e ≤ 8) :
-    ((V2 b).map fun x => x ^ e).sum = if e = 3 ∨ e = 6 then 1 else 0 := by
-  have h : ((V2 b).map fun x => x ^ e).sum = (0 : E) ^ e + 1 ^ e + b ^ e + (b + 1) ^ e := by
-    simp only [V2, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
-    ring
-  rw [h]
-  interval_cases e
-  · exact psum0.trans rfl
-  · exact psum1.trans rfl
-  · exact (psum2 hb).trans rfl
-  · exact (psum3 hb).trans rfl
-  · exact (psum4 hb).trans rfl
-  · exact (psum5 hb).trans rfl
-  · exact (psum6 hb).trans rfl
-  · exact (psum7 hb).trans rfl
-  · exact (psum8 hb).trans rfl
-
 end Psum
 
 end Gf4
@@ -180,8 +153,6 @@ end Gf4
 def pairCoeffs (claim : E) (m : List E) : List E :=
   [m.getD 0 0, m.getD 1 0, m.getD 2 0, claim + m.getD 5 0, m.getD 3 0, m.getD 4 0, m.getD 5 0, m.getD 6 0,
     m.getD 7 0]
-
-theorem length_pairCoeffs (claim : E) (m : List E) : (pairCoeffs claim m).length = 9 := rfl
 
 /-- **The Rust's `c_3`** (`pairRoundPoly`'s fold at `degree = 2`: the high scalars `c_4 … c_8` at `k = 0 … 4`, the
 one with `3 | k + 4` is `c_6`) and its layout `low ++ [c3] ++ high` are `pairCoeffs`. -/
@@ -413,14 +384,6 @@ theorem length_pointAfterPairs (b : E) (nw : E → E) :
       List.length_cons]
     ring
 
-/-- The verifier's pair point: `pointAfterPairs` at `cantorBeta1` is the concatenation of
-`UniStatement.pairPoint`s. -/
-theorem pointAfterPairs_cantorBeta1 (nw : E → E) (rs : List (List E × List E)) :
-    pointAfterPairs cantorBeta1 nw rs = rs.flatMap fun x => UniStatement.pairPoint (nw (x.2.headD 0)) := by
-  induction rs with
-  | nil => rfl
-  | cons x rs ih => simp [pointAfterPairs, ih, pairPoint_cantorBeta1]
-
 /-- **The pair rounds' state** after the records `rs` from `target`: the claim is the partial sum at the point so
 far. -/
 def PairState {b : E} (O : PairOracle b) (nw : E → E) (target : E) (rs : List (List E × List E)) : Prop :=
@@ -620,15 +583,13 @@ def cantorG : E := epow UniStatement.gen ((2 ^ 64 - 1) / 3)
 theorem cantorBeta1_eq :
     cantorBeta1 = if (cantorG.limb 0).lane &&& 1 = 0 then cantorG else cantorG + 1 := rfl
 
-theorem ofK_pow_rec3 (a : K) (n : ℕ) : ofK (a ^ n) = ofK a ^ n := map_pow (algebraMap K E) a n
-
 theorem ofK_one_rec3 : ofK (1 : K) = 1 := map_one (algebraMap K E)
 
 theorem cantorG_eq : cantorG = ofK (LeanVM.Parameters.g ^ ((2 ^ 64 - 1) / 3)) := by
-  rw [cantorG, epow_eq_pow, gen_eq_ofK, ofK_pow_rec3]
+  rw [cantorG, epow_eq_pow, gen_eq_ofK, FlockSound.ofK_pow]
 
 theorem cantorG_pow_three : cantorG ^ 3 = 1 := by
-  rw [cantorG_eq, ← ofK_pow_rec3, ← pow_mul,
+  rw [cantorG_eq, ← FlockSound.ofK_pow, ← pow_mul,
     show (2 ^ 64 - 1) / 3 * 3 = 2 ^ 64 - 1 by norm_num, g_pow_card_sub_one, ofK_one_rec3]
 
 theorem cantorG_ne_one : cantorG ≠ 1 := by
@@ -643,41 +604,6 @@ theorem cantorBeta1_spec : cantorBeta1 * cantorBeta1 + cantorBeta1 = 1 := by
   · exact order3_spec cantorG_pow_three cantorG_ne_one
   · exact order3_spec_succ cantorG_pow_three cantorG_ne_one
 
-/-- **`β_1`'s word** `0x19c9369f278adc02` (`UniStatement.beta`'s second, `UniComplete.Domain.betaWords`): `β² + β = 1`,
-one product in `K` by the kernel. -/
-theorem betaWord_spec :
-    ofK (K.ofLane 0x19c9369f278adc02) * ofK (K.ofLane 0x19c9369f278adc02) + ofK (K.ofLane 0x19c9369f278adc02) =
-      1 := by
-  have h : K.ofLane 0x19c9369f278adc02 * K.ofLane 0x19c9369f278adc02 + K.ofLane 0x19c9369f278adc02 = 1 := by
-    decide +kernel
-  rw [← ofK_mul, ← ofK_add, h, ofK_one_rec3]
-
-/-- The two roots of `X² + X + 1`: a root is `β` or `β + 1`. -/
-theorem roots_of_hb {x β : E} (hx : x * x + x = 1) (hβ : β * β + β = 1) : x = β ∨ x = β + 1 := by
-  have h : (x + β) * (x + β + 1) = 0 := by
-    linear_combination hx + hβ + (1 + x * β) * (CharTwo.two_eq_zero : (2 : E) = 0)
-  rcases mul_eq_zero.mp h with h | h
-  · left
-    linear_combination h - β * (CharTwo.two_eq_zero : (2 : E) = 0)
-  · right
-    linear_combination h - (β + 1) * (CharTwo.two_eq_zero : (2 : E) = 0)
-
-/-- **The verifier's `β_1` is the word `0x19c9369f278adc02`** (`UniStatement.beta`'s second): both are roots of
-`X² + X + 1`, and of its two roots `β`, `β + 1` the word is the one whose low bit is clear, as `cantor_beta1`
-picks (two `K` additions by the kernel). -/
-theorem cantorBeta1_eq_word : cantorBeta1 = ofK (K.ofLane 0x19c9369f278adc02) := by
-  have hG := order3_spec cantorG_pow_three cantorG_ne_one
-  have h1 : ofK (K.ofLane 0x19c9369f278adc02) + 1 = ofK (K.ofLane 0x19c9369f278adc02 + 1) := by
-    rw [ofK_add, ofK_one_rec3]
-  have l0 : ((ofK (K.ofLane 0x19c9369f278adc02)).limb 0).lane &&& 1 = 0 := by decide +kernel
-  have l1 : ¬ (((ofK (K.ofLane 0x19c9369f278adc02 + 1)).limb 0).lane &&& 1 = 0) := by decide +kernel
-  rw [cantorBeta1_eq]
-  rcases roots_of_hb hG betaWord_spec with h | h
-  · rw [h]
-    exact ite_eq_left_of_eq_true _ _ (eq_true l0)
-  · rw [h, h1, ite_eq_right_of_eq_false _ _ (eq_false l1), ← h1]
-    linear_combination (CharTwo.two_eq_zero : (2 : E) = 0)
-
 /-- **π1-rec3's batch at the verifier's constants** (`cantorBeta1`, `narrowE`): `batchState3_step` with no
 hypothesis left but the shape. -/
 theorem batchState3_step_rec3 (P : ProdSum) (np : ℕ) (target : E) (rs : List (List E × List E)) (m : List E)
@@ -689,10 +615,6 @@ theorem batchState3_step_rec3 (P : ProdSum) (np : ℕ) (target : E) (rs : List (
   batchState3_step P np cantorBeta1_spec narrowE card_narrowE_fiber_le target rs m hv hr
 
 end UniSound
-
-/-- info: 'UniSound.psum_V2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.psum_V2
 
 /-- info: 'UniSound.pairSum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -733,14 +655,6 @@ end UniSound
 /-- info: 'UniSound.cantorBeta1_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms UniSound.cantorBeta1_spec
-
-/-- info: 'UniSound.betaWord_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.betaWord_spec
-
-/-- info: 'UniSound.cantorBeta1_eq_word' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.cantorBeta1_eq_word
 
 /-- info: 'UniSound.batchState3_step_rec3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

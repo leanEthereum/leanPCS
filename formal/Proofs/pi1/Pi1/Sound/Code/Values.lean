@@ -44,7 +44,6 @@ theorem map_fst_addTermE (terms : Array (Nat × E)) (column : Nat) (c : E) :
   · simp_all
 
 
-
 theorem isSome_join (sent : Array (Option E)) (i : Nat) :
     (sent[i]?.join).isSome = (sent.map Option.isSome).getD i false := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map]

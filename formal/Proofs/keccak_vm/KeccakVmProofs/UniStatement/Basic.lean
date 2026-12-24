@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/UniStatement/UniStatement/Basic.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/UniStatement/UniStatement/Basic.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- Transcribed from `crates/leanvm/statement/src/{field,multilinear,scalar}.rs` (adapted there from leanVM
 -- (https://github.com/leanEthereum/leanVM), commit 42422001, `crates/verifier/src/{field,multilinear}.rs`).
@@ -57,14 +57,8 @@ def sqn (x : E) : ℕ → E
   | 0 => x
   | k + 1 => sqn (x * x) k
 
-/-- `gpow(i) = GEN^i` (`layout.rs`). -/
-def gpow (i : ℕ) : E := epow gen i
-
 /-- `Σ values` (`Scalar::sum`). -/
 def esum (values : List E) : E := values.foldl (· + ·) 0
-
-/-- `Π values`. -/
-def eprod (values : List E) : E := values.foldl (· * ·) 1
 
 /-- `dot(left, right)` (`multilinear.rs`). -/
 def dot (left right : List E) : E := (left.zip right).foldl (fun acc (x, y) ↦ acc + x * y) 0
@@ -83,16 +77,8 @@ def foldOnce (cur : Array E) (r : E) : Array E :=
     let b := cur.getD (2 * i.val + 1) 0
     a + r * (a + b)
 
-/-- `multilinear_eval(mle, point)` (`multilinear.rs`): the multilinear extension of `mle` at `point`,
-low coordinate first. The Rust's size check (`MultilinearSize`) holds at every call of this verifier. -/
-def multilinearEval (mle : List E) (point : List E) : E :=
-  (point.foldl foldOnce mle.toArray).getD 0 0
-
 /-- `poly_eval(coefficients, x)` (`multilinear.rs`): Horner, constant first. -/
 def polyEval (coefficients : List E) (x : E) : E := coefficients.foldr (fun c acc ↦ acc * x + c) 0
-
-/-- `log2_ceil(v) = 64 − clz(v − 1)` (`multilinear.rs`), `0` at `0` and `1`. -/
-def log2Ceil (v : ℕ) : ℕ := if v ≤ 1 then 0 else Nat.log2 (v - 1) + 1
 
 /-- `u64::trailing_zeros`: `64` at zero. -/
 def trailingZeros (n : ℕ) : ℕ :=
@@ -100,11 +86,6 @@ def trailingZeros (n : ℕ) : ℕ :=
 
 /-- Bit `k` of `n` as an element of `E`: `E::new(n >> k & 1, 0, 0)`. -/
 def bitE (n k : ℕ) : E := if n.testBit k then 1 else 0
-
-/-- **`Scalar::bits(shift, width)`** of a scalar holding the integer `n` in its low limb (a packed count read by
-`Channel::next_integer`): the integer `(n >> shift) mod 2^width`, as a scalar in the same way (`E::new(v, 0, 0)`;
-a bit is the scalar `0` or `1`). The Rust masks with `u64::MAX` at a width of `64` or more. -/
-def intBits (n shift width : ℕ) : E := eK (UInt64.ofNat ((n >>> shift) % 2 ^ min width 64))
 
 end UniStatement
 

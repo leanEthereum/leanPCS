@@ -99,14 +99,6 @@ theorem _root_.Pi1.Complete.Core.BusBalanced.prod_eq {trace : Trace} {program : 
   rw [e1, e2]
   exact (h.map (fingerprint w beta)).prod_eq
 
-/-- **The honest trace's facts, the bus proved**: for a valid execution fitting a valid shape, given `SHA3`'s copies,
-`traceOf`'s trace satisfies `TraceFacts`. -/
-theorem traceFacts_of_copies {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes}
-    {witness : Witness} (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
-    (hval : shape.validate = true) {trace : Trace} (htr : traceOf shape program publicInput witness = some trace)
-    (hcopies : Pi1.Complete.Core.Trace.Copies trace) : TraceFacts trace program publicInput :=
-  Pi1.Complete.Core.Trace.traceFacts_of hv hfit hval htr hcopies (busBalanced_of hv hfit htr)
-
 end Pi1.Complete.Core.Trace.Bus
 
 end
@@ -116,11 +108,6 @@ end
 
 /-- info: 'Pi1.Complete.Core.BusBalanced.prod_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.BusBalanced.prod_eq
-
-/--
-info: 'Pi1.Complete.Core.Trace.Bus.traceFacts_of_copies' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.traceFacts_of_copies
 
 /-- info: 'Pi1.Complete.Core.Trace.Bus.run_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.run_inv

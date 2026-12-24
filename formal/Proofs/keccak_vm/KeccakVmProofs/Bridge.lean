@@ -379,8 +379,6 @@ theorem step_eq (p : Spec.KeccakVm.Program) (hp : p.Valid) {κ : ℕ} (hκ : κ 
     funext a
     exact readMemory_eq hκ memory hw a
 
-theorem finalPc_eq (p : Spec.KeccakVm.Program) (hp : p.Valid) : p.finalPc = (progOf p hp).finalPc := rfl
-
 /-- **`n` steps are the same.** -/
 theorem run_eq (p : Spec.KeccakVm.Program) (hp : p.Valid) {κ : ℕ} (hκ : κ ≤ 32) (memory : Array E)
     (hw : memory.size = 2 ^ κ) :
@@ -431,14 +429,6 @@ theorem traceOf_witnessOf (p : Spec.KeccakVm.Program) (hp : p.Valid) (t : Keccak
   obtain ⟨κ, image, steps⟩ := t
   simp only [traceOf, memOf_witnessOf]
   rfl
-
-theorem witnessOf_traceOf (p : Spec.KeccakVm.Program) (hp : p.Valid) (w : Spec.KeccakVm.Witness)
-    (hw : w.memory.size = 2 ^ w.logMemory) : witnessOf (traceOf p hp w hw) = w := by
-  obtain ⟨κ, memory, steps⟩ := w
-  simp only [witnessOf, traceOf, Spec.KeccakVm.Witness.mk.injEq, true_and, and_true]
-  apply Array.ext
-  · simp [hw]
-  · intro i _ _; simp [memOf]
 
 theorem hasPublicBoundary_iff (p : Spec.KeccakVm.Program) (hp : p.Valid) (b : Spec.Bytes)
     (w : Spec.KeccakVm.Witness) (hw : w.memory.size = 2 ^ w.logMemory) :
@@ -512,16 +502,6 @@ theorem kvHolds_of_validExecution (p : Spec.KeccakVm.Program) (hp : p.Valid) (b 
   refine ⟨hp, (validExecution_iff p hp b _ hw).mpr ?_⟩
   rwa [traceOf_witnessOf]
 
-/-- **A valid execution of the proofs' machine from the statement**, the same execution, with the same counts. -/
-theorem validExecution_of_kvHolds {p : Spec.KeccakVm.Program} {b : Spec.Bytes} {w : Spec.KeccakVm.Witness}
-    (h : Spec.KeccakVm.KvHolds p b w) :
-    ∃ t : KeccakVm.Trace (progOf p h.1), KeccakVm.ValidExecution (progOf p h.1) (inputOf b) t ∧
-      witnessOf t = w ∧ ∀ op, t.count (opcodeOf op) = w.count p op := by
-  obtain ⟨hp, hv⟩ := h
-  have hw : w.memory.size = 2 ^ w.logMemory := hv.1.2.2.1
-  refine ⟨traceOf p hp w hw, (validExecution_iff p hp b w hw).mp hv, witnessOf_traceOf p hp w hw,
-    fun op ↦ (count_eq p hp w hw hv.1.2.1 op).symm⟩
-
 end KeccakVmProofs
 
 end
@@ -537,6 +517,3 @@ end
 
 /-- info: 'KeccakVmProofs.kvHolds_of_validExecution' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms KeccakVmProofs.kvHolds_of_validExecution
-
-/-- info: 'KeccakVmProofs.validExecution_of_kvHolds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KeccakVmProofs.validExecution_of_kvHolds

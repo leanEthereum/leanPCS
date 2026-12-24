@@ -78,7 +78,7 @@ theorem coords_shift {r first i : ℕ} (hok : coordOK r = true) (hr : r ≤ basi
       qsh (coordinatesK (point first) (Spec.Pi1.coordinateFunctionals r)) l i := by
   have hir : i < 2 ^ r := lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) hp)
   rw [point_add_of_dvd hdiv hi, coordinatesK_getD, ycoord_add, ← coordinatesK_getD, ← coordinatesK_getD,
-    coords_point hok hr hir hl, ofK_add']
+    coords_point hok hr hir hl, FlockSound.Uni.tx_ofK_add]
   unfold qsh
   split_ifs <;> simp [ofK_one', ofK_zero', add_comm]
 
@@ -98,15 +98,6 @@ noncomputable def copiesNum (part : ConstraintPart) (columns : Array (Array K)) 
 /-- **The `SHA3` part's numerator.** -/
 noncomputable def sha3Num (part : ConstraintPart) (columns : Array (Array K)) (inverse z : Array K) : E[X] :=
   partNum part columns inverse + copiesNum part columns z
-
-theorem foldl_copies_eval (r : ℕ) (columns : Array (Array K)) (x : K) (vals : ℕ → E)
-    (hv : ∀ c, (colP r columns c).eval (ofK x) = vals c) :
-    ∀ (l : List (E × ℕ × ℕ × UInt64)) (acc : E[X]),
-      (l.foldl (fun acc x ↦ acc + C x.1 * colP r columns x.2.1) acc).eval (ofK x) =
-        l.foldl (fun acc y ↦ acc + y.1 * vals y.2.1) (acc.eval (ofK x))
-  | [], acc => rfl
-  | y :: l, acc => by
-    rw [List.foldl_cons, List.foldl_cons, foldl_copies_eval r columns x vals hv l, eval_add, eval_mul, eval_C, hv]
 
 theorem mleE_congr (v : ℕ → E) (n : ℕ) {pt pt' : ℕ → E} (h : ∀ l < n, pt l = pt' l) : mleE v n pt = mleE v n pt' := by
   unfold mleE

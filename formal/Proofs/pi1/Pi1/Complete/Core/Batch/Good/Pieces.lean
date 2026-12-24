@@ -1,11 +1,11 @@
--- New here: fork D4's pieces of the glue's `CorePieces` (WP-π1c, core fork D4).
+-- New here: pieces of the glue's `CorePieces`.
 module
 
 public import Pi1.Complete.Glue.Main
 public import Pi1.Complete.Core.Batch.Good.Honest
 
 /-!
-# Fork D4's pieces, on the glue's honest stages
+# pieces, on the glue's honest stages
 
 * **`stackSizes`**: the glue's `StackSizes`, from `proverStacks_size`;
 * **`c2Layout_stages`**: on the honest stages, `c2Of`'s chunks are the verifier's (`C2Layout` on the stages);

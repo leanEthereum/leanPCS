@@ -92,7 +92,7 @@ theorem copy_out (trace : Trace) (hout : OutOk trace) (i : ℕ) (hi : i < 2 ^ tr
 /-- **`Copies` from the output lanes**: every lane column is its port word plus its constant. -/
 theorem copies_of_out (trace : Trace) (hout : OutOk trace) : _root_.Pi1.Complete.Core.Trace.Copies trace := by
   intro i hi c hc slot hslot
-  rw [length_sha3Columns] at hc
+  rw [Pi1.Ids.sha3Columns_length] at hc
   rw [keccakSlot_sha3 c hc] at hslot
   rw [keccakSlotOffset_sha3 c hc]
   by_cases h1 : 9 ≤ c ∧ c < 34

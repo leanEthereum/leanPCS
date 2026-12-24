@@ -57,23 +57,6 @@ theorem root_holds (st : Stacks) {h : ℕ} (hv : ℕ → E) (init fin : E)
 
 /-! ## The leaves -/
 
-/-- **A used block's leaf relation holds**: the block read at the mixed point is `R_t`, the chunks read as `q`'s from
-their starts, and `pull · R_t + scale · Q(t) = push`. -/
-theorem leaf_holds (st : Stacks) (index : ℕ) (sizes : List ℕ) (t : E) {n N : ℕ} (mixed : List E)
-    (pull push scale Rt : E) (q : ℕ → E) (hd : sizes.Pairwise (· > ·)) (hn : ∀ e ∈ sizes, e < n)
-    (hN : ∀ e ∈ sizes, e < N) (hz : ∀ a, (sizes.map (2 ^ ·)).sum ≤ a → q a = 0)
-    (hread : ∀ i < sizes.length,
-      termValue st (term (.leafQuotient index i) ((digitsE t n).take (sizes.getD i 0)) 1) =
-        (nov 0 (sizes.getD i 0) (fun a ↦ q (pre sizes i + a))).eval t)
-    (hR : columnAt (st .c2) .heap mixed = Rt)
-    (halg : pull * Rt + scale * (nov 0 N q).eval t = push) :
-    RelationHolds st ⟨term .heap mixed pull ::
-      quotientTermsE (fun chunk ↦ .leafQuotient index chunk) sizes (digitsE t n) scale, push⟩ := by
-  unfold RelationHolds
-  rw [List.map_cons, List.sum_cons, termValue_term st _ (fun _ h ↦ by cases h),
-    show st (Column.heap).commitment = st .c2 from rfl, hR,
-    quotientTerms_eval st (fun chunk ↦ .leafQuotient index chunk) sizes t scale q hd hn hN hz hread, halg]
-
 /-- **The memory's and the bytecode's leaf identity at `t`**: from `R P + P' = Q w_r`. -/
 theorem leafAlg_plain {R P P' Q : E[X]} {r : ℕ} (hN : R * P + P' = Q * digitPoly r) (t : E) :
     P.eval t * R.eval t + QuotientSecurity.sq^[r] t * Q.eval t = P'.eval t := by
@@ -82,22 +65,6 @@ theorem leafAlg_plain {R P P' Q : E[X]} {r : ℕ} (hN : R * P + P' = Q * digitPo
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
   linear_combination h + (QuotientSecurity.sq^[r] t * Q.eval t - P'.eval t) * h2
 
-/-- **A table's leaf identity at `t`**: from `(R P + P') Z_pad + (R + 1) Z_act = Q w_r` and `Z_act Z_pad = w_r`. -/
-theorem leafAlg_table {R P P' Q Za Zp : E[X]} {r : ℕ} (hN : (R * P + P') * Zp + (R + 1) * Za = Q * digitPoly r)
-    (hZ : Za * Zp = digitPoly r) (t : E) :
-    (P.eval t * QuotientSecurity.sq^[r] t + Za.eval t * Za.eval t) * R.eval t +
-      (QuotientSecurity.sq^[r] t * Za.eval t) * Q.eval t =
-      P'.eval t * QuotientSecurity.sq^[r] t + Za.eval t * Za.eval t := by
-  have h := congrArg (Polynomial.eval t) hN
-  have hz := congrArg (Polynomial.eval t) hZ
-  simp only [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_one, digitPoly_eval] at h hz
-  have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
-  linear_combination Za.eval t * h + (R.eval t * P.eval t + P'.eval t) * hz +
-    ((R.eval t * P.eval t + P'.eval t) * QuotientSecurity.sq^[r] t +
-      QuotientSecurity.sq^[r] t * Za.eval t * Q.eval t -
-      (R.eval t * P.eval t + P'.eval t) * (Za.eval t * Zp.eval t) -
-      QuotientSecurity.sq^[r] t * P'.eval t - Za.eval t * Za.eval t) * h2
-
 end Pi1.Complete.Core.AtT
 
 end
@@ -105,11 +72,5 @@ end
 /-- info: 'Pi1.Complete.Core.AtT.root_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.AtT.root_holds
 
-/-- info: 'Pi1.Complete.Core.AtT.leaf_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.leaf_holds
-
 /-- info: 'Pi1.Complete.Core.AtT.leafAlg_plain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.AtT.leafAlg_plain
-
-/-- info: 'Pi1.Complete.Core.AtT.leafAlg_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.leafAlg_table

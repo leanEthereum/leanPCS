@@ -49,16 +49,6 @@ theorem foldT_foldT (f : ℕ → E) (u0 u1 : E) (q : ℕ) : foldT (foldT f u0) u
 
 theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
 
-/-- Numerals of `E` reduced modulo two (`E` has characteristic two). -/
-theorem numeral_E (n : ℕ) : (n : E) = if n % 2 = 0 then 0 else 1 := by
-  conv_lhs => rw [← Nat.mod_add_div n 2]
-  push_cast
-  rw [two_eq_zero_E, zero_mul, add_zero]
-  rcases Nat.mod_two_eq_zero_or_one n with h | h <;> simp [h]
-
-theorem ofNat_E (n : ℕ) [n.AtLeastTwo] : (OfNat.ofNat n : E) = if n % 2 = 0 then 0 else 1 := by
-  rw [← numeral_E n]; rfl
-
 /-- `pairCoefficients`' step on quadruple `q`. -/
 def pairStep (w c : Array E) (q : ℕ) (g : Array E) : Array E :=
   let at_ := fun (t : Array E) (k : ℕ) ↦ t.getD (4 * q + k) 0

@@ -14,6 +14,8 @@ import all Init.Data.String.Pattern.Basic
 import all Init.Data.String.Pattern.String
 import all Init.Data.Repr
 public import Std.Data.String.ToNat
+public import Pi1.Ids.EvalTables
+public import LeanVM.ToMathlib.List
 
 @[expose] public section
 
@@ -150,25 +152,14 @@ theorem c1P_memory_eval {k x : ℕ} (hk : k < 4) (hx : x < 2 ^ S.logMemory) :
 
 end Cols
 
-theorem foldl_max_ge : ∀ (l : List ℕ) (a : ℕ), a ≤ l.foldl max a ∧ ∀ b ∈ l, b ≤ l.foldl max a
-  | [], a => ⟨le_rfl, fun _ h ↦ absurd h List.not_mem_nil⟩
-  | x :: l, a => by
-    obtain ⟨h1, h2⟩ := foldl_max_ge l (max a x)
-    refine ⟨(le_max_left _ _).trans h1, fun b hb ↦ ?_⟩
-    rcases List.mem_cons.mp hb with rfl | hb
-    · exact (le_max_right _ _).trans h1
-    · exact h2 b hb
-
 theorem height_le_rW (S : Shape) (o : ℕ) : S.heights.getD o 0 ≤ S.constraintVars := by
   unfold Shape.constraintVars
   rw [List.getD_eq_getElem?_getD]
   cases h : S.heights[o]? with
   | none => exact Nat.zero_le _
-  | some v => exact (foldl_max_ge _ _).2 v (List.mem_of_getElem? h)
+  | some v => exact (List.foldl_max_ge _ _).2 v (List.mem_of_getElem? h)
 
-theorem logMemory_le_rW (S : Shape) : S.logMemory ≤ S.constraintVars := (foldl_max_ge _ _).1
-
-theorem tables_opcode_lt : ∀ o < 6, (tables.getD o default).opcode = o := by decide
+theorem logMemory_le_rW (S : Shape) : S.logMemory ≤ S.constraintVars := (List.foldl_max_ge _ _).1
 
 /-! ## The lanes' slots, `JUMP`'s columns, the counters -/
 
@@ -379,7 +370,7 @@ theorem rowConstraints_of (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (s : 
     · rw [ofK_mul, ofK_add, ofK_one, ofK_zero']
       exact e2
   · -- the counters
-    have hop := tables_opcode_lt o ho
+    have hop := Pi1.Ids.tables_opcodeE o ho
     have hmem : (liftP (D.shape.heights.getD o 0) D.shape.constraintVars, c1P D.shape c (.inverse o) *
         ((tables.getD o default).countColumns.map fun j ↦ c1P D.shape c (.table o j)).prod + 1) ∈
           tableConstraintsP D.shape c (tables.getD o default) := by

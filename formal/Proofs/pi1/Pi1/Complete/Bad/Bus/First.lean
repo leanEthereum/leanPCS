@@ -1,4 +1,4 @@
--- New here: the tree's calls first answered before the bus draw (WP-π1c fork TF).
+-- New here: the tree's calls first answered before the bus draw.
 module
 
 public import Pi1.Complete.Bad.Bus.First.Old
@@ -34,11 +34,11 @@ def HeldE (E' : PermutationEdges KeccakState) (x y : KeccakState) (v : Digest320
 def HeldO (E' : PermutationEdges KeccakState) (v : Digest320) : Prop := ∃ d ∈ E', digestBytes v ∈ digestsOf d
 
 theorem pairMsg_take (L : Array Digest320) (j : ℕ) : (pairMsg L j).take 40 = digestBytes (L.getD (2 * j) default) := by
-  simp [pairMsg, length_digestBytes]
+  simp [pairMsg, Pi1.Bytes.length_digestBytes]
 
 theorem pairMsg_drop (L : Array Digest320) (j : ℕ) :
     ((pairMsg L j).drop 40).take 40 = digestBytes (L.getD (2 * j + 1) default) := by
-  simp [pairMsg, length_digestBytes]
+  simp [pairMsg, Pi1.Bytes.length_digestBytes]
 
 /-- **The levels of a tree, from the top down**: if the top of a level is held by the bus edge or an older one, every
 call of the levels above it is old and every node of the level is held so (by an older edge, below the top), unless
@@ -182,9 +182,6 @@ theorem treeFirst : TreeFirst := by
         (List.mem_cons_of_mem _ hd) (Or.inl hd) hdd).resolve_left hb) c hci
   · cases hcm
 
-/-- **The tree before the bus draw** (`TreeOrdered`), with no hypothesis. -/
-theorem treeOrdered : TreeOrdered := treeOrdered_of_first treeFirst
-
 end Pi1.Complete.Bad
 
 end
@@ -194,6 +191,3 @@ end
 
 /-- info: 'Pi1.Complete.Bad.treeFirst' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.treeFirst
-
-/-- info: 'Pi1.Complete.Bad.treeOrdered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.treeOrdered

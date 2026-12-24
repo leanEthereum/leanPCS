@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Arithmetization/Tables/Xor.lean` (the leanerVM-`mumbai`-based tree) onto
+-- Ported from `formal/Lv42/Lv42/Arithmetization/Tables/Xor.lean` (the leanerVM-`mumbai`-based tree) onto
 -- leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Tables.Xor
@@ -249,43 +249,5 @@ def xorTable : GeneralFormalCircuit K XorRow Regs where
     subst hvA hvB
     simp only [Vector.getElem_map] at hA hB hC ⊢
     exact ⟨entryOk_entry (.xor _ _ _), hA, hB, hC⟩
-
-/-! ## Rows from executions -/
-
-/-- The row of an execution of `XOR oA oB oC` from `(pc, fp)` over the image `mem`: the
-registers, the operands, the two operand words read back from the image, and the counts as
-parameters. Noncomputable: it reads the image. -/
-noncomputable def xorRowOf {κ : ℕ} (mem : MemImage κ) (pc fp oA oB oC rA rB rC rbc : K) :
-    XorRow K :=
-  ⟨pc, fp, oA, oB, oC, mem.limbsAt (fp * oA), mem.limbsAt (fp * oB), rA, rB, rC, rbc⟩
-
-/-- A valid execution of `XOR oA oB oC` is represented by `xorRowOf`, with any counts: the
-honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
-theorem xorRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp oA oB oC : K} {next : Regs K}
-    (hexec : execute mem ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K) :
-    XorRefines mem (xorRowOf mem pc fp oA oB oC rA rB rC rbc) next := by
-  have h := hexec
-  simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨a, ha, b, hb, -⟩ := h
-  refine ⟨⟨?_, ?_⟩, hexec⟩
-  · show mem.read (fp * oA) = some (E.ofLimbs (mem.limbsAt (fp * oA))[0]
-      (mem.limbsAt (fp * oA))[1] (mem.limbsAt (fp * oA))[2])
-    rw [MemImage.ofLimbs_limbsAt ha]; exact ha
-  · show mem.read (fp * oB) = some (E.ofLimbs (mem.limbsAt (fp * oB))[0]
-      (mem.limbsAt (fp * oB))[1] (mem.limbsAt (fp * oB))[2])
-    rw [MemImage.ofLimbs_limbsAt hb]; exact hb
-
-/-- Every valid `XOR` execution has a satisfying row, from the execution alone: the constraints
-of `main` hold of `xorRowOf` in the row environment over the data. A step of a program that
-fetches `XOR oA oB oC` is such an execution (`execute_of_step`). -/
-theorem xor_exec_complete {data : ProverData K} {pc fp oA oB oC : K} {next : Regs K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K) :
-    ConstraintsHold.Completeness (rowEnv data)
-      ((xorTable.main (const (xorRowOf (imageOf data).2 pc fp oA oB oC rA rB rC rbc))).operations
-        0) :=
-  (xorTable.completeness 0 (rowEnv data) (const _)
-    -- No witness slot: the row environment uses the local witnesses vacuously.
-    (by simp only [circuit_norm, xorTable, memRead, bytecodeRead, -BitVec.reduceNeg]) _
-    ProvableType.eval_const_prover ⟨_, xorRowOf_refines hexec rA rB rC rbc⟩).1
 
 end Lv42.Arithmetization

@@ -138,12 +138,6 @@ theorem prod_filter (l : List Nat) (p : Nat → Bool) (f : Nat → E) :
   | nil => simp
   | cons x l ih => by_cases h : p x <;> simp [h, ih]
 
-theorem zipIdx_map_eq {α : Type} [Inhabited α] (l : List α) (g : Nat → α → E) :
-    (l.zipIdx.map fun q ↦ g q.2 q.1) = (List.range l.length).map fun t ↦ g t (l.getD t default) := by
-  refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
-  simp only [List.length_map, List.length_zipIdx] at h1
-  simp [List.getElem_zipIdx, List.getD_eq_getElem?_getD, h1]
-
 /-- A kind's numerators' product. -/
 def numProd (trace : Trace) (program : Spec.KeccakVm.Program) (weights : Array E) (beta : E) (l : Leaves) : E :=
   ∏ i ∈ range (2 ^ rOf trace.shape l), leafNum trace program weights beta l i

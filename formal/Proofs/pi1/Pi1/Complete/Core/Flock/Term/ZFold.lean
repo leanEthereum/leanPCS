@@ -39,7 +39,7 @@ def zWords (z : Array UInt64) (o : ℕ) (weight : E) (s : Array E) : Array E :=
 theorem zFold_eq (z : Array UInt64) (eqOuter : Array E) : zFold z eqOuter =
     (List.range eqOuter.size).foldl (fun s o ↦ zWords z o eqOuter[o]! s) (Array.replicate (2 ^ Keccak.logSize) 0) := by
   unfold zFold
-  simp only [Id.run, FlockSound.Uni.ite_pure_yield, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure,
+  simp only [Id.run, Pi1.Complete.FlockCore.RowsProof.ite_pure_yield2, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure,
     bind_pure, zWords, zBits]
   rfl
 
@@ -49,8 +49,6 @@ theorem modify_getD (s : Array E) (j c : ℕ) (f : E → E) (hc : c < s.size) :
   split_ifs with h
   · subst h; simp [hc]
   · simp
-
-theorem modify_size' (s : Array E) (j : ℕ) (f : E → E) : (s.modify j f).size = s.size := Array.size_modify
 
 theorem bitE_zero (b : ℕ) : bitE 0 b = 0 := by
   unfold bitE

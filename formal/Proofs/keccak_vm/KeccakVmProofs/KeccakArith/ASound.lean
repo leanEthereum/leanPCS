@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakArith/KeccakArith/ASound.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakArith/KeccakArith/ASound.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- `KeccakVmProofs.Lv42`'s `Protocol/LeanIsa/Sound.lean` and
 -- `Arithmetization/Soundness/Theorem.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM.
@@ -240,13 +240,6 @@ theorem kvSoundness (F : KeccakFlockSpec) {input : PublicInput} (hs : Admissible
     (hsafe : SentinelSafe prog) (h : KvHolds F prog s input q) :
     ∃ t, AssignmentRepresents (witnessOf prog s q) t ∧ KeccakVm.ValidExecution prog input t :=
   constraintSoundness hsafe (satisfiedBy_witnessOf prog s q F hs h)
-
-/-- **Soundness of the Keccak VM's relation.** Under admissible sizes and `SentinelSafe`, a stack satisfying
-`KvHolds F prog s input q` has a valid execution of `prog` on `input`. -/
-theorem kvSoundness_exists (F : KeccakFlockSpec) {input : PublicInput} (hs : Admissible prog s)
-    (hsafe : SentinelSafe prog) (h : KvHolds F prog s input q) :
-    ∃ t, KeccakVm.ValidExecution prog input t :=
-  (kvSoundness prog s q F hs hsafe h).imp fun _ h ↦ h.2
 
 end
 

@@ -1,4 +1,4 @@
--- New here: the deterministic core's pieces filled with what is proved, the open ones taken as hypotheses.
+-- New here: the deterministic core's pieces filled, the relations at `t` and the batch's reading taken as hypotheses.
 module
 
 public import Pi1.Complete.Glue.End
@@ -23,20 +23,20 @@ public import Pi1.Ids.ZbNe
 `CorePieces` (`Main.lean`) with every field proved filled (**`corePieces_of`**):
 
 * `traceFacts`: the honest trace's facts (`Core.Trace.traceFacts_honest`);
-* `c2Layout`: `c2Of`'s chunks are the verifier's at the reference shapes (`c2Layout_holds`, fork D4's `c2Layout_of`);
+* `c2Layout`: `c2Of`'s chunks are the verifier's at the reference shapes (`c2Layout_holds`, `c2Layout_of`);
 * `order`: the honest relations have a relation on each commitment (Flock's on `C1`, the heap's value on `C2`, the
   memory's addresses on the setup), so the combined claims are `C1`'s, `C2`'s, the setup's (`order_holds`);
-* `prefixRun`: the verifier's prefix on the honest stream (fork PR's `prefixRun_of`, `readsAgree_eq`,
+* `prefixRun`: the verifier's prefix on the honest stream (`prefixRun_of`, `readsAgree_eq`,
   `flushesAgree_eq`);
-* `ring`: Flock's ring-switch relation read by the batch (`ringReads_holds`, fork FL3's `ringInnerHolds_dep` on the
-  form of Flock's point and slices, `FlockCore.flockProve_form`, and `C1`'s `q_flock` block, fork D4's `c1Of_qflock`);
-* `good`: the honest claims' terms well placed off the slots' degenerate point draw (`termsGood_holds`, fork D4's
+* `ring`: Flock's ring-switch relation read by the batch (`ringReads_holds`, `ringInnerHolds_dep` on the
+  form of Flock's point and slices, `FlockCore.flockProve_form`, and `C1`'s `q_flock` block, `c1Of_qflock`);
+* `good`: the honest claims' terms well placed off the slots' degenerate point draw (`termsGood_holds`,
   `termsGood_stages`, `slotsCheck_eq`);
-* `sizes`: fork D4's `stackSizes`;
-* `flock`: Flock's completeness (`flock_holds`, forks FL2–FL5 and ZC1), whence `prefixRun`.
+* `sizes`: `stackSizes`;
+* `flock`: Flock's completeness (`flock_holds`), whence `prefixRun`.
 
-The open ones are hypotheses: the relations at `t` (`RelationsAtT`, fork R7's `relationsAtT_of` from its pieces) and
-the batch's reading of their terms (`TermsRead`; `Terms.lean` reduces it to `TermsPlaced`).
+Two are hypotheses here, proved elsewhere: the relations at `t` (`RelationsAtT`, `Core.Assemble.relationsAtT`) and
+the batch's reading of their terms (`TermsRead`, from `TermsPlaced` in `Terms.lean`).
 **`coreFacts_of_open`**: those → `CoreFacts Bad`.
 -/
 
@@ -58,7 +58,7 @@ theorem slotsCheck_eq : Pi1.Complete.Good.slotsCheck = true := by
   rw [List.all_eq_true]
   intro name hn
   obtain ⟨c, hc, rfl⟩ := List.getElem_of_mem hn
-  have hc' : c < 86 := by rw [← Core.Trace.Copies.length_sha3Columns]; exact hc
+  have hc' : c < 86 := by rw [← Pi1.Ids.sha3Columns_length]; exact hc
   rw [← List.getD_eq_getElem _ "" hc, Core.Trace.Copies.keccakSlot_sha3 c hc']
   split_ifs with h1 h2
   · simp only [Option.all_some, decide_eq_true_eq]; omega
@@ -257,11 +257,11 @@ theorem termsGood_holds : TermsGood := by
 
 /-! ## The pieces and the core -/
 
-/-- **Flock's completeness** (forks FL2, FL3, FL4, FL5, ZC1). -/
+/-- **Flock's completeness**. -/
 theorem flock_holds : FlockComplete :=
   FlockCore.flockComplete_of FlockCore.qflockSize FlockCore.zcInitHolds FlockCore.RowsProof.linInitHolds
 
-/-- **The pieces of the deterministic core**, from the open ones: the relations at `t` and the batch's reading of
+/-- **The pieces of the deterministic core**, from two of them: the relations at `t` and the batch's reading of
 their terms. -/
 theorem corePieces_of (hrel : RelationsAtT) (hterms : TermsRead) : CorePieces :=
   ⟨Core.Trace.traceFacts_honest, hrel, c2Layout_holds, order_holds, flock_holds,

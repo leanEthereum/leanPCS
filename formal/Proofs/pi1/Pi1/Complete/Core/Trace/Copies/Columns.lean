@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Trace.Copies.Sha3
 public import Pi1.Complete.Core.Trace.Rows
 public import Std.Data.String.ToNat
+public import Pi1.Ids.Cvec
 
 /-!
 # `SHA3`'s column names, by position
@@ -27,9 +28,6 @@ theorem sha3Columns_eq : sha3Columns = opNames ++ ((List.range 25).map (fun l �
       ((List.range 26).map (fun l ↦ "cnt_" ++ toString l) ++ ["cnt_bc"]))) := by
   simp only [sha3Columns, sha3StateCells, opNames, List.cons_append, List.nil_append, List.append_assoc]
   rfl
-
-theorem length_sha3Columns : sha3Columns.length = 86 := by
-  rw [sha3Columns_eq]; simp [opNames]
 
 theorem names_ops (c : ℕ) (hc : c < 9) : sha3Columns.getD c "" = opNames.getD c "" := by
   rw [sha3Columns_eq, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp [opNames]; omega),
@@ -107,7 +105,7 @@ theorem sha3_table : (tables.getD opSha3 default).columns = sha3Columns ∧ (tab
     Pi1.Complete.Core.Trace.countCols 5
   refine ⟨rfl, ?_, fun l hl ↦ ?_⟩
   · show sha3Columns.length = 86
-    exact length_sha3Columns
+    exact Pi1.Ids.sha3Columns_length
   · rw [hc]; simp [KeccakVmProofs.Tables.counts]; omega
 
 end Pi1.Complete.Core.Trace.Copies

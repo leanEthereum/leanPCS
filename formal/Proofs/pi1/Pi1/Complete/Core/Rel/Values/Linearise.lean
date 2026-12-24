@@ -67,11 +67,6 @@ theorem foldl_mul_zero : ∀ (m : List Nat), m.foldl (fun x i ↦ x * at_ i) (0 
   | [] => rfl
   | i :: m => by simp only [List.foldl_cons, zero_mul, foldl_mul_zero m]
 
-theorem isSome_join' (sent : Array (Option E)) (i : Nat) :
-    (sent[i]?.join).isSome = (sent.map Option.isSome).getD i false := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map]
-  cases sent[i]? <;> rfl
-
 /-- **One step of `linearise`**: its value grows by the weight times the monomial's, when it keeps it whole. -/
 theorem lineariseStepE_val (sent : Array (Option E)) (hsent : SentAt at_ sent) (width : Nat) (weight : E)
     (acc : E × Array (Nat × E)) (mc : List Nat × E)
@@ -98,8 +93,8 @@ theorem lineariseStepE_val (sent : Array (Option E)) (hsent : SentAt at_ sent) (
     · simp only [lineariseStepE, hc, ↓reduceIte]
       rcases hs1 : sent[i]?.join with _ | a <;> rcases hs2 : sent[j]?.join with _ | b
       · exfalso
-        have h1 : (sent.map Option.isSome).getD i false = false := by rw [← isSome_join', hs1]; rfl
-        have h2 : (sent.map Option.isSome).getD j false = false := by rw [← isSome_join', hs2]; rfl
+        have h1 : (sent.map Option.isSome).getD i false = false := by rw [← Pi1.Sound.Code.isSome_join, hs1]; rfl
+        have h2 : (sent.map Option.isSome).getD j false = false := by rw [← Pi1.Sound.Code.isSome_join, hs2]; rfl
         have := hex'.2
         simp [h1, h2] at this
       · simp only [accVal, addTermE_val, monoVal, List.foldl_cons, List.foldl_nil, hsent j b hs2]

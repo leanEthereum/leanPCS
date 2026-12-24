@@ -33,10 +33,6 @@ def stepV (count : Nat) (narrowed : Bool) : Array E × E → Option E → Channe
     let challenge ← if narrowed then Channel.sampleNarrow else Channel.sample
     pure (point.push challenge, ← polyEval message challenge)
 
-theorem sumcheckDrawn_eq (claim : E) (count : Nat) (eqs : List (Option E)) (narrowed : Bool) :
-    (sumcheckDrawn claim count eqs narrowed : ChannelM Id (List E × E)) =
-      (do let (p, c) ← eqs.foldlM (stepV count narrowed) (#[], claim); pure (p.toList, c)) := rfl
-
 theorem polyEval3 (c0 c1 c2 x : E) :
     (polyEval [c0, c1, c2] x : ChannelM Id E) = pure (c0 + c1 * x + c2 * x ^ 2) := by
   simp only [polyEval, List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append,

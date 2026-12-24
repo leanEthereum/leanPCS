@@ -98,27 +98,10 @@ theorem card_chainBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
     _ ≤ ∑ j ∈ Finset.range S.rounds.length, (Finset.univ.filter (BadAt S R j H m)).card := Finset.card_biUnion_le
     _ ≤ _ := Finset.sum_le_sum fun j hj ↦ card_badAt_le S R hL hB (Finset.mem_range.mp hj) H m
 
-open Classical in
-/-- **The chain's bad answers are fresh**: a recorded game of at most `Q` calls gives a message its first rate
-answer in the chain's bad set with probability at most `Q · chainSum L B n / 2^1088 + Q² / 2^508`. -/
-theorem Pr_chainBad_le {α : Type} (G : Rpm.Comp α) {Q : ℕ} (hG : G.QueryCostAtMost Rpm.permutationCallCost Q)
-    {L B : ℕ → ℕ} (hL : ListBound S L)
-    (hB : ∀ j < S.rounds.length, ∀ s p mm, p.length = j →
-      (Finset.univ.filter fun a : RateAns ↦ ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)).card ≤ B j) :
-    Rpm.Pr (Rpm.run (Security.Frame.recorded G)) (fun p ↦ FreshRateBad (chainBad S R) (commitQueries p.2)) ≤
-      (Q : ℚ) * (chainSum L B S.rounds.length : ℕ) / 2 ^ 1088 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
-  freshRate_le G hG _ fun H m _ ↦ by
-    rw [Fintype.card_subtype]
-    exact card_chainBad_le S R hL hB H m
-
 end Pi1.Sound.Chain
 
 /-- info: 'Pi1.Sound.Chain.card_chainBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi1.Sound.Chain.card_chainBad_le
-
-/-- info: 'Pi1.Sound.Chain.Pr_chainBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Chain.Pr_chainBad_le
 
 end

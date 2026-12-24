@@ -52,18 +52,6 @@ theorem prod_leaves_mul (s : Finset ι) (leaf P P' : ι → M) (h : ∀ k ∈ s,
 
 end LeafLemma
 
-/-- **The leaf lemma.** If every leaf satisfies `leaf · P = P'`, where `P` is the product of the
-row's pull fingerprints and `P'` of its push fingerprints, and no pull fingerprint is zero, then the
-leaves' product is the push fingerprints' product over the pull fingerprints'. -/
-theorem prod_leaves_eq_div {K : Type*} [Field K] {ι : Type*} (s : Finset ι) (leaf : ι → K)
-    (pull push : ι → List K) (h : ∀ k ∈ s, leaf k * (pull k).prod = (push k).prod)
-    (hnz : ∀ k ∈ s, ∀ d ∈ pull k, d ≠ 0) :
-    ∏ k ∈ s, leaf k = (∏ k ∈ s, (push k).prod) / ∏ k ∈ s, (pull k).prod := by
-  have hP : ∏ k ∈ s, (pull k).prod ≠ 0 :=
-    prod_ne_zero_iff.mpr fun k hk ↦ List.prod_ne_zero fun h0 ↦ hnz k hk 0 h0 rfl
-  rw [eq_div_iff hP]
-  exact prod_leaves_mul s leaf (fun k ↦ (pull k).prod) (fun k ↦ (push k).prod) h
-
 /-! ## Blocks of leaves -/
 
 /-- **A block of leaves**: `2^r` consecutive leaves; leaf `k` has the push tuples `push k` and
@@ -89,13 +77,6 @@ def pushes (b : LeafBlock τ) : List τ := (List.range b.size).flatMap b.push
 /-- Every pull tuple of a block, leaf by leaf. -/
 def pulls (b : LeafBlock τ) : List τ := (List.range b.size).flatMap b.pull
 
-/-- **A table's block**: `2^r` rows, the first `rows` of them executed with their tuples, the
-others padding rows with none. -/
-def ofRows (r rows : ℕ) (push pull : ℕ → List τ) : LeafBlock τ where
-  r := r
-  push k := if k < rows then push k else []
-  pull k := if k < rows then pull k else []
-
 /-- **A pair of boundary blocks**: `2^r` rows, row `k` pushing `push k` and pulling `pull k`
 (the memory's seed and finalize tuples of cell `k`, or the bytecode's of instruction `k`). -/
 def pair (r : ℕ) (push pull : ℕ → τ) : LeafBlock τ where
@@ -108,26 +89,6 @@ def unused (r : ℕ) : LeafBlock τ where
   r := r
   push _ := []
   pull _ := []
-
-theorem flatMap_range_ite (m rows : ℕ) (h : rows ≤ m) (g : ℕ → List τ) :
-    (List.range m).flatMap (fun k ↦ if k < rows then g k else []) =
-      (List.range rows).flatMap g := by
-  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h
-  rw [List.range_add, List.flatMap_append, List.flatMap_map]
-  have h2 : (List.range d).flatMap (fun x ↦ if rows + x < rows then g (rows + x) else []) = [] :=
-    List.flatMap_eq_nil_iff.mpr fun x _ ↦ by simp
-  rw [h2, List.append_nil]
-  exact List.flatMap_congr fun k hk ↦ by simp [List.mem_range.mp hk]
-
-/-- A table's block pushes exactly its executed rows' tuples. -/
-theorem pushes_ofRows {r rows : ℕ} (h : rows ≤ 2 ^ r) (push pull : ℕ → List τ) :
-    (ofRows r rows push pull).pushes = (List.range rows).flatMap push :=
-  flatMap_range_ite _ _ h push
-
-/-- A table's block pulls exactly its executed rows' tuples. -/
-theorem pulls_ofRows {r rows : ℕ} (h : rows ≤ 2 ^ r) (push pull : ℕ → List τ) :
-    (ofRows r rows push pull).pulls = (List.range rows).flatMap pull :=
-  flatMap_range_ite _ _ h pull
 
 theorem pushes_pair (r : ℕ) (push pull : ℕ → τ) :
     (pair r push pull).pushes = (List.range (2 ^ r)).map push :=
@@ -162,11 +123,6 @@ theorem fpProd_flatMap_range (fp : τ → M) (g : ℕ → List τ) :
       prod_range_succ]
     simp [fpProd]
 
-theorem fpProd_flatMap (fp : τ → M) {α : Type*} (g : α → List τ) :
-    ∀ l : List α, fpProd fp (l.flatMap g) = (l.map fun a ↦ fpProd fp (g a)).prod
-  | [] => by simp [fpProd]
-  | a :: l => by rw [List.flatMap_cons, fpProd_append, fpProd_flatMap fp g l]; simp
-
 theorem LeafBlock.fpProd_pushes (fp : τ → M) (b : LeafBlock τ) :
     fpProd fp b.pushes = ∏ k ∈ range b.size, fpProd fp (b.push k) :=
   fpProd_flatMap_range fp b.push _
@@ -179,41 +135,6 @@ theorem LeafBlock.fpProd_pulls (fp : τ → M) (b : LeafBlock τ) :
 def LeafBlock.Holds (fp : τ → M) (T : ℕ → M) (o : ℕ) (b : LeafBlock τ) : Prop :=
   ∀ k < b.size, T (o + k) * fpProd fp (b.pull k) = fpProd fp (b.push k)
 
-/-- **A table block's leaf identity, row by row**: an executed row's leaf is its pushes over its
-pulls, a padding row's leaf is `1` (`(R·P + P')·Z_pad + (R + 1)·Z_act = Q·w_r`,
-`verifier.rs`, at commit `56ea040` of `leanvm-univariate`). -/
-theorem LeafBlock.holds_ofRows_iff (fp : τ → M) (T : ℕ → M) (o r rows : ℕ)
-    (push pull : ℕ → List τ) :
-    (ofRows r rows push pull).Holds fp T o ↔
-      (∀ k < 2 ^ r, k < rows → T (o + k) * fpProd fp (pull k) = fpProd fp (push k)) ∧
-        (∀ k < 2 ^ r, rows ≤ k → T (o + k) = 1) := by
-  constructor
-  · intro h
-    refine ⟨fun k hk hkr ↦ ?_, fun k hk hkr ↦ ?_⟩
-    · have := h k hk
-      simpa [ofRows, hkr] using this
-    · have := h k hk
-      simpa [ofRows, not_lt.mpr hkr, fpProd] using this
-  · rintro ⟨h1, h2⟩ k hk
-    by_cases hkr : k < rows
-    · simpa [ofRows, hkr] using h1 k hk hkr
-    · simpa [ofRows, hkr, fpProd] using h2 k hk (not_lt.mp hkr)
-
-/-- **The padded leaf identity, row by row** (`verifier.rs` at `leanvm-univariate` `56ea040`):
-where `(R·P + P')·Z_pad + (R + 1)·Z_act = 0` (the identity on `V_r`, where `Q·w_r` vanishes), an
-executed row (`Z_act = 0 ≠ Z_pad`) has `R·P = P'` and a padding row (`Z_pad = 0 ≠ Z_act`) has
-`R = 1`: the two clauses of `LeafBlock.holds_ofRows_iff`. -/
-theorem leaf_of_padded {K : Type*} [Field K] [CharP K 2] {R P P' Zact Zpad : K}
-    (h : (R * P + P') * Zpad + (R + 1) * Zact = 0) :
-    (Zact = 0 → Zpad ≠ 0 → R * P = P') ∧ (Zpad = 0 → Zact ≠ 0 → R = 1) := by
-  constructor
-  · intro ha hp
-    rw [ha, mul_zero, add_zero] at h
-    exact CharTwo.add_eq_zero.mp ((mul_eq_zero.mp h).resolve_right hp)
-  · intro hp ha
-    rw [hp, mul_zero, zero_add] at h
-    exact CharTwo.add_eq_zero.mp ((mul_eq_zero.mp h).resolve_right ha)
-
 /-- The leaves of the blocks laid end to end. -/
 def total (bs : List (LeafBlock τ)) : ℕ := (bs.map LeafBlock.size).sum
 
@@ -221,26 +142,6 @@ def total (bs : List (LeafBlock τ)) : ℕ := (bs.map LeafBlock.size).sum
 def LeavesHold (fp : τ → M) (T : ℕ → M) : ℕ → List (LeafBlock τ) → Prop
   | _, [] => True
   | o, b :: bs => b.Holds fp T o ∧ LeavesHold fp T (o + b.size) bs
-
-/-- **The blocks are aligned** from position `o`: each block's first position is a multiple of
-its size, so that a block of `2^r` leaves at position `a` is the coset `ω_a + V_r`
-(`Heap.omega_add_of_dvd`), where the verifier reads it through the heap's restriction (SPEC §2,
-"restriction to a coset"). -/
-def AlignedFrom : ℕ → List (LeafBlock τ) → Prop
-  | _, [] => True
-  | o, b :: bs => 2 ^ b.r ∣ o ∧ AlignedFrom (o + b.size) bs
-
-/-- **Largest first is aligned** (`heap.rs`, `HeapLayout::new`): blocks sorted by size, largest
-first, from a position every block's size divides, are aligned. -/
-theorem alignedFrom_of_sorted :
-    ∀ (bs : List (LeafBlock τ)) (o : ℕ), bs.Pairwise (fun a b ↦ b.r ≤ a.r) →
-      (∀ b ∈ bs, 2 ^ b.r ∣ o) → AlignedFrom o bs
-  | [], _, _, _ => trivial
-  | b :: bs, o, hs, hd => by
-    rw [List.pairwise_cons] at hs
-    refine ⟨hd b (List.mem_cons_self ..), alignedFrom_of_sorted bs _ hs.2 fun b' hb' ↦ ?_⟩
-    exact dvd_add (hd b' (List.mem_cons_of_mem _ hb'))
-      (Nat.pow_dvd_pow 2 (hs.1 b' hb'))
 
 /-- Every push tuple of the blocks. -/
 def allPush (bs : List (LeafBlock τ)) : List τ := bs.flatMap LeafBlock.pushes
@@ -305,7 +206,3 @@ end
 /-- info: 'Heap.heap_prod_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Heap.heap_prod_eq
-
-/-- info: 'Heap.prod_leaves_eq_div' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.prod_leaves_eq_div

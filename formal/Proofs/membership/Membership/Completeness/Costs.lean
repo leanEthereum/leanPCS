@@ -3,12 +3,14 @@ module
 
 public import Membership.Completeness.Opening
 public import Membership.Soundness.Chals
+public import PcsUse.Cost
 
 /-!
 # The honest run's calls
 
 Coins cost nothing (`liftCoins_cost`), so neither do the prover's draws (`drawsW_cost`, `drawsT_cost`); a commitment
-makes at most `2^40` calls and an opening `2^60` (`PcsUse.commit_cost`, `PcsUse.prove_cost`); the chain's draws and
+makes at most `commitCost` calls and an opening `openCost` (`PcsUse.commit_cost'`, `PcsUse.prove_cost'`: leanPCS's
+counts level by level, about `5 · 2^23` and `2^31` at `2^28` words); the chain's draws and
 the verifier's reduction a few Keccak-256 calls each, the label `176` bytes for a well-formed statement
 (`stageA_cost`, `stageS_cost`); the frame of an honest proof, whose three claims have at most `858` bytes
 (`alwaysOk_proveAll`), at most `2^8 + 2^20` (`frameS_cost`).
@@ -23,6 +25,7 @@ namespace Membership.Completeness
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Membership.Soundness (cost_bind cost_pure cost_map cost_mono keccak_cost_le)
+open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 
 /-! ## Staged costs and values -/
 
@@ -324,12 +327,13 @@ theorem frameS_cost (index : LeanPcs.Commitment) (choice : Security.Membership.C
 variable {ε : Type} (err : Fail → ε)
 
 theorem commitS_cost (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
-    CostE (commitS Rpm.queryPermutation err shape w f) (2 ^ 40) :=
-  costE_someOr (PcsUse.commit_cost shape w) _
+    CostE (commitS Rpm.queryPermutation err shape w f) (commitCost shape) :=
+  costE_someOr (PcsUse.commit_cost' shape w) _
 
-theorem proveS_cost {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n) (f : Fail) :
-    CostE (proveS Rpm.queryPermutation err c z f) (2 ^ 60) :=
-  costE_someOr (PcsUse.prove_cost _ c z) _
+theorem proveS_cost {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs.Prover.Committed shape)
+    (z : Vector E shape.n) (f : Fail) :
+    CostE (proveS Rpm.queryPermutation err c z f) (openCost LeanVM.Prover.grindTries shape) :=
+  costE_someOr (PcsUse.prove_cost' hv c z) _
 
 theorem stageA_cost (index : Index) {st : Statement} (hwf : st.wellFormed = true) (cells : Array K)
     (icom : LeanPcs.Commitment) (padding : List K) (wcom : LeanPcs.Commitment) :

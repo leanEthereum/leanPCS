@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Trace.Run
 public import KeccakVmProofs.Tables
+public import Pi1.Complete.Core.Trace.Copies.Sha3
 
 /-!
 # The honest trace's rows
@@ -78,10 +79,6 @@ theorem widths' : (tables[0]?.getD default).width = 15 ∧ (tables[1]?.getD defa
 
 theorem countCols (j : Fin 6) : (tables.getD j default).countColumns = KeccakVmProofs.Tables.counts j :=
   (KeccakVmProofs.Tables.countColumns_eq j).trans (KeccakVmProofs.Tables.inst_counts j)
-
-theorem limbs_length (v : E) : (limbs v).length = 3 := rfl
-
-theorem stateLanes_length (cells : List E) : (stateLanes cells).length = 25 := by simp [stateLanes]
 
 theorem two_eq_zero : (1 : K) + 1 = 0 := by decide
 
@@ -171,12 +168,12 @@ theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc �
     simp only [List.length_append, List.length_map, List.length_range, stateCells] at hl
     have hM : ∀ x ∈ rs.map (·.2), x ≠ 0 := by
       intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx; exact hnz y hy
-    refine ⟨⟨by simp [stateLanes_length, hl, w5, Instr.opcode, Opcode.index], fun c hc ↦ ?_,
+    refine ⟨⟨by simp [Pi1.Complete.Core.Trace.Copies.length_stateLanes, hl, w5, Instr.opcode, Opcode.index], fun c hc ↦ ?_,
       fun h ↦ absurd h (by simp [Instr.opcode, Opcode.index, opJump])⟩, hsz⟩
     rw [show (Instr.sha3 om0 om1 om2 om3 otail ocap oout).opcode.index = ((5 : Fin 6) : ℕ) from rfl,
       countCols] at hc
     simp only [KeccakVmProofs.Tables.counts, List.mem_range'] at hc
-    apply counters_of _ _ [] _ hM hbc <;> simp [stateLanes_length, hl] <;> omega
+    apply counters_of _ _ [] _ hM hbc <;> simp [Pi1.Complete.Core.Trace.Copies.length_stateLanes, hl] <;> omega
 
 end Pi1.Complete.Core.Trace
 

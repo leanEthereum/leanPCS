@@ -39,36 +39,6 @@ noncomputable def chunksPoly : List ℕ → (ℕ → E) → E[X]
   | [], _ => 0
   | e :: rest, f => nov 0 e f + digitPoly e * chunksPoly rest (fun a ↦ f (2 ^ e + a))
 
-theorem sum_pow_lt_of_desc : ∀ (L : List ℕ) (b : ℕ), L.Pairwise (· > ·) → (∀ e ∈ L, e < b) →
-    (L.map (2 ^ ·)).sum < 2 ^ b
-  | [], b, _, _ => by simp
-  | e :: rest, b, hd, hb => by
-    rw [List.pairwise_cons] at hd
-    have he : e < b := hb e (by simp)
-    have hrest := sum_pow_lt_of_desc rest e hd.2 fun x hx ↦ hd.1 x hx
-    simp only [List.map_cons, List.sum_cons]
-    have : 2 ^ e + 2 ^ e ≤ 2 ^ b := by
-      rw [← two_mul, ← pow_succ']; exact Nat.pow_le_pow_right (by norm_num) he
-    omega
-
-/-- **The chunks**: on descending sizes all below `N`, a table zero past their total is the chunks' sum. -/
-theorem nov_chunks : ∀ (L : List ℕ) (N : ℕ) (f : ℕ → E), L.Pairwise (· > ·) → (∀ e ∈ L, e < N) →
-    (∀ a, (L.map (2 ^ ·)).sum ≤ a → f a = 0) → nov 0 N f = chunksPoly L f
-  | [], N, f, _, _, hz => by
-    rw [chunksPoly]
-    rw [show nov 0 N f = nov 0 N (fun _ ↦ 0) from nov_congr 0 N fun j _ ↦ hz j (by simp), nov_zero_fun]
-  | e :: rest, N, f, hd, hb, hz => by
-    rw [List.pairwise_cons] at hd
-    have he : e < N := hb e (by simp)
-    have hrest := sum_pow_lt_of_desc rest e hd.2 fun x hx ↦ hd.1 x hx
-    have hz' : ∀ a, 2 ^ (e + 1) ≤ a → f a = 0 := fun a ha ↦ hz a (by
-      simp only [List.map_cons, List.sum_cons]; rw [pow_succ] at ha; omega)
-    obtain ⟨m, rfl⟩ : ∃ m, N = e + 1 + m := ⟨N - (e + 1), by omega⟩
-    rw [nov_extend (e + 1) f hz' m, nov_split, chunksPoly]
-    congr 2
-    exact nov_chunks rest e (fun a ↦ f (2 ^ e + a)) hd.2 (fun x hx ↦ hd.1 x hx) fun a ha ↦ hz _ (by
-      simp only [List.map_cons, List.sum_cons]; omega)
-
 /-- The chunks' polynomial at a point, chunk by chunk. -/
 noncomputable def chunksAt : List ℕ → (ℕ → E) → E → E
   | [], _, _ => 0
@@ -135,24 +105,6 @@ theorem chunkValues_eval (t : E) {n : ℕ} : ∀ (L : List ℕ) (f : ℕ → E) 
           congr 2; funext a; rw [Nat.add_assoc]]
     ring
 
-/-- **The verifier's chunk terms at `t`**: for a quotient `Q = nov 0 N q` zero past its chunks' total, chunk `c` read
-as the novel polynomial of `q` from `S_c`, the terms' values are `scale · Q(t)`. -/
-theorem quotientTerms_eval (st : Stacks) (column : ℕ → Column) (sizes : List ℕ) (t : E) {n N : ℕ} (scale : E)
-    (q : ℕ → E) (hd : sizes.Pairwise (· > ·)) (hn : ∀ e ∈ sizes, e < n) (hN : ∀ e ∈ sizes, e < N)
-    (hz : ∀ a, (sizes.map (2 ^ ·)).sum ≤ a → q a = 0)
-    (hread : ∀ i < sizes.length, termValue st (term (column i) ((digitsE t n).take (sizes.getD i 0)) 1) =
-      (nov 0 (sizes.getD i 0) (fun a ↦ q (pre sizes i + a))).eval t) :
-    ((quotientTermsE column sizes (digitsE t n) scale).map (termValue st)).sum = scale * (nov 0 N q).eval t := by
-  rw [quotientTerms_sum st column sizes _ scale _ hread,
-    chunkValues_eval t sizes q 0 scale hn _ fun i hi ↦ by rw [Nat.zero_add],
-    nov_chunks sizes N q hd hN hz, chunksPoly_eval]
-
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.nov_chunks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.nov_chunks
-
-/-- info: 'Pi1.Complete.Core.AtT.quotientTerms_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.quotientTerms_eval

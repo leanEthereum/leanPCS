@@ -2,7 +2,8 @@
 module
 
 public import Pi1.Complete.Core.Rel.Values.Main
-public import Pi1.Stack.SetupValue
+public import Pi1.Stack.Basis
+public import Pi1.Complete.Core.Rel.Heap.Layout
 
 /-!
 # The bytecode tuple's relation at `t`
@@ -138,14 +139,6 @@ theorem size_foldl_foldE : ∀ (p : List E) (c : Array E), (p.foldl foldE c).siz
 
 /-! ## The setup's tuple block -/
 
-theorem le_pow_log2Ceil (v : Nat) : v ≤ 2 ^ log2Ceil v := by
-  unfold log2Ceil
-  split_ifs with h
-  · simp; omega
-  · have := Nat.lt_log2_self (n := v - 1)
-    rw [pow_succ]
-    omega
-
 section Setup
 
 variable (shape : Shape) (hlm : shape.logMemory ≤ shape.logBytecode + 4)
@@ -170,7 +163,7 @@ theorem setup_fits : 2 ^ (shape.logBytecode + 4) ≤ 2 ^ (setupShape shape).n :=
   unfold setupShape
   rw [setupLayout_gen shape hlm]
   refine le_trans ?_ (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))
-  refine le_trans ?_ (le_pow_log2Ceil _)
+  refine le_trans ?_ (Pi1.Complete.Core.HeapProof.log2Ceil_spec _)
   have h : 2 ^ (shape.logBytecode + 4) ≤ 0 + 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory := by
     rw [Nat.zero_add]
     exact Nat.le_add_right _ _

@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Sound.Link.Bound
-public import Pi1.Graph.Bytes
+public import Pi1.Bytes
 
 /-!
 # What `Parts.link`'s hypotheses give
@@ -97,7 +97,7 @@ theorem parseRound_commitment (L : Layout) (j : ℕ) (s : Compose.RoundSpec) (hr
     by simp [parseRound, hr], ?_, ?_⟩
   · simp only [chunkCommitment]
     congr 1
-    rw [Pi1.Graph.rootBytes_of_bytes (by simp; omega) (by simp; omega), show (40 : ℕ) = 16 + 24 from rfl,
+    rw [Pi1.Bytes.rootBytes_of_bytes (by simp; omega) (by simp; omega), show (40 : ℕ) = 16 + 24 from rfl,
       List.take_add, List.drop_drop]
   · simp only [parseRound, chunkValues, hr, ↓reduceIte, h1]
     simp [scalarsAt, chunkCommitment, List.getLast?_append]

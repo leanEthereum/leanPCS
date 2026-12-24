@@ -14,7 +14,7 @@ import all Init.Data.ToString.Basic
 /-!
 # The tables' flushes, by the kernel
 
-`Core.Values.flushesAgree` (fork R2's evaluated check of the six tables' flushes) holds, by the kernel
+`Core.Values.flushesAgree` (evaluated check of the six tables' flushes) holds, by the kernel
 (`flushesAgree_eq`), as `Phase/Count.lean`'s `readsAgree_eq`.
 -/
 

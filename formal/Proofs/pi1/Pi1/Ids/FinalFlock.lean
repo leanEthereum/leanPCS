@@ -110,9 +110,6 @@ theorem drop_cut : (x0 :: (M ++ y :: v :: B)).drop (30 + κ) = B := by
 theorem take_cut : ((x0 :: (M ++ y :: v :: B)).drop 1).take (27 + κ) = M := by
   rw [List.drop_one, List.tail_cons, List.take_left' hM]
 
-theorem take_cut' : (x0 :: (M ++ y :: v :: B)).take (28 + κ) = x0 :: M := by
-  rw [show 28 + κ = (27 + κ) + 1 by omega, List.take_succ_cons, List.take_left' hM]
-
 end Cut
 
 /-! ## Flock's transcript is completed -/

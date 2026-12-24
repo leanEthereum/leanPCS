@@ -4,6 +4,7 @@ module
 
 public import Pi1.Complete.Core.Batch.Cube
 public import Pi1.Ids.BWeight
+public import Pi1.Complete.Core.Trace.Copies.Main
 
 /-!
 # The prover's ring-switch map
@@ -232,8 +233,6 @@ theorem toNat_shift (i : ℕ) (hi : i < 64) : ((1 : UInt64) <<< i.toUInt64).toNa
   rw [UInt64.toNat_shiftLeft, toNat_toUInt64_mod i hi, UInt64.toNat_one, Nat.one_shiftLeft,
     Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by norm_num) hi)]
 
-theorem ofLane_add (a b : UInt64) : K.ofLane a + K.ofLane b = K.ofLane (a ^^^ b) := rfl
-
 theorem testBit_lane (w : UInt64) (i : ℕ) (hi : i < 64) :
     ((w >>> i.toUInt64) &&& 1 = 1) ↔ w.toNat.testBit i = true := by
   rw [← UInt64.toNat_inj, UInt64.toNat_and, UInt64.toNat_shiftRight, toNat_toUInt64_mod i hi, UInt64.toNat_one,
@@ -263,7 +262,7 @@ theorem limbFold (c : Array E) (l base : ℕ) (hl : l < 3) (hbase : base = 64 * 
     rw [Nat.fold_succ, limbFold c l base hl hbase w acc n (by omega), mod_pow_succ_bit]
     by_cases hb : w.toNat.testBit n = true
     · rw [ite_eq_left ((testBit_lane w n (by omega)).mpr hb), getD_linearImages c _ (by omega), hbase,
-        bitBasis_eq l n (by omega), add_assoc, ← phi_add, ← emb_add, ofLane_add]
+        bitBasis_eq l n (by omega), add_assoc, ← phi_add, ← emb_add, Pi1.Complete.Core.Trace.Copies.ofLane_add]
       simp only [hb, ↓reduceIte]
       congr 4
       apply UInt64.toNat_inj.mp

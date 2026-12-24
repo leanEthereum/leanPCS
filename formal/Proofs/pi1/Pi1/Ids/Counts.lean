@@ -104,23 +104,6 @@ theorem countsFit_of_zeros (S : Shape) (ints : List E) (hlen : ints.length = S.h
     (List.mem_flatMap.mpr ⟨_, hpair, List.mem_cons_of_mem _ List.mem_cons_self⟩)
   exact ⟨_, count_le_of_zeros _ _ (hh _ hr) h3 hz1 hz2, h3, eK_toNat _ h1 h2⟩
 
-/-- **The identity model's counts in range are `Pi1.Sound`'s**, as integers. -/
-theorem soundCountsFit (S : Shape) (ints : List E) (h6 : S.heights.length = 6) (h : CountsFit S (ints.take 6)) :
-    Pi1.Sound.CountsFit S (Pi1.Sound.countsOf ints) := by
-  obtain ⟨hl, hj⟩ := h
-  refine ⟨by simp [Pi1.Sound.countsOf] at hl ⊢; omega, fun j hj6 ↦ ?_⟩
-  have hjl : j < (ints.take 6).length := by rw [hl, h6]; exact hj6
-  obtain ⟨n, hn, hn32, he⟩ := hj j hjl
-  have : (Pi1.Sound.countsOf ints).getD j 0 = n := by
-    simp only [Pi1.Sound.countsOf, List.getD_eq_getElem?_getD, List.getElem?_map]
-    rw [List.getD_eq_getElem?_getD] at he
-    rw [List.getElem?_eq_getElem hjl] at he ⊢
-    simp only [Option.getD_some] at he
-    simp only [Option.map_some, Option.getD_some, he, eK, eNew]
-    simp
-  rw [this]
-  exact hn
-
 /-- **Round `0`'s relation**: `Pi1.Sound.RelK` of the words, at the counts as integers. -/
 def rel4 (deployment : Security.Pi1.Deployment) : St4 → Stk → Prop := relOfWords (Pi1.Sound.RelK deployment)
 

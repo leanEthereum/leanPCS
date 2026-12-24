@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Arithmetization/Tables/Basic.lean` (the leanerVM-`mumbai`-based tree) onto
+-- Ported from `formal/Lv42/Lv42/Arithmetization/Tables/Basic.lean` (the leanerVM-`mumbai`-based tree) onto
 -- leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Tables.Basic
@@ -40,10 +40,6 @@ namespace Lv42.Arithmetization
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters Lv42.Semantics
 
-/-- The prover environment of a row of a table without local witnesses: no witness slots
-(every slot reads `0`), the data, no hints. -/
-def rowEnv (data : ProverData K) : ProverEnvironment K := ⟨⟨fun _ ↦ 0, data⟩, default⟩
-
 /-- A guarded `Option` computation succeeds exactly when the guard holds and the rest does. -/
 theorem guard_bind_eq_some_iff {α : Type} (p : Prop) [Decidable p] (f : Unit → Option α)
     (b : α) : Option.bind (guard p) f = some b ↔ p ∧ f () = some b := by
@@ -51,12 +47,5 @@ theorem guard_bind_eq_some_iff {α : Type} (p : Prop) [Decidable p] (f : Unit �
   split_ifs with h
   · simp [h]
   · simp [h]
-
-/-- A guard that succeeds holds. -/
-theorem guard_eq_some {p : Prop} [Decidable p] {u : Unit} (h : (guard p : Option Unit) = some u) :
-    p := by
-  unfold guard at h
-  split_ifs at h with hp
-  exact hp
 
 end Lv42.Arithmetization

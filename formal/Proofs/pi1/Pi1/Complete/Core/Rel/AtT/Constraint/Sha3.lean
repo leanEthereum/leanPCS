@@ -51,16 +51,6 @@ theorem esum_eq_sum (l : List E) : UniStatement.esum l = l.sum := by
   unfold UniStatement.esum
   rw [List.sum_eq_foldl]
 
-theorem sum_filter_zero (l : List (K × E)) :
-    ((l.filter fun p ↦ p.1 ≠ 0).map fun p ↦ ofK p.1 * p.2).sum = (l.map fun p ↦ ofK p.1 * p.2).sum := by
-  induction l with
-  | nil => rfl
-  | cons p l ih =>
-    by_cases hp : p.1 = 0
-    · rw [List.filter_cons_of_neg (by simp [hp]), ih, List.map_cons, List.sum_cons, hp, Quot.ofK_zero', zero_mul,
-        zero_add]
-    · rw [List.filter_cons_of_pos (by simp [hp]), List.map_cons, List.sum_cons, ih, List.map_cons, List.sum_cons]
-
 theorem sum_zip_map (row : List K) : ∀ (f : ℕ → E) (n : ℕ),
     ((row.zip ((List.range n).map f)).map fun p ↦ ofK p.1 * p.2).sum =
       ∑ m ∈ range (min row.length n), ofK (row.getD m 0) * f m := by
@@ -184,7 +174,7 @@ theorem rowsTableOf_getD (part : ConstraintPart) (z : Array K) {k : ℕ} (hk : k
     intro a
     rw [List.foldl_cons, ih, List.map_cons, List.sum_cons]
     obtain ⟨g, c, slot, offset⟩ := x
-    simp only [Quot.ofK_add']
+    simp only [FlockSound.Uni.tx_ofK_add]
     ring
 
 theorem mleE_congr {r : ℕ} {v v' pt pt' : ℕ → E} (hv : ∀ k < 2 ^ r, v k = v' k) (hpt : ∀ l < r, pt l = pt' l) :

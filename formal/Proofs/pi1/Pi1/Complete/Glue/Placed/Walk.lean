@@ -11,7 +11,7 @@ public import Pi1.Ids.EvalKinds
 At a shape with the main and heap facts (`MainShape`, `HeapOK`), every relation at `t` (`relationsWith`) has its terms
 on one commitment, and each of its column terms (not a `q_flock` slot) has its column listed in that commitment's
 list with its variables (`ColIn`) and a point of at least those variables (**`relationsWith_placed`**), walked by
-kind as fork D4's `relationsWith_good`: the tables' parts (`tablePartE_cols`), the memory's, the bytecode's, the
+kind as `relationsWith_good`: the tables' parts (`tablePartE_cols`), the memory's, the bytecode's, the
 setup's, the constraint relation's (`constraintRelationE_placed`), and `C2`'s: the heap's value, tree and root, the
 constraint quotient's chunks, each heap block's.
 -/
@@ -226,7 +226,7 @@ theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi 
         refine tplaced_of (by rw [h1]; exact colIn_leaf (leafChunk_mem hbi hu) hi) ?_
         rw [h1, h2, take_len hM t he.le]
         show (blockSizes (X.heap.blocks.getD bi.2 default)).getD i 0 ≤ _
-        rw [getD_of_mem_zipIdx default hbi]
+        rw [Pi1.Ids.getD_of_mem_zipIdx default hbi]
 
 end Pi1.Complete.Glue.Placed
 

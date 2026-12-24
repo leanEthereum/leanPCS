@@ -3,13 +3,14 @@ module
 
 public import Pi1.Complete.Phase.Back
 public import Spec.Pi1.Prover.Flock
+public import Pi1.Complete.Core.Flock.Main
 
 /-!
 # Flock's calls
 
 Flock's prover (`Spec/Pi1/Prover/Flock.lean`) draws the skip's challenge, one a zerocheck round, the lincheck's `α`
 and one a lincheck round, and writes the coset's `8` values, two a round, `v_a`, `v_b` and the `64` slices
-(`cosetValues_length`, `zFold_size`, `linRounds_size`): **`wcost_flockProve`**.
+(`Pi1.Complete.FlockCore.cosetValues_length`, `zFold_size`, `linRounds_size`): **`wcost_flockProve`**.
 -/
 
 @[expose] public section
@@ -33,17 +34,6 @@ theorem id_forIn_inv {α β : Type} (P : β → Prop) (f : α → β → Id (For
     rcases r with b' | b'
     · exact h
     · exact id_forIn_inv P f hf l b' h
-
-/-- **Round 1's message has eight values.** -/
-theorem cosetValues_length (n : Nat) (r : List E) (a b c : Array UInt64) : (cosetValues n r a b c).length = 8 := by
-  unfold cosetValues
-  rw [Id.run_bind, Id.run_pure, Array.length_toList]
-  refine id_forIn_inv (fun s : Array E ↦ s.size = 8) _ (fun w s hs ↦ ?_) _ _ (by simp)
-  dsimp only
-  split
-  · simp only [Id.run_bind, Id.run_pure]
-    exact id_forIn_inv (fun s : Array E ↦ s.size = 8) _ (fun i s hs ↦ by simpa using hs) _ _ hs
-  · exact hs
 
 /-- **`z` folded at the instance point has `2^17` columns.** -/
 theorem zFold_size (z : Array UInt64) (e : Array E) : (zFold z e).size = 2 ^ Keccak.logSize := by
@@ -108,7 +98,7 @@ theorem wcost_zerocheckProve (logN : Nat) (eqFirst : E) (z : Array UInt64) (hn :
     rw [List.length_append, fixedChallenges_length, powSquares_length]
     simp only [nFixedChallenges]
     omega
-  refine WCost.mono (wcost_bind ((wcost_sendAll _).mono le_rfl (le_of_eq (by rw [cosetValues_length])) le_rfl)
+  refine WCost.mono (wcost_bind ((wcost_sendAll _).mono le_rfl (le_of_eq (by rw [Pi1.Complete.FlockCore.cosetValues_length])) le_rfl)
     fun _ ↦ wcost_bind wcost_sampleW fun zSkip ↦ wcost_bind (wcost_zcRounds _ [] _ _ _) (fun res ↦ ?tail)
       (S2 := 0) (W2 := 48) (C2 := 0))
     ?_ ?_ ?_

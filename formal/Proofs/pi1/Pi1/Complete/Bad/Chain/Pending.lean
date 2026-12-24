@@ -40,10 +40,6 @@ theorem ext_sampleW : Ext (sampleW (permOf g) : WriterM Id E) := fun c h ↦ by
   rw [sampleW_run_id]
   exact ⟨h.update _ _, [], by simp⟩
 
-theorem ext_map {α β : Type} (f : α → β) {p : WriterM Id α} (hp : Ext p) : Ext (f <$> p) := by
-  rw [map_eq_bind_pure_comp]
-  exact ext_bind hp fun _ ↦ ext_pure _
-
 /-- The zerocheck's rounds keep the stream written. -/
 theorem ext_zcRounds : ∀ (l chis : List E) (a b c : Array E), Ext (zcRounds (permOf g) l chis a b c)
   | [], _, _, _, _ => ext_pure _
@@ -108,7 +104,7 @@ theorem tailed_sendAll {c : KeccakChannel} (h : Written c) (ha : c.absorbed = c.
   have hl : (scalarsBytes xs).length = 24 * xs.length := by
     unfold scalarsBytes
     rw [List.length_flatMap]
-    simp [length_scalarBytes, Nat.mul_comm]
+    simp [Pi1.Bytes.length_scalarBytes, Nat.mul_comm]
   simp only [KeccakChannel.write, hl]
   omega
 

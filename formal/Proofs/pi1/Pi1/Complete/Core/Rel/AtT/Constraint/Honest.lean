@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Parts
 public import Pi1.Complete.Core.Rel.Statement
+public import LeanVM.ToMathlib.List
 
 /-!
 # The honest constraint relation
@@ -60,39 +61,7 @@ theorem mem_heapRelationsE (shape : Shape) (active weights : List E) (beta : E) 
   refine Array.mem_push_of_mem _ (mem_foldl_heapBlockStepE _ _ _ _ x _ _ ?_)
   exact Array.mem_push_of_mem _ (Array.mem_push_of_mem _ (Array.mem_push_of_mem _ hx))
 
-theorem mainRelsE_constraint_mem (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E)
-    (w vals : List E) :
-    constraintRelationE shape (mainRelsE shape publicWords alphas weights beta gamma t w vals).parts publicWords gamma t
-        w (mainRelsE shape publicWords alphas weights beta gamma t w vals).constraintValue ∈
-      (mainRelsE shape publicWords alphas weights beta gamma t w vals).relations := by
-  unfold mainRelsE
-  simp only []
-  generalize foldReads (mainTableStepE shape.heights weights beta w) tableReadsE tables (#[], #[]) vals = fr
-  obtain ⟨parts, relations⟩ := fr
-  exact Array.mem_push_self
-
-/-- **The constraint relation is one of the honest relations at `t`.** -/
-theorem honestConstraint_mem (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
-    (beta gamma t : E) :
-    honestConstraint trace program c2 alphas beta gamma t ∈ honestRelations trace program c2 alphas beta gamma t := by
-  unfold honestRelations relationsWith
-  rw [Array.mem_toList_iff]
-  exact mem_heapRelationsE _ _ _ _ _ _ _ _ (mainRelsE_constraint_mem _ _ _ _ _ _ _ _ _)
-
 /-! ## The shape's facts -/
-
-theorem foldl_max_ge (l : List ℕ) : ∀ (a : ℕ), a ≤ l.foldl max a := by
-  induction l with
-  | nil => intro a; exact le_refl a
-  | cons x l ih => intro a; exact (le_max_left a x).trans (ih (max a x))
-
-theorem le_foldl_max : ∀ (l : List ℕ) (a : ℕ), ∀ x ∈ l, x ≤ l.foldl max a
-  | [], _, _, hx => by simp at hx
-  | y :: l, a, x, hx => by
-    rw [List.foldl_cons]
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact (le_max_right a x).trans (foldl_max_ge l _)
-    · exact le_foldl_max l _ x hx
 
 /-- A table's height is at most `r_W`. -/
 theorem height_le_constraintVars (shape : Shape) (op : ℕ) : shape.heights.getD op 0 ≤ shape.constraintVars := by
@@ -100,13 +69,13 @@ theorem height_le_constraintVars (shape : Shape) (op : ℕ) : shape.heights.getD
   rcases h : shape.heights[op]? with _ | x
   · simp [List.getD_eq_getElem?_getD, h]
   · rw [List.getD_eq_getElem?_getD, h, Option.getD_some]
-    exact le_foldl_max _ _ x (List.mem_of_getElem? h)
+    exact (List.foldl_max_ge _ _).2 x (List.mem_of_getElem? h)
 
 /-- `1 ≤ r_W` at a valid shape. -/
 theorem one_le_constraintVars (shape : Shape) (hv : shape.validate = true) : 1 ≤ shape.constraintVars := by
   unfold Shape.validate at hv
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hv
-  exact hv.1.1.2.trans (foldl_max_ge _ _)
+  exact hv.1.1.2.trans (List.foldl_max_ge _ _).1
 
 theorem constraintVars_lt_tDigits (shape : Shape) : shape.constraintVars < tDigits shape := by
   unfold tDigits; omega
@@ -161,9 +130,6 @@ theorem constraint_holds (st : Stacks) (trace : Trace) (program : Spec.KeccakVm.
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.honestConstraint_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.honestConstraint_mem
 
 /-- info: 'Pi1.Complete.Core.AtT.constraint_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds

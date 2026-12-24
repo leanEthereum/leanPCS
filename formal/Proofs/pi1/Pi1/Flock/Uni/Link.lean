@@ -33,28 +33,6 @@ namespace FlockSound.Uni
 
 open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics
 
-/-- **Flock's rounds** at the main line, `κ` the table's batch bits. -/
-def flockRounds (κ : ℕ) : List Compose.RoundSpec :=
-  [⟨false, 0, 3 + κ⟩, ⟨false, 8, 0⟩] ++ List.replicate (11 + κ) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++
-    List.replicate 8 ⟨false, 2, 0⟩ ++ [⟨false, 64, 5⟩]
-
-/-- The transcript's segments. -/
-theorem drop_shape {κ : ℕ} (r0 r1 r4 r6 : UMsg × List E) (zc lc : Done) (hzc : zc.length = 11 + κ)
-    (hlc : lc.length = 8) :
-    (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop 2 = zc ++ r4 :: (lc ++ [r6]) ∧
-      (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop (13 + κ) = r4 :: (lc ++ [r6]) ∧
-      (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop (14 + κ) = lc ++ [r6] ∧
-      (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop (22 + κ) = [r6] := by
-  have h13 : (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop (13 + κ) = r4 :: (lc ++ [r6]) := by
-    rw [show 13 + κ = 2 + (11 + κ) by omega, ← List.drop_drop]
-    exact List.drop_left' hzc
-  have h14 : (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop (14 + κ) = lc ++ [r6] := by
-    rw [show 14 + κ = (13 + κ) + 1 by omega, ← List.drop_drop, h13]
-    rfl
-  refine ⟨rfl, h13, h14, ?_⟩
-  rw [show 22 + κ = (14 + κ) + 8 by omega, ← List.drop_drop, h14]
-  exact List.drop_left' hlc
-
 /-! ## The link -/
 
 theorem length_fixedChallenges : Flock.fixedChallenges.length = 7 := rfl

@@ -304,11 +304,6 @@ theorem blockAB_other_snd (z : Array UInt64) (w : ℕ) (hw : 128 ≤ w) (hf : Ro
       ite_eq_right (fun h ↦ by simp only [quads] at h; omega)]
   · rw [Array.getElem?_eq_none (by rw [condWrite_size]; simp only [Array.size_replicate, words_eq]; omega)]; rfl
 
-/-- **`A₀ z`, `B₀ z` have `2^11` words.** -/
-theorem blockAB_size (z : Array UInt64) : (blockAB z).1.size = 2048 ∧ (blockAB z).2.size = 2048 := by
-  rw [blockAB_eq, abFold_fst, abFold_snd, rSteps_size, rSteps_size, portFst_size, portSnd_size]
-  exact ⟨rfl, rfl⟩
-
 end Pi1.Complete.FlockCore.RowsProof
 
 end

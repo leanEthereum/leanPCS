@@ -52,25 +52,6 @@ structure Bridges4 (rel : St4 → Stk → Prop) {inst : St4 → Lv42.Protocol.M3
   zbDeg : ∀ fd, (zb D fd).natDegree ≤ degBad
   vars : batchV D.shape = 2 * np + 1
 
-/-! ## Where the bridges are proved
-
-At a deployment `D` of a reference shape (`Spec.Pi1.Data.reference`: `κ = 15`, `np = 13`, the batch over `27`
-variables; `Data.bench8`: `κ = 11`, `np = 11`, `23`), `F = KeccakFlock.keccakFlockSpec`, `rel = rel4 deployment`; the
-assembly is `Pi1.Sound.knowledgeSoundness_of_ids`, closed by `Pi1.Sound.knowledgeSoundness_holds`.
-
-* **The bus model** `busModel D hp hlb hs` (`Pi1.Ids.BusModel`): the heap read off `C1` (`hdOf`, `hdOf_wf`), its
-  realizing the Keccak VM's bus where the copies hold (`hdOf_realizes`), the bus bound `busBound` (`3,227,649`,
-  `468,993`), the constraint vectors `cvecOf` (at most `ncvOf = 174` entries) and `cvec_ok` (`Pi1.Ids.Cvec`: the
-  Keccak VM's constraints, counts and public lines, the lanes' copies `CopiesK`, through the coordinate functionals
-  `eval_yP_pointE`).
-* **`Bridges4`**: `batchSmall` (`batchSmall_of`), `relOf` (`Pi1.Ids.relOf`), `mainOfPolys` (`Pi1.Ids.mainOfPolys`),
-  `degBound` (`degBound`, `degTotal ≤ 2^31`), `diffsEval` (`Pi1.Ids.diffsEval`; the differences degenerate for fewer
-  values than the verifier reads, `ValsFit`), `diffsFlock` (`diffsFlock_of`), `relCount` (`relCount`, `relCountOf`:
-  `187`, `189`), `zbNe` (`zb_ne_zero`), `zbDeg` (`zb_natDegree_le`), `vars` (`batchV_odd`).
-* **`FinalBridges`**: `allCommitted`, `batchSmall`, `slotsShort` (`Pi1.Ids.slotsShort`), `stackFold`, `layoutVars`.
-* **`hr`**: `rounds_rec4_of`; the chain's sum over rounds: `Pi1.Sound.hcs_of`.
--/
-
 /-! ## Proved fields -/
 
 theorem length_mine_le (rels : List (Relation E)) (c : Commitment) : (mine rels c).length ≤ rels.length :=

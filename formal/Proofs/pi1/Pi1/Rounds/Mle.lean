@@ -34,11 +34,6 @@ theorem testBit_two_mul_add_zero (u b : ℕ) (hb : b < 2) :
   rw [Nat.testBit_zero]
   interval_cases b <;> simp [Nat.add_mod]
 
-/-- The multilinear extension of a stack (a function of the word) on its first `n` coordinates (legacy
-`UniSound/Fs.lean`). -/
-noncomputable def mleStk (c : Stk) (n : ℕ) (pt : List E) : E :=
-  ∑ x : Fin (2 ^ n), cubeEq pt n x.val * ofK (c x.val)
-
 /-- `eq((x, r), 2u + b) = (1 + x + b) eq(r, u)`. -/
 theorem cubeEq_cons (x : E) (r : List E) (n u b : ℕ) (hb : b < 2) :
     cubeEq (x :: r) (n + 1) (2 * u + b) =
@@ -72,19 +67,6 @@ theorem foldAll_eq_sum : ∀ (r : List E) (f : ℕ → E) (i : ℕ),
     rw [h2]
     ring
 
-/-- **A stack's point claim is its table's fold at the point.** -/
-theorem mleStk_eq_foldAll (c : Stk) (pt : List E) :
-    mleStk c pt.length pt = foldAll (fun u => ofK (c u)) pt 0 := by
-  rw [foldAll_eq_sum]
-  unfold mleStk
-  rw [Finset.sum_range (fun u => cubeEq pt pt.length u * ofK (c (0 * 2 ^ pt.length + u)))]
-  simp
-
-/-! ## The pending matrices' term in the batch (lever 4a): the shape `UniFinal` needs -/
-
-/-- `L ŝ`, read on the low `k + 6` coordinates of the batch's. -/
-def Pending.Llift (p : Flock.Pending) (u : ℕ) : E := Pending.L p (u % 2 ^ p.rounds)
-
 end UniSound
 
 end
@@ -92,7 +74,3 @@ end
 /-- info: 'UniSound.foldAll_eq_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms UniSound.foldAll_eq_sum
-
-/-- info: 'UniSound.mleStk_eq_foldAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.mleStk_eq_foldAll

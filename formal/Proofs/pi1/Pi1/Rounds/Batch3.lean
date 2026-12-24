@@ -30,14 +30,6 @@ noncomputable def pairBatchRec3 (np : ℕ) : PairBatch np where
   errLast := ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
   step := fun P tg rs m hv hr => batchState3_step_rec3 P np tg rs m hv hr
 
-theorem pairBatchRec3_errPair (np : ℕ) :
-    (pairBatchRec3 np).errPair ≤ ((2 ^ 35 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=
-  ENNReal.div_le_div_right (Nat.cast_le.mpr (by norm_num)) _
-
-theorem pairBatchRec3_errLast (np : ℕ) :
-    (pairBatchRec3 np).errLast ≤ ((2 ^ 35 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=
-  ENNReal.div_le_div_right (Nat.cast_le.mpr (by norm_num)) _
-
 end UniSound
 
 /-- info: 'UniSound.pairBatchRec3' depends on axioms: [propext, Classical.choice, Quot.sound] -/

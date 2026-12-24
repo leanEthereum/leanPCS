@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Arithmetization/Tables/SetConstant.lean` (the leanerVM-`mumbai`-based tree)
+-- Ported from `formal/Lv42/Lv42/Arithmetization/Tables/SetConstant.lean` (the leanerVM-`mumbai`-based tree)
 -- onto leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Tables.SetConstant
@@ -169,33 +169,5 @@ def setTable : GeneralFormalCircuit K SetRow Regs where
     subst hvk
     simp only [Vector.getElem_map] at hk ⊢
     exact ⟨entryOk_entry (.setConstant _ (E.ofLimbs _ _ _)), hk⟩
-
-/-! ## Rows from executions -/
-
-/-- The row of an execution of `SET_CONSTANT o k` from `(pc, fp)`: the registers, the operand,
-the immediate's limbs, and the counts as parameters. -/
-def setRowOf (pc fp o : K) (k : E) (rc rbc : K) : SetRow K :=
-  ⟨pc, fp, o, #v[k.limb 0, k.limb 1, k.limb 2], rc, rbc⟩
-
-/-- A valid execution of `SET_CONSTANT o k` is represented by `setRowOf`, with any counts: the
-honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
-theorem setRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp o : K} {k : E} {next : Regs K}
-    (hexec : execute mem ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
-    SetRefines mem (setRowOf pc fp o k rc rbc) next :=
-  ⟨by
-    show execute mem ⟨pc, fp⟩ (.setConstant o (E.ofLimbs (k.limb 0) (k.limb 1) (k.limb 2))) =
-      some next
-    rw [ofLimbs_limb]; exact hexec⟩
-
-/-- Every valid `SET_CONSTANT` execution has a satisfying row, from the execution alone: the
-constraints of `main` hold of `setRowOf` in the row environment over the data. -/
-theorem set_exec_complete {data : ProverData K} {pc fp o : K} {k : E} {next : Regs K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
-    ConstraintsHold.Completeness (rowEnv data)
-      ((setTable.main (const (setRowOf pc fp o k rc rbc))).operations 0) :=
-  (setTable.completeness 0 (rowEnv data) (const _)
-    -- No witness slot: the row environment uses the local witnesses vacuously.
-    (by simp only [circuit_norm, setTable, memRead, bytecodeRead, -BitVec.reduceNeg]) _
-    ProvableType.eval_const_prover ⟨_, setRowOf_refines hexec rc rbc⟩).1
 
 end Lv42.Arithmetization

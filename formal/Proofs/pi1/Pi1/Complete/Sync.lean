@@ -2,7 +2,7 @@
 module
 
 public import Spec.Pi1.Prover.Writer
-public import Pi1.Graph.Bytes
+public import Pi1.Bytes
 public import Base.Evm.Words
 public import Mathlib.Control.Lawful
 
@@ -38,7 +38,7 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1
 /-- A big-endian word's eight bytes read back. -/
 theorem beWord_wordBe (w : UInt64) : beWord (wordBe w) = w := by
   apply UInt64.toNat_inj.mp
-  rw [Pi1.Graph.toNat_beWord, Pi1.Graph.wordBe_eq, Base.Evm.beNat_beBytes, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num,
+  rw [Pi1.Bytes.toNat_beWord, Pi1.Bytes.wordBe_eq, Base.Evm.beNat_beBytes, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num,
     Nat.mod_mod, Nat.mod_eq_of_lt (UInt64.toNat_lt w)]
 
 theorem length_wordBe (w : UInt64) : (wordBe w).length = 8 := by simp [wordBe]
@@ -49,8 +49,6 @@ theorem scalarOfBytes_scalarBytes (x : E) : scalarOfBytes (scalarBytes x) = x :=
   simp only [List.drop_append, List.take_append, length_wordBe, List.length_append, List.drop_of_length_le
     (show (wordBe x.c2.lane).length ≤ 16 by rw [length_wordBe]; omega)]
   simp [List.take_of_length_le, List.drop_eq_nil_of_le, length_wordBe, beWord_wordBe]
-
-theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by simp [scalarBytes, wordBe]
 
 /-! ## The reader at a writer's state -/
 
@@ -92,16 +90,6 @@ theorem sampleWith_on {m : Type → Type} [Monad m] [LawfulMonad m] (π : Keccak
   simp only [map_bind, map_pure]
   rfl
 
-/-- **A wide draw of the reader is the writer's**, over any permutation. -/
-theorem sampleWideWith_on {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
-    {c : KeccakChannel} (h : Written c) (rest : Bytes) (Z : Array E) (count : Nat) :
-    (c.on (c.stream.toList ++ rest) Z).sampleWideWith π count =
-      (fun p ↦ (p.1, p.2.on (c.stream.toList ++ rest) Z)) <$> c.sampleWideWith π count := by
-  unfold KeccakChannel.sampleWideWith
-  rw [absorbing_on h]
-  simp only [map_bind, map_pure]
-  rfl
-
 /-- **The next bytes are the written ones**: the reader moves to the writer's next state. -/
 theorem take_on {c : KeccakChannel} (h : Written c) (b rest : Bytes) (Z : Array E) :
     (c.on (c.stream.toList ++ b ++ rest) Z).take b.length =
@@ -123,7 +111,7 @@ theorem read_on {c : KeccakChannel} (h : Written c) (x : E) (rest : Bytes) (Z : 
     (c.on (c.stream.toList ++ scalarBytes x ++ rest) Z).read =
       some (x, (c.write (scalarBytes x)).on ((c.write (scalarBytes x)).stream.toList ++ rest) Z) := by
   unfold KeccakChannel.read
-  rw [← length_scalarBytes x, take_on h]
+  rw [← Pi1.Bytes.length_scalarBytes x, take_on h]
   simp [scalarOfBytes_scalarBytes]
 
 /-- **A root read**: its 40 bytes as the two scalars `next_root` reads. -/
@@ -218,18 +206,9 @@ theorem sampleWideW_run (count : Nat) (c : KeccakChannel) :
 end Run
 
 
-theorem on_cursor {c : KeccakChannel} (h : Written c) (Z : Array E) :
-    (c.on c.stream.toList Z).cursor = (c.on c.stream.toList Z).stream.size := by
-  have h' : c.cursor = c.stream.size := h
-  simp [KeccakChannel.on, h']
-
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.sampleWideWith_on' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.sampleWideWith_on
 
 /-- info: 'Pi1.Complete.readRoot_on' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

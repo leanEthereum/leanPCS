@@ -55,12 +55,6 @@ theorem natC_map {α β : Type} (f : α → β) {x : ChannelM m α} {y : Channel
   rw [map_eq_bind_pure_comp, map_eq_bind_pure_comp]
   exact natC_bind @φ hpure hbind π hx fun a ↦ natC_pure @φ hpure hbind π (f a)
 
-theorem natC_ite {α : Type} (p : Prop) [Decidable p] {x x' : ChannelM m α} {y y' : ChannelM n α}
-    (h1 : NatC (n := n) @φ π x y) (h2 : NatC (n := n) @φ π x' y') : NatC (n := n) @φ π (if p then x else x') (if p then y else y') := by
-  split
-  · exact h1
-  · exact h2
-
 theorem natC_mapM {α β : Type} (f : α → ChannelM m β) (g : α → ChannelM n β) (h : ∀ a, NatC (n := n) @φ π (f a) (g a)) :
     ∀ l : List α, NatC (n := n) @φ π (l.mapM f) (l.mapM g)
   | [] => natC_pure @φ hpure hbind π []

@@ -18,7 +18,7 @@ outcome a degenerate choice leaves a bad edge (**`hits_glue`**) among
   up to a binding collision (`Bad.busBound_of`, from `TreeFirst`), the honest bus draw being the run's
   (`busAt_of_stagesA`);
 * the `y` edges (`BadYBound`: their set, at most `2^1437 + L · 2^1281` a call, `L` the older edges, with a degenerate
-  `t` leaving one of them or a collision; `badYBound`, fork BY's `Bad.yEdges_exist`);
+  `t` leaving one of them or a collision; `badYBound`, `Bad.yEdges_exist`);
 * the collisions (`Bad.BindColl`, `Bad.CapChain`),
 
 whose union is sparse with `2^1439 + L · 2^1283`, so that the fresh edges' bound charges at most `badBound2`.
@@ -56,7 +56,7 @@ theorem busAt_of_stagesA {g : KeccakState → KeccakState} {deployment : Deploym
   rw [show traceAt deployment choice = some a.trace from a.htrace]
   simp only [Option.bind_eq_bind, Option.bind_some, hs, h4, Option.pure_def]
 
-/-- **The `y` edges** (fork BY's): a set of bad edges for each deployment, sparse with `2^1437 + L · 2^1281`, such that
+/-- **The `y` edges**: a set of bad edges for each deployment, sparse with `2^1437 + L · 2^1281`, such that
 on every outcome in scope a degenerate point draw for the slots (`Glue.BadYAt`) leaves one of them or a collision
 (`BindColl`, `CapChain`). -/
 def BadYBound : Prop :=

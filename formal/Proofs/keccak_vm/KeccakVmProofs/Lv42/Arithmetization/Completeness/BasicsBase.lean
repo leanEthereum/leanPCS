@@ -1,4 +1,4 @@
--- Ported (WP-K) from `formal/Lv42/Lv42/Arithmetization/Completeness/BasicsBase.lean` (the leanerVM-`mumbai`-based
+-- Ported from `formal/Lv42/Lv42/Arithmetization/Completeness/BasicsBase.lean` (the leanerVM-`mumbai`-based
 -- tree) onto leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Completeness.BasicsBase
@@ -70,100 +70,7 @@ theorem rawRow_size {Row : TypeMap} [ProvableType Row] (r : Row K) :
     (rawRow r).size = size Row :=
   Vector.size_toArray _
 
-/-- The raw rows of a list of typed rows all have the row type's width. -/
-theorem rawRows_size {Row : TypeMap} [ProvableType Row] (rs : List (Row K)) :
-    ∀ r ∈ rs.map rawRow, r.size = size Row := by
-  intro r hr
-  rw [List.mem_map] at hr
-  obtain ⟨_, -, rfl⟩ := hr
-  exact rawRow_size _
-
-/-! ## A table's interactions through its row circuit -/
-
-/-- A table's interactions through the row circuit (Clean's `Component.interactions_eq`): the
-form the kernel evaluates, `Component.operations` reaching them through `instantiate` and
-`toSubcircuit`, which it does not unfold. -/
-theorem table_interactions_eq (t : Lv42.Flat.Table K) :
-    t.interactions = t.table.flatMap fun row ↦
-      t.component.rowOperations.interactions.map (·.eval (t.environment row)) := by
-  simp only [Lv42.Flat.Table.interactions, Operations.interactionValues, Component.interactions_eq]
-
-/-- The memory block's two interactions, on a row's variables. -/
-theorem memTable_rowOps :
-    ((component memTable) : Component K).rowOperations.interactions =
-      [⟨MemPush.toRaw, .push, 1, toElements (⟨var ⟨0⟩, 1, #v[var ⟨2⟩, var ⟨3⟩, var ⟨4⟩]⟩ :
-          MemMsg (Expression K))⟩,
-       ⟨MemPull.toRaw, .pull, 1, toElements (⟨var ⟨0⟩, var ⟨1⟩, #v[var ⟨2⟩, var ⟨3⟩, var ⟨4⟩]⟩ :
-          MemMsg (Expression K))⟩] := by
-  with_unfolding_all rfl
-
-/-- The bytecode block's two interactions, on a row's variables. -/
-theorem bytecodeTable_rowOps :
-    ((component bytecodeTable) : Component K).rowOperations.interactions =
-      [⟨BytecodePush.toRaw, .push, 1, toElements (⟨var ⟨0⟩, 1, var ⟨2⟩,
-          #v[var ⟨3⟩, var ⟨4⟩, var ⟨5⟩, var ⟨6⟩, var ⟨7⟩, var ⟨8⟩, var ⟨9⟩]⟩ :
-          BytecodeMsg (Expression K))⟩,
-       ⟨BytecodePull.toRaw, .pull, 1, toElements (⟨var ⟨0⟩, var ⟨1⟩, var ⟨2⟩,
-          #v[var ⟨3⟩, var ⟨4⟩, var ⟨5⟩, var ⟨6⟩, var ⟨7⟩, var ⟨8⟩, var ⟨9⟩]⟩ :
-          BytecodeMsg (Expression K))⟩] := by
-  with_unfolding_all rfl
-
-/-- A table whose row circuit interacts on no channel named `c` sends nothing on `c`, whatever
-its rows. -/
-theorem filter_eq_nil_of_rowOps (t : Lv42.Flat.Table K) (c : RawChannel K)
-    (h : ∀ i ∈ t.component.rowOperations.interactions, i.channel.name ≠ c.name) :
-    t.interactions.filter (·.channel.name = c.name) = [] := by
-  rw [List.filter_eq_nil_iff, table_interactions_eq]
-  intro i hi
-  rw [List.mem_flatMap] at hi
-  obtain ⟨r, -, hi⟩ := hi
-  rw [List.mem_map] at hi
-  obtain ⟨j, hj, rfl⟩ := hi
-  exact fun h' ↦ h j hj (of_decide_eq_true h')
-
 /-! ## The components with no constraint -/
-
-/-- The `XOR` table asserts nothing: its constraints hold in every environment. -/
-theorem xor_constraints (env : Environment K) :
-    ((component xorTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, xorTable, memRead, bytecodeRead, -BitVec.reduceNeg]
-
-/-- The `MUL_NATIVE` table asserts nothing. -/
-theorem mul_constraints (env : Environment K) :
-    ((component mulTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, mulTable, memRead, bytecodeRead, -BitVec.reduceNeg]
-
-/-- The `SET_CONSTANT` table asserts nothing. -/
-theorem set_constraints (env : Environment K) :
-    ((component setTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, setTable, memRead, bytecodeRead, -BitVec.reduceNeg]
-
-/-- The `DEREF` table asserts nothing. -/
-theorem deref_constraints (env : Environment K) :
-    ((component derefTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, derefTable, memRead, bytecodeRead, -BitVec.reduceNeg]
-
-/-- The memory block asserts nothing. -/
-theorem mem_constraints (env : Environment K) :
-    ((component memTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, memTable, -BitVec.reduceNeg]
-
-/-- The bytecode block asserts nothing. -/
-theorem bytecode_constraints (env : Environment K) :
-    ((component bytecodeTable) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, bytecodeTable, -BitVec.reduceNeg]
-
-/-- The verifier asserts nothing, for any program. -/
-theorem verifier_constraints (prog : Program) (env : Environment K) :
-    ((component (leanIsaVerifier prog)) : Component K).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, leanIsaVerifier, -BitVec.reduceNeg]
 
 /-! ### Moved from `Completeness/Satisfied` (the shared `JUMP` table) -/
 

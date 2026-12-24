@@ -192,15 +192,6 @@ theorem setup_address {s : Shape} {v : Nat} {e : Bool} (h : (Column.address, v, 
   · simp only [Prod.mk.injEq, true_and] at h
     exact h
 
-theorem setup_bytecodeTuple {s : Shape} {v : Nat} {e : Bool} (h : (Column.bytecodeTuple, v, e) ∈ setupColumns s) :
-    v = s.logBytecode + 4 ∧ e = false := by
-  unfold setupColumns at h
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with h | h
-  · simp only [Prod.mk.injEq, true_and] at h
-    exact h
-  · simp at h
-
 theorem c2_heap {h : Nat} {cc : List Nat} {lc : List (Nat × List Nat)} {v : Nat} {e : Bool}
     (hm : (Column.heap, v, e) ∈ c2Columns h cc lc) : v = h := by
   unfold c2Columns at hm

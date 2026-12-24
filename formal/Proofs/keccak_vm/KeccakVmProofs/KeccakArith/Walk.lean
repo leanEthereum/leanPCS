@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported (WP-K) from `formal/KeccakArith/KeccakArith/Walk.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- Ported from `formal/KeccakArith/KeccakArith/Walk.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
 -- `3f48028f`'s pins and Clean `b41c196b`.
 -- `KeccakVmProofs.Lv42`'s `Arithmetization/Soundness/Walk.lean`
 -- (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), at the Keccak VM's `run`.

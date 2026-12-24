@@ -10,7 +10,7 @@ public import Pi1.Complete.Core.Flock.Term.Eq
 **`flock_complete`**: on the stream `Spec.Pi1.Prover.flockProve` writes from a written channel, the verifier's
 `Spec.Pi1.verifyWalked (17 + κ) 3 c'` at the reader of any stream it is a prefix of reads every message, draws the
 prover's challenges, requires zero a value that is zero, and returns the prover's point and slices; given `ZcInit` and
-`LinInit` (`Main.lean`) and `TermEqL` (fork FL3's `termEqL_holds`).
+`LinInit` (`Main.lean`) and `TermEqL` (`termEqL_holds`).
 
 The verifier is put in steps over any lawful monad (`verifyWalked_steps`: the coset values, the skip's challenge, the
 zerocheck's rounds, `v_a`, `v_b`, `α`, the lincheck's rounds, the slices, the required zero), the prover likewise
@@ -36,11 +36,6 @@ variable (g : KeccakState → KeccakState)
 theorem forIn_size {α : Type} (l : List α) (init : Array E) (f : α → Array E → Id (ForInStep (Array E)))
     (hf : ∀ a x, (Id.run (f a x)).value.size = x.size) : (Id.run (forIn l init f)).size = init.size :=
   forIn_inv (fun x ↦ x.size = init.size) l init f rfl fun a s hs ↦ (hf a s).trans hs
-
-/-- A loop of `modify`s keeps an array's size. -/
-theorem forIn_modify_size {α : Type} (l : List α) (init : Array E) (idx : α → Nat) (h : α → E → E) :
-    (Id.run (forIn l init fun a s ↦ pure (ForInStep.yield (s.modify (idx a) (h a))))).size = init.size :=
-  forIn_size l init _ fun _ _ ↦ Array.size_modify ..
 
 /-- `columnMarginal`'s shape: two loops from `2^n` zeros, then one `modify`. -/
 theorem shape_size (N : Nat) (F G : Nat → Array E → Id (ForInStep (Array E))) (c : Nat) (h : E → E)
@@ -210,7 +205,7 @@ theorem add_self_E (x : E) : x + x = 0 := by linear_combination x * h2
 /-- **Flock's completeness on the honest prover**: on the stream `flockProve` writes from a written channel `c`
 (`q_flock`'s `2^(11 + κ)` words, at least eight blocks), the verifier's `verifyWalked (17 + κ) 3 c'`, at the reader
 of any stream `S` the written one is a prefix of, returns the prover's point and slices, requires zero a value that
-is zero, and stops where the prover's channel stops; given `ZcInit` and `LinInit` (`TermEqL` is fork FL3's `termEqL_holds`). -/
+is zero, and stops where the prover's channel stops; given `ZcInit` and `LinInit` (`TermEqL` is `termEqL_holds`). -/
 theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
     (hz : z.size = 2 ^ (keccakR1csLogSize + κ - packing))
     (hZ : ZcInit κ c' (z.map (·.lane))) (hL : LinInit κ (z.map (·.lane))) (hT : TermEqL)

@@ -66,9 +66,9 @@ theorem claimOf_eq {sh : LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : LeanPcs.Pr
 theorem rootBytes_rootScalarsOf (d : LeanPcs.Digest320) :
     rootBytes (rootScalarsOf (LeanPcs.digestBytes d)).1 (rootScalarsOf (LeanPcs.digestBytes d)).2 =
       LeanPcs.digestBytes d := by
-  have hl := Pi1.Graph.length_digestBytes d
+  have hl := Pi1.Bytes.length_digestBytes d
   unfold rootScalarsOf
-  rw [Pi1.Graph.rootBytes_of_bytes (by simp [hl]) (by simp [hl]), List.take_append_drop]
+  rw [Pi1.Bytes.rootBytes_of_bytes (by simp [hl]) (by simp [hl]), List.take_append_drop]
 
 /-! ## `C2`'s words -/
 
@@ -123,7 +123,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     rw [hlen]; exact layoutOf_le _ c
   have v1 : (Pi1.Complete.layoutOf s.out.layouts .c1).vars = (c1Shape s.trace.shape).n := by
     show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c1).vars = _
-    rw [layoutOf_c1, c1Shape_traceOf s.htrace]
+    rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1, c1Shape_traceOf s.htrace]
     rfl
   have v2 : (Pi1.Complete.layoutOf s.out.layouts .c2).vars = (c2Shape deployment.shape s.c2).n := by
     show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c2).vars = _
@@ -131,7 +131,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     rfl
   have v3 : (Pi1.Complete.layoutOf s.out.layouts .setup).vars = (setupShape deployment.shape).n := by
     show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .setup).vars = _
-    rw [layoutOf_setup]
+    rw [Pi1.Complete.Good.layoutOf_layoutsOf_setup]
     rfl
   have l1 := hle .c1
   have l2 := hle .c2

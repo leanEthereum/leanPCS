@@ -90,13 +90,6 @@ theorem novelE_eval (r : ℕ) (v : ℕ → E) {p : List E} {x : E} (hp : ∀ l <
   · rw [zero_add, digitPoly_eval, hp l hl']
   · rw [Polynomial.eval_one]
 
-/-- `novelE` reads its point's first `r` coordinates. -/
-theorem novelE_congr (r : ℕ) (v : ℕ → E) {p q : List E} (h : ∀ l < r, p.getD l 0 = q.getD l 0) :
-    novelE r v p = novelE r v q := by
-  unfold novelE
-  refine Finset.sum_congr rfl fun j _ ↦ congrArg _ (Finset.prod_congr rfl fun l hl ↦ ?_)
-  rw [h l (Finset.mem_range.mp hl)]
-
 /-! ## The verifier's points -/
 
 section Points

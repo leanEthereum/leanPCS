@@ -55,7 +55,7 @@ theorem setup_fits_address (hlm : trace.shape.logMemory ≤ trace.shape.logBytec
   unfold setupShape
   rw [setupLayout_gen trace.shape hlm]
   refine le_trans ?_ (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))
-  refine le_trans ?_ (le_pow_log2Ceil _)
+  refine le_trans ?_ (Pi1.Complete.Core.HeapProof.log2Ceil_spec _)
   refine le_trans ?_ (le_max_left _ _)
   omega
 

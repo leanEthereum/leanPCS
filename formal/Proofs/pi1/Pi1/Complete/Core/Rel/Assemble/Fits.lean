@@ -40,7 +40,7 @@ theorem two_pow_pred_lt {v : Nat} (h : 1 ≤ log2Ceil v) : 2 ^ (log2Ceil v - 1) 
     omega
 
 set_option maxRecDepth 100000 in
-/-- **The deployed shapes' heaps** (WP-π1s3's evaluated `heap_reference`, `heap_bench8`): heights `2 … 30`, every
+/-- **The deployed shapes' heaps**: heights `2 … 30`, every
 block aligned, of at most the heap's height, a used one of `2 … 25`. -/
 theorem deployed_heap {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
     2 ≤ shape.heap.h ∧ shape.heap.h ≤ 30 ∧ ∀ b ∈ shape.heap.blocks, 2 ^ b.r ∣ b.position ∧ b.r ≤ shape.heap.h ∧
