@@ -1,6 +1,7 @@
 module
 
 public import Membership.Soundness.ChainBad
+public import PcsUse.Chain
 
 /-!
 # The transcript off its bad answers
@@ -19,6 +20,8 @@ On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse
 @[expose] public section
 
 namespace Membership.Soundness
+
+open PcsUse.Chain
 
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
@@ -92,26 +95,6 @@ end Words
 
 /-! ## Off the bad answers -/
 
-theorem freshBad_mono {B B' : BadSet} (h : ∀ L m d, B L m d → B' L m d) {T : PermutationTranscript}
-    (hB : FreshBad B T) : FreshBad B' T := by
-  obtain ⟨t, ht, m, d, hd, h'⟩ := hB
-  refine ⟨t, ht, m, d, hd, h'.imp (fun h'' ↦ ⟨h''.1, h _ _ _ h''.2⟩) id⟩
-
-theorem freshBad_of_take {B : BadSet} {T : PermutationTranscript} {j : ℕ} (hB : FreshBad B (T.take j)) :
-    FreshBad B T := by
-  obtain ⟨t, ht, m, d, hd, h'⟩ := hB
-  have htj : t < j := lt_of_lt_of_le ht (by simp)
-  have htT : t < T.length := lt_of_lt_of_le ht (by simp)
-  rw [List.take_take, Nat.min_eq_left (by omega)] at hd
-  rw [List.take_take, Nat.min_eq_left (by omega)] at h'
-  exact ⟨t, htT, m, d, hd, h'⟩
-
-/-- **A message first answered at step `k`**, with the answer `d`. -/
-structure Born (T : PermutationTranscript) (m : Bytes) (d : Digest320) (k : ℕ) : Prop where
-  lt : k < T.length
-  before : answersOf (T.take k) m = none
-  after : answersOf (T.take (k + 1)) m = some d
-
 section Bad
 
 variable {bad₁ : Statement → WWords → E → Prop} {bad₂ : Statement → WWords → E → TWords → E → Prop}
@@ -146,7 +129,7 @@ theorem Born.answer_le {m : Bytes} {d : Digest320} {k : ℕ} (hf : ¬ FreshBad (
 
 theorem Born.mem {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) {j : ℕ} (hj : k < j) :
     (m, d) ∈ LeanPcs.pcsEvaluations (T.take j) :=
-  PcsUse.lookupEval_mem (hb.answer_le hf hj)
+  PcsUse.lookupEval_mem (Born.answer_le hf hb hj)
 
 /-- **A bad answer at a birth is a bad answer of the transcript.** -/
 theorem not_bad_of_born {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) :
@@ -164,7 +147,7 @@ theorem born_before {xp xn : Bytes} {dp dn : Digest320} {kp kn : ℕ}
   have htake : (xn ++ [LeanPcs.keccakTag]).take 32 = stateOf dp := by
     rw [List.take_append_of_le_length hxn, hs]
   rcases Nat.lt_or_eq_of_le hle with hlt | heq
-  · exact Or.inl ⟨_, hn.mem hf hlt, htake⟩
+  · exact Or.inl ⟨_, Born.mem hf hn hlt, htake⟩
   · subst heq
     have e := PcsUse.eq_of_born_same hp.lt hn.before (by rw [hn.after]; simp) hp.before (by rw [hp.after]; simp)
     exact Or.inr (e ▸ htake)
@@ -173,7 +156,7 @@ theorem born_before {xp xn : Bytes} {dp dn : Digest320} {kp kn : ℕ}
 theorem prevOf_eq {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp)
     {j : ℕ} (hj : kp < j) :
     prevOf (LeanPcs.pcsEvaluations (T.take j)) (stateOf dp) = some (xp ++ [LeanPcs.keccakTag], dp) := by
-  have hmem := hp.mem hf hj
+  have hmem := Born.mem hf hp hj
   unfold prevOf
   rcases hq : List.find? (fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == stateOf dp)
     (LeanPcs.pcsEvaluations (T.take j)) with _ | q
@@ -185,10 +168,10 @@ theorem prevOf_eq {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Born T (xp ++ [
     have hqT : answersOf T q.1 = some q.2 :=
       PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (freshBad_of_take h)) hqm)
     have h1 : q.1 = xp ++ [LeanPcs.keccakTag] :=
-      PcsUse.keccak_inj (not_keccak hf) (PcsUse.lookupEval_mem hqT) (PcsUse.lookupEval_mem (hp.answer hf)) hP.1
+      PcsUse.keccak_inj (not_keccak hf) (PcsUse.lookupEval_mem hqT) (PcsUse.lookupEval_mem (Born.answer hf hp)) hP.1
         (by simp [PcsUse.IsKeccakMsg]) (KeccakHash.digestBytes_injective hP.2)
     have h2 : q.2 = dp := by
-      have := hqT.symm.trans (h1 ▸ hp.answer hf)
+      have := hqT.symm.trans (h1 ▸ Born.answer hf hp)
       exact Option.some.inj this
     rw [hq]
     exact congrArg some (Prod.ext h1 h2)
@@ -217,7 +200,7 @@ theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ 
         have := congrArg List.getLast? e
         simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or] at this
         exact absurd (Option.some.inj this) (by decide)
-    exact not_bad_of_born hf hbz (Or.inr (Or.inr (Or.inl ⟨_, hb.mem hf hkb, by simpa using hr⟩)))
+    exact not_bad_of_born hf hbz (Or.inr (Or.inr (Or.inl ⟨_, Born.mem hf hb hkb, by simpa using hr⟩)))
   · have := (PcsUse.answersOf_take_end hf hzj).symm.trans hz
     rw [Option.some.inj this]
 

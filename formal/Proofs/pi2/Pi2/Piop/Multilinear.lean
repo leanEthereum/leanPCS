@@ -10,8 +10,7 @@ public import Pi2.Piop.Fold
 fold values are its cube `a_k = ĝ(k)` in the low `r` variables. Here `eqW r x k = Π_(l<r) (x_l if bit `l` of `k`,
 else `1 + x_l`)` and `mleAt r a x = Σ_(k<2^r) eqW r x k · a_k`; and the verifier's three folds:
 
-* `witnessByValues_value`: D8t's claim on `W` has value `foldAt r a ρ` (`Pi2.Piop.Fold`), its first `r`
-  coordinates `ρ^(2^l)` (`witnessByValues_point`);
+* `witnessByValues_value`: D8t's claim on `W` has value `foldAt r a ρ` (`Pi2.Piop.Fold`);
 * `foldCells_eq`: the row's cells from the fold values are `mleAt r a (y(c))`, `y_l(c) = w_l + ω_(c >> l)`;
 * `foldl_foldStep`: the top-down folds `witnessByValues` and the block fold run are `mleAt`.
 -/
@@ -31,9 +30,6 @@ def eqW (r : ℕ) (x : ℕ → F) (k : ℕ) : F := ∏ l ∈ range r, if k.testB
 
 /-- **The multilinear extension** of `a` on the cube of `r` variables, at `x`. -/
 def mleAt (r : ℕ) (a : ℕ → F) (x : ℕ → F) : F := ∑ k ∈ range (2 ^ r), eqW r x k * a k
-
-/-- The fold weights are the weights at `(ρ, ρ², ρ⁴, …)`. -/
-theorem eqPow_eq_eqW (r : ℕ) (ρ : F) (k : ℕ) : eqPow r ρ k = eqW r (fun l ↦ ρ ^ (2 ^ l)) k := rfl
 
 /-- `W`'s fold value is the multilinear extension at `(ρ, ρ², ρ⁴, …)`. -/
 theorem foldAt_eq_mleAt (r : ℕ) (a : ℕ → F) (ρ : F) : foldAt r a ρ = mleAt r a (fun l ↦ ρ ^ (2 ^ l)) := rfl
@@ -140,17 +136,6 @@ theorem witnessByValues_value (a : Array E) (rho : E) (w : Array E) (r mm : ℕ)
   have h := foldl_foldStep (fun l ↦ at! R l) r a
   rw [foldAt_eq_mleAt, ← mleAt_congr_x r _ fun l hl ↦ rhos_at rho r hl, ← h]
   rfl
-
-/-- **D8t's claim on `W`: its first `r` coordinates** are `ρ, ρ², …, ρ^(2^(r−1))`. -/
-theorem witnessByValues_point (a : Array E) (rho : E) (w : Array E) (r mm : ℕ) :
-    (witnessByValues a rho w r mm).1.take r = (List.range r).map fun l ↦ rho ^ (2 ^ l) := by
-  unfold witnessByValues padded
-  dsimp only
-  rw [rhoSquares_eq, List.append_assoc, List.take_append_of_le_length (by simp)]
-  simp only [Array.take_eq_extract, List.extract_toArray, List.extract_eq_take_drop, tsub_zero, List.drop_zero,
-    List.take_take, min_self]
-  rw [List.range_succ, List.map_append, List.map_singleton, List.take_append_of_le_length (by simp),
-    List.take_of_length_le (by simp)]
 
 /-! ## The layers of `foldCells` -/
 

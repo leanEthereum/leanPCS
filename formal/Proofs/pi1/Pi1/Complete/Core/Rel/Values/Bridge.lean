@@ -14,7 +14,7 @@ public import Spec.Pi1.Prover
 * **`mleE_eq`**: the fold is the multilinear extension `Σ_k c_k Π_l (k_l ? w_l : 1 + w_l)` (`mleK_eq` over `E`);
 * **`mleB_subsetSums`**: on basis-`B` coefficients `b = subsetSums r d` of novel coefficients `d`, it is
   `novelAt d w = Σ_j d_j Π_(l ∈ j) w_l`: at `w_l = S^l(t)` (the verifier's digits of `t`) the novel-basis polynomial
-  `Σ_j d_j X_j(t)` (`X_j = Π_(bit l of j) S^l`, `Membership.Claims.Ntt`); the subset sums turn each factor
+  `Σ_j d_j X_j(t)` (`X_j = Π_(bit l of j) S^l`, `Base.Ntt.Transform`); the subset sums turn each factor
   `(w_l, 1 + w_l)` into `(w_l, 1)` (`stage_gvE`, `stages_gvE`).
 * **`mleB_take`**: `mleB` reads only its first `log₂` size coordinates.
 -/

@@ -33,7 +33,7 @@ set_option linter.unusedSectionVars false
 
 namespace Membership.Completeness
 
-open Spec.Membership LeanVM.Parameters Membership.F0 Membership.F0.Kc3Closed Membership.F0.Kc3Fold
+open Spec.Membership LeanVM.Parameters Membership.F0 Base.Ntt Membership.F0.Kc3Closed Membership.F0.Kc3Fold
   Membership.F0.Kc5Circuit Membership.F0.Kc3Bridge Membership.F0.Kc3Wiring Membership.F0.Kc3Words
   Membership.Completeness.Honest
 

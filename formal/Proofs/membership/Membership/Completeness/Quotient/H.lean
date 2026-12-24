@@ -27,9 +27,12 @@ attribute [local irreducible] Spec.Membership.membership
 
 namespace Membership.Completeness.Honest
 
+open Base.Novel
+
 open LeanVM.Parameters Spec.Membership
-open Membership.Completeness.Novel
-open Membership.Claims (cubeIdx params)
+open Membership.Completeness.Novel Base.Novel
+open Membership.Claims (params)
+open Base.Ntt (cubeIdx)
 open Membership.F1 (Cell)
 
 /-! ## The deployed index -/
@@ -114,7 +117,7 @@ noncomputable abbrev hC (u v : Array K) (α : E) : Array E := hCoefficients depl
 noncomputable abbrev hPoly (u v : Array K) (α : E) : E[X] := nov 0 23 fun j => (hC u v α).getD j 0
 
 theorem hC_size (u v : Array K) (α : E) : (hC u v α).size = 2 ^ 23 := by
-  rw [hC, hCoefficients_eq, Membership.Claims.Ntt.coefficients_size, Array.size_ofFn, deployedIndex_vars]
+  rw [hC, hCoefficients_eq, Base.Ntt.coefficients_size, Array.size_ofFn, deployedIndex_vars]
 
 /-- **`h` at `B(p)`**: the prover's value there. -/
 theorem hPoly_eval (u v : Array K) (α : E) {p : ℕ} (hp : p < 2 ^ 23) :
@@ -205,13 +208,13 @@ theorem identityOnT'_h (u v : Array K) (hu : u.size = 2 ^ 23) (hv : v.size = 2 ^
       (algebraMap K E (Membership.F1.pos P0 r j)) =
       algebraMap K E (Membership.F1.cells P0 (msg₁ u v) (Membership.F1.uCell P0 r j)) *
         Membership.F1.Sc P0 (Membership.F1.uCell P0 r j) := by
-    rw [Membership.F1.mapE, Membership.F1.mapE_eval, Polynomial.eval_mul, map_mul, Membership.F1.Su_eval_pos,
+    rw [Membership.F1.mapE, Base.Ntt.mapE_eval, Polynomial.eval_mul, map_mul, Membership.F1.Su_eval_pos,
       Membership.F1.cells_uCell]
   have e2 : (Membership.F1.mapE ((msg₁ u v).v.comp (X + 1) * Membership.F1.SvPoly I0) : E[X]).eval
       (algebraMap K E (Membership.F1.pos P0 r j)) =
       algebraMap K E (Membership.F1.cells P0 (msg₁ u v) (Membership.F1.vCell P0 r j)) *
         Membership.F1.Sc P0 (Membership.F1.vCell P0 r j) := by
-    rw [Membership.F1.mapE, Membership.F1.mapE_eval, Polynomial.eval_mul, map_mul, Membership.F1.Sv_eval_pos,
+    rw [Membership.F1.mapE, Base.Ntt.mapE_eval, Polynomial.eval_mul, map_mul, Membership.F1.Sv_eval_pos,
       Membership.F1.cells_vCell, Polynomial.eval_comp, Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_one]
   rw [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_mul, e1, e2, Membership.F1.Du_eval_pos,
     Membership.F1.Dv_eval_pos] at h

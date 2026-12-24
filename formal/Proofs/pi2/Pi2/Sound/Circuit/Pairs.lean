@@ -151,28 +151,9 @@ theorem shape_of (hS : shapeOk (adapt L) = true) (hK : L.kappa.all (·.2 == 0) =
 
 /-! ## Formulas in `K` -/
 
-theorem foldl_add_sum {M : Type} [AddCommMonoid M] {α : Type} (f : α → M) :
-    ∀ (l : List α) (init : M), l.foldl (fun acc x ↦ acc + f x) init = init + (l.map f).sum
-  | [], _ => by simp
-  | x :: l, init => by rw [List.foldl_cons, foldl_add_sum f l, List.map_cons, List.sum_cons, add_assoc]
-
 theorem gammas_zero (spec : VerifierSpec) (γ : E) : Pi2.Piop.gammasOf spec γ 0 = 1 := by
   unfold Pi2.Piop.gammasOf
   rw [Pi2.Piop.at_powers γ (by omega), pow_zero]
-
-theorem exprFormula_cells {P : Layout.Poly} {x : Nat} (hx : x ∈ (exprFormula P).cells) : x ∈ P.reads := by
-  unfold Formula.cells at hx
-  rw [List.mem_mergeSort, List.mem_eraseDups] at hx
-  unfold Layout.Poly.reads
-  unfold exprFormula Lin.cells Lin.cell at hx
-  simp only [List.map_map, List.mem_append, List.mem_map, List.mem_flatMap, Function.comp_apply] at hx
-  simp only [List.mem_append, List.mem_map, List.mem_flatMap]
-  rcases hx with ⟨⟨c, k⟩, hm, rfl⟩ | ⟨⟨k, a, b⟩, ⟨⟨a', b', k'⟩, hm, he⟩, hx⟩
-  · exact Or.inl ⟨_, hm, rfl⟩
-  · simp only [Prod.mk.injEq] at he
-    obtain ⟨-, rfl, rfl⟩ := he
-    refine Or.inr ⟨_, hm, ?_⟩
-    rcases (by simpa using hx : a' = x ∨ b' = x) with rfl | rfl <;> simp
 
 /-- **A polynomial's formula on cells of `K` is the polynomial in `K`.** -/
 theorem exprFormula_eval (P : Layout.Poly) (g : Nat → K) (gammas : Nat → E) (h0 : gammas 0 = 1) :

@@ -24,7 +24,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov nov_extend natDegree_nov_lt)
+open Base.Novel (nov nov_extend natDegree_nov_lt)
 
 /-! ## Bits -/
 

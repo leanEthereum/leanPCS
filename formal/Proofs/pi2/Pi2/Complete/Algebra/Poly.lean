@@ -5,7 +5,7 @@ public import Pi2.Complete.Algebra.Limbs
 /-!
 # The prover's arrays as polynomials
 
-The novel-basis polynomial of an array of coefficients (`novE`, `novK`: membership's `Novel.nov`), its values on `V_m`
+The novel-basis polynomial of an array of coefficients (`novE`, `novK`: membership's `Base.Novel.nov`), its values on `V_m`
 and on a coset (`Spec.Membership.values`, `coefficients` interpolate), and the uniqueness of a polynomial of degree
 below `2^m` from its values on `V_m` or on a coset of it. `W`'s polynomial (`Pi2.Complete.wPoly`, the multilinear
 extension of the witness's `B` coefficients) is the novel-basis polynomial of its novel coefficients (`wPoly_eq`),
@@ -16,8 +16,8 @@ and takes the witness's words on `V_m` (`wPoly_eval_omega`).
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Membership.Completeness.Novel
-open Membership.Completeness.Honest (nov_coefficients_E nov_coefficients_K values_getD_nov_E values_getD_nov_K)
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
+open Base.Novel (nov_coefficients_E nov_coefficients_K values_getD_nov_E values_getD_nov_K)
 
 /-- **The novel-basis polynomial** of `2^m` coefficients in `E`. -/
 noncomputable def novE (m : Nat) (a : Array E) : E[X] := nov 0 m fun j ↦ a.getD j 0
@@ -34,7 +34,7 @@ theorem omega_eq_ofK (i : Nat) : omega i = ofK (Spec.Membership.point i) := by
 
 theorem novK_eval_ofK (m : Nat) (a : Array K) (x : K) :
     (novK m a).eval (ofK x) = ofK ((nov 0 m fun j ↦ a.getD j 0).eval x) := by
-  have h := Membership.Completeness.Honest.map_nov m (fun j ↦ a.getD j 0)
+  have h := Base.Novel.map_nov m (fun j ↦ a.getD j 0)
   unfold novK
   rw [show (fun j ↦ ofK (a.getD j 0)) = fun j ↦ algebraMap K E (a.getD j 0) from rfl, ← h, eval_map_algebraMap,
     show ofK x = algebraMap K E x from rfl, Polynomial.aeval_algebraMap_apply]
@@ -105,8 +105,8 @@ theorem valueAt_bWords {m : Nat} (h36 : m ≤ extBasis) (vals : Array K) (hv : v
     (hi : i < 2 ^ m) :
     valueAt m (subsetSums m (Spec.Membership.coefficients m 0 vals)).toList i = vals.getD i 0 := by
   set co := Spec.Membership.coefficients m 0 vals with hco
-  have hcs : co.size = 2 ^ m := by rw [hco, Membership.Claims.Ntt.coefficients_size, hv]
-  have hB : Membership.Claims.Ntt.CantorUpTo m := Membership.Claims.Ntt.cantorUpTo h36
+  have hcs : co.size = 2 ^ m := by rw [hco, Base.Ntt.coefficients_size, hv]
+  have hB : Base.Ntt.CantorUpTo m := Base.Ntt.cantorUpTo h36
   have hw : ∀ k < 2 ^ m, (subsetSums m co).toList.getD k 0 = ssF m (fun q ↦ co.getD q 0) k := by
     intro k hk
     rw [List.getD_eq_getElem?_getD, Array.getElem?_toList, ← Array.getD_eq_getD_getElem?]
@@ -116,15 +116,15 @@ theorem valueAt_bWords {m : Nat} (h36 : m ≤ extBasis) (vals : Array K) (hv : v
     rw [← bSum_subsetSumsF d m]
     unfold valueAt bBasis
     exact sum_congr rfl fun k hk ↦ by rw [hw k (mem_range.mp hk)]
-  have hval2 := Membership.Claims.Ntt.values_getD_K hB h36 0 co hcs hi
-  rw [hco, Membership.Claims.Ntt.values_coefficients_K m 0 vals hv, ← hco] at hval2
+  have hval2 := Base.Ntt.values_getD_K hB h36 0 co hcs hi
+  rw [hco, Base.Ntt.values_coefficients_K m 0 vals hv, ← hco] at hval2
   rw [hval, hval2]
   refine sum_congr rfl fun j _ ↦ ?_
   rw [mul_comm]
   congr 1
-  unfold Membership.Claims.Ntt.X nBasis
+  unfold Base.Ntt.X nBasis
   refine prod_congr rfl fun l hl ↦ ?_
-  rw [zero_add, Membership.Claims.Ntt.iterate_point hB h36 hi (mem_range.mp hl).le, membership_point_eq]
+  rw [zero_add, Base.Ntt.iterate_point hB h36 hi (mem_range.mp hl).le, membership_point_eq]
   simp only [d, Nat.shiftRight_eq_div_pow]
 
 /-- **`W`'s polynomial takes the witness's words on `V_m`.** -/

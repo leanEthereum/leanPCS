@@ -9,7 +9,7 @@ public import Pi2.Complete.Algebra.BadT
 The deployed tail requires `solve = t C_d B p₀ ≠ 0` and `quotient_claim`'s product nonzero. Off `alphaBad` and `tBad`:
 
 * `blockTail_den_ne`: **the pushes' denominator `B` is nonzero where `Z_V` is**, conversely to `Pi2.Piop.atT_group`:
-  `B` is the product of the groups' entries of `at_t` (`pushesWeighted_den`), each the product of its runs'
+  `B` is the product of the groups' entries of `at_t` (`pushesWeighted_den_ne`), each the product of its runs'
   denominators, each the product of its coset's `Ẑ_s(t + ω_base) + γ(role)` (`runDen_coset`), each a pair's
   denominator `d_p` (`blockRuns_den_ne`), nonzero off `V_m` (`pairDen_ne`);
 * `blockTail_exists_honest`: on the honest coefficients and half row, with `x ≠ 1` and the first cell `u₀(x)` nonzero
@@ -213,7 +213,6 @@ theorem zv_ne_of_tBad {c : Circuit} (S : Shape c) (h16 : minLogStack ≤ c.logN)
   simp only [Polynomial.eval_mul, QuotientSecurity.digitPoly_eval] at hP
   exact left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul hP))
 
-set_option maxHeartbeats 800000 in
 /-- **The block tail accepts the honest coefficients and half row** off `alphaBad`, `tBad`, `μ = 1` and the root of
 the line's first cell: `solve = t C_d B p₀ ≠ 0`, so `σ(t)` is solved back to the true one (where the check holds),
 and `quotient_claim`'s product is nonzero there. -/

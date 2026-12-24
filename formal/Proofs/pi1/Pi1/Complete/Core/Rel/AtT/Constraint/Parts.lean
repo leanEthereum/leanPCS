@@ -30,7 +30,7 @@ namespace Pi1.Complete.Core.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
 open Pi1.Complete.Core.Quot (colP memPoly partNum jumpNum counterNum pubNum)
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-! ## The powers -/
 

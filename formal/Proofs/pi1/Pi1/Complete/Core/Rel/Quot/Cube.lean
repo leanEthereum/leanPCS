@@ -22,7 +22,7 @@ open Finset
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Honest (getD_ofFn)
+open Base.Novel (getD_ofFn)
 
 /-- **The multilinear of `v` on `n` variables at `pt`** (least significant variable first). -/
 def mleE (v : ℕ → E) (n : ℕ) (pt : ℕ → E) : E :=

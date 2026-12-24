@@ -3,6 +3,7 @@ module
 
 public import Membership.Completeness.Frame
 public import Membership.Soundness.Trace
+public import PcsUse.Honest
 
 /-!
 # The honest run at a function
@@ -18,6 +19,8 @@ predicate on every run: `Sats p x` holds when `x` is the values of a computation
 set_option linter.unusedSectionVars false
 
 namespace Membership.Completeness
+
+open PcsUse.Honest
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 
@@ -66,23 +69,9 @@ section Pure
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (g : KeccakState → KeccakState)
 
-/-- `Id` into `m`. -/
-def liftId {α : Type} (x : Id α) : m α := pure x.run
-
-theorem liftId_pure {α : Type} (a : α) : liftId (m := m) (pure a : Id α) = pure a := rfl
-
-theorem liftId_bind {α β : Type} (x : Id α) (f : α → Id β) :
-    liftId (m := m) (x >>= f) = liftId x >>= fun a ↦ liftId (f a) := by
-  simp [liftId]
-
 theorem commitWith_pure (index : Index) :
     index.commitWith (m := m) (fun x ↦ pure (g x)) = pure (Id.run (index.commitWith (m := Id) g)) :=
   (commitWith_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind g index).symm
-
-theorem commit_pure (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
-    LeanPcs.Prover.commit (M := m) (fun x ↦ pure (g x)) shape w =
-      pure (Id.run (LeanPcs.Prover.commit (M := Id) g shape w)) :=
-  (LeanPcs.Natural.commit_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind g shape w).symm
 
 theorem prove_pure {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) (point : Vector E shape.n) :
     LeanPcs.Prover.prove (M := m) (fun x ↦ pure (g x)) c point =

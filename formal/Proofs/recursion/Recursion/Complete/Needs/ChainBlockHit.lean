@@ -30,8 +30,8 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
-open Membership.Soundness (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
-open Pi2.Complete.Alg (tBadBlock xBadBlock)
+open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
+open Pi2.Complete.Alg (comBytes tBadBlock xBadBlock)
 
 /-- **`W`'s honest commitment of a witness, read off a transcript's answers.** -/
 def WFacts (T : PermutationTranscript) (c : Circuit) (wc : LeanPcs.Commitment) (w : Array K) : Prop :=
@@ -58,17 +58,6 @@ def HitXB (T : PermutationTranscript) (c : Circuit) : Prop :=
     KRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
     chalOf dx ∈ xBadBlock c w (chalOf dα) (chalOf dγ) (chalOf dt)
 
-theorem HitTB.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hT : HitTB T c) :
-    HitTB T' c :=
-  let ⟨s0, reads, wc, w, dα, dγ, seg, dt, h0, hr, hw, h1, h2, h3, hl, hb⟩ := hT
-  ⟨s0, reads, wc, w, dα, dγ, seg, dt, h0, hr, hw.mono h, h1.mono h, h2.mono h, h3.mono h, hl, hb⟩
-
-theorem HitXB.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hX : HitXB T c) :
-    HitXB T' c :=
-  let ⟨s0, reads, wc, w, dα, dγ, seg, dt, seg2, dx, h0, hr, hw, h1, h2, h3, hl, h4, hl2, hb⟩ := hX
-  ⟨s0, reads, wc, w, dα, dγ, seg, dt, seg2, dx, h0, hr, hw.mono h, h1.mono h, h2.mono h, h3.mono h, hl, h4.mono h,
-    hl2, hb⟩
-
 theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : LeanPcs.Shape}
     {words : Vector K (2 ^ shape.n)} {c : LeanPcs.Commitment} (h : Pi2.Sound.honestCommitOf A shape words = some c) :
     ∃ hgt word, Pi2.Sound.treeOf shape words = some (hgt, word) ∧ Pi2.Sound.rootOf A hgt word = some c.root := by
@@ -84,7 +73,7 @@ theorem rootOfMsg_alpha (s0 reads : Bytes) (h0 : s0.length = 32) (hr : reads.len
   have e : s0 ++ (reads ++ (LeanPcs.digestBytes wc.root ++ Pi1.scalarBytes wc.oodValue)) ++ [LeanPcs.keccakTag] =
       (s0 ++ reads) ++ (LeanPcs.digestBytes wc.root ++ (Pi1.scalarBytes wc.oodValue ++ [LeanPcs.keccakTag])) := by
     simp
-  rw [e, List.drop_left' (by simp [h0, hr]), List.take_left' (digestBytes_len _)]
+  rw [e, List.drop_left' (by simp [h0, hr]), List.take_left' (LeanPcs.digestBytes_length _)]
 
 section Hit
 

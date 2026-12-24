@@ -30,7 +30,7 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open Membership.Completeness (fwdF)
+open PcsUse.Honest (fwdF)
 
 /-- `Z_bad` depends on the shape's heights only. -/
 theorem zBad_congr {S S' : Spec.Pi1.Shape} (h : S.heights = S'.heights) (p : E) :

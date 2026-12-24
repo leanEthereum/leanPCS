@@ -24,8 +24,8 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov natDegree_nov_lt)
-open Membership.Completeness.Honest (getD_ofFn)
+open Base.Novel (nov natDegree_nov_lt)
+open Base.Novel (getD_ofFn)
 
 /-- Column `c`'s polynomial over `E` (`0` past the columns). -/
 noncomputable def colP (r : ℕ) (columns : Array (Array K)) (c : ℕ) : E[X] := memPoly r (columns.getD c #[])

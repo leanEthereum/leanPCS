@@ -14,7 +14,7 @@ polynomial is zero (`iPoly_slots_honest`, given `h`'s top coefficient).
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Membership.Completeness.Novel
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
 
 /-- `Q`'s committed words, as a list (`streamWith`'s step 4). -/
 def qTable (c : Circuit) (w : Array K) (α γ : E) : List K :=
@@ -29,18 +29,6 @@ theorem qTable_getD (c : Circuit) (w : Array K) (α γ : E) {j : Nat} (hj : j < 
   refine stackOf_getD _ _ (lt_of_lt_of_le hj ?_)
   rw [show 16 * 2 ^ c.logN = 2 ^ (c.logN + 4) by rw [pow_add]; ring]
   exact Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
-
-/-- **`h`'s top coefficient is `c(α)`**: its sum over `V_m`. -/
-theorem hCOf_top {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c.logN) (scalars : Array E)
-    (hsat : Satisfies c (fun i ↦ c.sigma.getD i 0) scalars (wPoly c.logN w))
-    (hσ : ∀ i < 2 ^ c.logN, c.sigma.getD i 0 ∈ tags (2 ^ c.logN) (VerifierSpec.of c).portTerms.length
-      (tauOf (VerifierSpec.of c)))
-    {α : E} (hα : ∀ k ∈ tags (2 ^ c.logN) (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c)),
-      α + omega k ≠ 0) (γ : E) :
-    (hCOf c w α γ).getD (2 ^ c.logN - 1) 0 =
-      cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c)) (pubAt c scalars γ) α := by
-  rw [← sum_novE_top (vanishing_omega S), ← sum_hValues S w hw scalars hsat hσ hα γ]
-  exact sum_congr rfl fun i hi ↦ hPoly_eval_omega S w α γ (mem_range.mp hi)
 
 /-- **The identity's polynomial on the honest slots is zero.** -/
 theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.logN)

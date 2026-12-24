@@ -19,6 +19,8 @@ extractor reads under the roots are among `candsOf` there (`mem_candsOf`); so th
 
 namespace Membership.Soundness
 
+open PcsUse.Chain
+
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanVM (PermutationTranscript)

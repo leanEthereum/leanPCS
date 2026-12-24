@@ -19,7 +19,7 @@ namespace Recursion.Complete
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
 open PcsUse (Always always_bind)
-open Membership.Completeness (someOr mergeE AlwaysE)
+open PcsUse.Honest (someOr mergeE AlwaysE)
 
 variable (d : Spec.Recursion.Deployment) (b : B0)
 

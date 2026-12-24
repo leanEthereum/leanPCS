@@ -2,7 +2,11 @@ module
 
 public import Recursion.Complete.Needs.ChainV
 public import Recursion.Complete.Needs.Bound
-public import Membership.Completeness.Hits
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
+public import PcsUse.Chain
+public import PcsUse.Honest
 
 /-!
 # The staged experiment's chain events in its record
@@ -22,8 +26,10 @@ open Security.Frame (recorded)
 open Security.Recursion
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf chalOf length_stateOf)
-open Membership.Completeness (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
+open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
+open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
+open Pi2.Complete.Alg (comBytes comBytes_length)
+open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
 /-- **A value or a stop, then a staged computation, recorded.** -/
 theorem alwaysR_someOr_bind {ε α β : Type} (x : Rpm.Comp (Option α)) (e : ε) {f : α → ExceptT ε Rpm.Comp β}
@@ -106,14 +112,16 @@ theorem always_recorded_checkTWith (d : Spec.Recursion.Deployment) (st : Setup) 
   · refine PcsUse.Always.mono (P := fun p ↦ p.1.1 = some head) (fun p' hp' h hh ↦ ?_) ?_
     · rw [hp'] at hh
       cases hh
-      exact ⟨input, P, d0, sts, rfl, hp, h0.mono fun e he ↦ mem_left he, hk.mono fun e he ↦ mem_left he, hh⟩
+      exact ⟨input, P, d0, sts, rfl, hp, h0.mono fun e he ↦ mem_commitQueries_append_left he,
+        hk.mono fun e he ↦ mem_commitQueries_append_left he, hh⟩
     · refine PcsUse.always_recorded_bind (Q := fun (p : (Option Head × Bool) × Rpm.Log) ↦ p.1.1 = some head) ((Pi2.Sound.always_true _).mono
         fun _ _ ↦ trivial) fun _ _ ↦ ?_
       rw [PcsUse.recorded_pure]; rfl
   · refine PcsUse.Always.mono (P := fun p ↦ p.1.1 = some head) (fun p' hp' h hh ↦ ?_) ?_
     · rw [hp'] at hh
       cases hh
-      exact ⟨input, P, d0, sts, rfl, hp, h0.mono fun e he ↦ mem_left he, hk.mono fun e he ↦ mem_left he, hh⟩
+      exact ⟨input, P, d0, sts, rfl, hp, h0.mono fun e he ↦ mem_commitQueries_append_left he,
+        hk.mono fun e he ↦ mem_commitQueries_append_left he, hh⟩
     · rw [PcsUse.recorded_pure]; rfl
 
 attribute [local irreducible] Security.Recursion.instanceAt Spec.Pi2.planAt Security.Recursion.circuitAt
@@ -124,10 +132,6 @@ theorem chainEv_stop {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Pr
   rintro ⟨-, -, h | ⟨h, -⟩⟩
   · exact hs (Option.some.inj h)
   · cases h
-
-theorem mem_app {T U : PermutationTranscript} {e} : e ∈ U → e ∈ T ++ U := List.mem_append_right _
-
-theorem mem_app' {T U : PermutationTranscript} {e} : e ∈ T → e ∈ T ++ U := List.mem_append_left _
 
 /-- **π2's prover staged and the frame check, recorded**: its chain's degenerate events are hits of its record. -/
 theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (b : B0)
@@ -203,7 +207,7 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
   set L := b.2.2.1.openings.map Prod.fst ++ ((((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip
       [pw, ps, pq]).map Prod.fst
   have hS : (Frame.pcsStatement L).length = 40 :=
-    Membership.Completeness.pcsStatement_length (fun x ↦ keccakF1600 x) L
+    PcsUse.Honest.pcsStatement_length (fun x ↦ keccakF1600 x) L
   change Frame.piopInput (Frame.proofFrame (claimOf b.2.1) (Frame.pcsStatement L) r2.2.data) = some input at hin
   rw [(frame_parse32 hk32 hm32 hkz hS).1] at hin
   obtain rfl := Option.some.inj hin

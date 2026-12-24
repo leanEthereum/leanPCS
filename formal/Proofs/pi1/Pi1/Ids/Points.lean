@@ -2,7 +2,7 @@
 -- b928045d:formal/legacy/UniSound/UniSound/Ids/Cantor.lean and `Leaf.lean` (`cantorE`, `pointE_eq_omega`, `iterate_pointE`,
 -- `eval_digitP_pointE`, `pointE_zero`, `colPoly_eval_pointE`, `colPoly_eval_congr`, `digitP_eval_sq`,
 -- `digitP_eval_add_one`, `digitP_eval_one`), on `Spec.Pi1`'s basis (`crates/leanvm/univariate/src/domain.rs`) through
--- `Membership.Claims.Ntt`'s Cantor facts.
+-- `Base.Ntt.Transform`'s Cantor facts.
 module
 
 public import Pi1.Ids.ZbNe
@@ -40,8 +40,8 @@ theorem ofK_sq (a : K) : QuotientSecurity.sq (ofK a) = ofK (QuotientSecurity.sq 
 
 /-! ## The basis -/
 
-theorem cantor32 : Membership.Claims.Ntt.CantorUpTo 32 :=
-  Membership.Claims.Ntt.cantorUpTo (by unfold Spec.Membership.basisSize; omega)
+theorem cantor32 : Base.Ntt.CantorUpTo 32 :=
+  Base.Ntt.cantorUpTo (by unfold Spec.Membership.basisSize; omega)
 
 theorem beta_zero : Spec.Pi1.beta.getD 0 0 = 1 := by
   have e : Spec.Pi1.beta.getD 0 0 = Spec.Membership.betaAt 0 := Pi1.Stack.beta_agree ⟨0, by norm_num⟩

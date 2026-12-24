@@ -5,6 +5,7 @@ module
 public import Spec.Membership.Half
 public import Membership.F1.Cantor
 public import Common.FieldLaws
+public import Base.Ntt.Basis
 
 /-!
 # The deployed half domain: the basis, the labels, the rows and cells by number
@@ -26,87 +27,16 @@ open Finset Polynomial
 
 namespace Membership.F0
 
+open Base.Ntt
+
 open Spec.Membership LeanVM.Parameters
 open Membership.F1 (Cell)
 
 /-! ## The basis -/
 
-/-- `beta` is a Cantor basis: `β₀ = 1` and `S(β_{k+1}) = β_k`. -/
-def IsCantorBasis : Prop :=
-  betaAt 0 = 1 ∧ ∀ k : Fin (basisSize - 1), sMap (betaAt (k.val + 1)) = betaAt k.val
-
-instance : Decidable IsCantorBasis := inferInstanceAs (Decidable (_ ∧ _))
-
-/-- **`beta` is a Cantor basis**, by kernel evaluation. -/
-theorem isCantorBasis : IsCantorBasis := by decide +kernel
-
-/-- The statement's basis as F1's `CantorBasis`. -/
-def cB : QuotientSecurity.CantorBasis K basisSize where
-  β := betaAt
-  zero := isCantorBasis.1
-  succ k hk := isCantorBasis.2 ⟨k, by omega⟩
-
-theorem foldl_point (n : ℕ) : ∀ M : ℕ,
-    (List.range M).foldl (fun acc k ↦ if n.testBit k then acc + betaAt k else acc) 0 =
-      ∑ t ∈ range M, if n.testBit t then betaAt t else 0
-  | 0 => by simp
-  | M + 1 => by
-    rw [List.range_succ, List.foldl_append, foldl_point n M, Finset.sum_range_succ]
-    simp only [List.foldl_cons, List.foldl_nil]
-    split_ifs <;> simp
-
-/-- `point n` as a sum over the first `M` vectors, for `n < 2^M`. -/
-theorem point_eq_sum_of_lt {M n : ℕ} (hM : M ≤ basisSize) (hn : n < 2 ^ M) :
-    point n = ∑ t ∈ range M, if n.testBit t then betaAt t else 0 := by
-  rw [point, foldl_point]
-  have e : range basisSize = range (M + (basisSize - M)) := by congr 1; omega
-  rw [e, Finset.sum_range_add]
-  have z : ∑ x ∈ range (basisSize - M), (if n.testBit (M + x) then betaAt (M + x) else 0) = 0 :=
-    Finset.sum_eq_zero fun t _ ↦ by
-      rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hn (Nat.pow_le_pow_right (by norm_num) (by omega)))]
-      simp
-  rw [z, add_zero]
-
-/-- The bits of a number, as `cB`'s point reads them. -/
-def bitsOf (M i : ℕ) : Fin M → Bool := fun t => i.testBit t
-
-theorem point_eq_cB {M i : ℕ} (hM : M ≤ basisSize) (hi : i < 2 ^ M) : point i = cB.point (bitsOf M i) := by
-  rw [point_eq_sum_of_lt hM hi]
-  unfold QuotientSecurity.CantorBasis.point bitsOf
-  exact (Fin.sum_univ_eq_sum_range (fun t => if i.testBit t then betaAt t else 0) M).symm
-
-theorem bitsOf_injOn {M i j : ℕ} (hi : i < 2 ^ M) (hj : j < 2 ^ M) (h : bitsOf M i = bitsOf M j) : i = j := by
-  apply Nat.eq_of_testBit_eq
-  intro t
-  by_cases ht : t < M
-  · exact congrFun h ⟨t, ht⟩
-  · rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) (not_lt.mp ht))),
-      Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hj (Nat.pow_le_pow_right (by norm_num) (not_lt.mp ht)))]
-
-/-- **Distinct numbers below `2^M` (`M ≤ 36`) are distinct points.** -/
-theorem point_injOn' {M i j : ℕ} (hM : M ≤ basisSize) (hi : i < 2 ^ M) (hj : j < 2 ^ M)
-    (h : point i = point j) : i = j := by
-  rw [point_eq_cB hM hi, point_eq_cB hM hj] at h
-  exact bitsOf_injOn hi hj (cB.point_injective (m := M) hM h)
-
 /-- **Distinct numbers below `2^24` are distinct points.** -/
 theorem point_injOn {i j : ℕ} (hi : i < 2 ^ 24) (hj : j < 2 ^ 24) (h : point i = point j) : i = j :=
   point_injOn' (M := 24) (by decide) hi hj h
-
-/-- `point (2H + 1) = point (2H) + 1`. -/
-theorem point_two_mul_add_one (H : ℕ) : point (2 * H + 1) = point (2 * H) + 1 := by
-  rw [point, point, foldl_point, foldl_point, show basisSize = 35 + 1 from rfl]
-  conv_lhs => rw [Finset.sum_range_succ']
-  conv_rhs => rw [Finset.sum_range_succ']
-  have hs : ∀ i ∈ range 35, (if (2 * H + 1).testBit (i + 1) then betaAt (i + 1) else 0) =
-      (if (2 * H).testBit (i + 1) then betaAt (i + 1) else 0) := by
-    intro i _
-    rw [Nat.testBit_succ, Nat.testBit_succ, show (2 * H + 1) / 2 = (2 * H) / 2 by omega]
-  rw [Finset.sum_congr rfl hs]
-  have h1 : (2 * H + 1).testBit 0 = true := by simp [Nat.testBit_zero]
-  have h1' : (2 * H).testBit 0 = false := by simp [Nat.testBit_zero]
-  rw [h1, h1', ite_eq_left rfl, isCantorBasis.1]
-  simp
 
 /-- `point (m + 2^k) = point m + β_k` for `m < 2^k`, `k < 36`. -/
 theorem point_add_two_pow {k m : ℕ} (hk : k + 1 ≤ basisSize) (hm : m < 2 ^ k) :
@@ -172,8 +102,8 @@ noncomputable abbrev R' : Finset K := Membership.F1.cantorR' cB 22
 theorem bitsOf_two_mul (r : ℕ) : bitsOf 23 (2 * r) = (Fin.cons false (bitsOf 22 r) : Fin 23 → Bool) := by
   funext i
   refine Fin.cases ?_ (fun j => ?_) i
-  · simp [bitsOf, Nat.testBit_zero]
-  · simp only [bitsOf, Fin.cons_succ, Fin.val_succ]
+  · simp [Base.Ntt.bitsOf, Nat.testBit_zero]
+  · simp only [Base.Ntt.bitsOf, Fin.cons_succ, Fin.val_succ]
     rw [Nat.testBit_succ, show 2 * r / 2 = r by omega]
 
 theorem row_mem (r : Fin (2 ^ 22)) : point (2 * (r : ℕ)) ∈ R' := by
@@ -237,10 +167,6 @@ theorem label_eq_cellLabel (i : Cell R') :
   fin_cases j <;> simp
 
 end Membership.F0
-
-/-- info: 'Membership.F0.isCantorBasis' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.F0.isCantorBasis
 
 /-- info: 'Membership.F0.label_eq_cellLabel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

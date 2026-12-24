@@ -23,8 +23,8 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov nov_extend nov_congr)
-open Membership.Completeness.Honest (getD_ofFn)
+open Base.Novel (nov nov_extend nov_congr)
+open Base.Novel (getD_ofFn)
 
 /-! ## `Spec.Pi1.log2Ceil` -/
 

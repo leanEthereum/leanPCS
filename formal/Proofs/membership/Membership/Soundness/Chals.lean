@@ -1,6 +1,7 @@
 module
 
 public import Membership.Soundness.Games
+public import PcsUse.Chain
 
 /-!
 # The challenges: five Keccak-256 calls
@@ -17,6 +18,8 @@ most `Q + 2^40 + 2^20` (`experimentC_cost`).
 
 namespace Membership.Soundness
 
+open PcsUse.Chain
+
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
@@ -25,9 +28,6 @@ open PcsUse (Always)
 
 /-- The scalars sent since the last challenge, as the chain absorbs them: each a 32-byte word. -/
 def pend (xs : List E) : Bytes := xs.flatMap fun x ↦ List.replicate 8 0 ++ elementBytes x
-
-/-- The challenge of a Keccak-256 digest: its last 24 bytes. -/
-def chalOfDigest (h : Digest256) : E := elementOfBytes ((KeccakHash.digestBytes h).drop 8)
 
 section Body
 

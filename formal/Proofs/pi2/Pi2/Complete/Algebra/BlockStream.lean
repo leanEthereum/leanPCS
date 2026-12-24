@@ -120,7 +120,6 @@ theorem chainWith_five (st s1 s2 s3 s4 s5 : Bytes) :
         kg g (kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3) ++ s4),
         kg g (kg g (kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3) ++ s4) ++ s5)] := rfl
 
-set_option maxHeartbeats 1000000 in
 /-- **The verifier on the honest stream with the block fold**: the chain of the prover's states, the reads back, the
 deployed tail. -/
 theorem verifyWith_honest_block (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])

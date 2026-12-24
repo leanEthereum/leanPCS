@@ -1,7 +1,9 @@
 module
 
 public import Recursion.Complete.Post
-public import Membership.Completeness.Frame
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Honest
 public import Recursion.End
 
 /-!
@@ -138,7 +140,7 @@ theorem verify_honest {n : ℕ} (hv : (⟨n, Frame.logInvRate⟩ : LeanPcs.Shape
   have hcl : c.claimAt (Membership.toPoint pt.length pt) = ⟨⟨pt.toArray, by simp⟩, value⟩ := by
     rw [hval]
     unfold LeanPcs.Prover.Committed.claimAt
-    rw [Membership.Completeness.toPoint_eq]
+    rw [PcsUse.Honest.toPoint_eq]
   rw [hcl] at hf
   rw [Pi2.Sound.claimBytesOf_eq (LeanPcs.digestBytes_length _), LeanPcs.digestOfBytes_digestBytes]
   rw [PcsUse.verifyBytesWith_claimBytes π hv]
@@ -185,7 +187,7 @@ theorem claimAt_value {n : ℕ} (c : LeanPcs.Prover.Committed ⟨n, Frame.logInv
       LeanVM.Protocol.Verifier.multilinearEval (c.words.toList.map ofK) pt := by
   subst h
   unfold LeanPcs.Prover.Committed.claimAt
-  rw [Membership.Completeness.toPoint_eq]
+  rw [PcsUse.Honest.toPoint_eq]
   rfl
 
 /-- A shape of `n` variables, `16 ≤ n ≤ 32`, at leanPCS's rate, is valid. -/
@@ -254,7 +256,7 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
   simp only [List.filter_replicate, beq_self_eq_true, ↓reduceIte, List.length_replicate] at hhl
   -- the frame
   set pi2Claims := (((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]).map Prod.fst
-  have hS := Membership.Completeness.pcsStatement_length (fun x ↦ keccakF1600 x) (pi1Claims ++ pi2Claims)
+  have hS := PcsUse.Honest.pcsStatement_length (fun x ↦ keccakF1600 x) (pi1Claims ++ pi2Claims)
   have hparse := frame_parse32 (S := Frame.pcsStatement (pi1Claims ++ pi2Claims)) (tr := stream) hk hm hkz hS
   have htake : (claim ++ stream).take claimBytesLen = claim := by
     rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]
@@ -316,7 +318,7 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
       (setupWords (circuitAt d st.pi1))) = some sCom := hsCom
   have hscs : sCom = sc := Option.some.inj (hsCom'.symm.trans hsc)
   subst hscs
-  have hsw := Membership.Completeness.commit_words_id g hsc
+  have hsw := PcsUse.Honest.commit_words_id g hsc
   have ow : Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate
       (claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness) pw) = true := by
     rw [hwr, hwo]
@@ -338,7 +340,7 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
     intro root ood c n hr hn hvn
     subst hn
     rw [Pi2.Sound.claimBytesOf_eq hr]
-    exact Membership.Completeness.wellFormed_claimBytes hvn _ _
+    exact PcsUse.Honest.wellFormed_claimBytes hvn _ _
   have hwrl : reduced.witnessRoot.length = 40 := by rw [hwr]; exact LeanPcs.digestBytes_length _
   have hqrl : reduced.quotientRoot.length = 40 := by rw [hqr]; exact LeanPcs.digestBytes_length _
   set cw := claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness

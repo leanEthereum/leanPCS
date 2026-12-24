@@ -55,14 +55,14 @@ theorem always_recorded_deployedGameF (hW : Completeness.wiringCheck = true) {γ
     (sel : γ → Option (Statement × Witness)) (dec : γ → Option Proof → Rpm.Comp Bool) :
     Always (recorded (deployedGameF pre sel dec)) fun p ↦ p.1.2 = true → Ev (LeanPcs.commitQueries p.2) := by
   unfold deployedGameF
-  refine PcsUse.always_recorded_bind (Membership.Soundness.always_true _) fun p _ ↦ ?_
+  refine PcsUse.always_recorded_bind (PcsUse.Chain.always_true _) fun p _ ↦ ?_
   rcases hs : sel p.1 with _ | ⟨st, w⟩
   · simp only [PcsUse.recorded_pure]
     intro h
     cases h
   · refine PcsUse.always_recorded_bind (good_deployedF hW st w) fun q hq ↦ ?_
     rw [PcsUse.recorded_map]
-    refine PcsUse.always_map ((Membership.Soundness.always_true _).mono fun r _ h ↦ ?_)
+    refine PcsUse.always_map ((PcsUse.Chain.always_true _).mono fun r _ h ↦ ?_)
     exact (hq h).mono fun e he ↦ by
       simp only [List.nil_append] at he
       exact mem_right (mem_left he)

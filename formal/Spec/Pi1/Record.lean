@@ -13,7 +13,7 @@ the recording scalar. A scalar is a node of a graph, its operands earlier nodes;
 appends its node (hash-consed: one node per distinct operation), folding constants as the Rust's `Sym` does; every
 read of the stream is a node at its byte offset, every challenge a node of the Keccak-256 chain. The graph is what
 π2's circuit is compiled from. `Data/Graph.lean` holds the Rust's recording at the reference shape;
-`graphsAgree` compares it with this one.
+`pi1-differential` compares it with this one.
 -/
 
 @[expose] public section

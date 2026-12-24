@@ -19,7 +19,7 @@ set_option linter.deprecated false
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Honest (getD_ofFn)
+open Base.Novel (getD_ofFn)
 
 theorem parts_foldl_max_ge (parts : List Quot) : ∀ (m : ℕ), m ≤ parts.foldl (fun m q ↦ max m q.novel.size) m := by
   induction parts with

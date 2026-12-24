@@ -137,7 +137,7 @@ root = "Test.Pi2Differential"
 name = "pi2-circuit-diff"
 root = "Test.Pi2CircuitDiff"
 
-# π2's circuit facts' evaluated checks (WP-π2b), on the deployed circuits.
+# π2's circuit facts' evaluated checks (`Pi2.Circuit.circuitCheck`), on the deployed circuits.
 [[lean_exe]]
 name = "pi2-circuit-check"
 root = "Test.Pi2CircuitCheck"
@@ -158,11 +158,12 @@ root = "Test.Pi2Checks"
 name = "membership-differential"
 root = "Test.MembershipDifferential"
 
-# The membership specification's generated data, evaluated at `2^22` rows.
+# π2's deployment facts the contracts' proofs take (`Pi2.Contract.Pi2Deployed`), evaluated.
 [[lean_exe]]
 name = "pi2-contract-check"
 root = "Test.Pi2ContractCheck"
 
+# The membership specification's generated data, evaluated at `2^22` rows.
 [[lean_exe]]
 name = "membership-data-check"
 root = "Test.MembershipDataCheck"

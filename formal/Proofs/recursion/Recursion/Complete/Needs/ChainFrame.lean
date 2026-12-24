@@ -18,8 +18,9 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf length_stateOf)
+open PcsUse.Chain (KRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample runBlocks headBlocks results afterBlocks segs)
+open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
 /-- **The head from the head's blocks' reads.** -/
 def headOfRs (statement : List E) : List (List Bytes × E) → Option Head
@@ -123,9 +124,9 @@ theorem always_recorded_verifyTWith (inst : Instance) (hr : inst.spec.reads = [.
     · rw [hq] at hx
       simp only [Option.map_some, Function.comp_apply, Option.some.injEq, Prod.mk.injEq] at hx
       obtain ⟨rfl, -⟩ := hx
-      refine ⟨d0, sts, h0.mono fun e he ↦ mem_left he, ?_, hh⟩
+      refine ⟨d0, sts, h0.mono fun e he ↦ mem_commitQueries_append_left he, ?_, hh⟩
       rw [← e0]
-      exact hsts.mono fun e he ↦ mem_right (mem_left he)
+      exact hsts.mono fun e he ↦ mem_commitQueries_append_right (mem_commitQueries_append_left he)
 
 end Recursion.Complete
 

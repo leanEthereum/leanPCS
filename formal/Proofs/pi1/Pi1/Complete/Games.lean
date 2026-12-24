@@ -3,7 +3,10 @@ module
 
 public import Pi1.Complete.End
 public import Pi1.Complete.Opening
-public import Membership.Completeness.Costs
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Chain
+public import PcsUse.Honest
 public import PcsUse.Cost
 public import Pi1.Sound.Link.Cost
 
@@ -29,7 +32,7 @@ namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always)
-open Membership.Completeness (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE someOr
+open PcsUse.Honest (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE someOr
   bind_congr_always CostE costE_bind costE_lift costE_pure costE_throw costE_someOr costE_mono costE_bind_always
   alwaysOk_lift AlwaysOk alwaysOk_bind alwaysOk_true alwaysOk_pure alwaysOk_throw always_and)
 
@@ -235,7 +238,7 @@ theorem setup_cost (deployment : Deployment) :
   unfold setup Security.Frame.honestCommitment
   refine PcsUse.queryCostAtMost_recorded ?_
   rw [map_eq_bind_pure_comp, ← Nat.add_zero (commitCost _)]
-  exact Membership.Soundness.cost_bind (PcsUse.commit_cost' _ _) fun _ ↦ trivial
+  exact PcsUse.Chain.cost_bind (PcsUse.commit_cost' _ _) fun _ ↦ trivial
 
 theorem stage0_cost (deployment : Deployment) {adversary : CompletenessAdversary} {Q : Nat}
     (hQ : Within adversary Q) :
@@ -297,7 +300,7 @@ theorem always_frameS (k : Fin 3) (deployment : Deployment) (commitment : LeanPc
     Always (frameS deployment commitment choice proof).run fun r ↦ ¬ Refused k (mergeE r) := by
   unfold frameS
   rw [lift_bind_run]
-  exact PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ by
+  exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ by
     rintro ⟨b1, b2, b3, hf, -⟩
     cases hf
 
@@ -351,9 +354,9 @@ theorem always_rest1 (deployment : Deployment) (x : B1) (c1 : LeanPcs.Prover.Com
   unfold rest1
   simp only [Option.map_some]
   rw [lift_bind_run]
-  refine PcsUse.always_bind (Membership.Soundness.always_true _) fun o2 _ ↦ ?_
+  refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun o2 _ ↦ ?_
   rw [lift_bind_run]
-  refine PcsUse.always_bind (Membership.Soundness.always_true _) fun o3 _ ↦ ?_
+  refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun o3 _ ↦ ?_
   rcases o2 with _ | a2 <;> rcases o3 with _ | a3
   · rw [ExceptT.run_throw]
     rintro ⟨b1, b2, b3, hf, hk⟩
@@ -532,7 +535,7 @@ theorem openingWith_cost {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs
       (openCost LeanVM.Prover.grindTries shape) := by
   unfold openingWith
   rw [← Nat.add_zero (openCost _ _)]
-  refine Membership.Soundness.cost_bind (PcsUse.prove_cost' hv c _) fun o ↦ ?_
+  refine PcsUse.Chain.cost_bind (PcsUse.prove_cost' hv c _) fun o ↦ ?_
   rcases o with _ | proof <;> exact trivial
 
 theorem pre3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
@@ -569,7 +572,7 @@ theorem mid3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
   · exact costE_throw _ _
   dsimp only
   have hv1' : (c1Shape x.trace.shape).Valid := by rw [hx.1]; exact hv1
-  refine costE_bind (costE_lift ?_) fun _ ↦ costE_bind (costE_lift (Membership.Soundness.cost_mono
+  refine costE_bind (costE_lift ?_) fun _ ↦ costE_bind (costE_lift (PcsUse.Chain.cost_mono
     (openingWith_cost h2.1 _ _) h2.2.2)) fun _ ↦ costE_pure _ _
   have := openingWith_cost hv1' x.c1 point
   have e : openCost LeanVM.Prover.grindTries (c1Shape x.trace.shape) =
@@ -746,7 +749,7 @@ theorem always_rest2 (deployment : Deployment) (x : B2 deployment.shape)
   unfold rest2
   simp only [Option.map_some]
   rw [lift_bind_run]
-  refine PcsUse.always_bind (Membership.Soundness.always_true _) fun o3 _ ↦ ?_
+  refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun o3 _ ↦ ?_
   rcases p.1.o1 with _ | a1 <;> rcases o3 with _ | a3
   all_goals first
     | exact always_frameS 1 _ _ _ _

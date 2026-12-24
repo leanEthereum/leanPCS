@@ -26,8 +26,8 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov natDegree_nov_lt)
-open Membership.Completeness.Honest (getD_ofFn)
+open Base.Novel (nov natDegree_nov_lt)
+open Base.Novel (getD_ofFn)
 
 /-- The rows' table of the lane copies' constants (`constraintPartQuotient`'s `rowsTable`). -/
 def rowsTableOf (part : ConstraintPart) (z : Array K) : Array E :=

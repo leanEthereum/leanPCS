@@ -25,12 +25,14 @@ set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
+open PcsUse.Honest
+
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
 open PcsUse (Always)
-open Membership.Soundness (cost_bind cost_pure cost_map cost_mono)
+open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 open LeanVM.Prover (grindTries)
 
@@ -70,8 +72,8 @@ theorem always_frameS (index : LeanPcs.Commitment) (choice : Security.Membership
     Always (frameS index choice proof).run fun r ↦ (mergeE r).choice = choice ∧ (mergeE r).fail = none := by
   unfold frameS
   simp only [run_lift_bind, ExceptT.run_pure]
-  exact PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦
-    PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ⟨rfl, rfl⟩
+  exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦
+    PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ⟨rfl, rfl⟩
 
 theorem always_choice (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) :
     Always (proveOf choice >>= frameS index choice).run fun r ↦ (mergeE r).choice = choice :=

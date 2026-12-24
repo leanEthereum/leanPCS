@@ -24,7 +24,7 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open Membership.Completeness (CostE costE_bind costE_lift costE_pure costE_throw costE_mono costE_someOr AlwaysOk
+open PcsUse.Honest (CostE costE_bind costE_lift costE_pure costE_throw costE_mono costE_someOr AlwaysOk
   alwaysOk_bind alwaysOk_lift alwaysOk_true alwaysOk_pure alwaysOk_throw costE_bind_always mergeE)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 
@@ -60,11 +60,11 @@ theorem acceptsG_cost (deployment : Deployment) (hd : deployment.shape ∈ shape
     (acceptsG Rpm.queryPermutation deployment commitment attempt).QueryCostAtMost Rpm.permutationCallCost
       ((2 ^ 8 + 2) + attempt.openings.length * LeanPcs.verifierCallBound) := by
   unfold acceptsG
-  refine Membership.Soundness.cost_bind (Pi1.Sound.Inst.verifierCost _ hd _ _ _ hpi) fun o ↦ ?_
+  refine PcsUse.Chain.cost_bind (Pi1.Sound.Inst.verifierCost _ hd _ _ _ hpi) fun o ↦ ?_
   rcases o with _ | claims
   · exact trivial
   · rw [← Nat.add_zero (attempt.openings.length * _)]
-    exact Membership.Soundness.cost_bind (Membership.Soundness.cost_mapM _ _ fun op _ ↦
+    exact PcsUse.Chain.cost_bind (PcsUse.Chain.cost_mapM _ _ fun op _ ↦
       PcsUse.verifyBytesWith_cost _ _ _) fun _ ↦ trivial
 
 /-- After `C1`'s opening: at most `2^31` calls for each of `C2`'s and the setup's openings and `2^8 + 2 + 3 ·
@@ -76,8 +76,8 @@ theorem rest1_cost (deployment : Deployment) (hd : deployment.shape ∈ shapes) 
       openCost LeanVM.Prover.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31) (o : Option Bytes) :
     CostE (rest1 deployment x c1 p o) (2 ^ 31 + (2 ^ 31 + ((2 ^ 8 + 2) + 3 * LeanPcs.verifierCallBound))) := by
   unfold rest1
-  refine costE_bind (costE_lift (Membership.Soundness.cost_mono (openingWith_cost hp.1 _ _) hp.2)) fun o2 ↦ ?_
-  refine costE_bind (costE_lift (Membership.Soundness.cost_mono
+  refine costE_bind (costE_lift (PcsUse.Chain.cost_mono (openingWith_cost hp.1 _ _) hp.2)) fun o2 ↦ ?_
+  refine costE_bind (costE_lift (PcsUse.Chain.cost_mono
     (openingWith_cost (shapes_facts _ hd).2.1 _ _) (openCost_setup _ hd))) fun o3 ↦ ?_
   split
   · unfold frameS
@@ -102,12 +102,12 @@ theorem expCost : ExpCost (2 ^ 34) := by
       simpa only [shape1, hx.1] using hf.2.2.2.1)) fun c ↦ ?_
     refine costE_bind_always (mid1_cost phaseFacts deployment hd x hx.2 c.commitment)
       (alwaysOk_mid1 deployment hd x hx.2 c.commitment) fun p hp ↦ ?_
-    refine costE_bind (costE_lift (Membership.Soundness.cost_mono (PcsUse.prove_cost' hv1 c p.2) (by
+    refine costE_bind (costE_lift (PcsUse.Chain.cost_mono (PcsUse.prove_cost' hv1 c p.2) (by
       simpa only [shape1, hx.1] using hf.2.2.2.2))) fun o ↦ ?_
     exact rest1_cost deployment hd x hx.2 c p hp o
   have hc : (expI deployment adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 34) := by
     unfold expI
-    refine Membership.Soundness.cost_map _ (Membership.Soundness.cost_mono h ?_)
+    refine PcsUse.Chain.cost_map _ (PcsUse.Chain.cost_mono h ?_)
     have h1 := hf.2.2.1
     have h2 : LeanPcs.verifierCallBound = 2 ^ 15 - 2 := rfl
     rw [h2]

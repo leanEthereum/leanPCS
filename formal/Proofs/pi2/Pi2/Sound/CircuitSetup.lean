@@ -1,7 +1,8 @@
 module
 
 public import Pi2.Sound.Good
-public import Membership.Claims.Ntt
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
 
 /-!
 # The setup's words are `σ`'s
@@ -13,7 +14,7 @@ table's polynomial as π2's verifier reads it takes `σ`'s points on `V_m`:
 * `bSum_subsetSumsF`: the `B` coefficients `b_k = Σ_(j ⊆ k) a_j` against the `B` basis `Π_l (k_l ? d_l : 1 + d_l)`
   are the novel coefficients `a` against the novel basis `Π_(bit l of j) d_l` (characteristic two), by the top
   variable;
-* `valueAt_setupWords`: position `i`'s value of the setup's words is `ω_(σ(i))`, by `Membership.Claims.Ntt`'s
+* `valueAt_setupWords`: position `i`'s value of the setup's words is `ω_(σ(i))`, by `Base.Ntt.Transform`'s
   transform (`values_getD_K`, `values_coefficients_K`) and its points being π2's (`membership_point_eq`);
 * `sigmaPolyOf_eval_omega`: the setup's polynomial sends `ω_i` to `ω_(σ(i))`.
 -/
@@ -185,8 +186,8 @@ theorem valueAt_setupWords (c : Circuit) (h16 : minLogStack ≤ c.logN) (h36 : c
   set vals : Array K := Array.ofFn (n := 2 ^ m) fun i ↦ point (c.sigma.getD i.val 0) with hvals
   set co := Spec.Membership.coefficients m 0 vals with hco
   have hvs : vals.size = 2 ^ m := Array.size_ofFn
-  have hcs : co.size = 2 ^ m := by rw [hco, Membership.Claims.Ntt.coefficients_size, hvs]
-  have hB : Membership.Claims.Ntt.CantorUpTo m := Membership.Claims.Ntt.cantorUpTo h36
+  have hcs : co.size = 2 ^ m := by rw [hco, Base.Ntt.coefficients_size, hvs]
+  have hB : Base.Ntt.CantorUpTo m := Base.Ntt.cantorUpTo h36
   -- The words are the subset sums of the novel coefficients.
   have hw : ∀ k < 2 ^ m, (setupWords c).toList.getD k 0 = ssF m (fun q ↦ co.getD q 0) k := by
     intro k hk
@@ -202,17 +203,17 @@ theorem valueAt_setupWords (c : Circuit) (h16 : minLogStack ≤ c.logN) (h36 : c
     unfold valueAt bBasis
     exact sum_congr rfl fun k hk ↦ by rw [hw k (mem_range.mp hk)]
   -- Membership's transform: the novel coefficients evaluate to the values.
-  have hv := Membership.Claims.Ntt.values_getD_K hB h36 0 co hcs hi
-  rw [hco, Membership.Claims.Ntt.values_coefficients_K m 0 vals hvs, ← hco] at hv
+  have hv := Base.Ntt.values_getD_K hB h36 0 co hcs hi
+  rw [hco, Base.Ntt.values_coefficients_K m 0 vals hvs, ← hco] at hv
   have hvi : vals.getD i 0 = point (c.sigma.getD i 0) := by
     rw [hvals, getD_ofFn _ hi]
   rw [hval, ← hvi, hv]
   refine sum_congr rfl fun j _ ↦ ?_
   rw [mul_comm]
   congr 1
-  unfold Membership.Claims.Ntt.X nBasis
+  unfold Base.Ntt.X nBasis
   refine prod_congr rfl fun l hl ↦ ?_
-  rw [zero_add, Membership.Claims.Ntt.iterate_point hB h36 hi (mem_range.mp hl).le, membership_point_eq]
+  rw [zero_add, Base.Ntt.iterate_point hB h36 hi (mem_range.mp hl).le, membership_point_eq]
   simp only [d, Nat.shiftRight_eq_div_pow]
 
 /-- **The setup's polynomial sends `ω_i` to `ω_(σ(i))`** on `V_m`. -/

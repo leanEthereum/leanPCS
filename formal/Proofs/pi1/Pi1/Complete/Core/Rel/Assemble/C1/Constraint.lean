@@ -28,7 +28,7 @@ namespace Pi1.Complete.Core.Assemble.C1
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
 open Pi1.Complete.Core.QuotHonest (colsOfT invOfT invValsOf quoOfT constraint_exact_deployed)
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-! ## `C1`'s column list -/
 

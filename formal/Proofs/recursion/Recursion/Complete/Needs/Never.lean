@@ -3,7 +3,11 @@ module
 public import Recursion.Complete.Needs.Bound
 public import Recursion.Complete.Needs.Stages
 public import Recursion.Complete.Accept
-public import Membership.Completeness.Bound
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
+public import PcsUse.Chain
+public import PcsUse.Honest
 public import Pi1.Sound.End
 
 /-!
@@ -12,7 +16,7 @@ public import Pi1.Sound.End
 On the staged experiment, a choice in scope whose π1 run does not fail never stops at the setup, π1's prover, the
 claim's form or a commitment, and a run with no stop makes π2's proof (**`neverNeeds`**, given `Deployed`): every
 commitment is of a valid shape (π1's setup at the deployments' shapes, `pi1SetupShape_valid`; π2's from
-`Pi2.Sound.Facts`), so it is made (`Membership.Completeness.always_commit_some`); the channel's steps between them
+`Pi2.Sound.Facts`), so it is made (`PcsUse.Honest.always_commit_some`); the channel's steps between them
 (sends and challenges, the fold values) never fail (`NoFail`); π1's prover making no proof makes π1's run fail; a
 choice in scope has π2's claim (`claimOf_facts`).
 -/
@@ -26,7 +30,7 @@ namespace Recursion.Complete
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
-open Membership.Completeness (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
+open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
   alwaysE_lift_bind always_commit_some run_lift_bind)
 
 /-! ## Staged runs -/
@@ -42,7 +46,7 @@ theorem alwaysE_someOr_never {ε α : Type} {x : Rpm.Comp (Option α)} (h : Alwa
 
 theorem alwaysE_someOr {ε α : Type} (x : Rpm.Comp (Option α)) {e : ε} {P : ε → Prop} (h : P e) :
     AlwaysE (someOr x e) P :=
-  Membership.Completeness.alwaysE_someOr x h
+  PcsUse.Honest.alwaysE_someOr x h
 
 /-! ## The channel never fails -/
 
@@ -63,7 +67,7 @@ theorem noFail_send (b : Bytes) : NoFail (send (m := Rpm.Comp) b) := fun _ ↦ r
 
 theorem noFail_liftChan {α : Type} (x : Rpm.Comp α) : NoFail (liftChan x) := fun s ↦ by
   rw [← bind_pure (liftChan x), run_liftChan_bind]
-  exact always_bind (Membership.Soundness.always_true _) fun _ _ ↦ rfl
+  exact always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ rfl
 
 theorem noFail_sampleWith : NoFail (sampleWith (m := Rpm.Comp) Rpm.queryPermutation) := by
   unfold sampleWith
@@ -117,12 +121,6 @@ theorem pi2Shapes_valid {inst : Instance} (h : Pi2.Sound.Facts inst) :
   refine ⟨shape_valid ?_ ?_, shape_valid ?_ ?_, shape_valid ?_ ?_⟩ <;>
     simp only [stackVars, minLogStack] <;> omega
 
-/-- `Always` through a map, back. -/
-theorem always_of_map {α β : Type} {f : α → β} {P : β → Prop} :
-    ∀ {c : Rpm.Comp α}, Always (f <$> c) P → Always c fun a ↦ P (f a)
-  | .pure _, h => h
-  | .query _ k, h => fun r ↦ always_of_map (c := k r) (h r)
-
 /-- **An honest commitment of a valid shape is made.** -/
 theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
     Always (Security.Frame.honestCommitment shape w) fun r ↦ r.1.isSome := by
@@ -134,10 +132,7 @@ theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : 
       · rfl)
   exact always_of_map h
 
-theorem instanceAt_circuit (d : Spec.Recursion.Deployment) (st : Setup) :
-    (instanceAt d st).circuit = circuitAt d st.pi1 := rfl
-
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2000000 in
 /-- **The setup always has commitments**, given `Deployed`. -/
 theorem always_setup {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) : Always (setup d program) fun o ↦ o.isSome := by

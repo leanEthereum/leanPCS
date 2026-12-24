@@ -23,7 +23,7 @@ open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion
 open LeanVM (PermutationTranscript)
-open Membership.Completeness (AlwaysR alwaysR_bind mergeE)
+open PcsUse.Honest (AlwaysR alwaysR_bind mergeE)
 
 variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 

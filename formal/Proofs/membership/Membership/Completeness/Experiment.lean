@@ -3,6 +3,7 @@
 module
 
 public import Membership.Completeness.Bridge
+public import PcsUse.Honest
 
 /-!
 # The completeness experiment, traced
@@ -22,6 +23,8 @@ set_option linter.unusedTactic false
 set_option linter.unreachableTactic false
 
 namespace Membership.Completeness
+
+open PcsUse.Honest
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 
@@ -167,33 +170,22 @@ theorem check_fst (g : KeccakState → KeccakState) (index : LeanPcs.Commitment)
 
 /-! ## The parts as computations of coins and forward calls -/
 
-/-- `π x`. -/
-def fwdF (x : KeccakState) : FComp KeccakState := Rpm.Free.ask (FQuery.fwd x)
-
 /-- Coins. -/
-def liftF {α : Type} (c : Rpm.Coins α) : FComp α := c.interp fun n ↦ Rpm.Free.ask (FQuery.coin n)
+def liftF {α : Type} (c : Rpm.Coins α) : FComp α := c.interp fun n ↦ Rpm.Free.ask (PcsUse.Honest.FQuery.coin n)
 
 /-- The honest prover's coins. -/
 def drawF (_stream : UInt64) (count : ℕ) : FComp (List K) := liftF (LeanPcs.draws count LeanPcs.uniformWord)
 
-theorem embed_pure {α : Type} (a : α) : embed (pure a : FComp α) = pure a := rfl
-
-theorem embed_bind {α β : Type} (c : FComp α) (f : α → FComp β) : embed (c >>= f) = embed c >>= fun a ↦ embed (f a) :=
-  Rpm.Free.interp_bind _ c f
-
-theorem embed_fwdF (x : KeccakState) : embed (fwdF x) = Rpm.queryPermutation x := by
-  simp only [embed, fwdF, Rpm.Free.interp_ask, FQuery.toRpm]
-
 theorem embed_liftF {α : Type} : ∀ c : Rpm.Coins α, embed (liftF c) = Rpm.liftCoins c
   | .pure _ => rfl
   | .query n k => by
-    have e1 : liftF (Rpm.Free.query n k) = Rpm.Free.ask (FQuery.coin n) >>= fun r ↦ liftF (k r) := by
+    have e1 : liftF (Rpm.Free.query n k) = Rpm.Free.ask (PcsUse.Honest.FQuery.coin n) >>= fun r ↦ liftF (k r) := by
       simp only [liftF, Rpm.Free.interp_query]
     have e2 : Rpm.liftCoins (Rpm.Free.query n k) = Rpm.Free.ask (Rpm.Query.coin n) >>= fun r ↦ Rpm.liftCoins (k r) := by
       simp only [Rpm.liftCoins, Rpm.Free.interp_query]
     rw [e1, e2, embed_bind]
-    have e3 : embed (Rpm.Free.ask (FQuery.coin n)) = Rpm.Free.ask (Rpm.Query.coin n) := by
-      simp only [embed, Rpm.Free.interp_ask, FQuery.toRpm]
+    have e3 : embed (Rpm.Free.ask (PcsUse.Honest.FQuery.coin n)) = Rpm.Free.ask (Rpm.Query.coin n) := by
+      simp only [embed, Rpm.Free.interp_ask, PcsUse.Honest.FQuery.toRpm]
     rw [e3]
     exact bind_congr fun r ↦ embed_liftF (k r)
 
@@ -202,13 +194,6 @@ theorem embed_drawF (s : UInt64) (count : ℕ) : embed (drawF s count) = Securit
   rfl
 
 theorem evalAt_pure {α : Type} (g : KeccakState → KeccakState) (a : α) : evalAt g (pure a : FComp α) = pure a := rfl
-
-theorem evalAt_bind {α β : Type} (g : KeccakState → KeccakState) (c : FComp α) (f : α → FComp β) :
-    evalAt g (c >>= f) = evalAt g c >>= fun a ↦ evalAt g (f a) :=
-  Rpm.Free.interp_bind _ c f
-
-theorem evalAt_fwdF (g : KeccakState → KeccakState) (x : KeccakState) : evalAt g (fwdF x) = pure (g x) := by
-  simp only [evalAt, fwdF, Rpm.Free.interp_ask, fixedH]
 
 /-- The setup's commitment. -/
 def setupF : FComp (Option LeanPcs.Commitment) :=

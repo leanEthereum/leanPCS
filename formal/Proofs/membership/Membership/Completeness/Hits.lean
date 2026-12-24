@@ -5,11 +5,12 @@ public import Membership.Completeness.Games
 public import Membership.Completeness.Chain
 public import Membership.Completeness.Quotient
 public import Membership.Completeness.Cells
+public import PcsUse.Honest
 
 /-!
 # The honest run's degenerate stops in the transcript
 
-Recorded, the guarded experiment's log holds, as Keccak-256 runs (`Membership.Soundness.KRun`), the chains whose
+Recorded, the guarded experiment's log holds, as Keccak-256 runs (`PcsUse.Chain.KRun`), the chains whose
 challenges stopped it (**`always_hit`**): `T`'s data missing at the prover's `α`, which for a choice in scope puts
 `α` in `alphaBad` (`ConsistentHonest`), a hit `HitA`; the verifier refusing the prover's stream, a hit `HitV` (the
 prover's chain and the verifier's on the same messages, `next_u, next_v` the prover's `σ_u(s), σ_v(s)`); the frame
@@ -23,6 +24,8 @@ set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
+open PcsUse.Honest
+
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
@@ -31,67 +34,14 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf chalOf pend)
+open Membership.Soundness (pend)
+open PcsUse.Chain (KRun stateOf chalOf)
 
 /-! ## Records of staged computations -/
 
 section AlwaysR
 
 variable {ε α β : Type}
-
-/-- **Every recorded path of a staged computation ends in `P`** of its result and its log's transcript. -/
-def AlwaysR (x : ExceptT ε Rpm.Comp α) (P : Except ε α → PermutationTranscript → Prop) : Prop :=
-  Always (recorded x.run) fun p ↦ P p.1 (LeanPcs.commitQueries p.2)
-
-theorem AlwaysR.mono {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → PermutationTranscript → Prop}
-    (h : AlwaysR x P) (hPQ : ∀ r T, P r T → Q r T) : AlwaysR x Q :=
-  Always.mono (fun _ hp ↦ hPQ _ _ hp) h
-
-theorem alwaysR_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β}
-    {P : Except ε α → PermutationTranscript → Prop} {Q : Except ε β → PermutationTranscript → Prop}
-    (hx : AlwaysR x P) (herr : ∀ e T, P (.error e) T → Q (.error e) T)
-    (hf : ∀ a T, P (.ok a) T → AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) : AlwaysR (x >>= f) Q := by
-  unfold AlwaysR
-  rw [ExceptT.run_bind]
-  refine PcsUse.always_recorded_bind hx fun p hp ↦ ?_
-  obtain ⟨r, L⟩ := p
-  rcases r with e | a
-  · show Q (.error e) (LeanPcs.commitQueries (L ++ []))
-    rw [List.append_nil]
-    exact herr e _ hp
-  · show Always (recorded (f a).run) fun p' ↦ Q p'.1 (LeanPcs.commitQueries (L ++ p'.2))
-    refine Always.mono (fun p' hp' ↦ ?_) (hf a _ hp)
-    rw [PcsUse.commitQueries_append]
-    exact hp'
-
-theorem alwaysR_lift (c : Rpm.Comp α) {P : Except ε α → PermutationTranscript → Prop}
-    (h : Always (recorded c) fun p ↦ P (.ok p.1) (LeanPcs.commitQueries p.2)) :
-    AlwaysR (monadLift c : ExceptT ε Rpm.Comp α) P := by
-  unfold AlwaysR
-  rw [run_lift, PcsUse.recorded_map]
-  exact PcsUse.always_map h
-
-/-- A lifted computation, then a staged one. -/
-theorem alwaysR_lift_bind (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} {R : α → PermutationTranscript → Prop}
-    {Q : Except ε β → PermutationTranscript → Prop}
-    (h : Always (recorded c) fun p ↦ R p.1 (LeanPcs.commitQueries p.2))
-    (hf : ∀ a T, R a T → AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) :
-    AlwaysR ((monadLift c : ExceptT ε Rpm.Comp α) >>= f) Q :=
-  alwaysR_bind (P := fun r T ↦ ∃ a, r = .ok a ∧ R a T)
-    (alwaysR_lift c (h.mono fun p hp ↦ ⟨p.1, rfl, hp⟩)) (fun _ _ ⟨_, h, _⟩ ↦ by cases h)
-    fun a T ⟨a', ha, hR⟩ ↦ (by cases ha; exact hf a T hR)
-
-theorem alwaysR_pure (a : α) {P : Except ε α → PermutationTranscript → Prop} (h : P (.ok a) []) :
-    AlwaysR (pure a : ExceptT ε Rpm.Comp α) P := by
-  unfold AlwaysR
-  rw [ExceptT.run_pure]
-  exact h
-
-theorem alwaysR_throw (e : ε) {P : Except ε α → PermutationTranscript → Prop} (h : P (.error e) []) :
-    AlwaysR (throw e : ExceptT ε Rpm.Comp α) P := by
-  unfold AlwaysR
-  rw [ExceptT.run_throw]
-  exact h
 
 end AlwaysR
 
@@ -109,14 +59,14 @@ theorem always_recorded_initWith (lab : Bytes) :
     Always (recorded (Chain.initWith Rpm.queryPermutation lab)) fun p ↦
       ∃ d, KRun (LeanPcs.commitQueries p.2) lab d ∧ p.1 = ⟨stateOf d, []⟩ := by
   rw [initWith_eq, PcsUse.recorded_map]
-  exact PcsUse.always_map ((Membership.Soundness.always_recorded_keccak lab).mono fun p ⟨d, hd, he⟩ ↦
+  exact PcsUse.always_map ((PcsUse.Chain.always_recorded_keccak lab).mono fun p ⟨d, hd, he⟩ ↦
     ⟨d, hd, by rw [he]; rfl⟩)
 
 theorem always_recorded_sampleWith (st : Bytes) (xs : List E) :
     Always (recorded (((⟨st, []⟩ : Chain).absorbAll xs).sampleWith Rpm.queryPermutation)) fun p ↦
       ∃ d, KRun (LeanPcs.commitQueries p.2) (st ++ pend xs) d ∧ p.1 = (chalOf d, ⟨stateOf d, []⟩) := by
   rw [absorbAll_eq, sampleWith_eq, PcsUse.recorded_map]
-  exact PcsUse.always_map ((Membership.Soundness.always_recorded_keccak _).mono fun p ⟨d, hd, he⟩ ↦
+  exact PcsUse.always_map ((PcsUse.Chain.always_recorded_keccak _).mono fun p ⟨d, hd, he⟩ ↦
     ⟨d, by simpa using hd, by rw [he]; rfl⟩)
 
 /-! ## `α` and `T`'s data -/
@@ -142,7 +92,7 @@ theorem alwaysR_stageA {ε : Type} (err : Fail → ε) (index : Index) (st : Sta
   rcases hd : tdAt index st cells padding (chalOf dα) with _ | data
   · refine alwaysR_throw _ ⟨d0, dα, h0.mono fun e he ↦ by simp [he], hα.mono fun e he ↦ by simp [he],
       fun _ _ ↦ hd, fun _ h ↦ (by cases h)⟩
-  · refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ ((Membership.Soundness.always_true _).mono fun _ _ ↦ trivial)
+  · refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ ((PcsUse.Chain.always_true _).mono fun _ _ ↦ trivial)
       fun tm T'' _ ↦ alwaysR_pure _ ?_
     refine ⟨d0, dα, h0.mono fun e he ↦ by simp [he], hα.mono fun e he ↦ by simp [he], fun _ h ↦ (by cases h),
       fun a ha ↦ (by cases ha; rfl)⟩
@@ -163,7 +113,7 @@ theorem reduceWith_body (index : LeanPcs.Commitment) (st : Statement) (w0 w1 wOo
   unfold reduceWith
   simp only [h3, Bool.false_eq_true, ↓reduceIte, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb,
     List.foldl_cons, List.foldl_nil, List.nil_append, List.cons_append, Membership.Soundness.chalsBody, bind_assoc,
-    pure_bind, List.flatMap_nil, List.append_nil, Membership.Soundness.pend, Membership.Soundness.chalOfDigest,
+    pure_bind, List.flatMap_nil, List.append_nil, Membership.Soundness.pend, PcsUse.Chain.chalOfDigest,
     map_bind, map_pure, Option.bind_some]
 
 end Reduce
@@ -175,11 +125,11 @@ theorem always_recorded_chalsBody' (lab : Bytes) (ws ts xs : List E) :
   have h1 := Membership.Soundness.always_recorded_chalsBody lab ws ts xs
   have h2 : Always (Membership.Soundness.chalsBody Rpm.queryPermutation lab ws ts xs) fun o ↦ o.isSome := by
     unfold Membership.Soundness.chalsBody
-    refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
-    refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
-    refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
-    refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
-    exact PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ rfl
+    refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
+    refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
+    refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
+    refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
+    exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ rfl
   have h2' : Always (recorded (Membership.Soundness.chalsBody Rpm.queryPermutation lab ws ts xs))
       fun p ↦ p.1.isSome := by
     rw [← PcsUse.fst_recorded (Membership.Soundness.chalsBody Rpm.queryPermutation lab ws ts xs)] at h2
@@ -329,11 +279,11 @@ theorem alwaysR_proveOf (hW : wiringCheck = true) {choice : Security.Membership.
       · exact (h2 (Option.some.inj hf)).elim
   unfold proveOf proveAll
   refine alwaysR_bind (other _ .commit (by decide) (by decide) (alwaysE_commitS _ _ _ _))
-    (fun e T h ↦ h.cast) fun ic T _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T T') h
-  refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ ((Membership.Soundness.always_true _).mono fun _ _ ↦ trivial)
-    fun d T₁ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₁ T') h
+    (fun e T h ↦ h.cast) fun ic T _ ↦ PcsUse.Honest.AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T T') h
+  refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ ((PcsUse.Chain.always_true _).mono fun _ _ ↦ trivial)
+    fun d T₁ _ ↦ PcsUse.Honest.AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₁ T') h
   refine alwaysR_bind (other _ .commit (by decide) (by decide) (alwaysE_commitS _ _ _ _))
-    (fun e T h ↦ h.cast) fun wc T₂ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₂ T') h
+    (fun e T h ↦ h.cast) fun wc T₂ _ ↦ PcsUse.Honest.AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₂ T') h
   refine alwaysR_bind (alwaysR_stageA _ _ _ _ _ _ _) (fun e T₃ h ↦ ?_) fun a T₃ ha ↦ ?_
   · -- the stop at `T`'s data: a degenerate `α`
     intro e' _ _
@@ -368,13 +318,13 @@ theorem alwaysR_proveOf (hW : wiringCheck = true) {choice : Security.Membership.
     · exact gs.mono fun e he ↦ by simp [he]
     · exact gt.mono fun e he ↦ by simp [he]
     · exact gr.mono fun e he ↦ by simp [he]
-  refine AlwaysR.mono (P := StopHit) ?_ fun r T' h ↦ StopHit.up (fun x hx ↦ by simp [hx]) h
+  refine PcsUse.Honest.AlwaysR.mono (P := StopHit) ?_ fun r T' h ↦ StopHit.up (fun x hx ↦ by simp [hx]) h
   refine alwaysR_bind (other _ .wProve (by decide) (by decide) (alwaysE_proveS _ _ _ _))
-    (fun e T h ↦ h.cast) fun _ T₇ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₇ T') h
+    (fun e T h ↦ h.cast) fun _ T₇ _ ↦ PcsUse.Honest.AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₇ T') h
   refine alwaysR_bind (other _ .iProve (by decide) (by decide) (alwaysE_proveS _ _ _ _))
-    (fun e T h ↦ h.cast) fun _ T₈ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₈ T') h
+    (fun e T h ↦ h.cast) fun _ T₈ _ ↦ PcsUse.Honest.AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₈ T') h
   refine alwaysR_bind (other _ .tProve (by decide) (by decide) (alwaysE_proveS _ _ _ _))
-    (fun e T h ↦ h.cast) fun _ T₉ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₉ T') h
+    (fun e T h ↦ h.cast) fun _ T₉ _ ↦ PcsUse.Honest.AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₉ T') h
   exact alwaysR_pure _ fun e he ↦ by cases he
 
 /-! ## The frame check's `α` -/
@@ -400,9 +350,9 @@ theorem always_recorded_checkTWith (index : LeanPcs.Commitment) (att : Security.
       refine (always_recorded_of (P := fun r ↦ r.1 = some chals) ?_).mono fun p' hp' ch hch' ↦ ?_
       · split
         · rfl
-        · refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+        · refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
           split
-          · exact PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ rfl
+          · exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ rfl
           · rfl
       · rw [hp'] at hch'
         cases hch'
@@ -415,7 +365,7 @@ theorem alwaysR_frameS (index : LeanPcs.Commitment) (choice : Security.Membershi
     AlwaysR (frameS index choice proof) fun r T ↦ (mergeE r).fail = none ∧
       ∀ ch, (mergeE r).chals = some ch → ch.1 ∈ alphaBad → HitA T := by
   unfold frameS
-  refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ ((Membership.Soundness.always_true _).mono fun _ _ ↦ trivial)
+  refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ ((PcsUse.Chain.always_true _).mono fun _ _ ↦ trivial)
     fun att T _ ↦ ?_
   refine alwaysR_lift_bind (R := fun r T' ↦ ∀ ch, r.1 = some ch → ∃ x d, KRun T' x d ∧ chalOf d = ch.1) _
     (always_recorded_checkTWith _ _) fun r T' hr ↦ alwaysR_pure _ ⟨rfl, fun ch hch hb ↦ ?_⟩
@@ -509,7 +459,7 @@ theorem Pr_chain_le (hW : wiringCheck = true) (adversary : Security.Membership.C
     (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨ PcsUse.FreshBad cBad (LeanPcs.commitQueries p.2))
     fun p hp hm ↦ hit_bad (hp hm)).trans ?_
   have hc : (mergeE <$> (expG adversary).run).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 33) :=
-    Membership.Soundness.cost_map _ (expG_cost hQ)
+    PcsUse.Chain.cost_map _ (expG_cost hQ)
   refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add (PcsUse.capBad_le _ hc)
     (PcsUse.fresh_le _ hc cBad (b := 2 ^ 154 + (2 * (Q + 2 ^ 33) + 1) * 2 ^ 64) fun L m hL ↦ ?_)).trans ?_)
   · refine (card_cBad_le L m).trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _)

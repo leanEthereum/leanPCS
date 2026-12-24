@@ -16,10 +16,6 @@ namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters
 
-theorem planPortLimbs_length (p : Plan) (w : Array K) (src : Layout.Source) : (p.portLimbs w src).length = src.limbs := by
-  unfold Plan.portLimbs
-  split <;> simp
-
 theorem mem_replicate_hash {r : Read} {n : ℕ} (h : r ∈ List.replicate n Read.hash) : r = .hash :=
   (List.mem_replicate.mp h).2
 
@@ -50,7 +46,7 @@ theorem plan_reads_length (p : Plan) (w : Array K) (h : (adapt p.layout).reads =
     exact this
   unfold Plan.reads
   simp only [List.length_append, List.length_flatMap, hroot, hel, hh]
-  simp [planPortLimbs_length, Layout.Source.limbs, List.range_succ]
+  simp [portLimbs_length, Layout.Source.limbs, List.range_succ]
 
 end Recursion.Complete
 

@@ -24,7 +24,7 @@ namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
-open Membership.Completeness (mergeE)
+open PcsUse.Honest (mergeE)
 
 /-- **The bound of the honest run's stops and degenerate challenges** at `Q` calls of the adversary: the chain's
 degenerate challenges `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250` and leanPCS's completeness for π2's three openings,
@@ -105,7 +105,6 @@ theorem stopped_split (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
     · exact Or.inl (Or.inr (Or.inl hs))
     · exact Or.inl (Or.inr (Or.inr hs))
 
-set_option maxHeartbeats 2000000 in
 /-- **`NeedsF` at `proposedBound`**, from the three events' bounds. -/
 theorem needs_ofF {F : Fold} (hp : Pi1Honest) (ho : OpenNeedsF F) (hc : ChainNeedsF F) (hn : NeverNeedsF F) :
     NeedsF F proposedBound := by

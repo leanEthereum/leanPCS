@@ -1,6 +1,7 @@
 module
 
 public import Membership.Soundness.Runs
+public import PcsUse.Chain
 
 /-!
 # The transcript's bad answers
@@ -28,15 +29,13 @@ attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFint
 
 namespace Membership.Soundness
 
+open PcsUse.Chain
+
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet)
 open LeanPcs (Digest320)
 
 /-! ## Reading the evaluations -/
-
-/-- **The Keccak-256 evaluation of `H` whose chain state is `st`**, the first found. -/
-def prevOf (H : Evals) (st : Bytes) : Option (Bytes × Digest320) :=
-  H.find? fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == st
 
 /-- The `i`-th scalar a chain message sends after its 32-byte state. -/
 def scalarAt (x : Bytes) (i : ℕ) : E := elementOfBytes ((x.drop (40 + 32 * i)).take 24)
@@ -158,9 +157,6 @@ def chainBad : BadSet := fun H m d ↦ ChalBad bad₁ bad₂ bad₃t bad₃r H m
 
 end Bad
 
-/-- **A state used before it is drawn.** -/
-def stateBad : BadSet := fun H m d ↦ (∃ p ∈ H, p.1.take 32 = stateOf d) ∨ m.take 32 = stateOf d
-
 /-- **A root named before its tree.** -/
 def rootBad : BadSet := fun H _ d ↦ ∃ p ∈ H, rootAt p.1.dropLast = some d
 
@@ -171,33 +167,6 @@ def allBad (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statement �
     PcsUse.keccakBad H m d
 
 /-! ## Counting -/
-
-theorem card_filter_or {α : Type} [Fintype α] [DecidableEq α] (p q : α → Prop) [DecidablePred p] [DecidablePred q] :
-    (Finset.univ.filter fun a ↦ p a ∨ q a).card ≤ (Finset.univ.filter p).card + (Finset.univ.filter q).card := by
-  rw [Finset.filter_or]
-  exact Finset.card_union_le _ _
-
-theorem card_filter_mono {α : Type} [Fintype α] {p q : α → Prop} [DecidablePred p] [DecidablePred q]
-    (h : ∀ a, p a → q a) : (Finset.univ.filter p).card ≤ (Finset.univ.filter q).card :=
-  Finset.card_le_card fun a ha ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, h a (Finset.mem_filter.mp ha).2⟩
-
-theorem card_filter_false {α : Type} [Fintype α] {p : α → Prop} [DecidablePred p] (h : ∀ a, ¬ p a) :
-    (Finset.univ.filter p).card = 0 :=
-  Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr fun a _ ↦ h a)
-
-open Classical in
-/-- **A union over a finite set.** -/
-theorem card_exists_le {ι α : Type} [Fintype α] [DecidableEq α] (C : Set ι) (hC : C.Finite) {n : ℕ}
-    (hn : C.ncard ≤ n) (B : ι → α → Prop) {b : ℕ} (hB : ∀ i, (Finset.univ.filter (B i)).card ≤ b)
-    [DecidablePred fun c ↦ ∃ i ∈ C, B i c] :
-    (Finset.univ.filter fun c ↦ ∃ i ∈ C, B i c).card ≤ n * b := by
-  calc _ ≤ (hC.toFinset.biUnion fun i ↦ Finset.univ.filter (B i)).card := Finset.card_le_card fun c hc ↦ by
-        obtain ⟨i, hi, hb⟩ := (Finset.mem_filter.mp hc).2
-        exact Finset.mem_biUnion.mpr ⟨i, hC.mem_toFinset.mpr hi, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hb⟩⟩
-    _ ≤ ∑ i ∈ hC.toFinset, (Finset.univ.filter (B i)).card := Finset.card_biUnion_le
-    _ ≤ ∑ _i ∈ hC.toFinset, b := Finset.sum_le_sum fun i _ ↦ hB i
-    _ = hC.toFinset.card * b := by rw [Finset.sum_const, smul_eq_mul]
-    _ ≤ n * b := Nat.mul_le_mul_right _ (by rw [← Set.ncard_eq_toFinset_card C hC]; exact hn)
 
 open Classical
 
@@ -286,38 +255,6 @@ end Count
 
 /-! ### Answers of one challenge, of one state -/
 
-theorem take_stateOf (d : Digest320) : (stateOf d).take 8 = KeccakHash.wordBytes d[0] := by
-  unfold stateOf KeccakHash.digestBytes LeanPcs.truncate256
-  simp only [Vector.toList_mk, List.flatMap_cons]
-  exact List.take_left' (PcsUse.length_wordBytes _)
-
-theorem length_stateOf (d : Digest320) : (stateOf d).length = 32 := KeccakHash.digestBytes_length _
-
-/-- **The answers of one challenge**: at most `2^128`, their first and last words free. -/
-theorem card_chalOf_eq_le (e : E) : (Finset.univ.filter fun d : Digest320 ↦ chalOf d = e).card ≤ 2 ^ 128 := by
-  rw [← Fintype.card_subtype]
-  have hinj : Function.Injective fun d : {d : Digest320 // chalOf d = e} ↦ ((d.1 : Vector UInt64 5)[0],
-      (d.1 : Vector UInt64 5)[4]) := by
-    rintro ⟨a, ha⟩ ⟨b, hb⟩ hab
-    simp only [Prod.mk.injEq] at hab
-    obtain ⟨h0, h4⟩ := hab
-    have hc : chalOf a = chalOf b := ha.trans hb.symm
-    have hd : (stateOf a).drop 8 = (stateOf b).drop 8 := by
-      have := congrArg Spec.elementBytes hc
-      unfold chalOf chalOfDigest at this
-      rwa [Base.Keccak.elementBytes_elementOfBytes (by rw [List.length_drop]; exact (length_stateOf a) ▸ rfl),
-        Base.Keccak.elementBytes_elementOfBytes (by rw [List.length_drop]; exact (length_stateOf b) ▸ rfl)] at this
-    have hs : stateOf a = stateOf b := by
-      rw [← List.take_append_drop 8 (stateOf a), ← List.take_append_drop 8 (stateOf b), take_stateOf,
-        take_stateOf, h0, hd]
-    have ht := KeccakHash.digestBytes_injective hs
-    refine Subtype.ext (Vector.ext fun i hi ↦ ?_)
-    simp only [LeanPcs.truncate256, Vector.mk.injEq, Array.mk.injEq, List.cons.injEq] at ht
-    interval_cases i <;> simp_all
-  refine (Fintype.card_le_of_injective _ hinj).trans (le_of_eq ?_)
-  rw [Fintype.card_prod, LeanVM.Protocol.Compile.Rom.card_uint64]
-  norm_num
-
 /-- **The answers of challenges in a set**: `2^128` a challenge. -/
 theorem card_chalOf_mem_le (S : E → Prop) :
     (Finset.univ.filter fun d : Digest320 ↦ S (chalOf d)).card ≤ (Finset.univ.filter S).card * 2 ^ 128 := by
@@ -330,20 +267,6 @@ theorem card_chalOf_mem_le (S : E → Prop) :
     _ ≤ ∑ _e ∈ Finset.univ.filter S, 2 ^ 128 := Finset.sum_le_sum fun e _ ↦ card_chalOf_eq_le e
     _ = _ := by rw [Finset.sum_const, smul_eq_mul]
 
-/-- **The answers of one state**: at most `2^64`. -/
-theorem card_stateOf_eq_le (s : Bytes) : (Finset.univ.filter fun d : Digest320 ↦ stateOf d = s).card ≤ 2 ^ 64 := by
-  by_cases hs : ∃ d₀ : Digest320, stateOf d₀ = s
-  · obtain ⟨d₀, rfl⟩ := hs
-    refine (card_filter_mono (q := fun d ↦ LeanPcs.truncate256 d = LeanPcs.truncate256 d₀)
-      fun d hd ↦ KeccakHash.digestBytes_injective hd).trans ?_
-    rw [← Fintype.card_subtype]
-    exact PcsUse.card_truncate256_le _
-  · push Not at hs
-    have h0 : Finset.univ.filter (fun d : Digest320 ↦ stateOf d = s) = ∅ :=
-      Finset.filter_eq_empty_iff.mpr fun d _ ↦ hs d
-    rw [h0, Finset.card_empty]
-    exact Nat.zero_le _
-
 /-! ### The bad answers -/
 
 theorem card_rootBad_le (H : Evals) (m : Bytes) : (Finset.univ.filter (rootBad H m)).card ≤ H.length := by
@@ -352,22 +275,6 @@ theorem card_rootBad_le (H : Evals) (m : Bytes) : (Finset.univ.filter (rootBad H
         exact List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨p, hp, hr⟩)
     _ ≤ (H.filterMap fun p ↦ rootAt p.1.dropLast).length := List.toFinset_card_le _
     _ ≤ H.length := List.length_filterMap_le _ _
-
-theorem card_stateBad_le (H : Evals) (m : Bytes) :
-    (Finset.univ.filter (stateBad H m)).card ≤ (H.length + 1) * 2 ^ 64 := by
-  let S : List Bytes := m.take 32 :: H.map fun p ↦ p.1.take 32
-  calc _ ≤ (Finset.univ.filter fun d : Digest320 ↦ ∃ s ∈ {s | s ∈ S}, stateOf d = s).card :=
-        card_filter_mono fun d hd ↦ by
-          rcases hd with ⟨p, hp, he⟩ | he
-          · exact ⟨_, List.mem_cons_of_mem _ (List.mem_map.mpr ⟨p, hp, rfl⟩), he.symm⟩
-          · exact ⟨_, List.mem_cons_self, he.symm⟩
-    _ ≤ (H.length + 1) * 2 ^ 64 := by
-          have hset : {s | s ∈ S} = (S.toFinset : Set Bytes) := by
-            ext s
-            simp
-          refine card_exists_le _ S.finite_toSet ?_ _ fun s ↦ by convert card_stateOf_eq_le s
-          rw [hset, Set.ncard_coe_finset]
-          exact (List.toFinset_card_le _).trans (by simp [S])
 
 section All
 
@@ -406,10 +313,6 @@ end Membership.Soundness
 /-- info: 'Membership.Soundness.candsOf_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.Soundness.candsOf_facts
-
-/-- info: 'Membership.Soundness.card_chalOf_eq_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.card_chalOf_eq_le
 
 /-- info: 'Membership.Soundness.card_allBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

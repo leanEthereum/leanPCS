@@ -40,9 +40,6 @@ def honestHead (statement reads : Bytes) (wc qc : LeanPcs.Commitment) (α γ t :
     ((LeanPcs.digestBytes qc.root).take 16) ((LeanPcs.digestBytes qc.root).drop 16) (Pi1.scalarBytes qc.oodValue)
     α γ t
 
-theorem slice_app_left (A B : Bytes) (n : Nat) (h : A.length = n) : slice (A ++ B) 0 n = A := by
-  subst h; simp [slice]
-
 theorem slice_app_right (A B : Bytes) (a b : Nat) (h : A.length = a) (hb : a ≤ b) :
     slice (A ++ B) a b = slice B 0 (b - a) := by
   subst h; simp [slice, List.drop_append_of_le_length (le_refl _)]
@@ -64,22 +61,6 @@ theorem chainWith_four (st s1 s2 s3 s4 : Bytes) :
     (chainWith (pg g) st [s1, s2, s3, s4] : List Bytes) =
       [kg g (st ++ s1), kg g (kg g (st ++ s1) ++ s2), kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3),
         kg g (kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3) ++ s4)] := rfl
-
-theorem slice_scalars (f : List E) (σ : E) {k : Nat} (hk : k < f.length) :
-    slice (f.flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ) (24 * k) (24 * k + 24) = Pi1.scalarBytes (f.getD k 0) := by
-  induction f generalizing k with
-  | nil => simp at hk
-  | cons a f ih =>
-    cases k with
-    | zero =>
-      simp [slice, scalarBytes_length]
-    | succ k =>
-      have hk' : k < f.length := by simpa using hk
-      have := ih hk'
-      simp only [slice] at this ⊢
-      rw [show 24 * (k + 1) = 24 + 24 * k by ring, ← List.drop_drop, List.flatMap_cons, List.append_assoc,
-        List.drop_left' (scalarBytes_length a)]
-      simpa using this
 
 theorem chunks_head (R Q T : Bytes) (c : LeanPcs.Commitment) (hR : R.length = 120) :
     chunks (R ++ (comBytes c ++ (Q ++ T))) 0 [40, 40, 40, 16, 24, 24] =

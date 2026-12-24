@@ -87,11 +87,6 @@ theorem pull_row (hr : rowsOk p (rowsP p) (invRowP p) = true) {q r : Nat}
 
 /-! ## Polynomials on zeros, bits -/
 
-theorem foldl_zero_terms {α : Type} (l : List α) (c : K) (g : α → K) (hg : ∀ x ∈ l, g x = 0) :
-    l.foldl (fun acc x ↦ acc + g x) c = c := by
-  rw [foldl_add_eq, List.map_congr_left hg]
-  simp
-
 /-- **A polynomial on cells zero where it reads is its constant.** -/
 theorem poly_eval_zero (P : Layout.Poly) {f : Nat → K} (h : ∀ r ∈ P.reads, f r = 0) : P.eval f = P.constant := by
   rw [poly_eval_congr P (g := fun _ ↦ 0) h]

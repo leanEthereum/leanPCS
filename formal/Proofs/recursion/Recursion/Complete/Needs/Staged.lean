@@ -1,7 +1,10 @@
 module
 
 public import Recursion.Complete.Needs.Stream
-public import Membership.Completeness.Opening
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Chain
+public import PcsUse.Honest
 
 /-!
 # The recursion's completeness experiment, staged
@@ -19,7 +22,7 @@ namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
-open Membership.Completeness (someOr mergeE)
+open PcsUse.Honest (someOr mergeE)
 
 /-- **Where the honest run stops.** -/
 inductive Stop where
@@ -194,7 +197,7 @@ theorem honestWith_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
     honestWith Rpm.queryPermutation d program st choice =
       (fun r ↦ (mergeE r).out) <$> (honestS d program st choice).run := by
   unfold honestWith honestS
-  simp only [Membership.Completeness.run_lift_bind, map_bind]
+  simp only [PcsUse.Honest.run_lift_bind, map_bind]
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | pi1
   · simp only [ExceptT.run_throw, map_pure]
@@ -206,7 +209,7 @@ theorem honestWith_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
       rfl
     · simp only [hp, after0]
       rw [proveWitnessWith_bind]
-      simp only [liftM, bind_assoc, Membership.Completeness.run_lift_bind, Membership.Completeness.run_someOr_bind,
+      simp only [liftM, bind_assoc, PcsUse.Honest.run_lift_bind, PcsUse.Honest.run_someOr_bind,
         map_bind]
       refine bind_congr fun seed ↦ ?_
       refine bind_congr fun ow ↦ ?_
@@ -262,12 +265,12 @@ theorem expT_eq_expN0 (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program 
     (adversary : Setup → Rpm.Comp CompletenessChoice) :
     expT d program adversary = (fun r ↦ (mergeE r).out) <$> (expN0 d program adversary).run := by
   unfold expT expN0
-  simp only [liftM, Membership.Completeness.run_lift_bind, map_bind]
+  simp only [liftM, PcsUse.Honest.run_lift_bind, map_bind]
   refine bind_congr fun s ↦ ?_
   rcases s with _ | st
-  · simp only [Membership.Completeness.run_lift_bind, map_bind, ExceptT.run_throw, map_pure]
+  · simp only [PcsUse.Honest.run_lift_bind, map_bind, ExceptT.run_throw, map_pure]
     rfl
-  · simp only [Membership.Completeness.run_lift_bind, map_bind]
+  · simp only [PcsUse.Honest.run_lift_bind, map_bind]
     refine bind_congr fun choice ↦ ?_
     rw [embed_honestWith hp, honestWith_eq]
 
@@ -299,16 +302,16 @@ theorem expN_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program
   unfold expN pre0 expN0 honestS honestN
   simp only [liftM, bind_assoc]
   apply ExceptT.ext
-  simp only [Membership.Completeness.run_lift_bind]
+  simp only [PcsUse.Honest.run_lift_bind]
   refine bind_congr fun s ↦ ?_
   rcases s with _ | st
-  · simp only [Membership.Completeness.run_lift_bind, bind_assoc, Membership.Completeness.throw_bind']
-  · simp only [Membership.Completeness.run_lift_bind, bind_assoc]
+  · simp only [PcsUse.Honest.run_lift_bind, bind_assoc, PcsUse.Honest.throw_bind']
+  · simp only [PcsUse.Honest.run_lift_bind, bind_assoc]
     refine bind_congr fun choice ↦ bind_congr fun o ↦ ?_
     rcases o with _ | pi1
-    · simp only [Membership.Completeness.throw_bind']
+    · simp only [PcsUse.Honest.throw_bind']
     · rcases Spec.Pi2.publicInputOf (claimOf choice).bytes with _ | publicInput
-      · simp only [Membership.Completeness.throw_bind']
+      · simp only [PcsUse.Honest.throw_bind']
       · simp only [pure_bind]
 
 /-- **The traced experiment is the staged one, read.** -/
@@ -316,6 +319,16 @@ theorem expT_eq_expN (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program :
     (adversary : Setup → Rpm.Comp CompletenessChoice) :
     expT d program adversary = (fun r ↦ (mergeE r).out) <$> (expN d program adversary).run := by
   rw [expN_eq, expT_eq_expN0 hp]
+
+/-- `Always` through a map, back. -/
+theorem always_of_map {α β : Type} {f : α → β} {P : β → Prop} :
+    ∀ {c : Rpm.Comp α}, PcsUse.Always (f <$> c) P → PcsUse.Always c fun a ↦ P (f a)
+  | .pure _, h => h
+  | .query _ k, h => fun r ↦ always_of_map (c := k r) (h r)
+
+theorem portLimbs_length (p : Plan) (w : Array K) (src : Layout.Source) : (p.portLimbs w src).length = src.limbs := by
+  unfold Plan.portLimbs
+  split <;> simp
 
 end Recursion.Complete
 

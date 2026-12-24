@@ -7,7 +7,7 @@ public import Pi2.Complete.Algebra.Q
 
 The prover's values on `D` (`values` of the novel coefficients, zero-padded) are the polynomials there (`onD_getD`):
 `w`'s is `W`'s polynomial, `σ`'s the setup's (`novK_sigma`), `κ`'s zero, `h`'s `hPoly`. Off the degenerate `α`, the
-numerator `num` vanishes on `V_m` (`numPoly_eval_omega`), so `Z_V` divides it; `q = num / Z_V` has degree below `2N`,
+numerator `num` vanishes on `V_m` (`honestNum_eval_omega`), so `Z_V` divides it; `q = num / Z_V` has degree below `2N`,
 and `q`'s coefficients are its novel-basis polynomial on `D`'s `2N` points (`novE_qCOf`).
 -/
 
@@ -15,7 +15,7 @@ and `q`'s coefficients are its novel-basis polynomial on `D`'s `2N` points (`nov
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Membership.Completeness.Novel
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
 
 /-- **The setup's polynomial**, `σ`'s: the multilinear extension of the setup's words read at `t`'s digits. -/
 noncomputable def sigmaPoly (c : Circuit) : E[X] := mlePoly c.logN (tableOf (setupWords c).toList)
@@ -84,8 +84,8 @@ theorem limbwise_onD (m : Nat) (a : Array E) :
   have hsz : (Membership.padTo a (2 * 2 ^ m)).size = 2 ^ (m + 1) := by rw [padTo_size]; ring
   have hs : ∀ l, (Spec.Membership.values (m + 1) (extensionOffset m)
       (Membership.padTo (a.map (Membership.limbOf · l)) (2 * 2 ^ m))).size = 2 ^ (m + 1) := fun l ↦ by
-    rw [Membership.Claims.Ntt.values_size, padTo_size]; ring
-  refine Membership.Claims.Ntt.array_ext_getD_E (by rw [limbwise_size, hs, Membership.Claims.Ntt.values_size, hsz])
+    rw [Base.Ntt.values_size, padTo_size]; ring
+  refine Base.Ntt.array_ext_getD_E (by rw [limbwise_size, hs, Base.Ntt.values_size, hsz])
     fun p hp ↦ ?_
   rw [limbwise_size, hs] at hp
   rw [limbwise_getD _ _ (by rw [hs]; exact hp)]
@@ -199,11 +199,11 @@ theorem novE_qCOf {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.logN)
     ← kE_dPoint]
   have hn : (Membership.padTo w (2 ^ c.logN)).size = 2 ^ c.logN := padTo_size _ _
   rw [qValues_getD S hrm hm (wPoly c.logN w) (sigmaPoly c) (hPoly c w α γ) _ _ _ _ α _ hj
-    (fun j hj ↦ by rw [onD_getD hm _ (by rw [Membership.Claims.Ntt.coefficients_size, hn]) hj, ← wPoly_eq h36])
-    (by rw [onD_getD hm _ (by simp [Membership.Claims.Ntt.coefficients_size]) hj, novK_sigma h16 h36])
+    (fun j hj ↦ by rw [onD_getD hm _ (by rw [Base.Ntt.coefficients_size, hn]) hj, ← wPoly_eq h36])
+    (by rw [onD_getD hm _ (by simp [Base.Ntt.coefficients_size]) hj, novK_sigma h16 h36])
     (by
       have := onD_getD hm (Spec.Membership.coefficients c.logN 0 (kappaValues c))
-        (by simp [Membership.Claims.Ntt.coefficients_size, kappaValues, S.noKappa]) hj
+        (by simp [Base.Ntt.coefficients_size, kappaValues, S.noKappa]) hj
       rw [novK_kappa_zero S.noKappa h36, eval_zero] at this
       exact ofKHom.injective (this.trans (map_zero ofKHom).symm))
     (onD_hC_getD hm w α γ hj)]

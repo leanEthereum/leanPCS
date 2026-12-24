@@ -91,7 +91,7 @@ theorem proveCellsHF_natural (draw : UInt64 → Nat → m' (List K)) (index : In
     | (refine bind_congr fun _ ↦ ?_)
     | (refine congrArg (Functor.map _) ?_)
     | split
-    | (simp only [hbind, hpure, Membership.Completeness.forIn_natural φ hpure hbind,
+    | (simp only [hbind, hpure, PcsUse.Honest.forIn_natural φ hpure hbind,
         LeanPcs.Prover.commitH_natural φ hpure hbind, Membership.Completeness.initWith_natural φ hpure hbind,
         Membership.Completeness.sampleWith_natural φ hpure hbind,
         Membership.Completeness.verifyWith_natural φ hpure hbind,

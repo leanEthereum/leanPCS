@@ -5,7 +5,7 @@ public import Recursion.Complete.Needs.ChainCore
 /-!
 # π2's honest chain, recorded
 
-The Keccak-256 calls of the honest run as runs of its record (`Membership.Soundness.KRun`): Keccak-256 itself
+The Keccak-256 calls of the honest run as runs of its record (`PcsUse.Chain.KRun`): Keccak-256 itself
 (`always_recorded_skeccak`); the prover's draws of `α, γ` (`midWQ`, `always_recorded_midWQ`) and of `t` with the
 stream it leaves (`tailQ`, `always_recorded_tailQ`); a chain over segments (`KChain`, `always_recorded_chainK`), which
 π2's verifier is (`Pi2.Sound.verifyWith_eq`).
@@ -20,8 +20,10 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf length_stateOf)
+open PcsUse.Chain (KRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
+open Pi2.Complete.Alg (comBytes)
+open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
 /-! ## Keccak-256 -/
 
@@ -31,14 +33,8 @@ theorem always_recorded_skeccak (x : Bytes) :
       ∃ d, KRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = stateOf d := by
   unfold Spec.keccak256With
   rw [PcsUse.recorded_map]
-  exact PcsUse.always_map ((Membership.Soundness.always_recorded_keccak x).mono fun p ⟨d, hd, he⟩ ↦
+  exact PcsUse.always_map ((PcsUse.Chain.always_recorded_keccak x).mono fun p ⟨d, hd, he⟩ ↦
     ⟨d, hd, by rw [he]; rfl⟩)
-
-theorem mem_left {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries L) : e ∈ LeanPcs.commitQueries (L ++ R) :=
-  PcsUse.mem_commitQueries_append_left he
-
-theorem mem_right {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries R) : e ∈ LeanPcs.commitQueries (L ++ R) :=
-  PcsUse.mem_commitQueries_append_right he
 
 /-! ## The prover's draws -/
 
@@ -99,11 +95,6 @@ end Draws
 
 /-! ## Recorded -/
 
-theorem always_of_map' {α β : Type} {f : α → β} {P : β → Prop} :
-    ∀ {c : Rpm.Comp α}, Always (f <$> c) P → Always c fun a ↦ P (f a)
-  | .pure _, h => h
-  | .query _ k, h => fun r ↦ always_of_map' (c := k r) (h r)
-
 /-- **A chain's runs**: each state the answer to the one before with its segment. -/
 def KChain (T : PermutationTranscript) : Bytes → List Bytes → List Bytes → Prop
   | _, [], sts => sts = []
@@ -131,9 +122,9 @@ theorem always_recorded_chainK :
     obtain ⟨d, hd, he⟩ := hp
     refine ⟨d, q.1, hd.mono fun e he' ↦ ?_, by rw [he], ?_⟩
     · simp only [List.append_nil]
-      exact mem_left he'
+      exact mem_commitQueries_append_left he'
     · rw [← he]
-      exact hq.mono fun e he' ↦ by simp only [List.append_nil]; exact mem_right he'
+      exact hq.mono fun e he' ↦ by simp only [List.append_nil]; exact mem_commitQueries_append_right he'
 
 /-- **`α, γ` drawn, recorded.** -/
 theorem always_recorded_midWQ (seed reads : Bytes) (wc : LeanPcs.Commitment) :
@@ -147,9 +138,9 @@ theorem always_recorded_midWQ (seed reads : Bytes) (wc : LeanPcs.Commitment) :
   refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun p ⟨d1, h1, e1⟩ ↦ ?_
   refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun q ⟨d2, h2, e2⟩ ↦ ?_
   rw [PcsUse.recorded_pure]
-  refine ⟨d1, d2, h1.mono fun e he ↦ mem_left he, ?_, ?_⟩
+  refine ⟨d1, d2, h1.mono fun e he ↦ mem_commitQueries_append_left he, ?_, ?_⟩
   · rw [e1] at h2
-    exact h2.mono fun e he ↦ by simp only [List.append_nil]; exact mem_right he
+    exact h2.mono fun e he ↦ by simp only [List.append_nil]; exact mem_commitQueries_append_right he
   · rw [e1, e2]
 
 /-- **`t` drawn and the fold sent, recorded**: the stream the channel then holds. -/
@@ -169,9 +160,9 @@ theorem always_recorded_tailQ (inst : Instance) (hf : inst.spec.fold = .values) 
     refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun p ⟨d3, h3, e3⟩ ↦ ?_
     refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun q _ ↦ ?_
     rw [PcsUse.recorded_pure]
-    exact ⟨d3, h3.mono fun e he ↦ mem_left he, by rw [e3]⟩
+    exact ⟨d3, h3.mono fun e he ↦ mem_commitQueries_append_left he, by rw [e3]⟩
   rw [PcsUse.recorded_map] at h
-  refine (always_of_map' h).mono fun p ⟨d3, h3, e3⟩ r hr ↦ ⟨d3, h3, ?_⟩
+  refine (always_of_map h).mono fun p ⟨d3, h3, e3⟩ r hr ↦ ⟨d3, h3, ?_⟩
   rw [hr, Option.map_some] at e3
   exact Option.some.inj e3
 
@@ -189,9 +180,9 @@ theorem always_recorded_verifyWith (inst : Instance) (hr : inst.spec.reads = [.h
   refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun p ⟨d0, h0, e0⟩ ↦ ?_
   rw [PcsUse.recorded_map]
   refine PcsUse.always_map ((always_recorded_chainK _ p.1).mono fun q hq ↦ ⟨d0, q.1, ?_, ?_, rfl⟩)
-  · exact h0.mono fun e he ↦ mem_left he
+  · exact h0.mono fun e he ↦ mem_commitQueries_append_left he
   · rw [← e0]
-    exact hq.mono fun e he ↦ mem_right he
+    exact hq.mono fun e he ↦ mem_commitQueries_append_right he
 
 end Recursion.Complete
 

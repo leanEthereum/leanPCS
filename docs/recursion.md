@@ -211,11 +211,13 @@ As `Q/ε` at `Q = 2^64`, leanPCS's lists `listHi` (`params/leanvm_rec_params.py`
 **π2: 148.20 bits (D8t), 148.62 (S32).** The circuit binds Keccak-f[1600] exactly (§3, §4). **The composition**:
 off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
 ([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on which π1's verifier (its graph,
-Keccak-256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add (π2's, and π1-rec4's as π2's
-circuit runs it, by its recorded graph: the graph differs from π1's verifier only if `t` is a root of
-`Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures), about `2^-174` a query; π1 by its
-graph is knowledge sound at `ksBound + hazardBound`, proved in Lean, `Security.Pi1.RecordedKnowledgeSoundness`):
-**the recursion is π1-rec4's 139.61 bits** at 128
+Keccak-256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add: π2's, and
+π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier only if `t` is a root
+of `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds it by `2^17`),
+about `2^-174` a query. What Lean proves is the random-permutation statement: π1 accepted by its graph, its
+Fiat–Shamir over the random permutation, is knowledge sound at `ksBound + hazardBound`
+(`Security.Pi1.RecordedKnowledgeSoundness`). The recursion's π1 term, at the fixed Keccak-f[1600], is bounded by it
+heuristically (the Fiat–Shamir heuristic), like π1's own term: **the recursion is π1-rec4's 139.61 bits** at 128
 signatures (137.63 at 8, 140.77 at 400), π1's narrow batch the limit. Both layers are random-oracle Fiat–Shamir over
 Keccak-256 at 128 bits; the statement at 160.
 

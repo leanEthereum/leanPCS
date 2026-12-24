@@ -23,7 +23,7 @@ open Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.AtT
-open Membership.Completeness.Novel (nov nov_split nov_extend nov_congr nov_zero_fun)
+open Base.Novel (nov nov_split nov_extend nov_congr nov_zero_fun)
 
 /-- **Chunk sizes that fit**: each later size at most the size before it, the later chunks within its `2^e`
 coefficients. -/

@@ -16,7 +16,7 @@ its coefficients `E` constants times powers of `γ`. Two readings as polynomials
 * **in `x`**, the cells polynomials and `γ` fixed (`linX`, `formulaX`): what the push polynomial `P_v` is made
   of, of degree at most twice the cells' (`natDegree_formulaX_le`);
 * **in `γ`**, the cells fixed (`linG`, `formulaG`): the copy argument's residues as polynomials in `γ`, of
-  degree at most the formula's highest power of `γ` (`natDegree_formulaG_le`), for `card_balanced_le`.
+  degree at most the formula's highest power of `γ` (`natDegree_formulaG_le`), for `Pi2.Piop.natDegree_pushG_le`.
 
 The verifier's powers of `γ`, `at! (powers γ (M + 1))`, are `γ^k` up to `M` (`at_powers`).
 -/

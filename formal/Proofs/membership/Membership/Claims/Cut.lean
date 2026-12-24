@@ -20,6 +20,8 @@ open Finset
 
 namespace Membership.Claims
 
+open Base.Ntt
+
 open QuotientSecurity
 
 /-- A coordinate inserted at `i`, as lists. -/

@@ -3,6 +3,7 @@ module
 public import Membership.Soundness.End
 public import Membership.Claims.Accepts
 public import PcsUse
+public import PcsUse.Chain
 
 /-!
 # The traced experiment as a recorded game
@@ -21,6 +22,8 @@ accepted: at most sixteen claims, each well-formed, so its calls are bounded (`C
 open OracleComp OracleSpec
 
 namespace Membership.Soundness
+
+open PcsUse.Chain
 
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Security.Frame (recorded)
@@ -48,56 +51,7 @@ theorem Pr_bind_le_prefix {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp 
   · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun y hy hq ↦ ?_) zero_le
     exact PcsUse.mem_support_of_always (h r.1 hp) y (support_simulateQ_run'_subset _ _ _ hy) hq
 
-/-- Every path ends in a value. -/
-theorem always_true {α : Type} : ∀ c : Rpm.Comp α, Always c fun _ ↦ True
-  | .pure _ => trivial
-  | .query _ k => fun r ↦ always_true (k r)
-
 /-! ## Calls -/
-
-/-- **A sequence's calls**, the second part's counted on the values the first part can return. -/
-theorem cost_bind_always {α β : Type} :
-    ∀ {c : Rpm.Comp α} {f : α → Rpm.Comp β} {P : α → Prop} {a b : ℕ},
-      c.QueryCostAtMost Rpm.permutationCallCost a → Always c P →
-      (∀ x, P x → (f x).QueryCostAtMost Rpm.permutationCallCost b) →
-      (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b)
-  | .pure x, _, _, _, _, _, hP, hf => PcsUse.queryCostAtMost_mono _ (hf x hP) (Nat.le_add_left _ _)
-  | .query q k, f, P, a, b, hc, hP, hf => ⟨by have := hc.1; omega, fun r ↦ by
-      have h := cost_bind_always (c := k r) (f := f) (hc.2 r) (hP r) hf
-      rw [show a + b - Rpm.permutationCallCost q = a - Rpm.permutationCallCost q + b by
-        have := hc.1; omega]
-      exact h⟩
-
-theorem cost_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a)
-    (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost b) :
-    (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b) :=
-  PcsUse.queryCostAtMost_bind _ hc hf
-
-theorem cost_pure {α : Type} (x : α) (a : ℕ) :
-    (pure x : Rpm.Comp α).QueryCostAtMost Rpm.permutationCallCost a := trivial
-
-theorem cost_map {α β : Type} {c : Rpm.Comp α} (g : α → β) {a : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) :
-    (g <$> c).QueryCostAtMost Rpm.permutationCallCost a := by
-  rw [map_eq_bind_pure_comp, ← Nat.add_zero a]
-  exact cost_bind hc fun _ ↦ cost_pure _ 0
-
-theorem cost_mono {α : Type} {c : Rpm.Comp α} {a b : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (h : a ≤ b) :
-    c.QueryCostAtMost Rpm.permutationCallCost b :=
-  PcsUse.queryCostAtMost_mono _ hc h
-
-/-- A list's `mapM`: at most `b` calls an element. -/
-theorem cost_mapM {α β : Type} (f : α → Rpm.Comp β) {b : ℕ} :
-    ∀ (l : List α), (∀ x ∈ l, (f x).QueryCostAtMost Rpm.permutationCallCost b) →
-      (l.mapM f).QueryCostAtMost Rpm.permutationCallCost (l.length * b)
-  | [], _ => trivial
-  | x :: l, h => by
-    rw [List.mapM_cons, List.length_cons, Nat.succ_mul, Nat.add_comm]
-    refine cost_bind (h x List.mem_cons_self) fun _ ↦ ?_
-    rw [← Nat.add_zero (l.length * b)]
-    exact cost_bind (cost_mapM f l fun y hy ↦ h y (List.mem_cons_of_mem _ hy)) fun _ ↦ cost_pure _ 0
 
 /-- A list's `mapM`: every value is a list of the list's length whose elements have `P`. -/
 theorem always_mapM {α β : Type} (f : α → Rpm.Comp β) {P : β → Prop} (hf : ∀ x, Always (f x) P) :

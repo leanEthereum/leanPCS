@@ -1,7 +1,10 @@
 -- New here: `PcsUse.honestOpening_accepted` and membership's `openingGame_le` with the shape chosen by the run.
 module
 
-public import Membership.Completeness.Opening
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Chain
+public import PcsUse.Honest
 
 /-!
 # An honest opening whose shape the run chooses
@@ -32,7 +35,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Always queryCostWithin_bind_pure queryCostAtMost_mono)
 open LeanPcs.Complete (lazy_bind_le lazy_evalK ext_of_support Ext gOf gOf_agrees evalK
   evalK_commit evalK_proveLog evalK_verifyWith qc_simulate fwdOnly_simulate)
-open Membership.Completeness (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
+open PcsUse.Honest (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
   Pr_runFrom_eq_zero_of_always run_lift_bind)
 
 /-! ## The honest opening -/
@@ -279,7 +282,7 @@ theorem openingGameD_le (E : Out → Prop) (P : B → Prop) (hd : d.Valid) (hvP 
   · exact trivial
   · dsimp only [midH]
     split_ifs with hb
-    · exact Membership.Soundness.cost_map _ (cmid b hb c)
+    · exact PcsUse.Chain.cost_map _ (cmid b hb c)
     · exact trivial
 
 end Game

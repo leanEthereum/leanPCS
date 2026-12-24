@@ -65,8 +65,64 @@ def pairCoordinate (g : Array Node) (id : Nat) : Option (Nat × Nat) :=
       | _ => none
     | _ => none
 
-/-- The compiler's run: the builder after `compile_hashing`'s steps (its circuit by `finish`). -/
-def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Unit := do
+/-- **Where a given word comes from** (`Given`). -/
+inductive Given where
+  /-- The stream's bit `k` (byte `k / 8`, low bit first). -/
+  | streamBit (k : Nat)
+  /-- The public input's bit `k`. -/
+  | publicBit (k : Nat)
+  /-- Limb `limb` of the 24-byte big-endian scalar at stream byte `offset`: its bytes `16 − 8·limb .. 24 − 8·limb`. -/
+  | limb (offset limb : Nat)
+  /-- Bit `bit` of the word of `value`, a value made before (a hashed claim's free element, unpacked). -/
+  | bit (value bit : Nat)
+  deriving Inhabited, DecidableEq
+
+/-- A free element's bits in a hashed claim's message (`free_element_bits`): its limbs, its 192 free bits (byte by
+byte, high byte first, low bit first), their packings and the sums the zero port reads. -/
+structure FreeElem where
+  limbs : Array Nat
+  bits : Array Nat
+  packed : Array Nat
+  sum : Array Nat
+  deriving Inhabited
+
+/-- A hashed claim (`compile_hashing`'s claim hashes): its call, its message, its first permutation, the hash's 320
+bits, its five packed limbs, its free elements in order. -/
+structure ClaimRec where
+  call : Nat
+  message : Array Bit
+  perm : Nat
+  hash : Array Nat
+  limbs : Array Nat
+  free : List FreeElem
+  deriving Inhabited
+
+/-- **The compiler's tables**: the given words (`compile.rs`'s `given`: a free value's or a self-referential slot's
+source on the inputs, which the prover's plan reads), and the local tables a certificate of the run reads: the
+expanded graph, the stream's free bits, each Keccak-256 call's first permutation, the digests and rates, each element
+node's limbs, the claim hashes' messages. -/
+structure Trace where
+  given : Array (Nat × Given)
+  nodes : Array Spec.Pi1.Node
+  map : Array Nat
+  live : Array Bool
+  hashed : Array Bool
+  firstBlock : Array Bool
+  bitSelf : Array Nat
+  bitCopy : Array Nat
+  publicSelf : Array Nat
+  publicCopy : Array Nat
+  /-- Per (expanded) node: the first permutation of its Keccak-256 call. -/
+  perm : Std.HashMap Nat Nat
+  digests : Std.HashMap Nat (Array Nat)
+  rates : Std.HashMap Nat (Array Nat)
+  statementLimb : Array Nat
+  limbs : Std.HashMap Nat (Array Nat)
+  claims : List ClaimRec
+  deriving Inhabited
+
+/-- **The compiler's run** (`compile_hashing`): the builder after its steps (its circuit by `finish`), and its tables. -/
+def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
   let (g, map) := expand pi1
   let mapped := fun (w : Word) ↦ match w with
     | .node id => Word.node (map.getD id 0)
@@ -97,6 +153,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Unit := do
         for i in [frm:upto] do hashed := hashed.set! i true
         for i in [frm:min upto (frm + firstBlockBytes)] do firstBlock := firstBlock.set! i true
   -- Free bits: the stream's hashed bytes', then the public input's.
+  let mut given : Array (Nat × Given) := #[]
   let mut bitSelf : Array Nat := Array.replicate (8 * streamLen) noneV
   let mut bitCopy : Array Nat := Array.replicate (8 * streamLen) noneV
   for i in [0:streamLen] do
@@ -106,14 +163,17 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Unit := do
           let (v, c) ← bitAndCopy
           bitSelf := bitSelf.set! (8 * i + j) v
           bitCopy := bitCopy.set! (8 * i + j) c
+          given := given.push (v, .streamBit (8 * i + j))
         else
           let (v, r, role) ← bitFused
           modify fun s ↦ { s with fused := s.fused.insert v (r, role) }
           bitSelf := bitSelf.set! (8 * i + j) v
+          given := given.push (v, .streamBit (8 * i + j))
   let mut publicSelf : Array Nat := #[]
   let mut publicCopy : Array Nat := #[]
-  for _ in [0:256] do
+  for i in [0:256] do
     let (v, c) ← bitAndCopy
+    given := given.push (v, .publicBit i)
     publicSelf := publicSelf.push v
     publicCopy := publicCopy.push c
   let streamBit := fun (i : Nat) ↦ bitSelf.getD i 0
@@ -124,11 +184,13 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Unit := do
       if isLive id then lanesOf := lanesOf.insert h (max (lanesOf.getD h 4) (4 + 3 * k))
   let mut digests : Std.HashMap Nat (Array Nat) := {}
   let mut rates : Std.HashMap Nat (Array Nat) := {}
+  let mut perm : Std.HashMap Nat Nat := {}
   for (node, id) in g.zipIdx do
     if isLive id then
       match node with
       | .seed =>
         let message := constantBits pi1Name ++ constantBits pi1.iv ++ publicCopy.map Bit.v
+        perm := perm.insert id (← get).permutations
         digests := digests.insert id (← keccak256 message)
       | .hash st frm upto =>
         let mut message : Array Bit := (digests.getD st #[]).map Bit.v
@@ -137,6 +199,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Unit := do
             let k := 8 * i + j
             message := message.push (.v (if bitCopy.getD k noneV != noneV then bitCopy.getD k 0 else streamBit k))
         let lanes := lanesOf.getD id 4
+        perm := perm.insert id (← get).permutations
         let out ← keccak256Lanes message lanes
         digests := digests.insert id (out.extract 0 256)
         if lanes > 4 then rates := rates.insert id out
@@ -169,7 +232,11 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Unit := do
       endable := endable.insert id true
     | .input offset len =>
       if !(List.range len).all fun i ↦ hashed.getD (offset + i) false then
-        limbs := limbs.insert id #[← free, ← free, ← free]
+        let l0 ← free
+        let l1 ← free
+        let l2 ← free
+        limbs := limbs.insert id #[l0, l1, l2]
+        given := given ++ #[(l0, .limb offset 0), (l1, .limb offset 1), (l2, .limb offset 2)]
         endable := endable.insert id false
       else
         let packAt := fun (first n : Nat) ↦ pack (beBits streamBit first n)
@@ -237,10 +304,12 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Unit := do
       endable := endable.insert id true
     | _ => pure ()
   -- π1's claims hashed here: `h40("leanPCS-claim", claim)`, a five-limb port each.
+  let mut claims : Array ClaimRec := #[]
   for (ci, k) in hashedClaims.zipIdx do
     let words := callWords.getD ci #[]
     let n := words.size - 4
     let mut message : Array Bit := constantBits (Frame.tag32 Frame.claimTag) ++ constantBits [1, n.toUInt8]
+    let mut frees : Array FreeElem := #[]
     for (w, wk) in words.zipIdx do
       match wk, w with
       | 0, .stream at_ =>
@@ -260,13 +329,22 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Unit := do
               let bit ← if message.size < rateBits then copy (streamBit i) else pure (streamBit i)
               message := message.push (.v bit)
           else
-            message ← freeElementBits message (limbs.getD id #[])
-        | _ => message ← freeElementBits message (limbs.getD id #[])
+            let (m, fe, gs) ← freeElementBits message (limbs.getD id #[])
+            message := m
+            frees := frees.push fe
+            given := given ++ gs
+        | _ =>
+          let (m, fe, gs) ← freeElementBits message (limbs.getD id #[])
+          message := m
+          frees := frees.push fe
+          given := given ++ gs
       | _, .stream _ => pure ()
+    let p := (← get).permutations
     let hash ← k320 message
     let mut hl : Array Nat := #[]
     for l in [0:5] do hl := hl.push (← pack (beBits (hash.getD · 0) (8 * l) 8))
     portOf hl (.claimHash k)
+    claims := claims.push ⟨ci, message, p, hash, hl, frees.toList⟩
   closeFused
   -- Ports: the zero checks (padded with constant zeros to a power of two), the statement, the roots, the elements.
   let mut zeroPorts := 0
@@ -326,11 +404,16 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Unit := do
   let narrow := (elementNodes.zipIdx.toList.filter fun (id, _) ↦
     match nodeAt id with | .narrow _ => true | _ => false).map (·.2)
   modify fun s ↦ { s with calls := calls.toList, hashed := hashedClaims, narrow }
+  return { given, nodes := g, map, live := liveNodes, hashed, firstBlock, bitSelf, bitCopy, publicSelf, publicCopy,
+           perm, digests, rates, statementLimb, limbs, claims := claims.toList }
 where
   /-- A claim's element of no stream read: free bits of its big-endian bytes `c2, c1, c0` (a copy in the first block,
-  an XOR slot after it), packed into limbs checked equal to the element's (a sum, a zero port). -/
-  freeElementBits (message : Array Bit) (l : Array Nat) : BM (Array Bit) := do
+  an XOR slot after it), packed into limbs checked equal to the element's (a sum, a zero port); bit `e` of limb `li`
+  given as `Given.bit`. -/
+  freeElementBits (message : Array Bit) (l : Array Nat) : BM (Array Bit × FreeElem × Array (Nat × Given)) := do
     let mut message := message
+    let mut given : Array (Nat × Given) := #[]
+    let mut bits : Array Nat := #[]
     let mut limbBits : Array (List (Nat × Nat)) := #[[], [], []]
     for byte in [0:24] do
       let (li, e0) := (2 - byte / 8, 8 * (7 - byte % 8))
@@ -345,11 +428,13 @@ where
             modify fun s ↦ { s with fused := s.fused.insert v (r, role) }
             message := message.push (.v v)
             pure v
+        bits := bits.push v
+        given := given.push (v, .bit (l.getD li 0) e)
         limbBits := limbBits.modify li (· ++ [(e, v)])
     let packed := #[← pack (limbBits.getD 0 []), ← pack (limbBits.getD 1 []), ← pack (limbBits.getD 2 [])]
     let sum ← arith .add packed l true
     portOf sum .zero
-    return message
+    return (message, ⟨l, bits, packed, sum⟩, given)
 
 /-- The builder of rows of `2^logWidth`, its units not made. -/
 def emptySt (logWidth : Nat) : St := { logWidth }
@@ -373,6 +458,18 @@ def compileLayout (rows : Rows) (pi1 : Pi1Record) : Layout.Circuit :=
       if (f.circuit.logN ≤ fitLogN && f.positionsUsed ≤ 2 ^ fitLogN) || d == hashed0.length then some f.circuit
       else none) none).getD default
 
+/-- The claims the compiler hashes (`compileLayout`'s choice). -/
+def hashedOf (logWidth : Nat) (pi1 : Pi1Record) : List Nat :=
+  let hashed0 := pi1.hashable.filter (· < pi1.calls.length)
+  ((List.range (hashed0.length + 1)).foldl (fun (acc : Option (List Nat)) d ↦
+    match acc with
+    | some h => some h
+    | none =>
+      let h := hashed0.take (hashed0.length - d)
+      let f := compileHashing logWidth pi1 h
+      if (f.circuit.logN ≤ fitLogN && f.positionsUsed ≤ 2 ^ fitLogN) || d == hashed0.length then some h
+      else none) none).getD []
+
 end Spec.Pi2.Compile
 
 namespace Spec.Pi2
@@ -382,8 +479,7 @@ the seed's hash reads). -/
 def compileLayout (rows : Rows) (graph : Pi1.Graph) (iv : Bytes) : Layout.Circuit :=
   Compile.compileLayout rows (.ofGraph graph iv)
 
-/-- **π2's circuit compiled from π1's recorded graph** (`compile::pi2`, then `pi2::adapt`), `iv` π1's contract IV.
-(WP0's stub took an `Evm.Graph`; π1's recording is `Spec.Pi1.Graph`, with the contract's IV.) -/
+/-- **π2's circuit compiled from π1's recorded graph** (`compile::pi2`, then `pi2::adapt`), `iv` π1's contract IV. -/
 def compile (rows : Rows) (graph : Pi1.Graph) (iv : Bytes) : Circuit := adapt (compileLayout rows graph iv)
 
 end Spec.Pi2

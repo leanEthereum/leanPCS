@@ -3,7 +3,11 @@ module
 
 public import Pi1.Complete.NaturalProver
 public import Pi1.Complete.Core
-public import Membership.Completeness.End
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
+public import PcsUse.Chain
+public import PcsUse.Honest
 public import LeanVM.Pcs.Zk.Step.EverBad
 
 /-!
@@ -11,9 +15,9 @@ public import LeanVM.Pcs.Zk.Step.EverBad
 
 The staged experiment (`expI`) is the setup and the adversary's choice (`stage0`), then the honest tail
 (`tailG`: the staged prover and π1's acceptance, over the permutation in any monad). Run against the lazily sampled
-permutation, the honest tail is a computation of forward calls (`Membership.Completeness.FComp`, by
+permutation, the honest tail is a computation of forward calls (`PcsUse.Honest.FComp`, by
 `tailG_natural` at `embed`), so on every outcome it is its own run in `Id` at the function `g` of the run's final
-edges (`Membership.Completeness.bridge`); the setup's commitment is the commitment at `g` too.
+edges (`PcsUse.Honest.bridge`); the setup's commitment is the commitment at `g` too.
 
 **`CoreAccepts Bad`**, the deterministic core in the form the residual needs: at every function `g` and choice in
 scope whose challenges at `g` are not degenerate, the honest tail at `g` accepts or refuses an opening.
@@ -29,7 +33,7 @@ namespace Pi1.Complete
 
 open OracleComp OracleSpec
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open Membership.Completeness (FComp embed fwdF evalAt bridge mergeE embed_pure embed_bind embed_fwdF evalAt_bind
+open PcsUse.Honest (FComp embed fwdF evalAt bridge mergeE embed_pure embed_bind embed_fwdF evalAt_bind
   evalAt_fwdF liftId liftId_pure liftId_bind)
 
 /-! ## The honest tail -/
@@ -75,7 +79,7 @@ theorem evalAt_tailG (g : KeccakState → KeccakState) (deployment : Deployment)
     (choice : CompletenessChoice) :
     evalAt g (tailG fwdF deployment commitment choice) =
       pure (Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment commitment choice)) := by
-  rw [tailG_natural (fun {_} x ↦ evalAt g x) (fun a ↦ Membership.Completeness.evalAt_morphism_pure g a)
+  rw [tailG_natural (fun {_} x ↦ evalAt g x) (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g a)
     (fun x f ↦ evalAt_bind g x f)]
   have h : (fun x ↦ evalAt g (fwdF x)) = fun x ↦ pure (g x) := funext (evalAt_fwdF g)
   rw [h]
@@ -169,14 +173,14 @@ theorem expI_eq (deployment : Deployment) (adversary : CompletenessAdversary) :
     rw [fst_recorded]
   rw [h, bind_map_left]
   unfold expI expS stage0
-  simp only [bind_assoc, Membership.Completeness.run_lift_bind, map_bind]
+  simp only [bind_assoc, PcsUse.Honest.run_lift_bind, map_bind]
   refine bind_congr fun p ↦ ?_
   obtain ⟨co, l⟩ := p
   rcases co with _ | c
-  · simp only [afterSetup, bind_assoc, Membership.Completeness.run_lift_bind, map_bind,
-      Membership.Completeness.throw_bind', ExceptT.run_throw, map_pure]
+  · simp only [afterSetup, bind_assoc, PcsUse.Honest.run_lift_bind, map_bind,
+      PcsUse.Honest.throw_bind', ExceptT.run_throw, map_pure]
     rfl
-  · simp only [afterSetup, bind_assoc, Membership.Completeness.run_lift_bind, map_bind, pure_bind]
+  · simp only [afterSetup, bind_assoc, PcsUse.Honest.run_lift_bind, map_bind, pure_bind]
     refine bind_congr fun choice ↦ ?_
     rw [← expS_tail]
 
@@ -198,11 +202,11 @@ theorem evalAt_setupF (g : KeccakState → KeccakState) (deployment : Deployment
     evalAt g (setupF deployment) = pure ((Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
       (setupWords deployment.program deployment.shape))).map (·.commitment)) := by
   unfold setupF
-  rw [map_natural (fun {_} x ↦ evalAt g x) (fun a ↦ Membership.Completeness.evalAt_morphism_pure g a)
+  rw [map_natural (fun {_} x ↦ evalAt g x) (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g a)
     (fun x f ↦ evalAt_bind g x f), LeanPcs.Natural.commit_natural (fun {_} x ↦ evalAt g x)
-    (fun a ↦ Membership.Completeness.evalAt_morphism_pure g a) (fun x f ↦ evalAt_bind g x f)]
+    (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g a) (fun x f ↦ evalAt_bind g x f)]
   have h : (fun x ↦ evalAt g (fwdF x)) = fun x ↦ pure (g x) := funext (evalAt_fwdF g)
-  rw [h, Membership.Completeness.commit_pure]
+  rw [h, PcsUse.Honest.commit_pure]
   rfl
 
 /-- A commitment of a valid shape is made at every function. -/
@@ -218,7 +222,7 @@ theorem setupC_cost (deployment : Deployment) :
       (LeanPcs.Zk.Masked.Calls.commitCost (setupShape deployment.shape)) := by
   unfold setupC
   rw [map_eq_bind_pure_comp, ← Nat.add_zero (LeanPcs.Zk.Masked.Calls.commitCost _)]
-  exact Membership.Soundness.cost_bind (PcsUse.commit_cost' _ _) fun _ ↦ trivial
+  exact PcsUse.Chain.cost_bind (PcsUse.commit_cost' _ _) fun _ ↦ trivial
 
 /-! ## The residual -/
 

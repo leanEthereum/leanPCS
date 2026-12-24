@@ -13,8 +13,8 @@ constants (`crates/leanvm/rec/src/circuit/{units,keccak}.rs`). `Flow.linOf` read
 over other values, through the producers' formulas, as far as they are linear (a quadratic formula, a free value or a
 value of `stop` is a leaf, an *atom*); on any satisfying witness the form evaluates to the value's word
 (`linOf_eval`). Two forms are compared after sorting their terms (`linEq`, sound by `linEq_eval`). A free bit is
-recognized by its `c²` slot reading itself (`isBit`, `isBit_sq`), an `E` product by its `e-mul` unit (`isEMul`,
-`isEMul_eval`). Every check of the higher layers is phrased with these three.
+recognized by its `c²` slot reading itself (`isBit`, `isBit_sq`). Every check of the higher layers is phrased with
+these.
 -/
 
 @[expose] public section

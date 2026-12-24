@@ -32,9 +32,12 @@ namespace Membership.Completeness
 
 namespace Honest
 
+open Base.Novel
+
 open LeanVM.Parameters Spec.Membership
-open Membership.Completeness.Novel
-open Membership.Claims (cubeIdx params)
+open Membership.Completeness.Novel Base.Novel
+open Membership.Claims (params)
+open Base.Ntt (cubeIdx)
 
 /-! ## `tableData`'s arrays -/
 
@@ -213,7 +216,7 @@ theorem consistent_gen {K' E' : Type} [Field K'] [DecidableEq K'] [Field E'] [Al
 
 end Honest
 
-open Honest LeanVM.Parameters Spec.Membership Membership.Completeness.Novel
+open Honest Base.Novel LeanVM.Parameters Spec.Membership Membership.Completeness.Novel
 
 /-- **The honest second message is consistent** (`ConsistentHonest`): given `wiringCheck`, for columns whose cells
 satisfy the deployed instance at a statement's pins, off `alphaBad` `T`'s data exists and its second message

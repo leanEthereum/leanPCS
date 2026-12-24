@@ -14,7 +14,7 @@ public import Pi2.Sound.ChainDefs
   `segs_length_eq`, `segs_getD_length`).
 * **`card_roundBad_le`**: round `j`'s bad challenges are at most `roundB j` (`card_alpha` … `card_rhoBlock`).
 * **`badHit_instOf`**: the bad sets read the circuit only, not π2's setup commitment (`facts_iff_circuit`).
-* **The lists** (`listMax0_wShape0`, `listMax0_qShape0`, kernel-checked from the certificates), the chain's lists'
+* **The lists** (`listMax0_wShape0`, `listMax0_qShape0_values`, `listMax0_qShape0_block`, kernel-checked from the certificates), the chain's lists'
   bound (`listBound`), and **`chainSum_le`**: at most `2^43` bad challenges a call, counted over the lists.
 -/
 
@@ -219,10 +219,6 @@ theorem streamOf_take {fold : Fold} {s : Bytes} {msgs : List Bytes} {j : ℕ} (h
   rfl
 
 /-! ## Locality -/
-
-theorem segEnd_values : ∀ j < 4, segEnd .values j = [184, 184, 248, 464].getD j 0 := by decide
-
-theorem segEnd_block : ∀ j < 5, segEnd .block j = [184, 184, 248, 344, 728].getD j 0 := by decide
 
 /-- **Round `j`'s bad set reads the stream up to its segment's end, the states before it.** -/
 theorem roundBad_take {fold : Fold} {bad : BadSets} {inst : Instance} {statement : List E} {s : Bytes}

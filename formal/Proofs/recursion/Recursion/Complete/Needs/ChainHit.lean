@@ -28,7 +28,7 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
-open Membership.Soundness (KRun stateOf chalOf prevOf Born stateBad length_stateOf)
+open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf)
 
 variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 
@@ -47,10 +47,6 @@ def HitT (T : PermutationTranscript) (c : Circuit) : Prop :=
 theorem HitA.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hA : HitA T c) : HitA T' c :=
   let ⟨lab, d0, seg, e, h0, h1, hl, hb⟩ := hA
   ⟨lab, d0, seg, e, h0.mono h, h1.mono h, hl, hb⟩
-
-theorem HitT.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hT : HitT T c) : HitT T' c :=
-  let ⟨dα, dγ, seg, dt, h0, h1, hl, hb⟩ := hT
-  ⟨dα, dγ, seg, dt, h0.mono h, h1.mono h, hl, hb⟩
 
 theorem rBad_stateBad (H : Evals) (m : Bytes) (e : Digest320) (h : stateBad H m e) : rBad d program H m e :=
   Or.inr (Or.inr (Or.inr (Or.inl h)))

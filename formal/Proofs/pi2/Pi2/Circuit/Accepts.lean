@@ -19,7 +19,7 @@ open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
 /-- The compiler's trace of the deployed run. -/
 def runTrace (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) : Trace :=
   let pi1 := Pi1Record.ofGraph graph iv
-  traceOf rows.logWidth pi1 (chosenHashed rows pi1)
+  ((compileSteps pi1 (hashedOf rows.logWidth pi1)).run (emptySt rows.logWidth)).1
 
 /-- The trace's limbs as the stop set of the nodes' linear forms. -/
 def runStop (tr : Trace) : Nat → Bool := let S := limbSet tr; fun u ↦ S.contains u

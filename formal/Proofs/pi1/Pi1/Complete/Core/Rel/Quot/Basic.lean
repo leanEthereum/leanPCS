@@ -1,7 +1,9 @@
 -- New here: the novel basis on the prover's points, for π1's quotients (completeness).
 module
 
-public import Membership.Completeness.Quotient.Coset
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
 public import Spec.Pi1.Prover.Quotients
 public import KeccakVmProofs.UniStatement.FlockFacts
 
@@ -9,7 +11,7 @@ public import KeccakVmProofs.UniStatement.FlockFacts
 # Points, digits and the novel basis
 
 The facts the quotients' proofs use about the points `ω_j = B(j)` (`Spec.Membership.point`) and the novel basis
-(`Membership.Completeness.Novel.nov`):
+(`Base.Novel.nov`):
 
 * `wK_eq`: the prover's `wK k x` is `w_k(x) = S^k(x)`; `w_k(ω_n) = ω_(n >>> k)` (`iterate_pointK`);
 * `point_add_of_dvd`: `ω_(s + i) = ω_s + ω_i` when `2^e ∣ s`, `i < 2^e`;
@@ -26,7 +28,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov nov_split nov_extend natDegree_nov_lt nov_add nov_congr nov_zero_fun
+open Base.Novel (nov nov_split nov_extend natDegree_nov_lt nov_add nov_congr nov_zero_fun
   digit_monic digit_natDegree)
 
 /-! ## `ofK` -/
@@ -51,7 +53,7 @@ theorem pointK_eq (j : ℕ) : pointK j = point j := rfl
 theorem iterate_pointK {n k : ℕ} (hn : n < 2 ^ basisSize) (hk : k ≤ basisSize) :
     sMap^[k] (point n) = point (n >>> k) := by
   rw [Nat.shiftRight_eq_div_pow]
-  exact Membership.Claims.Ntt.iterate_point (Membership.Claims.Ntt.cantorUpTo le_rfl) le_rfl hn hk
+  exact Base.Ntt.iterate_point (Base.Ntt.cantorUpTo le_rfl) le_rfl hn hk
 
 theorem wK_pointK {n k : ℕ} (hn : n < 2 ^ basisSize) (hk : k ≤ basisSize) :
     wK k (pointK n) = pointK (n >>> k) := by
@@ -74,11 +76,11 @@ theorem add_eq_xor_of_dvd {s i e : ℕ} (hs : 2 ^ e ∣ s) (hi : i < 2 ^ e) : s 
 
 /-- **`ω_(s + i) = ω_s + ω_i`** when `2^e ∣ s` and `i < 2^e`. -/
 theorem point_add_of_dvd {s i e : ℕ} (hs : 2 ^ e ∣ s) (hi : i < 2 ^ e) : point (s + i) = point s + point i := by
-  rw [add_eq_xor_of_dvd hs hi, Membership.Completeness.Honest.point_xor]
+  rw [add_eq_xor_of_dvd hs hi, Base.Novel.point_xor]
 
 /-- `ω_(2c + 1) = ω_(2c) + 1`. -/
 theorem point_odd (c : ℕ) : point (2 * c + 1) = point (2 * c) + 1 :=
-  Membership.F0.point_two_mul_add_one c
+  Base.Ntt.point_two_mul_add_one c
 
 /-! ## The novel basis determines its coefficients -/
 
@@ -91,7 +93,7 @@ theorem nov_eq_zero : ∀ (k : ℕ) (f : ℕ → F), nov 0 k f = 0 → ∀ j < 2
   | 0, f, h, j, hj => by
     have hj0 : j = 0 := by simpa using hj
     subst hj0
-    rw [Membership.Completeness.Novel.nov_zero, C_eq_zero] at h
+    rw [Base.Novel.nov_zero, C_eq_zero] at h
     exact h
   | k + 1, f, h, j, hj => by
     rw [nov_split] at h
@@ -138,7 +140,7 @@ theorem eq_of_eval_points {P Q : E[X]} {base T : ℕ} (hP : P.natDegree < T) (hQ
   rw [← sub_eq_zero]
   have hinj : Function.Injective (fun i : Fin T => (ofK (point (base + i)) : E)) := fun a b hab => by
     have h1 : point (base + a) = point (base + b) := ofK_injective hab
-    have := Membership.F0.point_injOn' (M := basisSize) le_rfl (by omega) (by omega) h1
+    have := Base.Ntt.point_injOn' (M := basisSize) le_rfl (by omega) (by omega) h1
     exact Fin.ext (by omega)
   refine eq_zero_of_natDegree_lt_card_of_eval_eq_zero (P - Q) hinj (fun i => ?_) ?_
   · rw [Polynomial.eval_sub, h i i.2, sub_self]

@@ -22,6 +22,8 @@ public import PcsUse.Cost
 public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
+public import PcsUse.Chain
+public import PcsUse.Honest
 
 /-!
 # PcsUse
@@ -60,5 +62,8 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   (`queryCostAtMost_bind`, `queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);
 * `PcsUse.Zk`: the steps of leanPCS's zero-knowledge proof (vendored leanVM `3f48028f`, `LeanVM/Pcs/Zk`)
   generalized to any masked layout (`ZkLayout`, namespace `LeanPcs.Zk.Masked`), which membership's zero knowledge
-  composes; `PcsUse.Zk.Layouts`, what the membership proof's `W` and `T` layouts must satisfy.
+  composes; `PcsUse.Zk.Layouts`, what the membership proof's `W` and `T` layouts must satisfy;
+* `PcsUse.Chain`: the PIOPs' Keccak-256 chains in a transcript (runs, states, challenges, their bad sets), and costs;
+* `PcsUse.Honest`: what the completeness proofs share: honest runs through monad morphisms and at a function for the
+  permutation (`bridge`), staged games and their stops (`AlwaysE`, `AlwaysR`, `CostE`).
 -/

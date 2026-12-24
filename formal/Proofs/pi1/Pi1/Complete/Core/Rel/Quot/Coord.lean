@@ -200,7 +200,7 @@ theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {
     rw [size_coordinateFunctionals, ← coordOK_sum]
     exact hok l hl j hj
   rw [coordinatesK_getD]
-  rw [Membership.F0.point_eq_sum_of_lt hr hi]
+  rw [Base.Ntt.point_eq_sum_of_lt hr hi]
   have hsum : ∀ (s : Finset ℕ) (f : ℕ → K), ycoord ((Spec.Pi1.coordinateFunctionals r).getD l #[])
       (Spec.Pi1.coordinateFunctionals r).size (∑ t ∈ s, f t) =
       ∑ t ∈ s, ycoord ((Spec.Pi1.coordinateFunctionals r).getD l #[]) (Spec.Pi1.coordinateFunctionals r).size (f t) := by

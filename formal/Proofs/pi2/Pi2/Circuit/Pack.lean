@@ -11,7 +11,7 @@ public import Spec.Pi2.Compile.Keccak
 What the compiler's packings compute (`crates/leanvm/rec/src/circuit/units.rs`, `Packer::pack`: `Σ b x^e` over bits
 `b` at distinct exponents `e < 64`) read as `K` words (`sum_bits_eq`), and the byte encodings Spec's π1 reads and
 writes: a big-endian word of at most 8 bytes (`Spec.Pi1.beWord`, `beWord_bit`), the circuit's constant bits
-(`constantBits_getD`), and an element's 24 bytes (`Spec.Pi1.scalarBytes`, `wordBe_bit`).
+(`constantBits_getD`).
 -/
 
 @[expose] public section
@@ -76,8 +76,6 @@ theorem sum_bits_eq (f : Nat → Bool) {n : Nat} (hn : n ≤ 64) (x : K)
 
 /-- Bit `t` of byte `q`. -/
 def byteBit (B : Spec.Bytes) (q t : Nat) : Bool := (B.getD q 0).toNat.testBit t
-
-theorem msgBit_eq_byteBit (B : Spec.Bytes) (i : Nat) : msgBit B i = byteBit B (i / 8) (i % 8) := rfl
 
 theorem uint8_toUInt64_bit (b : UInt8) (j : Nat) : b.toUInt64.toBitVec.getLsbD j = (decide (j < 8) && b.toNat.testBit j) := by
   rw [← BitVec.testBit_toNat, UInt64.toNat_toBitVec, UInt8.toNat_toUInt64]

@@ -7,6 +7,7 @@ public import Membership.Claims.Mle
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
 public import LeanVM.Parameters.Field
+public import Base.Ntt.Basis
 
 /-!
 # The deployed half domain's fixed polynomials, as the verifier evaluates them
@@ -30,8 +31,11 @@ open Finset Polynomial
 
 namespace Membership.Claims
 
+open Base.Ntt
+
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.F0 (cB R' rowE)
+open Membership.F0 (R' rowE)
+open Base.Ntt (cB)
 open Membership.F1 (Wiring pinCount)
 
 /-! ## Generic facts -/
@@ -57,11 +61,6 @@ theorem sq_iterate_succ_add_one {F : Type*} [Field F] [CharP F 2] (k : ℕ) (x :
   simp only [QuotientSecurity.sq]
   linear_combination (x + 1) * two
 
-theorem map_digitPoly (k : ℕ) : (digitPoly k : K[X]).map (algebraMap K E) = digitPoly k := by
-  induction k with
-  | zero => simp [digitPoly]
-  | succ k ih => rw [digitPoly, digitPoly, Polynomial.map_comp, ih]; simp
-
 /-- A table over `K`, read in `E`, holds the image of its polynomial. -/
 theorem map_tablePoly {m : ℕ} (cK : (Fin m → Bool) → K) :
     (tablePoly cK).map (algebraMap K E) = tablePoly fun b => algebraMap K E (cK b) := by
@@ -83,9 +82,6 @@ theorem getD_map_range {α : Type*} (f : ℕ → α) (d : α) {n k : ℕ} (hk : 
   rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, List.getElem_range]
 
 theorem ofK_inv (a : K) : ofK a⁻¹ = (ofK a)⁻¹ := map_inv₀ (algebraMap K E) a
-
-theorem ofK_prod {ι : Type*} (t : Finset ι) (f : ι → K) : ofK (∏ i ∈ t, f i) = ∏ i ∈ t, ofK (f i) :=
-  map_prod (algebraMap K E) f t
 
 /-! ## The parameters -/
 
@@ -238,10 +234,6 @@ theorem vRows1_eval (s : E) :
 
 /-! ## `γ` and the pins -/
 
-theorem point_zero : point 0 = (0 : K) := by
-  rw [Membership.F0.point_eq_sum_of_lt (M := 0) (by decide) (by norm_num)]
-  simp
-
 theorem point_two_pow_23 : point (2 ^ 23) = betaAt 23 := by
   have := Membership.F0.point_add_two_pow (k := 23) (m := 0) (by decide) (by norm_num)
   rwa [zero_add, point_zero, zero_add] at this
@@ -260,7 +252,7 @@ variable {wiring}
 theorem pinPos_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_of_lt_of_le k.isLt (by decide)⟩)
     (k : Fin pinCount) : Membership.F1.pinPos (params wiring) k = pinPoints.getD k 0 := by
   show ((wiring.pins k : R') : K) + 1 = _
-  rw [hpins k, Membership.F0.rowE_val, ← Membership.F0.point_two_mul_add_one,
+  rw [hpins k, Membership.F0.rowE_val, ← Base.Ntt.point_two_mul_add_one,
     pinPoints_getD k.isLt]
 
 theorem pinSet_sub : Membership.F1.pinSet (params wiring) ⊆ (params wiring).T' := by

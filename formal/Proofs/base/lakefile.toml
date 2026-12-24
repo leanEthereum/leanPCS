@@ -1,5 +1,5 @@
 # Generic lemmas the proofs share: ports of leanerVM `mumbai`'s random-permutation lemmas that leanVM `3f48028f`
-# lacks, the Cantor and novel bases, multilinear and polynomial lemmas, `Spec.Field` and CompPoly, and the bridges
+# lacks, the Cantor and novel bases and the additive transform, multilinear and polynomial lemmas, `Spec.Field` and CompPoly, and the bridges
 # between `Security`'s `Rpm` experiments and VCVio's.
 name = "eip-base"
 version = "0.1.0"

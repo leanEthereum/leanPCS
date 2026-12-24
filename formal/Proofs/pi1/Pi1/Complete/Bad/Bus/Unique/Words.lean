@@ -95,11 +95,11 @@ theorem column_eq_of_words {T T' : Trace} (hs : T.shape = T'.shape) (z z' : Arra
   obtain ⟨o, hmem⟩ := block_of_mem hm
   have hmem' : (col, 0, h, o) ∈ (StackLayout.new (c1Columns T'.shape)).blocks := hs ▸ hmem
   have hB : Spec.Pi1.bCoefficients h a = Spec.Pi1.bCoefficients h a' := by
-    refine Membership.Claims.Ntt.array_ext_getD_K (by rw [Pi1.Stack.bCoefficients_size,
+    refine Base.Ntt.array_ext_getD_K (by rw [Pi1.Stack.bCoefficients_size,
       Pi1.Stack.bCoefficients_size, ha, ha']) fun x hx ↦ ?_
     rw [Pi1.Stack.bCoefficients_size, ha] at hx
     rw [← hc, ← hc', ← c1Words_at T z hmem hx, ← c1Words_at T' z' hmem' hx, hw]
-  refine Membership.Claims.Ntt.array_ext_getD_K (by rw [ha, ha']) fun x hx ↦ ?_
+  refine Base.Ntt.array_ext_getD_K (by rw [ha, ha']) fun x hx ↦ ?_
   rw [ha] at hx
   rw [← Pi1.Stack.basisValue_bCoefficients hh a ha hx, ← Pi1.Stack.basisValue_bCoefficients hh a' ha' hx, hB]
 

@@ -24,7 +24,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov nov_split nov_congr nov_zero natDegree_nov_lt digit_monic digit_natDegree)
+open Base.Novel (nov nov_split nov_congr nov_zero natDegree_nov_lt digit_monic digit_natDegree)
 
 /-! ## Polynomials in the novel basis -/
 
@@ -112,8 +112,8 @@ theorem nov_coeff_zero : ∀ (k : ℕ) (f : ℕ → E) (c : ℕ), (nov 0 k f).na
 
 theorem point_ne_zero {n : ℕ} (hn : n < 2 ^ basisSize) (h0 : n ≠ 0) : point n ≠ 0 := by
   intro h
-  have := Membership.F0.point_injOn' (M := basisSize) le_rfl hn (by positivity)
-    (h.trans Membership.Claims.point_zero.symm)
+  have := Base.Ntt.point_injOn' (M := basisSize) le_rfl hn (by positivity)
+    (h.trans Base.Ntt.point_zero.symm)
   exact h0 this
 
 /-- `w_r(ω_j) = ω_(j >>> r)`. -/
@@ -131,12 +131,12 @@ theorem div_of_vanishing {N : E[X]} {r count : ℕ} (hr : r ≤ basisSize)
     have hinj : Function.Injective (fun j : Fin (2 ^ r) ↦ (ofK (point j) : E)) := fun a b hab ↦ by
       have h1 : point a = point b := ofK_injective hab
       have hle : 2 ^ r ≤ 2 ^ basisSize := Nat.pow_le_pow_right (by norm_num) hr
-      exact Fin.ext (Membership.F0.point_injOn' (M := basisSize) le_rfl (by omega) (by omega) h1)
+      exact Fin.ext (Base.Ntt.point_injOn' (M := basisSize) le_rfl (by omega) (by omega) h1)
     refine eq_zero_of_natDegree_lt_card_of_eval_eq_zero _ hinj (fun j ↦ ?_) ?_
     · have hj := j.2
       have hle : 2 ^ r ≤ 2 ^ basisSize := Nat.pow_le_pow_right (by norm_num) hr
       have hw : (digitPoly r : E[X]).eval (ofK (point j)) = 0 := by
-        rw [digit_point (by omega) hr, Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt hj, Membership.Claims.point_zero,
+        rw [digit_point (by omega) hr, Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt hj, Base.Ntt.point_zero,
           ofK_zero']
       have := modByMonic_add_div N (digitPoly r)
       have e := congrArg (Polynomial.eval (ofK (point j))) this

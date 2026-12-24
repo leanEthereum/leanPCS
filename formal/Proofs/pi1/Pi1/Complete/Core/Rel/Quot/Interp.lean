@@ -25,8 +25,8 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov nov_split nov_extend nov_add nov_congr nov_smul)
-open Membership.Completeness.Honest (getD_ofFn)
+open Base.Novel (nov nov_split nov_extend nov_add nov_congr nov_smul)
+open Base.Novel (getD_ofFn)
 
 /-! ## Array updates -/
 
@@ -193,7 +193,7 @@ theorem coefficientsE_limbs {m : ℕ} (o : K) (v : Array E) (hv : v.size = 2 ^ m
       ⟨(coefficients m o (v.map (·.c0))).getD i.val 0, (coefficients m o (v.map (·.c1))).getD i.val 0,
         (coefficients m o (v.map (·.c2))).getD i.val 0⟩ := rfl
   have hs : ∀ g : E → K, (coefficients m o (v.map g)).size = 2 ^ m := fun g ↦ by
-    rw [Membership.Claims.Ntt.coefficients_size, Array.size_map, hv]
+    rw [Base.Ntt.coefficients_size, Array.size_map, hv]
   rw [hE]
   by_cases ha : a < 2 ^ m
   · rw [getD_ofFn _ (by rw [hs]; exact ha)]
@@ -216,9 +216,9 @@ theorem nov_coefficientsE {m : ℕ} (hm : m ≤ basisSize) (o : K) (v : Array E)
       nov 0 m fun a ↦ (coefficients m o (v.map (·.c1))).getD a 0 := nov_congr 0 m fun a _ ↦ (hl a).2.1
   have h2 : (nov 0 m fun a ↦ ((coefficientsE m o v).getD a 0).c2) =
       nov 0 m fun a ↦ (coefficients m o (v.map (·.c2))).getD a 0 := nov_congr 0 m fun a _ ↦ (hl a).2.2
-  rw [h0, h1, h2, Membership.Completeness.Honest.nov_coefficients_K hm o _ (by rw [Array.size_map, hv]) hp,
-    Membership.Completeness.Honest.nov_coefficients_K hm o _ (by rw [Array.size_map, hv]) hp,
-    Membership.Completeness.Honest.nov_coefficients_K hm o _ (by rw [Array.size_map, hv]) hp,
+  rw [h0, h1, h2, Base.Novel.nov_coefficients_K hm o _ (by rw [Array.size_map, hv]) hp,
+    Base.Novel.nov_coefficients_K hm o _ (by rw [Array.size_map, hv]) hp,
+    Base.Novel.nov_coefficients_K hm o _ (by rw [Array.size_map, hv]) hp,
     getD_map_limb v _ E.c0_zero, getD_map_limb v _ E.c1_zero, getD_map_limb v _ E.c2_zero]
 
 /-- **The inverse transform on a coset gives back the coefficients**: values of `nov 0 m g` at `ω_(s + a)`,
@@ -228,8 +228,8 @@ theorem coefficientsE_eq {m s : ℕ} (hm : m ≤ basisSize) (hdiv : 2 ^ m ∣ s)
     (hval : ∀ a < 2 ^ m, v.getD a 0 = (nov 0 m g).eval (ofK (point (s + a)))) :
     ∀ a < 2 ^ m, (coefficientsE m (point s) v).getD a 0 = g a := by
   apply nov_eq_of_eq m
-  apply eq_of_eval_points (base := s) (T := 2 ^ m) (Membership.Completeness.Novel.natDegree_nov_lt _ _)
-    (Membership.Completeness.Novel.natDegree_nov_lt _ _) hlt
+  apply eq_of_eval_points (base := s) (T := 2 ^ m) (Base.Novel.natDegree_nov_lt _ _)
+    (Base.Novel.natDegree_nov_lt _ _) hlt
   intro a ha
   rw [point_add_of_dvd hdiv ha, nov_coefficientsE hm _ v hv ha, hval a ha, point_add_of_dvd hdiv ha]
 
@@ -303,7 +303,7 @@ theorem U_eq (h : Hyp sz base q) {j : ℕ} (hj : j < sz.length) :
     (tail_lt h.desc hj).le]
 
 theorem digitPoly_eval_ofK (k : ℕ) (x : K) : (digitPoly k : E[X]).eval (ofK x) = ofK (sMap^[k] x) := by
-  rw [digitPoly_eval, ← Membership.Completeness.Honest.ofK_sq_iterate, ← Membership.Claims.Ntt.S_eq_sq]
+  rw [digitPoly_eval, ← Base.Novel.ofK_sq_iterate, ← Base.Ntt.S_eq_sq]
 
 theorem base_add_lt (h : Hyp sz base q) {i : ℕ} (hi : i < T sz) : base + i < 2 ^ basisSize := by
   have := h.fits; omega
@@ -472,7 +472,7 @@ theorem coefficientsE_size (m : ℕ) (o : K) (v : Array E) (hv : v.size = 2 ^ m)
   have hE : coefficientsE m o v = Array.ofFn (n := (coefficients m o (v.map (·.c0))).size) fun i ↦
       ⟨(coefficients m o (v.map (·.c0))).getD i.val 0, (coefficients m o (v.map (·.c1))).getD i.val 0,
         (coefficients m o (v.map (·.c2))).getD i.val 0⟩ := rfl
-  rw [hE, Array.size_ofFn, Membership.Claims.Ntt.coefficients_size, Array.size_map, hv]
+  rw [hE, Array.size_ofFn, Base.Ntt.coefficients_size, Array.size_map, hv]
 
 theorem fwd_zero (sizes : List ℕ) (base : ℕ) (values : Array E) : fwd sizes base values 0 = (#[], values) := by
   unfold fwd; simp

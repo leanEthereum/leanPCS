@@ -32,7 +32,7 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
-open Membership.Soundness (stateOf chalOf prevOf stateBad card_filter_or card_filter_false)
+open PcsUse.Chain (stateOf chalOf prevOf stateBad card_filter_or card_filter_false)
 open Pi2.Complete.Alg (tBadBlock xBadBlock)
 
 /-! ## The witness under a root -/

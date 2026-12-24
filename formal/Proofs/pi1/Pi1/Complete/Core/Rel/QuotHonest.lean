@@ -29,7 +29,7 @@ namespace Pi1.Complete.Core.QuotHonest
 open LeanVM.Parameters Spec Spec.Pi1.Prover
 open Pi1.Complete.Core.Quot
 open Pi1.Complete.Core.AtT (partOf copiesFrom numPart partOf_t partOf_r)
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-! ## The tables -/
 
@@ -204,7 +204,7 @@ theorem inv_row {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput :
     (Spec.KeccakVm.tables.getD t default).countColumns.foldl (fun acc c ↦ acc * ((trace.tables.getD t #[]).getD c #[]).getD i 0)
       ((invValsOf trace t).getD i 0) = 1 := by
   unfold invValsOf
-  rw [Membership.Completeness.Honest.getD_ofFn _ hi, foldl_mulK]
+  rw [Base.Novel.getD_ofFn _ hi, foldl_mulK]
   apply inv_mul_cancel₀
   exact foldl_mulK_ne _ _ fun c hc ↦ hF.counters_ne t ht i hi c hc
 
@@ -390,7 +390,7 @@ theorem count_le_T {count r : ℕ} (hr : r ≤ 32) (hc : count + 2 ^ r ≤ 2 ^ 3
 theorem getD_of_ofFn {Tv count : ℕ} {q : ℕ → E} (hq : ∀ a, count ≤ a → q a = 0) (hcT : count ≤ Tv) (a : ℕ) :
     (Array.ofFn (n := Tv) fun x ↦ q x.val).getD a 0 = q a := by
   by_cases ha : a < Tv
-  · rw [Membership.Completeness.Honest.getD_ofFn _ ha]
+  · rw [Base.Novel.getD_ofFn _ ha]
   · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by simp; omega), Option.getD_none, hq a (by omega)]
 
 /-- **A part's quotient's coefficients** at `c2Of`'s arguments (zero past them). -/
@@ -525,7 +525,7 @@ theorem honest_part_quo {trace : Trace} {program : Spec.KeccakVm.Program} {publi
   have hcT := count_le_T (by rw [hpr]; omega) hc
   have hn : nov 0 Spec.Membership.basisSize q =
       nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) :=
-    Membership.Completeness.Novel.nov_congr 0 _ fun a _ ↦ by
+    Base.Novel.nov_congr 0 _ fun a _ ↦ by
       unfold quoOfT
       rw [partOf_t, hnov, getD_of_ofFn hq hcT]
   rw [hn]
@@ -580,7 +580,7 @@ theorem constraint_exact {trace : Trace} {program : Spec.KeccakVm.Program} {publ
     exact ⟨hh, hf, partOf_count_le ht⟩
   refine ⟨fun table ht p ↦ (honest_part_quo hF hok hsmall gamma p ht).1, ?_, ?_⟩
   · have hn : nov 0 Spec.Membership.basisSize q0 = nov 0 Spec.Membership.basisSize qp :=
-      Membership.Completeness.Novel.nov_congr 0 _ fun a _ ↦ (hpq a).symm
+      Base.Novel.nov_congr 0 _ fun a _ ↦ (hpq a).symm
     rw [hnum0, hn]
   · have hok' := sumParts_ok (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape) (fun q hq ↦ by
       rcases List.mem_append.mp hq with hq | hq

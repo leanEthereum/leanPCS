@@ -29,9 +29,12 @@ attribute [local irreducible] Spec.Membership.membership
 
 namespace Membership.Completeness.Honest
 
+open Base.Novel
+
 open LeanVM.Parameters Spec.Membership
-open Membership.Completeness.Novel
-open Membership.Claims (cubeIdx params)
+open Membership.Completeness.Novel Base.Novel
+open Membership.Claims (params)
+open Base.Ntt (cubeIdx)
 open Membership.F1 (Cell pinCount)
 
 /-! ## The pins -/
@@ -146,12 +149,12 @@ theorem tau_length : (rowsVanishing 23).length = 23 := by
   simp only [rowsVanishing, List.length_append, List.length_map, List.length_range, List.length_singleton]
 
 theorem sq_iterate_one (k : ℕ) : QuotientSecurity.sq^[k] (1 : K) = if k = 0 then 1 else 0 := by
-  have h := Membership.Claims.Ntt.iterate_betaAt (Membership.Claims.Ntt.cantorUpTo (N := 1) (by decide))
+  have h := Base.Ntt.iterate_betaAt (Base.Ntt.cantorUpTo (N := 1) (by decide))
     (i := 0) (by norm_num) k
-  rw [show betaAt 0 = 1 from Membership.F0.cB.zero] at h
-  rw [← Membership.Claims.Ntt.S_eq_sq, h]
+  rw [show betaAt 0 = 1 from Base.Ntt.cB.zero] at h
+  rw [← Base.Ntt.S_eq_sq, h]
   by_cases hk : k = 0
-  · subst hk; rw [ite_eq_left le_rfl, ite_eq_left rfl]; exact Membership.F0.cB.zero
+  · subst hk; rw [ite_eq_left le_rfl, ite_eq_left rfl]; exact Base.Ntt.cB.zero
   · rw [ite_eq_right (by omega), ite_eq_right hk]
 
 /-- **`Z_{R'}(x + 1) = Z_{R'+1}(x)`**, as the prover computes it. -/
@@ -224,7 +227,7 @@ theorem numer_eval_T' (I : Membership.F1.Index P) (st : Membership.F1.Params.Stm
   have hY : (Membership.F1.mapE (Membership.F1.kapPoly P st g) * Membership.F1.DvPoly I α +
       Membership.F1.mapE (Membership.F1.zPoly P g)).eval (algebraMap K E (Membership.F1.pos P r j)) = 0 := by
     rw [Polynomial.eval_add, Polynomial.eval_mul, Membership.F1.mapE, Membership.F1.mapE,
-      Membership.F1.mapE_eval, Membership.F1.mapE_eval, hk.1, hk.2, map_zero, zero_mul, add_zero]
+      Base.Ntt.mapE_eval, Base.Ntt.mapE_eval, hk.1, hk.2, map_zero, zero_mul, add_zero]
   have hA := hh r j
   unfold numer Membership.F1.restPoly
   rw [Polynomial.eval_add, Polynomial.eval_add,
@@ -342,7 +345,7 @@ theorem code_point (I : Membership.F1.Index P) (st : Membership.F1.Params.Stmt K
   unfold numer Membership.F1.restPoly Membership.F1.DuPoly Membership.F1.DvPoly Membership.F1.SuPoly
     Membership.F1.SvPoly Membership.F1.kapPoly Membership.F1.zPoly Membership.F1.gPoly pairD
   simp only [ofK_eq, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X,
-    Membership.F1.mapE, Membership.F1.mapE_eval, Polynomial.eval_comp, Polynomial.eval_one, map_add, map_mul]
+    Membership.F1.mapE, Base.Ntt.mapE_eval, Polynomial.eval_comp, Polynomial.eval_one, map_add, map_mul]
   ring
 
 /-- `D_u D_v` at a coset point. -/
@@ -353,7 +356,7 @@ theorem code_point2 (I : Membership.F1.Index P) (α : E) (x s1 s2 gam : K)
   subst hs1 hs2 hgam
   unfold Membership.F1.DuPoly Membership.F1.DvPoly pairD
   simp only [ofK_eq, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X,
-    Membership.F1.mapE, Membership.F1.mapE_eval, map_add]
+    Membership.F1.mapE, Base.Ntt.mapE_eval, map_add]
   ring
 
 end Generic
@@ -361,7 +364,7 @@ end Generic
 /-! ## The deployed instance -/
 
 theorem mapE_vT' : Membership.F1.mapE (Membership.F1.vT' P0) = (digitPoly 23 : E[X]) := by
-  rw [Membership.F1.mapE, Membership.Claims.vT'_eq, Membership.Claims.map_digitPoly]
+  rw [Membership.F1.mapE, Membership.Claims.vT'_eq, Base.Ntt.map_digitPoly]
 
 theorem monic_vT' : (Membership.F1.mapE (Membership.F1.vT' P0) : E[X]).Monic := by
   rw [mapE_vT']; exact digit_monic 23
@@ -540,11 +543,11 @@ noncomputable abbrev ddC : Array E :=
 
 include hu in
 theorem cv_u {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 (coefficients 23 0 u)).getD i 0 = (msg₁ u v).u.eval (xc i) := by
-  rw [cv, values_pad_K _ (by rw [Membership.Claims.Ntt.coefficients_size, hu]) (by norm_num) hi, msg₁_u]
+  rw [cv, values_pad_K _ (by rw [Base.Ntt.coefficients_size, hu]) (by norm_num) hi, msg₁_u]
 
 include hv in
 theorem cv_v {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 (coefficients 23 0 v)).getD i 0 = (msg₁ u v).v.eval (xc i) := by
-  rw [cv, values_pad_K _ (by rw [Membership.Claims.Ntt.coefficients_size, hv]) (by norm_num) hi, msg₁_v]
+  rw [cv, values_pad_K _ (by rw [Base.Ntt.coefficients_size, hv]) (by norm_num) hi, msg₁_v]
 
 theorem cv_sigmaU {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 deployedIndex.sigmaU).getD i 0 = I0.sigmaU.eval (xc i) := by
   rw [cv, values_pad_K _ Membership.Claims.sigmaU_size (by norm_num) hi, I0_sigmaU]

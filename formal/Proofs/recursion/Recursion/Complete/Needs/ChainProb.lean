@@ -22,7 +22,7 @@ open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion
 open LeanVM (PermutationTranscript)
-open Membership.Completeness (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw mergeE)
+open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw mergeE)
 
 /-- **The degenerate `α`s are at most `2^26`** at `2^24` positions and public terms at most. -/
 theorem card_alphaBad_le {c : Circuit} (h24 : c.logN ≤ 24) (hj : c.publicTerms.length ≤ 2 ^ 24) :
@@ -78,11 +78,11 @@ theorem alwaysR_pre0 (adversary : Setup → Rpm.Comp CompletenessChoice) :
     rw [hL, PcsUse.commitQueries_append]
     exact List.prefix_append _ _
   rcases z with _ | st
-  · exact alwaysR_lift_bind (R := fun _ _ ↦ True) _ (Membership.Soundness.always_true _) fun _ _ _ ↦
+  · exact alwaysR_lift_bind (R := fun _ _ ↦ True) _ (PcsUse.Chain.always_true _) fun _ _ _ ↦
       alwaysR_throw _ (preR_error d program rfl (by decide) _)
   · dsimp only
-    refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ (Membership.Soundness.always_true _) fun choice T1 _ ↦ ?_
-    refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ (Membership.Soundness.always_true _) fun o T2 _ ↦ ?_
+    refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ (PcsUse.Chain.always_true _) fun choice T1 _ ↦ ?_
+    refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ (PcsUse.Chain.always_true _) fun o T2 _ ↦ ?_
     rcases o with _ | pi1
     · exact alwaysR_throw _ (preR_error d program rfl (by decide) _)
     · dsimp only

@@ -24,7 +24,7 @@ namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
   Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.Quot
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-! ## The algebra -/
 

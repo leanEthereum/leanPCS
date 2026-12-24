@@ -2,7 +2,7 @@ module
 
 public import Pi2.Circuit.Sponge
 public import Pi2.Circuit.Pack
-public import Pi2.Circuit.Trace
+public import Spec.Pi2.Compile
 public import Pi2.Circuit.XSem
 
 /-!

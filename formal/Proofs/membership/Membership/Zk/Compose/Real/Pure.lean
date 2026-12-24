@@ -83,12 +83,12 @@ include hpure hbind
 theorem wMasksWith_natural (draw : UInt64 → Nat → m' (List K)) (n : Nat) :
     φ (wMasksWith draw n) = wMasksWith (fun s c ↦ φ (draw s c)) n := by
   unfold wMasksWith
-  simp only [hbind, hpure, Membership.Completeness.forIn_natural φ hpure hbind]
+  simp only [hbind, hpure, PcsUse.Honest.forIn_natural φ hpure hbind]
 
 theorem tMasksWith_natural (draw : UInt64 → Nat → m' (List K)) (mv : Nat) :
     φ (tMasksWith draw mv) = tMasksWith (fun s c ↦ φ (draw s c)) mv := by
   unfold tMasksWith
-  simp only [hbind, hpure, Membership.Completeness.forIn_natural φ hpure hbind]
+  simp only [hbind, hpure, PcsUse.Honest.forIn_natural φ hpure hbind]
 
 end Masks
 

@@ -3,6 +3,7 @@ module
 
 public import Membership.Completeness.Experiment
 public import Membership.Soundness.Games
+public import PcsUse.Honest
 
 /-!
 # The completeness experiment, staged
@@ -21,6 +22,8 @@ set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
+
+open PcsUse.Honest
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 
@@ -56,11 +59,6 @@ def drawsT (index : Index) : m (Array (Array K)) := do
   for (lane, c, stream, count) in tDraws index.vars do
     tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
   return tMasks
-
-/-- **A value, or the stop `e`.** -/
-def someOr {α ε' : Type} (x : m (Option α)) (e : ε') : ExceptT ε' m α := do
-  let some a ← (x : m _) | throw e
-  pure a
 
 /-- **A commitment, or a stop.** -/
 def commitS (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (f : Fail) :
@@ -141,17 +139,6 @@ end Stages
 section Runs
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
-
-theorem run_lift_bind (x : m α) (f : α → ExceptT ε m β) :
-    ((monadLift x : ExceptT ε m α) >>= f).run = x >>= fun a ↦ (f a).run := by
-  simp only [ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left]
-
-theorem run_lift (x : m α) : (monadLift x : ExceptT ε m α).run = Except.ok <$> x := by
-  simp only [ExceptT.run_monadLift, monadLift_self]
-
-theorem throw_bind' (e : ε) (f : α → ExceptT ε m β) : (throw e >>= f : ExceptT ε m β) = throw e := by
-  apply ExceptT.ext
-  simp only [ExceptT.run_bind, ExceptT.run_throw, pure_bind]
 
 variable (π : KeccakState → m KeccakState) (draw : UInt64 → ℕ → m (List K)) (err : Fail → ε)
 
@@ -274,38 +261,6 @@ open PcsUse (Always always_bind always_pure always_map)
 
 variable {ε α β : Type}
 
-/-- **Every stop of a staged computation has `P`.** -/
-def AlwaysE (x : ExceptT ε Rpm.Comp α) (P : ε → Prop) : Prop :=
-  Always x.run fun r ↦ ∀ e, r = .error e → P e
-
-theorem AlwaysE.mono {x : ExceptT ε Rpm.Comp α} {P Q : ε → Prop} (h : AlwaysE x P) (hPQ : ∀ e, P e → Q e) :
-    AlwaysE x Q :=
-  Always.mono (fun _ hr e he ↦ hPQ e (hr e he)) h
-
-theorem alwaysE_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {P : ε → Prop}
-    (hx : AlwaysE x P) (hf : ∀ a, AlwaysE (f a) P) : AlwaysE (x >>= f) P := by
-  unfold AlwaysE at *
-  rw [ExceptT.run_bind]
-  refine always_bind hx fun r hr ↦ ?_
-  rcases r with e | a
-  · exact fun e' he ↦ by cases he; exact hr e rfl
-  · exact hf a
-
-theorem alwaysE_lift (c : Rpm.Comp α) (P : ε → Prop) : AlwaysE (monadLift c : ExceptT ε Rpm.Comp α) P := by
-  unfold AlwaysE
-  rw [run_lift]
-  exact always_map ((Membership.Soundness.always_true c).mono fun _ _ e he ↦ by cases he)
-
-theorem alwaysE_pure (a : α) (P : ε → Prop) : AlwaysE (pure a : ExceptT ε Rpm.Comp α) P := by
-  unfold AlwaysE
-  rw [ExceptT.run_pure]
-  exact fun e he ↦ by cases he
-
-theorem alwaysE_throw {e : ε} {P : ε → Prop} (h : P e) : AlwaysE (throw e : ExceptT ε Rpm.Comp α) P := by
-  unfold AlwaysE
-  rw [ExceptT.run_throw]
-  exact fun e' he ↦ by cases he; exact h
-
 variable (err : Fail → ε)
 
 theorem alwaysE_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
@@ -362,16 +317,6 @@ theorem alwaysE_proveAll (index : Index) (statement : Statement) (cells : Array 
 
 end AlwaysE
 
-/-- **Equal continuations on every path's values give equal games.** -/
-theorem bind_congr_always {α β : Type} {P : α → Prop} {f g : α → Rpm.Comp β} :
-    ∀ {c : Rpm.Comp α}, PcsUse.Always c P → (∀ a, P a → f a = g a) → c >>= f = c >>= g
-  | .pure a, h, hfg => hfg a h
-  | .query q k, h, hfg => by
-    show Rpm.Free.query q (fun r ↦ (k r) >>= f) = Rpm.Free.query q (fun r ↦ (k r) >>= g)
-    congr 1
-    funext r
-    exact bind_congr_always (c := k r) (h r) hfg
-
 /-! ## The experiment with its stop named -/
 
 /-- **The traced outcome with the stop named** (`none`: the proof was made). -/
@@ -386,11 +331,6 @@ def failOut (choice : Security.Membership.CompletenessChoice) (f : Fail) : IOut 
 
 /-- The traced outcome. -/
 def IOut.forget (o : IOut) : TOut := ⟨o.choice, o.fail.isNone, o.chals, o.verdict⟩
-
-/-- A stop's outcome or the run's. -/
-def mergeE {α : Type} : Except α α → α
-  | .ok a => a
-  | .error a => a
 
 /-- **The setup and the adversary's choice**; a stop if the index has no commitment. -/
 def stage0 (adversary : Security.Membership.CompletenessAdversary) :

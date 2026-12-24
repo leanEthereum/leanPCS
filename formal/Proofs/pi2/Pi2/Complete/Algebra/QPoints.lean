@@ -6,7 +6,7 @@ public import Pi2.Complete.Algebra.HPoly
 # `q` on the coset `D`
 
 `D = β_(m+1) + V_(m+1)`, `2N` points off `V_m`: `Z_V` there is `β_1` or `β_1 + 1`, nonzero (`zv_dPoint`), so every
-pair's denominator `Ẑ_s(x) + z_p` is nonzero there (`pairDen_dPoint_ne`, `Pi2.Piop.pairIndicator`). The prover's `Ẑ_s`
+pair's denominator `Ẑ_s(x) + z_p` is nonzero there (`pairDen_ne`, `Pi2.Piop.pairIndicator`). The prover's `Ẑ_s`
 (`zhats`, in `K`) is the verifier's `block_vanishing` (`zhats_getD`).
 -/
 
@@ -14,7 +14,7 @@ pair's denominator `Ẑ_s(x) + z_p` is nonzero there (`pairDen_dPoint_ne`, `Pi2.
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Membership.Claims.Ntt
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Ntt
 
 /-- `D`'s point `i`: `β_(m+1) + ω_i`. -/
 def dPoint (m i : Nat) : K := extensionOffset m + point i
@@ -47,7 +47,7 @@ theorem zv_dPoint_ne {m : Nat} (hm : m + 2 ≤ extBasis) {i : Nat} (hi : i < 2 ^
   · rw [show point 1 = 1 by decide +kernel]; exact betaAt_one_ne.2
 
 theorem kE_sq_iterate (k : Nat) (x : K) : kE (QuotientSecurity.sq^[k] x) = QuotientSecurity.sq^[k] (kE x) :=
-  Membership.Completeness.Honest.ofK_sq_iterate k x
+  Base.Novel.ofK_sq_iterate k x
 
 /-- **`Z_V` is nonzero on `D`.** -/
 theorem digitPoly_dPoint_ne {m : Nat} (hm : m + 2 ≤ extBasis) {i : Nat} (hi : i < 2 ^ (m + 1)) :

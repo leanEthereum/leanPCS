@@ -21,7 +21,7 @@ open Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Quot
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-- **The coefficients of a prefix quotient** of count below `2^32` read back as `q`, `q` zero from the count on. -/
 theorem getD_ofFn_prefix (q : ℕ → E) {count g : ℕ} (hq : ∀ a, count ≤ a → q a = 0) (hc : count < 2 ^ 32)

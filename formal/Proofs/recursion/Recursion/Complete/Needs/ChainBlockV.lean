@@ -22,8 +22,8 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open PcsUse (FreshBad answersOf)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf chalOf length_stateOf)
-open Pi2.Complete.Alg (coefBytes foldInputsOf blockInputsOf)
+open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
+open Pi2.Complete.Alg (comBytes comBytes_length coefBytes foldInputsOf blockInputsOf)
 
 /-- **The prover's verifier refusing its own block-fold stream, in a transcript.** -/
 def HitVB (T : PermutationTranscript) (inst : Instance) (claim : Bytes) : Prop :=
@@ -61,7 +61,6 @@ theorem halfBytes_length {c : Circuit} (hl : c.logRow = 5) (w : Array K) (t : E)
   simp only [Pi2.Complete.Alg.scalarBytes_length, List.map_const', List.sum_replicate, h16, smul_eq_mul]
   norm_num
 
-set_option maxHeartbeats 1000000 in
 /-- **Off collisions and changed answers, the prover's verifier refuses its block-fold stream only at a degenerate
 `α`, `t` or `x`.** -/
 theorem hitVB_hit {Bad : PcsUse.BadSet} {T : PermutationTranscript} {inst : Instance} {claim : Bytes}

@@ -7,8 +7,7 @@ public import Pi2.Complete.Algebra.Poly
 
 `Spec.Pi2.hValues`: position `i`'s `h` is `(w_i (α + σ_i) + p_i (α + ω_i)) / ((α + ω_i)(α + σ_i))`, `p_i` its push
 (`pushAt`, the formula of the pair covering it, `pairCover`): the push of the PIOP (`pushPoly` at `ω_i`,
-`pushAt_eq`). Off the poles, `h_i = w_i / (α + ω_i) + p_i / (α + ω_(σ(i)))`, so the balanced copy sums them to the
-public side's `c(α)` (`sum_hValues`).
+`pushAt_eq`). Off the poles, `h_i = w_i / (α + ω_i) + p_i / (α + ω_(σ(i)))` (`hValues_getD_eq`).
 -/
 
 @[expose] public section
@@ -68,10 +67,6 @@ theorem getD_coverStep (r : Nat) (a : Array Nat) (e : Pair × Nat) {j : Nat} (hj
 
 theorem size_coverStep (r : Nat) (a : Array Nat) (e : Pair × Nat) : (coverStep r a e).size = a.size :=
   size_rowsFold r e.1 _ _ a
-
-theorem size_coverFold (r : Nat) : ∀ (L : List (Pair × Nat)) (a : Array Nat), (L.foldl (coverStep r) a).size = a.size
-  | [], _ => rfl
-  | e :: L, a => by rw [List.foldl_cons, size_coverFold r L, size_coverStep]
 
 theorem getD_coverFold_none (r j : Nat) : ∀ (L : List (Pair × Nat)) (a : Array Nat), j < a.size →
     (∀ e ∈ L, ¬ CoversAt r e j) → (L.foldl (coverStep r) a).getD j 0 = a.getD j 0
@@ -215,32 +210,6 @@ theorem hValues_getD_eq {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size =
       (pushPoly c (wPoly c.logN w) gammas).eval (omega i) / (α + omega (c.sigma.getD i 0)) := by
   rw [hValues_getD S w hw α gammas hi, wPoly_eval_omega S.logN_le_ext w hi, padTo_eq_self w hw]
   field_simp
-
-/-- **The balanced copy sums `h` to the public side's `c(α)`**, off the poles. -/
-theorem sum_hValues {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c.logN) (scalars : Array E)
-    (hsat : Satisfies c (fun i ↦ c.sigma.getD i 0) scalars (wPoly c.logN w))
-    (hσ : ∀ i < 2 ^ c.logN, c.sigma.getD i 0 ∈ tags (2 ^ c.logN) (VerifierSpec.of c).portTerms.length
-      (tauOf (VerifierSpec.of c)))
-    {α : E} (hα : ∀ k ∈ tags (2 ^ c.logN) (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c)),
-      α + omega k ≠ 0) (γ : E) :
-    ∑ i ∈ range (2 ^ c.logN), (hValues c w α (gammasOf (VerifierSpec.of c) γ)).getD i 0 =
-      cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c))
-        (pubAt c scalars γ) α := by
-  have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
-  have hsum := lcSum_add_cOf omega hσ (fun i ↦ (wPoly c.logN w).eval (omega i)) (pushesAt c (wPoly c.logN w) γ)
-    (pubAt c scalars γ) α
-  rw [Finset.sum_eq_zero fun k hk ↦ by rw [hsat γ k hk, zero_div]] at hsum
-  have hl : lcSum omega (2 ^ c.logN) (fun i ↦ c.sigma.getD i 0) (fun i ↦ (wPoly c.logN w).eval (omega i))
-      (pushesAt c (wPoly c.logN w) γ) α =
-      ∑ i ∈ range (2 ^ c.logN), (hValues c w α (gammasOf (VerifierSpec.of c) γ)).getD i 0 := by
-    unfold lcSum
-    refine Finset.sum_congr rfl fun i hi ↦ ?_
-    have hi' := mem_range.mp hi
-    rw [hValues_getD_eq S w hw _ hi' (hα i (mem_union_left _ hi)) (hα _ (hσ i hi'))]
-    rfl
-  rw [← hl]
-  linear_combination hsum - (cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c))
-    (pubAt c scalars γ) α) * h2
 
 end Pi2.Complete.Alg
 

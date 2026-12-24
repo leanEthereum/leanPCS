@@ -212,7 +212,7 @@ theorem algebraFacts_values : AlgebraFacts .values := by
   · rw [witnessShape_n h16]; exact hlw
   · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]
     exact witness_claim_honest hrm h16 w _ _ t ha
-  · rw [Alg.setupShape_n h16]; exact hls
+  · rw [Pi2.Sound.setupShape_n h16]; exact hls
   · exact setup_claim_honest inst.circuit h16 w t
   · exact hlq.trans hqn.symm
   · rw [claimAt_value _ _ (by rw [hlq]; exact hqn.symm), hqW]

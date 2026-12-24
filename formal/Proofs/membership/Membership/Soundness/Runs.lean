@@ -1,6 +1,7 @@
 module
 
 public import Membership.Soundness.Chals
+public import PcsUse.Chain
 
 /-!
 # What the frame check computes is in the transcript
@@ -15,6 +16,8 @@ runs over the model's `π` (`PcsUse.Sponge`): the challenges' five Keccak-256 ca
 
 namespace Membership.Soundness
 
+open PcsUse.Chain
+
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
@@ -22,22 +25,6 @@ open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
 
 /-! ## Keccak-256 runs -/
-
-/-- **A Keccak-256 run of the transcript**: the sponge run of `x` with the suffix byte, its 320-bit answer `d`. -/
-def KRun (T : PermutationTranscript) (x : Bytes) (d : Digest320) : Prop :=
-  ∃ t, PcsUse.RunIn (PcsUse.FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.keccakTag])) t ∧
-    d = LeanPcs.pcsKit.digest.symm t.1.1
-
-theorem KRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x : Bytes} {d : Digest320}
-    (hr : KRun T x d) : KRun T' x d :=
-  let ⟨t, ht, he⟩ := hr
-  ⟨t, ht.mono fun _ hp ↦ PcsUse.FwdIn.mono h hp, he⟩
-
-/-- The chain state of an answer: its Keccak-256 digest's 32 bytes. -/
-def stateOf (d : Digest320) : Bytes := KeccakHash.digestBytes (LeanPcs.truncate256 d)
-
-/-- The challenge of an answer: its state's last 24 bytes. -/
-def chalOf (d : Digest320) : E := chalOfDigest (LeanPcs.truncate256 d)
 
 /-- **The five calls as runs of the transcript**, their answers and the challenges they give. -/
 def BodyRuns (T : PermutationTranscript) (lab : Bytes) (ws ts xs : List E) (c : Chals) : Prop :=
@@ -65,12 +52,6 @@ theorem mem_left {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries L) : e �
 
 theorem mem_right {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries R) : e ∈ LeanPcs.commitQueries (L ++ R) :=
   PcsUse.mem_commitQueries_append_right he
-
-/-- A Keccak-256 call computed in a game is a run of its transcript. -/
-theorem always_recorded_keccak (x : Bytes) :
-    Always (recorded (KeccakHash.keccak256With Rpm.queryPermutation x)) fun p ↦
-      ∃ d, KRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = LeanPcs.truncate256 d :=
-  (PcsUse.always_recorded_keccak256With x).mono fun _ ⟨t, ht, he⟩ ↦ ⟨_, ⟨t, ht, rfl⟩, he⟩
 
 /-- **The five calls computed in a game are runs of its transcript.** -/
 theorem always_recorded_chalsBody (lab : Bytes) (ws ts xs : List E) :

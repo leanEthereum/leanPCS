@@ -110,9 +110,6 @@ theorem sq_iterate_omega (h : CantorOK) (l : Nat) {i : Nat} (hi : i < 2 ^ extBas
   rw [omega_eq h, omega_eq h]
   exact Heap.sq_iterate_omega _ l hi
 
-/-- `S` is `x² + x`, as the verifier's `digits` computes it. -/
-theorem sq_def (x : E) : sq x = x * x + x := rfl
-
 theorem digits_succ (t : E) (m : Nat) : digits t (m + 1) = (digits t m).push (sq (digits t m).back!) := by
   simp only [digits, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
   rfl

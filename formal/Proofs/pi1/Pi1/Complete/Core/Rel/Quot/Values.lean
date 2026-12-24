@@ -21,8 +21,8 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov)
-open Membership.Completeness.Honest (nov_eval_K nov_eval_ofK values_getD_nov_K getD_ofFn)
+open Base.Novel (nov)
+open Base.Novel (nov_eval_K nov_eval_ofK values_getD_nov_K getD_ofFn)
 
 /-! ## Arrays -/
 
@@ -70,9 +70,9 @@ theorem sum_range_mul_blocks {M : Type} [AddCommMonoid M] (f : ℕ → M) (P : �
 
 /-- `X_(a + 2^p b) = X_a · Π_(bit l of b) w_(p+l)` (`a < 2^p`). -/
 theorem X_split (p q : ℕ) {a : ℕ} (b : ℕ) (ha : a < 2 ^ p) (x : K) :
-    Membership.Claims.Ntt.X (p + q) (a + 2 ^ p * b) x =
-      Membership.Claims.Ntt.X p a x * ∏ l ∈ range q, (if b.testBit l then sMap^[p + l] x else 1) := by
-  unfold Membership.Claims.Ntt.X
+    Base.Ntt.X (p + q) (a + 2 ^ p * b) x =
+      Base.Ntt.X p a x * ∏ l ∈ range q, (if b.testBit l then sMap^[p + l] x else 1) := by
+  unfold Base.Ntt.X
   rw [Finset.prod_range_add]
   have hbit : ∀ t, (a + 2 ^ p * b).testBit t = if t < p then a.testBit t else b.testBit (t - p) := by
     intro t; rw [add_comm]; exact Nat.testBit_two_pow_mul_add b ha t
@@ -151,7 +151,7 @@ theorem valuesOnK_getD {m : ℕ} (hm : m ≤ basisSize) (c : Array K) (hc : c.si
   unfold valuesOnK
   split_ifs with hmp
   · have hb := foldl_append_blocks m (fun j ↦ values m (pointK (first + j * 2 ^ m)) c)
-      (fun j ↦ by rw [Membership.Claims.Ntt.values_size, hc]) (2 ^ (p - m))
+      (fun j ↦ by rw [Base.Ntt.values_size, hc]) (2 ^ (p - m))
     have hn : 2 ^ (p - m) * 2 ^ m = 2 ^ p := by rw [← pow_add]; congr 1; omega
     rw [hb.2 i (by rw [hn]; exact hi), values_getD_nov_K hm _ c hc (Nat.mod_lt _ (by positivity)), pointK_eq]
     congr 1
@@ -200,9 +200,9 @@ theorem valuesOnK_size (m : ℕ) (c : Array K) (hc : c.size = 2 ^ m) (first p : 
   unfold valuesOnK
   split_ifs with hmp
   · rw [(foldl_append_blocks m (fun j ↦ values m (pointK (first + j * 2 ^ m)) c)
-      (fun j ↦ by rw [Membership.Claims.Ntt.values_size, hc]) (2 ^ (p - m))).1, ← pow_add]
+      (fun j ↦ by rw [Base.Ntt.values_size, hc]) (2 ^ (p - m))).1, ← pow_add]
     congr 1; omega
-  · rw [Membership.Claims.Ntt.values_size, Array.size_ofFn]
+  · rw [Base.Ntt.values_size, Array.size_ofFn]
 
 /-! ## Over `E` -/
 

@@ -14,9 +14,9 @@ the half row `b(x)` (`blockHalf`), draws `ρ`. Here:
 * `blockHalf_eq`: the half row is the line of the true fold values (`Pi2.Piop.bArray`) at `w_(r−1) + μ`;
 * `blockCubicAt_eq`: the prover's `P(μ)` is the true cubic's value (`Pi2.Piop.lineValue`) at `σ(t)` the true one;
 * `lastOf_lagrange`: four values interpolated at distinct points (characteristic two) give back the values there;
-* `blockCoefficients_eq`: so the coefficients are the true cubic's (`Pi2.Piop.cubicOf … = blockPoly …`);
-* `blockTail_check_honest`: the tail's check at the true `σ(t)` holds on the honest half row at any `x`, so the
-  deployed tail (`Pi2.Piop.blockTail`) solves `σ(t)` back, off `p₀ = 0` (`blockTail_honest`).
+* `blockCoefficients_cubic`: so the coefficients are the true cubic's (`Pi2.Piop.cubicOf … = blockPoly …`); on them
+  the deployed tail (`Pi2.Piop.blockTail`) solves `σ(t)` back (`Pi2.Complete.Algebra.BlockBad`,
+  `Pi2.Complete.Algebra.BlockClaims`).
 -/
 
 @[expose] public section

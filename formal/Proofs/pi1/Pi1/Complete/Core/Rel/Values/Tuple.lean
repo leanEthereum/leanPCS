@@ -195,14 +195,14 @@ end Setup
 /-! ## Zero slots -/
 
 theorem stageF_zero {M : Type} [CommRing M] [Algebra K M] (fwd : Bool) (lam : Nat → K) (k : Nat) :
-    Membership.Claims.Ntt.stageF fwd lam k (fun _ ↦ (0 : M)) = fun _ ↦ 0 := by
+    Base.Ntt.stageF fwd lam k (fun _ ↦ (0 : M)) = fun _ ↦ 0 := by
   funext p
-  unfold Membership.Claims.Ntt.stageF
+  unfold Base.Ntt.stageF
   split_ifs <;> simp
 
 theorem coefficientsF_zero (lamOf : Nat → Nat → K) (m : Nat) :
-    Membership.Claims.Ntt.coefficientsF lamOf m (fun _ ↦ (0 : K)) = fun _ ↦ 0 := by
-  unfold Membership.Claims.Ntt.coefficientsF
+    Base.Ntt.coefficientsF lamOf m (fun _ ↦ (0 : K)) = fun _ ↦ 0 := by
+  unfold Base.Ntt.coefficientsF
   generalize List.range m = l
   induction l with
   | nil => rfl
@@ -219,10 +219,10 @@ theorem ssStage_zero (n : Nat) (l : Nat) : ssStage (Array.replicate n (0 : K)) l
 theorem bCoefficients_zero (m : Nat) :
     bCoefficients m (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) = Array.replicate (2 ^ m) 0 := by
   have hc : Spec.Pi1.novelCoefficients m (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) = Array.replicate (2 ^ m) 0 := by
-    refine Array.ext (by simp [Spec.Pi1.novelCoefficients, Membership.Claims.Ntt.coefficients_size]) fun p h1 _ ↦ ?_
+    refine Array.ext (by simp [Spec.Pi1.novelCoefficients, Base.Ntt.coefficients_size]) fun p h1 _ ↦ ?_
     have hp : p < 2 ^ m := by
-      simpa [Spec.Pi1.novelCoefficients, Membership.Claims.Ntt.coefficients_size] using h1
-    have := Membership.Claims.Ntt.coefficients_getD_K' m 0 (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) (by simp) p hp
+      simpa [Spec.Pi1.novelCoefficients, Base.Ntt.coefficients_size] using h1
+    have := Base.Ntt.coefficients_getD_K' m 0 (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) (by simp) p hp
     have hz : (fun i ↦ (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)).getD i 0) = fun _ ↦ 0 := by
       funext i
       simp [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]

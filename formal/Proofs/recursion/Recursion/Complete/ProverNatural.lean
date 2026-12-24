@@ -1,7 +1,9 @@
 module
 
 public import Recursion.Complete.Defs
-public import Membership.Completeness.Natural
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Honest
 
 /-!
 # π2's honest prover through a monad morphism
@@ -36,7 +38,7 @@ theorem chanMap_liftChan {α : Type} (x : m α) : chanMap φ (liftChan (m := m) 
 include hpure hbind in
 theorem chanMap_forIn {α β : Type} (f : α → β → ChanM m (ForInStep β)) (l : List α) (b : β) :
     chanMap φ (forIn l b f) = forIn l b fun a b ↦ chanMap φ (f a b) :=
-  Membership.Completeness.forIn_natural (chanMap φ) (chanMap_pure φ hpure) (chanMap_bind φ hpure hbind) f l b
+  PcsUse.Honest.forIn_natural (chanMap φ) (chanMap_pure φ hpure) (chanMap_bind φ hpure hbind) f l b
 
 include hpure hbind in
 theorem chanMap_foldStage (y : BlockInputs) (fold : Fold) (x : FoldInputs) :

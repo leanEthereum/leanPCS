@@ -4,6 +4,7 @@ module
 public import Membership.Completeness.Opening
 public import Membership.Soundness.Chals
 public import PcsUse.Cost
+public import PcsUse.Honest
 
 /-!
 # The honest run's calls
@@ -22,9 +23,12 @@ set_option linter.unusedSectionVars false
 
 namespace Membership.Completeness
 
+open PcsUse.Honest
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
 open PcsUse (Always)
-open Membership.Soundness (cost_bind cost_pure cost_map cost_mono keccak_cost_le)
+open Membership.Soundness (keccak_cost_le)
+open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 
 /-! ## Staged costs and values -/
@@ -32,88 +36,6 @@ open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 section CostE
 
 variable {ε α β : Type}
-
-/-- **A staged computation's calls.** -/
-abbrev CostE (x : ExceptT ε Rpm.Comp α) (a : ℕ) : Prop := x.run.QueryCostAtMost Rpm.permutationCallCost a
-
-theorem costE_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {a b : ℕ} (hx : CostE x a)
-    (hf : ∀ v, CostE (f v) b) : CostE (x >>= f) (a + b) := by
-  unfold CostE
-  rw [ExceptT.run_bind]
-  refine cost_bind hx fun r ↦ ?_
-  rcases r with e | v
-  · exact trivial
-  · exact hf v
-
-theorem costE_lift {c : Rpm.Comp α} {a : ℕ} (h : c.QueryCostAtMost Rpm.permutationCallCost a) :
-    CostE (monadLift c : ExceptT ε Rpm.Comp α) a := by
-  unfold CostE
-  rw [run_lift]
-  exact cost_map _ h
-
-theorem costE_pure (v : α) (a : ℕ) : CostE (pure v : ExceptT ε Rpm.Comp α) a := by
-  unfold CostE
-  rw [ExceptT.run_pure]
-  exact trivial
-
-theorem costE_throw (e : ε) (a : ℕ) : CostE (throw e : ExceptT ε Rpm.Comp α) a := by
-  unfold CostE
-  rw [ExceptT.run_throw]
-  exact trivial
-
-theorem costE_mono {x : ExceptT ε Rpm.Comp α} {a b : ℕ} (h : CostE x a) (hab : a ≤ b) : CostE x b :=
-  cost_mono h hab
-
-theorem costE_someOr {x : Rpm.Comp (Option α)} {a : ℕ} (h : x.QueryCostAtMost Rpm.permutationCallCost a) (e : ε) :
-    CostE (someOr x e) a := by
-  unfold someOr
-  rw [← Nat.add_zero a]
-  refine costE_bind (costE_lift h) fun o ↦ ?_
-  rcases o with _ | v
-  · exact costE_throw _ _
-  · exact costE_pure _ _
-
-/-- **Every value of a staged computation has `P`.** -/
-def AlwaysOk (x : ExceptT ε Rpm.Comp α) (P : α → Prop) : Prop :=
-  Always x.run fun r ↦ ∀ v, r = .ok v → P v
-
-theorem alwaysOk_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {P : α → Prop} {Q : β → Prop}
-    (hx : AlwaysOk x P) (hf : ∀ a, P a → AlwaysOk (f a) Q) : AlwaysOk (x >>= f) Q := by
-  unfold AlwaysOk at *
-  rw [ExceptT.run_bind]
-  refine PcsUse.always_bind hx fun r hr ↦ ?_
-  rcases r with e | a
-  · exact fun v hv ↦ by cases hv
-  · exact hf a (hr a rfl)
-
-theorem alwaysOk_lift (c : Rpm.Comp α) {P : α → Prop} (h : Always c P) :
-    AlwaysOk (monadLift c : ExceptT ε Rpm.Comp α) P := by
-  unfold AlwaysOk
-  rw [run_lift]
-  exact PcsUse.always_map (h.mono fun a ha v hv ↦ by cases hv; exact ha)
-
-theorem alwaysOk_true (x : ExceptT ε Rpm.Comp α) : AlwaysOk x fun _ ↦ True :=
-  (Membership.Soundness.always_true _).mono fun _ _ _ _ ↦ trivial
-
-theorem alwaysOk_pure {v : α} {P : α → Prop} (h : P v) : AlwaysOk (pure v : ExceptT ε Rpm.Comp α) P := by
-  unfold AlwaysOk
-  rw [ExceptT.run_pure]
-  exact fun v' hv ↦ by cases hv; exact h
-
-theorem alwaysOk_throw (e : ε) (P : α → Prop) : AlwaysOk (throw e : ExceptT ε Rpm.Comp α) P := by
-  unfold AlwaysOk
-  rw [ExceptT.run_throw]
-  exact fun v hv ↦ by cases hv
-
-/-- **A sequence's calls**, the second part's counted on the values the first can return. -/
-theorem costE_bind_always {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {P : α → Prop} {a b : ℕ}
-    (hx : CostE x a) (hP : AlwaysOk x P) (hf : ∀ v, P v → CostE (f v) b) : CostE (x >>= f) (a + b) := by
-  unfold CostE
-  rw [ExceptT.run_bind]
-  refine Membership.Soundness.cost_bind_always hx hP fun r hr ↦ ?_
-  rcases r with e | v
-  · exact trivial
-  · exact hf v (hr v rfl)
 
 end CostE
 
@@ -189,7 +111,7 @@ theorem initWith_eq (lab : Bytes) :
   rfl
 
 theorem sampleWith_eq (chain : Chain) :
-    chain.sampleWith π = (fun h ↦ (Membership.Soundness.chalOfDigest h, (⟨KeccakHash.digestBytes h, []⟩ : Chain))) <$>
+    chain.sampleWith π = (fun h ↦ (PcsUse.Chain.chalOfDigest h, (⟨KeccakHash.digestBytes h, []⟩ : Chain))) <$>
       KeccakHash.keccak256With π (chain.state ++ Membership.Soundness.pend chain.pending) := by
   unfold Chain.sampleWith
   rw [map_eq_bind_pure_comp]
@@ -203,13 +125,13 @@ def freshChain (chain : Chain) : Prop := chain.state.length = 32 ∧ chain.pendi
 theorem always_initWith (lab : Bytes) :
     Always (Chain.initWith Rpm.queryPermutation lab) freshChain := by
   rw [initWith_eq]
-  exact PcsUse.always_map ((Membership.Soundness.always_true _).mono fun h _ ↦
+  exact PcsUse.always_map ((PcsUse.Chain.always_true _).mono fun h _ ↦
     ⟨KeccakHash.digestBytes_length h, rfl⟩)
 
 theorem always_sampleWith (chain : Chain) :
     Always (chain.sampleWith Rpm.queryPermutation) fun p ↦ freshChain p.2 := by
   rw [sampleWith_eq]
-  exact PcsUse.always_map ((Membership.Soundness.always_true _).mono fun h _ ↦
+  exact PcsUse.always_map ((PcsUse.Chain.always_true _).mono fun h _ ↦
     ⟨KeccakHash.digestBytes_length h, rfl⟩)
 
 theorem initWith_cost (lab : Bytes) {n : ℕ} (h : lab.length ≤ n) :
@@ -240,13 +162,13 @@ theorem reduceWith_cost (index : LeanPcs.Commitment) {st : Statement} (hwf : st.
   · exact trivial
   · have h0 := cost_mono (initWith_cost (label index st) (n := 176) (Membership.Soundness.length_label index hwf).le)
       (b := 2) (by decide)
-    refine Membership.Soundness.cost_bind_always (a := 2) (b := 5) h0 (always_initWith _) fun ch hch ↦ ?_
+    refine PcsUse.Chain.cost_bind_always (a := 2) (b := 5) h0 (always_initWith _) fun ch hch ↦ ?_
     have h1 := cost_mono (sampleWith_cost hch [w0, w1, wOod] (n := 128) (by simp)) (b := 1) (by decide)
-    refine Membership.Soundness.cost_bind_always (a := 1) (b := 4) h1 (always_sampleWith _) fun p hp ↦ ?_
+    refine PcsUse.Chain.cost_bind_always (a := 1) (b := 4) h1 (always_sampleWith _) fun p hp ↦ ?_
     have h2 := cost_mono (sampleWith_cost hp [t0, t1, tOod] (n := 128) (by simp)) (b := 1) (by decide)
-    refine Membership.Soundness.cost_bind_always (a := 1) (b := 3) h2 (always_sampleWith _) fun q hq ↦ ?_
+    refine PcsUse.Chain.cost_bind_always (a := 1) (b := 3) h2 (always_sampleWith _) fun q hq ↦ ?_
     have h3 := cost_mono (sampleWith_cost hq [x, c, sum, nU, nV] (n := 192) (by simp)) (b := 2) (by decide)
-    refine Membership.Soundness.cost_bind_always (a := 2) (b := 1) h3 (always_sampleWith _) fun r hr ↦ ?_
+    refine PcsUse.Chain.cost_bind_always (a := 2) (b := 1) h3 (always_sampleWith _) fun r hr ↦ ?_
     have h4 : (r.2.sampleWith Rpm.queryPermutation).QueryCostAtMost Rpm.permutationCallCost 1 :=
       cost_mono (sampleWith_cost hr [] (n := 32) (by simp)) (by decide)
     exact cost_bind (a := 1) (b := 0) h4 fun _ ↦ cost_pure _ 0
@@ -292,7 +214,7 @@ theorem checkTWith_cost (index : LeanPcs.Commitment) (att : Security.Frame.Attem
           unfold Spec.Frame.blockProvesWith
           simp only []
           refine cost_bind ?_ fun _ ↦ ?_
-          · refine cost_mono (Membership.Soundness.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _) ?_
+          · refine cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _) ?_
             have h16 : att.openings.length ≤ 16 := by simpa using hk
             calc att.openings.length * LeanPcs.verifierCallBound
                 ≤ 16 * LeanPcs.verifierCallBound := Nat.mul_le_mul_right _ h16
@@ -316,7 +238,7 @@ theorem frameS_cost (index : LeanPcs.Commitment) (choice : Security.Membership.C
     rw [← Nat.add_zero (2 ^ 8)]
     exact cost_bind (Membership.Soundness.pcsStatement_cost _ (by rw [h.1]; omega) h.2) fun _ ↦ cost_pure _ 0
   · unfold Security.Membership.honestFrame
-    exact PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ rfl
+    exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ rfl
   · rw [← Nat.add_zero (2 ^ 20)]
     refine costE_bind (costE_lift (checkTWith_cost _ _ ?_ ?_)) fun _ ↦ costE_pure _ 0
     · rw [hatt, h.1]; omega
@@ -394,11 +316,11 @@ theorem always_verifyWith (index : LeanPcs.Commitment) (st : Statement) (stream 
       dsimp only
       split
       · exact fun r hr ↦ by cases hr
-      · refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
-        refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
-        refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
-        refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
-        refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+      · refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
+        refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
+        refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
+        refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
+        refine PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ?_
         intro r hr
         obtain ⟨cl, hcl, rfl⟩ := Option.map_eq_some_iff.mp hr
         exact Membership.Claims.claimsAt_lengths hcl

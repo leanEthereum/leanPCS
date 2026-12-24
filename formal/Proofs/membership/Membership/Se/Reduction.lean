@@ -92,11 +92,11 @@ theorem reduction_budget {adversary : SeAdversary} {Q : Nat}
     · exact ⟨Nat.le_refl _, fun _ ↦ trivial⟩
     · dsimp only [rAnswer, StateT.run]
       split
-      · exact Soundness.cost_map _ (Soundness.cost_mono (hcoins _) (Nat.zero_le _))
-      · exact Soundness.cost_map _ ⟨Nat.le_refl _, fun _ ↦ trivial⟩
+      · exact PcsUse.Chain.cost_map _ (PcsUse.Chain.cost_mono (hcoins _) (Nat.zero_le _))
+      · exact PcsUse.Chain.cost_map _ ⟨Nat.le_refl _, fun _ ↦ trivial⟩
     · dsimp only [rAnswer, StateT.run]
       split
-      · exact Soundness.cost_map _ (hcoins _)
+      · exact PcsUse.Chain.cost_map _ (hcoins _)
       · trivial
   have hrun : ∀ (c : Rpm.Free SeQuery SeQuery.Answer Security.Frame.Attempt) (B : Nat) (b : RState),
       c.QueryCostAtMost SeQuery.callCost B → ((c.interp rAnswer).run b).QueryCostAtMost Rpm.permutationCallCost B := by
@@ -106,16 +106,16 @@ theorem reduction_budget {adversary : SeAdversary} {Q : Nat}
     | query q k ih =>
       intro B b hc
       rw [Rpm.Free.interp_query, StateT.run_bind]
-      have h := Soundness.cost_bind (hstep q b) fun p ↦ ih p.1 (B - SeQuery.callCost q) p.2 (hc.2 p.1)
+      have h := PcsUse.Chain.cost_bind (hstep q b) fun p ↦ ih p.1 (B - SeQuery.callCost q) p.2 (hc.2 p.1)
       rwa [show SeQuery.callCost q + (B - SeQuery.callCost q) = B by have := hc.1; omega] at h
   intro index
   cases full
   · simp only [reduction, Bool.false_eq_true, ↓reduceIte, pure_bind, Nat.add_zero]
-    exact Soundness.cost_map _ (hrun _ Q _ (hQ index))
+    exact PcsUse.Chain.cost_map _ (hrun _ Q _ (hQ index))
   · simp only [reduction, ↓reduceIte]
     rw [Nat.add_comm]
-    exact Soundness.cost_bind (Soundness.cost_map _ (PcsUse.queryCostAtMost_recorded setupC_cost')) fun _ ↦
-      Soundness.cost_map _ (hrun _ Q _ (hQ index))
+    exact PcsUse.Chain.cost_bind (PcsUse.Chain.cost_map _ (PcsUse.queryCostAtMost_recorded setupC_cost')) fun _ ↦
+      PcsUse.Chain.cost_map _ (hrun _ Q _ (hQ index))
 
 end Membership.Se
 

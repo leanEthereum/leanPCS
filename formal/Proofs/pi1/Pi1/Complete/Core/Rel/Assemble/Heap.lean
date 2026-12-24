@@ -27,7 +27,7 @@ namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.AtT Pi1.Complete.Core.Quot
   Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof
-open Membership.Completeness.Novel (nov nov_congr natDegree_nov_lt)
+open Base.Novel (nov nov_congr natDegree_nov_lt)
 
 section Rels
 

@@ -22,7 +22,7 @@ namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
   Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.QuotHonest
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-- **A quotient that holds and fits has no coefficient from its count on.** -/
 theorem zero_of_fits {q : Quot} (hh : q.holds = true) (hf : q.fits = true) :

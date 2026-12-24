@@ -41,11 +41,6 @@ theorem array_ext_getD {α : Type} {a b : Array α} {n : ℕ} (ha : a.size = n) 
 
 /-! ## The tree -/
 
-theorem digestBytes_len (d : Digest320) : (LeanPcs.digestBytes d).length = 40 := by
-  obtain ⟨⟨l⟩, hl⟩ := d
-  match l, hl with
-  | [_, _, _, _, _], _ => rfl
-
 theorem stackWordFast_len (μ R : ℕ) (stack : Array K) (x : ℕ) :
     (LeanVM.Prover.stackWordFast μ R stack x).length = 64 := by
   unfold LeanVM.Prover.stackWordFast LeanVM.Prover.stackWordFast.stackWordOf
@@ -99,7 +94,7 @@ theorem levelsOf_inj : ∀ (k : ℕ) (L₁ L₂ : Array Digest320) (ls₁ ls₂ 
       have he := hA _ _ _ g₁ g₂
       have hl : (LeanPcs.digestBytes (L₁.getD (2 * j) default)).length =
           (LeanPcs.digestBytes (L₂.getD (2 * j) default)).length := by
-        rw [digestBytes_len, digestBytes_len]
+        rw [LeanPcs.digestBytes_length, LeanPcs.digestBytes_length]
       obtain ⟨e1, e2⟩ := List.append_inj he hl
       exact ⟨LeanPcs.digestBytes_injective e1, LeanPcs.digestBytes_injective e2⟩
     refine array_ext_getD h₁ h₂ default fun i hi ↦ ?_
@@ -132,17 +127,6 @@ theorem rootOf_inj {h : ℕ} {word₁ word₂ : Word} {r : Digest320} (h₁ : Pi
 end Tree
 
 /-! ## The level-`0` word -/
-
-theorem toBytes_flatMap_inj : ∀ {a b : List K}, a.length = b.length →
-    a.flatMap K.toBytes = b.flatMap K.toBytes → a = b
-  | [], [], _, _ => rfl
-  | x :: a, y :: b, hl, h => by
-    simp only [List.flatMap_cons] at h
-    obtain ⟨h1, h2⟩ := List.append_inj h (by simp [K.toBytes, KeccakHash.wordBytes_length])
-    have hxy : x = y := by
-      cases x; cases y
-      simpa [K.toBytes] using KeccakHash.wordBytes_injective h1
-    rw [hxy, toBytes_flatMap_inj (by simpa using hl) h2]
 
 /-- One stage of the additive transform, at a position. -/
 theorem nttStage_getD (N pi : ℕ) (hpi : 0 < pi) (tw a : Array K) {p : ℕ} (hp : p < 2 ^ N) (hN : 2 * pi ≤ 2 ^ N)
@@ -335,7 +319,7 @@ theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.l
     have hp' : p < 2 ^ LeanVM.Protocol.Verifier.levelHeight c.witnessShape.n first.whir := by
       rw [hheight]; exact lt_of_lt_of_le hp (Nat.pow_le_pow_right (by norm_num) (by omega))
     have hb := rootOf_inj hA hr₁ hr₂ hp'
-    exact toBytes_flatMap_inj (by rw [stackWordFast_len, stackWordFast_len]) hb
+    exact Pi1.Complete.Bad.flatMap_toBytes_inj (by rw [stackWordFast_len, stackWordFast_len]) hb
   have hn6 : 6 ≤ c.witnessShape.n := by rw [hn]; unfold minLogStack at h16; omega
   have hwords := stackWordFast_inj hn6 _ _ _ hrows
   -- The words are the witnesses' `B` coefficients; their values on `V_m` are the witnesses.
@@ -347,7 +331,7 @@ theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.l
       (by rw [Spec.Membership.padTo, Array.size_ofFn]) hi
     have hW : (wWordsOf c w₁).toList = (wWordsOf c w₂).toList := by
       have hsz : ∀ w : Array K, (wWordsOf c w).size = 2 ^ c.logN := fun w ↦ by
-        rw [wWordsOf, subsetSums_size, Membership.Claims.Ntt.coefficients_size, Spec.Membership.padTo,
+        rw [wWordsOf, subsetSums_size, Base.Ntt.coefficients_size, Spec.Membership.padTo,
           Array.size_ofFn]
       refine congrArg Array.toList (array_ext_getD (hsz w₁) (hsz w₂) 0 fun k hk ↦ ?_)
       have := hwords k (by rw [hn]; exact hk)

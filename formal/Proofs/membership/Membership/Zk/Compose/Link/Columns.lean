@@ -29,7 +29,8 @@ open Finset Polynomial
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.Claims (cubeIdx cubeIdx_lt ofFn_getD)
+open Membership.Claims (ofFn_getD)
+open Base.Ntt (cubeIdx cubeIdx_lt)
 
 /-! ## The half domain -/
 
@@ -40,14 +41,14 @@ theorem point_mem_halfDomain {h j : ℕ} (hj : j < 2 ^ h) : point j ∈ halfDoma
   Finset.mem_image_of_mem _ (Finset.mem_range.mpr hj)
 
 theorem point_zero : point 0 = 0 := by
-  rw [Membership.F0.point_eq_sum_of_lt (M := 0) (by decide) (by decide)]
+  rw [Base.Ntt.point_eq_sum_of_lt (M := 0) (by decide) (by decide)]
   simp
 
 /-- `B(a ⊕ b) = B(a) + B(b)`. -/
 theorem point_xor {M a b : ℕ} (hM : M ≤ basisSize) (ha : a < 2 ^ M) (hb : b < 2 ^ M) :
     point (a ^^^ b) = point a + point b := by
-  rw [Membership.F0.point_eq_sum_of_lt hM ha, Membership.F0.point_eq_sum_of_lt hM hb,
-    Membership.F0.point_eq_sum_of_lt hM (Nat.xor_lt_two_pow ha hb), ← Finset.sum_add_distrib]
+  rw [Base.Ntt.point_eq_sum_of_lt hM ha, Base.Ntt.point_eq_sum_of_lt hM hb,
+    Base.Ntt.point_eq_sum_of_lt hM (Nat.xor_lt_two_pow ha hb), ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun t _ ↦ ?_
   rw [Nat.testBit_xor]
   cases a.testBit t <;> cases b.testBit t <;> simp [CharTwo.add_self_eq_zero]
@@ -64,14 +65,14 @@ theorem addClosed_halfDomain {h : ℕ} (hh : h ≤ basisSize) : AddClosed (halfD
 
 theorem one_mem_halfDomain {h : ℕ} (hh : 1 ≤ h) : (1 : K) ∈ halfDomain h := by
   have : point 1 = 1 := by
-    have := Membership.F0.point_two_mul_add_one 0
+    have := Base.Ntt.point_two_mul_add_one 0
     rwa [Nat.mul_zero, point_zero, zero_add] at this
   rw [← this]
   exact point_mem_halfDomain (Nat.one_lt_two_pow (by omega))
 
 theorem card_halfDomain {h : ℕ} (hh : h ≤ basisSize) : (halfDomain h).card = 2 ^ h := by
   rw [halfDomain, Finset.card_image_of_injOn fun i hi j hj hij ↦
-    Membership.F0.point_injOn' hh (Finset.mem_range.mp hi) (Finset.mem_range.mp hj) hij, Finset.card_range]
+    Base.Ntt.point_injOn' hh (Finset.mem_range.mp hi) (Finset.mem_range.mp hj) hij, Finset.card_range]
 
 /-! ## Columns as functions on the half domain -/
 
@@ -85,7 +86,7 @@ theorem colFun_point {h : ℕ} (hh : h ≤ basisSize) (col : Array K) {j : ℕ} 
   have hex : ∃ i, i < 2 ^ h ∧ point i = point j := ⟨j, hj, rfl⟩
   unfold colFun
   rw [dite_eq_left_of_eq_true (eq_true hex)]
-  rw [Membership.F0.point_injOn' hh hex.choose_spec.1 hj hex.choose_spec.2]
+  rw [Base.Ntt.point_injOn' hh hex.choose_spec.1 hj hex.choose_spec.2]
 
 /-- `interpOn` reads its table on the domain only. -/
 theorem interpOn_congr (L : K → E → E) (D : Finset K) {f g : K → K} (hfg : ∀ y ∈ D, f y = g y) (z : E) :
@@ -116,7 +117,7 @@ theorem polyOf_coefficients_eval {h : ℕ} (hh : h ≤ basisSize) (col : Array K
   have hpoly : polyOf h (coefficients h 0 col) =
       (tablePoly fun b : Fin h → Bool ↦ (coefficients h 0 col).getD (cubeIdx b) 0).map (algebraMap K E) := by
     rw [hmap]; rfl
-  rw [hpoly, eval_map, eval₂_hom, ← Membership.Claims.Ntt.tablePoly_coefficients (Membership.Claims.Ntt.cantorUpTo hh)
+  rw [hpoly, eval_map, eval₂_hom, ← Membership.Claims.Ntt.tablePoly_coefficients (Base.Ntt.cantorUpTo hh)
     hh 0 col hcol hp, zero_add]
 
 /-- **A column's polynomial is its interpolant on `T'`**, at every `z ∈ E`. -/
@@ -153,13 +154,13 @@ theorem padIdx_lt (i : PadRow index) : 2 * (index.circuit.usedRows + i.val) + 1 
 /-- **The padding cells are `2N` distinct points.** -/
 theorem distinct_padPoint : Distinct (padPoint index) where
   inj i j hij := by
-    have := Membership.F0.point_injOn' hh (by have := padIdx_lt hh hused i; omega)
+    have := Base.Ntt.point_injOn' hh (by have := padIdx_lt hh hused i; omega)
       (by have := padIdx_lt hh hused j; omega) hij
     exact Fin.ext (by omega)
   succ_ne i j hij := by
     simp only [padPoint] at hij
-    rw [← Membership.F0.point_two_mul_add_one] at hij
-    have := Membership.F0.point_injOn' hh (padIdx_lt hh hused i) (by have := padIdx_lt hh hused j; omega) hij
+    rw [← Base.Ntt.point_two_mul_add_one] at hij
+    have := Base.Ntt.point_injOn' hh (padIdx_lt hh hused i) (by have := padIdx_lt hh hused j; omega) hij
     omega
 
 theorem padPoint_mem (i : PadRow index) :
@@ -178,10 +179,10 @@ theorem size_columnsOf_snd (cells padding : Array K) :
 theorem not_padCell {j : ℕ} (hj : j < 2 ^ (index.circuit.logRows + 1)) (hlow : j / 2 < index.circuit.usedRows) :
     (∀ i, padPoint index i ≠ point j) ∧ ∀ i, padPoint index i + 1 ≠ point j := by
   refine ⟨fun i h ↦ ?_, fun i h ↦ ?_⟩
-  · have := Membership.F0.point_injOn' hh (by have := padIdx_lt hh hused i; omega) hj h
+  · have := Base.Ntt.point_injOn' hh (by have := padIdx_lt hh hused i; omega) hj h
     omega
-  · rw [padPoint, ← Membership.F0.point_two_mul_add_one] at h
-    have := Membership.F0.point_injOn' hh (padIdx_lt hh hused i) hj h
+  · rw [padPoint, ← Base.Ntt.point_two_mul_add_one] at h
+    have := Base.Ntt.point_injOn' hh (padIdx_lt hh hused i) hj h
     omega
 
 /-- **On `T'`, `ũ` is `fill`'s table**: the cells of `ũ` drawn with no padding, overwritten at the padding cells by
@@ -215,7 +216,7 @@ theorem colFun_columnsOf_fst (cells padding : Array K) :
       simp only [hpar, ↓reduceIte, padWord, i, add_zero]
     · have hpt : point j = padPoint index i + 1 := by
         simp only [padPoint, i]
-        rw [← Membership.F0.point_two_mul_add_one]; congr 1; omega
+        rw [← Base.Ntt.point_two_mul_add_one]; congr 1; omega
       rw [hpt, fill_at_succ (distinct_padPoint hh hused)]
       simp only [hpar, one_ne_zero, ↓reduceIte, padWord, i, add_zero]
 
@@ -250,7 +251,7 @@ theorem colFun_columnsOf_snd (cells padding : Array K) :
       simp only [hpar, ↓reduceIte, padWord, i]
     · have hpt : point j = padPoint index i + 1 := by
         simp only [padPoint, i]
-        rw [← Membership.F0.point_two_mul_add_one]; congr 1; omega
+        rw [← Base.Ntt.point_two_mul_add_one]; congr 1; omega
       rw [hpt, fill_at_succ (distinct_padPoint hh hused)]
       simp only [hpar, one_ne_zero, ↓reduceIte, padWord, i]
 

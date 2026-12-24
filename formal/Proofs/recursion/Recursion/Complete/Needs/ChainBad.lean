@@ -3,7 +3,9 @@ module
 public import Recursion.Complete.Needs.Staged
 public import Pi2.Complete.Algebra
 public import Pi2.Sound.CommitFacts
-public import Membership.Soundness.ChainBound
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Chain
 
 /-!
 # π2's honest chain: its bad answers
@@ -37,7 +39,7 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
-open Membership.Soundness (KRun stateOf chalOf prevOf Born stateBad)
+open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad)
 
 /-! ## The bad answers -/
 
@@ -88,14 +90,14 @@ theorem card_chal_mem_le (S : Finset E) :
           ⟨chalOf e, (Finset.mem_filter.mp he).2, Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩⟩
     _ ≤ ∑ x ∈ S, (Finset.univ.filter fun e : Digest320 ↦ chalOf e = x).card := Finset.card_biUnion_le
     _ ≤ ∑ _x ∈ S, 2 ^ 128 := Finset.sum_le_sum fun x _ ↦ by
-          convert Membership.Soundness.card_chalOf_eq_le x using 2
+          convert PcsUse.Chain.card_chalOf_eq_le x using 2
     _ = _ := by rw [Finset.sum_const, smul_eq_mul]
 
 open Classical in
 theorem card_alphaB_le (hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.circuitAt d s)).card ≤ 2 ^ 26)
     (H : Evals) (m : Bytes) : (Finset.univ.filter (alphaB d program H m)).card ≤ 2 ^ 26 * 2 ^ 128 := by
   rcases hc : c1At d program H with _ | c1
-  · rw [Membership.Soundness.card_filter_false fun e ⟨c, hc', _⟩ ↦ by rw [hc] at hc'; cases hc']
+  · rw [PcsUse.Chain.card_filter_false fun e ⟨c, hc', _⟩ ↦ by rw [hc] at hc'; cases hc']
     exact Nat.zero_le _
   · have e' : Finset.univ.filter (alphaB d program H m) = Finset.univ.filter fun e ↦
         chalOf e ∈ Pi2.Complete.alphaBad (Security.Recursion.circuitAt d c1) :=
@@ -109,10 +111,10 @@ theorem card_alphaB_le (hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.c
 open Classical in
 theorem card_tB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (tB d program H m)).card ≤ 2 ^ 28 * 2 ^ 128 := by
   rcases hp : prevOf H (m.take 32) with _ | p
-  · rw [Membership.Soundness.card_filter_false fun e ⟨q, _, hq, _⟩ ↦ by rw [hp] at hq; cases hq]
+  · rw [PcsUse.Chain.card_filter_false fun e ⟨q, _, hq, _⟩ ↦ by rw [hp] at hq; cases hq]
     exact Nat.zero_le _
   rcases hc : c1At d program H with _ | c1
-  · rw [Membership.Soundness.card_filter_false fun e ⟨_, c, _, hc', _⟩ ↦ by rw [hc] at hc'; cases hc']
+  · rw [PcsUse.Chain.card_filter_false fun e ⟨_, c, _, hc', _⟩ ↦ by rw [hc] at hc'; cases hc']
     exact Nat.zero_le _
   have e' : Finset.univ.filter (tB d program H m) = Finset.univ.filter fun e ↦
       chalOf e ∈ Pi2.Complete.Alg.tBad (Security.Recursion.circuitAt d c1) (chalOfState (p.1.take 32)) :=
@@ -132,13 +134,13 @@ theorem card_leafB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (leafB d pro
   set L := Pi2.Sound.leafHeads (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) with hL
   calc (Finset.univ.filter (leafB d program H m)).card
         ≤ (Finset.univ.filter fun e : Digest320 ↦ ∃ s ∈ {s | s ∈ L}, stateOf e = s).card :=
-        Membership.Soundness.card_filter_mono (p := leafB d program H m) fun e he ↦ ⟨stateOf e, he, rfl⟩
+        PcsUse.Chain.card_filter_mono (p := leafB d program H m) fun e he ↦ ⟨stateOf e, he, rfl⟩
     _ ≤ L.length * 2 ^ 64 := by
           have hset : {s | s ∈ L} = (L.toFinset : Set Bytes) := by
             ext s
             simp
-          refine Membership.Soundness.card_exists_le _ L.finite_toSet ?_ _ fun s ↦ by
-            convert Membership.Soundness.card_stateOf_eq_le s
+          refine PcsUse.Chain.card_exists_le _ L.finite_toSet ?_ _ fun s ↦ by
+            convert PcsUse.Chain.card_stateOf_eq_le s
           rw [hset, Set.ncard_coe_finset]
           exact List.toFinset_card_le _
     _ ≤ 2 ^ 64 * 2 ^ 64 := Nat.mul_le_mul_right _ (Pi2.Sound.length_leafHeads_le _ _)
@@ -153,14 +155,14 @@ theorem card_rBad_le (hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.cir
         PcsUse.keccakBad H m e :=
     Finset.filter_congr fun _ _ ↦ Iff.rfl
   rw [Fintype.card_subtype, e]
-  have hst := Membership.Soundness.card_stateBad_le H m
+  have hst := PcsUse.Chain.card_stateBad_le H m
   have hk := PcsUse.card_keccakBad_le H m
   rw [Fintype.card_subtype] at hk
-  have h4 := (Membership.Soundness.card_filter_or (stateBad H m) (PcsUse.keccakBad H m)).trans (add_le_add hst hk)
-  have h3 := (Membership.Soundness.card_filter_or (leafB d program H m) _).trans
+  have h4 := (PcsUse.Chain.card_filter_or (stateBad H m) (PcsUse.keccakBad H m)).trans (add_le_add hst hk)
+  have h3 := (PcsUse.Chain.card_filter_or (leafB d program H m) _).trans
     (add_le_add (card_leafB_le d program H m) h4)
-  have h2 := (Membership.Soundness.card_filter_or (tB d program H m) _).trans (add_le_add (card_tB_le d program H m) h3)
-  have h1 := (Membership.Soundness.card_filter_or (alphaB d program H m) _).trans
+  have h2 := (PcsUse.Chain.card_filter_or (tB d program H m) _).trans (add_le_add (card_tB_le d program H m) h3)
+  have h1 := (PcsUse.Chain.card_filter_or (alphaB d program H m) _).trans
     (add_le_add (card_alphaB_le d program hA H m) h2)
   refine h1.trans ?_
   nlinarith
@@ -215,7 +217,7 @@ theorem prevOf_eq {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Born T (xp ++ [
     {j : ℕ} (hj : kp < j) :
     prevOf (LeanPcs.pcsEvaluations (T.take j)) (stateOf dp) = some (xp ++ [LeanPcs.keccakTag], dp) := by
   have hmem := Born.mem hf hp hj
-  have hfk : ¬ FreshBad PcsUse.keccakBad T := fun h ↦ hf (Membership.Soundness.freshBad_mono (fun _ _ _ h' ↦ hK _ _ _ h') h)
+  have hfk : ¬ FreshBad PcsUse.keccakBad T := fun h ↦ hf (PcsUse.Chain.freshBad_mono (fun _ _ _ h' ↦ hK _ _ _ h') h)
   unfold prevOf
   rcases hq : List.find? (fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == stateOf dp)
     (LeanPcs.pcsEvaluations (T.take j)) with _ | q
@@ -225,7 +227,7 @@ theorem prevOf_eq {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Born T (xp ++ [
     have hqm := List.mem_of_find?_eq_some hq
     simp only [Bool.and_eq_true, beq_iff_eq] at hP
     have hqT : answersOf T q.1 = some q.2 :=
-      PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (Membership.Soundness.freshBad_of_take h)) hqm)
+      PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (PcsUse.Chain.freshBad_of_take h)) hqm)
     have h1 : q.1 = xp ++ [LeanPcs.keccakTag] :=
       PcsUse.keccak_inj hfk (PcsUse.lookupEval_mem hqT) (PcsUse.lookupEval_mem (Born.answer hf hp))
         hP.1 (by simp [PcsUse.IsKeccakMsg]) (KeccakHash.digestBytes_injective hP.2)

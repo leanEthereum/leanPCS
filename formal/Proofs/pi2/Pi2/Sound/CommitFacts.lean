@@ -10,11 +10,11 @@ What the record of leanPCS's honest commitment (`LeanPcs.Prover.commit`) gives (
 
 * **The commitment is read off the answers** of any clean transcript the record starts
   (`honestCommitOf (answersOf T) = some c`): every hash it computes is a sponge run of the record
-  (`always_recorded_commit_answers`), so a transcript's answer at its message (`PcsUse.answersOf_of_run`).
+  (`always_recorded_commit_facts`), so a transcript's answer at its message (`PcsUse.answersOf_of_run`).
 * **Its own Keccak-256 evaluations** (`keccak_eval_of_steps`): in the record alone, with no capacity-bad step, a
   Keccak-256 evaluation of a prefix is an out-of-domain input (`55` bytes with the suffix byte) or a message whose
   padding is a strict block-prefix of a leaf's, so whose first `32` bytes are a leaf's. Every entry of the record is a
-  step of the sponge run of an allowed message (`StepOf`, `always_recorded_commit_steps`): a leaf, or a message of at
+  step of the sponge run of an allowed message (`StepOf`, `always_recorded_commit_facts`): a leaf, or a message of at
   most `135` bytes (one block), Keccak-tagged only at `55` bytes (the tree's nodes, `81` bytes, SHAKE-tagged; the
   out-of-domain inputs). An evaluation is a chain of the replay ending at an entry's answer; the chain of the allowed
   run through that entry ends there too, and the replay's chains have distinct capacities.

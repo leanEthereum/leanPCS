@@ -24,8 +24,8 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov natDegree_nov_lt)
-open Membership.Completeness.Honest (getD_ofFn)
+open Base.Novel (nov natDegree_nov_lt)
+open Base.Novel (getD_ofFn)
 
 /-- A `K` column's polynomial over `E` from its `2^lm` novel coefficients. -/
 noncomputable def memPoly (lm : ℕ) (col : Array K) : E[X] := nov 0 lm fun j ↦ ofK (col.getD j 0)
@@ -37,10 +37,10 @@ noncomputable def pubNum (lm : ℕ) (memory : List (Array K)) (gs : List E) (lin
 
 theorem memPoly_eval (lm : ℕ) (col : Array K) (x : K) :
     (memPoly lm col).eval (ofK x) = ofK ((nov 0 lm fun j ↦ col.getD j 0).eval x) := by
-  have h := Membership.Completeness.Honest.map_nov lm (fun j ↦ col.getD j 0)
+  have h := Base.Novel.map_nov lm (fun j ↦ col.getD j 0)
   simp only [algebraMap_apply_eq_ofK] at h
   unfold memPoly
-  rw [← h, Membership.Completeness.Honest.map_eval_ofK]
+  rw [← h, Base.Novel.map_eval_ofK]
 
 theorem foldl_eval_pub (lm : ℕ) (memory : List (Array K)) (x : K) (m : ℕ → K)
     (hm : ∀ k, (memPoly lm (memory.getD k #[])).eval (ofK x) = ofK (m k)) :
@@ -127,8 +127,8 @@ theorem elem_zero {lm : ℕ} {memory : List (Array K)} {gs : List E} {lines : Li
   rw [hlines e.2 hk j (by simpa using hj), hl]
   have hj' : j = 0 ∨ j = 1 := by simp at hj; omega
   rcases hj' with rfl | rfl
-  · simp only [↓reduceIte, Membership.Claims.point_zero, zero_mul, add_zero, CharTwo.add_self_eq_zero]
-  · simp only [one_ne_zero, ↓reduceIte, Membership.Completeness.Honest.point_one, one_mul]
+  · simp only [↓reduceIte, Base.Ntt.point_zero, zero_mul, add_zero, CharTwo.add_self_eq_zero]
+  · simp only [one_ne_zero, ↓reduceIte, Base.Novel.point_one, one_mul]
     rw [show e.1.2.2 + e.1.2.1 + (e.1.2.1 + e.1.2.2) = (e.1.2.2 + e.1.2.2) + (e.1.2.1 + e.1.2.1) by ring,
       CharTwo.add_self_eq_zero, CharTwo.add_self_eq_zero, add_zero]
 
@@ -176,7 +176,7 @@ theorem pubPiece_spec {lm : ℕ} {memory : List (Array K)} {gs : List E} {lines 
       rw [hn1, hn2]
       have : (nov 0 lm fun j ↦ (#[] : Array K).getD j 0) = 0 := by
         rw [show (fun j ↦ (#[] : Array K).getD j 0) = fun _ ↦ 0 from funext fun j ↦ rfl]
-        exact Membership.Completeness.Novel.nov_zero_fun lm
+        exact Base.Novel.nov_zero_fun lm
       rw [this, eval_zero]
       rfl
 
@@ -208,12 +208,12 @@ theorem publicQuotient_exact {lm : ℕ} {memory : List (Array K)} {gs : List E} 
 
 theorem novelK_size (m : ℕ) (values : Array K) : (novelK m values).size = 2 ^ m := by
   unfold novelK Spec.Pi1.novelCoefficients
-  rw [Membership.Claims.Ntt.coefficients_size, Array.size_ofFn]
+  rw [Base.Ntt.coefficients_size, Array.size_ofFn]
 
 /-- **A column's novel coefficients interpolate it**: their polynomial at `ω_j` is the column's value `j`. -/
 theorem novelK_eval {m : ℕ} (hm : m ≤ basisSize) (values : Array K) {j : ℕ} (hj : j < 2 ^ m) :
     (nov 0 m fun i ↦ (novelK m values).getD i 0).eval (point j) = values.getD j 0 := by
-  have h := Membership.Completeness.Honest.nov_coefficients_K hm 0
+  have h := Base.Novel.nov_coefficients_K hm 0
     (Array.ofFn (n := 2 ^ m) fun i ↦ values.getD i.val 0) Array.size_ofFn hj
   rw [zero_add, getD_ofFn _ hj] at h
   exact h

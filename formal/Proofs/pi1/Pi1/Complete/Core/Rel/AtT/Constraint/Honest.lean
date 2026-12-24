@@ -25,7 +25,7 @@ open Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-- The verifier's main relations at `t` on the honest values (`relationsWith`'s `m`). -/
 def honestMain (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E) (beta gamma t : E) :

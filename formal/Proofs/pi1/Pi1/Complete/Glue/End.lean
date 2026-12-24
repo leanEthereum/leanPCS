@@ -186,8 +186,8 @@ theorem coreFacts_of_pieces (P : CorePieces) : CoreFacts Bad := by
     have v3 := setupShape_valid hD
     simp only [List.map_cons, List.map_nil]
     rw [openingWith_fst s.c1 point h1, openingWith_fst s.c2c point h2, openingWith_fst s.f point h3]
-    simp [Membership.Completeness.wellFormed_claimBytes v1, Membership.Completeness.wellFormed_claimBytes v2,
-      Membership.Completeness.wellFormed_claimBytes v3]
+    simp [PcsUse.Honest.wellFormed_claimBytes v1, PcsUse.Honest.wellFormed_claimBytes v2,
+      PcsUse.Honest.wellFormed_claimBytes v3]
 
 end Pi1.Complete.Glue
 

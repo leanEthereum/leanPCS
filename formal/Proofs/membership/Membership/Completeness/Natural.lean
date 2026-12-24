@@ -4,6 +4,7 @@ module
 public import Membership.Completeness.Claims
 public import LeanVM.Pcs.Natural
 public import Common.MonadMorphism
+public import PcsUse.Honest
 
 /-!
 # Membership's prover and verifier through a monad morphism
@@ -24,6 +25,8 @@ set_option linter.unreachableTactic false
 
 namespace Membership.Completeness
 
+open PcsUse.Honest
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
@@ -36,17 +39,6 @@ include hpure hbind
 /-- A monad morphism commutes with a map. -/
 theorem map_natural' {α β : Type} (f : α → β) (x : m α) : φ (f <$> x) = f <$> φ x :=
   HashSig.OverPermutation.map_natural φ hpure hbind f x
-
-/-- A monad morphism commutes with a loop over a list. -/
-theorem forIn_natural {α β : Type} (f : α → β → m (ForInStep β)) :
-    ∀ (l : List α) (b : β), φ (forIn l b f) = forIn l b fun a b ↦ φ (f a b)
-  | [], b => by simp only [List.forIn_nil, hpure]
-  | a :: l, b => by
-    simp only [List.forIn_cons, hbind]
-    refine bind_congr fun r ↦ ?_
-    cases r with
-    | done b' => exact hpure _
-    | yield b' => exact forIn_natural f l b'
 
 /-- **Keccak-256 as bytes.** -/
 theorem keccak256With_natural' (d : Bytes) :
@@ -98,23 +90,6 @@ theorem pcsStatementWith_natural (claims : List Bytes) :
   simp only [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.claimHashWith, Frame.h40With, hbind,
     HashSig.OverPermutation.mapM_natural φ hpure hbind, k320With_natural φ hpure hbind]
   rfl
-
-/-- **leanPCS's verifier on bytes.** -/
-theorem verifyBytesWith_natural (logInvRate : ℕ) (bytes proof : Bytes) :
-    φ (LeanPcs.verifyBytesWith π logInvRate bytes proof) =
-      LeanPcs.verifyBytesWith (fun y ↦ φ (π y)) logInvRate bytes proof := by
-  unfold LeanPcs.verifyBytesWith
-  split
-  · exact hpure _
-  · exact LeanPcs.Natural.verifyWith_natural φ hpure hbind π _ _ _ _
-
-/-- **What the block proves.** -/
-theorem blockProvesWith_natural (pcsStatementOf : List Bytes → m Bytes) (statement : Bytes)
-    (openings : List (Bytes × Bytes)) :
-    φ (Frame.blockProvesWith π pcsStatementOf statement openings) =
-      Frame.blockProvesWith (fun y ↦ φ (π y)) (fun c ↦ φ (pcsStatementOf c)) statement openings := by
-  simp only [Frame.blockProvesWith, hbind, hpure, HashSig.OverPermutation.mapM_natural φ hpure hbind,
-    verifyBytesWith_natural φ hpure hbind]
 
 /-- **The index's commitment.** -/
 theorem commitWith_natural (index : Index) :

@@ -13,10 +13,10 @@ public import Pi2.Piop.Subspace
 * the subspace polynomial of `U_s` (`zU r s`) is `Π_(y < 2^s) (x + ω_(y 2^r))` (`zU_eq_prod`), its steps the Rust's
   `coset_constants` (`cosetConstants_map`), nonzero (`kappa_ne_zero`); `vanishing` is it (`kE_vanishing`); the
   normalised `Ẑ_s = Z_(U_s) / Π e_j` (`zHat`) is what `pair_constants` and `block_vanishing` compute
-  (`kE_pairZ`, `blockVanishing_getD`); `Z_(V_m) = S^m`, the verifier's `w_m` (`zU_zero`);
+  (`Pi2.Piop.kE_specPair_z`, `blockVanishing_getD`); `Z_(V_m) = S^m`, the verifier's `w_m` (`zU_zero`);
 * **the indicator** `I_p = Π e_j · Π_(j ∉ p, j < N) (X + ω_j)` (`indPoly`): of degree `≤ N − 2^s`, one on the pair's
   positions, zero on the other positions of `V_m`, and `I_p(t) = w_m(t) / Ẑ_s(t + ω_base)`, which the verifier
-  evaluates as `w_m(t) / (Ẑ_s(t) + Ẑ_s(ω_base))` when `t` is off the coset (`indPoly_eval`, `zU_eq_zero_iff`).
+  evaluates as `w_m(t) / (Ẑ_s(t) + Ẑ_s(ω_base))` when `t` is off the coset (`indPoly_eval`).
 -/
 
 @[expose] public section
@@ -320,12 +320,6 @@ theorem PairShape.card_complSet : (complSet m r s fr k).card = 2 ^ m - 2 ^ s := 
   rw [complSet, Finset.filter_not, Finset.card_sdiff_of_subset (Finset.filter_subset _ _),
     Finset.filter_mem_eq_inter, Finset.inter_eq_right.mpr hp.pairSet_subset, card_pairSet, Finset.card_range]
 
-omit hp in
-theorem pairBase_mem : pairBase r fr k ∈ pairSet r s fr k := by
-  refine Finset.mem_image.mpr ⟨0, Finset.mem_range.mpr (Nat.two_pow_pos s), ?_⟩
-  unfold pairPos pairBase
-  rw [Nat.add_zero]
-
 end Shape
 
 /-! ## The indicator -/
@@ -424,14 +418,6 @@ theorem indPoly_eval_mem {i : Nat} (hi : i ∈ pairSet r s fr k) : (indPoly m r 
         exact hi
   rw [indPoly_eval, ← hB, ← hsplit, hA]
 
-/-- **The indicator at `t`** off the pair's coset: `I_p(t) = w_m(t) / Ẑ_s(t + ω_base)`, `w_m = S^m`. -/
-theorem indPoly_eval_t {t : E} (ht : zU r s (t + omega (pairBase r fr k)) ≠ 0) :
-    (indPoly m r s fr k).eval t = sq^[m] t / zHat r s (t + omega (pairBase r fr k)) := by
-  have hs := hp.s_le
-  have hn := zNorm_ne_zero h s (show r + s ≤ extBasis by have := hp.small; omega)
-  rw [indPoly_eval, sq_iterate_split h hp t, zHat]
-  field_simp
-
 /-- **The indicator times the pair's denominator is `w_m`**, at every `t`: `I_p(t) Ẑ_s(t + ω_base) = S^m(t)`. -/
 theorem indPoly_eval_mul (t : E) :
     (indPoly m r s fr k).eval t * zHat r s (t + omega (pairBase r fr k)) = sq^[m] t := by
@@ -452,17 +438,6 @@ theorem indPoly_eval_omega {i : Nat} (hi : i < 2 ^ m) :
     obtain ⟨y, hy, he⟩ := Finset.mem_image.mp hmem
     exact ⟨y, Finset.mem_range.mp hy, he.symm⟩
 
-/-- **`t` is on the pair's coset** exactly when `Z_(U_s)(t + ω_base) = 0`. -/
-theorem zU_eq_zero_iff (t : E) :
-    zU r s (t + omega (pairBase r fr k)) = 0 ↔ ∃ y < 2 ^ s, t = omega (pairPos r fr k y) := by
-  have hs := hp.s_le
-  rw [← prod_pairSet h hp, pairSet, Finset.prod_image fun a _ b _ hab ↦ pairPos_injective hab,
-    Finset.prod_eq_zero_iff]
-  simp only [Finset.mem_range]
-  constructor
-  · rintro ⟨y, hy, h0⟩; exact ⟨y, hy, CharTwo.add_eq_zero.mp h0⟩
-  · rintro ⟨y, hy, rfl⟩; exact ⟨y, hy, CharTwo.add_self_eq_zero _⟩
-
 end Values
 
 /-- info: 'Pi2.Piop.indPoly_eval_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -472,14 +447,6 @@ end Values
 /-- info: 'Pi2.Piop.indPoly_eval_not_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi2.Piop.indPoly_eval_not_mem
-
-/-- info: 'Pi2.Piop.indPoly_eval_t' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.indPoly_eval_t
-
-/-- info: 'Pi2.Piop.indPoly_eval_mul' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.indPoly_eval_mul
 
 /-- info: 'Pi2.Piop.indPoly_eval_omega' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

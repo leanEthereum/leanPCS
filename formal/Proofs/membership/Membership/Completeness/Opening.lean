@@ -4,6 +4,7 @@ module
 
 public import Membership.Completeness.Staged
 public import PcsUse.Complete
+public import PcsUse.Honest
 
 /-!
 # One honest opening in a staged game
@@ -22,68 +23,19 @@ set_option linter.unusedSectionVars false
 
 namespace Membership.Completeness
 
+open PcsUse.Honest
+
 open OracleComp OracleSpec
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 open PcsUse (Always)
 
 /-! ## Comparing runs on the values a computation can return -/
 
-/-- **A computation whose every path ends in `P`** is a computation of `{a // P a}`. -/
-theorem exists_subtype_of_always {α : Type} {P : α → Prop} :
-    ∀ {c : Rpm.Comp α}, Always c P → ∃ c' : Rpm.Comp {a // P a}, Subtype.val <$> c' = c
-  | .pure a, h => ⟨pure ⟨a, h⟩, rfl⟩
-  | .query q k, h => by
-    choose k' hk' using fun r ↦ exists_subtype_of_always (c := k r) (h r)
-    refine ⟨.query q k', ?_⟩
-    show Rpm.Free.query q (fun r ↦ Subtype.val <$> k' r) = _
-    congr 1
-    funext r
-    exact hk' r
-
-/-- **Games that start alike compare by their continuations at the values the start can return.** -/
-theorem Pr_runFrom_bind_mono_always {α β γ : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) (g : α → Rpm.Comp γ)
-    {P : α → Prop} (hc : Always c P) (p : β → Prop) (q : γ → Prop)
-    (h : ∀ a, P a → ∀ E, Pr{let y ← PcsUse.runFrom (f a) E}[p y] ≤ Pr{let y ← PcsUse.runFrom (g a) E}[q y])
-    (E : PcsUse.Edges) :
-    Pr{let y ← PcsUse.runFrom (c >>= f) E}[p y] ≤ Pr{let y ← PcsUse.runFrom (c >>= g) E}[q y] := by
-  obtain ⟨c', rfl⟩ := exists_subtype_of_always hc
-  rw [bind_map_left, bind_map_left]
-  exact PcsUse.Pr_runFrom_bind_mono c' _ _ p q (fun a E' ↦ h a.1 a.2 E') E
-
-theorem always_and {α : Type} {P Q : α → Prop} :
-    ∀ {c : Rpm.Comp α}, Always c P → Always c Q → Always c fun a ↦ P a ∧ Q a
-  | .pure _, h1, h2 => ⟨h1, h2⟩
-  | .query _ k, h1, h2 => fun r ↦ always_and (c := k r) (h1 r) (h2 r)
-
-/-- **An event no path ends in** has probability zero, from any edges. -/
-theorem Pr_runFrom_eq_zero_of_always {α : Type} {c : Rpm.Comp α} {P : α → Prop} (hc : Always c P)
-    (p : α → Prop) (h : ∀ a, P a → ¬ p a) (E : PcsUse.Edges) : Pr{let y ← PcsUse.runFrom c E}[p y] = 0 :=
-  prEvent_eq_zero_of_forall_mem_support _ _ fun y hy hp ↦
-    h y (PcsUse.mem_support_of_always hc y (support_simulateQ_run'_subset _ _ _ hy)) hp
-
 /-! ## `someOr` -/
 
 section SomeOr
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
-
-theorem run_someOr_bind (x : m (Option α)) (e : ε) (k : α → ExceptT ε m β) :
-    (someOr x e >>= k).run = x >>= fun o ↦ match o with
-      | some a => (k a).run
-      | none => pure (.error e) := by
-  unfold someOr
-  rw [bind_assoc, run_lift_bind]
-  refine bind_congr fun o ↦ ?_
-  rcases o with _ | a
-  · simp only [throw_bind', ExceptT.run_throw]
-  · simp only [pure_bind]
-
-theorem alwaysE_someOr (x : Rpm.Comp (Option α)) {e : ε} {P : ε → Prop} (h : P e) : AlwaysE (someOr x e) P := by
-  unfold someOr
-  refine alwaysE_bind (alwaysE_lift _ _) fun o ↦ ?_
-  rcases o with _ | a
-  · exact alwaysE_throw h
-  · exact alwaysE_pure _ _
 
 end SomeOr
 
@@ -182,7 +134,7 @@ theorem openingGame_le (hv : shape.Valid) (E : Out → Prop) (P : B → Prop) (h
   · exact trivial
   · dsimp only [midH]
     split_ifs with hb
-    · exact Membership.Soundness.cost_map _ (cmid b hb c)
+    · exact PcsUse.Chain.cost_map _ (cmid b hb c)
     · exact trivial
 
 end Game

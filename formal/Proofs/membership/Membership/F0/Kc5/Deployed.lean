@@ -25,7 +25,9 @@ set_option linter.unusedSectionVars false
 
 namespace Membership.F0.Kc5Deployed
 
-open Spec.Membership Kc3Closed Kc3Wiring Kc5Circuit LeanVM.Parameters Finset Membership.F1
+open Base.Ntt
+
+open Spec.Membership Kc3Closed Kc3Wiring Kc5Circuit LeanVM.Parameters Finset Membership.F1 Base.Ntt
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
 

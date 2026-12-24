@@ -106,7 +106,7 @@ theorem Pr_traced_capped {σ : Type} (h : (q : Rpm.Query) → StateT σ Rpm.Coin
 
 /-- The index's commitment's calls. -/
 theorem setupC_cost' : Soundness.setupC.QueryCostAtMost Rpm.permutationCallCost (5 * 2 ^ 19 + 24) := by
-  refine Soundness.cost_map _ (Soundness.cost_mono (PcsUse.commit_cost' _ _) ?_)
+  refine PcsUse.Chain.cost_map _ (PcsUse.Chain.cost_mono (PcsUse.commit_cost' _ _) ?_)
   have h : indexShape = ⟨24, 1⟩ := rfl
   rw [h]
   exact LeanPcs.Zk.Masked.Calls.commitCost_24
@@ -114,13 +114,13 @@ theorem setupC_cost' : Soundness.setupC.QueryCostAtMost Rpm.permutationCallCost 
 /-- **The capped experiment makes at most `Q + 2^22` calls.** -/
 theorem experimentC_cost' {adversary : Adversary} {Q : Nat} (h : Soundness.Budget adversary Q) :
     (breaks <$> experimentC adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 22) := by
-  refine Soundness.cost_map _ (Soundness.cost_mono (a := 5 * 2 ^ 19 + 24 + Q + 2 ^ 20) ?_ (by omega))
+  refine PcsUse.Chain.cost_map _ (PcsUse.Chain.cost_mono (a := 5 * 2 ^ 19 + 24 + Q + 2 ^ 20) ?_ (by omega))
   unfold experimentC
-  refine Soundness.cost_bind (PcsUse.recordedSeq_cost setupC_cost' (Soundness.adv_cost h)) fun z ↦ ?_
+  refine PcsUse.Chain.cost_bind (PcsUse.recordedSeq_cost setupC_cost' (Soundness.adv_cost h)) fun z ↦ ?_
   unfold checkWith
   split
   · exact trivial
-  · exact Soundness.cost_map _ (Soundness.acceptsC_cost _ _)
+  · exact PcsUse.Chain.cost_map _ (Soundness.acceptsC_cost _ _)
 
 /-! ## The simulator's world -/
 

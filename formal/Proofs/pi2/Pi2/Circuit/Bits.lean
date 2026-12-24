@@ -34,15 +34,9 @@ theorem ofBool_xor (a b : Bool) : ofBool (a ^^ b) = ofBool a + ofBool b := by
 theorem ofBool_chi (a b c : Bool) : ofBool (a ^^ (!b && c)) = ofBool a + ofBool c + ofBool b * ofBool c := by
   cases a <;> cases b <;> cases c <;> simp [ofBool, one_add_one]
 
-theorem ofBool_and (a b : Bool) : ofBool (a && b) = ofBool a * ofBool b := by
-  cases a <;> cases b <;> simp [ofBool]
-
 theorem ofBool_injective : Function.Injective ofBool := by
   intro a b h
   cases a <;> cases b <;> simp_all [ofBool]
-
-theorem ofBool_sq (b : Bool) : ofBool b * ofBool b = ofBool b := by
-  cases b <;> simp [ofBool]
 
 /-- **A word equal to its square is a bit.** -/
 theorem eq_ofBool_of_sq {x : K} (h : x * x = x) : ∃ b, x = ofBool b := by

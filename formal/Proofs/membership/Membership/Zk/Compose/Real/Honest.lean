@@ -113,7 +113,7 @@ theorem proveCellsH_natural (H : List UInt8 → m Digest320) (π : KeccakState �
     | exact hpure _
     | (refine bind_congr fun _ ↦ ?_)
     | split
-    | (simp only [hbind, hpure, Membership.Completeness.forIn_natural φ hpure hbind,
+    | (simp only [hbind, hpure, PcsUse.Honest.forIn_natural φ hpure hbind,
         LeanPcs.Prover.commitH_natural φ hpure hbind, Membership.Completeness.initWith_natural φ hpure hbind,
         Membership.Completeness.sampleWith_natural φ hpure hbind,
         Membership.Completeness.verifyWith_natural φ hpure hbind,

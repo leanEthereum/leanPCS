@@ -30,7 +30,7 @@ namespace Membership.Zk.Compose
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
 open LeanVM.Prover (grindTries)
-open Membership.Soundness (cost_bind cost_pure cost_map cost_mono cost_bind_always)
+open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
 
 -- The deployed index is a large computation: never unfold it.
 attribute [local irreducible] deployedIndex

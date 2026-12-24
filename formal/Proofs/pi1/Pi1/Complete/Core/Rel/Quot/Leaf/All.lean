@@ -23,7 +23,7 @@ open Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-- **The leaf quotient `c2Of` makes of a block.** -/
 def leafQuotOf (trace : Trace) (program : Spec.KeccakVm.Program) (heap : Array E) (weights : Array E) (beta : E)

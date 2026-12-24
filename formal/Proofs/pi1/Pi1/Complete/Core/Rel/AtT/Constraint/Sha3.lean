@@ -334,14 +334,14 @@ theorem constraint_holds_reads (st : Stacks) (trace : Trace) (program : Spec.Kec
     (hz : z.size = 2 ^ (trace.shape.heights.getD opSha3 0 + qflockRowBits))
     (quoOf : ConstraintPart → ℕ → E)
     (hexact : ∀ table ∈ tables, ∀ p, numPart colsOf invOf z (partOf trace.shape gamma table p) =
-      Membership.Completeness.Novel.nov 0 N (quoOf (partOf trace.shape gamma table p)) *
+      Base.Novel.nov 0 N (quoOf (partOf trace.shape gamma table p)) *
         digitPoly (trace.shape.heights.getD table.opcode 0))
     (pub : E[X]) (qp : ℕ → E)
     (hpublic : incs (lineNum st trace.shape.logMemory (digitsAt trace.shape t) t) (lineNext gamma)
       (publicLines (publicWords trace.publicInput)) ((constraintParts trace.shape gamma).2.headD 0) = pub.eval t)
-    (hpub : pub = Membership.Completeness.Novel.nov 0 N qp * digitPoly 1)
+    (hpub : pub = Base.Novel.nov 0 N qp * digitPoly 1)
     (hvalue : (honestMain trace program c2 alphas beta gamma t).constraintValue =
-      (Membership.Completeness.Novel.nov 0 N fun a ↦
+      (Base.Novel.nov 0 N fun a ↦
         ((constraintParts trace.shape gamma).1.map fun part ↦ quoOf part a).sum + qp a).eval t) :
     RelationHolds st (honestConstraint trace program c2 alphas beta gamma t) := by
   refine constraint_holds st trace program c2 alphas beta gamma t N hv (numPart colsOf invOf z) quoOf
