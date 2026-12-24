@@ -41,7 +41,7 @@ theorem deployed_of (h : ∀ d ∈ deployments .values, ∀ s, Pi2.Sound.setupCh
     fun d hd s ↦ (hl d hd s).2.1, fun d hd s ↦ (hl d hd s).2.2⟩
 
 /-- `witnessCheck` at every π1 setup commitment, from its uniformity and its values at the deployed ones. -/
-theorem witnessCheck_all (hu : Pi2.Complete.WitnessUniform)
+theorem witnessCheck_all (hu : Pi2.Complete.WitnessUniform .values)
     (he : ∀ p ∈ Pi2.Sound.deployedSetups .values, Pi2.Complete.witnessCheck p.1 p.2 = true) :
     ∀ d ∈ deployments .values, ∀ s, Pi2.Complete.witnessCheck d s = true := by
   intro d hd s
@@ -56,7 +56,7 @@ theorem witnessCheck_all (hu : Pi2.Complete.WitnessUniform)
 at the deployed setup commitments (evaluated) and π1's honest prover's facts, an adversary of at most `Q` calls makes
 the honest frame of a choice in scope rejected with probability at most `proposedBound Q` plus that of π1's honest run
 at Keccak-f[1600] failing on its own. -/
-theorem completeness (hu : Pi2.Complete.WitnessUniform)
+theorem completeness (hu : Pi2.Complete.WitnessUniform .values)
     (he : ∀ p ∈ Pi2.Sound.deployedSetups .values, Pi2.Complete.witnessCheck p.1 p.2 = true) (hp : Pi1Honest) :
     CompletenessWith .values proposedBound :=
   completeness_holds (Pi2.Complete.witnessFacts hu he) Pi2.Complete.algebraFacts_values hp
