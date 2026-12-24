@@ -1,10 +1,5 @@
--- Ported from b928045d:formal/legacy/Kc5/Kc5/Pole.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here: the Lean port of `docs/membership/V5Z_POLES.md` §2–3 (the residue equations and the peeling step) and
--- §1's count, in the style of `formal/Kc3/Pole.lean` but with multiplicities, by cleared numerators and their
--- derivative at a label (`docs/LEAN_V5Z_PLAN.md`, risk R2). Generic in the cells, the terms and their owned cells;
--- `Kc5.Core` instantiates it on `V5zCore.Kc5`'s wiring.
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Pole.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Membership.F1.Numerators

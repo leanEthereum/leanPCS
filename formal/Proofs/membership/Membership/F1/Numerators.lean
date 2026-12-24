@@ -1,8 +1,5 @@
--- Ported from b928045d:formal/legacy/Kc5/Kc5/Numerators.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (v5z, `docs/membership/V5Z_POLES.md` §1–2, `docs/membership/V3.md` §2): the copy part `A` and the
--- errors' part `B` as cleared numerators, the linear copy argument's residues, and the merge by `Y³ ∉ K`.
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Numerators.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Membership.F1.Cleared

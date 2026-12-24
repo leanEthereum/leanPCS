@@ -282,6 +282,15 @@ theorem hashOnly_plantLevels (height : Nat) : HashOnly (plantLevels lazyOps heig
 
 /-- Steps of a proof that a computation appends queries of `H` only: the pieces, sequences and
 cases. -/
+local macro "hash_steps" : tactic => `(tactic| repeat' first
+  | with_reducible exact hashOnly_pure _
+  | with_reducible exact hashOnly_absorb _ _ _
+  | with_reducible exact hashOnly_squeeze _
+  | with_reducible exact hashOnly_absorbNonce _ _
+  | with_reducible exact hashOnly_findNonceBelow _ _ _
+  | with_reducible exact hashOnly_buildTreeH _ _
+  | with_reducible refine HashOnly.bind ?_ fun _ ↦ ?_
+  | split)
 
 /-! ## The moves -/
 

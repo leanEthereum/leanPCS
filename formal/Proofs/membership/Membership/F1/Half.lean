@@ -1,8 +1,5 @@
--- Ported from b928045d:formal/legacy/Kc5/Kc5/Half.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (`docs/LEAN_V5Z_PLAN.md` WP-J1; `docs/membership/V5Z_POLES.md` §1, "On `T'`"): on the half domain the
--- identity fixes `h`, and `Σ_{T'} h = A(α) + Y³ B(α)`.
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Half.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Membership.F1.Core

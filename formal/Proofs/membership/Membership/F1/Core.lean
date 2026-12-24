@@ -1,8 +1,5 @@
--- Ported from b928045d:formal/legacy/Kc5/Kc5/Core.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (`docs/LEAN_V5Z_PLAN.md` WP-J1, WP-J2): `V5zCore.Kc5`'s statements `MergeY3`, `LinearCopyResidues`
--- and `ErrorsZero` proved, from the generic cleared numerators of `Kc5.Numerators` and `Kc5.Pole`.
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Core.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Membership.F1.Pole
@@ -35,7 +32,7 @@ open Finset Polynomial
 
 namespace Membership.F1
 
-open Membership.F1 (Wiring Cell Term MergeY3 pinCount)
+open Membership.F1 (Wiring Cell Term pinCount)
 
 section Bridge
 

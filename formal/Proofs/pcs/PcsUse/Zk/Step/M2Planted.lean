@@ -350,6 +350,20 @@ theorem quiet_plantLevels (height : Nat) : Quiet (plantLevels lazyOps height) :=
     (quiet_levelsH _ _).bind fun _ ↦ quiet_pure _
 
 /-- Steps of a proof that a computation plants nothing: the pieces, sequences and cases. -/
+local macro "quiet_steps" : tactic => `(tactic| repeat' first
+  | exact quiet_pure _
+  | exact quiet_absorb _ _ _
+  | exact quiet_squeeze _
+  | exact quiet_absorbNonce _ _
+  | exact quiet_findNonceBelow _ _ _
+  | exact quiet_buildTreeH _ _
+  | exact quiet_oodPointWith _ _
+  | exact quiet_claimSeedWith _ _ _
+  | exact quiet_verifyFoldsH _ _ _ _
+  | exact quiet_lift _
+  | exact quiet_forM _ (fun ⟨_, _⟩ ↦ quiet_program _ _) _
+  | refine Quiet.bind ?_ fun _ ↦ ?_
+  | split)
 
 /-- A move of the Merkle-lazy environment plants nothing. -/
 theorem quiet_driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type}
