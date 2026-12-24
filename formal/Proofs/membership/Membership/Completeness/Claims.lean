@@ -155,6 +155,144 @@ theorem revealedAt_eq (u v : Array K) (s : E) :
 
 variable {st : Statement} {α s t r x c sum nU nV : E} {cl : Claims}
 
+/-- The multilinear extension at `s`'s coordinates is the table's polynomial at `s` over `normProd s`, off a
+degenerate `s`. -/
+theorem mle_coordFn (ND : Membership.Claims.NonDeg α s t nU nV) (c : (Fin 23 → Bool) → E) :
+    mle c (Membership.Claims.coordFn s) = (tablePoly c).eval s / Membership.Claims.normProd s :=
+  mle_eq_tablePoly_eval c s (fun k => ND.one_add k k.isLt)
+
+/-- **The witness claim holds** of `W` where `x, c, sum` are the true values of `W`'s message at `s`, off a
+degenerate `s`. -/
+theorem witness_holds (W : Vector K (2 ^ 26)) (ND : Membership.Claims.NonDeg α s t nU nV)
+    (hx : x = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.u).eval s)
+    (hc : c = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.v).eval (s + 1))
+    (hsum : sum = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.u).eval (s + 1) +
+      (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.v).eval s) :
+    Holds W (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).witness := by
+  have hN1 := Membership.Claims.normProd'_ne_zero ND.one_add
+  have hpt : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).witness.point =
+      List.ofFn (Fin.insertNth (19 : Fin 26) 1 (Fin.insertNth (19 : Fin 25) 0 (Membership.Claims.witnessData s t) :
+        Fin 25 → E) : Fin 26 → E) := Membership.Claims.witnessPoint_eq s t
+  rw [Membership.Claims.holds_iff_mle W _ _ hpt, Membership.Claims.witness_mle,
+    Membership.Claims.witness_data_mle W s t ND.one_add]
+  have hval : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).witness.value =
+      (Membership.Claims.normProd' s)⁻¹ * (1 + t + s)⁻¹ * ((1 + t * t) * x + t * t * c + (t + t * t) * sum) := by
+    rw [← Membership.Claims.nRest_eq]; rfl
+  rw [hval]
+  have hw := Membership.Claims.wRead_trueVals Membership.F0.wiring W s t (Membership.F1.conicC0 t s)
+  have hk := Membership.F1.wRead_conic t s ND.conic
+    (Membership.F1.trueVals (Membership.Claims.readW Membership.F0.wiring W).1 s)
+  unfold Membership.F1.conicC0 at hw hk
+  rw [hw] at hk
+  simp only [Membership.F1.trueVals, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+    Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons] at hk
+  rw [← hx, ← hc, ← hsum] at hk
+  have hT := ND.conic
+  rw [div_eq_iff hN1]
+  apply mul_left_cancel₀ hT
+  rw [hk]
+  field_simp
+
+/-- **The wiring claim holds** of the committed index words where `nU, nV` are `σ_u(s), σ_v(s)` of the deployed
+index, off a degenerate `s`. -/
+theorem wiring_holds (ND : Membership.Claims.NonDeg α s t nU nV)
+    (hu : nU = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
+    (hv : nV = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s) :
+    Holds iw (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).wiring := by
+  have hcE := mle_coordFn ND
+  have hpt : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).wiring.point =
+      List.ofFn (Fin.snoc (Membership.Claims.coordFn s) r : Fin 24 → E) := Membership.Claims.wiringPoint_eq s r
+  rw [Membership.Claims.holds_iff_mle iw _ _ hpt, Membership.Claims.wiring_mle, hcE, hcE]
+  have hval : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).wiring.value =
+      (Membership.Claims.normProd s)⁻¹ * ((1 + r) * nU + r * nV) := by
+    rw [← Membership.Claims.nAll_eq]; rfl
+  rw [hval, hu, hv]
+  have hsu : (Membership.F1.mapE (E := E)
+      (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s =
+      (tablePoly fun b ↦ ofK (Membership.Claims.suTab b)).eval s := by
+    show (Polynomial.map (algebraMap K E) (tablePoly Membership.Claims.suTab)).eval s = _
+    rw [Membership.Claims.map_tablePoly]; rfl
+  have hsv : (Membership.F1.mapE (E := E)
+      (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s =
+      (tablePoly fun b ↦ ofK (Membership.Claims.svTab b)).eval s := by
+    show (Polynomial.map (algebraMap K E) (tablePoly Membership.Claims.svTab)).eval s = _
+    rw [Membership.Claims.map_tablePoly]; rfl
+  rw [hsu, hsv, div_eq_mul_inv, div_eq_mul_inv]
+  ring
+
+/-- **The copy claim holds** of `T` where `x, c, sum, nU, nV` are the true values at `s` and `T`'s message
+satisfies F1's identity at `s`, off a degenerate `s`. -/
+theorem copy_holds (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28)) (ND : Membership.Claims.NonDeg α s t nU nV)
+    (hx : x = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.u).eval s)
+    (hc : c = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.v).eval (s + 1))
+    (hsum : sum = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.u).eval (s + 1) +
+      (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.v).eval s)
+    (hu : nU = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
+    (hv : nV = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s)
+    (hcons : Membership.F1.ConsistentAt5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+      (Membership.F0.stmtOf st) (Membership.Claims.readW Membership.F0.wiring W).1
+      (Membership.Claims.readT Membership.F0.wiring T).1 α s) :
+    Holds T (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).copy := by
+  have hcE := mle_coordFn ND
+  -- F1's identity at `s`, through the copy check with the true values
+  have hcc := (Membership.F1.copyCheck_true y3 _ _ _ _ α s).mpr hcons
+  rw [← hu, ← hv] at hcc
+  unfold Membership.F1.trueTriple at hcc
+  rw [← hx, ← hc] at hcc
+  unfold Membership.F1.copyCheck at hcc
+  dsimp only at hcc
+  have hg : algebraMap K E ((Membership.Claims.params Membership.F0.wiring).γ + 1) = Membership.Claims.gammaE := by
+    rw [← Membership.Claims.gamma1_eq]; rfl
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
+    Matrix.tail_cons] at hcc
+  rw [show Membership.F0.stmtOf st = fun k ↦ anchorValues st.words k.val from rfl] at hcc
+  rw [← hsum, Membership.Claims.kap_eq (wiring := Membership.F0.wiring) (fun _ ↦ rfl) st.words s x ND.pins,
+    Membership.Claims.vRows1_eval, hg] at hcc
+  simp only [Membership.F1.qPoly, Membership.F1.xhPoly, Membership.F1.zeta, Polynomial.eval_add,
+    Polynomial.eval_mul, Polynomial.eval_X, Membership.Claims.vT'_eval, Membership.Claims.readT_A₀,
+    Membership.Claims.readT_A₁, Membership.Claims.readT_B₀, Membership.Claims.readT_B₁] at hcc
+  have hpt : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).copy.point =
+      List.ofFn (Membership.Claims.copyFn s limbCoordinates.1.1 limbCoordinates.1.2
+        (Membership.Claims.wk s 23 * s * (1 + Membership.Claims.wk s 23 * s)⁻¹)
+        ((α + s) * (α + nU) * ((α + s + Membership.Claims.gammaE) * (α + nV)) *
+          (Membership.Claims.wk s 23 * s + (α + s) * (α + nU) *
+            ((α + s + Membership.Claims.gammaE) * (α + nV)))⁻¹)) :=
+    Membership.Claims.copyPoint_eq _ _ _ _ _
+  rw [Membership.Claims.holds_iff_mle T _ _ hpt]
+  unfold Membership.Claims.copyFn
+  rw [Membership.Claims.copy_mle]
+  dsimp only
+  rw [Membership.Claims.slots_mle, Membership.Claims.slots_mle, Membership.Claims.slots_mle,
+    Membership.Claims.slots_mle, hcE, hcE, hcE, hcE]
+  have hval : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).copy.value =
+      limbCoordinates.2 * (Membership.Claims.normProd s)⁻¹ * (1 + Membership.Claims.wk s 23 * s)⁻¹ * s *
+        (x * (s + nU) * ((α + s + Membership.Claims.gammaE) * (α + nV)) +
+          c * (s + Membership.Claims.gammaE + nV) * ((α + s) * (α + nU)) +
+          y3 * (Membership.Claims.wk s 23 * Membership.Claims.pinnedAt st.words s x *
+            ((α + s + Membership.Claims.gammaE) * (α + nV)) +
+            Membership.Claims.rowsNextAt s * (sum + c + x * c))) *
+        (Membership.Claims.wk s 23 * s + (α + s) * (α + nU) *
+          ((α + s + Membership.Claims.gammaE) * (α + nV)))⁻¹ := by
+    rw [← Membership.Claims.nAll_eq]; rfl
+  rw [hval, Membership.Claims.wk_eq s (by norm_num)]
+  have hz := ND.zeta
+  have hcp := ND.copy
+  rw [Membership.Claims.one_add_div_self hz, Membership.Claims.one_add_div_add hcp]
+  set z := QuotientSecurity.sq^[23] s
+  set dd := (α + s) * (α + nU) * ((α + s + Membership.Claims.gammaE) * (α + nV))
+  set R := x * (s + nU) * ((α + s + Membership.Claims.gammaE) * (α + nV)) +
+    c * (s + Membership.Claims.gammaE + nV) * ((α + s) * (α + nU)) +
+    y3 * (z * Membership.Claims.pinnedAt st.words s x * ((α + s + Membership.Claims.gammaE) * (α + nV)) +
+      Membership.Claims.rowsNextAt s * (sum + c + x * c))
+  have two : (2 : E) = 0 := CharTwo.two_eq_zero
+  have key : z * s * ((tablePoly (Membership.Claims.tCol T false false)).eval s +
+        z * s * (tablePoly (Membership.Claims.tCol T true false)).eval s) +
+      dd * ((tablePoly (Membership.Claims.tCol T false true)).eval s +
+        z * s * (tablePoly (Membership.Claims.tCol T true true)).eval s) = s * R := by
+    linear_combination hcc - s * R * two
+  linear_combination (z * s + dd)⁻¹ * (1 + z * s)⁻¹ * limbCoordinates.2 * (Membership.Claims.normProd s)⁻¹ * key
+
+
 /-- **The three claims hold** where `claimsAt` returns them at the true values of `W`'s message and the deployed
 index at `s`, and `T`'s message satisfies F1's identity at `s`. -/
 theorem holds_of_consistentAt (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28))
@@ -173,113 +311,7 @@ theorem holds_of_consistentAt (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28))
   split_ifs at h with hdeg
   obtain rfl := (Option.some.inj h).symm
   have ND := Membership.Claims.nonDeg_of hdeg
-  have hN0 := Membership.Claims.normProd_ne_zero ND.one_add
-  have hN1 := Membership.Claims.normProd'_ne_zero ND.one_add
-  have hcE : ∀ c : (Fin 23 → Bool) → E, mle c (Membership.Claims.coordFn s) =
-      (tablePoly c).eval s / Membership.Claims.normProd s := fun c =>
-    mle_eq_tablePoly_eval c s (fun k => ND.one_add k k.isLt)
-  refine ⟨?_, ?_, ?_⟩
-  · -- the witness claim
-    have hpt : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).witness.point =
-        List.ofFn (Fin.insertNth (19 : Fin 26) 1 (Fin.insertNth (19 : Fin 25) 0 (Membership.Claims.witnessData s t) :
-          Fin 25 → E) : Fin 26 → E) := Membership.Claims.witnessPoint_eq s t
-    rw [Membership.Claims.holds_iff_mle W _ _ hpt, Membership.Claims.witness_mle,
-      Membership.Claims.witness_data_mle W s t ND.one_add]
-    have hval : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).witness.value =
-        (Membership.Claims.normProd' s)⁻¹ * (1 + t + s)⁻¹ * ((1 + t * t) * x + t * t * c + (t + t * t) * sum) := by
-      rw [← Membership.Claims.nRest_eq]; rfl
-    rw [hval]
-    have hw := Membership.Claims.wRead_trueVals Membership.F0.wiring W s t (Membership.F1.conicC0 t s)
-    have hk := Membership.F1.wRead_conic t s ND.conic
-      (Membership.F1.trueVals (Membership.Claims.readW Membership.F0.wiring W).1 s)
-    unfold Membership.F1.conicC0 at hw hk
-    rw [hw] at hk
-    simp only [Membership.F1.trueVals, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-      Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons] at hk
-    rw [← hx, ← hc, ← hsum] at hk
-    have hT := ND.conic
-    rw [div_eq_iff hN1]
-    apply mul_left_cancel₀ hT
-    rw [hk]
-    field_simp
-  · -- the wiring claim
-    have hpt : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).wiring.point =
-        List.ofFn (Fin.snoc (Membership.Claims.coordFn s) r : Fin 24 → E) := Membership.Claims.wiringPoint_eq s r
-    rw [Membership.Claims.holds_iff_mle iw _ _ hpt, Membership.Claims.wiring_mle, hcE, hcE]
-    have hval : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).wiring.value =
-        (Membership.Claims.normProd s)⁻¹ * ((1 + r) * nU + r * nV) := by
-      rw [← Membership.Claims.nAll_eq]; rfl
-    rw [hval, hu, hv]
-    have hsu : (Membership.F1.mapE (E := E)
-        (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s =
-        (tablePoly fun b ↦ ofK (Membership.Claims.suTab b)).eval s := by
-      show (Polynomial.map (algebraMap K E) (tablePoly Membership.Claims.suTab)).eval s = _
-      rw [Membership.Claims.map_tablePoly]; rfl
-    have hsv : (Membership.F1.mapE (E := E)
-        (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s =
-        (tablePoly fun b ↦ ofK (Membership.Claims.svTab b)).eval s := by
-      show (Polynomial.map (algebraMap K E) (tablePoly Membership.Claims.svTab)).eval s = _
-      rw [Membership.Claims.map_tablePoly]; rfl
-    rw [hsu, hsv, div_eq_mul_inv, div_eq_mul_inv]
-    ring
-  · -- the copy claim
-    -- F1's identity at `s`, through the copy check with the true values
-    have hcc := (Membership.F1.copyCheck_true y3 _ _ _ _ α s).mpr hcons
-    rw [← hu, ← hv] at hcc
-    unfold Membership.F1.trueTriple at hcc
-    rw [← hx, ← hc] at hcc
-    unfold Membership.F1.copyCheck at hcc
-    dsimp only at hcc
-    have hg : algebraMap K E ((Membership.Claims.params Membership.F0.wiring).γ + 1) = Membership.Claims.gammaE := by
-      rw [← Membership.Claims.gamma1_eq]; rfl
-    simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-      Matrix.tail_cons] at hcc
-    rw [show Membership.F0.stmtOf st = fun k ↦ anchorValues st.words k.val from rfl] at hcc
-    rw [← hsum, Membership.Claims.kap_eq (wiring := Membership.F0.wiring) (fun _ ↦ rfl) st.words s x ND.pins,
-      Membership.Claims.vRows1_eval, hg] at hcc
-    simp only [Membership.F1.qPoly, Membership.F1.xhPoly, Membership.F1.zeta, Polynomial.eval_add,
-      Polynomial.eval_mul, Polynomial.eval_X, Membership.Claims.vT'_eval, Membership.Claims.readT_A₀,
-      Membership.Claims.readT_A₁, Membership.Claims.readT_B₀, Membership.Claims.readT_B₁] at hcc
-    have hpt : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).copy.point =
-        List.ofFn (Membership.Claims.copyFn s limbCoordinates.1.1 limbCoordinates.1.2
-          (Membership.Claims.wk s 23 * s * (1 + Membership.Claims.wk s 23 * s)⁻¹)
-          ((α + s) * (α + nU) * ((α + s + Membership.Claims.gammaE) * (α + nV)) *
-            (Membership.Claims.wk s 23 * s + (α + s) * (α + nU) *
-              ((α + s + Membership.Claims.gammaE) * (α + nV)))⁻¹)) :=
-      Membership.Claims.copyPoint_eq _ _ _ _ _
-    rw [Membership.Claims.holds_iff_mle T _ _ hpt]
-    unfold Membership.Claims.copyFn
-    rw [Membership.Claims.copy_mle]
-    dsimp only
-    rw [Membership.Claims.slots_mle, Membership.Claims.slots_mle, Membership.Claims.slots_mle,
-      Membership.Claims.slots_mle, hcE, hcE, hcE, hcE]
-    have hval : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).copy.value =
-        limbCoordinates.2 * (Membership.Claims.normProd s)⁻¹ * (1 + Membership.Claims.wk s 23 * s)⁻¹ * s *
-          (x * (s + nU) * ((α + s + Membership.Claims.gammaE) * (α + nV)) +
-            c * (s + Membership.Claims.gammaE + nV) * ((α + s) * (α + nU)) +
-            y3 * (Membership.Claims.wk s 23 * Membership.Claims.pinnedAt st.words s x *
-              ((α + s + Membership.Claims.gammaE) * (α + nV)) +
-              Membership.Claims.rowsNextAt s * (sum + c + x * c))) *
-          (Membership.Claims.wk s 23 * s + (α + s) * (α + nU) *
-            ((α + s + Membership.Claims.gammaE) * (α + nV)))⁻¹ := by
-      rw [← Membership.Claims.nAll_eq]; rfl
-    rw [hval, Membership.Claims.wk_eq s (by norm_num)]
-    have hz := ND.zeta
-    have hcp := ND.copy
-    rw [Membership.Claims.one_add_div_self hz, Membership.Claims.one_add_div_add hcp]
-    set z := QuotientSecurity.sq^[23] s
-    set dd := (α + s) * (α + nU) * ((α + s + Membership.Claims.gammaE) * (α + nV))
-    set R := x * (s + nU) * ((α + s + Membership.Claims.gammaE) * (α + nV)) +
-      c * (s + Membership.Claims.gammaE + nV) * ((α + s) * (α + nU)) +
-      y3 * (z * Membership.Claims.pinnedAt st.words s x * ((α + s + Membership.Claims.gammaE) * (α + nV)) +
-        Membership.Claims.rowsNextAt s * (sum + c + x * c))
-    have two : (2 : E) = 0 := CharTwo.two_eq_zero
-    have key : z * s * ((tablePoly (Membership.Claims.tCol T false false)).eval s +
-          z * s * (tablePoly (Membership.Claims.tCol T true false)).eval s) +
-        dd * ((tablePoly (Membership.Claims.tCol T false true)).eval s +
-          z * s * (tablePoly (Membership.Claims.tCol T true true)).eval s) = s * R := by
-      linear_combination hcc - s * R * two
-    linear_combination (z * s + dd)⁻¹ * (1 + z * s)⁻¹ * limbCoordinates.2 * (Membership.Claims.normProd s)⁻¹ * key
+  exact ⟨witness_holds W ND hx hc hsum, wiring_holds ND hu hv, copy_holds W T ND hx hc hsum hu hv hcons⟩
 
 end Membership.Completeness
 
