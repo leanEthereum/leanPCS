@@ -2,6 +2,7 @@ module
 
 public import Pi1.Sound.Holds
 public import Pi1.Complete.Final
+public import Pi1.Graph.Main
 
 /-!
 # π1-rec4
@@ -32,4 +33,11 @@ leanPCS's completeness bound, the prover's calls `≤ 2^33`); the verifier on th
 (`Pi1.Complete.Glue`, `Phase`), from the relations at `t` (`Core.Assemble.relationsAtT`: the trace's bus and `SHA3`
 copies, Flock's prover, the heap, the quotients, the reads of `C1`, `C2` and the setup, the batch); the degenerate
 challenges `β` and `t` bound through the commitment's binding (`Pi1.Complete.Bad`).
+
+**The recorded graph = the verifier** (`Pi1.Graph`): `Spec.Pi1.record shape setup` (what π2's circuit is compiled
+from) run on a stream gives the claims `Spec.Pi1.verifyWith` gives, for every valid shape, over any permutation of the
+identity monad, on every stream with no merge hazard (`Pi1.Graph.graph_eq_verifier`, `graph_run_eq_verify`;
+`NoMergeHazard`: the paired run, `same` by value, records `record`'s graph). The proof is a simulation
+(`Pi1.Graph.SimAt`, `SimG`): one run pairs the recorder's nodes with their values on the stream (`PM`), and each
+function of the verifier is simulated by the verifier on `E` (`sim_*`, by the tactics of `Pi1.Graph.Tactic`).
 -/
