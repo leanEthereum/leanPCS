@@ -86,7 +86,7 @@ public import Spec.Recursion
 The build root of `formal/` (it imports every module) and its end theorem **`EipFormal.theorems_hold`**: every
 statement of `Security.EipTheorems` (leanPCS's, membership's, π1-rec4's, the recursion's and π2's contracts', both
 folds) at leanPCS's extractor and simulator, membership's extractor and simulator, π1-rec4's extractor and π2's witness's
-cells, given the evaluated checks and the two named assumptions of `Hypotheses`.
+cells, given the evaluated checks and the named assumption of `Hypotheses`.
 -/
 
 @[expose] public section
@@ -95,8 +95,8 @@ namespace EipFormal
 
 open Spec
 
-/-- **What the end theorems take**: checks evaluated by the executables of `Test/` (each names its runner), and two
-assumptions. -/
+/-- **What the end theorems take**: five checks evaluated by the executables of `Test/` (each names its runner), and
+one assumption. -/
 structure Hypotheses : Prop where
   /-- Membership's `b` correction's denominator is not the zero polynomial (`lake exe eip-check-wiring`). -/
   wiring : Membership.Completeness.wiringCheck = true
@@ -107,12 +107,9 @@ structure Hypotheses : Prop where
     Spec.Pi1.Data.setupReference = true
   /-- π2's deployed verifier views and seeds are the written-out ones (`lake exe pi2-contract-check`). -/
   contracts : Pi2.Contract.Pi2Deployed
-  /-- π2's circuit and layout checks at the deployed π1 setup commitments (`lake exe pi2-checks`). -/
-  setup : ∀ fold, ∀ p ∈ Pi2.Sound.deployedSetups fold, Pi2.Sound.setupCheck p.1 p.2 = true
-  /-- π2's honest witness's checks at the deployed π1 setup commitments (`lake exe pi2-witness-check`). -/
+  /-- π2's checks at the deployed π1 setup commitments: the compiled circuit's and its layout's
+  (`Pi2.Sound.setupCheck`) and the honest witness plan's (`lake exe pi2-witness-check`). -/
   witness : ∀ fold, ∀ p ∈ Pi2.Sound.deployedSetups fold, Pi2.Complete.witnessCheck p.1 p.2 = true
-  /-- **Assumed**: `setupCheck` is uniform in π1's setup commitment (`Pi2.Sound.SetupUniform`). -/
-  setupUniform : ∀ fold, Pi2.Sound.SetupUniform fold
   /-- **Assumed**: `witnessCheck` is uniform in π1's setup commitment (`Pi2.Complete.WitnessUniform`). -/
   witnessUniform : ∀ fold, Pi2.Complete.WitnessUniform fold
 
@@ -130,7 +127,7 @@ theorem instanceAt_reference (fold : Spec.Pi2.Fold)
   simp only [Spec.Recursion.reference] at hiv hc hcalls ⊢
   simp only [Spec.Recursion.instanceAt, Spec.Recursion.layoutAt, hGraph, hiv, hc, hcalls]
 
-/-- **Every end theorem of `formal/`** (`Security.EipTheorems`), given the evaluated checks and the two assumptions. -/
+/-- **Every end theorem of `formal/`** (`Security.EipTheorems`), given the evaluated checks and the assumption. -/
 theorem theorems_hold (h : Hypotheses) :
     Security.EipTheorems LeanPcs.pcsExtractor LeanPcs.Zk.zkSimulator Membership.Soundness.membershipExtractor
       Membership.Zk.Compose.simulator (Pi1.Sound.extractor LeanPcs.pcsExtractor Pi1.Sound.decode)
@@ -148,7 +145,7 @@ theorem theorems_hold (h : Hypotheses) :
   pi1RecordedKnowledgeSoundness := Recursion.Recorded.recordedKnowledgeSoundness
   pi1Completeness := Pi1.Complete.completeness
   recursionKnowledgeSoundness fold := Recursion.knowledgeSoundness_of_checks
-    (Pi2.Sound.checks (h.setupUniform fold) (h.setup fold)) _
+    (Pi2.Sound.checks_of (Pi2.Complete.setupCheck_all (h.witnessUniform fold) (h.witness fold))) _
   recursionCompleteness
     | .values => Recursion.Complete.completeness (h.witnessUniform .values) (h.witness .values)
     | .block => Recursion.Complete.completeness_block (h.witnessUniform .block) (h.witness .block)

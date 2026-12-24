@@ -7,12 +7,12 @@ public import Recursion.Complete.Needs.ChainBlockProb
 /-!
 # The recursion's completeness, from the evaluated checks
 
-`deployed_of`: a fold's deployments' circuit facts (`Deployed`) from the soundness side's evaluated `setupCheck` at
-every π1 setup commitment (its layout's check gives the fold, the three hash reads and the rows; its block check the
+`deployed_of`: a fold's deployments' circuit facts (`Deployed`) from soundness's `Pi2.Sound.setupCheck` at every π1
+setup commitment (`Pi2.Complete.setupCheck_all`; its layout's check gives the fold, the three hash reads and the rows; its block check the
 block fold's condition). **`completeness`**: the recursion's completeness at D8t (`Security.Recursion.Completeness
 .values`, at its bound: `proposedBound_eq`) given the witness check's uniformity in π1's setup commitment
-(`Pi2.Complete.WitnessUniform`, assumed as soundness assumes `SetupUniform`), the check evaluated at the deployed setup
-commitments (`lake exe pi2-witness-check`); π1's honest prover's facts are proved (`pi1Honest`). **`completeness_block`**: the
+(`Pi2.Complete.WitnessUniform`, assumed), the check evaluated at the deployed setup commitments
+(`lake exe pi2-witness-check`); π1's honest prover's facts are proved (`pi1Honest`). **`completeness_block`**: the
 same at S32's block fold, from the same hypotheses: the block fold's algebra (`Pi2.Complete.algebraFactsBlock`), the
 honest witness's polynomial nonzero (`witnessNonzero_block`) and the chain's bound there (`chainNeeds_block`) are
 proved.
@@ -47,22 +47,10 @@ theorem deployed_of {F : Fold} (h : ∀ d ∈ deployments F, ∀ s, Pi2.Sound.se
   exact ⟨fun d hd st ↦ Pi2.Sound.facts_of (h d hd st.pi1), fun d hd s ↦ (hl d hd s).1,
     fun d hd s ↦ (hl d hd s).2.1, fun d hd s ↦ (hl d hd s).2.2.1, fun d hd s ↦ (hl d hd s).2.2.2⟩
 
-/-- `witnessCheck` at every π1 setup commitment of a fold, from its uniformity and its values at the deployed ones. -/
-theorem witnessCheck_all {F : Fold} (hu : Pi2.Complete.WitnessUniform F)
-    (he : ∀ p ∈ Pi2.Sound.deployedSetups F, Pi2.Complete.witnessCheck p.1 p.2 = true) :
-    ∀ d ∈ deployments F, ∀ s, Pi2.Complete.witnessCheck d s = true := by
-  intro d hd s
-  rcases List.mem_cons.mp hd with rfl | hd
-  · exact (hu _ List.mem_cons_self s).trans (he _ List.mem_cons_self)
-  · rcases List.mem_singleton.mp hd with rfl
-    have hm : (Spec.Recursion.bench8 F, Spec.Pi1.Data.setupBench8) ∈ Pi2.Sound.deployedSetups F := by
-      simp [Pi2.Sound.deployedSetups]
-    exact (hu _ hm s).trans (he _ hm)
-
 /-- **The deployments' circuit facts** of a fold from the witness check at every π1 setup commitment. -/
 theorem deployed_of_witness {F : Fold} (hu : Pi2.Complete.WitnessUniform F)
     (he : ∀ p ∈ Pi2.Sound.deployedSetups F, Pi2.Complete.witnessCheck p.1 p.2 = true) : Deployed F :=
-  deployed_of fun d hd s ↦ ((Bool.and_eq_true _ _).mp (witnessCheck_all hu he d hd s)).1
+  deployed_of (Pi2.Complete.setupCheck_all hu he)
 
 /-- **The recursion's completeness at D8t**: given the witness check's uniformity in π1's setup commitment, its values
 at the deployed setup commitments (evaluated), an adversary of at most `Q` calls makes

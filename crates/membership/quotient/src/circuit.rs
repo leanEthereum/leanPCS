@@ -29,7 +29,7 @@
 //! three shapes in turn ([`RandomShape`]). The earlier membership protocol (`docs/membership.md`) filled
 //! them with random words; v5z makes them, as every row from [`Circuit::used_rows`] on, padding rows
 //! ([`crate::v5z::circuit`]). They stay in the circuit's wiring, which its Lean transcription reads
-//! (`examples/dump_circuit.rs`).
+//! (`formal/Spec/Membership/Circuit.lean`).
 
 use primitives::field::F64;
 use primitives::hash::{PI, RC, RHO, ROUNDS, STATE_LANES};

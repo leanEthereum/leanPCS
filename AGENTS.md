@@ -35,9 +35,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
   from the Rust and checked against it), their end statements (`Security`) and proves them all
-  (`EipFormal.theorems_hold`), on leanPCS's own Lean (vendored from leanVM `3f48028f`), given six evaluated checks of
-  the deployed data and two named assumptions (`SetupUniform`, `WitnessUniform`: π2's checks do not depend on π1's
-  setup commitment); the list is in the README's "What is proved".
+  (`EipFormal.theorems_hold`), on leanPCS's own Lean (vendored from leanVM `3f48028f`), given five evaluated checks of
+  the deployed data and one named assumption (`WitnessUniform`: π2's checks do not depend on π1's setup commitment);
+  the list is in the README's "What is proved".
 
 ## What the implementation adds to the EIP draft
 
@@ -221,8 +221,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 
 ## Remaining
 
-- **The Lean**: `SetupUniform` and `WitnessUniform` are assumed, not proved; the evaluated checks run as compiled
-  code, not in the kernel.
+- **The Lean**: `WitnessUniform` is assumed, not proved; the evaluated checks run as compiled code, not in the
+  kernel.
 - Membership: the prover's memory toward 2 GiB (the index and the working buffer at `T`'s commitment).
 - leanVM: capacity past 400 signatures (π2's circuit at 97.1% of `2^24` there).
 

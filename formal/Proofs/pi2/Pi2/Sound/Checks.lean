@@ -12,11 +12,9 @@ of one evaluable check at that setup commitment (`setupCheck`: the compiled circ
 its layout's, `layoutCheck`, and with the block fold the view's `blockDiagonal`, `blockCheck`), `σ`'s setup words taking the layout's tags (`sigmaPolyOf_eval_omega`):
 `checks_of`.
 
-The check is evaluated at the deployed setup commitments (`deployedSetups`, `lake exe pi2-checks`). It is **not**
-proved uniform in the setup commitment: the compiled circuit depends on it through constants (π1's contract IV, which
-the seed's hash reads, and the setup claim's root and out-of-domain answer, which the claim's hash reads), which the
-compiler lays out as fresh zeros and packed ones, so the layout's rows and `σ` move with their bits.
-`SetupUniform` states it, as a hypothesis: `checks` discharges `Checks` from it and the evaluated checks.
+The check is a part of the completeness side's `Pi2.Complete.witnessCheck`, which is evaluated at the deployed setup
+commitments (`deployedSetups`) and assumed uniform in the setup commitment (`Pi2.Complete.WitnessUniform`); from
+them `Pi2.Complete.setupCheck_all` gives `checks_of`'s hypothesis.
 -/
 
 @[expose] public section
@@ -154,26 +152,9 @@ benchmark's. -/
 def deployedSetups (fold : Fold) : List (Spec.Recursion.Deployment × LeanPcs.Commitment) :=
   [(Spec.Recursion.reference fold, Spec.Pi1.Data.setupReference), (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8)]
 
-/-- **The check is uniform in π1's setup commitment** (not proved; see the module's docstring): at each deployment,
-its value at every setup commitment is its value at the deployed one. -/
-def SetupUniform (fold : Fold) : Prop := ∀ p ∈ deployedSetups fold, ∀ s, setupCheck p.1 s = setupCheck p.1 p.2
-
-/-- **`Checks` from the uniformity and the checks evaluated at the deployed setup commitments.** -/
-theorem checks {fold : Fold} (hu : SetupUniform fold) (he : ∀ p ∈ deployedSetups fold, setupCheck p.1 p.2 = true) :
-    Checks fold streamCells := by
-  refine checks_of fun d hd s ↦ ?_
-  rcases List.mem_cons.mp hd with rfl | hd
-  · exact (hu _ List.mem_cons_self s).trans (he _ List.mem_cons_self)
-  · rcases List.mem_singleton.mp hd with rfl
-    have hm : (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8) ∈ deployedSetups fold := by simp [deployedSetups]
-    exact (hu _ hm s).trans (he _ hm)
-
 end Pi2.Sound
 
 /-- info: 'Pi2.Sound.checks_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi2.Sound.checks_of
-
-/-- info: 'Pi2.Sound.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Sound.checks
 
 end
