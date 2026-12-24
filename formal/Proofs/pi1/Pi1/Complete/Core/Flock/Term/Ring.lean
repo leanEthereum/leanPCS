@@ -255,6 +255,24 @@ theorem ringInnerHolds_honest (L : StackLayout) (rm : List E) (V off : ℕ) (MP 
   refine Finset.sum_congr rfl fun k _ ↦ congrArg _ (Finset.sum_congr rfl fun x hx ↦ ?_)
   simp only [stkOf, hq x (Finset.mem_range.mp hx)]
 
+/-- **Flock's relation holds on `C1` at a shape** (`layoutOf shape .c1`, `q_flock` at `qfOff`, `Pi1.Ids.qfBlock`), the
+batch of at most 64 variables, `c` of `κ` coordinates. -/
+theorem ringInnerHolds_dep (D : Dep) (hV : batchV D.shape ≤ 64) (rm MP : List E) (a : Array K) (z : Array UInt64)
+    (new c : List E) (hnew : new.length = 11) (hrm : rm.length = 6) (hc : c.length = D.κ)
+    (hMPt : MP.take (11 + D.κ) = new.reverse ++ c)
+    (hq : ∀ x < 2 ^ (11 + D.κ), a.getD (qfOff D.shape + x) 0 = K.ofLane z[x]!) :
+    RingInnerHolds (Pi1.Ids.layoutOf D.shape .c1) rm (batchV D.shape) a MP
+      (targetE (new.foldl foldTop (zFold z (eqTable c))).toList rm) := by
+  have hb := qfBlock D
+  have e : _root_.KeccakVm.kWords + D.κ = 11 + c.length := by rw [hc]
+  have hl := hb.limbs
+  have ha := hb.aligned
+  have hi := hb.inside
+  rw [e] at hl ha hi
+  rw [← hc] at hMPt hq
+  exact ringInnerHolds_honest _ rm _ (qfOff D.shape) MP a z new c hnew hrm hV (limbsSmall_of D.shape hV .c1)
+    hl ha hi (layoutVars D.shape .c1) hMPt hq
+
 end Pi1.Complete.FlockCore
 
 end
@@ -270,3 +288,7 @@ end
 /-- info: 'Pi1.Complete.FlockCore.ringInnerHolds_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi1.Complete.FlockCore.ringInnerHolds_honest
+
+/-- info: 'Pi1.Complete.FlockCore.ringInnerHolds_dep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Complete.FlockCore.ringInnerHolds_dep
