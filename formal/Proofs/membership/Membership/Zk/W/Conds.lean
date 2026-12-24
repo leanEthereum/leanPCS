@@ -103,6 +103,17 @@ theorem vanishingLane_mem' {Y : Set K} (h : vanishingLane Y ≠ 0) :
     exact hex.choose_spec.1
   · exact absurd (by simp [vanishingLane, hex]) h
 
+/-- **(N1′) from the fold challenges**: when every fold challenge is outside `K`, the weights
+`eq(α_B, ·)` of the groups of `D` (the first four) span `E` over `K`. -/
+theorem spanD_of_notK {α : Fin 6 → E} (hα : ∀ b, α b ∉ Set.range (algebraMap K E)) (x : E) :
+    ∃ V : (Fin 5 → Bool) → K, (∀ v, inD v = false → V v = 0) ∧ mleK V (αB α) = x := by
+  obtain ⟨V, hV⟩ := lowExt_surjective (r := 2) (e := 5) (by norm_num) (αB α) (b₁ := 0) (b₂ := 1)
+    (by decide) (hα _) (hα _) (fun b _ ↦ ne_one_of_notMem (hα _)) x
+  refine ⟨lowExt 2 (by norm_num) V, fun v hv ↦ ?_, hV⟩
+  by_contra hne
+  have h4 : bitsToNat v < 4 := by simpa using lt_of_lowExt_ne_zero hne
+  simp [inD, gD, h4] at hv
+
 /-- **The conditions of `W`'s pruned cancelling masks hold outside the bad challenges**: for a
 point that hides the data in `W`'s layout, fold challenges of level `0` and an out-of-domain point
 with no coordinate in `K`, and query positions that give fewer than `2^lowBits` points. -/
@@ -136,14 +147,7 @@ theorem wconds_of_not_bad {e : ℕ} (he : 12 ≤ e) (he' : e + 7 ≤ 64) (p : Ve
     · rintro y ⟨q, hq, rfl⟩
       simpa using ⟨q, hq, rfl⟩
   · -- (N1′)
-    intro x
-    obtain ⟨V, hV⟩ := lowExt_surjective (r := 2) (e := 5) (by norm_num)
-      (αB fun b : Fin 6 ↦ αs.getD b 0) (b₁ := 0) (b₂ := 1) (by decide) (hαK' _) (hαK' _)
-      (fun b _ ↦ ne_one_of_notMem (hαK' _)) x
-    refine ⟨lowExt 2 (by norm_num) V, fun v hv ↦ ?_, hV⟩
-    by_contra hne
-    have h4 : bitsToNat v < 4 := by simpa using lt_of_lowExt_ne_zero hne
-    simp [inD, gD, h4] at hv
+    exact spanD_of_notK hαK'
   · -- (N2)
     intro x
     obtain ⟨b₁, b₂, hb, h₁, h₂⟩ := exists_two_notK_six (by omega) p hp

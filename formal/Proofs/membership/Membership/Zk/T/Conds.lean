@@ -82,14 +82,7 @@ theorem tconds_of_not_bad (hd : 12 ≤ d) {c₁ c₂ : E} (hkc : eKap c₁ c₂ 
       obtain ⟨q, hq, rfl⟩ := hsub hy
       simpa using ⟨q, hq, rfl⟩
   · -- (N1′)
-    intro x
-    obtain ⟨V, hV⟩ := lowExt_surjective (r := 2) (e := 5) (by norm_num)
-      (αB fun b : Fin 6 ↦ αs.getD b 0) (b₁ := 0) (b₂ := 1) (by decide) (hαK' _) (hαK' _)
-      (fun b _ ↦ ne_one_of_notMem (hαK' _)) x
-    refine ⟨lowExt 2 (by norm_num) V, fun v hv ↦ ?_, hV⟩
-    by_contra hne
-    have h4 : bitsToNat v < 4 := by simpa using lt_of_lowExt_ne_zero hne
-    simp [inD, gD, h4] at hv
+    exact spanD_of_notK hαK'
   · -- (N2)
     intro x
     obtain ⟨b₁, b₂, hb, h₁, h₂⟩ := exists_two_notK_six (by omega) p hp

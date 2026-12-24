@@ -193,7 +193,8 @@ theorem colFun_eq_fill {A A₀ : Array K} (a b : PadRow index → K)
     (ha : ∀ i : PadRow index, A.getD (2 * (index.circuit.usedRows + i.val)) 0 = a i)
     (hb : ∀ i : PadRow index, A.getD (2 * (index.circuit.usedRows + i.val) + 1) 0 = b i) :
     ∀ y ∈ halfDomain (index.circuit.logRows + 1),
-      colFun (index.circuit.logRows + 1) A y = fill (padPoint index) (colFun (index.circuit.logRows + 1) A₀) a b y := by
+      colFun (index.circuit.logRows + 1) A y =
+        fill (padPoint index) (colFun (index.circuit.logRows + 1) A₀) a b y := by
   intro y hy
   obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hy
   rw [Finset.mem_range] at hj
