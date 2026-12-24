@@ -119,7 +119,6 @@ theorem sumcheckFold_length (eqs : List (Option E)) (rounds : List (List E × E)
     | cons a l ih => intro acc; rw [List.foldl_cons, ih]; simp; omega
   unfold sumcheckFold
   simp only [Array.length_toList, key, List.size_toArray, List.length_nil, zero_add]
-  rfl
 
 /-- **Flock's point from its reads** is `11 + κ` long. -/
 theorem flockOutE_length (κ : ℕ) (c' : E) (coset : List E) (z : E) (zc : List (List E × E)) (vab : List E)
@@ -130,7 +129,9 @@ theorem flockOutE_length (κ : ℕ) (c' : E) (coset : List E) (z : E) (zc : List
     simp [length_squaresE, Spec.Pi1.fixedChallenges, keccakR1csLogSize, skip, nFixedChallenges]; omega
   unfold flockOutE
   simp only [List.length_append, List.length_reverse, List.length_drop, sumcheckFold_length, List.length_zip,
-    List.length_replicate, hl, hzc, hlc, lincheckRounds, Keccak.logSize, packing, skip, qflockRowBits]
+    List.length_replicate, hzc, hlc]
+  rw [hl]
+  simp only [lincheckRounds, Keccak.logSize, packing, skip, qflockRowBits]
   omega
 
 /-- **Flock's verifier ends well**, its point `11 + κ` long. -/
@@ -154,6 +155,7 @@ def NfOut (shape : Shape) (pw : List E) (out : RelsOut E) : Prop :=
     (ood2 : E) (pointDraw vals late : List E), fl.1.length = qflockRowBits + kappa shape ∧
       out = outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late
 
+set_option maxRecDepth 100000 in
 /-- **The normal form ends well.** -/
 theorem nfRels_ends (shape : Shape) (pw : List E) : Ends (nfRels shape pw) (NfOut shape pw) := by
   unfold nfRels
@@ -164,12 +166,17 @@ theorem nfRels_ends (shape : Shape) (pw : List E) : Ends (nfRels shape pw) (NfOu
       pure ((List.range (r + 1)).map fun b ↦ eBits count b 1)) r) fun _ ↦ True := fun r ↦
     (ends_nextInteger 4).bind fun _ _ ↦ (ends_requireZero _).bind fun _ _ ↦ (ends_requireZero _).bind fun _ _ ↦
       Ends.pure trivial
-  exact (ends_mapM hcount _).bind fun countBits _ ↦ ends_nextRoot.bind fun root1 _ ↦
-    ends_nextScalar.bind fun ood1 _ ↦ (ends_sampleWide 4).bind fun bus _ ↦
-    (ends_verifyWalked _ _).bind fun fl hfl ↦ ends_nextRoot.bind fun root2 _ ↦ ends_nextScalar.bind fun ood2 _ ↦
-    (ends_sampleWide 5).bind fun pointDraw _ ↦ (ends_nextScalars _).bind fun vals _ ↦
-    (ends_sampleWide 4).bind fun late _ ↦
-      Ends.pure ⟨countBits, root1, ood1, bus, fl, root2, ood2, pointDraw, vals, late, hfl, rfl⟩
+  refine (ends_mapM hcount _).bind fun countBits _ ↦ ?_
+  refine ends_nextRoot.bind fun root1 _ ↦ ?_
+  refine ends_nextScalar.bind fun ood1 _ ↦ ?_
+  refine (ends_sampleWide 4).bind fun bus _ ↦ ?_
+  refine (ends_verifyWalked _ _).bind fun fl hfl ↦ ?_
+  refine ends_nextRoot.bind fun root2 _ ↦ ?_
+  refine ends_nextScalar.bind fun ood2 _ ↦ ?_
+  refine (ends_sampleWide 5).bind fun pointDraw _ ↦ ?_
+  refine (ends_nextScalars _).bind fun vals _ ↦ ?_
+  refine (ends_sampleWide 4).bind fun late _ ↦ ?_
+  exact Ends.pure ⟨countBits, root1, ood1, bus, fl, root2, ood2, pointDraw, vals, late, hfl, rfl⟩
 
 /-- **The prefix ends well** at a valid shape. -/
 theorem reduceRels_ends (shape : Shape) (hv : shape.validate = true) (pw : List E) :
@@ -276,7 +283,7 @@ theorem heapRels_safe {S : Shape} (hM : MainShape S) (hH : HeapOK S) (pw alphas 
     · rw [zero_add] at h1
       have he : (chunks (constraintCount S)).getD i 0 < nD S := hH.cq _ (getD_mem' hi)
       refine tplaced_of (by rw [h1]; exact colIn_cq hi) ?_
-      rw [h1, h2, take_len hM t he.le]
+      rw [h1, h2, wtake_length S t he.le]
       exact le_refl _
   · rw [blockRelE_eq] at *
     have hb : bi.1 ∈ S.heap.blocks := List.fst_mem_of_mem_zipIdx hbi
@@ -305,7 +312,7 @@ theorem heapRels_safe {S : Shape} (hM : MainShape S) (hH : HeapOK S) (pw alphas 
         simp [blockSizes, leafChunkOf] at hi
       have he : (blockSizes bi.1).getD i 0 < nD S := hH.sizes _ hb _ (getD_mem' hi)
       refine tplaced_of (by rw [h1]; exact colIn_leaf (leafChunk_mem hbi hu) hi) ?_
-      rw [h1, h2, take_len hM t he.le]
+      rw [h1, h2, wtake_length S t he.le]
       show (blockSizes (S.heap.blocks.getD bi.2 default)).getD i 0 ≤ _
       rw [Pi1.Ids.getD_of_mem_zipIdx default hbi]
 
@@ -317,7 +324,7 @@ theorem ringRel_safe {S : Shape} (t : E) (fp : List E) (hfp : fp.length = qflock
   · exact Or.inr (Or.inr rfl)
   · cases hj
   · rfl
-  · refine ⟨⟨false, by simp [columnsOf, c1Columns, colV]⟩, ?_⟩
+  · refine ⟨⟨false, by simp [columnsOf, c1Columns, colV, Column.commitment]⟩, ?_⟩
     show S.heights.getD opSha3 0 + qflockRowBits ≤ fp.length
     rw [hfp, kappa]
     omega
@@ -425,17 +432,24 @@ theorem mergeSafe_of_ok {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) (pw
   obtain ⟨countBits, root1, ood1, bus, fl, root2, ood2, pointDraw, vals, late, hfl, rfl⟩ := this
   exact outRelsE_facts hs pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late hfl
 
+theorem relsWith_run (π : KeccakState → Id KeccakState) (shape : Shape) (iv publicInput stream : Bytes) :
+    Id.run (relsWith π shape iv publicInput stream) = Id.run (runC (reduceRels shape (publicWords publicInput) :
+      ChannelM Id (RelsOut E)) π (Id.run (KeccakChannel.initWith π Spec.Pi1.name iv publicInput stream))) := rfl
+
 /-- **The prefix's facts on a stream** (`relsWith`, as `HazardRun` reads it). -/
 theorem prefixFacts_of_relsWith {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) (π : KeccakState → Id KeccakState)
     (iv publicInput stream : Bytes) (out : RelsOut E)
     (h : (Id.run (relsWith π shape iv publicInput stream)).1 = .ok out) : PrefixFacts shape out :=
-  mergeSafe_of_ok hs _ π _ (Id.run (relsWith π shape iv publicInput stream)).2 out (by rw [← h]; rfl)
+  mergeSafe_of_ok hs (publicWords publicInput) π (Id.run (KeccakChannel.initWith π Spec.Pi1.name iv publicInput stream))
+    _ out ((relsWith_run π shape iv publicInput stream).symm.trans (Prod.ext h rfl))
 
 /-- **On a stream, the prefix fails only by exhausting it** (`relsWith`), at a valid shape. -/
 theorem relsWith_error {shape : Shape} (hv : shape.validate = true) (π : KeccakState → Id KeccakState)
     (iv publicInput stream : Bytes) (e : Error)
     (h : (Id.run (relsWith π shape iv publicInput stream)).1 = .error e) : e = .streamExhausted :=
-  reduceRels_error shape hv _ π _ (Id.run (relsWith π shape iv publicInput stream)).2 e (by rw [← h]; rfl)
+  reduceRels_error shape hv (publicWords publicInput) π
+    (Id.run (KeccakChannel.initWith π Spec.Pi1.name iv publicInput stream)) _ e
+    ((relsWith_run π shape iv publicInput stream).symm.trans (Prod.ext h rfl))
 
 end Pi1.Hazard
 
