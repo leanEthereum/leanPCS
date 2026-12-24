@@ -52,7 +52,15 @@ public import LeanVM.Pcs.Natural
 public import Common.MonadMorphism
 
 /-!
-# TODO docstring
+# Honest runs and staged games
+
+What the completeness proofs share: the honest provers and verifiers through a monad morphism (`forIn_natural`,
+`verifyBytesWith_natural`, `blockProvesWith_natural`); a computation of coins and forward calls (`FComp`, embedded in
+the model by `embed`) run against the lazily sampled permutation is its run at any function agreeing with the final
+edges (`evalAt`, **`bridge`**); staged games in `ExceptT`, each stop named: `someOr`, `AlwaysE` (every stop satisfies a
+predicate), `AlwaysR` (with the transcript), `AlwaysOk`, the costs `CostE`, the merge `mergeE`; a game's probability
+compared step by step on the lazy permutation (`Pr_runFrom_bind_mono_always`); the honest frame's facts
+(`wellFormed_claimBytes`, `pcsStatement_length`, `toPoint_eq`).
 -/
 
 @[expose] public section
@@ -64,7 +72,7 @@ set_option linter.unreachableTactic false
 
 namespace PcsUse.Honest
 
-/-! ## From `Membership.Completeness.Natural` -/
+/-! ## Through a monad morphism -/
 
 section
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
@@ -103,7 +111,7 @@ theorem blockProvesWith_natural (pcsStatementOf : List Bytes → m Bytes) (state
 
 end
 
-/-! ## From `Membership.Completeness.Frame` -/
+/-! ## The honest frame -/
 
 section
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
@@ -146,7 +154,7 @@ theorem wellFormed_claimBytes {shape : LeanPcs.Shape} (hv : shape.Valid) (c : Le
 
 end
 
-/-! ## From `Membership.Completeness.Run` -/
+/-! ## Runs at a function -/
 
 section
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
@@ -171,7 +179,7 @@ section Walk
 end Walk
 end
 
-/-! ## From `Membership.Completeness.Bridge` -/
+/-! ## The lazy permutation at a function -/
 
 section
 open OracleComp OracleSpec
@@ -272,7 +280,7 @@ theorem bridge {α : Type} (g : KeccakState → KeccakState) :
 
 end
 
-/-! ## From `Membership.Completeness.Experiment` -/
+/-! ## Embedded computations -/
 
 section
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
@@ -303,7 +311,7 @@ theorem evalAt_fwdF (g : KeccakState → KeccakState) (x : KeccakState) : evalAt
 
 end
 
-/-! ## From `Membership.Completeness.Staged` -/
+/-! ## Staged runs -/
 
 section
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
@@ -384,7 +392,7 @@ def mergeE {α : Type} : Except α α → α
 
 end
 
-/-! ## From `Membership.Completeness.Opening` -/
+/-! ## Comparing staged games -/
 
 section
 open OracleComp OracleSpec
@@ -446,7 +454,7 @@ theorem alwaysE_someOr (x : Rpm.Comp (Option α)) {e : ε} {P : ε → Prop} (h 
 end SomeOr
 end
 
-/-! ## From `Membership.Completeness.Costs` -/
+/-! ## Costs and refusals -/
 
 section
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
@@ -540,7 +548,7 @@ theorem costE_bind_always {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rp
 end CostE
 end
 
-/-! ## From `Membership.Completeness.Hits` -/
+/-! ## Stops with the transcript -/
 
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
@@ -611,7 +619,7 @@ end AlwaysR
 open Classical in
 end
 
-/-! ## From `Membership.Completeness.Bound` -/
+/-! ## Stops that never happen -/
 
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
@@ -634,7 +642,7 @@ theorem alwaysE_lift_bind {ε α β : Type} (c : Rpm.Comp α) {f : α → Except
 
 end
 
-/-! ## From `Membership.Completeness.End` -/
+/-! ## Probabilities -/
 
 section
 open OracleComp OracleSpec

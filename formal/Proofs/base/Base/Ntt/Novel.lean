@@ -14,7 +14,14 @@ public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 
 /-!
-# TODO docstring
+# The novel basis
+
+The novel basis at level `s` over `k` digits: `X_j = Π_{bit i of j} w_{s+i}` (`w_k = digitPoly k`), and
+`nov s k f = Σ_{j < 2^k} f_j X_j` (`basisAt`, `nov`); with `w_s² = w_{s+1} + w_s` (characteristic two): `nov_split`,
+`natDegree_nov_lt`, `coeff_nov_top`, `mul_nov` (the product by `w_s`, `mulCoeff`; `mulX_getD`: the statement's `mulX`),
+`tablePoly_cube`. Then the transform as a novel-basis polynomial: `nov_eval_K`, `values_getD_nov_K` (and `_E`):
+`values m o c` holds `nov 0 m c` at the points `o + B(p)`, and `coefficients m o v` interpolates `v` there
+(`nov_coefficients_K`, `_E`).
 -/
 
 @[expose] public section
@@ -23,7 +30,7 @@ set_option linter.unusedSectionVars false
 
 namespace Base.Novel
 
-/-! ## From `Membership.Completeness.Quotient.Novel` -/
+/-! ## The novel basis -/
 
 section
 open Finset Polynomial QuotientSecurity
@@ -276,7 +283,7 @@ theorem mulX_getD (a : Array F) {j : ℕ} (hj : j < a.size) :
 end Poly
 end
 
-/-! ## From `Membership.Completeness.Quotient.Coset` -/
+/-! ## The transform as a novel-basis polynomial -/
 
 section
 open Finset Polynomial QuotientSecurity

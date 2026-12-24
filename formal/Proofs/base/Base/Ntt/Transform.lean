@@ -7,7 +7,15 @@ public import Base.Kc3.Cantor
 public import Mathlib
 
 /-!
-# TODO docstring
+# The additive transform is the novel-basis evaluation
+
+`Spec.Membership.values m offset c` (`crates/membership/quotient/src/domain.rs`, `values`; π1's and π2's provers use the
+same transform) takes the `2^m` novel-basis coefficients `c` of a polynomial to its values at `offset + point i`, one
+butterfly layer per basis vector, and `coefficients` undoes it:
+
+* `values_coefficients_K` (and `_E`): on `2^m` entries `values` undoes `coefficients`, at any offset;
+* `values_getD_K` (and `_E`): entry `p < 2^m` of `values m offset c` is `Σ_j c_j X_j(offset + point p)`
+  (`X_j = ∏_{bit t of j} w_t`, `w_t = S^t`), the basis being a Cantor basis.
 -/
 
 @[expose] public section
@@ -16,7 +24,7 @@ set_option linter.unusedSectionVars false
 
 namespace Base.Ntt
 
-/-! ## From `Membership.Claims.Ntt` -/
+/-! ## The transform -/
 
 section
 open LeanVM.Parameters Spec.Membership QuotientSecurity Finset

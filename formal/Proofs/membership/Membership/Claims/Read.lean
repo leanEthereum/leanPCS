@@ -238,13 +238,15 @@ noncomputable def index
   sigmaV := tablePoly svTab
   hu r j := by
     rw [pos_eq r j, ← zero_add (point _), suTab_eq,
-      Ntt.tablePoly_coefficients (Base.Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_fst_size _) (pos_lt r j),
+      Ntt.tablePoly_coefficients (Base.Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_fst_size _)
+        (pos_lt r j),
       sigmaValues_fst_getD 22 _ (by have := pos_lt r j; norm_num at this ⊢; omega), ← idx_uCell r j,
       ← hσ (Membership.F1.uCell (params wiring) r j)]
     exact (params_ℓ _).symm
   hv r j := by
     rw [pos_eq r j, ← zero_add (point _), svTab_eq,
-      Ntt.tablePoly_coefficients (Base.Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_snd_size _) (pos_lt r j),
+      Ntt.tablePoly_coefficients (Base.Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_snd_size _)
+        (pos_lt r j),
       sigmaValues_snd_getD 22 _ (by have := pos_lt r j; norm_num at this ⊢; omega), ← idx_vCell r j,
       ← hσ (Membership.F1.vCell (params wiring) r j)]
     exact (params_ℓ _).symm

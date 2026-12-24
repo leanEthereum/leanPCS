@@ -38,14 +38,21 @@ public import Security.Membership
 public import Common.Probability
 
 /-!
-# TODO docstring
+# The Keccak-256 chain of a transcript, and costs
+
+The Fiat–Shamir chains of the PIOPs are Keccak-256 sponges over the permutation, their states 32-byte digests and
+their challenges a state's last 24 bytes (`chalOfDigest`, `stateOf`, `chalOf`). A Keccak-256 call computed in a game is
+a run of its transcript (`KRun`, `always_recorded_keccak`); the bad states and answers are few (`card_chalOf_eq_le`,
+`card_stateOf_eq_le`, `card_stateBad_le`); a message's first answer (`Born`); a fresh bad answer is monotone in the bad
+set and the transcript (`freshBad_mono`, `freshBad_of_take`). And the query costs of composed computations
+(`cost_bind`, `cost_mapM`, …).
 -/
 
 @[expose] public section
 
 namespace PcsUse.Chain
 
-/-! ## From `Membership.Soundness.Games` -/
+/-! ## Costs -/
 
 section
 open OracleComp OracleSpec
@@ -103,7 +110,7 @@ theorem cost_mapM {α β : Type} (f : α → Rpm.Comp β) {b : ℕ} :
 
 end
 
-/-! ## From `Membership.Soundness.Chals` -/
+/-! ## Challenges -/
 
 section
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
@@ -114,7 +121,7 @@ def chalOfDigest (h : Digest256) : E := elementOfBytes ((KeccakHash.digestBytes 
 
 end
 
-/-! ## From `Membership.Soundness.Runs` -/
+/-! ## Keccak-256 runs -/
 
 section
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
@@ -146,7 +153,7 @@ theorem always_recorded_keccak (x : Bytes) :
 
 end
 
-/-! ## From `Membership.Soundness.ChainBad` -/
+/-! ## Bad states and answers -/
 
 section
 attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
@@ -252,7 +259,7 @@ theorem card_stateBad_le (H : Evals) (m : Bytes) :
 
 end
 
-/-! ## From `Membership.Soundness.ChainWords` -/
+/-! ## Fresh answers -/
 
 section
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol

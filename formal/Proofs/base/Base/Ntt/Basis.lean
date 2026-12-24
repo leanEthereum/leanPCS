@@ -11,7 +11,12 @@ public import Base.Kc3.Cantor
 public import Mathlib
 
 /-!
-# TODO docstring
+# The statement's Cantor basis, and cube points as numbers
+
+`Spec.Membership.beta` (`crates/membership/quotient/src/domain.rs`, `beta_ext`) is a Cantor basis (`isCantorBasis`, by
+kernel evaluation; `cB`), so `point` is injective below `2^36` (`point_injOn'`) and `point n` is the sum of the basis
+vectors at `n`'s bits (`point_eq_cB`). `cubeIdx b = Σ_{b k} 2^k`, the number whose bits are `b`, and its inverse
+`bitsOf`; the sum over the cube as a sum over numbers (`sum_range_eq_sum_cube'`); a few facts on `digitPoly`, `ofK`.
 -/
 
 @[expose] public section
@@ -21,7 +26,7 @@ set_option maxRecDepth 20000
 
 namespace Base.Ntt
 
-/-! ## From `Membership.F1.Identity` -/
+/-! ## A polynomial over `K` read over `E` -/
 
 section
 open Finset Polynomial
@@ -33,7 +38,7 @@ theorem mapE_eval (p : K[X]) (y : K) :
 
 end
 
-/-! ## From `Membership.F0.Basis` -/
+/-! ## The Cantor basis -/
 
 section
 open Finset Polynomial
@@ -113,7 +118,7 @@ theorem point_two_mul_add_one (H : ℕ) : point (2 * H + 1) = point (2 * H) + 1 
 
 end
 
-/-! ## From `Membership.Claims.Cube` -/
+/-! ## Cube points as numbers -/
 
 section
 open Finset
@@ -178,7 +183,7 @@ theorem bitsOf_cubeIdx {V : ℕ} (b : Fin V → Bool) : bitsOf V (cubeIdx b) = b
 
 end
 
-/-! ## From `Membership.Claims.Mle` -/
+/-! ## Sums over the cube -/
 
 section
 open Finset
@@ -195,7 +200,7 @@ theorem sum_range_eq_sum_cube' {M : Type*} [AddCommMonoid M] {m : ℕ} (f : ℕ 
 
 end
 
-/-! ## From `Membership.Claims.Setup` -/
+/-! ## `digitPoly`, `ofK`, `point 0` -/
 
 section
 open Finset Polynomial
