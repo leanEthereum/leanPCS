@@ -7,8 +7,9 @@ public import Spec.Pi2.Compile.Keccak
 /-!
 # S32's Keccak-f[1600]: slice rows of 32, χ fused with the next θ
 
-S32 (`crates/leanvm/rec/src/circuit/keccak32.rs`, `Spec.Pi2.Compile.permute32`; `docs/night/s32gas.md` §1): a row is
-one slice `z` of the state, cell `x + 5y` its lane `(x, y)`.
+S32 (`crates/leanvm/rec/src/circuit/keccak32.rs`, `Spec.Pi2.Compile.permute32`): a row is one slice `z` of the state,
+table cell `x + 5y` its lane `(x, y)`. Cells and roles are numbered here in the table's order; the row holds table cell
+`i` at `at32 i` (`Spec.Pi2.Compile.at32`, the block fold's layout), which `Pi2.Circuit.S32Check` reads through.
 
 * The **θ row** of slice `z` (`keccak32/theta`, round 0) holds the input's lanes at `z` and pushes, at role `x + 5y`,
   θ's output `a[x, y] + C[x − 1, z] + C[x + 1, z − 1]`: the column sum `C[x − 1, z]` from its own cells, `C[x + 1, z − 1]`

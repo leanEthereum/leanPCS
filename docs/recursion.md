@@ -6,8 +6,8 @@
 accepts and outputs its three PCS claims, and computes their hashes `h40("leanPCS-claim", c)`. Its contract is the
 PIOP contract of a leanPCS proof frame ([`frame.md`](frame.md)) and returns `pcs_statement` of π1's claims and π2's.
 Two variants of π2's circuit, the same PIOP: **2.a, D8t** (rows of 8 at `N = 2^24`, gas-optimized, the default) and
-**2.b, S32** (rows of 32 at `2^23` with the sumcheck fold, prover-optimized; `PI2_ROWS=32`,
-`compile::S32_LOG_WIDTH`, `verifier::Fold::Sumcheck`). Figures: `AGENTS.md`, "Numbers". Code: `crates/leanvm/rec`
+**2.b, S32** (rows of 32 at `2^23` with the block fold, prover-optimized; `PI2_ROWS=32`,
+`compile::S32_LOG_WIDTH`, `verifier::Fold::Block`). Figures: `AGENTS.md`, "Numbers". Code: `crates/leanvm/rec`
 (`circuit`: the compiler; `pi2`: the PIOP's prover, verifier, contract; `pipeline`; `eval`).
 
 ## 1. π1's verifier as a graph
@@ -101,8 +101,14 @@ digits that save nothing). **Witness**: replayed per proof from a plan made once
 49,152 positions a permutation. **Correctness**, by induction on the rounds: round 0's θ row pulls the previous slice's
 column sums and pushes `θ(A)[x, y, z]`, which `σ` sends through ρπ; a slice row pulls `B_j = ρπ(θ(A_{j−1}))` and ι's
 bit (a `one` slot where `RC_j[z] = 1`, else a spare zero), so its `χ` is `A_j`, its roles `25 + x` push
-`C_{j+1}[x][z]` and its roles `x + 5y` push `θ(A_j)`; the slices' chain is a cycle of rows, not of values. The glue is
-D8t's units, four to a row. 6,359,168 positions of `2^23` at 8 signatures.
+`C_{j+1}[x][z]` and its roles `x + 5y` push `θ(A_j)`; the slices' chain is a cycle of rows, not of values.
+
+**The block layout** (what the block fold of §6 needs: every product a formula reads is of two cells of one half of the
+row, `0 .. 16` or `16 .. 32`). The table's cells are placed in the row by `keccak32::at`: plane-rows 0, 1, 2 (cells
+`0 .. 15`) stay, cell 30 (ι, or a spare) goes to 15, plane-rows 3, 4 to `16 .. 26`, cells `25 .. 30` (the sums, or the
+last round's ι bits) to `26 .. 31`, 31 stays. χ's products are inside a plane-row, so inside a half. The glue is D8t's
+units; an `E` unit is an aligned block of 8 cells, four to a row (a unit of 6 at cells `12 .. 18` would straddle the
+halves): +22,432 positions, 6,381,600 of `2^23` at 8 signatures (+0.35%).
 
 ## 5. Public inputs and the claims hashed
 
@@ -136,11 +142,11 @@ answer are contract constants); `Q` (sixteen slots of `N`, `slot = b_0 + 2 b_1 +
 digits at `(1, 0)` and `(0, 1)`, `G` zero at `(1, 1)`, limbs 0..2, limb code 3 zero; the leading `11N` words
 committed, novel basis).
 
-**Transcript** `leanvm-rec-pi2v10` (2.b: `leanvm-rec-pi2v10-sumcheck`): the seed `keccak256(NAME ‖ IV ‖ resolved
+**Transcript** `leanvm-rec-pi2v10` (2.b: `leanvm-rec-pi2v10-block`): the seed `keccak256(NAME ‖ IV ‖ resolved
 claim)`; π1's claim hashes (five big-endian words each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`;
-then (D8t) the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ`. The IV, a code constant:
+then (D8t) the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (2.b: the block fold's stream, below). The IV, a code constant:
 `keccak("leanvm-rec-iv-v4" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)`
-(`prover::iv`; the digest binds the rows' width, regions, blocks, formulas, `σ`).
+(`prover::iv`; the digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout).
 
 **The verifier at `t`** (`pi2::verifier::reduce`): the digits; the row's cells from the fold values (siblings share a
 product: `ω_{2k+1} = ω_{2k} + 1`); the groups' indicator fractions; `P_v(t) + κ(t) = v_0 + w_m A/B`; `c(α) = C_n/C_d`;
@@ -151,28 +157,38 @@ is the claim on `Q`. One inversion (`w_m Y_1 Y_2 B C_d c_h` nonzero required).
 in `ρ`); the setup at `t`'s digits, value `σ(t)` (the setup honest: exact, no challenge); `Q` at
 `(u, z_0, z_1, y_0, y_1)`, the identity's value.
 
-**2.b's sumcheck fold** (`verifier::reduce_sumcheck`, `prover::sumcheck_fold`). In rows of 32 the 32 fold values cost
-768 B; everything the identity reads of the cells is one number `Θ = X v_0 + Y A(v)`,
-`X = t C_d B (σ(t) + t)`, `Y = t C_d w_m (α + t)`, so `num_1 = w_m c_h C_n B + Θ`. In the fold values
-(`a_k = ĝ(k)`, `ĝ` the multilinear `W`'s claims evaluate at `(·, w_5, …)`), `Θ` is a quadratic form; the stream
-after `t` is a sumcheck of `F(k_1, k_2) = M'(k_1, k_2) a_{k_1} a_{k_2} + L'(k_1) a_{k_1}[k_2 = 0] + Θ_0[k_1 = k_2 = 0]`
-over `{0,1}^{10}`, every round of degree 2 (round 0 sends `c_0, c_1, c_2` and defines `Θ = c_1 + c_2`, the others
-`c_0, c_2`), then `g_i = ĝ(r_i)/eq(0, r_i)` for the point's halves. The last round's check reads the pushes' fraction
-with its atoms substituted (`verifier::pushes_bilinear`) and is affine in `σ(t)`, which is **solved for**, not sent;
-the setup's claim asserts the solution. Claims: `W` at `(r_1, w_5, …)`, the setup, `Q`, `W` at `(r_2, w_5, …)`: seven
-in the statement. Indicators by runs (`verifier::IndicatorRun`): a group's pairs whose roles form a coset `k + R` sum
-to `c_R/Z_R(X)` in `dim R` products.
+**2.b's block fold** (`verifier::reduce_block`, `prover::block_fold`; transcript `leanvm-rec-pi2v10-block`). In rows
+of 32 the 32 fold values cost 768 B; everything the identity reads of the cells is one number `Θ = X v_0 + Y A(v)`,
+`X = t C_d B (σ(t) + t)`, `Y = t C_d w_m (α + t)`, so `num_1 = w_m c_h C_n B + Θ`. The halves of the row are the
+cosets `t + V_4` and `t + β_4 + V_4`, whose 16 cells each are linear in `b(X)_κ = ĝ(κ, X) = a_κ + X (a_κ + a_{κ+16})`
+at `X = w_4` and `w_4 + 1` (`a` the fold values, `ĝ` the multilinear `W`'s claims evaluate at `(·, w_5, …)`). With
+every product in one half (§4), `Θ = Θ⁽⁰⁾(b(w_4)) + Θ⁽¹⁾(b(w_4 + 1)) + Θᶜ`: a sum over the two points of a line.
+With `u(μ)` the row's 32 cells made of `b(w_4 + μ)` (both halves from the same 16 values, each by its own subtree:
+`verifier::block_cells`), `p = (1 + μ) u` on the first half and `μ u` on the second, `q = u`, and the formulas'
+constants weighed `1 + μ` (`verifier::pushes_weighted`),
+
+`P(μ) = X p_0 + Y A(p, q)` is a cubic with `P(0) + P(1) = Θ`
+
+(at `μ = 0` the first half's cells are the true ones and the second half's terms vanish, at `μ = 1` the reverse, and
+the constants' weights add to one). After `t` the stream is `P`'s four coefficients (`Θ = c_1 + c_2 + c_3`), a
+challenge `x`, the 16 values `b(w_4 + x)`, then `ρ`: 20 values. The verifier evaluates `X p_0 + Y A(p, q)` at `μ = x`
+from the 16 values and **solves `P(x) = X p_0 + Y A(p, q)` for `σ(t)`** (it is affine in it; `p_0 = 0` is rejected as
+degenerate); `σ(t)` is not sent, the setup's claim asserts the solution. Claims: `W` at
+`(ρ, ρ², ρ⁴, ρ⁸, w_4 + x, w_5, …)`, value the 16 values' fold (degree 15 in `ρ`), the setup, `Q`: six in the
+statement. Indicators by runs (`verifier::IndicatorRun`): a group's pairs whose roles form a coset `k + R` sum to
+`c_R/Z_R(X)` in `dim R` products. `Spec::with_fold` asserts the layout (`Spec::block_diagonal`).
 
 ## 7. Soundness
 
 As `Q/ε` at `Q = 2^64`, leanPCS's lists `listHi` (`params/leanvm_rec_params.py`). Fix `W`'s and `Q`'s list elements.
 
 1. **The values at `t`.** D8t: `W`'s claim binds the row's cells (degree 7 in `ρ`, `ρ` after them); the setup's
-   claim makes `σ(t)` exact; `κ(t)` is the verifier's. 2.b: the sumcheck's 10 rounds show the `Θ` used is the list
-   element's (`20/|E|`), given the last round with `g_i e_i = ĝ(r_i)`, which `W`'s two claims assert; they must be
-   answered by one list member, which leanPCS's out-of-domain answer gives ([`pcs.md`](pcs.md) §3; without it the
-   `t` round's union over `L_W² L_Q` would give 138.9 bits). Solving for `σ(t)` changes nothing: the verifier accepts
-   iff the check that reads `σ(t)` would with the true value, and the honest setup's claim holds iff the solution is it.
+   claim makes `σ(t)` exact; `κ(t)` is the verifier's. 2.b: `ρ` is drawn after the 16 values and `W`'s claim is a
+   polynomial identity of degree 15 in `ρ`, so the values are `b(w_4 + x)` of `W`'s list element but with `15/|E|`.
+   Then the `σ(t)` the verifier solves for is the one for which the sent `P(x)` equals the true cubic's value at `x`;
+   the setup's claim holds only if it is the true `σ(t)` (the setup is a fixed table), so the sent `P` agrees with the
+   true cubic at `x`, drawn after it: `P` is the true cubic but with `3/|E|`, and `Θ = P(0) + P(1)` is the true `Θ`.
+   One claim on `W`: no term for two claims by one table.
 2. **The identity as polynomials** (`t`): times `c_h²` the claim reads `I(t) = 0` for
    `I = D² H + x Z D A + x² Z³ G + x D R`, fixed before `t`, degree `≤ 4N + 1`.
 3. **The layout lemma**: at `x = 0` every term but `D² H` vanishes, so `H(0) = 0` (unless `α ∈ V ∪ T`); `h' = H/x`
@@ -189,8 +205,8 @@ As `Q/ε` at `Q = 2^64`, leanPCS's lists `listHi` (`params/leanvm_rec_params.py`
 |---|---|---:|---:|
 | copy argument `(α, γ)` | `(2N + 2J + 1)/|E|` over `L_W` | 157.3 | 158.3 |
 | `t`: `I`, degree `≤ 4N + 1` | over `L_W L_Q` | **148.2** | **148.6** |
-| `ρ`: `W`'s fold (D8t, degree 7) / the sumcheck (2.b, `20/|E|`) | over `L_W L_Q` | 171.4 | 169.3 |
-| 2.b: `W`'s two claims by one table | `C(L_W, 2) n/|E|` | | ≈169.1 |
+| 2.b: the block fold's round, degree 3 | `3/|E|` over `L_W L_Q` | | 172.0 |
+| `ρ`: `W`'s fold (D8t, degree 7; 2.b, the half row, degree 15) | over `L_W L_Q` | 171.4 | 169.7 |
 
 **π2: 148.20 bits (D8t), 148.62 (S32).** The circuit binds Keccak-f[1600] exactly (§3, §4). **The composition**:
 off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
@@ -200,17 +216,18 @@ and the recorded graph's merge hazard, `2^16/|E|` a query): **the recursion is �
 signatures (137.63 at 8, 140.77 at 400), π1's narrow batch the limit. Both layers are random-oracle Fiat–Shamir over
 Keccak-256 at 128 bits; the statement at 160.
 
-**Completeness**: nonzero requirements (`t ∉ V`, `Y_1`, `Y_2`, `c_h`, `B`, `C_d`; 2.b also `p̂_0`, `e_1 e_2`), below
+**Completeness**: nonzero requirements (`t ∉ V`, `Y_1`, `Y_2`, `c_h`, `B`, `C_d`; 2.b also `p_0 = (1 + x) u_0`), below
 `2^-160` in all.
 
 ## 8. The contract, gas, capacity
 
 The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contract`): input the resolved claim
 (`0x20 ‖ 0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 464 B: π1's claim hashes 120, `W`'s
-and `Q`'s commitments 128, the 8 fold values and `σ(t)` 216; 2.b 800 B); it reverts on another length, on value, on
-lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six (2.b: seven) claims. Code:
-8,584 B at 8 signatures, 9,787 at 128, 10,102 at 400 (D8t); 18,586 / 18,691 (2.b), under EIP-170. Every frame is
-floor-bound: 570 B and 41,480 gas (D8t), 906 B and 62,984 (2.b), at 8, 128 and 400 signatures alike.
+and `Q`'s commitments 128, the 8 fold values and `σ(t)` 216; 2.b 728 B, its 20 values 480); it reverts on another length, on value, on
+lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code:
+8,584 B at 8 signatures, 9,787 at 128, 10,102 at 400 (D8t); 17,240 / 17,345 / 17,240 (2.b), under EIP-170. Every
+frame is floor-bound: 570 B and 41,480 gas (D8t), 834 B and 58,376 (2.b; standard 57,560 at 8 signatures), at 8, 128
+and 400 signatures alike.
 
 **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (97.1% in D8t); past it the
 compiler drops claim hashes, the last first. `2^22` is out of reach (below one position a bit and round).
@@ -227,9 +244,12 @@ compiler drops claim hashes, the last first. `2^22` is out of reach (below one p
   flipped and random streams. `tests/compile_rejects.rs`, `tests/witness_plan.rs`.
 - `tests/d8t_attacks.rs`: the PIOP in D8t's rows against attacks on the Keccak regions (ι skipped, padding ones,
   constants, a raw change at every role).
-- `tests/pi2.rs` (synthetic circuits, both folds): honest claims hold and their openings verify; a broken copy,
-  formula, hole or public element leaves a false claim; the copy sum from the layout and its negative control;
-  `sumcheck_fold_rejects_a_false_theta`; the contract = the Rust verifier word for word.
+- `tests/pi2.rs` (synthetic circuits of rows of 16, both folds; the block fold's on `synth::small_block`, its products
+  in halves): honest claims hold and their openings verify; a broken copy, formula, hole or public element leaves a
+  false claim; the copy sum from the layout and its negative control; `block_fold_rejects_a_false_theta` (a false
+  `Θ`, a broken witness, both, every value after `t` changed: a false claim each); `P(0) + P(1) = Θ` against the
+  cells' cube formula, with constants and γ in the factors, and a product across the halves breaking it and refused;
+  the contract = the Rust verifier word for word, the degenerate `p_0 = 0` rejected by both.
 - `tests/pi2_real.rs` (ignored; `PI2_VECTOR`, `PI2_ROWS`): `real_gas`; `real_end_to_end` and
   `dropped_claim_end_to_end`: π2's openings verified by `lean_pcs_verifier`, the contract's statement
   `pcs_statement` of exactly the claims the openings prove, `LEANPCS_VERIFIER` accepting with exactly its
