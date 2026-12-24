@@ -136,32 +136,42 @@ def honestOut (shape : Shape) (rels : List (Relation E)) (c1 c2 : LeanPcs.Commit
 
 /-! ## The honest run's stages -/
 
-/-- **The honest run's stages at `g`**: a placed trace in scope, `C1`'s and the setup's commitments at `g`, the seed,
-the writer's states after the bus's draw (`cA`), after Flock (`cF`, its point and slices), after the late draw (`cP`),
-`C2`'s data and commitment. -/
-structure Stages (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) where
+/-- **The honest run to the bus's draw at `g`**: the placed trace, `C1`'s and the setup's commitments at `g`, the seed
+of the contract's IV, the bus's draw and the writer's state after it. -/
+structure StagesA (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) where
   trace : Trace
   htrace : traceOf deployment.shape deployment.program choice.publicInput choice.witness = some trace
   c1 : LeanPcs.Prover.Committed (c1Shape trace.shape)
+  hc1 : LeanPcs.Prover.commit (permOf g) (c1Shape trace.shape) (c1Words trace (qflockOf trace)) = pure (some c1)
   f : LeanPcs.Prover.Committed (setupShape deployment.shape)
+  hf : LeanPcs.Prover.commit (permOf g) (setupShape deployment.shape)
+    (setupWords deployment.program deployment.shape) = pure (some f)
   seed : Bytes
+  hseed : seedOf (permOf g) deployment.shape deployment.programIv choice.publicInput f.commitment = pure seed
   bus : List E
   cA : KeccakChannel
   hA : (frontA (permOf g) trace c1.commitment).run (KeccakChannel.writer seed) = pure (bus, cA)
+
+/-- **The honest run's stages at `g`**, to the late draw: Flock's point and slices and the writer's state after it
+(`cF`), `C2`'s data and its commitment at `g`, the point draw, the late draw and the writer's state after it (`cP`). -/
+structure Stages (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) extends
+    StagesA g deployment choice where
   point : List E
   slices : List E
   cF : KeccakChannel
-  hF : (flockProve (permOf g) (keccakR1csLogSize + trace.shape.heights.getD opSha3 0) (bus.getD 3 0)
+  hF : (flockProve (permOf g) (keccakR1csLogSize + deployment.shape.heights.getD opSha3 0) (bus.getD 3 0)
     (qflockOf trace)).run cA = pure (some (point, slices), cF)
   c2 : C2Data
   hc2 : c2Of trace deployment.program (qflockOf trace) (busSquares (bus.getD 0 0) 4) (bus.getD 1 0) (bus.getD 2 0) =
     some c2
-  c2c : LeanPcs.Commitment
+  c2c : LeanPcs.Prover.Committed (c2Shape deployment.shape c2)
+  hc2c : LeanPcs.Prover.commit (permOf g) (c2Shape deployment.shape c2) (c2Vector deployment.shape c2) =
+    pure (some c2c)
   pointDraw : List E
   late : List E
   cP : KeccakChannel
   hP : (backPre (permOf g) trace c1.words.toArray f.words.toArray c2 (busSquares (bus.getD 0 0) 4) (bus.getD 1 0)
-    c2c).run cF = pure ((pointDraw, late), cP)
+    c2c.commitment).run cF = pure ((pointDraw, late), cP)
 
 /-- The stages' honest relations. -/
 def Stages.rels {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
@@ -171,7 +181,7 @@ def Stages.rels {g : KeccakState → KeccakState} {deployment : Deployment} {cho
 /-- The stages' honest combined output. -/
 def Stages.out {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
     (s : Stages g deployment choice) : CombinedOut E :=
-  honestOut deployment.shape s.rels s.c1.commitment s.c2c s.pointDraw s.late
+  honestOut deployment.shape s.rels s.c1.commitment s.c2c.commitment s.pointDraw s.late
 
 /-- The stages' honest stacks. -/
 def Stages.stacks {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
