@@ -487,6 +487,118 @@ theorem IsA.set! {is : Array Nat} {es : Array E} (h : C.IsA is es) (i : Nat) {k 
 
 /-! ## The reduction -/
 
+/-- The block fold's four coefficients `c₀ … c₃` read off `P`'s scalars, and `Θ = c₁ + c₂ + c₃`. -/
+theorem blockCoeffsR_is {cs : List Nat} {cse : List E} (hcs : C.IsL cs cse) :
+    Holds (do
+      let c0 ← cs[0]?
+      let c1 ← cs[1]?
+      let c2 ← cs[2]?
+      let c3 ← cs[3]?
+      pure (c0, c1, c2, c3, ← add C.ix (← add C.ix c1 c2) c3)) fun t ↦
+      C.Is t.1 (cse.getD 0 0) ∧ C.Is t.2.1 (cse.getD 1 0) ∧ C.Is t.2.2.1 (cse.getD 2 0) ∧
+        C.Is t.2.2.2.1 (cse.getD 3 0) ∧ C.Is t.2.2.2.2 (cse.getD 1 0 + cse.getD 2 0 + cse.getD 3 0) := by
+  apply Holds.bind
+  refine (C.getElem?_is hcs 0).weaken fun c0 h0 ↦ ?_
+  apply Holds.bind
+  refine (C.getElem?_is hcs 1).weaken fun c1 h1 ↦ ?_
+  apply Holds.bind
+  refine (C.getElem?_is hcs 2).weaken fun c2 h2 ↦ ?_
+  apply Holds.bind
+  refine (C.getElem?_is hcs 3).weaken fun c3 h3 ↦ ?_
+  apply Holds.bind
+  refine (C.add_is h1 h2).weaken fun s hs ↦ ?_
+  apply Holds.bind
+  exact (C.add_is hs h3).weaken fun th hth ↦ Holds.pure ⟨h0, h1, h2, h3, hth⟩
+
+/-- **Horner's rule on the nodes**: `P(x) = c₀ + x (c₁ + x (c₂ + x c₃))`. -/
+theorem hornerR_is {c0 c1 c2 c3 x : Nat} {e0 e1 e2 e3 xe : E} (h0 : C.Is c0 e0) (h1 : C.Is c1 e1) (h2 : C.Is c2 e2)
+    (h3 : C.Is c3 e3) (hx : C.Is x xe) :
+    Holds (do add C.ix c0 (← mul C.ix x (← add C.ix c1 (← mul C.ix x (← add C.ix c2 (← mul C.ix x c3))))))
+      fun l ↦ C.Is l (e0 + xe * (e1 + xe * (e2 + xe * e3))) := by
+  apply Holds.bind
+  refine (C.mul_is hx h3).weaken fun m1 hm1 ↦ ?_
+  apply Holds.bind
+  refine (C.add_is h2 hm1).weaken fun a1 ha1 ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hx ha1).weaken fun m2 hm2 ↦ ?_
+  apply Holds.bind
+  refine (C.add_is h1 hm2).weaken fun a2 ha2 ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hx ha2).weaken fun m3 hm3 ↦ ?_
+  exact C.add_is h0 hm3
+
+/-- **The block fold's pushes and `σ(t)`'s factors** on the nodes: from `at_t`'s nodes, the half row `b` and `x`, the
+cells `u` and atoms `p, k` (`block_cells`, `block_atoms`) give the pushes `num / den` (`pushes_weighted`), the solved
+factor `t C_d den p₀` and `y_c = t C_d w_m (α + t)`. -/
+theorem blockSolveR_is (spec : VerifierSpec) {h : HeadR} {he : Head} (ha : C.Is h.alpha he.alpha)
+    (ht : C.Is h.t he.t) (at_ : AtT) {w zt : Array Nat} {groups : List (Option Nat × Nat)} {cDen : Nat}
+    (hw : C.IsA w at_.w) (hzt : C.IsA zt at_.zt) (hgammas : C.IsA gs ge) (hg0 : at! ge 0 = 1)
+    (hgs : at_.gammas = at! ge)
+    (hgroups : List.Forall₂ (fun (r : Option Nat × Nat) (e : Option E × E) ↦ C.OptIs r.1 e.1 ∧ C.Is r.2 e.2) groups
+      at_.groups) (hcd : C.Is cDen at_.cDen) {b : Array Nat} {be : Array E} (hB : C.IsA b be) {x : Nat} {xe : E}
+    (hx : C.Is x xe) :
+    Holds (do
+      let u ← blockCellsR C.ix w b spec.logRow
+      let (p, k) ← blockAtomsR C.ix u x
+      let (num, den) ← pushesWeightedR C.ix spec zt gs groups p u k
+      let zm ← w.back?
+      let yc ← mul C.ix (← mul C.ix (← mul C.ix h.t cDen) zm) (← add C.ix h.alpha h.t)
+      let solve ← mul C.ix (← mul C.ix (← mul C.ix h.t cDen) den) (← atR p 0)
+      pure (num, den, solve, yc)) fun y ↦
+      C.Is y.1 (pushesWeighted spec at_ (blockAtoms (blockCells at_.w be spec.logRow) xe).1
+        (blockCells at_.w be spec.logRow) (blockAtoms (blockCells at_.w be spec.logRow) xe).2).1 ∧
+      C.Is y.2.1 (pushesWeighted spec at_ (blockAtoms (blockCells at_.w be spec.logRow) xe).1
+        (blockCells at_.w be spec.logRow) (blockAtoms (blockCells at_.w be spec.logRow) xe).2).2 ∧
+      C.Is y.2.2.1 (he.t * at_.cDen * (pushesWeighted spec at_ (blockAtoms (blockCells at_.w be spec.logRow) xe).1
+        (blockCells at_.w be spec.logRow) (blockAtoms (blockCells at_.w be spec.logRow) xe).2).2 *
+          at! (blockAtoms (blockCells at_.w be spec.logRow) xe).1 0) ∧
+      C.Is y.2.2.2 (he.t * at_.cDen * at_.w.back! * (he.alpha + he.t)) := by
+  apply Holds.bind
+  refine (C.blockCellsR_is hw hB _).weaken fun u hu ↦ ?_
+  apply Holds.bind
+  refine (C.blockAtomsR_is hu hx).weaken fun pk hpk ↦ ?_
+  obtain ⟨p, k⟩ := pk
+  obtain ⟨hp, hk⟩ := hpk
+  dsimp only at hp hk ⊢
+  apply Holds.bind
+  refine (C.pushesWeightedR_is spec hzt hgammas hg0 hgroups hp hu hk at_ rfl hgs rfl).weaken fun nd hnd ↦ ?_
+  obtain ⟨num, den⟩ := nd
+  obtain ⟨hnum, hden⟩ := hnd
+  dsimp only at hnum hden ⊢
+  apply Holds.bind
+  refine (C.back?_is hw).weaken fun zm hzm ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is ht hcd).weaken fun y1 hy1 ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hy1 hzm).weaken fun y2 hy2 ↦ ?_
+  apply Holds.bind
+  refine (C.add_is ha ht).weaken fun at' hat' ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hy2 hat').weaken fun yc hyc ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is ht hcd).weaken fun s1 hs1 ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hs1 hden).weaken fun s2 hs2 ↦ ?_
+  apply Holds.bind
+  refine (C.atR_is hp 0).weaken fun p0 hp0 ↦ ?_
+  apply Holds.bind
+  exact (C.mul_is hs2 hp0).weaken fun solve hsolve ↦ Holds.pure ⟨hnum, hden, hsolve, hyc⟩
+
+/-- **`σ(t)` solved** on the nodes: `t + (P(x) + y_c · num) / solve`. -/
+theorem blockSigmaR_is {t last yc num solve : Nat} {te lastE ycE numE solveE : E} (ht : C.Is t te)
+    (hlast : C.Is last lastE) (hyc : C.Is yc ycE) (hnum : C.Is num numE) (hsolve : C.Is solve solveE) :
+    Holds (do add C.ix t (← mul C.ix (← add C.ix last (← mul C.ix yc num)) (← inverseR C.ix solve)))
+      fun s ↦ C.Is s (te + (lastE + ycE * numE) * solveE⁻¹) := by
+  apply Holds.bind
+  refine (C.mul_is hyc hnum).weaken fun m1 hm1 ↦ ?_
+  apply Holds.bind
+  refine (C.add_is hlast hm1).weaken fun a1 ha1 ↦ ?_
+  apply Holds.bind
+  refine (C.inverseR_is hsolve).weaken fun inv hinv ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is ha1 hinv).weaken fun m2 hm2 ↦ ?_
+  exact C.add_is ht hm2
+
 theorem atTR_is (spec : VerifierSpec) {h : HeadR} {he : Head} (hh : C.HeadRel h he) :
     Holds (atTR C.ix spec h) fun x ↦
       C.IsA x.1 (atT spec he.scalars.toArray he.alpha he.gamma he.t).w ∧
@@ -523,39 +635,15 @@ theorem Sim.reduceBlock (spec : VerifierSpec) (hr : 2 ≤ spec.logRow) {h : Head
   obtain ⟨hsc, hhs, hwr, hqr, hwo, hqo, ha, hgam, ht⟩ := hh'
   refine Sim.congr_right C (fun c ↦ by rw [reduceBlockWith_eq]) ?_
   unfold reduceBlockR
+  -- `P`'s coefficients, `x` and `P(x)`
   refine Sim.bind C (Sim.nextScalars C 4) (fun _ ↦ by rmono) fun cs cse hcs ↦ ?_
-  refine Sim.liftL C (Q := fun t ↦ C.Is t.1 (cse.getD 0 0) ∧ C.Is t.2.1 (cse.getD 1 0) ∧
-      C.Is t.2.2.1 (cse.getD 2 0) ∧ C.Is t.2.2.2.1 (cse.getD 3 0) ∧
-      C.Is t.2.2.2.2 (cse.getD 1 0 + cse.getD 2 0 + cse.getD 3 0)) ?_ (fun _ ↦ by rmono) fun t ht' ↦ ?_
-  · apply Holds.bind
-    refine (C.getElem?_is hcs 0).weaken fun c0 h0 ↦ ?_
-    apply Holds.bind
-    refine (C.getElem?_is hcs 1).weaken fun c1 h1 ↦ ?_
-    apply Holds.bind
-    refine (C.getElem?_is hcs 2).weaken fun c2 h2 ↦ ?_
-    apply Holds.bind
-    refine (C.getElem?_is hcs 3).weaken fun c3 h3 ↦ ?_
-    apply Holds.bind
-    refine (C.add_is h1 h2).weaken fun s hs ↦ ?_
-    apply Holds.bind
-    exact (C.add_is hs h3).weaken fun th hth ↦ Holds.pure ⟨h0, h1, h2, h3, hth⟩
+  refine Sim.liftL C (C.blockCoeffsR_is hcs) (fun _ ↦ by rmono) fun t ht' ↦ ?_
   obtain ⟨c0, c1, c2, c3, theta⟩ := t
   obtain ⟨h0, h1, h2, h3, hth⟩ := ht'
   dsimp only
   refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun x xe hx ↦ ?_
-  refine Sim.liftL C (Q := fun l ↦ C.Is l (cse.getD 0 0 + xe * (cse.getD 1 0 + xe * (cse.getD 2 0 +
-      xe * cse.getD 3 0)))) ?_ (fun _ ↦ by rmono) fun last hlast ↦ ?_
-  · apply Holds.bind
-    refine (C.mul_is hx h3).weaken fun m1 hm1 ↦ ?_
-    apply Holds.bind
-    refine (C.add_is h2 hm1).weaken fun a1 ha1 ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is hx ha1).weaken fun m2 hm2 ↦ ?_
-    apply Holds.bind
-    refine (C.add_is h1 hm2).weaken fun a2 ha2 ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is hx ha2).weaken fun m3 hm3 ↦ ?_
-    exact C.add_is h0 hm3
+  refine Sim.liftL C (C.hornerR_is h0 h1 h2 h3 hx) (fun _ ↦ by rmono) fun last hlast ↦ ?_
+  -- the half row, `ρ` and `at_t`
   refine Sim.bind C (Sim.nextScalars C _) (fun _ ↦ by rmono) fun bs bse hbs ↦ ?_
   refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun rho rhoe hrho ↦ ?_
   have hB : C.IsA bs.toArray bse.toArray := by simpa [IsA] using hbs
@@ -565,62 +653,18 @@ theorem Sim.reduceBlock (spec : VerifierSpec) (hr : 2 ≤ spec.logRow) {h : Head
   dsimp only
   generalize hat : atT spec he.scalars.toArray he.alpha he.gamma he.t = at_ at hw hzt hgroups hgs hcn hcd ⊢
   have hwd : at_.w = digits he.t spec.logN := by rw [← hat, atT_eq]
-  have hg0 : at! (powers he.gamma (spec.maxGamma + 1)) 0 = 1 := powers_zero _ _
-  generalize hu : blockCells at_.w bse.toArray spec.logRow = ue
-  generalize hatoms : blockAtoms ue xe = atomsE
-  generalize hnd : pushesWeighted spec at_ atomsE.1 ue atomsE.2 = nd
-  refine Sim.liftL C (Q := fun y ↦ C.Is y.1 nd.1 ∧ C.Is y.2.1 nd.2 ∧
-      C.Is y.2.2.1 (he.t * at_.cDen * nd.2 * at! atomsE.1 0) ∧
-      C.Is y.2.2.2 (he.t * at_.cDen * at_.w.back! * (he.alpha + he.t))) ?_ (fun _ ↦ by rmono) fun y hy ↦ ?_
-  · apply Holds.bind
-    refine (C.blockCellsR_is hw hB _).weaken fun u hu' ↦ ?_
-    rw [hu] at hu'
-    apply Holds.bind
-    refine (C.blockAtomsR_is hu' hx).weaken fun pk hpk ↦ ?_
-    rw [hatoms] at hpk
-    obtain ⟨p, k⟩ := pk
-    obtain ⟨hp, hk⟩ := hpk
-    dsimp only at hp hk ⊢
-    apply Holds.bind
-    refine (C.pushesWeightedR_is spec hzt hgammas hg0 hgroups hp hu' hk at_ rfl hgs rfl).weaken fun nd' hnd' ↦ ?_
-    rw [hnd] at hnd'
-    obtain ⟨num, den⟩ := nd'
-    obtain ⟨hnum, hden⟩ := hnd'
-    dsimp only at hnum hden ⊢
-    apply Holds.bind
-    refine (C.back?_is hw).weaken fun zm hzm ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is ht hcd).weaken fun y1 hy1 ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is hy1 hzm).weaken fun y2 hy2 ↦ ?_
-    apply Holds.bind
-    refine (C.add_is ha ht).weaken fun at' hat' ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is hy2 hat').weaken fun yc hyc ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is ht hcd).weaken fun s1 hs1 ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is hs1 hden).weaken fun s2 hs2 ↦ ?_
-    apply Holds.bind
-    refine (C.atR_is hp 0).weaken fun p0 hp0 ↦ ?_
-    apply Holds.bind
-    exact (C.mul_is hs2 hp0).weaken fun solve hsolve ↦ Holds.pure ⟨hnum, hden, hsolve, hyc⟩
+  -- the pushes and `σ(t)`
+  refine Sim.liftL C (C.blockSolveR_is spec ha ht at_ hw hzt hgammas (powers_zero _ _) hgs hgroups hcd hB hx)
+    (fun _ ↦ by rmono) fun y hy ↦ ?_
+  generalize blockCells at_.w bse.toArray spec.logRow = ue at hy ⊢
+  generalize blockAtoms ue xe = atomsE at hy ⊢
+  generalize pushesWeighted spec at_ atomsE.1 ue atomsE.2 = nd at hy ⊢
   obtain ⟨num, den, solve, yc⟩ := y
   obtain ⟨hnum, hden, hsolve, hyc⟩ := hy
   dsimp only
   refine Sim.bind C (Sim.requireNonzero C hsolve.1) (fun _ ↦ by rmono) fun _ _ _ ↦ ?_
-  refine Sim.liftL C (Q := fun s ↦ C.Is s (he.t + (cse.getD 0 0 + xe * (cse.getD 1 0 + xe * (cse.getD 2 0 +
-      xe * cse.getD 3 0)) + he.t * at_.cDen * at_.w.back! * (he.alpha + he.t) * nd.1) *
-      (he.t * at_.cDen * nd.2 * at! atomsE.1 0)⁻¹)) ?_ (fun _ ↦ by rmono) fun sigmaT hsig ↦ ?_
-  · apply Holds.bind
-    refine (C.mul_is hyc hnum).weaken fun m1 hm1 ↦ ?_
-    apply Holds.bind
-    refine (C.add_is hlast hm1).weaken fun a1 ha1 ↦ ?_
-    apply Holds.bind
-    refine (C.inverseR_is hsolve).weaken fun inv hinv ↦ ?_
-    apply Holds.bind
-    refine (C.mul_is ha1 hinv).weaken fun m2 hm2 ↦ ?_
-    exact C.add_is ht hm2
+  refine Sim.liftL C (C.blockSigmaR_is ht hlast hyc hnum hsolve) (fun _ ↦ by rmono) fun sigmaT hsig ↦ ?_
+  -- the claims
   refine Sim.bind C (Sim.quotientClaim C hw ha ht hsig hden hcd ?_) (fun _ ↦ RMono.lift _) fun q qe hq ↦ ?_
   · intro z aT aS cH ze aTe aSe cHe hz _ _ hcH
     apply Holds.bind
