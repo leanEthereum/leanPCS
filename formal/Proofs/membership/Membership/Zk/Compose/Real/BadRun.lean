@@ -178,12 +178,29 @@ theorem ev_of_oodBad {L L' : Rpm.Log}
   obtain ⟨x, d, hr, hk⟩ := h
   exact ev_of_kRun (hr.mono sub_right) (mem_fixedSet_k hk)
 
+/-- **The claim points hide the data off `sNear` and `t = 1`**: at claims of `claimsAt` whose `s` is not in `sNear`
+and whose `t` is not `1`, both data points hide the data. -/
+abbrev HidesOff : Prop :=
+  ∀ {words : List K} {α s t r x c sum nU nV : E} {cl : Claims},
+    claimsAt logRows words α s t r x c sum nU nV = some cl → s ∉ sNear → t ≠ 1 →
+      wHides (wPointOf cl.witness.point) = true ∧ wHides (tPointOf cl.copy.point) = true
+
+/-- **`T`'s data is missing only at `alphaBad`**: at the index and statement, the quotient's table data of any
+columns at `α` exists unless `α ∈ Completeness.alphaBad`. -/
+abbrev TDataOnlyBad (mv : Nat) (index : Index) (statement : Statement) : Prop :=
+  ∀ (u v : Array K) (α : E),
+    tableData (2 ^ (mv - 1))
+      (quotientCoefficients index statement.words (coefficients (mv - 1) 0 u) (coefficients (mv - 1) 0 v)
+        (hCoefficients index u v α) α).1
+      (quotientCoefficients index statement.words (coefficients (mv - 1) 0 u) (coefficients (mv - 1) 0 v)
+        (hCoefficients index u v α) α).2 (hCoefficients index u v α)
+      (index.sigmaU.getD (2 ^ (mv - 1) - 1) 0 * index.sigmaV.getD (2 ^ (mv - 1) - 1) 0) = none →
+    α ∈ Completeness.alphaBad
+
 /-- **A claim point that does not hide the data is a degenerate event**: by `hhide`, the verifier's
 `s` is in `sNear` or its `t` is `1`, both Keccak-256 challenges of the transcript. -/
 theorem ev_of_not_hides
-    (hhide : ∀ {words : List K} {α s t r x c sum nU nV : E} {cl : Claims},
-      claimsAt logRows words α s t r x c sum nU nV = some cl → s ∉ sNear → t ≠ 1 →
-        wHides (wPointOf cl.witness.point) = true ∧ wHides (tPointOf cl.copy.point) = true)
+    (hhide : HidesOff)
     {T : PermutationTranscript} {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
     {ys yt : Bytes} {ds dt : Digest320}
     (hcl : claimsAt logRows words α s t r x c sum nU nV = some cl)
@@ -236,25 +253,41 @@ section Prover
 variable (draw : UInt64 → Nat → Rpm.Comp (List K)) (wTbl : Array K → Rpm.Comp (Array K))
   (tTbl : TData → Rpm.Comp (Array K)) (mv : Nat) (index : Index) (statement : Statement) (cells : Array K)
 
+/-- **An opening of the run reports a degenerate event**: its report (`ev_of_openReport`), where its data point does
+not hide the data a claim point that does not hide either (`ev_of_not_hides`), each transcript met a part of the
+final one. -/
+theorem ev_of_opening
+    (hhide : HidesOff)
+    {shape : LeanPcs.Shape} (hv : shape.Valid)
+    {words : Vector K (2 ^ shape.n)} {c : Committed shape} {point : Vector E shape.n}
+    {proof : Spec.Bytes} {k : Nat} {dataPoint : Vector E k} {T Tc Tp To Tk : PermutationTranscript}
+    (hTc : ∀ e ∈ Tc, e ∈ T) (hTp : ∀ e ∈ Tp, e ∈ T) (hTo : ∀ e ∈ To, e ∈ T) (hTk : ∀ e ∈ Tk, e ∈ T)
+    (hc : ∀ f, FwdAgree f Tc →
+      some c = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape
+        words).run)
+    (hp : ∀ f, FwdAgree f Tp →
+      some proof = (LeanPcs.Prover.proveH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f c
+        point grindTries).run)
+    {words' : List K} {α s t r x c' sum nU nV : E} {cl : Claims} {ys yt : Bytes} {ds dt : Digest320}
+    (hcl : claimsAt logRows words' α s t r x c' sum nU nV = some cl)
+    (hs : KRun Tk ys ds) (hss : s = chalOf ds) (ht : KRun Tk yt dt) (htt : t = chalOf dt)
+    (hdp : wHides dataPoint = false →
+      wHides (wPointOf cl.witness.point) = false ∨ wHides (tPointOf cl.copy.point) = false)
+    (hrep : wHides dataPoint = false ∨
+      (∀ f, FwdAgree f To →
+        (LeanPcs.verifyFoldsH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape c.commitment
+          (c.claimAt point) proof).run = none) ∨
+      ∃ c', DuplexChal To c' ∧ inK c' = true) :
+    Ev T :=
+  ev_of_openReport hv hTc hTp hTo hc hp
+    (fun hn ↦ ev_of_not_hides hhide hcl (hs.mono hTk) hss (ht.mono hTk) htt (hdp hn)) hrep
+
 /-- **The reporting prover's reports are degenerate events**, at an index whose shapes are valid, whose rows are
 `logRows`, whose `T` data is missing only at `alphaBad` and whose claim points hide the data off `sNear` and `t = 1`. -/
-theorem good_proveCellsHFG
-    (hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
+theorem good_proveCellsHFG (hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
     (hv2 : (⟨mv + 2, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
-    (hv4 : (⟨mv + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
-    (hlog : index.circuit.logRows = logRows)
-    (htd : ∀ (u v : Array K) (α : E),
-      tableData (2 ^ (mv - 1))
-        (quotientCoefficients index statement.words (coefficients (mv - 1) 0 u) (coefficients (mv - 1) 0 v)
-          (hCoefficients index u v α) α).1
-        (quotientCoefficients index statement.words (coefficients (mv - 1) 0 u) (coefficients (mv - 1) 0 v)
-          (hCoefficients index u v α) α).2 (hCoefficients index u v α)
-        (index.sigmaU.getD (2 ^ (mv - 1) - 1) 0 * index.sigmaV.getD (2 ^ (mv - 1) - 1) 0) = none →
-      α ∈ Completeness.alphaBad)
-    (hhide : ∀ {words : List K} {α s t r x c sum nU nV : E} {cl : Claims},
-      claimsAt logRows words α s t r x c sum nU nV = some cl → s ∉ sNear → t ≠ 1 →
-        wHides (wPointOf cl.witness.point) = true ∧ wHides (tPointOf cl.copy.point) = true)
-    (L : Rpm.Log) :
+    (hv4 : (⟨mv + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid) (hlog : index.circuit.logRows = logRows)
+    (htd : TDataOnlyBad mv index statement) (hhide : HidesOff) (L : Rpm.Log) :
     Good L (proveCellsHFG (LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation draw wTbl tTbl mv
       index statement cells) := by
   unfold proveCellsHFG
@@ -275,11 +308,9 @@ theorem good_proveCellsHFG
   refine good_bind (always_recorded_oodBad wc) fun p5 hp5 ↦ ?_
   refine good_or (fun hb ↦ ev_of_oodBad (hp5 hb)) ?_
   -- `α`
-  refine good_bind (Completeness.always_recorded_initWith _) fun p6 hp6 ↦ ?_
-  obtain ⟨d0, -, hch0⟩ := hp6
+  refine good_bind (Completeness.always_recorded_initWith _) fun p6 ⟨_, _, hch0⟩ ↦ ?_
   rw [hch0]
-  refine good_bind (always_recorded_sampleWith' _) fun p7 hp7 ↦ ?_
-  obtain ⟨dα, hα, hch7⟩ := hp7
+  refine good_bind (always_recorded_sampleWith' _) fun p7 ⟨_, hα, hch7⟩ ↦ ?_
   rw [hch7]
   dsimp only
   split
@@ -317,11 +348,9 @@ theorem good_proveCellsHFG
   · exact good_pure _ _ fun h ↦ by cases h
   dsimp only
   refine good_bind (always_recorded_openBad hv2 _ _ _ _) fun p14 hp14 ↦ good_or (fun hb ↦
-    ev_of_openReport hv2 (fun e he ↦ by simp [PcsUse.commitQueries_append, he])
-      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) sub_right hp4 hp13
-      (fun hn ↦ ev_of_not_hides hhide hcl (hs.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])
-        hss (ht.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]) htt (.inl hn))
-      (hp14 hb)) ?_
+    ev_of_opening hhide hv2 (fun e he ↦ by simp [PcsUse.commitQueries_append, he])
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) sub_right
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) hp4 hp13 hcl hs hss ht htt .inl (hp14 hb)) ?_
   -- the index's opening
   refine good_bind' fun p15 ↦ ?_
   obtain ⟨_ | iO, L15⟩ := p15
@@ -333,11 +362,9 @@ theorem good_proveCellsHFG
   · exact good_pure _ _ fun h ↦ by cases h
   dsimp only
   refine good_bind (always_recorded_openBad hv4 _ _ _ _) fun p17 hp17 ↦ good_pure _ _ fun hb ↦
-    ev_of_openReport hv4 (fun e he ↦ by simp [PcsUse.commitQueries_append, he])
-      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) sub_right hp9 hp16
-      (fun hn ↦ ev_of_not_hides hhide hcl (hs.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])
-        hss (ht.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]) htt (.inr hn))
-      (hp17 hb)
+    ev_of_opening hhide hv4 (fun e he ↦ by simp [PcsUse.commitQueries_append, he])
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) sub_right
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) hp9 hp16 hcl hs hss ht htt .inr (hp17 hb)
 
 end Prover
 
