@@ -75,13 +75,13 @@ theorem completeness_of_needs (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2
 theorem completenessBound_big {fold : Fold} (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ completenessBound fold Q := by
   unfold completenessBound
   have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast hQ
-  have h1 : (1 : ℚ) ≤ ((Q : ℚ) + 2 ^ 34) / 2 ^ 160 := by
+  have h1 : (1 : ℚ) ≤ ((Q : ℚ) + 2 ^ 35) / 2 ^ 160 := by
     rw [le_div_iff₀ (by positivity)]
     have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
-    have : (0 : ℚ) ≤ 2 ^ 34 := by positivity
+    have : (0 : ℚ) ≤ 2 ^ 35 := by positivity
     linarith
-  have h2 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 250 := by positivity
-  have h3 : (0 : ℚ) ≤ (fold.ownClaims : ℚ) * LeanPcs.completenessBound (Q + 2 ^ 34) := by
+  have h2 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250 := by positivity
+  have h3 : (0 : ℚ) ≤ (fold.ownClaims : ℚ) * LeanPcs.completenessBound (Q + 2 ^ 35) := by
     unfold LeanPcs.completenessBound; positivity
   exact le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 h2) h3
 

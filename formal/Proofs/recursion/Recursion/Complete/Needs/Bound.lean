@@ -27,10 +27,10 @@ open Security.Recursion
 open Membership.Completeness (mergeE)
 
 /-- **The bound of the honest run's stops and degenerate challenges** at `Q` calls of the adversary: the chain's
-degenerate challenges `(Q + 2^34) / 2^160 + (Q + 2^34)² / 2^250` and leanPCS's completeness for π2's three openings,
-`2^34` bounding the setups', the provers' and the frame check's calls (membership's form, `needsBound`). -/
+degenerate challenges `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250` and leanPCS's completeness for π2's three openings,
+`2^35` bounding the setups', the provers' and the frame check's calls (membership's form, `needsBound`). -/
 def proposedBound (Q : ℕ) : ℚ :=
-  ((Q : ℚ) + 2 ^ 34) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 250 + 3 * LeanPcs.completenessBound (Q + 2 ^ 34)
+  ((Q : ℚ) + 2 ^ 35) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250 + 3 * LeanPcs.completenessBound (Q + 2 ^ 35)
 
 /-! ## The three events -/
 
@@ -64,14 +64,14 @@ def Budget (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) : Prop 
 def OpenNeedsF (F : Fold) : Prop :=
   ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
     (Q : ℕ), Budget adversary Q →
-    Rpm.Pr (Rpm.run (gameN d program adversary)) OpenEv ≤ 3 * LeanPcs.completenessBound (Q + 2 ^ 34)
+    Rpm.Pr (Rpm.run (gameN d program adversary)) OpenEv ≤ 3 * LeanPcs.completenessBound (Q + 2 ^ 35)
 
-/-- **The chain's degenerate events**, for a fold: at most `(Q + 2^34) / 2^160 + (Q + 2^34)² / 2^250`. -/
+/-- **The chain's degenerate events**, for a fold: at most `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250`. -/
 def ChainNeedsF (F : Fold) : Prop :=
   ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
     (Q : ℕ), Budget adversary Q →
     Rpm.Pr (Rpm.run (gameN d program adversary)) (ChainEv d program) ≤
-      ((Q : ℚ) + 2 ^ 34) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 250
+      ((Q : ℚ) + 2 ^ 35) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250
 
 /-- **The stops that never happen**, for a fold, have probability zero. -/
 def NeverNeedsF (F : Fold) : Prop :=
@@ -125,8 +125,8 @@ theorem needs_ofF {F : Fold} (hp : Pi1Honest) (ho : OpenNeedsF F) (hc : ChainNee
   have h2 := hc d hd program adversary Q hb
   rw [e] at h0 h1 h2
   unfold proposedBound
-  generalize (((Q : ℚ) + 2 ^ 34) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 250) = A at h2 ⊢
-  generalize 3 * LeanPcs.completenessBound (Q + 2 ^ 34) = B at h1 ⊢
+  generalize (((Q : ℚ) + 2 ^ 35) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250) = A at h2 ⊢
+  generalize 3 * LeanPcs.completenessBound (Q + 2 ^ 35) = B at h1 ⊢
   generalize Rpm.Pr (Rpm.run (expN d program adversary).run) (fun a ↦ OpenEv (mergeE a)) = x at h1 s1
   generalize Rpm.Pr (Rpm.run (expN d program adversary).run) (fun a ↦ ChainEv d program (mergeE a)) = y at h2 s2
   generalize Rpm.Pr (Rpm.run (expN d program adversary).run) (fun a ↦ NeverEv d program (mergeE a)) = z at h0 s2
@@ -140,13 +140,13 @@ theorem needs_of (hp : Pi1Honest) (ho : OpenNeeds) (hc : ChainNeeds) (hn : Never
 theorem proposedBound_big (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ proposedBound Q := by
   unfold proposedBound
   have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast hQ
-  have h1 : (1 : ℚ) ≤ ((Q : ℚ) + 2 ^ 34) / 2 ^ 160 := by
+  have h1 : (1 : ℚ) ≤ ((Q : ℚ) + 2 ^ 35) / 2 ^ 160 := by
     rw [le_div_iff₀ (by positivity)]
     have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
-    have : (0 : ℚ) ≤ 2 ^ 34 := by positivity
+    have : (0 : ℚ) ≤ 2 ^ 35 := by positivity
     linarith
-  have h2 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 250 := by positivity
-  have h3 : (0 : ℚ) ≤ 3 * LeanPcs.completenessBound (Q + 2 ^ 34) := by
+  have h2 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250 := by positivity
+  have h3 : (0 : ℚ) ≤ 3 * LeanPcs.completenessBound (Q + 2 ^ 35) := by
     unfold LeanPcs.completenessBound; positivity
   exact le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 h2) h3
 

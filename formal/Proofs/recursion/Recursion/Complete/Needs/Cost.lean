@@ -7,7 +7,7 @@ public import Membership.Completeness.Costs
 # The honest run's calls
 
 What each stage of the staged experiment calls of the permutation, for the opening games' budgets: before π2's prover
-(`pre0_cost`: the setup's two commitments, `2^30` each, the adversary's `Q`, π1's prover's `2^32`), the label's hash on
+(`pre0_cost`: the setup's two commitments, `2^30` each, the adversary's `Q`, π1's prover's `2^34`), the label's hash on
 a claim of π2's (`seed_cost`), the channel's steps (`ChanCost`: a challenge hashes the 32-byte state and the bytes sent
 since, `midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi2.Sound.reduceF_cost`).
 -/
@@ -307,11 +307,11 @@ theorem setup_cost (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F) 
     exact cost_bind (honestCommitment_costM (pi2Shapes_valid (hd.facts d hdd ⟨pi1, default, []⟩)).2.2 rfl
       (Spec.Pi2.setupWords (circuitAt d pi1))) fun _ ↦ trivial
 
-/-- **Before π2's prover**, at most `2^31 + Q + 2^32` calls. -/
+/-- **Before π2's prover**, at most `2^31 + Q + 2^34` calls. -/
 theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F)
     (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program) {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
-    CostE (pre0 d program adversary) (commitMax + commitMax + (Q + (2 ^ 32 + 0))) := by
+    CostE (pre0 d program adversary) (commitMax + commitMax + (Q + (2 ^ 34 + 0))) := by
   unfold pre0
   refine costE_bind (costE_lift (setup_cost d hd hdd program)) fun s ↦ ?_
   match s with
@@ -319,7 +319,7 @@ theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (h
     refine costE_mono (costE_bind (costE_lift (hQ default)) fun _ ↦ costE_throw _ 0) (by omega)
   | some st =>
     refine costE_bind (costE_lift (hQ st)) fun choice ↦ ?_
-    refine costE_bind (costE_lift (hp.cost _ _ _ _ _)) fun o ↦ ?_
+    refine costE_bind (costE_lift (hp.cost _ (pi1Shape_mem hdd) _ _ _ _)) fun o ↦ ?_
     match o with
     | none => exact costE_throw _ _
     | some pi1 =>

@@ -6,7 +6,7 @@ public import Recursion.Complete.Needs.ChainProb
 /-!
 # The staged experiment's calls, and the recursion's completeness
 
-**`costN`**: the staged experiment makes at most `Q + 2^34` calls (`CostN`, what the chain's bound takes): before π2's
+**`costN`**: the staged experiment makes at most `Q + 2^35` calls (`CostN`, what the chain's bound takes): before π2's
 prover (`pre0_cost`), the label's hash, the three commitments (`2^30` each), the channel (`midWQ_cost`, `tailQ_cost`),
 the verifier (`verify_cost`), the three openings (`2^31` each) and the frame check (`checkT_cost`: π2's verifier and
 leanPCS's on π1's three openings and π2's three). **`completeness_holds`**: the recursion's completeness at D8t at
@@ -133,17 +133,17 @@ theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b 
   omega
 
 set_option maxHeartbeats 4000000 in
-/-- **The staged experiment's calls**: at most `Q + 2^34`, given `Pi1Honest` and `Deployed`, with either fold: the
-setups' two commitments and π2's three (`2^30` each), π1's prover (`2^32`), π2's three openings (`2^31` each), the
+/-- **The staged experiment's calls**: at most `Q + 2^35`, given `Pi1Honest` and `Deployed`, with either fold: the
+setups' two commitments and π2's three (`2^30` each), π1's prover (`2^34`), π2's three openings (`2^31` each), the
 channel, the verifier and the frame check (about `2^18`). -/
 theorem costNF (hp : Pi1Honest) {F : Fold} (hd : Deployed F) :
     ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
       (Q : ℕ), Budget adversary Q →
-      (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 34) := by
+      (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 35) := by
   intro d hdd program adversary Q hb
   have h := costE_bind_always (pre0_cost hp d hd hdd program hb.1) (alwaysOk_pre0_three d hp program adversary)
     fun b hb' ↦ after0_cost d hd hdd b hb'
-  have hle : commitMax + commitMax + (Q + (2 ^ 32 + 0)) + after0Calls ≤ Q + 2 ^ 34 := by
+  have hle : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + after0Calls ≤ Q + 2 ^ 35 := by
     simp only [after0Calls, checkCalls, LeanPcs.VCalls.blocks, LeanPcs.verifierCallBound, tailCalls, commitMax,
       openMax]
     omega

@@ -13,12 +13,13 @@ public import Recursion.Complete.Needs.End
 public import Recursion.Complete.Needs.ChainBlockProb
 public import Recursion.Complete.Main
 
+
 /-!
 # The recursion's completeness (WP-RC)
 
-`Defs`: what the recursion's completeness takes (`Pi1Honest`, `Deployed`) and its statement at a bound
-(`CompletenessWith`). `ProverNatural`: π2's honest prover through a monad morphism. `Trace`: the experiment traced
-(`expT_eq`). `Post`: channel runs' results. `Accept`: the honest frame accepted at any permutation off a degenerate
+`Defs`: what the recursion's completeness takes (`Pi1Honest`, proved: `Pi1Honest.pi1Honest`; `Deployed`) and its
+statement at a bound (`CompletenessWith`). `ProverNatural`: π2's honest prover through a monad morphism. `Trace`: the
+experiment traced (`expT_eq`). `Post`: channel runs' results. `Accept`: the honest frame accepted at any permutation off a degenerate
 `α` (`honest_accepts`). `Zero`: never rejected for no reason (`zero`). `End`: `completeness_of_needs`,
 `completeness_of` (`Security.Recursion.Completeness .values`, given the honest run's bound `Needs`).
 `Needs.Stream`: π2's honest stream staged at its commitments (`streamWith_eq`). `Needs.Staged`: the experiment with its
