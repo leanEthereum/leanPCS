@@ -263,9 +263,11 @@ def verifierSuffix : Pre → Rpm.Comp Security.Pi1.Outcome
 /-- The verifier's prefix after the first part. -/
 def hazardSuffix : Pre → Rpm.Comp (Option (Except Spec.Pi1.Error (Pi1.Hazard.RelsOut E) × Spec.Pi1.KeccakChannel))
   | (_, none) => pure none
-  | (_, some (setup, attempt, _)) => do
-    let iv ← Spec.Pi1.contractIvWith Rpm.queryPermutation deployment.shape deployment.programIv setup
-    some <$> Pi1.Hazard.relsWith Rpm.queryPermutation deployment.shape iv attempt.publicInput attempt.stream
+  | (_, some (setup, attempt, _)) =>
+    if attempt.publicInput.length = 32 then do
+      let iv ← Spec.Pi1.contractIvWith Rpm.queryPermutation deployment.shape deployment.programIv setup
+      some <$> Pi1.Hazard.relsWith Rpm.queryPermutation deployment.shape iv attempt.publicInput attempt.stream
+    else pure none
 
 theorem recordedExperiment_eq :
     Security.Pi1.recordedExperiment deployment adversary = pre deployment adversary >>= recordedSuffix deployment := by
@@ -331,8 +333,10 @@ def verifierOutcomeAt : Pre → Security.Pi1.Outcome
 def hazardOutcomeAt : Pre → Option (Except Spec.Pi1.Error (Pi1.Hazard.RelsOut E) × Spec.Pi1.KeccakChannel)
   | (_, none) => none
   | (_, some (setup, attempt, _)) =>
-    some (Id.run (Pi1.Hazard.relsWith (idPerm σ) deployment.shape (ivAt σ deployment setup) attempt.publicInput
-      attempt.stream))
+    if attempt.publicInput.length = 32 then
+      some (Id.run (Pi1.Hazard.relsWith (idPerm σ) deployment.shape (ivAt σ deployment setup) attempt.publicInput
+        attempt.stream))
+    else none
 
 theorem atPerm_recordedSuffix (x : Pre) :
     atPerm σ (recordedSuffix deployment x) = pure (recordedOutcomeAt deployment σ x) := by
@@ -352,8 +356,10 @@ theorem atPerm_hazardSuffix (x : Pre) :
     atPerm σ (hazardSuffix deployment x) = pure (hazardOutcomeAt deployment σ x) := by
   rcases x with ⟨setupLog, _ | ⟨setup, attempt, log⟩⟩
   · exact atPerm_pure σ _
-  · rw [hazardSuffix, atPerm_bind, atPerm_contractIvWith, pure_bind, atPerm_map, atPerm_relsWith, map_pure]
-    rfl
+  · rw [hazardSuffix, hazardOutcomeAt]
+    split_ifs
+    · rw [atPerm_bind, atPerm_contractIvWith, pure_bind, atPerm_map, atPerm_relsWith, map_pure]
+    · exact atPerm_pure σ _
 
 /-- **A recorded break at a fixed permutation is a verifier break or a merge hazard**: where the graph accepts, the
 verifier returns the same claims (so the same openings are accepted), or the stream is a merge hazard. -/
@@ -380,7 +386,9 @@ theorem break_cases (hg : Pi1.Hazard.GraphOrHazard) (hs : deployment.shape ∈ S
     unfold verifierAt
     rw [hver]
     exact hacc
-  · exact Or.inr ⟨_, out, rfl, hout, hzb⟩
+  · refine Or.inr ⟨_, out, ?_, hout, hzb⟩
+    change (if attempt.publicInput.length = 32 then _ else none) = _
+    rw [if_pos (show attempt.publicInput.length = 32 from hlen)]
 
 end Games
 
