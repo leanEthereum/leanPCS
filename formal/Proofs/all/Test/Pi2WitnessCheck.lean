@@ -1,4 +1,4 @@
-import Pi2
+import Pi2.Complete.Witness.Check
 import Test.Fast.Pi2Proofs
 
 /-!

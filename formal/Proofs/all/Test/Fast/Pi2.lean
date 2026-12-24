@@ -38,12 +38,46 @@ def hValuesPar (c : Circuit) (w : Array K) (alpha : E) (gammas : Nat → E) : Ar
   funext c w alpha gammas
   simp only [Spec.Pi2.hValues, hValuesPar, parOfFn_eq]
 
-/-- `Spec.Pi2.qValues`, its entries computed by tasks. -/
+/-- A linear form with its coefficients evaluated at `γ`'s powers. -/
+structure LinE where
+  terms : List (E × Nat)
+  constant : E
+
+/-- `l`'s coefficients evaluated. -/
+def preLin (l : Lin) (gammas : Nat → E) : LinE :=
+  ⟨l.terms.map (fun (c, i) ↦ (c.eval gammas, i)), match l.constant with | none => 0 | some c => c.eval gammas⟩
+
+/-- `Lin.eval` with the coefficients evaluated. -/
+def LinE.eval (l : LinE) (cell : Nat → E) : E := l.terms.foldl (fun acc (c, i) ↦ acc + c * cell i) l.constant
+
+theorem eval_preLin (l : Lin) (gammas cell : Nat → E) : (preLin l gammas).eval cell = l.eval cell gammas := by
+  obtain ⟨terms, constant⟩ := l
+  cases constant <;> simp only [preLin, LinE.eval, Lin.eval, List.foldl_map]
+
+/-- A formula with its coefficients evaluated at `γ`'s powers. -/
+structure FormulaE where
+  lin : LinE
+  products : List (E × LinE × LinE)
+
+/-- `f`'s coefficients evaluated. -/
+def preFormula (f : Formula) (gammas : Nat → E) : FormulaE :=
+  ⟨preLin f.lin gammas, f.products.map fun (c, a, b) ↦ (c.eval gammas, preLin a gammas, preLin b gammas)⟩
+
+/-- `Formula.eval` with the coefficients evaluated. -/
+def FormulaE.eval (f : FormulaE) (cell : Nat → E) : E :=
+  f.products.foldl (fun acc (c, a, b) ↦ acc + c * a.eval cell * b.eval cell) (f.lin.eval cell)
+
+theorem eval_preFormula (f : Formula) (gammas cell : Nat → E) :
+    (preFormula f gammas).eval cell = f.eval cell gammas := by
+  simp only [preFormula, FormulaE.eval, Formula.eval, List.foldl_map, eval_preLin, Coeff.eval]
+
+/-- `Spec.Pi2.qValues`, its entries computed by tasks, the groups' formulas' coefficients evaluated once. -/
 def qValuesPar (spec : VerifierSpec) (wD sD kD : Array K) (hD : Array E) (alpha : E) (gammas : Nat → E) :
     Array E :=
   let m := spec.logN
   let offset := extensionOffset m
   let zvOffset := (Spec.Membership.chain offset (m + 1)).getD m 0
+  let groups := spec.groups.map fun g ↦ (g, preFormula g.formula gammas)
   parOfFn (n := 2 ^ (m + 1)) fun i ↦
     let i := i.val
     let x := offset + point i
@@ -52,16 +86,16 @@ def qValuesPar (spec : VerifierSpec) (wD sD kD : Array K) (hD : Array E) (alpha 
     let inverses := batchInverse (spec.pairs.map fun p ↦ zt.getD p.logRows 0 + p.z)
     let wx := wD.getD i 0
     let cell := fun (c : Nat) ↦ kE (wD.getD (i ^^^ c) 0)
-    let pushes := spec.groups.foldl (fun acc g ↦
+    let pushes := groups.foldl (fun acc (g, fe) ↦
       let selector := g.pairs.foldl (fun s p ↦ s + zv * inverses.getD p 0) 0
-      acc + kE selector * (g.formula.eval (fun c ↦ cell (c ^^^ g.role)) gammas + kE wx)) 0
+      acc + kE selector * (fe.eval (fun c ↦ cell (c ^^^ g.role)) + kE wx)) 0
     let p := kE wx + pushes + kE (kD.getD i 0)
     let (ax, asg) := (alpha + kE x, alpha + kE (sD.getD i 0))
     (hD.getD i 0 * ax * asg + kE wx * asg + p * ax) * kE zv⁻¹
 
 @[csimp] theorem qValues_eq : @Spec.Pi2.qValues = @qValuesPar := by
   funext spec wD sD kD hD alpha gammas
-  simp only [Spec.Pi2.qValues, qValuesPar, parOfFn_eq]
+  simp only [Spec.Pi2.qValues, qValuesPar, parOfFn_eq, List.foldl_map, eval_preFormula]
 
 /-- `Spec.Pi2.limbwise`, a task a limb. -/
 def limbwisePar (f : Array K → Array K) (a : Array E) : Array E :=
