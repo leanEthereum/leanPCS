@@ -4,3 +4,4 @@ module
 public import Pi1.Complete.Core.Trace.Copies.Keccak
 public import Pi1.Complete.Core.Trace.Copies.Block
 public import Pi1.Complete.Core.Trace.Copies.Qflock
+public import Pi1.Complete.Core.Trace.Copies.Sha3
