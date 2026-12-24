@@ -155,7 +155,7 @@ its bytes returns the honest openings, its terminal zero. -/
 theorem batch_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment)
     (s : Stages g deployment choice)
     (hb : ¬ BadBeta s.trace deployment.program (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0))
-    (ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0)) :
+    (ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0)) (hy : ¬ s.BadY) :
     ∃ (point values : List E) (c' : KeccakChannel) (B : Bytes),
       (batchProve (permOf g) s.out.combined s.out.layouts s.out.ringMap s.out.lambda s.stacks).run s.cP =
         pure (some (point, values), c') ∧
@@ -170,9 +170,9 @@ theorem batch_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choic
     (honestStacks s.trace.shape (c1Of s.trace) (setupOf s.trace deployment.program) s.c2) s.stacks
     (fun x _ ↦ P.sizes g deployment hD choice hV s x.1) (fun x _ ↦ vars_pos hD x.1) hS
     (fun c ↦ limbsSmall_of deployment.shape hS c) (fun x hx tm htm j hj ↦ ?_)
-    (weightsOnCube_layoutsOf deployment.shape hD _ _ _ _ (P.good g deployment hD choice hV s))
+    (weightsOnCube_layoutsOf deployment.shape hD _ _ _ _ (P.good g deployment hD choice hV s hy))
     (relReads_of P hD hV s hb ht)
-  obtain ⟨_, -, hlen, -⟩ := (P.good g deployment hD choice hV s x hx tm htm).slot j hj
+  obtain ⟨_, -, hlen, -⟩ := (P.good g deployment hD choice hV s hy x hx tm htm).slot j hj
   exact hlen
 
 end Pi1.Complete.Glue

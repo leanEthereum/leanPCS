@@ -26,8 +26,8 @@ The facts the deterministic core is assembled from (`Glue.lean`'s `CorePieces`) 
   every value it requires zero zero;
 * **`RingReads`**, **`TermsRead`**: the batch reads Flock's ring-switch relation and every term of the other honest
   relations (forks FL3, D3/D4);
-* **`TermsGood`**, **`StackSizes`**: the honest combined claims' terms are well placed in their layouts (`TermGood`)
-  and the honest stacks have their layouts' sizes (fork D4).
+* **`TermsGood`**, **`StackSizes`**: the honest combined claims' terms are well placed in their layouts (`TermGood`),
+  off the slots' degenerate point draw (`Stages.BadY`), and the honest stacks have their layouts' sizes (fork D4).
 -/
 
 @[expose] public section
@@ -188,6 +188,14 @@ def Stages.stacks {g : KeccakState → KeccakState} {deployment : Deployment} {c
     (s : Stages g deployment choice) : Commitment → Array K :=
   stacksOf s.c1.words.toArray s.f.words.toArray s.c2
 
+/-- **The slots' degenerate point draw** (`Z_bad`'s roots): `y_0(t)`, the first coordinate of the point `y(t)` the
+`SHA3` slots are read at, is `t` or the first coordinate of Flock's point, so that a slot's point may not be its own
+merged point. -/
+def Stages.BadY {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
+    (s : Stages g deployment choice) : Prop :=
+  (yOf s.trace.shape (s.pointDraw.getD 0 0)).getD 0 0 = s.pointDraw.getD 0 0 ∨
+    (yOf s.trace.shape (s.pointDraw.getD 0 0)).getD 0 0 = s.point.getD 0 0
+
 /-! ## The facts -/
 
 /-- **Flock's completeness** (forks FL2, FL3): on a placed trace of a valid shape, from a written channel, Flock's
@@ -238,10 +246,10 @@ def TermsRead : Prop :=
       (Pi1.Complete.layoutOf (layoutsOf deployment.shape) c) (ringMapOf s.pointDraw s.late) (batchVarsOf (layoutsOf deployment.shape))
       (s.stacks c) (mergedPoint (mine s.rels c)) tm
 
-/-- **The honest combined claims' terms are well placed** (fork D4). -/
+/-- **The honest combined claims' terms are well placed** (fork D4), off the slots' degenerate point draw. -/
 def TermsGood : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
-  ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice,
+  ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice, ¬ s.BadY →
   ∀ x ∈ s.out.combined, ∀ tm ∈ x.2.terms, TermGood x.2 (Pi1.Complete.layoutOf (layoutsOf deployment.shape) x.1) tm
 
 /-- **The honest stacks have their layouts' sizes** (fork D4). -/

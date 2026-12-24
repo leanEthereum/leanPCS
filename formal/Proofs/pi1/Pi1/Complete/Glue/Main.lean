@@ -8,7 +8,8 @@ public import Membership.Completeness.Frame
 # The deterministic core from its pieces
 
 **`Bad`**: the honest run's bus draw makes a pulled tuple's fingerprint (or the initial state's) vanish
-(`BadBetaAt`), or its point draw `t` is a point of the domain the verifier takes digits of (`BadTAt`).
+(`BadBetaAt`), or its point draw `t` is a point of the domain the verifier takes digits of (`BadTAt`), or `y_0(t)` is
+`t` or the first coordinate of Flock's point (`BadYAt`).
 
 **`CorePieces`**: the facts the core is assembled from, each another fork's statement (`Defs.lean`): the honest
 trace's facts, the relations at `t`, `C2`'s layout and the claims' order, Flock's completeness and Flock's ring
@@ -42,15 +43,23 @@ def BadBetaAt (g : KeccakState → KeccakState) (deployment : Deployment) (choic
 def BadTAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) : Prop :=
   ∃ s : Stages g deployment choice, BadT s.trace.shape (s.pointDraw.getD 0 0)
 
+/-- **A degenerate point draw for the slots**: on the honest run, `y_0(t)` is `t` or the first coordinate of Flock's
+point (`Stages.BadY`). -/
+def BadYAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) : Prop :=
+  ∃ s : Stages g deployment choice, s.BadY
+
 /-- **The degenerate challenges** of the honest run at `g`. -/
 def Bad (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) : Prop :=
-  BadBetaAt g deployment choice ∨ BadTAt g deployment choice
+  BadBetaAt g deployment choice ∨ BadTAt g deployment choice ∨ BadYAt g deployment choice
 
 /-! ## The pieces -/
 
-/-- **`C2`'s layout is the verifier's** (fork D4): the chunks `c2Of` gives are the verifier's counts'. -/
+/-- **`C2`'s layout is the verifier's** (fork D4): on a trace with a reference shape's sizes and heights, the chunks
+`c2Of` gives are the verifier's counts'. -/
 def C2Layout : Prop :=
-  ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (z : Array K) (alphas : List E) (beta gamma : E) (c2 : C2Data),
+  ∀ S ∈ shapes, ∀ (trace : Trace), trace.shape.logMemory = S.logMemory → trace.shape.logBytecode = S.logBytecode →
+  trace.shape.heights = S.heights →
+  ∀ (program : Spec.KeccakVm.Program) (z : Array K) (alphas : List E) (beta gamma : E) (c2 : C2Data),
     c2Of trace program z alphas beta gamma = some c2 →
       c2.constraintChunks = chunks (constraintCount trace.shape) ∧ c2.leafChunks = Pi1.Ids.leafChunksOf trace.shape
 

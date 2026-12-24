@@ -10,6 +10,8 @@ public import Pi1.Complete.Glue.Prover
 public import Pi1.Complete.Glue.Verify
 public import Pi1.Complete.Glue.End
 public import Pi1.Complete.Glue.Prefix
+public import Pi1.Complete.Glue.FlockForm
+public import Pi1.Complete.Glue.Pieces
 
 /-!
 # π1-rec4's deterministic core, assembled

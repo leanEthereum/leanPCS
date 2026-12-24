@@ -52,12 +52,12 @@ theorem validate_of (hD : deployment.shape ∈ shapes) : deployment.shape.valida
   rcases hD with h | h <;> rw [h] <;> decide +kernel
 
 /-- **`C2`'s layout is the verifier's**, at the deployment's shape. -/
-theorem c2_layout_vars (P : CorePieces) {trace : Trace} {program : Spec.KeccakVm.Program} {z : Array K}
+theorem c2_layout_vars (P : CorePieces) (hD : deployment.shape ∈ shapes) {trace : Trace} {program : Spec.KeccakVm.Program} {z : Array K}
     {alphas : List E} {beta gamma : E} {c2 : C2Data} (hc2 : c2Of trace program z alphas beta gamma = some c2)
     (hlm : trace.shape.logMemory = deployment.shape.logMemory) (hlb : trace.shape.logBytecode = deployment.shape.logBytecode)
     (hh : trace.shape.heights = deployment.shape.heights) :
     (c2Shape deployment.shape c2) = ⟨c2Vars deployment.shape, Spec.Frame.logInvRate⟩ := by
-  obtain ⟨h1, h2⟩ := P.c2Layout trace program z alphas beta gamma c2 hc2
+  obtain ⟨h1, h2⟩ := P.c2Layout _ hD trace hlm hlb hh program z alphas beta gamma c2 hc2
   have hheap : trace.shape.heap = deployment.shape.heap := by
     unfold Shape.heap; rw [hlm, hlb, hh]
   have hcv : constraintCount trace.shape = constraintCount deployment.shape := by
@@ -108,7 +108,7 @@ theorem stages_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   obtain ⟨c2, hc2, -⟩ := P.relations a.trace deployment.program choice.publicInput hTF (a.bus.getD 0 0)
     (a.bus.getD 1 0) (a.bus.getD 2 0) offK hb (not_badT_offK _)
   have hvalid : (c2Shape deployment.shape c2).Valid := by
-    rw [c2_layout_vars P hc2 hlm hlb hh]; exact c2Vars_valid hD
+    rw [c2_layout_vars P hD hc2 hlm hlb hh]; exact c2Vars_valid hD
   obtain ⟨c2c, hc2c⟩ := commit_some_id hvalid g (c2Vector deployment.shape c2)
   exact ⟨⟨a, point, slices, cF, hrun, c2, hc2, c2c, hc2c, _, _, _, rfl⟩, rfl⟩
 

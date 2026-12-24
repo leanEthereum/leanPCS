@@ -93,7 +93,7 @@ theorem c2c_words (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   have hsz := P.sizes g deployment hD choice hV s .c2
   obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
   have hn : (c2Shape deployment.shape s.c2).n = (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c2).vars := by
-    rw [layoutOf_c2, c2_layout_vars P s.hc2 hlm hlb hh]
+    rw [layoutOf_c2, c2_layout_vars P hD s.hc2 hlm hlb hh]
     rfl
   apply List.ext_getElem
   · simp [c2Vector, hsz, hn]
@@ -127,7 +127,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     rfl
   have v2 : (Pi1.Complete.layoutOf s.out.layouts .c2).vars = (c2Shape deployment.shape s.c2).n := by
     show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c2).vars = _
-    rw [layoutOf_c2, c2_layout_vars P s.hc2 hlm hlb hh]
+    rw [layoutOf_c2, c2_layout_vars P hD s.hc2 hlm hlb hh]
     rfl
   have v3 : (Pi1.Complete.layoutOf s.out.layouts .setup).vars = (setupShape deployment.shape).n := by
     show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .setup).vars = _
@@ -164,8 +164,9 @@ theorem coreFacts_of_pieces (P : CorePieces) : CoreFacts Bad := by
     fun h ↦ hbad (Or.inl ⟨a, h⟩)
   obtain ⟨s, hs⟩ := stages_of P hD hV a hb
   subst hs
-  have ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0) := fun h ↦ hbad (Or.inr ⟨s, h⟩)
-  obtain ⟨point, values, c', B, hbatch, hw, hstream, hlen, hfin⟩ := batch_of P hD hV s hb ht
+  have ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0) := fun h ↦ hbad (Or.inr (Or.inl ⟨s, h⟩))
+  have hy : ¬ s.BadY := fun h ↦ hbad (Or.inr (Or.inr ⟨s, h⟩))
+  obtain ⟨point, values, c', B, hbatch, hw, hstream, hlen, hfin⟩ := batch_of P hD hV s hb ht hy
   have hp := proveAt_eq P hD hV s hbatch
   rcases h1 : Id.run (openingWith (permOf g) s.c1 point) with _ | a1 <;>
     rcases h2 : Id.run (openingWith (permOf g) s.c2c point) with _ | a2 <;>
@@ -182,7 +183,7 @@ theorem coreFacts_of_pieces (P : CorePieces) : CoreFacts Bad := by
   · obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
     have v1 : (c1Shape s.trace.shape).Valid := by rw [c1Shape_traceOf s.htrace]; exact c1Shape_valid hD
     have v2 : (c2Shape deployment.shape s.c2).Valid := by
-      rw [c2_layout_vars P s.hc2 hlm hlb hh]; exact c2Vars_valid hD
+      rw [c2_layout_vars P hD s.hc2 hlm hlb hh]; exact c2Vars_valid hD
     have v3 := setupShape_valid hD
     simp only [List.map_cons, List.map_nil]
     rw [openingWith_fst s.c1 point h1, openingWith_fst s.c2c point h2, openingWith_fst s.f point h3]
