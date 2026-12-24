@@ -154,6 +154,37 @@ theorem free_sum_zero (hf : PlanFacts p F tr graph) (hok : F.ok p.layout = true)
   rw [hmap, pack_bits y hli]
   exact CharTwo.add_self_eq_zero y
 
+/-- **A zero node's limbs at a port are zero**: a live element node (no hash node) whose value is zero, its limbs
+placed at port `J` (`portLimbsOk`), puts zero limbs there (`NodeOk`'s `ElemOk`, `portLimbsOk_val`). -/
+theorem zeroNode_limbs {L : Layout.Circuit} {w : Nat → K} (hok : F.ok L = true) (hsat : Satisfied L w)
+    {X : Array Value} {x : Nat} (hnode : NodeOk (F.val L w) tr X x)
+    (hnh : isHashNode (tr.nodes.getD x default) = false) (h0 : (X[x]!).toE = 0) {J : Nat}
+    (hpl : portLimbsOk L F J (limbsOf tr x).toList = true) {l : Nat} (hl : l < 3) : portLimb L w J l = 0 := by
+  unfold NodeOk at hnode
+  rw [hnh] at hnode
+  simp only [Bool.false_eq_true, ↓reduceIte] at hnode
+  obtain ⟨hLs, hE⟩ := hnode
+  rw [h0] at hE
+  have hv := portLimbsOk_val hok hsat hpl l (by rw [Array.length_toList, hLs]; exact hl)
+  rw [← arr_getD_toList] at hv
+  rw [hv]
+  have h0 := congrArg E.c0 hE
+  have h1 := congrArg E.c1 hE
+  have h2 := congrArg E.c2 hE
+  interval_cases l
+  exacts [h0, h1, h2]
+
+/-- **A padding port's limbs are zero**: each sits at a row the flow reads as a zero value (`zeroVal`). -/
+theorem padPort_limbs {L : Layout.Circuit} {w : Nat → K} (hok : F.ok L = true) (hsat : Satisfied L w) {J : Nat}
+    (hk : ∀ x < 3, (portRow L J + x < 2 ^ L.logN ∧ ¬ F.cellAt (portRow L J + x) = noneV) ∧
+      zeroVal L F (F.cellAt (portRow L J + x)) = true)
+    {l : Nat} (hl : l < 3) : portLimb L w J l = 0 := by
+  obtain ⟨⟨hlt, hne⟩, hzv⟩ := hk l hl
+  unfold portLimb
+  change w (portRow L J + l) = 0
+  rw [F.val_holds L hok hsat (portRow L J + l) hlt hne]
+  exact zeroVal_val hok hsat hzv
+
 /-- **The honest witness's zero and padding ports carry zero limbs**, on a public input and stream π1's recorded
 graph accepts, given the compiled circuit's check and the plan's. -/
 theorem zeroPorts_honest {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (hacc : acceptsCheck rows graph iv = true)
@@ -186,13 +217,14 @@ theorem zeroPorts_honest {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (ha
   have hz := graph_zero_of_run hrun
   intro J hJ l hl hsrc
   have hk := List.all_eq_true.mp hf.ports J (List.mem_range.mpr hJ)
+  change (match (L.ports.getD J default).source with
+    | .statement => _
+    | .claimHash _ => _
+    | .zero => _
+    | .pad => _
+    | _ => false) = true at hk
   rcases hsrc with hs | hs
-  · change (match (L.ports.getD J default).source with
-      | .statement => _
-      | .claimHash _ => _
-      | .zero => _
-      | .pad => _
-      | _ => false) = true at hk
+  · -- a zero port: a zero node's limbs, or a claim's free sum
     rw [hs] at hk
     simp only [Bool.or_eq_true, List.any_eq_true] at hk
     rcases hk with ⟨id, hid, hk⟩ | ⟨cr, hcr, fe, hfe, hpl⟩
@@ -202,20 +234,8 @@ theorem zeroPorts_honest {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (ha
       · cases hk
       · simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hk
         obtain ⟨⟨⟨hnh, hlive⟩, hxs⟩, hpl⟩ := hk
-        have hok' := hNode _ hxs hlive
-        unfold NodeOk at hok'
-        rw [hnh] at hok'
-        simp only [Bool.false_eq_true, ↓reduceIte] at hok'
-        obtain ⟨hLs, hE⟩ := hok'
-        rw [(hexp id hidn).2, hz id hid] at hE
-        have hv := portLimbsOk_val hok hsat hpl l (by rw [Array.length_toList, hLs]; exact hl)
-        rw [← arr_getD_toList] at hv
-        rw [hv]
-        have h0 := congrArg E.c0 hE
-        have h1 := congrArg E.c1 hE
-        have h2 := congrArg E.c2 hE
-        interval_cases l
-        exacts [h0, h1, h2]
+        refine zeroNode_limbs hok hsat (hNode _ hxs hlive) hnh ?_ hpl hl
+        rw [(hexp id hidn).2, hz id hid]
     · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hcr
       have hco := hclaims (tr.claims[k], k) (List.mem_zipIdx_iff_getElem?.mpr (by simp [List.getElem?_eq_getElem hk]))
       obtain ⟨x, hfo⟩ := claimOk_free hco fe hfe
@@ -227,19 +247,10 @@ theorem zeroPorts_honest {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (ha
       rw [← arr_getD_toList] at hv
       rw [hv]
       exact free_sum_zero hf hok hcr hfe hfo hl
-  · change (match (L.ports.getD J default).source with
-      | .statement => _
-      | .claimHash _ => _
-      | .zero => _
-      | .pad => _
-      | _ => false) = true at hk
+  · -- a padding port
     rw [hs] at hk
     simp only [List.all_eq_true, List.mem_range, Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at hk
-    obtain ⟨⟨hlt, hne⟩, hzv⟩ := hk l hl
-    unfold portLimb
-    change hwOf p P S (portRow L J + l) = 0
-    rw [F.val_holds L hok hsat (portRow L J + l) hlt hne]
-    exact zeroVal_val hok hsat hzv
+    exact padPort_limbs hok hsat hk hl
 
 end Honest
 
