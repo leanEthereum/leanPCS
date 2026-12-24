@@ -13,6 +13,8 @@ public import Pi1.Complete.Core.Rel.Quot.Sum
 public import Pi1.Complete.Core.Rel.Quot.Coord
 public import Pi1.Complete.Core.Rel.Quot.Cube
 public import Pi1.Complete.Core.Rel.Quot.PartSha3
+public import Pi1.Complete.Core.Rel.Quot.Tree
+public import Pi1.Complete.Core.Rel.Quot.Leaf
 
 /-!
 # The quotients

@@ -8,6 +8,7 @@ public import Pi1.Complete.Bad.Hits
 public import Pi1.Complete.Bad.Small
 public import Pi1.Complete.Bad.Bind
 public import Pi1.Complete.Bad.Bus
+public import Pi1.Complete.Bad.Chain
 
 /-!
 # π1's degenerate challenges
@@ -17,5 +18,6 @@ public import Pi1.Complete.Bad.Bus
 * `Defs`: the honest run's bus and point draws at a function and the degenerate challenges (`Degenerate`);
 * `Hits`: the bus and point draws' bad edges, their counts, the bound from the binding (`badBound_of_binding`);
 * `Small`: the honest trace's pulled tuples and the degenerate `t` counted at the deployed shapes (`pulledSmall`);
-* `Bind`: the binding's charge within the completeness bound (`completeness_of_binding`).
+* `Bind`: the binding's charge within the completeness bound (`completeness_of_binding`);
+* `Chain`: the honest run's forward calls recorded (`tail_recorded`), the point draw's sponge chain, the experiment's calls.
 -/

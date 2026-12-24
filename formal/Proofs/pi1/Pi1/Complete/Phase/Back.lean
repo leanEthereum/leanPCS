@@ -132,7 +132,7 @@ theorem combinedOn_calls (shape : Shape) (hs : shape ∈ shapes) (seed publicInp
 
 /-! ## The batching sumcheck's calls -/
 
-theorem length_pairPolynomial (g : Array E) : (pairPolynomial g).length = 9 := by simp [pairPolynomial]
+theorem length_pairPolynomial' (g : Array E) : (pairPolynomial g).length = 9 := by simp [pairPolynomial]
 
 theorem size_fold_values (t : BatchTables) (r : E) (round : Nat) : (t.fold r round).values.size = t.values.size := by
   simp [BatchTables.fold]
@@ -151,7 +151,7 @@ theorem wcost_batchRounds (scales : List E) (vars : Nat) :
       · refine wcost_bind' (wcost_sendAll _) (fun _ ↦ wcost_bind' wcost_sampleNarrowW
           (fun _ ↦ wcost_batchRounds scales vars fuel _) (le_refl _) (le_refl _) (le_refl _)) ?_ ?_ ?_
         · omega
-        · simp only [List.length_append, List.length_take, List.length_drop, length_pairPolynomial]
+        · simp only [List.length_append, List.length_take, List.length_drop, length_pairPolynomial']
           omega
         · omega
     · split
