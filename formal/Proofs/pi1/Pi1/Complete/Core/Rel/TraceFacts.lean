@@ -13,7 +13,7 @@ execution itself.
 
 * **sizes**: the shape is valid, its row counts fit their heights; six tables, each of its `width` columns of
   `2^height` values; the memory's four columns of `2^logMemory`; the bytecode's final counts of `2^logBytecode`;
-  the public input's 32 bytes;
+  the trace's public input the statement's;
 * **the counters** of every row (padding rows included) are nonzero (`Q_W`'s counter identity);
 * **`JUMP`'s constraints** hold on every row (`b + v_cond · w = 0`, `v_cond · (b + 1) = 0`);
 * **`SHA3`'s copies**: every lane column of every row is `q_flock`'s port word of its block plus its constant
@@ -99,7 +99,7 @@ structure TraceFacts (trace : Trace) (program : KeccakVm.Program) (publicInput :
   memory_size : trace.memory.size = 4 ∧ ∀ k < 4, (trace.memory.getD k #[]).size = 2 ^ trace.shape.logMemory
   bytecodeFinal_size : trace.bytecodeFinal.size = 2 ^ trace.shape.logBytecode
   program_size : program.code.size = 2 ^ trace.shape.logBytecode
-  publicInput_eq : trace.publicInput = publicInput ∧ publicInput.length = 32
+  publicInput_eq : trace.publicInput = publicInput
   counters_ne : ∀ t < nTables, ∀ i < 2 ^ trace.shape.heights.getD t 0,
     ∀ c ∈ (KeccakVm.tables.getD t default).countColumns, trace.cell t c i ≠ 0
   jump : ∀ i < 2 ^ trace.shape.heights.getD opJump 0,

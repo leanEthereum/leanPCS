@@ -1,0 +1,14 @@
+-- New here: π1's degenerate challenges and their bound.
+module
+
+public import Pi1.Complete.Bad.Engine
+public import Pi1.Complete.Bad.Reduce
+public import Pi1.Complete.Bad.Defs
+
+/-!
+# π1's degenerate challenges
+
+* `Engine`: fresh edges of the lazily sampled permutation (`Pr_someBad_le`);
+* `Reduce`: `BadBound Bad badBound` from a bad edge on every degenerate outcome (`badBound_of_hits`);
+* `Defs`: the honest run's bus and point draws at a function and the degenerate challenges (`Degenerate`).
+-/
