@@ -130,6 +130,337 @@ theorem mleE_combo (pts : List E) (m : Nat) (wts : Nat → E) (cs : Nat → Arra
   rw [Finset.sum_mul]
   exact Finset.sum_congr rfl fun s _ ↦ by ring
 
+theorem size_foldl_foldE : ∀ (p : List E) (c : Array E), (p.foldl foldE c).size = c.size / 2 ^ p.length
+  | [], c => by simp
+  | a :: p, c => by
+    rw [List.foldl_cons, size_foldl_foldE p, foldE, Array.size_ofFn, List.length_cons, pow_succ,
+      Nat.div_div_eq_div_mul, mul_comm]
+
+/-! ## The setup's tuple block -/
+
+theorem le_pow_log2Ceil (v : Nat) : v ≤ 2 ^ log2Ceil v := by
+  unfold log2Ceil
+  split_ifs with h
+  · simp; omega
+  · have := Nat.lt_log2_self (n := v - 1)
+    rw [pow_succ]
+    omega
+
+section Setup
+
+variable (shape : Shape) (hlm : shape.logMemory ≤ shape.logBytecode + 4)
+include hlm
+
+theorem setupLayout_gen : StackLayout.new (setupColumns shape) =
+    ⟨max (log2Ceil (max (0 + 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory) 2)) minVariables,
+      [(.bytecodeTuple, 0, shape.logBytecode + 4, 0), (.address, 0, shape.logMemory, 0 + 2 ^ (shape.logBytecode + 4))]⟩ :=
+  stackLayout_two _ _ hlm
+
+theorem setup_tupleLimbs : (StackLayout.new (setupColumns shape)).limbs .bytecodeTuple =
+    [(0, shape.logBytecode + 4, 0)] := by
+  rw [setupLayout_gen shape hlm]
+  rfl
+
+theorem setup_addressLimbs : (StackLayout.new (setupColumns shape)).limbs .address =
+    [(0, shape.logMemory, 2 ^ (shape.logBytecode + 4))] := by
+  rw [setupLayout_gen shape hlm]
+  simp [StackLayout.limbs]
+
+theorem setup_fits : 2 ^ (shape.logBytecode + 4) ≤ 2 ^ (setupShape shape).n := by
+  unfold setupShape
+  rw [setupLayout_gen shape hlm]
+  refine le_trans ?_ (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))
+  refine le_trans ?_ (le_pow_log2Ceil _)
+  have h : 2 ^ (shape.logBytecode + 4) ≤ 0 + 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory := by
+    rw [Nat.zero_add]
+    exact Nat.le_add_right _ _
+  exact le_trans h (le_max_left _ _)
+
+/-- The setup's slot `s`'s basis-`B` coefficients. -/
+def slotB (program : Spec.KeccakVm.Program) (s : Nat) : Array K :=
+  bCoefficients shape.logBytecode (Array.ofFn (n := 2 ^ shape.logBytecode) fun i ↦ tupleSlot program s i.val)
+
+/-- **The setup's tuple block**, at any shape whose memory is at most sixteen times its bytecode. -/
+theorem setupTuple_block (program : Spec.KeccakVm.Program) :
+    (setupWords program shape).toArray.extract 0 (0 + 2 ^ (shape.logBytecode + 4)) =
+      Array.ofFn (n := 2 ^ (shape.logBytecode + 4)) fun j ↦
+        (slotB shape program (j.val % 16)).getD (j.val / 16) 0 := by
+  have hfit := setup_fits shape hlm
+  refine Array.ext (by simp; omega) fun j h1 h2 ↦ ?_
+  have hj : j < 2 ^ (shape.logBytecode + 4) := by simpa using h2
+  have hj' : j < 2 ^ (setupShape shape).n := lt_of_lt_of_le hj hfit
+  simp only [Array.getElem_extract, Nat.zero_add, Array.getElem_ofFn, Vector.getElem_toArray]
+  unfold setupWords
+  simp only [Vector.getElem_ofFn]
+  rw [setup_tupleLimbs shape hlm, setup_addressLimbs shape hlm]
+  simp only [List.headD_cons, Nat.zero_le, Nat.zero_add, hj, and_self, ↓reduceIte, Nat.sub_zero]
+  have h16 : j % 16 < 16 := Nat.mod_lt _ (by norm_num)
+  simp [Array.getD_eq_getD_getElem?, h16, slotB]
+
+end Setup
+
+/-! ## Zero slots -/
+
+theorem stageF_zero {M : Type} [CommRing M] [Algebra K M] (fwd : Bool) (lam : Nat → K) (k : Nat) :
+    Membership.Claims.Ntt.stageF fwd lam k (fun _ ↦ (0 : M)) = fun _ ↦ 0 := by
+  funext p
+  unfold Membership.Claims.Ntt.stageF
+  split_ifs <;> simp
+
+theorem coefficientsF_zero (lamOf : Nat → Nat → K) (m : Nat) :
+    Membership.Claims.Ntt.coefficientsF lamOf m (fun _ ↦ (0 : K)) = fun _ ↦ 0 := by
+  unfold Membership.Claims.Ntt.coefficientsF
+  generalize List.range m = l
+  induction l with
+  | nil => rfl
+  | cons k l ih =>
+    rw [List.foldl_cons, stageF_zero]
+    exact ih
+
+theorem ssStage_zero (n : Nat) (l : Nat) : ssStage (Array.replicate n (0 : K)) l = Array.replicate n 0 := by
+  refine Array.ext (by simp [ssStage]) fun k h1 h2 ↦ ?_
+  simp [ssStage, Array.getD_eq_getD_getElem?]
+  split_ifs <;> simp [Array.getElem?_replicate] <;> split_ifs <;> simp
+
+/-- **The basis-`B` coefficients of zeros are zeros.** -/
+theorem bCoefficients_zero (m : Nat) :
+    bCoefficients m (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) = Array.replicate (2 ^ m) 0 := by
+  have hc : Spec.Pi1.novelCoefficients m (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) = Array.replicate (2 ^ m) 0 := by
+    refine Array.ext (by simp [Spec.Pi1.novelCoefficients, Membership.Claims.Ntt.coefficients_size]) fun p h1 _ ↦ ?_
+    have hp : p < 2 ^ m := by
+      simpa [Spec.Pi1.novelCoefficients, Membership.Claims.Ntt.coefficients_size] using h1
+    have := Membership.Claims.Ntt.coefficients_getD_K' m 0 (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)) (by simp) p hp
+    have hz : (fun i ↦ (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K)).getD i 0) = fun _ ↦ 0 := by
+      funext i
+      simp [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
+      split_ifs <;> rfl
+    rw [hz, coefficientsF_zero] at this
+    rw [Array.getElem_replicate]
+    have h1' : p < (Membership.coefficients m 0 (Array.ofFn (n := 2 ^ m) fun _ ↦ (0 : K))).size := h1
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1', Option.getD_some] at this
+    exact this
+  rw [Spec.Pi1.bCoefficients, hc, subsetSums_eq]
+  generalize List.range m = l
+  induction l with
+  | nil => rfl
+  | cons k l ih =>
+    rw [List.foldl_cons, ssStage_zero]
+    exact ih
+
+theorem slotB_two (shape : Shape) (program : Spec.KeccakVm.Program) (k : Nat) :
+    (slotB shape program 2).getD k 0 = 0 := by
+  have h : (Array.ofFn (n := 2 ^ shape.logBytecode) fun i ↦ tupleSlot program 2 i.val) =
+      Array.ofFn (n := 2 ^ shape.logBytecode) fun _ ↦ (0 : K) := by
+    congr 1
+  rw [slotB, h, bCoefficients_zero]
+  simp [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+  split_ifs <;> rfl
+
+/-! ## The tuple's relation -/
+
+theorem mleE_append (c : Array E) (p q : List E) : mleE c (p ++ q) = mleE (p.foldl foldE c) q := by
+  unfold mleE
+  rw [List.foldl_append]
+
+theorem mleE_zero (pts : List E) (c : Array E) (hc : c.size = 2 ^ pts.length) (h0 : ∀ k, c.getD k 0 = 0) :
+    mleE c pts = 0 := by
+  rw [mleE_eq pts c hc]
+  exact Finset.sum_eq_zero fun k _ ↦ by rw [h0, zero_mul]
+
+theorem foldl_skip_two (f : Nat → E) (hf : f 2 = 0) : ∀ (n : Nat) (a : E),
+    (List.range n).foldl (fun acc s ↦ if s = 2 then acc else acc + f s) a = a + ∑ s ∈ Finset.range n, f s
+  | 0, a => by simp
+  | n + 1, a => by
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, foldl_skip_two f hf n a,
+      Finset.sum_range_succ]
+    split_ifs with h
+    · subst h
+      rw [hf, add_zero]
+    · ring
+
+section Tuple
+
+variable (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E) (beta : E)
+
+/-- The bytecode's pull fingerprint the prover sends (`sevenOf`'s fifth value), as it computes it. -/
+def bytecodePullOf (shape : Shape) (c1 setup : Array K) (alphas : List E) (beta : E) (w : List E) : E :=
+  let weights := eqTableE alphas
+  let c1Layout := StackLayout.new (c1Columns shape)
+  let setupLayout := StackLayout.new (setupColumns shape)
+  let finalAt := mleB (stackK c1Layout c1 .bytecodeFinal) w
+  let tuple := stackK setupLayout setup .bytecodeTuple
+  let lb := shape.logBytecode
+  let slotAt := fun s ↦ mleB (Array.ofFn (n := 2 ^ lb) fun k ↦ tuple.getD (s + 16 * k.val) 0) w
+  (List.range 16).foldl (fun acc s ↦
+    if s = 2 then acc else acc + weights.getD s 0 * slotAt s) (beta + weights.getD 2 0 * finalAt)
+
+theorem sevenOf_getD4 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
+    (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 4 0 =
+      bytecodePullOf shape c1 setup alphas beta w := by
+  unfold sevenOf bytecodePullOf
+  dsimp only
+  simp only [List.getD_cons_succ, List.getD_cons_zero]
+
+theorem sevenOf_getD3 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
+    (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 3 0 = bytecodeFinalAt shape c1 w := by
+  unfold sevenOf
+  dsimp only
+  rfl
+
+/-- **The bytecode tuple's relation holds** on the honest setup: its multilinear at `α ++ w` is `Σ_s eq(α, s)
+slot_s(w)`, slot `2` zero, the prover's pull fingerprint less its known part. At a shape whose memory is at most
+sixteen times its bytecode, `α` of four coordinates and at least `log_bytecode` digits. -/
+theorem tuple_holds (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) (hα : alphas.length = 4)
+    (w : List E) (hw : trace.shape.logBytecode ≤ w.length) :
+    RelationHolds (hst trace program c2)
+      (tupleRel trace alphas beta w (sevenOf trace.shape (c1Of trace) (setupOf trace program) c2 alphas beta w)) := by
+  set lb := trace.shape.logBytecode with hlb
+  set T := (setupOf trace program).extract 0 (0 + 2 ^ (lb + 4)) with hT
+  have hTe : T = Array.ofFn (n := 2 ^ (lb + 4)) fun j ↦ (slotB trace.shape program (j.val % 16)).getD (j.val / 16) 0 :=
+    setupTuple_block trace.shape hlm program
+  have hTsize : T.size = 2 ^ (lb + 4) := by rw [hTe, Array.size_ofFn]
+  have hlimbs := setup_tupleLimbs trace.shape hlm
+  have htl : (w.take lb).length = lb := by rw [List.length_take]; omega
+  set tupleW := stackK (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple
+    with htupleW
+  have hstack : tupleW = T := by
+    rw [htupleW]
+    unfold stackK
+    rw [hlimbs]
+    rfl
+  set slotArr : Nat → Array K := fun s ↦ Array.ofFn (n := 2 ^ lb) fun k ↦ tupleW.getD (s + 16 * k.val) 0
+    with hslotArr
+  set W : Nat → E := fun s ↦ (eqTableE alphas).getD s 0 with hW
+  have hslotSize : ∀ s, ((slotArr s).map ofK).size = 2 ^ (w.take lb).length := fun s ↦ by
+    rw [hslotArr, Array.size_map, Array.size_ofFn, htl]
+  have hslot : ∀ s, mleB (slotArr s) w = mleE ((slotArr s).map ofK) (w.take lb) := fun s ↦ by
+    rw [mleB_eq, hslotArr, Array.size_ofFn, log2Ceil_pow]
+  have hslotGet : ∀ s k, k < 2 ^ lb → ((slotArr s).map ofK).getD k 0 = ofK (T.getD (s + 16 * k) 0) :=
+    fun s k hk ↦ by
+      rw [hslotArr, ← hstack]
+      simp [Array.getD_eq_getD_getElem?, hk]
+  have hslot2 : mleB (slotArr 2) w = 0 := by
+    rw [hslot]
+    refine mleE_zero _ _ (hslotSize 2) fun k ↦ ?_
+    by_cases hk : k < 2 ^ lb
+    · rw [hslotGet 2 k hk]
+      have hlt : 2 + 16 * k < 2 ^ (lb + 4) := by rw [pow_add]; omega
+      rw [hTe]
+      simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hlt, ↓reduceDIte, Option.getD_some]
+      have hmod : (2 + 16 * k) % 16 = 2 := by omega
+      rw [hmod, ← Array.getD_eq_getD_getElem?, slotB_two, ofK_zero]
+    · have hk' : ((slotArr 2).map ofK).size ≤ k := by rw [hslotSize, htl]; omega
+      simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none hk']
+  -- the left side
+  have hcol : columnAt (hst trace program c2 (Column.bytecodeTuple).commitment) .bytecodeTuple
+      (alphas ++ w.take lb) = ∑ s ∈ Finset.range 16, W s * mleB (slotArr s) w := by
+    show mleLimbs (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple
+      (alphas ++ w.take lb) = _
+    rw [mleLimbs_eq, limbValue_none _ _ _ _ 1 (by rw [hlimbs]; rfl), limbValue_none _ _ _ _ 2 (by rw [hlimbs]; rfl),
+      mul_zero, mul_zero, add_zero, add_zero]
+    have hl0 : limbValue (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple
+        (alphas ++ w.take lb) 0 = mleB T (alphas ++ w.take lb) := by
+      unfold limbValue
+      rw [hlimbs]
+      rfl
+    have hlen : (alphas ++ w.take lb).length = lb + 4 := by
+      rw [List.length_append, hα, htl]; omega
+    rw [hl0, mleB_eq, hTsize, log2Ceil_pow, List.take_of_length_le (by rw [hlen]), mleE_append]
+    have hsz : (T.map ofK).size = 2 ^ (alphas.length + lb) := by rw [Array.size_map, hTsize, hα]; ring_nf
+    have hfold : alphas.foldl foldE (T.map ofK) = Array.ofFn (n := 2 ^ (w.take lb).length) fun k ↦
+        ∑ s ∈ Finset.range 16, W s * ((slotArr s).map ofK).getD k.val 0 := by
+      refine Array.ext ?_ fun k h1 h2 ↦ ?_
+      · rw [size_foldl_foldE, Array.size_map, hTsize, Array.size_ofFn, hα, htl, pow_add,
+          Nat.mul_div_cancel _ (by norm_num)]
+      · have hk : k < 2 ^ lb := by simpa [htl] using h2
+        have hfl := fold_low alphas lb (T.map ofK) hsz k hk
+        rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1, Option.getD_some] at hfl
+        rw [hfl, Array.getElem_ofFn]
+        refine Finset.sum_congr (by rw [hα]; rfl) fun s hs ↦ ?_
+        have hs' : s < 16 := Finset.mem_range.mp hs
+        rw [← eqTableE_getD alphas s (by rw [hα]; exact hs'), hslotGet s k hk, hα]
+        congr 1
+        rw [show (2 : ℕ) ^ 4 * k = 16 * k by norm_num, Array.getD_eq_getD_getElem?, Array.getElem?_map,
+          Array.getD_eq_getD_getElem?]
+        rcases T[s + 16 * k]? with _ | x <;> simp
+    rw [hfold, mleE_combo (w.take lb) 16 W (fun s ↦ (slotArr s).map ofK) (fun s _ ↦ hslotSize s)]
+    exact Finset.sum_congr rfl fun s _ ↦ by rw [hslot]
+  -- the right side
+  unfold RelationHolds tupleRel
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
+  rw [termValue_term _ _ (fun _ h ↦ by cases h), one_mul, hcol, getElem!_toList, uniEqKernel_eq]
+  have hpull : bytecodePullOf trace.shape (c1Of trace) (setupOf trace program) alphas beta w =
+      (List.range 16).foldl (fun acc s ↦ if s = 2 then acc else acc + W s * mleB (slotArr s) w)
+        (beta + W 2 * bytecodeFinalAt trace.shape (c1Of trace) w) := by
+    unfold bytecodePullOf
+    dsimp only
+    rfl
+  rw [sevenOf_getD4, sevenOf_getD3, hpull, foldl_skip_two (fun s ↦ W s * mleB (slotArr s) w) (by simp only [hslot2, mul_zero]) 16]
+  have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
+  linear_combination (-(beta + W 2 * bytecodeFinalAt trace.shape (c1Of trace) w)) * h2
+
+end Tuple
+
+/-! ## Every main relation but the constraint relation -/
+
+/-- **Every main relation at `t` holds on the honest stacks but the constraint relation** (the constraint quotient's
+identity): `mainRels_holds` with the bytecode tuple's relation (`tuple_holds`). Given the evaluated `flushesAgree`,
+`α` of four coordinates, and two facts of the shape (the memory at most sixteen times the bytecode, at least
+`log_bytecode` digits of `t`), which hold at the reference shapes. -/
+theorem mainRels_holds' (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
+    (beta gamma t : E) (hFA : flushesAgree = true) (hα : alphas.length = 4)
+    (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4)
+    (hw : trace.shape.logBytecode ≤ (digitsAt trace.shape t).length) :
+    let w := digitsAt trace.shape t
+    let weights := (UniStatement.eqKernel alphas).toList
+    let vals := valuesAt trace (c1Of trace) (setupOf trace program) c2 alphas beta t
+    let m := mainRelsE trace.shape (publicWords trace.publicInput) alphas weights beta gamma t w vals
+    ∀ r ∈ m.relations, RelationHolds (hst trace program c2) r ∨
+      r = constraintRelationE trace.shape m.parts (publicWords trace.publicInput) gamma t w
+        ((seven trace program c2 alphas beta t).getD 6 0) := by
+  intro w weights vals m r hr
+  rcases mainRels_holds trace program c2 alphas beta gamma t hFA hα r hr with h | h | h
+  · exact Or.inl h
+  · subst h
+    exact Or.inl (tuple_holds trace program c2 alphas beta hlm hα _ hw)
+  · exact Or.inr h
+
+/-! ## `C2`'s values in `heapRelationsE`'s form -/
+
+theorem sevenOf_getD5 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
+    (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 5 0 =
+      mleLimbs (c2.layout shape) c2.words .heap w := by
+  unfold sevenOf
+  dsimp only
+  simp only [List.getD_cons_succ, List.getD_cons_zero]
+
+theorem sevenOf_getD6 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
+    (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 6 0 =
+      (chunkSum (c2.layout shape) c2.words w c2.constraintChunks.zipIdx (0, 1)).1 := by
+  unfold sevenOf chunkSum
+  dsimp only
+  simp only [List.getD_cons_succ, List.getD_cons_zero]
+
+/-- **The heap's value read back**, as `heapRelationsE` states it (`m.heapValue` the sixth value after the
+tables'). -/
+theorem heapValue_rel (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
+    (beta t : E) :
+    RelationHolds (hst trace program c2)
+      ⟨[term .heap ((digitsAt trace.shape t).take trace.shape.heap.h) 1],
+        (seven trace program c2 alphas beta t).getD 5 0⟩ := by
+  rw [seven, sevenOf_getD5]
+  exact heapValue_holds trace program c2 _
+
+/-- **The constraint quotient's chunks' value read back**, as `heapRelationsE` states it (at the verifier's chunk
+sizes, which `C2` was made with). -/
+theorem constraintChunks_rel (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
+    (beta t : E) (hcc : c2.constraintChunks = chunks (constraintCount trace.shape)) :
+    RelationHolds (hst trace program c2)
+      ⟨quotientTermsE .constraintQuotient (chunks (constraintCount trace.shape)) (digitsAt trace.shape t) 1,
+        (seven trace program c2 alphas beta t).getD 6 0⟩ := by
+  rw [seven, sevenOf_getD6, ← hcc]
+  exact constraintChunks_holds trace program c2 _
+
 end Pi1.Complete.Core.Values
 
 end
@@ -142,3 +473,21 @@ end
 
 /-- info: 'Pi1.Complete.Core.Values.mleE_combo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Values.mleE_combo
+
+/-- info: 'Pi1.Complete.Core.Values.setupTuple_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.setupTuple_block
+
+/-- info: 'Pi1.Complete.Core.Values.slotB_two' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.slotB_two
+
+/-- info: 'Pi1.Complete.Core.Values.tuple_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.tuple_holds
+
+/-- info: 'Pi1.Complete.Core.Values.mainRels_holds'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.mainRels_holds'
+
+/-- info: 'Pi1.Complete.Core.Values.heapValue_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.heapValue_rel
+
+/-- info: 'Pi1.Complete.Core.Values.constraintChunks_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.constraintChunks_rel
