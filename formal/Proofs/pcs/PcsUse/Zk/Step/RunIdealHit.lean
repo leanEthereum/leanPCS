@@ -213,11 +213,155 @@ theorem counts_of_firstCoeff {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (�
 def sizeAfter {n : Nat} (N Q₂ : Nat) (τ : GHistory n) : Nat :=
   N + τ.countP isPlant * plantCost + τ.countP isAnnounce * (Q₂ + openCost)
 
+omit [ZkLayout] [ZkLayoutFacts] in
+/-- An answer to `plant` adds `plantCost` to the size after a history. -/
+theorem sizeAfter_snoc_plant {n N Q₂ : Nat} (τ : GHistory n) (z : (GMove.plant (n := n)).Answer) :
+    sizeAfter N Q₂ (τ ++ [⟨GMove.plant, z⟩]) = sizeAfter N Q₂ τ + plantCost := by
+  simp only [sizeAfter, countP_snoc]
+  have e1 : isPlant (⟨GMove.plant, z⟩ : (q : GMove n) × q.Answer) = true := rfl
+  have e2 : isAnnounce (⟨GMove.plant, z⟩ : (q : GMove n) × q.Answer) = false := rfl
+  simp only [e1, e2, ↓reduceIte, Bool.false_eq_true, Nat.add_mul, one_mul, add_zero]
+  omega
+
+omit [ZkLayout] [ZkLayoutFacts] in
+/-- An answer to `announce` adds `Q₂ + openCost` to the size after a history. -/
+theorem sizeAfter_snoc_announce {n N Q₂ : Nat} (τ : GHistory n) (o : E)
+    (z : (GMove.announce (n := n) o).Answer) :
+    sizeAfter N Q₂ (τ ++ [⟨GMove.announce o, z⟩]) = sizeAfter N Q₂ τ + (Q₂ + openCost) := by
+  simp only [sizeAfter, countP_snoc]
+  have e1 : isPlant (⟨GMove.announce o, z⟩ : (q : GMove n) × q.Answer) = false := rfl
+  have e2 : isAnnounce (⟨GMove.announce o, z⟩ : (q : GMove n) × q.Answer) = true := rfl
+  simp only [e1, e2, ↓reduceIte, Bool.false_eq_true, Nat.add_mul, one_mul, add_zero]
+  omega
+
+omit [ZkLayout] [ZkLayoutFacts] in
+/-- After a history before the opening, the size is at most `N + Q₂ + 2 ^ 34 - 1`. -/
+theorem sizeAfter_le {n N Q₂ : Nat} {τ : GHistory n} (hpre : PreOpen τ) :
+    sizeAfter N Q₂ τ + 1 ≤ N + Q₂ + 2 ^ 34 := by
+  obtain ⟨-, hp2, hp3⟩ := hpre
+  have hz2 : zkAttempts = 2 := rfl
+  simp only [sizeAfter, plantCost, openCost]
+  rw [hz2] at hp2
+  have a1 := Nat.mul_le_mul_right (2 ^ 32) hp2
+  have a2 := Nat.mul_le_mul_right (Q₂ + 2 ^ 10) hp3
+  omega
+
 open Classical in
+/-- **The cost of a step for `Hit`**: after a history before the opening, the opening's first
+challenge costs the simulator's edges after it over `|E|`; any other step costs nothing. -/
+noncomputable def hitCost {n : Nat} (τ : GHistory n) (q : GMove n) (_ : GState n) (r : q.Answer)
+    (st' : GState n) : ℝ≥0∞ :=
+  if PreOpen τ ∧ (sampleOf q r).isSome = true then
+    (st'.2.1.edges.length : ℝ≥0∞) * (Fintype.card E : ℝ≥0∞)⁻¹ else 0
+
+open Classical in
+/-- **The potential for `Hit`**: before the opening, `hitErr N Q₂` while the states keep their
+size, `⊤` otherwise; nothing after the opening has started. -/
+noncomputable def hitPotential {n : Nat} (N Q₂ : Nat) (τ : GHistory n) (st : GState n) : ℝ≥0∞ :=
+  if PreOpen τ then
+    (if Sized (sizeAfter N Q₂ τ) st.2.1 st.2.2 then ENNReal.ofReal (hitErr N Q₂) else ⊤) else 0
+
+/-- **A step hits with probability at most its cost**: the first round message at the opening's
+first challenge `ε` is guessed by one of the edges, each with probability `1 / |E|`
+(`firstCoeffHit_le`); after a history not before the opening, the masks give no first
+coefficient. -/
+theorem prEvent_hit_le_cost {choice : EnvChoice}
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+    (τ : GHistory choice.n) (q : GMove choice.n) (st : GState choice.n) (r : q.Answer)
+    (st' : GState choice.n) :
+    Pr{let l ← masksLaw (choice.n + 2)}[
+      (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).Reaches τ q ∧
+        Hit choice.data l τ q st r st'] ≤
+      hitCost τ q st r st' * Pr{let l ← masksLaw (choice.n + 2)}[
+        (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).Reaches τ q] := by
+  classical
+  by_cases hcond : PreOpen τ ∧ (sampleOf q r).isSome = true
+  · rw [hitCost, ite_eq_left hcond]
+    obtain ⟨ε, hε⟩ := Option.isSome_iff_exists.mp hcond.2
+    refine (prEvent_mono _ _ (fun l ↦ ∃ guess ∈ st'.2.1.edges.map (fun e ↦ (ε, headOf e.1)),
+      (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).Reaches τ q ∧
+        FirstCoeffHit choice.data l τ q guess) fun l hl ↦ ?_).trans ?_
+    · obtain ⟨hr, ε', hε', e, he, hfc⟩ := hl
+      obtain rfl : ε' = ε := Option.some.inj (hε'.symm.trans hε)
+      exact ⟨_, List.mem_map.mpr ⟨e, he, rfl⟩, hr, hfc⟩
+    · refine (Common.Interactive.prEvent_exists_mem_list_le _ _ _ fun guess _ ↦
+        firstCoeffHit_le hvalid choice.data τ q guess).trans (le_of_eq ?_)
+      rw [List.length_map, mul_assoc]
+  · rw [hitCost, ite_eq_right hcond, zero_mul]
+    refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun l hl hh ↦ hcond ?_)
+    obtain ⟨-, ε, hε, e, -, -, -, -, -, hfc⟩ := hh
+    obtain ⟨h1, h2, h3⟩ := counts_of_firstCoeff choice.data ε _ l τ hfc
+    rw [length_of_mem_support_masksLaw hl] at h2
+    exact ⟨⟨h1, h2, h3⟩, by rw [hε]; rfl⟩
+
+/-- **The potential pays the steps**: a step's cost and the potential after it are at most the
+potential before it. Before the opening, `plant` and `announce` keep the size (`sized_gameEnv`),
+the opening's first challenge costs the edges, at most the size, over `|E|`, which is `hitErr`. -/
+theorem hitPotential_step {choice : EnvChoice}
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N Q₂ : Nat}
+    (hcalls : ∀ commitment,
+      Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
+    (τ : GHistory choice.n) (q : GMove choice.n) (st : GState choice.n)
+    (z : q.Answer × GState choice.n) (hz : z ∈ support ((gameEnv plainBase choice q).run st)) :
+    hitCost τ q st z.1 z.2 + hitPotential N Q₂ (τ ++ [⟨q, z.1⟩]) z.2 ≤
+      hitPotential N Q₂ τ st := by
+  classical
+  unfold hitCost hitPotential
+  by_cases hpre : PreOpen τ
+  swap
+  · have hpre' : ¬PreOpen (τ ++ [⟨q, z.1⟩]) := fun h ↦ hpre h.of_snoc
+    simp only [hpre, hpre', false_and, ↓reduceIte, add_zero, le_refl]
+  by_cases hsz : Sized (sizeAfter N Q₂ τ) st.2.1 st.2.2
+  swap
+  · simp only [hpre, hsz, ↓reduceIte, le_top]
+  simp only [hpre, hsz, ↓reduceIte, true_and]
+  cases q with
+  | plant =>
+    rw [ite_eq_right (by simp [sampleOf]), zero_add]
+    split_ifs with h1 h2
+    · exact le_rfl
+    · refine absurd ?_ h2
+      rw [sizeAfter_snoc_plant]
+      exact sized_gameEnv .plant st (plantMove_cost hvalid st.1) hsz z hz
+    · exact zero_le
+  | announce o =>
+    rw [ite_eq_right (by simp [sampleOf]), zero_add]
+    split_ifs with h1 h2
+    · exact le_rfl
+    · refine absurd ?_ h2
+      rw [sizeAfter_snoc_announce]
+      exact sized_gameEnv (.announce o) st (announceMove_cost hvalid hcalls o st.1) hsz z hz
+    · exact zero_le
+  | iop mv =>
+    have hpost : ¬PreOpen (τ ++ [⟨GMove.iop mv, z.1⟩]) := by
+      rintro ⟨h, -, -⟩
+      rw [countP_snoc] at h
+      have e1 : isIop (⟨GMove.iop mv, z.1⟩ : (q : GMove choice.n) × q.Answer) = true := rfl
+      rw [e1] at h
+      simp at h
+    rw [ite_eq_right hpost, add_zero]
+    split_ifs with hsome
+    · cases mv with
+      | sample =>
+        have hsz' := sized_gameEnv (.iop .sample) st (sampleMove_cost choice st.1) hsz z hz
+        have hedges : z.2.2.1.edges.length ≤ N + Q₂ + 2 ^ 34 :=
+          hsz'.1.trans (sizeAfter_le hpre)
+        rw [E.card, ← div_eq_mul_inv, Nat.cast_pow, Nat.cast_ofNat]
+        refine (ENNReal.div_le_div_right (Nat.cast_le.mpr hedges) _).trans (le_of_eq ?_)
+        rw [natCast_div_two_pow, hitErr]
+        exact congrArg ENNReal.ofReal (by push_cast; ring)
+      | send x => exact absurd hsome (by simp [sampleOf])
+      | grind => exact absurd hsome (by simp [sampleOf])
+      | commit shown => exact absurd hsome (by simp [sampleOf])
+      | query => exact absurd hsome (by simp [sampleOf])
+      | rows opened => exact absurd hsome (by simp [sampleOf])
+    · exact zero_le
+
 /-- **No edge holds the first round message at the opening's first challenge**, the masks drawn:
 from states of size `N`, for an environment that chooses its point in at most `Q₂` calls, the
 run of the strategy of the honest table has a step with `Hit` with probability at most
-`hitErr N Q₂`. -/
+`hitErr N Q₂`: a potential argument (`prEvent_any_le_potential`) with `hitCost` and
+`hitPotential`. -/
 theorem hit_le_proved {choice : EnvChoice}
     (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (s : RomSim) (c : RomCache)
     (hs : Sized3 N s c)
@@ -230,114 +374,14 @@ theorem hit_le_proved {choice : EnvChoice}
       ENNReal.ofReal (hitErr N Q₂) := by
   have h := Common.Interactive.prEvent_any_le_potential (masksLaw (choice.n + 2))
     (fun l ↦ gameStrategy (realPick choice.n choice.data) choice.logInvRate l)
-    (gameEnv plainBase choice) (fun l ↦ Hit choice.data l)
-    (fun τ q _ r st' ↦ if PreOpen τ ∧ (sampleOf q r).isSome = true then
-      (st'.2.1.edges.length : ℝ≥0∞) * (Fintype.card E : ℝ≥0∞)⁻¹ else 0)
-    (fun τ st ↦ if PreOpen τ then
-      (if Sized (sizeAfter N Q₂ τ) st.2.1 st.2.2 then ENNReal.ofReal (hitErr N Q₂) else ⊤) else 0)
-    (fun τ q st r st' ↦ ?_) (fun τ q st z hz ↦ ?_) (GameState.start choice.n, (s, c))
-  · refine h.trans (le_of_eq ?_)
-    have h0 : PreOpen ([] : GHistory choice.n) := ⟨rfl, Nat.zero_le _, Nat.zero_le _⟩
-    have hs0 : Sized (sizeAfter N Q₂ ([] : GHistory choice.n)) s c := by
-      simpa [sizeAfter] using hs.1
-    simp only [h0, hs0, ↓reduceIte]
-  · -- a guess hits with probability `1 / |E|`
-    by_cases hcond : PreOpen τ ∧ (sampleOf q r).isSome = true
-    · rw [ite_eq_left hcond]
-      obtain ⟨ε, hε⟩ := Option.isSome_iff_exists.mp hcond.2
-      refine (prEvent_mono _ _ (fun l ↦ ∃ guess ∈ st'.2.1.edges.map (fun e ↦ (ε, headOf e.1)),
-        (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).Reaches τ q ∧
-          FirstCoeffHit choice.data l τ q guess) fun l hl ↦ ?_).trans ?_
-      · obtain ⟨hr, ε', hε', e, he, hfc⟩ := hl
-        obtain rfl : ε' = ε := Option.some.inj (hε'.symm.trans hε)
-        exact ⟨_, List.mem_map.mpr ⟨e, he, rfl⟩, hr, hfc⟩
-      · refine (Common.Interactive.prEvent_exists_mem_list_le _ _ _ fun guess _ ↦
-          firstCoeffHit_le hvalid choice.data τ q guess).trans (le_of_eq ?_)
-        rw [List.length_map, mul_assoc]
-    · rw [ite_eq_right hcond, zero_mul]
-      refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun l hl hh ↦ hcond ?_)
-      obtain ⟨-, ε, hε, e, -, -, -, -, -, hfc⟩ := hh
-      obtain ⟨h1, h2, h3⟩ := counts_of_firstCoeff choice.data ε _ l τ hfc
-      rw [length_of_mem_support_masksLaw hl] at h2
-      exact ⟨⟨h1, h2, h3⟩, by rw [hε]; rfl⟩
-  · -- the potential pays the guesses
-    by_cases hpre : PreOpen τ
-    swap
-    · have hpre' : ¬PreOpen (τ ++ [⟨q, z.1⟩]) := fun h ↦ hpre h.of_snoc
-      simp only [hpre, hpre', false_and, ↓reduceIte, add_zero, le_refl]
-    by_cases hsz : Sized (sizeAfter N Q₂ τ) st.2.1 st.2.2
-    swap
-    · simp only [hpre, hsz, ↓reduceIte, le_top]
-    simp only [hpre, hsz, ↓reduceIte, true_and]
-    obtain ⟨hp1, hp2, hp3⟩ := hpre
-    cases q with
-    | plant =>
-      have hnone : (sampleOf (GMove.plant (n := choice.n)) z.1).isSome = false := rfl
-      rw [ite_eq_right (by rw [hnone]; simp), zero_add]
-      split_ifs with h1 h2
-      · exact le_rfl
-      · refine absurd ?_ h2
-        have := sized_gameEnv .plant st (plantMove_cost hvalid st.1) hsz z hz
-        have e : sizeAfter N Q₂ (τ ++ [⟨GMove.plant, z.1⟩]) = sizeAfter N Q₂ τ + plantCost := by
-          simp only [sizeAfter, countP_snoc]
-          have e1 : isPlant (⟨GMove.plant, z.1⟩ : (q : GMove choice.n) × q.Answer) = true := rfl
-          have e2 : isAnnounce (⟨GMove.plant, z.1⟩ : (q : GMove choice.n) × q.Answer) = false :=
-            rfl
-          simp only [e1, e2, ↓reduceIte, Bool.false_eq_true, Nat.add_mul, one_mul, add_zero]
-          omega
-        rw [e]
-        exact this
-      · exact zero_le
-    | announce o =>
-      have hnone : (sampleOf (GMove.announce (n := choice.n) o) z.1).isSome = false := rfl
-      rw [ite_eq_right (by rw [hnone]; simp), zero_add]
-      split_ifs with h1 h2
-      · exact le_rfl
-      · refine absurd ?_ h2
-        have := sized_gameEnv (.announce o) st (announceMove_cost hvalid hcalls o st.1) hsz z hz
-        have e : sizeAfter N Q₂ (τ ++ [⟨GMove.announce o, z.1⟩]) =
-            sizeAfter N Q₂ τ + (Q₂ + openCost) := by
-          simp only [sizeAfter, countP_snoc]
-          have e1 : isPlant (⟨GMove.announce o, z.1⟩ : (q : GMove choice.n) × q.Answer) = false :=
-            rfl
-          have e2 : isAnnounce (⟨GMove.announce o, z.1⟩ : (q : GMove choice.n) × q.Answer) =
-              true := rfl
-          simp only [e1, e2, ↓reduceIte, Bool.false_eq_true, Nat.add_mul, one_mul, add_zero]
-          omega
-        rw [e]
-        exact this
-      · exact zero_le
-    | iop mv =>
-      have hpost : ¬PreOpen (τ ++ [⟨GMove.iop mv, z.1⟩]) := by
-        rintro ⟨h, -, -⟩
-        rw [countP_snoc] at h
-        have e1 : isIop (⟨GMove.iop mv, z.1⟩ : (q : GMove choice.n) × q.Answer) = true := rfl
-        rw [e1] at h
-        simp at h
-      rw [ite_eq_right hpost, add_zero]
-      split_ifs with hsome
-      · -- the first challenge: the edges are at most the size
-        cases mv with
-        | sample =>
-          have hsz' := sized_gameEnv (.iop .sample) st (sampleMove_cost choice st.1) hsz z hz
-          have hedges : z.2.2.1.edges.length ≤ N + Q₂ + 2 ^ 34 := by
-            refine hsz'.1.trans ?_
-            have hz2 : zkAttempts = 2 := rfl
-            simp only [sizeAfter, plantCost, openCost]
-            rw [hz2] at hp2
-            have a1 := Nat.mul_le_mul_right (2 ^ 32) hp2
-            have a2 := Nat.mul_le_mul_right (Q₂ + 2 ^ 10) hp3
-            omega
-          rw [E.card, ← div_eq_mul_inv, Nat.cast_pow, Nat.cast_ofNat]
-          refine (ENNReal.div_le_div_right (Nat.cast_le.mpr hedges) _).trans (le_of_eq ?_)
-          rw [natCast_div_two_pow, hitErr]
-          exact congrArg ENNReal.ofReal (by push_cast; ring)
-        | send x => exact absurd hsome (by simp [sampleOf])
-        | grind => exact absurd hsome (by simp [sampleOf])
-        | commit shown => exact absurd hsome (by simp [sampleOf])
-        | query => exact absurd hsome (by simp [sampleOf])
-        | rows opened => exact absurd hsome (by simp [sampleOf])
-      · exact zero_le
+    (gameEnv plainBase choice) (fun l ↦ Hit choice.data l) hitCost (hitPotential N Q₂)
+    (prEvent_hit_le_cost hvalid) (hitPotential_step hvalid hcalls)
+    (GameState.start choice.n, (s, c))
+  refine h.trans (le_of_eq ?_)
+  have h0 : PreOpen ([] : GHistory choice.n) := ⟨rfl, Nat.zero_le _, Nat.zero_le _⟩
+  have hs0 : Sized (sizeAfter N Q₂ ([] : GHistory choice.n)) s c := by
+    simpa [sizeAfter] using hs.1
+  simp only [hitPotential, h0, hs0, ↓reduceIte]
 
 end LeanPcs.Zk.Masked
 
