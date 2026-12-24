@@ -62,6 +62,39 @@ theorem hCOf_top_all {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 
   rw [← sum_novE_top (vanishing_omega S), ← sum_hValues_all S w hw scalars hsat hσ h1 h2 γ]
   exact sum_congr rfl fun i hi ↦ hPoly_eval_omega S w α γ (mem_range.mp hi)
 
+/-- **Off `alphaBad`, `α` is no pole**: `α + ω_i ≠ 0` and `α + ω_σ(i) ≠ 0` for every position `i < 2^m`. -/
+theorem poles_of_not_mem_alphaBad {c : Circuit} {α : E} (hα : α ∉ alphaBad c) :
+    (∀ i < 2 ^ c.logN, α + omega i ≠ 0) ∧ (∀ i < 2 ^ c.logN, α + omega (c.sigma.getD i 0) ≠ 0) := by
+  refine ⟨fun i hi h0 ↦ hα (mem_union_left _ (mem_union_left _ (mem_image.mpr ⟨i, mem_range.mpr hi, ?_⟩))),
+    fun i hi h0 ↦ hα (mem_union_left _ (mem_union_right _ (mem_image.mpr ⟨i, mem_range.mpr hi, ?_⟩)))⟩ <;>
+  · rw [CharTwo.add_eq_zero.mp h0]; rfl
+
+/-- **`σ` maps every position to a tag** on a shaped instance (`Pi2.Sound.Facts`) whose `σ` values are below
+`2^36`: `σ(i)` is a position or a public term's tag (`omega` is injective below `2^36`). -/
+theorem sigma_mem_tags {inst : Instance} (hF : Facts inst)
+    (hσb : ∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) :
+    ∀ i < 2 ^ inst.circuit.logN,
+      inst.circuit.sigma.getD i 0 ∈ tags (2 ^ inst.circuit.logN) (pubJ inst.circuit) (tauAll inst.circuit) := by
+  have h16 : minLogStack ≤ inst.circuit.logN := hF.logN_ge
+  have h36 : inst.circuit.logN ≤ extBasis := by have := hF.logN_le; unfold extBasis; omega
+  intro i hi
+  obtain ⟨hlt, he⟩ := sigmaOf_spec inst (hF.sigma i hi)
+  rw [← omega_injOn cantorOK hlt (hσb i hi) (he.symm.trans (sigmaPoly_eval_omega h16 h36 hi))]
+  exact hF.tags i hi
+
+/-- **On the honest witness, off `alphaBad`, `h`'s top coefficient is `c(α)`** (`hCOf_top_all`): the witness holds
+π2's relation with every public term, on a shaped instance whose `σ` values are below `2^36`. -/
+theorem hCOf_top_honest {inst : Instance} (hF : Facts inst)
+    (hσb : ∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) {w : Array K} {scalars : List E}
+    (hH : Holds inst.circuit w scalars)
+    (hsat : SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) scalars (wPoly inst.circuit.logN w))
+    {α : E} (hα : α ∉ alphaBad inst.circuit) (γ : E) :
+    (hCOf inst.circuit w α γ).getD (2 ^ inst.circuit.logN - 1) 0 =
+      cOf omega (VerifierSpec.of inst.circuit).portTerms.length (tauOf (VerifierSpec.of inst.circuit))
+        (pubOf (VerifierSpec.of inst.circuit) scalars.toArray (gammasOf (VerifierSpec.of inst.circuit) γ)) α :=
+  hCOf_top_all hF.shape w hH.1 scalars hsat (sigma_mem_tags hF hσb) (poles_of_not_mem_alphaBad hα).1
+    (poles_of_not_mem_alphaBad hα).2 γ
+
 variable (g : KeccakState → KeccakState)
 
 /-- An honest commitment holds the words it was given. -/
