@@ -136,6 +136,25 @@ def halfError (Q : Nat) : Rat :=
     ((Q : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 + 1 / 2 ^ 128
 
 set_option exponentiation.threshold 600 in
+/-- **One attempt's bound at `W`'s shape, in closed form**: `attemptBoundG` from states of size `M` with a list of
+`L` inputs is at most the attempt's `26 / 2^128 + (M + 2^40) / 2^200`, the family's `(2 M + 2^21 + 1) / 2^320` and the
+list's `27 L / 2^320`. -/
+theorem attemptBoundG_w_le (M L : ℕ) :
+    attemptBoundG 24 21 M L ≤ ENNReal.ofReal ((24 + 2) / 2 ^ 128 + ((M : ℝ) + 2 ^ 40) / 2 ^ 200) +
+      ENNReal.ofReal (((2 * M + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+        ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) := by
+  have e : attemptBoundG 24 21 M L = attemptBound 24 21 M +
+      ENNReal.ofReal (((2 * M + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+        ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) := by
+    rw [← natCast_div_two_pow, ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast,
+      ← natCast_div_two_pow]
+    unfold attemptBoundG attemptBoundF attemptBound
+    ring
+  rw [e]
+  gcongr
+  exact attemptBound_le (by norm_num) (by norm_num)
+
+set_option exponentiation.threshold 600 in
 /-- **`α`'s bound in closed form**: for a first phase of fewer than `2^124` calls, `commitBoundG` at `W`'s shape, the
 label's term and a degenerate coordinate are within `halfError Q`. -/
 theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
@@ -160,14 +179,6 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
   have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
   have hL0 : (0 : ℝ) ≤ L := Nat.cast_nonneg L
-  have e : ∀ M : ℕ, attemptBoundG 24 21 M L = attemptBound 24 21 M +
-      ENNReal.ofReal (((2 * M + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
-        ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) := by
-    intro M
-    rw [← natCast_div_two_pow, ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast,
-      ← natCast_div_two_pow]
-    unfold attemptBoundG attemptBoundF attemptBound
-    ring
   have a : ∀ M : ℕ, attemptBound 24 21 M ≤ ENNReal.ofReal ((24 + 2) / 2 ^ 128 + ((M : ℝ) + 2 ^ 40) / 2 ^ 200) :=
     fun _ ↦ attemptBound_le (by norm_num) (by norm_num)
   have a1 : attemptBound 24 21 N ≤ 1 := by
@@ -204,8 +215,8 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
             ENNReal.ofReal ((24 + 2) / 2 ^ 128 + (((N + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 40) / 2 ^ 200)) +
           ENNReal.ofReal (L * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512)) +
           ENNReal.ofReal (((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
-        rw [e, e]
-        gcongr <;> exact a _
+        exact add_le_add (add_le_add (add_le_add (attemptBoundG_w_le N L)
+          (add_le_add (attemptBoundG_w_le _ L) (a _))) le_rfl) le_rfl
     _ = ENNReal.ofReal ((24 + 2) / 2 ^ 128 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200 +
           ((2 * N + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320 + L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320) +
           ((24 + 2) / 2 ^ 128 + (((N + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 40) / 2 ^ 200 +
