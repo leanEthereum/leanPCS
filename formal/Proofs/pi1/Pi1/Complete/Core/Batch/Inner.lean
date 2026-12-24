@@ -5,6 +5,7 @@ public import Pi1.Complete.Core.Batch.Inner.Sum
 public import Pi1.Complete.Core.Batch.Inner.Rels
 public import Pi1.Complete.Core.Batch.Inner.Mle
 public import Pi1.Complete.Core.Batch.Inner.Term
+public import Pi1.Complete.Core.Batch.Inner.Finish
 
 /-!
 # The batch's target from the relations
