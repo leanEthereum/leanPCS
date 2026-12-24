@@ -152,7 +152,7 @@ theorem rhos_toList (rho : E) (r : ℕ) :
   simp only [List.length_map, List.length_range] at h2
   simp
 
-/-- The digits from `r` to `m` are `S^(r+l)(t)`. -/
+/-- Of the digits `S^j(t)`, `j ≤ m`, the `m - r` from `r` on are `S^(r+l)(t)` for `l < m - r`. -/
 theorem digits_drop_take (t : E) {m r : ℕ} (hr : r ≤ m) :
     List.take (m - r) (List.drop r ((List.range (m + 1)).map fun j ↦ sq^[j] t)) =
       (List.range (m - r)).map fun l ↦ sq^[r + l] t := by

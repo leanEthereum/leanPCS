@@ -145,7 +145,8 @@ theorem wStep_row (claim : Combined E) (layout : StackLayout) (images : Array E)
   unfold wStep
   cases column <;> first | exact absurd rfl (hcol _) | rfl
 
-/-- A row term's entry is the sum over the column's limbs of their `rowTab` entries. -/
+/-- Off `qflockSlot` columns, `termEntry` at `u` is the sum over the column's limbs of the term's coefficient times the
+  limb's basis element times its `rowTab` entry at `u`. -/
 theorem termEntry_row (claim : Combined E) (layout : StackLayout) (images : Array E) (tm : Column × ℕ × ℕ × E)
     (u : ℕ) (hcol : ∀ j, tm.1 ≠ .qflockSlot j) :
     termEntry claim layout images tm u =

@@ -67,7 +67,7 @@ theorem sigma_eq_wiring (n : Nat) : (membership n).sigma = wiring n (membership 
 /-- The deployed circuit at `n` has `logRows = n`. -/
 theorem logRows_v5c (n : Nat) : (membership n).logRows = n := rfl
 
-/-- The deployed circuit uses the rows of `membershipT`. -/
+/-- The deployed circuit at `n` uses as many rows as `membershipT n`. -/
 theorem usedRows_v5c (n : Nat) : (membership n).usedRows = (membershipT n).usedRows := rfl
 
 /-- The deployed circuit has the inputs of `membershipT`. -/

@@ -311,7 +311,7 @@ theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (h
 /-- What the run holds before π2's prover: a claim of π2's form, its message the public input. -/
 def PreOk (b : B0) : Prop := Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2
 
-/-- The stages before π2's prover always succeed with `PreOk`. -/
+/-- Every result of the stages before π2's prover satisfies `PreOk`. -/
 theorem alwaysOk_pre0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (pre0 d program adversary) PreOk := by
   unfold pre0

@@ -33,7 +33,7 @@ def NodeOk (bv : Nat → K) (tr : Trace) (X : Array Value) (id : Nat) : Prop :=
     HashOk bv (tr.digests.getD id #[]) (tr.rates.getD id #[]) (X[id]!).bytes
   else ElemOk bv (limbsOf tr id) (X[id]!).toE
 
-/-- A node with no override reads exactly its operands. -/
+/-- In the default graph (no kernels), a node reads exactly its operands. -/
 theorem nodeReads_default (n : Spec.Pi1.Node) : nodeReads default n = operandsOf n := by
   cases n <;> rfl
 
@@ -348,7 +348,8 @@ theorem narrow_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array Nat
 
 /-! ## Bit fields -/
 
-/-- The XOR over a duplicate-free list with at most `f e0` true is `f e0` if `e0` is in it. -/
+/-- If `f` is false on the list away from `e0`, the XOR of `f` over a duplicate-free list is `f e0` when `e0` is in it,
+  false otherwise. -/
 theorem foldr_xor_single (f : Nat → Bool) (e0 : Nat) :
     ∀ l : List Nat, l.Nodup → (∀ e ∈ l, e ≠ e0 → f e = false) →
       l.foldr (fun e acc ↦ f e ^^ acc) false = (decide (e0 ∈ l) && f e0) := by

@@ -44,7 +44,7 @@ def vals0 {M : Type} (p : Op M) (m : Option M × List E) : List E :=
   | [] => m.2
   | x :: _ => x.1.2
 
-/-- Appending a round to a nonempty transcript keeps `vals0`. -/
+/-- `vals0` of `p` with a round `(m, c)` appended, before any message, is `vals0 p` before `m`. -/
 theorem vals0_append {M : Type} (p : Op M) (m : Option M × List E) (c : List E) (m' : Option M × List E) :
     vals0 (p ++ [(m, c)]) m' = vals0 p m := by
   cases p <;> rfl

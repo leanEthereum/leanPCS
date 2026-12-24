@@ -250,7 +250,7 @@ def TermEqL : Prop :=
         ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) new.reverse (new.foldl foldTop v).toList alpha =
       linSum (new.foldl foldTop (columnMarginal alpha (rowWeights zSkip chi))) (new.foldl foldTop v)
 
-/-- `TermEqL` holds. -/
+/-- `TermEqL` holds: `TermEq` at zerocheck points of at least `14` coordinates. -/
 theorem termEqL_holds : TermEqL := fun zSkip alpha chi new v hchi hnew hv ↦ termEq_len zSkip alpha chi new v hchi hnew hv
 
 end Pi1.Complete.FlockCore

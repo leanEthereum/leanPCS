@@ -148,7 +148,8 @@ theorem initWith_cost (lab : Bytes) {n : ℕ} (h : lab.length ≤ n) :
   rw [initWith_eq]
   exact cost_map _ (keccak_cost_le _ h)
 
-/-- Absorbing `xs` into a fresh chain and sampling costs at most `blocks n` permutation calls. -/
+/-- Absorbing `xs` into a fresh chain and sampling costs at most `blocks n` permutation calls when `32 + 32 · xs.length
+  ≤ n`. -/
 theorem sampleWith_cost {chain : Chain} (hc : freshChain chain) (xs : List E) {n : ℕ} (h : 32 + 32 * xs.length ≤ n) :
     ((chain.absorbAll xs).sampleWith Rpm.queryPermutation).QueryCostAtMost Rpm.permutationCallCost
       (LeanPcs.VCalls.blocks n) := by

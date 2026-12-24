@@ -85,7 +85,8 @@ theorem trace_links : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : Kecca
     · have := trace_links hr (length_rateOf_take _) k (by simpa using hk)
       simpa [statesOf, afterDraw] using this
 
-/-- If all final zeros vanish, so do the initial ones and every round's. -/
+/-- If a traced run's final zeros vanish, so do its initial ones and those of every round it ran, and its final
+  transcript extends the initial one. -/
 theorem trace_zeros : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' →
       (∀ z ∈ c'.zeros.toList, z = 0) → (∀ z ∈ c.zeros.toList, z = 0) ∧ done'.take done.length = done ∧

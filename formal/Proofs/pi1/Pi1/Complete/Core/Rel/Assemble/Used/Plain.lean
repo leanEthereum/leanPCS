@@ -26,7 +26,7 @@ open Base.Novel (nov)
 
 /-! ## The verifier's pulls and pushes -/
 
-/-- `mainRelsE` unfolded into its relations. -/
+/-- `mainRelsE`'s memory and bytecode pulls and pushes, read from the values after the tables' reads. -/
 theorem mainRelsE_plain (shape : Shape) (pw alphas weights : List E) (beta gamma t : E) (w vals : List E) :
     let v := vals.drop (tables.map tableReadsE).sum
     (mainRelsE shape pw alphas weights beta gamma t w vals).memoryPull = v.getD 2 0 ∧
