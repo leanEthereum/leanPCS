@@ -253,3 +253,9 @@ def StackSizes : Prop :=
 end Pi1.Complete.Glue
 
 end
+
+/-- info: 'Pi1.Complete.Glue.front_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.front_eq
+
+/-- info: 'Pi1.Complete.Glue.back_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.back_eq

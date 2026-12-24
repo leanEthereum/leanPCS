@@ -115,3 +115,12 @@ theorem stages_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
 end Pi1.Complete.Glue
 
 end
+
+/-- info: 'Pi1.Complete.Glue.stagesA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.stagesA_of
+
+/-- info: 'Pi1.Complete.Glue.stages_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.stages_of
+
+/-- info: 'Pi1.Complete.Glue.c2_layout_vars' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.c2_layout_vars

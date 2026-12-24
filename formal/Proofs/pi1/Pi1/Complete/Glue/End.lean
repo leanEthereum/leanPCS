@@ -154,6 +154,47 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
       rw [rootBytes_rootScalarsOf, LeanPcs.digestOfBytes_digestBytes])
   · exact claimOf_eq rfl s.f point l3 _ (LeanPcs.digestOfBytes_digestBytes _)
 
+/-! ## The core -/
+
+/-- **The deterministic core from its pieces.** -/
+theorem coreFacts_of_pieces (P : CorePieces) : CoreFacts Bad := by
+  intro deployment hD g choice hV hbad
+  obtain ⟨a⟩ := stagesA_of (g := g) hD hV
+  have hb : ¬ BadBeta a.trace deployment.program (busSquares (a.bus.getD 0 0) 4) (a.bus.getD 1 0) :=
+    fun h ↦ hbad (Or.inl ⟨a, h⟩)
+  obtain ⟨s, hs⟩ := stages_of P hD hV a hb
+  subst hs
+  have ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0) := fun h ↦ hbad (Or.inr ⟨s, h⟩)
+  obtain ⟨point, values, c', B, hbatch, hw, hstream, hlen, hfin⟩ := batch_of P hD hV s hb ht
+  have hp := proveAt_eq P hD hV s hbatch
+  rcases h1 : Id.run (openingWith (permOf g) s.c1 point) with _ | a1 <;>
+    rcases h2 : Id.run (openingWith (permOf g) s.c2c point) with _ | a2 <;>
+    rcases h3 : Id.run (openingWith (permOf g) s.f point) with _ | a3 <;>
+    rw [h1, h2, h3] at hp <;> simp only at hp <;> rw [hp] <;>
+    refine ⟨fun e he ↦ ?_, fun proof hpr ↦ ?_⟩ <;>
+    first
+    | (cases he; exact ⟨_, _, _, rfl⟩)
+    | cases hpr
+    | cases he
+  refine ⟨s.f, s.hf, ?_, ?_⟩
+  · rw [verifyWith_honest P hD hV s hw hstream hfin, claims_eq P hD hV s hlen h1 h2 h3]
+    rfl
+  · obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
+    have v1 : (c1Shape s.trace.shape).Valid := by rw [c1Shape_traceOf s.htrace]; exact c1Shape_valid hD
+    have v2 : (c2Shape deployment.shape s.c2).Valid := by
+      rw [c2_layout_vars P s.hc2 hlm hlb hh]; exact c2Vars_valid hD
+    have v3 := setupShape_valid hD
+    simp only [List.map_cons, List.map_nil]
+    rw [openingWith_fst s.c1 point h1, openingWith_fst s.c2c point h2, openingWith_fst s.f point h3]
+    simp [Membership.Completeness.wellFormed_claimBytes v1, Membership.Completeness.wellFormed_claimBytes v2,
+      Membership.Completeness.wellFormed_claimBytes v3]
+
 end Pi1.Complete.Glue
 
 end
+
+/-- info: 'Pi1.Complete.Glue.coreFacts_of_pieces' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_pieces
+
+/-- info: 'Pi1.Complete.Glue.claims_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.claims_eq

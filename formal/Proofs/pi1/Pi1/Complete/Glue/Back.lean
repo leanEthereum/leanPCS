@@ -178,3 +178,15 @@ theorem batch_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choic
 end Pi1.Complete.Glue
 
 end
+
+/-- info: 'Pi1.Complete.Glue.combinedOn_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.combinedOn_eq
+
+/-- info: 'Pi1.Complete.Glue.relReads_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.relReads_of
+
+/-- info: 'Pi1.Complete.Glue.batch_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.batch_of
+
+/-- info: 'Pi1.Complete.Glue.vars_pos' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.vars_pos

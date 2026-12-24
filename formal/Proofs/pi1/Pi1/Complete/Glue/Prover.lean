@@ -78,3 +78,12 @@ theorem proveAt_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : cho
 end Pi1.Complete.Glue
 
 end
+
+/-- info: 'Pi1.Complete.Glue.proveAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.proveAt_eq
+
+/-- info: 'Pi1.Complete.Glue.back_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.back_run
+
+/-- info: 'Pi1.Complete.Glue.front_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.front_run

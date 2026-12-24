@@ -86,3 +86,9 @@ theorem ext_backPre (g : KeccakState → KeccakState) (trace : Trace) (c1w fw : 
 end Pi1.Complete.Glue
 
 end
+
+/-- info: 'Pi1.Complete.Glue.ext_frontA' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.ext_frontA
+
+/-- info: 'Pi1.Complete.Glue.ext_backPre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.ext_backPre
