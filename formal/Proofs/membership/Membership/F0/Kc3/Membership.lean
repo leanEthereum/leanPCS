@@ -96,7 +96,7 @@ theorem spec_levelTail {node sibling : Array Src} {direction : Src} {b : Builder
     (hs : ∀ i < 256, Valid b (sibling.getD i .zero) ∧ IsRow (sibling.getD i .zero))
     (hd : Valid b direction ∧ IsRow direction) :
     Spec (levelTail node sibling direction) b tailRows fun out b' => ∀ k < 256,
-      Out True (fun v => Base.Keccak.KeccakBits.hash (pairBits (fun p => read v (node.getD p .zero))
+      Out True (fun v => PcsCircuit.KeccakBits.hash (pairBits (fun p => read v (node.getD p .zero))
         (fun p => read v (sibling.getD p .zero)) (read v direction)) k) (out.getD k .zero) b' := by
   unfold levelTail tailRows
   refine Spec.bind (spec_notG hb hd.1) fun keep b1 hg1 ⟨hkr, hkc⟩ => ?_
@@ -143,7 +143,7 @@ theorem spec_level {node : Array Src} {b : Builder} (hb : WF b)
     ∀ k < 256, Valid (runB (level node) b).2 ((runB (level node) b).1.getD k .zero) ∧
       IsRow ((runB (level node) b).1.getD k .zero) ∧
       ∀ v, Sat v (runB (level node) b).2 → read v ((runB (level node) b).1.getD k .zero) =
-        Base.Keccak.KeccakBits.hash (pairBits (fun p => read v (node.getD p .zero)) (fun p => v (b.rows.size + p))
+        PcsCircuit.KeccakBits.hash (pairBits (fun p => read v (node.getD p .zero)) (fun p => v (b.rows.size + p))
           (v (b.rows.size + 256))) k := by
   have hfb : runB (freeBits 256) b = ((runB ((List.range 256).mapM fun _ => input) b).1.toArray,
       (runB ((List.range 256).mapM fun _ => input) b).2) := by
@@ -423,7 +423,7 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
     rw [hxv k hk, read_row, ← hin.1 k hk, hL, array_append_getD, ite_eq_left (by omega), hin3,
       map_range_getD _ _ _ _ hk]
   have hpair : ∀ (byte : UInt8) (out : Array Src) (b : Builder), (∀ k < 256, Out True
-      (fun v => Base.Keccak.KeccakBits.hash (fun p => read v ((x ++ constantBlock byte).getD p .zero)) k) (out.getD k .zero) b) →
+      (fun v => PcsCircuit.KeccakBits.hash (fun p => read v ((x ++ constantBlock byte).getD p .zero)) k) (out.getD k .zero) b) →
       ∀ v, Sat v b → (∀ k < 256, read v (x.getD k .zero) = bitOf s.x k) →
       ∀ k < 256, read v (out.getD k .zero) = bitOf (H (s.x ++ List.replicate 32 byte)) k := by
     intro byte out b hout v hv hxv' k hk

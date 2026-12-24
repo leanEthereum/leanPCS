@@ -122,15 +122,15 @@ theorem pos_val' (w z : ℕ) (hw : w < 2048) (hz : z < 64) : (KeccakFlock.pos w 
 
 /-- Closes one side of a row's comparison. -/
 macro "rows_close" : tactic => `(tactic| first
-  | (apply List.Perm.of_eq; rw [show Keccak.rounds - 1 = 23 from rfl]
-     exact stateForm_list _ _ _ (by omega) (by omega) (by omega))
-  | (apply List.Perm.of_eq; exact stateForm_list _ _ _ (by omega) (by omega) (by omega))
   | (rw [bSlots_eq _ _ _ (by omega) (by omega)]
      have hc : Keccak.constantColumn = 64 := rfl
      simp only [List.map_cons, KeccakFlock.cpos_val, hc]
      exact List.perm_append_singleton _ _)
   | (rw [show ∀ (L : List ℕ), L ++ (if false = true then [Keccak.constantColumn] else []) = L from
         fun _ ↦ List.append_nil _, bSlots_eq _ _ _ (by omega) (by omega)])
+  | (apply List.Perm.of_eq; rw [show Keccak.rounds - 1 = 23 from rfl]
+     exact stateForm_list _ _ _ (by omega) (by omega) (by omega))
+  | (apply List.Perm.of_eq; exact stateForm_list _ _ _ (by omega) (by omega) (by omega))
   | (apply List.Perm.of_eq
      simp (disch := omega) only [FlockBlock.Form.constant, FlockBlock.Form.empty, Bool.false_eq_true, ↓reduceIte,
        List.append_nil, List.nil_append, List.map_nil, List.map_cons, KeccakFlock.cpos_val, pos_val',
@@ -166,13 +166,33 @@ theorem rows_perm_port (s : ℕ) (hs : s < 2 ^ 17) (hw1 : s / 64 < 128) :
   simp (disch := omega) only [itePos, iteNeg] <;>
   refine ⟨?_, ?_⟩ <;> rows_close
 
-/-- The prover's row `s` in the rounds' runs (words `128` to `1663`, `KeccakFlock.roundRow`), as the block's. -/
-theorem rows_perm_round (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw2 : s / 64 < 1664) :
+/-- The prover's row `s` in a round's run (words `128` to `1663`, `KeccakFlock.roundRow`) at a product (lane field
+below `25`), as the block's. -/
+theorem rows_perm_product (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw2 : s / 64 < 1664)
+    (ho : s / 64 % 64 < 25) :
     (rowA s).Perm ((KeccakFlock.row ⟨s, hs⟩).1.map Fin.val) ∧
       (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
   rows_unfold
-  rcases (show w % 64 < 25 ∨ (25 ≤ w % 64 ∧ w % 64 < 32) ∨ (32 ≤ w % 64 ∧ w % 64 < 57) ∨ 57 ≤ w % 64 by omega)
-    with ho | ho | ho | ho <;>
+  simp (disch := omega) only [itePos, iteNeg]
+  refine ⟨?_, ?_⟩ <;> rows_close
+
+/-- The prover's row `s` in a round's run at a state (lane field `32` to `56`), as the block's. -/
+theorem rows_perm_state (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw2 : s / 64 < 1664)
+    (ho : 32 ≤ s / 64 % 64 ∧ s / 64 % 64 < 57) :
+    (rowA s).Perm ((KeccakFlock.row ⟨s, hs⟩).1.map Fin.val) ∧
+      (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
+  rows_unfold
+  rcases (show w / 64 - 2 + 1 < 24 ∨ 24 ≤ w / 64 - 2 + 1 by omega) with hj | hj <;>
+  simp (disch := omega) only [itePos, iteNeg] <;>
+  refine ⟨?_, ?_⟩ <;> rows_close
+
+/-- The prover's row `s` in a round's run at an empty lane field (`25` to `31`, or from `57`), as the block's. -/
+theorem rows_perm_gap (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw2 : s / 64 < 1664)
+    (ho : (25 ≤ s / 64 % 64 ∧ s / 64 % 64 < 32) ∨ 57 ≤ s / 64 % 64) :
+    (rowA s).Perm ((KeccakFlock.row ⟨s, hs⟩).1.map Fin.val) ∧
+      (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
+  rows_unfold
+  rcases ho with ho | ho <;>
   rcases (show w / 64 - 2 + 1 < 24 ∨ 24 ≤ w / 64 - 2 + 1 by omega) with hj | hj <;>
   simp (disch := omega) only [itePos, iteNeg] <;>
   refine ⟨?_, ?_⟩ <;> rows_close
@@ -191,11 +211,14 @@ theorem rows_perm (s : ℕ) (hs : s < 2 ^ 17) :
       (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
   rcases (show s / 64 < 128 ∨ (128 ≤ s / 64 ∧ s / 64 < 1664) ∨ 1664 ≤ s / 64 by omega) with h | ⟨h1, h2⟩ | h
   · exact rows_perm_port s hs h
-  · exact rows_perm_round s hs h1 h2
+  · rcases (show s / 64 % 64 < 25 ∨ (32 ≤ s / 64 % 64 ∧ s / 64 % 64 < 57) ∨
+        ((25 ≤ s / 64 % 64 ∧ s / 64 % 64 < 32) ∨ 57 ≤ s / 64 % 64) by omega) with ho | ho | ho
+    · exact rows_perm_product s hs h1 h2 ho
+    · exact rows_perm_state s hs h1 h2 ho
+    · exact rows_perm_gap s hs h1 h2 ho
   · exact rows_perm_empty s hs h
 
 end Pi1.Complete.FlockCore
-
 
 end
 

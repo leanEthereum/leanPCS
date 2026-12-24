@@ -307,13 +307,13 @@ theorem spec_keccakF {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (l
 /-! ## Keccak-256 of a block -/
 
 /-- **Keccak-256 of a 64-byte block** (`Builder::keccak256_64`): bit `k` of its result computes bit
-`k` of `KeccakBits.hash` of the message's bits; when `low`, the message's first `256` bits being
+`k` of `PcsCircuit.KeccakBits.hash` of the message's bits; when `low`, the message's first `256` bits being
 rows, in at most `24 · 4864` rows, and its result is rows. -/
 theorem spec_keccak256Block {msg : Array Src} {b : Builder} (low : Bool) (hb : WF b)
     (hmsg : ∀ p < 512, Valid b (msg.getD p .zero))
     (hlow : low = true → ∀ p < 256, IsRow (msg.getD p .zero)) :
     Spec (keccak256Block msg) b (keccakRows low) fun out b' =>
-      ∀ k < 256, Out (low = true) (fun v => KeccakBits.hash (fun p => read v (msg.getD p .zero)) k)
+      ∀ k < 256, Out (low = true) (fun v => PcsCircuit.KeccakBits.hash (fun p => read v (msg.getD p .zero)) k)
         (out.getD k .zero) b' := by
   unfold keccak256Block
   have get0 : ∀ i < 25, ∀ z < 64, State.get (((List.range 1600).map fun k =>
@@ -327,10 +327,10 @@ theorem spec_keccak256Block {msg : Array Src} {b : Builder} (low : Bool) (hb : W
   have hs : StateComputes b (((List.range 1600).map fun k =>
       if k < 512 then msg.getD k .zero else if k = 64 * 8 then Src.one
       else if k = 64 * 16 + 63 then Src.one else Src.zero).toArray)
-      (fun v => KeccakBits.init fun p => read v (msg.getD p .zero)) := by
+      (fun v => PcsCircuit.KeccakBits.init fun p => read v (msg.getD p .zero)) := by
     intro i hi z hz
     rw [get0 i hi z hz]
-    simp only [KeccakBits.init]
+    simp only [PcsCircuit.KeccakBits.init]
     split
     · exact Computes.self (hmsg _ (by omega))
     · split
