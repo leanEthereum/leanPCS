@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Rel.Quot.Basic
 public import Pi1.Complete.Core.Rel.Quot.Values
 public import Pi1.Complete.Core.Rel.Quot.Interp
+public import Pi1.Complete.Core.Rel.Quot.On
 
 /-!
 # The quotients
