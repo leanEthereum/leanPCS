@@ -1,6 +1,7 @@
 module
 
 public import Spec.Pi2.Prover
+public import Test.Fast.Pi2
 public import Spec.Pi2.Data.D8tCircuit
 public import Spec.Pi2.Data.S32Circuit
 public import Test.Hex
