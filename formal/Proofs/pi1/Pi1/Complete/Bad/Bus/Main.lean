@@ -9,19 +9,19 @@ public import Pi1.Complete.Core.Trace.Honest
 /-!
 # The bus draw bound to the honest trace
 
-**What the edges bind a bus message to** (`bind`): a trace of well-shaped sizes (`Sized`) whose row counts are the
-message's (`busCounts`) and whose `C1` commitment is recorded in the edges with the message's root (`TreeIn`: every
-call of leanPCS's commitment at the edges' function is an edge's input, and its root is the message's bytes `56 … 96`,
-`busRoot`): `Bound`; `bind` picks one, if any.
+**What the edges bind a bus message to** at a deployment (`bind`): a trace of well-shaped sizes (`Sized`) whose row
+counts are the message's (`busCounts`) and whose `C1` commitment is recorded in the edges with the message's root
+(`TreeIn`: every call of the commitment's tree at the edges' function is an edge's input, and its root is the
+message's bytes `56 … 96`, `busRoot`): `Bound`; at the deployment's memory and bytecode sizes, `BoundAt`; `bind`
+picks one, if any.
 
-**`busBound_of`**: `BusBound bind (fun _ ↦ BindColl)` from three statements:
+The two statements on the edges the binding uses (`Bus.Keyed`'s `busBound_of`, with `Bus.Unique`'s
+`treeUniqueKeyed`):
 
 * **`HonestRecorded`**: on every outcome in scope, the honest run's calls at the final edges' function are edges: those
   of `C1`'s tree and the bus draw's (the run's forward calls are recorded);
 * **`TreeOrdered`** (deterministic, on the edges): a commitment recorded in the edges up to the bus draw's edge is
-  recorded in the edges older than it, unless an edge confuses a digest or a capacity (`BindColl`);
-* **`TreeUnique`** (deterministic): two traces bound to one message have the same degenerate `β`s (`betaPairs`), unless
-  an edge confuses a digest or a capacity.
+  recorded in the edges older than it, unless an edge confuses a digest or a capacity (`BindColl`).
 -/
 
 @[expose] public section
@@ -74,12 +74,19 @@ def busCounts (msg : Bytes) : Bytes := (msg.drop 32).take 24
 def Bound (E : PermutationEdges KeccakState) (msg : Bytes) (T : Trace) : Prop :=
   Sized T ∧ countsBytes T.shape.tableRows = busCounts msg ∧ TreeIn E T (busRoot msg)
 
-open Classical in
-/-- **The trace the edges bind a bus message to**: one bound to it, if any. -/
-noncomputable def bind (E : PermutationEdges KeccakState) (msg : Bytes) : Option Trace :=
-  if h : ∃ T, Bound E msg T then some (Classical.choose h) else none
+/-- **A trace bound to a bus message at a deployment's sizes**: bound (`Bound`), its memory and bytecode sizes the
+deployment's (the bus message carries the row counts and `C1`'s root, not these), `C1`'s shape valid, the sizes of at
+most `31` variables. -/
+def BoundAt (d : Security.Pi1.Deployment) (E : PermutationEdges KeccakState) (msg : Bytes) (T : Trace) : Prop :=
+  Bound E msg T ∧ T.shape.logMemory = d.shape.logMemory ∧ T.shape.logBytecode = d.shape.logBytecode ∧
+    (c1Shape T.shape).Valid ∧ T.shape.logMemory ≤ 31 ∧ T.shape.logBytecode ≤ 31
 
-/-! ## The three statements -/
+open Classical in
+/-- **The trace the edges bind a bus message to** at a deployment: one bound to it at its sizes, if any. -/
+noncomputable def bind (d : Security.Pi1.Deployment) (E : PermutationEdges KeccakState) (msg : Bytes) : Option Trace :=
+  if h : ∃ T, BoundAt d E msg T then some (Classical.choose h) else none
+
+/-! ## The two statements -/
 
 /-- **The honest calls are recorded**: on every outcome in scope, the calls of `C1`'s tree at the final edges' function
 and the bus draw's call are edges. -/
@@ -99,12 +106,6 @@ def TreeOrdered : Prop :=
   ∀ (A E' : PermutationEdges KeccakState) (x y : KeccakState) (T : Trace) (msg : Bytes),
     msg.length = 120 → x = blockOf msg → TreeIn (A ++ (x, y) :: E') T (busRoot msg) →
       SomeBad BindColl (A ++ (x, y) :: E') ∨ TreeIn E' T (busRoot msg)
-
-/-- **One trace a bus message**: two traces bound to one message by the edges have the same degenerate `β`s, unless
-an edge confuses a digest or a capacity. -/
-def TreeUnique : Prop :=
-  ∀ (E : PermutationEdges KeccakState) (msg : Bytes) (T T' : Trace) (program : Spec.KeccakVm.Program),
-    Bound E msg T → Bound E msg T' → SomeBad BindColl E ∨ betaPairs T program = betaPairs T' program
 
 /-! ## The pieces -/
 
@@ -196,57 +197,6 @@ theorem sized_of_facts {T : Trace} {program : Spec.KeccakVm.Program} {publicInpu
     (h : Core.TraceFacts T program publicInput) : Sized T :=
   ⟨h.valid, h.tables_size, h.table_width, h.column_size, h.memory_size, h.bytecodeFinal_size⟩
 
-/-! ## The bound -/
-
-/-- **The bus draw is bound to the honest trace**, given the recorded honest calls and the tree's binding. -/
-theorem busBound_of (hrec : HonestRecorded) (hord : TreeOrdered) (huniq : TreeUnique) :
-    BusBound bind fun _ ↦ BindColl := by
-  intro deployment hd adversary Q hQ hQs r hr hv trace bus hb
-  have ht := busAt_trace hb
-  obtain ⟨hkv, hfit, -⟩ := id hv
-  have hval := validate_of hd
-  obtain ⟨-, hlen, -⟩ := Core.Trace.traceSizes_of hkv hfit hval ht
-  have hr6 : trace.shape.tableRows.length = 6 := hlen
-  obtain ⟨c1, f, seed, hs, hseed, hbus⟩ := busAt_eq hb hr6
-  obtain ⟨hcalls, y, hy⟩ := hrec deployment hd adversary Q hQ hQs r hr hv trace c1 f seed ht hs
-  set msg := busMsg seed trace c1.commitment with hmsg
-  have hml : msg.length = 120 := length_busMsg hseed hr6 c1.commitment
-  obtain ⟨A, E', hsplit⟩ := split_of_forwardLookup r.2 _ y hy
-  -- `C1`'s commitment at the final edges' function is `c1`
-  have hc1 : Id.run (LeanPcs.Prover.commit (M := Id) (gOf r.2) (c1Shape trace.shape)
-      (c1Words trace (qflockOf trace))) = some c1 := by
-    unfold startAt at hs
-    split at hs
-    · rename_i a b ha hb'
-      simp only [Option.some.injEq, Prod.mk.injEq] at hs
-      rw [ha, hs.1]
-    · cases hs
-  have hin : TreeIn r.2 trace (busRoot msg) :=
-    ⟨hcalls, c1, hc1, (busRoot_busMsg hseed hr6 c1.commitment).symm⟩
-  rw [hsplit] at hin
-  rcases hord A E' _ y trace msg hml rfl hin with hbad | hin'
-  · exact Or.inl (hsplit ▸ hbad)
-  have hfacts := Core.Trace.traceFacts_honest _ _ _ _ _ hkv hfit hval ht
-  have hbound : Bound E' msg trace :=
-    ⟨sized_of_facts hfacts, (busCounts_busMsg hseed hr6 c1.commitment).symm, hin'⟩
-  have hex : ∃ T, Bound E' msg T := ⟨trace, hbound⟩
-  have hbind : bind E' msg = some (Classical.choose hex) := by
-    unfold bind
-    exact dite_eq_left_of_eq_true (eq_true hex)
-  rcases huniq E' msg trace (Classical.choose hex) deployment.program hbound (Classical.choose_spec hex) with
-    hbad | hbeq
-  · exact Or.inl (hsplit ▸ someBad_append_cons _ hbad A)
-  · refine Or.inr ⟨A, _, y, E', hsplit, ?_, ⟨Classical.choose hex, ?_, hbeq.symm⟩, ?_⟩
-    · show blockOf msg = blockOf (blockData 120 (blockOf msg))
-      rw [← hml, blockData_blockOf (by rw [hml]; decide)]
-    · rw [← hml, blockData_blockOf (by rw [hml]; decide)]
-      exact hbind
-    · have hg : gOf r.2 (blockOf msg) = y := gOf_agrees r.2 _ y hy
-      rw [hbus, hg, chalsOfState_two]
-
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.busBound_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.busBound_of

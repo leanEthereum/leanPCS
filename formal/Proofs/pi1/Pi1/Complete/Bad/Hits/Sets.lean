@@ -24,9 +24,8 @@ output. Each output's rate holds the challenges (`chalsOfState`). The bad edges:
   and the output's first challenge `t` is a point of `V_R`, `R = tDigits shape` (fork R3's `Core.BadT`); empty
   when `R > 26`.
 
-**`sparse_betaT`**: their union is sparse with `2^1439 + L · 2^1088`, `L` the older edges (`SparseLen`; `2^1438`
-outputs for `β`, `2^1434` for `t`; at most `2^960` inputs for `β`, `L · 2^1088` for `t`: a rate block and one of
-the `L` capacities), so `Pr_someBad_le_len` charges it `(Q + C) / 2^160` and `(Q + C)² · 2^1088 / 2^1599`.
+**`sparse_betaEdge`**: the `β` edges are sparse with `2^1438` (`2^1438` outputs an input; at most `2^960` inputs an
+output); **`sparse_tEdge`**: the `t` edges with `2^1434 + L · 2^1088`, `L` the older edges (`SparseLen`).
 -/
 
 @[expose] public section
@@ -150,10 +149,6 @@ output's `t` degenerate for the shape. -/
 def TEdge (shape : Spec.Pi1.Shape) : EdgeBad := fun E x y ↦
   (∃ e ∈ E, capOf x = capOf e.2) ∧ chalsOfState 1 y ∈ tPoints shape
 
-/-- The bad edges of a deployment: `β`'s or `t`'s. -/
-def BetaTEdge (bind : Common.PermutationEdges KeccakState → Spec.Bytes → Option Trace) (deployment : Deployment) :
-    EdgeBad := fun E x y ↦ BetaEdge bind deployment.program E x y ∨ TEdge deployment.shape E x y
-
 /-- The blocks of `n`-byte messages, as `blockOf` of their own bytes, are at most `2^(8n)`. -/
 theorem cardLe_block {n : ℕ} (hn : n ≤ 136) :
     CardLe (fun x ↦ x = blockOf (blockData n x)) (2 ^ (8 * n)) := by
@@ -215,20 +210,12 @@ theorem sparse_tEdge (shape : Spec.Pi1.Shape) : SparseLen (TEdge shape) fun L �
 theorem SparseLen.mono {B : EdgeBad} {a b : ℕ → ℕ} (h : SparseLen B a) (hab : ∀ L, a L ≤ b L) : SparseLen B b :=
   ⟨fun E x ↦ (h.1 E x).mono (hab _), fun E y ↦ (h.2 E y).mono (hab _)⟩
 
-/-- **The bad `β` and `t` edges are sparse with `2^1439 + L · 2^1088`.** -/
-theorem sparse_betaT (bind : Common.PermutationEdges KeccakState → Spec.Bytes → Option Trace)
-    (deployment : Deployment) : SparseLen (BetaTEdge bind deployment) fun L ↦ 2 ^ 1439 + L * 2 ^ 1088 :=
-  ((sparse_betaEdge bind deployment.program).len.or (sparse_tEdge deployment.shape)).mono fun L ↦ by
-    have : (2 : ℕ) ^ 1438 + 2 ^ 1434 ≤ 2 ^ 1439 := by norm_num
-    rw [← Nat.add_assoc]
-    exact Nat.add_le_add_right this _
-
 end Pi1.Complete.Bad
 
 end
 
-/-- info: 'Pi1.Complete.Bad.sparse_betaT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.sparse_betaT
+/-- info: 'Pi1.Complete.Bad.sparse_betaEdge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Bad.sparse_betaEdge
 
 /-- info: 'Pi1.Complete.Bad.keccakStateWith_single' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.keccakStateWith_single
