@@ -288,20 +288,6 @@ def tuples (q : Column I.μ) (s : Side) : List (Vector K 16) :=
 def flockColumn (r : FlockRegion I.toShape) (q : Column I.μ) : Column (8 + r.kBatch) :=
   ⟨Vector.cast (congrArg (2 ^ ·) r.height) (I.column q r.col).values⟩
 
-/-! ## What the schedule reads off the instance -/
-
-/-- A table the table sumcheck visits: one with a constraint, a flush or a count column. The
-others are column groups the sumcheck never sees. -/
-def SumcheckTable (j : Fin I.ntab) : Prop :=
-  I.constraints j ≠ [] ∨ I.flushes j ≠ [] ∨ I.counts j ≠ []
-
-/-- The sumcheck tables, as a type. -/
-abbrev SumcheckTables : Type := {j : Fin I.ntab // I.SumcheckTable j}
-
-/-- The number of constraints of the sumcheck tables: the batching challenge of the table
-sumcheck takes one power per constraint, then three for the bus sides. -/
-def B : ℕ := ∑ j : I.SumcheckTables, (I.constraints j.1).length
-
 end M3Instance
 
 /-! ## The relation, clause by clause -/

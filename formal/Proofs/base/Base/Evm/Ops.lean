@@ -193,8 +193,6 @@ theorem mul_val (a b : Nat) : Holds (mul ix a b) fun k ↦ V k = V a * V b := by
       · rw [min_eq_left hle, max_eq_right hle]
       · rw [min_eq_right hle, max_eq_left hle, mul_comm]
 
-omit hg in
-
 /-- **A sum**: a value node, given value nodes. -/
 theorem add_spec {a b : Nat} (ha : isWord L a = true) (hb : isWord L b = true) :
     Holds (add ix a b) fun k ↦ V k = V a + V b ∧ isWord L k = true := by
