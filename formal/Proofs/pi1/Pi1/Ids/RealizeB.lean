@@ -107,8 +107,6 @@ theorem tupleSlot_entry {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk
     tupleSlot D.program k x =
       (KeccakVm.entry ((KeccakVmProofs.progOf D.program hp).code ⟨x, hx⟩))[k - 3]'(by omega) := by
   have hxs : x < D.program.code.size := by rw [hp.1]; exact hx
-  have e1 : (D.program.tuples.getD x #[]).getD k 0 = (Spec.KeccakVm.encodeSlots D.program.code[x]).getD k 0 := by
-    simp [Program.tuples, Array.getD_eq_getD_getElem?, hxs]
   have e2 : ∀ ins : Spec.KeccakVm.Instr,
       (Spec.KeccakVm.encodeSlots ins).getD k 0 = (Spec.KeccakVm.entry ins).getD (k - 3) 0 := by
     intro ins
@@ -118,7 +116,9 @@ theorem tupleSlot_entry {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk
     simp
   unfold tupleSlot
   simp only [show k ≠ 0 by omega, show k ≠ 1 by omega, show k ≠ 2 by omega, ↓reduceIte]
-  rw [e1, e2, entry_instrOf _ _ (by omega)]
+  rw [Array.getElem?_eq_getElem hxs]
+  dsimp only
+  rw [e2, entry_instrOf _ _ (by omega)]
   rfl
 
 end Boundary

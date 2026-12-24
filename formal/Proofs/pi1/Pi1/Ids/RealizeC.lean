@@ -42,8 +42,6 @@ include hp in
 theorem tupleSlot_tail {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk11 : 11 ≤ k) (hk : k < 16) :
     tupleSlot D.program k x = 0 := by
   have hxs : x < D.program.code.size := by rw [hp.1]; exact hx
-  have e1 : (D.program.tuples.getD x #[]).getD k 0 = (Spec.KeccakVm.encodeSlots D.program.code[x]).getD k 0 := by
-    simp [Program.tuples, Array.getD_eq_getD_getElem?, hxs]
   have e2 : ∀ ins : Spec.KeccakVm.Instr, (Spec.KeccakVm.encodeSlots ins).getD k 0 = 0 := by
     intro ins
     have hl : (Spec.KeccakVm.entry ins).length = 8 := by cases ins <;> rfl
@@ -52,7 +50,9 @@ theorem tupleSlot_tail {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk1
     interval_cases k <;> rfl
   unfold tupleSlot
   simp only [show k ≠ 0 by omega, show k ≠ 1 by omega, show k ≠ 2 by omega, ↓reduceIte]
-  rw [e1, e2]
+  rw [Array.getElem?_eq_getElem hxs]
+  dsimp only
+  rw [e2]
 
 /-- A bytecode boundary row's slots `3 …` are the program's tuple slots. -/
 theorem bc_slot (i : Fin 6) (hi : i = 2 ∨ i = 5) {x : ℕ} (hx : x < 2 ^ (bndAt D hp s i).κ)
