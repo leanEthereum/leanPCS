@@ -91,25 +91,11 @@ theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
       ¬ IsConst z.1.1.g ∧ Bad z.1.1.m.alpha] ≤
         commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelCalls +
           (labelCalls : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) + δ := by
-  unfold preAWith midWith padL
+  refine pr_preA_le_of_start start Q hQ _ (fun z he ↦ he.1) fun zg hzg hg hc hrel ↦ ?_
+  unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
-  rw [runR_bind]
-  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun zg hzg ↦ ?_
-  have hg : Sized Q zg.1.2 zg.2 := by
-    have := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ Q (hQ none).of_bind) sized_init zg hzg
-    rwa [Nat.zero_add] at this
   have hokg : SimOk zg.1.2 zg.2 := simOk_of_mem_support_runS _ simOk_init zg hzg
-  by_cases hc : IsConst zg.1.1
-  · refine (le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz he ↦ he.1 ?_)).trans zero_le
-    have hz' := mem_support_runR_fst hz
-    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
-    obtain ⟨_, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, he'⟩ := hz'
-    rw [he']
-    exact hc
-  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
-    rcases zg.1.1.2 with h | h
-    · exact claimBounded _ _ h.1 h.2
-    · exact absurd h hc
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := claimBounded _ _ hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
   have hi := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
   have hoki : SimOk zi.1.2 zi.2 := simOk_of_mem_support_runS _ hokg zi hzi
