@@ -123,6 +123,38 @@ theorem exists_getD' {l : List Nat} {x : Nat} (h : x ∈ l) : ∃ i < l.length, 
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem h
   exact ⟨i, hi, getD_eq' hi⟩
 
+/-- **A cell appended to a cycle**: if `σ` is the cyclic successor in `l` (nonempty, no duplicates, without `c`), then
+`σ` with `l`'s last cell sent to `c` and `c` sent to `l`'s first is the cyclic successor in `l ++ [c]`. -/
+theorem cyclic_snoc {l : List Nat} {c f : Nat} {sigma : Array Nat} (hlnd : l.Nodup) (hcl' : c ∉ l)
+    (hlen : 0 < l.length) (hf0 : f = l.getD 0 0) (hcya : Cyclic (fun x => sigma.getD x 0) l)
+    (hprevN : l.getD (l.length - 1) 0 < sigma.size) (hcN : c < sigma.size) :
+    Cyclic (fun x => ((sigma.set! (l.getD (l.length - 1) 0) c).set! c f).getD x 0) (l ++ [c]) := by
+  have hpc : l.getD (l.length - 1) 0 ≠ c := fun h' => hcl' (h' ▸ Base.getD_mem' (by omega))
+  have hsz1 : (sigma.set! (l.getD (l.length - 1) 0) c).size = sigma.size := Base.size_set! ..
+  intro i hi
+  simp only [List.length_append, List.length_singleton] at hi ⊢
+  by_cases hi1 : i < l.length - 1
+  · rw [getD_append_left' _ _ _ (by omega), getD_append_left' _ _ _ (by
+      rw [Nat.mod_eq_of_lt (by omega)]; omega)]
+    have hxne : l.getD i 0 ≠ c := fun h' => hcl' (h' ▸ Base.getD_mem' (by omega))
+    have hxne' : l.getD i 0 ≠ l.getD (l.length - 1) 0 :=
+      fun h' => by have := getD_inj' hlnd (by omega) (by omega) h'; omega
+    have hci : sigma.getD (l.getD i 0) 0 = l.getD ((i + 1) % l.length) 0 := hcya i (by omega)
+    rw [getD_set!_ne _ _ _ (Ne.symm hxne), getD_set!_ne _ _ _ (Ne.symm hxne'), hci,
+      Nat.mod_eq_of_lt (show i + 1 < l.length by omega), Nat.mod_eq_of_lt (show i + 1 < l.length + 1 by omega)]
+  · by_cases hi2 : i = l.length - 1
+    · subst hi2
+      rw [getD_append_left' _ _ _ (by omega), getD_set!_ne _ _ _ (Ne.symm hpc),
+        getD_set!_eq _ _ _ hprevN,
+        show (l.length - 1 + 1) % (l.length + 1) = l.length by
+          rw [Nat.sub_add_cancel hlen, Nat.mod_eq_of_lt (by omega)],
+        getD_append_right' _ _ _ (Nat.le_refl _), Nat.sub_self]
+      rfl
+    · have hi3 : i = l.length := by omega
+      subst hi3
+      rw [getD_append_right' _ _ _ (Nat.le_refl _), Nat.sub_self, List.getD_cons_zero,
+        getD_set!_eq _ _ _ (by rw [hsz1]; exact hcN), Nat.mod_self, getD_append_left' _ _ _ hlen, hf0]
+
 /-- **A join keeps the invariant**: cell `c`, new, joins slot `a`. -/
 theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : JoinInv P S N st)
     (hP : OneSlot (P ++ [(a, c)])) (hPN : ∀ p ∈ P ++ [(a, c)], p.1 < S ∧ p.2 < N) :
@@ -216,28 +248,8 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
     · simp only [cellsOf_append] at hi ⊢
       by_cases hab : a = b
       · subst hab
-        simp only [hlP, ite_true, List.length_append, List.length_singleton] at hi ⊢
-        by_cases hi1 : i < l.length - 1
-        · rw [getD_append_left' _ _ _ (by omega), getD_append_left' _ _ _ (by
-            rw [Nat.mod_eq_of_lt (by omega)]; omega)]
-          have hxne : l.getD i 0 ≠ c := fun h' => hcl' (h' ▸ Base.getD_mem' (by omega))
-          have hxne' : l.getD i 0 ≠ l.getD (l.length - 1) 0 :=
-            fun h' => by have := getD_inj' hlnd (by omega) (by omega) h'; omega
-          have hci : sigma.getD (l.getD i 0) 0 = l.getD ((i + 1) % l.length) 0 := hcya i (by omega)
-          rw [getD_set!_ne _ _ _ (Ne.symm hxne), getD_set!_ne _ _ _ (Ne.symm hxne'), hci,
-            Nat.mod_eq_of_lt (show i + 1 < l.length by omega), Nat.mod_eq_of_lt (show i + 1 < l.length + 1 by omega)]
-        · by_cases hi2 : i = l.length - 1
-          · subst hi2
-            rw [getD_append_left' _ _ _ (by omega), getD_set!_ne _ _ _ (Ne.symm hpc),
-              getD_set!_eq _ _ _ (by rw [hss]; exact hprevN),
-              show (l.length - 1 + 1) % (l.length + 1) = l.length by
-                rw [Nat.sub_add_cancel hlen, Nat.mod_eq_of_lt (by omega)],
-              getD_append_right' _ _ _ (Nat.le_refl _), Nat.sub_self]
-            rfl
-          · have hi3 : i = l.length := by omega
-            subst hi3
-            rw [getD_append_right' _ _ _ (Nat.le_refl _), Nat.sub_self, List.getD_cons_zero,
-              getD_set!_eq _ _ _ (by rw [hsz1]; exact hcN), Nat.mod_self, getD_append_left' _ _ _ hlen, hf0]
+        simp only [hlP, ite_true] at hi ⊢
+        exact cyclic_snoc hlnd hcl' hlen hf0 hcya (by rw [hss]; exact hprevN) (by rw [hss]; exact hcN) i hi
       · simp only [hab, ite_false, List.append_nil] at hi ⊢
         obtain ⟨h1, h2⟩ := hother b (Ne.symm hab) _ (Base.getD_mem' hi)
         rw [getD_set!_ne _ _ _ (Ne.symm h1), getD_set!_ne _ _ _ (Ne.symm h2)]
