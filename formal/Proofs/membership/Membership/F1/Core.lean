@@ -11,8 +11,7 @@ public import Membership.F1.Wiring
 
 On `Membership.F1`'s wiring (`Wiring Row`: cells `Row × Fin 4`, terms `Row ⊕ Fin 11`, `Owns`, `PoleAt`, `Peeled`):
 
-* `own W t`: the cells whose edges `t` owns (`mem_own`); `OwnsAt` is `PoleAt` (`ownsAt_iff`); `termDen` is the
-  generic denominator `denom ℓ (mu σ (own W) t)` (`termDen_eq`).
+* `own W t`: the cells whose edges `t` owns (`mem_own`); `OwnsAt` is `PoleAt` (`ownsAt_iff`).
 * **`errors_zero_of_peeled`**: with `B`'s numerator zero, every peeled term has no error (the induction along
   `Peeled`).
 * **`card_round1`**: under (P5z) and `Y³ ∉ K`, unless the copies hold and every

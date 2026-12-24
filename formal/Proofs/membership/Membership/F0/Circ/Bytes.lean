@@ -65,7 +65,7 @@ theorem bitOf_bytesOfBits (f : Nat → Bool) (k : Nat) (hk : k < 256) : bitOf (b
   rw [byteOfBits_testBit _ _ (Nat.mod_lt _ (by decide))]
   congr 1; omega
 
-/-- The secret whose input bits (`Secret.inputs`) are `bits`: `x`, then each level's `256` sibling
+/-- The secret whose input bits are `bits`: `x`, then each level's `256` sibling
 bits and its direction bit. -/
 def secretOfBits (bits : Nat → Bool) : Secret where
   x := bytesOfBits bits

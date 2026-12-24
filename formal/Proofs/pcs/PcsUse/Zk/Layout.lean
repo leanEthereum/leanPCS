@@ -18,7 +18,6 @@ point is then simulated from that value, given the facts of `Facts.lean`, by the
 
 * `ZkLayout`: the layout, its admitted shapes (`Valid`), the points that hide the data, the
   challenges for which the proof's algebra holds (`good`) and the probabilities that they fail.
-* `ZeroKnowledgeChoice`, `ZeroKnowledgeDistinguisher`: `LeanPcs`'s in the layout, the data `dataLen n` words.
 
 At `LeanPcs.Zk.table` the layout is the statement's (`Instance.lean`).
 -/
@@ -104,26 +103,6 @@ theorem ZkLayout.Valid.zk [ZkLayout] {n logInvRate : Nat} (h : ZkLayout.Valid n 
 section Game
 
 variable [ZkLayout]
-
-/-- **A distinguisher's choice** in the layout: `LeanPcs.ZeroKnowledgeChoice` with data of
-`ZkLayout.dataLen n` words. -/
-structure ZeroKnowledgeChoice where
-  n : Nat
-  logInvRate : Nat
-  data : Vector K (ZkLayout.dataLen n)
-  choosePoint : Commitment → Rpm.Comp (Vector E n × (Option Proof → Rpm.Comp Bool))
-
-/-- A distinguisher in the random-permutation model: a computation of the model that outputs its
-choice. -/
-abbrev ZeroKnowledgeDistinguisher : Type := Rpm.Comp ZeroKnowledgeChoice
-
-/-- **The distinguisher makes at most `Q` calls of `π` and `π⁻¹` on every path**, over its three
-phases together, as `LeanPcs.ZeroKnowledgeDistinguisher.CallsAtMost`. -/
-def ZeroKnowledgeDistinguisher.CallsAtMost (distinguisher : ZeroKnowledgeDistinguisher)
-    (Q : Nat) : Prop :=
-  distinguisher.QueryCostWithin Rpm.permutationCallCost Q fun choice rest ↦
-    ∀ commitment, (choice.choosePoint commitment).QueryCostWithin Rpm.permutationCallCost rest
-      fun (_, decide) left ↦ ∀ proof, (decide proof).QueryCostAtMost Rpm.permutationCallCost left
 
 end Game
 

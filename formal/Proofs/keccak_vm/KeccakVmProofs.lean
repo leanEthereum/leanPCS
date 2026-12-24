@@ -75,7 +75,7 @@ The Keccak VM (π1's statement, `Spec.KeccakVm`): leanVM `42422001`'s instructio
 its arithmetization and the Keccak-f block, as π1-rec4's proofs use them.
 
 * `KeccakVmProofs.Bridge`: the proofs' machine (`KeccakVm.Program`, `Trace`, `ValidExecution`, on Lv42's) is
-  `Spec.KeccakVm`'s (`validExecution_iff`, `count_eq`, `sentinelSafe_iff`).
+  `Spec.KeccakVm`'s (`validExecution_iff`, `sentinelSafe_iff`).
 * `KeccakVmProofs.Tables`: the Spec's six tables (`Spec.KeccakVm.tables`) are the instance's: their flush forms, in
   order and by side (`flushes_eq`), their constraints, count columns and widths, on every row.
 * `KeccakVmProofs.Lv42`: leanVM `42422001`'s instruction set without its hash, its tables as Clean components, the

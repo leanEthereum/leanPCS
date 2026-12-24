@@ -56,10 +56,6 @@ theorem run_succ (n : ℕ) (r : Regs K) :
     run prog L (n + 1) r = if r.pc = prog.finalPc then none else step prog L r >>= run prog L n :=
   rfl
 
-theorem run_succ_of_ne {r : Regs K} (h : r.pc ≠ prog.finalPc) (n : ℕ) :
-    run prog L (n + 1) r = step prog L r >>= run prog L n := by
-  rw [run_succ, ite_eq_right h]
-
 theorem run_succ_of_eq {r : Regs K} (h : r.pc = prog.finalPc) (n : ℕ) :
     run prog L (n + 1) r = none := by
   rw [run_succ, ite_eq_left h]

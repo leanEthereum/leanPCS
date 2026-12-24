@@ -56,9 +56,6 @@ theorem map {p : Option α} {f : α → β} {S : β → Prop} (h : Holds p fun a
   · rw [hp] at hb; cases hb
   · rw [hp] at hb; cases hb; exact h a hp
 
-theorem and {p : Option α} (h₁ : Holds p Q) (h₂ : Holds p R) : Holds p fun a ↦ Q a ∧ R a :=
-  fun a ha ↦ ⟨h₁ a ha, h₂ a ha⟩
-
 end Holds
 
 /-! ## Lookups -/

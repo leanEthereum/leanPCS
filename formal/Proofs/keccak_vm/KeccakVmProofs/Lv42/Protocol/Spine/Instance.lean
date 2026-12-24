@@ -46,8 +46,7 @@ public row `padRow j` (§8.3). `M3Holds I input q` is the relation: constraints 
 row, the tuples the executed rows and the boundary push and pull are one multiset (a
 permutation, counted in the integers: in characteristic two a tuple pushed twice and never
 pulled would sum to zero), executed count cells are nonzero, the public lines hold, the Flock
-predicate holds of its region. A padding row is free (Proposition `prop:pad`); completeness
-starts from `M3Honest`, which also asks the padding rows to be `padRow` (`PaddingHonest`). It is decidable, and every value is read from `q` through
+predicate holds of its region. A padding row is free (Proposition `prop:pad`). Every value is read from `q` through
 `I.layout`, so knowledge of `q` is exactly as strong as the layout is. Polynomials are CompPoly's
 computable `CMvPolynomial` and degrees its `totalDegree`; `fromCMvPolynomial` bridges to
 Mathlib's, whose degree lemmas prove a concrete instance's bound. The announced sizes are not a
@@ -308,11 +307,6 @@ def CountsNonzero (q : Column I.μ) : Prop :=
   ∀ j, ∀ i ∈ I.counts j, ∀ x : Fin (2 ^ I.τ j), x.val < I.rows j →
     (I.column q ⟨j, i⟩).values.get x ≠ 0
 
-/-- Every padding row holds its table's public padding row: what an honest prover commits
-(§8.3), and what completeness, not soundness, needs. -/
-def PaddingHonest (q : Column I.μ) : Prop :=
-  ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val → I.row q j x = I.padRow j
-
 /-- Cells 0 and 1 of every column the statement fixes hold their values (§8.2). -/
 def PublicLinesHold (input : I.Stmt) (q : Column I.μ) : Prop :=
   ∀ l ∈ (I.publicLines input).toList,
@@ -327,8 +321,7 @@ def aux (q : Column I.μ) : Prop := ∀ r ∈ I.flock, r.Holds (I.flockColumn r 
 instance instDecidableAux (q : Column I.μ) : Decidable (I.aux q) :=
   inferInstanceAs (Decidable (∀ r ∈ I.flock, r.Holds (I.flockColumn r q)))
 
-deriving instance Decidable for ConstraintsVanish, Balanced, CountsNonzero, PublicLinesHold,
-  PaddingHonest
+deriving instance Decidable for ConstraintsVanish, Balanced, CountsNonzero, PublicLinesHold
 
 end M3Instance
 
@@ -336,9 +329,6 @@ end M3Instance
 the committed stack `q`. -/
 def M3Holds (I : M3Instance) (input : I.Stmt) (q : Column I.μ) : Prop :=
   I.ConstraintsVanish q ∧ I.Balanced q ∧ I.CountsNonzero q ∧ I.PublicLinesHold input q ∧ I.aux q
-
--- The relation is decidable: every clause is a finite check over computable data.
-deriving instance Decidable for M3Holds
 
 end
 end Lv42.Protocol

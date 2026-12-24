@@ -337,7 +337,7 @@ circuits, `Pi2.Sound.algebra_holds`, from `Checks`), then the reduction to π1's
 |---|---|
 | `Pi2.Piop` | π2's PIOP at the polynomial level, both folds: the linear copy argument with virtual pushes, the rounds' bad sets |
 | `Pi2.Circuit` | the compiler's circuit computes π1's recorded graph (`acceptsCheck`), the layout's checks, the ports' limbs |
-| `Pi2.Sound` | the experiment traced, the Keccak-256 chain's bad answers, leanPCS's extraction of the openings, `algebra_holds`, `checks` |
+| `Pi2.Sound` | the experiment traced, the Keccak-256 chain's bad answers, leanPCS's extraction of the openings, `algebra_holds`, `checks_of` |
 | `Pi2.Contract` | the deployed contracts (`Spec.Evm.run` of their graphs) are the verifiers: the verifier replayed against the graph in the kernel (`d8t_check`, `s32_check`) and simulated on every calldata |
 | `Recursion.Reduce`, `End`, `Main` | the reduction (`knowledgeSoundnessReduction_of`), its instance at the checks |
 

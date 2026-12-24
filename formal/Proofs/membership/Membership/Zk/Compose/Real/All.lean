@@ -9,8 +9,7 @@ public import Membership.Zk.Compose.Real.BadCost
 /-!
 # Membership v5d's zero knowledge: the first step
 
-* `Honest.lean`: the deployed prover with leanPCS's tree hash a call (`proveCellsH`), in an environment's oracles
-  (`honestE`).
+* `Honest.lean`: the deployed prover with leanPCS's tree hash a call (`proveCellsH`).
 * `Transfer.lean`: the transfer of leanPCS's hash for any game of the transfer's oracles (`transferZ`).
 * `Masked.lean`: `hybW1`'s prover in any monad (`maskedProverWith`; `realGameE_envWWith`).
 * `Close.lean`: `RealClosePre` from the deployed prover's step in the random-permutation model (`DeployedClose`) and

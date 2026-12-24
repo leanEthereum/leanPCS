@@ -464,10 +464,6 @@ theorem inF_zero_iff (c : E) : InF 0 c ↔ c = 0 ∨ c = 1 := by
 
 theorem inF_one (j : ℕ) : InF j 1 := by simp [InF]
 
-theorem InF.mul {j : ℕ} {a b : E} (ha : InF j a) (hb : InF j b) : InF j (a * b) := by
-  unfold InF at *
-  rw [mul_pow, ha, hb]
-
 theorem inF_prod {ι : Type*} (j : ℕ) (s : Finset ι) (a : ι → E) (h : ∀ i ∈ s, InF j (a i)) :
     InF j (∏ i ∈ s, a i) := by
   unfold InF at *

@@ -193,8 +193,6 @@ theorem embed_drawF (s : UInt64) (count : ℕ) : embed (drawF s count) = Securit
   rw [drawF, embed_liftF]
   rfl
 
-theorem evalAt_pure {α : Type} (g : KeccakState → KeccakState) (a : α) : evalAt g (pure a : FComp α) = pure a := rfl
-
 /-- The setup's commitment. -/
 def setupF : FComp (Option LeanPcs.Commitment) :=
   (·.map (·.commitment)) <$> LeanPcs.Prover.commit fwdF indexShape indexWords

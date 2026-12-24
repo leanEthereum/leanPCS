@@ -214,9 +214,6 @@ theorem Spec.mono {α : Type} {m : BuildM α} {b : Builder} {k k' : Nat} {P Q : 
     (hm : Spec m b k P) (hk : k ≤ k') (h : ∀ a b', Grows b b' k → P a b' → Q a b') : Spec m b k' Q :=
   ⟨hm.1.mono hk, h _ _ hm.1 hm.2⟩
 
-theorem Spec.wf {α : Type} {m : BuildM α} {b : Builder} {k : Nat} {P : α → Builder → Prop}
-    (hm : Spec m b k P) : WF (runB m b).2 := hm.1.wf
-
 /-- A property of a result that a builder's growth keeps. -/
 def Mono {α : Type} (P : α → Builder → Prop) : Prop := ∀ a b b', Ext b b' → P a b → P a b'
 

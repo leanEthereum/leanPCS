@@ -134,18 +134,6 @@ def Environment.CallsAtMost (env : Environment) (Q : Nat) : Prop :=
     Common.QueryCostAtMost (env >>= fun c ↦ c.choosePoint commitment >>= fun pd ↦ pd.2 proof)
       envCost Q
 
-/-- A distinguisher's choice as an environment's. -/
-def ZeroKnowledgeChoice.toEnv (c : ZeroKnowledgeChoice) : EnvChoice where
-  n := c.n
-  logInvRate := c.logInvRate
-  data := c.data
-  choosePoint commitment :=
-    (fun pd ↦ (pd.1, fun proof ↦ liftE (pd.2 proof))) <$> liftE (c.choosePoint commitment)
-
-/-- **A distinguisher as an environment.** -/
-def envOf (distinguisher : ZeroKnowledgeDistinguisher) : Environment :=
-  ZeroKnowledgeChoice.toEnv <$> liftE distinguisher
-
 /-- **A phase of a distinguisher, then an environment's continuation**: the phase within `B` and
 what it leaves for the continuation. -/
 theorem liftE_bind_cost {α β : Type} (c : Rpm.Comp α) (B : Nat) (next : α → Nat → Prop)

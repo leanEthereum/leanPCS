@@ -14,8 +14,8 @@ computable search. This module converts one into the other and proves that they 
 
 * `progOf p hp`, `inputOf bytes`, `traceOf p hp w hw`, `witnessOf t`, `opcodeOf`, `instrOf`, `regsOf`;
 * `gLog?_eq`: the Spec's search finds the index the proofs' choice names (`κ ≤ 32`);
-* `executeWith_eq`, `run_eq`, `runCount_eq`: one instruction, `n` steps and the counts, step for step;
-* `validExecution_iff`, `count_eq`, `sentinelSafe_iff`; and the two directions the end theorems use,
+* `executeWith_eq`, `run_eq`: one instruction and `n` steps, step for step;
+* `validExecution_iff`, `sentinelSafe_iff`; and the two directions the end theorems use,
   `kvHolds_of_validExecution` and `validExecution_of_kvHolds`.
 -/
 
@@ -399,25 +399,6 @@ theorem run_eq (p : Spec.KeccakVm.Program) (hp : p.Valid) {κ : ℕ} (hκ : κ �
         simp only [Option.bind_eq_bind, Option.bind_some, Option.map_some]
         exact run_eq p hp hκ memory hw n s'
 
-/-- **The counts are the same.** -/
-theorem runCount_eq (p : Spec.KeccakVm.Program) (hp : p.Valid) {κ : ℕ} (hκ : κ ≤ 32) (memory : Array E)
-    (hw : memory.size = 2 ^ κ) (op : Spec.KeccakVm.Opcode) :
-    ∀ (n : ℕ) (s : Spec.KeccakVm.State), Spec.KeccakVm.runCount p κ memory op n s =
-      KeccakVm.runCount (progOf p hp) (memOf κ memory hw) (opcodeOf op) n (regsOf s)
-  | 0, s => rfl
-  | n + 1, s => by
-    rw [Spec.KeccakVm.runCount, KeccakVm.runCount, show (regsOf s).pc = s.pc from rfl, ← fetch_eq p hp,
-      ← step_eq p hp hκ memory hw]
-    cases p.fetch s.pc with
-    | none => rfl
-    | some ins =>
-      cases Spec.KeccakVm.step p κ memory s with
-      | none => rfl
-      | some s' =>
-        simp only [Option.map_some]
-        rw [runCount_eq p hp hκ memory hw op n s']
-        simp only [opcode_instrOf, opcodeOf_injective.eq_iff]
-
 /-! ## Valid executions -/
 
 theorem memOf_witnessOf {prog : KeccakVm.Program} (t : KeccakVm.Trace prog) (h) :
@@ -480,12 +461,6 @@ theorem validExecution_iff (p : Spec.KeccakVm.Program) (hp : p.Valid) (b : Spec.
     | none => rw [e] at h; cases h
     | some s => rw [e] at h; exact congrArg some (regsOf_injective (Option.some_inj.mp h))
 
-/-- **The instruction counts are the same.** -/
-theorem count_eq (p : Spec.KeccakVm.Program) (hp : p.Valid) (w : Spec.KeccakVm.Witness)
-    (hw : w.memory.size = 2 ^ w.logMemory) (hκ : w.logMemory ≤ 32) (op : Spec.KeccakVm.Opcode) :
-    w.count p op = (traceOf p hp w hw).count (opcodeOf op) :=
-  runCount_eq p hp hκ w.memory hw op w.steps _
-
 /-- **The program condition is the same.** -/
 theorem sentinelSafe_iff (p : Spec.KeccakVm.Program) (hp : p.Valid) :
     Spec.KeccakVm.SentinelSafe p ↔ KeccakVm.SentinelSafe (progOf p hp) := by
@@ -508,9 +483,6 @@ end
 
 /-- info: 'KeccakVmProofs.validExecution_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms KeccakVmProofs.validExecution_iff
-
-/-- info: 'KeccakVmProofs.count_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KeccakVmProofs.count_eq
 
 /-- info: 'KeccakVmProofs.sentinelSafe_iff' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms KeccakVmProofs.sentinelSafe_iff

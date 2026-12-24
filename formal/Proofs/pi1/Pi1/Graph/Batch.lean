@@ -71,12 +71,6 @@ theorem Post.foldlM {ι σ : Type} {f : σ → ι → RecordM σ} (P : ι → Pr
     exact Post.bind (hf a x (hx x (List.mem_cons_self ..)) ha) fun b hb ↦
       Post.foldlM P hf xs b (fun y hy ↦ hx y (List.mem_cons_of_mem _ hy)) hb
 
-theorem Post.foldlM_arr {ι σ : Type} {f : σ → ι → RecordM σ} (P : ι → Prop) {I : σ → Prop}
-    (hf : ∀ a x, P x → I a → Post (f a x) I) (xs : Array ι) (a : σ) (hx : ∀ x ∈ xs.toList, P x) (ha : I a) :
-    Post (xs.foldlM f a) I := by
-  rw [← Array.foldlM_toList]
-  exact Post.foldlM P hf xs.toList a hx ha
-
 /-- A fold whose steps each add `k` to `g`. -/
 theorem Post.foldlM_count {ι σ : Type} {f : σ → ι → RecordM σ} (g : σ → Nat) (k : Nat)
     (hf : ∀ a x, Post (f a x) fun b ↦ g b = g a + k) :

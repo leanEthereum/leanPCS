@@ -242,8 +242,6 @@ structure Val where
 def Val.LeV (w w' : Val) : Prop :=
   w.size ≤ w'.size ∧ (∀ a < w.size, w.v a = w'.v a ∧ w.node a = w'.node a) ∧ w.roots <+: w'.roots
 
-theorem Val.LeV.refl (w : Val) : w.LeV w := ⟨Nat.le_refl _, fun _ _ ↦ ⟨rfl, rfl⟩, List.prefix_refl _⟩
-
 theorem Val.LeV.trans {w w' w'' : Val} (h : w.LeV w') (h' : w'.LeV w'') : w.LeV w'' :=
   ⟨Nat.le_trans h.1 h'.1, fun a ha ↦
     ⟨(h.2.1 a ha).1.trans (h'.2.1 a (Nat.lt_of_lt_of_le ha h.1)).1,
