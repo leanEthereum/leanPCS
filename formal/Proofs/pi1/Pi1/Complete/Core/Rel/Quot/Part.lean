@@ -158,10 +158,9 @@ theorem foldl_ofK (vals : ℕ → K) : ∀ (l : List ℕ) (a : K),
   | [], a => rfl
   | c :: l, a => by rw [List.foldl_cons, List.foldl_cons, ← ofK_mul', foldl_ofK vals l]
 
-/-- **`Q_W`'s part of a table without lane copies is exact**: `JUMP`'s constraints hold on every row, the inverse
-column times the counters is `1` on every row, and the count covers the numerator's degree. -/
-theorem constraintPart_exact (part : ConstraintPart) (cols : Array (Array K)) (invVals z : Array K)
-    (hcopies : part.copies = []) (hr : part.r ≤ 32) (hc : part.count + 2 ^ part.r ≤ 2 ^ 32)
+/-- **The numerator's facts** (any part): it vanishes on `V_r` and its degree is below `count + 2^r`; the columns it
+reads are the trace's. -/
+theorem partNum_facts (part : ConstraintPart) (cols : Array (Array K)) (invVals : Array K) (hr : part.r ≤ 32)
     (hidx : ∀ c ∈ usedCols part, c < cols.size)
     (hdegC : (2 ^ part.r - 1) * (1 + (Spec.KeccakVm.tables.getD part.t default).countColumns.length) <
       part.count + 2 ^ part.r)
@@ -173,12 +172,10 @@ theorem constraintPart_exact (part : ConstraintPart) (cols : Array (Array K)) (i
         cell (index "v_cond") * (cell (index "b") + 1) = 0)
     (hinvRow : ∀ i < 2 ^ part.r, (Spec.KeccakVm.tables.getD part.t default).countColumns.foldl
       (fun acc c ↦ acc * (cols.getD c #[]).getD i 0) (invVals.getD i 0) = 1) :
-    ∃ q : ℕ → E, (∀ a, part.count ≤ a → q a = 0) ∧
-      partNum part (cols.map (novelK part.r)) (novelK part.r invVals) = nov 0 basisSize q * digitPoly part.r ∧
-      (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).novel =
-        Array.ofFn (n := T (prefixSizes part.count (part.r - 2))) (fun a ↦ q a.val) ∧
-      (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).holds = true ∧
-      (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).fits = true := by
+    (partNum part (cols.map (novelK part.r)) (novelK part.r invVals)).natDegree < part.count + 2 ^ part.r ∧
+      (∀ j < 2 ^ part.r,
+        (partNum part (cols.map (novelK part.r)) (novelK part.r invVals)).eval (ofK (point j)) = 0) ∧
+      ∀ c ∈ usedCols part, (cols.map (novelK part.r)).getD c #[] = novelK part.r (cols.getD c #[]) := by
   have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
   have hgetD : ∀ c ∈ usedCols part, (cols.map (novelK part.r)).getD c #[] = novelK part.r (cols.getD c #[]) := by
     intro c hc
@@ -244,6 +241,30 @@ theorem constraintPart_exact (part : ConstraintPart) (cols : Array (Array K)) (i
       rw [eval_add, eval_mul, eval_C, eval_add, eval_mul, eval_mul, eval_C, eval_mul, eval_add, eval_one,
         hcolv _ (by simp [usedCols]) j hj, hcolv _ (by simp [usedCols]) j hj, hcolv _ (by simp [usedCols]) j hj,
         ← ofK_mul', ← ofK_add', h1, ← ofK_one', ← ofK_add', ← ofK_mul', h2, ofK_zero', mul_zero, mul_zero, add_zero]
+  exact ⟨hdeg, hvan, hgetD⟩
+
+/-- **`Q_W`'s part of a table without lane copies is exact**: `JUMP`'s constraints hold on every row, the inverse
+column times the counters is `1` on every row, and the count covers the numerator's degree. -/
+theorem constraintPart_exact (part : ConstraintPart) (cols : Array (Array K)) (invVals z : Array K)
+    (hcopies : part.copies = []) (hr : part.r ≤ 32) (hc : part.count + 2 ^ part.r ≤ 2 ^ 32)
+    (hidx : ∀ c ∈ usedCols part, c < cols.size)
+    (hdegC : (2 ^ part.r - 1) * (1 + (Spec.KeccakVm.tables.getD part.t default).countColumns.length) <
+      part.count + 2 ^ part.r)
+    (hdegJ : part.jump.isSome → 2 * (2 ^ part.r - 1) < part.count + 2 ^ part.r)
+    (hjumpRow : ∀ g1 g2, part.jump = some (g1, g2) → ∀ i < 2 ^ part.r,
+      let index := Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns
+      let cell := fun c ↦ (cols.getD c #[]).getD i 0
+      cell (index "b") + cell (index "v_cond") * cell (index "w") = 0 ∧
+        cell (index "v_cond") * (cell (index "b") + 1) = 0)
+    (hinvRow : ∀ i < 2 ^ part.r, (Spec.KeccakVm.tables.getD part.t default).countColumns.foldl
+      (fun acc c ↦ acc * (cols.getD c #[]).getD i 0) (invVals.getD i 0) = 1) :
+    ∃ q : ℕ → E, (∀ a, part.count ≤ a → q a = 0) ∧
+      partNum part (cols.map (novelK part.r)) (novelK part.r invVals) = nov 0 basisSize q * digitPoly part.r ∧
+      (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).novel =
+        Array.ofFn (n := T (prefixSizes part.count (part.r - 2))) (fun a ↦ q a.val) ∧
+      (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).holds = true ∧
+      (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).fits = true := by
+  obtain ⟨hdeg, hvan, hgetD⟩ := partNum_facts part cols invVals hr hidx hdegC hdegJ hjumpRow hinvRow
   rw [constraintPartQuotient_eq]
   exact prefixQuotient_exact (r := part.r) (d := part.r) (N := partNum part (cols.map (novelK part.r))
     (novelK part.r invVals)) hr le_rfl hc hvan hdeg

@@ -1,7 +1,7 @@
 -- New here: the prover's coordinates `y(x)` are additive and read a point's bits (π1's quotients, completeness).
 module
 
-public import Pi1.Complete.Core.Rel.Quot.Sum
+public import Pi1.Complete.Core.Rel.Quot.Basic
 
 /-!
 # The coordinates `y(x)`

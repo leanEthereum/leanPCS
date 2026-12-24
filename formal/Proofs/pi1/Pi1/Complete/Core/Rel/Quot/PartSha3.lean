@@ -108,6 +108,35 @@ theorem foldl_copies_eval (r : ℕ) (columns : Array (Array K)) (x : K) (vals : 
   | y :: l, acc => by
     rw [List.foldl_cons, List.foldl_cons, foldl_copies_eval r columns x vals hv l, eval_add, eval_mul, eval_C, hv]
 
+theorem mleE_congr (v : ℕ → E) (n : ℕ) {pt pt' : ℕ → E} (h : ∀ l < n, pt l = pt' l) : mleE v n pt = mleE v n pt' := by
+  unfold mleE
+  refine Finset.sum_congr rfl fun k _ ↦ ?_
+  congr 1
+  exact Finset.prod_congr rfl fun l hl ↦ by rw [h l (Finset.mem_range.mp hl)]
+
+theorem rowsTableOf_size (part : ConstraintPart) (z : Array K) : (rowsTableOf part z).size = 2 ^ part.r :=
+  Array.size_ofFn
+
+/-- **The cube on a piece's coset** is `V(y(x))`. -/
+theorem cube_piece {part : ConstraintPart} {z : Array K} (hok : coordOK part.r = true) (hr : part.r ≤ 32)
+    {first p : ℕ} (hp : p ≤ part.r) (hdiv : 2 ^ p ∣ first) {i : ℕ} (hi : i < 2 ^ p) :
+    (shiftedCube (rowsTableOf part z) (coordinatesK (pointK first) (Spec.Pi1.coordinateFunctionals part.r)) p).getD
+        i 0 = (cubePoly part.r (rowsTableOf part z)).eval (ofK (point (first + i))) := by
+  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  rw [shiftedCube_getD (rowsTableOf_size part z) hp _ hi, cubePoly_eval]
+  apply mleE_congr
+  intro l hl
+  rw [coords_shift hok hr36 hp hdiv hi l hl]
+  rfl
+
+/-- **The cube on the domain**: `V(y(ω_i))` is row `i`'s entry. -/
+theorem cube_domain {part : ConstraintPart} {z : Array K} (hok : coordOK part.r = true) (hr : part.r ≤ 32)
+    {i : ℕ} (hi : i < 2 ^ part.r) :
+    (cubePoly part.r (rowsTableOf part z)).eval (ofK (point i)) = (rowsTableOf part z).getD i 0 := by
+  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  rw [cubePoly_eval, mleE_congr (pt' := fun l ↦ if i.testBit l then 1 else 0) _ _ (fun l hl ↦ by
+    rw [coords_point hok hr36 hi hl]; split_ifs <;> simp [ofK_one', ofK_zero']), mleE_bits _ _ hi]
+
 end Pi1.Complete.Core.Quot
 
 end
