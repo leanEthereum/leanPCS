@@ -66,7 +66,9 @@ def BusBound (bind : PermutationEdges KeccakState → Spec.Bytes → Option Trac
     Within adversary Q → Q < 2 ^ 200 → ∀ r ∈ support (simI deployment adversary),
       r.1.choice.Valid deployment → ∀ trace bus, busAt (gOf r.2) deployment r.1.choice = some (trace, bus) →
         SomeBad (Col deployment) r.2 ∨ ∃ A x y E', r.2 = A ++ (x, y) :: E' ∧ x = blockOf (blockData 120 x) ∧
-          bind E' (busRoot (blockData 120 x)) = some trace ∧ chalsOfState 2 y = [bus.getD 0 0, bus.getD 1 0]
+          (∃ trace', bind E' (blockData 120 x) = some trace' ∧
+            betaPairs trace' deployment.program = betaPairs trace deployment.program) ∧
+          chalsOfState 2 y = [bus.getD 0 0, bus.getD 1 0]
 
 /-- **The honest trace is small** at the deployed shapes: fewer than `2^30` pulled tuples, and `tDigits ≤ 26`. -/
 def PulledSmall : Prop :=
@@ -105,9 +107,10 @@ theorem hits_of_binding {bind : PermutationEdges KeccakState → Spec.Bytes → 
   rcases hbad with ⟨trace, bus, hb, hB⟩ | ⟨t, ht, hBt⟩
   · rcases hbus deployment hd adversary Q hQ hQs r hr hv trace bus hb with hc | ⟨A, x, y, E', hr2, hx, hbind, hy⟩
     · exact SomeBad.mono (fun _ _ _ h ↦ Or.inr h) hc
-    · rw [hr2]
-      refine someBad_of_split A (Or.inl (Or.inl ⟨hx, trace, hbind, ?_⟩))
-      rw [hy]
+    · obtain ⟨trace', hbind, hbeq⟩ := hbind
+      rw [hr2]
+      refine someBad_of_split A (Or.inl (Or.inl ⟨hx, trace', hbind, ?_⟩))
+      rw [hy, hbeq]
       exact mem_betaPairs (hP r.1.choice hv trace (busAt_trace hb)) hB
   · rcases hpt deployment hd adversary Q hQ hQs r hr hv t ht with hc | ⟨A, x, y, E', hr2, hx, hy⟩
     · exact SomeBad.mono (fun _ _ _ h ↦ Or.inr h) hc
