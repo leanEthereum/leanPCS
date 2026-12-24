@@ -204,6 +204,72 @@ theorem publicQuotient_exact {lm : ℕ} {memory : List (Array K)} {gs : List E} 
     (pubNum_vanishes hlines) (by rw [pow_one]; omega)
     (fun first p hdiv _ hlt ↦ pubPiece_spec hlm30 hsize hdiv hlt)
 
+/-! ## On the honest trace -/
+
+theorem novelK_size (m : ℕ) (values : Array K) : (novelK m values).size = 2 ^ m := by
+  unfold novelK Spec.Pi1.novelCoefficients
+  rw [Membership.Claims.Ntt.coefficients_size, Array.size_ofFn]
+
+/-- **A column's novel coefficients interpolate it**: their polynomial at `ω_j` is the column's value `j`. -/
+theorem novelK_eval {m : ℕ} (hm : m ≤ basisSize) (values : Array K) {j : ℕ} (hj : j < 2 ^ m) :
+    (nov 0 m fun i ↦ (novelK m values).getD i 0).eval (point j) = values.getD j 0 := by
+  have h := Membership.Completeness.Honest.nov_coefficients_K hm 0
+    (Array.ofFn (n := 2 ^ m) fun i ↦ values.getD i.val 0) Array.size_ofFn hj
+  rw [zero_add, getD_ofFn _ hj] at h
+  exact h
+
+/-- **`Q_W`'s public part on a placed trace with its facts** (`c2Of`'s arguments): exact, its check holds, it fits. -/
+theorem publicQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
+    (hF : TraceFacts trace program publicInput) (hlm30 : trace.shape.logMemory ≤ 30) (gs : List E) :
+    let lm := trace.shape.logMemory
+    let memory := (List.range 4).map fun k ↦ novelK lm (trace.memory.getD k #[])
+    let words := (List.range 4).map fun k ↦ Spec.Pi1.beWord ((trace.publicInput.drop (8 * k)).take 8)
+    let lines := [(K.ofLane (words.getD 0 0), K.ofLane (words.getD 2 0)),
+      (K.ofLane (words.getD 1 0), K.ofLane (words.getD 3 0)), (0, 0)]
+    ∃ q : ℕ → E, (∀ a, 2 ^ lm - 2 ≤ a → q a = 0) ∧
+      pubNum lm (memory.take 3) gs lines = nov 0 basisSize q * digitPoly 1 ∧
+      (publicQuotient lm (memory.take 3) gs lines).novel =
+        Array.ofFn (n := T (prefixSizes (2 ^ lm - 2) (lm - 2))) (fun a ↦ q a.val) ∧
+      (publicQuotient lm (memory.take 3) gs lines).holds = true ∧
+      (publicQuotient lm (memory.take 3) gs lines).fits = true := by
+  intro lm memory words lines
+  have hv := hF.valid
+  unfold Spec.Pi1.Shape.validate at hv
+  have hlm : 1 ≤ lm := by simp only [Bool.and_eq_true, decide_eq_true_eq] at hv; exact hv.1.1.2
+  have hmem : ∀ k < 3, (memory.take 3).getD k #[] = novelK lm (trace.memory.getD k #[]) := by
+    intro k hk
+    rw [List.getD_eq_getElem?_getD, List.getElem?_take, if_pos hk, List.getElem?_map,
+      List.getElem?_range (by omega)]
+    rfl
+  have hlen : (memory.take 3).length = 3 := by simp [memory]
+  refine publicQuotient_exact hlm hlm30 (fun k hk ↦ ?_) (fun k hk j hj ↦ ?_)
+  · rw [hlen] at hk; rw [hmem k hk, novelK_size]
+  · have hk3 : k < 3 := by
+      have : (gs.zip lines).length ≤ 3 := by simp [lines, List.length_zip]
+      omega
+    have hjm : j < 2 ^ lm := by
+      have : 2 ≤ 2 ^ lm := by
+        calc 2 = 2 ^ 1 := by norm_num
+          _ ≤ 2 ^ lm := Nat.pow_le_pow_right (by norm_num) hlm
+      omega
+    rw [hmem k hk3, novelK_eval (by unfold basisSize; omega) _ hjm]
+    have hpub := hF.publicLines
+    have hpi := hF.publicInput_eq.1
+    have hw : ∀ k < 4, words.getD k 0 = Spec.Pi1.beWord ((publicInput.drop (8 * k)).take 8) := by
+      intro k hk
+      rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk, hpi]
+      rfl
+    have hcell : ∀ i, (trace.memory.getD k #[]).getD i 0 = trace.memoryCell k i := fun i ↦ rfl
+    rw [hcell]
+    interval_cases k <;> rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;>
+      simp only [lines, ↓reduceIte, one_ne_zero, List.getD_cons_zero, List.getD_cons_succ]
+    · rw [(hpub 0 (by norm_num)).1, hw 0 (by norm_num)]
+    · rw [(hpub 0 (by norm_num)).2, hw 2 (by norm_num)]
+    · rw [(hpub 1 (by norm_num)).1, hw 1 (by norm_num)]
+    · rw [(hpub 1 (by norm_num)).2, hw 3 (by norm_num)]
+    · exact hF.publicLine2.1
+    · exact hF.publicLine2.2
+
 end Pi1.Complete.Core.Quot
 
 end
