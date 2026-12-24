@@ -156,7 +156,7 @@ theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes
     simp only [List.append_assoc] at *
     exact ⟨hcs, hbs⟩
   rw [show blocksOf Fold.block = blockBlocks from rfl]
-  erw [hres]
+  rw [hres]
   simp only [List.append_assoc]
   rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _)]
   match c, hc, b, hb with
