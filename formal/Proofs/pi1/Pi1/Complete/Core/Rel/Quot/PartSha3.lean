@@ -214,6 +214,84 @@ theorem partPieceSha3_spec {part : ConstraintPart} {columns : Array (Array K)} {
       exact this
     · exact cube_piece hok hr hp hdiv hi
 
+theorem foldl_congr_mem {α : Type} (f g : α → E) : ∀ (l : List α), (∀ x ∈ l, f x = g x) → ∀ acc : E,
+    l.foldl (fun acc x ↦ acc + f x) acc = l.foldl (fun acc x ↦ acc + g x) acc
+  | [], _, acc => rfl
+  | x :: l, h, acc => by
+    rw [List.foldl_cons, List.foldl_cons, h x (by simp)]
+    exact foldl_congr_mem f g l (fun y hy ↦ h y (by simp [hy])) _
+
+theorem foldl_lanes_natDegree (r : ℕ) (columns : Array (Array K)) (n : ℕ) (hn : 2 ^ r - 1 < n) :
+    ∀ (l : List (E × ℕ × ℕ × UInt64)) (acc : E[X]), acc.natDegree < n →
+      (l.foldl (fun acc x ↦ acc + C x.1 * colP r columns x.2.1) acc).natDegree < n
+  | [], acc, h => h
+  | x :: l, acc, h => by
+    rw [List.foldl_cons]
+    refine foldl_lanes_natDegree r columns n hn l _ (natDegree_lt_add h ((natDegree_C_mul_le _ _).trans_lt ?_))
+    have := natDegree_nov_lt r (fun j ↦ ofK ((columns.getD x.2.1 #[]).getD j 0))
+    unfold colP memPoly
+    omega
+
+/-- **`Q_W`'s part of the `SHA3` table is exact**: besides a table's facts, every lane is its `q_flock` word plus its
+offset on every row, and the count covers `V(y(x))`'s degree `r 2^(r−1)`. -/
+theorem constraintPartSha3_exact (part : ConstraintPart) (cols : Array (Array K)) (invVals z : Array K)
+    (hne : part.copies ≠ []) (hok : coordOK part.r = true) (hr : part.r ≤ 32)
+    (hc : part.count + 2 ^ part.r ≤ 2 ^ 32)
+    (hidx : ∀ c ∈ usedCols part, c < cols.size) (hidxc : ∀ x ∈ part.copies, x.2.1 < cols.size)
+    (hdegC : (2 ^ part.r - 1) * (1 + (Spec.KeccakVm.tables.getD part.t default).countColumns.length) <
+      part.count + 2 ^ part.r)
+    (hdegJ : part.jump.isSome → 2 * (2 ^ part.r - 1) < part.count + 2 ^ part.r)
+    (hdegS : part.r * 2 ^ (part.r - 1) < part.count + 2 ^ part.r)
+    (hjumpRow : ∀ g1 g2, part.jump = some (g1, g2) → ∀ i < 2 ^ part.r,
+      let index := Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns
+      let cell := fun c ↦ (cols.getD c #[]).getD i 0
+      cell (index "b") + cell (index "v_cond") * cell (index "w") = 0 ∧
+        cell (index "v_cond") * (cell (index "b") + 1) = 0)
+    (hinvRow : ∀ i < 2 ^ part.r, (Spec.KeccakVm.tables.getD part.t default).countColumns.foldl
+      (fun acc c ↦ acc * (cols.getD c #[]).getD i 0) (invVals.getD i 0) = 1)
+    (hcopyRow : ∀ i < 2 ^ part.r, ∀ x ∈ part.copies, (cols.getD x.2.1 #[]).getD i 0 =
+      z.getD ((i <<< Spec.Pi1.qflockRowBits) ||| x.2.2.1) 0 + K.ofLane x.2.2.2) :
+    ∃ q : ℕ → E, (∀ a, part.count ≤ a → q a = 0) ∧
+      sha3Num part (cols.map (novelK part.r)) (novelK part.r invVals) z = nov 0 basisSize q * digitPoly part.r ∧
+      (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).novel =
+        Array.ofFn (n := T (prefixSizes part.count (part.r - 2))) (fun a ↦ q a.val) ∧
+      (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).holds = true ∧
+      (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).fits = true := by
+  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  obtain ⟨hdeg0, hvan0, hgetD⟩ := partNum_facts part cols invVals hr hidx hdegC hdegJ hjumpRow hinvRow
+  have hgetDc : ∀ x ∈ part.copies, (cols.map (novelK part.r)).getD x.2.1 #[] = novelK part.r (cols.getD x.2.1 #[]) := by
+    intro x hx
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getD_eq_getD_getElem?,
+      Array.getElem?_eq_getElem (hidxc x hx)]
+    rfl
+  have hdeg : (sha3Num part (cols.map (novelK part.r)) (novelK part.r invVals) z).natDegree <
+      part.count + 2 ^ part.r := by
+    unfold sha3Num copiesNum
+    refine natDegree_lt_add hdeg0 (natDegree_lt_add ?_ ((cubePoly_natDegree _ _).trans_lt hdegS))
+    exact foldl_lanes_natDegree _ _ _ (by omega) _ _ (by rw [natDegree_zero]; positivity)
+  have hvan : ∀ j < 2 ^ part.r,
+      (sha3Num part (cols.map (novelK part.r)) (novelK part.r invVals) z).eval (ofK (point j)) = 0 := by
+    intro j hj
+    unfold sha3Num copiesNum
+    rw [eval_add, hvan0 j hj, zero_add, eval_add, cube_domain hok hr hj]
+    have hl := foldl_copies_eval' part.r (cols.map (novelK part.r)) (point j) part.copies
+      (vals := fun x ↦ ofK ((cols.getD x.2.1 #[]).getD j 0))
+      (fun x hx ↦ by unfold colP; rw [hgetDc x hx, memPoly_eval, novelK_eval hr36 _ hj]) 0
+    rw [eval_zero] at hl
+    rw [← hl, rowsTableOf, getD_ofFn _ hj]
+    have hrow : (part.copies.foldl (fun acc x ↦ acc + x.1 * ofK ((cols.getD x.2.1 #[]).getD j 0)) 0) =
+        part.copies.foldl (fun acc (x : E × ℕ × ℕ × UInt64) ↦
+          acc + x.1 * ofK (z.getD ((j <<< Spec.Pi1.qflockRowBits) ||| x.2.2.1) 0 + K.ofLane x.2.2.2)) 0 :=
+      foldl_congr_mem _ _ _ (fun x hx ↦ by rw [hcopyRow j hj x hx]) 0
+    rw [hrow]
+    exact CharTwo.add_self_eq_zero _
+  rw [constraintPartQuotient_eq]
+  exact prefixQuotient_exact (r := part.r) (d := part.r)
+    (N := sha3Num part (cols.map (novelK part.r)) (novelK part.r invVals) z) hr le_rfl hc hvan hdeg
+    (fun first p hp hdiv _ hlt ↦ partPieceSha3_spec hne hok hr
+      (fun c hc ↦ by rw [hgetD c hc, novelK_size]) (fun x hx ↦ by rw [hgetDc x hx, novelK_size])
+      (novelK_size _ _) hp hdiv hlt)
+
 end Pi1.Complete.Core.Quot
 
 end
