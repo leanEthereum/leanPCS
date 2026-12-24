@@ -165,7 +165,7 @@ pushes are a permutation of those it pulls. -/
 theorem busBalanced_of {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}
     {trace : Trace} (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
     (htr : traceOf shape program publicInput witness = some trace) : BusBalanced trace program := by
-  obtain ⟨sf, hsf, htr', hc, -⟩ := traceOf_some hv hfit
+  obtain ⟨sf, hsf, htr', hc, -⟩ := traceOf_some hv hfit (length_of_traceOf htr)
   rw [htr] at htr'
   cases htr'
   have hfit' := hfit

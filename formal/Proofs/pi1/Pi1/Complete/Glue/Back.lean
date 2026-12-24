@@ -31,7 +31,7 @@ variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : C
 /-- The writer's state after Flock is written. -/
 theorem written_cF (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment)
     (s : Stages g deployment choice) : Written s.cF := by
-  obtain ⟨hkv, hfit⟩ := hV
+  obtain ⟨hkv, hfit, hpi⟩ := hV
   have hTF := P.traceFacts _ _ _ _ _ hkv hfit (validate_of hD) s.htrace
   obtain ⟨-, -, hh⟩ := traceOf_shape s.htrace
   have hW : Written s.cA := by
@@ -103,13 +103,13 @@ theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : ch
   rw [List.mem_filter] at hr'
   obtain ⟨hin, hc⟩ := hr'
   rcases mem_rels hin with h | h
-  · obtain ⟨hkv, hfit⟩ := hV
+  · obtain ⟨hkv, hfit, hpi⟩ := hV
     have hTF := P.traceFacts _ _ _ _ _ hkv hfit (validate_of hD) s.htrace
     obtain ⟨c2', hc2', hall⟩ := P.relations s.trace deployment.program choice.publicInput hTF (s.bus.getD 0 0)
       (s.bus.getD 1 0) (s.bus.getD 2 0) (s.pointDraw.getD 0 0) hb ht
     rw [s.hc2] at hc2'
     cases hc2'
-    exact Or.inr ⟨hall r h, P.terms g deployment hD choice ⟨hkv, hfit⟩ s c r hr h⟩
+    exact Or.inr ⟨hall r h, P.terms g deployment hD choice ⟨hkv, hfit, hpi⟩ s c r hr h⟩
   · subst h
     have hc1 : Commitment.c1 = c := by
       simpa [ringRelation, Relation.commitment, Column.commitment] using hc

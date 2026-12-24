@@ -89,6 +89,7 @@ public import Pi1.Sound.Holds
 public import Pi1.Complete.Glue
 -- WP-π1c fork P4: the phases' facts, the glue from the core.
 public import Pi1.Complete.Phase
+public import Pi1.Complete.Core.Batch.Good.Pieces
 
 /-!
 # Pi1

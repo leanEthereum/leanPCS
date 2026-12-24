@@ -1,0 +1,113 @@
+-- New here: `Q_W`'s part of the `SHA3` table, with its lane copies, is exact (π1's quotients, completeness).
+module
+
+public import Pi1.Complete.Core.Rel.Quot.Part
+public import Pi1.Complete.Core.Rel.Quot.Coord
+public import Pi1.Complete.Core.Rel.Quot.Cube
+
+/-!
+# `Q_W`'s part of the `SHA3` table
+
+The lane copies add `Σ_j g_j lane_j + V(y(x))` to the numerator, `V` the multilinear of the rows' table
+`Σ_j g_j (q_flock[row, slot_j] + offset_j)` and `y` the coordinates (`cubePoly`). On the domain `y(ω_i)` is `i`'s
+bits, so `V(y(ω_i))` is row `i`'s entry and the numerator vanishes when every lane is its `q_flock` word plus its
+offset; on a piece's coset `y(ω_(first+i)) = δ + bits(i)` and `shiftedCube` computes `V` there.
+**`constraintPartSha3_exact`**.
+-/
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.deprecated false
+
+open Finset Polynomial QuotientSecurity
+
+namespace Pi1.Complete.Core.Quot
+
+open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
+open Membership.Completeness.Novel (nov natDegree_nov_lt)
+open Membership.Completeness.Honest (getD_ofFn)
+
+/-- The rows' table of the lane copies' constants (`constraintPartQuotient`'s `rowsTable`). -/
+def rowsTableOf (part : ConstraintPart) (z : Array K) : Array E :=
+  Array.ofFn (n := 2 ^ part.r) fun i ↦
+    part.copies.foldl (fun acc (g, _, slot, offset) ↦
+      acc + g * ofK (z.getD ((i.val <<< Spec.Pi1.qflockRowBits) ||| slot) 0 + K.ofLane offset)) 0
+
+/-- `y_l` at `r`'s functionals, a polynomial. -/
+noncomputable def Yl (r l : ℕ) : E[X] :=
+  Ypoly ((Spec.Pi1.coordinateFunctionals r).getD l #[]) (Spec.Pi1.coordinateFunctionals r).size
+
+/-- **`V(y(x))`**: the multilinear of `rows` at the coordinates, a polynomial. -/
+noncomputable def cubePoly (r : ℕ) (rows : Array E) : E[X] :=
+  ∑ k ∈ range (2 ^ r), C (rows.getD k 0) * ∏ l ∈ range r, (if k.testBit l then Yl r l else 1 + Yl r l)
+
+theorem cubePoly_eval (r : ℕ) (rows : Array E) (x : K) :
+    (cubePoly r rows).eval (ofK x) =
+      mleE (fun k ↦ rows.getD k 0) r (fun l ↦ ofK ((coordinatesK x (Spec.Pi1.coordinateFunctionals r)).getD l 0)) := by
+  unfold cubePoly mleE
+  rw [eval_finsetSum]
+  refine Finset.sum_congr rfl fun k _ ↦ ?_
+  rw [eval_mul, eval_C, eval_prod]
+  congr 1
+  refine Finset.prod_congr rfl fun l _ ↦ ?_
+  have hY : (Yl r l).eval (ofK x) = ofK ((coordinatesK x (Spec.Pi1.coordinateFunctionals r)).getD l 0) := by
+    unfold Yl; rw [Ypoly_eval, coordinatesK_getD]
+  split_ifs
+  · exact hY
+  · rw [eval_add, eval_one, hY]
+
+theorem cubePoly_natDegree (r : ℕ) (rows : Array E) : (cubePoly r rows).natDegree ≤ r * 2 ^ (r - 1) := by
+  unfold cubePoly
+  refine natDegree_sum_le_of_forall_le _ _ fun k _ ↦ (natDegree_C_mul_le _ _).trans ?_
+  refine (natDegree_prod_le _ _).trans ?_
+  have hY : ∀ l, (Yl r l).natDegree ≤ 2 ^ (r - 1) := fun l ↦ by
+    unfold Yl; rw [size_coordinateFunctionals]; exact Ypoly_natDegree _ _
+  calc ∑ l ∈ range r, (if k.testBit l then Yl r l else 1 + Yl r l).natDegree
+      ≤ ∑ _l ∈ range r, 2 ^ (r - 1) := Finset.sum_le_sum fun l _ ↦ by
+        split_ifs
+        · exact hY l
+        · exact (natDegree_add_le _ _).trans (max_le (by rw [natDegree_one]; positivity) (hY l))
+    _ = r * 2 ^ (r - 1) := by simp
+
+/-- `y(ω_i)` is `i`'s bits; `y(ω_(first + i)) = δ + bits(i)`. -/
+theorem coords_shift {r first i : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {p : ℕ} (hp : p ≤ r)
+    (hdiv : 2 ^ p ∣ first) (hi : i < 2 ^ p) (l : ℕ) (hl : l < r) :
+    ofK ((coordinatesK (point (first + i)) (Spec.Pi1.coordinateFunctionals r)).getD l 0) =
+      qsh (coordinatesK (point first) (Spec.Pi1.coordinateFunctionals r)) l i := by
+  have hir : i < 2 ^ r := lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) hp)
+  rw [point_add_of_dvd hdiv hi, coordinatesK_getD, ycoord_add, ← coordinatesK_getD, ← coordinatesK_getD,
+    coords_point hok hr hir hl, ofK_add']
+  unfold qsh
+  split_ifs <;> simp [ofK_one', ofK_zero', add_comm]
+
+/-- The lane copies' sum, from a zip with their own lanes. -/
+theorem foldl_zip_map {β : Type} (f : (E × ℕ × ℕ × UInt64) → β) (val : β → E) :
+    ∀ (l : List (E × ℕ × ℕ × UInt64)) (acc : E),
+      (l.zip (l.map f)).foldl (fun acc ((g, _), v) ↦ acc + g * val v) acc =
+        l.foldl (fun acc x ↦ acc + x.1 * val (f x)) acc
+  | [], acc => rfl
+  | x :: l, acc => by
+    rw [List.map_cons, List.zip_cons_cons, List.foldl_cons, List.foldl_cons, foldl_zip_map f val l]
+
+/-- **The lane copies' numerator**: `Σ_j g_j lane_j + V(y(x))`. -/
+noncomputable def copiesNum (part : ConstraintPart) (columns : Array (Array K)) (z : Array K) : E[X] :=
+  part.copies.foldl (fun acc x ↦ acc + C x.1 * colP part.r columns x.2.1) 0 + cubePoly part.r (rowsTableOf part z)
+
+/-- **The `SHA3` part's numerator.** -/
+noncomputable def sha3Num (part : ConstraintPart) (columns : Array (Array K)) (inverse z : Array K) : E[X] :=
+  partNum part columns inverse + copiesNum part columns z
+
+theorem foldl_copies_eval (r : ℕ) (columns : Array (Array K)) (x : K) (vals : ℕ → E)
+    (hv : ∀ c, (colP r columns c).eval (ofK x) = vals c) :
+    ∀ (l : List (E × ℕ × ℕ × UInt64)) (acc : E[X]),
+      (l.foldl (fun acc x ↦ acc + C x.1 * colP r columns x.2.1) acc).eval (ofK x) =
+        l.foldl (fun acc y ↦ acc + y.1 * vals y.2.1) (acc.eval (ofK x))
+  | [], acc => rfl
+  | y :: l, acc => by
+    rw [List.foldl_cons, List.foldl_cons, foldl_copies_eval r columns x vals hv l, eval_add, eval_mul, eval_C, hv]
+
+end Pi1.Complete.Core.Quot
+
+end
