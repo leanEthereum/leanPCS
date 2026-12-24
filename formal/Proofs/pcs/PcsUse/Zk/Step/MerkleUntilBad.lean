@@ -85,40 +85,6 @@ end Erase
 
 /-! ## The step -/
 
-/-- The real world, read among the computations of `LSpec`, is the real world on the calls of the
-Merkle-lazy game. -/
-theorem embedZ_zkGame (distinguisher : ZeroKnowledgeDistinguisher) :
-    embedZ (zkGame distinguisher) =
-      realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher := by
-  rw [zkGame, realWorldStopWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind, lazyOps_hash,
-    lazyOps_perm]
-  have hL : (fun {α : Type} (c : Rpm.Comp α) ↦ embedZ (liftZ c)) =
-      fun {α : Type} (c : Rpm.Comp α) ↦ lazyOps.lift c := by
-    funext α c
-    exact (lazyOps_lift c).symm
-  rw [hL]
-
-/-- **A distinguisher's real game with an environment** is its real world on the calls of the
-Merkle-lazy game. -/
-theorem realGameE_envOf (distinguisher : ZeroKnowledgeDistinguisher) :
-    realGameE (envOf distinguisher) =
-      realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher := by
-  unfold realGameE realWorldStopWith
-  simp only [lazyOps_env, embedE_envOf, bind_map_left]
-  refine bind_congr fun choice ↦ ?_
-  by_cases hvalid : ZkLayout.Valid choice.n choice.logInvRate
-  · simp only [ZeroKnowledgeChoice.toEnv, hvalid, ↓reduceIte]
-    refine bind_congr fun masks ↦ bind_congr fun made ↦ ?_
-    rcases made with _ | committed
-    · rfl
-    · simp only [embedE_map, embedE_liftE, bind_map_left]
-  · simp only [ZeroKnowledgeChoice.toEnv, hvalid, ↓reduceIte]
-
-/-- **Hybrid `H1` at a distinguisher's environment is `romWorld`.** -/
-theorem romWorld_eq_romWorldE (distinguisher : ZeroKnowledgeDistinguisher) :
-    romWorld distinguisher = romWorldE (envOf distinguisher) := by
-  rw [romWorld_eq, embedZ_zkGame, romWorldE, realGameE_envOf]
-
 /-- The empty caches are related. -/
 theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
   other _ := rfl

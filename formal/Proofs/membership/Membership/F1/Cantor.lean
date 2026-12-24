@@ -7,7 +7,7 @@
 module
 
 public import Membership.F1.Rounds
-public import Membership.F1.Instance
+public import Membership.F1.Identity
 public import Base.Kc3.Cantor
 
 @[expose] public section
@@ -133,20 +133,10 @@ theorem ofCantor5_card_R' (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring (cantorR
 
 variable {E : Type*} [Field E] [Algebra K E] [CharP E 2] [Fintype E] [DecidableEq E]
 
-/-- **At the deployed size** (`2^22` rows on a Cantor basis, `|E| = 2^192`): the rounds' error is at most `2^-166`. -/
-theorem roundError_ofCantor5 (hN : 24 ≤ N) (wiring : Wiring (cantorR' B 22)) (hq : Fintype.card E = 2 ^ 192) :
-    roundError (Params.ofCantor5 B 22 hN wiring) E ≤ (2⁻¹ : ℝ≥0∞) ^ 166 :=
-  roundError_deployed (P := Params.ofCantor5 B 22 hN wiring) (E := E) (hR := ofCantor5_card_R' B 22 hN wiring)
-    (hq := hq)
-
 end Membership.F1
 
 /-- info: 'Membership.F1.Params.ofCantor5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Membership.F1.Params.ofCantor5
-
-/-- info: 'Membership.F1.roundError_ofCantor5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Membership.F1.roundError_ofCantor5
 
 end

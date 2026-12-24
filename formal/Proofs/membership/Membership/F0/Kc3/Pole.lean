@@ -191,9 +191,6 @@ theorem sigC_eq : sigC = sig ((joins (membershipT 22).rows (membershipT 22).rows
   funext c
   rw [sigC_def, sigma_eq, wiring_eq_joins 22 _ rows_size slots_lt, sig]
 
-/-- A cell an error can sit on: a row's first cell, a pinned cell, a cell of a random row. -/
-def ErrIdx (d : ℕ) : Prop := d % 4 = 0 ∨ (d % 4 = 2 ∧ d / 4 < 11) ∨ 2 ^ 22 - 16 ≤ d / 4
-
 theorem slotOfCell_out (r : ℕ) : slotOfCell (membershipT 22).rows (4 * r + 3) = some (3 + r) := by
   unfold slotOfCell
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show (4 * r + 3) / 4 = r by omega]
@@ -239,50 +236,6 @@ theorem anchor_y (k : ℕ) (hk : 8 ≤ k) (hk' : k < 11) :
     simp
   rw [e]
   interval_cases k <;> rfl
-
-/-- **The pole condition**, on the cells' indices: a cell that σ moves reaches a cell that is no error cell. -/
-theorem pole_idx (c : ℕ) (hc : c < 4 * 2 ^ 22) (hσ : sigC c ≠ c) :
-    ∃ k, ¬ ErrIdx (PcsCircuit.iter sigC k c) := by
-  have hsz := rows_size
-  have hs := cell_slots_lt
-  have hc' : c < 4 * (membershipT 22).rows.size := by rw [hsz]; exact hc
-  rcases hslot : slotOfCell (membershipT 22).rows c with _ | a
-  · have h := sigma_free _ _ hs hc' hslot
-    rw [← sigC_eq] at h
-    exact absurd h hσ
-  have ha := hs c hc' a hslot
-  rw [hsz] at ha
-  -- the witness of the slot
-  have reach : ∀ d, d < 4 * 2 ^ 22 → slotOfCell (membershipT 22).rows d = some a → ¬ ErrIdx d →
-      ∃ k, ¬ ErrIdx (PcsCircuit.iter sigC k c) := by
-    intro d hd hds hne
-    obtain ⟨k, hk⟩ := slot_reach _ _ hs hc' (by rw [hsz]; exact hd) hslot hds
-    rw [← sigC_eq] at hk
-    exact ⟨k, by rw [hk]; exact hne⟩
-  by_cases ha3 : a < 3
-  · refine reach (4 * (a + 8) + 1) (by omega) ?_ (by unfold ErrIdx; omega)
-    rw [anchor_y (a + 8) (by omega) (by omega)]
-    congr 1
-  · obtain ⟨r', rfl⟩ : ∃ r', a = 3 + r' := ⟨a - 3, by omega⟩
-    have hr' : r' < qr.2.rows.size + 504 := by
-      by_cases h3 : c % 4 = 3
-      · -- `c` is the `V` cell of `r'`; σ moves it to another cell of the slot, a reading one.
-        have hcv : c = 4 * r' + 3 := by
-          have := slotOfCell_out (c / 4)
-          rw [show 4 * (c / 4) + 3 = c by omega, hslot] at this
-          simp only [Option.some.injEq] at this
-          omega
-        obtain ⟨hlt, hsl⟩ := sigma_slot _ _ hs hc' hslot
-        rw [← sigC_eq] at hlt hsl
-        rw [hsz] at hlt
-        refine slot_read_row hlt (fun h => hσ ?_) hsl
-        have := slotOfCell_out (sigC c / 4)
-        rw [show 4 * (sigC c / 4) + 3 = sigC c by omega, hsl] at this
-        simp only [Option.some.injEq] at this
-        omega
-      · exact slot_read_row hc h3 hslot
-    have := size_lt_random
-    refine reach (4 * r' + 3) (by omega) (slotOfCell_out r') (by unfold ErrIdx; omega)
 
 end Membership.F0.Kc3Closed
 

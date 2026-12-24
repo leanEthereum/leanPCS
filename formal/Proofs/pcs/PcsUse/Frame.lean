@@ -30,9 +30,6 @@ open Security.Frame (recorded)
 
 /-! ## `pcs_statement` at Keccak-f[1600] -/
 
-/-- **A collision of Keccak-256**: two different byte strings of one hash. -/
-def KeccakCollision : Prop := ∃ x y : Bytes, x ≠ y ∧ keccak256 x = keccak256 y
-
 theorem length_wordBytes (w : UInt64) : (LeanVM.Protocol.KeccakHash.wordBytes w).length = 8 := by
   simp [LeanVM.Protocol.KeccakHash.wordBytes]
 
@@ -46,23 +43,8 @@ theorem length_h40 (tag x : Bytes) : (Frame.h40 tag x).length = 40 := by
   rw [Frame.h40_eq, List.length_append, length_keccak256, List.length_take, length_keccak256]
   rfl
 
-/-- **`h40` is injective, or Keccak-256 has a collision.** -/
-theorem h40_inj {tag x y : Bytes} (h : Frame.h40 tag x = Frame.h40 tag y) : x = y ∨ KeccakCollision := by
-  by_cases hxy : x = y
-  · exact Or.inl hxy
-  refine Or.inr ⟨Frame.tag32 tag ++ x ++ [0], Frame.tag32 tag ++ y ++ [0], fun he ↦ hxy ?_, ?_⟩
-  · simpa using he
-  · have h' := congrArg (List.take 32) h
-    rwa [Frame.h40_eq, Frame.h40_eq, List.take_left' (length_keccak256 _),
-      List.take_left' (length_keccak256 _)] at h'
-
 /-- A claim's hash has 40 bytes. -/
 theorem length_claimHash (claim : Bytes) : (Frame.claimHash claim).length = 40 := length_h40 _ _
-
-/-- **A claim's hash is injective, or Keccak-256 has a collision.** -/
-theorem claimHash_inj {c c' : Bytes} (h : Frame.claimHash c = Frame.claimHash c') :
-    c = c' ∨ KeccakCollision :=
-  h40_inj h
 
 /-- Lists of byte strings of one length `n > 0` are their concatenations. -/
 theorem flatten_inj {n : ℕ} (hn : 0 < n) :
@@ -85,41 +67,6 @@ theorem flatten_inj {n : ℕ} (hn : 0 < n) :
     obtain ⟨rfl, he'⟩ := List.append_inj he hl
     rw [flatten_inj hn (fun g hg ↦ hH g (List.mem_cons_of_mem _ hg))
       (fun g hg ↦ hH' g (List.mem_cons_of_mem _ hg)) he']
-
-/-- **The statement of hashes of 40 bytes is injective, or Keccak-256 has a collision.** -/
-theorem statementOfHashes_inj {H H' : List Bytes} (hH : ∀ h ∈ H, h.length = 40)
-    (hH' : ∀ h ∈ H', h.length = 40)
-    (h : Frame.statementOfHashes H = Frame.statementOfHashes H') : H = H' ∨ KeccakCollision :=
-  (h40_inj (show Frame.h40 Frame.statementTag H.flatten = Frame.h40 Frame.statementTag H'.flatten
-    from h)).imp (flatten_inj (n := 40) (by decide) hH hH') id
-
-/-- Claims of equal hashes are equal, or Keccak-256 has a collision. -/
-theorem map_claimHash_inj : ∀ {L L' : List Bytes},
-    L.map Frame.claimHash = L'.map Frame.claimHash → L = L' ∨ KeccakCollision
-  | [], [], _ => Or.inl rfl
-  | [], _ :: _, h => by simp at h
-  | _ :: _, [], h => by simp at h
-  | c :: L, c' :: L', h => by
-    simp only [List.map_cons, List.cons.injEq] at h
-    rcases claimHash_inj h.1 with rfl | hc
-    · exact (map_claimHash_inj h.2).imp (congrArg _) id
-    · exact Or.inr hc
-
-/-- **`pcs_statement` is injective, or Keccak-256 has a collision.** -/
-theorem pcsStatement_inj {L L' : List Bytes} (h : Frame.pcsStatement L = Frame.pcsStatement L') :
-    L = L' ∨ KeccakCollision := by
-  rw [Frame.pcsStatement_eq, Frame.pcsStatement_eq] at h
-  rcases h40_inj h with he | hc
-  · refine map_claimHash_inj (flatten_inj (n := 40) (by decide) ?_ ?_ he) <;>
-      · intro g hg
-        obtain ⟨c, -, rfl⟩ := List.mem_map.mp hg
-        exact length_claimHash c
-  · exact Or.inr hc
-
-/-- **Two claim lists of one `pcs_statement` give a collision of Keccak-256.** -/
-theorem keccakCollision_of_statementCollision {L L' : List Bytes}
-    (h : Security.Frame.StatementCollision L L') : KeccakCollision :=
-  (pcsStatement_inj h.2).resolve_left h.1
 
 /-! ## A frame as a game with openings -/
 
@@ -321,10 +268,6 @@ theorem frame_extracted_lt (k : ℕ) {Q Qpiop : ℕ}
 end FrameGame
 
 end PcsUse
-
-/-- info: 'PcsUse.pcsStatement_inj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.pcsStatement_inj
 
 /-- info: 'PcsUse.frame_extracted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

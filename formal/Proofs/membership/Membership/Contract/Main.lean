@@ -32,6 +32,8 @@ namespace Membership.Contract
 open Spec Spec.Evm Spec.Membership LeanVM.Parameters LeanVM.Protocol Base.Evm Program Formula
 
 local notation "W" => Base.Evm.W Spec.Membership.Data.graph
+attribute [local irreducible] Base.Evm.W
+
 local notation "V" => Base.Evm.V Spec.Membership.Data.graph
 
 /-! ## The entry -/
@@ -88,7 +90,7 @@ theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
       Bool.and_true, Bool.false_or]
     simp only [Id.run_bind]
     have hv : (evalWith keccakPerm Data.graph d).run = vals Data.graph d := rfl
-    have hw' : wordAt (vals Data.graph d) 169 = W d 169 := rfl
+    have hw' : wordAt (vals Data.graph d) 169 = W d 169 := (W_def _ _).symm
     rw [hv, hw']
     by_cases hw : W d 169 = 0
     · simp [hw]
@@ -141,7 +143,8 @@ theorem verifyFrame_eq (d : Bytes) : verifyFrame d =
 
 /-! ## The claims' bytes -/
 
-theorem wordValue_node (d : Bytes) (i : Nat) : wordValue d (vals Data.graph d) (.node i) = W d i := rfl
+theorem wordValue_node (d : Bytes) (i : Nat) : wordValue d (vals Data.graph d) (.node i) = W d i :=
+  (W_def _ _).symm
 
 theorem drop_wordBytes {d : Bytes} {i : Nat} (h : isWord nodesL i = true) :
     (wordBytes (wordValue d (vals Data.graph d) (.node i))).drop 8 = elementBytes (V d i) := by
@@ -236,7 +239,7 @@ theorem root_words {d : Bytes} (hlen : d.length = 346) {o : Nat} (ho : o + 64 �
       wordBytes ((wordValue d (vals Data.graph d) (.calldata (o + 32)) >>> 192 <<< 192) ||| wordValue d (vals Data.graph d) (.node k)) =
         (⟨LeanPcs.digestOfBytes ((d.drop o).take 40), x⟩ : LeanPcs.Commitment).bytes := by
   simp only [wordValue, LeanPcs.Commitment.bytes]
-  rw [show wordAt (vals Data.graph d) k = W d k from rfl, hk, wordBytes_beNat (length_bytesAt _ _ _),
+  rw [← W_def, hk, wordBytes_beNat (length_bytesAt _ _ _),
     wordBytes_tail (length_bytesAt _ _ _), digestBytes_digestOfBytes (by simp [hlen]; omega),
     bytesAt_eq (by omega), bytesAt_eq (by omega), ← List.append_assoc]
   congr 1

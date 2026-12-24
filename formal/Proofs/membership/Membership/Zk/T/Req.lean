@@ -293,12 +293,6 @@ with the facts of leanPCS's zero-knowledge proof and the bounds. -/
 theorem t_layoutReq : TLayoutReq :=
   ⟨t_isTLayout, t_facts, t_m2, t_rare, t_errors⟩
 
-/-- **One opening of `T` in its pruned layout is zero knowledge**: leanPCS's simulator, from the
-claim's value, within `zkBound` (at most `3 · 2^-120 + (Q + 2^35)/2^189 + (Q + 2^82)²/2^508`). -/
-theorem t_zeroKnowledge :
-    ZeroKnowledge zkSimulator zkBound :=
-  zeroKnowledge_of_req (.inr t_layoutReq)
-
 /-- info: 'Membership.Zk.T.t_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms t_facts
@@ -310,10 +304,6 @@ theorem t_zeroKnowledge :
 /-- info: 'Membership.Zk.T.t_layoutReq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms t_layoutReq
-
-/-- info: 'Membership.Zk.T.t_zeroKnowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_zeroKnowledge
 
 end Req
 

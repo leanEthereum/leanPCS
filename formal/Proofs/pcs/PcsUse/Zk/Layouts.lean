@@ -73,10 +73,6 @@ def tDataVars : Nat := logRows + 4
 /-- `T`'s kernel size `m` (`tTable m`, `tLayout = tLayoutOf m`). -/
 def tKernel : Nat := logRows + 2
 
-theorem wLayout_tableVars : wLayout.tableVars = wDataVars + 2 := by decide
-
-theorem tLayout_tableVars : tLayout.tableVars = tDataVars + 2 := by decide
-
 /-- `W`'s masks of the `h = 0` half of lane `lane`, read from a table of `2^n` uniform words at the
 positions they take in `wTable` (`STREAM_W + lane`'s words). -/
 def wMaskLow (n : Nat) (masks : Array K) (lane : Nat) : Array K :=
@@ -168,30 +164,13 @@ theorem zkBound_le_of_errors [ZkLayout] (h : MembershipErrors) (Q : Nat) :
   have : (1 : Rat) / 2 ^ 150 ≤ 1 / 2 ^ 120 := by norm_num
   linarith
 
-/-- **One opening of a membership layout is zero knowledge**, given the layout's requirement
-(`W`'s or `T`'s): `zeroKnowledge_holds` at the layout. -/
-theorem zeroKnowledge_of_req [ZkLayout] (h : WLayoutReq ∨ TLayoutReq) :
-    ZeroKnowledge zkSimulator zkBound := by
-  have hfacts : ZkLayoutFacts ∧ ZkLayoutM2 ∧ ZkLayoutRare := by
-    rcases h with ⟨-, hf, hm, hr, -⟩ | ⟨-, hf, hm, hr, -⟩ <;> exact ⟨hf, hm, hr⟩
-  obtain ⟨hf, hm, hr⟩ := hfacts
-  exact zeroKnowledge_holds
-
 /-- info: 'LeanPcs.Zk.Masked.zeroKnowledge_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms zeroKnowledge_holds
 
-/-- info: 'LeanPcs.Zk.Masked.zeroKnowledge_of_req' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms zeroKnowledge_of_req
-
 /-- info: 'LeanPcs.Zk.Masked.zkBound_le_of_errors' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms zkBound_le_of_errors
-
-/-- info: 'LeanPcs.Zk.Masked.wLayout_tableVars' depends on axioms: [propext] -/
-#guard_msgs in
-#print axioms wLayout_tableVars
 
 end LeanPcs.Zk.Masked
 

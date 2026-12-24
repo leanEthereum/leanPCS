@@ -49,10 +49,6 @@ def omega (i : ℕ) : F := ∑ k ∈ range n, if i.testBit k then B.β k else 0
 /-- **The subspace `V_r`**: the points of the positions `i < 2^r`. -/
 def V (r : ℕ) : Set F := {x | ∃ i < 2 ^ r, omega B i = x}
 
-/-- `omega` is this repository's `CantorBasis.point` of the bits of `i`. -/
-theorem omega_eq_point (i : ℕ) : omega B i = B.point (fun k : Fin n ↦ i.testBit k) :=
-  Finset.sum_range fun k ↦ if i.testBit k then B.β k else 0
-
 theorem omega_zero : omega B 0 = 0 := by simp [omega]
 
 /-- **The root**: `ω_1 = β_0 = 1`. -/
@@ -196,14 +192,6 @@ theorem treeHolds_omega (hn : 1 ≤ n) {T : F → M}
   rw [← sq_omega B hi, omega_xor_one B hn]
   exact hx
 
-/-- **The tree lemma on a Cantor subspace.** If `T(s(x)) = T(x)·T(x + 1)` for every
-`x ∈ V_n \ V_1`, then `T(1) = Π_{2^(n-1) ≤ i < 2^n} T(ω_i)`. -/
-theorem root_eq_prod_leaves_omega (hn : 1 ≤ n) {T : F → M}
-    (h : ∀ x ∈ V B n, x ∉ V B 1 → T (QuotientSecurity.sq x) = T x * T (x + 1)) :
-    T 1 = ∏ i ∈ Ico (2 ^ (n - 1)) (2 ^ n), T (omega B i) := by
-  have := root_eq_prod_leaves hn (treeHolds_omega B hn h)
-  rwa [omega_one B hn] at this
-
 /-- `s(x) = 0` only at `0` and `1`. -/
 theorem sq_eq_zero_iff (x : F) : QuotientSecurity.sq x = 0 ↔ x = 0 ∨ x = 1 := by
   constructor
@@ -258,12 +246,6 @@ theorem add_eq_xor_of_dvd {r a k : ℕ} (ha : 2 ^ r ∣ a) (hk : k < 2 ^ r) : a 
       Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hk (Nat.pow_le_pow_right (by norm_num) (by omega)))
     simp [hj, this]
 
-/-- **An aligned offset adds**: for `2^r ∣ a` and `k < 2^r`, `ω_{a + k} = ω_a + ω_k`; a block
-of `2^r` leaves at an aligned position `a` is the coset `ω_a + V_r`. -/
-theorem omega_add_of_dvd {r a k : ℕ} (ha : 2 ^ r ∣ a) (hk : k < 2 ^ r) :
-    omega B (a + k) = omega B a + omega B k := by
-  rw [add_eq_xor_of_dvd ha hk, omega_xor]
-
 /-- `ω_{2^l} = β_l` for `l < n`. -/
 theorem omega_two_pow {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
   unfold omega
@@ -274,61 +256,7 @@ theorem omega_two_pow {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
   · intro h
     exact absurd (Finset.mem_range.mpr hl) h
 
-/-- **The leaves are the coset `β_{n-1} + V_{n-1}`**: `ω_{2^(n-1) + k} = β_{n-1} + ω_k`. -/
-theorem omega_two_pow_add (hn : 1 ≤ n) {k : ℕ} (hk : k < 2 ^ (n - 1)) :
-    omega B (2 ^ (n - 1) + k) = B.β (n - 1) + omega B k := by
-  rw [omega_add_of_dvd B (dvd_refl _) hk, omega_two_pow B (by omega)]
-
 /-! ## Vanishing on executed and padding rows -/
-
-/-- **The vanishing factor of an aligned block** `[a, a + 2^b)`: `w_b(x) + ω_{a >> b}`, the factor
-`w[b] + point_e(start >> b)` of the crate's `prefix_vanishing` (`Z_act`, the executed rows
-`[0, rows)`) and `suffix_vanishing` (`Z_pad`, the padding rows `[rows, 2^r)`). -/
-def blockVanishing (b a : ℕ) (x : F) : F := QuotientSecurity.sq^[b] x + omega B (a >>> b)
-
-/-- **The factor vanishes on its block and nowhere else in `V_n`**: for `2^b ∣ a` and
-`k, a < 2^n`, `w_b(ω_k) + ω_{a >> b} = 0` exactly when `a ≤ k < a + 2^b`. -/
-theorem blockVanishing_eq_zero_iff {b a k : ℕ} (hal : 2 ^ b ∣ a) (ha : a < 2 ^ n)
-    (hk : k < 2 ^ n) : blockVanishing B b a (omega B k) = 0 ↔ a ≤ k ∧ k < a + 2 ^ b := by
-  rw [blockVanishing, sq_iterate_omega B b hk, ← omega_xor]
-  have hlt : ∀ m, m < 2 ^ n → m >>> b < 2 ^ n := fun m hm ↦
-    lt_of_le_of_lt (by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_le_self _ _) hm
-  have hiff : omega B ((k >>> b) ^^^ (a >>> b)) = 0 ↔ k >>> b = a >>> b := by
-    constructor
-    · intro h0
-      by_contra hne
-      have hx : 0 < (k >>> b) ^^^ (a >>> b) :=
-        Nat.pos_of_ne_zero fun h ↦ hne (Nat.xor_eq_zero_iff.mp h)
-      exact omega_ne_zero B hx (Nat.xor_lt_two_pow (hlt k hk) (hlt a ha)) h0
-    · intro h
-      rw [h, Nat.xor_self, omega_zero]
-  rw [hiff, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow]
-  obtain ⟨c, rfl⟩ := hal
-  have hp : 0 < 2 ^ b := Nat.two_pow_pos b
-  rw [Nat.mul_div_cancel_left c hp]
-  constructor
-  · intro h
-    have h1 := Nat.div_mul_le_self k (2 ^ b)
-    have h2 := Nat.lt_div_mul_add (a := k) hp
-    rw [h] at h1 h2
-    constructor <;> nlinarith
-  · rintro ⟨h1, h2⟩
-    exact Nat.div_eq_of_lt_le (by linarith) (by linarith)
-
-/-- **A product of aligned factors vanishes on the union of its blocks**: if the blocks
-`[a, a + 2^b)` of `bl` are aligned and below `2^n`, the product of their factors vanishes at `ω_k`,
-`k < 2^n`, exactly when `k` is in one of them. With `bl` covering `[0, rows)` it is `Z_act`, with
-`bl` covering `[rows, 2^r)` it is `Z_pad`. -/
-theorem prod_blockVanishing_eq_zero_iff (bl : List (ℕ × ℕ))
-    (hbl : ∀ p ∈ bl, 2 ^ p.1 ∣ p.2 ∧ p.2 < 2 ^ n) {k : ℕ} (hk : k < 2 ^ n) :
-    (bl.map fun p ↦ blockVanishing B p.1 p.2 (omega B k)).prod = 0 ↔
-      ∃ p ∈ bl, p.2 ≤ k ∧ k < p.2 + 2 ^ p.1 := by
-  rw [List.prod_eq_zero_iff, List.mem_map]
-  constructor
-  · rintro ⟨p, hp, h0⟩
-    exact ⟨p, hp, (blockVanishing_eq_zero_iff B (hbl p hp).1 (hbl p hp).2 hk).mp h0⟩
-  · rintro ⟨p, hp, h⟩
-    exact ⟨p, hp, (blockVanishing_eq_zero_iff B (hbl p hp).1 (hbl p hp).2 hk).mpr h⟩
 
 end Heap
 
@@ -346,18 +274,6 @@ end
 #guard_msgs in
 #print axioms Heap.omega_injOn
 
-/-- info: 'Heap.root_eq_prod_leaves_omega' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.root_eq_prod_leaves_omega
-
 /-- info: 'Heap.tree_of_quotient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Heap.tree_of_quotient
-
-/-- info: 'Heap.omega_add_of_dvd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.omega_add_of_dvd
-
-/-- info: 'Heap.prod_blockVanishing_eq_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.prod_blockVanishing_eq_zero_iff

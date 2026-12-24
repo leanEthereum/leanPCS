@@ -24,8 +24,6 @@ open LeanVM.Prover (grindTries)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
 
-theorem deployedIndex_vars_rfl : deployedIndex.vars = 24 := rfl
-
 theorem commitH_pure (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     commitH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) shape words =
       pure (commitH (M := Id) h p shape words).run :=
@@ -57,19 +55,6 @@ theorem alphaWith_pure (statement : Statement) (indexCom wCom : Commitment) :
       pure (alphaWith (m := Id) p statement indexCom wCom).run :=
   (alphaWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) p statement indexCom wCom).symm
-
-theorem claimsWith_pure (statement : Statement) (indexCom wCom tCom : Commitment) (chain : Chain)
-    (cols : Columns) :
-    claimsWith (m := m) (fun x ↦ pure (p x)) statement indexCom wCom tCom chain cols =
-      pure (claimsWith (m := Id) p statement indexCom wCom tCom chain cols).run :=
-  (claimsWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) p statement indexCom wCom tCom chain cols).symm
-
-theorem indexOpenWith_pure (index : Option (Committed indexShapeD)) (r : Option (Commitments × Claims)) :
-    indexOpenWith (m := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) index r =
-      pure (indexOpenWith (m := Id) h p index r).run :=
-  (indexOpenWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) h p index r).symm
 
 theorem initWith_pure (label : Spec.Bytes) :
     Chain.initWith (m := m) (fun x ↦ pure (p x)) label = pure (Chain.initWith (m := Id) p label).run :=

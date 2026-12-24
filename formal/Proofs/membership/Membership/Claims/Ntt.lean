@@ -332,19 +332,6 @@ theorem values_coefficients_K (m : ℕ) (offset : K) (v : Array K) (hv : v.size 
       (fun i hi ↦ coefficients_getD_K' m offset v hv i hi) p hp]
   exact congrFun (valuesF_coefficientsF _ m _) p
 
-/-- **`coefficients` inverts `values`** on `2^m` entries of `K`, at every offset. -/
-theorem coefficients_values_K (m : ℕ) (offset : K) (c : Array K) (hc : c.size = 2 ^ m) :
-    coefficients m offset (values m offset c) = c := by
-  have hs : (values m offset c).size = 2 ^ m := by rw [values_size, hc]
-  refine array_ext_getD_K (by rw [coefficients_size, hs, hc]) fun p hp ↦ ?_
-  rw [coefficients_size, hs] at hp
-  rw [coefficients_getD_K' m offset _ hs p hp]
-  unfold coefficientsF
-  rw [foldl_congr false (lamAt (chain offset m)) (List.range m) (fun _ hk ↦ List.mem_range.mp hk)
-      (b := valuesF (lamAt (chain offset m)) m (fun i ↦ c.getD i 0))
-      (fun i hi ↦ values_getD_K' m offset c hc i hi) p hp]
-  exact congrFun (coefficientsF_valuesF _ m _) p
-
 /-! ### The folds, for `E` -/
 
 theorem foldr_stage_E (fwd : Bool) (od : List K) {m : ℕ} :
@@ -402,19 +389,6 @@ theorem values_coefficients_E (m : ℕ) (offset : K) (v : Array E) (hv : v.size 
       (b := coefficientsF (lamAt (chain offset m)) m (fun i ↦ v.getD i 0))
       (fun i hi ↦ coefficients_getD_E' m offset v hv i hi) p hp]
   exact congrFun (valuesF_coefficientsF _ m _) p
-
-/-- **`coefficients` inverts `values`** on `2^m` entries of `E`, at every offset. -/
-theorem coefficients_values_E (m : ℕ) (offset : K) (c : Array E) (hc : c.size = 2 ^ m) :
-    coefficients m offset (values m offset c) = c := by
-  have hs : (values m offset c).size = 2 ^ m := by rw [values_size, hc]
-  refine array_ext_getD_E (by rw [coefficients_size, hs, hc]) fun p hp ↦ ?_
-  rw [coefficients_size, hs] at hp
-  rw [coefficients_getD_E' m offset _ hs p hp]
-  unfold coefficientsF
-  rw [foldl_congr false (lamAt (chain offset m)) (List.range m) (fun _ hk ↦ List.mem_range.mp hk)
-      (b := valuesF (lamAt (chain offset m)) m (fun i ↦ c.getD i 0))
-      (fun i hi ↦ values_getD_E' m offset c hc i hi) p hp]
-  exact congrFun (coefficientsF_valuesF _ m _) p
 
 /-! ## The points, the digits, the Cantor basis -/
 
@@ -682,20 +656,6 @@ theorem values_getD_tablePoly {m : ℕ} (hB : CantorUpTo m) (hm : m ≤ basisSiz
       (tablePoly (fun b : Fin m → Bool ↦ c.getD (cubeIdx b) 0)).eval (offset + point p) := by
   rw [values_getD_K hB hm offset c hc hp, sum_X_eq_tablePoly]
 
-/-- **`B(p)` is F1's point of `p`'s bits** for the statement's basis. -/
-theorem point_eq_cantor {m : ℕ} (hB : CantorUpTo m) (hm : m ≤ basisSize) {p : ℕ} (hp : p < 2 ^ m) :
-    point p = (cantorOf hB).point (Membership.F0.bitsOf m p) := by
-  rw [point_eq_sum, CantorBasis.point]
-  have e : range basisSize = range (m + (basisSize - m)) := by congr 1; omega
-  rw [e, Finset.sum_range_add]
-  have z : ∑ x ∈ range (basisSize - m), (if p.testBit (m + x) then betaAt (m + x) else 0) = 0 :=
-    Finset.sum_eq_zero fun t _ ↦ by
-      rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hp (Nat.pow_le_pow_right (by norm_num)
-        (by omega)))]
-      simp
-  rw [z, add_zero, ← Fin.sum_univ_eq_sum_range (fun t ↦ if p.testBit t then betaAt t else 0) m]
-  rfl
-
 /-- **`coefficients` gives F1's table of the values**: the table `coefficients m offset v` holds the
 polynomial whose value at `offset + B(p)` is `v[p]`, for every `p < 2^m`. -/
 theorem tablePoly_coefficients {m : ℕ} (hB : CantorUpTo m) (hm : m ≤ basisSize) (offset : K)
@@ -704,15 +664,6 @@ theorem tablePoly_coefficients {m : ℕ} (hB : CantorUpTo m) (hm : m ≤ basisSi
         (offset + point p) = v.getD p 0 := by
   rw [← values_getD_tablePoly hB hm offset _ (by rw [coefficients_size, hv]) hp,
     values_coefficients_K m offset v hv]
-
-/-- **The same at the Cantor points** (offset `0`): at F1's point of the cube point `x`, the
-polynomial of the table `coefficients m 0 v` is `v[idx x]`. -/
-theorem tablePoly_coefficients_cantor {m : ℕ} (hB : CantorUpTo m) (hm : m ≤ basisSize)
-    (v : Array K) (hv : v.size = 2 ^ m) (x : Fin m → Bool) :
-    (tablePoly (fun b : Fin m → Bool ↦ (coefficients m 0 v).getD (cubeIdx b) 0)).eval
-        ((cantorOf hB).point x) = v.getD (cubeIdx x) 0 := by
-  have h := tablePoly_coefficients hB hm 0 v hv (cubeIdx_lt x)
-  rwa [zero_add, point_eq_cantor hB hm (cubeIdx_lt x), bitsOf_cubeIdx] at h
 
 end Ntt
 
@@ -724,17 +675,9 @@ end Membership.Claims
 #guard_msgs in
 #print axioms Membership.Claims.Ntt.values_coefficients_K
 
-/-- info: 'Membership.Claims.Ntt.coefficients_values_K' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.Ntt.coefficients_values_K
-
 /-- info: 'Membership.Claims.Ntt.values_coefficients_E' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.Claims.Ntt.values_coefficients_E
-
-/-- info: 'Membership.Claims.Ntt.coefficients_values_E' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.Ntt.coefficients_values_E
 
 /-- info: 'Membership.Claims.Ntt.valuesF_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -752,17 +695,9 @@ end Membership.Claims
 #guard_msgs in
 #print axioms Membership.Claims.Ntt.values_getD_tablePoly
 
-/-- info: 'Membership.Claims.Ntt.point_eq_cantor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.Ntt.point_eq_cantor
-
 /-- info: 'Membership.Claims.Ntt.tablePoly_coefficients' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.Claims.Ntt.tablePoly_coefficients
-
-/-- info: 'Membership.Claims.Ntt.tablePoly_coefficients_cantor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.Ntt.tablePoly_coefficients_cantor
 
 /-- info: 'Membership.Claims.Ntt.iterate_point' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

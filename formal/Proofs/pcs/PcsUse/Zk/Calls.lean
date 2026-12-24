@@ -1314,21 +1314,6 @@ theorem hashCost_zCost : HashCost zCost callH callPi where
     exact h
   perm x := Common.isWeightBound_query (spec := ZSpec) zCost (.inr (.inr (.forward x)))
 
-/-- **The honest prover's calls** in the layout: `commit` on at most `zkAttempts` masks and `prove`
-each make at most `2^81` permutation calls, `prove` the stopped opening, a call of SHAKE256-320
-counted by the blocks of its padded message. -/
-theorem honestCalls : HonestCalls where
-  commit n logInvRate hv data masks hm := by
-    refine (zkCommitH_cost hashCost_zCost logInvRate hv data masks).mono ?_
-    have := Nat.mul_le_mul_right (2 ^ 54 * 5 + 64) hm
-    unfold zkAttempts at this
-    omega
-  prove n logInvRate hv committed p := by
-    refine (zkProveStopH_cost' hashCost_zCost hv committed p grindTries).mono ?_
-    unfold grindTries
-    simp only [levelCost, proverCosts, verifierCosts, blocks]
-    norm_num
-
 end LeanPcs.Zk.Masked
 
 end

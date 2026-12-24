@@ -1,6 +1,7 @@
 module
 
-public import Base.Field.Sampleable
+public import Base.Field.F192
+public import VCVio.OracleComp.Constructions.SampleableType.Basic
 public import Common.FieldBridge
 public import LeanVM.Protocol.FieldOracle
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
@@ -35,22 +36,11 @@ def ringEquivK : F64 ≃+* K := K.ringEquivBF.symm
 
 @[simp] theorem ringEquivK_symm_apply (a : K) : ringEquivK.symm a = a.toBF := rfl
 
-/-- A `K` word is the `F64` of its lane. -/
-theorem toBF_eq_ofU64 (a : K) : a.toBF = ofU64 a.lane := rfl
-
 @[simp] theorem toU64_toBF (a : K) : toU64 a.toBF = a.lane := rfl
 
 @[simp] theorem lane_ofBF (a : F64) : (K.ofBF a).lane = a.toU64 := rfl
 
 @[simp] theorem toBF_ofLane (w : UInt64) : (K.ofLane w).toBF = ofU64 w := rfl
-
-/-- `K`'s uniform sampler, read in `F64`, is `F64`'s. -/
-theorem map_uniform_toBF : K.toBF <$> ($ᵗ K : ProbComp K) =ᵈ ($ᵗ F64 : ProbComp F64) :=
-  SampleableType.map_uniformSample_evalDistEq_of_bijective K.equivBF.bijective
-
-/-- `F64`'s uniform sampler, read in `K`, is `K`'s. -/
-theorem map_uniform_ofBF : K.ofBF <$> ($ᵗ F64 : ProbComp F64) =ᵈ ($ᵗ K : ProbComp K) :=
-  SampleableType.map_uniformSample_evalDistEq_of_bijective K.equivBF.symm.bijective
 
 end F64
 
@@ -62,12 +52,6 @@ def ringEquivE : F192 ≃+* E := E.ringEquivExt.symm
 @[simp] theorem ringEquivE_apply (a : F192) : ringEquivE a = E.ofExt a := rfl
 
 @[simp] theorem ringEquivE_symm_apply (a : E) : ringEquivE.symm a = a.toExt := rfl
-
-/-- An `E` word is the `F192` of its three limbs. -/
-theorem toExt_eq_ofLimbs (x : E) : x.toExt = ofLimbs x.c0.toBF x.c1.toBF x.c2.toBF := rfl
-
-/-- An `E` word is the `F192` of its three lanes (`F192::new`). -/
-theorem toExt_eq_new (x : E) : x.toExt = new x.c0.lane x.c1.lane x.c2.lane := rfl
 
 @[simp] theorem c0_toExt (x : E) : c0 x.toExt = x.c0.lane := rfl
 
@@ -81,29 +65,9 @@ theorem toExt_eq_new (x : E) : x.toExt = new x.c0.lane x.c1.lane x.c2.lane := rf
 /-- `K ⊂ E` is `F64 ⊂ F192`. -/
 @[simp] theorem toExt_ofK (a : K) : (ofK a).toExt = ofF64 a.toBF := E.toExt_ofK a
 
-/-- `E`'s uniform sampler, read in `F192`, is `F192`'s. -/
-theorem map_uniform_toExt : E.toExt <$> ($ᵗ E : ProbComp E) =ᵈ ($ᵗ F192 : ProbComp F192) :=
-  SampleableType.map_uniformSample_evalDistEq_of_bijective E.equivExt.bijective
-
-/-- `F192`'s uniform sampler, read in `E`, is `E`'s. -/
-theorem map_uniform_ofExt : E.ofExt <$> ($ᵗ F192 : ProbComp F192) =ᵈ ($ᵗ E : ProbComp E) :=
-  SampleableType.map_uniformSample_evalDistEq_of_bijective E.equivExt.symm.bijective
-
-/-- **`F192` has as many elements as `E`.** -/
-theorem card_eq_nat_card_E : Fintype.card F192 = Nat.card E := by
-  rw [card, E.nat_card]
-
 end F192
 
 end Primitives
-
-/-- info: 'Primitives.F192.map_uniform_toExt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Primitives.F192.map_uniform_toExt
-
-/-- info: 'Primitives.F64.map_uniform_toBF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Primitives.F64.map_uniform_toBF
 
 /-- info: 'Primitives.F192.toExt_ofK' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

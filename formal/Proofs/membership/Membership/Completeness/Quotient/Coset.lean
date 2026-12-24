@@ -134,15 +134,6 @@ theorem coefficients_eval_K (v : Array K) (hv : v.size = 2 ^ 23) {p : ℕ} (hp :
   have h := nov_coefficients_K (m := 23) (by decide) 0 v hv hp
   rwa [zero_add] at h
 
-/-- `coefficients k 0` of the values `f j`, `k = 23`, at `B(p)`, over `K`. -/
-theorem ofFn_coefficients_K (k : ℕ) (hk : k = 23) (f : ℕ → K) {p : ℕ} (hp : p < 2 ^ 23) :
-    (nov 0 23 fun j => (coefficients k 0 (Array.ofFn (n := 2 ^ k) fun j ↦ f j.val)).getD j 0).eval (point p) =
-      f p := by
-  subst hk
-  have h := nov_coefficients_K (m := 23) (by decide) 0 _ (Array.size_ofFn (f := fun j : Fin (2 ^ 23) ↦ f j.val)) hp
-  rw [zero_add, getD_ofFn _ hp] at h
-  exact h
-
 /-- `coefficients k 0` of the values `f j`, `k = 23`, at `B(p)`, over `E`. -/
 theorem ofFn_coefficients_E (k : ℕ) (hk : k = 23) (f : ℕ → E) {p : ℕ} (hp : p < 2 ^ 23) :
     (nov 0 23 fun j => (coefficients k 0 (Array.ofFn (n := 2 ^ k) fun j ↦ f j.val)).getD j 0).eval

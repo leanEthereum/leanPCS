@@ -264,50 +264,6 @@ theorem card_wiring_le [Fintype E] (a b nU nV : E) (h : ¬ (nU = a ∧ nV = b)) 
   · rintro ⟨h0, h1⟩
     exact h ⟨(sub_eq_zero.mp h0).symm, (sub_eq_zero.mp (by linear_combination h1 - h0)).symm⟩
 
-open Classical in
-/-- **The third challenge** (v5c): if the identity does not vanish at `s`, at most `2|E|` of the `|E|²` pairs `(t, r)`
-make the verifier accept: a wrong triple passes the conic witness claim for two `t` at most, wrong `(next_u, next_v)`
-the wiring claim for one `r`. -/
-theorem card_round3_le5 [CharP E 2] [Fintype E] (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E)
-    (h : ¬ ConsistentAt5 Y3 I stmt g R α s) (vals : Fin 3 → E) (nU nV : E) :
-    (univ.filter fun c : E × E => Accepts5 Y3 I stmt g R α s vals nU nV c.1 c.2).card ≤
-      2 * Fintype.card E := by
-  by_cases hv : trueTriple g s = vals
-  · by_cases hn : nU = (mapE I.sigmaU).eval s ∧ nV = (mapE I.sigmaV).eval s
-    · -- With the true triple the copy claim is the identity at `s`: nothing accepts.
-      refine le_of_eq_of_le (card_eq_zero.mpr (filter_eq_empty_iff.mpr fun c _ hc => h ?_)) (Nat.zero_le _)
-      rw [← hv, hn.1, hn.2] at hc
-      exact (copyCheck_true Y3 I stmt g R α s).mp hc.2.2
-    · -- Wrong `next`: the wiring claim.
-      have hw := card_wiring_le _ _ nU nV hn
-      refine (card_le_card (t := (univ : Finset E) ×ˢ (univ.filter fun r : E =>
-        (1 + r) * (mapE I.sigmaU).eval s + r * (mapE I.sigmaV).eval s = (1 + r) * nU + r * nV))
-          fun c hc => ?_).trans ?_
-      · simp only [mem_filter, mem_univ, true_and, mem_product] at hc ⊢
-        exact hc.2.1
-      · rw [card_product, card_univ]
-        calc Fintype.card E * _ ≤ Fintype.card E * 1 := Nat.mul_le_mul_left _ hw
-          _ ≤ _ := by omega
-  · -- Wrong triple: the conic witness claim.
-    have hxy : trueVals g s 0 ≠ expand vals 0 ∨ trueVals g s 1 + trueVals g s 2 ≠ expand vals 1 + expand vals 2 ∨
-        trueVals g s 3 ≠ expand vals 3 := by
-      by_contra hcon
-      push Not at hcon
-      apply hv
-      funext i
-      fin_cases i
-      · exact hcon.1
-      · exact hcon.2.2
-      · simpa [trueVals, expand, trueTriple] using hcon.2.1
-    have hw := card_conic_le s (trueVals g s) (expand vals) hxy
-    refine (card_le_card (t := (univ.filter fun t : E => 1 + t + s ≠ 0 ∧
-      wRead (conicC0 t s) t s (trueVals g s) = wRead (conicC0 t s) t s (expand vals)) ×ˢ (univ : Finset E))
-        fun c hc => ?_).trans ?_
-    · simp only [mem_filter, mem_univ, true_and, mem_product, and_true] at hc ⊢
-      exact hc.1
-    · rw [card_product, card_univ]
-      exact Nat.mul_le_mul_right _ hw
-
 /-! ### The states, and the rounds' error -/
 
 variable [CharP E 2] [Fintype E] [DecidableEq E]
@@ -331,22 +287,7 @@ theorem card_state₄_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α
   rw [mem_filter] at hs ⊢
   exact ⟨hs.1, hs.2.resolve_left h⟩
 
-open Classical in
-/-- **The third challenge, as states.** -/
-theorem card_state₆_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E)
-    (h : ¬ State₄ Y3 I stmt g α R s) (v : (Fin 3 → E) × E × E) :
-    (univ.filter fun c : E × E => State₆ Y3 I stmt g α R s v c).card ≤ 2 * Fintype.card E := by
-  have hc : ¬ ConsistentAt5 Y3 I stmt g.1 R.1 α s := fun h' => h (Or.inr h')
-  refine le_trans (card_le_card fun c hc' => ?_) (card_round3_le5 Y3 I stmt g.1 R.1 α s hc v.1 v.2.1 v.2.2)
-  rw [mem_filter] at hc' ⊢
-  exact ⟨hc'.1, hc'.2.resolve_left h⟩
-
 variable (P)
-
-theorem D2_le_E1 : D2 P ≤ E1 P := by
-  unfold D2 E1
-  rw [card_T', card_cells]
-  omega
 
 theorem E1_le : E1 P ≤ 3 * Fintype.card (Cell P.R') + 4 := by
   have := dCount_le P.wiring.σ (own P.wiring)
@@ -354,47 +295,6 @@ theorem E1_le : E1 P ≤ 3 * Fintype.card (Cell P.R') + 4 := by
   omega
 
 variable (E)
-
-/-- The first challenge's fraction is the round error. -/
-theorem round₁_le : (E1 P : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ≤ roundError P E := le_rfl
-
-/-- The second challenge's fraction is at most the round error. -/
-theorem round₂_le : (D2 P : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ≤ roundError P E := by
-  rw [roundError]
-  gcongr
-  exact_mod_cast D2_le_E1 P
-
-/-- The third challenge's fraction is at most the round error. -/
-theorem round₃_le : ((2 * Fintype.card E : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ^ 2 ≤ roundError P E := by
-  have hq : (Fintype.card E : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
-  have hq' : (Fintype.card E : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  have e : (2 : ℝ≥0∞) * (Fintype.card E : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ^ 2 =
-      2 / (Fintype.card E : ℝ≥0∞) := by
-    rw [show (Fintype.card E : ℝ≥0∞) ^ 2 = (Fintype.card E : ℝ≥0∞) * Fintype.card E by ring,
-      mul_comm (2 : ℝ≥0∞), ENNReal.mul_div_mul_left _ _ hq hq']
-  rw [Nat.cast_mul, Nat.cast_ofNat, e, roundError]
-  gcongr
-  have : 4 ≤ E1 P := by unfold E1; omega
-  exact_mod_cast (show 2 ≤ E1 P by omega)
-
-/-- **At the deployed size** (`|R'| = 2^22` rows, `n = 2^24` cells, `|E| = 2^192`): `roundError ≤ 2^-166`. -/
-theorem roundError_deployed (hR : P.R'.card = 2 ^ 22) (hq : Fintype.card E = 2 ^ 192) :
-    roundError P E ≤ (2⁻¹ : ℝ≥0∞) ^ 166 := by
-  have hE1 : E1 P ≤ 2 ^ 26 := by
-    have := E1_le P
-    rw [card_cells, hR] at this
-    omega
-  rw [roundError, hq]
-  calc (E1 P : ℝ≥0∞) / ((2 ^ 192 : ℕ) : ℝ≥0∞) ≤ ((2 ^ 26 : ℕ) : ℝ≥0∞) / ((2 ^ 192 : ℕ) : ℝ≥0∞) := by
-        gcongr
-    _ = (2⁻¹ : ℝ≥0∞) ^ 166 := by
-        rw [← ENNReal.inv_pow, ENNReal.div_eq_inv_mul]
-        have h1 : ((2 ^ 26 : ℕ) : ℝ≥0∞) = 2 ^ 26 := by norm_num
-        have h2 : ((2 ^ 192 : ℕ) : ℝ≥0∞) = 2 ^ 192 := by norm_num
-        rw [h1, h2]
-        have h3 : (2 : ℝ≥0∞) ^ 192 = 2 ^ 166 * 2 ^ 26 := by rw [← pow_add]
-        rw [h3, ENNReal.mul_inv (Or.inr (by simp)) (Or.inr (by simp)), mul_assoc,
-          ENNReal.inv_mul_cancel (by simp) (by simp), mul_one]
 
 end Membership.F1
 

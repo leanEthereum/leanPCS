@@ -140,16 +140,6 @@ theorem labelIndex_eq (c : ℕ) : labelIndex c (2 ^ 24) = c / 2 + column c * 2 ^
 theorem labelIndex_lt {c : ℕ} (hc : c < 2 ^ 24) : labelIndex c (2 ^ 24) < 2 ^ 24 := by
   have := column_lt c; rw [labelIndex_eq]; omega
 
-theorem labelIndex_inj {c c' : ℕ} (hc : c < 2 ^ 24) (hc' : c' < 2 ^ 24)
-    (h : labelIndex c (2 ^ 24) = labelIndex c' (2 ^ 24)) : c = c' := by
-  have h1 := column_lt c
-  have h2 := column_lt c'
-  rw [labelIndex_eq, labelIndex_eq] at h
-  have e1 : c / 2 = c' / 2 := by omega
-  have e2 : column c = column c' := by omega
-  rw [column_eq, column_eq] at e2
-  omega
-
 /-- A cell's label: `point (c / 2)`, plus `γ` for a `ṽ`-cell. -/
 theorem cellLabel_eq {c : ℕ} (hc : c < 2 ^ 24) :
     cellLabel c (2 ^ 24) = point (c / 2) + if column c = 1 then gammaH else 0 := by
@@ -159,11 +149,6 @@ theorem cellLabel_eq {c : ℕ} (hc : c < 2 ^ 24) :
   rcases (by omega : column c = 0 ∨ column c = 1) with h | h
   · rw [h, ite_eq_right (by norm_num)]; simp
   · rw [h, ite_eq_left rfl, one_mul, point_add_two_pow (by decide) (by omega)]
-
-/-- **Distinct cells have distinct labels.** -/
-theorem cellLabel_injOn {c c' : ℕ} (hc : c < 2 ^ 24) (hc' : c' < 2 ^ 24)
-    (h : cellLabel c (2 ^ 24) = cellLabel c' (2 ^ 24)) : c = c' :=
-  labelIndex_inj hc hc' (point_injOn (labelIndex_lt hc) (labelIndex_lt hc') h)
 
 /-- **Row `r`'s labels** (v5c): `X, Y, C, V` at `y, y + γ, y + 1 + γ, y + 1`, `y = point (2r)`. -/
 theorem cellLabel_row {r j : ℕ} (hr : r < 2 ^ 22) (hj : j < 4) :

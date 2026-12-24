@@ -33,8 +33,6 @@ open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Membership.F0 (cB R' rowE rowIdx idx)
 open Membership.F1 (Wiring Cell)
 
-theorem ofK_eq_algebraMap (a : K) : ofK a = algebraMap K E a := rfl
-
 /-! ## `W` -/
 
 /-- **`W`'s data word `b`** (`2^24` words): the word at `b`'s bits with `h = 1`, `a = 0` inserted at the in-lane
@@ -184,14 +182,6 @@ theorem cellAt_even_one (R : ℕ) : cellAt (2 * R) 1 = 4 * R + 1 := by
 theorem cellAt_odd_one (R : ℕ) : cellAt (2 * R + 1) 1 = 4 * R + 2 := by
   have : (2 * R + 1) % 2 = 1 := by omega
   simp [cellAt, Nat.and_one_is_mod, this]; omega
-
-theorem xor_one_even (R : ℕ) : (2 * R) ^^^ 1 = 2 * R + 1 := by
-  have h1 : ((2 * R) ^^^ 1) % 2 = 1 := by rw [Nat.xor_mod_two_eq]; omega
-  have h2 : ((2 * R) ^^^ 1) >>> 1 = R := by
-    rw [Nat.shiftRight_xor_distrib, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, pow_one,
-      show 2 * R / 2 = R by omega, show (1 : ℕ) / 2 = 0 by norm_num, Nat.xor_zero]
-  rw [Nat.shiftRight_eq_div_pow, pow_one] at h2
-  omega
 
 theorem xor_one_odd (R : ℕ) : (2 * R + 1) ^^^ 1 = 2 * R := by
   have h1 : ((2 * R + 1) ^^^ 1) % 2 = 0 := by rw [Nat.xor_mod_two_eq]; omega

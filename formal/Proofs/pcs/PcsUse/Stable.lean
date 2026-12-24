@@ -283,27 +283,6 @@ theorem card_stableBad_le (L : Evals) (m : Bytes) [Fintype {d // stableBad L m d
           List.sum_replicate, smul_eq_mul]
         ring
 
-/-- **A root known at a prefix whose word changes after it.** -/
-def Unstable (T : PermutationTranscript) : Prop :=
-  ∃ t ≤ T.length, ∃ (shape : LeanPcs.Shape) (r : Digest320) (z : Bytes),
-    shakeAt (T.take t) z = some r ∧ wordUnder (answersOf (T.take t)) shape r ≠ wordUnder (answersOf T) shape r
-
-open Classical in
-/-- **The words under the roots are fixed when the roots are known**, in the random-permutation
-model: in a recorded game of at most `Q` calls of `π`, `π⁻¹`, the word under a root known at a
-prefix of the transcript differs from the word under it at the end with probability at most
-`Q · 3Q / 2^320 + Q² / 2^508`. -/
-theorem stable_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
-    (hG : G.QueryCostAtMost Rpm.permutationCallCost Q) :
-    Rpm.Pr (Rpm.run (Security.Frame.recorded G)) (fun p ↦ Unstable (commitQueries p.2)) ≤
-      (Q : ℚ) * ((3 * Q : ℕ) : ℚ) / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
-  (Pr_run_mono _ fun _ h ↦ by
-    by_contra hf
-    obtain ⟨t, ht, shape, r, z, hr, hne⟩ := h
-    exact hne (wordUnder_take_eq hf ht shape hr)).trans
-    (fresh_le G hG stableBad fun L m hL ↦
-      (card_stableBad_le L m).trans (Nat.mul_le_mul_left 3 hL.le))
-
 /-! ## On the statement's logs -/
 
 /-- **The permutation queries of a prefix of a log are a prefix of its permutation queries.** -/
@@ -312,24 +291,6 @@ theorem commitQueries_take (log : Rpm.Log) (k : ℕ) :
   have hp : commitQueries (log.take k) <+: commitQueries log :=
     (List.take_prefix k log).filterMap _
   exact ⟨_, hp.length_le, List.prefix_iff_eq_take.mp hp⟩
-
-/-- **Without an unstable root, the word under a root known at a prefix of a log is the word under
-it in the whole log**, both read off the logs' hash answers as leanPCS's extractor reads them. -/
-theorem wordUnder_prefix_eq {log : Rpm.Log} (hs : ¬ Unstable (commitQueries log)) (k : ℕ)
-    (shape : LeanPcs.Shape) {r : Digest320} {z : Bytes}
-    (hr : lookupEval (commitEvals (log.take k)) (z ++ [shakeTag]) = some r) :
-    wordUnder (lookupEval (commitEvals (log.take k))) shape r =
-      wordUnder (lookupEval (commitEvals log)) shape r := by
-  obtain ⟨t, ht, he⟩ := commitQueries_take log k
-  have hr' : shakeAt ((commitQueries log).take t) z = some r := by
-    rw [← he]
-    exact hr
-  by_contra hne
-  exact hs ⟨t, ht, shape, r, z, hr', by
-    show wordUnder (answersOf ((commitQueries log).take t)) shape r ≠
-      wordUnder (answersOf (commitQueries log)) shape r
-    rw [← he]
-    exact hne⟩
 
 /-- **leanPCS's extractor returns a candidate's words** of the word under the commitment's root. -/
 theorem pcsExtractor_mem_candidates {shape : LeanPcs.Shape} {c : LeanPcs.Commitment} {log : Rpm.Log}
@@ -348,14 +309,6 @@ theorem pcsExtractor_mem_candidates {shape : LeanPcs.Shape} {c : LeanPcs.Commitm
   · cases h
 
 end PcsUse
-
-/-- info: 'PcsUse.stable_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.stable_le
-
-/-- info: 'PcsUse.wordUnder_prefix_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.wordUnder_prefix_eq
 
 /-- info: 'PcsUse.pcsExtractor_mem_candidates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

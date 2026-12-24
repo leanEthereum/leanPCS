@@ -136,17 +136,6 @@ theorem TreeInv.append {A : Type} {height : Nat} {d d' : LazyDriver A} {x : Tree
 
 /-- Steps of a proof that a move of the script keeps `TreeInv`: the returned states, the
 sequences and the cases. -/
-local macro "tree_steps" hd:term : tactic => `(tactic| repeat' first
-  | (with_reducible refine keeps_pure ?_) <;> first
-      | exact TreeInv.congr $hd rfl rfl
-      | exact TreeInv.of_stopped rfl
-      | exact TreeInv.append $hd rfl rfl
-  | with_reducible refine Keeps.bind (hashOnly_absorb _ _ _) fun _ ↦ ?_
-  | with_reducible refine Keeps.bind (hashOnly_squeeze _) fun _ ↦ ?_
-  | with_reducible refine Keeps.bind (hashOnly_absorbNonce _ _) fun _ ↦ ?_
-  | with_reducible refine Keeps.bind (hashOnly_findNonceBelow _ _ _) fun _ ↦ ?_
-  | with_reducible refine Keeps.bind (hashOnly_buildTreeH _ _) fun _ ↦ ?_
-  | split)
 
 /-- **A move of the script keeps the planted tree first.** -/
 theorem keeps_driveLazy (fuel : Nat) {A : Type} (height : Nat) (q : Move Word)

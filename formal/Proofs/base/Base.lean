@@ -1,13 +1,17 @@
 module
 
 public import Base.Field.Bridge
-public import Base.Rpm.Absorb
-public import Base.Rpm.Prob
+public import Common.RandomPermutation
+public import Common.QueryCost
+public import Common.Prob
 public import Base.Rpm.Rerun
-public import Base.Rpm.Paths
-public import Base.Bridge
+public import Common.Lanes
+public import Common.Sponge
+public import LeanVM.Protocol.Extraction.Extractor
+public import LeanVM.Protocol.WithHash
+public import LeanVM.Protocol.ExperimentRpm
 public import Base.Keccak.Chain
-public import Base.QuotientSecurity.RoundTwo
+public import Base.QuotientSecurity.Protocol
 public import Base.Kc3.Cantor
 public import Base.Heap.Cantor
 

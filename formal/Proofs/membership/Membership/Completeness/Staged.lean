@@ -153,32 +153,6 @@ theorem throw_bind' (e : ε) (f : α → ExceptT ε m β) : (throw e >>= f : Exc
   apply ExceptT.ext
   simp only [ExceptT.run_bind, ExceptT.run_throw, pure_bind]
 
-/-- `commitS` then `k`: the commitment's `let some`. -/
-theorem commitS_bind (π : KeccakState → m KeccakState) (err : Fail → ε) (shape : LeanPcs.Shape)
-    (w : Vector K (2 ^ shape.n)) (f : Fail) (k : LeanPcs.Prover.Committed shape → ExceptT ε m β) :
-    commitS π err shape w f >>= k = (do
-      let some c ← (LeanPcs.Prover.commit π shape w : m _) | throw (err f)
-      k c) := by
-  unfold commitS someOr
-  rw [bind_assoc]
-  refine bind_congr fun o ↦ ?_
-  rcases o with _ | c
-  · exact throw_bind' _ _
-  · exact pure_bind _ _
-
-/-- `proveS` then `k`: the opening's `let some`. -/
-theorem proveS_bind (π : KeccakState → m KeccakState) (err : Fail → ε) {shape : LeanPcs.Shape}
-    (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n) (f : Fail) (k : Bytes → ExceptT ε m β) :
-    proveS π err c z f >>= k = (do
-      let some o ← (LeanPcs.Prover.prove π c z : m _) | throw (err f)
-      k o) := by
-  unfold proveS someOr
-  rw [bind_assoc]
-  refine bind_congr fun o ↦ ?_
-  rcases o with _ | a
-  · exact throw_bind' _ _
-  · exact pure_bind _ _
-
 variable (π : KeccakState → m KeccakState) (draw : UInt64 → ℕ → m (List K)) (err : Fail → ε)
 
 theorem res_lift (x : m α) (k : α → ExceptT ε m β) :

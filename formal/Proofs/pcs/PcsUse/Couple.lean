@@ -43,8 +43,6 @@ theorem AllLeaves.mono {P P' : α → Prop} (h : ∀ a, P a → P' a) :
   | .pure a, hc => h a hc
   | .query _ k, hc => fun r ↦ AllLeaves.mono h (c := k r) (hc r)
 
-theorem allLeaves_pure {P : α → Prop} {a : α} (h : P a) : (pure a : Free Q A α).AllLeaves P := h
-
 theorem allLeaves_bind {P : α → Prop} {P' : β → Prop} :
     ∀ {c : Free Q A α} {f : α → Free Q A β}, c.AllLeaves P → (∀ a, P a → (f a).AllLeaves P') →
       (c >>= f).AllLeaves P'
@@ -55,13 +53,6 @@ theorem allLeaves_map {P : β → Prop} {f : α → β} {c : Free Q A α} (h : c
     (f <$> c).AllLeaves P := by
   rw [map_eq_bind_pure_comp]
   exact allLeaves_bind h fun _ ha ↦ ha
-
-/-- No query of a computation within `0` costs anything. -/
-theorem allQueries_of_cost_zero (cost : Q → Nat) :
-    ∀ {c : Free Q A α}, c.QueryCostAtMost cost 0 → c.AllQueries fun q ↦ cost q = 0
-  | .pure _, _ => trivial
-  | .query _ k, h => ⟨Nat.le_zero.mp h.1, fun r ↦ allQueries_of_cost_zero cost (c := k r) (by
-      simpa using h.2 r)⟩
 
 end Rpm.Free
 
@@ -92,16 +83,6 @@ theorem Pr_bind_eq_zero_of_allLeaves {α β : Type} {I : α → Prop} {c : Rpm.C
     have h0 : ∀ i, Rpm.Pr ((k i).bind f) p = 0 := fun i ↦ ih i (h i)
     rw [Rpm.Pr_query]
     simp [h0]
-
-/-- **An event false on every path** has probability zero. -/
-theorem Pr_eq_zero_of_allLeaves {α : Type} {c : Rpm.Coins α} {p : α → Prop} (h : c.AllLeaves fun a ↦ ¬ p a) :
-    Rpm.Pr c p = 0 := by
-  classical
-  have e := Pr_bind_eq_zero_of_allLeaves (f := pure) (p := p) h fun a ha ↦ by
-    show Rpm.Pr (Rpm.Free.pure a) p = 0
-    rw [Rpm.Pr_pure]
-    simp [ha]
-  rwa [bind_pure] at e
 
 /-! ## VCVio's coins -/
 

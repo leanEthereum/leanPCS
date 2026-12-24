@@ -103,11 +103,6 @@ def openingExperiment : Rpm.Comp (OpeningOutcome α β γ) :=
     (if gate p.1 b then (openings p.1).mapM verifyOpening else pure []) >>= fun verdicts ↦
       post p.1 b verdicts >>= fun c ↦ pure ⟨p.1, p.2, b, verdicts, c⟩
 
-/-- **Some accepted opening's claim does not hold of the extracted words.** -/
-def OpeningBroken (extractor : LeanPcs.CommitmentExtractor) (z : OpeningOutcome α β γ) : Prop :=
-  ∃ (i : ℕ) (o : List UInt8 × List UInt8), z.verdicts[i]? = some true ∧
-    (openings z.value)[i]? = some o ∧ ¬ ClaimExtracted extractor z.log o.1
-
 /-- The `i`-th opening accepted, its claim not extracted. -/
 def BrokenAt (extractor : LeanPcs.CommitmentExtractor) (i : ℕ) (z : OpeningOutcome α β γ) :
     Prop :=
@@ -404,32 +399,6 @@ theorem openings_extracted_lt (extractor : LeanPcs.CommitmentExtractor)
         omega
     _ = _ := by rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
 
-/-- **Several openings in one game, for an extractor with leanPCS's extraction.** A game of at most
-`Q` calls, a check of at most `Qpre` and at most `k` openings: some accepted opening's claim does
-not hold of the words the extractor reads from the game's log with probability at most
-`k · extractionBound (Q + Qpre + k · verifierCallBound)`. -/
-theorem openings_extracted (extractor : LeanPcs.CommitmentExtractor)
-    (hext : LeanPcs.Extraction extractor) {Q Qpre k : ℕ}
-    (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
-    (hpre : ∀ a, (pre a).QueryCostAtMost Rpm.permutationCallCost Qpre)
-    (hk : ∀ a, (openings a).length ≤ k) :
-    Rpm.Pr (Rpm.run (openingExperiment game pre gate openings post))
-        (OpeningBroken openings extractor) ≤
-      k * LeanPcs.extractionBound (Q + (Qpre + k * LeanPcs.verifierCallBound)) :=
-  (Pr_run_mono _ fun _ ⟨i, o, hv, ho, hno⟩ ↦
-    ⟨i, lt_of_lt_of_le (List.getElem?_eq_some_iff.mp ho).1 (hk _), o, hv, ho, hno⟩).trans
-    (openings_extracted_lt game pre gate openings post extractor hext k hgame hpre)
-
-/-- **Several openings in one game**, for leanPCS's extractor (`LeanPcs.pcsExtractor`). -/
-theorem openings_extracted_pcs {Q Qpre k : ℕ}
-    (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
-    (hpre : ∀ a, (pre a).QueryCostAtMost Rpm.permutationCallCost Qpre)
-    (hk : ∀ a, (openings a).length ≤ k) :
-    Rpm.Pr (Rpm.run (openingExperiment game pre gate openings post))
-        (OpeningBroken openings LeanPcs.pcsExtractor) ≤
-      k * LeanPcs.extractionBound (Q + (Qpre + k * LeanPcs.verifierCallBound)) :=
-  openings_extracted game pre gate openings post _ LeanPcs.extraction_holds hgame hpre hk
-
 end Openings
 
 
@@ -462,13 +431,5 @@ theorem openingExperiment_fixVerdicts :
 end Length
 
 end PcsUse
-
-/-- info: 'PcsUse.openings_extracted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.openings_extracted
-
-/-- info: 'PcsUse.openings_extracted_pcs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.openings_extracted_pcs
 
 end

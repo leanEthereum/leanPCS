@@ -82,13 +82,6 @@ theorem lowExt_smul (r : ℕ) {e : ℕ} (h : r ≤ e) (c : K) (A : (Fin r → Bo
   simp only [lowExt, Pi.smul_apply, smul_eq_mul]
   split_ifs <;> simp
 
-/-- `lowExt` of zero is zero. -/
-theorem lowExt_zero (r : ℕ) {e : ℕ} (h : r ≤ e) :
-    lowExt r h (0 : (Fin r → Bool) → K) = 0 := by
-  funext x
-  simp only [lowExt, Pi.zero_apply]
-  split_ifs <;> rfl
-
 /-- `lowExt` as a `K`-linear map. -/
 def lowExtLin (r : ℕ) {e : ℕ} (h : r ≤ e) : ((Fin r → Bool) → K) →ₗ[K] ((Fin e → Bool) → K) where
   toFun := lowExt r h
@@ -135,11 +128,6 @@ theorem mleK_lowExt {r e : ℕ} (h : r ≤ e) (A : (Fin r → Bool) → K) (p : 
   congr 1
   refine Fintype.prod_equiv (finCongr (by omega)) _ _ fun b ↦ ?_
   congr 2
-
-/-- `Π_{b ≥ r} (1 − p_b)` is not zero when no coordinate of `p` is `1`. -/
-theorem prod_one_sub_ne_zero {r e : ℕ} (p : Fin e → E) (hp : ∀ b, p b ≠ 1) :
-    ∏ b : Fin (e - r), (1 - p ⟨r + b.val, by omega⟩) ≠ 0 :=
-  Finset.prod_ne_zero_iff.2 fun _ _ ↦ sub_ne_zero.2 (Ne.symm (hp _))
 
 /-- A coordinate outside `K` is not `1`. -/
 theorem ne_one_of_notMem {x : E} (hx : x ∉ Set.range (algebraMap K E)) : x ≠ 1 :=

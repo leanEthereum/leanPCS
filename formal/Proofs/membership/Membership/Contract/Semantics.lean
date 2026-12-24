@@ -22,6 +22,8 @@ open Spec Spec.Evm LeanVM.Parameters Base.Evm Program
 
 variable {data : Bytes}
 
+attribute [local irreducible] Base.Evm.W
+
 local notation "V" => Base.Evm.V Spec.Membership.Data.graph
 local notation "MUL" => mul_val replayable ix_sound data
 local notation "ADD" => add_val replayable ix_sound data

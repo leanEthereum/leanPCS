@@ -84,10 +84,6 @@ theorem leanPcs_facts : ZkLayoutFacts where
   oodOk_of_good _ := trivial
   firstMessage hv p z hlen hood _ ε hε c := LeanPcs.Zk.exists_masks_firstMessage hv p z hlen hood ε hε c
 
-/-- **Two planted leaves of leanPCS's layout are equal rarely**, the vendored `plantedCollide_le`. -/
-theorem leanPcs_m2 : ZkLayoutM2 where
-  plantedCollide hv data := LeanPcs.Zk.plantedCollide_le hv data
-
 /-! ## The ideal opening, as the vendored proof's -/
 
 theorem idealPoint_eq (m : Nat) : ∀ k, idealPoint m k = LeanPcs.Zk.idealPoint m k
@@ -111,79 +107,9 @@ theorem stopView_iff {coins c : Level0Coins} :
   simp only [Level0Coins.toZk, Level0Coins.mk.injEq, LeanPcs.Zk.Level0Coins.mk.injEq]
   exact Iff.rfl
 
-theorem goodStop_iff {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins} :
-    goodStop n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate p z c.toZk := by
-  constructor
-  · rintro ⟨coins, hc, hg⟩
-    exact ⟨coins.toZk, hc, hg⟩
-  · rintro ⟨coins, hc, hg⟩
-    exact ⟨Level0Coins.ofZk coins, hc, hg⟩
-
-theorem toZk_ofZk (c : LeanPcs.Zk.Level0Coins) : (Level0Coins.ofZk c).toZk = c := rfl
-
-/-- **A view in `LeafOpen` is in the vendored proof's `LeafOpen`**: a challenge made not good by a
-leaf makes the out-of-domain point a zero of that leaf's lane (`good_queries`). -/
-theorem leafOpen_zk {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
-    (h : LeafOpen n logInvRate p z c) : LeanPcs.Zk.LeafOpen n logInvRate p z c.toZk := by
-  rcases h with h | ⟨coins, hcomp, hgood, leaf, hleaf, h⟩
-  · exact .inl (fun h' ↦ h (goodStop_iff.mpr h'))
-  · refine .inr ?_
-    have hq : coins.queries = c.queries := hcomp.2.1
-    by_cases hlen : c.queries.length + 3 ≤ 2 ^ LeanPcs.Zk.lowBits
-    · refine .inr ⟨leaf, hleaf, ?_⟩
-      rcases h with h | h
-      · refine .inl (Classical.byContradiction fun hz ↦ h ?_)
-        exact LeanPcs.Zk.good_queries (coins := coins.toZk) hgood [leaf]
-          (by simp [LeanPcs.Zk.lowBits]) hz
-      · refine .inr (Classical.byContradiction fun hz ↦ h ?_)
-        have hl : (otherRows (n - 4 + logInvRate) leaf coins.queries).length ≤
-            coins.queries.length := List.length_filter_le _ _
-        exact LeanPcs.Zk.good_queries (coins := coins.toZk) hgood
-          (leaf :: otherRows (n - 4 + logInvRate) leaf coins.queries)
-          (by simp only [List.length_cons]; rw [← hq] at hlen; omega)
-          (by rw [hq]; exact hz)
-    · exact .inl hlen
-
-theorem goodError_eq : goodError = LeanPcs.Zk.goodError := by
-  show (((69 / 2 ^ 192 + 1024 / 2 ^ 256 : ℚ)) : ℝ) = _
-  unfold LeanPcs.Zk.goodError
-  push_cast
-  rfl
-
-theorem leafError_eq : leafError = LeanPcs.Zk.leafError := by
-  show (((2 ^ 36 / 2 ^ 192 : ℚ)) : ℝ) = _
-  unfold LeanPcs.Zk.leafError
-  push_cast
-  rfl
-
 attribute [local instance] leanPcs_facts
 
-/-- **The challenges of leanPCS's layout are good but rarely**, the vendored proof's
-`idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le`. -/
-theorem leanPcs_rare : ZkLayoutRare where
-  notGoodStop_le hv choose hchoose queries hqueries := by
-    rw [idealOpening_eq_zk, goodError_eq]
-    refine (prEvent_mono (LeanPcs.Zk.idealDraws choose queries) _ _ fun y h ↦ ?_).trans
-      (LeanPcs.Zk.idealOpening_not_goodStop_le hv choose hchoose queries hqueries)
-    obtain ⟨c, hs, hg⟩ := h
-    exact ⟨c.toZk, stopView_iff.mp hs, fun h' ↦ hg (goodStop_iff.mpr h')⟩
-  leafOpen_le hv choose hchoose queries hqueries := by
-    rw [idealOpening_eq_zk, goodError_eq, leafError_eq]
-    refine (prEvent_mono (LeanPcs.Zk.idealDraws choose queries) _ _ fun y h ↦ ?_).trans
-      (LeanPcs.Zk.idealOpening_leafOpen_le hv choose hchoose queries hqueries)
-    obtain ⟨c, hs, hl⟩ := h
-    exact ⟨c.toZk, stopView_iff.mp hs, leafOpen_zk hl⟩
-
-/-- **leanPCS's layout is zero knowledge** by the generalized proof. -/
-theorem leanPcs_zeroKnowledge :
-    @ZeroKnowledge leanPcsLayout (@zkSimulator leanPcsLayout) (@zkBound leanPcsLayout) :=
-  @zeroKnowledge_holds leanPcsLayout leanPcs_facts leanPcs_m2 leanPcs_rare
-
 end Facts
-
-/-- info: 'LeanPcs.Zk.Masked.leanPcs_zeroKnowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms leanPcs_zeroKnowledge
 
 end LeanPcs.Zk.Masked
 

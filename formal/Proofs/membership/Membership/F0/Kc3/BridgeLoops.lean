@@ -99,14 +99,6 @@ theorem simR_foldlM {β γ δ : Type} (l : List δ) (f : β → δ → Spec.Memb
 
 /-! ## `mapM` over `range (A * B)` -/
 
-theorem mapM_congr_mem {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (l : List α)
-    (f g : α → m β) (h : ∀ x ∈ l, f x = g x) : l.mapM f = l.mapM g := by
-  induction l with
-  | nil => rfl
-  | cons x l ih =>
-    simp only [List.mapM_cons]
-    rw [h x (List.mem_cons_self ..), ih fun y hy => h y (List.mem_cons_of_mem _ hy)]
-
 /-- A `mapM` over `range (A * B)` is `A` blocks of `B`. -/
 theorem mapM_range_mul {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type} (B : ℕ)
     (g : ℕ → m α) : ∀ A : ℕ, (List.range (A * B)).mapM g =

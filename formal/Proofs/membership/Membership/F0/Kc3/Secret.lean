@@ -37,23 +37,6 @@ theorem bytesOfBits_congr {f g : ℕ → Bool} (h : ∀ t < 256, f t = g t) :
 
 /-! ## The secret of bits, field by field -/
 
-theorem secretOfBits_x (B : ℕ → Bool) : (PcsCircuit.secretOfBits B).x = PcsCircuit.bytesOfBits B := rfl
-
-theorem secretOfBits_siblings (B : ℕ → Bool) (i : Fin Spec.Membership.depth) :
-    (PcsCircuit.secretOfBits B).siblings.getD i [] =
-      PcsCircuit.bytesOfBits fun j => B (256 + 257 * i.val + j) := by
-  simp only [PcsCircuit.secretOfBits, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range (show (i : ℕ) < PcsCircuit.depth from i.isLt), Option.map_some,
-    Option.getD_some]
-
-theorem secretOfBits_directions (B : ℕ → Bool) (i : Fin Spec.Membership.depth) :
-    (PcsCircuit.secretOfBits B).directions.testBit i = B (256 + 257 * i.val + 256) := by
-  simp only [PcsCircuit.secretOfBits]
-  rw [PcsCircuit.bitsToNat_testBit]
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range (show (i : ℕ) < PcsCircuit.depth from i.isLt), Option.map_some,
-    Option.getD_some]
-
 /-! ## Any bits are a secret's -/
 
 theorem secretOfBits_wellFormed (bits : ℕ → Bool) : (PcsCircuit.secretOfBits bits).WellFormedK := by

@@ -125,11 +125,6 @@ theorem within_of_completes {history : History} {coins : Level0Coins}
 def goodStop (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
   ∃ coins, Completes c coins ∧ ZkLayout.good n logInvRate p z coins
 
-/-- Good challenges are good as challenges of a history. -/
-theorem goodStop_of_good {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
-    (h : ZkLayout.good n logInvRate p z c) : goodStop n logInvRate p z c :=
-  ⟨c, Completes.refl c, h⟩
-
 /-- **The challenges of the opening of a history are in `B`**: an answer to `announce` gives a
 point `p` and an out-of-domain point `z'`, and the challenges of level `0` of the script's moves
 of the history (`coinsOf`) are in `B p z'`. -/
@@ -160,19 +155,6 @@ def FoldInK (history : History) : Prop :=
   ∃ (j : Nat) (c : E), j < Whir.initialFold ∧ (challengesOf history)[j + 1]? = some c ∧
     inK c = true
 
-/-- **An opening with a fold challenge of level `0` in `K`** has its own challenges with a fold
-challenge in `K`. -/
-theorem opened_of_foldInK {n : Nat} {τ : GHistory n} {o : E} {p : Vector E n} {v : E}
-    {z' : List E} (hmem : (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ)
-    (h : FoldInK (iopPart τ)) :
-    OpenedIn (fun _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) τ := by
-  obtain ⟨j, c, hj, hc, hK⟩ := h
-  have hα : (coinsOf (iopPart τ)).alphas[j]? = some c := by
-    show (((challengesOf (iopPart τ)).drop 1).take Whir.initialFold)[j]? = some c
-    rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
-    exact hc
-  exact ⟨o, p, v, z', hmem, c, List.mem_of_getElem? hα, hK⟩
-
 /-- A history of the script's moves with a fold challenge of level `0` in `K` is not empty. -/
 theorem FoldInK.ne_nil {history : History} (h : FoldInK history) : history ≠ [] := by
   rintro rfl
@@ -200,45 +182,6 @@ theorem follows_of_mem_support_runTrace {Q σ α : Type} {A : Q → Type}
     simp only [support_bind, support_map, Set.mem_iUnion, Set.mem_image, exists_prop] at hy
     obtain ⟨z, -, y', hy', rfl⟩ := hy
     exact Rpm.Free.follows_query_cons_self_iff.mpr (ih z.1 z.2 y' hy')
-
-/-- **A history of the strategy with a move of the script has an opening**: the script's moves
-come after an answer to `announce` that gives a point. -/
-theorem announce_mem_of_follows {n : Nat} (pick : Pick n) (logInvRate : Nat) :
-    ∀ (masks : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (a : Unit),
-      (gameStrategy pick logInvRate masks).Follows τ a → iopPart τ ≠ [] →
-        ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
-          (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ
-  | [], τ, a, hf, hne => by
-    rw [gameStrategy] at hf
-    obtain ⟨rfl, -⟩ := Rpm.Free.follows_pure_iff.mp hf
-    exact absurd rfl hne
-  | m :: rest, τ, a, hf, hne => by
-    rw [gameStrategy] at hf
-    cases τ with
-    | nil => exact absurd hf Rpm.Free.not_follows_query_nil
-    | cons y τ' =>
-      obtain ⟨z, rfl, hz⟩ := Rpm.Free.after_query_cons_iff.mp hf
-      rw [iopPart_cons_plant] at hne
-      by_cases hacc : (z.2.all fun x ↦ !inK x) = true
-      · have hz' : (attemptMoves pick logInvRate m z.1).Follows τ' a := by
-          simp only [hacc, ↓reduceIte] at hz
-          exact hz
-        rw [attemptMoves] at hz'
-        cases τ' with
-        | nil => exact absurd hz' Rpm.Free.not_follows_query_nil
-        | cons y' τ'' =>
-          obtain ⟨r, rfl, hr⟩ := Rpm.Free.after_query_cons_iff.mp hz'
-          rw [iopPart_cons_announce] at hne
-          rcases r with _ | ⟨p, v, z'⟩
-          · rw [openingMoves] at hr
-            obtain ⟨rfl, -⟩ := Rpm.Free.follows_pure_iff.mp hr
-            exact absurd rfl hne
-          · exact ⟨_, p, v, z', List.mem_cons_of_mem _ List.mem_cons_self⟩
-      · have hz' : (gameStrategy pick logInvRate rest).Follows τ' a := by
-          simp only [hacc, Bool.false_eq_true, ↓reduceIte] at hz
-          exact hz
-        obtain ⟨o, p, v, z', hmem⟩ := announce_mem_of_follows pick logInvRate rest τ' a hz' hne
-        exact ⟨o, p, v, z', List.mem_cons_of_mem _ hmem⟩
 
 end LeanPcs.Zk.Masked
 

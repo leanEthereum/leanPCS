@@ -190,19 +190,9 @@ with the facts of leanPCS's zero-knowledge proof and the bounds. -/
 theorem w_layoutReq : WLayoutReq :=
   ⟨w_isWLayout, w_facts, w_m2, @w_rare, w_errors⟩
 
-/-- **One opening of `W` in its pruned layout is zero knowledge**: leanPCS's simulator, from the
-claim's value, within `zkBound` (at most `3 · 2^-120 + (Q + 2^35)/2^189 + (Q + 2^82)²/2^508`). -/
-theorem w_zeroKnowledge :
-    ZeroKnowledge zkSimulator zkBound :=
-  zeroKnowledge_of_req (.inl w_layoutReq)
-
 /-- info: 'Membership.Zk.W.w_layoutReq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms w_layoutReq
-
-/-- info: 'Membership.Zk.W.w_zeroKnowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms w_zeroKnowledge
 
 end Req
 

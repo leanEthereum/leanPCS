@@ -92,32 +92,7 @@ noncomputable def termDen (ℓ : Cell Row → K) : Term Row → K[X]
   | .inl r => W.edgeDen ℓ (r, 0) * W.edgeDen ℓ (r, 2)
   | .inr k => W.edgeDen ℓ (W.pinCell k)
 
-/-- **The errors' part** `B(α) = Σ_t ε_t / termDen t` (`V5Z_POLES.md` §1, the constants `c_R`, `κ_k` folded into
-`ε`). -/
-noncomputable def errorsPart (ℓ : Cell Row → K) (ε : Term Row → K) : RatFunc K :=
-  ∑ t, algebraMap K[X] (RatFunc K) (C (ε t)) / algebraMap K[X] (RatFunc K) (W.termDen ℓ t)
-
-/-- **The copy part** `A(α) = Σ_c (w c + w (σ⁻¹ c)) / (α + ℓ c)` (`V3.md` §2; residues in `K`). -/
-noncomputable def copyPart (ℓ : Cell Row → K) (w : Cell Row → K) : RatFunc K :=
-  ∑ c, algebraMap K[X] (RatFunc K) (C (w c + w (W.σ.symm c))) / algebraMap K[X] (RatFunc K) (X + C (ℓ c))
-
-/-- **The pole theorem** (`V5Z_POLES.md` §3): under (P5z), with distinct labels, `B ≡ 0` forces every error
-to zero. -/
-def ErrorsZero (ℓ : Cell Row → K) : Prop :=
-  Function.Injective ℓ → W.P5z → ∀ ε : Term Row → K, W.errorsPart ℓ ε = 0 → ∀ t, ε t = 0
-
-/-- **The linear copy argument's residues** (`V3.md` §2): with distinct labels, `A ≡ 0` iff the values are
-constant on `σ`'s cycles. -/
-def LinearCopyResidues (ℓ : Cell Row → K) : Prop :=
-  Function.Injective ℓ → ∀ w : Cell Row → K, W.copyPart ℓ w = 0 ↔ ∀ c, w (W.σ c) = w c
-
 end Wiring
-
-/-- **The merge by `θ ∉ K`** (`V5Z_POLES.md` §1, "Merging by `Y³`"), on cleared numerators: `a + θ b = 0`
-over `E` with `a, b` over `K` forces `a = b = 0`. -/
-def MergeY3 (K E : Type*) [Field K] [Field E] [Algebra K E] : Prop :=
-  ∀ θ : E, θ ∉ Set.range (algebraMap K E) → ∀ a b : K[X],
-    a.map (algebraMap K E) + C θ * b.map (algebraMap K E) = 0 → a = 0 ∧ b = 0
 
 /-! ## The half domain -/
 

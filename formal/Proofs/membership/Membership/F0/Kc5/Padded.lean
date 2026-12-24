@@ -61,8 +61,6 @@ theorem usedR_ge : 11 ≤ usedR := S_ge.trans ((Nat.le_add_right _ 504).trans (l
 
 theorem S_lt_usedR : qr.2.rows.size < usedR := (Nat.lt_add_of_pos_right (by norm_num)).trans_le (le_of_eq usedR_eq.symm)
 
-theorem logRows_eq : (membershipT 22).logRows = 22 := by rw [membership_eq]; rfl
-
 theorem finish_usedRows (logRows : ℕ) (pub : List (List Src)) (b : Builder) :
     (finishT logRows pub b).usedRows = (Kc3Bridge.qrun (pub.mapM packWord) b).2.rows.size := rfl
 

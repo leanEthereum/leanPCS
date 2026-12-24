@@ -49,10 +49,6 @@ theorem idx_pinCell (k : Fin Membership.F1.pinCount) : idx (wiring.pinCell k) = 
 noncomputable def deployedParams : Membership.F1.Params K :=
   Membership.F1.Params.ofCantor5 cB 22 (by decide) wiring
 
-/-- Its labels are `half::label`'s. -/
-theorem deployedParams_ℓ (i : Cell R') : deployedParams.ℓ i = cellLabel (idx i) (2 ^ 24) :=
-  label_eq_cellLabel i
-
 /-- **(P5z)** of the deployed wiring, proved from the circuit's structure. -/
 theorem p5z_deployed : deployedParams.P5z := Kc5Deployed.p5z_deployed
 
@@ -144,10 +140,6 @@ end Membership.F0
 /-- info: 'Membership.F0.idx_pinCell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.F0.idx_pinCell
-
-/-- info: 'Membership.F0.deployedParams_ℓ' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.F0.deployedParams_ℓ
 
 /-- info: 'Membership.F0.p5z_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

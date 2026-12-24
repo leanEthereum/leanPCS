@@ -341,17 +341,6 @@ theorem tWord_add {M : ℕ} (a b : Vector K tDataLen) (m m' : Vector K M) (X F L
   simp only [LeanPcs.Zk.getD_addWords, word_tDataOf_add]
   split_ifs <;> ring
 
-/-- Two tables with the same cells are equal. -/
-theorem eq_of_cells {e : ℕ} (a b : Vector K (2 ^ (e + 7))) (h : ∀ x hb u, cell a x hb u = cell b x hb u) :
-    a = b := by
-  refine Vector.ext fun i hi ↦ ?_
-  obtain ⟨⟨x, hb, u⟩, hp⟩ := (idx_bijective (e := e)).2 ⟨i, hi⟩
-  have hi' : idx x hb u = i := congrArg Fin.val hp
-  have := h x hb u
-  unfold cell at this
-  simp only [hi'] at this
-  exact this
-
 /-- **`T`'s table is additive** in the data and the masks together. -/
 theorem tTab_add {n : ℕ} (a b : Vector K tDataLen) (m m' : Vector K (2 ^ (n + 2))) :
     tTab (LeanPcs.Zk.addWords a b) (LeanPcs.Zk.addWords m m') =

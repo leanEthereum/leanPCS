@@ -27,9 +27,6 @@ open LeanPcs LeanPcs.Zk.Masked
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- `W`'s data variables are `19 + 5`. -/
-theorem wDataVars_eq : wDataVars = 19 + 5 := rfl
-
 /-- **`W`'s pruned layout as a masked layout**: the shape `2^24` data words at leanPCS's rate;
 the table `LeanPcs.Zk.table` of the data and `W`'s pruned masks; leanPCS's point; the points that
 hide the data in `W`'s sense; the good challenges leanPCS's at such points, with leanPCS's bounds. -/
@@ -131,12 +128,6 @@ theorem w_m2 : ZkLayoutM2 where
 attribute [local instance] w_facts
 
 /-! ## The ideal opening, as the vendored proof's -/
-
-/-- At a point that hides the data in `W`'s sense, `W`'s good challenges are leanPCS's. -/
-theorem good_iff {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
-    (hp : wHides p = true) :
-    ZkLayout.good n logInvRate p z c ↔ LeanPcs.Zk.good n logInvRate p z c.toZk :=
-  ⟨fun h ↦ h.1, fun h ↦ ⟨h, hp⟩⟩
 
 theorem goodStop_iff' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
     (hp : wHides p = true) :

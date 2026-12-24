@@ -94,45 +94,6 @@ theorem weakFollows_fail (S : Script B) (cs : List (ℕ × Word)) :
     WeakFollows S (.fail : VerifierProgram A) cs := by
   cases S <;> simp only [WeakFollows]
 
-/-- **A script that follows a program until the program ends follows the stopped program until
-it ends.** -/
-theorem weakFollows_stopInK (P : VerifierProgram A) :
-    ∀ (S : Script B) (s n : Nat) (cs : List (ℕ × Word)),
-      WeakFollows S P cs → WeakFollows S (stopInK s n P) cs := by
-  induction P with
-  | ret a => intro S s n cs h; exact h
-  | fail => intro S s n cs h; exact h
-  | read k ih =>
-    intro S s n cs h
-    cases S with
-    | send x k' => exact ih x k' s n cs h
-    | _ => simp only [WeakFollows] at h
-  | sample k ih =>
-    intro S s n cs h
-    cases S with
-    | sample k' =>
-      rcases s with _ | s
-      · rcases n with _ | n
-        · exact h
-        · intro c
-          show WeakFollows (k' c) (if inK c then .fail else stopInK 0 n (k c)) cs
-          split
-          · exact weakFollows_fail _ _
-          · exact ih c (k' c) 0 n cs (h c)
-      · exact fun c ↦ ih c (k' c) s n cs (h c)
-    | _ => simp only [WeakFollows] at h
-  | grind bits k ih =>
-    intro S s n cs h
-    cases S with
-    | grind k' => exact ih k' s n cs h
-    | _ => simp only [WeakFollows] at h
-  | commit ht w r k ih =>
-    intro S s n cs h
-    cases S with
-    | commit W k' => exact ih k' s n _ h
-    | _ => simp only [WeakFollows] at h
-  | query i ps k _ => intro S s n cs h; exact h
-
 /-- **The stopped script follows the stopped program until it ends**, if the script follows the
 program until it ends. -/
 theorem weakFollows_stopScript [Inhabited B] (P : VerifierProgram A) :

@@ -350,17 +350,6 @@ theorem FwdIn.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {p
   obtain ⟨e, he, hep⟩ := List.mem_map.mp hp
   exact List.mem_map.mpr ⟨e, h e he, hep⟩
 
-/-- **A sponge run in a transcript is its answer, or the transcript has a bad step or a changed
-answer**, for any bad set. -/
-theorem answersOf_or_bad (Bad : BadSet) {T : PermutationTranscript} {m : Bytes} {t : SpSt}
-    (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad m) t) :
-    answersOf T m = some (pcsKit.digest.symm t.1.1) ∨ CapBad T ∨ FreshBad Bad T := by
-  by_cases hc : CapBad T
-  · exact Or.inr (Or.inl hc)
-  by_cases hf : FreshBad Bad T
-  · exact Or.inr (Or.inr hf)
-  exact Or.inl (answersOf_of_run hc hf hrun)
-
 /-! ## Every path of a computation -/
 
 /-- **Every path of a computation ends in a value with `P`**, whatever the answers. -/
@@ -898,10 +887,6 @@ end PcsUse
 /-- info: 'PcsUse.answersOf_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms PcsUse.answersOf_of_run
-
-/-- info: 'PcsUse.answersOf_or_bad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.answersOf_or_bad
 
 /-- info: 'PcsUse.always_recorded_pcsHashWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -36,15 +36,6 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membe
 
 /-! ## Anchor `0` -/
 
-theorem closedRow_zero : closedRow 0 = ⟨.zero, .zero, .row (qr.2.rows.size + 62)⟩ := by
-  rw [closedRow_anchor (by norm_num)]
-  have hc := anchorRow_c 0 (by norm_num)
-  simp only [Nat.mul_zero, Nat.add_zero] at hc
-  unfold anchorRow at hc ⊢
-  simp only at hc ⊢
-  rw [hc]
-  simp
-
 /-! ## Ownership -/
 
 theorem owns_unique {t t' : Term R5} {c : Cell R5} (h : wiring5.Owns t c) (h' : wiring5.Owns t' c) :

@@ -50,9 +50,6 @@ theorem bE_bit (a : E) (h : a = 0 ∨ a = 1) : a = bE (decide (a = 1)) := by
   · simp [bE]
   · simp [bE]
 
-theorem bE_inj {a b : Bool} (h : bE a = bE b) : a = b := by
-  cases a <;> cases b <;> simp_all [bE]
-
 theorem decide_bE (b : Bool) : decide (bE b = 1) = b := by
   cases b <;> simp [bE]
 

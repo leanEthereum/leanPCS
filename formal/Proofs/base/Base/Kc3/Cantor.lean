@@ -6,7 +6,8 @@
 -- interpolation.
 module
 
-public import Base.Kc3.States
+public import Base.Kc3.Protocol
+public import Mathlib
 public import Base.QuotientSecurity.Concrete
 
 @[expose] public section
@@ -96,54 +97,6 @@ theorem sum_cells_eq_zero {m : ℕ} (hm : m ≤ N) (p : F[X]) (hp : p.natDegree 
   exact coeff_eq_zero_of_natDegree_lt (by omega)
 
 variable [DecidableEq F]
-
-/-- The rows of the instance: `2^n` of them. -/
-theorem card_cantorT {n : ℕ} (hm : n + 2 ≤ N) : (cantorT B n).card = 2 ^ n := by
-  have := Fintype.card_congr (cantorRows B hm)
-  simp only [Fintype.card_fun, Fintype.card_bool, Fintype.card_fin, Fintype.card_coe] at this
-  exact this.symm
-
-/-- **The deployed instance** on a Cantor basis with `n + 2 ≤ N` vectors: rows the span of `β₂ … β_{n+1}`,
-`θ = β₁`, the wiring `σ` (carried by its interpolant on the cells), the pins and the random rows given. -/
-noncomputable def Params.ofCantor {n : ℕ} (hm : n + 2 ≤ N) (σ : Equiv.Perm (cantorT B n × Fin 4))
-    (pins : Fin pinCount ↪ cantorT B n) (random : Finset (cantorT B n)) : Params F :=
-  have hinj : Function.Injective fun i : cantorT B n × Fin 4 => (i.1 : F) + shift (B.β 1) i.2 := by
-    rintro ⟨⟨x, hx⟩, c⟩ ⟨⟨y, hy⟩, d⟩ h
-    obtain ⟨rfl, rfl⟩ := cantor_hT B hm x hx y hy c d h
-    rfl
-  { θ := B.β 1
-    hθ := cantor_theta B (by omega)
-    T := cantorT B n
-    hT := cantor_hT B hm
-    σ := σ
-    sigmaPoly := Lagrange.interpolate univ (fun i : cantorT B n × Fin 4 => (i.1 : F) + shift (B.β 1) i.2)
-      fun i => ((σ i).1 : F) + shift (B.β 1) (σ i).2
-    hσ := fun i => Lagrange.eval_interpolate_at_node _ hinj.injOn (Finset.mem_univ i)
-    hσdeg := by
-      set q := Lagrange.interpolate univ (fun i : cantorT B n × Fin 4 => (i.1 : F) + shift (B.β 1) i.2)
-        fun i => ((σ i).1 : F) + shift (B.β 1) (σ i).2
-      have hcard : (univ : Finset (cantorT B n × Fin 4)).card = 4 * (cantorT B n).card := by
-        rw [Finset.card_univ, Fintype.card_prod, Fintype.card_coe, Fintype.card_fin, mul_comm]
-      by_cases h0 : q = 0
-      · rw [h0, natDegree_zero, card_cantorT B hm]; positivity
-      · have hd := Lagrange.degree_interpolate_lt (s := univ) (fun i => ((σ i).1 : F) + shift (B.β 1) (σ i).2)
-          hinj.injOn
-        rw [hcard] at hd
-        exact (natDegree_lt_iff_degree_lt h0).mpr hd
-    pins := pins
-    random := random
-    hSum := fun p hp => by
-      rw [card_cantorT B hm, show 4 * 2 ^ n = 2 ^ (n + 2) by ring] at hp
-      rw [← Equiv.sum_comp (cantorCells B hm)]
-      have := sum_cells_eq_zero B hm p hp
-      rw [← this]
-      exact Finset.sum_congr rfl fun x _ => by rw [cantorCells_point] }
-
-theorem ofCantor_nCells {n : ℕ} (hm : n + 2 ≤ N) (σ : Equiv.Perm (cantorT B n × Fin 4))
-    (pins : Fin pinCount ↪ cantorT B n) (random : Finset (cantorT B n)) :
-    (Params.ofCantor B hm σ pins random).nCells = 2 ^ (n + 2) := by
-  rw [Params.nCells_eq, show (Params.ofCantor B hm σ pins random).T = cantorT B n from rfl, card_cantorT B hm]
-  ring
 
 end Kc3
 

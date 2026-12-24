@@ -134,18 +134,6 @@ def Environment.CallsAtMost (env : Environment) (Q : Nat) : Prop :=
     Common.QueryCostAtMost (env >>= fun c ↦ c.choosePoint commitment >>= fun pd ↦ pd.2 proof)
       envCost Q
 
-/-- A distinguisher's choice as an environment's. -/
-def ZeroKnowledgeChoice.toEnv (c : ZeroKnowledgeChoice) : EnvChoice where
-  n := c.n
-  logInvRate := c.logInvRate
-  data := c.data
-  choosePoint commitment :=
-    (fun pd ↦ (pd.1, fun proof ↦ liftE (pd.2 proof))) <$> liftE (c.choosePoint commitment)
-
-/-- **A distinguisher as an environment.** -/
-def envOf (distinguisher : ZeroKnowledgeDistinguisher) : Environment :=
-  ZeroKnowledgeChoice.toEnv <$> liftE distinguisher
-
 /-- **A phase of a distinguisher, then an environment's continuation**: the phase within `B` and
 what it leaves for the continuation. -/
 theorem liftE_bind_cost {α β : Type} (c : Rpm.Comp α) (B : Nat) (next : α → Nat → Prop)
@@ -181,15 +169,6 @@ theorem liftE_cost {α : Type} (c : Rpm.Comp α) (B : Nat)
       rw [Common.isWeightBound_query_bind_iff]
       refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
         simp only [envCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
-
-/-- **A distinguisher's environment makes as many calls as the distinguisher.** -/
-theorem envOf_callsAtMost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) : (envOf distinguisher).CallsAtMost Q := by
-  intro commitment proof
-  simp only [envOf, ZeroKnowledgeChoice.toEnv, map_eq_bind_pure_comp, bind_assoc,
-    Function.comp_apply, pure_bind]
-  refine liftE_bind_cost _ Q _ hD _ fun choice rest h ↦ ?_
-  exact liftE_bind_cost _ rest _ (h commitment) _ fun pd left h' ↦ liftE_cost _ _ (h' proof)
 
 /-! ## The Merkle-lazy prover -/
 
@@ -475,19 +454,6 @@ theorem embedE_liftE {α : Type} (c : Rpm.Comp α) : embedE (liftE c) = lazyOps.
     rw [embedE_bind]
     refine congrArg₂ (· >>= ·) ?_ (funext ih)
     rcases q with n | x | y <;> simp [embedE, askEnv, askE, askL]
-
-/-- **A distinguisher's environment in the game** is its lift, its choice read as an
-environment's. -/
-theorem embedE_envOf (distinguisher : ZeroKnowledgeDistinguisher) :
-    embedE (envOf distinguisher) = ZeroKnowledgeChoice.toEnv <$> lazyOps.lift distinguisher := by
-  rw [envOf, embedE_map, embedE_liftE]
-
-/-- A distinguisher's choice of the point, as an environment's, in the game. -/
-theorem embedE_toEnv_choosePoint (c : ZeroKnowledgeChoice) (commitment : Commitment) :
-    embedE (c.toEnv.choosePoint commitment) =
-      (fun pd ↦ (pd.1, fun proof ↦ liftE (pd.2 proof))) <$>
-        lazyOps.lift (c.choosePoint commitment) := by
-  simp only [ZeroKnowledgeChoice.toEnv, embedE_map, embedE_liftE]
 
 /-- **A property of the game's computations holds of every environment's**, if it holds of a
 returned value and of an environment's query (`askE`) and is kept by sequencing. -/
