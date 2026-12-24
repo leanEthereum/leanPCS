@@ -123,6 +123,70 @@ theorem pairStepE_honest {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTa
     pairCoeffs_of_nine _ (length_pairPolynomial _), Ids.polyEvalE_eq]
   rfl
 
+/-! ## The pair rounds -/
+
+theorem mapM_range_succ {β : Type} (p : ChannelM Id β) (n : ℕ) :
+    (List.range (n + 1)).mapM (fun _ ↦ p) = (do
+      let a ← p
+      let as ← (List.range n).mapM fun _ ↦ p
+      pure (a :: as)) := by
+  rw [List.range_succ_eq_map, List.mapM_cons, List.mapM_map]
+  rfl
+
+/-- The bytes of the pair rounds' messages. -/
+def recsBytes (recs : List (List E × E)) : Bytes := recs.flatMap fun x ↦ scalarsBytes x.1
+
+/-- **The pair rounds**, prover and verifier: `n` pair rounds from honest tables at `r` keep them honest at
+`r ++ more`; the prover's run is its run from the state after them; the verifier's `n` `pairRound`s read them, and
+its fold of `pairStepE` arrives at the prover's point and claim. -/
+theorem pairs_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : List E)
+    (hs : ∀ k < P.n, scales.getD k 0 = P.coef k) :
+    ∀ (n fuel : ℕ) (t : Spec.Pi1.Prover.BatchTables) (r : List E) (c : KeccakChannel) (pt ch : Array E),
+      Written c → TabsAt P r t → r.length + 2 * n ≤ P.vars →
+      ∃ (recs : List (List E × E)) (t' : Spec.Pi1.Prover.BatchTables) (more : List E) (c' : KeccakChannel),
+        recs.length = n ∧ more.length = 2 * n ∧
+        (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars (n + fuel) (t, r, P.T r)).run c =
+          (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars fuel (t', r ++ more, P.T (r ++ more))).run c' ∧
+        Written c' ∧ TabsAt P (r ++ more) t' ∧
+        (∀ (rest : Bytes) (Z : Array E), runC ((List.range n).mapM fun _ ↦ pairRound (m := Id)) (permOf g)
+          (R c (recsBytes recs ++ rest) Z) = pure (.ok recs, R c' rest Z)) ∧
+        recs.foldl pairStepE (pt, ch, P.T r) = (pt ++ more.toArray, ch ++ (recs.map (·.2)).toArray,
+          P.T (r ++ more))
+  | 0, fuel, t, r, c, pt, ch, hc, h, _ => by
+    refine ⟨[], t, [], c, rfl, rfl, by simp, hc, by simpa using h, fun rest Z ↦ ?_, by simp⟩
+    simp [recsBytes, runC_pure]
+  | n + 1, fuel, t, r, c, pt, ch, hc, h, hn => by
+    have hr : r.length + 2 ≤ P.vars := by omega
+    set cs := Spec.Pi1.Prover.pairPolynomial (roundG scales t)
+    set msg := cs.take 3 ++ cs.drop 4
+    set c1 := c.write (scalarsBytes msg)
+    set s := Id.run (c1.sampleWith (permOf g))
+    set z := narrow s.1
+    set u := Spec.Pi1.Prover.pairPointE z
+    obtain ⟨hT, hclaim⟩ := pair_next h hr scales hs z
+    have hc1 : Written s.2 := written_sample (hc.write _) g
+    obtain ⟨recs, t', more, c', hl, hm, hrun, hc', hT', hread, hfold⟩ :=
+      pairs_sync g scales hs n fuel _ _ s.2 ((pt.push u.1).push u.2) (ch.push z) hc1 hT (by simp; omega)
+    simp only [List.append_assoc, List.cons_append, List.nil_append] at hrun hT' hfold
+    refine ⟨(msg, z) :: recs, t', u.1 :: u.2 :: more, c', by simp [hl], by simp [hm]; omega, ?_, hc', hT',
+      fun rest Z ↦ ?_, ?_⟩
+    · rw [show n + 1 + fuel = (n + fuel) + 1 by omega, pair_run g h hr scales hs (n + fuel) c]
+      dsimp only
+      rw [hclaim]
+      simpa only [List.append_assoc, List.cons_append, List.nil_append] using hrun
+    · rw [mapM_range_succ, runC_bind]
+      simp only [recsBytes, List.flatMap_cons, List.append_assoc]
+      rw [runC_pairRound g hc msg (length_msg _) _ Z]
+      simp only [pure_bind]
+      rw [runC_bind]
+      have := hread rest Z
+      simp only [recsBytes] at this
+      rw [this]
+      simp only [pure_bind, runC_pure]
+      rfl
+    · rw [List.foldl_cons, pairStepE_honest h hr scales hs, hclaim, hfold]
+      simp [List.map_cons, u]
+
 end Pi1.Complete
 
 end
