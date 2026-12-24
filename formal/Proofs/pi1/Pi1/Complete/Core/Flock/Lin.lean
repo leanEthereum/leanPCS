@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Flock.Lin.Size
 public import Pi1.Complete.Core.Flock.Lin.Sums
 public import Pi1.Complete.Core.Flock.Lin.Left
+public import Pi1.Complete.Core.Flock.Lin.Holds
 
 /-!
 # The lincheck's first claim and `q_flock`'s size
