@@ -11,7 +11,7 @@ public import LeanVM.Pcs.Sound.PartialPoint
 
 leanPCS's honest commitment of `W`'s words, recomputed from hash answers `A` (`Pi2.Sound.honestCommitOf`), names one
 witness when `A` answers no two tagged SHAKE256-320 messages alike (`ShakeInj`): two witnesses of `N` words whose
-honest commitments have one root are equal (`witness_unique`). The root's tree gives the leaves (`levelsOf_inj`,
+honest trees have one root are equal (`underRoot_unique`). The root's tree gives the leaves (`levelsOf_inj`,
 `rootOf_inj`), the leaves the level-`0` word's rows, the rows the words (`stackWordFast_inj`: each lane's additive
 transform undone stage by stage on its first `2^κ` positions, `nttStage_inj`), and the words the witness
 (`Pi2.Complete.valueAt_subsetSums`).
@@ -302,30 +302,26 @@ theorem subsetSums_size (m : ℕ) (a : Array K) : (subsetSums m a).size = a.size
   | zero => rfl
   | succ m ih => rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Array.size_ofFn, ih]
 
-/-- **Two witnesses of `N` words whose honest commitments, recomputed from answers with no tagged SHAKE256-320
-collision, have one root are equal.** -/
-theorem witness_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis)
-    (hv : c.witnessShape.Valid) {A : Bytes → Option Digest320} (hA : ShakeInj A) {w₁ w₂ : Array K}
-    (hs₁ : w₁.size = 2 ^ c.logN) (hs₂ : w₂.size = 2 ^ c.logN) {c₁ c₂ : LeanPcs.Commitment}
-    (hc₁ : Pi2.Sound.honestCommitOf A c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w₁)) = some c₁)
-    (hc₂ : Pi2.Sound.honestCommitOf A c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w₂)) = some c₂)
-    (hr : c₁.root = c₂.root) : w₁ = w₂ := by
+/-- **The witnesses under a root**, as hash answers `A` give them: `N` words whose honest commitment's tree
+(`Pi2.Sound.treeOf`, `Pi2.Sound.rootOf`) has that root. -/
+def UnderRoot (c : Circuit) (A : Bytes → Option Digest320) (r : Digest320) (w : Array K) : Prop :=
+  w.size = 2 ^ c.logN ∧ ∃ h word,
+    Pi2.Sound.treeOf c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w)) = some (h, word) ∧
+      Pi2.Sound.rootOf A h word = some r
+
+/-- **One witness under a root**, with no tagged SHAKE256-320 collision among the answers. -/
+theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis)
+    (hv : c.witnessShape.Valid) {A : Bytes → Option Digest320} (hA : ShakeInj A) {r : Digest320} {w₁ w₂ : Array K}
+    (h₁ : UnderRoot c A r w₁) (h₂ : UnderRoot c A r w₂) : w₁ = w₂ := by
+  obtain ⟨hs₁, ht₁, wd₁, htr₁, hr₁⟩ := h₁
+  obtain ⟨hs₂, ht₂, wd₂, htr₂, hr₂⟩ := h₂
   have hn : c.witnessShape.n = c.logN := by
     show (stackVars c.logN).1 = c.logN
     simp [stackVars, Nat.max_eq_left h16]
   obtain ⟨first, rest, hl, hf, hlr, -, -⟩ := LeanPcs.Complete.exists_ladder hv
-  simp only [Pi2.Sound.honestCommitOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at hc₁ hc₂
-  obtain ⟨⟨ht₁, wd₁⟩, htr₁, r₁, hr₁, z₁, -, e₁⟩ := hc₁
-  obtain ⟨⟨ht₂, wd₂⟩, htr₂, r₂, hr₂, z₂, -, e₂⟩ := hc₂
   simp only [Pi2.Sound.treeOf, hl, Option.some.injEq, Prod.mk.injEq] at htr₁ htr₂
   obtain ⟨rfl, rfl⟩ := htr₁
   obtain ⟨rfl, rfl⟩ := htr₂
-  have hr' : r₁ = r₂ := by
-    have a := congrArg LeanPcs.Commitment.root (Option.some.inj e₁)
-    have b := congrArg LeanPcs.Commitment.root (Option.some.inj e₂)
-    simp only at a b
-    exact a.trans (hr.trans b.symm)
-  subst hr'
   have hheight : LeanVM.Protocol.Verifier.levelHeight c.witnessShape.n first.whir =
       c.witnessShape.n - 6 + c.witnessShape.logInvRate := by
     rw [LeanVM.Protocol.Verifier.levelHeight, hf, hlr]
@@ -364,6 +360,6 @@ end Recursion.Complete
 
 end
 
-/-- info: 'Recursion.Complete.witness_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Complete.underRoot_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.Complete.witness_unique
+#print axioms Recursion.Complete.underRoot_unique
