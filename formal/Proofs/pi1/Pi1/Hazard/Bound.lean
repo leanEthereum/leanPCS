@@ -7,13 +7,10 @@ public import Pi1.Sound.Inst.Cost
 /-!
 # The merge hazard's probability
 
-**`hazardExperiment32`**: `hazardExperiment` on public inputs of 32 bytes (as π1's knowledge-soundness game, `preC`):
-the verifier's prefix hashes the public input into its seed, so on longer ones its calls are not bounded.
-
-**`Pr_hazard32_le_of`**: with `reduceRels = nfRels` at valid shapes, at the reference shapes, an adversary of at
+**`Pr_hazard_le_of`**: with `reduceRels = nfRels` at valid shapes, at the reference shapes, an adversary of at
 most `Q` calls of `π`, `π⁻¹` hits the merge hazard with probability at most `hazardBound Q`. The game makes at most
 `Q + 2^41` calls (the setup's commitment `2^40`, the contract's IV and the seed one each, the prefix's rounds at most
-`2^8`, `hazardExperiment32_cost`); on its recorded run a hit is a capacity-bad step or a chain lost at the start and
+`2^8`, `hazardExperiment_cost`); on its recorded run a hit is a capacity-bad step or a chain lost at the start and
 won at the end (`always_hazard`); the chain theorem at lists `1` and the counts `2^17 · 2^896` in `C2`'s round only
 (`counts_le`), with `PcsUse.capBad_le`, is within `hazardBound` (`arith_le`).
 -/
@@ -26,20 +23,6 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi
   Pi1.Sound.Chain Security.Pi1
 open PcsUse (Always always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
-
-/-- **The merge hazard's game on public inputs of 32 bytes**: `hazardExperiment`, its prefix run only on a 32-byte
-public input (`none` otherwise). -/
-def hazardExperiment32 (deployment : Deployment) (adversary : Adversary) :
-    Rpm.Comp (Option (Except Error (RelsOut E) × KeccakChannel)) := do
-  let (commitment, _) ← setup deployment
-  match commitment with
-  | none => return none
-  | some commitment =>
-    let (attempt, _) ← Security.Frame.recorded (adversary commitment)
-    if attempt.publicInput.length = 32 then
-      let iv ← contractIvWith Rpm.queryPermutation deployment.shape deployment.programIv commitment
-      some <$> relsWith Rpm.queryPermutation deployment.shape iv attempt.publicInput attempt.stream
-    else return none
 
 /-! ## The calls -/
 
@@ -58,7 +41,7 @@ theorem roundsCost_pre_le {shape : Shape} (hs : shape ∈ shapes) : roundsCost (
   omega
 
 /-- **The prefix makes at most `2^8 + 1` calls** on a 32-byte IV and public input. -/
-theorem relsWith_cost {shape : Shape} (hs : shape ∈ shapes)
+theorem relsWith_cost {shape : Shape} (hs : shape ∈ shapes) {publicInput : Bytes}
     (hnf : (reduceRels shape (publicWords publicInput) : ChannelM Rpm.Comp (RelsOut E)) =
       nfRels shape (publicWords publicInput))
     {iv : Bytes} (hiv : iv.length = 32) (hpi : publicInput.length = 32) (stream : Bytes) :
@@ -75,12 +58,12 @@ theorem relsWith_cost {shape : Shape} (hs : shape ∈ shapes)
     (calls_runW (preProg shape _) (layout shape) _ rfl hst (layout_fits_pre shape))) (roundsCost_pre_le hs)
 
 /-- **The game makes at most `Q + 2^41` calls.** -/
-theorem hazardExperiment32_cost {deployment : Deployment} (hd : deployment.shape ∈ shapes)
+theorem hazardExperiment_cost {deployment : Deployment} (hd : deployment.shape ∈ shapes)
     (hnf : ∀ pw, (reduceRels deployment.shape pw : ChannelM Rpm.Comp (RelsOut E)) = nfRels deployment.shape pw)
     {adversary : Adversary} {Q : ℕ} (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) :
-    Calls (hazardExperiment32 deployment adversary) (Q + 2 ^ 41) := by
+    Calls (hazardExperiment deployment adversary) (Q + 2 ^ 41) := by
   refine calls_mono (b := Q + 2 ^ 41) (a := 2 ^ 40 + (Q + (1 + (1 + 2 ^ 8)))) ?_ (by omega)
-  unfold hazardExperiment32
+  unfold hazardExperiment
   refine calls_bind (PcsUse.honestCommitment_cost _ _) fun x ↦ ?_
   obtain ⟨_ | commitment, _⟩ := x
   · exact trivial
@@ -103,11 +86,11 @@ end.** -/
 theorem always_hazard {deployment : Deployment}
     (hnf : ∀ pw, (reduceRels deployment.shape pw : ChannelM Rpm.Comp (RelsOut E)) = nfRels deployment.shape pw)
     (adversary : Adversary) :
-    Always (recorded (hazardExperiment32 deployment adversary)) fun r ↦
+    Always (recorded (hazardExperiment deployment adversary)) fun r ↦
       HitsHazard deployment r.1 → PcsUse.CapBad (LeanPcs.commitQueries r.2) ∨
         LostWonIn (hazardSpec deployment.shape) (hazardR deployment.shape) (LeanPcs.commitQueries r.2) := by
   have hnone : ∀ L : Rpm.Log, ¬ HitsHazard deployment (none, L).1 := fun _ ⟨_, _, h, _⟩ ↦ by cases h
-  unfold hazardExperiment32
+  unfold hazardExperiment
   refine always_recorded_bind (Pi1.Sound.always_true _) fun x _ ↦ ?_
   obtain ⟨⟨_ | commitment, _⟩, Ls⟩ := x
   · rw [PcsUse.recorded_pure]
@@ -165,17 +148,17 @@ theorem validate_of {shape : Shape} (hs : shape ∈ shapes) : shape.validate = t
   rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl <;> decide +kernel
 
 /-- **The merge hazard's bound**, given `reduceRels = nfRels` at valid shapes: at the reference shapes, an adversary
-of at most `Q` calls of `π`, `π⁻¹` hits the merge hazard in `hazardExperiment32` with probability at most
+of at most `Q` calls of `π`, `π⁻¹` hits the merge hazard in `hazardExperiment` with probability at most
 `hazardBound Q`. -/
-theorem Pr_hazard32_le_of
+theorem Pr_hazard_le_of
     (hnf : ∀ shape : Shape, shape.validate = true → ∀ pw,
       (reduceRels shape pw : ChannelM Rpm.Comp (RelsOut E)) = nfRels shape pw) :
     ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : Adversary) (Q : ℕ),
       (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
-        Rpm.Pr (Rpm.run (hazardExperiment32 deployment adversary)) (HitsHazard deployment) ≤ hazardBound Q := by
+        Rpm.Pr (Rpm.run (hazardExperiment deployment adversary)) (HitsHazard deployment) ≤ hazardBound Q := by
   intro deployment hd adversary Q h
   have hnf' := hnf deployment.shape (validate_of hd)
-  have hc := hazardExperiment32_cost hd hnf' h
+  have hc := hazardExperiment_cost hd hnf' h
   rw [PcsUse.Pr_run_recorded]
   refine (Pr_le_of_always _ (always_hazard hnf' adversary) fun _ hP hE ↦ hP hE).trans
     ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
@@ -193,6 +176,6 @@ end
 #guard_msgs in
 #print axioms Pi1.Hazard.always_hazard
 
-/-- info: 'Pi1.Hazard.Pr_hazard32_le_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi1.Hazard.Pr_hazard_le_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Pi1.Hazard.Pr_hazard32_le_of
+#print axioms Pi1.Hazard.Pr_hazard_le_of

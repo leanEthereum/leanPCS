@@ -108,7 +108,7 @@ theorem hitOp_snoc {shape : Shape} {p : Op Words} (hp : p.length = c2Round shape
     (c : List E) (h : HitOp shape (p ++ [(m, c)])) :
     (Pi1.Ids.zBad shape ((flockPointE (kappa shape) (doneOfOp p)).getD 0 0)).eval (c[0]!) = 0 := by
   obtain ⟨-, h⟩ := h
-  rwa [List.take_append_of_le_length hp.ge, List.take_of_length_le hp.le, chalsAt, List.getElem?_append_right hp.ge,
+  rwa [List.take_append_of_le_length hp.ge, List.take_of_length_le hp.le, chalsAt, List.getElem?_append_right hp.le,
     hp, Nat.sub_self, List.getElem?_cons_zero, Option.map_some, Option.getD_some] at h
 
 theorem not_hitOp {shape : Shape} {p : Op Words} (hp : p.length ≤ c2Round shape) : ¬ HitOp shape p :=
