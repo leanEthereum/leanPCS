@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc3Circuit/Kc3Circuit/BridgeKeccak.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
+-- Ported from b928045d:formal/legacy/Kc3Circuit/Kc3Circuit/BridgeKeccak.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
 -- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
@@ -276,8 +276,6 @@ theorem getD_foldl_set_of_mem {α : Type} (k : ℕ) (v d : α) : ∀ (ps : List 
     · exact getD_foldl_set_of_mem k v d ps _ hn.2 hm (by rw [PcsCircuit.size_set!]; exact hk)
 
 theorem rho_lt : ∀ i < 25, PcsCircuit.Builder.rho i < 64 := by decide
-
-theorem keccakPi_lt : ∀ i < 25, LeanVM.Parameters.keccakPi i < 25 := by decide
 
 theorem rhoPiWrites_nodup (a : WireState) : ((rhoPiWrites a).map Prod.fst).Nodup := by
   simp only [rhoPiWrites, List.map_flatMap, List.map_map]

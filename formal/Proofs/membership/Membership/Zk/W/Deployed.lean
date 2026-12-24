@@ -8,8 +8,7 @@ public import Membership.Zk.W.Instance
 `w_isWLayout`: `wZkLayout` is `IsWLayout` (`PcsUse.Zk.Layouts`): its table is `Spec.Membership.wTable`
 of the data and of masks read at their own positions (`wMaskLow`, `wMaskHigh`), at the deployed
 size (`2^26` words, `shortRun = 4096`); its point is `embedPoint`. With the facts of `Instance.lean`
-and the bounds (`MembershipErrors`), `W`'s requirement `WLayoutReq` holds (`w_layoutReq`), and one
-opening of `W` is zero knowledge (`w_zeroKnowledge`).
+and the bounds (`MembershipErrors`), `W`'s requirement `WLayoutReq` holds (`w_layoutReq`).
 -/
 
 @[expose] public section
@@ -190,19 +189,9 @@ with the facts of leanPCS's zero-knowledge proof and the bounds. -/
 theorem w_layoutReq : WLayoutReq :=
   ⟨w_isWLayout, w_facts, w_m2, @w_rare, w_errors⟩
 
-/-- **One opening of `W` in its pruned layout is zero knowledge**: leanPCS's simulator, from the
-claim's value, within `zkBound` (at most `3 · 2^-120 + (Q + 2^35)/2^189 + (Q + 2^82)²/2^508`). -/
-theorem w_zeroKnowledge :
-    ZeroKnowledge zkSimulator zkBound :=
-  zeroKnowledge_of_req (.inl w_layoutReq)
-
 /-- info: 'Membership.Zk.W.w_layoutReq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms w_layoutReq
-
-/-- info: 'Membership.Zk.W.w_zeroKnowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms w_zeroKnowledge
 
 end Req
 

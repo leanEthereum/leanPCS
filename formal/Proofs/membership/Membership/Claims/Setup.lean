@@ -1,4 +1,4 @@
--- Ported from formal/legacy/PcsBridge5/PcsBridge5/{Constants,Pins}.lean: leanVM module style, on `Spec.Membership`'s
+-- Ported from b928045d:formal/legacy/PcsBridge5/PcsBridge5/{Constants,Pins}.lean: leanVM module style, on `Spec.Membership`'s
 -- `pinPoints`, `pinWeights`, `rowsVanishing`, `chain`, generic in the deployed wiring.
 module
 
@@ -95,10 +95,6 @@ variable (wiring : Wiring R')
 noncomputable abbrev params : Membership.F1.Params K := Membership.F1.Params.ofCantor5 cB 22 (by decide) wiring
 
 theorem params_R' : (params wiring).R' = R' := rfl
-
-theorem params_γ : (params wiring).γ = betaAt 23 := rfl
-
-theorem params_wiring : (params wiring).wiring = wiring := rfl
 
 theorem T'_eq_image : (params wiring).T' = univ.image (cB.point : (Fin 23 → Bool) → K) :=
   Membership.F1.T'_eq cB 22

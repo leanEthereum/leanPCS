@@ -1,6 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From `formal/legacy/Circuit/Circuit/KeccakSpec.lean`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From `b928045d:formal/legacy/Circuit/Circuit/KeccakSpec.lean`
 -- (`KeccakBits`, `round_bits`, `keccakF_bits`; `piInv`, `rho` from `Circuit/Defs.lean`) and
--- `formal/legacy/RecCircuit/RecCircuit/KeccakMath.lean` (`stAfter`, `round_apply`), in the namespace `KeccakFlock`.
+-- `b928045d:formal/legacy/RecCircuit/RecCircuit/KeccakMath.lean` (`stAfter`, `round_apply`), in the namespace `KeccakFlock`.
 -- Keccak-f[1600] is `Spec.Keccak`'s, read lane by lane through `Fast.Keccak`'s `round_eq_roundLanes`.
 module
 

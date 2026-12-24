@@ -1,6 +1,6 @@
 module
 
-public import Base.Keccak.Chain
+public import Base.Keccak.Bytes
 public import LeanVM.Pcs.OpenPruned
 
 /-!

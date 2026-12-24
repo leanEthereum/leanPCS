@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Completeness/Completeness/{Tables,Honest,Read}.lean (`idx`, `idx_cons`, `idx_lt`,
+-- Ported from b928045d:formal/legacy/Completeness/Completeness/{Tables,Honest,Read}.lean (`idx`, `idx_cons`, `idx_lt`,
 -- `idx_bitsOf`, `testBit_idx`, `bitsOf_idx`), with `Membership.F0.bitsOf`.
 module
 

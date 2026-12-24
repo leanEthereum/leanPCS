@@ -119,8 +119,6 @@ def SamplePost (choice : EnvChoice) (N : Nat) (st : GState choice.n)
     Sized3 (N + 1) w.2.2.1 w.2.2.2 ∧ SimInv w.2.2.1 w.2.2.2 ∧
     ∀ g, (∀ e ∈ w.2.2.1.edges, headOf e.1 ≠ g) → FreshStartAt w.2.2.1 w.2.2.2 state g
 
-/-! ## S4: no edge holds the first round message -/
-
 /-! ## S5: the opening -/
 
 /-- **The ideal law of the opened positions gives at most `2^9 - 3` positions**, on an admitted

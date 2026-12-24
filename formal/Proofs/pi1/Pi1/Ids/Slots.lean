@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/IdsW/WeightMle.lean (`y_selfK`, `relsAtK_kinds`, `weightMleK_of`), on
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsW/WeightMle.lean (`y_selfK`, `relsAtK_kinds`, `weightMleK_of`), on
 -- the code link's `combineE` (`Pi1.Ids.Combine`).
 module
 

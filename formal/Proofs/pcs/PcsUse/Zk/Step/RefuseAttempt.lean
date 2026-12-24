@@ -14,7 +14,7 @@ The commitment stage reads as the environment's choice and the two masks (`lazyP
 the first one refused (`lazyCommit_cons`), and the first attempt starts from a state of the
 oracles that a computation of cost at most `Q` reaches (`Reachable`).
 
-`attempt_refused_le` (`RefuseBound.lean`) is the freshness count of one attempt: the planted
+`attempt_refused_le_sharp` (`RefuseBound.lean`) is the freshness count of one attempt: the planted
 tree's root is a fresh answer of `H`, the out-of-domain point is asked at new inputs, a
 coordinate in `K` with probability `2^-128`. `headRefused_le` derives the bound of the whole
 commitment stage from it.
