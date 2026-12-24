@@ -1,13 +1,8 @@
 module
 
-public import Test.Fast.Pi1
+public import Test.Fast.Pi2Verifier
 public import Test.Fast.Membership
-public import Spec.Pi2.Compile
-public import Spec.Pi2.Contract
-public import Spec.Pi2.Verifier
 public import Spec.Pi2.Prover
-public import Spec.Pi2.Data.D8tCircuit
-public import Spec.Pi2.Data.S32Circuit
 public import Spec.Pi2.Data.Setup
 public import Spec.Recursion
 import Fast.Copy
@@ -15,45 +10,18 @@ import Fast.Copy
 /-!
 # π2 and the recursion compiled with the fast forms
 
-π2's compiler, verifier, contract and prover and the recursion's deployments, copied after `Test/Fast/Pi1.lean` and
-`Test/Fast/Membership.lean`. Each copy `f.fast` has `f`'s value, the kernel checks `f = f.fast`, and a `@[csimp]` lemma compiles `f` as
-`f.fast` where this module is imported (`Fast/Copy.lean`).
+π2's prover and the recursion's deployments, copied after `Test/Fast/Pi2Verifier.lean` and
+`Test/Fast/Membership.lean` (`Test/Fast/Base.lean` says how); `h` and `q` on `V_m` and `D`, their entries computed by
+tasks (`Test/Fast/Par.lean`), copied by hand.
 -/
 
 @[expose] public section
 
-/-! The deployed circuits are evaluated, with the statement's code, when a program that imports them starts, and a copy
-would be evaluated again: the copies read the statement's values instead. -/
+fast_copy_modules Spec holding Spec.Pi2.hValues Spec.Pi2.qValues Spec.Pi2.limbwise Spec.Pi2.streamWith
 
 namespace Test.Fast
 
-/-- `Spec.Pi2.Data.d8tCircuit`, the statement's value. -/
-def d8tCircuitKept : Spec.Pi2.Circuit := Spec.Pi2.Data.d8tCircuit
-
-@[csimp] theorem d8tCircuit_kept : @Spec.Pi2.Data.d8tCircuit = @d8tCircuitKept := rfl
-
-/-- `Spec.Pi2.Data.d8tCircuit8`, the statement's value. -/
-def d8tCircuit8Kept : Spec.Pi2.Circuit := Spec.Pi2.Data.d8tCircuit8
-
-@[csimp] theorem d8tCircuit8_kept : @Spec.Pi2.Data.d8tCircuit8 = @d8tCircuit8Kept := rfl
-
-/-- `Spec.Pi2.Data.s32Circuit`, the statement's value. -/
-def s32CircuitKept : Spec.Pi2.Circuit := Spec.Pi2.Data.s32Circuit
-
-@[csimp] theorem s32Circuit_kept : @Spec.Pi2.Data.s32Circuit = @s32CircuitKept := rfl
-
-/-- `Spec.Pi2.Data.s32Circuit8`, the statement's value. -/
-def s32Circuit8Kept : Spec.Pi2.Circuit := Spec.Pi2.Data.s32Circuit8
-
-@[csimp] theorem s32Circuit8_kept : @Spec.Pi2.Data.s32Circuit8 = @s32Circuit8Kept := rfl
-
-end Test.Fast
-
-fast_copy_modules Spec holding Spec.Pi2.hValues Spec.Pi2.qValues
-
-namespace Test.Fast
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec.Pi2
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2
 
 /-- `Spec.Pi2.hValues`, its entries computed by tasks. -/
 def hValuesPar (c : Circuit) (w : Array K) (alpha : E) (gammas : Nat → E) : Array E :=
@@ -94,6 +62,71 @@ def qValuesPar (spec : VerifierSpec) (wD sD kD : Array K) (hD : Array E) (alpha 
 @[csimp] theorem qValues_eq : @Spec.Pi2.qValues = @qValuesPar := by
   funext spec wD sD kD hD alpha gammas
   simp only [Spec.Pi2.qValues, qValuesPar, parOfFn_eq]
+
+/-- `Spec.Pi2.limbwise`, a task a limb. -/
+def limbwisePar (f : Array K → Array K) (a : Array E) : Array E :=
+  let ls := parListMap (fun l ↦ f (a.map (Spec.Membership.limbOf · l))) (List.range 3)
+  Array.ofFn (n := (ls.getD 0 #[]).size) fun i ↦
+    ⟨(ls.getD 0 #[]).getD i 0, (ls.getD 1 #[]).getD i 0, (ls.getD 2 #[]).getD i 0⟩
+
+@[csimp] theorem limbwise_eq : @Spec.Pi2.limbwise = @limbwisePar := by
+  funext f a
+  simp only [Spec.Pi2.limbwise, limbwisePar, parListMap_eq]
+  rfl
+
+section With
+
+variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+/-- `Spec.Pi2.streamWith`, the transforms that do not wait for a challenge computed by tasks, together. -/
+def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
+    m (Option (Bytes × LeanPcs.Prover.Committed inst.circuit.witnessShape ×
+      LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩)) := do
+  let c := inst.circuit
+  let spec := inst.spec
+  let mm := c.logN
+  let n := 2 ^ mm
+  let qv := (stackVars mm).2.1
+  let offset := extensionOffset mm
+  let seed ← keccak256With π (spec.fold.name ++ inst.iv ++ claim)
+  let wNovelT := Task.spawn fun _ ↦ Spec.Membership.coefficients mm 0 (Spec.Membership.padTo w n)
+  let sWordsT := Task.spawn fun _ ↦ (setupWords c).toArray
+  let sigmaNovelT := Task.spawn fun _ ↦
+    Spec.Membership.coefficients mm 0 (Array.ofFn (n := n) fun i ↦ point (c.sigma.getD i.val 0))
+  let kappaNovelT := Task.spawn fun _ ↦ Spec.Membership.coefficients mm 0 (kappaValues c)
+  let wNovel := wNovelT.get
+  let wWords := subsetSums mm wNovel
+  let sWords := sWordsT.get
+  let sigmaNovel := sigmaNovelT.get
+  let kappaNovel := kappaNovelT.get
+  let onD := fun (novel : Array K) ↦ Spec.Membership.values (mm + 1) offset (Spec.Membership.padTo novel (2 * n))
+  let wDT := Task.spawn fun _ ↦ onD wNovel
+  let sDT := Task.spawn fun _ ↦ onD sigmaNovel
+  let kDT := Task.spawn fun _ ↦ onD kappaNovel
+  let run : ChanM m (LeanPcs.Prover.Committed c.witnessShape ×
+      LeanPcs.Prover.Committed ⟨qv, Spec.Frame.logInvRate⟩) := do
+    send reads
+    let some wCom ← liftChan (LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
+    send (LeanPcs.digestBytes wCom.commitment.root ++ Spec.Pi1.scalarBytes wCom.commitment.oodValue)
+    let alpha ← sampleWith π
+    let gamma ← sampleWith π
+    let gammas := at! (powers gamma (spec.maxGamma + 1))
+    let hC := limbwise (Spec.Membership.coefficients mm 0) (hValues c w alpha gammas)
+    let qD := qValues spec wDT.get sDT.get kDT.get (limbwise onD hC) alpha gammas
+    let qC := limbwise (Spec.Membership.coefficients (mm + 1) offset) qD
+    let some qCom ← liftChan (LeanPcs.Prover.commit π ⟨qv, Spec.Frame.logInvRate⟩
+        (stackOf qv (quotientWords mm hC qC)))
+      | failure
+    send (LeanPcs.digestBytes qCom.commitment.root ++ Spec.Pi1.scalarBytes qCom.commitment.oodValue)
+    let t ← sampleWith π
+    foldStage π ⟨spec, publicScalars spec claim reads, alpha, gamma, t⟩ spec.fold
+      ⟨mm, c.logRow, wWords, sWords, digits t mm⟩
+    return (wCom, qCom)
+  return (← (run.run (Chan.init seed [])).run).map fun ((wCom, qCom), chan) ↦ (chan.data, wCom, qCom)
+
+end With
+
+@[csimp] theorem streamWith_eq : @Spec.Pi2.streamWith = @streamWithPar := rfl
 
 end Test.Fast
 

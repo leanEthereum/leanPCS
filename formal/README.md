@@ -178,6 +178,20 @@ result is below the table.
 | `lake exe pi2-prover-diff [--open] FILE…` | `Spec.Pi2.proveWitnessWith`, `streamWith` and the witness plan, π2's honest prover, against the Rust's byte for byte: on the example vectors (the compiler's example circuit at `2^10` and `2^11` positions: the layout, the setup's root, the IV, the stream, the claims and openings); on a real proof (`keccak8_rec4`, D8t or S32): the plan's circuit, the witness and `W`'s words against the Rust's fingerprints, the public reads, the stream, with `--open` the openings | checked in: `Test/Pi2ProverVectors/` (`crates/leanvm/rec/tests/lean_pi2_prover.rs`: `lean_pi2_prover_vectors`, `lean_pi2_prover_real`) |
 | `lake exe pi2-setup-check` | π2's setup commitments computed in Lean (`Spec.Pi2.setupWords`, leanPCS's prover) = the deployed ones | none |
 
+**Compiled with the fast forms.** The statement is compiled as written: `K`'s product bit by bit, the Keccak round as
+loops, the prover's maps one entry at a time. Every runner imports a module of `Test/Fast/` that compiles the
+statement's definitions again (`fast_copy_modules`, `Proofs/fast/Fast/Copy.lean`): each copy has the definition's value,
+the kernel checks the equation, and a `@[csimp]` lemma compiles the definition as the copy. Under them, proved forms:
+`K`'s product by integer products of words with holes, three by Karatsuba on halves (`Fast/KMul.lean`, against the
+statement's loop as polynomials over `ZMod 2`), `E`'s by Karatsuba and with a factor in `K` by three (`Fast/Field.lean`),
+Keccak's (`Proofs/fast/Fast/Keccak.lean`), and the prover's long loops by tasks, each proved equal to its loop
+(`Fast/Par.lean`, `Fast/Sum.lean`, `Fast/Mle.lean`; the copies by hand in `Fast/Base.lean` and `Fast/Pi2.lean`: the
+transforms' layers, the codewords' lanes, the Merkle trees, the sumchecks' rounds and folds, WHIR's tables, the
+multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the compiler; no `@[extern]`, `implemented_by` or
+`native_decide`. `tools/fast_check.py` reads the build's C and checks that no runner reaches the statement's slow
+definitions. The statement's own constants (the deployed index, the circuits' `σ`) are evaluated, by the statement's
+code, when a program that imports them starts.
+
 **Results** (the commit's clean build; the Rust's vectors written by `--locked` builds on the same machine; the runners
 in parallel on an AMD EPYC 9355P; wall time and peak memory):
 

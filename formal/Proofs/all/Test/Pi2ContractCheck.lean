@@ -1,5 +1,5 @@
 import Spec.Pi2.Contract
-import Test.Fast.Pi2
+import Test.Fast.Pi2Verifier
 import Pi2.Contract.Data.D8tSpec
 import Pi2.Contract.Data.S32Spec
 

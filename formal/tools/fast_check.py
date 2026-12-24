@@ -1,5 +1,11 @@
-# usage: python3 -I fastcheck.py FORMAL_DIR RUNNER_C... : C-level reachability from each runner's _lean_main to the
-# statement's slow leaves (and FieldCopy's slower product), over the C files of the current modules.
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+#
+# `python3 -I formal/tools/fast_check.py FORMAL RUNNER.c…`, after a build: whether each runner's compiled code, from its
+# `main`, reaches one of the statement's slow definitions (`K`'s bit-by-bit product, `E`'s product and inverses through
+# it, the Keccak round as loops, `mleA` and `multilinearEval` as the statement compiles them) or `Fast/Field.lean`'s
+# `K.mulFast`, which `Test/Fast/Field.lean` replaces: the calls are read off the C the build wrote
+# (`FORMAL/**/.lake/build/ir`, the modules that have a source), and a path to each such leaf is printed. The runners'
+# C files are `formal/Proofs/all/.lake/build/ir/Test/*.c`.
 import os, re, sys
 formal = sys.argv[1]
 slow = re.compile(r'^(lp_spec_LeanVM_Parameters_K_clmul|lp_spec_LeanVM_Parameters_K_mul|lp_fast_LeanVM_Fast_Field_K_mulFast|lp_fast_LeanVM_Fast_Field_K_mulNibbles|lp_spec_LeanVM_Semantics_Keccak_round|lp_spec_LeanVM_Semantics_Keccak_linear|lp_spec_LeanVM_Semantics_keccakF1600|lp_spec_LeanVM_Parameters_E_mul|lp_spec_LeanVM_Parameters_K_inv|lp_spec_LeanVM_Parameters_E_inv|lp_spec_LeanVM_Prover_mleA|lp_spec_LeanVM_Protocol_Verifier_multilinearEval)(_|$)')

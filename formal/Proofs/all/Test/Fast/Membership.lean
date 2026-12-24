@@ -12,8 +12,8 @@ import Fast.Copy
 /-!
 # The membership proof compiled with the fast forms
 
-The membership proof's circuit, index, verifier, contract and prover, copied after `Test/Fast/Base.lean`. Each copy `f.fast` has `f`'s value, the kernel checks `f = f.fast`, and a `@[csimp]` lemma compiles `f` as
-`f.fast` where this module is imported (`Fast/Copy.lean`).
+The membership proof's circuit, index, verifier, contract and prover, copied after `Test/Fast/Base.lean`, which
+says how.
 -/
 
 @[expose] public section
