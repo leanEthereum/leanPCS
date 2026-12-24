@@ -1,6 +1,7 @@
 module
 
 public import Recursion.Complete.Needs.Bound
+public import Recursion.Complete.Needs.Stages
 public import Recursion.Complete.Accept
 public import Membership.Completeness.Bound
 public import Pi1.Sound.End
@@ -29,16 +30,6 @@ open Membership.Completeness (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift al
   alwaysE_lift_bind always_commit_some run_lift_bind)
 
 /-! ## Staged runs -/
-
-/-- **A staged run's stops and outcome have `Q`.** -/
-theorem alwaysN_bind {α : Type} {x : ExceptT NOut Rpm.Comp α} {f : α → ExceptT NOut Rpm.Comp NOut}
-    {Q : NOut → Prop} (hx : AlwaysE x Q) (hf : ∀ a, Always (f a).run fun r ↦ Q (mergeE r)) :
-    Always (x >>= f).run fun r ↦ Q (mergeE r) := by
-  rw [ExceptT.run_bind]
-  refine always_bind hx fun r hr ↦ ?_
-  rcases r with e | a
-  · exact hr e rfl
-  · exact hf a
 
 /-- **A step that always returns a value never stops.** -/
 theorem alwaysE_someOr_never {ε α : Type} {x : Rpm.Comp (Option α)} (h : Always x fun o ↦ o.isSome) (e : ε)
@@ -140,21 +131,19 @@ theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : 
 theorem instanceAt_circuit (d : Spec.Recursion.Deployment) (st : Setup) :
     (instanceAt d st).circuit = circuitAt d st.pi1 := rfl
 
+set_option maxHeartbeats 4000000 in
 /-- **The setup always has commitments**, given `Deployed`. -/
 theorem always_setup (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
     (program : Spec.KeccakVm.Program) : Always (setup d program) fun o ↦ o.isSome := by
   unfold setup
-  refine always_bind (always_honestCommitment (shape := Spec.Pi1.setupShape d.pi1Shape) (pi1SetupShape_valid d hdd)
-    (Spec.Pi1.setupWords program d.pi1Shape)) fun r hr ↦ ?_
-  rcases r with ⟨_ | pi1, l1⟩
-  · cases hr
-  · have hv2 := (pi2Shapes_valid (hd.facts d hdd ⟨pi1, default, []⟩)).2.2
-    rw [instanceAt_circuit] at hv2
-    refine always_bind (always_honestCommitment (shape := (circuitAt d pi1).setupShape) hv2
-      (Spec.Pi2.setupWords (circuitAt d pi1))) fun r' hr' ↦ ?_
-    rcases r' with ⟨_ | pi2, l2⟩
-    · cases hr'
-    · rfl
+  refine always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (shape := Spec.Pi1.setupShape d.pi1Shape)
+    (pi1SetupShape_valid d hdd) (Spec.Pi1.setupWords program d.pi1Shape)) fun r hr ↦ ?_
+  match r, hr with
+  | (some pi1, l1), _ =>
+    have hv2 : (circuitAt d pi1).setupShape.Valid := (pi2Shapes_valid (hd.facts d hdd (Setup.mk pi1 default []))).2.2
+    exact always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (shape := (circuitAt d pi1).setupShape)
+      hv2 (Spec.Pi2.setupWords (circuitAt d pi1))) fun r' hr' ↦ match r', hr' with
+        | (some _, _), _ => rfl
 
 /-! ## The event -/
 
@@ -170,6 +159,19 @@ theorem not_neverEv_stopB {d : Spec.Recursion.Deployment} {program : Spec.Keccak
   · exact h3 h
   · exact h4 h
   · cases h
+
+/-- A run with no stop that made π2's proof is not in `NeverEv`. -/
+theorem not_neverEv_made {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {o : NOut}
+    (hs : o.stop = none) (hm : o.out.made = true) : ¬ NeverEv d program o := by
+  rintro ⟨-, -, h⟩
+  rw [hs] at h
+  rcases h with h | h | h | h | ⟨-, h⟩
+  · cases h
+  · cases h
+  · cases h
+  · cases h
+  · rw [hm] at h
+    cases h
 
 /-- **Before π2's prover**, no stop of `NeverEv`. -/
 theorem alwaysE_pre0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
@@ -192,6 +194,7 @@ theorem alwaysE_pre0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d �
         cases hpi
       · exact alwaysE_pure _ _
 
+set_option maxHeartbeats 8000000 in
 /-- **π2's prover and the frame check**: no stop of `NeverEv`, and a proof made with no stop. -/
 theorem always_after0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
     (program : Spec.KeccakVm.Program) (b : B0) :
@@ -201,21 +204,29 @@ theorem always_after0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d �
   have hfold : (instOf d b).spec.fold = .values := hd.fold d hdd b.1.pi1
   have nv : ∀ s : Stop, s ≠ .setup ∧ s ≠ .pi1 ∧ s ≠ .scope ∧ s ≠ .commit →
       ¬ NeverEv d program (stopB d b s) := fun s hs ↦ not_neverEv_stopB b hs
-  unfold after0
-  dsimp only
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_lift _ _) fun seed ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_someOr_never (always_commit_some vW _) _ _) fun wCom ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_someOr_never (noFail_midWQ _ _) _ _) fun r1 ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_someOr_never (always_commit_some vQ _) _ _) fun qCom ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_someOr_never (noFail_tailQ hfold _ _ _) _ _) fun r2 ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_someOr _ (nv .verify (by decide))) fun reduced ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_someOr_never (always_commit_some vS _) _ _) fun sCom ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_someOr _ (nv .wProve (by decide))) fun pw ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_someOr _ (nv .sProve (by decide))) fun ps ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_someOr _ (nv .qProve (by decide))) fun pq ↦ ?_
-  refine alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_lift _ _) fun r ↦ ?_
-  rintro ⟨-, -, h⟩
-  rcases h with h | h | h | h | ⟨-, h⟩ <;> cases h
+  let Q : NOut → Prop := fun o ↦ ¬ NeverEv d program o
+  rw [after0_eq]
+  refine alwaysN_bind (Q := Q) (alwaysE_lift _ _) fun seed ↦ ?_
+  unfold kW
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (always_commit_some vW _) _ _) fun wCom ↦ ?_
+  unfold kM
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (noFail_midWQ _ _) _ _) fun r1 ↦ ?_
+  unfold kQ
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (always_commit_some vQ _) _ _) fun qCom ↦ ?_
+  unfold kT
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (noFail_tailQ hfold _ _ _) _ _) fun r2 ↦ ?_
+  unfold kV
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .verify (by decide))) fun reduced ↦ ?_
+  unfold kS
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (always_commit_some vS _) _ _) fun sCom ↦ ?_
+  unfold kPW
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .wProve (by decide))) fun pw ↦ ?_
+  unfold kPS
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .sProve (by decide))) fun ps ↦ ?_
+  unfold kPQ
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .qProve (by decide))) fun pq ↦ ?_
+  unfold kF
+  exact alwaysN_bind (Q := Q) (alwaysE_lift _ _) fun _ ↦ not_neverEv_made rfl rfl
 
 /-- **The stops that never happen have probability zero**, given `Deployed`. -/
 theorem neverNeeds (hd : Deployed) : NeverNeeds := by
