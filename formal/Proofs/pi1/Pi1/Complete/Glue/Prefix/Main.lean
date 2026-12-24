@@ -58,7 +58,6 @@ theorem countsRead_eq {rows : List Nat} (h : ∀ v ∈ rows, v < 2 ^ 32) :
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
-set_option maxHeartbeats 4000000 in
 /-- **What the verifier's prefix returns on the honest stages is the honest output.** -/
 theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment) (s : Stages g deployment choice) :
     outE deployment.shape (publicWords choice.publicInput)
@@ -103,7 +102,6 @@ theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploy
   rw [heapRelationsE_snd]
   exact ⟨rfl, trivial⟩
 
-set_option maxHeartbeats 4000000 in
 /-- **The verifier's prefix on the honest stream** (G's `PrefixRun`), from Flock's completeness and the evaluated
 `readsAgree`. -/
 theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.Values.flushesAgree = true) :

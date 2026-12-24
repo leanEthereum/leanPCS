@@ -20,7 +20,6 @@ points are the data's points with coordinates inserted (`Cut`), at the coordinat
 
 set_option linter.unusedSectionVars false
 set_option maxRecDepth 20000
-set_option maxHeartbeats 1000000
 
 open Finset Polynomial
 

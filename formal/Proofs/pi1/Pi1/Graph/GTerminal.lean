@@ -14,7 +14,6 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
 variable {env : Env}
 
-set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8000 in
 theorem sim_structuredTerminal {w : Val} {zSkip : Option Nat} {zSkip' : Option E}
     (hz : Rel.R w zSkip zSkip') {rowLow chiIn chiInPrime s : List Nat}

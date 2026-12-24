@@ -64,7 +64,6 @@ def nfProg (shape : Shape) (pw : List E) : ChannelM m (CombinedOut E) := do
   let late ← Channel.sampleWide (S := E) (M := ChannelM m) 4
   pure (outE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late)
 
-set_option maxHeartbeats 8000000 in
 /-- **The prefix is its normal form** at a valid shape. -/
 theorem reduceCombined_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List E) :
     (reduceCombined shape pw : ChannelM m (CombinedOut E)) = nfProg shape pw := by

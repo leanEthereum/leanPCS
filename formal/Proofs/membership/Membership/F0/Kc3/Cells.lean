@@ -16,7 +16,6 @@ row whose gate holds (`GatesIdx`) has the gate's output on what it reads in its 
 -/
 
 set_option linter.unusedSectionVars false
-set_option maxHeartbeats 40000
 
 namespace Membership.F0.Kc3Closed
 

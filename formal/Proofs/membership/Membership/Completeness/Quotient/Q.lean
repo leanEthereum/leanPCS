@@ -244,7 +244,6 @@ theorem vT'_dvd (p : E[X]) (hp : ∀ y ∈ P.T', p.eval (algebraMap K E y) = 0) 
   refine Finset.prod_dvd_of_coprime (fun a _ b _ hab => ?_) (fun y hy => dvd_iff_isRoot.mpr (hp y hy))
   exact Polynomial.pairwise_coprime_X_sub_C (algebraMap K E).injective hab
 
-set_option maxHeartbeats 1000000 in
 /-- **`deg N ≤ 3 n' − 1`.** -/
 theorem natDegree_numer_le (I : Membership.F1.Index P) (st : Membership.F1.Params.Stmt K)
     (g : Membership.F1.WMsg K) (hu : g.u.natDegree < P.T'.card) (hv : g.v.natDegree < P.T'.card) (h : E[X])

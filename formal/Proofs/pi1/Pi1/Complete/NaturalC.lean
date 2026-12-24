@@ -226,7 +226,6 @@ theorem natC_tablePart (t : KeccakVm.Table) (logHeight : Nat) (weights : List E)
 /-- The steps with `tablePart`'s, repeated. -/
 macro "natc_walk2" : tactic => `(tactic| repeat' (first | natc_step | exact natC_tablePart @φ hpure hbind π _ _ _ _ _))
 
-set_option maxHeartbeats 4000000 in
 /-- **The verifier's prefix through a monad morphism.** -/
 theorem reduceCombined_natC (shape : Shape) (pw : List E) :
     NatC (n := n) @φ π (reduceCombined (S := E) (M := ChannelM m) shape pw)
@@ -237,7 +236,6 @@ theorem reduceCombined_natC (shape : Shape) (pw : List E) :
     combine_eq, target_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left]
   natc_walk2
 
-set_option maxHeartbeats 4000000 in
 /-- **The verifier's reduction through a monad morphism.** -/
 theorem reduce_natC (shape : Shape) (pw : List E) :
     NatC (n := n) @φ π (reduce (S := E) (M := ChannelM m) shape pw) (reduce (S := E) (M := ChannelM n) shape pw) := by

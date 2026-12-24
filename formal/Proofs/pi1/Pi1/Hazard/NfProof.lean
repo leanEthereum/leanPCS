@@ -21,7 +21,6 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Co
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-set_option maxHeartbeats 8000000 in
 /-- **The prefix before its merges is its normal form** at a valid shape. -/
 theorem reduceRels_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List E) :
     (reduceRels shape pw : ChannelM m (RelsOut E)) = nfRels shape pw := by

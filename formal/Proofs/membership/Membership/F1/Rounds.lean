@@ -120,7 +120,6 @@ theorem natDegree_pinPoly_le (P : Params K) (stmt : Params.Stmt K) : (pinPoly P 
     have h11 : pinCount = 11 := rfl
     omega
 
-set_option maxHeartbeats 1000000 in
 /-- **The identity's degree**: at most `4 n'`. -/
 theorem natDegree_identity5_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (R : Msg₂ P E) (α : E) :
     (identity5 Y3 I stmt g.1 R.1 α).natDegree ≤ 4 * P.T'.card := by

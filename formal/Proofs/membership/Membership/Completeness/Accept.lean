@@ -181,7 +181,6 @@ theorem tdOf_eq (g : KeccakState → KeccakState) (st : Statement) (cs : Array K
       tData st (cols cs padding.toArray).1 (cols cs padding.toArray).2 (alphaOf g deployedIndex st ic wc) := by
   simp only [tdOf, tData, vars_sub_one, sigmaTop]
 
-set_option maxHeartbeats 2000000 in
 /-- **The honest frame is accepted at `g` off a degenerate `α`** (the walk's leaf at the deployed index). -/
 theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) (g : KeccakState → KeccakState)
     {st : Statement} {w : Witness} (hrel : Relation st w) (hkey : Security.Frame.EmptyKey st.piop)
