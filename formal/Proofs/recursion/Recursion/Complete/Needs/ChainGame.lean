@@ -127,7 +127,7 @@ theorem always_recorded_checkTWith (d : Spec.Recursion.Deployment) (st : Setup) 
 attribute [local irreducible] Security.Recursion.instanceAt Spec.Pi2.planAt Security.Recursion.circuitAt
   Spec.Recursion.instanceAt Spec.Pi2.Plan.witness Spec.Pi2.Plan.words Spec.Pi2.Plan.reads
 
-/-- A run stopped before π2's verifier has no chain event. -/
+/-- A run stopped anywhere but at π2's verifier has no chain event. -/
 theorem chainEv_stop {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {b : B0} {s : Stop}
     (hs : s ≠ .verify) : ¬ ChainEv d program (mergeE (.error (stopB d b s))) := by
   rintro ⟨-, -, h | ⟨h, -⟩⟩

@@ -72,7 +72,8 @@ def prefixValues (sizes : List ℕ) (base cap : ℕ) (piece : ℕ → ℕ → Ar
     let p := min e cap
     (List.range (2 ^ (e - p))).foldl (fun acc j ↦ acc ++ piece (s + j * 2 ^ p) p) acc) #[]
 
-/-- `quotientOn` unfolded into its steps. -/
+/-- `quotientOn` is the prefix's `interpolatePrefix` coefficients, `count`, and whether their values on the next `2^g`
+  points equal `piece`'s. -/
 theorem quotientOn_eq (sizes : List ℕ) (base g cap count : ℕ) (piece : ℕ → ℕ → Array E) :
     quotientOn sizes base g cap count piece =
       let novel := interpolatePrefix sizes base (prefixValues sizes base cap piece)

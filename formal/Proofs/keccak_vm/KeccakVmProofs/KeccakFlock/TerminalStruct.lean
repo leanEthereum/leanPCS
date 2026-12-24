@@ -35,7 +35,7 @@ theorem esum_map_range' (f : ℕ → E) (a n : ℕ) : esum ((List.range' a n).ma
   rw [List.range'_eq_map_range, List.map_map, esum_map_range]
   rfl
 
-/-- `sumRange a b f` is the sum of `f` from `a` to `b`. -/
+/-- `sumRange a b f` is the sum of `f i` over `a ≤ i < b`. -/
 theorem sumRange_eq (a b : ℕ) (f : ℕ → E) : sumRange a b f = ∑ i ∈ range (b - a), f (a + i) := by
   rw [sumRange, esum_map_range']
 

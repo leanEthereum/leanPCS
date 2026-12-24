@@ -306,7 +306,7 @@ theorem V_frob {k a : Nat} (h : L[k]? = some (.frob a)) (ha : isWord L a = true)
     V g data k = E.frobenius (V g data a) := by
   rw [V, W_frob hg data h, ofE_V hg data ha, frobWord_ofE, toE_ofE]
 
-/-- The 64 bits at `64` of a value node hold its coordinates `c1`, `c2`, shifted down. -/
+/-- A `bits a 64 64` node on a value node holds its operand shifted down one coordinate: `⟨c1, c2, 0⟩`. -/
 theorem V_bits64 {k a : Nat} (h : L[k]? = some (.bits a 64 64)) (ha : isWord L a = true) :
     V g data k = ⟨(V g data a).c1, (V g data a).c2, 0⟩ := by
   rw [V, W_bits hg data h, ofE_V hg data ha, toE_ofE_shift64]

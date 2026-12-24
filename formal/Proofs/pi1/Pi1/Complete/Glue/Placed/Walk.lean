@@ -44,7 +44,7 @@ theorem rplaced_single {X : Shape} (col : Column) (p : List E) (k v : E) (hc : C
 theorem take_len {X : Shape} (_hM : MainShape X) (t : E) {k : ℕ} (hk : k ≤ nD X) :
     ((digitsAt X t).take k).length = k := wtake_length X t hk
 
-/-- `k ≤ nD X` is at most the length of the first `k` digits. -/
+/-- For `k ≤ nD X`, the first `k` digits of `t` number at least `k`. -/
 theorem le_take_len {X : Shape} (hM : MainShape X) (t : E) {k : ℕ} (hk : k ≤ nD X) :
     k ≤ ((digitsAt X t).take k).length := by rw [take_len hM t hk]
 

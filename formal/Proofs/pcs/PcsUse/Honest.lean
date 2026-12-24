@@ -170,7 +170,7 @@ theorem liftId_bind {α β : Type} (x : Id α) (f : α → Id β) :
     liftId (m := m) (x >>= f) = liftId x >>= fun a ↦ liftId (f a) := by
   simp [liftId]
 
-/-- The commitment over a pure hash and permutation is its run in `Id`. -/
+/-- With a pure permutation `g`, `commit` in any lawful monad is `pure` of its run in `Id`. -/
 theorem commit_pure (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
     LeanPcs.Prover.commit (M := m) (fun x ↦ pure (g x)) shape w =
       pure (Id.run (LeanPcs.Prover.commit (M := Id) g shape w)) :=

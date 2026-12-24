@@ -206,7 +206,8 @@ theorem ok_mapM_read {r : ChannelM Rpm.Comp E} {k : Nat} {g : Bytes → E}
     rw [Nat.mul_succ]
     omega
 
-/-- A successful read of `n` scalars advances by `24n` bytes and makes no call. -/
+/-- A successful read of `n` scalars had `24n` bytes left, returns `scalarsAt (rest c) n` and advances the channel by
+  `24n` bytes. -/
 theorem ok_nextScalars (n : Nat) (c : KeccakChannel) :
     Ok (nextScalars (S := E) (M := ChannelM Rpm.Comp) n) c fun xs c' _ ↦
       24 * n ≤ c.stream.size - c.cursor ∧ xs = scalarsAt (rest c) n ∧ c' = advance c (24 * n) :=

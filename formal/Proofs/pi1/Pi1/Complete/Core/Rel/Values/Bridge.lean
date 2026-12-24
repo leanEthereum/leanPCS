@@ -64,7 +64,7 @@ def foldE (cur : Array E) (x : E) : Array E := Array.ofFn (n := cur.size / 2) fu
 /-- `mleB`'s fold on an `E` array, every coordinate taken. -/
 def mleE (c : Array E) (w : List E) : E := (w.foldl foldE c).getD 0 0
 
-/-- `mleB` is `mleE` of the `K` values lifted to `E`. -/
+/-- `mleB b w` is `mleE` of `b` lifted to `E` at the first `log2Ceil b.size` coordinates of `w`. -/
 theorem mleB_eq (b : Array K) (w : List E) : mleB b w = mleE (b.map ofK) (w.take (log2Ceil b.size)) := rfl
 
 /-- A sum over `2m` terms is a sum over `m` pairs. -/
