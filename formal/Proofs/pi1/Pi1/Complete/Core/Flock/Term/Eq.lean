@@ -129,6 +129,136 @@ theorem sum_marginal (alpha : E) (e : Array E) (W : ℕ → E) :
     sum_colCount (2 ^ 17) W (rowB s) (rowB_lt s hs')]
   ring
 
+/-- **The block's bilinear form, row by row**, the rows as the prover's (`rows_perm`). -/
+theorem bilinear_rows (zSkip : Option E) (rowLow chiIn chiInPrime sl : List E) (alpha : E) :
+    KeccakFlock.Terminal.bilinear zSkip rowLow chiIn chiInPrime sl alpha =
+      ∑ k ∈ range (2 ^ 17), KeccakFlock.Terminal.eRow zSkip rowLow chiIn k *
+        (((rowA k).map (KeccakFlock.Terminal.wCol chiInPrime sl)).sum +
+          alpha * ((rowB k).map (KeccakFlock.Terminal.wCol chiInPrime sl)).sum) := by
+  set W := KeccakFlock.Terminal.wCol chiInPrime sl
+  have hrow : ∀ k : KeccakFlock.Pos, ∑ j : KeccakFlock.Pos, KeccakFlock.Terminal.eRow zSkip rowLow chiIn k *
+      ((if KeccakFlock.matA k j then W j else 0) + alpha * (if KeccakFlock.matB k j then W j else 0)) =
+      KeccakFlock.Terminal.eRow zSkip rowLow chiIn k * (((rowA k).map W).sum + alpha * ((rowB k).map W).sum) := by
+    intro k
+    have hk : k.val < 2 ^ 17 := k.isLt
+    have hA := (rows_perm k.val hk).1
+    have hB := (rows_perm k.val hk).2
+    rw [← Finset.mul_sum, Finset.sum_add_distrib, ← Finset.mul_sum]
+    unfold KeccakFlock.matA KeccakFlock.matB
+    rw [KeccakFlock.sum_ite_xorMem (KeccakFlock.row k).1 (fun j ↦ W j.val),
+      KeccakFlock.sum_ite_xorMem (KeccakFlock.row k).2 (fun j ↦ W j.val),
+      (hA.map W).sum_eq, (hB.map W).sum_eq, List.map_map, List.map_map]
+    rfl
+  unfold KeccakFlock.Terminal.bilinear
+  rw [Finset.sum_congr rfl fun k _ ↦ hrow k]
+  exact Fin.sum_univ_eq_sum_range (fun k ↦ KeccakFlock.Terminal.eRow zSkip rowLow chiIn k *
+    (((rowA k).map W).sum + alpha * ((rowB k).map W).sum)) (2 ^ 17)
+
+/-- `dot` as a sum. -/
+theorem dot_eq_sum : ∀ (l r : List E) (acc : E), l.length = r.length →
+    (l.zip r).foldl (fun acc (x, y) ↦ acc + x * y) acc =
+      acc + ∑ i ∈ range l.length, l.getD i 0 * r.getD i 0
+  | [], _, acc, _ => by simp
+  | a :: l, [], acc, h => by simp at h
+  | a :: l, b :: r, acc, h => by
+    rw [List.zip_cons_cons, List.foldl_cons, dot_eq_sum l r _ (by simpa using h), List.length_cons,
+      Finset.sum_range_succ']
+    simp only [List.getD_cons_succ, List.getD_cons_zero]
+    ring
+
+/-- **Two `eq_kernel`s' inner product** is `eq_eval`. -/
+theorem sum_eqKernel_mul (a b : List E) (n : ℕ) (ha : a.length = n) (hb : b.length = n) :
+    ∑ w ∈ range (2 ^ n), (UniStatement.eqKernel a).getD w 0 * (UniStatement.eqKernel b).getD w 0 =
+      UniStatement.eqEval a b := by
+  rw [Finset.sum_congr rfl fun w hw ↦ by
+    rw [FlockSound.Uni.eqKernel_getD a (by rw [ha]; exact Finset.mem_range.mp hw),
+      FlockSound.Uni.eqKernel_getD b (by rw [hb]; exact Finset.mem_range.mp hw), ha, hb],
+    FlockSound.Uni.sum_range_eq_sum_cube n]
+  simp only [FlockSound.Uni.cubeEq_cubeFin]
+  rw [FlockSound.sum_eqP_mul_eqP, FlockSound.Uni.eqEval_eq a b ha hb]
+
+/-- **The `C = I` claim's term**: the column weights against the row weights. -/
+theorem sum_wCol_rowWeights (zSkip : E) (chi cp sl : List E) (hchi : 14 ≤ chi.length) (hcp : cp.length = 11)
+    (hsl : sl.length = 64) :
+    ∑ c ∈ range (2 ^ 17), KeccakFlock.Terminal.wCol cp sl c * (rowWeights zSkip chi)[c]! =
+      UniStatement.eqEval ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) cp *
+        UniStatement.dot (UniStatement.Flock.rowLowWeights (some zSkip) (chi.take (packing - 3))).2 sl := by
+  set ci := (chi.drop (packing - 3)).take (Keccak.logSize - packing)
+  set rlw := (UniStatement.Flock.rowLowWeights (some zSkip) (chi.take (packing - 3))).2
+  have hci : ci.length = 11 := by simp [ci, packing, Keccak.logSize]; omega
+  have hrl : (chi.take (packing - 3)).length = 3 := by simp [packing]; omega
+  have hrlw : rlw.length = 64 :=
+    KeccakFlock.Core.rowLowWeights_length (by rw [hrl]; omega) (fun h ↦ by cases h)
+  rw [show (2 : ℕ) ^ 17 = 2 ^ (6 + 11) from rfl, sum_range_two_pow_add 6 11]
+  have hterm : ∀ o ∈ range (2 ^ 11), ∑ i ∈ range (2 ^ 6),
+      KeccakFlock.Terminal.wCol cp sl (i + 2 ^ 6 * o) * (rowWeights zSkip chi)[i + 2 ^ 6 * o]! =
+      (UniStatement.eqKernel ci).getD o 0 * (UniStatement.eqKernel cp).getD o 0 *
+        ∑ i ∈ range 64, rlw.getD i 0 * sl.getD i 0 := by
+    intro o ho
+    have ho' := Finset.mem_range.mp ho
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i hi ↦ ?_
+    have hi' := Finset.mem_range.mp hi
+    rw [Array.getElem!_eq_getD, Pi1.Flock.default_E, rowWeights_getD zSkip chi (by omega) _ (by omega)]
+    unfold KeccakFlock.Terminal.wCol KeccakFlock.Terminal.eRow
+    rw [show (i + 2 ^ 6 * o) % 64 = i by omega, show (i + 2 ^ 6 * o) / 64 = o by omega]
+    ring
+  rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, sum_eqKernel_mul ci cp 11 hci hcp, UniStatement.dot,
+    dot_eq_sum _ _ _ (by rw [hrlw, hsl]), hrlw, zero_add]
+
+/-! ## `TermEq` -/
+
+/-- **The structured terminal on the honest prover's tables** (`TermEq` at a zerocheck point of at least `14`
+coordinates): the verifier's structured terminal against the slices is the prover's column marginal folded at the
+lincheck's challenges against the table folded at them. -/
+theorem termEq_len (zSkip alpha : E) (chi new : List E) (v : Array E) (hchi : 14 ≤ chi.length)
+    (hnew : new.length = Keccak.logSize - packing) (hv : v.size = 2 ^ Keccak.logSize) :
+    KeccakFlock.Terminal.structuredTerminal (some zSkip) (chi.take (packing - 3))
+        ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) new.reverse (new.foldl foldTop v).toList alpha =
+      linSum (new.foldl foldTop (columnMarginal alpha (rowWeights zSkip chi))) (new.foldl foldTop v) := by
+  have hn : new.length = 11 := hnew
+  set sl := (new.foldl foldTop v).toList with hsldef
+  have hrl : (chi.take (packing - 3)).length = 3 := by simp [packing]; omega
+  have hci : ((chi.drop (packing - 3)).take (Keccak.logSize - packing)).length = 11 := by
+    simp [packing, Keccak.logSize]; omega
+  have hcp : new.reverse.length = 11 := by rw [List.length_reverse, hn]
+  have hsl : sl.length = 64 := by
+    rw [hsldef, Array.length_toList, foldTops_size, hv, hn]; rfl
+  rw [KeccakFlock.Core.structuredTerminal_eq_bilinear _ _ _ _ _ _ (by omega) (fun h ↦ by cases h) hci hcp,
+    columnMarginal_eq, linSum_folds new hn _ v (by rw [marginalN_size]; rfl),
+    show (2 : ℕ) ^ Keccak.logSize = 2 ^ 17 from rfl, sum_marginal, bilinear_rows,
+    sum_wCol_rowWeights zSkip chi new.reverse sl hchi hcp hsl, KeccakFlock.Core.eqEval_constantBits _ hcp]
+  have hW64 : KeccakFlock.Terminal.wCol new.reverse sl 64 = sl.getD 0 0 * (UniStatement.eqKernel new.reverse).getD 1 0 :=
+    rfl
+  have hrows : ∀ s ∈ range (2 ^ 17), KeccakFlock.Terminal.eRow (some zSkip) (chi.take (packing - 3))
+      ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) s *
+        (((rowA s).map (KeccakFlock.Terminal.wCol new.reverse sl)).sum +
+          alpha * ((rowB s).map (KeccakFlock.Terminal.wCol new.reverse sl)).sum) =
+      (rowWeights zSkip chi)[s]! * (((rowA s).map (KeccakFlock.Terminal.wCol new.reverse sl)).sum +
+          alpha * ((rowB s).map (KeccakFlock.Terminal.wCol new.reverse sl)).sum) := fun s hs ↦ by
+    rw [Array.getElem!_eq_getD, Pi1.Flock.default_E, rowWeights_getD zSkip chi (by omega) s (Finset.mem_range.mp hs)]
+  rw [Finset.sum_congr rfl hrows, hW64]
+  ring
+
+/-- **`TermEq` at zerocheck points of at least `14` coordinates** (the honest run's are `14 + κ`), proved
+(`termEqL_holds`). -/
+def TermEqL : Prop :=
+  ∀ (zSkip alpha : E) (chi new : List E) (v : Array E), 14 ≤ chi.length → new.length = Keccak.logSize - packing →
+    v.size = 2 ^ Keccak.logSize →
+    KeccakFlock.Terminal.structuredTerminal (some zSkip) (chi.take (packing - 3))
+        ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) new.reverse (new.foldl foldTop v).toList alpha =
+      linSum (new.foldl foldTop (columnMarginal alpha (rowWeights zSkip chi))) (new.foldl foldTop v)
+
+theorem termEqL_holds : TermEqL := fun zSkip alpha chi new v hchi hnew hv ↦ termEq_len zSkip alpha chi new v hchi hnew hv
+
 end Pi1.Complete.FlockCore
 
 end
+
+/-- info: 'Pi1.Complete.FlockCore.termEq_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Complete.FlockCore.termEq_len
+
+/-- info: 'Pi1.Complete.FlockCore.termEqL_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Complete.FlockCore.termEqL_holds
