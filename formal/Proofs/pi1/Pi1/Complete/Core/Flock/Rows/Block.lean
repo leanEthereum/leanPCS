@@ -140,7 +140,7 @@ theorem rowBits_port (q r b : ℕ) (hq : q < 32) (hr : r < 4) (hb : b < 64) : Ro
   rcases (show r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 by omega) with rfl | rfl | rfl | rfl
   · rcases (show q < 25 ∨ q = 25 ∨ 25 < q by omega) with hq25 | rfl | hq25
     · simp only [hq25, or_true, ↓reduceIte, show ¬ (0 = 1) from by decide, false_or, show ¬ (q = 25) from by omega,
-        false_and, bang_eq, parity_cpos, Bool.true_xor, Bool.not_false, bit_allOnes b hb, and_true]
+        false_and, bang_eq, parity_cpos, bit_allOnes b hb, and_true]
       rw [show 4 * q + 0 = 4 * q by omega, out_word input q hq25, linParity input 23 q b (by norm_num) hq25 hb]
     · simp only [show ¬ (0 = 1) from by decide, false_or, true_and, show (0 : ℕ) ≠ 2 from by decide, or_false,
         show ¬ (25 < 25) from by decide, ↓reduceIte, ne_eq, not_false_eq_true]
