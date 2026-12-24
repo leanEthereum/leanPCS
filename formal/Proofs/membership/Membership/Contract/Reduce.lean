@@ -493,6 +493,22 @@ theorem rest_spec {α : Type} (I : Vals) (hI : LeafOK data I) (A : StageA) (hA :
   rw [hI.sp, hI.x, hI.c, hI.nU, hI.nV]
   rfl
 
+/-- **The witness claim's point**: the embedding of `c₀`, the coordinates `p` but the first, and `t`. -/
+theorem witness_point_spec (I : Vals) (hI : LeafOK data I) {c0 : Nat} {p : List Nat}
+    (hC0 : V data c0 = (I.t + I.s) * (1 + I.t + I.s)⁻¹) (hP : p.map (V data) = Formula.p I) :
+    (embed leaves₀ ([c0] ++ p.drop 1 ++ [leaves₀.tc])).map (V data) = (claims I).witness.point := by
+  have hone := one_val (data := data)
+  have hzero := zero_val (data := data)
+  have hl : ([V data c0] ++ (p.map (V data)).drop 1 ++ [V data leaves₀.tc]).length = 24 := by
+    rw [hP]; simp [Formula.p]
+  have e : (claims I).witness.point =
+      embedPoint ([V data c0] ++ (p.map (V data)).drop 1 ++ [V data leaves₀.tc]) := by
+    rw [hC0, hP]; simp only [leaves₀]; rw [hI.tc]; rfl
+  rw [e]
+  simp only [embedPoint, hl, embed, List.map_append, List.map_take, List.map_drop, List.map_cons,
+    List.map_nil, hone, hzero]
+  rfl
+
 /-- **The claims' nodes** (`stageC`): when the denominators do not vanish, the nodes it leaves hold the verifier's
 claims. The inversion (`inverses_spec`), the coordinates, then each claim's value (`witness_spec`, the wiring's,
 `copySums_spec` and `rest_spec`), then the points. -/
@@ -565,15 +581,7 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
     rw [hI.sp, show scaleE = limbCoordinates.2 by rw [limbCoordinates_eq]]
     rfl
   refine ⟨?_, hWV, ?_, hFV, ?_, hCV⟩
-  · have hl : ([V data c0] ++ (p.map (V data)).drop 1 ++ [V data leaves₀.tc]).length = 24 := by
-      rw [hP]; simp [Formula.p]
-    have e : (claims I).witness.point =
-        embedPoint ([V data c0] ++ (p.map (V data)).drop 1 ++ [V data leaves₀.tc]) := by
-      rw [hC0, hP]; simp only [leaves₀]; rw [hI.tc]; rfl
-    rw [e]
-    simp only [embedPoint, hl, embed, List.map_append, List.map_take, List.map_drop, List.map_cons,
-      List.map_nil, hone, hzero]
-    rfl
+  · exact witness_point_spec I hI hC0 hP
   · rw [List.map_append, hP, List.map_singleton]
     simp only [leaves₀]
     rw [hI.r]
