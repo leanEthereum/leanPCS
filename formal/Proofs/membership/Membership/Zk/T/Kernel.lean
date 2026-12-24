@@ -27,7 +27,6 @@ open Base.Ntt (ey_cube one_add_ey_ne_zero one_add_ey_sq_ne_zero)
 
 /-! ## (C1) -/
 
-
 /-- `T`'s first slot constant. -/
 noncomputable def c₁T : E := Spec.Membership.limbCoordinates.1.1
 
