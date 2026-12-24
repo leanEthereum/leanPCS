@@ -3,6 +3,7 @@ module
 public import Recursion.Complete.Defs
 public import Recursion.Complete.ProverNatural
 public import Recursion.Complete.Trace
+public import Recursion.Complete.Post
 
 /-!
 # The recursion's completeness (WP-RC)
