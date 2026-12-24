@@ -425,6 +425,42 @@ theorem mainRels_holds' (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : 
     exact Or.inl (tuple_holds trace program c2 alphas beta hlm hα _ hw)
   · exact Or.inr h
 
+/-! ## `C2`'s values in `heapRelationsE`'s form -/
+
+theorem sevenOf_getD5 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
+    (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 5 0 =
+      mleLimbs (c2.layout shape) c2.words .heap w := by
+  unfold sevenOf
+  dsimp only
+  simp only [List.getD_cons_succ, List.getD_cons_zero]
+
+theorem sevenOf_getD6 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
+    (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 6 0 =
+      (chunkSum (c2.layout shape) c2.words w c2.constraintChunks.zipIdx (0, 1)).1 := by
+  unfold sevenOf chunkSum
+  dsimp only
+  simp only [List.getD_cons_succ, List.getD_cons_zero]
+
+/-- **The heap's value read back**, as `heapRelationsE` states it (`m.heapValue` the sixth value after the
+tables'). -/
+theorem heapValue_rel (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
+    (beta t : E) :
+    RelationHolds (hst trace program c2)
+      ⟨[term .heap ((digitsAt trace.shape t).take trace.shape.heap.h) 1],
+        (seven trace program c2 alphas beta t).getD 5 0⟩ := by
+  rw [seven, sevenOf_getD5]
+  exact heapValue_holds trace program c2 _
+
+/-- **The constraint quotient's chunks' value read back**, as `heapRelationsE` states it (at the verifier's chunk
+sizes, which `C2` was made with). -/
+theorem constraintChunks_rel (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
+    (beta t : E) (hcc : c2.constraintChunks = chunks (constraintCount trace.shape)) :
+    RelationHolds (hst trace program c2)
+      ⟨quotientTermsE .constraintQuotient (chunks (constraintCount trace.shape)) (digitsAt trace.shape t) 1,
+        (seven trace program c2 alphas beta t).getD 6 0⟩ := by
+  rw [seven, sevenOf_getD6, ← hcc]
+  exact constraintChunks_holds trace program c2 _
+
 end Pi1.Complete.Core.Values
 
 end
@@ -449,3 +485,9 @@ end
 
 /-- info: 'Pi1.Complete.Core.Values.mainRels_holds'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Values.mainRels_holds'
+
+/-- info: 'Pi1.Complete.Core.Values.heapValue_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.heapValue_rel
+
+/-- info: 'Pi1.Complete.Core.Values.constraintChunks_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.constraintChunks_rel
