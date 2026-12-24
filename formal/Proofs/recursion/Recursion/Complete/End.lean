@@ -37,7 +37,7 @@ def Needs (bound : ℕ → ℚ) : Prop :=
 
 /-- **The recursion's completeness at D8t, from the honest run's bound.** -/
 theorem completeness_of_needs (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed) {bound : ℕ → ℚ} (hn : Needs bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
+    (hp : Pi1Honest) (hd : Deployed .values) {bound : ℕ → ℚ} (hn : Needs bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
     CompletenessWith .values bound := by
   intro d hdd program adversary Q hQ
   rw [expT_eq hp, PcsUse.Pr_run_map, PcsUse.Pr_run_map]
@@ -75,7 +75,7 @@ theorem completenessBound_big (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ completenes
 /-- **`Security.Recursion.Completeness` at D8t**, given the honest run's bound at Security's bound (`Needs`), the
 witness's and the algebra's facts, `Pi1Honest` and `Deployed`. -/
 theorem completeness_of (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed) (hn : Needs (completenessBound .values)) :
+    (hp : Pi1Honest) (hd : Deployed .values) (hn : Needs (completenessBound .values)) :
     Security.Recursion.Completeness .values :=
   (completeness_iff .values).2 (completeness_of_needs hw ha hp hd hn completenessBound_big)
 

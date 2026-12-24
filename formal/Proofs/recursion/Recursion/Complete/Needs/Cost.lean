@@ -216,7 +216,7 @@ theorem reads_length_le (p : Plan) (w : Array K) : (p.reads w).length ≤ 40 * (
   omega
 
 /-- **The deployments' reads are at most `120` bytes**, given `Deployed`. -/
-theorem readsOf_length (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (b : B0) :
+theorem readsOf_length (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (b : B0) :
     (readsOf d b).length ≤ 120 := by
   have h := reads_length_le (planAt d.fold d.pi1Shape programIv b.1.pi1) (wOf d b)
   have hr : (adapt (planAt d.fold d.pi1Shape programIv b.1.pi1).layout).reads = List.replicate 3 .hash :=
@@ -227,7 +227,7 @@ theorem readsOf_length (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d 
 /-! ## The verifier's calls -/
 
 /-- **π2's verifier on a claim of π2's form makes at most `2^6` calls**, given `Deployed`. -/
-theorem verify_cost (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (st : Setup)
+theorem verify_cost (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (st : Setup)
     {claim stream : Bytes} (hc : claim.length = claimBytesLen) :
     ((instanceAt d st).verifyWith Rpm.queryPermutation claim stream).QueryCostAtMost Rpm.permutationCallCost
       (2 ^ 6) := by

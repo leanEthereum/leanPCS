@@ -34,7 +34,7 @@ abbrev checkCalls : ℕ := 2 ^ 6 + (6 * LeanPcs.verifierCallBound + 0)
 
 set_option maxHeartbeats 4000000 in
 /-- **The frame check's calls**: π2's verifier, then leanPCS's on each opening. -/
-theorem checkT_cost (hd : Deployed) (hdd : d ∈ deployments .values) (st : Setup) (att : Security.Frame.Attempt)
+theorem checkT_cost (hd : Deployed .values) (hdd : d ∈ deployments .values) (st : Setup) (att : Security.Frame.Attempt)
     (hl : att.openings.length ≤ 6) :
     (checkTWith Rpm.queryPermutation d st att).QueryCostAtMost Rpm.permutationCallCost checkCalls := by
   have hreads : (instanceAt d st).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd st.pi1
@@ -96,7 +96,7 @@ abbrev after0Calls : ℕ := LeanPcs.VCalls.blocks 124 + (2 ^ 40 +
 
 set_option maxHeartbeats 8000000 in
 /-- **π2's prover and the frame check**, after π1's proof. -/
-theorem after0_cost (hd : Deployed) (hdd : d ∈ deployments .values) (b : B0) (hb : PreOk3 b) :
+theorem after0_cost (hd : Deployed .values) (hdd : d ∈ deployments .values) (b : B0) (hb : PreOk3 b) :
     CostE (after0 d b) after0Calls := by
   have hfold : (instOf d b).spec.fold = .values := hd.fold d hdd b.1.pi1
   have hrow : (instOf d b).circuit.logRow = 3 := hd.logRow d hdd b.1.pi1
@@ -133,7 +133,7 @@ theorem after0_cost (hd : Deployed) (hdd : d ∈ deployments .values) (b : B0) (
 
 set_option maxHeartbeats 4000000 in
 /-- **The staged experiment's calls**: at most `Q + 2^62`, given `Pi1Honest` and `Deployed`. -/
-theorem costN (hp : Pi1Honest) (hd : Deployed) : CostN := by
+theorem costN (hp : Pi1Honest) (hd : Deployed .values) : CostN := by
   intro d hdd program adversary Q hb
   have h := costE_bind_always (pre0_cost hp d program hb.1) (alwaysOk_pre0_three d hp program adversary)
     fun b hb' ↦ after0_cost d hd hdd b hb'
@@ -146,7 +146,7 @@ theorem costN (hp : Pi1Honest) (hd : Deployed) : CostN := by
 `Pi1Honest` and `Deployed`: the honest run's three bounds proved (`openNeeds`, `chainNeeds_of` with `costN`,
 `neverNeeds`). -/
 theorem completeness_holds (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed) : CompletenessWith .values proposedBound :=
+    (hp : Pi1Honest) (hd : Deployed .values) : CompletenessWith .values proposedBound :=
   completeness_with hw ha hp hd (openNeeds hp hd) (chainNeeds_of hd (costN hp hd)) (neverNeeds hd)
 
 end Recursion.Complete

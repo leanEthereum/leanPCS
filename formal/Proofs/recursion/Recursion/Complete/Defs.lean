@@ -11,8 +11,8 @@ public import Recursion.Natural
   of its commitments and openings within `2^32`, on every path of the model a proof it makes has three openings, and
   at every permutation `g` a proof it makes has three openings, each claim well-formed and accepted by leanPCS's
   verifier at `g`.
-* **`Deployed`**: what the deployments' circuits are at every π1 setup commitment: `Pi2.Sound.Facts` (as soundness
-  takes it), rows below `32` (the fold values), three reads, each a claim's hash.
+* **`Deployed fold`**: what the deployments' circuits of a fold are at every π1 setup commitment: `Pi2.Sound.Facts`
+  (as soundness takes it), the fold and its rows, three reads, each a claim's hash.
 * **`CompletenessWith bound`**: `Security.Recursion.Completeness`'s statement at a bound
   (`completeness_iff`: at `Security.Recursion.completenessBound` it is that statement).
 -/
@@ -53,13 +53,15 @@ structure Pi1Honest : Prop where
       proof.openings.length = 3 ∧ ∀ o ∈ proof.openings, Spec.Frame.wellFormed o.1 = true ∧
         Id.run (LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Spec.Frame.logInvRate o.1 o.2) = true
 
-/-- **The deployments' circuits** at every π1 setup commitment: the facts soundness takes (`Pi2.Sound.Facts`), the
-fold values in rows of 8, three reads, each a claim's hash. -/
-structure Deployed : Prop where
-  facts : ∀ d ∈ deployments .values, ∀ st : Setup, Pi2.Sound.Facts (instanceAt d st)
-  fold : ∀ d ∈ deployments .values, ∀ s : LeanPcs.Commitment, (VerifierSpec.of (circuitAt d s)).fold = .values
-  reads : ∀ d ∈ deployments .values, ∀ s : LeanPcs.Commitment, (circuitAt d s).reads = List.replicate 3 .hash
-  logRow : ∀ d ∈ deployments .values, ∀ s : LeanPcs.Commitment, (VerifierSpec.of (circuitAt d s)).logRow = 3
+/-- **The deployments' circuits of a fold** at every π1 setup commitment: the facts soundness takes
+(`Pi2.Sound.Facts`), the fold, its rows (`Pi2.Sound.foldLogRow`: 8 for the fold values, 32 for the block fold), three
+reads, each a claim's hash. -/
+structure Deployed (F : Fold) : Prop where
+  facts : ∀ d ∈ deployments F, ∀ st : Setup, Pi2.Sound.Facts (instanceAt d st)
+  fold : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment, (VerifierSpec.of (circuitAt d s)).fold = F
+  reads : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment, (circuitAt d s).reads = List.replicate 3 .hash
+  logRow : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment,
+    (VerifierSpec.of (circuitAt d s)).logRow = Pi2.Sound.foldLogRow F
 
 /-- **The recursion's completeness at a bound**: `Security.Recursion.Completeness`'s statement with `bound fold Q` for
 `completenessBound fold Q`. -/

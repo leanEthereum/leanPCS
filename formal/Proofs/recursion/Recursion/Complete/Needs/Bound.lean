@@ -139,7 +139,7 @@ theorem proposedBound_big (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ proposedBound Q
 /-- **The recursion's completeness at D8t at `proposedBound`**, from the witness's and the algebra's facts,
 `Pi1Honest`, `Deployed` and the three events' bounds. -/
 theorem completeness_with (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed) (ho : OpenNeeds) (hc : ChainNeeds) (hn : NeverNeeds) :
+    (hp : Pi1Honest) (hd : Deployed .values) (ho : OpenNeeds) (hc : ChainNeeds) (hn : NeverNeeds) :
     CompletenessWith .values proposedBound :=
   completeness_of_needs hw ha hp hd (needs_of hp ho hc hn) proposedBound_big
 

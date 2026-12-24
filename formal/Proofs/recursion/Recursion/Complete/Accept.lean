@@ -196,7 +196,7 @@ theorem shape_valid {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) : (⟨n, Frame.log
 one, a choice in scope, π1's proof made (π1's Fiat–Shamir Keccak-f[1600]) with π1's recorded graph returning its
 claims, π2's proof made: the traced frame check draws a head, and accepts unless its `α` is in `alphaBad`. -/
 theorem honest_accepts (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
+    (hp : Pi1Honest) (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
     (g : KeccakState → KeccakState) (program : Spec.KeccakVm.Program) (st : Setup)
     {sc : LeanPcs.Prover.Committed (circuitAt d st.pi1).setupShape}
     (hsc : Id.run (LeanPcs.Prover.commit (M := Id) g (circuitAt d st.pi1).setupShape

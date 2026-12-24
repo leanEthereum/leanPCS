@@ -169,7 +169,7 @@ def Zero (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (o : 
 set_option maxHeartbeats 1000000 in
 /-- **The honest frame is never rejected for no reason.** -/
 theorem zero (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values) (hp : Pi1Honest)
-    (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
+    (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ)
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) (hQs : Q < 2 ^ 200) :
     Rpm.Pr (Rpm.run (expT d program adversary)) (Zero d program) = 0 := by

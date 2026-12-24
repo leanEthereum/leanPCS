@@ -19,7 +19,7 @@ namespace Recursion.Complete
 open Security.Recursion Spec Spec.Pi2
 
 /-- **The deployments' circuit facts** from `setupCheck` at every π1 setup commitment. -/
-theorem deployed_of (h : ∀ d ∈ deployments .values, ∀ s, Pi2.Sound.setupCheck d s = true) : Deployed := by
+theorem deployed_of (h : ∀ d ∈ deployments .values, ∀ s, Pi2.Sound.setupCheck d s = true) : Deployed .values := by
   have hl : ∀ d ∈ deployments .values, ∀ s : LeanPcs.Commitment,
       (VerifierSpec.of (circuitAt d s)).fold = .values ∧ (circuitAt d s).reads = List.replicate 3 .hash ∧
         (VerifierSpec.of (circuitAt d s)).logRow = 3 := by

@@ -134,7 +134,7 @@ theorem instanceAt_circuit (d : Spec.Recursion.Deployment) (st : Setup) :
 
 set_option maxHeartbeats 4000000 in
 /-- **The setup always has commitments**, given `Deployed`. -/
-theorem always_setup (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
+theorem always_setup (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
     (program : Spec.KeccakVm.Program) : Always (setup d program) fun o ↦ o.isSome := by
   unfold setup
   refine always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (shape := Spec.Pi1.setupShape d.pi1Shape)
@@ -175,7 +175,7 @@ theorem not_neverEv_made {d : Spec.Recursion.Deployment} {program : Spec.KeccakV
     cases h
 
 /-- **Before π2's prover**, no stop of `NeverEv`. -/
-theorem alwaysE_pre0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
+theorem alwaysE_pre0 (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
     (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     AlwaysE (pre0 d program adversary) fun o ↦ ¬ NeverEv d program o := by
   unfold pre0
@@ -197,7 +197,7 @@ theorem alwaysE_pre0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d �
 
 set_option maxHeartbeats 8000000 in
 /-- **π2's prover and the frame check**: no stop of `NeverEv`, and a proof made with no stop. -/
-theorem always_after0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
+theorem always_after0 (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values)
     (program : Spec.KeccakVm.Program) (b : B0) :
     Always (after0 d b).run fun r ↦ ¬ NeverEv d program (mergeE r) := by
   have hf := hd.facts d hdd b.1
@@ -230,7 +230,7 @@ theorem always_after0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d �
   exact alwaysN_bind (Q := Q) (alwaysE_lift _ _) fun _ ↦ not_neverEv_made rfl rfl
 
 /-- **The stops that never happen have probability zero**, given `Deployed`. -/
-theorem neverNeeds (hd : Deployed) : NeverNeeds := by
+theorem neverNeeds (hd : Deployed .values) : NeverNeeds := by
   intro d hdd program adversary Q _
   refine le_antisymm ((PcsUse.Pr_run_le_of_always (P := fun o ↦ ¬ NeverEv d program o) (q := fun _ ↦ False)
     (always_map ?_)

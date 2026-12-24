@@ -99,7 +99,7 @@ theorem HitV.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c 
     h0'.mono h, hch.mono h, hv⟩
 
 /-- **The staged experiment's chain events are capacity collisions or fresh bad answers of its record.** -/
-theorem alwaysR_chain (hd : Deployed) (hdd : d ∈ deployments .values)
+theorem alwaysR_chain (hd : Deployed .values) (hdd : d ∈ deployments .values)
     (adversary : Setup → Rpm.Comp CompletenessChoice) :
     AlwaysR (expN d program adversary) fun r T ↦
       ChainEv d program (mergeE r) → PcsUse.CapBad T ∨ FreshBad (rBad d program) T := by
@@ -129,7 +129,7 @@ theorem alwaysR_chain (hd : Deployed) (hdd : d ∈ deployments .values)
   · exact hno.2 h'
 
 /-- **The staged experiment's chain events, recorded.** -/
-theorem always_chain (hd : Deployed) (hdd : d ∈ deployments .values)
+theorem always_chain (hd : Deployed .values) (hdd : d ∈ deployments .values)
     (adversary : Setup → Rpm.Comp CompletenessChoice) :
     Always (recorded (gameN d program adversary)) fun p ↦ ChainEv d program p.1 →
       PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨ FreshBad (rBad d program) (LeanPcs.commitQueries p.2) := by
@@ -161,7 +161,7 @@ theorem chainArith (q : ℚ) (hq : 0 ≤ q) :
 set_option exponentiation.threshold 1024 in
 /-- **`ChainNeeds`**, from `Deployed` and the staged experiment's calls: capacity collisions (`PcsUse.capBad_le`) and
 fresh answers in `rBad` (`PcsUse.fresh_le`). -/
-theorem chainNeeds_of (hd : Deployed) (hcost : CostN) : ChainNeeds := by
+theorem chainNeeds_of (hd : Deployed .values) (hcost : CostN) : ChainNeeds := by
   intro d hdd program adversary Q hb
   have hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.circuitAt d s)).card ≤ 2 ^ 26 := fun s ↦
     have hf := hd.facts d hdd ⟨s, default, default⟩

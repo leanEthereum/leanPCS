@@ -178,7 +178,7 @@ abbrev midWCalls : ℕ := (LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCa
   (2 ^ 40 + ((LeanPcs.VCalls.blocks 96 + LeanPcs.VCalls.blocks 248) + (2 ^ 6 + (2 ^ 40 + 0))))
 
 set_option maxHeartbeats 4000000 in
-theorem midW_cost (hd : Deployed) (hdd : d ∈ deployments .values) (x : B1) (hx : PreW x) (c : LeanPcs.Commitment) :
+theorem midW_cost (hd : Deployed .values) (hdd : d ∈ deployments .values) (x : B1) (hx : PreW x) (c : LeanPcs.Commitment) :
     (midW d x c).run.QueryCostAtMost Rpm.permutationCallCost midWCalls := by
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
     ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
@@ -196,7 +196,7 @@ theorem midW_cost (hd : Deployed) (hdd : d ∈ deployments .values) (x : B1) (hx
 
 set_option maxHeartbeats 4000000 in
 /-- **`W`'s opening is refused** with probability at most leanPCS's completeness bound. -/
-theorem pr_wProve_le (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
+theorem pr_wProve_le (hp : Pi1Honest) (hd : Deployed .values) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .wProve) ≤
       LeanPcs.completenessBound (Q + 2 ^ 62) := by
@@ -303,7 +303,7 @@ abbrev preSCalls : ℕ := 2 ^ 40 + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + L
   (2 ^ 40 + ((LeanPcs.VCalls.blocks 96 + LeanPcs.VCalls.blocks 248) + (2 ^ 6 + 0))))
 
 set_option maxHeartbeats 4000000 in
-theorem preS_cost (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
+theorem preS_cost (hp : Pi1Honest) (hd : Deployed .values) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preS d program adversary)
@@ -331,7 +331,7 @@ theorem midS_cost (y : SPre d) (c : LeanPcs.Commitment) :
 
 set_option maxHeartbeats 4000000 in
 /-- **The setup's opening is refused** with probability at most leanPCS's completeness bound. -/
-theorem pr_sProve_le (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
+theorem pr_sProve_le (hp : Pi1Honest) (hd : Deployed .values) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .sProve) ≤
       LeanPcs.completenessBound (Q + 2 ^ 62) := by
@@ -426,7 +426,7 @@ theorem alwaysE_preQ (program : Spec.KeccakVm.Program) (adversary : Setup → Rp
 def PreQ (y : QPre d) : Prop := PreOk y.1 ∧ ChanOk 0 y.2.2.2
 
 set_option maxHeartbeats 4000000 in
-theorem alwaysOk_preQ (hd : Deployed) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
+theorem alwaysOk_preQ (hd : Deployed .values) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (preQ d program adversary) (PreQ d) := by
   unfold preQ
   refine alwaysOk_bind (alwaysOk_preW d program adversary) fun x hx ↦ ?_
@@ -461,7 +461,7 @@ abbrev midQCalls : ℕ := (LeanPcs.VCalls.blocks 96 + LeanPcs.VCalls.blocks 248)
   (2 ^ 6 + (2 ^ 40 + (2 ^ 60 + (2 ^ 60 + 0))))
 
 set_option maxHeartbeats 4000000 in
-theorem preQ_cost (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
+theorem preQ_cost (hp : Pi1Honest) (hd : Deployed .values) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preQ d program adversary)
@@ -474,7 +474,7 @@ theorem preQ_cost (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .val
   exact costE_bind (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _) fun _ ↦ costE_pure _ 0
 
 set_option maxHeartbeats 4000000 in
-theorem midQ_cost (hd : Deployed) (hdd : d ∈ deployments .values) (y : QPre d) (hy : PreQ d y)
+theorem midQ_cost (hd : Deployed .values) (hdd : d ∈ deployments .values) (y : QPre d) (hy : PreQ d y)
     (c : LeanPcs.Commitment) : (midQ d y c).run.QueryCostAtMost Rpm.permutationCallCost midQCalls := by
   have hfold : (instOf d y.1).spec.fold = .values := hd.fold d hdd y.1.1.pi1
   have hrow : (instOf d y.1).circuit.logRow = 3 := hd.logRow d hdd y.1.1.pi1
@@ -488,7 +488,7 @@ theorem midQ_cost (hd : Deployed) (hdd : d ∈ deployments .values) (y : QPre d)
 
 set_option maxHeartbeats 4000000 in
 /-- **`Q`'s opening is refused** with probability at most leanPCS's completeness bound. -/
-theorem pr_qProve_le (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
+theorem pr_qProve_le (hp : Pi1Honest) (hd : Deployed .values) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .qProve) ≤
       LeanPcs.completenessBound (Q + 2 ^ 62) := by
@@ -516,7 +516,7 @@ end Q
 /-! ## The three openings -/
 
 /-- **π2's openings refused**: at most three times leanPCS's completeness bound, given `Pi1Honest` and `Deployed`. -/
-theorem openNeeds (hp : Pi1Honest) (hd : Deployed) : OpenNeeds := by
+theorem openNeeds (hp : Pi1Honest) (hd : Deployed .values) : OpenNeeds := by
   intro d hdd program adversary Q hb
   have hw := pr_wProve_le d hp hd hdd program adversary Q hb
   have hs := pr_sProve_le d hp hd hdd program adversary Q hb
