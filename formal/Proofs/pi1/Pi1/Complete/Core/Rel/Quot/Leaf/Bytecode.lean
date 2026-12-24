@@ -16,8 +16,6 @@ arguments).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -119,7 +117,7 @@ theorem bcPiece_spec {lb : ℕ} (hlb : lb ≤ basisSize) {slots : ℕ → Array 
     split_ifs with h2
     · exact htwo.symm
     · rw [getD_map_of_lt _ _ 0 #[] (by simpa using hs), List.getD_eq_getElem?_getD, List.getElem?_range hs]
-      simp only [Option.getD_some, if_neg h2]
+      simp only [Option.getD_some, ite_eq_right h2]
       exact ofK_valuesOnK hlb _ (hsz s hs) hdiv hlt hi
   rw [bytecodePrint_congr w β (hslot _ _ (ofK_valuesOnK hlb _ hfin hdiv hlt hi).symm),
     bytecodePrint_congr w β (hslot 1 1 Polynomial.eval_one), blockPoly_valuesOnE hlb hpos hdiv hlt hi]

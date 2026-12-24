@@ -14,8 +14,6 @@ variable shifted (`shift_spec`).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset
 
@@ -100,7 +98,7 @@ def shiftStep (delta : Array K) (cur : Array E) (l : ℕ) : Array E :=
 def qsh (delta : Array K) (j k : ℕ) : E := (if k.testBit j then 1 else 0) + ofK (delta.getD j 0)
 
 theorem testBit_low {l j m c : ℕ} (hc : c < 2 ^ l) (hj : j < l) : (c + 2 ^ l * m).testBit j = c.testBit j := by
-  rw [add_comm, Nat.testBit_two_pow_mul_add m hc j, if_pos hj]
+  rw [add_comm, Nat.testBit_two_pow_mul_add m hc j, ite_eq_left hj]
 
 /-- **The shift's invariant** after the low `l` variables. -/
 theorem shift_spec (delta : Array K) (folded : Array E) {e : ℕ} (hsz : folded.size = 2 ^ e) :
@@ -193,12 +191,12 @@ theorem shift_spec (delta : Array K) (folded : Array E) {e : ℕ} (hsz : folded.
     by_cases hb : k / 2 ^ l % 2 = 1
     · have hb1 : k.testBit l = true := by rw [hbit]; simp [hb]
       have hcond : ¬ (k % (2 * 2 ^ l) < 2 ^ l) := by rw [hmod2, hb]; omega
-      rw [if_neg hcond, hb1]
+      rw [ite_eq_right hcond, hb1]
       simp only [↓reduceIte]
       linear_combination (-LO) * two_eq_zero_E
     · have hb0 : k.testBit l = false := by rw [hbit]; simp [hb]
       have hcond : k % (2 * 2 ^ l) < 2 ^ l := by rw [hmod2, show k / 2 ^ l % 2 = 0 by omega]; omega
-      rw [if_pos hcond, hb0]
+      rw [ite_eq_left hcond, hb0]
       simp only [Bool.false_eq_true, ↓reduceIte, zero_add]
       ring
 
@@ -250,7 +248,7 @@ theorem mleE_bits (v : ℕ → E) (n : ℕ) {i : ℕ} (hi : i < 2 ^ n) :
   rw [Finset.sum_eq_single i]
   · rw [Finset.prod_eq_one, mul_one]
     intro j _
-    rcases hb : i.testBit j with _ | _ <;> simp [hb, CharTwo.add_self_eq_zero]
+    rcases hb : i.testBit j with _ | _ <;> simp [hb]
   · intro k hk hne
     obtain ⟨j, hj⟩ : ∃ j < n, k.testBit j ≠ i.testBit j := by
       by_contra hc

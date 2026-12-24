@@ -22,7 +22,6 @@ whose `q_flock` block is `z` (`ringInnerHolds_honest`, `RingInnerHolds` of `Pi1.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -189,7 +188,7 @@ theorem ringInner_block (L : StackLayout) (rm : List E) (V n off : ℕ) (MP p : 
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, List.getD_cons_zero]
     rw [contrib_row _ _ _ _ _ _ _ (fun j h ↦ by cases h)]
     simp only [rowVal, ↓reduceIte, partSum, hlimbs, List.map_cons, List.map_nil, List.sum_cons,
-      List.sum_nil, add_zero, limbVal_eq, limbSc, one_mul]
+      List.sum_nil, add_zero, limbVal_eq, one_mul]
     rw [hlv, hMPt]
     have hopr : (opr (bitsE u V)).take n = ((bitsE u V).take n).map (1 + ·) := by
       simp only [opr, List.map_take]

@@ -21,7 +21,6 @@ distinct blocks are disjoint.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble
 

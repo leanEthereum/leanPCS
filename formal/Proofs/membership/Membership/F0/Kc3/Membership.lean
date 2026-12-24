@@ -17,7 +17,6 @@ pair, its sibling and direction being `257` new inputs. `spec_levels`: `n` level
 -/
 
 set_option maxRecDepth 10000
-set_option linter.deprecated false
 
 namespace Membership.F0.Kc3Circuit
 
@@ -118,10 +117,10 @@ theorem spec_levelTail {node sibling : Array Src} {direction : Src} {b : Builder
     rw [array_append_getD]
     simp only [List.size_toArray, List.length_map, hlen, pairBits]
     by_cases h : p < 256
-    · simp only [h, if_true]
+    · simp only [h, ite_true]
       rw [toArray_getD_of_lt (lr.map Prod.fst) _ _ (by simp [hlen, h])]
       simpa using (hlr p (by omega)).1
-    · simp only [h, if_false]
+    · simp only [h, ite_false]
       rw [toArray_getD_of_lt (lr.map Prod.snd) _ _ (by simp [hlen]; omega)]
       simpa using (hlr (p - 256) (by omega)).2
   refine (spec_keccak256Block true hg2.wf (fun p hp => (hmsg p hp).2.1) (fun _ p hp => (hmsg p (by omega)).1 trivial)).mono
@@ -261,11 +260,11 @@ theorem spec_levels (s : Secret) (hsib : ∀ i < depth, (s.siblings.getD i []).l
     -- the inputs of the first `n` levels are where they were
     have hsize : bn.inputs.size = b.inputs.size + 257 * n := by rw [hL, Array.size_append, hLs]
     have hget : ∀ q < bn.inputs.size, (runB (level nd) bn).2.inputs.getD q 0 = bn.inputs.getD q 0 := by
-      intro q hq; rw [inp2, array_append_getD, if_pos hq]
+      intro q hq; rw [inp2, array_append_getD, ite_eq_left hq]
     have hnew : ∀ p < 257, (runB (level nd) bn).2.inputs.getD (b.inputs.size + 257 * n + p) 0 =
         bn.rows.size + p := by
       intro p hp
-      rw [inp2, array_append_getD, if_neg (by omega), map_range_getD _ _ _ _ (by omega)]
+      rw [inp2, array_append_getD, ite_eq_right (by omega), map_range_getD _ _ _ _ (by omega)]
       omega
     have hin' : LevelInputs s v bn.inputs b.inputs.size n := by
       intro i hi
@@ -288,7 +287,7 @@ theorem spec_levels (s : Secret) (hsib : ∀ i < depth, (s.siblings.getD i []).l
     split
     · rename_i hd
       refine pair_bits _ _ hsl hpl _ (fun p hp => ?_) k hk
-      simp only [pairBits, hd, if_true]
+      simp only [pairBits, hd, ite_true]
       split
       · exact hS p (by omega)
       · exact hnode' _ (by omega)
@@ -329,7 +328,7 @@ theorem constantBlock_read (byte : UInt8) (v : Nat → Bool) (q : Nat) (hq : q <
     read v ((constantBlock byte).getD q .zero) = bitOf (List.replicate 32 byte) q := by
   simp only [constantBlock]
   rw [map_range_getD _ _ _ _ hq]
-  simp only [bitOf, List.getD_eq_getElem?_getD, List.getElem?_replicate, show q / 8 < 32 by omega, if_true,
+  simp only [bitOf, List.getD_eq_getElem?_getD, List.getElem?_replicate, show q / 8 < 32 by omega, ite_true,
     Option.getD_some]
   split <;> simp_all
 
@@ -404,7 +403,7 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
   have hdummy : ∀ i < depth, ((List.replicate 32 (List.replicate 32 (0 : UInt8))).getD i []).length = 32 :=
     fun i hi => by
       simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate, show i < 32 by unfold depth at hi; omega,
-        if_true, Option.getD_some, List.length_replicate]
+        ite_true, Option.getD_some, List.length_replicate]
   obtain ⟨e4, w4, z4, ⟨L, hL, hLs⟩, val4, -⟩ := spec_levels ⟨[], List.replicate 32 (List.replicate 32 0), 0⟩
     hdummy (fun _ => False) depth (Nat.le_refl _) leaf (List.replicate 32 0) b3 hg3.wf (by simp) hleafv
     (fun _ _ h => h.elim)
@@ -420,7 +419,7 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
   -- the semantics
   have hx : ∀ k < 256, read v (x.getD k .zero) = bitOf s.x k := by
     intro k hk
-    rw [hxv k hk, read_row, ← hin.1 k hk, hL, array_append_getD, if_pos (by omega), hin3,
+    rw [hxv k hk, read_row, ← hin.1 k hk, hL, array_append_getD, ite_eq_left (by omega), hin3,
       map_range_getD _ _ _ _ hk]
   have hpair : ∀ (byte : UInt8) (out : Array Src) (b : Builder), (∀ k < 256, Out True
       (fun v => PcsCircuit.KeccakBits.hash (fun p => read v ((x ++ constantBlock byte).getD p .zero)) k) (out.getD k .zero) b) →

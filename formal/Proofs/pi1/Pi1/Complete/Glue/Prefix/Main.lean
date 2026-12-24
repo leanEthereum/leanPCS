@@ -26,7 +26,6 @@ the trace's shape are the deployment's, `Prefix.Congr`).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Glue
 

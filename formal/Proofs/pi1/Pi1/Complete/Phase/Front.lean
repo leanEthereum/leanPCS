@@ -23,7 +23,6 @@ import all Init.Data.String.Pattern.String
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
@@ -67,7 +66,7 @@ theorem c2Of_chunks {trace : Trace} {program : Spec.KeccakVm.Program} {z : Array
   simp only [Function.comp_apply, Prod.mk.injEq, true_and]
   unfold leafCount
   rcases hb : block.leaves with _ | _ | t | _ <;>
-    simp [hb, memoryLeafQuotient, bytecodeLeafQuotient, tableLeafQuotient, prefixQuotient, quotientOn]
+    simp [memoryLeafQuotient, bytecodeLeafQuotient, tableLeafQuotient, prefixQuotient, quotientOn]
 
 theorem heap_congr {s t : Shape} (h1 : s.logMemory = t.logMemory) (h2 : s.logBytecode = t.logBytecode)
     (h3 : s.heights = t.heights) : s.heap = t.heap := by

@@ -16,8 +16,6 @@ product's inverse, nonzero on every row, `N` vanishes on `V_r` and the quotient 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 

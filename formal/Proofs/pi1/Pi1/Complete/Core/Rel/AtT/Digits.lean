@@ -20,7 +20,6 @@ column of novel coefficients `v` read at a point `p` is the multilinear `novelE 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Finset Polynomial QuotientSecurity
 

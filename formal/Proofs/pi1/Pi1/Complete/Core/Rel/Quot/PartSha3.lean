@@ -19,7 +19,6 @@ offset; on a piece's coset `y(ω_(first+i)) = δ + bits(i)` and `shiftedCube` co
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 

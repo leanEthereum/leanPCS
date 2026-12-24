@@ -387,7 +387,6 @@ theorem ObsEq.nextScalars_bind {γ : Type} (n : Nat) {g h : List E → ChannelM 
 
 /-! ## The link -/
 
-set_option linter.unusedSimpArgs false in
 
 theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List E) :
     ObsEq (Spec.Pi1.reduce (S := E) (M := ChannelM m) shape pw) (runW (prog shape pw) (layout shape)) := by
@@ -396,7 +395,7 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
   simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq,
     zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
     tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq, combine_eq, target_eq,
-    batch_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left]
+    batch_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, bind_map_left]
   unfold runW
   rw [prog_rounds, rounds_eq, runRoundsW_cons]
   simp only [List.length_nil, bind_assoc]
@@ -458,7 +457,7 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
       List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc).length = c2Round shape := by
     simp [hzc, hlc]; omega
   rw [hl1, readRound_root _ _ _ _ (layout_c2 shape).1]
-  simp only [(layout_c2 shape).2.1, (layout_c2 shape).2.2, show Spec.Pi1.kBits + 1 - Spec.Pi1.kBits = 1 from rfl,
+  simp only [(layout_c2 shape).2.1, (layout_c2 shape).2.2,
     show Spec.Pi1.kBits = 64 from rfl, show (64 : Nat) + 1 - 64 = 1 from rfl, nextScalars_one, bind_map_left, bind_assoc, pure_bind, Draw.run]
   refine ObsEq.nextScalars_bind 64 fun slices hsl ↦ ?_
   rw [requireZero_bind]
@@ -592,7 +591,7 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
   simp only [finalE, mainRelsE, heapRelationsE, hr0', hr2, hrv, hdr, hfp, hi, ho, hs1, hs2, hfr, hd7, Option.getD_some,
     heapFold_snd, ← leafChunksOf_eq, Array.empty_append, List.toList_toArray, hbv, List.map_map,
     List.getD_cons_succ, List.getD_cons_zero]
-  simp only [heapBlockStepE_fields, finalE.valsChalOf, Function.comp_def, List.headD_cons, Prod.mk.eta, List.map_id'',
+  simp only [heapBlockStepE_fields, finalE.valsChalOf, Function.comp_def, List.headD_cons, Prod.mk.eta,
     List.map_id']
 
 /-- **π1-rec4's verifier runs as its chain program**, at the reference shapes (128 and 8 signatures): `reduce` is

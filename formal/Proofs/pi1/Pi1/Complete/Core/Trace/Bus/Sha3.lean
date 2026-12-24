@@ -14,7 +14,6 @@ machine checks canonical (its `y²` limb zero, the lone lane-16 cell's `y` limb 
 
 @[expose] public section
 
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Trace.Bus
 
@@ -147,13 +146,13 @@ theorem sha3_zip {γ : Type} {fp om0 om1 om2 om3 otail ocap oout : K} {rs : List
       (List.range 13).map (fun c ↦ F (fp * sha3InOffset om0 om1 om2 om3 otail ocap c, rs.getD c default)) ++
         (List.range 13).map (fun c ↦ F (fp * sha3OutOffset oout c, rs.getD (13 + c) default)) := by
   conv_lhs => rw [← List.take_append_drop 13 rs]
-  rw [sha3Addrs, show stateCells = 13 from rfl, List.zip_append (by simp [stateCells, h]), List.map_append,
+  rw [sha3Addrs, show stateCells = 13 from rfl, List.zip_append (by simp [h]), List.map_append,
     zip_map_range _ _ _ (by simp [h]), zip_map_range _ _ _ (by simp [h])]
   congr 1
   · apply List.map_congr_left
     intro c hc
     rw [List.mem_range] at hc
-    simp [List.getD_eq_getElem?_getD, List.getElem?_take, hc]
+    simp [List.getD_eq_getElem?_getD, hc]
   · apply List.map_congr_left
     intro c hc
     simp [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm]
@@ -179,7 +178,7 @@ theorem sha3_bus (program : Program) {i : ℕ} {om0 om1 om2 om3 otail ocap oout 
   have rbc : R 85 = bc := by rw [hRg, hBc]
   have hcIn : ∀ c < 13, ((rs.take stateCells).map (·.1)).getD c 0 = (rs.getD c default).1 := by
     intro c hc
-    simp [List.getD_eq_getElem?_getD, List.getElem?_take, stateCells, hc, List.getElem?_eq_getElem
+    simp [List.getD_eq_getElem?_getD, stateCells, hc, List.getElem?_eq_getElem
       (show c < rs.length by omega)]
   have hcOut : ∀ c < 13, ((rs.drop stateCells).map (·.1)).getD c 0 = (rs.getD (13 + c) default).1 := by
     intro c hc
@@ -226,7 +225,7 @@ theorem sha3_bus (program : Program) {i : ℕ} {om0 om1 om2 om3 otail ocap oout 
   · have h := rowTuples_eq ⟨5, by decide⟩ true row.toArray hsize
     simp only [↓reduceIte] at h
     rw [h, memPush, sha3_zip hlen]
-    simp only [rawSide, ce, ↓reduceIte, List.map_append, List.map_cons, List.map_nil, List.map_map,
+    simp only [rawSide, ce, ↓reduceIte, List.map_append, List.map_cons, List.map_map,
       Function.comp_def, List.cons_append, List.nil_append]
     have h3 := hmem 1
     rw [kc_one] at h3
@@ -241,7 +240,7 @@ theorem sha3_bus (program : Program) {i : ℕ} {om0 om1 om2 om3 otail ocap oout 
   · have h := rowTuples_eq ⟨5, by decide⟩ false row.toArray hsize
     simp only [Bool.false_eq_true, ↓reduceIte] at h
     rw [h, memPull, sha3_zip hlen]
-    simp only [rawSide, ce, Bool.false_eq_true, ↓reduceIte, List.map_append, List.map_cons, List.map_nil,
+    simp only [rawSide, ce, Bool.false_eq_true, ↓reduceIte, List.map_append, List.map_cons,
       List.map_map, Function.comp_def, List.cons_append, List.nil_append]
     have h3 := hmem 0
     simp only [kc_zero, one_mul] at h3

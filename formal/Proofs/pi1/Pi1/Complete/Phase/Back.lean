@@ -24,7 +24,6 @@ public import Pi1.Complete.Core.Batch.Rounds
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 

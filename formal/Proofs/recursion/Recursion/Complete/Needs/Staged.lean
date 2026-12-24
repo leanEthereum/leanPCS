@@ -191,7 +191,6 @@ theorem proveWitnessWith_bind {β : Type} (inst : Instance) (claim reads : Bytes
   · simp only [pure_bind]
   simp only [pure_bind]
 
-set_option linter.unusedSimpArgs false in
 theorem honestWith_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (st : Setup)
     (choice : CompletenessChoice) :
     honestWith Rpm.queryPermutation d program st choice =
@@ -205,61 +204,60 @@ theorem honestWith_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
   · dsimp only
     unfold honestN Spec.Pi2.proveWith
     rcases hp : Spec.Pi2.publicInputOf (claimOf choice).bytes with _ | publicInput
-    · simp only [hp, pure_bind, ExceptT.run_throw, map_pure]
+    · simp only [pure_bind, ExceptT.run_throw, map_pure]
       rfl
-    · simp only [hp, after0]
+    · simp only [after0]
       rw [proveWitnessWith_bind]
-      simp only [liftM, bind_assoc, PcsUse.Honest.run_lift_bind, PcsUse.Honest.run_someOr_bind,
+      simp only [liftM, PcsUse.Honest.run_lift_bind, PcsUse.Honest.run_someOr_bind,
         map_bind]
       refine bind_congr fun seed ↦ ?_
       refine bind_congr fun ow ↦ ?_
       rcases ow with _ | wCom
-      · simp only [ExceptT.run_throw, map_pure]
+      · simp only [map_pure]
         rfl
       simp only [map_bind]
       refine bind_congr fun o ↦ ?_
       rcases o with _ | ⟨⟨alpha, gamma⟩, c1⟩
-      · simp only [ExceptT.run_throw, map_pure]
+      · simp only [map_pure]
         rfl
       simp only [map_bind]
       refine bind_congr fun oq ↦ ?_
       rcases oq with _ | qCom
-      · simp only [ExceptT.run_throw, map_pure]
+      · simp only [map_pure]
         rfl
       simp only [map_bind]
       refine bind_congr fun r ↦ ?_
       rcases r with _ | ⟨_, c2⟩
-      · simp only [ExceptT.run_throw, map_pure]
+      · simp only [map_pure]
         rfl
       simp only [map_bind]
       refine bind_congr fun ov ↦ ?_
       rcases ov with _ | reduced
-      · simp only [ExceptT.run_throw, map_pure]
+      · simp only [map_pure]
         rfl
       simp only [map_bind]
       refine bind_congr fun os ↦ ?_
       rcases os with _ | sCom
-      · simp only [ExceptT.run_throw, map_pure]
+      · simp only [map_pure]
         rfl
       simp only [map_bind]
       refine bind_congr fun o ↦ ?_
       rcases o with _ | pw
-      · simp only [ExceptT.run_throw, map_pure]
+      · simp only [map_pure]
         rfl
       simp only [map_bind]
       refine bind_congr fun o ↦ ?_
       rcases o with _ | ps
-      · simp only [ExceptT.run_throw, map_pure]
+      · simp only [map_pure]
         rfl
       simp only [map_bind]
       refine bind_congr fun o ↦ ?_
       rcases o with _ | pq
-      · simp only [ExceptT.run_throw, map_pure]
+      · simp only [map_pure]
         rfl
-      simp only [map_bind, map_pure]
+      simp only [map_bind]
       rfl
 
-set_option linter.unusedSimpArgs false in
 /-- The traced experiment is `expN0`'s outcome, read. -/
 theorem expT_eq_expN0 (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) :
@@ -296,7 +294,6 @@ def expN (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : ExceptT NOut Rpm.Comp NOut :=
   pre0 d program adversary >>= after0 d
 
-set_option linter.unusedSimpArgs false in
 theorem expN_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : expN d program adversary = expN0 d program adversary := by
   unfold expN pre0 expN0 honestS honestN

@@ -15,7 +15,6 @@ its push the same with count `1`, and the identity is the exact numerator's at `
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 
@@ -80,7 +79,7 @@ theorem bcPull_eq (W : Array E) (β fin : E) (slot : ℕ → E) :
   unfold bytecodePrint
   rw [show List.range 16 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] from rfl]
   simp only [List.foldl_cons, List.foldl_nil]
-  simp only [OfNat.ofNat_ne_zero, OfNat.zero_ne_ofNat, OfNat.ofNat_ne_one, Nat.succ_ne_self, ↓reduceIte,
+  simp only [↓reduceIte,
     show (0 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 2 by decide, show (3 : ℕ) ≠ 2 by decide, show (4 : ℕ) ≠ 2 by decide,
     show (5 : ℕ) ≠ 2 by decide, show (6 : ℕ) ≠ 2 by decide, show (7 : ℕ) ≠ 2 by decide, show (8 : ℕ) ≠ 2 by decide,
     show (9 : ℕ) ≠ 2 by decide, show (10 : ℕ) ≠ 2 by decide, show (11 : ℕ) ≠ 2 by decide,
@@ -95,7 +94,7 @@ theorem bcPrint_one (W : Array E) (β fin : E) (slot : ℕ → E) :
   unfold bytecodePrint
   rw [show List.range 16 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] from rfl]
   simp only [List.foldl_cons, List.foldl_nil]
-  simp only [OfNat.ofNat_ne_zero, OfNat.zero_ne_ofNat, OfNat.ofNat_ne_one, Nat.succ_ne_self, ↓reduceIte,
+  simp only [↓reduceIte,
     show (0 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 2 by decide, show (3 : ℕ) ≠ 2 by decide, show (4 : ℕ) ≠ 2 by decide,
     show (5 : ℕ) ≠ 2 by decide, show (6 : ℕ) ≠ 2 by decide, show (7 : ℕ) ≠ 2 by decide, show (8 : ℕ) ≠ 2 by decide,
     show (9 : ℕ) ≠ 2 by decide, show (10 : ℕ) ≠ 2 by decide, show (11 : ℕ) ≠ 2 by decide,

@@ -18,7 +18,6 @@ than the whole blocks of the message (`padding320_pad_length`).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Bad
 

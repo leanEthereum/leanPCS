@@ -27,7 +27,6 @@ scope whose challenges at `g` are not degenerate, the honest tail at `g` accepts
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 

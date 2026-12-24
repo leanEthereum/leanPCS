@@ -20,8 +20,6 @@ the heap's `2^r` values at the block's positions) and in columns' polynomials (`
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -71,7 +69,7 @@ theorem blockPoly_eval {r : ℕ} (hr : r ≤ basisSize) {heap : Array E} {pos : 
   have := nov_coefficientsE hr 0 _ (size_extract_block h) hi
   rw [zero_add] at this
   rw [this, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_extract,
-    if_pos (by rw [Nat.min_eq_left h]; omega)]
+    ite_eq_left (by rw [Nat.min_eq_left h]; omega)]
 
 /-- **`valuesOnE`'s entries of the block's coefficients** are `R`'s values. -/
 theorem blockPoly_valuesOnE {r : ℕ} (hr : r ≤ basisSize) {heap : Array E} {pos : ℕ} (h : pos + 2 ^ r ≤ heap.size)

@@ -32,7 +32,6 @@ probability zero):
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 

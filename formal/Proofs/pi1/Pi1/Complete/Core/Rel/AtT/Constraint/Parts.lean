@@ -22,7 +22,6 @@ public import Pi1.Complete.Core.Rel.Quot.Part
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 
@@ -70,11 +69,11 @@ theorem foldl_copies (gamma : E)
     rw [List.foldl_cons, hf]
     cases hk : keccakSlot name with
     | none =>
-      simp only [hk]
+      simp only
       rw [foldl_copies gamma f hf l cs q]
       simp only [copiesFrom, hk, pows, List.foldl_cons, slotNext]
     | some slot =>
-      simp only [hk]
+      simp only
       rw [foldl_copies gamma f hf l _ (q * gamma)]
       simp only [copiesFrom, hk, pows, List.foldl_cons, slotNext, List.append_assoc, List.cons_append,
         List.nil_append]
@@ -104,7 +103,7 @@ theorem constraintParts_eq (shape : Shape) (gamma : E) :
     by_cases hj : table.opcode = opJump
     · simp only [hj, hjs, ↓reduceIte]
     · by_cases hs : table.opcode = opSha3
-      · simp only [hj, hs, hsj, ↓reduceIte]
+      · simp only [hs, hsj, ↓reduceIte]
         rw [foldl_copies gamma _ (fun cs q nc ↦ rfl)]
         simp
       · simp only [hj, hs, ↓reduceIte]
@@ -175,7 +174,7 @@ theorem tableNum_eq_partNum (st : Stacks) (shape : Shape) (gamma t : E) (w : Lis
   · simp only [hj, ↓reduceIte]
     rw [hinv]
     simp only [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, Polynomial.eval_one, foldl_mulPoly_eval,
-      Polynomial.eval_zero, zero_add]
+      zero_add]
     ring
 
 /-! ## `SHA3`'s lanes -/

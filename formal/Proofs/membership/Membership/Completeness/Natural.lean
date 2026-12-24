@@ -19,7 +19,6 @@ is a function), and the model's interpretation at a function (`Bridge.lean`).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 set_option linter.unusedTactic false
 set_option linter.unreachableTactic false
 
@@ -66,7 +65,7 @@ theorem reduceWith_natural (index : LeanPcs.Commitment) (statement : Statement) 
     | exact hpure _
     | (refine bind_congr fun _ ↦ ?_)
     | split
-    | (simp only [hbind, hpure, map_natural' φ hpure hbind, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind]))
+    | (simp only [hbind, hpure, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind]))
 
 /-- **The verifier.** -/
 theorem verifyWith_natural (index : LeanPcs.Commitment) (statement : Statement) (stream : List E)
@@ -78,7 +77,7 @@ theorem verifyWith_natural (index : LeanPcs.Commitment) (statement : Statement) 
     | exact hpure _
     | (refine bind_congr fun _ ↦ ?_)
     | split
-    | (simp only [hbind, hpure, map_natural' φ hpure hbind, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind, reduceWith_natural φ hpure hbind]))
+    | (simp only [hbind, reduceWith_natural φ hpure hbind]))
 
 /-- **`K320`.** -/
 theorem k320With_natural (x : Bytes) : φ (Frame.k320With π x) = Frame.k320With (fun y ↦ φ (π y)) x := by
@@ -109,7 +108,7 @@ theorem proveCellsWith_natural (draw : UInt64 → ℕ → m (List K)) (index : I
     | (simp only [hbind, hpure, commitWith_natural φ hpure hbind, forIn_natural φ hpure hbind,
         LeanPcs.Natural.commit_natural φ hpure hbind, initWith_natural φ hpure hbind,
         sampleWith_natural φ hpure hbind, verifyWith_natural φ hpure hbind,
-        LeanPcs.Natural.prove_natural φ hpure hbind, map_natural' φ hpure hbind]))
+        LeanPcs.Natural.prove_natural φ hpure hbind]))
 
 end Membership.Completeness
 

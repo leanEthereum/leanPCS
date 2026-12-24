@@ -17,7 +17,6 @@ writer's operations, run in `Id`, keep `Written` and extend the stream (`Prefix`
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 

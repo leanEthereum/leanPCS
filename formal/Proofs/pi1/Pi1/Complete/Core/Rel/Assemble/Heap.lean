@@ -19,7 +19,6 @@ On `c2Data` (what `c2Of` makes from the honest heap), with C2's columns read bac
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Finset Polynomial
 

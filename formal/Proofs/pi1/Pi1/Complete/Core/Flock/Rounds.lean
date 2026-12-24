@@ -18,7 +18,6 @@ rounds wrote reads every message, draws the prover's challenges and ends on the 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 

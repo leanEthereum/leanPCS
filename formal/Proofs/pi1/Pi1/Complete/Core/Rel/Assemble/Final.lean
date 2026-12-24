@@ -18,7 +18,6 @@ block's relation is `memory_rel`, `bytecode_rel` or `table_rel` (`used_rel`). **
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble
 

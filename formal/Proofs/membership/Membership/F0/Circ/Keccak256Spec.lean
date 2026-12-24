@@ -14,7 +14,6 @@ message, `0x01`, zeros, `0x80` (`padBlock`), the digest the first four lanes, li
 (`digestBytes`).
 -/
 
-set_option linter.deprecated false
 
 namespace Membership.F0.PcsCircuit
 
@@ -91,46 +90,46 @@ theorem absorb_bits (data : List UInt8) (h : data.length = 64) :
     Option.getD_some, Vector.toArray_replicate, Array.getElem?_replicate, ite_true, UInt64.zero_xor]
   unfold KeccakBits.init bitOf
   by_cases h17 : i < 17
-  · rw [if_pos h17, leLane_bit _ _ _ hz, padBlock_getD _ h]
+  · rw [ite_eq_left h17, leLane_bit _ _ _ hz, padBlock_getD _ h]
     by_cases h8 : i < 8
     · have e1 : 64 * i + z < 512 := by omega
       have e2 : 8 * i + z / 8 < 64 := by omega
       have e3 : (64 * i + z) / 8 = 8 * i + z / 8 := by omega
       have e4 : (64 * i + z) % 8 = z % 8 := by omega
-      rw [if_pos e1, if_pos e2, e3, e4]
+      rw [ite_eq_left e1, ite_eq_left e2, e3, e4]
     · have e1 : ¬ 64 * i + z < 512 := by omega
       have e2 : ¬ 8 * i + z / 8 < 64 := by omega
-      rw [if_neg e1, if_neg e2]
+      rw [ite_eq_right e1, ite_eq_right e2]
       obtain ⟨t, ht, hzt⟩ : ∃ t, t < 8 ∧ z % 8 = t := ⟨z % 8, Nat.mod_lt _ (by decide), rfl⟩
       rw [hzt]
       by_cases q64 : 8 * i + z / 8 = 64
-      · rw [if_pos q64]
+      · rw [ite_eq_left q64]
         have : 64 * i + z = 64 * 8 ↔ t = 0 := by omega
         have h1135 : ¬ 64 * i + z = 64 * 16 + 63 := by omega
-        rw [if_neg h1135]
+        rw [ite_eq_right h1135]
         by_cases t0 : t = 0
-        · rw [if_pos (this.mpr t0), t0]; decide
-        · rw [if_neg (fun h => t0 (this.mp h))]
+        · rw [ite_eq_left (this.mpr t0), t0]; decide
+        · rw [ite_eq_right (fun h => t0 (this.mp h))]
           interval_cases t <;> first | decide | omega
-      · rw [if_neg q64]
+      · rw [ite_eq_right q64]
         have h512 : ¬ 64 * i + z = 64 * 8 := by omega
-        rw [if_neg h512]
+        rw [ite_eq_right h512]
         by_cases q135 : 8 * i + z / 8 = 135
-        · rw [if_pos q135]
+        · rw [ite_eq_left q135]
           have : 64 * i + z = 64 * 16 + 63 ↔ t = 7 := by omega
           by_cases t7 : t = 7
-          · rw [if_pos (this.mpr t7), t7]; decide
-          · rw [if_neg (fun h => t7 (this.mp h))]
+          · rw [ite_eq_left (this.mpr t7), t7]; decide
+          · rw [ite_eq_right (fun h => t7 (this.mp h))]
             interval_cases t <;> first | decide | omega
-        · rw [if_neg q135]
+        · rw [ite_eq_right q135]
           have h1087 : ¬ 64 * i + z = 64 * 16 + 63 := by omega
-          rw [if_neg h1087]
+          rw [ite_eq_right h1087]
           simp
-  · rw [if_neg h17]
+  · rw [ite_eq_right h17]
     have e1 : ¬ 64 * i + z < 512 := by omega
     have e2 : ¬ 64 * i + z = 64 * 8 := by omega
     have e3 : ¬ 64 * i + z = 64 * 16 + 63 := by omega
-    rw [if_neg e1, if_neg e2, if_neg e3]
+    rw [ite_eq_right e1, ite_eq_right e2, ite_eq_right e3]
     simp
 
 /-- Keccak-256 of a 64-byte message, as bits: bit `k` of the digest. -/

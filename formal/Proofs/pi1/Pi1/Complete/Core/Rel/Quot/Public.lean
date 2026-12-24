@@ -16,8 +16,6 @@ holds the public input in cells `0` and `1` (**`publicQuotient_exact`**), so the
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -129,7 +127,7 @@ theorem elem_zero {lm : ℕ} {memory : List (Array K)} {gs : List E} {lines : Li
   rw [hlines e.2 hk j (by simpa using hj), hl]
   have hj' : j = 0 ∨ j = 1 := by simp at hj; omega
   rcases hj' with rfl | rfl
-  · simp only [↓reduceIte, Base.Ntt.point_zero, zero_mul, add_zero, CharTwo.add_self_eq_zero]
+  · simp only [↓reduceIte, Base.Ntt.point_zero, zero_mul, CharTwo.add_self_eq_zero]
   · simp only [one_ne_zero, ↓reduceIte, Base.Novel.point_one, one_mul]
     rw [show e.1.2.2 + e.1.2.1 + (e.1.2.1 + e.1.2.2) = (e.1.2.2 + e.1.2.2) + (e.1.2.1 + e.1.2.1) by ring,
       CharTwo.add_self_eq_zero, CharTwo.add_self_eq_zero, add_zero]
@@ -241,7 +239,7 @@ theorem publicQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} 
   have hlm : 1 ≤ lm := by simp only [Bool.and_eq_true, decide_eq_true_eq] at hv; exact hv.1.1.2
   have hmem : ∀ k < 3, (memory.take 3).getD k #[] = novelK lm (trace.memory.getD k #[]) := by
     intro k hk
-    rw [List.getD_eq_getElem?_getD, List.getElem?_take, if_pos hk, List.getElem?_map,
+    rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hk, List.getElem?_map,
       List.getElem?_range (by omega)]
     rfl
   have hlen : (memory.take 3).length = 3 := by simp [memory]

@@ -16,7 +16,6 @@ holds (`nov_chunks'`, generalizing `AtT.nov_chunks`), so the verifier's chunk te
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 

@@ -20,7 +20,6 @@ public import Pi1.Complete.Core.Flock.Witness.Block
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.RowsProof
 

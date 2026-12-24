@@ -21,7 +21,6 @@ index's (`expG_eqI`) and `T`'s (`expG_eqT`). So each opening is refused with pro
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
@@ -335,7 +334,7 @@ theorem expG_eqI (adversary : Security.Membership.CompletenessAdversary) :
   simp only [bind_assoc]
   refine bind_congr fun b ↦ ?_
   by_cases hwf : b.2.statement.wellFormed = true
-  · simp only [hwf, ↓reduceIte, bind_assoc, pure_bind]
+  · simp only [hwf, ↓reduceIte, pure_bind]
   · simp only [hwf, Bool.false_eq_true, ↓reduceIte, throw_bind']
 
 /-! ## `T`'s opening -/

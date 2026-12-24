@@ -14,7 +14,6 @@ of the channel's state after Flock (`challengeOf`), a `32`-byte digest (**`flock
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Bad
 

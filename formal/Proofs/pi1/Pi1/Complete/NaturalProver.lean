@@ -15,7 +15,6 @@ the staged prover (`proveAll_natural`: its run over `fs` and `pcs`, mapped by `Ï
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 

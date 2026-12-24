@@ -16,7 +16,6 @@ and one a lincheck round, and writes the coset's `8` values, two a round, `v_a`,
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 

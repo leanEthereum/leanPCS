@@ -16,8 +16,6 @@ the last is the least, and they sum to at least `count` (`prefixSizes_desc`, `T_
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -60,7 +58,7 @@ theorem prefixSizes_desc (count grain : ℕ) : (prefixSizes count grain).Pairwis
   rw [prefixSizes_eq]
   refine List.Pairwise.filterMap (R := fun a b : ℕ ↦ a > b) _ (fun a a' haa' b hb b' hb' ↦ ?_) ?_
   · split_ifs at hb hb'
-    simp only [Option.mem_def, Option.some.injEq] at hb hb'
+    simp only [Option.some.injEq] at hb hb'
     subst hb; subst hb'
     omega
   · rw [List.pairwise_reverse]

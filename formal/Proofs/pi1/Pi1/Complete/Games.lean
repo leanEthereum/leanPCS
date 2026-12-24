@@ -26,7 +26,6 @@ With them, the staged experiment (`expS`) is, on every path, the game with `C1`'
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
@@ -205,19 +204,19 @@ theorem expS_eq1 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | c1
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   refine bind_congr fun of ↦ ?_
   rcases of with _ | f
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [pure_bind]
   refine bind_congr fun seed ↦ bind_congr fun r ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [bind_assoc]
   refine bind_congr fun oc ↦ ?_
   rcases oc with _ | c2c
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [pure_bind]
   refine lift_bind_congr_always (hF.order _ _ _ _ _ _ _ _ _ _ _) fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨order, point⟩, ch'⟩
   · simp only [throw_bind']
@@ -468,21 +467,21 @@ theorem expS_eq3 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | c1
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   rw [lift_commit_bind]
   conv_rhs => rw [lift_commit_bind]
   refine bind_congr fun of ↦ ?_
   rcases of with _ | f
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   refine bind_congr fun seed ↦ bind_congr fun r ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [bind_assoc]
   refine bind_congr fun oc ↦ ?_
   rcases oc with _ | c2c
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [pure_bind]
   refine lift_bind_congr_always (hF.order _ _ _ _ _ _ _ _ _ _ _) fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨order, point⟩, ch'⟩
   · simp only [throw_bind']
@@ -691,17 +690,17 @@ theorem expS_eq2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   refine bind_congr fun b ↦ ?_
   rcases ht : traceOf deployment.shape deployment.program b.2.publicInput b.2.witness with _ | trace
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [bind_assoc]
   rw [lift_commit_bind]
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | c1
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   rw [lift_commit_bind]
   refine bind_congr fun of ↦ ?_
   rcases of with _ | f
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   refine bind_congr fun seed ↦ bind_congr fun r ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · simp only [throw_bind']
@@ -709,7 +708,7 @@ theorem expS_eq2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   refine bind_congr fun oc ↦ ?_
   rcases oc with _ | c2c
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [pure_bind]
   refine lift_bind_congr_always (hF.order _ _ _ _ _ _ _ _ _ _ _) fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨order, point⟩, ch'⟩
   · simp only [throw_bind']

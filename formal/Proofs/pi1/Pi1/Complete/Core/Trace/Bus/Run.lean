@@ -14,7 +14,6 @@ balance `Inv` holds after the step if it held before (`step_inv`), hence along t
 
 @[expose] public section
 
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Trace.Bus
 

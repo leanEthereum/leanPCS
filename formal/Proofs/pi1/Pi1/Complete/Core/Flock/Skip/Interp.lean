@@ -14,7 +14,6 @@ interpolation of the values of a polynomial of degree below `16` at the nodes is
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.Skip
 

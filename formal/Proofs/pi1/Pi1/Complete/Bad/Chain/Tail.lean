@@ -18,7 +18,6 @@ channel's absorbed bytes. Each step, as forward calls, has at `g` the value of t
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Bad
 

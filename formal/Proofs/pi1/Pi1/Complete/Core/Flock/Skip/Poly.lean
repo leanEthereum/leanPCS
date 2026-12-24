@@ -17,7 +17,6 @@ the prover's `hatOf z n t` is it at `z` (`hatOf_getD`, `eval_hatP`). The skip po
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.Skip
 
@@ -120,7 +119,7 @@ theorem eval_L8_node (s q : Fin 8) : (L8 s).eval (node8 q) = if s = q then 1 els
 
 theorem eval_hatP_node (t : Array UInt64) (x : Nat) (q : Fin 8) : (hatP t x).eval (node8 q) = bitE t x q := by
   simp only [hatP, Polynomial.eval_finsetSum, Polynomial.eval_mul, Polynomial.eval_C, eval_L8_node, mul_ite,
-    mul_one, mul_zero, Finset.sum_ite_eq', Finset.sum_ite_eq, mem_univ, ↓reduceIte]
+    mul_one, mul_zero, Finset.sum_ite_eq', mem_univ, ↓reduceIte]
 
 /-- **The skip polynomial at a node** of the skip's domain: the residuals' sum. -/
 theorem eval_skP_node (r : List E) (n : Nat) (a b c : Array UInt64) (q : Fin 8) :

@@ -20,7 +20,6 @@ from `Pieces`. On a trace with its facts and a non-degenerate `β`, the heap is 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble
 

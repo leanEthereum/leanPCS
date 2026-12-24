@@ -18,7 +18,6 @@ adversary, then the honest prover and the frame check.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 set_option linter.unusedTactic false
 set_option linter.unreachableTactic false
 
@@ -80,7 +79,7 @@ theorem accepts_eq_check (index : LeanPcs.Commitment) (att : Security.Frame.Atte
           apply bind_congr
           intro returned
           by_cases hr : returned = statement
-          · simp only [hr, ↓reduceIte, map_bind, map_pure, bind_pure, Security.Frame.idealPcsStatement]
+          · simp only [hr, ↓reduceIte, map_bind, map_pure, bind_pure]
             rfl
           · simp only [hr, ↓reduceIte, map_pure]
 

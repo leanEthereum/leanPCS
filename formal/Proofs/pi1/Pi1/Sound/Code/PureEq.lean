@@ -204,7 +204,7 @@ theorem cacheRow_eq (c : EqCache E) (id : Nat) (point : List E) (len twist : Nat
 theorem cacheRowFrom_eq (c : EqCache E) (id : Nat) (point : List E) (fr : Nat) :
     (c.rowFrom id point fr : ChannelM m (E × EqCache E)) = pure (cacheRowFromE c id point fr) := by
   unfold EqCache.rowFrom cacheRowFromE
-  simp only []
+  simp only
   rcases hl : c.rows.lookup (id, 2 ^ 64 - 1 - fr, 0) with _ | v
   · simp only [one_eq, pure_bind]
     rw [foldlM_congr_pure _ (fun (acc : E) (pa : E × E) ↦ acc * (pa.2 + pa.1)) (fun _ _ ↦ by simp)]
@@ -260,7 +260,7 @@ theorem targetLevel_eq (nodes : List E) (j : Nat) (f : E) :
 /-- `Tower.target` is `pure` of `targetE`. -/
 theorem target_eq (slices map : List E) : (Tower.target slices map : ChannelM m E) = pure (targetE slices map) := by
   unfold Tower.target targetE
-  simp only []
+  simp only
   rw [arrayFoldlM_congr_pure _ (fun (vars : Array E) (ab : Nat × Nat) ↦ vars.push (vars[ab.1]! + vars[ab.2]!))
     (fun _ _ ↦ by simp), pure_bind]
   generalize Array.foldl _ slices.toArray Tower.xorNetwork.1 = vars
@@ -310,7 +310,6 @@ theorem weightAt_eq (claim : Combined E) (layout : StackLayout) (r : List E) (ba
       simp only [weightPart_eq, mul_eq, pure_bind]
       split <;> rename_i hf <;> simp [hf]
 
-set_option linter.unusedSimpArgs false in
 /-- `constraintRelation` is `pure` of `constraintRelationE`. -/
 theorem constraintRelation_eq (shape : Shape) (parts : List (TablePart E)) (publicWords : List E) (gamma t : E)
     (w : List E) (constraintValue : E) :
@@ -336,7 +335,7 @@ theorem constraintRelation_eq (shape : Shape) (parts : List (TablePart E)) (publ
     · have hs : ¬ table.opcode = KeccakVm.opSha3 := by rw [hj]; decide
       simp [hj, KeccakVm.opJump, KeccakVm.opSha3]
     · by_cases hs : table.opcode = KeccakVm.opSha3
-      · simp only [hj, hs, ↓reduceIte, pure_bind, mul_eq, add_eq, coordinatesAt_eq]
+      · simp only [hs, ↓reduceIte, pure_bind, mul_eq, add_eq, coordinatesAt_eq]
         refine foldlM_congr_pure _ _ (fun acc nc ↦ ?_) _ _
         obtain ⟨known, terms, power⟩ := acc
         obtain ⟨name, column⟩ := nc

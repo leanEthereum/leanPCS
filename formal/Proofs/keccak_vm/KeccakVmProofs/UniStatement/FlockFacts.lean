@@ -16,8 +16,6 @@ soundness of both blocks and the Keccak-f block's terminal (`KeccakVmProofs.Kecc
 -/
 
 -- The proofs are moved unchanged from `FlockSoundUni` (built without `warningAsError`).
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 @[expose] public section
 
@@ -149,25 +147,25 @@ theorem tx_lagrangeWeights_getD {count i : ℕ} (hi : i < count) (pt : E) :
   congr 1
   · refine Finset.prod_congr rfl fun x hx ↦ ?_
     rw [Finset.mem_range] at hx
-    simp [Array.getElem?_ofFn, show x < count by omega]
+    simp [show x < count by omega]
   · rw [show count - (i + 1) = count - 1 - i by omega]
     refine Finset.prod_congr rfl fun x hx ↦ ?_
     rw [Finset.mem_range] at hx
-    simp [Array.getElem?_ofFn, show count - 1 - x < count by omega]
+    simp [show count - 1 - x < count by omega]
 
 /-- `Π_{j ∈ [0, N) \ {i}} f j` as the prefix before `i` and the suffix after. -/
 theorem tx_prod_erase (f : ℕ → E) {N i : ℕ} (hi : i < N) :
     ∏ j ∈ (range N).erase i, f j = (∏ j ∈ range i, f j) * ∏ j ∈ range (N - 1 - i), f (i + 1 + j) := by
   have hmem : i ∈ range N := Finset.mem_range.mpr hi
   have h1 := Finset.mul_prod_erase (range N) (fun j ↦ if j = i then 1 else f j) hmem
-  simp only [if_true, one_mul] at h1
+  simp only [ite_true, one_mul] at h1
   rw [Finset.prod_congr rfl fun j hj ↦ show f j = (if j = i then 1 else f j) by
-    rw [if_neg (Finset.ne_of_mem_erase hj)], h1]
-  rw [show N = i + 1 + (N - 1 - i) by omega, Finset.prod_range_add, Finset.prod_range_succ, if_pos rfl,
+    rw [ite_eq_right (Finset.ne_of_mem_erase hj)], h1]
+  rw [show N = i + 1 + (N - 1 - i) by omega, Finset.prod_range_add, Finset.prod_range_succ, ite_eq_left rfl,
     mul_one, show i + 1 + (N - 1 - i) - 1 - i = N - 1 - i by omega]
   congr 1
-  · exact Finset.prod_congr rfl fun j hj ↦ by rw [if_neg (by rw [Finset.mem_range] at hj; omega)]
-  · exact Finset.prod_congr rfl fun j _ ↦ by rw [if_neg (by omega)]
+  · exact Finset.prod_congr rfl fun j hj ↦ by rw [ite_eq_right (by rw [Finset.mem_range] at hj; omega)]
+  · exact Finset.prod_congr rfl fun j _ ↦ by rw [ite_eq_right (by omega)]
 
 /-- **The code's weight at node `i`** is the Lagrange basis polynomial's value:
 `Π_{j ≠ i} (z − φ_j) / (φ_i − φ_j)` over the nodes `φ(0), …, φ(2^n − 1)`. -/

@@ -20,7 +20,6 @@ prover's numerator has `V(y(x))`, the multilinear of the rows' table at the coor
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Finset Polynomial QuotientSecurity
 
@@ -85,7 +84,7 @@ theorem coordinatesAtE_getD (t : E) {r l : ℕ} (hl : l < r) :
     sum_filter_of_zero _ _ (fun p hp ↦ by
       obtain ⟨a, x⟩ := p
       simp only [decide_eq_false_iff_not, not_not] at hp
-      simp [hp, Quot.ofK_zero'])]
+      simp [hp])]
   rw [show (((coordinateFunctionals r)[l]).toList.zip
       ((List.range (coordinateFunctionals r).size).map fun m ↦ t ^ (2 ^ m))).map (fun x ↦ match x with
         | (a, x) => ofK a * x) =

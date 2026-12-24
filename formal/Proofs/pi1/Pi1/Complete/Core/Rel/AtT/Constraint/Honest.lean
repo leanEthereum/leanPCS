@@ -18,7 +18,6 @@ its prover's part's numerator at `t`, the parts' numerators and the public part'
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 

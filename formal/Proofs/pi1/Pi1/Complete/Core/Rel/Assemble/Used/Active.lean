@@ -19,7 +19,6 @@ At every `t`:
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial
 open QuotientSecurity (digitPoly digitPoly_eval)

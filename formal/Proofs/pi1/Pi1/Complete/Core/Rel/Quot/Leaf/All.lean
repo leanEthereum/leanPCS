@@ -16,7 +16,6 @@ the heights' and, for a table, that its row count is the one its height rounds (
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 

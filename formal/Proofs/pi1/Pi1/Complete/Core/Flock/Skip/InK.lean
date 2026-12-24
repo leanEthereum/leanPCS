@@ -15,7 +15,6 @@ at a node (`inK_lagrange`), and the eq weights of points in `K` (`inK_cubeEq`); 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.Skip
 

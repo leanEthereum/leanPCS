@@ -15,7 +15,6 @@ part of `Q_W`'s numerator at `t`; when that part is exact, `N_i(t) = Q_i(t) w_(r
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.AtT
 

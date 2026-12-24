@@ -19,7 +19,6 @@ commitment and its opening stand apart: `proveCellsWith = Except.toOption <$> (p
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
@@ -211,13 +210,13 @@ theorem proveCellsWith_eq (index : Index) (statement : Statement) (cells : Array
   simp only [res_commitS, res_proveS, res_lift, res_stageA, res_stageS, bind_assoc, pure_bind, ExceptT.run_pure,
     map_pure, Except.toOption]
   unfold proveCellsWith Index.commitWith
-  simp only []
+  simp only
   refine bind_congr fun o ↦ ?_
   rcases o with _ | ic
   · rfl
   · refine bind_congr fun padding ↦ ?_
     rcases hc : columnsOf index cells padding.toArray with ⟨u, v⟩
-    simp only []
+    simp only
     refine bind_congr fun ml ↦ ?_
     simp only [wTableOf, colsOf, tdAt, revAt, sentOf, drawsT, proofAt, hc, bind_assoc, pure_bind]
     refine bind_congr fun mh ↦ bind_congr fun o ↦ ?_
@@ -387,7 +386,7 @@ theorem expT_eq_expI (adversary : Security.Membership.CompletenessAdversary) :
     rcases r with e | proof
     · obtain ⟨f, rfl⟩ := hr _ rfl
       rfl
-    · simp only [Except.toOption, frameS, bind_assoc, run_lift_bind, map_bind, ExceptT.run_pure, map_pure]
+    · simp only [Except.toOption, frameS, run_lift_bind, map_bind, ExceptT.run_pure, map_pure]
       rfl
 
 end Membership.Completeness

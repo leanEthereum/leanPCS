@@ -17,8 +17,6 @@ quotient is exact and fits its count `2^lm − 1`; **`memoryLeafQuotient_honest`
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 

@@ -18,7 +18,6 @@ So **`openingBounds`**: each opening is refused at most with leanPCS's completen
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 

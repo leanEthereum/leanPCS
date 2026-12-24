@@ -15,7 +15,6 @@ rounds in form, `linRounds_form`). Nothing of the zerocheck's or the lincheck's 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 

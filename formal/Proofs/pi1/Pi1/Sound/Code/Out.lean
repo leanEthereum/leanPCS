@@ -191,13 +191,14 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
   obtain ⟨⟨hsc, hlc⟩, -⟩ := hCV
   refine ⟨_, _, _, _, _, _, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [layoutOf, stackLayouts, List.length_take, hlen]
-    simp [c1Shape]; exact h1
+    simp only [BEq.rfl, List.find?_cons_of_pos, Option.map_some, Option.getD_some, c1Shape, inf_eq_left]; exact h1
   · simp only [layoutOf, stackLayouts, List.length_take, hlen]
     simp only [c2Vars, c2ColumnsOf] at h2 ⊢
     simp at h2 ⊢
     omega
   · simp only [layoutOf, stackLayouts, List.length_take, hlen]
-    simp [Spec.Pi1.setupShape]; exact h3
+    simp only [beq_iff_eq, reduceCtorEq, not_false_eq_true, List.find?_cons_of_neg, BEq.rfl, List.find?_cons_of_pos,
+        Option.map_some, Option.getD_some, setupShape, inf_eq_left]; exact h3
   · simp only [Option.isSome_iff_exists] at hs0
     obtain ⟨a, ha⟩ := hs0
     simp [ha]

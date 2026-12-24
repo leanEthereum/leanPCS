@@ -19,7 +19,6 @@ edges (`tail_recorded`); its first challenge is `t`. **`pointChain : PointChain`
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Bad
 

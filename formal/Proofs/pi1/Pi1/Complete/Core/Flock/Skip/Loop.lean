@@ -16,7 +16,6 @@ folds in `Id` (`ite_pure_yield`, `List.forIn_pure_yield_eq_foldl`); a fold of `s
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.Skip
 

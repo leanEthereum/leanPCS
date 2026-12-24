@@ -77,23 +77,20 @@ section Facts
 
 variable {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}
 
-set_option linter.unusedSimpArgs false in
 variable (sf : TraceState) in
 /-- The trace's memory limb columns. -/
 theorem memory_getD {k : ℕ} (hk : k < 3) :
     (traceOfState shape program publicInput witness sf).memory.getD k #[] =
       witness.memory.map fun v ↦ (limbs v).getD k 0 := by
   have : k ≠ 3 := by omega
-  simp [traceOfState, Array.getD_eq_getD_getElem?, Array.getElem?_push, Array.getElem?_map, hk, this]
+  simp [traceOfState, Array.getD_eq_getD_getElem?, Array.getElem?_push, hk, this]
 
-set_option linter.unusedSimpArgs false in
 /-- The trace's memory final counts. -/
 theorem memory_getD3 (sf : TraceState) :
     (traceOfState shape program publicInput witness sf).memory.getD 3 #[] =
       sf.memoryReads.map (envOf shape program witness).pow := by
   simp [traceOfState, Array.getD, Array.getElem_push]
 
-set_option linter.unusedSimpArgs false in
 /-- **The honest trace's facts**: for a valid execution fitting a valid shape, given `SHA3`'s copies and the bus,
 `traceOf`'s trace satisfies `TraceFacts`. -/
 theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
@@ -169,14 +166,14 @@ theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits sh
     have hcw' : c < (tables[t]?.getD default).width := by rwa [List.getD_eq_getElem?_getD] at hcw
     rw [htable t ht, hheights]
     unfold placeTable
-    simp [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hcw']
+    simp [Array.getD_eq_getD_getElem?, hcw']
   · refine ⟨by simp [traceOfState], fun k hk ↦ ?_⟩
     rw [hshape]
     by_cases h3 : k < 3
     · rw [memory_getD sf h3, Array.size_map, hmsize, hlm]
     · obtain rfl : k = 3 := by omega
       rw [memory_getD3, Array.size_map, hmr]
-  · simp [traceOfState, hshape, hbr]
+  · simp [traceOfState, hbr]
   · rw [hshape]; exact hlb ▸ hsize
   · -- the counters
     intro t ht i hi c hcc

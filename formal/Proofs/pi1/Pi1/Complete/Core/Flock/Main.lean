@@ -25,7 +25,6 @@ zero vanishes given three algebraic facts about the honest prover's tables, stat
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -120,7 +119,7 @@ theorem cosetValues_length (n : Nat) (r : List E) (a b c : Array UInt64) : (cose
   · simp
   intro w s hs
   split_ifs
-  · simp only [Id.run, id_bind, id_pure, id_map]
+  · simp only [Id.run, id_bind, id_pure]
     apply forIn_inv (fun x : Array E ↦ x.size = 8)
     · exact hs
     · intro i acc hacc

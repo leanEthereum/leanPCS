@@ -18,7 +18,6 @@ prover's rows are the block's (`rows_perm`), its row weights the terminal's (`ro
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -51,7 +50,7 @@ theorem rowWeights_getD (zSkip : E) (chi : List E) (hchi : 3 ≤ chi.length) (s 
   rw [KeccakFlock.Core.rowLowWeights_eq, KeccakFlock.Core.getD_flatMap_mul _ (by simp [KeccakFlock.Core.lagOf, hrl,
     FlockSound.Uni.lagrangeWeights_length])]
   simp only [KeccakFlock.Core.lagOf, hrl, show 2 ^ (6 - 3) = 8 from rfl, FlockSound.Uni.lagrangeWeights_length,
-    Array.getElem!_eq_getD, Pi1.Flock.default_E, eqTable_eq, KeccakFlock.Core.toArray_getD]
+    Array.getElem!_eq_getD, Pi1.Flock.default_E, eqTable_eq]
   rw [show s % 64 % 8 = s % 8 by omega, show s % 64 / 8 = s / 8 % 8 by omega, ← lagrange_getD zSkip (s % 8) (by omega),
     FlockSound.Uni.toList_getD, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?,
     Array.getD_eq_getD_getElem?]

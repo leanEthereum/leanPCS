@@ -13,7 +13,6 @@ public import Pi1.Complete.Core.Flock.Algebra
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 

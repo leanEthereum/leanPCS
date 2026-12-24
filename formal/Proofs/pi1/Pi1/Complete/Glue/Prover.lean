@@ -15,7 +15,6 @@ opening is refused, and otherwise its proof is the written stream with the three
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Glue
 
@@ -65,11 +64,11 @@ theorem proveAt_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : cho
   simp only [liftM, ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left, pure_bind,
     ExceptT.run_pure, s.hseed]
   rw [show (fun x ↦ (pure (g x) : Id KeccakState)) = permOf g from rfl, front_run s, pure_bind]
-  simp only [s.hc2c, liftM, ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left, pure_bind,
+  simp only [s.hc2c, ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left, pure_bind,
     ExceptT.run_pure]
   rw [back_run P hD hV s hbatch]
-  simp only [pure_bind, liftM, ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left,
-    ExceptT.run_pure]
+  simp only [pure_bind, ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left,
+    ]
   generalize openingWith (permOf g) s.c1 point = o1
   generalize openingWith (permOf g) s.c2c point = o2
   generalize openingWith (permOf g) s.f point = o3

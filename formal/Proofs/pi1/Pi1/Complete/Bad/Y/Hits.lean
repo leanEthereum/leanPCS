@@ -25,7 +25,6 @@ then a bad edge (`YEdge`), `Z_bad` nonzero of degree at most `2^25` at the deplo
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Bad
 

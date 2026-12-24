@@ -15,8 +15,6 @@ quotient's coefficients are `q`'s first `T`, its check holds and it fits its cou
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 

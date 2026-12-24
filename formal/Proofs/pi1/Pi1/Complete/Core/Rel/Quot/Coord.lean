@@ -16,8 +16,6 @@ kernel, `coordOK`), `y_l(ω_i)` is bit `l` of `i` for `i < 2^r`.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial
 
@@ -49,10 +47,10 @@ theorem frobArr_spec (x : K) : ∀ n, (frobArr x n).size = n + 1 ∧ ∀ m ≤ n
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_push]
     by_cases hmn : m = n + 1
     · subst hmn
-      rw [if_pos (by rw [hs])]
+      rw [ite_eq_left (by rw [hs])]
       simp only [Option.getD_some]
       rw [hback, ← pow_two, ← pow_mul, pow_succ]
-    · rw [if_neg (by rw [hs]; omega), ← Array.getD_eq_getD_getElem?, hg m (by omega)]
+    · rw [ite_eq_right (by rw [hs]; omega), ← Array.getD_eq_getD_getElem?, hg m (by omega)]
 
 /-- `y_l(x) = Σ_(m < min(|row|, n)) a_m x^(2^m)`. -/
 def ycoord (row : Array K) (n : ℕ) (x : K) : K := ∑ m ∈ range (min row.size n), row.getD m 0 * x ^ (2 ^ m)
@@ -252,8 +250,8 @@ theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {
       (if i.testBit t then betaAt t else 0) = if i.testBit t ∧ l = t then 1 else 0 := by
     intro t ht
     split_ifs with h1 h2 h2
-    · rw [hbeta t (Finset.mem_range.mp ht), if_pos h2.2]
-    · rw [hbeta t (Finset.mem_range.mp ht), if_neg (fun h ↦ h2 ⟨h1, h⟩)]
+    · rw [hbeta t (Finset.mem_range.mp ht), ite_eq_left h2.2]
+    · rw [hbeta t (Finset.mem_range.mp ht), ite_eq_right (fun h ↦ h2 ⟨h1, h⟩)]
     · exact absurd h2.1 h1
     · exact ycoord_zero _ _
   rw [Finset.sum_congr rfl this]
@@ -263,7 +261,7 @@ theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {
     by_cases h : l = t
     · subst h; simp
     · simp [h]
-  rw [Finset.sum_congr rfl h2, Finset.sum_ite_eq (range r) l, if_pos (Finset.mem_range.mpr hl)]
+  rw [Finset.sum_congr rfl h2, Finset.sum_ite_eq (range r) l, ite_eq_left (Finset.mem_range.mpr hl)]
 
 end Pi1.Complete.Core.Quot
 

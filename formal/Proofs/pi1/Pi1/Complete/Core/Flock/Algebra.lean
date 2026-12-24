@@ -21,7 +21,6 @@ The honest prover's round messages (`Spec.Pi1.FlockProver.roundMessage`, `topMes
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -77,7 +76,7 @@ theorem roundMessage_eq (a b c w : Array E) :
         ∑ y ∈ range w.size, w.getD y 0 *
           ((a.getD (2 * y) 0 + a.getD (2 * y + 1) 0) * (b.getD (2 * y) 0 + b.getD (2 * y + 1) 0))) := by
   unfold roundMessage
-  simp only [Id.run, List.forIn_pure_yield_eq_foldl, Array.getElem!_eq_getD, pure_bind, bind_pure_comp]
+  simp only [Id.run, List.forIn_pure_yield_eq_foldl, Array.getElem!_eq_getD, bind_pure_comp]
   simp only [Pi1.Flock.default_E, map_pure]
   rw [foldl_triple]
   simp only [zero_add, sum_range_list]
@@ -145,7 +144,7 @@ theorem topMessage_eq (u v : Array E) :
         ∑ i ∈ range (u.size / 2), (u.getD i 0 + u.getD (u.size / 2 + i) 0) *
           (v.getD i 0 + v.getD (u.size / 2 + i) 0)) := by
   unfold topMessage
-  simp only [Id.run, List.forIn_pure_yield_eq_foldl, Array.getElem!_eq_getD, pure_bind, bind_pure_comp]
+  simp only [Id.run, List.forIn_pure_yield_eq_foldl, Array.getElem!_eq_getD, bind_pure_comp]
   simp only [Pi1.Flock.default_E, map_pure]
   rw [foldl_triple]
   simp only [zero_add, sum_range_list]

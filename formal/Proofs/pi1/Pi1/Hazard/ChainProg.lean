@@ -75,14 +75,13 @@ theorem preRounds_eq (shape : Shape) : preRounds shape = ⟨true, shape.heights.
   rw [preRounds, flockRounds_eq]
   simp
 
-set_option linter.unusedSimpArgs false in
 /-- **The prefix runs as its chain program**, read through `tf`: observationally equal to `runW (preProg shape pw)
 (layout shape)`, for every lawful monad and permutation. -/
 theorem nfRels_obsEq (shape : Shape) (pw : List E) :
     ObsEq (tf <$> nfRels (m := m) shape pw) (runW (preProg shape pw) (layout shape)) := by
   have hc2 := c2Round_eq shape
   unfold nfRels
-  simp only [verifyWalked_eq, bind_assoc, map_bind, bind_map_left, map_pure, pure_bind]
+  simp only [verifyWalked_eq, bind_assoc, map_bind, map_pure, pure_bind]
   unfold runW
   rw [show (preProg shape pw).rounds = preRounds shape from rfl, preRounds_eq,
     runRoundsW_zeros (preProg shape pw) (prog shape pw) _ rfl, runRoundsW_cons]
@@ -145,7 +144,7 @@ theorem nfRels_obsEq (shape : Shape) (pw : List E) :
       List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc).length = c2Round shape := by
     simp [hzc, hlc]; omega
   rw [hl1, readRound_root _ _ _ _ (layout_c2 shape).1]
-  simp only [(layout_c2 shape).2.1, (layout_c2 shape).2.2, show Spec.Pi1.kBits + 1 - Spec.Pi1.kBits = 1 from rfl,
+  simp only [(layout_c2 shape).2.1, (layout_c2 shape).2.2,
     show Spec.Pi1.kBits = 64 from rfl, show (64 : Nat) + 1 - 64 = 1 from rfl, nextScalars_one, bind_map_left,
     bind_assoc, pure_bind, Draw.run]
   refine ObsEq.nextScalars_bind 64 fun slices hsl ↦ ?_

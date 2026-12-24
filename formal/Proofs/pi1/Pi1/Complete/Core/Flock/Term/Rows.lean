@@ -15,7 +15,6 @@ the rows of the Keccak-f block's matrices `KeccakFlock.matA`, `matB` (`KeccakFlo
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -82,7 +81,7 @@ theorem bSlots_eq (j l z : ℕ) (hj : j ≤ 24) (hl : l < 25) :
   have hm : ∀ a, (a + 64 - KeccakFlock.rho (KeccakFlock.piInv l)) % 64 < 64 := fun _ ↦ Nat.mod_lt _ (by norm_num)
   unfold FlockBlock.bSlots KeccakFlock.bForm
   rw [source_getD l hl, rho_eq _ hs]
-  simp only [range5, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.singleton_append]
+  simp only [range5, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
   have hp : ∀ lane bit, lane < 25 → bit < 64 →
       (KeccakFlock.pos (KeccakFlock.stWord j lane) bit).val = 64 * Keccak.stateWord ((j : Int) - 1) lane + bit :=
     fun lane bit hlane hbit ↦ by
