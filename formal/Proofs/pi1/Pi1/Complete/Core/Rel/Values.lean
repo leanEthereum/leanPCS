@@ -1,0 +1,12 @@
+-- New here: the values at `t` the honest prover sends read back, and the bridge to the novel-basis polynomial.
+module
+
+public import Pi1.Complete.Core.Rel.Values.Bridge
+public import Pi1.Complete.Core.Rel.Values.Layout
+
+/-!
+# The values at `t`
+
+The multilinear of basis-`B` coefficients at the digits of `t` is the novel-basis polynomial at `t` (`Bridge`); a
+column's blocks in a stack and its value (`Layout`).
+-/
