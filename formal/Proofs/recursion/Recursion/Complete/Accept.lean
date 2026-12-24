@@ -194,6 +194,127 @@ theorem claimAt_value {n : ℕ} (c : LeanPcs.Prover.Committed ⟨n, Frame.logInv
 theorem shape_valid {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) : (⟨n, Frame.logInvRate⟩ : LeanPcs.Shape).Valid :=
   ⟨h1, h2, by simp [Frame.logInvRate], by simp [Frame.logInvRate]⟩
 
+/-- **π2's three stacked shapes are valid** (`W`'s, `Q`'s, the setup's) at an instance with `Facts`. -/
+theorem stackShapes_valid {inst : Instance} (hf : Pi2.Sound.Facts inst) :
+    (⟨(stackVars inst.circuit.logN).1, Frame.logInvRate⟩ : LeanPcs.Shape).Valid ∧
+      (⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩ : LeanPcs.Shape).Valid ∧
+      (⟨(stackVars inst.circuit.logN).2.2, Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by
+  have := hf.logN_le
+  refine ⟨shape_valid ?_ ?_, shape_valid ?_ ?_, shape_valid ?_ ?_⟩
+  all_goals simp only [stackVars, minLogStack]; omega
+
+/-- **A claim at a 40-byte root and a point of a valid shape's length is well-formed.** -/
+theorem wellFormed_claimBytesOf {root : Bytes} (ood : E) {c : Spec.Pi2.Claim} {n : ℕ} (hr : root.length = 40)
+    (hn : c.1.length = n) (hv : (⟨n, Frame.logInvRate⟩ : LeanPcs.Shape).Valid) :
+    Frame.wellFormed (claimBytesOf root ood c) = true := by
+  subst hn
+  rw [Pi2.Sound.claimBytesOf_eq hr]
+  exact PcsUse.Honest.wellFormed_claimBytes hv _ _
+
+/-- **The reduction's hashes are π1's claims' hashes**: three 40-byte hashes whose concatenation is the reads' first
+120 bytes, the reads being π1's three claims' hashes. -/
+theorem hashes_eq_claimHash {reduced : Reduced} {claims : List Bytes} {reads : Bytes} (hl : claims.length = 3)
+    (hreads : reads = (claims.map Frame.claimHash).flatten) (h3 : reduced.hashes.length = 3)
+    (h40 : ∀ x ∈ reduced.hashes, x.length = 40)
+    (hhash : reduced.hashes.flatten = reads.take (40 * reduced.hashes.length)) :
+    reduced.hashes = claims.map Frame.claimHash := by
+  have hrl : reads.length = 120 := by rw [hreads, Recursion.Reduce.length_flatten_claimHash, hl]
+  refine eq_of_flatten_eq (k := 40) (by norm_num) h40 Recursion.Reduce.claimHash_length_mem ?_
+  rw [hhash, h3, ← hreads, List.take_of_length_le (by omega)]
+
+section Honest
+
+variable (π : KeccakState → Id KeccakState)
+
+/-- **π2's verifier reduced is its traced verifier with a head**: a reduction by `verifyWith` is one by
+`verifyTWith`, at some head. -/
+theorem exists_verifyT_of_verify {inst : Instance} {claim stream : Bytes} {reduced : Reduced}
+    (h : Id.run (inst.verifyWith π claim stream) = some reduced) :
+    ∃ head, Id.run (verifyTWith π inst claim stream) = some (head, reduced) := by
+  rw [verifyWith_eq π inst claim stream, Id.run_map] at h
+  rcases hvt : Id.run (verifyTWith π inst claim stream) with _ | ⟨hd', r'⟩
+  · rw [hvt] at h; cases h
+  · rw [hvt] at h
+    cases h
+    exact ⟨hd', rfl⟩
+
+/-- **The traced check of the honest frame**: for a choice in scope (a 32-byte public input, a nonzero address), π2's
+transcript reduced by π2's traced verifier to `head, reduced`, the check draws `head` and returns the block's verdict
+on π1's and π2's openings iff the returned statement is the frame's (`false` otherwise). -/
+theorem checkT_frameOf (d : Spec.Recursion.Deployment) (st : Setup) {choice : CompletenessChoice}
+    (hpi : choice.publicInput.length = 32) (ha : choice.address.length = Frame.piopBytes)
+    (hz : choice.address.any (· != 0) = true) (pi1 : Spec.Pi1.Proof) (pi2 : Spec.Pi2.Proof) {head reduced}
+    (hT : Id.run (verifyTWith π (instanceAt d st) (claimOf choice).bytes pi2.transcript) = some (head, reduced)) :
+    Id.run (checkTWith π d st (frameOf choice pi1 pi2)) =
+      if statementOf (instanceAt d st) reduced =
+          Frame.pcsStatement (pi1.openings.map Prod.fst ++ pi2.openings.map Prod.fst) then
+        (some head, Id.run (Frame.blockProvesWith π (fun c ↦ pure (Frame.pcsStatement c))
+          (Frame.pcsStatement (pi1.openings.map Prod.fst ++ pi2.openings.map Prod.fst))
+          (pi1.openings ++ pi2.openings)))
+      else (some head, false) := by
+  obtain ⟨hk, hm, hkz, hcl, -⟩ := claimOf_facts hpi ha hz
+  have hS : (Frame.pcsStatement (pi1.openings.map Prod.fst ++ pi2.openings.map Prod.fst)).length = 40 :=
+    PcsUse.Honest.pcsStatement_length (fun x ↦ keccakF1600 x) _
+  have hparse := frame_parse32 (tr := pi2.transcript) hk hm hkz hS
+  unfold checkTWith frameOf
+  simp only
+  rw [hparse.1, hparse.2]
+  simp only [Id.run_bind]
+  rw [List.take_left' hcl, List.drop_left' hcl, hT]
+  simp only
+  split <;> rfl
+
+/-- **A block of accepted openings proves their statement**: `1 ≤ k ≤ 16` openings, each claim well-formed and
+accepted by leanPCS's verifier at `π`; the block proves `pcs_statement` of their claims. -/
+theorem blockProves_of_accepted {L : List (Bytes × Bytes)} (h1 : 1 ≤ L.length)
+    (h16 : L.length ≤ Frame.maxPcsClaimsPerStatement)
+    (hL : ∀ o ∈ L, Frame.wellFormed o.1 = true ∧
+      Id.run (LeanPcs.verifyBytesWith π Frame.logInvRate o.1 o.2) = true) :
+    Id.run (Frame.blockProvesWith π (fun c ↦ pure (Frame.pcsStatement c)) (Frame.pcsStatement (L.map Prod.fst))
+      L) = true := by
+  have hwf : (L.map Prod.fst).all Frame.wellFormed = true := List.all_eq_true.mpr fun c hc ↦ by
+    obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hc
+    exact (hL o ho).1
+  unfold Frame.blockProvesWith
+  simp only [Id.run_bind, Id.run_pure, hwf, List.length_map]
+  simpa [h1, h16] using fun a b h ↦ (hL (a, b) h).2
+
+/-- **π2's three honest openings are well-formed and accepted**: on the claims of a reduction of the honest stream
+that hold on the committed words (`ClaimsHold`), `W`'s, the setup's and `Q`'s openings made by the honest prover. -/
+theorem pi2_openings_accepted {inst : Instance} (hf : Pi2.Sound.Facts inst) {claim reads : Bytes} {w : Array K}
+    {stream : Bytes} {wCom qCom} (hstr : Id.run (streamWith π inst claim reads w) = some (stream, wCom, qCom))
+    {reduced : Reduced} (hc : ClaimsHold inst reads wCom qCom reduced)
+    {sCom : LeanPcs.Prover.Committed inst.circuit.setupShape}
+    (hsc : Id.run (LeanPcs.Prover.commit π inst.circuit.setupShape (setupWords inst.circuit)) = some sCom)
+    (hset : inst.setup = sCom.commitment) {pw ps pq : Bytes}
+    (hpw : Id.run (LeanPcs.Prover.prove π wCom (Membership.toPoint _ reduced.witness.1)) = some pw)
+    (hps : Id.run (LeanPcs.Prover.prove π sCom (Membership.toPoint _ reduced.setup.1)) = some ps)
+    (hpq : Id.run (LeanPcs.Prover.prove π qCom (Membership.toPoint _ reduced.quotient.1)) = some pq) :
+    ∀ o ∈ [(claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness, pw),
+        (claimBytesOf (LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup, ps),
+        (claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient, pq)],
+      Frame.wellFormed o.1 = true ∧ Id.run (LeanPcs.verifyBytesWith π Frame.logInvRate o.1 o.2) = true := by
+  obtain ⟨hwr, hwo, hqr, hqo, -, hwl, hwv, hsl, hsv, hql, hqv⟩ := hc
+  obtain ⟨⟨ww, hwc⟩, ⟨qw, hqc⟩⟩ := streamWith_commits π hstr
+  obtain ⟨hvw, hvq, hvs⟩ := stackShapes_valid hf
+  intro o ho
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+  rcases ho with rfl | rfl | rfl
+  · refine ⟨wellFormed_claimBytesOf _ (by rw [hwr]; exact LeanPcs.digestBytes_length _) hwl hvw, ?_⟩
+    rw [hwr, hwo]
+    exact verify_honest π hvw hwc reduced.witness.1 hwl reduced.witness.2 hwv hpw
+  · refine ⟨wellFormed_claimBytesOf _ (LeanPcs.digestBytes_length _) hsl hvs, ?_⟩
+    rw [hset]
+    refine verify_honest π hvs hsc reduced.setup.1 hsl reduced.setup.2 ?_ hps
+    rw [claimAt_value (n := (stackVars inst.circuit.logN).2.2) sCom reduced.setup.1 hsl,
+      PcsUse.Honest.commit_words_id π hsc]
+    exact hsv
+  · refine ⟨wellFormed_claimBytesOf _ (by rw [hqr]; exact LeanPcs.digestBytes_length _) hql hvq, ?_⟩
+    rw [hqr, hqo]
+    exact verify_honest π hvq hqc reduced.quotient.1 hql reduced.quotient.2 hqv hpq
+
+end Honest
+
 /-- **The honest frame is accepted at a function, off a degenerate `α`**: at `g`, π2's setup commitment `g`'s honest
 one, a choice in scope, π1's proof made (π1's Fiat–Shamir Keccak-f[1600]) with π1's recorded graph returning its
 claims, π2's proof made: the traced frame check draws a head, and accepts unless its `α` is in `alphaBad`. -/
@@ -212,176 +333,68 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
       (head.alpha ∉ Pi2.Complete.alphaBad (instanceAt d st).circuit →
         (Id.run (checkTWith (m := Id) g d st (frameOf choice pi1 pi2))).2 = true) := by
   obtain ⟨hpi, -, -, haddr, hnz⟩ := hv
-  set pi1Claims := pi1.openings.map Prod.fst with hpc
   obtain ⟨hl3, hop1⟩ := hp.accepted g d.pi1Shape (pi1Shape_mem hdd) programIv program choice.publicInput choice.witness pi1 h1
   have hgraph : (Spec.Pi1.record d.pi1Shape st.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1)
-      choice.publicInput pi1.stream = some pi1Claims := by
+      choice.publicInput pi1.stream = some (pi1.openings.map Prod.fst) := by
     unfold pi1FailsOf at hf
     simp only [Bool.or_eq_false_iff, bne_eq_false_iff_eq] at hf
     exact hf.2
-  obtain ⟨hcalls, hreads, hholds, hsat, hsig⟩ := hw d hdd st.pi1 choice.publicInput pi1.stream pi1Claims hpi hgraph
-  set inst := instanceAt d st with hinst
-  set plan := planAt d.fold d.pi1Shape programIv st.pi1 with hplan
-  set w := plan.witness (plan.words choice.publicInput pi1.stream) with hwd
-  set reads := plan.reads w with hrd
+  obtain ⟨hcalls, hreads, hholds, hsat, hsig⟩ :=
+    hw d hdd st.pi1 choice.publicInput pi1.stream _ hpi hgraph
+  set inst := instanceAt d st
+  set plan := planAt d.fold d.pi1Shape programIv st.pi1
+  set w := plan.witness (plan.words choice.publicInput pi1.stream)
+  set reads := plan.reads w
   have hc1 : inst.pi1Calls = [] := hcalls
-  obtain ⟨hk, hm, hkz, hcl, hpo⟩ := claimOf_facts hpi haddr hnz
-  set claim := (claimOf choice).bytes with hclaim
-  -- π2's proof, unfolded
-  have h2' : Id.run (proveWitnessWith (m := Id) g inst claim reads w) = some pi2 := by
+  have hpo := (claimOf_facts hpi haddr hnz).2.2.2.2
+  -- π2's proof, unfolded, and the verifier's head
+  have h2' : Id.run (proveWitnessWith (m := Id) g inst (claimOf choice).bytes reads w) = some pi2 := by
     unfold Spec.Pi2.proveWith at h2
     rw [hpo] at h2
     exact h2
   obtain ⟨stream, wCom, qCom, reduced, sCom, pw, ps, pq, hstr, hver, hsCom, hpw, hps, hpq, rfl⟩ :=
     proveWitness_some g h2'
-  -- the verifier's head
-  obtain ⟨head, hT⟩ : ∃ head, Id.run (verifyTWith (m := Id) g inst claim stream) = some (head, reduced) := by
-    have e := verifyWith_eq (m := Id) g inst claim stream
-    rw [e] at hver
-    rcases hvt : Id.run (verifyTWith (m := Id) g inst claim stream) with _ | ⟨hd', r'⟩
-    · rw [Id.run_map, hvt] at hver; cases hver
-    · rw [Id.run_map, hvt] at hver
-      cases hver
-      exact ⟨hd', rfl⟩
-  have hhead := headOf_of_verifyT g hT
+  obtain ⟨head, hT⟩ := exists_verifyT_of_verify g hver
   obtain ⟨publicInput', s₁, s₂, hpo', hrun1, hrun2⟩ := verifyT_parts g hT
   rw [hpo] at hpo'
   cases hpo'
-  have hfold : inst.spec.fold = F := hd.fold d hdd st.pi1
   have hfacts : Pi2.Sound.Facts inst := hd.facts d hdd st
+  have hreads3 : inst.spec.reads = [.hash, .hash, .hash] := hd.reads d hdd st.pi1
   have hhs := post_tailWith g inst.spec head _ _ _ hrun2
   obtain ⟨hhl, hh40⟩ := post_headWith g inst.spec _ _ _ _ hrun1
-  have hreads3 : inst.spec.reads = List.replicate 3 .hash := hd.reads d hdd st.pi1
   rw [hreads3] at hhl
-  simp only [List.filter_replicate, beq_self_eq_true, ↓reduceIte, List.length_replicate] at hhl
-  -- the frame
-  set pi2Claims := (((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]).map Prod.fst
-  have hS := PcsUse.Honest.pcsStatement_length (fun x ↦ keccakF1600 x) (pi1Claims ++ pi2Claims)
-  have hparse := frame_parse32 (S := Frame.pcsStatement (pi1Claims ++ pi2Claims)) (tr := stream) hk hm hkz hS
-  have htake : (claim ++ stream).take claimBytesLen = claim := by
-    rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]
-  have hdrop : (claim ++ stream).drop claimBytesLen = stream := by
-    rw [← hcl]; exact List.drop_left
-  have hcheck : Id.run (checkTWith (m := Id) g d st (frameOf choice pi1 ⟨stream, ((inst.claims reduced).drop
-      inst.pi1Calls.length).zip [pw, ps, pq]⟩)) =
-      if statementOf inst reduced = Frame.pcsStatement (pi1Claims ++ pi2Claims) then
-        (some head, Id.run (Frame.blockProvesWith (m := Id) g (fun c ↦ pure (Frame.pcsStatement c))
-          (Frame.pcsStatement (pi1Claims ++ pi2Claims)) (pi1.openings ++ ((inst.claims reduced).drop
-            inst.pi1Calls.length).zip [pw, ps, pq])))
-      else (some head, false) := by
-    unfold checkTWith frameOf
-    simp only
-    rw [hparse.1, hparse.2]
-    simp only [Id.run_bind]
-    rw [htake, hdrop, hT]
-    simp only
-    split <;> rfl
+  have hcheck := checkT_frameOf g d st hpi haddr hnz pi1 ⟨stream, ((inst.claims reduced).drop
+    inst.pi1Calls.length).zip [pw, ps, pq]⟩ hT
   refine ⟨head, by rw [hcheck]; split <;> rfl, fun halpha ↦ ?_⟩
-  -- the algebra
-  have hlen1 : pi1Claims.length = 3 := by rw [hpc, List.length_map, hl3]
-  have hrl : reads.length = 120 := by
-    rw [hreads, Recursion.Reduce.length_flatten_claimHash, hlen1]
-  have hreads3' : inst.spec.reads = [.hash, .hash, .hash] := hreads3
-  have hrow : inst.spec.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd st.pi1
-  have hdiag : Pi2.Sound.blockCheck F inst.circuit = true := hd.blockDiag d hdd st.pi1
-  obtain ⟨hwr, hwo, hqr, hqo, hhash, hwl, hwv, hsl, hsv, hql, hqv⟩ :=
-    ha inst g claim reads w choice.publicInput stream wCom qCom head hfold hfacts hpo hreads3' hrow hdiag hrl hsig
-      hholds hsat (fun hb ↦ hwz hb d hdd st.pi1 choice.publicInput pi1.stream pi1Claims hpi hgraph) hstr hhead halpha
-      reduced hver
-  obtain ⟨⟨ww, hwc⟩, ⟨qw, hqc⟩⟩ := streamWith_commits g hstr
-  -- π2's claims and the hashes
+  -- the algebra: π2's claims hold on the committed words, its hashes are π1's claims'
+  have hc := ha inst g (claimOf choice).bytes reads w choice.publicInput stream wCom qCom head
+    (hd.fold d hdd st.pi1) hfacts hpo hreads3 (hd.logRow d hdd st.pi1) (hd.blockDiag d hdd st.pi1)
+    (by rw [hreads, Recursion.Reduce.length_flatten_claimHash, List.length_map, hl3]) hsig hholds hsat
+    (fun hb ↦ hwz hb d hdd st.pi1 choice.publicInput pi1.stream _ hpi hgraph) hstr
+    (headOf_of_verifyT g hT) halpha reduced hver
+  have hhashes : reduced.hashes = (pi1.openings.map Prod.fst).map Frame.claimHash :=
+    hashes_eq_claimHash (by rw [List.length_map, hl3]) hreads (by rw [hhs, hhl]; rfl)
+      (fun x hx ↦ hh40 x (hhs ▸ hx)) hc.2.2.2.2.1
   have hcl3 : inst.claims reduced = [claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness,
       claimBytesOf (LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup,
       claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient] := by
     simp [Instance.claims, hc1]
-  have hp2 : pi2Claims = inst.claims reduced := by simp [pi2Claims, hcl3, hc1]
-  have hhashes : reduced.hashes = pi1Claims.map Frame.claimHash := by
-    refine eq_of_flatten_eq (k := 40) (by norm_num) (fun x hx ↦ hh40 x (hhs ▸ hx))
-      Recursion.Reduce.claimHash_length_mem ?_
-    rw [hhash, hhs, hhl, ← hreads, List.take_of_length_le (by omega)]
-  have hstmt : statementOf inst reduced = Frame.pcsStatement (pi1Claims ++ pi2Claims) := by
-    rw [statementOf, hhashes, hp2, Frame.pcsStatement_eq, List.map_append]
+  have hstmt : statementOf inst reduced = Frame.pcsStatement (pi1.openings.map Prod.fst ++
+      (((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]).map Prod.fst) := by
+    rw [statementOf, hhashes, Frame.pcsStatement_eq, List.map_append, hc1, hcl3]
     rfl
-  rw [hcheck]
-  simp only [hstmt, ↓reduceIte]
-  -- the openings
-  have hvw : (⟨(stackVars inst.circuit.logN).1, Frame.logInvRate⟩ : LeanPcs.Shape).Valid :=
-    shape_valid (by simp only [stackVars, minLogStack]; omega)
-      (by have := hfacts.logN_le; simp only [stackVars, minLogStack]; omega)
-  have hvq : (⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩ : LeanPcs.Shape).Valid :=
-    shape_valid (by simp only [stackVars, minLogStack]; omega)
-      (by have := hfacts.logN_le; simp only [stackVars, minLogStack]; omega)
-  have hvs : (⟨(stackVars inst.circuit.logN).2.2, Frame.logInvRate⟩ : LeanPcs.Shape).Valid :=
-    shape_valid (by simp only [stackVars, minLogStack]; omega)
-      (by have := hfacts.logN_le; simp only [stackVars, minLogStack]; omega)
-  have hsCom' : Id.run (LeanPcs.Prover.commit (M := Id) g (circuitAt d st.pi1).setupShape
-      (setupWords (circuitAt d st.pi1))) = some sCom := hsCom
-  have hscs : sCom = sc := Option.some.inj (hsCom'.symm.trans hsc)
+  rw [hcheck, ite_eq_left hstmt]
+  -- the openings: π1's (`Pi1Honest`) and π2's
+  have hscs : sCom = sc := Option.some.inj (hsCom.symm.trans hsc)
   subst hscs
-  have hsw := PcsUse.Honest.commit_words_id g hsc
-  have ow : Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate
-      (claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness) pw) = true := by
-    rw [hwr, hwo]
-    exact verify_honest g hvw hwc reduced.witness.1 hwl reduced.witness.2 hwv hpw
-  have oq : Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate
-      (claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient) pq) = true := by
-    rw [hqr, hqo]
-    exact verify_honest g hvq hqc reduced.quotient.1 hql reduced.quotient.2 hqv hpq
-  have os : Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate
-      (claimBytesOf (LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup) ps) = true := by
-    have hset : inst.setup = sCom.commitment := hst.symm
-    rw [hset]
-    refine verify_honest g hvs hsc reduced.setup.1 hsl reduced.setup.2 ?_ hps
-    have hca := claimAt_value (n := (stackVars inst.circuit.logN).2.2) sCom reduced.setup.1 hsl
-    rw [hca, hsw]
-    exact hsv
-  have wf : ∀ (root : Bytes) (ood : E) (c : Spec.Pi2.Claim) (n : ℕ), root.length = 40 → c.1.length = n →
-      (⟨n, Frame.logInvRate⟩ : LeanPcs.Shape).Valid → Frame.wellFormed (claimBytesOf root ood c) = true := by
-    intro root ood c n hr hn hvn
-    subst hn
-    rw [Pi2.Sound.claimBytesOf_eq hr]
-    exact PcsUse.Honest.wellFormed_claimBytes hvn _ _
-  have hwrl : reduced.witnessRoot.length = 40 := by rw [hwr]; exact LeanPcs.digestBytes_length _
-  have hqrl : reduced.quotientRoot.length = 40 := by rw [hqr]; exact LeanPcs.digestBytes_length _
-  set cw := claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness
-  set cs := claimBytesOf (LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup
-  set cq := claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient
-  set L := pi1.openings ++ [(cw, pw), (cs, ps), (cq, pq)] with hL
-  have hver' : ∀ a b, (a, b) ∈ L → Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate a b) = true := by
-    intro a b ho
-    rcases List.mem_append.mp ho with ho | ho
-    · exact (hop1 _ ho).2
-    · simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at ho
-      rcases ho with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact ow
-      · exact os
-      · exact oq
-  have hwf' : (L.map Prod.fst).all Frame.wellFormed = true := by
-    rw [List.all_eq_true]
-    intro c hc
-    rw [hL, List.map_append, List.mem_append] at hc
-    rcases hc with hc | hc
-    · obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hc
-      exact (hop1 o ho).1
-    · simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hc
-      rcases hc with rfl | rfl | rfl
-      · exact wf _ _ _ _ hwrl hwl hvw
-      · exact wf _ _ _ _ (LeanPcs.digestBytes_length _) hsl hvs
-      · exact wf _ _ _ _ hqrl hql hvq
-  have hlen' : (L.map Prod.fst).length = 6 := by simp [hL, hl3]
-  have hfst : L.map Prod.fst = pi1Claims ++ pi2Claims := by
-    rw [hp2, hcl3, hL, List.map_append, hpc]
-    rfl
-  have hops : pi1.openings ++ ((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq] = L := by
-    rw [hcl3, hc1, hL]
-    rfl
-  rw [hops]
-  unfold Frame.blockProvesWith
-  simp only [Id.run_bind, Id.run_pure, hfst]
-  rw [← hfst, hwf', hlen']
-  simp only [Frame.maxPcsClaimsPerStatement, beq_self_eq_true, Bool.and_true]
-  simpa using hver'
-
+  have h2o := pi2_openings_accepted g hfacts hstr hc hsCom hst.symm hpw hps hpq
+  rw [hc1, hcl3, ← List.map_append]
+  refine blockProves_of_accepted g ?_ ?_ fun o ho ↦ ?_
+  · simp
+  · simp [hl3, Frame.maxPcsClaimsPerStatement]
+  · rcases List.mem_append.mp ho with ho | ho
+    · exact hop1 o ho
+    · exact h2o o ho
 end Recursion.Complete
 
 /-- info: 'Recursion.Complete.honest_accepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
