@@ -487,7 +487,123 @@ theorem zipLoop_spec {r : Rec} (hg : Good r) {ch io : List Nat} {cE xo : List E}
   rw [List.take_add_one, List.foldl_append, List.getElem?_eq_getElem (by rw [← hlen]; exact hj)]
   exact hy
 
-/-- **`ring_tower::weight_at` on symbols** holds the ring weight of its operands' elements. -/
+/-- **`ring_tower::weight_at`'s first phase on symbols**: its loop over `k < 64` (the chain squared from `k = 1` on,
+then the product of `1 + r` plus the chain) holds `phase1`'s 64 products, from symbols of the point `xp`, of `1 + r`
+`xo` and of `1`. -/
+theorem phase1_spec {r : Rec} (hg : Good r) {ip io : List Nat} {xp xo : List E} {one : Nat}
+    (hp : ListE iv P S r ip xp) (ho : ListE iv P S r io xo) (hone : ValE iv P S r one 1) :
+    Spec' (forIn (List.range 64) (ip, (#[] : Array Nat)) fun k s ↦
+        if k > 0 then do
+          let x ← List.mapM (fun c ↦ symMul c c) s.1
+          let acc ← forIn (x.zip io) one fun x s ↦ do
+            let d ← symAdd x.2 x.1
+            let y ← symMul s d
+            pure (ForInStep.yield y)
+          pure (ForInStep.yield (x, s.2.push acc))
+        else do
+          let acc ← forIn (s.1.zip io) one fun x s ↦ do
+            let d ← symAdd x.2 x.1
+            let y ← symMul s d
+            pure (ForInStep.yield y)
+          pure (ForInStep.yield (s.1, s.2.push acc))) r
+      fun st r' ↦ Good r' ∧ Ext r r' ∧
+        ListE iv P S r' st.2.toList ((List.range 64).foldl (phase1 xo) (xp, #[])).2.toList := by
+  refine Spec'.mono (Spec'.forList (List.range 64) _
+    (fun i st r' ↦ Good r' ∧ Ext r r' ∧
+      ListE iv P S r' st.1 ((List.range i).foldl (phase1 xo) (xp, #[])).1 ∧
+      ListE iv P S r' st.2.toList ((List.range i).foldl (phase1 xo) (xp, #[])).2.toList) ?_ (ip, #[]) r
+    ⟨hg, Ext.refl r, hp, by simpa using ListE.nil iv P S r⟩) fun st r' ⟨hg', he', _, hgl⟩ ↦ ⟨hg', he', by
+      rwa [List.length_range] at hgl⟩
+  intro i hi st r' ⟨hg', he', hc, hgl⟩
+  rw [List.getElem_range]
+  have ho' := ho.ext iv P S he'
+  have hone' := hone.ext iv P S he'
+  generalize hF : List.foldl (phase1 xo) (xp, #[]) (List.range i) = F at hc hgl
+  obtain ⟨cE, gE⟩ := F
+  rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, hF]
+  simp only [phase1]
+  split
+  · apply Spec'.bind
+    refine Spec'.mono (mapM_sq_spec iv P S st.1 _ r' hg' hc) fun ch r2 ⟨hg2, he2, hch⟩ ↦ ?_
+    apply Spec'.bind
+    refine Spec'.mono (zipLoop_spec iv P S hg2 hch (ho'.ext iv P S he2) (hone'.ext iv P S he2))
+      fun acc r3 ⟨hg3, he3, hacc⟩ ↦ ?_
+    refine Spec'.pure ⟨_, rfl, hg3, (he'.trans he2).trans he3, hch.ext iv P S he3, ?_⟩
+    simp only [Array.toList_push]
+    exact ListE.append1 iv P S ((hgl.ext iv P S he2).ext iv P S he3) hacc
+  · apply Spec'.bind
+    refine Spec'.mono (zipLoop_spec iv P S hg' hc ho' hone') fun acc r3 ⟨hg3, he3, hacc⟩ ↦ ?_
+    refine Spec'.pure ⟨_, rfl, hg3, he'.trans he3, ?_, ?_⟩
+    · simp only; exact hc.ext iv P S he3
+    · simp only [Array.toList_push]
+      exact ListE.append1 iv P S (hgl.ext iv P S he3) hacc
+
+/-- **A stage of `ring_tower::weight_at`'s second phase on symbols**: its loop over `i < 64 / 2^(j+1)` (the power
+raised by Frobenius from `i = 1` on, then `g[k] + power · g[k + 2^j]` written at `k = 2^(j+1) i`) holds the stage
+`inner2 (2^j)` of the 64 elements `G` from the power `p`, from symbols `g` of `G` and `f` of `p`. -/
+theorem stage_spec {r : Rec} (hg : Good r) (j : Nat) {g : Array Nat} {G : Array E} {f : Nat} {p : E}
+    (hG : G.size = 64) (hgl : ListE iv P S r g.toList G.toList) (hp : ValE iv P S r f p) :
+    Spec' (forIn (List.range (64 / (2 * 2 ^ j))) (g, f) fun i s ↦
+        if 2 * 2 ^ j * i > 0 then do
+          let x ← symFrobenius s.2 (2 * 2 ^ j)
+          let m ← symMul x (s.1.getD (2 * 2 ^ j * i + 2 ^ j) 0)
+          let d ← symAdd (s.1.getD (2 * 2 ^ j * i) 0) m
+          pure (ForInStep.yield (s.1.set! (2 * 2 ^ j * i) d, x))
+        else do
+          let m ← symMul s.2 (s.1.getD (2 * 2 ^ j * i + 2 ^ j) 0)
+          let d ← symAdd (s.1.getD (2 * 2 ^ j * i) 0) m
+          pure (ForInStep.yield (s.1.set! (2 * 2 ^ j * i) d, s.2))) r
+      fun st r' ↦ Good r' ∧ Ext r r' ∧
+        ListE iv P S r' st.1.toList ((List.range (64 / (2 * 2 ^ j))).foldl (inner2 (2 ^ j)) (p, G)).2.toList := by
+  have hstep : 0 < 2 * 2 ^ j := by positivity
+  refine Spec'.mono (Spec'.forList (List.range (64 / (2 * 2 ^ j))) _ (fun q st3 r3 ↦ Good r3 ∧ Ext r r3 ∧
+      ListE iv P S r3 st3.1.toList ((List.range q).foldl (inner2 (2 ^ j)) (p, G)).2.toList ∧
+      ValE iv P S r3 st3.2 ((List.range q).foldl (inner2 (2 ^ j)) (p, G)).1) ?_ (g, f) r
+    ⟨hg, Ext.refl r, hgl, hp⟩) fun st3 r3 ⟨hg3, he3, hl3, _⟩ ↦ ⟨hg3, he3, by rwa [List.length_range] at hl3⟩
+  intro q hq st3 r3 ⟨hg3, he3, hl3, hp3⟩
+  rw [List.length_range] at hq
+  rw [List.getElem_range]
+  have hqk : (q + 1) * (2 * 2 ^ j) ≤ 64 := (Nat.le_div_iff_mul_le hstep).mp hq
+  have hsz3 : ((List.range q).foldl (inner2 (2 ^ j)) (p, G)).2.size = 64 := by
+    rw [foldl_inner2_size]; exact hG
+  generalize hI : (List.range q).foldl (inner2 (2 ^ j)) (p, G) = I3 at hl3 hp3 hsz3
+  obtain ⟨pE, gE⟩ := I3
+  simp only at hsz3
+  rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, hI]
+  simp only [inner2]
+  have hk : 2 * 2 ^ j * q + 2 ^ j < 64 := by
+    have : 2 * 2 ^ j * q + 2 * 2 ^ j ≤ 64 := by rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm] at hqk; omega
+    have : 0 < 2 ^ j := by positivity
+    omega
+  have hlen3 : st3.1.toList.length = gE.toList.length := hl3.1
+  have hget : ∀ idx < 64, ValE iv P S r3 (st3.1.getD idx 0) (gE.getD idx 0) := fun idx hidx ↦ by
+    rw [arr_getD_toList, arr_getD_toList]
+    exact hl3.2 idx (by rw [hlen3]; simpa using (show idx < gE.size by omega))
+  rw [show q * (2 * 2 ^ j) = 2 * 2 ^ j * q from Nat.mul_comm _ _]
+  split
+  · apply Spec'.bind
+    refine Spec'.mono (Spec'.of_res iv P S (symFrobenius_res iv P S _ hg3 hp3)) fun p' r4 ⟨hg4, he4, hp'⟩ ↦ ?_
+    apply Spec'.bind
+    refine Spec'.mono (Spec'.of_res iv P S (symMul_res iv P S hg4 hp' ((hget _ (by omega)).ext iv P S he4)))
+      fun mm r5 ⟨hg5, he5, hmm⟩ ↦ ?_
+    apply Spec'.bind
+    refine Spec'.mono (Spec'.of_res iv P S (symAdd_res iv P S hg5
+      (((hget _ (by omega)).ext iv P S he4).ext iv P S he5) hmm)) fun d r6 ⟨hg6, he6, hd⟩ ↦ ?_
+    refine Spec'.pure ⟨_, rfl, hg6, ((he3.trans he4).trans he5).trans he6, ?_, hp'.ext iv P S (he5.trans he6)⟩
+    simp only [Array.set!, Array.toList_setIfInBounds]
+    exact ListE.set iv P S (((hl3.ext iv P S he4).ext iv P S he5).ext iv P S he6) hd
+  · apply Spec'.bind
+    refine Spec'.mono (Spec'.of_res iv P S (symMul_res iv P S hg3 hp3 (hget _ (by omega))))
+      fun mm r5 ⟨hg5, he5, hmm⟩ ↦ ?_
+    apply Spec'.bind
+    refine Spec'.mono (Spec'.of_res iv P S (symAdd_res iv P S hg5 ((hget _ (by omega)).ext iv P S he5) hmm))
+      fun d r6 ⟨hg6, he6, hd⟩ ↦ ?_
+    refine Spec'.pure ⟨_, rfl, hg6, (he3.trans he5).trans he6, ?_, hp3.ext iv P S (he5.trans he6)⟩
+    simp only [Array.set!, Array.toList_setIfInBounds]
+    exact ListE.set iv P S ((hl3.ext iv P S he5).ext iv P S he6) hd
+
+/-- **`ring_tower::weight_at` on symbols** holds the ring weight of its operands' elements: the first phase
+(`phase1_spec`), then the stages of the second (`stage_spec`), one a symbol of the map `xm`. -/
 theorem symWeightAt_res {r : Rec} (hg : Good r) {ip io im : List Nat} {xp xo xm : List E}
     (hp : ListE iv P S r ip xp) (ho : ListE iv P S r io xo) (hm : ListE iv P S r im xm) (h6 : im.length = 6) :
     Res iv P S (symWeightAt ip io im) r (Tower.ringWeightE xp xo xm) := by
@@ -499,117 +615,36 @@ theorem symWeightAt_res {r : Rec} (hg : Good r) {ip io im : List Nat} {xp xo xm 
   dsimp only
   rw [forIn_range_eq]
   apply Spec'.bind
-  -- Phase 1.
-  refine Spec'.mono (Spec'.forList (List.range 64) _
-    (fun i st r' ↦ Good r' ∧ Ext r1 r' ∧
-      ListE iv P S r' st.1 ((List.range i).foldl (phase1 xo) (xp, #[])).1 ∧
-      ListE iv P S r' st.2.toList ((List.range i).foldl (phase1 xo) (xp, #[])).2.toList) ?_ (ip, #[]) r1
-    ⟨hg1, Ext.refl r1, hp.ext iv P S he1, by simpa using ListE.nil iv P S r1⟩) ?_
-  · intro i hi st r' ⟨hg', he', hc, hgl⟩
-    rw [List.getElem_range]
-    have ho' := ho.ext iv P S (he1.trans he')
-    have hone' := hone.ext iv P S he'
-    generalize hF : List.foldl (phase1 xo) (xp, #[]) (List.range i) = F at hc hgl
-    obtain ⟨cE, gE⟩ := F
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, hF]
-    simp only [phase1]
-    split
-    · rename_i hi0
-      apply Spec'.bind
-      refine Spec'.mono (mapM_sq_spec iv P S st.1 _ r' hg' hc) fun ch r2 ⟨hg2, he2, hch⟩ ↦ ?_
-      apply Spec'.bind
-      refine Spec'.mono (zipLoop_spec iv P S hg2 hch (ho'.ext iv P S he2) (hone'.ext iv P S he2))
-        fun acc r3 ⟨hg3, he3, hacc⟩ ↦ ?_
-      refine Spec'.pure ⟨_, rfl, hg3, (he'.trans he2).trans he3, hch.ext iv P S he3, ?_⟩
-      simp only [Array.toList_push]
-      exact ListE.append1 iv P S ((hgl.ext iv P S he2).ext iv P S he3) hacc
-    · rename_i hi0
-      apply Spec'.bind
-      refine Spec'.mono (zipLoop_spec iv P S hg' hc ho' hone') fun acc r3 ⟨hg3, he3, hacc⟩ ↦ ?_
-      refine Spec'.pure ⟨_, rfl, hg3, he'.trans he3, ?_, ?_⟩
-      · simp only; exact hc.ext iv P S he3
-      · simp only [Array.toList_push]
-        exact ListE.append1 iv P S (hgl.ext iv P S he3) hacc
-  · intro st r' ⟨hg', he', _, hgl⟩
-    rw [List.length_range] at hgl
-    have hsz : ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2.size = 64 := phase1_size xo xp 64
-    generalize hG1 : ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2 = G1 at hsz
-    have hgl' : ListE iv P S r' st.2.toList G1.toList := by rw [← hG1]; exact hgl
-    have hm' := hm.ext iv P S (he1.trans he')
+  refine Spec'.mono (phase1_spec iv P S hg1 (hp.ext iv P S he1) (ho.ext iv P S he1) hone)
+    fun st r' ⟨hg', he', hgl⟩ ↦ ?_
+  have hsz : ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2.size = 64 := phase1_size xo xp 64
+  generalize hG1 : ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2 = G1 at hsz
+  have hgl' : ListE iv P S r' st.2.toList G1.toList := by rw [← hG1]; exact hgl
+  have hm' := hm.ext iv P S (he1.trans he')
+  apply Spec'.bind
+  -- The second phase: a stage a symbol of the map.
+  refine Spec'.mono (Spec'.forList im.zipIdx _ (fun j g r'' ↦ Good r'' ∧ Ext r' r'' ∧
+      ListE iv P S r'' g.toList ((List.range j).foldl (phase2 xm) G1).toList) ?_ st.2 r'
+    ⟨hg', Ext.refl r', hgl'⟩) ?_
+  · intro j hj g r'' ⟨hg2, he2, hg2l⟩
+    simp only [List.length_zipIdx] at hj
+    rw [List.getElem_zipIdx]
+    simp only [Nat.zero_add]
+    rw [forIn_range_eq]
+    have hmj : ValE iv P S r'' im[j] (xm.getD j 0) := by
+      have := (hm'.ext iv P S he2).get iv P S hj
+      rwa [List.getD_eq_getElem _ _ (by rw [← hm.1]; exact hj)]
     apply Spec'.bind
-    refine Spec'.mono (Spec'.forList im.zipIdx _ (fun j g r'' ↦ Good r'' ∧ Ext r' r'' ∧
-        ListE iv P S r'' g.toList ((List.range j).foldl (phase2 xm) G1).toList) ?_ st.2 r'
-      ⟨hg', Ext.refl r', hgl'⟩) ?_
-    · intro j hj g r'' ⟨hg2, he2, hg2l⟩
-      simp only [List.length_zipIdx] at hj
-      rw [List.getElem_zipIdx]
-      simp only [Nat.zero_add]
-      rw [forIn_range_eq]
-      have hGs : ((List.range j).foldl (phase2 xm) G1).size = 64 := by rw [phase2_size, hsz]
-      generalize hGj : (List.range j).foldl (phase2 xm) G1 = Gj at hg2l hGs
-      have hmj : ValE iv P S r'' im[j] (xm.getD j 0) := by
-        have := (hm'.ext iv P S he2).get iv P S hj
-        rwa [List.getD_eq_getElem _ _ (by rw [← hm.1]; exact hj)]
-      have hstep : 0 < 2 * 2 ^ j := by positivity
-      apply Spec'.bind
-      refine Spec'.mono (Spec'.forList (List.range (64 / (2 * 2 ^ j))) _ (fun q st3 r3 ↦ Good r3 ∧ Ext r'' r3 ∧
-          ListE iv P S r3 st3.1.toList ((List.range q).foldl (inner2 (2 ^ j)) (xm.getD j 0, Gj)).2.toList ∧
-          ValE iv P S r3 st3.2 ((List.range q).foldl (inner2 (2 ^ j)) (xm.getD j 0, Gj)).1) ?_ (g, im[j]) r''
-        ⟨hg2, Ext.refl r'', hg2l, hmj⟩) ?_
-      · intro q hq st3 r3 ⟨hg3, he3, hl3, hp3⟩
-        rw [List.length_range] at hq
-        rw [List.getElem_range]
-        have hqk : (q + 1) * (2 * 2 ^ j) ≤ 64 := (Nat.le_div_iff_mul_le hstep).mp hq
-        have hsz3 : ((List.range q).foldl (inner2 (2 ^ j)) (xm.getD j 0, Gj)).2.size = 64 := by
-          rw [foldl_inner2_size]; exact hGs
-        generalize hI : (List.range q).foldl (inner2 (2 ^ j)) (xm.getD j 0, Gj) = I3 at hl3 hp3 hsz3
-        obtain ⟨pE, gE⟩ := I3
-        simp only at hsz3
-        rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, hI]
-        simp only [inner2]
-        have hk : 2 * 2 ^ j * q + 2 ^ j < 64 := by
-          have : 2 * 2 ^ j * q + 2 * 2 ^ j ≤ 64 := by rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm] at hqk; omega
-          have : 0 < 2 ^ j := by positivity
-          omega
-        have hlen3 : st3.1.toList.length = gE.toList.length := hl3.1
-        have hget : ∀ idx < 64, ValE iv P S r3 (st3.1.getD idx 0) (gE.getD idx 0) := fun idx hidx ↦ by
-          rw [arr_getD_toList, arr_getD_toList]
-          exact hl3.2 idx (by rw [hlen3]; simpa using (show idx < gE.size by omega))
-        rw [show q * (2 * 2 ^ j) = 2 * 2 ^ j * q from Nat.mul_comm _ _]
-        split
-        · rename_i hk0
-          apply Spec'.bind
-          refine Spec'.mono (Spec'.of_res iv P S (symFrobenius_res iv P S _ hg3 hp3)) fun p' r4 ⟨hg4, he4, hp'⟩ ↦ ?_
-          apply Spec'.bind
-          refine Spec'.mono (Spec'.of_res iv P S (symMul_res iv P S hg4 hp' ((hget _ (by omega)).ext iv P S he4)))
-            fun mm r5 ⟨hg5, he5, hmm⟩ ↦ ?_
-          apply Spec'.bind
-          refine Spec'.mono (Spec'.of_res iv P S (symAdd_res iv P S hg5
-            (((hget _ (by omega)).ext iv P S he4).ext iv P S he5) hmm)) fun d r6 ⟨hg6, he6, hd⟩ ↦ ?_
-          refine Spec'.pure ⟨_, rfl, hg6, ((he3.trans he4).trans he5).trans he6, ?_, hp'.ext iv P S (he5.trans he6)⟩
-          simp only [Array.set!, Array.toList_setIfInBounds]
-          exact ListE.set iv P S (((hl3.ext iv P S he4).ext iv P S he5).ext iv P S he6) hd
-        · rename_i hk0
-          apply Spec'.bind
-          refine Spec'.mono (Spec'.of_res iv P S (symMul_res iv P S hg3 hp3 (hget _ (by omega))))
-            fun mm r5 ⟨hg5, he5, hmm⟩ ↦ ?_
-          apply Spec'.bind
-          refine Spec'.mono (Spec'.of_res iv P S (symAdd_res iv P S hg5 ((hget _ (by omega)).ext iv P S he5) hmm))
-            fun d r6 ⟨hg6, he6, hd⟩ ↦ ?_
-          refine Spec'.pure ⟨_, rfl, hg6, (he3.trans he5).trans he6, ?_, hp3.ext iv P S (he5.trans he6)⟩
-          simp only [Array.set!, Array.toList_setIfInBounds]
-          exact ListE.set iv P S ((hl3.ext iv P S he5).ext iv P S he6) hd
-      · intro st3 r3 ⟨hg3, he3, hl3, _⟩
-        refine Spec'.pure ⟨_, rfl, hg3, he2.trans he3, ?_⟩
-        rw [List.length_range] at hl3
-        rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, hGj]
-        exact hl3
-    · intro g r'' ⟨hg2, he2, hg2l⟩
-      refine Spec'.pure ⟨hg2, (he1.trans he').trans he2, ?_⟩
-      rw [List.length_zipIdx, h6] at hg2l
-      have hs : ((List.range 6).foldl (phase2 xm) G1).size = 64 := by rw [phase2_size, hsz]
-      rw [arr_getD_toList, arr_getD_toList]
-      exact hg2l.2 0 (by rw [hg2l.1, Array.length_toList, hs]; decide)
+    refine Spec'.mono (stage_spec iv P S hg2 j (by rw [phase2_size, hsz]) hg2l hmj) fun st3 r3 ⟨hg3, he3, hl3⟩ ↦ ?_
+    refine Spec'.pure ⟨_, rfl, hg3, he2.trans he3, ?_⟩
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    exact hl3
+  · intro g r'' ⟨hg2, he2, hg2l⟩
+    refine Spec'.pure ⟨hg2, (he1.trans he').trans he2, ?_⟩
+    rw [List.length_zipIdx, h6] at hg2l
+    have hs : ((List.range 6).foldl (phase2 xm) G1).size = 64 := by rw [phase2_size, hsz]
+    rw [arr_getD_toList, arr_getD_toList]
+    exact hg2l.2 0 (by rw [hg2l.1, Array.length_toList, hs]; decide)
 
 /-! ## The expansion -/
 
