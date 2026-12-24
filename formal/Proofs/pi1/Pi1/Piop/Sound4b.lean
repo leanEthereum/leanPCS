@@ -34,6 +34,30 @@ variable (hzb : ∀ (fd : Done) (x y : UMsg × List E), fd.length = 28 + κ → 
   (hpolys : ∀ (s : St) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
     fd.length = 28 + κ → I.polys s c1 ch (fd ++ [x]) c2 = I.polys s c1 ch (fd ++ [y]) c2)
 
+/-- **The identities' and the merge polynomial's Schwartz–Zippel at `t`**: some of them nonzero and vanishing at the
+first draw has probability at most `(degSum + degBad) / |E|`. -/
+theorem c2_root_le (s : St) (c1 : Stk) (ch : List E) (vf : Done) (sl : List E) (c2 : Stk) :
+    Pr{let c ← Compose.draws E (4 + 1)}[∃ P ∈ I.polys s c1 ch (vf ++ [((none, sl), [])]) c2 ++
+      [I.zb (vf ++ [((none, sl), [])])], P ≠ 0 ∧ P.eval ((c.take 1).headD 0) = 0] ≤
+      ((I.degSum + I.degBad : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
+  rw [show (4 + 1 : ℕ) = 1 + 4 from rfl, prEvent_draws_take 1 4 (fun x => ∃ P ∈ I.polys s c1 ch
+    (vf ++ [((none, sl), [])]) c2 ++ [I.zb (vf ++ [((none, sl), [])])], P ≠ 0 ∧ P.eval (x.headD 0) = 0)]
+  refine (prEvent_root_le _).trans (ENNReal.div_le_div_right (Nat.cast_le.mpr ?_) _)
+  rw [List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
+  exact Nat.add_le_add (I.deg_le s c1 ch _ c2) (I.zb_deg _)
+
+/-- **The ring map's first four bad sets** are hit with probability at most `60 / |E|`, after Flock's front `vf`. -/
+theorem c2_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = 28 + κ) (sl : List E) :
+    Pr{let c ← Compose.draws E (4 + 1)}[∃ i < (c.drop 1).length, (c.drop 1).getD i 0 ∈
+      kBad3 F κ (I.qf c1) vf (none, sl) ((c.drop 1).take i)] ≤ ((60 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
+  rw [show (4 + 1 : ℕ) = 1 + 4 from rfl, prEvent_draws_drop 1 4 (fun y => ∃ i < y.length, y.getD i 0 ∈
+    kBad3 F κ (I.qf c1) vf (none, sl) (y.take i))]
+  have h := FlockSound.Uni.prob_hit_le 3 (kBad3 F κ (I.qf c1) vf (none, sl)) (fun _ => 15) fun pre =>
+    (KF.card_kBad3 F κ _ _ _ pre).trans (by rw [hvf]; exact dBound3K_le_15 _ _ (by omega))
+  have h60 : (∑ _i ∈ range (3 + 1), (15 : ℕ)) = 60 := by simp
+  rw [h60] at h
+  exact h
+
 include hzb hpolys in
 /-- **`C2`'s round, `t` and `f_0 … f_3`**: the identities' Schwartz–Zippel and the merge polynomial at `t`, the
 ring map's first four bad sets. -/
@@ -65,67 +89,42 @@ theorem uniSoundK4_c2 (s : St) (p : Op Stk) (hp : p.length = 28 + κ) (m : Optio
     cases h2
   generalize hvfd : vFrontO κ p = vf at hpre ev hvf
   generalize hchd : (rd p 0).2.take 3 = ch at hpre
-  have hincl : ∀ c : List E, ¬ uniPreK4 hT I BR s p m ∧ uniPostK4 hT I BR s p m c →
-      (∃ P ∈ I.polys s c1 ch (vf ++ [((none, m.2.take 64), [])]) c2 ++
-          [I.zb (vf ++ [((none, m.2.take 64), [])])], P ≠ 0 ∧ P.eval ((c.take 1).headD 0) = 0) ∨
-        (∃ i < (c.drop 1).length, (c.drop 1).getD i 0 ∈
-          kBad3 F κ (I.qf c1) vf (none, m.2.take 64) ((c.drop 1).take i)) := by
-    intro c ⟨hn, hq⟩
-    obtain ⟨c1', h1, c2', h2, hFD, hSL, hFZ, hrest⟩ := (hpost c).mp hq
-    rw [e0, h0] at h1
-    cases h1
-    rw [e2, hm] at h2
-    cases h2
-    rw [e2, ev, e0, hchd] at hrest
-    rw [ev] at hFD hFZ
-    rw [e2] at hSL hFZ
-    have ht : (c.take 1).headD 0 = c.headD 0 := by cases c <;> rfl
-    rcases hrest with hz | ⟨hS, vals, g, hD⟩
+  -- The bad event: a root of the identities or of the merge polynomial at `t`, or a hit of the first four bad sets.
+  refine le_trans (prEvent_mono _ _ _ fun c ⟨hn, hq⟩ => ?_) ((prEvent_or_le _ _ _).trans
+    (add_le_add (c2_root_le hT I s c1 ch vf (m.2.take 64) c2) (c2_hit_le hT I c1 hvf (m.2.take 64))))
+  obtain ⟨c1', h1, c2', h2, hFD, hSL, hFZ, hrest⟩ := (hpost c).mp hq
+  rw [e0, h0] at h1
+  cases h1
+  rw [e2, hm] at h2
+  cases h2
+  rw [e2, ev, e0, hchd] at hrest
+  rw [ev] at hFD hFZ
+  rw [e2] at hSL hFZ
+  have ht : (c.take 1).headD 0 = c.headD 0 := by cases c <;> rfl
+  rcases hrest with hz | ⟨hS, vals, g, hD⟩
+  · left
+    refine ⟨I.zb (vf ++ [((none, m.2.take 64), [])]), List.mem_append_right _ (List.mem_singleton_self _),
+      I.zb_ne _, ?_⟩
+    rw [ht, ← hzb vf _ _ hvf]
+    exact hz
+  · have hev := I.diffs_eval _ _ _ _ _ _ _ hD
+    rw [hpolys s c1 ch vf _ ((none, m.2.take 64), []) c2 hvf] at hev
+    by_cases hall : ∀ P ∈ I.polys s c1 ch (vf ++ [((none, m.2.take 64), [])]) c2, P = 0
+    · right
+      have hS0 : ¬ stateOfK F (kBad3 F κ) (I.qf c1) vf := fun hS0 =>
+        hn ((hpre).mpr ⟨c1, c2, h0, hm, hall, hS0, hFD, hSL, hFZ⟩)
+      have hS0' : ¬ stateOfK F (kBad3 F κ) (I.qf c1) (vf ++ [((none, m.2.take 64), [])]) := fun h =>
+        hS0 (state_of_empty (kBad3 F κ) (I.qf c1) h)
+      have hS' : stateOfK F (kBad3 F κ) (I.qf c1) (vf ++ [((none, m.2.take 64), [] ++ c.drop 1)]) := by
+        rw [List.nil_append]
+        exact hS
+      obtain ⟨i, hi, hm'⟩ := state_extend (kBad3 F κ) (I.qf c1) (fs := []) hS0' hS'
+      rw [List.nil_append] at hm'
+      exact ⟨i, hi, hm'⟩
     · left
-      refine ⟨I.zb (vf ++ [((none, m.2.take 64), [])]), List.mem_append_right _ (List.mem_singleton_self _),
-        I.zb_ne _, ?_⟩
-      rw [ht, ← hzb vf _ _ hvf]
-      exact hz
-    · have hev := I.diffs_eval _ _ _ _ _ _ _ hD
-      rw [hpolys s c1 ch vf _ ((none, m.2.take 64), []) c2 hvf] at hev
-      by_cases hall : ∀ P ∈ I.polys s c1 ch (vf ++ [((none, m.2.take 64), [])]) c2, P = 0
-      · right
-        have hS0 : ¬ stateOfK F (kBad3 F κ) (I.qf c1) vf := fun hS0 =>
-          hn ((hpre).mpr ⟨c1, c2, h0, hm, hall, hS0, hFD, hSL, hFZ⟩)
-        have hS0' : ¬ stateOfK F (kBad3 F κ) (I.qf c1) (vf ++ [((none, m.2.take 64), [])]) := fun h =>
-          hS0 (state_of_empty (kBad3 F κ) (I.qf c1) h)
-        have hS' : stateOfK F (kBad3 F κ) (I.qf c1) (vf ++ [((none, m.2.take 64), [] ++ c.drop 1)]) := by
-          rw [List.nil_append]
-          exact hS
-        obtain ⟨i, hi, hm'⟩ := state_extend (kBad3 F κ) (I.qf c1) (fs := []) hS0' hS'
-        rw [List.nil_append] at hm'
-        exact ⟨i, hi, hm'⟩
-      · left
-        push Not at hall
-        obtain ⟨P, hP, hP0⟩ := hall
-        exact ⟨P, List.mem_append_left _ hP, hP0, by rw [ht]; exact hev P hP⟩
-  have hA : Pr{let c ← Compose.draws E (4 + 1)}[∃ P ∈ I.polys s c1 ch (vf ++ [((none, m.2.take 64), [])]) c2 ++
-      [I.zb (vf ++ [((none, m.2.take 64), [])])], P ≠ 0 ∧ P.eval ((c.take 1).headD 0) = 0] ≤
-      ((I.degSum + I.degBad : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
-    rw [show (4 + 1 : ℕ) = 1 + 4 from rfl, prEvent_draws_take 1 4 (fun x => ∃ P ∈ I.polys s c1 ch
-      (vf ++ [((none, m.2.take 64), [])]) c2 ++ [I.zb (vf ++ [((none, m.2.take 64), [])])], P ≠ 0 ∧
-        P.eval (x.headD 0) = 0)]
-    refine (prEvent_root_le _).trans (ENNReal.div_le_div_right (Nat.cast_le.mpr ?_) _)
-    rw [List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
-    exact Nat.add_le_add (I.deg_le s c1 ch _ c2) (I.zb_deg _)
-  have hH : Pr{let c ← Compose.draws E (4 + 1)}[∃ i < (c.drop 1).length, (c.drop 1).getD i 0 ∈
-      kBad3 F κ (I.qf c1) vf (none, m.2.take 64) ((c.drop 1).take i)] ≤
-      ((60 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
-    rw [show (4 + 1 : ℕ) = 1 + 4 from rfl, prEvent_draws_drop 1 4 (fun y => ∃ i < y.length, y.getD i 0 ∈
-      kBad3 F κ (I.qf c1) vf (none, m.2.take 64) (y.take i))]
-    have h := FlockSound.Uni.prob_hit_le 3 (kBad3 F κ (I.qf c1) vf (none, m.2.take 64)) (fun _ => 15) fun pre =>
-      (KF.card_kBad3 F κ _ _ _ pre).trans (by rw [hvf]; exact dBound3K_le_15 _ _ (by omega))
-    have h60 : (∑ _i ∈ range (3 + 1), (15 : ℕ)) = 60 := by simp
-    rw [h60] at h
-    exact h
-  calc _ ≤ _ := prEvent_mono _ _ _ hincl
-    _ ≤ _ := prEvent_or_le _ _ _
-    _ ≤ _ := add_le_add hA hH
+      push Not at hall
+      obtain ⟨P, hP, hP0⟩ := hall
+      exact ⟨P, List.mem_append_left _ hP, hP0, by rw [ht]; exact hev P hP⟩
 
 /-- **The post-state at the values' round**, read: `C1`'s and `C2`'s roots, Flock done with its zeros on the front
 and `C2`'s round completed by the ring map's last two draws, and the merge polynomial vanishing at `t` or the batch
