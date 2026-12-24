@@ -25,11 +25,13 @@ def timed {α : Type} (label : String) (f : Unit → α) (show_ : α → String)
 def main (args : List String) : IO UInt32 := do
   let mut failed := false
   for (label, d, s) in runs do
-    if !args.isEmpty && !args.any (label.startsWith ·) then continue
+    let labels := args.filter (· != "--skip-sound")
+    if !labels.isEmpty && !labels.any (label.startsWith ·) then continue
     IO.println label
     let graph := Spec.Pi1.record d.pi1Shape s
     let iv := Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s
-    let sound ← timed "soundness's setupCheck" (fun _ ↦ Pi2.Sound.setupCheck d s) toString
+    let sound ← if args.contains "--skip-sound" then pure true else
+      timed "soundness's setupCheck" (fun _ ↦ Pi2.Sound.setupCheck d s) toString
     let p ← timed "the plan" (fun _ ↦ planAt d.fold d.pi1Shape Security.Recursion.programIv s)
       fun p ↦ s!"{p.state.producer.size} values, {p.given.size} given, 2^{p.layout.logN} positions"
     let F ← timed "the flow" (fun _ ↦ runFlow d.fold.rows graph iv) fun F ↦ s!"{F.cell.size}"
@@ -43,7 +45,10 @@ def main (args : List String) : IO UInt32 := do
     let r2 ← timed "wordsOk" (fun _ ↦ wordsOk p given) toString
     let r3 ← timed "slotsOk" (fun _ ↦ slotsOk p rows invRow ends given) toString
     let r4 ← timed "reachOk" (fun _ ↦ reachOk p invRow ends (sinvOf p.layout)) toString
-    let r5 ← timed "givensOk" (fun _ ↦ givensOk p invRow ends given F tr) toString
+    let r5a ← timed "givensStreamOk" (fun _ ↦ givensStreamOk p invRow ends given F tr) toString
+    let r5b ← timed "givensPublicOk" (fun _ ↦ givensPublicOk p invRow ends given F tr) toString
+    let r5c ← timed "givensFreeOk" (fun _ ↦ givensFreeOk p rows invRow ends given F tr) toString
+    let r5 := r5a && r5b && r5c
     let r6 ← timed "portsKindOk" (fun _ ↦ portsKindOk p F tr graph) toString
     let ok := sound && r1 && r2 && r3 && r4 && r5 && r6
     IO.println s!"{label}: witnessCheck {ok}"

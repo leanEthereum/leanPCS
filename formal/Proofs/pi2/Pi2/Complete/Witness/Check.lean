@@ -146,15 +146,22 @@ variable (F : Flow) (tr : Trace)
 /-- A given value sits where the flow puts it, and pulls itself there. -/
 def placedHere (u : Nat) : Bool :=
   let pl := Pi2.Sound.placeOf F u
-  Pi2.Sound.placedOk p.layout F u && pullF p.state ends invRow pl == u
+  decide (u < p.state.producer.size) && Pi2.Sound.placedOk p.layout F u && pullF p.state ends invRow pl == u
 
-/-- **The given words are the trace's free bits and limbs**, each placed: the stream's hashed bits, the public input's
-bits, the limbs of a 24-byte read no hash reads, the bits of the claims' free elements; every stream byte hashed or
-owned by such a read. -/
-def givensOk : Bool :=
+/-- A value is produced where the flow says, by a slot producing it (`producesOk`). -/
+def producedHere (u : Nat) : Bool :=
+  let i := fposC p.state rows (p.state.producer.getD u noneV)
+  F.producerOf u == i && F.producerOf u != noneV && decide (i < 2 ^ p.layout.logN) &&
+    match formulaAt p.layout i with
+    | .expr P => producesOk p rows invRow ends given i P u
+    | _ => false
+
+/-- **The stream's given words**: each hashed byte's bits the stream's, each other byte owned by a 24-byte read whose
+free limbs are the stream's; each placed. -/
+def givensStreamOk : Bool :=
   let owner := freeOwner tr
-  tr.bitSelf.size == 8 * tr.hashed.size && tr.publicSelf.size == 256 &&
-  (List.range tr.hashed.size).all (fun i ↦
+  tr.bitSelf.size == 8 * tr.hashed.size &&
+  (List.range tr.hashed.size).all fun i ↦
     if tr.hashed.getD i false then
       (List.range 8).all fun j ↦ let u := tr.bitSelf.getD (8 * i + j) 0
         given.get? u == some (.streamBit (8 * i + j)) && placedHere p invRow ends F u
@@ -165,14 +172,28 @@ def givensOk : Bool :=
         decide (o ≤ i) && decide (i < o + 24) && (limbsOf tr id).size == 3 &&
           (List.range 3).all fun l ↦ let u := (limbsOf tr id).getD l 0
             given.get? u == some (.limb o l) && placedHere p invRow ends F u
-      | _ => false) &&
-  (List.range 256).all (fun j ↦ let u := tr.publicSelf.getD j 0
-    given.get? u == some (.publicBit j) && placedHere p invRow ends F u) &&
+      | _ => false
+
+/-- **The public input's given words**: its bits, each placed. -/
+def givensPublicOk : Bool :=
+  tr.publicSelf.size == 256 &&
+  (List.range 256).all fun j ↦ let u := tr.publicSelf.getD j 0
+    given.get? u == some (.publicBit j) && placedHere p invRow ends F u
+
+/-- **The claims' free elements' given words**: each bit the bit of its limb, placed; each limb produced or placed. -/
+def givensFreeOk : Bool :=
   tr.claims.all fun cr ↦ cr.free.all fun fe ↦
     fe.limbs.size == 3 && fe.bits.size == 192 &&
-    (List.range 3).all (fun l ↦ placedHere p invRow ends F (fe.limbs.getD l 0)) &&
+    (List.range 3).all (fun l ↦ let u := fe.limbs.getD l 0
+      placedHere p invRow ends F u || producedHere p rows invRow ends given F u) &&
     (List.range 192).all fun q ↦ let u := fe.bits.getD q 0
       given.get? u == some (.bit (fe.limbs.getD (2 - q / 64) 0) (freeExp q)) && placedHere p invRow ends F u
+
+/-- **The given words are the trace's free bits and limbs**, each placed (`givensStreamOk`, `givensPublicOk`,
+`givensFreeOk`). -/
+def givensOk : Bool :=
+  givensStreamOk p invRow ends given F tr && givensPublicOk p invRow ends given F tr &&
+    givensFreeOk p rows invRow ends given F tr
 
 /-- **Every port is named or carries zero limbs**: the statement's, a claim hash's, a zero check's (a live element
 node's limbs), a claim's free element's sum, or a padding whose limbs are zero values. -/
@@ -203,7 +224,7 @@ def planCheck (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) : Bool
   let ends := freeEndValues s
   let given := givenMap p
   rowsOk p rows invRow && wordsOk p given && slotsOk p rows invRow ends given &&
-    reachOk p invRow ends (sinvOf p.layout) && givensOk p invRow ends given F tr && portsKindOk p F tr graph
+    reachOk p invRow ends (sinvOf p.layout) && givensOk p rows invRow ends given F tr && portsKindOk p F tr graph
 
 /-- **The evaluated check of a deployment at π1's setup commitment**: soundness's (`Pi2.Sound.setupCheck`), and the
 plan's against the compiler's flow and trace (`planCheck`). -/
