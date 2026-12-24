@@ -647,7 +647,7 @@ theorem tableLeafQuotient_exact {trace : Trace} {t : ℕ} (hr : 2 ≤ trace.shap
   have hdeg := tableNum_natDegree columns w β hr hrows hpull (natDegree_blockPoly_lt r heap pos)
   rw [tableLeafQuotient_eq]
   exact prefixQuotient_exact (r := r) (d := r) (by omega) le_rfl hcnt hvan hdeg
-    (fun first p hdiv _ hlt ↦ tablePiece_spec hr36 hcols hpos w β hdiv hlt)
+    (fun first p _ hdiv _ hlt ↦ tablePiece_spec hr36 hcols hpos w β hdiv hlt)
 
 /-! ## On the honest trace -/
 

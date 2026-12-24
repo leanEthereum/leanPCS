@@ -51,18 +51,18 @@ theorem exists_quot {N : E[X]} {d count : ℕ} (hd : d ≤ 32) (hc : count ≤ 2
 
 /-! ## `quotientOn` reads its pieces at given sizes only -/
 
-theorem foldl_congr_mem {α β : Type} : ∀ (l : List α) (f g : β → α → β), (∀ a ∈ l, ∀ b, f b a = g b a) →
+theorem foldl_congr_mem' {α β : Type} : ∀ (l : List α) (f g : β → α → β), (∀ a ∈ l, ∀ b, f b a = g b a) →
     ∀ b, l.foldl f b = l.foldl g b
   | [], _, _, _, _ => rfl
   | a :: l, f, g, h, b => by
     rw [List.foldl_cons, List.foldl_cons, h a (by simp) b]
-    exact foldl_congr_mem l f g (fun a' ha' ↦ h a' (by simp [ha'])) _
+    exact foldl_congr_mem' l f g (fun a' ha' ↦ h a' (by simp [ha'])) _
 
 theorem prefixValues_congr {sizes : List ℕ} {base cap : ℕ} {piece piece' : ℕ → ℕ → Array E}
     (h : ∀ first, ∀ e ∈ sizes, piece first (min e cap) = piece' first (min e cap)) :
     prefixValues sizes base cap piece = prefixValues sizes base cap piece' := by
   unfold prefixValues
-  apply foldl_congr_mem
+  apply foldl_congr_mem'
   rintro ⟨s, e⟩ hmem acc
   have he : e ∈ sizes := (List.of_mem_zip hmem).2
   simp only
@@ -265,7 +265,8 @@ theorem treeQuotient_exact {h : ℕ} (hh : 2 ≤ h) (hh30 : h ≤ 30) (heap : Ar
     hbig
     (by rw [hT]; have : 1 ≤ 2 ^ m' := Nat.one_le_two_pow; omega)
     hqc
-    (fun first p hdiv hge hle ↦ by
+    (by omega)
+    (fun first p _ hdiv hge hle ↦ by
       by_cases hp : 1 ≤ p
       · simp only [piece', if_pos hp]
         refine ⟨Array.size_ofFn, fun i hi ↦ ?_⟩
