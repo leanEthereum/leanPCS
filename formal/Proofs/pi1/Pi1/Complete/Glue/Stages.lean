@@ -97,7 +97,7 @@ theorem stages_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     (a : StagesA g deployment choice)
     (hb : ¬ BadBeta a.trace deployment.program (busSquares (a.bus.getD 0 0) 4) (a.bus.getD 1 0)) :
     ∃ s : Stages g deployment choice, s.toStagesA = a := by
-  obtain ⟨hkv, hfit⟩ := hV
+  obtain ⟨hkv, hfit, -⟩ := hV
   have hTF := P.traceFacts _ _ _ _ _ hkv hfit (validate_of hD) a.htrace
   obtain ⟨hlm, hlb, hh⟩ := traceOf_shape a.htrace
   have hW : Written a.cA := by
