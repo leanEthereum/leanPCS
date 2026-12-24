@@ -1,4 +1,4 @@
--- Ported from formal/legacy/QuotientSecurity/Concrete.lean: leanVM module style, imports renamed to `Base.*`,
+-- Ported from b928045d:formal/legacy/QuotientSecurity/Concrete.lean: leanVM module style, imports renamed to `Base.*`,
 -- declarations unchanged but for the old protocol's ArkLib soundness instance (`rbrError_list_margin_ofCantor`,
 -- `knowledgeSoundness_ofCantor`; with `Spec`, `RoundByRound`, `Bits`, `RandomOracle`, not ported: ArkLib's
 -- `OracleReduction.Execution` does not build at the pins). Its origin, as the legacy header gave it:

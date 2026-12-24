@@ -1,4 +1,4 @@
--- The operations' and blocks' specifications are ported from formal/legacy/Evm5/Evm5/{Semantics,Blocks}.lean (this
+-- The operations' and blocks' specifications are ported from b928045d:formal/legacy/Evm5/Evm5/{Semantics,Blocks}.lean (this
 -- repository; MIT OR Apache-2.0, see AGENTS.md), restated in `Spec.Field`'s `E`. `mul_conj` is leanVM `3f48028f`'s
 -- (`formal/Proofs/common/Common/FieldLaws.lean`, private there; MIT OR Apache-2.0).
 module

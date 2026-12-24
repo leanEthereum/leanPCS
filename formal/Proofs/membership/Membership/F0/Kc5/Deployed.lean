@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc5Circuit/Kc5Circuit/Deployed.lean: leanVM module style, on `Spec.Membership` (the
+-- Ported from b928045d:formal/legacy/Kc5Circuit/Kc5Circuit/Deployed.lean: leanVM module style, on `Spec.Membership` (the
 -- rows and cells by number from `Membership.F0.Basis`), namespaces under `Membership.F0`; the honest cells are
 -- left to `sat_honest`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.

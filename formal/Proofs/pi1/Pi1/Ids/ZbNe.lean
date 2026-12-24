@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The bridge `zbNe` of `Pi1.Ids.Build` (legacy
--- `formal/legacy/UniSound/UniSound/Ids/Cvec.lean`'s `zBad_ne_zero`, there from `FunctionalsCorrect`; here from one
+-- `b928045d:formal/legacy/UniSound/UniSound/Ids/Cvec.lean`'s `zBad_ne_zero`, there from `FunctionalsCorrect`; here from one
 -- coefficient of `y_0`).
 module
 

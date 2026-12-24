@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Field/F192.lean (this repository; MIT OR Apache-2.0, see AGENTS.md). The field is CompPoly's
+-- Ported from b928045d:formal/legacy/Field/F192.lean (this repository; MIT OR Apache-2.0, see AGENTS.md). The field is CompPoly's
 -- `BF64.Ext3` (https://github.com/Verified-zkEVM/CompPoly, `CompPoly/Fields/Binary/BF64`, Apache-2.0); `eq_sum_limbs` and
 -- `ofLimbs_eq` follow leanerVM `mumbai`'s `lean_vm/LeanVM/Parameters/Field.lean` (MIT OR Apache-2.0). Changes: module style.
 module

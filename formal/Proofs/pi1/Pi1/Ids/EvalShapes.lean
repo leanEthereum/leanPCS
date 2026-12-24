@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/IdsNum/Deployed.lean (`heapGoodK_ref`, `mainDeployK_ref`): the reference
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsNum/Deployed.lean (`heapGoodK_ref`, `mainDeployK_ref`): the reference
 -- shapes evaluated.
 module
 

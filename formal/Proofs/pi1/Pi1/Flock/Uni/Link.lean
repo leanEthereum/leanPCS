@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/FlockSound/FlockSoundUni/Link.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/Link.lean`: leanVM module style,
 -- imports renamed; its channel lemmas (`nextScalars_zero`, `nextScalars_two`) and the link's channel
 -- equalities are not ported; the rest unchanged.
 -- Its origin, as the legacy header gave it:

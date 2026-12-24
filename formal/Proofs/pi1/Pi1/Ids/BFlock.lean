@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The proof is legacy
--- formal/legacy/UniKeccakSound/UniKeccakSound/Ids/FlockEnd.lean's (`diffsFlockK`), on the code link's relations
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/FlockEnd.lean's (`diffsFlockK`), on the code link's relations
 -- (`relsAt`: the ring-switch relation `⟨[q_flock at p, twist ringTwist], targetE slices map⟩`).
 module
 

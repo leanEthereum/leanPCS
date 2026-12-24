@@ -33,9 +33,13 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   transcripts stay at 128 bits.
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
-- **The Lean** (`formal/`) is being ported to these protocols; until then the deployed code rests on the tests below.
-  `formal/LeanPcs` (vendored from leanVM `3f48028f`) proves leanPCS itself: extraction, completeness and its
-  zero-knowledge layout ([`formal/README.md`](formal/README.md)).
+- **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
+  from the Rust and checked against it), their end statements (`Security`) and proves them (`Proofs`), on leanPCS's
+  own Lean (vendored from leanVM `3f48028f`). Proved: leanPCS; membership's contract = verifier, knowledge soundness and
+  simulation-extractability with no hypothesis, completeness and zero knowledge given the evaluated `wiringCheck`;
+  π1-rec4's knowledge soundness with no hypothesis; π2's soundness in both folds and its contracts = verifiers; the
+  recursion's knowledge soundness given its evaluated checks and `SetupUniform`. In progress: π1's, π2's and the
+  recursion's completeness.
 
 ## What the implementation adds to the EIP draft
 
@@ -241,8 +245,9 @@ derived file lists its changes against upstream in its header.
   `dispatch`, `isa`, `zkdsl_compiler`, `lean_xmss`, `lean_sphincs`, `lean_da`, `prover/lean_vm_core`,
   `prover/keccak_gkr` and the guest `guests/lean_ethereum.py`, on the shared crates above (6a633f64's `verifier`); the
   same README.
-- **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`): `formal/LeanPcs` (the import closure of leanPCS's end
-  theorems; origin, changes and build in its README) and `docs/leanpcs/zk_for_free.tex` (unchanged).
+- **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`): leanPCS's Lean statements and proofs, in leanVM's
+  layout (`formal/Spec`, `formal/Security`, `formal/Proofs/{common,fast,lean_vm}`; the list and every change in
+  [`formal/VENDORED.md`](formal/VENDORED.md)), and `docs/leanpcs/zk_for_free.tex` (unchanged).
 - **From leanVM `42422001`**: `crates/leanvm/flock` (its Flock prover, the last leanVM commit that has one, without
   the BLAKE2s block; new here: the Keccak-f block and the univariate-skip zerocheck; what it uses of `42422001`'s
   `primitives` and `pcs` that `10a632c8`'s lack is copied in: `field`, `lagrange`, `ntt`, `pack`), and
@@ -252,14 +257,13 @@ derived file lists its changes against upstream in its header.
 - **From leanVM `651453c6`** (branch `PCS-openings-aggregation`): `crates/membership/quotient` (the protocol of
   `flock::quotient`, its Cantor-basis domain, wiring, transcript; new here: the χ gate, the Keccak-256 statement, the
   claims and zero knowledge), `crates/membership/evm` (bytecode generator, recording scalar), and leanVM's Lean
-  `formal/quotient`, ported here as `formal/QuotientSecurity`.
+  `formal/quotient`, ported here into `formal/Proofs/base` (`Base.QuotientSecurity`).
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`,
-  `crates/prover_alloc`, `params/`, `formal/Statement`. The workspace `Cargo.toml` and `rustfmt.toml` follow leanVM's.
-- **Lean**: built on leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0), vendored (the import closure) in
-  `formal/leanervm`, with Clean `42fe4b26` in `formal/clean`; dependencies pinned in `formal/leanervm/lakefile.toml`:
+  `crates/prover_alloc`, `params/`, and every file of `formal/` not listed in `formal/VENDORED.md`. The workspace `Cargo.toml` and `rustfmt.toml` follow leanVM's.
+- **Lean**: every git dependency is pinned at leanVM `3f48028f`'s revisions (Lean and Mathlib `v4.36.0`,
   [CompPoly](https://github.com/Verified-zkEVM/CompPoly), [ArkLib](https://github.com/Verified-zkEVM/ArkLib),
-  [VCVio](https://github.com/dtumad/VCV-io), [Mathlib](https://github.com/leanprover-community/mathlib4)
-  (Apache-2.0). Each adapted file says so in its header.
+  [VCVio](https://github.com/dtumad/VCV-io), [Mathlib](https://github.com/leanprover-community/mathlib4), Apache-2.0);
+  files adapted from leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0) say so in their headers.
 - **Third-party credits** carried by derived files: [succinctlabs/flock](https://github.com/succinctlabs/flock) (MIT
   OR Apache-2.0), [Plonky3](https://github.com/Plonky3/Plonky3) (MIT OR Apache-2.0),
   [binius64](https://github.com/binius-zk/binius64) (Apache-2.0), [bolt-rs](https://github.com/bcc-research/bolt-rs)

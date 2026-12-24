@@ -1,5 +1,5 @@
 -- New here: the deployed circuit with the anchors of `1` and `3` reading their constant as `Y` too (the shape the
--- ported F0 proofs were written for, `formal/legacy/Statement/PcsQuotient/Circuit.lean`'s `finish`), and the
+-- ported F0 proofs were written for, `b928045d:formal/legacy/Statement/PcsQuotient/Circuit.lean`'s `finish`), and the
 -- deployed circuit as that circuit with every anchor `(0, 0, s_k)` (`membership_eq_v5c`).
 module
 

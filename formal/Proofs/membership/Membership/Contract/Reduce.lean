@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Evm5/Evm5/{Formula,Reduce}.lean (this repository; MIT OR Apache-2.0, see AGENTS.md),
+-- Ported from b928045d:formal/legacy/Evm5/Evm5/{Formula,Reduce}.lean (this repository; MIT OR Apache-2.0, see AGENTS.md),
 -- restated against `Spec.Membership.claimsAt`.
 module
 

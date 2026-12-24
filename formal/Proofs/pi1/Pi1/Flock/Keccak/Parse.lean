@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Parse.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Parse.lean`: leanVM module style,
 -- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Follows `formal/FlockSound/FlockSoundUni/Parse.lean` and
 -- `Prefix.lean` at the Keccak verifier's sizes (`11` lincheck rounds, `7 + κ` sampled

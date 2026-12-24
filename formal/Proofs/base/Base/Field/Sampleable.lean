@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Field/Sampleable.lean (this repository; MIT OR Apache-2.0, see AGENTS.md). The samplers are
+-- Ported from b928045d:formal/legacy/Field/Sampleable.lean (this repository; MIT OR Apache-2.0, see AGENTS.md). The samplers are
 -- leanerVM `mumbai`'s (`lean_vm/LeanVM/Protocol/Field.lean`, MIT OR Apache-2.0), restated on `Primitives.F64`, `Primitives.F192`.
 -- Changes: module style; `VCVio.OracleComp.Constructions.SampleableType.Basic`.
 module

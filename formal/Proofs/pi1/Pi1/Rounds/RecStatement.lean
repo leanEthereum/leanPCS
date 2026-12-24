@@ -1,4 +1,4 @@
--- Ported from formal/legacy/UniStatement/UniStatement/Rec.lean: its pure part (`FsShape`, `narrowE`, `squares`,
+-- Ported from b928045d:formal/legacy/UniStatement/UniStatement/Rec.lean: its pure part (`FsShape`, `narrowE`, `squares`,
 -- `cantorBeta1`, `pairPoint`, `wideMax`), on `KeccakVmProofs.UniStatement.Basic`; its channel programs (the
 -- legacy channel's draws and sumchecks) are not ported: π1's verifier is `Spec.Pi1`'s. Its origin, as the
 -- legacy header gave it:

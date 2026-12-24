@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/FlockSound/FlockSoundUni/Transcription.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/Transcription.lean`: leanVM module style,
 -- imports renamed; `tx_matrixStack_getD` (leanVM `42422001`'s setup matrices, the main line's) is not
 -- ported, and unused simp arguments are dropped; the rest unchanged.
 -- Its origin, as the legacy header gave it:

@@ -1,4 +1,4 @@
--- New here, after formal/legacy/Completeness5/Completeness5/{HonestCells,ReadW,ReadT}.lean (the honest columns and
+-- New here, after b928045d:formal/legacy/Completeness5/Completeness5/{HonestCells,ReadW,ReadT}.lean (the honest columns and
 -- tables read as F1's messages), on `Spec.Membership`'s prover and WP-M1's readings (`Membership.Claims.Read`).
 module
 

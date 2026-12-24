@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc5Circuit/Kc5Circuit/Labels.lean and Deployed.lean (the basis, the labels, the rows
+-- Ported from b928045d:formal/legacy/Kc5Circuit/Kc5Circuit/Labels.lean and Deployed.lean (the basis, the labels, the rows
 -- and cells by number), restated on `Spec.Membership`'s `point`, `betaAt` and `cellLabel`.
 module
 

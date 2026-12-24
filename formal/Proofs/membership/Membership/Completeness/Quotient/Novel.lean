@@ -1,4 +1,4 @@
--- Ported from formal/legacy/EndToEnd/Completeness/E2ECompleteness/{PcsNovel,PcsNovelDiv}.lean and `PcsHCoset.lean`'s
+-- Ported from b928045d:formal/legacy/EndToEnd/Completeness/E2ECompleteness/{PcsNovel,PcsNovelDiv}.lean and `PcsHCoset.lean`'s
 -- `nov_extend`, `PcsHBasis.lean`'s `nov_eval_ofK` and `Completeness5/HonestQ5.lean`'s `X_mul_nov_const`: leanVM
 -- module style, on `Spec.Membership`'s `lowBit`, `mulX`, `divX` (`lowBit` has no word-size bound here), and the bridge
 -- to `QuotientSecurity.tablePoly`.

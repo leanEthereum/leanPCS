@@ -1,4 +1,4 @@
--- New here, after formal/legacy/PcsBridge5/PcsBridge5/{Accepts,Claims}.lean (`accepts_of_claims5`, `claimsAt5_spec`,
+-- New here, after b928045d:formal/legacy/PcsBridge5/PcsBridge5/{Accepts,Claims}.lean (`accepts_of_claims5`, `claimsAt5_spec`,
 -- `claimsAt5_lengths`, `y3_not_mem_range`), on `Spec.Membership.claimsAt`.
 module
 

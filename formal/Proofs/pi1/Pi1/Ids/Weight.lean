@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The bridge is legacy
--- `formal/legacy/UniSound/UniSound/Ids/Bridges.lean`'s `WeightAtLinear`, on the code link's `weightAtE`.
+-- `b928045d:formal/legacy/UniSound/UniSound/Ids/Bridges.lean`'s `WeightAtLinear`, on the code link's `weightAtE`.
 module
 
 public import Pi1.Ids.Combine

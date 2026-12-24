@@ -1,4 +1,4 @@
--- New here, after formal/legacy/Completeness5/Completeness5/{ReadW,ReadT,Scalars,Claims}.lean (the honest values and
+-- New here, after b928045d:formal/legacy/Completeness5/Completeness5/{ReadW,ReadT,Scalars,Claims}.lean (the honest values and
 -- the three claims holding), on `Spec.Membership.claimsAt` and WP-M1's `Membership.Claims.accepts_of_claims`, read
 -- the other way.
 module

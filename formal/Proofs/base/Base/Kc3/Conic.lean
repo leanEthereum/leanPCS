@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc3/Conic.lean: leanVM module style, imports renamed to `Base.*`,
+-- Ported from b928045d:formal/legacy/Kc3/Conic.lean: leanVM module style, imports renamed to `Base.*`,
 -- declarations unchanged. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- The conic of the witness claim, `docs/membership/PROTOCOL.md` ("The witness claim binds three values"), for

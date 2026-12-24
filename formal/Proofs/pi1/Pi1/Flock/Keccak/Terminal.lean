@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Terminal.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Terminal.lean`: leanVM module style,
 -- imports renamed; the bridge hypothesis `StructuredTerminalBridge` is gone (the zero reads
 -- `KeccakFlock.Terminal.structuredTerminal` itself: `terminalSpecK`, no hypothesis), and the interfaces
 -- `flockSoundK_*` are not ported; the rest unchanged.

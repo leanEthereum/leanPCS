@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The bus model of `Pi1.Ids.Build` (legacy
--- formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Bus.lean's `BusModelK` at the Keccak VM, `IdsMain/Discharge.lean`).
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Bus.lean's `BusModelK` at the Keccak VM, `IdsMain/Discharge.lean`).
 module
 
 public import Pi1.Ids.RealizeC

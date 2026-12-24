@@ -1,4 +1,4 @@
--- New here; `mle_insertNth` from formal/legacy/PcsBridge5/PcsBridge5/Basic.lean (after Base's `mle_snoc`).
+-- New here; `mle_insertNth` from b928045d:formal/legacy/PcsBridge5/PcsBridge5/Basic.lean (after Base's `mle_snoc`).
 module
 
 public import Membership.Claims.Cube

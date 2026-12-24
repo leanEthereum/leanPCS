@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The model is legacy
--- `formal/legacy/UniSound/UniSound/Ids/Model.lean`'s and `UniKeccakSound/UniKeccakSound/Ids/Model.lean`'s (`relsAtK`,
+-- `b928045d:formal/legacy/UniSound/UniSound/Ids/Model.lean`'s and `UniKeccakSound/UniKeccakSound/Ids/Model.lean`'s (`relsAtK`,
 -- `diffsK`, `prodK`, `targetK`, `zbK`, `qfK`), on `Spec.Pi1`'s types and the code link's pure verifier
 -- (`Pi1.Sound.Code`: `mainRelsE`, `heapRelationsE`, `combineE`, `weightAtE`, `targetE`).
 module

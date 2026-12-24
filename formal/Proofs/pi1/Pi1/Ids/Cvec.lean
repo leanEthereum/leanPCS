@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The proofs are legacy
--- `formal/legacy/UniKeccakSound/UniKeccakSound/IdsMain/{Cvec,Constraints}.lean`'s (`cvecOkK`, `kvConstraintsK`) and
--- `formal/legacy/UniSound/UniSound/Ids/LvLink.lean`'s (`jump_constraintsHold_base`), on `Pi1.Stack`'s `kvStack`.
+-- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsMain/{Cvec,Constraints}.lean`'s (`cvecOkK`, `kvConstraintsK`) and
+-- `b928045d:formal/legacy/UniSound/UniSound/Ids/LvLink.lean`'s (`jump_constraintsHold_base`), on `Pi1.Stack`'s `kvStack`.
 module
 
 public import Pi1.Ids.Functionals

@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Catch.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Catch.lean`: leanVM module style,
 -- imports renamed; the structured terminal is `KeccakFlock.Terminal.structuredTerminal` (the legacy
 -- `UniKeccak.structuredTerminal`, the same Rust's transcription, is not ported); the rest unchanged.
 -- Its origin, as the legacy header gave it:

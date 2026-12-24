@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc3/Cells.lean: leanVM module style, imports renamed to `Base.*`,
+-- Ported from b928045d:formal/legacy/Kc3/Cells.lean: leanVM module style, imports renamed to `Base.*`,
 -- declarations unchanged. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/QuotientSecurity/Cells.lean` (itself from leanVM, branch PCS-openings-aggregation, commit
