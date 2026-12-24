@@ -1,5 +1,6 @@
 module
 
+public import Pi2
 public import Recursion.Natural
 public import PcsUse
 public import Common.RandomPermutationEager

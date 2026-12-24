@@ -1,6 +1,7 @@
 module
 
 public import Recursion.Complete.Defs
+public import Pi1
 
 /-!
 # π1-rec4's honest prover in the recursion (`Pi1Honest`)
