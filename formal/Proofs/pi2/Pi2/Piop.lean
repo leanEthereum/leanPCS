@@ -21,17 +21,17 @@ public import Pi2.Piop.Identity
 public import Pi2.Piop.Relation
 public import Pi2.Piop.Gamma
 public import Pi2.Piop.Multilinear
-public import Pi2.Piop.Sumcheck
-public import Pi2.Piop.Solve
-public import Pi2.Piop.Theta
-public import Pi2.Piop.ThetaSpec
+public import Pi2.Piop.Cells
+public import Pi2.Piop.Tail
 public import Pi2.Piop.S32
 public import Pi2.Piop.SumPlan
+public import Pi2.Piop.BlockForm
+public import Pi2.Piop.Block
 
 /-!
 # π2's PIOP
 
-The soundness of π2v10's PIOP at the polynomial level, both folds (D8t's fold values, S32's sumcheck), in counting form
+The soundness of π2v10's PIOP at the polynomial level, both folds (D8t's fold values, S32's block fold), in counting form
 (each round: at most so many bad challenges), for the soundness proof to compose with leanPCS's extraction and the
 Fiat–Shamir layer. `Pi2.Piop.Relation` lists the rounds.
 -/

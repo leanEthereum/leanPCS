@@ -10,7 +10,7 @@ public import LeanVM.Pcs.Natural
 monad `ChanM m = StateT Chan (OptionT m)`. A monad morphism `φ : m → n` lifts to the channel's (`chanMap`), and
 commutes with each of the verifier's steps: the reads (`take`, `nextScalar`, …), the challenges over `π`
 (`sampleWith`), the reductions after `t` (by their restatements as reads and arithmetic,
-`Pi2.Piop.reduceValuesWith_eq`, `reduceSumcheckWith_eq`, `sumcheckRounds_eq`), so the verifier over `π`, mapped by
+`Pi2.Piop.reduceValuesWith_eq`, `reduceBlockWith_eq`), so the verifier over `π`, mapped by
 `φ`, is the verifier over `φ ∘ π` (`verifyWith_natural`).
 -/
 
@@ -196,30 +196,11 @@ theorem chanMap_reduceValuesWith (spec : VerifierSpec) (head : Head) :
   · exact chanMap_pure φ hpure _
 
 include hpure hbind in
-theorem chanMap_sumcheckRound (vars round : Nat) (st : RoundState) :
-    chanMap φ (sumcheckRound (m := m) π vars round st) = sumcheckRound (m := n) (fun x ↦ φ (π x)) vars round st := by
-  by_cases hr : round > 0
-  · simp only [sumcheckRound, hr, ↓reduceIte, bind_assoc, pure_bind, chanMap_bind φ hpure hbind,
-      chanMap_nextScalar φ hpure hbind, chanMap_sampleWith φ hpure hbind, chanMap_pure φ hpure]
-  · simp only [sumcheckRound, hr, ↓reduceIte, pure_bind, chanMap_bind φ hpure hbind,
-      chanMap_sampleWith φ hpure hbind, chanMap_pure φ hpure]
-
-include hpure hbind in
-theorem chanMap_sumcheckRounds (vars : Nat) :
-    chanMap φ (sumcheckRounds (m := m) π vars) = sumcheckRounds (m := n) (fun x ↦ φ (π x)) vars := by
-  rw [sumcheckRounds_eq, sumcheckRounds_eq]
-  simp only [chanMap_bind φ hpure hbind, chanMap_nextScalars φ hpure hbind]
-  refine bind_congr fun first ↦ ?_
-  rw [chanMap_foldlM φ hpure hbind _ _ (fun st round ↦ chanMap_sumcheckRound φ hpure hbind π vars round st)]
-  exact bind_congr fun _ ↦ chanMap_pure φ hpure _
-
-include hpure hbind in
-theorem chanMap_reduceSumcheckWith (spec : VerifierSpec) (head : Head) :
-    chanMap φ (reduceSumcheckWith (m := m) π spec head) = reduceSumcheckWith (m := n) (fun x ↦ φ (π x)) spec head := by
-  rw [reduceSumcheckWith_eq, reduceSumcheckWith_eq, chanMap_bind φ hpure hbind,
-    chanMap_sumcheckRounds φ hpure hbind]
-  refine bind_congr fun ⟨theta, pointX, last⟩ ↦ ?_
-  simp only [chanMap_bind φ hpure hbind, chanMap_nextScalar φ hpure hbind, chanMap_liftOpt φ hpure]
+theorem chanMap_reduceBlockWith (spec : VerifierSpec) (head : Head) :
+    chanMap φ (reduceBlockWith (m := m) π spec head) = reduceBlockWith (m := n) (fun x ↦ φ (π x)) spec head := by
+  rw [reduceBlockWith_eq, reduceBlockWith_eq]
+  simp only [chanMap_bind φ hpure hbind, chanMap_nextScalars φ hpure hbind, chanMap_sampleWith φ hpure hbind,
+    chanMap_liftOpt φ hpure]
 
 include hpure hbind in
 theorem chanMap_reduceAnyWith (spec : VerifierSpec) (statement : List E) :
@@ -231,7 +212,7 @@ theorem chanMap_reduceAnyWith (spec : VerifierSpec) (statement : List E) :
     bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ ?_
   split
   · exact chanMap_reduceValuesWith φ hpure hbind π spec _
-  · exact chanMap_reduceSumcheckWith φ hpure hbind π spec _
+  · exact chanMap_reduceBlockWith φ hpure hbind π spec _
 
 include hpure hbind in
 /-- **π2's verifier through a monad morphism** is π2's verifier over `φ ∘ π`. -/

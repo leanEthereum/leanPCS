@@ -168,13 +168,13 @@ def DeployedCoupled : Prop :=
         fun z b ↦ z.2 = true ∨ z.1 = b
 
 /-- **The deployed prover's bad runs are rare**: for a first phase and a decision of at most `N` calls, and statements
-of at most `2^80` bytes, the reported runs have probability at most `gapError N`. -/
+well-formed, the reported runs have probability at most `gapError N`. -/
 def DeployedBad : Prop :=
   ∀ {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) (dec : γ → Option Proof → Rpm.Comp Bool)
     (N : Nat),
     pre.QueryCostWithin Rpm.permutationCallCost N
         (fun c rest ↦ ∀ proof, (dec c proof).QueryCostAtMost Rpm.permutationCallCost rest) →
-      (∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 2 ^ 80) →
+      (∀ c st w, sel c = some (st, w) → st.wellFormed = true) →
       Rpm.Pr (Rpm.run (deployedGameF pre sel dec)) (fun z ↦ z.2 = true) ≤ gapError N
 
 /-- The probability of an event of a game of the model is the mean over the fixed permutations. -/
