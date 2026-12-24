@@ -43,8 +43,8 @@ def Holds (c : Circuit) (w : Array K) (scalars : List E) : Prop :=
 
 /-- **(A) The witness**: at each deployment of a fold and every π1 setup commitment, whenever π1's recorded graph
 (what π2's circuit is compiled from) accepts a 32-byte public input and a stream with claims `claims`, the plan's
-witness holds π2's relation with the reads' scalars, its reads are the claims' hashes, and the contract encodes no
-claim. -/
+witness holds π2's relation with the reads' scalars, also with every public term (`Pi2.Sound.SatAll`: the zero
+ports' terms too), its reads are the claims' hashes, the contract encodes no claim, and `σ` stays in `2 ^ extBasis`. -/
 def WitnessFacts (fold : Fold) : Prop :=
   ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : LeanPcs.Commitment) (publicInput stream : Bytes)
     (claims : List Bytes), publicInput.length = 32 →
@@ -53,7 +53,11 @@ def WitnessFacts (fold : Fold) : Prop :=
     let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
     let w := plan.witness (plan.words publicInput stream)
     plan.layout.calls = [] ∧ plan.reads w = (claims.map Frame.claimHash).flatten ∧
-      Holds (adapt plan.layout) w (scalarsOf (VerifierSpec.of (adapt plan.layout)) publicInput (plan.reads w))
+      Holds (adapt plan.layout) w (scalarsOf (VerifierSpec.of (adapt plan.layout)) publicInput (plan.reads w)) ∧
+      SatAll (adapt plan.layout) (fun i ↦ (adapt plan.layout).sigma.getD i 0)
+        (scalarsOf (VerifierSpec.of (adapt plan.layout)) publicInput (plan.reads w))
+        (wPoly (adapt plan.layout).logN w) ∧
+      ∀ i < 2 ^ (adapt plan.layout).logN, (adapt plan.layout).sigma.getD i 0 < 2 ^ extBasis
 
 /-- **What the reduction draws up to `t`** at a permutation (`reduceAnyWith`'s head): none if the claim is not π2's or
 the stream is short. -/
@@ -81,8 +85,10 @@ def alphaBad (c : Circuit) : Finset E :=
     ((Finset.range (2 ^ c.logN)).image fun i ↦ kE (point (c.sigma.getD i 0))) ∪
     ((VerifierSpec.of c).portTerms.map fun j ↦ kE (point j.tag)).toFinset
 
-/-- **(B) The algebra**, for an instance of the fold whose circuit is shaped (`Pi2.Sound.Facts`), a witness holding
-π2's relation with the reads' scalars, and the honest stream at a permutation `g`: there are sets of degenerate `t`,
+/-- **(B) The algebra**, for an instance of the fold whose circuit is shaped (`Pi2.Sound.Facts`; three hash reads, the
+fold's rows, `σ` below `2^36`), 120 bytes of reads, a witness holding π2's relation with the reads' scalars with every
+public term (`Pi2.Sound.SatAll`: `Holds` leaves out the zero public terms, whose tags `σ` may still reach), and the
+honest stream at a permutation `g`: there are sets of degenerate `t`,
 at most `2^28` for each `α` (`tBad`), such that
 
 * off `alphaBad` and `tBad`, the verifier at `g` reduces the honest stream;
@@ -94,7 +100,11 @@ def AlgebraFacts (fold : Fold) : Prop :=
     ∀ (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K) (publicInput : Bytes)
       stream wCom qCom head,
       inst.spec.fold = fold → Facts inst → publicInputOf claim = some publicInput →
+      inst.spec.reads = [.hash, .hash, .hash] → inst.spec.logRow = foldLogRow fold → reads.length = 120 →
+      (∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) →
       Holds inst.circuit w (scalarsOf inst.spec publicInput reads) →
+      SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) (scalarsOf inst.spec publicInput reads)
+        (wPoly inst.circuit.logN w) →
       Id.run (streamWith (fun x ↦ pure (g x)) inst claim reads w) = some (stream, wCom, qCom) →
       headOf (fun x ↦ pure (g x)) inst claim stream = some head → head.alpha ∉ alphaBad inst.circuit →
       (head.t ∉ tBad inst.circuit head.alpha →
