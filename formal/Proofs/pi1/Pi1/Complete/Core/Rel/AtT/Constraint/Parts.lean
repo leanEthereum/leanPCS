@@ -294,6 +294,20 @@ theorem constraint_holds_parts (st : Stacks) (shape : Shape) (vparts : List (Tab
   · rw [hvalue]
     simp only [List.map_map, Function.comp_def]
 
+/-- **The public lines' read is the prover's public part's numerator** (`pubNum` with `constraint_parts`' three
+public powers) at `t`, when the memory's columns read are their polynomials at `t` and the public words are the
+lines' limbs. -/
+theorem public_read (st : Stacks) (shape : Shape) (lm : ℕ) (w : List E) (t gamma : E) (publicWords : List E)
+    (memory : List (Array K)) (l0 l1 : K × K)
+    (hmem : ∀ k < 3, columnAt (st .c1) (.memory k) (w.take lm) = (memPoly lm (memory.getD k #[])).eval t)
+    (h0 : publicWords[0]! = ofK l0.1) (h2 : publicWords[2]! = ofK l0.2)
+    (h1 : publicWords[1]! = ofK l1.1) (h3 : publicWords[3]! = ofK l1.2) :
+    incs (lineNum st lm w t) (lineNext gamma) (publicLines publicWords) ((constraintParts shape gamma).2.headD 0) =
+      (pubNum lm memory (constraintParts shape gamma).2 [l0, l1, (0, 0)]).eval t := by
+  rw [constraintParts_eq]
+  simp only [List.headD_cons]
+  exact incs_lineNum st lm w t gamma _ publicWords memory l0 l1 hmem h0 h2 h1 h3
+
 end Pi1.Complete.Core.AtT
 
 end
@@ -315,3 +329,6 @@ end
 
 /-- info: 'Pi1.Complete.Core.AtT.constraint_holds_parts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds_parts
+
+/-- info: 'Pi1.Complete.Core.AtT.public_read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.AtT.public_read
