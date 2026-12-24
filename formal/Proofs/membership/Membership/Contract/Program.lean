@@ -10,8 +10,9 @@ public import Membership.Contract.Eval
 # The verifier's reduction, read off the deployed graph
 
 `quotient::v5z::verifier::reduce` again, over node indices: every operation the Rust verifier does on its scalars,
-after its transcript reads, is looked up in the deployed graph (`look`), after the folds the recorder does on
-constants (`add`, `mul`, `frob`: constants fold, `0` and `1` drop, `x + x = 0`, operands ordered). The program is
+after its transcript reads, is looked up in the deployed graph (`Base.Evm.look` in `ix`), after the folds the
+recorder does on constants (`Base.Evm.add`, `Base.Evm.mul`, `frob`: constants fold, `0` and `1` drop, `x + x = 0`,
+operands ordered). The program is
 `reduceIds`. `reduceIds_eq` checks, by evaluation in the kernel, that it finds every node it asks for and that the
 points and values of the three claims the contract returns are, node for node, the program's; `checkId_eq`, that the
 node it requires nonzero is the program's `all · s · Z'(s)`. The constants are written out (`tauK`, `pinPointsK`, …);
@@ -25,7 +26,7 @@ Nothing here is trusted: a node the program asks for and the graph lacks makes `
 
 namespace Membership.Contract.Program
 
-open Spec Spec.Evm LeanVM.Parameters
+open Spec Spec.Evm LeanVM.Parameters Base.Evm
 
 /-! ## Constants -/
 
@@ -67,48 +68,11 @@ def scaleE : E := ⟨K.ofLane 1, K.ofLane 1, K.ofLane 1⟩
 
 /-! ## Looking up nodes -/
 
-/-- The first index from `i` of a node in a list. -/
-def findFrom (n : Node) : List Node → Nat → Option Nat
-  | [], _ => none
-  | x :: xs, i => if x = n then some i else findFrom n xs (i + 1)
-
-/-- The index of a node in the graph. -/
-def look (n : Node) : Option Nat := findFrom n nodesL 0
-
-/-- The constant at an index, if that node is one. -/
-def constAt (i : Nat) : Option E :=
-  match nodesL[i]? with
-  | some (.const c) => some c
-  | _ => none
-
-/-- `S::constant`. -/
-def cnst (c : E) : Option Nat := look (.const c)
-
-/-- `Sym + Sym`: two constants fold, zero is dropped, `x + x` is zero. -/
-def add (a b : Nat) : Option Nat :=
-  match constAt a, constAt b with
-  | some x, some y => cnst (x + y)
-  | _, _ =>
-    if constAt a = some 0 then some b
-    else if constAt b = some 0 then some a
-    else if a = b then cnst 0
-    else look (.add (min a b) (max a b))
-
-/-- `Sym * Sym`: two constants fold, zero absorbs, one is dropped. -/
-def mul (a b : Nat) : Option Nat :=
-  match constAt a, constAt b with
-  | some x, some y => cnst (x * y)
-  | _, _ =>
-    if constAt a = some 0 ∨ constAt b = some 0 then cnst 0
-    else if constAt a = some 1 then some b
-    else if constAt b = some 1 then some a
-    else look (.mul (min a b) (max a b))
-
-/-- `Sym::frobenius`. -/
+/-- `Sym::frobenius`: a constant folds. -/
 def frob (a : Nat) : Option Nat :=
-  match constAt a with
-  | some x => cnst (E.frobenius x)
-  | none => look (.frob a)
+  match constAt ix a with
+  | some x => cnst ix (E.frobenius x)
+  | none => look ix (.frob a)
 
 /-! ## The leaves -/
 
@@ -142,8 +106,8 @@ def wChain (t : Nat) : Nat → Option (List Nat)
   | n + 1 => do
     let ws ← wChain t n
     let w := ws.getLastD 0
-    let sq ← mul w w
-    let w' ← add sq w
+    let sq ← mul ix w w
+    let w' ← add ix sq w
     pure (ws ++ [w'])
 
 /-- A fold of `reduce`, over a list of indices. -/
@@ -161,43 +125,14 @@ def mapO (f : Nat → Option Nat) : List Nat → Option (List Nat)
     let rs ← mapO f ks
     pure (r :: rs)
 
-/-- `x^(2^n)`, by `n` squarings. -/
-def squareN (x : Nat) : Nat → Option Nat
-  | 0 => some x
-  | n + 1 => do
-    let y ← squareN x n
-    mul y y
-
-/-- One round of `inverse`'s loop: `ones = norm^(2^k - 1)` becomes `norm^(2^(2k+1) - 1)`. -/
-def invRound (norm : Nat) (p : Nat × Nat) : Option (Nat × Nat) := do
-  let shifted ← squareN p.1 p.2
-  let ones ← mul shifted p.1
-  let sq ← mul ones ones
-  let ones' ← mul sq norm
-  pure (ones', 2 * p.2 + 1)
-
-/-- Rounds of `inverse`'s loop. -/
-def invRounds (norm : Nat) : Nat → Nat × Nat → Option (Nat × Nat)
-  | 0, p => some p
-  | n + 1, p => do
-    let q ← invRound norm p
-    invRounds norm n q
-
 /-- `scalar::inverse`: `x^-1 = m · N^(2^64 - 2)`, `m = σ(x) σ²(x)`, `N = x m`. -/
-def inverse (x : Nat) : Option Nat := do
-  let f1 ← frob x
-  let f2 ← frob f1
-  let m ← mul f1 f2
-  let norm ← mul x m
-  let p ← invRounds norm 5 (norm, 1)
-  let sq ← mul p.1 p.1
-  mul m sq
+def inverse (x : Nat) : Option Nat := inverseWith ix frob x
 
 /-- The prefix products: `prefix[i]` the product of the first `i` values. -/
 def prefixes : Nat → List Nat → Option (List Nat)
   | acc, [] => some [acc]
   | acc, d :: ds => do
-    let acc' ← mul acc d
+    let acc' ← mul ix acc d
     let rest ← prefixes acc' ds
     pure (acc :: rest)
 
@@ -206,8 +141,8 @@ def prefixes : Nat → List Nat → Option (List Nat)
 def backInv : Nat → List (Nat × Nat) → Option (List Nat)
   | _, [] => some []
   | running, (p, d) :: rest => do
-    let inv ← mul running p
-    let running' ← mul running d
+    let inv ← mul ix running p
+    let running' ← mul ix running d
     let tail ← backInv running' rest
     pure (inv :: tail)
 
@@ -225,15 +160,15 @@ structure StageA where
 /-- `reduce`, up to the denominators. -/
 def stageA (L : Leaves) : Option StageA := do
   let w ← wChain L.sp 23
-  let zeta ← mul (w.getD 23 0) L.sp
-  let gamma ← cnst (ofK gammaK)
-  let as ← add L.alpha L.sp
-  let anu ← add L.alpha L.nu
-  let du ← mul as anu
-  let asg ← add as gamma
-  let anv ← add L.alpha L.nv
-  let dv ← mul asg anv
-  let dd ← mul du dv
+  let zeta ← mul ix (w.getD 23 0) L.sp
+  let gamma ← cnst ix (ofK gammaK)
+  let as ← add ix L.alpha L.sp
+  let anu ← add ix L.alpha L.nu
+  let du ← mul ix as anu
+  let asg ← add ix as gamma
+  let anv ← add ix L.alpha L.nv
+  let dv ← mul ix asg anv
+  let dd ← mul ix du dv
   pure { w, zeta, gamma, du, dv, dd }
 
 /-- What the second stage leaves: the denominators, their prefix products, their product and the value required
@@ -248,19 +183,19 @@ structure StageB where
 /-- `reduce`'s denominators (every `1 + w_k`, `k < 23`, `1 + ζ`, `ζ + D_u D_v`, every `s + p_k`, `1 + t + s`), their
 prefix products, and the value it requires nonzero, `all · s · Z'(s)`. -/
 def stageB (L : Leaves) (A : StageA) : Option StageB := do
-  let ws ← mapO (fun k ↦ add L.one (A.w.getD k 0)) (List.range 23)
-  let oz ← add L.one A.zeta
-  let zp ← add A.zeta A.dd
+  let ws ← mapO (fun k ↦ add ix L.one (A.w.getD k 0)) (List.range 23)
+  let oz ← add ix L.one A.zeta
+  let zp ← add ix A.zeta A.dd
   let ps ← mapO (fun k ↦ do
-      let p ← cnst (ofK (pinPointsK.getD k 0))
-      add L.sp p) (List.range 11)
-  let ot ← add L.one L.tc
-  let ots ← add ot L.sp
+      let p ← cnst ix (ofK (pinPointsK.getD k 0))
+      add ix L.sp p) (List.range 11)
+  let ot ← add ix L.one L.tc
+  let ots ← add ix ot L.sp
   let dens := ws ++ [oz, zp] ++ ps ++ [ots]
   let pre ← prefixes L.one dens
   let all := pre.getD dens.length 0
-  let as ← mul all L.sp
-  let check ← mul as (A.w.getD 23 0)
+  let as ← mul ix all L.sp
+  let check ← mul ix as (A.w.getD 23 0)
   pure { dens, pre, all, check }
 
 /-- What `reduce` leaves, as indices: each claim's point and value. -/
@@ -277,15 +212,15 @@ structure Out where
 of `1` and `3`, nothing for `0`. -/
 def pinStep (L : Leaves) (pinInv : Nat → Nat) (acc k : Nat) : Option Nat :=
   if k < 8 then do
-    let lam ← cnst (ofK (pinWeightsK.getD k 0))
-    let weight ← mul (L.s.getD k 0) lam
-    let term ← mul weight (pinInv k)
-    add acc term
+    let lam ← cnst ix (ofK (pinWeightsK.getD k 0))
+    let weight ← mul ix (L.s.getD k 0) lam
+    let term ← mul ix weight (pinInv k)
+    add ix acc term
   else if k = 8 then some acc
   else do
-    let weight ← cnst (ofK (pinConstK k))
-    let term ← mul weight (pinInv k)
-    add acc term
+    let weight ← cnst ix (ofK (pinConstK k))
+    let term ← mul ix weight (pinInv k)
+    add ix acc term
 
 /-- The witness claim's point in `W`'s masked layout (`embed_point`): `1` and `0` inserted after the first `19`
 coordinates. -/
@@ -301,69 +236,69 @@ def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
   let running ← inverse B.all
   let invsRev ← backInv running ((List.range dens.length).reverse.map fun i ↦ (B.pre.getD i 0, dens.getD i 0))
   let inverses := invsRev.reverse
-  let p ← mapO (fun k ↦ mul (w.getD k 0) (inverses.getD k 0)) (List.range h)
+  let p ← mapO (fun k ↦ mul ix (w.getD k 0) (inverses.getD k 0)) (List.range h)
   let zetaInverse := inverses.getD h 0
   let copyInverse := inverses.getD (h + 1) 0
   let pinInv (k : Nat) : Nat := inverses.getD (h + 2 + k) 0
   let conicInverse := inverses.getD (h + 2 + 11) 0
-  let nRest ← foldO (fun acc k ↦ mul acc (inverses.getD k 0)) (inverses.getD 1 0) (List.range' 2 (h - 2))
-  let nAll ← mul nRest (inverses.getD 0 0)
+  let nRest ← foldO (fun acc k ↦ mul ix acc (inverses.getD k 0)) (inverses.getD 1 0) (List.range' 2 (h - 2))
+  let nAll ← mul ix nRest (inverses.getD 0 0)
   -- the witness claim
-  let ts ← add L.tc s
-  let c0 ← mul ts conicInverse
-  let t2 ← mul L.tc L.tc
-  let ot2 ← add one t2
-  let tt2 ← add L.tc t2
-  let q1 ← mul ot2 L.x
-  let q2 ← mul t2 L.c
-  let q3 ← add q1 q2
-  let q4 ← mul tt2 L.sum
-  let q5 ← add q3 q4
-  let nc ← mul nRest conicInverse
-  let wVal ← mul nc q5
+  let ts ← add ix L.tc s
+  let c0 ← mul ix ts conicInverse
+  let t2 ← mul ix L.tc L.tc
+  let ot2 ← add ix one t2
+  let tt2 ← add ix L.tc t2
+  let q1 ← mul ix ot2 L.x
+  let q2 ← mul ix t2 L.c
+  let q3 ← add ix q1 q2
+  let q4 ← mul ix tt2 L.sum
+  let q5 ← add ix q3 q4
+  let nc ← mul ix nRest conicInverse
+  let wVal ← mul ix nc q5
   -- the wiring claim
-  let r1 ← add one L.r
-  let f1 ← mul r1 L.nu
-  let f2 ← mul L.r L.nv
-  let f3 ← add f1 f2
-  let fVal ← mul nAll f3
+  let r1 ← add ix one L.r
+  let f1 ← mul ix r1 L.nu
+  let f2 ← mul ix L.r L.nv
+  let f3 ← add ix f1 f2
+  let fVal ← mul ix nAll f3
   -- the copy claim
-  let g2 ← add L.sum L.c
-  let g3 ← mul L.x L.c
-  let gate ← add g2 g3
-  let tau0 ← cnst (ofK (tauK.getD 0 0))
+  let g2 ← add ix L.sum L.c
+  let g3 ← mul ix L.x L.c
+  let gate ← add ix g2 g3
+  let tau0 ← cnst ix (ofK (tauK.getD 0 0))
   let zr ← foldO (fun acc k ↦ do
-      let tk ← cnst (ofK (tauK.getD k 0))
-      let m ← mul tk (w.getD k 0)
-      add acc m) tau0 (List.range h)
-  let pp ← foldO (fun acc k ↦ mul acc (pinInv k)) one (List.range 11)
-  let p0 ← mul L.x pp
+      let tk ← cnst ix (ofK (tauK.getD k 0))
+      let m ← mul ix tk (w.getD k 0)
+      add ix acc m) tau0 (List.range h)
+  let pp ← foldO (fun acc k ↦ mul ix acc (pinInv k)) one (List.range 11)
+  let p0 ← mul ix L.x pp
   let pinned ← foldO (pinStep L pinInv) p0 (List.range 11)
-  let ns ← add s L.nu
-  let xs ← mul L.x ns
-  let a1 ← mul xs A.dv
-  let sg ← add s A.gamma
-  let sgn ← add sg L.nv
-  let ys ← mul L.c sgn
-  let a2 ← mul ys A.du
-  let a3 ← add a1 a2
-  let y3 ← cnst y3E
-  let zp ← mul (w.getD h 0) pinned
-  let zpd ← mul zp A.dv
-  let zg ← mul zr gate
-  let inner ← add zpd zg
-  let yi ← mul y3 inner
-  let rest ← add a3 yi
-  let sc ← cnst scaleE
-  let v1 ← mul sc nAll
-  let v2 ← mul v1 zetaInverse
-  let v3 ← mul v2 s
-  let v4 ← mul v3 rest
-  let cVal ← mul v4 copyInverse
-  let kappa ← mul A.dd copyInverse
-  let digit ← mul A.zeta zetaInverse
-  let e0 ← cnst e0E
-  let e1 ← cnst e1E
+  let ns ← add ix s L.nu
+  let xs ← mul ix L.x ns
+  let a1 ← mul ix xs A.dv
+  let sg ← add ix s A.gamma
+  let sgn ← add ix sg L.nv
+  let ys ← mul ix L.c sgn
+  let a2 ← mul ix ys A.du
+  let a3 ← add ix a1 a2
+  let y3 ← cnst ix y3E
+  let zp ← mul ix (w.getD h 0) pinned
+  let zpd ← mul ix zp A.dv
+  let zg ← mul ix zr gate
+  let inner ← add ix zpd zg
+  let yi ← mul ix y3 inner
+  let rest ← add ix a3 yi
+  let sc ← cnst ix scaleE
+  let v1 ← mul ix sc nAll
+  let v2 ← mul ix v1 zetaInverse
+  let v3 ← mul ix v2 s
+  let v4 ← mul ix v3 rest
+  let cVal ← mul ix v4 copyInverse
+  let kappa ← mul ix A.dd copyInverse
+  let digit ← mul ix A.zeta zetaInverse
+  let e0 ← cnst ix e0E
+  let e1 ← cnst ix e1E
   pure {
     wPt := embed L ([c0] ++ p.drop 1 ++ [L.tc]), wVal
     fPt := p ++ [L.r], fVal

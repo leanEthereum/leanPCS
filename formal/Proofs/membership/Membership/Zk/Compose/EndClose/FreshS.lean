@@ -177,8 +177,8 @@ theorem chalState_root {st : Bytes} (hst : st.length = 32) {r r' : Digest320} {v
   have hr : Spec.Membership.rootHalves (LeanPcs.digestBytes r) =
       Spec.Membership.rootHalves (LeanPcs.digestBytes r') := Prod.ext e2 e4
   have hb := congrArg Spec.Membership.halvesRoot hr
-  rw [Membership.Contract.halvesRoot_rootHalves (LeanPcs.digestBytes_length _),
-    Membership.Contract.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)] at hb
+  rw [Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _),
+    Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)] at hb
   exact digestBytes_injective (Option.some.inj hb)
 
 /-- **A challenge's input is no input of an out-of-domain point**: their hashed bytes differ in length. -/

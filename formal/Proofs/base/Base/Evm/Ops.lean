@@ -1,6 +1,5 @@
--- The operations' specifications (`Holds`, `add_spec`, `mul_spec`, `squareN_spec`, `invRound_spec`,
--- `inverse_spec`, `mul_conj`, `K.pow_eq_inv`) are WP-M4's (formal/Proofs/membership/Membership/Contract/
--- Semantics.lean, branch lean-v2-m4), made generic in the graph here; `mul_conj` is leanVM `3f48028f`'s
+-- The operations' specifications are ported from b928045d:formal/legacy/Evm5/Evm5/{Semantics,Blocks}.lean (this
+-- repository; MIT OR Apache-2.0, see AGENTS.md), made generic in the graph; `mul_conj` is leanVM `3f48028f`'s
 -- (`formal/Proofs/common/Common/FieldLaws.lean`, private there; MIT OR Apache-2.0).
 module
 
@@ -17,7 +16,8 @@ public import Mathlib.Tactic.ReduceModChar
 A replay (`Base.Evm.Look`) is a program `p : Option α` over a graph's node indices; `Holds p Q`: whatever `p`
 gives meets `Q`. Its operations mean what the verifier's do (`V g data k`, the element node `k` stands for): a sum
 (`add_spec`), a product (`mul_spec`), a constant (`cnst_spec`), the inversion by the norm (`inverseWith_spec`, given a
-Frobenius), every result a value node (`isWord`).
+Frobenius), every result a value node (`isWord`). A sum and a product mean the same of any nodes (`add_val`,
+`mul_val`).
 -/
 
 @[expose] public section
@@ -161,6 +161,43 @@ theorem cnst_spec (c : E) : Holds (cnst ix c) fun k ↦ V k = c ∧ isWord L k =
 
 omit hg hix in
 theorem add_self (x : E) : x + x = 0 := CharTwo.add_self_eq_zero x
+
+/-- **A sum**, of any nodes. -/
+theorem add_val (a b : Nat) : Holds (add ix a b) fun k ↦ V k = V a + V b := by
+  intro k h
+  unfold add at h
+  split_ifs at h with h0 h1 h2
+  · cases h; rw [constAt_val hg hix data h0, zero_add]
+  · cases h; rw [constAt_val hg hix data h1, add_zero]
+  · subst h2; rw [(cnst_spec hg hix data _ k h).1, add_self]
+  · rcases hx : constAt ix a with _ | x <;> rcases hy : constAt ix b with _ | y <;> simp only [hx, hy] at h
+    rotate_right
+    · rw [(cnst_spec hg hix data _ k h).1, constAt_val hg hix data hx, constAt_val hg hix data hy]
+    all_goals
+      rw [V_add hg data (look_spec hix h)]
+      rcases le_total a b with hle | hle
+      · rw [min_eq_left hle, max_eq_right hle]
+      · rw [min_eq_right hle, max_eq_left hle, add_comm]
+
+/-- **A product**, of any nodes. -/
+theorem mul_val (a b : Nat) : Holds (mul ix a b) fun k ↦ V k = V a * V b := by
+  intro k h
+  unfold mul at h
+  split_ifs at h with h0 h1 h2
+  · rw [(cnst_spec hg hix data _ k h).1]
+    rcases h0 with h0 | h0
+    · rw [constAt_val hg hix data h0, zero_mul]
+    · rw [constAt_val hg hix data h0, mul_zero]
+  · cases h; rw [constAt_val hg hix data h1, one_mul]
+  · cases h; rw [constAt_val hg hix data h2, mul_one]
+  · rcases hx : constAt ix a with _ | x <;> rcases hy : constAt ix b with _ | y <;> simp only [hx, hy] at h
+    rotate_right
+    · rw [(cnst_spec hg hix data _ k h).1, constAt_val hg hix data hx, constAt_val hg hix data hy]
+    all_goals
+      rw [V_mul hg data (look_spec hix h)]
+      rcases le_total a b with hle | hle
+      · rw [min_eq_left hle, max_eq_right hle]
+      · rw [min_eq_right hle, max_eq_left hle, mul_comm]
 
 omit hg in
 theorem isWord_of_constAt {a : Nat} {c : E} (h : constAt ix a = some c) : isWord L a = true := by

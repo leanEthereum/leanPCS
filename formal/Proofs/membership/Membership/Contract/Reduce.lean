@@ -21,7 +21,7 @@ product times `s Z'(s)`) vanishes, and otherwise `some (claims I)` (`claimsAt_eq
 
 namespace Membership.Contract
 
-open Spec Spec.Membership LeanVM.Parameters Program
+open Spec Spec.Membership LeanVM.Parameters Base.Evm Program
 
 /-! ## The verifier's formulas, named -/
 
@@ -112,9 +112,10 @@ open Formula
 
 variable {data : Bytes}
 
-local notation "MUL" => mul_spec (data := data)
-local notation "ADD" => add_spec (data := data)
-local notation "CNST" => cnst_spec (data := data)
+local notation "V" => Base.Evm.V Spec.Membership.Data.graph
+local notation "MUL" => mul_val replayable ix_sound data
+local notation "ADD" => add_val replayable ix_sound data
+local notation "CNST" => cnst_spec replayable ix_sound data
 
 /-- **The leaves hold `I`**: the statement's eight words, the challenges, the five values. -/
 structure LeafOK (data : Bytes) (I : Vals) : Prop where
@@ -166,9 +167,9 @@ structure BOK (I : Vals) (B : StageB) : Prop where
 local macro "stp " h:term:max " => " x:ident hx:ident : tactic =>
   `(tactic| ((try dsimp only); apply Holds.bind; refine Holds.weaken $h fun $x $hx => ?_))
 
-theorem one_val : V data leaves₀.one = 1 := V_const (c := 1) (by decide +kernel)
+theorem one_val : V data leaves₀.one = 1 := V_const replayable data (c := 1) (by decide +kernel)
 
-theorem zero_val : V data leaves₀.zero = 0 := V_const (c := 0) (by decide +kernel)
+theorem zero_val : V data leaves₀.zero = 0 := V_const replayable data (c := 0) (by decide +kernel)
 
 theorem stageA_spec (I : Vals) (hI : LeafOK data I) : Holds (stageA leaves₀) (AOK data I) := by
   unfold stageA
@@ -249,7 +250,7 @@ theorem all_val (I : Vals) (B : StageB) (hB : BOK data I B) : V data B.all = (de
 
 set_option maxRecDepth 100000 in
 /-- The value the batch inversion inverts is a word node. -/
-theorem all_isWord : (do let A ← stageA leaves₀; let B ← stageB leaves₀ A; pure (isWord B.all)) = some true := by
+theorem all_isWord : (do let A ← stageA leaves₀; let B ← stageB leaves₀ A; pure (isWord nodesL B.all)) = some true := by
   decide +kernel
 
 /-- **What the graph requires nonzero** is `checkVal`. -/
@@ -344,7 +345,7 @@ theorem pinStep_spec (I : Vals) (hI : LeafOK data I) (pinInv : Nat → Nat)
 /-- **The claims' nodes** (`stageC`): when the denominators do not vanish, the nodes it leaves hold the verifier's
 claims. -/
 theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data I A) (B : StageB)
-    (hB : BOK data I B) (hnz : (den I).prod ≠ 0) (hall : isWord B.all = true) :
+    (hB : BOK data I B) (hnz : (den I).prod ≠ 0) (hall : isWord nodesL B.all = true) :
     Holds (stageC leaves₀ A B) fun o ↦
       o.wPt.map (V data) = (claims I).witness.point ∧ V data o.wVal = (claims I).witness.value ∧
       o.fPt.map (V data) = (claims I).wiring.point ∧ V data o.fVal = (claims I).wiring.value ∧
@@ -520,7 +521,7 @@ theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) 
   obtain ⟨A, hA, B, hB, hC⟩ := ho
   have hAok := stageA_spec (data := data) I hI A hA
   have hBok := stageB_spec (data := data) I hI A hAok B hB
-  have hall : isWord B.all = true := by
+  have hall : isWord nodesL B.all = true := by
     have e := all_isWord
     simp only [Option.bind_eq_bind, hA, Option.bind_some, hB] at e
     exact Option.some.inj e

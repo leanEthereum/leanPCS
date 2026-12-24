@@ -3,7 +3,7 @@ module
 
 public import Membership.Completeness.Natural
 public import Membership.Soundness.Bytes
-public import Membership.Contract.Words
+public import Base.Evm.Words
 public import LeanVM.Pcs.Complete.Deterministic
 public import Security.Membership
 
@@ -73,7 +73,7 @@ theorem frame_parse {rc : Frame.ResolvedClaim} {S tr : Bytes} (hk : rc.key.lengt
 theorem pcsStatement_length (g : KeccakState → KeccakState) (claims : List Bytes) :
     (Id.run (Frame.pcsStatementWith (m := Id) g claims)).length = 40 := by
   simp [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.h40With, Frame.k320With, Spec.keccak256With,
-    Membership.Contract.length_digestBytes]
+    Base.Evm.length_digestBytes]
 
 /-! ## The openings -/
 

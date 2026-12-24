@@ -1,9 +1,8 @@
--- The big-endian, element, operation, digest and calldata lemmas are WP-M4's
--- (formal/Proofs/membership/Membership/Contract/Words.lean), made generic here; the decoders' are new.
 module
 
 public import Spec.Evm.Run
 public import Spec.Pi1.Transcript
+public import Spec.Membership.Transcript
 public import Base.Keccak.Chain
 public import Common.Lanes
 
@@ -20,6 +19,8 @@ What a contract's 256-bit words are in the verifiers' terms (`Spec.Evm.Run`):
   low 192 bits of a digest's word are the element of its last 24 bytes (`toE_low`);
 * Keccak-256's digest is its sponge's first 32 rate bytes (`digestBytes_keccak256`), a claim's packed root tail
   (`wordBytes_tail`), calldata reads (`bytesAt_eq`, `toE_calldata8`);
+* membership's root halves (`Spec.Membership.rootHalves`) are a root's first 16 bytes and its last 24 as numbers, and
+  give the root back (`ofE_rootHalves_fst`, `toE_calldata16`, `halvesRoot_rootHalves`);
 * π1's and π2's transcript decoders read the number their bytes make (`scalarOfBytes_eq`, `rootHeadOfBytes_eq`).
 -/
 
@@ -28,6 +29,7 @@ What a contract's 256-bit words are in the verifiers' terms (`Spec.Evm.Run`):
 namespace Base.Evm
 
 open Spec Spec.Evm LeanVM.Parameters LeanVM.Protocol
+open Spec.Membership (rootHalves halvesRoot)
 
 /-! ## Big-endian numbers -/
 
@@ -287,6 +289,21 @@ theorem wordBytes_tail {b : Bytes} (h : b.length = 32) (x : E) :
     Nat.add_mul_div_right _ _ (by positivity), Nat.div_eq_of_lt hx, Nat.zero_add,
     beBytes_beNat (by simp [h])]
 
+/-- `root_halves`' first scalar is the root's first 16 bytes as a number. -/
+theorem ofE_rootHalves_fst {r : Bytes} (h : 16 ≤ r.length) : ofE (rootHalves r).1 = beNat (r.take 16) := by
+  have h1 := beNat_lt ((r.drop 8).take 8)
+  have h2 := beNat_lt (r.take 8)
+  rw [List.length_take, List.length_drop, show min 8 (r.length - 8) = 8 by omega] at h1
+  rw [List.length_take, show min 8 r.length = 8 by omega] at h2
+  have e : r.take 16 = r.take 8 ++ (r.drop 8).take 8 := by
+    rw [show (16 : Nat) = 8 + 8 from rfl, List.take_add]
+  rw [e, beNat_append, List.length_take, List.length_drop, show min 8 (r.length - 8) = 8 by omega]
+  simp only [rootHalves, ofE, K.ofBits]
+  simp only [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (show beNat ((r.drop 8).take 8) < 2 ^ 64 by norm_num at h1 ⊢; omega),
+    Nat.mod_eq_of_lt (show beNat (r.take 8) < 2 ^ 64 by norm_num at h2 ⊢; omega)]
+  show _ + _ + 2 ^ 128 * (0 : UInt64).toNat = _
+  simp only [UInt64.toNat_zero]
+  omega
 
 theorem lane_ofBits {b : Bytes} (h : b.length = 8) : (K.ofBits (beNat b)).lane.toNat = beNat b := by
   have := beNat_lt b
@@ -294,6 +311,16 @@ theorem lane_ofBits {b : Bytes} (h : b.length = 8) : (K.ofBits (beNat b)).lane.t
   simp only [K.ofBits, UInt64.toNat_ofNat']
   exact Nat.mod_eq_of_lt (by norm_num at this ⊢; omega)
 
+/-- **`halves_root` inverts `root_halves`.** -/
+theorem halvesRoot_rootHalves {r : Bytes} (h : r.length = 40) : halvesRoot (rootHalves r) = some r := by
+  have h1 : ((r.drop 8).take 8).length = 8 := by simp [h]
+  have h2 : (r.take 8).length = 8 := by simp [h]
+  have h3 : ((r.drop 16).take 24).length = 24 := by simp [h]
+  simp only [halvesRoot, rootHalves, ↓reduceIte, lane_ofBits h1, lane_ofBits h2, beBytes_beNat h1,
+    beBytes_beNat h2, Base.Keccak.elementBytes_elementOfBytes h3]
+  congr 1
+  conv_rhs => rw [← List.take_append_drop 8 r, ← List.take_append_drop 8 (r.drop 8)]
+  rw [List.drop_drop, List.take_of_length_le (l := r.drop (8 + 8)) (by simp [h]), List.append_assoc]
 
 theorem length_digestBytes (v : Digest256) : (KeccakHash.digestBytes v).length = 32 := by
   simp [KeccakHash.digestBytes, KeccakHash.wordBytes]
@@ -320,6 +347,12 @@ theorem toE_calldata24 {b : Bytes} (h : b.length = 24) : toE (beNat b % wordModu
   have hb := beNat_lt b
   rw [h] at hb
   rw [wordModulus, Nat.mod_eq_of_lt (by norm_num at hb ⊢; omega), toE_beNat h]
+
+/-- **Calldata of 16 bytes** read as a word is the first scalar of the root they start. -/
+theorem toE_calldata16 {r : Bytes} (h : r.length = 40) :
+    toE (beNat (r.take 16) % wordModulus) = (rootHalves r).1 := by
+  rw [← ofE_rootHalves_fst (by omega), wordModulus, Nat.mod_eq_of_lt (by have := ofE_lt (rootHalves r).1; omega),
+    toE_ofE]
 
 /-- `ofE` of a sum is the `XOR` of the words. -/
 theorem ofE_add (x y : E) : ofE (x + y) = ofE x ^^^ ofE y := by
@@ -441,6 +474,18 @@ theorem challengeOf_eq {b : Bytes} (h : b.length = 32) :
     Pi1.challengeOf b = toE (beNat b &&& (2 ^ 192 - 1)) := by
   rw [toE_low h, Pi1.challengeOf, List.take_of_length_le (by simp [h]),
     scalarOfBytes_eq_elementOfBytes (by simp [h])]
+
+/-- info: 'Base.Evm.frobWord_ofE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms frobWord_ofE
+
+/-- info: 'Base.Evm.toE_xor' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms toE_xor
+
+/-- info: 'Base.Evm.wordBytes_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms wordBytes_tail
+
+/-- info: 'Base.Evm.halvesRoot_rootHalves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms halvesRoot_rootHalves
 
 end Base.Evm
 

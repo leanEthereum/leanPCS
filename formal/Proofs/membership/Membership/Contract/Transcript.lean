@@ -20,7 +20,7 @@ verifier's (`leafOK`).
 
 namespace Membership.Contract
 
-open Spec Spec.Evm Spec.Membership LeanVM.Parameters LeanVM.Protocol Program Formula
+open Spec Spec.Evm Spec.Membership LeanVM.Parameters LeanVM.Protocol Base.Evm Program Formula
 
 /-! ## The verifier's transcript -/
 
@@ -81,6 +81,9 @@ end Verifier
 
 variable {d : Bytes}
 
+local notation "W" => Base.Evm.W Spec.Membership.Data.graph
+local notation "V" => Base.Evm.V Spec.Membership.Data.graph
+
 theorem absorbAll_state (c : Chain) (xs : List E) : (c.absorbAll xs).state = c.state := by
   induction xs generalizing c with
   | nil => rfl
@@ -108,15 +111,15 @@ theorem toWord_sponge (S : LeanVM.Semantics.KeccakState) : (Value.sponge S).toWo
 /-- **An `absorb` node is the chain's next state**: from a state node holding the chain's state and scalar nodes
 holding its pending scalars. -/
 theorem W_absorb {k st : Nat} {xs : List Nat} (h : nodesL[k]? = some (.absorb st xs)) (c : Chain)
-    (hst : W d st = beNat c.state) (hlen : c.state.length = 32) (hxs : ∀ i ∈ xs, isWord i = true)
+    (hst : W d st = beNat c.state) (hlen : c.state.length = 32) (hxs : ∀ i ∈ xs, isWord nodesL i = true)
     (hpend : xs.map (V d) = c.pending) :
     W d k = beNat (Id.run (c.sampleWith keccakPerm)).2.state := by
-  rw [W_vals, vals_absorb h, toWord_sponge]
+  rw [W_def, wordAt, vals_absorb replayable d h, toWord_sponge]
   have e : ((st :: xs).flatMap fun i ↦ wordBytes (W d i)) =
       c.state ++ c.pending.flatMap fun x ↦ List.replicate 8 0 ++ elementBytes x := by
     rw [List.flatMap_cons, hst, wordBytes_beNat hlen, ← hpend, List.flatMap_map]
     congr 1
-    exact List.flatMap_congr fun i hi ↦ by rw [ofE_V (hxs i hi), wordBytes_ofE]
+    exact List.flatMap_congr fun i hi ↦ by rw [ofE_V replayable d (hxs i hi), wordBytes_ofE]
   rw [e]
   show _ = beNat (KeccakHash.digestBytes (Id.run (KeccakHash.keccak256With keccakPerm _)))
   rw [digestBytes_keccak256]
@@ -124,7 +127,7 @@ theorem W_absorb {k st : Nat} {xs : List Nat} (h : nodesL[k]? = some (.absorb st
 /-- **A `low` node is the chain's challenge.** -/
 theorem V_low {j k : Nat} (h : nodesL[j]? = some (.low k)) {st : Bytes} (hW : W d k = beNat st)
     (hl : st.length = 32) : V d j = elementOfBytes (st.drop 8) := by
-  rw [V, W_low h, hW, toE_low hl]
+  rw [Base.Evm.V, W_low replayable d h, hW, toE_low hl]
 
 /-- The seed's prefix: the name, the index commitment's root and answer. -/
 theorem seedPrefix_eq : Data.graph.seedPrefix =
@@ -145,7 +148,7 @@ theorem resolvedClaim_bytes (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) :
 
 theorem W_seed (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) : W d 0 = beNat (chain0 d).state := by
   have hn : nodesL[0]? = some .seed := rfl
-  rw [W_vals, vals_seed hn, toWord_sponge]
+  rw [W_def, wordAt, vals_seed replayable d hn, toWord_sponge]
   show _ = beNat (KeccakHash.digestBytes (Id.run (KeccakHash.keccak256With keccakPerm _)))
   rw [digestBytes_keccak256, label, seedPrefix_eq, resolvedClaim_bytes hlen h2,
     show Data.graph.seedLen = 98 from rfl, bytesAt_eq (by omega)]
@@ -155,7 +158,7 @@ theorem W_seed (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) : W d 0 = beNa
 
 theorem V_calldata {k o len : Nat} (h : nodesL[k]? = some (.calldata o len)) :
     V d k = toE (beNat (bytesAt d o len) % wordModulus) := by
-  rw [V, W_calldata h]
+  rw [Base.Evm.V, W_calldata replayable d h]
 
 section Leaves
 
