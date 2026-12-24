@@ -9,7 +9,8 @@ public import Pi1.Ids.Combine
 `combineE` merges a commitment's relations' terms; a claim term keeps its column and twist, and its point index
 names its term's merged point (**`combineE_originT`**: every term of `combineE rels c ρ` comes from a term `tm` of a
 relation of `mine rels c`, with the same column and twist, the claim's point at its index `mergedPoint (mine rels c)
-tm.point`; `Pi1.Ids.combineE_origin` without the twist).
+tm.point`; `Pi1.Ids.combineE_origin` without the twist); a term's merged point is its own when no other term's
+point extends it (**`mergedPoint_self`**).
 -/
 
 @[expose] public section
@@ -131,6 +132,68 @@ theorem combineE_originT (rels : List (Relation E)) (c : Commitment) (ρ : E) (c
   show _ = R.1[longestIdx R.1 (ix R.1 tm.point)]!
   rw [hix]
 
+/-! ## The points -/
+
+theorem innerT_points_mem (S : List (Term E)) :
+    ∀ (ts : List (Term E)) (points : Array (List E)), (∀ tm ∈ ts, tm ∈ S) →
+      (∀ q ∈ points, ∃ tm ∈ S, tm.point = q) →
+      ∀ q ∈ ts.foldl (fun points tm ↦ match points.findIdx? (samePointE · tm.point) with
+        | some _ => points
+        | none => points.push tm.point) points, ∃ tm ∈ S, tm.point = q
+  | [], _, _, h => h
+  | t :: ts, points, hS, h => by
+    rw [List.foldl_cons]
+    refine innerT_points_mem S ts _ (fun tm htm ↦ hS tm (List.mem_cons_of_mem _ htm)) ?_
+    split
+    · exact h
+    · intro q hq
+      rcases Array.mem_push.mp hq with hq | hq
+      · exact h q hq
+      · exact ⟨t, hS t (List.mem_cons_self ..), hq.symm⟩
+
+/-- **Every point `combineE` keeps is a term's point.** -/
+theorem combinePoints_mem (ms : List (Relation E)) :
+    ∀ q ∈ combinePoints ms, ∃ r ∈ ms, ∃ tm ∈ r.terms, tm.point = q := by
+  have key : ∀ (rs : List (Relation E)) (points : Array (List E)), (∀ r ∈ rs, r ∈ ms) →
+      (∀ q ∈ points, ∃ tm ∈ ms.flatMap (·.terms), tm.point = q) →
+      ∀ q ∈ rs.foldl (fun points r ↦ r.terms.foldl (fun points tm ↦
+        match points.findIdx? (samePointE · tm.point) with
+        | some _ => points
+        | none => points.push tm.point) points) points, ∃ tm ∈ ms.flatMap (·.terms), tm.point = q := by
+    intro rs
+    induction rs with
+    | nil => intro _ _ h; exact h
+    | cons r rs ih =>
+      intro points hms h
+      rw [List.foldl_cons]
+      refine ih _ (fun r' hr' ↦ hms r' (List.mem_cons_of_mem _ hr')) ?_
+      exact innerT_points_mem _ r.terms points
+        (fun tm htm ↦ List.mem_flatMap.mpr ⟨r, hms r (List.mem_cons_self ..), htm⟩) h
+  intro q hq
+  unfold combinePoints at hq
+  obtain ⟨tm, htm, he⟩ := key ms #[] (fun r hr ↦ hr) (by simp) q hq
+  obtain ⟨r, hr, htr⟩ := List.mem_flatMap.mp htm
+  exact ⟨r, hr, tm, htr, he⟩
+
+/-- **A term's merged point is its own** when every term point it is a prefix of is itself. -/
+theorem mergedPoint_self (ms : List (Relation E)) (r : Relation E) (hr : r ∈ ms) (t : Term E) (ht : t ∈ r.terms)
+    (honly : ∀ r' ∈ ms, ∀ tm ∈ r'.terms, t.point <+: tm.point → tm.point = t.point) :
+    mergedPoint ms t.point = t.point := by
+  have hnd := combinePoints_nodup ms
+  obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp (mem_combinePoints ms r hr t ht)
+  have hi' : i < (combinePoints ms).size := by simpa using hi
+  have hpi : (combinePoints ms)[i]! = t.point := by rw [getElem!_pos _ i hi']; simpa using he
+  have hix : ix (combinePoints ms) t.point = i := ix_eq hnd hi' hpi
+  obtain ⟨hq, hpre, -⟩ := longestIdx_spec (combinePoints ms) hi'
+  rw [hpi] at hpre
+  have hmem : (combinePoints ms)[longestIdx (combinePoints ms) i]! ∈ combinePoints ms := by
+    rw [getElem!_pos (combinePoints ms) _ hq]; exact Array.getElem_mem hq
+  obtain ⟨r', hr', tm, htm, htq⟩ := combinePoints_mem ms _ hmem
+  have hm : mergedPoint ms t.point = (combinePoints ms)[longestIdx (combinePoints ms) i]! := by
+    rw [← hix]; rfl
+  rw [hm, ← htq]
+  exact honly r' hr' tm htm (htq ▸ hpre)
+
 end Pi1.Complete.Good
 
 end
@@ -138,3 +201,5 @@ end
 /-- info: 'Pi1.Complete.Good.combineE_originT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Good.combineE_originT
 
+/-- info: 'Pi1.Complete.Good.mergedPoint_self' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Good.mergedPoint_self
