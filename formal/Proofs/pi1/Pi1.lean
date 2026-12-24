@@ -59,6 +59,8 @@ public import Pi1.Complete.TraceShape
 public import Pi1.Complete.Residual
 public import Pi1.Complete.Core.Flock
 public import Pi1.Complete.Core.Trace
+-- WP-π1c fork P3: the degenerate challenges.
+public import Pi1.Complete.Bad
 
 /-!
 # Pi1
