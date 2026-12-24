@@ -3,6 +3,7 @@ module
 
 public import Pi1.Hazard.CombineT
 public import Pi1.Hazard.Defs
+public import Pi1.Hazard.Safe
 public import Pi1.Ids.Weight
 public import Pi1.Ids.EvalY
 public import Pi1.Ids.EvalShapes
@@ -329,6 +330,27 @@ theorem limbsSmall_layoutsOf {shape : Shape} (hS : shape ∈ Security.Pi1.shapes
     LimbsSmall (layoutAt (layoutsOf shape) c) :=
   limbsSmall_of shape (evalShape_of ⟨shape, default⟩ hS).batch c
 
+/-- **`weightAtE_combineT` at the prefix's output**: the facts the prefix gives (`PrefixFacts`) and `t` not a root of
+`Z_bad` (`zbAt`), for tagged relations whose values are the prefix's. -/
+theorem weightAtE_combineT_out {shape : Shape} {out : RelsOut E} (hf : PrefixFacts shape out)
+    {trels : List (Relation (ℕ × E))} {v : ℕ → E} (hrels : out.relations.toList = projRels trels)
+    (hz : zbAt shape out ≠ 0) (htag : TagsDetermine v trels) (c : Commitment) (ρ : E) (r : List E) (b : ℕ)
+    (rm : List E) (hr : r.length ≤ 64) :
+    weightAtE ((combineT trels c ρ).getD zeroClaim) (layoutAt out.layouts c) r b rm =
+      weightAtE ((combineE out.relations.toList c ρ).getD zeroClaim) (layoutAt out.layouts c) r b rm := by
+  have hsafe := hf.safe
+  rw [hrels] at hsafe ⊢
+  exact weightAtE_combineT hsafe hz htag hf.kappa c (hf.limbs c) ρ r b rm hr
+
+/-- **`combineT_ring_length` at the prefix's output.** -/
+theorem combineT_ring_length_out {shape : Shape} {out : RelsOut E} (hf : PrefixFacts shape out)
+    {trels : List (Relation (ℕ × E))} (hrels : out.relations.toList = projRels trels) (c : Commitment) (ρ : E) :
+    ∀ x ∈ ((combineT trels c ρ).getD zeroClaim).terms, (∀ j, x.1 ≠ .qflockSlot j) →
+      colVars out.layouts x.1 ≤ (((combineT trels c ρ).getD zeroClaim).points.getD x.2.1 []).length := by
+  have hsafe := hf.safe
+  rw [hrels] at hsafe
+  exact combineT_ring_length hsafe c ρ
+
 end Pi1.Hazard
 
 end
@@ -347,3 +369,9 @@ end
 
 /-- info: 'Pi1.Hazard.combineT_relations' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.combineT_relations
+
+/-- info: 'Pi1.Hazard.weightAtE_combineT_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Hazard.weightAtE_combineT_out
+
+/-- info: 'Pi1.Hazard.combineT_ring_length_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Hazard.combineT_ring_length_out
