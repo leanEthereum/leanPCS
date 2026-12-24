@@ -11,6 +11,7 @@ public import Membership.Soundness.Holds
 public import Membership.Soundness.Bytes
 public import Membership.Contract.Main
 public import Membership.Zk.All
+public import Membership.Se.All
 public import Membership.Completeness.End
 
 /-!

@@ -239,7 +239,8 @@ theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment}
       ∀ i < 2 ^ (adapt plan.layout).logN, (adapt plan.layout).sigma.getD i 0 < 2 ^ extBasis := by
   unfold witnessCheck at hc
   obtain ⟨hsc, hpc⟩ := (Bool.and_eq_true _ _).mp hc
-  obtain ⟨hacc, hlay⟩ := (Bool.and_eq_true _ _).mp hsc
+  obtain ⟨hal, -⟩ := (Bool.and_eq_true _ _).mp hsc
+  obtain ⟨hacc, hlay⟩ := (Bool.and_eq_true _ _).mp hal
   have hl := layoutFacts_of hlay
   have hf := planFacts_of hpc
   rw [planAt_eq] at hf

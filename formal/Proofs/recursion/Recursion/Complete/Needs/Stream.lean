@@ -58,10 +58,11 @@ def midWQ (wc : LeanPcs.Commitment) : ChanM m (E × E) := do
   return (alpha, gamma)
 
 /-- **After `Q`'s commitment**: its root and answer sent, `t` drawn, the fold. -/
-def tailQ (inst : Instance) (w : Array K) (qc : LeanPcs.Commitment) : ChanM m Unit := do
+def tailQ (inst : Instance) (w : Array K) (claim reads : Bytes) (alpha gamma : E) (qc : LeanPcs.Commitment) :
+    ChanM m Unit := do
   send (comBytes qc)
   let t ← sampleWith π
-  foldStage π inst.spec.fold
+  foldStage π ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩ inst.spec.fold
     ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w, (setupWords inst.circuit).toArray,
       digits t inst.circuit.logN⟩
 
@@ -99,11 +100,13 @@ theorem midWQ_bind {β : Type} (c : LeanPcs.Commitment) (k : E → E → ChanM m
         sampleWith π >>= fun gamma ↦ k alpha gamma) = midWQ π c >>= fun ag ↦ k ag.1 ag.2 := by
   simp only [midWQ, comBytes, bind_assoc, pure_bind]
 
-theorem tailQ_bind {β : Type} (inst : Instance) (w : Array K) (c : LeanPcs.Commitment) (b : β) :
+theorem tailQ_bind {β : Type} (inst : Instance) (w : Array K) (claim reads : Bytes) (alpha gamma : E)
+    (c : LeanPcs.Commitment) (b : β) :
     (send (LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue) >>= fun _ ↦ sampleWith π >>= fun t ↦
-        foldStage π inst.spec.fold ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
+        foldStage π ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩ inst.spec.fold
+          ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
           (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩ >>= fun _ ↦ pure b) =
-      tailQ π inst w c >>= fun _ ↦ pure b := by
+      tailQ π inst w claim reads alpha gamma c >>= fun _ ↦ pure b := by
   simp only [tailQ, comBytes, bind_assoc]
 
 /-- **The honest stream, staged.** -/
@@ -120,7 +123,8 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
           match ← LeanPcs.Prover.commit π (qShapeOf inst.circuit) (qWordsOf inst w alpha gamma) with
           | none => pure none
           | some qCom =>
-            return ((← ((tailQ π inst w qCom.commitment).run c1).run).map fun p ↦ (p.2.data, wCom, qCom))) := by
+            return ((← ((tailQ π inst w claim reads alpha gamma qCom.commitment).run c1).run).map
+              fun p ↦ (p.2.data, wCom, qCom))) := by
   unfold streamWith
   refine bind_congr fun seed ↦ ?_
   simp only [run_send_bind, run_liftChan_bind, bind_assoc]
@@ -163,7 +167,8 @@ theorem streamWith_bind {β : Type} (inst : Instance) (claim reads : Bytes) (w :
           match ← LeanPcs.Prover.commit π (qShapeOf inst.circuit) (qWordsOf inst w alpha gamma) with
           | none => k none
           | some qCom =>
-            ((tailQ π inst w qCom.commitment).run c1).run >>= fun r ↦ k (r.map fun p ↦ (p.2.data, wCom, qCom))) := by
+            ((tailQ π inst w claim reads alpha gamma qCom.commitment).run c1).run >>= fun r ↦
+              k (r.map fun p ↦ (p.2.data, wCom, qCom))) := by
   rw [streamWith_eq]
   simp only [bind_assoc]
   refine bind_congr fun seed ↦ bind_congr fun ow ↦ ?_

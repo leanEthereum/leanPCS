@@ -9,8 +9,8 @@
 //!   the claims and the openings byte for byte. Besides the example as it is (its one public element a scalar read), a
 //!   variant reads that element narrow (`Read::Narrow`) and declares one hashed claim (`Read::Hash`). The circuits are
 //!   of `2^10` and `2^11` positions (a commitment's words are whole lanes: `2^10` words at least).
-//! - `lean_pi2_prover_real` (`PI2_VECTOR`, default `keccak8_rec4`): π2's proof of a committed π1 proof in D8t's rows,
-//!   as `tests/pi2_real.rs` makes it: the resolved claim, π1's public input and stream, the witness's, `W`'s and
+//! - `lean_pi2_prover_real` (`PI2_VECTOR`, default `keccak8_rec4`): π2's proof of a committed π1 proof in D8t's rows
+//!   (in S32's with `PI2_ROWS=32`, the block fold), as `tests/pi2_real.rs` makes it: the resolved claim, π1's public input and stream, the witness's, `W`'s and
 //!   `Q`'s fingerprints (`fingerprint`), the public reads, the stream, π2's claims and their openings. The Lean runner
 //!   computes the witness from its plan of the deployed circuit (`Spec.Pi2.planAt`), then the proof.
 //!
@@ -32,7 +32,7 @@ use std::fmt::Write as _;
 use leanvm_rec::circuit::spec::{self, CallWord, Formula, Source};
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::Read;
-use leanvm_rec::circuit::compile::{Inputs, pi2};
+use leanvm_rec::circuit::compile::{Inputs, log_width_from_env, pi2};
 use leanvm_rec::pi2::prover::{self, PublicValue, Setup, claims_hold, open, prove};
 use leanvm_rec::pi2::contract;
 use leanvm_rec::pi2::verifier::{Spec, stack_vars};
@@ -251,7 +251,8 @@ fn lean_pi2_prover_real() {
         public: v.public,
         stream: &stream,
     };
-    let c = pi2(&recorded, &inputs, 3);
+    let log_width = log_width_from_env();
+    let c = pi2(&recorded, &inputs, log_width);
     let circuit = adapt::adapt(&c.finished.circuit);
     let witness = adapt::witness(&c.finished.witness);
     let (public_input, values) = adapt::public_values(&c.public);
@@ -263,7 +264,7 @@ fn lean_pi2_prover_real() {
     let [wv, qv, _] = stack_vars(circuit.log_n);
     let mut out = String::new();
     writeln!(out, "VECTOR {name}").unwrap();
-    writeln!(out, "ROWS d8t").unwrap();
+    writeln!(out, "ROWS {}", if log_width == 3 { "d8t" } else { "s32" }).unwrap();
     writeln!(out, "CLAIM {}", hex(&claim)).unwrap();
     writeln!(out, "PUBLIC {}", hex(&public_input)).unwrap();
     writeln!(out, "PI1STREAM {}", hex(&stream)).unwrap();

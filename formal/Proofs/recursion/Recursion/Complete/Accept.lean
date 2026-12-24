@@ -247,7 +247,7 @@ theorem honest_accepts (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Comple
   cases hpo'
   have hfold : inst.spec.fold = .values := hd.fold d hdd st.pi1
   have hfacts : Pi2.Sound.Facts inst := hd.facts d hdd st
-  obtain ⟨hw2, hhs⟩ := post_tailWith_values g inst.spec head hfold _ _ _ hrun2
+  have hhs := post_tailWith_values g inst.spec head hfold _ _ _ hrun2
   obtain ⟨hhl, hh40⟩ := post_headWith g inst.spec _ _ _ _ hrun1
   have hreads3 : inst.spec.reads = List.replicate 3 .hash := hd.reads d hdd st.pi1
   rw [hreads3] at hhl
@@ -290,7 +290,7 @@ theorem honest_accepts (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Comple
   have hcl3 : inst.claims reduced = [claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness,
       claimBytesOf (LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup,
       claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient] := by
-    simp [Instance.claims, hc1, hw2]
+    simp [Instance.claims, hc1]
   have hp2 : pi2Claims = inst.claims reduced := by simp [pi2Claims, hcl3, hc1]
   have hhashes : reduced.hashes = pi1Claims.map Frame.claimHash := by
     refine eq_of_flatten_eq (k := 40) (by norm_num) (fun x hx ↦ hh40 x (hhs ▸ hx))

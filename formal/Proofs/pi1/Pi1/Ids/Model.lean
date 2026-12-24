@@ -29,8 +29,8 @@ challenges `ch = [c, β, γ]`, Flock's transcript `fd` (π1-rec3's Flock rounds:
 * **the merge polynomial** (`zb`): `Z_bad = (y_0 + X)(y_0 + p_0)` at Flock's point's first coordinate;
 * **`q_flock`** (`qf`): `C1`'s `2^(11 + κ)` words from its offset.
 
-Out of range (row counts not as the verifier accepts them, `CountsFit`) or for a Flock result not of its shape
-(`FlockGood`), the model is degenerate: the differences hold a `1`, the batch is empty with target `1`.
+Out of range (row counts not as the verifier accepts them, `CountsFit`), for a Flock result not of its shape
+(`FlockGood`) or for fewer values than the verifier reads (`ValsFit`), the model is degenerate: the differences hold a `1`, the batch is empty with target `1`.
 -/
 
 namespace Pi1.Ids
@@ -161,11 +161,14 @@ noncomputable def stackFor (D : Dep) (c1 c2 : Stk) : Commitment → Stk
   | .c2 => c2
   | .setup => setupStk D
 
+/-- **The values at `t` the verifier reads**: at least the tables' parts' (their sent values and fingerprints). -/
+def ValsFit (vals : List E) : Prop := (tables.map tableReadsE).sum ≤ vals.length
+
 open Classical in
 /-- **The relations' differences**: per commitment (`C1`, `C2`, the setup) its relations' differences. -/
 noncomputable def diffs (D : Dep) (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (c2 : Stk) (t : E)
     (vals : List E) : List (List E) :=
-  if CountsFit D.shape s.2 ∧ FlockGood D.κ fd then
+  if CountsFit D.shape s.2 ∧ FlockGood D.κ fd ∧ ValsFit vals then
     commitments.map fun c ↦ (mine (relsAt D s ch fd t vals) c).map
       (relDiff (layoutOf D.shape c) (ringMapAt D.κ fd) (batchV D.shape) (stackFor D c1 c2 c)
         (mergedPoint (mine (relsAt D s ch fd t vals) c)))
@@ -176,7 +179,7 @@ open Classical in
 cube's points, `C_k` the stack zero-extended. -/
 noncomputable def prod (D : Dep) (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (c2 : Stk) (t : E)
     (vals : List E) (ρ l : E) : ProdSum :=
-  if CountsFit D.shape s.2 ∧ FlockGood D.κ fd then
+  if CountsFit D.shape s.2 ∧ FlockGood D.κ fd ∧ ValsFit vals then
     { vars := batchV D.shape
       n := 3
       coef := fun k ↦ l ^ k
@@ -189,7 +192,7 @@ open Classical in
 /-- **The batch's target**: `Σ_{k<3} λ^k v_k`. -/
 noncomputable def target (D : Dep) (s : St4) (_c1 : Stk) (ch : List E) (fd : Done) (_c2 : Stk) (t : E)
     (vals : List E) (ρ l : E) : E :=
-  if CountsFit D.shape s.2 ∧ FlockGood D.κ fd then
+  if CountsFit D.shape s.2 ∧ FlockGood D.κ fd ∧ ValsFit vals then
     ∑ k ∈ range 3, l ^ k * (combAt D s ch fd t vals ρ (cm k)).value
   else 1
 

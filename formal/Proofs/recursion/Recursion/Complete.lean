@@ -8,6 +8,7 @@ public import Recursion.Complete.Accept
 public import Recursion.Complete.Zero
 public import Recursion.Complete.End
 public import Recursion.Complete.Needs.Bound
+public import Recursion.Complete.Needs.ChainProb
 
 /-!
 # The recursion's completeness (WP-RC)

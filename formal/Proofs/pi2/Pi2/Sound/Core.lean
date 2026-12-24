@@ -199,28 +199,34 @@ theorem viewValues_results (statement : List E) (s : Bytes) (sts : List Bytes) :
   rfl
 
 /-- **S32's reads, viewed.** -/
-theorem viewSumcheck_results (statement : List E) (s : Bytes) (sts : List Bytes) :
-    ∃ sv, viewSumcheck statement (results s 0 sumcheckBlocks sts)
-        (chunks s ((sumcheckBlocks.map List.sum).sum) [24, 24]) = some sv ∧
-      sv.head = headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
-        (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) sv.head.alpha
-        sv.head.gamma sv.head.t ∧ sv.first.length = 3 ∧ sv.msgs.length = 9 ∧ sv.xs.length = 10 := by
-  refine ⟨_, rfl, ?_, rfl, rfl, rfl⟩
+theorem viewBlock_results (statement : List E) (s : Bytes) (sts : List Bytes) :
+    ∃ bv, viewBlock statement (results s 0 blockBlocks sts) = some bv ∧
+      bv.head = headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
+        (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) bv.head.alpha
+        bv.head.gamma bv.head.t := by
+  refine ⟨_, rfl, ?_⟩
   rfl
 
-theorem sumcheckTail_head {spec : VerifierSpec} {head : Head} {theta : E} {pointX : Array E} {last g1 g2 : E}
-    {red : Reduced} (h : sumcheckTail spec head theta pointX last g1 g2 = some red) :
+theorem blockFinish_head {spec : VerifierSpec} {head : Head} {theta : E} {tl : BlockTail} {x : E} {b : Array E}
+    {rho sigma : E} {red : Reduced} (h : blockFinish spec head theta tl x b rho sigma = some red) :
     red.hashes = head.hashes ∧ red.witnessRoot = head.witnessRoot ∧ red.witnessOod = head.witnessOod ∧
       red.quotientRoot = head.quotientRoot ∧ red.quotientOod = head.quotientOod := by
-  unfold sumcheckTail sumcheckFinish at h
-  by_cases hz : (Tail.of spec head pointX g1 g2).solve head.t = 0
-  · simp only [hz, ↓reduceIte, reduceCtorEq] at h
-  · simp only [hz, ↓reduceIte] at h
-    obtain ⟨q, -, hq⟩ := Option.map_eq_some_iff.mp h
-    subst hq
-    generalize stackVars _ = sv
-    obtain ⟨_, _, _⟩ := sv
-    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  unfold blockFinish at h
+  obtain ⟨q, -, hq⟩ := Option.map_eq_some_iff.mp h
+  subst hq
+  generalize stackVars spec.logN = sv
+  obtain ⟨_, _, _⟩ := sv
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} {b : Array E} {rho : E}
+    {red : Reduced} (h : blockTail spec head c x b rho = some red) :
+    red.hashes = head.hashes ∧ red.witnessRoot = head.witnessRoot ∧ red.witnessOod = head.witnessOod ∧
+      red.quotientRoot = head.quotientRoot ∧ red.quotientOod = head.quotientOod := by
+  unfold blockTail at h
+  dsimp only at h
+  split at h
+  · cases h
+  · exact blockFinish_head h
 
 /-! ## The events -/
 
@@ -236,8 +242,7 @@ variable (pcsExt : LeanPcs.CommitmentExtractor)
 def ClaimsHold (d : Spec.Recursion.Deployment) (log : Rpm.Log) (v : ViewF) : Prop :=
   ∃ W Q, pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) log = some W ∧
     pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) log = some Q ∧
-    Holds W v.reduced.witness ∧ (∀ c, v.reduced.witness2 = some c → Holds W c) ∧
-    Holds (setupWords (instanceAt d v.st).circuit) v.reduced.setup ∧ Holds Q v.reduced.quotient
+    Holds W v.reduced.witness ∧ Holds (setupWords (instanceAt d v.st).circuit) v.reduced.setup ∧ Holds Q v.reduced.quotient
 
 /-- **π2's claims are the frame's last declared ones.** -/
 def Declared (d : Spec.Recursion.Deployment) (o : OutcomeF) (v : ViewF) : Prop :=
@@ -259,14 +264,13 @@ def badHit (fold : Fold) (bad : BadSets) (inst : Instance) (statement : List E) 
         bad.t inst vv.head.scalars W vv.head.alpha vv.head.gamma Q vv.head.t ∨
         bad.rho inst vv.head.scalars W vv.head.alpha vv.head.gamma Q vv.head.t vv.a vv.sigmaT vv.rho
     | none => False
-  | .sumcheck =>
-    match viewSumcheck statement (results s 0 sumcheckBlocks sts)
-        (chunks s ((sumcheckBlocks.map List.sum).sum) [24, 24]) with
-    | some sv =>
-      bad.alpha inst sv.head.scalars W sv.head.alpha ∨ bad.gamma inst sv.head.scalars W sv.head.alpha sv.head.gamma ∨
-        bad.t inst sv.head.scalars W sv.head.alpha sv.head.gamma Q sv.head.t ∨
-        ∃ i < 10, bad.x inst sv.head.scalars W sv.head.alpha sv.head.gamma Q sv.head.t i sv.first (sv.msgs.take i)
-          (sv.xs.take i) (sv.xs.getD i 0)
+  | .block =>
+    match viewBlock statement (results s 0 blockBlocks sts) with
+    | some bv =>
+      bad.alpha inst bv.head.scalars W bv.head.alpha ∨ bad.gamma inst bv.head.scalars W bv.head.alpha bv.head.gamma ∨
+        bad.t inst bv.head.scalars W bv.head.alpha bv.head.gamma Q bv.head.t ∨
+        bad.x inst bv.head.scalars W bv.head.alpha bv.head.gamma Q bv.head.t bv.c bv.x ∨
+        bad.rhoBlock inst bv.head.scalars W bv.head.alpha bv.head.gamma Q bv.head.t bv.c bv.x bv.b bv.rho
     | none => False
 
 /-- **A challenge falls in its bad set**: an accepted frame, the words extracted at `W` and `Q`, a challenge of the
@@ -305,7 +309,7 @@ theorem good_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algeb
       pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) o.log = some Q →
       ¬ badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.states W Q) :
     Pi2Good cells pcsExt d o.coarse := by
-  obtain ⟨W, Q, hW, hQ, hhW, hhW2, hhS, hhQ⟩ := hc
+  obtain ⟨W, Q, hW, hQ, hhW, hhS, hhQ⟩ := hc
   have hnb' := hnb W Q hW hQ
   have hv' := hv
   obtain ⟨hs, hin, -, hP, hreads, -, -, hcore, -, -⟩ := hv'
@@ -335,19 +339,18 @@ theorem good_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algeb
     rw [hpub, pi2Extractor_eq hv hsh (by omega) (by rw [hR]; simp only [wCommit, valuesReduced, HF.wRoot, HF.wOod])
       hW]
     exact hrun
-  | sumcheck =>
-    obtain ⟨sv, hsv, hhead, hfirst, hmsgs, hxs⟩ :=
-      viewSumcheck_results (statementWords v.publicInput) v.stream v.chain.states
-    simp only [coreOf, coreSumcheck, blocksOf, tailOf, hsv, Option.bind_some] at hcore
-    have hl : v.stream.length = 800 := hlen.symm
-    have HF := headFacts (statementWords v.publicInput) (s := v.stream) (by omega) sv.head.alpha sv.head.gamma
-      sv.head.t
+  | block =>
+    obtain ⟨bv, hbv, hhead⟩ := viewBlock_results (statementWords v.publicInput) v.stream v.chain.states
+    simp only [coreOf, coreBlock, blocksOf, hbv, Option.bind_some] at hcore
+    have hl : v.stream.length = 728 := hlen.symm
+    have HF := headFacts (statementWords v.publicInput) (s := v.stream) (by omega) bv.head.alpha bv.head.gamma
+      bv.head.t
     rw [← hhead] at HF
-    obtain ⟨hhash, hwr, hwo, -, -⟩ := sumcheckTail_head hcore
-    simp only [badHit, hsv, not_or, not_exists, not_and] at hnb'
-    obtain ⟨C, hrun, hC, hH⟩ := alg.sumcheck rfl d hd v.st v.publicInput sv.head sv.first sv.msgs sv.xs sv.g1 sv.g2
-      v.reduced W Q hPlen HF.hashes HF.hashLen HF.scalars HF.roots hfirst hmsgs hxs hcore hhW hhW2 hhS hhQ
-      hnb'.1 hnb'.2.1 hnb'.2.2.1 hnb'.2.2.2
+    obtain ⟨hhash, hwr, hwo, -, -⟩ := blockTail_head hcore
+    simp only [badHit, hbv, not_or] at hnb'
+    obtain ⟨C, hrun, hC, hH⟩ := alg.block rfl d hd v.st v.publicInput bv.head bv.c bv.x bv.b bv.rho v.reduced W Q
+      hPlen HF.hashes HF.hashLen HF.scalars HF.roots hcore hhW hhS hhQ
+      hnb'.1 hnb'.2.1 hnb'.2.2.1 hnb'.2.2.2.1 hnb'.2.2.2.2
     refine ⟨v.st, v.reduced, C, hs, hred, ?_, hC, by rw [hhash]; exact hH⟩
     simp only [OutcomeF.coarse]
     rw [hpub, pi2Extractor_eq hv hsh (by omega) (by simp only [wCommit, hwr, hwo, HF.wRoot, HF.wOod]) hW]

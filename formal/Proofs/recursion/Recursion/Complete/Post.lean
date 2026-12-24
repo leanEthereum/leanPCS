@@ -7,7 +7,7 @@ public import Recursion.Complete.Trace
 
 `Post x P`: every successful run of the channel computation `x` (in `Id`) ends with a value satisfying `P`. With it:
 the stream's reads hand back their bytes' counts (`post_take`, `post_readPublic`: each claim hash `40` bytes), D8t's
-reduction after `t` keeps the head's hashes and leaves no second claim on `W` (`post_tailWith_values`); the honest
+reduction after `t` keeps the head's hashes (`post_tailWith_values`); the honest
 stream's tables are leanPCS's commitments at the permutation (`streamWith_commits`); the traced verifier's head is
 `Pi2.Complete.headOf`'s (`headOf_of_verifyT`).
 -/
@@ -133,9 +133,9 @@ theorem post_headWith (spec : VerifierSpec) (statement : List E) :
     post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦
       post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_pure hp
 
-/-- **D8t's reduction after `t`** keeps the head's hashes and makes no second claim on `W`. -/
+/-- **D8t's reduction after `t`** keeps the head's hashes. -/
 theorem post_tailWith_values (spec : VerifierSpec) (head : Head) (hf : spec.fold = .values) :
-    Post (tailWith π spec head) fun r ↦ r.witness2 = none ∧ r.hashes = head.hashes := by
+    Post (tailWith π spec head) fun r ↦ r.hashes = head.hashes := by
   unfold tailWith
   rw [hf]
   simp only
@@ -143,7 +143,7 @@ theorem post_tailWith_values (spec : VerifierSpec) (head : Head) (hf : spec.fold
   refine post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ ?_
   split
   · exact post_failure _
-  · exact post_pure ⟨rfl, rfl⟩
+  · exact post_pure rfl
 
 /-- **The traced verifier's runs**: the head from the seed's channel, then the tail. -/
 theorem verifyT_parts {inst : Instance} {claim stream : Bytes} {head : Head} {r : Reduced}

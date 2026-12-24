@@ -2,6 +2,7 @@ module
 
 public import Spec.Pi2.Prover
 public import Spec.Pi2.Data.D8tCircuit
+public import Spec.Pi2.Data.S32Circuit
 public import Test.Hex
 
 /-!
@@ -13,8 +14,8 @@ Reads the vectors `crates/leanvm/rec/tests/lean_pi2_prover.rs` writes (`Test/Pi2
   with a narrow element and a hashed claim): the layout is read and adapted (`Spec.Pi2.adapt`), the setup committed by
   leanPCS's prover (its root against the Rust's), the IV; then `Spec.Pi2.proveWitnessWith` at Keccak-f[1600] on the
   vector's witness and public reads: the stream, π2's claims and their openings, byte for byte;
-* **a real proof** (`lean_pi2_prover_real`: `keccak8_rec4` in D8t's rows): the deployed instance at 8 signatures
-  (`Spec.Pi2.bench8Instance`), its plan (`Spec.Pi2.planAt`): the plan's circuit is the instance's, the witness from π1's
+* **a real proof** (`lean_pi2_prover_real`: `keccak8_rec4` in D8t's rows, or S32's with the block fold): the deployed
+  instance at 8 signatures (`Spec.Pi2.bench8Instance`), its plan (`Spec.Pi2.planAt`): the plan's circuit is the instance's, the witness from π1's
   public input and stream (`Plan.words`, `Plan.witness`) and `W`'s words against the Rust's fingerprints, the public
   reads byte for byte; then the stream (`Spec.Pi2.streamWith`) byte for byte (its roots bind `W`'s and `Q`'s words);
   with `--open`, π2's claims and openings too (`Spec.Pi2.proveWitnessWith`).
@@ -166,10 +167,11 @@ def runExample (ok : IO.Ref Bool) (fs : List (String × String)) : IO Unit := do
 
 def runReal (ok : IO.Ref Bool) (opening : Bool) (fs : List (String × String)) : IO Unit := do
   let get := fun k ↦ ((fs.find? (·.1 = k)).map (·.2)).getD ""
-  let inst := bench8Instance .values
+  let fold : Fold := if get "ROWS" = "s32" then .block else .values
+  let inst := bench8Instance fold
   let c := inst.circuit
   let t0 ← IO.monoMsNow
-  let plan := planAt .values Pi1.Data.bench8 Pi1.Data.programIv Pi1.Data.setupBench8
+  let plan := planAt fold Pi1.Data.bench8 Pi1.Data.programIv Pi1.Data.setupBench8
   check ok "the plan's circuit is the deployed one" (adapt plan.layout == c)
   let t0 ← lap t0
   check ok "the IV" (inst.iv == unhex (get "IV"))
