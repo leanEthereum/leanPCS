@@ -1,4 +1,5 @@
 import Spec.Pi2.Contract
+import Test.Fast
 import Pi2.Contract.Data.D8tSpec
 import Pi2.Contract.Data.S32Spec
 

@@ -1,6 +1,7 @@
 module
 
 public import Spec.Pi1.Prover
+public import Test.Fast
 public import Test.Hex
 
 /-!

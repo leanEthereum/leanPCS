@@ -1,6 +1,7 @@
 module
 
 public import Spec.Membership.Data.Circuit
+public import Test.Fast
 public import Spec.Membership.Data.Index
 
 /-!

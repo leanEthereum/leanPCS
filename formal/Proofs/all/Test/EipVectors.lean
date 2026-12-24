@@ -1,6 +1,7 @@
 module
 
 public import Spec.Evm.Run
+public import Test.Fast
 public import Spec.Chacha
 public import Test.EipVectors.Data
 public import Test.Chacha.Data
