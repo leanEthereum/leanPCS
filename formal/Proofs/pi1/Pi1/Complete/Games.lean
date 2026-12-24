@@ -34,9 +34,9 @@ open Membership.Completeness (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alw
 
 /-- **What the honest run needs of its phases**, at a deployment's shape. -/
 structure PhaseFacts (Cfront Cback Cseed Cc2 : Nat) : Prop where
-  /-- The placed trace has the shape it is placed at. -/
+  /-- `C1`'s shape at the placed trace is the shape's (the trace keeps the shape's sizes and heights). -/
   traceShape : ∀ shape program publicInput witness trace,
-    traceOf shape program publicInput witness = some trace → trace.shape = shape
+    traceOf shape program publicInput witness = some trace → c1Shape trace.shape = c1Shape shape
   /-- The combined claims are `C1`'s, `C2`'s and the setup's, in this order. -/
   order : ∀ shape seed publicInput trace c1w fw c2 alphas beta c2com ch,
     Always ((back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch)
@@ -286,7 +286,7 @@ theorem alwaysE_pre1 (k : Fin 3) (deployment : Deployment) (adversary : Complete
 
 theorem alwaysOk_pre1 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (adversary : CompletenessAdversary) :
-    AlwaysOk (pre1 deployment adversary) fun x ↦ x.2.2.shape = deployment.shape := by
+    AlwaysOk (pre1 deployment adversary) fun x ↦ c1Shape x.2.2.shape = c1Shape deployment.shape := by
   unfold pre1
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
   split
@@ -355,7 +355,7 @@ theorem Pr_refused0_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
   unfold expI
   rw [expS_eq1 hF]
   exact openingGameD_le shape1 (pre1 deployment adversary) words1 (mid1 deployment) (fun x ↦ failOut x.2.1 .commit)
-    (rest1 deployment) (c1Shape deployment.shape) (Refused 0) (fun x ↦ x.2.2.shape = deployment.shape) hv1
+    (rest1 deployment) (c1Shape deployment.shape) (Refused 0) (fun x ↦ c1Shape x.2.2.shape = c1Shape deployment.shape) hv1
     (fun x hx ↦ by simpa only [shape1, hx] using hv1) (alwaysE_pre1 0 deployment adversary)
     (alwaysOk_pre1 hF deployment adversary) (fun x ↦ not_refused_failOut _ _ (by simp))
     (fun x c ↦ alwaysE_mid1 0 deployment x c) (fun x c p a ↦ always_rest1 deployment x c p a)
@@ -518,7 +518,7 @@ theorem pre3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
 
 theorem mid3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (hv1 : (c1Shape deployment.shape).Valid) (x : B3)
-    (hx : x.trace.shape = deployment.shape) (fcom : LeanPcs.Commitment) (fw : Array K) :
+    (hx : c1Shape x.trace.shape = c1Shape deployment.shape) (fcom : LeanPcs.Commitment) (fw : Array K) :
     CostE (mid3 deployment x fcom fw)
       (Cs + (Cf + (Cc + (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + (Cc + 0)))))) := by
   unfold mid3
@@ -544,7 +544,7 @@ theorem mid3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
 
 theorem alwaysOk_pre3 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (adversary : CompletenessAdversary) :
-    AlwaysOk (pre3 deployment adversary) fun x ↦ x.trace.shape = deployment.shape := by
+    AlwaysOk (pre3 deployment adversary) fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape := by
   unfold pre3
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
   split
@@ -572,7 +572,7 @@ theorem Pr_refused2_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
     (fun _ ↦ setupWords deployment.program deployment.shape)
     (fun x c ↦ mid3 deployment x c (setupWords deployment.program deployment.shape).toArray)
     (fun x ↦ failOut x.choice .commit) (rest3 deployment) (setupShape deployment.shape) (Refused 2)
-    (fun x ↦ x.trace.shape = deployment.shape) hvf (fun _ _ ↦ hvf) (alwaysE_pre3 2 deployment adversary)
+    (fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape) hvf (fun _ _ ↦ hvf) (alwaysE_pre3 2 deployment adversary)
     (alwaysOk_pre3 hF deployment adversary) (fun x ↦ not_refused_failOut _ _ (by simp))
     (fun x c ↦ alwaysE_mid3 2 deployment x c _) (fun x c p a ↦ always_rest3 deployment x c p a)
     (pre3_cost hF deployment hQ) (fun x hx c ↦ mid3_cost hF deployment hd hv1 x hx c _) hQs
@@ -721,7 +721,7 @@ theorem always_rest2 (deployment : Deployment) (x : B2 deployment.shape)
 
 theorem alwaysOk_pre2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (adversary : CompletenessAdversary) :
-    AlwaysOk (pre2 deployment adversary) fun x ↦ x.trace.shape = deployment.shape ∧
+    AlwaysOk (pre2 deployment adversary) fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧
       (c2Shape deployment.shape x.c2).Valid := by
   unfold pre2
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
@@ -756,7 +756,7 @@ theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
 
 theorem mid2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (hv1 : (c1Shape deployment.shape).Valid) (x : B2 deployment.shape)
-    (hx : x.trace.shape = deployment.shape) (c2com : LeanPcs.Commitment) :
+    (hx : c1Shape x.trace.shape = c1Shape deployment.shape) (c2com : LeanPcs.Commitment) :
     CostE (mid2 deployment x c2com)
       (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + 0)) := by
   unfold mid2
@@ -789,7 +789,7 @@ theorem Pr_refused1_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
     (fun x : B2 deployment.shape ↦ c2Vector deployment.shape x.c2) (mid2 deployment)
     (fun x : B2 deployment.shape ↦ failOut x.choice .commit) (rest2 deployment)
     (c1Shape deployment.shape) (Refused 1)
-    (fun x : B2 deployment.shape ↦ x.trace.shape = deployment.shape ∧ (c2Shape deployment.shape x.c2).Valid) hv1
+    (fun x : B2 deployment.shape ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧ (c2Shape deployment.shape x.c2).Valid) hv1
     (fun _ hx ↦ hx.2)
     (alwaysE_pre2 1 deployment adversary) (alwaysOk_pre2 hF deployment hd adversary)
     (fun x ↦ not_refused_failOut _ _ (by simp)) (fun x c ↦ alwaysE_mid2 1 deployment x c)
