@@ -1,4 +1,4 @@
--- New here (after b928045d:formal/legacy/PcsBridge5/PcsBridge5/Basic.lean's `getD_insert`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Claims.Mle

@@ -1,7 +1,4 @@
--- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/RoundByRound.lean`: leanVM module style,
--- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The interface (`UniSound.FlockSound`,
--- `Done`, `UMsg`, `ChainProg`) and the counting lemma `prEvent_draws_le_of_card` are `formal/UniSound`'s.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Rounds.Prob

@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/BusCount.lean (`busBoundK`, `pushes_eqK`, `pulls_eqK`,
--- `busCountK_le`, `kvBusCount`) and `IdsNum/Counts.lean` (`busBoundK_ref`), on `Spec.KeccakVm.tables`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.BusRel

@@ -1,8 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Model.lean (`polysK`, `treePK`, `rootPK`, `wPK`, `blockPK`,
--- `constraintsPK`) and b928045d:formal/legacy/UniSound/UniSound/Ids/Model.lean (`colPoly`, `formP`, `tupleP`, `pullP`,
--- `pushP`, `zActP`, `liftP`, `mixP`), on `Spec.Pi1`'s tables and columns and the code link's pure verifier
--- (`Pi1.Sound.Code`): the identities π1-rec4's relations at `t` encode, as polynomials in `t`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.Assemble

@@ -1,6 +1,4 @@
--- Ported from b928045d:formal/legacy/Circuit/Circuit/Defs.lean (this repository; MIT OR Apache-2.0, see AGENTS.md):
--- leanVM module style, namespace `PcsCircuit` as `Membership.F0.PcsCircuit`; only what the membership circuit's proofs
--- use (ρ and π's inverse lane map, the wiring's `join`, the statement over Keccak-256).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Spec.Bytes

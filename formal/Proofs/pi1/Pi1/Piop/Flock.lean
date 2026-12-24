@@ -1,7 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/FlockInterfaceK.lean (`KFlockSound`), `Flock/RoundByRound.lean`
--- (`ofFamilyK`) and `Flock/Instance.lean` (`kFlockSoundRec3`), without the code-level link (`link`: π1's verifier is
--- `Spec.Pi1`'s, its link `Pi1.Sound.Code`'s).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Flock.Keccak.Instance

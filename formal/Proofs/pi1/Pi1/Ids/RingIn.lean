@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniSound/UniSound/Ids/Weights.lean (`bits_iff`, `selector_bits`, `block_sum`, `termWExtend`,
--- `ringInner`), on `weightAtE`'s contributions (`Pi1.Ids.Weight`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.BFlock

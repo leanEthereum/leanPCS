@@ -1,7 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. New here (legacy
--- b928045d:formal/legacy/UniSound/UniSound/Ids/LvLink.lean reads rows by their position the same way): `rowPosition`
--- (`Pi1.Stack`, `crates/leanvm/univariate/src/prover`'s placement of a table's executed rows) against the verifier's
--- active rows (`rowActive`, `domain.rs`'s `active_vanishing_from_bits`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `rowPosition` (`Pi1.Stack`,
+-- `crates/leanvm/univariate/src/prover`'s placement of a table's executed rows) against the verifier's active rows
+-- (`rowActive`, `domain.rs`'s `active_vanishing_from_bits`).
 module
 
 public import Pi1.Ids.HeapRead

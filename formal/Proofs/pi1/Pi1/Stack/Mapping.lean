@@ -1,9 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Ported from b928045d:formal/legacy/UniStatement/UniStatement/Mapping.lean (`mleK`, `basisValue`, `c1Block`, `rowPosition`)
--- and b928045d:formal/legacy/UniKeccak/UniKeccak/Mapping.lean (`kvColumn`, `kvStack`), onto `Spec.Pi1`'s `C1` layout
--- (`StackLayout.new (c1Columns shape)`) and `KeccakVmProofs`' instance (`KeccakVm.KeccakIsa`); `column_kvStack` follows
--- `KeccakArith.column_stackOf`. The basis-B encoding is `crates/leanvm/univariate`'s (`docs/leanvm/univariate/SPEC.md`
--- §2).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. On `Spec.Pi1`'s `C1` layout
+-- (`StackLayout.new (c1Columns shape)`) and `KeccakVmProofs`' instance (`KeccakVm.KeccakIsa`); the basis-B encoding is
+-- `crates/leanvm/univariate`'s.
 module
 
 public import Spec.Pi1.Verifier

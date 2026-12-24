@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Kc5/Kc5/Numerators.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
--- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.F1.Cleared

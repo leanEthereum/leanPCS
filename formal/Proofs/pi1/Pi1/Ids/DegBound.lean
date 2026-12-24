@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The bound follows legacy
--- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsNum/Degrees.lean` (`degBoundK_of`), coarser: every column at its
--- stack's largest column's variables.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.BPolys

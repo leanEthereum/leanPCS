@@ -1,9 +1,4 @@
--- Ported from b928045d:formal/legacy/Kc3Circuit/Kc3Circuit/Wiring.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
--- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Adapted from this repository's `formal/EndToEnd/Bridge/Circuit/Wiring.lean` and `formal/Circuit/Circuit/Wiring.lean`
--- (commit `f96a7938`'s circuit) to the deployed circuit's wiring: the slots `0`, `1`, `3` and rows, a free cell
--- joining none.
 module
 
 public import Membership.F0.Kc3.BridgeSim

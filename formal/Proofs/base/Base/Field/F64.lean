@@ -1,6 +1,5 @@
--- Ported from b928045d:formal/legacy/Field/F192.lean (this repository; MIT OR Apache-2.0, see AGENTS.md). The field is
--- CompPoly's `BF64` (https://github.com/Verified-zkEVM/CompPoly, `CompPoly/Fields/Binary/BF64`, Apache-2.0). Changes:
--- module style, `F64` and its bits only.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The field is CompPoly's `BF64`
+-- (https://github.com/Verified-zkEVM/CompPoly, `CompPoly/Fields/Binary/BF64`, Apache-2.0): `F64` and its bits.
 module
 
 public import CompPoly.Fields.Binary.BF64

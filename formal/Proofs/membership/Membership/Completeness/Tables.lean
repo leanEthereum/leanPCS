@@ -1,5 +1,4 @@
--- New here, after b928045d:formal/legacy/Completeness5/Completeness5/{HonestCells,ReadW,ReadT}.lean (the honest columns and
--- tables read as F1's messages), on `Spec.Membership`'s prover and the readings of `Membership.Claims.Read`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Completeness.Iface

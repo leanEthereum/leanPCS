@@ -1,11 +1,4 @@
--- Ported from b928045d:formal/legacy/Circuit/Circuit/KeccakSpec.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
--- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
--- /-
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- The specification is leanerVM's Keccak (https://github.com/Verified-zkEVM/leanerVM, branch `mumbai`,
--- commit 6175f1a0, `Statement/Keccak.lean`, MIT OR Apache-2.0), imported; its lanes written out
--- (`Statement/Fast/Keccak.lean`'s `roundLanes`, `round_eq_roundLanes`) are used to read it bit by bit.
--- -/
 module
 
 public import Membership.F0.Circ.Defs

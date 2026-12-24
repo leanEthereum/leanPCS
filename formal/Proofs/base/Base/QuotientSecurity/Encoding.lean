@@ -1,7 +1,5 @@
--- Ported from b928045d:formal/legacy/QuotientSecurity/Encoding.lean: leanVM module style, imports renamed to `Base.*`,
--- declarations unchanged. Its origin, as the legacy header gave it:
--- Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6,
--- file formal/quotient/QuotientSecurity/Encoding.lean. MIT OR Apache-2.0; see AGENTS.md.
+-- Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6, file
+-- formal/quotient/QuotientSecurity/Encoding.lean. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Mathlib

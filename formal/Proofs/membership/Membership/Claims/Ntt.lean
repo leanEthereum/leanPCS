@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/EndToEnd/Bridge/Ntt.lean: leanVM module style, on `Spec.Membership`'s `layer`, `chain`,
--- `sMap`, `point` (the legacy `Domain.stage`, `S`); the basis facts from `Membership.F0`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.F0.Basis

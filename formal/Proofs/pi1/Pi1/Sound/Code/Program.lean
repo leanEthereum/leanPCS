@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The program's shape is legacy
--- `UniKeccakSound/Rec4/Prog4.lean`'s (`main4ProgK`, `zeros4K`, `vFront4`) on `Spec.Pi1.reduce`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Sound.Code.Rounds
@@ -21,7 +20,7 @@ six row counts then `C1`'s out-of-domain answer, `C2`'s 64 slices then its out-o
 `ρ, λ, f_4, f_5`; one a Flock round; one, narrow, a batch round).
 
 * **The zeros**: round `0`'s range checks of the row counts (`countZerosE`); `C2`'s round, Flock's structured
-  terminal plus the lincheck's last claim on the slices (`flockZeroE`: legacy's `KF.kTerm` on Flock's front read as
+  terminal plus the lincheck's last claim on the slices (`flockZeroE`: the terminal on Flock's front read as
   π1-rec3's, `vFront4`); the tail's, the batch's terminal (`finalE`'s second component).
 * **The reduction** (`finalE`'s first component): the roots and out-of-domain answers, the batch's openings, the
   number of relations, the stacks' variables. Its parts: `mainRelsE` (the values at `t` and their relations, the
@@ -42,7 +41,7 @@ def roundAt (done : Done) (j : Nat) : UMsg × List E := done.getD j ((none, []),
 /-- `SHA3`'s height, Flock's instance bits `κ`. -/
 def kappa (shape : Shape) : Nat := shape.heights.getD opSha3 0
 
-/-- **Flock's front read as π1-rec3's** (legacy `vFront4`): its first round `c'` (round `0`'s fourth challenge),
+/-- **Flock's front read as π1-rec3's** (`vFront4`): its first round `c'` (round `0`'s fourth challenge),
 then the transcript's rounds `1 … 27 + κ`. -/
 def vFront4 (κ : Nat) (done : Done) : Done :=
   ((none, []), [(roundAt done 0).2.getD 3 0]) :: (done.drop 1).take (27 + κ)
@@ -60,7 +59,7 @@ def countBitsE (heights : List Nat) (ints : List E) : List (List E) :=
 
 /-! ## Flock -/
 
-/-- **Flock's zero** in `C2`'s round (legacy `zeros4K`): the structured terminal plus the lincheck's last claim on the
+/-- **Flock's zero** in `C2`'s round: the structured terminal plus the lincheck's last claim on the
 front and the slices. -/
 def flockZeroE (κ : Nat) (done : Done) (slices : List E) : E :=
   UniKeccakSound.KF.kTerm κ (UniKeccakSound.KF.sampRec3 κ) (vFront4 κ done) slices

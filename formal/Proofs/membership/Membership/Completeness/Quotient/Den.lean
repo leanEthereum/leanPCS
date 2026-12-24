@@ -1,6 +1,4 @@
--- Ported from b928045d:formal/legacy/Completeness5/Completeness5/{Bad,Check}.lean (`coefficientsF_sum`, `coefficientsF_ofK`,
--- `pairD_mul`, `ddGetD`, `bden5_eq`, `bdenPoly_ne`): leanVM module style, on `Spec.Membership.Index.bDenominator`;
--- the vanishing of the `α³` and `α⁴` parts is proved here (it was evaluated before).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Completeness.Quotient.Q

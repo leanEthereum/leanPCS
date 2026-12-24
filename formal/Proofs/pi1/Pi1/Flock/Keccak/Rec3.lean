@@ -1,7 +1,4 @@
--- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Rec3.lean`: leanVM module style,
--- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Follows `formal/FlockSound/FlockSoundUni/Rec3Catch.lean`
--- at the Keccak verifier's sizes, with `FlockSound.FlockSq`'s `flock_front_sq`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Flock.Keccak.Catch

@@ -1,7 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/{Ev,Eval,Layout}.lean (`heapK_fst`, `treePK_eval`,
--- `rootPK_eval`, `quotPK_cons`, `qTerms_val'`, `blockK_holds`) and b928045d:formal/legacy/UniSound/UniSound/Ids/Eval.lean, on
--- the code link's `heapRelationsE` (`Pi1.Sound.Code.Program`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.EvalCore

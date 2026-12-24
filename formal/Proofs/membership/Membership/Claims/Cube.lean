@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Completeness/Completeness/{Tables,Honest,Read}.lean (`idx`, `idx_cons`, `idx_lt`,
--- `idx_bitsOf`, `testBit_idx`, `bitsOf_idx`), with `Base.Ntt.bitsOf`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.F0.Basis

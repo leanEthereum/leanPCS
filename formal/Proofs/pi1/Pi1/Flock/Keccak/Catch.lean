@@ -1,9 +1,4 @@
--- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Catch.lean`: leanVM module style,
--- imports renamed; the structured terminal is `KeccakFlock.Terminal.structuredTerminal` (the legacy
--- `UniKeccak.structuredTerminal`, the same Rust's transcription, is not ported); the rest unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Follows `formal/FlockSound/FlockSoundUni/Catch.lean`
--- at the Keccak verifier's sizes; the structured terminal's zero replaces the pending claim.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Flock.Keccak.Parse

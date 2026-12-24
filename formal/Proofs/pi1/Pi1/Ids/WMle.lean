@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniSound/UniSound/Ids/WeightMle.lean (`Mle`, `foldAll_prod`, `mle_lin`, `mle_block`) and
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsW/WeightMle.lean, on `weightAtE`'s contributions (`Pi1.Ids.Weight`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.Limbs
@@ -527,8 +525,7 @@ theorem mle_weightAt (V : ℕ) (hV : V ≤ 64) (claim : Combined E) (L : StackLa
     fun p hp ↦ (weightAtE_eq claim L p 0 rm (by omega) hL).symm
 
 /-- **The slots' points are short**: in a commitment's combined claim, off `Z_bad`'s roots, every `q_flock` slot's
-point has at most `q_flock`'s variables (legacy `y_selfK`, `relsAtK_kinds`: the slots are at `y(t)`, its own merged
-point). -/
+point has at most `q_flock`'s variables (the slots are at `y(t)`, its own merged point). -/
 def SlotsShort (D : Dep) : Prop :=
   ∀ s ch fd t vals ρ c, CountsFit D.shape s.2 → FlockGood D.κ fd → (zb D fd).eval t ≠ 0 →
     ∀ tm ∈ (combAt D s ch fd t vals ρ c).terms, ∀ j, tm.1 = .qflockSlot j →

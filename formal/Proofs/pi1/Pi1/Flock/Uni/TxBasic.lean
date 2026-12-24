@@ -1,7 +1,5 @@
--- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/TxBasic.lean`: leanVM module style,
--- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The evaluators are `formal/UniStatement`'s
--- (`UniStatement/Basic.lean`, transcribed from `crates/leanvm/statement`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The evaluators are transcribed from
+-- `crates/leanvm/statement`.
 module
 
 public import KeccakVmProofs.UniStatement.FlockFacts

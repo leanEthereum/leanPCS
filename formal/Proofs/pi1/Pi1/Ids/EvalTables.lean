@@ -1,7 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniSound/UniSound/Ids/Facts.lean (`linearise_spec`, `tablePartOf_spec`) and
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/Facts.lean (`TablesLinK`, `tablePartOf_specOf`), on the code
--- link's `tablePartE` (`Pi1.Sound.Code.Pure`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.EvalHeap

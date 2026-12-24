@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The proof is legacy
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/FlockEnd.lean's (`diffsFlockK`), on the code link's relations
--- (`relsAt`: the ring-switch relation `⟨[q_flock at p, twist ringTwist], targetE slices map⟩`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.BWeight
@@ -14,7 +12,7 @@ public import Pi1.Ids.Build
 The verifier's ring-switch relation `⟨[q_flock at p, twist ringTwist], targetE slices map⟩` is the last of `C1`'s
 relations at `t` (`ringRel_mem`). Its difference is `Σ_u W(u) C_1(u) + targetE slices map`, `W` its term's weight on
 the batch's cube at the merged point. **`diffsFlock_of`**: given **`RingInner D`** (the ring term's inner product
-with `C1` is `Σ_k d_k q̂(φ^k(p))`, legacy `ringInner` with `termWExtend`, `towerWeight`), the differences vanishing
+with `C1` is `Σ_k d_k q̂(φ^k(p))`), the differences vanishing
 give `FlockEndHoldsK`: `targetE = towerTarget` at Flock's 64 slices and map of 6 (`TowerNet.targetE_eq`, the
 lengths from `FlockGood`), and Flock's result is `kOutT`'s, its ring end read off the last round (`kOutT_snd`).
 -/

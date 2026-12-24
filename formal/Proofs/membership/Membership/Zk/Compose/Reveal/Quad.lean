@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Zk5Reveal/Zk5Reveal/Quad.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`, with the
--- Frobenius and trace of the vendored `LeanPcs.ZkAlg` (`LeanVM/Pcs/Zk/Alg/Frobenius.lean`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import LeanVM.Pcs.Zk.Alg.Frobenius

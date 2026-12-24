@@ -1,10 +1,4 @@
--- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/RoundByRound.lean`: leanVM module style,
--- imports renamed; `ofFamilyK`, `ofFamilyK_err` (the legacy interface `KFlockSound`, with the code link
--- `verifyWalkedK = P.run`) are not ported; the rest unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The generic state and step are
--- `formal/FlockSound/FlockSoundUni/RoundByRound.lean`'s (over `Column (8 + κ)` and `FlockHolds`), here
--- over the Keccak verifier's column `Column (11 + κ)` and `KFlockHolds F κ`; the counting (`prob_hit_le`) is reused.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Flock.Uni.RoundByRound

@@ -1,9 +1,4 @@
--- Ported from b928045d:formal/legacy/Kc3Circuit/Kc3Circuit/Secret.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
--- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Adapted from this repository's `formal/EndToEnd/Bridge/Circuit/Secret.lean` and `formal/Circuit/Circuit/Final.lean`
--- (commit `f96a7938`): the secret the circuit's input bits spell, in the Statement's and in `formal/Circuit`'s byte
--- layouts, and the statement a secret proves.
 module
 
 public import Membership.F0.Kc3.Membership

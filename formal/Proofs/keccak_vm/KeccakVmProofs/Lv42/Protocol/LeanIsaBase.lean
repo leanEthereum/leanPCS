@@ -1,5 +1,3 @@
--- Ported from `formal/Lv42/Lv42/Protocol/LeanIsaBase.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
--- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Protocol.LeanIsaBase
 
@@ -116,7 +114,7 @@ five shared tables). -/
 theorem baseTable_constraints_nil : ∀ j : Fin 5, j ≠ 4 → (baseTable j).constraints.length = 0 := by
   decide +kernel
 
-/-! ### Moved from `LeanIsa` and `LeanIsa/Bus` (instruction-set independent) -/
+/-! ### Instruction-set independent parts of `LeanIsa` and `LeanIsa/Bus` -/
 
 /-- The index of opcode table `j` among the instance's tables. -/
 def opIdx (j : Fin 6) : Fin 9 := ⟨j + 3, by omega⟩

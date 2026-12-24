@@ -1,4 +1,4 @@
--- Ported from b928045d:formal/legacy/Zk5Reveal/Zk5Reveal/Uniform.lean: leanVM module style, in this namespace.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Mathlib.Probability.ProbabilityMassFunction.Constructions

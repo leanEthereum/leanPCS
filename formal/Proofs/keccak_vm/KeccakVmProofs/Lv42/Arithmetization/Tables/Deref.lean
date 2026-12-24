@@ -1,5 +1,3 @@
--- Ported from `formal/Lv42/Lv42/Arithmetization/Tables/Deref.lean` (the leanerVM-`mumbai`-based tree) onto
--- leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Tables.Deref
 

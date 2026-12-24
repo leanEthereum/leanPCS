@@ -1,11 +1,5 @@
--- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Link.lean`: leanVM module style,
--- imports renamed; its channel equalities (`kProgWith_run`, `kflock_link`, `kflock_link3`) are not ported (π1's code
--- link is `Pi1.Sound.Code`'s), and the zero reads `KeccakFlock.Terminal.structuredTerminal` (the legacy
--- `UniKeccak.structuredTerminal`, its transcription of the same Rust, is not ported); the rest unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The verifier (`UniKeccak.verifyWalkedK`) is
--- `formal/UniKeccak`'s, transcribed from `crates/leanvm/statement/src/flock_min.rs` (`verify_walked_with::<S, Keccak>`);
--- the proof follows `formal/FlockSound/FlockSoundUni/{Link,Rec3Link}.lean`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The verifier is transcribed from
+-- `crates/leanvm/statement/src/flock_min.rs` (`verify_walked_with::<S, Keccak>`).
 module
 
 public import Pi1.Flock.Uni.Rec3Link

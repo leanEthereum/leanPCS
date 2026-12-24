@@ -1,6 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Rec4/PiopSound4.lean (its first part): generic in the statement and
--- round `0`'s relation, Flock's interface `kFlockRbr3`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Piop.Op4

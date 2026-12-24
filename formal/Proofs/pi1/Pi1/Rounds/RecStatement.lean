@@ -1,11 +1,7 @@
--- Ported from b928045d:formal/legacy/UniStatement/UniStatement/Rec.lean: its pure part (`FsShape`, `narrowE`, `squares`,
--- `cantorBeta1`, `pairPoint`, `wideMax`), on `KeccakVmProofs.UniStatement.Basic`; its channel programs (the
--- legacy channel's draws and sumchecks) are not ported: π1's verifier is `Spec.Pi1`'s. Its origin, as the
--- legacy header gave it:
--- Part of this repository. Transcribed from `crates/leanvm/statement/src/transcript.rs` (`FsShape`, `squares`,
--- `NARROW_BITS`, `narrow`, `Channel::sample_narrow`, `sumcheck_drawn`, `cantor_beta1`, `pair_point`,
--- `pair_round_poly`, `sumcheck_pairs_drawn`), `flock_min.rs` (`zerocheck`'s draw) and
--- `crates/leanvm/univariate/src/verifier.rs` (`batch`'s rounds). MIT OR Apache-2.0; see AGENTS.md.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Transcribed from
+-- `crates/leanvm/statement/src/transcript.rs` (`FsShape`, `squares`, `NARROW_BITS`, `narrow`,
+-- `Channel::sample_narrow`, `cantor_beta1`, `pair_point`) and `crates/leanvm/univariate/src/verifier.rs` (`batch`'s
+-- rounds).
 module
 
 public import KeccakVmProofs.UniStatement.Basic
@@ -13,7 +9,7 @@ public import KeccakVmProofs.UniStatement.Basic
 /-!
 # π1's Fiat–Shamir shapes: the narrow challenges, the squares, the pairs' points
 
-The pure functions of the legacy `UniStatement.Rec` the round-by-round argument reads (`SPEC-REC.md` §1.4).
+The pure functions of π1's transcript the round-by-round argument reads.
 -/
 
 @[expose] public section

@@ -103,7 +103,7 @@ theorem verifyWalked_eq (κ : Nat) (c' : E) :
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply]
   rfl
 
-/-! ## Flock's reads as legacy's chain program reads them -/
+/-! ## Flock's reads as the chain program reads them -/
 
 /-- A round's values and its first challenge. -/
 def valsChal (x : UniSound.UMsg × List E) : List E × E := (x.1.2, x.2.headD 0)

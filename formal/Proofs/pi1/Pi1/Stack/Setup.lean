@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The setup stack is legacy
--- `UniKeccak/Mapping.lean`'s `setupStackK` (with `tupleSlotK`), as `Spec.Pi1.setupWords` transcribes `f_stack`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Stack.Mapping

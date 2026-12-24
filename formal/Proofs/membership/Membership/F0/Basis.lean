@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Kc5Circuit/Kc5Circuit/Labels.lean and Deployed.lean (the basis, the labels, the rows
--- and cells by number), restated on `Spec.Membership`'s `point`, `betaAt` and `cellLabel`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Spec.Membership.Half

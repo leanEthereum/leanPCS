@@ -1,7 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- b928045d:formal/legacy/UniSound/UniSound/Ids/{Weights,Align,Eval}.lean (`inner_colPoly`, `inner_slot`, `evOf`,
--- `holds_of_diffs`) and b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsEval/{Weights,Ev}.lean, on `weightAtE`'s
--- contributions (`Pi1.Ids.Weight`) and `StackLayout.new`'s blocks.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Ids.RingIn

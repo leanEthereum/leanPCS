@@ -1,8 +1,5 @@
--- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/Rec3Link.lean`: leanVM module style,
--- imports renamed; its channel lemmas (`runRounds_append`, `runRounds_eq_of`, …) are not ported, the rest unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The verifier (`Flock.verifyWalkedFs` at `.rec3`) is
--- `formal/UniStatement`'s `Rec.lean`, transcribed from `crates/leanvm/statement/src/flock_min.rs` (`verify_walked`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The verifier is transcribed from
+-- `crates/leanvm/statement/src/flock_min.rs` (`verify_walked`).
 module
 
 public import Pi1.Flock.Uni.Link

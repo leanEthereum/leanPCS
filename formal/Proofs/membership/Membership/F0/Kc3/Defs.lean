@@ -1,12 +1,4 @@
--- Ported from b928045d:formal/legacy/Kc3Circuit/Kc3Circuit/Defs.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
--- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
--- /-
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Adapted from this repository's `formal/Circuit/Circuit/Defs.lean` (F0b of commit `f96a7938`'s circuit, the gate
--- `V = X + C + Y·C`) to the deployed circuit (`docs/membership.md` §1: the gate `V = Y + C + X·C`, the constant
--- `3` and free cells as sources, `11` anchor rows). The Keccak constants, the statement (`PcsCircuit.Secret`, `H`) and
--- the bit layouts are `formal/Circuit`'s, imported (`PcsCircuit.Builder.piInv`, `PcsCircuit.rho`, `PcsCircuit.Secret`).
--- -/
 module
 
 public import Membership.F0.Circ.Bytes

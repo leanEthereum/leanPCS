@@ -1,5 +1,4 @@
--- Ported from b928045d:formal/legacy/Evm5/Evm5/{Formula,Reduce}.lean (this repository; MIT OR Apache-2.0, see AGENTS.md),
--- restated against `Spec.Membership.claimsAt`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Contract.Semantics

@@ -1,12 +1,8 @@
--- Ported from b928045d:formal/legacy/UniStatement/UniStatement/Flock.lean: its pure part (the ring switch's tower order,
--- `End`), on `KeccakVmProofs.UniStatement.FlockBase`; its channel programs (`zerocheck`,
--- `ringEnd`, over the legacy channel) are not ported: π1's verifier is `Spec.Pi1`'s. Its origin, as the legacy
--- header gave it:
--- Part of this repository. Transcribed from `crates/leanvm/statement/src/flock_min.rs`, `ring_tower.rs` and the parts
--- of `crates/leanvm/statement/src/flock.rs` it calls (`PHI_BASIS`, `fixed_challenges`, `lagrange_weights`,
--- `ring_map`, `ring_switch_weight`), adapted there from leanVM (https://github.com/leanEthereum/leanVM), commit
--- 42422001, `crates/verifier/src/flock.rs`; the tower order of the ring map, the deferred matrices' reduction and
--- `Pending` are new there (iteration 2). MIT OR Apache-2.0; see AGENTS.md.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Transcribed from
+-- `crates/leanvm/statement/src/flock_min.rs`, `ring_tower.rs` and the parts of `crates/leanvm/statement/src/flock.rs`
+-- it calls (`PHI_BASIS`, `fixed_challenges`, `lagrange_weights`, `ring_map`, `ring_switch_weight`), adapted there from
+-- leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, `crates/verifier/src/flock.rs`; the tower order of
+-- the ring map is new there.
 module
 
 public import KeccakVmProofs.UniStatement.FlockBase
@@ -14,7 +10,7 @@ public import KeccakVmProofs.UniStatement.FlockBase
 /-!
 # Flock's data (`flock_min.rs`, `ring_tower.rs`): the ring map in tower order and the end
 
-The parts of the legacy `UniStatement.Flock` the round-by-round argument reads.
+The parts of Flock's data the round-by-round argument reads.
 -/
 
 @[expose] public section

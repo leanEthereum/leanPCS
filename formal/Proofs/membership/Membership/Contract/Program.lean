@@ -1,7 +1,6 @@
--- The program transcribes `quotient::v5z::verifier::reduce` (crates/membership/quotient/src/v5z/verifier.rs),
--- `scalar::inverse` (crates/membership/quotient/src/scalar.rs) and the recorder's smart constructors
--- (crates/membership/evm/src/record.rs, `Sym`'s `Add`, `Mul`, `frobenius`), as b928045d:formal/legacy/Evm5/Evm5/Program.lean
--- (this repository; MIT OR Apache-2.0, see AGENTS.md) did for the previous graph.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The program transcribes `quotient::v5z::verifier::reduce`
+-- (crates/membership/quotient/src/v5z/verifier.rs), `scalar::inverse` (crates/membership/quotient/src/scalar.rs) and
+-- the recorder's smart constructors (crates/membership/evm/src/record.rs, `Sym`'s `Add`, `Mul`, `frobenius`).
 module
 
 public import Membership.Contract.Eval

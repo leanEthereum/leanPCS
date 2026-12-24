@@ -1,6 +1,4 @@
--- Ported from b928045d:formal/legacy/Completeness5/Completeness5/HonestQ5.lean (`tableData_eq`, `tdA_poly`, `mulX_poly`,
--- `consistent_gen`, `honestIface_of`): leanVM module style, on `Spec.Membership.tableData` and the messages of
--- `Membership.Completeness.Iface`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.Completeness.Quotient.Den
