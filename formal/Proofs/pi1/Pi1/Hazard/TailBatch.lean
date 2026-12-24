@@ -4,6 +4,7 @@ module
 public import Pi1.Hazard.Safe
 public import Pi1.Sound.Code.BatchLink
 import Pi1.Sound.Code.Out
+import Base.Facts
 
 /-!
 # The batch on `E`, read through its claims
@@ -63,15 +64,6 @@ theorem forall₂_zip {α β γ : Type} {R : α → β → Prop} {l1 : List α} 
     | nil => exact List.Forall₂.nil
     | cons v vs => exact List.Forall₂.cons ⟨hab, rfl⟩ (ih vs)
 
-theorem forall₂_zipIdx {α β : Type} {R : α → β → Prop} {l1 : List α} {l2 : List β} (hl : List.Forall₂ R l1 l2) :
-    ∀ n, List.Forall₂ (fun x y ↦ R x.1 y.1 ∧ x.2 = y.2) (l1.zipIdx n) (l2.zipIdx n) := by
-  induction hl with
-  | nil => intro n; exact List.Forall₂.nil
-  | cons hab _ ih =>
-    intro n
-    rw [List.zipIdx_cons, List.zipIdx_cons]
-    exact List.Forall₂.cons ⟨hab, rfl⟩ (ih (n + 1))
-
 theorem batchTargetE_congr {layouts : List (Commitment × StackLayout)} {n : Nat}
     {l1 l2 : List (Commitment × Combined E)} (h : List.Forall₂ (SameRead layouts n) l1 l2) (lambda : E) :
     batchTargetE l1 lambda = batchTargetE l2 lambda := by
@@ -88,7 +80,7 @@ theorem batchEndE_congr {layouts : List (Commitment × StackLayout)} {n : Nat}
     (lambda : E) (r : List E) (hr : r.length ≤ n) (last : E) (values : List E) :
     batchEndE l1 layouts ringMap lambda r last values = batchEndE l2 layouts ringMap lambda r last values := by
   unfold batchEndE
-  rw [foldl_forall₂ (fun s x y hxy ↦ ?_) (forall₂_zipIdx (forall₂_zip h values) 0)]
+  rw [foldl_forall₂ (fun s x y hxy ↦ ?_) (Base.forall₂_zipIdx (forall₂_zip h values) 0)]
   obtain ⟨⟨⟨ca, cba⟩, va⟩, ka⟩ := x
   obtain ⟨⟨⟨cb, cbb⟩, vb⟩, kb⟩ := y
   obtain ⟨⟨⟨hc, -, hw⟩, hv⟩, hk⟩ := hxy

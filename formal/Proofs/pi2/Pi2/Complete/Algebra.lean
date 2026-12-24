@@ -2,6 +2,7 @@ module
 
 public import Pi2.Complete.Algebra.Claims
 import Pi1.Complete.Sync
+import Base.Facts
 
 /-!
 # π2's algebra: `AlgebraFacts .values`
@@ -104,7 +105,7 @@ theorem scalarsOf_honest (spec : VerifierSpec) (hr : spec.reads = [.hash, .hash,
   unfold scalarsOf
   simp only [hr, readPublic, List.foldlM_cons, List.foldlM_nil, StateT.run']
   have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl
-  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_pure, Chan.init, id_bind, id_map, id_pure]
+  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_pure, Chan.init, Base.id_bind, id_map, Base.id_pure]
   simp [Spec.Pi2.slice, hreads, honestHead, Pi2.Sound.headOf, hashLimbs]
 
 /-- A claim at a point of the right length has the committed words' value there. -/

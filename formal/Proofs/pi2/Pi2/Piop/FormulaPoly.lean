@@ -6,6 +6,7 @@ public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import Mathlib.Algebra.Polynomial.Degree.Operations
 import Mathlib.Algebra.Polynomial.Eval.Coeff
 import Mathlib.Algebra.Polynomial.Degree.Lemmas
+import Base.Facts
 
 /-!
 # The circuit's formulas as polynomials
@@ -222,11 +223,6 @@ theorem eval_formulaG (f : Formula) (cell : Nat → E) (γ : E) :
       p.2.1.eval cell (fun k ↦ γ ^ k) * p.2.2.eval cell (fun k ↦ γ ^ k))
     (fun acc p ↦ by obtain ⟨c, a, b⟩ := p; simp only [eval_add, eval_mul, eval_coeffG, eval_linG]), eval_linG]
 
-theorem le_foldl_max (xs : List Nat) (b : Nat) : b ≤ xs.foldl max b := by
-  induction xs generalizing b with
-  | nil => exact le_refl _
-  | cons y ys ih => exact (le_max_left b y).trans (ih _)
-
 /-- Every member of a list is at most its `max` fold. -/
 theorem mem_le_foldl_max (xs : List Nat) (b : Nat) : ∀ y ∈ xs, y ≤ xs.foldl max b := by
   induction xs generalizing b with
@@ -234,7 +230,7 @@ theorem mem_le_foldl_max (xs : List Nat) (b : Nat) : ∀ y ∈ xs, y ≤ xs.fold
   | cons z zs ih =>
     intro y hy
     rcases List.mem_cons.mp hy with rfl | hy
-    · exact (le_max_right b y).trans (le_foldl_max zs _)
+    · exact (le_max_right b y).trans (Base.le_foldl_max zs _)
     · exact ih _ y hy
 
 /-- `formulaG` has degree at most the formula's highest power of `γ`. -/

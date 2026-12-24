@@ -49,6 +49,7 @@ public import Base.Keccak.Bytes
 public import LeanVM.Pcs.OpenPruned
 public import LeanVM.Pcs.Natural
 public import Common.MonadMorphism
+import Base.Facts
 
 /-!
 # Honest runs and staged games
@@ -336,19 +337,10 @@ def someOr {α ε' : Type} (x : m (Option α)) (e : ε') : ExceptT ε' m α := d
 end Stages
 section Runs
 variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
-/-- Running a lifted computation then `f` runs it, then `f`'s run. -/
-theorem run_lift_bind (x : m α) (f : α → ExceptT ε m β) :
-    ((monadLift x : ExceptT ε m α) >>= f).run = x >>= fun a ↦ (f a).run := by
-  simp only [ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left]
 
 omit [LawfulMonad m] in
 theorem run_lift (x : m α) : (monadLift x : ExceptT ε m α).run = Except.ok <$> x := by
   simp only [ExceptT.run_monadLift, monadLift_self]
-
-/-- A `throw` skips what follows. -/
-theorem throw_bind' (e : ε) (f : α → ExceptT ε m β) : (throw e >>= f : ExceptT ε m β) = throw e := by
-  apply ExceptT.ext
-  simp only [ExceptT.run_bind, ExceptT.run_throw, pure_bind]
 
 end Runs
 section AlwaysE
@@ -457,10 +449,10 @@ theorem run_someOr_bind (x : m (Option α)) (e : ε) (k : α → ExceptT ε m β
       | some a => (k a).run
       | none => pure (.error e) := by
   unfold someOr
-  rw [bind_assoc, run_lift_bind]
+  rw [bind_assoc, Base.run_lift_bind]
   refine bind_congr fun o ↦ ?_
   rcases o with _ | a
-  · simp only [throw_bind', ExceptT.run_throw]
+  · simp only [Base.throw_bind', ExceptT.run_throw]
   · simp only [pure_bind]
 
 /-- Every stop of `someOr x e` satisfies `P` when `P e`. -/
@@ -673,7 +665,7 @@ theorem alwaysE_lift_bind {ε α β : Type} (c : Rpm.Comp α) {f : α → Except
     {P : ε → Prop} (hc : PcsUse.Always c R) (hf : ∀ a, R a → AlwaysE (f a) P) :
     AlwaysE ((monadLift c : ExceptT ε Rpm.Comp α) >>= f) P := by
   unfold AlwaysE
-  rw [run_lift_bind]
+  rw [Base.run_lift_bind]
   exact PcsUse.always_bind hc hf
 
 end

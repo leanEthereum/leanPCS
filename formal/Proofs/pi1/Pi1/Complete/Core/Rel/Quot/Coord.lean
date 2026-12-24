@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Rel.Quot.Basic
 public import Pi1.Ids.FunctionalsData
 public import Pi1.Stack.BetaAgree
+import Base.Facts
 
 /-!
 # The coordinates `y(x)`
@@ -184,19 +185,11 @@ theorem coordOK_sum (row : Array K) (r : ℕ) (x : K) :
 theorem size_coordinateFunctionals (r : ℕ) : (Spec.Pi1.coordinateFunctionals r).size = r := by
   unfold Spec.Pi1.coordinateFunctionals; simp
 
-/-- A sum over `range n` is the sum of the list of its terms. -/
-theorem sum_range_eq_list {M : Type*} [AddCommMonoid M] (f : ℕ → M) :
-    ∀ n, ∑ m ∈ range n, f m = ((List.range n).map f).sum
-  | 0 => rfl
-  | n + 1 => by
-    rw [Finset.sum_range_succ, List.range_succ, List.map_append, List.sum_append, sum_range_eq_list f n]
-    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
-
 /-- `Pi1.Ids.cfCheck`'s sum is `ycoord`, on a row of `r` words. -/
 theorem cfCheck_sum (row : Array K) (r : ℕ) (x : K) (hrow : row.size = r) :
     ((List.range r).map fun m ↦ row.getD m 0 * Spec.Pi1.frobK x m).sum = ycoord row r x := by
   unfold ycoord
-  rw [hrow, Nat.min_self, sum_range_eq_list]
+  rw [hrow, Nat.min_self, Base.sum_range_eq_list]
   exact congrArg List.sum (List.map_congr_left fun m _ ↦ by rw [frobK_eq])
 
 theorem size_getD_coordinateFunctionals {r l : ℕ} (hl : l < r) :

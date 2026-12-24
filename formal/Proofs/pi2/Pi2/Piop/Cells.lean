@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Piop.Basic
+import Base.Facts
 
 /-!
 # π2's pushes at the row's cells
@@ -52,14 +53,6 @@ def PlanDiag (spec : VerifierSpec) (gammas : ℕ → E) : Prop :=
     ∀ gi (g : Group) constant set, spec.groups[gi]? = some g → plan.groups.getD gi none = some (constant, set) →
       set.foldl (fun acc a ↦ acc + at! (planAtoms plan v v) a) (kE constant) =
         g.formula.eval (fun c ↦ at! v (c ^^^ g.role)) gammas
-
-/-- Folds with steps that agree on the list's members are equal. -/
-theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :
-    ∀ (l : List α) (init : β), (∀ x ∈ l, ∀ acc, f acc x = g acc x) → l.foldl f init = l.foldl g init
-  | [], _, _ => rfl
-  | x :: l, init, h => by
-    rw [List.foldl_cons, List.foldl_cons, h x (List.mem_cons_self ..) init]
-    exact foldl_congr_mem f g l _ fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
 
 end Pi2.Piop
 

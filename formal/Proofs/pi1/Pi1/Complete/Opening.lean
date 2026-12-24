@@ -5,6 +5,7 @@ public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Chain
 public import PcsUse.Honest
+import Base.Facts
 
 /-!
 # An honest opening whose shape the run chooses
@@ -33,7 +34,7 @@ open PcsUse (Always queryCostWithin_bind_pure queryCostAtMost_mono)
 open LeanPcs.Complete (lazy_bind_le lazy_evalK ext_of_support Ext gOf gOf_agrees evalK
   evalK_commit evalK_proveLog evalK_verifyWith qc_simulate fwdOnly_simulate)
 open PcsUse.Honest (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
-  Pr_runFrom_eq_zero_of_always run_lift_bind)
+  Pr_runFrom_eq_zero_of_always)
 
 /-! ## The honest opening -/
 
@@ -249,7 +250,7 @@ theorem openingGameD_le_honest (E : Out → Prop) (P : B → Prop) (hpre : Alway
   rcases x with z | p
   · exact le_of_eq_of_le (PcsUse.Pr_runFrom_pure_of_not E₃ (hx z rfl)) zero_le
   dsimp only
-  rw [run_lift_bind, map_bind]
+  rw [Base.run_lift_bind, map_bind]
   refine PcsUse.Pr_runFrom_bind_mono _ _ _ _ _ (fun o E₄ ↦ ?_) E₃
   rcases o with _ | a
   · refine (prEvent_le_one _).trans (le_of_eq (Eq.symm ?_))

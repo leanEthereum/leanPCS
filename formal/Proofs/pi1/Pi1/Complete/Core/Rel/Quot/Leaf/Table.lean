@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Bytecode
+import Base.Facts
 
 /-!
 # A table's leaf quotient
@@ -554,9 +555,6 @@ theorem arr_getD_map {α β : Type} (a : Array α) (f : α → β) (d : β) (d' 
     (a.map f).getD c d = f (a.getD c d') := by
   simp [Array.getD_eq_getD_getElem?, hc]
 
-theorem arr_getD_ge {α : Type} (a : Array α) (d : α) {c : ℕ} (hc : a.size ≤ c) : a.getD c d = d := by
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none hc]
-
 /-- A column's value on a block of points. -/
 theorem colValue {r : ℕ} (hr : r ≤ basisSize) {columns : Array (Array K)}
     (hcols : ∀ c < columns.size, (columns.getD c #[]).size = 2 ^ r) {first p : ℕ} (hdiv : 2 ^ p ∣ first)
@@ -572,8 +570,8 @@ theorem colValue {r : ℕ} (hr : r ≤ basisSize) {columns : Array (Array K)}
     simp only [hne, Bool.false_eq_true, ite_false]
     exact ofK_valuesOnK hr _ hs hdiv hlt hi
   · have h1 : (columns.map fun c ↦ if c.isEmpty then #[] else valuesOnK r c first p).getD c #[] = #[] :=
-      arr_getD_ge _ _ (by rw [Array.size_map]; omega)
-    have h2 : columns.getD c #[] = #[] := arr_getD_ge _ _ (by omega)
+      Base.arr_getD_ge _ _ (by rw [Array.size_map]; omega)
+    have h2 : columns.getD c #[] = #[] := Base.arr_getD_ge _ _ (by omega)
     rw [h1, h2]
     unfold memPoly
     rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero',
@@ -662,9 +660,9 @@ theorem honestColumns_eval (trace : Trace) (t : ℕ) (hr : trace.shape.heights.g
   by_cases hc : c < (trace.tables.getD t #[]).size
   · rw [arr_getD_map _ _ #[] #[] hc, memPoly_novelK hr _ hj]
     rfl
-  · rw [arr_getD_ge _ _ (by rw [Array.size_map]; omega)]
+  · rw [Base.arr_getD_ge _ _ (by rw [Array.size_map]; omega)]
     unfold Trace.cell
-    rw [arr_getD_ge (trace.tables.getD t #[]) #[] (by omega)]
+    rw [Base.arr_getD_ge (trace.tables.getD t #[]) #[] (by omega)]
     unfold memPoly
     rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero',
       Base.Novel.nov_zero_fun, Polynomial.eval_zero]

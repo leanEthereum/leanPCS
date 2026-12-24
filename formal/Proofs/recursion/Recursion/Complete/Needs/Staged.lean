@@ -5,6 +5,7 @@ public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Chain
 public import PcsUse.Honest
+import Base.Facts
 
 /-!
 # The recursion's completeness experiment, staged
@@ -196,7 +197,7 @@ theorem honestWith_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
     honestWith Rpm.queryPermutation d program st choice =
       (fun r ↦ (mergeE r).out) <$> (honestS d program st choice).run := by
   unfold honestWith honestS
-  simp only [PcsUse.Honest.run_lift_bind, map_bind]
+  simp only [Base.run_lift_bind, map_bind]
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | pi1
   · simp only [ExceptT.run_throw, map_pure]
@@ -208,7 +209,7 @@ theorem honestWith_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
       rfl
     · simp only [after0]
       rw [proveWitnessWith_bind]
-      simp only [liftM, PcsUse.Honest.run_lift_bind, PcsUse.Honest.run_someOr_bind,
+      simp only [liftM, Base.run_lift_bind, PcsUse.Honest.run_someOr_bind,
         map_bind]
       refine bind_congr fun seed ↦ ?_
       refine bind_congr fun ow ↦ ?_
@@ -263,12 +264,12 @@ theorem expT_eq_expN0 (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program 
     (adversary : Setup → Rpm.Comp CompletenessChoice) :
     expT d program adversary = (fun r ↦ (mergeE r).out) <$> (expN0 d program adversary).run := by
   unfold expT expN0
-  simp only [liftM, PcsUse.Honest.run_lift_bind, map_bind]
+  simp only [liftM, Base.run_lift_bind, map_bind]
   refine bind_congr fun s ↦ ?_
   rcases s with _ | st
-  · simp only [PcsUse.Honest.run_lift_bind, map_bind, ExceptT.run_throw, map_pure]
+  · simp only [Base.run_lift_bind, map_bind, ExceptT.run_throw, map_pure]
     rfl
-  · simp only [PcsUse.Honest.run_lift_bind, map_bind]
+  · simp only [Base.run_lift_bind, map_bind]
     refine bind_congr fun choice ↦ ?_
     rw [embed_honestWith hp, honestWith_eq]
 
@@ -299,16 +300,16 @@ theorem expN_eq (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program
   unfold expN pre0 expN0 honestS honestN
   simp only [liftM, bind_assoc]
   apply ExceptT.ext
-  simp only [PcsUse.Honest.run_lift_bind]
+  simp only [Base.run_lift_bind]
   refine bind_congr fun s ↦ ?_
   rcases s with _ | st
-  · simp only [PcsUse.Honest.run_lift_bind, bind_assoc, PcsUse.Honest.throw_bind']
-  · simp only [PcsUse.Honest.run_lift_bind, bind_assoc]
+  · simp only [Base.run_lift_bind, bind_assoc, Base.throw_bind']
+  · simp only [Base.run_lift_bind, bind_assoc]
     refine bind_congr fun choice ↦ bind_congr fun o ↦ ?_
     rcases o with _ | pi1
-    · simp only [PcsUse.Honest.throw_bind']
+    · simp only [Base.throw_bind']
     · rcases Spec.Pi2.publicInputOf (claimOf choice).bytes with _ | publicInput
-      · simp only [PcsUse.Honest.throw_bind']
+      · simp only [Base.throw_bind']
       · simp only [pure_bind]
 
 /-- **The traced experiment is the staged one, read.** -/

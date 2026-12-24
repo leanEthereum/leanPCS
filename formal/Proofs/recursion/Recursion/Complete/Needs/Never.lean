@@ -9,6 +9,7 @@ public import Base.Ntt.Novel
 public import PcsUse.Chain
 public import PcsUse.Honest
 public import Pi1.Sound.End
+import Base.Facts
 
 /-!
 # The stops that never happen
@@ -32,7 +33,7 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
-  alwaysE_lift_bind always_commit_some run_lift_bind)
+  alwaysE_lift_bind always_commit_some)
 
 -- The programs' predicates, kept folded: elaborating against them would unfold the programs.
 attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost

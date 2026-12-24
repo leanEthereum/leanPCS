@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Complete.Iface
+import Base.Facts
 
 /-!
 # The honest stream
@@ -63,11 +64,7 @@ theorem slice_append_right (a b : Bytes) : slice (a ++ b) a.length (a.length + b
 theorem slice_append_right' (a b : Bytes) : slice (a ++ b) a.length (a ++ b).length = b := by
   simp [slice]
 
-theorem id_bind {α β : Type} (x : Id α) (f : α → Id β) : x >>= f = f x := rfl
-
 theorem id_map {α β : Type} (x : Id α) (f : α → β) : f <$> x = f x := rfl
-
-theorem id_pure {α : Type} (a : α) : (pure a : Id α) = a := rfl
 
 variable (g : KeccakState → KeccakState)
 
@@ -133,30 +130,30 @@ def streamOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
       some (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
         tailBytes (foldInputsOf c w (Pi1.challengeOf st3)), wCom, qCom)
 
-
 /-- **The honest stream at a permutation**, D8t's fold values: `streamOf`. -/
 theorem streamWith_eq (inst : Instance) (hf : inst.spec.fold = .values) (claim reads : Bytes) (w : Array K) :
     Id.run (streamWith (pg g) inst claim reads w) = streamOf g inst claim reads w := by
   have hf' : (VerifierSpec.of inst.circuit).fold = .values := hf
   unfold streamWith streamOf
   have hr : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (StateT.run x c) = runC x c := fun _ _ _ ↦ rfl
-  simp only [hr, runC_bind, runC_send, runC_liftChan, Id.run, wWordsOf, id_bind,
-    id_map, id_pure, Chan.init, List.nil_append, zero_add,
+  simp only [hr, runC_bind, runC_send, runC_liftChan, Id.run, wWordsOf, Base.id_bind,
+    id_map, Base.id_pure, Chan.init, List.nil_append, zero_add,
     List.append_nil, qWordsOf, hCOf, qCOf,
     gammasAt, kg, comBytes, Instance.spec, hf', foldStage, valuesStage]
   rcases hW : LeanPcs.Prover.commit (pg g) inst.circuit.witnessShape (stackOf inst.circuit.witnessShape.n
     (subsetSums inst.circuit.logN (Membership.coefficients inst.circuit.logN 0
       (Membership.padTo w (2 ^ inst.circuit.logN))))) with _ | wCom
-  · simp only [runC_failure, id_pure, Option.map_none]
-  · simp only [runC_bind, runC_send, runC_liftChan, id_bind,
-      id_map, id_pure, runC_sample,       slice_same, ← List.length_append, slice_zero_length, List.append_nil]
+  · simp only [runC_failure, Base.id_pure, Option.map_none]
+  · simp only [runC_bind, runC_send, runC_liftChan, Base.id_bind,
+      id_map, Base.id_pure, runC_sample, slice_same, ← List.length_append, slice_zero_length, List.append_nil]
     split
     next qCom hQ =>
-      simp only [hQ, runC_bind, runC_send, id_bind,
-        id_map, id_pure, runC_sample,         ← List.length_append,         runC_forIn_send, runC_pure, foldInputsOf, tailBytes, wWordsOf, Option.map_some, slice_append_right']
+      simp only [hQ, runC_bind, runC_send, Base.id_bind,
+        id_map, Base.id_pure, runC_sample, ← List.length_append, runC_forIn_send, runC_pure, foldInputsOf,
+        tailBytes, wWordsOf, Option.map_some, slice_append_right']
       simp only [List.append_assoc]
     next hQ =>
-      simp only [runC_failure, id_pure, Option.map_none]
+      simp only [runC_failure, Base.id_pure, Option.map_none]
       split
       · rfl
       · rename_i q hq

@@ -3,6 +3,7 @@ module
 
 public import Spec.Pi1.Prover
 public import Mathlib.Control.Lawful
+import Base.Facts
 
 /-!
 # π1-rec4's honest prover, staged
@@ -74,11 +75,11 @@ def back (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Ar
   sendAll (valuesAt trace c1w fw c2 alphas beta (pointDraw.getD 0 0))
   let _ ← sampleWideW fs 4
   let some out ← StateT.lift (combinedOn fs shape seed publicInput (← get).stream.toList) | pure none
-  let stacks : Commitment → Array K
+  let stackWords : Commitment → Array K
     | .c1 => c1w
     | .c2 => c2.words
     | .setup => fw
-  let some (point, _) ← batchProve fs out.combined out.layouts out.ringMap out.lambda stacks | pure none
+  let some (point, _) ← batchProve fs out.combined out.layouts out.ringMap out.lambda stackWords | pure none
   pure (some (out.combined.map (·.1), point))
 
 /-- **One commitment's opening** at the batch's point. -/
@@ -126,23 +127,9 @@ section Eq
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
 
-/-- Running a lift then `f` runs `x`, then `f`'s run. -/
-theorem run_lift_bind (x : m α) (f : α → ExceptT ε m β) :
-    ((monadLift x : ExceptT ε m α) >>= f).run = x >>= fun a ↦ (f a).run := by
-  simp only [ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left]
-
-/-- A bind after `throw` is the `throw`. -/
-theorem throw_bind' (e : ε) (f : α → ExceptT ε m β) : (throw e >>= f : ExceptT ε m β) = throw e := by
-  apply ExceptT.ext
-  simp only [ExceptT.run_bind, ExceptT.run_throw, pure_bind]
-
-theorem res_lift (x : m α) (k : α → ExceptT ε m β) :
-    Except.toOption <$> ((monadLift x : ExceptT ε m α) >>= k).run = x >>= fun a ↦ Except.toOption <$> (k a).run := by
-  rw [run_lift_bind, map_bind]
-
 theorem res_liftM (x : m α) (k : α → ExceptT ε m β) :
     Except.toOption <$> ((liftM x : ExceptT ε m α) >>= k).run = x >>= fun a ↦ Except.toOption <$> (k a).run :=
-  res_lift x k
+  Base.res_lift x k
 
 theorem res_someOrS (x : m (Option α)) (e : ε) (k : α → ExceptT ε m β) :
     Except.toOption <$> (someOrS x e >>= k).run =
@@ -150,7 +137,7 @@ theorem res_someOrS (x : m (Option α)) (e : ε) (k : α → ExceptT ε m β) :
         | some a => Except.toOption <$> (k a).run
         | none => pure none := by
   unfold someOrS
-  rw [bind_assoc, res_lift]
+  rw [bind_assoc, Base.res_lift]
   refine bind_congr fun o ↦ ?_
   rcases o with _ | a
   · simp [ExceptT.run_throw, Except.toOption]
@@ -177,7 +164,7 @@ theorem proveWith_eq (shape : Shape) (programIv : Bytes) (program : KeccakVm.Pro
   unfold proveWith proveAll
   rcases ht : traceOf shape program publicInput witness with _ | trace
   · simp only [res_throw]
-  · simp only [commitS, res_someOrS, res_lift, seedOf, bind_assoc]
+  · simp only [commitS, res_someOrS, Base.res_lift, seedOf, bind_assoc]
     refine bind_congr fun o1 ↦ ?_
     rcases o1 with _ | c1
     · rfl

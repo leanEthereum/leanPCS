@@ -3,6 +3,7 @@ module
 
 public import Membership.F0.Kc3.BridgeLoops
 public import Membership.F0.Circ.Wiring
+import Base.Facts
 
 @[expose] public section
 
@@ -252,7 +253,7 @@ theorem rhoPiB_eq (a : WireState) :
 theorem size_foldl_set {α : Type} : ∀ (ps : List (ℕ × α)) (b : Array α),
     (ps.foldl (fun b p => b.set! p.1 p.2) b).size = b.size
   | [], _ => rfl
-  | p :: ps, b => by rw [List.foldl_cons, size_foldl_set ps, PcsCircuit.size_set!]
+  | p :: ps, b => by rw [List.foldl_cons, size_foldl_set ps, Base.size_set!]
 
 theorem getD_foldl_set_of_not_mem {α : Type} (k : ℕ) (d : α) : ∀ (ps : List (ℕ × α)) (b : Array α),
     k ∉ ps.map Prod.fst → (ps.foldl (fun b p => b.set! p.1 p.2) b).getD k d = b.getD k d
@@ -271,7 +272,7 @@ theorem getD_foldl_set_of_mem {α : Type} (k : ℕ) (v d : α) : ∀ (ps : List 
     simp only [List.map_cons, List.nodup_cons] at hn
     rcases List.mem_cons.mp hm with rfl | hm
     · rw [getD_foldl_set_of_not_mem k d ps _ hn.1, PcsCircuit.getD_set!_eq _ _ _ hk]
-    · exact getD_foldl_set_of_mem k v d ps _ hn.2 hm (by rw [PcsCircuit.size_set!]; exact hk)
+    · exact getD_foldl_set_of_mem k v d ps _ hn.2 hm (by rw [Base.size_set!]; exact hk)
 
 theorem rho_lt : ∀ i < 25, Base.Keccak.rho i < 64 := by decide
 

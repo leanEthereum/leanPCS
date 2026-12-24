@@ -2,6 +2,7 @@
 module
 
 public import Spec.Pi1.Prover.Flock.Block
+import Base.Facts
 
 /-!
 # `blockAB`'s loops as folds
@@ -46,16 +47,10 @@ def abFold (z : Array UInt64) : Array UInt64 × Array UInt64 :=
   (List.range rounds).foldl (roundAB z)
     ((List.range (4 * quads)).foldl (portStep z) (Array.replicate words 0, Array.replicate words 0))
 
-/-- An `if` of two `yield`s is the `yield` of the `if`. -/
-theorem ite_pure_yield2 {β : Type} (c : Prop) [Decidable c] (a b : β) :
-    (if c then (pure (ForInStep.yield a) : Id (ForInStep β)) else pure (ForInStep.yield b)) =
-      pure (ForInStep.yield (if c then a else b)) := by
-  split <;> rfl
-
 /-- **`blockAB` is its folds.** -/
 theorem blockAB_eq (z : Array UInt64) : blockAB z = abFold z := by
   unfold blockAB abFold roundAB laneStep portStep stateOf
-  simp only [ite_pure_yield2, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure]
+  simp only [Base.ite_pure_yield, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure]
 
 end Pi1.Complete.FlockCore.RowsProof
 

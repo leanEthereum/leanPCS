@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Contract.Sim
+import Base.Facts
 
 /-!
 # The replay's arithmetic is the verifier's
@@ -372,14 +373,6 @@ theorem holds_mapM₂ {α β γ δ : Type} {f : γ → Option α} {F : δ → β
     apply Holds.bind
     exact ih.weaken fun as has ↦ Holds.pure (List.Forall₂.cons ha has)
 
-omit C in
-/-- Related lists stay related, with equal indices, after `zipIdx`. -/
-theorem forall₂_zipIdx {α β : Type} {S : α → β → Prop} {l : List α} {lE : List β} (h : List.Forall₂ S l lE)
-    (n : Nat) : List.Forall₂ (fun x y ↦ S x.1 y.1 ∧ x.2 = y.2) (l.zipIdx n) (lE.zipIdx n) := by
-  induction h generalizing n with
-  | nil => exact List.Forall₂.nil
-  | cons hxy _ ih => exact List.Forall₂.cons ⟨hxy, rfl⟩ (ih (n + 1))
-
 /-- In bounds, node `j` of a list stands for element `j`. -/
 theorem getD_is {is : List Nat} {es : List E} (h : C.IsL is es) {j : Nat} (hj : j < is.length) :
     C.Is (is.getD j 0) (es.getD j 0) := by
@@ -460,7 +453,7 @@ theorem foldCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {a : Arra
     (F := fun layer l ↦ layer.zipIdx.flatMap (parentCells we l)) _ (fun l _ layer layerE h ↦ ?_) _ _
     (List.Forall₂.cons ha List.Forall₂.nil)).weaken fun layers hl ↦ ?_
   · apply Holds.bind
-    refine (holds_mapM₂ (forall₂_zipIdx h 0) (R := List.Forall₂ C.IsA) (F := parentCells we l)
+    refine (holds_mapM₂ (Base.forall₂_zipIdx h 0) (R := List.Forall₂ C.IsA) (F := parentCells we l)
       fun p pe hpe ↦ C.parentCellsR_is hw l hpe.1 hpe.2).weaken fun next hn ↦ Holds.pure ?_
     rw [List.flatMap_def]
     exact forall₂_flatten hn

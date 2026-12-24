@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.Assemble.All
 public import Pi1.Complete.Core.Rel.Assemble.Chunks
+import Base.Facts
 
 /-!
 # The constraint quotient's value at `t`
@@ -70,7 +71,7 @@ theorem constraintValue_eq {publicInput : Bytes} (hF : TraceFacts trace program 
   have hsum := sum_chunks_le (c2Constraint trace (qflockOf trace) gamma).count
   have hzero := zero_of_fits hholds hfits
   have hcv : trace.shape.logMemory ≤ trace.shape.constraintVars :=
-    le_foldl_max' trace.shape.heights trace.shape.logMemory
+    Base.le_foldl_max trace.shape.heights trace.shape.logMemory
   have hn : ∀ e ∈ chunks (c2Constraint trace (qflockOf trace) gamma).count,
       e < max trace.shape.heap.h (trace.shape.constraintVars + 4) + 2 := fun e he ↦ by
     have := hle e he

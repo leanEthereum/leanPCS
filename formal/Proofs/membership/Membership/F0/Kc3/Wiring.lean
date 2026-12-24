@@ -3,6 +3,7 @@ module
 
 public import Membership.F0.Kc3.BridgeSim
 public import Membership.F0.Circ.Wiring
+import Base.Facts
 
 @[expose] public section
 
@@ -54,45 +55,26 @@ def wiringFoldQ (logRows : ℕ) (rows : Array Spec.Membership.Row) : Array ℕ �
     qJoinO (4 * n) (qJoinO (4 * n) (qJoinO (4 * n) st (kSlot row.x) (4 * r)) (kSlot row.y) (4 * r + 1))
       (kSlot row.c) (4 * r + 2)) st₁
 
-/-- A `for` loop in `Id` that always yields is a left fold. -/
-theorem forIn_id_yield {α β : Type} (l : List α) (init : β) (f : α → β → Id (ForInStep β))
-    (g : β → α → β) (h : ∀ a b, f a b = pure (.yield (g b a))) :
-    forIn l init f = pure (l.foldl g init) := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a l ih => rw [List.forIn_cons, h, pure_bind, List.foldl_cons]; exact ih _
-
-/-- A `for` loop over `[:n]` in `Id` is one over `List.range n`. -/
-theorem forIn_range_id {β : Type} (n : ℕ) (init : β) (f : ℕ → β → Id (ForInStep β)) :
-    forIn [:n] init f = forIn (List.range n) init f := by
-  rw [Std.Legacy.Range.forIn_eq_forIn_range']
-  simp [Std.Legacy.Range.size, List.range_eq_range']
-
-theorem ite_pure_yield {β : Type} (c : Prop) [Decidable c] (a b : β) :
-    (if c then (pure (ForInStep.yield a) : Id (ForInStep β)) else pure (ForInStep.yield b)) =
-      pure (ForInStep.yield (if c then a else b)) := by
-  split <;> rfl
-
 theorem wiring_eq_fold (logRows : ℕ) (rows : Array Spec.Membership.Row) :
     Spec.Membership.wiring logRows rows = (wiringFoldQ logRows rows).2.2 := by
   unfold Spec.Membership.wiring wiringFoldQ
-  simp only [forIn_range_id]
-  rw [forIn_id_yield (g := fun st r => qJoin (4 * 2 ^ logRows) st (3 + r) (4 * r + 3))]
+  simp only [Base.forIn_range_id]
+  rw [Base.forIn_id_yield (g := fun st r => qJoin (4 * 2 ^ logRows) st (3 + r) (4 * r + 3))]
   · simp only [pure_bind]
-    rw [forIn_id_yield (g := fun st r =>
+    rw [Base.forIn_id_yield (g := fun st r =>
       qJoinO (4 * 2 ^ logRows) (qJoinO (4 * 2 ^ logRows) (qJoinO (4 * 2 ^ logRows) st
         (kSlot (rows.getD r Spec.Membership.idle).x) (4 * r)) (kSlot (rows.getD r Spec.Membership.idle).y)
         (4 * r + 1)) (kSlot (rows.getD r Spec.Membership.idle).c) (4 * r + 2))]
     · rfl
     · intro r s
-      rw [forIn_id_yield (g := fun st (a : ℕ × Spec.Membership.Src) =>
+      rw [Base.forIn_id_yield (g := fun st (a : ℕ × Spec.Membership.Src) =>
         qJoinO (4 * 2 ^ logRows) st (kSlot a.2) (4 * r + a.1))]
       · simp only [List.foldl_cons, List.foldl_nil, pure_bind, Nat.add_zero, Prod.mk.eta]
       · intro a st
         obtain ⟨k, src⟩ := a
-        cases src <;> simp only [ite_pure_yield, qJoinO, qJoin, kSlot]
+        cases src <;> simp only [Base.ite_pure_yield, qJoinO, qJoin, kSlot]
   · intro r s
-    simp only [ite_pure_yield, qJoin]
+    simp only [Base.ite_pure_yield, qJoin]
 
 /-! ## The two states, related -/
 

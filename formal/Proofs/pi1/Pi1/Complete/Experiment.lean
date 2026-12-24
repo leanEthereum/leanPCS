@@ -7,6 +7,7 @@ public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Chain
 public import PcsUse.Honest
+import Base.Facts
 
 /-!
 # The completeness experiment, staged
@@ -135,14 +136,14 @@ def expI (deployment : Deployment) (adversary : CompletenessAdversary) : Rpm.Com
 theorem completenessExperiment_eq (deployment : Deployment) (adversary : CompletenessAdversary) :
     completenessExperiment deployment adversary = (fun o ↦ (o.choice, o.verdict)) <$> expI deployment adversary := by
   unfold completenessExperiment expI expS stage0
-  simp only [bind_assoc, PcsUse.Honest.run_lift_bind, map_bind]
+  simp only [bind_assoc, Base.run_lift_bind, map_bind]
   refine bind_congr fun p ↦ ?_
   obtain ⟨commitment, log⟩ := p
   rcases commitment with _ | commitment
-  · simp only [bind_assoc, PcsUse.Honest.run_lift_bind, map_bind,
-      PcsUse.Honest.throw_bind', ExceptT.run_throw, map_pure]
+  · simp only [bind_assoc, Base.run_lift_bind, map_bind,
+      Base.throw_bind', ExceptT.run_throw, map_pure]
     rfl
-  · simp only [bind_assoc, PcsUse.Honest.run_lift_bind, map_bind, pure_bind]
+  · simp only [bind_assoc, Base.run_lift_bind, map_bind, pure_bind]
     refine bind_congr fun choice ↦ ?_
     rw [proveWith_eq Rpm.queryPermutation Rpm.queryPermutation (failOut choice), bind_map_left, ExceptT.run_bind]
     simp only [map_bind]
@@ -150,7 +151,7 @@ theorem completenessExperiment_eq (deployment : Deployment) (adversary : Complet
     rcases r with e | proof
     · obtain ⟨f, rfl⟩ := hr _ rfl
       rfl
-    · simp only [Except.toOption, frameS, PcsUse.Honest.run_lift_bind, map_bind,
+    · simp only [Except.toOption, frameS, Base.run_lift_bind, map_bind,
         ExceptT.run_pure, map_pure, acceptsWith_eq]
       rfl
 

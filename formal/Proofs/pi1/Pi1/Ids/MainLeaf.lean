@@ -3,6 +3,7 @@
 module
 
 public import Pi1.Ids.MainTree
+import Base.Facts
 
 @[expose] public section
 
@@ -72,13 +73,6 @@ theorem countBits_getD (S : Shape) (hS : S.heights.length = 6) (ints : List E) (
 
 /-! ## The active rows' vanishing polynomial -/
 
-theorem foldl_mul_range' {R : Type} [CommMonoid R] (f : ℕ → R) : ∀ (n : ℕ) (c : R),
-    (List.range n).foldl (fun p b ↦ p * f b) c = c * ∏ b ∈ range n, f b
-  | 0, c => by simp
-  | n + 1, c => by
-    rw [List.range_succ, List.foldl_append, foldl_mul_range' f n c, prod_range_succ]
-    simp [mul_assoc]
-
 theorem pointE_eq_zero_iff {i : ℕ} (hi : i < 2 ^ 32) : pointE i = 0 ↔ i = 0 := by
   constructor
   · intro h
@@ -104,7 +98,7 @@ theorem zActP_eval_eq_zero_iff (r n k : ℕ) (hr : r ≤ 31) (hn : n ≤ 2 ^ r) 
     (zActP bits r).eval (pointE k) = 0 ↔ rowActive n r k = true := by
   have hk32 : k < 2 ^ 32 := lt_of_lt_of_le hk (Nat.pow_le_pow_right (by norm_num) (by omega))
   unfold zActP
-  rw [foldl_mul_range' (fun b ↦ 1 + C (bits.getD b 0) * (digitP b + C (cosetOffset r b + 1))),
+  rw [Base.foldl_mul_range' (fun b ↦ 1 + C (bits.getD b 0) * (digitP b + C (cosetOffset r b + 1))),
     Polynomial.eval_mul, Polynomial.eval_prod]
   simp only [Polynomial.eval_add, Polynomial.eval_one, Polynomial.eval_mul, Polynomial.eval_C]
   rw [eval_digitP_pointE_low (by omega) hk, zero_add, mul_one, hbits r le_rfl]

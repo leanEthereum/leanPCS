@@ -3,6 +3,7 @@ module
 public import Pi2.Complete.Algebra.Stream
 public import Pi2.Circuit.Words
 import Pi1.Complete.Sync
+import Base.Facts
 
 /-!
 # The verifier on the honest stream
@@ -110,7 +111,7 @@ theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .has
         rw [tailBytes, hfs, hσ]
       have hlen : (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x).length = 464 := by
         simp [hreads, comBytes_length, hT]
-      simp only [id_bind, id_map, Id.run, chainWith_four, verifyCore, streamLen, hlen, blocksOf, tailOf,
+      simp only [Base.id_bind, id_map, Id.run, chainWith_four, verifyCore, streamLen, hlen, blocksOf, tailOf,
         valuesBlocks, headBlocks, List.cons_append, List.nil_append, results, List.sum_cons, List.sum_nil,
         List.sum_replicate, coreOf, List.headD_cons, List.tail_cons, List.map_cons, List.map_nil]
       norm_num
@@ -135,8 +136,8 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
   unfold headOf
   simp only [hp, hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, StateT.run']
   have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl
-  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, id_bind, id_map,
-    id_pure]
+  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, Base.id_bind, id_map,
+    Base.id_pure]
   have hD := LeanPcs.digestBytes_length wc.root
   have hO := Pi1.Bytes.length_scalarBytes wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root

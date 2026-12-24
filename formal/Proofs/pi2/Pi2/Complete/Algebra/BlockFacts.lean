@@ -4,6 +4,7 @@ public import Pi2.Complete.Algebra.BlockBad
 public import Pi2.Complete.Algebra
 public import Pi2.Sound.Claims
 import Pi1.Complete.Sync
+import Base.Facts
 
 /-!
 # π2's algebra on the block fold: `AlgebraFactsBlock`
@@ -88,8 +89,8 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
   simp only [hp, hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, nextScalars, StateT.run',
     show List.range 4 = [0, 1, 2, 3] from rfl, List.mapM_cons, List.mapM_nil]
   have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl
-  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, id_bind, id_map,
-    id_pure]
+  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, Base.id_bind, id_map,
+    Base.id_pure]
   have hD := LeanPcs.digestBytes_length wc.root
   have hO := Pi1.Bytes.length_scalarBytes wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root

@@ -9,6 +9,7 @@ public import Base.Ntt.Novel
 public import PcsUse.Chain
 public import PcsUse.Honest
 public import LeanVM.Pcs.Zk.Step.EverBad
+import Base.Facts
 
 /-!
 # The residual from the deterministic core
@@ -159,14 +160,14 @@ theorem expI_eq (deployment : Deployment) (adversary : CompletenessAdversary) :
     rw [PcsUse.fst_recorded]
   rw [h, bind_map_left]
   unfold expI expS stage0
-  simp only [bind_assoc, PcsUse.Honest.run_lift_bind, map_bind]
+  simp only [bind_assoc, Base.run_lift_bind, map_bind]
   refine bind_congr fun p ↦ ?_
   obtain ⟨co, l⟩ := p
   rcases co with _ | c
-  · simp only [afterSetup, bind_assoc, PcsUse.Honest.run_lift_bind, map_bind,
-      PcsUse.Honest.throw_bind', ExceptT.run_throw, map_pure]
+  · simp only [afterSetup, bind_assoc, Base.run_lift_bind, map_bind,
+      Base.throw_bind', ExceptT.run_throw, map_pure]
     rfl
-  · simp only [afterSetup, bind_assoc, PcsUse.Honest.run_lift_bind, map_bind, pure_bind]
+  · simp only [afterSetup, bind_assoc, Base.run_lift_bind, map_bind, pure_bind]
     refine bind_congr fun choice ↦ ?_
     rw [← expS_tail]
 

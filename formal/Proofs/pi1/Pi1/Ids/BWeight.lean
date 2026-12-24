@@ -3,6 +3,7 @@ module
 
 public import Pi1.Ids.BTarget
 public import Base.Heap.Cantor
+import Base.Facts
 
 @[expose] public section
 
@@ -29,7 +30,7 @@ theorem sqn_succ' (x : E) (k : ℕ) : UniStatement.sqn x (k + 1) = UniStatement.
 
 theorem getD_setB {a : Array E} {k : ℕ} (v : E) (i : ℕ) (hk : k < a.size) :
     (a.set! k v).getD i 0 = if i = k then v else a.getD i 0 := by
-  rw [FlockSound.Uni.getD_set!]
+  rw [Base.getD_set!]
   by_cases h : i = k
   · subst h; simp [hk]
   · simp [Ne.symm h, h]
@@ -166,7 +167,7 @@ theorem tw2_loop (f : List E) (j : ℕ) (g : Array E) (hg : g.size = 64) : ∀ K
       have := hc.1
       rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hjM] at this
       exact absurd this (Nat.two_pow_pos j).ne'
-    refine ⟨by rw [FlockSound.Uni.size_set!, h1], by rw [Nat.add_sub_cancel], fun i hi ↦ ?_⟩
+    refine ⟨by rw [Base.size_set!, h1], by rw [Nat.add_sub_cancel], fun i hi ↦ ?_⟩
     rw [getD_setB _ _ hk]
     by_cases hik : i = KK * (2 * 2 ^ j)
     · rw [ite_eq_left hik, hsk, hsk2, hik, ite_eq_left ⟨Nat.mul_mod_left _ _, by rw [hsm]; omega⟩]

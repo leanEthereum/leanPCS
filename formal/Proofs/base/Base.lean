@@ -1,5 +1,6 @@
 module
 
+public import Base.Facts
 public import Base.Field.F64
 public import Base.Field.KernelMul
 public import Base.Heap.Cantor
@@ -20,6 +21,7 @@ The generic lemmas the proofs share, on leanVM `3f48028f`'s `common` and `lean_v
 * `Base.Evm` (imported by the contracts' proofs, not here): a contract's words and bytes (`Base.Evm.Words`), its graph
   run node by node (`Base.Evm.Eval`), and a verifier replayed against a recorded graph (`Base.Evm.Look`,
   `Base.Evm.Ops`);
+* `Base.Facts`: generic lemmas on lists, arrays, folds, monads, each stated once for every package;
 * `Base.Field.F64`: CompPoly's `BF64` as `Primitives.F64`, the statement's `K` (`F64.ringEquivK`), a word the sum of
   its bits' powers of `x` (`F64.sum_testBit`);
 * `Base.Field.KernelMul`: `K`'s product on the lanes' values, for `decide +kernel` (`mul_eq_mulNat`);

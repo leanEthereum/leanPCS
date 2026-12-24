@@ -9,6 +9,7 @@ public import PcsUse.Chain
 public import PcsUse.Honest
 public import PcsUse.Cost
 public import Pi1.Sound.Link.Cost
+import Base.Facts
 
 /-!
 # The staged experiment as a game of each opening
@@ -102,7 +103,7 @@ theorem openingWith_bind {m : Type → Type} [Monad m] [LawfulMonad m] (pcs : Ke
 
 theorem lift_bind_run {ε α β : Type} (x : Rpm.Comp α) (k : α → ExceptT ε Rpm.Comp β) :
     ((liftM x : ExceptT ε Rpm.Comp α) >>= k).run = x >>= fun a ↦ (k a).run :=
-  run_lift_bind x k
+  Base.run_lift_bind x k
 
 /-- A commitment's words are the words committed to. -/
 theorem lift_commit_bind {ε β : Type} (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n))
@@ -195,35 +196,35 @@ theorem expS_eq1 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   simp only [bind_assoc]
   refine bind_congr fun b ↦ ?_
   rcases ht : traceOf deployment.shape deployment.program b.2.publicInput b.2.witness with _ | trace
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [pure_bind, bind_assoc]
   rw [lift_commit_bind]
   conv_rhs => rw [lift_commit_bind]
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | c1
-  · simp only [Option.map_none, throw_bind']
+  · simp only [Option.map_none, Base.throw_bind']
   simp only [Option.map_some, pure_bind]
   refine bind_congr fun of ↦ ?_
   rcases of with _ | f
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [pure_bind]
   refine bind_congr fun seed ↦ bind_congr fun r ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [bind_assoc]
   refine bind_congr fun oc ↦ ?_
   rcases oc with _ | c2c
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [pure_bind]
   refine lift_bind_congr_always (hF.order _ _ _ _ _ _ _ _ _ _ _) fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨order, point⟩, ch'⟩
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   obtain rfl := hr order point rfl
   simp only [pure_bind, bind_assoc]
   rw [lift_openingWith_bind]
   refine bind_congr fun o ↦ bind_congr fun o2 ↦ bind_congr fun o3 ↦ ?_
   rcases o with _ | a1 <;> rcases o2 with _ | a2 <;> rcases o3 with _ | a3 <;>
-    simp only [Option.map_none, Option.map_some, throw_bind', pure_bind, Option.isNone_none, Option.isNone_some]
+    simp only [Option.map_none, Option.map_some, Base.throw_bind', pure_bind, Option.isNone_none, Option.isNone_some]
 
 /-! ## Calls -/
 
@@ -459,37 +460,37 @@ theorem expS_eq3 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   simp only [bind_assoc]
   refine bind_congr fun b ↦ ?_
   rcases ht : traceOf deployment.shape deployment.program b.2.publicInput b.2.witness with _ | trace
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [pure_bind, bind_assoc]
   rw [lift_commit_bind]
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | c1
-  · simp only [Option.map_none, throw_bind']
+  · simp only [Option.map_none, Base.throw_bind']
   simp only [Option.map_some, pure_bind]
   rw [lift_commit_bind]
   conv_rhs => rw [lift_commit_bind]
   refine bind_congr fun of ↦ ?_
   rcases of with _ | f
-  · simp only [Option.map_none, throw_bind']
+  · simp only [Option.map_none, Base.throw_bind']
   simp only [Option.map_some, pure_bind]
   refine bind_congr fun seed ↦ bind_congr fun r ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [bind_assoc]
   refine bind_congr fun oc ↦ ?_
   rcases oc with _ | c2c
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [pure_bind]
   refine lift_bind_congr_always (hF.order _ _ _ _ _ _ _ _ _ _ _) fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨order, point⟩, ch'⟩
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   obtain rfl := hr order point rfl
   simp only [pure_bind, bind_assoc]
   refine bind_congr fun o1 ↦ bind_congr fun o2 ↦ ?_
   rw [lift_openingWith_bind]
   refine bind_congr fun o ↦ ?_
   rcases o1 with _ | a1 <;> rcases o2 with _ | a2 <;> rcases o with _ | a3 <;>
-    simp only [Option.map_none, Option.map_some, throw_bind', pure_bind, Option.isNone_none, Option.isNone_some]
+    simp only [Option.map_none, Option.map_some, Base.throw_bind', pure_bind, Option.isNone_none, Option.isNone_some]
 
 theorem alwaysE_pre3 (k : Fin 3) (deployment : Deployment) (adversary : CompletenessAdversary) :
     AlwaysE (pre3 deployment adversary) fun z ↦ ¬ Refused k z := by
@@ -687,36 +688,36 @@ theorem expS_eq2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   simp only [bind_assoc]
   refine bind_congr fun b ↦ ?_
   rcases ht : traceOf deployment.shape deployment.program b.2.publicInput b.2.witness with _ | trace
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [bind_assoc]
   rw [lift_commit_bind]
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | c1
-  · simp only [Option.map_none, throw_bind']
+  · simp only [Option.map_none, Base.throw_bind']
   simp only [Option.map_some, pure_bind]
   rw [lift_commit_bind]
   refine bind_congr fun of ↦ ?_
   rcases of with _ | f
-  · simp only [Option.map_none, throw_bind']
+  · simp only [Option.map_none, Base.throw_bind']
   simp only [Option.map_some, pure_bind]
   refine bind_congr fun seed ↦ bind_congr fun r ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [pure_bind, bind_assoc]
   refine bind_congr fun oc ↦ ?_
   rcases oc with _ | c2c
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   simp only [pure_bind]
   refine lift_bind_congr_always (hF.order _ _ _ _ _ _ _ _ _ _ _) fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨order, point⟩, ch'⟩
-  · simp only [throw_bind']
+  · simp only [Base.throw_bind']
   obtain rfl := hr order point rfl
   simp only [pure_bind, bind_assoc]
   refine bind_congr fun o1 ↦ ?_
   rw [lift_openingWith_bind]
   refine bind_congr fun o ↦ bind_congr fun o3 ↦ ?_
   rcases o1 with _ | a1 <;> rcases o with _ | a2 <;> rcases o3 with _ | a3 <;>
-    simp only [Option.map_none, Option.map_some, throw_bind', pure_bind, Option.isNone_none, Option.isNone_some]
+    simp only [Option.map_none, Option.map_some, Base.throw_bind', pure_bind, Option.isNone_none, Option.isNone_some]
 
 theorem alwaysE_pre2 (k : Fin 3) (deployment : Deployment) (adversary : CompletenessAdversary) :
     AlwaysE (pre2 deployment adversary) fun z ↦ ¬ Refused k z := by

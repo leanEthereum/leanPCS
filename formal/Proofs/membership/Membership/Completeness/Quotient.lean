@@ -2,6 +2,7 @@
 module
 
 public import Membership.Completeness.Quotient.Den
+import Base.Facts
 
 /-!
 # The honest second message is consistent
@@ -109,7 +110,7 @@ theorem getD_map_add (x : Array E) (c : E) {j : ℕ} (hj : j < x.size) :
 theorem getD_map_limb (a : Array E) (j l : ℕ) : (a.map (limbOf · l)).getD j 0 = limbOf (a.getD j 0) l := by
   by_cases hj : j < a.size
   · simp [Array.getD_eq_getD_getElem?, hj]
-  · rw [getD_ge (a.map (limbOf · l)) 0 (by rw [Array.size_map]; omega), getD_ge a 0 (by omega)]
+  · rw [Base.arr_getD_ge (a.map (limbOf · l)) 0 (by rw [Array.size_map]; omega), Base.arr_getD_ge a 0 (by omega)]
     unfold limbOf; split_ifs <;> rfl
 
 theorem ofLimbs_limbOf (x : E) : E.ofLimbs (limbOf x 0) (limbOf x 1) (limbOf x 2) = x := rfl

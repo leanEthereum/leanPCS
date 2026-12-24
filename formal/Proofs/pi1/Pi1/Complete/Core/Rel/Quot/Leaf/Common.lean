@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.Quot.Tree
 public import Pi1.Complete.Core.Rel.Quot.Public
+import Base.Facts
 
 /-!
 # The leaf quotients: shared facts
@@ -79,14 +80,6 @@ theorem blockPoly_valuesOnE {r : ℕ} (hr : r ≤ basisSize) {heap : Array E} {p
 
 /-- `a + b = 0` when `a = b` (characteristic 2). -/
 theorem add_eq_zero_of_eq {a b : E} (h : a = b) : a + b = 0 := by rw [h, CharTwo.add_self_eq_zero]
-
-/-- A fold of additions is the start plus the sum. -/
-theorem foldl_range_add {M : Type} [AddCommMonoid M] (f : ℕ → M) : ∀ (n : ℕ) (b : M),
-    (List.range n).foldl (fun acc s ↦ acc + f s) b = b + ∑ s ∈ range n, f s
-  | 0, b => by simp
-  | n + 1, b => by
-    rw [List.range_succ, List.foldl_append, foldl_range_add f n b, Finset.sum_range_succ]
-    simp [add_assoc]
 
 end Pi1.Complete.Core.Quot
 

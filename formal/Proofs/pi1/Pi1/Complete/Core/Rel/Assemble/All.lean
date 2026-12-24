@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Fits
+import Base.Facts
 
 /-!
 # The relations at `t`, assembled
@@ -158,12 +159,6 @@ structure Pieces : Prop where
 /-- `busSquares c n` has length `n`. -/
 theorem length_busSquares (c : E) (n : Nat) : (busSquares c n).length = n := by simp [busSquares]
 
-/-- A `max` fold is at least its start. -/
-theorem le_foldl_max' (l : List Nat) : ∀ a : Nat, a ≤ l.foldl max a := by
-  induction l with
-  | nil => intro a; exact le_refl a
-  | cons x l ih => intro a; exact (le_max_left a x).trans (ih (max a x))
-
 /-- A deployed shape's memory and bytecode sizes. -/
 theorem deployed_sizes {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
     shape.logMemory ≤ shape.logBytecode + 4 ∧ shape.logBytecode ≤ shape.logMemory + 6 := by
@@ -173,7 +168,7 @@ theorem deployed_sizes {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
 /-- The bytecode's size is below the digits of `t` the verifier takes. -/
 theorem logBytecode_le_tDigits {s : Shape} (h : s.logBytecode ≤ s.logMemory + 6) : s.logBytecode ≤ tDigits s := by
   unfold tDigits Shape.constraintVars
-  have := le_foldl_max' s.heights s.logMemory
+  have := Base.le_foldl_max s.heights s.logMemory
   omega
 
 /-- **`RelationsAtT` from its pieces.** -/

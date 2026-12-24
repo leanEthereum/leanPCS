@@ -3,6 +3,7 @@ module
 
 public import Membership.Completeness.Quotient.Q
 import Membership.Completeness.Tables
+import Base.Facts
 
 /-!
 # The `b` correction's denominator
@@ -250,7 +251,7 @@ theorem c4_eq_zero : cE 4 = 0 := by
 theorem cv_coefficientsF (a : Array K) (ha : a.size = 2 ^ 23) :
     coefficientsF lam24 24 (fun i ↦ (cv 24 a).getD i 0) (2 ^ 23) = 0 := by
   rw [cv, coefficientsF_values _ (by rw [padTo, Array.size_ofFn]; norm_num) (by norm_num),
-    padTo_getD_K _ (by norm_num), getD_ge a 0 (le_of_eq ha)]
+    padTo_getD_K _ (by norm_num), Base.arr_getD_ge a 0 (le_of_eq ha)]
 
 theorem c3_eq_zero : cE 3 = 0 := by
   have e : eK (cv 24 deployedIndex.sigmaU) (cv 24 deployedIndex.sigmaV) 3 =

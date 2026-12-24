@@ -3,6 +3,7 @@
 module
 
 public import Membership.Completeness.Costs
+import Base.Facts
 
 /-!
 # The guarded experiment and its openings
@@ -69,7 +70,7 @@ theorem alwaysM_bind {α : Type} {x : ExceptT IOut Rpm.Comp α} {f : α → Exce
 theorem always_frameS (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof : Proof) :
     Always (frameS index choice proof).run fun r ↦ (mergeE r).choice = choice ∧ (mergeE r).fail = none := by
   unfold frameS
-  simp only [run_lift_bind, ExceptT.run_pure]
+  simp only [Base.run_lift_bind, ExceptT.run_pure]
   exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦
     PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ⟨rfl, rfl⟩
 
@@ -282,7 +283,7 @@ theorem expG_eqW (adversary : Security.Membership.CompletenessAdversary) :
   refine bind_congr fun b ↦ ?_
   by_cases hwf : b.2.statement.wellFormed = true
   · simp only [hwf, ↓reduceIte, bind_assoc, pure_bind]
-  · simp only [hwf, Bool.false_eq_true, ↓reduceIte, throw_bind']
+  · simp only [hwf, Bool.false_eq_true, ↓reduceIte, Base.throw_bind']
 
 /-! ## The index's opening -/
 
@@ -333,7 +334,7 @@ theorem expG_eqI (adversary : Security.Membership.CompletenessAdversary) :
   refine bind_congr fun b ↦ ?_
   by_cases hwf : b.2.statement.wellFormed = true
   · simp only [hwf, ↓reduceIte, pure_bind]
-  · simp only [hwf, Bool.false_eq_true, ↓reduceIte, throw_bind']
+  · simp only [hwf, Bool.false_eq_true, ↓reduceIte, Base.throw_bind']
 
 /-! ## `T`'s opening -/
 
@@ -391,7 +392,7 @@ theorem expG_eqT (adversary : Security.Membership.CompletenessAdversary) :
   refine bind_congr fun b ↦ ?_
   by_cases hwf : b.2.statement.wellFormed = true
   · simp only [hwf, ↓reduceIte, bind_assoc, pure_bind]
-  · simp only [hwf, Bool.false_eq_true, ↓reduceIte, throw_bind']
+  · simp only [hwf, Bool.false_eq_true, ↓reduceIte, Base.throw_bind']
 
 /-! ## The three openings' bounds -/
 

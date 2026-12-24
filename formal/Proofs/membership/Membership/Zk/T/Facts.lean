@@ -1,6 +1,7 @@
 module
 
 public import Membership.Zk.T.Instance
+import Base.Facts
 
 /-!
 # The algebra of `T`'s pruned layout (Lemma 6′)
@@ -92,8 +93,8 @@ theorem replicate_getD (n i : ℕ) : (Array.replicate n (0 : K))[i]?.getD 0 = 0 
 theorem tD_zero : tD (tDataOf (Vector.replicate tDataLen (0 : K)).toArray) = fun _ _ _ _ ↦ 0 := by
   funext v x'' f₀ f₁
   unfold tD TData.word tDataOf
-  simp only [getD_ofFn']
-  split_ifs <;> (try simp only [getD_ofFn']) <;> (try split_ifs) <;> (try simp only [getD_ofFn'])
+  simp only [Base.getD_ofFn']
+  split_ifs <;> (try simp only [Base.getD_ofFn']) <;> (try split_ifs) <;> (try simp only [Base.getD_ofFn'])
     <;> (try split_ifs) <;> simp [replicate_getD]
 
 /-- **Masks realizing `T`'s cells**: free words `S` and `κ`-masks `A` on the lanes `T`'s pruned
@@ -435,8 +436,8 @@ theorem tD_lowData (H : (Fin hRunBits → Bool) → K) (v : Fin 5 → Bool) (x''
     rw [kernelBits_t]
     norm_num only
     by_cases hg : bitsToNat v < 24
-    · rw [ite_eq_left hg, getD_ofFn' _ _ _, dite_eq_left (by omega), getD_ofFn' _ _ _,
-        dite_eq_left (hsl F), getD_ofFn' _ _ _, dite_eq_left (by omega), lowData_getD]
+    · rw [ite_eq_left hg, Base.getD_ofFn' _ _ _, dite_eq_left (by omega), Base.getD_ofFn' _ _ _,
+        dite_eq_left (hsl F), Base.getD_ofFn' _ _ _, dite_eq_left (by omega), lowData_getD]
       simp only
       by_cases hc : v = (fun _ ↦ false) ∧ f₀ = false ∧ f₁ = false
       · have hv' : bitsToNat v = 0 := hv0.1 hc.1
@@ -458,7 +459,7 @@ theorem tD_lowData (H : (Fin hRunBits → Bool) → K) (v : Fin 5 → Bool) (x''
         have := hv0.1 h.1; omega
       rw [ite_eq_right hc]
       split_ifs with h1
-      · rw [getD_ofFn' _ _ _, dite_eq_left (hsl F), lowData_getD, ite_eq_right (by omega)]
+      · rw [Base.getD_ofFn' _ _ _, dite_eq_left (hsl F), lowData_getD, ite_eq_right (by omega)]
       · rfl
 
 /-- **At a point that hides the data, some data of `T` takes any value**: data on the first `2^6`

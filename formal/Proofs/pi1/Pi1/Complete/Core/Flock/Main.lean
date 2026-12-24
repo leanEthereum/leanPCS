@@ -5,6 +5,7 @@ public import Pi1.Complete.Core.Flock.Rounds
 public import Pi1.Sound.Code.FlockLink
 public import Pi1.Complete.Core.Flock.Defs
 public import Pi1.Rounds.BusSq
+import Base.Facts
 
 /-!
 # Flock's verifier on the honest prover's stream: the statements and the parts
@@ -60,10 +61,6 @@ theorem foldl_size_eq {α : Type} (f : Array E → α → Array E) (hf : ∀ x a
   | [], _ => rfl
   | a :: l, x => by rw [List.foldl_cons, foldl_size_eq f hf l, hf]
 
-theorem id_pure {α : Type} (x : α) : (pure x : Id α) = x := rfl
-
-theorem id_bind {α β : Type} (x : Id α) (f : α → Id β) : (x >>= f) = f x := rfl
-
 theorem id_map {α β : Type} (f : α → β) (x : Id α) : (f <$> x : Id β) = f x := rfl
 
 /-- An invariant of a loop in `Id`. -/
@@ -99,7 +96,7 @@ theorem zFold_size (z : Array UInt64) (eqOuter : Array E) : (zFold z eqOuter).si
   · exact hs'
   · refine forIn_inv (fun x : Array E ↦ x.size = N) _ _ _ hs' fun bit s'' hs'' ↦ ?_
     split_ifs
-    · simp only [Id.run, id_pure, ForInStep.value, Array.size_modify, hs'']
+    · simp only [Id.run, Base.id_pure, ForInStep.value, Array.size_modify, hs'']
     · exact hs''
 
 /-- `hatOf` has size `2^n`. -/
@@ -117,7 +114,7 @@ theorem cosetValues_length (n : Nat) (r : List E) (a b c : Array UInt64) : (cose
   · simp
   intro w s hs
   split_ifs
-  · simp only [Id.run, id_bind, id_pure]
+  · simp only [Id.run, Base.id_bind, Base.id_pure]
     apply forIn_inv (fun x : Array E ↦ x.size = 8)
     · exact hs
     · intro i acc hacc

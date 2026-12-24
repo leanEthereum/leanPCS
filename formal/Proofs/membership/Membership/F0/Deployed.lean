@@ -3,6 +3,7 @@ module
 
 public import Membership.F0.Kc5.Pole
 public import Membership.F0.SigmaEq
+import Base.Facts
 
 @[expose] public section
 
@@ -64,14 +65,6 @@ noncomputable def witnessOfCells (w : Cell R' → K) : Witness :=
     (List.range depth).map fun i => PcsCircuit.bytesOfBits fun j => bit (256 + 257 * i + j),
     PcsCircuit.bitsToNat ((List.range depth).map fun i => bit (256 + 257 * i + 256))⟩
 
-/-- Left folds agree when the step functions agree on the list's members. -/
-theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :
-    ∀ (l : List α) (b : β), (∀ x ∈ l, ∀ b, f b x = g b x) → l.foldl f b = l.foldl g b
-  | [], _, _ => rfl
-  | x :: l, b, h => by
-    rw [List.foldl_cons, List.foldl_cons, h x (List.mem_cons_self ..) b]
-    exact foldl_congr_mem f g l _ fun y hy => h y (List.mem_cons_of_mem _ hy)
-
 /-- A fold over `zipIdx` is a fold over the indices. -/
 theorem foldl_zipIdx {α β : Type} (G : β → α × ℕ → β) (d : α) :
     ∀ (L : List α) (n : ℕ) (a : β),
@@ -80,7 +73,7 @@ theorem foldl_zipIdx {α β : Type} (G : β → α × ℕ → β) (d : α) :
   | x :: L, n, a => by
     rw [List.zipIdx_cons, List.foldl_cons, foldl_zipIdx G d L (n + 1), List.length_cons, List.range'_succ,
       List.foldl_cons, Nat.sub_self, List.getD_cons_zero]
-    refine foldl_congr_mem _ _ _ _ fun i hi b => ?_
+    refine Base.foldl_congr_mem _ _ _ _ fun i hi b => ?_
     have hi' := (List.mem_range'_1.mp hi).1
     rw [show i - n = (i - (n + 1)) + 1 by omega, List.getD_cons_succ]
 

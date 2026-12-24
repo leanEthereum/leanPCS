@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Flock.Algebra
 public import Pi1.Flock.Uni.Tower
+import Base.Facts
 
 /-!
 # `zFold`, entry by entry
@@ -36,7 +37,7 @@ def zWords (z : Array UInt64) (o : ℕ) (weight : E) (s : Array E) : Array E :=
 theorem zFold_eq (z : Array UInt64) (eqOuter : Array E) : zFold z eqOuter =
     (List.range eqOuter.size).foldl (fun s o ↦ zWords z o eqOuter[o]! s) (Array.replicate (2 ^ Keccak.logSize) 0) := by
   unfold zFold
-  simp only [Id.run, Pi1.Complete.FlockCore.RowsProof.ite_pure_yield2, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure,
+  simp only [Id.run, Base.ite_pure_yield, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure,
     bind_pure, zWords, zBits]
   rfl
 

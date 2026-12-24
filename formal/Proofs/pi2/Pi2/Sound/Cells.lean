@@ -3,6 +3,7 @@ module
 public import Pi2.Sound.Table
 public import Pi2.Circuit
 public import Security.Recursion
+import Base.Facts
 
 /-!
 # Where π2's witness holds π1's stream
@@ -47,27 +48,13 @@ def streamCells : Security.Recursion.StreamCells := fun d s ↦
 
 /-! ## The positions' values -/
 
-theorem foldl_add_range {M : Type} [AddCommMonoid M] (f : ℕ → M) :
-    ∀ (n : ℕ) (init : M), (List.range n).foldl (fun acc k ↦ acc + f k) init = init + ∑ k ∈ range n, f k
-  | 0, init => by simp
-  | n + 1, init => by
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, foldl_add_range f n init,
-      sum_range_succ, add_assoc]
-
-theorem foldl_mul_range {M : Type} [CommMonoid M] (f : ℕ → M) :
-    ∀ (n : ℕ) (init : M), (List.range n).foldl (fun acc k ↦ acc * f k) init = init * ∏ k ∈ range n, f k
-  | 0, init => by simp
-  | n + 1, init => by
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, foldl_mul_range f n init,
-      prod_range_succ, mul_assoc]
-
 /-- **`W`'s values on `V_m` are π2's extractor's** (`Spec.Pi2.positionValue`). -/
 theorem valueAt_eq_positionValue (m : ℕ) (words : List K) (i : ℕ) :
     valueAt m words i = positionValue m words i := by
   unfold valueAt positionValue
-  rw [foldl_add_range, zero_add]
+  rw [Base.foldl_add_range, zero_add]
   refine sum_congr rfl fun k _ ↦ ?_
-  rw [foldl_mul_range, one_mul]
+  rw [Base.foldl_mul_range', one_mul]
 
 end Pi2.Sound
 

@@ -3,6 +3,7 @@ module
 public import Pi2.Contract.Entry
 public import Pi2.Contract.Block
 public import Security.Contracts
+import Base.Facts
 
 /-!
 # The contract is the verifier
@@ -90,11 +91,6 @@ def Deployed (fold : Fold) (spec : VerifierSpec) : Prop :=
 
 /-! ## The contract, unfolded -/
 
-theorem mapM_id {α β : Type} (f : α → Id β) (l : List α) : Id.run (l.mapM f) = l.map (fun a ↦ Id.run (f a)) := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => rw [List.mapM_cons]; exact congrArg (List.cons _) ih
-
 /-- **A graph's run**: the entry, the values required nonzero, the statement of the given hashes and of the claims
 it packs. -/
 theorem run_eq (g : Graph) (hz : g.zero = []) (d : Bytes) : Evm.run g d =
@@ -113,7 +109,7 @@ theorem run_eq (g : Graph) (hz : g.zero = []) (d : Bytes) : Evm.run g d =
       simp only [hw', Bool.not_true, Bool.false_eq_true, ↓reduceIte, hw]
       show some (Id.run (Frame.h40With keccakPerm _ (_ ++ (Id.run (g.claims.mapM fun c ↦
         Frame.claimHashWith keccakPerm (claimBytes d (vals g d) c))).flatten))) = _
-      rw [mapM_id]
+      rw [Base.idMapM_list]
       rfl
     · have hw' : (g.nonzero.all fun i ↦ wordAt (vals g d) i != 0) = false := by
         simpa [W] using hw
@@ -148,7 +144,7 @@ theorem verifyFrame_eq (fold : Fold) {spec : VerifierSpec} (hspec : (referenceIn
     rcases o with _ | ⟨r, c⟩
     · rfl
     · simp only [Option.map_some]
-      rw [mapM_id]
+      rw [Base.idMapM_list]
       rfl
 
 /-! ## The leaves -/

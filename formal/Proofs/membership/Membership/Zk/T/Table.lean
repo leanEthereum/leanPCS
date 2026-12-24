@@ -2,6 +2,7 @@ module
 
 public import Membership.Zk.T.Conds
 import Membership.Zk.Compose.Coupling.T
+import Base.Facts
 
 /-!
 # `T`'s deployed table, by cells
@@ -307,12 +308,6 @@ theorem exists_masks_T (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool →
 
 /-! ## Additivity -/
 
-/-- A word of an array of `ofFn`, any default. -/
-theorem getD_ofFn' {α : Type} {n : ℕ} (f : Fin n → α) (i : ℕ) (d : α) :
-    (Array.ofFn f).getD i d = if h : i < n then f ⟨i, h⟩ else d := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
-  split_ifs <;> rfl
-
 /-- A word of a sum of tables. -/
 theorem getD_addWords' {m : ℕ} (a b : Vector K m) (j : ℕ) :
     (LeanPcs.Zk.addWords a b).toArray.getD j 0 = a.toArray.getD j 0 + b.toArray.getD j 0 :=
@@ -323,8 +318,8 @@ theorem word_tDataOf_add (a b : Vector K tDataLen) (f g x : ℕ) :
     (tDataOf (LeanPcs.Zk.addWords a b).toArray).word tKernel f g x =
       (tDataOf a.toArray).word tKernel f g x + (tDataOf b.toArray).word tKernel f g x := by
   unfold TData.word tDataOf
-  simp only [getD_ofFn']
-  split_ifs <;> (try simp only [getD_ofFn']) <;> (try split_ifs) <;> (try simp only [getD_ofFn'])
+  simp only [Base.getD_ofFn']
+  split_ifs <;> (try simp only [Base.getD_ofFn']) <;> (try split_ifs) <;> (try simp only [Base.getD_ofFn'])
     <;> (try split_ifs) <;> first | simp only [getD_addWords'] | simp
 
 /-- **`T`'s words are additive** in the data and the masks together. -/

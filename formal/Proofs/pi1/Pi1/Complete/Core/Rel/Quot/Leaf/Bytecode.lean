@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Memory
+import Base.Facts
 
 /-!
 # The bytecode's leaf quotient
@@ -27,7 +28,7 @@ open Base.Novel (getD_ofFn)
 
 theorem bytecodePrint_eq_sum (w : Array E) (β : E) (slot : ℕ → E) :
     bytecodePrint w β slot = β + ∑ s ∈ range 16, w.getD s 0 * slot s :=
-  foldl_range_add (fun s ↦ w.getD s 0 * slot s) 16 β
+  Base.foldl_add_range (fun s ↦ w.getD s 0 * slot s) 16 β
 
 /-- **`Bus::bytecode` on polynomials**: `β + Σ_s w_s S_s`. -/
 noncomputable def bcPrintP (w : Array E) (β : E) (S : ℕ → E[X]) : E[X] := C β + ∑ s ∈ range 16, C (w.getD s 0) * S s

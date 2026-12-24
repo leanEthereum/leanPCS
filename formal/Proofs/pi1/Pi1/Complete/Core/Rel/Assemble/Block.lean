@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Reads
+import Base.Facts
 
 /-!
 # The heap at a block's point
@@ -35,11 +36,6 @@ noncomputable def mixedPoly (h r o : Nat) (c : Nat → E) : E[X] :=
     (if j.testBit l then (if l < r then QuotientSecurity.digitPoly l + C (pointE (o >>> l)) else
       C (pointE (o >>> l))) else 1)
 
-theorem sum_two_pow_range' (m : ℕ) : ∑ l ∈ range m, 2 ^ l + 1 = 2 ^ m := by
-  induction m with
-  | zero => simp
-  | succ m ih => rw [sum_range_succ, pow_succ]; omega
-
 theorem natDegree_mixedPoly (h r o : Nat) (hr : r ≤ h) (c : Nat → E) : (mixedPoly h r o c).natDegree < 2 ^ r := by
   have hterm : ∀ j, (C (c j) * ∏ l ∈ range h,
       (if j.testBit l then (if l < r then QuotientSecurity.digitPoly l + C (pointE (o >>> l)) else
@@ -61,7 +57,7 @@ theorem natDegree_mixedPoly (h r o : Nat) (hr : r ≤ h) (c : Nat → E) : (mixe
       Finset.sum_eq_zero fun l hl ↦ by rw [ite_eq_right (by have := (Finset.mem_Ico.mp hl).1; omega)]
     rw [h0, add_zero]
     exact Finset.sum_congr rfl fun l hl ↦ by rw [ite_eq_left (Finset.mem_range.mp hl)]
-  have := sum_two_pow_range' r
+  have := Base.sum_two_pow_range r
   exact lt_of_le_of_lt (natDegree_sum_le_of_forall_le _ _ fun j _ ↦ hterm j) (by omega)
 
 /-- `mixedPoly` at `t` is the novel basis at the block's point of `t`'s digits. -/

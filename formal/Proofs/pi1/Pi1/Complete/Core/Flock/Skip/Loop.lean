@@ -3,13 +3,14 @@ module
 
 public import Pi1.Complete.Core.Flock.Skip.Defs
 public import Pi1.Complete.Core.Flock.Skip.Poly
+import Base.Facts
 
 /-!
 # The coset values' loop
 
 `cvLoop` (the prover's `cosetValues` with its tables given) as sums (`cvLoop_eq`): entry `i` is
 `Σ_(w < N) [word w nonzero] rest[w] · Σ_(j < 8) [byte j nonzero] low[j] (products[…] + table[…][i])`. The loops are
-folds in `Id` (`ite_pure_yield`, `List.forIn_pure_yield_eq_foldl`); a fold of `set!`s adds at each index
+folds in `Id` (`Base.ite_pure_yield`, `List.forIn_pure_yield_eq_foldl`); a fold of `set!`s adds at each index
 (`addFold_get`), a fold of guarded such folds sums the guarded terms (`guardFold_get`).
 -/
 
@@ -18,11 +19,6 @@ folds in `Id` (`ite_pure_yield`, `List.forIn_pure_yield_eq_foldl`); a fold of `s
 namespace Pi1.Complete.FlockCore.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
-
-theorem ite_pure_yield {β : Type} (c : Prop) [Decidable c] (x y : β) :
-    (if c then (pure (ForInStep.yield x) : Id (ForInStep β)) else pure (ForInStep.yield y)) =
-      pure (ForInStep.yield (if c then x else y)) := by
-  split <;> rfl
 
 /-! ## Folds of `set!` -/
 
@@ -98,7 +94,7 @@ theorem cvLoop_eq (N : Nat) (a b c : Array UInt64) (table : Array (Array K)) (pr
     cvLoop N a b c table products low rest = (List.range 8).map fun i ↦ ∑ w ∈ range N,
       if a[w]! ||| b[w]! ||| c[w]! ≠ 0 then scaleK rest[w]! (uSum a b c table products low w i) else 0 := by
   unfold cvLoop
-  simp only [List.forIn_pure_yield_eq_foldl, Id.run_pure, pure_bind, ite_pure_yield]
+  simp only [List.forIn_pure_yield_eq_foldl, Id.run_pure, pure_bind, Base.ite_pure_yield]
   have houter := guardFold_get (α := E) (fun (w : Nat) ↦ a[w]! ||| b[w]! ||| c[w]! ≠ 0)
     (fun (w i : Nat) ↦ scaleK rest[w]! ((List.range 8).foldl (fun u j ↦
       if byteOf a[w]! j + byteOf b[w]! j + byteOf c[w]! j ≠ 0 then

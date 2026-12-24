@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Ids.EvalTables
+import Base.Facts
 
 @[expose] public section
 
@@ -156,14 +157,6 @@ theorem foldl_mul_init {R : Type} [CommMonoid R] (f : ℕ → R) :
     rw [foldl_mul_init f l (c * f k), foldl_mul_init f l (1 * f k)]
     simp only [one_mul, mul_assoc]
 
-theorem foldl_range_prod {R : Type} [CommMonoid R] (f : ℕ → R) (n : ℕ) (c : R) :
-    (List.range n).foldl (fun a k ↦ a * f k) c = c * ∏ k ∈ Finset.range n, f k := by
-  rw [foldl_mul_init]
-  congr 1
-  induction n with
-  | zero => simp
-  | succ n ih => rw [List.range_succ, List.foldl_append, ih, Finset.prod_range_succ]; rfl
-
 section Ids
 
 variable {D : Dep} {s : St4} {c1 : Stk} {ch : List E} {fd : Done} {c2 : Stk} {t : E} {vals : List E}
@@ -296,7 +289,7 @@ theorem active_eval (hS : MainShape D.shape) (hfit : CountsFit D.shape s.2) (o :
     List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ (by rw [hS.h6]; omega)]
   unfold activeVanishingFromBitsE zActP
   dsimp only
-  rw [foldl_range_prod, foldl_range_prod, Polynomial.eval_mul, Polynomial.eval_prod]
+  rw [Base.foldl_mul_range', Base.foldl_mul_range', Polynomial.eval_mul, Polynomial.eval_prod]
   have hr' : D.shape.heights[o]'(by rw [hS.h6]; omega) < nD D.shape := by
     rwa [List.getD_eq_getElem _ _ (by rw [hS.h6]; omega)] at hr
   congr 1
