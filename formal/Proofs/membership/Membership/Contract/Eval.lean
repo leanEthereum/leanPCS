@@ -24,11 +24,11 @@ def nodesL : List Node := Data.graphNodes0 ++ Data.graphNodes1 ++ Data.graphNode
 theorem replayable : Replayable Data.graph nodesL := Replayable.of_check rfl (by decide +kernel)
 
 /-- The search trees of the deployed graph's nodes. -/
-def ix : Index := Index.of nodesL
+def ix : Base.Evm.Index := Index.of nodesL
 
 theorem ix_sound : ix.Sound nodesL := Index.of_sound nodesL
 
-/-- info: 'Membership.Contract.replayable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Membership.Contract.replayable' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms replayable
 
 end Membership.Contract

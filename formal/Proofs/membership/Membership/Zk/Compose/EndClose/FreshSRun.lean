@@ -68,7 +68,7 @@ theorem alphaRun_chain {statement : Statement} {indexCom wCom : Commitment} {σ 
   obtain ⟨H, π, hH, hπ⟩ := exists_ext z.1.2 z.2
   rw [← hX H π hH hπ]
   simp only [hpId_bind, hpId_initWith, hpId_sampleWith]
-  exact ⟨rfl, Membership.Contract.length_digestBytes _⟩
+  exact ⟨rfl, Base.Evm.length_digestBytes _⟩
 
 /-- An environment's chain challenge in the game is the game's. -/
 theorem embedE_sampleWith_lazy (ch : Chain) : embedE (ch.sampleWith envOps.perm) = ch.sampleWith lazyOps.perm := by
