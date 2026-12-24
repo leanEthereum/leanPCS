@@ -84,8 +84,9 @@ theorem noFail_midWQ (wc : LeanPcs.Commitment) : NoFail (midWQ Rpm.queryPermutat
   noFail_bind (noFail_send _) fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦
     noFail_bind noFail_sampleWith fun _ ↦ noFail_pure _
 
-theorem noFail_tailQ {inst : Instance} (hf : inst.spec.fold = .values) (w : Array K) (qc : LeanPcs.Commitment) :
-    NoFail (tailQ Rpm.queryPermutation inst w qc) := by
+theorem noFail_tailQ {inst : Instance} (hf : inst.spec.fold = .values) (w : Array K) (claim reads : Bytes)
+    (alpha gamma : E) (qc : LeanPcs.Commitment) :
+    NoFail (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) := by
   unfold tailQ
   refine noFail_bind (noFail_send _) fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦ ?_
   rw [hf]
@@ -214,7 +215,7 @@ theorem always_after0 (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d �
   unfold kQ
   refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (always_commit_some vQ _) _ _) fun qCom ↦ ?_
   unfold kT
-  refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (noFail_tailQ hfold _ _ _) _ _) fun r2 ↦ ?_
+  refine alwaysN_bind (Q := Q) (alwaysE_someOr_never (noFail_tailQ hfold _ _ _ _ _ _ _) _ _) fun r2 ↦ ?_
   unfold kV
   refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .verify (by decide))) fun reduced ↦ ?_
   unfold kS

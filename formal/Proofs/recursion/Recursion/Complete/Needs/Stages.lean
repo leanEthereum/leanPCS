@@ -76,7 +76,8 @@ def kV (wCom : WCom d b) (qCom : QCom d b) (r2 : Unit × Chan) : ExceptT NOut Rp
 
 /-- `Q`'s root and answer, `t`, the fold. -/
 def kT (wCom : WCom d b) (qCom : QCom d b) (r1 : (E × E) × Chan) : ExceptT NOut Rpm.Comp NOut := do
-  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d b) (wOf d b) qCom.commitment).run r1.2).run
+  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d b) (wOf d b) (claimOf b.2.1).bytes (readsOf d b) r1.1.1 r1.1.2
+    qCom.commitment).run r1.2).run
     (stopB d b .commit)
   kV d b wCom qCom r2
 

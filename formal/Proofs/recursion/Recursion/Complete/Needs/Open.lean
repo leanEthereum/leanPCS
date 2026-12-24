@@ -122,7 +122,8 @@ def midW (x : B1) (wc : LeanPcs.Commitment) :
   let r1 ← someOr ((midWQ Rpm.queryPermutation wc).run (chan0 x.2 (readsOf d x.1))).run (stopB d x.1 .commit)
   let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf (instOf d x.1).circuit)
     (qWordsOf (instOf d x.1) (wOf d x.1) r1.1.1 r1.1.2)) (stopB d x.1 .commit)
-  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) qCom.commitment).run r1.2).run
+  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.2.1).bytes (readsOf d x.1)
+    r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
     (stopB d x.1 .commit)
   let reduced ← someOr ((instOf d x.1).verifyWith Rpm.queryPermutation (claimOf x.1.2.1).bytes r2.2.data)
     (stopB d x.1 .verify)
@@ -188,7 +189,7 @@ theorem midW_cost (hd : Deployed) (hdd : d ∈ deployments .values) (x : B1) (hx
   refine costE_bind_always (costE_someOr (midWQ_cost c 120 _ hok).1 _)
     (alwaysOk_someOr _ _ (midWQ_cost c 120 _ hok).2) fun r1 hr1 ↦ ?_
   refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun qCom ↦ ?_
-  refine costE_bind (costE_someOr (tailQ_cost hfold hrow (wOf d x.1) qCom.commitment r1.2 hr1).1 _)
+  refine costE_bind (costE_someOr (tailQ_cost hfold hrow (wOf d x.1) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
     fun _ ↦ ?_
   refine costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ ?_
   exact costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun _ ↦ costE_pure _ 0
@@ -224,14 +225,8 @@ section S
 
 variable (d : Spec.Recursion.Deployment)
 
-set_option maxHeartbeats 4000000 in
-/-- What the run holds before the setup's commitment. -/
-structure SPre where
-  b : B0
-  wCom : WCom d b
-  qCom : QCom d b
-  r2 : Unit × Chan
-  reduced : Reduced
+/-- What the run holds before the setup's commitment: π1's run, `W`'s and `Q`'s tables, the channel, the reduction. -/
+abbrev SPre : Type := (b : B0) × WCom d b × QCom d b × (Unit × Chan) × Reduced
 
 /-- **Before the setup's commitment**: `W`'s, `α, γ`, `Q`'s, `t` and the fold, the verifier. -/
 def preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
@@ -244,7 +239,8 @@ def preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp Compl
     (stopB d x.1 .commit)
   let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf (instOf d x.1).circuit)
     (qWordsOf (instOf d x.1) (wOf d x.1) r1.1.1 r1.1.2)) (stopB d x.1 .commit)
-  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) qCom.commitment).run r1.2).run
+  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.2.1).bytes (readsOf d x.1)
+    r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
     (stopB d x.1 .commit)
   let reduced ← someOr ((instOf d x.1).verifyWith Rpm.queryPermutation (claimOf x.1.2.1).bytes r2.2.data)
     (stopB d x.1 .verify)
@@ -252,22 +248,22 @@ def preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp Compl
 
 /-- **Between the setup's commitment and its point**: `W`'s opening. -/
 def midS (y : SPre d) (_ : LeanPcs.Commitment) :
-    ExceptT NOut Rpm.Comp (Bytes × Vector E (instOf d y.b).circuit.setupShape.n) := do
-  let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation y.wCom (Membership.toPoint _ y.reduced.witness.1))
-    (stopB d y.b .wProve)
-  pure (pw, Membership.toPoint _ y.reduced.setup.1)
+    ExceptT NOut Rpm.Comp (Bytes × Vector E (instOf d y.1).circuit.setupShape.n) := do
+  let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation y.2.1 (Membership.toPoint _ y.2.2.2.2.witness.1))
+    (stopB d y.1 .wProve)
+  pure (pw, Membership.toPoint _ y.2.2.2.2.setup.1)
 
 /-- **After the setup's opening.** -/
-def restS (y : SPre d) (_ : SCom d y.b) (p : Bytes × Vector E (instOf d y.b).circuit.setupShape.n) (ps : Bytes) :
+def restS (y : SPre d) (_ : SCom d y.1) (p : Bytes × Vector E (instOf d y.1).circuit.setupShape.n) (ps : Bytes) :
     ExceptT NOut Rpm.Comp NOut :=
-  kPQ d y.b y.qCom y.r2 y.reduced p.1 ps
+  kPQ d y.1 y.2.2.1 y.2.2.2.1 y.2.2.2.2 p.1 ps
 
 set_option maxHeartbeats 4000000 in
 /-- **The staged experiment is the setup's opening game.** -/
 theorem expN_eq_S (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    expN d program adversary = openingGameD (Γ := fun _ ↦ Bytes) (fun y ↦ (instOf d y.b).circuit.setupShape)
-      (preS d program adversary) (fun y ↦ setupWords (instOf d y.b).circuit) (midS d)
-      (fun y ↦ stopB d y.b .commit) (fun y _ ↦ stopB d y.b .sProve) (restS d) := by
+    expN d program adversary = openingGameD (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
+      (preS d program adversary) (fun y ↦ setupWords (instOf d y.1).circuit) (midS d)
+      (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .sProve) (restS d) := by
   unfold expN openingGameD preS preW
   simp only [bind_assoc, pure_bind]
   refine bind_congr fun b ↦ ?_
@@ -294,7 +290,7 @@ theorem alwaysE_midS (y : SPre d) (c : LeanPcs.Commitment) :
   exact alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
 set_option maxHeartbeats 4000000 in
-theorem always_restS (y : SPre d) (c : SCom d y.b) (p : Bytes × Vector E (instOf d y.b).circuit.setupShape.n)
+theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instOf d y.1).circuit.setupShape.n)
     (o : Bytes) : Always (restS d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .sProve := by
   unfold restS kPQ
   refine alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_someOr' _ (stopB_ne (by decide)))
@@ -323,7 +319,7 @@ theorem preS_cost (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .val
   refine costE_bind_always (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _)
     (alwaysOk_someOr _ _ (midWQ_cost wCom.commitment 120 _ hok).2) fun r1 hr1 ↦ ?_
   refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun qCom ↦ ?_
-  refine costE_bind (costE_someOr (tailQ_cost hfold hrow (wOf d x.1) qCom.commitment r1.2 hr1).1 _)
+  refine costE_bind (costE_someOr (tailQ_cost hfold hrow (wOf d x.1) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
     fun _ ↦ ?_
   exact costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ costE_pure _ 0
 
@@ -348,10 +344,10 @@ theorem pr_sProve_le (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .
       Q + 2 ^ 62 := by
     simp only [preSCalls, LeanPcs.VCalls.blocks]
     omega
-  have key := openingGameD_le (Γ := fun _ ↦ Bytes) (fun y ↦ (instOf d y.b).circuit.setupShape)
-    (preS d program adversary) (fun y ↦ setupWords (instOf d y.b).circuit) (midS d)
-    (fun y ↦ stopB d y.b .commit) (fun y _ ↦ stopB d y.b .sProve) (restS d)
-    (fun o ↦ o.stop = some .sProve) (fun _ ↦ True) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.b.1)).2.2)
+  have key := openingGameD_le (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
+    (preS d program adversary) (fun y ↦ setupWords (instOf d y.1).circuit) (midS d)
+    (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .sProve) (restS d)
+    (fun o ↦ o.stop = some .sProve) (fun _ ↦ True) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.1)).2.2)
     (alwaysE_preS d program adversary) ((Membership.Soundness.always_true _).mono fun _ _ _ _ ↦ trivial)
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midS d) (always_restS d) (preS_cost d hp hd hdd program hb.1)
     (fun y _ c ↦ midS_cost d y c) h1
@@ -366,12 +362,8 @@ section Q
 
 variable (d : Spec.Recursion.Deployment)
 
-set_option maxHeartbeats 4000000 in
-/-- What the run holds before `Q`'s commitment. -/
-structure QPre where
-  b : B0
-  wCom : WCom d b
-  r1 : (E × E) × Chan
+/-- What the run holds before `Q`'s commitment: π1's run, `W`'s table, `α, γ` and the channel. -/
+abbrev QPre : Type := (b : B0) × WCom d b × ((E × E) × Chan)
 
 /-- **Before `Q`'s commitment**: `W`'s, `α, γ`. -/
 def preQ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
@@ -390,29 +382,30 @@ abbrev GQ (_ : QPre d) : Type := (Unit × Chan) × Reduced × Bytes × Bytes
 /-- **Between `Q`'s commitment and its point**: `t` and the fold, the verifier, the setup's commitment, `W`'s and the
 setup's openings. -/
 def midQ (y : QPre d) (qc : LeanPcs.Commitment) :
-    ExceptT NOut Rpm.Comp (GQ d y × Vector E (qShapeOf (instOf d y.b).circuit).n) := do
-  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d y.b) (wOf d y.b) qc).run y.r1.2).run (stopB d y.b .commit)
-  let reduced ← someOr ((instOf d y.b).verifyWith Rpm.queryPermutation (claimOf y.b.2.1).bytes r2.2.data)
-    (stopB d y.b .verify)
-  let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d y.b).circuit.setupShape
-    (setupWords (instOf d y.b).circuit)) (stopB d y.b .commit)
-  let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation y.wCom (Membership.toPoint _ reduced.witness.1))
-    (stopB d y.b .wProve)
+    ExceptT NOut Rpm.Comp (GQ d y × Vector E (qShapeOf (instOf d y.1).circuit).n) := do
+  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d y.1) (wOf d y.1) (claimOf y.1.2.1).bytes (readsOf d y.1)
+    y.2.2.1.1 y.2.2.1.2 qc).run y.2.2.2).run (stopB d y.1 .commit)
+  let reduced ← someOr ((instOf d y.1).verifyWith Rpm.queryPermutation (claimOf y.1.2.1).bytes r2.2.data)
+    (stopB d y.1 .verify)
+  let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d y.1).circuit.setupShape
+    (setupWords (instOf d y.1).circuit)) (stopB d y.1 .commit)
+  let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation y.2.1 (Membership.toPoint _ reduced.witness.1))
+    (stopB d y.1 .wProve)
   let ps ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
-    (stopB d y.b .sProve)
+    (stopB d y.1 .sProve)
   pure ((r2, reduced, pw, ps), Membership.toPoint _ reduced.quotient.1)
 
 /-- **After `Q`'s opening.** -/
-def restQ (y : QPre d) (_ : QCom d y.b) (p : GQ d y × Vector E (qShapeOf (instOf d y.b).circuit).n) (pq : Bytes) :
+def restQ (y : QPre d) (_ : QCom d y.1) (p : GQ d y × Vector E (qShapeOf (instOf d y.1).circuit).n) (pq : Bytes) :
     ExceptT NOut Rpm.Comp NOut :=
-  kF d y.b p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 pq
+  kF d y.1 p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 pq
 
 set_option maxHeartbeats 4000000 in
 /-- **The staged experiment is `Q`'s opening game.** -/
 theorem expN_eq_Q (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    expN d program adversary = openingGameD (Γ := GQ d) (fun y ↦ qShapeOf (instOf d y.b).circuit)
-      (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.b) (wOf d y.b) y.r1.1.1 y.r1.1.2) (midQ d)
-      (fun y ↦ stopB d y.b .commit) (fun y _ ↦ stopB d y.b .qProve) (restQ d) := by
+    expN d program adversary = openingGameD (Γ := GQ d) (fun y : QPre d ↦ qShapeOf (instOf d y.1).circuit)
+      (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.1) (wOf d y.1) y.2.2.1.1 y.2.2.1.2) (midQ d)
+      (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .qProve) (restQ d) := by
   unfold expN openingGameD preQ preW
   simp only [bind_assoc, pure_bind]
   refine bind_congr fun b ↦ ?_
@@ -430,7 +423,7 @@ theorem alwaysE_preQ (program : Spec.KeccakVm.Program) (adversary : Setup → Rp
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
 /-- What the run holds before `Q`'s commitment: a claim of π2's form, nothing pending on the channel. -/
-def PreQ (y : QPre d) : Prop := PreOk y.b ∧ ChanOk 0 y.r1.2
+def PreQ (y : QPre d) : Prop := PreOk y.1 ∧ ChanOk 0 y.2.2.2
 
 set_option maxHeartbeats 4000000 in
 theorem alwaysOk_preQ (hd : Deployed) (hdd : d ∈ deployments .values) (program : Spec.KeccakVm.Program)
@@ -455,7 +448,7 @@ theorem alwaysE_midQ (y : QPre d) (c : LeanPcs.Commitment) :
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
 set_option maxHeartbeats 4000000 in
-theorem always_restQ (y : QPre d) (c : QCom d y.b) (p : GQ d y × Vector E (qShapeOf (instOf d y.b).circuit).n)
+theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (qShapeOf (instOf d y.1).circuit).n)
     (o : Bytes) : Always (restQ d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .qProve := by
   unfold restQ kF
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
@@ -483,12 +476,12 @@ theorem preQ_cost (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .val
 set_option maxHeartbeats 4000000 in
 theorem midQ_cost (hd : Deployed) (hdd : d ∈ deployments .values) (y : QPre d) (hy : PreQ d y)
     (c : LeanPcs.Commitment) : (midQ d y c).run.QueryCostAtMost Rpm.permutationCallCost midQCalls := by
-  have hfold : (instOf d y.b).spec.fold = .values := hd.fold d hdd y.b.1.pi1
-  have hrow : (instOf d y.b).circuit.logRow = 3 := hd.logRow d hdd y.b.1.pi1
+  have hfold : (instOf d y.1).spec.fold = .values := hd.fold d hdd y.1.1.pi1
+  have hrow : (instOf d y.1).circuit.logRow = 3 := hd.logRow d hdd y.1.1.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hy.1).1
   unfold midQ
-  refine costE_bind (costE_someOr (tailQ_cost hfold hrow (wOf d y.b) c y.r1.2 hy.2).1 _) fun _ ↦ ?_
-  refine costE_bind (costE_someOr (verify_cost hd hdd y.b.1 hcl) _) fun _ ↦ ?_
+  refine costE_bind (costE_someOr (tailQ_cost hfold hrow (wOf d y.1) _ _ _ _ c y.2.2.2 hy.2).1 _) fun _ ↦ ?_
+  refine costE_bind (costE_someOr (verify_cost hd hdd y.1.1 hcl) _) fun _ ↦ ?_
   refine costE_bind (costE_someOr (PcsUse.commit_cost _ _) _) fun _ ↦ ?_
   refine costE_bind (costE_someOr (PcsUse.prove_cost _ _ _) _) fun _ ↦ ?_
   exact costE_bind (costE_someOr (PcsUse.prove_cost _ _ _) _) fun _ ↦ costE_pure _ 0
@@ -508,10 +501,10 @@ theorem pr_qProve_le (hp : Pi1Honest) (hd : Deployed) (hdd : d ∈ deployments .
       Q + 2 ^ 62 := by
     simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks]
     omega
-  have key := openingGameD_le (Γ := GQ d) (fun y ↦ qShapeOf (instOf d y.b).circuit)
-    (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.b) (wOf d y.b) y.r1.1.1 y.r1.1.2) (midQ d)
-    (fun y ↦ stopB d y.b .commit) (fun y _ ↦ stopB d y.b .qProve) (restQ d)
-    (fun o ↦ o.stop = some .qProve) (PreQ d) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.b.1)).2.1)
+  have key := openingGameD_le (Γ := GQ d) (fun y : QPre d ↦ qShapeOf (instOf d y.1).circuit)
+    (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.1) (wOf d y.1) y.2.2.1.1 y.2.2.1.2) (midQ d)
+    (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .qProve) (restQ d)
+    (fun o ↦ o.stop = some .qProve) (PreQ d) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.1)).2.1)
     (alwaysE_preQ d program adversary) (alwaysOk_preQ d hd hdd program adversary)
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midQ d) (always_restQ d) (preQ_cost d hp hd hdd program hb.1)
     (midQ_cost d hd hdd) h1

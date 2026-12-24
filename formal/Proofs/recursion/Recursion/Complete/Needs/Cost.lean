@@ -136,8 +136,8 @@ theorem midWQ_cost (wc : LeanPcs.Commitment) (p : ℕ) :
 
 /-- **After `Q`'s commitment**, the fold values of rows of `8`, from a state with nothing pending: two challenges. -/
 theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.circuit.logRow = 3) (w : Array K)
-    (qc : LeanPcs.Commitment) :
-    ChanCost (tailQ Rpm.queryPermutation inst w qc) 0 0
+    (claim reads : Bytes) (alpha gamma : E) (qc : LeanPcs.Commitment) :
+    ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
       (LeanPcs.VCalls.blocks 96 + LeanPcs.VCalls.blocks 248) := by
   have hc : (comBytes qc).length = 64 := by
     rw [comBytes, List.length_append, digestBytes_length40 _,
@@ -145,7 +145,7 @@ theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.
   have hfv : ∀ t : E, (foldValues ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
       (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩).length = 8 := fun _ ↦ by
     simp [foldValues, hr]
-  have h : ChanCost (tailQ Rpm.queryPermutation inst w qc) 0 0
+  have h : ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
       (0 + (LeanPcs.VCalls.blocks (32 + (0 + (comBytes qc).length)) +
         (0 + (0 + (LeanPcs.VCalls.blocks (32 + (0 + 24 * 8 + 24)) + 0))))) := by
     unfold tailQ
