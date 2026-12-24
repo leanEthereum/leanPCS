@@ -8,7 +8,7 @@ public import Spec.Membership.Contract
 
 The deployed graph's nodes (`nodesL`) each read only nodes before them, and its value nodes read value nodes
 (`replayable`, decided by evaluation): so `Base.Evm`'s node-by-node semantics applies to it (`Base.Evm.W`,
-`Base.Evm.V`, `Base.Evm.vals_getD`, …), and its replay looks nodes up in `ix`.
+`Base.Evm.V`, `Base.Evm.vals_getD`, …), and its replay looks nodes up in `nodeIndex`.
 -/
 
 @[expose] public section
@@ -24,10 +24,10 @@ def nodesL : List Node := Data.graphNodes0 ++ Data.graphNodes1 ++ Data.graphNode
 theorem replayable : Replayable Data.graph nodesL := Replayable.of_check rfl (by decide +kernel)
 
 /-- The search trees of the deployed graph's nodes (irreducible: only the kernel evaluates them). -/
-@[irreducible] def ix : Base.Evm.Index := Index.of nodesL
+@[irreducible] def nodeIndex : Base.Evm.Index := Index.of nodesL
 
-theorem ix_sound : ix.Sound nodesL := by
-  unfold ix
+theorem nodeIndex_sound : nodeIndex.Sound nodesL := by
+  unfold nodeIndex
   exact Index.of_sound nodesL
 
 /-- info: 'Membership.Contract.replayable' depends on axioms: [propext, Quot.sound] -/

@@ -113,9 +113,9 @@ open Formula
 variable {data : Bytes}
 
 local notation "V" => Base.Evm.V Spec.Membership.Data.graph
-local notation "MUL" => mul_val replayable ix_sound data
-local notation "ADD" => add_val replayable ix_sound data
-local notation "CNST" => cnst_spec replayable ix_sound data
+local notation "MUL" => mul_val replayable nodeIndex_sound data
+local notation "ADD" => add_val replayable nodeIndex_sound data
+local notation "CNST" => cnst_spec replayable nodeIndex_sound data
 
 /-- **The leaves hold `I`**: the statement's eight words, the challenges, the five values. -/
 structure LeafOK (data : Bytes) (I : Vals) : Prop where

@@ -223,11 +223,8 @@ theorem graph_claims (o : Out) (h : outClaims o = Data.graph.claims.map fun c �
 /-! ## The contract is the verifier -/
 
 /-- The program's run: some claims. -/
-theorem reduceIds_some : ∃ o, reduceIds = some o ∧ outClaims o = Data.graph.claims.map fun c ↦ (c.point, c.value) := by
-  have := reduceIds_eq
-  rcases h : reduceIds with _ | o
-  · rw [h] at this; cases this
-  · rw [h] at this; exact ⟨o, rfl, Option.some.inj this⟩
+theorem reduceIds_some : ∃ o, reduceIds = some o ∧ outClaims o = Data.graph.claims.map fun c ↦ (c.point, c.value) :=
+  Option.map_eq_some_iff.mp reduceIds_eq
 
 /-- The graph's root words of a claim: the root's 40 bytes, then the answer's 24. -/
 theorem root_words {d : Bytes} (hlen : d.length = 346) {o : Nat} (ho : o + 64 ≤ 346) {k : Nat} (x : E)
@@ -255,10 +252,8 @@ theorem contract_eq_verifyFrame (d : Bytes) : Spec.Membership.contract d = verif
   obtain ⟨hlen, h2, -⟩ := h
   have hI := leafOK hlen h2
   have hcheck : checkId = some 169 := by
-    have := checkId_eq
-    rcases e : checkId with _ | c
-    · rw [e] at this; cases this
-    · rw [e] at this; cases this; rfl
+    obtain ⟨c, hc, e⟩ := Option.map_eq_some_iff.mp checkId_eq
+    rw [hc, List.singleton_inj.mp (e.trans (rfl : Data.graph.nonzero = [169]))]
   have hchk : V d 169 = checkVal (leafVals d) := checkId_spec (data := d) _ hI 169 hcheck
   have h169 : W d 169 = ofE (V d 169) := ofE_V replayable d (by decide +kernel)
   simp only [claimsAt_eq, h169, hchk, ofE_zero_iff]

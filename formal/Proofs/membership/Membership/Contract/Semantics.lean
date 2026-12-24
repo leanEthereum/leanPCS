@@ -23,27 +23,27 @@ open Spec Spec.Evm LeanVM.Parameters Base.Evm Program
 variable {data : Bytes}
 
 local notation "V" => Base.Evm.V Spec.Membership.Data.graph
-local notation "MUL" => mul_val replayable ix_sound data
-local notation "ADD" => add_val replayable ix_sound data
+local notation "MUL" => mul_val replayable nodeIndex_sound data
+local notation "ADD" => add_val replayable nodeIndex_sound data
 
 /-! ## The operations of `Program.lean` -/
 
-theorem frob_spec (a : Nat) (ha : isWord nodesL a = true) :
-    Holds (Program.frob a) fun k ↦ V data k = E.frobenius (V data a) ∧ isWord nodesL k = true := by
+theorem frob_spec {ix : Base.Evm.Index} (hix : ix.Sound nodesL) (a : Nat) (ha : isWord nodesL a = true) :
+    Holds (Program.frob ix a) fun k ↦ V data k = E.frobenius (V data a) ∧ isWord nodesL k = true := by
   intro k h
   unfold Program.frob at h
   split at h
   · rename_i x hx
-    obtain ⟨h1, h2⟩ := cnst_spec replayable ix_sound data _ k h
-    rw [h1, constAt_val replayable ix_sound data hx]
+    obtain ⟨h1, h2⟩ := cnst_spec replayable hix data _ k h
+    rw [h1, constAt_val replayable hix data hx]
     exact ⟨rfl, h2⟩
-  · have hl := look_spec ix_sound h
+  · have hl := look_spec hix h
     exact ⟨V_frob replayable data hl ha, by simp [isWord, hl]⟩
 
 /-- **The inversion is `x⁻¹`** (`0` at `0`). -/
 theorem inverse_spec (x : Nat) (hx : isWord nodesL x = true) :
     Holds (inverse x) fun r ↦ V data r = (V data x)⁻¹ :=
-  (inverseWith_spec replayable ix_sound data (fun a ha ↦ frob_spec a ha) hx).weaken fun _ h ↦ h.1
+  (inverseWith_spec replayable nodeIndex_sound data (fun a ha ↦ frob_spec nodeIndex_sound a ha) hx).weaken fun _ h ↦ h.1
 
 /-! ## The blocks -/
 
