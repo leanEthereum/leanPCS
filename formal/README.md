@@ -105,8 +105,9 @@ cloned once into `formal/.packages`. No `sorry`, no `native_decide`, no axiom be
 
 ## Build
 
-On a Linux machine with at least 64 GB of RAM (`Pi1.Ids.Nums` alone takes about 50 GB). Copying the repository there,
-leave out `.lake` and `.packages`.
+On a Linux machine with 64 GB of RAM for 32 threads (the build holds at most about 47 GB at once, its largest module,
+`Pi2.Contract.S32`, 10 GB; with less memory, use fewer threads). Copying the repository there, leave out `.lake` and
+`.packages`.
 
 ```sh
 cd formal/Proofs/all
@@ -117,8 +118,8 @@ systemd-run --scope -p MemoryMax=160G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 33,994 jobs, 21 min on 32 threads of an AMD EPYC 9355P. Build from `Proofs/all` only: Lake
-reads `packagesDir` of the root package alone.
+executable of `Test/` is 18,375 jobs, 7 to 8 min on 32 threads of an AMD EPYC 9355P. Build from `Proofs/all` only:
+Lake reads `packagesDir` of the root package alone.
 
 **Working from a prepared tree.** A tree where the commands above ran once serves as a seed for others on the same
 machine: copy its `formal/.packages` by hard links (`cp -al`), and its packages' `.lake/build` directories
