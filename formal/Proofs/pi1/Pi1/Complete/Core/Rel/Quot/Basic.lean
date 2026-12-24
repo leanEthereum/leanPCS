@@ -28,6 +28,13 @@ open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Membership.Completeness.Novel (nov nov_split nov_extend natDegree_nov_lt nov_add nov_congr nov_zero_fun
   digit_monic digit_natDegree)
 
+/-! ## `ofK` -/
+
+theorem ofK_zero' : ofK (0 : K) = 0 := map_zero ofKHom
+theorem ofK_one' : ofK (1 : K) = 1 := map_one ofKHom
+theorem ofK_mul' (a b : K) : ofK (a * b) = ofK a * ofK b := map_mul ofKHom a b
+theorem ofK_add' (a b : K) : ofK (a + b) = ofK a + ofK b := map_add ofKHom a b
+
 /-! ## Digits -/
 
 theorem wK_eq (k : ℕ) (x : K) : wK k x = sMap^[k] x := by

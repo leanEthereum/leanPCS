@@ -270,3 +270,9 @@ theorem mleE_bits (v : ℕ → E) (n : ℕ) {i : ℕ} (hi : i < 2 ^ n) :
 end Pi1.Complete.Core.Quot
 
 end
+
+/-- info: 'Pi1.Complete.Core.Quot.shiftedCube_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.shiftedCube_getD
+
+/-- info: 'Pi1.Complete.Core.Quot.mleE_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Quot.mleE_bits

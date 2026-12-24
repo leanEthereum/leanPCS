@@ -13,6 +13,8 @@ public import Pi1.Complete.Core.Rel.Quot.Sum
 public import Pi1.Complete.Core.Rel.Quot.Coord
 public import Pi1.Complete.Core.Rel.Quot.Cube
 public import Pi1.Complete.Core.Rel.Quot.PartSha3
+public import Pi1.Complete.Core.Rel.Quot.Tree
+public import Pi1.Complete.Core.Rel.Quot.Leaf
 
 /-!
 # The quotients
@@ -27,5 +29,9 @@ public import Pi1.Complete.Core.Rel.Quot.PartSha3
 * a numerator vanishing on `V_d` is `Q · w_d` and the pieces off `V_d` are `Q`'s values (`Quot.Div`:
   `div_of_vanishing`, `piece_of_div`); so `prefixQuotient` on such a numerator is exact and fits
   (`Quot.Prefix`: `prefixQuotient_exact`);
-* `Q_W`'s public part (`Quot.Public`: `publicQuotient_exact`, `publicQuotient_honest`).
+* `Q_W`'s public part (`Quot.Public`: `publicQuotient_exact`, `publicQuotient_honest`);
+* `Q_W`'s part of a table without lane copies (`Quot.Part`: `constraintPart_exact`, from `JUMP`'s constraints and the
+  counters' inverse column), and of `SHA3` with its lane copies (`Quot.PartSha3`: `constraintPartSha3_exact`, through
+  the coordinates `y(x)` (`Quot.Coord`, `y_l(ω_i)` the bits of `i`, kernel-checked at `r = 11, 15`) and `shiftedCube`
+  (`Quot.Cube`)); `Q_W` the sum of its parts (`Quot.Sum`: `sumParts_ok`).
 -/

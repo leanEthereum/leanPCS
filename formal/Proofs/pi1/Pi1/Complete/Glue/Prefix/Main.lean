@@ -67,7 +67,7 @@ theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploy
       (rootScalarsOf (LeanPcs.digestBytes s.c2c.commitment.root)) s.c2c.commitment.oodValue s.pointDraw
       (valuesAt s.trace s.c1.words.toArray s.f.words.toArray s.c2 (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0)
         (s.pointDraw.getD 0 0)) s.late = s.out := by
-  obtain ⟨hkv, hfit⟩ := hV
+  obtain ⟨hkv, hfit, -⟩ := hV
   obtain ⟨-, hlen6, hrows, hheights, hlm, hlb, hpi⟩ :=
     Core.Trace.traceSizes_of hkv hfit (validate_of hD) s.htrace
   have hkey : SameKey s.trace.shape deployment.shape := ⟨hheights, hlm, hlb⟩
@@ -110,7 +110,7 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.V
     PrefixRun := by
   intro g deployment hD choice hV s
   have hV' := hV
-  obtain ⟨hkv, hfit⟩ := hV
+  obtain ⟨hkv, hfit, -⟩ := hV
   obtain ⟨hval, hlen6, hrows, hheights, -, -, -⟩ :=
     Core.Trace.traceSizes_of hkv hfit (validate_of hD) s.htrace
   have h31 : ∀ r ∈ deployment.shape.heights, r ≤ 31 := by
