@@ -387,9 +387,9 @@ end Games
 /-! ## Knowledge soundness by the recorded graph -/
 
 /-- **The merge hazard's game bounded** (`Pi1.Hazard.Pr_hazard_le`'s statement): at the reference shapes and every
-program in scope, an adversary of at most `Q` calls hits the merge hazard with probability at most `hazardBound Q`. -/
+program, an adversary of at most `Q` calls hits the merge hazard with probability at most `hazardBound Q`. -/
 def HazardBounded : Prop :=
-  ∀ deployment : Security.Pi1.Deployment, deployment.shape ∈ Security.Pi1.shapes → deployment.Valid →
+  ∀ deployment : Security.Pi1.Deployment, deployment.shape ∈ Security.Pi1.shapes →
   ∀ (adversary : Security.Pi1.Adversary) (Q : Nat),
     (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
     Rpm.Pr (Rpm.run (Pi1.Hazard.hazardExperiment deployment adversary)) (Pi1.Hazard.HitsHazard deployment) ≤
@@ -402,7 +402,7 @@ theorem recordedKnowledgeSoundness_of (hg : Pi1.Hazard.GraphOrHazard) (hh : Haza
     Security.Pi1.RecordedKnowledgeSoundness extractor := by
   intro deployment hs hv adversary Q hQ
   refine (Pr_le_add2 _ _ _ _ _ _ fun σ ↦ ?_).trans
-    (add_le_add (hks deployment hs hv adversary Q hQ) (hh deployment hs hv adversary Q hQ))
+    (add_le_add (hks deployment hs hv adversary Q hQ) (hh deployment hs adversary Q hQ))
   rw [recordedExperiment_eq, knowledgeSoundnessExperiment_eq, hazardExperiment_eq,
     Pr_atPerm_bind σ _ _ _ (atPerm_recordedSuffix deployment σ),
     Pr_atPerm_bind σ _ _ _ (atPerm_verifierSuffix deployment σ),
