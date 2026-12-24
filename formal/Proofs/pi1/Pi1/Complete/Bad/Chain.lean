@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Bad.Chain.Recorded
 public import Pi1.Complete.Bad.Chain.Sponge
+public import Pi1.Complete.Bad.Chain.Tail
 
 /-!
 # The honest run's recorded calls
