@@ -65,14 +65,6 @@ structure CFrame (len : ℕ) (lb : ℕ → Bytes) (ld : ℕ → Digest320) (n : 
   leaf : ∀ x < n, c (.inl (hKey (lb x))) = some (digest320Equiv (ld x)) →
     c' (.inl (hKey (lb x))) = some (digest320Equiv (ld x))
 
-theorem CFrame.of_le {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest320} {n : ℕ} {c c' : RomCache}
-    (h : c ≤ c') : CFrame len lb ld n c c' :=
-  ⟨fun _ _ _ hu ↦ h hu, fun _ _ hu ↦ h hu⟩
-
-theorem CFrame.refl (len : ℕ) (lb : ℕ → Bytes) (ld : ℕ → Digest320) (n : ℕ) (c : RomCache) :
-    CFrame len lb ld n c c :=
-  CFrame.of_le le_rfl
-
 theorem CFrame.trans {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest320} {n : ℕ}
     {c₁ c₂ c₃ : RomCache} (h₁ : CFrame len lb ld n c₁ c₂) (h₂ : CFrame len lb ld n c₂ c₃) :
     CFrame len lb ld n c₁ c₃ :=

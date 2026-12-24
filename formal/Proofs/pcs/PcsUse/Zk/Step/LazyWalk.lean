@@ -53,25 +53,6 @@ variable {α β : Type}
 
 /-! ## Computations of calls of `H` and of forward calls of the permutation, in the game -/
 
-/-- **A computation of the game that calls `H` and the forward permutation only**, with its form
-in `Id` over a hash and a permutation. -/
-def IsHP (X : OracleComp LSpec α)
-    (XI : (Bytes → Id Digest320) → (KeccakState → Id KeccakState) → Id α) : Prop :=
-  ∃ Z : OracleComp HPSpec α, X = hpGame Z ∧ ∀ H π, hpId H π Z = XI H π
-
-/-- **Such a computation, in the run**: the oracles keep what they held, and it returns what its
-form in `Id` returns over every hash and permutation that answer as the oracles do at its end. -/
-theorem IsHP.frozen {X : OracleComp LSpec α}
-    {XI : (Bytes → Id Digest320) → (KeccakState → Id KeccakState) → Id α} (h : IsHP X XI)
-    (σ : RomSim) (c : RomCache) :
-    ∀ z ∈ support (runR X σ c), EdgesLe σ z.1.2 ∧ c ≤ z.2 ∧
-      ∀ (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState),
-        HashExt z.2 H → PermExt z.1.2 π → XI H π = z.1.1 := by
-  obtain ⟨Z, rfl, hZ⟩ := h
-  intro z hz
-  obtain ⟨h1, h2, h3⟩ := LeanPcs.Zk.Masked.frozen Z σ c z hz
-  exact ⟨h1, h2, fun H π hH hπ ↦ (hZ H π).symm.trans (h3 H π hH hπ)⟩
-
 /-! ## The challenges of a history -/
 
 theorem challengesOf_snoc_send (h : History) (x : E) :

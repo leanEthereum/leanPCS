@@ -67,22 +67,6 @@ theorem coeffs_eq_zero {n : ℕ} (cf : Fin n → F) {ι : Type*} [Fintype ι] (f
 
 end Vanish
 
-theorem q3_eq_sum (ℓ : Fin 3 → K) (τ : K) : q3 ℓ τ = ∑ j : Fin 3, ℓ j * τ ^ (j : ℕ) := by
-  simp [q3, Fin.sum_univ_three]
-
-/-- **A nonzero quadratic has at most two roots among distinct points.** -/
-theorem card_roots_le {ι : Type*} [Fintype ι] [DecidableEq ι] (τ : ι → K) (hτ : Function.Injective τ)
-    (ℓ : Fin 3 → K) (hℓ : ℓ ≠ 0) [DecidablePred fun i ↦ q3 ℓ (τ i) = 0] :
-    (Finset.univ.filter fun i ↦ q3 ℓ (τ i) = 0).card ≤ 2 := by
-  by_contra hlt
-  rw [not_le] at hlt
-  set Z := Finset.univ.filter fun i ↦ q3 ℓ (τ i) = 0
-  apply hℓ
-  refine coeffs_eq_zero ℓ (fun i : Z ↦ τ i.1) (hτ.comp Subtype.val_injective) ?_ fun i ↦ ?_
-  · rw [Fintype.card_coe]; omega
-  · rw [← q3_eq_sum]
-    exact (Finset.mem_filter.1 i.2).2
-
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 

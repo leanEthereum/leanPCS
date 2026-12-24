@@ -101,9 +101,6 @@ def Completes (c coins : Level0Coins) : Prop :=
     ∀ (j : Nat) (x : E), c.alphas[j]? = some x →
       (∀ i ≤ j, ∀ x' : E, c.alphas[i]? = some x' → inK x' = false) → coins.alphas[j]? = some x
 
-/-- Challenges complete themselves. -/
-theorem Completes.refl (c : Level0Coins) : Completes c c := ⟨rfl, rfl, fun _ _ h _ ↦ h⟩
-
 /-- **A history is within the challenges that complete its own**, up to its first fold challenge
 in `K`. -/
 theorem within_of_completes {history : History} {coins : Level0Coins}
