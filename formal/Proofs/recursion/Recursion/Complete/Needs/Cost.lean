@@ -171,6 +171,144 @@ theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.
     exact chanCost_pure _ le_rfl
   exact chanCost_mono h le_rfl (le_of_eq (by simp [hc]))
 
+/-! ## The public reads -/
+
+theorem length_flatMap_range_le {β : Type} (f : ℕ → List β) {c : ℕ} (h : ∀ i, (f i).length ≤ c) :
+    ∀ n, ((List.range n).flatMap f).length ≤ n * c
+  | 0 => by simp
+  | n + 1 => by
+    rw [List.range_succ, List.flatMap_append, List.length_append, Nat.succ_mul]
+    have := length_flatMap_range_le f h n
+    have := h n
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    omega
+
+theorem portLimbs_length (p : Plan) (w : Array K) (src : Layout.Source) : (p.portLimbs w src).length = src.limbs := by
+  unfold Plan.portLimbs
+  split <;> simp
+
+theorem limbBytes_length_le (p : Plan) (w : Array K) (src : Layout.Source) (h : src.limbs ≤ 5) :
+    ((p.portLimbs w src).flatMap fun k ↦ beBytes 8 k.lane.toNat).length ≤ 40 := by
+  rw [List.length_flatMap]
+  simp only [Base.Evm.length_beBytes, List.map_const', List.sum_replicate, smul_eq_mul, portLimbs_length]
+  omega
+
+/-- **The public reads are at most `40` bytes a read** of the circuit's. -/
+theorem reads_length_le (p : Plan) (w : Array K) : (p.reads w).length ≤ 40 * (adapt p.layout).reads.length := by
+  unfold Plan.reads
+  simp only [adapt, List.length_append, List.length_replicate, List.length_map, List.length_range]
+  have h1 := length_flatMap_range_le (fun i ↦ (p.portLimbs w (.claimHash i)).flatMap fun k ↦ beBytes 8 k.lane.toNat)
+    (c := 40) (fun i ↦ limbBytes_length_le p w _ (by simp [Layout.Source.limbs])) p.layout.hashed.length
+  have h2 := length_flatMap_range_le (fun i ↦ (p.portLimbs w (.root i)).reverse.flatMap fun k ↦ beBytes 8 k.lane.toNat)
+    (c := 40) (fun i ↦ by
+      rw [List.length_flatMap]
+      simp only [Base.Evm.length_beBytes, List.map_const', List.sum_replicate, smul_eq_mul, List.length_reverse,
+        portLimbs_length]
+      simp [Layout.Source.limbs]) p.layout.publicCounts.1
+  have h3 := length_flatMap_range_le (c := 40) (fun i ↦
+    let l := p.portLimbs w (.element i)
+    let bytes := beBytes 8 (l.getD 2 0).lane.toNat ++ beBytes 8 (l.getD 1 0).lane.toNat ++
+      beBytes 8 (l.getD 0 0).lane.toNat
+    if p.layout.narrow.contains i then bytes.drop 4 else bytes) (fun i ↦ by
+      dsimp only
+      split <;> simp) p.layout.publicCounts.2
+  dsimp only at h1 h2 h3 ⊢
+  omega
+
+/-- **The deployments' reads are at most `120` bytes**, given `Deployed`. -/
+theorem readsOf_length (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (b : B0) :
+    (readsOf d b).length ≤ 120 := by
+  have h := reads_length_le (planAt d.fold d.pi1Shape programIv b.1.pi1) (wOf d b)
+  have hr : (adapt (planAt d.fold d.pi1Shape programIv b.1.pi1).layout).reads = List.replicate 3 .hash :=
+    hd.reads d hdd b.1.pi1
+  rw [hr] at h
+  simpa using h
+
+/-! ## The verifier's calls -/
+
+/-- **π2's verifier on a claim of π2's form makes at most `2^6` calls**, given `Deployed`. -/
+theorem verify_cost (hd : Deployed) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (st : Setup)
+    {claim stream : Bytes} (hc : claim.length = claimBytesLen) :
+    ((instanceAt d st).verifyWith Rpm.queryPermutation claim stream).QueryCostAtMost Rpm.permutationCallCost
+      (2 ^ 6) := by
+  have hreads : (instanceAt d st).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd st.pi1
+  have hs : Pi2.Sound.Shaped .values (instanceAt d st) :=
+    ⟨hreads, hd.fold d hdd st.pi1, hd.logRow d hdd st.pi1⟩
+  have e := Pi2.Sound.reduceOf_eq hs (claim ++ stream)
+  have ht : (claim ++ stream).take claimBytesLen = claim := by rw [← hc, List.take_left]
+  have hdr : (claim ++ stream).drop claimBytesLen = stream := by rw [← hc, List.drop_left]
+  unfold reduceOf at e
+  rw [ht, hdr] at e
+  rw [e]
+  exact cost_map _ (Pi2.Sound.reduceF_cost _ _ _)
+
+/-! ## Before π2's prover -/
+
+set_option maxHeartbeats 4000000 in
+/-- **The setup makes at most `2^41` calls.** -/
+theorem setup_cost (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) :
+    (setup d program).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40 + 2 ^ 40) := by
+  unfold setup
+  refine cost_bind (PcsUse.honestCommitment_cost _ _) fun r ↦ ?_
+  match r with
+  | (none, _) => exact trivial
+  | (some pi1, l1) =>
+    rw [← Nat.add_zero (2 ^ 40)]
+    exact cost_bind (PcsUse.honestCommitment_cost (circuitAt d pi1).setupShape
+      (Spec.Pi2.setupWords (circuitAt d pi1))) fun _ ↦ trivial
+
+/-- **Before π2's prover**, at most `2^41 + Q + 2^32` calls. -/
+theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
+    (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
+    CostE (pre0 d program adversary) (2 ^ 40 + 2 ^ 40 + (Q + (2 ^ 32 + 0))) := by
+  unfold pre0
+  refine costE_bind (costE_lift (setup_cost d program)) fun s ↦ ?_
+  match s with
+  | none =>
+    refine costE_mono (costE_bind (costE_lift (hQ default)) fun _ ↦ costE_throw _ 0) (by omega)
+  | some st =>
+    refine costE_bind (costE_lift (hQ st)) fun choice ↦ ?_
+    refine costE_bind (costE_lift (hp.cost _ _ _ _ _)) fun o ↦ ?_
+    match o with
+    | none => exact costE_throw _ _
+    | some pi1 =>
+      dsimp only
+      split
+      · exact costE_throw _ _
+      · exact costE_pure _ _
+
+/-- What the run holds before π2's prover: a claim of π2's form, its message the public input. -/
+def PreOk (b : B0) : Prop := Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2
+
+theorem alwaysOk_pre0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
+    (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (pre0 d program adversary) PreOk := by
+  unfold pre0
+  refine alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun s _ ↦ ?_
+  match s with
+  | none => exact alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun _ _ ↦ alwaysOk_throw _ _
+  | some st =>
+    refine alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun choice _ ↦ ?_
+    refine alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun o _ ↦ ?_
+    match o with
+    | none => exact alwaysOk_throw _ _
+    | some pi1 =>
+      dsimp only
+      split
+      · exact alwaysOk_throw _ _
+      · rename_i publicInput hpi
+        exact alwaysOk_pure hpi
+
+/-- **The label's hash** on a claim of π2's form: one block of at most `124` bytes. -/
+theorem seed_cost {d : Spec.Recursion.Deployment} {b : B0} (h : PreOk b) :
+    (seedOf d b).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.VCalls.blocks 124) := by
+  refine Pi2.Sound.keccak_cost _ ?_
+  have hc := (Pi2.Sound.publicInputOf_spec h).1
+  have hn : (instOf d b).spec.fold.name.length ≤ 26 := by cases (instOf d b).spec.fold <;> decide
+  rw [List.length_append, List.length_append, Pi2.Sound.length_iv, hc]
+  simp only [claimBytesLen, keyBytes, msgBytes]
+  omega
+
 end Recursion.Complete
 
 end
