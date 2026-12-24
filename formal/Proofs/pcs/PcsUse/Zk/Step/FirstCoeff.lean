@@ -212,6 +212,80 @@ theorem attemptMoves_reaches_sample {n : Nat} (pick : Pick n) (logInvRate : Nat)
     rw [hk, iopMoves]
     exact Rpm.Free.reaches_query_nil_iff.mpr rfl
 
+/-- **Shifting the masks `i` by `ρ` moves the first round message by `c`** along `τ`: for all
+masks, whether the strategy of the honest table reaches the opening's first challenge is kept, and
+the first round message's constant coefficient at `ε` moves by `c`. -/
+def FirstCoeffShift {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (ε c : E)
+    (τ : GHistory n) (i : Nat) (ρ : Vector K (2 ^ (n + 2))) : Prop :=
+  ∀ l, ((gameStrategy (realPick n data) logInvRate l).Reaches τ (.iop .sample) ↔
+      (gameStrategy (realPick n data) logInvRate
+        (l.modify i fun masks ↦ addWords masks ρ)).Reaches τ (.iop .sample)) ∧
+    firstCoeff data (l.modify i fun masks ↦ addWords masks ρ) τ ε =
+      (firstCoeff data l τ ε).map (· + c)
+
+/-- **The announced attempt's masks shifted** (`ZkLayoutFacts.firstMessage`): after an accepted
+answer `z` to `plant` and an answer to `announce` at an admitted point, along a history with no
+mismatch, some masks added to the first move the first round message by `c` and keep the
+announced value. -/
+theorem firstCoeffShift_attempt {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
+    (data : Vector K (ZkLayout.dataLen n)) (ε : E) (hε : ε ≠ 0) (c : E) (z : List E × List E)
+    (o : E) (p : Vector E n) (v : E) (z' : List E)
+    (hτ : ¬Mismatch data [⟨.plant, z⟩, ⟨.announce o, some (p, v, z')⟩])
+    (hzok : ZkLayout.oodOk z') (hacc : (z.2.all fun x ↦ !inK x) = true) :
+    ∃ ρ, FirstCoeffShift logInvRate data ε c [⟨.plant, z⟩, ⟨.announce o, some (p, v, z')⟩] 0 ρ := by
+  have hz : z.1 = z.2 ∧ z.1.length = n + 2 := by
+    by_contra hne
+    exact hτ (.inl ⟨z, List.mem_cons_self, by tauto⟩)
+  have hz' : z.1 = z' := by
+    by_contra hne
+    exact hτ (.inr ⟨o, p, v, z', List.mem_cons_of_mem _ List.mem_cons_self,
+      .inr ⟨z, List.mem_cons_self, hacc, hne⟩⟩)
+  have hood : ∀ x ∈ z', inK x = false := fun x hx ↦ by
+    have := List.all_eq_true.mp hacc x (by rw [← hz.1, hz']; exact hx)
+    simpa using this
+  obtain ⟨ρ, hρ, hc⟩ := ZkLayoutFacts.firstMessage hvalid p z' (hz' ▸ hz.2) hood hzok ε hε c
+  have htable : ∀ masks, ZkLayout.table data (addWords masks ρ) =
+      addWords (ZkLayout.table data masks) (ZkLayout.table (Vector.replicate _ 0) ρ) :=
+    fun masks ↦ by rw [← table_add, addWords_zero]
+  refine ⟨ρ, fun l ↦ ?_⟩
+  cases l with
+  | nil => exact ⟨Iff.rfl, rfl⟩
+  | cons masks rest =>
+    rw [List.modify_zero_cons]
+    constructor
+    · simp only [gameStrategy]
+      rw [Rpm.Free.reaches_query_cons_self_iff, Rpm.Free.reaches_query_cons_self_iff,
+        ite_eq_left hacc, ite_eq_left hacc, attemptMoves_reaches_sample,
+        attemptMoves_reaches_sample]
+      show o = evalWords (ZkLayout.table data masks) z.1 ↔
+        o = evalWords (ZkLayout.table data (addWords masks ρ)) z.1
+      rw [htable, evalWords_add, hz', hρ, add_zero]
+    · rw [firstCoeff_cons_plant, firstCoeff_cons_plant, ite_eq_left hacc, ite_eq_left hacc]
+      show some ((prodRound (level0Fold ε (ZkLayout.point p).toList z'
+          (ZkLayout.table data (addWords masks ρ)) [])).headD 0) =
+        some ((prodRound (level0Fold ε (ZkLayout.point p).toList z'
+          (ZkLayout.table data masks) [])).headD 0 + c)
+      rw [htable, firstMessage_add, hc]
+
+/-- After a refused answer to `plant`, a shift of the masks `i` of the rest is one of the masks
+`i + 1`. -/
+theorem firstCoeffShift_refused {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
+    {ε c : E} {z : List E × List E} (hacc : ¬(z.2.all fun x ↦ !inK x) = true) {τ : GHistory n}
+    {i : Nat} {ρ : Vector K (2 ^ (n + 2))} (h : FirstCoeffShift logInvRate data ε c τ i ρ) :
+    FirstCoeffShift logInvRate data ε c (⟨.plant, z⟩ :: τ) (i + 1) ρ := by
+  intro l
+  cases l with
+  | nil => exact ⟨Iff.rfl, rfl⟩
+  | cons masks rest =>
+    rw [List.modify_succ_cons]
+    constructor
+    · simp only [gameStrategy]
+      rw [Rpm.Free.reaches_query_cons_self_iff, Rpm.Free.reaches_query_cons_self_iff,
+        ite_eq_right hacc, ite_eq_right hacc]
+      exact (h rest).1
+    · rw [firstCoeff_cons_plant, firstCoeff_cons_plant, ite_eq_right hacc, ite_eq_right hacc]
+      exact (h rest).2
+
 /-- **A shift of the masks of the announced attempt moves the first round message.** Along a
 history with no mismatch, whose announced out-of-domain points the layout admits, that gives a
 first round message, at a batching challenge that is not zero, for each `c` some masks added to those of one attempt keep whether the strategy of the
@@ -235,41 +309,9 @@ theorem firstCoeff_shift {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvR
     · by_cases hshape : ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
           τ = [⟨.announce o, some (p, v, z')⟩]
       · obtain ⟨o, p, v, z', rfl⟩ := hshape
-        have hz : z.1 = z.2 ∧ z.1.length = n + 2 := by
-          by_contra hne
-          exact hτ (.inl ⟨z, List.mem_cons_self, by tauto⟩)
-        have hz' : z.1 = z' := by
-          by_contra hne
-          exact hτ (.inr ⟨o, p, v, z', List.mem_cons_of_mem _ List.mem_cons_self,
-            .inr ⟨z, List.mem_cons_self, hacc, hne⟩⟩)
-        have hood : ∀ x ∈ z', inK x = false := fun x hx ↦ by
-          have := List.all_eq_true.mp hacc x (by rw [← hz.1, hz']; exact hx)
-          simpa using this
-        have hzok : ZkLayout.oodOk z' :=
-          hok o p v z' (List.mem_cons_of_mem _ List.mem_cons_self)
-        obtain ⟨ρ, hρ, hc⟩ := ZkLayoutFacts.firstMessage hvalid p z' (hz' ▸ hz.2) hood hzok ε hε c
-        have htable : ∀ masks, ZkLayout.table data (addWords masks ρ) =
-            addWords (ZkLayout.table data masks) (ZkLayout.table (Vector.replicate _ 0) ρ) := fun masks ↦ by
-          rw [← table_add, addWords_zero]
-        refine .inr ⟨0, ρ, fun l ↦ ?_⟩
-        cases l with
-        | nil => exact ⟨Iff.rfl, rfl⟩
-        | cons masks rest =>
-          rw [List.modify_zero_cons]
-          constructor
-          · simp only [gameStrategy]
-            rw [Rpm.Free.reaches_query_cons_self_iff, Rpm.Free.reaches_query_cons_self_iff,
-              ite_eq_left hacc, ite_eq_left hacc, attemptMoves_reaches_sample,
-              attemptMoves_reaches_sample]
-            show o = evalWords (ZkLayout.table data masks) z.1 ↔
-              o = evalWords (ZkLayout.table data (addWords masks ρ)) z.1
-            rw [htable, evalWords_add, hz', hρ, add_zero]
-          · rw [firstCoeff_cons_plant, firstCoeff_cons_plant, ite_eq_left hacc, ite_eq_left hacc]
-            show some ((prodRound (level0Fold ε (ZkLayout.point p).toList z'
-                (ZkLayout.table data (addWords masks ρ)) [])).headD 0) =
-              some ((prodRound (level0Fold ε (ZkLayout.point p).toList z'
-                (ZkLayout.table data masks) [])).headD 0 + c)
-            rw [htable, firstMessage_add, hc]
+        obtain ⟨ρ, hρ⟩ := firstCoeffShift_attempt hvalid data ε hε c z o p v z' hτ
+          (hok o p v z' (List.mem_cons_of_mem _ List.mem_cons_self)) hacc
+        exact .inr ⟨0, ρ, hρ⟩
       · refine .inl fun l ↦ ?_
         cases l with
         | nil => rfl
@@ -284,18 +326,7 @@ theorem firstCoeff_shift {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvR
         | cons masks rest =>
           rw [firstCoeff_cons_plant, ite_eq_right hacc]
           exact h rest
-      · refine .inr ⟨i + 1, ρ, fun l ↦ ?_⟩
-        cases l with
-        | nil => exact ⟨Iff.rfl, rfl⟩
-        | cons masks rest =>
-          rw [List.modify_succ_cons]
-          constructor
-          · simp only [gameStrategy]
-            rw [Rpm.Free.reaches_query_cons_self_iff, Rpm.Free.reaches_query_cons_self_iff,
-              ite_eq_right hacc, ite_eq_right hacc]
-            exact (h rest).1
-          · rw [firstCoeff_cons_plant, firstCoeff_cons_plant, ite_eq_right hacc, ite_eq_right hacc]
-            exact (h rest).2
+      · exact .inr ⟨i + 1, ρ, firstCoeffShift_refused (ρ := ρ) hacc h⟩
 
 /-! ## The result -/
 
