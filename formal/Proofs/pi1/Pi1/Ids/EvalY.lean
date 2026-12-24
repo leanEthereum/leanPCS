@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import Pi1.Basic
 public import Pi1.Ids.EvalKinds
 public import Pi1.Ids.Degrees
 
@@ -23,11 +24,6 @@ open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polyn
 
 /-! ## The coordinate functionals at `t` -/
 
-theorem sqIterE (t : E) : ∀ m, (fun x : E ↦ x * x)^[m] t = t ^ (2 ^ m)
-  | 0 => by simp
-  | m + 1 => by
-    rw [Function.iterate_succ_apply', sqIterE t m, ← pow_two, ← pow_mul, pow_succ]
-
 theorem zip_sum_range (g : K × E → E) (hg : ∀ x, g (0, x) = 0) (f : ℕ → E) :
     ∀ (n : ℕ) (l : List K), ((l.zip ((List.range n).map f)).map g).sum =
       ((List.range n).map fun m ↦ g (l.getD m 0, f m)).sum
@@ -49,9 +45,6 @@ theorem sum_filter_map {α : Type} (l : List α) (p : α → Bool) (f : α → E
     · simp [hp, ih]
     · simp [hp, ih, h x (by simpa using hp)]
 
-theorem coordinatesAtE_length (t : E) (a : Array (Array K)) : (coordinatesAtE t a).length = a.size := by
-  simp [coordinatesAtE]
-
 /-- **`coordinatesAtE` is the coordinate functionals' polynomials at `t`.** -/
 theorem coordinatesAtE_getD (t : E) (a : Array (Array K)) (l : ℕ) (hl : l < a.size) :
     (coordinatesAtE t a).getD l 0 = (yP a l).eval t := by
@@ -64,15 +57,15 @@ theorem coordinatesAtE_getD (t : E) (a : Array (Array K)) (l : ℕ) (hl : l < a.
       sum_filter_map _ _ _ (fun x hx ↦ by simp_all), successorsTakeE_eq,
     zip_sum_range (fun p ↦ ofK p.1 * p.2) (fun x ↦ by simp) _ a.size]
   refine congrArg List.sum (List.map_congr_left fun m _ ↦ ?_)
-  simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X, sqIterE]
+  simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X, Base.iterate_square]
   simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
 theorem yOf_length (S : Shape) (t : E) : (yOf S t).length = S.heights.getD opSha3 0 := by
-  rw [yOf, coordinatesAtE_length, Pi1.Ids.size_coordinateFunctionals]
+  rw [yOf, length_coordinatesAtE, Pi1.size_coordinateFunctionals]
 
 theorem yOf_getD (S : Shape) (t : E) {l : ℕ} (hl : l < S.heights.getD opSha3 0) :
     (yOf S t).getD l 0 = (yP (coordinateFunctionals (S.heights.getD opSha3 0)) l).eval t :=
-  coordinatesAtE_getD _ _ _ (by rw [Pi1.Ids.size_coordinateFunctionals]; exact hl)
+  coordinatesAtE_getD _ _ _ (by rw [Pi1.size_coordinateFunctionals]; exact hl)
 
 /-- **`Z_bad` at `t`**: `(y_0(t) + t)(y_0(t) + p_0)`. -/
 theorem zb_eval (D : Dep) (fd : Done) (t : E) (hκ : 1 ≤ D.κ) :

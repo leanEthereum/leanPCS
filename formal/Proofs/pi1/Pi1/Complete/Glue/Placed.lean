@@ -28,13 +28,13 @@ theorem constraintVars_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h3 
 
 theorem nD_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logBytecode = S.logBytecode)
     (h3 : X.heights = S.heights) : nD X = nD S := by
-  unfold nD; rw [Pi1.Complete.Good.heap_congr h1 h2 h3, constraintVars_congr h1 h3]
+  unfold nD; rw [Pi1.heap_congr h1 h2 h3, constraintVars_congr h1 h3]
 
 /-- The main facts depend on the sizes only. -/
 theorem mainShape_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logBytecode = S.logBytecode)
     (h3 : X.heights = S.heights) (h : MainShape S) : MainShape X := by
   have hn := nD_congr h1 h2 h3
-  have hp := Pi1.Complete.Good.heap_congr h1 h2 h3
+  have hp := Pi1.heap_congr h1 h2 h3
   exact ⟨by rw [h3]; exact h.h6, by rw [hn, h1]; exact h.lm, by rw [hn, h2]; exact h.lb,
     fun o ho ↦ by rw [hn, h3]; exact h.heights o ho, fun b hb ↦ h.blocks b (by rw [← hp]; exact hb)⟩
 
@@ -42,8 +42,8 @@ theorem mainShape_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.l
 theorem heapOK_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logBytecode = S.logBytecode)
     (h3 : X.heights = S.heights) (h : HeapOK S) : HeapOK X := by
   have hn := nD_congr h1 h2 h3
-  have hp := Pi1.Complete.Good.heap_congr h1 h2 h3
-  have hc := Pi1.Complete.Good.constraintCount_congr h1 h3
+  have hp := Pi1.heap_congr h1 h2 h3
+  have hc := Pi1.constraintCount_congr h1 h3
   exact ⟨fun b hb ↦ by rw [hp] at hb ⊢; exact h.blocks_r b hb,
     fun b hb e he ↦ by rw [hn]; rw [hp] at hb; exact h.sizes b hb e he,
     fun e he ↦ by rw [hn]; rw [hc] at he; exact h.cq e he⟩

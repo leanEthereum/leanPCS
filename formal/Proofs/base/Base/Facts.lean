@@ -113,6 +113,11 @@ theorem sum_two_pow_range (m : ℕ) : ∑ l ∈ range m, 2 ^ l + 1 = 2 ^ m := by
   | zero => simp
   | succ m ih => rw [sum_range_succ, pow_succ]; omega
 
+/-- Squaring `m` times is the power `2^m`. -/
+theorem iterate_square {M : Type*} [Monoid M] (x : M) : ∀ m : ℕ, (fun y : M ↦ y * y)^[m] x = x ^ 2 ^ m
+  | 0 => by rw [Function.iterate_zero_apply, pow_zero, pow_one]
+  | m + 1 => by rw [Function.iterate_succ_apply', iterate_square x m, ← pow_two, ← pow_mul, pow_succ]
+
 /-- `forIn` in `Id` whose every step yields `g` is the left fold of `g`. -/
 theorem forIn_id_yield {α β : Type} (l : List α) (init : β) (f : α → β → Id (ForInStep β))
     (g : β → α → β) (h : ∀ a b, f a b = pure (.yield (g b a))) :

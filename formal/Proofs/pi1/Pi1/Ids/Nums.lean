@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import Pi1.Basic
 public import Pi1.Ids.RelCount
 public import Pi1.Ids.RingIn
 public import Pi1.Sound.Link.Shapes
@@ -37,22 +38,16 @@ theorem rounds_rec4 (S : Shape) (np : ℕ) (h6 : S.heights.length = 6) (hb : bat
 /-- The batch's pair rounds at a shape. -/
 def npOf (S : Shape) : ℕ := batchVars S / 2
 
-theorem shapes_cases {S : Shape} (hs : S ∈ Security.Pi1.shapes) : S = Data.reference ∨ S = Data.bench8 := by
-  simpa [Security.Pi1.shapes] using hs
-
-theorem heights_six {S : Shape} (hs : S ∈ Security.Pi1.shapes) : S.heights.length = 6 := by
-  rcases shapes_cases hs with rfl | rfl <;> decide +kernel
-
 theorem batchVars_odd {S : Shape} (hs : S ∈ Security.Pi1.shapes) : batchVars S = 2 * npOf S + 1 := by
   unfold npOf
-  rcases shapes_cases hs with rfl | rfl
+  rcases shape_cases hs with rfl | rfl
   · rw [Pi1.Sound.Link.batchVars_reference]
   · rw [Pi1.Sound.Link.batchVars_bench8]
 
 /-- **`hr`** at the reference shapes. -/
 theorem rounds_rec4_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) :
     rounds S = rec4Rounds 7 (kappa S) valuesCount (npOf S) :=
-  rounds_rec4 S (npOf S) (heights_six hs) (batchVars_odd hs)
+  rounds_rec4 S (npOf S) (heights_length hs) (batchVars_odd hs)
 
 /-- **`vars`** at the reference shapes. -/
 theorem batchV_odd {S : Shape} (hs : S ∈ Security.Pi1.shapes) : batchV S = 2 * npOf S + 1 := by
@@ -60,7 +55,7 @@ theorem batchV_odd {S : Shape} (hs : S ∈ Security.Pi1.shapes) : batchV S = 2 *
   exact batchVars_odd hs
 
 theorem batchSmall_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) : batchV S ≤ 64 := by
-  rcases shapes_cases hs with rfl | rfl
+  rcases shape_cases hs with rfl | rfl
   · exact batchSmall_reference
   · exact batchSmall_bench8
 
@@ -141,7 +136,7 @@ theorem degTotal_bench8 : degTotal Data.bench8 ≤ 2 ^ 31 :=
     Pi1.Sound.Link.constraintCount_bench8 (by decide +kernel)
 
 theorem degTotal_le {S : Shape} (hs : S ∈ Security.Pi1.shapes) : degTotal S ≤ 2 ^ 31 := by
-  rcases shapes_cases hs with rfl | rfl
+  rcases shape_cases hs with rfl | rfl
   · exact degTotal_reference
   · exact degTotal_bench8
 

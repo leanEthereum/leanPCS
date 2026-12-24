@@ -37,8 +37,8 @@ noncomputable def busModel (D : Dep) (hp : D.program.Valid) (hlb : D.program.log
   Copies := CopiesK D
   realizes s c hcp := hdOf_realizes D hp s c hlb hs hcp
   N := busBound D.shape
-  hpush s _ hcp := (busCount_push_pull D hp hlb s (countsFit_nat (Pi1.Sound.Inst.heights_length hs) hcp.1)).1
-  hpull s _ hcp := (busCount_push_pull D hp hlb s (countsFit_nat (Pi1.Sound.Inst.heights_length hs) hcp.1)).2
+  hpush s _ hcp := (busCount_push_pull D hp hlb s (countsFit_nat (Pi1.heights_length hs) hcp.1)).1
+  hpull s _ hcp := (busCount_push_pull D hp hlb s (countsFit_nat (Pi1.heights_length hs) hcp.1)).2
   nrows := 2 ^ D.shape.constraintVars
   cvec := cvecOf D
   ncv := ncvOf

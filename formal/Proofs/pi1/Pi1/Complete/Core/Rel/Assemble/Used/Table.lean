@@ -35,7 +35,7 @@ theorem leafAlg_table_at {R P P' Q za zp wr : E} (hN : R * (P * zp + za) + P' * 
 
 theorem bit_at {rows r b : ℕ} (hrows : rows < 2 ^ 32) (hb : b ≤ r) (hb64 : b < 64) :
     ((List.range (r + 1)).map fun b ↦ eBits (eK rows.toUInt64) b 1)[b]! = if rows.testBit b then 1 else 0 := by
-  rw [list_getElem!_eq, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega)]
+  rw [list_getElem!_eq_getD, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega)]
   simp only [Option.map_some, Option.getD_some]
   rw [Pi1.Ids.eBits_one _ hb64, Pi1.Ids.toNat_eK rows hrows]
 
@@ -85,7 +85,7 @@ theorem activeOf_at (trace : Trace) (t : E) {o rows : ℕ} (hro : trace.shape.ta
     unfold activeOf countBitsE countsE Shape.heights
     rw [List.zip_map', List.map_map, List.zip_map', List.map_map]
     rfl
-  rw [h, list_getElem!_eq, List.getD_eq_getElem?_getD, List.getElem?_map, hro]
+  rw [h, list_getElem!_eq_getD, List.getD_eq_getElem?_getD, List.getElem?_map, hro]
   rfl
 
 /-! ## The relation -/

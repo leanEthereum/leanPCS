@@ -98,9 +98,6 @@ theorem limbSc_eq (x : ℕ × ℕ × ℕ) : limbSc x = Spec.Pi1.Prover.limbBasis
   unfold limbSc
   rcases x with ⟨_ | _ | _ | l, v, o⟩ <;> rfl
 
-theorem getD_take' (l : List E) (n m : ℕ) (h : m < n) : (l.take n).getD m 0 = l.getD m 0 := by
-  simp [List.getD_eq_getElem?_getD, h]
-
 theorem getD_map0 (a : Array E) (f : E → E) (i : ℕ) (hi : i < a.size) : (a.map f).getD i 0 = f (a.getD i 0) := by
   simp [Array.getD_eq_getD_getElem?, hi]
 
@@ -143,7 +140,7 @@ theorem rowTab_eq_rowVal (claim : Combined E) (rm : List E) (p len tw V u i : �
     rw [length_coordsOf, hl1]
     refine Finset.sum_congr rfl fun k _ ↦ congrArg _ (Finset.prod_congr rfl fun m hm ↦ ?_)
     have hm' := Finset.mem_range.mp hm
-    rw [getD_coordsOf _ _ _ hm', getD_take' _ _ _ hm', getD_take' _ _ _ hm',
+    rw [getD_coordsOf _ _ _ hm', Pi1.Ids.take_getD _ hm', Pi1.Ids.take_getD _ hm',
       bitsE_getD_lt u V m hu, bitN_eq, hbits m hm', one_add_bit]
   · simp only [htw, ↓reduceIte]
     rw [eqTable_getD _ _ (by simpa [length_coordsOf] using hi), rowProd_eq hr, eqProd]

@@ -104,39 +104,12 @@ theorem padTo_eq_self {M : Type} [Zero M] (a : Array M) {n : Nat} (h : a.size = 
   refine Array.ext (by simp [Membership.padTo]) fun i h1 h2 ↦ ?_
   simp [Membership.padTo, Array.getD_eq_getD_getElem?]
 
-/-- **The `B` coefficients of values on `V_m` take those values** (`Pi2.Sound.valueAt_setupWords`, for any values). -/
-theorem valueAt_bWords {m : Nat} (h36 : m ≤ extBasis) (vals : Array K) (hv : vals.size = 2 ^ m) {i : Nat}
-    (hi : i < 2 ^ m) :
-    valueAt m (subsetSums m (Spec.Membership.coefficients m 0 vals)).toList i = vals.getD i 0 := by
-  set co := Spec.Membership.coefficients m 0 vals with hco
-  have hcs : co.size = 2 ^ m := by rw [hco, Base.Ntt.coefficients_size, hv]
-  have hB : Base.Ntt.CantorUpTo m := Base.Ntt.cantorUpTo h36
-  have hw : ∀ k < 2 ^ m, (subsetSums m co).toList.getD k 0 = ssF m (fun q ↦ co.getD q 0) k := by
-    intro k hk
-    rw [List.getD_eq_getElem?_getD, Array.getElem?_toList, ← Array.getD_eq_getD_getElem?]
-    exact subsetSums_getD co m k (by rw [hcs]; exact hk)
-  set d : Nat → K := fun l ↦ point (i >>> l) with hd
-  have hval : valueAt m (subsetSums m co).toList i = ∑ j ∈ range (2 ^ m), co.getD j 0 * nBasis m j d := by
-    rw [← bSum_subsetSumsF d m]
-    unfold valueAt bBasis
-    exact sum_congr rfl fun k hk ↦ by rw [hw k (mem_range.mp hk)]
-  have hval2 := Base.Ntt.values_getD_K hB h36 0 co hcs hi
-  rw [hco, Base.Ntt.values_coefficients_K m 0 vals hv, ← hco] at hval2
-  rw [hval, hval2]
-  refine sum_congr rfl fun j _ ↦ ?_
-  rw [mul_comm]
-  congr 1
-  unfold Base.Ntt.X nBasis
-  refine prod_congr rfl fun l hl ↦ ?_
-  rw [zero_add, Base.Ntt.iterate_point hB h36 hi (mem_range.mp hl).le, membership_point_eq]
-  simp only [d, Nat.shiftRight_eq_div_pow]
-
 /-- **`W`'s polynomial takes the witness's words on `V_m`.** -/
 theorem wPoly_eval_omega {m : Nat} (hm : m ≤ extBasis) (w : Array K) {i : Nat} (hi : i < 2 ^ m) :
     (wPoly m w).eval (omega i) = kE ((Membership.padTo w (2 ^ m)).getD i 0) := by
   have hi' : i < 2 ^ extBasis := lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) hm)
   unfold wPoly
-  rw [eval_mlePoly_omega _ _ hi', valueAt_bWords hm _ (by simp [Membership.padTo]) hi]
+  rw [eval_mlePoly_omega _ _ hi', valueAt_subsetSums hm _ (by simp [Membership.padTo]) hi]
 
 /-- **`W`'s polynomial is the novel-basis polynomial of the witness's novel coefficients.** -/
 theorem wPoly_eq {m : Nat} (hm : m ≤ extBasis) (w : Array K) :

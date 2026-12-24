@@ -176,7 +176,7 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
   intro trace program publicInput hF hD c beta gamma t hb
   have hD' := hD
   obtain ⟨shape, hs, hsh, hslm, hslb⟩ := hD
-  have hheapEq := heap_congr hsh hslm hslb
+  have hheapEq := heap_congr hslm hslb hsh
   obtain ⟨hh2, hh30, hblk⟩ := deployed_heap hs
   rw [← hheapEq] at hh2 hh30 hblk
   have hsz := deployed_sizes hs
@@ -243,7 +243,7 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
       rw [hrel]
       obtain ⟨hal, hr, -⟩ := hblk b hbm
       exact unused_rel trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH (by omega) hbm hu hal hr t
-        fun l hl ↦ by rw [list_getElem!_eq]; exact hdig l (by omega)
+        fun l hl ↦ by rw [list_getElem!_eq_getD]; exact hdig l (by omega)
     · exact P.used trace program publicInput c beta gamma t heap hF hD' hb hH (b, i) hbi hu
   · -- the constraint chunks
     rw [h]

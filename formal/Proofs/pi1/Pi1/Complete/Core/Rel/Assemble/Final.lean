@@ -39,7 +39,7 @@ theorem hvalue_of (trace : Trace) (program : Spec.KeccakVm.Program) (c beta gamm
 theorem usedFacts_of {trace : Trace} (hD : DeployedSizes trace) {b : Block} (hb : b ∈ trace.shape.heap.blocks)
     (hu : b.leaves ≠ .unused) : UsedFacts trace b := by
   obtain ⟨shape, hs, hsh, hslm, hslb⟩ := hD
-  have heq := heap_congr hsh hslm hslb
+  have heq := heap_congr hslm hslb hsh
   obtain ⟨hh2, hh30, hblk⟩ := deployed_heap hs
   rw [← heq] at hh2 hh30 hblk
   obtain ⟨hal, hr, hr'⟩ := hblk b hb

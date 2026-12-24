@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The bridge `zbDeg` of `Pi1.Ids.Build`.
 module
 
+public import Pi1.Basic
 public import Pi1.Ids.Model
 
 @[expose] public section
@@ -31,9 +32,6 @@ theorem natDegree_yP_le (a : Array (Array K)) (l : ℕ) : (yP a l).natDegree ≤
   obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hp
   refine (natDegree_C_mul_le _ _).trans ((natDegree_X_pow_le _).trans ?_)
   exact Nat.pow_le_pow_right (by norm_num) (List.mem_range.mp hm).le
-
-theorem size_coordinateFunctionals (r : ℕ) : (coordinateFunctionals r).size = r := by
-  simp [coordinateFunctionals]
 
 /-- **`zbDeg`**: `Z_bad` has degree at most `2 · 2^r`, `r` `SHA3`'s height. -/
 theorem zb_natDegree_le (D : Dep) (fd : Done) :

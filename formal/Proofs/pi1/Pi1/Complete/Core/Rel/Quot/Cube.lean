@@ -196,12 +196,6 @@ theorem shift_spec (delta : Array K) (folded : Array E) {e : ℕ} (hsz : folded.
       simp only [Bool.false_eq_true, ↓reduceIte, zero_add]
       ring
 
-theorem log2Ceil_pow (r : ℕ) : Spec.Pi1.log2Ceil (2 ^ r) = r := by
-  have h1 := le_pow_log2Ceil (2 ^ r)
-  have h2 := log2Ceil_le (le_refl (2 ^ r))
-  have : r ≤ Spec.Pi1.log2Ceil (2 ^ r) := (Nat.pow_le_pow_iff_right (by norm_num)).mp h1
-  omega
-
 theorem shiftedCube_eq (values : Array E) (delta : Array K) (e : ℕ) :
     shiftedCube values delta e = (List.range e).foldl (shiftStep delta)
       ((List.range (Spec.Pi1.log2Ceil values.size - e)).reverse.foldl (topStep delta e) values) := rfl

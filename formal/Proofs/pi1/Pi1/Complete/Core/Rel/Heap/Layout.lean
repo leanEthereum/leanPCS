@@ -2,6 +2,7 @@
 -- them.
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.Heap.Tree
 
 /-!
@@ -57,16 +58,6 @@ theorem fold_total (l : List (Leaves × Nat)) (a : Nat) :
     refine (ih _).trans ?_
     simp [totalOf, Nat.add_assoc]
 
-/-- `v ≤ 2 ^ log2Ceil v`. -/
-theorem log2Ceil_spec (v : Nat) : v ≤ 2 ^ log2Ceil v := by
-  unfold log2Ceil
-  split
-  · rename_i h; have : (1 : Nat) ≤ 2 ^ 0 := le_rfl; omega
-  · rename_i h
-    have := Nat.lt_log2_self (n := v - 1)
-    rw [pow_succ]
-    omega
-
 /-- The sorted used blocks of a shape. -/
 def heapSorted (s : Shape) : List (Leaves × Nat) := sortedOf s.logMemory s.logBytecode s.heights
 
@@ -84,7 +75,7 @@ theorem heap_eq (s : Shape) :
   simp only [fold_total, fold_used, Nat.zero_add, List.nil_append]
 
 /-- The used leaves fit below `heapBase`. -/
-theorem heapTotal_le (s : Shape) : heapTotal s ≤ heapBase s := log2Ceil_spec _
+theorem heapTotal_le (s : Shape) : heapTotal s ≤ heapBase s := le_pow_log2Ceil _
 
 /-- The sorted used blocks are the unsorted ones, permuted. -/
 theorem sortedOf_perm (lm lb : Nat) (heights : List Nat) : (sortedOf lm lb heights).Perm (usedOf lm lb heights) :=

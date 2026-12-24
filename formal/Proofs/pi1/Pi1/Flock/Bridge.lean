@@ -74,7 +74,7 @@ theorem structuredTerminal_eq (zSkip : Option E) (rowLow chiIn chiInPrime s : Li
       | (with_reducible refine esum_map_congr2 _ _ _ _ (by with_unfolding_all rfl) fun i hi ↦ ?_
          simp only [List.mem_range, List.mem_filter] at hi
          have := source_fst_lt i
-         simp (disch := omega) only [ite_of, source_eq', rcBits_eq', ite_bnot])
+         simp (disch := omega) only [ite_of, source_eq, rcBits_eq', ite_bnot])
       | with_reducible apply add_congr'
       | with_reducible apply mul_congr'
       | (split <;> rename_i h <;> simp only [h, ↓reduceIte])

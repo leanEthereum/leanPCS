@@ -180,7 +180,7 @@ theorem chunkTerms_sum {L : List (Nat × Nat)} (st : Stacks) (layout : StackLayo
   | (e, c) :: l, hl, terms, sum, factor, h => by
     have e1 : chunkTerms w ((e, c) :: l) (terms, factor) =
         chunkTerms w l (terms.push (term (.constraintQuotient c) (w.take e) factor), factor * w.getD e 0) := by
-      rw [← list_getElem!_eq]
+      rw [← list_getElem!_eq_getD]
       rfl
     have e2 : chunkSum layout words w ((e, c) :: l) (sum, factor) =
         chunkSum layout words w l (sum + factor * mleLimbs layout words (.constraintQuotient c) w,

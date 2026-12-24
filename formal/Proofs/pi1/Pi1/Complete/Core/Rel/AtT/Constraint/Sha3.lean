@@ -1,8 +1,10 @@
 -- New here: `SHA3`'s part of `Q_W` against the verifier's read, at `t` (completeness).
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Honest
 public import Pi1.Complete.Core.Rel.Quot.PartSha3
+import Base.Facts
 
 /-!
 # `SHA3`'s part at `t`
@@ -28,12 +30,6 @@ open Pi1.Complete.Core.Quot (colP memPoly partNum jumpNum counterNum Yl Ypoly cu
 
 /-! ## The coordinates at `t` -/
 
-theorem iterate_square (x : E) : ∀ m : ℕ, (fun y : E ↦ y * y)^[m] x = x ^ (2 ^ m)
-  | 0 => by simp
-  | m + 1 => by
-    rw [Function.iterate_succ_apply', iterate_square x m, pow_succ, pow_mul]
-    ring
-
 /-- The Frobenius list `t, t², t⁴, …` of `count` terms. -/
 theorem successorsTakeE_square (x : E) (count : ℕ) :
     successorsTakeE x (fun y ↦ y * y) count = (List.range count).map fun m ↦ x ^ (2 ^ m) := by
@@ -42,7 +38,7 @@ theorem successorsTakeE_square (x : E) (count : ℕ) :
   · subst h; rfl
   · rw [foldl_succ_fst (fun y : E ↦ y * y)]
     simp only [Array.toList_append, List.nil_append]
-    exact List.map_congr_left fun m _ ↦ iterate_square x m
+    exact List.map_congr_left fun m _ ↦ Base.iterate_square x m
 
 theorem sum_zip_map (row : List K) : ∀ (f : ℕ → E) (n : ℕ),
     ((row.zip ((List.range n).map f)).map fun p ↦ ofK p.1 * p.2).sum =
@@ -71,7 +67,7 @@ theorem sum_filter_of_zero {α : Type} (P : α → Bool) (f : α → E) (h : ∀
 /-- **The verifier's coordinate `l` at `t`** is `Y_l(t)`. -/
 theorem coordinatesAtE_getD (t : E) {r l : ℕ} (hl : l < r) :
     (coordinatesAtE t (coordinateFunctionals r)).getD l 0 = (Yl r l).eval t := by
-  have hsize := Pi1.Complete.Core.Quot.size_coordinateFunctionals r
+  have hsize := size_coordinateFunctionals r
   unfold coordinatesAtE Yl Ypoly
   rw [successorsTakeE_square, List.getD_eq_getElem?_getD, List.getElem?_map, Array.getElem?_toList,
     Array.getElem?_eq_getElem (by omega), Option.map_some, Option.getD_some, KeccakFlock.Terminal.esum_eq,
@@ -188,19 +184,16 @@ theorem slotAt_eq (s : StackWords) (z : Array K) (j : ℕ) (y : List E) {r : ℕ
     slotAt s j y = Quot.mleE (fun k ↦ ofK (z.getD ((k <<< qflockRowBits) ||| j) 0)) r (fun l ↦ y.getD l 0) := by
   unfold slotAt
   simp only
-  rw [hq, hz, Values.log2Ceil_pow, hy,
+  rw [hq, hz, log2Ceil_pow, hy,
     show r + qflockRowBits - (r + qflockRowBits - r) = r by omega,
     show r + qflockRowBits - r = qflockRowBits by omega, Values.mleB_eq]
-  rw [Array.size_ofFn, Values.log2Ceil_pow, ← hy, List.take_length,
+  rw [Array.size_ofFn, log2Ceil_pow, ← hy, List.take_length,
     Values.mleE_eq y _ (by rw [Array.size_map, Array.size_ofFn])]
   unfold Quot.mleE
   refine Finset.sum_congr rfl fun k hk ↦ ?_
   have hk' : k < 2 ^ y.length := Finset.mem_range.mp hk
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_ofFn]
   simp only [hk', ↓reduceDIte, Option.map_some, Option.getD_some]
-
-theorem length_coordinatesAtE (t : E) (fs : Array (Array K)) : (coordinatesAtE t fs).length = fs.size := by
-  unfold coordinatesAtE; simp
 
 /-- A lane's offset as the verifier adds it is the prover's constant. -/
 theorem offsetE_eq (offset : UInt64) : offsetE offset = ofK (K.ofLane offset) := by
@@ -238,7 +231,7 @@ theorem cube_eq_slots (s : StackWords) (part : ConstraintPart) (z : Array K) (t 
       (part.copies.map fun cp ↦ cp.1 *
         (slotAt s cp.2.2.1 (coordinatesAtE t (coordinateFunctionals r)) + offsetE cp.2.2.2)).sum := by
   have hylen : (coordinatesAtE t (coordinateFunctionals r)).length = r := by
-    rw [length_coordinatesAtE, Quot.size_coordinateFunctionals]
+    rw [length_coordinatesAtE, size_coordinateFunctionals]
   have hv : ∀ k < 2 ^ r, (rowsTableOf part z).getD k 0 = (part.copies.map fun cp ↦ cp.1 *
       (ofK (z.getD ((k <<< qflockRowBits) ||| cp.2.2.1) 0) + ofK (K.ofLane cp.2.2.2))).sum :=
     fun k hk ↦ rowsTableOf_getD part z (by rw [hpr]; exact hk)
@@ -267,7 +260,7 @@ theorem tableNum_eq_sha3Num (st : Stacks) (shape : Shape) (gamma t : E) (w : Lis
   have hsj : opSha3 ≠ opJump := by decide
   set r := shape.heights.getD table.opcode 0 with hr
   set y := coordinatesAtE t (coordinateFunctionals r) with hy
-  have hylen : y.length = r := by rw [hy, length_coordinatesAtE, Quot.size_coordinateFunctionals]
+  have hylen : y.length = r := by rw [hy, length_coordinatesAtE, size_coordinateFunctionals]
   have hpt : (partOf shape gamma table p).t = table.opcode := partOf_t shape gamma table p
   have hpr : (partOf shape gamma table p).r = r := partOf_r shape gamma table p
   have hpj : (partOf shape gamma table p).jump = none := by unfold partOf; simp [hs, hsj]

@@ -76,7 +76,7 @@ theorem new_blocks (columns : List (Column × ℕ × Bool)) :
     · exact h
   · have h := fold_inside (piecesOf columns) ([], 0) (by simp) b (by rw [hR]; exact hb)
     rw [hR] at h
-    have h2 := le_two_pow_log2Ceil (max total 2) (le_max_right _ _)
+    have h2 := le_pow_log2Ceil (max total 2)
     have h3 : 2 ^ Spec.Pi1.log2Ceil (max total 2) ≤
         2 ^ max (Spec.Pi1.log2Ceil (max total 2)) minVariables :=
       Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)

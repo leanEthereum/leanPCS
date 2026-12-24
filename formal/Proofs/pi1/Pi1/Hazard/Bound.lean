@@ -76,7 +76,7 @@ theorem hazardExperiment_cost {deployment : Deployment} (hd : deployment.shape �
   · unfold contractIvWith
     refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (always_keccak256With_length _) fun iv hiv ↦ ?_
     · simp only [List.length_append, length_commitment_bytes, shapeBytes, List.length_map,
-        Pi1.Sound.Inst.heights_length hd, List.length_cons, List.length_nil, Deployment.programIv]
+        Pi1.heights_length hd, List.length_cons, List.length_nil, Deployment.programIv]
       decide
     exact Pi1.Sound.cost_map _ (relsWith_cost hd (hnf _) hiv h32 _)
   · exact trivial
@@ -147,7 +147,7 @@ theorem c2Round_le {shape : Shape} (hs : shape ∈ shapes) : c2Round shape + 2 �
   omega
 
 theorem validate_of {shape : Shape} (hs : shape ∈ shapes) : shape.validate = true := by
-  rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl <;> decide +kernel
+  rcases Pi1.shape_cases hs with rfl | rfl <;> decide +kernel
 
 /-- **The merge hazard's bound**, given `reduceRels = nfRels` at valid shapes: at the reference shapes, an adversary
 of at most `Q` calls of `π`, `π⁻¹` hits the merge hazard in `hazardExperiment` with probability at most

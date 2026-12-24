@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import Pi1.Basic
 public import Pi1.Ids.BFlock
 public import Pi1.Ids.WMle
 public import Pi1.Sound.Link.Shapes
@@ -278,13 +279,6 @@ theorem fold_proj : ∀ (P : List (Column × ℕ × ℕ)) (acc : List (Column ×
     obtain ⟨c, l, v⟩ := x
     simp [blkStep]
 
-theorem le_two_pow_log2Ceil (n : ℕ) (h : 2 ≤ n) : n ≤ 2 ^ Spec.Pi1.log2Ceil n := by
-  unfold Spec.Pi1.log2Ceil
-  have hn : ¬ n ≤ 1 := by omega
-  simp only [hn, ↓reduceIte]
-  have := Nat.lt_log2_self (n := n - 1)
-  omega
-
 /-- `C1`'s pieces before the sort. -/
 def c1Pieces (S : Shape) : List (Column × ℕ × ℕ) :=
   (c1Columns S).flatMap fun (column, vars, eValued) ↦
@@ -375,7 +369,7 @@ theorem qfBlock (D : Dep) : QfBlock D := by
   · rw [hoff, hL, hnew.2]
     have h := fold_inside (piecesOf (c1Columns D.shape)) ([], 0) (by simp) _ (by rw [hR]; exact hbmem)
     rw [hR] at h
-    have h2 := le_two_pow_log2Ceil (max total 2) (le_max_right _ _)
+    have h2 := le_pow_log2Ceil (max total 2)
     have h3 : 2 ^ Spec.Pi1.log2Ceil (max total 2) ≤ 2 ^ max (Spec.Pi1.log2Ceil (max total 2)) minVariables :=
       Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
     have h4 : total ≤ max total 2 := le_max_left _ _

@@ -43,7 +43,7 @@ theorem traceSizes_of {shape : Shape} {program : Program} {publicInput : Spec.By
     rw [← heights_of_fits hfit, ← hc, List.map_map, List.getD_eq_getElem _ _ (by simpa using ht')]
     simp [Array.getD, ht']
   have hrowsle : ∀ t < nTables, (sf.rows.getD t #[]).size ≤ 2 ^ shape.heights.getD t 0 := by
-    intro t ht; rw [hsizeT t ht]; exact le_two_pow_log2Ceil _
+    intro t ht; rw [hsizeT t ht]; exact le_pow_log2Ceil _
   refine ⟨?_, ?_, ?_, hheights, by rw [hshape], by rw [hshape], rfl⟩
   · unfold Shape.validate at hval ⊢
     rw [hheights]

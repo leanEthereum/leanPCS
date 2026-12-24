@@ -133,7 +133,7 @@ theorem heapGood_bench8 : HeapGood Data.bench8 := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> (try unfold blockKinds) <;> rw [Pi1.Sound.Link.heap_bench8] <;> decide +kernel
 
 theorem heapGood_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) : HeapGood S := by
-  rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl
+  rcases Pi1.shape_cases hs with rfl | rfl
   · exact heapGood_reference
   · exact heapGood_bench8
 

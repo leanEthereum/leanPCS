@@ -1,6 +1,7 @@
 module
 
 public import Membership.Zk.W.Cancel
+import LeanVM.ToMathlib.List
 
 /-!
 # `W`'s conditions outside leanPCS's bad challenges
@@ -53,10 +54,6 @@ theorem wHides_hidingPoint {n : ℕ} (hn : 6 ≤ n) : wHides (hidingPoint n) = t
   · simp only [hidingPoint, Vector.toList_replicate, List.all_eq_true, List.mem_replicate]
     rintro x ⟨-, rfl⟩
     exact h1
-
-private theorem getD_mem {l : List E} {i : ℕ} (h : i < l.length) : l.getD i 0 ∈ l := by
-  rw [List.getD_eq_getElem _ _ h]
-  exact List.getElem_mem h
 
 /-- A list with two elements that satisfy `q` has two positions that do. -/
 private theorem exists_two_pos {L : List E} {q : E → Bool} (h : 2 ≤ (L.filter q).length) :
@@ -115,11 +112,11 @@ theorem wconds_of_not_bad {e : ℕ} (he : 12 ≤ e) (he' : e + 7 ≤ 64) (p : Ve
   have hbase := conds_of_not_bad (by omega) he' p (hides_of_wHides (by omega) hp) αs z hα hz
     hαK hzK Q hQ hbad
   have hαK' : ∀ b : Fin 6, αs.getD b 0 ∉ Set.range (algebraMap K E) := fun b ↦
-    notMem_range_of_inK_eq_false (hαK _ (getD_mem (by have := b.2; omega)))
+    notMem_range_of_inK_eq_false (hαK _ (List.getD_mem (by have := b.2; omega)))
   have hzK' : ∀ k : Fin (e + 7), z.getD k 0 ∉ Set.range (algebraMap K E) := fun k ↦
-    notMem_range_of_inK_eq_false (hzK _ (getD_mem (by have := k.2; omega)))
+    notMem_range_of_inK_eq_false (hzK _ (List.getD_mem (by have := k.2; omega)))
   have hp1 : ∀ k : Fin (e + 5), p.toList.getD k 0 ≠ 1 := fun k ↦
-    ne_one_of_wHides hp (getD_mem (by simp))
+    ne_one_of_wHides hp (List.getD_mem (by simp))
   unfold Bad at hbad
   simp only [not_or, not_exists] at hbad
   obtain ⟨h1, h2, h3⟩ := hbad

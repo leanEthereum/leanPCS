@@ -21,6 +21,7 @@ product times `s Z'(s)`) vanishes, and otherwise `some (claims I)` (`claimsAt_eq
 namespace Membership.Contract
 
 open Spec Spec.Membership LeanVM.Parameters Base.Evm Program
+open Membership.Claims (pinPoints_length)
 
 /-! ## The verifier's formulas, named -/
 
@@ -197,15 +198,13 @@ theorem stageA_spec (I : Vals) (hI : LeafOK data I) : Holds (stageA leaves₀) (
   · rw [hzeta, hW 23 (by norm_num)]; simp only [leaves₀]; rw [hI.sp]; rfl
   · rw [hdd, hDu, hDv]; rfl
 
-theorem length_pinPoints : pinPoints.length = 11 := by rw [pinPoints_eq]; rfl
-
 theorem pinPoints_map (I : Vals) : pinPoints.map (fun p ↦ I.s + ofK p) =
     (List.range 11).map (fun k ↦ I.s + ofK (pinPoints.getD k 0)) := by
-  apply List.ext_getElem (by simp [length_pinPoints])
+  apply List.ext_getElem (by simp [pinPoints_length])
   intro k h1 h2
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show k < pinPoints.length by simpa using h1)]
 
-theorem length_den (I : Vals) : (den I).length = 37 := by simp [den, length_pinPoints]
+theorem length_den (I : Vals) : (den I).length = 37 := by simp [den, pinPoints_length]
 
 theorem stageB_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data I A) :
     Holds (stageB leaves₀ A) (BOK data I) := by
@@ -285,33 +284,33 @@ theorem prod_take_eq (l : List Nat) (i : Nat) (hi : i ≤ l.length) :
 
 theorem den_w (I : Vals) (k : Nat) (hk : k < 23) : (den I).getD k 0 = 1 + wk I k := by
   unfold den
-  rw [List.getD_append _ _ _ _ (by simp [length_pinPoints]; omega),
+  rw [List.getD_append _ _ _ _ (by simp [pinPoints_length]; omega),
     List.getD_append _ _ _ _ (by simp; omega), List.getD_append _ _ _ _ (by simp; omega)]
   simp [List.getD_eq_getElem?_getD, hk]
 
 theorem den_23 (I : Vals) : (den I).getD 23 0 = 1 + zeta I := by
   unfold den
-  rw [List.getD_append _ _ _ _ (by simp [length_pinPoints]), List.getD_append _ _ _ _ (by simp),
+  rw [List.getD_append _ _ _ _ (by simp [pinPoints_length]), List.getD_append _ _ _ _ (by simp),
     List.getD_append_right _ _ _ _ (by simp)]
   simp
 
 theorem den_24 (I : Vals) : (den I).getD 24 0 = zeta I + dd I := by
   unfold den
-  rw [List.getD_append _ _ _ _ (by simp [length_pinPoints]), List.getD_append _ _ _ _ (by simp),
+  rw [List.getD_append _ _ _ _ (by simp [pinPoints_length]), List.getD_append _ _ _ _ (by simp),
     List.getD_append_right _ _ _ _ (by simp)]
   simp
 
 theorem den_pin (I : Vals) (k : Nat) (hk : k < 11) :
     (den I).getD (25 + k) 0 = I.s + ofK (pinPoints.getD k 0) := by
   unfold den
-  rw [List.getD_append _ _ _ _ (by simp [length_pinPoints]; omega),
+  rw [List.getD_append _ _ _ _ (by simp [pinPoints_length]; omega),
     List.getD_append_right _ _ _ _ (by simp), pinPoints_map]
   simp [List.getD_eq_getElem?_getD, hk]
 
 theorem den_conic (I : Vals) : (den I).getD 36 0 = 1 + I.t + I.s := by
   unfold den
-  rw [List.getD_append_right _ _ _ _ (by simp [length_pinPoints])]
-  simp [length_pinPoints]
+  rw [List.getD_append_right _ _ _ _ (by simp [pinPoints_length])]
+  simp [pinPoints_length]
 
 /-- The pins' fold step on the graph is the verifier's. -/
 theorem pinStep_spec (I : Vals) (hI : LeafOK data I) (pinInv : Nat → Nat)

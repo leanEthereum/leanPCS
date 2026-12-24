@@ -53,7 +53,7 @@ set_option maxRecDepth 100000 in
 theorem c1Single_bench8 : C1Single Data.bench8 := c1Single_of_b (by decide +kernel)
 
 theorem c1Single_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) : C1Single S := by
-  rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl
+  rcases Pi1.shape_cases hs with rfl | rfl
   · exact c1Single_reference
   · exact c1Single_bench8
 
@@ -63,14 +63,14 @@ def SmallShape (S : Shape) : Prop :=
     S.heap.h ≤ 32 ∧ 1 ≤ S.logMemory
 
 theorem smallShape_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) : SmallShape S := by
-  rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl
+  rcases Pi1.shape_cases hs with rfl | rfl
   · refine ⟨by decide, by decide, by decide, by decide +kernel, ?_, by decide⟩
     rw [Pi1.Sound.Link.heap_reference]; decide +kernel
   · refine ⟨by decide, by decide, by decide, by decide +kernel, ?_, by decide⟩
     rw [Pi1.Sound.Link.heap_bench8]; decide +kernel
 
-theorem tables_getD_opcode : ∀ t ∈ tables, tables.getD t.opcode default = t := by
-  intro t ht
+/-- A table of `tables` sits at its opcode. -/
+theorem tables_getD_opcode {t : Table} (ht : t ∈ tables) : tables.getD t.opcode default = t := by
   simp only [tables, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
@@ -84,7 +84,7 @@ theorem c1_absent (S : Shape) (o i : ℕ) (hi : (tables.getD o default).width �
   · exact Column.noConfusion he
   · simp only [Column.table.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
-    rw [tables_getD_opcode t ht] at hi
+    rw [tables_getD_opcode ht] at hi
     omega
   · exact Column.noConfusion he
   · exact Column.noConfusion he

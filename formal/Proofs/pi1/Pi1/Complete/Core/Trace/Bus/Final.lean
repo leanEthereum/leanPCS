@@ -68,7 +68,7 @@ theorem rowValues_placed (sf : TraceState) (hn : sf.rows.size = nTables)
     rw [hhdef, ← hh]
     simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?, hrows,
       Array.getElem?_eq_getElem (show t < sf.rows.size by rw [hn]; exact ht)]
-  have hle : rows.size ≤ 2 ^ h := by rw [hh']; exact le_two_pow_log2Ceil _
+  have hle : rows.size ≤ 2 ^ h := by rw [hh']; exact le_pow_log2Ceil _
   have hlen : (activePositions rows.size h).length = rows.size := length_activePositions hle
   have hkl : k < (activePositions rows.size h).length := by rw [hlen]; exact hk
   have hget : (activePositions rows.size h).getD k 0 = (activePositions rows.size h)[k] := by
@@ -112,7 +112,7 @@ theorem placed_perm (sf : TraceState) (hn : sf.rows.size = nTables)
     rw [hhdef, ← hh]
     simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?, hrows,
       Array.getElem?_eq_getElem (show t < sf.rows.size by rw [hn]; exact ht)]
-  have hle : rows.size ≤ 2 ^ h := by rw [hh']; exact le_two_pow_log2Ceil _
+  have hle : rows.size ≤ 2 ^ h := by rw [hh']; exact le_pow_log2Ceil _
   have hlen : (activePositions rows.size h).length = rows.size := length_activePositions hle
   have hrowsT : (traceOfState shape program publicInput witness sf).shape.tableRows.getD t 0 = rows.size := by
     simp [traceOfState, List.getD_eq_getElem?_getD, hrows, Array.getD_eq_getD_getElem?,

@@ -164,7 +164,7 @@ theorem setup_fits : 2 ^ (shape.logBytecode + 4) ≤ 2 ^ (setupShape shape).n :=
   unfold setupShape
   rw [setupLayout_gen shape hlm]
   refine le_trans ?_ (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))
-  refine le_trans ?_ (Pi1.Complete.Core.HeapProof.log2Ceil_spec _)
+  refine le_trans ?_ (Pi1.le_pow_log2Ceil _)
   have h : 2 ^ (shape.logBytecode + 4) ≤ 0 + 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory := by
     rw [Nat.zero_add]
     exact Nat.le_add_right _ _

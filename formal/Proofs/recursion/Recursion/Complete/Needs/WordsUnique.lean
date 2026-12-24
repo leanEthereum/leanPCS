@@ -15,7 +15,7 @@ witness when `A` answers no two tagged SHAKE256-320 messages alike (`ShakeInj`):
 honest trees have one root are equal (`underRoot_unique`). The root's tree gives the leaves (`levelsOf_inj`,
 `rootOf_inj`), the leaves the level-`0` word's rows, the rows the words (`stackWordFast_inj`: each lane's additive
 transform undone stage by stage on its first `2^κ` positions, `nttStage_inj`), and the words the witness
-(`Pi2.Complete.valueAt_subsetSums`).
+(`Pi2.Sound.valueAt_subsetSums`).
 -/
 
 @[expose] public section
@@ -318,9 +318,9 @@ theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.l
   -- The words are the witnesses' `B` coefficients; their values on `V_m` are the witnesses.
   have hval : ∀ i < 2 ^ c.logN, w₁.getD i 0 = w₂.getD i 0 := by
     intro i hi
-    have e₁ := Pi2.Complete.valueAt_subsetSums c.logN h36 (Spec.Membership.padTo w₁ (2 ^ c.logN))
+    have e₁ := Pi2.Sound.valueAt_subsetSums h36 (Spec.Membership.padTo w₁ (2 ^ c.logN))
       (by rw [Spec.Membership.padTo, Array.size_ofFn]) hi
-    have e₂ := Pi2.Complete.valueAt_subsetSums c.logN h36 (Spec.Membership.padTo w₂ (2 ^ c.logN))
+    have e₂ := Pi2.Sound.valueAt_subsetSums h36 (Spec.Membership.padTo w₂ (2 ^ c.logN))
       (by rw [Spec.Membership.padTo, Array.size_ofFn]) hi
     have hW : (wWordsOf c w₁).toList = (wWordsOf c w₂).toList := by
       have hsz : ∀ w : Array K, (wWordsOf c w).size = 2 ^ c.logN := fun w ↦ by

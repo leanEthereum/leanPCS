@@ -11,6 +11,7 @@ public import Base.Field.KernelMul
 vanishing on `R' = span(β₁ … β₂₂)`) evaluated by the kernel with `K`'s product on the lanes' values
 (`Base.KernelMul`): `eliminate` and `rowsVanishing` are written again over a product and an inverse taken as
 arguments (`eliminateWith`, `rowsVanishingWith`), equal to the statement's at `(· * ·)` and `(·⁻¹)`.
+Also the pinned points' count (`pinPoints_length`).
 -/
 
 @[expose] public section
@@ -88,6 +89,9 @@ theorem tau_system : ∀ j < 23, 1 ≤ j →
       mulNat (if k ≤ j then betaAt (j - k) else 0) (K.ofLane (tauWords.getD k 0))).sum = 0 := by
     decide +kernel
   simpa only [mul_eq_mulNat] using h
+
+/-- There are `11` pinned points, one a public row (`publicRows`). -/
+theorem pinPoints_length : pinPoints.length = 11 := by simp [pinPoints, publicRows, publicWords]
 
 end Membership.Claims
 

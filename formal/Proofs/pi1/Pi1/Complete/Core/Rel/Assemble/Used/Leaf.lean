@@ -89,7 +89,6 @@ theorem leaf_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh 
   set q := c2Leaf trace program alphas beta heap b with hqdef
   obtain ⟨hdesc, hcover, hle⟩ := chunks_spec q.count
   have hsum := sum_chunks_le q.count
-  have hzero := zero_of_fits hholds hfits
   have hn : ∀ e ∈ chunks q.count, e < n := fun e he ↦ by have := hle e he; omega
   have hN : ∀ e ∈ chunks q.count, e ≤ 36 := fun e he ↦ by have := hle e he; omega
   have hs36 : ((chunks q.count).map (2 ^ ·)).sum ≤ 2 ^ 36 :=
@@ -117,14 +116,15 @@ theorem leaf_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh 
     rw [c2_column, read_heap]
     unfold c2HeapNovel blockR
     exact novelE_mixed hh hr hal hin heap hF.size t fun l hl ↦ by
-      rw [list_getElem!_eq]; exact getD_digitsE t (by omega)
+      rw [list_getElem!_eq_getD]; exact getD_digitsE t (by omega)
   unfold RelationHolds
   rw [List.map_cons, List.sum_cons, termValue_term _ _ (fun _ h ↦ by cases h)]
   show pull * columnAt (stOf trace program z alphas beta gamma heap .c2) .heap _ + _ = _
   rw [hheap]
   generalize chunks q.count = cs at hdesc hn hN hs36 hcover hread ⊢
   rw [quotientTerms_eval' (stOf trace program z alphas beta gamma heap) (fun c ↦ .leafQuotient i c) cs t scale
-    (fun a ↦ q.novel.getD a 0) hdesc hn hN hs36 (fun a ha ↦ hzero a (hcover.trans ha)) hread]
+    (fun a ↦ q.novel.getD a 0) hdesc hn hN hs36
+    (fun _ ha ↦ QuotHonest.getD_zero_of_fits hholds hfits (hcover.trans ha)) hread]
   exact halg
 
 end Rel

@@ -68,7 +68,7 @@ theorem pulled_length_le (trace : Trace) (program : Spec.KeccakVm.Program)
 /-- The deployed shapes' heights are at most `16`, their memory at most `2^20` cells, their bytecode `2^18`. -/
 theorem shape_small {S : Shape} (hS : S ∈ shapes) :
     (∀ t < nTables, S.heights.getD t 0 ≤ 16) ∧ S.logMemory ≤ 20 ∧ S.logBytecode ≤ 18 := by
-  rcases Pi1.Sound.Inst.shape_cases hS with rfl | rfl
+  rcases Pi1.shape_cases hS with rfl | rfl
   · refine ⟨fun t ht ↦ ?_, by decide, by decide⟩
     have : t < 6 := ht
     interval_cases t <;> decide +kernel
@@ -86,7 +86,7 @@ theorem pulled_length_le_of_shape {S : Shape} (hS : S ∈ shapes) (trace : Trace
 
 /-- The count of `t`'s digits at the deployed shapes: at most `26`. -/
 theorem tDigits_le {S : Shape} (hS : S ∈ shapes) : Core.tDigits S ≤ 26 := by
-  rcases Pi1.Sound.Inst.shape_cases hS with rfl | rfl
+  rcases Pi1.shape_cases hS with rfl | rfl
   · rw [Core.tDigits, Pi1.Sound.Link.heap_reference]; decide +kernel
   · rw [Core.tDigits, Pi1.Sound.Link.heap_bench8]; decide +kernel
 

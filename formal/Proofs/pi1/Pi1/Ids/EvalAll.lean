@@ -47,7 +47,7 @@ theorem isPt_table (hlen : (tables.map tableReadsE).sum ≤ vals.length) (o : �
   obtain ⟨c0, hc0⟩ := List.exists_mem_of_ne_nil _ (sentColumns_ne o ho)
   obtain ⟨v0, hv0⟩ := tablePartE_sentRel _ hlin (D.shape.heights.getD (tables.getD o default).opcode 0)
     (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t) v hv1 c0 hc0
-  have hr : _ ∈ relsAt D s ch fd t vals := mem_main (by
+  have hr : _ ∈ relsAt D s ch fd t vals := mem_relsAt_of_main (by
     rw [mOf_relations]
     have h' : _ ∈ (tfOf D ch t vals).2 := hv3 _ hv0
     exact Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl
@@ -60,7 +60,7 @@ omit H in
 /-- The memory's digits are a point of `C1`'s relations. -/
 theorem isPt_memory : IsPt D s ch fd t vals .c1 ((wOf D.shape t).take D.shape.logMemory) := by
   have hr : (⟨[term (.memory 3) ((wOf D.shape t).take D.shape.logMemory) 1], (restOf vals).getD 0 0⟩ : Relation E) ∈
-      relsAt D s ch fd t vals := mem_main (by rw [mOf_relations]; simp)
+      relsAt D s ch fd t vals := mem_relsAt_of_main (by rw [mOf_relations]; simp)
   exact isPt_of hr (by simp [term, Column.commitment]) (List.mem_singleton_self _)
 
 /-- **A slot at `y(t)`**, off `Z_bad`'s roots, where `y(t)` is a point of `C1`'s relations: `q_flock`'s claim at
@@ -100,7 +100,7 @@ theorem wP_eval (hE : EvalShape D)
     right
     set CR := constraintRelationE D.shape (tfOf D ch t vals).1.toList (publicWords s.1) (ch.getD 2 0) t
       (wOf D.shape t) ((restOf vals).getD 6 0) with hCR
-    have hcr : CR ∈ relsAt D s ch fd t vals := mem_main (by rw [mOf_relations]; simp [hCR])
+    have hcr : CR ∈ relsAt D s ch fd t vals := mem_relsAt_of_main (by rw [mOf_relations]; simp [hCR])
     have hct := constraintRelationE_cterms D.shape (tfOf D ch t vals).1.toList (publicWords s.1) (ch.getD 2 0) t
       (wOf D.shape t) ((restOf vals).getD 6 0)
     have hold := H.of hcr .c1 fun tm htm ↦ ⟨(hct tm htm).1, (hct tm htm).2.1⟩

@@ -16,7 +16,8 @@ public import Base.Kc3.Cantor
 `Spec.Membership.beta` (`crates/membership/quotient/src/domain.rs`, `beta_ext`) is a Cantor basis (`isCantorBasis`, by
 kernel evaluation; `cB`), so `point` is injective below `2^36` (`point_injOn'`) and `point n` is the sum of the basis
 vectors at `n`'s bits (`point_eq_cB`). `cubeIdx b = Σ_{b k} 2^k`, the number whose bits are `b`, and its inverse
-`bitsOf`; the sum over the cube as a sum over numbers (`sum_range_eq_sum_cube'`); a few facts on `digitPoly`, `ofK`.
+`bitsOf`; the sum over the cube as a sum over numbers (`sum_range_eq_sum_cube'`); a few facts on `digitPoly`, `ofK`
+and the statement's `Y` (`ey_cube`: `Y³ = Y + 1`, `1 + Y` and `1 + Y²` nonzero).
 -/
 
 @[expose] public section
@@ -223,6 +224,27 @@ theorem map_digitPoly (k : ℕ) : (digitPoly k : K[X]).map (algebraMap K E) = di
 theorem point_zero : point 0 = (0 : K) := by
   rw [Base.Ntt.point_eq_sum_of_lt (M := 0) (by decide) (by norm_num)]
   simp
+
+/-! ## The statement's `Y` -/
+
+/-- `Y³ = Y + 1`. -/
+theorem ey_cube : ey * ey * ey = ey + 1 := by decide +kernel
+
+/-- `1 + Y ≠ 0`: else `Y = 1`, whose limb `1` is `0`. -/
+theorem one_add_ey_ne_zero : (1 : E) + ey ≠ 0 := by
+  intro h
+  have h1 : ey = 1 := by
+    have two : (2 : E) = 0 := CharTwo.two_eq_zero
+    linear_combination h - two
+  have := congrArg (fun e : E ↦ e.c1) h1
+  exact one_ne_zero (this.trans (rfl : (1 : E).c1 = 0))
+
+/-- `1 + Y² ≠ 0`: it is `(1 + Y)²`. -/
+theorem one_add_ey_sq_ne_zero : (1 : E) + ey * ey ≠ 0 := by
+  have two : (2 : E) = 0 := CharTwo.two_eq_zero
+  have e : (1 : E) + ey * ey = (1 + ey) * (1 + ey) := by linear_combination (-ey) * two
+  rw [e]
+  exact mul_ne_zero one_add_ey_ne_zero one_add_ey_ne_zero
 
 end
 

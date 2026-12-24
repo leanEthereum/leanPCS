@@ -68,7 +68,7 @@ theorem slotsCheck_eq : Pi1.Complete.Good.slotsCheck = true := by
 theorem c2Layout_holds : C2Layout := by
   intro S hS trace h1 h2 h3 program z alphas beta gamma c2 hc2
   refine Pi1.Complete.Good.c2Layout_of trace program z alphas beta gamma c2 hc2 ?_
-  rw [Pi1.Complete.Good.heap_congr h1 h2 h3]
+  rw [Pi1.heap_congr h1 h2 h3]
   exact Pi1.Complete.Good.blocks_r_shapes S hS
 
 /-! ## The claims' order -/

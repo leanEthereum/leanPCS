@@ -1,6 +1,7 @@
 -- New here: a column term's weight against its stack is the column's multilinear extension at the term's point.
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Batch.Inner.Mle
 public import Pi1.Complete.Core.Batch.Inner.Rels
 public import Pi1.Ids.RingIn
@@ -50,11 +51,6 @@ theorem getD_map_frobN (l : List E) (tw k : ℕ) : (l.map (frobN tw)).getD k 0 =
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
   cases l[k]? <;> simp [frobN_zero]
 
-/-- `l[k]!` is `l.getD k 0`. -/
-theorem getElem!_eq_getD (l : List E) (k : ℕ) : l[k]! = l.getD k 0 := by
-  rw [List.getD_eq_getElem?_getD, getElem!_def]
-  cases l[k]? <;> rfl
-
 /-- **The row's eq product at a cube point** is `cubeEq`. -/
 theorem rowProd_bits (u V : ℕ) (pt : List E) (len : ℕ) (hlen : len ≤ V) :
     rowProd (bitsE u V) pt len = cubeEq pt len u := by
@@ -62,7 +58,7 @@ theorem rowProd_bits (u V : ℕ) (pt : List E) (len : ℕ) (hlen : len ≤ V) :
   rw [foldl_mul_range]
   refine Finset.prod_congr rfl fun k hk ↦ ?_
   have hk' : k < V := lt_of_lt_of_le (Finset.mem_range.mp hk) hlen
-  rw [getElem!_eq_getD, getElem!_eq_getD, opr, List.getD_eq_getElem _ _ (by simp [bitsE]; omega)]
+  rw [list_getElem!_eq_getD, list_getElem!_eq_getD, opr, List.getD_eq_getElem _ _ (by simp [bitsE]; omega)]
   simp only [List.getElem_map, bitsE, List.getElem_range]
   ring
 

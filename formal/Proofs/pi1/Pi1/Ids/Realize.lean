@@ -92,7 +92,7 @@ theorem tableSide_perm (D : Dep) (hp : D.program.Valid) (hs : D.shape ∈ Securi
       (Heap.tableTuples (instK D hp s) (stackK D hp s c) (Lv42.Protocol.LeanIsa.opIdx t) σ) := by
   set n := (countsNat s).getD t 0 with hn
   set h := D.shape.heights.getD t 0 with hh
-  have hS6 : D.shape.heights.length = 6 := Pi1.Sound.Inst.heights_length hs
+  have hS6 : D.shape.heights.length = 6 := Pi1.heights_length hs
   have htl : t.val < s.2.length := by rw [hfit.1, hS6]; exact t.isLt
   obtain ⟨n', hn', hn32, he⟩ := hfit.2 t htl
   have hnn : n = n' := by

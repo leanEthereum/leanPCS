@@ -56,7 +56,7 @@ theorem bitsV_bits (x V j sb : ℕ) (h : sb ≤ V) (hj : j < 2 ^ sb) :
       if x.testBit b = j.testBit b then 1 else 0 := by
     intro b hb
     have hb' : b < V := lt_of_lt_of_le (Finset.mem_range.mp hb) h
-    rw [getElem!_eq_getD, getElem!_eq_getD, List.getD_eq_getElem _ _ (by simp [bitsE]; omega),
+    rw [list_getElem!_eq_getD, list_getElem!_eq_getD, List.getD_eq_getElem _ _ (by simp [bitsE]; omega),
       List.getD_eq_getElem _ _ (by simp [opr, bitsE]; omega)]
     simp only [opr, bitsE, List.getElem_map, List.getElem_range]
     cases x.testBit b <;> cases j.testBit b <;> simp [CharTwo.add_self_eq_zero]
