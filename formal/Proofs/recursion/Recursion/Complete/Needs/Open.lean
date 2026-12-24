@@ -27,6 +27,9 @@ open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift c
   alwaysE_lift alwaysE_pure alwaysE_throw)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
 
+-- The programs' predicates, kept folded: elaborating against them would unfold the programs.
+attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost
+
 /-! ## Common pieces -/
 
 /-- What the run holds after the label's hash. -/
@@ -151,7 +154,6 @@ theorem expN_eq_W (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.C
   unfold kW kM kQ kT kV kS kPW midW restW
   simp only [bind_assoc, pure_bind]
 
-set_option maxHeartbeats 4000000 in
 theorem alwaysE_midW (x : B1) (c : LeanPcs.Commitment) :
     AlwaysE (midW d x c) fun z ↦ ¬ z.stop = some .wProve := by
   unfold midW
@@ -161,7 +163,6 @@ theorem alwaysE_midW (x : B1) (c : LeanPcs.Commitment) :
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
-set_option maxHeartbeats 4000000 in
 theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d x.1).circuit.witnessShape.n)
     (o : Bytes) : Always (restW d x c p o).run fun r ↦ ¬ (mergeE r).stop = some .wProve := by
   unfold restW kPS
@@ -171,13 +172,12 @@ theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d
   refine alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_someOr' _ (stopB_ne (by decide)))
     fun _ ↦ ?_
   unfold kF
-  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
+  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `W`'s game's calls between its commitment and its point. -/
 abbrev midWCalls : ℕ := (LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
   (commitMax + (tailCalls + (2 ^ 6 + (commitMax + 0))))
 
-set_option maxHeartbeats 4000000 in
 theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : B1) (hx : PreW x) (c : LeanPcs.Commitment) :
     (midW d x c).run.QueryCostAtMost Rpm.permutationCallCost midWCalls := by
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
@@ -194,7 +194,6 @@ theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : 
   refine costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ ?_
   exact costE_bind (costE_someOr (commitS_cost (hd.facts d hdd x.1.1) _) _) fun _ ↦ costE_pure _ 0
 
-set_option maxHeartbeats 1000000 in
 /-- **`W`'s opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
@@ -271,7 +270,6 @@ theorem expN_eq_S (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.C
   unfold kW kM kQ kT kV kS kPW kPS midS restS
   simp only [bind_assoc, pure_bind]
 
-set_option maxHeartbeats 4000000 in
 theorem alwaysE_preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     AlwaysE (preS d program adversary) fun z ↦ ¬ z.stop = some .sProve := by
   unfold preS
@@ -282,26 +280,23 @@ theorem alwaysE_preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rp
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
-set_option maxHeartbeats 2000000 in
 theorem alwaysE_midS (y : SPre d) (c : LeanPcs.Commitment) :
     AlwaysE (midS d y c) fun z ↦ ¬ z.stop = some .sProve := by
   unfold midS
   exact alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
-set_option maxHeartbeats 2000000 in
 theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instOf d y.1).circuit.setupShape.n)
     (o : Bytes) : Always (restS d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .sProve := by
   unfold restS kPQ
   refine alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_someOr' _ (stopB_ne (by decide)))
     fun _ ↦ ?_
   unfold kF
-  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
+  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- The setup's game's calls before its commitment, past `preW`'s. -/
 abbrev preSCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
   (commitMax + (tailCalls + (2 ^ 6 + 0))))
 
-set_option maxHeartbeats 4000000 in
 theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
@@ -322,13 +317,11 @@ theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
     fun _ ↦ ?_
   exact costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ costE_pure _ 0
 
-set_option maxHeartbeats 2000000 in
 theorem midS_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : SPre d) (c : LeanPcs.Commitment) :
     (midS d y c).run.QueryCostAtMost Rpm.permutationCallCost (openMax + 0) := by
   unfold midS
   exact costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ costE_pure _ 0
 
-set_option maxHeartbeats 2000000 in
 /-- **The setup's opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
@@ -412,7 +405,6 @@ theorem expN_eq_Q (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.C
   unfold kW kM kQ kT kV kS kPW kPS kPQ midQ restQ
   simp only [bind_assoc, pure_bind]
 
-set_option maxHeartbeats 2000000 in
 theorem alwaysE_preQ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     AlwaysE (preQ d program adversary) fun z ↦ ¬ z.stop = some .qProve := by
   unfold preQ
@@ -423,7 +415,6 @@ theorem alwaysE_preQ (program : Spec.KeccakVm.Program) (adversary : Setup → Rp
 /-- What the run holds before `Q`'s commitment: a claim of π2's form, nothing pending on the channel. -/
 def PreQ (y : QPre d) : Prop := PreOk y.1 ∧ ChanOk 0 y.2.2.2
 
-set_option maxHeartbeats 1000000 in
 theorem alwaysOk_preQ {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (preQ d program adversary) (PreQ d) := by
   unfold preQ
@@ -435,7 +426,6 @@ theorem alwaysOk_preQ {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (
   exact alwaysOk_bind (alwaysOk_someOr _ _ (midWQ_cost wCom.commitment 120 _ hok).2) fun _ hr1 ↦
     alwaysOk_pure ⟨hx.1, hr1⟩
 
-set_option maxHeartbeats 4000000 in
 theorem alwaysE_midQ (y : QPre d) (c : LeanPcs.Commitment) :
     AlwaysE (midQ d y c) fun z ↦ ¬ z.stop = some .qProve := by
   unfold midQ
@@ -448,7 +438,7 @@ theorem alwaysE_midQ (y : QPre d) (c : LeanPcs.Commitment) :
 theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (qShapeOf (instOf d y.1).circuit).n)
     (o : Bytes) : Always (restQ d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .qProve := by
   unfold restQ kF
-  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ h ↦ by cases h
+  exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `Q`'s game's calls before its commitment, past `preW`'s. -/
 abbrev preQCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) + 0)
@@ -457,7 +447,6 @@ abbrev preQCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) 
 abbrev midQCalls : ℕ := tailCalls +
   (2 ^ 6 + (commitMax + (openMax + (openMax + 0))))
 
-set_option maxHeartbeats 1000000 in
 theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
@@ -470,7 +459,6 @@ theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
   refine costE_bind (costE_someOr (commitW_cost (hd.facts d hdd x.1.1) _) _) fun wCom ↦ ?_
   exact costE_bind (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _) fun _ ↦ costE_pure _ 0
 
-set_option maxHeartbeats 4000000 in
 theorem midQ_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : QPre d) (hy : PreQ d y)
     (c : LeanPcs.Commitment) : (midQ d y c).run.QueryCostAtMost Rpm.permutationCallCost midQCalls := by
   have hfold : (instOf d y.1).spec.fold = F := hd.fold d hdd y.1.1.pi1

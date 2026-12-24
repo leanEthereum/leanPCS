@@ -33,6 +33,9 @@ open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
   alwaysE_lift_bind always_commit_some run_lift_bind)
 
+-- The programs' predicates, kept folded: elaborating against them would unfold the programs.
+attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost
+
 /-! ## Staged runs -/
 
 /-- **A step that always returns a value never stops.** -/
@@ -61,18 +64,18 @@ theorem noFail_bind {α β : Type} {x : ChanM Rpm.Comp α} {f : α → ChanM Rpm
   · cases ho
   · exact hf a s'
 
-theorem noFail_pure {α : Type} (a : α) : NoFail (pure a : ChanM Rpm.Comp α) := fun _ ↦ rfl
+theorem noFail_pure {α : Type} (a : α) : NoFail (pure a : ChanM Rpm.Comp α) := fun _ ↦ always_pure rfl
 
-theorem noFail_send (b : Bytes) : NoFail (send (m := Rpm.Comp) b) := fun _ ↦ rfl
+theorem noFail_send (b : Bytes) : NoFail (send (m := Rpm.Comp) b) := fun _ ↦ always_pure rfl
 
 theorem noFail_liftChan {α : Type} (x : Rpm.Comp α) : NoFail (liftChan x) := fun s ↦ by
   rw [← bind_pure (liftChan x), run_liftChan_bind]
-  exact always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ rfl
+  exact always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ always_pure rfl
 
 theorem noFail_sampleWith : NoFail (sampleWith (m := Rpm.Comp) Rpm.queryPermutation) := by
   unfold sampleWith
-  exact noFail_bind (fun _ ↦ rfl) fun _ ↦ noFail_bind (noFail_liftChan _) fun _ ↦
-    noFail_bind (fun _ ↦ rfl) fun _ ↦ noFail_pure _
+  exact noFail_bind (fun _ ↦ always_pure rfl) fun _ ↦ noFail_bind (noFail_liftChan _) fun _ ↦
+    noFail_bind (fun _ ↦ always_pure rfl) fun _ ↦ noFail_pure _
 
 theorem noFail_forIn {α β : Type} (f : α → β → ChanM Rpm.Comp (ForInStep β)) (hf : ∀ a b, NoFail (f a b)) :
     ∀ (l : List α) (b : β), NoFail (forIn l b f)
@@ -132,7 +135,6 @@ theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : 
       · rfl)
   exact PcsUse.always_of_map h
 
-set_option maxHeartbeats 2000000 in
 /-- **The setup always has commitments**, given `Deployed`. -/
 theorem always_setup {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) : Always (setup d program) fun o ↦ o.isSome := by
@@ -144,7 +146,7 @@ theorem always_setup {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment
     have hv2 : (circuitAt d pi1).setupShape.Valid := (pi2Shapes_valid (hd.facts d hdd (Setup.mk pi1 default []))).2.2
     exact always_bind (P := fun r ↦ r.1.isSome) (always_honestCommitment (shape := (circuitAt d pi1).setupShape)
       hv2 (Spec.Pi2.setupWords (circuitAt d pi1))) fun r' hr' ↦ match r', hr' with
-        | (some _, _), _ => rfl
+        | (some _, _), _ => always_pure rfl
 
 /-! ## The event -/
 
@@ -195,7 +197,6 @@ theorem alwaysE_pre0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment
         cases hpi
       · exact alwaysE_pure _ _
 
-set_option maxHeartbeats 8000000 in
 /-- **π2's prover and the frame check**: no stop of `NeverEv`, and a proof made with no stop. -/
 theorem always_after0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) (b : B0) :
@@ -226,7 +227,7 @@ theorem always_after0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deploymen
   unfold kPQ
   refine alwaysN_bind (Q := Q) (alwaysE_someOr _ (nv .qProve (by decide))) fun pq ↦ ?_
   unfold kF
-  exact alwaysN_bind (Q := Q) (alwaysE_lift _ _) fun _ ↦ not_neverEv_made rfl rfl
+  exact alwaysN_bind (Q := Q) (alwaysE_lift _ _) fun _ ↦ always_pure (not_neverEv_made rfl rfl)
 
 /-- **The stops that never happen have probability zero**, given `Deployed`, with either fold. -/
 theorem neverNeedsF {F : Fold} (hd : Deployed F) : NeverNeedsF F := by
