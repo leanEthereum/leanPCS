@@ -233,7 +233,10 @@ theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment}
     let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
     let w := plan.witness (plan.words P S)
     plan.layout.calls = [] ∧ plan.reads w = (claims.map Spec.Frame.claimHash).flatten ∧
-      Holds (adapt plan.layout) w (scalarsOf (VerifierSpec.of (adapt plan.layout)) P (plan.reads w)) := by
+      Holds (adapt plan.layout) w (scalarsOf (VerifierSpec.of (adapt plan.layout)) P (plan.reads w)) ∧
+      SatAll (adapt plan.layout) (fun i ↦ (adapt plan.layout).sigma.getD i 0)
+        (scalarsOf (VerifierSpec.of (adapt plan.layout)) P (plan.reads w)) (wPoly (adapt plan.layout).logN w) ∧
+      ∀ i < 2 ^ (adapt plan.layout).logN, (adapt plan.layout).sigma.getD i 0 < 2 ^ extBasis := by
   unfold witnessCheck at hc
   obtain ⟨hsc, hpc⟩ := (Bool.and_eq_true _ _).mp hc
   obtain ⟨hacc, hlay⟩ := (Bool.and_eq_true _ _).mp hsc
@@ -244,18 +247,44 @@ theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment}
   rw [planAt_eq]
   have h3 : claims.length = 3 := by rw [run_length hrun, hl.graphCalls]
   have hreads := reads_honest hacc hf hl hP hrun
-  refine ⟨by rw [planOf_layout]; exact hl.calls, hreads, ?_, ?_⟩
-  · rw [adapt_logN, witness_size]
-  · rw [hreads, adapt_logN, planOf_layout]
-    simp only [adapt_sigma]
+  have hsat : SatAll (adapt (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape s)
+        (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s)))
+      (fun i ↦ (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape s)
+        (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s)).sigma.getD i 0)
+      (scalarsOf (VerifierSpec.of (adapt (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape s)
+        (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s)))) P (claims.map Spec.Frame.claimHash).flatten)
+      (wPoly (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape s)
+        (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s)).logN
+        ((planOf d.fold.rows (Spec.Pi1.record d.pi1Shape s)
+          (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s)).witness
+          ((planOf d.fold.rows (Spec.Pi1.record d.pi1Shape s)
+            (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s)).words P S))) := by
     match claims, h3, hrun with
     | [c0, c1, c2], _, hrun =>
       have e : ([c0, c1, c2].map Spec.Frame.claimHash).flatten =
           Spec.Frame.claimHash c0 ++ Spec.Frame.claimHash c1 ++ Spec.Frame.claimHash c2 := by simp
       rw [e, scalarsOf_hashes hl.reads P (claimHash_length _) (claimHash_length _) (claimHash_length _)]
-      have hs := satisfies_of_satAll (satAll_honest hacc hf hl hP hrun)
+      have hs := satAll_honest hacc hf hl hP hrun
       simp only [List.map_cons, List.map_nil] at hs
       exact hs
+  refine ⟨by rw [planOf_layout]; exact hl.calls, hreads, ⟨?_, ?_⟩, ?_, ?_⟩
+  · rw [adapt_logN, witness_size]
+  · rw [hreads, adapt_logN, planOf_layout]
+    simp only [adapt_sigma]
+    exact satisfies_of_satAll hsat
+  · rw [hreads, adapt_logN, planOf_layout]
+    simp only [adapt_sigma]
+    exact hsat
+  · rw [adapt_logN, planOf_layout, adapt_sigma]
+    intro i hi
+    have hs := (sigmaOk_spec hl.sigma).1 i hi
+    have h24 := (shapeOk_spec hl.shape).2.1
+    have hJ := (shapeOk_spec hl.shape).2.2.2.2.2.2.2.1
+    simp only [pubJ, adapt_publicTerms, List.length_map, List.length_zipIdx, adapt_logN] at hJ h24
+    have : 2 ^ (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape s)
+        (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s)).logN ≤ 2 ^ 24 :=
+      Nat.pow_le_pow_right (by decide) h24
+    unfold extBasis; omega
 
 /-- **The witness's facts at D8t's deployments** (`Pi2.Complete.WitnessFacts .values`), from the check at every π1
 setup commitment. -/

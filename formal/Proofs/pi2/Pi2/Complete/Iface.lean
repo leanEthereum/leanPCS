@@ -43,8 +43,8 @@ def Holds (c : Circuit) (w : Array K) (scalars : List E) : Prop :=
 
 /-- **(A) The witness**: at each deployment of a fold and every π1 setup commitment, whenever π1's recorded graph
 (what π2's circuit is compiled from) accepts a 32-byte public input and a stream with claims `claims`, the plan's
-witness holds π2's relation with the reads' scalars, its reads are the claims' hashes, and the contract encodes no
-claim. -/
+witness holds π2's relation with the reads' scalars, also with every public term (`Pi2.Sound.SatAll`: the zero
+ports' terms too), its reads are the claims' hashes, the contract encodes no claim, and `σ` stays in `2 ^ extBasis`. -/
 def WitnessFacts (fold : Fold) : Prop :=
   ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : LeanPcs.Commitment) (publicInput stream : Bytes)
     (claims : List Bytes), publicInput.length = 32 →
@@ -53,7 +53,11 @@ def WitnessFacts (fold : Fold) : Prop :=
     let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
     let w := plan.witness (plan.words publicInput stream)
     plan.layout.calls = [] ∧ plan.reads w = (claims.map Frame.claimHash).flatten ∧
-      Holds (adapt plan.layout) w (scalarsOf (VerifierSpec.of (adapt plan.layout)) publicInput (plan.reads w))
+      Holds (adapt plan.layout) w (scalarsOf (VerifierSpec.of (adapt plan.layout)) publicInput (plan.reads w)) ∧
+      SatAll (adapt plan.layout) (fun i ↦ (adapt plan.layout).sigma.getD i 0)
+        (scalarsOf (VerifierSpec.of (adapt plan.layout)) publicInput (plan.reads w))
+        (wPoly (adapt plan.layout).logN w) ∧
+      ∀ i < 2 ^ (adapt plan.layout).logN, (adapt plan.layout).sigma.getD i 0 < 2 ^ extBasis
 
 /-- **What the reduction draws up to `t`** at a permutation (`reduceAnyWith`'s head): none if the claim is not π2's or
 the stream is short. -/
