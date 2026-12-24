@@ -19,7 +19,7 @@ least its column's variables, a slot's point at most `q_flock`'s, and the slot f
 
 namespace Pi1.Complete.Weights
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids UniSound
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids UniSound Pi1.Sound.Code
 
 /-- **A layout's blocks** are aligned to their column's variables and inside the stack. -/
 def LayoutGood (L : StackLayout) : Prop :=
@@ -94,7 +94,7 @@ theorem sqIter_bang (tw : ℕ) (pt : List E) (k : ℕ) : (sqIter tw pt)[k]! = (p
 theorem frob_eq_pow (x : E) (k : ℕ) : Tower.frob x k = x ^ 2 ^ k := by
   rw [Pi1.Ids.TowerNet.frob_eq_sqn, FlockSound.Uni.sqn_eq]
 
-theorem limbSc_eq (x : ℕ × ℕ × ℕ) : limbSc x = limbBasisE.getD x.1 0 := by
+theorem limbSc_eq (x : ℕ × ℕ × ℕ) : limbSc x = Spec.Pi1.Prover.limbBasisE.getD x.1 0 := by
   unfold limbSc
   rcases x with ⟨_ | _ | _ | l, v, o⟩ <;> rfl
 
@@ -172,7 +172,7 @@ theorem termEntry_row_eq (claim : Combined E) (L : StackLayout) (rm : List E) (V
     rw [h1] at h2 h3
     exact selT_block u V (lv L tm.1) x.2.2 hu (by omega) h2 (by omega)
   have hpart : partSum (bitsE u V) L tm.1 = ((L.limbs tm.1).map fun x ↦
-      if x.2.2 ≤ u ∧ u < x.2.2 + 2 ^ lv L tm.1 then limbBasisE.getD x.1 0 else 0).sum := by
+      if x.2.2 ≤ u ∧ u < x.2.2 + 2 ^ lv L tm.1 then Spec.Pi1.Prover.limbBasisE.getD x.1 0 else 0).sum := by
     unfold partSum
     congr 1
     refine List.map_congr_left fun x hx ↦ ?_
@@ -201,7 +201,7 @@ theorem termEntry_row_eq (claim : Combined E) (L : StackLayout) (rm : List E) (V
   · -- past the stack, every selector is zero
     symm
     have hz : ((L.limbs tm.1).map fun x ↦
-        if x.2.2 ≤ u ∧ u < x.2.2 + 2 ^ lv L tm.1 then limbBasisE.getD x.1 0 else 0).sum = 0 := by
+        if x.2.2 ≤ u ∧ u < x.2.2 + 2 ^ lv L tm.1 then Spec.Pi1.Prover.limbBasisE.getD x.1 0 else 0).sum = 0 := by
       refine List.sum_eq_zero fun y hy ↦ ?_
       obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
       obtain ⟨h1, -, h3⟩ := hL tm.1 x hx
@@ -209,6 +209,176 @@ theorem termEntry_row_eq (claim : Combined E) (L : StackLayout) (rm : List E) (V
       rw [ite_eq_right (by omega)]
     rw [hz, mul_zero, mul_zero]
 
+/-! ## The `q_flock` slots -/
+
+theorem qfOf_eq (L : StackLayout) (off : ℕ) (h : L.limbs .qflock = [(0, lv L .qflock, off)]) :
+    qfOf L = (lv L .qflock, off) := by
+  unfold qfOf
+  rw [h]
+  rfl
+
+theorem bit_factor (a b : Bool) :
+    (if a then (if b then (1 : E) else 0) else 1 + (if b then (1 : E) else 0)) = if b = a then 1 else 0 := by
+  cases a <;> cases b <;> simp [CharTwo.add_self_eq_zero]
+
+/-- **A slot term's entry is its contribution**, at a cube point. -/
+theorem termEntry_slot_eq (claim : Combined E) (L : StackLayout) (rm : List E) (V : ℕ) (hV : V ≤ 64)
+    (hLV : L.vars ≤ V) (hL : LayoutGood L) (j p tw : ℕ) (c : E) (hT : TermGood claim L (.qflockSlot j, p, tw, c))
+    (u : ℕ) (hu : u < 2 ^ V) :
+    (if u < 2 ^ L.vars then termEntry claim L (linearImages (ringCoefficients rm)) (.qflockSlot j, p, tw, c) u
+      else 0) = contrib (bitsE u V) rm L (.qflockSlot j) (claim.points.getD p []) tw c := by
+  obtain ⟨off, hlimbs, hP, hj⟩ := hT.slot j rfl
+  set P := claim.points.getD p [] with hPdef
+  set n := lv L .qflock with hn
+  set sb := n - P.length with hsb
+  have hr : (bitsE u V).length = V := bitsE_length' u V
+  obtain ⟨-, hal, hin⟩ := hL .qflock (0, n, off) (by rw [hlimbs]; exact List.mem_singleton_self _)
+  dsimp only at hal hin
+  have hnL : n ≤ L.vars := (Nat.pow_le_pow_iff_right (by norm_num : 1 < 2)).mp (by omega)
+  have hpow : 2 ^ L.vars ≤ 2 ^ V := Nat.pow_le_pow_right (by norm_num) hLV
+  have hsbP : sb + P.length = n := by omega
+  have h2n : 2 ^ sb * 2 ^ P.length = 2 ^ n := by rw [← pow_add, hsbP]
+  -- the model's side
+  have hpart : partSum (bitsE u V) L .qflock = if off ≤ u ∧ u < off + 2 ^ n then 1 else 0 := by
+    unfold partSum
+    rw [hlimbs]
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, limbVal, ↓reduceIte]
+    exact selT_block u V n off hu (by omega) hal (by omega)
+  have hbits : bitsV (bitsE u V) j sb = if ∀ k ∈ range sb, u.testBit k = j.testBit k then 1 else 0 := by
+    rw [bitsV_eq hr, ← Finset.prod_boole]
+    refine Finset.prod_congr rfl fun k hk ↦ ?_
+    have hk' := Finset.mem_range.mp hk
+    rw [bangF, oprF, ite_eq_left (show k < V by omega), ite_eq_left (show k < V by omega),
+      bitsE_getD_lt u V k hu, bitN_eq, bit_factor]
+  have hrow : rowFromProd (bitsE u V) P (n - P.length) =
+      ∏ i ∈ range P.length, (if u.testBit (sb + i) then P.getD i 0 else 1 + P.getD i 0) := by
+    rw [rowFromProd_eq hr, show min P.length (V - (n - P.length)) = P.length by omega]
+    refine Finset.prod_congr rfl fun i hi ↦ ?_
+    rw [bitsE_getD_lt u V _ hu, bitN_eq, one_add_bit]
+  have hcon : contrib (bitsE u V) rm L (.qflockSlot j) P tw c =
+      (if off ≤ u ∧ u < off + 2 ^ n then 1 else 0) *
+        (if ∀ k ∈ range sb, u.testBit k = j.testBit k then 1 else 0) *
+        (c * ∏ i ∈ range P.length, (if u.testBit (sb + i) then P.getD i 0 else 1 + P.getD i 0)) := by
+    show slotG (bitsE u V) L P * (c * bitsV (bitsE u V) j (n - P.length)) = _
+    unfold slotG
+    rw [hrow, hpart, hbits]
+    ring
+  rw [hcon]
+  -- the prover's side
+  have hentry : termEntry claim L (linearImages (ringCoefficients rm)) (.qflockSlot j, p, tw, c) u =
+      ∑ m ∈ range (2 ^ P.length), (if off + j + 2 ^ sb * m = u then c * eqProd P m else 0) := by
+    unfold termEntry
+    rw [qfOf_eq L off hlimbs]
+  rw [hentry]
+  -- a word of the slot's row
+  have hhit : ∀ m < 2 ^ P.length, off + j + 2 ^ sb * m = u →
+      (off ≤ u ∧ u < off + 2 ^ n) ∧ ∀ k ∈ range sb, u.testBit k = j.testBit k := by
+    intro m hm he
+    have hb : 2 ^ sb * m + j < 2 ^ n := by
+      rw [← h2n]
+      have : 2 ^ sb * m + 2 ^ sb ≤ 2 ^ sb * 2 ^ P.length := by
+        rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hm
+      omega
+    refine ⟨⟨by omega, by omega⟩, fun k hk ↦ ?_⟩
+    have hk' := Finset.mem_range.mp hk
+    obtain ⟨q, hq⟩ := hal
+    have e : u = 2 ^ n * q + (2 ^ sb * m + j) := by omega
+    rw [e, testBit_aligned q _ n k hb (by omega), testBit_aligned m j sb k hj hk']
+  by_cases hH : (off ≤ u ∧ u < off + 2 ^ n) ∧ ∀ k ∈ range sb, u.testBit k = j.testBit k
+  · obtain ⟨⟨h1, h2⟩, hlow⟩ := hH
+    rw [ite_eq_left (show u < 2 ^ L.vars by omega), ite_eq_left (show off ≤ u ∧ u < off + 2 ^ n from ⟨h1, h2⟩),
+      ite_eq_left hlow, one_mul, one_mul]
+    -- the row: the word's bits above the slot's
+    set w := u - off with hw
+    have hwn : w < 2 ^ n := by omega
+    obtain ⟨q, hq⟩ := hal
+    have hu' : u = 2 ^ n * q + w := by omega
+    have hwbits : ∀ k < n, w.testBit k = u.testBit k := fun k hk ↦ by rw [hu', testBit_aligned q w n k hwn hk]
+    have hmod : w % 2 ^ sb = j := by
+      apply Nat.eq_of_testBit_eq
+      intro k
+      rw [Nat.testBit_mod_two_pow]
+      by_cases hk : k < sb
+      · simp only [hk, decide_true, Bool.true_and]
+        rw [hwbits k (by omega), hlow k (Finset.mem_range.mpr hk)]
+      · simp only [hk, decide_false, Bool.false_and]
+        exact (Nat.testBit_lt_two_pow (lt_of_lt_of_le hj (Nat.pow_le_pow_right (by norm_num) (by omega)))).symm
+    have hdm := Nat.div_add_mod w (2 ^ sb)
+    rw [hmod] at hdm
+    obtain ⟨m0, hm0⟩ : ∃ m0, w / 2 ^ sb = m0 := ⟨_, rfl⟩
+    rw [hm0] at hdm
+    have hm0lt : m0 < 2 ^ P.length := by
+      rw [← hm0, Nat.div_lt_iff_lt_mul (by positivity), mul_comm, h2n]; exact hwn
+    have he : off + j + 2 ^ sb * m0 = u := by omega
+    rw [Finset.sum_eq_single m0 (fun m hm hne ↦ ?_) (fun h ↦ absurd (Finset.mem_range.mpr hm0lt) h),
+      ite_eq_left he, eqProd]
+    · refine congrArg _ (Finset.prod_congr rfl fun i hi ↦ ?_)
+      have hi' := Finset.mem_range.mp hi
+      rw [← hm0, Nat.testBit_div_two_pow, hwbits _ (by omega), Nat.add_comm i sb]
+    · refine ite_eq_right fun he' ↦ hne ?_
+      have : 2 ^ sb * m = 2 ^ sb * m0 := by omega
+      exact Nat.eq_of_mul_eq_mul_left (by positivity) this
+  · rw [show ((if off ≤ u ∧ u < off + 2 ^ n then (1 : E) else 0) *
+        (if ∀ k ∈ range sb, u.testBit k = j.testBit k then 1 else 0)) = 0 by
+      by_cases ha : off ≤ u ∧ u < off + 2 ^ n
+      · rw [ite_eq_left ha, ite_eq_right (fun hb ↦ hH ⟨ha, hb⟩), mul_zero]
+      · rw [ite_eq_right ha, zero_mul], zero_mul]
+    split_ifs
+    · exact Finset.sum_eq_zero fun m hm ↦ ite_eq_right fun he ↦ hH (hhit m (Finset.mem_range.mp hm) he)
+    · rfl
+
+/-! ## The whole table -/
+
+/-- **A term's entry is its contribution**, at a cube point. -/
+theorem termEntry_eq (claim : Combined E) (L : StackLayout) (rm : List E) (V : ℕ) (hV : V ≤ 64)
+    (hLV : L.vars ≤ V) (hL : LayoutGood L) (tm : Column × ℕ × ℕ × E) (hT : TermGood claim L tm) (u : ℕ)
+    (hu : u < 2 ^ V) :
+    (if u < 2 ^ L.vars then termEntry claim L (linearImages (ringCoefficients rm)) tm u else 0) =
+      contrib (bitsE u V) rm L tm.1 (claim.points.getD tm.2.1 []) tm.2.2.1 tm.2.2.2 := by
+  obtain ⟨column, p, tw, c⟩ := tm
+  by_cases hs : ∃ j, column = .qflockSlot j
+  · obtain ⟨j, rfl⟩ := hs
+    exact termEntry_slot_eq claim L rm V hV hLV hL j p tw c hT u hu
+  · exact termEntry_row_eq claim L rm V hV hLV hL _ (fun j hj ↦ hs ⟨j, hj⟩) hT u hu
+
+/-- **A weight table on the cube**: zero-extended to the batch's `2^V` words, its word `u` is the claim's weight at
+the cube point `u` (`weightAtE`), on a layout whose blocks are aligned and inside the stack, every term read as
+written (`TermGood`), `L.vars ≤ V ≤ 64`. -/
+theorem weightTable_cube (claim : Combined E) (L : StackLayout) (rm : List E) (V : ℕ) (hV : V ≤ 64)
+    (hLV : L.vars ≤ V) (hL : LayoutGood L) (hT : ∀ tm ∈ claim.terms, TermGood claim L tm) (u : ℕ)
+    (hu : u < 2 ^ V) :
+    (extendTo V (weightTable claim L rm)).getD u 0 = weightAtE claim L (bitsE u V) 0 rm := by
+  have hsmall : LimbsSmall L := fun col x hx ↦ by
+    obtain ⟨-, -, h3⟩ := hL col x hx
+    have h1 : 2 ^ x.2.1 ≤ 2 ^ L.vars := by omega
+    have := (Nat.pow_le_pow_iff_right (by norm_num : 1 < 2)).mp h1
+    calc x.2.1 ≤ 64 := by omega
+      _ < 2 ^ 62 := by norm_num
+  rw [weightAtE_eq claim L (bitsE u V) 0 rm (by rw [bitsE_length']; exact hV) hsmall]
+  have hext : (extendTo V (weightTable claim L rm)).getD u 0 =
+      if u < 2 ^ L.vars then (weightTable claim L rm).getD u 0 else 0 := by
+    unfold extendTo
+    rw [Array.getD_eq_getD_getElem?, size_weightTable]
+    by_cases h : u < 2 ^ L.vars
+    · rw [Array.getElem?_append_left (by rw [size_weightTable]; exact h), ite_eq_left h,
+        Array.getD_eq_getD_getElem?]
+    · rw [Array.getElem?_append_right (by rw [size_weightTable]; omega), ite_eq_right h, Array.getElem?_replicate]
+      split_ifs <;> rfl
+  rw [hext]
+  have : (if u < 2 ^ L.vars then (weightTable claim L rm).getD u 0 else 0) =
+      (claim.terms.map fun tm ↦ if u < 2 ^ L.vars then
+        termEntry claim L (linearImages (ringCoefficients rm)) tm u else 0).sum := by
+    by_cases h : u < 2 ^ L.vars
+    · simp only [h, ↓reduceIte]
+      exact weightTable_getD claim L rm u h
+    · simp [h]
+  rw [this]
+  congr 1
+  exact List.map_congr_left fun tm htm ↦ termEntry_eq claim L rm V hV hLV hL tm (hT tm htm) u hu
+
 end Pi1.Complete.Weights
 
 end
+
+/-- info: 'Pi1.Complete.Weights.weightTable_cube' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Weights.weightTable_cube
