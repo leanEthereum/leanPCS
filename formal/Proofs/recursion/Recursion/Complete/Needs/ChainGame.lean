@@ -116,6 +116,100 @@ theorem always_recorded_checkTWith (d : Spec.Recursion.Deployment) (st : Setup) 
       exact ⟨input, P, d0, sts, rfl, hp, h0.mono fun e he ↦ mem_left he, hk.mono fun e he ↦ mem_left he, hh⟩
     · rw [PcsUse.recorded_pure]; rfl
 
+attribute [local irreducible] Security.Recursion.instanceAt Spec.Pi2.planAt Security.Recursion.circuitAt
+  Spec.Recursion.instanceAt Spec.Pi2.Plan.witness Spec.Pi2.Plan.words Spec.Pi2.Plan.reads
+
+theorem chainEv_stop {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {b : B0} {s : Stop}
+    (hs : s ≠ .verify) : ¬ ChainEv d program (mergeE (.error (stopB d b s))) := by
+  rintro ⟨-, -, h | ⟨h, -⟩⟩
+  · exact hs (Option.some.inj h)
+  · cases h
+
+theorem mem_app {T U : PermutationTranscript} {e} : e ∈ U → e ∈ T ++ U := List.mem_append_right _
+
+theorem mem_app' {T U : PermutationTranscript} {e} : e ∈ T → e ∈ T ++ U := List.mem_append_left _
+
+/-- **π2's prover staged and the frame check, recorded**: its chain's degenerate events are hits of its record. -/
+theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (b : B0)
+    (hr : (instOf d b).spec.reads = [.hash, .hash, .hash]) (hf : (instOf d b).spec.fold = .values)
+    (hl : (instOf d b).spec.logRow = 3) (hreads : (readsOf d b).length = 120)
+    (hP : Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2) :
+    AlwaysR (after0 d b) fun r T ↦ ChainEv d program (mergeE r) →
+      HitV T (instOf d b).circuit ∨ HitA T (instOf d b).circuit := by
+  unfold after0
+  refine alwaysR_lift_bind (R := fun a T ↦ ∃ d0, KRun T ((instOf d b).spec.fold.name ++ (instOf d b).iv ++
+    (claimOf b.2.1).bytes) d0 ∧ a = stateOf d0) _ (always_recorded_skeccak _) fun seed T0 ⟨d0, h0, e0⟩ ↦ ?_
+  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun wCom T1 ↦ ?_
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d1 d2, KRun T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) d1 ∧
+      KRun T (stateOf d1 ++ []) d2 ∧ o = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
+        ({ data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
+           absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } : Chan)))
+    _ _ (always_recorded_midWQ _ _ _) (fun T ⟨_, _, _, _, h⟩ ↦ absurd h (by simp)) fun r1 T2 ⟨d1, d2, h1, h2, hr1⟩ ↦ ?_
+  obtain rfl := Option.some.inj hr1
+  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun qCom T3 ↦ ?_
+  have ht := always_recorded_tailQ (instOf d b) hf (wOf d b) qCom.commitment
+    { data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
+      absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } rfl rfl
+  unfold Pi2.Sound.runC at ht
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∀ r, o = some r → ∃ d3,
+      KRun T (stateOf d2 ++ comBytes qCom.commitment) d3 ∧
+      r.2.data = readsOf d b ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
+        Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf (instOf d b).circuit (wOf d b)
+          (Pi1.challengeOf (stateOf d3)))) _ _ ht
+    (fun T _ hc ↦ absurd hc (chainEv_stop (by decide))) fun r2 T4 hr2 ↦ ?_
+  obtain ⟨d3, h3, hdata⟩ := hr2 r2 rfl
+  rw [hf] at h0
+  subst e0
+  have hlen : r2.2.data.length = 464 := by
+    rw [hdata]
+    simp [hreads, comBytes_length, tailBytes_length (c := (instOf d b).circuit) (by exact hl) (wOf d b)]
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d0' sts,
+      KRun T (Fold.values.name ++ (instOf d b).iv ++ (claimOf b.2.1).bytes) d0' ∧
+      KChain T (stateOf d0') (Pi2.Sound.segs r2.2.data 0 0 (Pi2.Sound.blocksOf .values)) sts ∧
+      o = Pi2.Sound.verifyCore .values (instOf d b).spec (statementWords b.2.2.2) r2.2.data sts) _ _
+    (always_recorded_verifyWith _ hr hf hl _ _ _ hP) (fun T hR _ ↦ ?_) fun reduced T5 _ ↦ ?_
+  · obtain ⟨d0', sts, h0', hk, hv⟩ := hR
+    left
+    have hs : r2.2.data = honestStream (instOf d b).circuit (readsOf d b) wCom.commitment qCom.commitment (wOf d b)
+        (chalOf d3) := by
+      rw [hdata, challengeOf_stateOf]; rfl
+    rw [hs] at hk hv
+    exact ⟨_, b.2.2.2, readsOf d b, wCom.commitment, qCom.commitment, wOf d b, d0, d1, d2, d3, d0', sts, hreads,
+      h0.mono fun e he ↦ by simp [he], h1.mono fun e he ↦ by simp [he], h2.mono fun e he ↦ by simp [he],
+      h3.mono fun e he ↦ by simp [he], h0'.mono fun e he ↦ by simp [he], hk.mono fun e he ↦ by simp [he], hv.symm⟩
+  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun sCom T6 ↦ ?_
+  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun pw T7 ↦ ?_
+  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun ps T8 ↦ ?_
+  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun pq T9 ↦ ?_
+  have hc6 := always_recorded_checkTWith d b.1 (frameOf b.2.1 b.2.2.1 ⟨r2.2.data,
+    (((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip [pw, ps, pq]⟩) hr
+  refine alwaysR_lift_bind (R := fun r T ↦ ∀ h, r.1 = some h → ∃ input P d0 sts,
+      Frame.piopInput (frameOf b.2.1 b.2.2.1 ⟨r2.2.data,
+        (((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip [pw, ps, pq]⟩).data = some input ∧
+      Spec.Pi2.publicInputOf (input.take claimBytesLen) = some P ∧
+      KRun T ((instanceAt d b.1).spec.fold.name ++ (instanceAt d b.1).iv ++ input.take claimBytesLen) d0 ∧
+      KChain T (stateOf d0) (Pi2.Sound.segs (input.drop claimBytesLen) 0 0 Pi2.Sound.headBlocks) sts ∧
+      headOfRs (statementWords P) (Pi2.Sound.results (input.drop claimBytesLen) 0 Pi2.Sound.headBlocks sts) = some h)
+    _ hc6 fun r T10 hr10 ↦ ?_
+  refine alwaysR_pure _ fun hc ↦ ?_
+  obtain ⟨⟨hpi, -, -, ha, hz⟩, -, hs⟩ := hc
+  rcases hs with hs | ⟨-, h, hh, hb⟩
+  · cases hs
+  right
+  obtain ⟨input, P, d0'', sts, hin, hP', k0, kc, khead⟩ := hr10 h hh
+  have hpi' : b.2.1.publicInput.length = 32 := hpi
+  obtain ⟨hk32, hm32, hkz, hcl, -⟩ := claimOf_facts hpi' ha hz
+  set L := b.2.2.1.openings.map Prod.fst ++ ((((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip
+      [pw, ps, pq]).map Prod.fst
+  have hS : (Frame.pcsStatement L).length = 40 :=
+    Membership.Completeness.pcsStatement_length (fun x ↦ keccakF1600 x) L
+  change Frame.piopInput (Frame.proofFrame (claimOf b.2.1) (Frame.pcsStatement L) r2.2.data) = some input at hin
+  rw [(frame_parse32 hk32 hm32 hkz hS).1] at hin
+  obtain rfl := Option.some.inj hin
+  rw [List.take_left' hcl] at k0
+  rw [List.drop_left' hcl] at kc khead
+  exact (frame_hitA (by omega) k0 kc khead hb).mono fun e he ↦ by simp [he]
+
 end Recursion.Complete
 
 end
