@@ -12,7 +12,8 @@ start, of its probability when `π` is `σ` (`Common.prEvent_runWithRandomPermut
 With `σ` fixed (`atPerm σ`) a computation keeps only its coins, and the verifiers, which flip none, are values:
 π2's verifier (`atPerm_verifyWith`, by `Recursion.Natural.verifyWith_natural` twice: into the run at `σ`, then out of
 `Id`) and leanPCS's (`atPerm_verifyBytesWith`, by `LeanPcs.Natural.verifyWith_natural`). So games that share their
-first part (the setups and the adversary) compare by what their last parts compute at each `σ` (`Pr_le_add4`).
+first part (the setups and the adversary) compare by what their last parts compute at each `σ` (`Pr_le_add2`,
+`Pr_le_add3`).
 -/
 
 @[expose] public section
@@ -95,25 +96,37 @@ theorem ofReal_Pr_eq_avg {α : Type} (c : Rpm.Comp α) (p : α → Prop) :
   rw [PcsUse.ofReal_Pr_run, Common.prEvent_runWithRandomPermutation_eq_avg]
   rfl
 
-/-- **Games compared at every fixed permutation**: a game's event is no likelier than four others' together if so
+/-- **Games compared at every fixed permutation**: a game's event is no likelier than two others' together if so
 whenever `π` is fixed. -/
-theorem Pr_le_add4 {α β₁ β₂ β₃ β₄ : Type} (c : Rpm.Comp α) (p : α → Prop) (c₁ : Rpm.Comp β₁) (p₁ : β₁ → Prop)
-    (c₂ : Rpm.Comp β₂) (p₂ : β₂ → Prop) (c₃ : Rpm.Comp β₃) (p₃ : β₃ → Prop) (c₄ : Rpm.Comp β₄) (p₄ : β₄ → Prop)
+theorem Pr_le_add2 {α β₁ β₂ : Type} (c : Rpm.Comp α) (p : α → Prop) (c₁ : Rpm.Comp β₁) (p₁ : β₁ → Prop)
+    (c₂ : Rpm.Comp β₂) (p₂ : β₂ → Prop)
+    (h : ∀ σ : Equiv.Perm KeccakState,
+      Pr{let a ← atPerm σ c}[p a] ≤ Pr{let b ← atPerm σ c₁}[p₁ b] + Pr{let b ← atPerm σ c₂}[p₂ b]) :
+    Rpm.Pr (Rpm.run c) p ≤ Rpm.Pr (Rpm.run c₁) p₁ + Rpm.Pr (Rpm.run c₂) p₂ := by
+  have n1 := PcsUse.Pr_run_nonneg c₁ p₁
+  have n2 := PcsUse.Pr_run_nonneg c₂ p₂
+  have c1 := Rat.cast_nonneg (K := ℝ) |>.mpr n1
+  have c2 := Rat.cast_nonneg (K := ℝ) |>.mpr n2
+  rw [Rpm.Pr_run_le_iff _ _ (by positivity), Rat.cast_add, ENNReal.ofReal_add c1 c2]
+  simp only [PcsUse.ofReal_Pr_run, Common.prEvent_runWithRandomPermutation_eq_avg, ← ENNReal.add_div,
+    ← Finset.sum_add_distrib]
+  exact ENNReal.div_le_div_right (Finset.sum_le_sum fun σ _ ↦ h σ) _
+
+/-- **Games compared at every fixed permutation**: a game's event is no likelier than three others' together if so
+whenever `π` is fixed. -/
+theorem Pr_le_add3 {α β₁ β₂ β₃ : Type} (c : Rpm.Comp α) (p : α → Prop) (c₁ : Rpm.Comp β₁) (p₁ : β₁ → Prop)
+    (c₂ : Rpm.Comp β₂) (p₂ : β₂ → Prop) (c₃ : Rpm.Comp β₃) (p₃ : β₃ → Prop)
     (h : ∀ σ : Equiv.Perm KeccakState, Pr{let a ← atPerm σ c}[p a] ≤
-      Pr{let b ← atPerm σ c₁}[p₁ b] + Pr{let b ← atPerm σ c₂}[p₂ b] + Pr{let b ← atPerm σ c₃}[p₃ b] +
-        Pr{let b ← atPerm σ c₄}[p₄ b]) :
-    Rpm.Pr (Rpm.run c) p ≤
-      Rpm.Pr (Rpm.run c₁) p₁ + Rpm.Pr (Rpm.run c₂) p₂ + Rpm.Pr (Rpm.run c₃) p₃ + Rpm.Pr (Rpm.run c₄) p₄ := by
+      Pr{let b ← atPerm σ c₁}[p₁ b] + Pr{let b ← atPerm σ c₂}[p₂ b] + Pr{let b ← atPerm σ c₃}[p₃ b]) :
+    Rpm.Pr (Rpm.run c) p ≤ Rpm.Pr (Rpm.run c₁) p₁ + Rpm.Pr (Rpm.run c₂) p₂ + Rpm.Pr (Rpm.run c₃) p₃ := by
   have n1 := PcsUse.Pr_run_nonneg c₁ p₁
   have n2 := PcsUse.Pr_run_nonneg c₂ p₂
   have n3 := PcsUse.Pr_run_nonneg c₃ p₃
-  have n4 := PcsUse.Pr_run_nonneg c₄ p₄
   have c1 := Rat.cast_nonneg (K := ℝ) |>.mpr n1
   have c2 := Rat.cast_nonneg (K := ℝ) |>.mpr n2
   have c3 := Rat.cast_nonneg (K := ℝ) |>.mpr n3
-  have c4 := Rat.cast_nonneg (K := ℝ) |>.mpr n4
-  rw [Rpm.Pr_run_le_iff _ _ (by positivity), Rat.cast_add, Rat.cast_add, Rat.cast_add,
-    ENNReal.ofReal_add (by positivity) c4, ENNReal.ofReal_add (by positivity) c3, ENNReal.ofReal_add c1 c2]
+  rw [Rpm.Pr_run_le_iff _ _ (by positivity), Rat.cast_add, Rat.cast_add, ENNReal.ofReal_add (by positivity) c3,
+    ENNReal.ofReal_add c1 c2]
   simp only [PcsUse.ofReal_Pr_run, Common.prEvent_runWithRandomPermutation_eq_avg, ← ENNReal.add_div,
     ← Finset.sum_add_distrib]
   exact ENNReal.div_le_div_right (Finset.sum_le_sum fun σ _ ↦ h σ) _
@@ -138,8 +151,12 @@ end Recursion.Couple
 #guard_msgs in
 #print axioms Recursion.Couple.atPerm_verifyBytesWith
 
-/-- info: 'Recursion.Couple.Pr_le_add4' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Couple.Pr_le_add2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.Couple.Pr_le_add4
+#print axioms Recursion.Couple.Pr_le_add2
+
+/-- info: 'Recursion.Couple.Pr_le_add3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Couple.Pr_le_add3
 
 end
