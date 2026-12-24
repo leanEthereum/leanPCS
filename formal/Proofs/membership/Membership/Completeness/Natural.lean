@@ -88,16 +88,6 @@ theorem verifyWith_natural (index : LeanPcs.Commitment) (statement : Statement) 
     | split
     | (simp only [hbind, hpure, map_natural' φ hpure hbind, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind, reduceWith_natural φ hpure hbind]))
 
-/-- **The PIOP contract's function.** -/
-theorem verifyFrameAt_natural (index : LeanPcs.Commitment) (logRows : ℕ) (input : Bytes) :
-    φ (verifyFrameAt π index logRows input) = verifyFrameAt (fun x ↦ φ (π x)) index logRows input := by
-  unfold verifyFrameAt
-  repeat' (first
-    | exact hpure _
-    | (refine bind_congr fun _ ↦ ?_)
-    | split
-    | (simp only [hbind, hpure, map_natural' φ hpure hbind, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind, verifyWith_natural φ hpure hbind]))
-
 /-- **`K320`.** -/
 theorem k320With_natural (x : Bytes) : φ (Frame.k320With π x) = Frame.k320With (fun y ↦ φ (π y)) x := by
   simp only [Frame.k320With, hbind, hpure, keccak256With_natural' φ hpure hbind]

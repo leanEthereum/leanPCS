@@ -1,8 +1,5 @@
--- Ported from b928045d:formal/legacy/Kc5/Kc5/Rounds.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (`docs/LEAN_V5Z_PLAN.md` WP-J3; `docs/membership/V5Z.md` §3): v5z's three challenges and the rounds'
--- error, in the style of `formal/Kc3/{RoundOne,RoundTwo,RoundThree,States}.lean`.
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Rounds.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Membership.F1.Identity
@@ -13,21 +10,20 @@ public import Membership.F1.Conic
 /-!
 # The three challenges, and the rounds' error
 
-* **`α`** (`card_round1_le5`, `V5Z.md` §3 step 4): if the cells of `W` fail the relation, at most
+* **`α`** (`card_round1_le5`, `docs/membership.md` §3): if the cells of `W` fail the relation, at most
   `E1 = 2n + d + 4` values `α ∈ E` admit a consistent second message: the labels (`n`), the roots of
   `D_u D_v(0)` (`4`), and off them `Kc5.Half`'s `card_round1_half` (`n + d`) through the sum by the layout
   (`consistent_sum5`) and the identity on `T'` (`identityOnT'_of`); no error and the copies give the relation
   (`sat_of_errOf`). Needs (P5z) and `Y³ ∉ K`.
 * **`s`** (`card_round2_le5`, step 2): the identity has degree `≤ 4 n'` (`natDegree_identity5_le`), so if the
   second message is not consistent, at most `D2 = 4 n'` points `s` make it vanish.
-* **`c₀, c₂₃, r`** (`card_round3_le5`, step 1): with the true values the copy claim is the identity at `s`
+* **`c₀, c₂₃, r`** (step 1): with the true values the copy claim is the identity at `s`
   (`copyCheck_true`); a wrong `(X, C, Y, V)` passes the witness claim for at most `2|E|` pairs `(c₀, c₂₃)`
   (`card_witness_le`: the rank-one points `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)` span `E⁴`, and the partial values
   determine the values), a wrong `(next_u, next_v)` the wiring claim for at most one `r` (`card_wiring_le`): at
   most `3|E|²` triples.
-* **The states** (`card_state₂_le`, `card_state₄_le`, `card_state₆_le`) and **the rounds' error**
-  `roundError = E1/|E|` (`round₁_le`, `round₂_le`, `round₃_le`); at the deployed size (`|R'| = 2^22`,
-  `|E| = 2^192`) at most `2^-166` (`roundError_deployed`).
+* **The states** (`card_state₂_le`, `card_state₄_le`): the first two rounds' bad challenges, `E1 ≤ 3 n + 4`
+  (`E1_le`).
 -/
 
 set_option linter.unusedSectionVars false
@@ -48,7 +44,7 @@ theorem card_cells (P : Params K) : Fintype.card (Cell P.R') = 4 * P.R'.card := 
   simp [Fintype.card_prod, mul_comm]
 
 open Classical in
-/-- **The first challenge** (`V5Z.md` §3, step 4): under (P5z) and `Y³ ∉ K`, if the cells of the first message
+/-- **The first challenge** (`docs/membership.md` §3): under (P5z) and `Y³ ∉ K`, if the cells of the first message
 fail the relation, at most `E1 = 2n + d + 4` values `α` admit a consistent second message. -/
 theorem card_round1_le5 [CharP E 2] [Fintype E] [DecidableEq E] (hP : P.P5z) (I : Index P)
     (stmt : Params.Stmt K) (g : Msg₁ P) (hY : Y3 ∉ Set.range (algebraMap K E))
@@ -214,7 +210,7 @@ theorem natDegree_identity5_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ 
     (t2.trans (by omega))) (t3.trans (by omega))
 
 open Classical in
-/-- **The second challenge** (`V5Z.md` §3, step 2): if the second message is not consistent, at most
+/-- **The second challenge** (`docs/membership.md` §3): if the second message is not consistent, at most
 `D2 = 4 n'` points `s` make the identity vanish. -/
 theorem card_round2_le5 [Fintype E] (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (R : Msg₂ P E) (α : E)
     (h : ¬ Consistent5 Y3 I stmt g.1 R.1 α) :
@@ -264,50 +260,6 @@ theorem card_wiring_le [Fintype E] (a b nU nV : E) (h : ¬ (nU = a ∧ nV = b)) 
   · rintro ⟨h0, h1⟩
     exact h ⟨(sub_eq_zero.mp h0).symm, (sub_eq_zero.mp (by linear_combination h1 - h0)).symm⟩
 
-open Classical in
-/-- **The third challenge** (v5c): if the identity does not vanish at `s`, at most `2|E|` of the `|E|²` pairs `(t, r)`
-make the verifier accept: a wrong triple passes the conic witness claim for two `t` at most, wrong `(next_u, next_v)`
-the wiring claim for one `r`. -/
-theorem card_round3_le5 [CharP E 2] [Fintype E] (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E)
-    (h : ¬ ConsistentAt5 Y3 I stmt g R α s) (vals : Fin 3 → E) (nU nV : E) :
-    (univ.filter fun c : E × E => Accepts5 Y3 I stmt g R α s vals nU nV c.1 c.2).card ≤
-      2 * Fintype.card E := by
-  by_cases hv : trueTriple g s = vals
-  · by_cases hn : nU = (mapE I.sigmaU).eval s ∧ nV = (mapE I.sigmaV).eval s
-    · -- With the true triple the copy claim is the identity at `s`: nothing accepts.
-      refine le_of_eq_of_le (card_eq_zero.mpr (filter_eq_empty_iff.mpr fun c _ hc => h ?_)) (Nat.zero_le _)
-      rw [← hv, hn.1, hn.2] at hc
-      exact (copyCheck_true Y3 I stmt g R α s).mp hc.2.2
-    · -- Wrong `next`: the wiring claim.
-      have hw := card_wiring_le _ _ nU nV hn
-      refine (card_le_card (t := (univ : Finset E) ×ˢ (univ.filter fun r : E =>
-        (1 + r) * (mapE I.sigmaU).eval s + r * (mapE I.sigmaV).eval s = (1 + r) * nU + r * nV))
-          fun c hc => ?_).trans ?_
-      · simp only [mem_filter, mem_univ, true_and, mem_product] at hc ⊢
-        exact hc.2.1
-      · rw [card_product, card_univ]
-        calc Fintype.card E * _ ≤ Fintype.card E * 1 := Nat.mul_le_mul_left _ hw
-          _ ≤ _ := by omega
-  · -- Wrong triple: the conic witness claim.
-    have hxy : trueVals g s 0 ≠ expand vals 0 ∨ trueVals g s 1 + trueVals g s 2 ≠ expand vals 1 + expand vals 2 ∨
-        trueVals g s 3 ≠ expand vals 3 := by
-      by_contra hcon
-      push Not at hcon
-      apply hv
-      funext i
-      fin_cases i
-      · exact hcon.1
-      · exact hcon.2.2
-      · simpa [trueVals, expand, trueTriple] using hcon.2.1
-    have hw := card_conic_le s (trueVals g s) (expand vals) hxy
-    refine (card_le_card (t := (univ.filter fun t : E => 1 + t + s ≠ 0 ∧
-      wRead (conicC0 t s) t s (trueVals g s) = wRead (conicC0 t s) t s (expand vals)) ×ˢ (univ : Finset E))
-        fun c hc => ?_).trans ?_
-    · simp only [mem_filter, mem_univ, true_and, mem_product, and_true] at hc ⊢
-      exact hc.1
-    · rw [card_product, card_univ]
-      exact Nat.mul_le_mul_right _ hw
-
 /-! ### The states, and the rounds' error -/
 
 variable [CharP E 2] [Fintype E] [DecidableEq E]
@@ -331,22 +283,7 @@ theorem card_state₄_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α
   rw [mem_filter] at hs ⊢
   exact ⟨hs.1, hs.2.resolve_left h⟩
 
-open Classical in
-/-- **The third challenge, as states.** -/
-theorem card_state₆_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E)
-    (h : ¬ State₄ Y3 I stmt g α R s) (v : (Fin 3 → E) × E × E) :
-    (univ.filter fun c : E × E => State₆ Y3 I stmt g α R s v c).card ≤ 2 * Fintype.card E := by
-  have hc : ¬ ConsistentAt5 Y3 I stmt g.1 R.1 α s := fun h' => h (Or.inr h')
-  refine le_trans (card_le_card fun c hc' => ?_) (card_round3_le5 Y3 I stmt g.1 R.1 α s hc v.1 v.2.1 v.2.2)
-  rw [mem_filter] at hc' ⊢
-  exact ⟨hc'.1, hc'.2.resolve_left h⟩
-
 variable (P)
-
-theorem D2_le_E1 : D2 P ≤ E1 P := by
-  unfold D2 E1
-  rw [card_T', card_cells]
-  omega
 
 theorem E1_le : E1 P ≤ 3 * Fintype.card (Cell P.R') + 4 := by
   have := dCount_le P.wiring.σ (own P.wiring)
@@ -354,47 +291,6 @@ theorem E1_le : E1 P ≤ 3 * Fintype.card (Cell P.R') + 4 := by
   omega
 
 variable (E)
-
-/-- The first challenge's fraction is the round error. -/
-theorem round₁_le : (E1 P : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ≤ roundError P E := le_rfl
-
-/-- The second challenge's fraction is at most the round error. -/
-theorem round₂_le : (D2 P : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ≤ roundError P E := by
-  rw [roundError]
-  gcongr
-  exact_mod_cast D2_le_E1 P
-
-/-- The third challenge's fraction is at most the round error. -/
-theorem round₃_le : ((2 * Fintype.card E : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ^ 2 ≤ roundError P E := by
-  have hq : (Fintype.card E : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
-  have hq' : (Fintype.card E : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  have e : (2 : ℝ≥0∞) * (Fintype.card E : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ^ 2 =
-      2 / (Fintype.card E : ℝ≥0∞) := by
-    rw [show (Fintype.card E : ℝ≥0∞) ^ 2 = (Fintype.card E : ℝ≥0∞) * Fintype.card E by ring,
-      mul_comm (2 : ℝ≥0∞), ENNReal.mul_div_mul_left _ _ hq hq']
-  rw [Nat.cast_mul, Nat.cast_ofNat, e, roundError]
-  gcongr
-  have : 4 ≤ E1 P := by unfold E1; omega
-  exact_mod_cast (show 2 ≤ E1 P by omega)
-
-/-- **At the deployed size** (`|R'| = 2^22` rows, `n = 2^24` cells, `|E| = 2^192`): `roundError ≤ 2^-166`. -/
-theorem roundError_deployed (hR : P.R'.card = 2 ^ 22) (hq : Fintype.card E = 2 ^ 192) :
-    roundError P E ≤ (2⁻¹ : ℝ≥0∞) ^ 166 := by
-  have hE1 : E1 P ≤ 2 ^ 26 := by
-    have := E1_le P
-    rw [card_cells, hR] at this
-    omega
-  rw [roundError, hq]
-  calc (E1 P : ℝ≥0∞) / ((2 ^ 192 : ℕ) : ℝ≥0∞) ≤ ((2 ^ 26 : ℕ) : ℝ≥0∞) / ((2 ^ 192 : ℕ) : ℝ≥0∞) := by
-        gcongr
-    _ = (2⁻¹ : ℝ≥0∞) ^ 166 := by
-        rw [← ENNReal.inv_pow, ENNReal.div_eq_inv_mul]
-        have h1 : ((2 ^ 26 : ℕ) : ℝ≥0∞) = 2 ^ 26 := by norm_num
-        have h2 : ((2 ^ 192 : ℕ) : ℝ≥0∞) = 2 ^ 192 := by norm_num
-        rw [h1, h2]
-        have h3 : (2 : ℝ≥0∞) ^ 192 = 2 ^ 166 * 2 ^ 26 := by rw [← pow_add]
-        rw [h3, ENNReal.mul_inv (Or.inr (by simp)) (Or.inr (by simp)), mul_assoc,
-          ENNReal.inv_mul_cancel (by simp) (by simp), mul_one]
 
 end Membership.F1
 

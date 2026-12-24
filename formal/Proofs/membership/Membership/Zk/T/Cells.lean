@@ -5,7 +5,7 @@ public import Membership.Zk.W.Deployed
 /-!
 # `T`'s kernel layout, by cells
 
-`T` (`Spec.Membership.tTable`, `docs/night/mmask.md` §2, `docs/ZK_PLAIN_WHIR.md` §9) is a table of
+`T` (`Spec.Membership.tTable`, `docs/membership.md` §6.4, §6) is a table of
 `d + 8` variables: `d` in-lane bits `x''`, two slot bits `f = (f₀, f₁)`, six lane bits `u = (a, g)`.
 In leanPCS's cells (`LeanPcs.Zk.cell`, `e = d + 1`) a cell's position is `x = (x'', f₀)` and its half
 is `f₁`. Its words are, at the cell `(x'', f, u)`:

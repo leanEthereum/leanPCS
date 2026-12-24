@@ -5,7 +5,7 @@ module
 
 public import Membership.F0.Kc3.Secret
 public import LeanVM.Parameters.Field
-public import Base.Field.Bridge
+public import Base.Field.F64
 
 @[expose] public section
 
@@ -49,9 +49,6 @@ theorem bE_bit (a : E) (h : a = 0 ∨ a = 1) : a = bE (decide (a = 1)) := by
   rcases h with rfl | rfl
   · simp [bE]
   · simp [bE]
-
-theorem bE_inj {a b : Bool} (h : bE a = bE b) : a = b := by
-  cases a <;> cases b <;> simp_all [bE]
 
 theorem decide_bE (b : Bool) : decide (bE b = 1) = b := by
   cases b <;> simp [bE]

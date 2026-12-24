@@ -12,7 +12,7 @@ if F1's verifier accepts their polynomials (`accepts`), and cells satisfying `P`
 The bad sets are F1's: `α` (`bad₁`) and `s` (`bad₂`) whose drawing turns a false state of the round-by-round argument
 true (`State₁ … State₄`), at most `E1 ≤ 2^27` and `D2 ≤ 2^27` of them; `t` passing the conic witness claim on a wrong
 revealed triple (`bad₃t`, at most two) and `r` passing the wiring claim on wrong `next_u, next_v` (`bad₃r`, at most
-one), the two ways F1's verifier accepts at a false `State₄` (`card_round3_le5`'s cases). **`extracts_of`**: an
+one), the two ways F1's verifier accepts at a false `State₄` (`Rounds.lean`'s step 1). **`extracts_of`**: an
 accepted traced outcome outside `FrameMismatch`, `PcsBreak` and `ChainHit` (at these bad sets) is one from which the
 extractor finds a witness: the claims hold, so F1's verifier accepts, so each state back to `State₁` holds, which is
 the relation on the extracted cells.

@@ -35,7 +35,7 @@ theorem toWords_toList (n : ℕ) (A : Array K) : (toWords n A).toList = (List.ra
   apply List.ext_getElem <;> simp [toWords]
 
 theorem keccak256_length (d : Bytes) : (keccak256 d).length = 32 := by
-  simp [keccak256, Spec.keccak256With, Membership.Contract.length_digestBytes]
+  simp [keccak256, Spec.keccak256With, Base.Evm.length_digestBytes]
 
 theorem pair_length (a b : Bytes) : (Spec.Membership.pair a b).length = 32 := keccak256_length _
 
@@ -271,8 +271,8 @@ theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) 
   obtain ⟨hHW, hHI, hHT⟩ := holds_of_consistentAt W T hcl (by rw [hRW]) (by rw [hRW]) (by rw [hRW]) rfl rfl hat
   obtain ⟨hlW, hlI, hlT⟩ := Membership.Claims.claimsAt_lengths hcl
   -- the commitments are the prover's
-  have hwRR : wR' = wR := Option.some.inj (hwR'.symm.trans (Membership.Contract.halvesRoot_rootHalves hwR))
-  have htRR : tR' = tR := Option.some.inj (htR'.symm.trans (Membership.Contract.halvesRoot_rootHalves htR))
+  have hwRR : wR' = wR := Option.some.inj (hwR'.symm.trans (Base.Evm.halvesRoot_rootHalves hwR))
+  have htRR : tR' = tR := Option.some.inj (htR'.symm.trans (Base.Evm.halvesRoot_rootHalves htR))
   have hcw : commitments.witness = wc.commitment := by
     rw [hcomm, hwRR]; simp only [wR, LeanPcs.digestOfBytes_digestBytes]
   have hct : commitments.table = tc.commitment := by

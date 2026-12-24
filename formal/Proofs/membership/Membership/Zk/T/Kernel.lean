@@ -5,7 +5,7 @@ public import Membership.Zk.T.Cancel
 /-!
 # `T`'s slot constants: (C1), (C2)
 
-`docs/ZK_PLAIN_WHIR.md` §9.1. `T`'s claim reads the slots at `limbCoordinates`
+`docs/membership.md` §6 `T`'s claim reads the slots at `limbCoordinates`
 `(c₁, c₂) = (Y² / (1 + Y²), Y / (1 + Y))` (`Spec.Membership.Verifier`), `Y` the generator of `E`
 over `K` (`Y³ = Y + 1`):
 
@@ -35,8 +35,6 @@ theorem one_add_ey_ne_zero : 1 + Spec.Membership.ey ≠ 0 := by decide +kernel
 
 theorem one_add_ey_sq_ne_zero : 1 + Spec.Membership.ey * Spec.Membership.ey ≠ 0 := by
   decide +kernel
-
-theorem ey_ne_zero : Spec.Membership.ey ≠ 0 := by decide +kernel
 
 /-- `2 = 0` in `E`. -/
 theorem two_eq_zero_E' : (2 : E) = 0 := CharTwo.two_eq_zero

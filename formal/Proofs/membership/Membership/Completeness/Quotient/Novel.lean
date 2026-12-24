@@ -300,9 +300,6 @@ theorem mulX_getD (a : Array F) {j : ℕ} (hj : j < a.size) :
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   simp only [hj, ↓reduceDIte, Option.getD_some, mulCoeff]
 
-theorem mulX_size (a : Array F) : (mulX a).size = a.size := by
-  unfold mulX; rw [Array.size_ofFn]
-
 /-- One step of `divX`'s fold. -/
 def divStep (g : Array F) (i : ℕ) (f : Array F) : Array F :=
   if i + 1 < g.size then f.set! i (g.getD (i + 1) 0 + f.getD (i + lowBit (i + 1)) 0) else f

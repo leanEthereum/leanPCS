@@ -96,10 +96,6 @@ noncomputable abbrev params : Membership.F1.Params K := Membership.F1.Params.ofC
 
 theorem params_R' : (params wiring).R' = R' := rfl
 
-theorem params_γ : (params wiring).γ = betaAt 23 := rfl
-
-theorem params_wiring : (params wiring).wiring = wiring := rfl
-
 theorem T'_eq_image : (params wiring).T' = univ.image (cB.point : (Fin 23 → Bool) → K) :=
   Membership.F1.T'_eq cB 22
 

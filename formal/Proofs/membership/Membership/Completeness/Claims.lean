@@ -1,6 +1,6 @@
 -- New here, after b928045d:formal/legacy/Completeness5/Completeness5/{ReadW,ReadT,Scalars,Claims}.lean (the honest values and
--- the three claims holding), on `Spec.Membership.claimsAt` and WP-M1's `Membership.Claims.accepts_of_claims`, read
--- the other way.
+-- the three claims holding), on `Spec.Membership.claimsAt` and `Membership.Claims.accepts_of_claims`, read the other
+-- way.
 module
 
 public import Membership.Completeness.Tables
@@ -11,8 +11,8 @@ public import Membership.Completeness.Tables
 * **`revealedAt_eq`**: the values the prover reveals at `s` (`revealedAt`, its novel-basis evaluations
   `novelEval`, `novelEval_eq`) are `ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s)` and `σ_u(s), σ_v(s)`;
 * **`holds_of_consistentAt`**: where `claimsAt` returns claims at the true values of `W`'s message and the index, and
-  `T`'s message satisfies F1's identity at `s`, the three claims hold of `W`, the committed index words and `T` (WP-M1's
-  `accepts_of_claims` the other way: every step there is an equation between nonzero multiples).
+  `T`'s message satisfies F1's identity at `s`, the three claims hold of `W`, the committed index words and `T`
+  (`accepts_of_claims` the other way: every step there is an equation between nonzero multiples).
 -/
 
 @[expose] public section

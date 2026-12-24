@@ -1,8 +1,5 @@
--- Ported from b928045d:formal/legacy/Kc5/Kc5/Cleared.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
--- Its origin, as the legacy header gave it:
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (v5z, `docs/membership/V5Z_POLES.md`, `docs/LEAN_V5Z_PLAN.md` WP-J1/J2): cleared numerators of sums of
--- simple and double poles at distinct labels, without a partial-fraction API (plan, risk R2).
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Cleared.lean (this repository; MIT OR Apache-2.0, see AGENTS.md): leanVM module style,
+-- namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`.
 module
 
 public import Mathlib
@@ -19,7 +16,7 @@ Cells `ι` carry labels `a : ι → F`. A **multiplicity** `m : ι → ℕ` name
 At the root `−a x₀` of a label's factor (labels injective) the cofactor and its derivative read the pole's order at
 `x₀` (`eval_cof_of_lt`, `eval_cof_of_eq`, `eval_derivative_cof_of_succ`, `eval_derivative_cof_of_add_two_le`):
 with `k x₀ = 2`, the value sees only the double poles at `x₀`, the derivative only the simple ones, each with the
-nonzero coefficient `rest a k m x₀ (-a x₀)`. These are the residue equations of `V5Z_POLES.md` §2 at order 2 and 1.
+nonzero coefficient `rest a k m x₀ (-a x₀)`. These are the residue equations of `docs/membership.md` §5 at order 2 and 1.
 -/
 
 set_option linter.unusedSectionVars false

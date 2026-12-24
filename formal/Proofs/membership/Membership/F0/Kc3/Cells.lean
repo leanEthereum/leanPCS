@@ -45,12 +45,6 @@ theorem sigC_lt (c : ℕ) (hc : c < 4 * 2 ^ 22) : sigC c < 4 * 2 ^ 22 := by
   rw [← sigC_eq, rows_size] at this
   exact this
 
-theorem iter_lt (c : ℕ) (hc : c < 4 * 2 ^ 22) : ∀ k, PcsCircuit.iter sigC k c < 4 * 2 ^ 22 := by
-  intro k
-  induction k generalizing c with
-  | zero => exact hc
-  | succ k ih => exact ih _ (sigC_lt c hc)
-
 theorem copies_iter {w : ℕ → E} (hc : CopiesIdx w) (c : ℕ) (hcl : c < 4 * 2 ^ 22) :
     ∀ k, w (PcsCircuit.iter sigC k c) = w c := by
   intro k
@@ -101,14 +95,6 @@ theorem pinsC_of {s : Statement} {w : ℕ → E} (hp : PinsIdx s w) : PinsC w :=
   · rw [hp 8 (by norm_num), hv.1]; exact map_zero (algebraMap K E)
   · rw [hp 9 (by norm_num), hv.2.1]; exact map_one (algebraMap K E)
   · rw [hp 10 (by norm_num), hv.2.2]
-
-/-- The cell whose value a source's slot holds: row `r`'s `V` cell, the `C` cell of anchor `8`, `9` or `10`. -/
-def headCell : Src → ℕ
-  | .zero => 34
-  | .one => 38
-  | .three => 42
-  | .row r => 4 * r + 3
-  | .free => 0
 
 /-- **A reading cell holds what it reads.** -/
 theorem read_cell {w : ℕ → E} (hc : CopiesIdx w) (hp : PinsC w) {c : ℕ} (hcl : c < 4 * 2 ^ 22)
