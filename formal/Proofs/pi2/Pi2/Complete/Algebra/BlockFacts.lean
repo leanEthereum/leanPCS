@@ -9,12 +9,13 @@ import Base.Facts
 /-!
 # π2's algebra on the block fold: `AlgebraFactsBlock`
 
-`block_claims`: the second half of `AlgebraFactsBlock`. The honest stream is the prover's chain of states
-(`streamWith_eq_block`), which the verifier replays (`headOf_honest`, `verifyWith_honest_block`) up to the deployed
-tail on the honest coefficients (the true cubic's, `blockCoefficients_cubic`) and half row (the line,
-`blockHalf_eq`); any reduction names the commitments and the reads, and its claims hold on the committed words
-(`blockTail_claims_honest`). `block_exists`: the first half, off `tBadBlock` (`tBad` and the roots of `W`) and
-`xBadBlock` (`1` and the root of the line's first cell), by `blockTail_exists_honest`; `algebraFactsBlock`: both.
+The honest stream is the prover's chain of states (`streamWith_eq_block`), which the verifier replays up to the
+deployed tail on the honest coefficients and half row (`block_run_honest`); the coefficients are the true cubic's
+(`blockCoefficients_honest`). `block_claims`, the second half of `AlgebraFactsBlock`: any reduction names the
+commitments and the reads, and its claims hold on the committed words (`blockTail_claims_honest`, with `h`'s top
+coefficient `hCOf_top_honest`). `block_exists`, the first half: off `tBadBlock` (`tBad` and the roots of `W`) and
+`xBadBlock` (`1` and the root of the line's first cell, `lineCell_ne_zero_of_not_mem`), by `blockTail_exists_honest`;
+`algebraFactsBlock`: both.
 -/
 
 @[expose] public section

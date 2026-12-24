@@ -27,6 +27,8 @@ for `σ(t)`; `W`'s one claim folds `b` at `(ρ, ρ², …)`, at `t`'s digit `r �
   (`blockPoly_natDegree`), whose `P*(0) + P*(1)` is `X v₀ + Y A(v)` at the true cells (`blockPoly_theta`);
 * `blockTail_check`: with the true half row (`b` the line at `w_(r−1) + x`), the check at `σ` is `P(x) = P*(x)`;
 * `block_theta`: `P = P*` gives `Θ = X v₀ + Y A(v)` and the tail's `B` the pushes' denominator at `v`;
+* `blockFinish_quotient_value`: the tail's value on `Q` is D8t's `scale · t · c_h · num₁ / (Z Y₁ Y₂ B C_d)` at
+  `Θ = X v₀ + Y A(v)`;
 * `block_identity`: then the claim on `Q` is the identity at `t`, as D8t's.
 -/
 
@@ -426,6 +428,26 @@ end Cubic
 
 variable {spec : VerifierSpec}
 
+/-- **The line's cells at `0` and `1` are the true cells**: the line's cell `c` is the true cell `mleAt r a (y(c))`
+at `μ = 0` on the first half and at `μ = 1` on the second. -/
+theorem lineCellPoly_eval_half (hr : 1 ≤ spec.logRow) (head : Head) (a : ℕ → E) {c : ℕ} (hc : c < 2 ^ spec.logRow) :
+    (lineCellPoly spec head a c).eval (if c < 2 ^ (spec.logRow - 1) then 0 else 1) =
+      mleAt spec.logRow a (fun l ↦ at! (digits head.t spec.logN) l + omega (c >>> l)) := by
+  rw [foldCell_half a _ hr hc]
+  unfold lineCellPoly
+  simp only [eval_add, eval_C, eval_mul, eval_X]
+  rw [← mleAt_add_mul]
+  refine mleAt_congr _ (fun j _ ↦ ?_) _
+  unfold bLine
+  ring
+
+/-- The line's `p₀` is its first cell weighed `1 + μ` (`halfWeight`). -/
+theorem lineTail_p0_weighed (head : Head) (a : ℕ → E) (μ : E) :
+    (lineTail spec head a μ).p0 = halfWeight (2 ^ (spec.logRow - 1)) 0 μ * at! (lineTail spec head a μ).u 0 := by
+  obtain ⟨hus, -⟩ := lineTail_u spec head a μ
+  rw [BlockTail.p0, show (lineTail spec head a μ).p = (blockAtoms (lineTail spec head a μ).u μ).1 from rfl,
+    (blockAtoms_spec _ μ).2.2, hus, Nat.mul_div_cancel_left _ (by norm_num : 0 < 2)]
+
 /-- **`P*(0) + P*(1)` is `Θ` at the true cells**: `X v₀ + Y A(v)`, `v_c = mleAt r a (y(c))`, the denominator the
 pushes' at `v` (the sum plan exact on the diagonal). -/
 theorem blockPoly_theta (hd : spec.blockDiagonal = true) (hrole : ∀ g ∈ spec.groups, g.role = 0)
@@ -462,15 +484,8 @@ theorem blockPoly_theta (hd : spec.blockDiagonal = true) (hrole : ∀ g ∈ spec
       at! (lineTail spec head a μ).u c = (lineCellPoly spec head a c).eval μ :=
     fun μ c hc ↦ (lineTail_u spec head a μ).2 c (hW ▸ hc)
   have hcell : ∀ c < 2 ^ spec.logRow,
-      (lineCellPoly spec head a c).eval (if c < 2 ^ (spec.logRow - 1) then 0 else 1) = at! v c := by
-    intro c hc
-    rw [hcells c hc, foldCell_half a _ hr hc]
-    unfold lineCellPoly
-    simp only [eval_add, eval_C, eval_mul, eval_X]
-    rw [← mleAt_add_mul]
-    refine mleAt_congr _ (fun j _ ↦ ?_) _
-    unfold bLine
-    ring
+      (lineCellPoly spec head a c).eval (if c < 2 ^ (spec.logRow - 1) then 0 else 1) = at! v c :=
+    fun c hc ↦ by rw [hcells c hc, lineCellPoly_eval_half hr head a hc]
   have hnum : ∀ μ, (lineTail spec head a μ).num = B.eval (2 ^ spec.logRow)
       (fun c ↦ halfWeight (2 ^ (spec.logRow - 1)) c μ * at! (lineTail spec head a μ).u c)
       (at! (lineTail spec head a μ).u) (1 + μ) := by
@@ -487,12 +502,6 @@ theorem blockPoly_theta (hd : spec.blockDiagonal = true) (hrole : ∀ g ∈ spec
     simp only [Prod.mk.injEq] at hnd
     rw [hnd.1]
     exact B.eval_congr _ (fun c _ ↦ by rw [hpv, hhalf]) (fun _ _ ↦ rfl) _
-  have hp0 : ∀ μ, (lineTail spec head a μ).p0 =
-      halfWeight (2 ^ (spec.logRow - 1)) 0 μ * at! (lineTail spec head a μ).u 0 := by
-    intro μ
-    obtain ⟨hus, -⟩ := lineTail_u spec head a μ
-    rw [BlockTail.p0, show (lineTail spec head a μ).p = (blockAtoms (lineTail spec head a μ).u μ).1 from rfl,
-      (blockAtoms_spec _ μ).2.2, hus, Nat.mul_div_cancel_left _ (by norm_num : 0 < 2)]
   have h0h : 0 < 2 ^ (spec.logRow - 1) := by positivity
   have hhalves := B.eval_halves (W := 2 ^ spec.logRow) (h := 2 ^ (spec.logRow - 1)) hB (at! v)
     (at! (lineTail spec head a 0).u) (at! (lineTail spec head a 1).u)
@@ -512,7 +521,7 @@ theorem blockPoly_theta (hd : spec.blockDiagonal = true) (hrole : ∀ g ∈ spec
     rw [hden, hden, hcd, hcd]
   have hy : ∀ μ, (lineTail spec head a μ).yCoefficient = (BlockTail.of spec head x v).yCoefficient := fun _ ↦ rfl
   unfold lineValue
-  rw [hxc, hxc, hy, hy, hp0, hp0, hnum, hnum, hv0, ← hd1, ← hhalves]
+  rw [hxc, hxc, hy, hy, lineTail_p0_weighed head a, lineTail_p0_weighed head a, hnum, hnum, hv0, ← hd1, ← hhalves]
   unfold halfWeight
   have h2 : (1 : E) + 1 = 0 := CharTwo.add_self_eq_zero 1
   rw [ite_eq_left h0h, ite_eq_left h0h, h2]
