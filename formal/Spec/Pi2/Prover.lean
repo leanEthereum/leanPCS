@@ -27,7 +27,8 @@ prover at `π = keccakPerm` (`prove`):
 4. **`Q`**: sixteen slots of `N` words: for each limb `l < 3`, `H = x h` (`mulX`, coefficient `N` dropped), `q`'s
    `2N`, a zero slot; limb code `3` zero; committed; `t`.
 5. **The fold**: with the fold values (D8t), the row's `2^r` values `a_k` (`W`'s words `(j << r) + k` at `t`'s digits
-   `r … m − 1`) and `σ(t)`, then `ρ`; the sumcheck fold's stage is not here (`foldStage`).
+   `r … m − 1`) and `σ(t)`, then `ρ`; with the block fold (S32), the cubic `P`'s four coefficients, `x`, the half row's
+   `2^(r−1)` values at `x`, then `ρ` (`blockStage`).
 6. **The claims**: the verifier's reduction of the stream; π2's own claims opened by leanPCS's prover, one opening
    each: `W`, the setup (committed again), `Q`.
 
@@ -236,11 +237,64 @@ def valuesStage (x : FoldInputs) : ChanM m Unit := do
   send (Pi1.scalarBytes (sigmaAt x))
   let _ ← sampleWith π
 
-/-- **The fold's stage** after `t`. STUB(WP-RC): the sumcheck fold's (S32's), which a block fold replaces, is not
-transcribed: no proof. -/
-def foldStage : Fold → FoldInputs → ChanM m Unit
+/-- **The public scalars** of a resolved claim and the reads' bytes, as the verifier reads them (`readPublic`): the
+public input's four words, then each read's. -/
+def publicScalars (spec : VerifierSpec) (claim reads : Bytes) : Array E :=
+  ((((readPublic (m := Id) spec.reads (statementWords ((publicInputOf claim).getD []))).run'
+    (Chan.init [] reads)).run.map (·.1)).getD []).toArray
+
+/-- What the block fold's stage reads besides: the verifier's view, the public scalars, `α, γ, t`. -/
+structure BlockInputs where
+  spec : VerifierSpec
+  scalars : Array E
+  alpha : E
+  gamma : E
+  t : E
+
+/-- **The block fold's cubic** `P(μ) = X p₀ + Y A(p, u)` at `μ` (`block_fold`'s `p_at`): the half row
+`b(μ)_k = a_k + (w_(r−1) + μ)(a_k + a_(k + 2^(r−1)))` of the fold values, its cells (`blockCells`) and atoms
+(`blockAtoms`), the pushes weighed (`pushesWeighted`), `X = t C_d B ((α + σ(t)) + (α + t))`, `Y = t C_d w_m (α + t)`
+(`theta_coefficients`). -/
+def blockHalf (x : FoldInputs) (y : BlockInputs) (mu : E) : Array E :=
+  let half := 2 ^ (x.logRow - 1)
+  let a := (foldValues x).toArray
+  let top := at! (digits y.t y.spec.logN) (x.logRow - 1)
+  ((List.range half).map fun k ↦ at! a k + (top + mu) * (at! a k + at! a (k + half))).toArray
+
+/-- `P(μ)` (`p_at`). -/
+def blockCubicAt (x : FoldInputs) (y : BlockInputs) (mu : E) : E :=
+  let at_ := atT y.spec y.scalars y.alpha y.gamma y.t
+  let u := blockCells at_.w (blockHalf x y mu) x.logRow
+  let (p, konst) := blockAtoms u mu
+  let (num, den) := pushesWeighted y.spec at_ p u konst
+  let sigmaT := sigmaAt x
+  y.t * at_.cDen * den * ((y.alpha + sigmaT) + (y.alpha + y.t)) * at! p 0 +
+    y.t * at_.cDen * at_.w.back! * (y.alpha + y.t) * num
+
+/-- **`P`'s four coefficients** from its values at `0, 1, g, g + 1` (`block_fold`'s Lagrange interpolation). -/
+def blockCoefficients (x : FoldInputs) (y : BlockInputs) : List E :=
+  let g : E := ⟨K.ofBits 2, 0, 0⟩
+  let xs : List E := [0, 1, g, g + 1]
+  (List.range 4).foldl (fun (c : List E) i ↦
+    let xi := xs.getD i 0
+    let others := (List.range 4).filter (· ≠ i) |>.map (xs.getD · 0)
+    let scale := blockCubicAt x y xi * (others.foldl (fun acc o ↦ acc * (xi + o)) 1)⁻¹
+    let (u, v, w) := (others.getD 0 0, others.getD 1 0, others.getD 2 0)
+    [c.getD 0 0 + scale * (u * v * w), c.getD 1 0 + scale * (u * v + u * w + v * w), c.getD 2 0 + scale * (u + v + w),
+      c.getD 3 0 + scale]) [0, 0, 0, 0]
+
+/-- **The block fold's stage** (`block_fold`, `Fold::Block`): `P`'s four coefficients, `x`, the half row `b(x)`'s
+`2^(r−1)` values, then `ρ` (`σ(t)` is not sent: the verifier solves for it). -/
+def blockStage (x : FoldInputs) (y : BlockInputs) : ChanM m Unit := do
+  for c in blockCoefficients x y do send (Pi1.scalarBytes c)
+  let mu ← sampleWith π
+  for v in (blockHalf x y mu).toList do send (Pi1.scalarBytes v)
+  let _ ← sampleWith π
+
+/-- **The fold's stage** after `t`: the fold values' (D8t) or the block fold's (S32). -/
+def foldStage (y : BlockInputs) : Fold → FoldInputs → ChanM m Unit
   | .values, x => valuesStage π x
-  | .sumcheck, _ => failure
+  | .block, x => blockStage π x y
 
 /-- **The honest prover's stream on a witness** (`prove`): `claim` the frame's resolved claim, `reads` the public
 reads' bytes (`Plan.reads`), `w` the `N` words. The stream (the reads first), and `W`'s and `Q`'s commitments. -/
@@ -279,7 +333,8 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
     send (LeanPcs.digestBytes qCom.commitment.root ++ Pi1.scalarBytes qCom.commitment.oodValue)
     let t ← sampleWith π
     -- 5. The fold.
-    foldStage π spec.fold ⟨mm, c.logRow, wWords, sWords, digits t mm⟩
+    foldStage π ⟨spec, publicScalars spec claim reads, alpha, gamma, t⟩ spec.fold
+      ⟨mm, c.logRow, wWords, sWords, digits t mm⟩
     return (wCom, qCom)
   return (← (run.run (Chan.init seed [])).run).map fun ((wCom, qCom), chan) ↦ (chan.data, wCom, qCom)
 

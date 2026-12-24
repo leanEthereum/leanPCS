@@ -1,7 +1,7 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 """The recursion of docs/recursion.md on the Keccak VM: pi2v10's soundness round by round after the union bounds over
 leanPCS's level-0 lists of W and Q, in D8t's rows of 8 (benchmark 2.a, N = 2^24) and in S32's rows of 32 with the
-sumcheck fold (2.b, N = 2^23), pi1-rec4's (params/leanvm_univariate_params.py), and their composition.
+block fold (2.b, N = 2^23), pi1-rec4's (params/leanvm_univariate_params.py), and their composition.
 
     python3 -I params/leanvm_rec_params.py
 
@@ -10,13 +10,12 @@ MODELLED (here): every soundness figure.
 
 pi2's rounds (docs/recursion.md, the linear copy argument with virtual pushes): the copy argument (alpha, gamma) over
 W's list; the copy identity at t, as the claim on Q reads it, over W's and Q's lists; then W's fold at rho (D8t) or the
-sumcheck fold (S32). The setup commits sigma alone and the stream sends sigma(t), which the setup's claim reads at t's
+block fold (S32: one cubic round, then W's fold of the half row at rho). The setup commits sigma alone and the stream sends sigma(t), which the setup's claim reads at t's
 digits directly: no rho round binds the setup. The composition adds pi2's bound and pi1-rec4's, each with its
 openings charged once, and pi1's merge hazard (2^16 / |E| a query).
 """
 from fractions import Fraction
 import importlib.util
-import math
 import os
 import sys
 
@@ -58,18 +57,16 @@ def pi2_rounds(log_n, row, table):
     ]
 
 
-def pi2_sumcheck_rounds(log_n, row, table):
-    """pi2's rounds with the sumcheck fold (2.b, transcript `leanvm-rec-pi2v10-sumcheck`, `σ(t)` solved for): no ρ
-    fold of W; instead, after t, a sumcheck over the fold values' cube (k_1, k_2) ∈ {0,1}^{2r} of the row's quadratic
-    form Θ (degree 2 in each variable, 2r rounds: 2 / |E| each), ending in two claims on W at (r_1, w_r, …) and
-    (r_2, w_r, …). W and Q are bound before t, so the union is over both lists."""
+def pi2_block_rounds(log_n, row, table):
+    """pi2's rounds with the block fold (2.b, docs/recursion.md; transcript `leanvm-rec-pi2v10-block`, `σ(t)` solved
+    for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|), the half row's row / 2 values
+    b(w_{r-1} + x), then ρ and one claim on W at (ρ, …, ρ^(row/4), w_{r-1} + x, w_r, …), the values' fold of degree
+    row / 2 − 1 (15 / |E| in rows of 32). W and Q are bound before t, so the union is over both lists; one claim on W,
+    so no term for two claims on one table."""
     lw, lq, rs = pi2_rounds(log_n, row, table)
-    r = row.bit_length() - 1
     rounds = [x for x in rs if "W's fold" not in x[0]]
-    rounds.append((f"the sumcheck fold: {2 * r} rounds of degree 2 (Θ, then W's two claims)", 2 * 2 * r, lw * lq))
-    # W's two claims must be answered by one list element: leanPCS's out-of-domain answer binds W's root to one table
-    # except with probability C(L_W, 2) · n / |E| a root (docs/pcs.md).
-    rounds.append(("W's two claims on one table (leanPCS's out-of-domain binding)", math.comb(lw, 2) * log_n, 1))
+    rounds.append(("the block fold: one round of degree 3 (Θ = P(0) + P(1))", 3, lw * lq))
+    rounds.append((f"ρ: W's fold of the half row (degree {row // 2 - 1})", row // 2 - 1, lw * lq))
     return lw, lq, rounds
 
 
@@ -95,7 +92,7 @@ def main():
               f" {pi1[128]['weakest'][0]}), {pi1[400]['total']:.2f} (400), {pi1[8]['total']:.2f} (8)")
         for label, (log_n, row), rounds in (
             ("2.a, D8t's rows of 8", D8T, pi2_rounds),
-            ("2.b, S32's rows of 32 with the sumcheck fold", S32, pi2_sumcheck_rounds),
+            ("2.b, S32's rows of 32 with the block fold", S32, pi2_block_rounds),
         ):
             lw, lq, rs = rounds(log_n, row, table)
             worst, pi2_bits = bound(rs)

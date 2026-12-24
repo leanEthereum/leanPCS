@@ -1,6 +1,7 @@
--- The replay transcribes `crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_sumcheck`, `quotient_claim`,
--- `at_t`, `formula_bilinear`, `pushes_bilinear`, `eq_cells`, `inverse`, `frobenius`) on the recorder's symbol
--- (`crates/leanvm/statement/src/evm/record.rs`: `Sym`, `Recorder`) and `pi2/contract.rs`'s `claim_words`.
+-- The replay transcribes `crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`,
+-- `at_t`, `formula_weighted`, `pushes_weighted`, `block_cells`, `block_atoms`, `inverse`, `frobenius`) on the
+-- recorder's symbol (`crates/leanvm/statement/src/evm/record.rs`: `Sym`, `Recorder`) and `pi2/contract.rs`'s
+-- `claim_words`.
 module
 
 public import Base.Evm.Look
@@ -270,7 +271,6 @@ structure ReducedR where
   witness : List Nat × Nat
   quotient : List Nat × Nat
   setup : List Nat × Nat
-  witness2 : Option (List Nat × Nat)
   deriving Inhabited, DecidableEq
 
 /-- A parent's two children in the fold of the row's cells: siblings at `z` and `z + 1`. -/
@@ -344,34 +344,9 @@ def reduceValuesR (spec : VerifierSpec) (head : HeadR) : RecM ReducedR := do
   lift do
     let witness ← witnessByValuesR g a rho w r mm
     let setupPoint ← paddedR g (w.toList.take mm) (stackVars mm).2.2
-    pure { head, witness, quotient, setup := (setupPoint, sigmaT), witness2 := none }
+    pure { head, witness, quotient, setup := (setupPoint, sigmaT) }
 
-/-! ## The sumcheck fold -/
-
-/-- One round of the sumcheck (`reduce_sumcheck`'s loop): the round's coefficients after the first, its challenge,
-the sum at it. -/
-def roundR (vars : Nat) (st : (Nat × Nat × Nat) × Nat × Array Nat) (round : Nat) :
-    RecM ((Nat × Nat × Nat) × Nat × Array Nat) := do
-  let coefficients ← if round > 0 then do
-      let c0 ← inputR g 24
-      let c2 ← inputR g 24
-      pure (c0, ← lift (add g st.2.1 c2), c2)
-    else pure st.1
-  let x ← sampleR g
-  let sum ← lift do
-    add g coefficients.1 (← mul g x (← add g coefficients.2.1 (← mul g x coefficients.2.2)))
-  pure (coefficients, sum, st.2.2.set! (vars - 1 - round) x)
-
-/-- The sumcheck's rounds: `Θ`, the point, the last sum. -/
-def sumcheckRoundsR (vars : Nat) : RecM (Nat × Array Nat × Nat) := do
-  let first ← nextScalarsR g 3
-  let (f0, f1, f2, theta, z0) ← lift do
-    let f0 ← first[0]?
-    let f1 ← first[1]?
-    let f2 ← first[2]?
-    pure (f0, f1, f2, ← add g f1 f2, ← cnst g 0)
-  let st ← (List.range vars).foldlM (roundR g vars) ((f0, f1, f2), theta, Array.replicate vars z0)
-  pure (theta, st.2.2, st.2.1)
+/-! ## The block fold -/
 
 /-- `o · x`, `x` if `o` is none (a numerator `None` is one). -/
 def optMulR (o : Option Nat) (x : Nat) : Option Nat :=
@@ -416,30 +391,6 @@ def atTR (spec : VerifierSpec) (head : HeadR) :
   let (cNum, cDen) ← publicSideR g spec head.scalars.toArray head.alpha gammas
   pure (w, zt, groups, gammas, cNum, cDen)
 
-/-- A parent's two children in `eq_cells`. -/
-def eqParentR (w : Array Nat) (rho : List Nat) (l : Nat) : Nat × Nat → Option (List Nat)
-  | (parent, k) => do
-    let f ← add g (← add g (← add g (← cnst g 1) (← atR w l)) (← rho[l]?)) (← cnst g (kE (point (2 * k))))
-    let even ← mul g parent f
-    pure [even, ← add g even parent]
-
-/-- `eq_cells`: `p_c = root · eq(y(c), ρ)` for the row's cells. -/
-def eqCellsR (w : Array Nat) (rho : List Nat) (root : Nat) : Option (Array Nat) := do
-  let layers ← (List.range rho.length).reverse.foldlM (fun (layer : List Nat) l ↦ do
-    pure (← layer.zipIdx.mapM (eqParentR g w rho l)).flatten) [root]
-  pure layers.toArray
-
-/-- `formula_bilinear`: the linear part at `p`, each product `(a(p) + a_c)(b(q) + b_c) + a_c (b(p) + b(q))`. -/
-def bilinearR (f : Formula) (p q : Nat → Option Nat) (gammas : Array Nat) : Option Nat := do
-  f.products.foldlM (fun acc (c, a, b) ↦ do
-    let x ← mul g (← linR g a p gammas) (← linR g b q gammas)
-    let x ← match a.constant with
-      | none => pure x
-      | some ac => do
-        let bare : Lin := ⟨b.terms, none⟩
-        add g x (← mul g (← coeffR g gammas ac) (← add g (← linR g bare p gammas) (← linR g bare q gammas)))
-    add g acc (← mul g (← coeffR g gammas c) x)) (← linR g f.lin p gammas)
-
 /-- The sum plan's atoms: the row's cells at `p`, the products `p_a q_b`, the sums of two atoms. -/
 def atomsR (plan : SumPlan) (p q : Array Nat) : Option (Array Nat) := do
   let atoms ← plan.products.foldlM (fun (atoms : Array Nat) (a, b) ↦ do
@@ -453,59 +404,111 @@ def atomsOfR (spec : VerifierSpec) (p q : Array Nat) : Option (Array Nat) :=
   | none => pure #[]
   | some plan => atomsR g plan p q
 
-/-- A planned group's value: its constant and atoms summed. -/
-def plannedR (atoms : Array Nat) (constant : K) (set : List Nat) : Option Nat := do
-  set.foldlM (fun acc a ↦ do add g acc (← atR atoms a)) (← cnst g (kE constant))
+/-- `x + y(c)`, `c` a constant a linear form may lack (`x` without it). -/
+def addConstR (gammas : Array Nat) (x : Nat) (c : Option Coeff) (y : Nat → Option Nat) : Option Nat :=
+  match c with
+  | none => pure x
+  | some c => do add g x (← y (← coeffR g gammas c))
 
-/-- A group's value in the last round. -/
-def groupValueR (spec : VerifierSpec) (atoms : Array Nat) (gammas : Array Nat) (p q : Array Nat) (grp : Group)
-    (gi : Nat) : Option Nat :=
+/-- A product's coefficient times `x`, `x` if the coefficient is one. -/
+def coeffMulR (gammas : Array Nat) (c : Coeff) (x : Nat) : Option Nat :=
+  if c.isOne then pure x else do mul g (← coeffR g gammas c) x
+
+/-- A product `(a(u) + a_c)(b(u) + b_c)` in `formula_weighted`: `a(p) b(q) + b_c a(p) + a_c b(p) + k a_c b_c`
+(`a, b` without their constants). -/
+def weightedProductR (p q : Nat → Option Nat) (gammas : Array Nat) (k : Nat) (a b : Lin) : Option Nat := do
+  let aP ← linR g ⟨a.terms, none⟩ p gammas
+  let x ← mul g aP (← linR g ⟨b.terms, none⟩ q gammas)
+  let x ← addConstR g gammas x b.constant (mul g · aP)
+  match a.constant with
+  | none => pure x
+  | some ac => do
+    let x ← add g x (← mul g (← coeffR g gammas ac) (← linR g ⟨b.terms, none⟩ p gammas))
+    addConstR g gammas x b.constant fun bc ↦ do mul g (← mul g k (← coeffR g gammas ac)) bc
+
+/-- `formula_weighted`: the linear part at `p` without its constant, plus `k` times the constant; each product's
+term (`weightedProductR`) times its coefficient. -/
+def weightedR (f : Formula) (p q : Nat → Option Nat) (gammas : Array Nat) (k : Nat) : Option Nat := do
+  let init ← linR g ⟨f.lin.terms, none⟩ p gammas
+  let init ← addConstR g gammas init f.lin.constant (mul g k)
+  f.products.foldlM (fun acc (c, a, b) ↦ do
+    add g acc (← coeffMulR g gammas c (← weightedProductR g p q gammas k a b))) init
+
+/-- A planned group's value weighed `k`: its atoms summed, plus its constant times `k` (none if zero, `k` if one). -/
+def plannedWeightedR (atoms : Array Nat) (constant : K) (set : List Nat) (k : Nat) : Option Nat := do
+  let sum ← set.foldlM (fun acc a ↦ do add g acc (← atR atoms a)) (← cnst g 0)
+  if constant = 0 then pure sum
+  else if constant = 1 then add g sum k
+  else add g sum (← mul g k (← cnst g (kE constant)))
+
+/-- A group's value in the block fold's last check. -/
+def groupWeightedR (spec : VerifierSpec) (atoms gammas p q : Array Nat) (k : Nat) (grp : Group) (gi : Nat) :
+    Option Nat :=
   match spec.sums.bind fun plan ↦ plan.groups.getD gi none with
-  | some (constant, set) => plannedR g atoms constant set
-  | none => bilinearR g grp.formula (fun c ↦ atR p (c ^^^ grp.role)) (fun c ↦ atR q (c ^^^ grp.role)) gammas
+  | some (constant, set) => plannedWeightedR g atoms constant set k
+  | none => weightedR g grp.formula (fun c ↦ atR p (c ^^^ grp.role)) (fun c ↦ atR q (c ^^^ grp.role)) gammas k
 
-/-- `pushes_bilinear`: the pushes' fraction `A / B` in the sumcheck's last round. -/
-def pushesBilinearR (spec : VerifierSpec) (zt gammas : Array Nat) (groups : List (Option Nat × Nat))
-    (p q : Array Nat) : Option (Nat × Nat) := do
+/-- `κ(t)`'s share of the pushes, its values weighed `k`. -/
+def kappaShareWeightedR (spec : VerifierSpec) (t k : Nat) (acc : Option (Nat × Nat)) :
+    Option (Option (Nat × Nat)) :=
+  spec.kappa.foldlM (fun acc (pair, kap) ↦ do
+    addFractionR g acc (← mul g k (← cnst g (kE kap))) (← add g t (← cnst g (kE pair.z)))) acc
+
+/-- `pushes_weighted`: the pushes' fraction `A / B` at `(p, q)`, the constants weighed `k`. -/
+def pushesWeightedR (spec : VerifierSpec) (zt gammas : Array Nat) (groups : List (Option Nat × Nat))
+    (p q : Array Nat) (k : Nat) : Option (Nat × Nat) := do
   let v0 ← atR p 0
   let atoms ← atomsOfR g spec p q
   let acc ← ((spec.groups.zip groups).zipIdx).foldlM (fun acc x ↦ do
-    let value ← add g (← groupValueR g spec atoms gammas p q x.1.1 x.2) v0
+    let value ← add g (← groupWeightedR g spec atoms gammas p q k x.1.1 x.2) v0
     addFractionR g acc (← optMulR g x.1.2.1 value) x.1.2.2) none
-  fractionOfR g (← kappaShareR g spec (← atR zt 0) acc)
+  fractionOfR g (← kappaShareWeightedR g spec (← atR zt 0) k acc)
 
-/-- **The reduction with the sumcheck fold** after `t` (`reduce_sumcheck`, S32). -/
-def reduceSumcheckR (spec : VerifierSpec) (head : HeadR) : RecM ReducedR := do
+/-- `block_cells`: both halves of the row from the same `2^(r−1)` values `b`, folded below the top variable. -/
+def blockCellsR (w b : Array Nat) (r : Nat) : Option (Array Nat) := do
+  let layers ← (List.range (r - 1)).reverse.foldlM (fun (layer : List (Array Nat)) l ↦ do
+    pure (← layer.zipIdx.mapM (parentCellsR g w l)).flatten) [b, b]
+  (layers.mapM fun v ↦ atR v 0).map List.toArray
+
+/-- `block_atoms`: `p = (1 + x) u` on the first half, `x u` on the second; the constants' weight `1 + x`. -/
+def blockAtomsR (u : Array Nat) (x : Nat) : Option (Array Nat × Nat) := do
+  let l0 ← add g (← cnst g 1) x
+  let p ← u.toList.zipIdx.mapM fun (v, c) ↦ if c < u.size / 2 then mul g l0 v else mul g x v
+  pure (p.toArray, l0)
+
+/-- **The reduction with the block fold** after `t` (`reduce_block`, S32). -/
+def reduceBlockR (spec : VerifierSpec) (head : HeadR) : RecM ReducedR := do
   let (mm, r) := (spec.logN, spec.logRow)
-  let (theta, pointX, last) ← sumcheckRoundsR g (2 * r)
-  let g1 ← inputR g 24
-  let g2 ← inputR g 24
-  let r1 := pointX.toList.take r
-  let r2 := pointX.toList.drop r
+  let c ← nextScalarsR g 4
+  let (c0, c1, c2, c3, theta) ← lift do
+    let c0 ← c[0]?
+    let c1 ← c[1]?
+    let c2 ← c[2]?
+    let c3 ← c[3]?
+    pure (c0, c1, c2, c3, ← add g (← add g c1 c2) c3)
+  let x ← sampleR g
+  let last ← lift do add g c0 (← mul g x (← add g c1 (← mul g x (← add g c2 (← mul g x c3)))))
+  let b := (← nextScalarsR g (2 ^ (r - 1))).toArray
+  let rho ← sampleR g
   let (w, zt, groups, gammas, cNum, cDen) ← lift (atTR g spec head)
-  let (num, den, e1, e2, solve, yc, e12) ← lift do
-    let p ← eqCellsR g w r1 g1
-    let q ← eqCellsR g w r2 g2
-    let (num, den) ← pushesBilinearR g spec zt gammas groups p q
-    let one ← cnst g 1
-    let e1 ← r1.foldlM (fun acc x ↦ do mul g acc (← add g one x)) one
-    let e2 ← r2.foldlM (fun acc x ↦ do mul g acc (← add g one x)) one
-    let e12 ← mul g e1 e2
+  let (num, den, solve, yc) ← lift do
+    let u ← blockCellsR g w b r
+    let (p, k) ← blockAtomsR g u x
+    let (num, den) ← pushesWeightedR g spec zt gammas groups p u k
     let zm ← w.back?
     let yc ← mul g (← mul g (← mul g head.t cDen) zm) (← add g head.alpha head.t)
-    let solve ← mul g (← mul g (← mul g (← mul g e12 head.t) cDen) den) (← atR p 0)
-    pure (num, den, e1, e2, solve, yc, e12)
+    let solve ← mul g (← mul g (← mul g head.t cDen) den) (← atR p 0)
+    pure (num, den, solve, yc)
   requireNonzeroR solve
   let sigmaT ← lift do
-    add g head.t (← mul g (← add g last (← mul g (← mul g e12 yc) num)) (← inverseR g solve))
+    add g head.t (← mul g (← add g last (← mul g yc num)) (← inverseR g solve))
   let quotient ← quotientClaimR g w head.alpha head.t sigmaT den cDen fun z _ _ cH ↦ do
     add g (← mul g (← mul g (← mul g z cH) cNum) den) theta
   lift do
-    let w1 ← paddedR g (r1 ++ (w.toList.drop r).take (mm - r)) (stackVars mm).1
-    let w2 ← paddedR g (r2 ++ (w.toList.drop r).take (mm - r)) (stackVars mm).1
+    let wx ← add g (← atR w (r - 1)) x
+    let witness ← witnessByValuesR g b rho (w.set! (r - 1) wx) (r - 1) mm
     let setupPoint ← paddedR g (w.toList.take mm) (stackVars mm).2.2
-    pure { head, witness := (w1, ← mul g g1 e1), quotient, setup := (setupPoint, sigmaT),
-           witness2 := some (w2, ← mul g g2 e2) }
+    pure { head, witness, quotient, setup := (setupPoint, sigmaT) }
 
 /-- **The verifier's reduction** (`reduce`). -/
 def reduceR (spec : VerifierSpec) (statement : List Nat) : RecM ReducedR := do
@@ -520,7 +523,7 @@ def reduceR (spec : VerifierSpec) (statement : List Nat) : RecM ReducedR := do
   let head : HeadR := ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, witnessOod, quotientOod, alpha, gamma, t⟩
   match spec.fold with
   | .values => reduceValuesR g spec head
-  | .sumcheck => reduceSumcheckR g spec head
+  | .block => reduceBlockR g spec head
 
 /-- The public input's four words (`Recorder::statement`): calldata nodes of the message. -/
 def statementR : Option (List Nat) :=

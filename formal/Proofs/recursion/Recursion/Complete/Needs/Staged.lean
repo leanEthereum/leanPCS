@@ -73,7 +73,8 @@ def after0 (d : Spec.Recursion.Deployment) (b : B0) : ExceptT NOut Rpm.Comp NOut
     (stopB d b .commit)
   let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf inst.circuit)
     (qWordsOf inst w r1.1.1 r1.1.2)) (stopB d b .commit)
-  let r2 ← someOr ((tailQ Rpm.queryPermutation inst w qCom.commitment).run r1.2).run (stopB d b .commit)
+  let r2 ← someOr ((tailQ Rpm.queryPermutation inst w claim (readsOf d b) r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
+    (stopB d b .commit)
   let reduced ← someOr (inst.verifyWith Rpm.queryPermutation claim r2.2.data) (stopB d b .verify)
   let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.setupShape
     (setupWords inst.circuit)) (stopB d b .commit)
@@ -128,7 +129,7 @@ theorem proveWitnessWith_bind {β : Type} (inst : Instance) (claim reads : Bytes
           match ← LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf inst.circuit) (qWordsOf inst w alpha gamma) with
           | none => k none
           | some qCom =>
-            match ← ((tailQ Rpm.queryPermutation inst w qCom.commitment).run c1).run with
+            match ← ((tailQ Rpm.queryPermutation inst w claim reads alpha gamma qCom.commitment).run c1).run with
             | none => k none
             | some (_, c2) =>
               match ← inst.verifyWith Rpm.queryPermutation claim c2.data with

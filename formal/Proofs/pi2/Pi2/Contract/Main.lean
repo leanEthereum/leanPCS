@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Contract.Entry
-public import Pi2.Contract.Sumcheck
+public import Pi2.Contract.Block
 public import Security.Contracts
 
 /-!
@@ -25,12 +25,11 @@ open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
 def claimOfR (rootPos ood : Nat) (c : List Nat × Nat) : Evm.Claim :=
   ⟨.calldata (base + rootPos), .calldata (base + rootPos + 32), .node ood, c.1.map .node, .node c.2⟩
 
-/-- **The claims the contract packs**, from the replay: `W`, the setup (its words constants), `Q`, `W`'s second. -/
+/-- **The claims the contract packs**, from the replay: `W`, the setup (its words constants), `Q`. -/
 def claimsOfR (R : ReducedR) (setup : Nat × Nat × Nat) : List Evm.Claim :=
   [claimOfR R.head.witnessRoot R.head.witnessOod R.witness,
     ⟨.const setup.1, .const setup.2.1, .const setup.2.2, R.setup.1.map .node, .node R.setup.2⟩,
-    claimOfR R.head.quotientRoot R.head.quotientOod R.quotient] ++
-    (R.witness2.map (claimOfR R.head.witnessRoot R.head.witnessOod)).toList
+    claimOfR R.head.quotientRoot R.head.quotientOod R.quotient]
 
 /-- **What a replay establishes of a deployed graph**, decided in the kernel. -/
 structure Facts (fold : Fold) (L : List Node) (spec : VerifierSpec) (R : ReducedR) (rsF : RS)
@@ -38,7 +37,7 @@ structure Facts (fold : Fold) (L : List Node) (spec : VerifierSpec) (R : Reduced
   replayable : Replayable fold.graph L
   replay : verifyR (Index.of L) spec = some (R, rsF)
   reads : ∀ r ∈ spec.reads, r = .hash
-  logRow : spec.fold = .values → 1 ≤ spec.logRow
+  logRow : 2 ≤ spec.logRow
   inputLen : fold.graph.inputLen = base + rsF.cursor
   keyLen : fold.graph.keyLen = 32
   msgLen : fold.graph.msgLen = 32
@@ -60,7 +59,7 @@ def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat 
   | none => false
   | some (R, rsF) =>
     checkNodes L fold.graph.kernels && spec.reads.all (· == .hash) &&
-      decide (spec.fold = .values → 1 ≤ spec.logRow) && decide (fold.graph.inputLen = base + rsF.cursor) &&
+      decide (2 ≤ spec.logRow) && decide (fold.graph.inputLen = base + rsF.cursor) &&
       decide (fold.graph.keyLen = 32) && decide (fold.graph.msgLen = 32) && decide (fold.graph.seedLen = base) &&
       decide (fold.graph.zero = []) && decide (fold.graph.nonzero = rsF.nonzero) && rsF.nonzero.all (isWord L) &&
       decide (fold.graph.given = (base, 3)) && decide (R.head.hashes = [0, 40, 80]) &&
@@ -251,7 +250,7 @@ theorem claims_eq {inst : Instance} (hcalls : inst.pi1Calls = []) {setup : Nat �
         LeanPcs.digestBytes inst.setup.root ++ elementBytes inst.setup.oodValue)
     {R : ReducedR} {r : Reduced} (h : C.RedRel R r) :
     (claimsOfR R setup).map (claimBytes C.d (vals C.g C.d)) = inst.claims r := by
-  obtain ⟨-, hwr, hqr, hwo, hqo, hw, hq, hs, hw2⟩ := h
+  obtain ⟨-, hwr, hqr, hwo, hqo, hw, hq, hs⟩ := h
   have cw := C.claimBytes_eq (claimOfR R.head.witnessRoot R.head.witnessOod R.witness) rfl rfl
     (C.root_words hwr hwo) (cl := r.witness) hw
   have cq := C.claimBytes_eq (claimOfR R.head.quotientRoot R.head.quotientOod R.quotient) rfl rfl
@@ -265,16 +264,8 @@ theorem claims_eq {inst : Instance} (hcalls : inst.pi1Calls = []) {setup : Nat �
     exact hsetup
   have cs := C.claimBytes_eq ⟨.const setup.1, .const setup.2.1, .const setup.2.2, R.setup.1.map .node,
     .node R.setup.2⟩ (pts := R.setup.1) (v := R.setup.2) rfl rfl hroot (cl := r.setup) hs
-  have cw2 : (R.witness2.map (claimOfR R.head.witnessRoot R.head.witnessOod)).toList.map
-      (claimBytes C.d (vals C.g C.d)) =
-      (r.witness2.map fun c ↦ claimBytesOf r.witnessRoot r.witnessOod c).toList := by
-    revert hw2
-    rcases R.witness2 with _ | c <;> rcases r.witness2 with _ | ce <;> intro hw2 <;> simp only [OptClaimIs] at hw2
-    · rfl
-    · exact congrArg (fun x ↦ [x]) (C.claimBytes_eq (claimOfR R.head.witnessRoot R.head.witnessOod c) rfl rfl
-        (C.root_words hwr hwo) hw2)
   unfold Instance.claims claimsOfR
-  rw [hcalls, List.map_append, ← cw2]
+  rw [hcalls]
   simp only [List.map_nil, List.nil_append, List.map_cons]
   rw [cw, cq, cs]
 

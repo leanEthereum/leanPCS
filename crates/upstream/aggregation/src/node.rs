@@ -10,7 +10,7 @@ use super::error::AggregateError;
 use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
 use super::hints::{FORGE, REFUSAL};
-use super::hints::{Hints, lean_pcs_hints, lean_sphincs_hints, lean_xmss_hints};
+use super::hints::{Hints, lean_pcs_opening_hints, lean_pcs_statement_hints, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{
     CLAIM_CELLS, PCS_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split,
@@ -313,10 +313,14 @@ pub fn aggregate(
             hints.extend(signature?);
         }
     }
-    let statements = TieredProver::map_collect(raw_lean_pcs.len(), |i| {
-        let (_, openings) = &raw_lean_pcs[i];
-        lean_pcs_hints(openings)
-    });
+    // Every opening's hints at once, not a statement's one after the other: a statement of six openings is most of a
+    // node's witness time, on one thread otherwise. The same hints, in the same order. [Changed here.]
+    let flat: Vec<&(PcsClaim, Vec<u8>)> = raw_lean_pcs.iter().flat_map(|(_, openings)| openings).collect();
+    let mut opened =
+        TieredProver::map_collect(flat.len(), |k| lean_pcs_opening_hints(&flat[k].0, &flat[k].1)).into_iter();
+    let statements: Vec<_> = (raw_lean_pcs.iter())
+        .map(|(_, openings)| lean_pcs_statement_hints(opened.by_ref().take(openings.len()).collect()))
+        .collect();
     for (&offset, statement) in cover.lean_pcs.raw.iter().zip(statements) {
         hints.push("pcs_raw_index", vec![count(offset)]);
         hints.extend(statement?);

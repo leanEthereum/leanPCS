@@ -16,7 +16,8 @@ statement alone (`fake`), it answers a call as leanPCS's does and makes a proof 
 * `MemWorld`: the state, the indifferentiability simulator's state and the two random oracles' cache; `MemWorld.run`
   runs a computation of the game on it.
 * `memSimulator fake`: the simulator (`Security.Membership.Simulator`); a call is answered from a simulated proof's
-  programming when it reads `H` at a point the proof wrote (`memFromProof`, `hRead`).
+  programming when an edge the proof added answers it, or its path goes through a rooted state the proof added or
+  pads a message whose answer of `H` the proof set (`memFromProof`).
 * **`idealWorld_toProbComp`**: its ideal world, read in VCVio, is the game `fake statement`, then the distinguisher,
   run in the random-oracle model from the first state (`runRom`).
 -/
@@ -59,27 +60,45 @@ theorem memRun_bind {α β : Type} (x : OracleComp LSpec α) (f : α → OracleC
     memRun (x >>= f) = memRun x >>= fun a ↦ memRun (f a) :=
   funext fun world ↦ world.run_bind x f
 
-open Classical in
-/-- **The message of `H` the indifferentiability simulator reads for `π x`**, in its state `σ` (`x` on lanes): for a
-call it has answered, the message its answer's path pads; for a new call at a node rooted at a path that pads a
-message with `x`'s block (`Common.simulator2`), that message; none otherwise. -/
-noncomputable def hReadAt (σ : RomSim) (x : Common.KState320) : Option Spec.Bytes :=
-  match Common.forwardLookup σ.edges x with
-  | some y => (σ.chains.find? fun p ↦ decide (p.1 = y)).bind fun p ↦ Common.padding320.unpad p.2
-  | none => (Common.chainOf σ.chains x).bind fun p ↦ Common.padding320.unpad (p.2 ++ [Common.blockTo p.1 x])
+/-- **The edges a proof added**: those its run put before the edges of the state it started from (the simulator
+only puts edges before its list). -/
+def addedEdges (before after : MemWorld) : List (Common.KState320 × Common.KState320) :=
+  after.sim.edges.take (after.sim.edges.length - before.sim.edges.length)
 
-/-- **The message of `H` read for a call** of `π` or `π⁻¹`: `π⁻¹ y` reads that of the call into `y`. -/
-noncomputable def hRead (σ : RomSim) : Rpm.PermutationQuery → Option Spec.Bytes
-  | .forward x => hReadAt σ (LeanPcs.state320Equiv x)
-  | .inverse y => (Common.inverseLookup σ.edges (LeanPcs.state320Equiv y)).bind (hReadAt σ)
+/-- **The rooted states a proof added**, with their paths: those its run put before the chains it started from. -/
+def addedChains (before after : MemWorld) : List (Common.KState320 × List Common.KBlock320) :=
+  after.sim.chains.take (after.sim.chains.length - before.sim.chains.length)
 
-open Classical in
-/-- **A call answered from what a simulated proof programmed**: in the state `world`, the call reads `H` at a point
-whose answer the proof that took the state from `before` to `after` set or changed. -/
-noncomputable def memFromProof (before after world : MemWorld) (q : Rpm.PermutationQuery) : Bool :=
-  match hRead world.sim q with
-  | some m => decide (after.cache (.inl m) ≠ before.cache (.inl m))
-  | none => false
+/-- **A path tainted by a proof**: one of its prefixes is the path of a rooted state the proof added, or pads a
+message whose answer of `H` the proof set or changed. -/
+def taintedBy (before after : MemWorld) (path : List Common.KBlock320) : Bool :=
+  path.inits.any fun p ↦
+    (addedChains before after).any (fun c ↦ decide (c.2 = p)) ||
+      match Common.padding320.unpad p with
+      | some m => decide (after.cache (.inl m) ≠ before.cache (.inl m))
+      | none => false
+
+/-- **An edge `(x, y)` from a proof**, in the state `world`: the proof added it, or a rooted state `y` has a path the
+proof tainted. -/
+def edgeFromProof (before after world : MemWorld) (x y : Common.KState320) : Bool :=
+  (addedEdges before after).contains (x, y) ||
+    world.sim.chains.any fun c ↦ decide (c.1 = y) && taintedBy before after c.2
+
+/-- **A call answered from what a simulated proof programmed**: in the state `world`, the call is answered by an edge
+from the proof that took the state from `before` to `after` (`edgeFromProof`), or, a new call `π x` at a rooted
+state, extends a path the proof tainted. -/
+def memFromProof (before after world : MemWorld) : Rpm.PermutationQuery → Bool
+  | .forward x =>
+    match Common.forwardLookup world.sim.edges (LeanPcs.state320Equiv x) with
+    | some y => edgeFromProof before after world (LeanPcs.state320Equiv x) y
+    | none =>
+      match Common.chainOf world.sim.chains (LeanPcs.state320Equiv x) with
+      | some (s, β) => taintedBy before after (β ++ [Common.blockTo s (LeanPcs.state320Equiv x)])
+      | none => false
+  | .inverse y =>
+    match Common.inverseLookup world.sim.edges (LeanPcs.state320Equiv y) with
+    | some x => edgeFromProof before after world x (LeanPcs.state320Equiv y)
+    | none => false
 
 /-- **Membership's simulator** from a computation of the game that proves a statement: a call of `π` or `π⁻¹`
 answered by the indifferentiability simulator over the lazily sampled random oracles (`lazyImpl plainBase`), a proof

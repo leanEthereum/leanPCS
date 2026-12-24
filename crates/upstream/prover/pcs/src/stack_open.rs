@@ -244,7 +244,7 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
         prover_data.into(),
         lanes,
         // In low memory, the deeper levels keep no codeword either.
-        super::whir::low_memory().then_some(0),
+        (super::whir::memory() == super::whir::Memory::Low).then_some(0),
         ps,
     )
 }

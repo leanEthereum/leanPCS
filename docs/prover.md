@@ -58,6 +58,52 @@ recursion's time (its circuit is `2^24` positions whatever π1's size; S32 halve
 Measured not to help: overlapping π1's openings with π2's proof (the machine is saturated), keeping every codeword
 (gigabytes for tens of milliseconds), opening concurrently on OS threads, a smaller skip than 3 in Flock.
 
+## The aggregation of the openings
+
+`mobile/aggregate` proves a frame's openings in one leanVM node (leanVM `6a633f64`'s aggregation, vendored). Its
+prover makes each opening's hints as a task of the pool, rebuilds the low-memory leaves a chunk a task, and has three
+memory modes (`--memory full|medium|low|auto`, `pcs::whir::Memory`): every mode gives the same proof bytes.
+Measurements: [`mobile/aggregate/README.md`](../mobile/aggregate/README.md); what changed in leanVM's code:
+[`crates/upstream/README.md`](../crates/upstream/README.md).
+
+## One process: the recursion and its aggregation (`mobile/e2e`)
+
+A warm proof has nothing to overlap: at 8 threads the pipeline keeps 7.5 of 8 cores busy, and the aggregation keeps
+them busy after its first 80 ms. A process that proves once also pays two setups that the benchmarks leave out. Each
+is mostly one thread's work: π2's per-circuit setup (the compiler, the witness plan, the setup commitment: about
+1.0–1.3 s at 2.b, 1.6–1.9 s at 2.a) and the aggregation guest's compilation (about 1.0–1.5 s). `mobile/e2e` runs
+π1, π2 and the aggregation of the frame's openings in one process and overlaps the setups:
+
+- the guest compiles on its own thread from the start;
+- π1's proof runs while π2's setup is made (`Pipeline::new_proving`);
+- the witness plan is made while the setup commitment is (`WitnessPlan::compile_with`).
+
+```sh
+LEANVM_TRACE=<trace> [PI2_ROWS=32] e2e [--repeat N] [--memory full|medium|low] [--fast] [--once] [--sequential]
+```
+
+It times the first proof from the process's start, then `--repeat` warm proofs. It prints the pipeline's four
+Keccak-256 prints and the aggregate proof's. They are the separate path's (`tests/pipeline.rs`; `recursion_statement`,
+then `aggregate`). `--sequential` is the baseline: the setups and the proofs one after the other, as the two processes
+do. `--once` proves once, then frees the pipeline's tables and pages before the aggregation, so the peak is the
+larger step's (for a phone of 4 GB, with `--memory low`).
+
+From the process's start to the aggregate proof, with the full-memory aggregation (8 threads, `taskset -c 0-7`;
+medians of 5 interleaved cold runs, a new process each):
+
+| | sequential | overlapped |
+|---|---:|---:|
+| 2.b, the Ryzen (2026-12-24) | 5.21 s | **3.72 s** (−29%) |
+| 2.a, the Ryzen (2026-12-24) | 6.89 s | **4.90 s** (−29%) |
+| 2.b, the Core Ultra (2026-12-23, before the aggregation's speedups) | 4.19 s | **2.81 s** (−33%) |
+| 2.a, the Core Ultra (2026-12-23, before the aggregation's speedups) | 5.51 s | **3.94 s** (−28%) |
+
+One process holds the pipeline's tables while it aggregates. Its peak is 4.9–5.1 GB with the full-memory
+aggregation. With the low-memory aggregation on the Core Ultra at 2.b, the peak is 2.09 GB sequential, 2.24–2.31 GB
+overlapped and 2.08 GB with `--once`. The gain shrinks with fewer cores: on the Core Ultra at 2.b with the low-memory
+aggregation it is −24% on 4 cores and −10% on 2. Shipping the per-circuit artifacts (π2's plan, adapted circuit and
+`σ`'s commitment; the compiled guest) would take π2's setup off the cold path. That is not done.
+
 ## Checks of the fast paths
 
 `pcs_claim`'s options on `lean_pcs_prover` (lanes' shapes, codeword kept or not, a commitment in parts) against its

@@ -3,7 +3,7 @@ module
 public import Pi2.Piop.Constants
 
 /-!
-# The groups' indicator sums by runs (the sumcheck fold)
+# The groups' indicator sums by runs (the block fold)
 
 `crates/leanvm/rec/src/pi2/verifier.rs` (`indicator_runs`, `at_t`). A group's indicator sum at `t` is
 `Σ_(p ∈ g) 1/d_p`, `d_p = Ẑ_s(t) + z_p` the pair's denominator (`specDen`; `pairDen_eq`: `Ẑ_s(t + ω_base)`).
@@ -593,7 +593,7 @@ theorem specDen_split (c : Circuit) (hm : c.logN ≤ extBasis) (t : E) {p : Nat}
   unfold specDen at!
   rw [e, pairBase, Heap.add_eq_xor_of_dvd (Nat.dvd_mul_left _ _) hshape.role, omega_xor h, ← add_assoc, zHat_add]
 
-/-- **A group's entry of `at_t`** (the sumcheck fold, rows of 32 or more): if its denominator is nonzero, every
+/-- **A group's entry of `at_t`** (the block fold, rows of 32 or more): if its denominator is nonzero, every
 pair's denominator `d_p` is, and its fraction is `Σ_(p ∈ g) 1/d_p`. Hypotheses on the group, as `Circuit.validate`
 gives them: its pairs are pairs of the circuit, of the shape `PairShape`, distinct, and in one block of distinct
 roles. -/

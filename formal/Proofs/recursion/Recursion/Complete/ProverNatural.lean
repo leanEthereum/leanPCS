@@ -39,12 +39,13 @@ theorem chanMap_forIn {α β : Type} (f : α → β → ChanM m (ForInStep β)) 
   Membership.Completeness.forIn_natural (chanMap φ) (chanMap_pure φ hpure) (chanMap_bind φ hpure hbind) f l b
 
 include hpure hbind in
-theorem chanMap_foldStage (fold : Fold) (x : FoldInputs) :
-    chanMap φ (foldStage (m := m) π fold x) = foldStage (fun y ↦ φ (π y)) fold x := by
+theorem chanMap_foldStage (y : BlockInputs) (fold : Fold) (x : FoldInputs) :
+    chanMap φ (foldStage (m := m) π y fold x) = foldStage (fun y ↦ φ (π y)) y fold x := by
   cases fold
   · simp only [foldStage, valuesStage, chanMap_bind φ hpure hbind, chanMap_forIn φ hpure hbind,
       chanMap_send φ hpure, chanMap_sampleWith φ hpure hbind, chanMap_pure φ hpure]
-  · exact chanMap_failure φ hpure
+  · simp only [foldStage, blockStage, chanMap_bind φ hpure hbind, chanMap_forIn φ hpure hbind,
+      chanMap_send φ hpure, chanMap_sampleWith φ hpure hbind, chanMap_pure φ hpure]
 
 omit [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n] in
 /-- The channel's run read through `φ`. -/

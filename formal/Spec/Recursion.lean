@@ -13,7 +13,7 @@ public import Spec.Pi2.Compile
 /-!
 # The recursion's deployment
 
-π1-rec4 under π2v10 (`crates/leanvm/rec`): for each fold (D8t's fold values, S32's sumcheck), the instance π2's PIOP
+π1-rec4 under π2v10 (`crates/leanvm/rec`): for each fold (D8t's fold values, S32's block fold), the instance π2's PIOP
 contract is built for (`Pi2.Instance`: the compiled circuit, its setup commitment of `σ`, π1's contract IV, π1's
 claims the contract encodes), at the reference shape (128 signatures, π1's setup roots `SetupRoots::REFERENCE`:
 deployed) and at the benchmark's (8 signatures). The IV is `keccak256("leanvm-rec-iv-v4" ‖ π1's contract IV ‖ the
@@ -85,7 +85,7 @@ def instanceAgrees (d : Deployment) (graph : Pi1.Graph) (pi1Setup : LeanPcs.Comm
 /-- The deployments' checks: both folds, at the reference shape (π1's setup `Pi1.Data.setupReference`) and the
 benchmark's (`Pi1.Data.setupBench8`). -/
 def deploymentsAgree : List (String × Bool) :=
-  [("D8t", Pi2.Fold.values), ("S32", Pi2.Fold.sumcheck)].flatMap fun (label, fold) ↦
+  [("D8t", Pi2.Fold.values), ("S32", Pi2.Fold.block)].flatMap fun (label, fold) ↦
     [(s!"{label} at 128 signatures", instanceAgrees (reference fold) Pi1.Data.graph Pi1.Data.setupReference),
       (s!"{label} at 8 signatures", instanceAgrees (bench8 fold) Pi1.Data.graph8 Pi1.Data.setupBench8)]
 

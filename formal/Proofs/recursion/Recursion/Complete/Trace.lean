@@ -43,7 +43,7 @@ def headWith (spec : VerifierSpec) (statement : List E) : ChanM m Head := do
 def tailWith (spec : VerifierSpec) (head : Head) : ChanM m Reduced :=
   match spec.fold with
   | .values => reduceValuesWith π spec head
-  | .sumcheck => reduceSumcheckWith π spec head
+  | .block => reduceBlockWith π spec head
 
 /-- **π2's verifier, its head returned** (`Instance.verifyWith`). -/
 def verifyTWith (inst : Instance) (claim stream : Bytes) : m (Option (Head × Reduced)) := do
@@ -151,7 +151,7 @@ theorem chanMap_tailWith (spec : VerifierSpec) (head : Head) :
   unfold tailWith
   split
   · exact chanMap_reduceValuesWith φ hpure hbind π spec head
-  · exact chanMap_reduceSumcheckWith φ hpure hbind π spec head
+  · exact chanMap_reduceBlockWith φ hpure hbind π spec head
 
 include hpure hbind in
 theorem verifyTWith_natural (inst : Instance) (claim stream : Bytes) :
