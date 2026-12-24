@@ -19,6 +19,9 @@ since, `midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi
 
 set_option linter.unusedSectionVars false
 
+-- π1's recording and π2's layout are data the games only name: elaboration never unfolds them.
+attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
+
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
@@ -271,7 +274,6 @@ theorem verify_cost {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment}
 
 /-! ## Before π2's prover -/
 
-set_option maxHeartbeats 1000000 in
 /-- **The setup makes at most `2^31` calls**: π1's setup commitment and π2's, `2^30` each (`commit_costM`). -/
 theorem setup_cost (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) :

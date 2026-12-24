@@ -23,6 +23,9 @@ commitment is read off the answers there (`c1Of`) or not:
 
 @[expose] public section
 
+-- π1's recording and π2's layout are data the chain only names: elaboration never unfolds them.
+attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
+
 namespace Pi2.Sound
 
 open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
@@ -159,7 +162,6 @@ theorem roundBad_q {fold : Fold} {bad : BadSets} {inst : Instance} {statement : 
 
 variable {fold : Fold} {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program}
 
-set_option maxHeartbeats 400000 in
 /-- **A challenge of the chain in its bad set is a bad step, a fresh bad rate answer or an unstable root** of the
 transcript of the cut experiment's calls. -/
 theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)
