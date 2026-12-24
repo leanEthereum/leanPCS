@@ -18,4 +18,21 @@ The membership proof's circuit, index, verifier, contract and prover, copied aft
 
 @[expose] public section
 
+/-! The statement's deployed index is evaluated, with the statement's code, when a program that imports it starts, and
+a copy would be evaluated again: the copies read the statement's values instead. -/
+
+namespace Test.Fast
+
+/-- `Spec.Membership.deployedIndex`, the statement's value. -/
+def deployedIndexKept : Spec.Membership.Index := Spec.Membership.deployedIndex
+
+@[csimp] theorem deployedIndex_kept : @Spec.Membership.deployedIndex = @deployedIndexKept := rfl
+
+/-- `Spec.Membership.indexWords`, the statement's value. -/
+def indexWordsKept : Vector LeanVM.Parameters.K (2 ^ Spec.Membership.indexShape.n) := Spec.Membership.indexWords
+
+@[csimp] theorem indexWords_kept : @Spec.Membership.indexWords = @indexWordsKept := rfl
+
+end Test.Fast
+
 fast_copy_modules_complete Spec

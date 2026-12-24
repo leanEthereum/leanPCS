@@ -61,7 +61,7 @@ def check (d : Dump) : IO Bool := do
   let c1 ← d.kWords "c1.bin"
   let c2 ← d.kWords "c2.bin"
   let setup ← d.kWords "setup.bin"
-  let stacks : Commitment → Array K
+  let stackOf : Commitment → Array K
     | .c1 => c1
     | .c2 => c2
     | .setup => setup
@@ -72,7 +72,7 @@ def check (d : Dump) : IO Bool := do
     let total := table.foldl (· + ·) 0
     say s!"     batch: {commitmentName c}'s weight table, {table.size} words (sum {showE total}), in {← since start} ms"
   let start ← IO.monoMsNow
-  let (batched, after) := Id.run ((batchProve perm out.combined out.layouts out.ringMap out.lambda stacks).run
+  let (batched, after) := Id.run ((batchProve perm out.combined out.layouts out.ringMap out.lambda stackOf).run
     channel)
   let some (point, _) := batched | do
     say "FAIL batch: batchProve gives none"
@@ -88,7 +88,7 @@ def check (d : Dump) : IO Bool := do
   let mut leanClaims : List Bytes := []
   let mut leanProofs : List Bytes := []
   for (c, _) in out.combined do
-    let words := stacks c
+    let words := stackOf c
     let layout := ((out.layouts.find? (·.1 == c)).map (·.2)).getD default
     let shape : LeanPcs.Shape := ⟨layout.vars, Frame.logInvRate⟩
     let start ← IO.monoMsNow

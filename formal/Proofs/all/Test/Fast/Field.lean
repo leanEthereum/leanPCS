@@ -1,7 +1,7 @@
 module
 
 public import Test.Fast.KMul
-import Common.FieldLaws
+public import Common.FieldLaws
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Ring
 
@@ -9,7 +9,8 @@ import Mathlib.Tactic.Ring
 # The fields compiled on `mulK`
 
 `Spec/Field.lean` is compiled with `K`'s bit-by-bit product, and `Fast/FieldCopy.lean` copies it on `K.mulFast`.
-Here its definitions that multiply are compiled again, on `K`'s product by integer products (`mulK`,
+Here its definitions that multiply are compiled again (this module imports `Fast/FieldCopy.lean`, so that the copies
+after it see its copies), on `K`'s product by integer products (`mulK`,
 `Test/Fast/KMul.lean`), each with a `@[csimp]` lemma: these lemmas come after `Fast/FieldCopy.lean`'s, so they are the
 ones in force where this module is imported. `E`'s product takes six products of `K` by Karatsuba (`E.mulW`), a
 square three (`E.sqW`); the rest are the statement's definitions, compiled here.
@@ -30,7 +31,7 @@ open LeanVM.Parameters
 
 /-- `E`'s product by Karatsuba: the products of the limbs `p_i = a_i b_i` and of their sums `q_ij`, then
 `y^3 = y + 1` (characteristic two). -/
-def E.mulW (x y : E) : E :=
+def E.mulKaratsuba (x y : E) : E :=
   let p0 := x.c0 * y.c0
   let p1 := x.c1 * y.c1
   let p2 := x.c2 * y.c2
@@ -39,15 +40,33 @@ def E.mulW (x y : E) : E :=
   let q12 := (x.c1 + x.c2) * (y.c1 + y.c2)
   ⟨p0 + q12 + p1 + p2, q01 + p0 + q12, q02 + p0 + p1⟩
 
+/-- `E`'s product: three products of `K` when a factor lies in `K`, else Karatsuba's six. -/
+def E.mulW (x y : E) : E :=
+  if x.c1.lane = 0 ∧ x.c2.lane = 0 then ⟨x.c0 * y.c0, x.c0 * y.c1, x.c0 * y.c2⟩
+  else if y.c1.lane = 0 ∧ y.c2.lane = 0 then ⟨x.c0 * y.c0, x.c1 * y.c0, x.c2 * y.c0⟩
+  else E.mulKaratsuba x y
+
 theorem K.add_self (z : K) : z + z = 0 := by
   show (⟨z.lane ^^^ z.lane⟩ : K) = ⟨0⟩
   rw [UInt64.xor_self]
+
+theorem K.eq_zero_of_lane {z : K} (h : z.lane = 0) : z = 0 := by
+  cases z; cases h; rfl
 
 @[csimp] theorem E.mul_eq_mulW : @E.mul = @E.mulW := by
   funext x y
   show x * y = _
   rw [E.mul_def]
-  simp only [E.mulW]
+  unfold E.mulW
+  split
+  · rename_i h
+    rw [K.eq_zero_of_lane h.1, K.eq_zero_of_lane h.2]
+    refine E.ext_c_iff.mpr ⟨?_, ?_, ?_⟩ <;> simp
+  split
+  · rename_i h
+    rw [K.eq_zero_of_lane h.1, K.eq_zero_of_lane h.2]
+    refine E.ext_c_iff.mpr ⟨?_, ?_, ?_⟩ <;> simp
+  simp only [E.mulKaratsuba]
   refine E.ext_c_iff.mpr ⟨?_, ?_, ?_⟩
   · simp only
     linear_combination -K.add_self (x.c1 * y.c1) - K.add_self (x.c2 * y.c2)
