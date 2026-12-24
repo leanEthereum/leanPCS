@@ -3,6 +3,7 @@ module
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
 public import LeanVM.Parameters.Field
+public import Base.Field.Facts
 public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 public import Spec.Membership.Half
@@ -217,10 +218,6 @@ theorem map_digitPoly (k : ℕ) : (digitPoly k : K[X]).map (algebraMap K E) = di
   induction k with
   | zero => simp [digitPoly]
   | succ k ih => rw [digitPoly, digitPoly, Polynomial.map_comp, ih]; simp
-
-/-- `ofK` commutes with finite products. -/
-theorem ofK_prod {ι : Type*} (t : Finset ι) (f : ι → K) : ofK (∏ i ∈ t, f i) = ∏ i ∈ t, ofK (f i) :=
-  map_prod (algebraMap K E) f t
 
 /-- `point 0 = 0`. -/
 theorem point_zero : point 0 = (0 : K) := by

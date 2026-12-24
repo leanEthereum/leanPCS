@@ -17,19 +17,6 @@ up to `ksBound`; from `2^126` calls on, `ksBound` is at least one (`one_le_ksBou
 
 namespace Membership.Soundness
 
-/-- **The union bound.** -/
-theorem Pr_or_le {α : Type} (c : Rpm.Coins α) (p q : α → Prop) :
-    Rpm.Pr c (fun a ↦ p a ∨ q a) ≤ Rpm.Pr c p + Rpm.Pr c q := by
-  induction c with
-  | pure a =>
-    simp only [Rpm.Pr_pure]
-    split_ifs <;> simp_all
-  | query n k ih =>
-    rw [Rpm.Pr_query, Rpm.Pr_query, Rpm.Pr_query, ← add_div]
-    refine div_le_div_of_nonneg_right ?_ (by positivity)
-    rw [List.sum_ofFn, List.sum_ofFn, List.sum_ofFn, ← Finset.sum_add_distrib]
-    exact Finset.sum_le_sum fun i _ ↦ ih i
-
 variable (ing : Ingredients) (pcsExt : LeanPcs.CommitmentExtractor)
 
 /-- The three bounds add up to `ksBound`. -/
@@ -69,7 +56,7 @@ theorem knowledgeSoundness_of_needs (h : Needs pcsExt) :
   by_cases hQ' : Q < 2 ^ 126
   · rw [Pr_experiment adversary, ← bounds_eq Q]
     refine (Rpm.Pr_mono _ fun o hb ↦ break_imp ing pcsExt hb).trans ?_
-    refine (Pr_or_le _ _ _).trans ((add_le_add le_rfl (Pr_or_le _ _ _)).trans ?_)
+    refine (PcsUse.Pr_or_le _ _ _).trans ((add_le_add le_rfl (PcsUse.Pr_or_le _ _ _)).trans ?_)
     exact add_le_add (h.frame adversary Q hQ hQ') (add_le_add (h.pcs adversary Q hQ hQ')
       (h.chain _ _ _ _ (card_bad₁ ing) (card_bad₂ ing) (card_bad₃t ing) (card_bad₃r ing) adversary Q hQ hQ'))
   · exact (PcsUse.Honest.Pr_le_one _ _).trans (one_le_ksBound hQ')

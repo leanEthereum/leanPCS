@@ -20,9 +20,8 @@ as the state and at most `u + W` bytes pending. It composes (`wcost_bind`), and 
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1
-open PcsUse (Always always_bind always_pure always_map)
-open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls keccak256RateWith_calls
-  length_keccak256With)
+open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
+open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls keccak256RateWith_calls)
 
 /-- A Keccak-256's calls on `len` bytes. -/
 abbrev blocks (len : Nat) : Nat := LeanPcs.VCalls.blocks len
@@ -153,7 +152,7 @@ theorem length_absorbing (c : KeccakChannel) : c.absorbing.length ≤ c.state.le
 /-- `sampleW` draws one challenge. -/
 theorem wcost_sampleW : WCost (sampleW Rpm.queryPermutation) 1 0 0 := fun c u hs hu ↦ by
   rw [sampleW_run, sampleWith_eq]
-  refine ⟨?_, always_map (PcsUse.Always.mono (fun st hst ↦ ⟨hst, by simp [pending]⟩) (length_keccak256With _))⟩
+  refine ⟨?_, always_map (PcsUse.Always.mono (fun st hst ↦ ⟨hst, by simp [pending]⟩) (always_keccak256With_length _))⟩
   rw [Pi1.Sound.Link.calls_map_iff]
   refine calls_mono (keccak256With_calls _) ?_
   have := blocks_mono (show c.absorbing.length ≤ 32 + u + 0 by have := length_absorbing c; omega)

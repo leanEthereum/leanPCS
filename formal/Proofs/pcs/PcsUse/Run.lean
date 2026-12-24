@@ -1,6 +1,7 @@
 module
 
 public import PcsUse.Basic
+import Mathlib.Tactic.Positivity
 
 /-!
 # A game run from a list of edges
@@ -107,6 +108,36 @@ theorem Pr_runFrom_pure_of {α : Type} {a : α} (E : Edges) {p : α → Prop} (h
   classical
   rw [Pr_runFrom_pure]
   simp [h]
+
+/-! ## Probabilities through a map, and the union bound -/
+
+/-- `Rpm.run` commutes with a map. -/
+theorem run_map {α β : Type} (f : α → β) (g : Rpm.Comp α) : Rpm.run (f <$> g) = f <$> Rpm.run g := by
+  unfold Rpm.run
+  rw [Rpm.Free.interp_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map, Functor.map_map, Functor.map_map]
+
+/-- The probability of `p` under `f <$> c` is that of `p ∘ f` under `c`. -/
+theorem Pr_map {α β : Type} (f : α → β) (c : Rpm.Coins α) (p : β → Prop) :
+    Rpm.Pr (f <$> c) p = Rpm.Pr c fun a ↦ p (f a) := by
+  induction c with
+  | pure a => rfl
+  | query n k ih =>
+    show Rpm.Pr (Rpm.Free.query n fun r ↦ f <$> k r) p = _
+    rw [Rpm.Pr_query, Rpm.Pr_query]
+    simp only [ih]
+
+/-- **The union bound**: `p ∨ q` is at most as likely as `p` and `q` together. -/
+theorem Pr_or_le {α : Type} (c : Rpm.Coins α) (p q : α → Prop) :
+    Rpm.Pr c (fun a ↦ p a ∨ q a) ≤ Rpm.Pr c p + Rpm.Pr c q := by
+  induction c with
+  | pure a =>
+    simp only [Rpm.Pr_pure]
+    split_ifs <;> simp_all
+  | query n k ih =>
+    rw [Rpm.Pr_query, Rpm.Pr_query, Rpm.Pr_query, ← add_div]
+    refine div_le_div_of_nonneg_right ?_ (by positivity)
+    rw [List.sum_ofFn, List.sum_ofFn, List.sum_ofFn, ← Finset.sum_add_distrib]
+    exact Finset.sum_le_sum fun i _ ↦ ih i
 
 end PcsUse
 

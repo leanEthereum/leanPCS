@@ -7,8 +7,9 @@ import Mathlib.Tactic.Linarith
 /-!
 # π2 failing, off two events
 
-π2 failing is a leanPCS break or a challenge in its bad set (`fails_imp`); probabilities add (`Pr_or_le`) and are at
-most one (`PcsUse.Honest.Pr_le_one`); from `2^128` calls on, `pi2Bound` is at least one (`one_le_pi2Bound`).
+π2 failing is a leanPCS break or a challenge in its bad set (`fails_imp`); probabilities add
+(`PcsUse.Pr_or_le`) and are at most one (`PcsUse.Honest.Pr_le_one`); from `2^128` calls on, `pi2Bound` is at
+least one (`one_le_pi2Bound`).
 -/
 
 @[expose] public section
@@ -17,19 +18,6 @@ namespace Pi2.Sound
 
 open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
-
-/-- **The union bound.** -/
-theorem Pr_or_le {α : Type} (c : Rpm.Coins α) (p q : α → Prop) :
-    Rpm.Pr c (fun a ↦ p a ∨ q a) ≤ Rpm.Pr c p + Rpm.Pr c q := by
-  induction c with
-  | pure a =>
-    simp only [Rpm.Pr_pure]
-    split_ifs <;> simp_all
-  | query n k ih =>
-    rw [Rpm.Pr_query, Rpm.Pr_query, Rpm.Pr_query, ← add_div]
-    refine div_le_div_of_nonneg_right ?_ (by positivity)
-    rw [List.sum_ofFn, List.sum_ofFn, List.sum_ofFn, ← Finset.sum_add_distrib]
-    exact Finset.sum_le_sum fun i _ ↦ ih i
 
 /-- π2's round error is at least `(2^43 + 2^41) / 2^192`. -/
 theorem roundError_ge (fold : Fold) : (2 ^ 43 + 2 ^ 41) / 2 ^ 192 ≤ pi2RoundError fold := by

@@ -26,9 +26,6 @@ open Base.Keccak
 /-- A word's eq weight from its lane, kind and round fields' tables. -/
 def wordW (lAt rAt : ℕ → E) (k5 : E) (w : ℕ) : E := lAt (w % 32) * kindW k5 (w / 32 % 2) * rAt (w / 64)
 
-/-- `2 = 0` in `E`. -/
-theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
-
 /-! ## Sums of the transcription -/
 
 theorem esum_map_range' (f : ℕ → E) (a n : ℕ) : esum ((List.range' a n).map f) = ∑ i ∈ range n, f (a + i) := by
@@ -182,7 +179,7 @@ theorem constants_eq : constants Ew lr rd kr5 = Ew 0 * ∑ q ∈ range 32, wordW
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, portW, groupW, kindW]
   norm_num
   linear_combination (-(Ew 0 * kr5 * (rd 0 + rd 1) * (lr (laneOf 0 1) + lr (laneOf 1 1) + lr (laneOf 2 1) +
-    lr (laneOf 3 1) + lr (laneOf 4 1) + lr (laneOf 5 1) + lr (laneOf 6 1) + lr (laneOf 7 1)))) * two_eq_zero_E
+    lr (laneOf 3 1) + lr (laneOf 4 1) + lr (laneOf 5 1) + lr (laneOf 6 1) + lr (laneOf 7 1)))) * Base.two_eq_zero_E
 
 /-- `b_one`: the `B = [1]` of the `A` rows (rounds 0..22 and the `X` words), the free inputs and the copies. -/
 theorem bOne_eq : bOne lr rd kr5 = ∑ j ∈ range 24, ∑ l ∈ range 25, wordW lr rd kr5 (stWord (j + 1) l) +

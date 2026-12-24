@@ -1,6 +1,7 @@
 module
 
 public import PcsUse.Stable
+public import PcsUse.Run
 
 /-!
 # Hashes computed in a game are answered in its transcript
@@ -19,8 +20,9 @@ answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier 
   edge's endpoint or of the query, or a repeated query with another answer than before.
 * `Always c P`: every path of the computation `c` ends in a value with `P`; recording composes
   (`always_recorded_bind`), and a game's probability reads `P` off every outcome
-  (`Pr_run_le_of_always`). Keccak-256 and SHAKE256-320 computed in a game are sponge runs of its
-  transcript (`always_recorded_keccak256With`, `always_recorded_shake256_320With`).
+  (`Pr_run_le_of_always`), an event decided by its first part off that part (`Pr_bind_le_prefix`).
+  Keccak-256 and SHAKE256-320 computed in a game are sponge runs of its transcript
+  (`always_recorded_keccak256With`, `always_recorded_shake256_320With`).
 * Keccak-256 collisions: two Keccak-256 runs of a transcript with one result are of one input
   (`keccak_eq_of_runs`), unless a new Keccak-256 answer agrees on its first 256 bits with an earlier
   one of another message (`keccakBad`, through `fresh_le`: `keccakCollision_le`,
@@ -394,6 +396,12 @@ theorem always_true {α : Type} : ∀ c : Rpm.Comp α, Always c fun _ ↦ True
   | .pure _ => trivial
   | .query _ k => fun r ↦ always_true (k r)
 
+/-- Keccak-256 computed in a game returns 32 bytes on every path. -/
+theorem always_keccak256With_length (d : Spec.Bytes) :
+    Always (Spec.keccak256With Rpm.queryPermutation d) fun h ↦ h.length = 32 :=
+  always_map ((always_true _).mono fun d _ ↦ LeanVM.Protocol.KeccakHash.digestBytes_length d)
+
+
 /-- **A recorded sequence**: what the first part's record satisfies, the second's continues. -/
 theorem always_recorded_bind {α β : Type} {P : α × Rpm.Log → Prop} {Q : β × Rpm.Log → Prop}
     {c : Rpm.Comp α} {f : α → Rpm.Comp β} (h : Always (recorded c) P)
@@ -422,6 +430,46 @@ theorem Pr_run_le_of_always {α : Type} {c : Rpm.Comp α} {P p q : α → Prop} 
   refine (Pr_run_le_Pr_run_iff _ _ _ _).2 (prEvent_mono_of_support _ _ _ fun a ha hp ↦
     himp a (mem_support_of_always h a ?_) hp)
   exact support_simulateQ_run'_subset _ _ _ ha
+
+/-- **An event decided by a game's first part**: if every path of every continuation of a value outside `p` misses
+`q`, the game's `q` is no likelier than its first part's `p`. -/
+theorem Pr_bind_le_prefix {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) (p : α → Prop) (q : β → Prop)
+    (h : ∀ a, ¬ p a → Always (f a) fun b ↦ ¬ q b) :
+    Rpm.Pr (Rpm.run (c >>= f)) q ≤ Rpm.Pr (Rpm.run c) p := by
+  classical
+  refine Pr_run_le_of_runFrom _ _ _ _ ?_
+  rw [runFrom_bind]
+  have e : runFrom c [] = Prod.fst <$>
+      (simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run [] := rfl
+  rw [e, prEvent_map]
+  conv_rhs => rw [← bind_pure ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run [])]
+  refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun r ↦ ?_
+  by_cases hp : p r.1
+  · refine (prEvent_le_one _).trans (le_of_eq ?_)
+    rw [prEvent_pure]
+    simp [hp]
+  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun y hy hq ↦ ?_) zero_le
+    exact mem_support_of_always (h r.1 hp) y (support_simulateQ_run'_subset _ _ _ hy) hq
+
+
+/-! ## The permutation queries of a log -/
+
+/-- The permutation queries of two logs one after the other. -/
+theorem commitQueries_append (l₁ l₂ : Rpm.Log) :
+    commitQueries (l₁ ++ l₂) = commitQueries l₁ ++ commitQueries l₂ :=
+  List.filterMap_append
+
+/-- A query of the first log is a query of the appended log. -/
+theorem mem_commitQueries_append_left {l₁ l₂ : Rpm.Log} {e} (he : e ∈ commitQueries l₁) :
+    e ∈ commitQueries (l₁ ++ l₂) := by
+  rw [commitQueries_append]
+  exact List.mem_append_left _ he
+
+/-- A query of the second log is a query of the appended log. -/
+theorem mem_commitQueries_append_right {l₁ l₂ : Rpm.Log} {e} (he : e ∈ commitQueries l₂) :
+    e ∈ commitQueries (l₁ ++ l₂) := by
+  rw [commitQueries_append]
+  exact List.mem_append_right _ he
 
 /-! ## A hash computed in a game -/
 

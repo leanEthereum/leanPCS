@@ -185,7 +185,7 @@ theorem bcNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weight
   unfold bcNum
   rw [Polynomial.eval_add, Polynomial.eval_mul, bcPrintP_eval, bcPrintP_eval, blockPoly_eval hlb hpos hj,
     bytecodePrint_congr weights beta (hslot _ (trace.bytecodeFinal.getD j 0) (memPoly_novelK hlb _ hj)),
-    bytecodePrint_congr weights beta (hslot 1 1 (by rw [Polynomial.eval_one, ofK_one']))]
+    bytecodePrint_congr weights beta (hslot 1 1 (by rw [Polynomial.eval_one, ofK_one]))]
   exact add_eq_zero_of_eq hleaf
 
 /-- **The bytecode's leaf quotient on the honest trace** (`c2Of`'s arguments, a bytecode block of the heap): exact, its

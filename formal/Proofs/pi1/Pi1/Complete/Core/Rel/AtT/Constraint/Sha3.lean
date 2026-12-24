@@ -167,7 +167,7 @@ theorem rowsTableOf_getD (part : ConstraintPart) (z : Array K) {k : ℕ} (hk : k
     intro a
     rw [List.foldl_cons, ih, List.map_cons, List.sum_cons]
     obtain ⟨g, c, slot, offset⟩ := x
-    simp only [FlockSound.Uni.tx_ofK_add]
+    simp only [ofK_add]
     ring
 
 theorem mleE_congr {r : ℕ} {v v' pt pt' : ℕ → E} (hv : ∀ k < 2 ^ r, v k = v' k) (hpt : ∀ l < r, pt l = pt' l) :
@@ -207,7 +207,7 @@ theorem offsetE_eq (offset : UInt64) : offsetE offset = ofK (K.ofLane offset) :=
   unfold offsetE
   split_ifs with h
   · rfl
-  · rw [not_not] at h; rw [h]; exact Quot.ofK_zero'
+  · rw [not_not] at h; rw [h]; exact ofK_zero
 
 /-! ## `SHA3`'s part at `t` -/
 

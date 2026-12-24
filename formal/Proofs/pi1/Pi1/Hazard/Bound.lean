@@ -23,7 +23,7 @@ namespace Pi1.Hazard
 
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Rate
   Pi1.Sound.Chain Security.Pi1
-open PcsUse (Always always_bind always_pure always_map always_recorded_bind)
+open PcsUse (Always always_bind always_pure always_map always_recorded_bind always_keccak256With_length)
 open Security.Frame (recorded)
 
 /-! ## The calls -/
@@ -50,7 +50,7 @@ theorem relsWith_cost {shape : Shape} (hs : shape ∈ shapes) {publicInput : Byt
     Calls (relsWith Rpm.queryPermutation shape iv publicInput stream) (1 + 2 ^ 8) := by
   unfold relsWith KeccakChannel.initWith seedWith
   rw [bind_assoc]
-  refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (length_keccak256With _) fun st hst ↦ ?_
+  refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (always_keccak256With_length _) fun st hst ↦ ?_
   · simp only [List.length_append, hiv, hpi]
     decide
   rw [pure_bind]
@@ -74,7 +74,7 @@ theorem hazardExperiment_cost {deployment : Deployment} (hd : deployment.shape �
   dsimp only
   split_ifs with h32
   · unfold contractIvWith
-    refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (length_keccak256With _) fun iv hiv ↦ ?_
+    refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (always_keccak256With_length _) fun iv hiv ↦ ?_
     · simp only [List.length_append, length_commitment_bytes, shapeBytes, List.length_map,
         Pi1.Sound.Inst.heights_length hd, List.length_cons, List.length_nil, Deployment.programIv]
       decide
@@ -170,7 +170,7 @@ theorem Pr_hazard_le_of
         (fun r ↦ PcsUse.CapBad (LeanPcs.commitQueries r.2)) +
       Rpm.Pr (Rpm.run (recorded (hazardExperiment deployment adversary)))
         (fun r ↦ LostWonIn (hazardSpec deployment.shape) (hazardR deployment.shape) (LeanPcs.commitQueries r.2)) :=
-    (Pr_le_of_always _ (always_hazard hnf' adversary) fun _ hP hE ↦ hP hE).trans (PcsUse.Pr_run_or_le _ _ _)
+    (PcsUse.Pr_run_le_of_always (always_hazard hnf' adversary) fun _ hP hE ↦ hP hE).trans (PcsUse.Pr_run_or_le _ _ _)
   have h2 := PcsUse.capBad_le _ hc
   have h3 := Pr_lostWon_le (hazardSpec deployment.shape) (hazardR deployment.shape) _ hc (listBound _) (counts_le hd)
   have h4 := chainBound_le (chainSum_le deployment.shape) hn (Q + 2 ^ 41)

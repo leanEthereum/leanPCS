@@ -183,7 +183,7 @@ theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)
   have hf' : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T :=
     fun h' ↦ hf (freshRateBad_mono h' fun _ _ _ hb ↦ Or.inr (Or.inl hb))
   obtain ⟨⟨t0, ht0, hseed0⟩, hlen, hruns⟩ := hver c (some R) hx
-  have hsub : ∀ e ∈ LeanPcs.commitQueries Lv, e ∈ T := PcsUse.mem_commitQueries_right
+  have hsub : ∀ e ∈ LeanPcs.commitQueries Lv, e ∈ T := fun _ ↦ PcsUse.mem_commitQueries_append_right
   -- the stream
   set s := input.drop claimBytesLen with hsdef
   have hslen : s.length = streamLen fold := by

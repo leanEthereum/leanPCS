@@ -90,7 +90,7 @@ theorem alwaysOk_preW (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (preW d program adversary) PreW := by
   unfold preW
   exact alwaysOk_bind (alwaysOk_pre0 d program adversary) fun b hb ↦
-    alwaysOk_bind (alwaysOk_lift _ (Pi2.Sound.always_keccak _)) fun _ hs ↦ alwaysOk_pure ⟨hb, hs⟩
+    alwaysOk_bind (alwaysOk_lift _ (PcsUse.always_keccak256With_length _)) fun _ hs ↦ alwaysOk_pure ⟨hb, hs⟩
 
 /-- **Before `W`'s commitment**, at most `2^31 + Q + 2^34 + 1` calls. -/
 theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F)

@@ -458,7 +458,7 @@ theorem se_le_ideal (adversary : SeAdversary) (full : Bool)
       Rpm.Pr (idealExperiment (reduction adversary full))
         (BreaksKnowledgeSoundness Soundness.membershipExtractor) := by
   classical
-  rw [seExperiment_eq, idealExperiment_eq, Soundness.Pr_map, Soundness.Pr_map]
+  rw [seExperiment_eq, idealExperiment_eq, PcsUse.Pr_map, PcsUse.Pr_map]
   refine PcsUse.Pr_bind_le_of_allLeaves allLeaves_setup fun z hz ↦ ?_
   obtain ⟨⟨index, L0⟩, W⟩ := z
   cases index with

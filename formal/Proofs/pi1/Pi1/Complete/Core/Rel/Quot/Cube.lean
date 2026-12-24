@@ -24,8 +24,6 @@ open Base.Novel (getD_ofFn)
 def mleE (v : ℕ → E) (n : ℕ) (pt : ℕ → E) : E :=
   ∑ k ∈ range (2 ^ n), v k * ∏ l ∈ range n, (if k.testBit l then pt l else 1 + pt l)
 
-theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
-
 /-! ## The top folds -/
 
 /-- The top fold's step (`shiftedCube`'s first fold). -/
@@ -191,7 +189,7 @@ theorem shift_spec (delta : Array K) (folded : Array E) {e : ℕ} (hsz : folded.
       have hcond : ¬ (k % (2 * 2 ^ l) < 2 ^ l) := by rw [hmod2, hb]; omega
       rw [ite_eq_right hcond, hb1]
       simp only [↓reduceIte]
-      linear_combination (-LO) * two_eq_zero_E
+      linear_combination (-LO) * Base.two_eq_zero_E
     · have hb0 : k.testBit l = false := by rw [hbit]; simp [hb]
       have hcond : k % (2 * 2 ^ l) < 2 ^ l := by rw [hmod2, show k / 2 ^ l % 2 = 0 by omega]; omega
       rw [ite_eq_left hcond, hb0]

@@ -13,7 +13,6 @@ The traced experiment (`experimentT`) is the setup's record, the adversary's rec
 in the **capped experiment** (`experimentC`, `Pr_capped`), which verifies the openings only when the frame could be
 accepted: at most sixteen claims, each well-formed, so its calls are bounded (`Chals.lean`, `experimentC_cost`).
 
-* `Pr_bind_le_prefix`: an event decided by a game's first part is no likelier than that part's event;
 * `cost_bind_always`: a sequence's calls, the second part's counted on the first part's values only.
 -/
 
@@ -30,26 +29,6 @@ open Security.Frame (recorded)
 open PcsUse (Always)
 
 /-! ## Probabilities -/
-
-/-- **An event decided by a game's first part**: if every path of every continuation of a value outside `p` misses
-`q`, the game's `q` is no likelier than its first part's `p`. -/
-theorem Pr_bind_le_prefix {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) (p : α → Prop) (q : β → Prop)
-    (h : ∀ a, ¬ p a → Always (f a) fun b ↦ ¬ q b) :
-    Rpm.Pr (Rpm.run (c >>= f)) q ≤ Rpm.Pr (Rpm.run c) p := by
-  classical
-  refine PcsUse.Pr_run_le_of_runFrom _ _ _ _ ?_
-  rw [PcsUse.runFrom_bind]
-  have e : PcsUse.runFrom c [] = Prod.fst <$>
-      (simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run [] := rfl
-  rw [e, prEvent_map]
-  conv_rhs => rw [← bind_pure ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run [])]
-  refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun r ↦ ?_
-  by_cases hp : p r.1
-  · refine (prEvent_le_one _).trans (le_of_eq ?_)
-    rw [prEvent_pure]
-    simp [hp]
-  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun y hy hq ↦ ?_) zero_le
-    exact PcsUse.mem_support_of_always (h r.1 hp) y (support_simulateQ_run'_subset _ _ _ hy) hq
 
 /-! ## Calls -/
 
@@ -241,10 +220,6 @@ theorem adv_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (h : Budg
   | none => trivial
 
 end Membership.Soundness
-
-/-- info: 'Membership.Soundness.Pr_bind_le_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.Pr_bind_le_prefix
 
 /-- info: 'Membership.Soundness.experimentT_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

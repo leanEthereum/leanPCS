@@ -83,9 +83,6 @@ theorem widths' : (tables[0]?.getD default).width = 15 ∧ (tables[1]?.getD defa
 theorem countCols (j : Fin 6) : (tables.getD j default).countColumns = KeccakVmProofs.Tables.counts j :=
   (KeccakVmProofs.Tables.countColumns_eq j).trans (KeccakVmProofs.Tables.inst_counts j)
 
-/-- `1 + 1 = 0` in `K`. -/
-theorem two_eq_zero : (1 : K) + 1 = 0 := by decide
-
 /-- **`instrRow`'s rows are rows of their tables**. -/
 theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc ≠ 0) {reads : Array ℕ}
     {ins : Instr} {row : List K} {next : K × K} {reads' : Array ℕ}
@@ -161,8 +158,8 @@ theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc �
         by_cases h0 : x.1.c0 = 0
         · simp [h0]
         · simp only [h0, ↓reduceIte]
-          rw [mul_inv_cancel₀ h0, two_eq_zero, mul_zero]
-          exact ⟨two_eq_zero, rfl⟩
+          rw [mul_inv_cancel₀ h0, Base.add_self_K 1, mul_zero]
+          exact ⟨Base.add_self_K 1, rfl⟩
   | sha3 om0 om1 om2 om3 otail ocap oout =>
     simp only [instrRow, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨⟨rs, r1⟩, hrs, he⟩ := h

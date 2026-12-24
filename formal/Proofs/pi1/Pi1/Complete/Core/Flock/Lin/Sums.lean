@@ -32,7 +32,7 @@ theorem sum_cubeEq (ps : List E) : ∑ x ∈ range (2 ^ ps.length), cubeEq ps ps
       Finset.sum_congr rfl fun x hx ↦ cubeEq_snoc_low ps r (Finset.mem_range.mp hx),
       Finset.sum_congr rfl fun x hx ↦ cubeEq_snoc_high ps r (Finset.mem_range.mp hx),
       ← Finset.sum_mul, ← Finset.sum_mul, ih]
-    linear_combination r * h2
+    linear_combination r * Base.two_eq_zero_E
 
 /-- **A table folded at the challenges** (low variable first) is its multilinear extension at them. -/
 theorem lowAt_eq : ∀ (chi : List E) (t : Array E), t.size = 2 ^ chi.length →
@@ -50,7 +50,7 @@ theorem lowAt_eq : ∀ (chi : List E) (t : Array E), t.size = 2 ^ chi.length →
     have c1 := cubeEq_cons r rest rest.length y 1 (by norm_num)
     simp only [add_zero, show ¬((0 : ℕ) = 1) from by norm_num, ↓reduceIte] at c0 c1
     rw [foldLow_getD t r (by rw [ht, List.length_cons, pow_succ]; omega), c0, c1]
-    linear_combination (-(cubeEq rest rest.length y * t.getD (2 * y + 1) 0)) * h2
+    linear_combination (-(cubeEq rest rest.length y * t.getD (2 * y + 1) 0)) * Base.two_eq_zero_E
 
 /-! ## Bits -/
 

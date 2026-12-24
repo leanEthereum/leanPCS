@@ -2,6 +2,7 @@
 module
 
 public import LeanVM.Parameters.Field
+public import Base.Field.Facts
 public import Common.FieldLaws
 public import Security.Probability
 public import Mathlib.Algebra.BigOperators.Intervals
@@ -12,7 +13,7 @@ public import Mathlib.Control.Lawful
 # Generic facts
 
 Lemmas on lists, arrays, folds, monads, probabilities and the fields `K`, `E` that several packages' proofs use, each
-stated once here (none mentions a definition of the proofs' packages).
+stated once here (none mentions a definition of the proofs' packages); the fields' own facts are in `Base.Field.Facts`.
 -/
 
 @[expose] public section

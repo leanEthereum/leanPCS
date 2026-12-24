@@ -154,7 +154,7 @@ theorem partPiece_spec {part : ConstraintPart} {columns : Array (Array K)} {inve
 theorem foldl_ofK (vals : ℕ → K) : ∀ (l : List ℕ) (a : K),
     l.foldl (fun acc c ↦ acc * ofK (vals c)) (ofK a) = ofK (l.foldl (fun acc c ↦ acc * vals c) a)
   | [], a => rfl
-  | c :: l, a => by rw [List.foldl_cons, List.foldl_cons, ← ofK_mul', foldl_ofK vals l]
+  | c :: l, a => by rw [List.foldl_cons, List.foldl_cons, ← ofK_mul, foldl_ofK vals l]
 
 /-- **The numerator's facts** (any part): it vanishes on `V_r` and its degree is below `count + 2^r`; the columns it
 reads are the trace's. -/
@@ -229,7 +229,7 @@ theorem partNum_facts (part : ConstraintPart) (cols : Array (Array K)) (invVals 
     unfold partNum counterNum
     rw [eval_add, eval_mul, eval_C, eval_add, eval_one,
       foldl_mul_eval part.r _ (point j) (fun c ↦ (cols.getD c #[]).getD j 0) _
-        (fun c hc ↦ hcolv c (List.mem_append_left _ hc) j hj), hinvv j hj, foldl_ofK, hinvRow j hj, ofK_one',
+        (fun c hc ↦ hcolv c (List.mem_append_left _ hc) j hj), hinvv j hj, foldl_ofK, hinvRow j hj, ofK_one,
       CharTwo.add_self_eq_zero, mul_zero, add_zero]
     unfold jumpNum
     rcases hjj : part.jump with _ | ⟨g1, g2⟩
@@ -239,7 +239,7 @@ theorem partNum_facts (part : ConstraintPart) (cols : Array (Array K)) (invVals 
       rw [eval_add, eval_mul, eval_C, eval_add, eval_mul, eval_mul, eval_C, eval_mul, eval_add, eval_one,
         hcolv _ (by simp [usedCols, hjj]) j hj, hcolv _ (by simp [usedCols, hjj]) j hj,
         hcolv _ (by simp [usedCols, hjj]) j hj,
-        ← ofK_mul', ← FlockSound.Uni.tx_ofK_add, h1, ← ofK_one', ← FlockSound.Uni.tx_ofK_add, ← ofK_mul', h2, ofK_zero', mul_zero, mul_zero, add_zero]
+        ← ofK_mul, ← ofK_add, h1, ← ofK_one, ← ofK_add, ← ofK_mul, h2, ofK_zero, mul_zero, mul_zero, add_zero]
   exact ⟨hdeg, hvan, hgetD⟩
 
 /-- **`Q_W`'s part of a table without lane copies is exact**: `JUMP`'s constraints hold on every row, the inverse

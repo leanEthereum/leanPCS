@@ -71,8 +71,6 @@ theorem heapOf_eq (trace : Trace) (program : Spec.KeccakVm.Program) (weights : A
   simp only [foldlM_place _ _ _ _ hV]
   rfl
 
-theorem ofK_one : ofK (1 : K) = (1 : E) := rfl
-
 /-! ## The used blocks -/
 
 /-- Every block of `blocksFrom` is a used one, within its range. -/

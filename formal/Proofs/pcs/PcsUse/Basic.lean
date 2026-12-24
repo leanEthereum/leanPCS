@@ -237,6 +237,15 @@ theorem verifyBytesWith_cost (logInvRate : ℕ) (bytes proof : List UInt8) :
       (LeanPcs.VCalls.verifyFoldsWithHash_cost hashCost keccak256With_cost _ _ _ _)
       (fun _ ↦ LeanPcs.VCalls.cost_pure _ 0) le_rfl
 
+/-- A frame whose PIOP contract answers nothing is refused. -/
+theorem frameAccepts_none (pso : List Spec.Bytes → Rpm.Comp Spec.Bytes) (data : Spec.Bytes)
+    (openings : List (Spec.Bytes × Spec.Bytes)) :
+    Security.Frame.frameAccepts (fun _ ↦ pure none) pso data openings = pure false := by
+  unfold Security.Frame.frameAccepts
+  split
+  · rfl
+  · rfl
+
 end PcsUse
 
 end

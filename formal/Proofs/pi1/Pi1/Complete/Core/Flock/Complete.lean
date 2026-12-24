@@ -197,9 +197,6 @@ theorem wrun_flockProve (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
 
 /-! ## The end theorem -/
 
-/-- `x + x = 0` in `E`. -/
-theorem add_self_E (x : E) : x + x = 0 := by linear_combination x * h2
-
 /-- **Flock's completeness on the honest prover**: on the stream `flockProve` writes from a written channel `c`
 (`q_flock`'s `2^(11 + κ)` words, at least eight blocks), the verifier's `verifyWalked (17 + κ) 3 c'`, at the reader
 of any stream `S` the written one is a prefix of, returns the prover's point and slices, requires zero a value that
@@ -294,7 +291,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
         W.1.2.1 * W.1.2.2.1) + Pi1.Sound.Code.powE p5.1 3 = linSum U V := by
     rw [hU, hV, hL p2.1 p5.1 W.1.1 hchi, ← hA, ← hB, ← hvA, ← hvB, ← hvC]
     dsimp only
-    linear_combination Pi1.Sound.Code.powE p5.1 2 * (W.1.2.1 * W.1.2.2.1) * h2
+    linear_combination Pi1.Sound.Code.powE p5.1 2 * (W.1.2.1 * W.1.2.2.1) * Base.two_eq_zero_E
   obtain ⟨new2, hrs, hvs, hv6⟩ := lin_rounds g 6 (Keccak.logSize - packing) [] U V p5.2 S Zs #[] _ w5
     (by rw [← hL']; exact pre6) hUs hVs hclaim
   rw [← hL'] at hrs hvs hv6
@@ -315,7 +312,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   have hl1 : (#[] ++ new.toArray).toList = W.1.1 := by rw [← hnew']; simp
   have hl2 : (#[] ++ new2.toArray).toList = new2 := by simp
   have hl3 : L.1.1 = new2 := by rw [hrs]; simp
-  simp only [hl1, hl2, hl3, ht, add_self_E, vrun_pure]
+  simp only [hl1, hl2, hl3, ht, Base.add_self_E, vrun_pure]
 
 end Pi1.Complete.FlockCore
 

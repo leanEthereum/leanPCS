@@ -29,15 +29,6 @@ open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov nov_split nov_extend natDegree_nov_lt nov_add nov_congr nov_zero_fun
   digit_monic digit_natDegree)
 
-/-! ## `ofK` -/
-
-/-- `ofK 0 = 0`. -/
-theorem ofK_zero' : ofK (0 : K) = 0 := map_zero ofKHom
-/-- `ofK 1 = 1`. -/
-theorem ofK_one' : ofK (1 : K) = 1 := map_one ofKHom
-/-- `ofK` is multiplicative. -/
-theorem ofK_mul' (a b : K) : ofK (a * b) = ofK a * ofK b := map_mul ofKHom a b
-
 /-! ## Digits -/
 
 theorem wK_eq (k : ℕ) (x : K) : wK k x = sMap^[k] x := by

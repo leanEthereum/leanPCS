@@ -36,9 +36,6 @@ theorem one_add_ey_ne_zero : 1 + Spec.Membership.ey ≠ 0 := by decide +kernel
 theorem one_add_ey_sq_ne_zero : 1 + Spec.Membership.ey * Spec.Membership.ey ≠ 0 := by
   decide +kernel
 
-/-- `2 = 0` in `E`. -/
-theorem two_eq_zero_E' : (2 : E) = 0 := CharTwo.two_eq_zero
-
 /-- `T`'s first slot constant. -/
 noncomputable def c₁T : E := Spec.Membership.limbCoordinates.1.1
 
@@ -67,7 +64,7 @@ theorem eKap_limb : eKap c₁T c₂T = 0 := by
   have hY3 := ey_cube
   have hD : ((1 - c₁T) + c₁T * c₂T) * ((1 + Y * Y) * (1 + Y)) = 0 := by
     linear_combination (-(1 + Y) + c₂T * (1 + Y)) * e0 + Y * Y * e1 + hY3 +
-      (1 + Y) * two_eq_zero_E'
+      (1 + Y) * Base.two_eq_zero_E
   exact (mul_eq_zero.1 hD).resolve_right (mul_ne_zero one_add_ey_sq_ne_zero one_add_ey_ne_zero)
 
 /-- The slot `(0, 0)` is read with a nonzero weight at `T`'s slot constants. -/

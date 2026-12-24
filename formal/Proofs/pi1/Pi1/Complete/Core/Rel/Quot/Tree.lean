@@ -78,7 +78,7 @@ noncomputable def heapPoly (h : ℕ) (novel : Array E) : E[X] := nov 0 h fun j �
 noncomputable def treeNum (P : E[X]) : E[X] := (P.comp (digitPoly 1) + P * P.comp (X + 1)) * digitPoly 1
 
 theorem ofK_point_xor_one (j : ℕ) : ofK (point j) + 1 = ofK (point (j ^^^ 1)) := by
-  rw [Base.Novel.point_xor_one, FlockSound.Uni.tx_ofK_add, ofK_one']
+  rw [Base.Novel.point_xor_one, ofK_add, ofK_one]
 
 theorem treeNum_eval (P : E[X]) {j : ℕ} (hj : j < 2 ^ basisSize) :
     (treeNum P).eval (ofK (point j)) = (P.eval (ofK (point (j >>> 1))) +
@@ -126,7 +126,7 @@ theorem treeNum_vanishes {h : ℕ} (hh : 1 ≤ h) (hh36 : h ≤ basisSize) (heap
   rw [treeNum_eval _ (by omega)]
   have hsh : j >>> 1 = j / 2 := by rw [Nat.shiftRight_eq_div_pow, pow_one]
   rcases Nat.eq_zero_or_pos (j >>> 1) with h0 | hpos
-  · rw [h0, Base.Ntt.point_zero, ofK_zero', mul_zero]
+  · rw [h0, Base.Ntt.point_zero, ofK_zero, mul_zero]
   · have hhalf : 2 ^ h = 2 * 2 ^ (h - 1) := by
       rw [← pow_succ']; congr 1; omega
     have hi : j / 2 < 2 ^ (h - 1) := by omega

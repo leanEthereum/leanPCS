@@ -160,8 +160,6 @@ theorem constOf_val {r : Rec} (hg : Good r) {i : Nat} (hi : i < r.nodes.size) {y
 
 theorem elem_inj {x y : E} (h : (Value.elem x) = .elem y) : x = y := by cases h; rfl
 
-theorem two_eq_zero_E (x : E) : x + x = 0 := CharTwo.add_self_eq_zero x
-
 /-- **`Sym + Sym`.** -/
 theorem symAdd_res {r : Rec} (hg : Good r) {a b : Nat} {x y : E} (ha : ValE iv P S r a x) (hb : ValE iv P S r b y) :
     Res iv P S (symAdd a b) r (x + y) := by
@@ -187,7 +185,7 @@ theorem symAdd_res {r : Rec} (hg : Good r) {a b : Nat} {x y : E} (ha : ValE iv P
       | none, none => if a = b then symConst 0 else symNew (.add (min a b) (max a b))).run r := rfl
   apply Res.congr iv P S hrun
   have hz : a = b → Res iv P S (symConst 0) r (x + y) := fun h ↦ by
-    rw [hsame h, two_eq_zero_E]; exact symConst_res iv P S hg 0
+    rw [hsame h, Base.add_self_E]; exact symConst_res iv P S hg 0
   cases hA : constOf (r.nodes.getD a default) <;> cases hB : constOf (r.nodes.getD b default) <;> simp only
   · split
     · exact hz (by assumption)

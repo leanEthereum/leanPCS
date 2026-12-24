@@ -31,8 +31,6 @@ def _root_.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K
 /-- The word of lane `1` is `1`. -/
 theorem ofLane_one : K.ofLane 1 = 1 := rfl
 
-theorem ofLane_xor (a b : UInt64) : K.ofLane (a ^^^ b) = K.ofLane a + K.ofLane b := rfl
-
 theorem sem_insertTerm (cells : Nat → K) (key : Nat × Nat) (k : UInt64) (l : List ((Nat × Nat) × UInt64)) :
     ((PolyBuilder.insertTerm key k l).map (termValue cells)).sum =
       termValue cells (key, k) + (l.map (termValue cells)).sum := by
@@ -45,7 +43,7 @@ theorem sem_insertTerm (cells : Nat → K) (key : Nat × Nat) (k : UInt64) (l : 
     · have h' : key' = key := by simpa using h
       subst h'
       simp only [h, ↓reduceIte]
-      simp only [List.map_cons, List.sum_cons, termValue, ofLane_xor, add_mul]
+      simp only [List.map_cons, List.sum_cons, termValue, Base.ofLane_xor, add_mul]
       abel
     · simp only [h, Bool.false_eq_true, ↓reduceIte]
       split

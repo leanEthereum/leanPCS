@@ -31,9 +31,6 @@ open UniStatement UniSound LeanVM.Parameters Finset
 
 /-! ## Characteristic two -/
 
-/-- `2 = 0` in `E`. -/
-theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
-
 /-! ## Powers -/
 
 /-- **`k` squarings are the `2^k`-th power.** -/
@@ -79,7 +76,7 @@ theorem cubeEq_cubeFin (p : List E) {n : ℕ} (b : Cube n) :
   rw [cubeEq, eqP, ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   rw [testBit_cubeFin]
-  have h2 := two_eq_zero_E
+  have h2 := Base.two_eq_zero_E
   cases b i
   · simp only [Bool.false_eq_true, ↓reduceIte, add_zero, eq1_false, ptOf, sub_eq_add_E]
   · simp only [↓reduceIte, eq1_true, ptOf]

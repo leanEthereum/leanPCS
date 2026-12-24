@@ -61,14 +61,11 @@ theorem sevenOf_getD4 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas
 
 /-! ## The fingerprints' algebra -/
 
-/-- `2 = 0` in `E`. -/
-theorem two_E : (2 : E) = 0 := CharTwo.two_eq_zero
-
 /-- The memory's fingerprint at count `1` is the one at count `c` plus `w_2 (1 + c)`. -/
 theorem memoryPrint_one (W : Array E) (β a c l0 l1 l2 : E) :
     memoryPrint W β a 1 [l0, l1, l2] = memoryPrint W β a c [l0, l1, l2] + W.getD 2 0 * (1 + c) := by
   rw [Values.memoryPrint_three, Values.memoryPrint_three]
-  linear_combination (-(W.getD 2 0 * c)) * two_E
+  linear_combination (-(W.getD 2 0 * c)) * Base.two_eq_zero_E
 
 /-- The verifier's bytecode pull is the tuple's fingerprint, slot `2` the final count. -/
 theorem bcPull_eq (W : Array E) (β fin : E) (slot : ℕ → E) :
@@ -98,7 +95,7 @@ theorem bcPrint_one (W : Array E) (β fin : E) (slot : ℕ → E) :
     show (9 : ℕ) ≠ 2 by decide, show (10 : ℕ) ≠ 2 by decide, show (11 : ℕ) ≠ 2 by decide,
     show (12 : ℕ) ≠ 2 by decide, show (13 : ℕ) ≠ 2 by decide, show (14 : ℕ) ≠ 2 by decide,
     show (15 : ℕ) ≠ 2 by decide]
-  linear_combination (-(W.getD 2 0 * fin)) * two_E
+  linear_combination (-(W.getD 2 0 * fin)) * Base.two_eq_zero_E
 
 /-! ## The relations -/
 

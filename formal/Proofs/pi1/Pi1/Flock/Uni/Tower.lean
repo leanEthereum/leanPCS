@@ -472,7 +472,7 @@ theorem split_spec {j : ℕ} {θ c : E} (hθ : InF (j + 1) θ) (hθ' : θ + θ ^
       InF j ((c + c ^ 2 ^ 2 ^ j) * (θ + θ ^ 2 ^ 2 ^ j)⁻¹) ∧
       c = (c + θ * ((c + c ^ 2 ^ 2 ^ j) * (θ + θ ^ 2 ^ 2 ^ j)⁻¹)) +
         θ * ((c + c ^ 2 ^ 2 ^ j) * (θ + θ ^ 2 ^ 2 ^ j)⁻¹) := by
-  have h2 := two_eq_zero_E
+  have h2 := Base.two_eq_zero_E
   have hs : InF j ((c + c ^ 2 ^ 2 ^ j) * (θ + θ ^ 2 ^ 2 ^ j)⁻¹) := by
     unfold InF
     rw [mul_pow, inv_pow, frob_add, frob_add, frob_frob hc, frob_frob hθ, add_comm (c ^ 2 ^ 2 ^ j),

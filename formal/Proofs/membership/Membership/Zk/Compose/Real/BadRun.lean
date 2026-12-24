@@ -29,7 +29,7 @@ answer in `PcsUse.foldBad`.
 namespace Membership.Zk.Compose
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
-open PcsUse (Always FwdAgree DuplexChal)
+open PcsUse (Always FwdAgree DuplexChal mem_commitQueries_append_left mem_commitQueries_append_right)
 open Security.Frame (recorded)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320 inK)
@@ -116,15 +116,8 @@ theorem good_or {α : Type} {L : Rpm.Log} {b : Bool} (hb : b = true → Ev (Lean
   rw [PcsUse.recorded_map]
   refine PcsUse.always_map (hc.mono fun p h hr ↦ ?_)
   rcases Bool.or_eq_true_iff.mp hr with h1 | h1
-  · exact (hb h1).mono fun e he ↦ mem_left he
+  · exact (hb h1).mono fun e he ↦ mem_commitQueries_append_left he
   · exact h h1
-
-/-- A part of the log is in the whole. -/
-theorem sub_left {A B : Rpm.Log} : ∀ e ∈ LeanPcs.commitQueries A, e ∈ LeanPcs.commitQueries (A ++ B) :=
-  fun _ he ↦ mem_left he
-
-theorem sub_right {A B : Rpm.Log} : ∀ e ∈ LeanPcs.commitQueries B, e ∈ LeanPcs.commitQueries (A ++ B) :=
-  fun _ he ↦ mem_right he
 
 /-! ## An opening's report -/
 
@@ -150,11 +143,12 @@ theorem always_recorded_openBad {shape : LeanPcs.Shape} (hs : shape.Valid) {k : 
   rw [hw] at h
   rcases hf : p.1 with _ | folds
   · refine Or.inr (Or.inl fun f hf' ↦ ?_)
-    rw [← hag f (hf'.mono sub_left), hf]
+    rw [← hag f (hf'.mono (fun _ ↦ mem_commitQueries_append_left)), hf]
   · rw [hf] at h
     have h1 : ((folds.take Whir.initialFold).all fun x ↦ !inK x) = false := by simpa using h
     obtain ⟨z, hz, hk⟩ := List.all_eq_false.mp h1
-    exact Or.inr (Or.inr ⟨z, PcsUse.DuplexChal.mono sub_left (hdup folds hf z hz), by simpa using hk⟩)
+    exact Or.inr (Or.inr ⟨z, 
+      PcsUse.DuplexChal.mono (fun _ ↦ mem_commitQueries_append_left) (hdup folds hf z hz), by simpa using hk⟩)
 
 /-! ## The reporting prover -/
 
@@ -191,7 +185,7 @@ theorem good_proveCellsHFG
   rcases r1 with _ | ic
   · exact good_pure _ _ fun _ ↦ ev_of_false fun f hf ↦ by
       have h := PcsUse.commitH_id_isSome hv0 f (toWords index.vars index.table)
-      rw [← hp1 f (hf.mono sub_right)] at h
+      rw [← hp1 f (hf.mono (fun _ ↦ mem_commitQueries_append_right))] at h
       cases h
   dsimp only
   -- the padding and `W`'s table
@@ -203,14 +197,14 @@ theorem good_proveCellsHFG
   rcases r4 with _ | wc
   · exact good_pure _ _ fun _ ↦ ev_of_false fun f hf ↦ by
       have h := PcsUse.commitH_id_isSome hv2 f (toWords (mv + 2) p3.1)
-      rw [← hp4 f (hf.mono sub_right)] at h
+      rw [← hp4 f (hf.mono (fun _ ↦ mem_commitQueries_append_right))] at h
       cases h
   dsimp only
   -- `W`'s out-of-domain point
   refine good_bind (always_recorded_oodBad wc) fun p5 hp5 ↦ ?_
   refine good_or (fun hb ↦ ?_) ?_
   · obtain ⟨x, d, hr, hk⟩ := hp5 hb
-    exact ev_of_kRun (hr.mono sub_right) (mem_fixedSet_k hk)
+    exact ev_of_kRun (hr.mono (fun _ ↦ mem_commitQueries_append_right)) (mem_fixedSet_k hk)
   -- `α`
   refine good_bind (Completeness.always_recorded_initWith _) fun p6 hp6 ↦ ?_
   obtain ⟨d0, -, hch0⟩ := hp6
@@ -223,7 +217,7 @@ theorem good_proveCellsHFG
   rotate_left
   · -- `T`'s data missing: `α ∈ alphaBad`
     next _ hnone =>
-    exact good_pure _ _ fun _ ↦ ev_of_kRun (hα.mono sub_right)
+    exact good_pure _ _ fun _ ↦ ev_of_kRun (hα.mono (fun _ ↦ mem_commitQueries_append_right))
       (mem_fixedSet_alpha (htd _ _ _ (Option.eq_none_iff_forall_ne_some.mpr fun d h ↦ hnone d h)))
   next data htdd =>
   refine good_bind' fun p8 ↦ ?_
@@ -233,13 +227,13 @@ theorem good_proveCellsHFG
   rcases r9 with _ | tc
   · exact good_pure _ _ fun _ ↦ ev_of_false fun f hf ↦ by
       have h := PcsUse.commitH_id_isSome hv4 f (toWords (mv + 4) p8.1)
-      rw [← hp9 f (hf.mono sub_right)] at h
+      rw [← hp9 f (hf.mono (fun _ ↦ mem_commitQueries_append_right))] at h
       cases h
   dsimp only
   refine good_bind (always_recorded_oodBad tc) fun p10 hp10 ↦ ?_
   refine good_or (fun hb ↦ ?_) ?_
   · obtain ⟨x, d, hr, hk⟩ := hp10 hb
-    exact ev_of_kRun (hr.mono sub_right) (mem_fixedSet_k hk)
+    exact ev_of_kRun (hr.mono (fun _ ↦ mem_commitQueries_append_right)) (mem_fixedSet_k hk)
   -- `s`, the revealed values and the verifier's claims
   refine good_bind' fun p11 ↦ ?_
   obtain ⟨⟨s, chain'⟩, L11⟩ := p11
@@ -281,9 +275,9 @@ theorem good_proveCellsHFG
       have hc := (hp4 f (hf.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])).symm
       have hp := (hp13 f (hf.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])).symm
       obtain ⟨folds, hfo⟩ := PcsUse.verifyFoldsH_id_proveH hv2 f _ hc _ hp
-      rw [hn f (hf.mono sub_right)] at hfo
+      rw [hn f (hf.mono (fun _ ↦ mem_commitQueries_append_right))] at hfo
       cases hfo
-    · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono sub_right hd, hk⟩
+    · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono (fun _ ↦ mem_commitQueries_append_right) hd, hk⟩
   -- the index's opening
   refine good_bind' fun p15 ↦ ?_
   obtain ⟨r15, L15⟩ := p15
@@ -304,9 +298,9 @@ theorem good_proveCellsHFG
     have hc := (hp9 f (hf.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])).symm
     have hp := (hp16 f (hf.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he])).symm
     obtain ⟨folds, hfo⟩ := PcsUse.verifyFoldsH_id_proveH hv4 f _ hc _ hp
-    rw [hn f (hf.mono sub_right)] at hfo
+    rw [hn f (hf.mono (fun _ ↦ mem_commitQueries_append_right))] at hfo
     cases hfo
-  · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono sub_right hd, hk⟩
+  · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono (fun _ ↦ mem_commitQueries_append_right) hd, hk⟩
 
 end Prover
 

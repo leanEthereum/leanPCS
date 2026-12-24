@@ -73,13 +73,6 @@ def gOut (z : (Option Setup × Security.Frame.Attempt) × Rpm.Log × Bool) : Sec
   | none => ⟨default, [], false, default⟩
   | some st => ⟨z.1.2, z.2.1, z.2.2, st⟩
 
-theorem frameAccepts_none (pso : List Bytes → Rpm.Comp Bytes) (data : Bytes) (openings : List (Bytes × Bytes)) :
-    Security.Frame.frameAccepts (fun _ ↦ pure none) pso data openings = pure false := by
-  unfold Security.Frame.frameAccepts
-  split
-  · rfl
-  · rfl
-
 /-- **The recursion's experiment is a frame game.** -/
 theorem experiment_frame (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (adversary : Adversary) :
     Security.Recursion.experiment d program adversary =
@@ -92,7 +85,7 @@ theorem experiment_frame (d : Spec.Recursion.Deployment) (program : Spec.KeccakV
   refine PcsUse.Honest.bind_congr_always (always_recorded_setup d program) fun p hp ↦ ?_
   obtain ⟨s, l⟩ := p
   rcases s with _ | st
-  · simp only [PcsUse.recorded_pure, pure_bind, piopAt, frameAccepts_none, map_pure]
+  · simp only [PcsUse.recorded_pure, pure_bind, piopAt, PcsUse.frameAccepts_none, map_pure]
     rfl
   · simp only [PcsUse.recorded_map, bind_map_left]
     rw [hp st rfl]
@@ -110,10 +103,6 @@ theorem keccak_cost (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
   refine cost_map _ (cost_mono ?_ (LeanPcs.VCalls.blocks_mono h))
   rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_keccak256With]
   exact PcsUse.keccak256With_cost d
-
-/-- Keccak-256 returns `32` bytes. -/
-theorem always_keccak (d : Bytes) : Always (keccak256With Rpm.queryPermutation d) fun h ↦ h.length = 32 :=
-  PcsUse.always_map ((always_true _).mono fun d _ ↦ LeanVM.Protocol.KeccakHash.digestBytes_length d)
 
 /-- A slice has at most `b − a` bytes. -/
 theorem length_slice_le (s : Bytes) (a b : Nat) : (slice s a b).length ≤ b - a := by
@@ -153,7 +142,7 @@ theorem chainWith_cost {M : Nat} : ∀ (segs : List Bytes) (st : Bytes), st.leng
     unfold chainWith
     rw [List.length_cons, Nat.succ_mul, Nat.add_comm]
     refine cost_bind_always (keccak_cost _ (by rw [List.length_append, hst]; have := hM seg List.mem_cons_self; omega))
-      (always_keccak _) fun st' hst' ↦ ?_
+      (PcsUse.always_keccak256With_length _) fun st' hst' ↦ ?_
     rw [← Nat.add_zero (segs.length * _)]
     exact cost_bind (chainWith_cost segs st' hst' fun s hs ↦ hM s (List.mem_cons_of_mem _ hs)) fun _ ↦ cost_pure _ 0
 
@@ -172,7 +161,7 @@ theorem reduceF_cost (fold : Fold) (inst : Instance) (input : Bytes) :
     refine cost_mono (cost_bind_always (b := 13 * LeanPcs.VCalls.blocks (32 + 384))
       (keccak_cost _ (n := 135) (by
         simp only [List.length_append, Instance.iv, PcsUse.length_keccak256]; omega))
-      (always_keccak _) fun seed hseed ↦ ?_) (by decide)
+      (PcsUse.always_keccak256With_length _) fun seed hseed ↦ ?_) (by decide)
     rw [← Nat.add_zero (13 * _)]
     refine cost_bind (cost_mono (chainWith_cost _ seed hseed (segs_length 0 (blocks_le fold))) ?_)
       fun _ ↦ cost_pure _ 0

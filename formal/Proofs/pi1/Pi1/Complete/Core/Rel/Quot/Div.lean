@@ -132,7 +132,7 @@ theorem div_of_vanishing {N : E[X]} {r count : ℕ} (hr : r ≤ basisSize)
       have hle : 2 ^ r ≤ 2 ^ basisSize := Nat.pow_le_pow_right (by norm_num) hr
       have hw : (digitPoly r : E[X]).eval (ofK (point j)) = 0 := by
         rw [digit_point (by omega) hr, Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt hj, Base.Ntt.point_zero,
-          ofK_zero']
+          ofK_zero]
       have := modByMonic_add_div N (digitPoly r)
       have e := congrArg (Polynomial.eval (ofK (point j))) this
       rw [eval_add, eval_mul, hw, zero_mul, add_zero, hvan j hj] at e
@@ -164,7 +164,7 @@ theorem piece_of_div {N Q : E[X]} {r j : ℕ} (hr : r ≤ basisSize) (hj : j < 2
   unfold wInv
   rw [hNQ, eval_mul, digit_point hj hr, pointK_eq, mul_assoc]
   have : ofK (point (j >>> r)) * ofK ((point (j >>> r))⁻¹) = (1 : E) := by
-    rw [← ofK_mul', mul_inv_cancel₀ hne, ofK_one']
+    rw [← ofK_mul, mul_inv_cancel₀ hne, ofK_one]
   show Q.eval (ofK (point j)) * (ofK (point (j >>> r)) * ofK (point (j >>> r))⁻¹) = _
   rw [this, mul_one]
 

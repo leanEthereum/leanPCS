@@ -36,20 +36,6 @@ theorem Pr_false {α : Type} (c : Rpm.Coins α) : Rpm.Pr c (fun _ ↦ False) = 0
   | pure a => simp [Rpm.Pr_pure]
   | query n k ih => simp [Rpm.Pr_query, ih]
 
-/-- **An event implied on every path** is no likelier than its consequence. -/
-theorem Pr_le_of_always {α : Type} (G : Rpm.Comp α) {P E F : α → Prop} (hP : Always G P)
-    (h : ∀ a, P a → E a → F a) : Rpm.Pr (Rpm.run G) E ≤ Rpm.Pr (Rpm.run G) F := by
-  have h0 : Rpm.Pr (Rpm.run G) (fun a ↦ ¬ P a) ≤ Rpm.Pr (Rpm.run G) (fun _ ↦ False) :=
-    PcsUse.Pr_run_le_of_runFrom _ _ _ _ (by
-      rw [Pi1.Sound.Pr_runFrom_eq_zero_of_always hP [] _ fun a ha hna ↦ hna ha]
-      exact zero_le)
-  rw [Pr_false] at h0
-  calc _ ≤ Rpm.Pr (Rpm.run G) (fun a ↦ F a ∨ ¬ P a) := PcsUse.Pr_run_mono _ fun a ha ↦ by
-        by_cases hp : P a
-        · exact Or.inl (h a hp ha)
-        · exact Or.inr hp
-    _ ≤ _ := (PcsUse.Pr_run_or_le _ _ _).trans (by linarith)
-
 /-! ## π1's instance -/
 
 /-- The statement a label names: its last 32 bytes (the public input, after the name and the IV). -/

@@ -24,9 +24,6 @@ namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
-/-- `2 = 0` in `E`. -/
-theorem h2 : (2 : E) = 0 := FlockSound.Uni.two_eq_zero_E
-
 /-! ## `eqTable` is `eq_kernel` -/
 
 /-- `eqTable` is `UniStatement.eqKernel`. -/
@@ -110,7 +107,7 @@ theorem zcSum_cons (r0 : E) (rest : List E) (a b c : Array E) :
     show (2 * y) / 2 = y by omega, show (2 * y + 1) / 2 = y by omega, t0, t1]
   simp only [Bool.false_eq_true, ↓reduceIte, add_zero]
   linear_combination (cubeEq rest rest.length y * (a.getD (2 * y + 1) 0 * b.getD (2 * y + 1) 0 +
-    c.getD (2 * y + 1) 0)) * h2
+    c.getD (2 * y + 1) 0)) * Base.two_eq_zero_E
 
 /-- **The zerocheck's sum of the folded tables** at `χ`: `G(0) + (G(0) + G(1) + G_∞) χ + G_∞ χ²`. -/
 theorem zcSum_fold (rest : List E) (a b c : Array E) (chi : E) (ha : a.size = 2 ^ (rest.length + 1))
@@ -127,7 +124,8 @@ theorem zcSum_fold (rest : List E) (a b c : Array E) (chi : E) (ha : a.size = 2 
   have hy' : y < 2 ^ (rest.length + 1) / 2 := by rw [pow_succ]; omega
   rw [foldLow_getD a chi (ha ▸ hy'), foldLow_getD b chi (hb ▸ hy'), foldLow_getD c chi (hc ▸ hy'),
     eqTable_getD rest hy]
-  linear_combination (-(cubeEq rest rest.length y * chi * a.getD (2 * y + 1) 0 * b.getD (2 * y + 1) 0)) * h2
+  linear_combination
+    (-(cubeEq rest rest.length y * chi * a.getD (2 * y + 1) 0 * b.getD (2 * y + 1) 0)) * Base.two_eq_zero_E
 
 /-! ## The lincheck -/
 
@@ -182,7 +180,7 @@ theorem linSum_fold (u v : Array E) (r : E) (hv : v.size = u.size) :
   refine Finset.sum_congr rfl fun i hi ↦ ?_
   rw [Finset.mem_range] at hi
   rw [foldTop_getD u r hi, foldTop_getD v r (hv ▸ hi), hv]
-  linear_combination (-(r * u.getD (u.size / 2 + i) 0 * v.getD (u.size / 2 + i) 0)) * h2
+  linear_combination (-(r * u.getD (u.size / 2 + i) 0 * v.getD (u.size / 2 + i) 0)) * Base.two_eq_zero_E
 
 end Pi1.Complete.FlockCore
 

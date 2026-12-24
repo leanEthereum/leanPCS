@@ -132,7 +132,7 @@ theorem Ypoly_eval (row : Array K) (n : ℕ) (x : K) : (Ypoly row n).eval (ofK x
     exact map_sum ofKHom f s
   rw [this]
   refine Finset.sum_congr rfl fun m _ ↦ ?_
-  rw [eval_mul, eval_C, eval_pow, eval_X, ofK_mul']
+  rw [eval_mul, eval_C, eval_pow, eval_X, ofK_mul]
   congr 1
   exact (map_pow ofKHom x _).symm
 

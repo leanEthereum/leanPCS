@@ -67,7 +67,7 @@ constant has that constant's probabilities. -/
 theorem Pr_run'_map_const {σ α β : Type} (h : (q : Rpm.Query) → StateT σ Rpm.Coins q.Answer) (c : Rpm.Comp α)
     (b : β) (s : σ) (p : β → Prop) :
     Rpm.Pr ((((fun _ ↦ b) <$> c).interp h).run' s) p = Rpm.Pr ((pure b : Rpm.Comp β).interp h |>.run' s) p := by
-  rw [Rpm.Free.interp_map, StateT.run'_eq, StateT.run_map, Functor.map_map, Soundness.Pr_map]
+  rw [Rpm.Free.interp_map, StateT.run'_eq, StateT.run_map, Functor.map_map, PcsUse.Pr_map]
   exact Pr_const _ (p b)
 
 /-! ## The check of a frame that could not be accepted -/
@@ -160,7 +160,7 @@ theorem Pr_experiment_breaks {σ : Type} (h : (q : Rpm.Query) → StateT σ Rpm.
       Rpm.Pr (((breaks <$> experimentT adversary).interp h).run' s) (· = true) := by
   classical
   rw [Soundness.experiment_eq, Rpm.Free.interp_map, Rpm.Free.interp_map, StateT.run'_eq, StateT.run'_eq,
-    StateT.run_map, StateT.run_map, Functor.map_map, Functor.map_map, Soundness.Pr_map, Soundness.Pr_map]
+    StateT.run_map, StateT.run_map, Functor.map_map, Functor.map_map, PcsUse.Pr_map, PcsUse.Pr_map]
   simp only [breaks, decide_eq_true_eq]
 
 /-- The transfer's error in `Rat`. -/

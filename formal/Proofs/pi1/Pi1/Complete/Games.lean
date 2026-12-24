@@ -82,7 +82,7 @@ structure PhaseFacts (Cfront Cback Cseed Cc2 : Nat) : Prop where
 theorem seedOf_length (shape : Shape) (programIv publicInput : Bytes) (f : LeanPcs.Commitment) :
     Always (seedOf Rpm.queryPermutation shape programIv publicInput f) fun seed ↦ seed.length = 32 := by
   unfold seedOf seedWith
-  exact PcsUse.always_bind (Pi1.Sound.always_true _) fun _ _ ↦ Pi1.Sound.Link.length_keccak256With _
+  exact PcsUse.always_bind (Pi1.Sound.always_true _) fun _ _ ↦ PcsUse.always_keccak256With_length _
 
 theorem programIv_length (deployment : Deployment) : deployment.programIv.length = 32 := rfl
 

@@ -67,7 +67,7 @@ theorem eval_yP_pointE {r : ℕ} (hf : FunctionalsCorrect r) (hr : r ≤ 32) {l 
   simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X]
   unfold pointE
   simp only [← FlockSound.ofK_pow, ← LeanVM.Parameters.ofK_mul]
-  rw [← ofK_sum']
+  rw [← Base.ofK_sum]
   have key : ∑ m ∈ range r, ((coordinateFunctionals r).getD l #[]).getD m 0 * point x ^ 2 ^ m =
       if x.testBit l then 1 else 0 := by
     rw [point_eq_sum_lt hr hx]

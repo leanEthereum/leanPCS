@@ -19,9 +19,6 @@ namespace Pi1.Complete.Core.Trace.Bus
 open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
 open KeccakVmProofs.Tables (SP spEval spEval_nil)
 
-theorem add_self_K (x : K) : x + x = 0 := by
-  rw [← mul_one x, ← mul_add, Pi1.Complete.Core.Trace.two_eq_zero, mul_zero]
-
 /-- A word in `K` is its limb `0`. -/
 theorem eq_ofLimbs_of_inK {v : E} (h : IsInK v) : (⟨v.c0, 0, 0⟩ : E) = v := by
   obtain ⟨h1, h2⟩ := h
@@ -58,7 +55,7 @@ theorem deref_store (mode : DerefMode) (pc fp : K) (l : E) :
         (g ^ 2 * (pc * (derefFlags mode).1) + fp * (derefFlags mode).2))),
       l.c1 + ((derefFlags mode).1 * l.c1 + (derefFlags mode).2 * l.c1),
       l.c2 + ((derefFlags mode).1 * l.c2 + (derefFlags mode).2 * l.c2)⟩ : E) = derefSource mode ⟨pc, fp⟩ l := by
-  cases mode <;> simp [derefFlags, derefSource, add_self_K, ofK, ← add_assoc, mul_comm]
+  cases mode <;> simp [derefFlags, derefSource, Base.add_self_K, ofK, ← add_assoc, mul_comm]
 
 /-- `DEREF`'s tuples at a row of its values. -/
 theorem deref_bus (program : Program) {i : ℕ} {o1 o2 o3 : K} {mode : DerefMode}
@@ -113,7 +110,7 @@ theorem jump_bus (program : Program) {i : ℕ} {oc od of : K} (hcode : program.c
     refine ⟨?_, ?_⟩
     · by_cases h0 : x.1.c0 = 0
       · simp [h0]
-      · simp [h0, add_self_K]
+      · simp [h0, Base.add_self_K]
     · bus_slots hpc
   · have h := rowTuples_eq ⟨4, by decide⟩ false
       [pc, fp, oc, od, of, x.1.c0, y.1.c0, z.1.c0, x.2, y.2, z.2, bc, x.1.c0⁻¹,

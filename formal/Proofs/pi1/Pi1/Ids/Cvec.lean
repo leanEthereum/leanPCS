@@ -280,7 +280,7 @@ theorem eK_eq (u : UInt64) : eK u = ofK (K.ofLane u) := rfl
 /-- In characteristic two, `ofK a + ofK b + ofK d = 0` is `a = b + d`. -/
 theorem eq_of_ofK3 {a b d : K} (h : ofK a + ofK b + ofK d = 0) : a = b + d := by
   rw [← ofK_add, ← ofK_add] at h
-  have : a + b + d = 0 := ofK_injective (h.trans ofK_zero'.symm)
+  have : a + b + d = 0 := ofK_injective (h.trans ofK_zero.symm)
   rw [add_assoc] at this
   exact CharTwo.add_eq_zero.mp this
 
@@ -358,9 +358,9 @@ theorem rowConstraints_of (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (s : 
     rw [hw' 13 (by norm_num), hw' 5 (by norm_num), hw' 12 (by norm_num)] at e1
     rw [hw' 13 (by norm_num), hw' 5 (by norm_num)] at e2
     refine ⟨ofK_injective ?_, ofK_injective ?_⟩
-    · rw [ofK_add, ofK_mul, ofK_zero']
+    · rw [ofK_add, ofK_mul, ofK_zero]
       exact e1
-    · rw [ofK_mul, ofK_add, ofK_one, ofK_zero']
+    · rw [ofK_mul, ofK_add, ofK_one, ofK_zero]
       exact e2
   · -- the counters
     have hop := Pi1.Ids.tables_opcodeE o ho
@@ -582,8 +582,8 @@ theorem publicLinesHold_of (hs : D.shape ∈ Security.Pi1.shapes) (hR : RowConst
     · exact e1.trans (publicWords_lane s.1 3)
   · obtain ⟨e0, e1⟩ := hR.lines 2 (by norm_num)
     refine ⟨(hm 2 0 _).trans (ofK_injective ?_), (hm 2 1 _).trans (ofK_injective ?_)⟩
-    · exact e0.trans (ofK_zero'.symm)
-    · exact e1.trans (ofK_zero'.symm)
+    · exact e0.trans (ofK_zero.symm)
+    · exact e1.trans (ofK_zero.symm)
 
 end Kv
 

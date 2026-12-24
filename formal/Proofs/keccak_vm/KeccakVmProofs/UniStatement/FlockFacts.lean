@@ -28,8 +28,6 @@ theorem sub_eq_add_E (a b : E) : a - b = a + b := CharTwo.sub_eq_add a b
 
 theorem ofLane_zero : K.ofLane 0 = 0 := rfl
 
-theorem ofLane_xor (a b : UInt64) : K.ofLane (a ^^^ b) = K.ofLane a + K.ofLane b := rfl
-
 /-- `eK c` is the lane `c` of `K` in `E`. -/
 theorem eK_eq (c : UInt64) : eK c = ofK (K.ofLane c) := by
   rw [ofK_eq_ofLimbs]
@@ -53,7 +51,7 @@ theorem tx_ofLane_phiFold (v : ℕ) : ∀ n : ℕ,
   | n + 1 => by
     rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Finset.sum_range_succ,
       ← tx_ofLane_phiFold v n]
-    split_ifs <;> simp [ofLane_xor]
+    split_ifs <;> simp [Base.ofLane_xor]
 
 /-- **`phi` is `φ_8`**: the code's `UInt64` xor of the basis words is the sum in `K`. -/
 theorem phi_eq (v : ℕ) : Flock.phi v = ofK (Lv42.Parameters.Flock.phi8 v) := by
@@ -63,9 +61,6 @@ theorem phi_eq (v : ℕ) : Flock.phi v = ofK (Lv42.Parameters.Flock.phi8 v) := b
   · simp only [h, ↓reduceIte]
     fin_cases i <;> rfl
   · simp only [h, Bool.false_eq_true, ↓reduceIte]
-
-/-- `ofK` is additive. -/
-theorem tx_ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b := map_add (algebraMap K E) a b
 
 /-- **`phi` is `F_2`-linear.** -/
 theorem phi_xor (a b : ℕ) : Flock.phi (a ^^^ b) = Flock.phi a + Flock.phi b := by

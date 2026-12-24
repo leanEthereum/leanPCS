@@ -63,14 +63,6 @@ theorem kRun_bad {S : Finset E} {T : PermutationTranscript} {x : Bytes} {d : Dig
 
 /-! ## Records -/
 
-/-- A commit query of the left log is one of the appended log. -/
-theorem mem_left {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries L) : e ∈ LeanPcs.commitQueries (L ++ R) :=
-  PcsUse.mem_commitQueries_append_left he
-
-/-- A commit query of the right log is one of the appended log. -/
-theorem mem_right {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries R) : e ∈ LeanPcs.commitQueries (L ++ R) :=
-  PcsUse.mem_commitQueries_append_right he
-
 /-- **A list computed element by element**: each element a property of the transcript, kept by more queries. -/
 theorem always_recorded_mapM {α β : Type} (R : β → PermutationTranscript → Prop)
     (hR : ∀ b T T', (∀ e ∈ T, e ∈ T') → R b T → R b T') (f : α → Rpm.Comp β)
@@ -87,8 +79,8 @@ theorem always_recorded_mapM {α β : Type} (R : β → PermutationTranscript �
     rw [PcsUse.recorded_pure]
     intro b hb
     rcases List.mem_cons.mp hb with rfl | hb
-    · exact hR _ _ _ (fun e he ↦ by rw [List.append_nil]; exact mem_left he) hp
-    · exact hR _ _ _ (fun e he ↦ by rw [List.append_nil]; exact mem_right he) (hp' b hb)
+    · exact hR _ _ _ (fun e he ↦ by rw [List.append_nil]; exact PcsUse.mem_commitQueries_append_left he) hp
+    · exact hR _ _ _ (fun e he ↦ by rw [List.append_nil]; exact PcsUse.mem_commitQueries_append_right he) (hp' b hb)
 
 /-- **The out-of-domain point computed in a game**: each coordinate the challenge of a Keccak-256 run. -/
 theorem always_recorded_oodPointWith (shape : LeanPcs.Shape) (root : Digest320) :

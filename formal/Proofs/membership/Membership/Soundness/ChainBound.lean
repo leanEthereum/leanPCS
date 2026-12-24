@@ -128,7 +128,7 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   set T := LeanPcs.commitQueries (o.log ++ Lv) with hT
   have ans : ∀ {y : Bytes} {d : Digest320}, KRun (LeanPcs.commitQueries Lv) y d →
       answersOf T (y ++ [LeanPcs.keccakTag]) = some d := fun hk ↦ by
-    obtain ⟨t, htr, rfl⟩ := hk.mono fun _ he ↦ mem_right he
+    obtain ⟨t, htr, rfl⟩ := hk.mono fun _ he ↦ PcsUse.mem_commitQueries_append_right he
     exact PcsUse.answersOf_of_run hc hf htr
   obtain ⟨k0, b0⟩ := born_of_answer hf (ans h0)
   obtain ⟨kα, bα⟩ := born_of_answer hf (ans hα)

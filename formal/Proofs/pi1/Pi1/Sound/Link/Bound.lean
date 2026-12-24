@@ -51,7 +51,7 @@ theorem Pr_roundsBreak_le_reach (decode : Decode) (adversary : Adversary) :
     Rpm.Pr (Rpm.run (experimentO deployment (preC deployment) adversary)) (RoundsBreak deployment decode) ≤
       Rpm.Pr (Rpm.run (gameV deployment adversary)) (Reach deployment decode) := by
   rw [experimentO_eq]
-  refine Pi1.Sound.Pr_bind_le_prefix _ _ _ _ fun pb hpb ↦ ?_
+  refine PcsUse.Pr_bind_le_prefix _ _ _ _ fun pb hpb ↦ ?_
   refine PcsUse.always_bind (Pi1.Sound.always_true _) fun vs _ ↦
     PcsUse.always_bind (Pi1.Sound.always_true _) fun c _ ↦ ?_
   intro hb
@@ -198,7 +198,7 @@ theorem Pr_roundsBreak_le {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.sha
       capTerm (2 ^ 40 + Q + Qv) + chainBound L B pa.rounds.length (2 ^ 40 + Q + Qv) := by
   refine (Pr_roundsBreak_le_reach deployment pa.decode adversary).trans ?_
   rw [PcsUse.Pr_run_recorded]
-  refine (Pr_le_of_always _ (always_reach pa adversary) fun _ hP hE ↦ hP hE).trans
+  refine (PcsUse.Pr_run_le_of_always (always_reach pa adversary) fun _ hP hE ↦ hP hE).trans
     ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add ?_ ?_))
   · exact PcsUse.capBad_le _ (gameV_cost hv hd h)
   · exact Pr_lostWon_le pa.spec pa.R _ (gameV_cost hv hd h) hL hB
