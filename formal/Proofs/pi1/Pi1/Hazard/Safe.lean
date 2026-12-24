@@ -198,6 +198,118 @@ theorem wpts {w : List E} (k : ℕ) (col : Column) (hcol : ∀ j, col ≠ .qfloc
   subst htm
   exact ⟨⟨k, rfl⟩, hcol⟩
 
+/-- **The main relations at `t` are safe**: the tables' parts, the memory's and the bytecode's relations, the
+constraint relation. -/
+theorem mainRels_safe {S : Shape} (hM : MainShape S) (pw alphas : List E) (hα : alphas.length = 4)
+    (weights : List E) (beta gamma t : E) (vals fp : List E) :
+    ∀ r ∈ (mainRelsE S pw alphas weights beta gamma t (wOf S t) vals).relations, RSafe S t fp r := by
+  intro r hm
+  unfold mainRelsE at hm
+  dsimp only at hm
+  simp only [Array.mem_push] at hm
+  rcases hm with (((((hm | rfl) | rfl) | rfl) | rfl) | rfl) | rfl
+  · rcases mfold_back _ _ _ _ _ _ _ r hm with hm | ⟨tab, htab, v, hv⟩
+    · simp at hm
+    · refine ⟨kind_of_pts fun tm htm ↦ ?_, rplaced_c1 fun tm htm ↦ ?_⟩ <;>
+        obtain ⟨c, k, rfl, hc⟩ := tablePartE_cols tab htab _ _ _ _ _ r hv tm htm
+      · exact ⟨⟨_, rfl⟩, fun _ h ↦ by cases h⟩
+      · exact ⟨rfl, table_tplaced hM t htab hc k⟩
+  · exact ⟨kind_of_pts (wpts _ _ (fun _ h ↦ by cases h) _),
+      rplaced_single _ _ _ _ (colIn_memory (by decide)) (le_take_len hM t hM.lm)⟩
+  · exact ⟨kind_of_pts (wpts _ _ (fun _ h ↦ by cases h) _),
+      rplaced_single _ _ _ _ colIn_address (le_take_len hM t hM.lm)⟩
+  · refine ⟨kind_of_pts fun tm htm ↦ ?_, rplaced_c1 fun tm htm ↦ ?_⟩ <;>
+      obtain ⟨k, hk, rfl⟩ := List.mem_map.mp htm
+    · exact ⟨⟨_, rfl⟩, fun _ h ↦ by cases h⟩
+    · exact ⟨rfl, tplaced_of (colIn_memory (by simp at hk; omega)) (le_take_len hM t hM.lm)⟩
+  · exact ⟨kind_of_pts (wpts _ _ (fun _ h ↦ by cases h) _),
+      rplaced_single _ _ _ _ colIn_bytecodeFinal (le_take_len hM t hM.lb)⟩
+  · refine ⟨kind_of_other (c := .setup) (by decide) fun tm htm ↦ ?_, rplaced_single _ _ _ _ colIn_tuple ?_⟩
+    · simp only [List.mem_singleton] at htm; subst htm; rfl
+    · show S.logBytecode + 4 ≤ (alphas ++ (digitsAt S t).take S.logBytecode).length
+      rw [List.length_append, take_len hM t hM.lb, hα]
+      omega
+  · refine ⟨⟨fun _ tm htm ↦ ?_, fun tm htm j hj ↦ ?_⟩, rplaced_c1 (constraintRelationE_placed hM _ _ _ _ _)⟩
+    · obtain ⟨-, -, h | ⟨j, -, h⟩⟩ := constraintRelationE_cterms _ _ _ _ _ _ _ tm htm
+      · exact Or.inl ⟨h.choose, h.choose_spec.1⟩
+      · exact Or.inr (Or.inl h)
+    · obtain ⟨-, -, ⟨k, -, h⟩ | ⟨j', -, h⟩⟩ := constraintRelationE_cterms _ _ _ _ _ _ _ tm htm
+      · exact absurd hj (h j)
+      · exact ⟨h, (commitment_of (fun tm htm ↦ (constraintRelationE_cterms _ _ _ _ _ _ _ tm htm).2.1) tm
+          htm).symm.trans (constraintRelationE_cterms _ _ _ _ _ _ _ tm htm).2.1⟩
+
+/-- **The heap tree's relation is safe**: its four `C2` terms at `t`'s digits, each of its column's variables. -/
+theorem treeRel_safe {S : Shape} (hM : MainShape S) (t : E) (fp : List E) (m : MainRels) :
+    RSafe S t fp (treeRel S (wOf S t) m) := by
+  have hh := h_lt_nD S
+  have hwl : (wOf S t).length = nD S := wOf_length S t
+  refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, ⟨.c2, fun tm htm ↦ ?_⟩, fun tm htm ↦ ?_⟩
+  · simp only [treeRel, List.mem_cons, List.not_mem_nil, or_false] at htm
+    rcases htm with rfl | rfl | rfl | rfl <;> rfl
+  · simp only [treeRel, List.mem_cons, List.not_mem_nil, or_false] at htm
+    rcases htm with rfl | rfl | rfl | rfl <;> rfl
+  · simp only [treeRel, List.mem_cons, List.not_mem_nil, or_false] at htm
+    rcases htm with rfl | rfl | rfl | rfl
+    · refine tplaced_of colIn_heap ?_
+      show S.heap.h ≤ (((digitsAt S t).drop 1).take S.heap.h).length
+      simp only [List.length_take, List.length_drop]
+      rw [show (digitsAt S t).length = nD S from hwl]
+      omega
+    · refine tplaced_of colIn_heap ?_
+      show S.heap.h ≤ (((digitsAt S t).take S.heap.h).set 0 _).length
+      simp only [List.length_set, take_len hM t hh.le, le_refl]
+    · exact tplaced_of colIn_tree0 (le_take_len hM t hh.le)
+    · exact tplaced_of colIn_tree1 (by show 0 ≤ _; omega)
+
+/-- **The constraint quotient's relation is safe**: its chunks' `C2` terms, each at a prefix of `t`'s digits as long
+as its chunk's variables. -/
+theorem cqRel_safe {S : Shape} (hH : HeapOK S) (t : E) (fp : List E) (m : MainRels) :
+    RSafe S t fp (cqRel S (wOf S t) m) := by
+  refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, ⟨.c2, fun tm htm ↦ ?_⟩, fun tm htm ↦ ?_⟩ <;>
+    simp only [cqRel, quotientTermsE_eq] at htm <;>
+    obtain ⟨i, hi, h1, h2, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
+  · rw [h1]; rfl
+  · rw [h1]; rfl
+  · rw [zero_add] at h1
+    have he : (chunks (constraintCount S)).getD i 0 < nD S := hH.cq _ (Base.getD_mem' hi)
+    refine tplaced_of (by rw [h1]; exact colIn_cq hi) ?_
+    rw [h1, h2, wtake_length S t he.le]
+    exact le_refl _
+
+/-- **A heap block's relation is safe**: its `C2` terms, the heap's at the block's mixed point and its leaf
+quotient's chunks, each at a point as long as its column's variables. -/
+theorem blockRel_safe {S : Shape} (hH : HeapOK S) (active : List E) (t : E) (fp : List E) (m : MainRels)
+    {bi : Block × Nat} (hbi : bi ∈ S.heap.blocks.zipIdx) :
+    RSafe S t fp (blockRelE S.heap.h active (wOf S t) m bi) := by
+  rw [blockRelE_eq]
+  have hb : bi.1 ∈ S.heap.blocks := List.fst_mem_of_mem_zipIdx hbi
+  have hc2 : ∀ tm ∈ term .heap (mixedOf S.heap.h (wOf S t) bi.1) (blockPPCS active (wOf S t) m bi.1).1 ::
+      qTermsR (fun chunk ↦ .leafQuotient bi.2 chunk) (wOf S t) (chunks (blockPPCS active (wOf S t) m bi.1).2.2.1) 0
+        (blockPPCS active (wOf S t) m bi.1).2.2.2,
+      tm.column.commitment = .c2 := by
+    intro tm htm
+    rcases List.mem_cons.mp htm with rfl | htm
+    · rfl
+    · obtain ⟨i, -, h1, -, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
+      rw [h1]; rfl
+  refine ⟨kind_of_other (c := .c2) (by decide) hc2, ⟨.c2, hc2⟩, fun tm htm ↦ ?_⟩
+  rcases List.mem_cons.mp htm with rfl | htm
+  · exact tplaced_of colIn_heap (by
+      show S.heap.h ≤ (mixedOf S.heap.h (digitsAt S t) bi.1).length; simp [mixedOf])
+  · obtain ⟨i, hi, h1, h2, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
+    rw [zero_add] at h1
+    rw [← blockSizes_eq] at hi h2
+    have hu : bi.1.leaves ≠ .unused := fun hu ↦ by
+      obtain ⟨⟨lv, r, pos⟩, j⟩ := bi
+      simp only at hu
+      subst hu
+      simp [blockSizes, leafChunkOf] at hi
+    have he : (blockSizes bi.1).getD i 0 < nD S := hH.sizes _ hb _ (Base.getD_mem' hi)
+    refine tplaced_of (by rw [h1]; exact colIn_leaf (leafChunk_mem hbi hu) hi) ?_
+    rw [h1, h2, wtake_length S t he.le]
+    show (blockSizes (S.heap.blocks.getD bi.2 default)).getD i 0 ≤ _
+    rw [Pi1.Ids.getD_of_mem_zipIdx default hbi]
+
 /-- **The relations at `t` before Flock's are safe**, on any public words, row counts and values, at a shape with
 the main and heap facts. -/
 theorem heapRels_safe {S : Shape} (hM : MainShape S) (hH : HeapOK S) (pw alphas : List E) (hα : alphas.length = 4)
@@ -205,107 +317,19 @@ theorem heapRels_safe {S : Shape} (hM : MainShape S) (hH : HeapOK S) (pw alphas 
     ∀ r ∈ (heapRelationsE S active weights beta (wOf S t)
       (mainRelsE S pw alphas weights beta gamma t (wOf S t) vals)
       (mainRelsE S pw alphas weights beta gamma t (wOf S t) vals).relations).1, RSafe S t fp r := by
-  have hh := h_lt_nD S
-  have hwl : (wOf S t).length = nD S := wOf_length S t
   intro r hr
   rcases heapRelationsE_back _ _ _ _ _ _ _ r hr with hm | rfl | rfl | rfl | rfl | ⟨bi, hbi, rfl⟩
-  · unfold mainRelsE at hm
-    dsimp only at hm
-    simp only [Array.mem_push] at hm
-    rcases hm with (((((hm | rfl) | rfl) | rfl) | rfl) | rfl) | rfl
-    · rcases mfold_back _ _ _ _ _ _ _ r hm with hm | ⟨tab, htab, v, hv⟩
-      · simp at hm
-      · refine ⟨kind_of_pts fun tm htm ↦ ?_, rplaced_c1 fun tm htm ↦ ?_⟩ <;>
-          obtain ⟨c, k, rfl, hc⟩ := tablePartE_cols tab htab _ _ _ _ _ r hv tm htm
-        · exact ⟨⟨_, rfl⟩, fun _ h ↦ by cases h⟩
-        · exact ⟨rfl, table_tplaced hM t htab hc k⟩
-    · exact ⟨kind_of_pts (wpts _ _ (fun _ h ↦ by cases h) _),
-        rplaced_single _ _ _ _ (colIn_memory (by decide)) (le_take_len hM t hM.lm)⟩
-    · exact ⟨kind_of_pts (wpts _ _ (fun _ h ↦ by cases h) _),
-        rplaced_single _ _ _ _ colIn_address (le_take_len hM t hM.lm)⟩
-    · refine ⟨kind_of_pts fun tm htm ↦ ?_, rplaced_c1 fun tm htm ↦ ?_⟩ <;>
-        obtain ⟨k, hk, rfl⟩ := List.mem_map.mp htm
-      · exact ⟨⟨_, rfl⟩, fun _ h ↦ by cases h⟩
-      · exact ⟨rfl, tplaced_of (colIn_memory (by simp at hk; omega)) (le_take_len hM t hM.lm)⟩
-    · exact ⟨kind_of_pts (wpts _ _ (fun _ h ↦ by cases h) _),
-        rplaced_single _ _ _ _ colIn_bytecodeFinal (le_take_len hM t hM.lb)⟩
-    · refine ⟨kind_of_other (c := .setup) (by decide) fun tm htm ↦ ?_, rplaced_single _ _ _ _ colIn_tuple ?_⟩
-      · simp only [List.mem_singleton] at htm; subst htm; rfl
-      · show S.logBytecode + 4 ≤ (alphas ++ (digitsAt S t).take S.logBytecode).length
-        rw [List.length_append, take_len hM t hM.lb, hα]
-        omega
-    · refine ⟨⟨fun _ tm htm ↦ ?_, fun tm htm j hj ↦ ?_⟩, rplaced_c1 (constraintRelationE_placed hM _ _ _ _ _)⟩
-      · obtain ⟨-, -, h | ⟨j, -, h⟩⟩ := constraintRelationE_cterms _ _ _ _ _ _ _ tm htm
-        · exact Or.inl ⟨h.choose, h.choose_spec.1⟩
-        · exact Or.inr (Or.inl h)
-      · obtain ⟨-, -, ⟨k, -, h⟩ | ⟨j', -, h⟩⟩ := constraintRelationE_cterms _ _ _ _ _ _ _ tm htm
-        · exact absurd hj (h j)
-        · exact ⟨h, (commitment_of (fun tm htm ↦ (constraintRelationE_cterms _ _ _ _ _ _ _ tm htm).2.1) tm
-            htm).symm.trans (constraintRelationE_cterms _ _ _ _ _ _ _ tm htm).2.1⟩
+  · exact mainRels_safe hM pw alphas hα weights beta gamma t vals fp r hm
   · refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, rplaced_single _ _ _ _ colIn_heap
-      (le_take_len hM t hh.le)⟩
+      (le_take_len hM t (h_lt_nD S).le)⟩
     simp only [heapValRel, List.mem_singleton] at htm; subst htm; rfl
-  · refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, ⟨.c2, fun tm htm ↦ ?_⟩, fun tm htm ↦ ?_⟩
-    · simp only [treeRel, List.mem_cons, List.not_mem_nil, or_false] at htm
-      rcases htm with rfl | rfl | rfl | rfl <;> rfl
-    · simp only [treeRel, List.mem_cons, List.not_mem_nil, or_false] at htm
-      rcases htm with rfl | rfl | rfl | rfl <;> rfl
-    · simp only [treeRel, List.mem_cons, List.not_mem_nil, or_false] at htm
-      rcases htm with rfl | rfl | rfl | rfl
-      · refine tplaced_of colIn_heap ?_
-        show S.heap.h ≤ (((digitsAt S t).drop 1).take S.heap.h).length
-        simp only [List.length_take, List.length_drop]
-        rw [show (digitsAt S t).length = nD S from hwl]
-        omega
-      · refine tplaced_of colIn_heap ?_
-        show S.heap.h ≤ (((digitsAt S t).take S.heap.h).set 0 _).length
-        simp only [List.length_set, take_len hM t hh.le, le_refl]
-      · exact tplaced_of colIn_tree0 (le_take_len hM t hh.le)
-      · exact tplaced_of colIn_tree1 (by show 0 ≤ _; omega)
+  · exact treeRel_safe hM t fp _
   · refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, rplaced_single _ _ _ _ colIn_heap ?_⟩
     · simp only [rootRel, List.mem_singleton] at htm; subst htm; rfl
     · show S.heap.h ≤ ((List.range S.heap.h).map fun l ↦ if l = 0 then (1 : E) else 0).length
       simp
-  · refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, ⟨.c2, fun tm htm ↦ ?_⟩, fun tm htm ↦ ?_⟩ <;>
-      simp only [cqRel, quotientTermsE_eq] at htm <;>
-      obtain ⟨i, hi, h1, h2, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
-    · rw [h1]; rfl
-    · rw [h1]; rfl
-    · rw [zero_add] at h1
-      have he : (chunks (constraintCount S)).getD i 0 < nD S := hH.cq _ (Base.getD_mem' hi)
-      refine tplaced_of (by rw [h1]; exact colIn_cq hi) ?_
-      rw [h1, h2, wtake_length S t he.le]
-      exact le_refl _
-  · rw [blockRelE_eq] at *
-    have hb : bi.1 ∈ S.heap.blocks := List.fst_mem_of_mem_zipIdx hbi
-    have hc2 : ∀ tm ∈ term .heap (mixedOf S.heap.h (wOf S t) bi.1) (blockPPCS active (wOf S t)
-        (mainRelsE S pw alphas weights beta gamma t (wOf S t) vals) bi.1).1 ::
-        qTermsR (fun chunk ↦ .leafQuotient bi.2 chunk) (wOf S t) (chunks (blockPPCS active (wOf S t)
-          (mainRelsE S pw alphas weights beta gamma t (wOf S t) vals) bi.1).2.2.1) 0
-          (blockPPCS active (wOf S t) (mainRelsE S pw alphas weights beta gamma t (wOf S t) vals) bi.1).2.2.2,
-        tm.column.commitment = .c2 := by
-      intro tm htm
-      rcases List.mem_cons.mp htm with rfl | htm
-      · rfl
-      · obtain ⟨i, -, h1, -, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
-        rw [h1]; rfl
-    refine ⟨kind_of_other (c := .c2) (by decide) hc2, ⟨.c2, hc2⟩, fun tm htm ↦ ?_⟩
-    rcases List.mem_cons.mp htm with rfl | htm
-    · exact tplaced_of colIn_heap (by
-        show S.heap.h ≤ (mixedOf S.heap.h (digitsAt S t) bi.1).length; simp [mixedOf])
-    · obtain ⟨i, hi, h1, h2, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
-      rw [zero_add] at h1
-      rw [← blockSizes_eq] at hi h2
-      have hu : bi.1.leaves ≠ .unused := fun hu ↦ by
-        obtain ⟨⟨lv, r, pos⟩, j⟩ := bi
-        simp only at hu
-        subst hu
-        simp [blockSizes, leafChunkOf] at hi
-      have he : (blockSizes bi.1).getD i 0 < nD S := hH.sizes _ hb _ (Base.getD_mem' hi)
-      refine tplaced_of (by rw [h1]; exact colIn_leaf (leafChunk_mem hbi hu) hi) ?_
-      rw [h1, h2, wtake_length S t he.le]
-      show (blockSizes (S.heap.blocks.getD bi.2 default)).getD i 0 ≤ _
-      rw [Pi1.Ids.getD_of_mem_zipIdx default hbi]
+  · exact cqRel_safe hH t fp _
+  · exact blockRel_safe hH active t fp _ hbi
 
 /-- **The ring switch's relation is safe**: Flock's point `fp`, of `q_flock`'s variables. -/
 theorem ringRel_safe {S : Shape} (t : E) (fp : List E) (hfp : fp.length = qflockRowBits + kappa S) (v : E) :
