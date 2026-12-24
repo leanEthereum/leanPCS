@@ -71,10 +71,10 @@ theorem pair_restrict (S : (Fin m → Bool) → Prop) [DecidablePred S] (P : ι 
     rw [mul_sum]; exact sum_congr rfl fun i _ ↦ by ring
   rw [this, hx x, mul_zero]
 
-/-- **Triangular separation, one point at a time**: in a relation `g` of the `eq` vectors restricted
-to `S`, the coefficient of `P i0` is zero when a separating product supported in `S` is nonzero at
-`P i0` (`κ` differs from it everywhere) and zero at every other point whose coefficient is not
-already known to be zero (`κ` meets it somewhere). -/
+/-- **Triangular separation, one point at a time**: in a relation `g` of the `eq` vectors
+restricted to `S`, the coefficient of `P i0` is zero when a separating product supported in `S`
+is nonzero at `P i0` (`κ` differs from it everywhere) and zero at every other point whose
+coefficient is not already known to be zero (`κ` meets it somewhere). -/
 theorem coeff_eq_zero_of_sep [DecidableEq ι] (S : (Fin m → Bool) → Prop) [DecidablePred S]
     (P : ι → Fin m → F) (g : ι → F) (hg : ∑ i, g i • (fun x : {x // S x} ↦ cubeEq (P i) x.val) = 0)
     (i0 : ι) (κ : Fin m → F) (hκ : ∀ x, ¬ S x → sepProd κ x = 0) (hd : ∀ b, P i0 b ≠ κ b)
