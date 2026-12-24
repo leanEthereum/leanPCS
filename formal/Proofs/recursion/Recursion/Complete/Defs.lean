@@ -48,11 +48,12 @@ structure Pi1Honest : Prop where
         Id.run (LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Spec.Frame.logInvRate o.1 o.2) = true
 
 /-- **The deployments' circuits** at every π1 setup commitment: the facts soundness takes (`Pi2.Sound.Facts`), the
-fold values (rows below `32`), three reads, each a claim's hash. -/
+fold values in rows of 8, three reads, each a claim's hash. -/
 structure Deployed : Prop where
   facts : ∀ d ∈ deployments .values, ∀ st : Setup, Pi2.Sound.Facts (instanceAt d st)
   fold : ∀ d ∈ deployments .values, ∀ s : LeanPcs.Commitment, (VerifierSpec.of (circuitAt d s)).fold = .values
   reads : ∀ d ∈ deployments .values, ∀ s : LeanPcs.Commitment, (circuitAt d s).reads = List.replicate 3 .hash
+  logRow : ∀ d ∈ deployments .values, ∀ s : LeanPcs.Commitment, (VerifierSpec.of (circuitAt d s)).logRow = 3
 
 /-- **The recursion's completeness at a bound**: `Security.Recursion.Completeness`'s statement with `bound fold Q` for
 `completenessBound fold Q`. -/

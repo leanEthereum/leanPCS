@@ -217,7 +217,7 @@ theorem honest_accepts (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Comple
     unfold pi1FailsOf at hf
     simp only [Bool.or_eq_false_iff, bne_eq_false_iff_eq] at hf
     exact hf.2
-  obtain ⟨hcalls, hreads, hholds⟩ := hw d hdd st.pi1 choice.publicInput pi1.stream pi1Claims hpi hgraph
+  obtain ⟨hcalls, hreads, hholds, hsat, hsig⟩ := hw d hdd st.pi1 choice.publicInput pi1.stream pi1Claims hpi hgraph
   set inst := instanceAt d st with hinst
   set plan := planAt d.fold d.pi1Shape programIv st.pi1 with hplan
   set w := plan.witness (plan.words choice.publicInput pi1.stream) with hwd
@@ -277,9 +277,14 @@ theorem honest_accepts (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Comple
   refine ⟨head, by rw [hcheck]; split <;> rfl, fun halpha ↦ ?_⟩
   -- the algebra
   obtain ⟨tBad, -, hA⟩ := ha
+  have hlen1 : pi1Claims.length = 3 := by rw [hpc, List.length_map, hl3]
+  have hrl : reads.length = 120 := by
+    rw [hreads, Recursion.Reduce.length_flatten_claimHash, hlen1]
+  have hreads3' : inst.spec.reads = [.hash, .hash, .hash] := hreads3
+  have hrow : inst.spec.logRow = Pi2.Sound.foldLogRow .values := hd.logRow d hdd st.pi1
   obtain ⟨hwr, hwo, hqr, hqo, hhash, hwl, hwv, hsl, hsv, hql, hqv⟩ :=
-    (hA inst g claim reads w choice.publicInput stream wCom qCom head hfold hfacts hpo hholds hstr hhead
-      halpha).2 reduced hver
+    (hA inst g claim reads w choice.publicInput stream wCom qCom head hfold hfacts hpo hreads3' hrow hrl hsig
+      hholds hsat hstr hhead halpha).2 reduced hver
   obtain ⟨⟨ww, hwc⟩, ⟨qw, hqc⟩⟩ := streamWith_commits g hstr
   -- π2's claims and the hashes
   have hcl3 : inst.claims reduced = [claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness,
@@ -287,9 +292,6 @@ theorem honest_accepts (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Comple
       claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient] := by
     simp [Instance.claims, hc1, hw2]
   have hp2 : pi2Claims = inst.claims reduced := by simp [pi2Claims, hcl3, hc1]
-  have hlen1 : pi1Claims.length = 3 := by rw [hpc, List.length_map, hl3]
-  have hrl : reads.length = 120 := by
-    rw [hreads, Recursion.Reduce.length_flatten_claimHash, hlen1]
   have hhashes : reduced.hashes = pi1Claims.map Frame.claimHash := by
     refine eq_of_flatten_eq (k := 40) (by norm_num) (fun x hx ↦ hh40 x (hhs ▸ hx))
       Recursion.Reduce.claimHash_length_mem ?_
