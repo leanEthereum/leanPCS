@@ -1,18 +1,19 @@
 -- New here: the count of the pulled tuples, and of the degenerate `t`, at the deployed shapes.
 module
 
-public import Pi1.Complete.Core.Rel.Bad
+public import Pi1.Complete.Bad.Hits.Reduce
+public import Pi1.Complete.TraceShape
 public import Pi1.Sound.Inst.Parts
 public import Pi1.Sound.Link.Shapes
 
 /-!
-# The pulled tuples and the degenerate `t`, counted
+# The honest trace is small
 
 At the deployed shapes the bus pulls fewer than `2^30` tuples (`pulled_length_le_of_shape`): the tables' pull
 tuples on their active rows (at most `2^16` rows of at most `28` pulls each, six tables), the memory's `2^20` cells
-at most, the bytecode's `2^18` instructions, the final state. So `β` is degenerate for at most `2^30` values
-(`Core.badBeta_card`). The degenerate `t` are the points of `V_R`, `R = tDigits` at most `26` there
-(`badT_card_le`).
+at most, the bytecode's `2^18` instructions, the final state; so `β` is degenerate for at most `2^30` values
+(`Core.badBeta_card`). The degenerate `t` are the points of `V_R`, `R = tDigits` at most `26` there (`tDigits_le`).
+Together: `PulledSmall` (`pulledSmall`).
 -/
 
 @[expose] public section
@@ -89,15 +90,13 @@ theorem tDigits_le {S : Shape} (hS : S ∈ shapes) : Core.tDigits S ≤ 26 := by
   · rw [Core.tDigits, Pi1.Sound.Link.heap_reference]; decide +kernel
   · rw [Core.tDigits, Pi1.Sound.Link.heap_bench8]; decide +kernel
 
-/-- **The degenerate `t` of a deployed shape**: the points of `V_R`, at most `2^26`. -/
-def badTSet (S : Shape) : Finset E :=
-  (Finset.range (2 ^ Core.tDigits S)).image fun j ↦ ofK (Spec.Membership.point j)
-
-theorem mem_badTSet {S : Shape} {t : E} (h : Core.BadT S t) : t ∈ badTSet S :=
-  Core.badT_subset S t h
-
-theorem badT_card_le {S : Shape} (hS : S ∈ shapes) : (badTSet S).card ≤ 2 ^ 30 :=
-  (Core.badT_card S).trans (Nat.pow_le_pow_right (by norm_num) ((tDigits_le hS).trans (by norm_num)))
+/-- **The honest trace is small** (`PulledSmall`): at the deployed shapes `tDigits ≤ 26`, and the honest trace
+(`traceAt`, the deployment's heights and sizes: `traceOf_shape`) pulls fewer than `2^30` tuples. -/
+theorem pulledSmall : PulledSmall := by
+  intro deployment hd
+  refine ⟨tDigits_le hd, fun choice _ trace ht ↦ ?_⟩
+  obtain ⟨hm, hb, hh⟩ := traceOf_shape (show traceOf _ _ _ _ = some trace from ht)
+  exact pulled_length_le_of_shape hd trace deployment.program hh hm hb
 
 end Pi1.Complete.Bad
 
@@ -106,5 +105,5 @@ end
 /-- info: 'Pi1.Complete.Bad.pulled_length_le_of_shape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.pulled_length_le_of_shape
 
-/-- info: 'Pi1.Complete.Bad.badT_card_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.badT_card_le
+/-- info: 'Pi1.Complete.Bad.pulledSmall' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Bad.pulledSmall

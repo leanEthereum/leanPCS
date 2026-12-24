@@ -4,7 +4,8 @@ module
 public import Pi1.Complete.Bad.Engine
 public import Pi1.Complete.Bad.Reduce
 public import Pi1.Complete.Bad.Defs
-public import Pi1.Complete.Bad.Sets
+public import Pi1.Complete.Bad.Hits
+public import Pi1.Complete.Bad.Small
 
 /-!
 # π1's degenerate challenges
@@ -12,5 +13,6 @@ public import Pi1.Complete.Bad.Sets
 * `Engine`: fresh edges of the lazily sampled permutation (`Pr_someBad_le`);
 * `Reduce`: `BadBound Bad badBound` from a bad edge on every degenerate outcome (`badBound_of_hits`);
 * `Defs`: the honest run's bus and point draws at a function and the degenerate challenges (`Degenerate`);
-* `Sets`: the bad edges of the bus and point draws and their counts (`sparse_degenerate_shape`).
+* `Hits`: the bus and point draws' bad edges, their counts, the bound from the binding (`badBound_of_binding`);
+* `Small`: the honest trace's pulled tuples and the degenerate `t` counted at the deployed shapes (`pulledSmall`).
 -/
