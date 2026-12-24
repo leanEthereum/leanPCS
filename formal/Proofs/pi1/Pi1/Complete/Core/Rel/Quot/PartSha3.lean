@@ -194,11 +194,11 @@ theorem partPieceSha3_spec {part : ConstraintPart} {columns : Array (Array K)} {
     · simp only [Option.isSome_some, ↓reduceIte, List.map_cons, List.map_nil, List.getD_cons_zero,
         List.getD_cons_succ]
       have hb := hv (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "b")
-        (hsz _ (by simp [usedCols]))
+        (hsz _ (by simp [usedCols, hj]))
       have hc := hv (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "v_cond")
-        (hsz _ (by simp [usedCols]))
+        (hsz _ (by simp [usedCols, hj]))
       have hw := hv (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "w")
-        (hsz _ (by simp [usedCols]))
+        (hsz _ (by simp [usedCols, hj]))
       rw [eval_add, eval_mul, eval_C, eval_add, eval_mul, eval_mul, eval_C, eval_mul, eval_add, eval_one, ← hb, ← hc,
         ← hw]
   · unfold copiesNum

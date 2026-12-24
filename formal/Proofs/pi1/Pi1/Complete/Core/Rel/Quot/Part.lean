@@ -103,11 +103,11 @@ theorem constraintPartQuotient_eq (part : ConstraintPart) (columns : Array (Arra
     constraintPartQuotient part columns inverse z =
       prefixQuotient part.r part.count (partPiece part columns inverse z) := rfl
 
-/-- The columns a part without lane copies reads: its counters, and `JUMP`'s three. -/
+/-- The columns a part without lane copies reads: its counters, and `JUMP`'s three when it has them. -/
 def usedCols (part : ConstraintPart) : List ℕ :=
   let table := Spec.KeccakVm.tables.getD part.t default
   let index := Spec.KeccakVm.colIndex table.columns
-  table.countColumns ++ [index "v_cond", index "w", index "b"]
+  table.countColumns ++ (if part.jump.isSome then [index "v_cond", index "w", index "b"] else [])
 
 /-- **The pieces of a part without lane copies** are its numerator's values over `w_r`. -/
 theorem partPiece_spec {part : ConstraintPart} {columns : Array (Array K)} {inverse z : Array K}
@@ -145,11 +145,11 @@ theorem partPiece_spec {part : ConstraintPart} {columns : Array (Array K)} {inve
   · simp only [Option.isSome_some, ↓reduceIte, List.map_cons, List.map_nil, List.getD_cons_zero,
       List.getD_cons_succ]
     have hb := hv (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "b")
-      (by simp [usedCols])
+      (by simp [usedCols, hj])
     have hc := hv (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "v_cond")
-      (by simp [usedCols])
+      (by simp [usedCols, hj])
     have hw := hv (Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD part.t default).columns "w")
-      (by simp [usedCols])
+      (by simp [usedCols, hj])
     rw [eval_add, eval_mul, eval_C, eval_add, eval_mul, eval_mul, eval_C, eval_mul, eval_add, eval_one, ← hb, ← hc,
       ← hw]
 
@@ -239,7 +239,8 @@ theorem partNum_facts (part : ConstraintPart) (cols : Array (Array K)) (invVals 
     · obtain ⟨h1, h2⟩ := hjumpRow g1 g2 hjj j hj
       simp only
       rw [eval_add, eval_mul, eval_C, eval_add, eval_mul, eval_mul, eval_C, eval_mul, eval_add, eval_one,
-        hcolv _ (by simp [usedCols]) j hj, hcolv _ (by simp [usedCols]) j hj, hcolv _ (by simp [usedCols]) j hj,
+        hcolv _ (by simp [usedCols, hjj]) j hj, hcolv _ (by simp [usedCols, hjj]) j hj,
+        hcolv _ (by simp [usedCols, hjj]) j hj,
         ← ofK_mul', ← ofK_add', h1, ← ofK_one', ← ofK_add', ← ofK_mul', h2, ofK_zero', mul_zero, mul_zero, add_zero]
   exact ⟨hdeg, hvan, hgetD⟩
 
