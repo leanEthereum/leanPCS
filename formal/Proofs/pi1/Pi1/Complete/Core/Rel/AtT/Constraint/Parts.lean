@@ -24,12 +24,13 @@ public import Pi1.Complete.Core.Rel.Quot.Part
 set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
 
-open Polynomial
+open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
 open Pi1.Complete.Core.Quot (colP memPoly partNum jumpNum counterNum pubNum)
+open Membership.Completeness.Novel (nov)
 
 /-! ## The powers -/
 
@@ -220,19 +221,78 @@ theorem incs_lineNum (st : Stacks) (lm : ℕ) (w : List E) (t gamma P : E) (publ
 
 /-- **A fact of each table's read and the prover's part**, at the same power, holds of the two lists. -/
 theorem forall₂_tableReads (st : Stacks) (shape : Shape) (gamma t : E) (w : List E)
-    (P : ℕ × E → ConstraintPart → Prop)
-    (h : ∀ (table : KeccakVm.Table) (vpart : TablePart E) (p : E), table ∈ tables →
-      P (shape.heights.getD table.opcode 0, tableNum st shape gamma t w (table, vpart) p) (partOf shape gamma table p)) :
-    ∀ (l : List KeccakVm.Table) (vparts : List (TablePart E)) (p : E), (∀ x ∈ l, x ∈ tables) →
+    (P : ℕ × E → ConstraintPart → Prop) :
+    ∀ (l : List KeccakVm.Table) (vparts : List (TablePart E)) (p : E),
+      (∀ table vpart q, (table, vpart) ∈ l.zip vparts →
+        P (shape.heights.getD table.opcode 0, tableNum st shape gamma t w (table, vpart) q) (partOf shape gamma table q)) →
       l.length ≤ vparts.length →
       List.Forall₂ P (tableReads st shape gamma t w (l.zip vparts) p) (partsFrom shape gamma l p)
   | [], _, _, _, _ => by simp [tableReads, partsFrom]
   | _ :: _, [], _, _, hlen => by simp at hlen
-  | table :: l, vpart :: vparts, p, hl, hlen => by
+  | table :: l, vpart :: vparts, p, h, hlen => by
     simp only [List.zip_cons_cons, tableReads, partsFrom]
-    exact .cons (h table vpart p (hl table (List.mem_cons_self ..)))
-      (forall₂_tableReads st shape gamma t w P h l vparts _ (fun x hx ↦ hl x (List.mem_cons_of_mem _ hx))
+    exact .cons (h table vpart p (List.mem_cons_self ..))
+      (forall₂_tableReads st shape gamma t w P l vparts _ (fun tb vp q hx ↦ h tb vp q (List.mem_cons_of_mem _ hx))
         (by simp at hlen; omega))
+
+theorem mem_tableReads (st : Stacks) (shape : Shape) (gamma t : E) (w : List E) :
+    ∀ (l : List (KeccakVm.Table × TablePart E)) (p : E) (rv : ℕ × E), rv ∈ tableReads st shape gamma t w l p →
+      ∃ x ∈ l, rv.1 = shape.heights.getD x.1.opcode 0
+  | [], _, _, h => by simp [tableReads] at h
+  | x :: l, p, rv, h => by
+    simp only [tableReads, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨x, List.mem_cons_self .., rfl⟩
+    · obtain ⟨y, hy, hr⟩ := mem_tableReads st shape gamma t w l _ rv h
+      exact ⟨y, List.mem_cons_of_mem _ hy, hr⟩
+
+theorem pows_zip (gamma : E) :
+    ∀ (l : List KeccakVm.Table) (vparts : List (TablePart E)) (p : E), l.length ≤ vparts.length →
+      pows (fun x p ↦ tableNext gamma x.1 p) (l.zip vparts) p = pows (fun x p ↦ tableNext gamma x p) l p
+  | [], _, _, _ => rfl
+  | _ :: _, [], _, hlen => by simp at hlen
+  | table :: l, vpart :: vparts, p, hlen => by
+    simp only [List.zip_cons_cons, pows, List.foldl_cons]
+    exact pows_zip gamma l vparts _ (by simp at hlen; omega)
+
+/-! ## The constraint relation from the prover's parts -/
+
+/-- **The constraint relation holds at `t`** from the prover's parts of `Q_W` (`constraintParts`): each table's read
+is, at its power, the value at `t` of its part's numerator (`numOf`), every part's numerator is exact at every power
+(`numOf part = nov q_part · w_(r_part)`, `Rel.Quot`'s form), the public lines' read is the public part's exact
+numerator at `t`, and the value sent is `Q_W(t)`, `Q_W`'s coefficients the parts' sums. -/
+theorem constraint_holds_parts (st : Stacks) (shape : Shape) (vparts : List (TablePart E)) (publicWords : List E)
+    (gamma t : E) (N : ℕ) {n : ℕ} (hn : shape.constraintVars < n) (h1 : 1 ≤ shape.constraintVars)
+    (hlen : tables.length ≤ vparts.length)
+    (hle : ∀ table ∈ tables, shape.heights.getD table.opcode 0 ≤ shape.constraintVars)
+    (numOf : ConstraintPart → E[X]) (quoOf : ConstraintPart → ℕ → E)
+    (hread : ∀ table vpart p, (table, vpart) ∈ tables.zip vparts →
+      tableNum st shape gamma t (digitsE t n) (table, vpart) p = (numOf (partOf shape gamma table p)).eval t)
+    (hexact : ∀ table ∈ tables, ∀ p, numOf (partOf shape gamma table p) =
+      nov 0 N (quoOf (partOf shape gamma table p)) * digitPoly (shape.heights.getD table.opcode 0))
+    (pub : E[X]) (qp : ℕ → E)
+    (hpublic : incs (lineNum st shape.logMemory (digitsE t n) t) (lineNext gamma) (publicLines publicWords)
+      ((constraintParts shape gamma).2.headD 0) = pub.eval t)
+    (hpub : pub = nov 0 N qp * digitPoly 1)
+    (constraintValue : E)
+    (hvalue : constraintValue =
+      (nov 0 N fun a ↦ ((constraintParts shape gamma).1.map fun part ↦ quoOf part a).sum + qp a).eval t) :
+    RelationHolds st (constraintRelationE shape vparts publicWords gamma t (digitsE t n) constraintValue) := by
+  rw [constraintParts_eq] at hpublic hvalue
+  simp only [List.headD_cons] at hpublic
+  rw [← pows_zip gamma tables vparts 1 hlen] at hpublic
+  refine constraint_holds_polys st shape vparts publicWords gamma t N hn h1
+    ((partsFrom shape gamma tables 1).map fun part ↦ (numOf part, quoOf part)) ?_ ?_ pub qp hpublic hpub
+    constraintValue ?_
+  · refine forall₂_map_right _ (fun part ↦ (numOf part, quoOf part)) _ _ ?_
+    refine forall₂_tableReads st shape gamma t (digitsE t n) _ tables vparts 1 (fun table vpart q hx ↦ ?_) hlen
+    exact ⟨hread table vpart q hx, hexact table (List.of_mem_zip hx).1 q⟩
+  · intro rv hrv
+    obtain ⟨x, hx, hr⟩ := mem_tableReads st shape gamma t (digitsE t n) _ 1 rv hrv
+    rw [hr]
+    exact hle x.1 (List.of_mem_zip hx).1
+  · rw [hvalue]
+    simp only [List.map_map, Function.comp_def]
 
 end Pi1.Complete.Core.AtT
 
@@ -252,3 +312,6 @@ end
 
 /-- info: 'Pi1.Complete.Core.AtT.forall₂_tableReads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.AtT.forall₂_tableReads
+
+/-- info: 'Pi1.Complete.Core.AtT.constraint_holds_parts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds_parts
