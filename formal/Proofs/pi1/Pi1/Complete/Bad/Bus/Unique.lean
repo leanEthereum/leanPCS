@@ -6,6 +6,7 @@ public import Pi1.Complete.Bad.Bus.Unique.Edges
 public import Pi1.Complete.Bad.Bus.Unique.Hash
 public import Pi1.Complete.Bad.Bus.Unique.Tree
 public import Pi1.Complete.Bad.Bus.Unique.Root
+public import Pi1.Complete.Bad.Bus.Unique.Code
 
 /-!
 # One trace a bus message
