@@ -188,13 +188,12 @@ def Stages.stacks {g : KeccakState → KeccakState} {deployment : Deployment} {c
     (s : Stages g deployment choice) : Commitment → Array K :=
   stacksOf s.c1.words.toArray s.f.words.toArray s.c2
 
-/-- **The slots' degenerate point draw** (`Z_bad`'s roots): `y_0(t)`, the first coordinate of the point `y(t)` the
-`SHA3` slots are read at, is `t` or the first coordinate of Flock's point, so that a slot's point may not be its own
-merged point. -/
+/-- **The slots' degenerate point draw**: `t` is a root of `Z_bad = (y_0 + X)(y_0 + p_0)` (`Pi1.Ids.zBad`), `p_0` the
+first coordinate of Flock's point: `y_0(t)`, the first coordinate of the point `y(t)` the `SHA3` slots are read at, is
+`t` or `p_0` (`Glue.badY_iff`), so that a slot's point may not be its own merged point. -/
 def Stages.BadY {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
     (s : Stages g deployment choice) : Prop :=
-  (yOf s.trace.shape (s.pointDraw.getD 0 0)).getD 0 0 = s.pointDraw.getD 0 0 ∨
-    (yOf s.trace.shape (s.pointDraw.getD 0 0)).getD 0 0 = s.point.getD 0 0
+  (zBad s.trace.shape (s.point.getD 0 0)).eval (s.pointDraw.getD 0 0) = 0
 
 /-! ## The facts -/
 

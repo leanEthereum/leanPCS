@@ -8,12 +8,14 @@ public import Pi1.Complete.Glue.Flushes
 public import Pi1.Complete.Core.Flock.Lin
 public import Pi1.Complete.Core.Flock.Skip
 public import Pi1.Complete.Core.Flock.Witness.Holds
+public import Pi1.Complete.Core.Flock.Rows.Main
 public import Pi1.Complete.Core.Batch.Good.Pieces
 public import Pi1.Complete.Core.Trace.Honest
 public import Pi1.Complete.Core.Trace.Copies.Names
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Honest
 public import Pi1.Complete.Phase.Order
 public import Pi1.Complete.Phase.Count
+public import Pi1.Ids.ZbNe
 
 /-!
 # The deterministic core's pieces, filled
@@ -24,18 +26,18 @@ public import Pi1.Complete.Phase.Count
 * `c2Layout`: `c2Of`'s chunks are the verifier's at the reference shapes (`c2Layout_holds`, fork D4's `c2Layout_of`);
 * `order`: the honest relations have a relation on each commitment (Flock's on `C1`, the heap's value on `C2`, the
   memory's addresses on the setup), so the combined claims are `C1`'s, `C2`'s, the setup's (`order_holds`);
-* `prefixRun`: the verifier's prefix on the honest stream (fork PR's `prefixRun_of`, `readsAgree_eq`);
+* `prefixRun`: the verifier's prefix on the honest stream (fork PR's `prefixRun_of`, `readsAgree_eq`,
+  `flushesAgree_eq`);
 * `ring`: Flock's ring-switch relation read by the batch (`ringReads_holds`, fork FL3's `ringInnerHolds_dep` on the
   form of Flock's point and slices, `FlockCore.flockProve_form`, and `C1`'s `q_flock` block, fork D4's `c1Of_qflock`);
 * `good`: the honest claims' terms well placed off the slots' degenerate point draw (`termsGood_holds`, fork D4's
   `termsGood_stages`, `slotsCheck_eq`);
-* `sizes`: fork D4's `stackSizes`.
+* `sizes`: fork D4's `stackSizes`;
+* `flock`: Flock's completeness (`flock_holds`, forks FL2–FL5 and ZC1), whence `prefixRun`.
 
-The open ones are hypotheses: the relations at `t` (`RelationsAtT`), Flock's completeness (`FlockComplete`; of fork
-FL2's three facts `QflockSize` and `ZcInitHolds` are proved, `LinInitHolds` follows from `q_flock`'s rows, `RowsAt`),
-the batch's reading of the relations' terms (`TermsRead`) (`flushesAgree` is proved by the kernel, `flushesAgree_eq`).
-**`coreFacts_of_open`**: those → `CoreFacts Bad`; **`coreFacts_of_open_flock`**: the same with Flock's completeness
-from `RowsAt` alone.
+The open ones are hypotheses: the relations at `t` (`RelationsAtT`, fork R7's `relationsAtT_of` from its pieces) and
+the batch's reading of their terms (`TermsRead`; `Terms.lean` reduces it to `TermsPlaced`).
+**`coreFacts_of_open`**: those → `CoreFacts Bad`.
 -/
 
 @[expose] public section
@@ -184,41 +186,91 @@ theorem ringReads_holds : RingReads := by
   rw [hsl]
   exact hring
 
+/-! ## The slots' degenerate point draw -/
+
+theorem eq_of_add_eq_zero_E {x y : E} (h : x + y = 0) : x = y := by
+  calc x = x + (x + y) := by rw [h, add_zero]
+    _ = y := by rw [← add_assoc, FlockCore.add_self_E, zero_add]
+
+/-- **`BadY` is `y_0(t) = t` or `y_0(t) = p_0`**, `SHA3`'s height positive. -/
+theorem badY_iff (s : Stages g deployment choice) (hκ : 1 ≤ s.trace.shape.heights.getD opSha3 0) :
+    s.BadY ↔ (yOf s.trace.shape (s.pointDraw.getD 0 0)).getD 0 0 = s.pointDraw.getD 0 0 ∨
+      (yOf s.trace.shape (s.pointDraw.getD 0 0)).getD 0 0 = s.point.getD 0 0 := by
+  unfold Stages.BadY zBad
+  rw [yOf_getD _ _ (by omega), Polynomial.eval_mul, mul_eq_zero, Polynomial.eval_add, Polynomial.eval_add,
+    Polynomial.eval_X, Polynomial.eval_C]
+  constructor
+  · rintro (h | h)
+    · exact Or.inl (eq_of_add_eq_zero_E h)
+    · exact Or.inr (eq_of_add_eq_zero_E h)
+  · rintro (h | h)
+    · exact Or.inl (by rw [h, FlockCore.add_self_E])
+    · exact Or.inr (by rw [h, FlockCore.add_self_E])
+
+/-- `SHA3`'s height is positive on the stages. -/
+theorem kappa_pos (hD : deployment.shape ∈ shapes) (s : Stages g deployment choice) :
+    1 ≤ s.trace.shape.heights.getD opSha3 0 := by
+  obtain ⟨-, -, h3⟩ := traceOf_shape s.htrace
+  rw [h3]
+  exact (evalShape_of ⟨deployment.shape, deployment.program⟩ hD).kappa
+
+/-- **`Z_bad` is a nonzero polynomial of degree at most `2 · 2^r`**, `r` `SHA3`'s height, at a reference shape, whatever
+Flock's point's first coordinate: the slots' degenerate point draws of a history are at most `2 · 2^r` (`2^16` at
+128 signatures, `2^12` at 8). -/
+theorem zBad_ne_zero (S : Shape) (hS : S ∈ shapes) (p0 : E) :
+    zBad S p0 ≠ 0 ∧ (zBad S p0).natDegree ≤ 2 * 2 ^ S.heights.getD opSha3 0 := by
+  obtain ⟨h2, hne⟩ := cf_ne_of_shape hS
+  have hc : ofK ((((coordinateFunctionals (S.heights.getD opSha3 0)).getD 0 #[]).getD 1 0)) ≠ 0 := by
+    intro h
+    exact hne (ofK_injective (h.trans (map_zero (algebraMap K E)).symm))
+  refine ⟨?_, ?_⟩
+  · unfold zBad
+    refine mul_ne_zero (fun h ↦ hc ?_) (fun h ↦ hc ?_)
+    · have := congrArg (·.coeff 2) h
+      simp only [Polynomial.coeff_add, Polynomial.coeff_X, Polynomial.coeff_zero, yP_coeff_two _ _ h2] at this
+      simpa using this
+    · have := congrArg (·.coeff 2) h
+      simp only [Polynomial.coeff_add, Polynomial.coeff_C, Polynomial.coeff_zero, yP_coeff_two _ _ h2] at this
+      simpa using this
+  · unfold zBad
+    set r := S.heights.getD opSha3 0
+    have hy := natDegree_yP_le (coordinateFunctionals r) 0
+    rw [size_coordinateFunctionals] at hy
+    have h1 : (1 : ℕ) ≤ 2 ^ r := Nat.one_le_two_pow
+    refine (Polynomial.natDegree_mul_le).trans ?_
+    have e1 : (yP (coordinateFunctionals r) 0 + Polynomial.X).natDegree ≤ 2 ^ r :=
+      (Polynomial.natDegree_add_le _ _).trans (max_le hy (Polynomial.natDegree_X_le.trans h1))
+    have e2 : (yP (coordinateFunctionals r) 0 + Polynomial.C p0).natDegree ≤ 2 ^ r :=
+      (Polynomial.natDegree_add_le _ _).trans (max_le hy (by rw [Polynomial.natDegree_C]; exact Nat.zero_le _))
+    omega
+
 /-! ## The terms well placed -/
 
 /-- **`TermsGood`**: off the slots' degenerate point draw, the honest claims' terms are well placed. -/
 theorem termsGood_holds : TermsGood := by
   intro g deployment hD choice _ s hy
   obtain ⟨new, c, hnew, hc, hpt, -⟩ := stages_flock s
+  have hy' := (badY_iff s (kappa_pos hD s)).not.mp hy
   exact Pi1.Complete.Good.termsGood_stages slotsCheck_eq g deployment hD choice s
     (by rw [hpt, List.length_append, List.length_reverse, hnew, hc])
-    ⟨fun h ↦ hy (Or.inl h), fun h ↦ hy (Or.inr h)⟩
+    ⟨fun h ↦ hy' (Or.inl h), fun h ↦ hy' (Or.inr h)⟩
 
 /-! ## The pieces and the core -/
 
-/-- **The pieces of the deterministic core**, from the open ones: the relations at `t`, Flock's completeness, the
-batch's reading of the relations' terms. -/
-theorem corePieces_of (hrel : RelationsAtT) (hF : FlockComplete) (hterms : TermsRead) : CorePieces :=
-  ⟨Core.Trace.traceFacts_honest, hrel, c2Layout_holds, order_holds, hF, prefixRun_of hF readsAgree_eq flushesAgree_eq,
-    ringReads_holds, hterms, termsGood_holds, Pi1.Complete.Good.stackSizes⟩
+/-- **Flock's completeness** (forks FL2, FL3, FL4, FL5, ZC1). -/
+theorem flock_holds : FlockComplete :=
+  FlockCore.flockComplete_of FlockCore.qflockSize FlockCore.zcInitHolds FlockCore.RowsProof.linInitHolds
+
+/-- **The pieces of the deterministic core**, from the open ones: the relations at `t` and the batch's reading of
+their terms. -/
+theorem corePieces_of (hrel : RelationsAtT) (hterms : TermsRead) : CorePieces :=
+  ⟨Core.Trace.traceFacts_honest, hrel, c2Layout_holds, order_holds, flock_holds,
+    prefixRun_of flock_holds readsAgree_eq flushesAgree_eq, ringReads_holds, hterms, termsGood_holds,
+    Pi1.Complete.Good.stackSizes⟩
 
 /-- **The deterministic core from the open pieces.** -/
-theorem coreFacts_of_open (hrel : RelationsAtT) (hF : FlockComplete) (hterms : TermsRead) : CoreFacts Bad :=
-  coreFacts_of_pieces (corePieces_of hrel hF hterms)
-
-/-- **The deterministic core from the open pieces**, Flock's completeness from fork FL2's three facts. -/
-theorem coreFacts_of_open' (hrel : RelationsAtT) (hq : FlockCore.QflockSize) (hZ : FlockCore.ZcInitHolds)
-    (hL : FlockCore.LinInitHolds) (hterms : TermsRead) : CoreFacts Bad :=
-  coreFacts_of_open hrel (FlockCore.flockComplete_of hq hZ hL) hterms
-
-/-- **The deterministic core from the open pieces**, Flock's completeness from `q_flock`'s rows (fork ZC1's
-`zcInitHolds`, fork FL4's `qflockSize`, `linInitHolds_of_rows`). -/
-theorem coreFacts_of_open_flock (hrel : RelationsAtT)
-    (hrows : ∀ trace : Trace, trace.shape.validate = true →
-      FlockCore.RowsAt ((qflockOf trace).map (·.lane)) (FlockBlock.abWords ((qflockOf trace).map (·.lane))).1
-        (FlockBlock.abWords ((qflockOf trace).map (·.lane))).2 (FlockCore.sha3H trace))
-    (hterms : TermsRead) : CoreFacts Bad :=
-  coreFacts_of_open' hrel FlockCore.qflockSize FlockCore.zcInitHolds (FlockCore.linInitHolds_of_rows hrows) hterms
+theorem coreFacts_of_open (hrel : RelationsAtT) (hterms : TermsRead) : CoreFacts Bad :=
+  coreFacts_of_pieces (corePieces_of hrel hterms)
 
 end Pi1.Complete.Glue
 
@@ -245,8 +297,11 @@ end
 /-- info: 'Pi1.Complete.Glue.coreFacts_of_open' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_open
 
-/-- info: 'Pi1.Complete.Glue.coreFacts_of_open'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_open'
+/-- info: 'Pi1.Complete.Glue.flock_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.flock_holds
 
-/-- info: 'Pi1.Complete.Glue.coreFacts_of_open_flock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_open_flock
+/-- info: 'Pi1.Complete.Glue.badY_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.badY_iff
+
+/-- info: 'Pi1.Complete.Glue.zBad_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Glue.zBad_ne_zero

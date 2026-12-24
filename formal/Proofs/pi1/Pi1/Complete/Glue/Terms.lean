@@ -118,14 +118,14 @@ theorem slot_self (s : Stages g deployment choice) (hy : ¬ s.BadY) {r : Relatio
         exact hyne (List.prefix_nil.mp hpre)
       have := getD_zero_prefix hpre hyne
       rw [Pi1.Complete.Good.take_getD_zero _ _ hk0, digitsAt, digitsE_getD _ _ 0 (by omega)] at this
-      exact hy (Or.inl (by rw [← this]; simp [digitP]; rfl))
+      exact hy ((badY_iff s hκ).mpr (Or.inl (by rw [← this]; simp [digitP]; rfl)))
     · exact hk
   · rw [List.mem_singleton] at h
     subst h
     simp only [ringRelation, List.mem_singleton] at htm'
     subst htm'
     exfalso
-    exact hy (Or.inr (getD_zero_prefix hpre hyne).symm)
+    exact hy ((badY_iff s hκ).mpr (Or.inr (getD_zero_prefix hpre hyne).symm))
 
 /-- **`TermsRead`** from the honest relations' column terms' placement. -/
 theorem termsRead_of (hP : TermsPlaced) : TermsRead := by
@@ -170,8 +170,8 @@ theorem termsRead_of (hP : TermsPlaced) : TermsRead := by
     exact hst c
 
 /-- **The deterministic core from the open pieces**, the batch's reading from the column terms' placement. -/
-theorem coreFacts_of_placed (hrel : RelationsAtT) (hF : FlockComplete) (hP : TermsPlaced) : CoreFacts Bad :=
-  coreFacts_of_open hrel hF (termsRead_of hP)
+theorem coreFacts_of_placed (hrel : RelationsAtT) (hP : TermsPlaced) : CoreFacts Bad :=
+  coreFacts_of_open hrel (termsRead_of hP)
 
 end Pi1.Complete.Glue
 
