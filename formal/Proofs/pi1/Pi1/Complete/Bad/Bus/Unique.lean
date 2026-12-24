@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Bad.Bus.Unique.Sponge
 public import Pi1.Complete.Bad.Bus.Unique.Edges
 public import Pi1.Complete.Bad.Bus.Unique.Hash
+public import Pi1.Complete.Bad.Bus.Unique.Tree
 
 /-!
 # One trace a bus message
