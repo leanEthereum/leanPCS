@@ -22,6 +22,8 @@ Below `2^126` calls both fit in `3 · extractionBound (Q + 2^33) + (Q + 2^33)/2^
 
 namespace Membership.Soundness
 
+open PcsUse.Chain
+
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)

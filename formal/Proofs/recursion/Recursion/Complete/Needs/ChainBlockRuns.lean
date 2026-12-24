@@ -24,8 +24,8 @@ open Security.Frame (recorded)
 open Security.Recursion
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf chalOf length_stateOf)
-open Membership.Completeness (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
+open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
+open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
 open Pi2.Complete.Alg (coefBytes halfBytes foldInputsOf blockInputsOf)
 
@@ -231,7 +231,7 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
   set L := b.2.2.1.openings.map Prod.fst ++ ((((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip
       [pw, ps, pq]).map Prod.fst
   have hS : (Frame.pcsStatement L).length = 40 :=
-    Membership.Completeness.pcsStatement_length (fun x ↦ keccakF1600 x) L
+    PcsUse.Honest.pcsStatement_length (fun x ↦ keccakF1600 x) L
   change Frame.piopInput (Frame.proofFrame (claimOf b.2.1) (Frame.pcsStatement L) r2.2.data) = some input at hin
   rw [(frame_parse32 hk32 hm32 hkz hS).1] at hin
   obtain rfl := Option.some.inj hin

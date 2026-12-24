@@ -4,6 +4,7 @@ module
 public import Membership.Claims.Cube
 public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
+public import Base.Ntt.Basis
 
 /-!
 # A claim on words, as F1's multilinear extension
@@ -23,6 +24,8 @@ open Finset
 
 namespace Membership.Claims
 
+open Base.Ntt
+
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Complete
 open QuotientSecurity
 
@@ -34,15 +37,6 @@ def Holds {n : ℕ} (words : Vector K (2 ^ n)) (c : Spec.Membership.Claim) : Pro
 /-- The table of words on the cube, in `E`. -/
 def cubeTable {n : ℕ} (words : Vector K (2 ^ n)) (b : Fin n → Bool) : E :=
   ofK (words.get ⟨cubeIdx b, cubeIdx_lt b⟩)
-
-/-- A sum over the first `2^m` numbers is a sum over the cube. -/
-theorem sum_range_eq_sum_cube' {M : Type*} [AddCommMonoid M] {m : ℕ} (f : ℕ → M) :
-    ∑ j ∈ range (2 ^ m), f j = ∑ b : Fin m → Bool, f (cubeIdx b) := by
-  refine Finset.sum_bij' (fun j _ ↦ Membership.F0.bitsOf m j) (fun b _ ↦ cubeIdx b)
-    (fun _ _ ↦ Finset.mem_univ _) (fun b _ ↦ Finset.mem_range.mpr (cubeIdx_lt b))
-    (fun j hj ↦ cubeIdx_bitsOf m j (Finset.mem_range.mp hj))
-    (fun b _ ↦ bitsOf_cubeIdx b) (fun j hj ↦ ?_)
-  rw [cubeIdx_bitsOf m j (Finset.mem_range.mp hj)]
 
 /-- **The extension of words is F1's `mle` of their cube table.** -/
 theorem multilinearEval_eq_mle {n : ℕ} (words : Vector K (2 ^ n)) (w : Fin n → E) :

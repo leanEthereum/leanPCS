@@ -28,8 +28,8 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Membership.Completeness.Novel (nov natDegree_nov_lt digit_monic digit_natDegree)
-open Membership.Completeness.Honest (getD_ofFn)
+open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree)
+open Base.Novel (getD_ofFn)
 
 /-- **`valuesOnK`'s entries** as the column polynomial's over `E`. -/
 theorem ofK_valuesOnK {m : ℕ} (hm : m ≤ basisSize) (c : Array K) (hc : c.size = 2 ^ m) {first p : ℕ}

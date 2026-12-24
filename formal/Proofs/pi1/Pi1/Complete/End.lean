@@ -2,7 +2,11 @@
 module
 
 public import Pi1.Complete.Experiment
-public import Membership.Completeness.End
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
+public import PcsUse.Chain
+public import PcsUse.Honest
 
 /-!
 # π1-rec4's completeness from its parts
@@ -60,7 +64,7 @@ theorem completeness_le (C : Nat) (ε : Nat → ℚ) (hε : ∀ Q, 0 ≤ ε Q) (
         (fun outcome ↦ outcome.1.Valid deployment ∧ outcome.2 = false) ≤ boundOf ε C Q := by
   by_cases hQs : Q < 2 ^ 200
   swap
-  · refine (Membership.Completeness.Pr_run_le_one _ _).trans ?_
+  · refine (PcsUse.Honest.Pr_run_le_one _ _).trans ?_
     have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQs
     have h1 : (1 : ℚ) ≤ 3 * LeanPcs.completenessBound (Q + C) := by
       unfold LeanPcs.completenessBound

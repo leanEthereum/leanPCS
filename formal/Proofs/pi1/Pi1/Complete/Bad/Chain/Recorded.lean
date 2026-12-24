@@ -1,5 +1,5 @@
 -- New here: the forward calls a run of coins and forward calls makes are edges of its final edges (after
--- `Membership.Completeness.bridge`).
+-- `PcsUse.Honest.bridge`).
 module
 
 public import Pi1.Complete.Residual
@@ -7,8 +7,8 @@ public import Pi1.Complete.Residual
 /-!
 # The honest run's forward calls are recorded
 
-A computation of coins and forward calls (`Membership.Completeness.FComp`) run against the lazily sampled permutation
-is its run at any function `g` agreeing with the final edges (`Membership.Completeness.bridge`). Its **forward inputs
+A computation of coins and forward calls (`PcsUse.Honest.FComp`) run against the lazily sampled permutation
+is its run at any function `g` agreeing with the final edges (`PcsUse.Honest.bridge`). Its **forward inputs
 at `g`** (`fwdLog g c t`: the points `π` is called at along that run, its coins off the tape `t`) are moreover all
 answered by the final edges with `g`'s values (**`bridge_log`**). They compose along sequencing (`fwdLog_bind`).
 
@@ -26,7 +26,7 @@ namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanVM.Semantics
 open LeanVM.Parameters Spec Spec.Pi1 Security.Pi1
-open Membership.Completeness (FComp FQuery fixedH evalAt embed fwdF evalAt_bind evalAt_fwdF embed_pure embed_bind)
+open PcsUse.Honest (FComp FQuery fixedH evalAt embed fwdF evalAt_bind evalAt_fwdF embed_pure embed_bind)
 
 /-! ## Forward inputs -/
 
@@ -95,9 +95,9 @@ theorem bridge_log {α : Type} (g : KeccakState → KeccakState) :
     subst hr
     exact ⟨[], rfl, fun x hx ↦ by simp [fwdLog] at hx⟩
   | .query (.coin n) k, E, r, hr, hg => by
-    have e : Rpm.toOracleComp (embed (Rpm.Free.query (FQuery.coin n) k)) =
+    have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.coin n) k)) =
         liftM (Common.RandomPermutationOracles.query (.inl n)) >>= fun u ↦ Rpm.toOracleComp (embed (k u)) := by
-      rw [Membership.Completeness.toOracleComp_embed_query]; rfl
+      rw [PcsUse.Honest.toOracleComp_embed_query]; rfl
     rw [e] at hr
     simp only [simulateQ_bind, simulateQ_query,
       OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
@@ -123,17 +123,17 @@ theorem bridge_log {α : Type} (g : KeccakState → KeccakState) :
       rw [hv] at hx'
       exact hlog x hx'
   | .query (.fwd x) k, E, r, hr, hg => by
-    have e : Rpm.toOracleComp (embed (Rpm.Free.query (FQuery.fwd x) k)) =
+    have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.fwd x) k)) =
         liftM (Common.RandomPermutationOracles.query (.inr (.forward x))) >>= fun u ↦
           Rpm.toOracleComp (embed (k u)) := by
-      rw [Membership.Completeness.toOracleComp_embed_query]; rfl
+      rw [PcsUse.Honest.toOracleComp_embed_query]; rfl
     rw [e] at hr
     simp only [simulateQ_bind, simulateQ_query,
       OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
       Set.mem_iUnion] at hr
     obtain ⟨s, hs, hr⟩ := hr
     obtain ⟨-, hlook⟩ := LeanPcs.Complete.forward_step x E s hs
-    obtain ⟨hext2, -⟩ := Membership.Completeness.bridge g (k s.1) s.2 r hr
+    obtain ⟨hext2, -⟩ := PcsUse.Honest.bridge g (k s.1) s.2 r hr
     have hx : Common.forwardLookup r.2 x = some s.1 := hext2 x s.1 hlook
     have hgx : g x = s.1 := hg x s.1 hx
     obtain ⟨t, ht, hlog⟩ := bridge_log g (k s.1) s.2 r hr hg
@@ -190,7 +190,7 @@ theorem tail_recorded (deployment : Deployment) (hd : deployment.shape ∈ shape
   have hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
   obtain ⟨cs, hcs⟩ := commit_some_id (shapes_facts _ hd).2.1 g (setupWords deployment.program deployment.shape)
   rw [← embed_setupF] at hp
-  obtain ⟨-, hsev⟩ := Membership.Completeness.bridge g (setupF deployment) [] p hp
+  obtain ⟨-, hsev⟩ := PcsUse.Honest.bridge g (setupF deployment) [] p hp
   have hcost := fun c ↦ (Rpm.queryCostAtMost_permutationCallCost_iff _ _).1 (hQ c)
   have hlen : p.2.length + Q < 2 ^ 255 := by
     have := (shapes_facts _ hd).2.2.1
@@ -213,7 +213,7 @@ theorem tail_recorded (deployment : Deployment) (hd : deployment.shape ∈ shape
     obtain ⟨q, hq, hr⟩ := mem_support_sim_bind hr
     obtain ⟨hext2, -⟩ := LeanPcs.Complete.ext_of_support (hcost c) p.2 hlen q hq
     rw [← embed_tailG] at hr
-    obtain ⟨hext3, -⟩ := Membership.Completeness.bridge g (tailG fwdF deployment c q.1) q.2 r hr
+    obtain ⟨hext3, -⟩ := PcsUse.Honest.bridge g (tailG fwdF deployment c q.1) q.2 r hr
     have hc : c = cs.commitment := by
       have := hsetup q hext2 hext3
       rw [hp1] at this

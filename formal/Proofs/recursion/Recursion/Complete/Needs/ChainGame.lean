@@ -2,7 +2,11 @@ module
 
 public import Recursion.Complete.Needs.ChainV
 public import Recursion.Complete.Needs.Bound
-public import Membership.Completeness.Hits
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
+public import PcsUse.Chain
+public import PcsUse.Honest
 
 /-!
 # The staged experiment's chain events in its record
@@ -22,8 +26,8 @@ open Security.Frame (recorded)
 open Security.Recursion
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf chalOf length_stateOf)
-open Membership.Completeness (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
+open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
+open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 
 /-- **A value or a stop, then a staged computation, recorded.** -/
 theorem alwaysR_someOr_bind {ε α β : Type} (x : Rpm.Comp (Option α)) (e : ε) {f : α → ExceptT ε Rpm.Comp β}
@@ -203,7 +207,7 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
   set L := b.2.2.1.openings.map Prod.fst ++ ((((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip
       [pw, ps, pq]).map Prod.fst
   have hS : (Frame.pcsStatement L).length = 40 :=
-    Membership.Completeness.pcsStatement_length (fun x ↦ keccakF1600 x) L
+    PcsUse.Honest.pcsStatement_length (fun x ↦ keccakF1600 x) L
   change Frame.piopInput (Frame.proofFrame (claimOf b.2.1) (Frame.pcsStatement L) r2.2.data) = some input at hin
   rw [(frame_parse32 hk32 hm32 hkz hS).1] at hin
   obtain rfl := Option.some.inj hin

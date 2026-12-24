@@ -4,6 +4,9 @@ public import Base.Field.F64
 public import Base.Heap.Cantor
 public import Base.Kc3.Cantor
 public import Base.Kc3.Protocol
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
 public import Base.Keccak.Bytes
 public import Base.Rpm.Weight
 

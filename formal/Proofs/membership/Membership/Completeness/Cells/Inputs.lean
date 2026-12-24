@@ -24,7 +24,7 @@ set_option linter.unusedSectionVars false
 
 namespace Membership.Completeness.Honest
 
-open Spec.Membership Membership.F0
+open Spec.Membership Membership.F0 Base.Ntt
 
 theorem mapRange_getD {α : Type} (f : ℕ → α) (n t : ℕ) (d : α) (ht : t < n) :
     ((List.range n).map f).getD t d = f t := by

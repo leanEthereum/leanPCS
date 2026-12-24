@@ -27,7 +27,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code
-open Membership.Completeness.Novel (nov basisAt)
+open Base.Novel (nov basisAt)
 
 /-! ## The digits -/
 

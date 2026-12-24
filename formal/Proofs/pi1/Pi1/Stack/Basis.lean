@@ -5,7 +5,8 @@
 module
 
 public import Pi1.Stack.Setup
-public import Membership.Claims.Ntt
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
 
 /-!
 # The basis-`B` coefficients interpolate their values
@@ -15,7 +16,7 @@ coefficients (`Spec.Pi1.bCoefficients`: the additive transform to novel coeffici
 `v_x` at `ω_x` (`basisValue`). With `y_l = S^l(ω_x) = ω_(x >> l)` (`iterate_point`), `basisValue c r x` is
 `Σ_k c_k Π_l (k_l ? y_l : 1 + y_l)` (`mleK_eq`); subset-sum stage `l` turns factor `l` from `(y, 1 + y)` into
 `(y, 1)` (`stage_gv`), so after the `r` stages the sum is the novel-basis polynomial `Σ_j d_j X_j(ω_x)` of the novel
-coefficients `d`, which is `v_x` (`Membership.Claims.Ntt.values_getD_K`, `values_coefficients_K`).
+coefficients `d`, which is `v_x` (`Base.Ntt.values_getD_K`, `values_coefficients_K`).
 
 `Spec.Pi1.point` (the univariate verifier's basis of 32 vectors) agrees with `Spec.Membership.point` (the transform's,
 36) below `2^32` (`point_eq_membership`).
@@ -269,16 +270,16 @@ theorem stages_gv (r : ℕ) (d : Array K) (hd : d.size = 2 ^ r) : ∀ j ≤ r, �
 
 theorem bCoefficients_size (r : ℕ) (v : Array K) : (Spec.Pi1.bCoefficients r v).size = v.size := by
   rw [Spec.Pi1.bCoefficients, subsetSums_eq, foldl_ssStage_size, Spec.Pi1.novelCoefficients,
-    Membership.Claims.Ntt.coefficients_size]
+    Base.Ntt.coefficients_size]
 
 /-- **The basis-`B` coefficients interpolate their values**: at `r ≤ 31`, the column of `2^r` values `v` committed as
 its basis-`B` coefficients reads back `v_x` at `ω_x`, `x < 2^r`. -/
 theorem basisValue_bCoefficients {r : ℕ} (hr : r ≤ 31) (v : Array K) (hv : v.size = 2 ^ r) {x : ℕ}
     (hx : x < 2 ^ r) : basisValue (Spec.Pi1.bCoefficients r v) r x = v.getD x 0 := by
   have hr36 : r ≤ Spec.Membership.basisSize := by unfold Spec.Membership.basisSize; omega
-  have hB : Membership.Claims.Ntt.CantorUpTo r := Membership.Claims.Ntt.cantorUpTo hr36
+  have hB : Base.Ntt.CantorUpTo r := Base.Ntt.cantorUpTo hr36
   set d := Spec.Membership.coefficients r 0 v with hd_def
-  have hd : d.size = 2 ^ r := by rw [hd_def, Membership.Claims.Ntt.coefficients_size, hv]
+  have hd : d.size = 2 ^ r := by rw [hd_def, Base.Ntt.coefficients_size, hv]
   -- The digits `y_l = ω_(x >> l) = S^l(ω_x)`.
   set y : ℕ → K := fun l ↦ Spec.Membership.sMap^[l] (Spec.Membership.point x) with hy
   have hpts : ∀ l < r, ((List.range r).map fun l ↦ Spec.Pi1.point (x >>> l)).getD l 0 = y l := by
@@ -288,7 +289,7 @@ theorem basisValue_bCoefficients {r : ℕ} (hr : r ≤ 31) (v : Array K) (hv : v
     dsimp only
     rw [point_eq_membership (lt_of_le_of_lt (Nat.div_le_self _ _)
         (lt_of_lt_of_le hx (Nat.pow_le_pow_right (by norm_num) (by omega)))),
-      Membership.Claims.Ntt.iterate_point hB hr36 hx hl.le]
+      Base.Ntt.iterate_point hB hr36 hx hl.le]
   have hlen : ((List.range r).map fun l ↦ Spec.Pi1.point (x >>> l)).length = r := by simp
   have hbc : Spec.Pi1.bCoefficients r v = (List.range r).foldl ssStage d := rfl
   -- `basisValue` is `gv` with the basis-`B` factors.
@@ -302,8 +303,8 @@ theorem basisValue_bCoefficients {r : ℕ} (hr : r ≤ 31) (v : Array K) (hv : v
   -- The turned factors are the novel basis's: `1 + y + y = 1`.
   have h2 : ∀ k ∈ range (2 ^ r), d.getD k 0 * ∏ l ∈ range r,
       conv r (fun l b ↦ if b then y l else 1 + y l) l (k.testBit l) =
-        Membership.Claims.Ntt.X r k (0 + Spec.Membership.point x) * d.getD k 0 := fun k _ ↦ by
-    rw [mul_comm, zero_add, Membership.Claims.Ntt.X]
+        Base.Ntt.X r k (0 + Spec.Membership.point x) * d.getD k 0 := fun k _ ↦ by
+    rw [mul_comm, zero_add, Base.Ntt.X]
     congr 1
     refine Finset.prod_congr rfl fun l hl ↦ ?_
     have hl' : l < r := Finset.mem_range.mp hl
@@ -311,8 +312,8 @@ theorem basisValue_bCoefficients {r : ℕ} (hr : r ≤ 31) (v : Array K) (hv : v
     · simp only [conv, hl', ↓reduceIte, Bool.false_eq_true]
       rw [add_assoc, CharTwo.add_self_eq_zero, add_zero]
     · simp [conv, hl', hy]
-  rw [Finset.sum_congr rfl h2, ← Membership.Claims.Ntt.values_getD_K hB hr36 0 d hd hx, hd_def,
-    Membership.Claims.Ntt.values_coefficients_K r 0 v hv]
+  rw [Finset.sum_congr rfl h2, ← Base.Ntt.values_getD_K hB hr36 0 d hd hx, hd_def,
+    Base.Ntt.values_coefficients_K r 0 v hv]
 
 /-! ## The setup's words read back -/
 

@@ -9,7 +9,7 @@ public import Membership.Completeness.Hits
 # The deployed prover's degenerate challenges in the transcript
 
 The membership chain's challenges and the out-of-domain points' coordinates are Keccak-256 answers of the transcript
-(`Membership.Soundness.KRun`), each read by `chalOf`. **`kRun_bad`**: such an answer whose challenge lies in a fixed set
+(`PcsUse.Chain.KRun`), each read by `chalOf`. **`kRun_bad`**: such an answer whose challenge lies in a fixed set
 `S` is a capacity collision or a fresh answer in `fixedBad S` (`PcsUse.fresh_le` bounds those), at most
 `|S| · 2^128` digests (`card_fixedBad_le`). In a game, recorded:
 
@@ -30,7 +30,8 @@ open PcsUse (Always BadSet FreshBad answersOf)
 open Security.Frame (recorded)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320 inK)
-open Membership.Soundness (KRun chalOf stateOf pend)
+open Membership.Soundness (pend)
+open PcsUse.Chain (KRun chalOf stateOf)
 
 /-! ## A challenge in a fixed set -/
 
@@ -96,7 +97,7 @@ theorem always_recorded_oodPointWith (shape : LeanPcs.Shape) (root : Digest320) 
   unfold LeanPcs.oodPointWith
   refine always_recorded_mapM (fun z T ↦ ∃ x d, KRun T x d ∧ z = chalOf d)
     (fun _ _ _ h ⟨x, d, hr, he⟩ ↦ ⟨x, d, hr.mono h, he⟩) _ (fun b ↦ ?_) _
-  refine PcsUse.always_recorded_bind (Membership.Soundness.always_recorded_keccak _) fun p ⟨d, hd, he⟩ ↦ ?_
+  refine PcsUse.always_recorded_bind (PcsUse.Chain.always_recorded_keccak _) fun p ⟨d, hd, he⟩ ↦ ?_
   rw [PcsUse.recorded_pure]
   refine ⟨_, d, hd.mono fun e he' ↦ by rw [List.append_nil]; exact he', ?_⟩
   rw [he]
@@ -125,7 +126,7 @@ theorem always_recorded_sampleWith' (chain : Chain) :
       ∃ d, KRun (LeanPcs.commitQueries p.2) (chain.state ++ pend chain.pending) d ∧
         p.1 = (chalOf d, ⟨stateOf d, []⟩) := by
   rw [Completeness.sampleWith_eq, PcsUse.recorded_map]
-  exact PcsUse.always_map ((Membership.Soundness.always_recorded_keccak _).mono fun p ⟨d, hd, he⟩ ↦
+  exact PcsUse.always_map ((PcsUse.Chain.always_recorded_keccak _).mono fun p ⟨d, hd, he⟩ ↦
     ⟨d, hd, by rw [he]; rfl⟩)
 
 /-- **The verifier's claims computed in a game**, on a stream of eleven scalars: `claimsAt` at its challenges, `s`

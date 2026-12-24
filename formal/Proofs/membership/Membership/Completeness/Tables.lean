@@ -28,7 +28,8 @@ open Finset Polynomial
 namespace Membership.Completeness
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.Claims (cubeIdx cubeIdx_lt ofFn_getD)
+open Membership.Claims (ofFn_getD)
+open Base.Ntt (cubeIdx cubeIdx_lt)
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.membership
 
@@ -86,7 +87,7 @@ theorem cols_snd_getD (cells padding : Array K) {j : ℕ} (hj : j < 2 ^ 23) :
 /-- `coefficients 23 0` interpolates on `T'`: its polynomial at `B(p)` is entry `p`. -/
 theorem tablePoly_coefficients23 (v : Array K) (hv : v.size = 2 ^ 23) {p : ℕ} (hp : p < 2 ^ 23) :
     (tablePoly (tab (m := 23) (coefficients 23 0 v))).eval (point p) = v.getD p 0 := by
-  have h := Membership.Claims.Ntt.tablePoly_coefficients (Membership.Claims.Ntt.cantorUpTo (by decide))
+  have h := Membership.Claims.Ntt.tablePoly_coefficients (Base.Ntt.cantorUpTo (by decide))
     (by decide) 0 v hv hp
   rwa [zero_add] at h
 
@@ -98,7 +99,7 @@ theorem cells_msg₁ (cells padding : Array K) :
   have hR := Membership.F0.rowIdx_lt r
   have h0 : (r : K) = point (2 * Membership.F0.rowIdx r) := (Membership.F0.point_rowIdx r).symm
   have h1 : (r : K) + 1 = point (2 * Membership.F0.rowIdx r + 1) := by
-    rw [Membership.F0.point_two_mul_add_one, h0]
+    rw [Base.Ntt.point_two_mul_add_one, h0]
   have hu0 := tablePoly_coefficients23 _ (cols_fst_size cells padding) (p := 2 * Membership.F0.rowIdx r) (by omega)
   have hu1 := tablePoly_coefficients23 _ (cols_fst_size cells padding) (p := 2 * Membership.F0.rowIdx r + 1)
     (by omega)
@@ -160,7 +161,7 @@ theorem wWords_eq (u v : Array K) (maskLow maskHigh : ℕ → Array K) :
   unfold wWords; rfl
 
 theorem coefficients23_size (v : Array K) (hv : v.size = 2 ^ 23) : (coefficients 23 0 v).size = 2 ^ 23 := by
-  rw [Membership.Claims.Ntt.coefficients_size, hv]
+  rw [Base.Ntt.coefficients_size, hv]
 
 theorem readW_fst (W : Vector K (2 ^ 26)) :
     (Membership.Claims.readW Membership.F0.wiring W).1 =
@@ -178,13 +179,13 @@ theorem readW_wWords (u v : Array K) (hu : u.size = 2 ^ 23) (hv : v.size = 2 ^ 2
   have hu' : Membership.Claims.uTab (wWords u v maskLow maskHigh) = tab (m := 23) (coefficients 23 0 u) := by
     funext b
     unfold Membership.Claims.uTab tab
-    rw [hW, Membership.Claims.cubeIdx_snoc]
+    rw [hW, Base.Ntt.cubeIdx_snoc]
     simp only [Bool.false_eq_true, ↓reduceIte, add_zero, Array.getD_eq_getD_getElem?]
     rw [Array.getElem?_append_left (by rw [hcu]; exact cubeIdx_lt b)]
   have hv' : Membership.Claims.vTab (wWords u v maskLow maskHigh) = tab (m := 23) (coefficients 23 0 v) := by
     funext b
     unfold Membership.Claims.vTab tab
-    rw [hW, Membership.Claims.cubeIdx_snoc]
+    rw [hW, Base.Ntt.cubeIdx_snoc]
     simp only [↓reduceIte, Array.getD_eq_getD_getElem?]
     rw [Array.getElem?_append_right (by rw [hcu]; omega), hcu, Nat.add_sub_cancel]
   rw [readW_fst, hu', hv']
@@ -292,15 +293,15 @@ theorem tablePoly_single {m : ℕ} (e : E) :
     tablePoly (fun b : Fin m → Bool ↦ if cubeIdx b = 0 then e else 0) = C e := by
   unfold tablePoly
   rw [Finset.sum_eq_single (fun _ ↦ false)]
-  · have h0 : cubeIdx (fun _ : Fin m ↦ false) = 0 := by simp [Membership.Claims.cubeIdx]
+  · have h0 : cubeIdx (fun _ : Fin m ↦ false) = 0 := by simp [Base.Ntt.cubeIdx]
     simp [h0]
   · intro b _ hb
     have : cubeIdx b ≠ 0 := by
       intro h0
       apply hb
-      rw [← Membership.Claims.bitsOf_cubeIdx b, h0]
+      rw [← Base.Ntt.bitsOf_cubeIdx b, h0]
       funext k
-      simp [Membership.F0.bitsOf]
+      simp [Base.Ntt.bitsOf]
     simp [this]
   · intro h; exact absurd (Finset.mem_univ _) h
 

@@ -15,7 +15,7 @@ values on `V_m` (`hPoly_eval_omega`); its top coefficient is their sum over `V_m
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Membership.Completeness.Novel
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Membership.Completeness.Novel Base.Novel
 
 /-! ## Sums over `V_m` -/
 
@@ -108,7 +108,7 @@ theorem hCOf_eq (c : Circuit) (w : Array K) (α γ : E) :
   limbwise_coefficients _ _ _ (hValues_size _ _ _ _)
 
 theorem hCOf_size (c : Circuit) (w : Array K) (α γ : E) : (hCOf c w α γ).size = 2 ^ c.logN := by
-  rw [hCOf_eq, Membership.Claims.Ntt.coefficients_size, hValues_size]
+  rw [hCOf_eq, Base.Ntt.coefficients_size, hValues_size]
 
 /-- **`h`'s polynomial takes `h`'s values on `V_m`.** -/
 theorem hPoly_eval_omega {c : Circuit} (S : Shape c) (w : Array K) (α γ : E) {i : Nat} (hi : i < 2 ^ c.logN) :

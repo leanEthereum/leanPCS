@@ -16,7 +16,7 @@ public import Pi2.Piop.S32
 namespace Pi2.Complete.Alg
 
 open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound
-open Membership.Claims.Ntt (chain_getD iterate_betaAt cantorUpTo)
+open Base.Ntt (chain_getD iterate_betaAt cantorUpTo)
 
 /-- **The numerator** `num = D h + w (α + σ) + P (α + X)` of `q`. -/
 noncomputable def numPoly (c : Circuit) (wP σP hP : E[X]) (α : E) (gammas : Nat → E) : E[X] :=
@@ -34,7 +34,7 @@ theorem kE_dPoint_xor (m i k : Nat) : kE (dPoint m (i ^^^ k)) = kE (dPoint m i) 
 where
   point_xor_pi2 (a b : Nat) : point (a ^^^ b) = point a + point b := by
     rw [← membership_point_eq, ← membership_point_eq, ← membership_point_eq]
-    exact Membership.Completeness.Honest.point_xor a b
+    exact Base.Novel.point_xor a b
 
 theorem foldl_add_sum {M ι : Type} [AddCommMonoid M] (f : ι → M) : ∀ (l : List ι) (a : M),
     l.foldl (fun s p ↦ s + f p) a = a + (l.map f).sum

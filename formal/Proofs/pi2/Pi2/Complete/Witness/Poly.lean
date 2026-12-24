@@ -26,8 +26,8 @@ theorem valueAt_subsetSums (m : ℕ) (h36 : m ≤ extBasis) (vals : Array K) (hv
     (hi : i < 2 ^ m) :
     valueAt m (subsetSums m (Spec.Membership.coefficients m 0 vals)).toList i = vals.getD i 0 := by
   set co := Spec.Membership.coefficients m 0 vals with hco
-  have hcs : co.size = 2 ^ m := by rw [hco, Membership.Claims.Ntt.coefficients_size, hvs]
-  have hB : Membership.Claims.Ntt.CantorUpTo m := Membership.Claims.Ntt.cantorUpTo h36
+  have hcs : co.size = 2 ^ m := by rw [hco, Base.Ntt.coefficients_size, hvs]
+  have hB : Base.Ntt.CantorUpTo m := Base.Ntt.cantorUpTo h36
   have hw : ∀ k < 2 ^ m, (subsetSums m co).toList.getD k 0 = ssF m (fun q ↦ co.getD q 0) k := by
     intro k hk
     rw [← Pi2.Circuit.arr_getD_toList]
@@ -37,15 +37,15 @@ theorem valueAt_subsetSums (m : ℕ) (h36 : m ≤ extBasis) (vals : Array K) (hv
     rw [← bSum_subsetSumsF d m]
     unfold valueAt bBasis
     exact sum_congr rfl fun k hk ↦ by rw [hw k (mem_range.mp hk)]
-  have hv := Membership.Claims.Ntt.values_getD_K hB h36 0 co hcs hi
-  rw [hco, Membership.Claims.Ntt.values_coefficients_K m 0 vals hvs, ← hco] at hv
+  have hv := Base.Ntt.values_getD_K hB h36 0 co hcs hi
+  rw [hco, Base.Ntt.values_coefficients_K m 0 vals hvs, ← hco] at hv
   rw [hval, hv]
   refine sum_congr rfl fun j _ ↦ ?_
   rw [mul_comm]
   congr 1
-  unfold Membership.Claims.Ntt.X nBasis
+  unfold Base.Ntt.X nBasis
   refine prod_congr rfl fun l hl ↦ ?_
-  rw [zero_add, Membership.Claims.Ntt.iterate_point hB h36 hi (mem_range.mp hl).le, membership_point_eq]
+  rw [zero_add, Base.Ntt.iterate_point hB h36 hi (mem_range.mp hl).le, membership_point_eq]
   simp only [d, Nat.shiftRight_eq_div_pow]
 
 /-- **The witness's polynomial takes its words on `V_m`.** -/

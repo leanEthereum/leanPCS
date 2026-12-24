@@ -6,6 +6,7 @@ module
 
 public import Membership.Completeness.Quotient.Novel
 public import Spec.Membership.Prover
+public import Base.Ntt.Novel
 
 /-!
 # The transforms as novel-basis polynomials, and the quotient's coset
@@ -28,101 +29,20 @@ open Finset Polynomial QuotientSecurity
 
 namespace Membership.Completeness.Honest
 
+open Base.Novel
+
 open LeanVM.Parameters Spec.Membership
-open Membership.Completeness.Novel
-open Membership.Claims (cubeIdx)
+open Membership.Completeness.Novel Base.Novel
+open Base.Ntt (cubeIdx)
 
 /-! ## `ofK` -/
 
 theorem ofK_eq (a : K) : ofK a = algebraMap K E a := rfl
 
-theorem ofK_sq (x : K) : ofK (QuotientSecurity.sq x) = QuotientSecurity.sq (ofK x) := by
-  simp only [QuotientSecurity.sq, ofK_add, ofK_mul]
-
-theorem ofK_sq_iterate (k : ℕ) (x : K) : ofK (QuotientSecurity.sq^[k] x) = QuotientSecurity.sq^[k] (ofK x) := by
-  induction k generalizing x with
-  | zero => rfl
-  | succ k ih =>
-    rw [Function.iterate_succ_apply, Function.iterate_succ_apply, ih, ofK_sq]
-
 theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) : ofK (∑ i ∈ s, f i) = ∑ i ∈ s, ofK (f i) :=
   map_sum (algebraMap K E) f s
 
-/-- A polynomial over `K`, read over `E`, at a point of `K`. -/
-theorem map_eval_ofK (p : K[X]) (x : K) : (p.map (algebraMap K E)).eval (ofK x) = ofK (p.eval x) :=
-  Membership.F1.mapE_eval p x
-
-/-- A novel-basis polynomial over `K`, read over `E`. -/
-theorem map_nov (k : ℕ) (f : ℕ → K) :
-    (nov 0 k f).map (algebraMap K E) = nov 0 k (fun j => algebraMap K E (f j)) := by
-  unfold nov basisAt
-  rw [Polynomial.map_sum]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [Polynomial.map_mul, Polynomial.map_C, Polynomial.map_prod]
-  congr 1
-  refine Finset.prod_congr rfl fun i _ => ?_
-  split_ifs
-  · exact Membership.Claims.map_digitPoly _
-  · exact Polynomial.map_one _
-
 /-! ## The polynomials at points -/
-
-/-- `nov 0 m f` at a point of `K`. -/
-theorem nov_eval_K (m : ℕ) (f : ℕ → K) (x : K) :
-    (nov 0 m f).eval x = ∑ j ∈ range (2 ^ m), Membership.Claims.Ntt.X m j x * f j := by
-  unfold nov basisAt
-  rw [eval_finsetSum]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [eval_mul, eval_C, eval_prod, mul_comm (f j)]
-  congr 1
-  unfold Membership.Claims.Ntt.X
-  refine Finset.prod_congr rfl fun t _ => ?_
-  split_ifs
-  · rw [zero_add, digitPoly_eval, ← Membership.Claims.Ntt.S_eq_sq]
-  · exact eval_one
-
-/-- `nov 0 m f` over `E` at a point of `K`. -/
-theorem nov_eval_ofK (m : ℕ) (f : ℕ → E) (x : K) :
-    (nov 0 m f).eval (ofK x) = ∑ j ∈ range (2 ^ m), ofK (Membership.Claims.Ntt.X m j x) * f j := by
-  unfold nov basisAt
-  rw [eval_finsetSum]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [eval_mul, eval_C, eval_prod, mul_comm (f j)]
-  congr 1
-  unfold Membership.Claims.Ntt.X
-  rw [Membership.Claims.ofK_prod]
-  refine Finset.prod_congr rfl fun t _ => ?_
-  split_ifs
-  · rw [zero_add, digitPoly_eval, ← ofK_sq_iterate, ← Membership.Claims.Ntt.S_eq_sq]
-  · rw [eval_one, ofK_one]
-
-/-- **`values` over `K`**: entry `p` is `nov 0 m c` at `o + B(p)`. -/
-theorem values_getD_nov_K {m : ℕ} (hm : m ≤ basisSize) (o : K) (c : Array K) (hc : c.size = 2 ^ m) {p : ℕ}
-    (hp : p < 2 ^ m) : (values m o c).getD p 0 = (nov 0 m fun j => c.getD j 0).eval (o + point p) := by
-  rw [Membership.Claims.Ntt.values_getD_K (Membership.Claims.Ntt.cantorUpTo hm) hm o c hc hp, nov_eval_K]
-
-/-- **`values` over `E`**: entry `p` is `nov 0 m c` at `o + B(p)`. -/
-theorem values_getD_nov_E {m : ℕ} (hm : m ≤ basisSize) (o : K) (c : Array E) (hc : c.size = 2 ^ m) {p : ℕ}
-    (hp : p < 2 ^ m) : (values m o c).getD p 0 = (nov 0 m fun j => c.getD j 0).eval (ofK (o + point p)) := by
-  rw [Membership.Claims.Ntt.values_getD_E (Membership.Claims.Ntt.cantorUpTo hm) hm o c hc hp, nov_eval_ofK]
-
-/-- **`coefficients` over `K` interpolates.** -/
-theorem nov_coefficients_K {m : ℕ} (hm : m ≤ basisSize) (o : K) (v : Array K) (hv : v.size = 2 ^ m) {p : ℕ}
-    (hp : p < 2 ^ m) : (nov 0 m fun j => (coefficients m o v).getD j 0).eval (o + point p) = v.getD p 0 := by
-  rw [← values_getD_nov_K hm o (coefficients m o v) (by rw [Membership.Claims.Ntt.coefficients_size, hv]) hp,
-    Membership.Claims.Ntt.values_coefficients_K m o v hv]
-
-/-- **`coefficients` over `E` interpolates.** -/
-theorem nov_coefficients_E {m : ℕ} (hm : m ≤ basisSize) (o : K) (v : Array E) (hv : v.size = 2 ^ m) {p : ℕ}
-    (hp : p < 2 ^ m) :
-    (nov 0 m fun j => (coefficients m o v).getD j 0).eval (ofK (o + point p)) = v.getD p 0 := by
-  rw [← values_getD_nov_E hm o (coefficients m o v) (by rw [Membership.Claims.Ntt.coefficients_size, hv]) hp,
-    Membership.Claims.Ntt.values_coefficients_E m o v hv]
-
-theorem getD_ofFn {α : Type} {n : ℕ} (f : Fin n → α) {i : ℕ} (h : i < n) (d : α) :
-    (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
-  simp [h]
 
 theorem getD_ge {A : Type} (a : Array A) (d : A) {j : ℕ} (h : a.size ≤ j) : a.getD j d = d := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
@@ -148,22 +68,6 @@ theorem ofFn_coefficients_E (k : ℕ) (hk : k = 23) (f : ℕ → E) {p : ℕ} (h
 /-- The coset's point `i`. -/
 def xc (i : ℕ) : K := cosetOffset 24 + point i
 
-theorem point_xor (a b : ℕ) : point (a ^^^ b) = point a + point b := by
-  rw [Membership.Claims.Ntt.point_eq_sum, Membership.Claims.Ntt.point_eq_sum, Membership.Claims.Ntt.point_eq_sum,
-    ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl fun t _ => ?_
-  rw [Nat.testBit_xor]
-  cases a.testBit t <;> cases b.testBit t <;> simp [CharTwo.add_self_eq_zero]
-
-theorem point_one : point 1 = (1 : K) := by
-  have h := Membership.F0.point_two_mul_add_one 0
-  rw [mul_zero, Membership.Claims.point_zero, zero_add] at h
-  exact h
-
-/-- `B(i ⊕ 1) = B(i) + 1`. -/
-theorem point_xor_one (i : ℕ) : point (i ^^^ 1) = point i + 1 := by
-  rw [point_xor, point_one]
-
 theorem xor_one_lt {i n : ℕ} (hi : i < 2 ^ n) (hn : 1 ≤ n) : i ^^^ 1 < 2 ^ n :=
   Nat.xor_lt_two_pow hi (lt_of_lt_of_le (by norm_num) (Nat.pow_le_pow_right (by norm_num) hn))
 
@@ -182,9 +86,9 @@ theorem coset_ext24 {p q : E[X]} (hp : p.natDegree < 2 ^ 24) (hq : q.natDegree <
 theorem iterate_coset {k i : ℕ} (hk : k ≤ 24) (hi : i < 2 ^ 24) :
     QuotientSecurity.sq^[k] (xc i) = betaAt (24 - k) + point (i / 2 ^ k) := by
   unfold xc cosetOffset
-  rw [sq_iterate_add, ← Membership.Claims.Ntt.S_eq_sq,
-    Membership.Claims.Ntt.iterate_betaAt (Membership.Claims.Ntt.cantorUpTo (N := 25) (by decide)) (by norm_num),
-    ite_eq_left hk, Membership.Claims.Ntt.iterate_point (Membership.Claims.Ntt.cantorUpTo (N := 24) (by decide))
+  rw [sq_iterate_add, ← Base.Ntt.S_eq_sq,
+    Base.Ntt.iterate_betaAt (Base.Ntt.cantorUpTo (N := 25) (by decide)) (by norm_num),
+    ite_eq_left hk, Base.Ntt.iterate_point (Base.Ntt.cantorUpTo (N := 24) (by decide))
       (by decide) hi hk]
 
 /-- **`w₂₃` does not vanish on the coset.** -/
@@ -194,14 +98,14 @@ theorem w23_coset_ne {i : ℕ} (hi : i < 2 ^ 24) : QuotientSecurity.sq^[23] (xc 
   have e := Membership.F0.point_add_two_pow (k := 1) (by decide) hq
   intro h0
   have h1 : point (i / 2 ^ 23 + 2 ^ 1) = point 0 := by
-    rw [e, Membership.Claims.point_zero, add_comm]
+    rw [e, Base.Ntt.point_zero, add_comm]
     exact h0
   have := Membership.F0.point_injOn (by omega) (by norm_num) h1
   omega
 
 /-- **`w₂₄` is `1` on the coset.** -/
 theorem w24_coset {i : ℕ} (hi : i < 2 ^ 24) : QuotientSecurity.sq^[24] (xc i) = 1 := by
-  rw [iterate_coset le_rfl hi, Nat.div_eq_of_lt hi, Membership.Claims.point_zero, add_zero]
+  rw [iterate_coset le_rfl hi, Nat.div_eq_of_lt hi, Base.Ntt.point_zero, add_zero]
   exact Membership.F0.cB.zero
 
 theorem digit24_coset {i : ℕ} (hi : i < 2 ^ 24) : (digitPoly 24 : E[X]).eval (ofK (xc i)) = 1 := by
@@ -266,11 +170,11 @@ theorem cubeIdx_ones (m : ℕ) : cubeIdx (fun _ : Fin m => true) = 2 ^ m - 1 := 
   intro i
   rw [Nat.testBit_two_pow_sub_one]
   by_cases hi : i < m
-  · have h := Membership.Claims.testBit_cubeIdx (fun _ : Fin m => true) ⟨i, hi⟩
+  · have h := Base.Ntt.testBit_cubeIdx (fun _ : Fin m => true) ⟨i, hi⟩
     simp only at h
     rw [h]
     simp [hi]
-  · rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le (Membership.Claims.cubeIdx_lt _)
+  · rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le (Base.Ntt.cubeIdx_lt _)
       (Nat.pow_le_pow_right (by norm_num) (not_lt.mp hi)))]
     simp [hi]
 

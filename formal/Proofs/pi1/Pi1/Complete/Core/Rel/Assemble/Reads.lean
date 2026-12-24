@@ -21,7 +21,7 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.AtT
-open Membership.Completeness.Novel (nov nov_congr)
+open Base.Novel (nov nov_congr)
 
 /-! ## The placements name `C2`'s columns -/
 

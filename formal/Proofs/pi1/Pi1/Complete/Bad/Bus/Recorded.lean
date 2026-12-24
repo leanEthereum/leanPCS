@@ -27,7 +27,7 @@ namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
-open Membership.Completeness (FComp FQuery evalAt fixedH fwdF evalAt_bind evalAt_fwdF)
+open PcsUse.Honest (FComp FQuery evalAt fixedH fwdF evalAt_bind evalAt_fwdF)
 
 /-! ## The logging run -/
 

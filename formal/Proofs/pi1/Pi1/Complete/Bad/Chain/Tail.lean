@@ -23,7 +23,7 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open Membership.Completeness (FComp evalAt fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId liftId_pure
+open Membership.Completeness PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId liftId_pure
   liftId_bind)
 
 /-! ## Steps at a function -/
@@ -39,7 +39,7 @@ theorem evalAt_commit (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) 
     (fun x f ↦ evalAt_bind g x f)]
   have h : (fun x ↦ evalAt g (fwdF x)) = fun x ↦ pure (g x) := funext (evalAt_fwdF g)
   rw [h]
-  exact Membership.Completeness.commit_pure g shape w
+  exact PcsUse.Honest.commit_pure g shape w
 
 theorem evalAt_seedOf (g : KeccakState → KeccakState) (shape : Shape) (programIv publicInput : Bytes)
     (f : LeanPcs.Commitment) :

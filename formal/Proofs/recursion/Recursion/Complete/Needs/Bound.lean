@@ -24,7 +24,7 @@ namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
-open Membership.Completeness (mergeE)
+open PcsUse.Honest (mergeE)
 
 /-- **The bound of the honest run's stops and degenerate challenges** at `Q` calls of the adversary: the chain's
 degenerate challenges `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250` and leanPCS's completeness for π2's three openings,

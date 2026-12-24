@@ -23,7 +23,7 @@ namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
-open Membership.Completeness (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
+open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
 /-- **The first call's input of Keccak-256 over a message of at least a block**: its first `136` bytes XORed into
 the zero state's rate. -/

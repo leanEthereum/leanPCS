@@ -26,7 +26,7 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete.Core.Assemble.C1
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code Pi1.Complete.Core.AtT
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-! ## `C1`'s words at a block -/
 
@@ -144,7 +144,7 @@ theorem stackK_c1 (trace : Trace) {col : Column} {v : ℕ}
 /-! ## A `K` column read back at the digits -/
 
 theorem size_novelK (v : ℕ) (vals : Array K) : (novelK v vals).size = 2 ^ v := by
-  simp [novelK, novelCoefficients, Membership.Claims.Ntt.coefficients_size]
+  simp [novelK, novelCoefficients, Base.Ntt.coefficients_size]
 
 /-- **A `K` column of `C1` at the digits of `t`**: when its words are the basis-`B` coefficients of `2^v` values, it
 reads, at the first `v` digits, as the polynomial of the values' novel coefficients at `t`. -/

@@ -22,6 +22,8 @@ public import PcsUse.Cost
 public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
+public import PcsUse.Chain
+public import PcsUse.Honest
 
 /-!
 # PcsUse

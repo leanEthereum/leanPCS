@@ -1,7 +1,10 @@
 module
 
 public import Recursion.Complete.Needs.Calls
-public import Membership.Completeness.Costs
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Chain
+public import PcsUse.Honest
 
 /-!
 # The honest run's calls
@@ -21,9 +24,9 @@ namespace Recursion.Complete
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
-open Membership.Completeness (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
+open Membership.Completeness PcsUse.Honest (someOr mergeE PcsUse.Honest.AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
   costE_mono costE_bind_always alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw)
-open Membership.Soundness (cost_bind cost_pure cost_map cost_mono cost_bind_always)
+open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
 
 /-! ## The channel's calls -/
 
@@ -67,7 +70,7 @@ theorem chanCost_send (b : Bytes) (pin : ℕ) : ChanCost (send (m := Rpm.Comp) b
 theorem chanCost_liftChan {α : Type} (x : Rpm.Comp α) {n : ℕ} (hx : x.QueryCostAtMost Rpm.permutationCallCost n)
     (pin : ℕ) : ChanCost (liftChan x) pin pin n := fun s hs ↦ by
   rw [← bind_pure (liftChan x), run_liftChan_bind]
-  refine ⟨?_, always_bind (Membership.Soundness.always_true _) fun _ _ p hp ↦ by cases hp; exact hs⟩
+  refine ⟨?_, always_bind (PcsUse.Chain.always_true _) fun _ _ p hp ↦ by cases hp; exact hs⟩
   rw [← Nat.add_zero n]
   exact cost_bind hx fun _ ↦ cost_pure _ 0
 
@@ -334,12 +337,12 @@ def PreOk (b : B0) : Prop := Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some
 theorem alwaysOk_pre0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (pre0 d program adversary) PreOk := by
   unfold pre0
-  refine alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun s _ ↦ ?_
+  refine alwaysOk_bind (alwaysOk_lift _ (PcsUse.Chain.always_true _)) fun s _ ↦ ?_
   match s with
-  | none => exact alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun _ _ ↦ alwaysOk_throw _ _
+  | none => exact alwaysOk_bind (alwaysOk_lift _ (PcsUse.Chain.always_true _)) fun _ _ ↦ alwaysOk_throw _ _
   | some st =>
-    refine alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun choice _ ↦ ?_
-    refine alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun o _ ↦ ?_
+    refine alwaysOk_bind (alwaysOk_lift _ (PcsUse.Chain.always_true _)) fun choice _ ↦ ?_
+    refine alwaysOk_bind (alwaysOk_lift _ (PcsUse.Chain.always_true _)) fun o _ ↦ ?_
     match o with
     | none => exact alwaysOk_throw _ _
     | some pi1 =>

@@ -59,7 +59,7 @@ theorem completeness_of_needsF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha
     refine (PcsUse.Pr_run_mono _ hev).trans ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
     refine add_le_add (hn d hdd program adversary Q hQ hQs) ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
     rw [zero hw ha hnz hp hd hdd program adversary Q hQ hQs, zero_add]
-  · refine (Membership.Completeness.Pr_run_le_one _ _).trans ?_
+  · refine (PcsUse.Honest.Pr_run_le_one _ _).trans ?_
     have h1 := hbig Q (Nat.le_of_not_lt hQs)
     have h2 := PcsUse.Pr_run_nonneg (expT d program adversary)
       (fun o ↦ o.choice.Valid d program ∧ o.pi1Fails = true)

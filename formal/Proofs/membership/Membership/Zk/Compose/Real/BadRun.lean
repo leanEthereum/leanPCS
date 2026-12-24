@@ -37,7 +37,7 @@ open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320 inK)
 open LeanPcs.Prover (Committed)
 open LeanVM.Prover (grindTries)
-open Membership.Soundness (KRun chalOf)
+open PcsUse.Chain (KRun chalOf)
 open Membership.Zk.W (wHides)
 
 -- The deployed index is a large computation: never unfold it.
@@ -102,7 +102,7 @@ theorem good_bind {α β : Type} {L : Rpm.Log} {c : Rpm.Comp α} {f : α → Rpm
 
 theorem good_bind' {α β : Type} {L : Rpm.Log} {c : Rpm.Comp α} {f : α → Rpm.Comp (β × Bool)}
     (hf : ∀ p : α × Rpm.Log, Good (L ++ p.2) (f p.1)) : Good L (c >>= f) :=
-  good_bind (P := fun _ ↦ True) (Membership.Soundness.always_true _) fun p _ ↦ hf p
+  good_bind (P := fun _ ↦ True) (PcsUse.Chain.always_true _) fun p _ ↦ hf p
 
 theorem good_pure {α : Type} {L : Rpm.Log} (a : α) (b : Bool) (h : b = true → Ev (LeanPcs.commitQueries L)) :
     Good L (pure (a, b)) := by
@@ -141,7 +141,7 @@ theorem always_recorded_openBad {shape : LeanPcs.Shape} (hs : shape.Valid) {k : 
           (c.claimAt point) proof).run = none) ∨
       ∃ c', DuplexChal (LeanPcs.commitQueries p.2) c' ∧ inK c' = true := by
   unfold openBad
-  refine PcsUse.always_recorded_bind (Completeness.always_and
+  refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and
     (PcsUse.always_recorded_verifyFoldsH_agree _ _ _ _) (PcsUse.always_recorded_verifyFoldsH hs _ _ _))
     fun p hp ↦ ?_
   obtain ⟨hag, hdup⟩ := hp

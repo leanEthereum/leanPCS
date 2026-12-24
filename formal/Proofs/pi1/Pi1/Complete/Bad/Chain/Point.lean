@@ -24,7 +24,7 @@ set_option linter.unusedSimpArgs false
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open Membership.Completeness (fwdF)
+open PcsUse.Honest (fwdF)
 
 /-- `startAt`'s value: the two commitments made at `g` and the seed. -/
 theorem startAt_some {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}

@@ -28,7 +28,7 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
-open Membership.Soundness (KRun stateOf chalOf prevOf Born stateBad length_stateOf)
+open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf)
 
 variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 

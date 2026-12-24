@@ -27,7 +27,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Values
-open Membership.Completeness.Novel (nov nov_split nov_extend nov_congr nov_zero_fun)
+open Base.Novel (nov nov_split nov_extend nov_congr nov_zero_fun)
 
 /-! ## The chunks' decomposition -/
 

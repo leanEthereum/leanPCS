@@ -1,6 +1,9 @@
 module
 
-public import Membership.Completeness.Opening
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Chain
+public import PcsUse.Honest
 
 /-!
 # One honest opening whose shape the run chooses
@@ -21,7 +24,7 @@ namespace Recursion.Complete
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Always honestVerdict OpeningRejected)
-open Membership.Completeness (someOr mergeE AlwaysE exists_subtype_of_always always_and
+open Membership.Completeness PcsUse.Honest (someOr mergeE PcsUse.Honest.AlwaysE exists_subtype_of_always always_and
   Pr_runFrom_bind_mono_always Pr_runFrom_eq_zero_of_always run_someOr_bind)
 open LeanPcs.Complete (lazy_bind_le lazy_evalK ext_of_support Ext gOf gOf_agrees evalK
   evalK_commit evalK_proveLog evalK_verifyWith qc_simulate fwdOnly_simulate)
@@ -284,7 +287,7 @@ theorem openingGameD_le (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b →
   · exact trivial
   · dsimp only [midH]
     split_ifs with hPb
-    · exact Membership.Soundness.cost_map _ (cmid b hPb c)
+    · exact PcsUse.Chain.cost_map _ (cmid b hPb c)
     · exact trivial
 
 end Game

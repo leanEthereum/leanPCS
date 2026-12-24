@@ -19,7 +19,7 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open PcsUse (FreshBad answersOf)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf chalOf length_stateOf)
+open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
 
 /-- **A state's challenge is its answer's.** -/
 theorem challengeOf_stateOf (d : Digest320) : Pi1.challengeOf (stateOf d) = chalOf d := by

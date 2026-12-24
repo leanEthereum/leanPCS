@@ -27,6 +27,8 @@ open Finset
 
 namespace Membership.F0
 
+open Base.Ntt
+
 open Spec.Membership LeanVM.Parameters
 open Membership.F1 (Cell)
 

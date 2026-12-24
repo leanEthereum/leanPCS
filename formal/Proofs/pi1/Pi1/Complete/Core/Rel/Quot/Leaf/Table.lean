@@ -27,8 +27,8 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
-open Membership.Completeness.Novel (nov natDegree_nov_lt digit_monic digit_natDegree)
-open Membership.Completeness.Honest (getD_ofFn)
+open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree)
+open Base.Novel (getD_ofFn)
 
 /-! ## Forms and fingerprints on polynomials -/
 
@@ -587,7 +587,7 @@ theorem colValue {r : ℕ} (hr : r ≤ basisSize) {columns : Array (Array K)}
     rw [h1, h2]
     unfold memPoly
     rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero',
-      Membership.Completeness.Novel.nov_zero_fun, Polynomial.eval_zero]
+      Base.Novel.nov_zero_fun, Polynomial.eval_zero]
     exact ofK_zero'
 
 /-- **The pieces are the numerator's values over `w_r`.** -/
@@ -677,7 +677,7 @@ theorem honestColumns_eval (trace : Trace) (t : ℕ) (hr : trace.shape.heights.g
     rw [arr_getD_ge (trace.tables.getD t #[]) #[] (by omega)]
     unfold memPoly
     rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero',
-      Membership.Completeness.Novel.nov_zero_fun, Polynomial.eval_zero]
+      Base.Novel.nov_zero_fun, Polynomial.eval_zero]
     exact ofK_zero'.symm
 
 /-- **Table `t`'s leaf numerator vanishes on `V_r`** at its block of a heap with its facts. -/

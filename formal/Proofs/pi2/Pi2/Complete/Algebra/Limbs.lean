@@ -1,7 +1,9 @@
 module
 
 public import Pi2.Complete.Iface
-public import Membership.Completeness.Quotient.Coset
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
 
 /-!
 # The transforms limb by limb
@@ -15,7 +17,7 @@ public import Membership.Completeness.Quotient.Coset
 
 namespace Pi2.Complete.Alg
 
-open LeanVM.Parameters Spec Spec.Pi2 Membership.Claims.Ntt
+open LeanVM.Parameters Spec Spec.Pi2 Membership.Claims.Ntt Base.Ntt
 
 theorem limbOf_add (x y : E) (l : Nat) :
     Membership.limbOf (x + y) l = Membership.limbOf x l + Membership.limbOf y l := by

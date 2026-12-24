@@ -25,7 +25,8 @@ open Finset Polynomial
 namespace Membership.Completeness
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.Claims (cubeIdx cubeIdx_lt ofFn_getD Holds iw)
+open Membership.Claims (ofFn_getD Holds iw)
+open Base.Ntt (cubeIdx cubeIdx_lt)
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.membership
 
@@ -46,7 +47,7 @@ theorem digitsEval_add_smul {m : ℕ} (f g : (Fin m → Bool) → E) (a : E) (w 
 theorem foldl_stepE : ∀ (L : ℕ) (w : Fin L → E) (cur : Array E), cur.size = 2 ^ L →
     ((List.ofFn w).foldl stepE cur).getD 0 0 = digitsEval (fun b : Fin L → Bool ↦ cur.getD (cubeIdx b) 0) w
   | 0, w, cur, _ => by
-    simp [digitsEval, Membership.Claims.cubeIdx]
+    simp [digitsEval, Base.Ntt.cubeIdx]
   | L + 1, w, cur, h => by
     have hs : (stepE cur (w 0)).size = 2 ^ L := by
       unfold stepE; rw [Array.size_ofFn, h, pow_succ]; omega
@@ -56,8 +57,8 @@ theorem foldl_stepE : ∀ (L : ℕ) (w : Fin L → E) (cur : Array E), cur.size 
     funext b
     have hb := cubeIdx_lt b
     unfold stepE
-    rw [ofFn_getD _ (by rw [h, pow_succ]; omega), Membership.Claims.cubeIdx_cons,
-      Membership.Claims.cubeIdx_cons]
+    rw [ofFn_getD _ (by rw [h, pow_succ]; omega), Base.Ntt.cubeIdx_cons,
+      Base.Ntt.cubeIdx_cons]
     simp [Nat.add_comm]
 
 /-- **`novelEval` at the digits `w`** is `digitsEval` of the entries `first + step · j`. -/
@@ -99,7 +100,7 @@ theorem eval_tab (coeffs : Array K) (x : E) :
           (fun k ↦ QuotientSecurity.sq^[(k : ℕ) + 1] x) := by
   show (Polynomial.map (algebraMap K E) (tablePoly (tab (m := 23) coeffs))).eval x = _
   rw [Membership.Claims.map_tablePoly, tablePoly_eval, Membership.Claims.digitsEval_cons]
-  simp only [tab, Membership.Claims.cubeIdx_cons, Fin.val_zero, Function.iterate_zero, id_eq, Fin.val_succ,
+  simp only [tab, Base.Ntt.cubeIdx_cons, Fin.val_zero, Function.iterate_zero, id_eq, Fin.val_succ,
     Bool.false_eq_true, ↓reduceIte, zero_add]
   rfl
 

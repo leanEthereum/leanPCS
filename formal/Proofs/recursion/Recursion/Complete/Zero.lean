@@ -1,14 +1,18 @@
 module
 
 public import Recursion.Complete.Accept
-public import Membership.Completeness.End
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
+public import PcsUse.Chain
+public import PcsUse.Honest
 public import Pi2.Sound.Openings
 
 /-!
 # The honest frame is never rejected for no reason
 
 On every run of the traced experiment (`expT`) the honest part is its value at the function the final edges give
-(`Membership.Completeness.bridge`, `evalAt_honestWith`), and so are the setup's commitments (`evalAt_setupF`). There
+(`PcsUse.Honest.bridge`, `evalAt_honestWith`), and so are the setup's commitments (`evalAt_setupF`). There
 `honest_accepts` applies: a choice in scope whose π1 proof was made with π1's recorded graph returning its claims and
 whose π2 proof was made, the frame check's `α` not degenerate, is accepted. So that event has probability zero
 (**`zero`**).
@@ -21,7 +25,7 @@ namespace Recursion.Complete
 open OracleComp OracleSpec
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
-open Membership.Completeness (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF evalAt_bind evalAt_fwdF
+open Membership.Completeness PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF evalAt_bind evalAt_fwdF
   liftId liftId_pure liftId_bind bridge mem_support_runFrom_bind mem_support_runFrom)
 
 /-! ## The honest part through a monad morphism -/

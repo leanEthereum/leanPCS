@@ -124,7 +124,7 @@ theorem dPoly_ne {α : E} (hα : α ∉ alphaBadC) : dPoly α ≠ 0 := by
   have hl : ((List.range 23).map fun k ↦ (1 + digitPoly k : E[X])).prod ≠ 0 :=
     List.prod_ne_zero (by simp [one_add_digit_ne])
   have hp : (pinPoints.map fun p ↦ (X + C (ofK p) : E[X])).prod ≠ 0 := List.prod_ne_zero (by simp [X_add_C_ne_zero])
-  have hw : (digitPoly 23 : E[X]) ≠ 0 := (Novel.digit_monic 23).ne_zero
+  have hw : (digitPoly 23 : E[X]) ≠ 0 := (Base.Novel.digit_monic 23).ne_zero
   unfold dPoly
   exact mul_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero hl h1) hd) hp) X_ne_zero) hw
 
@@ -134,7 +134,7 @@ theorem natDegree_sigma (a : Array K) :
 
 /-- **`dPoly α` has degree at most `5 · 2^23 + 12`.** -/
 theorem natDegree_dPoly_le (α : E) : (dPoly α).natDegree ≤ 5 * 2 ^ 23 + 12 := by
-  have hdig : ∀ k, (digitPoly k : E[X]).natDegree = 2 ^ k := Novel.digit_natDegree
+  have hdig : ∀ k, (digitPoly k : E[X]).natDegree = 2 ^ k := Base.Novel.digit_natDegree
   have hP : ((List.range 23).map fun k ↦ (1 + digitPoly k : E[X])).prod.natDegree ≤ 2 ^ 23 - 1 := by
     refine (natDegree_list_prod_le _).trans ?_
     have hle : ∀ k, (1 + digitPoly k : E[X]).natDegree ≤ 2 ^ k := fun k ↦

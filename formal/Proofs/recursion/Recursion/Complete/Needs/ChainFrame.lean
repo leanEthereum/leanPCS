@@ -18,7 +18,7 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf length_stateOf)
+open PcsUse.Chain (KRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample runBlocks headBlocks results afterBlocks segs)
 
 /-- **The head from the head's blocks' reads.** -/

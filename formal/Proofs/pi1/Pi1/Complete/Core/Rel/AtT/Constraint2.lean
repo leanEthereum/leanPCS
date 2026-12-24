@@ -21,7 +21,7 @@ namespace Pi1.Complete.Core.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
 open Polynomial QuotientSecurity
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-- **The tables' reads**, each with its table's height: `(r_i, tableNum_i)` at the running powers of `γ`. -/
 def tableReads (st : Stacks) (shape : Shape) (gamma t : E) (w : List E) :
@@ -90,7 +90,7 @@ theorem nov_sum (s k : ℕ) : ∀ (fs : List (ℕ → E)),
   | [] => by simp [nov]
   | f :: fs => by
     simp only [List.map_cons, List.sum_cons]
-    rw [Membership.Completeness.Novel.nov_add, nov_sum s k fs]
+    rw [Base.Novel.nov_add, nov_sum s k fs]
 
 theorem eval_sum_map {α : Type} (t : E) (f : α → E[X]) :
     ∀ (l : List α), ((l.map f).sum).eval t = (l.map fun a ↦ (f a).eval t).sum
@@ -125,7 +125,7 @@ theorem constraint_holds_polys (st : Stacks) (shape : Shape) (parts : List (Tabl
     refine hparts.imp fun rv nq h ↦ ?_
     rw [h.1, h.2, Polynomial.eval_mul, digitPoly_eval]
   · rw [hpublic, hpub, Polynomial.eval_mul, digitPoly_eval]
-  · rw [hvalue, Membership.Completeness.Novel.nov_add, Polynomial.eval_add]
+  · rw [hvalue, Base.Novel.nov_add, Polynomial.eval_add]
     congr 1
     have h := nov_sum 0 N (nums.map fun nq ↦ nq.2)
     simp only [List.map_map, Function.comp_def] at h

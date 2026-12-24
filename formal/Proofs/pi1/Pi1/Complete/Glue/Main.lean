@@ -2,7 +2,9 @@
 module
 
 public import Pi1.Complete.Glue.Writer
-public import Membership.Completeness.Frame
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Honest
 
 /-!
 # The deterministic core from its pieces

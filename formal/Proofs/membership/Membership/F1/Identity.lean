@@ -3,6 +3,7 @@
 module
 
 public import Membership.F1.Protocol
+public import Base.Ntt.Basis
 
 @[expose] public section
 
@@ -28,6 +29,8 @@ set_option linter.unusedSectionVars false
 open Finset Polynomial
 
 namespace Membership.F1
+
+open Base.Ntt
 
 open Membership.F1 (Wiring Cell Term Params label gate pinCount)
 
@@ -90,11 +93,6 @@ theorem cells_vCell (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
   · simp [cells, vCell, pos, add_assoc, h2]
 
 /-! ### `hSum` over `E` -/
-
-/-- A polynomial over `K`, read over `E`, at a point of `K`. -/
-theorem mapE_eval (p : K[X]) (y : K) :
-    (p.map (algebraMap K E)).eval (algebraMap K E y) = algebraMap K E (p.eval y) := by
-  rw [eval_map, eval₂_at_apply]
 
 /-- **`hSum` over `E`**, by coordinates: a polynomial over `E` of degree `≤ n' − 2` sums to zero on `T'`. -/
 theorem sum_T'_eval_eq_zero (P : Params K) (p : E[X]) (hp : p.natDegree + 2 ≤ 2 * P.R'.card) :

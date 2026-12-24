@@ -30,7 +30,7 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
-open Membership.Soundness (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
+open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
 open Pi2.Complete.Alg (tBadBlock xBadBlock)
 
 /-- **`W`'s honest commitment of a witness, read off a transcript's answers.** -/

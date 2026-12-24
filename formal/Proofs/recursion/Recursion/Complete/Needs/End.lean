@@ -23,9 +23,9 @@ namespace Recursion.Complete
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
-open Membership.Completeness (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
+open Membership.Completeness PcsUse.Honest (someOr mergeE PcsUse.Honest.AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
   costE_mono costE_bind_always costE_someOr alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw)
-open Membership.Soundness (cost_bind cost_pure cost_map cost_mono cost_bind_always)
+open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
 
 variable (d : Spec.Recursion.Deployment)
 
@@ -61,7 +61,7 @@ theorem checkT_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (st
       · rw [← Nat.add_zero (6 * LeanPcs.verifierCallBound + 0)]
         refine cost_bind ?_ fun _ ↦ cost_pure _ 0
         unfold Spec.Frame.blockProvesWith
-        refine cost_bind (cost_mono (Membership.Soundness.cost_mapM _ _ fun o _ ↦
+        refine cost_bind (cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦
           PcsUse.verifyBytesWith_cost _ _ _) (Nat.mul_le_mul_right _ hl)) fun _ ↦ trivial
       · exact trivial
   · exact trivial
@@ -73,11 +73,11 @@ set_option maxHeartbeats 4000000 in
 theorem alwaysOk_pre0_three (hp : Pi1Honest) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (pre0 d program adversary) PreOk3 := by
   unfold pre0
-  refine alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun s _ ↦ ?_
+  refine alwaysOk_bind (alwaysOk_lift _ (PcsUse.Chain.always_true _)) fun s _ ↦ ?_
   match s with
-  | none => exact alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun _ _ ↦ alwaysOk_throw _ _
+  | none => exact alwaysOk_bind (alwaysOk_lift _ (PcsUse.Chain.always_true _)) fun _ _ ↦ alwaysOk_throw _ _
   | some st =>
-    refine alwaysOk_bind (alwaysOk_lift _ (Membership.Soundness.always_true _)) fun choice _ ↦ ?_
+    refine alwaysOk_bind (alwaysOk_lift _ (PcsUse.Chain.always_true _)) fun choice _ ↦ ?_
     refine alwaysOk_bind (alwaysOk_lift _ (hp.three _ _ _ _ _)) fun o ho ↦ ?_
     match o with
     | none => exact alwaysOk_throw _ _

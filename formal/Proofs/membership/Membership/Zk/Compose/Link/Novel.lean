@@ -25,7 +25,7 @@ open Finset Polynomial
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.Claims (cubeIdx)
+open Base.Ntt (cubeIdx)
 open Membership.Completeness (chain_drop_one novelEval_eq)
 
 /-! ## The digits -/
@@ -49,7 +49,7 @@ theorem polyOf_eval (n : ℕ) (c : Array K) (z : E) :
       novelEval c 0 2 ((Spec.Membership.chain z (n + 1)).drop 1) +
         z * novelEval c 1 2 ((Spec.Membership.chain z (n + 1)).drop 1) := by
   rw [polyOf, tablePoly_eval, Membership.Claims.digitsEval_cons, chain_drop_one, novelEval_eq, novelEval_eq]
-  simp only [Membership.Claims.cubeIdx_cons, Fin.val_zero, Function.iterate_zero, id_eq, Fin.val_succ,
+  simp only [Base.Ntt.cubeIdx_cons, Fin.val_zero, Function.iterate_zero, id_eq, Fin.val_succ,
     Bool.false_eq_true, ↓reduceIte, zero_add]
 
 /-- **A polynomial at `z + 1`**: the same halves, `z + 1` times the odd one. -/

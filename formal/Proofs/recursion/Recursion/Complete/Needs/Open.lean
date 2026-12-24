@@ -22,10 +22,10 @@ namespace Recursion.Complete
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
-open Membership.Completeness (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
+open Membership.Completeness PcsUse.Honest (someOr mergeE PcsUse.Honest.AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
   costE_mono costE_bind_always costE_someOr alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysE_bind
   alwaysE_lift alwaysE_pure alwaysE_throw)
-open Membership.Soundness (cost_bind cost_pure cost_map cost_mono cost_bind_always)
+open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
 
 /-! ## Common pieces -/
 
@@ -41,7 +41,7 @@ def preW (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 /-- A stop of a step: one of `s`. -/
 theorem alwaysE_someOr' {α : Type} (x : Rpm.Comp (Option α)) {e : NOut} {P : NOut → Prop} (h : P e) :
     AlwaysE (someOr x e) P :=
-  Membership.Completeness.alwaysE_someOr x h
+  PcsUse.Honest.alwaysE_someOr x h
 
 /-- A step's value has what every `some` of the computation has. -/
 theorem alwaysOk_someOr {α ε : Type} (x : Rpm.Comp (Option α)) (e : ε) {R : α → Prop}
@@ -349,7 +349,7 @@ theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (preS d program adversary) (fun y ↦ setupWords (instOf d y.1).circuit) (midS d)
     (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .sProve) (restS d)
     (fun o ↦ o.stop = some .sProve) (fun _ ↦ True) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.1)).2.2)
-    (alwaysE_preS d program adversary) ((Membership.Soundness.always_true _).mono fun _ _ _ _ ↦ trivial)
+    (alwaysE_preS d program adversary) ((PcsUse.Chain.always_true _).mono fun _ _ _ _ ↦ trivial)
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midS d) (always_restS d) (preS_cost d hp hd hdd program hb.1)
     (fun y _ c ↦ midS_cost d hd hdd y c) h1
   rw [← expN_eq_S] at key
@@ -433,7 +433,7 @@ theorem alwaysOk_preQ {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (
   refine alwaysOk_bind (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
     ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
-  refine alwaysOk_bind (alwaysOk_someOr _ _ (Membership.Soundness.always_true _ |>.mono fun _ _ _ _ ↦ trivial))
+  refine alwaysOk_bind (alwaysOk_someOr _ _ (PcsUse.Chain.always_true _ |>.mono fun _ _ _ _ ↦ trivial))
     fun wCom _ ↦ ?_
   exact alwaysOk_bind (alwaysOk_someOr _ _ (midWQ_cost wCom.commitment 120 _ hok).2) fun _ hr1 ↦
     alwaysOk_pure ⟨hx.1, hr1⟩

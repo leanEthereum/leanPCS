@@ -22,7 +22,7 @@ open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open PcsUse (FreshBad answersOf)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf chalOf length_stateOf)
+open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
 open Pi2.Complete.Alg (coefBytes foldInputsOf blockInputsOf)
 
 /-- **The prover's verifier refusing its own block-fold stream, in a transcript.** -/

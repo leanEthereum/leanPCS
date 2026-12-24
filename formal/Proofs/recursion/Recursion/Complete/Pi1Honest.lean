@@ -27,7 +27,7 @@ set_option linter.unusedSimpArgs false
 namespace Recursion.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover PcsUse Pi1.Complete
-open Membership.Completeness (AlwaysOk alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysOk_true CostE costE_bind
+open Membership.Completeness PcsUse.Honest (AlwaysOk alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysOk_true CostE costE_bind
   costE_lift costE_pure costE_throw costE_mono costE_bind_always)
 
 /-! ## Two monad morphisms -/
@@ -205,7 +205,7 @@ theorem openingWith_at (g : KeccakState → KeccakState) {shape : LeanPcs.Shape}
   · rw [hp] at ha; cases ha
   · rw [hp] at ha
     cases ha
-    refine ⟨Membership.Completeness.wellFormed_claimBytes hv _ _, ?_⟩
+    refine ⟨PcsUse.Honest.wellFormed_claimBytes hv _ _, ?_⟩
     obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove (fun x ↦ pure (g x)) hv w hc _ hp
     show Id.run (LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate
       (LeanPcs.claimBytes shape c.commitment (c.claimAt (pointVector point shape.n))) prf) = true
@@ -350,7 +350,7 @@ theorem pi1Honest : Pi1Honest where
   cost := by
     intro shape hs programIv program publicInput witness
     rw [proveWith_eq _ _ (id : Fail → Fail), map_eq_bind_pure_comp, ← Nat.add_zero (2 ^ 34)]
-    exact Membership.Soundness.cost_bind (cost_proveAll id shape hs programIv program publicInput witness)
+    exact PcsUse.Chain.cost_bind (cost_proveAll id shape hs programIv program publicInput witness)
       fun _ ↦ trivial
   three := by
     intro shape programIv program publicInput witness

@@ -25,6 +25,8 @@ set_option maxRecDepth 20000
 
 namespace Membership.Completeness
 
+open PcsUse.Honest
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.membership

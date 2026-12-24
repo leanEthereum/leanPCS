@@ -5,7 +5,7 @@ public import Recursion.Complete.Needs.ChainCore
 /-!
 # π2's honest chain, recorded
 
-The Keccak-256 calls of the honest run as runs of its record (`Membership.Soundness.KRun`): Keccak-256 itself
+The Keccak-256 calls of the honest run as runs of its record (`PcsUse.Chain.KRun`): Keccak-256 itself
 (`always_recorded_skeccak`); the prover's draws of `α, γ` (`midWQ`, `always_recorded_midWQ`) and of `t` with the
 stream it leaves (`tailQ`, `always_recorded_tailQ`); a chain over segments (`KChain`, `always_recorded_chainK`), which
 π2's verifier is (`Pi2.Sound.verifyWith_eq`).
@@ -20,7 +20,7 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
-open Membership.Soundness (KRun stateOf length_stateOf)
+open PcsUse.Chain (KRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
 
 /-! ## Keccak-256 -/
@@ -31,7 +31,7 @@ theorem always_recorded_skeccak (x : Bytes) :
       ∃ d, KRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = stateOf d := by
   unfold Spec.keccak256With
   rw [PcsUse.recorded_map]
-  exact PcsUse.always_map ((Membership.Soundness.always_recorded_keccak x).mono fun p ⟨d, hd, he⟩ ↦
+  exact PcsUse.always_map ((PcsUse.Chain.always_recorded_keccak x).mono fun p ⟨d, hd, he⟩ ↦
     ⟨d, hd, by rw [he]; rfl⟩)
 
 theorem mem_left {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries L) : e ∈ LeanPcs.commitQueries (L ++ R) :=

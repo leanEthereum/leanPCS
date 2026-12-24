@@ -28,7 +28,7 @@ namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always always_bind always_pure)
-open Membership.Completeness (mergeE)
+open PcsUse.Honest (mergeE)
 
 /-! ## At a function -/
 

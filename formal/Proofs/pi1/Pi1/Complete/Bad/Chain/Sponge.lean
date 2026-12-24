@@ -24,7 +24,7 @@ namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
-open Membership.Completeness (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
+open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
 theorem pcsKit_pad : pcsKit.pad = Common.padding320 := rfl
 

@@ -415,7 +415,7 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
     refine relTriple_bind_right fun b ↦ ?_
     have hs : (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1 ++
         coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2).size = 2 ^ wDataVars := by
-      simp only [columnsOf, Array.size_append, Membership.Claims.Ntt.coefficients_size, Array.size_ofFn, hlog]
+      simp only [columnsOf, Array.size_append, Base.Ntt.coefficients_size, Array.size_ofFn, hlog]
       rfl
     rw [wTable_layout _ hs a]
     split

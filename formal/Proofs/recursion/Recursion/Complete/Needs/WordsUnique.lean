@@ -347,7 +347,7 @@ theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.l
       (by rw [Spec.Membership.padTo, Array.size_ofFn]) hi
     have hW : (wWordsOf c w₁).toList = (wWordsOf c w₂).toList := by
       have hsz : ∀ w : Array K, (wWordsOf c w).size = 2 ^ c.logN := fun w ↦ by
-        rw [wWordsOf, subsetSums_size, Membership.Claims.Ntt.coefficients_size, Spec.Membership.padTo,
+        rw [wWordsOf, subsetSums_size, Base.Ntt.coefficients_size, Spec.Membership.padTo,
           Array.size_ofFn]
       refine congrArg Array.toList (array_ext_getD (hsz w₁) (hsz w₂) 0 fun k hk ↦ ?_)
       have := hwords k (by rw [hn]; exact hk)

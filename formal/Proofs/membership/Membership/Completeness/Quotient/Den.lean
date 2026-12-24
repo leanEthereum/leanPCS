@@ -26,8 +26,10 @@ attribute [local irreducible] Spec.Membership.membership
 
 namespace Membership.Completeness.Honest
 
+open Base.Novel
+
 open LeanVM.Parameters Spec.Membership
-open Membership.Claims.Ntt (stageF coefficientsF valuesF lamAt)
+open Base.Ntt (stageF coefficientsF valuesF lamAt)
 
 /-! ## The transform is linear -/
 
@@ -37,7 +39,7 @@ variable {M : Type} [CommRing M] [Algebra K M] [CharP M 2]
 
 theorem coefficientsF_congr (lamOf : ℕ → ℕ → K) (m : ℕ) {a b : ℕ → M} (h : ∀ i < 2 ^ m, a i = b i) {p : ℕ}
     (hp : p < 2 ^ m) : coefficientsF lamOf m a p = coefficientsF lamOf m b p :=
-  Membership.Claims.Ntt.foldl_congr false lamOf (List.range m) (fun _ hk ↦ List.mem_range.mp hk) h p hp
+  Base.Ntt.foldl_congr false lamOf (List.range m) (fun _ hk ↦ List.mem_range.mp hk) h p hp
 
 theorem stageF_sum {ι : Type} (s : Finset ι) (a : ι → M) (gg : ι → ℕ → M) (fwd : Bool) (lam : ℕ → K)
     (k p : ℕ) :
@@ -52,12 +54,12 @@ theorem coefficientsF_sum {ι : Type} (s : Finset ι) (a : ι → M) (lamOf : �
       coefficientsF lamOf m (fun i ↦ ∑ j ∈ s, a j * gg j i) p = ∑ j ∈ s, a j * coefficientsF lamOf m (gg j) p
   | 0, _, _ => rfl
   | m + 1, gg, p => by
-    rw [Membership.Claims.Ntt.coefficientsF_succ]
+    rw [Base.Ntt.coefficientsF_succ]
     have e : coefficientsF lamOf m (fun i ↦ ∑ j ∈ s, a j * gg j i) =
         fun i ↦ ∑ j ∈ s, a j * coefficientsF lamOf m (gg j) i :=
       funext fun i ↦ coefficientsF_sum s a lamOf m gg i
     rw [e, stageF_sum]
-    exact Finset.sum_congr rfl fun j _ ↦ by rw [Membership.Claims.Ntt.coefficientsF_succ]
+    exact Finset.sum_congr rfl fun j _ ↦ by rw [Base.Ntt.coefficientsF_succ]
 
 theorem stageF_add (fwd : Bool) (lam : ℕ → K) (k : ℕ) (a b : ℕ → M) (p : ℕ) :
     stageF fwd lam k (fun i ↦ a i + b i) p = stageF fwd lam k a p + stageF fwd lam k b p := by
@@ -69,8 +71,8 @@ theorem coefficientsF_add (lamOf : ℕ → ℕ → K) : ∀ (m : ℕ) (a b : ℕ
     coefficientsF lamOf m (fun i ↦ a i + b i) p = coefficientsF lamOf m a p + coefficientsF lamOf m b p
   | 0, _, _, _ => rfl
   | m + 1, a, b, p => by
-    rw [Membership.Claims.Ntt.coefficientsF_succ, Membership.Claims.Ntt.coefficientsF_succ,
-      Membership.Claims.Ntt.coefficientsF_succ]
+    rw [Base.Ntt.coefficientsF_succ, Base.Ntt.coefficientsF_succ,
+      Base.Ntt.coefficientsF_succ]
     have e : coefficientsF lamOf m (fun i ↦ a i + b i) =
         fun i ↦ coefficientsF lamOf m a i + coefficientsF lamOf m b i :=
       funext fun i ↦ coefficientsF_add lamOf m a b i
@@ -86,7 +88,7 @@ theorem coefficientsF_mul (lamOf : ℕ → ℕ → K) (c : M) : ∀ (m : ℕ) (a
     coefficientsF lamOf m (fun i ↦ c * a i) p = c * coefficientsF lamOf m a p
   | 0, _, _ => rfl
   | m + 1, a, p => by
-    rw [Membership.Claims.Ntt.coefficientsF_succ, Membership.Claims.Ntt.coefficientsF_succ]
+    rw [Base.Ntt.coefficientsF_succ, Base.Ntt.coefficientsF_succ]
     have e : coefficientsF lamOf m (fun i ↦ c * a i) = fun i ↦ c * coefficientsF lamOf m a i :=
       funext fun i ↦ coefficientsF_mul lamOf c m a i
     rw [e, stageF_mul]
@@ -103,7 +105,7 @@ theorem coefficientsF_ofK (lamOf : ℕ → ℕ → K) : ∀ (m : ℕ) (v : ℕ �
     algebraMap K E (coefficientsF lamOf m v p) = coefficientsF lamOf m (fun i ↦ algebraMap K E (v i)) p
   | 0, _, _ => rfl
   | m + 1, v, p => by
-    rw [Membership.Claims.Ntt.coefficientsF_succ, Membership.Claims.Ntt.coefficientsF_succ, stageF_ofK]
+    rw [Base.Ntt.coefficientsF_succ, Base.Ntt.coefficientsF_succ, stageF_ofK]
     congr 1
     funext i
     exact coefficientsF_ofK lamOf m v i
@@ -115,16 +117,16 @@ abbrev lam24 : ℕ → ℕ → K := lamAt (chain (cosetOffset 24) 24)
 theorem coefficientsF_values (c : Array K) (hc : c.size = 2 ^ 24) {p : ℕ} (hp : p < 2 ^ 24) :
     coefficientsF lam24 24 (fun i ↦ (values 24 (cosetOffset 24) c).getD i 0) p = c.getD p 0 := by
   rw [coefficientsF_congr lam24 24 (b := valuesF lam24 24 fun i ↦ c.getD i 0)
-      (fun i hi ↦ Membership.Claims.Ntt.values_getD_K' 24 _ c hc i hi) hp,
+      (fun i hi ↦ Base.Ntt.values_getD_K' 24 _ c hc i hi) hp,
     Membership.Claims.Ntt.coefficientsF_valuesF]
 
 /-- The transform of the constant `1` is `1` at coefficient `0`, `0` elsewhere. -/
 theorem coefficientsF_one {p : ℕ} (hp : p < 2 ^ 24) (hp0 : p ≠ 0) : coefficientsF lam24 24 (fun _ ↦ (1 : K)) p = 0 := by
   have hv : ∀ i < 2 ^ 24, (1 : K) = valuesF lam24 24 (fun j ↦ if j = 0 then 1 else 0) i := fun i hi => by
-    rw [Membership.Claims.Ntt.valuesF_eval (Membership.Claims.Ntt.cantorUpTo (by decide)) _ (by decide) _ hi,
-      Membership.Claims.Ntt.nov, Finset.sum_eq_single 0 (fun j _ hj ↦ by rw [ite_eq_right hj, mul_zero])
+    rw [Base.Ntt.valuesF_eval (Base.Ntt.cantorUpTo (by decide)) _ (by decide) _ hi,
+      Base.Ntt.nov, Finset.sum_eq_single 0 (fun j _ hj ↦ by rw [ite_eq_right hj, mul_zero])
         (fun h ↦ absurd (Finset.mem_range.mpr (by norm_num)) h), ite_eq_left rfl, mul_one]
-    simp [Membership.Claims.Ntt.X]
+    simp [Base.Ntt.X]
   rw [coefficientsF_congr lam24 24 hv hp, Membership.Claims.Ntt.coefficientsF_valuesF, ite_eq_right hp0]
 
 /-! ## `D_u D_v`'s parts in `α` -/
@@ -207,7 +209,7 @@ theorem coeffB_eq (su sv : Array K) (e : ℕ) (he : e ≤ 2) :
   have h : ∀ i < 2 ^ 24, (Array.ofFn (n := 2 * 2 ^ (24 - 1)) fun i ↦ atB 24 su sv e i.val).getD i 0 =
       eK su sv e i := fun i hi ↦ (getD_ofFn _ (lt_of_lt_of_eq hi (by norm_num)) 0).trans (atB_eq su sv i e he)
   unfold coeffB
-  rw [Membership.Claims.Ntt.coefficients_getD_K' 24 _ _ (by rw [Array.size_ofFn]; norm_num) _ (by norm_num)]
+  rw [Base.Ntt.coefficients_getD_K' 24 _ _ (by rw [Array.size_ofFn]; norm_num) _ (by norm_num)]
   exact coefficientsF_congr lam24 24 h (by norm_num)
 
 theorem toWords_toArray (n : ℕ) (a : Array K) : (toWords n a).toArray = padTo a (2 ^ n) := rfl
@@ -237,7 +239,7 @@ theorem ddC_top : (ddC st u v α).getD (2 ^ 23) 0 = ∑ e ∈ range 5, α ^ e * 
         (·.2)).getD i 0 =
       ∑ e ∈ range 5, α ^ e * ofK (eK (cv 24 deployedIndex.sigmaU) (cv 24 deployedIndex.sigmaV) e i) :=
     fun i hi ↦ (qParts_getD _ _ _ _ _ _ _ hi).trans (pair_expand α _ _ i)
-  rw [ddC_eq, Membership.Claims.Ntt.coefficients_getD_E' 24 _ _ (qParts_size _ _ _ _ _ _ _) _ (by norm_num),
+  rw [ddC_eq, Base.Ntt.coefficients_getD_E' 24 _ _ (qParts_size _ _ _ _ _ _ _) _ (by norm_num),
     coefficientsF_congr lam24 24 hV (by norm_num), coefficientsF_sum]
   exact Finset.sum_congr rfl fun e _ ↦ congrArg (α ^ e * ·) (coefficientsF_ofK lam24 24 _ (2 ^ 23)).symm
 

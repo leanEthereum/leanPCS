@@ -1,7 +1,9 @@
 module
 
 public import Recursion.Complete.ProverNatural
-public import Membership.Completeness.Experiment
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Honest
 
 /-!
 # The recursion's completeness experiment, traced
@@ -19,7 +21,7 @@ namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics Recursion.Natural
 open Security.Recursion
-open Membership.Completeness (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF)
+open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF)
 
 /-! ## π2's verifier, its head returned -/
 
@@ -188,7 +190,7 @@ theorem checkTWith_natural (d : Spec.Recursion.Deployment) (st : Setup) (att : S
     · exact hpure _
     · simp only
       split
-      · rw [hbind, Membership.Completeness.blockProvesWith_natural φ hpure hbind]
+      · rw [hbind, PcsUse.Honest.blockProvesWith_natural φ hpure hbind]
         simp only [hpure]
       · exact hpure _
   · exact hpure _

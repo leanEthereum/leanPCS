@@ -28,7 +28,8 @@ open Finset Polynomial
 namespace Membership.Claims
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.F0 (cB R' rowE rowIdx idx)
+open Membership.F0 (R' rowE rowIdx idx)
+open Base.Ntt (cB)
 open Membership.F1 (Wiring Cell pinCount)
 
 /-! ## `claimsAt` at `2^22` rows -/

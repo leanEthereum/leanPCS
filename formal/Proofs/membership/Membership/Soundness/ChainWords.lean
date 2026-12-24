@@ -1,6 +1,7 @@
 module
 
 public import Membership.Soundness.ChainBad
+public import PcsUse.Chain
 
 /-!
 # The transcript off its bad answers
@@ -19,6 +20,8 @@ On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse
 @[expose] public section
 
 namespace Membership.Soundness
+
+open PcsUse.Chain
 
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
@@ -91,26 +94,6 @@ theorem wordUnder_take_eq' {T : PermutationTranscript} (hT : ¬ FreshBad PcsUse.
 end Words
 
 /-! ## Off the bad answers -/
-
-theorem freshBad_mono {B B' : BadSet} (h : ∀ L m d, B L m d → B' L m d) {T : PermutationTranscript}
-    (hB : FreshBad B T) : FreshBad B' T := by
-  obtain ⟨t, ht, m, d, hd, h'⟩ := hB
-  refine ⟨t, ht, m, d, hd, h'.imp (fun h'' ↦ ⟨h''.1, h _ _ _ h''.2⟩) id⟩
-
-theorem freshBad_of_take {B : BadSet} {T : PermutationTranscript} {j : ℕ} (hB : FreshBad B (T.take j)) :
-    FreshBad B T := by
-  obtain ⟨t, ht, m, d, hd, h'⟩ := hB
-  have htj : t < j := lt_of_lt_of_le ht (by simp)
-  have htT : t < T.length := lt_of_lt_of_le ht (by simp)
-  rw [List.take_take, Nat.min_eq_left (by omega)] at hd
-  rw [List.take_take, Nat.min_eq_left (by omega)] at h'
-  exact ⟨t, htT, m, d, hd, h'⟩
-
-/-- **A message first answered at step `k`**, with the answer `d`. -/
-structure Born (T : PermutationTranscript) (m : Bytes) (d : Digest320) (k : ℕ) : Prop where
-  lt : k < T.length
-  before : answersOf (T.take k) m = none
-  after : answersOf (T.take (k + 1)) m = some d
 
 section Bad
 

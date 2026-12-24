@@ -2,6 +2,7 @@
 module
 
 public import Membership.Completeness.Hits
+public import PcsUse.Honest
 
 /-!
 # The honest run's stops and degenerate challenges, bounded
@@ -20,27 +21,14 @@ set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
+open PcsUse.Honest
+
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 
 /-! ## The stops that never happen -/
-
-theorem always_commit_some {shape : LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
-    PcsUse.Always (LeanPcs.Prover.commit Rpm.queryPermutation shape w) fun o ↦ o.isSome := by
-  obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder hv
-  unfold LeanPcs.Prover.commit
-  rw [hl]
-  exact PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦
-    PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ rfl
-
-theorem alwaysE_lift_bind {ε α β : Type} (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} {R : α → Prop}
-    {P : ε → Prop} (hc : PcsUse.Always c R) (hf : ∀ a, R a → AlwaysE (f a) P) :
-    AlwaysE ((monadLift c : ExceptT ε Rpm.Comp α) >>= f) P := by
-  unfold AlwaysE
-  rw [run_lift_bind]
-  exact PcsUse.always_bind hc hf
 
 /-- **A commitment of a valid shape never stops.** -/
 theorem alwaysE_commitS_never {ε : Type} (err : Fail → ε) {shape : LeanPcs.Shape} (hv : shape.Valid)

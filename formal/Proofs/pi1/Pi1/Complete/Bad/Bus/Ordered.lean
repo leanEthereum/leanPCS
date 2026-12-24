@@ -26,7 +26,7 @@ namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
-open Membership.Completeness (FComp FQuery evalAt fixedH fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId
+open Membership.Completeness PcsUse.Honest (FComp PcsUse.Honest.FQuery evalAt fixedH fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId
   liftId_pure liftId_bind)
 
 /-! ## Functions agreeing on a run's calls -/

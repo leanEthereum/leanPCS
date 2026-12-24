@@ -4,7 +4,9 @@ module
 public import Pi1.Complete.Staged
 public import LeanVM.Pcs.Natural
 public import Common.MonadMorphism
-public import Membership.Completeness.Natural
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import PcsUse.Honest
 
 /-!
 # The writer's phases through a monad morphism

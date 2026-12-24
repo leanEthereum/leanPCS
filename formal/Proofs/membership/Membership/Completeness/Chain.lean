@@ -35,7 +35,8 @@ open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
-open Membership.Soundness (KRun stateOf chalOf prevOf Born stateBad pend)
+open Membership.Soundness (pend)
+open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad)
 
 /-! ## The bad answers -/
 
@@ -68,7 +69,7 @@ theorem card_cBad_le (H : Evals) (m : Bytes) :
     exact Iff.rfl
   have hS : (Finset.univ.filter (badS H m)).card ≤ (5 * 2 ^ 23 + 12) * 2 ^ 128 := by
     rcases hp : prevOf H (m.take 32) with _ | p
-    · rw [Membership.Soundness.card_filter_false fun d ⟨q, hq, _⟩ ↦ by rw [hp] at hq; cases hq]
+    · rw [PcsUse.Chain.card_filter_false fun d ⟨q, hq, _⟩ ↦ by rw [hp] at hq; cases hq]
       exact Nat.zero_le _
     · have e' : Finset.univ.filter (badS H m) = Finset.univ.filter fun d ↦ SBad (chalOf p.2) (chalOf d) :=
         Finset.filter_congr fun d _ ↦ ⟨fun ⟨q, hq, h⟩ ↦ by rw [hp] at hq; cases hq; exact h,
@@ -77,7 +78,7 @@ theorem card_cBad_le (H : Evals) (m : Bytes) :
       exact (Membership.Soundness.card_chalOf_mem_le _).trans (Nat.mul_le_mul_right _ (card_sBad_le _))
   have hT : (Finset.univ.filter (badT H m)).card ≤ 1 * 2 ^ 128 := by
     rcases hp : prevOf H (m.take 32) with _ | p
-    · rw [Membership.Soundness.card_filter_false fun d ⟨q, hq, _⟩ ↦ by rw [hp] at hq; cases hq]
+    · rw [PcsUse.Chain.card_filter_false fun d ⟨q, hq, _⟩ ↦ by rw [hp] at hq; cases hq]
       exact Nat.zero_le _
     · have e' : Finset.univ.filter (badT H m) = Finset.univ.filter fun d ↦ chalOf d = 1 + chalOf p.2 :=
         Finset.filter_congr fun d _ ↦ ⟨fun ⟨q, hq, h⟩ ↦ by rw [hp] at hq; cases hq; exact h,
@@ -87,13 +88,13 @@ theorem card_cBad_le (H : Evals) (m : Bytes) :
       have h1 : (Finset.univ.filter fun e : E ↦ e = 1 + chalOf p.2).card ≤ 1 :=
         Finset.card_le_one.mpr fun x hx y hy ↦ (Finset.mem_filter.mp hx).2.trans (Finset.mem_filter.mp hy).2.symm
       convert h.trans (Nat.mul_le_mul_right _ (by convert h1))
-  have hst := Membership.Soundness.card_stateBad_le H m
+  have hst := PcsUse.Chain.card_stateBad_le H m
   have hk := PcsUse.card_keccakBad_le H m
   rw [Fintype.card_subtype] at hk
-  refine (Membership.Soundness.card_filter_or _ _).trans ?_
-  refine (add_le_add hA ((Membership.Soundness.card_filter_or _ _).trans (add_le_add hS
-    ((Membership.Soundness.card_filter_or _ _).trans (add_le_add hT
-      ((Membership.Soundness.card_filter_or _ _).trans (add_le_add hst hk))))))).trans ?_
+  refine (PcsUse.Chain.card_filter_or _ _).trans ?_
+  refine (add_le_add hA ((PcsUse.Chain.card_filter_or _ _).trans (add_le_add hS
+    ((PcsUse.Chain.card_filter_or _ _).trans (add_le_add hT
+      ((PcsUse.Chain.card_filter_or _ _).trans (add_le_add hst hk))))))).trans ?_
   nlinarith
 
 /-! ## Births off the bad answers -/
@@ -104,7 +105,7 @@ variable {T : PermutationTranscript} (hf : ¬ FreshBad cBad T)
 include hf
 
 theorem not_keccak' : ¬ FreshBad PcsUse.keccakBad T :=
-  fun h ↦ hf (Membership.Soundness.freshBad_mono (fun _ _ _ h' ↦ Or.inr (Or.inr (Or.inr (Or.inr h')))) h)
+  fun h ↦ hf (PcsUse.Chain.freshBad_mono (fun _ _ _ h' ↦ Or.inr (Or.inr (Or.inr (Or.inr h')))) h)
 
 theorem born_of_answer' {m : Bytes} {d : Digest320} (h : answersOf T m = some d) : ∃ k, Born T m d k := by
   obtain ⟨k, hk, h0, h1⟩ := PcsUse.exists_birth_nil (by rw [h]; simp : answersOf T m ≠ none)
@@ -155,7 +156,7 @@ theorem prevOf_eq' {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Born T (xp ++ 
     have hqm := List.mem_of_find?_eq_some hq
     simp only [Bool.and_eq_true, beq_iff_eq] at hP
     have hqT : answersOf T q.1 = some q.2 :=
-      PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (Membership.Soundness.freshBad_of_take h)) hqm)
+      PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (PcsUse.Chain.freshBad_of_take h)) hqm)
     have h1 : q.1 = xp ++ [LeanPcs.keccakTag] :=
       PcsUse.keccak_inj (not_keccak' hf) (PcsUse.lookupEval_mem hqT) (PcsUse.lookupEval_mem (Born.answer' hf hp))
         hP.1 (by simp [PcsUse.IsKeccakMsg]) (KeccakHash.digestBytes_injective hP.2)

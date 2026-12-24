@@ -29,8 +29,11 @@ open Finset Polynomial
 
 namespace Membership.Claims
 
+open Base.Ntt
+
 open LeanVM.Parameters Spec.Membership QuotientSecurity
-open Membership.F0 (cB R' rowE rowIdx idx)
+open Membership.F0 (R' rowE rowIdx idx)
+open Base.Ntt (cB)
 open Membership.F1 (Wiring Cell)
 
 /-! ## `W` -/
@@ -150,10 +153,10 @@ theorem sigmaValues_snd_getD (L : ℕ) (σ : Array ℕ) {p : ℕ} (hp : p < 2 ^ 
   ofFn_getD _ hp 0
 
 theorem sigmaU_size : deployedIndex.sigmaU.size = 2 ^ 23 := by
-  rw [deployedIndex_sigmaU, Ntt.coefficients_size, sigmaValues_fst_size]
+  rw [deployedIndex_sigmaU, Base.Ntt.coefficients_size, sigmaValues_fst_size]
 
 theorem sigmaV_size : deployedIndex.sigmaV.size = 2 ^ 23 := by
-  rw [deployedIndex_sigmaV, Ntt.coefficients_size, sigmaValues_snd_size]
+  rw [deployedIndex_sigmaV, Base.Ntt.coefficients_size, sigmaValues_snd_size]
 
 /-- `σ_u`'s coefficients. -/
 def suTab (b : Fin 23 → Bool) : K := deployedIndex.sigmaU.getD (cubeIdx b) 0
@@ -200,7 +203,7 @@ theorem pos_eq (r : (params wiring).R') (j : Fin 2) :
   rw [← Membership.F0.point_rowIdx r]
   fin_cases j
   · simp
-  · simp [Membership.F0.point_two_mul_add_one]
+  · simp [Base.Ntt.point_two_mul_add_one]
 
 /-- A cell's label under `P`: `half::label` of its number. -/
 theorem params_ℓ (c : Cell R') : (params wiring).ℓ c = cellLabel (idx c) (2 ^ 24) :=
@@ -235,13 +238,13 @@ noncomputable def index
   sigmaV := tablePoly svTab
   hu r j := by
     rw [pos_eq r j, ← zero_add (point _), suTab_eq,
-      Ntt.tablePoly_coefficients (Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_fst_size _) (pos_lt r j),
+      Ntt.tablePoly_coefficients (Base.Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_fst_size _) (pos_lt r j),
       sigmaValues_fst_getD 22 _ (by have := pos_lt r j; norm_num at this ⊢; omega), ← idx_uCell r j,
       ← hσ (Membership.F1.uCell (params wiring) r j)]
     exact (params_ℓ _).symm
   hv r j := by
     rw [pos_eq r j, ← zero_add (point _), svTab_eq,
-      Ntt.tablePoly_coefficients (Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_snd_size _) (pos_lt r j),
+      Ntt.tablePoly_coefficients (Base.Ntt.cantorUpTo (by decide)) (by decide) 0 _ (sigmaValues_snd_size _) (pos_lt r j),
       sigmaValues_snd_getD 22 _ (by have := pos_lt r j; norm_num at this ⊢; omega), ← idx_vCell r j,
       ← hσ (Membership.F1.vCell (params wiring) r j)]
     exact (params_ℓ _).symm

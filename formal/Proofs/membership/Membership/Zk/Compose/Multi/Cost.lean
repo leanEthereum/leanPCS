@@ -359,14 +359,15 @@ theorem maskedNone_cost {st : Statement} {w : Witness} (h : InScope st w) :
 
 section Deployed
 
-open Membership.Completeness (proveAll_cost honestCalls_le proverCalls costE_mono)
+open Membership.Completeness (proveAll_cost honestCalls_le proverCalls)
+open PcsUse.Honest (costE_mono)
 
 /-- **The deployed prover, staged, makes at most `2^33` calls** for a well-formed statement
 (`Completeness.proveAll_cost`): the three commitments (`2^24`, `2^26`, `2^28` words), the chain and the three openings;
 about `2^32.36`. -/
 theorem proveAll_cost' {ε : Type} (err : Completeness.Fail → ε) {st : Statement} (hwf : st.wellFormed = true)
     (cells : Array K) :
-    Completeness.CostE (Completeness.proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st
+    PcsUse.Honest.CostE (Completeness.proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st
       cells) (2 ^ 33) :=
   costE_mono (proveAll_cost err hwf cells)
     (((Nat.le_add_left _ _).trans (Nat.le_add_right _ _)).trans honestCalls_le)
@@ -378,7 +379,7 @@ theorem honestProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
   rw [Security.Membership.honestProof, Spec.Membership.proveWith, Spec.Membership.proveIndexWith,
     Completeness.proveCellsWith_eq Rpm.queryPermutation Security.Membership.uniformDraw
       (Completeness.failOut ⟨st, w⟩)]
-  exact Membership.Soundness.cost_map _ (proveAll_cost' _ hwf _)
+  exact PcsUse.Chain.cost_map _ (proveAll_cost' _ hwf _)
 
 end Deployed
 

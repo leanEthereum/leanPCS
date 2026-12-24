@@ -1,0 +1,683 @@
+module
+
+public import Base.Ntt.Basis
+public import Base.Ntt.Transform
+public import Base.Ntt.Novel
+public import PcsUse.Chain
+public import PcsUse.Games
+public import PcsUse.Complete
+public import Spec.Membership.Half
+public import LeanVM.Parameters.Field
+public import Base.Field.F64
+public import Spec.Membership.Circuit
+public import Fast.Keccak
+public import Spec.Bytes
+public import Base.Kc3.Protocol
+public import Common.FieldLaws
+public import Base.Kc3.Cantor
+public import Mathlib
+public import Spec.Membership.Prover
+public import LeanVM.Pcs.Zk.Alg.Layout
+public import Spec.Membership.Verifier
+public import Base.QuotientSecurity.Concrete
+public import Base.QuotientSecurity.Tables
+public import Base
+public import Security.Frame
+public import PcsUse.Basic
+public import PcsUse.Run
+public import PcsUse.Multi
+public import PcsUse.Frame
+public import PcsUse.Fs
+public import PcsUse.Stable
+public import PcsUse.Sponge
+public import PcsUse.Prefix
+public import PcsUse.Repeat
+public import PcsUse.Couple
+public import PcsUse.FrameRpm
+public import PcsUse.Claim
+public import PcsUse.Zk.Layouts
+public import PcsUse.Zk.Instance
+public import PcsUse.Cost
+public import PcsUse.RawFresh
+public import PcsUse.Agree
+public import PcsUse.FoldChal
+public import Security.Membership
+public import Common.Probability
+public import LeanVM.Pcs.Complete.ExpTools
+public import Base.Evm.Words
+public import LeanVM.Pcs.Complete.Deterministic
+public import Base.Keccak.Bytes
+public import LeanVM.Pcs.OpenPruned
+public import LeanVM.Pcs.Natural
+public import Common.MonadMorphism
+
+/-!
+# TODO docstring
+-/
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedTactic false
+set_option linter.unreachableTactic false
+
+namespace PcsUse.Honest
+
+/-! ## From `Membership.Completeness.Natural` -/
+
+section
+open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
+  (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
+  (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
+  (π : KeccakState → m KeccakState)
+include hpure hbind
+/-- A monad morphism commutes with a loop over a list. -/
+theorem forIn_natural {α β : Type} (f : α → β → m (ForInStep β)) :
+    ∀ (l : List α) (b : β), φ (forIn l b f) = forIn l b fun a b ↦ φ (f a b)
+  | [], b => by simp only [List.forIn_nil, hpure]
+  | a :: l, b => by
+    simp only [List.forIn_cons, hbind]
+    refine bind_congr fun r ↦ ?_
+    cases r with
+    | done b' => exact hpure _
+    | yield b' => exact forIn_natural f l b'
+
+/-- **leanPCS's verifier on bytes.** -/
+theorem verifyBytesWith_natural (logInvRate : ℕ) (bytes proof : Bytes) :
+    φ (LeanPcs.verifyBytesWith π logInvRate bytes proof) =
+      LeanPcs.verifyBytesWith (fun y ↦ φ (π y)) logInvRate bytes proof := by
+  unfold LeanPcs.verifyBytesWith
+  split
+  · exact hpure _
+  · exact LeanPcs.Natural.verifyWith_natural φ hpure hbind π _ _ _ _
+
+/-- **What the block proves.** -/
+theorem blockProvesWith_natural (pcsStatementOf : List Bytes → m Bytes) (statement : Bytes)
+    (openings : List (Bytes × Bytes)) :
+    φ (Frame.blockProvesWith π pcsStatementOf statement openings) =
+      Frame.blockProvesWith (fun y ↦ φ (π y)) (fun c ↦ φ (pcsStatementOf c)) statement openings := by
+  simp only [Frame.blockProvesWith, hbind, hpure, HashSig.OverPermutation.mapM_natural φ hpure hbind,
+    verifyBytesWith_natural φ hpure hbind]
+
+end
+
+/-! ## From `Membership.Completeness.Frame` -/
+
+section
+open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+/-- `pcs_statement` is `40` bytes. -/
+theorem pcsStatement_length (g : KeccakState → KeccakState) (claims : List Bytes) :
+    (Id.run (Frame.pcsStatementWith (m := Id) g claims)).length = 40 := by
+  simp [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.h40With, Frame.k320With, Spec.keccak256With,
+    Base.Evm.length_digestBytes]
+
+/-- An honest commitment holds the words it was given. -/
+theorem commit_words_id (g : KeccakState → KeccakState) {shape : LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
+    {c : LeanPcs.Prover.Committed shape} (h : LeanPcs.Prover.commit (M := Id) g shape w = some c) : c.words = w := by
+  unfold LeanPcs.Prover.commit at h
+  split at h
+  · have := Option.some.inj h
+    rw [← this]
+  · cases h
+
+/-- A list of `n` elements as a point. -/
+theorem toPoint_eq (point : List E) : toPoint point.length point = ⟨point.toArray, by simp⟩ := by
+  apply Vector.ext
+  intro i hi
+  simp [toPoint]
+
+/-- **A claim's bytes at a valid shape are well-formed.** -/
+theorem wellFormed_claimBytes {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs.Commitment)
+    (cl : LeanPcs.PcsClaim shape.n) : Frame.wellFormed (LeanPcs.claimBytes shape c cl) = true := by
+  obtain ⟨n, r⟩ := shape
+  have hn : n.toUInt8.toNat = n := by
+    have : n ≤ 32 := hv.2.1
+    interval_cases n <;> rfl
+  have h16 : 16 ≤ n := hv.1
+  have h32 : n ≤ 32 := hv.2.1
+  simp only [LeanPcs.claimBytes, LeanPcs.Commitment.bytes, List.cons_append, List.nil_append, Frame.wellFormed,
+    hn, LeanPcs.digestBytes_length, Frame.claimLen, Frame.rootLen, Frame.elementLen,
+    List.length_cons, List.length_append, List.length_flatMap, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+  refine ⟨⟨⟨rfl, by omega⟩, by unfold Frame.maxPcsVariables; omega⟩, ?_⟩
+  simp [LeanPcs.length_elementBytes]
+  ring
+
+end
+
+/-! ## From `Membership.Completeness.Run` -/
+
+section
+open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+section Pure
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (g : KeccakState → KeccakState)
+/-- `Id` into `m`. -/
+def liftId {α : Type} (x : Id α) : m α := pure x.run
+
+theorem liftId_pure {α : Type} (a : α) : liftId (m := m) (pure a : Id α) = pure a := rfl
+
+theorem liftId_bind {α β : Type} (x : Id α) (f : α → Id β) :
+    liftId (m := m) (x >>= f) = liftId x >>= fun a ↦ liftId (f a) := by
+  simp [liftId]
+
+theorem commit_pure (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
+    LeanPcs.Prover.commit (M := m) (fun x ↦ pure (g x)) shape w =
+      pure (Id.run (LeanPcs.Prover.commit (M := Id) g shape w)) :=
+  (LeanPcs.Natural.commit_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind g shape w).symm
+
+end Pure
+section Walk
+end Walk
+end
+
+/-! ## From `Membership.Completeness.Bridge` -/
+
+section
+open OracleComp OracleSpec
+open LeanVM LeanVM.Parameters LeanVM.Semantics Spec
+/-- A query of a computation with no inverse call: a coin of `n`, or `π x`. -/
+inductive FQuery where
+  | coin (n : ℕ)
+  | fwd (x : KeccakState)
+
+/-- Its answers. -/
+@[reducible] def FQuery.Answer : FQuery → Type
+  | .coin n => Fin (n + 1)
+  | .fwd _ => KeccakState
+
+/-- **Computations of coins and forward calls.** -/
+abbrev FComp := Rpm.Free FQuery PcsUse.Honest.FQuery.Answer
+
+/-- The queries as the model's. -/
+def FQuery.toRpm : (q : FQuery) → Rpm.Comp q.Answer
+  | .coin n => Rpm.Free.ask (Rpm.Query.coin n)
+  | .fwd x => Rpm.queryPermutation x
+
+/-- **The embedding into the model.** -/
+def embed {α : Type} (c : FComp α) : Rpm.Comp α := c.interp PcsUse.Honest.FQuery.toRpm
+
+/-- The answers at a function `g`, the coins read off a tape (`0` past its end). -/
+def fixedH (g : KeccakState → KeccakState) : (q : FQuery) → StateT (List ℕ) Id q.Answer
+  | .coin n => fun t ↦ (⟨t.headD 0 % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩, t.tail)
+  | .fwd x => pure (g x)
+
+/-- **A computation at a function `g`**, its coins off a tape. -/
+def evalAt {α : Type} (g : KeccakState → KeccakState) (c : FComp α) : StateT (List ℕ) Id α := c.interp (fixedH g)
+
+theorem toOracleComp_embed_query {α : Type} (q : FQuery) (k : q.Answer → FComp α) :
+    Rpm.toOracleComp (embed (Rpm.Free.query q k)) =
+      Rpm.toOracleComp (PcsUse.Honest.FQuery.toRpm q) >>= fun r ↦ Rpm.toOracleComp (embed (k r)) := by
+  simp only [embed, Rpm.Free.interp_query, Rpm.toOracleComp_bind]
+
+/-- **A run of a computation of coins and forward calls is its value at a function agreeing with the final edges.** -/
+theorem bridge {α : Type} (g : KeccakState → KeccakState) :
+    ∀ (c : FComp α) (E : PcsUse.Edges) (r : α × PcsUse.Edges),
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (embed c))).run E) →
+      LeanPcs.Complete.Ext E r.2 ∧
+        ((∀ x y, Common.forwardLookup r.2 x = some y → g x = y) → ∃ t : List ℕ, ((evalAt g c).run t).1 = r.1)
+  | .pure a, E, r, hr => by
+    have h0 : Rpm.toOracleComp (embed (Rpm.Free.pure a : FComp α)) = pure a := rfl
+    rw [h0] at hr
+    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hr
+    subst hr
+    exact ⟨LeanPcs.Complete.Ext.refl _, fun _ ↦ ⟨[], rfl⟩⟩
+  | .query (.coin n) k, E, r, hr => by
+    have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.coin n) k)) =
+        liftM (Common.RandomPermutationOracles.query (.inl n)) >>= fun u ↦ Rpm.toOracleComp (embed (k u)) := by
+      rw [toOracleComp_embed_query]; rfl
+    rw [e] at hr
+    simp only [simulateQ_bind, simulateQ_query,
+      OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
+      Set.mem_iUnion] at hr
+    obtain ⟨s, hs, hr⟩ := hr
+    have hs2 : s.2 = E := by
+      simp only [Common.lazyRandomPermutationOracles] at hs
+      simp at hs
+      obtain ⟨u, rfl⟩ := hs
+      rfl
+    rw [hs2] at hr
+    obtain ⟨hext, heval⟩ := bridge g (k s.1) E r hr
+    refine ⟨hext, fun hg ↦ ?_⟩
+    obtain ⟨t, ht⟩ := heval hg
+    refine ⟨s.1.val :: t, ?_⟩
+    have hv : (⟨s.1.val % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩ : Fin (n + 1)) = s.1 :=
+      Fin.ext (Nat.mod_eq_of_lt s.1.isLt)
+    show ((fixedH g (.coin n) >>= fun r ↦ evalAt g (k r)).run (s.1.val :: t)).1 = r.1
+    simp only [fixedH, StateT.run_bind, List.headD_cons, List.tail_cons]
+    show ((evalAt g (k ⟨s.1.val % (n + 1), _⟩)).run t).1 = r.1
+    rw [hv]
+    exact ht
+  | .query (.fwd x) k, E, r, hr => by
+    have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.fwd x) k)) =
+        liftM (Common.RandomPermutationOracles.query (.inr (.forward x))) >>= fun u ↦
+          Rpm.toOracleComp (embed (k u)) := by
+      rw [toOracleComp_embed_query]; rfl
+    rw [e] at hr
+    simp only [simulateQ_bind, simulateQ_query,
+      OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
+      Set.mem_iUnion] at hr
+    obtain ⟨s, hs, hr⟩ := hr
+    obtain ⟨hext1, hlook⟩ := LeanPcs.Complete.forward_step x E s hs
+    obtain ⟨hext2, heval⟩ := bridge g (k s.1) s.2 r hr
+    refine ⟨hext1.trans hext2, fun hg ↦ ?_⟩
+    have hgx : g x = s.1 := hg x s.1 (hext2 x s.1 hlook)
+    obtain ⟨t, ht⟩ := heval hg
+    refine ⟨t, ?_⟩
+    show ((fixedH g (.fwd x) >>= fun r ↦ evalAt g (k r)).run t).1 = r.1
+    simp only [fixedH, StateT.run_bind]
+    show ((evalAt g (k (g x))).run t).1 = r.1
+    rw [hgx]
+    exact ht
+
+end
+
+/-! ## From `Membership.Completeness.Experiment` -/
+
+section
+open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+section Natural
+variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
+  (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
+  (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
+  (π : KeccakState → m KeccakState)
+include hpure hbind
+end Natural
+/-- `π x`. -/
+def fwdF (x : KeccakState) : FComp KeccakState := Rpm.Free.ask (PcsUse.Honest.FQuery.fwd x)
+
+theorem embed_pure {α : Type} (a : α) : embed (pure a : FComp α) = pure a := rfl
+
+theorem embed_bind {α β : Type} (c : FComp α) (f : α → FComp β) : embed (c >>= f) = embed c >>= fun a ↦ embed (f a) :=
+  Rpm.Free.interp_bind _ c f
+
+theorem embed_fwdF (x : KeccakState) : embed (fwdF x) = Rpm.queryPermutation x := by
+  simp only [embed, fwdF, Rpm.Free.interp_ask, PcsUse.Honest.FQuery.toRpm]
+
+theorem evalAt_bind {α β : Type} (g : KeccakState → KeccakState) (c : FComp α) (f : α → FComp β) :
+    evalAt g (c >>= f) = evalAt g c >>= fun a ↦ evalAt g (f a) :=
+  Rpm.Free.interp_bind _ c f
+
+theorem evalAt_fwdF (g : KeccakState → KeccakState) (x : KeccakState) : evalAt g (fwdF x) = pure (g x) := by
+  simp only [evalAt, fwdF, Rpm.Free.interp_ask, fixedH]
+
+end
+
+/-! ## From `Membership.Completeness.Staged` -/
+
+section
+open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+section Stages
+variable {m : Type → Type} [Monad m]
+
+/-- **A value, or the stop `e`.** -/
+def someOr {α ε' : Type} (x : m (Option α)) (e : ε') : ExceptT ε' m α := do
+  let some a ← (x : m _) | throw e
+  pure a
+
+end Stages
+section Runs
+variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
+theorem run_lift_bind (x : m α) (f : α → ExceptT ε m β) :
+    ((monadLift x : ExceptT ε m α) >>= f).run = x >>= fun a ↦ (f a).run := by
+  simp only [ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left]
+
+theorem run_lift (x : m α) : (monadLift x : ExceptT ε m α).run = Except.ok <$> x := by
+  simp only [ExceptT.run_monadLift, monadLift_self]
+
+theorem throw_bind' (e : ε) (f : α → ExceptT ε m β) : (throw e >>= f : ExceptT ε m β) = throw e := by
+  apply ExceptT.ext
+  simp only [ExceptT.run_bind, ExceptT.run_throw, pure_bind]
+
+end Runs
+section AlwaysE
+open PcsUse (Always always_bind always_pure always_map)
+variable {ε α β : Type}
+/-- **Every stop of a staged computation has `P`.** -/
+def AlwaysE (x : ExceptT ε Rpm.Comp α) (P : ε → Prop) : Prop :=
+  Always x.run fun r ↦ ∀ e, r = .error e → P e
+
+theorem AlwaysE.mono {x : ExceptT ε Rpm.Comp α} {P Q : ε → Prop} (h : AlwaysE x P) (hPQ : ∀ e, P e → Q e) :
+    AlwaysE x Q :=
+  Always.mono (fun _ hr e he ↦ hPQ e (hr e he)) h
+
+theorem alwaysE_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {P : ε → Prop}
+    (hx : AlwaysE x P) (hf : ∀ a, AlwaysE (f a) P) : AlwaysE (x >>= f) P := by
+  unfold AlwaysE at *
+  rw [ExceptT.run_bind]
+  refine always_bind hx fun r hr ↦ ?_
+  rcases r with e | a
+  · exact fun e' he ↦ by cases he; exact hr e rfl
+  · exact hf a
+
+theorem alwaysE_lift (c : Rpm.Comp α) (P : ε → Prop) : AlwaysE (monadLift c : ExceptT ε Rpm.Comp α) P := by
+  unfold AlwaysE
+  rw [run_lift]
+  exact always_map ((PcsUse.Chain.always_true c).mono fun _ _ e he ↦ by cases he)
+
+theorem alwaysE_pure (a : α) (P : ε → Prop) : AlwaysE (pure a : ExceptT ε Rpm.Comp α) P := by
+  unfold AlwaysE
+  rw [ExceptT.run_pure]
+  exact fun e he ↦ by cases he
+
+theorem alwaysE_throw {e : ε} {P : ε → Prop} (h : P e) : AlwaysE (throw e : ExceptT ε Rpm.Comp α) P := by
+  unfold AlwaysE
+  rw [ExceptT.run_throw]
+  exact fun e' he ↦ by cases he; exact h
+
+variable (draw : UInt64 → ℕ → Rpm.Comp (List K))
+end AlwaysE
+/-- **Equal continuations on every path's values give equal games.** -/
+theorem bind_congr_always {α β : Type} {P : α → Prop} {f g : α → Rpm.Comp β} :
+    ∀ {c : Rpm.Comp α}, PcsUse.Always c P → (∀ a, P a → f a = g a) → c >>= f = c >>= g
+  | .pure a, h, hfg => hfg a h
+  | .query q k, h, hfg => by
+    show Rpm.Free.query q (fun r ↦ (k r) >>= f) = Rpm.Free.query q (fun r ↦ (k r) >>= g)
+    congr 1
+    funext r
+    exact bind_congr_always (c := k r) (h r) hfg
+
+/-- A stop's outcome or the run's. -/
+def mergeE {α : Type} : Except α α → α
+  | .ok a => a
+  | .error a => a
+
+end
+
+/-! ## From `Membership.Completeness.Opening` -/
+
+section
+open OracleComp OracleSpec
+open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open PcsUse (Always)
+/-- **A computation whose every path ends in `P`** is a computation of `{a // P a}`. -/
+theorem exists_subtype_of_always {α : Type} {P : α → Prop} :
+    ∀ {c : Rpm.Comp α}, Always c P → ∃ c' : Rpm.Comp {a // P a}, Subtype.val <$> c' = c
+  | .pure a, h => ⟨pure ⟨a, h⟩, rfl⟩
+  | .query q k, h => by
+    choose k' hk' using fun r ↦ exists_subtype_of_always (c := k r) (h r)
+    refine ⟨.query q k', ?_⟩
+    show Rpm.Free.query q (fun r ↦ Subtype.val <$> k' r) = _
+    congr 1
+    funext r
+    exact hk' r
+
+/-- **Games that start alike compare by their continuations at the values the start can return.** -/
+theorem Pr_runFrom_bind_mono_always {α β γ : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) (g : α → Rpm.Comp γ)
+    {P : α → Prop} (hc : Always c P) (p : β → Prop) (q : γ → Prop)
+    (h : ∀ a, P a → ∀ E, Pr{let y ← PcsUse.runFrom (f a) E}[p y] ≤ Pr{let y ← PcsUse.runFrom (g a) E}[q y])
+    (E : PcsUse.Edges) :
+    Pr{let y ← PcsUse.runFrom (c >>= f) E}[p y] ≤ Pr{let y ← PcsUse.runFrom (c >>= g) E}[q y] := by
+  obtain ⟨c', rfl⟩ := exists_subtype_of_always hc
+  rw [bind_map_left, bind_map_left]
+  exact PcsUse.Pr_runFrom_bind_mono c' _ _ p q (fun a E' ↦ h a.1 a.2 E') E
+
+theorem always_and {α : Type} {P Q : α → Prop} :
+    ∀ {c : Rpm.Comp α}, Always c P → Always c Q → Always c fun a ↦ P a ∧ Q a
+  | .pure _, h1, h2 => ⟨h1, h2⟩
+  | .query _ k, h1, h2 => fun r ↦ always_and (c := k r) (h1 r) (h2 r)
+
+/-- **An event no path ends in** has probability zero, from any edges. -/
+theorem Pr_runFrom_eq_zero_of_always {α : Type} {c : Rpm.Comp α} {P : α → Prop} (hc : Always c P)
+    (p : α → Prop) (h : ∀ a, P a → ¬ p a) (E : PcsUse.Edges) : Pr{let y ← PcsUse.runFrom c E}[p y] = 0 :=
+  prEvent_eq_zero_of_forall_mem_support _ _ fun y hy hp ↦
+    h y (PcsUse.mem_support_of_always hc y (support_simulateQ_run'_subset _ _ _ hy)) hp
+
+section SomeOr
+variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
+theorem run_someOr_bind (x : m (Option α)) (e : ε) (k : α → ExceptT ε m β) :
+    (someOr x e >>= k).run = x >>= fun o ↦ match o with
+      | some a => (k a).run
+      | none => pure (.error e) := by
+  unfold someOr
+  rw [bind_assoc, run_lift_bind]
+  refine bind_congr fun o ↦ ?_
+  rcases o with _ | a
+  · simp only [throw_bind', ExceptT.run_throw]
+  · simp only [pure_bind]
+
+theorem alwaysE_someOr (x : Rpm.Comp (Option α)) {e : ε} {P : ε → Prop} (h : P e) : AlwaysE (someOr x e) P := by
+  unfold someOr
+  refine alwaysE_bind (alwaysE_lift _ _) fun o ↦ ?_
+  rcases o with _ | a
+  · exact alwaysE_throw h
+  · exact alwaysE_pure _ _
+
+end SomeOr
+end
+
+/-! ## From `Membership.Completeness.Costs` -/
+
+section
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
+open PcsUse (Always)
+open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
+open LeanPcs.Zk.Masked.Calls (commitCost openCost)
+section CostE
+variable {ε α β : Type}
+/-- **A staged computation's calls.** -/
+abbrev CostE (x : ExceptT ε Rpm.Comp α) (a : ℕ) : Prop := x.run.QueryCostAtMost Rpm.permutationCallCost a
+
+theorem costE_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {a b : ℕ} (hx : CostE x a)
+    (hf : ∀ v, CostE (f v) b) : CostE (x >>= f) (a + b) := by
+  unfold CostE
+  rw [ExceptT.run_bind]
+  refine cost_bind hx fun r ↦ ?_
+  rcases r with e | v
+  · exact trivial
+  · exact hf v
+
+theorem costE_lift {c : Rpm.Comp α} {a : ℕ} (h : c.QueryCostAtMost Rpm.permutationCallCost a) :
+    CostE (monadLift c : ExceptT ε Rpm.Comp α) a := by
+  unfold CostE
+  rw [run_lift]
+  exact cost_map _ h
+
+theorem costE_pure (v : α) (a : ℕ) : CostE (pure v : ExceptT ε Rpm.Comp α) a := by
+  unfold CostE
+  rw [ExceptT.run_pure]
+  exact trivial
+
+theorem costE_throw (e : ε) (a : ℕ) : CostE (throw e : ExceptT ε Rpm.Comp α) a := by
+  unfold CostE
+  rw [ExceptT.run_throw]
+  exact trivial
+
+theorem costE_mono {x : ExceptT ε Rpm.Comp α} {a b : ℕ} (h : CostE x a) (hab : a ≤ b) : CostE x b :=
+  cost_mono h hab
+
+theorem costE_someOr {x : Rpm.Comp (Option α)} {a : ℕ} (h : x.QueryCostAtMost Rpm.permutationCallCost a) (e : ε) :
+    CostE (someOr x e) a := by
+  unfold someOr
+  rw [← Nat.add_zero a]
+  refine costE_bind (costE_lift h) fun o ↦ ?_
+  rcases o with _ | v
+  · exact costE_throw _ _
+  · exact costE_pure _ _
+
+/-- **Every value of a staged computation has `P`.** -/
+def AlwaysOk (x : ExceptT ε Rpm.Comp α) (P : α → Prop) : Prop :=
+  Always x.run fun r ↦ ∀ v, r = .ok v → P v
+
+theorem alwaysOk_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {P : α → Prop} {Q : β → Prop}
+    (hx : AlwaysOk x P) (hf : ∀ a, P a → AlwaysOk (f a) Q) : AlwaysOk (x >>= f) Q := by
+  unfold AlwaysOk at *
+  rw [ExceptT.run_bind]
+  refine PcsUse.always_bind hx fun r hr ↦ ?_
+  rcases r with e | a
+  · exact fun v hv ↦ by cases hv
+  · exact hf a (hr a rfl)
+
+theorem alwaysOk_lift (c : Rpm.Comp α) {P : α → Prop} (h : Always c P) :
+    AlwaysOk (monadLift c : ExceptT ε Rpm.Comp α) P := by
+  unfold AlwaysOk
+  rw [run_lift]
+  exact PcsUse.always_map (h.mono fun a ha v hv ↦ by cases hv; exact ha)
+
+theorem alwaysOk_true (x : ExceptT ε Rpm.Comp α) : AlwaysOk x fun _ ↦ True :=
+  (PcsUse.Chain.always_true _).mono fun _ _ _ _ ↦ trivial
+
+theorem alwaysOk_pure {v : α} {P : α → Prop} (h : P v) : AlwaysOk (pure v : ExceptT ε Rpm.Comp α) P := by
+  unfold AlwaysOk
+  rw [ExceptT.run_pure]
+  exact fun v' hv ↦ by cases hv; exact h
+
+theorem alwaysOk_throw (e : ε) (P : α → Prop) : AlwaysOk (throw e : ExceptT ε Rpm.Comp α) P := by
+  unfold AlwaysOk
+  rw [ExceptT.run_throw]
+  exact fun v hv ↦ by cases hv
+
+/-- **A sequence's calls**, the second part's counted on the values the first can return. -/
+theorem costE_bind_always {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {P : α → Prop} {a b : ℕ}
+    (hx : CostE x a) (hP : AlwaysOk x P) (hf : ∀ v, P v → CostE (f v) b) : CostE (x >>= f) (a + b) := by
+  unfold CostE
+  rw [ExceptT.run_bind]
+  refine PcsUse.Chain.cost_bind_always hx hP fun r hr ↦ ?_
+  rcases r with e | v
+  · exact trivial
+  · exact hf v (hr v rfl)
+
+end CostE
+end
+
+/-! ## From `Membership.Completeness.Hits` -/
+
+section
+attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
+  Spec.Membership.membershipBuilder
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
+open PcsUse (Always)
+open Security.Frame (recorded)
+open LeanVM (PermutationTranscript)
+open LeanPcs (Digest320)
+open PcsUse.Chain (KRun stateOf chalOf)
+section AlwaysR
+variable {ε α β : Type}
+/-- **Every recorded path of a staged computation ends in `P`** of its result and its log's transcript. -/
+def AlwaysR (x : ExceptT ε Rpm.Comp α) (P : Except ε α → PermutationTranscript → Prop) : Prop :=
+  Always (recorded x.run) fun p ↦ P p.1 (LeanPcs.commitQueries p.2)
+
+theorem AlwaysR.mono {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → PermutationTranscript → Prop}
+    (h : AlwaysR x P) (hPQ : ∀ r T, P r T → Q r T) : AlwaysR x Q :=
+  Always.mono (fun _ hp ↦ hPQ _ _ hp) h
+
+theorem alwaysR_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β}
+    {P : Except ε α → PermutationTranscript → Prop} {Q : Except ε β → PermutationTranscript → Prop}
+    (hx : AlwaysR x P) (herr : ∀ e T, P (.error e) T → Q (.error e) T)
+    (hf : ∀ a T, P (.ok a) T → AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) : AlwaysR (x >>= f) Q := by
+  unfold AlwaysR
+  rw [ExceptT.run_bind]
+  refine PcsUse.always_recorded_bind hx fun p hp ↦ ?_
+  obtain ⟨r, L⟩ := p
+  rcases r with e | a
+  · show Q (.error e) (LeanPcs.commitQueries (L ++ []))
+    rw [List.append_nil]
+    exact herr e _ hp
+  · show Always (recorded (f a).run) fun p' ↦ Q p'.1 (LeanPcs.commitQueries (L ++ p'.2))
+    refine Always.mono (fun p' hp' ↦ ?_) (hf a _ hp)
+    rw [PcsUse.commitQueries_append]
+    exact hp'
+
+theorem alwaysR_lift (c : Rpm.Comp α) {P : Except ε α → PermutationTranscript → Prop}
+    (h : Always (recorded c) fun p ↦ P (.ok p.1) (LeanPcs.commitQueries p.2)) :
+    AlwaysR (monadLift c : ExceptT ε Rpm.Comp α) P := by
+  unfold AlwaysR
+  rw [run_lift, PcsUse.recorded_map]
+  exact PcsUse.always_map h
+
+/-- A lifted computation, then a staged one. -/
+theorem alwaysR_lift_bind (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} {R : α → PermutationTranscript → Prop}
+    {Q : Except ε β → PermutationTranscript → Prop}
+    (h : Always (recorded c) fun p ↦ R p.1 (LeanPcs.commitQueries p.2))
+    (hf : ∀ a T, R a T → AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) :
+    AlwaysR ((monadLift c : ExceptT ε Rpm.Comp α) >>= f) Q :=
+  alwaysR_bind (P := fun r T ↦ ∃ a, r = .ok a ∧ R a T)
+    (alwaysR_lift c (h.mono fun p hp ↦ ⟨p.1, rfl, hp⟩)) (fun _ _ ⟨_, h, _⟩ ↦ by cases h)
+    fun a T ⟨a', ha, hR⟩ ↦ (by cases ha; exact hf a T hR)
+
+theorem alwaysR_pure (a : α) {P : Except ε α → PermutationTranscript → Prop} (h : P (.ok a) []) :
+    AlwaysR (pure a : ExceptT ε Rpm.Comp α) P := by
+  unfold AlwaysR
+  rw [ExceptT.run_pure]
+  exact h
+
+theorem alwaysR_throw (e : ε) {P : Except ε α → PermutationTranscript → Prop} (h : P (.error e) []) :
+    AlwaysR (throw e : ExceptT ε Rpm.Comp α) P := by
+  unfold AlwaysR
+  rw [ExceptT.run_throw]
+  exact h
+
+end AlwaysR
+open Classical in
+end
+
+/-! ## From `Membership.Completeness.Bound` -/
+
+section
+attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
+  Spec.Membership.membershipBuilder
+open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+theorem always_commit_some {shape : LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
+    PcsUse.Always (LeanPcs.Prover.commit Rpm.queryPermutation shape w) fun o ↦ o.isSome := by
+  obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder hv
+  unfold LeanPcs.Prover.commit
+  rw [hl]
+  exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦
+    PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ rfl
+
+theorem alwaysE_lift_bind {ε α β : Type} (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} {R : α → Prop}
+    {P : ε → Prop} (hc : PcsUse.Always c R) (hf : ∀ a, R a → AlwaysE (f a) P) :
+    AlwaysE ((monadLift c : ExceptT ε Rpm.Comp α) >>= f) P := by
+  unfold AlwaysE
+  rw [run_lift_bind]
+  exact PcsUse.always_bind hc hf
+
+end
+
+/-! ## From `Membership.Completeness.End` -/
+
+section
+open OracleComp OracleSpec
+open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+theorem evalAt_morphism_pure (g : KeccakState → KeccakState) {α : Type} (a : α) :
+    evalAt g (pure a : FComp α) = pure a := rfl
+
+theorem mem_support_runFrom_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {E : PcsUse.Edges} {y : β}
+    (h : y ∈ support (PcsUse.runFrom (c >>= f) E)) :
+    ∃ p ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E),
+      y ∈ support (PcsUse.runFrom (f p.1) p.2) := by
+  rw [PcsUse.runFrom_bind, mem_support_bind_iff] at h
+  exact h
+
+theorem mem_support_runFrom {α : Type} {c : Rpm.Comp α} {E : PcsUse.Edges} {y : α}
+    (h : y ∈ support (PcsUse.runFrom c E)) :
+    ∃ r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E), r.1 = y := by
+  unfold PcsUse.runFrom at h
+  rw [StateT.run'_eq, support_map] at h
+  obtain ⟨r, hr, rfl⟩ := h
+  exact ⟨r, hr, rfl⟩
+
+theorem Pr_le_one {α : Type} : ∀ (c : Rpm.Coins α) (p : α → Prop), Rpm.Pr c p ≤ 1
+  | .pure a, p => by
+    rw [Rpm.Pr_pure]
+    split_ifs <;> norm_num
+  | .query n k, p => by
+    rw [Rpm.Pr_query, div_le_one (by positivity)]
+    have h := List.sum_le_length_nsmul (List.ofFn fun i ↦ Rpm.Pr (k i) p) 1 fun x hx ↦ by
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hx
+      exact Pr_le_one (k i) p
+    simp only [List.length_ofFn, nsmul_eq_mul, mul_one] at h
+    exact_mod_cast h
+
+theorem Pr_run_le_one {α : Type} (c : Rpm.Comp α) (p : α → Prop) : Rpm.Pr (Rpm.run c) p ≤ 1 :=
+  Pr_le_one _ p
+
+end
+
+end PcsUse.Honest
+
+/-- info: 'PcsUse.Honest.bridge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsUse.Honest.bridge
+
+end

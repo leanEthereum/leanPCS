@@ -79,7 +79,7 @@ theorem card_sNear_le : sNear.card ≤ 2 ^ 67 := by
   refine (card_le_card hsub).trans (card_biUnion_le.trans ?_)
   have h : ∀ k ∈ range 3, (univ.filter fun s : E ↦ inK ((digitPoly k : E[X]).eval s) = true).card ≤
       2 ^ k * 2 ^ 64 := fun k _ ↦ by
-    have hd := Membership.Completeness.Novel.digit_natDegree (F := E) k
+    have hd := Base.Novel.digit_natDegree (F := E) k
     rw [← hd]
     exact card_filter_inK_eval_le _ (by rw [hd]; exact Nat.one_le_two_pow)
   refine (sum_le_sum h).trans ?_

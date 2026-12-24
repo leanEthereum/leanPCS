@@ -8,6 +8,7 @@ public import Membership.Completeness.Quotient
 public import PcsUse.Games
 public import PcsUse.Complete
 public import Membership.Completeness.Bound
+public import PcsUse.Honest
 
 /-!
 # Membership's completeness
@@ -35,13 +36,12 @@ set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
+open PcsUse.Honest
+
 open OracleComp OracleSpec
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 
 /-! ## The parts at a function -/
-
-theorem evalAt_morphism_pure (g : KeccakState → KeccakState) {α : Type} (a : α) :
-    evalAt g (pure a : FComp α) = pure a := rfl
 
 /-- **The setup at a function** is the commitment there. -/
 theorem evalAt_setupF (g : KeccakState → KeccakState) :
@@ -113,21 +113,6 @@ theorem setup_index (g : KeccakState → KeccakState) {index : LeanPcs.Commitmen
 def Zero (o : TOut) : Prop :=
   o.choice.Valid ∧ o.made = true ∧ (∀ ch, o.chals = some ch → ch.1 ∉ alphaBad) ∧ o.verdict = false
 
-theorem mem_support_runFrom_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {E : PcsUse.Edges} {y : β}
-    (h : y ∈ support (PcsUse.runFrom (c >>= f) E)) :
-    ∃ p ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E),
-      y ∈ support (PcsUse.runFrom (f p.1) p.2) := by
-  rw [PcsUse.runFrom_bind, mem_support_bind_iff] at h
-  exact h
-
-theorem mem_support_runFrom {α : Type} {c : Rpm.Comp α} {E : PcsUse.Edges} {y : α}
-    (h : y ∈ support (PcsUse.runFrom c E)) :
-    ∃ r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E), r.1 = y := by
-  unfold PcsUse.runFrom at h
-  rw [StateT.run'_eq, support_map] at h
-  obtain ⟨r, hr, rfl⟩ := h
-  exact ⟨r, hr, rfl⟩
-
 set_option maxHeartbeats 1000000 in
 /-- **The honest frame is never rejected for no reason.** -/
 theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
@@ -193,21 +178,6 @@ theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
       cases hverdict
 
 /-! ## Completeness -/
-
-theorem Pr_le_one {α : Type} : ∀ (c : Rpm.Coins α) (p : α → Prop), Rpm.Pr c p ≤ 1
-  | .pure a, p => by
-    rw [Rpm.Pr_pure]
-    split_ifs <;> norm_num
-  | .query n k, p => by
-    rw [Rpm.Pr_query, div_le_one (by positivity)]
-    have h := List.sum_le_length_nsmul (List.ofFn fun i ↦ Rpm.Pr (k i) p) 1 fun x hx ↦ by
-      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hx
-      exact Pr_le_one (k i) p
-    simp only [List.length_ofFn, nsmul_eq_mul, mul_one] at h
-    exact_mod_cast h
-
-theorem Pr_run_le_one {α : Type} (c : Rpm.Comp α) (p : α → Prop) : Rpm.Pr (Rpm.run c) p ≤ 1 :=
-  Pr_le_one _ p
 
 theorem completenessBound_nonneg (Q : ℕ) : 0 ≤ LeanPcs.completenessBound Q := by
   unfold LeanPcs.completenessBound; positivity

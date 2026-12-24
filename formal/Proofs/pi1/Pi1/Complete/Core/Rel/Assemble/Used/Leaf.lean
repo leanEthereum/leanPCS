@@ -21,7 +21,7 @@ namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
   Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof
-open Membership.Completeness.Novel (nov)
+open Base.Novel (nov)
 
 /-- **A used block's `pull, push, count, scale`** (`heapBlockStepE`'s). -/
 def leafData (active w : List E) (m : MainRels) (b : Block) : E × E × Nat × E :=
