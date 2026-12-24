@@ -4,6 +4,7 @@ module
 public import Recursion.Couple
 public import Pi1.Complete.NaturalC
 public import Pi1.Hazard.Bound
+public import Pi1.Hazard.Main
 public import Pi1.Sound.Holds
 
 /-!
@@ -15,11 +16,11 @@ and the merge hazard's game (`Pi1.Hazard.hazardExperiment`) share their first pa
 (`pre`); with the permutation fixed (`Recursion.Couple`) each then computes a value: the graph's run, the verifier's
 run and its prefix before its merges, each through a monad morphism (`runWith_natural`, `relsWith_natural`).
 **`break_cases`**: where the graph accepts, the verifier accepts with the same claims, so the same openings, or the
-stream is a merge hazard (`Pi1.Hazard.GraphOrHazard`).
+stream is a merge hazard (`Pi1.Hazard.graphOrHazard`).
 
-* **`recordedKnowledgeSoundness_of`**: π1's knowledge soundness, `GraphOrHazard` and the hazard game's bound
-  (`Pi1.Hazard.Pr_hazard_le`) give `RecordedKnowledgeSoundness`;
-* **`recordedKnowledgeSoundness`**: the same at π1's extractor, π1's knowledge soundness proved
+* **`recordedKnowledgeSoundness_of`**: π1's knowledge soundness gives `RecordedKnowledgeSoundness`, by
+  `Pi1.Hazard.graphOrHazard` and the hazard game's bound (`Pi1.Hazard.Pr_hazard_le`);
+* **`recordedKnowledgeSoundness`**: the same at π1's extractor, with no hypothesis
   (`Pi1.Sound.knowledgeSoundness_holds`);
 * **`pi1Accepts_eq`**: the recursion's π1 check is `recordedAcceptsWith` at Keccak-f[1600].
 -/
@@ -113,8 +114,7 @@ theorem reduceRels_natC (shape : Spec.Pi1.Shape) (pw : List E) :
     | with_reducible exact natC_reject @φ hpure hbind π _
     | with_reducible exact natC_throw @φ hpure hbind π _
     | with_reducible exact natC_get @φ hpure hbind π
-    | split
-    | simp only [])
+    | split)
 
 /-- **The verifier's prefix on a stream through a monad morphism.** -/
 theorem relsWith_natural (shape : Spec.Pi1.Shape) (iv publicInput stream : Bytes) :
@@ -362,7 +362,7 @@ theorem atPerm_hazardSuffix (x : Pre) :
 
 /-- **A recorded break at a fixed permutation is a verifier break or a merge hazard**: where the graph accepts, the
 verifier returns the same claims (so the same openings are accepted), or the stream is a merge hazard. -/
-theorem break_cases (hg : Pi1.Hazard.GraphOrHazard) (hs : deployment.shape ∈ Security.Pi1.shapes)
+theorem break_cases (hs : deployment.shape ∈ Security.Pi1.shapes)
     (extractor : Security.Pi1.Extractor) (x : Pre)
     (hb : Security.Pi1.BreaksKnowledgeSoundness extractor deployment (recordedOutcomeAt deployment σ x)) :
     Security.Pi1.BreaksKnowledgeSoundness extractor deployment (verifierOutcomeAt deployment σ x) ∨
@@ -376,8 +376,8 @@ theorem break_cases (hg : Pi1.Hazard.GraphOrHazard) (hs : deployment.shape ∈ S
   · rw [hgr] at hacc
     exact absurd hacc Bool.false_ne_true
   rw [hgr] at hacc
-  rcases hg (idPerm σ) deployment.shape hs setup (ivAt σ deployment setup) attempt.publicInput attempt.stream claims
-    hgr with hv | ⟨out, hout, hzb⟩
+  rcases Pi1.Hazard.graphOrHazard (idPerm σ) deployment.shape hs setup (ivAt σ deployment setup) attempt.publicInput
+    attempt.stream claims hgr with hv | ⟨out, hout, hzb⟩
   · refine Or.inl ⟨?_, hlen, hkv⟩
     change verifierAt σ deployment setup attempt = true
     have hver : Id.run (Spec.Pi1.verifyWith (idPerm σ) deployment.shape setup deployment.programIv
@@ -394,9 +394,9 @@ end Games
 /-! ## Knowledge soundness by the recorded graph -/
 
 /-- **π1 accepted by its recorded graph is knowledge sound** for an extractor that is knowledge sound for π1's
-verifier, given that the graph is the verifier off the merge hazard; the hazard game is bounded by
+verifier: the graph is the verifier off the merge hazard (`Pi1.Hazard.graphOrHazard`), whose game is bounded by
 `Pi1.Hazard.Pr_hazard_le`. -/
-theorem recordedKnowledgeSoundness_of (hg : Pi1.Hazard.GraphOrHazard)
+theorem recordedKnowledgeSoundness_of
     {extractor : Security.Pi1.Extractor} (hks : Security.Pi1.KnowledgeSoundness extractor) :
     Security.Pi1.RecordedKnowledgeSoundness extractor := by
   intro deployment hs hv adversary Q hQ
@@ -406,13 +406,12 @@ theorem recordedKnowledgeSoundness_of (hg : Pi1.Hazard.GraphOrHazard)
     Pr_atPerm_bind σ _ _ _ (atPerm_recordedSuffix deployment σ),
     Pr_atPerm_bind σ _ _ _ (atPerm_verifierSuffix deployment σ),
     Pr_atPerm_bind σ _ _ _ (atPerm_hazardSuffix deployment σ)]
-  exact (prEvent_mono _ _ _ fun x hb ↦ break_cases deployment σ hg hs extractor x hb).trans (prEvent_or_le _ _ _)
+  exact (prEvent_mono _ _ _ fun x hb ↦ break_cases deployment σ hs extractor x hb).trans (prEvent_or_le _ _ _)
 
-/-- **π1-rec4 accepted by its recorded graph is knowledge sound** for π1's extractor, given that the graph is the
-verifier off the merge hazard (`Pi1.Hazard.GraphOrHazard`). -/
-theorem recordedKnowledgeSoundness (hg : Pi1.Hazard.GraphOrHazard) :
+/-- **π1-rec4 accepted by its recorded graph is knowledge sound** for π1's extractor, with no hypothesis. -/
+theorem recordedKnowledgeSoundness :
     Security.Pi1.RecordedKnowledgeSoundness (Pi1.Sound.extractor LeanPcs.pcsExtractor Pi1.Sound.decode) :=
-  recordedKnowledgeSoundness_of hg Pi1.Sound.knowledgeSoundness_holds
+  recordedKnowledgeSoundness_of Pi1.Sound.knowledgeSoundness_holds
 
 /-! ## The recursion's π1 check -/
 
