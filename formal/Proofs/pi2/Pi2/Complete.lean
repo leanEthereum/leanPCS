@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Complete.Iface
+public import Pi2.Complete.Witness
 
 /-!
 # π2's completeness (WP-RC)
