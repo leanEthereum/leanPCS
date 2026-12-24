@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Trace.Bus.Reads
-public import Pi1.Complete.Core.Trace.Bus.Shapes
+public import Pi1.Complete.Core.Trace.Bus.Arith
 
 /-!
 # The honest trace's bus
