@@ -33,10 +33,13 @@ open ProductCircuit (ofBool ofBool_and ofBool_injective)
 /-- The parity of the bits `β` at the positions of `L`. -/
 def parity (β : Pos → Bool) (L : List Pos) : Bool := L.foldr (fun p b ↦ β p ^^ b) false
 
+/-- The parity of no positions is `false`. -/
 theorem parity_nil (β : Pos → Bool) : parity β [] = false := rfl
 
+/-- The parity of `p :: L` is the bit at `p` XOR the parity of `L`. -/
 theorem parity_cons (β : Pos → Bool) (p : Pos) (L : List Pos) : parity β (p :: L) = (β p ^^ parity β L) := rfl
 
+/-- The parity of `L₁ ++ L₂` is the XOR of their parities. -/
 theorem parity_append (β : Pos → Bool) (L₁ L₂ : List Pos) :
     parity β (L₁ ++ L₂) = (parity β L₁ ^^ parity β L₂) := by
   induction L₁ with
@@ -67,10 +70,12 @@ theorem holds_rows {z : CMlPolynomialEval E m} {β : Pos → Bool} (hz : ∀ p :
 
 /-! ## The rows at the layout's words -/
 
+/-- The words of the states lie within the block. -/
 theorem stWord_lt {j l : ℕ} (hj : j ≤ 24) (hl : l < 25) : stWord j l < 2048 := by
   unfold stWord portWord aWord
   split_ifs <;> omega
 
+/-- The words of the `t` bits lie within the block. -/
 theorem tWord_lt {j l : ℕ} (hj : j < 24) (hl : l < 25) : tWord j l < 2048 := by
   unfold tWord; omega
 
@@ -164,6 +169,7 @@ def blockBit {κ : ℕ} (c : Column (KeccakVm.kWords + κ)) (t : Fin (2 ^ κ)) (
     show p.val / 64 < 2048
     omega⟩).toBitVec.getLsbD (p.val % 64)
 
+/-- `blockBit` at `pos w z` is bit `z` of the block's word `w`. -/
 theorem blockBit_pos {κ : ℕ} (c : Column (KeccakVm.kWords + κ)) (t : Fin (2 ^ κ)) {w z : ℕ} (hw : w < 2048)
     (hz : z < 64) :
     blockBit c t (pos w z) =
@@ -190,6 +196,7 @@ theorem batchBlock_bitTable {κ : ℕ} (c : Column (KeccakVm.kWords + κ)) (t : 
     KeccakVm.kBlockCell, ofBool, Vector.get_eq_getElem, Fin.getElem_fin]
   rfl
 
+/-- Lane `l < 25` of a Keccak state is its entry `l`. -/
 theorem lane_eq_getElem (a : KeccakState) {l : ℕ} (hl : l < 25) : Keccak.lane a l = a[l] := by
   simp [Keccak.lane, Array.getD_eq_getD_getElem?, hl]
 

@@ -54,6 +54,7 @@ def wiringFoldQ (logRows : ℕ) (rows : Array Spec.Membership.Row) : Array ℕ �
     qJoinO (4 * n) (qJoinO (4 * n) (qJoinO (4 * n) st (kSlot row.x) (4 * r)) (kSlot row.y) (4 * r + 1))
       (kSlot row.c) (4 * r + 2)) st₁
 
+/-- A `for` loop in `Id` that always yields is a left fold. -/
 theorem forIn_id_yield {α β : Type} (l : List α) (init : β) (f : α → β → Id (ForInStep β))
     (g : β → α → β) (h : ∀ a b, f a b = pure (.yield (g b a))) :
     forIn l init f = pure (l.foldl g init) := by
@@ -61,6 +62,7 @@ theorem forIn_id_yield {α β : Type} (l : List α) (init : β) (f : α → β �
   | nil => rfl
   | cons a l ih => rw [List.forIn_cons, h, pure_bind, List.foldl_cons]; exact ih _
 
+/-- A `for` loop over `[:n]` in `Id` is one over `List.range n`. -/
 theorem forIn_range_id {β : Type} (n : ℕ) (init : β) (f : ℕ → β → Id (ForInStep β)) :
     forIn [:n] init f = forIn (List.range n) init f := by
   rw [Std.Legacy.Range.forIn_eq_forIn_range']
@@ -262,6 +264,7 @@ def slotOfCell (rows : Array Spec.Membership.Row) (c : ℕ) : Option ℕ :=
   else if c % 4 = 2 then kSlot (rows.getD (c / 4) Spec.Membership.idle).c
   else some (3 + c / 4)
 
+/-- A row's joins are its `X`, `Y`, `C` cells with the slots of their sources. -/
 theorem mem_rowJoins {row : Spec.Membership.Row} {r a c : ℕ} :
     (a, c) ∈ rowJoins row r ↔
       (c = 4 * r ∧ kSlot row.x = some a) ∨ (c = 4 * r + 1 ∧ kSlot row.y = some a) ∨
@@ -307,6 +310,7 @@ theorem mem_joins_iff (rows : Array Spec.Membership.Row) (n a c : ℕ) :
         · rw [ite_eq_right h0, ite_eq_left h1] at h; exact Or.inr (Or.inl ⟨by omega, h⟩)
         · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_left (by omega)] at h; exact Or.inr (Or.inr ⟨by omega, h⟩)
 
+/-- Each cell joins only one slot. -/
 theorem joins_oneSlot (rows : Array Spec.Membership.Row) (n : ℕ) : OneSlot (joins rows n) := by
   unfold OneSlot joins outJoins readJoins
   rw [List.map_append, List.map_map, List.map_flatMap]
@@ -361,6 +365,7 @@ variable (rows : Array Spec.Membership.Row) (n : ℕ)
 /-- σ as a function. -/
 def sig (st : Joins) (c : ℕ) : ℕ := st.sigma.getD c 0
 
+/-- A cell with a slot is in that slot's list of cells. -/
 theorem mem_cells {c a : ℕ} (hc : c < 4 * n) (h : slotOfCell rows c = some a) :
     c ∈ cellsOf (joins rows n) a :=
   PcsCircuit.mem_cellsOf_of_mem ((mem_joins_iff rows n a c).mpr ⟨hc, h⟩)
@@ -385,6 +390,7 @@ theorem sigma_free {c : ℕ} (hc : c < 4 * n) (h : slotOfCell rows c = none) :
   cases h
 
 include hs in
+/-- The wiring maps cells below `4n` to cells below `4n`. -/
 theorem sigma_lt {c : ℕ} (hc : c < 4 * n) :
     sig ((joins rows n).foldl (fun st p => join st p.1 p.2) (joins₀ n)) c < 4 * n := by
   rcases h : slotOfCell rows c with _ | a

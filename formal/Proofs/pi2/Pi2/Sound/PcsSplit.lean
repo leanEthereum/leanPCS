@@ -66,6 +66,7 @@ def SetupNotExtracted (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
   ∃ st, o.setup = some st ∧ LeanPcs.pcsExtractor (instanceAt d st).circuit.setupShape (instanceAt d st).setup o.log ≠
     some (setupWords (instanceAt d st).circuit)
 
+/-- The shapes of `W`'s and `Q`'s commitments are valid at either fold. -/
 theorem valid_fold (fold : Fold) : (⟨foldLogN fold, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid ∧
     (⟨foldLogN fold + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by
   cases fold <;> decide

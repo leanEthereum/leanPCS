@@ -45,7 +45,7 @@ theorem multilinearEval_eq_mle {n : ℕ} (words : Vector K (2 ^ n)) (w : Fin n �
   unfold mle
   refine Finset.sum_congr rfl fun b _ ↦ ?_
   have hb := cubeIdx_lt b
-  rw [List.getD_eq_getElem _ _ (by simp; exact hb), List.getElem_map, eqEval_comm,
+  rw [List.getD_eq_getElem _ _ (by simp only [List.length_map, Vector.length_toList]; exact hb), List.getElem_map, eqEval_comm,
     LeanPcs.Zk.eqEval_ofFn_boolPoint]
   unfold cubeTable
   congr 1

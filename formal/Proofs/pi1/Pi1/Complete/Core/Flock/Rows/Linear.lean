@@ -15,7 +15,6 @@ Bit `z` of lane `i` of `Spec.Pi1.FlockBlock.piRhoTheta a` (`pi_rho_theta`) is `Ï
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.RowsProof
 

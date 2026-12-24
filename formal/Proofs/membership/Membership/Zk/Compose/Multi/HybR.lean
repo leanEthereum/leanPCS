@@ -73,6 +73,7 @@ noncomputable def finish (answer : Statement → Witness → Rpm.Comp (Option Pr
   | .inl b => pure b
   | .inr ⟨(statement, witness, d), _⟩ => answer statement witness >>= d
 
+/-- The real world's answer to a proof request is the honest proof in scope, else `none`. -/
 theorem realAnswer_prove (statement : Statement) (witness : Witness) [Decidable (InScope statement witness)] :
     Security.Membership.realAnswer (.prove statement witness) =
       if InScope statement witness then Security.Membership.honestProof statement witness else pure none := by

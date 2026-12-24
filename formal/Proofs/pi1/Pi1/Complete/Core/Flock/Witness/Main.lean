@@ -22,12 +22,14 @@ open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockB
 
 /-! ## Words -/
 
+/-- `z[w]!` is `z[w]?.getD 0`. -/
 theorem getElem!_eq_getD (z : Array UInt64) (w : ℕ) : z[w]! = z[w]?.getD 0 := by
   rw [getElem!_def]; cases z[w]? <;> rfl
 
 theorem and_not_zero (x : UInt64) : x &&& ~~~0 = x := by
   apply UInt64.toBitVec_inj.mp; simp
 
+/-- `x &&& x = x`. -/
 theorem and_self' (x : UInt64) : x &&& x = x := by
   apply UInt64.toBitVec_inj.mp; simp
 
@@ -58,7 +60,7 @@ theorem round_t (a : Array UInt64) (j : ℕ) {l : ℕ} (hl : l < lanes) :
       ~~~(piRhoTheta a)[(l % 5 + 1) % 5 + 5 * (l / 5)]! &&& (piRhoTheta a)[(l % 5 + 2) % 5 + 5 * (l / 5)]! := by
   unfold round
   simp only
-  rw [getElem!_pos _ _ (by simp; exact hl)]
+  rw [getElem!_pos _ _ (by simp only [Nat.mod_add_mod, Array.size_ofFn]; exact hl)]
   simp
 
 /-! ## One block -/
@@ -135,6 +137,7 @@ def abFold (z : Array UInt64) (m : ℕ) : Array UInt64 × Array UInt64 :=
   (List.range m).foldl (fun p i ↦ (p.1 ++ (blockAB (z.extract (2048 * i) (2048 * (i + 1)))).1,
     p.2 ++ (blockAB (z.extract (2048 * i) (2048 * (i + 1)))).2)) (#[], #[])
 
+/-- `abWords z` is `abFold` over the blocks of `z`. -/
 theorem abWords_eq (z : Array UInt64) : abWords z = abFold z (z.size / 2048) := by
   unfold abWords abFold
   rw [show words = 2048 from rfl]
@@ -184,6 +187,7 @@ def blockCount (trace : Trace) : ℕ := 2 ^ trace.shape.heights.getD Spec.Keccak
 
 theorem qflockOf_blocks (trace : Trace) : qflockOf trace = blocksOf trace (blockCount trace) := rfl
 
+/-- `lanesOf trace` has `2048` words a block. -/
 theorem lanesOf_size (trace : Trace) : (lanesOf trace).size = 2048 * blockCount trace := by
   unfold lanesOf; rw [Array.size_map, qflockOf_blocks, blocksOf_size]
 

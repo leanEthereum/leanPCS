@@ -29,6 +29,7 @@ namespace FlockSound.Uni
 
 open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics
 
+/-- `squares c n` has length `n`. -/
 theorem length_squares : ∀ (c : E) (n : ℕ), (squares c n).length = n
   | _, 0 => rfl
   | c, n + 1 => by simp [squares, length_squares (c * c) n]

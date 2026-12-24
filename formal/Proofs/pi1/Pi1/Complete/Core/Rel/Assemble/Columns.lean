@@ -15,7 +15,6 @@ and the leaf quotients' chunks.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble
 
@@ -36,6 +35,7 @@ theorem nodup_zipIdx_map {α β : Type} (l : List α) (f : Nat → β) (hf : Fun
   rw [h, zipIdx_snd]
   exact List.Nodup.map hf List.nodup_range'
 
+/-- The columns of the mapped pairs are `col` of their second entries. -/
 theorem fst_pairs (l : List (Nat × Nat)) (col : Nat → Column) :
     (l.map fun (x : Nat × Nat) ↦ match x with | (e, c) => (col c, e, true)).map Prod.fst = l.map fun x ↦ col x.2 := by
   rw [List.map_map]

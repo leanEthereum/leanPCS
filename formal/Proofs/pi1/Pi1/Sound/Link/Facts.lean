@@ -24,12 +24,14 @@ namespace Pi1.Sound.Link
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Rate
 open PcsUse (SpSt)
 
+/-- Folding `pushZero` over `zs` appends `zs` to the channel's zeros. -/
 theorem zeros_foldl_pushZero (zs : List E) (c : KeccakChannel) :
     (zs.foldl pushZero c).zeros.toList = c.zeros.toList ++ zs := by
   induction zs generalizing c with
   | nil => simp
   | cons z zs ih => rw [List.foldl_cons, ih]; simp [pushZero]
 
+/-- The first 32 bytes of a rate answer have length 32. -/
 theorem length_rateOf_take (a : RateAns) : ((rateOf a).take 32).length = 32 := by
   simp [length_rateOf]
 
@@ -40,6 +42,7 @@ def doneOf (done : Done) (rs : List Compose.RoundSpec) (xs : List (Bytes × SpSt
   done ++ ((xs.zip rs).zipIdx.map fun (((x, t), s), k) ↦
     (parseRound L (done.length + k) s (x.drop 32), drawChals (L.draw (done.length + k)) t.1))
 
+/-- A traced run has one draw a round, and its transcript is read off the draws. -/
 theorem trace_done : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
       xs.length = rs.length ∧ done' = doneOf L done rs xs
@@ -57,6 +60,7 @@ theorem trace_done : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : Keccak
     funext p
     simp only [Function.comp_apply, Nat.add_assoc, Nat.add_comm 1]
 
+/-- Every draw of a traced run has its sponge run in the calls. -/
 theorem trace_drawn : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → ∀ p ∈ xs, Drawn Lg p.1 p.2
   | [], _, _, _, _, _, ⟨rfl, _, _⟩ => by simp
@@ -69,6 +73,7 @@ theorem trace_drawn : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : Kecca
 /-- The state each message starts with: the channel's, then each draw's. -/
 def statesOf (st : Bytes) (xs : List (Bytes × SpSt)) : List Bytes := st :: xs.map fun p ↦ (rateOf p.2.1).take 32
 
+/-- Each message of a traced run starts with the state the previous draw left. -/
 theorem trace_links : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
       ∀ k (hk : k < xs.length), xs[k].1.take 32 = (statesOf c.state xs)[k]'(by simp [statesOf]; omega)
@@ -80,6 +85,7 @@ theorem trace_links : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : Kecca
     · have := trace_links hr (length_rateOf_take _) k (by simpa using hk)
       simpa [statesOf, afterDraw] using this
 
+/-- If all final zeros vanish, so do the initial ones and every round's. -/
 theorem trace_zeros : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' →
       (∀ z ∈ c'.zeros.toList, z = 0) → (∀ z ∈ c.zeros.toList, z = 0) ∧ done'.take done.length = done ∧

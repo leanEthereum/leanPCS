@@ -27,6 +27,7 @@ open Security.Frame (recorded)
 
 /-! ## `pcs_statement` at Keccak-f[1600] -/
 
+/-- A 64-bit word has 8 bytes. -/
 theorem length_wordBytes (w : UInt64) : (LeanVM.Protocol.KeccakHash.wordBytes w).length = 8 := by
   simp [LeanVM.Protocol.KeccakHash.wordBytes]
 

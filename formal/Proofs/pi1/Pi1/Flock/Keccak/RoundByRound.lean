@@ -42,6 +42,7 @@ def HitInK (B : KBadFamily κ) (qf : Column (KeccakVm.kWords + κ)) : Done → P
   | [] => False
   | done => ∃ j, ∃ hj : j < done.length, HitRoundK B qf (done.take j) (done[j]'hj).1 (done[j]'hj).2
 
+/-- A hit after one more round was there before or is in that round. -/
 theorem hitInK_append (B : KBadFamily κ) (qf : Column (KeccakVm.kWords + κ)) (done : Done) (msg : UMsg)
     (c : List E) :
     HitInK B qf (done ++ [(msg, c)]) → HitInK B qf done ∨ HitRoundK B qf done msg c := by
@@ -75,6 +76,7 @@ def stateOfK (F : KeccakVm.KeccakFlockSpec) (B : KBadFamily κ) (qf : Column (Ke
     (done : Done) : Prop :=
   KFlockHolds F κ qf ∨ HitInK B qf done
 
+/-- A true state on the empty transcript gives the relation `KFlockHolds`. -/
 theorem stateOfK_nil (F : KeccakVm.KeccakFlockSpec) (B : KBadFamily κ) (qf : Column (KeccakVm.kWords + κ)) :
     stateOfK F B qf [] → KFlockHolds F κ qf := by
   rintro (h | h)

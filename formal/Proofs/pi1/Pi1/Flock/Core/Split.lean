@@ -27,11 +27,13 @@ def lowPart {a b : ℕ} {α : Type*} (x : Fin (a + b) → α) : Fin a → α := 
 /-- The high block of a point. -/
 def highPart {a b : ℕ} {α : Type*} (x : Fin (a + b) → α) : Fin b → α := fun j ↦ x (Fin.natAdd a j)
 
+/-- A sum over the cube of `a + b` variables is a double sum over low and high coordinates. -/
 theorem sum_cube_append {M : Type*} [AddCommMonoid M] {a b : ℕ} (f : Cube (a + b) → M) :
     ∑ x, f x = ∑ x : Cube a, ∑ y : Cube b, f (Fin.append x y) := by
   rw [← Fintype.sum_prod_type']
   exact (Fintype.sum_equiv (Fin.appendEquiv a b) _ _ fun _ ↦ rfl).symm
 
+/-- `eqP` of appended points is the product of the two parts' `eqP`. -/
 theorem eqP_append {a b : ℕ} (x : Fin a → F) (y : Fin b → F) (bx : Cube a) (by' : Cube b) :
     eqP (Fin.append x y) (Fin.append bx by') = eqP x bx * eqP y by' := by
   simp only [eqP, Fin.prod_univ_add, Fin.append_left, Fin.append_right]
@@ -44,16 +46,20 @@ theorem mle_append {a b : ℕ} (t : Cube (a + b) → F) (x : Fin a → F) (y : F
   refine Finset.sum_congr rfl fun by' _ ↦ Finset.sum_congr rfl fun bx _ ↦ ?_
   ring
 
+/-- A point is its low part appended with its high part. -/
 theorem append_lowPart_highPart {a b : ℕ} {α : Type*} (x : Fin (a + b) → α) :
     Fin.append (lowPart x) (highPart x) = x :=
   Fin.append_castAdd_natAdd
 
+/-- `lowPart` of `Fin.append x y` is `x`. -/
 @[simp] theorem lowPart_append {a b : ℕ} {α : Type*} (x : Fin a → α) (y : Fin b → α) :
     lowPart (Fin.append x y) = x := funext fun j ↦ Fin.append_left x y j
 
+/-- `highPart` of `Fin.append x y` is `y`. -/
 @[simp] theorem highPart_append {a b : ℕ} {α : Type*} (x : Fin a → α) (y : Fin b → α) :
     highPart (Fin.append x y) = y := funext fun j ↦ Fin.append_right x y j
 
+/-- `mle` of a table on `a + b` variables is taken on the low coordinates, then the high. -/
 theorem mle_split {a b : ℕ} (t : Cube (a + b) → F) (x : Fin (a + b) → F) :
     mle t x = mle (fun by' ↦ mle (fun bx ↦ t (Fin.append bx by')) (lowPart x)) (highPart x) := by
   conv_lhs => rw [← append_lowPart_highPart x]
@@ -62,6 +68,7 @@ theorem mle_split {a b : ℕ} (t : Cube (a + b) → F) (x : Fin (a + b) → F) :
 /-- `Σ_b eq(x, b) eq(y, b) = Π_j (x_j y_j + (1 - x_j)(1 - y_j))`: the Rust's `eq_eval`. -/
 def eqEval {m : ℕ} (x y : Fin m → F) : F := ∏ j, (x j * y j + (1 - x j) * (1 - y j))
 
+/-- `∑ b, eqP x b * eqP y b` is `eqEval x y`. -/
 theorem sum_eqP_mul_eqP {m : ℕ} (x y : Fin m → F) : ∑ b : Cube m, eqP x b * eqP y b = eqEval x y := by
   induction m with
   | zero => simp [eqP, eqEval]

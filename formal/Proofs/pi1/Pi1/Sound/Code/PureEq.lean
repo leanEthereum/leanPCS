@@ -41,9 +41,11 @@ theorem powLoop_eq : ∀ (fuel : Nat) (base out : E) (n : Nat),
     · simp [h0]
     · by_cases h1 : n % 2 = 1 <;> simp [h0, h1, powLoop_eq fuel]
 
+/-- `pow` is `pure` of `powE`. -/
 theorem pow_eq (a : E) (n : Nat) : (pow a n : ChannelM m E) = pure (powE a n) := by
   simp only [pow, one_eq, pure_bind, powE]; exact powLoop_eq _ _ _ _
 
+/-- `squares` is `pure` of `squaresE`. -/
 theorem squares_eq (first : E) : ∀ n, (squares first n : ChannelM m (List E)) = pure (squaresE first n)
   | 0 => rfl
   | n + 1 => by
@@ -61,9 +63,11 @@ theorem successorsTake_eq (first : E) (next : E → ChannelM m E) (g : E → E) 
       (fun b _ ↦ by obtain ⟨o, l⟩ := b; simp [h])]
     simp
 
+/-- `digits` is `pure` of `digitsE`. -/
 theorem digits_eq (t : E) (count : Nat) : (digits t count : ChannelM m (List E)) = pure (digitsE t count) :=
   successorsTake_eq _ _ _ (fun _ ↦ by simp) _
 
+/-- `activeVanishingFromBits` is `pure` of `activeVanishingFromBitsE`. -/
 theorem activeVanishingFromBits_eq (w bits : List E) (r : Nat) :
     (activeVanishingFromBits w bits r : ChannelM m E) = pure (activeVanishingFromBitsE w bits r) := by
   simp only [activeVanishingFromBits, one_eq, add_eq, mul_eq, const_eq, pure_bind, activeVanishingFromBitsE]
@@ -80,6 +84,7 @@ theorem coordinatesAt_eq (t : E) (functionals : Array (Array K)) :
   rw [successorsTake_eq _ _ (fun x ↦ x * x) (fun _ ↦ by simp), pure_bind]
   exact mapM_congr_pure _ _ (fun _ ↦ sumMap_eq _ _ _ fun _ ↦ by simp) _
 
+/-- `quotientTerms` is `pure` of `quotientTermsE`. -/
 theorem quotientTerms_eq (column : Nat → Column) (sizes : List Nat) (w : List E) (scale : E) :
     (quotientTerms column sizes w scale : ChannelM m (List (Term E))) =
       pure (quotientTermsE column sizes w scale) := by
@@ -89,6 +94,7 @@ theorem quotientTerms_eq (column : Nat → Column) (sizes : List Nat) (w : List 
     (fun b p ↦ by obtain ⟨o, f⟩ := b; obtain ⟨e, c⟩ := p; simp)]
   simp
 
+/-- `linearise` is `pure` of `lineariseE`. -/
 theorem linearise_eq (tuple : List KeccakVm.Form) (weights : List E) (sent : Array (Option E)) :
     (linearise tuple weights sent : ChannelM m (E × List (Nat × E))) = pure (lineariseE tuple weights sent) := by
   unfold linearise lineariseE
@@ -131,6 +137,7 @@ theorem mergeTerm_eq (terms : Array (Column × Nat × Nat × E)) (column : Colum
     have h' : terms.findIdx? (fun x ↦ x.1 == column && x.2.1 == p && x.2.2.1 == twist) = none := hi
     simp [h']
 
+/-- `combine` is `pure` of `combineE`. -/
 theorem combine_eq (relations : List (Relation E)) (commitment : Commitment) (rho : E) :
     (combine relations commitment rho : ChannelM m (Option (Combined E))) =
       pure (combineE relations commitment rho) := by
@@ -197,7 +204,7 @@ theorem cacheRow_eq (c : EqCache E) (id : Nat) (point : List E) (len twist : Nat
 theorem cacheRowFrom_eq (c : EqCache E) (id : Nat) (point : List E) (fr : Nat) :
     (c.rowFrom id point fr : ChannelM m (E × EqCache E)) = pure (cacheRowFromE c id point fr) := by
   unfold EqCache.rowFrom cacheRowFromE
-  simp only []
+  simp only
   rcases hl : c.rows.lookup (id, 2 ^ 64 - 1 - fr, 0) with _ | v
   · simp only [one_eq, pure_bind]
     rw [foldlM_congr_pure _ (fun (acc : E) (pa : E × E) ↦ acc * (pa.2 + pa.1)) (fun _ _ ↦ by simp)]
@@ -250,9 +257,10 @@ theorem targetLevel_eq (nodes : List E) (j : Nat) (f : E) :
   unfold Tower.targetLevel targetLevelE
   simp only [const_eq, pure_bind, targetPairs_eq]
 
+/-- `Tower.target` is `pure` of `targetE`. -/
 theorem target_eq (slices map : List E) : (Tower.target slices map : ChannelM m E) = pure (targetE slices map) := by
   unfold Tower.target targetE
-  simp only []
+  simp only
   rw [arrayFoldlM_congr_pure _ (fun (vars : Array E) (ab : Nat × Nat) ↦ vars.push (vars[ab.1]! + vars[ab.2]!))
     (fun _ _ ↦ by simp), pure_bind]
   generalize Array.foldl _ slices.toArray Tower.xorNetwork.1 = vars
@@ -264,6 +272,7 @@ theorem target_eq (slices map : List E) : (Tower.target slices map : ChannelM m 
   generalize List.foldl _ _ _ = nodes
   cases nodes <;> rfl
 
+/-- `weightAt` is `pure` of `weightAtE`. -/
 theorem weightAt_eq (claim : Combined E) (layout : StackLayout) (r : List E) (baseId : Nat) (ringMap : List E) :
     (weightAt claim layout r baseId ringMap : ChannelM m E) = pure (weightAtE claim layout r baseId ringMap) := by
   unfold weightAt weightAtE
@@ -301,7 +310,7 @@ theorem weightAt_eq (claim : Combined E) (layout : StackLayout) (r : List E) (ba
       simp only [weightPart_eq, mul_eq, pure_bind]
       split <;> rename_i hf <;> simp [hf]
 
-set_option linter.unusedSimpArgs false in
+/-- `constraintRelation` is `pure` of `constraintRelationE`. -/
 theorem constraintRelation_eq (shape : Shape) (parts : List (TablePart E)) (publicWords : List E) (gamma t : E)
     (w : List E) (constraintValue : E) :
     (constraintRelation shape parts publicWords gamma t w constraintValue : ChannelM m (Relation E)) =
@@ -326,7 +335,7 @@ theorem constraintRelation_eq (shape : Shape) (parts : List (TablePart E)) (publ
     · have hs : ¬ table.opcode = KeccakVm.opSha3 := by rw [hj]; decide
       simp [hj, KeccakVm.opJump, KeccakVm.opSha3]
     · by_cases hs : table.opcode = KeccakVm.opSha3
-      · simp only [hj, hs, ↓reduceIte, pure_bind, mul_eq, add_eq, coordinatesAt_eq]
+      · simp only [hs, ↓reduceIte, pure_bind, mul_eq, add_eq, coordinatesAt_eq]
         refine foldlM_congr_pure _ _ (fun acc nc ↦ ?_) _ _
         obtain ⟨known, terms, power⟩ := acc
         obtain ⟨name, column⟩ := nc

@@ -304,6 +304,7 @@ def blocks : Blocks where
 /-- The stack's number of variables: the blocks' total rounded up to a power of two, at least `2^15`. -/
 def keccakIsaμ : ℕ := max (Nat.clog 2 (blocks prog s).total) minMu
 
+/-- The columns' blocks fit in the stack of `keccakIsaμ` variables. -/
 theorem blocks_fits : (blocks prog s).total ≤ 2 ^ keccakIsaμ prog s :=
   (Nat.le_pow_clog (by norm_num) _).trans (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _))
 
@@ -312,6 +313,7 @@ variable {prog s} in
 def blockOf (c : Col) : Fin (blocks prog s).n :=
   ⟨(stackOrder prog s).idxOf c, List.idxOf_lt_length_of_mem (List.mem_mergeSort.mpr (mem_columns c))⟩
 
+/-- A column's block has its column's log-height. -/
 theorem size_blockOf (c : Col) : (blocks prog s).size (blockOf c) = kappa prog s c := by
   show kappa prog s (stackOrder prog s)[(blockOf (prog := prog) (s := s) c : ℕ)] = _
   rw [show (stackOrder prog s)[(blockOf (prog := prog) (s := s) c : ℕ)] = c from List.getElem_idxOf _]

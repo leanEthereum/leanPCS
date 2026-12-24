@@ -44,12 +44,14 @@ def roundCoeffs (claim c0 c2 : E) : List E := [c0, claim + c2, c2]
 noncomputable def roundPolyP (claim c0 c2 : E) : Polynomial E :=
   C c0 + C (claim + c2) * X + C c2 * X ^ 2
 
+/-- `polyEval` of `roundCoeffs` is `roundPolyP` evaluated. -/
 theorem polyEval_roundCoeffs (claim c0 c2 x : E) :
     polyEval (roundCoeffs claim c0 c2) x = (roundPolyP claim c0 c2).eval x := by
   simp only [roundCoeffs, polyEval, List.foldr, roundPolyP, Polynomial.eval_add, eval_C, Polynomial.eval_mul, eval_X,
     eval_pow]
   ring
 
+/-- The round polynomial's values at `0` and `1` sum to the claim. -/
 theorem roundPolyP_sum (claim c0 c2 : E) :
     (roundPolyP claim c0 c2).eval 0 + (roundPolyP claim c0 c2).eval 1 = claim := by
   simp only [roundPolyP, Polynomial.eval_add, eval_C, Polynomial.eval_mul, eval_X, eval_pow]
@@ -59,6 +61,7 @@ theorem natDegree_CX_le (a b : E) : (C a + X * C b).natDegree ≤ 1 :=
   (natDegree_add_le _ _).trans (max_le (by simp)
     ((natDegree_mul_le).trans (by rw [natDegree_C, add_zero]; exact natDegree_X_le)))
 
+/-- `roundPolyP` has degree at most `2`. -/
 theorem natDegree_roundPolyP_le (claim c0 c2 : E) : (roundPolyP claim c0 c2).natDegree ≤ 2 := by
   unfold roundPolyP
   refine (natDegree_add_le _ _).trans (max_le ((natDegree_add_le _ _).trans (max_le ?_ ?_)) ?_)
@@ -88,6 +91,7 @@ def foldT (f : ℕ → E) (x : E) : ℕ → E := fun i => f (2 * i) + x * (f (2 
 /-- A table folded on the coordinates of a prefix, low first. -/
 def foldAll (f : ℕ → E) (r : List E) : ℕ → E := r.foldl foldT f
 
+/-- Folding on `r ++ [x]` folds on `r`, then on `x`. -/
 theorem foldAll_append (f : ℕ → E) (r : List E) (x : E) :
     foldAll f (r ++ [x]) = foldT (foldAll f r) x := by
   simp [foldAll, List.foldl_append]
@@ -117,6 +121,7 @@ noncomputable def H (r : List E) : Polynomial E :=
   ∑ k ∈ range P.n, C (P.coef k) * ∑ i ∈ range (2 ^ (P.vars - r.length - 1)),
     lin (foldAll (P.A k) r) i * lin (foldAll (P.B k) r) i
 
+/-- A sum over `range (2 * m)` is a sum of the pairs `f (2i) + f (2i + 1)`. -/
 theorem sum_range_two_mul (m : ℕ) (f : ℕ → E) :
     ∑ i ∈ range (2 * m), f i = ∑ i ∈ range m, (f (2 * i) + f (2 * i + 1)) := by
   induction m with
@@ -129,6 +134,7 @@ theorem sum_range_two_mul (m : ℕ) (f : ℕ → E) :
 theorem eval_lin (f : ℕ → E) (i : ℕ) (x : E) : (lin f i).eval x = foldT f x i := by
   simp [lin, foldT, Polynomial.eval_add, Polynomial.eval_mul]
 
+/-- The round polynomial `H r` at `x` is the partial sum at `r ++ [x]`. -/
 theorem eval_H (r : List E) (x : E) : (P.H r).eval x = P.T (r ++ [x]) := by
   unfold H T
   simp only [eval_finsetSum, Polynomial.eval_mul, eval_C, eval_lin, List.length_append,
@@ -136,6 +142,7 @@ theorem eval_H (r : List E) (x : E) : (P.H r).eval x = P.T (r ++ [x]) := by
   refine sum_congr rfl fun k _ => ?_
   rw [show P.vars - (r.length + 1) = P.vars - r.length - 1 by omega]
 
+/-- The partial sum at `r` is `H r` at `0` plus `H r` at `1`. -/
 theorem T_eq (r : List E) (hr : r.length < P.vars) : P.T r = (P.H r).eval 0 + (P.H r).eval 1 := by
   unfold H T
   simp only [eval_finsetSum, Polynomial.eval_mul, eval_C, eval_lin]
@@ -150,6 +157,7 @@ theorem T_eq (r : List E) (hr : r.length < P.vars) : P.T r = (P.H r).eval 0 + (P
     linear_combination a * (CharTwo.two_eq_zero : (2 : E) = 0)
   simp only [foldT, zero_mul, add_zero, h1]
 
+/-- The round polynomial has degree at most `2`. -/
 theorem deg_H (r : List E) : (P.H r).natDegree ≤ 2 := by
   unfold H
   refine natDegree_sum_le_of_forall_le _ _ fun k _ => ?_

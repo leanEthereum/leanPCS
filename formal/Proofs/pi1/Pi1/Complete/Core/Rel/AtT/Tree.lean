@@ -16,7 +16,6 @@ coefficients (**`tree_holds`**).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Finset Polynomial QuotientSecurity
 

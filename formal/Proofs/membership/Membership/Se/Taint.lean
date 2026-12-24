@@ -322,7 +322,7 @@ theorem not_privEdge {proofs : List (MemWorld × MemWorld)} {P : MemWorld} {x y 
   · have := h p hp
     simp only [edgeFromProof, Bool.or_eq_false_iff] at this
     have h1 := this.1
-    simp at h1
+    simp only [List.contains_eq_mem, decide_eq_false_iff_not] at h1
     exact h1 he
   · have := h p hp
     simp only [edgeFromProof, Bool.or_eq_false_iff, List.any_eq_false, Bool.and_eq_true,

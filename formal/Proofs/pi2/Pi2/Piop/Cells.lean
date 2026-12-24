@@ -17,9 +17,11 @@ namespace Pi2.Piop
 
 open Finset LeanVM.Parameters Spec.Pi2
 
+/-- Past the end of an array, `at!` is `0`. -/
 theorem at!_of_size_le {p : Array E} {j : ℕ} (h : p.size ≤ j) : at! p j = 0 := by
   simp [at!, Array.getD_eq_getD_getElem?, h]
 
+/-- `at!` after a `push` reads the old entries, then `x`, then `0`. -/
 theorem at!_push (arr : Array E) (x : E) (j : ℕ) :
     at! (arr.push x) j = if j < arr.size then at! arr j else if j = arr.size then x else 0 := by
   simp only [at!, Array.getD_eq_getD_getElem?, Array.getElem?_push]
@@ -51,6 +53,7 @@ def PlanDiag (spec : VerifierSpec) (gammas : ℕ → E) : Prop :=
       set.foldl (fun acc a ↦ acc + at! (planAtoms plan v v) a) (kE constant) =
         g.formula.eval (fun c ↦ at! v (c ^^^ g.role)) gammas
 
+/-- Folds with steps that agree on the list's members are equal. -/
 theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :
     ∀ (l : List α) (init : β), (∀ x ∈ l, ∀ acc, f acc x = g acc x) → l.foldl f init = l.foldl g init
   | [], _, _ => rfl

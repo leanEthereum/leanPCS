@@ -23,6 +23,7 @@ open LeanVM.Parameters Spec.Pi2 Polynomial
 theorem coeff_eval_congr (c : Coeff) {g₁ g₂ : Nat → E} (h : g₁ c.gamma = g₂ c.gamma) : c.eval g₁ = c.eval g₂ := by
   unfold Coeff.eval; rw [h]
 
+/-- A linear form reads `γ`'s powers only up to its `maxGamma`. -/
 theorem Lin_eval_gammas_congr (l : Lin) (cell : Nat → E) {g₁ g₂ : Nat → E} (h : ∀ k ≤ l.maxGamma, g₁ k = g₂ k) :
     l.eval cell g₁ = l.eval cell g₂ := by
   have hterm : ∀ p ∈ l.terms, p.1.gamma ≤ l.maxGamma := fun p hp ↦
@@ -93,6 +94,7 @@ noncomputable def pushG (j : Nat) : E[X] :=
   C (wP.eval (omega j)) + ∑ i ∈ Finset.range c.pairs.size,
     if InPairAt c i j then formulaG (formulaAt c i) (cellsAt c wP i j) + C (wP.eval (omega j)) else 0
 
+/-- `pushG` has degree at most `maxGamma`. -/
 theorem natDegree_pushG_le (j : Nat) : (pushG c wP j).natDegree ≤ c.maxGamma := by
   unfold pushG
   refine natDegree_add_le_of_degree_le (by rw [natDegree_C]; exact Nat.zero_le _)
@@ -102,6 +104,7 @@ theorem natDegree_pushG_le (j : Nat) : (pushG c wP j).natDegree ≤ c.maxGamma :
       (by rw [natDegree_C]; exact Nat.zero_le _)
   · simp
 
+/-- `pushG` at `γ` is position `j`'s push at `γ`. -/
 theorem eval_pushG (S : Shape c) (γ : E) {j : Nat} (hj : j < 2 ^ c.logN) :
     (pushG c wP j).eval γ = pushesAt c wP γ j := by
   unfold pushG

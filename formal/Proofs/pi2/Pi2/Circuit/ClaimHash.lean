@@ -92,6 +92,7 @@ theorem ofLane_beWord (B : Spec.Bytes) (hB : B.length ≤ 8) : K.ofLane (Spec.Pi
 
 theorem keccak256_length (data : Spec.Bytes) : (Spec.keccak256 data).length = 32 := rfl
 
+/-- `k320 D` is `keccak256 (D ++ [0])` followed by 8 bytes of `keccak256 (D ++ [1])`. -/
 theorem k320_eq (D : Spec.Bytes) :
     Spec.Frame.k320 D = Spec.keccak256 (D ++ [0]) ++ (Spec.keccak256 (D ++ [1])).take 8 := rfl
 
@@ -153,7 +154,7 @@ theorem claimPort_limbs (hok : F.ok c = true) (hw : Satisfied c w) {insts : Arra
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hh
   obtain ⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, hl5⟩, hpack⟩, _⟩, hport⟩ := hh
   intro l hl
-  rw [portLimbsOk_val hok hw hport l (by simp [hl5]; exact hl), ← arr_getD_toList,
+  rw [portLimbsOk_val hok hw hport l (by simp only [Array.length_toList, hl5]; exact hl), ← arr_getD_toList,
     packBytes_val hok hw (hpack l hl) (by omega) (fun p _ hp ↦ hbits p (by omega)),
     ofLane_beWord _ (by simp)]
 

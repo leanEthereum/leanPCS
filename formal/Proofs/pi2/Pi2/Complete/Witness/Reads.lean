@@ -82,6 +82,7 @@ theorem publicCounts_zero {L : Layout.Circuit} (hc : L.calls = [])
 
 /-! ## The reads and their scalars -/
 
+/-- Eight bytes at `8l` by `drop` and `take` are that slice. -/
 theorem take_drop_eight (X : Bytes) (l : Nat) : (X.drop (8 * l)).take 8 = slice X (8 * l) (8 * l + 8) := by
   unfold slice; congr 1; omega
 

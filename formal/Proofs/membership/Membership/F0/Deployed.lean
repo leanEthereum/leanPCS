@@ -66,6 +66,7 @@ noncomputable def witnessOfCells (w : Cell R' → K) : Witness :=
     (List.range depth).map fun i => PcsCircuit.bytesOfBits fun j => bit (256 + 257 * i + j),
     PcsCircuit.bitsToNat ((List.range depth).map fun i => bit (256 + 257 * i + 256))⟩
 
+/-- Left folds agree when the step functions agree on the list's members. -/
 theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :
     ∀ (l : List α) (b : β), (∀ x ∈ l, ∀ b, f b x = g b x) → l.foldl f b = l.foldl g b
   | [], _, _ => rfl

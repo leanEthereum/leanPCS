@@ -124,6 +124,7 @@ theorem no_reads {a b : ℕ} (ha : a < 2 ^ 22) (hab : (11 ≤ a ∧ a < b) ∨ b
     · have := hy b e; omega
     · have := hc b e; omega
 
+/-- A row reading itself is an input row, its three sources itself. -/
 theorem reads_self {a : ℕ} (ha : a < 2 ^ 22) (h : Reads a a) :
     11 ≤ a ∧ a < qr.2.rows.size ∧ a ∈ qr.2.inputs ∧ closedRow a = ⟨.row a, .row a, .row a⟩ := by
   unfold Reads at h
@@ -151,6 +152,7 @@ theorem order_pairwise (lo n : ℕ) (hlo : 11 ≤ lo) (hn : lo + n ≤ 2 ^ 22) :
     simp only [List.mem_range'_1, List.mem_range] at ha hb
     exact ⟨by omega, no_reads (by omega) (Or.inr hb) (by omega)⟩
 
+/-- Input rows lie between `11` and the number of built rows. -/
 theorem inputs_lt (r : ℕ) (h : r ∈ qr.2.inputs) : 11 ≤ r ∧ r < qr.2.rows.size := by
   have := builder_facts.1.input_range r (by rw [bTr_inputs]; exact h)
   rw [bTr_size] at this

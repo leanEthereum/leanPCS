@@ -79,6 +79,7 @@ theorem vals_getElem?_of_node {r : Recorder} (hg : Good r) {i : Nat} {n : Node} 
   · rename_i hne
     exact absurd (by rw [size_evalList]; simp; omega) hne
 
+/-- The value at node `i` is that node's `nodeVal`. -/
 theorem valueAt_of_node {r : Recorder} (hg : Good r) {i : Nat} {n : Node} (hn : r.nodes[i]? = some n) :
     valueAt env r i = nodeVal env r n := by
   unfold valueAt
@@ -119,6 +120,7 @@ theorem Fixed.trans {r r' r'' : Recorder} (h : Fixed r r') (h' : Fixed r' r'') :
 def NodeOk (r : Recorder) (n : Node) : Prop :=
   (∀ a ∈ nodeArgs r.kernels n, a < r.nodes.size) ∧ (∀ k m, n = .ringWeight k m → k < r.kernels.size)
 
+/-- `Record.node` returns the node's index if present, else appends it. -/
 theorem runR_node (n : Node) (r : Recorder) : runR (Record.node n) r = match r.index.get? n with
     | some i => (.ok i, r)
     | none => (.ok r.nodes.size, {r with nodes := r.nodes.push n, index := r.index.insert n r.nodes.size}) := by
@@ -190,6 +192,7 @@ theorem node_spec {r : Recorder} {n : Node} (hg : Good r) (hn : NodeOk r n) :
 
 /-! ## The channel after nodes only -/
 
+/-- A good extension that keeps the fixed fields has the same channel. -/
 theorem chanOf_fixed {r r' : Recorder} (hg : Good r) (hle : Le r r') (hfix : Fixed r r') :
     chanOf env r' = chanOf env r := by
   have hz : r.zero.map (valE env r') = r.zero.map (valE env r) := by
@@ -228,6 +231,7 @@ theorem rel_scalar {w : Val} {r : Recorder} (hg : Good r) (hr : w.Le (valOf env 
   refine ⟨by rw [valOf_size hg] at hs; exact hs, ?_⟩
   rw [← valOf_v hg, ← (hr.2.1 _ h1).1, h2]
 
+/-- Adding a well-formed node whose value is `y` makes a node of value `y`. -/
 theorem makes_node {r : Recorder} (hg : Good r) {n : Node} (hn : NodeOk r n) {y : E}
     (hv : (nodeVal env r n).toE = y) : Makes env r y (runR (Record.node n) r) := by
   obtain ⟨i, r', hrun, hni, hg', hle, hfix, -, hval⟩ := node_spec (env := env) hg hn
@@ -242,9 +246,11 @@ theorem eNew_lanes (x : E) : eNew x.c0.lane x.c1.lane x.c2.lane = x := by
   obtain ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩ := x
   rfl
 
+/-- `Record.const x` makes a node of value `y` when `x = y`. -/
 theorem makes_const {r : Recorder} (hg : Good r) {x y : E} (hv : x = y) : Makes env r y (runR (Record.const x) r) :=
   makes_node hg ⟨by simp [nodeArgs], by simp⟩ (by simp only [nodeVal, Node.evalWith, eNew_lanes, hv]; rfl)
 
+/-- `Record.const x` meets `ScalarSpec` with value `x`. -/
 theorem const_spec {r : Recorder} (hg : Good r) (x : E) : ScalarSpec env (Record.const x) r x :=
   makes_const hg rfl
 
@@ -254,6 +260,7 @@ def constOf (r : Recorder) (i : Nat) : Option E :=
   | some (.const c0 c1 c2) => some (eNew c0 c1 c2)
   | _ => none
 
+/-- `Record.value i` returns node `i`'s known constant and changes nothing. -/
 theorem runR_value (i : Nat) (r : Recorder) : runR (Record.value i) r = (.ok (constOf r i), r) := by
   show Id.run ((match r.nodes[i]? with
     | some (.const c0 c1 c2) => (pure (some (eNew c0 c1 c2)) : RecordM (Option E))
@@ -263,6 +270,7 @@ theorem runR_value (i : Nat) (r : Recorder) : runR (Record.value i) r = (.ok (co
   · rfl
   · cases n <;> rfl
 
+/-- A node known to be the constant `x` has value `x`. -/
 theorem valE_of_constOf {r : Recorder} (hg : Good r) {i : Nat} {x : E} (h : constOf r i = some x) :
     valE env r i = x := by
   unfold constOf at h
@@ -367,10 +375,12 @@ theorem mul_spec {r : Recorder} (hg : Good r) {a b : Nat} (ha : a < r.nodes.size
 
 variable {w : Val}
 
+/-- `const` on the recorder simulates `const` on `E`. -/
 theorem sim_const (x : E) :
     SimAt env w (Channel.const (S := Nat) (M := RecordM) x) (Channel.const (S := E) (M := ChannelM Id) x) :=
   sim_scalar fun _ hg _ ↦ const_spec hg x
 
+/-- `add` on the recorder simulates `add` on `E`. -/
 theorem sim_add {a b : Nat} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
     SimAt env w (Channel.add (S := Nat) (M := RecordM) a b) (Channel.add (S := E) (M := ChannelM Id) a' b') :=
   sim_scalar fun _ hg hr ↦ by
@@ -379,6 +389,7 @@ theorem sim_add {a b : Nat} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') 
     have := add_spec (env := env) hg ha1 hb1
     rwa [ha2, hb2] at this
 
+/-- `mul` on the recorder simulates `mul` on `E`. -/
 theorem sim_mul {a b : Nat} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
     SimAt env w (Channel.mul (S := Nat) (M := RecordM) a b) (Channel.mul (S := E) (M := ChannelM Id) a' b') :=
   sim_scalar fun _ hg hr ↦ by

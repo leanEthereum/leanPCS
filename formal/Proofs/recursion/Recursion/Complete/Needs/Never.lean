@@ -25,6 +25,9 @@ choice in scope has π2's claim (`claimOf_facts`).
 
 set_option linter.unusedSectionVars false
 
+-- π1's recording and π2's layout are data the games only name: elaboration never unfolds them.
+attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
+
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
@@ -132,7 +135,6 @@ theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : 
       · rfl)
   exact PcsUse.always_of_map h
 
-set_option maxHeartbeats 2000000 in
 /-- **The setup always has commitments**, given `Deployed`. -/
 theorem always_setup {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) : Always (setup d program) fun o ↦ o.isSome := by
@@ -195,7 +197,6 @@ theorem alwaysE_pre0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment
         cases hpi
       · exact alwaysE_pure _ _
 
-set_option maxHeartbeats 8000000 in
 /-- **π2's prover and the frame check**: no stop of `NeverEv`, and a proof made with no stop. -/
 theorem always_after0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) (b : B0) :

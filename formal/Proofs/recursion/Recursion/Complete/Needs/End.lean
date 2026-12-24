@@ -18,6 +18,9 @@ proved (`openNeeds`, `chainNeeds_of`, `neverNeeds`).
 
 set_option linter.unusedSectionVars false
 
+-- π1's recording and π2's layout are data the games only name: elaboration never unfolds them.
+attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
+
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
@@ -92,7 +95,6 @@ abbrev after0Calls : ℕ := LeanPcs.VCalls.blocks 124 + (commitMax +
     (tailCalls + (2 ^ 6 + (commitMax + (openMax + (openMax + (openMax +
       (checkCalls + 0))))))))))
 
-set_option maxHeartbeats 8000000 in
 /-- **π2's prover and the frame check**, after π1's proof. -/
 theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b : B0) (hb : PreOk3 b) :
     CostE (after0 d b) after0Calls := by

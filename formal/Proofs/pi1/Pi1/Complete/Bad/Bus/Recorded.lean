@@ -21,7 +21,6 @@ message (`busCall_mem_tail`). So **`honestRecorded : HonestRecorded`**.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Bad
 
@@ -80,7 +79,7 @@ theorem lift_pure {α : Type} (a : α) :
 theorem lift_bind {α β : Type} (x : StateM (List KeccakState) α) (f : α → StateM (List KeccakState) β) :
     (StateT.lift (x >>= f) : LogM β) = StateT.lift x >>= fun a ↦ StateT.lift (f a) := by
   funext t
-  simp only [StateT.lift, StateT.bind, bind_assoc, pure_bind]
+  simp only [StateT.lift, bind_assoc]
   rfl
 
 /-- **The tree's calls are its forward inputs**, reversed, at any tape. -/

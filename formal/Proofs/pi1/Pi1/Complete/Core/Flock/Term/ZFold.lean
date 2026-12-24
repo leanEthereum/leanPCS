@@ -14,7 +14,6 @@ public import Pi1.Flock.Uni.Tower
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -43,6 +42,7 @@ theorem zFold_eq (z : Array UInt64) (eqOuter : Array E) : zFold z eqOuter =
     bind_pure, zWords, zBits]
   rfl
 
+/-- `modify` at `j` applies `f` to entry `c` exactly when `j = c`. -/
 theorem modify_getD (s : Array E) (j c : ℕ) (f : E → E) (hc : c < s.size) :
     (s.modify j f).getD c 0 = if j = c then f (s.getD c 0) else s.getD c 0 := by
   rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_modify]

@@ -80,10 +80,12 @@ theorem eleven_le_card_R' (P : Params K) : 11 ≤ P.R'.card := by
   rw [Fintype.card_fin, Fintype.card_coe] at h
   exact h
 
+/-- The `ũ` cell at position `y_r + j` holds `u` there. -/
 theorem cells_uCell (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
     cells P g (uCell P r j) = g.u.eval (pos P r j) := by
   fin_cases j <;> simp [cells, uCell, pos]
 
+/-- The `ṽ` cell at position `y_r + j` holds `v` at the position plus `1`. -/
 theorem cells_vCell (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
     cells P g (vCell P r j) = g.v.eval (pos P r j + 1) := by
   have h2 : (1 : K) + 1 = 0 := CharTwo.add_self_eq_zero 1
@@ -108,6 +110,7 @@ theorem sum_T'_eval_eq_zero (P : Params K) (p : E[X]) (hp : p.natDegree + 2 ≤ 
   unfold Params.T'
   rw [h, map_zero, mul_zero]
 
+/-- `vT'` vanishes on `T'`. -/
 theorem vT'_eval_eq_zero (P : Params K) {y : K} (hy : y ∈ P.T') : (vT' P).eval y = 0 := by
   rw [vT', eval_prod]
   exact prod_eq_zero hy (by simp)
@@ -116,21 +119,25 @@ theorem vT'_eval_eq_zero (P : Params K) {y : K} (hy : y ∈ P.T') : (vT' P).eval
 
 variable {P : Params K}
 
+/-- `D_u` at position `y_r + j` is `Dc` of the `ũ` cell there. -/
 theorem Du_eval_pos (I : Index P) (α : E) (r : P.R') (j : Fin 2) :
     (DuPoly I α).eval (algebraMap K E (pos P r j)) = Dc P α (uCell P r j) := by
   rw [Dc, label_uCell, ← I.hu r j]
   simp only [DuPoly, eval_mul, eval_add, eval_C, eval_X, mapE, mapE_eval]
 
+/-- `D_v` at position `y_r + j` is `Dc` of the `ṽ` cell there. -/
 theorem Dv_eval_pos (I : Index P) (α : E) (r : P.R') (j : Fin 2) :
     (DvPoly I α).eval (algebraMap K E (pos P r j)) = Dc P α (vCell P r j) := by
   rw [Dc, label_vCell, ← I.hv r j]
   simp only [DvPoly, eval_mul, eval_add, eval_C, eval_X, mapE, mapE_eval, map_add, add_assoc]
 
+/-- `S_u` at position `y_r + j` is `Sc` of the `ũ` cell there. -/
 theorem Su_eval_pos (I : Index P) (r : P.R') (j : Fin 2) :
     algebraMap K E ((SuPoly I).eval (pos P r j)) = Sc P (uCell P r j) := by
   rw [Sc, label_uCell, ← I.hu r j]
   simp [SuPoly]
 
+/-- `S_v` at position `y_r + j` is `Sc` of the `ṽ` cell there. -/
 theorem Sv_eval_pos (I : Index P) (r : P.R') (j : Fin 2) :
     algebraMap K E ((SvPoly I).eval (pos P r j)) = Sc P (vCell P r j) := by
   rw [Sc, label_vCell, ← I.hv r j]
@@ -233,9 +240,11 @@ theorem vRows1_eval_ne (P : Params K) (r : P.R') : (vRows1 P).eval r.1 ≠ 0 := 
   rw [eval_sub, eval_X, eval_C]
   exact sub_ne_zero.mpr (row_ne_succ P r ⟨r', hr'⟩)
 
+/-- The pins' positions are distinct. -/
 theorem pinPos_injective (P : Params K) : Function.Injective (pinPos P) := fun _ _ h =>
   P.wiring.pins.injective (Subtype.ext (add_right_cancel h))
 
+/-- The pin polynomial takes the statement's `k`-th value at pin `k`'s position. -/
 theorem pinPoly_eval_pin (P : Params K) (stmt : Params.Stmt K) (k : Fin pinCount) :
     (pinPoly P stmt).eval (pinPos P k) = stmt k :=
   Lagrange.eval_interpolate_at_node _ (pinPos_injective P).injOn (mem_univ k)

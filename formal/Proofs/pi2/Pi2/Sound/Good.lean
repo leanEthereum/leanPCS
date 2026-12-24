@@ -57,6 +57,7 @@ open Classical in
 noncomputable def sigmaOf (i : ℕ) : ℕ :=
   if h : ∃ j, j < 2 ^ extBasis ∧ (sigmaPolyOf inst).eval (omega i) = omega j then Nat.find h else 0
 
+/-- When `σ`'s polynomial takes a point at `ω_i`, `sigmaOf` names it. -/
 theorem sigmaOf_spec {i : ℕ} (h : ∃ j, j < 2 ^ extBasis ∧ (sigmaPolyOf inst).eval (omega i) = omega j) :
     sigmaOf inst i < 2 ^ extBasis ∧ (sigmaPolyOf inst).eval (omega i) = omega (sigmaOf inst i) := by
   classical
@@ -129,6 +130,7 @@ noncomputable def badSets : BadSets where
     foldAt (inst.circuit.logRow - 1) (at! b) ρ = foldAt (inst.circuit.logRow - 1) (lineOf inst W t x) ρ
 
 open Classical in
+/-- There are at most `2^26` bad `α`. -/
 theorem card_alpha (scalars : List E) (W : WWords inst) :
     (univ.filter (badSets.alpha inst scalars W)).card ≤ 2 ^ 26 := by
   by_cases hf : Facts inst
@@ -142,6 +144,7 @@ theorem card_alpha (scalars : List E) (W : WWords inst) :
   · rw [filter_false_of_mem fun α _ h ↦ hf h.1]; exact Nat.zero_le _
 
 open Classical in
+/-- There are at most `2^26` bad `γ`. -/
 theorem card_gamma (scalars : List E) (W : WWords inst) (α : E) :
     (univ.filter (badSets.gamma inst scalars W α)).card ≤ 2 ^ 26 := by
   by_cases hf : Facts inst
@@ -168,6 +171,7 @@ theorem natDegree_aPolyOf_lt (Q : QWords inst) : (aPolyOf inst Q).natDegree < 2 
   omega
 
 open Classical in
+/-- There are at most `2^26 + 1` bad `t`. -/
 theorem card_t (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst) :
     (univ.filter (badSets.t inst scalars W α γ Q)).card ≤ 2 ^ 26 + 1 := by
   by_cases hf : Facts inst
@@ -182,6 +186,7 @@ theorem card_t (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst
   · rw [filter_false_of_mem fun t _ h ↦ hf h.1]; exact Nat.zero_le _
 
 open Classical in
+/-- There are at most `2^10` bad `ρ` in D8t. -/
 theorem card_rho (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst) (t : E) (a : Array E) (σt : E) :
     (univ.filter (badSets.rho inst scalars W α γ Q t a σt)).card ≤ 2 ^ 10 := by
   by_cases hf : Facts inst
@@ -195,6 +200,7 @@ theorem card_rho (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords in
   · rw [filter_false_of_mem fun ρ _ h ↦ hf h.1]; exact Nat.zero_le _
 
 open Classical in
+/-- There are at most `2^10` bad `x`. -/
 theorem card_x (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst) (t : E) (c : List E) :
     (univ.filter (badSets.x inst scalars W α γ Q t c)).card ≤ 2 ^ 10 := by
   by_cases hne : cubicOf c ≠ cubicTrue inst W scalars α γ t
@@ -204,6 +210,7 @@ theorem card_x (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst
   · rw [filter_false_of_mem fun x _ h ↦ hne h.2.1]; exact Nat.zero_le _
 
 open Classical in
+/-- There are at most `2^10` bad `ρ` in the block fold. -/
 theorem card_rhoBlock (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst) (t : E) (c : List E) (x : E)
     (b : Array E) : (univ.filter (badSets.rhoBlock inst scalars W α γ Q t c x b)).card ≤ 2 ^ 10 := by
   by_cases hf : Facts inst
@@ -217,6 +224,7 @@ theorem card_rhoBlock (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWor
 
 /-! ## The claims on words of `n` variables -/
 
+/-- `W`'s claim value is the fold at `ρ` of the true fold values at `t`. -/
 theorem witness_claim_fold_of {n m r : ℕ} (hn : n = m) (hr : r ≤ m) (hm : minLogStack ≤ m) (W : Vector K (2 ^ n))
     (a : Array E) (rho t : E) :
     multilinearEval (W.toList.map ofK) (witnessByValues a rho (digits t m) r m).1 =
@@ -224,12 +232,14 @@ theorem witness_claim_fold_of {n m r : ℕ} (hn : n = m) (hr : r ≤ m) (hm : mi
   subst hn
   exact witness_claim_fold hr hm W a rho t
 
+/-- The setup's claim value is its table's polynomial at `t`. -/
 theorem setup_claim_eval_of {n m : ℕ} (hn : n = m) (hm : minLogStack ≤ m) (S : Vector K (2 ^ n)) (t : E) :
     multilinearEval (S.toList.map ofK) (padded ((digits t m).toList.take m) (stackVars m).2.2) =
       (mlePoly m (tableOf S.toList)).eval t := by
   subst hn
   exact setup_claim_eval hm S t
 
+/-- `Q`'s claim value is `SlotsValue` at the four slots' polynomials at `t`. -/
 theorem quotient_claim_slots_of {n m : ℕ} (hn : n = m + 4) {t alpha sigmaT den cDen : E}
     {num1 : E → E → E → E → E} (hm : 12 ≤ m) (hall : quotientAll (digits t m) alpha t sigmaT den cDen ≠ 0)
     (Q : Vector K (2 ^ n)) :
@@ -244,12 +254,15 @@ theorem quotient_claim_slots_of {n m : ℕ} (hn : n = m + 4) {t alpha sigmaT den
 
 /-! ## D8t's chain -/
 
+/-- At an instance with `Facts`, `W`'s shape has `logN` variables. -/
 theorem witnessVars (hf : Facts inst) : inst.circuit.witnessShape.n = inst.circuit.logN := by
   show max _ _ = _; unfold minLogStack; have := hf.logN_ge; omega
 
+/-- At an instance with `Facts`, the setup's shape has `logN` variables. -/
 theorem setupVars (hf : Facts inst) : inst.circuit.setupShape.n = inst.circuit.logN := by
   show max _ _ = _; unfold minLogStack; have := hf.logN_ge; omega
 
+/-- At an instance with `Facts`, `Q`'s shape has `logN + 4` variables. -/
 theorem quotientVars (hf : Facts inst) : (quotientShape inst.circuit).n = inst.circuit.logN + 4 := by
   show max _ _ = _; unfold minLogStack; have := hf.logN_ge; omega
 

@@ -126,16 +126,20 @@ read as an environment's: for any computation built from the calls (`LazyOps`) n
 theorem toE_lazyOps_hash (data : Bytes) : toE (lazyOps.hash data) = envOps.hash data := by
   simp [toE, lazyOps, envOps, lspecToE]
 
+/-- As an environment's, the game's `π` call is the environment's `π` call. -/
 theorem toE_lazyOps_perm (x : KeccakState) : toE (lazyOps.perm x) = envOps.perm x := by
   simp [toE, lazyOps, envOps, lspecToE]
 
+/-- As an environment's, the game's programming is the environment's programming. -/
 theorem toE_lazyOps_program (data : Bytes) (digest : Digest320) :
     toE (lazyOps.program data digest) = envOps.program data digest := by
   simp [toE, lazyOps, envOps, lspecToE]
 
+/-- As an environment's, the game's record of leaves is the environment's, which does nothing. -/
 theorem toE_lazyOps_note (leaves : List Bytes) : toE (lazyOps.note leaves) = envOps.note leaves := by
   simp [toE, lazyOps, envOps, lspecToE]
 
+/-- As an environment's, a lifted model computation is the environment's lift of it. -/
 theorem toE_lazyOps_lift (c : Rpm.Comp α) : toE (lazyOps.lift c) = envOps.lift c := by
   induction c with
   | pure a => simp [toE, lazyOps, envOps, liftE]

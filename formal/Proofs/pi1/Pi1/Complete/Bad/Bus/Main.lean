@@ -136,6 +136,7 @@ theorem modify_of_length_le {α : Type} {l : List α} {n : ℕ} (f : α → α) 
     · omega
     · rfl
 
+/-- The first `data.length` bytes of a short message's padded block are the message. -/
 theorem take_padBlock {data : Bytes} (h : data.length < rate) : (padBlock data).take data.length = data := by
   unfold padBlock
   rw [List.take_modify, List.take_modify, List.take_left' rfl, modify_of_length_le _ le_rfl,

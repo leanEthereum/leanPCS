@@ -26,7 +26,6 @@ With them, the staged experiment (`expS`) is, on every path, the game with `C1`'
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
@@ -205,19 +204,19 @@ theorem expS_eq1 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | c1
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   refine bind_congr fun of ↦ ?_
   rcases of with _ | f
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [pure_bind]
   refine bind_congr fun seed ↦ bind_congr fun r ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [bind_assoc]
   refine bind_congr fun oc ↦ ?_
   rcases oc with _ | c2c
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [pure_bind]
   refine lift_bind_congr_always (hF.order _ _ _ _ _ _ _ _ _ _ _) fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨order, point⟩, ch'⟩
   · simp only [throw_bind']
@@ -252,6 +251,7 @@ theorem stage0_cost (deployment : Deployment) {adversary : CompletenessAdversary
   · rw [← Nat.add_zero Q]
     exact costE_bind (costE_lift (hQ _)) fun _ ↦ costE_pure _ _
 
+/-- `pre1` costs at most the setup's `commitCost` plus `Q`. -/
 theorem pre1_cost (deployment : Deployment) {adversary : CompletenessAdversary} {Q : Nat}
     (hQ : Within adversary Q) :
     CostE (pre1 deployment adversary) (commitCost (setupShape deployment.shape) + Q) := by
@@ -262,10 +262,12 @@ theorem pre1_cost (deployment : Deployment) {adversary : CompletenessAdversary} 
   · exact costE_pure _ _
   · exact costE_throw _ _
 
+/-- `commitS` costs at most `commitCost shape`. -/
 theorem commitS_cost {ε : Type} (err : Fail → ε) (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
     CostE (commitS Rpm.queryPermutation err shape w) (commitCost shape) :=
   costE_someOr (PcsUse.commit_cost' shape w) _
 
+/-- `mid1`'s cost is the setup commitment's plus the phases'. -/
 theorem mid1_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (x : B1) (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2)
     (c1com : LeanPcs.Commitment) :
@@ -316,6 +318,7 @@ theorem alwaysE_pre1 (k : Fin 3) (deployment : Deployment) (adversary : Complete
     · exact alwaysE_pure _ _
     · exact alwaysE_throw (not_refused_failOut _ _ (by simp))
 
+/-- `pre1` never fails and returns a trace of the deployed `C1` shape. -/
 theorem alwaysOk_pre1 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (adversary : CompletenessAdversary) :
     AlwaysOk (pre1 deployment adversary) fun x ↦ c1Shape x.2.2.shape = c1Shape deployment.shape ∧
@@ -464,21 +467,21 @@ theorem expS_eq3 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | c1
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   rw [lift_commit_bind]
   conv_rhs => rw [lift_commit_bind]
   refine bind_congr fun of ↦ ?_
   rcases of with _ | f
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   refine bind_congr fun seed ↦ bind_congr fun r ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [bind_assoc]
   refine bind_congr fun oc ↦ ?_
   rcases oc with _ | c2c
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [pure_bind]
   refine lift_bind_congr_always (hF.order _ _ _ _ _ _ _ _ _ _ _) fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨order, point⟩, ch'⟩
   · simp only [throw_bind']
@@ -529,6 +532,7 @@ theorem always_rest3 (deployment : Deployment) (x : B3) (f : LeanPcs.Prover.Comm
        obtain ⟨-, -, rfl⟩ := hf
        simp at hk)
 
+/-- An opening costs at most `openCost`. -/
 theorem openingWith_cost {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs.Prover.Committed shape)
     (point : List E) :
     (openingWith Rpm.queryPermutation c point).QueryCostAtMost Rpm.permutationCallCost
@@ -686,17 +690,17 @@ theorem expS_eq2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   refine bind_congr fun b ↦ ?_
   rcases ht : traceOf deployment.shape deployment.program b.2.publicInput b.2.witness with _ | trace
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [bind_assoc]
   rw [lift_commit_bind]
   refine bind_congr fun o1 ↦ ?_
   rcases o1 with _ | c1
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   rw [lift_commit_bind]
   refine bind_congr fun of ↦ ?_
   rcases of with _ | f
   · simp only [Option.map_none, throw_bind']
-  simp only [Option.map_some, pure_bind, bind_assoc]
+  simp only [Option.map_some, pure_bind]
   refine bind_congr fun seed ↦ bind_congr fun r ↦ ?_
   rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
   · simp only [throw_bind']
@@ -704,7 +708,7 @@ theorem expS_eq2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
   refine bind_congr fun oc ↦ ?_
   rcases oc with _ | c2c
   · simp only [throw_bind']
-  simp only [pure_bind, bind_assoc]
+  simp only [pure_bind]
   refine lift_bind_congr_always (hF.order _ _ _ _ _ _ _ _ _ _ _) fun r hr ↦ ?_
   rcases r with ⟨_ | ⟨order, point⟩, ch'⟩
   · simp only [throw_bind']

@@ -51,6 +51,7 @@ noncomputable def lowW (cy : Cube (k + l)) : F := (lag node (lowPart cy)).eval z
 
 end Defs
 
+/-- The column weight splits into `matPart`, the identity's term and the constant position's. -/
 theorem colW_eq (A B : Pos k l m → Pos k l m → Bool) (cpos : Pos k l m) (node : Bool × Cube k → F)
     (z : F) (rl : Fin l → F) (rh : Fin m → F) (χ' : Fin m → F) (α : F) (cy : Cube (k + l)) :
     colW A B cpos node z rl rh χ' α cy = matPart A B node z rl rh χ' α cy +

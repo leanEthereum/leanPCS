@@ -33,10 +33,12 @@ theorem packEq_val (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {bits : 
   simp only [Function.comp_apply, LinForm.eval_scale]
   rw [show linAll c F t.2 = Flow.linOf c F (fun _ ↦ false) spongeFuel t.2 from rfl, Flow.linOf_eval hok hw]
 
+/-- Byte `q` of the `n` bytes from `first` is byte `first + q`. -/
 theorem getD_take_drop' (D : Spec.Bytes) {first q n : Nat} (hq : q < n) :
     ((D.drop first).take n).getD q 0 = D.getD (first + q) 0 := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_take, hq, ↓reduceIte, List.getElem?_drop]
 
+/-- `beBits` pairs exponent `e` with the bit of its big-endian position. -/
 theorem beBits_eq (bit : Nat → Nat) (first n : Nat) :
     beBits bit first n = (List.range (8 * n)).map fun e ↦ (e, bit (8 * (first + n - 1 - e / 8) + e % 8)) := rfl
 
@@ -98,6 +100,7 @@ theorem byteOf_aux (f : Nat → Bool) (m : Nat) :
         · exact Nat.testBit_lt_two_pow (Nat.one_lt_two_pow (by omega))
         · simp
 
+/-- Bit `t < 8` of `byteOf f` is `f t`. -/
 theorem byteOf_testBit (f : Nat → Bool) {t : Nat} (ht : t < 8) : (byteOf f).toNat.testBit t = f t := by
   unfold byteOf
   obtain ⟨hlt, hbit⟩ := byteOf_aux f 8
@@ -110,11 +113,13 @@ theorem wordBe_getD (x : UInt64) {q : Nat} (hq : q < 8) :
   rw [List.getD_eq_getElem _ _ (by simp; omega)]
   simp only [List.getElem_map, List.getElem_reverse, List.getElem_range, List.length_range]
 
+/-- Bit `t` of byte `k` of a word is its bit `8k + t`. -/
 theorem shift_byte_bit (x : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
     ((x >>> (8 * k).toUInt64).toUInt8).toNat.testBit t = x.toBitVec.getLsbD (8 * k + t) := by
   have := wordBytes_bit x hk ht
   rwa [LeanVM.RpmVcv.wordBytes_getD x k hk] at this
 
+/-- `beWord` reads back the word that `wordBe` writes. -/
 theorem beWord_wordBe (x : UInt64) : Spec.Pi1.beWord (Spec.Pi1.wordBe x) = x := by
   apply UInt64.toBitVec_inj.mp
   apply BitVec.eq_of_getLsbD_eq
@@ -154,13 +159,16 @@ theorem msgBit_append (A B : Spec.Bytes) (i : Nat) :
 
 /-! ## The stream's bytes -/
 
+/-- The stream the witness spells has one byte for each entry of `tr.hashed`. -/
 theorem streamOf_length (tr : Trace) : (streamOf c F tr w).length = tr.hashed.size := by simp [streamOf]
 
+/-- Byte `i` of the spelled stream is `streamByte` at `i`. -/
 theorem streamOf_getD (tr : Trace) {i : Nat} (hi : i < tr.hashed.size) :
     (streamOf c F tr w).getD i 0 = streamByte c F tr w (freeOwner tr) i := by
   unfold streamOf
   rw [List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map, List.getElem_range]
 
+/-- A passing `bitsCheck` gives the sizes, and that the bits are free bits with equal copies. -/
 theorem bitsCheck_spec {tr : Trace} (h : bitsCheck c F tr = true) :
     width c ≤ 64 ∧ tr.bitSelf.size = 8 * tr.hashed.size ∧ tr.publicSelf.size = 256 ∧ tr.publicCopy.size = 256 ∧
       (∀ i < tr.hashed.size, tr.hashed.getD i false = true → ∀ j < 8,

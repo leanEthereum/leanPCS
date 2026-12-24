@@ -13,17 +13,18 @@ public import Pi1.Complete.Core.Flock.Algebra
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
+/-- On the low half, adding a coordinate `r` multiplies `cubeEq` by `1 + r`. -/
 theorem cubeEq_snoc_low (ps : List E) (r : E) {x : ℕ} (hx : x < 2 ^ ps.length) :
     cubeEq (ps ++ [r]) (ps.length + 1) x = cubeEq ps ps.length x * (1 + r) := by
   rw [FlockSound.Uni.tx_cubeEq_snoc, Nat.testBit_lt_two_pow hx]
   simp
 
+/-- On the high half, adding a coordinate `r` multiplies `cubeEq` by `r`. -/
 theorem cubeEq_snoc_high (ps : List E) (r : E) {x : ℕ} (hx : x < 2 ^ ps.length) :
     cubeEq (ps ++ [r]) (ps.length + 1) (2 ^ ps.length + x) = cubeEq ps ps.length x * r := by
   rw [FlockSound.Uni.tx_cubeEq_snoc, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hx,

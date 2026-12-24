@@ -17,7 +17,6 @@ flushes has degree at most two (`lowDeg`), so the fingerprints are `prodP`'s at 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial
 
@@ -85,6 +84,7 @@ theorem fingerprintAt_tupleVal (tuple : List Form) (W : Array E) (beta : E) (X :
       formAt_eq_formVal fw.1 X (h fw.1 (hl fw List.mem_cons_self))]
     ring
 
+/-- Folding multiplication by `g x` multiplies by the product. -/
 theorem foldl_mul_prod {α : Type} (g : α → E) : ∀ (l : List α) (a : E),
     l.foldl (fun acc x ↦ acc * g x) a = a * (l.map g).prod
   | [], a => by simp

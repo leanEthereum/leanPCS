@@ -18,7 +18,6 @@ adversary, then the honest prover and the frame check.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 set_option linter.unusedTactic false
 set_option linter.unreachableTactic false
 
@@ -80,7 +79,7 @@ theorem accepts_eq_check (index : LeanPcs.Commitment) (att : Security.Frame.Atte
           apply bind_congr
           intro returned
           by_cases hr : returned = statement
-          · simp only [hr, ↓reduceIte, map_bind, map_pure, bind_pure, Security.Frame.idealPcsStatement]
+          · simp only [hr, ↓reduceIte, map_bind, map_pure, bind_pure]
             rfl
           · simp only [hr, ↓reduceIte, map_pure]
 
@@ -103,6 +102,7 @@ theorem chalsWith_natural (index : LeanPcs.Commitment) (input : Bytes) :
     | split
     | (simp only [hbind, hpure, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind]))
 
+/-- `checkTWith` commutes with a monad morphism applied to the permutation. -/
 theorem checkTWith_natural (index : LeanPcs.Commitment) (att : Security.Frame.Attempt) :
     φ (checkTWith π index att) = checkTWith (fun x ↦ φ (π x)) index att := by
   unfold checkTWith
@@ -226,6 +226,7 @@ def expT (adversary : Security.Membership.CompletenessAdversary) : Rpm.Comp TOut
 
 /-! ## The traced experiment is the experiment -/
 
+/-- `setupF`, embedded, is the first component of the experiment's `setup`. -/
 theorem embed_setupF : embed setupF = Prod.fst <$> Security.Membership.setup := by
   unfold setupF Security.Membership.setup Security.Frame.honestCommitment
   rw [PcsUse.fst_recorded, embed, Rpm.Free.interp_map, ← embed,
@@ -241,6 +242,7 @@ theorem embed_proveWith (st : Statement) (w : Witness) :
   have h2 : (fun s c ↦ embed (drawF s c)) = Security.Membership.uniformDraw := funext fun s ↦ funext (embed_drawF s)
   rw [h1, h2]
 
+/-- `honestF`, embedded, is the honest proof followed by the frame check. -/
 theorem embed_honestF (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) :
     embed (honestF index choice) = (do
       match ← Security.Membership.honestProof choice.statement choice.witness with

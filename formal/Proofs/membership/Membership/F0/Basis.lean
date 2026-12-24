@@ -65,6 +65,7 @@ theorem column_lt (c : ℕ) : column c < 2 := by rw [column_eq]; omega
 theorem labelIndex_eq (c : ℕ) : labelIndex c (2 ^ 24) = c / 2 + column c * 2 ^ 23 := by
   unfold labelIndex; norm_num
 
+/-- The label index of a cell below `2^24` is below `2^24`. -/
 theorem labelIndex_lt {c : ℕ} (hc : c < 2 ^ 24) : labelIndex c (2 ^ 24) < 2 ^ 24 := by
   have := column_lt c; rw [labelIndex_eq]; omega
 
@@ -118,13 +119,16 @@ noncomputable def rowE : Fin (2 ^ 22) ≃ R' :=
   Equiv.ofBijective _ ((Fintype.bijective_iff_injective_and_card _).mpr
     ⟨hinj, by rw [Fintype.card_fin, Fintype.card_coe, Membership.F1.card_cantorR' cB (by decide)]⟩)
 
+/-- Row `r`'s point is `point (2r)`. -/
 theorem rowE_val (r : Fin (2 ^ 22)) : (rowE r : K) = point (2 * (r : ℕ)) := rfl
 
 /-- A row's number. -/
 noncomputable def rowIdx (y : R') : ℕ := (rowE.symm y : ℕ)
 
+/-- A row's number is below `2^22`. -/
 theorem rowIdx_lt (y : R') : rowIdx y < 2 ^ 22 := (rowE.symm y).isLt
 
+/-- `point (2 · rowIdx y) = y`. -/
 theorem point_rowIdx (y : R') : point (2 * rowIdx y) = y := by
   have := rowE_val (rowE.symm y)
   rw [Equiv.apply_symm_apply] at this
@@ -139,6 +143,7 @@ noncomputable def cellE : Cell R' ≃ Fin (2 ^ 24) :=
 /-- A cell's number. -/
 noncomputable def idx (i : Cell R') : ℕ := cellE i
 
+/-- A cell's number is `4 · rowIdx` of its row plus its role. -/
 theorem idx_eq (i : Cell R') : idx i = 4 * rowIdx i.1 + i.2 := by
   unfold idx cellE rowIdx
   simp only [Equiv.trans_apply, Equiv.prodCongr_apply, Equiv.refl_apply, Prod.map, finCongr_apply,
@@ -146,14 +151,18 @@ theorem idx_eq (i : Cell R') : idx i = 4 * rowIdx i.1 + i.2 := by
   show (i.2 : ℕ) + 4 * (rowE.symm i.1 : ℕ) = _
   ring
 
+/-- A cell's number is below `4 · 2^22`. -/
 theorem idx_lt (i : Cell R') : idx i < 4 * 2 ^ 22 := by
   have := (cellE i).isLt; unfold idx; norm_num at this ⊢; omega
 
+/-- Cell numbering is injective. -/
 theorem idx_injective : Function.Injective idx := fun _ _ h => cellE.injective (Fin.ext h)
 
+/-- The number of cell `(rowE r, j)` is `4r + j`. -/
 theorem idx_row (r : Fin (2 ^ 22)) (j : Fin 4) : idx (rowE r, j) = 4 * (r : ℕ) + j := by
   rw [idx_eq, rowIdx_rowE]
 
+/-- Every number below `4 · 2^22` is that of a cell. -/
 theorem exists_idx {c : ℕ} (hc : c < 4 * 2 ^ 22) : ∃ i, idx i = c :=
   ⟨cellE.symm ⟨c, by norm_num at hc ⊢; omega⟩, by unfold idx; rw [Equiv.apply_symm_apply]⟩
 

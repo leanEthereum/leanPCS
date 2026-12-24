@@ -55,19 +55,23 @@ theorem mem_flatMap_range_rev {f : ℕ → List KeccakState} {n j : ℕ} (hj : j
     (hc : c ∈ f j) : c ∈ (Array.range n).toList.reverse.flatMap f :=
   List.mem_flatMap.mpr ⟨j, by simp [Array.toList_range, hj], hc⟩
 
+/-- The calls of each node's hash on a level are in `levelLog`. -/
 theorem pair_sub_levelLog (g : KeccakState → KeccakState) (k : ℕ) (level : Array Digest320) {j : ℕ}
     (hj : j < 2 ^ k) {c : KeccakState} (hc : c ∈ shakeCalls g (pairMsg level j)) : c ∈ levelLog g (k + 1) level :=
   List.mem_append_right _ (mem_flatMap_range_rev hj (List.mem_reverse.mpr hc))
 
+/-- The calls above the parents' level are among those above the level. -/
 theorem parents_sub_levelLog (g : KeccakState → KeccakState) (k : ℕ) (level : Array Digest320) {c : KeccakState}
     (hc : c ∈ levelLog g k (parentsOf g k level)) : c ∈ levelLog g (k + 1) level :=
   List.mem_append_left _ hc
 
 /-! ## Two equal digests of children -/
 
+/-- A node's message is `80` bytes. -/
 theorem length_pairMsg (level : Array Digest320) (j : ℕ) : (pairMsg level j).length = 80 := by
   simp [pairMsg, Pi1.Bytes.length_digestBytes]
 
+/-- `digestBytes` is injective. -/
 theorem digestBytes_inj {a b : Digest320} (h : digestBytes a = digestBytes b) : a = b := by
   rw [← digestOfBytes_digestBytes a, h, digestOfBytes_digestBytes]
 
@@ -126,6 +130,7 @@ theorem topOf_unique {E : PermutationEdges KeccakState} :
 
 /-! ## The leaves -/
 
+/-- The bytes of equal-length lists of `K` words determine the lists. -/
 theorem flatMap_toBytes_inj : ∀ {a b : List K}, a.length = b.length → a.flatMap K.toBytes = b.flatMap K.toBytes →
     a = b
   | [], [], _, _ => rfl
@@ -135,11 +140,13 @@ theorem flatMap_toBytes_inj : ∀ {a b : List K}, a.length = b.length → a.flat
     have hxy : x = y := K.lane_injective (wordBytes_injective h1)
     rw [hxy, flatMap_toBytes_inj (by simpa using hl) h2]
 
+/-- The calls of each leaf's hash are in `treeLog`. -/
 theorem leaf_sub_treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word)
     {x : ℕ}
     (hx : x < 2 ^ height) {c : KeccakState} (hc : c ∈ shakeCalls g (leafMsg word x)) : c ∈ treeLog g height word :=
   List.mem_append_right _ (mem_flatMap_range_rev hx (List.mem_reverse.mpr hc))
 
+/-- The calls of the tree's levels are in `treeLog`. -/
 theorem levels_sub_treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word)
     {c : KeccakState} (hc : c ∈ levelLog g height (leavesOf g height word)) : c ∈ treeLog g height word :=
   List.mem_append_left _ hc

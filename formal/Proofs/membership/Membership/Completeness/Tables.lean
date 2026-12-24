@@ -34,10 +34,13 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.
 
 /-! ## The deployed index's sizes -/
 
+/-- The deployed index's circuit is `membership logRows`. -/
 theorem deployedIndex_circuit : deployedIndex.circuit = membership logRows := rfl
 
+/-- The deployed circuit's `logRows` is `22`. -/
 theorem deployed_logRows : (membership logRows).logRows = 22 := Membership.Claims.membership_logRows
 
+/-- The deployed index has `24` variables. -/
 theorem deployedIndex_vars : deployedIndex.vars = 24 := by
   rw [Index.vars, deployedIndex_circuit, deployed_logRows]
 
@@ -46,9 +49,11 @@ theorem deployedIndex_vars : deployedIndex.vars = 24 := by
 /-- **The prover's columns** `ũ, ṽ` on `T'` (`columnsOf` on the deployed index). -/
 abbrev cols (cells padding : Array K) : Array K × Array K := columnsOf deployedIndex cells padding
 
+/-- The first prover column has `2^23` entries. -/
 theorem cols_fst_size (cells padding : Array K) : (cols cells padding).1.size = 2 ^ 23 := by
   simp only [cols, columnsOf, deployedIndex_circuit, deployed_logRows, Array.size_ofFn]
 
+/-- The second prover column has `2^23` entries. -/
 theorem cols_snd_size (cells padding : Array K) : (cols cells padding).2.size = 2 ^ 23 := by
   simp only [cols, columnsOf, deployedIndex_circuit, deployed_logRows, Array.size_ofFn]
 
@@ -154,11 +159,13 @@ theorem toWords_get (n : ℕ) (a : Array K) (i : Fin (2 ^ n)) : (toWords n a).ge
 @[irreducible] def wWords (u v : Array K) (maskLow maskHigh : ℕ → Array K) : Vector K (2 ^ 26) :=
   toWords 26 (wTable 26 (coefficients 23 0 u ++ coefficients 23 0 v) maskLow maskHigh)
 
+/-- `W`'s words are those of `wTable` on the two columns' coefficients. -/
 theorem wWords_eq (u v : Array K) (maskLow maskHigh : ℕ → Array K) :
     wWords u v maskLow maskHigh =
       toWords 26 (wTable 26 (coefficients 23 0 u ++ coefficients 23 0 v) maskLow maskHigh) := by
   unfold wWords; rfl
 
+/-- `coefficients 23 0` of `2^23` values has `2^23` entries. -/
 theorem coefficients23_size (v : Array K) (hv : v.size = 2 ^ 23) : (coefficients 23 0 v).size = 2 ^ 23 := by
   rw [Base.Ntt.coefficients_size, hv]
 
@@ -232,6 +239,7 @@ theorem tTable_kernelIndex (dt : TData) (masks : ℕ → ℕ → Array K) {f g x
 @[irreducible] def tWords (dt : TData) (masks : ℕ → ℕ → Array K) : Vector K (2 ^ 28) :=
   toWords 28 (tTable 24 dt masks)
 
+/-- `T`'s words are those of `tTable`. -/
 theorem tWords_eq (dt : TData) (masks : ℕ → ℕ → Array K) : tWords dt masks = toWords 28 (tTable 24 dt masks) := by
   unfold tWords; rfl
 

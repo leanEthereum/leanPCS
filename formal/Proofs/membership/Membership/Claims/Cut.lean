@@ -87,15 +87,18 @@ section Field
 
 variable {F : Type*} [Field F] [CharP F 2] {m : ℕ}
 
+/-- `mle` depends only on the table's values. -/
 theorem mle_congr {c d : (Fin m → Bool) → F} (h : ∀ b, c b = d b) (u : Fin m → F) : mle c u = mle d u := by
   rw [funext h]
 
+/-- `mle` is additive in the table. -/
 theorem mle_add (c d : (Fin m → Bool) → F) (u : Fin m → F) :
     mle (fun b => c b + d b) u = mle c u + mle d u := by
   unfold mle
   rw [← Finset.sum_add_distrib]
   exact Finset.sum_congr rfl fun _ _ => add_mul _ _ _
 
+/-- `mle` commutes with scaling the table. -/
 theorem mle_smul (a : F) (c : (Fin m → Bool) → F) (u : Fin m → F) :
     mle (fun b => a * c b) u = a * mle c u := by
   unfold mle

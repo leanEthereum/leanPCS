@@ -48,6 +48,7 @@ theorem sum_hValues_all {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size =
   rw [← hl]
   linear_combination hsum - (cOf omega (pubJ c) (tauAll c) (pubAll c scalars γ) α) * h2'
 
+/-- On a satisfying witness, `h`'s top coefficient is the public side's `c(α)`. -/
 theorem hCOf_top_all {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c.logN) (scalars : List E)
     (hsat : SatAll c (fun i ↦ c.sigma.getD i 0) scalars (wPoly c.logN w))
     (hσ : ∀ i < 2 ^ c.logN, c.sigma.getD i 0 ∈ tags (2 ^ c.logN) (pubJ c) (tauAll c))
@@ -114,6 +115,7 @@ theorem claimAt_value {shape : LeanPcs.Shape} (com : LeanPcs.Prover.Committed sh
     simp [Membership.toPoint, List.getD_eq_getElem?_getD, h2]
   simp only [LeanPcs.Prover.Committed.claimAt, hp]
 
+/-- The three 40-byte slices of 120 bytes of reads concatenate to them. -/
 theorem slices_flatten (reads : Bytes) (h : reads.length = 120) :
     [Spec.Pi2.slice reads 0 40, Spec.Pi2.slice reads 40 80, Spec.Pi2.slice reads 80 120].flatten =
       reads.take (40 * 3) := by

@@ -47,10 +47,12 @@ theorem HitVB.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {i
   ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d4, d0', sts, hp, hreads, hw.mono h, hw0, h0.mono h, h1.mono h,
     h2.mono h, h3.mono h, h4.mono h, h0'.mono h, hch.mono h, hv⟩
 
+/-- The coefficients of `P` take `96` bytes. -/
 theorem coefBytes_length (x : FoldInputs) (y : BlockInputs) : (coefBytes x y).length = 96 := by
   simp [coefBytes, Pi2.Complete.Alg.scalarBytes_length, List.length_flatMap,
     Pi2.Complete.Alg.blockCoefficients_length]
 
+/-- The half row takes `384` bytes. -/
 theorem halfBytes_length {c : Circuit} (hl : c.logRow = 5) (w : Array K) (t : E) (y : BlockInputs)
     (μ : E) : (Pi2.Complete.Alg.halfBytes (foldInputsOf c w t) y μ).length = 384 := by
   have h16 := Pi2.Complete.Alg.blockHalf_length (foldInputsOf c w t) y μ

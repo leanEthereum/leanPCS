@@ -21,7 +21,6 @@ distinct blocks are disjoint.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble
 
@@ -241,9 +240,11 @@ theorem size_placeAll (L : StackLayout) : ∀ (P : List (Column × Array E)) (wo
     rw [List.foldl_cons]
     exact (size_placeAll L P _).trans (size_placeE _ _ _ _)
 
+/-- `placeAll` on `p :: P` places `p`, then `P`. -/
 theorem placeAll_cons (L : StackLayout) (p : Column × Array E) (P : List (Column × Array E)) (words : Array K) :
     placeAll L (p :: P) words = placeAll L P (placeE L p.1 p.2 words) := rfl
 
+/-- `placeAll` of an append places `P`, then `P'`. -/
 theorem placeAll_append (L : StackLayout) (P P' : List (Column × Array E)) (words : Array K) :
     placeAll L (P ++ P') words = placeAll L P' (placeAll L P words) := by
   unfold placeAll; rw [List.foldl_append]

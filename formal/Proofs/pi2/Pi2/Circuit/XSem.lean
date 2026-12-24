@@ -57,12 +57,14 @@ def evalStep (g : Graph) (iv pub stream : Spec.Bytes) (values : Array Value) (n 
 def valuesOf (g : Graph) (nodes : Array Node) (iv pub stream : Spec.Bytes) : Array Value :=
   nodes.foldl (evalStep g iv pub stream) #[]
 
+/-- Evaluating `L` adds one value a node. -/
 theorem foldl_evalStep_size (g : Graph) (iv pub stream : Spec.Bytes) (L : List Node) (V : Array Value) :
     (L.foldl (evalStep g iv pub stream) V).size = V.size + L.length := by
   induction L generalizing V with
   | nil => simp
   | cons n L ih => rw [List.foldl_cons, ih]; simp [evalStep]; omega
 
+/-- Evaluating more nodes keeps the values already computed. -/
 theorem foldl_evalStep_keep (g : Graph) (iv pub stream : Spec.Bytes) (L : List Node) (V : Array Value) {k : Nat}
     (hk : k < V.size) : (L.foldl (evalStep g iv pub stream) V)[k]! = V[k]! := by
   induction L generalizing V with

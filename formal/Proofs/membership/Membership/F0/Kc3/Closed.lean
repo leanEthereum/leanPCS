@@ -85,10 +85,12 @@ theorem builder_facts : Kc3Circuit.WF (bTr qr.2) ∧ (bTr qr.2).rows.size ≤ Kc
   have h3 : y = (qr.1.1.map srcTr).toArray := hs.1.1
   have h4 : root = (qr.1.2.map srcTr).toArray := hs.1.2
   exact facts_of qr y root bf h2 h3 h4 hwf hsize hin hval hsem
+/-- A row of the translated builder is `rowTr` of the builder's row. -/
 theorem bTr_rows_getD (b : Builder) (r : ℕ) : (bTr b).rows.getD r .idle = rowTr (b.rows.getD r idle) := by
   simp only [bTr_rows, Array.getD_eq_getD_getElem?, Array.getElem?_map]
   cases b.rows[r]? <;> rfl
 
+/-- `bTr` keeps the number of rows. -/
 theorem bTr_size (b : Builder) : (bTr b).rows.size = b.rows.size := by simp
 
 /-! ## The packing rows -/
@@ -171,6 +173,7 @@ def packAll : List (List Src) → ℕ → List Row
   | [], _ => []
   | bits :: ws, base => packRows ((bits.take 63).reverse) (bits.getD 63 .zero) base ++ packAll ws (base + 63)
 
+/-- Packing words appends the rows `packAll` and returns each word's last row. -/
 theorem run_packWords : ∀ (ws : List (List Src)) (b : Builder), (∀ bits ∈ ws, bits.length = 64) →
     qrun (ws.mapM packWord) b =
       ((List.range ws.length).map (fun J ↦ .row (b.rows.size + 63 * J + 62)),
@@ -190,6 +193,7 @@ theorem run_packWords : ∀ (ws : List (List Src)) (b : Builder), (∀ bits ∈ 
     congr 1
     omega
 
+/-- `packAll` on 64-bit words has `63` rows a word. -/
 theorem length_packAll : ∀ (ws : List (List Src)) (base : ℕ), (∀ bits ∈ ws, bits.length = 64) →
     (packAll ws base).length = 63 * ws.length
   | [], _, _ => rfl

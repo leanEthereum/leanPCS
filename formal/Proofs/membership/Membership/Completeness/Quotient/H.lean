@@ -42,6 +42,7 @@ theorem deployedIndex_sigma : deployedIndex.sigma = paddedSigma (membership logR
 theorem deployedIndex_logRows : deployedIndex.circuit.logRows = 22 := by
   rw [deployedIndex_circuit, Membership.Claims.membership_logRows]
 
+/-- The deployed index has `24` variables. -/
 theorem deployedIndex_vars : deployedIndex.vars = 24 := by
   have := deployedIndex_logRows
   unfold Index.vars
@@ -57,10 +58,12 @@ noncomputable abbrev I0 : Membership.F1.Index (params Membership.F0.wiring) :=
 /-- The deployed half domain. -/
 noncomputable abbrev P0 : Membership.F1.Params K := params Membership.F0.wiring
 
+/-- The instance's `σ_u` is the novel-basis polynomial of the deployed `sigmaU`. -/
 theorem I0_sigmaU : I0.sigmaU = nov 0 23 (fun j => deployedIndex.sigmaU.getD j 0) := by
   show tablePoly (fun b : Fin 23 → Bool ↦ deployedIndex.sigmaU.getD (cubeIdx b) 0) = _
   exact tablePoly_getD _
 
+/-- The instance's `σ_v` is the novel-basis polynomial of the deployed `sigmaV`. -/
 theorem I0_sigmaV : I0.sigmaV = nov 0 23 (fun j => deployedIndex.sigmaV.getD j 0) := by
   show tablePoly (fun b : Fin 23 → Bool ↦ deployedIndex.sigmaV.getD (cubeIdx b) 0) = _
   exact tablePoly_getD _
@@ -73,10 +76,12 @@ theorem sigmaV_eval_point {p : ℕ} (hp : p < 2 ^ 23) : I0.sigmaV.eval (point p)
   rw [I0_sigmaV, Membership.Claims.deployedIndex_sigmaV]
   exact coefficients_eval_K sVals.2 (Membership.Claims.sigmaValues_snd_size _) hp
 
+/-- The message's `u` is the novel-basis polynomial of the coefficients of the column `u`. -/
 theorem msg₁_u (u v : Array K) : (msg₁ u v).u = nov 0 23 (fun j => (coefficients 23 0 u).getD j 0) := by
   show tablePoly (fun b : Fin 23 → Bool ↦ (coefficients 23 0 u).getD (cubeIdx b) 0) = _
   exact tablePoly_getD _
 
+/-- The message's `v` is the novel-basis polynomial of the coefficients of the column `v`. -/
 theorem msg₁_v (u v : Array K) : (msg₁ u v).v = nov 0 23 (fun j => (coefficients 23 0 v).getD j 0) := by
   show tablePoly (fun b : Fin 23 → Bool ↦ (coefficients 23 0 v).getD (cubeIdx b) 0) = _
   exact tablePoly_getD _
@@ -89,9 +94,11 @@ theorem msg₁_v_eval (u v : Array K) (hv : v.size = 2 ^ 23) {p : ℕ} (hp : p <
     (msg₁ u v).v.eval (point p) = v.getD p 0 := by
   rw [msg₁_v]; exact coefficients_eval_K v hv hp
 
+/-- The message's `u` has degree below `2^23`. -/
 theorem natDegree_msg₁_u (u v : Array K) : (msg₁ u v).u.natDegree < 2 ^ 23 := by
   rw [msg₁_u]; exact natDegree_nov_lt 23 _
 
+/-- The message's `v` has degree below `2^23`. -/
 theorem natDegree_msg₁_v (u v : Array K) : (msg₁ u v).v.natDegree < 2 ^ 23 := by
   rw [msg₁_v]; exact natDegree_nov_lt 23 _
 
@@ -114,6 +121,7 @@ noncomputable abbrev hC (u v : Array K) (α : E) : Array E := hCoefficients depl
 /-- `h` as a polynomial. -/
 noncomputable abbrev hPoly (u v : Array K) (α : E) : E[X] := nov 0 23 fun j => (hC u v α).getD j 0
 
+/-- `hC` has `2^23` coefficients. -/
 theorem hC_size (u v : Array K) (α : E) : (hC u v α).size = 2 ^ 23 := by
   rw [hC, hCoefficients_eq, Base.Ntt.coefficients_size, Array.size_ofFn, deployedIndex_vars]
 
@@ -140,6 +148,7 @@ theorem ne_label {α : E} (hα : α ∉ alphaBad) (c : Cell P0.R') : α + algebr
 
 /-! ## The identity on `T'` -/
 
+/-- `gamma1 (2^23)` is `γ + 1`. -/
 theorem gamma1_eq' : gamma1 (2 ^ 23) = P0.γ + 1 := Membership.Claims.gamma1_eq _
 
 theorem point_add_one (p : ℕ) : point p + 1 = point (p ^^^ 1) := (point_xor_one p).symm

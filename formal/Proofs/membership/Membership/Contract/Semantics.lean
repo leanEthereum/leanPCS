@@ -51,6 +51,7 @@ theorem inverse_spec (x : Nat) (hx : isWord nodesL x = true) :
 /-- `w_{k+1} = w_k² + w_k`. -/
 def sq (x : E) : E := x * x + x
 
+/-- `wChain t n` gives the nodes of `sq^[k] t` for `k ≤ n`. -/
 theorem wChain_spec (t : Nat) : ∀ n, Holds (wChain t n) fun ws ↦
     ws.length = n + 1 ∧ ∀ k < n + 1, V data (ws.getD k 0) = sq^[k] (V data t)
   | 0 => Holds.some ⟨rfl, fun k hk ↦ by
@@ -79,6 +80,7 @@ theorem wChain_spec (t : Nat) : ∀ n, Holds (wChain t n) fun ws ↦
       rw [hw', hs, hlast, hw n (by omega), Function.iterate_succ_apply']
       rfl
 
+/-- `foldO` computes the left fold of `g` when each step computes `g`. -/
 theorem foldO_spec {f : Nat → Nat → Option Nat} (g : E → Nat → E) (ks : List Nat)
     (hf : ∀ acc, ∀ k ∈ ks, Holds (f acc k) fun r ↦ V data r = g (V data acc) k) :
     ∀ acc : Nat, Holds (foldO f acc ks) fun r ↦ V data r = ks.foldl g (V data acc) := by
@@ -92,6 +94,7 @@ theorem foldO_spec {f : Nat → Nat → Option Nat} (g : E → Nat → E) (ks : 
     refine (ih (fun a j hj ↦ hf a j (List.mem_cons_of_mem _ hj)) acc').weaken fun r hr ↦ ?_
     rw [hr, h', List.foldl_cons]
 
+/-- `mapO` computes the map of `g` when each step computes `g`. -/
 theorem mapO_spec {f : Nat → Option Nat} (g : Nat → E) (ks : List Nat)
     (hf : ∀ k ∈ ks, Holds (f k) fun r ↦ V data r = g k) :
     Holds (mapO f ks) fun rs ↦ rs.map (V data) = ks.map g := by
@@ -106,6 +109,7 @@ theorem mapO_spec {f : Nat → Option Nat} (g : Nat → E) (ks : List Nat)
     apply Holds.pure
     simp [hr, hrs]
 
+/-- `prefixes` gives the running products of the factors, starting from `acc`. -/
 theorem prefixes_spec : ∀ (ds : List Nat) (acc : Nat), Holds (prefixes acc ds) fun ps ↦
     ps.length = ds.length + 1 ∧
       ∀ i ≤ ds.length, V data (ps.getD i 0) = V data acc * ((ds.take i).map (V data)).prod

@@ -17,7 +17,6 @@ the prover's `hatOf z n t` is it at `z` (`hatOf_getD`, `eval_hatP`). The skip po
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.Skip
 
@@ -25,6 +24,7 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Polynomial UniS
 
 /-! ## Bytes -/
 
+/-- A byte of a word is below `256`. -/
 theorem byteOf_lt (w : UInt64) (j : Nat) : byteOf w j < 256 := by
   unfold byteOf
   rw [UInt64.toNat_and]
@@ -71,6 +71,7 @@ noncomputable def L8 (s : Fin 8) : E[X] := Lagrange.basis univ node8 s
 /-- **A packed table's extension at `x`** in the skip's variable. -/
 noncomputable def hatP (t : Array UInt64) (x : Nat) : E[X] := ∑ s : Fin 8, C (bitE t x s) * L8 s
 
+/-- `hatP t x` at `z` is the Lagrange combination of the `8` bits. -/
 theorem eval_hatP (t : Array UInt64) (x : Nat) (z : E) :
     (hatP t x).eval z = ∑ s ∈ range 8, bitE t x s * (lagrange 8 z).getD s 0 := by
   rw [hatP, Polynomial.eval_finsetSum, ← Fin.sum_univ_eq_sum_range (fun s ↦ bitE t x s * (lagrange 8 z).getD s 0) 8]
@@ -118,7 +119,7 @@ theorem eval_L8_node (s q : Fin 8) : (L8 s).eval (node8 q) = if s = q then 1 els
 
 theorem eval_hatP_node (t : Array UInt64) (x : Nat) (q : Fin 8) : (hatP t x).eval (node8 q) = bitE t x q := by
   simp only [hatP, Polynomial.eval_finsetSum, Polynomial.eval_mul, Polynomial.eval_C, eval_L8_node, mul_ite,
-    mul_one, mul_zero, Finset.sum_ite_eq', Finset.sum_ite_eq, mem_univ, ↓reduceIte]
+    mul_one, mul_zero, Finset.sum_ite_eq', mem_univ, ↓reduceIte]
 
 /-- **The skip polynomial at a node** of the skip's domain: the residuals' sum. -/
 theorem eval_skP_node (r : List E) (n : Nat) (a b c : Array UInt64) (q : Fin 8) :

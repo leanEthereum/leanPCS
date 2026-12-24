@@ -52,30 +52,27 @@ def streamBlockOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
       some (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ coefBytes x y ++
         halfBytes x y (Pi1.challengeOf st4), wCom, qCom)
 
-set_option linter.unusedSimpArgs false in
+
 /-- **The honest stream at a permutation**, the block fold: `streamBlockOf`. -/
 theorem streamWith_eq_block (inst : Instance) (hf : inst.spec.fold = .block) (claim reads : Bytes) (w : Array K) :
     Id.run (streamWith (pg g) inst claim reads w) = streamBlockOf g inst claim reads w := by
   have hf' : (VerifierSpec.of inst.circuit).fold = .block := hf
   unfold streamWith streamBlockOf
   have hr : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (StateT.run x c) = runC x c := fun _ _ _ ↦ rfl
-  simp only [hr, runC_bind, runC_send, runC_liftChan, pure_bind, bind_map_left, Id.run, wWordsOf, id_bind,
-    id_map, id_pure, Chan.init, runC_failure, Option.map_none, runC_sample, List.nil_append, zero_add,
-    slice_same, ← List.length_append, slice_zero_length, slice_append_right, List.append_nil, qWordsOf, hCOf, qCOf,
+  simp only [hr, runC_bind, runC_send, runC_liftChan, Id.run, wWordsOf, id_bind,
+    id_map, id_pure, Chan.init, List.nil_append, zero_add,
+    List.append_nil, qWordsOf, hCOf, qCOf,
     gammasAt, kg, comBytes, Instance.spec, hf', foldStage, blockStage]
   rcases hW : LeanPcs.Prover.commit (pg g) inst.circuit.witnessShape (stackOf inst.circuit.witnessShape.n
     (subsetSums inst.circuit.logN (Membership.coefficients inst.circuit.logN 0
       (Membership.padTo w (2 ^ inst.circuit.logN))))) with _ | wCom
   · simp only [runC_failure, id_pure, Option.map_none]
-  · simp only [hr, runC_bind, runC_send, runC_liftChan, pure_bind, bind_map_left, Id.run, id_bind,
-      id_map, id_pure, runC_failure, Option.map_none, runC_sample, List.nil_append, zero_add,
-      slice_same, ← List.length_append, slice_zero_length, slice_append_right, List.append_nil]
+  · simp only [runC_bind, runC_send, runC_liftChan, id_bind,
+      id_map, id_pure, runC_sample,       slice_same, ← List.length_append, slice_zero_length, List.append_nil]
     split
     next qCom hQ =>
-      simp only [hQ, hr, runC_bind, runC_send, runC_liftChan, pure_bind, bind_map_left, Id.run, id_bind,
-        id_map, id_pure, runC_failure, Option.map_none, runC_sample, List.nil_append, zero_add,
-        slice_same, ← List.length_append, slice_zero_length, slice_append_right, List.append_nil,
-        runC_forIn_send, runC_pure, foldInputsOf, coefBytes, halfBytes, blockInputsOf, wWordsOf, Option.map_some,
+      simp only [hQ, runC_bind, runC_send, id_bind,
+        id_map, id_pure, runC_sample,         ← List.length_append,         runC_forIn_send, runC_pure, foldInputsOf, coefBytes, halfBytes, blockInputsOf, wWordsOf, Option.map_some,
         slice_append_right']
       simp only [List.append_assoc]
       rfl

@@ -62,9 +62,11 @@ def InPairAt (i j : Nat) : Prop :=
 
 instance (i j : Nat) : Decidable (InPairAt c i j) := inferInstanceAs (Decidable (InPair ..))
 
+/-- In bounds, `pairAt` is the circuit's pair `i`. -/
 theorem pairAt_eq {i : Nat} (hi : i < c.pairs.size) : pairAt c i = c.pairs[i] := by
   rw [pairAt, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hi, Option.getD_some]
 
+/-- A pair's formula polynomial at `x` is the formula on `w` at the row's cells. -/
 theorem eval_exprPoly (wP : E[X]) (gammas : Nat → E) (i : Nat) (x : E) :
     (exprPoly c wP gammas i).eval x =
       (formulaAt c i).eval (fun c' ↦ wP.eval (x + omega (c' ^^^ (pairAt c i).role))) gammas := by
@@ -73,6 +75,7 @@ theorem eval_exprPoly (wP : E[X]) (gammas : Nat → E) (i : Nat) (x : E) :
 
 /-! ## The degree -/
 
+/-- `P_v` has degree at most `3N − 3`. -/
 theorem natDegree_pushPoly_le (hs : PairsShaped c) {wP : E[X]} (hw : wP.natDegree < 2 ^ c.logN) (gammas : Nat → E) :
     (pushPoly c wP gammas).natDegree + 3 ≤ 3 * 2 ^ c.logN := by
   set N := 2 ^ c.logN

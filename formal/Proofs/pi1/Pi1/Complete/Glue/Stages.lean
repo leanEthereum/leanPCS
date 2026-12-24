@@ -27,18 +27,21 @@ variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : C
 
 /-! ## The shapes -/
 
+/-- A deployed shape's `C1` shape is valid. -/
 theorem c1Shape_valid (hD : deployment.shape ∈ shapes) : (c1Shape deployment.shape).Valid := by
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   rcases hD with h | h <;> rw [h]
   · rw [c1Shape_reference]; exact valid_27
   · rw [c1Shape_bench8]; exact valid_23
 
+/-- A deployed shape's setup shape is valid. -/
 theorem setupShape_valid (hD : deployment.shape ∈ shapes) : (setupShape deployment.shape).Valid := by
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   rcases hD with h | h <;> rw [h]
   · rw [setupShape_reference]; exact valid_23
   · rw [setupShape_bench8]; exact valid_23
 
+/-- A deployed shape's `C2` shape is valid. -/
 theorem c2Vars_valid (hD : deployment.shape ∈ shapes) :
     (⟨c2Vars deployment.shape, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD

@@ -16,7 +16,6 @@ the heights' and, for a table, that its row count is the one its height rounds (
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 
@@ -68,6 +67,7 @@ def leafCountOf (block : Spec.Pi1.Block) : ℕ :=
   | .table t => Spec.Pi1.tableLeafCount (Spec.KeccakVm.tables.getD t default) block.r
   | _ => 2 ^ block.r - 1
 
+/-- Entry `t` of the tables' `novelK` columns is `honestColumns trace t`. -/
 theorem tableNovel_getD (trace : Trace) {t : ℕ} (ht : t < nTables) :
     ((Array.range nTables).map fun t ↦
       (trace.tables.getD t #[]).map (novelK (trace.shape.heights.getD t 0))).getD t #[] = honestColumns trace t := by

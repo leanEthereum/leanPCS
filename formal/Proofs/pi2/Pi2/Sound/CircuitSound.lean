@@ -49,11 +49,13 @@ theorem run_length {graph : Spec.Pi1.Graph} {iv P S : Bytes} {claims : List Byte
 /-- The verifier's view keeps the circuit's highest power of `γ`. -/
 theorem specOf_maxGamma (c : Circuit) : (VerifierSpec.of c).maxGamma = c.maxGamma := rfl
 
+/-- A claim hash has `40` bytes. -/
 theorem claimHash_length (c : Bytes) : (Spec.Frame.claimHash c).length = 40 := by
   show (Spec.Frame.k320 _).length = 40
   rw [Pi2.Circuit.k320_eq]
   simp [Pi2.Circuit.keccak256_length]
 
+/-- A passing `acceptsCheck` implies `circuitCheck`. -/
 theorem acceptsCheck_circuit {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (h : acceptsCheck rows graph iv = true) :
     circuitCheck rows graph iv = true := by
   unfold acceptsCheck at h

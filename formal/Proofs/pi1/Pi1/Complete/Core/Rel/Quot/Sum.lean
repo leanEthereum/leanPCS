@@ -13,8 +13,6 @@ has no coefficient from `count` on (**`sumParts_ok`**).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 namespace Pi1.Complete.Core.Quot
 

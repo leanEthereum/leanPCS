@@ -15,7 +15,6 @@ its push the same with count `1`, and the identity is the exact numerator's at `
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 
@@ -27,6 +26,7 @@ open Base.Novel (nov)
 
 /-! ## The verifier's pulls and pushes -/
 
+/-- `mainRelsE` unfolded into its relations. -/
 theorem mainRelsE_plain (shape : Shape) (pw alphas weights : List E) (beta gamma t : E) (w vals : List E) :
     let v := vals.drop (tables.map tableReadsE).sum
     (mainRelsE shape pw alphas weights beta gamma t w vals).memoryPull = v.getD 2 0 ∧
@@ -39,6 +39,7 @@ theorem mainRelsE_plain (shape : Shape) (pw alphas weights : List E) (beta gamma
   dsimp only
   exact ⟨rfl, rfl, rfl, rfl⟩
 
+/-- Entry `2` of `sevenOf` is the memory's pulled fingerprint. -/
 theorem sevenOf_getD2 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
     (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 2 0 =
       memoryPrint (eqTableE alphas) beta (mleB (stackK (StackLayout.new (setupColumns shape)) setup .address) w)
@@ -49,6 +50,7 @@ theorem sevenOf_getD2 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas
   simp only [List.getD_cons_succ, List.getD_cons_zero, List.map_cons, List.map_nil, List.take_succ_cons,
     List.take_zero, memoryAt]
 
+/-- Entry `4` of `sevenOf` is the bytecode's pulled fingerprint. -/
 theorem sevenOf_getD4 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
     (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 4 0 =
       (List.range 16).foldl (fun acc s ↦ if s = 2 then acc else acc + (eqTableE alphas).getD s 0 *
@@ -61,6 +63,7 @@ theorem sevenOf_getD4 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas
 
 /-! ## The fingerprints' algebra -/
 
+/-- `2 = 0` in `E`. -/
 theorem two_E : (2 : E) = 0 := CharTwo.two_eq_zero
 
 /-- The memory's fingerprint at count `1` is the one at count `c` plus `w_2 (1 + c)`. -/
@@ -76,7 +79,7 @@ theorem bcPull_eq (W : Array E) (β fin : E) (slot : ℕ → E) :
   unfold bytecodePrint
   rw [show List.range 16 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] from rfl]
   simp only [List.foldl_cons, List.foldl_nil]
-  simp only [OfNat.ofNat_ne_zero, OfNat.zero_ne_ofNat, OfNat.ofNat_ne_one, Nat.succ_ne_self, ↓reduceIte,
+  simp only [↓reduceIte,
     show (0 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 2 by decide, show (3 : ℕ) ≠ 2 by decide, show (4 : ℕ) ≠ 2 by decide,
     show (5 : ℕ) ≠ 2 by decide, show (6 : ℕ) ≠ 2 by decide, show (7 : ℕ) ≠ 2 by decide, show (8 : ℕ) ≠ 2 by decide,
     show (9 : ℕ) ≠ 2 by decide, show (10 : ℕ) ≠ 2 by decide, show (11 : ℕ) ≠ 2 by decide,
@@ -91,7 +94,7 @@ theorem bcPrint_one (W : Array E) (β fin : E) (slot : ℕ → E) :
   unfold bytecodePrint
   rw [show List.range 16 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] from rfl]
   simp only [List.foldl_cons, List.foldl_nil]
-  simp only [OfNat.ofNat_ne_zero, OfNat.zero_ne_ofNat, OfNat.ofNat_ne_one, Nat.succ_ne_self, ↓reduceIte,
+  simp only [↓reduceIte,
     show (0 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 2 by decide, show (3 : ℕ) ≠ 2 by decide, show (4 : ℕ) ≠ 2 by decide,
     show (5 : ℕ) ≠ 2 by decide, show (6 : ℕ) ≠ 2 by decide, show (7 : ℕ) ≠ 2 by decide, show (8 : ℕ) ≠ 2 by decide,
     show (9 : ℕ) ≠ 2 by decide, show (10 : ℕ) ≠ 2 by decide, show (11 : ℕ) ≠ 2 by decide,

@@ -180,6 +180,7 @@ theorem atT_public (spec : VerifierSpec) (scalars : Array E) (alpha gamma t : E)
   unfold atT gammasOf
   dsimp only
 
+/-- The last digit of `t` is `S^m(t)`. -/
 theorem digits_back (t : E) (m : Nat) : (digits t m).back! = sq^[m] t := by
   rw [digits_eq, Array.back!, getElem!_pos _ _ (by simp)]
   simp only [List.getElem_toArray, List.getElem_map, List.getElem_range, List.size_toArray, List.length_map,

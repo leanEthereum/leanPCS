@@ -240,8 +240,10 @@ def prog (shape : Shape) (publicWords : List E) : ChainProg (Reduced E) where
   tailZeros done tl := [(finalE shape publicWords done tl).2]
   out done tl := (finalE shape publicWords done tl).1
 
+/-- The rounds of `prog` are `rounds shape`. -/
 theorem prog_rounds (shape : Shape) (publicWords : List E) : (prog shape publicWords).rounds = rounds shape := rfl
 
+/-- The tail of `prog` has three values. -/
 theorem prog_tail (shape : Shape) (publicWords : List E) : (prog shape publicWords).tail = 3 := rfl
 
 theorem ns_flockRounds (shape : Shape) : ∀ s ∈ flockRounds shape, s.ns = 0 := by

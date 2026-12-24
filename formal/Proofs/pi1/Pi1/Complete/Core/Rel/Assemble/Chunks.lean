@@ -16,7 +16,6 @@ holds (`nov_chunks'`, generalizing `AtT.nov_chunks`), so the verifier's chunk te
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 
@@ -83,6 +82,7 @@ theorem log2_pow_le {n : Nat} (h : n ≠ 0) : 2 ^ Nat.log2 n ≤ n := Nat.log2_s
 
 theorem lt_pow_log2 (n : Nat) : n < 2 ^ (Nat.log2 n + 1) := Nat.lt_log2_self
 
+/-- `log2 n < k` when `n ≠ 0` and `n < 2^k`. -/
 theorem log2_lt_of_lt {n k : Nat} (h : n ≠ 0) (hk : n < 2 ^ k) : Nat.log2 n < k := (Nat.log2_lt h).mpr hk
 
 /-- **`chunks`' three cases**: one chunk, two, or three, the last rounding the rest up. -/

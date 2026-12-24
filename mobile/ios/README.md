@@ -38,8 +38,8 @@ at the level-1 commitment of `T`'s opening. All phones: [`docs/mobile/PHONES.md`
 On iOS, `prover_alloc` is the global allocator: the system allocator for small allocations, each buffer of 8 MiB or
 more a mapping of its own; the vendored crates' Apple-silicon tuning applies (`crates/upstream/README.md`).
 
-Memory: iOS kills an app whose physical footprint passes its per-app limit (2.05 GiB on an iPhone 13). The footprint
-counts more than Linux's resident set, so the membership prover keeps it down by:
+Memory: iOS kills an app whose physical footprint passes its per-app limit (2.05 GiB on an iPhone 13, 3.30 GiB on an
+iPhone 18 Pro). The footprint counts more than Linux's resident set, so the membership prover keeps it down by:
 
 - Apple's kernels have no shared zero page (a read of an untouched page maps a fresh one, counted): the commitment's
   and the openings' sweeps skip what the lanes' shapes say is zero (`pcs`, `crates/upstream/README.md`).

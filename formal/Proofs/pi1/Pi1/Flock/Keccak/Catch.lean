@@ -55,6 +55,7 @@ structure FitsK (κ : ℕ) (done : Done) : Prop where
   r6v : (rd done (28 + κ)).1.2.length = 64
   r6c : (rd done (28 + κ)).2.length = 6
 
+/-- A transcript that fits `kRounds` satisfies `FitsK`. -/
 theorem fitsK_of_doneFits {done : Done} (h : DoneFits (kRounds κ (r0Main κ)) done) : FitsK κ done := by
   obtain ⟨hl, hr⟩ := doneFits_rd h
   have hL := length_kRounds κ (r0Main κ)
@@ -292,6 +293,7 @@ theorem kTerm_take (d : Done) (s : List E) : kTerm κ sampMain (d.take (28 + κ)
     omega
   rw [h0, h1, h2, h16, h17]
 
+/-- The only zero of round `28 + κ` is the structured terminal `kTerm`. -/
 theorem kProgWith_zeros (r0 : Compose.RoundSpec) (samp : Done → List E) (d : Done) (msg : UMsg)
     (h : d.length = 28 + κ) : (kProgWith κ r0 samp).zeros d msg = [kTerm κ samp d msg.2] := by
   show (if d.length = 28 + κ then [kTerm κ samp d msg.2] else []) = _
@@ -336,12 +338,14 @@ section Hit
 
 variable (F : KeccakVm.KeccakFlockSpec) (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 11 κ (7 + κ) 6)
 
+/-- The bad set of `z` is `skipBad` at the parsed run. -/
 theorem badAtK_z :
     badAtK F qf R 1 0 = skipBad (kSetup F κ).node (Front.zA (kSetup F κ) (zOfK qf))
       (Front.zB (kSetup F κ) (zOfK qf)) (Front.zZ (zOfK qf)) (Front.τ (kSetup F κ) R) R.cv := by
   unfold badAtK
   rw [ite_eq_right (by omega), ite_eq_left rfl, ite_eq_left rfl]
 
+/-- The bad set of zerocheck round `t` is `zcBad` at the parsed run. -/
 theorem badAtK_zc (t : Fin (3 + 11 + κ)) :
     badAtK F qf R (2 + t) 0 = zcBad (kSetup F κ).node (Front.zA (kSetup F κ) (zOfK qf))
       (Front.zB (kSetup F κ) (zOfK qf)) (Front.zZ (zOfK qf)) (pinTab (zOfK qf) (kSetup F κ).cpos)
@@ -353,6 +357,7 @@ theorem badAtK_zc (t : Fin (3 + 11 + κ)) :
   ext
   simp
 
+/-- The bad set of `α` is `alphaBad` of the parsed run's claims. -/
 theorem badAtK_α :
     badAtK F qf R (16 + κ) 0 = alphaBad R.va R.vb (Front.vc (kSetup F κ) R)
       (skipVal (kSetup F κ).node (Front.zA (kSetup F κ) (zOfK qf)) R.z R.zχ)
@@ -363,6 +368,7 @@ theorem badAtK_α :
   rw [ite_eq_right (by omega), ite_eq_right (by omega), dite_eq_right (by omega), ite_eq_left rfl,
     ite_eq_left rfl]
 
+/-- The bad set of lincheck round `t` is `sumBad` of the reversed `linFun`. -/
 theorem badAtK_lin (t : Fin 11) :
     badAtK F qf R (17 + κ + t) 0 = sumBad 2 11 (fun _ ↦ none)
       (linRev (linFun (kSetup F κ).A (kSetup F κ).B (zOfK qf) (kSetup F κ).cpos (kSetup F κ).node
@@ -376,6 +382,7 @@ theorem badAtK_lin (t : Fin 11) :
   ext
   simp
 
+/-- The bad set of the ring map's challenge `a` is `ringBad` of the slices' errors. -/
 theorem badAtK_ring (a : Fin (kSetup F κ).sh.length) :
     badAtK F qf R (28 + κ) a = ringBad univ (kSetup F κ).w (kSetup F κ).sh
       (fun cy ↦ R.s cy - strue (zOfK qf) (Front.rt (kSetup F κ) R) (Front.χ' (kSetup F κ) R) cy) R.f

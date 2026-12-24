@@ -136,6 +136,7 @@ theorem prob_hit_le (ns : ℕ) (B' : List E → Finset E) (d : ℕ → ℕ)
       ((∑ i ∈ range (ns + 1), d i : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=
   prEvent_draws_le_of_card ns _ _ (card_hit_le ns B' d hB)
 
+/-- A fitting transcript has as many rounds as the specification. -/
 theorem doneFits_length : ∀ {rs : List Compose.RoundSpec} {done : Done}, DoneFits rs done →
     done.length = rs.length
   | [], [], _ => rfl

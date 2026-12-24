@@ -53,9 +53,11 @@ theorem MemWorld.run_bind {α β : Type} (world : MemWorld) (x : OracleComp LSpe
 noncomputable def memRun {α : Type} (x : OracleComp LSpec α) : StateT MemWorld ProbComp α :=
   fun world ↦ world.run x
 
+/-- `memRun` maps `pure` to `pure`. -/
 theorem memRun_pure {α : Type} (a : α) : memRun (pure a : OracleComp LSpec α) = pure a :=
   funext fun world ↦ world.run_pure a
 
+/-- `memRun` commutes with bind. -/
 theorem memRun_bind {α β : Type} (x : OracleComp LSpec α) (f : α → OracleComp LSpec β) :
     memRun (x >>= f) = memRun x >>= fun a ↦ memRun (f a) :=
   funext fun world ↦ world.run_bind x f

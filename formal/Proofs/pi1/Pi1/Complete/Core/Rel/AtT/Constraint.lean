@@ -22,7 +22,6 @@ characteristic two). Each step adds to that value (`accValue`) its part's numera
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Finset Polynomial QuotientSecurity
 

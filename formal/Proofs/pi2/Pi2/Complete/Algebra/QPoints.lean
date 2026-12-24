@@ -19,6 +19,7 @@ open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.N
 /-- `D`'s point `i`: `β_(m+1) + ω_i`. -/
 def dPoint (m i : Nat) : K := extensionOffset m + point i
 
+/-- The extension's offset is `β_(m+1)`. -/
 theorem extensionOffset_eq (m : Nat) : extensionOffset m = Spec.Membership.betaAt (m + 1) := by
   unfold extensionOffset beta Spec.Membership.betaAt
   rw [beta_eq]
@@ -46,6 +47,7 @@ theorem zv_dPoint_ne {m : Nat} (hm : m + 2 ≤ extBasis) {i : Nat} (hi : i < 2 ^
   · rw [show point 0 = 0 by decide +kernel, add_zero]; exact betaAt_one_ne.1
   · rw [show point 1 = 1 by decide +kernel]; exact betaAt_one_ne.2
 
+/-- `kE` commutes with iterating `S`. -/
 theorem kE_sq_iterate (k : Nat) (x : K) : kE (QuotientSecurity.sq^[k] x) = QuotientSecurity.sq^[k] (kE x) :=
   Base.Novel.ofK_sq_iterate k x
 

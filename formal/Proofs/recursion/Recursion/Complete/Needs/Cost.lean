@@ -19,6 +19,9 @@ since, `midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi
 
 set_option linter.unusedSectionVars false
 
+-- π1's recording is data the games only name: elaboration never unfolds it.
+attribute [local irreducible] Spec.Pi1.record
+
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
@@ -271,7 +274,6 @@ theorem verify_cost {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment}
 
 /-! ## Before π2's prover -/
 
-set_option maxHeartbeats 1000000 in
 /-- **The setup makes at most `2^31` calls**: π1's setup commitment and π2's, `2^30` each (`commit_costM`). -/
 theorem setup_cost (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) :
@@ -309,6 +311,7 @@ theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (h
 /-- What the run holds before π2's prover: a claim of π2's form, its message the public input. -/
 def PreOk (b : B0) : Prop := Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2
 
+/-- The stages before π2's prover always succeed with `PreOk`. -/
 theorem alwaysOk_pre0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (pre0 d program adversary) PreOk := by
   unfold pre0

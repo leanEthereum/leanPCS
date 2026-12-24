@@ -67,9 +67,11 @@ theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} 
   obtain ⟨q, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+/-- The prover sends `4` coefficients of `P`. -/
 theorem blockCoefficients_length (x : FoldInputs) (y : BlockInputs) : (blockCoefficients x y).length = 4 := by
   rw [blockCoefficients_eq_fold]; rfl
 
+/-- The prover's half row has `2^(r−1)` values. -/
 theorem blockHalf_length (x : FoldInputs) (y : BlockInputs) (μ : E) :
     (blockHalf x y μ).toList.length = 2 ^ (x.logRow - 1) := by
   rw [blockHalf_eq]; simp [bArray]
@@ -100,6 +102,7 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
 noncomputable def tBadBlock (c : Circuit) (w : Array K) (α : E) : Finset E :=
   tBad c α ∪ (if c.logN ≤ 24 then (wPoly c.logN w).roots.toFinset else ∅)
 
+/-- There are at most `2^29` degenerate `t` for the block fold. -/
 theorem card_tBadBlock (c : Circuit) (w : Array K) (α : E) : (tBadBlock c w α).card ≤ 2 ^ 29 := by
   unfold tBadBlock
   refine (card_union_le _ _).trans ?_
@@ -120,6 +123,7 @@ noncomputable def xBadBlock (c : Circuit) (w : Array K) (α γ t : E) : Finset E
   insert 1 (lineCellPoly (VerifierSpec.of c) (tailHeadOf [] α γ t) (at! (foldValues (foldInputsOf c w t)).toArray)
     0).roots.toFinset
 
+/-- There are at most `2` degenerate `x` for the block fold. -/
 theorem card_xBadBlock (c : Circuit) (w : Array K) (α γ t : E) : (xBadBlock c w α γ t).card ≤ 2 := by
   unfold xBadBlock
   refine (card_insert_le _ _).trans ?_

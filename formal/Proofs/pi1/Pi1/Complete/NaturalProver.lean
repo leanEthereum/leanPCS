@@ -15,7 +15,6 @@ the staged prover (`proveAll_natural`: its run over `fs` and `pcs`, mapped by `�
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
@@ -73,6 +72,7 @@ omit hpure hbind in
 /-- **A staged computation through `φ`**: its run, mapped by `φ`, is `y`'s run. -/
 def NatE {ε α : Type} (x : ExceptT ε m α) (y : ExceptT ε n α) : Prop := φ x.run = y.run
 
+/-- Binds of related staged computations are related. -/
 theorem natE_bind {ε α β : Type} {x : ExceptT ε m α} {y : ExceptT ε n α} {f : α → ExceptT ε m β}
     {g : α → ExceptT ε n β} (hx : NatE @φ x y) (hf : ∀ a, NatE @φ (f a) (g a)) : NatE @φ (x >>= f) (y >>= g) := by
   unfold NatE at *
@@ -83,12 +83,14 @@ theorem natE_bind {ε α β : Type} {x : ExceptT ε m α} {y : ExceptT ε n α} 
   | ok a => exact hf a
   | error e => exact hpure _
 
+/-- `pure` is related to `pure`. -/
 theorem natE_pure {ε α : Type} (a : α) : NatE @φ (pure a : ExceptT ε m α) (pure a) := by
   unfold NatE; simp only [ExceptT.run_pure, hpure]
 
 theorem natE_throw {ε α : Type} (e : ε) : NatE @φ (throw e : ExceptT ε m α) (throw e) := by
   unfold NatE; simp only [ExceptT.run_throw, hpure]
 
+/-- A lift of `x` with `φ x = y` is related to the lift of `y`. -/
 theorem natE_lift {ε α : Type} {x : m α} {y : n α} (h : φ x = y) :
     NatE @φ (monadLift x : ExceptT ε m α) (monadLift y) := by
   unfold NatE

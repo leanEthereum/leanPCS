@@ -27,6 +27,7 @@ def liftOpt {m : Type → Type} [Monad m] {α : Type} : Option α → ChanM m α
   | none => failure
   | some a => pure a
 
+/-- A failure bound to anything fails. -/
 theorem failure_bind {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (f : α → ChanM m β) :
     ((failure : ChanM m α) >>= f) = failure := by
   funext s
@@ -36,6 +37,7 @@ theorem failure_bind {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type
   apply OptionT.ext
   simp [OptionT.run_failure]
 
+/-- Mapping after `liftOpt` is `liftOpt` of the mapped option. -/
 theorem liftOpt_bind_pure {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (o : Option α)
     (g : α → β) : (liftOpt o >>= fun a ↦ (pure (g a) : ChanM m β)) = liftOpt (o.map g) := by
   cases o
@@ -48,6 +50,7 @@ theorem liftOpt_bind_pure {m : Type → Type} [Monad m] [LawfulMonad m] {α β :
 def quotientOpt (w : Array E) (alpha t sigmaT den cDen : E) (num1 : E → E → E → E → E) : Option Claim :=
   if quotientAll w alpha t sigmaT den cDen = 0 then none else some (quotientPure w alpha t sigmaT den cDen num1)
 
+/-- `quotientClaim` is `quotientOpt` lifted to the channel. -/
 theorem quotientClaim_liftOpt {m : Type → Type} [Monad m] [LawfulMonad m] (w : Array E)
     (alpha t sigmaT den cDen : E) (num1 : E → E → E → E → E) :
     (quotientClaim w alpha t sigmaT den cDen num1 : ChanM m Claim) =

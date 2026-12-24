@@ -20,7 +20,6 @@ points are the data's points with coordinates inserted (`Cut`), at the coordinat
 
 set_option linter.unusedSectionVars false
 set_option maxRecDepth 20000
-set_option maxHeartbeats 1000000
 
 open Finset Polynomial
 
@@ -90,10 +89,12 @@ structure NonDeg (α s t nU nV : E) : Prop where
   s_ne : s ≠ 0
   z_ne : QuotientSecurity.sq^[23] s ≠ 0
 
+/-- `wk s k` is `sq^[k] s` for `k < 24`. -/
 theorem wk_eq (s : E) {k : ℕ} (hk : k < 24) : wk s k = QuotientSecurity.sq^[k] s := chain_getD s hk
 
 theorem pinPoints_length : pinPoints.length = 11 := by simp [pinPoints, publicRows, publicWords]
 
+/-- The challenges are nondegenerate if the product of the denominators, `s` and `w₂₃(s)` is nonzero. -/
 theorem nonDeg_of {α s t nU nV : E} (h : (dens α s t nU nV).foldl (· * ·) 1 * s * wk s 23 ≠ 0) :
     NonDeg α s t nU nV := by
   rw [← List.prod_eq_foldl] at h
@@ -145,6 +146,7 @@ theorem drop_ofFn_insert {α : Type*} (L : List α) (x : α) {i : ℕ} (hi : i �
 def witnessData (s t : E) : Fin 24 → E :=
   Fin.snoc (Fin.cons ((t + s) * (1 + t + s)⁻¹) (fun k : Fin 22 ↦ coordFn s k.succ) : Fin 23 → E) t
 
+/-- The witness claim's point is the data point with `0` and `1` inserted at coordinate `19`. -/
 theorem witnessPoint_eq (s t : E) :
     embedPoint ([(t + s) * (1 + t + s)⁻¹] ++ ((List.range 23).map fun k ↦ wk s k * (1 + wk s k)⁻¹).drop 1 ++ [t]) =
       List.ofFn (Fin.insertNth (19 : Fin 26) 1 (Fin.insertNth (19 : Fin 25) 0 (witnessData s t) : Fin 25 → E) :
@@ -164,6 +166,7 @@ def copyFn (s e0 e1 z k : E) : Fin 28 → E :=
   Fin.snoc (Fin.snoc (Fin.insertNth (20 : Fin 26) e0 (Fin.insertNth (20 : Fin 25) e1
     (Fin.insertNth (20 : Fin 24) 0 (coordFn s) : Fin 24 → E) : Fin 25 → E) : Fin 26 → E) z : Fin 27 → E) k
 
+/-- The copy claim's point, as a list, is `copyFn s e0 e1 z k`. -/
 theorem copyPoint_eq (s e0 e1 z k : E) :
     ((List.range 23).map fun k ↦ wk s k * (1 + wk s k)⁻¹).take 20 ++ [e0, e1, 0] ++
         ((List.range 23).map fun k ↦ wk s k * (1 + wk s k)⁻¹).drop 20 ++ [z, k] =
@@ -175,6 +178,7 @@ theorem copyPoint_eq (s e0 e1 z k : E) :
     drop_ofFn_insert _ _ (by simp)]
   simp
 
+/-- The wiring claim's point is `coordFn s` with `r` appended. -/
 theorem wiringPoint_eq (s r : E) :
     ((List.range 23).map fun k ↦ wk s k * (1 + wk s k)⁻¹) ++ [r] = List.ofFn (Fin.snoc (coordFn s) r : Fin 24 → E) := by
   rw [ofFn_snoc', coords_eq]
@@ -225,10 +229,12 @@ theorem y3_not_mem_range : y3 ∉ Set.range (algebraMap K E) := by
 
 /-! ## The algebra of the claims -/
 
+/-- `1 + a / (1 + a) = (1 + a)⁻¹` when `1 + a ≠ 0`. -/
 theorem one_add_div_self {a : E} (ha : 1 + a ≠ 0) : 1 + a * (1 + a)⁻¹ = (1 + a)⁻¹ := by
   refine eq_inv_of_mul_eq_one_left ?_
   rw [add_mul, one_mul, mul_assoc, inv_mul_cancel₀ ha, mul_one, add_assoc, CharTwo.add_self_eq_zero, add_zero]
 
+/-- `1 + b / (a + b) = a / (a + b)` when `a + b ≠ 0`. -/
 theorem one_add_div_add {a b : E} (hab : a + b ≠ 0) : 1 + b * (a + b)⁻¹ = a * (a + b)⁻¹ := by
   have two : (2 : E) = 0 := CharTwo.two_eq_zero
   field_simp
@@ -249,6 +255,7 @@ theorem foldl_range'_mul (f : ℕ → E) : ∀ (n st : ℕ) (a : E),
     rw [Finset.prod_congr rfl fun k _ => show f (st + 1 + k) = f (st + (k + 1)) by rw [add_assoc, add_comm 1 k]]
     ring
 
+/-- The product of `(1 + w_k(s))⁻¹` over `1 ≤ k < 23` is `(normProd' s)⁻¹`. -/
 theorem nRest_eq (s : E) :
     (List.range' 1 (23 - 1)).foldl (fun acc k ↦ acc * (1 + wk s k)⁻¹) 1 = (normProd' s)⁻¹ := by
   rw [foldl_range'_mul, one_mul, normProd', ← prod_inv_distrib,
@@ -256,14 +263,17 @@ theorem nRest_eq (s : E) :
   refine Finset.prod_congr rfl fun k hk => ?_
   rw [wk_eq s (by simp at hk; omega), add_comm 1 k]
 
+/-- The product of `(1 + w_k(s))⁻¹` over all `k < 23` is `(normProd s)⁻¹`. -/
 theorem nAll_eq (s : E) :
     (List.range' 1 (23 - 1)).foldl (fun acc k ↦ acc * (1 + wk s k)⁻¹) 1 * (1 + wk s 0)⁻¹ = (normProd s)⁻¹ := by
   rw [nRest_eq, wk_eq s (by norm_num), normProd, Fin.prod_univ_succ, mul_inv, mul_comm]
   rfl
 
+/-- `normProd s` is nonzero when no `1 + w_k(s)` vanishes for `k < 23`. -/
 theorem normProd_ne_zero {s : E} (h : ∀ k < 23, 1 + QuotientSecurity.sq^[k] s ≠ 0) : normProd s ≠ 0 :=
   prod_ne_zero_iff.mpr fun k _ => h k k.isLt
 
+/-- `normProd' s` is nonzero when no `1 + w_k(s)` vanishes for `k < 23`. -/
 theorem normProd'_ne_zero {s : E} (h : ∀ k < 23, 1 + QuotientSecurity.sq^[k] s ≠ 0) : normProd' s ≠ 0 :=
   prod_ne_zero_iff.mpr fun k _ => h (k + 1) (by omega)
 
@@ -288,6 +298,7 @@ def half (x y : Bool) : E :=
   digitsEval (fun b : Fin 22 → Bool ↦ ofK (wData W (Fin.snoc (Fin.cons x b) y)))
     (fun k : Fin 22 ↦ QuotientSecurity.sq^[(k : ℕ) + 1] s)
 
+/-- `W`'s data extension at `witnessData s t` is the halves of `W` combined, over `normProd' s`. -/
 theorem witness_data_mle (h : ∀ k < 23, 1 + QuotientSecurity.sq^[k] s ≠ 0) :
     mle (fun b ↦ ofK (wData W b)) (witnessData s t) =
       ((1 + t) * ((1 + (t + s) * (1 + t + s)⁻¹) * half W s false false + (t + s) * (1 + t + s)⁻¹ * half W s true false) +

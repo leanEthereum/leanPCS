@@ -57,6 +57,7 @@ def paddingOf {N : ℕ} (x c e : Fin N → K) : Array K :=
     if k.val % 3 = 0 then x ⟨k.val / 3, by omega⟩
     else if k.val % 3 = 1 then e ⟨k.val / 3, by omega⟩ else c ⟨k.val / 3, by omega⟩
 
+/-- The words of `paddingOf x c e` for a row are `x`, `e`, `c`. -/
 theorem padWord_paddingOf {index : Index} (x c e : PadRow index → K) :
     padWord (paddingOf x c e) 0 = x ∧ padWord (paddingOf x c e) 1 = e ∧ padWord (paddingOf x c e) 2 = c := by
   have h : ∀ (k : ℕ) (i : PadRow index), k < 3 → padWord (paddingOf x c e) k i =

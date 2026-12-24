@@ -39,6 +39,7 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Ids
 def TagsDetermine (v : ℕ → E) (rels : List (Relation (ℕ × E))) : Prop :=
   ∀ r ∈ rels, ∀ tm ∈ r.terms, ∀ x ∈ tm.point, x.2 = v x.1
 
+/-- In relations tagged by `v`, each coordinate's value is `v` of its tag. -/
 theorem tagsDetermine_tagRels (v : ℕ → E) (rels : List (Relation ℕ)) : TagsDetermine v (tagRels v rels) := by
   intro r hr tm htm x hx
   obtain ⟨r0, -, rfl⟩ := List.mem_map.mp hr
@@ -52,6 +53,7 @@ theorem projRels_tagRels (v : ℕ → E) (rels : List (Relation ℕ)) :
       rels.map fun r ↦ ⟨r.terms.map fun t ↦ ⟨t.column, t.point.map v, t.twist, v t.coefficient⟩, v r.value⟩ := by
   simp [projRels, tagRels, projRel, tagRel, projTerm, tagTerm, valsOf, tagS, Function.comp_def]
 
+/-- `projRel` keeps the commitment. -/
 theorem projRel_commitment (r : Relation (ℕ × E)) : (projRel r).commitment = r.commitment := by
   rcases r with ⟨_ | ⟨t, ts⟩, x⟩ <;> rfl
 

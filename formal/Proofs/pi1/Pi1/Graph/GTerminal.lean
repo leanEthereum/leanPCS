@@ -14,7 +14,6 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
 variable {env : Env}
 
-set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8000 in
 theorem sim_structuredTerminal {w : Val} {zSkip : Option Nat} {zSkip' : Option E}
     (hz : Rel.R w zSkip zSkip') {rowLow chiIn chiInPrime s : List Nat}
@@ -83,6 +82,7 @@ theorem sim_zerocheck {w : Val} (logN k : Nat) {eqFirst : Nat} {eqFirst' : E} (h
   unfold zerocheck
   sauto
 
+/-- `verifyWalked` on the recorder simulates `verifyWalked` on `E`. -/
 theorem sim_verifyWalked {w : Val} (logN k : Nat) {eqFirst : Nat} {eqFirst' : E}
     (h : Rel.R w eqFirst eqFirst') :
     SimAt env w (verifyWalked (M := RecordM) logN k eqFirst) (verifyWalked (M := ChannelM Id) logN k eqFirst') := by

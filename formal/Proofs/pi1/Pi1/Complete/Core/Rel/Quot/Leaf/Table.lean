@@ -19,8 +19,6 @@ and `R P + P'` is zero when the heap's leaf is `P' / P`; a padding row's `Z_pad`
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -101,6 +99,7 @@ theorem fingerprintP_eval (tuple : List Form) (w : Array E) (β : E) (P : ℕ �
     · rw [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, h, formP_eval]
     · exact h
 
+/-- `prodP` evaluates to the product of the tuples' fingerprints. -/
 theorem prodP_eval (tuples : List (List Form)) (w : Array E) (β : E) (P : ℕ → E[X]) (x : E) :
     (prodP tuples w β P).eval x = tuples.foldl (fun acc f ↦ acc * fingerprintAt f w β fun i ↦ (P i).eval x) 1 := by
   unfold prodP
@@ -139,7 +138,7 @@ theorem term_le_termsDeg (f : Form) : ∀ mc ∈ f.terms, mc.2 ≠ 0 → ∀ d, 
     intro d
     rw [List.foldl_cons]
     rcases List.mem_cons.mp hmc with rfl | h
-    · have : mc.1.length ≤ (if mc.2 ≠ 0 then max d mc.1.length else d) := by rw [if_pos hc]; omega
+    · have : mc.1.length ≤ (if mc.2 ≠ 0 then max d mc.1.length else d) := by rw [ite_eq_left hc]; omega
       exact this.trans (foldl_max_ge' _ (fun d mc ↦ by split_ifs <;> omega) _ _)
     · exact ih h _
 
@@ -326,13 +325,13 @@ theorem vanishing_active {rows r j : ℕ} (hj : j < 2 ^ r) (hact : isActive j ro
   split_ifs with hfull
   · refine ⟨(r, 0), by simp, ?_⟩
     rw [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt hj]
-  · simp only [hfull, if_false, Bool.and_eq_true, decide_eq_true_eq] at hact
+  · simp only [hfull, ite_false, Bool.and_eq_true, decide_eq_true_eq] at hact
     obtain ⟨hgap, hbit⟩ := hact
     obtain ⟨hbr, hsh⟩ := gap_bit hj hgap
     refine ⟨(Nat.log2 (2 ^ r - j - 1), 2 ^ (r - Nat.log2 (2 ^ r - j - 1)) - 2), ?_, hsh⟩
     rw [List.mem_filterMap]
     refine ⟨Nat.log2 (2 ^ r - j - 1), by simpa using hbr, ?_⟩
-    rw [if_pos hbit]
+    rw [ite_eq_left hbit]
 
 /-- **A padding row is in a padding coset** (or is the last row): `Z_pad` vanishes there. -/
 theorem vanishing_padding {rows r j : ℕ} (hj : j < 2 ^ r) (hact : isActive j rows r = false) :
@@ -346,7 +345,7 @@ theorem vanishing_padding {rows r j : ℕ} (hj : j < 2 ^ r) (hact : isActive j r
     · refine ⟨(0, 2 ^ r - 1), by simp, ?_⟩
       simp only [Nat.shiftRight_zero]; omega
     · have hgap : 2 ≤ 2 ^ r - j := by omega
-      simp only [hfull, if_false, Bool.and_eq_false_iff, decide_eq_false_iff_not, not_le] at hact
+      simp only [hfull, ite_false, Bool.and_eq_false_iff, decide_eq_false_iff_not, not_le] at hact
       have hbit : rows.testBit (Nat.log2 (2 ^ r - j - 1)) = false := by
         rcases hact with h | h
         · omega
@@ -467,7 +466,7 @@ theorem tableNum_natDegree {trace : Trace} {t : ℕ} (columns : Array (Array K))
     obtain ⟨f, l, hfl⟩ := List.exists_cons_of_ne_nil hpull
     simp only [pS, hfl, List.map_cons, List.sum_cons]
     have := one_le_tupleDegree f; omega
-  have hlr : Spec.Pi1.leastRows r = 2 ^ (r - 1) + 1 := by unfold Spec.Pi1.leastRows; rw [if_neg (by omega)]
+  have hlr : Spec.Pi1.leastRows r = 2 ^ (r - 1) + 1 := by unfold Spec.Pi1.leastRows; rw [ite_eq_right (by omega)]
   have hP : ∀ c, (memPoly r (columns.getD c #[])).natDegree ≤ n - 1 := fun c ↦ by
     have := natDegree_memPoly_lt r (columns.getD c #[]); omega
   have hPull := prodP_natDegree (tuples := table.flushes.pull) (w := w) (β := β) hP
@@ -536,10 +535,10 @@ theorem activeFactors_le (rows r : ℕ) : ∀ ba ∈ activeFactors rows r, ba.1 
   intro ba hba
   unfold activeFactors at hba
   split_ifs at hba
-  · simp at hba; rw [hba]
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hba; rw [hba]
   · obtain ⟨b, hb, he⟩ := List.mem_filterMap.mp hba
     split_ifs at he
-    · simp at he hb; rw [← he]; omega
+    · simp only [Option.some.injEq, List.mem_reverse, List.mem_range] at he hb; rw [← he]; omega
 
 theorem paddingFactors_le (rows r : ℕ) : ∀ ba ∈ paddingFactors rows r, ba.1 ≤ r := by
   intro ba hba
@@ -549,9 +548,10 @@ theorem paddingFactors_le (rows r : ℕ) : ∀ ba ∈ paddingFactors rows r, ba.
   · rcases List.mem_append.mp hba with h | h
     · obtain ⟨b, hb, he⟩ := List.mem_filterMap.mp h
       split_ifs at he
-      · simp at he hb; rw [← he]; omega
-    · simp at h; rw [h]; omega
+      · simp only [Option.some.injEq, List.mem_reverse, List.mem_range] at he hb; rw [← he]; omega
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h; rw [h]; omega
 
+/-- In range, `getD` of a mapped array is `f` of `getD`. -/
 theorem arr_getD_map {α β : Type} (a : Array α) (f : α → β) (d : β) (d' : α) {c : ℕ} (hc : c < a.size) :
     (a.map f).getD c d = f (a.getD c d') := by
   simp [Array.getD_eq_getD_getElem?, hc]
@@ -571,7 +571,7 @@ theorem colValue {r : ℕ} (hr : r ≤ basisSize) {columns : Array (Array K)}
     have hne : (columns.getD c #[]).isEmpty = false := by
       rw [Bool.eq_false_iff]; intro h
       rw [Array.isEmpty_iff_size_eq_zero, hs] at h; exact absurd h (by positivity)
-    simp only [hne, Bool.false_eq_true, if_false]
+    simp only [hne, Bool.false_eq_true, ite_false]
     exact ofK_valuesOnK hr _ hs hdiv hlt hi
   · have h1 : (columns.map fun c ↦ if c.isEmpty then #[] else valuesOnK r c first p).getD c #[] = #[] :=
       arr_getD_ge _ _ (by rw [Array.size_map]; omega)
@@ -702,11 +702,11 @@ theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {wei
   rw [hrow, hrow]
   cases hact : isActive j rows r
   · rw [hact] at hleaf
-    simp only [Bool.false_eq_true, if_false, mul_one] at hleaf
+    simp only [Bool.false_eq_true, ite_false, mul_one] at hleaf
     rw [vanishing_padding hj hact, ofK_zero', mul_zero, mul_zero, zero_add, add_zero, hleaf, one_mul,
       CharTwo.add_self_eq_zero]
   · rw [hact] at hleaf
-    simp only [if_true] at hleaf
+    simp only [ite_true] at hleaf
     rw [vanishing_active hj hact, ofK_zero', add_zero, add_zero, ← mul_assoc, hleaf, ← add_mul,
       CharTwo.add_self_eq_zero, zero_mul]
 

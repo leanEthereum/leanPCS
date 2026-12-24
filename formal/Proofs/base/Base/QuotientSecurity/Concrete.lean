@@ -160,10 +160,12 @@ variable {n : ℕ}
 /-- A sum of digits with constant coefficients. -/
 noncomputable def rowsPoly (τ : Fin (n + 1) → F) : F[X] := ∑ k, C (τ k) * digitPoly (k : ℕ)
 
+/-- `rowsPoly τ` at `t` is `∑ k, τ k * sq^[k] t`. -/
 theorem rowsPoly_eval (τ : Fin (n + 1) → F) (t : F) :
     (rowsPoly τ).eval t = ∑ k, τ k * sq^[(k : ℕ)] t := by
   simp [rowsPoly, eval_finsetSum, digitPoly_eval]
 
+/-- `rowsPoly τ` with last coefficient `1` is monic of degree `2^n`. -/
 theorem rowsPoly_monic (τ : Fin (n + 1) → F) (hτ : τ (Fin.last n) = 1) :
     (rowsPoly τ).Monic ∧ (rowsPoly τ).natDegree = 2 ^ n := by
   obtain ⟨hmon, hdeg⟩ := digitPoly_monic_natDegree (F := F) n

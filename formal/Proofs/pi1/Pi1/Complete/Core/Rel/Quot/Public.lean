@@ -16,8 +16,6 @@ holds the public input in cells `0` and `1` (**`publicQuotient_exact`**), so the
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -35,6 +33,7 @@ noncomputable def pubNum (lm : ℕ) (memory : List (Array K)) (gs : List E) (lin
   (gs.zip lines).zipIdx.foldl (fun acc ((g, (low, high)), k) ↦
     acc + C g * (memPoly lm (memory.getD k #[]) + C (ofK low) + X * C (ofK (low + high)))) 0
 
+/-- `memPoly` at `ofK x` is the column's novel polynomial at `x`. -/
 theorem memPoly_eval (lm : ℕ) (col : Array K) (x : K) :
     (memPoly lm col).eval (ofK x) = ofK ((nov 0 lm fun j ↦ col.getD j 0).eval x) := by
   have h := Base.Novel.map_nov lm (fun j ↦ col.getD j 0)
@@ -56,6 +55,7 @@ theorem foldl_eval_pub (lm : ℕ) (memory : List (Array K)) (x : K) (m : ℕ →
     rw [eval_add, eval_mul, eval_C, eval_add, eval_add, eval_mul, eval_C, eval_C, eval_X, hm k]
     simp only [FlockSound.Uni.tx_ofK_add, ofK_mul']
 
+/-- A sum keeps a common degree bound. -/
 theorem natDegree_lt_add {a b : E[X]} {n : ℕ} (ha : a.natDegree < n) (hb : b.natDegree < n) : (a + b).natDegree < n :=
   (natDegree_add_le a b).trans_lt (max_lt ha hb)
 
@@ -127,7 +127,7 @@ theorem elem_zero {lm : ℕ} {memory : List (Array K)} {gs : List E} {lines : Li
   rw [hlines e.2 hk j (by simpa using hj), hl]
   have hj' : j = 0 ∨ j = 1 := by simp at hj; omega
   rcases hj' with rfl | rfl
-  · simp only [↓reduceIte, Base.Ntt.point_zero, zero_mul, add_zero, CharTwo.add_self_eq_zero]
+  · simp only [↓reduceIte, Base.Ntt.point_zero, zero_mul, CharTwo.add_self_eq_zero]
   · simp only [one_ne_zero, ↓reduceIte, Base.Novel.point_one, one_mul]
     rw [show e.1.2.2 + e.1.2.1 + (e.1.2.1 + e.1.2.2) = (e.1.2.2 + e.1.2.2) + (e.1.2.1 + e.1.2.1) by ring,
       CharTwo.add_self_eq_zero, CharTwo.add_self_eq_zero, add_zero]
@@ -206,6 +206,7 @@ theorem publicQuotient_exact {lm : ℕ} {memory : List (Array K)} {gs : List E} 
 
 /-! ## On the honest trace -/
 
+/-- `novelK m values` has size `2^m`. -/
 theorem novelK_size (m : ℕ) (values : Array K) : (novelK m values).size = 2 ^ m := by
   unfold novelK Spec.Pi1.novelCoefficients
   rw [Base.Ntt.coefficients_size, Array.size_ofFn]
@@ -238,7 +239,7 @@ theorem publicQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} 
   have hlm : 1 ≤ lm := by simp only [Bool.and_eq_true, decide_eq_true_eq] at hv; exact hv.1.1.2
   have hmem : ∀ k < 3, (memory.take 3).getD k #[] = novelK lm (trace.memory.getD k #[]) := by
     intro k hk
-    rw [List.getD_eq_getElem?_getD, List.getElem?_take, if_pos hk, List.getElem?_map,
+    rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hk, List.getElem?_map,
       List.getElem?_range (by omega)]
     rfl
   have hlen : (memory.take 3).length = 3 := by simp [memory]

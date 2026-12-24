@@ -57,6 +57,7 @@ open scoped ENNReal
 and the freshness of the oracles' answers. -/
 def layoutError (Q : Nat) : Rat := 3 / 2 ^ 120 + ((Q : Rat) + 2 ^ 35) / 2 ^ 189
 
+/-- `layoutError` is nonnegative. -/
 theorem layoutError_nonneg (Q : Nat) : 0 ≤ layoutError Q := by unfold layoutError; positivity
 
 /-- A sum of `ofReal`s of nonnegative rationals is the `ofReal` of their sum. -/
@@ -138,8 +139,10 @@ def endError (Q : Nat) : Rat :=
   ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 121 +
     ((Q : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 197 + 1 / 2 ^ 125
 
+/-- `realError` is nonnegative. -/
 theorem realError_nonneg (Q : Nat) : 0 ≤ realError Q := by unfold realError; positivity
 
+/-- `endError` is nonnegative. -/
 theorem endError_nonneg (Q : Nat) : 0 ≤ endError Q := by unfold endError; positivity
 
 /-- A distinguisher of at most `Q` calls of `π`, `π⁻¹` on every path. -/

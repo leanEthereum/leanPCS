@@ -32,6 +32,7 @@ theorem length_cosetConstants (r n : Nat) : (cosetConstants r n).length = n := b
   | zero => rfl
   | succ n ih => rw [cosetConstants_succ, List.length_append, ih, List.length_singleton]
 
+/-- `kE` is the homomorphism `ofKHom`. -/
 theorem kE_eq_ofKHom (x : K) : kE x = ofKHom x := rfl
 
 /-- `vanishing` in `E`: the subspace polynomial of its first `s` constants. -/
@@ -55,6 +56,7 @@ theorem kE_vanishing (r : Nat) {s count : Nat} (hs : s ≤ count) (x : K) :
   rw [kE_vanishing_take, List.map_take, cosetConstants_map, take_uSteps r hs]
   rfl
 
+/-- `kE` commutes with a list's product. -/
 theorem kE_prod (l : List K) : kE l.prod = (l.map kE).prod := map_list_prod ofKHom l
 
 /-- **The normalisation** `Π_(j < s) e_j`. -/
@@ -97,6 +99,7 @@ theorem kE_specPair_z (c : Circuit) {i : Nat} (hi : i < c.pairs.size)
   rw [specOf_pair_getD c hi]
   exact kE_pairConstants c.logRow c.pairs[i] hs
 
+/-- The verifier's pair `i` has the circuit's pair's `logRows`. -/
 theorem specPair_logRows (c : Circuit) {i : Nat} (hi : i < c.pairs.size) :
     ((VerifierSpec.of c).pairs.getD i default).logRows = c.pairs[i].logRows := by
   rw [specOf_pair_getD c hi]

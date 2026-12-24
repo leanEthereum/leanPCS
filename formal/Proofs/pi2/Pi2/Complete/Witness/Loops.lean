@@ -116,10 +116,12 @@ def stepWord (p : Plan) (P S : Array UInt8) (a : Array K) (v : Nat) : K :=
         (kappaMap s).getD q 0
     | _ => 0
 
+/-- A given value's word is read from the public input, stream and earlier words. -/
 theorem stepWord_some {p : Plan} {P S : Array UInt8} {a : Array K} {v : Nat} {g : Given}
     (h : (givenMap p).get? v = some g) : stepWord p P S a v = g.word P S a := by
   unfold stepWord; rw [h]
 
+/-- An expression value's word is its producer's formula on its row's words, plus `κ`. -/
 theorem stepWord_expr {p : Plan} {P S : Array UInt8} {a : Array K} {v : Nat} {Pl : Layout.Poly}
     (h : (givenMap p).get? v = none) (hf : p.state.formulaAt (p.state.producer.getD v noneV) = .expr Pl) :
     stepWord p P S a v = Pl.eval (fun c ↦ a.getD (p.state.cell.getD (p.state.producer.getD v noneV /
@@ -165,6 +167,7 @@ theorem witness_eq (p : Plan) (ws : Array K) :
     dsimp only [pullC, fposC]
     split_ifs <;> rfl
 
+/-- The plan's witness has `2^logN` words. -/
 theorem witness_size (p : Plan) (ws : Array K) : (p.witness ws).size = 2 ^ p.layout.logN := by
   rw [witness_eq, setFold_size, Array.size_replicate]
 
@@ -180,6 +183,7 @@ theorem rowsOk_spec {p : Plan} {rows invRow : Array Nat} (h : rowsOk p rows invR
   obtain ⟨⟨⟨⟨⟨h1, h2⟩, h5⟩, -⟩, h3⟩, h4⟩ := h
   exact ⟨h1, h2, h5, fun r hr ↦ h3 r hr, fun y hy ↦ h4 y hy⟩
 
+/-- `2^(a−b) · 2^b = 2^a` when `b ≤ a`. -/
 theorem two_pow_sub_mul {a b : Nat} (h : b ≤ a) : 2 ^ (a - b) * 2 ^ b = 2 ^ a := by
   rw [← pow_add, Nat.sub_add_cancel h]
 

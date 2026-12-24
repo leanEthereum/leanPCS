@@ -18,7 +18,6 @@ the next state's bits (`linParity`), the product rows' the `ρπθ` of the state
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.RowsProof
 
@@ -44,7 +43,7 @@ theorem bit_allOnes : ∀ b < 64, (~~~(0 : UInt64)).toBitVec.getLsbD b = true :=
 theorem bit_zero (b : ℕ) : (0 : UInt64).toBitVec.getLsbD b = false := by simp
 
 theorem bit_not (x : UInt64) {b : ℕ} (hb : b < 64) : (~~~x).toBitVec.getLsbD b = !x.toBitVec.getLsbD b := by
-  simp [UInt64.toBitVec_not, BitVec.getLsbD_not, hb]
+  simp [UInt64.toBitVec_not, hb]
 
 theorem bit_xor (x y : UInt64) (b : ℕ) :
     (x ^^^ y).toBitVec.getLsbD b = (x.toBitVec.getLsbD b ^^ y.toBitVec.getLsbD b) := by
@@ -95,7 +94,7 @@ theorem linParity (j l b : ℕ) (hj : j < 24) (hl : l < 25) (hb : b < 64) :
   generalize ((round (Pi1.Complete.FlockWitness.stateAt input j) j).2.1[l]?.getD 0).toBitVec.getLsbD b = T
   by_cases hl0 : l = 0
   · subst hl0
-    simp only [eq_self_iff_true, true_and, ↓reduceIte, hR]
+    simp only [true_and, ↓reduceIte, hR]
     generalize KeccakFlock.rcBit j b = r
     cases r <;> simp [KeccakFlock.parity_cons, KeccakFlock.parity_nil, cpos_true]
   · simp only [hl0, false_and, ↓reduceIte, KeccakFlock.parity_nil, bit_zero, Bool.xor_false]
@@ -143,12 +142,12 @@ theorem rowBits_port (q r b : ℕ) (hq : q < 32) (hr : r < 4) (hb : b < 64) : Ro
         Bool.not_false, bit_allOnes b hb, and_true]
       rw [show 4 * q + 0 = 4 * q by omega, out_word input q hq25, linParity input 23 q b (by norm_num) hq25 hb]
     · simp only [show ¬ (0 = 1) from by decide, false_or, true_and, show (0 : ℕ) ≠ 2 from by decide, or_false,
-        show ¬ (25 < 25) from by decide, true_or, ↓reduceIte, ne_eq, not_false_eq_true]
+        show ¬ (25 < 25) from by decide, ↓reduceIte, ne_eq, not_false_eq_true]
       rw [show 4 * 25 + 0 = 100 from rfl, bang_eq, blockWords_x input, bit_two b hb]
       by_cases hb1 : b = 1
       · simp [hb1, parity_cpos]
       · simp [hb1, KeccakFlock.parity_nil]
-    · simp only [show ¬ (q < 25) from by omega, show ¬ (q = 25) from by omega, false_and, or_false, false_or,
+    · simp only [show ¬ (q < 25) from by omega, show ¬ (q = 25) from by omega, false_and, or_false,
         show ¬ (0 = 1) from by decide, ↓reduceIte, bit_zero, KeccakFlock.parity_nil, and_self]
   · simp only [true_or, ↓reduceIte, bang_eq]
     rw [blockWords_y input q hq, bit_one b hb]
@@ -160,7 +159,7 @@ theorem rowBits_port (q r b : ℕ) (hq : q < 32) (hr : r < 4) (hb : b < 64) : Ro
         show ¬ (q = 25) from by omega, false_and, bang_eq, parity_cpos, bit_allOnes b hb, and_true,
         show ¬ ((2 : ℕ) = 0) from by decide]
       rw [show KeccakFlock.portWord q 2 = 4 * q + 2 from rfl, parity_one input _ b (by omega) hb]
-    · simp only [show ¬ (q < 25) from by omega, show ¬ (2 = 1) from by decide, false_or, ne_eq,
+    · simp only [show ¬ (q < 25) from by omega, show ¬ (2 = 1) from by decide, ne_eq,
         not_true_eq_false, and_false, or_false, ↓reduceIte, bit_zero, false_and, KeccakFlock.parity_nil, and_self]
   · rcases (show q < 25 ∨ q = 25 ∨ 25 < q by omega) with hq25 | rfl | hq25
     · simp only [hq25, or_true, ↓reduceIte, show ¬ (3 = 1) from by decide, false_or,
@@ -169,12 +168,12 @@ theorem rowBits_port (q r b : ℕ) (hq : q < 32) (hr : r < 4) (hb : b < 64) : Ro
       rw [show KeccakFlock.portWord q 0 = 4 * q from rfl, parity_one input _ b (by omega) hb, out_word input q hq25,
         blockWords_v input q hq25, bang_eq]
     · simp only [show ¬ (3 = 1) from by decide, false_or, true_and, show (3 : ℕ) ≠ 2 from by decide, or_false,
-        show ¬ (25 < 25) from by decide, true_or, ↓reduceIte, ne_eq, not_false_eq_true]
+        show ¬ (25 < 25) from by decide, ↓reduceIte, ne_eq, not_false_eq_true]
       rw [show 4 * 25 + 3 = 103 from rfl, bang_eq, blockWords_xv input, bit_two b hb]
       by_cases hb1 : b = 1
       · simp [hb1, parity_cpos]
       · simp [hb1, KeccakFlock.parity_nil]
-    · simp only [show ¬ (q < 25) from by omega, show ¬ (q = 25) from by omega, false_and, or_false, false_or,
+    · simp only [show ¬ (q < 25) from by omega, show ¬ (q = 25) from by omega, false_and, or_false,
         show ¬ (3 = 1) from by decide, ↓reduceIte, bit_zero, KeccakFlock.parity_nil, and_self]
 
 /-- The state words the prover reads, by the block's names. -/

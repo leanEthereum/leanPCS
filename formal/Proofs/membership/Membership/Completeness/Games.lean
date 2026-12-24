@@ -21,7 +21,6 @@ index's (`expG_eqI`) and `T`'s (`expG_eqT`). So each opening is refused with pro
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
@@ -68,6 +67,7 @@ theorem alwaysM_bind {α : Type} {x : ExceptT IOut Rpm.Comp α} {f : α → Exce
   · exact hr e rfl
   · exact hf a
 
+/-- `frameS` keeps the choice and records no prover stop. -/
 theorem always_frameS (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof : Proof) :
     Always (frameS index choice proof).run fun r ↦ (mergeE r).choice = choice ∧ (mergeE r).fail = none := by
   unfold frameS
@@ -75,6 +75,7 @@ theorem always_frameS (index : LeanPcs.Commitment) (choice : Security.Membership
   exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦
     PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ⟨rfl, rfl⟩
 
+/-- Proving and checking the frame keeps the choice. -/
 theorem always_choice (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) :
     Always (proveOf choice >>= frameS index choice).run fun r ↦ (mergeE r).choice = choice :=
   alwaysM_bind (Q := fun z ↦ z.choice = choice) ((alwaysE_proveAll (failOut choice) Security.Membership.uniformDraw _ _ _).mono
@@ -101,10 +102,13 @@ theorem Pr_expI_le (adversary : Security.Membership.CompletenessAdversary) (p : 
 
 /-! ## The guarded experiment's calls -/
 
+/-- The index commitment's shape is valid. -/
 theorem validI : LeanPcs.Shape.Valid ⟨deployedIndex.vars, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
 
+/-- The shape of `W`'s commitment is valid. -/
 theorem validW : LeanPcs.Shape.Valid ⟨deployedIndex.vars + 2, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
 
+/-- The shape of `T`'s commitment is valid. -/
 theorem validT : LeanPcs.Shape.Valid ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
 
 /-- **The setup's commitment's calls** (`PcsUse.commit_cost'`): the index, `2^24` words. -/
@@ -139,6 +143,7 @@ theorem honestCalls_le : setupCost + proverCalls + (2 ^ 8 + 2 ^ 20) ≤ 2 ^ 33 :
   rw [deployedIndex_vars]
   decide +kernel
 
+/-- The setup costs at most `setupCost`. -/
 theorem setupF_cost : (embed setupF).QueryCostAtMost Rpm.permutationCallCost setupCost := by
   rw [embed_setupF, map_eq_bind_pure_comp, Security.Membership.setup, Security.Frame.honestCommitment]
   refine PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (a := setupCost) (b := 0)
@@ -329,7 +334,7 @@ theorem expG_eqI (adversary : Security.Membership.CompletenessAdversary) :
   simp only [bind_assoc]
   refine bind_congr fun b ↦ ?_
   by_cases hwf : b.2.statement.wellFormed = true
-  · simp only [hwf, ↓reduceIte, bind_assoc, pure_bind]
+  · simp only [hwf, ↓reduceIte, pure_bind]
   · simp only [hwf, Bool.false_eq_true, ↓reduceIte, throw_bind']
 
 /-! ## `T`'s opening -/

@@ -27,12 +27,15 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m]
 /-- **A channel program run from a channel**: its value and final channel, or `none` where it rejects. -/
 def runC {α : Type} (x : ChanM m α) (c : Chan) : m (Option (α × Chan)) := (x.run c).run
 
+/-- `pure a` returns `a`, leaving the channel. -/
 theorem runC_pure {α : Type} (a : α) (c : Chan) : runC (pure a : ChanM m α) c = pure (some (a, c)) := by
   simp [runC]
 
+/-- A failure runs to `none`. -/
 theorem runC_failure {α : Type} (c : Chan) : runC (failure : ChanM m α) c = pure none := by
   simp [runC, StateT.run_failure]
 
+/-- Running a bind runs `x`, then `f` from its channel, unless `x` failed. -/
 theorem runC_bind {α β : Type} (x : ChanM m α) (f : α → ChanM m β) (c : Chan) :
     runC (x >>= f) c = runC x c >>= fun o ↦ match o with
       | none => pure none
@@ -61,6 +64,7 @@ theorem runC_sample (π : KeccakState → m KeccakState) (c : Chan) :
   simp [runC, StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift, OptionT.run_bind,
     OptionT.run_monadLift, Option.elimM, map_eq_bind_pure_comp]
 
+/-- `finish` succeeds iff the whole stream has been read. -/
 theorem runC_finish (c : Chan) :
     runC (finish : ChanM m Unit) c = if c.cursor = c.data.length then pure (some ((), c)) else pure none := by
   unfold finish
@@ -77,6 +81,7 @@ def chunks (d : Bytes) : Nat → List Nat → List Bytes
   | _, [] => []
   | p, n :: ns => slice d p (p + n) :: chunks d (p + n) ns
 
+/-- `takes ns` returns the chunks of sizes `ns`, or fails if they exceed the data. -/
 theorem runC_takes (ns : List Nat) (c : Chan) (hc : c.cursor ≤ c.data.length) :
     runC (takes ns : ChanM m (List Bytes)) c =
       if c.cursor + ns.sum ≤ c.data.length then
@@ -198,6 +203,7 @@ def script {α : Type} (bl : List (List Nat)) (tl : List Nat)
   (finish : ChanM m Unit)
   Pi2.Piop.liftOpt (core bs ts)
 
+/-- A lifted option returns it, leaving the channel. -/
 theorem runC_liftOpt {α : Type} (o : Option α) (c : Chan) :
     runC (Pi2.Piop.liftOpt o : ChanM m α) c = pure (o.map (·, c)) := by
   cases o

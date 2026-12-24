@@ -123,6 +123,7 @@ noncomputable def kBad3 (κ : ℕ) : KBadFamily κ := fun qf done msg pre ↦
 /-- **The bad sets' sizes**: `2^(7 + κ) − 1` for the squares' challenge, the main line's after. -/
 def dBound3K (κ : ℕ) (j i : ℕ) : ℕ := if j = 0 then 2 ^ (7 + κ) - 1 else dBoundK κ j i
 
+/-- The bad set `kBad3` has size at most `dBound3K` at its round and challenge. -/
 theorem card_kBad3 (κ : ℕ) : ∀ qf done msg pre,
     (kBad3 F κ qf done msg pre).card ≤ dBound3K κ done.length pre.length := by
   intro qf done msg pre

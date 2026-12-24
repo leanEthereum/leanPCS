@@ -54,12 +54,14 @@ theorem membershipBuilder_eq : Spec.Membership.membershipBuilder = Q.membershipB
 
 /-! ## Wires -/
 
+/-- `getD` of the translated sources is `srcTr` of `getD` of the sources. -/
 theorem getD_toArray_map (l : List Spec.Membership.Src) (k : ℕ) :
     (l.map srcTr).toArray.getD k .zero = srcTr (l.getD k .zero) := by
   simp only [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map,
     List.getD_eq_getElem?_getD]
   cases l[k]? <;> rfl
 
+/-- The low bit of `b >>> k` is set iff bit `k` of `b` is. -/
 theorem u8_bit (b : UInt8) (k : ℕ) (hk : k < 8) :
     (b >>> k.toUInt8 &&& 1 = 1) ↔ b.toNat.testBit k = true := by
   rw [← UInt8.toNat_inj, UInt8.toNat_and, UInt8.toNat_shiftRight]

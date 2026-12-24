@@ -153,6 +153,7 @@ theorem mem_tableTuples (trace : Trace) (side : Flushes → List (List Form)) {t
   simp only [List.mem_flatMap, List.mem_range, List.mem_filter, List.mem_map]
   exact ⟨t, ht, i, ⟨hi, ha⟩, f, hf, rfl⟩
 
+/-- A product of nonzero entries is nonzero. -/
 theorem prod_ne_zero_of_mem {l : List E} (h : ∀ x ∈ l, x ≠ 0) : l.prod ≠ 0 :=
   List.prod_ne_zero fun h0 ↦ h 0 h0 rfl
 

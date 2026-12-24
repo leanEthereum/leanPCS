@@ -43,6 +43,7 @@ theorem map_fst_addTermE (terms : Array (Nat × E)) (column : Nat) (c : E) :
     · rw [Array.getElem_setIfInBounds_ne _ hk]
   · simp_all
 
+/-- Whether column `i` is sent is read off the sent pattern. -/
 theorem isSome_join (sent : Array (Option E)) (i : Nat) :
     (sent[i]?.join).isSome = (sent.map Option.isSome).getD i false := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -106,6 +107,7 @@ def nextVecL : (n : Nat) → ChannelM m {l : List E // l.length = n}
     let t ← nextVecL n
     pure ⟨a :: t.1, by simp [t.2]⟩
 
+/-- `nextScalars n` is `nextVecL n` with the length proof forgotten. -/
 theorem nextScalars_eq_vec : ∀ n, nextScalars (S := E) (M := ChannelM m) n = Subtype.val <$> nextVecL n
   | 0 => by simp [nextScalars, nextVecL]
   | n + 1 => by
@@ -120,6 +122,7 @@ theorem nextScalars_bind_congr {β : Type} (n : Nat) {f g : List E → ChannelM 
   exact bind_congr fun v ↦ h v.1 v.2
 
 omit [LawfulMonad m] in
+/-- A read of no scalars returns `[]`. -/
 theorem nextScalars_zero : nextScalars (S := E) (M := ChannelM m) 0 = pure [] := rfl
 
 /-- **A read of `a + b` values is a read of `a`, then of `b`.** -/
@@ -159,6 +162,7 @@ end Reads
 
 /-! ## A table's part -/
 
+/-- Which values `tableSentE` sends depends only on the table. -/
 theorem pattern_tableSent (t : KeccakVm.Table) (pt x : List E) (hx : x.length = (sentColumns t).length) :
     (tableSentE t pt x).1.map Option.isSome = sentPatternE t := by
   unfold tableSentE sentPatternE
@@ -181,6 +185,7 @@ theorem pattern_tableSent (t : KeccakVm.Table) (pt x : List E) (hx : x.length = 
   congr 1
   simp
 
+/-- Whether `lineariseE` leaves terms depends only on which columns are sent. -/
 theorem isEmpty_lineariseE (tuple : List Form) (weights : List E) (hw : weights.length = 16)
     (sent : Array (Option E)) {pattern : Array Bool} (hp : sent.map Option.isSome = pattern) :
     (lineariseE tuple weights sent).2.isEmpty = (lineariseColsE tuple 16 pattern).isEmpty := by

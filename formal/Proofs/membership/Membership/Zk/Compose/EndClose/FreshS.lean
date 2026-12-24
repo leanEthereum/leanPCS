@@ -136,10 +136,12 @@ def chalData (st : Bytes) (root : Digest320) (v : E) : Bytes :=
 def chalState (st : Bytes) (root : Digest320) (v : E) : Common.KState320 :=
   state320Equiv (blockInput (chalData st root v))
 
+/-- The challenge's hashed data is `128` bytes long. -/
 theorem chalData_length {st : Bytes} (hst : st.length = 32) (root : Digest320) (v : E) :
     (chalData st root v).length = 128 := by
   simp [chalData, hst, Spec.elementBytes, PcsUse.length_elementBytes]
 
+/-- `chalState` is the zero state absorbing the padded block of the challenge's data. -/
 theorem chalState_eq {st : Bytes} (root : Digest320) (v : E) :
     chalState st root v = Common.absorb Common.KState320.zero (block320 (padBlock (chalData st root v))) := by
   rw [chalState, blockInput, state320_absorbInput, state320_zero]

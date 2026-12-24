@@ -60,6 +60,7 @@ theorem toOracleComp_maskedInterp (D : MultiDistinguisher) :
     · simp only [maskedAnswer, maskedAnswerZ, h, ↓reduceIte, simulateQ_pure]
       rfl
 
+/-- `embedZ` of the transfer's query is the game's query. -/
 theorem embedZ_askZ (q : Rpm.Query) : embedZ (askZ q) = askL q := by
   rcases q with n | x | y <;> simp [embedZ, askZ, askL]
 

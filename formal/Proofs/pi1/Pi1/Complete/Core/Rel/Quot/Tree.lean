@@ -19,8 +19,6 @@ the count on), **`quotientOn_congr`** (`quotientOn` reads its pieces only at the
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -233,8 +231,8 @@ theorem treeQuotient_exact {h : ℕ} (hh : 2 ≤ h) (hh30 : h ≤ 30) (heap : Ar
     apply quotientOn_congr
     · intro first e he
       have : 1 ≤ min e h := by simp at he; omega
-      simp only [piece', if_pos this]
-    · intro first; simp only [piece']; rw [if_pos (by omega)]
+      simp only [piece', ite_eq_left this]
+    · intro first; simp only [piece']; rw [ite_eq_left (by omega)]
   rw [hcongr]
   have hT : T [h, m'] = 2 ^ h + 2 ^ m' := by simp [T]
   have hmlt : 2 ^ m' ≤ 2 ^ h := Nat.pow_le_pow_right (by norm_num) hmh.le
@@ -261,14 +259,14 @@ theorem treeQuotient_exact {h : ℕ} (hh : 2 ≤ h) (hh30 : h ≤ 30) (heap : Ar
     (by omega)
     (fun first p _ hdiv hge hle ↦ by
       by_cases hp : 1 ≤ p
-      · simp only [piece', if_pos hp]
+      · simp only [piece', ite_eq_left hp]
         refine ⟨Array.size_ofFn, fun i hi ↦ ?_⟩
         rw [treePiece_getD hh36 hs hp hdiv (by omega) hi, hNQ]
         have hjr : 2 ^ h ≤ first + i := by
           have : 2 ^ h ≤ 2 ^ (h + 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
           omega
         exact piece_of_div hh36 (by omega) hjr rfl
-      · simp only [piece', if_neg hp]
+      · simp only [piece', ite_eq_right hp]
         exact ⟨Array.size_ofFn, fun i hi ↦ getD_ofFn _ hi 0⟩)
   rw [hT] at this
   exact this

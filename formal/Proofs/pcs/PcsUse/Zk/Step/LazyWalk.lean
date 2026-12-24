@@ -48,21 +48,27 @@ variable {α β : Type}
 
 /-! ## The challenges of a history -/
 
+/-- A `send` move adds no challenge. -/
 theorem challengesOf_snoc_send (h : History) (x : E) :
     challengesOf (h ++ [⟨.send x, ()⟩]) = challengesOf h := by simp [challengesOf]
 
+/-- A `sample` move adds its answer to the challenges. -/
 theorem challengesOf_snoc_sample (h : History) (c : E) :
     challengesOf (h ++ [⟨.sample, c⟩]) = challengesOf h ++ [c] := by simp [challengesOf]
 
+/-- A `grind` move adds no challenge. -/
 theorem challengesOf_snoc_grind (h : History) :
     challengesOf (h ++ [⟨.grind, ()⟩]) = challengesOf h := by simp [challengesOf]
 
+/-- A `commit` move adds no challenge. -/
 theorem challengesOf_snoc_commit (h : History) (word : Word) :
     challengesOf (h ++ [⟨.commit word, ()⟩]) = challengesOf h := by simp [challengesOf]
 
+/-- A `query` move adds no challenge. -/
 theorem challengesOf_snoc_query (h : History) (r : ℕ × List ℕ) :
     challengesOf (h ++ [⟨.query, r⟩]) = challengesOf h := by simp [challengesOf]
 
+/-- A `rows` move adds no challenge. -/
 theorem challengesOf_snoc_rows (h : History) (opened : List (List K)) :
     challengesOf (h ++ [⟨.rows opened, ()⟩]) = challengesOf h := by simp [challengesOf]
 

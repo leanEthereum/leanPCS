@@ -19,7 +19,6 @@ commitment and its opening stand apart: `proveCellsWith = Except.toOption <$> (p
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
@@ -211,13 +210,13 @@ theorem proveCellsWith_eq (index : Index) (statement : Statement) (cells : Array
   simp only [res_commitS, res_proveS, res_lift, res_stageA, res_stageS, bind_assoc, pure_bind, ExceptT.run_pure,
     map_pure, Except.toOption]
   unfold proveCellsWith Index.commitWith
-  simp only []
+  simp only
   refine bind_congr fun o ↦ ?_
   rcases o with _ | ic
   · rfl
   · refine bind_congr fun padding ↦ ?_
     rcases hc : columnsOf index cells padding.toArray with ⟨u, v⟩
-    simp only []
+    simp only
     refine bind_congr fun ml ↦ ?_
     simp only [wTableOf, colsOf, tdAt, revAt, sentOf, drawsT, proofAt, hc, bind_assoc, pure_bind]
     refine bind_congr fun mh ↦ bind_congr fun o ↦ ?_
@@ -263,6 +262,7 @@ variable {ε α β : Type}
 
 variable (err : Fail → ε)
 
+/-- The only stop of `commitS` is `f`. -/
 theorem alwaysE_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
     AlwaysE (commitS Rpm.queryPermutation err shape w f) fun e ↦ e = err f := by
   unfold commitS someOr
@@ -271,6 +271,7 @@ theorem alwaysE_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f 
   · exact alwaysE_throw rfl
   · exact alwaysE_pure _ _
 
+/-- The only stop of `proveS` is `f`. -/
 theorem alwaysE_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n)
     (f : Fail) : AlwaysE (proveS Rpm.queryPermutation err c z f) fun e ↦ e = err f := by
   unfold proveS someOr
@@ -281,6 +282,7 @@ theorem alwaysE_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed sha
 
 variable (draw : UInt64 → ℕ → Rpm.Comp (List K))
 
+/-- The only stop of `stageA` is `tData`. -/
 theorem alwaysE_stageA (index : Index) (statement : Statement) (cells : Array K) (icom : LeanPcs.Commitment)
     (padding : List K) (wcom : LeanPcs.Commitment) :
     AlwaysE (stageA Rpm.queryPermutation draw err index statement cells icom padding wcom) fun e ↦ e = err .tData := by
@@ -290,6 +292,7 @@ theorem alwaysE_stageA (index : Index) (statement : Statement) (cells : Array K)
   · exact alwaysE_throw rfl
   · exact alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_pure _ _
 
+/-- The only stop of `stageS` is `verify`. -/
 theorem alwaysE_stageS (index : Index) (statement : Statement) (cells : Array K) (padding : List K)
     (icom wcom : LeanPcs.Commitment) (chain : Chain) (tcom : LeanPcs.Commitment) :
     AlwaysE (stageS Rpm.queryPermutation err index statement cells padding icom wcom chain tcom)
@@ -383,7 +386,7 @@ theorem expT_eq_expI (adversary : Security.Membership.CompletenessAdversary) :
     rcases r with e | proof
     · obtain ⟨f, rfl⟩ := hr _ rfl
       rfl
-    · simp only [Except.toOption, frameS, bind_assoc, run_lift_bind, map_bind, ExceptT.run_pure, map_pure]
+    · simp only [Except.toOption, frameS, run_lift_bind, map_bind, ExceptT.run_pure, map_pure]
       rfl
 
 end Membership.Completeness

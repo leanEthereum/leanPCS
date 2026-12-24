@@ -49,14 +49,18 @@ def scale (k : K) (A : LinForm) : LinForm := ⟨k * A.const, A.terms.map fun t �
 /-- A sum of forms. -/
 def sum (l : List LinForm) : LinForm := l.foldl add (ofConst 0)
 
+/-- The atom of `u` evaluates to `v u`. -/
 @[simp] theorem eval_atom (v : Nat → K) (u : Nat) : (atom u).eval v = v u := by simp [eval, atom]
 
+/-- A constant linear form evaluates to its constant. -/
 @[simp] theorem eval_ofConst (v : Nat → K) (k : K) : (ofConst k).eval v = k := by simp [eval, ofConst]
 
+/-- The value of a sum of two linear forms is the sum of their values. -/
 @[simp] theorem eval_add (v : Nat → K) (A B : LinForm) : (A.add B).eval v = A.eval v + B.eval v := by
   simp only [eval, add, List.map_append, List.sum_append]
   ring
 
+/-- Scaling a linear form by `k` scales its value by `k`. -/
 @[simp] theorem eval_scale (v : Nat → K) (k : K) (A : LinForm) : (A.scale k).eval v = k * A.eval v := by
   simp only [eval, scale, List.map_map, Function.comp_def, mul_add, ← List.sum_map_mul_left, mul_assoc]
 
@@ -66,6 +70,7 @@ theorem eval_foldl_add (v : Nat → K) (l : List LinForm) (init : LinForm) :
   | nil => simp
   | cons x rest ih => rw [List.foldl_cons, ih, eval_add, List.map_cons, List.sum_cons, add_assoc]
 
+/-- The value of a list of linear forms' sum is the sum of their values. -/
 @[simp] theorem eval_sum (v : Nat → K) (l : List LinForm) : (sum l).eval v = (l.map (eval v)).sum := by
   rw [sum, eval_foldl_add, eval_ofConst, zero_add]
 
@@ -124,6 +129,7 @@ theorem sum_normTerms (v : Nat → K) (l : List (Nat × K)) :
   rw [hg]
   simp
 
+/-- Normalising a linear form keeps its value. -/
 @[simp] theorem eval_norm (v : Nat → K) (A : LinForm) : A.norm.eval v = A.eval v := by
   simp only [eval, norm, sum_normTerms]
 
@@ -132,6 +138,7 @@ end LinForm
 /-- **Two forms are equal after sorting.** -/
 def linEq (A B : LinForm) : Bool := A.norm == B.norm
 
+/-- Linear forms equal by `linEq` have the same value. -/
 theorem linEq_eval {A B : LinForm} (h : linEq A B = true) (v : Nat → K) : A.eval v = B.eval v := by
   unfold linEq at h
   rw [← LinForm.eval_norm v A, ← LinForm.eval_norm v B, eq_of_beq h]
@@ -242,6 +249,7 @@ def isBit (u : Nat) : Bool :=
         F.cellAt (base + p % width c) == u
      | _ => false)
 
+/-- `sqPoly r` evaluates to the square of cell `r`. -/
 theorem sqPoly_eval (r : Nat) (hr : r < 255) (f : Nat → K) : (sqPoly r).eval f = f r * f r := by
   unfold sqPoly
   rw [build_eval, sem_quadratic _ _ _ _ _ (by unfold linearKey; omega), sem_empty, ofLane_one]

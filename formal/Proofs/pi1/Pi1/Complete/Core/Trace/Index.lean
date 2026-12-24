@@ -31,6 +31,7 @@ theorem gPowers_eq (n : ℕ) : gPowers n = ((List.range n).map (g ^ ·)).toArray
   unfold gPowers
   rw [h]
 
+/-- The first `m` of `n ≥ m` powers of `g` are `gPowers m`. -/
 theorem gPowers_extract {m n : ℕ} (h : m ≤ n) : (gPowers n).extract 0 m = gPowers m := by
   rw [gPowers_eq, gPowers_eq]
   apply Array.ext

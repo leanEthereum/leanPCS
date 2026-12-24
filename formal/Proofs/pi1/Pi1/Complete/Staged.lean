@@ -126,10 +126,12 @@ section Eq
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
 
+/-- Running a lift then `f` runs `x`, then `f`'s run. -/
 theorem run_lift_bind (x : m α) (f : α → ExceptT ε m β) :
     ((monadLift x : ExceptT ε m α) >>= f).run = x >>= fun a ↦ (f a).run := by
   simp only [ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left]
 
+/-- A bind after `throw` is the `throw`. -/
 theorem throw_bind' (e : ε) (f : α → ExceptT ε m β) : (throw e >>= f : ExceptT ε m β) = throw e := by
   apply ExceptT.ext
   simp only [ExceptT.run_bind, ExceptT.run_throw, pure_bind]

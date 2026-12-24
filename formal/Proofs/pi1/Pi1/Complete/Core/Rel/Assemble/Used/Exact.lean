@@ -14,7 +14,6 @@ quotient's coefficients are `q`'s, on `T = Σ 2^e ≥ count` of them (`getD_ofFn
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 

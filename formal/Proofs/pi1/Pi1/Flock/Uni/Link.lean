@@ -31,6 +31,7 @@ open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics
 
 /-! ## The link -/
 
+/-- There are `7` fixed challenges. -/
 theorem length_fixedChallenges : Flock.fixedChallenges.length = 7 := rfl
 
 end FlockSound.Uni

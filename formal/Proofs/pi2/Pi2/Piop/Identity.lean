@@ -30,6 +30,7 @@ def gstep (nd : E × E) (x : E) : E × E := (nd.1 * x + nd.2, nd.2 * x)
 /-- A group's indicator sum from its denominators (`reduce`). -/
 def gfold (dens : List E) : E × E := (dens.drop 1).foldl gstep ((1 : E), dens.headD 0)
 
+/-- The group fold's denominator is `d` times the product of the list. -/
 theorem groupFold_den : ∀ (l : List E) (n d : E),
     (l.foldl gstep (n, d)).2 = d * l.prod
   | [], _, _ => by simp
@@ -66,6 +67,7 @@ theorem groupFold_spec (dens : List E) (hd : (gfold dens).2 ≠ 0) :
 
 /-! ## The pushes' fraction -/
 
+/-- A sum over `range n` is the list sum over `List.range n`. -/
 theorem finset_sum_range_eq (n : Nat) (f : Nat → E) :
     ∑ i ∈ Finset.range n, f i = ((List.range n).map f).sum := by
   show (Multiset.map f (Multiset.range n)).sum = _
@@ -78,6 +80,7 @@ def groupDens (c : Circuit) (t : E) (g : Group) : List E := g.pairs.map (pairDen
 def groupValue (gammas : Nat → E) (cells : Array E) (g : Group) : E :=
   g.formula.eval (fun x ↦ at! cells (x ^^^ g.role)) gammas + at! cells 0
 
+/-- A fold over a list zipped with its image is a fold computing the image. -/
 theorem foldl_zip_map {α β : Type} (F : α → Group × β → α) (gf : Group → β) :
     ∀ (l : List Group) (a : α), (l.zip (l.map gf)).foldl F a = l.foldl (fun acc g ↦ F acc (g, gf g)) a
   | [], _ => rfl

@@ -164,6 +164,7 @@ theorem drawW_congr {P T : MemWorld} {q : Common.PermutationQuery Common.KState3
 /-- **`F` queried at inputs with an edge only**, in a state of the simulator. -/
 def FInv (w : MemWorld) : Prop := Common.FDom w.sim w.cache
 
+/-- The start world satisfies `FInv`. -/
 theorem fInv_start : FInv MemWorld.start := by
   intro x hx
   exact absurd rfl hx
@@ -205,6 +206,7 @@ theorem stepW_of_forwardLookup {w : MemWorld} {x y : Common.KState320}
   simp only at h
   simp [stepW, cacheStep, Common.replayStep, h]
 
+/-- An inverse call answered by a known edge leaves the world unchanged. -/
 theorem stepW_of_inverseLookup {w : MemWorld} {x y : Common.KState320}
     (h : Common.inverseLookup w.sim.edges y = some x) (a : Common.KState320) : stepW w (.inverse y) a = w := by
   obtain ⟨σ, c⟩ := w

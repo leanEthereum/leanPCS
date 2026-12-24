@@ -63,6 +63,7 @@ theorem addClosed_halfDomain {h : ℕ} (hh : h ≤ basisSize) : AddClosed (halfD
     rw [← point_xor hh hi hj]
     exact point_mem_halfDomain (Nat.xor_lt_two_pow hi hj)
 
+/-- `1` lies in the half domain. -/
 theorem one_mem_halfDomain {h : ℕ} (hh : 1 ≤ h) : (1 : K) ∈ halfDomain h := by
   have : point 1 = 1 := by
     have := Base.Ntt.point_two_mul_add_one 0
@@ -163,14 +164,17 @@ theorem distinct_padPoint : Distinct (padPoint index) where
     have := Base.Ntt.point_injOn' hh (padIdx_lt hh hused i) (by have := padIdx_lt hh hused j; omega) hij
     omega
 
+/-- A padding row's point lies in the half domain. -/
 theorem padPoint_mem (i : PadRow index) :
     padPoint index i ∈ halfDomain (index.circuit.logRows + 1) :=
   point_mem_halfDomain (by have := padIdx_lt hh hused i; omega)
 
+/-- The first column has `2^(logRows + 1)` entries. -/
 theorem size_columnsOf_fst (cells padding : Array K) :
     (columnsOf index cells padding).1.size = 2 ^ (index.circuit.logRows + 1) := by
   simp [columnsOf]
 
+/-- The second column has `2^(logRows + 1)` entries. -/
 theorem size_columnsOf_snd (cells padding : Array K) :
     (columnsOf index cells padding).2.size = 2 ^ (index.circuit.logRows + 1) := by
   simp [columnsOf]

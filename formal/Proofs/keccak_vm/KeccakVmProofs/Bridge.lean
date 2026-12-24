@@ -90,6 +90,7 @@ def witnessOf {prog : KeccakVm.Program} (t : KeccakVm.Trace prog) : Spec.KeccakV
 
 /-! ## Addresses -/
 
+/-- An index `findIndex` returns lies in its range and has `g ^ i = a`. -/
 theorem findIndex_some {a : K} :
     ∀ (n s i : ℕ), Spec.KeccakVm.findIndex a n s (g ^ s) = some i → s ≤ i ∧ i < s + n ∧ g ^ i = a
   | 0, s, i, h => by simp [Spec.KeccakVm.findIndex] at h
@@ -101,6 +102,7 @@ theorem findIndex_some {a : K} :
       obtain ⟨h1, h2, h3⟩ := findIndex_some n (s + 1) i h
       exact ⟨by omega, by omega, h3⟩
 
+/-- `findIndex` finds the `i` of its range with `g ^ i = a`. -/
 theorem findIndex_of {a : K} {i : ℕ} (hi : i < 2 ^ 64 - 1) (ha : g ^ i = a) :
     ∀ (n s : ℕ), s ≤ i → i < s + n → Spec.KeccakVm.findIndex a n s (g ^ s) = some i
   | 0, s, _, h2 => by omega

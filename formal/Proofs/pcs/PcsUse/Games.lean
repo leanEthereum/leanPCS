@@ -45,6 +45,7 @@ theorem queryCostAtMost_recorded_run {α : Type} :
     rw [e]
     exact ⟨h.1, fun r ↦ queryCostAtMost_recorded_run _ (h.2 r)⟩
 
+/-- Recording a computation keeps its bound on calls. -/
 theorem queryCostAtMost_recorded {α : Type} {c : Rpm.Comp α} {a : ℕ}
     (h : c.QueryCostAtMost Rpm.permutationCallCost a) :
     (recorded c).QueryCostAtMost Rpm.permutationCallCost a :=

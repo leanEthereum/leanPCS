@@ -49,10 +49,12 @@ abbrev r0Main (κ : ℕ) : Compose.RoundSpec := ⟨false, 0, 6 + κ⟩
 /-- π1-rec3's first round: one challenge. -/
 abbrev r0Rec3 : Compose.RoundSpec := ⟨false, 0, 0⟩
 
+/-- `kRoundsPre` has `28 + κ` rounds. -/
 theorem length_kRoundsPre (κ : ℕ) (r0 : Compose.RoundSpec) : (kRoundsPre κ r0).length = 28 + κ := by
   simp only [kRoundsPre, List.length_append, List.length_cons, List.length_nil, List.length_replicate]
   omega
 
+/-- `kRounds` has `29 + κ` rounds. -/
 theorem length_kRounds (κ : ℕ) (r0 : Compose.RoundSpec) : (kRounds κ r0).length = 29 + κ := by
   rw [kRounds, List.length_append, length_kRoundsPre, List.length_singleton]
   omega
@@ -116,6 +118,7 @@ def kProg3 (κ : ℕ) : ChainProg (List E × Flock.End) := kProgWith κ r0Rec3 (
 
 section Link
 
+/-- `kTerm` on a full transcript is `kTermOf` of its rounds' reads. -/
 theorem kTerm_shape {κ : ℕ} (samp : Done → List E) (r0 r1 r4 : UMsg × List E) (zc lc : Done)
     (hzc : zc.length = 14 + κ) (hlc : lc.length = 11) (slices : List E) :
     kTerm κ samp (r0 :: r1 :: (zc ++ r4 :: lc)) slices =
@@ -131,6 +134,7 @@ theorem kTerm_shape {κ : ℕ} (samp : Done → List E) (r0 r1 r4 : UMsg × List
   rw [kTerm, h2, h16, h17, List.take_left' hzc, List.take_of_length_le (l := lc) (by omega)]
   rfl
 
+/-- `kOutT` on a full transcript is `kOutOf` of its rounds' reads. -/
 theorem kOutT_shape {κ : ℕ} (samp : Done → List E) (r0 r1 r4 r6 : UMsg × List E) (zc lc : Done)
     (hzc : zc.length = 14 + κ) (hlc : lc.length = 11) :
     kOutT κ samp (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))) =
@@ -149,6 +153,7 @@ theorem kOutT_shape {κ : ℕ} (samp : Done → List E) (r0 r1 r4 r6 : UMsg × L
   rw [kOutT, h2, h16, h17, h28, List.take_left' hzc, List.take_left' hlc]
   rfl
 
+/-- `sampRec3` is the squares of the first round's first challenge. -/
 theorem sampRec3_cons (κ : ℕ) (r0 : UMsg × List E) (d : Done) :
     sampRec3 κ (r0 :: d) = squares (r0.2.headD 0) (7 + κ) := rfl
 

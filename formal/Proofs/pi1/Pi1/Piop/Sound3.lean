@@ -22,6 +22,7 @@ open scoped ENNReal
 variable {St : Type} {F : KeccakVm.KeccakFlockSpec} {rel : St → Stk → Prop} {κ : ℕ} (F3 : KFlockRbr F κ) {np : ℕ}
   (I : UniIdsK3 F rel F3 np) (BR : PairBatch np)
 
+/-- Off the first and last boundaries, `uniPreK3` is the state `uniSK3`. -/
 theorem uniPreK3_ne (s : St) (p : Op Stk) (m : Option Stk × List E) (h0 : p.length ≠ 0)
     (h1 : p.length ≠ F3.prog.rounds.length + 1) : uniPreK3 F3 I BR s p m = uniSK3 F3 I BR s p := by
   unfold uniPreK3

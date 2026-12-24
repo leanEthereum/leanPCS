@@ -38,6 +38,7 @@ theorem gsum_modify (f : Nat → E) (h : Group → Group) :
     simp only [gsum, List.modify_succ_cons, List.map_cons, List.sum_cons, List.getElem_cons_succ] at this ⊢
     rw [this]; ring
 
+/-- A member of a modified list is an old member or the modified entry. -/
 theorem mem_modify_of {gs : List Group} {i : Nat} {h : Group → Group} {g : Group} (hg : g ∈ gs.modify i h) :
     g ∈ gs ∨ ∃ hi : i < gs.length, g = h gs[i] := by
   induction gs generalizing i with
@@ -66,6 +67,7 @@ def groupStep (c : Circuit) (groups : Array Group) (x : Pair × Nat) : Array Gro
   | some i => groups.modify i fun g ↦ { g with pairs := g.pairs ++ [index] }
   | none => groups.push ⟨role, formula, p.pulls, [index]⟩
 
+/-- `groupsOf` is the fold of `groupStep` over the indexed pairs. -/
 theorem groupsOf_eq (c : Circuit) : groupsOf c = (c.pairs.toList.zipIdx.foldl (groupStep c) #[]).toList := rfl
 
 /-- What a grouping keeps: every listed pair in its group's key, and the sum. -/

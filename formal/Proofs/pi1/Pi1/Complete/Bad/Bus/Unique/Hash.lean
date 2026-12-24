@@ -58,6 +58,7 @@ theorem spongeInputs_snoc (g : KeccakState → KeccakState) :
     rw [List.cons_append, spongeInputs_cons, spongeInputs_cons, spongeEnd_cons, spongeInputs_snoc g _ bs B,
       List.cons_append]
 
+/-- The sponge has one input a block. -/
 theorem length_spongeInputs (g : KeccakState → KeccakState) :
     ∀ (s : PcsUse.SpSt) (bs : List Blk), (spongeInputs g s bs).length = bs.length
   | _, [] => rfl
@@ -119,6 +120,7 @@ theorem sponge_unique (g : KeccakState → KeccakState) (s0 : PcsUse.SpSt) :
 
 /-! ## SHAKE256-320 -/
 
+/-- SHAKE256-320 absorbs `x.length / 136 + 1` blocks for `x`. -/
 theorem length_shakeBlocks (x : Spec.Bytes) : (shakeBlocks x).length = x.length / 136 + 1 := by
   rw [shakeBlocks, pcsKit_pad, Common.padding320_pad_length,
     Common.tagSplit_concat (by decide)]
@@ -174,6 +176,7 @@ theorem getD_spongeInputs_zero (g : KeccakState → KeccakState) (s : PcsUse.SpS
     (spongeInputs g s (B :: bs)).getD 0 default = pcsKit.state.symm (Common.absorb s B) := by
   rw [spongeInputs_cons]; rfl
 
+/-- Each sponge input's capacity is that of `g` at the previous input. -/
 theorem getD_spongeInputs_succ (g : KeccakState → KeccakState) :
     ∀ (s : PcsUse.SpSt) (bs : List Blk) (i : ℕ), i + 1 < bs.length →
       capOf ((spongeInputs g s bs).getD (i + 1) default) = capOf (g ((spongeInputs g s bs).getD i default))

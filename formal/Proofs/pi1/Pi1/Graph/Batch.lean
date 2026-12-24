@@ -263,7 +263,6 @@ theorem rowOk_push {claim : Combined Nat} {n : Nat} {rows : Array ((Nat × Nat �
   · exact h e he
   · exact hx
 
-set_option maxHeartbeats 1000000 in
 /-- **The weight at the batch point**, when the ring-twist terms' lengths allow the ring weight's node. -/
 theorem sim_weightAt {w : Val} {claim : Combined Nat} {claim' : Combined E} (hc : Rel.R w claim claim')
     (layout : StackLayout) {r : List Nat} {r' : List E} (hr : Rel.R w r r') (baseId : Nat)

@@ -46,6 +46,7 @@ def omega (i : ℕ) : F := ∑ k ∈ range n, if i.testBit k then B.β k else 0
 /-- **The subspace `V_r`**: the points of the positions `i < 2^r`. -/
 def V (r : ℕ) : Set F := {x | ∃ i < 2 ^ r, omega B i = x}
 
+/-- Position `0` is the point `0`. -/
 theorem omega_zero : omega B 0 = 0 := by simp [omega]
 
 /-- **The root**: `ω_1 = β_0 = 1`. -/
@@ -81,6 +82,7 @@ theorem sq_ite (b : Bool) (x : F) :
     QuotientSecurity.sq (if b then x else 0) = if b then QuotientSecurity.sq x else 0 := by
   cases b <;> simp [QuotientSecurity.sq_zero]
 
+/-- `s(1) = 0`. -/
 theorem sq_one' : QuotientSecurity.sq (1 : F) = 0 := by
   simp only [QuotientSecurity.sq, mul_one, CharTwo.add_self_eq_zero]
 

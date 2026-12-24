@@ -46,6 +46,7 @@ theorem zBad_ne_zero {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) (p0 : 
     simp only [coeff_add, coeff_C, coeff_zero, Pi1.Ids.yP_coeff_two _ _ h2] at this
     simpa using this
 
+/-- At the reference shapes `kappa` is at most `15`. -/
 theorem kappa_le {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) : kappa shape ≤ 15 := by
   rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl
   · rw [Pi1.Ids.kappa_reference]
@@ -94,6 +95,7 @@ def hazardR (shape : Shape) : RbrPiop (hazardSpec shape).rounds Unit Words where
   err _ := ⊤
   sound _ _ _ _ _ _ := le_top
 
+/-- The hazard chain's rounds are `preRounds`. -/
 theorem hazardSpec_rounds (shape : Shape) : (hazardSpec shape).rounds = preRounds shape := rfl
 
 /-- **The lists are `1`**: no round has a commitment. -/
@@ -135,6 +137,7 @@ theorem card_roots_le (Z : Polynomial E) (hZ : Z ≠ 0)
 /-- **The rate answers turning the state**: none outside `C2`'s round, at most `2^17 · 2^896` in it. -/
 def counts (shape : Shape) (j : ℕ) : ℕ := if j = c2Round shape then 2 ^ 17 * 2 ^ 896 else 0
 
+/-- At each round at most `counts shape j` rate answers turn the merge hazard's state true. -/
 theorem counts_le {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
     ∀ j < (hazardSpec shape).rounds.length, ∀ s p mm, p.length = j →
       {a : RateAns | ¬ (hazardR shape).pre s p mm ∧

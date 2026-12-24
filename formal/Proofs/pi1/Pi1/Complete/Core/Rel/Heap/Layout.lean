@@ -57,6 +57,7 @@ theorem fold_total (l : List (Leaves × Nat)) (a : Nat) :
     refine (ih _).trans ?_
     simp [totalOf, Nat.add_assoc]
 
+/-- `v ≤ 2 ^ log2Ceil v`. -/
 theorem log2Ceil_spec (v : Nat) : v ≤ 2 ^ log2Ceil v := by
   unfold log2Ceil
   split
@@ -82,6 +83,7 @@ theorem heap_eq (s : Shape) :
   unfold Shape.heap HeapLayout.new heapBase heapTotal heapSorted sortedOf usedOf
   simp only [fold_total, fold_used, Nat.zero_add, List.nil_append]
 
+/-- The used leaves fit below `heapBase`. -/
 theorem heapTotal_le (s : Shape) : heapTotal s ≤ heapBase s := log2Ceil_spec _
 
 /-- The sorted used blocks are the unsorted ones, permuted. -/
@@ -90,6 +92,7 @@ theorem sortedOf_perm (lm lb : Nat) (heights : List Nat) : (sortedOf lm lb heigh
 
 /-! ## The unused blocks -/
 
+/-- Every block of `unusedBlocks` is unused and lies in the heap's free range. -/
 theorem unusedBlocks_mem (base : Nat) :
     ∀ fuel offset, ∀ b ∈ unusedBlocks base fuel offset,
       b.leaves = .unused ∧ base + offset ≤ b.position ∧ b.position + 2 ^ b.r ≤ 2 * base

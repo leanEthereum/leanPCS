@@ -15,7 +15,6 @@ the rows of the Keccak-f block's matrices `KeccakFlock.matA`, `matB` (`KeccakFlo
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -36,6 +35,7 @@ theorem piInv_lt (l : ℕ) (hl : l < 25) : KeccakFlock.piInv l < 25 := by
   revert l
   decide +kernel
 
+/-- `stateWord (j - 1) l` is `stWord j l` for `j ≤ 24`. -/
 theorem stateWord_eq (j l : ℕ) (hj : j ≤ 24) :
     Keccak.stateWord ((j : Int) - 1) l = KeccakFlock.stWord j l := by
   unfold Keccak.stateWord KeccakFlock.stWord KeccakFlock.portWord KeccakFlock.aWord Keccak.portWord Keccak.roleC
@@ -52,6 +52,7 @@ theorem stWord_lt (j l : ℕ) (hl : l < 25) (hj : j ≤ 24) : KeccakFlock.stWord
   unfold KeccakFlock.stWord KeccakFlock.portWord KeccakFlock.aWord
   split_ifs <;> omega
 
+/-- The shifted low bit of `w` is `1` exactly when its bit `i` is set. -/
 theorem shift_and_one_iff (w : UInt64) (i : ℕ) (hi : i < 64) :
     (w >>> i.toUInt64 &&& 1 = 1) ↔ w.toBitVec.getLsbD i = true := by
   have := bitE_eq_cellBit w i hi
@@ -80,7 +81,7 @@ theorem bSlots_eq (j l z : ℕ) (hj : j ≤ 24) (hl : l < 25) :
   have hm : ∀ a, (a + 64 - KeccakFlock.rho (KeccakFlock.piInv l)) % 64 < 64 := fun _ ↦ Nat.mod_lt _ (by norm_num)
   unfold FlockBlock.bSlots KeccakFlock.bForm
   rw [source_getD l hl, rho_eq _ hs]
-  simp only [range5, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.singleton_append]
+  simp only [range5, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
   have hp : ∀ lane bit, lane < 25 → bit < 64 →
       (KeccakFlock.pos (KeccakFlock.stWord j lane) bit).val = 64 * Keccak.stateWord ((j : Int) - 1) lane + bit :=
     fun lane bit hlane hbit ↦ by

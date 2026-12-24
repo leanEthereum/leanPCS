@@ -83,6 +83,7 @@ theorem table_mem {tab : Table} (h : tab ∈ tables) : tab.opcode < 6 ∧ tables
   simp only [tables, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, rfl⟩
 
+/-- Each table column is listed in its commitment. -/
 theorem colIn_table {X : Shape} {o c : ℕ} (ho : o < 6) (hc : c < (tables.getD o default).width) :
     ColIn X (.table o c) := by
   refine ⟨false, ?_⟩
@@ -94,6 +95,7 @@ theorem colIn_table {X : Shape} {o c : ℕ} (ho : o < 6) (hc : c < (tables.getD 
   refine List.mem_map.mpr ⟨c, List.mem_range.mpr hc, ?_⟩
   rw [tables_opcodeE o ho]
 
+/-- Each table's inverse column is listed in its commitment. -/
 theorem colIn_inverse {X : Shape} {o : ℕ} (ho : o < 6) : ColIn X (.inverse o) := by
   refine ⟨false, ?_⟩
   show (Column.inverse o, X.heights.getD o 0, false) ∈ c1Columns X
@@ -104,6 +106,7 @@ theorem colIn_inverse {X : Shape} {o : ℕ} (ho : o < 6) : ColIn X (.inverse o) 
   rw [tables_opcodeE o ho]
   exact List.mem_singleton_self _
 
+/-- The memory columns are listed in their commitment. -/
 theorem colIn_memory {X : Shape} {k : ℕ} (hk : k < 4) : ColIn X (.memory k) := by
   refine ⟨false, ?_⟩
   show (Column.memory k, X.logMemory, false) ∈ c1Columns X
@@ -111,6 +114,7 @@ theorem colIn_memory {X : Shape} {k : ℕ} (hk : k < 4) : ColIn X (.memory k) :=
   apply List.mem_append_left; apply List.mem_append_right
   exact List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩
 
+/-- `bytecodeFinal` is listed in its commitment. -/
 theorem colIn_bytecodeFinal {X : Shape} : ColIn X .bytecodeFinal := by
   refine ⟨false, ?_⟩
   show (Column.bytecodeFinal, X.logBytecode, false) ∈ c1Columns X
@@ -118,15 +122,19 @@ theorem colIn_bytecodeFinal {X : Shape} : ColIn X .bytecodeFinal := by
   apply List.mem_append_right
   exact List.mem_singleton_self _
 
+/-- The heap column is listed in its commitment. -/
 theorem colIn_heap {X : Shape} : ColIn X .heap :=
   ⟨true, by show (Column.heap, X.heap.h, true) ∈ c2Columns _ _ _; unfold c2Columns; simp⟩
 
+/-- Tree quotient `0` is listed in its commitment. -/
 theorem colIn_tree0 {X : Shape} : ColIn X (.treeQuotient 0) :=
   ⟨true, by show (Column.treeQuotient 0, X.heap.h, true) ∈ c2Columns _ _ _; unfold c2Columns; simp⟩
 
+/-- Tree quotient `1` is listed in its commitment. -/
 theorem colIn_tree1 {X : Shape} : ColIn X (.treeQuotient 1) :=
   ⟨true, by show (Column.treeQuotient 1, 0, true) ∈ c2Columns _ _ _; unfold c2Columns; simp⟩
 
+/-- Each constraint quotient chunk is listed in its commitment. -/
 theorem colIn_cq {X : Shape} {c : ℕ} (hc : c < (chunks (constraintCount X)).length) :
     ColIn X (.constraintQuotient c) := by
   refine ⟨true, ?_⟩
@@ -138,6 +146,7 @@ theorem colIn_cq {X : Shape} {c : ℕ} (hc : c < (chunks (constraintCount X)).le
     by simp⟩, ?_⟩
   simp [List.getElem?_eq_getElem hc]
 
+/-- Each leaf quotient chunk is listed in its commitment. -/
 theorem colIn_leaf {X : Shape} {b c : ℕ} {sizes : List ℕ} (hb : (b, sizes) ∈ Pi1.Ids.leafChunksOf X)
     (hc : c < sizes.length) : ColIn X (.leafQuotient b c) := by
   refine ⟨true, ?_⟩
@@ -150,9 +159,11 @@ theorem colIn_leaf {X : Shape} {b c : ℕ} {sizes : List ℕ} (hb : (b, sizes) �
   refine List.mem_map.mpr ⟨(sizes[c], c), List.mem_iff_getElem.mpr ⟨c, by simpa using hc, by simp⟩, ?_⟩
   simp [List.getElem?_eq_getElem hc]
 
+/-- The bytecode tuple is listed in its commitment. -/
 theorem colIn_tuple {X : Shape} : ColIn X .bytecodeTuple :=
   ⟨false, by show (Column.bytecodeTuple, X.logBytecode + 4, false) ∈ setupColumns X; simp [setupColumns]⟩
 
+/-- The address column is listed in its commitment. -/
 theorem colIn_address {X : Shape} : ColIn X .address :=
   ⟨false, by show (Column.address, X.logMemory, false) ∈ setupColumns X; simp [setupColumns]⟩
 

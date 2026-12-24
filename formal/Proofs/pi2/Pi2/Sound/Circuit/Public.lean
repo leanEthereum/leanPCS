@@ -20,9 +20,11 @@ open LeanVM.Parameters Spec Spec.Pi2 Pi2.Circuit
 
 /-! ## Bytes in eight-byte words -/
 
+/-- Eight bytes at `8l` are the slice by `drop` and `take`. -/
 theorem slice_eight (X : Bytes) (l : Nat) : slice X (8 * l) (8 * l + 8) = (X.drop (8 * l)).take 8 := by
   simp [slice]
 
+/-- A slice of eight bytes within bounds has length `8`. -/
 theorem slice_eight_length {X : Bytes} {l : Nat} (h : 8 * l + 8 ≤ X.length) : (slice X (8 * l) (8 * l + 8)).length = 8 := by
   rw [slice_eight, List.length_take, List.length_drop]
   omega
@@ -68,11 +70,13 @@ def scalarsK (P : Bytes) (hashes : List Bytes) : List K :=
   (List.range 4).map (fun k ↦ beK (slice P (8 * k) (8 * k + 8))) ++
     hashes.flatMap fun h ↦ (List.range 5).map fun k ↦ beK (slice h (8 * k) (8 * k + 8))
 
+/-- The verifier's scalars are `scalarsK`'s words in `E`. -/
 theorem scalars_eq (P : Bytes) (hashes : List Bytes) :
     statementWords P ++ hashes.flatMap hashLimbs = (scalarsK P hashes).map ofK := by
   unfold statementWords hashLimbs scalarsK
   simp [List.map_flatMap, Function.comp_def]
 
+/-- Reading an array of `K` words mapped to `E` gives the word in `E`. -/
 theorem at_map_ofK (l : List K) (k : Nat) : at! (l.map ofK).toArray k = kE (l.getD k 0) := by
   unfold at!
   rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map]
@@ -80,6 +84,7 @@ theorem at_map_ofK (l : List K) (k : Nat) : at! (l.map ofK).toArray k = kE (l.ge
   | none => simp [List.getD_eq_getElem?_getD, h]; rfl
   | some x => simp [List.getD_eq_getElem?_getD, h]; rfl
 
+/-- Entry `n i + l` of blocks of length `n` is entry `l` of block `i`. -/
 theorem flatMap_getD_block {α β : Type} (f : α → List β) (n : Nat) (hf : ∀ a, (f a).length = n) (d : β) :
     ∀ (xs : List α) (i l : Nat) (hi : i < xs.length), l < n → (xs.flatMap f).getD (n * i + l) d = (f xs[i]).getD l d
   | [], _, _, hi, _ => absurd hi (by simp)
@@ -92,12 +97,14 @@ theorem flatMap_getD_block {α β : Type} (f : α → List β) (n : Nat) (hf : �
       show n * (i + 1) + l - n = n * i + l by rw [Nat.mul_succ]; omega, ← List.getD_eq_getElem?_getD]
     exact flatMap_getD_block f n hf d xs i l (by simpa using hi) hl
 
+/-- Scalar `k < 4` is word `k` of the public input. -/
 theorem scalarsK_statement (P : Bytes) (hashes : List Bytes) {k : Nat} (hk : k < 4) :
     (scalarsK P hashes).getD k 0 = beK (slice P (8 * k) (8 * k + 8)) := by
   unfold scalarsK
   rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hk)]
   simp [hk]
 
+/-- Scalar `4 + 5i + l` is limb `l` of claim hash `i`. -/
 theorem scalarsK_hash (P : Bytes) {hashes : List Bytes} {i l : Nat} (hi : i < hashes.length) (hl : l < 5) :
     (scalarsK P hashes).getD (4 + 5 * i + l) 0 = beK (slice hashes[i] (8 * l) (8 * l + 8)) := by
   unfold scalarsK
