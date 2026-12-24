@@ -22,19 +22,29 @@ open LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.F
 
 variable (g : KeccakState → KeccakState)
 
+/-- A Keccak-256 digest's bytes are `32`. -/
+theorem length_digestBytes (d : Vector UInt64 4) : (LeanVM.Protocol.KeccakHash.digestBytes d).length = 32 := by
+  unfold LeanVM.Protocol.KeccakHash.digestBytes
+  rw [List.length_flatMap]
+  simp [PcsUse.length_wordBytes]
+
 /-- A Keccak-256 digest at a function is `32` bytes. -/
-theorem length_keccak256With (data : Bytes) : (Id.run (keccak256With (permOf g) data)).length = 32 := by
-  unfold keccak256With LeanVM.Protocol.KeccakHash.keccak256With
-  simp [LeanVM.Protocol.KeccakHash.digestBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+theorem length_keccak256With (data : Bytes) : (Id.run (keccak256With (permOf g) data)).length = 32 :=
+  length_digestBytes _
+
+theorem linRounds_zero (rs : List E) (u v : Array E) (c : KeccakChannel) :
+    (linRounds (permOf g) 0 rs u v).run c = ((rs.reverse, v), c) := rfl
 
 /-- **The lincheck's rounds at `g`**: their last challenge is the challenge of the channel's state after them, a
 `32`-byte digest. -/
-theorem linRounds_last : ∀ (count : Nat) (rs : List E) (u v : Array E) (c : KeccakChannel), count ≠ 0 →
+theorem linRounds_last (count : Nat) (hc : count ≠ 0) : ∀ (rs : List E) (u v : Array E) (c : KeccakChannel),
     ((linRounds (permOf g) count rs u v).run c).1.1.reverse.head? =
         some (challengeOf ((linRounds (permOf g) count rs u v).run c).2.state) ∧
-      ((linRounds (permOf g) count rs u v).run c).2.state.length = 32
-  | 0, _, _, _, _, h => absurd rfl h
-  | count + 1, rs, u, v, c, _ => by
+      ((linRounds (permOf g) count rs u v).run c).2.state.length = 32 := by
+  induction count with
+  | zero => exact absurd rfl hc
+  | succ count ih =>
+    intro rs u v c
     rcases hm : topMessage u v with ⟨e0, e1, eInf⟩
     have e : (linRounds (permOf g) (count + 1) rs u v).run c =
         (linRounds (permOf g) count (((sampleW (permOf g)).run ((c.write (scalarBytes e0)).write
@@ -49,10 +59,10 @@ theorem linRounds_last : ∀ (count : Nat) (rs : List E) (u v : Array E) (c : Ke
     have hP1 : P.1 = challengeOf P.2.state := by rw [← hP, sampleW_run_id]
     have hP2 : P.2.state.length = 32 := by rw [← hP, sampleW_run_id]; exact length_keccak256With g _
     rcases count with _ | count
-    · show (P.1 :: rs).reverse.reverse.head? = some (challengeOf P.2.state) ∧ P.2.state.length = 32
-      rw [List.reverse_reverse, List.head?_cons, hP1]
-      exact ⟨rfl, hP2⟩
-    · exact linRounds_last (count + 1) _ _ _ P.2 (by omega)
+    · rw [linRounds_zero]
+      simp only [List.reverse_reverse, List.head?_cons, hP1]
+      exact ⟨trivial, hP2⟩
+    · exact ih (by omega) _ _ _ P.2
 
 /-- **The lincheck at `g`**: its point's first coordinate is the challenge of the channel's state after it. -/
 theorem lincheckProve_last (zSkip : E) (chi : List E) (z : Array UInt64) (c : KeccakChannel) :
@@ -65,12 +75,13 @@ theorem lincheckProve_last (zSkip : E) (chi : List E) (z : Array UInt64) (c : Ke
   rw [e]
   generalize (sampleW (permOf g)).run c = s
   rw [e]
-  obtain ⟨hh, hl⟩ := linRounds_last g (Keccak.logSize - packing) [] _ _ s.2 (by decide)
+  obtain ⟨hh, hl⟩ := linRounds_last g (Keccak.logSize - packing) (by decide) [] _ _ s.2
   generalize (linRounds (permOf g) _ [] _ _).run s.2 = L at hh hl
   obtain ⟨⟨rounds, slices⟩, c2⟩ := L
   rw [e, sendAll_run]
-  simp only at hh hl ⊢
   refine ⟨?_, hl⟩
+  change (rounds.reverse ++ List.drop (Keccak.logSize - packing) (List.drop (packing - 3) chi)).head? =
+    some (challengeOf (c2.write (scalarsBytes slices.toList)).state)
   rw [List.head?_append, hh]
   rfl
 

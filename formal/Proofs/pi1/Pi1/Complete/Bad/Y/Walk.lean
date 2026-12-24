@@ -50,7 +50,8 @@ theorem startOf_skip {x : KeccakState} {e : KeccakState × KeccakState} (H : Per
     simp only [List.nil_append, startOf, hx, ↓reduceIte, hn, he]
   | b :: B => by
     have hm : ∃ e' ∈ B ++ e :: H, capOf e'.2 = capOf x := ⟨e, by simp, he⟩
-    rw [List.cons_append, startOf, if_neg hx, if_pos hm]
+    rw [List.cons_append, startOf]
+    simp only [hx, hm, ↓reduceIte]
     exact startOf_skip H hx he hH B
 
 /-- The edges after position `q`, the edge at `q` and the edges after it. -/
@@ -71,8 +72,11 @@ theorem startOf_chain (F : PermutationEdges KeccakState) (x y : ℕ → KeccakSt
   | i + 1, hi => by
     have hsplit := drop_split (hord i (by omega)) (hp i (by omega))
     rw [hget i (by omega)] at hsplit
-    rw [hsplit, startOf_skip _ (by rw [hstep i (by omega)]; exact hnz i (by omega)) (hstep i (by omega)).symm
-      (fun e he ↦ by rw [hstep i (by omega)]; exact hfresh i (by omega) e he)]
+    have hs := startOf_skip (x := x (i + 1)) (e := (x i, y i)) (F.drop (p i + 1))
+      (by rw [hstep i (by omega)]; exact hnz i (by omega)) (hstep i (by omega)).symm
+      (fun e he ↦ by rw [hstep i (by omega)]; exact hfresh i (by omega) e he)
+      ((F.drop (p (i + 1) + 1)).take (p i - (p (i + 1) + 1)))
+    rw [hsplit, hs]
     exact startOf_chain F x y n p hp hget hord h0 hstep hnz hfresh i (by omega)
 
 /-- **A chain call's output of the zero state's capacity or an older output's**, its input of the zero state's
@@ -175,7 +179,9 @@ theorem chain_start_or_bad (F : PermutationEdges KeccakState) (x y : ℕ → Kec
       rw [hsplit]
       exact someBad_of_split _ (Or.inr ⟨hb, hin i (by omega)⟩)
     · right
-      push_neg at hbad
+      have hb1 : ∀ i < n, ∀ e ∈ F.drop (p i + 1), capOf (y i) ≠ capOf e.2 :=
+        fun i hi e he h ↦ hbad ⟨i, hi, Or.inl ⟨e, he, h⟩⟩
+      have hb2 : ∀ i < n, capOf (y i) ≠ capZero := fun i hi h ↦ hbad ⟨i, hi, Or.inr h⟩
       have hsplit := split_at (hp n le_rfl)
       rw [hget n le_rfl] at hsplit
       refine ⟨F.take (p n), F.drop (p n + 1), hsplit, ?_, ?_⟩
@@ -184,9 +190,9 @@ theorem chain_start_or_bad (F : PermutationEdges KeccakState) (x y : ℕ → Kec
         · exfalso
           have := hstep (n - 1) (by omega)
           rw [Nat.sub_add_cancel hn, h] at this
-          exact (hbad (n - 1) (by omega)).2 this.symm
-      · exact startOf_chain F x y n p hp hget hord h0 hstep (fun i hi ↦ (hbad i hi).2)
-          (fun i hi e he h ↦ (hbad i hi).1 e he h.symm) n le_rfl
+          exact hb2 (n - 1) (by omega) this.symm
+      · exact startOf_chain F x y n p hp hget hord h0 hstep hb2
+          (fun i hi e he h ↦ hb1 i hi e he h.symm) n le_rfl
 
 end Pi1.Complete.Bad
 
