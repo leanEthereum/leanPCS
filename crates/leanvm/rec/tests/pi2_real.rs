@@ -2,7 +2,7 @@
 //! π2 on the real instance (docs/recursion.md): the circuit compiled from π1's recorded verifier with the witness of a real
 //! Keccak VM π1-rec4 proof (`leanvm_rec::PI1`; `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`, the
 //! reference shape, 128 signatures, the default; `keccak8_rec4.txt`, 8; `keccak_rec4.txt`, 400), through the adapter
-//! (`pi2::adapt`), in D8t's rows of 8 (deployed) or, with `PI2_ROWS=32`, S32's with the sumcheck fold
+//! (`pi2::adapt`), in D8t's rows of 8 (deployed) or, with `PI2_ROWS=32`, S32's with the block fold
 //! (`docs/recursion.md`):
 //!
 //! - `real_gas`: the contract's gas on the real circuits (the verifier's gas depends on the circuit alone), parity
@@ -11,10 +11,14 @@
 //!   on the real witness, its openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by
 //!   the reference verifier `lean_pcs_verifier`, what the block's openings prove), and the contract returning the
 //!   statement (the EIP draft's `pcs_statement`, π2v10) of exactly its claims: π1's three (the vector's, which π1's
-//!   openings prove) and π2's (three in D8t, four in S32); the statement is not that of any other list of claims, and flipped calldata bytes
+//!   openings prove) and π2's three; the statement is not that of any other list of claims, and flipped calldata bytes
 //!   give no such statement (`statement_and_calldata_attacks`). Its gas is the frame transaction's (EIP-8141,
 //!   EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the per-frame costs), and the proof and contract are
 //!   pinned at the committed vectors (`PINS`).
+//! - `real_block_fold` (S32 whatever `PI2_ROWS`; `PI2_VECTOR`, default `keccak8_rec4`): the block fold on the real
+//!   circuit, whose formulas are planned as shared atoms (`verifier::SumPlan`): `P(0) + P(1) = Θ` against the cells'
+//!   cube formula on random values, `P` a cubic; a prover sending a false `Θ`, a broken witness proved honestly, and
+//!   both: a false claim each (the setup's or `Q`'s).
 //! - `dropped_claim_end_to_end`: the same on the reference proof with π2's circuit compiled within one position fewer
 //!   than it uses (`compile::pi2_within`), so that it hashes `C1`'s and `C2`'s claims and the contract encodes `F`'s
 //!   (the compiler drops the last claim first).
@@ -47,6 +51,11 @@ fn real(name: &str) -> (vectors::Vector, Compiled, [u8; 32]) {
 /// [`real`], compiled within `max_positions` used positions if given (`compile::pi2_within`), else as deployed
 /// (`compile::pi2`).
 fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Compiled, [u8; 32]) {
+    real_rows(name, max_positions, log_width_from_env())
+}
+
+/// [`real_within`] in the rows `log_width`.
+fn real_rows(name: &str, max_positions: Option<usize>, log_width: u8) -> (vectors::Vector, Compiled, [u8; 32]) {
     let v = vectors::committed(name);
     let roots = vectors::setup_roots(&v);
     let recorded = leanvm_univariate::contract::record_verifier_with(&v.shape, vectors::variant_of(&v.config), &roots);
@@ -56,7 +65,6 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
         public: v.public,
         stream: &stream,
     };
-    let log_width = log_width_from_env();
     let c = match max_positions {
         None => pi2(&recorded, &inputs, log_width),
         Some(max) => pi2_within(&recorded, &inputs, max, log_width),
@@ -68,9 +76,13 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
     (v, c, iv)
 }
 
-/// The rows' name: D8t's (8, deployed) or S32's (32, with the sumcheck fold).
+/// The rows' name: D8t's (8, deployed) or S32's (32, with the block fold).
 fn rows(log_row: usize) -> &'static str {
-    if log_row == S32_LOG_WIDTH as usize { "S32" } else { "D8t" }
+    if log_row == S32_LOG_WIDTH as usize {
+        "S32"
+    } else {
+        "D8t"
+    }
 }
 
 fn peak_memory() -> String {
@@ -488,7 +500,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
 /// one by one with the EIP draft's tag, the seed over the resolved claim, the statement returned;
 /// `docs/frame.md`), its openings 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`), all
 /// 2026-12-22 for `h40`'s 32-byte tag (`evm_link::wire::tag32`); the 8-signature vector's pinned 2026-12-22; S32's
-/// 2026-12-23, with the sumcheck fold (`docs/recursion.md`).
+/// 2026-12-23, with the block fold (`docs/recursion.md`).
 #[rustfmt::skip]
 const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
     ("keccak128_rec4", "D8t", [
@@ -498,13 +510,6 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "ab9f9b3e6a35f80e354e5feaf275bf018d1862409bb72cdc5e87b07606f4406d",
         "fdd8efcb3575e20e11d8a261326baac26f13f1fbb8568623a242c194bb9d665c",
     ], (24_348, 38_096, 41_480)),
-    ("keccak128_rec4", "S32", [
-        "ef0021ad281eb257a731222049b6f01e87ed0bb4cacfee8c6ac9d2a48820ae51",
-        "9363df70f4e11a619c3489dffe108aa3b2bac401353c549a32c6a36e41a85ae4fd78e9ef73a7b64a",
-        "4209d1a7fd91e86d7083447ae8a713ffb8e08deb4979d9f9c498070b14ddb60bee41a5c6ce5724aa",
-        "1d2d7f76a50caff146e2a2abeb1a84740d3475797fc3964612475f99f7656767",
-        "2c0691b528f4b83d256ac37e237b2f908e1c79c446ead35e8e6571328c05e302",
-    ], (42_603, 61_727, 62_984)),
     ("keccak8_rec4", "D8t", [
         "1a98876d9d84932f48abd1b6a1f8f33b5ebb0a24b7bf748f4a8d654cbaa1d222",
         "5e75d7b9966b32e4971fa78e158611e5a294768b557e23b3ee0a2f93efd0e20c41198306a948eac1",
@@ -512,11 +517,178 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "5fc070028a13caf0061e7b563bdcc52181662b5edc564a82c7b70d4a556725c6",
         "2857160a38d04a9274a045ceed327e742d4cb24ca9648bfa8c97dbe5145c7c49",
     ], (21_806, 35_554, 41_480)),
+    ("keccak128_rec4", "S32", [
+        "bc0416c0111f7e6804794bddda021dc023dca281e75b1533fbf45d652198762b",
+        "1a9b400aa81167e884c8a6b3bfbe582319df5b3062d2c31aa31e7c1d116dd806a8f3df8d7c365a7d",
+        "a65324976ce3f750e4a9afc919135b9537b04b375a4dcd9e77142f82f75b6ce7f2ed3ec588f8312b",
+        "535ae7e72c32f7aa08efbb09cc614edc7352eb4ae089ec138d17122ada5950bf",
+        "b7bb7ad8254c94ba44c319d8cc90ae424b45762665777b72fc92ecbcd70bd6b8",
+    ], (39_813, 57_785, 58_376)),
     ("keccak8_rec4", "S32", [
-        "e5f59ace11b7e10a4a9ac7d6b455bd65256cd2a7c221915ebb8f76fd07f1e449",
-        "6ef09faa1be27e6e3afd1b80144ce7a9bdf2a6685cf51bf100b7fe7b1b6f427371a2d175f3a38bb3",
-        "3edb012568169f48cb34bdf6d53fba5dcc0b3b5ff58bb4d7dcdfee1a23baca800bb149a7a9ef597d",
-        "5ad22ddc8fbf4a3d1810afd2b915257fe50333e495d9e71e6538661a1a6bb2cc",
-        "0d2b318f2cd7dd070fed4244447fbaaf2d76c79ba57349db953ccbb3b637e0dc",
-    ], (42_377, 61_501, 62_984)),
+        "57f8dc3ab0d2f61ea91b779a838760371c35afcd3e2b41b33ee209dffb4f22c6",
+        "02aa1b1bc3785e560f0cda7dbeb4dbd2681223274214cee5d19305a051bf014c30d71b3b68e99536",
+        "030f1e03b3897f88934e41bdba34bac8bfd48839d78e71238f6874e3ca8b6fbb0b62b31bf671ad25",
+        "58a82047ad742fa95abd1a6c2d6298471319cafe2e4b8bc5acd74e5efee551d6",
+        "3e6095210519220048c33cd48637778924f520359abf511cba7a5df947343702",
+    ], (39_588, 57_560, 58_376)),
 ];
+
+/// Positions whose value nothing constrains: spare self-loops no formula reads.
+fn unconstrained(circuit: &leanvm_rec::pi2::circuit::Circuit) -> Vec<bool> {
+    let pair_of = circuit.pair_of();
+    let width = circuit.width();
+    let mut read = vec![false; circuit.n()];
+    for (i, &p) in pair_of.iter().enumerate() {
+        if p != leanvm_rec::pi2::circuit::NONE {
+            let row = i & !(width - 1);
+            for c in circuit.formulas[circuit.pairs[p as usize].formula].cells() {
+                read[row + c] = true;
+            }
+        }
+    }
+    (0..circuit.n())
+        .map(|i| pair_of[i] == leanvm_rec::pi2::circuit::NONE && circuit.sigma[i] as usize == i && !read[i])
+        .collect()
+}
+
+/// The block fold on the real S32 circuit (`docs/recursion.md`, §6), whose groups are mostly planned as sums of shared
+/// atoms, so that `pushes_weighted`'s planned branch with the constants' weight is the one exercised: `P(0) + P(1) =
+/// Θ` on random fold values with the row's cells by the cube formula (`cell c = Σ_k a_k eq(k, y(c))`), `P` a cubic;
+/// then a false `Θ` (`Cheat::ShiftTheta`), a broken witness proved honestly, and both, each leaving a false claim.
+#[test]
+#[ignore]
+fn real_block_fold() {
+    use leanvm_rec::pi2::prover::{Cheat, prove_cheating};
+    use leanvm_rec::pi2::verifier::{
+        Fold, at_t, block_atoms, block_cells, inverse, pushes_bilinear, pushes_weighted, theta_coefficients,
+    };
+    use leanvm_statement::field::E;
+    use primitives::field::F64;
+    use quotient::domain::point;
+    let name = std::env::var("PI2_VECTOR").unwrap_or_else(|_| "keccak8_rec4".into());
+    vectors::deep(move || {
+        let (_, c, pi1_iv) = real_rows(&name, None, S32_LOG_WIDTH);
+        let circuit = adapt::adapt(&c.finished.circuit);
+        let witness = adapt::witness(&c.finished.witness);
+        let (public_input, values) = adapt::public_values(&c.public);
+        let calls = c.finished.circuit.calls.clone();
+        drop(c);
+        let spec = Spec::of(&circuit);
+        assert_eq!(spec.fold, Fold::Block, "rows of 32 take the block fold");
+        let plan = spec.sums.as_ref().expect("rows of 32 plan their formulas");
+        let planned = plan.groups.iter().filter(|g| g.is_some()).count();
+        println!(
+            "{name} × S32: {} groups, {planned} planned ({} products, {} shared sums), κ {}",
+            spec.groups.len(),
+            plan.products.len(),
+            plan.pairs.len(),
+            spec.kappa.len()
+        );
+        assert!(
+            planned > 0 && !plan.products.is_empty(),
+            "the planned branch is exercised"
+        );
+
+        // The identity on random values.
+        let r = spec.log_row;
+        let (n, half) = (1usize << r, 1usize << (r - 1));
+        let public: Vec<E> = public_scalars(&public_input, &values)
+            .into_iter()
+            .map(E::from)
+            .collect();
+        let mut seed = 0x5eed_b10c_f01d_0001u64;
+        let mut rnd = move || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed ^ (seed >> 29)
+        };
+        let mut re = move || E::new(rnd(), rnd(), rnd());
+        let one = E::new(1, 0, 0);
+        for round in 0..4 {
+            let (alpha, gamma, t, sigma) = (re(), re(), re(), re());
+            let a: Vec<E> = (0..n).map(|_| re()).collect();
+            let at = at_t(&spec, &public, alpha, gamma, t);
+            let cells: Vec<E> = (0..n)
+                .map(|c| {
+                    let y: Vec<E> = (0..r).map(|l| at.w[l] + E::new(point(c >> l).0, 0, 0)).collect();
+                    (0..n).fold(E::default(), |acc, k| {
+                        acc + a[k] * (0..r).fold(one, |e, l| e * if k >> l & 1 == 1 { y[l] } else { one + y[l] })
+                    })
+                })
+                .collect();
+            let (num, den) = pushes_bilinear(&spec, &at, &cells, &cells);
+            let (x, y) = theta_coefficients(&at, alpha, t, sigma, den);
+            let theta = x * cells[0] + y * num;
+            let p_at = |mu: E| {
+                let b: Vec<E> = (0..half)
+                    .map(|k| a[k] + (at.w[r - 1] + mu) * (a[k] + a[k + half]))
+                    .collect();
+                let u = block_cells(&at.w, &b);
+                let (p, konst) = block_atoms(&u, mu);
+                let (num, den2) = pushes_weighted(&spec, &at, &p, &u, Some(konst));
+                assert!(den2 == den, "B reads no cell");
+                x * p[0] + y * num
+            };
+            assert!(
+                p_at(E::default()) + p_at(one) == theta,
+                "round {round}: P(0) + P(1) = Θ"
+            );
+            let g = E::new(2, 0, 0);
+            let xs = [E::default(), one, g, g + one];
+            let ys = xs.map(&p_at);
+            let z = re();
+            let mut want = E::default();
+            for i in 0..4 {
+                let mut term = ys[i];
+                for j in 0..4 {
+                    if j != i {
+                        term = term * (z + xs[j]) * inverse(xs[i] + xs[j]);
+                    }
+                }
+                want += term;
+            }
+            assert!(want == p_at(z), "round {round}: P is a cubic");
+        }
+        println!("P(0) + P(1) = Θ and P cubic on the real spec, 4 random rounds");
+
+        // The cheats.
+        let setup = Setup::new(&circuit);
+        let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &pi1_iv, &calls);
+        let claim = contract::claim_of(&public_input);
+        let prove_as = |w: &[F64], cheat: Cheat| {
+            claims_hold(
+                &prove_cheating(&circuit, &spec, &setup, &inst.iv, &claim, &values, w, false, cheat),
+                &setup,
+            )
+        };
+        assert_eq!(prove_as(&witness, Cheat::None), [true; 3], "the honest proof");
+        for e in [F192::new(1, 0, 0), F192::new(0, 7, 3)] {
+            assert_eq!(
+                prove_as(&witness, Cheat::ShiftTheta(e)),
+                [true, false, false],
+                "Θ + {e:?}"
+            );
+        }
+        let free = unconstrained(&circuit);
+        let mut bad = witness.clone();
+        // A position in the middle of the circuit (a Keccak-f row's), and the last constrained one.
+        for i in [
+            (circuit.n() / 2..circuit.n())
+                .find(|&i| !free[i])
+                .expect("a constrained position"),
+            (0..circuit.n())
+                .rev()
+                .find(|&i| !free[i])
+                .expect("a constrained position"),
+        ] {
+            bad.clone_from(&witness);
+            bad[i] += F64(3);
+            assert_eq!(prove_as(&bad, Cheat::None), [true, true, false], "position {i} broken");
+            assert_eq!(
+                prove_as(&bad, Cheat::ShiftTheta(F192::new(0, 0, 5))),
+                [true, false, false],
+                "position {i} broken, Θ off"
+            );
+        }
+        println!("a false Θ, a broken witness and both: a false claim each");
+    });
+}

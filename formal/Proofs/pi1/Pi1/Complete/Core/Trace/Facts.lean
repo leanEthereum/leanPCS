@@ -98,7 +98,7 @@ theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits sh
     (hval : shape.validate = true) {trace : Trace}
     (htr : traceOf shape program publicInput witness = some trace) (hcopies : Copies trace)
     (hbus : BusBalanced trace program) : TraceFacts trace program publicInput := by
-  obtain ⟨sf, hsf, hof, hc, hshape⟩ := traceOf_some hv hfit
+  obtain ⟨sf, hsf, hof, hc, hshape⟩ := traceOf_some hv hfit (length_of_traceOf htr)
   rw [hof, Option.some.injEq] at htr
   subst htr
   have hfit' := hfit

@@ -27,6 +27,8 @@ mod prover;
 pub mod tables;
 mod witness;
 
+/// The proofs' memory modes ([`BaseProver::set_memory`]). [Added here.]
+pub use ::pcs::whir::Memory;
 pub use prover::BaseProver;
 
 /// Whether `scripts/tier-rustc` compiled this copy with a CPU tier's target features (`crates/tiers`).

@@ -353,8 +353,9 @@ pub unsafe extern "C" fn lpq_aggregate_bench(
                 &[file],
                 0,
                 repeat.max(1) as usize,
-                true,
+                aggregate::Memory::Low,
                 aggregate::MIN_LOG_INV_RATE,
+                None,
                 emit,
             );
             emit(&format!("{name}: {}", memory()));

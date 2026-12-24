@@ -1,9 +1,13 @@
 module
 
-public import Membership.Zk.Compose.Real.Points
+public import Membership.Zk.Compose.Real.Unif
+public import Membership.Zk.Compose.Real.BadHit
+public import Membership.Zk.Compose.Real.Hides
+public import Membership.Zk.Compose.Real.Bad
+public import Membership.Zk.Compose.Real.BadCost
 
 /-!
-# Membership v5d's zero knowledge: the first step (WP-ZK4)
+# Membership v5d's zero knowledge: the first step
 
 * `Honest.lean`: the deployed prover with leanPCS's tree hash a call (`proveCellsH`), in the transfer's oracles
   (`honestZ`) and an environment's (`honestE`), and after a first phase in the random-oracle model (`honestWith`).
@@ -26,4 +30,17 @@ public import Membership.Zk.Compose.Real.Points
   (`DeployedBad`): `realClosePre_of_unif`.
 * `Points.lean`: the layouts' points of the data points are the deployed prover's (`wPoint_eq`, `tPoint_eq`);
   `toWords` read back (`toWords_toArray_of_size`).
+* `Hides.lean`: the verifier's claim points hide the data off a small set of challenges (`hides_of_claimsAt`,
+  `sNear`, `card_sNear_le`).
+* `Unif.lean`: `UnifCoupling` holds (`unifCoupling_holds`), so `RealClosePre` follows from `DeployedBad`
+  (`realClosePre_of_bad`).
+* `BadCost.lean`: the reporting prover's calls, at most `2^33` for a well-formed statement (`deployedF_cost`), and
+  its game's (`deployedGameF_cost`).
+* `BadHit.lean`: the chain's challenges and the out-of-domain coordinates as Keccak-256 answers of the transcript
+  (`kRun_bad`, `always_recorded_oodBad`, `always_recorded_verifyWith_some`); `T`'s data missing only at `alphaBad`
+  (`tData_none_mem`).
+* `BadRun.lean`: the reporting prover's reports are degenerate events of its transcript (`Ev`, `good_proveCellsHFG`,
+  `hit_of_ev`).
+* `Bad.lean`: `DeployedBad` holds given `wiringCheck` (`deployedBad_holds`), so do `DeployedClose` and `RealClosePre`
+  (`deployedClose_holds`, `realClosePre_holds`).
 -/

@@ -58,7 +58,7 @@ def traceOfState (shape : Spec.Pi1.Shape) (program : Program) (publicInput : Spe
 theorem traceOf_eq {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}
     (hg : program.logSize = shape.logBytecode ∧ program.code.size = 2 ^ shape.logBytecode ∧
       witness.logMemory = shape.logMemory ∧ witness.memory.size = 2 ^ shape.logMemory ∧
-      shape.heights.length = nTables) :
+      shape.heights.length = nTables ∧ publicInput.length = 32) :
     traceOf shape program publicInput witness =
       (traceRun (envOf shape program witness) witness.steps (startOf shape)).bind fun s ↦
         (guard ((s.rows.toList.map (·.size)).map log2Ceil = shape.heights) : Option Unit).bind fun _ ↦
@@ -68,10 +68,19 @@ theorem traceOf_eq {shape : Spec.Pi1.Shape} {program : Program} {publicInput : S
   simp only [guard, hc, ↓reduceIte]
   rfl
 
+/-- A trace is made only of a 32-byte public input (`traceOf`'s first guard). -/
+theorem length_of_traceOf {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes}
+    {witness : Witness} {trace : Trace} (h : traceOf shape program publicInput witness = some trace) :
+    publicInput.length = 32 := by
+  unfold traceOf at h
+  by_contra hne
+  simp [guard, hne] at h
+
 /-- **The honest trace exists**: for a valid execution that fits the shape, `traceOf` returns a trace whose shape
 has the shape's sizes and the execution's row counts. -/
 theorem traceOf_some {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}
-    (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true) :
+    (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
+    (hpi : publicInput.length = 32) :
     ∃ sf, traceRun (envOf shape program witness) witness.steps (startOf shape) = some sf ∧
       traceOf shape program publicInput witness = some (traceOfState shape program publicInput witness sf) ∧
       sf.rows.toList.map (·.size) = counts program witness ∧
@@ -84,8 +93,8 @@ theorem traceOf_some {shape : Spec.Pi1.Shape} {program : Program} {publicInput :
   have hlen' : shape.heights.length = nTables := by rw [← hlen]; rfl
   have hg : program.logSize = shape.logBytecode ∧ program.code.size = 2 ^ shape.logBytecode ∧
       witness.logMemory = shape.logMemory ∧ witness.memory.size = 2 ^ shape.logMemory ∧
-      shape.heights.length = nTables :=
-    ⟨hlb, hlb ▸ hsize, hlm, hlm ▸ hmsize, hlen'⟩
+      shape.heights.length = nTables ∧ publicInput.length = 32 :=
+    ⟨hlb, hlb ▸ hsize, hlm, hlm ▸ hmsize, hlen', hpi⟩
   have hext : ∀ x, x ≤ max shape.logMemory shape.logBytecode →
       (gPowers (2 ^ max shape.logMemory shape.logBytecode)).extract 0 (2 ^ x) = gPowers (2 ^ x) :=
     fun x hx ↦ gPowers_extract (Nat.pow_le_pow_right (n := 2) (by norm_num) hx)
@@ -139,3 +148,6 @@ end
 
 /-- info: 'Pi1.Complete.Core.Trace.traceOf_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Trace.traceOf_some
+
+/-- info: 'Pi1.Complete.Core.Trace.length_of_traceOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Trace.length_of_traceOf

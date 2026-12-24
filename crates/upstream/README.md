@@ -67,6 +67,23 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     `gkr::prove_products_rebuilt` runs in three passes over the windows: round 0's messages, round 1's on each window
     folded once, and the fold by both challenges, a quarter of the level, which the later rounds take
     (`rebuilt_leaf_layer`). `build_leaves` and the windows share their plan (`LeafPlan`). Tested in `leaf::tests`.
+- **The memory modes and the aggregation's prover time** (2026-12-23, measured in
+  [`mobile/aggregate`](../../mobile/aggregate/README.md); the same proofs, the aggregate proofs still byte-identical
+  to leanVM 6a633f64's):
+  - `pcs::whir::Memory` (`Full`, `Medium`, `Low`), `whir::set_memory` and `memory`,
+    `lean_vm_core::BaseProver::set_memory` and `dispatch::TieredProver::set_memory` (`Memory` re-exported by both),
+    the aggregator's `--memory`.
+    `set_low_memory(on)` is `Low` or `Full`; `whir::low_memory` is now "level 0 as in low memory", true in `Medium`
+    too. `Medium` commits level 0 as `Low` does and keeps the rest as `Full` does: the deeper levels' codewords
+    (`stack_open.rs`) and the bus's leaf level (`leaf.rs`, which reads `memory() == Low`). Tested in
+    `tests/verifiers/low_memory.rs` (the three modes, the same bytes).
+  - `aggregation`: each leanPCS opening's hints are a task of the pool (`node.rs`; `hints.rs`'s
+    `lean_pcs_opening_hints`, `lean_pcs_statement_hints`; `lean_pcs_hints`, now theirs, is the tests'), assembled in
+    the statements' order: the same hints. The test `print_pcs_opening_costs` reads `PCS_MAX`.
+  - `lean_vm_core`: `LeafWindows::build` makes one task of each `CHUNK` of a group's rows with leaves in the window,
+    not one of each of the plan's tasks (a window holds the leaves of a few); `QuaternaryLayerState::fold_scalar`
+    stores a folded layer under `STREAM_MIN_BYTES` (32 MiB) as usual, not with streaming stores (a low-memory window's
+    is read again from the cache).
 
 - **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,
   above):

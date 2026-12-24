@@ -38,7 +38,7 @@ def valuesResult (spec : VerifierSpec) (head : Head) (a : Array E) (sigmaT rho :
     publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
     witnessOod := head.witnessOod, quotientOod := head.quotientOod
     witness := witnessByValues a rho w spec.logRow spec.logN, quotient
-    setup := (padded (w.toList.take spec.logN) (stackVars spec.logN).2.2, sigmaT), witness2 := none }
+    setup := (padded (w.toList.take spec.logN) (stackVars spec.logN).2.2, sigmaT) }
 
 theorem reduceValuesWith_eq (spec : VerifierSpec) (head : Head) :
     reduceValuesWith keccakPerm spec head =
@@ -157,18 +157,12 @@ def HeadRel (h : HeadR) (he : Head) : Prop :=
 /-- A claim's nodes. -/
 def ClaimIs (c : List Nat × Nat) (ce : Spec.Pi2.Claim) : Prop := C.IsL c.1 ce.1 ∧ C.Is c.2 ce.2
 
-/-- An optional claim's nodes. -/
-def OptClaimIs : Option (List Nat × Nat) → Option Spec.Pi2.Claim → Prop
-  | none, none => True
-  | some c, some ce => C.ClaimIs c ce
-  | _, _ => False
-
 /-- **What the replay leaves stands for what the verifier's reduction leaves.** -/
 def RedRel (R : ReducedR) (r : Reduced) : Prop :=
   List.Forall₂ C.At R.head.hashes r.hashes ∧ C.At R.head.witnessRoot r.witnessRoot ∧
     C.At R.head.quotientRoot r.quotientRoot ∧ C.Is R.head.witnessOod r.witnessOod ∧
     C.Is R.head.quotientOod r.quotientOod ∧ C.ClaimIs R.witness r.witness ∧ C.ClaimIs R.quotient r.quotient ∧
-    C.ClaimIs R.setup r.setup ∧ C.OptClaimIs R.witness2 r.witness2
+    C.ClaimIs R.setup r.setup
 
 /-- **The reduction with the fold values.** -/
 theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : HeadR} {he : Head}
@@ -242,7 +236,7 @@ theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : Hea
   refine (C.witnessByValuesR_is hA hrho hw hr spec.logN).weaken fun wit hwit ↦ ?_
   apply Holds.bind
   refine (C.paddedR_is (List.forall₂_take _ hw) _).weaken fun sp hsp ↦ ?_
-  exact Holds.pure ⟨hhs, hwr, hqr, hwo, hqo, hwit, hq, ⟨hsp, hs⟩, trivial⟩
+  exact Holds.pure ⟨hhs, hwr, hqr, hwo, hqo, hwit, hq, ⟨hsp, hs⟩⟩
 
 end Ctx
 

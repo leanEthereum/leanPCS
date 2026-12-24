@@ -78,7 +78,7 @@ structure Proof where
 /-- **The honest prover** of an instance over `π` (`prover::prove`, `prover::open`), on π1's public input, stream and
 claims: its Fiat–Shamir and its claims' hashes through `π`. STUB(WP-RC): a placeholder that proves nothing; the
 transcription of `crates/leanvm/rec/src/pi2/prover.rs` (the witness by the compiler, `Q` by the linear copy argument,
-the sumcheck's rounds, leanPCS's commitments and openings by `Spec.Schemes.LeanPcsProver`) is WP-RC's. (WP0's
+the block fold's round, leanPCS's commitments and openings by `Spec.Schemes.LeanPcsProver`) is WP-RC's. (WP0's
 signature took the fold; the prover needs the instance, as the verifier.) -/
 def proveWith {m : Type → Type} [Monad m] (_π : KeccakState → m KeccakState) (_inst : Instance)
     (_publicInput _pi1Stream : Bytes) (_pi1Claims : List Bytes) : m (Option Proof) :=

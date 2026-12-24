@@ -18,7 +18,9 @@ The rounds, as the soundness proof composes them (each a count of bad challenges
   residues' degree in `γ` when the relation fails: `card_balanced_le`);
 * `t`: `lcOK_of_iPoly` (`I = 0` gives `LCOK`), `card_iPoly_eval_eq_zero_le` (at most `4N + 1` roots);
 * D8t's `ρ`: `card_foldAt_eq_le` (at most `2^r − 1`), then `d8t_identity` (the claims give `I(t) = 0`);
-* S32: the sumcheck's rounds (`Pi2.Piop.Sumcheck`), `σ(t)` solved (`Pi2.Piop.Solve`), then the same identity.
+* S32's block fold: `σ(t)` solved (`blockTail_eq_some_iff`), the cubic `P` the true one but at three `x`
+  (`card_eval_eq_le`, `blockTail_check`), the half row the true one but at `2^(r−1) − 1` `ρ` (`card_foldAt_eq_le`), then
+  `Θ = X v₀ + Y A(v)` (`block_theta`) and the same identity (`block_identity`).
 -/
 
 @[expose] public section

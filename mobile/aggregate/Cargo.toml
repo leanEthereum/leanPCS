@@ -18,5 +18,9 @@ keccak256.workspace = true
 lean_pcs_verifier.workspace = true
 verifier.workspace = true
 prover_alloc.workspace = true
+# `BENCH_TRACING`: the trace tree of the last proof.
+bench_harness.workspace = true
+# The guest's run (`isa::Stats`).
+isa.workspace = true
 # The peak resident memory (`getrusage`).
 libc.workspace = true

@@ -3,6 +3,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Heap.Leaves
+public import Pi1.Complete.Core.Trace.Bus.Prints
 
 /-!
 # The honest heap
@@ -416,7 +417,7 @@ theorem heapOf_spec (trace : Trace) (program : Spec.KeccakVm.Program) (publicInp
       obtain ⟨hr, hu, ht⟩ := hU p hp
       exact prod_ne_zero_iff.mpr fun i hi ↦
         leafDen_ne trace program alphas beta hb p.1 ht i (mem_range.mp hi)
-    have hbus := (hF.bus.map (fingerprint weights beta)).prod_eq
+    have hbus := hF.bus.prod_eq weights beta
     rw [prod_pushed trace program weights beta hv, prod_pulled trace program weights beta hv] at hbus
     have hs1 : fingerprint weights beta (stateTuple 1) ≠ 0 := fp_ne_of_not_bad hb (List.mem_cons_self ..)
     unfold expectedRoot

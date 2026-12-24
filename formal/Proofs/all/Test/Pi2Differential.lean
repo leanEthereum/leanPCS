@@ -47,7 +47,7 @@ def runVector (ok : IO.Ref Bool) (path : String) : IO Unit := do
   let name := get "vector"
   let rows := get "rows"
   IO.println s!"{name} × {rows}"
-  let fold : Fold := if rows = "s32" then .sumcheck else .values
+  let fold : Fold := if rows = "s32" then .block else .values
   let inst := if name = "keccak8_rec4" then bench8Instance fold
     else if name = "keccak128_rec4_dropped" then Pi2Test.Dropped.dropped
     else referenceInstance fold

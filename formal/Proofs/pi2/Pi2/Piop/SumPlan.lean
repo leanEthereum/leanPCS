@@ -1,6 +1,6 @@
 module
 
-public import Pi2.Piop.ThetaSpec
+public import Pi2.Piop.Cells
 public import Pi2.Piop.FormulaPoly
 public import Pi2.Piop.Values
 import Mathlib.Tactic.Ring
@@ -12,7 +12,7 @@ import Mathlib.Tactic.LinearCombination
 `crates/leanvm/rec/src/pi2/verifier.rs`'s `SumPlan::new` (rows of 32 or more): a group's formula is read as a sum of
 shared atoms — the row's cells, products of two cells (interned by their sorted key), and sums of two earlier atoms (the
 greedy pairing). On the diagonal `p = q = v` **the atoms of every planned group sum, with its constant, to its formula**
-(`planDiag_of`, fork A's `PlanDiag`), the formulas reading their row: `cancelPairs` cancels equal atoms in pairs
+(`planDiag_of`, `PlanDiag`), the formulas reading their row: `cancelPairs` cancels equal atoms in pairs
 (characteristic 2) and leaves them distinct, a pair `(a, b)` replaced by the fresh atom `a + b` keeps every sum.
 -/
 

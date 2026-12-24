@@ -174,7 +174,7 @@ refusal's probability at the cut. -/
 theorem stepR (hd : DeployedClose) (j : Nat) (D : MultiDistinguisher) (N : Nat)
     (hN : (cutR j D 0).QueryCostWithin Rpm.permutationCallCost N
       (fun c rest ↦ ∀ proof, (decR c proof).QueryCostAtMost Rpm.permutationCallCost rest))
-    (hb : ∀ c st w, selR c = some (st, w) → st.resolvedClaim.bytes.length ≤ 2 ^ 80) :
+    (hb : ∀ c st w, selR c = some (st, w) → st.wellFormed = true) :
     Rpm.Pr (Rpm.run (hybR j D 0)) (· = true) ≤
         Rpm.Pr (Rpm.run (hybR (j + 1) D 0)) (· = true) + (gapError N + abortR (cutR j D 0)) ∧
       Rpm.Pr (Rpm.run (hybR (j + 1) D 0)) (· = true) ≤

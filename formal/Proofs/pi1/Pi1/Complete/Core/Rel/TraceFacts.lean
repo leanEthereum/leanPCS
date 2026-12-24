@@ -20,10 +20,10 @@ execution itself.
   (`END_BIT` on `in_16`), `q_flock` the words `qflockOf` builds from the trace;
 * **the public lines**: the memory's limb `k` holds the public input's word `k` at cell `0` and word `k + 2` at cell
   `1` (limb `2`: zero);
-* **the bus balances** (`BusBalanced`): the tuples pushed (each table's push tuples on its active rows, each memory
-  cell's and instruction's initial tuple (count `1`), the initial state `(1, 1)`) are a permutation of the tuples
-  pulled (each table's pull tuples on its active rows, each memory cell's and instruction's final tuple, the final
-  state `(g^(2^logBytecode − 1), 1)`).
+* **the bus balances** (`BusBalanced`), each tuple padded to the bus's sixteen entries: the tuples pushed (each
+  table's push tuples on its active rows, each memory cell's and instruction's initial tuple (count `1`), the initial
+  state `(1, 1)`) are a permutation of the tuples pulled (each table's pull tuples on its active rows, each memory
+  cell's and instruction's final tuple, the final state `(g^(2^logBytecode − 1), 1)`).
 
 The fingerprints of a tuple `u` are `β + Σ_s w_s u_s` (`Spec.Pi1.Prover.fingerprintAt`, `memoryPrint`,
 `bytecodePrint`, `statePrint`), so a balanced bus gives equal products of fingerprints for every `β` and weights.
@@ -82,9 +82,14 @@ def pulledTuples (trace : Trace) (program : KeccakVm.Program) : List (List E) :=
       (fun i ↦ bytecodeTuple program i (trace.bytecodeFinal.getD i 0)) ++
     [stateTuple (gpow (2 ^ trace.shape.logBytecode - 1))]
 
-/-- **The bus balances**: the tuples pushed are a permutation of the tuples pulled. -/
+/-- A tuple as the bus carries it: its sixteen entries, the missing ones zero (a table's tuple has fewer forms than
+the bytecode's sixteen slots; the fingerprints ignore the zeros, `fingerprint_pad16`). -/
+def pad16 (u : List E) : List E := (List.range 16).map fun s ↦ u.getD s 0
+
+/-- **The bus balances**: the tuples pushed are a permutation of the tuples pulled, each as the bus carries it
+(`pad16`). -/
 def BusBalanced (trace : Trace) (program : KeccakVm.Program) : Prop :=
-  (pushedTuples trace program).Perm (pulledTuples trace program)
+  ((pushedTuples trace program).map pad16).Perm ((pulledTuples trace program).map pad16)
 
 /-! ## The facts -/
 

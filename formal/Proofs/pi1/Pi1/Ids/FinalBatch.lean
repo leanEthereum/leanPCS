@@ -126,7 +126,7 @@ theorem doneFits_batch (np : ℕ) (B : Done)
 theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batchV D.shape = 2 * np + 1)
     (pi : Spec.Bytes) (done : Done) (tl : List E) (w1 w2 : Pi1.Sound.Chain.Words)
     (hd : DoneFits (rec4Rounds 7 D.κ nV np) done)
-    (hgood : CountsFit D.shape (sOf pi done).2 ∧ FlockGood D.κ (fdD D.κ done))
+    (hgood : CountsFit D.shape (sOf pi done).2 ∧ FlockGood D.κ (fdD D.κ done) ∧ ValsFit (valsOf D done))
     (hzb : (zb D (fdD D.κ done)).eval (tOf D done) ≠ 0)
     (hnar : ∀ x ∈ done.drop (30 + D.κ), ∃ z, x.2 = [narrowE z]) (htl : tl.length = 3)
     (hzero : (endOf D pi done tl).2 = 0)
@@ -189,13 +189,13 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
       Finset.sum_range_succ, Finset.sum_range_zero, cm, List.getD_cons_zero, List.getD_cons_succ]
     ring
   unfold prod target
-  simp only [hgood.1, hgood.2, and_self, ↓reduceIte]
+  simp only [hgood.1, hgood.2.1, hgood.2.2, and_self, ↓reduceIte]
   rw [(batchState3_full_np _ np _ _ _ rs hvars hrl).2, ← htg]
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, cm, commitments, List.getD_cons_zero,
     List.getD_cons_succ]
   have hM := weightMle_of D fb.batchSmall fb.slotsShort
-  rw [hM _ _ _ _ _ _ pt .c1 hgood.1 hgood.2 hzb hptl, hM _ _ _ _ _ _ pt .c2 hgood.1 hgood.2 hzb hptl,
-    hM _ _ _ _ _ _ pt .setup hgood.1 hgood.2 hzb hptl, hB _ _ hc0, hB _ _ hc1, hB _ _ hc2,
+  rw [hM _ _ _ _ _ _ pt .c1 hgood.1 hgood.2.1 hzb hptl, hM _ _ _ _ _ _ pt .c2 hgood.1 hgood.2.1 hzb hptl,
+    hM _ _ _ _ _ _ pt .setup hgood.1 hgood.2.1 hzb hptl, hB _ _ hc0, hB _ _ hc1, hB _ _ hc2,
     weightBase_of_linear weightAtLinear _ _ pt 10000 _ (by rw [hptl]; exact fb.batchSmall) (limbsSmall_of D.shape fb.batchSmall .c2),
     weightBase_of_linear weightAtLinear _ _ pt 20000 _ (by rw [hptl]; exact fb.batchSmall) (limbsSmall_of D.shape fb.batchSmall .setup)] at *
   rw [← sub_eq_zero, CharTwo.sub_eq_add]

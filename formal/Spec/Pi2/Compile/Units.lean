@@ -261,12 +261,18 @@ def opPolys (op : Op) (ra rb : Array Nat) : Array PolyBuilder := Id.run do
     c := c.modify 2 fun p ↦ (p.quadratic (ra.getD 1 0) (ra.getD 1 0) 1).quadratic (ra.getD 2 0) (ra.getD 2 0) 1
   return c
 
-/-- An ended unit's region: units of 6 roles, slots `6u + l` reading `a` at `6u .. 6u+3`, `b` at `6u+3 .. 6u+6`. -/
+/-- An ended unit's size: 6 roles, or in rows of 32 or more an aligned block of 8 (the block fold's layout: a unit's
+products in one half of the row; `Arith::new`). -/
+def endedSize (w : Nat) : Nat := if w ≥ 32 then 8 else 6
+
+/-- An ended unit's region: units of `s = endedSize w` roles, slots `su + l` reading `a` at `su .. su+3`, `b` at
+`su+3 .. su+6`. -/
 def endedRoles (op : Op) (w : Nat) : Array Layout.Formula := Id.run do
+  let s := endedSize w
   let mut roles := forwards w
-  for u in [0:w / 6] do
-    let ps := opPolys op #[6 * u, 6 * u + 1, 6 * u + 2] #[6 * u + 3, 6 * u + 4, 6 * u + 5]
-    for l in [0:3] do roles := roles.set! (6 * u + l) (expr (ps.getD l {}))
+  for u in [0:w / s] do
+    let ps := opPolys op #[s * u, s * u + 1, s * u + 2] #[s * u + 3, s * u + 4, s * u + 5]
+    for l in [0:3] do roles := roles.set! (s * u + l) (expr (ps.getD l {}))
   return roles
 
 /-- `Arith::new`: `e-mul`, `e-add`, then its `Copies`. -/
@@ -275,7 +281,8 @@ def initArith : BM Unit := do
   let em ← Builder.region "e-mul" (endedRoles .mul w)
   let ea ← Builder.region "e-add" (endedRoles .add w)
   let cu ← copyUnits
-  modify fun s ↦ { s with ended := #[Units.new em 6 (w / 6), Units.new ea 6 (w / 6)], arithCopies := cu }
+  let s := endedSize w
+  modify fun st ↦ { st with ended := #[Units.new em s (w / s), Units.new ea s (w / s)], arithCopies := cu }
 
 /-- **`op(a, b)`** (`b` ignored for a square, `a·a`; `Arith::op`): with `endA`, `a`'s limbs end at the unit, else
 copies of them do. -/

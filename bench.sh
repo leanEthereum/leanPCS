@@ -6,7 +6,7 @@
 #    contract's gas.
 # 2. leanVM by recursion, at XMSS leanXMSS signatures (default 8): the prover's time from leanVM's execution trace to
 #    the recursive proof and its openings, then the contract's gas, in two variants of π2's circuit: 2.a in D8t's rows
-#    of 8 (gas-optimized) and 2.b in S32's rows of 32 with the sumcheck fold (prover-optimized; docs/recursion.md).
+#    of 8 (gas-optimized) and 2.b in S32's rows of 32 with the block fold (prover-optimized; docs/recursion.md).
 #    The trace is written once, by leanVM at commit 9d50c92a3 (the Keccak VM) patched by
 #    crates/leanvm/univariate/src/prover/dump_keccak/apply.sh, and kept in $BENCH_DIR. The gas is measured on the
 #    committed π1 proof at XMSS signatures (crates/leanvm/univariate/tests/vectors/keccak<XMSS>_rec4.txt).

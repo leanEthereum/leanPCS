@@ -5,8 +5,8 @@ public import Spec.Pi2.VerifierSpec
 /-!
 # π2: D8t's verifier view, written out (generated)
 
-`VerifierSpec.of` of D8t's circuit at the reference shape, evaluated (`Pi2.Contract.specIs`, checked by
-`lake exe pi2-contract-check`). Do not edit.
+`VerifierSpec.of` of D8t's circuit at the reference shape, evaluated and written by
+`lake exe pi2-contract-check print d8t`, checked by `lake exe pi2-contract-check`. Do not edit.
 -/
 
 @[expose] public section

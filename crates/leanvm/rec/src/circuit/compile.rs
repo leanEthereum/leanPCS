@@ -65,9 +65,11 @@ const FIT_LOG_N: u8 = 24;
 pub const LOG_WIDTH: u8 = 3;
 
 /// S32's rows: 32 positions ([`super::keccak32::S32`]: one row a slice, 49,152 positions a permutation;
-/// `docs/recursion.md`). π2's circuit in them fits `2^23` positions where D8t's needs `2^24`, for 24 more values at
-/// `t` in the transcript (576 B of calldata). The PIOP is generic in the width; the IV binds it (`Circuit::digest`
-/// hashes `log_row`).
+/// `docs/recursion.md`). π2's circuit in them fits `2^23` positions where D8t's needs `2^24`, for 11 more values at
+/// `t` in the transcript (264 B of calldata: the block fold's 20, `pi2::verifier::Fold::Block`). Every product a
+/// formula reads lies in one half of the row (S32's cells placed so, `E` units aligned blocks of 8), which the block
+/// fold needs. The PIOP is generic in the width; the IV binds it and the layout (`Circuit::digest` hashes `log_row`
+/// and the formulas).
 pub const S32_LOG_WIDTH: u8 = 5;
 
 /// The rows `PI2_ROWS` names for the tests and `bench.sh`: `8` (D8t's, [`LOG_WIDTH`], when unset) or `32` (S32's,

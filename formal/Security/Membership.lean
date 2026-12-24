@@ -20,8 +20,9 @@ Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a cal
   state of the simulator (`ZeroKnowledgeMulti`); bound about `2^-86 + Q · 2^-119`. For well-formed statements
   (`WellFormed`: a key of a PIOP contract with no `piop_key`, as the deployed contract requires).
 * **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
-  gives simulated proofs of well-formed statements of the adversary's choice, for a frame whose check reads no answer
-  from what a simulated proof programmed (`Simulator.fromProof`).
+  gives simulated proofs of statements of the adversary's choice (`Simulable`), for a frame whose check reads no
+  answer from what a simulated proof programmed (`Simulator.fromProof`), the extractor reading the calls made before
+  the check.
 
 The honest prover's coins are uniform words (`uniformDraw`): the deployed prover draws them from ChaCha12 under a
 Keccak-256 key (`Spec.Chacha`), so the deployed prover's zero knowledge rests on ChaCha12's pseudorandomness too.
@@ -348,8 +349,13 @@ def ZeroKnowledgeMulti (simulator : Simulator) : Prop :=
 
 /-! ## Simulation-extractability -/
 
+/-- **A statement simulation-extractability simulates**: well-formed, with a 32-byte `y` and `root`, as the Rust's
+types hold it (`Spec.Membership.Statement.wellFormed`; `Relation` forces both lengths). -/
+def Simulable (statement : Statement) : Prop :=
+  WellFormed statement ∧ statement.y.length = 32 ∧ statement.root.length = 32
+
 /-- **A query of a simulation-extractability adversary**: a query of the model, or a simulated proof of a
-statement of its choice (no witness; answered `none` unless the statement is well-formed). -/
+statement of its choice (no witness; answered `none` unless the statement is `Simulable`). -/
 inductive SeQuery where
   | model (q : Rpm.Query)
   | simulate (statement : Statement)
@@ -375,7 +381,7 @@ abbrev SeAdversary : Type := LeanPcs.Commitment → Rpm.Free SeQuery SeQuery.Ans
 
 /-- **The experiment's state**: the simulator's; its states before and after each simulated proof; every query of the
 model asked outside the simulator (the setup's, the adversary's, the verifier's) with its answer, oldest first, but
-those answered from what a simulated proof programmed; and whether one of the verifier's was. -/
+those answered from what a simulated proof programmed; and whether one of the verifier's was answered so. -/
 structure SeState (simulator : Simulator) where
   sim : simulator.State
   proofs : List (simulator.State × simulator.State)
@@ -395,17 +401,18 @@ def seModel (simulator : Simulator) (q : Rpm.Query) : StateT (SeState simulator)
     else { s with sim := r.2, log := s.log ++ [⟨q, r.1⟩] })) <$> simulator.handle q s.sim
 
 open Classical in
-/-- The adversary's queries: a query of the model by `seModel`; a request of a well-formed statement by the
+/-- The adversary's queries: a query of the model by `seModel`; a request of a `Simulable` statement by the
 simulator's proof, the states before and after it kept; a request of another statement answered `none`. -/
 noncomputable def seAnswer (simulator : Simulator) : (q : SeQuery) → StateT (SeState simulator) Rpm.Coins q.Answer
   | .model q => seModel simulator q
   | .simulate statement => fun s ↦
-    if WellFormed statement then
+    if Simulable statement then
       (fun r ↦ (r.1, { s with sim := r.2, proofs := s.proofs ++ [(s.sim, r.2)] })) <$> simulator.prove s.sim statement
     else pure (none, s)
 
 /-- What the experiment outputs: the frame, the verdict, whether one of the verifier's calls was answered from a
-simulated proof's programming, and the recorded queries (`SeState.log`). -/
+simulated proof's programming, and the queries recorded before the frame is checked (`SeState.log`: the setup's and
+the adversary's). -/
 structure SeOutcome where
   attempt : Frame.Attempt
   accepted : Bool
@@ -413,8 +420,9 @@ structure SeOutcome where
   log : Rpm.Log
 
 /-- **The simulation-extractability experiment**, every call answered by the simulator from its first state: the
-setup, the adversary given the index commitment (its requests answered by the simulator's proofs), then its frame
-checked, whether a call of the check is answered from a simulated proof's programming observed. -/
+setup, the adversary given the index commitment (its requests answered by the simulator's proofs), the recorded
+queries taken (as knowledge soundness's extractor takes them, before the check), then its frame checked, whether a
+call of the check is answered from a simulated proof's programming observed. -/
 noncomputable def seExperiment (simulator : Simulator) (adversary : SeAdversary) : Rpm.Coins SeOutcome :=
   (do
     let (index, _) ← setup.interp (seModel simulator)
@@ -422,10 +430,11 @@ noncomputable def seExperiment (simulator : Simulator) (adversary : SeAdversary)
     | none => return SeOutcome.mk default false false []
     | some index =>
       let attempt ← (adversary index).interp (seAnswer simulator)
+      let log := (← get).log
       modify fun (s : SeState simulator) ↦ { s with touched := false }
       let accepted ← (accepts index attempt).interp (seModel simulator)
       let s ← get
-      return SeOutcome.mk attempt accepted s.touched s.log).run' (SeState.mk simulator.start [] [] false)
+      return SeOutcome.mk attempt accepted s.touched log).run' (SeState.mk simulator.start [] [] false)
 
 /-- **The adversary wins**: its frame is accepted, no call of its check is answered from what a simulated proof
 programmed, and the extractor finds no witness from the recorded queries. A simulated proof, or a frame built on one,
@@ -440,7 +449,7 @@ def seBound (k Q : Nat) : Rat :=
   ksBound (Q + k * proofCalls) + ((Q : Rat) + (k : Rat) * proofCalls + proofCalls) ^ 2 / 2 ^ 508
 
 /-- **Simulation-extractability**, for the extractor `extractor` and the simulator `simulator`: an adversary of at
-most `Q` calls of `π`, `π⁻¹` and `k` requests for simulated proofs of well-formed statements of its choice, every
+most `Q` calls of `π`, `π⁻¹` and `k` requests for simulated proofs of statements of its choice (`Simulable`), every
 call answered by the simulator, wins (`BreaksSimExtractability`: an accepted frame whose check reads nothing a
 simulated proof programmed, from which the extractor finds no witness) with probability at most `seBound k Q`. -/
 def SimExtractable (extractor : Extractor) (simulator : Simulator) : Prop :=

@@ -6,7 +6,7 @@ public import Pi2.Contract.S32
 /-!
 # π2's contracts are its verifiers
 
-For both folds (D8t's fold values, S32's sumcheck), the deployed PIOP contract (`Spec.Evm.run` of its recorded graph)
+For both folds (D8t's fold values, S32's block fold), the deployed PIOP contract (`Spec.Evm.run` of its recorded graph)
 returns, on every calldata, exactly what π2's verifier returns (`Security.Contracts.Pi2ContractIsVerifier`):
 `pi2ContractIsVerifier`. The proof replays the verifier against the graph (`Pi2.Contract.Replay`, evaluated in the
 kernel: `d8t_check`, `s32_check`), and shows the replay simulates the verifier on every calldata
@@ -32,7 +32,7 @@ open Spec Spec.Pi2
 /-- The written-out verifier view of a fold's deployed instance. -/
 def specOf : Fold → VerifierSpec
   | .values => Data.d8tSpec
-  | .sumcheck => Data.s32Spec
+  | .block => Data.s32Spec
 
 /-- **The deployment's evaluated facts**, both folds (`lake exe pi2-contract-check`). -/
 def Pi2Deployed : Prop := ∀ fold, Deployed fold (specOf fold)
@@ -41,7 +41,7 @@ def Pi2Deployed : Prop := ∀ fold, Deployed fold (specOf fold)
 theorem pi2ContractIsVerifier (h : Pi2Deployed) (fold : Fold) : Security.Contracts.Pi2ContractIsVerifier fold :=
   match fold with
   | .values => d8t_contract (h .values)
-  | .sumcheck => s32_contract (h .sumcheck)
+  | .block => s32_contract (h .block)
 
 /-- **The games' verifier is the deployed one**, given that the instance the games build is the deployed one. -/
 theorem pi2ModelIsDeployed (fold : Fold)

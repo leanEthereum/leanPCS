@@ -202,7 +202,7 @@ theorem publicQuotient_exact {lm : ℕ} {memory : List (Array K)} {gs : List E} 
     (by have : (2 : ℕ) ^ 30 + 2 ^ 30 ≤ 2 ^ 32 := by norm_num
         omega)
     (pubNum_vanishes hlines) (by rw [pow_one]; omega)
-    (fun first p hdiv _ hlt ↦ pubPiece_spec hlm30 hsize hdiv hlt)
+    (fun first p _ hdiv _ hlt ↦ pubPiece_spec hlm30 hsize hdiv hlt)
 
 /-! ## On the honest trace -/
 

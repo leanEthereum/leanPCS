@@ -271,15 +271,35 @@ impl WitnessPlan {
     /// stream of `recorded` with `inputs.program_iv`), checked to replay this compilation. Needs the compiler's deep
     /// stack, as `pi2` does; not from inside a `parallel` task (the replay dispatches), as [`WitnessPlan::witness`].
     pub fn compile(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> (Compiled, WitnessPlan) {
-        let (compiled, trace) = pi2_traced(recorded, inputs, log_width);
-        let plan = Self::of(&compiled, trace, recorded, inputs.program_iv);
-        // The plan replays the compilation it was made from (its native permutations are the circuit's).
-        let (witness, public) = plan.witness(inputs);
-        assert!(
-            witness == compiled.finished.witness && public == compiled.public,
-            "the plan replays its compilation"
-        );
+        let (compiled, plan, ()) = Self::compile_with(recorded, inputs, log_width, |_| ());
         (compiled, plan)
+    }
+
+    /// [`WitnessPlan::compile`], with `meanwhile` run on the compilation, on a thread of its own, while its plan is
+    /// made and checked (one thread's work, which nothing else of a per-circuit setup waits for: `pipeline`).
+    pub fn compile_with<T: Send>(
+        recorded: &Recorded,
+        inputs: &Inputs,
+        log_width: u8,
+        meanwhile: impl FnOnce(&Compiled) -> T + Send,
+    ) -> (Compiled, WitnessPlan, T) {
+        let (compiled, trace) = pi2_traced(recorded, inputs, log_width);
+        let (plan, other) = std::thread::scope(|s| {
+            let compiled = &compiled;
+            let other = std::thread::Builder::new()
+                .stack_size(1 << 28)
+                .spawn_scoped(s, move || meanwhile(compiled))
+                .expect("a thread");
+            let plan = Self::of(compiled, trace, recorded, inputs.program_iv);
+            // The plan replays the compilation it was made from (its native permutations are the circuit's).
+            let (witness, public) = plan.witness(inputs);
+            assert!(
+                witness == compiled.finished.witness && public == compiled.public,
+                "the plan replays its compilation"
+            );
+            (plan, other.join().expect("no panic"))
+        });
+        (compiled, plan, other)
     }
 
     /// The plan of `recorded`'s circuit in rows of `2^log_width`, for π1's program IV `program_iv` (compiled on a

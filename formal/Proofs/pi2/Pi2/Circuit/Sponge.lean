@@ -37,7 +37,7 @@ def d8IO (I : D8Inst) : InstIO := ⟨fun l z ↦ I.th 0 (l % 5) z + l / 5, fun l
 
 /-- The interface of an S32 instance. -/
 def s32IO (I : S32Inst) : InstIO :=
-  ⟨fun l z ↦ I.rw 0 z + l, fun l z ↦ I.cq (l / 5) z + 5 * (planeRow (l / 5) z).2 + l % 5, I.planes⟩
+  ⟨fun l z ↦ I.rw 0 z + at32 l, fun l z ↦ I.cq (l / 5) z + at32 (5 * (planeRow (l / 5) z).2 + l % 5), I.planes⟩
 
 /-- **A sound instance**: on a witness holding a state's bits at its inputs, it pushes Keccak-f[1600] of that state at
 its outputs, on the planes made. -/

@@ -125,14 +125,14 @@ theorem cutR_cost (hC : ProofCostR C) (j : Nat) : ∀ (D : MultiDistinguisher) (
       simp only [MultiQuery.callCost, MultiQuery.proofCost]
       omega
 
-/-- A cut's request is in scope: of at most `2^80` bytes. -/
-theorem selR_bounded : ∀ (c : CutR) (st : Statement) (w : Witness), selR c = some (st, w) →
-    st.resolvedClaim.bytes.length ≤ 2 ^ 80
+/-- A cut's request is in scope: its statement well-formed. -/
+theorem selR_wellFormed : ∀ (c : CutR) (st : Statement) (w : Witness), selR c = some (st, w) →
+    st.wellFormed = true
   | .inl _, _, _, h => by simp [selR] at h
   | .inr ⟨(st', w', _), hs⟩, st, w, h => by
     simp only [selR, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact claimBounded _ _ hs.1 hs.2
+    exact Completeness.wellFormed_of_valid (choice := ⟨st', w'⟩) ⟨hs.1, hs.2⟩
 
 /-! ## The chain -/
 
@@ -160,7 +160,7 @@ theorem chainR (hd : DeployedClose) (hC : ProofCostR C) (D : MultiDistinguisher)
   let P : Nat → Rat := fun j ↦ Rpm.Pr (Rpm.run (hybR j D 0)) (· = true)
   let e : Nat → Rat := fun j ↦ gapError (Q + k * C) + abortR (cutR j D 0)
   have hs : ∀ j, P j ≤ P (j + 1) + e j ∧ P (j + 1) ≤ P j + e j := fun j ↦
-    stepR hd j D _ (cutR_cost hC j D 0 Q k hc hp) selR_bounded
+    stepR hd j D _ (cutR_cost hC j D 0 Q k hc hp) selR_wellFormed
   have h0 : P 0 = Rpm.Pr (Rpm.run (D.interp Security.Membership.realAnswer)) (· = true) := by
     simp only [P]; rw [hybR_real 0 D 0 le_rfl]
   have hk : P k = Rpm.Pr (Rpm.run (D.interp maskedAnswer)) (· = true) := by

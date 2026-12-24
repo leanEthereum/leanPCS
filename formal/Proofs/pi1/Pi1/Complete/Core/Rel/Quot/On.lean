@@ -81,7 +81,7 @@ theorem quotientOn_eq (sizes : List ℕ) (base g cap count : ℕ) (piece : ℕ �
 /-- **The prefix's values are the polynomial's** at `ω_(base + i)`, `i < T`. -/
 theorem prefixValues_spec {sizes : List ℕ} {base cap : ℕ} {piece : ℕ → ℕ → Array E} {Qv : ℕ → E}
     (hd : sizes.Pairwise (· > ·)) (hdvd : 2 ^ (ex sizes 0 + 1) ∣ base)
-    (hpiece : ∀ first p, 2 ^ p ∣ first → base ≤ first → first + 2 ^ p ≤ base + T sizes →
+    (hpiece : ∀ first p, p ≤ cap → 2 ^ p ∣ first → base ≤ first → first + 2 ^ p ≤ base + T sizes →
       (piece first p).size = 2 ^ p ∧ ∀ i < 2 ^ p, (piece first p).getD i 0 = Qv (first + i)) :
     (prefixValues sizes base cap piece).size = T sizes ∧
       ∀ i < T sizes, (prefixValues sizes base cap piece).getD i 0 = Qv (base + i) := by
@@ -120,7 +120,7 @@ theorem prefixValues_spec {sizes : List ℕ} {base cap : ℕ} {piece : ℕ → �
       (2 ^ (ex sizes k - min (ex sizes k) cap)) _ fun jj hjj ↦ by
         have hjj' : jj * 2 ^ min (ex sizes k) cap + 2 ^ min (ex sizes k) cap ≤ 2 ^ ex sizes k := by
           rw [← hsplit, ← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hjj
-        refine hpiece _ _ (Nat.dvd_add ((Nat.pow_dvd_pow 2 hp).trans hdv) (Nat.dvd_mul_left _ _)) (by omega) ?_
+        refine hpiece _ _ (min_le_right _ _) (Nat.dvd_add ((Nat.pow_dvd_pow 2 hp).trans hdv) (Nat.dvd_mul_left _ _)) (by omega) ?_
         omega
     rw [hs, hsplit] at hs' hhi
     refine ⟨by rw [hs', hs1], fun i hi ↦ ?_⟩
@@ -137,14 +137,15 @@ theorem quotientOn_exact {sizes : List ℕ} {base g cap count : ℕ} {piece : �
     (hd : sizes.Pairwise (· > ·)) (hsmall : ∀ j < sizes.length, ex sizes j < basisSize)
     (hdvd : 2 ^ (ex sizes 0 + 1) ∣ base) (hg : 2 ^ g ∣ base + T sizes)
     (hfits : base + T sizes + 2 ^ g ≤ 2 ^ basisSize) (hcount : count ≤ T sizes) (hq : ∀ a, count ≤ a → q a = 0)
-    (hpiece : ∀ first p, 2 ^ p ∣ first → base ≤ first → first + 2 ^ p ≤ base + T sizes + 2 ^ g →
+    (hgcap : g ≤ cap)
+    (hpiece : ∀ first p, p ≤ cap → 2 ^ p ∣ first → base ≤ first → first + 2 ^ p ≤ base + T sizes + 2 ^ g →
       (piece first p).size = 2 ^ p ∧
         ∀ i < 2 ^ p, (piece first p).getD i 0 = (nov 0 basisSize q).eval (ofK (point (first + i)))) :
     (quotientOn sizes base g cap count piece).novel = Array.ofFn (n := T sizes) (fun a ↦ q a.val) ∧
       (quotientOn sizes base g cap count piece).holds = true ∧ (quotientOn sizes base g cap count piece).fits = true := by
   have hT2 : T sizes ≤ 2 ^ basisSize := by have := Nat.one_le_two_pow (n := g); omega
   obtain ⟨hvs, hvg⟩ := prefixValues_spec (cap := cap) (Qv := fun x ↦ (nov 0 basisSize q).eval (ofK (point x))) hd hdvd
-    (fun first p h1 h2 h3 ↦ hpiece first p h1 h2 (by omega))
+    (fun first p h0 h1 h2 h3 ↦ hpiece first p h0 h1 h2 (by omega))
   have hyp : Hyp sizes base q := ⟨hd, hsmall, hdvd, by omega, fun a ha ↦ hq a (by omega)⟩
   have hnovel := interpolatePrefix_eq hyp _ hvs fun i hi ↦ hvg i hi
   rw [quotientOn_eq]
@@ -169,7 +170,7 @@ theorem quotientOn_exact {sizes : List ℕ} {base g cap count : ℕ} {piece : �
   have hcheck : (valuesOnE m (Array.ofFn (n := 2 ^ m) fun i ↦
       (Array.ofFn (n := T sizes) fun a ↦ q a.val).getD i.val 0) (base + T sizes) g ==
       piece (base + T sizes) g) = true := by
-    obtain ⟨hps, hpg⟩ := hpiece (base + T sizes) g hg (by omega) le_rfl
+    obtain ⟨hps, hpg⟩ := hpiece (base + T sizes) g hgcap hg (by omega) le_rfl
     rw [beq_iff_eq]
     apply Array.ext
     · rw [hps]

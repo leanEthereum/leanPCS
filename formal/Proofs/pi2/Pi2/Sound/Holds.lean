@@ -8,12 +8,12 @@ public import Pi2.Sound.S32
 `Checks fold cells`: what π2's algebra takes of the instances of a fold, at every π1 setup commitment (the model's is
 random; the deployed one is `Spec.Pi1.Data.setupReference`): their `Facts` (the circuit's shape and sizes, `σ`'s points
 on `V_m` from the setup's words), their structure (fold, rows, positions, three claim hashes, π1's claims all
-hashed), and **the circuit part** (`CircuitSound`): π2's relation with every public term on `W`'s polynomial, at the
+hashed, the block fold's view block-diagonal), and **the circuit part** (`CircuitSound`): π2's relation with every public term on `W`'s polynomial, at the
 public scalars of a 32-byte public input and three 40-byte claim hashes, makes π1's recorded graph accept the public
 input and the stream `W`'s positions hold (at `cells`), with three claims of those hashes.
 
 **`algebra_holds`**: `Checks fold cells` gives `Algebra fold cells badSets`: the bad sets' sizes (`Pi2.Sound.Good`),
-D8t's chain (`values_satAll`) and S32's (`sumcheck_satAll`) to the relation, then the circuit part.
+D8t's chain (`values_satAll`) and S32's (`block_satAll`) to the relation, then the circuit part.
 -/
 
 @[expose] public section
@@ -44,10 +44,8 @@ structure Checks (fold : Spec.Pi2.Fold) (cells : StreamCells) : Prop where
   logN : ∀ d ∈ deployments fold, ∀ st, (instanceAt d st).circuit.logN = foldLogN fold
   reads : ∀ d ∈ deployments fold, ∀ st, (instanceAt d st).spec.reads = [.hash, .hash, .hash]
   calls : ∀ d ∈ deployments fold, ∀ st, (instanceAt d st).pi1Calls = []
+  blockDiag : fold = .block → ∀ d ∈ deployments fold, ∀ st, (instanceAt d st).spec.blockDiagonal = true
   circuit : ∀ d ∈ deployments fold, ∀ st, CircuitSound d st (cells d st.pi1)
-
-theorem roundsPure_eq (vars : ℕ) (first : List E) (msgs : List (E × E)) (xs : List E) :
-    roundsPure vars first msgs xs = partialState vars first msgs xs vars := rfl
 
 /-- **π2's algebra holds**, given the checks. -/
 theorem algebra_holds {fold : Spec.Pi2.Fold} {cells : StreamCells} (h : Checks fold cells) :
@@ -62,20 +60,19 @@ theorem algebra_holds {fold : Spec.Pi2.Fold} {cells : StreamCells} (h : Checks f
   card_t := card_t
   card_rho := card_rho
   card_x := card_x
+  card_rhoBlock := card_rhoBlock
   values := by
     intro hfold d hd st P head a sigmaT rho W Q hP hlen hh40 hsc _ _ hall hW hS hQ h1 h2 h3 h4
     have hsat := values_satAll (instanceAt d st) (h.facts d hd st)
       (by rw [h.logRow d hd st, hfold]; decide) head a sigmaT rho W Q hall hW hS hQ h1 h2 h3 h4
     rw [hsc] at hsat
     exact h.circuit d hd st W P head.hashes hP hlen hh40 hsat
-  sumcheck := by
-    intro hfold d hd st P head first msgs xs g1 g2 red W Q hP hlen hh40 hsc _ _ _ _ htail hW1 hW2 hS hQ h1 h2 h3 hx
+  block := by
+    intro hfold d hd st P head c x b rho red W Q hP hlen hh40 hsc _ htail hW hS hQ h1 h2 h3 h4 h5
     have hrow := h.logRow d hd st
     rw [hfold] at hrow
-    rw [hfold, roundsPure_eq] at htail
-    rw [hfold] at hx
-    have hsat := sumcheck_satAll (instanceAt d st) (h.facts d hd st) (by rw [hrow]; decide) head first msgs xs g1
-      g2 red W Q (by rw [hrow]; exact htail) hW1 hW2 hS hQ h1 h2 h3 (by rw [hrow]; exact hx)
+    have hsat := block_satAll (instanceAt d st) (h.facts d hd st) (by rw [hrow]; decide)
+      (h.blockDiag hfold d hd st) head c x b rho red W Q htail hW hS hQ h1 h2 h3 h4 h5
     rw [hsc] at hsat
     exact h.circuit d hd st W P head.hashes hP hlen hh40 hsat
 

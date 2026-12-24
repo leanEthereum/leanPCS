@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! π2's instances as `formal/Spec/Pi2` states them (`Spec.Pi2.Instance`), and the real proofs its differential runner
 //! replays (`lake exe pi2-differential`), for π1-rec4 (`leanvm_rec::PI1`) in both row widths: D8t's rows of 8 (the fold
-//! values) and S32's rows of 32 (the sumcheck fold).
+//! values) and S32's rows of 32 (the block fold).
 //!
 //! - `pi2_data_lean_is_current`: the checked-in `formal/Spec/Pi2/Data/{D8tCircuit,S32Circuit,Setup}.lean` are what
 //!   [`render_circuits`] and [`render_setup`] write now: each instance's adapted circuit (`pi2::adapt`: its formulas,

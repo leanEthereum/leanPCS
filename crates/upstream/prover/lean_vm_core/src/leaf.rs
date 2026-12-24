@@ -589,27 +589,35 @@ impl<'a> LeafWindows<'a> {
             let (start, end) = (at.max(window.start), (at + len).min(window.end).min(lens[side]));
             (start < end).then(|| (start - at, start - window.start, end - start))
         };
-        parallel::for_each(tasks.len(), |task| {
-            let (group, ref rows) = tasks[task];
+        // One task a chunk of a group's rows with leaves in the window: a window holds the leaves of a few of the
+        // plan's tasks, and a task a thread would leave the others idle. [Changed here.]
+        let chunks: Vec<(usize, usize, usize)> = (tasks.iter())
+            .flat_map(|(group, rows)| {
+                let members = &groups[*group];
+                let len = CHUNK.min(rows.len());
+                (rows.clone().step_by(CHUNK))
+                    .filter(move |&z0| members.iter().any(|blk| clip(blk.side, blk.offset + z0, len).is_some()))
+                    .map(move |z0| (*group, z0, len))
+            })
+            .collect();
+        parallel::for_each(chunks.len(), |chunk| {
+            let (group, z0, len) = chunks[chunk];
             let group = &groups[group];
             let mut stage = [MaybeUninit::uninit(); CHUNK];
+            // The blocks with leaves in the window, and each block an `onto` one so wanted adds onto.
             let mut wanted = vec![false; group.len()];
-            for z0 in rows.clone().step_by(CHUNK) {
-                let len = CHUNK.min(rows.len());
-                // The blocks with leaves in the window, and each block an `onto` one so wanted adds onto.
-                let mut onto_wanted = false;
-                for (i, blk) in group.iter().enumerate().rev() {
-                    wanted[i] = onto_wanted || clip(blk.side, blk.offset + z0, len).is_some();
-                    onto_wanted = wanted[i] && blk.onto;
-                }
-                for (blk, _) in group.iter().zip(&wanted).filter(|(_, wanted)| **wanted) {
-                    // SAFETY: a group's first block is not `onto`, and an `onto` block wanted has its predecessor
-                    // wanted, filled just before into `stage`.
-                    let leaves = unsafe { blk.fill(z0, &mut stage[..len], cols) };
-                    if let Some((from, to, n)) = clip(blk.side, blk.offset + z0, len) {
-                        // SAFETY: blocks tile each side's leaves disjointly, and a chunk of a block is one task's.
-                        unsafe { ptrs[blk.side].slice(to, n) }.write_copy_of_slice(&leaves[from..from + n]);
-                    }
+            let mut onto_wanted = false;
+            for (i, blk) in group.iter().enumerate().rev() {
+                wanted[i] = onto_wanted || clip(blk.side, blk.offset + z0, len).is_some();
+                onto_wanted = wanted[i] && blk.onto;
+            }
+            for (blk, _) in group.iter().zip(&wanted).filter(|(_, wanted)| **wanted) {
+                // SAFETY: a group's first block is not `onto`, and an `onto` block wanted has its predecessor
+                // wanted, filled just before into `stage`.
+                let leaves = unsafe { blk.fill(z0, &mut stage[..len], cols) };
+                if let Some((from, to, n)) = clip(blk.side, blk.offset + z0, len) {
+                    // SAFETY: blocks tile each side's leaves disjointly, and a chunk of a block is one task's.
+                    unsafe { ptrs[blk.side].slice(to, n) }.write_copy_of_slice(&leaves[from..from + n]);
                 }
             }
         });
@@ -931,7 +939,7 @@ pub(crate) fn prove_balance(
     let sides = sides(blocks, lays, &w, &count_w, beta);
     // All three trees run as ONE RLC-batched GKR (equal μ: push/pull match
     // block-for-block, count is padded), so every claim lands on ONE point ζ.
-    let windows = pcs::whir::low_memory().then(|| LeafWindows::new(sides, cols, &public));
+    let windows = (pcs::whir::memory() == pcs::whir::Memory::Low).then(|| LeafWindows::new(sides, cols, &public));
     let bus_gkr = match windows {
         Some(windows) if crate::log2_ceil_usize(windows.lens()[0]) >= gkr::Rebuilt::MIN_MU => {
             // The low-memory mode keeps no leaf level, the bus's largest.

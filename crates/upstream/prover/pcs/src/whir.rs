@@ -34,7 +34,7 @@ use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
 use std::ops::Deref;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use verifier::{INITIAL_FOLDING_FACTOR, QUERY_GRINDING_BITS, WhirConfig};
 
@@ -153,8 +153,8 @@ impl<'a, const N: usize, H> From<&'a ProverData<N, H>> for Oracle<'a, N, H> {
     }
 }
 
-/// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes. With
-/// [`set_low_memory`] on, none is kept, on every target.
+/// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes. In [`Memory::Medium`]
+/// and [`Memory::Low`], none is kept, on every target.
 ///
 /// - Up to it, the commit keeps the codeword before its deep layers: its size adds to the peak memory, and it saves
 ///   the opening a rebuild from the stack and the encode a second stage fill.
@@ -162,25 +162,51 @@ impl<'a, const N: usize, H> From<&'a ProverData<N, H>> for Oracle<'a, N, H> {
 ///   the commit keeps none and encodes half of the cosets at a time; otherwise it keeps them as below.
 const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 32;
 
-static LOW_MEMORY: AtomicBool = AtomicBool::new(false);
-
-/// The pieces [`commit`] encodes each coset of the L0 codeword in when [`set_low_memory`] is on: a coset at a time in
-/// halves, not one coset, as [`CommitOptions::parts`] says.
-const LOW_MEMORY_PARTS: usize = 2;
-
-/// Sets whether proofs trade time for a lower peak memory: commits keep no codeword where the opening can rebuild the
-/// rows its queries read (level 0's, and the deeper levels' of [`stack_open::open_batch_mixed_whir_stacked`]),
-/// [`commit`] encodes level 0 in [`LOW_MEMORY_PARTS`] pieces a coset, and the callers that read [`low_memory`] do as
-/// they say. The same proofs.
-///
-/// [`stack_open::open_batch_mixed_whir_stacked`]: crate::stack_open::open_batch_mixed_whir_stacked
-pub fn set_low_memory(on: bool) {
-    LOW_MEMORY.store(on, Ordering::Relaxed);
+/// How much memory proofs may take: each mode trades proving time for a lower peak, the same proofs. [Added here.]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Memory {
+    /// The fastest: level 0's codeword kept (up to 4 GiB), and every other.
+    Full,
+    /// Level 0 as [`Memory::Low`] does it, its codeword not kept and encoded in [`LOW_MEMORY_PARTS`] pieces a coset;
+    /// the deeper levels' codewords and the callers' tables kept, as [`Memory::Full`] keeps them.
+    Medium,
+    /// The lowest peak: no codeword kept where an opening can rebuild the rows its queries read (level 0's, and the
+    /// deeper levels' of [`stack_open::open_batch_mixed_whir_stacked`]), level 0 encoded in [`LOW_MEMORY_PARTS`] pieces
+    /// a coset, and the callers that read [`memory`] keeping less too (`lean_vm_core`'s bus: no leaf level).
+    ///
+    /// [`stack_open::open_batch_mixed_whir_stacked`]: crate::stack_open::open_batch_mixed_whir_stacked
+    Low,
 }
 
-/// Whether [`set_low_memory`] is on.
+static MEMORY: AtomicU8 = AtomicU8::new(Memory::Full as u8);
+
+/// The pieces [`commit`] encodes each coset of the L0 codeword in when [`low_memory`]: a coset at a time in halves,
+/// not one coset, as [`CommitOptions::parts`] says.
+const LOW_MEMORY_PARTS: usize = 2;
+
+/// Sets the memory mode of the proofs that follow, the process's. The same proofs in every mode.
+pub fn set_memory(memory: Memory) {
+    MEMORY.store(memory as u8, Ordering::Relaxed);
+}
+
+/// The memory mode [`set_memory`] set, [`Memory::Full`] by default.
+pub fn memory() -> Memory {
+    match MEMORY.load(Ordering::Relaxed) {
+        0 => Memory::Full,
+        1 => Memory::Medium,
+        _ => Memory::Low,
+    }
+}
+
+/// [`set_memory`] of [`Memory::Low`] if `on`, else [`Memory::Full`]: whether proofs trade time for a lower peak memory.
+pub fn set_low_memory(on: bool) {
+    set_memory(if on { Memory::Low } else { Memory::Full });
+}
+
+/// Whether level 0's commitment keeps no codeword and is encoded in [`LOW_MEMORY_PARTS`] pieces a coset: in
+/// [`Memory::Medium`] and [`Memory::Low`].
 pub fn low_memory() -> bool {
-    LOW_MEMORY.load(Ordering::Relaxed)
+    memory() != Memory::Full
 }
 
 /// Commit to the `F64` message of a `2^log_n`-word witness: the message is its
@@ -256,10 +282,9 @@ pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
         options.parts == 1 || !options.keep_codeword,
         "parts only for a commitment that keeps no codeword"
     );
-    let max_keep = match (options.keep_codeword, LOW_MEMORY.load(Ordering::Relaxed)) {
-        (false, _) => None,
+    let max_keep = match (options.keep_codeword, low_memory()) {
+        (false, _) | (true, true) => None,
         (true, false) => Some(KEEP_CODEWORD_MAX_BYTES),
-        (true, true) => None,
     };
     commit_keeping(message, options.shapes, options.parts, log_n, log_inv_rate, max_keep)
 }

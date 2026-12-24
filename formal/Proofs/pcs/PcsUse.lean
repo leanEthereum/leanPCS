@@ -10,6 +10,8 @@ public import PcsUse.Fs
 public import PcsUse.Stable
 public import PcsUse.Sponge
 public import PcsUse.Prefix
+public import PcsUse.Repeat
+public import PcsUse.Couple
 public import PcsUse.FrameRpm
 public import PcsUse.Complete
 public import PcsUse.Claim
@@ -17,6 +19,9 @@ public import PcsUse.Games
 public import PcsUse.Zk.Layouts
 public import PcsUse.Zk.Instance
 public import PcsUse.Cost
+public import PcsUse.RawFresh
+public import PcsUse.Agree
+public import PcsUse.FoldChal
 
 /-!
 # PcsUse

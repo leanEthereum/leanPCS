@@ -16,8 +16,10 @@
 use std::time::Instant;
 
 use aggregation::{AggregateClaims, AggregateProof, OutputClaims, aggregate, unified_guest};
+pub use dispatch::Memory;
 use dispatch::TieredProver;
-use lean_pcs_verifier::{PcsClaim, STATEMENT_BYTES, statement as statement_of, verify};
+pub use lean_pcs_verifier::PcsClaim;
+use lean_pcs_verifier::{STATEMENT_BYTES, statement as statement_of, verify};
 /// The least rate exponent, the default.
 pub use verifier::MIN_LOG_INV_RATE;
 
@@ -28,6 +30,53 @@ fn setup(threads: usize) {
     unified_guest();
 }
 
+/// leanVM's thread pool (`threads` threads, 0: leanVM's count) and tier, without the guest ([`compile_guest`]).
+pub fn init(threads: usize) {
+    TieredProver::set_num_threads(threads);
+    TieredProver::init();
+}
+
+/// The guest compiled, once a process: one thread's work, on any thread, which a process that proves once can run
+/// while it makes the openings (`mobile/e2e`).
+pub fn compile_guest() {
+    unified_guest();
+}
+
+/// One node's proof of statements.
+pub struct Proved {
+    pub claims: AggregateClaims,
+    pub proof: AggregateProof,
+}
+
+/// One node of leanVM's `aggregation::aggregate` on `statements`, each its claims with their openings in its order
+/// (no signatures, no children), at the rate exponent `rate`, in the memory mode `memory` (the same proof in each).
+/// The openings are not checked first (the guest's execution fails on a false one). Panics if leanVM refuses.
+pub fn prove(statements: &[Vec<(PcsClaim, Vec<u8>)>], memory: Memory, rate: usize) -> Proved {
+    TieredProver::set_memory(memory);
+    let (claims, proof, _) = aggregate(&[], vec![], vec![], statements.to_vec(), None, OutputClaims::All, rate)
+        .unwrap_or_else(|e| panic!("leanVM refuses to aggregate: {e}"));
+    Proved { claims, proof }
+}
+
+impl Proved {
+    pub fn bytes(&self) -> Vec<u8> {
+        self.proof.to_bytes()
+    }
+
+    /// The Keccak-256 of the proof, in hex.
+    pub fn print(&self) -> String {
+        hex(&keccak256::hash(&self.bytes()))
+    }
+
+    /// Whether the proof verifies and attests exactly `statements`.
+    pub fn proves(&self, statements: &[[u8; STATEMENT_BYTES]]) -> bool {
+        let mut wanted = statements.to_vec();
+        wanted.sort_unstable();
+        wanted.dedup();
+        self.claims.lean_pcs == wanted && self.proof.verify(&self.claims)
+    }
+}
+
 /// A statement file's contents: the statement, and its claims with their openings, in its order.
 struct Statement {
     statement: [u8; STATEMENT_BYTES],
@@ -35,8 +84,9 @@ struct Statement {
 }
 
 /// Reads and checks a statement file: each claim well-formed and its opening accepted by leanVM's verifier, the
-/// statement leanVM's of the claims. Panics, saying why, otherwise.
-fn read(path: &str) -> Statement {
+/// statement leanVM's of the claims. Panics, saying why, otherwise. With `keep`, only those openings, in that order,
+/// under their own statement (a measurement: what a statement of fewer claims costs to aggregate).
+fn read(path: &str, keep: Option<&[usize]>) -> Statement {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let mut rest = &bytes[..];
     let statement: [u8; STATEMENT_BYTES] = take(&mut rest, STATEMENT_BYTES, path).try_into().expect("40 bytes");
@@ -61,7 +111,15 @@ fn read(path: &str) -> Statement {
         Some(statement),
         "{path}: leanVM's statement of the claims is not the file's"
     );
-    Statement { statement, opened }
+    match keep {
+        None => Statement { statement, opened },
+        Some(keep) => {
+            let opened: Vec<_> = keep.iter().map(|&i| opened[i].clone()).collect();
+            let claims: Vec<PcsClaim> = opened.iter().map(|(c, _)| c.clone()).collect();
+            let statement = statement_of(&claims).unwrap_or_else(|| panic!("{path}: 1 to 16 openings kept"));
+            Statement { statement, opened }
+        }
+    }
 }
 
 /// The next `n` bytes of `rest`.
@@ -82,7 +140,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// The process's peak resident memory, in bytes.
-fn peak_rss() -> u64 {
+pub fn peak_rss() -> u64 {
     // SAFETY: `getrusage` writes only into the zeroed `rusage` it is given.
     let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
     unsafe { libc::getrusage(libc::RUSAGE_SELF, &raw mut usage) };
@@ -97,21 +155,25 @@ fn median(mut x: Vec<f64>) -> f64 {
 }
 
 /// Aggregates the statement `files` in one node: `repeat` proofs after a first, cold one, on `threads` threads
-/// (0: leanVM's count; the first call fixes it), at the rate exponent `rate`, in leanVM's low-memory mode if
-/// `low_memory`. Each line of the report goes to `emit`; returns the last, the summary. Panics, saying why, if a file
-/// is not well-formed, an opening is rejected, or the proof does not verify.
+/// (0: leanVM's count; the first call fixes it), at the rate exponent `rate`, in the memory mode `memory` (the same
+/// proof in each). With `keep`, only those openings of each file, under their own statement. Each line of the report
+/// goes to `emit`; returns the last, the summary. Panics, saying why, if a file is not well-formed, an opening is
+/// rejected, or the proof does not verify. `BENCH_TRACING` set prints the last proof's trace tree.
 pub fn run(
     files: &[String],
     threads: usize,
     repeat: usize,
-    low_memory: bool,
+    memory: Memory,
     rate: usize,
+    keep: Option<&[usize]>,
     emit: &mut dyn FnMut(&str),
 ) -> String {
-    let statements: Vec<Statement> = files.iter().map(|f| read(f)).collect();
+    let statements: Vec<Statement> = files.iter().map(|f| read(f, keep)).collect();
     for (file, s) in files.iter().zip(&statements) {
+        let sizes: Vec<usize> = s.opened.iter().map(|(c, _)| c.n()).collect();
         emit(&format!(
-            "{file}: {} openings ({} B), statement {} = leanVM's, every opening accepted by leanVM's verifier",
+            "{file}: {} openings ({} B; {sizes:?} variables), statement {} = leanVM's, every opening accepted by \
+             leanVM's verifier",
             s.opened.len(),
             s.opened.iter().map(|(_, o)| o.len()).sum::<usize>(),
             hex(&s.statement)
@@ -124,9 +186,9 @@ pub fn run(
 
     let clock = Instant::now();
     setup(threads);
-    TieredProver::set_low_memory(low_memory);
+    TieredProver::set_memory(memory);
     emit(&format!(
-        "setup ({threads} threads asked, 0 for leanVM's count; low memory {low_memory}; log inverse rate {rate}): {:.2} s, \
+        "setup ({threads} threads asked, 0 for leanVM's count; memory {memory:?}; log inverse rate {rate}): {:.2} s, \
          peak RSS {:.2} GB",
         clock.elapsed().as_secs_f64(),
         peak_rss() as f64 / 1e9
@@ -134,15 +196,27 @@ pub fn run(
 
     let mut times = Vec::new();
     let mut last: Option<(AggregateClaims, AggregateProof)> = None;
+    bench_harness::init_tracing_from_env();
     for pass in 0..=repeat {
+        // The trace tree of the last proof only.
+        let _quiet = (pass < repeat).then(bench_harness::suppress_tracing);
         let clock = Instant::now();
-        let (claims, proof, _) = aggregate(&[], vec![], vec![], raw.clone(), None, OutputClaims::All, rate)
+        let (claims, proof, stats) = aggregate(&[], vec![], vec![], raw.clone(), None, OutputClaims::All, rate)
             .unwrap_or_else(|e| panic!("leanVM refuses to aggregate: {e}"));
         let secs = clock.elapsed().as_secs_f64();
         emit(&format!(
             "  proof {pass}{}: {secs:.3} s",
             if pass == 0 { " (cold)" } else { "" }
         ));
+        if pass == 0 {
+            emit(&format!(
+                "  the guest: {} cycles, rows {:?} ({:?}), {} words committed",
+                stats.cycles,
+                stats.table_heights,
+                isa::Stats::TABLES,
+                stats.total_committed,
+            ));
+        }
         if pass > 0 {
             times.push(secs);
         }
