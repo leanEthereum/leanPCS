@@ -114,21 +114,29 @@ theorem tableLeafCount_lt {o r : ℕ} (ho : o < nTables) :
   have h64 : 64 * (n - 1) + n ≤ 64 * n + n - 64 := by omega
   omega
 
-/-- **A table block's relation holds.** -/
-theorem table_rel (hFA : flushesAgree = true) (hF : TraceFacts trace program publicInput)
-    (hH : HeapFacts trace program (eqTableE (busSquares c 4)) beta heap) {b : Block} {i : ℕ}
-    (hbi : (b, i) ∈ trace.shape.heap.blocks.zipIdx) {o : ℕ} (hk : b.leaves = .table o) (U : UsedFacts trace b)
-    (t : E) :
-    RelationHolds (hst trace program (c2At trace program c beta gamma heap))
-      (blockRel trace.shape.heap.h (activeOf trace t) (digitsAt trace.shape t)
-        (mOf trace program c beta gamma t heap) (b, i)) := by
+/-- **A table leaf's count has at most `r + 6` bits**: fewer than `t`'s digits, and at most `36` at a level `r ≤ 25`. -/
+theorem tableLeafCount_log2 (shape : Shape) {o r : ℕ} (ho : o < nTables) (hr : r ≤ shape.constraintVars)
+    (h25 : r ≤ 25) :
+    Nat.log2 (tableLeafCount (tables.getD o default) r) < tDigits shape ∧
+      Nat.log2 (tableLeafCount (tables.getD o default) r) + 1 ≤ 36 := by
+  have hcv := constraintVars_lt_tDigits shape
+  have hlog : Nat.log2 (tableLeafCount (tables.getD o default) r) < r + 6 := by
+    by_cases h0 : tableLeafCount (tables.getD o default) r = 0
+    · rw [h0, Nat.log2_zero]; omega
+    · exact log2_lt_of_lt h0 (tableLeafCount_lt ho)
+  omega
+
+/-- **A table block's rows**: the block's level is its table's height `log2Ceil rows`, `rows` its row count, with
+`2^(r-1) < rows ≤ 2^r`. -/
+theorem table_block_rows (hF : TraceFacts trace program publicInput) {b : Block} {o : ℕ}
+    (hbm : b ∈ trace.shape.heap.blocks) (hk : b.leaves = .table o) (U : UsedFacts trace b) :
+    ∃ rows, trace.shape.tableRows[o]? = some rows ∧ trace.shape.heights.getD o 0 = log2Ceil rows ∧
+      trace.shape.tableRows.getD o 0 = rows ∧ b.r = trace.shape.heights.getD o 0 ∧ rows ≤ 2 ^ b.r ∧
+      ∀ t', b.leaves = .table t' →
+        2 ^ (b.r - 1) < trace.shape.tableRows.getD t' 0 ∧ trace.shape.tableRows.getD t' 0 ≤ 2 ^ b.r := by
   have hu : b.leaves ≠ .unused := by rw [hk]; simp
-  have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
   obtain ⟨hr, htl⟩ := block_r hF.valid hbm hu
-  have ho : o < nTables := htl o hk
-  have ho6 : o < 6 := ho
   have hr' : b.r = trace.shape.heights.getD o 0 := by rw [hr, hk]; rfl
-  -- the row count
   obtain ⟨rows, hro⟩ : ∃ rows, trace.shape.tableRows[o]? = some rows := by
     rcases hv : trace.shape.tableRows[o]? with _ | rows
     · exfalso
@@ -139,16 +147,27 @@ theorem table_rel (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
   have hh : trace.shape.heights.getD o 0 = log2Ceil rows := by
     unfold Shape.heights; rw [List.getD_eq_getElem?_getD, List.getElem?_map, hro]; rfl
   have hrw : trace.shape.tableRows.getD o 0 = rows := by rw [List.getD_eq_getElem?_getD, hro]; rfl
-  have hrle : rows ≤ 2 ^ b.r := by rw [hr', ← hrw]; exact hF.rows_le o ho
-  have hrows : ∀ t', b.leaves = .table t' →
-      2 ^ (b.r - 1) < trace.shape.tableRows.getD t' 0 ∧ trace.shape.tableRows.getD t' 0 ≤ 2 ^ b.r := by
-    intro t' ht'
-    rw [hk] at ht'
-    cases ht'
-    rw [hrw]
-    refine ⟨?_, hrle⟩
-    rw [hr', hh]
-    exact two_pow_pred_lt (by rw [← hh, ← hr']; have := U.hr2; omega)
+  have hrle : rows ≤ 2 ^ b.r := by rw [hr', ← hrw]; exact hF.rows_le o (htl o hk)
+  refine ⟨rows, hro, hh, hrw, hr', hrle, fun t' ht' ↦ ?_⟩
+  rw [hk] at ht'
+  cases ht'
+  rw [hrw]
+  refine ⟨?_, hrle⟩
+  rw [hr', hh]
+  exact two_pow_pred_lt (by rw [← hh, ← hr']; have := U.hr2; omega)
+
+/-- **A table block's relation holds.** -/
+theorem table_rel (hFA : flushesAgree = true) (hF : TraceFacts trace program publicInput)
+    (hH : HeapFacts trace program (eqTableE (busSquares c 4)) beta heap) {b : Block} {i : ℕ}
+    (hbi : (b, i) ∈ trace.shape.heap.blocks.zipIdx) {o : ℕ} (hk : b.leaves = .table o) (U : UsedFacts trace b)
+    (t : E) :
+    RelationHolds (hst trace program (c2At trace program c beta gamma heap))
+      (blockRel trace.shape.heap.h (activeOf trace t) (digitsAt trace.shape t)
+        (mOf trace program c beta gamma t heap) (b, i)) := by
+  have hu : b.leaves ≠ .unused := by rw [hk]; simp
+  have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
+  have ho : o < nTables := (block_r hF.valid hbm hu).2 o hk
+  obtain ⟨rows, hro, hh, hrw, hr', hrle, hrows⟩ := table_block_rows hF hbm hk U
   have hhon := leafQuotOf_honest hF.valid hH hbm hu U.hr2 U.hr25 hrows
   have hcnt : (c2Leaf trace program (busSquares c 4) beta heap b).count =
       tableLeafCount (tables.getD o default) b.r := by
@@ -160,19 +179,10 @@ theorem table_rel (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
           (activeOf trace t)[o]! * (activeOf trace t)[o]!,
         tableLeafCount (tables.getD o default) b.r, (digitsAt trace.shape t)[b.r]! * (activeOf trace t)[o]!) := by
     simp only [leafData, hk]
-  have hlt := tableLeafCount_lt (r := b.r) ho
-  have hcv := constraintVars_lt_tDigits trace.shape
-  have hrcv : b.r ≤ trace.shape.constraintVars := by rw [hr']; exact height_le_constraintVars trace.shape o
-  have hd : tDigits trace.shape = max trace.shape.heap.h (trace.shape.constraintVars + 4) + 2 := rfl
-  have hlog : Nat.log2 (tableLeafCount (tables.getD o default) b.r) < b.r + 6 := by
-    by_cases h0 : tableLeafCount (tables.getD o default) b.r = 0
-    · rw [h0, Nat.log2_zero]; omega
-    · exact log2_lt_of_lt h0 hlt
-  have hlog' : Nat.log2 (c2Leaf trace program (busSquares c 4) beta heap b).count < tDigits trace.shape := by
-    rw [hcnt]; omega
-  have h36 : Nat.log2 (c2Leaf trace program (busSquares c 4) beta heap b).count + 1 ≤ 36 := by
-    rw [hcnt]; have := U.hr25; omega
-  refine used_of_alg hH hbi hu U t hhon.2.1 hhon.2.2 (by rw [hld, hcnt]) hlog' h36 ?_
+  obtain ⟨hlog', h36⟩ := tableLeafCount_log2 trace.shape ho
+    (by rw [hr']; exact height_le_constraintVars trace.shape o) U.hr25
+  refine used_of_alg hH hbi hu U t hhon.2.1 hhon.2.2 (by rw [hld, hcnt]) (by rw [hcnt]; exact hlog')
+    (by rw [hcnt]; exact h36) ?_
   rw [hld]
   dsimp only
   -- `Z_act(t)` and the part
@@ -180,7 +190,7 @@ theorem table_rel (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
     rw [activeOf_at trace t hro, ← hh, ← hr']
     exact active_eq_zact (by have := U.hr25; omega) hrle _ t fun b' hb' ↦ digit_r t (by have := U.hrt; omega)
   obtain ⟨hpl, hps⟩ := part_eval hFA hF (c2At trace program c beta gamma heap) (busSquares c 4)
-    (length_busSquares c 4) beta gamma t ho6
+    (length_busSquares c 4) beta gamma t ho
   have hpl' : ((mOf trace program c beta gamma t heap).parts.toArray[o]!).pull = _ := hpl
   have hps' : ((mOf trace program c beta gamma t heap).parts.toArray[o]!).push = _ := hps
   rw [hpl', hps', hz, digit_r t U.hrt]

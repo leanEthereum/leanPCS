@@ -171,6 +171,40 @@ theorem logBytecode_le_tDigits {s : Shape} (h : s.logBytecode ≤ s.logMemory + 
   have := Base.le_foldl_max s.heights s.logMemory
   omega
 
+/-- **The root's two state prints**: the bus's weights at the state's separator are `statePrint` at `1` and at
+`g^(2^lb - 1)`. -/
+theorem root_prints (c beta : E) (lb : ℕ) :
+    beta + (UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
+        (UniStatement.eqKernel (busSquares c 4)).toList[1]! + (UniStatement.eqKernel (busSquares c 4)).toList[2]! =
+      statePrint (eqTableE (busSquares c 4)) beta 1 ∧
+    beta + (UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
+        (UniStatement.eqKernel (busSquares c 4)).toList[1]! * gpow (2 ^ lb - 1) +
+        (UniStatement.eqKernel (busSquares c 4)).toList[2]! =
+      statePrint (eqTableE (busSquares c 4)) beta (gpow (2 ^ lb - 1)) := by
+  have hW : (UniStatement.eqKernel (busSquares c 4)).toList = (eqTableE (busSquares c 4)).toList := by
+    rw [uniEqKernel_eq]
+  refine ⟨?_, ?_⟩
+  · rw [hW, getElem!_toList, getElem!_toList, getElem!_toList, statePrint, mul_one]
+  · rw [hW, getElem!_toList, getElem!_toList, getElem!_toList, statePrint]
+
+/-- **An unused block's relation holds**: its one heap term, at the block's mixed point, has value one. -/
+theorem unusedBlock_rel {trace : Trace} {program : Spec.KeccakVm.Program} {c beta gamma : E} {heap : Array E}
+    (hH : HeapFacts trace program (eqTableE (busSquares c 4)) beta heap) (hh : trace.shape.heap.h ≤ 32) {b : Block}
+    (i : ℕ) (hbm : b ∈ trace.shape.heap.blocks) (hu : b.leaves = .unused) (hal : 2 ^ b.r ∣ b.position)
+    (hr : b.r ≤ trace.shape.heap.h) (t : E)
+    (hdig : ∀ l < trace.shape.heap.h, (digitsAt trace.shape t).getD l 0 = QuotientSecurity.sq^[l] t) :
+    RelationHolds (hst trace program (c2At trace program c beta gamma heap))
+      (blockRel trace.shape.heap.h (activeOf trace t) (digitsAt trace.shape t)
+        (mOf trace program c beta gamma t heap) (b, i)) := by
+  have hrel : blockRel trace.shape.heap.h (activeOf trace t) (digitsAt trace.shape t)
+      (mOf trace program c beta gamma t heap) (b, i) =
+      ⟨[term .heap (mixedAt trace.shape.heap.h b.r b.position (digitsAt trace.shape t)) 1], 1⟩ := by
+    unfold blockRel heapBlockStepE mixedAt
+    simp [hu]
+  rw [hrel]
+  exact unused_rel trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH hh hbm hu hal hr t
+    fun l hl ↦ by rw [list_getElem!_eq]; exact hdig l (by omega)
+
 /-- **`RelationsAtT` from its pieces.** -/
 theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
   intro trace program publicInput hF hD c beta gamma t hb
@@ -217,33 +251,14 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
     rw [h]
     exact tree_rel' trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH hh2 hh30 t _ hheapV
   · -- the root
-    rw [h]
-    have hW : (UniStatement.eqKernel (busSquares c 4)).toList = (eqTableE (busSquares c 4)).toList := by
-      rw [uniEqKernel_eq]
-    have e1 : beta + (UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
-        (UniStatement.eqKernel (busSquares c 4)).toList[1]! + (UniStatement.eqKernel (busSquares c 4)).toList[2]! =
-        statePrint (eqTableE (busSquares c 4)) beta 1 := by
-      rw [hW, getElem!_toList, getElem!_toList, getElem!_toList, statePrint, mul_one]
-    have e2 : beta + (UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
-        (UniStatement.eqKernel (busSquares c 4)).toList[1]! * gpow (2 ^ trace.shape.logBytecode - 1) +
-        (UniStatement.eqKernel (busSquares c 4)).toList[2]! =
-        statePrint (eqTableE (busSquares c 4)) beta (gpow (2 ^ trace.shape.logBytecode - 1)) := by
-      rw [hW, getElem!_toList, getElem!_toList, getElem!_toList, statePrint]
-    rw [e1, e2]
+    rw [h, (root_prints c beta trace.shape.logBytecode).1, (root_prints c beta trace.shape.logBytecode).2]
     exact root_rel trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH (by omega) hb
   · -- a block's relation
     obtain ⟨b, i⟩ := bi
     have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
     by_cases hu : b.leaves = .unused
-    · have hrel : blockRel trace.shape.heap.h (activeOf trace t) (digitsAt trace.shape t)
-          (mOf trace program c beta gamma t heap) (b, i) =
-          ⟨[term .heap (mixedAt trace.shape.heap.h b.r b.position (digitsAt trace.shape t)) 1], 1⟩ := by
-        unfold blockRel heapBlockStepE mixedAt
-        simp [hu]
-      rw [hrel]
-      obtain ⟨hal, hr, -⟩ := hblk b hbm
-      exact unused_rel trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH (by omega) hbm hu hal hr t
-        fun l hl ↦ by rw [list_getElem!_eq]; exact hdig l (by omega)
+    · obtain ⟨hal, hr, -⟩ := hblk b hbm
+      exact unusedBlock_rel hH (by omega) i hbm hu hal hr t hdig
     · exact P.used trace program publicInput c beta gamma t heap hF hD' hb hH (b, i) hbi hu
   · -- the constraint chunks
     rw [h]
