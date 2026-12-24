@@ -47,7 +47,7 @@ theorem flockProve_form (κ : ℕ) (c' : E) (z : Array K) (c : KeccakChannel) {p
       keccakR1csLogSize + κ < Keccak.logSize + 3) := by
     intro hc
     unfold flockProve at h
-    rw [if_pos hc] at h
+    simp only [hc, ↓reduceIte] at h
     have h1 := congrArg Prod.fst h
     simp [wrun] at h1
   have hz : z.size = 2 ^ (keccakR1csLogSize + κ - packing) := by
