@@ -18,8 +18,6 @@ permutation), or one whose opening no good challenges complete.
 * `everBad_gBad`: a history that turns bad has a mismatch or an opening whose challenges no good
   challenges complete. Both are read on the whole history: a mismatch stays, and challenges that
   complete a history complete its prefixes (`Within.of_prefix`).
-* `FoldInK`, `opened_of_foldInK`: an opening with a fold challenge of level `0` in `K` has its
-  own challenges with a fold challenge in `K`.
 -/
 
 @[expose] public section
@@ -143,8 +141,6 @@ theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
   · exact .inl (Mismatch.of_prefix hp (.inr ⟨o, p, v, z', hmem, .inr h⟩))
   · refine .inr ⟨o, p, v, z', hp.subset hmem, fun ⟨coins, hc, hg⟩ ↦ h ⟨coins, hg, ?_⟩⟩
     exact (within_of_completes hc).of_prefix (iopPart_prefix hp)
-
-/-! ## A fold challenge in `K` -/
 
 /-! ## The histories of the strategy -/
 

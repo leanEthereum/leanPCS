@@ -17,14 +17,13 @@ public import Membership.F1.Conic
   (`sat_of_errOf`). Needs (P5z) and `Y³ ∉ K`.
 * **`s`** (`card_round2_le5`, step 2): the identity has degree `≤ 4 n'` (`natDegree_identity5_le`), so if the
   second message is not consistent, at most `D2 = 4 n'` points `s` make it vanish.
-* **`c₀, c₂₃, r`** (`card_round3_le5`, step 1): with the true values the copy claim is the identity at `s`
+* **`c₀, c₂₃, r`** (step 1): with the true values the copy claim is the identity at `s`
   (`copyCheck_true`); a wrong `(X, C, Y, V)` passes the witness claim for at most `2|E|` pairs `(c₀, c₂₃)`
   (`card_witness_le`: the rank-one points `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)` span `E⁴`, and the partial values
   determine the values), a wrong `(next_u, next_v)` the wiring claim for at most one `r` (`card_wiring_le`): at
   most `3|E|²` triples.
-* **The states** (`card_state₂_le`, `card_state₄_le`, `card_state₆_le`) and **the rounds' error**
-  `roundError = E1/|E|` (`round₁_le`, `round₂_le`, `round₃_le`); at the deployed size (`|R'| = 2^22`,
-  `|E| = 2^192`) at most `2^-166` (`roundError_deployed`).
+* **The states** (`card_state₂_le`, `card_state₄_le`): the first two rounds' bad challenges, `E1 ≤ 3 n + 4`
+  (`E1_le`).
 -/
 
 set_option linter.unusedSectionVars false

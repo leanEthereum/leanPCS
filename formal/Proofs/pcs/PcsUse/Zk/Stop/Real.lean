@@ -15,19 +15,14 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Stop/Real.l
 The honest prover of the layout, with the opening stopped at the first fold challenge of level
 `0` in `K` (`zkProveStopH`), gives the proof the honest prover gives, for every tree hash and
 every permutation fixed from the start (`zkProveH_eq_stop`): where a fold challenge is in `K`
-both give none. So the real world (`realGame`) and the real world with the stopped opening
-(`zkGame`) have one law against the lazily sampled permutation (`zkGame_pr_eq_stop`), and the
-transfer starts from the stopped game (`real_close_rom`).
+both give none.
 
 * `runFromH_stop_cases`: the prover's run on the stopped program and script is the run on the
   program and script, or its bytes start every proof of that run and the verifier's run of the
   stopped program rejects whatever follows them.
 * `runH_stopInK_of_tracks`: where the verifier's run of a program returns a value whose reported
   challenges (`Tracks`) are outside `K`, its run of the stopped program returns the same.
-* `simulateQ_fixedPerm_zkGame`: for every permutation fixed from the start, the real game and the
-  stopped one are one computation, so they have one law against the lazily sampled permutation
-  (`Common.prEvent_runWithRandomPermutation_congr`).
-* `real_close_rom`: the real world and `romWorld` are within `(Q + 2^82)² / 2^508`.
+* `zkProveH_eq_stop`: the honest prover's proof with the opening stopped is its proof.
 -/
 
 @[expose] public section
@@ -481,8 +476,6 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkLayout.Valid n logInvR
       · exact e0.symm
 
 end Fixed
-
-/-! ## The transfer -/
 
 end LeanPcs.Zk.Masked
 

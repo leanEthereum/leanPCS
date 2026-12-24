@@ -20,8 +20,6 @@ through the stop.
   probability at most `goodError` (`idealOpening_not_goodStop_le`), and `LeafOpen` with
   probability at most `goodError + leafError` (`idealOpening_leafOpen_le`). In leanPCS's layout,
   vendored `Stop/IdealEvent.lean` proves them from the bad set of `LeanVM/Pcs/Zk/Alg/Bad.lean`.
-  `idealOpening_view_foldInK_le`: a view has a fold challenge in `K` with probability at most
-  `foldError`, in any layout.
 -/
 
 @[expose] public section

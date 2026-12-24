@@ -14,20 +14,13 @@ the facts `AlgFacts` and a few lemmas on the rows. This module states the same g
 words, the masks, are embedded, `K`-linearly, into the committed table of `2^(n+2)` words; a data point
 `p ∈ E^n` is a point `ZkLayout.point p` of the table, at which the table's value is the data's
 value `ZkLayout.value data p`, whatever the masks. One plain leanPCS opening of the table at that
-point is then simulated from that value (`zeroKnowledge_holds`, `Main.lean`), given the
-facts of `Facts.lean`.
+point is then simulated from that value, given the facts of `Facts.lean`, by the steps of `Main.lean`.
 
 * `ZkLayout`: the layout, its admitted shapes (`Valid`), the points that hide the data, the
   challenges for which the proof's algebra holds (`good`) and the probabilities that they fail.
-* `maskedCommit`, `maskedProve`: the honest commitment and opening in the layout, as
-  `LeanPcs.Prover.Zk.commit`, `LeanPcs.Prover.Zk.prove` (`Spec/Schemes/LeanPcsProver.lean`) with
-  `ZkLayout.table`, `ZkLayout.point`, `ZkLayout.hides`: the prover commits again while the
-  out-of-domain point has a coordinate in `K`, and gives no opening when the point does not hide
-  the data or a fold challenge of level `0` is in `K`.
-* `ZeroKnowledgeChoice`, `realWorld`, `idealWorld`, `ZeroKnowledge`: `LeanPcs`'s in the layout,
-  the data `dataLen n` words, the bound a parameter.
+* `ZeroKnowledgeChoice`, `ZeroKnowledgeDistinguisher`: `LeanPcs`'s in the layout, the data `dataLen n` words.
 
-At `LeanPcs.Zk.table` these are the statement's (`Instance.lean`).
+At `LeanPcs.Zk.table` the layout is the statement's (`Instance.lean`).
 -/
 
 @[expose] public section
@@ -105,14 +98,6 @@ instance ZkLayout.instDecidableValid [ZkLayout] (n logInvRate : Nat) :
 theorem ZkLayout.Valid.zk [ZkLayout] {n logInvRate : Nat} (h : ZkLayout.Valid n logInvRate) :
     ZkValid n logInvRate :=
   ZkLayout.valid_zk h
-
-/-! ## The honest prover in the layout -/
-
-section Run
-
-variable [ZkLayout] {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-
-end Run
 
 /-! ## The game -/
 

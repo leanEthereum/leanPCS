@@ -8,20 +8,15 @@ public import Membership.F1.Wiring
 @[expose] public section
 
 /-!
-# `Membership.F1`'s statements, proved
+# The pole theorem on `Membership.F1`'s wiring
 
 On `Membership.F1`'s wiring (`Wiring Row`: cells `Row × Fin 4`, terms `Row ⊕ Fin 11`, `Owns`, `PoleAt`, `Peeled`):
 
 * `own W t`: the cells whose edges `t` owns (`mem_own`); `OwnsAt` is `PoleAt` (`ownsAt_iff`); `termDen` is the
   generic denominator `denom ℓ (mu σ (own W) t)` (`termDen_eq`).
-* **The cleared forms in `RatFunc K`**: `copyPart · denom ℓ 2 = numA ℓ 2` and `errorsPart · denom ℓ 2 = numB ℓ 2`
-  (`copyPart_mul_denom`, `errorsPart_mul_denom`).
-* **`mergeY3 : MergeY3 K E`**.
-* **`linearCopyResidues : W.LinearCopyResidues ℓ`** (characteristic 2).
-* **`errorsZero : W.ErrorsZero ℓ`**: the induction along `Peeled`, each step `err_step`.
-* **`p5z_of_rank`**: a rank on the terms under which every term has a pole where every other term with a pole
-  ranks lower gives (P5z) (for WP-K2).
-* **`card_round1`**, **`card_round1_le`**: under (P5z) and `Y³ ∉ K`, unless the copies hold and every
+* **`errors_zero_of_peeled`**: with `B`'s numerator zero, every peeled term has no error (the induction along
+  `Peeled`).
+* **`card_round1`**: under (P5z) and `Y³ ∉ K`, unless the copies hold and every
   error is zero, at most `n + d` values `α ∈ E` off the labels make `A(α) + Y³ B(α)` vanish, at most `2n + d`
   counting the labels; `d` the cells with a double pole (`dCount`), `d ≤ n`.
 -/

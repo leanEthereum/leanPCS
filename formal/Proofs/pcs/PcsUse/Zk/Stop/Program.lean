@@ -12,7 +12,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Stop/Progra
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
 The honest prover of the layout gives no opening if a fold challenge of level `0` is in `K`
-(`maskedProve`), after it has run the whole opening. The zero-knowledge proof runs instead an
+(`maskedProveH`), after it has run the whole opening. The zero-knowledge proof runs instead an
 opening that ends at that challenge, on both sides of the Fiat-Shamir run:
 
 * `stopInK skip n P`: the verifier's program `P` that fails at the first of `n` samples, after
@@ -24,8 +24,7 @@ For `verifyWhir` and `proveWhir` the pair is `skip = 1` (the batching challenge)
 
 The generic facts (`Stop/Defs.lean` has `stopInK_zero`): the stopped program keeps what the steps
 of the proof ask of a program, its moves (`moves_stopInK`), and a script that follows it until it
-ends (`weakFollows_stopInK`, `weakFollows_stopScript`). Its budget (`pCost_stopInK`) is in
-`Calls.lean`, and the challenges its values report (`tracks_stopInK`) in `Step/LazyWalk.lean`.
+ends (`weakFollows_stopScript`). Its budget (`pCost_stopInK`) is in `Calls.lean`.
 -/
 
 @[expose] public section

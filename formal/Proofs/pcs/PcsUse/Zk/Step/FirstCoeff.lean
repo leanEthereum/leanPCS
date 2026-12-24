@@ -22,10 +22,8 @@ value. So, given that the strategy reaches the first challenge, the coefficient 
   of answers to `plant`, all refused but the last, and one answered `announce`.
 * `firstCoeff_shift`: the shift of the masks, along a history with no mismatch.
 * `firstCoeff_uniform`: the result. `firstCoeffHit_le` is its form for
-  `Common.Interactive.secret_unpredictable`, and `firstCoeff_unpredictable` that theorem on it:
-  no guess of an environment hits the coefficient but with probability its budget over `|E|`.
-* `reaches_after_sample`: after the batching challenge the strategy sends the coefficient that
-  `firstCoeff` gives on the history before it.
+  `Common.Interactive.secret_unpredictable`: no guess of an environment hits the coefficient but with
+  probability its budget over `|E|`.
 -/
 
 @[expose] public section

@@ -12,9 +12,8 @@ public import Common.FieldLaws
 `Spec.Membership.beta` (`crates/membership/quotient/src/domain.rs`, `beta_ext`) is a Cantor basis (`isCantorBasis`, by
 kernel evaluation), so `point` is injective below `2^36` (`point_injOn`). On it:
 
-* **the labels** (`cellLabel c (2^24)`, `half::label`): a bijection of the `2^24` cells onto `span(β₀ … β₂₃)`
-  (`cellLabel_injOn`), row `r`'s cells `X, Y, C, V` at `y, y + γ, y + 1 + γ, y + 1`, `y = point (2r)`, `γ = β₂₃`
-  (`cellLabel_row`);
+* **the labels** (`cellLabel c (2^24)`, `half::label`): a bijection of the `2^24` cells onto `span(β₀ … β₂₃)`, row
+  `r`'s cells `X, Y, C, V` at `y, y + γ, y + 1 + γ, y + 1`, `y = point (2r)`, `γ = β₂₃` (`cellLabel_row`);
 * **the rows' points** `R' = span(β₁ … β₂₂)` (`R'`, F1's `cantorR'`), row `r` at `point (2r)` (`rowE`); the cells
   `R' × Fin 4` by number, `(y, role) ↦ 4 · rowIdx y + role` (`idx`, `cellE`).
 -/

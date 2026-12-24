@@ -12,19 +12,14 @@ import LeanVM.Protocol.KeccakHash
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LazyWalk.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-`lazyWalk`: in the run of the Merkle-lazy game, a script that follows the verifier's program
-(leanVM's `Follows`), its moves answered by `driveLazy` from the planted tree of level `0`, ends
-with a grind that found no nonce, or leaves bytes that the verifier's run accepts in `Id`, over
-every hash and permutation that answer as the oracles do at the end of the run, every byte read,
-at a result that the challenges of the history determine as the program says (`Tracks`).
+What the Merkle-lazy run of a script that follows the verifier's program determines:
 
-* `IsHP`, `IsHP.frozen`: the computations of the duplex, the grinds and the verifier's run call
-  `H` and the forward permutation only, so they return what they return in `Id`.
+* `challengesOf`: the challenges of a history, move by move.
 * `Tracks`: a predicate on the verifier's programs, of the challenges sampled so far, the widths
   of the commitments read and the value returned. `tracks_verifyWhir`: the fold challenges of
   level `0` that the opening's program returns are its challenges `1` to `6`.
-* `tracks_stopInK`: the stopped program reports its challenges as the program does.
-* `lazyWalk`: the walk, by induction on the program.
+* `BuiltOK`: a tree the opening built is in the cache of `H` (its leaves and nodes, `NodesIn`), and stays there
+  under what the opening keeps (`BuiltOK.frame`).
 -/
 
 @[expose] public section
@@ -50,8 +45,6 @@ open LeanPcs.Prover
 open OracleComp OracleSpec
 
 variable {α β : Type}
-
-/-! ## Computations of calls of `H` and of forward calls of the permutation, in the game -/
 
 /-! ## The challenges of a history -/
 
@@ -291,14 +284,6 @@ theorem BuiltOK.frame {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest320} 
   ⟨fun x hx ↦ hf.off _ _
       (by rw [length_flatMap_toBytes, h.2.2.1.wellShaped x]; exact h.2.2.2) (h.1 x hx),
     h.2.1.frame hf h80, h.2.2⟩
-
-/-! ## The walk -/
-
-section Walk
-
-variable {A B : Type} (fuel : ℕ) (fallback : History → ℕ × List ℕ)
-
-end Walk
 
 end LeanPcs.Zk.Masked
 

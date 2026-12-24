@@ -13,7 +13,7 @@ nothing, `H`, `π`, `π⁻¹` one, a reprogramming two). `envW` and `envT` (`Gam
 and their own: the index's honest commitment and opening, `T`'s honest commitment and opening (`envW`) or `W`'s
 Merkle-lazy ones (`envT`), the Keccak-256 chain of the transcript and the verifier's run. Their own are at most
 `envCalls = 2^84`, for a statement whose resolved claim has at most `2^80` bytes (the label the chain hashes twice):
-**`envW_callsAtMost`**, **`envT_callsAtMost`**.
+**`envWWith_callsAtMost`**, **`envTWith_callsAtMost`**.
 
 The counts are crude, from `PcsUse/Zk/Calls.lean`'s (`commitH_cost`, `zkCommitH_cost`, `zkProveStopH_cost'`) and,
 for `W`'s Merkle-lazy commitment and opening, from `Step/HashedLe.lean`'s driver count with a reprogramming of `H`
@@ -682,9 +682,6 @@ theorem lazyProveE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLay
         rcases w with _ | folds
         · exact cost_pure _ _
         · exact cost_pure _ _
-
-/-! ## The game -/
-
 
 end LazyW
 

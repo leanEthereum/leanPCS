@@ -10,17 +10,11 @@ import LeanVM.ToMathlib.List
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LazyTrees.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-What the cache of `H` holds of the trees of an opening, and what the verifier's opening reads of
-it.
+What the cache of `H` holds of the trees of an opening.
 
-* `NodesIn`, with `LeavesIn`: the cache holds the digest of every node of a tree above its
-  leaves, and of its leaves. A tree built by hashing leaves both (`mem_support_runR_buildTreeH`),
-  a planted tree its nodes (`mem_support_runR_plantLevels`).
-* `CFrame`, `CFrame.of_program`: programming `H` at leaves of the planted tree keeps every answer
-  at bytes of another length, and the digests of the leaves already programmed, if two leaves
-  with the same bytes have the same digest.
-* `openH_openingBytes`: in `Id`, over a hash that gives the digests of the opened leaves and of
-  the nodes of a tree, the verifier's opening reads the tree's opening and returns its rows.
+* `NodesIn`: the cache holds the digest of every node of a tree above its leaves.
+* `CFrame`: programming `H` at leaves of the planted tree keeps every answer at bytes of another
+  length, and the digests of the leaves already programmed (`CFrame.trans`).
 -/
 
 @[expose] public section
@@ -40,8 +34,6 @@ open LeanPcs.Prover
 open OracleComp OracleSpec
 
 variable {α β : Type}
-
-/-! ## The run of a mapped computation -/
 
 /-! ## Hashing a tree -/
 
@@ -70,14 +62,6 @@ theorem CFrame.trans {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest320} {
     CFrame len lb ld n c₁ c₃ :=
   ⟨fun data u hd hu ↦ h₂.off data u hd (h₁.off data u hd hu),
     fun x hx hu ↦ h₂.leaf x hx (h₁.leaf x hx hu)⟩
-
-/-! ## The verifier's opening in `Id` -/
-
-section Open
-
-variable (H : Bytes → Id Digest320)
-
-end Open
 
 end LeanPcs.Zk.Masked
 

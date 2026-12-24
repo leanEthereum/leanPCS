@@ -15,7 +15,7 @@ public import Membership.Zk.T.M2
 * `t_isTLayout`: `tZkLayout` is `IsTLayout` (`PcsUse.Zk.Layouts`): its table is
   `Spec.Membership.tTable` of the data (`tDataOf`) and of masks read at their positions
   (`tMaskWords`), its point `tEmbedPoint`.
-* `t_layoutReq : TLayoutReq` and `t_zeroKnowledge`: one opening of `T` is zero knowledge.
+* `t_layoutReq : TLayoutReq`.
 -/
 
 @[expose] public section

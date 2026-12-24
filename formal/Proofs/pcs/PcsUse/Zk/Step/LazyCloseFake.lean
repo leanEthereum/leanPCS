@@ -16,8 +16,7 @@ Each world is the environment's choice, then the masks, the game's strategy in t
 and the end (`lazyWorld_eq_strategyWorld`). The strategies of the two tables, cut at the first bad
 history, are fixed-answer equivalent (`gameStrategy_fixedAnswerEquiv`), so the two worlds are
 within the probability that the history of the run turns bad
-(`Common.Interactive.adaptive_equiv_untilBad`), which is the same on the two tables
-(`prEvent_turnsBad_eq`). The step follows from a bound on that probability (`EverBadLe`,
+(`Common.Interactive.adaptive_equiv_untilBad`), which is the same on the two tables. The step follows from a bound on that probability (`EverBadLe`,
 `lazy_close_fake_of`).
 -/
 

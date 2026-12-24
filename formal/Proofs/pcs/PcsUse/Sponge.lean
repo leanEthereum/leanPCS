@@ -5,7 +5,7 @@ public import PcsUse.Stable
 /-!
 # Hashes computed in a game are answered in its transcript
 
-`PcsUse.fresh_le` and `PcsUse.stable_le` read the hash answers a transcript holds (`answersOf`,
+`PcsUse.fresh_le` reads the hash answers a transcript holds (`answersOf`,
 `LeanPcs.pcsEvaluations`: the messages whose whole sponge path the transcript holds as a chain of
 fresh forward queries from the initial state). A hash computed inside the game over the model's `π`
 (`LeanPcs.pcsHashWith Rpm.queryPermutation x`, so Keccak-256 and SHAKE256-320) puts its sponge run

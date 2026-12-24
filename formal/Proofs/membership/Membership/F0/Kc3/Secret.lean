@@ -14,9 +14,8 @@ public import Membership.F0.Today
 /-!
 # The secret the input bits spell
 
-`PcsCircuit.secretOfBits` reads `x`, the siblings and the directions off the circuit's input bits
-(`secretOfBits_x`, `secretOfBits_siblings`, `secretOfBits_directions`); any bits are a well-formed secret's inputs
-(`secretOfBits_wellFormed`, `secretInputs_ofBits`).
+`PcsCircuit.secretOfBits` reads `x`, the siblings and the directions off the circuit's input bits; any bits are a
+well-formed secret's inputs (`secretOfBits_wellFormed`, `secretInputs_ofBits`).
 -/
 
 namespace Membership.F0.Kc3Bridge
@@ -34,8 +33,6 @@ theorem bytesOfBits_congr {f g : ℕ → Bool} (h : ∀ t < 256, f t = g t) :
   unfold PcsCircuit.bytesOfBits
   exact List.map_congr_left fun p hp => byteOfBits_congr fun t ht => h _ (by
     have := List.mem_range.mp hp; omega)
-
-/-! ## The secret of bits, field by field -/
 
 /-! ## Any bits are a secret's -/
 

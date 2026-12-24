@@ -33,8 +33,6 @@ open Spec.Membership Spec.Membership Kc3Closed Kc3Wiring Kc5Circuit LeanVM.Param
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
 
-/-! ## Anchor `0` -/
-
 /-! ## Ownership -/
 
 theorem owns_unique {t t' : Term R5} {c : Cell R5} (h : wiring5.Owns t c) (h' : wiring5.Owns t' c) :

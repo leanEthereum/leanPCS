@@ -11,7 +11,7 @@ public import Membership.Claims.Cube
 `Spec.Membership.values m offset c` (`domain.rs`, `values`) takes the `2^m` novel-basis coefficients `c` of a
 polynomial to its values at `offset + point i`, one butterfly layer per basis vector, and `coefficients` undoes it:
 
-* `values_coefficients_K`, `coefficients_values_K` (and `_E`): on `2^m` entries the two are inverse, at any offset;
+* `values_coefficients_K` (and `_E`): on `2^m` entries `values` undoes `coefficients`, at any offset;
 * `values_getD_K`: entry `p < 2^m` of `values m offset c` is `Σ_j c_j X_j(offset + point p)`
   (`X_j = ∏_{bit t of j} w_t`, `w_t = S^t`) for `m ≤ 36` (the basis is a Cantor basis, `Membership.F0.isCantorBasis`);
 * `tablePoly_coefficients`: the table `coefficients m offset v` holds the polynomial taking the value `v[p]` at

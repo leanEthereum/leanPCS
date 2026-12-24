@@ -9,7 +9,7 @@ public import PcsUse.Zk.Hybrids
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Simulator.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-The simulator `zkSimulator` of `ZeroKnowledge` (`Layout.lean`) is the Merkle-lazy world of `Hybrids.lean`
+The simulator `zkSimulator` is the Merkle-lazy world of `Hybrids.lean`
 on the simulator's table (`fakePick`), which does not read the data. Its state holds the
 indifferentiability simulator's state, the cache of the two random oracles `H` and `F`, and the
 commitment it made: the masks and the levels of the planted tree of level `0`.
@@ -25,8 +25,7 @@ commitment it made: the masks and the levels of the planted tree of level `0`.
   there (`stopScript`, `stopInK`).
 
 Each step is a computation of VCVio's coins, read as one of the statement's coins
-(`Rpm.Coins.ofProbComp`). The ideal world is the Merkle-lazy world on the simulator's table that
-goes on when no commitment is made (`IdealEq`).
+(`Rpm.Coins.ofProbComp`).
 -/
 
 @[expose] public section
@@ -116,10 +115,6 @@ theorem simulateQ_coin_run (n : Nat) (σ : RomSim) (cache : RomCache) :
     rw [unifFwdImpl, QueryImpl.liftTarget_apply_run]
     rfl
   simp [askL, lazyImpl, plainBase, toRSpec, Common.advImpl2, h]
-
-/-! ## The ideal world, its steps on the simulator's states -/
-
-/-! ## The Merkle-lazy game on the simulator's table -/
 
 end LeanPcs.Zk.Masked
 

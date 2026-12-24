@@ -20,7 +20,7 @@ row. Here it is **proved** of `membershipT 22` from the structure of its rows an
 * σ is the cyclic successor in each slot's list of cells and fixes a free cell (`Kc3Wiring`), so a cell `c` with
   `σ c ≠ c` is on its slot's cycle, which holds: for the slot of the constant `0`, `1` or `3`, the `Y` cell of anchor
   `8`, `9` or `10` (`(0, 0, 0)`, `(0, 1, 1)`, `(0, 3, 3)`); for the slot of a row `r'`, its `V` cell `4 r' + 3`, and
-  `r'` is read by some cell, so it is no random row (`pole_idx`).
+  `r'` is read by some cell, so it is no random row.
 -/
 
 set_option linter.unusedSectionVars false

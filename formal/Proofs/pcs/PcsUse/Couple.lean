@@ -13,7 +13,7 @@ related again on every path) or the first run's state goes bad for good (`Bad`),
 bad states, is at most as likely as one of the second that it implies (`Pr_interp_le`).
 
 * `Rpm.Free.AllLeaves`, `Rpm.Free.AllQueries`: every path ends in a value with a property, asks only queries with a
-  property; `Pr_bind_le_of_allLeaves`, `Pr_eq_zero_of_allLeaves`;
+  property; `Pr_bind_le_of_allLeaves`, `Pr_bind_eq_zero_of_allLeaves`;
 * `Rpm.Coins.ofProbComp` keeps maps and VCVio's support (`allLeaves_ofProbComp`);
 * `coinLog`: coins asked as the model's coin queries and recorded (`run_liftCoins_recorded`);
 * `run_interp_compose`: a computation run by a handler into the model, recorded, then run by a handler of the model,

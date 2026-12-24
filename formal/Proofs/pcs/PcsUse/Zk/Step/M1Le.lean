@@ -13,7 +13,6 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Le.l
 `prEvent_m1_le`: in the logged Merkle-lazy world on the honest table, `M1` has probability at most
 `m1Bound (ε Q) (N Q)`, if the history of the strategy's run turns bad with probability at most
 `ε Q` (`LeafBadLe ε`) and the world makes at most `N Q` queries of `H` (`HashedLe N`).
-`m1_le_weak`: the same from the bound on the bad histories over `plainBase` (`LeafBadPlainLe`).
 `m1_le_proved`: `M1Le`, at `m1Error`, from `LeafBadPlainLe` at `leafBadError` and `HashedLe N` for
 any `N` within `hashedRoom`.
 

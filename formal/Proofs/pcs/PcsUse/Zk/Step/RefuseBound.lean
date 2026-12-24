@@ -13,9 +13,8 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/Refuse
 attempt of the commitment is refused with probability at most `attemptBound`: its planted tree's
 root is a fresh answer of `H` (`plantRun_root_le`), so the inputs of the out-of-domain point are
 new, and a point of new inputs has a coordinate in `K` rarely (`prEvent_ood_twice_le`).
-`attempt_refused_le_tight` reads the bound as `(n + 2) / 2^128 + (N + 2^40) / 2^200`, and
-`attempt_refused_le` as `attemptError N`, from a state that a computation of cost at most `N`
-reaches (`Reachable`).
+`attemptBound_le_sharp` reads the bound as `attemptErrorSharp`, from a state that a computation of cost at
+most `N` reaches (`Reachable`).
 
 `headRefused_le`: the commitment stage of the Merkle-lazy world on any table is refused, every
 attempt included, with probability at most the product of the two attempts' bounds

@@ -35,7 +35,8 @@ of `docs/membership.md` §3 with its tables read as the polynomials they hold:
   the rank-one point `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)` against the partial values of `ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`,
   the revealed triple read as `(X, S, 0, C)`, `expand`), the wiring claim `(1 + r) next_u + r next_v`, and the copy
   claim as `I(s) = 0` with the revealed values in place of the polynomials' (`copyCheck`).
-* **The states** `State₁ … State₆` and the rounds' error `roundError = E1 / |E|`, `E1 = 2n + d + 4`.
+* **The states** `State₁ … State₆`, and the counts `E1 = 2n + d + 4`, `D2 = 4 |T'|` of the first two rounds' bad
+  challenges.
 -/
 
 set_option linter.unusedSectionVars false

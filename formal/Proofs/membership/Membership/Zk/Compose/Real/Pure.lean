@@ -8,7 +8,7 @@ public import Membership.Zk.Compose.Real.Coins
 
 With the tree hash and the permutation functions (`pure ∘ h`, `pure ∘ p`), each deterministic piece of the provers is
 the value of its run in `Id` (`commitH_pure`, `maskedCommitH_pure`, `zkProveStopH_pure`, `proveH_pure`,
-`alphaWith_pure`, `claimsWith_pure`, `indexOpenWith_pure`), by naturality from `Id`. Pieces of `ProverCoupling`.
+`alphaWith_pure`, `initWith_pure`, `sampleWith_pure`, `verifyWith_pure`), by naturality from `Id`. Pieces of `ProverCoupling`.
 -/
 
 @[expose] public section

@@ -25,13 +25,11 @@ through the merge by `Y³` (`MergeY3`).
 * **The peeling** (`Peeled`, `docs/membership.md` §5): the least set of terms closed under "`t` has a pole at some `x`
   where every other term with a pole at `x` is peeled". **(P5z)** (`P5z`): every term is peeled. (The peeling loop
   of `half::peel` ends with exactly the peeled terms.)
-* **The errors' part** `B(α) = Σ_t ε_t / Π_{owned edges c} (α + ℓ c)(α + ℓ σc)` (`errorsPart`) and **the copy part**
-  `A(α) = Σ_c (w c + w (σ⁻¹ c)) / (α + ℓ c)` (`copyPart`), in `RatFunc K`.
+* **The denominators** (`edgeDen`, `termDen`) of the errors' part `B(α) = Σ_t ε_t / Π_{owned edges c} (α + ℓ c)(α + ℓ σc)`
+  and of the copy part `A(α) = Σ_c (w c + w (σ⁻¹ c)) / (α + ℓ c)`; `MergeY3`, the merge by `Y³ ∉ K`.
 * **The half domain** (`Params`): the rows' points `R' ⊂ K`, `γ`, the labels `ℓ(r, X) = y_r`, `ℓ(r, Y) = y_r + γ`,
   `ℓ(r, C) = y_r + 1 + γ`, `ℓ(r, V) = y_r + 1` (`half::label`), distinct; `T' = R' ∪ (R' + 1)` sums polynomials of
   degree `≤ |T'| − 2` to zero.
-
-The statements proved (`Core.lean`): `MergeY3`, `LinearCopyResidues`, `ErrorsZero`.
 -/
 
 open Polynomial

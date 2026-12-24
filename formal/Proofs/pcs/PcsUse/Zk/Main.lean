@@ -9,31 +9,25 @@ public import PcsUse.Zk.Step.RefuseClose
 public import PcsUse.Zk.Step.EnvNatural
 
 /-!
-# One leanPCS opening in a masked layout is zero knowledge
+# The zero-knowledge steps in a masked layout, and their errors
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Main.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
-
-`zeroKnowledge_holds : ZeroKnowledge zkSimulator zkBound`, for any `ZkLayout` with its facts
-(`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`), from the steps of `Stop/Real.lean`, `Step/` and
-`Simulator.lean` (`zeroKnowledge_of_steps`). The three steps between `romWorldE` and the ideal
-world hold for every environment (`Environment`, `Hybrids.lean`); the distinguisher's (`envOf`)
-is the one used here (`romWorld_eq_romWorldE`, `envOf_callsAtMost`). Every world after the real
-one runs the opening that stops at the first fold challenge of level `0` in `K`, on both sides of
-the Fiat-Shamir run (`stopInK`, `stopScript`), and so does the simulator:
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout` with its facts
+(`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`). The steps of leanPCS's proof between `romWorldE` and the
+ideal world hold for every environment (`Environment`, `Hybrids.lean`); every world runs the opening that
+stops at the first fold challenge of level `0` in `K`, on both sides of the Fiat-Shamir run (`stopInK`,
+`stopScript`), and so does the simulator (`Simulator.lean`):
 
 | step | from | to | error |
 | --- | --- | --- | --- |
-| `RealCloseRom` | the real world | `romWorld` | `(Q + 2^82)² / 2^508` |
 | `RomCloseLazy` | `romWorldE` | `lazyWorld false realPick` | `lazyError Q` |
 | `LazyCloseFake` | `lazyWorld false realPick` | `lazyWorld false fakePick` | `wordsError Q` |
 | `RefuseClose` | `lazyWorld false fakePick` | `lazyWorld true fakePick` | `refuseError Q` |
-| `IdealEq` | `lazyWorld true fakePick` | the ideal world | `0` |
 
-The errors sum to at most `zkBound Q` (`errors_le`): the layout's bad challenges, twice
-`ZkLayout.goodError` and once `ZkLayout.leafError`; the freshness of the oracles' answers, linear in
-the calls, `(Q + 2^35) / 2^189`; and the transfer's `(Q + 2^82)² / 2^508`. In leanPCS's own layout
-the first part is below `2^-182`, and the bound is the statement's `zeroKnowledgeBound` but for it.
+Membership's zero knowledge composes them around `W` and `T` (`Membership.Zk.Compose`). With the transfer's
+`(Q + 2^82)² / 2^508`, the errors sum to at most `zkBound Q` (`errors_le`): the layout's bad challenges, twice
+`ZkLayout.goodError` and once `ZkLayout.leafError`; the freshness of the oracles' answers, linear in the calls,
+`(Q + 2^35) / 2^189`; and the transfer's.
 -/
 
 @[expose] public section
@@ -86,8 +80,6 @@ theorem chain {a p1 p2 p3 b e1 e2 e3 e4 : ℝ≥0∞} (h1 : a ≤ p1 + e1) (h2 :
     _ ≤ p3 + e3 + e2 + e1 := by gcongr
     _ ≤ b + e4 + e3 + e2 + e1 := by gcongr
     _ = b + (e1 + (e2 + e3 + e4)) := by ring
-
-/-! ## Zero knowledge -/
 
 /-! ## The steps, for every environment -/
 

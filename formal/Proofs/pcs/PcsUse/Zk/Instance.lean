@@ -13,10 +13,8 @@ public import LeanVM.Pcs.Zk.Stop.IdealEvent
 
 `leanPcsLayout`: leanPCS's zero-knowledge layout (`LeanPcs.Zk.table`, `LeanPcs.Zk.point`,
 `LeanPcs.Zk.hides`, at the shapes of `ZkValid`) as a `ZkLayout`, its `good` challenges and bounds
-those of the vendored proof (`LeanVM/Pcs/Zk/AlgFacts.lean`, `Stop/IdealEvent.lean`). Its facts
-(`leanPcs_facts`, `leanPcs_m2`, `leanPcs_rare`) are the vendored proof's lemmas, so the
-hypotheses of `zeroKnowledge_holds` hold of at least one layout, and the generalized proof
-specializes to leanPCS's (`leanPcs_zeroKnowledge`).
+those of the vendored proof (`LeanVM/Pcs/Zk/AlgFacts.lean`, `Stop/IdealEvent.lean`). Its algebra
+(`leanPcs_facts`) is the vendored proof's lemmas, so `ZkLayoutFacts` holds of at least one layout.
 -/
 
 @[expose] public section

@@ -7,7 +7,7 @@ public import Membership.Zk.Compose.End.Games
 # The boundary between `W`'s hybrids and `T`'s
 
 **`boundary_eq_with`**: after any first phase, `hybW2With` (`W` simulated, cut around `W`) and `hybT1With` (the same,
-cut around `T`) output `true` with the same probability; **`boundary_eq`** is the single-proof case.
+cut around `T`) output `true` with the same probability.
 
 * `gameWith`: one game of both cuts, `W`'s commitment, opening and refused-`T` branch left open. `W`'s cut is it with
   `W`'s Merkle-lazy calls run by the game (`lazyGame_envW`); `T`'s with them run as an environment's

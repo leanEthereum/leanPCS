@@ -8,9 +8,6 @@ public import Membership.Zk.Compose.EndClose.All
 /-!
 # Membership v5d's zero knowledge: the end
 
-* **`zeroKnowledge_both_of`**: one proof and with a pre-proof phase (`Security.Membership.ZeroKnowledge`,
-  `ZeroKnowledgePre`) for `simulator`, from the deployed prover's step (`DeployedClose`), the masked prover's calls
-  (`MaskedCost`) and the last step (`EndClose`); everything else of the chain is proved.
 * **`zeroKnowledgeMulti_of_end`**: several proofs (`Security.Membership.ZeroKnowledgeMulti`) from the last step, the
   transfer for the whole game with `hybW1`'s prover (`MultiTransfer maskedE`) and a proof's calls (`ProofCost`),
   when their errors fit `zkMultiBound`.

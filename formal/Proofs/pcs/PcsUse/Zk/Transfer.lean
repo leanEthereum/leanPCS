@@ -12,7 +12,7 @@ public import Common.QueryCost
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Transfer.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-The real world of `ZeroKnowledge` (`realWorld`, `Layout.lean`) is a game of the two-oracle transfer of
+leanPCS's zero-knowledge real world is a game of the two-oracle transfer of
 leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
 hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of
@@ -26,16 +26,12 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
 * `proveStopH`, `zkProveStopH`: the honest opening whose prover's script and verifier's program
   end at the first fold challenge of level `0` in `K` (`stopScript`, `stopInK`); where that
   challenge is in `K` it gives no proof, as the honest prover does.
-* `realWorldWith`, `realGame`: the real world with SHAKE256-320 a call, on lanes (`ZSpec`).
-  `realWorldStopWith`, `zkGame`: the same with the stopped opening, and `zkAdversary`, `zkGame` on
-  bytes, the transfer's adversary.
+* `realWorldStopWith`, `zkGame`: the real world with SHAKE256-320 a call and the stopped opening, on
+  lanes (`ZSpec`), and `zkAdversary`, `zkGame` on bytes, the transfer's adversary.
 * `romWorld`: hybrid `H1`, the transfer's random-oracle world: `zkAdversary` with the
   indifferentiability simulator (`Common.advS2`) answering its calls of `π` and `π⁻¹`, against two
   independent random oracles, `H` for SHAKE256-320 and `F` for the simulator's other answers.
-* `RealCloseRom`: the real world and `romWorld` output `true` with probabilities within
-  `(Q + 2^82)² / 2^508`, both ways, for a distinguisher of at most `Q` calls. It is proved in
-  `Stop/Real.lean`, from the transfer (`zkTransferGame_cost`, given the honest prover's calls,
-  `HonestCalls`).
+* `liftZ_cost`, `cost_toRSpec`, `toModel`: the calls of a game of `ZSpec` and its reading in the model.
 -/
 
 @[expose] public section
@@ -92,8 +88,7 @@ def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
     (committed.claimAt point) proof | pure none
   return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
-/-- **The real world with the stopped opening**, its tree hash and permutation given, as
-`realWorldWith`. -/
+/-- **The real world with the stopped opening**, its tree hash and permutation given. -/
 def realWorldStopWith (lift : ∀ {α : Type}, Rpm.Comp α → M α)
     (distinguisher : ZeroKnowledgeDistinguisher) : M Bool := do
   let choice ← lift distinguisher
@@ -108,13 +103,6 @@ def realWorldStopWith (lift : ∀ {α : Type}, Rpm.Comp α → M α)
     pure false
 
 end Defs
-section Natural
-
-variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
-  (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
-  (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-
-end Natural
 
 section NaturalStop
 

@@ -8,9 +8,9 @@ public import PcsUse.Run
 A protocol's game records a computation (`game`: the setup and the adversary), checks its output
 (`pre`: the PIOP's verifier), and, if a gate opens, verifies openings with leanPCS's verifier, one
 after another (`openingExperiment`, the shape of `Spec.Frame.blockProvesWith`). Then
-(`openings_extracted`): except with probability `k · extractionBound (Q + Qpre + k · 2^15)`, every
-accepted opening's claim holds of the words a straight-line extractor reads under its commitment
-from the game's log (`ClaimExtracted`); for leanPCS's extractor, `openings_extracted_pcs`.
+(`openings_extracted_lt`): except with probability `k · extractionBound (Q + Qpre + k · 2^15)`, each
+of the first `k` accepted openings' claims holds of the words a straight-line extractor reads under its
+commitment from the game's log (`ClaimExtracted`).
 
 The extractor is a function of the shape, the commitment and the log: claims on one commitment
 read the same words (`ClaimExtracted`), so two claims on one commitment, S32's on `W` among them,

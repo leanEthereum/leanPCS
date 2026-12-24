@@ -14,8 +14,7 @@ On the deployed circuit `Spec.Membership.membership logRows` (`2^22` rows) and i
 
 * **`wiring`**: the padded wiring as F1's `Wiring` on the cells `R' × Fin 4` (`idx_sigma`: a cell's successor is
   `paddedSigma`'s at its number), the pins the `V` cells of the anchors `0 … 10` (`idx_pinCell`);
-* **`deployedParams`**: the half domain on the statement's Cantor basis with that wiring, its labels `half::label`'s
-  (`deployedParams_ℓ`);
+* **`deployedParams`**: the half domain on the statement's Cantor basis with that wiring, its labels `half::label`'s;
 * **`relation_of_sat`**: cells satisfying `deployedParams.Sat` at the statement's pinned values (`stmtOf`: its eight
   words, then `0`, `1`, `3`) spell a witness of the statement (`witnessOfCells`: the input rows' `V` cells read
   `= 1`, in `membershipInputs`'s order), for `32`-byte `y` and root;

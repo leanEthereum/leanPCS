@@ -12,10 +12,9 @@ prover and verifier with a tree hash `H` of their own (`LeanPcs.Prover.commitH`,
 `LeanPcs.verifyFoldsH`, …) do not read the layout and are the vendored file's.
 
 * `maskedCommitH`, `maskedProveH`: the commitment and the opening in the layout
-  with the tree's digests `H`.
-* With `H = shake256_320With π` they are `maskedCommit`, `maskedProve`
-  (`maskedCommit_eq_commitH`, `maskedProve_eq_proveH`), and each commutes with a monad morphism
-  (`maskedCommitH_natural`, `maskedProveH_natural`).
+  with the tree's digests `H`: the prover commits again while the out-of-domain point has a coordinate in `K`,
+  and gives no opening when the point does not hide the data or a fold challenge of level `0` is in `K`.
+* `maskedCommitH_natural`: the commitment commutes with a monad morphism.
 -/
 
 @[expose] public section
@@ -40,7 +39,7 @@ section Defs
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
 
-/-- `maskedCommit` with the tree's digests `H`. -/
+/-- The honest commitment in the layout, with the tree's digests `H`. -/
 def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) :
     List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
   | [] => pure none
@@ -52,7 +51,7 @@ def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLe
     if oodPoint.all fun x ↦ !inK x then return some committed
     maskedCommitH logInvRate data rest
 
-/-- `maskedProve` with the Merkle digests `H`, of the prover's trees and of the verifier's
+/-- The honest opening in the layout with the Merkle digests `H`, of the prover's trees and of the verifier's
 run. -/
 def maskedProveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩)
     (p : Vector E n) (fuel : Nat) : M (Option Proof) := do
@@ -64,14 +63,6 @@ def maskedProveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
   return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Defs
-
-/-! ## The layout's forms are these at SHAKE256-320 -/
-
-section Bridge
-
-variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-
-end Bridge
 
 /-! ## Through a monad morphism -/
 

@@ -9,12 +9,12 @@ leanPCS's extractor reads a commitment's words off the Merkle tree under its roo
 answers of the log (`LeanPcs.wordUnder`: the leaves whose openings climb to the root), then picks
 among that word's candidates (`LeanPcs.Candidates`, at most `listMax0` of them) by the commitment's
 out-of-domain value. A Fiat–Shamir challenge drawn after the root is known is independent of that
-word: `stable_le`, in a recorded game of at most `Q` calls, the word under every root known at a
-prefix of the transcript is the word under it at the end, except with probability at most
-`Q · 3Q / 2^320 + Q² / 2^508`. So the candidates, and the extracted words among them
-(`pcsExtractor_mem_candidates`), are fixed when the root is first known.
+word: off the bad set `stableBad` of `PcsUse.Fs` (at most three digests an evaluation before,
+`card_stableBad_le`), the word under every root known at a prefix of the transcript is the word under
+it at the end. So the candidates, and the extracted words among them (`pcsExtractor_mem_candidates`),
+are fixed when the root is first known.
 
-The proof is `PcsUse.Fs` with the bad set `stableBad`: a new answer equal to an earlier answer,
+The bad set `stableBad`: a new answer equal to an earlier answer,
 or to the 40 bytes at offset `0` or `40` of an earlier message (where a Merkle node holds its
 children). Outside it, the answers only grow (`answersOf_take_le`), an answer known at a prefix has
 its preimages known there (`preimage_known`), and so do the nodes of every opening that climbs to a

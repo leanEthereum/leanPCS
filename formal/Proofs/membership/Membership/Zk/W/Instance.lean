@@ -15,7 +15,7 @@ the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`Le
 * `w_facts`, `w_m2`, `w_rare`: the facts of the proof (`ZkLayoutFacts`, `ZkLayoutM2`,
   `ZkLayoutRare`), from the pruned constructions of `Cancel.lean`, `Extra.lean`, `M2.lean` and the
   vendored bounds on leanPCS's bad challenges.
-* `w_layoutReq`: `WLayoutReq`; `w_zeroKnowledge`: one opening of `W` is zero knowledge.
+* `w_layoutReq`: `WLayoutReq`.
 -/
 
 @[expose] public section

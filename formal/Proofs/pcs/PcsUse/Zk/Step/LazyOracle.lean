@@ -18,8 +18,6 @@ a forward call at.
   and a hash in `Id` answer as the simulator's edges and as the cache of `H`.
 * `mem_support_runR_hash`, `mem_support_runR_perm`: a call is held after it is made, and what
   was held before stays.
-* `runR_edges_suffix`, `edgesLe_of_suffix`: any computation of the game only adds edges, so the
-  forward calls stay if the sources of the edges at the end are distinct (`SrcNodup`).
 * `frozen`: a computation of calls of `H` and of forward calls of the permutation (`HPSpec`)
   returns what it returns in `Id` over any hash and permutation that answer as the oracles do at
   its end.

@@ -13,11 +13,7 @@ digests are SHAKE256-320 over `π`. `proveCellsH` is the same prover with those 
 
 * `proveCellsWith_eq_proveCellsH`: at `H = SHAKE256-320` over `π` it is `proveCellsWith`.
 * `proveCellsH_natural`: a monad morphism commutes with it.
-* `honestZ`, `honestE`: the deployed prover in the transfer's oracles (`ZSpec`: `H` a call) and in an environment's
-  (`ESpec`, `envOps`); `toOracleComp_honestProof`: `Security.Membership.honestProof` is `honestZ` with SHAKE256-320
-  the sponge (`toModel`); `embedE_honestE`: in the game, `honestE` is `honestZ` (`embedZ`).
-* `honestWith start`: after a first phase, the deployed prover's proof of its statement and its decision, in the
-  two-oracle random-oracle model.
+* `honestE`: the deployed prover in an environment's oracles (`ESpec`, `envOps`).
 -/
 
 @[expose] public section

@@ -8,8 +8,7 @@ public import Membership.Zk.W.Instance
 `w_isWLayout`: `wZkLayout` is `IsWLayout` (`PcsUse.Zk.Layouts`): its table is `Spec.Membership.wTable`
 of the data and of masks read at their own positions (`wMaskLow`, `wMaskHigh`), at the deployed
 size (`2^26` words, `shortRun = 4096`); its point is `embedPoint`. With the facts of `Instance.lean`
-and the bounds (`MembershipErrors`), `W`'s requirement `WLayoutReq` holds (`w_layoutReq`), and one
-opening of `W` is zero knowledge (`w_zeroKnowledge`).
+and the bounds (`MembershipErrors`), `W`'s requirement `WLayoutReq` holds (`w_layoutReq`).
 -/
 
 @[expose] public section

@@ -16,7 +16,7 @@ the root and the coordinate's index in one Keccak-padded block absorbed from the
 (`oodState_cap`) and determines the root and the index (`oodState_inj`).
 
 * `prEvent_oodCoord_inK`: the coordinate read from a uniform state lies in `K` with probability
-  at most `2^-128`; `prEvent_challengeOf_inK`: so does the challenge of a uniform state.
+  at most `2^-128`.
 * `prEvent_not_settled_le`: from a state at which the inputs of a list are new (`Ready`), the
   calls of `π` at them leave every input an edge whose answer has its coordinate outside `K`
   (`Settled`), except with probability `2^-128 + 2^-512` for each input.

@@ -14,9 +14,7 @@ public import Base.Kc3.Cantor
 `Params.ofCantor5 B m hm wiring`: on a Cantor basis `β₀ = 1, β₁, …` of `K` with `m + 2 ≤ N` vectors, the rows'
 points `R' = span(β₁ … β_m)` (`cantorR'`), `γ = β_{m+1}`, the given wiring; `T' = R' ∪ (R' + 1) = span(β₀ … β_m)`
 (`T'_eq`), so **`T'` sums low-degree polynomials to zero** (`Kc3.sum_cells_eq_zero`), and the labels are the points
-of `span(β₀ … β_{m+1})` with distinct bits (`label_eq_point`), distinct (`CantorBasis.point_injective`). At the membership proof's
-size (`m = 22`: `2^22` rows, `n' = 2^23`, `n = 2^24` cells) and `|E| = 2^192`, the rounds' error is at most
-`2^-166` (`roundError_ofCantor5`).
+of `span(β₀ … β_{m+1})` with distinct bits (`label_eq_point`), distinct (`CantorBasis.point_injective`).
 -/
 
 set_option linter.unusedSectionVars false

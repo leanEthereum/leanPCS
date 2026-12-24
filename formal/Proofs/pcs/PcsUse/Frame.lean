@@ -8,9 +8,6 @@ public import PcsUse.Multi
 What a frame proves (`Spec.Frame.blockProvesWith`, `Security.Frame.frameAccepts`): the claims the block
 opened have the statement the PIOP contract returned.
 
-* **At Keccak-f[1600]** (`pcs_statement` as π2's circuit and the deployed chain compute it): two lists of claims
-  of one `pcs_statement` are equal, or Keccak-256 has a collision (`pcsStatement_inj`, `claimHash_inj`,
-  `statementOfHashes_inj`; `keccakCollision_of_statementCollision` for `Security.Frame.StatementCollision`).
 * **A frame accepted, its openings extracted** (`frame_extracted`): in a game whose frame is checked by
   `Security.Frame.frameAccepts`, the frame is accepted while some opened claim does not hold of the words
   leanPCS's extractor reads under its commitment from the game's log, with probability at most
