@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Completeness5/Completeness5/HonestQ5.lean (`tableData_eq`, `tdA_poly`, `mulX_poly`,
+-- Ported from b928045d:formal/legacy/Completeness5/Completeness5/HonestQ5.lean (`tableData_eq`, `tdA_poly`, `mulX_poly`,
 -- `consistent_gen`, `honestIface_of`): leanVM module style, on `Spec.Membership.tableData` and the messages of
 -- `Membership.Completeness.Iface`.
 module
@@ -129,8 +129,6 @@ theorem tCoeff_2 (A B C : Array E) (b1 : Array K) (j : ℕ) :
     tCoeff ⟨#[limbsOf A, limbsOf B, limbsOf C], b1⟩ 2 j = C.getD j 0 := by
   show E.ofLimbs ((C.map (limbOf · 0)).getD j 0) ((C.map (limbOf · 1)).getD j 0) ((C.map (limbOf · 2)).getD j 0) = _
   rw [getD_map_limb, getD_map_limb, getD_map_limb, ofLimbs_limbOf]
-
-theorem tB_mk (cols : Array (Array (Array K))) (b : E) : tB ⟨cols, #[b.c0, b.c1, b.c2]⟩ = b := rfl
 
 theorem msg₂_A₀ (qC ddC hC : Array E) (top : K) :
     (msg₂ (tdData qC ddC hC top)).A₀ = nov 0 23 (fun j => (tdLow qC ddC top).getD j 0) := by

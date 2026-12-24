@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Completeness5/Completeness5/HonestH.lean (`h_identity`, `identityOnT'_honest`,
+-- Ported from b928045d:formal/legacy/Completeness5/Completeness5/HonestH.lean (`h_identity`, `identityOnT'_honest`,
 -- `honestH_top`, `copySum_eq_zero`): leanVM module style, on `Spec.Membership.hCoefficients` of `deployedIndex` and
 -- the columns `u`, `v` (`msg₁`), with `Membership.Claims.index` for the index.
 module

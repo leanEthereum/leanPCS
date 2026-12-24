@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The construction is legacy
--- `formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Build.lean`'s (`uniIdsK`) and `Ids3/Model3.lean`'s (`uniIdsK3`), for
+-- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Build.lean`'s (`uniIdsK`) and `Ids3/Model3.lean`'s (`uniIdsK3`), for
 -- π1-rec4's transcript read as π1-rec3's, from named bridges.
 module
 

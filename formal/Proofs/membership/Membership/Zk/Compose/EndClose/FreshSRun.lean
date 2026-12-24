@@ -47,18 +47,6 @@ theorem mem_support_runR_fst {α : Type} {A : OracleComp LSpec α} {σ : RomSim}
     rw [mem_support_bind_iff]
     exact ⟨w.1.1, by simp, ih w.1.1 hz⟩
 
-/-- **A step of known cost**: an event after it is bounded by its bound from every state of the size the step
-leaves. -/
-theorem pr_peel {α β : Type} (A : OracleComp LSpec α) (K : α → OracleComp LSpec β) {N Q : Nat}
-    (hA : Common.QueryCostAtMost A callCost Q) {σ : RomSim} {c : RomCache} (hσ : Sized N σ c)
-    (E : (β × RomSim) × RomCache → Prop) {ε : ℝ≥0∞}
-    (h : ∀ z ∈ support (runR A σ c), Sized (N + Q) z.1.2 z.2 →
-      Pr{let w ← runR (K z.1.1) z.1.2 z.2}[E w] ≤ ε) :
-    Pr{let w ← runR (A >>= K) σ c}[E w] ≤ ε := by
-  rw [runR_bind]
-  exact prEvent_bind_le_of_forall_le_of_support _ _ _ fun z hz ↦
-    h z hz (sized_of_mem_support_runS A hA hσ z hz)
-
 /-- The chain after `α` has a 32-byte state and nothing pending. -/
 theorem alphaRun_chain {statement : Statement} {indexCom wCom : Commitment} {σ : RomSim} {c : RomCache}
     {z : ((E × Chain) × RomSim) × RomCache} (hz : z ∈ support (runR (embedE (alphaE statement indexCom wCom)) σ c)) :
@@ -68,7 +56,7 @@ theorem alphaRun_chain {statement : Statement} {indexCom wCom : Commitment} {σ 
   obtain ⟨H, π, hH, hπ⟩ := exists_ext z.1.2 z.2
   rw [← hX H π hH hπ]
   simp only [hpId_bind, hpId_initWith, hpId_sampleWith]
-  exact ⟨rfl, Membership.Contract.length_digestBytes _⟩
+  exact ⟨rfl, Base.Evm.length_digestBytes _⟩
 
 /-- An environment's chain challenge in the game is the game's. -/
 theorem embedE_sampleWith_lazy (ch : Chain) : embedE (ch.sampleWith envOps.perm) = ch.sampleWith lazyOps.perm := by

@@ -1,4 +1,4 @@
--- New here, after formal/legacy/Completeness5/Completeness5/BadS.lean: the degenerate challenges of the honest
+-- New here, after b928045d:formal/legacy/Completeness5/Completeness5/BadS.lean: the degenerate challenges of the honest
 -- reduction, counted.
 module
 

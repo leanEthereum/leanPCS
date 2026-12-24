@@ -1,10 +1,14 @@
--- Ported from formal/legacy/Kc3Circuit/Kc3Circuit/BridgeSim.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
+-- Ported from b928045d:formal/legacy/Kc3Circuit/Kc3Circuit/BridgeSim.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
 -- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Membership.F0.Today
 public import Membership.F0.Kc3.Membership
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Data.List.GetD
+public import Mathlib.Data.List.Nodup
 
 @[expose] public section
 

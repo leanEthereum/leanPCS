@@ -482,13 +482,6 @@ theorem embedE_envOf (distinguisher : ZeroKnowledgeDistinguisher) :
     embedE (envOf distinguisher) = ZeroKnowledgeChoice.toEnv <$> lazyOps.lift distinguisher := by
   rw [envOf, embedE_map, embedE_liftE]
 
-/-- A distinguisher's choice of the point, as an environment's, in the game. -/
-theorem embedE_toEnv_choosePoint (c : ZeroKnowledgeChoice) (commitment : Commitment) :
-    embedE (c.toEnv.choosePoint commitment) =
-      (fun pd ↦ (pd.1, fun proof ↦ liftE (pd.2 proof))) <$>
-        lazyOps.lift (c.choosePoint commitment) := by
-  simp only [ZeroKnowledgeChoice.toEnv, embedE_map, embedE_liftE]
-
 /-- **A property of the game's computations holds of every environment's**, if it holds of a
 returned value and of an environment's query (`askE`) and is kept by sequencing. -/
 theorem embedE_induction {P : ∀ {α : Type}, OracleComp LSpec α → Prop}

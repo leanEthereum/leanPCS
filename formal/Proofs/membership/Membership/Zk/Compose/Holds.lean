@@ -8,9 +8,6 @@ public import Membership.Zk.Compose.EndClose.All
 /-!
 # Membership v5d's zero knowledge: the end
 
-* **`zeroKnowledge_both_of`**: one proof and with a pre-proof phase (`Security.Membership.ZeroKnowledge`,
-  `ZeroKnowledgePre`) for `simulator`, from the deployed prover's step (`DeployedClose`), the masked prover's calls
-  (`MaskedCost`) and the last step (`EndClose`); everything else of the chain is proved.
 * **`zeroKnowledgeMulti_of_end`**: several proofs (`Security.Membership.ZeroKnowledgeMulti`) from the last step, the
   transfer for the whole game with `hybW1`'s prover (`MultiTransfer maskedE`) and a proof's calls (`ProofCost`),
   when their errors fit `zkMultiBound`.
@@ -25,12 +22,6 @@ public import Membership.Zk.Compose.EndClose.All
 @[expose] public section
 
 namespace Membership.Zk.Compose
-
-/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from the deployed prover's step, the
-masked prover's calls and the last step. -/
-theorem zeroKnowledge_both_of (hd : DeployedClose) (hc : MaskedCost) (hend : EndClose) :
-    Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
-  zeroKnowledge_both_of_steps (realClosePre_of hd hc) hend
 
 /-- **Membership's zero knowledge for several proofs**, from the last step (one step a request, `stepClose_of_end`),
 the transfer for the whole game with `hybW1`'s prover and a proof's calls, when the errors fit `zkMultiBound`. -/
@@ -95,10 +86,6 @@ theorem zeroKnowledgeMulti_holds (hW : Membership.Completeness.wiringCheck = tru
 /-- info: 'Membership.Zk.Compose.zeroKnowledgeMulti_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms zeroKnowledgeMulti_of
-
-/-- info: 'Membership.Zk.Compose.zeroKnowledge_both_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms zeroKnowledge_both_of
 
 /--
 info: 'Membership.Zk.Compose.zeroKnowledgeMulti_of_end' depends on axioms: [propext, Classical.choice, Quot.sound]

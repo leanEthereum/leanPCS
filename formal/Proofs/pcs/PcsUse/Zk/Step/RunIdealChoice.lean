@@ -2,7 +2,7 @@ module
 
 public import PcsUse.Zk.Step.RunIdealInv
 public import PcsUse.Zk.Step.RefuseBound
-public import Base.Rpm.Rerun
+public import Base.Rpm.Weight
 
 /-!
 # The run against the ideal opening: the environment's choice

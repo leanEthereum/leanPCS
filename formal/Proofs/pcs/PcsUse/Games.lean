@@ -71,13 +71,6 @@ theorem recorded_seq {σ α : Type} (S : Rpm.Comp σ) (A : σ → Rpm.Comp α) :
   simp only [recordedSeq, recorded_bind, recorded_recorded, recorded_pure, bind_map_left, map_bind,
     map_pure, List.append_nil]
 
-/-- **A game with a recorded setup and a recorded adversary is a recorded game**, its log the two logs one
-after the other. -/
-theorem bind_recordedSeq {σ α β : Type} (S : Rpm.Comp σ) (A : σ → Rpm.Comp α)
-    (k : (σ × Rpm.Log) × (α × Rpm.Log) → Rpm.Comp β) :
-    recordedSeq S A >>= k = recorded (recordedSeq S A) >>= fun z ↦ k z.1 := by
-  rw [recorded_seq, bind_map_left]
-
 /-- The calls of a setup's and an adversary's records. -/
 theorem recordedSeq_cost {σ α : Type} {S : Rpm.Comp σ} {A : σ → Rpm.Comp α} {a b : ℕ}
     (hS : S.QueryCostAtMost Rpm.permutationCallCost a)

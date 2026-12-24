@@ -1,6 +1,6 @@
--- Ported from formal/legacy/Compose/Compose/ListChainK.lean (`RoundSpec`, `draws`, `Opened`, `Piop.LostWon`,
--- `Piop.exists_bad`, `Piop.exists_bad_of_lostWon`), formal/legacy/UniSound/UniSound/Piop.lean (`RbrPiop`, `Op`)
--- and formal/legacy/UniSound/UniSound/Prog.lean (`UMsg`, `Done`, `UMsg.Fits`, `DoneFits`): leanVM module style.
+-- Ported from b928045d:formal/legacy/Compose/Compose/ListChainK.lean (`RoundSpec`, `draws`, `Opened`, `Piop.LostWon`,
+-- `Piop.exists_bad`, `Piop.exists_bad_of_lostWon`), b928045d:formal/legacy/UniSound/UniSound/Piop.lean (`RbrPiop`, `Op`)
+-- and b928045d:formal/legacy/UniSound/UniSound/Prog.lean (`UMsg`, `Done`, `UMsg.Fits`, `DoneFits`): leanVM module style.
 -- The legacy `Compose.Piop` was stated over a chain's specification (`ChainSpec`: the legacy Fiat–Shamir chain's
 -- encoding), of which it read only the rounds; here the round-by-round notions take the rounds alone
 -- (`RbrPiop`), and the lemmas on them are `Compose.Piop`'s, unchanged. The Fiat–Shamir chains of the legacy
