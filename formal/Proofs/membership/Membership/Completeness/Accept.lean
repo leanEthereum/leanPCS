@@ -236,6 +236,41 @@ theorem accId_of_accepted (g : KeccakState → KeccakState) (icom : LeanPcs.Comm
     Id.run_pure, hvW, hvI, hvT]
   simp [hwfW, hwfI, hwfT, Frame.maxPcsClaimsPerStatement]
 
+/-- The shapes of the three commitments (`W`'s, the index's, `T`'s) are admitted. -/
+theorem valid_shapes :
+    LeanPcs.Shape.Valid ⟨deployedIndex.vars + 2, Frame.logInvRate⟩ ∧
+      LeanPcs.Shape.Valid ⟨deployedIndex.vars, Frame.logInvRate⟩ ∧
+      LeanPcs.Shape.Valid ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ := by
+  rw [deployedIndex_vars]
+  decide
+
+/-- **The honest claims hold**: where the honest messages are consistent at `α`, the claims the
+verifier makes at `s` from the revealed values hold of `W`'s, the index's and `T`'s tables. -/
+theorem honest_claims_hold {st : Statement} {u v : Array K} (hus : u.size = 2 ^ 23) (hvs : v.size = 2 ^ 23)
+    (ml mh : Array (Array K)) (data : TData) (tm : Array (Array K)) {α s t r : E} {cl : Claims}
+    (hcons : Membership.F1.Consistent5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+      (Membership.F0.stmtOf st) (msg₁ u v) (msg₂ data) α)
+    (hcl : claimsAt logRows st.words α s t r ((Membership.F1.mapE (msg₁ u v).u).eval s)
+      ((Membership.F1.mapE (msg₁ u v).v).eval (s + 1))
+      ((Membership.F1.mapE (msg₁ u v).u).eval (s + 1) + (Membership.F1.mapE (msg₁ u v).v).eval s)
+      ((Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
+      ((Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s) =
+        some cl) :
+    Membership.Claims.Holds (wWords u v (fun x ↦ ml.getD x #[]) (fun x ↦ mh.getD x #[])) cl.witness ∧
+      Membership.Claims.Holds Membership.Claims.iw cl.wiring ∧
+      Membership.Claims.Holds (tWords data (tMaskOf deployedIndex tm)) cl.copy := by
+  set W := wWords u v (fun x ↦ ml.getD x #[]) (fun x ↦ mh.getD x #[])
+  set T := tWords data (tMaskOf deployedIndex tm)
+  have hRW : (Membership.Claims.readW Membership.F0.wiring W).1 = msg₁ u v := readW_wWords u v hus hvs _ _
+  have hRT : (Membership.Claims.readT Membership.F0.wiring T).1 = msg₂ data := readT_tWords _ _
+  have hat : Membership.F1.ConsistentAt5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+      (Membership.F0.stmtOf st) (Membership.Claims.readW Membership.F0.wiring W).1
+      (Membership.Claims.readT Membership.F0.wiring T).1 α s := by
+    rw [hRW, hRT]
+    unfold Membership.F1.ConsistentAt5
+    rw [hcons, Polynomial.eval_zero]
+  exact holds_of_consistentAt W T hcl (by rw [hRW]) (by rw [hRW]) (by rw [hRW]) rfl rfl hat
+
 /-- **The honest frame is accepted at `g` off a degenerate `α`** (the walk's leaf at the deployed index). -/
 theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) (g : KeccakState → KeccakState)
     {st : Statement} {w : Witness} (hrel : Relation st w) (hkey : Security.Frame.EmptyKey st.piop)
@@ -315,41 +350,31 @@ theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) 
     exact Option.some.inj (hdata'.symm.trans hdata)
   have hcons' : Membership.F1.Consistent5 y3 I (Membership.F0.stmtOf st) (msg₁ u v) (msg₂ data) α := hdd ▸ hcons
   -- the claims hold
-  set W := wWords u v (fun x ↦ ml.getD x #[]) (fun x ↦ mh.getD x #[]) with hW_def
-  set T := tWords data (tMaskOf deployedIndex tm) with hT_def
-  have hRW : (Membership.Claims.readW Membership.F0.wiring W).1 = msg₁ u v := readW_wWords u v hus hvs _ _
-  have hRT : (Membership.Claims.readT Membership.F0.wiring T).1 = msg₂ data := readT_tWords _ _
-  have hat : Membership.F1.ConsistentAt5 y3 I (Membership.F0.stmtOf st)
-      (Membership.Claims.readW Membership.F0.wiring W).1 (Membership.Claims.readT Membership.F0.wiring T).1 α s := by
-    rw [hRW, hRT]
-    unfold Membership.F1.ConsistentAt5
-    rw [hcons', Polynomial.eval_zero]
-  obtain ⟨hHW, hHI, hHT⟩ := holds_of_consistentAt W T hcl (by rw [hRW]) (by rw [hRW]) (by rw [hRW]) rfl rfl hat
+  obtain ⟨hHW, hHI, hHT⟩ := honest_claims_hold hus hvs ml mh data tm hcons' hcl
   obtain ⟨hlW, hlI, hlT⟩ := Membership.Claims.claimsAt_lengths hcl
   -- the commitments are the prover's
   have hcw : commitments.witness = wc.commitment := by rw [hcomm]; exact commitment_of_halves _ hwR'
   have hct : commitments.table = tc.commitment := by rw [hcomm]; exact commitment_of_halves _ htR'
   -- the openings are accepted
   have hV : deployedIndex.vars = 24 := deployedIndex_vars
+  obtain ⟨hvalW, hvalI, hvalT⟩ := valid_shapes
   have hicw : Id.run (LeanPcs.Prover.commit (M := Id) g ⟨deployedIndex.vars, Frame.logInvRate⟩
       (toWords deployedIndex.vars deployedIndex.table)) = some ic := hic
   have hvW : Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate
       (claims.witness.bytes commitments.witness) ow) = true := by
     rw [hcw]
-    refine verifyBytes_honest g (by rw [hV]; decide) hwc claims.witness.point (by rw [hlW, hV]) claims.witness.value ?_
-      how
+    refine verifyBytes_honest g hvalW hwc claims.witness.point (by rw [hlW, hV]) claims.witness.value ?_ how
     rw [toWords_wTableOf]
     exact hHW
   have hvI : Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate
       (claims.wiring.bytes ic.commitment) oi) = true := by
-    refine verifyBytes_honest g (by rw [hV]; decide) hicw claims.wiring.point (by rw [hlI, hV]) claims.wiring.value ?_
-      hoi
+    refine verifyBytes_honest g hvalI hicw claims.wiring.point (by rw [hlI, hV]) claims.wiring.value ?_ hoi
     rw [toWords_table]
     exact hHI
   have hvT : Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate
       (claims.copy.bytes commitments.table) ot) = true := by
     rw [hct]
-    refine verifyBytes_honest g (by rw [hV]; decide) htc claims.copy.point (by rw [hlT, hV]) claims.copy.value ?_ hot
+    refine verifyBytes_honest g hvalT htc claims.copy.point (by rw [hlT, hV]) claims.copy.value ?_ hot
     rw [toWords_tTable]
     exact hHT
   -- the frame check
