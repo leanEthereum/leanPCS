@@ -160,6 +160,101 @@ theorem target_honest (z : Array UInt64) (new c rm : List E) (hnew : new.length 
   refine Finset.sum_congr rfl fun k _ ↦ ?_
   rw [Finset.mul_sum]
 
+/-! ## Flock's relation on `C1` -/
+
+/-- **The ring term against a stack whose `q_flock` is one aligned block**: `Σ_k d_k Σ_x eq(φ^k(p), x) q(x)`
+(`Pi1.Ids.ringInner_of`'s computation, for any layout, merged point and stack). -/
+theorem ringInner_block (L : StackLayout) (rm : List E) (V n off : ℕ) (MP p : List E) (c1 : ℕ → K)
+    (hV : V ≤ 64) (hLs : LimbsSmall L) (hlimbs : L.limbs .qflock = [(0, n, off)]) (hal : off % 2 ^ n = 0)
+    (hin : off + 2 ^ n ≤ 2 ^ L.vars) (hLV : L.vars ≤ V) (hp : p.length = n) (hMPt : MP.take n = p) :
+    ∑ u ∈ range (2 ^ V), termW L rm V .qflock MP ringTwist u * stE c1 L.vars u =
+      ∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
+        ∑ x ∈ range (2 ^ n), cubeEq (twist p k) n x * ofK (c1 (off + x)) := by
+  have hlv : lv L .qflock = n := by
+    unfold lv
+    rw [hlimbs]
+    rfl
+  have hnL : n ≤ L.vars := by
+    have h2 : 2 ^ n ≤ 2 ^ L.vars := by omega
+    exact (Nat.pow_le_pow_iff_right (by norm_num)).mp h2
+  have hterm : ∀ u, termW L rm V .qflock MP ringTwist u =
+      (∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
+        ∏ m ∈ range n, (1 + bitN u m + sqn (p.getD m 0) k)) * selT (bitsE u V) n off 64 := by
+    intro u
+    have hbl : (bitsE u V).length = V := bitsE_length' u V
+    unfold termW
+    rw [weightAtE_eq _ _ _ _ _ (by rw [hbl]; exact hV) hLs]
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, List.getD_cons_zero]
+    rw [contrib_row _ _ _ _ _ _ _ (fun j h ↦ by cases h)]
+    simp only [rowVal, ↓reduceIte, partSum, hlimbs, List.map_cons, List.map_nil, List.sum_cons,
+      List.sum_nil, add_zero, limbVal_eq, limbSc, one_mul]
+    rw [hlv, hMPt]
+    have hopr : (opr (bitsE u V)).take n = ((bitsE u V).take n).map (1 + ·) := by
+      simp only [opr, List.map_take]
+    rw [hopr, TowerNet.ringWeightE_eq p ((bitsE u V).take n) rm (by simp [hp, hbl]; omega), hp]
+    have hl0 : (Pi1.Sound.Code.limbBasisE[0]! : E) = 1 := rfl
+    rw [hl0, one_mul]
+    congr 1
+    refine Finset.sum_congr rfl fun k _ ↦ ?_
+    congr 1
+    refine Finset.prod_congr rfl fun m hm ↦ ?_
+    have hm' := Finset.mem_range.mp hm
+    rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hm', ← List.getD_eq_getElem?_getD,
+      bitsE_getD_V u V m (by omega)]
+  have hoff' : off % 2 ^ V / 2 ^ n * 2 ^ n = off := by
+    have h1 : off < 2 ^ V := by
+      have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hLV
+      have := Nat.one_le_two_pow (n := n)
+      omega
+    rw [Nat.mod_eq_of_lt h1, Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hal)]
+  have hsum : ∑ u ∈ range (2 ^ V), termW L rm V .qflock MP ringTwist u * stE c1 L.vars u =
+      ∑ x ∈ range (2 ^ n), (∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
+        ∏ m ∈ range n, (1 + bitN x m + sqn (p.getD m 0) k)) * ofK (c1 (off + x)) := by
+    rw [Finset.sum_congr rfl fun u _ ↦ by rw [hterm u]]
+    rw [block_sum V n off (hnL.trans hLV) (by omega) (fun u ↦ ∑ k ∈ range 64,
+      (Flock.towerCoefficients rm).getD k 0 * ∏ m ∈ range n, (1 + bitN u m + sqn (p.getD m 0) k)) (stE c1 L.vars)]
+    simp only [hoff']
+    refine Finset.sum_congr rfl fun x hx ↦ ?_
+    have hx' := Finset.mem_range.mp hx
+    refine congrArg₂ (· * ·) ?_ ?_
+    · refine Finset.sum_congr rfl fun k _ ↦ congrArg ((Flock.towerCoefficients rm).getD k 0 * ·) ?_
+      exact Finset.prod_congr rfl fun m hm ↦ by
+        rw [bitN_block off x n m hal hx' (Finset.mem_range.mp hm)]
+    · unfold stE
+      rw [ite_eq_left (show off + x < 2 ^ L.vars by omega)]
+  rw [hsum]
+  simp only [Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun k _ ↦ ?_
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun x _ ↦ ?_
+  unfold cubeEq
+  have hpr : ∀ m ∈ range n, (1 + bitN x m + sqn (p.getD m 0) k) =
+      (1 + (twist p k).getD m 0 + if x.testBit m then 1 else 0) := by
+    intro m hm
+    have hm' : m < p.length := by rw [hp]; exact Finset.mem_range.mp hm
+    simp only [twist, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hm',
+      Option.map_some, Option.getD_some, bitN]
+    ring
+  rw [Finset.prod_congr rfl hpr]
+  ring
+
+/-- **Flock's relation holds on `C1`** (`RingInnerHolds`): `C1`'s `q_flock` one aligned block of `n = 11 + κ`
+variables holding `z`'s words, the relation's point Flock's (`new.reverse ++ c`, the merged point extending it), its
+value the ring switch's target of the honest slices at a map of six. -/
+theorem ringInnerHolds_honest (L : StackLayout) (rm : List E) (V off : ℕ) (MP : List E) (a : Array K)
+    (z : Array UInt64) (new c : List E) (hnew : new.length = 11) (hrm : rm.length = 6)
+    (hV : V ≤ 64) (hLs : LimbsSmall L) (hlimbs : L.limbs .qflock = [(0, 11 + c.length, off)])
+    (hal : off % 2 ^ (11 + c.length) = 0) (hin : off + 2 ^ (11 + c.length) ≤ 2 ^ L.vars) (hLV : L.vars ≤ V)
+    (hMPt : MP.take (11 + c.length) = new.reverse ++ c)
+    (hq : ∀ x < 2 ^ (11 + c.length), a.getD (off + x) 0 = K.ofLane z[x]!) :
+    RingInnerHolds L rm V a MP (targetE (new.foldl foldTop (zFold z (eqTable c))).toList rm) := by
+  unfold RingInnerHolds
+  rw [ringInner_block L rm V (11 + c.length) off MP (new.reverse ++ c) (stkOf a) hV hLs hlimbs hal hin hLV
+    (by simp [hnew]) hMPt, target_honest z new c rm hnew hrm]
+  refine Finset.sum_congr rfl fun k _ ↦ congrArg _ (Finset.sum_congr rfl fun x hx ↦ ?_)
+  simp only [stkOf, hq x (Finset.mem_range.mp hx)]
+
 end Pi1.Complete.FlockCore
 
 end
@@ -171,3 +266,7 @@ end
 /-- info: 'Pi1.Complete.FlockCore.target_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi1.Complete.FlockCore.target_honest
+
+/-- info: 'Pi1.Complete.FlockCore.ringInnerHolds_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Complete.FlockCore.ringInnerHolds_honest
