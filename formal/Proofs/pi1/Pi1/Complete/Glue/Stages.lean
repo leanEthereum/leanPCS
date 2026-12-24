@@ -74,8 +74,8 @@ theorem c2_layout_vars (P : CorePieces) {trace : Trace} {program : Spec.KeccakVm
 /-- **The honest run reaches the bus's draw.** -/
 theorem stagesA_of (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment) :
     Nonempty (StagesA g deployment choice) := by
-  obtain ⟨hkv, hfit⟩ := hV
-  obtain ⟨_, -, htr0, -, -⟩ := Pi1.Complete.Core.Trace.traceOf_some hkv hfit
+  obtain ⟨hkv, hfit, hpi⟩ := hV
+  obtain ⟨_, -, htr0, -, -⟩ := Pi1.Complete.Core.Trace.traceOf_some hkv hfit hpi
   obtain ⟨trace, htr⟩ : ∃ trace, traceOf deployment.shape deployment.program choice.publicInput choice.witness =
     some trace := ⟨_, htr0⟩
   have hvalid : (c1Shape trace.shape).Valid := by

@@ -142,7 +142,7 @@ theorem env_facts (hv : KvHolds program publicInput witness) (hfit : Fits shape 
 padding. -/
 theorem outOk_of (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
     {trace : Trace} (htr : traceOf shape program publicInput witness = some trace) : OutOk trace := by
-  obtain ⟨sf, hsf, hof, hc, hshape⟩ := traceOf_some hv hfit
+  obtain ⟨sf, hsf, hof, hc, hshape⟩ := traceOf_some hv hfit (Pi1.Complete.Core.Trace.length_of_traceOf htr)
   rw [hof, Option.some.injEq] at htr
   subst htr
   obtain ⟨hmi, hci, hrun⟩ := env_facts hv hfit
