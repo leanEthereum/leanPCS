@@ -30,10 +30,11 @@ every nonce of a search asks `π` at one input and the search fails as its first
   duplexing at a new input; a nonce passes with probability `2^-bits`, its challenge uniform
   given that.
 * **The moves** (`stepLe_send`, `stepLe_sample`, `stepLe_grind`, `stepLe_commit`,
-  `stepLe_query`, `stepLe_rows`), each against the ideal driver's (`StepLe`), and the script by
-  induction (`driver_le`).
+  `stepLe_query`, `stepLe_rows`), each against the ideal driver's (`StepLe`), from ready drivers
+  (`stepLe_of_ready`), and the script by induction (`driver_le`).
 * **The opening's case** (`opening_le_idealDriver`): the script first sends the scalar of the
-  fresh start, absorbed with no call, and the program is within a budget of `2^81` calls.
+  fresh start, absorbed with no call, and the program is within a budget of `2^81` calls
+  (`opening_moves_cost`).
 -/
 
 @[expose] public section
@@ -722,12 +723,13 @@ section Moves
 
 variable (fb : History → Nat × List Nat)
 
-/-- **A move at ready drivers decides**: a move other than the rows sent keeps the comparison of the
-drivers if it does from agreeing drivers that have neither stopped, nor await rows, nor failed;
+/-- **A move at ready drivers decides**: a move other than the rows sent keeps the comparison of
+the drivers if it does from agreeing drivers that have neither stopped, nor await rows, nor failed;
 from drivers that have stopped or await rows, the move stops both. -/
 theorem stepLe_of_ready (q : Move Word) (hq : ∀ opened, q ≠ .rows opened) {M r : Nat}
     {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache} (hinv : HInv M r d d' s c)
-    (h : ∀ (program : VerifierProgram (List E)) (sp sp' : Sponge) (trees trees' : List (Tree × Nat))
+    (h : ∀ (program : VerifierProgram (List E)) (sp sp' : Sponge)
+      (trees trees' : List (Tree × Nat))
       (front back front' back' : Bytes) (heard : History) (failed' : Bool),
       HInv M r ⟨program, sp, trees, front, back, heard, false, false, false⟩
         ⟨program, sp', trees', front', back', heard, false, false, failed'⟩ s c →
@@ -1406,7 +1408,8 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logIn
     {first : Level} {rest' : List Level} (hl : ladder (n + 2) logInvRate = some (first :: rest'))
     (pt : List E) (v : E) (z : List E) (o : E) :
     LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True (fun _ ↦ True)
-        (fun _ ↦ False) (stopInK 1 Whir.initialFold (verifyWhir (first :: rest') (n + 2) pt v z o)) ∧
+        (fun _ ↦ False)
+        (stopInK 1 Whir.initialFold (verifyWhir (first :: rest') (n + 2) pt v z o)) ∧
       Calls.PCost lazyCosts (fun _ ↦ True)
         (stopInK 1 Whir.initialFold (verifyWhir (first :: rest') (n + 2) pt v z o))
         (lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts) ∧
