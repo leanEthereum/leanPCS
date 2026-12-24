@@ -82,8 +82,8 @@ theorem length_pulled (trace : Trace) (program : Program) : ∀ u ∈ pulledTupl
   · simp [stateTuple]
 
 /-- **A balanced bus has equal products of fingerprints**, for every `β` and weights. -/
-theorem BusBalanced.prod_eq {trace : Trace} {program : Program} (h : BusBalanced trace program) (w : Array E)
-    (beta : E) :
+theorem _root_.Pi1.Complete.Core.BusBalanced.prod_eq {trace : Trace} {program : Program}
+    (h : BusBalanced trace program) (w : Array E) (beta : E) :
     ((pushedTuples trace program).map (fingerprint w beta)).prod =
       ((pulledTuples trace program).map (fingerprint w beta)).prod := by
   have e1 : (pushedTuples trace program).map (fingerprint w beta) =
@@ -114,8 +114,8 @@ end
 /-- info: 'Pi1.Complete.Core.Trace.Bus.busBalanced_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.busBalanced_of
 
-/-- info: 'Pi1.Complete.Core.Trace.Bus.BusBalanced.prod_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.BusBalanced.prod_eq
+/-- info: 'Pi1.Complete.Core.BusBalanced.prod_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.BusBalanced.prod_eq
 
 /-- info: 'Pi1.Complete.Core.Trace.Bus.traceFacts_of_copies' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.traceFacts_of_copies

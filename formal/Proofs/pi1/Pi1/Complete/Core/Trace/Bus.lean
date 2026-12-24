@@ -8,7 +8,7 @@ public import Pi1.Complete.Core.Trace.Bus.Prints
 # The honest trace's bus
 
 **`Bus.busBalanced_of`**: for a valid execution fitting the shape, `traceOf`'s trace has a balanced bus
-(`BusBalanced`, the tuples padded to sixteen entries), so `Bus.BusBalanced.prod_eq`: the pushed and the pulled tuples'
+(`BusBalanced`, the tuples padded to sixteen entries), so `BusBalanced.prod_eq`: the pushed and the pulled tuples'
 fingerprints have equal products for every `β` and weights. The proof, directly on the run's rows:
 
 * each table's flush forms are polynomials in its columns, read off once by the kernel (`Bus.Forms`, `Bus.Eval`:
