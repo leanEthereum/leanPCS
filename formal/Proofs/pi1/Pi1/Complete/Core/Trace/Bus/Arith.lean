@@ -66,7 +66,7 @@ macro "bus_eval" : tactic => `(tactic| simp only [rawSide, ce, ↓reduceIte, Lis
 
 /-- The simp set closing an instruction's tuple, slot by slot. -/
 macro "bus_slots" hpc:term : tactic => `(tactic| (apply pad16_congr; intro s hs; interval_cases s <;>
-  simp [entry, Opcode.code, gk, $hpc:term, Spec.KeccakVm.Opcode.index, kc_zero, kc_one, kc_two]))
+  simp [entry, Opcode.code, gk, $hpc:term, Spec.KeccakVm.Opcode.index, kc_zero, kc_one, kc_two, kc_eq]))
 
 /-- `XOR`'s and `MUL`'s tuples at a row of their values. -/
 theorem arith_bus (program : Program) {i : ℕ} {oA oB oC : K} (mul : Bool) {ins : Instr}

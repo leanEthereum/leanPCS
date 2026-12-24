@@ -56,6 +56,15 @@ theorem ev_pad (R : ℕ → K) (l : List SP) (hl : l.length ≤ 16) : ev R (pad 
 
 @[simp] theorem spEval_nil (R : ℕ → K) : spEval R [] = 0 := rfl
 
+theorem gen_eq_ofK : gen = ofK g := by decide
+
+/-- The coefficient `g^e`. -/
+theorem kc_eq (e : ℕ) : kc e = g ^ e := by
+  show (gen ^ e).c0 = _
+  have h : ofK g ^ e = ofK (g ^ e) := (map_pow (algebraMap K E) g e).symm
+  rw [gen_eq_ofK, h]
+  rfl
+
 set_option maxRecDepth 100000 in
 theorem kc_zero : kc 0 = 1 := by decide +kernel
 set_option maxRecDepth 100000 in
