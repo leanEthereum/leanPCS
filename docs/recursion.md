@@ -142,11 +142,11 @@ answer are contract constants); `Q` (sixteen slots of `N`, `slot = b_0 + 2 b_1 +
 digits at `(1, 0)` and `(0, 1)`, `G` zero at `(1, 1)`, limbs 0..2, limb code 3 zero; the leading `11N` words
 committed, novel basis).
 
-**Transcript** `leanvm-rec-pi2v10` (2.b: `leanvm-rec-pi2v10-block`): the seed `keccak256(NAME ‖ IV ‖ resolved
-claim)`; π1's claim hashes (five big-endian words each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`;
-then (D8t) the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (2.b: the block fold's stream, below). The IV, a code constant:
-`keccak("leanvm-rec-iv-v4" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)`
-(`prover::iv`; the digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout).
+**Transcript** `leanvm-rec-pi2v10` (2.b: `leanvm-rec-pi2v10-block`): the seed `keccak256(NAME ‖ IV ‖ resolved claim)`;
+π1's claim hashes (five big-endian words each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t)
+the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (2.b: the block fold's stream, below). The IV, a code constant:
+`keccak("leanvm-rec-iv-v4" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)` (`prover::iv`;
+the digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout).
 
 **The verifier at `t`** (`pi2::verifier::reduce`): the digits; the row's cells from the fold values (siblings share a
 product: `ω_{2k+1} = ω_{2k} + 1`); the groups' indicator fractions; `P_v(t) + κ(t) = v_0 + w_m A/B`; `c(α) = C_n/C_d`;
@@ -226,13 +226,13 @@ Keccak-256 at 128 bits; the statement at 160.
 
 ## 8. The contract, gas, capacity
 
-The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contract`): input the resolved claim
-(`0x20 ‖ 0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 464 B: π1's claim hashes 120, `W`'s
-and `Q`'s commitments 128, the 8 fold values and `σ(t)` 216; 2.b 728 B, its 20 values 480); it reverts on another length, on value, on
-lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code:
-8,584 B at 8 signatures, 9,787 at 128, 10,102 at 400 (D8t); 17,240 / 17,345 / 17,240 (2.b), under EIP-170. Every
-frame is floor-bound: 570 B and 41,480 gas (D8t), 834 B and 58,376 (2.b; standard 57,560 at 8 signatures), at 8, 128
-and 400 signatures alike.
+The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contract`): input the resolved claim (`0x20 ‖
+0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 464 B: π1's claim hashes 120, `W`'s and `Q`'s
+commitments 128, the 8 fold values and `σ(t)` 216; 2.b 728 B, its 20 values 480); it reverts on another length, on
+value, on lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code:
+8,584 B at 8 signatures, 9,787 at 128, 10,102 at 400 (D8t); 17,240 / 17,345 / 17,240 (2.b), under EIP-170. Every frame
+is floor-bound: 570 B and 41,480 gas (D8t), 834 B and 58,376 (2.b; standard 57,560 at 8 signatures), at 8, 128 and 400
+signatures alike.
 
 **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (97.1% in D8t); past it the
 compiler drops claim hashes, the last first. `2^22` is out of reach (below one position a bit and round).

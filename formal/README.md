@@ -145,8 +145,8 @@ result is below the table.
 | `lake exe pi2-prover-diff [--open] FILE…` | `Spec.Pi2.proveWitnessWith`, `streamWith` and the witness plan, π2's honest prover, against the Rust's byte for byte: on the example vectors (the compiler's example circuit at `2^10` and `2^11` positions: the layout, the setup's root, the IV, the stream, the claims and openings); on a real proof (`keccak8_rec4`, D8t or S32): the plan's circuit, the witness and `W`'s words against the Rust's fingerprints, the public reads, the stream, with `--open` the openings | checked in: `Test/Pi2ProverVectors/` (`crates/leanvm/rec/tests/lean_pi2_prover.rs`: `lean_pi2_prover_vectors`, `lean_pi2_prover_real`) |
 | `lake exe pi2-setup-check` | π2's setup commitments computed in Lean (`Spec.Pi2.setupWords`, leanPCS's prover) = the deployed ones | none |
 
-**Results** (the commit's clean build; the Rust's vectors written by `--locked` builds on the same machine; the runners in
-parallel on an AMD EPYC 9355P; wall time and peak memory):
+**Results** (the commit's clean build; the Rust's vectors written by `--locked` builds on the same machine; the runners
+in parallel on an AMD EPYC 9355P; wall time and peak memory):
 
 | Runner | Result | Time | Memory |
 |---|---|---|---|

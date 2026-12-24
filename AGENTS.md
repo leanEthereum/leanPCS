@@ -119,14 +119,14 @@ commitments and claims are leanPCS's.
 ## Numbers
 
 The single home of the current figures. Gas is transaction gas without the 21,000 base and the per-transaction and
-per-frame costs: standard `4 · tokens + execution + 5,000`, floor `64 · len(data) + 5,000` (EIP-7976), the larger
-paid (`evm_link::frame::proof_frame_gas`; `gas_report`, `real_gas`, `real_end_to_end`; [`docs/frame.md`](docs/frame.md)).
+per-frame costs: standard `4 · tokens + execution + 5,000`, floor `64 · len(data) + 5,000` (EIP-7976), the larger paid
+(`evm_link::frame::proof_frame_gas`; `gas_report`, `real_gas`, `real_end_to_end`; [`docs/frame.md`](docs/frame.md)).
 Provers: 8 cores (`taskset -c 0-7`), every opening by `lean_pcs_prover` ([`docs/prover.md`](docs/prover.md)), on an
-Intel Core Ultra 7 265 (AVX2 + GFNI + VPCLMULQDQ; the Core Ultra), an AMD Ryzen 7 PRO 8700GE (Zen 4, AVX-512; the
-Ryzen) and an AMD EPYC 9355P (AVX-512; the EPYC). The leanVM columns are `bench.sh`'s benchmark 2 at 8 signatures
-(medians of 3 interleaved runs, each the median of 5 warm passes of `tests/pipeline.rs`, low memory; the gas on the
-committed proof `keccak8_rec4.txt`): **2.a** π2 in D8t's rows of 8, gas-optimized; **2.b** in S32's rows of 32 with
-the block fold, prover-optimized.
+Intel Core Ultra 7 265 (AVX2 + GFNI + VPCLMULQDQ; the Core Ultra), an AMD Ryzen 7 PRO 8700GE (Zen 4, AVX-512; the Ryzen)
+and an AMD EPYC 9355P (AVX-512; the EPYC). The leanVM columns are `bench.sh`'s benchmark 2 at 8 signatures (medians of 3
+interleaved runs, each the median of 5 warm passes of `tests/pipeline.rs`, low memory; the gas on the committed proof
+`keccak8_rec4.txt`): **2.a** π2 in D8t's rows of 8, gas-optimized; **2.b** in S32's rows of 32 with the block fold,
+prover-optimized.
 
 | | Membership (v5d) | leanVM 2.a (π2v10, D8t) | leanVM 2.b (π2v10, S32) |
 |---|---|---|---|
@@ -146,10 +146,10 @@ the block fold, prover-optimized.
   openings into one leanVM proof): 2.b (the block fold) takes 4.5 s on a Galaxy S25, 13.2–17.1 s on an iPhone 13, a
   Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids; 2.a 6.3 s to 105 s; membership 5.6 s to 62 s.
 - **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README; the Ryzen, 8 threads,
-  2026-12-24): 2.b's 6 openings in 0.85 / 0.96 / 1.16 s (4.15 / 2.80 / 1.54 GB) in the `full`, `medium` and `low`
-  modes; 2.a's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same proof in every mode. **In one process from a cold start** (`mobile/e2e`, the setups overlapped,
-  [`docs/prover.md`](docs/prover.md)): the trace to the aggregate proof in 4.90 s for 2.a on the Ryzen, against 6.89 s
-  one after the other (−29%).
+  2026-12-24): 2.b's 6 openings in 0.85 / 0.96 / 1.16 s (4.15 / 2.80 / 1.54 GB) in the `full`, `medium` and `low` modes;
+  2.a's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same proof in every mode. **In one
+  process from a cold start** (`mobile/e2e`, the setups overlapped, [`docs/prover.md`](docs/prover.md)): the trace to
+  the aggregate proof in 4.90 s for 2.a on the Ryzen, against 6.89 s one after the other (−29%).
 - **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 834 B and 58,376). 2.a at
   128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the recursion's prover 3.915 s
   on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords, `PIPELINE_FAST=1`), 2.007 s on the
@@ -188,9 +188,9 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   leanPCS's query counts (`pcs_claim::mask`'s tests).
 - **The recursion**: π1's recorded graph = π1's Rust verifier on the real proofs and on streams that are no proof
   (`leanvm/rec/tests/graph.rs`, `review_recursion.rs`); π2's circuit audited from its description alone, D8t and S32,
-  with targeted cheats (`circuit_audit.rs`, ignored), the compiler's rejections (`compile_rejects.rs`), the witness
-  plan = the compiler (`witness_plan.rs`); false statements end to end (`review_recursion.rs`); the block fold
-  (`pi2.rs`; on the real circuit, `pi2_real.rs`'s `real_block_fold`); the committed real π1 proofs replayed against the Rust verifier
+  with targeted cheats (`circuit_audit.rs`, ignored), the compiler's rejections (`compile_rejects.rs`), the witness plan
+  = the compiler (`witness_plan.rs`); false statements end to end (`review_recursion.rs`); the block fold (`pi2.rs`; on
+  the real circuit, `pi2_real.rs`'s `real_block_fold`); the committed real π1 proofs replayed against the Rust verifier
   (`leanvm/univariate/tests/evm_vectors.rs`), each written by `prove_real.rs` with its openings verified.
 - **Trusted**: the Rust provers, for completeness; Keccak-f[1600] as a random permutation; that the bytecode computes
   the recorded graph (by tests); for the membership prover's zero knowledge, ChaCha12's pseudorandomness under its
@@ -255,7 +255,8 @@ derived file lists its changes against upstream in its header.
   claims and zero knowledge), `crates/membership/evm` (bytecode generator, recording scalar), and leanVM's Lean
   `formal/quotient`, ported here into `formal/Proofs/base` (`Base.QuotientSecurity`).
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`,
-  `crates/prover_alloc`, `params/`, and every file of `formal/` not listed in `formal/VENDORED.md`. The workspace `Cargo.toml` and `rustfmt.toml` follow leanVM's.
+  `crates/prover_alloc`, `params/`, and every file of `formal/` not listed in `formal/VENDORED.md`. The workspace
+  `Cargo.toml` and `rustfmt.toml` follow leanVM's.
 - **Lean**: every git dependency is pinned at leanVM `3f48028f`'s revisions (Lean and Mathlib `v4.36.0`,
   [CompPoly](https://github.com/Verified-zkEVM/CompPoly), [ArkLib](https://github.com/Verified-zkEVM/ArkLib),
   [VCVio](https://github.com/dtumad/VCV-io), [Mathlib](https://github.com/leanprover-community/mathlib4), Apache-2.0);
@@ -308,10 +309,11 @@ cargo test --release -p leanvm_univariate --test evm_vectors              # the 
 cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture real_gas                 # π2's circuit, gas
 PI2_VECTOR=keccak8_rec4 cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture real_end_to_end
 #   (PI2_VECTOR: keccak8_rec4, keccak128_rec4 by default, keccak_rec4 at 400; PI2_ROWS=32 for S32, here and in pipeline)
-cargo test --release -p leanvm_rec --test circuit_audit -- --ignored --nocapture                     # the circuit audited
+cargo test --release -p leanvm_rec --test circuit_audit -- --ignored --nocapture        # the circuit audited
 LEANVM_TRACE=<trace> cargo test --release -p leanvm_univariate --test prove_real -- --ignored \
   --nocapture --test-threads 1                                           # π1's prover on a real trace
-LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture       # trace → π1 → π2, timed
+LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored \
+  --nocapture                                                            # trace → π1 → π2, timed
 
 # the EIP draft's benchmarks: 1, membership; 2.a and 2.b, leanVM at XMSS=8 signatures in D8t and S32 (writes the
 # trace once, ends with the EIP's table; docs/prover.md)
