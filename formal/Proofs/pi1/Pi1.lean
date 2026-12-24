@@ -49,6 +49,18 @@ public import Pi1.Sound.Inst
 public import Pi1.Sound.Code.Out
 -- WP-π1s2, fork PIOP: the round-by-round PIOP, its identity model, the last link.
 public import Pi1.Piop
+-- WP-π1c fork P: completeness's probability layer (the staged prover, the games, the openings' bounds).
+public import Pi1.Complete.Core
+public import Pi1.Complete.Sync
+public import Pi1.Complete.Core.Rel
+-- WP-π1c core fork D: the verifier's end on the honest proof
+public import Pi1.Complete.Core.Batch
+public import Pi1.Complete.TraceShape
+public import Pi1.Complete.Residual
+public import Pi1.Complete.Core.Flock
+public import Pi1.Complete.Core.Trace
+-- WP-π1c fork P3: the degenerate challenges.
+public import Pi1.Complete.Bad
 -- WP-π1s3 fork BUS
 public import Pi1.Ids.ZbNe
 public import Pi1.Ids.Points
@@ -73,6 +85,13 @@ public import Pi1.Ids.EvalShapes
 -- WP-π1s3: the numbers, the assembly
 public import Pi1.Ids.Nums
 public import Pi1.Sound.Holds
+-- WP-π1c glue fork G: the deterministic core assembled from its pieces.
+public import Pi1.Complete.Glue
+-- WP-π1c fork P4: the phases' facts, the glue from the core.
+public import Pi1.Complete.Phase
+public import Pi1.Complete.Core.Batch.Good.Pieces
+-- WP-π1c: π1-rec4's completeness assembled (completeness_final).
+public import Pi1.Complete.Final
 
 /-!
 # Pi1
