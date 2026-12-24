@@ -157,6 +157,102 @@ theorem sha3_zip {γ : Type} {fp om0 om1 om2 om3 otail ocap oout : K} {rs : List
     intro c hc
     simp [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm]
 
+/-- **`SHA3`'s tuples** at a row of its reads, every cell canonical: it pushes and pulls the words it read. -/
+theorem sha3_bus (program : Program) {i : ℕ} {om0 om1 om2 om3 otail ocap oout : K}
+    (hcode : program.code[i]? = some (.sha3 om0 om1 om2 om3 otail ocap oout)) {pc fp bc : K} (hpc : g ^ i = pc)
+    (rs : List (E × K)) (hlen : rs.length = 26) (hcan : ∀ c < 26, Sha3Canonical (c % 13) (rs.getD c default).1) :
+    RowBus program i pc fp bc (g * pc, fp) 5 (sha3Row pc fp om0 om1 om2 om3 otail ocap oout bc rs)
+      (sha3Addrs fp om0 om1 om2 om3 otail ocap oout) rs := by
+  obtain ⟨hP, hIn, hOut, hCnt, hBc⟩ := sha3Row_getD (pc := pc) (fp := fp) (om0 := om0) (om1 := om1) (om2 := om2)
+    (om3 := om3) (otail := otail) (ocap := ocap) (oout := oout) (bc := bc) hlen
+  set row := sha3Row pc fp om0 om1 om2 om3 otail ocap oout bc rs with hrowdef
+  set R : ℕ → K := fun c ↦ row.toArray.getD c 0 with hR
+  have hRg : ∀ k, R k = row.getD k 0 := fun k ↦ toArray_getD row k
+  have r0 : R 0 = pc := by rw [hRg, hP 0 (by omega)]; rfl
+  have r1 : R 1 = fp := by rw [hRg, hP 1 (by omega)]; rfl
+  have rom : ∀ k < 4, R (2 + k) = [om0, om1, om2, om3].getD k 0 := by
+    intro k hk; rw [hRg, hP _ (by omega)]; interval_cases k <;> rfl
+  have r6 : R 6 = otail := by rw [hRg, hP 6 (by omega)]; rfl
+  have r7 : R 7 = ocap := by rw [hRg, hP 7 (by omega)]; rfl
+  have r8 : R 8 = oout := by rw [hRg, hP 8 (by omega)]; rfl
+  have rbc : R 85 = bc := by rw [hRg, hBc]
+  have hcIn : ∀ c < 13, ((rs.take stateCells).map (·.1)).getD c 0 = (rs.getD c default).1 := by
+    intro c hc
+    simp [List.getD_eq_getElem?_getD, List.getElem?_take, stateCells, hc, List.getElem?_eq_getElem
+      (show c < rs.length by omega)]
+  have hcOut : ∀ c < 13, ((rs.drop stateCells).map (·.1)).getD c 0 = (rs.getD (13 + c) default).1 := by
+    intro c hc
+    simp [List.getD_eq_getElem?_getD, List.getElem?_drop, stateCells, Nat.add_comm, List.getElem?_eq_getElem
+      (show c + 13 < rs.length by omega)]
+  have hsize : row.toArray.size = (tables.getD (5 : Fin 6) default).width := by
+    simp only [List.size_toArray, hrowdef, length_sha3Row _ _ _ _ _ _ _ _ _ _ _ hlen]; rfl
+  -- the reads' tuples, side by side
+  have hmem : ∀ e : ℕ,
+      ((List.range 13).map (fun c ↦ ev R (mtS (sha3InAddr c) (vr (59 + c) e) (sha3Limbs 9 c))) ++
+        (List.range 13).map (fun c ↦ ev R (mtS (pr 1 8 c) (vr (72 + c) e) (sha3Limbs 34 c)))) =
+      (List.range 13).map (fun c ↦ mtT (fp * sha3InOffset om0 om1 om2 om3 otail ocap c)
+          (kc e * (rs.getD c default).2) (rs.getD c default).1) ++
+        (List.range 13).map (fun c ↦ mtT (fp * sha3OutOffset oout c) (kc e * (rs.getD (13 + c) default).2)
+          (rs.getD (13 + c) default).1) := by
+    intro e
+    refine congrArg₂ (· ++ ·) ?_ ?_
+    · apply List.map_congr_left
+      intro c hc
+      rw [List.mem_range] at hc
+      refine sha3_tuple R 9 59 _ _ rs _ e hc ?_ (fun l hl ↦ by rw [hRg]; exact hIn l hl)
+        (by rw [hRg]; exact hCnt c (by omega)) (hcIn c hc) (sha3_inAddr R r1 rom r6 r7)
+      have h' := hcan c (by omega)
+      rw [Nat.mod_eq_of_lt hc] at h'
+      rw [hcIn c hc]
+      exact h'
+    · apply List.map_congr_left
+      intro c hc
+      rw [List.mem_range] at hc
+      have := sha3_tuple R 34 72 (pr 1 8 c) (fp * sha3OutOffset oout c) (rs.drop 13) ((rs.drop stateCells).map (·.1))
+        e hc ?_ (fun l hl ↦ by rw [hRg]; exact hOut l hl) ?_ ?_ ?_
+      · rw [this]
+        simp [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm]
+      · have h' := hcan (13 + c) (by omega)
+        rw [show (13 + c) % 13 = c by omega] at h'
+        rw [hcOut c hc]
+        exact h'
+      · rw [hRg, show 72 + c = 59 + (13 + c) by omega, hCnt _ (by omega)]
+        simp [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm]
+      · rw [hcOut c hc]
+        simp [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm]
+      · rw [spEval_pr, kc_eq, r1, r8, sha3OutOffset, gk]; ring
+  refine ⟨?_, ?_⟩
+  · have h := rowTuples_eq ⟨5, by decide⟩ true row.toArray hsize
+    simp only [↓reduceIte] at h
+    rw [h, memPush, sha3_zip hlen]
+    simp only [rawSide, ce, ↓reduceIte, List.map_append, List.map_cons, List.map_nil, List.map_map,
+      Function.comp_def, List.cons_append, List.nil_append]
+    have h3 := hmem 1
+    rw [kc_one] at h3
+    simp only [List.cons.injEq]
+    refine ⟨?_, ?_, h3⟩
+    · exact (eval_stS R _ _).trans (by rw [spEval_vr, spEval_vr, kc_one, kc_zero, r0, r1, one_mul])
+    · refine (eval_btS R _ _ _ _ (by decide)).trans ?_
+      rw [btT_eq hcode, spEval_vr, spEval_vr, kc_one, kc_zero, r0, rbc, one_mul]
+      simp only [ev, List.map_cons, List.map_nil, spEval_vr, kc_zero, one_mul]
+      rw [rom 0 (by omega), rom 1 (by omega), rom 2 (by omega), rom 3 (by omega), r6, r7, r8]
+      bus_slots hpc
+  · have h := rowTuples_eq ⟨5, by decide⟩ false row.toArray hsize
+    simp only [Bool.false_eq_true, ↓reduceIte] at h
+    rw [h, memPull, sha3_zip hlen]
+    simp only [rawSide, ce, Bool.false_eq_true, ↓reduceIte, List.map_append, List.map_cons, List.map_nil,
+      List.map_map, Function.comp_def, List.cons_append, List.nil_append]
+    have h3 := hmem 0
+    simp only [kc_zero, one_mul] at h3
+    simp only [List.cons.injEq]
+    refine ⟨?_, ?_, h3⟩
+    · exact (eval_stS R _ _).trans (by rw [spEval_vr, spEval_vr, kc_zero, r0, r1, one_mul, one_mul])
+    · refine (eval_btS R _ _ _ _ (by decide)).trans ?_
+      rw [btT_eq hcode, spEval_vr, spEval_vr, kc_zero, r0, rbc, one_mul, one_mul]
+      simp only [ev, List.map_cons, List.map_nil, spEval_vr, kc_zero, one_mul]
+      rw [rom 0 (by omega), rom 1 (by omega), rom 2 (by omega), rom 3 (by omega), r6, r7, r8]
+      bus_slots hpc
+
 end Pi1.Complete.Core.Trace.Bus
 
 end
