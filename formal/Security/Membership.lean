@@ -108,7 +108,7 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop 
   outcome.accepted = true ∧ ¬ Extracts extractor outcome.attempt.data outcome.log
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-126` a call (the rounds' largest error times
-`W`'s and `T`'s lists, `docs/night/mgas.md` §2.1), charged on the adversary's calls and `2^33` more (the setup's and
+`W`'s and `T`'s lists, `docs/membership.md` §4), charged on the adversary's calls and `2^33` more (the setup's and
 the verifier's), the transcript's Keccak-256 collisions, and leanPCS's extraction of the three claims:
 `(Q + 2^33) / 2^126 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`. About `2^-62` at `Q = 2^64`: 126 bits as
 `Q/ε`. -/
@@ -215,7 +215,7 @@ def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : 
   (do (distinguisher (← simulator.simulate statement)).interp simulator.handle).run' simulator.start
 
 /-- **The zero-knowledge bound** at `Q` calls of the distinguisher: `2^-119` a call (the field's, through `λ`'s and
-the masks' bad events, `docs/night/mmask.md` §3) charged on its calls and the prover's `2^33`, the Merkle hybrid's
+the masks' bad events, `docs/membership.md` §6.4) charged on its calls and the prover's `2^33`, the Merkle hybrid's
 quadratic term, and `2^-123`: `(Q + 2^33) / 2^119 + (Q + 2^33)² / 2^195 + 2^-123`; about `2^-86` at `Q = 0`. -/
 def zkBound (Q : Nat) : Rat :=
   ((Q : Rat) + proofCalls) / 2 ^ 119 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 123
