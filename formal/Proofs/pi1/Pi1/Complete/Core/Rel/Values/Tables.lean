@@ -82,6 +82,11 @@ theorem foldReads_flatMap {σ α : Type} (step : σ → α → List E → σ) (k
     rw [List.take_left' ha, List.drop_left' ha]
     exact foldReads_flatMap step k g l _ rest fun b hb ↦ h b (List.mem_cons_of_mem _ hb)
 
+theorem foldReads_flatMap' {σ α : Type} (step : σ → α → List E → σ) (k : α → Nat) (g : α → List E)
+    (l : List α) (s : σ) (h : ∀ a ∈ l, (g a).length = k a) :
+    foldReads step k l s (l.flatMap g) = l.foldl (fun s a ↦ step s a (g a)) s := by
+  simpa using foldReads_flatMap step k g l s [] h
+
 /-! ## The sent columns -/
 
 theorem zip_map_self (f : Nat → E) : ∀ l : List Nat, l.zip (l.map f) = l.map fun c ↦ (c, f c)
@@ -231,6 +236,55 @@ theorem flushStep_holds (st : Stacks) {t : Spec.KeccakVm.Table} (hagree : tableA
         · exact hb1
       · exact hb2
 
+/-! ## A table's part -/
+
+/-- **The values the prover sends for a table**: its sent columns', then each flush's fingerprints. -/
+def tableChunk (t : Spec.KeccakVm.Table) (colAt : Nat → E) (fp : List Form → E) : List E :=
+  (sentColumns t).map colAt ++ (t.flushes.pull.zip t.flushes.push).flatMap (flushVals t fp)
+
+theorem length_flushVals {t : Spec.KeccakVm.Table} (hagree : tableAgrees t = true) (fp : List Form → E)
+    {pp : List Form × List Form} (hpp : pp ∈ t.flushes.pull.zip t.flushes.push) :
+    (flushVals t fp pp).length = flushReadsE (sentPatternE t) pp := by
+  obtain ⟨-, -, hr1, hr2⟩ := tableAgrees_flush hagree hpp
+  unfold flushVals flushReadsE
+  rw [hr1, hr2]
+  cases (lineariseColsE pp.1 16 (sentPatternE t)).isEmpty <;>
+    cases (lineariseColsE (flushDifference pp.2 pp.1) 16 (sentPatternE t)).isEmpty <;> rfl
+
+theorem length_tableChunk {t : Spec.KeccakVm.Table} (hagree : tableAgrees t = true) (colAt : Nat → E)
+    (fp : List Form → E) : (tableChunk t colAt fp).length = tableReadsE t := by
+  unfold tableChunk tableReadsE
+  rw [List.length_append, List.length_map, List.length_flatMap]
+  congr 1
+  exact congrArg List.sum (List.map_congr_left fun pp hpp ↦ length_flushVals hagree fp hpp)
+
+/-- **A table's part's relations hold** on the values the prover sends for it. -/
+theorem tablePart_holds (st : Stacks) {t : Spec.KeccakVm.Table} (hagree : tableAgrees t = true) (logHeight : Nat)
+    (weights : Array E) (hw : weights.size = 16) (beta : E) (point : List E) (colAt : Nat → E)
+    (hcol : ∀ c, columnAt (st (Column.table t.opcode c).commitment) (.table t.opcode c) (point.take logHeight) =
+      colAt c) :
+    ∀ r ∈ (tablePartE t logHeight weights.toList beta point
+      (tableChunk t colAt fun tuple ↦ fingerprintAt tuple weights beta colAt)).1.2, RelationHolds st r := by
+  have hn : ((sentColumns t).map colAt).length = (sentColumns t).length := List.length_map ..
+  unfold tablePartE tableChunk
+  simp only [List.take_left' hn, List.drop_left' hn]
+  rcases hS : tableSentE t (point.take logHeight) ((sentColumns t).map colAt) with ⟨sent, rels⟩
+  have hsent := tableSent_holds st t (point.take logHeight) colAt hcol
+  rw [hS] at hsent
+  have hpat := pattern_tableSent t (point.take logHeight) ((sentColumns t).map colAt) hn
+  rw [hS] at hpat
+  simp only
+  rw [foldReads_flatMap' _ _ _ _ _ (fun pp hpp ↦ length_flushVals hagree _ hpp)]
+  · rcases hF : List.foldl _ ((1 : E), (1 : E), rels) (t.flushes.pull.zip t.flushes.push) with ⟨pull, push, rels'⟩
+    have hinv := foldl_inv (fun acc : E × E × Array (Relation E) ↦ ∀ r ∈ acc.2.2, RelationHolds st r)
+      (fun s pp ↦ flushStepE t (point.take logHeight) weights.toList beta sent s pp
+        (flushVals t (fun tuple ↦ fingerprintAt tuple weights beta colAt) pp))
+      (t.flushes.pull.zip t.flushes.push) ((1 : E), (1 : E), rels) hsent.2
+      (fun s pp hpp hs ↦ flushStep_holds st hagree _ colAt hcol weights hw beta sent hsent.1 hpat pp hpp s hs)
+    rw [hF] at hinv
+    intro r hr
+    exact hinv r (by simpa using hr)
+
 end Pi1.Complete.Core.Values
 
 end
@@ -246,3 +300,6 @@ end
 
 /-- info: 'Pi1.Complete.Core.Values.flushStep_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Values.flushStep_holds
+
+/-- info: 'Pi1.Complete.Core.Values.tablePart_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.tablePart_holds
