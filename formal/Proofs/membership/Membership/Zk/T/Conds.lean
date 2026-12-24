@@ -65,22 +65,12 @@ theorem tconds_of_not_bad (hd : 12 ≤ d) {c₁ c₂ : E} (hkc : eKap c₁ c₂ 
   obtain ⟨h1, h2, h3⟩ := hbad
   have h1' : ∀ b : Fin 5, ¬ IsConjugate (αs.getD (b + 1) 0) (p.toList.getD (d + b) 0) :=
     fun b ↦ by rw [← tShuffle_getD_group p b b.isLt]; exact h1 b
-  have hne : vanishingLane (rowPoints Q) ≠ 0 := fun h0 ↦ h3 (by rw [h0]; simp [mleK, mle])
   have hsub : rowPoints (inRange B Q) ⊆ rowPoints Q := fun y ⟨q, hq, hy⟩ ↦
     ⟨q, (List.mem_filter.1 hq).1, hy⟩
   refine ⟨by simp only [runBits, lowBits]; omega, by simp only [hRunBits]; omega, hkc, hfs,
     fun h ↦ hαK' 0 (by rw [show αs.getD (0 : Fin 6) 0 = 0 from h]; exact ⟨0, map_zero _⟩),
     fun b h ↦ h1' b ⟨0, h⟩, fun b h ↦ h2 b ⟨0, h.symm⟩, ?_, hc2, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · -- the opened rows on `2^12` cells
-    refine interp_of_card (by simp only [runBits, lowBits]; omega) (Q.toFinset.image K.ofBits) ?_
-      (rowPoints (inRange B Q)) ?_
-    · calc _ ≤ Q.toFinset.card := Finset.card_image_le
-        _ ≤ Q.length := List.toFinset_card_le Q
-        _ ≤ 2 ^ lowBits := by omega
-        _ ≤ 2 ^ runBits := Nat.pow_le_pow_right (by norm_num) (by simp [lowBits, runBits])
-    · rintro y hy
-      obtain ⟨q, hq, rfl⟩ := hsub hy
-      simpa using ⟨q, hq, rfl⟩
+  · exact interp_rowPoints hQ hsub
   · -- (N1′)
     exact spanD_of_notK hαK'
   · -- (N2)
@@ -96,38 +86,7 @@ theorem tconds_of_not_bad (hd : 12 ≤ d) {c₁ c₂ : E} (hkc : eKap c₁ c₂ 
     convert h using 1
     funext i
     rcases i with i | t <;> rfl
-  · -- the out-of-domain point on `2^12` cells
-    intro v
-    have hU := vanishingLane_mem' hne
-    have hU' : vanishingLane (rowPoints Q) ∈ GQ (hatW lowBits) (rowPoints (inRange B Q)) :=
-      fun y hy ↦ hU y (hsub hy)
-    obtain ⟨V, hV⟩ := mleK_surjective_of_two (fun b : Fin 3 ↦ z.getD (lowBits + b) 0)
-      (b₁ := 0) (b₂ := 1) (by decide) (hzK' ⟨lowBits + 0, by simp [lowBits]; omega⟩)
-      (hzK' ⟨lowBits + 1, by simp [lowBits]; omega⟩)
-      (v / (mleK (vanishingLane (rowPoints Q)) (fun b : Fin lowBits ↦ z.getD b 0) *
-        ∏ b : Fin (d - runBits), (1 - z.getD (runBits + b) 0)))
-    refine ⟨tensor (vanishingLane (rowPoints Q)) V, ?_, ?_⟩
-    · have := tensor_mem_GQ (Whi := fun (i : Fin 3) (y : K) ↦ normVanishingAt (lowBits + i) y)
-        hU' V
-      rw [hatW_append] at this
-      exact this
-    · have hprod : ∏ b : Fin (d - runBits), (1 - z.getD (runBits + b) 0) ≠ 0 :=
-        Finset.prod_ne_zero_iff.2 fun b _ ↦ sub_ne_zero.2 (Ne.symm (ne_one_of_notMem
-          (hzK' ⟨runBits + b, by have := b.2; omega⟩)))
-      rw [mleK_lowExt]
-      have hsplit : (fun b : Fin runBits ↦ wPos (fun k : Fin (d + 1 + 7) ↦ z.getD k 0)
-          (Fin.castLE (by simp only [runBits, lowBits]; omega) b)) =
-          Fin.append (fun b : Fin lowBits ↦ z.getD b 0)
-            (fun b : Fin 3 ↦ z.getD (lowBits + b) 0) := by
-        funext b
-        refine Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) b <;> simp [wPos]
-      have hU0 : mleK (vanishingLane (rowPoints Q)) (fun b : Fin lowBits ↦ z.getD b 0) ≠ 0 := h3
-      rw [hsplit, mleK_tensor, show mleK V _ = _ from hV]
-      have hp' : (∏ b : Fin (d - runBits), (1 - wPos (fun k : Fin (d + 1 + 7) ↦ z.getD k 0)
-          ⟨runBits + b.val, by omega⟩)) =
-          ∏ b : Fin (d - runBits), (1 - z.getD (runBits + b) 0) := rfl
-      rw [hp']
-      field_simp
+  · exact odd_of_notK _ hsub (by omega) hzK h3 _ fun _ ↦ rfl
   · exact hkz
   · -- (N5′)
     have h := linearIndependent_linePts_restrict (D := 6) (by norm_num)
