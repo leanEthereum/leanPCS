@@ -205,6 +205,18 @@ theorem always_none {α : Type} {Q : α → Prop} :
   intro a h
   cases h
 
+/-- **A report through queries made first**: a run's values reported with challenges of duplex runs
+of the transcript `T0 ++ commitQueries L` and the run's queries are reported with challenges of
+duplex runs of `T0` and the queries `L ++` the run's. -/
+theorem reported_append {A : Type} {Q : List E → A → Prop} {T0 : PermutationTranscript}
+    {L : Rpm.Log} {r : Option (A × PcsState) × Rpm.Log}
+    (hr : ∀ as, r.1 = some as → ∃ cs', Q cs' as.1 ∧
+      ∀ c ∈ cs', DuplexChal (T0 ++ commitQueries L ++ commitQueries r.2) c) :
+    ∀ as, r.1 = some as → ∃ cs', Q cs' as.1 ∧
+      ∀ c ∈ cs', DuplexChal (T0 ++ commitQueries (L ++ r.2)) c := fun as h ↦ by
+  obtain ⟨cs', hQ, hall⟩ := hr as h
+  exact ⟨cs', hQ, fun c hc ↦ by rw [← append_commitQueries]; exact hall c hc⟩
+
 /-- **The run of a program that reports its challenges (`Tracks`)**, from a sponge of a duplex run
 and challenges of duplex runs: every value it returns is reported with challenges of duplex runs of
 the transcript. -/
@@ -233,10 +245,10 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
     simp only [runH, htk, hg]
     refine always_recorded_bind (always_recorded_absorb s.sponge x _ hs.1) fun q hq ↦ ?_
     refine (ih x cs { s with sponge := q.1, proof := rest } (T0 ++ commitQueries q.2) (hT x) ⟨hq.1, fun c hc ↦ ?_⟩
-      fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono fun r hr as h ↦ ?_
-    · rw [hq.2, hg] at hc; cases hc
-    · obtain ⟨cs', hQ, hall⟩ := hr as h
-      exact ⟨cs', hQ, fun c hc ↦ by rw [← append_commitQueries]; exact hall c hc⟩
+      fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
+      fun r hr ↦ reported_append hr
+    rw [hq.2, hg] at hc
+    cases hc
   | sample k ih =>
     intro cs s T0 hT hs hcs
     simp only [runH]
@@ -244,12 +256,10 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
     obtain ⟨⟨c, sponge⟩, L⟩ := q
     dsimp only at hq ⊢
     refine (ih c (cs ++ [c]) { s with sponge := sponge } (T0 ++ commitQueries L) (hT c) hq.1
-      fun c' hc' ↦ ?_).mono fun r hr as h ↦ ?_
-    · rcases List.mem_append.mp hc' with h' | h'
-      · exact (hcs c' h').mono fun e he ↦ List.mem_append_left _ he
-      · rw [List.mem_singleton.mp h']; exact hq.2
-    · obtain ⟨cs', hQ, hall⟩ := hr as h
-      exact ⟨cs', hQ, fun c hc ↦ by rw [← append_commitQueries]; exact hall c hc⟩
+      fun c' hc' ↦ ?_).mono fun r hr ↦ reported_append hr
+    rcases List.mem_append.mp hc' with h' | h'
+    · exact (hcs c' h').mono fun e he ↦ List.mem_append_left _ he
+    · rw [List.mem_singleton.mp h']; exact hq.2
   | grind bits k ih =>
     intro cs s T0 hT hs hcs
     rcases htk : takeScalar s.proof with _ | ⟨n, rest⟩
@@ -264,9 +274,7 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
     split
     · refine (ih cs { s with sponge := sponge, proof := rest } (T0 ++ commitQueries L) hT hq
         fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
-        fun r hr as h ↦ ?_
-      obtain ⟨cs', hQ, hall⟩ := hr as h
-      exact ⟨cs', hQ, fun c hc ↦ by rw [← append_commitQueries]; exact hall c hc⟩
+        fun r hr ↦ reported_append hr
     · exact always_none
   | commit ht w row k ih =>
     intro cs s T0 hT hs hcs
@@ -281,11 +289,9 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
     refine (ih cs { s with sponge := q'.1, proof := rest, roots := s.roots ++ [(root, ht, w, row)] }
       (T0 ++ commitQueries q.2 ++ commitQueries q'.2) hT.2 ⟨hq'.1, fun c hc ↦ ?_⟩
       fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ (List.mem_append_left _ he)).mono
-        fun r hr as h ↦ ?_
-    · rw [hq'.2, hq.2, hg] at hc; cases hc
-    · obtain ⟨cs', hQ, hall⟩ := hr as h
-      exact ⟨cs', hQ, fun c hc ↦ by
-        rw [← append_commitQueries, ← append_commitQueries]; exact hall c hc⟩
+        fun r hr ↦ reported_append (r := (r.1, q'.2 ++ r.2)) (reported_append hr)
+    rw [hq'.2, hq.2, hg] at hc
+    cases hc
   | query i ps k ih =>
     intro cs s T0 hT hs hcs
     rcases hroot : s.roots[i]? with _ | ⟨root, height, width, row⟩
@@ -298,9 +304,8 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
     · dsimp only
       refine (ih leaves cs { s with proof := rest } (T0 ++ commitQueries L) (hT leaves)
         (hs.mono fun e he ↦ List.mem_append_left _ he)
-        fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono fun r hr as h ↦ ?_
-      obtain ⟨cs', hQ, hall⟩ := hr as h
-      exact ⟨cs', hQ, fun c hc ↦ by rw [← append_commitQueries]; exact hall c hc⟩
+        fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
+        fun r hr ↦ reported_append hr
 
 /-- **The seed of an opening** is a state of a duplex run. -/
 theorem always_recorded_claimSeedWith (shape : LeanPcs.Shape) (commitment : Commitment)
