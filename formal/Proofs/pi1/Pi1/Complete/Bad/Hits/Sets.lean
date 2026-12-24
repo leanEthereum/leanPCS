@@ -4,24 +4,29 @@ module
 public import Pi1.Complete.Bad.Hits.Window
 public import Pi1.Complete.Bad.Defs
 public import Pi1.Complete.Core.Rel.Bad
+public import Pi1.Sound.Rate.Fresh
 
 /-!
 # The bad edges of the degenerate challenges
 
-The bus draw and the point draw each hash one block (`120` and `96` bytes, below the `136`-byte rate): the
-permutation's input is the block of the message (`blockOf`, `keccakStateWith_single`), its output's rate holds the
-challenges (`chalsOfState`). The bad edges:
+The bus draw hashes one block (`120` bytes, below the `136`-byte rate: the state, the six counts, `C1`'s root and
+its out-of-domain answer): the permutation's input is the block of the message (`blockOf`,
+`keccakStateWith_single`). The point draw hashes `1632` bytes (the state, Flock's `64` slices, `C2`'s root and its
+out-of-domain answer), twelve blocks: its last call's input keeps the capacity of the call before, an older edge's
+output. Each output's rate holds the challenges (`chalsOfState`). The bad edges:
 
 * **`BetaEdge bind program`**: the input is the block of a `120`-byte message (a bus message: the state, the six
   counts, `C1`'s root at bytes `56 … 96`, its out-of-domain answer), the trace the older edges bind to that root
   (`bind`, a parameter: what the binding argument provides) is `T`, and the output's first two challenges `[c, β]`
   make a pulled tuple's fingerprint of `T`, or the initial state's, vanish at `α = c, c², c⁴, c⁸` (`betaPairs`,
   fork R's `Core.badBeta_subset`); empty for a trace of more than `2^30` pulled tuples;
-* **`TEdge shape`**: the input is the block of a `96`-byte message (a point message), and the output's first
-  challenge `t` is a point of `V_R`, `R = tDigits shape` (fork R3's `Core.BadT`); empty when `R > 26`.
+* **`TEdge shape`**: the input's capacity is an older edge's output's (`capOf`: the last block of a sponge chain),
+  and the output's first challenge `t` is a point of `V_R`, `R = tDigits shape` (fork R3's `Core.BadT`); empty
+  when `R > 26`.
 
-**`sparse_betaT`**: their union is sparse with `2^1439` (`2^1438` outputs for `β`, `2^1434` for `t`, at most `2^960`
-inputs of each format), so `Pr_someBad_le` charges it `(Q + C) / 2^160` (`fresh_le_badBound`).
+**`sparse_betaT`**: their union is sparse with `2^1439 + L · 2^1088`, `L` the older edges (`SparseLen`; `2^1438`
+outputs for `β`, `2^1434` for `t`; at most `2^960` inputs for `β`, `L · 2^1088` for `t`: a rate block and one of
+the `L` capacities), so `Pr_someBad_le_len` charges it `(Q + C) / 2^160` and `(Q + C)² · 2^1088 / 2^1599`.
 -/
 
 @[expose] public section
@@ -34,7 +39,7 @@ set_option exponentiation.threshold 2048
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
 
 /-! ## One block -/
 
@@ -137,9 +142,13 @@ def BetaEdge (bind : Common.PermutationEdges KeccakState → Spec.Bytes → Opti
   x = blockOf (blockData 120 x) ∧ ∃ trace, bind E (busRoot (blockData 120 x)) = some trace ∧
     chalsOfState 2 y ∈ betaPairs trace program
 
-/-- **A bad `t` edge**: the block of a `96`-byte message whose output's `t` is degenerate for the shape. -/
-def TEdge (shape : Spec.Pi1.Shape) : EdgeBad := fun _ x y ↦
-  x = blockOf (blockData 96 x) ∧ chalsOfState 1 y ∈ tPoints shape
+/-- **A state's capacity** (lanes `17 … 24`, on the kit's lanes): what absorbing a block keeps of the state before. -/
+def capOf (x : KeccakState) : Common.KCap := (pcsKit.state x).2
+
+/-- **A bad `t` edge**: an input whose capacity is an older edge's output's (the last block of a sponge chain), its
+output's `t` degenerate for the shape. -/
+def TEdge (shape : Spec.Pi1.Shape) : EdgeBad := fun E x y ↦
+  (∃ e ∈ E, capOf x = capOf e.2) ∧ chalsOfState 1 y ∈ tPoints shape
 
 /-- The bad edges of a deployment: `β`'s or `t`'s. -/
 def BetaTEdge (bind : Common.PermutationEdges KeccakState → Spec.Bytes → Option Trace) (deployment : Deployment) :
@@ -170,22 +179,49 @@ theorem sparse_betaEdge (bind : Common.PermutationEdges KeccakState → Spec.Byt
     exact (CardLe.of_imp (cardLe_block (n := 120) (by norm_num)) fun x h ↦ h.1).mono
       (Nat.pow_le_pow_right (by norm_num) (by norm_num))
 
-theorem sparse_tEdge (shape : Spec.Pi1.Shape) : Sparse (TEdge shape) (2 ^ 1434) := by
+open Classical in
+/-- **The inputs whose capacity is one of `L` older outputs'** are at most `L · 2^1088` (a rate block and one of the
+capacities). -/
+theorem cardLe_capIn (E : Common.PermutationEdges KeccakState) :
+    CardLe (fun x ↦ ∃ e ∈ E, capOf x = capOf e.2) (E.length * 2 ^ 1088) := by
+  intro s hs
+  have hsub : s.map pcsKit.state.toEmbedding ⊆
+      (Finset.univ : Finset RateAns) ×ˢ (E.map fun e ↦ capOf e.2).toFinset := by
+    intro t ht
+    obtain ⟨x, hx, rfl⟩ := Finset.mem_map.mp ht
+    obtain ⟨e, he, hc⟩ := hs x hx
+    refine Finset.mem_product.mpr ⟨Finset.mem_univ _, List.mem_toFinset.mpr (List.mem_map.mpr ⟨e, he, ?_⟩)⟩
+    exact hc.symm
+  calc s.card = (s.map pcsKit.state.toEmbedding).card := (Finset.card_map _).symm
+    _ ≤ _ := Finset.card_le_card hsub
+    _ = 2 ^ 1088 * (E.map fun e ↦ capOf e.2).toFinset.card := by
+        rw [Finset.card_product, Finset.card_univ, card_rateAns]
+    _ ≤ 2 ^ 1088 * E.length :=
+        Nat.mul_le_mul_left _ ((List.toFinset_card_le _).trans (by rw [List.length_map]))
+    _ = E.length * 2 ^ 1088 := Nat.mul_comm _ _
+
+theorem sparse_tEdge (shape : Spec.Pi1.Shape) : SparseLen (TEdge shape) fun L ↦ 2 ^ 1434 + L * 2 ^ 1088 := by
   constructor
   · intro E x
     refine CardLe.of_imp ((cardLe_chals (count := 1) (by norm_num) (tPoints shape)).mono ?_) fun y h ↦ h.2
     calc (tPoints shape).card * 2 ^ (1600 - 192 * 1) ≤ 2 ^ 26 * 2 ^ 1408 :=
           Nat.mul_le_mul_right _ (card_tPoints shape)
       _ = 2 ^ 1434 := by rw [← pow_add]
+      _ ≤ _ := Nat.le_add_right _ _
   · intro E y
-    exact (CardLe.of_imp (cardLe_block (n := 96) (by norm_num)) fun x h ↦ h.1).mono
-      (Nat.pow_le_pow_right (by norm_num) (by norm_num))
+    exact (CardLe.of_imp (cardLe_capIn E) fun x h ↦ h.1).mono (Nat.le_add_left _ _)
 
-/-- **The bad `β` and `t` edges are sparse with `2^1439`.** -/
+/-- A larger count, edge count by edge count. -/
+theorem SparseLen.mono {B : EdgeBad} {a b : ℕ → ℕ} (h : SparseLen B a) (hab : ∀ L, a L ≤ b L) : SparseLen B b :=
+  ⟨fun E x ↦ (h.1 E x).mono (hab _), fun E y ↦ (h.2 E y).mono (hab _)⟩
+
+/-- **The bad `β` and `t` edges are sparse with `2^1439 + L · 2^1088`.** -/
 theorem sparse_betaT (bind : Common.PermutationEdges KeccakState → Spec.Bytes → Option Trace)
-    (deployment : Deployment) : Sparse (BetaTEdge bind deployment) (2 ^ 1439) := by
-  have h := (sparse_betaEdge bind deployment.program).or (sparse_tEdge deployment.shape)
-  exact ⟨fun E x ↦ (h.1 E x).mono (by norm_num), fun E y ↦ (h.2 E y).mono (by norm_num)⟩
+    (deployment : Deployment) : SparseLen (BetaTEdge bind deployment) fun L ↦ 2 ^ 1439 + L * 2 ^ 1088 :=
+  ((sparse_betaEdge bind deployment.program).len.or (sparse_tEdge deployment.shape)).mono fun L ↦ by
+    have : (2 : ℕ) ^ 1438 + 2 ^ 1434 ≤ 2 ^ 1439 := by norm_num
+    rw [← Nat.add_assoc]
+    exact Nat.add_le_add_right this _
 
 end Pi1.Complete.Bad
 
