@@ -26,7 +26,7 @@ theorem traceSizes_of {shape : Shape} {program : Program} {publicInput : Spec.By
       (∀ t < nTables, trace.shape.tableRows.getD t 0 ≤ 2 ^ trace.shape.heights.getD t 0) ∧
       trace.shape.heights = shape.heights ∧ trace.shape.logMemory = shape.logMemory ∧
       trace.shape.logBytecode = shape.logBytecode ∧ trace.publicInput = publicInput := by
-  obtain ⟨sf, hsf, hof, hc, hshape⟩ := traceOf_some hv hfit
+  obtain ⟨sf, hsf, hof, hc, hshape⟩ := traceOf_some hv hfit (length_of_traceOf htr)
   rw [hof, Option.some.injEq] at htr
   subst htr
   have hp : PowOk (envOf shape program witness) := powOk_of (N := 2 ^ max shape.logMemory shape.logBytecode) rfl
