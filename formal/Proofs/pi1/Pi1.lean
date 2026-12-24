@@ -85,6 +85,8 @@ public import Pi1.Ids.EvalShapes
 -- WP-π1s3: the numbers, the assembly
 public import Pi1.Ids.Nums
 public import Pi1.Sound.Holds
+-- WP-π1c glue fork G: the deterministic core assembled from its pieces.
+public import Pi1.Complete.Glue
 
 /-!
 # Pi1
