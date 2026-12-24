@@ -347,13 +347,17 @@ theorem digit_later (h : Hyp sz base q) {j i : ℕ} (hj : j < sz.length) (h1 : S
 
 /-! ## The passes -/
 
+/-- The update of the later blocks (the forward step's inner fold). -/
+def laterStep (base e : ℕ) (u : Array E) : Array E → ℕ × ℕ → Array E :=
+  fun cur (sk, ek) ↦
+    let v := valuesOnE e u sk ek
+    (List.range (2 ^ ek)).foldl (fun cur i ↦ cur.modify (sk - base + i) (· + v.getD i 0)) cur
+
 /-- The forward pass's step (`interpolatePrefix`'s code). -/
 def fwdF (sizes : List ℕ) (base : ℕ) : Array (Array E) × Array E → (ℕ × ℕ) × ℕ → Array (Array E) × Array E :=
   fun (us, cur) ((s, e), j) ↦
     let u := coefficientsE e (pointK s) (cur.extract (s - base) (s - base + 2 ^ e))
-    let cur := (((prefixStarts sizes base).zip sizes).drop (j + 1)).foldl (fun cur (sk, ek) ↦
-      let v := valuesOnE e u sk ek
-      (List.range (2 ^ ek)).foldl (fun cur i ↦ cur.modify (sk - base + i) (· + v.getD i 0)) cur) cur
+    let cur := (((prefixStarts sizes base).zip sizes).drop (j + 1)).foldl (laterStep base e u) cur
     (us.push u, cur)
 
 /-- The back substitution's step. -/
@@ -375,12 +379,6 @@ theorem interpolatePrefix_passes (sizes : List ℕ) (base : ℕ) (values : Array
   unfold fwd
   rw [List.take_of_length_le hl]
   rfl
-
-/-- The update of the later blocks (the forward step's inner fold). -/
-def laterStep (base e : ℕ) (u : Array E) : Array E → ℕ × ℕ → Array E :=
-  fun cur (sk, ek) ↦
-    let v := valuesOnE e u sk ek
-    (List.range (2 ^ ek)).foldl (fun cur i ↦ cur.modify (sk - base + i) (· + v.getD i 0)) cur
 
 /-- **The later blocks' update**: each position of block `k ∈ [a, a + m)` gets `U`'s value there added, the others
 are kept. -/
@@ -428,6 +426,140 @@ theorem later_fold (h : Hyp sz base q) (e : ℕ) (u : Array E) :
       have c : ¬ (base + S sz a - base ≤ i ∧ i < base + S sz a - base + 2 ^ ex sz a) := by
         rcases hout with h' | h' <;> omega
       rw [if_neg c, add_zero]
+
+/-! ## The forward pass -/
+
+/-- Every position below `T` is in a block. -/
+theorem exists_block {i : ℕ} (hi : i < T sz) : ∃ k < sz.length, S sz k ≤ i ∧ i < S sz (k + 1) := by
+  have : ∀ N ≤ sz.length, i < S sz N → ∃ k < N, S sz k ≤ i ∧ i < S sz (k + 1) := by
+    intro N
+    induction N with
+    | zero => intro _ h; rw [S_zero] at h; omega
+    | succ N ih =>
+      intro hN h
+      by_cases hlt : i < S sz N
+      · obtain ⟨k, hk, h1⟩ := ih (by omega) hlt
+        exact ⟨k, by omega, h1⟩
+      · exact ⟨N, by omega, by omega, h⟩
+  obtain ⟨k, hk, h1⟩ := this sz.length le_rfl (by rw [S_length]; exact hi)
+  exact ⟨k, hk, h1⟩
+
+theorem getD_extract (xs : Array E) (a b i : ℕ) (h : a + i < b) (hb : b ≤ xs.size) :
+    (xs.extract a b).getD i 0 = xs.getD (a + i) 0 := by
+  rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_extract_of_lt (by omega),
+    Array.getElem?_eq_getElem (by omega)]
+
+/-- **The forward invariant** after `j` blocks: the transforms `U_k` made, and the current values those of `R_j` on
+the blocks not yet done. -/
+structure FwdInv (sz : List ℕ) (base : ℕ) (q : ℕ → E) (j : ℕ) (st : Array (Array E) × Array E) : Prop where
+  us_size : st.1.size = j
+  us_get : ∀ k < j, ∀ a < 2 ^ ex sz k, (st.1.getD k #[]).getD a 0 = ustar sz base q k a
+  cur_size : st.2.size = T sz
+  cur_get : ∀ i, S sz j ≤ i → i < T sz → st.2.getD i 0 = (Rp sz q j).eval (xp base i)
+
+theorem getD_push_arr (us : Array (Array E)) (u : Array E) (k : ℕ) :
+    (us.push u).getD k #[] = if k < us.size then us.getD k #[] else if k = us.size then u else #[] := by
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_push, Array.getD_eq_getD_getElem?]
+  by_cases h1 : k < us.size
+  · rw [if_neg (by omega), if_pos h1]
+  · rw [if_neg h1, Array.getElem?_eq_none (by omega)]
+    by_cases h2 : k = us.size
+    · rw [if_pos h2, if_pos h2]; rfl
+    · rw [if_neg h2, if_neg h2]; rfl
+
+theorem coefficientsE_size (m : ℕ) (o : K) (v : Array E) (hv : v.size = 2 ^ m) :
+    (coefficientsE m o v).size = 2 ^ m := by
+  have hE : coefficientsE m o v = Array.ofFn (n := (coefficients m o (v.map (·.c0))).size) fun i ↦
+      ⟨(coefficients m o (v.map (·.c0))).getD i.val 0, (coefficients m o (v.map (·.c1))).getD i.val 0,
+        (coefficients m o (v.map (·.c2))).getD i.val 0⟩ := rfl
+  rw [hE, Array.size_ofFn, Membership.Claims.Ntt.coefficients_size, Array.size_map, hv]
+
+theorem fwd_zero (sizes : List ℕ) (base : ℕ) (values : Array E) : fwd sizes base values 0 = (#[], values) := by
+  unfold fwd; simp
+
+theorem fwd_succ (sizes : List ℕ) (base : ℕ) (values : Array E) {j : ℕ} (hj : j < sizes.length) :
+    fwd sizes base values (j + 1) = fwdF sizes base (fwd sizes base values j) ((base + S sizes j, ex sizes j), j) := by
+  unfold fwd
+  rw [List.take_add_one, List.foldl_append, List.getElem?_zipIdx, blocks_eq]
+  simp [List.getElem?_map, List.getElem?_range hj]
+
+theorem blocks_drop (base j : ℕ) :
+    ((prefixStarts sz base).zip sz).drop j =
+      (List.range' j (sz.length - j)).map fun k ↦ (base + S sz k, ex sz k) := by
+  rw [blocks_eq, ← List.map_drop, List.range_eq_range', List.drop_range']
+  simp
+
+/-- **The forward pass keeps its invariant.** -/
+theorem fwd_inv (h : Hyp sz base q) (values : Array E) (hv : values.size = T sz)
+    (hval : ∀ i < T sz, values.getD i 0 = (nov 0 basisSize q).eval (xp base i)) :
+    ∀ j ≤ sz.length, FwdInv sz base q j (fwd sz base values j)
+  | 0, _ => by
+    rw [fwd_zero]
+    refine ⟨rfl, fun k hk ↦ by omega, hv, fun i _ hi ↦ ?_⟩
+    rw [hval i hi]
+    unfold Rp fq
+    congr 2
+    funext a
+    rw [S_zero, zero_add]
+  | j + 1, hj => by
+    have ih := fwd_inv h values hv hval j (by omega)
+    have hjn : j < sz.length := by omega
+    rw [fwd_succ sz base values hjn]
+    generalize fwd sz base values j = st at ih
+    obtain ⟨us, cur⟩ := st
+    obtain ⟨hus, husg, hcs, hcg⟩ := ih
+    simp only at hus husg hcs hcg
+    have hs1 := S_succ sz hjn
+    have hT1 := S_le_T sz (j + 1)
+    have hsm := h.small j hjn
+    have hdv : 2 ^ ex sz j ∣ base + S sz j := (Nat.pow_dvd_pow 2 (Nat.le_succ _)).trans (dvd_start h hjn)
+    have hfit := h.fits
+    -- The transform of block `j`.
+    have hvsize : (cur.extract (base + S sz j - base) (base + S sz j - base + 2 ^ ex sz j)).size = 2 ^ ex sz j := by
+      rw [Array.size_extract]; omega
+    have hvget : ∀ a < 2 ^ ex sz j,
+        (cur.extract (base + S sz j - base) (base + S sz j - base + 2 ^ ex sz j)).getD a 0 =
+          (nov 0 (ex sz j) (ustar sz base q j)).eval (ofK (point (base + S sz j + a))) := by
+      intro a ha
+      rw [getD_extract _ _ _ _ (by omega) (by omega), Nat.add_sub_cancel_left, hcg _ (by omega) (by omega),
+        R_split h hjn, U_eq h hjn, eval_add, eval_mul, digit_block h hjn (by omega) (by omega), eval_add, eval_mul,
+        eval_C]
+      unfold xp
+      rw [add_assoc]
+    have hU := coefficientsE_eq (m := ex sz j) (s := base + S sz j) hsm.le hdv (by omega) _ hvsize _ hvget
+    have hUsize := coefficientsE_size (ex sz j) (pointK (base + S sz j)) _ hvsize
+    set u := coefficientsE (ex sz j) (pointK (base + S sz j))
+      (cur.extract (base + S sz j - base) (base + S sz j - base + 2 ^ ex sz j)) with hudef
+    have hnov : (nov 0 (ex sz j) fun a ↦ u.getD a 0) = nov 0 (ex sz j) (ustar sz base q j) :=
+      nov_congr 0 _ fun a ha ↦ hU a ha
+    have hlf := later_fold h (ex sz j) u (sz.length - (j + 1)) (j + 1) (by omega) cur hcs
+    rw [show j + 1 + (sz.length - (j + 1)) = sz.length by omega, S_length] at hlf
+    dsimp only [fwdF]
+    rw [blocks_drop]
+    refine ⟨by rw [Array.size_push, hus], fun k hk a ha ↦ ?_, hlf.1, fun i hi1 hi2 ↦ ?_⟩
+    · rw [getD_push_arr, hus]
+      by_cases hkj : k < j
+      · rw [if_pos hkj]; exact husg k hkj a ha
+      · rw [if_neg hkj, if_pos (by omega)]
+        have : k = j := by omega
+        subst this
+        exact hU a ha
+    · obtain ⟨k, hkn, hk1, hk2⟩ := exists_block hi2
+      have hkj : j + 1 ≤ k := by
+        by_contra hc
+        have := S_mono sz (show k + 1 ≤ j + 1 by omega)
+        omega
+      have hTk := S_le_T sz (k + 1)
+      have hsk := S_succ sz hkn
+      rw [((hlf.2 i).1 k hkj hkn hk1 hk2), hcg i (by omega) hi2,
+        valuesOnE_getD hsm.le u hUsize (Nat.pow_dvd_pow 2 (Nat.le_succ _) |>.trans (dvd_start h hkn))
+          (by omega) (by omega),
+        show base + S sz k + (i - S sz k) = base + i by omega, hnov, R_split h hjn, U_eq h hjn]
+      rw [eval_add, eval_mul, digit_later h hjn hi1 hi2, eval_add, eval_mul, eval_C]
+      unfold xp
+      have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
+      linear_combination ((nov 0 (ex sz j) (fq sz q j)).eval (ofK (point (base + i))) +
+        lam sz base j * (Rp sz q (j + 1)).eval (ofK (point (base + i)))) * h2
 
 end Pi1.Complete.Core.Quot
 
