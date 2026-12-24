@@ -13,8 +13,8 @@ it satisfy the compiled circuit is not: the builder's state (`Plan.state`), its 
 * `rowsOk`: the row map one-to-one into the final rows (`invRow` its inverse);
 * `wordsOk`: every value made in value order (a given one, or produced by an expression slot whose read cells hold
   earlier values), `κ` empty;
-* `slotsOk`: at every final position, the push `σ` sends inside meets the value pulled there: a forward passes its
-  pull on; an expression slot is the producer of the value pulled where `σ` sends it (its formula the layout's, a
+* `slotsOk`: at every final position, the push `σ` sends inside meets the value pulled there (a port's goes outside): a
+  forward passes its pull on; an expression slot is the producer of the value pulled where `σ` sends it (its formula the layout's, a
   given bit's the square of its own cell), or a dead slot pushing `0` (its constant zero, its read cells pulling
   nothing) to itself;
 * `reachOk`: a position no push reaches pulls nothing;
@@ -122,7 +122,7 @@ def slotOk (i : Nat) : Bool :=
   if t < 2 ^ L.logN then
     match formulaAt L i with
     | .forward => pullF s ends invRow t == pullF s ends invRow i
-    | .port _ => true
+    | .port _ => false
     | .expr P => producesOk p rows invRow ends given i P (pullF s ends invRow t) || (t == i && deadOk p invRow ends i P)
   else true
 
@@ -201,7 +201,8 @@ def portsKindOk (graph : Spec.Pi1.Graph) : Bool :=
   let L := p.layout
   (List.range L.ports.length).all fun J ↦
     match (L.ports.getD J default).source with
-    | .statement | .claimHash _ => true
+    | .statement => portOf L .statement == J
+    | .claimHash i => decide (i < L.hashed.length) && portOf L (.claimHash i) == J
     | .zero =>
       graph.zero.any (fun id ↦ decide (id < graph.nodes.size) &&
         let x := tr.map.getD id 0

@@ -187,7 +187,8 @@ theorem zeroPorts_honest {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (ha
   have hk := List.all_eq_true.mp hf.ports J (List.mem_range.mpr hJ)
   rcases hsrc with hs | hs
   · change (match (L.ports.getD J default).source with
-      | .statement | .claimHash _ => true
+      | .statement => _
+      | .claimHash _ => _
       | .zero => _
       | .pad => _
       | _ => false) = true at hk
@@ -226,7 +227,8 @@ theorem zeroPorts_honest {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (ha
       rw [hv]
       exact free_sum_zero hf hok hcr hfe hfo hl
   · change (match (L.ports.getD J default).source with
-      | .statement | .claimHash _ => true
+      | .statement => _
+      | .claimHash _ => _
       | .zero => _
       | .pad => _
       | _ => false) = true at hk

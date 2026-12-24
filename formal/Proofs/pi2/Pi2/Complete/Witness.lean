@@ -1,6 +1,6 @@
 module
 
-public import Pi2.Complete.Witness.Zero
+public import Pi2.Complete.Witness.Piop
 
 /-!
 # π2's honest witness (WP-RC)
