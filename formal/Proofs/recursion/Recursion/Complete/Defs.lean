@@ -8,8 +8,9 @@ public import Recursion.Natural
 
 * **`Pi1Honest`**: what π1-rec4's honest prover (`Spec.Pi1.proveWith`, WP-π1c) must give the recursion: it commutes
   with monad morphisms (it is written over its two permutations in any monad), it makes its calls of the permutation
-  of its commitments and openings within `2^32`, and at every permutation `g` a proof it makes has three openings,
-  each claim well-formed and accepted by leanPCS's verifier at `g`.
+  of its commitments and openings within `2^32`, on every path of the model a proof it makes has three openings, and
+  at every permutation `g` a proof it makes has three openings, each claim well-formed and accepted by leanPCS's
+  verifier at `g`.
 * **`Deployed`**: what the deployments' circuits are at every π1 setup commitment: `Pi2.Sound.Facts` (as soundness
   takes it), rows below `32` (the fold values), three reads, each a claim's hash.
 * **`CompletenessWith bound`**: `Security.Recursion.Completeness`'s statement at a bound
@@ -38,6 +39,11 @@ structure Pi1Honest : Prop where
     (witness : Spec.KeccakVm.Witness),
     (Spec.Pi1.proveWith Spec.Frame.keccakPermutation Rpm.queryPermutation shape programIv program publicInput
       witness).QueryCostAtMost Rpm.permutationCallCost (2 ^ 32)
+  /-- On every path of the model, a proof it makes has three openings (what the frame check verifies, so its calls). -/
+  three : ∀ (shape : Spec.Pi1.Shape) (programIv : Bytes) (program : Spec.KeccakVm.Program) (publicInput : Bytes)
+    (witness : Spec.KeccakVm.Witness),
+    PcsUse.Always (Spec.Pi1.proveWith Spec.Frame.keccakPermutation Rpm.queryPermutation shape programIv program
+      publicInput witness) fun o ↦ ∀ proof, o = some proof → proof.openings.length = 3
   /-- At every permutation `g`, a proof it makes has three openings, each claim well-formed and accepted at `g`. -/
   accepted : ∀ (g : KeccakState → KeccakState) (shape : Spec.Pi1.Shape) (programIv : Bytes)
     (program : Spec.KeccakVm.Program) (publicInput : Bytes) (witness : Spec.KeccakVm.Witness)
