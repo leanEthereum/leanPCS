@@ -4,6 +4,7 @@ module
 public import Pi1.Complete.Core.Rel.Assemble.Place
 public import Pi1.Complete.Core.Rel.Assemble.Read
 public import Pi1.Complete.Core.Rel.Assemble.C2
+public import Pi1.Complete.Core.Rel.Assemble.Columns
 
 /-!
 # The relations at `t`, assembled
