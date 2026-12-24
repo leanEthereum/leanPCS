@@ -7,6 +7,7 @@ public import Pi1.Complete.Bad.Bus.Unique.Hash
 public import Pi1.Complete.Bad.Bus.Unique.Tree
 public import Pi1.Complete.Bad.Bus.Unique.Root
 public import Pi1.Complete.Bad.Bus.Unique.Code
+public import Pi1.Complete.Bad.Bus.Unique.Commit
 
 /-!
 # One trace a bus message
