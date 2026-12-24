@@ -61,7 +61,6 @@ theorem evalWith_natural (g : Spec.Pi1.Graph) (iv publicInput stream : Bytes) (v
 theorem runWith_natural (g : Spec.Pi1.Graph) (iv publicInput stream : Bytes) :
     φ (g.runWith π iv publicInput stream) = g.runWith (fun x ↦ φ (π x)) iv publicInput stream := by
   unfold Spec.Pi1.Graph.runWith
-  dsimp only
   split_ifs
   · exact hpure _
   · rw [hbind]
@@ -85,7 +84,7 @@ theorem reduceRels_natC (shape : Spec.Pi1.Shape) (pw : List E) :
   unfold Pi1.Hazard.reduceRels
   simp only [bits_eq, mul_eq, add_eq, one_eq, zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq,
     activeVanishingFromBits_eq, tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq,
-    target_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left]
+    Pi1.Sound.Code.target_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left]
   repeat' (first
     | with_reducible refine natC_bind @φ hpure hbind π ?_ fun _ ↦ ?_
     | with_reducible exact natC_pure @φ hpure hbind π _
@@ -388,7 +387,7 @@ theorem break_cases (hg : Pi1.Hazard.GraphOrHazard) (hs : deployment.shape ∈ S
     exact hacc
   · refine Or.inr ⟨_, out, ?_, hout, hzb⟩
     change (if attempt.publicInput.length = 32 then _ else none) = _
-    rw [if_pos (show attempt.publicInput.length = 32 from hlen)]
+    simp only [show attempt.publicInput.length = 32 from hlen, ↓reduceIte]
 
 end Games
 
@@ -437,6 +436,7 @@ theorem pi1Accepts_eq (deployment : Security.Pi1.Deployment) (setup : LeanPcs.Co
     fun iv ↦ runWith_natural (m := Id) (n := Rpm.Comp) (fun x ↦ pure (Id.run x)) (fun _ ↦ rfl) hφ keccakPerm _ _ _ _
   unfold Security.Recursion.pi1Accepts Security.Pi1.recordedAcceptsWith
   rw [← hiv, pure_bind, ← hrun, pure_bind]
+  rfl
 
 end Recursion.Recorded
 
