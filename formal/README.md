@@ -229,7 +229,7 @@ The identities' degrees bound is evaluated by the kernel at the reference shape 
 
 ## π1-rec4: completeness (`Proofs/pi1/Pi1/Complete`)
 
-**`Pi1.Complete.completeness_of_rel : Core.RelationsAtT → Security.Pi1.Completeness`**, at
+**`Pi1.Complete.completeness : Security.Pi1.Completeness`**, no hypothesis left, at
 `completenessBound Q = (Q + 2^34)/2^160 + (Q + 2^34)²/2^316 + 3 · LeanPcs.completenessBound (Q + 2^33)` (its first two terms about
 `2^-96` at `Q = 2^64`; the degenerate challenges charged on every call of the adversary, the prover and the verifier,
 the commitment's binding on every pair), for the honest prover `Spec.Pi1.proveWith` (`Spec/Pi1/Prover/*`, the
@@ -241,6 +241,6 @@ Rust's byte for byte: `pi1-prover-diff`), on 32-byte public inputs. Its parts:
 | `Pi1.Complete.Sync`, `Glue.*` | the writer and the verifier's channel synchronised; the verifier on the honest stream phase by phase (`PrefixRun`, `coreFacts_of_rel`): the deterministic core `CoreFacts Bad` from the relations at `t` |
 | `Core.Trace.*` | `traceOf`'s trace exists and satisfies `TraceFacts` (`traceFacts_honest`): the bus balanced on its rows (`busBalanced_of`), `SHA3`'s copies (Flock's rounds = Keccak-f[1600]) |
 | `Core.Flock.*` | Flock's prover against `verifyWalked`: the rounds, the block witness, the skip's interpolation, the lincheck's rows, the terminal and the ring switch's relation (`FlockComplete`) |
-| `Core.Rel.*` | the heap, the quotients exact (tree, leaves, `Q_W`), the reads of `C1` and `C2` at `t`, the relations at `t` holding (`RelationsAtT`, `relationsAtT_of`) |
+| `Core.Rel.*` | the heap, the quotients exact (tree, leaves, `Q_W`), the reads of `C1`, `C2` and the setup at `t`, every relation at `t` holding (`Assemble.relationsAtT : RelationsAtT`): the constraint relation, the heap's, each used block's (`memory_rel`, `bytecode_rel`, `table_rel`: the numerator exact at `t`, `Z_act(t) Z_pad(t) = w_r(t)`) |
 | `Core.Batch.*` | `reduce = reduceCombined >>= finish`, the weights on the cube, the batch's target, the verifier's end on the honest proof |
-| `Pi1.Complete.Bad.*`, `Final` | the degenerate challenges: a vanishing bus fingerprint (`BadBetaAt`, bound through the commitment's binding: `treeFirst`, `treeUnique_keyed`, recorded queries) and `t` a root of the merge polynomial (`BadYAt`, `yEdges_exist`); `completeness_final` |
+| `Pi1.Complete.Bad.*`, `Final` | the degenerate challenges: a vanishing bus fingerprint (`BadBetaAt`, bound through the commitment's binding: `treeFirst`, `treeUnique_keyed`, recorded queries) and `t` a root of the merge polynomial (`BadYAt`, `yEdges_exist`); `completeness_final`, `completeness_of_rel`, `completeness` |
