@@ -43,6 +43,7 @@ def HitV (T : PermutationTranscript) (c : Circuit) : Prop :=
     Pi2.Sound.verifyCore .values (VerifierSpec.of c) (statementWords publicInput)
       (honestStream c reads wc qc w (chalOf d3)) sts = none
 
+/-- D8t's tail takes `216` bytes. -/
 theorem tailBytes_length {c : Circuit} (hl3 : c.logRow = 3) (w : Array K) (t : E) :
     (Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf c w t)).length = 216 := by
   simp [Pi2.Complete.Alg.tailBytes, Pi2.Complete.Alg.scalarBytes_length, List.length_flatMap, foldValues,

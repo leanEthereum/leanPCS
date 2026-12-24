@@ -49,15 +49,18 @@ noncomputable abbrev runS {α : Type} (x : OracleComp LSpec α) (s : RomSim) (c 
     ProbComp ((α × RomSim) × RomCache) :=
   ((simulateQ (lazyImpl plainBase) x).run s).run c
 
+/-- `runS` of a bind runs the first part, then the second from the states it left. -/
 theorem runS_bind {α β : Type} (x : OracleComp LSpec α) (f : α → OracleComp LSpec β) (s : RomSim)
     (c : RomCache) :
     runS (x >>= f) s c = runS x s c >>= fun w ↦ runS (f w.1.1) w.1.2 w.2 := by
   simp only [runS, simulateQ_bind, StateT.run_bind]
 
+/-- `runS` of `pure a` returns `a` and keeps the states. -/
 theorem runS_pure {α : Type} (a : α) (s : RomSim) (c : RomCache) :
     runS (pure a) s c = pure ((a, s), c) := by
   simp only [runS, simulateQ_pure, StateT.run_pure]
 
+/-- `runS` commutes with `map`. -/
 theorem runS_map {α β : Type} (f : α → β) (x : OracleComp LSpec α) (s : RomSim) (c : RomCache) :
     runS (f <$> x) s c = (fun w ↦ ((f w.1.1, w.1.2), w.2)) <$> runS x s c := by
   simp only [runS, simulateQ_map, StateT.run_map]

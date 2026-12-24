@@ -22,7 +22,6 @@ whose `q_flock` block is `z` (`ringInnerHolds_honest`, `RingInnerHolds` of `Pi1.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -66,6 +65,7 @@ theorem ofK_ofLane_bits (w : UInt64) :
 
 /-! ## The cube of `m + k` variables, split -/
 
+/-- A sum over `2^(m + k)` is a double sum over low and high parts. -/
 theorem sum_range_two_pow_add (m k : ℕ) (f : ℕ → E) :
     ∑ x ∈ range (2 ^ (m + k)), f x = ∑ o ∈ range (2 ^ k), ∑ w ∈ range (2 ^ m), f (w + 2 ^ m * o) := by
   induction k generalizing f with
@@ -83,6 +83,7 @@ theorem testBit_low (w o m j : ℕ) (hw : w < 2 ^ m) (hj : j < m) : (w + 2 ^ m *
 theorem testBit_high (w o m j : ℕ) (hw : w < 2 ^ m) : (w + 2 ^ m * o).testBit (m + j) = o.testBit j := by
   rw [add_comm, Nat.testBit_two_pow_mul_add o hw, ite_eq_right (by omega), Nat.add_sub_cancel_left]
 
+/-- `cubeEq` of appended points at `w + 2^m * o` is the product of the two. -/
 theorem cubeEq_append (q c : List E) {m : ℕ} (hq : q.length = m) (k : ℕ) {w : ℕ} (hw : w < 2 ^ m) (o : ℕ) :
     cubeEq (q ++ c) (m + k) (w + 2 ^ m * o) = cubeEq q m w * cubeEq c k o := by
   unfold cubeEq
@@ -187,7 +188,7 @@ theorem ringInner_block (L : StackLayout) (rm : List E) (V n off : ℕ) (MP p : 
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, List.getD_cons_zero]
     rw [contrib_row _ _ _ _ _ _ _ (fun j h ↦ by cases h)]
     simp only [rowVal, ↓reduceIte, partSum, hlimbs, List.map_cons, List.map_nil, List.sum_cons,
-      List.sum_nil, add_zero, limbVal_eq, limbSc, one_mul]
+      List.sum_nil, add_zero, limbVal_eq, one_mul]
     rw [hlv, hMPt]
     have hopr : (opr (bitsE u V)).take n = ((bitsE u V).take n).map (1 + ·) := by
       simp only [opr, List.map_take]

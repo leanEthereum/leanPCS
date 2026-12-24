@@ -75,6 +75,7 @@ theorem ofK_one : ofK (1 : K) = (1 : E) := rfl
 
 /-! ## The used blocks -/
 
+/-- Every block of `blocksFrom` is a used one, within its range. -/
 theorem blocksFrom_mem (base : Nat) : ∀ (used : List (Leaves × Nat)) (o : Nat), ∀ b ∈ blocksFrom base o used,
     (b.leaves, b.r) ∈ used ∧ base + o ≤ b.position ∧ b.position + 2 ^ b.r ≤ base + o + totalOf used
   | [], _, b, hb => by simp [blocksFrom] at hb
@@ -268,6 +269,7 @@ structure HeapFacts (trace : Trace) (program : Spec.KeccakVm.Program) (weights :
   den_ne : ∀ b ∈ trace.shape.heap.blocks, ∀ i < 2 ^ b.r, leafDen trace program weights beta b.leaves i ≠ 0
   root : heap.getD 1 0 = expectedRoot weights beta trace.shape.logBytecode
 
+/-- Outside `BadBeta`, the initial and pulled tuples' fingerprints are nonzero. -/
 theorem fp_ne_of_not_bad {trace : Trace} {program : Spec.KeccakVm.Program} {alphas : List E} {beta : E}
     (hb : ¬ BadBeta trace program alphas beta) {u : List E} (hu : u ∈ stateTuple 1 :: pulledTuples trace program) :
     fingerprint (eqTableE alphas) beta u ≠ 0 := fun h0 ↦ hb ⟨u, hu, h0⟩

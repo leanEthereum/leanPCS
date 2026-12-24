@@ -71,6 +71,7 @@ theorem run_add (m n : ℕ) (r : Regs K) :
     · rw [bind_assoc]
       exact bind_congr fun r' ↦ ih r'
 
+/-- A run of `m + n` steps splits into a run of `m` steps and one of `n`. -/
 theorem run_prefix {m n : ℕ} {r r'' : Regs K} (h : run prog L (m + n) r = some r'') :
     ∃ r', run prog L m r = some r' ∧ run prog L n r' = some r'' := by
   rw [run_add] at h

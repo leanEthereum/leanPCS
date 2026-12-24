@@ -53,9 +53,11 @@ theorem wsOf_getD_other (κ : ℕ) (w1 w2 : Chain.Words) {k : ℕ} (h0 : k ≠ 0
   · rw [List.getElem?_eq_none (by simp; omega)]
     rfl
 
+/-- A shape in scope is `Data.reference` or `Data.bench8`. -/
 theorem shape_cases {S : Shape} (hd : S ∈ shapes) : S = Data.reference ∨ S = Data.bench8 := by
   simpa [shapes] using hd
 
+/-- A shape in scope has six table heights. -/
 theorem heights_length {S : Shape} (hd : S ∈ shapes) : S.heights.length = 6 := by
   rcases shape_cases hd with rfl | rfl <;> decide +kernel
 
@@ -65,6 +67,7 @@ theorem heights_le {S : Shape} (hd : S ∈ shapes) : ∀ r ∈ S.heights, r ≤ 
 theorem valid_of {sh : LeanPcs.Shape} (hr : sh.logInvRate = 1) (h1 : 16 ≤ sh.n) (h2 : sh.n ≤ 32) : sh.Valid :=
   ⟨h1, h2, by omega, by omega⟩
 
+/-- `C1`'s PCS shape is valid at the reference shapes. -/
 theorem c1Shape_valid {S : Shape} (hd : S ∈ shapes) : (c1Shape S).Valid := by
   have h : (c1Shape S).n = 27 ∨ (c1Shape S).n = 23 := by
     rcases shape_cases hd with rfl | rfl
@@ -72,6 +75,7 @@ theorem c1Shape_valid {S : Shape} (hd : S ∈ shapes) : (c1Shape S).Valid := by
     · exact Or.inr c1Vars_bench8
   exact valid_of rfl (by rcases h with h | h <;> rw [h] <;> decide) (by rcases h with h | h <;> rw [h] <;> decide)
 
+/-- `C2`'s PCS shape is valid at the reference shapes. -/
 theorem c2Shape_valid {S : Shape} (hd : S ∈ shapes) : (c2Shape S).Valid := by
   have h : (c2Shape S).n = 26 ∨ (c2Shape S).n = 23 := by
     rcases shape_cases hd with rfl | rfl
@@ -86,6 +90,7 @@ theorem rounds_c2 (S : Shape) : (rounds S).getD (c2Round S) ⟨false, 0, 0⟩ = 
   rw [List.getElem?_append_right (le_refl _), Nat.sub_self]
   rfl
 
+/-- `C2`'s round is not round `0`. -/
 theorem c2Round_ne_zero (S : Shape) : c2Round S ≠ 0 := by unfold c2Round; omega
 
 section Link

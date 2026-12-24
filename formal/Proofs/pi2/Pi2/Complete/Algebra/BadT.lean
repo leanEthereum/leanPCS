@@ -118,6 +118,7 @@ theorem tPoly_ne_zero {c : Circuit} (S : Shape c) (h16 : minLogStack ≤ c.logN)
     (by rw [natDegree_xzz, pow_succ]; omega)).1
   exact mul_ne_zero (mul_ne_zero (mul_ne_zero (digit_ne_zero _) hy1) hy2) hc
 
+/-- There are at most `2^28` degenerate `t`. -/
 theorem card_tBad (c : Circuit) (α : E) : (tBad c α).card ≤ 2 ^ 28 := by
   unfold tBad
   split

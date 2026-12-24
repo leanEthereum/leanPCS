@@ -20,10 +20,12 @@ open LeanVM.Parameters UniStatement Finset
 
 /-! ## `eqKernel` is the fingerprint's weights -/
 
+/-- A new last coordinate `r` doubles `eqKernel`, scaling by `1 + r` then by `r`. -/
 theorem eqKernel_snoc (l : List E) (r : E) :
     eqKernel (l ++ [r]) = (eqKernel l).map (· * (1 + r)) ++ (eqKernel l).map (· * r) := by
   simp only [eqKernel, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
+/-- `eqKernel l` has `2^l.length` entries. -/
 theorem size_eqKernel (l : List E) : (eqKernel l).size = 2 ^ l.length := by
   induction l using List.reverseRecOn with
   | nil => rfl
@@ -67,6 +69,7 @@ theorem eqKernel_getElem (l : List E) (x : ℕ) (hx : x < (eqKernel l).size) :
       exact Finset.prod_congr rfl fun j hj ↦ by
         rw [hgetD j (Finset.mem_range.mp hj), Nat.testBit_two_pow_add_gt (Finset.mem_range.mp hj)]
 
+/-- Entry `x` of `eqKernel l` is `∏ j`, of `l[j]` if bit `j` of `x` is set, else `1 + l[j]`. -/
 theorem eqKernel_getD (l : List E) (x : ℕ) (hx : x < 2 ^ l.length) :
     (eqKernel l).getD x 0 =
       ∏ j ∈ range l.length, (if x.testBit j then l.getD j 0 else 1 + l.getD j 0) := by
@@ -80,9 +83,11 @@ namespace FlockSound.Uni
 
 open UniStatement LeanVM.Parameters Finset
 
+/-- An array's `getD` is its list's. -/
 theorem tx_array_getD (a : Array E) (i : ℕ) (d : E) : a.getD i d = a.toList.getD i d := by
   simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
+/-- The fold of `eqEval` is `a * ∏ i, (1 + x_i + y_i)`. -/
 theorem tx_eqEval_foldl : ∀ (x y : List E) (a : E), x.length = y.length →
     (x.zip y).foldl (fun acc (u, v) ↦ acc * (1 + u + v)) a =
       a * ∏ i ∈ range x.length, (1 + x.getD i 0 + y.getD i 0)

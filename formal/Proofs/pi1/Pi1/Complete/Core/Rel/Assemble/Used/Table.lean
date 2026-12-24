@@ -16,7 +16,6 @@ bits (**`active_eq_zact`**, `activeOf_at`), `P`, `P'` its part's pull and push (
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial
 

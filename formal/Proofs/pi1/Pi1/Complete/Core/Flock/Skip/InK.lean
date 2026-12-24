@@ -15,7 +15,6 @@ at a node (`inK_lagrange`), and the eq weights of points in `K` (`inK_cubeEq`); 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.Skip
 
@@ -28,6 +27,7 @@ theorem ofK_c0 {x : E} (h : InK x) : ofK x.c0 = x := by
   obtain ⟨y, rfl⟩ := h
   rfl
 
+/-- `phi m` lies in `K`. -/
 theorem inK_phi (m : Nat) : InK (Spec.Pi1.phi m) := ⟨_, (FlockSound.Uni.phi_eq m).symm⟩
 
 theorem inK_windowDenominator (count : Nat) : InK (Spec.Pi1.windowDenominator count) := by
@@ -67,7 +67,7 @@ theorem ofK_tableOf {byte i : Nat} (hb : byte < 256) (hi : i < 8) :
   refine Finset.sum_congr rfl fun s hs ↦ ?_
   have hs8 := Finset.mem_range.mp hs
   split
-  · rw [lwOf, ofFn_getElem! _ hi, map_getElem! _ _ (by simp [lagrange]; exact hs8)]
+  · rw [lwOf, ofFn_getElem! _ hi, map_getElem! _ _ (by simp only [lagrange, Array.size_ofFn]; exact hs8)]
     show ofK _ = _
     rw [getElem!_eq_getD', ofK_c0 (inK_lagrange _ hs8)]
   · exact map_zero ofKHom

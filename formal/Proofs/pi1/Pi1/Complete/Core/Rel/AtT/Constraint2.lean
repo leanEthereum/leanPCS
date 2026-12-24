@@ -15,7 +15,6 @@ part of `Q_W`'s numerator at `t`; when that part is exact, `N_i(t) = Q_i(t) w_(r
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.AtT
 
@@ -96,6 +95,7 @@ theorem eval_sum_map {α : Type} (t : E) (f : α → E[X]) :
   | [] => by simp
   | a :: l => by simp only [List.map_cons, List.sum_cons, Polynomial.eval_add, eval_sum_map t f l]
 
+/-- `Forall₂` with `f` in the relation gives `Forall₂` on the mapped list. -/
 theorem forall₂_map_right {α β γ : Type} (R : α → γ → Prop) (f : β → γ) :
     ∀ (l : List α) (m : List β), List.Forall₂ (fun a b ↦ R a (f b)) l m → List.Forall₂ R l (m.map f)
   | [], [], _ => .nil

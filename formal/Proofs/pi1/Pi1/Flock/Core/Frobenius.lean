@@ -97,6 +97,7 @@ theorem stagedMap_neg (sh : List ℕ) (f : Fin sh.length → R) (a : R) :
     stagedMap sh f (-a) = -stagedMap sh f a := by
   rw [eq_neg_iff_add_eq_zero, ← stagedMap_add, neg_add_cancel, stagedMap_zero]
 
+/-- `stagedMap` commutes with subtraction. -/
 theorem stagedMap_sub (sh : List ℕ) (f : Fin sh.length → R) (a b : R) :
     stagedMap sh f (a - b) = stagedMap sh f a - stagedMap sh f b := by
   rw [sub_eq_add_neg, stagedMap_add, stagedMap_neg, ← sub_eq_add_neg]
@@ -171,6 +172,7 @@ noncomputable def ringBad (s : Finset ι) (w : ι → F) :
   | M :: sh, b, f, j => Fin.cases (stageBad s w M sh b)
       (fun j ↦ ringBad s w sh (fun i ↦ b i + f 0 * b i ^ 2 ^ M) (Fin.tail f) j) j
 
+/-- Each stage of the ring map has at most one bad challenge. -/
 theorem card_ringBad_le (s : Finset ι) (w : ι → F) : ∀ (sh : List ℕ) (b : ι → F)
     (f : Fin sh.length → F) (j : Fin sh.length), (ringBad s w sh b f j).card ≤ 1
   | [], _, _, j => j.elim0

@@ -66,12 +66,14 @@ theorem table_value (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Da
 
 /-! ## Folds -/
 
+/-- An invariant kept by each step holds after the fold. -/
 theorem foldl_inv {α σ : Type} (P : σ → Prop) (step : σ → α → σ) :
     ∀ (l : List α) (s : σ), P s → (∀ s a, a ∈ l → P s → P (step s a)) → P (l.foldl step s)
   | [], _, h, _ => h
   | a :: l, s, h, hs =>
     foldl_inv P step l (step s a) (hs s a (List.mem_cons_self ..) h) fun s' b hb ↦ hs s' b (List.mem_cons_of_mem _ hb)
 
+/-- `foldReads` on concatenated chunks folds over the chunks. -/
 theorem foldReads_flatMap {σ α : Type} (step : σ → α → List E → σ) (k : α → Nat) (g : α → List E) :
     ∀ (l : List α) (s : σ) (rest : List E), (∀ a ∈ l, (g a).length = k a) →
       foldReads step k l s (l.flatMap g ++ rest) = l.foldl (fun s a ↦ step s a (g a)) s
@@ -89,6 +91,7 @@ theorem foldReads_flatMap' {σ α : Type} (step : σ → α → List E → σ) (
 
 /-! ## The sent columns -/
 
+/-- Zipping a list with its image pairs each element with its value. -/
 theorem zip_map_self (f : Nat → E) : ∀ l : List Nat, l.zip (l.map f) = l.map fun c ↦ (c, f c)
   | [] => rfl
   | c :: l => by simp [zip_map_self f l]
@@ -251,6 +254,7 @@ theorem length_flushVals {t : Spec.KeccakVm.Table} (hagree : tableAgrees t = tru
   cases (lineariseColsE pp.1 16 (sentPatternE t)).isEmpty <;>
     cases (lineariseColsE (flushDifference pp.2 pp.1) 16 (sentPatternE t)).isEmpty <;> rfl
 
+/-- A table's chunk has `tableReadsE t` values. -/
 theorem length_tableChunk {t : Spec.KeccakVm.Table} (hagree : tableAgrees t = true) (colAt : Nat → E)
     (fp : List Form → E) : (tableChunk t colAt fp).length = tableReadsE t := by
   unfold tableChunk tableReadsE

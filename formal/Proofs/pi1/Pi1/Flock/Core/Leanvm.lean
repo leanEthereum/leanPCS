@@ -34,6 +34,7 @@ open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Parameters Lv42.Protocol Comp
 def cubeFin (n : ℕ) : Cube n ≃ Fin (2 ^ n) :=
   (Equiv.arrowCongr (Equiv.refl (Fin n)) finTwoEquiv.symm).trans finFunctionFinEquiv
 
+/-- The `i`-th coordinate of `cubeFin`'s inverse at `j` is bit `i` of `j`. -/
 theorem cubeFin_symm_apply {n : ℕ} (j : Fin (2 ^ n)) (i : Fin n) :
     (cubeFin n).symm j i = j.val.testBit i := by
   simp only [cubeFin, Equiv.symm_trans_apply, Equiv.arrowCongr_symm, Equiv.arrowCongr_apply,
@@ -50,6 +51,7 @@ theorem cubeFin_symm_apply {n : ℕ} (j : Fin (2 ^ n)) (i : Fin n) :
     rw [← h]
     decide
 
+/-- Bit `i` of the number `cubeFin n b` is `b i`. -/
 theorem testBit_cubeFin {n : ℕ} (b : Cube n) (i : Fin n) : (cubeFin n b).val.testBit i = b i := by
   rw [← cubeFin_symm_apply, Equiv.symm_apply_apply]
 
@@ -63,6 +65,7 @@ theorem lagrangeBasis_cubeFin {n : ℕ} (w : Vector E n) (b : Cube n) :
 def cube64 {k l : ℕ} (hkl : k + l = 6) : Cube (k + l) ≃ Fin (2 ^ 6) :=
   (cubeFin (k + l)).trans (finCongr (by rw [hkl]))
 
+/-- `cube64` numbers a cube point as `cubeFin` does. -/
 theorem cube64_val {k l : ℕ} (hkl : k + l = 6) (b : Cube (k + l)) :
     (cube64 hkl b).val = (cubeFin (k + l) b).val := rfl
 
@@ -75,6 +78,7 @@ def skipNodes (k : ℕ) (hk : k ≤ 6) : Bool × Cube k → E := fun p ↦
     have h2 : 2 ^ k ≤ 64 := (Nat.pow_le_pow_right (by norm_num) hk).trans (by norm_num)
     split <;> omega⟩
 
+/-- The skip nodes are distinct for `k ≤ 6`. -/
 theorem skipNodes_injective (k : ℕ) (hk : k ≤ 6) : Function.Injective (skipNodes k hk) := by
   rintro ⟨b, i⟩ ⟨b', i'⟩ h
   simp only [skipNodes, Flock.skipNode] at h
@@ -94,6 +98,7 @@ def packW {k l : ℕ} (hkl : k + l = 6) (cy : Cube (k + l)) : E := ofK (g ^ (cub
 /-- The fixed coordinates, as a point. -/
 def fixedPt : Fin 7 → E := fun i ↦ Flock.fixedPoint[i]
 
+/-- leanVM's fixed point satisfies `HFixed`: its weights have no nontrivial Boolean relation. -/
 theorem hfixed_leanvm : HFixed fixedPt := by
   intro c hc h
   have h' : ∑ v : Fin (2 ^ 7), (lagrangeBasis Flock.fixedPoint)[v] * c ((cubeFin 7).symm v) = 0 := by
@@ -106,6 +111,7 @@ theorem hfixed_leanvm : HFixed fixedPt := by
   intro v
   simpa using this (cubeFin 7 v)
 
+/-- A table on the cube whose 64 packed Frobenius twists all vanish is zero. -/
 theorem ringInjective_leanvm {k l : ℕ} (hkl : k + l = 6) (δ : Cube (k + l) → E)
     (h : ∀ j ∈ range 64, frobPair univ (packW hkl) δ j = 0) : δ = 0 := by
   have h' := ringSwitch_injective (fun i ↦ δ ((cube64 hkl).symm i)) fun j hj ↦ by

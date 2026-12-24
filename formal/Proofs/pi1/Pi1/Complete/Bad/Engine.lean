@@ -95,7 +95,9 @@ theorem prEvent_step_le {B : EdgeBad} {b : ℕ} (hB : Sparse B b) (t : RandomPer
   rcases t with n | q
   · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun s hs ↦ ?_) bot_le
     simp only [lazyRandomPermutationOracles] at hs
-    simp at hs
+    simp only [add_apply_inl, StateT.run_monadLift, monadLift_self, bind_pure_comp, MonadAttach.support_map,
+        support_liftM, OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ,
+        Set.mem_range] at hs
     obtain ⟨y, rfl⟩ := hs
     exact h0
   · rcases q with x | y

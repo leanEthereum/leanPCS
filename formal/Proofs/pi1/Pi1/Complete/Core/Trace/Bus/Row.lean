@@ -12,7 +12,6 @@ next state, and puts on the bus what `RowBus` says (`instrRow_bus`), by the six 
 
 @[expose] public section
 
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Trace.Bus
 
@@ -162,7 +161,7 @@ theorem instrRow_bus {env : TraceEnv} {κ : ℕ} (hidx : MemIndexed env κ) {i :
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     by_cases h0 : c = 0
     · have : c.c0 = 0 := (eq_zero_iff_c0 hkc).mp h0
-      simp [h0, this, State.next]
+      simp [h0, State.next]
     · have : c.c0 ≠ 0 := fun e ↦ h0 ((eq_zero_iff_c0 hkc).mpr e)
       simp [h0, this]
   | sha3 om0 om1 om2 om3 otail ocap oout =>

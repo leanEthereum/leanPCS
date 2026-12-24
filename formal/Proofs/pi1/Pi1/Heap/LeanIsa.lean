@@ -17,6 +17,7 @@ namespace Heap.LeanIsa
 
 open Lv42.Protocol.LeanIsa
 
+/-- Filtering out elements that `g` maps to `[]` does not change the `flatMap`. -/
 theorem flatMap_filter_of_nil {α β : Type*} (p : α → Bool) (g : α → List β) :
     ∀ l : List α, (∀ a ∈ l, p a = false → g a = []) → (l.filter p).flatMap g = l.flatMap g
   | [], _ => rfl

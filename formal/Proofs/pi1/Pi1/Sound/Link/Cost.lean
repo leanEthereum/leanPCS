@@ -25,13 +25,16 @@ open Security.Frame (recorded)
 /-- A computation's calls at most `n`. -/
 abbrev Calls {α : Type} (c : Rpm.Comp α) (n : ℕ) : Prop := c.QueryCostAtMost Rpm.permutationCallCost n
 
+/-- Mapping a computation's result does not change its call bound. -/
 theorem calls_map_iff {α β : Type} (f : α → β) : ∀ (c : Rpm.Comp α) (n : ℕ), Calls (f <$> c) n ↔ Calls c n
   | .pure _, _ => Iff.rfl
   | .query _ k, _ => and_congr Iff.rfl (forall_congr' fun r ↦ calls_map_iff f (k r) _)
 
+/-- A call bound can be raised. -/
 theorem calls_mono {α : Type} {c : Rpm.Comp α} {a b : ℕ} (h : Calls c a) (hab : a ≤ b) : Calls c b :=
   PcsUse.queryCostAtMost_mono _ h hab
 
+/-- The call bounds of a `bind` add. -/
 theorem calls_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b : ℕ} (hc : Calls c a)
     (hf : ∀ x, Calls (f x) b) : Calls (c >>= f) (a + b) :=
   PcsUse.queryCostAtMost_bind _ hc hf
@@ -56,15 +59,18 @@ theorem absorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
     rw [show n + 1 + 1 = 1 + (n + 1) by omega]
     exact calls_bind ⟨le_rfl, fun _ ↦ trivial⟩ fun s' ↦ absorbWith_calls n s' _
 
+/-- `keccak256RateWith` makes one call a block of the input. -/
 theorem keccak256RateWith_calls (d : Bytes) :
     Calls (keccak256RateWith Rpm.queryPermutation d) (LeanPcs.VCalls.blocks d.length) :=
   (calls_map_iff _ _ _).mpr (absorbWith_calls _ _ _)
 
+/-- `keccak256With` makes one call a block of the input. -/
 theorem keccak256With_calls (d : Bytes) :
     Calls (keccak256With Rpm.queryPermutation d) (LeanPcs.VCalls.blocks d.length) := by
   rw [keccak256With_eq_take]
   exact (calls_map_iff _ _ _).mpr (keccak256RateWith_calls d)
 
+/-- `keccak256With` returns 32 bytes. -/
 theorem length_keccak256With (d : Bytes) :
     Always (keccak256With Rpm.queryPermutation d) fun out ↦ out.length = 32 := by
   rw [keccak256With_eq_take, keccak256RateWith, Functor.map_map]
@@ -168,6 +174,7 @@ theorem calls_runRoundsW {α : Type} (P : ChainProg α) (L : Layout) :
         rw [e]
         exact h1
 
+/-- A chain program makes at most `roundsCost` calls. -/
 theorem calls_runW {α : Type} (P : ChainProg α) (L : Layout) (c : KeccakChannel) (ha : c.absorbed = c.cursor)
     (hs : c.state.length = 32) (hfit : L.Fits P.rounds) :
     Calls (runC (runW (m := Rpm.Comp) P L) Rpm.queryPermutation c) (roundsCost L 0 P.rounds) := by
@@ -184,6 +191,7 @@ theorem calls_of_obsEq {α : Type} {p q : ChannelM Rpm.Comp α} (h : ObsEq p q) 
   rw [← calls_map_iff obsOf, h Rpm.queryPermutation c, calls_map_iff]
   exact hq
 
+/-- The final stream-consumed check makes no call. -/
 theorem free0_check {α : Type} (a : α) :
     Free0 (do
       if (← get).cursor ≠ (← get).stream.size then throw Error.streamNotConsumed

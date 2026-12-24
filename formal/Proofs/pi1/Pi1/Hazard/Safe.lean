@@ -109,6 +109,7 @@ theorem ends_nextScalars (n : ℕ) : Ends (nextScalars (S := E) (M := ChannelM I
 
 /-! ## Flock's point -/
 
+/-- `sumcheckFold`'s point has one coordinate a pair of an equality and a round. -/
 theorem sumcheckFold_length (eqs : List (Option E)) (rounds : List (List E × E)) (claim : E) :
     (sumcheckFold eqs rounds claim).1.length = (eqs.zip rounds).length := by
   have key : ∀ (l : List (Option E × List E × E)) (acc : Array E × E), (l.foldl (fun (s : Array E × E) ar ↦

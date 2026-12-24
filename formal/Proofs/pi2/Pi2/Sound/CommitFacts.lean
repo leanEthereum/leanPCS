@@ -32,6 +32,7 @@ open LeanPcs (pcsKit)
 
 /-! ## Option lookups -/
 
+/-- `mapM` returns `bs` iff `f` maps each element to the matching one of `bs`. -/
 theorem mapM_option_some_iff {α β : Type} (f : α → Option β) :
     ∀ (l : List α) (bs : List β), l.mapM f = some bs ↔ List.Forall₂ (fun a b ↦ f a = some b) l bs
   | [], bs => by
@@ -214,6 +215,7 @@ theorem StepOf.append {P : Bytes → Prop} {T₁ T₂ : PermutationTranscript} (
 
 theorem stepOf_nil (P : Bytes → Prop) : StepOf P [] := fun e he ↦ by simp at he
 
+/-- Two properties that always hold, always hold together. -/
 theorem always_and {α : Type} {P Q : α → Prop} :
     ∀ {c : Rpm.Comp α}, Always c P → Always c Q → Always c fun a ↦ P a ∧ Q a
   | .pure _, hp, hq => ⟨hp, hq⟩

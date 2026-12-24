@@ -16,8 +16,6 @@ arguments).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -36,6 +34,7 @@ theorem bytecodePrint_eq_sum (w : Array E) (β : E) (slot : ℕ → E) :
 /-- **`Bus::bytecode` on polynomials**: `β + Σ_s w_s S_s`. -/
 noncomputable def bcPrintP (w : Array E) (β : E) (S : ℕ → E[X]) : E[X] := C β + ∑ s ∈ range 16, C (w.getD s 0) * S s
 
+/-- `bcPrintP` evaluates to `bytecodePrint` of the evaluated slots. -/
 theorem bcPrintP_eval (w : Array E) (β : E) (S : ℕ → E[X]) (x : E) :
     (bcPrintP w β S).eval x = bytecodePrint w β fun s ↦ (S s).eval x := by
   rw [bytecodePrint_eq_sum]
@@ -118,7 +117,7 @@ theorem bcPiece_spec {lb : ℕ} (hlb : lb ≤ basisSize) {slots : ℕ → Array 
     split_ifs with h2
     · exact htwo.symm
     · rw [getD_map_of_lt _ _ 0 #[] (by simpa using hs), List.getD_eq_getElem?_getD, List.getElem?_range hs]
-      simp only [Option.getD_some, if_neg h2]
+      simp only [Option.getD_some, ite_eq_right h2]
       exact ofK_valuesOnK hlb _ (hsz s hs) hdiv hlt hi
   rw [bytecodePrint_congr w β (hslot _ _ (ofK_valuesOnK hlb _ hfin hdiv hlt hi).symm),
     bytecodePrint_congr w β (hslot 1 1 Polynomial.eval_one), blockPoly_valuesOnE hlb hpos hdiv hlt hi]
@@ -155,6 +154,7 @@ theorem bytecodeLeafQuotient_exact {lb : ℕ} (hlb : 2 ≤ lb) (hlb30 : lb ≤ 3
 def honestSlots (lb : ℕ) (program : Spec.KeccakVm.Program) : Array (Array K) :=
   Array.ofFn (n := 16) fun s ↦ novelK lb (Array.ofFn (n := 2 ^ lb) fun i ↦ tupleSlotOf program.tuples s.val i.val)
 
+/-- Honest slot `s < 16` is `novelK` of the program's slot `s`. -/
 theorem honestSlots_getD (lb : ℕ) (program : Spec.KeccakVm.Program) {s : ℕ} (hs : s < 16) :
     (honestSlots lb program).getD s #[] =
       novelK lb (Array.ofFn (n := 2 ^ lb) fun i ↦ tupleSlotOf program.tuples s i.val) := by

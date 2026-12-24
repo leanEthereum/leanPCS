@@ -115,9 +115,11 @@ theorem lcOK_of_iPoly (hZ : Vanishing N ω Z) (hσ : ∀ i < N, σ i ∈ tags N 
 
 /-! ## The degrees and the `t` round -/
 
+/-- Adding a constant keeps a degree bound. -/
 theorem natDegree_C_add_le (α : F) {p : F[X]} {d : ℕ} (hp : p.natDegree ≤ d) : (C α + p).natDegree ≤ d :=
   natDegree_add_le_of_degree_le (by rw [natDegree_C]; exact Nat.zero_le _) hp
 
+/-- `D = (α + x)(α + σ)` has degree at most `N`. -/
 theorem natDegree_dPoly_le {σP : F[X]} (hσ : σP.natDegree < N) (α : F) (h1 : 1 ≤ N) :
     (dPoly σP α).natDegree ≤ N := by
   have h1' : (C α + X : F[X]).natDegree ≤ 1 := natDegree_C_add_le α natDegree_X_le

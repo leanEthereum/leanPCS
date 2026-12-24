@@ -78,9 +78,11 @@ section Ring
 
 variable {R : Type*} [CommRing R]
 
+/-- `ofBool` turns AND into multiplication. -/
 theorem ofBool_and (a b : Bool) : ofBool R (a && b) = ofBool R a * ofBool R b := by
   cases a <;> cases b <;> simp [ofBool]
 
+/-- `ofBool` is injective in a nontrivial ring. -/
 theorem ofBool_injective [Nontrivial R] : Function.Injective (ofBool R) := by
   intro a b h
   cases a <;> cases b <;> simp_all [ofBool]

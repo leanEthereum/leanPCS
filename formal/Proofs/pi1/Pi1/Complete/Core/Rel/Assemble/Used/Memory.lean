@@ -14,7 +14,6 @@ fingerprints of the columns at `t`).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Polynomial QuotientSecurity
 

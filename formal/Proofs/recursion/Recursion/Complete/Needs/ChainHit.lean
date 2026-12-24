@@ -48,12 +48,15 @@ theorem HitA.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c 
   let ⟨lab, d0, seg, e, h0, h1, hl, hb⟩ := hA
   ⟨lab, d0, seg, e, h0.mono h, h1.mono h, hl, hb⟩
 
+/-- A state-bad answer is bad. -/
 theorem rBad_stateBad (H : Evals) (m : Bytes) (e : Digest320) (h : stateBad H m e) : rBad d program H m e :=
   Or.inr (Or.inr (Or.inr (Or.inl h)))
 
+/-- A Keccak-bad answer is bad. -/
 theorem rBad_keccakBad (H : Evals) (m : Bytes) (e : Digest320) (h : PcsUse.keccakBad H m e) : rBad d program H m e :=
   Or.inr (Or.inr (Or.inr (Or.inr h)))
 
+/-- The first `32` bytes of a tagged message are its state. -/
 theorem take_state_tagged (s seg : Bytes) (hs : s.length = 32) :
     (s ++ seg ++ [LeanPcs.keccakTag]).take 32 = s := by
   rw [List.append_assoc, List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]

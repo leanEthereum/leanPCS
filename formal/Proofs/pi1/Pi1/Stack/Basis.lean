@@ -75,9 +75,11 @@ def foldK (cur : Array K) (p : K) : Array K := Array.ofFn (n := cur.size / 2) fu
 
 theorem mleK_cons (c : Array K) (p : K) (ps : List K) : mleK c (p :: ps) = mleK (foldK c p) ps := rfl
 
+/-- Bit `l + 1` of `2i` is bit `l` of `i`. -/
 theorem testBit_two_mul (i l : ℕ) : (2 * i).testBit (l + 1) = i.testBit l := by
   rw [Nat.testBit_add_one, show 2 * i / 2 = i by omega]
 
+/-- Bit `l + 1` of `2i + 1` is bit `l` of `i`. -/
 theorem testBit_two_mul_add_one (i l : ℕ) : (2 * i + 1).testBit (l + 1) = i.testBit l := by
   rw [Nat.testBit_add_one, show (2 * i + 1) / 2 = i by omega]
 
@@ -110,16 +112,19 @@ theorem mleK_eq : ∀ (pts : List K) (c : Array K), c.size = 2 ^ pts.length →
 def ssStage (a : Array K) (l : ℕ) : Array K := Array.ofFn (n := a.size) fun k ↦
   if k.val.testBit l then a.getD k.val 0 + a.getD (k.val - 2 ^ l) 0 else a.getD k.val 0
 
+/-- `subsetSums` is the fold of `ssStage` over `r` stages. -/
 theorem subsetSums_eq (r : ℕ) (d : Array K) : Spec.Pi1.subsetSums r d = (List.range r).foldl ssStage d := rfl
 
 theorem ssStage_size (a : Array K) (l : ℕ) : (ssStage a l).size = a.size := Array.size_ofFn
 
+/-- The stages keep the array's size. -/
 theorem foldl_ssStage_size (d : Array K) : ∀ j, ((List.range j).foldl ssStage d).size = d.size
   | 0 => rfl
   | j + 1 => by
     rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ssStage_size,
       foldl_ssStage_size d j]
 
+/-- Stage `l` adds entry `k - 2^l` to entry `k` when bit `l` of `k` is set. -/
 theorem ssStage_getD (a : Array K) (l k : ℕ) (hk : k < a.size) :
     (ssStage a l).getD k 0 = a.getD k 0 + if k.testBit l then a.getD (k - 2 ^ l) 0 else 0 := by
   simp only [ssStage, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hk]
@@ -265,6 +270,7 @@ theorem stages_gv (r : ℕ) (d : Array K) (hd : d.size = 2 ^ r) : ∀ j ≤ r, �
 
 /-! ## The inverse -/
 
+/-- `bCoefficients` keeps the array's size. -/
 theorem bCoefficients_size (r : ℕ) (v : Array K) : (Spec.Pi1.bCoefficients r v).size = v.size := by
   rw [Spec.Pi1.bCoefficients, subsetSums_eq, foldl_ssStage_size, Spec.Pi1.novelCoefficients,
     Base.Ntt.coefficients_size]

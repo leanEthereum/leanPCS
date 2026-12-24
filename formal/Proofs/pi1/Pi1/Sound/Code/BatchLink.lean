@@ -28,6 +28,7 @@ def mapMLen {α β : Type} (f : α → ChannelM m β) : (l : List α) → Channe
     let r ← mapMLen f l
     pure ⟨b :: r.1, by simp [r.2]⟩
 
+/-- `mapM` is `mapMLen` with the length proof forgotten. -/
 theorem mapM_eq_mapMLen {α β : Type} (f : α → ChannelM m β) : ∀ l : List α, l.mapM f = Subtype.val <$> mapMLen f l
   | [] => by simp [mapMLen]
   | a :: l => by
@@ -77,6 +78,7 @@ def pairStepE (acc : Array E × Array E × E) (rz : List E × E) : Array E × Ar
   let (y0, y1) := pairPointE rz.2
   ((point.push y0).push y1, challenges.push rz.2, polyEvalE message rz.2)
 
+/-- `sumcheckPairsE` folds the pair rounds, then the last plain round if `vars` is odd. -/
 theorem sumcheckPairsE_eq (claim : E) (vars : Nat) (rounds : List (List E × E)) :
     sumcheckPairsE claim 2 vars rounds =
       let acc := (rounds.take (vars / 2)).foldl pairStepE (#[], #[], claim)

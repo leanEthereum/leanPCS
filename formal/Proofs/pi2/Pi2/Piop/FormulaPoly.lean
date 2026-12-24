@@ -118,6 +118,7 @@ noncomputable def formulaX (f : Formula) (cell : Nat → E[X]) (gammas : Nat →
   f.products.foldl (fun acc (c, a, b) ↦ acc + C (c.eval gammas) * linX a cell gammas * linX b cell gammas)
     (linX f.lin cell gammas)
 
+/-- `formulaX` evaluates to the formula on the cells' values. -/
 theorem eval_formulaX (f : Formula) (cell : Nat → E[X]) (gammas : Nat → E) (t : E) :
     (formulaX f cell gammas).eval t = f.eval (fun i ↦ (cell i).eval t) gammas := by
   unfold formulaX Formula.eval
@@ -125,6 +126,7 @@ theorem eval_formulaX (f : Formula) (cell : Nat → E[X]) (gammas : Nat → E) (
       p.2.1.eval (fun i ↦ (cell i).eval t) gammas * p.2.2.eval (fun i ↦ (cell i).eval t) gammas)
     (fun acc p ↦ by obtain ⟨c, a, b⟩ := p; simp only [eval_add, eval_mul, eval_C, eval_linX]), eval_linX]
 
+/-- A formula of cells of degree `≤ d` has degree at most `2d`. -/
 theorem natDegree_formulaX_le (f : Formula) {cell : Nat → E[X]} {d : Nat} (h : ∀ i, (cell i).natDegree ≤ d)
     (gammas : Nat → E) : (formulaX f cell gammas).natDegree ≤ 2 * d := by
   unfold formulaX
@@ -158,6 +160,7 @@ noncomputable def linG (l : Lin) (cell : Nat → E) : E[X] :=
   l.terms.foldl (fun acc (c, i) ↦ acc + coeffG c * C (cell i))
     (match l.constant with | none => 0 | some c => coeffG c)
 
+/-- `linG` at `γ` is the linear form at `γ`'s powers. -/
 theorem eval_linG (l : Lin) (cell : Nat → E) (γ : E) :
     (linG l cell).eval γ = l.eval cell (fun k ↦ γ ^ k) := by
   unfold linG Lin.eval
@@ -166,6 +169,7 @@ theorem eval_linG (l : Lin) (cell : Nat → E) (γ : E) :
   congr 1
   cases l.constant <;> simp [eval_coeffG]
 
+/-- `linG` has degree at most the form's highest power of `γ`. -/
 theorem natDegree_linG_le (l : Lin) (cell : Nat → E) : (linG l cell).natDegree ≤ l.maxGamma := by
   unfold linG Lin.maxGamma
   have hmax : ∀ (xs : List Nat) (b : Nat), b ≤ xs.foldl max b := by
@@ -210,6 +214,7 @@ def formulaMaxGamma (f : Formula) : Nat :=
 noncomputable def formulaG (f : Formula) (cell : Nat → E) : E[X] :=
   f.products.foldl (fun acc (c, a, b) ↦ acc + coeffG c * linG a cell * linG b cell) (linG f.lin cell)
 
+/-- `formulaG` at `γ` is the formula at `γ`'s powers. -/
 theorem eval_formulaG (f : Formula) (cell : Nat → E) (γ : E) :
     (formulaG f cell).eval γ = f.eval cell (fun k ↦ γ ^ k) := by
   unfold formulaG Formula.eval
@@ -222,6 +227,7 @@ theorem le_foldl_max (xs : List Nat) (b : Nat) : b ≤ xs.foldl max b := by
   | nil => exact le_refl _
   | cons y ys ih => exact (le_max_left b y).trans (ih _)
 
+/-- Every member of a list is at most its `max` fold. -/
 theorem mem_le_foldl_max (xs : List Nat) (b : Nat) : ∀ y ∈ xs, y ≤ xs.foldl max b := by
   induction xs generalizing b with
   | nil => intro y hy; simp at hy
@@ -231,6 +237,7 @@ theorem mem_le_foldl_max (xs : List Nat) (b : Nat) : ∀ y ∈ xs, y ≤ xs.fold
     · exact (le_max_right b y).trans (le_foldl_max zs _)
     · exact ih _ y hy
 
+/-- `formulaG` has degree at most the formula's highest power of `γ`. -/
 theorem natDegree_formulaG_le (f : Formula) (cell : Nat → E) :
     (formulaG f cell).natDegree ≤ formulaMaxGamma f := by
   unfold formulaG

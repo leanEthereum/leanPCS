@@ -22,6 +22,7 @@ def rowRoles (c : Layout.Circuit) (q : Nat) : List Layout.Formula :=
   | none => []
   | some r => (c.regions.getD r default).roles
 
+/-- A circuit's row width is positive. -/
 theorem width_pos (c : Layout.Circuit) : 0 < width c := Nat.two_pow_pos _
 
 theorem row_div {c : Layout.Circuit} {q r : Nat} (hq : q % width c = 0) (hr : r < width c) :

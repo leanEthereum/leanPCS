@@ -26,6 +26,7 @@ theorem fold_other (step : Array α → ℕ → Array α) (W : ℕ → ℕ → P
     rw [List.foldl_cons, fold_other step W w hstep L _ (fun k hk ↦ h k (List.mem_cons_of_mem _ hk)),
       hstep z i (h i List.mem_cons_self)]
 
+/-- A fold of size-preserving steps keeps the size. -/
 theorem fold_size (step : Array α → ℕ → Array α) (hsize : ∀ z i, (step z i).size = z.size) :
     ∀ (L : List ℕ) (z : Array α), (L.foldl step z).size = z.size
   | [], _ => rfl

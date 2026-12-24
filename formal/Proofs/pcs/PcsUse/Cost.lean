@@ -375,18 +375,23 @@ omit [ZkLayout] in
 theorem openCost_28 : openCost grindTries ⟨28, 1⟩ ≤ 31 * 2 ^ 26 + 2 ^ 25 := by decide +kernel
 
 omit [ZkLayout] in
+/-- The verifier's run at `⟨26, 1⟩` makes at most `2^15` calls. -/
 theorem foldsCost_26 : foldsCost ⟨26, 1⟩ ≤ 2 ^ 15 := by decide +kernel
 
 omit [ZkLayout] in
+/-- The verifier's run at `⟨28, 1⟩` makes at most `2^15` calls. -/
 theorem foldsCost_28 : foldsCost ⟨28, 1⟩ ≤ 2 ^ 15 := by decide +kernel
 
 omit [ZkLayout] in
+/-- A commitment at `⟨24, 1⟩` makes at most `5 · 2^19 + 24` calls. -/
 theorem commitCost_24 : commitCost ⟨24, 1⟩ ≤ 5 * 2 ^ 19 + 24 := by decide +kernel
 
 omit [ZkLayout] in
+/-- A commitment at `⟨26, 1⟩` makes at most `5 · 2^21 + 26` calls. -/
 theorem commitCost_26 : commitCost ⟨26, 1⟩ ≤ 5 * 2 ^ 21 + 26 := by decide +kernel
 
 omit [ZkLayout] in
+/-- A commitment at `⟨28, 1⟩` makes at most `5 · 2^23 + 28` calls. -/
 theorem commitCost_28 : commitCost ⟨28, 1⟩ ≤ 5 * 2 ^ 23 + 28 := by decide +kernel
 
 end LeanPcs.Zk.Masked.Calls

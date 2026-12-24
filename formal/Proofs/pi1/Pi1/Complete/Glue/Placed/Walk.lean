@@ -30,23 +30,28 @@ def TPlaced (X : Shape) (tm : Term E) : Prop :=
 def RPlaced (X : Shape) (r : Relation E) : Prop :=
   (∃ c, ∀ tm ∈ r.terms, tm.column.commitment = c) ∧ ∀ tm ∈ r.terms, TPlaced X tm
 
+/-- A listed column on a long enough point gives a placed term. -/
 theorem tplaced_of {X : Shape} {tm : Term E} (hc : ColIn X tm.column) (hl : colV X tm.column ≤ tm.point.length) :
     TPlaced X tm := fun _ ↦ ⟨hc, hl⟩
 
+/-- A one-term relation on a listed column and long enough point is placed. -/
 theorem rplaced_single {X : Shape} (col : Column) (p : List E) (k v : E) (hc : ColIn X col)
     (hl : colV X col ≤ p.length) : RPlaced X ⟨[term col p k], v⟩ :=
   ⟨⟨col.commitment, fun tm htm ↦ by simp only [List.mem_singleton] at htm; subst htm; rfl⟩,
     fun tm htm ↦ by simp only [List.mem_singleton] at htm; subst htm; exact tplaced_of hc hl⟩
 
+/-- The first `k ≤ nD X` digits have length `k`. -/
 theorem take_len {X : Shape} (_hM : MainShape X) (t : E) {k : ℕ} (hk : k ≤ nD X) :
     ((digitsAt X t).take k).length = k := wtake_length X t hk
 
+/-- `k ≤ nD X` is at most the length of the first `k` digits. -/
 theorem le_take_len {X : Shape} (hM : MainShape X) (t : E) {k : ℕ} (hk : k ≤ nD X) :
     k ≤ ((digitsAt X t).take k).length := by rw [take_len hM t hk]
 
 theorem height_lt {X : Shape} (hM : MainShape X) {o : ℕ} (ho : o < 6) : X.heights.getD o 0 < nD X :=
   hM.heights o ho
 
+/-- A table column's term at its height's digits is placed. -/
 theorem table_tplaced {X : Shape} (hM : MainShape X) (t : E) {tab : Table} (ht : tab ∈ tables) {c : ℕ}
     (hc : c < tab.width) (k : E) :
     TPlaced X (term (.table tab.opcode c) ((digitsAt X t).take (X.heights.getD tab.opcode 0)) k) := by
@@ -148,6 +153,7 @@ theorem constraintRelationE_placed {X : Shape} (hM : MainShape X) (parts : List 
 
 /-! ## Every relation -/
 
+/-- A relation of constraint terms on `C1` is placed. -/
 theorem rplaced_c1 {X : Shape} {r : Relation E} (h : ∀ tm ∈ r.terms, CPlaced X tm) : RPlaced X r :=
   ⟨⟨.c1, fun tm htm ↦ (h tm htm).1⟩, fun tm htm ↦ (h tm htm).2⟩
 

@@ -102,6 +102,7 @@ noncomputable def sumBad (d : ℕ) : (m : ℕ) → (Fin m → Option F) → ((Fi
   | m + 1, w, Φ, q, χ, j => Fin.cases (roundBad d (trueRound w Φ) (q 0))
       (fun j ↦ sumBad d m (Fin.tail w) (fun r ↦ Φ (Fin.cons (χ 0) r)) (Fin.tail q) (Fin.tail χ) j) j
 
+/-- Each sumcheck round has at most `d` bad challenges when `Φ` has individual degree `d`. -/
 theorem card_sumBad_le (d : ℕ) : ∀ (m : ℕ) (w : Fin m → Option F) (Φ : (Fin m → F) → F)
     (q : Fin m → F[X]) (χ : Fin m → F), IndDeg Φ d → ∀ j, (sumBad d m w Φ q χ j).card ≤ d
   | 0, _, _, _, _, _, j => j.elim0
@@ -135,6 +136,7 @@ theorem trueAt_last : ∀ (m : ℕ) (w : Fin m → Option F) (Φ : (Fin m → F)
     rw [trueAt_last m]
     exact congrArg Φ (Fin.cons_self_tail χ)
 
+/-- The true claim before round `0` is the cube sum. -/
 theorem trueAt_zero (m : ℕ) (w : Fin m → Option F) (Φ : (Fin m → F) → F) (χ : Fin m → F) :
     trueAt m w Φ χ 0 = cubeSum w Φ := by
   cases m <;> rfl
@@ -158,11 +160,13 @@ theorem Consistent.tail {m d : ℕ} {w : Fin (m + 1) → Option F} {c₀ : F} {q
   rw [← Fin.succ_castSucc, claimAt_succ] at this
   exact this
 
+/-- `trueAt` at round `j + 1` is `trueAt` at round `j` with the first coordinate bound to `χ 0`. -/
 theorem trueAt_succ {m : ℕ} (w : Fin (m + 1) → Option F) (Φ : (Fin (m + 1) → F) → F)
     (χ : Fin (m + 1) → F) (j : Fin (m + 1)) :
     trueAt (m + 1) w Φ χ j.succ = trueAt m (Fin.tail w) (fun r ↦ Φ (Fin.cons (χ 0) r)) (Fin.tail χ) j :=
   rfl
 
+/-- `sumBad` at round `j + 1` is `sumBad` at round `j` with the first coordinate bound to `χ 0`. -/
 theorem sumBad_succ (d : ℕ) {m : ℕ} (w : Fin (m + 1) → Option F) (Φ : (Fin (m + 1) → F) → F)
     [Fintype F] [DecidableEq F] (q : Fin (m + 1) → F[X]) (χ : Fin (m + 1) → F) (j : Fin m) :
     sumBad d (m + 1) w Φ q χ j.succ =

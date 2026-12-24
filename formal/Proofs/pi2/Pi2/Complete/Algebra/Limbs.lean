@@ -58,6 +58,7 @@ theorem limbOf_foldr (fwd : Bool) (lamOf : Nat → Nat → K) (l : Nat) :
     funext i
     exact limbOf_foldr fwd lamOf l ks a i
 
+/-- Entry `p` of `limbwise f a` is `f` applied to each of the three limb arrays, at `p`. -/
 theorem limbwise_getD (f : Array K → Array K) (a : Array E) {p : Nat}
     (hp : p < (f (a.map (Membership.limbOf · 0))).size) :
     (limbwise f a).getD p 0 =
@@ -67,10 +68,12 @@ theorem limbwise_getD (f : Array K → Array K) (a : Array E) {p : Nat}
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   simp [hp]
 
+/-- `limbwise f a` has the size of `f` on the first limbs. -/
 theorem limbwise_size (f : Array K → Array K) (a : Array E) :
     (limbwise f a).size = (f (a.map (Membership.limbOf · 0))).size := by
   unfold limbwise; simp
 
+/-- Entry `i` of the array of limbs `l` is limb `l` of entry `i`. -/
 theorem map_limbOf_getD (a : Array E) (l i : Nat) :
     (a.map (Membership.limbOf · l)).getD i 0 = Membership.limbOf (a.getD i 0) l := by
   rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -88,6 +91,7 @@ theorem coefficients_limb (m : Nat) (o : K) (a : Array E) (ha : a.size = 2 ^ m) 
   exact congrArg (fun f ↦ (List.range m).foldl (fun a k ↦ stageF false (lamAt (Spec.Membership.chain o m) k) k a)
     f p) (funext fun i ↦ map_limbOf_getD a l i)
 
+/-- The additive transform commutes with taking a limb. -/
 theorem values_limb (m : Nat) (o : K) (a : Array E) (ha : a.size = 2 ^ m) {p : Nat} (hp : p < 2 ^ m)
     (l : Nat) :
     (Spec.Membership.values m o (a.map (Membership.limbOf · l))).getD p 0 =

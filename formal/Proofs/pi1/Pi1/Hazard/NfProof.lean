@@ -13,7 +13,6 @@ and draws, then `outRelsE` (the proof of `Pi1.Complete.Glue.reduceCombined_eq_nf
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Hazard
 
@@ -21,7 +20,6 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Co
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-set_option maxHeartbeats 8000000 in
 /-- **The prefix before its merges is its normal form** at a valid shape. -/
 theorem reduceRels_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List E) :
     (reduceRels shape pw : ChannelM m (RelsOut E)) = nfRels shape pw := by
@@ -29,7 +27,7 @@ theorem reduceRels_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List
   simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq, zero_eq,
     const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
     tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq,
-    Pi1.Sound.Code.target_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left, valuesCount,
+    Pi1.Sound.Code.target_eq, equalRelation_eq, ite_pure, bind_assoc, bind_map_left, valuesCount,
     nextScalars_add, nextScalars_seven_bind]
   refine bind_congr fun countBits ↦ bind_congr fun root1 ↦ bind_congr fun ood1 ↦ bind_congr fun bus ↦
     bind_congr fun fl ↦ bind_congr fun root2 ↦ bind_congr fun ood2 ↦ bind_congr fun pointDraw ↦ ?_

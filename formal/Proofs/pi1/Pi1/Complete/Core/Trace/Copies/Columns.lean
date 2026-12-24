@@ -29,16 +29,19 @@ theorem sha3Columns_eq : sha3Columns = opNames ++ ((List.range 25).map (fun l �
   simp only [sha3Columns, sha3StateCells, opNames, List.cons_append, List.nil_append, List.append_assoc]
   rfl
 
+/-- `SHA3` columns `0` to `8` are the `opNames`. -/
 theorem names_ops (c : ℕ) (hc : c < 9) : sha3Columns.getD c "" = opNames.getD c "" := by
   rw [sha3Columns_eq, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp [opNames]; omega),
     ← List.getD_eq_getElem?_getD]
 
+/-- `SHA3` column `9 + l` is `in_l`. -/
 theorem names_in (l : ℕ) (hl : l < 25) : sha3Columns.getD (9 + l) "" = "in_" ++ toString l := by
   rw [sha3Columns_eq, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp [opNames]),
     show 9 + l - opNames.length = l by simp [opNames], List.getElem?_append_left (by simp; omega),
     List.getElem?_map, List.getElem?_range hl]
   rfl
 
+/-- `SHA3` column `34 + l` is `out_l`. -/
 theorem names_out (l : ℕ) (hl : l < 25) : sha3Columns.getD (34 + l) "" = "out_" ++ toString l := by
   rw [sha3Columns_eq, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp [opNames]; omega),
     show 34 + l - opNames.length = 25 + l by simp [opNames]; omega,
@@ -46,6 +49,7 @@ theorem names_out (l : ℕ) (hl : l < 25) : sha3Columns.getD (34 + l) "" = "out_
       by simp, List.getElem?_append_left (by simp; omega), List.getElem?_map, List.getElem?_range hl]
   rfl
 
+/-- `SHA3` column `59 + k` is `cnt_k`. -/
 theorem names_cnt (k : ℕ) (hk : k < 26) : sha3Columns.getD (59 + k) "" = "cnt_" ++ toString k := by
   rw [sha3Columns_eq, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp [opNames]; omega),
     show 59 + k - opNames.length = 25 + (25 + k) by simp [opNames]; omega,
@@ -55,6 +59,7 @@ theorem names_cnt (k : ℕ) (hk : k < 26) : sha3Columns.getD (59 + k) "" = "cnt_
       by simp, List.getElem?_append_left (by simp; omega), List.getElem?_map, List.getElem?_range hk]
   rfl
 
+/-- `SHA3` column `85` is `cnt_bc`. -/
 theorem names_bc : sha3Columns.getD 85 "" = "cnt_bc" := by
   rw [sha3Columns_eq]; simp [opNames]
 
@@ -68,6 +73,7 @@ theorem repr_sixteen : Nat.repr 16 = "16" := by
 theorem in_eq_iff (l m : ℕ) : "in_" ++ toString l = "in_" ++ toString m ↔ l = m := by
   simp [String.append_right_inj, Nat.repr_inj]
 
+/-- The name `in_l` is `in_16` exactly when `l = 16`. -/
 theorem in_eq_in16 (l : ℕ) : "in_" ++ toString l = "in_16" ↔ l = 16 := by
   rw [show "in_16" = "in_" ++ toString (16 : ℕ) by simp [repr_sixteen]]
   exact in_eq_iff l 16

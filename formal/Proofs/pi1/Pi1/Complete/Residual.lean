@@ -27,7 +27,6 @@ scope whose challenges at `g` are not degenerate, the honest tail at `g` accepts
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
@@ -191,6 +190,7 @@ def setupF (deployment : Deployment) : FComp (Option LeanPcs.Commitment) :=
   (·.map (·.commitment)) <$> LeanPcs.Prover.commit fwdF (setupShape deployment.shape)
     (setupWords deployment.program deployment.shape)
 
+/-- `embed` of `setupF` is `setupC`. -/
 theorem embed_setupF (deployment : Deployment) : embed (setupF deployment) = setupC deployment := by
   unfold setupF setupC
   rw [map_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x f),
@@ -198,6 +198,7 @@ theorem embed_setupF (deployment : Deployment) : embed (setupF deployment) = set
   have h : (fun x ↦ embed (fwdF x)) = Rpm.queryPermutation := funext embed_fwdF
   rw [h]
 
+/-- `setupF` evaluates at `g` to the pure setup commitment. -/
 theorem evalAt_setupF (g : KeccakState → KeccakState) (deployment : Deployment) :
     evalAt g (setupF deployment) = pure ((Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
       (setupWords deployment.program deployment.shape))).map (·.commitment)) := by
@@ -217,6 +218,7 @@ theorem commit_some_id {shape : LeanPcs.Shape} (hv : shape.Valid) (g : KeccakSta
   rw [hl]
   exact ⟨_, rfl⟩
 
+/-- `setupC` costs at most the setup's `commitCost`. -/
 theorem setupC_cost (deployment : Deployment) :
     (setupC deployment).QueryCostAtMost Rpm.permutationCallCost
       (LeanPcs.Zk.Masked.Calls.commitCost (setupShape deployment.shape)) := by
@@ -239,6 +241,7 @@ theorem tailG_choice (fs : KeccakState → Id KeccakState) (deployment : Deploym
     rfl
   · rfl
 
+/-- A simulated bind's outcome comes from an outcome of `c`, then one of `f`. -/
 theorem mem_support_sim_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {E : PcsUse.Edges}
     {r : β × PcsUse.Edges}
     (h : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (c >>= f))).run E)) :

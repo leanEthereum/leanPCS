@@ -87,6 +87,7 @@ theorem run_map_chan {α β : Type} (f : α → β) (x : ChanM m α) (s : Chan) 
     ((f <$> x).run s).run = (·.map fun p ↦ (f p.1, p.2)) <$> (x.run s).run := by
   simp only [StateT.run_map, OptionT.run_map]
 
+/-- π2's verifier is `verifyTWith` with the head dropped. -/
 theorem verifyWith_eq (inst : Instance) (claim stream : Bytes) :
     inst.verifyWith π claim stream = (·.map Prod.snd) <$> verifyTWith π inst claim stream := by
   unfold Instance.verifyWith verifyTWith
@@ -180,6 +181,7 @@ theorem verifyTWith_natural (inst : Instance) (claim stream : Bytes) :
     exact bind_congr fun _ ↦ hpure _
 
 include hpure hbind in
+/-- The traced frame check commutes with a monad morphism. -/
 theorem checkTWith_natural (d : Spec.Recursion.Deployment) (st : Setup) (att : Security.Frame.Attempt) :
     φ (checkTWith π d st att) = checkTWith (fun x ↦ φ (π x)) d st att := by
   unfold checkTWith

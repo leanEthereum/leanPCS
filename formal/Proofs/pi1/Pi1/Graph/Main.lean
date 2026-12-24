@@ -25,6 +25,7 @@ def start0 : Recorder := ⟨#[], {}, #[], #[], 0, 0, 0, #[]⟩
 /-- The recorder after the seed's node. -/
 def r0 : Recorder := ⟨#[.seed], (∅ : Std.HashMap Node Nat).insert .seed 0, #[], #[], 0, 0, 0, #[]⟩
 
+/-- The starting recorder `r0` is good. -/
 theorem good_r0 : Good r0 := by
   refine ⟨fun n i h ↦ ?_, fun i n h a ha ↦ ?_, fun i k n h ↦ ?_, by decide, by simp [r0], rfl⟩
   · simp only [r0, Std.HashMap.get?_eq_getElem?, Std.HashMap.getElem?_insert, Std.HashMap.getElem?_empty] at h
@@ -52,10 +53,12 @@ theorem good_r0 : Good r0 := by
 
 variable {env : Env}
 
+/-- The recorder's statement node `k` simulates reading word `k` of the public input. -/
 theorem sim_statement {w : Val} (k : Nat) :
     SimAt env w (Record.node (.statement k)) (pure (publicWords env.publicInput).toArray[k]! : ChannelM Id E) :=
   sim_scalar fun _ hg _ ↦ makes_node hg ⟨by simp [nodeArgs], by simp⟩ rfl
 
+/-- Reading the four public words by index gives `publicWords pub`. -/
 theorem publicWords_map (pub : Bytes) :
     (List.range 4).map (fun k ↦ (publicWords pub).toArray[k]!) = publicWords pub := by
   simp [publicWords, List.range_succ]
@@ -201,6 +204,7 @@ theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : LeanPcs.Co
 
 /-! ## The run's start and end -/
 
+/-- The verifier's starting channel is the channel of the recorder `r0`. -/
 theorem chan_r0 (env : Env) :
     KeccakChannel.start (Id.run (seedWith env.π name env.iv env.publicInput)) env.stream = chanOf env r0 := by
   unfold chanOf KeccakChannel.start
@@ -210,6 +214,7 @@ theorem chan_r0 (env : Env) :
   simp only [r0, seedWith, keccak256With_eq, Value.bytes, Array.map_empty]
   rfl
 
+/-- Evaluating the final graph's nodes in order gives `vals env rF`. -/
 theorem foldlM_vals {env : Env} {rF : Recorder} (kernels : Array (List Nat)) (hk : kernels = rF.kernels)
     (zero nonzero : List Nat) (calls : List (List Word)) (len : Nat) :
     (rF.nodes.foldlM (fun values n ↦ do
@@ -220,6 +225,7 @@ theorem foldlM_vals {env : Env} {rF : Recorder} (kernels : Array (List Nat)) (hk
     (fun _ _ _ _ _ ↦ by rw [hk]; rfl), evalList, Array.foldl_toList]
   rfl
 
+/-- The channel's zeros all vanish exactly when the recorder's zero nodes' values do. -/
 theorem zeros_all {env : Env} {rF : Recorder} :
     ((chanOf env rF).zeros.all fun x ↦ x == 0) = (rF.zero.toList.all fun i ↦ (vals env rF)[i]!.toE == 0) := by
   unfold chanOf

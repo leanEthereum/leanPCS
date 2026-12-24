@@ -16,8 +16,6 @@ the last is the least, and they sum to at least `count` (`prefixSizes_desc`, `T_
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -42,6 +40,7 @@ theorem sum_bits : ∀ (N n : ℕ), n < 2 ^ N → ∑ b ∈ range N, (if n.testB
     rw [Finset.sum_congr rfl e, ← Finset.mul_sum, ih, Nat.testBit_zero]
     split_ifs with h0 <;> simp at h0 <;> omega
 
+/-- A list sum over `range n` is the finset sum. -/
 theorem list_sum_range (f : ℕ → ℕ) : ∀ n, ((List.range n).map f).sum = ∑ b ∈ range n, f b
   | 0 => by simp
   | n + 1 => by rw [List.range_succ, List.map_append, List.sum_append, list_sum_range f n, Finset.sum_range_succ]; simp
@@ -59,7 +58,7 @@ theorem prefixSizes_desc (count grain : ℕ) : (prefixSizes count grain).Pairwis
   rw [prefixSizes_eq]
   refine List.Pairwise.filterMap (R := fun a b : ℕ ↦ a > b) _ (fun a a' haa' b hb b' hb' ↦ ?_) ?_
   · split_ifs at hb hb'
-    simp only [Option.mem_def, Option.some.injEq] at hb hb'
+    simp only [Option.some.injEq] at hb hb'
     subst hb; subst hb'
     omega
   · rw [List.pairwise_reverse]
@@ -83,6 +82,7 @@ theorem T_prefixSizes {count grain : ℕ} (hu : units count grain < 2 ^ 64) :
     intro b _; split_ifs <;> ring
   rw [Finset.sum_congr rfl e, ← Finset.sum_mul, sum_bits 64 _ hu]
 
+/-- `units count grain` blocks of `2^grain` cover `count`. -/
 theorem count_le_units (count grain : ℕ) : count ≤ units count grain * 2 ^ grain := by
   unfold units
   have hpos : 0 < 2 ^ grain := by positivity
@@ -91,6 +91,7 @@ theorem count_le_units (count grain : ℕ) : count ≤ units count grain * 2 ^ g
   rw [mul_comm]
   omega
 
+/-- The `units` blocks cover at most `max count 1 + 2^grain`. -/
 theorem units_le (count grain : ℕ) : units count grain * 2 ^ grain ≤ max count 1 + 2 ^ grain := by
   unfold units
   rw [mul_comm]
@@ -99,7 +100,7 @@ theorem units_le (count grain : ℕ) : units count grain * 2 ^ grain ≤ max cou
 /-- The last exponent of a strictly decreasing list is the least. -/
 theorem getLast_le : ∀ (L : List ℕ), L.Pairwise (· > ·) → ∀ e ∈ L, L.getLast?.getD 0 ≤ e
   | [], _, e, he => by simp at he
-  | [a], _, e, he => by simp at he; subst he; simp
+  | [a], _, e, he => by simp only [List.mem_cons, List.not_mem_nil, or_false] at he; subst he; simp
   | a :: b :: L, hd, e, he => by
     rw [List.pairwise_cons] at hd
     have ih := getLast_le (b :: L) hd.2

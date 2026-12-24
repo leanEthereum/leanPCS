@@ -34,12 +34,16 @@ namespace Holds
 
 variable {α β : Type} {Q R : α → Prop}
 
+/-- `Holds (some a) Q` follows from `Q a`. -/
 theorem some {a : α} (h : Q a) : Holds (Option.some a) Q := fun _ e ↦ by cases e; exact h
 
+/-- `Holds (pure a) Q` follows from `Q a`. -/
 theorem pure {a : α} (h : Q a) : Holds (Pure.pure a : Option α) Q := some h
 
+/-- `Holds none Q` for every `Q`. -/
 theorem none : Holds (Option.none : Option α) Q := fun _ e ↦ by cases e
 
+/-- `Holds` of a bind follows from `Holds` of the first part with `Holds` of the rest. -/
 theorem bind {p : Option α} {f : α → Option β} {S : β → Prop} (h : Holds p fun a ↦ Holds (f a) S) :
     Holds (p >>= f) S := by
   intro b hb
@@ -47,9 +51,11 @@ theorem bind {p : Option α} {f : α → Option β} {S : β → Prop} (h : Holds
   · rw [hp] at hb; cases hb
   · rw [hp] at hb; exact h a hp b hb
 
+/-- `Holds p` is monotone in its predicate. -/
 theorem weaken {p : Option α} (h : Holds p Q) (hQR : ∀ a, Q a → R a) : Holds p R :=
   fun a ha ↦ hQR a (h a ha)
 
+/-- `Holds (p.map f) S` follows from `Holds p (S ∘ f)`. -/
 theorem map {p : Option α} {f : α → β} {S : β → Prop} (h : Holds p fun a ↦ S (f a)) : Holds (p.map f) S := by
   intro b hb
   rcases hp : p with _ | a
@@ -112,6 +118,7 @@ section Lookups
 variable {ix : Index} {L : List Node} (hix : ix.Sound L)
 include hix
 
+/-- A node that `look ix` finds at `k` is `L`'s `k`-th node. -/
 theorem look_spec {n : Node} {k : Nat} (h : look ix n = some k) : L[k]? = some n := by
   unfold look at h
   rcases hf : ix.byNode.find (nodeKey n) (fun _ m ↦ m == n) with _ | ⟨i, m⟩ <;> rw [hf] at h <;> cases h
@@ -144,8 +151,10 @@ include hg hix
 
 local notation "V" => Base.Evm.V g data
 
+/-- A node that `constAt` reads as `c` holds `c`. -/
 theorem constAt_val {a : Nat} {c : E} (h : constAt ix a = some c) : V a = c := V_const hg data (constAt_spec hix h)
 
+/-- `cnst ix c` gives a value node holding `c`. -/
 theorem cnst_spec (c : E) : Holds (cnst ix c) fun k ↦ V k = c ∧ isWord L k = true := fun _ h ↦ by
   have hl := look_spec hix h
   exact ⟨V_const hg data hl, by simp [isWord, hl]⟩

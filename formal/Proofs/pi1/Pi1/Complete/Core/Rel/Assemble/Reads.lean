@@ -16,7 +16,6 @@ basis of `q`'s coefficients from `pre sizes c` on.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble
 
@@ -83,12 +82,14 @@ theorem placements_fst (trace : Trace) (program : Spec.KeccakVm.Program) (z : Ar
 
 /-! ## The read -/
 
+/-- `c2Data`'s layout is `StackLayout.new` of `c2Cols`. -/
 theorem c2Data_layout (trace : Trace) (program : Spec.KeccakVm.Program) (z : Array K) (alphas : List E)
     (beta gamma : E) (heap : Array E) :
     (c2Data trace program z alphas beta gamma heap).layout trace.shape =
       StackLayout.new (c2Cols trace program z alphas beta gamma heap) := by
   simp only [C2Data.layout, c2Data, c2Cols]
 
+/-- `c2Data`'s words are `c2Placements` placed in zeros. -/
 theorem c2Data_words (trace : Trace) (program : Spec.KeccakVm.Program) (z : Array K) (alphas : List E)
     (beta gamma : E) (heap : Array E) :
     (c2Data trace program z alphas beta gamma heap).words =

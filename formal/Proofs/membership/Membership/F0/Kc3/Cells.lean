@@ -16,7 +16,6 @@ row whose gate holds (`GatesIdx`) has the gate's output on what it reads in its 
 -/
 
 set_option linter.unusedSectionVars false
-set_option maxHeartbeats 40000
 
 namespace Membership.F0.Kc3Closed
 
@@ -83,10 +82,12 @@ theorem anchor_c (k : ℕ) (hk : 8 ≤ k) (hk' : k < 11) :
   rw [e]
   interval_cases k <;> rfl
 
+/-- Anchors `8`, `9`, `10` take the values `0`, `1`, `three`. -/
 theorem anchorValues_const (s : Statement) :
     anchorValues s.words 8 = 0 ∧ anchorValues s.words 9 = 1 ∧ anchorValues s.words 10 = three := by
   refine ⟨?_, ?_, ?_⟩ <;> simp [anchorValues, publicWords]
 
+/-- Cells holding the statement's pinned values satisfy `PinsC`. -/
 theorem pinsC_of {s : Statement} {w : ℕ → E} (hp : PinsIdx s w) : PinsC w := by
   have hv := anchorValues_const s
   refine ⟨?_, ?_, ?_⟩
@@ -113,14 +114,17 @@ theorem read_cell {w : ℕ → E} (hc : CopiesIdx w) (hp : PinsC w) {c : ℕ} (h
     have := hrow r' rfl
     exact copies_slot hc hcl (by omega) hsrc (slotOfCell_out r')
 
+/-- The slot of row `r`'s `X` cell is that of its `x` source. -/
 theorem slot_x (r : ℕ) (hr : r < 2 ^ 22) :
     slotOfCell (membershipT 22).rows (4 * r) = kSlot (closedRow r).x := by
   unfold slotOfCell; rw [ite_eq_left (by omega), show 4 * r / 4 = r by omega, rows_getD r hr]
 
+/-- The slot of row `r`'s `Y` cell is that of its `y` source. -/
 theorem slot_y (r : ℕ) (hr : r < 2 ^ 22) :
     slotOfCell (membershipT 22).rows (4 * r + 1) = kSlot (closedRow r).y := by
   unfold slotOfCell; rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 1) / 4 = r by omega, rows_getD r hr]
 
+/-- The slot of row `r`'s `C` cell is that of its `c` source. -/
 theorem slot_c (r : ℕ) (hr : r < 2 ^ 22) :
     slotOfCell (membershipT 22).rows (4 * r + 2) = kSlot (closedRow r).c := by
   unfold slotOfCell

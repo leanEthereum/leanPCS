@@ -180,6 +180,7 @@ theorem card_badAtK (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 11 κ 
   · simp
   · simp
 
+/-- The bad set `kBad` has size at most `dBoundK` at its round and challenge. -/
 theorem card_kBad (κ : ℕ) : ∀ qf done msg pre,
     (kBad F κ qf done msg pre).card ≤ dBoundK κ done.length pre.length :=
   fun qf _ _ _ ↦ card_badAtK F qf _ _ _

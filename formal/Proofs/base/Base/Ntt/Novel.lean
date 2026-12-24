@@ -73,6 +73,7 @@ theorem lowBit_even (y : ℕ) (hy : 0 < y) : lowBit (2 * y) = 2 * lowBit y := by
   have : (x + 1) &&& x ≤ x + 1 := Nat.and_le_left
   omega
 
+/-- The low bit of a positive number is positive. -/
 theorem lowBit_pos {j : ℕ} (h : 0 < j) : 0 < lowBit j := by
   unfold lowBit
   have : j &&& (j - 1) ≤ j - 1 := Nat.and_le_right
@@ -86,18 +87,23 @@ noncomputable def basisAt (s k j : ℕ) : F[X] := ∏ i ∈ range k, if j.testBi
 /-- **The novel-basis polynomial** at level `s` of `f` on `2^k` coefficients. -/
 noncomputable def nov (s k : ℕ) (f : ℕ → F) : F[X] := ∑ j ∈ range (2 ^ k), C (f j) * basisAt s k j
 
+/-- At zero digits, `nov` is the constant `f 0`. -/
 theorem nov_zero (s : ℕ) (f : ℕ → F) : nov s 0 f = C (f 0) := by
   simp [nov, basisAt]
 
+/-- `nov` is additive in the coefficients. -/
 theorem nov_add (s k : ℕ) (f g : ℕ → F) : nov s k (fun j => f j + g j) = nov s k f + nov s k g := by
   simp only [nov, C_add, add_mul, Finset.sum_add_distrib]
 
+/-- `nov s k f` depends only on `f j` for `j < 2^k`. -/
 theorem nov_congr (s k : ℕ) {f g : ℕ → F} (h : ∀ j < 2 ^ k, f j = g j) : nov s k f = nov s k g :=
   Finset.sum_congr rfl fun j hj => by rw [h j (Finset.mem_range.mp hj)]
 
+/-- Zero coefficients give the zero polynomial. -/
 theorem nov_zero_fun (k : ℕ) : nov (F := F) 0 k (fun _ => 0) = 0 := by
   simp [nov]
 
+/-- `nov` commutes with scaling the coefficients by `b`. -/
 theorem nov_smul (k : ℕ) (b : F) (f : ℕ → F) : nov 0 k (fun j => b * f j) = C b * nov 0 k f := by
   simp only [nov, C_mul, Finset.mul_sum, mul_assoc]
 
@@ -183,8 +189,10 @@ theorem mul_nov : ∀ (k s : ℕ) (f : ℕ → F),
     rw [mul_add, ← mul_assoc, digit_sq, add_mul, hih]
     ring
 
+/-- `digitPoly k` is monic. -/
 theorem digit_monic (k : ℕ) : (digitPoly k : F[X]).Monic := (digitPoly_monic_natDegree k).1
 
+/-- `digitPoly k` has degree `2^k`. -/
 theorem digit_natDegree (k : ℕ) : (digitPoly k : F[X]).natDegree = 2 ^ k := (digitPoly_monic_natDegree k).2
 
 theorem basisAt_low (k j : ℕ) (hj : j < 2 ^ k) : basisAt (F := F) 0 (k + 1) j = basisAt 0 k j := by
@@ -210,12 +218,14 @@ theorem nov_split (k : ℕ) (f : ℕ → F) :
   · exact Finset.sum_congr rfl fun j hj => by rw [basisAt_low k j (Finset.mem_range.mp hj)]
   · exact Finset.sum_congr rfl fun j hj => by rw [basisAt_high k j (Finset.mem_range.mp hj)]; ring
 
+/-- Each novel basis polynomial is monic. -/
 theorem basisAt_monic (k j : ℕ) : (basisAt (F := F) 0 k j).Monic :=
   monic_prod_of_monic _ _ fun i _ => by
     split_ifs
     · exact digit_monic _
     · exact monic_one
 
+/-- The novel basis polynomial `X_j`, `j < 2^k`, has degree `j`. -/
 theorem natDegree_basisAt : ∀ (k j : ℕ), j < 2 ^ k → (basisAt (F := F) 0 k j).natDegree = j
   | 0, j, hj => by
     have : j = 0 := by simpa using hj
@@ -229,6 +239,7 @@ theorem natDegree_basisAt : ∀ (k j : ℕ), j < 2 ^ k → (basisAt (F := F) 0 k
         natDegree_basisAt k j' hj', digit_natDegree]
       ring
 
+/-- `nov 0 k f` has degree below `2^k`. -/
 theorem natDegree_nov_lt (k : ℕ) (f : ℕ → F) : (nov 0 k f).natDegree < 2 ^ k := by
   have hpos : 0 < 2 ^ k := by positivity
   refine lt_of_le_of_lt (natDegree_sum_le_of_forall_le _ _ (n := 2 ^ k - 1) fun j hj => ?_) (by omega)
@@ -274,6 +285,7 @@ theorem tablePoly_cube {m : ℕ} (f : ℕ → F) :
   refine Finset.prod_congr rfl fun k _ => ?_
   rw [Base.Ntt.testBit_cubeIdx, zero_add]
 
+/-- Entry `j` of the statement's `mulX a` is `mulCoeff` of `a`'s entries. -/
 theorem mulX_getD (a : Array F) {j : ℕ} (hj : j < a.size) :
     (mulX a).getD j 0 = mulCoeff (fun i => a.getD i 0) j := by
   unfold mulX
@@ -289,9 +301,11 @@ section
 open Finset Polynomial QuotientSecurity
 open LeanVM.Parameters Spec.Membership
 open Base.Ntt (cubeIdx)
+/-- `ofK` commutes with `sq`. -/
 theorem ofK_sq (x : K) : ofK (QuotientSecurity.sq x) = QuotientSecurity.sq (ofK x) := by
   simp only [QuotientSecurity.sq, ofK_add, ofK_mul]
 
+/-- `ofK` commutes with iterates of `sq`. -/
 theorem ofK_sq_iterate (k : ℕ) (x : K) : ofK (QuotientSecurity.sq^[k] x) = QuotientSecurity.sq^[k] (ofK x) := by
   induction k generalizing x with
   | zero => rfl
@@ -367,11 +381,13 @@ theorem nov_coefficients_E {m : ℕ} (hm : m ≤ basisSize) (o : K) (v : Array E
   rw [← values_getD_nov_E hm o (coefficients m o v) (by rw [Base.Ntt.coefficients_size, hv]) hp,
     Base.Ntt.values_coefficients_E m o v hv]
 
+/-- Entry `i < n` of `Array.ofFn f` is `f i`. -/
 theorem getD_ofFn {α : Type} {n : ℕ} (f : Fin n → α) {i : ℕ} (h : i < n) (d : α) :
     (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   simp [h]
 
+/-- `point` turns XOR into addition. -/
 theorem point_xor (a b : ℕ) : point (a ^^^ b) = point a + point b := by
   rw [Base.Ntt.point_eq_sum, Base.Ntt.point_eq_sum, Base.Ntt.point_eq_sum,
     ← Finset.sum_add_distrib]
@@ -379,6 +395,7 @@ theorem point_xor (a b : ℕ) : point (a ^^^ b) = point a + point b := by
   rw [Nat.testBit_xor]
   cases a.testBit t <;> cases b.testBit t <;> simp [CharTwo.add_self_eq_zero]
 
+/-- `point 1 = 1`. -/
 theorem point_one : point 1 = (1 : K) := by
   have h := Base.Ntt.point_two_mul_add_one 0
   rw [mul_zero, Base.Ntt.point_zero, zero_add] at h

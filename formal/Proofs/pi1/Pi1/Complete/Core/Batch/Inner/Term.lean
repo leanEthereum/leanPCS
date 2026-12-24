@@ -31,6 +31,7 @@ structure ColBlocks (L : StackLayout) (col : Column) : Prop where
   aligned : ∀ x ∈ L.limbs col, x.2.2 % 2 ^ lv L col = 0
   inside : ∀ x ∈ L.limbs col, x.2.2 + 2 ^ lv L col ≤ 2 ^ L.vars
 
+/-- Folding multiplication of `f k` over `range n` is the product. -/
 theorem foldl_mul_range (f : ℕ → E) : ∀ n : ℕ,
     (List.range n).foldl (fun acc k ↦ acc * f k) 1 = ∏ k ∈ range n, f k
   | 0 => by simp
@@ -55,6 +56,7 @@ theorem getD_map_frobN (l : List E) (tw k : ℕ) : (l.map (frobN tw)).getD k 0 =
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
   cases l[k]? <;> simp [frobN_zero]
 
+/-- `l[k]!` is `l.getD k 0`. -/
 theorem getElem!_eq_getD (l : List E) (k : ℕ) : l[k]! = l.getD k 0 := by
   rw [List.getD_eq_getElem?_getD, getElem!_def]
   cases l[k]? <;> rfl
@@ -85,6 +87,7 @@ theorem cubeEq_off (p : List E) (n off y : ℕ) (hal : off % 2 ^ n = 0) (hy : y 
   rw [Nat.testBit_two_pow_mul_add c hy k]
   simp [Finset.mem_range.mp hk]
 
+/-- The first limb basis element is `1`. -/
 theorem limbBasis_zero : limbBasisE[0]! = (1 : E) := rfl
 
 theorem limbBasis_one : limbBasisE[1]! = (⟨0, 1, 0⟩ : E) := rfl
@@ -133,6 +136,7 @@ theorem extract_getD (a : Array K) (off v y : ℕ) (hin : off + 2 ^ v ≤ a.size
   · rfl
   · exfalso; apply h; omega
 
+/-- An in-bounds block of `2^v` entries has size `2^v`. -/
 theorem size_extract_block (a : Array K) (off v : ℕ) (hin : off + 2 ^ v ≤ a.size) :
     (a.extract off (off + 2 ^ v)).size = 2 ^ v := by
   rw [Array.size_extract, Nat.min_eq_left hin, Nat.add_sub_cancel_left]

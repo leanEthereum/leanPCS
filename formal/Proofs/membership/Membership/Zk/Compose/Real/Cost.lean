@@ -167,6 +167,7 @@ section W
 
 attribute [local instance] wZkLayout
 
+/-- `W`'s shape is valid for the zero-knowledge layout. -/
 theorem wValid : ZkValid wDataVars Spec.Frame.logInvRate :=
   ZkLayout.Valid.zk (show ZkLayout.Valid wDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
 

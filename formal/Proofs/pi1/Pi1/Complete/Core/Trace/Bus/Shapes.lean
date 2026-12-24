@@ -44,9 +44,11 @@ theorem ev_pad (R : ℕ → K) (l : List SP) (hl : l.length ≤ 16) : ev R (pad 
 @[simp] theorem spEval_cst (R : ℕ → K) (c : K) : spEval R (cst c) = c := by
   simp [cst, spEval, monoVal]
 
+/-- `vr i e` evaluates to `kc e * R i`. -/
 @[simp] theorem spEval_vr (R : ℕ → K) (i e : ℕ) : spEval R (vr i e) = kc e * R i := by
   simp [vr, spEval, monoVal]
 
+/-- `pr i j e` evaluates to `kc e * (R i * R j)`. -/
 @[simp] theorem spEval_pr (R : ℕ → K) (i j e : ℕ) : spEval R (pr i j e) = kc e * (R i * R j) := by
   simp only [pr, spEval, monoVal, List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one,
     List.sum_cons, List.sum_nil, add_zero]
@@ -54,8 +56,10 @@ theorem ev_pad (R : ℕ → K) (l : List SP) (hl : l.length ≤ 16) : ev R (pad 
   · rw [min_eq_left h, max_eq_right h]
   · rw [min_eq_right h, max_eq_left h, mul_comm (R j)]
 
+/-- `spEval` of the empty list is `0`. -/
 @[simp] theorem spEval_nil (R : ℕ → K) : spEval R [] = 0 := rfl
 
+/-- `gen` is `ofK g`. -/
 theorem gen_eq_ofK : gen = ofK g := by decide
 
 /-- The coefficient `g^e`. -/
@@ -66,10 +70,13 @@ theorem kc_eq (e : ℕ) : kc e = g ^ e := by
   rfl
 
 set_option maxRecDepth 100000 in
+/-- `kc 0 = 1`. -/
 theorem kc_zero : kc 0 = 1 := by decide +kernel
 set_option maxRecDepth 100000 in
+/-- `kc 1 = g`. -/
 theorem kc_one : kc 1 = g := by decide +kernel
 set_option maxRecDepth 100000 in
+/-- `kc 2 = g^2`. -/
 theorem kc_two : kc 2 = g ^ 2 := by decide +kernel
 
 /-- **A state's polynomials**, evaluated. -/

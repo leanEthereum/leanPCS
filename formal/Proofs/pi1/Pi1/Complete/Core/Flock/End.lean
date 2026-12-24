@@ -21,7 +21,6 @@ slices, one value required zero, which is zero) from `flock_complete` and `termE
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 

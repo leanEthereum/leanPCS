@@ -45,6 +45,7 @@ theorem foldl_entries {ι : Type} (f : Array E → ι → Array E) (g : ι → �
     rw [List.foldl_cons, h2 c (by rw [hsz]; exact hc), hg init i c hc, List.map_cons, List.sum_cons]
     ring
 
+/-- Adding `w` at entry `j` adds `w` to entry `c` exactly when `j = c`. -/
 theorem getD_modify_add (b : Array E) (j c : ℕ) (w : E) (hc : c < b.size) :
     (b.modify j (· + w)).getD c 0 = b.getD c 0 + if j = c then w else 0 := by
   rw [modify_getD b j c _ hc]
@@ -69,6 +70,7 @@ theorem sum_list_range (N : ℕ) (f : ℕ → E) : ((List.range N).map f).sum = 
   | zero => simp
   | succ N ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
 
+/-- `rowStep` keeps the size. -/
 theorem rowStep_size (alpha : E) (e b : Array E) (a : ℕ) : (rowStep alpha e b a).size = b.size := by
   unfold rowStep
   split_ifs <;> simp [size_foldl_modify, Array.size_modify]

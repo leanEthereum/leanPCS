@@ -31,22 +31,28 @@ def rd (d : Done) (a : ℕ) : UMsg × List E := d.getD a noRound
 
 /-! ## Transcripts by index -/
 
+/-- Round `b` of the transcript dropped by `a` is round `a + b`. -/
 theorem rd_drop (d : Done) (a b : ℕ) : rd (d.drop a) b = rd d (a + b) := by
   simp only [rd, List.getD_eq_getElem?_getD, List.getElem?_drop]
 
+/-- `rd` of an append reads the first transcript below its length. -/
 theorem rd_append_left {d d' : Done} {a : ℕ} (h : a < d.length) : rd (d ++ d') a = rd d a := by
   simp only [rd, List.getD_eq_getElem?_getD, List.getElem?_append_left h]
 
+/-- `rd` of an append reads the second transcript from the first's length on. -/
 theorem rd_append_right {d d' : Done} {a : ℕ} (h : d.length ≤ a) :
     rd (d ++ d') a = rd d' (a - d.length) := by
   simp only [rd, List.getD_eq_getElem?_getD, List.getElem?_append_right h]
 
+/-- Taking `j` rounds does not change a round below `j`. -/
 theorem rd_take {d : Done} {a j : ℕ} (h : a < j) : rd (d.take j) a = rd d a := by
   simp only [rd, List.getD_eq_getElem?_getD, List.getElem?_take, h, ite_true]
 
+/-- `rd` within the length is list indexing. -/
 theorem rd_eq_getElem {d : Done} {a : ℕ} (h : a < d.length) : rd d a = d[a] := by
   simp only [rd, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
 
+/-- `headD` with default `0` is `getD` at index `0`. -/
 theorem headD_eq_getD' (l : List E) : l.headD 0 = l.getD 0 0 := List.headD_eq_getD
 
 /-- A list of length `n` is the `List.ofFn` of its entries. -/
@@ -56,6 +62,7 @@ theorem eq_ofFn_getD {α : Type} {l : List α} {n : ℕ} (h : l.length = n) (x :
   refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
   simp [List.getD_eq_getElem?_getD]
 
+/-- Mapping a list of length `n` is `List.ofFn` of `g` at its entries. -/
 theorem map_eq_ofFn {α β : Type} {l : List α} {n : ℕ} (h : l.length = n) (x : α) (g : α → β) :
     l.map g = List.ofFn fun i : Fin n ↦ g (l.getD i x) := by
   rw [eq_ofFn_getD h x, List.map_ofFn]
@@ -64,6 +71,7 @@ theorem map_eq_ofFn {α β : Type} {l : List α} {n : ℕ} (h : l.length = n) (x
   funext i
   simp [Function.comp, i.isLt]
 
+/-- Reversing `List.ofFn f` indexes `f` by `Fin.rev`. -/
 theorem reverse_ofFn {α : Type} {n : ℕ} (f : Fin n → α) :
     (List.ofFn f).reverse = List.ofFn fun i ↦ f (Fin.rev i) := by
   refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_

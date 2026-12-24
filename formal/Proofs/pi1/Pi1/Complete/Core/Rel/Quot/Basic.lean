@@ -33,8 +33,11 @@ open Base.Novel (nov nov_split nov_extend natDegree_nov_lt nov_add nov_congr nov
 
 /-! ## `ofK` -/
 
+/-- `ofK 0 = 0`. -/
 theorem ofK_zero' : ofK (0 : K) = 0 := map_zero ofKHom
+/-- `ofK 1 = 1`. -/
 theorem ofK_one' : ofK (1 : K) = 1 := map_one ofKHom
+/-- `ofK` is multiplicative. -/
 theorem ofK_mul' (a b : K) : ofK (a * b) = ofK a * ofK b := map_mul ofKHom a b
 
 /-! ## Digits -/
@@ -47,6 +50,7 @@ theorem wK_eq (k : ℕ) (x : K) : wK k x = sMap^[k] x := by
     rw [List.range_succ, List.foldl_append, ih, Function.iterate_succ_apply']
     rfl
 
+/-- `pointK` is `point`. -/
 theorem pointK_eq (j : ℕ) : pointK j = point j := rfl
 
 /-- **The digits on the points**: `w_k(ω_n) = ω_(n >>> k)`, `n < 2^36`, `k ≤ 36`. -/
@@ -55,12 +59,14 @@ theorem iterate_pointK {n k : ℕ} (hn : n < 2 ^ basisSize) (hk : k ≤ basisSiz
   rw [Nat.shiftRight_eq_div_pow]
   exact Base.Ntt.iterate_point (Base.Ntt.cantorUpTo le_rfl) le_rfl hn hk
 
+/-- `wK k` shifts the point `n` right by `k`. -/
 theorem wK_pointK {n k : ℕ} (hn : n < 2 ^ basisSize) (hk : k ≤ basisSize) :
     wK k (pointK n) = pointK (n >>> k) := by
   rw [wK_eq, pointK_eq, iterate_pointK hn hk]; rfl
 
 /-! ## Points -/
 
+/-- If `2^e` divides `s` and `i < 2^e`, then `s + i = s ^^^ i`. -/
 theorem add_eq_xor_of_dvd {s i e : ℕ} (hs : 2 ^ e ∣ s) (hi : i < 2 ^ e) : s + i = s ^^^ i := by
   obtain ⟨c, rfl⟩ := hs
   apply Nat.eq_of_testBit_eq

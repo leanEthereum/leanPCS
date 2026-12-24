@@ -17,7 +17,6 @@ first three coordinates lie in `K`. The loop's sums (`cvLoop_eq`) are read in `E
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.Skip
 

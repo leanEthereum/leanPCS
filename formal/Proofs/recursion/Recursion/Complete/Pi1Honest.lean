@@ -22,7 +22,6 @@ commitments and openings over the permutation. From π1's completeness (`Pi1.Com
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Recursion.Complete
 

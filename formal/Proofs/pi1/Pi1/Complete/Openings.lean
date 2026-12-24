@@ -25,6 +25,7 @@ by the setup and by the prover), the seed's, the writer's, `C2`'s commitment and
 (`2^31`). -/
 def proverCalls (Cf Cb Cs Cc : Nat) : Nat := 3 * 2 ^ 25 + Cs + Cf + 2 * Cc + Cb + 2 ^ 31
 
+/-- `completenessBound` is monotone. -/
 theorem completenessBound_mono {a b : Nat} (h : a ≤ b) : LeanPcs.completenessBound a ≤ LeanPcs.completenessBound b := by
   unfold LeanPcs.completenessBound
   have h' : (a : ℚ) ≤ b := by exact_mod_cast h

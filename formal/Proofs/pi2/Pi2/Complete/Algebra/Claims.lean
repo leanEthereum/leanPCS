@@ -31,6 +31,7 @@ theorem multilinearEval_range {n : Nat} (f : Nat → K) (pt : List E) (hp : pt.l
   refine mleAt_congr _ (fun k hk ↦ ?_) _
   simp [tableOf, List.getD_eq_getElem?_getD, hk]
 
+/-- `W`'s shape has `logN` variables. -/
 theorem witnessShape_n {c : Circuit} (h16 : minLogStack ≤ c.logN) : c.witnessShape.n = c.logN := by
   show max _ _ = _; omega
 

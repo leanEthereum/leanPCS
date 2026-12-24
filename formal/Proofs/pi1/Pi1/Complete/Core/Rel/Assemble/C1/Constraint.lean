@@ -22,7 +22,6 @@ verifier reads, `(seven …).getD 6 0`).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble.C1
 
@@ -96,6 +95,7 @@ theorem hst_c1 (trace : Trace) (program : Program) (c2 : C2Data) :
 theorem height_le_digits (shape : Shape) (op : ℕ) : shape.heights.getD op 0 ≤ tDigits shape :=
   (height_le_constraintVars shape op).trans (constraintVars_lt_tDigits shape).le
 
+/-- The memory's variables are at most `tDigits shape`. -/
 theorem logMemory_le_digits (shape : Shape) : shape.logMemory ≤ tDigits shape := by
   have : shape.logMemory ≤ shape.constraintVars := by
     unfold Shape.constraintVars
@@ -103,7 +103,7 @@ theorem logMemory_le_digits (shape : Shape) : shape.logMemory ≤ tDigits shape 
   exact this.trans (constraintVars_lt_tDigits shape).le
 
 theorem memPoly_empty (r : ℕ) (t : E) : (Pi1.Complete.Core.Quot.memPoly r #[]).eval t = 0 := by
-  simp [Pi1.Complete.Core.Quot.memPoly, nov, Pi1.Complete.Core.Quot.ofK_zero']
+  simp [Pi1.Complete.Core.Quot.memPoly, nov]
 
 theorem getD_map_lt {α β : Type} (a : Array α) (f : α → β) (dα : α) (dβ : β) {c : ℕ} (h : c < a.size) :
     (a.map f).getD c dβ = f (a.getD c dα) := by
@@ -113,6 +113,7 @@ theorem getD_map_ge {α β : Type} (a : Array α) (f : α → β) (dβ : β) {c 
     (a.map f).getD c dβ = dβ := by
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (show (a.map f).size ≤ c by simpa using h)]
 
+/-- `digitsAt` is `digitsE` with `tDigits shape` digits. -/
 theorem digitsAt_eq_digitsE (shape : Shape) (t : E) : digitsAt shape t = digitsE t (tDigits shape) := rfl
 
 /-- **Every table column of the honest `C1`** at the digits of `t` is its polynomial at `t`. -/
@@ -211,7 +212,7 @@ theorem constraint_holds_honest (hFA : Values.flushesAgree = true) {trace : Trac
             #[])).eval t := fun k hk ↦ by
     have e : (((List.range 4).map fun k ↦ novelK trace.shape.logMemory (trace.memory.getD k #[])).take 3).getD k
         #[] = novelK trace.shape.logMemory (trace.memory.getD k #[]) := by
-      simp [List.getD_eq_getElem?_getD, hk, show k < 4 by omega]
+      simp [List.getD_eq_getElem?_getD, hk]
     rw [e, hst_c1, hmem_honest hF t (by omega)]
   have hpublic := public_read (Values.hst trace program c2) trace.shape trace.shape.logMemory (digitsAt trace.shape t)
     t gamma (publicWords trace.publicInput)

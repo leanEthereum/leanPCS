@@ -43,6 +43,7 @@ theorem Pr_run_le_of_runFrom {α β : Type} (c : Rpm.Comp α) (c' : Rpm.Comp β)
     Rpm.Pr (Rpm.run c) p ≤ Rpm.Pr (Rpm.run c') q :=
   (Pr_run_le_Pr_run_iff c c' p q).2 h
 
+/-- Running `pure a` from any edges gives `a`. -/
 theorem runFrom_pure {α : Type} (a : α) (E : Edges) : runFrom (pure a : Rpm.Comp α) E = pure a := by
   simp only [runFrom, Rpm.toOracleComp_pure, simulateQ_pure, StateT.run'_eq, StateT.run_pure,
     map_pure]
@@ -56,6 +57,7 @@ theorem runFrom_bind {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) (
   simp only [runFrom, Rpm.toOracleComp_bind, simulateQ_bind, StateT.run'_eq, StateT.run_bind,
     map_bind]
 
+/-- `runFrom` commutes with `map`. -/
 theorem runFrom_map {α β : Type} (f : α → β) (c : Rpm.Comp α) (E : Edges) :
     runFrom (f <$> c) E = f <$> runFrom c E := by
   simp only [runFrom, Rpm.toOracleComp_map, simulateQ_map, StateT.run'_eq, StateT.run_map,

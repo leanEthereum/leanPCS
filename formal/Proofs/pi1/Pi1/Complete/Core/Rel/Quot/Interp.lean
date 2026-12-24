@@ -17,8 +17,6 @@ back substitution `Q_j = U_j + λ_j R_(j+1)` gives the coefficients.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -57,7 +55,7 @@ theorem range_modify (off n : ℕ) (g : ℕ → E) (cur : Array E) (hsz : off + 
       have h0 : off + n < cur.size := by omega
       have c1 : ¬ (off ≤ off + n ∧ off + n < off + n) := by omega
       have c2 : off ≤ off + n ∧ off + n < off + (n + 1) := by omega
-      simp only [h0, c1, c2, and_self, ↓reduceIte, add_zero, Nat.add_sub_cancel_left]
+      simp only [h0, c2, and_self, ↓reduceIte, Nat.add_sub_cancel_left]
       have c4 : ¬ (True ∧ off + n < off + n) := by omega
       simp only [c4, ↓reduceIte, add_zero]
     · have c : ¬ (off + n = idx ∧ idx < cur.size) := by tauto
@@ -65,7 +63,7 @@ theorem range_modify (off n : ℕ) (g : ℕ → E) (cur : Array E) (hsz : off + 
       congr 1
       by_cases h2 : off ≤ idx ∧ idx < off + n
       · have c3 : off ≤ idx ∧ idx < off + (n + 1) := by omega
-        simp only [h2, c3, ↓reduceIte]
+        simp only [h2, c3]
       · have c3 : ¬ (off ≤ idx ∧ idx < off + (n + 1)) := by omega
         simp only [h2, c3, ↓reduceIte]
 
@@ -84,8 +82,10 @@ def T : ℕ := (sz.map (2 ^ ·)).sum
 /-- Block `j`'s size exponent. -/
 def ex (j : ℕ) : ℕ := sz.getD j 0
 
+/-- No coefficients come before block `0`. -/
 theorem S_zero : S sz 0 = 0 := by simp [S]
 
+/-- `S` grows by `2^(ex j)` at block `j`. -/
 theorem S_succ {j : ℕ} (hj : j < sz.length) : S sz (j + 1) = S sz j + 2 ^ ex sz j := by
   unfold S ex
   rw [List.take_add_one, List.map_append, List.sum_append, List.getElem?_eq_getElem hj]
@@ -96,6 +96,7 @@ theorem T_sub_S (j : ℕ) : T sz = S sz j + ((sz.drop j).map (2 ^ ·)).sum := by
   conv_lhs => rw [← List.take_append_drop j sz]
   rw [List.map_append, List.sum_append]
 
+/-- `S sz j ≤ T sz`. -/
 theorem S_le_T (j : ℕ) : S sz j ≤ T sz := by rw [T_sub_S sz j]; omega
 
 theorem S_mono {j k : ℕ} (h : j ≤ k) : S sz j ≤ S sz k := by
@@ -148,6 +149,7 @@ theorem dvd_S (hd : sz.Pairwise (· > ·)) {j : ℕ} (hj : j < sz.length) : 2 ^ 
       exact Nat.dvd_add (ih (by omega)) (Nat.pow_dvd_pow 2 (ex_lt hd (by omega) hj))
   exact this j le_rfl
 
+/-- The coefficients before the end are all `T` of them. -/
 theorem S_length : S sz sz.length = T sz := by unfold S T; rw [List.take_length]
 
 /-- The starts: `prefixStarts sizes base = [base + S_0, base + S_1, …]`. -/
@@ -302,6 +304,7 @@ theorem U_eq (h : Hyp sz base q) {j : ℕ} (hj : j < sz.length) :
   rw [nov_add, nov_smul, Rp_digits h (j + 1) (k := ex sz j) (by have := h.small j hj; omega)
     (tail_lt h.desc hj).le]
 
+/-- `digitPoly k` at `ofK x` is `ofK (sMap^[k] x)`. -/
 theorem digitPoly_eval_ofK (k : ℕ) (x : K) : (digitPoly k : E[X]).eval (ofK x) = ofK (sMap^[k] x) := by
   rw [digitPoly_eval, ← Base.Novel.ofK_sq_iterate, ← Base.Ntt.S_eq_sq]
 
@@ -410,11 +413,11 @@ theorem later_fold (h : Hyp sz base q) (e : ℕ) (u : Array E) :
       · subst hka
         rw [(hg' i).2 (Or.inl h4), hg i]
         have c : base + S sz a - base ≤ i ∧ i < base + S sz a - base + 2 ^ ex sz a := by omega
-        rw [if_pos c, show i - (base + S sz a - base) = i - S sz a by omega]
+        rw [ite_eq_left c, show i - (base + S sz a - base) = i - S sz a by omega]
       · rw [(hg' i).1 k hlt (by omega) h3 h4, hg i]
         have hmono := S_mono sz (show a + 1 ≤ k by omega)
         have c : ¬ (base + S sz a - base ≤ i ∧ i < base + S sz a - base + 2 ^ ex sz a) := by omega
-        rw [if_neg c, add_zero]
+        rw [ite_eq_right c, add_zero]
     · have heq : a + (m + 1) = a + 1 + m := by omega
       rw [heq] at hout
       have hmono := S_mono sz (show a + 1 ≤ a + 1 + m by omega)
@@ -425,7 +428,7 @@ theorem later_fold (h : Hyp sz base q) (e : ℕ) (u : Array E) :
       rw [(hg' i).2 hout', hg i]
       have c : ¬ (base + S sz a - base ≤ i ∧ i < base + S sz a - base + 2 ^ ex sz a) := by
         rcases hout with h' | h' <;> omega
-      rw [if_neg c, add_zero]
+      rw [ite_eq_right c, add_zero]
 
 /-! ## The forward pass -/
 
@@ -461,12 +464,13 @@ theorem getD_push_arr (us : Array (Array E)) (u : Array E) (k : ℕ) :
     (us.push u).getD k #[] = if k < us.size then us.getD k #[] else if k = us.size then u else #[] := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_push, Array.getD_eq_getD_getElem?]
   by_cases h1 : k < us.size
-  · rw [if_neg (by omega), if_pos h1]
-  · rw [if_neg h1, Array.getElem?_eq_none (by omega)]
+  · rw [ite_eq_right (by omega), ite_eq_left h1]
+  · rw [ite_eq_right h1, Array.getElem?_eq_none (by omega)]
     by_cases h2 : k = us.size
-    · rw [if_pos h2, if_pos h2]; rfl
-    · rw [if_neg h2, if_neg h2]; rfl
+    · rw [ite_eq_left h2, ite_eq_left h2]; rfl
+    · rw [ite_eq_right h2, ite_eq_right h2]; rfl
 
+/-- `coefficientsE m` keeps the size `2^m`. -/
 theorem coefficientsE_size (m : ℕ) (o : K) (v : Array E) (hv : v.size = 2 ^ m) :
     (coefficientsE m o v).size = 2 ^ m := by
   have hE : coefficientsE m o v = Array.ofFn (n := (coefficients m o (v.map (·.c0))).size) fun i ↦
@@ -539,8 +543,8 @@ theorem fwd_inv (h : Hyp sz base q) (values : Array E) (hv : values.size = T sz)
     refine ⟨by rw [Array.size_push, hus], fun k hk a ha ↦ ?_, hlf.1, fun i hi1 hi2 ↦ ?_⟩
     · rw [getD_push_arr, hus]
       by_cases hkj : k < j
-      · rw [if_pos hkj]; exact husg k hkj a ha
-      · rw [if_neg hkj, if_pos (by omega)]
+      · rw [ite_eq_left hkj]; exact husg k hkj a ha
+      · rw [ite_eq_right hkj, ite_eq_left (by omega)]
         have : k = j := by omega
         subst this
         exact hU a ha

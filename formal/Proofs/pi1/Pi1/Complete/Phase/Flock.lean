@@ -16,7 +16,6 @@ and one a lincheck round, and writes the coset's `8` values, two a round, `v_a`,
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
@@ -70,6 +69,7 @@ theorem wcost_linRounds : ∀ (count : Nat) (rs : List E) (u v : Array E),
     refine WCost.mono (wcost_bind (wcost_send _) fun _ ↦ wcost_bind (wcost_send _) fun _ ↦
       wcost_bind wcost_sampleW fun r ↦ wcost_linRounds count _ _ _) ?_ ?_ ?_ <;> omega
 
+/-- `foldTop` halves the size. -/
 theorem foldTop_size (t : Array E) (r : E) : (foldTop t r).size = t.size / 2 := by simp [foldTop]
 
 /-- **The lincheck's rounds halve the folded `z`.** -/

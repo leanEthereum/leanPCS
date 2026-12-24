@@ -16,8 +16,6 @@ public import Pi1.Complete.Core.Rel.Quot.On
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 

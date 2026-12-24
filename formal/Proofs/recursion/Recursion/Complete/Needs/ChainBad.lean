@@ -46,6 +46,7 @@ open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad)
 /-- The challenge of a 32-byte state: its last 24 bytes (`chalOf` of an answer is that of its state). -/
 def chalOfState (s : Bytes) : E := elementOfBytes (s.drop 8)
 
+/-- A digest's challenge is that of its state. -/
 theorem chalOf_eq_state (d : Digest320) : chalOf d = chalOfState (stateOf d) := rfl
 
 attribute [local irreducible] Security.Recursion.circuitAt Spec.Pi1.setupWords Pi2.Sound.leafHeads
@@ -175,6 +176,7 @@ variable {Bad : BadSet} (hS : ∀ H m e, stateBad H m e → Bad H m e) (hK : ∀
 variable {T : PermutationTranscript} (hf : ¬ FreshBad Bad T)
 include hf
 
+/-- A message with an answer was born at some step. -/
 theorem born_of_answer {m : Bytes} {e : Digest320} (h : answersOf T m = some e) : ∃ k, Born T m e k := by
   obtain ⟨k, hk, h0, h1⟩ := PcsUse.exists_birth_nil (by rw [h]; simp : answersOf T m ≠ none)
   obtain ⟨e', he'⟩ := Option.ne_none_iff_exists'.mp h1

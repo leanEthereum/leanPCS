@@ -140,6 +140,7 @@ theorem experiment_eq (deployment : Spec.Recursion.Deployment) (program : Spec.K
     rw [accepts_eq, bind_map_left]
     rfl
 
+/-- The probability of `p` after mapping by `f` is that of `p ∘ f`. -/
 theorem Pr_map {α β : Type} (f : α → β) (c : Rpm.Coins α) (p : β → Prop) :
     Rpm.Pr (f <$> c) p = Rpm.Pr c fun a ↦ p (f a) := by
   induction c with
@@ -149,6 +150,7 @@ theorem Pr_map {α β : Type} (f : α → β) (c : Rpm.Coins α) (p : β → Pro
     rw [Rpm.Pr_query, Rpm.Pr_query]
     simp only [ih]
 
+/-- `run` commutes with `map`. -/
 theorem run_map {α β : Type} (f : α → β) (g : Rpm.Comp α) : Rpm.run (f <$> g) = f <$> Rpm.run g := by
   unfold Rpm.run
   rw [Rpm.Free.interp_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map, Functor.map_map, Functor.map_map]

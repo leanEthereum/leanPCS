@@ -17,11 +17,13 @@ namespace Pi1.Sound.Inst
 
 open Spec Spec.Pi1 LeanVM.Parameters UniSound Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
+/-- `rounds` at batch variables `b`: round `0`, Flock's, `C2`'s, the values' and the batch's. -/
 theorem rounds_eq (S : Shape) (b : ℕ) (hb : batchVars S = b) :
     rounds S = [⟨true, S.heights.length + 1, 3⟩] ++ flockRounds S ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩,
       ⟨false, 118, 3⟩] ++ batchRounds b := by
   rw [rounds, valuesCount_eq, hb]
 
+/-- At the reference shapes π1-rec4's rounds cost at most `2^8` calls. -/
 theorem roundsCost_le : ∀ shape ∈ shapes, ∀ pw, roundsCost (layout shape) 0 (prog shape pw).rounds ≤ 2 ^ 8 := by
   intro shape hs pw
   rw [prog_rounds]

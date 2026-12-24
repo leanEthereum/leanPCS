@@ -17,8 +17,6 @@ quotient is exact and fits its count `2^lm − 1`; **`memoryLeafQuotient_honest`
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -39,6 +37,7 @@ noncomputable def memPrintP (w : Array E) (β : E) (A Cnt L0 L1 L2 : E[X]) : E[X
   C (β + w.getD 0 0 * sepMem) + C (w.getD 1 0) * A + C (w.getD 2 0) * Cnt + C (w.getD 3 0) * L0 +
     C (w.getD 4 0) * L1 + C (w.getD 5 0) * L2
 
+/-- `memPrintP` evaluates to `memoryPrint` of the evaluations. -/
 theorem memPrintP_eval (w : Array E) (β : E) (A Cnt L0 L1 L2 : E[X]) (x : E) :
     (memPrintP w β A Cnt L0 L1 L2).eval x =
       memoryPrint w β (A.eval x) (Cnt.eval x) [L0.eval x, L1.eval x, L2.eval x] := by
@@ -97,6 +96,7 @@ theorem memoryLeafQuotient_eq (lm : ℕ) (memory : List (Array K)) (address : Ar
     memoryLeafQuotient lm memory address rNovel weights beta count =
       prefixQuotient lm count (memPiece lm memory address rNovel weights beta) := rfl
 
+/-- In range, `getD` of a mapped list is `f` of `getD`. -/
 theorem getD_map_of_lt {α β : Type} (l : List α) (f : α → β) (d : α) (d' : β) {k : ℕ} (hk : k < l.length) :
     (l.map f).getD k d' = f (l.getD k d) := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
@@ -160,6 +160,7 @@ def honestAddress (lm : ℕ) : Array K := novelK lm (Array.ofFn (n := 2 ^ lm) fu
 
 theorem honestMemory_length (trace : Trace) : (honestMemory trace).length = 4 := by simp [honestMemory]
 
+/-- Honest memory column `k < 4` is `novelK` of the trace's memory column. -/
 theorem honestMemory_getD (trace : Trace) {k : ℕ} (hk : k < 4) :
     (honestMemory trace).getD k #[] = novelK trace.shape.logMemory (trace.memory.getD k #[]) := by
   unfold honestMemory

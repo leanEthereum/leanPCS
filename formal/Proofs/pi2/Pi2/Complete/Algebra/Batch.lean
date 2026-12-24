@@ -73,6 +73,7 @@ theorem suffix_fold (x : Nat → K) {n : Nat} (pre : Array K) (hpre : ∀ j < n,
     · rw [ih2 i (by omega), Array.set!_eq_setIfInBounds, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?,
         Array.getElem?_setIfInBounds_ne (by omega)]
 
+/-- With no zero entry, `batchInverse` gives each entry's inverse. -/
 theorem batchInverse_getD (xs : Array K) (hne : ∀ i < xs.size, xs.getD i 0 ≠ 0) {p : Nat} (hp : p < xs.size) :
     (batchInverse xs).getD p 0 = (xs.getD p 0)⁻¹ := by
   unfold batchInverse

@@ -32,15 +32,18 @@ def chanMap {α : Type} (x : ChanM m α) : ChanM n α := fun s ↦ OptionT.mk (�
 omit [Monad m] [Monad n] in
 theorem chanMap_run {α : Type} (x : ChanM m α) (s : Chan) : ((chanMap φ x) s).run = φ (x s).run := rfl
 
+/-- Channel programs with equal runs from every channel are equal. -/
 theorem chan_ext {k : Type → Type} [Monad k] {α : Type} {x y : ChanM k α} (h : ∀ s, (x s).run = (y s).run) :
     x = y := funext fun s ↦ OptionT.ext (h s)
 
 include hpure in
+/-- `chanMap` keeps `pure`. -/
 theorem chanMap_pure {α : Type} (a : α) : chanMap φ (pure a : ChanM m α) = pure a :=
   chan_ext fun s ↦ by
     show φ (pure (some (a, s))) = pure (some (a, s))
     exact hpure _
 
+/-- Running a bind runs `x`, then `f` unless `x` failed. -/
 theorem bind_run {k : Type → Type} [Monad k] {α β : Type} (x : ChanM k α) (f : α → ChanM k β) (s : Chan) :
     ((x >>= f) s).run = (x s).run >>= fun o ↦ o.elim (pure none) fun p ↦ (f p.1 p.2).run := by
   change ((x.run s >>= fun p ↦ (f p.1).run p.2) : OptionT k (β × Chan)).run = _
@@ -48,6 +51,7 @@ theorem bind_run {k : Type → Type} [Monad k] {α β : Type} (x : ChanM k α) (
   rfl
 
 include hpure hbind in
+/-- `chanMap` commutes with bind. -/
 theorem chanMap_bind {α β : Type} (x : ChanM m α) (f : α → ChanM m β) :
     chanMap φ (x >>= f) = chanMap φ x >>= fun a ↦ chanMap φ (f a) := by
   refine chan_ext fun s ↦ ?_
@@ -66,17 +70,20 @@ theorem chanMap_set (c : Chan) : chanMap φ (set c : ChanM m PUnit) = set c :=
   chan_ext fun _ ↦ hpure (some (PUnit.unit, c))
 
 include hpure in
+/-- `chanMap` keeps `failure`. -/
 theorem chanMap_failure {α : Type} : chanMap φ (failure : ChanM m α) = failure :=
   chan_ext fun s ↦ by
     rw [chanMap_run]
     change φ ((failure : ChanM m α).run s).run = ((failure : ChanM n α).run s).run
     simp only [StateT.run_failure, OptionT.run_failure, hpure]
 
+/-- A lifted computation runs to its result with the channel unchanged. -/
 theorem lift_run {k : Type → Type} [Monad k] [LawfulMonad k] {α : Type} (z : k α) (s : Chan) :
     ((monadLift z : ChanM k α) s).run = z >>= fun a ↦ pure (some (a, s)) := by
   simp [MonadLift.monadLift, MonadLiftT.monadLift, StateT.lift, OptionT.lift]
 
 include hpure hbind in
+/-- `chanMap` of a lifted computation is its image under `φ`, lifted. -/
 theorem chanMap_lift [LawfulMonad m] [LawfulMonad n] {α : Type} (y : m α) :
     chanMap φ (monadLift y : ChanM m α) = monadLift (φ y) := by
   refine chan_ext fun s ↦ ?_
@@ -109,6 +116,7 @@ theorem chanMap_take (k : Nat) : chanMap φ (take (m := m) k) = take k := by
   · exact chanMap_failure φ hpure
 
 include hpure hbind in
+/-- `nextScalar` commutes with a monad morphism. -/
 theorem chanMap_nextScalar : chanMap φ (nextScalar (m := m)) = nextScalar := by
   unfold nextScalar
   rw [chanMap_bind φ hpure hbind, chanMap_take φ hpure hbind]
@@ -119,6 +127,7 @@ theorem chanMap_nextScalars [LawfulMonad m] [LawfulMonad n] (k : Nat) : chanMap 
   chanMap_mapM φ hpure hbind _ _ (fun _ ↦ chanMap_nextScalar φ hpure hbind) _
 
 include hpure hbind in
+/-- `nextRoot` commutes with a monad morphism. -/
 theorem chanMap_nextRoot : chanMap φ (nextRoot (m := m)) = nextRoot := by
   unfold nextRoot
   simp only [chanMap_bind φ hpure hbind, chanMap_take φ hpure hbind, chanMap_pure φ hpure]
@@ -134,6 +143,7 @@ theorem chanMap_nextNarrow : chanMap φ (nextNarrow (m := m)) = nextNarrow := by
   simp only [chanMap_bind φ hpure hbind, chanMap_take φ hpure hbind, chanMap_pure φ hpure]
 
 include hpure hbind in
+/-- `finish` commutes with a monad morphism. -/
 theorem chanMap_finish : chanMap φ (finish (m := m)) = finish := by
   unfold finish
   rw [chanMap_bind φ hpure hbind, chanMap_get φ hpure]
@@ -149,6 +159,7 @@ theorem chanMap_liftOpt {α : Type} (o : Option α) : chanMap φ (liftOpt (m := 
   · exact chanMap_pure φ hpure _
 
 include hpure hbind in
+/-- `readPublic` commutes with a monad morphism. -/
 theorem chanMap_readPublic (reads : List Read) (statement : List E) :
     chanMap φ (readPublic (m := m) reads statement) = readPublic reads statement := by
   unfold readPublic
@@ -168,6 +179,7 @@ theorem keccak256With_natural (d : Bytes) : φ (keccak256With (m := m) π d) = k
     LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
 
 include hpure hbind in
+/-- `sampleWith π`, mapped by `φ`, is `sampleWith (φ ∘ π)`. -/
 theorem chanMap_sampleWith : chanMap φ (sampleWith (m := m) π) = sampleWith (m := n) (fun x ↦ φ (π x)) := by
   unfold sampleWith
   rw [chanMap_bind φ hpure hbind, chanMap_get φ hpure]
@@ -178,6 +190,7 @@ theorem chanMap_sampleWith : chanMap φ (sampleWith (m := m) π) = sampleWith (m
   exact bind_congr fun _ ↦ chanMap_pure φ hpure _
 
 include hpure hbind in
+/-- D8t's reduction over `π`, mapped by `φ`, is the reduction over `φ ∘ π`. -/
 theorem chanMap_reduceValuesWith (spec : VerifierSpec) (head : Head) :
     chanMap φ (reduceValuesWith (m := m) π spec head) = reduceValuesWith (m := n) (fun x ↦ φ (π x)) spec head := by
   rw [reduceValuesWith_eq, reduceValuesWith_eq]
@@ -189,6 +202,7 @@ theorem chanMap_reduceValuesWith (spec : VerifierSpec) (head : Head) :
   · exact chanMap_pure φ hpure _
 
 include hpure hbind in
+/-- The block fold's reduction over `π`, mapped by `φ`, is the reduction over `φ ∘ π`. -/
 theorem chanMap_reduceBlockWith (spec : VerifierSpec) (head : Head) :
     chanMap φ (reduceBlockWith (m := m) π spec head) = reduceBlockWith (m := n) (fun x ↦ φ (π x)) spec head := by
   rw [reduceBlockWith_eq, reduceBlockWith_eq]

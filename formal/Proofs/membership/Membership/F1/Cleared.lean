@@ -69,6 +69,7 @@ theorem eval_cof (a : ι → F) {k m : ι → ℕ} (hm : ∀ x, m x ≤ k x) {α
   rw [eval_mul] at h
   rw [← h, mul_assoc, mul_inv_cancel₀ (eval_denom_ne_zero m hα), mul_one]
 
+/-- The cofactor's degree is at most `∑ x, k x`. -/
 theorem natDegree_cof_le (a : ι → F) (k m : ι → ℕ) : (cof a k m).natDegree ≤ ∑ x, k x := by
   unfold cof
   refine (natDegree_prod_le _ _).trans (sum_le_sum fun x _ => ?_)
@@ -79,6 +80,7 @@ theorem natDegree_cof_le (a : ι → F) (k m : ι → ℕ) : (cof a k m).natDegr
 /-- The multiplicity of a simple pole at `x`. -/
 def single (x : ι) : ι → ℕ := fun y => if y = x then 1 else 0
 
+/-- The denominator of a single simple pole at `x` is `X + a x`. -/
 theorem denom_single (a : ι → F) (x : ι) : denom a (single x) = X + C (a x) := by
   unfold denom single
   rw [prod_eq_single x (fun y _ hy => by simp [hy]) (fun h => absurd (mem_univ x) h)]
@@ -94,6 +96,7 @@ of `x` and one for the edge into `x`. -/
 def mu {τ : Type*} (σ : Equiv.Perm ι) (own : τ → Finset ι) (t : τ) (x : ι) : ℕ :=
   (if x ∈ own t then 1 else 0) + (if σ.symm x ∈ own t then 1 else 0)
 
+/-- A term's pole order at a label is at most `2`. -/
 theorem mu_le_two {τ : Type*} (σ : Equiv.Perm ι) (own : τ → Finset ι) (t : τ) (x : ι) :
     mu σ own t x ≤ 2 := by
   unfold mu; split_ifs <;> omega

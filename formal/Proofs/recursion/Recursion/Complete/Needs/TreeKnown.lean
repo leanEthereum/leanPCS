@@ -30,6 +30,7 @@ open LeanVM.Protocol.Compile (Word)
 /-- **A root named at byte `152`** of an earlier message (the `α`-message names `W`'s root there). -/
 def namedBad : BadSet := fun L _ d ↦ ∃ p ∈ L, chunk40 152 p.1 = Compile.Merkle.digestBytes d
 
+/-- The compiler's digest bytes are leanPCS's. -/
 theorem merkle_digestBytes (d : Digest320) : Compile.Merkle.digestBytes d = LeanPcs.digestBytes d := rfl
 
 /-- **A digest known at a prefix**: every SHAKE256-320 message the end answers with it is answered with it there. -/

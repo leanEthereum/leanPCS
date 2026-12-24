@@ -74,6 +74,7 @@ def gapError (N : Nat) : Rat :=
   ((N : Rat) + Security.Membership.proofCalls) / 2 ^ 122 +
     ((N : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 198 + 1 / 2 ^ 126
 
+/-- `gapError` is nonnegative. -/
 theorem gapError_nonneg (N : Nat) : 0 ≤ gapError N := by unfold gapError; positivity
 
 /-- **The deployed prover's step**, for any first phase of the random-permutation model: with at most `N` calls of

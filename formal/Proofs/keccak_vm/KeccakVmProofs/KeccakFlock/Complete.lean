@@ -107,10 +107,12 @@ theorem kBlockCell_genColumn {κ : ℕ} (states : Vector KeccakState (2 ^ κ)) (
 
 /-! ## The rows hold on the honest bits -/
 
+/-- The row of word `4 q + r` is the port row of quad `q`, word `r`. -/
 theorem rowW_port {q r z : ℕ} (hq : q < 32) (hr : r < 4) : rowW (4 * q + r) z = portRow q r z := by
   unfold rowW
   rw [ite_eq_left (by omega), show (4 * q + r) / 4 = q by omega, show (4 * q + r) % 4 = r by omega]
 
+/-- The row of word `64 (j + 2) + r` is row `r` of round `j`. -/
 theorem rowW_round {j r z : ℕ} (hj : j < 24) (hr : r < 64) : rowW (64 * (j + 2) + r) z = roundRow j r z := by
   unfold rowW
   rw [ite_eq_right (by omega), ite_eq_left (by omega), show (64 * (j + 2) + r) / 64 - 2 = j by omega,

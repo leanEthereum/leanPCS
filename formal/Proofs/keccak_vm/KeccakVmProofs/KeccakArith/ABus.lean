@@ -308,9 +308,20 @@ theorem memTable_messages (idx cnt a b c : K) (data : ProverData K) :
         (fun i ↦ (i.channel.name, i.msg)) =
       [(MemPush.name, #[idx, 1, a, b, c]), (MemPull.name, #[idx, cnt, a, b, c])] := by
   rw [Air.Flat.Component.interactionsValues_eq]
-  simp [Operations.interactionValues, Air.Flat.Component.rowOperations, memTable, circuit_norm,
-    AbstractInteraction.eval, explicit_provable_type, MemPush, MemPull, -BitVec.reduceNeg,
-    ProvableStruct.componentsToElements, ProvableStruct.toComponents, toComponents]
+  simp only [Operations.interactionValues, Environment.fromArray, size, ProvableStruct.combinedSize,
+      ProvableStruct.combinedSize', instProvableTypeFields.eq_1, ProvableStruct.combinedSize'.eq_2,
+      ProvableStruct.combinedSize'.eq_1, Nat.add_zero, Nat.reduceAdd, toElements, ProvableStruct.structToElements_eq,
+      components, toComponents, ProvableStruct.componentsToElements, Vector.append_empty, Vector.cast_rfl,
+      Vector.getElem?_toArray, Component.rowOperations, Circuit.operations, memTable, CircuitType.var_of_provableType,
+      MemPush, MemPull, Circuit.bind_def, Channel.push, Channel.pushed, Channel.pull, Channel.pulled, List.cons_append,
+      List.nil_append, ↓ProvableStruct.varFromOffset_eq_varFromOffset, ProvableStruct.varFromOffset,
+      ProvableStruct.varFromOffset.go.eq_2, varFromOffset, fromElements, zero_add, Vector.mapRange_succ,
+      Vector.mapRange_zero, Vector.push_mk, List.push_toArray, ProvableStruct.varFromOffset.go, add_zero,
+      MemRow.fromComponents_cons, Operations.interactions_interact, Operations.interactions_nil, List.map_cons,
+      AbstractInteraction.eval, ChannelInteraction.toRaw_channel, ChannelInteraction.toRaw_direction, pushed_direction,
+      ChannelInteraction.toRaw_mult, pushed_mult, Expression.eval, Channel.toRaw_arity, ChannelInteraction.toRaw_msg,
+      pushed_msg, Vector.toArray_map, pulled_direction, pulled_mult, pulled_msg, List.map_nil, Channel.toRaw_name,
+      List.cons.injEq, Prod.mk.injEq, true_and, and_true]
   refine ⟨Array.ext (by simp) fun i h1 _ ↦ ?_, Array.ext (by simp) fun i h1 _ ↦ ?_⟩ <;>
     simp only [Array.size_map, Vector.size_toArray] at h1 <;>
     simp only [Array.getElem_map, Vector.getElem_toArray] <;> interval_cases i <;> rfl
@@ -532,7 +543,8 @@ theorem boundaryTuples_push :
     rfl
   · refine List.map_congr_left fun x _ ↦ (coords_coordCell (keccakIsaInstance prog s) _ _ q
         x).trans ?_
-    simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
+    simp only [M3Instance.coordCell, idxColumn, powersTable, Fin.isValue, List.map_cons, Vector.get_ofFn, List.map_nil,
+        pow_one, List.append_toArray, List.cons_append, List.nil_append]
     refine congrArg₂ tupleOf ?_ ?_
     · unfold channelSep
       simp [MemPush, MemPull, StatePull, StatePush, Channel.toRaw]
@@ -566,7 +578,8 @@ theorem boundaryTuples_pull :
     rfl
   · refine List.map_congr_left fun x _ ↦ (coords_coordCell (keccakIsaInstance prog s) _ _ q
         x).trans ?_
-    simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
+    simp only [M3Instance.coordCell, idxColumn, powersTable, Fin.isValue, List.map_cons, Vector.get_ofFn, List.map_nil,
+        pow_one, List.append_toArray, List.cons_append, List.nil_append]
     refine congrArg₂ tupleOf ?_ ?_
     · unfold channelSep
       simp [MemPush, MemPull, StatePull, StatePush, Channel.toRaw]

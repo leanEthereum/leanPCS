@@ -49,9 +49,11 @@ theorem addWords_assoc {m : Nat} (a b c : Vector K m) :
     addWords (addWords a b) c = addWords a (addWords b c) :=
   Vector.ext fun i hi ↦ by simp only [addWords_getElem, add_assoc]
 
+/-- Adding the zero vector on the right changes nothing. -/
 theorem addWords_zero {m : Nat} (a : Vector K m) : addWords a (Vector.replicate m 0) = a :=
   Vector.ext fun i hi ↦ by rw [addWords_getElem, Vector.getElem_replicate, add_zero]
 
+/-- Adding the zero vector on the left changes nothing. -/
 theorem zero_addWords {m : Nat} (a : Vector K m) : addWords (Vector.replicate m 0) a = a := by
   rw [addWords_comm, addWords_zero]
 

@@ -87,6 +87,7 @@ noncomputable def cut (j : Nat) : MultiDistinguisher → Nat → OracleComp ESpe
 
 /-! ## Unfolding -/
 
+/-- `embedE` of the environment's query is the game's query. -/
 theorem embedE_askEnv (q : Rpm.Query) : embedE (askEnv q) = askL q := by
   rcases q with n | x | y <;> simp [embedE, askEnv, askE, askL]
 

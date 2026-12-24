@@ -73,13 +73,16 @@ theorem embedE_envOps_perm : (fun x ↦ embedE (envOps.perm x)) = lazyOps.perm :
   funext x
   simp [embedE, envOps, lazyOps, askE]
 
+/-- `embedE` commutes with bind. -/
 theorem embedE_bind' {α β : Type} (x : OracleComp ESpec α) (f : α → OracleComp ESpec β) :
     embedE (x >>= f) = embedE x >>= fun a ↦ embedE (f a) := by
   simp [embedE]
 
+/-- `embedE` maps `pure` to `pure`. -/
 theorem embedE_pure' {α : Type} (a : α) : embedE (pure a : OracleComp ESpec α) = pure a := by
   simp [embedE]
 
+/-- `embedE` of a lifted computation is its lazy lift. -/
 theorem embedE_liftE' {α : Type} (c : Rpm.Comp α) : embedE (liftE c) = lazyOps.lift c :=
   @embedE_liftE wZkLayout α c
 

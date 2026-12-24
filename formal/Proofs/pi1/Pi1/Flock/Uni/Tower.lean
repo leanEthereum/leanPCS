@@ -75,6 +75,7 @@ def leavesModel (nb ns : ℕ) (T : List E) (gg : E) : Array ℕ :=
   (List.range nb).foldl (fun leaves i ↦ leafMark i (leafParts ns T (epow gg i)) leaves)
     (Array.replicate nb 0)
 
+/-- The code's `towerLeaves` is `leavesModel` at its constants. -/
 theorem towerLeaves_eq : towerLeaves = leavesModel kBits towerStages towerTheta gen := by
   unfold towerLeaves leavesModel leafMark leafParts leafSplit splitFirst splitSecond
   generalize kBits = nb
@@ -100,6 +101,7 @@ def leafNodes (nb : ℕ) (L : Array ℕ) (s : List E) : Array E :=
 def targetModel (nb ns : ℕ) (L : Array ℕ) (T s map : List E) : E :=
   ((List.range ns).foldl (targetLevel T map) (leafNodes nb L s)).getD 0 0
 
+/-- The code's `towerTarget` is `targetModel` at its constants. -/
 theorem towerTarget_eq_model (s map : List E) :
     towerTarget s map = targetModel kBits towerStages towerLeaves towerTheta s map := by
   unfold towerTarget targetModel targetLevel leafNodes
@@ -123,17 +125,21 @@ theorem towerCoefficients_eq_model (map : List E) :
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', range_size_one,
     List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure]
 
+/-- `kBits` is `64`. -/
 theorem kBits_eq : kBits = 64 := by unfold kBits; rfl
 
+/-- `towerStages` is `6`. -/
 theorem towerStages_eq : towerStages = 6 := by unfold towerStages; rfl
 
 /-! ## Arrays -/
 
+/-- `getD` of `Array.ofFn f` is `f i` in range, the default outside. -/
 theorem getD_ofFn {α : Type} {n : ℕ} (f : Fin n → α) (i : ℕ) (d : α) :
     (Array.ofFn f).getD i d = if h : i < n then f ⟨i, h⟩ else d := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   split <;> rfl
 
+/-- `getD` after `set!` is the new value at the written index in range, else the old one. -/
 theorem getD_set! {α : Type} (a : Array α) (i j : ℕ) (v d : α) :
     (a.set! i v).getD j d = if i = j ∧ i < a.size then v else a.getD j d := by
   rw [Array.set!_eq_setIfInBounds, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds,
@@ -145,9 +151,11 @@ theorem getD_set! {α : Type} (a : Array α) (i j : ℕ) (v d : α) :
     · simp [h2]
   · simp [h1]
 
+/-- `set!` keeps the array's size. -/
 theorem size_set! {α : Type} (a : Array α) (i : ℕ) (v : α) : (a.set! i v).size = a.size := by
   rw [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
 
+/-- `getD` after `modify` applies `f` at the modified index only. -/
 theorem getD_modify {α : Type} (a : Array α) (i j : ℕ) (f : α → α) (d : α) (hj : j < a.size) :
     (a.modify i f).getD j d = if i = j then f (a.getD j d) else a.getD j d := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_modify, Array.getD_eq_getD_getElem?,
@@ -159,6 +167,7 @@ theorem getD_replicate {α : Type} (n i : ℕ) (v d : α) :
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
   split <;> rfl
 
+/-- `getD` on `toList` is `getD` on the array. -/
 theorem toList_getD {α : Type} (a : Array α) (i : ℕ) (d : α) : a.toList.getD i d = a.getD i d := by
   rw [List.getD_eq_getElem?_getD, Array.getElem?_toList, Array.getD_eq_getD_getElem?]
 
@@ -218,10 +227,12 @@ theorem phiT_add (f : ℕ → E) : ∀ (n : ℕ) (a b : E), phiT f n (a + b) = p
   | 0, _, _ => rfl
   | n + 1, a, b => by simp only [phiT, phiT_add f n, stage_add]
 
+/-- `phiT` maps `0` to `0`. -/
 theorem phiT_zero (f : ℕ → E) : ∀ n, phiT f n 0 = 0
   | 0 => rfl
   | n + 1 => by simp only [phiT, phiT_zero f n, stage_zero]
 
+/-- `phiT` commutes with finite sums. -/
 theorem phiT_sum {ι : Type*} (f : ℕ → E) (n : ℕ) (s : Finset ι) (a : ι → E) :
     phiT f n (∑ i ∈ s, a i) = ∑ i ∈ s, phiT f n (a i) := by
   classical
@@ -584,10 +595,12 @@ theorem leafSplit_inv (T : List E) (j : ℕ) (parts : Array E) : ∀ m ≤ parts
       · rw [ite_eq_right (fun h ↦ h0 h.1), hget t ht]
         split_ifs <;> first | rfl | omega
 
+/-- `leafSplit` doubles the number of parts. -/
 theorem leafSplit_size (T : List E) (j : ℕ) (parts : Array E) :
     (leafSplit T j parts).size = 2 * parts.size :=
   (leafSplit_inv T j parts parts.size le_rfl).1
 
+/-- The `t`-th new part is the first or second split of part `t / 2`, by `t`'s parity. -/
 theorem leafSplit_getD (T : List E) (j : ℕ) (parts : Array E) (t : ℕ) (ht : t < 2 * parts.size) :
     (leafSplit T j parts).getD t 0 = if t % 2 = 0 then splitFirst T j (parts.getD (t / 2) 0)
       else splitSecond T j (parts.getD (t / 2) 0) := by
@@ -885,6 +898,7 @@ theorem towerTarget_eq_target {k l : ℕ} (hkl : k + l = 6) (s map : List E) :
 
 /-! ## The ring claim the verifier pushes on `q_flock` -/
 
+/-- `cubeEq` at the twisted point `twist p k` is `cubeEq` at `p` to the power `2^k`. -/
 theorem cubeEq_twist (p : List E) (n x k : ℕ) : cubeEq (twist p k) n x = cubeEq p n x ^ 2 ^ k := by
   unfold cubeEq
   rw [← Finset.prod_pow]
@@ -902,6 +916,7 @@ theorem towerGetD_ofFn {α : Type} {n : ℕ} (F : Fin n → α) (i : ℕ) (h : i
   rw [List.getD_eq_getElem?_getD, List.getElem?_ofFn]
   simp [h]
 
+/-- `stagedMap` reads six challenges from their list as from the function. -/
 theorem ofFn_challenges (f : Fin 6 → E) (a : E) :
     stagedMap [1, 2, 4, 8, 16, 32] (fun i ↦ (List.ofFn f).getD i.val 0) a =
       stagedMap [1, 2, 4, 8, 16, 32] f a := by
@@ -909,6 +924,7 @@ theorem ofFn_challenges (f : Fin 6 → E) (a : E) :
   funext i
   exact towerGetD_ofFn f i.val i.isLt 0
 
+/-- `ptOf` of `List.ofFn p` is `p`. -/
 theorem ptOf_ofFn {n : ℕ} (p : Fin n → E) : ptOf (List.ofFn p) n = p :=
   funext fun i ↦ towerGetD_ofFn p i.val i.isLt 0
 

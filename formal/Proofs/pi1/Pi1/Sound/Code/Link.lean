@@ -22,11 +22,13 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-! ## Rounds of the layout -/
 
+/-- A round without a root reads its `k` scalars. -/
 theorem readRound_noRoot (L : Layout) (j k ns : Nat) (hi : L.ints j = 0) (hp : L.pre j = 0) :
     readRound (m := m) L j ⟨false, k, ns⟩ = (fun vals ↦ ((none, vals) : UMsg)) <$> nextScalars (S := E) (M := ChannelM m) k := by
   unfold readRound
   simp [hi, hp, nextScalars_zero, map_eq_bind_pure_comp]
 
+/-- A round with a root reads the scalars before it, the root, then the rest. -/
 theorem readRound_root (L : Layout) (j k ns : Nat) (hi : L.ints j = 0) :
     readRound (m := m) L j ⟨true, k, ns⟩ = (do
       let pre ← nextScalars (S := E) (M := ChannelM m) (L.pre j)
@@ -68,6 +70,7 @@ theorem mapM_pure_fun {α β : Type} (f : α → β) (l : List α) :
     l.mapM (fun a ↦ (pure (f a) : ChannelM m β)) = pure (l.map f) :=
   mapM_congr_pure _ f (fun _ ↦ rfl) l
 
+/-- Reading the row counts with their checks is reading all, then requiring the zeros. -/
 theorem countBits_obsEq {β : Type} : ∀ (hs : List Nat) (K : List (List E) → ChannelM m β),
     ObsEq ((hs.mapM fun r ↦ do
         let count ← Channel.nextInteger (S := E) (M := ChannelM m) 4
@@ -76,7 +79,8 @@ theorem countBits_obsEq {β : Type} : ∀ (hs : List Nat) (K : List (List E) →
         pure ((List.range (r + 1)).map fun b ↦ eBits count b 1)) >>= K)
       ((hs.mapM fun _ ↦ Channel.nextInteger (S := E) (M := ChannelM m) 4) >>= fun ints ↦
         requireZeros (countZerosE hs ints) >>= fun _ ↦ K (countBitsE hs ints))
-  | [], K => by simp [countZerosE, countBitsE, requireZeros_nil]; exact ObsEq.refl _
+  | [], K => by simp only [bind_pure_comp, List.mapM_nil, pure_bind, countZerosE, List.zip_nil_left, List.flatMap_nil,
+                    requireZeros_nil, countBitsE, List.map_nil]; exact ObsEq.refl _
   | r :: hs, K => by
     simp only [List.mapM_cons, bind_assoc, pure_bind]
     refine ObsEq.bind_right _ fun count ↦ ?_
@@ -101,11 +105,13 @@ theorem length_eqKernel (point : List E) : (UniStatement.eqKernel point).size = 
     | cons x l ih => intro a; rw [List.foldl_cons, ih]; simp [pow_succ]; ring
   rw [this]; simp
 
+/-- The kernel of the four squares of `c` has 16 weights. -/
 theorem length_weights (c : E) : (UniStatement.eqKernel (squaresE c 4)).toList.length = 16 := by
   rw [Array.length_toList, length_eqKernel, length_squaresE]; rfl
 
 /-! ## The link -/
 
+/-- `equalRelation` is `pure` of a one-term relation. -/
 theorem equalRelation_eq (column : Column) (point : List E) (value : E) :
     (equalRelation column point value : ChannelM m (Relation E)) = pure ⟨[term column point 1], value⟩ := by
   simp [equalRelation]
@@ -126,16 +132,19 @@ theorem zerocheckRounds_eq : zerocheckRounds shape = 14 + kappa shape := by
   simp only [zerocheckRounds, flockLogN, kappa, nFixedChallenges, skip, keccakR1csLogSize]
   omega
 
+/-- `flockRounds` is the skip's, `14 + κ` zerocheck, the `v_a, v_b` and 11 lincheck rounds. -/
 theorem flockRounds_eq : flockRounds shape = ⟨false, 8, 0⟩ :: (List.replicate (14 + kappa shape) ⟨false, 2, 0⟩ ++
     ⟨false, 2, 0⟩ :: List.replicate 11 ⟨false, 2, 0⟩) := by
   rw [flockRounds, zerocheckRounds_eq]
   simp [lincheckRounds, Keccak.logSize, packing, skip]
 
+/-- `C2`'s round is round `28 + κ`. -/
 theorem c2Round_eq : c2Round shape = 28 + kappa shape := by
   rw [c2Round, flockRounds_eq]
   simp
   omega
 
+/-- `rounds shape` written out round by round. -/
 theorem rounds_eq : rounds shape = ⟨true, shape.heights.length + 1, 3⟩ :: (⟨false, 8, 0⟩ ::
     (List.replicate (14 + kappa shape) ⟨false, 2, 0⟩ ++ ⟨false, 2, 0⟩ :: (List.replicate 11 ⟨false, 2, 0⟩ ++
       ⟨true, Spec.Pi1.kBits + 1, 4⟩ :: ⟨false, valuesCount, 3⟩ :: batchRounds (batchVars shape)))) := by
@@ -146,15 +155,18 @@ end Shape
 
 /-! ## The chain program's run, unrolled -/
 
+/-- Flock's rounds read no integers and nothing before a root, and draw one plain challenge. -/
 theorem layout_plain (shape : Shape) (j : Nat) (h0 : 1 ≤ j) (h1 : j < c2Round shape) :
     (layout shape).ints j = 0 ∧ (layout shape).pre j = 0 ∧ (layout shape).draw j = .plain := by
   simp [layout, show j ≠ 0 by omega, show j ≠ c2Round shape by omega, h1]
 
+/-- Only rounds `0` and `c2Round` require zeros. -/
 theorem prog_zeros_mid (shape : Shape) (pw : List E) (dn : Done) (msg : UMsg) (h0 : dn.length ≠ 0)
     (h1 : dn.length ≠ c2Round shape) : (prog shape pw).zeros dn msg = [] := by
   simp only [prog, h1, ↓reduceIte, ite_eq_right_iff]
   intro h; exact absurd h h0
 
+/-- Round `0` draws four wide challenges. -/
 theorem layout_draw_zero (shape : Shape) : (layout shape).draw 0 = .wide 4 := by simp [layout]
 
 /-- **Flock's rounds of two coefficients in the chain program**: sumcheck rounds. -/
@@ -174,23 +186,28 @@ theorem runRoundsW_flock (shape : Shape) (pw : List E) (n : Nat) (done : Done) (
   rw [he, mapM_map_result, Functor.map_map]
   simp [Function.comp_def]
 
+/-- `C2`'s round reads the `64` slices before its root and draws five wide challenges. -/
 theorem layout_c2 (shape : Shape) : (layout shape).ints (c2Round shape) = 0 ∧
     (layout shape).pre (c2Round shape) = Spec.Pi1.kBits ∧ (layout shape).draw (c2Round shape) = .wide 5 := by
   have := c2Round_eq shape
   simp [layout, show c2Round shape ≠ 0 by omega]
 
+/-- The values' round reads no integers and draws four wide challenges. -/
 theorem layout_vals (shape : Shape) : (layout shape).ints (c2Round shape + 1) = 0 ∧
     (layout shape).pre (c2Round shape + 1) = 0 ∧ (layout shape).draw (c2Round shape + 1) = .wide 4 := by
   simp [layout]
 
+/-- `requireZero x` is `requireZeros [x]`. -/
 theorem requireZero_bind {β : Type} (x : E) (k : Unit → ChannelM m β) :
     (Channel.requireZero (S := E) (M := ChannelM m) x >>= k) = (requireZeros [x] >>= k) := by
   simp [requireZeros_cons, requireZeros_nil]
 
+/-- `nextScalars 1` is one `nextScalar` in a list. -/
 theorem nextScalars_one : nextScalars (S := E) (M := ChannelM m) 1 =
     (fun a ↦ [a]) <$> Channel.nextScalar (S := E) (M := ChannelM m) := by
   rw [nextScalars_succ, nextScalars_zero]; simp [map_eq_bind_pure_comp]
 
+/-- `nextScalars 7` is seven reads of `nextScalar`. -/
 theorem nextScalars_seven_bind {β : Type} (f : List E → ChannelM m β) :
     (nextScalars (S := E) (M := ChannelM m) 7 >>= f) = (do
       let a1 ← Channel.nextScalar (S := E) (M := ChannelM m)
@@ -203,6 +220,7 @@ theorem nextScalars_seven_bind {β : Type} (f : List E → ChannelM m β) :
       f [a1, a2, a3, a4, a5, a6, a7]) := by
   simp [nextScalars_succ, nextScalars_zero, bind_assoc]
 
+/-- `filterMapM` of a pure function is `pure` of `filterMap`. -/
 theorem filterMapM_pure {α β : Type} (f : α → Option β) (l : List α) :
     l.filterMapM (fun a ↦ (pure (f a) : ChannelM m (Option β))) = pure (l.filterMap f) := by
   induction l with
@@ -231,6 +249,7 @@ theorem heapFold_snd (h : Nat) (active w : List E) (mr : MainRels) :
     unfold heapBlockStepE leafChunkOf
     rcases hb : block.leaves with _ | _ | t | _ <;> simp [hb]
 
+/-- `leafChunksOf` is the `filterMap` of `leafChunkOf` over the heap's indexed blocks. -/
 theorem leafChunksOf_eq (shape : Shape) : leafChunksOf shape = shape.heap.blocks.zipIdx.filterMap leafChunkOf := by
   rfl
 
@@ -274,6 +293,7 @@ theorem runRoundsW_batch (shape : Shape) (pw : List E) (vars : Nat) (done : Done
 
 /-! ## Three combined claims -/
 
+/-- `combineE` returns a claim when some relation is on the commitment. -/
 theorem combineE_isSome (rels : List (Relation E)) (c : Commitment) (rho : E) (h : ∃ r ∈ rels, r.commitment = c) :
     (combineE rels c rho).isSome := by
   obtain ⟨r, hr, hc⟩ := h
@@ -296,13 +316,16 @@ theorem filterMap_combine_length (rels : List (Relation E)) (rho : E) (h1 : ∃ 
   obtain ⟨d, hd⟩ := s3
   simp [commitments, ha, hb, hd]
 
+/-- Pushing a relation on `c` gives an array with a relation on `c`. -/
 theorem exists_push_self (arr : Array (Relation E)) (x : Relation E) {c : Commitment} (h : x.commitment = c) :
     ∃ r ∈ (arr.push x).toList, r.commitment = c := ⟨x, by simp, h⟩
 
+/-- A push keeps the existence of a relation on `c`. -/
 theorem exists_push (arr : Array (Relation E)) (x : Relation E) {c : Commitment}
     (h : ∃ r ∈ arr.toList, r.commitment = c) : ∃ r ∈ (arr.push x).toList, r.commitment = c := by
   obtain ⟨r, hr, hc⟩ := h
-  exact ⟨r, by simp at hr ⊢; exact Or.inl hr, hc⟩
+  exact ⟨r, by simp only [Array.mem_toList_iff, Array.toList_push, List.mem_append, List.mem_cons, List.not_mem_nil,
+                   or_false] at hr ⊢; exact Or.inl hr, hc⟩
 
 theorem heapBlockStepE_fst (h : Nat) (active w : List E) (mr : MainRels)
     (acc : Array (Relation E) × Array (Nat × List Nat)) (bi : Block × Nat) : ∃ x, (heapBlockStepE h active w mr acc bi).1 = acc.1.push x := by
@@ -311,6 +334,7 @@ theorem heapBlockStepE_fst (h : Nat) (active w : List E) (mr : MainRels)
   unfold heapBlockStepE
   rcases hb : block.leaves with _ | _ | t | _ <;> simp [hb]
 
+/-- The heap blocks' fold keeps the existence of a relation on `c`. -/
 theorem exists_heapFold (h : Nat) (active w : List E) (mr : MainRels) {c : Commitment} :
     ∀ (l : List (Block × Nat)) (acc : Array (Relation E) × Array (Nat × List Nat)),
       (∃ r ∈ acc.1.toList, r.commitment = c) →
@@ -323,11 +347,13 @@ theorem exists_heapFold (h : Nat) (active w : List E) (mr : MainRels) {c : Commi
     rw [hx]
     exact exists_push _ _ hacc
 
+/-- Dropping `A.length + i` from `A ++ B` drops `i` from `B`. -/
 theorem drop_length_add {α : Type} (A B : List α) (i : Nat) : (A ++ B).drop (A.length + i) = B.drop i := by
   induction A with
   | nil => simp
   | cons a A ih => simp [Nat.add_right_comm, ih]
 
+/-- `foldReads` ignores values past those it reads. -/
 theorem foldReads_append {σ α : Type} (step : σ → α → List E → σ) (k : α → Nat) :
     ∀ (l : List α) (s : σ) (vs rest : List E), vs.length = (l.map k).sum →
       foldReads step k l s (vs ++ rest) = foldReads step k l s vs
@@ -361,7 +387,6 @@ theorem ObsEq.nextScalars_bind {γ : Type} (n : Nat) {g h : List E → ChannelM 
 
 /-! ## The link -/
 
-set_option linter.unusedSimpArgs false in
 
 theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List E) :
     ObsEq (Spec.Pi1.reduce (S := E) (M := ChannelM m) shape pw) (runW (prog shape pw) (layout shape)) := by
@@ -370,7 +395,7 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
   simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq,
     zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
     tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq, combine_eq, target_eq,
-    batch_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left]
+    batch_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, bind_map_left]
   unfold runW
   rw [prog_rounds, rounds_eq, runRoundsW_cons]
   simp only [List.length_nil, bind_assoc]
@@ -432,7 +457,7 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
       List.map (fun p ↦ (((none, p.1) : UMsg), [p.2])) lc).length = c2Round shape := by
     simp [hzc, hlc]; omega
   rw [hl1, readRound_root _ _ _ _ (layout_c2 shape).1]
-  simp only [(layout_c2 shape).2.1, (layout_c2 shape).2.2, show Spec.Pi1.kBits + 1 - Spec.Pi1.kBits = 1 from rfl,
+  simp only [(layout_c2 shape).2.1, (layout_c2 shape).2.2,
     show Spec.Pi1.kBits = 64 from rfl, show (64 : Nat) + 1 - 64 = 1 from rfl, nextScalars_one, bind_map_left, bind_assoc, pure_bind, Draw.run]
   refine ObsEq.nextScalars_bind 64 fun slices hsl ↦ ?_
   rw [requireZero_bind]
@@ -566,7 +591,7 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
   simp only [finalE, mainRelsE, heapRelationsE, hr0', hr2, hrv, hdr, hfp, hi, ho, hs1, hs2, hfr, hd7, Option.getD_some,
     heapFold_snd, ← leafChunksOf_eq, Array.empty_append, List.toList_toArray, hbv, List.map_map,
     List.getD_cons_succ, List.getD_cons_zero]
-  simp only [heapBlockStepE_fields, finalE.valsChalOf, Function.comp_def, List.headD_cons, Prod.mk.eta, List.map_id'',
+  simp only [heapBlockStepE_fields, finalE.valsChalOf, Function.comp_def, List.headD_cons, Prod.mk.eta,
     List.map_id']
 
 /-- **π1-rec4's verifier runs as its chain program**, at the reference shapes (128 and 8 signatures): `reduce` is

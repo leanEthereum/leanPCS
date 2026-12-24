@@ -41,6 +41,7 @@ theorem limbs_combine {Y : F} (hY : 1 + Y ≠ 0) (hY2 : 1 + Y ^ 2 ≠ 0) (a b c 
   field_simp
   ring
 
+/-- `digitPoly k` has degree at most `2^k`. -/
 theorem natDegree_digitPoly_le (k : ℕ) : (digitPoly k : F[X]).natDegree ≤ 2 ^ k := by
   induction k with
   | zero => simp [digitPoly]

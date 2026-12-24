@@ -47,10 +47,12 @@ theorem liftCoins_cost {α : Type} : ∀ (c : Rpm.Coins α) (a : ℕ),
   | .pure _, _ => trivial
   | .query _ k, _ => ⟨Nat.zero_le _, fun r ↦ liftCoins_cost (k r) _⟩
 
+/-- `uniformDraw` makes no permutation calls. -/
 theorem uniformDraw_cost (s : UInt64) (n a : ℕ) :
     (Security.Membership.uniformDraw s n).QueryCostAtMost Rpm.permutationCallCost a :=
   liftCoins_cost _ a
 
+/-- Binding two computations without permutation calls makes none. -/
 theorem cost_bind0 {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β}
     (hc : c.QueryCostAtMost Rpm.permutationCallCost 0) (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost 0) :
     (c >>= f).QueryCostAtMost Rpm.permutationCallCost 0 :=
@@ -68,6 +70,7 @@ theorem forIn_cost_zero {α σ : Type} (f : α → σ → Rpm.Comp (ForInStep σ
     · exact trivial
     · exact forIn_cost_zero f hf l b
 
+/-- The draws for `W` make no permutation calls. -/
 theorem drawsW_cost (index : Index) :
     (drawsW Security.Membership.uniformDraw index).QueryCostAtMost Rpm.permutationCallCost 0 := by
   unfold drawsW
@@ -90,6 +93,7 @@ theorem drawsT_cost (index : Index) :
 
 /-! ## The chain -/
 
+/-- `absorbAll` appends the words to the chain's pending ones. -/
 theorem absorbAll_eq (st : Bytes) (p xs : List E) : (⟨st, p⟩ : Chain).absorbAll xs = ⟨st, p ++ xs⟩ := by
   unfold Chain.absorbAll
   induction xs generalizing p with
@@ -104,12 +108,14 @@ section Chain
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
 
+/-- `Chain.initWith` hashes the label with Keccak-256 and starts the chain at the digest. -/
 theorem initWith_eq (lab : Bytes) :
     Chain.initWith π lab = (fun h ↦ (⟨KeccakHash.digestBytes h, []⟩ : Chain)) <$> KeccakHash.keccak256With π lab := by
   unfold Chain.initWith
   rw [map_eq_bind_pure_comp]
   rfl
 
+/-- `sampleWith` hashes the state and pending words; the digest gives the challenge and the state. -/
 theorem sampleWith_eq (chain : Chain) :
     chain.sampleWith π = (fun h ↦ (PcsUse.Chain.chalOfDigest h, (⟨KeccakHash.digestBytes h, []⟩ : Chain))) <$>
       KeccakHash.keccak256With π (chain.state ++ Membership.Soundness.pend chain.pending) := by
@@ -122,23 +128,27 @@ end Chain
 /-- A chain fresh from a draw: a 32-byte state, nothing pending. -/
 def freshChain (chain : Chain) : Prop := chain.state.length = 32 ∧ chain.pending = []
 
+/-- `Chain.initWith` always returns a fresh chain. -/
 theorem always_initWith (lab : Bytes) :
     Always (Chain.initWith Rpm.queryPermutation lab) freshChain := by
   rw [initWith_eq]
   exact PcsUse.always_map ((PcsUse.Chain.always_true _).mono fun h _ ↦
     ⟨KeccakHash.digestBytes_length h, rfl⟩)
 
+/-- `sampleWith` always leaves a fresh chain. -/
 theorem always_sampleWith (chain : Chain) :
     Always (chain.sampleWith Rpm.queryPermutation) fun p ↦ freshChain p.2 := by
   rw [sampleWith_eq]
   exact PcsUse.always_map ((PcsUse.Chain.always_true _).mono fun h _ ↦
     ⟨KeccakHash.digestBytes_length h, rfl⟩)
 
+/-- Initialising a chain on at most `n` label bytes costs at most `blocks n` permutation calls. -/
 theorem initWith_cost (lab : Bytes) {n : ℕ} (h : lab.length ≤ n) :
     (Chain.initWith Rpm.queryPermutation lab).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.VCalls.blocks n) := by
   rw [initWith_eq]
   exact cost_map _ (keccak_cost_le _ h)
 
+/-- Absorbing `xs` into a fresh chain and sampling costs at most `blocks n` permutation calls. -/
 theorem sampleWith_cost {chain : Chain} (hc : freshChain chain) (xs : List E) {n : ℕ} (h : 32 + 32 * xs.length ≤ n) :
     ((chain.absorbAll xs).sampleWith Rpm.queryPermutation).QueryCostAtMost Rpm.permutationCallCost
       (LeanPcs.VCalls.blocks n) := by
@@ -248,15 +258,18 @@ theorem frameS_cost (index : LeanPcs.Commitment) (choice : Security.Membership.C
 
 variable {ε : Type} (err : Fail → ε)
 
+/-- A commitment costs at most `commitCost shape`. -/
 theorem commitS_cost (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
     CostE (commitS Rpm.queryPermutation err shape w f) (commitCost shape) :=
   costE_someOr (PcsUse.commit_cost' shape w) _
 
+/-- An opening at a valid shape costs at most `openCost`. -/
 theorem proveS_cost {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs.Prover.Committed shape)
     (z : Vector E shape.n) (f : Fail) :
     CostE (proveS Rpm.queryPermutation err c z f) (openCost LeanVM.Prover.grindTries shape) :=
   costE_someOr (PcsUse.prove_cost' hv c z) _
 
+/-- `stageA` costs at most `3` on a well-formed statement. -/
 theorem stageA_cost (index : Index) {st : Statement} (hwf : st.wellFormed = true) (cells : Array K)
     (icom : LeanPcs.Commitment) (padding : List K) (wcom : LeanPcs.Commitment) :
     CostE (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom) 3 := by
@@ -272,6 +285,7 @@ theorem stageA_cost (index : Index) {st : Statement} (hwf : st.wellFormed = true
   · rw [← Nat.add_zero 0]
     exact costE_bind (costE_lift (drawsT_cost _)) fun _ ↦ costE_pure _ 0
 
+/-- `stageA` never fails and returns a fresh chain. -/
 theorem alwaysOk_stageA (index : Index) (st : Statement) (cells : Array K) (icom : LeanPcs.Commitment)
     (padding : List K) (wcom : LeanPcs.Commitment) :
     AlwaysOk (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom)
@@ -283,6 +297,7 @@ theorem alwaysOk_stageA (index : Index) (st : Statement) (cells : Array K) (icom
   · exact alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_pure hp
   · exact alwaysOk_throw _ _
 
+/-- `stageS` from a fresh chain costs at most `8`. -/
 theorem stageS_cost (index : Index) (hl : index.circuit.logRows = logRows) (st : Statement) (cells : Array K)
     (padding : List K) (icom wcom : LeanPcs.Commitment) {chain : Chain} (hc : freshChain chain)
     (tcom : LeanPcs.Commitment) :
@@ -363,6 +378,7 @@ theorem proofShape_proofAt (icom wcom tcom : LeanPcs.Commitment) (rev : List E) 
   obtain ⟨h1, h2, h3⟩ := h
   rcases hc with rfl | rfl | rfl <;> rw [claimBytes_length] <;> omega
 
+/-- `proveAll` never fails on the deployed rows, and its proof has the expected shape. -/
 theorem alwaysOk_proveAll (draw : UInt64 → ℕ → Rpm.Comp (List K)) (index : Index)
     (hl : index.circuit.logRows = logRows) (st : Statement) (cells : Array K) :
     AlwaysOk (proveAll Rpm.queryPermutation draw err index st cells) ProofShape := by

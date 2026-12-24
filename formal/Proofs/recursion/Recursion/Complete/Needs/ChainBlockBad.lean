@@ -42,6 +42,7 @@ open Classical in
 noncomputable def wAt (c : Circuit) (A : Bytes → Option Digest320) (r : Digest320) : Array K :=
   if h : ∃ w, UnderRoot c A r w then Classical.choose h else #[]
 
+/-- Under a root answered without collisions, `wAt` gives the witness. -/
 theorem wAt_eq {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis) (hv : c.witnessShape.Valid)
     {A : Bytes → Option Digest320} (hA : ShakeInj A) {r : Digest320} {w : Array K} (h : UnderRoot c A r w) :
     wAt c A r = w := by

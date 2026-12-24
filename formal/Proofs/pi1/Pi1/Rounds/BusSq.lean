@@ -285,9 +285,11 @@ theorem expandCh_alpha (ch : List E) :
   funext i
   fin_cases i <;> simp [expandCh, FlockSound.sqPt]
 
+/-- The fifth of the six expanded challenges is `β`, the second of the three. -/
 theorem expandCh_beta (ch : List E) : (expandCh ch).getD 4 0 = ch.getD 1 0 := by
   simp [expandCh]
 
+/-- The sixth of the six expanded challenges is `γ`, the third of the three. -/
 theorem expandCh_gamma (ch : List E) : (expandCh ch).getD 5 0 = ch.getD 2 0 := by
   simp [expandCh]
 

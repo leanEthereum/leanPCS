@@ -69,6 +69,7 @@ theorem bcList_set (program : Program) (reads : Array ℕ) (i x : ℕ) :
 theorem length_memList (memory : Array E) (reads : Array ℕ) : (memList memory reads).length = reads.size := by
   simp [memList]
 
+/-- `bcList` has one entry a read. -/
 theorem length_bcList (program : Program) (reads : Array ℕ) : (bcList program reads).length = reads.size := by
   simp [bcList]
 

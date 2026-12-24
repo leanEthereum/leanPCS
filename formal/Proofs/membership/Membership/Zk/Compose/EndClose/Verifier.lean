@@ -198,6 +198,7 @@ theorem embedE_sampleWith (ch : Chain) :
     Membership.Completeness.sampleWith_natural (fun {_} x ↦ hpGame x) hpGame_pure hpGame_bind]
   congr 1
 
+/-- The prover's `α` draw, embedded, is the verifier's chain on the label and `W`'s commitment. -/
 theorem embedE_alphaE_verifier (statement : Statement) (indexCom wCom : Commitment) :
     embedE (alphaE statement indexCom wCom) = hpGame (do
       let chain ← Chain.initWith hpPerm (label indexCom statement)
@@ -227,6 +228,7 @@ theorem hpId_sampleWith (H : Spec.Bytes → Id Digest320) (π : KeccakState → 
   rw [Membership.Completeness.sampleWith_natural (fun {_} x ↦ hpId H π x) (hpId_pure H π) (hpId_bind H π)]
   congr 1
 
+/-- Interpreting `initWith` over `H` and `π` is `initWith` over `π`. -/
 theorem hpId_initWith (H : Spec.Bytes → Id Digest320) (π : KeccakState → Id KeccakState) (label : Spec.Bytes) :
     hpId H π (Chain.initWith hpPerm label) = Chain.initWith π label := by
   rw [Membership.Completeness.initWith_natural (fun {_} x ↦ hpId H π x) (hpId_pure H π) (hpId_bind H π)]

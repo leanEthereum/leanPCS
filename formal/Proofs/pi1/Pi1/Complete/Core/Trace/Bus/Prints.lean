@@ -14,7 +14,6 @@ pushed and the pulled tuples' fingerprints, for every `β` and weights (`BusBala
 
 @[expose] public section
 
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Trace.Bus
 

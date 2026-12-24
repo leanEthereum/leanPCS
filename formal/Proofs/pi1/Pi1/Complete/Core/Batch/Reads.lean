@@ -33,6 +33,7 @@ def scalarsBytes (xs : List E) : Bytes := xs.flatMap scalarBytes
 theorem scalarsBytes_cons (x : E) (xs : List E) : scalarsBytes (x :: xs) = scalarBytes x ++ scalarsBytes xs := by
   simp [scalarsBytes]
 
+/-- Writing no bytes leaves the channel. -/
 theorem write_nil (c : KeccakChannel) : c.write [] = c := by
   simp [KeccakChannel.write]
 
@@ -66,11 +67,13 @@ theorem runC_nextScalars_R (g : KeccakState → KeccakState) {c : KeccakChannel}
     rw [this, pure_bind]
     simp only [runC_pure, write_write]
 
+/-- Sampling keeps a channel `Written`. -/
 theorem written_sample {c : KeccakChannel} (h : Written c) (g : KeccakState → KeccakState) :
     Written (Id.run (c.sampleWith (permOf g))).2 := by
   rw [sampleWith_eq]
   exact h
 
+/-- Sampling leaves the stream. -/
 theorem stream_sample (c : KeccakChannel) (g : KeccakState → KeccakState) :
     (Id.run (c.sampleWith (permOf g))).2.stream = c.stream := by
   rw [sampleWith_eq]

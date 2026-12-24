@@ -88,17 +88,21 @@ def unused (r : ℕ) : LeafBlock τ where
   push _ := []
   pull _ := []
 
+/-- A pair block's pushes are `push` on its `2^r` rows. -/
 theorem pushes_pair (r : ℕ) (push pull : ℕ → τ) :
     (pair r push pull).pushes = (List.range (2 ^ r)).map push :=
   List.map_eq_flatMap.symm
 
+/-- A pair block's pulls are `pull` on its `2^r` rows. -/
 theorem pulls_pair (r : ℕ) (push pull : ℕ → τ) :
     (pair r push pull).pulls = (List.range (2 ^ r)).map pull :=
   List.map_eq_flatMap.symm
 
+/-- An unused block has no pushes. -/
 theorem pushes_unused (r : ℕ) : (unused r : LeafBlock τ).pushes = [] := by
   simp [pushes, unused]
 
+/-- An unused block has no pulls. -/
 theorem pulls_unused (r : ℕ) : (unused r : LeafBlock τ).pulls = [] := by
   simp [pulls, unused]
 

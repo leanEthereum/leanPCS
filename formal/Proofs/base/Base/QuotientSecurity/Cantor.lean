@@ -28,24 +28,29 @@ variable {F : Type*} [Field F] [CharP F 2]
 /-- `S(x) = x^2 + x`. -/
 def sq (x : F) : F := x * x + x
 
+/-- `sq` is additive. -/
 theorem sq_add (x y : F) : sq (x + y) = sq x + sq y := by
   have two : (2 : F) = 0 := CharTwo.two_eq_zero
   unfold sq
   linear_combination (x * y) * two
 
+/-- `sq 0 = 0`. -/
 theorem sq_zero : sq (0 : F) = 0 := by simp [sq]
 
+/-- Iterates of `sq` fix `0`. -/
 theorem sq_iterate_zero (k : ℕ) : sq^[k] (0 : F) = 0 := by
   induction k with
   | zero => rfl
   | succ k ih => rw [Function.iterate_succ_apply, sq_zero, ih]
 
+/-- Iterates of `sq` are additive. -/
 theorem sq_iterate_add (k : ℕ) (x y : F) : sq^[k] (x + y) = sq^[k] x + sq^[k] y := by
   induction k generalizing x y with
   | zero => rfl
   | succ k ih => rw [Function.iterate_succ_apply, Function.iterate_succ_apply,
       Function.iterate_succ_apply, sq_add, ih]
 
+/-- Iterates of `sq` commute with finite sums. -/
 theorem sq_iterate_sum {ι : Type*} (s : Finset ι) (f : ι → F) (k : ℕ) :
     sq^[k] (∑ i ∈ s, f i) = ∑ i ∈ s, sq^[k] (f i) := by
   classical
@@ -136,6 +141,7 @@ noncomputable def digitPoly : ℕ → F[X]
   | 0 => X
   | k + 1 => (X ^ 2 + X).comp (digitPoly k)
 
+/-- `digitPoly k` evaluates to `sq` applied `k` times. -/
 theorem digitPoly_eval (k : ℕ) (t : F) : (digitPoly k).eval t = sq^[k] t := by
   induction k generalizing t with
   | zero => simp [digitPoly]
@@ -147,6 +153,7 @@ theorem digitPoly_eval (k : ℕ) (t : F) : (digitPoly k).eval t = sq^[k] t := by
 noncomputable def tablePoly {m : ℕ} (c : (Fin m → Bool) → F) : F[X] :=
   ∑ b, C (c b) * ∏ k : Fin m, (if b k then digitPoly (k : ℕ) else 1)
 
+/-- A table's polynomial at `t` is the table's digit expansion at the digits of `t`. -/
 theorem tablePoly_eval {m : ℕ} (c : (Fin m → Bool) → F) (t : F) :
     (tablePoly c).eval t = digitsEval c (fun k => sq^[(k : ℕ)] t) := by
   unfold tablePoly digitsEval

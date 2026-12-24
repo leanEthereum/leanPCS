@@ -13,7 +13,6 @@ placed table's active rows are the tuples of the run's rows, in another order (`
 
 @[expose] public section
 
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Trace.Bus
 
@@ -102,7 +101,7 @@ theorem foldl_set_not_mem (q : ℕ) :
   | (p, k) :: L, a, h => by
     simp only [List.map_cons, List.mem_cons, not_or] at h
     rw [List.foldl_cons, foldl_set_not_mem q L _ h.2]
-    simp [Array.getD_eq_getD_getElem?, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds, Ne.symm h.1]
+    simp [Array.getD_eq_getD_getElem?, Array.set!_eq_setIfInBounds, Ne.symm h.1]
 
 /-- An entry a pair names, once, holds its value. -/
 theorem foldl_set_mem (q k : ℕ) :
@@ -115,7 +114,7 @@ theorem foldl_set_mem (q k : ℕ) :
     rcases List.mem_cons.mp h with h | h
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
       rw [foldl_set_not_mem q L _ hn.1]
-      simp [Array.getD_eq_getD_getElem?, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds, hq]
+      simp [Array.getD_eq_getD_getElem?, Array.set!_eq_setIfInBounds, hq]
     · exact foldl_set_mem q k L _ hn.2 h (by simp [hq])
 
 /-- **`rowAt` names the `k`-th active position's row `k`**. -/

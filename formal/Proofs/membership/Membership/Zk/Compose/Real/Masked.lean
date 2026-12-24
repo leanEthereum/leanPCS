@@ -109,6 +109,7 @@ theorem prefixWith_natural (witness : Witness) :
       prefixWith (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c)) witness := by
   simp only [prefixWith, hbind, hpure, LeanPcs.Prover.commitH_natural φ hpure hbind]
 
+/-- `alphaWith` commutes with a monad morphism applied to the permutation. -/
 theorem alphaWith_natural (statement : Statement) (indexCom wCom : Commitment) :
     φ (alphaWith π statement indexCom wCom) = alphaWith (fun x ↦ φ (π x)) statement indexCom wCom := by
   simp only [alphaWith, hbind, Membership.Completeness.initWith_natural φ hpure hbind,
@@ -166,6 +167,7 @@ def orFalse {m : Type → Type} [Monad m] (d : Option Proof → m Bool) : Option
   | none => pure false
   | some p => d p
 
+/-- `orFalse` of the decision that is always `false` is always `false`. -/
 theorem orFalse_false {m : Type → Type} [Monad m] : orFalse (m := m) (fun _ ↦ pure false) = fun _ ↦ pure false := by
   funext r
   rcases r with _ | p <;> rfl

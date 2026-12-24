@@ -21,7 +21,6 @@ public import Pi1.Complete.Core.Rel.AtT.Chunks
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Finset Polynomial QuotientSecurity
 

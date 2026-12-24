@@ -15,7 +15,6 @@ by `1, y, y²`). At the digits of `x` it is the column's polynomial at `x` (`AtT
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Finset
 

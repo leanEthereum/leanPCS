@@ -66,6 +66,7 @@ theorem hitRound_append (done : Done) (msg : UMsg) (fs y : List E) (h : HitRound
     rw [List.getD_append_right _ _ _ _ (by omega), List.take_append, List.take_of_length_le (by omega)] at hm
     exact hm
 
+/-- A state turned true by further challenges has one of them in its bad set. -/
 theorem state_extend {done : Done} {msg : UMsg} {fs : List E} {y : List E}
     (hn : ¬ stateOfK F B qf (done ++ [(msg, fs)])) (h : stateOfK F B qf (done ++ [(msg, fs ++ y)])) :
     ∃ i < y.length, y.getD i 0 ∈ B qf done msg (fs ++ y.take i) := by
@@ -78,6 +79,7 @@ theorem state_extend {done : Done} {msg : UMsg} {fs : List E} {y : List E}
   · exact absurd (hitInK_of_round B qf done msg fs h) hn.2
   · exact h
 
+/-- A round with no challenge cannot turn the state true. -/
 theorem state_of_empty {done : Done} {msg : UMsg} (h : stateOfK F B qf (done ++ [(msg, [])])) :
     stateOfK F B qf done := by
   rcases h with h | h
@@ -142,16 +144,19 @@ noncomputable def uniErrK4 (j : ℕ) : ℝ≥0∞ :=
     ((I.nRel - 1 + (3 - 1) : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) + ((30 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
   else if j < 30 + κ + np then BR.errPair else BR.errLast
 
+/-- Except after `C2`'s round, `uniSK4` is `uniSK3` on the opened transcript `opT`. -/
 theorem uniSK4_ne (s : St) (q : Op Stk) (h : q.length ≠ 29 + κ) :
     uniSK4 hT I BR s q = uniSK3 (kFlockRbr3 F hT κ) I BR s (opT κ q) := by
   unfold uniSK4
   rw [ite_eq_right h]
 
+/-- Except at rounds `0` and `28 + κ`, `uniPreK4` is `uniSK4`. -/
 theorem uniPreK4_ne (s : St) (p : Op Stk) (m : Option Stk × List E) (h0 : p.length ≠ 0)
     (h1 : p.length ≠ 28 + κ) : uniPreK4 hT I BR s p m = uniSK4 hT I BR s p := by
   unfold uniPreK4
   rw [ite_eq_right h0, ite_eq_right h1]
 
+/-- Past `28 + κ` rounds, appending a round keeps `vFrontO`. -/
 theorem vFrontO_append (p : Op Stk) (x : (Option Stk × List E) × List E) (h : 28 + κ ≤ p.length) :
     vFrontO κ (p ++ [x]) = vFrontO κ p := by
   have hr : rd (p ++ [x]) 0 = rd p 0 := rd_append_lt _ _ 0 (by omega)
@@ -290,11 +295,13 @@ theorem uniSoundK4_batch (j : ℕ) (h1 : 30 + κ ≤ j) (h2 : j ≤ 30 + κ + np
   rw [hif] at h
   simpa [uniPostK3] using h
 
+/-- Every bad set size of `dBound3K` after round `0` is at most `15`. -/
 theorem dBound3K_le_15 (j i : ℕ) (hj : j ≠ 0) : dBound3K κ j i ≤ 15 := by
   unfold dBound3K
   rw [ite_eq_right hj]
   exact KF.dBoundK_le κ j i
 
+/-- The last round of a fitting transcript fits the last round's specification. -/
 theorem doneFits_last : ∀ (rs : List Compose.RoundSpec) (r : Compose.RoundSpec) (d : Done) (x : UMsg × List E),
     DoneFits (rs ++ [r]) (d ++ [x]) → x.1.Fits r ∧ x.2.length = r.ns + 1
   | [], r, [], x, h => ⟨h.1, h.2.1⟩

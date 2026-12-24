@@ -25,6 +25,7 @@ theorem blocksOf_succ (trace : Trace) (n : ℕ) :
   unfold blocksOf
   rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
+/-- `n` blocks have `2048 * n` words. -/
 theorem blocksOf_size (trace : Trace) : ∀ n, (blocksOf trace n).size = 2048 * n
   | 0 => rfl
   | n + 1 => by

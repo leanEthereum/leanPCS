@@ -51,10 +51,13 @@ def cantorBasis (h : CantorOK) : CantorBasis E extBasis where
 /-- **The point of position `i`** in `E`. -/
 def omega (i : Nat) : E := kE (point i)
 
+/-- `kE` is additive. -/
 theorem kE_add (a b : K) : kE (a + b) = kE a + kE b := map_add ofKHom a b
 
+/-- `kE` maps `0` to `0`. -/
 theorem kE_zero : kE 0 = 0 := map_zero ofKHom
 
+/-- Bit `k` of `i` is set iff `i / 2^k` is odd. -/
 theorem testBit_iff (i k : Nat) : i.testBit k = true ↔ i / 2 ^ k % 2 = 1 := by
   rw [Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_iff]
 
@@ -83,6 +86,7 @@ theorem omega_eq (h : CantorOK) (i : Nat) : omega i = Heap.omega (cantorBasis h)
   rw [Multiset.range, Multiset.map_coe, Multiset.sum_coe]
   rfl
 
+/-- The point `ω_0` is `0`. -/
 theorem omega_zero : omega 0 = 0 := by
   unfold omega point
   suffices ∀ (l : List Nat) (acc : K),
@@ -128,6 +132,7 @@ theorem digits_eq (t : E) (m : Nat) : digits t m = ((List.range (m + 1)).map fun
     simp only [List.getElem_toArray, List.getElem_map, List.getElem_range, List.size_toArray, List.length_map,
       List.length_range, Nat.add_sub_cancel]
 
+/-- `digits t m` has `m + 1` entries. -/
 theorem digits_size (t : E) (m : Nat) : (digits t m).size = m + 1 := by
   rw [digits_eq]; simp
 

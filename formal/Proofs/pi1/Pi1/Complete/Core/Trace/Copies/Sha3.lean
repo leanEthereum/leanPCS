@@ -35,6 +35,7 @@ theorem stateOfCells_cellsOfState (s : KeccakState) : stateOfCells (cellsOfState
     simp [stateOfCells, cellsOfState, laneCell, sha3CellLanes, LeanVM.Semantics.Keccak.lane, Array.getD_eq_getD_getElem?, stateCells,
       ha]
 
+/-- `stateLanes` has `25` lanes. -/
 theorem length_stateLanes (cells : List E) : (stateLanes cells).length = 25 := by simp [stateLanes]
 
 /-- A lane of `stateLanes`. -/
@@ -50,6 +51,7 @@ theorem readWords_map_fst {env : TraceEnv} {κ : ℕ} (h : MemIndexed env κ) {a
   rw [hr, Option.some.injEq, Prod.mk.injEq] at h1
   rw [h1.1]; exact h2
 
+/-- A successful `mapM` in `Option` keeps the length. -/
 theorem length_mapM_option {α β : Type} (f : α → Option β) : ∀ (l : List α) (r : List β),
     l.mapM f = some r → r.length = l.length
   | [], r, h => by

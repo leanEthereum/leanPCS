@@ -44,6 +44,7 @@ theorem choices_facts {L : ℕ → ℕ} (hL : ListBound S L) (H : RateEvals) (k 
     obtain ⟨hf, hn⟩ := candsOf_facts hv H cm.root
     exact ⟨hf.image _, (Set.ncard_image_le hf).trans (hn.trans hl)⟩
 
+/-- Each `choiceList` set is finite, with at most `L` of its round elements. -/
 theorem forall₂_choiceList {L : ℕ → ℕ} (hL : ListBound S L) (H : RateEvals) (xs : List Bytes) :
     List.Forall₂ (fun C n ↦ C.Finite ∧ C.ncard ≤ n) (S.choiceList H xs) ((List.range xs.length).map L) := by
   rw [List.forall₂_iff_get]

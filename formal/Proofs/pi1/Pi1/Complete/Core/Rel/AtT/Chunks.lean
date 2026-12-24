@@ -20,7 +20,6 @@ which is what the verifier's chunk terms state at `t` (`quotientTermsE`: chunk `
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Finset Polynomial QuotientSecurity
 
@@ -44,6 +43,7 @@ noncomputable def chunksAt : List ℕ → (ℕ → E) → E → E
   | [], _, _ => 0
   | e :: rest, f, x => (nov 0 e f).eval x + QuotientSecurity.sq^[e] x * chunksAt rest (fun a ↦ f (2 ^ e + a)) x
 
+/-- `chunksPoly L f` at `x` is `chunksAt L f x`. -/
 theorem chunksPoly_eval : ∀ (L : List ℕ) (f : ℕ → E) (x : E), (chunksPoly L f).eval x = chunksAt L f x
   | [], _, _ => by simp [chunksPoly, chunksAt]
   | e :: rest, f, x => by
@@ -72,7 +72,7 @@ theorem quotientTerms_fold (st : Stacks) (column : ℕ → Column) (w : List E) 
     have hval : termValue st (term (column k) (w.take e) acc.2) = acc.2 * val k := by
       rw [← h0]
       unfold termValue term
-      cases column k <;> simp [mul_assoc]
+      cases column k <;> simp
     rw [chunkValues, Array.toList_push, List.map_append, List.sum_append, List.map_singleton, List.sum_singleton,
       hval, add_assoc]
 

@@ -25,10 +25,13 @@ noncomputable def novE (m : Nat) (a : Array E) : E[X] := nov 0 m fun j ↦ a.get
 /-- **The novel-basis polynomial** of `2^m` coefficients in `K`, over `E`. -/
 noncomputable def novK (m : Nat) (a : Array K) : E[X] := nov 0 m fun j ↦ ofK (a.getD j 0)
 
+/-- A novel-basis polynomial over `E` on `2^m` coefficients has degree below `2^m`. -/
 theorem natDegree_novE (m : Nat) (a : Array E) : (novE m a).natDegree < 2 ^ m := natDegree_nov_lt m _
 
+/-- A novel-basis polynomial over `K` on `2^m` coefficients has degree below `2^m`. -/
 theorem natDegree_novK (m : Nat) (a : Array K) : (novK m a).natDegree < 2 ^ m := natDegree_nov_lt m _
 
+/-- The point `ω_i` is the image of the `K` point `point i`. -/
 theorem omega_eq_ofK (i : Nat) : omega i = ofK (Spec.Membership.point i) := by
   rw [membership_point_eq]; rfl
 
@@ -95,6 +98,7 @@ theorem poly_ext_omega {m : Nat} (hm : m ≤ extBasis) {p q : E[X]} (hp : p.natD
 
 /-! ## `W`'s polynomial -/
 
+/-- Padding an array to its own size leaves it unchanged. -/
 theorem padTo_eq_self {M : Type} [Zero M] (a : Array M) {n : Nat} (h : a.size = n) : Membership.padTo a n = a := by
   subst h
   refine Array.ext (by simp [Membership.padTo]) fun i h1 h2 ↦ ?_

@@ -41,6 +41,7 @@ theorem portValue_claimHash (i : Nat) : L.portValue roots (.claimHash i) =
     ⟨[(Coeff.one, 4 + 5 * i), (Coeff.e yE, 4 + 5 * i + 1), (Coeff.e (yE * yE), 4 + 5 * i + 2),
       (Coeff.gammaPow 1, 4 + 5 * i + 3), (⟨yE, 1⟩, 4 + 5 * i + 4)], none⟩ := rfl
 
+/-- The statement port's fingerprint is its public term's value when its limbs are right. -/
 theorem fp_statement (hs : (L.ports.getD J default).source = .statement)
     (h : ∀ l < 4, at! scalars.toArray l = kE (portLimb L w J l)) :
     (portFormula (List.range (L.ports.getD J default).source.limbs)).eval (fun x ↦ kE (portLimb L w J x)) gammas =
@@ -48,6 +49,7 @@ theorem fp_statement (hs : (L.ports.getD J default).source = .statement)
   rw [hs, show Layout.Source.statement.limbs = 4 from rfl, portFormula_four, portValue_statement, formula_linear_eval,
     lin4_eval, lin4_eval, h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide)]
 
+/-- A claim hash port's fingerprint is its public term's value when its limbs are right. -/
 theorem fp_claimHash {i : Nat} (hs : (L.ports.getD J default).source = .claimHash i)
     (h : ∀ l < 5, at! scalars.toArray (4 + 5 * i + l) = kE (portLimb L w J l)) :
     (portFormula (List.range (L.ports.getD J default).source.limbs)).eval (fun x ↦ kE (portLimb L w J x)) gammas =
@@ -57,6 +59,7 @@ theorem fp_claimHash {i : Nat} (hs : (L.ports.getD J default).source = .claimHas
     ← h 3 (by decide), ← h 4 (by decide)]
   rfl
 
+/-- A zero or padding port's fingerprint is its public value when its limbs are zero. -/
 theorem fp_zero (hs : (L.ports.getD J default).source = .zero ∨ (L.ports.getD J default).source = .pad)
     (h : ∀ l < 3, portLimb L w J l = 0) :
     (portFormula (List.range (L.ports.getD J default).source.limbs)).eval (fun x ↦ kE (portLimb L w J x)) gammas =

@@ -129,6 +129,7 @@ theorem bSum_subsetSumsF (d : ℕ → K) : ∀ (m : ℕ) (a : ℕ → K),
 
 /-! ## Subset sums, on arrays -/
 
+/-- In bounds, `getD` of `Array.ofFn f` is `f`. -/
 theorem getD_ofFn {n : ℕ} (f : Fin n → K) {p : ℕ} (hp : p < n) : (Array.ofFn f).getD p 0 = f ⟨p, hp⟩ := by
   simp [Array.getD_eq_getD_getElem?, hp]
 
@@ -162,6 +163,7 @@ theorem subsetSums_getD (a : Array K) : ∀ (m p : ℕ), p < a.size →
 
 /-! ## The points -/
 
+/-- The statement's basis `beta` is `betaExt`. -/
 theorem beta_eq : Spec.Membership.beta = betaExt := by decide +kernel
 
 /-- **Membership's points are π2's.** -/
@@ -175,6 +177,7 @@ theorem membership_point_eq (n : ℕ) : Spec.Membership.point n = point n := by
 
 /-! ## The setup's words -/
 
+/-- The setup's shape has `logN` variables. -/
 theorem setupShape_n {c : Circuit} (h16 : minLogStack ≤ c.logN) : c.setupShape.n = c.logN := by
   show max c.logN minLogStack = c.logN
   exact max_eq_left h16

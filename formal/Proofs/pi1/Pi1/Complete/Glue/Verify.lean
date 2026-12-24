@@ -14,7 +14,6 @@ openings with a zero terminal; every value it requires zero is zero, so it accep
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Glue
 

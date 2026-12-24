@@ -31,6 +31,7 @@ open UniStatement UniSound LeanVM.Parameters Finset
 
 /-! ## Characteristic two -/
 
+/-- `2 = 0` in `E`. -/
 theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
 
 /-! ## Powers -/
@@ -43,6 +44,7 @@ theorem sqn_eq : ∀ (x : E) (k : ℕ), sqn x k = x ^ 2 ^ k
 
 /-! ## Words -/
 
+/-- The code's generator `gen` is `g` seen in `E`. -/
 theorem gen_eq : gen = ofK g := by
   rw [gen, eK_eq]
   rfl

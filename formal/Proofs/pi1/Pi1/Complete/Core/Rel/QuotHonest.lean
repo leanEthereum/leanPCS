@@ -19,8 +19,6 @@ The parts `constraintParts` makes (`AtT.partOf`) at `c2Of`'s columns (`colsOfT`)
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -127,7 +125,7 @@ theorem partOf_copies_mem {shape : Spec.Pi1.Shape} {gamma p : E} {table : Spec.K
   unfold partOf at hx
   by_cases hs : table.opcode = Spec.KeccakVm.opSha3
   · have hj : table.opcode ≠ Spec.KeccakVm.opJump := by rw [hs]; decide
-    simp only [hj, hs, ↓reduceIte] at hx
+    simp only [hs, ↓reduceIte] at hx
     exact mem_copiesFrom gamma _ _ x hx
   · by_cases hj : table.opcode = Spec.KeccakVm.opJump <;> simp [hj, hs, jump_ne_sha3] at hx
 
@@ -136,7 +134,7 @@ theorem partOf_copies_ne {shape : Spec.Pi1.Shape} {gamma p : E} {table : Spec.Ke
     (partOf shape gamma table p).copies ≠ [] := by
   unfold partOf
   have hj : table.opcode ≠ Spec.KeccakVm.opJump := by rw [hs]; decide
-  simp only [hj, hs, ↓reduceIte, hcols]
+  simp only [hs, ↓reduceIte, hcols]
   exact copiesFrom_ne_nil gamma _ _ sha3_slot
 
 /-- **The part's count covers its numerator's degrees** (and is bounded). -/
@@ -161,7 +159,7 @@ theorem partOf_count (shape : Spec.Pi1.Shape) (gamma p : E) (table : Spec.Keccak
       IsEmpty.forall_iff, true_implies]
     exact ⟨by omega, by omega, trivial, by omega⟩
   · by_cases hs : table.opcode = Spec.KeccakVm.opSha3
-    · simp only [hj, hs, sha3_ne_jump, ↓reduceIte, Option.isSome_none, Bool.false_eq_true, IsEmpty.forall_iff,
+    · simp only [hs, sha3_ne_jump, ↓reduceIte, Option.isSome_none, Bool.false_eq_true, IsEmpty.forall_iff,
         true_and]
       split_ifs with he
       · refine ⟨by omega, fun h ↦ absurd (List.isEmpty_iff.mp he) h, by omega⟩
@@ -355,7 +353,7 @@ theorem honest_part_exact {trace : Trace} {program : Spec.KeccakVm.Program} {pub
   unfold numPart
   rw [hpt, hcols, hinvT]
   by_cases hs : table.opcode = Spec.KeccakVm.opSha3
-  · rw [if_pos hs]
+  · rw [ite_eq_left hs]
     have hsc : table.columns = Spec.KeccakVm.sha3Columns := by
       rw [table_columns_of ht _ hs]; rfl
     have hz : (trace.tables.getD table.opcode #[]).size = Spec.KeccakVm.sha3Columns.length := by
@@ -369,7 +367,7 @@ theorem honest_part_exact {trace : Trace} {program : Spec.KeccakVm.Program} {pub
         rw [hs]
         rw [hpr, hs] at hi
         exact (copy_row hF hsc hi hx).2)
-  · rw [if_neg hs]
+  · rw [ite_eq_right hs]
     exact constraintPart_exact _ _ _ _ (partOf_copies_nil hs) hr hc hidx hdegC hJ hjumpRow hinvRow
 
 /-! ## The counts -/
@@ -412,9 +410,9 @@ theorem partOf_count_eq {shape : Spec.Pi1.Shape} {gamma p : E} {table : Spec.Kec
     have hne := partOf_copies_ne (shape := shape) (gamma := gamma) (p := p) hs hsc
     unfold partOf countTerm at *
     have hj : table.opcode ≠ Spec.KeccakVm.opJump := by rw [hs]; decide
-    simp only [hj, hs, sha3_ne_jump, ↓reduceIte] at hne ⊢
+    simp only [hs, sha3_ne_jump, ↓reduceIte] at hne ⊢
     simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
-    rw [if_neg (by simpa using hne)]
+    rw [ite_eq_right (by simpa using hne)]
   · unfold partOf countTerm
     by_cases hj : table.opcode = Spec.KeccakVm.opJump
     · simp only [hj, jump_ne_sha3, ↓reduceIte, Option.isSome_some, List.isEmpty_nil]
@@ -431,7 +429,7 @@ theorem constraintCount_step (shape : Spec.Pi1.Shape) (acc : ℕ) (t : Spec.Kecc
   by_cases hj : t.opcode = Spec.KeccakVm.opJump
   · simp only [hj, jump_ne_sha3, ↓reduceIte]; omega
   · by_cases hs : t.opcode = Spec.KeccakVm.opSha3
-    · simp only [hj, hs, sha3_ne_jump, ↓reduceIte]; omega
+    · simp only [hs, sha3_ne_jump, ↓reduceIte]; omega
     · simp only [hj, hs, ↓reduceIte]
 
 theorem foldl_countTerm (shape : Spec.Pi1.Shape) : ∀ (l : List Spec.KeccakVm.Table) (acc : ℕ),
@@ -601,7 +599,7 @@ theorem constraint_exact {trace : Trace} {program : Spec.KeccakVm.Program} {publ
 theorem tableNovel_getD (trace : Trace) {t : ℕ} (ht : t < Spec.KeccakVm.nTables) :
     ((Array.range Spec.KeccakVm.nTables).map fun t ↦
       (trace.tables.getD t #[]).map (novelK (trace.shape.heights.getD t 0))).getD t #[] = colsOfT trace t := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, if_pos ht]
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, ite_eq_left ht]
   rfl
 
 /-- `c2Of`'s `inverses` at table `t` is `invOfT`. -/
@@ -611,7 +609,7 @@ theorem inverses_getD (trace : Trace) {t : ℕ} (ht : t < Spec.KeccakVm.nTables)
       let counters := (Spec.KeccakVm.tables.getD t default).countColumns
       novelK r (Array.ofFn (n := 2 ^ r) fun i ↦ (counters.foldl (fun acc c ↦ acc * trace.cell t c i.val) 1)⁻¹)).getD
         t #[] = invOfT trace t := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, if_pos ht]
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, ite_eq_left ht]
   rfl
 
 /-- Every part's table is one of the six. -/
@@ -691,7 +689,7 @@ end
 /-- info: 'Pi1.Complete.Core.QuotHonest.copy_row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.copy_row
 
-/-- info: 'Pi1.Complete.Core.QuotHonest.deployed_shape_facts' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Pi1.Complete.Core.QuotHonest.deployed_shape_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.deployed_shape_facts
 
 /-- info: 'Pi1.Complete.Core.QuotHonest.constraint_exact_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/

@@ -174,6 +174,7 @@ theorem blockFinish_fields {spec : VerifierSpec} {head : Head} {theta : E} {tl :
   obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨hq, rfl, rfl⟩
 
+/-- A claim from `quotientOpt` has nonzero `quotientAll` and is `quotientPure`. -/
 theorem quotientOpt_some {w : Array E} {alpha t sigmaT den cDen : E} {num1 : E → E → E → E → E} {q : Spec.Pi2.Claim}
     (h : quotientOpt w alpha t sigmaT den cDen num1 = some q) :
     quotientAll w alpha t sigmaT den cDen ≠ 0 ∧ q = quotientPure w alpha t sigmaT den cDen num1 := by

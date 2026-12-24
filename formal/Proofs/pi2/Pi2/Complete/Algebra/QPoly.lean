@@ -20,10 +20,12 @@ open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.N
 /-- **The setup's polynomial**, `σ`'s: the multilinear extension of the setup's words read at `t`'s digits. -/
 noncomputable def sigmaPoly (c : Circuit) : E[X] := mlePoly c.logN (tableOf (setupWords c).toList)
 
+/-- `σ`'s polynomial takes the value `ω_(σ(i))` at `ω_i`. -/
 theorem sigmaPoly_eval_omega {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis) {i : Nat}
     (hi : i < 2 ^ c.logN) : (sigmaPoly c).eval (omega i) = omega (c.sigma.getD i 0) :=
   sigmaPolyOf_eval_omega ⟨c, default, [], []⟩ h16 h36 hi
 
+/-- `σ`'s polynomial has degree below `2^logN`. -/
 theorem natDegree_sigmaPoly_lt (c : Circuit) : (sigmaPoly c).natDegree < 2 ^ c.logN := natDegree_mlePoly_lt _ _
 
 /-- **`σ`'s novel coefficients** are the setup's polynomial. -/

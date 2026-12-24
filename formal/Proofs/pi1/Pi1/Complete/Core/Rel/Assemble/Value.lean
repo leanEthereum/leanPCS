@@ -16,7 +16,6 @@ on (it holds and fits). With R3's coefficient identity this is R8's `hvalue`.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble
 

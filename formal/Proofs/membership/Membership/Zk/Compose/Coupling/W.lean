@@ -274,6 +274,7 @@ theorem wTable_congr {n : Nat} (hn : hRun ≤ 2 ^ (inLane n - 1)) (data : Array 
     | (refine hA _ hlane ?_ _ (by assumption); simp_all [wLaneMasked, partnerMasked])
     | (refine hB _ hlane (by omega) ?_ _ ?_ <;> simp_all [partnerMasked])
 
+/-- Entry `x` of `runAt v pos count` is `v` at `pos x`. -/
 theorem runAt_getD {N : Nat} (v : Vector K N) (pos : Nat → Nat) {count x : Nat} (hx : x < count) :
     (runAt v pos count).toArray.getD x 0 = v.toArray.getD (pos x) 0 := by
   simp [runAt, Array.getD_eq_getD_getElem?, hx]

@@ -74,21 +74,25 @@ theorem cost_bind_always {α β : Type} :
         have := hc.1; omega]
       exact h⟩
 
+/-- A bind's calls are at most the sum of its two parts'. -/
 theorem cost_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b : ℕ}
     (hc : c.QueryCostAtMost Rpm.permutationCallCost a)
     (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost b) :
     (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b) :=
   PcsUse.queryCostAtMost_bind _ hc hf
 
+/-- `pure` makes no call. -/
 theorem cost_pure {α : Type} (x : α) (a : ℕ) :
     (pure x : Rpm.Comp α).QueryCostAtMost Rpm.permutationCallCost a := trivial
 
+/-- Mapping a computation keeps its bound on calls. -/
 theorem cost_map {α β : Type} {c : Rpm.Comp α} (g : α → β) {a : ℕ}
     (hc : c.QueryCostAtMost Rpm.permutationCallCost a) :
     (g <$> c).QueryCostAtMost Rpm.permutationCallCost a := by
   rw [map_eq_bind_pure_comp, ← Nat.add_zero a]
   exact cost_bind hc fun _ ↦ cost_pure _ 0
 
+/-- A bound on calls can be raised. -/
 theorem cost_mono {α : Type} {c : Rpm.Comp α} {a b : ℕ}
     (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (h : a ≤ b) :
     c.QueryCostAtMost Rpm.permutationCallCost b :=
@@ -164,15 +168,18 @@ def prevOf (H : Evals) (st : Bytes) : Option (Bytes × Digest320) :=
 /-- **A state used before it is drawn.** -/
 def stateBad : BadSet := fun H m d ↦ (∃ p ∈ H, p.1.take 32 = stateOf d) ∨ m.take 32 = stateOf d
 
+/-- The count of `p ∨ q` is at most the counts of `p` and of `q` added. -/
 theorem card_filter_or {α : Type} [Fintype α] [DecidableEq α] (p q : α → Prop) [DecidablePred p] [DecidablePred q] :
     (Finset.univ.filter fun a ↦ p a ∨ q a).card ≤ (Finset.univ.filter p).card + (Finset.univ.filter q).card := by
   rw [Finset.filter_or]
   exact Finset.card_union_le _ _
 
+/-- A stronger predicate is satisfied by no more elements. -/
 theorem card_filter_mono {α : Type} [Fintype α] {p q : α → Prop} [DecidablePred p] [DecidablePred q]
     (h : ∀ a, p a → q a) : (Finset.univ.filter p).card ≤ (Finset.univ.filter q).card :=
   Finset.card_le_card fun a ha ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, h a (Finset.mem_filter.mp ha).2⟩
 
+/-- A predicate that never holds is satisfied by no element. -/
 theorem card_filter_false {α : Type} [Fintype α] {p : α → Prop} [DecidablePred p] (h : ∀ a, ¬ p a) :
     (Finset.univ.filter p).card = 0 :=
   Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr fun a _ ↦ h a)
@@ -197,6 +204,7 @@ theorem take_stateOf (d : Digest320) : (stateOf d).take 8 = KeccakHash.wordBytes
   simp only [Vector.toList_mk, List.flatMap_cons]
   exact List.take_left' (PcsUse.length_wordBytes _)
 
+/-- A chain state has 32 bytes. -/
 theorem length_stateOf (d : Digest320) : (stateOf d).length = 32 := KeccakHash.digestBytes_length _
 
 /-- **The answers of one challenge**: at most `2^128`, their first and last words free. -/
@@ -238,6 +246,7 @@ theorem card_stateOf_eq_le (s : Bytes) : (Finset.univ.filter fun d : Digest320 �
     rw [h0, Finset.card_empty]
     exact Nat.zero_le _
 
+/-- At most `(H.length + 1) * 2^64` answers give a state used before. -/
 theorem card_stateBad_le (H : Evals) (m : Bytes) :
     (Finset.univ.filter (stateBad H m)).card ≤ (H.length + 1) * 2 ^ 64 := by
   let S : List Bytes := m.take 32 :: H.map fun p ↦ p.1.take 32
@@ -263,11 +272,13 @@ open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanVM (PermutationTranscript)
 open LeanPcs (Digest320)
+/-- `FreshBad` is monotone in the bad set. -/
 theorem freshBad_mono {B B' : BadSet} (h : ∀ L m d, B L m d → B' L m d) {T : PermutationTranscript}
     (hB : FreshBad B T) : FreshBad B' T := by
   obtain ⟨t, ht, m, d, hd, h'⟩ := hB
   refine ⟨t, ht, m, d, hd, h'.imp (fun h'' ↦ ⟨h''.1, h _ _ _ h''.2⟩) id⟩
 
+/-- A fresh bad answer in a prefix of a transcript is one in the transcript. -/
 theorem freshBad_of_take {B : BadSet} {T : PermutationTranscript} {j : ℕ} (hB : FreshBad B (T.take j)) :
     FreshBad B T := by
   obtain ⟨t, ht, m, d, hd, h'⟩ := hB

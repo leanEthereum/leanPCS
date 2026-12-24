@@ -44,6 +44,7 @@ variable {κ : ℕ}
 
 /-! ## The transcript's shape -/
 
+/-- A fitting transcript has the rounds' count, and each round's numbers of values and challenges. -/
 theorem doneFits_rd : ∀ {rs : List Compose.RoundSpec} {done : Done}, DoneFits rs done →
     done.length = rs.length ∧ ∀ a (h : a < rs.length),
       (rd done a).1.2.length = rs[a].nv ∧ (rd done a).2.length = rs[a].ns + 1
@@ -86,6 +87,7 @@ theorem sc_consistent {n : ℕ} (c c₀ : E) (hc : c = c₀) (es : List (Option 
 
 /-! ## Lists and their functions -/
 
+/-- A cast `Fin.append a b` reads `a` below index `7` and `b` from there on. -/
 theorem fin_append_cast {α : Type} {n m : ℕ} (h : n = 7 + m) (a : Fin 7 → α) (b : Fin m → α)
     (t : Fin n) :
     Fin.append a b (Fin.cast h t) = if ht : t.val < 7 then a ⟨t, ht⟩ else b ⟨t - 7, by omega⟩ := by
@@ -95,6 +97,7 @@ theorem fin_append_cast {α : Type} {n m : ℕ} (h : n = 7 + m) (a : Fin 7 → �
   · have e : Fin.cast h t = Fin.natAdd 7 ⟨t - 7, by omega⟩ := Fin.ext (by simp; omega)
     rw [e, Fin.append_right]
 
+/-- `take` and `drop` cut the list of a point into its three blocks of coordinates. -/
 theorem ofFn_three_parts {α : Type} {a b c : ℕ} (x : Fin (a + b + c) → α) :
     (List.ofFn x).take a = List.ofFn (lowPart (lowPart x)) ∧
       ((List.ofFn x).drop a).take b = List.ofFn (highPart (lowPart x)) ∧
@@ -114,6 +117,7 @@ theorem ofFn_three_parts {α : Type} {a b c : ℕ} (x : Fin (a + b + c) → α) 
 def sliceList (s : Cube (3 + 3) → E) : List E :=
   List.ofFn fun i : Fin 64 ↦ s ((cubeFin (3 + 3)).symm i)
 
+/-- A list of 64 elements is the `sliceList` of its entries. -/
 theorem eq_sliceList {l : List E} (h : l.length = 64) :
     l = sliceList fun cy ↦ l.getD (cubeFin (3 + 3) cy) 0 := by
   conv_lhs => rw [eq_ofFn_getD h 0]

@@ -52,6 +52,7 @@ theorem written_cP (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : cho
 
 /-! ## The prover's combined claims -/
 
+/-- `KeccakChannel.start` is the writer of the seed with `S` in its stream. -/
 theorem start_eq (seed S : Bytes) :
     KeccakChannel.start seed S = R (KeccakChannel.writer seed) (S ++ []) #[] := by
   simp [R, KeccakChannel.start, KeccakChannel.writer, KeccakChannel.on]
@@ -120,6 +121,7 @@ theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : ch
 
 /-! ## The layouts -/
 
+/-- The layout of `C2` is `StackLayout.new` of `c2ColumnsOf`. -/
 theorem layoutOf_c2 (S : Shape) :
     Pi1.Complete.layoutOf (layoutsOf S) .c2 = StackLayout.new (c2ColumnsOf S) := by
   show StackLayout.new (c2Columns S.heap.h (chunks (constraintCount S)) (Pi1.Ids.leafChunksOf S)) = _

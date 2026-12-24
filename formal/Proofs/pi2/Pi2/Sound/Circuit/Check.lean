@@ -127,14 +127,20 @@ section Meaning
 
 variable {L : Layout.Circuit} {C : Circuit}
 
+/-- `adapt` keeps `logN`. -/
 theorem adapt_logN (L : Layout.Circuit) : (adapt L).logN = L.logN := rfl
+/-- `adapt`'s row size is the layout's `logWidth`. -/
 theorem adapt_logRow (L : Layout.Circuit) : (adapt L).logRow = L.logWidth := rfl
+/-- `adapt` keeps `σ`. -/
 theorem adapt_sigma (L : Layout.Circuit) : (adapt L).sigma = L.sigma := rfl
+/-- `adapt` keeps the layout's nonzero `κ` entries. -/
 theorem adapt_kappa (L : Layout.Circuit) : (adapt L).kappa = L.kappa.filter (·.2 != 0) := rfl
+/-- `adapt`'s public terms are the ports' values at the tags `N + j`. -/
 theorem adapt_publicTerms (L : Layout.Circuit) :
     (adapt L).publicTerms = L.ports.zipIdx.map fun (p, j) ↦ ⟨2 ^ L.logN + j, L.portValue L.publicCounts.1 p.source⟩ :=
   rfl
 
+/-- A passing `shapeOk` gives the sizes, shaped disjoint pairs and no `κ`. -/
 theorem shapeOk_spec {C : Circuit} (h : shapeOk C = true) :
     16 ≤ C.logN ∧ C.logN ≤ 24 ∧ C.logRow ≤ 5 ∧ C.kappa = [] ∧ (∀ p ∈ C.pairs.toList, pairShapeOk C p = true) ∧
       (∀ i < C.pairs.size, ∀ x ∈ (Piop.formulaAt C i).cells, x < 2 ^ C.logRow) ∧
@@ -148,6 +154,7 @@ theorem shapeOk_spec {C : Circuit} (h : shapeOk C = true) :
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, fun i hi i' hi' hne ↦ (h7 i hi i' hi').resolve_left hne, h8, h9, h10, h11⟩
 
+/-- Two of the layout's blocks holding one row are equal. -/
 theorem blocksOk_spec (h : blocksOk L = true) {b b' : Layout.Block} (hb : b ∈ L.blocks) (hb' : b' ∈ L.blocks) {y : Nat}
     (hy : holdsRow y b = true) (hy' : holdsRow y b' = true) : b = b' := by
   unfold blocksOk at h
@@ -160,6 +167,7 @@ theorem blocksOk_spec (h : blocksOk L = true) {b b' : Layout.Block} (hb : b ∈ 
   · omega
   · omega
 
+/-- Every pair is a non-forward role of a block, with that role's formula. -/
 theorem pairsOk_pair (h : pairsOk L C = true) {p : Pair} (hp : p ∈ C.pairs.toList) :
     ∃ b ∈ L.blocks, b.row = p.firstRow ∧ b.logRows = p.logRows ∧ roleOf L b p.role ≠ .forward ∧
       C.formulas.getD p.formula default = adaptFormula (roleOf L b p.role) := by
@@ -169,6 +177,7 @@ theorem pairsOk_pair (h : pairsOk L C = true) {p : Pair} (hp : p ∈ C.pairs.toL
   simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hh
   exact ⟨b, hb, hh.1.1.1, hh.1.1.2, hh.1.2, hh.2⟩
 
+/-- Every non-forward role of a block is a pair. -/
 theorem pairsOk_role (h : pairsOk L C = true) {b : Layout.Block} (hb : b ∈ L.blocks) {k : Nat}
     (hk : k < 2 ^ L.logWidth) (hf : roleOf L b k ≠ .forward) :
     ∃ p ∈ C.pairs.toList, p.firstRow = b.row ∧ p.logRows = b.logRows ∧ p.role = k := by
@@ -182,6 +191,7 @@ theorem pairsOk_role (h : pairsOk L C = true) {b : Layout.Block} (hb : b ∈ L.b
     simp only [Bool.and_eq_true, beq_iff_eq] at hh
     exact ⟨p, hp, hh.1.1, hh.1.2, hh.2⟩
 
+/-- `σ` maps positions into the tags injectively and reaches every port's tag. -/
 theorem sigmaOk_spec (h : sigmaOk L = true) :
     (∀ i < 2 ^ L.logN, L.sigma.getD i 0 < 2 ^ L.logN + L.ports.length) ∧
     (∀ i < 2 ^ L.logN, ∀ i' < 2 ^ L.logN, L.sigma.getD i 0 = L.sigma.getD i' 0 → i = i') ∧
@@ -196,6 +206,7 @@ theorem sigmaOk_spec (h : sigmaOk L = true) :
     exact a.symm.trans b
   · exact ⟨_, (h2 j (Nat.zero_le _) hj).1, (h2 j (Nat.zero_le _) hj).2⟩
 
+/-- Port `J` sits at a position with its port formula, sent to tag `N + J`. -/
 theorem portsOk_port (h : portsOk L = true) {J : Nat} (hJ : J < L.ports.length) :
     (L.ports.getD J default).position < 2 ^ L.logN ∧
       Lay.formulaAt L (L.ports.getD J default).position = .port (List.range (L.ports.getD J default).source.limbs) ∧
@@ -208,6 +219,7 @@ theorem portsOk_port (h : portsOk L = true) {J : Nat} (hJ : J < L.ports.length) 
   rw [List.getD_eq_getElem _ _ hJ]
   exact ⟨this.1.1, this.1.2, this.2⟩
 
+/-- Every named source has a port carrying it. -/
 theorem portsOk_named (h : portsOk L = true) {src : Layout.Source} (hs : src ∈ namedSources) :
     portOf L src < L.ports.length ∧ (L.ports.getD (portOf L src) default).source = src := by
   unfold portsOk at h

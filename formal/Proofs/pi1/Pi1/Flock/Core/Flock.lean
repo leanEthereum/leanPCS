@@ -137,6 +137,7 @@ end Front
 variable {F : Type*} [Field F] [CharP F 2] [Fintype F] [DecidableEq F] {k l m κ f₀ ns : ℕ}
 
 omit [CharP F 2] [Fintype F] [DecidableEq F] in
+/-- The pin table's extension at `x` is `zhat` at `x`'s high part, minus `1`. -/
 theorem mle_pinTab (Z : Cube (k + l) → Cube m → Cube κ → F) (cpos : Pos k l m)
     (x : Fin (l + m + κ) → F) : mle (pinTab Z cpos) x = zhat Z (highPart x) cpos - 1 := by
   have e : pinTab Z cpos = fun c ↦ (fun t ↦ Z cpos.1 cpos.2 t) (highPart c) - 1 := rfl
@@ -146,6 +147,7 @@ theorem mle_pinTab (Z : Cube (k + l) → Cube m → Cube κ → F) (cpos : Pos k
   simp only [highPart_append, mle_const]
 
 omit [CharP F 2] [Fintype F] [DecidableEq F] in
+/-- The `colW` sum splits into the matrix part, the low weights and the pin. -/
 theorem sum_colW (A B : Pos k l m → Pos k l m → Bool) (cpos : Pos k l m) (node : Bool × Cube k → F)
     (z : F) (rl : Fin l → F) (rh : Fin m → F) (χ' : Fin m → F) (α : F) (x : Cube (k + l) → F) :
     ∑ cy, colW A B cpos node z rl rh χ' α cy * x cy =
@@ -164,6 +166,7 @@ theorem sum_colW (A B : Pos k l m → Pos k l m → Bool) (cpos : Pos k l m) (no
   exact Finset.sum_congr rfl fun cy _ ↦ by ring
 
 omit [Fintype F] [DecidableEq F] in
+/-- In characteristic two, `a ≠ b + c` gives `a + c ≠ b`. -/
 theorem add_ne_of_ne {a b c : F} (h : a ≠ b + c) : a + c ≠ b := by
   intro h'
   apply h

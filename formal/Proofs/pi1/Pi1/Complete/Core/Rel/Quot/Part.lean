@@ -16,8 +16,6 @@ product's inverse, nonzero on every row, `N` vanishes on `V_r` and the quotient 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -48,6 +46,7 @@ noncomputable def counterNum (part : ConstraintPart) (columns : Array (Array K))
 noncomputable def partNum (part : ConstraintPart) (columns : Array (Array K)) (inverse : Array K) : E[X] :=
   jumpNum part columns + counterNum part columns inverse
 
+/-- A fold of column polynomial products evaluates to the fold of the values. -/
 theorem foldl_mul_eval (r : ℕ) (columns : Array (Array K)) (x : K) (vals : ℕ → K) :
     ∀ (l : List ℕ), (∀ c ∈ l, (colP r columns c).eval (ofK x) = ofK (vals c)) → ∀ (acc : E[X]),
       (l.foldl (fun acc c ↦ acc * colP r columns c) acc).eval (ofK x) =
@@ -99,6 +98,7 @@ def partPiece (part : ConstraintPart) (columns : Array (Array K)) (inverse : Arr
     let copies := if part.copies.isEmpty then copies else copies + cube.getD i.val 0
     (jumpTerm + counter + copies) * wInv r (first + i.val)
 
+/-- A part's quotient is the `prefixQuotient` of its pieces. -/
 theorem constraintPartQuotient_eq (part : ConstraintPart) (columns : Array (Array K)) (inverse z : Array K) :
     constraintPartQuotient part columns inverse z =
       prefixQuotient part.r part.count (partPiece part columns inverse z) := rfl

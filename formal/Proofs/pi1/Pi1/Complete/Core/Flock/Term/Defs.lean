@@ -36,6 +36,7 @@ def marginalN (N : Nat) (alpha : E) (e : Array E) : Array E := Id.run do
     out := out.modify s (· + alpha2 * e[s]!)
   pure (out.modify constantColumn (· + alpha2 * alpha))
 
+/-- `columnMarginal` is `marginalN` on `2^logSize` positions. -/
 theorem columnMarginal_eq (alpha : E) (e : Array E) : columnMarginal alpha e = marginalN (2 ^ logSize) alpha e := rfl
 
 /-- **One row's step** of the column marginal: its left form's columns and constant at its weight, its right

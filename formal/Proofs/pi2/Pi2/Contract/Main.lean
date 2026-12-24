@@ -70,6 +70,7 @@ def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat 
             elementBytes (referenceInstance fold).setup.oodValue) &&
       decide ((referenceInstance fold).pi1Calls = [])
 
+/-- A passing `factsCheck` gives the graph's `Facts`. -/
 theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setup : Nat × Nat × Nat}
     (hL : fold.graph.nodes.toList = L) (h : factsCheck fold L spec setup = true) :
     ∃ R rsF, Facts fold L spec R rsF setup := by

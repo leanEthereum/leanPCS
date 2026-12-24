@@ -39,6 +39,7 @@ noncomputable def mlePoly (m : ℕ) (A : ℕ → E) : E[X] :=
   ∑ k ∈ range (2 ^ m), C (A k) * ∏ l ∈ range m,
     (if k.testBit l then QuotientSecurity.digitPoly l else 1 + QuotientSecurity.digitPoly l)
 
+/-- `mlePoly` at `x` is the multilinear extension at `x`'s digits. -/
 theorem eval_mlePoly (m : ℕ) (A : ℕ → E) (x : E) :
     (mlePoly m A).eval x = mleAt m A (fun l ↦ sq^[l] x) := by
   unfold mlePoly mleAt eqW
@@ -73,6 +74,7 @@ def valueAt (m : ℕ) (words : List K) (i : ℕ) : K :=
   ∑ k ∈ range (2 ^ m), words.getD k 0 * ∏ l ∈ range m,
     (if k.testBit l then point (i >>> l) else 1 + point (i >>> l))
 
+/-- `kE` is the algebra map. -/
 theorem kE_eq_algebraMap (x : K) : kE x = algebraMap K E x := (algebraMap_apply_eq_ofK x).symm
 
 /-- **On `V_m` a table's polynomial takes its values in `K`** (`valueAt`). -/
@@ -138,9 +140,11 @@ theorem mleAt_eq_qsMle (m : ℕ) (A : ℕ → E) (z : ℕ → E) :
 def foldValues (m r : ℕ) (A : ℕ → E) (t : E) (k : ℕ) : E :=
   mleAt (m - r) (fun h ↦ A (k + 2 ^ r * h)) (fun l ↦ sq^[r + l] t)
 
+/-- The digits of `t` are `S^j(t)` for `j ≤ m`. -/
 theorem digits_toList (t : E) (m : ℕ) : (digits t m).toList = (List.range (m + 1)).map fun j ↦ sq^[j] t := by
   rw [digits_eq]
 
+/-- The first `r` entries of `ρ`'s powers are `ρ^(2^l)`, `l < r`. -/
 theorem rhos_toList (rho : E) (r : ℕ) :
     (((List.range (r + 1)).map fun l ↦ rho ^ (2 ^ l)).toArray.take r).toList =
       (List.range r).map fun l ↦ rho ^ (2 ^ l) := by
@@ -148,6 +152,7 @@ theorem rhos_toList (rho : E) (r : ℕ) :
   simp only [List.length_map, List.length_range] at h2
   simp
 
+/-- The digits from `r` to `m` are `S^(r+l)(t)`. -/
 theorem digits_drop_take (t : E) {m r : ℕ} (hr : r ≤ m) :
     List.take (m - r) (List.drop r ((List.range (m + 1)).map fun j ↦ sq^[j] t)) =
       (List.range (m - r)).map fun l ↦ sq^[r + l] t := by

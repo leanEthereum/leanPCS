@@ -14,7 +14,6 @@ reads (`readCols`, a subset of `sentColumns`).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble.C1
 
@@ -84,7 +83,7 @@ theorem sent_fold {β : Type} (f : Array (Option E) × β → ℕ × E → Array
     · simp only [hcL, ite_false, List.mem_cons, or_false]
       by_cases hca : c = a
       · subst hca
-        simp [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self, hc]
+        simp [Array.set!_eq_setIfInBounds, hc]
       · simp only [hca, ite_false, Array.set!_eq_setIfInBounds]
         rw [Array.getElem?_setIfInBounds_ne (Ne.symm hca)]
 

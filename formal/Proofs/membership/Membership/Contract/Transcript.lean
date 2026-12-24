@@ -164,6 +164,7 @@ section Leaves
 variable (hlen : d.length = 346) (h2 : d.take 2 = [32, 64])
 include hlen
 
+/-- A calldata node at a scalar's offset holds the stream's `i`-th scalar. -/
 theorem V_scalar {k i : Nat} (h : nodesL[k]? = some (.calldata (178 + 24 * i) 24)) (hi : i < 7) :
     V d k = scalarAt d i := by
   rw [V_calldata h, bytesAt_eq (by omega), toE_calldata24 (by simp [hlen]; omega)]

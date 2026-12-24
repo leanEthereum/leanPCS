@@ -52,6 +52,7 @@ theorem beNat_append (a b : Bytes) : beNat (a ++ b) = beNat a * 256 ^ b.length +
 
 @[simp] theorem beNat_nil : beNat [] = 0 := rfl
 
+/-- Bytes `l` read big-endian are below `256 ^ l.length`. -/
 theorem beNat_lt (l : Bytes) : beNat l < 256 ^ l.length := by
   induction l with
   | nil => simp
@@ -66,11 +67,13 @@ theorem beBytes_succ (w n : Nat) :
 
 @[simp] theorem beBytes_zero (n : Nat) : beBytes 0 n = [] := rfl
 
+/-- `beBytes w n` has `w` bytes. -/
 @[simp] theorem length_beBytes (w n : Nat) : (beBytes w n).length = w := by simp [beBytes]
 
 theorem toNat_toUInt8_mod (n : Nat) : (n % 256).toUInt8.toNat = n % 256 := by
   simp [Nat.toUInt8]
 
+/-- Writing `n` on `w` bytes and reading them back gives `n % 256 ^ w`. -/
 theorem beNat_beBytes (w n : Nat) : beNat (beBytes w n) = n % 256 ^ w := by
   induction w with
   | zero => simp [Nat.mod_one]
@@ -97,6 +100,7 @@ theorem beBytes_add (a b n : Nat) : beBytes (a + b) n = beBytes a (n / 256 ^ b) 
       ← pow_add, Nat.add_comm b a]
     rfl
 
+/-- Writing the number of `w` bytes on `w` bytes gives the bytes back. -/
 theorem beBytes_beNat {l : Bytes} {w : Nat} (h : l.length = w) : beBytes w (beNat l) = l := by
   subst h
   induction l with
@@ -159,6 +163,7 @@ theorem wordBytes_ofE (x : E) : wordBytes (ofE x) = List.replicate 8 0 ++ elemen
     Nat.div_eq_of_lt (by have := ofE_lt x; norm_num; omega)]
   rfl
 
+/-- An element's word is `0` exactly when the element is `0`. -/
 theorem ofE_zero_iff (x : E) : ofE x = 0 ↔ x = 0 := by
   constructor
   · intro h
@@ -215,11 +220,14 @@ theorem frobWord_ofE (x : E) : frobWord (ofE x) = ofE (E.frobenius x) := by
 
 /-! ## Calldata, digests and roots -/
 
+/-- A read within the data is `drop o` then `take len`. -/
 theorem bytesAt_eq {d : Bytes} {o len : Nat} (h : o + len ≤ d.length) : bytesAt d o len = (d.drop o).take len := by
   simp only [bytesAt, show len - (d.length - o) = 0 by omega, List.replicate_zero, List.append_nil]
 
+/-- The word of 32 bytes read as a number has those bytes. -/
 theorem wordBytes_beNat {b : Bytes} (h : b.length = 32) : wordBytes (beNat b) = b := beBytes_beNat h
 
+/-- Bytes read as `0` exactly when they are all zero. -/
 theorem beNat_eq_zero_iff (l : Bytes) : beNat l = 0 ↔ l.all (· == 0) = true := by
   induction l with
   | nil => simp
@@ -236,6 +244,7 @@ theorem beNat_eq_zero_iff (l : Bytes) : beNat l = 0 ↔ l.all (· == 0) = true :
     · rintro ⟨rfl, h⟩
       simp [h]
 
+/-- A Keccak state has 136 rate bytes. -/
 @[simp] theorem length_rateBytes (s : LeanVM.Semantics.KeccakState) : (rateBytes s).length = 136 := by
   simp [rateBytes, List.length_flatMap, KeccakHash.wordBytes]
 
@@ -302,6 +311,7 @@ theorem ofE_rootHalves_fst {r : Bytes} (h : 16 ≤ r.length) : ofE (rootHalves r
   simp only [UInt64.toNat_zero]
   omega
 
+/-- Eight bytes read as a number fit a lane of `K`: `K.ofBits` keeps the number. -/
 theorem lane_ofBits {b : Bytes} (h : b.length = 8) : (K.ofBits (beNat b)).lane.toNat = beNat b := by
   have := beNat_lt b
   rw [h] at this
@@ -319,6 +329,7 @@ theorem halvesRoot_rootHalves {r : Bytes} (h : r.length = 40) : halvesRoot (root
   conv_rhs => rw [← List.take_append_drop 8 r, ← List.take_append_drop 8 (r.drop 8)]
   rw [List.drop_drop, List.take_of_length_le (l := r.drop (8 + 8)) (by simp [h]), List.append_assoc]
 
+/-- A 256-bit digest has 32 bytes. -/
 theorem length_digestBytes (v : Digest256) : (KeccakHash.digestBytes v).length = 32 := by
   simp [KeccakHash.digestBytes, KeccakHash.wordBytes]
 
@@ -414,6 +425,7 @@ theorem beNat_three {l : Bytes} (h : l.length = 24) :
   rw [beNat_append, l1, beNat_append, l2]
   ring
 
+/-- Eight bytes read as a number are below `2^64`. -/
 theorem beNat_lt8 {l : Bytes} (h : l.length = 8) : beNat l < 2 ^ 64 := by
   have := beNat_lt l
   rw [h] at this

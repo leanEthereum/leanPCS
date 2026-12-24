@@ -17,7 +17,6 @@ writer's operations, run in `Id`, keep `Written` and extend the stream (`Prefix`
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -36,6 +35,7 @@ variable (g : KeccakState → KeccakState)
 theorem vrun_pure {α : Type} (a : α) (st : KeccakChannel) : vrun g (pure a : ChannelM Id α) st = (.ok a, st) :=
   rfl
 
+/-- A successful `vrun` of `v` passes its value and channel on to `f`. -/
 theorem vrun_bind {α β : Type} {v : ChannelM Id α} {st st' : KeccakChannel} {a : α}
     (h : vrun g v st = (.ok a, st')) (f : α → ChannelM Id β) : vrun g (v >>= f) st = vrun g (f a) st' := by
   unfold vrun at *
@@ -89,17 +89,22 @@ theorem vrun_requireZero (x : E) (c : KeccakChannel) (S : Bytes) (Z : Array E) :
 /-- The writer's run in `Id`. -/
 def wrun {β : Type} (p : WriterM Id β) (c : KeccakChannel) : β × KeccakChannel := Id.run (p.run c)
 
+/-- `wrun` of a bind runs `p`, then `f` on its value and channel. -/
 theorem wrun_bind {β γ : Type} (p : WriterM Id β) (f : β → WriterM Id γ) (c : KeccakChannel) :
     wrun (p >>= f) c = wrun (f (wrun p c).1) (wrun p c).2 := rfl
 
+/-- `wrun` of a map applies `f` to the value and keeps the channel. -/
 theorem wrun_map {β γ : Type} (f : β → γ) (p : WriterM Id β) (c : KeccakChannel) :
     wrun (f <$> p) c = (f (wrun p c).1, (wrun p c).2) := rfl
 
+/-- `wrun` of `pure b` is `b` with the channel unchanged. -/
 theorem wrun_pure {β : Type} (b : β) (c : KeccakChannel) : wrun (pure b : WriterM Id β) c = (b, c) := rfl
 
+/-- `send x` writes `x`'s bytes. -/
 theorem wrun_send (x : E) (c : KeccakChannel) : wrun (send x : WriterM Id Unit) c = ((), c.write (scalarBytes x)) :=
   rfl
 
+/-- Running `sampleW` is the channel's `sampleWith`. -/
 theorem wrun_sampleW (c : KeccakChannel) :
     wrun (sampleW (pg g) : WriterM Id E) c = Id.run (c.sampleWith (pg g)) := by
   unfold wrun
@@ -108,6 +113,7 @@ theorem wrun_sampleW (c : KeccakChannel) :
 /-- A draw keeps the stream. -/
 theorem sampleWith_stream (c : KeccakChannel) : (Id.run (c.sampleWith (pg g))).2.stream = c.stream := rfl
 
+/-- Sampling keeps a channel `Written`. -/
 theorem sampleWith_written {c : KeccakChannel} (h : Written c) : Written (Id.run (c.sampleWith (pg g))).2 := h
 
 theorem Pre.of_write {c : KeccakChannel} {b : Bytes} {S : Bytes} (h : Pre (c.write b) S) : Pre c S := by

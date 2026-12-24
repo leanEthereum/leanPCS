@@ -21,6 +21,7 @@ namespace Membership.Completeness.Honest
 
 open Spec.Membership Membership.F0 Base.Ntt
 
+/-- Entry `t < n` of `(List.range n).map f` is `f t`. -/
 theorem mapRange_getD {α : Type} (f : ℕ → α) (n t : ℕ) (d : α) (ht : t < n) :
     ((List.range n).map f).getD t d = f t := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range ht]
@@ -59,6 +60,7 @@ theorem getD_flatMap_range (g : ℕ → List Bool) (m : ℕ) (hg : ∀ j, (g j).
       congr 1
       omega
 
+/-- A witness lays out `8480` input bits. -/
 theorem membershipInputs_length (w : Witness) : (membershipInputs w).length = 8480 := by
   unfold membershipInputs
   rw [List.length_append, bitsOf_length,

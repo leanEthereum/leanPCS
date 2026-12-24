@@ -139,6 +139,7 @@ theorem fillWords_at (pre post : List (ℕ × Array K)) (o : ℕ) (b : Array K) 
   · rw [writeFrom_out o (o + x) _ 0 _ (by simp; omega), h1]
     simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega : b.size ≤ x)]
 
+/-- Below `2^n`, `fillStack` reads as `fillWords` over zeros. -/
 theorem fillStack_getD (n : ℕ) (blocks : List (ℕ × Array K)) (p : ℕ) (hp : p < 2 ^ n) :
     (fillStack n blocks).toArray.getD p 0 = (fillWords blocks (Array.replicate (2 ^ n) 0)).getD p 0 := by
   unfold fillStack fillWords
