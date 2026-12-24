@@ -6,6 +6,7 @@ public import Pi1.Complete.Core.Rel.Quot.Values
 public import Pi1.Complete.Core.Rel.Quot.Interp
 public import Pi1.Complete.Core.Rel.Quot.On
 public import Pi1.Complete.Core.Rel.Quot.Div
+public import Pi1.Complete.Core.Rel.Quot.Prefix
 
 /-!
 # The quotients
