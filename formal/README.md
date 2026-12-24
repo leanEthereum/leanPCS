@@ -251,10 +251,13 @@ Rust's byte for byte: `pi1-prover-diff`), on 32-byte public inputs. Its parts:
 ## The recursion: the merge hazard (`Proofs/recursion`, `Recursion.Hazard`)
 
 The recursion's knowledge soundness charges `Pr[HitsHazard]`: π1's recorded graph (`Spec.Pi1.record`, what π2's
-circuit is compiled from) and π1's verifier at Keccak-f[1600] return different claims. They are one code and differ
-only where it compares scalars (`combine`'s merge of equal points: by node on the recorder, by value on `E`);
-`Pi1.Graph.graph_run_eq_verify` proves them equal when the paired run (`same` by value) records the recorder's graph
-(`Pi1.Graph.NoMergeHazard`), so the term is at most that merge event's probability (`Recursion.Hazard.Pr_hitsHazard_le`).
-Like the π1 term beside it, the term is about π1's Fiat–Shamir at the fixed Keccak-f[1600], which the model does not
-bound (a merge needs `t` among the roots of polynomials fixed before it is drawn: rare for a random `t`, argued, not
-proved).
+circuit is compiled from) accepts a stream on which π1's verifier at Keccak-f[1600] returns other claims. They are one
+code over two scalars: the only scalar comparisons are `combine`'s merges of points (by node on the recorder, by value
+on `E`). A merge by value changes a weight's meaning only when `y(t)` merges into a longer point, at a root of
+`Z_bad = (y_0 + X)(y_0 + p_0)` (degree `2^(κ+1)`, `2^16` at 128 signatures), so the term is about `2^16/|E|` a query:
+**argued, not proved**. What is proved: `Pi1.Graph.graph_run_eq_verify`, the paired run (scalars `ℕ × E`, merged by
+value) equals the verifier; it assumes the link from the recorder's run to the paired run (`Pi1.Graph.NoMergeHazard`),
+which is not proved, so `Recursion.Hazard.Pr_hitsHazard_le` alone bounds nothing (`Merges` holds on a too-short
+stream). Like the π1 term beside it, the term is about π1's Fiat–Shamir at the fixed Keccak-f[1600]. The recorded graph
+is checked against π1's Rust verifier on the real proofs and on streams that are no proof (`pi1-differential`,
+`crates/leanvm/rec/tests/graph.rs`).
