@@ -52,6 +52,8 @@ public import Pi1.Piop
 -- WP-π1c fork P: completeness's probability layer (the staged prover, the games, the openings' bounds).
 public import Pi1.Complete.Core
 public import Pi1.Complete.Sync
+-- WP-π1c core fork D: the verifier's end on the honest proof
+public import Pi1.Complete.Core.Batch
 
 /-!
 # Pi1
