@@ -26,8 +26,8 @@ The facts the deterministic core is assembled from (`Glue.lean`'s `CorePieces`) 
   every value it requires zero zero;
 * **`RingReads`**, **`TermsRead`**: the batch reads Flock's ring-switch relation and every term of the other honest
   relations (forks FL3, D3/D4);
-* **`TermsGood`**, **`StackSizes`**: the honest combined claims' terms are well placed in their layouts (`TermGood`)
-  and the honest stacks have their layouts' sizes (fork D4).
+* **`TermsGood`**, **`StackSizes`**: the honest combined claims' terms are well placed in their layouts (`TermGood`),
+  off the slots' degenerate point draw (`Stages.BadY`), and the honest stacks have their layouts' sizes (fork D4).
 -/
 
 @[expose] public section
@@ -188,6 +188,13 @@ def Stages.stacks {g : KeccakState → KeccakState} {deployment : Deployment} {c
     (s : Stages g deployment choice) : Commitment → Array K :=
   stacksOf s.c1.words.toArray s.f.words.toArray s.c2
 
+/-- **The slots' degenerate point draw**: `t` is a root of `Z_bad = (y_0 + X)(y_0 + p_0)` (`Pi1.Ids.zBad`), `p_0` the
+first coordinate of Flock's point: `y_0(t)`, the first coordinate of the point `y(t)` the `SHA3` slots are read at, is
+`t` or `p_0` (`Glue.badY_iff`), so that a slot's point may not be its own merged point. -/
+def Stages.BadY {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
+    (s : Stages g deployment choice) : Prop :=
+  (zBad s.trace.shape (s.point.getD 0 0)).eval (s.pointDraw.getD 0 0) = 0
+
 /-! ## The facts -/
 
 /-- **Flock's completeness** (forks FL2, FL3): on a placed trace of a valid shape, from a written channel, Flock's
@@ -226,11 +233,12 @@ def RingReads : Prop :=
       (batchVarsOf (layoutsOf deployment.shape)) s.c1.words.toArray (mergedPoint (mine s.rels .c1) s.point)
       (targetE s.slices (ringMapOf s.pointDraw s.late))
 
-/-- **The batch reads every term of the honest relations at `t`** (forks D3, D4): on the honest stages, each term of
-a relation at `t` of commitment `c` reads its value (`TermReads`) at the merged point of `c`'s relations. -/
+/-- **The batch reads every term of the honest relations at `t`** (forks D3, D4): on the honest stages, off the
+slots' degenerate point draw, each term of a relation at `t` of commitment `c` reads its value (`TermReads`) at the
+merged point of `c`'s relations. -/
 def TermsRead : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
-  ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice,
+  ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice, ¬ s.BadY →
   ∀ c, ∀ r ∈ mine s.rels c,
     r ∈ honestRelations s.trace deployment.program s.c2 (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0)
       (s.bus.getD 2 0) (s.pointDraw.getD 0 0) →
@@ -238,10 +246,10 @@ def TermsRead : Prop :=
       (Pi1.Complete.layoutOf (layoutsOf deployment.shape) c) (ringMapOf s.pointDraw s.late) (batchVarsOf (layoutsOf deployment.shape))
       (s.stacks c) (mergedPoint (mine s.rels c)) tm
 
-/-- **The honest combined claims' terms are well placed** (fork D4). -/
+/-- **The honest combined claims' terms are well placed** (fork D4), off the slots' degenerate point draw. -/
 def TermsGood : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
-  ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice,
+  ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice, ¬ s.BadY →
   ∀ x ∈ s.out.combined, ∀ tm ∈ x.2.terms, TermGood x.2 (Pi1.Complete.layoutOf (layoutsOf deployment.shape) x.1) tm
 
 /-- **The honest stacks have their layouts' sizes** (fork D4). -/
