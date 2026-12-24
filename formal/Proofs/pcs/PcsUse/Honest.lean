@@ -15,7 +15,6 @@ public import Spec.Bytes
 public import Base.Kc3.Protocol
 public import Common.FieldLaws
 public import Base.Kc3.Cantor
-public import Mathlib
 public import Spec.Membership.Prover
 public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier

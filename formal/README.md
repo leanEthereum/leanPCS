@@ -105,8 +105,9 @@ cloned once into `formal/.packages`. No `sorry`, no `native_decide`, no axiom be
 
 ## Build
 
-On a Linux machine with at least 64 GB of RAM (`Pi1.Ids.Nums` alone takes about 50 GB). Copying the repository there,
-leave out `.lake` and `.packages`.
+On a Linux machine with 64 GB of RAM for 32 threads (the build holds at most about 47 GB at once, its largest module,
+`Pi2.Contract.S32`, 10 GB; with less memory, use fewer threads). Copying the repository there, leave out `.lake` and
+`.packages`.
 
 ```sh
 cd formal/Proofs/all
@@ -117,8 +118,8 @@ systemd-run --scope -p MemoryMax=160G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 33,994 jobs, 21 min on 32 threads of an AMD EPYC 9355P. Build from `Proofs/all` only: Lake
-reads `packagesDir` of the root package alone.
+executable of `Test/` is 18,375 jobs, 7 to 8 min on 32 threads of an AMD EPYC 9355P. Build from `Proofs/all` only:
+Lake reads `packagesDir` of the root package alone.
 
 **Working from a prepared tree.** A tree where the commands above ran once serves as a seed for others on the same
 machine: copy its `formal/.packages` by hard links (`cp -al`), and its packages' `.lake/build` directories
@@ -156,6 +157,12 @@ failing modules none of whose imports fail. The common breakages are local by co
   #print axioms` (`[propext, Classical.choice, Quot.sound]` or fewer).
 - One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.FunctionalsData`) is
   imported, not checked again.
+- Kernel evaluations stay cheap: arithmetic in `K` goes through `Base.KernelMul.mulNat` (the computation written over a
+  product taken as an argument, equal to the statement's at `(· * ·)`; `Pi1.Ids.cf_eq_of`); the rewriting of deployed
+  data before `decide +kernel` goes through a lemma stated for any argument (`Pi1.Ids.degTotal_le_of`), since the kernel
+  re-evaluates closed terms it compares; a list read many times is read through a tree (`Base.Evm.checkNodesAt`).
+- No module imports all of Mathlib, only what it uses: each process of the build then loads about 1 s and 2.6 GB of
+  imports, not 2 s and 4.2 GB.
 - `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom`, heartbeat override or
   leftover of interactive work (`exact?`, `simp?`, `#exit`, …), and no `#print axioms` without `#guard_msgs`.
 

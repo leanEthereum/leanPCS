@@ -2,6 +2,7 @@
 module
 
 public import Spec.Pi1.Domain
+public import Base.Field.KernelMul
 
 @[expose] public section
 
@@ -10,12 +11,14 @@ public import Spec.Pi1.Domain
 
 `coordinateFunctionals r` at `r = 11` and `15` (the reference shapes' `SHA3` heights): its values (`cf11_eq`,
 `cf15_eq`), and that they invert the transposed Moore matrix `M[k][m] = β_k^(2^m)` (`cfCheck11`, `cfCheck15`), by
-the kernel (about four minutes).
+the kernel, with `K`'s product on the lanes' values (`Base.KernelMul`): `coordinateFunctionals`, `frobK` and `cfCheck`
+are written again over a product taken as an argument (`…With`), equal to the statement's at `(· * ·)`.
 -/
 
 namespace Pi1.Ids
 
 open LeanVM.Parameters Spec Spec.Pi1
+open Base.KernelMul (mulNat mul_fun_eq invWith inv_eq_with)
 
 /-- A `K` word from its lane's value. -/
 def mkK (n : Nat) : K := K.ofLane n.toUInt64
@@ -55,26 +58,79 @@ def cfRows15 : List (List Nat) := [
     [1858076378458151939, 1, 1858076378458151938, 0, 1858076378458151939, 1, 1858076378458151938, 0, 1858076378458151939, 1, 1858076378458151938, 0, 1858076378458151939, 1, 1858076378458151938],
     [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]]
 
-set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 100000 in
-theorem cf11_eq : coordinateFunctionals 11 = cfOf cfRows11 := by decide +kernel
+/-! ## The computations over a given product -/
 
-set_option maxHeartbeats 4000000 in
+/-- `frobK` over `mul`. -/
+def frobWith (mul : K → K → K) (x : K) : Nat → K
+  | 0 => x
+  | m + 1 => frobWith mul (mul x x) m
+
+theorem frobK_eq_with : ∀ (m : Nat) (x : K), frobK x m = frobWith (· * ·) x m
+  | 0, _ => rfl
+  | m + 1, x => frobK_eq_with m (x * x)
+
+/-- `gaussStep` over `mul` and `inv`. -/
+def gaussStepWith (mul : K → K → K) (inv : K → K) (r : Nat) (rows : Array (Array K)) (col : Nat) :
+    Array (Array K) :=
+  let pivot := ((List.range' col (r - col)).find? fun i ↦ (rows.getD i #[]).getD col 0 ≠ 0).getD col
+  let rowCol := rows.getD col #[]
+  let rows := (rows.set! col (rows.getD pivot #[])).set! pivot rowCol
+  let inverse := inv ((rows.getD col #[]).getD col 0)
+  let rows := rows.set! col ((rows.getD col #[]).map (mul · inverse))
+  (List.range r).foldl (fun rows i ↦
+    let factor := (rows.getD i #[]).getD col 0
+    if i ≠ col ∧ factor ≠ 0 then
+      rows.set! i ((rows.getD i #[]).zipWith (fun x p ↦ x + mul factor p) (rows.getD col #[]))
+    else rows) rows
+
+/-- `coordinateFunctionals` over `mul` and `inv`. -/
+def cfWith (mul : K → K → K) (inv : K → K) (r : Nat) : Array (Array K) :=
+  let rows : Array (Array K) := Array.ofFn (n := r) fun j ↦
+    (Array.ofFn (n := r) fun mm ↦ frobWith mul (beta.getD j.val 0) mm.val) ++
+      Array.ofFn (n := r) fun c ↦ if c.val = j.val then (1 : K) else 0
+  let rows := (List.range r).foldl (gaussStepWith mul inv r) rows
+  Array.ofFn (n := r) fun l ↦ Array.ofFn (n := r) fun mm ↦ (rows.getD mm.val #[]).getD (r + l.val) 0
+
+/-- **`coordinateFunctionals r`, evaluated with `mulNat`.** Stated for any `r` and `A`, so that the kernel checks
+the rewriting on open terms and evaluates only `h`. -/
+theorem cf_eq_of {r : Nat} {A : Array (Array K)} (h : cfWith mulNat (invWith mulNat) r = A) :
+    coordinateFunctionals r = A := by
+  have e : coordinateFunctionals r = cfWith (· * ·) (fun a ↦ a⁻¹) r := by
+    simp only [coordinateFunctionals, cfWith, frobK_eq_with]
+    rfl
+  rw [e, inv_eq_with, mul_fun_eq]
+  exact h
+
 set_option maxRecDepth 100000 in
-theorem cf15_eq : coordinateFunctionals 15 = cfOf cfRows15 := by decide +kernel
+theorem cf11_eq : coordinateFunctionals 11 = cfOf cfRows11 := cf_eq_of (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem cf15_eq : coordinateFunctionals 15 = cfOf cfRows15 := cf_eq_of (by decide +kernel)
 
 /-- **The functionals invert the Moore matrix**: `Σ_m a_{l,m} β_k^(2^m) = δ_{l,k}`. -/
 def cfCheck (r : Nat) (A : Array (Array K)) : Bool :=
   (List.range r).all fun l ↦ (List.range r).all fun k ↦
     ((List.range r).map fun m ↦ (A.getD l #[]).getD m 0 * frobK (beta.getD k 0) m).sum == if l = k then 1 else 0
 
-set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 100000 in
-theorem cfCheck11 : cfCheck 11 (cfOf cfRows11) = true := by decide +kernel
+/-- `cfCheck` over `mul`. -/
+def cfCheckWith (mul : K → K → K) (r : Nat) (A : Array (Array K)) : Bool :=
+  (List.range r).all fun l ↦ (List.range r).all fun k ↦
+    ((List.range r).map fun m ↦ mul ((A.getD l #[]).getD m 0) (frobWith mul (beta.getD k 0) m)).sum ==
+      if l = k then 1 else 0
 
-set_option maxHeartbeats 4000000 in
+/-- **`cfCheck r A`, evaluated with `mulNat`**, as `cf_eq_of`. -/
+theorem cfCheck_of {r : Nat} {A : Array (Array K)} (h : cfCheckWith mulNat r A = true) :
+    cfCheck r A = true := by
+  have e : cfCheck r A = cfCheckWith (· * ·) r A := by
+    simp only [cfCheck, cfCheckWith, frobK_eq_with]
+  rw [e, mul_fun_eq]
+  exact h
+
 set_option maxRecDepth 100000 in
-theorem cfCheck15 : cfCheck 15 (cfOf cfRows15) = true := by decide +kernel
+theorem cfCheck11 : cfCheck 11 (cfOf cfRows11) = true := cfCheck_of (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem cfCheck15 : cfCheck 15 (cfOf cfRows15) = true := cfCheck_of (by decide +kernel)
 
 end Pi1.Ids
 

@@ -6,7 +6,6 @@ public import Spec.Membership.Prover
 public import Spec.Membership.Half
 public import Common.FieldLaws
 public import Base.Kc3.Cantor
-public import Mathlib
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
 public import LeanVM.Parameters.Field

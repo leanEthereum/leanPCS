@@ -8,7 +8,6 @@ public import Spec.Membership.Verifier
 public import Spec.Membership.Half
 public import Common.FieldLaws
 public import Base.Kc3.Cantor
-public import Mathlib
 
 /-!
 # The statement's Cantor basis, and cube points as numbers

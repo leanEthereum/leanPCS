@@ -1,6 +1,6 @@
 module
 
-public import Pi2
+public import Pi2.Piop
 public import LeanVM.Pcs.Natural
 
 /-!

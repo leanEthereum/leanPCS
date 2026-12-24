@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Stack.Setup
+public import Pi1.Stack.BetaAgree
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 
@@ -29,11 +30,7 @@ namespace Pi1.Stack
 
 open LeanVM.Parameters Finset
 
-/-! ## The two bases agree -/
-
-/-- The univariate verifier's Cantor basis is the transform's first 32 vectors. -/
-theorem beta_agree : ∀ k : Fin 32, Spec.Pi1.beta.getD k.val 0 = Spec.Membership.betaAt k.val := by
-  decide +kernel
+/-! ## The two bases agree (`beta_agree`, `Pi1.Stack.BetaAgree`) -/
 
 /-- **`ω_i` is the same in both bases** below `2^32`. -/
 theorem point_eq_membership {i : ℕ} (hi : i < 2 ^ 32) : Spec.Pi1.point i = Spec.Membership.point i := by

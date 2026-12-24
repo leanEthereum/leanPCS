@@ -30,6 +30,9 @@ open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift c
   costE_mono costE_bind_always costE_someOr alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
 
+-- The programs' predicates, kept folded: elaborating against them would unfold the programs.
+attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost
+
 variable (d : Spec.Recursion.Deployment)
 
 /-- The frame check's calls on at most six openings. -/
@@ -56,7 +59,7 @@ theorem checkT_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (st
       exact (LeanPcs.queryCostAtMost_map _ _ _ _).1 h2
     refine cost_bind hv fun o ↦ ?_
     match o with
-    | none => exact trivial
+    | none => exact cost_pure _ _
     | some (head, reduced) =>
       dsimp only
       split
@@ -64,9 +67,9 @@ theorem checkT_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (st
         refine cost_bind ?_ fun _ ↦ cost_pure _ 0
         unfold Spec.Frame.blockProvesWith
         refine cost_bind (cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦
-          PcsUse.verifyBytesWith_cost _ _ _) (Nat.mul_le_mul_right _ hl)) fun _ ↦ trivial
-      · exact trivial
-  · exact trivial
+          PcsUse.verifyBytesWith_cost _ _ _) (Nat.mul_le_mul_right _ hl)) fun _ ↦ cost_pure _ _
+      · exact cost_pure _ _
+  · exact cost_pure _ _
 
 /-- What the run holds before π2's prover, and π1's proof's three openings. -/
 def PreOk3 (b : B0) : Prop := PreOk b ∧ b.2.2.1.openings.length = 3
