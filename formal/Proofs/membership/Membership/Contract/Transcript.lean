@@ -118,7 +118,7 @@ theorem W_absorb {k st : Nat} {xs : List Nat} (h : nodesL[k]? = some (.absorb st
   have e : ((st :: xs).flatMap fun i ↦ wordBytes (W d i)) =
       c.state ++ c.pending.flatMap fun x ↦ List.replicate 8 0 ++ elementBytes x := by
     rw [List.flatMap_cons, hst, wordBytes_beNat hlen, ← hpend, List.flatMap_map]
-    congr 1
+    refine congrArg (c.state ++ ·) ?_
     exact List.flatMap_congr fun i hi ↦ by rw [ofE_V replayable d (hxs i hi), wordBytes_ofE]
   rw [e]
   show _ = beNat (KeccakHash.digestBytes (Id.run (KeccakHash.keccak256With keccakPerm _)))
