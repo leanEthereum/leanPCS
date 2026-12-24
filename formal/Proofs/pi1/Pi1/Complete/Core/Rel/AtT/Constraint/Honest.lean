@@ -40,6 +40,7 @@ def honestConstraint (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2D
   constraintRelationE trace.shape m.parts (publicWords trace.publicInput) gamma t (digitsAt trace.shape t)
     m.constraintValue
 
+/-- The heap blocks' fold keeps the relations already there. -/
 theorem mem_foldl_heapBlockStepE (h : ℕ) (active w : List E) (m : MainRels) (x : Relation E) :
     ∀ (l : List (Block × ℕ)) (acc : Array (Relation E) × Array (ℕ × List ℕ)), x ∈ acc.1 →
       x ∈ (l.foldl (heapBlockStepE h active w m) acc).1
@@ -53,6 +54,7 @@ theorem mem_foldl_heapBlockStepE (h : ℕ) (active w : List E) (m : MainRels) (x
     simp only
     split <;> simp only <;> exact Array.mem_push_of_mem _ hx
 
+/-- `heapRelationsE` keeps the relations already there. -/
 theorem mem_heapRelationsE (shape : Shape) (active weights : List E) (beta : E) (w : List E) (m : MainRels)
     (relations : Array (Relation E)) (x : Relation E) (hx : x ∈ relations) :
     x ∈ (heapRelationsE shape active weights beta w m relations).1 := by
@@ -77,6 +79,7 @@ theorem one_le_constraintVars (shape : Shape) (hv : shape.validate = true) : 1 �
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hv
   exact hv.1.1.2.trans (List.foldl_max_ge _ _).1
 
+/-- The constraint variables are fewer than `tDigits shape`. -/
 theorem constraintVars_lt_tDigits (shape : Shape) : shape.constraintVars < tDigits shape := by
   unfold tDigits; omega
 

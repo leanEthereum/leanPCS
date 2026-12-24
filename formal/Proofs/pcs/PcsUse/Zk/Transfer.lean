@@ -159,11 +159,13 @@ def hKey (data : Bytes) : Bytes := data ++ [shakeTag]
 /-- The message of an input of the transfer's hash: the input without its suffix byte. -/
 def hMsg (key : Bytes) : Bytes := key.dropLast
 
+/-- `hMsg` recovers the data from `hKey data`. -/
 @[simp] theorem hMsg_hKey (data : Bytes) : hMsg (hKey data) = data := List.dropLast_concat
 
 /-- Two calls of SHAKE256-320 have the same input of the hash only on the same data. -/
 theorem hKey_injective : Function.Injective hKey := fun _ _ h ↦ List.append_cancel_right h
 
+/-- `hKey` is injective. -/
 @[simp] theorem hKey_inj {a b : Bytes} : hKey a = hKey b ↔ a = b := hKey_injective.eq_iff
 
 /-- The adversary's oracles in `common` (coins, the hash, `π` and `π⁻¹`), on bytes. -/
@@ -340,6 +342,7 @@ noncomputable abbrev RR :
     QueryImpl D2Spec (StateT (Common.PermutationEdges Common.KState320) ProbComp) :=
   Common.realImpl Common.padding320 Common.KState320.zero ∘ₛ Common.toOne
 
+/-- `common`'s real game is the run of `D` with `RR` from the empty state. -/
 theorem realGame2_eq {δ : Type} (D : OracleComp D2Spec δ) :
     Common.realGame2 Common.padding320 Common.KState320.zero D = (simulateQ RR D).run' [] :=
   pcsKit.realGame2_eq D

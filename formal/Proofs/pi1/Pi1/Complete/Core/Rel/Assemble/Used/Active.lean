@@ -41,6 +41,7 @@ theorem sq_pointE_even {k : ℕ} (hk : 2 * k < 2 ^ 32) : QuotientSecurity.sq (po
 theorem pointE_odd {k : ℕ} (hk : 2 * k + 1 < 2 ^ 32) : pointE (2 * k + 1) = pointE (2 * k) + 1 := by
   rw [pointE_eq hk, pointE_eq (by omega), point_odd, FlockSound.Uni.tx_ofK_add, ofK_one']
 
+/-- `ofK (pointK a) = pointE a` for `a < 2^32`. -/
 theorem ofK_pointK {a : ℕ} (ha : a < 2 ^ 32) : ofK (pointK a) = pointE a := (pointE_eq ha).symm
 
 /-! ## The cover of `V_r` -/
@@ -79,6 +80,7 @@ theorem prod_filterMap_split (L : List ℕ) (P : ℕ → Bool) (g : ℕ → E) :
   | cons b L ih =>
     by_cases h : P b <;> simp [h, ← ih] <;> ring
 
+/-- A product over the filtered list is the product with `1` for the rest. -/
 theorem prod_filterMap_ite (L : List ℕ) (P : ℕ → Bool) (g : ℕ → E) :
     ((L.filterMap fun b ↦ if P b then some b else none).map g).prod =
       (L.map fun b ↦ if P b then g b else 1).prod := by
@@ -88,6 +90,7 @@ theorem prod_filterMap_ite (L : List ℕ) (P : ℕ → Bool) (g : ℕ → E) :
 
 /-! ## The vanishing polynomials at `t` -/
 
+/-- `vanP l` at `x` is the product of `sq^[b] x + ofK (pointK a)`. -/
 theorem vanP_eval_at (l : List (ℕ × ℕ)) (x : E) :
     (vanP l).eval x = (l.map fun ba ↦ QuotientSecurity.sq^[ba.1] x + ofK (pointK ba.2)).prod := by
   unfold vanP
@@ -102,6 +105,7 @@ theorem vanP_eval_at (l : List (ℕ × ℕ)) (x : E) :
       List.map_cons, List.prod_cons]
     ring
 
+/-- Filtering then mapping by `f` is one `filterMap`. -/
 theorem filterMap_pairs (L : List ℕ) (P : ℕ → Bool) (f : ℕ → ℕ × ℕ) :
     (L.filterMap fun b ↦ if P b then some (f b) else none) =
       (L.filterMap fun b ↦ if P b then some b else none).map f := by
@@ -116,6 +120,7 @@ theorem filterMap_pairs' (L : List ℕ) (P : ℕ → Bool) (f : ℕ → ℕ × �
   | nil => rfl
   | cons b L ih => by_cases h : P b <;> simp [h, ih]
 
+/-- A list product over `range r` is the finset product. -/
 theorem list_prod_range (h : ℕ → E) : ∀ r, ((List.range r).map h).prod = ∏ b ∈ Finset.range r, h b
   | 0 => by simp
   | r + 1 => by rw [List.range_succ, List.map_append, List.prod_append, list_prod_range h r, Finset.prod_range_succ]; simp

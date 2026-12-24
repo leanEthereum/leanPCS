@@ -72,6 +72,7 @@ def collisionSuffix : Pre → Rpm.Comp (List (Bytes × Bytes × Bytes))
             (pi1ClaimsOf cells pcsExtractor deployment st a log)
         | none => []) <$> reduceOf deployment st input
 
+/-- The traced experiment is the shared first part, then the traced check. -/
 theorem experimentT_eq :
     experimentT deployment program adversary = pre deployment program adversary >>= mainSuffix deployment := by
   unfold experimentT pre
@@ -96,6 +97,7 @@ theorem recorded_pi1Adversary (st : Setup) :
     rfl
   rw [h, PcsUse.recorded_map, PcsUse.recorded_recorded, Functor.map_map]
 
+/-- π1's experiment is the shared first part, then π1's check. -/
 theorem pi1Experiment_eq :
     pi1KeccakExperiment deployment program (pi1Adversary cells pcsExtractor deployment adversary) =
       pre deployment program adversary >>= pi1Suffix cells pcsExtractor deployment program := by
@@ -111,6 +113,7 @@ theorem pi1Experiment_eq :
     simp only [pi1Suffix, map_eq_bind_pure_comp]
     rfl
 
+/-- The collision experiment is the shared first part, then its check. -/
 theorem collisionExperiment_eq :
     collisionExperiment deployment program (collisionAdversary cells pcsExtractor deployment adversary) =
       pre deployment program adversary >>= collisionSuffix cells pcsExtractor deployment := by
@@ -174,6 +177,7 @@ def mainAt : Pre → TraceOutcome
   | none => ⟨none, default, [], none⟩
   | some (st, a, log) => ⟨some st, a, st.log ++ log, acceptsAt deployment σ st a⟩
 
+/-- At a fixed `σ`, the traced check is the value `mainAt`. -/
 theorem atPerm_mainSuffix (x : Pre) : atPerm σ (mainSuffix deployment x) = pure (mainAt deployment σ x) := by
   rcases x with _ | ⟨st, a, log⟩
   · exact atPerm_pure σ _
@@ -195,6 +199,7 @@ def pi1At : Pre → Pi1Outcome
     ⟨some st, pi1Attempt cells pcsExtractor deployment st a log, st.log ++ log,
       pi1AcceptsAt deployment σ st (pi1Attempt cells pcsExtractor deployment st a log)⟩
 
+/-- At a fixed `σ`, π1's check is the value `pi1At`. -/
 theorem atPerm_pi1Suffix (x : Pre) :
     atPerm σ (pi1Suffix cells pcsExtractor deployment program x) = pure (pi1At cells pcsExtractor deployment σ x) := by
   rcases x with _ | ⟨st, a, log⟩
@@ -220,6 +225,7 @@ def collisionAt : Pre → List (Bytes × Bytes × Bytes)
           (pi1ClaimsOf cells pcsExtractor deployment st a log)
       | none => []
 
+/-- At a fixed `σ`, the collision check is the value `collisionAt`. -/
 theorem atPerm_collisionSuffix (x : Pre) :
     atPerm σ (collisionSuffix cells pcsExtractor deployment x) =
       pure (collisionAt cells pcsExtractor deployment σ x) := by

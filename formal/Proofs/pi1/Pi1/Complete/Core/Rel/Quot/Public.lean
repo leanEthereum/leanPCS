@@ -35,6 +35,7 @@ noncomputable def pubNum (lm : ℕ) (memory : List (Array K)) (gs : List E) (lin
   (gs.zip lines).zipIdx.foldl (fun acc ((g, (low, high)), k) ↦
     acc + C g * (memPoly lm (memory.getD k #[]) + C (ofK low) + X * C (ofK (low + high)))) 0
 
+/-- `memPoly` at `ofK x` is the column's novel polynomial at `x`. -/
 theorem memPoly_eval (lm : ℕ) (col : Array K) (x : K) :
     (memPoly lm col).eval (ofK x) = ofK ((nov 0 lm fun j ↦ col.getD j 0).eval x) := by
   have h := Base.Novel.map_nov lm (fun j ↦ col.getD j 0)
@@ -56,6 +57,7 @@ theorem foldl_eval_pub (lm : ℕ) (memory : List (Array K)) (x : K) (m : ℕ →
     rw [eval_add, eval_mul, eval_C, eval_add, eval_add, eval_mul, eval_C, eval_C, eval_X, hm k]
     simp only [FlockSound.Uni.tx_ofK_add, ofK_mul']
 
+/-- A sum keeps a common degree bound. -/
 theorem natDegree_lt_add {a b : E[X]} {n : ℕ} (ha : a.natDegree < n) (hb : b.natDegree < n) : (a + b).natDegree < n :=
   (natDegree_add_le a b).trans_lt (max_lt ha hb)
 
@@ -206,6 +208,7 @@ theorem publicQuotient_exact {lm : ℕ} {memory : List (Array K)} {gs : List E} 
 
 /-! ## On the honest trace -/
 
+/-- `novelK m values` has size `2^m`. -/
 theorem novelK_size (m : ℕ) (values : Array K) : (novelK m values).size = 2 ^ m := by
   unfold novelK Spec.Pi1.novelCoefficients
   rw [Base.Ntt.coefficients_size, Array.size_ofFn]

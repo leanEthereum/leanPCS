@@ -28,6 +28,7 @@ theorem ofK_c0 {x : E} (h : InK x) : ofK x.c0 = x := by
   obtain ⟨y, rfl⟩ := h
   rfl
 
+/-- `phi m` lies in `K`. -/
 theorem inK_phi (m : Nat) : InK (Spec.Pi1.phi m) := ⟨_, (FlockSound.Uni.phi_eq m).symm⟩
 
 theorem inK_windowDenominator (count : Nat) : InK (Spec.Pi1.windowDenominator count) := by

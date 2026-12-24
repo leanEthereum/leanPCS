@@ -111,6 +111,7 @@ theorem constraintParts_eq (shape : Shape) (gamma : E) :
 
 /-! ## A part without lanes at `t` -/
 
+/-- Multiplicative folds of functions equal on the list are equal. -/
 theorem foldl_mul_congr {α M : Type} [Mul M] (f g : α → M) (l : List α) :
     ∀ (a : M), (∀ c ∈ l, f c = g c) → l.foldl (fun acc c ↦ acc * f c) a = l.foldl (fun acc c ↦ acc * g c) a := by
   induction l with
@@ -128,6 +129,7 @@ theorem foldl_mul_assoc {α : Type} (f : α → E) :
     rw [foldl_mul_assoc f l (a * f c), foldl_mul_assoc f l (1 * f c)]
     ring
 
+/-- Evaluating a fold of polynomial products folds the evaluations. -/
 theorem foldl_mulPoly_eval {α : Type} (P : α → E[X]) (t : E) :
     ∀ (l : List α) (A : E[X]),
       (l.foldl (fun acc c ↦ acc * P c) A).eval t = A.eval t * l.foldl (fun acc c ↦ acc * (P c).eval t) 1

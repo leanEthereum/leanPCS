@@ -53,6 +53,7 @@ def sampledTables {n' f₀ ns : ℕ} (h : n' = f₀ + ns) (fixed : Fin f₀ → 
   fun i hb ↦ ∑ v : Cube f₀, eqP fixed v * R i fun j ↦ Fin.append v hb (Fin.cast h j)
 
 omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] in
+/-- A table's `mle` at the full point is its sampled table's `mle` at the sampled coordinates. -/
 theorem mle_fullPoint {n' f₀ ns : ℕ} (h : n' = f₀ + ns) (fixed : Fin f₀ → F) (τs : Fin ns → F)
     (R : ι → Cube n' → F) (i : ι) :
     mle (R i) (fullPoint h fixed τs) = mle (sampledTables h fixed R i) τs := by
@@ -70,6 +71,7 @@ def HFixed {f₀ : ℕ} (fixed : Fin f₀ → F) : Prop :=
   ∀ c : Cube f₀ → F, (∀ v, c v = 0 ∨ c v = 1) → ∑ v, eqP fixed v * c v = 0 → ∀ v, c v = 0
 
 omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] in
+/-- If some Boolean residual table is nonzero, then some sampled table is nonzero. -/
 theorem sampledTables_ne {n' f₀ ns : ℕ} (h : n' = f₀ + ns) {fixed : Fin f₀ → F}
     (hf : HFixed fixed) {R : ι → Cube n' → F} (hbool : ∀ i b, R i b = 0 ∨ R i b = 1)
     (hne : ∃ i b, R i b ≠ 0) : ∃ i, sampledTables h fixed R i ≠ 0 := by
@@ -92,6 +94,7 @@ noncomputable def zcBad {n : ℕ} (node : Bool × ι → F) (A B Z : ι → Cube
     pointBad n (fun _ : Unit ↦ pin) χ j
   else sumBad 2 n (fun i ↦ some (τ i)) (zcFun node A B Z z) q χ j
 
+/-- Each zerocheck round has at most `2` bad challenges. -/
 theorem card_zcBad_le {n : ℕ} (node : Bool × ι → F) (A B Z : ι → Cube n → F) (pin : Cube n → F)
     (τ : Fin n → F) (z c₀ : F) (q : Fin n → F[X]) (χ : Fin n → F) (j : Fin n) :
     (zcBad node A B Z pin τ z c₀ q χ j).card ≤ 2 := by

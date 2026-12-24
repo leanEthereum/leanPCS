@@ -39,6 +39,7 @@ theorem traceOf_publicInput {shape : Shape} {program : Spec.KeccakVm.Program} {p
     exact hp.2.2.2.2.2
   · cases hg
 
+/-- A trace built by `traceOf` satisfies `TraceIn`. -/
 theorem traceIn_of_traceOf {shape : Shape} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
     {witness : Spec.KeccakVm.Witness} {trace : Trace} (h : traceOf shape program publicInput witness = some trace) :
     TraceIn shape publicInput trace :=

@@ -42,15 +42,18 @@ instance : Rel (TablePart Nat) (TablePart E) where
     intro _ _ h _ _ hp
     exact ⟨Rel.monoV h hp.1, Rel.monoV h hp.2.1, Rel.monoV h hp.2.2⟩
 
+/-- Related table parts have related `pull`s. -/
 theorem rel_tpull {w : Val} {p : TablePart Nat} {p' : TablePart E} (h : Rel.R w p p') :
     Rel.R w p.pull p'.pull := h.1
 
+/-- Related table parts have related `push`es. -/
 theorem rel_tpush {w : Val} {p : TablePart Nat} {p' : TablePart E} (h : Rel.R w p p') :
     Rel.R w p.push p'.push := h.2.1
 
 theorem rel_tsent {w : Val} {p : TablePart Nat} {p' : TablePart E} (h : Rel.R w p p') :
     Rel.R w p.sent p'.sent := h.2.2
 
+/-- The default table parts are related. -/
 theorem rel_default_tablePart {w : Val} : Rel.R w (default : TablePart Nat) (default : TablePart E) :=
   ⟨Rel.default, Rel.default, List.Forall₂.nil⟩
 
@@ -69,6 +72,7 @@ instance : Rel (Reduced Nat) (Reduced E) where
     intro _ _ h _ _ hr
     exact ⟨Rel.monoV h hr.1, Rel.monoV h hr.2.1, Rel.monoV h hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
 
+/-- `term` at related points and coefficients gives related terms. -/
 theorem rel_term {w : Val} (column : Column) {point : List Nat} {point' : List E}
     (hp : Rel.R w point point') {c : Nat} {c' : E} (hc : Rel.R w c c') :
     Rel.R w (term column point c) (term column point' c') := ⟨rfl, hp, rfl, hc⟩
@@ -105,6 +109,7 @@ theorem rel_arr_findIdx? {l : Array α} {l' : Array β} (h : Rel.R w l l') {p : 
     List.findIdx?_toArray]
   exact rel_findIdx? h hpq
 
+/-- `findIdx?` on related arrays with agreeing predicates gives related results. -/
 theorem rel_arr_findIdx?R {l : Array α} {l' : Array β} (h : Rel.R w l l') {p : α → Bool} {q : β → Bool}
     (hpq : ∀ a b, Rel.R w a b → p a = q b) : Rel.R w (l.findIdx? p) (l'.findIdx? q) := by
   rw [rel_arr_findIdx? h hpq]; exact Rel.Data.refl _ _
@@ -113,6 +118,7 @@ theorem rel_findIdx?R {l : List α} {l' : List β} (h : Rel.R w l l') {p : α �
     (hpq : ∀ a b, Rel.R w a b → p a = q b) : Rel.R w (l.findIdx? p) (l'.findIdx? q) := by
   rw [rel_findIdx? h hpq]; exact Rel.Data.refl _ _
 
+/-- `find?` on related lists with agreeing predicates gives related results. -/
 theorem rel_find? {l : List α} {l' : List β} (h : Rel.R w l l') {p : α → Bool} {q : β → Bool}
     (hpq : ∀ a b, Rel.R w a b → p a = q b) : Rel.R w (l.find? p) (l'.find? q) := by
   induction h with
@@ -135,15 +141,18 @@ theorem rel_lookup {κ : Type} [BEq κ] (k : κ) : ∀ {l : List (κ × α)} {l'
     · exact rel_lookup k hl
     · exact h2
 
+/-- Looking a data key up in related association lists gives related results. -/
 theorem rel_lookup' {κ : Type} [BEq κ] [Rel κ κ] [Rel.Data κ] {l : List (κ × α)} {l' : List (κ × β)}
     (h : Rel.R w l l') (k : κ) : Rel.R w (l.lookup k) (l'.lookup k) :=
   rel_lookup k (h.imp fun _ _ hab ↦ ⟨Rel.Data.eq hab.1, hab.2⟩)
 
 end Search
 
+/-- Two `some`s are related exactly when their contents are. -/
 theorem rel_some_iff {w : Val} {α β : Type} [Rel α β] {a : α} {b : β} :
     Rel.R w (some a) (some b) ↔ Rel.R w a b := Iff.rfl
 
+/-- `getD` on related lists with related defaults gives related values. -/
 theorem rel_getD {w : Val} {α β : Type} [Rel α β] {l : List α} {l' : List β} (h : Rel.R w l l') (i : Nat) {d : α}
     {d' : β} (hd : Rel.R w d d') : Rel.R w (l.getD i d) (l'.getD i d') := by
   induction h generalizing i with
@@ -152,20 +161,24 @@ theorem rel_getD {w : Val} {α β : Type} [Rel α β] {l : List α} {l' : List �
     | zero => exact hx
     | succ i => exact ih i
 
+/-- `getD` on related arrays with related defaults gives related values. -/
 theorem rel_arr_getD {w : Val} {α β : Type} [Rel α β] {l : Array α} {l' : Array β} (h : Rel.R w l l') (i : Nat)
     {d : α} {d' : β} (hd : Rel.R w d d') : Rel.R w (l.getD i d) (l'.getD i d') := by
   rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, ← Array.getElem?_toList, ← Array.getElem?_toList,
     ← List.getD_eq_getElem?_getD, ← List.getD_eq_getElem?_getD]
   exact rel_getD h i hd
 
+/-- `getD` on related options with related defaults gives related values. -/
 theorem rel_opt_getD {w : Val} {α β : Type} [Rel α β] {o : Option α} {o' : Option β} (h : Rel.R w o o')
     {d : α} {d' : β} (hd : Rel.R w d d') : Rel.R w (o.getD d) (o'.getD d') := by
   cases o <;> cases o' <;> first | exact (h : False).elim | exact hd | exact h
 
+/-- `join` of related nested options is related. -/
 theorem rel_join {w : Val} {α β : Type} [Rel α β] {o : Option (Option α)} {o' : Option (Option β)}
     (h : Rel.R w o o') : Rel.R w o.join o'.join := by
   cases o <;> cases o' <;> first | exact (h : False).elim | exact trivial | exact h
 
+/-- `getElem?` on related arrays gives related options. -/
 theorem rel_arr_getElem? {w : Val} {α β : Type} [Rel α β] {l : Array α} {l' : Array β} (h : Rel.R w l l')
     (i : Nat) : Rel.R w l[i]? l'[i]? := by
   rw [← Array.getElem?_toList, ← Array.getElem?_toList]
@@ -231,6 +244,7 @@ elab_rules : tactic
 
 /-! ## The stacks' eq products -/
 
+/-- `EqCache.new` on the recorder simulates it on `E`. -/
 theorem sim_eqCacheNew {w : Val} {r : List Nat} {r' : List E} (h : Rel.R w r r') :
     SimAt env w (EqCache.new (M := RecordM) r) (EqCache.new (M := ChannelM Id) r') := by
   unfold EqCache.new
@@ -251,6 +265,7 @@ theorem sim_twistedPoint {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Rel.
       sauto
     · sauto
 
+/-- `EqCache.row` on the recorder simulates it on `E`. -/
 theorem sim_eqCacheRow {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
     {point : List Nat} {point' : List E} (hp : Rel.R w point point') (len twist : Nat) :
     SimAt env w (EqCache.row (M := RecordM) c id point len twist) (EqCache.row (M := ChannelM Id) c' id point' len twist) := by
@@ -260,6 +275,7 @@ theorem sim_eqCacheRow {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Rel.R 
     sauto
   · sauto
 
+/-- `EqCache.rowFrom` on the recorder simulates it on `E`. -/
 theorem sim_eqCacheRowFrom {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
     {point : List Nat} {point' : List E} (hp : Rel.R w point point') (start : Nat) :
     SimAt env w (EqCache.rowFrom (M := RecordM) c id point start)
@@ -269,6 +285,7 @@ theorem sim_eqCacheRowFrom {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Re
   · sauto
   · sauto
 
+/-- `limbBasis` on the recorder simulates `limbBasis` on `E`. -/
 theorem sim_limbBasis {w : Val} :
     SimAt env w (limbBasis (S := Nat) (M := RecordM)) (limbBasis (S := E) (M := ChannelM Id)) := by
   unfold limbBasis

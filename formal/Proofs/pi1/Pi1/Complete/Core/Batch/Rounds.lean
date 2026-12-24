@@ -36,6 +36,7 @@ theorem pairCoeffs_of_nine (c : List E) (hc : c.length = 9) :
     List.getD_cons_succ, List.cons.injEq, and_true, true_and]
   linear_combination c6 * two_eq_zero_E
 
+/-- `pairPolynomial` has `9` coefficients. -/
 theorem length_pairPolynomial (g : Array E) : (Spec.Pi1.Prover.pairPolynomial g).length = 9 := by
   simp [Spec.Pi1.Prover.pairPolynomial]
 

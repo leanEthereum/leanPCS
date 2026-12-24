@@ -218,10 +218,12 @@ theorem offsetE_eq (offset : UInt64) : offsetE offset = ofK (K.ofLane offset) :=
 
 /-! ## `SHA3`'s part at `t` -/
 
+/-- `partOf`'s table index is the table's opcode. -/
 theorem partOf_t (shape : Shape) (gamma : E) (table : KeccakVm.Table) (p : E) :
     (partOf shape gamma table p).t = table.opcode := by
   unfold partOf; by_cases h : table.opcode = opJump <;> simp [h]
 
+/-- `partOf`'s number of variables is the table's height. -/
 theorem partOf_r (shape : Shape) (gamma : E) (table : KeccakVm.Table) (p : E) :
     (partOf shape gamma table p).r = shape.heights.getD table.opcode 0 := by
   unfold partOf; by_cases h : table.opcode = opJump <;> simp [h]

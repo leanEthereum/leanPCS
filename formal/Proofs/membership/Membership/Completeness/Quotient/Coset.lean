@@ -34,13 +34,16 @@ open Base.Ntt (cubeIdx)
 
 /-! ## `ofK` -/
 
+/-- `ofK` is the algebra map from `K` to `E`. -/
 theorem ofK_eq (a : K) : ofK a = algebraMap K E a := rfl
 
+/-- `ofK` commutes with finite sums. -/
 theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) : ofK (∑ i ∈ s, f i) = ∑ i ∈ s, ofK (f i) :=
   map_sum (algebraMap K E) f s
 
 /-! ## The polynomials at points -/
 
+/-- `getD` past the end of an array is the default. -/
 theorem getD_ge {A : Type} (a : Array A) (d : A) {j : ℕ} (h : a.size ≤ j) : a.getD j d = d := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
   rfl
@@ -65,6 +68,7 @@ theorem ofFn_coefficients_E (k : ℕ) (hk : k = 23) (f : ℕ → E) {p : ℕ} (h
 /-- The coset's point `i`. -/
 def xc (i : ℕ) : K := cosetOffset 24 + point i
 
+/-- Flipping the low bit keeps an index below `2^n`, for `n ≥ 1`. -/
 theorem xor_one_lt {i n : ℕ} (hi : i < 2 ^ n) (hn : 1 ≤ n) : i ^^^ 1 < 2 ^ n :=
   Nat.xor_lt_two_pow hi (lt_of_lt_of_le (by norm_num) (Nat.pow_le_pow_right (by norm_num) hn))
 
@@ -105,14 +109,17 @@ theorem w24_coset {i : ℕ} (hi : i < 2 ^ 24) : QuotientSecurity.sq^[24] (xc i) 
   rw [iterate_coset le_rfl hi, Nat.div_eq_of_lt hi, Base.Ntt.point_zero, add_zero]
   exact Base.Ntt.cB.zero
 
+/-- `digitPoly 24` is `1` on the quotient's coset. -/
 theorem digit24_coset {i : ℕ} (hi : i < 2 ^ 24) : (digitPoly 24 : E[X]).eval (ofK (xc i)) = 1 := by
   rw [digitPoly_eval, ← ofK_sq_iterate, w24_coset hi, ofK_one]
 
+/-- Flipping the low bit of a coset index adds `1` to the point. -/
 theorem xc_xor_one (i : ℕ) : xc (i ^^^ 1) = xc i + 1 := by
   unfold xc; rw [point_xor_one, add_assoc]
 
 /-! ## The coset values -/
 
+/-- Padding an array to `N` entries leaves its `getD` below `N` unchanged. -/
 theorem padTo_getD_K (a : Array K) {N j : ℕ} (hj : j < N) : (padTo a N).getD j 0 = a.getD j 0 := by
   unfold padTo
   rw [getD_ofFn _ hj]

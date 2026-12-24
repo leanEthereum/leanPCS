@@ -183,6 +183,7 @@ theorem card_cells_eq : Fintype.card (Cell ing.P.R') = 2 ^ 24 := by
   rw [Membership.F1.card_cells, ing.hR]; norm_num
 
 open Classical in
+/-- At most `2^27` values of `α` are bad. -/
 theorem card_bad₁ (st : Statement) (W : WWords) : (Finset.univ.filter (bad₁ ing st W)).card ≤ 2 ^ 27 := by
   by_cases h : State₁ (pins st) (ing.readW W)
   · rw [Finset.card_eq_zero.mpr]; · norm_num
@@ -196,6 +197,7 @@ theorem card_bad₁ (st : Statement) (W : WWords) : (Finset.univ.filter (bad₁ 
       omega
 
 open Classical in
+/-- At most `2^27` values of `s` are bad. -/
 theorem card_bad₂ (st : Statement) (W : WWords) (α : E) (T : TWords) :
     (Finset.univ.filter (bad₂ ing st W α T)).card ≤ 2 ^ 27 := by
   by_cases h : State₃ y3 ing.I (pins st) (ing.readW W) α (ing.readT T)
@@ -209,6 +211,7 @@ theorem card_bad₂ (st : Statement) (W : WWords) (α : E) (T : TWords) :
       rw [Membership.F1.card_T', ing.hR]; norm_num
 
 open Classical in
+/-- At most `2^27` values of `t` are bad. -/
 theorem card_bad₃t (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E) (stream : List E) :
     (Finset.univ.filter (bad₃t ing st W α T s stream)).card ≤ 2 ^ 27 := by
   by_cases hv : Membership.F1.trueTriple (ing.readW W).1 s = (revealed stream).1
@@ -231,6 +234,7 @@ theorem card_bad₃t (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E)
     exact ht.2
 
 open Classical in
+/-- At most `2^27` values of `r` are bad. -/
 theorem card_bad₃r (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E) (stream : List E) :
     (Finset.univ.filter (bad₃r ing st W α T s stream)).card ≤ 2 ^ 27 := by
   by_cases hn : (revealed stream).2.1 = (Membership.F1.mapE ing.I.sigmaU).eval s ∧

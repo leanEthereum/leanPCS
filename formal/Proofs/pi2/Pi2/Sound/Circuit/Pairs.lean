@@ -151,6 +151,7 @@ theorem shape_of (hS : shapeOk (adapt L) = true) (hK : L.kappa.all (·.2 == 0) =
 
 /-! ## Formulas in `K` -/
 
+/-- `γ^0` is `1`. -/
 theorem gammas_zero (spec : VerifierSpec) (γ : E) : Pi2.Piop.gammasOf spec γ 0 = 1 := by
   unfold Pi2.Piop.gammasOf
   rw [Pi2.Piop.at_powers γ (by omega), pow_zero]

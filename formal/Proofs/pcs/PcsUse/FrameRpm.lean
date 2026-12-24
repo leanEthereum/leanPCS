@@ -74,6 +74,7 @@ theorem mem_commitQueries_append_left {l₁ l₂ : Rpm.Log} {e} (he : e ∈ comm
   rw [commitQueries_append]
   exact List.mem_append_left _ he
 
+/-- A query of the second log is a query of the appended log. -/
 theorem mem_commitQueries_append_right {l₁ l₂ : Rpm.Log} {e} (he : e ∈ commitQueries l₂) :
     e ∈ commitQueries (l₁ ++ l₂) := by
   rw [commitQueries_append]

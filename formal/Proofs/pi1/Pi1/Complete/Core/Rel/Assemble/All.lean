@@ -93,6 +93,7 @@ theorem heapValue_of (shape : Shape) (publicWords alphas weights : List E) (beta
       (vals.drop (Spec.KeccakVm.tables.map tableReadsE).sum).getD 5 0 := by
   unfold mainRelsE; dsimp only
 
+/-- The constraint value is entry `6` of the values after the tables' reads. -/
 theorem constraintValue_of (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E)
     (w vals : List E) :
     (mainRelsE shape publicWords alphas weights beta gamma t w vals).constraintValue =
@@ -123,6 +124,7 @@ theorem honestRelations_eq :
         (digitsAt trace.shape t) (mOf trace program c beta gamma t heap)
         (mOf trace program c beta gamma t heap).relations).1.toList := rfl
 
+/-- The values after the tables' reads are the `seven` values. -/
 theorem seven_eq_drop (hR : readsAgree = true) :
     ((valuesAt trace (c1Of trace) (setupOf trace program) (c2At trace program c beta gamma heap) (busSquares c 4)
       beta t).drop (Spec.KeccakVm.tables.map tableReadsE).sum) =
@@ -156,8 +158,10 @@ structure Pieces : Prop where
         (blockRel trace.shape.heap.h (activeOf trace t) (digitsAt trace.shape t)
           (mOf trace program c beta gamma t heap) bi)
 
+/-- `busSquares c n` has length `n`. -/
 theorem length_busSquares (c : E) (n : Nat) : (busSquares c n).length = n := by simp [busSquares]
 
+/-- A `max` fold is at least its start. -/
 theorem le_foldl_max' (l : List Nat) : ∀ a : Nat, a ≤ l.foldl max a := by
   induction l with
   | nil => intro a; exact le_refl a

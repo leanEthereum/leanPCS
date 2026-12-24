@@ -163,12 +163,15 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (g : KeccakState → Kecc
 /-- `Id` into `m`. -/
 def liftId {α : Type} (x : Id α) : m α := pure x.run
 
+/-- `liftId` of `pure` is `pure`. -/
 theorem liftId_pure {α : Type} (a : α) : liftId (m := m) (pure a : Id α) = pure a := rfl
 
+/-- `liftId` commutes with `bind`. -/
 theorem liftId_bind {α β : Type} (x : Id α) (f : α → Id β) :
     liftId (m := m) (x >>= f) = liftId x >>= fun a ↦ liftId (f a) := by
   simp [liftId]
 
+/-- The commitment over a pure hash and permutation is its run in `Id`. -/
 theorem commit_pure (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
     LeanPcs.Prover.commit (M := m) (fun x ↦ pure (g x)) shape w =
       pure (Id.run (LeanPcs.Prover.commit (M := Id) g shape w)) :=
@@ -213,6 +216,7 @@ def fixedH (g : KeccakState → KeccakState) : (q : FQuery) → StateT (List ℕ
 /-- **A computation at a function `g`**, its coins off a tape. -/
 def evalAt {α : Type} (g : KeccakState → KeccakState) (c : FComp α) : StateT (List ℕ) Id α := c.interp (fixedH g)
 
+/-- An embedded query reads in VCVio as the model's query, then the embedded continuation. -/
 theorem toOracleComp_embed_query {α : Type} (q : FQuery) (k : q.Answer → FComp α) :
     Rpm.toOracleComp (embed (Rpm.Free.query q k)) =
       Rpm.toOracleComp (PcsUse.Honest.FQuery.toRpm q) >>= fun r ↦ Rpm.toOracleComp (embed (k r)) := by
@@ -294,18 +298,23 @@ end Natural
 /-- `π x`. -/
 def fwdF (x : KeccakState) : FComp KeccakState := Rpm.Free.ask (PcsUse.Honest.FQuery.fwd x)
 
+/-- `embed` of `pure` is `pure`. -/
 theorem embed_pure {α : Type} (a : α) : embed (pure a : FComp α) = pure a := rfl
 
+/-- `embed` commutes with `bind`. -/
 theorem embed_bind {α β : Type} (c : FComp α) (f : α → FComp β) : embed (c >>= f) = embed c >>= fun a ↦ embed (f a) :=
   Rpm.Free.interp_bind _ c f
 
+/-- `embed (fwdF x)` is the model's `π x`. -/
 theorem embed_fwdF (x : KeccakState) : embed (fwdF x) = Rpm.queryPermutation x := by
   simp only [embed, fwdF, Rpm.Free.interp_ask, PcsUse.Honest.FQuery.toRpm]
 
+/-- `evalAt g` commutes with `bind`. -/
 theorem evalAt_bind {α β : Type} (g : KeccakState → KeccakState) (c : FComp α) (f : α → FComp β) :
     evalAt g (c >>= f) = evalAt g c >>= fun a ↦ evalAt g (f a) :=
   Rpm.Free.interp_bind _ c f
 
+/-- At `g`, `fwdF x` is `g x`. -/
 theorem evalAt_fwdF (g : KeccakState → KeccakState) (x : KeccakState) : evalAt g (fwdF x) = pure (g x) := by
   simp only [evalAt, fwdF, Rpm.Free.interp_ask, fixedH]
 
@@ -326,6 +335,7 @@ def someOr {α ε' : Type} (x : m (Option α)) (e : ε') : ExceptT ε' m α := d
 end Stages
 section Runs
 variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
+/-- Running a lifted computation then `f` runs it, then `f`'s run. -/
 theorem run_lift_bind (x : m α) (f : α → ExceptT ε m β) :
     ((monadLift x : ExceptT ε m α) >>= f).run = x >>= fun a ↦ (f a).run := by
   simp only [ExceptT.run_bind, ExceptT.run_monadLift, monadLift_self, bind_map_left]
@@ -333,6 +343,7 @@ theorem run_lift_bind (x : m α) (f : α → ExceptT ε m β) :
 theorem run_lift (x : m α) : (monadLift x : ExceptT ε m α).run = Except.ok <$> x := by
   simp only [ExceptT.run_monadLift, monadLift_self]
 
+/-- A `throw` skips what follows. -/
 theorem throw_bind' (e : ε) (f : α → ExceptT ε m β) : (throw e >>= f : ExceptT ε m β) = throw e := by
   apply ExceptT.ext
   simp only [ExceptT.run_bind, ExceptT.run_throw, pure_bind]
@@ -349,6 +360,7 @@ theorem AlwaysE.mono {x : ExceptT ε Rpm.Comp α} {P Q : ε → Prop} (h : Alway
     AlwaysE x Q :=
   Always.mono (fun _ hr e he ↦ hPQ e (hr e he)) h
 
+/-- A bind's stops satisfy `P` if both parts' stops do. -/
 theorem alwaysE_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {P : ε → Prop}
     (hx : AlwaysE x P) (hf : ∀ a, AlwaysE (f a) P) : AlwaysE (x >>= f) P := by
   unfold AlwaysE at *
@@ -358,16 +370,19 @@ theorem alwaysE_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Com
   · exact fun e' he ↦ by cases he; exact hr e rfl
   · exact hf a
 
+/-- A lifted computation never stops. -/
 theorem alwaysE_lift (c : Rpm.Comp α) (P : ε → Prop) : AlwaysE (monadLift c : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysE
   rw [run_lift]
   exact always_map ((PcsUse.Chain.always_true c).mono fun _ _ e he ↦ by cases he)
 
+/-- `pure` never stops. -/
 theorem alwaysE_pure (a : α) (P : ε → Prop) : AlwaysE (pure a : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysE
   rw [ExceptT.run_pure]
   exact fun e he ↦ by cases he
 
+/-- `throw e` satisfies `AlwaysE` when `P e`. -/
 theorem alwaysE_throw {e : ε} {P : ε → Prop} (h : P e) : AlwaysE (throw e : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysE
   rw [ExceptT.run_throw]
@@ -420,6 +435,7 @@ theorem Pr_runFrom_bind_mono_always {α β γ : Type} (c : Rpm.Comp α) (f : α 
   rw [bind_map_left, bind_map_left]
   exact PcsUse.Pr_runFrom_bind_mono c' _ _ p q (fun a E' ↦ h a.1 a.2 E') E
 
+/-- Two properties of every value of a computation hold together. -/
 theorem always_and {α : Type} {P Q : α → Prop} :
     ∀ {c : Rpm.Comp α}, Always c P → Always c Q → Always c fun a ↦ P a ∧ Q a
   | .pure _, h1, h2 => ⟨h1, h2⟩
@@ -433,6 +449,7 @@ theorem Pr_runFrom_eq_zero_of_always {α : Type} {c : Rpm.Comp α} {P : α → P
 
 section SomeOr
 variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
+/-- `someOr x e` then `k` runs `k` on `some a` and stops with `e` on `none`. -/
 theorem run_someOr_bind (x : m (Option α)) (e : ε) (k : α → ExceptT ε m β) :
     (someOr x e >>= k).run = x >>= fun o ↦ match o with
       | some a => (k a).run
@@ -444,6 +461,7 @@ theorem run_someOr_bind (x : m (Option α)) (e : ε) (k : α → ExceptT ε m β
   · simp only [throw_bind', ExceptT.run_throw]
   · simp only [pure_bind]
 
+/-- Every stop of `someOr x e` satisfies `P` when `P e`. -/
 theorem alwaysE_someOr (x : Rpm.Comp (Option α)) {e : ε} {P : ε → Prop} (h : P e) : AlwaysE (someOr x e) P := by
   unfold someOr
   refine alwaysE_bind (alwaysE_lift _ _) fun o ↦ ?_
@@ -466,6 +484,7 @@ variable {ε α β : Type}
 /-- **A staged computation's calls.** -/
 abbrev CostE (x : ExceptT ε Rpm.Comp α) (a : ℕ) : Prop := x.run.QueryCostAtMost Rpm.permutationCallCost a
 
+/-- A staged bind's calls are at most the sum of its two parts'. -/
 theorem costE_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {a b : ℕ} (hx : CostE x a)
     (hf : ∀ v, CostE (f v) b) : CostE (x >>= f) (a + b) := by
   unfold CostE
@@ -475,25 +494,30 @@ theorem costE_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp 
   · exact trivial
   · exact hf v
 
+/-- Lifting a computation keeps its bound on calls. -/
 theorem costE_lift {c : Rpm.Comp α} {a : ℕ} (h : c.QueryCostAtMost Rpm.permutationCallCost a) :
     CostE (monadLift c : ExceptT ε Rpm.Comp α) a := by
   unfold CostE
   rw [run_lift]
   exact cost_map _ h
 
+/-- `pure` makes no call. -/
 theorem costE_pure (v : α) (a : ℕ) : CostE (pure v : ExceptT ε Rpm.Comp α) a := by
   unfold CostE
   rw [ExceptT.run_pure]
   exact trivial
 
+/-- `throw` makes no call. -/
 theorem costE_throw (e : ε) (a : ℕ) : CostE (throw e : ExceptT ε Rpm.Comp α) a := by
   unfold CostE
   rw [ExceptT.run_throw]
   exact trivial
 
+/-- A staged computation's bound on calls can be raised. -/
 theorem costE_mono {x : ExceptT ε Rpm.Comp α} {a b : ℕ} (h : CostE x a) (hab : a ≤ b) : CostE x b :=
   cost_mono h hab
 
+/-- `someOr x e` keeps `x`'s bound on calls. -/
 theorem costE_someOr {x : Rpm.Comp (Option α)} {a : ℕ} (h : x.QueryCostAtMost Rpm.permutationCallCost a) (e : ε) :
     CostE (someOr x e) a := by
   unfold someOr
@@ -507,6 +531,7 @@ theorem costE_someOr {x : Rpm.Comp (Option α)} {a : ℕ} (h : x.QueryCostAtMost
 def AlwaysOk (x : ExceptT ε Rpm.Comp α) (P : α → Prop) : Prop :=
   Always x.run fun r ↦ ∀ v, r = .ok v → P v
 
+/-- `AlwaysOk` composes through `bind`. -/
 theorem alwaysOk_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β} {P : α → Prop} {Q : β → Prop}
     (hx : AlwaysOk x P) (hf : ∀ a, P a → AlwaysOk (f a) Q) : AlwaysOk (x >>= f) Q := by
   unfold AlwaysOk at *
@@ -516,20 +541,24 @@ theorem alwaysOk_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Co
   · exact fun v hv ↦ by cases hv
   · exact hf a (hr a rfl)
 
+/-- A lifted computation's values have `P` if the computation's always do. -/
 theorem alwaysOk_lift (c : Rpm.Comp α) {P : α → Prop} (h : Always c P) :
     AlwaysOk (monadLift c : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysOk
   rw [run_lift]
   exact PcsUse.always_map (h.mono fun a ha v hv ↦ by cases hv; exact ha)
 
+/-- Every staged computation is `AlwaysOk` for `True`. -/
 theorem alwaysOk_true (x : ExceptT ε Rpm.Comp α) : AlwaysOk x fun _ ↦ True :=
   (PcsUse.Chain.always_true _).mono fun _ _ _ _ ↦ trivial
 
+/-- `pure v` is `AlwaysOk` when `P v`. -/
 theorem alwaysOk_pure {v : α} {P : α → Prop} (h : P v) : AlwaysOk (pure v : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysOk
   rw [ExceptT.run_pure]
   exact fun v' hv ↦ by cases hv; exact h
 
+/-- `throw` is `AlwaysOk` for any predicate. -/
 theorem alwaysOk_throw (e : ε) (P : α → Prop) : AlwaysOk (throw e : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysOk
   rw [ExceptT.run_throw]
@@ -569,6 +598,7 @@ theorem AlwaysR.mono {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → Permut
     (h : AlwaysR x P) (hPQ : ∀ r T, P r T → Q r T) : AlwaysR x Q :=
   Always.mono (fun _ hp ↦ hPQ _ _ hp) h
 
+/-- `AlwaysR` composes through `bind`, the transcripts appended. -/
 theorem alwaysR_bind {x : ExceptT ε Rpm.Comp α} {f : α → ExceptT ε Rpm.Comp β}
     {P : Except ε α → PermutationTranscript → Prop} {Q : Except ε β → PermutationTranscript → Prop}
     (hx : AlwaysR x P) (herr : ∀ e T, P (.error e) T → Q (.error e) T)
@@ -603,12 +633,14 @@ theorem alwaysR_lift_bind (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} 
     (alwaysR_lift c (h.mono fun p hp ↦ ⟨p.1, rfl, hp⟩)) (fun _ _ ⟨_, h, _⟩ ↦ by cases h)
     fun a T ⟨a', ha, hR⟩ ↦ (by cases ha; exact hf a T hR)
 
+/-- `pure a` is `AlwaysR` when `P` holds of `a` with the empty transcript. -/
 theorem alwaysR_pure (a : α) {P : Except ε α → PermutationTranscript → Prop} (h : P (.ok a) []) :
     AlwaysR (pure a : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysR
   rw [ExceptT.run_pure]
   exact h
 
+/-- `throw e` is `AlwaysR` when `P` holds of `e` with the empty transcript. -/
 theorem alwaysR_throw (e : ε) {P : Except ε α → PermutationTranscript → Prop} (h : P (.error e) []) :
     AlwaysR (throw e : ExceptT ε Rpm.Comp α) P := by
   unfold AlwaysR
@@ -625,6 +657,7 @@ section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+/-- A commitment at a valid shape is always `some`. -/
 theorem always_commit_some {shape : LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
     PcsUse.Always (LeanPcs.Prover.commit Rpm.queryPermutation shape w) fun o ↦ o.isSome := by
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder hv
@@ -633,6 +666,7 @@ theorem always_commit_some {shape : LeanPcs.Shape} (hv : shape.Valid) (w : Vecto
   exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦
     PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ rfl
 
+/-- A lifted `c` with values in `R`, then `f` with stops in `P` on `R`, stops only in `P`. -/
 theorem alwaysE_lift_bind {ε α β : Type} (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} {R : α → Prop}
     {P : ε → Prop} (hc : PcsUse.Always c R) (hf : ∀ a, R a → AlwaysE (f a) P) :
     AlwaysE ((monadLift c : ExceptT ε Rpm.Comp α) >>= f) P := by
@@ -647,9 +681,11 @@ end
 section
 open OracleComp OracleSpec
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+/-- `evalAt g` of `pure` is `pure`. -/
 theorem evalAt_morphism_pure (g : KeccakState → KeccakState) {α : Type} (a : α) :
     evalAt g (pure a : FComp α) = pure a := rfl
 
+/-- An outcome of a bind run from `E` comes from an outcome of `c` and its edges. -/
 theorem mem_support_runFrom_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {E : PcsUse.Edges} {y : β}
     (h : y ∈ support (PcsUse.runFrom (c >>= f) E)) :
     ∃ p ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E),
@@ -657,6 +693,7 @@ theorem mem_support_runFrom_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rp
   rw [PcsUse.runFrom_bind, mem_support_bind_iff] at h
   exact h
 
+/-- An outcome of `runFrom` is the result of an outcome with its final edges. -/
 theorem mem_support_runFrom {α : Type} {c : Rpm.Comp α} {E : PcsUse.Edges} {y : α}
     (h : y ∈ support (PcsUse.runFrom c E)) :
     ∃ r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E), r.1 = y := by
@@ -665,6 +702,7 @@ theorem mem_support_runFrom {α : Type} {c : Rpm.Comp α} {E : PcsUse.Edges} {y 
   obtain ⟨r, hr, rfl⟩ := h
   exact ⟨r, hr, rfl⟩
 
+/-- A coin computation's probabilities are at most `1`. -/
 theorem Pr_le_one {α : Type} : ∀ (c : Rpm.Coins α) (p : α → Prop), Rpm.Pr c p ≤ 1
   | .pure a, p => by
     rw [Rpm.Pr_pure]
@@ -677,6 +715,7 @@ theorem Pr_le_one {α : Type} : ∀ (c : Rpm.Coins α) (p : α → Prop), Rpm.Pr
     simp only [List.length_ofFn, nsmul_eq_mul, mul_one] at h
     exact_mod_cast h
 
+/-- A game's probabilities are at most `1`. -/
 theorem Pr_run_le_one {α : Type} (c : Rpm.Comp α) (p : α → Prop) : Rpm.Pr (Rpm.run c) p ≤ 1 :=
   Pr_le_one _ p
 

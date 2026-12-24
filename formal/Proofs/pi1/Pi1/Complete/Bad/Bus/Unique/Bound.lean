@@ -182,6 +182,7 @@ def TreeUniqueKeyed : Prop :=
         T.shape.logMemory ≤ 31 ∧ T.shape.logBytecode ≤ 31 →
           SomeBad BindColl E ∨ betaPairs T program = betaPairs T' program
 
+/-- `TreeUniqueKeyed` holds: a bus message binds one trace at given sizes. -/
 theorem treeUniqueKeyed : TreeUniqueKeyed := treeUnique_keyed
 
 end Pi1.Complete.Bad

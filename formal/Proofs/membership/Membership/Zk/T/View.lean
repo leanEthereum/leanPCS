@@ -42,13 +42,17 @@ def qG (q : Fin (d + 6) → E) : Fin 5 → E := fun b ↦ q ⟨d + b.val, by ome
 
 variable {c₁ c₂ : E} {q : Fin (d + 6) → E}
 
+/-- The `wPos` of `T`'s claim point is `qPos q`. -/
 theorem wPos_tPointFn : wPos (tPointFn c₁ c₂ q) = qPos q := by
   funext b; simp [wPos, tPointFn, qPos, b.isLt]
 
+/-- Coordinate `d` of `T`'s claim point is `c₁`. -/
 theorem tPointFn_d : tPointFn c₁ c₂ q ⟨d, by omega⟩ = c₁ := by simp [tPointFn]
 
+/-- Coordinate `hC` of `T`'s claim point is `c₂`. -/
 theorem tPointFn_hC : tPointFn c₁ c₂ q hC = c₂ := by simp [tPointFn, hC]
 
+/-- The first lane coordinate of `T`'s claim point is `0`. -/
 theorem tPointFn_laneC_zero : tPointFn c₁ c₂ q (laneC 0) = 0 := by
   have hv : (laneC (e := d + 1) 0).val = d + 2 := by simp [laneC]
   have h1 : ¬ d + 2 < d := by omega
@@ -56,6 +60,7 @@ theorem tPointFn_laneC_zero : tPointFn c₁ c₂ q (laneC 0) = 0 := by
   have h3 : ¬ d + 2 = d + 1 := by omega
   simp only [tPointFn, hv, h1, h2, h3, ↓reduceDIte, ↓reduceIte]
 
+/-- Lane coordinate `b + 1` of `T`'s claim point is the group bit `qG q b`. -/
 theorem tPointFn_laneC_succ (b : Fin 5) : tPointFn c₁ c₂ q (laneC b.succ) = qG q b := by
   have hv : (laneC (e := d + 1) b.succ).val = d + 3 + b.val := by simp [laneC]; omega
   have h1 : ¬ d + 3 + b.val < d := by omega

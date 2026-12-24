@@ -60,12 +60,15 @@ theorem streamOf_pend {a b c : Bytes} (ha : a.length = 32) (hb : b.length = 32) 
       [w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV] := by
   simp [streamOf, scalarAt_pend ha, scalarAt_pend hb, scalarAt_pend hc]
 
+/-- A chain message is `32 + 32 · |xs|` bytes long. -/
 theorem length_msg (d : Digest320) (xs : List E) : (stateOf d ++ pend xs).length = 32 + 32 * xs.length := by
   rw [List.length_append, length_stateOf, length_pend]
 
+/-- The first `32` bytes of a chain message are the state. -/
 theorem take_msg (d : Digest320) (xs : List E) : (stateOf d ++ pend xs).take 32 = stateOf d :=
   List.take_left' (length_stateOf d)
 
+/-- Appending the Keccak tag keeps the first `32` bytes. -/
 theorem take_tagged {x : Bytes} (hx : 32 ≤ x.length) : (x ++ [LeanPcs.keccakTag]).take 32 = x.take 32 :=
   List.take_append_of_le_length hx
 

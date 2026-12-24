@@ -59,6 +59,7 @@ theorem rowWeights_getD (zSkip : E) (chi : List E) (hchi : 3 ≤ chi.length) (s 
 
 /-! ## Sizes and sums -/
 
+/-- `marginalN N` has size `N`. -/
 theorem marginalN_size (N : ℕ) (alpha : E) (e : Array E) : (marginalN N alpha e).size = N := by
   rw [marginalN_eq_fold, Array.size_modify,
     (foldl_entries (fun b a ↦ b.modify a fun x ↦ x + alpha * alpha * e[a]!)
@@ -102,6 +103,7 @@ theorem rowA_lt (s : ℕ) (hs : s < 2 ^ 17) : ∀ x ∈ rowA s, x < 2 ^ 17 := fu
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp ((rows_perm s hs).1.mem_iff.mp hx)
   exact p.isLt
 
+/-- The indices of `rowB s` are below `2^17`. -/
 theorem rowB_lt (s : ℕ) (hs : s < 2 ^ 17) : ∀ x ∈ rowB s, x < 2 ^ 17 := fun x hx ↦ by
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp ((rows_perm s hs).2.mem_iff.mp hx)
   exact p.isLt
@@ -249,6 +251,7 @@ def TermEqL : Prop :=
         ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) new.reverse (new.foldl foldTop v).toList alpha =
       linSum (new.foldl foldTop (columnMarginal alpha (rowWeights zSkip chi))) (new.foldl foldTop v)
 
+/-- `TermEqL` holds. -/
 theorem termEqL_holds : TermEqL := fun zSkip alpha chi new v hchi hnew hv ↦ termEq_len zSkip alpha chi new v hchi hnew hv
 
 end Pi1.Complete.FlockCore

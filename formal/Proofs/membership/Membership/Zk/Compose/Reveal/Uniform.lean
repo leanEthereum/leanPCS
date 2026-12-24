@@ -23,9 +23,11 @@ noncomputable def uniformPmf (α : Type*) [Fintype α] [Nonempty α] : PMF α :=
     rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
     exact ENNReal.mul_inv_cancel (by simp) (by simp))
 
+/-- `uniformPmf` gives each point mass `1 / |α|`. -/
 theorem uniformPmf_apply {α : Type*} [Fintype α] [Nonempty α] (a : α) :
     uniformPmf α a = (Fintype.card α : ℝ≥0∞)⁻¹ := rfl
 
+/-- The uniform mass of a set is its size over `|α|`. -/
 theorem toOuterMeasure_uniformPmf_apply {α : Type*} [Fintype α] [Nonempty α] (s : Set α) [Fintype s] :
     (uniformPmf α).toOuterMeasure s = Fintype.card s / Fintype.card α := by
   classical

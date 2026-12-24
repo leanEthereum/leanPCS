@@ -94,6 +94,7 @@ def batchBlock {s m κ : ℕ} (z : Fin (2 ^ s) → CMlPolynomialEval R (m + κ))
   Vector.ofFn fun j ↦ (z ((cubeSplit s m).symm j).1)[cubeIndex ((cubeSplit s m).symm j).2 t]
 
 omit [CommRing R] in
+/-- Entry `cubeIndex jsk jin` of block `t` is entry `cubeIndex jin t` of table `jsk`. -/
 theorem batchBlock_cubeIndex {s m κ : ℕ} (z : Fin (2 ^ s) → CMlPolynomialEval R (m + κ))
     (t : Fin (2 ^ κ)) (jsk : Fin (2 ^ s)) (jin : Fin (2 ^ m)) :
     (batchBlock z t)[cubeIndex jsk jin] = (z jsk)[cubeIndex jin t] := by

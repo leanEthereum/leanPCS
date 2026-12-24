@@ -73,6 +73,7 @@ def colBitsM {k l m κ : ℕ} (hkl : k + l = 6) (c : Column (m + κ)) (y : Cube 
     (t : Cube κ) : E :=
   Lv42.Protocol.cellBit (c.values.get (wordFinM m κ (ch, t))) (cube64 hkl y).val
 
+/-- Every bit of a column is `0` or `1`. -/
 theorem colBitsM_bool {k l m κ : ℕ} (hkl : k + l = 6) (c : Column (m + κ)) (y : Cube (k + l))
     (ch : Cube m) (t : Cube κ) : colBitsM hkl c y ch t = 0 ∨ colBitsM hkl c y ch t = 1 := by
   unfold colBitsM Lv42.Protocol.cellBit
@@ -195,6 +196,7 @@ abbrev kSetup (F : KeccakVm.KeccakFlockSpec) (κ : ℕ) : Setup E 3 3 11 κ 7 (7
 abbrev zOfK {κ : ℕ} (qf : Column (KeccakVm.kWords + κ)) : Cube (3 + 3) → Cube 11 → Cube κ → E :=
   colBitsM (k := 3) (l := 3) (m := 11) rfl qf
 
+/-- The Keccak-f block's setup `kSetup F κ` is valid. -/
 theorem kSetup_valid (F : KeccakVm.KeccakFlockSpec) (κ : ℕ) : (kSetup F κ).Valid :=
   leanvmSetupM_valid 3 3 11 κ (7 + κ) rfl (by decide) (by omega) towerShiftsK (Or.inr rfl) _ _ _
 

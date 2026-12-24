@@ -99,20 +99,24 @@ theorem simAnswers_of_chains {σ σ' : SimSt} (h : σ'.chains = σ.chains) :
 
 /-! ### A step of the replay -/
 
+/-- An inverse query leaves the simulator's chains unchanged. -/
 theorem replayStep_inverse_chains (σ : SimSt) (y x : SpSt) :
     (Common.replayStep σ (.inverse y, x)).chains = σ.chains := by
   simp only [Common.replayStep]
   split <;> rfl
 
+/-- A forward query already answered leaves the simulator's state unchanged. -/
 theorem replayStep_forward_some {σ : SimSt} {x z : SpSt} (y : SpSt)
     (hx : Common.forwardLookup σ.edges x = some z) : Common.replayStep σ (.forward x, y) = σ := by
   simp only [Common.replayStep, hx]
 
+/-- A new forward query at a state on no chain leaves the chains unchanged. -/
 theorem replayStep_forward_unrooted {σ : SimSt} {x : SpSt} (y : SpSt)
     (hx : Common.forwardLookup σ.edges x = none) (hch : Common.chainOf σ.chains x = none) :
     (Common.replayStep σ (.forward x, y)).chains = σ.chains := by
   simp only [Common.replayStep, hx, hch]
 
+/-- A new forward query extending a chain adds its edge and the chain with the block appended. -/
 theorem replayStep_forward_rooted {σ : SimSt} {x s : SpSt} {β : List (Common.DigestBytes320 ×
       Common.KRest320)} (y : SpSt)
     (hx : Common.forwardLookup σ.edges x = none) (hch : Common.chainOf σ.chains x = some (s, β)) :
@@ -318,6 +322,7 @@ def SimInv (s : (SimSt × SimLog) × Hfs.QueryCache) : Prop :=
   s.1.1 = Common.replay pcsKit.iv s.1.2 ∧ pcsKit.CacheInv s.1.1 s.2 ∧ Good s.1.1 s.2 ∧
     (Common.simPaths pcsKit.pad s.1.1).length ≤ s.1.2.length
 
+/-- Replaying a log with one more entry is one replay step after the log. -/
 theorem replay_append (L : SimLog) (e : SpQuery × SpSt) :
     Common.replay pcsKit.iv (L ++ [e]) = Common.replayStep (Common.replay pcsKit.iv L) e := by
   simp [Common.replay, List.foldl_append]

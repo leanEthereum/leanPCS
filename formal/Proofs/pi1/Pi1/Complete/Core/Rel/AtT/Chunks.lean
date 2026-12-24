@@ -44,6 +44,7 @@ noncomputable def chunksAt : List ℕ → (ℕ → E) → E → E
   | [], _, _ => 0
   | e :: rest, f, x => (nov 0 e f).eval x + QuotientSecurity.sq^[e] x * chunksAt rest (fun a ↦ f (2 ^ e + a)) x
 
+/-- `chunksPoly L f` at `x` is `chunksAt L f x`. -/
 theorem chunksPoly_eval : ∀ (L : List ℕ) (f : ℕ → E) (x : E), (chunksPoly L f).eval x = chunksAt L f x
   | [], _, _ => by simp [chunksPoly, chunksAt]
   | e :: rest, f, x => by

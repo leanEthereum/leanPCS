@@ -167,6 +167,7 @@ variable [ZkLayoutFacts]
 theorem toE_pure {α : Type} (a : α) : toE (pure a : OracleComp LSpec α) = pure a := by
   simp [toE]
 
+/-- `toE` commutes with `bind`. -/
 theorem toE_bind {α β : Type} (x : OracleComp LSpec α) (f : α → OracleComp LSpec β) :
     toE (x >>= f) = toE x >>= fun a ↦ toE (f a) := by
   simp [toE]

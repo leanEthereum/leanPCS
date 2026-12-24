@@ -33,6 +33,7 @@ variable {env : Env}
 def runE {β : Type} (env : Env) (y : ChannelM Id β) (c : KeccakChannel) : Except Error β × KeccakChannel :=
   Id.run ((y.run env.π).run.run c)
 
+/-- A verifier run of a `bind` runs `y`, then `f` on its result, stopping on an error. -/
 theorem runE_bind {α β : Type} (y : ChannelM Id α) (f : α → ChannelM Id β) (c : KeccakChannel) :
     runE env (y >>= f) c = match (runE env y c).1 with
       | .ok a => runE env (f a) (runE env y c).2
@@ -41,6 +42,7 @@ theorem runE_bind {α β : Type} (y : ChannelM Id α) (f : α → ChannelM Id β
   generalize (ExceptT.run (y.run env.π)).run c = p
   obtain ⟨e | a, c'⟩ := p <;> rfl
 
+/-- A verifier run of `pure a` returns `a` and keeps the channel. -/
 theorem runE_pure {α : Type} (a : α) (c : KeccakChannel) : runE env (pure a : ChannelM Id α) c = (.ok a, c) := rfl
 
 /-! ## Related values -/

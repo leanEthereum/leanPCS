@@ -125,6 +125,7 @@ theorem ycoord_zero (row : Array K) (n : ℕ) : ycoord row n 0 = 0 := by
 noncomputable def Ypoly (row : Array K) (n : ℕ) : E[X] :=
   ∑ m ∈ range (min row.size n), C (ofK (row.getD m 0)) * X ^ (2 ^ m)
 
+/-- `Ypoly` at `ofK x` is `ofK (ycoord row n x)`. -/
 theorem Ypoly_eval (row : Array K) (n : ℕ) (x : K) : (Ypoly row n).eval (ofK x) = ofK (ycoord row n x) := by
   unfold Ypoly ycoord
   rw [eval_finsetSum]
@@ -137,6 +138,7 @@ theorem Ypoly_eval (row : Array K) (n : ℕ) (x : K) : (Ypoly row n).eval (ofK x
   congr 1
   exact (map_pow ofKHom x _).symm
 
+/-- `Ypoly row n` has degree at most `2^(n - 1)`. -/
 theorem Ypoly_natDegree (row : Array K) (n : ℕ) : (Ypoly row n).natDegree ≤ 2 ^ (n - 1) := by
   unfold Ypoly
   refine natDegree_sum_le_of_forall_le _ _ fun m hm ↦ ?_
@@ -181,6 +183,7 @@ theorem coordOK_sum (row : Array K) (r : ℕ) (x : K) :
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (show m < r by omega),
     Option.map_some, Option.getD_some, frobK_eq, Array.getD_eq_getD_getElem?, Array.getElem?_toList]
 
+/-- There are `r` coordinate functionals. -/
 theorem size_coordinateFunctionals (r : ℕ) : (Spec.Pi1.coordinateFunctionals r).size = r := by
   unfold Spec.Pi1.coordinateFunctionals; simp
 

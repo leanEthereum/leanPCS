@@ -92,6 +92,7 @@ theorem ofLane_beWord (B : Spec.Bytes) (hB : B.length ≤ 8) : K.ofLane (Spec.Pi
 
 theorem keccak256_length (data : Spec.Bytes) : (Spec.keccak256 data).length = 32 := rfl
 
+/-- `k320 D` is `keccak256 (D ++ [0])` followed by 8 bytes of `keccak256 (D ++ [1])`. -/
 theorem k320_eq (D : Spec.Bytes) :
     Spec.Frame.k320 D = Spec.keccak256 (D ++ [0]) ++ (Spec.keccak256 (D ++ [1])).take 8 := rfl
 

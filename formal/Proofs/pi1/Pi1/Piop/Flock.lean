@@ -66,6 +66,7 @@ noncomputable def ofFamily (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E
 noncomputable def kFlockRbr3 (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) (κ : ℕ) : KFlockRbr F κ :=
   ofFamily F (kProg3 κ) (kBad3 F κ) (dBound3K κ) (card_kBad3 F κ) (catches3K F hT)
 
+/-- The program of `kFlockRbr3` is `kProg3 κ`. -/
 theorem kFlockRbr3_prog (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) (κ : ℕ) :
     (kFlockRbr3 F hT κ).prog = kProg3 κ := rfl
 
@@ -75,6 +76,7 @@ theorem kFlockRbr3_err (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) (κ
       ((∑ i ∈ range (((((kProg3 κ).rounds[j]?).map (·.ns)).getD 0) + 1), dBound3K κ j i : ℕ) : ℝ≥0∞) /
         (Fintype.card E : ℝ≥0∞) := rfl
 
+/-- `kProg3` has `29 + κ` rounds. -/
 theorem length_kProg3_rounds (κ : ℕ) : (kProg3 κ).rounds.length = 29 + κ := length_kRounds κ _
 
 end Pi1.Piop

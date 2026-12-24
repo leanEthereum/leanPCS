@@ -38,6 +38,7 @@ theorem getD_set! (a : Array E) (i j : Nat) (v : E) :
 theorem size_set! (a : Array E) (i : Nat) (v : E) : (a.set! i v).size = a.size := by
   simp [Array.set!]
 
+/-- An entry of `replicate n v` is `v`. -/
 theorem getD_replicate (n x : Nat) (v : E) (hx : x < n) : (Array.replicate n v).getD x 0 = v := by
   simp [Array.getD_eq_getD_getElem?, hx]
 
@@ -47,12 +48,14 @@ theorem getD_replicate (n x : Nat) (v : E) (hx : x < n) : (Array.replicate n v).
 def placeAt (values heap : Array E) (pos n : Nat) : Array E :=
   (List.range n).foldl (fun heap i ↦ heap.set! (pos + i) (values.getD i 0)) heap
 
+/-- `placeAt` keeps the heap's size. -/
 theorem size_placeAt (values heap : Array E) (pos n : Nat) : (placeAt values heap pos n).size = heap.size := by
   unfold placeAt
   induction n with
   | zero => rfl
   | succ n ih => rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, size_set!, ih]
 
+/-- `placeAt` reads `values` inside the placed range and the heap outside. -/
 theorem getD_placeAt (values heap : Array E) (pos n x : Nat) :
     (placeAt values heap pos n).getD x 0 =
       if pos ≤ x ∧ x < pos + n ∧ x < heap.size then values.getD (x - pos) 0 else heap.getD x 0 := by

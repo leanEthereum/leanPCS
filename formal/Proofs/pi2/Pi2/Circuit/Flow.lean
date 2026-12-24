@@ -30,6 +30,7 @@ def allFrom (f : Nat → Bool) (i n : Nat) : Bool :=
   if i < n then f i && allFrom f (i + 1) n else true
 termination_by n - i
 
+/-- `allFrom f i n` holds iff `f k` is true for every `i ≤ k < n`. -/
 theorem allFrom_iff (f : Nat → Bool) (i n : Nat) :
     allFrom f i n = true ↔ ∀ k, i ≤ k → k < n → f k = true := by
   unfold allFrom
@@ -118,6 +119,7 @@ def ok : Bool := decide (size c ≤ noneV) && allFrom (F.placeOk c) 0 (size c)
 def val (w : Nat → K) (u : Nat) : K :=
   if F.producerOf u == noneV then w (F.anchor.getD u noneV) else push c w (F.producerOf u)
 
+/-- `Flow.ok` holds iff the size fits and every position passes `placeOk`. -/
 theorem ok_iff : F.ok c = true ↔ size c ≤ noneV ∧ ∀ q < size c, F.placeOk c q = true := by
   unfold ok
   rw [Bool.and_eq_true, decide_eq_true_iff, allFrom_iff]

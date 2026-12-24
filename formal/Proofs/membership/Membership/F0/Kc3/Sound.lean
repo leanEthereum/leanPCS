@@ -187,6 +187,7 @@ theorem pack_acc (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J : ℕ) (
 
 /-! ## The packed words are the statement's -/
 
+/-- Word `J` of the statement is the big-endian eight bytes of `y` or of the root. -/
 theorem words_getD (st : Statement) (J : ℕ) (hJ : J < 8) :
     st.words.getD J 0 = K.ofBits (Spec.beNat (((if J < 4 then st.y else st.root).drop (8 * (J % 4))).take 8)) := by
   unfold Statement.words Spec.wordsOf32 Spec.wordOfBytes
@@ -201,6 +202,7 @@ theorem words_getD (st : Statement) (J : ℕ) (hJ : J < 8) :
     congr 4
     omega
 
+/-- Anchor `J < 8` reads in `C` the last packing row of word `J`. -/
 theorem anchorRow_c (J : ℕ) (hJ : J < 8) : (anchorRow J).c = .row (qr.2.rows.size + 63 * J + 62) := by
   unfold anchorRow sources
   simp only
@@ -283,6 +285,7 @@ theorem byte_bit (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx
   rw [pw_getD J j hJ hj] at hw
   exact hw
 
+/-- Bit `8p + t` of the bytes is bit `t` of byte `p`. -/
 theorem bitOf_eq (bytes : List UInt8) (p t : ℕ) (ht : t < 8) :
     PcsCircuit.bitOf bytes (8 * p + t) = (bytes.getD p 0).toNat.testBit t := by
   unfold PcsCircuit.bitOf
@@ -305,6 +308,7 @@ theorem bytes_eq (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx
       omega, show (8 * (7 - p % 8) + t) % 8 = t by omega] at hb
     rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).2, hb]
 
+/-- The builder has `8480` inputs. -/
 theorem inputs_size : qr.2.inputs.size = 8480 := by
   rw [builder_facts.2.2.1]; rfl
 

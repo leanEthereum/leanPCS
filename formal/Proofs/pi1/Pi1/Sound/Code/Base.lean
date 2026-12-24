@@ -36,6 +36,7 @@ def runC {α : Type} (p : ChannelM m α) (π : KeccakState → m KeccakState) (c
   ((p.run π).run).run c
 
 omit [LawfulMonad m] in
+/-- A run of a `bind` runs `x`, then `f` on its result, stopping on an error. -/
 theorem runC_bind {α β : Type} (x : ChannelM m α) (f : α → ChannelM m β) (π : KeccakState → m KeccakState)
     (c : KeccakChannel) :
     runC (x >>= f) π c = runC x π c >>= fun p ↦ match p.1 with
@@ -46,9 +47,11 @@ theorem runC_bind {α β : Type} (x : ChannelM m α) (f : α → ChannelM m β) 
   obtain ⟨_ | a, c'⟩ := p <;> rfl
 
 omit [LawfulMonad m] in
+/-- A run of `pure a` returns `a` and keeps the channel. -/
 theorem runC_pure {α : Type} (a : α) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (pure a : ChannelM m α) π c = pure (.ok a, c) := rfl
 
+/-- A run of `f <$> x` maps `f` over the run's result. -/
 theorem runC_map {α β : Type} (f : α → β) (x : ChannelM m α) (π : KeccakState → m KeccakState)
     (c : KeccakChannel) :
     runC (f <$> x) π c = (fun p ↦ (p.1.map f, p.2)) <$> runC x π c := by
@@ -57,9 +60,11 @@ theorem runC_map {α β : Type} (f : α → β) (x : ChannelM m α) (π : Keccak
   obtain ⟨_ | a, c'⟩ := p <;> rfl
 
 omit [LawfulMonad m] in
+/-- A run of `throw e` fails with `e` and keeps the channel. -/
 theorem runC_throw {α : Type} (e : Error) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (throw e : ChannelM m α) π c = pure (.error e, c) := rfl
 
+/-- A run of `get` returns the channel and keeps it. -/
 theorem runC_get (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (get : ChannelM m KeccakChannel) π c = pure (.ok c, c) := by
   show StateT.run (Except.ok <$> (StateT.get : StateT KeccakChannel m KeccakChannel)) c = _
@@ -103,6 +108,7 @@ theorem runC_read {α : Type} (f : KeccakChannel → Option (α × KeccakChannel
     rw [runC_bind, runC_set, pure_bind]
     rfl
 
+/-- `nextScalar` runs as the channel's `read`, failing with `streamExhausted`. -/
 theorem runC_nextScalar (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.nextScalar (S := E) (M := ChannelM m)) π c = pure (match c.read with
       | some (x, c') => (.ok x, c')
@@ -111,6 +117,7 @@ theorem runC_nextScalar (π : KeccakState → m KeccakState) (c : KeccakChannel)
   rw [runC_read]
   cases c.read <;> rfl
 
+/-- `nextRoot` runs as the channel's `readRoot`, failing with `streamExhausted`. -/
 theorem runC_nextRoot (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.nextRoot (S := E) (M := ChannelM m)) π c = pure (match c.readRoot with
       | some (x, c') => (.ok x, c')
@@ -119,6 +126,7 @@ theorem runC_nextRoot (π : KeccakState → m KeccakState) (c : KeccakChannel) :
   rw [runC_read]
   cases c.readRoot <;> rfl
 
+/-- `nextInteger` runs as the channel's `readInteger`, failing with `streamExhausted`. -/
 theorem runC_nextInteger (bytes : Nat) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.nextInteger (S := E) (M := ChannelM m) bytes) π c = pure (match c.readInteger bytes with
       | some (x, c') => (.ok x, c')
@@ -133,6 +141,7 @@ def pushZero (c : KeccakChannel) (x : E) : KeccakChannel := { c with zeros := c.
 /-- The channel after a challenge: everything read is absorbed, the state the hash's. -/
 def afterDraw (c : KeccakChannel) (s : Bytes) : KeccakChannel := { c with absorbed := c.cursor, state := s }
 
+/-- `sample` hashes the absorbed bytes and returns the digest's challenge. -/
 theorem runC_sample (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.sample (S := E) (M := ChannelM m)) π c =
       (fun s ↦ (.ok (challengeOf s), afterDraw c s)) <$> keccak256With π c.absorbing := by
@@ -142,6 +151,7 @@ theorem runC_sample (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     KeccakChannel.sampleWith, Function.comp_apply]
   rfl
 
+/-- `sampleNarrow` is `sample` with the challenge narrowed. -/
 theorem runC_sampleNarrow (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.sampleNarrow (S := E) (M := ChannelM m)) π c =
       (fun s ↦ (.ok (narrow (challengeOf s)), afterDraw c s)) <$> keccak256With π c.absorbing := by
@@ -151,6 +161,7 @@ theorem runC_sampleNarrow (π : KeccakState → m KeccakState) (c : KeccakChanne
     KeccakChannel.sampleWith, Function.comp_apply]
   rfl
 
+/-- `sampleWide` reads `count` challenges off the hash's rate. -/
 theorem runC_sampleWide (count : Nat) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.sampleWide (S := E) (M := ChannelM m) count) π c =
       (fun out ↦ (.ok ((List.range count).map (challengeAt out)), afterDraw c (out.take 32))) <$>
@@ -161,11 +172,13 @@ theorem runC_sampleWide (count : Nat) (π : KeccakState → m KeccakState) (c : 
     KeccakChannel.sampleWideWith, Function.comp_apply]
   rfl
 
+/-- `requireZero x` pushes `x` on the channel's zeros. -/
 theorem runC_requireZero (x : E) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.requireZero (S := E) (M := ChannelM m) x) π c = pure (.ok (), pushZero c x) :=
   runC_modify _ π c
 
 omit [LawfulMonad m] in
+/-- `reject e` fails with `e` and keeps the channel. -/
 theorem runC_reject {α : Type} (e : Error) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.reject (S := E) (M := ChannelM m) (α := α) e) π c = pure (.error e, c) := rfl
 
@@ -228,12 +241,14 @@ theorem take_pushZero (c : KeccakChannel) (x : E) (n : Nat) :
   unfold KeccakChannel.take pushZero
   split_ifs <;> rfl
 
+/-- `nextScalar` is blind to the values required zero. -/
 theorem zeroBlind_nextScalar : ZeroBlind (Channel.nextScalar (S := E) (M := ChannelM m)) :=
   zeroBlind_read KeccakChannel.read fun c x ↦ by
     unfold KeccakChannel.read
     rw [take_pushZero]
     cases c.take 24 <;> rfl
 
+/-- `nextRoot` is blind to the values required zero. -/
 theorem zeroBlind_nextRoot : ZeroBlind (Channel.nextRoot (S := E) (M := ChannelM m)) :=
   zeroBlind_read KeccakChannel.readRoot fun c x ↦ by
     unfold KeccakChannel.readRoot KeccakChannel.read
@@ -244,6 +259,7 @@ theorem zeroBlind_nextRoot : ZeroBlind (Channel.nextRoot (S := E) (M := ChannelM
       rcases h1 : c1.take 24 with _ | ⟨d, c2⟩ <;> rw [h1] at h <;>
         simp [h, h1]
 
+/-- `nextInteger` is blind to the values required zero. -/
 theorem zeroBlind_nextInteger (bytes : Nat) :
     ZeroBlind (Channel.nextInteger (S := E) (M := ChannelM m) bytes) :=
   zeroBlind_read (·.readInteger bytes) fun c x ↦ by

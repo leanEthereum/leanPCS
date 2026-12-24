@@ -155,6 +155,7 @@ theorem viewed_of_accepted {fold : Fold} {d : Spec.Recursion.Deployment} {o : Ou
 
 /-! ## The head's facts -/
 
+/-- A slice within bounds has length `b − a`. -/
 theorem length_slice {s : Bytes} {a b : Nat} (h : b ≤ s.length) (hab : a ≤ b) : (slice s a b).length = b - a := by
   unfold slice
   simp only [List.length_take, List.length_drop]
@@ -171,6 +172,7 @@ structure HeadFacts (statement : List E) (s : Bytes) (head : Head) : Prop where
   qRoot : head.quotientRoot = slice s 184 200 ++ slice s 200 224
   qOod : head.quotientOod = Pi1.scalarOfBytes (slice s 224 248)
 
+/-- The head of a stream of at least `248` bytes has the head's facts. -/
 theorem headFacts (statement : List E) {s : Bytes} (hs : 248 ≤ s.length) (alpha gamma t : E) :
     HeadFacts statement s (headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
       (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) alpha gamma t) where
@@ -215,6 +217,7 @@ theorem blockFinish_head {spec : VerifierSpec} {head : Head} {theta : E} {tl : B
   obtain ⟨_, _, _⟩ := sv
   exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+/-- The block tail's reduction keeps the head's hashes, roots and answers. -/
 theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} {b : Array E} {rho : E}
     {red : Reduced} (h : blockTail spec head c x b rho = some red) :
     red.hashes = head.hashes ∧ red.witnessRoot = head.witnessRoot ∧ red.witnessOod = head.witnessOod ∧

@@ -41,6 +41,7 @@ theorem evalAt_commit (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) 
   rw [h]
   exact PcsUse.Honest.commit_pure g shape w
 
+/-- `seedOf` over forward calls evaluates at `g` to its pure value. -/
 theorem evalAt_seedOf (g : KeccakState → KeccakState) (shape : Shape) (programIv publicInput : Bytes)
     (f : LeanPcs.Commitment) :
     evalAt g (seedOf fwdF shape programIv publicInput f) =
@@ -68,17 +69,20 @@ section Staged
 
 variable {ε α β : Type} (g : KeccakState → KeccakState)
 
+/-- A forward call of `f a`, `a` the value of `x`, is one of `lift x >>= f`. -/
 theorem mem_lift_bind {x : FComp α} {f : α → ExceptT ε FComp β} {t t' : List ℕ} {a : α}
     (hx : (evalAt g x).run t = (a, t')) {y : KeccakState} (h : y ∈ fwdLog g (f a).run t') :
     y ∈ fwdLog g ((monadLift x : ExceptT ε FComp α) >>= f).run t := by
   rw [run_lift_bind]
   exact mem_fwdLog_bind_right g hx h
 
+/-- A forward call of `x` is a forward call of `lift x >>= f`. -/
 theorem mem_lift_bind_left {x : FComp α} {f : α → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
     (h : y ∈ fwdLog g x t) : y ∈ fwdLog g ((monadLift x : ExceptT ε FComp α) >>= f).run t := by
   rw [run_lift_bind]
   exact mem_fwdLog_bind_left g h
 
+/-- A forward call of the continuation on `c` is one of `commitS` followed by it. -/
 theorem mem_commitS_bind {err : Fail → ε} {shape : LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
     {c : LeanPcs.Prover.Committed shape} (hc : Id.run (LeanPcs.Prover.commit (M := Id) g shape w) = some c)
     {f : LeanPcs.Prover.Committed shape → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
@@ -98,6 +102,7 @@ section Writer
 
 variable {α β : Type} (g : KeccakState → KeccakState)
 
+/-- A forward call of `p` is a forward call of `p >>= f`. -/
 theorem mem_writer_bind_left {p : WriterM FComp α} {f : α → WriterM FComp β} {c : KeccakChannel} {t : List ℕ}
     {y : KeccakState} (h : y ∈ fwdLog g (p.run c) t) : y ∈ fwdLog g ((p >>= f).run c) t := by
   rw [StateT.run_bind]

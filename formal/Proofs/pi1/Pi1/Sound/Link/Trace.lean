@@ -63,6 +63,7 @@ theorem ok_draw (d : Draw) (c : KeccakChannel) :
 
 /-! ## The rounds -/
 
+/-- Pushing zeros keeps the cursor, absorbed count, state and stream. -/
 theorem foldl_pushZero_cursor (zs : List E) (c : KeccakChannel) :
     (zs.foldl pushZero c).cursor = c.cursor ∧ (zs.foldl pushZero c).absorbed = c.absorbed ∧
       (zs.foldl pushZero c).state = c.state ∧ (zs.foldl pushZero c).stream = c.stream := by

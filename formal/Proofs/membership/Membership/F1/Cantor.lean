@@ -59,6 +59,7 @@ theorem point_cons_true {m : ℕ} (x : Fin m → Bool) :
 noncomputable def cantorR' (m : ℕ) : Finset K :=
   univ.image fun x : Fin m → Bool => B.point (Fin.cons false x : Fin (m + 1) → Bool)
 
+/-- `cantorR'` has `2^m` points. -/
 theorem card_cantorR' {m : ℕ} (hm : m + 1 ≤ N) : (cantorR' B m).card = 2 ^ m := by
   rw [cantorR', card_image_of_injective _ fun a b h => Fin.cons_right_injective _ (B.point_injective hm h)]
   simp
@@ -120,6 +121,7 @@ noncomputable def Params.ofCantor5 (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring
     rw [pow_succ]
     omega
 
+/-- The half domain on a Cantor basis has `2^m` rows. -/
 theorem ofCantor5_card_R' (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring (cantorR' B m)) :
     (Params.ofCantor5 B m hm wiring).R'.card = 2 ^ m :=
   card_cantorR' B (by omega)

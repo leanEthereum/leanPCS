@@ -22,6 +22,7 @@ open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile
 
 /-! ### Placement -/
 
+/-- `at32 i` is at most `31`. -/
 theorem at32_le (i : Nat) : at32 i ≤ 31 := by unfold at32; split_ifs <;> omega
 
 /-- The table's cell at row cell `p` (`at32`'s inverse on `0 .. 32`). -/
@@ -73,9 +74,12 @@ def s32ChiTable : List Layout.Formula :=
 /-- **The roles of a χ row** (`chiRows32`). -/
 def s32ChiList : List Layout.Formula := placedList s32ChiTable
 
+/-- S32's row list of roles is not empty. -/
 theorem s32RowList_ne (lin : Bool) : s32RowList lin ≠ [] := placedList_ne _
+/-- S32's χ list of roles is not empty. -/
 theorem s32ChiList_ne : s32ChiList ≠ [] := placedList_ne _
 
+/-- The S32 row's role at lane `l`'s place is that lane's role. -/
 theorem s32Row_lane (lin : Bool) {l : Nat} (hl : l < 25) :
     (s32RowList lin).getD (at32 l) .forward = laneRole lin (l % 5) (l / 5) := by
   unfold s32RowList
@@ -84,6 +88,7 @@ theorem s32Row_lane (lin : Bool) {l : Nat} (hl : l < 25) :
   rw [List.append_assoc, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hl)]
   simp [hl]
 
+/-- The S32 row's role `25 + x` is the column formula of `x`. -/
 theorem s32Row_col (lin : Bool) {x : Nat} (hx : x < 5) :
     (s32RowList lin).getD (at32 (25 + x)) .forward = expr (column32 x lin) := by
   unfold s32RowList
@@ -94,6 +99,7 @@ theorem s32Row_col (lin : Bool) {x : Nat} (hx : x < 5) :
   rw [List.getElem?_append_left (by simpa using hx)]
   simp [hx]
 
+/-- The S32 χ row's role `5k + x` is the formula `chiB32 k x`. -/
 theorem s32Chi_role {k x : Nat} (hk : k < 5) (hx : x < 5) :
     s32ChiList.getD (at32 (5 * k + x)) .forward = expr (chiB32 k x) := by
   have h : 5 * k + x < 25 := by omega
@@ -148,10 +154,12 @@ theorem s32_lane_eval (lin : Bool) {j l : Nat} (hj : lin = true ↔ j = 0) (c : 
   rw [build_eval, sem_linear, sem_add, sem_stateB lin hj, sem_column32 lin hj, ofLane_one, one_mul]
   rfl
 
+/-- The column formula of an S32 round evaluates to the column sum `colOf j`. -/
 theorem s32_col_eval (lin : Bool) {j : Nat} (hj : lin = true ↔ j = 0) (x : Nat) (c : Nat → K) :
     (column32 x lin).build.eval c = colOf j (fun i ↦ c (at32 i)) x := by
   rw [build_eval, sem_column32 lin hj]
 
+/-- The χ formula of S32 evaluates to `chiQ` on the row's cells. -/
 theorem s32_chi_eval {k x : Nat} (c : Nat → K) :
     (chiB32 k x).build.eval c = chiQ (fun i ↦ c (at32 i)) k x := by
   have hq : max (at32 (5 * k + (x + 1) % 5)) (at32 (5 * k + (x + 2) % 5)) ≠ linearKey := by

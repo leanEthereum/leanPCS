@@ -110,6 +110,7 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
 
 /-- `piInv` inverts `keccakPi`, and `rho` is its `keccakRho`. -/
 theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by decide
+/-- `keccakRho`'s entries are `rho`. -/
 theorem rho_eq : ∀ i < 25, keccakRho.getD i 0 = rho i := by decide
 
 set_option maxHeartbeats 4000000 in
@@ -132,6 +133,7 @@ theorem BitsEq.refl (s : Bits) : BitsEq s s := fun _ _ _ _ => rfl
 theorem BitsEq.trans {s s' s'' : Bits} (h : BitsEq s s') (h' : BitsEq s' s'') : BitsEq s s'' :=
   fun i hi z hz => (h i hi z hz).trans (h' i hi z hz)
 
+/-- `piInv` maps lanes to lanes. -/
 theorem piInv_lt : ∀ j < 25, piInv j < 25 := by decide
 
 /-- A round reads only the state's `25 × 64` bits. -/
@@ -174,14 +176,17 @@ theorem keccakF_bits (a : KeccakState) : BitsEq (laneBits (keccakF1600 a)) (Kecc
 
 /-! ## The rounds one at a time -/
 
+/-- Bit `z` of a `UInt64` as a number is bit `z` of its bit vector. -/
 theorem testBit_toNat64 (w : UInt64) (z : ℕ) : w.toNat.testBit z = w.toBitVec.getLsbD z := by
   rw [← UInt64.toNat_toBitVec, BitVec.testBit_toNat]
 
 /-- The bit state after the first `j` rounds of Keccak-f. -/
 def stAfter (s : Bits) (j : ℕ) : Bits := (keccakRC.take j).foldl KeccakBits.round s
 
+/-- Keccak-f has 24 round constants. -/
 theorem keccakRC_length : keccakRC.length = 24 := rfl
 
+/-- The state after `j + 1` rounds is round `j` of the state after `j`. -/
 theorem stAfter_succ (s : Bits) (j : ℕ) (hj : j < 24) :
     stAfter s (j + 1) = KeccakBits.round (stAfter s j) (keccakRC.getD j 0) := by
   have h1 : keccakRC[j]? = some (keccakRC.getD j 0) := by
@@ -191,6 +196,7 @@ theorem stAfter_succ (s : Bits) (j : ℕ) (hj : j < 24) :
   rw [List.take_add_one, List.foldl_append, h1]
   rfl
 
+/-- The state after 24 rounds is `keccakF`. -/
 theorem stAfter_24 (s : Bits) : stAfter s 24 = KeccakBits.keccakF s := by
   unfold stAfter KeccakBits.keccakF
   rw [List.take_of_length_le (by rw [keccakRC_length])]
@@ -210,6 +216,7 @@ theorem round_apply (t : Bits) (rc : UInt64) (x y z : ℕ) (hx : x < 5) :
   have e2 : (x + 5 * y) / 5 = y := by omega
   simp only [KeccakBits.round, KeccakBits.iota, KeccakBits.chi, e1, e2]
 
+/-- `keccakF` takes bit states that agree to bit states that agree. -/
 theorem keccakF_congr {s s' : Bits} (h : BitsEq s s') : BitsEq (KeccakBits.keccakF s) (KeccakBits.keccakF s') :=
   foldl_round_congr _ h
 

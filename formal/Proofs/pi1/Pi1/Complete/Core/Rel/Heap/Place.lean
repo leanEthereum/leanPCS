@@ -27,6 +27,7 @@ theorem size_placeStep (V : Leaves → Array E) (heap : Array E) (b : Block) :
     (placeStep V heap b).size = heap.size := by
   unfold placeStep; split <;> simp [size_placeAt]
 
+/-- Placing unused blocks changes nothing. -/
 theorem fold_unused (V : Leaves → Array E) (A : Array E) (bs : List Block) (h : ∀ b ∈ bs, b.leaves = .unused) :
     bs.foldl (placeStep V) A = A := by
   induction bs generalizing A with
@@ -35,6 +36,7 @@ theorem fold_unused (V : Leaves → Array E) (A : Array E) (bs : List Block) (h 
     rw [List.foldl_cons, show placeStep V A b = A by unfold placeStep; rw [ite_eq_left (h b (by simp))]]
     exact ih A fun b' hb' ↦ h b' (by simp [hb'])
 
+/-- Placing blocks keeps the size. -/
 theorem size_fold (V : Leaves → Array E) (A : Array E) (bs : List Block) :
     (bs.foldl (placeStep V) A).size = A.size := by
   induction bs generalizing A with
@@ -57,6 +59,7 @@ theorem fold_low : ∀ (used : List (Leaves × Nat)) (o : Nat) (A : Array E) (x 
     · rfl
     · rw [getD_placeAt, ite_eq_right (by simp only; omega)]
 
+/-- Placing the used blocks leaves the entries past them. -/
 theorem fold_high : ∀ (used : List (Leaves × Nat)) (o : Nat) (A : Array E) (x : Nat),
     base + o + totalOf used ≤ x →
     ((blocksFrom base o used).foldl (placeStep V) A).getD x 0 = A.getD x 0

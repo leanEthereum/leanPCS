@@ -24,6 +24,7 @@ open Spec Spec.Pi1 LeanVM.Parameters UniSound
 
 /-! ## One claim a commitment -/
 
+/-- Combining gives one claim each for `C1`, `C2` and the setup, in that order. -/
 theorem filterMap_combine_get (rels : List (Relation E)) (rho : E) (h1 : (combineE rels .c1 rho).isSome)
     (h2 : (combineE rels .c2 rho).isSome) (h3 : (combineE rels .setup rho).isSome) :
     (commitments.filterMap fun c ↦ (combineE rels c rho).map fun x ↦ (c, x)) =

@@ -46,6 +46,7 @@ theorem fp3_inj {a b c a' b' c' : K} (h : kE a + yE * kE b + yE * yE * kE c = kE
   cases h
   exact ⟨rfl, rfl, rfl⟩
 
+/-- `kE` is injective. -/
 theorem kE_injective {a b : K} (h : kE a = kE b) : a = b := by
   have : (⟨a, 0, 0⟩ : E) = ⟨b, 0, 0⟩ := h
   cases this
@@ -82,15 +83,18 @@ theorem gammas_one_at (spec : VerifierSpec) (h : 1 ≤ spec.maxGamma) (γ : E) :
 
 /-! ## A port's push -/
 
+/-- Public term `J` of `adapt L` is port `J`'s value at tag `N + J`. -/
 theorem adapt_publicTerm {J : Nat} (hJ : J < L.ports.length) :
     (adapt L).publicTerms.getD J default =
       ⟨2 ^ L.logN + J, L.portValue L.publicCounts.1 (L.ports.getD J default).source⟩ := by
   rw [adapt_publicTerms, List.getD_eq_getElem _ _ (by simpa using hJ), List.getD_eq_getElem _ _ hJ]
   simp
 
+/-- `adapt L` has one public term a port. -/
 theorem pubJ_adapt : pubJ (adapt L) = L.ports.length := by
   unfold pubJ; rw [adapt_publicTerms]; simp
 
+/-- Term `J`'s tag is `N + J`. -/
 theorem tauAll_adapt {J : Nat} (hJ : J < L.ports.length) : tauAll (adapt L) J = 2 ^ L.logN + J := by
   unfold tauAll; rw [adapt_publicTerm hJ]
 

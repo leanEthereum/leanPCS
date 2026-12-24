@@ -69,6 +69,7 @@ variable [LawfulMonad m]
 /-! ## A channel's runs -/
 
 omit [LawfulMonad m] in
+/-- Running a bind in `ChanM` runs `x`, then `f` unless `x` failed. -/
 theorem run_bind' {α β : Type} (x : ChanM m α) (f : α → ChanM m β) (s : Chan) :
     ((x >>= f).run s).run = (x.run s).run >>= fun o ↦ match o with
       | none => pure none
@@ -82,6 +83,7 @@ theorem run_send_bind {α : Type} (b : Bytes) (f : Unit → ChanM m α) (s : Cha
   rw [run_bind']
   simp only [send, StateT.run_modify, OptionT.run_pure, pure_bind]
 
+/-- A lifted computation bound to `f` runs it, then `f` on the same channel. -/
 theorem run_liftChan_bind {α β : Type} (x : m α) (f : α → ChanM m β) (s : Chan) :
     ((liftChan x >>= f).run s).run = x >>= fun a ↦ ((f a).run s).run := by
   rw [run_bind']

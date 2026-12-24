@@ -263,6 +263,7 @@ variable {ε α β : Type}
 
 variable (err : Fail → ε)
 
+/-- The only stop of `commitS` is `f`. -/
 theorem alwaysE_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
     AlwaysE (commitS Rpm.queryPermutation err shape w f) fun e ↦ e = err f := by
   unfold commitS someOr
@@ -271,6 +272,7 @@ theorem alwaysE_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f 
   · exact alwaysE_throw rfl
   · exact alwaysE_pure _ _
 
+/-- The only stop of `proveS` is `f`. -/
 theorem alwaysE_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n)
     (f : Fail) : AlwaysE (proveS Rpm.queryPermutation err c z f) fun e ↦ e = err f := by
   unfold proveS someOr
@@ -281,6 +283,7 @@ theorem alwaysE_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed sha
 
 variable (draw : UInt64 → ℕ → Rpm.Comp (List K))
 
+/-- The only stop of `stageA` is `tData`. -/
 theorem alwaysE_stageA (index : Index) (statement : Statement) (cells : Array K) (icom : LeanPcs.Commitment)
     (padding : List K) (wcom : LeanPcs.Commitment) :
     AlwaysE (stageA Rpm.queryPermutation draw err index statement cells icom padding wcom) fun e ↦ e = err .tData := by
@@ -290,6 +293,7 @@ theorem alwaysE_stageA (index : Index) (statement : Statement) (cells : Array K)
   · exact alwaysE_throw rfl
   · exact alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_pure _ _
 
+/-- The only stop of `stageS` is `verify`. -/
 theorem alwaysE_stageS (index : Index) (statement : Statement) (cells : Array K) (padding : List K)
     (icom wcom : LeanPcs.Commitment) (chain : Chain) (tcom : LeanPcs.Commitment) :
     AlwaysE (stageS Rpm.queryPermutation err index statement cells padding icom wcom chain tcom)

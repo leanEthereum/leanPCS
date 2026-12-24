@@ -45,6 +45,7 @@ noncomputable def numA (a : ι → F) (k : ι → ℕ) (σ : Equiv.Perm ι) (v :
 noncomputable def numB (a : ι → F) (k : ι → ℕ) (σ : Equiv.Perm ι) (own : τ → Finset ι) (e : τ → F) : F[X] :=
   ∑ t, C (e t) * cof a k (mu σ own t)
 
+/-- `numA` at `α` off the labels is the denominator times `copySum`. -/
 theorem eval_numA (a : ι → F) {k : ι → ℕ} (hk : ∀ x, 1 ≤ k x) (σ : Equiv.Perm ι) (v : ι → F) {α : F}
     (hα : ∀ x, α + a x ≠ 0) :
     (numA a k σ v).eval α = (denom a k).eval α * copySum a σ v α := by
@@ -67,6 +68,7 @@ theorem eval_numA (a : ι → F) {k : ι → ℕ} (hk : ∀ x, 1 ≤ k x) (σ : 
   simp only [eval_add, eval_X, eval_C]
   ring
 
+/-- `numB` at `α` off the labels is the denominator times `errSum`. -/
 theorem eval_numB (a : ι → F) {k : ι → ℕ} (σ : Equiv.Perm ι) (own : τ → Finset ι)
     (hk : ∀ t x, mu σ own t x ≤ k x) (e : τ → F) {α : F} (hα : ∀ x, α + a x ≠ 0) :
     (numB a k σ own e).eval α = (denom a k).eval α * errSum a σ own e α := by
@@ -89,6 +91,7 @@ theorem numA_mono (a : ι → F) {k k' : ι → ℕ} (hk : ∀ x, 1 ≤ k x) (hk
     · exact Nat.zero_le _
   rw [cof_mono a hs hkk, mul_assoc]
 
+/-- Raising the multiplicities `k` to `k'` multiplies `numB` by the cofactor. -/
 theorem numB_mono (a : ι → F) {k k' : ι → ℕ} (σ : Equiv.Perm ι) (own : τ → Finset ι)
     (hk : ∀ t x, mu σ own t x ≤ k x) (hkk : ∀ x, k x ≤ k' x) (e : τ → F) :
     numB a k' σ own e = numB a k σ own e * cof a k' k := by
@@ -97,12 +100,14 @@ theorem numB_mono (a : ι → F) {k k' : ι → ℕ} (σ : Equiv.Perm ι) (own :
   refine sum_congr rfl fun t _ => ?_
   rw [cof_mono a (hk t) hkk, mul_assoc]
 
+/-- `numA` has degree at most `∑ x, k x`. -/
 theorem natDegree_numA_le (a : ι → F) (k : ι → ℕ) (σ : Equiv.Perm ι) (v : ι → F) :
     (numA a k σ v).natDegree ≤ ∑ x, k x := by
   unfold numA
   refine natDegree_sum_le_of_forall_le _ _ fun x _ => natDegree_C_mul_le _ _ |>.trans ?_
   exact natDegree_cof_le a k _
 
+/-- `numB` has degree at most `∑ x, k x`. -/
 theorem natDegree_numB_le (a : ι → F) (k : ι → ℕ) (σ : Equiv.Perm ι) (own : τ → Finset ι) (e : τ → F) :
     (numB a k σ own e).natDegree ≤ ∑ x, k x := by
   unfold numB
@@ -121,11 +126,13 @@ theorem map_cof (a : ι → K) (k m : ι → ℕ) :
     (cof a k m).map (algebraMap K E) = cof (fun x => algebraMap K E (a x)) k m := by
   simp [cof, Polynomial.map_prod]
 
+/-- `numA` commutes with mapping from `K` to `E`. -/
 theorem map_numA (a : ι → K) (k : ι → ℕ) (σ : Equiv.Perm ι) (v : ι → K) :
     (numA a k σ v).map (algebraMap K E) =
       numA (fun x => algebraMap K E (a x)) k σ (fun x => algebraMap K E (v x)) := by
   simp [numA, Polynomial.map_sum, map_cof]
 
+/-- `numB` commutes with mapping from `K` to `E`. -/
 theorem map_numB (a : ι → K) (k : ι → ℕ) (σ : Equiv.Perm ι) (own : τ → Finset ι) (e : τ → K) :
     (numB a k σ own e).map (algebraMap K E) =
       numB (fun x => algebraMap K E (a x)) k σ own (fun t => algebraMap K E (e t)) := by

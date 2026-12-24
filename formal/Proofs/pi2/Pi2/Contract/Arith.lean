@@ -29,20 +29,24 @@ abbrev IsA (is : Array Nat) (es : Array E) : Prop := List.Forall₂ C.Is is.toLi
 
 /-! ## Operations -/
 
+/-- A constant node stands for its constant. -/
 theorem cnst_is (c : E) : Holds (cnst C.ix c) fun k ↦ C.Is k c := cnst_spec C.hg C.hix C.d c
 
+/-- An add node stands for the sum. -/
 theorem add_is {a b : Nat} {x y : E} (ha : C.Is a x) (hb : C.Is b y) :
     Holds (add C.ix a b) fun k ↦ C.Is k (x + y) := by
   refine (add_spec C.hg C.hix C.d ha.2 hb.2).weaken fun k hk ↦ ⟨?_, hk.2⟩
   rw [Ctx.V, hk.1]
   exact congrArg₂ _ ha.1 hb.1
 
+/-- A mul node stands for the product. -/
 theorem mul_is {a b : Nat} {x y : E} (ha : C.Is a x) (hb : C.Is b y) :
     Holds (mul C.ix a b) fun k ↦ C.Is k (x * y) := by
   refine (mul_spec C.hg C.hix C.d ha.2 hb.2).weaken fun k hk ↦ ⟨?_, hk.2⟩
   rw [Ctx.V, hk.1]
   exact congrArg₂ _ ha.1 hb.1
 
+/-- `add3` gives the sum of three elements. -/
 theorem add3_is {a b c : Nat} {x y z : E} (ha : C.Is a x) (hb : C.Is b y) (hc : C.Is c z) :
     Holds (add3 C.ix a b c) fun k ↦ C.Is k (x + y + z) := by
   unfold add3
@@ -50,6 +54,7 @@ theorem add3_is {a b c : Nat} {x y z : E} (ha : C.Is a x) (hb : C.Is b y) (hc : 
   refine (C.add_is ha hb).weaken fun s hs ↦ ?_
   exact C.add_is hs hc
 
+/-- A list's node `i`, when present, stands for element `i`. -/
 theorem getElem?_is {is : List Nat} {es : List E} (h : C.IsL is es) (i : Nat) :
     Holds is[i]? fun k ↦ C.Is k (es.getD i 0) := by
   intro k hk
@@ -58,6 +63,7 @@ theorem getElem?_is {is : List Nat} {es : List E} (h : C.IsL is es) (i : Nat) :
   rw [List.getD_eq_getElem _ _ (by omega)]
   exact List.forall₂_iff_get.mp h |>.2 i hi (by omega)
 
+/-- `atR` gives the node of element `i` of an array. -/
 theorem atR_is {is : Array Nat} {es : Array E} (h : C.IsA is es) (i : Nat) :
     Holds (atR is i) fun k ↦ C.Is k (at! es i) := by
   intro k hk
@@ -70,6 +76,7 @@ theorem atR_is {is : Array Nat} {es : Array E} (h : C.IsA is es) (i : Nat) :
 /-! ## Loops -/
 
 omit C in
+/-- A monadic fold keeps the relation to the verifier's fold. -/
 theorem holds_foldlM {α β γ : Type} {f : α → γ → Option α} {F : β → γ → β} {R : α → β → Prop} (l : List γ)
     (hf : ∀ x ∈ l, ∀ a b, R a b → Holds (f a x) fun a' ↦ R a' (F b x)) :
     ∀ a b, R a b → Holds (l.foldlM f a) fun a' ↦ R a' (l.foldl F b) := by
@@ -83,6 +90,7 @@ theorem holds_foldlM {α β γ : Type} {f : α → γ → Option α} {F : β →
       ih (fun y hy ↦ hf y (List.mem_cons_of_mem _ hy)) a' _ h'
 
 omit C in
+/-- A `mapM` gives nodes related to the verifier's `map`. -/
 theorem holds_mapM {α β γ : Type} {f : γ → Option α} {F : γ → β} {R : α → β → Prop} (l : List γ)
     (hf : ∀ x ∈ l, Holds (f x) fun a ↦ R a (F x)) : Holds (l.mapM f) fun as ↦ List.Forall₂ R as (l.map F) := by
   induction l with
@@ -106,6 +114,7 @@ theorem IsA.push {is : Array Nat} {es : Array E} {k : Nat} {e : E} (h : C.IsA is
   simp only [IsA, Array.toList_push]
   exact List.rel_append h (List.Forall₂.cons hk List.Forall₂.nil)
 
+/-- The last node of an array stands for the last element. -/
 theorem back?_is {is : Array Nat} {es : Array E} (h : C.IsA is es) :
     Holds is.back? fun k ↦ C.Is k es.back! := by
   intro k hk
@@ -124,6 +133,7 @@ theorem back?_is {is : Array Nat} {es : Array E} (h : C.IsA is es) :
 
 /-! ## The blocks of `reduce` -/
 
+/-- `powersR` gives the verifier's powers. -/
 theorem powersR_is {x : Nat} {e : E} (hx : C.Is x e) (count : Nat) :
     Holds (powersR C.ix x count) fun r ↦ C.IsA r (powers e count) := by
   unfold powersR powers
@@ -136,6 +146,7 @@ theorem powersR_is {x : Nat} {e : E} (hx : C.Is x e) (count : Nat) :
   apply Holds.bind
   refine (C.mul_is h.2 hx).weaken fun m hm ↦ Holds.pure ⟨Ctx.IsA.push C h.1 h.2, hm⟩
 
+/-- `digitsR` gives the verifier's digits of `t`. -/
 theorem digitsR_is {t : Nat} {e : E} (ht : C.Is t e) (m : Nat) :
     Holds (digitsR C.ix t m) fun r ↦ C.IsA r (digits e m) := by
   unfold digitsR digits
@@ -148,6 +159,7 @@ theorem digitsR_is {t : Nat} {e : E} (ht : C.Is t e) (m : Nat) :
   refine (C.add_is hxx hx).weaken fun y hy ↦ ?_
   exact Holds.pure (Ctx.IsA.push C h hy)
 
+/-- `blockVanishingR` gives the verifier's `block_vanishing`. -/
 theorem blockVanishingR_is (spec : VerifierSpec) {t : Nat} {e : E} (ht : C.Is t e) :
     Holds (blockVanishingR C.ix spec t) fun r ↦ C.IsA r (blockVanishing spec e) := by
   unfold blockVanishingR blockVanishing
@@ -170,6 +182,7 @@ def IsF : Option (Nat × Nat) → Option (E × E) → Prop
   | some (a, b), some (x, y) => C.Is a x ∧ C.Is b y
   | _, _ => False
 
+/-- `addFractionR` gives the verifier's running fraction. -/
 theorem addFractionR_is {acc : Option (Nat × Nat)} {accE : Option (E × E)} (h : C.IsF acc accE)
     {v d : Nat} {ve de : E} (hv : C.Is v ve) (hd : C.Is d de) :
     Holds (addFractionR C.ix acc v d) fun r ↦ C.IsF r (addFraction accE ve de) := by
@@ -186,6 +199,7 @@ theorem addFractionR_is {acc : Option (Nat × Nat)} {accE : Option (E × E)} (h 
     refine (C.mul_is h.2 hd).weaken fun m3 hm3 ↦ ?_
     exact Holds.pure ⟨hn, hm3⟩
 
+/-- `fractionOfR` gives the numerator and denominator of the verifier's fraction. -/
 theorem fractionOfR_is {acc : Option (Nat × Nat)} {accE : Option (E × E)} (h : C.IsF acc accE) :
     Holds (fractionOfR C.ix acc) fun r ↦ C.Is r.1 (fractionOf accE).1 ∧ C.Is r.2 (fractionOf accE).2 := by
   rcases acc with _ | ⟨a, b⟩ <;> rcases accE with _ | ⟨x, y⟩ <;> simp only [IsF] at h
@@ -201,6 +215,7 @@ theorem fractionOfR_is {acc : Option (Nat × Nat)} {accE : Option (E × E)} (h :
 
 variable {gs : Array Nat} {ge : Array E}
 
+/-- `coeffR` gives the value of a coefficient at `γ`'s powers. -/
 theorem coeffR_is (hg : C.IsA gs ge) (c : Coeff) :
     Holds (coeffR C.ix gs c) fun k ↦ C.Is k (c.eval (at! ge)) := by
   unfold coeffR Coeff.eval
@@ -210,6 +225,7 @@ theorem coeffR_is (hg : C.IsA gs ge) (c : Coeff) :
   refine (C.atR_is hg _).weaken fun x hx ↦ ?_
   exact C.mul_is hv hx
 
+/-- `linR` gives the value of a linear form on the cells. -/
 theorem linR_is (hg : C.IsA gs ge) (l : Lin) {cell : Nat → Option Nat} {cellE : Nat → E}
     (hc : ∀ i, Holds (cell i) fun k ↦ C.Is k (cellE i)) :
     Holds (linR C.ix l cell gs) fun k ↦ C.Is k (l.eval cellE (at! ge)) := by
@@ -234,6 +250,7 @@ theorem linR_is (hg : C.IsA gs ge) (l : Lin) {cell : Nat → Option Nat} {cellE 
     apply Holds.bind
     exact (C.coeffR_is hg c).weaken fun init hinit ↦ hfold init _ hinit
 
+/-- `formulaR` gives the value of a formula on the cells. -/
 theorem formulaR_is (hg : C.IsA gs ge) (f : Formula) {cell : Nat → Option Nat} {cellE : Nat → E}
     (hc : ∀ i, Holds (cell i) fun k ↦ C.Is k (cellE i)) :
     Holds (formulaR C.ix f cell gs) fun k ↦ C.Is k (f.eval cellE (at! ge)) := by
@@ -256,6 +273,7 @@ theorem formulaR_is (hg : C.IsA gs ge) (f : Formula) {cell : Nat → Option Nat}
   rw [mul_assoc]
   exact hr
 
+/-- `publicSideR` gives the verifier's public side. -/
 theorem publicSideR_is (hg : C.IsA gs ge) (spec : VerifierSpec) {sc : Array Nat} {se : Array E}
     (hs : C.IsA sc se) {alpha : Nat} {ae : E} (ha : C.Is alpha ae) :
     Holds (publicSideR C.ix spec sc alpha gs) fun r ↦
@@ -272,6 +290,7 @@ theorem publicSideR_is (hg : C.IsA gs ge) (spec : VerifierSpec) {sc : Array Nat}
   refine (C.add_is ha hp).weaken fun d hd ↦ ?_
   exact C.addFractionR_is h hv hd
 
+/-- `kappaShareR` gives the verifier's `κ` share. -/
 theorem kappaShareR_is (spec : VerifierSpec) {t : Nat} {te : E} (ht : C.Is t te)
     {acc : Option (Nat × Nat)} {accE : Option (E × E)} (h : C.IsF acc accE) :
     Holds (kappaShareR C.ix spec t acc) fun r ↦ C.IsF r (kappaShare spec te accE) := by
@@ -285,6 +304,7 @@ theorem kappaShareR_is (spec : VerifierSpec) {t : Nat} {te : E} (ht : C.Is t te)
   refine (C.add_is ht hz).weaken fun d hd ↦ ?_
   exact C.addFractionR_is h hv hd
 
+/-- `paddedR` gives the verifier's padded point. -/
 theorem paddedR_is {is : List Nat} {es : List E} (h : C.IsL is es) (vars : Nat) :
     Holds (paddedR C.ix is vars) fun r ↦ C.IsL r (padded es vars) := by
   unfold paddedR padded
@@ -328,6 +348,7 @@ theorem frobR_is {x : Nat} {e : E} (hx : C.Is x e) : Holds (frobR C.ix x) fun k 
   refine (C.add_is hs hcv).weaken fun r hr ↦ ?_
   rwa [frob_identity] at hr
 
+/-- `inverseR` gives the inverse. -/
 theorem inverseR_is {x : Nat} {e : E} (hx : C.Is x e) : Holds (inverseR C.ix x) fun k ↦ C.Is k e⁻¹ := by
   unfold inverseR
   refine (inverseWith_spec C.hg C.hix C.d (fun a ha k hk ↦ ?_) hx.2).weaken fun k hk ↦ ⟨by rw [Ctx.V, hk.1, show Base.Evm.V C.g C.d x = e from hx.1], hk.2⟩
@@ -337,6 +358,7 @@ theorem inverseR_is {x : Nat} {e : E} (hx : C.Is x e) : Holds (inverseR C.ix x) 
 /-! ## The row's cells and `W`'s claim (the fold values) -/
 
 omit C in
+/-- A `mapM` over inputs related to the verifier's gives nodes related to its `map`. -/
 theorem holds_mapM₂ {α β γ δ : Type} {f : γ → Option α} {F : δ → β} {S : γ → δ → Prop} {R : α → β → Prop}
     {l : List γ} {lE : List δ} (hl : List.Forall₂ S l lE)
     (hf : ∀ x y, S x y → Holds (f x) fun a ↦ R a (F y)) :
@@ -351,12 +373,14 @@ theorem holds_mapM₂ {α β γ δ : Type} {f : γ → Option α} {F : δ → β
     exact ih.weaken fun as has ↦ Holds.pure (List.Forall₂.cons ha has)
 
 omit C in
+/-- Related lists stay related, with equal indices, after `zipIdx`. -/
 theorem forall₂_zipIdx {α β : Type} {S : α → β → Prop} {l : List α} {lE : List β} (h : List.Forall₂ S l lE)
     (n : Nat) : List.Forall₂ (fun x y ↦ S x.1 y.1 ∧ x.2 = y.2) (l.zipIdx n) (lE.zipIdx n) := by
   induction h generalizing n with
   | nil => exact List.Forall₂.nil
   | cons hxy _ ih => exact List.Forall₂.cons ⟨hxy, rfl⟩ (ih (n + 1))
 
+/-- In bounds, node `j` of a list stands for element `j`. -/
 theorem getD_is {is : List Nat} {es : List E} (h : C.IsL is es) {j : Nat} (hj : j < is.length) :
     C.Is (is.getD j 0) (es.getD j 0) := by
   have hl := h.length_eq
@@ -379,6 +403,7 @@ theorem foldCells_eq (we ae : Array E) (r : Nat) : foldCells we ae r =
     (((List.range r).reverse.foldl (fun layer l ↦ layer.zipIdx.flatMap (parentCells we l)) [ae]).map
       fun v ↦ at! v 0).toArray := rfl
 
+/-- `parentCellsR` gives the verifier's parent cells. -/
 theorem parentCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) (l : Nat) {p : Array Nat × Nat}
     {pe : Array E × Nat} (hp : C.IsA p.1 pe.1) (hk : p.2 = pe.2) :
     Holds (parentCellsR C.ix w l p) fun cs ↦ List.Forall₂ C.IsA cs (parentCells we l pe) := by
@@ -418,12 +443,14 @@ theorem parentCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) (l : Na
     (List.Forall₂.cons (by simpa [IsA] using ho) List.Forall₂.nil))
 
 omit C in
+/-- Flattening keeps two lists of lists related. -/
 theorem forall₂_flatten {α β : Type} {R : α → β → Prop} {xss : List (List α)} {yss : List (List β)}
     (h : List.Forall₂ (List.Forall₂ R) xss yss) : List.Forall₂ R xss.flatten yss.flatten := by
   induction h with
   | nil => exact List.Forall₂.nil
   | cons hxy _ ih => exact List.rel_append hxy ih
 
+/-- `foldCellsR` gives the verifier's cells from the fold values. -/
 theorem foldCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {a : Array Nat} {ae : Array E}
     (ha : C.IsA a ae) (r : Nat) : Holds (foldCellsR C.ix w a r) fun k ↦ C.IsA k (foldCells we ae r) := by
   rw [foldCells_eq]
@@ -464,6 +491,7 @@ theorem sqFold_take (rho : E) {r : Nat} (hr : 1 ≤ r) : (sqFold rho r).take r =
   simp only [Nat.sub_zero, List.drop_zero]
   rw [List.take_append_of_le_length (by simp [size_sqFold]), List.take_of_length_le (by simp [size_sqFold])]
 
+/-- `witnessByValuesR` gives the point and value of the verifier's claim on `W`. -/
 theorem witnessByValuesR_is {a : Array Nat} {ae : Array E} (ha : C.IsA a ae) {rho : Nat} {re : E}
     (hrho : C.Is rho re) {w : Array Nat} {we : Array E} (hw : C.IsA w we) {r : Nat} (hr : 1 ≤ r) (mm : Nat) :
     Holds (witnessByValuesR C.ix a rho w r mm) fun c ↦

@@ -25,8 +25,10 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi
 def preRounds (shape : Shape) : List Compose.RoundSpec :=
   [⟨true, shape.heights.length + 1, 3⟩] ++ flockRounds shape ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩, ⟨false, valuesCount, 3⟩]
 
+/-- π1-rec4's rounds are `preRounds` followed by the batch's. -/
 theorem rounds_eq_pre (shape : Shape) : rounds shape = preRounds shape ++ batchRounds (batchVars shape) := rfl
 
+/-- `preRounds` has `c2Round shape + 2` rounds. -/
 theorem length_preRounds (shape : Shape) : (preRounds shape).length = c2Round shape + 2 := by
   simp [preRounds, c2Round]
   omega
@@ -50,6 +52,7 @@ def preProg (shape : Shape) (pw : List E) : ChainProg (E × List E) where
 /-- **What the merge hazard reads of the prefix's output**: its `t` and Flock's point. -/
 def tf (out : RelsOut E) : E × List E := (out.t, out.flockPoint)
 
+/-- The layout fits the prefix's rounds. -/
 theorem layout_fits_pre (shape : Shape) : (layout shape).Fits (preRounds shape) := fun j hj ↦ by
   have h := layout_fits shape j (by rw [rounds_eq_pre, List.length_append]; omega)
   simp only [rounds_eq_pre, List.getElem_append_left hj] at h

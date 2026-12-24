@@ -201,6 +201,7 @@ def runFind (all : List (List Nat × List Nat)) (left : List (Nat × Nat)) : Opt
     ((left.map fun x ↦ x.1).find? fun k ↦ x.1.all fun y ↦ left.any fun z ↦ decide (z.1 = k ^^^ y)).map
       fun k ↦ (k, x.2)
 
+/-- `blockRuns` takes one coset run, then recurses on the roles left. -/
 theorem blockRuns_cons (all : List (List Nat × List Nat)) (g : Nat → K) (fuel : Nat) (e : Nat × Nat)
     (rest : List (Nat × Nat)) :
     blockRuns all g (fuel + 1) (e :: rest) =
@@ -431,6 +432,7 @@ def atStep (spec : VerifierSpec) (t : E) (acc : Option (Option E × E)) (run : I
       let right := match n with | none => ad | some n => n * ad
       (some (left + right), ad * d))
 
+/-- `atT`'s groups are the folds of `atStep` over each group's runs. -/
 theorem atT_groups (spec : VerifierSpec) (scalars : Array E) (alpha gamma t : E) :
     (atT spec scalars alpha gamma t).groups =
       spec.runs.map fun runs ↦ (runs.foldl (atStep spec t) none).getD (none, 1) := rfl
@@ -479,6 +481,7 @@ theorem atStep_spec (spec : VerifierSpec) (t : E) (acc : Option (Option E × E))
     cases an <;> split_ifs with hc <;> simp only [Option.getD_some, Option.getD_none] <;>
       (try rw [hc, hk1]) <;> field_simp
 
+/-- Folding the runs multiplies their denominators and, if nonzero, adds their values. -/
 theorem foldl_atStep (spec : VerifierSpec) (t : E) : ∀ (runs : List IndicatorRun) (acc : Option (Option E × E)),
     accDen (runs.foldl (atStep spec t) acc) = accDen acc * (runs.map (runDen (specDen spec t))).prod ∧
       (accDen acc * (runs.map (runDen (specDen spec t))).prod ≠ 0 →
@@ -535,6 +538,7 @@ def groupKeys (c : Circuit) (g : Group) : List (Nat × Nat) :=
   (List.map (fun p ↦ ((c.pairs.getD p default).firstRow, (c.pairs.getD p default).logRows)) g.pairs).eraseDups.mergeSort
     fun x y ↦ decide (x.1 < y.1) || decide (x.1 = y.1) && decide (x.2 ≤ y.2)
 
+/-- `indicatorRuns` splits each group's blocks into coset runs. -/
 theorem indicatorRuns_eq (c : Circuit) (gs : List Group) : indicatorRuns c gs = gs.map fun g ↦
     (groupKeys c g).flatMap fun x ↦
       blockRuns (subspaces c.logRow) (gammaAt c x.2) ((blockLeft c g x).length + 1) (blockLeft c g x) := by
@@ -552,6 +556,7 @@ theorem gammaAt_kE (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) (role 
   rw [gammaAt, kE_eq_ofKHom, map_mul, map_inv₀, ← kE_eq_ofKHom, ← kE_eq_ofKHom, kE_vanishing _ hs, kE_norm _ hs]
   rfl
 
+/-- `γ(ρ)` is additive under XOR of roles. -/
 theorem gammaAt_xor (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) (a b : Nat) :
     gammaAt c s (a ^^^ b) = gammaAt c s a + gammaAt c s b := by
   apply (ofKHom : K →+* E).injective
@@ -560,6 +565,7 @@ theorem gammaAt_xor (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) (a b 
   rw [gammaAt_kE c hs, gammaAt_kE c hs, gammaAt_kE c hs, omega_xor h, zHat_add]
 
 omit h in
+/-- `γ(0)` is `0`. -/
 theorem gammaAt_zero (c : Circuit) {s : Nat} (hs : s ≤ c.logN - c.logRow) : gammaAt c s 0 = 0 := by
   apply (ofKHom : K →+* E).injective
   rw [map_zero, ← kE_eq_ofKHom, gammaAt_kE c hs, omega_zero, zHat, zU_zero_arg, zero_div]
@@ -569,6 +575,7 @@ theorem pairs_getD (c : Circuit) {p : Nat} (hp : p < c.pairs.size) : c.pairs.get
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hp, Option.getD_some]
 
 omit h in
+/-- At rows of 32 or more, the verifier's runs are `indicatorRuns` of the groups. -/
 theorem specOf_runs (c : Circuit) (hrel : 5 ≤ c.logRow) :
     (VerifierSpec.of c).runs = indicatorRuns c (groupsOf c) := by
   simp [VerifierSpec.of, VerifierSpec.withFold, hrel]

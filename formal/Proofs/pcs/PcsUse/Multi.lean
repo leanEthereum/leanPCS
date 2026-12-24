@@ -149,6 +149,7 @@ def restExtract (i : ℕ) (a : α) (log : Rpm.Log) : Rpm.Comp LeanPcs.Extraction
         pure ⟨⟨(commitAt pre gate openings i a).n, Spec.Frame.logInvRate⟩,
           (commitAt pre gate openings i a).commitment, log, r.1, r.2, accepted⟩
 
+/-- `openingExperiment` is the recorded game followed by `restOpen`. -/
 theorem openingExperiment_eq :
     openingExperiment game pre gate openings post =
       recorded game >>= fun p ↦ restOpen pre gate openings post p.1 p.2 := rfl
@@ -172,6 +173,7 @@ def fixLen {β : Type} [Inhabited β] : ℕ → List β → List β
   | n + 1, [] => default :: fixLen n []
   | n + 1, x :: xs => x :: fixLen n xs
 
+/-- `fixLen n xs` has `n` elements. -/
 theorem length_fixLen {β : Type} [Inhabited β] : ∀ (n : ℕ) (xs : List β), (fixLen n xs).length = n
   | 0, _ => rfl
   | n + 1, [] => congrArg Nat.succ (length_fixLen n [])

@@ -145,6 +145,7 @@ def treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Prot
   levelLog g height (leavesOf g height word) ++
     (Array.range (2 ^ height)).toList.reverse.flatMap fun x ↦ (shakeCalls g (leafMsg word x)).reverse
 
+/-- Logged `buildTreeM` returns the pure tree and logs the calls `treeLog`. -/
 theorem buildTreeM_logForm (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) :
     LogForm (LeanPcs.Prover.buildTreeM (logPerm g) height word)
       (Id.run (LeanPcs.Prover.buildTreeM (pureP g) height word)) (treeLog g height word) := by

@@ -21,6 +21,7 @@ open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.
 /-- **The state before round `j`**: the input after `j` rounds. -/
 def stateAt (input : Array UInt64) (j : ℕ) : Array UInt64 := (List.range j).foldl (fun s k ↦ (round s k).2.2) input
 
+/-- `stateAt` at `j + 1` is round `j`'s output. -/
 theorem stateAt_succ (input : Array UInt64) (j : ℕ) : stateAt input (j + 1) = (round (stateAt input j) j).2.2 := by
   simp only [stateAt, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
@@ -162,6 +163,7 @@ theorem roundSteps_at (input : Array UInt64) {j : ℕ} (hj : j < rounds) :
   rw [show List.range rounds = List.range (j + 1 + (rounds - (j + 1))) by
     congr 1; unfold rounds at hj ⊢; omega, range_split, List.foldl_append, List.foldl_cons]
 
+/-- The state after `j` round steps is `stateAt input j`. -/
 theorem roundSteps_state (input : Array UInt64) (j : ℕ) :
     ((List.range j).foldl roundStep (preWords input, input)).2 = stateAt input j := by
   rw [roundSteps_snd]; rfl

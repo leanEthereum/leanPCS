@@ -147,6 +147,7 @@ theorem sum_kmin (σ : Equiv.Perm ι) (own : τ → Finset ι) :
   rw [sum_boole]
   simp
 
+/-- `dCount` is at most the number of cells. -/
 theorem dCount_le (σ : Equiv.Perm ι) (own : τ → Finset ι) : dCount σ own ≤ Fintype.card ι := by
   classical
   unfold dCount

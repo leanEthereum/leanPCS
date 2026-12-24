@@ -39,12 +39,15 @@ instance {σ σ' : Type} [Rel σ σ'] : Rel (ForInStep σ) (ForInStep σ') where
 /-- Data that is not a scalar, related by equality (a lower priority than the structural instances). -/
 instance (priority := low) Rel.refl' {α : Type} : Rel α α := Rel.eq α
 
+/-- `ForInStep.yield` of related values is related. -/
 theorem rel_yield {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w a b) :
     Rel.R w (ForInStep.yield a) (ForInStep.yield b) := h
 
+/-- Related `some`s have related contents. -/
 theorem rel_of_some {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w (some a) (some b)) :
     Rel.R w a b := h
 
+/-- `some` of related values is related. -/
 theorem rel_some {w : Val} {σ σ' : Type} [Rel σ σ'] {a : σ} {b : σ'} (h : Rel.R w a b) :
     Rel.R w (some a) (some b) := h
 
@@ -259,29 +262,37 @@ variable {w : Val} {α β : Type} [Rel α β]
 theorem rel_refl_list {γ : Type} [Rel γ γ] (hrefl : ∀ a : γ, Rel.R w a a) (l : List γ) : Rel.R w l l :=
   List.forall₂_same.mpr fun a _ ↦ hrefl a
 
+/-- A list of data is related to itself. -/
 theorem rel_data_list {γ : Type} [Rel γ γ] [Rel.Data γ] (l : List γ) : Rel.R w l l :=
   rel_refl_list (Rel.Data.refl w) l
 
+/-- The empty lists are related. -/
 theorem rel_nil : Rel.R w ([] : List α) ([] : List β) := List.Forall₂.nil
 
+/-- Consing related heads onto related lists gives related lists. -/
 theorem rel_cons {a : α} {b : β} {l : List α} {l' : List β} (h : Rel.R w a b) (hl : Rel.R w l l') :
     Rel.R w (a :: l) (b :: l') := List.Forall₂.cons h hl
 
+/-- Appends of related lists are related. -/
 theorem rel_append {l₁ l₂ : List α} {l₁' l₂' : List β} (h₁ : Rel.R w l₁ l₁') (h₂ : Rel.R w l₂ l₂') :
     Rel.R w (l₁ ++ l₂) (l₁' ++ l₂') := List.rel_append h₁ h₂
 
+/-- `take` keeps lists related. -/
 theorem rel_take (n : Nat) {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w (l.take n) (l'.take n) :=
   List.forall₂_take n h
 
+/-- `drop` keeps lists related. -/
 theorem rel_drop (n : Nat) {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w (l.drop n) (l'.drop n) :=
   List.forall₂_drop n h
 
+/-- Appends of related arrays are related. -/
 theorem rel_arr_append {l₁ l₂ : Array α} {l₁' l₂' : Array β} (h₁ : Rel.R w l₁ l₁') (h₂ : Rel.R w l₂ l₂') :
     Rel.R w (l₁ ++ l₂) (l₁' ++ l₂') := by
   show List.Forall₂ _ (l₁ ++ l₂).toList (l₁' ++ l₂').toList
   rw [Array.toList_append, Array.toList_append]
   exact List.rel_append h₁ h₂
 
+/-- Zips of related lists are related. -/
 theorem rel_zip {γ δ : Type} [Rel γ δ] {l : List α} {l' : List β} {m : List γ} {m' : List δ}
     (h : Rel.R w l l') (hm : Rel.R w m m') : Rel.R w (l.zip m) (l'.zip m') := by
   induction h generalizing m m' with
@@ -291,12 +302,14 @@ theorem rel_zip {γ δ : Type} [Rel γ δ] {l : List α} {l' : List β} {m : Lis
     | nil => exact List.Forall₂.nil
     | cons hy hm => exact List.Forall₂.cons ⟨hx, hy⟩ (ih hm)
 
+/-- `zipIdx` keeps lists related. -/
 theorem rel_zipIdx {l : List α} {l' : List β} (h : Rel.R w l l') (n : Nat) :
     Rel.R w (l.zipIdx n) (l'.zipIdx n) := by
   induction h generalizing n with
   | nil => exact List.Forall₂.nil
   | cons hx _ ih => exact List.Forall₂.cons ⟨hx, rfl⟩ (ih (n + 1))
 
+/-- Filtering related lists by agreeing predicates keeps them related. -/
 theorem rel_filter {l : List α} {l' : List β} (h : Rel.R w l l') {p : α → Bool} {p' : β → Bool}
     (hp : ∀ a b, Rel.R w a b → p a = p' b) : Rel.R w (l.filter p) (l'.filter p') := by
   induction h with
@@ -307,41 +320,50 @@ theorem rel_filter {l : List α} {l' : List β} (h : Rel.R w l l') {p : α → B
     · exact List.Forall₂.cons hx ih
     · exact ih
 
+/-- Mapping related lists by functions that preserve the relation gives related lists. -/
 theorem rel_map {γ δ : Type} [Rel γ δ] {l : List α} {l' : List β} (h : Rel.R w l l') {f : α → γ} {g : β → δ}
     (hf : ∀ a b, Rel.R w a b → Rel.R w (f a) (g b)) : Rel.R w (l.map f) (l'.map g) := by
   induction h with
   | nil => exact List.Forall₂.nil
   | cons hx _ ih => exact List.Forall₂.cons (hf _ _ hx) ih
 
+/-- Mapping `some` keeps lists related. -/
 theorem rel_map_some {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w (l.map some) (l'.map some) := by
   induction h with
   | nil => exact List.Forall₂.nil
   | cons hx _ ih => exact List.Forall₂.cons hx ih
 
+/-- `reverse` keeps lists related. -/
 theorem rel_reverse {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w l.reverse l'.reverse :=
   List.forall₂_reverse_iff.mpr h
 
+/-- `getElem!` on related lists with related defaults gives related values. -/
 theorem rel_getElem! [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) :
     ∀ {l : List α} {l' : List β}, Rel.R w l l' → ∀ i : Nat, Rel.R w l[i]! l'[i]!
   | [], [], _, _ => hd
   | _ :: _, _ :: _, h, 0 => by cases h with | cons h _ => exact h
   | _ :: _, _ :: _, h, i + 1 => by cases h with | cons _ h => exact rel_getElem! hd h i
 
+/-- `toArray` keeps lists related. -/
 theorem rel_toArray {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w l.toArray l'.toArray := h
 
+/-- `toList` keeps arrays related. -/
 theorem rel_toList {l : Array α} {l' : Array β} (h : Rel.R w l l') : Rel.R w l.toList l'.toList := h
 
+/-- Pushing related values on related arrays keeps them related. -/
 theorem rel_push {l : Array α} {l' : Array β} {a : α} {b : β} (h : Rel.R w l l') (ha : Rel.R w a b) :
     Rel.R w (l.push a) (l'.push b) := by
   show List.Forall₂ _ (l.push a).toList (l'.push b).toList
   rw [Array.toList_push, Array.toList_push]
   exact List.rel_append h (List.Forall₂.cons ha List.Forall₂.nil)
 
+/-- `getElem!` on related arrays with related defaults gives related values. -/
 theorem rel_arr_getElem! [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) {l : Array α}
     {l' : Array β} (h : Rel.R w l l') (i : Nat) : Rel.R w l[i]! l'[i]! := by
   have := rel_getElem! hd (rel_toList h) i
   simpa only [Array.getElem!_toList] using this
 
+/-- Reading related arrays at the same indices gives related lists. -/
 theorem rel_map_getElem!_arr [Inhabited α] [Inhabited β] (hd : Rel.R w (default : α) (default : β)) {xs : Array α}
     {xs' : Array β} (h : Rel.R w xs xs') {γ : Type} (L : List γ) (f : γ → Nat) :
     Rel.R w (L.map fun j ↦ xs[f j]!) (L.map fun j ↦ xs'[f j]!) := by
@@ -349,6 +371,7 @@ theorem rel_map_getElem!_arr [Inhabited α] [Inhabited β] (hd : Rel.R w (defaul
   | nil => exact List.Forall₂.nil
   | cons j L ih => exact List.Forall₂.cons (rel_arr_getElem! hd h _) ih
 
+/-- `set` of related values keeps lists related. -/
 theorem rel_set {l : List α} {l' : List β} (h : Rel.R w l l') (i : Nat) {a : α} {b : β} (ha : Rel.R w a b) :
     Rel.R w (l.set i a) (l'.set i b) := by
   induction h generalizing i with
@@ -358,10 +381,12 @@ theorem rel_set {l : List α} {l' : List β} (h : Rel.R w l l') (i : Nat) {a : �
     | zero => exact List.Forall₂.cons ha (by assumption)
     | succ i => exact List.Forall₂.cons hx (ih i)
 
+/-- Mapping related options by functions that preserve the relation gives related options. -/
 theorem rel_opt_map {γ δ : Type} [Rel γ δ] {o : Option α} {o' : Option β} (h : Rel.R w o o') {f : α → γ}
     {g : β → δ} (hf : ∀ a b, Rel.R w a b → Rel.R w (f a) (g b)) : Rel.R w (o.map f) (o'.map g) := by
   cases o <;> cases o' <;> first | exact h.elim | exact trivial | exact hf _ _ h
 
+/-- `set!` of related values keeps arrays related. -/
 theorem rel_set! {l : Array α} {l' : Array β} (h : Rel.R w l l') (i : Nat) {a : α} {b : β} (ha : Rel.R w a b) :
     Rel.R w (l.set! i a) (l'.set! i b) := by
   show List.Forall₂ _ (l.set! i a).toList (l'.set! i b).toList
@@ -369,12 +394,14 @@ theorem rel_set! {l : Array α} {l' : Array β} (h : Rel.R w l l') (i : Nat) {a 
     Array.toList_setIfInBounds]
   exact rel_set h i ha
 
+/-- Replicates of related values are related lists. -/
 theorem rel_replicate (n : Nat) {a : α} {b : β} (h : Rel.R w a b) :
     Rel.R w (List.replicate n a) (List.replicate n b) := by
   induction n with
   | zero => exact List.Forall₂.nil
   | succ n ih => exact List.Forall₂.cons h ih
 
+/-- Replicates of related values are related arrays. -/
 theorem rel_arr_replicate (n : Nat) {a : α} {b : β} (h : Rel.R w a b) :
     Rel.R w (Array.replicate n a) (Array.replicate n b) := by
   show List.Forall₂ _ (Array.replicate n a).toList (Array.replicate n b).toList
@@ -384,9 +411,11 @@ theorem rel_arr_replicate (n : Nat) {a : α} {b : β} (h : Rel.R w a b) :
 theorem rel_isEmpty {l : List α} {l' : List β} (h : Rel.R w l l') : l.isEmpty = l'.isEmpty := by
   cases h <;> rfl
 
+/-- Related lists have the same length. -/
 theorem rel_length' {l : List α} {l' : List β} (h : Rel.R w l l') : l.length = l'.length :=
   List.Forall₂.length_eq h
 
+/-- Related arrays have the same size. -/
 theorem rel_arr_size {l : Array α} {l' : Array β} (h : Rel.R w l l') : l.size = l'.size := by
   rw [← Array.length_toList, ← Array.length_toList]; exact List.Forall₂.length_eq h
 
@@ -444,6 +473,7 @@ theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] 
         SimAt.bind (SimAt.flatMapM (fun w'' x x' hw' ↦ hf w'' x x' (hw.trans hw')) (Rel.mono hw hxs))
           fun w'' cs ds hw' hcds ↦ SimAt.pure (List.rel_append (Rel.mono hw' habs) hcds)
 
+/-- Related lists are empty together. -/
 theorem isEmpty_cond {w : Val} {α β : Type} [Rel α β] {l : List α} {l' : List β} (h : Rel.R w l l') :
     (l.isEmpty = true) = (l'.isEmpty = true) := by
   rw [rel_isEmpty h]
@@ -454,19 +484,23 @@ theorem isEmpty_cond {w : Val} {α β : Type} [Rel α β] {l : List α} {l' : Li
 theorem rel_fst {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {p : α × γ} {q : β × δ} (h : Rel.R w p q) :
     Rel.R w p.1 q.1 := h.1
 
+/-- Second components of related pairs are related. -/
 theorem rel_snd {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {p : α × γ} {q : β × δ} (h : Rel.R w p q) :
     Rel.R w p.2 q.2 := h.2
 
+/-- Default pairs of related defaults are related. -/
 theorem rel_default_prod {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] [Inhabited α] [Inhabited β]
     [Inhabited γ] [Inhabited δ] (h₁ : Rel.R w (default : α) (default : β)) (h₂ : Rel.R w (default : γ) (default : δ)) :
     Rel.R w (default : α × γ) (default : β × δ) := ⟨h₁, h₂⟩
 
+/-- Branches related under their conditions give related `if`s. -/
 theorem rel_ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] {a b : α} {a' b' : β}
     (h₁ : c → Rel.R w a a') (h₂ : ¬c → Rel.R w b b') : Rel.R w (if c then a else b) (if c then a' else b') := by
   by_cases h : c
   · simp only [h, ↓reduceIte]; exact h₁ h
   · simp only [h, ↓reduceIte]; exact h₂ h
 
+/-- The two `none`s are related. -/
 theorem rel_none {w : Val} {σ σ' : Type} [Rel σ σ'] : Rel.R w (none : Option σ) (none : Option σ') := trivial
 
 /-- **`spred`**: two predicates (or functions) agree on related values. -/

@@ -36,6 +36,7 @@ theorem piInv_lt (l : ℕ) (hl : l < 25) : KeccakFlock.piInv l < 25 := by
   revert l
   decide +kernel
 
+/-- `stateWord (j - 1) l` is `stWord j l` for `j ≤ 24`. -/
 theorem stateWord_eq (j l : ℕ) (hj : j ≤ 24) :
     Keccak.stateWord ((j : Int) - 1) l = KeccakFlock.stWord j l := by
   unfold Keccak.stateWord KeccakFlock.stWord KeccakFlock.portWord KeccakFlock.aWord Keccak.portWord Keccak.roleC
@@ -52,6 +53,7 @@ theorem stWord_lt (j l : ℕ) (hl : l < 25) (hj : j ≤ 24) : KeccakFlock.stWord
   unfold KeccakFlock.stWord KeccakFlock.portWord KeccakFlock.aWord
   split_ifs <;> omega
 
+/-- The shifted low bit of `w` is `1` exactly when its bit `i` is set. -/
 theorem shift_and_one_iff (w : UInt64) (i : ℕ) (hi : i < 64) :
     (w >>> i.toUInt64 &&& 1 = 1) ↔ w.toBitVec.getLsbD i = true := by
   have := bitE_eq_cellBit w i hi

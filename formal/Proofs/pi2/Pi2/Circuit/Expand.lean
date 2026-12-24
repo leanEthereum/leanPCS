@@ -453,6 +453,7 @@ theorem phase2_size (xm : List E) (l : List Nat) (g : Array E) : (l.foldl (phase
   | nil => rfl
   | cons a l ih => rw [List.foldl_cons, ih]; unfold phase2; rw [foldl_inner2_size]
 
+/-- An array's `getD` is its list's. -/
 theorem arr_getD_toList {α : Type} (g : Array α) (i : Nat) (d : α) : g.getD i d = g.toList.getD i d := by
   simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 

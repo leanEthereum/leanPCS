@@ -21,8 +21,10 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
 def Ext {α : Type} (p : WriterM Id α) : Prop :=
   ∀ c, Written c → Written (p.run c).2 ∧ ∃ B, (p.run c).2.stream.toList = c.stream.toList ++ B
 
+/-- `pure` extends a written stream. -/
 theorem ext_pure {α : Type} (a : α) : Ext (pure a : WriterM Id α) := fun c h ↦ ⟨h, [], by simp; rfl⟩
 
+/-- A bind of stream-extending programs extends the stream. -/
 theorem ext_bind {α β : Type} {p : WriterM Id α} {f : α → WriterM Id β} (hp : Ext p) (hf : ∀ a, Ext (f a)) :
     Ext (p >>= f) := by
   intro c h
@@ -35,12 +37,14 @@ theorem ext_bind {α β : Type} {p : WriterM Id α} {f : α → WriterM Id β} (
 theorem ext_writeBytes (b : Bytes) : Ext (writeBytes b : WriterM Id Unit) := fun c h ↦
   ⟨h.write b, b, write_stream c b⟩
 
+/-- `send` extends a written stream. -/
 theorem ext_send (x : E) : Ext (send x : WriterM Id Unit) := ext_writeBytes _
 
 theorem ext_sendRoot (r : Bytes) : Ext (sendRoot r : WriterM Id Unit) := ext_writeBytes _
 
 theorem ext_sendInteger (v n : Nat) : Ext (sendInteger v n : WriterM Id Unit) := ext_writeBytes _
 
+/-- `sendAll` extends a written stream. -/
 theorem ext_sendAll (xs : List E) : Ext (sendAll xs : WriterM Id Unit) := fun c h ↦ by
   have e := sendAll_run xs c
   have e' : (sendAll xs : WriterM Id Unit).run c = ((), c.write (scalarsBytes xs)) := e
@@ -70,12 +74,14 @@ theorem ext_forIn_sendInteger (l : List Nat) :
     · exact ext_pure _
     · exact ih
 
+/-- `frontA` extends a written stream. -/
 theorem ext_frontA (g : KeccakState → KeccakState) (trace : Trace) (c1 : LeanPcs.Commitment) :
     Ext (frontA (permOf g) trace c1) := by
   unfold frontA
   exact ext_bind (ext_forIn_sendInteger _) fun _ ↦ ext_bind (ext_sendRoot _) fun _ ↦
     ext_bind (ext_send _) fun _ ↦ ext_sampleWideW g 4
 
+/-- `backPre` extends a written stream. -/
 theorem ext_backPre (g : KeccakState → KeccakState) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
     (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) :
     Ext (backPre (permOf g) trace c1w fw c2 alphas beta c2com) := by

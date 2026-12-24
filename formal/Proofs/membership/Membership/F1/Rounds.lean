@@ -39,6 +39,7 @@ variable {P : Params K} (Y3 : E)
 
 /-! ### The first challenge -/
 
+/-- There are four cells a row. -/
 theorem card_cells (P : Params K) : Fintype.card (Cell P.R') = 4 * P.R'.card := by
   simp [Fintype.card_prod, mul_comm]
 
@@ -96,20 +97,24 @@ theorem card_round1_le5 [CharP E 2] [Fintype E] [DecidableEq E] (hP : P.P5z) (I 
 
 /-! ### The second challenge: the identity's degree -/
 
+/-- `∏ (X - a i)` over `s` has degree at most `|s|`. -/
 theorem natDegree_prod_sub_C_le {ι : Type*} (s : Finset ι) (a : ι → K) :
     (∏ i ∈ s, (X - C (a i))).natDegree ≤ s.card := by
   refine (natDegree_prod_le _ _).trans (le_of_eq ?_)
   rw [sum_congr rfl fun i _ => natDegree_X_sub_C (a i)]
   simp
 
+/-- Mapping to `E` does not raise the degree. -/
 theorem natDegree_mapE_le (p : K[X]) : (mapE p : E[X]).natDegree ≤ p.natDegree := natDegree_map_le
 
+/-- Composing with `X + 1` does not raise the degree. -/
 theorem natDegree_comp_X_add_one_le (p : K[X]) : (p.comp (X + 1)).natDegree ≤ p.natDegree := by
   refine natDegree_comp_le.trans ?_
   have : ((X : K[X]) + 1).natDegree ≤ 1 := by compute_degree
   calc p.natDegree * (X + 1 : K[X]).natDegree ≤ p.natDegree * 1 := Nat.mul_le_mul_left _ this
     _ = _ := mul_one _
 
+/-- The pin polynomial has degree at most `10`. -/
 theorem natDegree_pinPoly_le (P : Params K) (stmt : Params.Stmt K) : (pinPoly P stmt).natDegree ≤ 10 := by
   by_cases h : pinPoly P stmt = 0
   · rw [h, natDegree_zero]; omega
@@ -283,6 +288,7 @@ theorem card_state₄_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α
 
 variable (P)
 
+/-- `E1` is at most three times the number of cells plus `4`. -/
 theorem E1_le : E1 P ≤ 3 * Fintype.card (Cell P.R') + 4 := by
   have := dCount_le P.wiring.σ (own P.wiring)
   unfold E1

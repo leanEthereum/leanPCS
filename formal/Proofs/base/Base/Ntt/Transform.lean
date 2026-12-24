@@ -43,6 +43,7 @@ def stageF (fwd : Bool) (lam : ℕ → K) (k : ℕ) (a : ℕ → M) (p : ℕ) : 
   if fwd then (if r < half then lo + l * hi else lo + l * hi + hi)
   else (if r < half then lo + l * (lo + hi) else lo + hi)
 
+/-- `0 < 2 * 2 ^ k`. -/
 theorem two_pow_pos' (k : ℕ) : 0 < 2 * 2 ^ k := by positivity
 
 /-- A layer at the position `r` of block `Q`. -/
@@ -71,6 +72,7 @@ theorem stageF_at (fwd : Bool) (lam : ℕ → K) (k : ℕ) (a : ℕ → M) (Q r 
 theorem pos_decomp (k p : ℕ) : 2 * 2 ^ k * (p / (2 * 2 ^ k)) + p % (2 * 2 ^ k) = p :=
   Nat.div_add_mod p _
 
+/-- `2 = 0` in `M`. -/
 theorem two_eq_zero_M : (2 : M) = 0 := CharTwo.two_eq_zero
 
 /-- **The inverse layer undoes the layer.** -/
@@ -114,10 +116,12 @@ def valuesF (lamOf : ℕ → ℕ → K) (m : ℕ) (c : ℕ → M) : ℕ → M :=
 def coefficientsF (lamOf : ℕ → ℕ → K) (m : ℕ) (v : ℕ → M) : ℕ → M :=
   (List.range m).foldl (fun a k ↦ stageF false (lamOf k) k a) v
 
+/-- `valuesF` at `m + 1` layers is layer `m`'s butterfly, then the `m` lower layers. -/
 theorem valuesF_succ (lamOf : ℕ → ℕ → K) (m : ℕ) (c : ℕ → M) :
     valuesF lamOf (m + 1) c = valuesF lamOf m (stageF true (lamOf m) m c) := by
   simp [valuesF, List.range_succ, List.foldr_append]
 
+/-- `coefficientsF` at `m + 1` layers is the `m` lower layers, then layer `m`'s butterfly. -/
 theorem coefficientsF_succ (lamOf : ℕ → ℕ → K) (m : ℕ) (v : ℕ → M) :
     coefficientsF lamOf (m + 1) v = stageF false (lamOf m) m (coefficientsF lamOf m v) := by
   simp [coefficientsF, List.range_succ, List.foldl_append]
@@ -165,6 +169,7 @@ theorem foldr_congr {m : ℕ} (fwd : Bool) (lamOf : ℕ → ℕ → K) :
     exact stageF_congr (hl k List.mem_cons_self) _ _
       (foldr_congr fwd lamOf l (fun k hk ↦ hl k (List.mem_cons_of_mem _ hk)) h) hi
 
+/-- Butterfly layers below `m` take arrays equal below `2^m` to arrays equal below `2^m`. -/
 theorem foldl_congr {m : ℕ} (fwd : Bool) (lamOf : ℕ → ℕ → K) :
     ∀ (l : List ℕ), (∀ k ∈ l, k < m) → ∀ {a b : ℕ → M}, (∀ i < 2 ^ m, a i = b i) →
       ∀ i < 2 ^ m, l.foldl (fun a k ↦ stageF fwd (lamOf k) k a) a i =
@@ -245,18 +250,21 @@ theorem foldl_stage_K (fwd : Bool) (od : List K) {m : ℕ} :
     exact foldl_congr fwd (lamAt od) l hl'
       (fun i hi ↦ stage_getD_K fwd od k c i (hc ▸ hi)) p hp
 
+/-- Entries of `values` over `K` are `valuesF` of the input's entries. -/
 theorem values_getD_K' (m : ℕ) (offset : K) (c : Array K) (hc : c.size = 2 ^ m) (p : ℕ)
     (hp : p < 2 ^ m) :
     (values m offset c).getD p 0 =
       valuesF (lamAt (chain offset m)) m (fun i ↦ c.getD i 0) p :=
   foldr_stage_K true (chain offset m) (List.range m) (fun _ hk ↦ List.mem_range.mp hk) c hc p hp
 
+/-- Entries of `coefficients` over `K` are `coefficientsF` of the input's entries. -/
 theorem coefficients_getD_K' (m : ℕ) (offset : K) (v : Array K) (hv : v.size = 2 ^ m) (p : ℕ)
     (hp : p < 2 ^ m) :
     (coefficients m offset v).getD p 0 =
       coefficientsF (lamAt (chain offset m)) m (fun i ↦ v.getD i 0) p :=
   foldl_stage_K false (chain offset m) (List.range m) (fun _ hk ↦ List.mem_range.mp hk) v hv p hp
 
+/-- Arrays over `K` of equal size and equal `getD` entries are equal. -/
 theorem array_ext_getD_K {a b : Array K} (hs : a.size = b.size)
     (h : ∀ p < a.size, a.getD p 0 = b.getD p 0) : a = b := by
   refine Array.ext hs fun i h1 h2 ↦ ?_
@@ -301,18 +309,21 @@ theorem foldl_stage_E (fwd : Bool) (od : List K) {m : ℕ} :
     exact foldl_congr fwd (lamAt od) l hl'
       (fun i hi ↦ stage_getD_E fwd od k c i (hc ▸ hi)) p hp
 
+/-- Entries of `values` over `E` are `valuesF` of the input's entries. -/
 theorem values_getD_E' (m : ℕ) (offset : K) (c : Array E) (hc : c.size = 2 ^ m) (p : ℕ)
     (hp : p < 2 ^ m) :
     (values m offset c).getD p 0 =
       valuesF (lamAt (chain offset m)) m (fun i ↦ c.getD i 0) p :=
   foldr_stage_E true (chain offset m) (List.range m) (fun _ hk ↦ List.mem_range.mp hk) c hc p hp
 
+/-- Entries of `coefficients` over `E` are `coefficientsF` of the input's entries. -/
 theorem coefficients_getD_E' (m : ℕ) (offset : K) (v : Array E) (hv : v.size = 2 ^ m) (p : ℕ)
     (hp : p < 2 ^ m) :
     (coefficients m offset v).getD p 0 =
       coefficientsF (lamAt (chain offset m)) m (fun i ↦ v.getD i 0) p :=
   foldl_stage_E false (chain offset m) (List.range m) (fun _ hk ↦ List.mem_range.mp hk) v hv p hp
 
+/-- Arrays over `E` of equal size and equal `getD` entries are equal. -/
 theorem array_ext_getD_E {a b : Array E} (hs : a.size = b.size)
     (h : ∀ p < a.size, a.getD p 0 = b.getD p 0) : a = b := by
   refine Array.ext hs fun i h1 h2 ↦ ?_
@@ -337,6 +348,7 @@ theorem values_coefficients_E (m : ℕ) (offset : K) (v : Array E) (hv : v.size 
 `IsCantorBasis` gives it for every `N ≤ 28`, `cantorUpTo_of_isCantorBasis`). -/
 def CantorUpTo (N : ℕ) : Prop := betaAt 0 = 1 ∧ ∀ k, k + 1 < N → sMap (betaAt (k + 1)) = betaAt k
 
+/-- The statement's `betaAt` is a Cantor basis on its first `N ≤ basisSize` vectors. -/
 theorem cantorUpTo {N : ℕ} (hN : N ≤ basisSize) : CantorUpTo N :=
   ⟨Base.Ntt.isCantorBasis.1, fun k hk ↦ Base.Ntt.isCantorBasis.2 ⟨k, by omega⟩⟩
 
@@ -346,6 +358,7 @@ def cantorOf {N : ℕ} (hB : CantorUpTo N) : CantorBasis K N where
   zero := hB.1
   succ k hk := hB.2 k hk
 
+/-- `sMap` is `QuotientSecurity.sq`. -/
 theorem S_eq_sq : (sMap : K → K) = QuotientSecurity.sq := rfl
 
 /-- `B(n)` as a sum over the basis. -/
@@ -366,6 +379,7 @@ theorem chain_getD (x : K) {count k : ℕ} (hk : k < count) :
       rw [ih _ (by omega), Function.iterate_succ_apply]
       rfl
 
+/-- `k` iterates of `sMap` take `betaAt i` to `betaAt (i - k)`, or to `0` when `k > i`. -/
 theorem iterate_betaAt {N : ℕ} (hB : CantorUpTo N) {i : ℕ} (hi : i < N) (k : ℕ) :
     sMap^[k] (betaAt i) = if k ≤ i then betaAt (i - k) else 0 := by
   rw [S_eq_sq]

@@ -84,8 +84,10 @@ def T : ℕ := (sz.map (2 ^ ·)).sum
 /-- Block `j`'s size exponent. -/
 def ex (j : ℕ) : ℕ := sz.getD j 0
 
+/-- No coefficients come before block `0`. -/
 theorem S_zero : S sz 0 = 0 := by simp [S]
 
+/-- `S` grows by `2^(ex j)` at block `j`. -/
 theorem S_succ {j : ℕ} (hj : j < sz.length) : S sz (j + 1) = S sz j + 2 ^ ex sz j := by
   unfold S ex
   rw [List.take_add_one, List.map_append, List.sum_append, List.getElem?_eq_getElem hj]
@@ -96,6 +98,7 @@ theorem T_sub_S (j : ℕ) : T sz = S sz j + ((sz.drop j).map (2 ^ ·)).sum := by
   conv_lhs => rw [← List.take_append_drop j sz]
   rw [List.map_append, List.sum_append]
 
+/-- `S sz j ≤ T sz`. -/
 theorem S_le_T (j : ℕ) : S sz j ≤ T sz := by rw [T_sub_S sz j]; omega
 
 theorem S_mono {j k : ℕ} (h : j ≤ k) : S sz j ≤ S sz k := by
@@ -148,6 +151,7 @@ theorem dvd_S (hd : sz.Pairwise (· > ·)) {j : ℕ} (hj : j < sz.length) : 2 ^ 
       exact Nat.dvd_add (ih (by omega)) (Nat.pow_dvd_pow 2 (ex_lt hd (by omega) hj))
   exact this j le_rfl
 
+/-- The coefficients before the end are all `T` of them. -/
 theorem S_length : S sz sz.length = T sz := by unfold S T; rw [List.take_length]
 
 /-- The starts: `prefixStarts sizes base = [base + S_0, base + S_1, …]`. -/
@@ -302,6 +306,7 @@ theorem U_eq (h : Hyp sz base q) {j : ℕ} (hj : j < sz.length) :
   rw [nov_add, nov_smul, Rp_digits h (j + 1) (k := ex sz j) (by have := h.small j hj; omega)
     (tail_lt h.desc hj).le]
 
+/-- `digitPoly k` at `ofK x` is `ofK (sMap^[k] x)`. -/
 theorem digitPoly_eval_ofK (k : ℕ) (x : K) : (digitPoly k : E[X]).eval (ofK x) = ofK (sMap^[k] x) := by
   rw [digitPoly_eval, ← Base.Novel.ofK_sq_iterate, ← Base.Ntt.S_eq_sq]
 
@@ -467,6 +472,7 @@ theorem getD_push_arr (us : Array (Array E)) (u : Array E) (k : ℕ) :
     · rw [if_pos h2, if_pos h2]; rfl
     · rw [if_neg h2, if_neg h2]; rfl
 
+/-- `coefficientsE m` keeps the size `2^m`. -/
 theorem coefficientsE_size (m : ℕ) (o : K) (v : Array E) (hv : v.size = 2 ^ m) :
     (coefficientsE m o v).size = 2 ^ m := by
   have hE : coefficientsE m o v = Array.ofFn (n := (coefficients m o (v.map (·.c0))).size) fun i ↦

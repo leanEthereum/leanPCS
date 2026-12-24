@@ -32,11 +32,13 @@ theorem size_eqTableE : ∀ (r : List E) (acc : Array E),
     rw [size_eqTableE r, Array.size_ofFn, List.length_cons, pow_succ]
     ring
 
+/-- `eqTableE` of `4` points has size `16`. -/
 theorem eqTableE_size (alphas : List E) (h : alphas.length = 4) : (eqTableE alphas).size = 16 := by
   unfold eqTableE
   rw [size_eqTableE, h]
   rfl
 
+/-- If `flushesAgree`, every table passes `tableAgrees`. -/
 theorem tableAgrees_of {t : Spec.KeccakVm.Table} (h : flushesAgree = true) (ht : t ∈ Spec.KeccakVm.tables) :
     tableAgrees t = true := by
   unfold flushesAgree at h
@@ -51,6 +53,7 @@ def honestChunk (w : List E) (table : Spec.KeccakVm.Table) : List E :=
   tableChunk table (fun c ↦ (atArr trace.shape (c1Of trace) w table).getD c 0)
     fun tuple ↦ fingerprintAt tuple (eqTableE alphas) beta fun c ↦ (atArr trace.shape (c1Of trace) w table).getD c 0
 
+/-- The tables' values are the honest chunks, table by table. -/
 theorem tableValuesOf_eq (w : List E) :
     tableValuesOf trace.shape (c1Of trace) alphas beta w =
       Spec.KeccakVm.tables.flatMap (honestChunk trace alphas beta w) := rfl

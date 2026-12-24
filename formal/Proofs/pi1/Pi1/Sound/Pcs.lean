@@ -57,11 +57,13 @@ theorem adv_cost {adversary : Adversary} {Q : ℕ}
   | some setup => h setup
   | none => trivial
 
+/-- The game makes at most `2^40 + Q` permutation calls. -/
 theorem game_cost {adversary : Adversary} {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) :
     (game deployment adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40 + Q) :=
   cost_bind (setupC_cost deployment) fun c ↦ cost_map _ (adv_cost h c)
 
+/-- `preC` makes at most `Qv` calls, the verifier's bound. -/
 theorem preC_cost {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ shapes)
     (a : Option LeanPcs.Commitment × Attempt) : (preC deployment a).QueryCostAtMost Rpm.permutationCallCost Qv := by
   unfold preC preU

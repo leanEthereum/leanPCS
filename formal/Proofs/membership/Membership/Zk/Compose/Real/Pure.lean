@@ -24,18 +24,21 @@ open LeanVM.Prover (grindTries)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
 
+/-- With pure oracles, `commitH` is the value of its run in `Id`. -/
 theorem commitH_pure (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     commitH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) shape words =
       pure (commitH (M := Id) h p shape words).run :=
   (LeanPcs.Prover.commitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) h p shape words).symm
 
+/-- With pure oracles, `proveH` is the value of its run in `Id`. -/
 theorem proveH_pure {shape : LeanPcs.Shape} (c : Committed shape) (point : Vector E shape.n) (fuel : Nat) :
     proveH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c point fuel =
       pure (proveH (M := Id) h p c point fuel).run :=
   (LeanPcs.Prover.proveH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) h p c point fuel).symm
 
+/-- With pure oracles, `maskedCommitH` is the value of its run in `Id`. -/
 theorem maskedCommitH_pure [ZkLayout] {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n))
     (masks : List (Vector K (2 ^ (n + 2)))) :
     maskedCommitH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) logInvRate data masks =
@@ -43,6 +46,7 @@ theorem maskedCommitH_pure [ZkLayout] {n : Nat} (logInvRate : Nat) (data : Vecto
   (maskedCommitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) h p logInvRate data masks).symm
 
+/-- With pure oracles, `zkProveStopH` is the value of its run in `Id`. -/
 theorem zkProveStopH_pure [ZkLayout] {n logInvRate : Nat} (c : Committed ⟨n + 2, logInvRate⟩) (q : Vector E n)
     (fuel : Nat) :
     zkProveStopH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c q fuel =
@@ -50,22 +54,26 @@ theorem zkProveStopH_pure [ZkLayout] {n logInvRate : Nat} (c : Committed ⟨n + 
   (zkProveStopH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) h p c q fuel).symm
 
+/-- With a pure permutation, `alphaWith` is the value of its run in `Id`. -/
 theorem alphaWith_pure (statement : Statement) (indexCom wCom : Commitment) :
     alphaWith (m := m) (fun x ↦ pure (p x)) statement indexCom wCom =
       pure (alphaWith (m := Id) p statement indexCom wCom).run :=
   (alphaWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) p statement indexCom wCom).symm
 
+/-- With a pure permutation, `initWith` is the value of its run in `Id`. -/
 theorem initWith_pure (label : Spec.Bytes) :
     Chain.initWith (m := m) (fun x ↦ pure (p x)) label = pure (Chain.initWith (m := Id) p label).run :=
   (Membership.Completeness.initWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) p label).symm
 
+/-- With a pure permutation, `sampleWith` is the value of its run in `Id`. -/
 theorem sampleWith_pure (chain : Chain) :
     chain.sampleWith (m := m) (fun x ↦ pure (p x)) = pure (chain.sampleWith (m := Id) p).run :=
   (Membership.Completeness.sampleWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) p chain).symm
 
+/-- With a pure permutation, `verifyWith` is the value of its run in `Id`. -/
 theorem verifyWith_pure (index : Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
     verifyWith (m := m) (fun x ↦ pure (p x)) index statement stream logRows =
       pure (verifyWith (m := Id) p index statement stream logRows).run :=

@@ -121,9 +121,11 @@ theorem keccak_cost (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
   rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_keccak256With]
   exact PcsUse.keccak256With_cost d
 
+/-- Keccak-256 returns `32` bytes. -/
 theorem always_keccak (d : Bytes) : Always (keccak256With Rpm.queryPermutation d) fun h ↦ h.length = 32 :=
   PcsUse.always_map ((always_true _).mono fun d _ ↦ LeanVM.Protocol.KeccakHash.digestBytes_length d)
 
+/-- A slice has at most `b − a` bytes. -/
 theorem length_slice_le (s : Bytes) (a b : Nat) : (slice s a b).length ≤ b - a := by
   unfold slice
   simp only [List.length_take]
@@ -187,6 +189,7 @@ theorem reduceF_cost (fold : Fold) (inst : Instance) (input : Bytes) :
     refine Nat.mul_le_mul_right _ ((length_segs_le _ _ _).trans ?_)
     cases fold <;> decide
 
+/-- The recursion's setup makes at most `2^41` calls. -/
 theorem setup_cost (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) :
     (Security.Recursion.setup d program).QueryCostAtMost Rpm.permutationCallCost (2 ^ 41) := by
   unfold Security.Recursion.setup
@@ -199,6 +202,7 @@ theorem setup_cost (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Prog
     rw [← Nat.add_zero (2 ^ 40)]
     exact cost_bind (PcsUse.honestCommitment_cost _ _) fun _ ↦ cost_pure _ 0
 
+/-- The setup and the adversary make at most `2^41 + Q` calls. -/
 theorem setupAdv_cost {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {adversary : Adversary}
     {Q : ℕ} (hb : Budget adversary Q) :
     (setupAdv d program adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 41 + Q) := by

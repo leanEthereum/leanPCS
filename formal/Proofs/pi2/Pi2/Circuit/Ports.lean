@@ -30,6 +30,7 @@ theorem portLimbsOk_val (hok : F.ok c = true) (hw : Satisfied c w) {J : Nat} {L 
   rw [show (c.ports.getD J default).position / width c * width c = portRow c J from rfl,
     F.val_holds c hok hw _ hq (by rw [hc]; exact hn), hc, List.getD_eq_getElem _ _ hl]
 
+/-- Byte `q` of concatenated 8-byte chunks is byte `q % 8` of chunk `q / 8`. -/
 theorem flatMap_chunk_getD (f : Nat → Spec.Bytes) (hf : ∀ l, (f l).length = 8) :
     ∀ (n q : Nat), q < 8 * n → ((List.range n).flatMap f).getD q 0 = (f (q / 8)).getD (q % 8) 0 := by
   intro n
@@ -53,6 +54,7 @@ theorem flatMap_chunk_take (f : Nat → Spec.Bytes) (hf : ∀ l, (f l).length = 
     rw [← List.getD_eq_getElem _ 0 h1, ← List.getD_eq_getElem _ 0 h2, getD_take_drop' _ hq,
       flatMap_chunk_getD f hf n _ (by omega), show (8 * k + q) / 8 = k by omega, show (8 * k + q) % 8 = q by omega]
 
+/-- `beBytes 8 n` has 8 bytes. -/
 theorem beBytes8_length (n : Nat) : (Spec.beBytes 8 n).length = 8 := by simp [Spec.beBytes]
 
 /-- Bit `t` of byte `q` of a word's 8 big-endian bytes is the word's bit `8 (7 − q) + t`. -/

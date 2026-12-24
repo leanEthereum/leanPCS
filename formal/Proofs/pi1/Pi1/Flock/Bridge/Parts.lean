@@ -23,6 +23,7 @@ open Spec Spec.Pi1 LeanVM.Parameters Finset
 
 /-! ## Arrays and sums -/
 
+/-- `getD` of a mapped range is `f i` below `n`, else the default. -/
 theorem getD_map_range {α : Type} (f : Nat → α) (n i : Nat) (d : α) :
     (Array.map f (List.range n).toArray).getD i d = if i < n then f i else d := by
   rw [Array.getD_eq_getD_getElem?]
@@ -58,6 +59,7 @@ theorem esum_take_drop (l : List E) (k n : Nat) :
       rw [List.take_succ_cons, esum_cons, hk, ← List.drop_drop, h]
       simp
 
+/-- The sum of the first `n` entries is the sum of `getD` over `range n`. -/
 theorem esum_take (l : List E) (n : Nat) :
     UniStatement.esum (l.take n) = UniStatement.esum ((List.range n).map fun i ↦ l.getD i 0) := by
   simpa [List.range_eq_range'] using esum_take_drop l 0 n
@@ -66,9 +68,11 @@ theorem esum_map_congr {α : Type} (l : List α) (f g : α → E) (h : ∀ a ∈
     UniStatement.esum (l.map f) = UniStatement.esum (l.map g) := by
   rw [List.map_congr_left h]
 
+/-- `getD` of an array's list is `getD` of the array. -/
 theorem toList_getD (a : Array E) (i : Nat) : a.toList.getD i 0 = a.getD i 0 := by
   simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?]
 
+/-- Entry `x % 2` of `#[1 + k, k]` is `kindW k (x % 2)`. -/
 theorem kd_getD_mod (k : E) (x : Nat) : #[1 + k, k].getD (x % 2) 0 = KeccakFlock.Terminal.kindW k (x % 2) := by
   rcases Nat.mod_two_eq_zero_or_one x with h | h <;> rw [h] <;> rfl
 
@@ -79,24 +83,31 @@ theorem kd_getD_one (k : E) : #[1 + k, k].getD 1 0 = KeccakFlock.Terminal.kindW 
 theorem sumRange_eq (a b : Nat) (f : Nat → E) :
     KeccakFlock.Terminal.sumRange a b f = UniStatement.esum ((List.range' a (b - a)).map f) := rfl
 
+/-- `range' 0 n` is `range n`. -/
 theorem range'_zero (n : Nat) : List.range' 0 n = List.range n := (List.range_eq_range' ..).symm
 
+/-- An `if` with a true condition is its first branch. -/
 theorem ite_of {α : Type} {c : Prop} [Decidable c] (h : c) (a b : α) : (if c then a else b) = a := by
   simp [h]
 
+/-- An `if` on a negated boolean swaps the branches. -/
 theorem ite_bnot (b : Bool) (x : E) : (if (!b) = true then x else 0) = (if b = true then 0 else x) := by
   cases b <;> rfl
 
+/-- Equal summands give equal sums. -/
 theorem add_congr' {a b c d : E} (h₁ : a = c) (h₂ : b = d) : a + b = c + d := by rw [h₁, h₂]
 
+/-- Equal factors give equal products. -/
 theorem mul_congr' {a b c d : E} (h₁ : a = c) (h₂ : b = d) : a * b = c * d := by rw [h₁, h₂]
 
+/-- `if`s with equal conditions and branches are equal. -/
 theorem ite_congr₂ {c c' : Prop} {h₁ : Decidable c} {h₂ : Decidable c'} {a b x y : E} (hc : c = c') (h : a = b)
     (hx : x = y) : @ite _ c h₁ a x = @ite _ c' h₂ b y := by
   subst hc h hx
   cases Subsingleton.elim h₁ h₂
   rfl
 
+/-- Sums over equal lists of functions equal on them are equal. -/
 theorem esum_map_congr2 {α : Type} (l l' : List α) (f g : α → E) (hl : l = l') (h : ∀ a ∈ l, f a = g a) :
     UniStatement.esum (l.map f) = UniStatement.esum (l'.map g) := by
   subst hl
@@ -185,6 +196,7 @@ theorem rc_foldl (P Q : Nat → Bool) (a e : Nat → E) :
 
 /-! ## The constant tables -/
 
+/-- `neededOffsets` are the offsets below `64` that are `needed`. -/
 theorem neededOffsets_eq : Keccak.neededOffsets = (List.range 64).filter KeccakFlock.Terminal.needed := by
   decide +kernel
 
@@ -199,13 +211,16 @@ theorem rcBits_eq : ∀ z < 64, (List.range Keccak.rounds).filter (fun j ↦ dec
     (List.range 24).filter fun j ↦ KeccakFlock.Terminal.rcBitR j z := by
   decide +kernel
 
+/-- The rounds with bit `z` of `rc` set are those with `rcBitR j z`. -/
 theorem rcBits_eq' {z : Nat} (hz : z < 64) :
     (List.range 24).filter (fun j ↦ decide (Keccak.rc j >>> z.toUInt64 &&& 1 = 1)) =
       (List.range 24).filter fun j ↦ KeccakFlock.Terminal.rcBitR j z := rcBits_eq z hz
 
+/-- `Keccak.source` and the terminal's `source` agree below `25`. -/
 theorem source_eq' {i : Nat} (hi : i < 25) :
     Keccak.source.getD i default = KeccakFlock.Terminal.source.getD i (0, 0) := source_eq i hi
 
+/-- Every source lane is below `25`. -/
 theorem source_fst_lt (i : Nat) : (KeccakFlock.Terminal.source.getD i (0, 0)).1 < 25 := by
   by_cases hi : i < 25
   · exact (source_lt i hi).1

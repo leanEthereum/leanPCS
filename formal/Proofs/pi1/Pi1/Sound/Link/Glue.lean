@@ -39,6 +39,7 @@ theorem doneFits_iff : ∀ (rs : List Compose.RoundSpec) (done : Done),
       have h0 := h 0 (by simp) (by simp)
       refine ⟨h0.1, h0.2, by simpa using hl, fun k hk hk' ↦ h (k + 1) (by simpa using hk) (by simpa using hk')⟩
 
+/-- `intsAt b n` has length `n`. -/
 theorem length_intsAt (b : Bytes) (n : ℕ) : (intsAt b n).length = n := by simp [intsAt]
 
 theorem length_scalarsAt (b : Bytes) (n : ℕ) : (scalarsAt b n).length = n := by simp [scalarsAt]

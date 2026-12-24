@@ -48,10 +48,12 @@ theorem foldlM_pure' {α β : Type} (f : β → α → β) (l : List α) (b : β
   | nil => rfl
   | cons a l ih => simp [ih]
 
+/-- A `foldlM` of pure steps is the pure `foldl`. -/
 theorem foldlM_congr_pure {α β : Type} (f : β → α → ChannelM m β) (g : β → α → β)
     (h : ∀ b a, f b a = pure (g b a)) (l : List α) (b : β) : l.foldlM f b = pure (l.foldl g b) := by
   rw [show f = fun b a ↦ pure (g b a) from funext fun b ↦ funext fun a ↦ h b a, foldlM_pure']
 
+/-- A `mapM` of pure functions is the pure `map`. -/
 theorem mapM_congr_pure {α β : Type} (f : α → ChannelM m β) (g : α → β) (h : ∀ a, f a = pure (g a))
     (l : List α) : l.mapM f = pure (l.map g) := by
   induction l with
@@ -59,10 +61,12 @@ theorem mapM_congr_pure {α β : Type} (f : α → ChannelM m β) (g : α → β
   | cons a l ih => simp [List.mapM_cons, h, ih]
 
 omit [LawfulMonad m] in
+/-- An `if` of two `pure`s is the `pure` of the `if`. -/
 @[simp] theorem ite_pure {α : Type} (c : Prop) [Decidable c] (a b : α) :
     (if c then (pure a : ChannelM m α) else pure b) = pure (if c then a else b) := by
   split <;> rfl
 
+/-- An `if` of two `yield`s is the `yield` of the `if`. -/
 @[simp] theorem ite_yield {σ : Type} (c : Prop) [Decidable c] (a b : σ) :
     (if c then ForInStep.yield a else ForInStep.yield b) = ForInStep.yield (if c then a else b) := by
   split <;> rfl
@@ -96,21 +100,25 @@ theorem forIn_option_pure' {β σ α : Type} (l : List β) (init : σ) (get : β
 /-- `UniStatement.esum`, by `foldl`. -/
 theorem esum_def (l : List E) : UniStatement.esum l = l.foldl (· + ·) 0 := rfl
 
+/-- `sumMap` of pure values is the pure sum. -/
 @[simp] theorem sumMap_pure {α : Type} (items : List α) (g : α → E) :
     (sumMap items (fun a ↦ pure (g a)) : ChannelM m E) = pure (UniStatement.esum (items.map g)) := by
   simp only [sumMap, zero_eq, pure_bind, esum_def, List.foldl_map]
   exact foldlM_congr_pure _ _ (fun b a ↦ by simp) items 0
 
+/-- `flatMapM` of pure functions is the pure `flatMap`. -/
 theorem flatMapM_pure' {α β : Type} (l : List α) (f : α → List β) :
     l.flatMapM (m := ChannelM m) (fun a ↦ pure (f a)) = pure (l.flatMap f) := by
   induction l with
   | nil => rfl
   | cons a l ih => simp [List.flatMapM_cons, ih]
 
+/-- `sumList` is the pure `esum`. -/
 theorem sumList_eq (l : List E) : (sumList l : ChannelM m E) = pure (UniStatement.esum l) := by
   simp only [sumList, zero_eq, pure_bind]
   exact foldlM_congr_pure _ _ (fun _ _ ↦ rfl) l 0
 
+/-- `sumMap` of a pure `g` is the pure sum of `g`. -/
 theorem sumMap_eq {α : Type} (items : List α) (f : α → ChannelM m E) (g : α → E) (h : ∀ a, f a = pure (g a)) :
     (sumMap items f : ChannelM m E) = pure (UniStatement.esum (items.map g)) := by
   simp only [sumMap, zero_eq, pure_bind, esum_def, List.foldl_map]
@@ -118,11 +126,13 @@ theorem sumMap_eq {α : Type} (items : List α) (f : α → ChannelM m E) (g : �
 
 /-! ## `eq_eval`, `dot`, `eq_kernel` -/
 
+/-- `eqEval` is the pure `UniStatement.eqEval`. -/
 theorem eqEval_eq (left right : List E) :
     (eqEval left right : ChannelM m E) = pure (UniStatement.eqEval left right) := by
   simp only [eqEval, one_eq, pure_bind]
   exact foldlM_congr_pure _ _ (fun _ _ ↦ by simp) _ 1
 
+/-- `dot` is the pure `UniStatement.dot`. -/
 theorem dot_eq (left right : List E) : (dot left right : ChannelM m E) = pure (UniStatement.dot left right) := by
   simp only [dot, zero_eq, pure_bind]
   exact foldlM_congr_pure _ _ (fun _ _ ↦ by simp) _ 0
@@ -147,6 +157,7 @@ theorem eqKernelStage_eq (out : Array E) (r : E) :
   refine Array.toList_inj.mp ?_
   simp
 
+/-- `eqKernel` is the pure `UniStatement.eqKernel`. -/
 theorem eqKernel_eq (point : List E) :
     (eqKernel point : ChannelM m (Array E)) = pure (UniStatement.eqKernel point) := by
   simp only [eqKernel, zero_eq, one_eq, pure_bind, UniStatement.eqKernel]
@@ -154,6 +165,7 @@ theorem eqKernel_eq (point : List E) :
 
 /-! ## The skip's Lagrange weights -/
 
+/-- The default of `E` is `0`. -/
 theorem default_E : (default : E) = 0 := rfl
 
 theorem phi_eq (v : Nat) : Spec.Pi1.phi v = UniStatement.Flock.phi v := rfl
@@ -221,6 +233,7 @@ theorem lagrange_loop (d : Nat → E) (count : Nat) (arr : Array E) (hd : ∀ j 
           split_ifs <;> first | rfl | omega
         · simp [hc]
 
+/-- `lagrangeWeights` is the pure `UniStatement.Flock.lagrangeWeights`. -/
 theorem lagrangeWeights_eq (count : Nat) (point : E) :
     (lagrangeWeights count point : ChannelM m (List E)) =
       pure (UniStatement.Flock.lagrangeWeights count point) := by

@@ -36,6 +36,7 @@ theorem zeroBlind_bind {α β : Type} {p : ChannelM m α} {f : α → ChannelM m
   · simp only [Function.comp_apply, pure_bind]
     exact hf a π c' x
 
+/-- `mapM` of blind programs is blind to the values required zero. -/
 theorem zeroBlind_mapM {α β : Type} (f : α → ChannelM m β) (hf : ∀ a, ZeroBlind (f a)) :
     ∀ l : List α, ZeroBlind (l.mapM f)
   | [] => zeroBlind_pure _
@@ -46,6 +47,7 @@ theorem zeroBlind_mapM {α β : Type} (f : α → ChannelM m β) (hf : ∀ a, Ze
 /-! ## Moving zeros -/
 
 omit [LawfulMonad m] in
+/-- Requiring no zeros does nothing. -/
 theorem requireZeros_nil : (requireZeros [] : ChannelM m Unit) = pure () := rfl
 
 omit [LawfulMonad m] in
@@ -73,6 +75,7 @@ omit [LawfulMonad m] in
 theorem runRoundsW_nil (done : Done) : (runRoundsW (m := m) P L [] done) = pure done := rfl
 
 omit [LawfulMonad m] in
+/-- Running `s :: rs` reads `s`'s message, checks its zeros, draws, then runs `rs`. -/
 theorem runRoundsW_cons (s : Compose.RoundSpec) (rs : List Compose.RoundSpec) (done : Done) :
     (runRoundsW (m := m) P L (s :: rs) done) = (do
       let msg ← readRound L done.length s
@@ -80,6 +83,7 @@ theorem runRoundsW_cons (s : Compose.RoundSpec) (rs : List Compose.RoundSpec) (d
       let chs ← (L.draw done.length).run
       runRoundsW P L rs (done ++ [(msg, chs)])) := rfl
 
+/-- Running `rs₁ ++ rs₂` runs `rs₁`, then `rs₂` from its transcript. -/
 theorem runRoundsW_append (rs₁ rs₂ : List Compose.RoundSpec) (done : Done) :
     (runRoundsW (m := m) P L (rs₁ ++ rs₂) done) = runRoundsW P L rs₁ done >>= runRoundsW P L rs₂ := by
   induction rs₁ generalizing done with

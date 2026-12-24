@@ -43,12 +43,14 @@ theorem AllLeaves.mono {P P' : α → Prop} (h : ∀ a, P a → P' a) :
   | .pure a, hc => h a hc
   | .query _ k, hc => fun r ↦ AllLeaves.mono h (c := k r) (hc r)
 
+/-- Every leaf of a bind has `P'` if `c`'s leaves have `P` and `f` takes `P` to `P'`. -/
 theorem allLeaves_bind {P : α → Prop} {P' : β → Prop} :
     ∀ {c : Free Q A α} {f : α → Free Q A β}, c.AllLeaves P → (∀ a, P a → (f a).AllLeaves P') →
       (c >>= f).AllLeaves P'
   | .pure a, _, h, hf => hf a h
   | .query _ k, _, h, hf => fun r ↦ allLeaves_bind (c := k r) (h r) hf
 
+/-- Every leaf of `f <$> c` has `P` if every leaf `a` of `c` has `P (f a)`. -/
 theorem allLeaves_map {P : β → Prop} {f : α → β} {c : Free Q A α} (h : c.AllLeaves fun a ↦ P (f a)) :
     (f <$> c).AllLeaves P := by
   rw [map_eq_bind_pure_comp]
@@ -86,6 +88,7 @@ theorem Pr_bind_eq_zero_of_allLeaves {α β : Type} {I : α → Prop} {c : Rpm.C
 
 /-! ## VCVio's coins -/
 
+/-- `Rpm.Coins.ofProbComp` commutes with `map`. -/
 theorem ofProbComp_map {α β : Type} (f : α → β) (oa : ProbComp α) :
     Rpm.Coins.ofProbComp (f <$> oa) = f <$> Rpm.Coins.ofProbComp oa := by
   induction oa with
@@ -114,6 +117,7 @@ def coinLog {α : Type} : Rpm.Coins α → Rpm.Coins (α × Rpm.Log)
   | .pure a => .pure (a, [])
   | .query n k => .query n fun i ↦ (fun z ↦ (z.1, ⟨.coin n, i⟩ :: z.2)) <$> coinLog (k i)
 
+/-- Forgetting `coinLog`'s record gives the coin computation back. -/
 theorem fst_coinLog {α : Type} (c : Rpm.Coins α) : Prod.fst <$> coinLog c = c := by
   induction c with
   | pure a => rfl
@@ -124,6 +128,7 @@ theorem fst_coinLog {α : Type} (c : Rpm.Coins α) : Prod.fst <$> coinLog c = c 
     rw [Functor.map_map]
     exact ih i
 
+/-- `coinLog` commutes with mapping the result. -/
 theorem coinLog_map {α β : Type} (f : α → β) (c : Rpm.Coins α) :
     coinLog (f <$> c) = (fun z ↦ (f z.1, z.2)) <$> coinLog c := by
   induction c with

@@ -29,18 +29,22 @@ noncomputable def atPerm (σ : Equiv.Perm KeccakState) {α : Type} (c : Rpm.Comp
 
 variable (σ : Equiv.Perm KeccakState)
 
+/-- At a fixed permutation, `pure a` is `pure a`. -/
 theorem atPerm_pure {α : Type} (a : α) : atPerm σ (pure a : Rpm.Comp α) = pure a := by
   unfold atPerm
   rw [Rpm.toOracleComp_pure, simulateQ_pure]
 
+/-- Fixing the permutation commutes with bind. -/
 theorem atPerm_bind {α β : Type} (x : Rpm.Comp α) (f : α → Rpm.Comp β) :
     atPerm σ (x >>= f) = atPerm σ x >>= fun a ↦ atPerm σ (f a) := by
   unfold atPerm
   rw [Rpm.toOracleComp_bind, simulateQ_bind]
 
+/-- Fixing the permutation commutes with `map`. -/
 theorem atPerm_map {α β : Type} (f : α → β) (x : Rpm.Comp α) : atPerm σ (f <$> x) = f <$> atPerm σ x := by
   simp [atPerm]
 
+/-- At a fixed `σ`, a query of `π` returns `σ x`. -/
 theorem atPerm_queryPermutation (x : KeccakState) : atPerm σ (Rpm.queryPermutation x) = pure (σ x) := by
   simp [atPerm, Common.queryPermutation, Common.fixedPermutationOracles]
 
@@ -80,6 +84,7 @@ theorem atPerm_mapM {α β : Type} (f : α → Rpm.Comp β) (g : α → β) (h :
 def verifyAt (o : Bytes × Bytes) : Bool :=
   Id.run (LeanPcs.verifyBytesWith (idPerm σ) Spec.Frame.logInvRate o.1 o.2)
 
+/-- At a fixed `σ`, the openings' verdicts are the values `verifyAt σ`. -/
 theorem atPerm_verdicts (openings : List (Bytes × Bytes)) :
     atPerm σ (openings.mapM fun (claim, proof) ↦
         LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof) =

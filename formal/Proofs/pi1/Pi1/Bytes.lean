@@ -58,6 +58,7 @@ theorem beBytes_beNat (b : Bytes) : ∀ n, b.length ≤ n → beBytes n (beNat b
     rw [beNat_append_singleton, beBytes_succ, ih m (by simp at hn; omega)]
     simp
 
+/-- `beNat b < 256 ^ b.length`. -/
 theorem beNat_lt (b : Bytes) : beNat b < 256 ^ b.length := by
   induction b using List.reverseRecOn with
   | nil => simp [beNat]
@@ -104,11 +105,13 @@ theorem toNat_foldl_beWord (l : Bytes) : ∀ acc : UInt64,
     simp only [List.foldl_cons]
     rw [ih, toNat_beStep, foldl_mod]
 
+/-- `beWord b` is the big-endian value of `b` modulo `2^64`. -/
 theorem toNat_beWord (b : Bytes) : (beWord b).toNat = beNat b % 2 ^ 64 := by
   unfold beWord
   rw [toNat_foldl_beWord]
   rfl
 
+/-- `wordBe w` is the `8`-byte big-endian encoding of `w`. -/
 theorem wordBe_eq (w : UInt64) : wordBe w = beBytes 8 w.toNat := by
   unfold wordBe beBytes
   refine List.map_congr_left fun k hk ↦ ?_
@@ -163,6 +166,7 @@ theorem elementBytes_eq_scalarBytes (x : E) : LeanPcs.elementBytes x = scalarByt
 
 /-! ## The stream's bytes -/
 
+/-- `bytesAt d o l` has length `l`. -/
 theorem length_bytesAt (d : Bytes) (o l : Nat) : (bytesAt d o l).length = l := by
   unfold bytesAt
   simp only [List.length_append, List.length_take, List.length_drop, List.length_replicate]
@@ -180,22 +184,26 @@ theorem bytesAt_add (d : Bytes) (o a b : Nat) : bytesAt d o (a + b) = bytesAt d 
     congr 2
     omega
 
+/-- The first `k ≤ l` bytes of `bytesAt d o l` are `bytesAt d o k`. -/
 theorem take_bytesAt (d : Bytes) (o : Nat) {k l : Nat} (h : k ≤ l) : (bytesAt d o l).take k = bytesAt d o k := by
   rw [show l = k + (l - k) by omega, bytesAt_add, List.take_left' (length_bytesAt d o k)]
 
 /-! ## Digests -/
 
+/-- `digestBytes` undoes `digestOfBytes` on `40` bytes. -/
 theorem digestBytes_digestOfBytes {b : Bytes} (hb : b.length = 40) :
     LeanPcs.digestBytes (LeanPcs.digestOfBytes b) = b := by
   unfold LeanPcs.digestBytes LeanPcs.digestOfBytes
   rw [Vector.toList_ofFn]
   exact lanesBytes_ofFn_leLane b 5 hb
 
+/-- A digest is `40` bytes. -/
 theorem length_digestBytes (d : LeanPcs.Digest320) : (LeanPcs.digestBytes d).length = 40 := by
   unfold LeanPcs.digestBytes
   rw [List.length_flatMap]
   simp [wordBytes_len]
 
+/-- A scalar of `E` is `24` bytes. -/
 theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by
   simp [scalarBytes, wordBe]
 
@@ -204,6 +212,7 @@ theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by
 theorem length_wordBytes (w : UInt64) : (KeccakHash.wordBytes w).length = 8 := by
   simp [KeccakHash.wordBytes]
 
+/-- The first `32` rate bytes are the digest of the state's first four lanes. -/
 theorem rateBytes_take (s : KeccakState) :
     (rateBytes s).take 32 =
       KeccakHash.digestBytes #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2, Keccak.lane s 3] := by
@@ -213,6 +222,7 @@ theorem rateBytes_take (s : KeccakState) :
   apply List.take_left'
   simp [length_wordBytes]
 
+/-- The challenge of the first `32` bytes of `out` is the challenge of `out` at `0`. -/
 theorem challengeOf_take (out : Bytes) : challengeOf (out.take 32) = challengeAt out 0 := by
   unfold challengeOf challengeAt
   rw [List.drop_take, List.take_take]

@@ -28,6 +28,7 @@ def termValue (cells : Nat → K) (t : (Nat × Nat) × UInt64) : K :=
 /-- **A builder's value**: the sum of its terms. -/
 def _root_.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K) : K := (p.terms.map (termValue cells)).sum
 
+/-- The word of lane `1` is `1`. -/
 theorem ofLane_one : K.ofLane 1 = 1 := rfl
 
 theorem ofLane_xor (a b : UInt64) : K.ofLane (a ^^^ b) = K.ofLane a + K.ofLane b := rfl
@@ -52,6 +53,7 @@ theorem sem_insertTerm (cells : Nat → K) (key : Nat × Nat) (k : UInt64) (l : 
       · simp only [List.map_cons, List.sum_cons, ih]
         abel
 
+/-- The empty polynomial means `0`. -/
 @[simp] theorem sem_empty (cells : Nat → K) : (PolyBuilder.mk []).sem cells = 0 := rfl
 
 /-- `add_linear`. -/
@@ -86,12 +88,14 @@ theorem sem_quadratic (p : PolyBuilder) (cells : Nat → K) (a b : Nat) (k : UIn
     rw [ih, sem_insertTerm]
     abel
 
+/-- A fold adding `f x` is the initial value plus the sum of the `f x`. -/
 theorem foldl_add_eq {α : Type} (f : α → K) (l : List α) (init : K) :
     l.foldl (fun acc x ↦ acc + f x) init = init + (l.map f).sum := by
   induction l generalizing init with
   | nil => simp
   | cons x rest ih => rw [List.foldl_cons, ih, List.map_cons, List.sum_cons, add_assoc]
 
+/-- A sum over a `filterMap` is a sum over the list, dropped entries counting `0`. -/
 theorem sum_filterMap {α β : Type} (f : α → Option β) (g : β → K) (h : α → K)
     (hf : ∀ x, (f x).elim 0 g = h x) (l : List α) : ((l.filterMap f).map g).sum = (l.map h).sum := by
   induction l with

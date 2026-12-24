@@ -21,6 +21,7 @@ namespace UniSound
 open LeanVM.Parameters UniStatement Finset
 open scoped ENNReal
 
+/-- An event that never holds has probability at most any `ε`. -/
 theorem prEvent_le_of_forall_not {α : Type} (mx : ProbComp α) (P : α → Prop) (ε : ℝ≥0∞)
     (h : ∀ x, ¬ P x) : Pr{let x ← mx}[P x] ≤ ε :=
   (le_of_eq (prEvent_eq_zero_of_forall_not mx P h)).trans zero_le
@@ -43,6 +44,7 @@ theorem doneFits_append_single : ∀ (rs : List Compose.RoundSpec) (d : Done) (s
   | [], _ :: _, _, _, h => by simp at h
   | _ :: _, [], _, _, h => by simp at h
 
+/-- A fitting `j + 1` round transcript is a fitting prefix and a last message that fits. -/
 theorem doneFits_take_succ (rs : List Compose.RoundSpec) (j : ℕ) (h : j < rs.length)
     (done : Done) (x : UMsg × List E) (hd : DoneFits (rs.take (j + 1)) (done ++ [x])) :
     DoneFits (rs.take j) done ∧ x.1.Fits (rs[j]'h) := by

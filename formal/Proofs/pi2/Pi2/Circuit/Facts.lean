@@ -35,6 +35,7 @@ variable {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} {w : Nat → K
 def runFlow (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) : Flow :=
   flowOf (deployedRun rows graph iv).1 (deployedRun rows graph iv).2
 
+/-- A circuit passing `circuitCheck` has a flow that passes `Flow.ok`. -/
 theorem circuitCheck_flow (h : circuitCheck rows graph iv = true) :
     (runFlow rows graph iv).ok (compileLayout rows graph iv) = true := by
   unfold circuitCheck at h

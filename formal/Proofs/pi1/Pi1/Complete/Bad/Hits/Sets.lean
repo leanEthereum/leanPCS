@@ -128,6 +128,7 @@ theorem cardLe_block {n : ℕ} (hn : n ≤ 136) :
   refine (CardLe.of_imp (cardLe_blockOf n) fun x hx ↦ ⟨blockData n x, length_blockData hn x, hx⟩).mono ?_
   rw [show (256 : ℕ) = 2 ^ 8 from rfl, ← pow_mul]
 
+/-- The bad `β` edges have at most `2^1438` bad points at each end. -/
 theorem sparse_betaEdge (bind : Common.PermutationEdges KeccakState → Spec.Bytes → Option Trace)
     (program : Spec.KeccakVm.Program) : Sparse (BetaEdge bind program) (2 ^ 1438) := by
   constructor

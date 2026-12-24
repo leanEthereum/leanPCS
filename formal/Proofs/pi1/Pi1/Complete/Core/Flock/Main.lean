@@ -89,6 +89,7 @@ theorem foldlM_inv {α σ : Type} (P : σ → Prop) (l : List α) (init : σ) (f
   | nil => exact h0
   | cons a l ih => rw [List.foldlM_cons]; exact ih _ (hf init a h0)
 
+/-- `zFold` has size `2^Keccak.logSize`. -/
 theorem zFold_size (z : Array UInt64) (eqOuter : Array E) : (zFold z eqOuter).size = 2 ^ Keccak.logSize := by
   unfold zFold
   generalize (2 : ℕ) ^ Keccak.logSize = N
@@ -104,9 +105,11 @@ theorem zFold_size (z : Array UInt64) (eqOuter : Array E) : (zFold z eqOuter).si
     · simp only [Id.run, id_pure, ForInStep.value, Array.size_modify, hs'']
     · exact hs''
 
+/-- `hatOf` has size `2^n`. -/
 theorem hatOf_size (zSkip : E) (n : Nat) (t : Array UInt64) : (hatOf zSkip n t).size = 2 ^ n := by
   simp [hatOf]
 
+/-- `cosetValues` has `8` values. -/
 theorem cosetValues_length (n : Nat) (r : List E) (a b c : Array UInt64) : (cosetValues n r a b c).length = 8 := by
   unfold cosetValues
   simp only [Id.run]
@@ -124,6 +127,7 @@ theorem cosetValues_length (n : Nat) (r : List E) (a b c : Array UInt64) : (cose
       simp only [Id.run, ForInStep.value, Array.size_set!, hacc]
   · exact hs
 
+/-- Folding the top over `new` divides the size by `2^new.length`. -/
 theorem foldTops_size : ∀ (new : List E) (v : Array E), (new.foldl foldTop v).size = v.size / 2 ^ new.length
   | [], v => by simp
   | x :: new, v => by
@@ -135,12 +139,14 @@ theorem sq_iter (c : E) : ∀ k, (List.range k).foldl (fun x _ ↦ x * x) c = c 
   | k + 1 => by
     rw [List.range_succ, List.foldl_append, sq_iter c k, List.foldl_cons, List.foldl_nil, pow_succ, pow_mul, sq]
 
+/-- `powSquares` is `squaresE`. -/
 theorem powSquares_eq (c : E) (n : Nat) : powSquares c n = Pi1.Sound.Code.squaresE c n := by
   rw [Pi1.Sound.Code.squaresE_eq, UniSound.squares_eq_ofFn]
   apply List.ext_getElem (by simp [powSquares])
   intro i h1 h2
   simp [powSquares, sq_iter, FlockSound.sqPt]
 
+/-- `zcR n c'` has length `n` when `nFixedChallenges ≤ n`. -/
 theorem zcR_length (n : Nat) (c' : E) (h : nFixedChallenges ≤ n) : (zcR n c').length = n := by
   simp [zcR, powSquares, fixedChallenges, nFixedChallenges] at h ⊢
   omega
@@ -160,6 +166,7 @@ theorem zcRounds_out (g : KeccakState → KeccakState) : ∀ (r chis : List E) (
     obtain ⟨new, hnew⟩ := zcRounds_out g rest (q.1 :: chis) (foldLow a q.1) (foldLow b q.1) (foldLow c q.1) q.2
     exact ⟨q.1 :: new, by rw [hnew]; simp [lowAt]⟩
 
+/-- `keccakR1csLogSize + κ - 3 = 14 + κ`. -/
 theorem logN_sub (κ : Nat) : keccakR1csLogSize + κ - 3 = 14 + κ := by
   simp only [keccakR1csLogSize]; omega
 

@@ -53,6 +53,7 @@ def tableTuples (j : Fin I.ntab) (s : Side) : List (Vector K 16) :=
   ((I.flushes j).filter fun f ↦ decide (f.1 = s)).flatMap fun f ↦
     (I.executed j).map fun x ↦ f.2.map fun P ↦ P.eval (I.row q j x)
 
+/-- The flush tuples are the tables' tuples, table after table. -/
 theorem flushTuples_eq (s : Side) :
     I.flushTuples q s = (List.finRange I.ntab).flatMap fun j ↦ tableTuples I q j s := rfl
 
@@ -85,12 +86,14 @@ def boundaryRow (b : BoundaryBlock I.toShape) (x : ℕ) : Vector K 16 :=
 def boundaryRows (b : BoundaryBlock I.toShape) : List (Vector K 16) :=
   (List.finRange (2 ^ b.κ)).map fun x ↦ b.coords.map fun co ↦ I.coordCell q co x
 
+/-- `boundaryRow` over a boundary block's rows gives its `boundaryRows`. -/
 theorem map_boundaryRow (b : BoundaryBlock I.toShape) :
     (List.range (2 ^ b.κ)).map (boundaryRow I q b) = boundaryRows I q b := by
   rw [← List.map_coe_finRange_eq_range, List.map_map, boundaryRows]
   refine List.map_congr_left fun x _ ↦ ?_
   simp only [Function.comp_apply, boundaryRow, dite_eq_left_of_eq_true (eq_true x.isLt)]
 
+/-- The boundary tuples are the rows of the boundary blocks on side `s`. -/
 theorem boundaryTuples_eq (s : Side) :
     I.boundaryTuples q s =
       (I.boundary.filter fun b ↦ decide (b.side = s)).flatMap (boundaryRows I q) := rfl

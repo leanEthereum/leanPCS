@@ -75,10 +75,12 @@ theorem walw_bind {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM R
 theorem walw_true {α : Type} (p : WriterM Rpm.Comp α) : WAlw p fun _ ↦ True := fun _ ↦
   PcsUse.Always.mono (fun _ _ ↦ trivial) (Pi1.Sound.always_true _)
 
+/-- A bind's values satisfy `P` if each continuation's do. -/
 theorem walw_bind_true {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM Rpm.Comp β} {P : β → Prop}
     (hf : ∀ a, WAlw (f a) P) : WAlw (p >>= f) P :=
   walw_bind (walw_true p) fun a _ ↦ hf a
 
+/-- `pure a` satisfies `P` if `a` does. -/
 theorem walw_pure {α : Type} {P : α → Prop} {a : α} (h : P a) : WAlw (pure a : WriterM Rpm.Comp α) P := fun _ ↦ h
 
 theorem walw_bind_lift {α β : Type} {x : Rpm.Comp α} {f : α → WriterM Rpm.Comp β} {Q : α → Prop} {P : β → Prop}

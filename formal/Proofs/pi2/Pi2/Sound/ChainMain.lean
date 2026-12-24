@@ -36,6 +36,7 @@ open Security.Recursion (Setup instanceAt circuitAt)
 
 /-! ## Prefixes of transcripts -/
 
+/-- A prefix of a capacity-clean transcript is clean. -/
 theorem capBad_prefix' {T T' : PermutationTranscript} (hp : T' <+: T) (h : ¬ PcsUse.CapBad T) :
     ¬ PcsUse.CapBad T' := by
   obtain ⟨u, rfl⟩ := hp
@@ -71,6 +72,7 @@ theorem slice_slice (s : Bytes) {a b x y : ℕ} (hxy : x ≤ y) (hy : y ≤ b - 
 theorem drop_label (x y z : Bytes) (hy : y.length = 32) : (x ++ y ++ z).drop (x.length + 32) = z := by
   rw [show x.length + 32 = (x ++ y).length by simp [hy], List.drop_left]
 
+/-- The instance's IV has `32` bytes. -/
 theorem length_iv (inst : Instance) : inst.iv.length = 32 := by
   simp only [Instance.iv, PcsUse.length_keccak256]
 

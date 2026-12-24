@@ -34,6 +34,7 @@ theorem liftCoins_mapM {α β : Type} (g : α → Rpm.Coins β) :
     rw [List.mapM_cons, List.mapM_cons, ← liftCoins_mapM g l]
     simp only [Rpm.liftCoins, Rpm.Free.bind_def, Rpm.Free.interp_bind, Rpm.Free.pure_def, Rpm.Free.interp_pure]
 
+/-- `liftCoins` commutes with `map`. -/
 theorem liftCoins_map {α β : Type} (f : α → β) (c : Rpm.Coins α) :
     Rpm.liftCoins (f <$> c) = f <$> Rpm.liftCoins c :=
   Rpm.Free.interp_map _ f c

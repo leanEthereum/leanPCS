@@ -118,6 +118,7 @@ theorem stackColumn_get (t : (blocks prog s).Tables K) (b : Fin (blocks prog s).
   rw [← (blocks prog s).unstack_getElem (blocks_fits prog s) _ b x.isLt]
   exact congrArg (·[x]) ((blocks prog s).unstack_stackAt t (blocks_fits prog s) 0 b)
 
+/-- `kvColumn` at equal columns agrees up to the index cast. -/
 theorem kvColumn_congr {c c' : Col} (h : c' = c) (x : Fin (2 ^ kappa prog s c')) :
     (kvColumn prog s shape stack c')[x] =
       (kvColumn prog s shape stack c)[(Fin.cast (by rw [h]) x : Fin (2 ^ kappa prog s c))] := by

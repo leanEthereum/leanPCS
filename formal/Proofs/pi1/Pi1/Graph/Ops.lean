@@ -21,11 +21,13 @@ variable {env : Env} {w : Val}
 
 /-! ## Values of a recorder whose nodes are another's -/
 
+/-- Recorders with the same nodes and kernels have the same values. -/
 theorem vals_of_nodes {r r' : Recorder} (hn : r'.nodes = r.nodes) (hk : r'.kernels = r.kernels) :
     vals env r' = vals env r := by
   unfold vals
   rw [hn, evalList_graph env (g' := graphOf r) r.nodes.toList (fun _ _ k _ _ ↦ by simp [graphOf, hk])]
 
+/-- Recorders with the same nodes and kernels have the same element at each node. -/
 theorem valE_of_nodes {r r' : Recorder} (hn : r'.nodes = r.nodes) (hk : r'.kernels = r.kernels) (i : Nat) :
     valE env r' i = valE env r i := by
   unfold valE valueAt; rw [vals_of_nodes hn hk]
@@ -46,6 +48,7 @@ theorem bits_spec {r : Recorder} (hg : Good r) {v : Nat} (hv : v < r.nodes.size)
     · simp only [nodeVal, Node.evalWith, eBits_min]; rfl
   · exact makes_const hg (by rw [valE_of_constOf hg hc])
 
+/-- `bits` on the recorder simulates `bits` on `E`. -/
 theorem sim_bits {a : Nat} {a' : E} (ha : Rel.R w a a') (shift width : Nat) :
     SimAt env w (Channel.bits (S := Nat) (M := RecordM) a shift width)
       (Channel.bits (S := E) (M := ChannelM Id) a' shift width) :=
@@ -168,6 +171,7 @@ theorem sim_ringWeight {point onePlusR map : List Nat} {point' onePlusR' map' : 
 
 /-! ## Identities -/
 
+/-- `requireZero` on the recorder simulates `requireZero` on `E`. -/
 theorem sim_requireZero {a : Nat} {a' : E} (ha : Rel.R w a a') :
     SimAt env w (Channel.requireZero (S := Nat) (M := RecordM) a)
       (Channel.requireZero (S := E) (M := ChannelM Id) a') := by

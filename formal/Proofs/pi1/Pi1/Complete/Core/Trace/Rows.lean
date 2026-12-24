@@ -21,11 +21,13 @@ open LeanVM.Parameters Spec.KeccakVm Spec.Pi1.Prover
 /-- **The powers' table holds nonzero powers**. -/
 def PowOk (env : TraceEnv) : Prop := ∀ k, env.pow k ≠ 0
 
+/-- With `gPowers` as powers, `env.pow k = g^k`. -/
 theorem pow_eq_of {env : TraceEnv} {N : ℕ} (h : env.powers = gPowers N) (k : ℕ) : env.pow k = g ^ k := by
   unfold TraceEnv.pow Array.getD
   rw [h, gPowers_eq]
   split <;> simp [gk]
 
+/-- With `gPowers` as powers, `PowOk` holds. -/
 theorem powOk_of {env : TraceEnv} {N : ℕ} (h : env.powers = gPowers N) : PowOk env := fun k ↦ by
   rw [pow_eq_of h k]; exact pow_ne_zero k g_ne_zero
 
@@ -77,9 +79,11 @@ theorem widths' : (tables[0]?.getD default).width = 15 ∧ (tables[1]?.getD defa
     (tables[4]?.getD default).width = 14 ∧ (tables[5]?.getD default).width = 86 := by
   simpa only [List.getD_eq_getElem?_getD] using widths
 
+/-- Table `j`'s count columns are `counts j`. -/
 theorem countCols (j : Fin 6) : (tables.getD j default).countColumns = KeccakVmProofs.Tables.counts j :=
   (KeccakVmProofs.Tables.countColumns_eq j).trans (KeccakVmProofs.Tables.inst_counts j)
 
+/-- `1 + 1 = 0` in `K`. -/
 theorem two_eq_zero : (1 : K) + 1 = 0 := by decide
 
 /-- **`instrRow`'s rows are rows of their tables**. -/

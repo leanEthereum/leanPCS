@@ -60,6 +60,7 @@ theorem foldl_mul_eq {M : Type} [CommMonoid M] : ∀ (l : List M) (a : M), l.fol
   | [], a => by simp
   | x :: l, a => by rw [List.foldl_cons, foldl_mul_eq l, List.prod_cons, mul_assoc]
 
+/-- The `k`-th entry of `chain s 24` is `sq^[k] s`. -/
 theorem chain_getD (s : E) {k : ℕ} (hk : k < 24) : (Spec.Membership.chain s 24).getD k 0 = sq^[k] s := by
   rw [chain_eq, List.getD_eq_getElem?_getD, List.getElem?_ofFn]
   simp [hk]

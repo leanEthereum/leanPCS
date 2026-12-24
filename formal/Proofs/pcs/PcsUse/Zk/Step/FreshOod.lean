@@ -298,11 +298,13 @@ theorem chainOf_cons_of_ne {chains : List (Common.KState320 × List Common.KBloc
     Common.chainOf ((y, path) :: chains) x = Common.chainOf chains x := by
   simp [Common.chainOf, h]
 
+/-- A new edge from `x` does not change the forward lookup at `x' ≠ x`. -/
 theorem forwardLookup_cons_of_ne {edges : Common.PermutationEdges Common.KState320}
     {x y x' : Common.KState320} (h : x ≠ x') :
     Common.forwardLookup ((x, y) :: edges) x' = Common.forwardLookup edges x' := by
   simp [Common.forwardLookup, h]
 
+/-- The forward lookup at a new edge's source gives its target. -/
 theorem forwardLookup_cons_self (edges : Common.PermutationEdges Common.KState320)
     (x y : Common.KState320) : Common.forwardLookup ((x, y) :: edges) x = some y := by
   simp [Common.forwardLookup]

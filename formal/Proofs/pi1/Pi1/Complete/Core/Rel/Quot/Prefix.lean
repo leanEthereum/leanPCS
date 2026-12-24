@@ -42,6 +42,7 @@ theorem sum_bits : ∀ (N n : ℕ), n < 2 ^ N → ∑ b ∈ range N, (if n.testB
     rw [Finset.sum_congr rfl e, ← Finset.mul_sum, ih, Nat.testBit_zero]
     split_ifs with h0 <;> simp at h0 <;> omega
 
+/-- A list sum over `range n` is the finset sum. -/
 theorem list_sum_range (f : ℕ → ℕ) : ∀ n, ((List.range n).map f).sum = ∑ b ∈ range n, f b
   | 0 => by simp
   | n + 1 => by rw [List.range_succ, List.map_append, List.sum_append, list_sum_range f n, Finset.sum_range_succ]; simp
@@ -83,6 +84,7 @@ theorem T_prefixSizes {count grain : ℕ} (hu : units count grain < 2 ^ 64) :
     intro b _; split_ifs <;> ring
   rw [Finset.sum_congr rfl e, ← Finset.sum_mul, sum_bits 64 _ hu]
 
+/-- `units count grain` blocks of `2^grain` cover `count`. -/
 theorem count_le_units (count grain : ℕ) : count ≤ units count grain * 2 ^ grain := by
   unfold units
   have hpos : 0 < 2 ^ grain := by positivity
@@ -91,6 +93,7 @@ theorem count_le_units (count grain : ℕ) : count ≤ units count grain * 2 ^ g
   rw [mul_comm]
   omega
 
+/-- The `units` blocks cover at most `max count 1 + 2^grain`. -/
 theorem units_le (count grain : ℕ) : units count grain * 2 ^ grain ≤ max count 1 + 2 ^ grain := by
   unfold units
   rw [mul_comm]

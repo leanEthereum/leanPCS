@@ -46,9 +46,11 @@ theorem readWords_of_mapM (h : MemIndexed env κ) :
     simp only [readWords, hi, hvi, Option.bind_eq_bind, Option.bind_some, ho]
     rfl
 
+/-- Two successful reads make `mapM` return both. -/
 theorem mapM_pair {read : K → Option E} {a b : K} {x y : E} (ha : read a = some x) (hb : read b = some y) :
     [a, b].mapM read = some [x, y] := by simp [ha, hb]
 
+/-- Three successful reads make `mapM` return all three. -/
 theorem mapM_triple {read : K → Option E} {a b c : K} {x y z : E} (ha : read a = some x) (hb : read b = some y)
     (hc : read c = some z) : [a, b, c].mapM read = some [x, y, z] := by simp [ha, hb, hc]
 

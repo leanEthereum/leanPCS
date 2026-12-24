@@ -75,46 +75,56 @@ theorem usedSorted_bench8 : (usedOf Data.bench8).mergeSort heapLe =
       (.table 5, 11)] :=
   mergeSort_eq_of heapLe_trans heapLe_total (by decide) (by decide) (by decide)
 
+/-- The reference shape's heap layout as an explicit sorted list of blocks. -/
 theorem heap_reference : Data.reference.heap = heapOfSorted
     [(.memory, 20), (.bytecode, 18), (.table 1, 16), (.table 3, 16), (.table 0, 15), (.table 2, 15), (.table 5, 15),
       (.table 4, 14)] := by
   rw [heap_eq, usedSorted_reference]
 
+/-- The `bench8` shape's heap layout as an explicit sorted list of blocks. -/
 theorem heap_bench8 : Data.bench8.heap = heapOfSorted
     [(.bytecode, 18), (.memory, 16), (.table 0, 12), (.table 1, 12), (.table 2, 12), (.table 3, 12), (.table 4, 11),
       (.table 5, 11)] := by
   rw [heap_eq, usedSorted_bench8]
 
 set_option maxRecDepth 100000 in
+/-- The reference shape has 1048574 constraints. -/
 theorem constraintCount_reference : constraintCount Data.reference = 1048574 := by decide +kernel
 
 set_option maxRecDepth 100000 in
+/-- The `bench8` shape has 65534 constraints. -/
 theorem constraintCount_bench8 : constraintCount Data.bench8 = 65534 := by decide +kernel
 
 set_option maxRecDepth 100000 in
+/-- `C2`'s stack has 26 variables at the reference shape. -/
 theorem c2Vars_reference : c2Vars Data.reference = 26 := by
   unfold c2Vars c2ColumnsOf leafChunksOf
   rw [heap_reference, Pi1.Sound.vars_new, constraintCount_reference]
   decide +kernel
 
 set_option maxRecDepth 100000 in
+/-- `C2`'s stack has 23 variables at `bench8`. -/
 theorem c2Vars_bench8 : c2Vars Data.bench8 = 23 := by
   unfold c2Vars c2ColumnsOf leafChunksOf
   rw [heap_bench8, Pi1.Sound.vars_new, constraintCount_bench8]
   decide +kernel
 
+/-- `C1`'s stack has 27 variables at the reference shape. -/
 theorem c1Vars_reference : (StackLayout.new (c1Columns Data.reference)).vars = 27 := by
   rw [Pi1.Sound.vars_new]
   decide +kernel
 
+/-- `C1`'s stack has 23 variables at `bench8`. -/
 theorem c1Vars_bench8 : (StackLayout.new (c1Columns Data.bench8)).vars = 23 := by
   rw [Pi1.Sound.vars_new]
   decide +kernel
 
+/-- The setup's stack has 23 variables at the reference shape. -/
 theorem setupVars_reference : (StackLayout.new (setupColumns Data.reference)).vars = 23 := by
   rw [Pi1.Sound.vars_new]
   decide +kernel
 
+/-- The setup's stack has 23 variables at `bench8`. -/
 theorem setupVars_bench8 : (StackLayout.new (setupColumns Data.bench8)).vars = 23 := by
   rw [Pi1.Sound.vars_new]
   decide +kernel
@@ -127,6 +137,7 @@ theorem batchVars_reference : batchVars Data.reference = 27 := by
   rw [batchVars_eq, c1Vars_reference, c2Vars_reference, setupVars_reference]
   rfl
 
+/-- The batch has 23 variables at `bench8`. -/
 theorem batchVars_bench8 : batchVars Data.bench8 = 23 := by
   rw [batchVars_eq, c1Vars_bench8, c2Vars_bench8, setupVars_bench8]
   rfl

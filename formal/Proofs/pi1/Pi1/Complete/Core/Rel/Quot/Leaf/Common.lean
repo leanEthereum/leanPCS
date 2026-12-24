@@ -37,6 +37,7 @@ theorem ofK_valuesOnK {m : ℕ} (hm : m ≤ basisSize) (c : Array K) (hc : c.siz
     ofK ((valuesOnK m c first p).getD i 0) = (memPoly m c).eval (ofK (point (first + i))) := by
   rw [memPoly_eval, valuesOnK_getD hm c hc hdiv hlt hi]
 
+/-- `memPoly m c` has degree below `2^m`. -/
 theorem natDegree_memPoly_lt (m : ℕ) (c : Array K) : (memPoly m c).natDegree < 2 ^ m := natDegree_nov_lt _ _
 
 /-- **A column of `novelK`'s coefficients takes its values** on `V_m`. -/
@@ -44,9 +45,11 @@ theorem memPoly_novelK {m : ℕ} (hm : m ≤ basisSize) (values : Array K) {j : 
     (memPoly m (novelK m values)).eval (ofK (point j)) = ofK (values.getD j 0) := by
   rw [memPoly_eval, novelK_eval hm values hj]
 
+/-- Multiplying by a constant keeps the degree bound. -/
 theorem natDegree_C_mul_lt {a : E} {P : E[X]} {n : ℕ} (h : P.natDegree < n) : (C a * P).natDegree < n :=
   (natDegree_C_mul_le a P).trans_lt h
 
+/-- A constant has degree below any `n > 0`. -/
 theorem natDegree_C_lt (a : E) {n : ℕ} (hn : 0 < n) : (C a).natDegree < n := by rw [natDegree_C]; exact hn
 
 /-- **The heap block's polynomial**: the novel coefficients of the heap's `2^r` values from `pos` on. -/
@@ -57,6 +60,7 @@ theorem size_extract_block {r : ℕ} {heap : Array E} {pos : ℕ} (h : pos + 2 ^
     (heap.extract pos (pos + 2 ^ r)).size = 2 ^ r := by
   rw [Array.size_extract, Nat.min_eq_left h, Nat.add_sub_cancel_left]
 
+/-- `blockPoly r` has degree below `2^r`. -/
 theorem natDegree_blockPoly_lt (r : ℕ) (heap : Array E) (pos : ℕ) : (blockPoly r heap pos).natDegree < 2 ^ r :=
   natDegree_nov_lt _ _
 

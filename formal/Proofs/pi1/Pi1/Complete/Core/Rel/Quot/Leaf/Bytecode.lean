@@ -36,6 +36,7 @@ theorem bytecodePrint_eq_sum (w : Array E) (β : E) (slot : ℕ → E) :
 /-- **`Bus::bytecode` on polynomials**: `β + Σ_s w_s S_s`. -/
 noncomputable def bcPrintP (w : Array E) (β : E) (S : ℕ → E[X]) : E[X] := C β + ∑ s ∈ range 16, C (w.getD s 0) * S s
 
+/-- `bcPrintP` evaluates to `bytecodePrint` of the evaluated slots. -/
 theorem bcPrintP_eval (w : Array E) (β : E) (S : ℕ → E[X]) (x : E) :
     (bcPrintP w β S).eval x = bytecodePrint w β fun s ↦ (S s).eval x := by
   rw [bytecodePrint_eq_sum]
@@ -155,6 +156,7 @@ theorem bytecodeLeafQuotient_exact {lb : ℕ} (hlb : 2 ≤ lb) (hlb30 : lb ≤ 3
 def honestSlots (lb : ℕ) (program : Spec.KeccakVm.Program) : Array (Array K) :=
   Array.ofFn (n := 16) fun s ↦ novelK lb (Array.ofFn (n := 2 ^ lb) fun i ↦ tupleSlotOf program.tuples s.val i.val)
 
+/-- Honest slot `s < 16` is `novelK` of the program's slot `s`. -/
 theorem honestSlots_getD (lb : ℕ) (program : Spec.KeccakVm.Program) {s : ℕ} (hs : s < 16) :
     (honestSlots lb program).getD s #[] =
       novelK lb (Array.ofFn (n := 2 ^ lb) fun i ↦ tupleSlotOf program.tuples s i.val) := by

@@ -218,6 +218,7 @@ def LevelInputs (s : Secret) (v : Nat → Bool) (ins : Array Nat) (I0 n : Nat) :
 theorem up_length (s : Secret) (node : List UInt8) (i : Nat) : (s.up node i).length = 32 := by
   unfold Secret.up; split <;> exact H_length _
 
+/-- The node reached after `n` levels of the path is `32` bytes. -/
 theorem path_length (s : Secret) (h0 : List UInt8) (h0l : h0.length = 32) :
     ∀ n, ((List.range n).foldl s.up h0).length = 32
   | 0 => h0l
@@ -315,6 +316,7 @@ def SecretInputs (s : Secret) (v : Nat → Bool) (ins : Array Nat) : Prop :=
 /-- The rows of `membershipT` before `finishT`, at most: the public rows, `x`, two hashes, the path. -/
 def buildRows : Nat := publicRows + 256 + 2 * keccakRows true + depth * levelRows
 
+/-- `buildRows` is `4002123`. -/
 theorem buildRows_eq : buildRows = 4002123 := by decide
 
 theorem wf_new : WF Builder.new :=

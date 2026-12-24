@@ -46,6 +46,7 @@ def abFold (z : Array UInt64) : Array UInt64 × Array UInt64 :=
   (List.range rounds).foldl (roundAB z)
     ((List.range (4 * quads)).foldl (portStep z) (Array.replicate words 0, Array.replicate words 0))
 
+/-- An `if` of two `yield`s is the `yield` of the `if`. -/
 theorem ite_pure_yield2 {β : Type} (c : Prop) [Decidable c] (a b : β) :
     (if c then (pure (ForInStep.yield a) : Id (ForInStep β)) else pure (ForInStep.yield b)) =
       pure (ForInStep.yield (if c then a else b)) := by

@@ -20,18 +20,21 @@ section Send
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
 omit [LawfulMonad m] in
+/-- `send b` appends `b` to the channel's data and moves the cursor past it. -/
 theorem runC_send (b : Bytes) (c : Chan) :
     runC (send b : ChanM m Unit) c =
       pure (some ((), { c with data := c.data ++ b, cursor := c.cursor + b.length })) := by
   unfold send
   simp [runC, StateT.run_modify]
 
+/-- A lifted computation leaves the channel unchanged. -/
 theorem runC_liftChan {α : Type} (x : m α) (c : Chan) :
     runC (liftChan x : ChanM m α) c = (fun a ↦ some (a, c)) <$> x := by
   unfold liftChan
   simp [runC, liftM, StateT.run_monadLift, OptionT.run_bind, OptionT.run_monadLift, Option.elimM,
     map_eq_bind_pure_comp]
 
+/-- Sending `f a` for each `a` in `l` appends their concatenation. -/
 theorem runC_forIn_send {β : Type} (f : β → Bytes) : ∀ (l : List β) (c : Chan),
     runC (forIn l PUnit.unit fun a _ ↦ do send (f a); pure (ForInStep.yield PUnit.unit) : ChanM m PUnit) c =
       pure (some (PUnit.unit, { c with data := c.data ++ l.flatMap f, cursor := c.cursor + (l.flatMap f).length }))
@@ -46,13 +49,17 @@ end Send
 theorem slice_all (a : Bytes) (n : Nat) (h : n = a.length) : slice a 0 n = a := by
   subst h; simp [slice]
 
+/-- The slice from `0` to the length is the whole string. -/
 theorem slice_zero_length (a : Bytes) : slice a 0 a.length = a := slice_all _ _ rfl
 
+/-- An empty range slices to nothing. -/
 theorem slice_same (d : Bytes) (n : Nat) : slice d n n = [] := by simp [slice]
 
+/-- Slicing `a ++ b` past `a`, over `b`'s length, gives `b`. -/
 theorem slice_append_right (a b : Bytes) : slice (a ++ b) a.length (a.length + b.length) = b := by
   simp [slice]
 
+/-- Slicing `a ++ b` from `a`'s length to the end gives `b`. -/
 theorem slice_append_right' (a b : Bytes) : slice (a ++ b) a.length (a ++ b).length = b := by
   simp [slice]
 

@@ -32,6 +32,7 @@ theorem idPure_bind {α β : Type} (x : Id α) (f : α → Id β) :
   rw [pure_bind]
   rfl
 
+/-- With a pure permutation, `oodBad` is the value of its run in `Id`. -/
 theorem oodBad_pure {shape : LeanPcs.Shape} (c : Committed shape) :
     oodBad (m := m) (fun x ↦ pure (p x)) c = pure (oodBad (m := Id) p c).run := by
   have e := LeanPcs.Natural.oodPointWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
@@ -40,6 +41,7 @@ theorem oodBad_pure {shape : LeanPcs.Shape} (c : Committed shape) :
   rw [show (fun x ↦ (pure (p x) : m KeccakState)) = fun x ↦ pure (Id.run (p x)) from rfl, ← e, pure_bind]
   rfl
 
+/-- With pure oracles, `openBad` is the value of its run in `Id`. -/
 theorem openBad_pure {shape : LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) :
     openBad (m := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c point dataPoint proof =
@@ -108,10 +110,12 @@ theorem atPerm_bind (σ : Equiv.Perm KeccakState) {α β : Type} (x : Rpm.Comp �
   unfold atPerm
   rw [Rpm.toOracleComp_bind, simulateQ_bind]
 
+/-- At a fixed permutation, `pure` stays `pure`. -/
 theorem atPerm_pure (σ : Equiv.Perm KeccakState) {α : Type} (a : α) : atPerm σ (pure a : Rpm.Comp α) = pure a := by
   unfold atPerm
   rw [Rpm.toOracleComp_pure, simulateQ_pure]
 
+/-- Running at a fixed permutation commutes with `map`. -/
 theorem atPerm_map (σ : Equiv.Perm KeccakState) {α β : Type} (f : α → β) (x : Rpm.Comp α) :
     atPerm σ (f <$> x) = f <$> atPerm σ x := by
   unfold atPerm
@@ -172,6 +176,7 @@ def DeployedCoupling : Prop :=
     OracleComp.ProgramLogic.Relational.RelTriple (atPerm σ (deployedGameF pre sel dec))
       (atPerm σ (maskedGame pre sel dec)) fun z b ↦ z.2 = true ∨ z.1 = b
 
+/-- `DeployedCoupling` implies `DeployedCoupled`. -/
 theorem deployedCoupled_of (h : DeployedCoupling) : DeployedCoupled := fun pre sel dec σ ↦
   ⟨prEvent_atPerm_deployedGameF σ pre sel dec, h pre sel dec σ⟩
 

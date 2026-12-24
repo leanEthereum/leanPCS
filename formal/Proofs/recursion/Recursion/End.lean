@@ -25,6 +25,7 @@ open Security.Recursion Pi2.Sound Recursion.Couple
 
 /-! ## Lists of claims and their hashes -/
 
+/-- The concatenated claim hashes take `40` bytes each. -/
 theorem length_flatten_claimHash (L : List Bytes) : (L.map Spec.Frame.claimHash).flatten.length = 40 * L.length := by
   induction L with
   | nil => rfl
@@ -32,6 +33,7 @@ theorem length_flatten_claimHash (L : List Bytes) : (L.map Spec.Frame.claimHash)
     rw [List.map_cons, List.flatten_cons, List.length_append, ih, PcsUse.length_claimHash, List.length_cons]
     ring
 
+/-- Every mapped claim hash has `40` bytes. -/
 theorem claimHash_length_mem {L : List Bytes} : ∀ h ∈ L.map Spec.Frame.claimHash, h.length = 40 := by
   intro h hh
   obtain ⟨c, -, rfl⟩ := List.mem_map.mp hh

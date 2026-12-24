@@ -63,6 +63,7 @@ def CapStep (σ : SimSt) : SpQuery × SpSt → Prop
 def CapFree (L : SimLog) : Prop :=
   ∀ t (h : t < L.length), ¬ CapStep (Common.replay pcsKit.iv (L.take t)) L[t]
 
+/-- A capacity-fresh log with a last entry is capacity-fresh before it, and that step is not bad. -/
 theorem capFree_append {L : SimLog} {e : SpQuery × SpSt} (h : CapFree (L ++ [e])) :
     CapFree L ∧ ¬ CapStep (Common.replay pcsKit.iv L) e := by
   refine ⟨fun t ht ↦ ?_, ?_⟩
@@ -117,15 +118,18 @@ theorem chainOf_eq {σ : SimSt} (hσ : ReplayInv σ) {c : SpSt × List (Common.D
     have hx' : c'.1.2 = x.2 := by simpa using List.find?_some hf
     rw [hf, List.inj_on_of_nodup_map hσ.nodup hc' hc (hx'.trans hx.symm)]
 
+/-- An inverse query already answered leaves the simulator's state unchanged. -/
 theorem replayStep_inverse_some {σ : SimSt} {y x' : SpSt} (x : SpSt)
     (hy : Common.inverseLookup σ.edges y = some x') : Common.replayStep σ (.inverse y, x) = σ := by
   simp only [Common.replayStep, hy]
 
+/-- A new inverse query adds its edge and keeps the chains. -/
 theorem replayStep_inverse_none {σ : SimSt} {y : SpSt} (x : SpSt)
     (hy : Common.inverseLookup σ.edges y = none) :
     Common.replayStep σ (.inverse y, x) = ⟨(x, y) :: σ.edges, σ.chains⟩ := by
   simp only [Common.replayStep, hy]
 
+/-- A new forward query at a state on no chain adds its edge and keeps the chains. -/
 theorem replayStep_forward_unrooted' {σ : SimSt} {x : SpSt} (y : SpSt)
     (hx : Common.forwardLookup σ.edges x = none) (hch : Common.chainOf σ.chains x = none) :
     Common.replayStep σ (.forward x, y) = ⟨(x, y) :: σ.edges, σ.chains⟩ := by
@@ -362,15 +366,18 @@ theorem Always.mono {α : Type} {P Q : α → Prop} (hPQ : ∀ a, P a → Q a) :
   | .pure a, h => hPQ a h
   | .query _ k, h => fun r ↦ Always.mono hPQ (c := k r) (h r)
 
+/-- Every path of `pure a` ends in `P` when `P a`. -/
 theorem always_pure {α : Type} {P : α → Prop} {a : α} (h : P a) : Always (pure a : Rpm.Comp α) P :=
   h
 
+/-- `Always` composes through `bind`. -/
 theorem always_bind {α β : Type} {P : α → Prop} {Q : β → Prop} :
     ∀ {c : Rpm.Comp α} {f : α → Rpm.Comp β}, Always c P → (∀ a, P a → Always (f a) Q) →
       Always (c >>= f) Q
   | .pure a, _, h, hf => hf a h
   | .query _ k, _, h, hf => fun r ↦ always_bind (c := k r) (h r) hf
 
+/-- Every value of `f <$> c` has `P` if every value `a` of `c` has `P (f a)`. -/
 theorem always_map {α β : Type} {P : β → Prop} {f : α → β} {c : Rpm.Comp α}
     (h : Always c fun a ↦ P (f a)) : Always (f <$> c) P := by
   rw [map_eq_bind_pure_comp]

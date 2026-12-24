@@ -51,6 +51,7 @@ def spongeBefore (data : Spec.Bytes) : Nat → KeccakState
   | 0 => zeroState
   | b + 1 => spongeAfter data b
 
+/-- The state after block `b` is Keccak-f of the state before with block `b` absorbed. -/
 theorem spongeAfter_eq (data : Spec.Bytes) (b : Nat) :
     spongeAfter data b = keccakF1600 (absorbInput (spongeBefore data b) (blockOf data b)) := by
   cases b <;> rfl

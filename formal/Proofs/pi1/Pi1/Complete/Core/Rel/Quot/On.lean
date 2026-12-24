@@ -28,12 +28,14 @@ open Base.Novel (getD_ofFn)
 
 /-! ## `Spec.Pi1.log2Ceil` -/
 
+/-- `v ≤ 2 ^ log2Ceil v`. -/
 theorem le_pow_log2Ceil (v : ℕ) : v ≤ 2 ^ Spec.Pi1.log2Ceil v := by
   unfold Spec.Pi1.log2Ceil
   split_ifs with h
   · simp; omega
   · have := Nat.lt_log2_self (n := v - 1); omega
 
+/-- `log2Ceil v ≤ k` when `v ≤ 2^k`. -/
 theorem log2Ceil_le {v k : ℕ} (hv : v ≤ 2 ^ k) : Spec.Pi1.log2Ceil v ≤ k := by
   unfold Spec.Pi1.log2Ceil
   split_ifs with h
@@ -72,6 +74,7 @@ def prefixValues (sizes : List ℕ) (base cap : ℕ) (piece : ℕ → ℕ → Ar
     let p := min e cap
     (List.range (2 ^ (e - p))).foldl (fun acc j ↦ acc ++ piece (s + j * 2 ^ p) p) acc) #[]
 
+/-- `quotientOn` unfolded into its steps. -/
 theorem quotientOn_eq (sizes : List ℕ) (base g cap count : ℕ) (piece : ℕ → ℕ → Array E) :
     quotientOn sizes base g cap count piece =
       let novel := interpolatePrefix sizes base (prefixValues sizes base cap piece)

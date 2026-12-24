@@ -320,6 +320,7 @@ theorem expT_eq_expN (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program :
     expT d program adversary = (fun r ↦ (mergeE r).out) <$> (expN d program adversary).run := by
   rw [expN_eq, expT_eq_expN0 hp]
 
+/-- A port has as many limbs as its source. -/
 theorem portLimbs_length (p : Plan) (w : Array K) (src : Layout.Source) : (p.portLimbs w src).length = src.limbs := by
   unfold Plan.portLimbs
   split <;> simp

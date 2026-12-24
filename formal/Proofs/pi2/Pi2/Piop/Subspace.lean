@@ -43,9 +43,11 @@ def spanList (g : List F) : List F := g.foldl (fun pts b ↦ pts ++ pts.map (· 
 
 theorem subZ_cons (k : F) (e : List F) (x : F) : subZ (k :: e) x = subZ e (x * (x + k)) := rfl
 
+/-- One more step `k` turns `Z(x)` into `Z(x) (Z(x) + k)`. -/
 theorem subZ_append (e : List F) (k x : F) : subZ (e ++ [k]) x = subZ e x * (subZ e x + k) := by
   simp only [subZ, List.foldl_append, List.foldl_cons, List.foldl_nil, zStep]
 
+/-- A subspace polynomial vanishes at `0`. -/
 theorem subZ_zero (e : List F) : subZ e 0 = 0 := by
   induction e with
   | nil => rfl
@@ -53,9 +55,11 @@ theorem subZ_zero (e : List F) : subZ e 0 = 0 := by
 
 theorem stepsOf_nil : stepsOf ([] : List F) = [] := rfl
 
+/-- One more vector `b` appends the step `Z(b)`. -/
 theorem stepsOf_append (g : List F) (b : F) : stepsOf (g ++ [b]) = stepsOf g ++ [subZ (stepsOf g) b] := by
   simp only [stepsOf, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
+/-- There is one step a vector. -/
 theorem length_stepsOf (g : List F) : (stepsOf g).length = g.length := by
   induction g using List.reverseRecOn with
   | nil => rfl
@@ -63,6 +67,7 @@ theorem length_stepsOf (g : List F) : (stepsOf g).length = g.length := by
 
 theorem spanList_nil : spanList ([] : List F) = [0] := rfl
 
+/-- One more vector `b` appends the span's translate by `b`. -/
 theorem spanList_append (g : List F) (b : F) : spanList (g ++ [b]) = spanList g ++ (spanList g).map (· + b) := by
   simp only [spanList, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
@@ -74,12 +79,14 @@ theorem spanList_eq_cons (g : List F) : spanList g = 0 :: (spanList g).tail := b
 
 /-! ## Ring maps -/
 
+/-- A ring homomorphism commutes with `subZ`. -/
 theorem map_subZ {G : Type} [Field G] (f : F →+* G) (e : List F) :
     ∀ x, f (subZ e x) = subZ (e.map f) (f x) := by
   induction e with
   | nil => intro; rfl
   | cons k e ih => intro x; rw [subZ_cons, ih, List.map_cons, subZ_cons, map_mul, map_add]
 
+/-- A ring homomorphism commutes with `stepsOf`. -/
 theorem map_stepsOf {G : Type} [Field G] (f : F →+* G) (g : List F) : (stepsOf g).map f = stepsOf (g.map f) := by
   induction g using List.reverseRecOn with
   | nil => rfl
@@ -89,6 +96,7 @@ theorem map_stepsOf {G : Type} [Field G] (f : F →+* G) (g : List F) : (stepsOf
 
 /-! ## The span of positions -/
 
+/-- One more basis element `b` appends the points XORed with `b`. -/
 theorem spanPoints_append (basis : List Nat) (b : Nat) :
     Spec.Pi2.spanPoints (basis ++ [b]) = Spec.Pi2.spanPoints basis ++ (Spec.Pi2.spanPoints basis).map (· ^^^ b) := by
   simp only [Spec.Pi2.spanPoints, List.foldl_append, List.foldl_cons, List.foldl_nil]

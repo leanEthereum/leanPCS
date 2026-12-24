@@ -163,6 +163,7 @@ def W (g : Graph) (data : Bytes) (k : Nat) : Nat := wordAt (vals g data) k
 def V (g : Graph) (data : Bytes) (k : Nat) : E := toE (W g data k)
 
 omit hg in
+/-- Node `k`'s word is `wordAt` of the graph's values at `k`. -/
 theorem W_def (k : Nat) : W g data k = wordAt (vals g data) k := rfl
 
 /-- **Node `k`'s value** is its operation on its operands' values. -/
@@ -182,6 +183,7 @@ theorem W_eq {k : Nat} {n : Node} (h : L[k]? = some n) : W g data k = (step g da
 
 theorem W_const {k : Nat} {x : E} (h : L[k]? = some (.const x)) : W g data k = ofE x := W_eq hg data h
 
+/-- A `calldata` node's word is the calldata's `len` bytes at `o`, read big-endian. -/
 theorem W_calldata {k o len : Nat} (h : L[k]? = some (.calldata o len)) :
     W g data k = beNat (bytesAt data o len) % wordModulus := W_eq hg data h
 
@@ -192,27 +194,32 @@ theorem W_mul {k a b : Nat} (h : L[k]? = some (.mul a b)) :
 
 theorem W_frob {k a : Nat} (h : L[k]? = some (.frob a)) : W g data k = frobWord (W g data a) := W_eq hg data h
 
+/-- A `low` node's word is the low 192 bits of its operand's word. -/
 theorem W_low {k a : Nat} (h : L[k]? = some (.low a)) : W g data k = W g data a &&& (2 ^ 192 - 1) := W_eq hg data h
 
 theorem W_bits {k a s w : Nat} (h : L[k]? = some (.bits a s w)) : W g data k = bitsWord (W g data a) s w :=
   W_eq hg data h
 
+/-- The `seed` node is the Keccak state of the seed prefix and the first `seedLen` calldata bytes. -/
 theorem vals_seed {k : Nat} (h : L[k]? = some .seed) :
     (vals g data).getD k (.word 0) =
       .sponge (Id.run (keccakStateWith keccakPerm (g.seedPrefix ++ bytesAt data 0 g.seedLen))) :=
   vals_getD hg data h
 
+/-- A `hash` node is the Keccak state of node `s`'s word and the calldata from `fr` to `upto`. -/
 theorem vals_hash {k s fr upto : Nat} (h : L[k]? = some (.hash s fr upto)) :
     (vals g data).getD k (.word 0) =
       .sponge (Id.run (keccakStateWith keccakPerm (wordBytes (W g data s) ++ bytesAt data fr (upto - fr)))) :=
   vals_getD hg data h
 
+/-- An `absorb` node is the Keccak state of the words of `s` and of the nodes `xs`. -/
 theorem vals_absorb {k s : Nat} {xs : List Nat} (h : L[k]? = some (.absorb s xs)) :
     (vals g data).getD k (.word 0) =
       .sponge (Id.run (keccakStateWith keccakPerm ((s :: xs).flatMap fun i ↦ wordBytes (W g data i)))) :=
   vals_getD hg data h
 
 omit hg in
+/-- `bytesAt d o len` has `len` bytes. -/
 theorem length_bytesAt (d : Bytes) (o len : Nat) : (bytesAt d o len).length = len := by
   simp only [bytesAt, List.length_append, List.length_take, List.length_drop, List.length_replicate]
   omega
@@ -280,25 +287,31 @@ theorem W_lt (k : Nat) (h : isWord L k = true) : W g data k < 2 ^ 192 := by
 /-- **A value node's word is its element's.** -/
 theorem ofE_V {k : Nat} (h : isWord L k = true) : W g data k = ofE (V g data k) := (ofE_toE (W_lt hg data k h)).symm
 
+/-- A `const c` node holds `c`. -/
 theorem V_const {k : Nat} {c : E} (h : L[k]? = some (.const c)) : V g data k = c := by
   rw [V, W_const hg data h, toE_ofE]
 
+/-- An `add` node holds the sum of its operands. -/
 theorem V_add {k a b : Nat} (h : L[k]? = some (.add a b)) : V g data k = V g data a + V g data b := by
   rw [V, W_add hg data h, toE_xor]
   rfl
 
+/-- A `mul` node holds the product of its operands. -/
 theorem V_mul {k a b : Nat} (h : L[k]? = some (.mul a b)) : V g data k = V g data a * V g data b := by
   rw [V, W_mul hg data h, fieldMul, toE_ofE]
   rfl
 
+/-- A `frob` node on a value node holds the Frobenius of its operand. -/
 theorem V_frob {k a : Nat} (h : L[k]? = some (.frob a)) (ha : isWord L a = true) :
     V g data k = E.frobenius (V g data a) := by
   rw [V, W_frob hg data h, ofE_V hg data ha, frobWord_ofE, toE_ofE]
 
+/-- The 64 bits at `64` of a value node hold its coordinates `c1`, `c2`, shifted down. -/
 theorem V_bits64 {k a : Nat} (h : L[k]? = some (.bits a 64 64)) (ha : isWord L a = true) :
     V g data k = ⟨(V g data a).c1, (V g data a).c2, 0⟩ := by
   rw [V, W_bits hg data h, ofE_V hg data ha, toE_ofE_shift64]
 
+/-- The 64 bits at `128` of a value node hold its coordinate `c2`. -/
 theorem V_bits128 {k a : Nat} (h : L[k]? = some (.bits a 128 64)) (ha : isWord L a = true) :
     V g data k = ⟨(V g data a).c2, 0, 0⟩ := by
   rw [V, W_bits hg data h, ofE_V hg data ha, toE_ofE_shift128]

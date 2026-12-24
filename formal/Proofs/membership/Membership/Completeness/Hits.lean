@@ -50,6 +50,7 @@ theorem sub_right (T T' : PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' :
 
 /-! ## The chain's draws -/
 
+/-- A recorded `initWith` logs a Keccak-256 run of the label, whose digest is the chain's state. -/
 theorem always_recorded_initWith (lab : Bytes) :
     Always (recorded (Chain.initWith Rpm.queryPermutation lab)) fun p ↦
       ∃ d, KRun (LeanPcs.commitQueries p.2) lab d ∧ p.1 = ⟨stateOf d, []⟩ := by
@@ -169,6 +170,7 @@ theorem always_recorded_verifyWith (index : LeanPcs.Commitment) {st : Statement}
 
 /-! ## `s` and the verifier -/
 
+/-- `revealedAt` returns five values. -/
 theorem revealedAt_five (index : Index) (uC vC : Array K) (s : E) :
     ∃ x c sum nU nV, revealedAt index uC vC s = [x, c, sum, nU, nV] :=
   ⟨_, _, _, _, _, rfl⟩

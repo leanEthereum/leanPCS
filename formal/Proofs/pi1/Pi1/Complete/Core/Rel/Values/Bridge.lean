@@ -27,6 +27,7 @@ open LeanVM.Parameters Finset Spec.Pi1 Spec.Pi1.Prover Pi1.Stack
 
 /-! ## `log2Ceil` of a power of two -/
 
+/-- `log2Ceil (2^r) = r`. -/
 theorem log2Ceil_pow (r : ℕ) : log2Ceil (2 ^ r) = r := by
   unfold log2Ceil
   rcases r with _ | r
@@ -45,6 +46,7 @@ theorem log2Ceil_pow (r : ℕ) : log2Ceil (2 ^ r) = r := by
     have hhi : Nat.log2 (2 ^ (r + 1) - 1) < r + 1 := (Nat.log2_lt hne).mpr (by omega)
     omega
 
+/-- `log2Ceil v ≤ k` when `v ≤ 2^k`. -/
 theorem log2Ceil_le {v k : ℕ} (h : v ≤ 2 ^ k) : log2Ceil v ≤ k := by
   unfold log2Ceil
   split_ifs with h1
@@ -62,8 +64,10 @@ def foldE (cur : Array E) (x : E) : Array E := Array.ofFn (n := cur.size / 2) fu
 /-- `mleB`'s fold on an `E` array, every coordinate taken. -/
 def mleE (c : Array E) (w : List E) : E := (w.foldl foldE c).getD 0 0
 
+/-- `mleB` is `mleE` of the `K` values lifted to `E`. -/
 theorem mleB_eq (b : Array K) (w : List E) : mleB b w = mleE (b.map ofK) (w.take (log2Ceil b.size)) := rfl
 
+/-- A sum over `2m` terms is a sum over `m` pairs. -/
 theorem sum_range_two_mulE (g : ℕ → E) : ∀ m : ℕ,
     ∑ k ∈ range (2 * m), g k = ∑ i ∈ range m, (g (2 * i) + g (2 * i + 1))
   | 0 => by simp

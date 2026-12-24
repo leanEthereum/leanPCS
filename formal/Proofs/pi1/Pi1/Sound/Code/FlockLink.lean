@@ -49,6 +49,7 @@ def flockOutE (κ : Nat) (c' : E) (coset : List E) (z : E) (zc : List (List E ×
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
+/-- `squaresE first n` has length `n`. -/
 theorem length_squaresE (first : E) : ∀ n, (squaresE first n).length = n
   | 0 => rfl
   | n + 1 => by
@@ -67,6 +68,7 @@ theorem nextScalars_two : nextScalars (S := E) (M := ChannelM m) 2 = (do
   rw [nextScalars_succ, nextScalars_succ, nextScalars_zero]
   simp
 
+/-- Mapping a constant program over a list is mapping it over the range of its length. -/
 theorem mapM_const_range {α β : Type} (l : List α) (p : ChannelM m β) :
     l.mapM (fun _ ↦ p) = (List.range l.length).mapM fun _ ↦ p := by
   induction l with
@@ -148,6 +150,7 @@ theorem squaresE_succ (first : E) (n : Nat) : squaresE first (n + 1) = UniStatem
   simp only [squaresE, key, List.length_range]
   simp [UniStatement.squares]
 
+/-- `squaresE` is `UniStatement.squares`. -/
 theorem squaresE_eq (first : E) : ∀ n, squaresE first n = UniStatement.squares first n
   | 0 => rfl
   | n + 1 => squaresE_succ first n

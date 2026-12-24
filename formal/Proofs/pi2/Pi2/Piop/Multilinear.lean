@@ -37,9 +37,11 @@ theorem foldAt_eq_mleAt (r : ℕ) (a : ℕ → F) (ρ : F) : foldAt r a ρ = mle
 theorem eqW_congr (r : ℕ) {x y : ℕ → F} (h : ∀ l < r, x l = y l) (k : ℕ) : eqW r x k = eqW r y k :=
   prod_congr rfl fun l hl ↦ by rw [h l (mem_range.mp hl)]
 
+/-- `mleAt` depends on the first `r` coordinates only. -/
 theorem mleAt_congr_x (r : ℕ) (a : ℕ → F) {x y : ℕ → F} (h : ∀ l < r, x l = y l) : mleAt r a x = mleAt r a y :=
   sum_congr rfl fun k _ ↦ by rw [eqW_congr r h]
 
+/-- `mleAt` depends on the first `2^r` table values only. -/
 theorem mleAt_congr (r : ℕ) {a b : ℕ → F} (h : ∀ k < 2 ^ r, a k = b k) (x : ℕ → F) : mleAt r a x = mleAt r b x :=
   sum_congr rfl fun k hk ↦ by rw [h k (mem_range.mp hk)]
 
@@ -65,6 +67,7 @@ theorem mleAt_succ (r : ℕ) (a : ℕ → F) (x : ℕ → F) :
   rw [eqW_succ_low r x (mem_range.mp hk), eqW_succ_high r x (mem_range.mp hk)]
   ring
 
+/-- On no variables, `mleAt` is the table's first value. -/
 theorem mleAt_zero (a : ℕ → F) (x : ℕ → F) : mleAt 0 a x = a 0 := by simp [mleAt, eqW]
 
 /-- **The low variables first**: the multilinear extension of a table over `r + s` variables is the one over the low
@@ -226,6 +229,7 @@ theorem foldCells_layers (h : CantorOK) (w : Array E) :
       simp [at!, Array.getD_eq_getD_getElem?, hj, omega, Nat.add_comm j]
       ring
 
+/-- Entry `c` of the mapped entries `0` is entry `0` of list element `c`. -/
 theorem at!_map_toArray (L : List (Array E)) {c : ℕ} (hc : c < L.length) :
     at! ((L.map fun v ↦ at! v 0).toArray) c = at! (L.getD c default) 0 := by
   simp [at!, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, hc]

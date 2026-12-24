@@ -141,9 +141,11 @@ theorem firstB_size (z : Array UInt64) :
     ((List.range (4 * quads)).foldl (b1 z) (Array.replicate words 0)).size = 2048 := by
   rw [fold_size (b1 z) (fun b w ↦ b1_size z b w), Array.size_replicate, words_eq']
 
+/-- `abA z` has size `2048`. -/
 theorem abA_size (z : Array UInt64) : (abA z).size = 2048 := by
   unfold abA; rw [fold_size _ (fun a j ↦ roundA_size z a j), firstA_size]
 
+/-- `abB z` has size `2048`. -/
 theorem abB_size (z : Array UInt64) : (abB z).size = 2048 := by
   unfold abB; rw [fold_size _ (fun b j ↦ roundB_size z b j), firstB_size]
 
@@ -197,6 +199,7 @@ theorem roundW_copy {j l i : ℕ} (hl : l < lanes) (h : RoundW i (tWord j l + 32
   obtain ⟨l', hl', h⟩ := h
   unfold LaneW tWord at h; unfold lanes at hl hl'; omega
 
+/-- `tWord j l < 2048` for a round `j` and a lane `l`. -/
 theorem tWord_lt {j l : ℕ} (hj : j < rounds) (hl : l < lanes) : tWord j l < 2048 := by
   unfold tWord; unfold rounds at hj; unfold lanes at hl; omega
 

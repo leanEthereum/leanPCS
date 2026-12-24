@@ -100,9 +100,11 @@ def liftHistory {n : Nat} (history : History) : GHistory n :=
 theorem iopPart_cons_plant {n : Nat} (z : List E × List E) (history : GHistory n) :
     iopPart (⟨.plant, z⟩ :: history) = iopPart history := rfl
 
+/-- `iopPart` drops an `announce` move. -/
 theorem iopPart_cons_announce {n : Nat} (o : E) (answer : Option (Vector E n × E × List E))
     (history : GHistory n) : iopPart (⟨.announce o, answer⟩ :: history) = iopPart history := rfl
 
+/-- `iopPart` undoes `liftHistory`. -/
 theorem iopPart_liftHistory {n : Nat} (history : History) :
     iopPart (liftHistory (n := n) history) = history := by
   induction history with

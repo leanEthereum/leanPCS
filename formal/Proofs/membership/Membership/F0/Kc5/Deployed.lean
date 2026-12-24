@@ -49,6 +49,7 @@ theorem sigFinP_injective : Function.Injective sigFinP := fun c d h =>
 noncomputable def sigma5 : Equiv.Perm (Cell R5) :=
   cellE.symm.permCongr (Equiv.ofBijective sigFinP sigFinP_injective.bijective_of_finite)
 
+/-- The number of `sigma5 i` is `sigP` of that of `i`. -/
 theorem idx_sigma5 (i : Cell R5) : idx (sigma5 i) = sigP (idx i) := by
   unfold sigma5 idx
   simp [Equiv.permCongr_apply, sigFinP]
@@ -61,6 +62,7 @@ noncomputable def pins5 : Fin pinCount ↪ R5 where
 /-- **The deployed wiring.** -/
 noncomputable def wiring5 : Wiring R5 := ⟨sigma5, pins5⟩
 
+/-- Pin `k` is the `V` cell of row `k`. -/
 theorem idx_pinCell (k : Fin pinCount) : idx (wiring5.pinCell k) = 4 * (k : ℕ) + 3 := by
   show idx (rowE ⟨k.val, _⟩, 3) = _
   rw [idx_row]; rfl

@@ -200,6 +200,7 @@ theorem wrun_flockProve (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
 
 /-! ## The end theorem -/
 
+/-- `x + x = 0` in `E`. -/
 theorem add_self_E (x : E) : x + x = 0 := by linear_combination x * h2
 
 /-- **Flock's completeness on the honest prover**: on the stream `flockProve` writes from a written channel `c`

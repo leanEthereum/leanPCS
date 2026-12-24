@@ -107,6 +107,7 @@ section Lemmas
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
+/-- `requireZeros zs` pushes all of `zs` on the channel's zeros. -/
 theorem runC_requireZeros (zs : List E) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (requireZeros (m := m) zs) π c = pure (.ok (), zs.foldl pushZero c) := by
   induction zs generalizing c with
@@ -115,18 +116,21 @@ theorem runC_requireZeros (zs : List E) (π : KeccakState → m KeccakState) (c 
     simp only [requireZeros, runC_bind, runC_requireZero, pure_bind, ih]
     rfl
 
+/-- A plain draw returns one challenge from the hash of the absorbed bytes. -/
 theorem runC_drawPlain (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Draw.plain.run (m := m)) π c =
       (fun s ↦ (.ok [challengeOf s], afterDraw c s)) <$> keccak256With π c.absorbing := by
   rw [Draw.run, runC_map, runC_sample, Functor.map_map]
   rfl
 
+/-- A narrow draw returns one narrowed challenge from the hash of the absorbed bytes. -/
 theorem runC_drawNarrow (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Draw.narrow.run (m := m)) π c =
       (fun s ↦ (.ok [narrow (challengeOf s)], afterDraw c s)) <$> keccak256With π c.absorbing := by
   rw [Draw.run, runC_map, runC_sampleNarrow, Functor.map_map]
   rfl
 
+/-- A wide draw returns `n` challenges read off the hash's rate. -/
 theorem runC_drawWide (n : Nat) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC ((Draw.wide n).run (m := m)) π c =
       (fun out ↦ (.ok ((List.range n).map (challengeAt out)), afterDraw c (out.take 32))) <$>

@@ -39,6 +39,7 @@ theorem hwOf_none (hr : rowsOk p (rowsP p) (invRowP p) = true) {k : Nat} (hk : k
     (h : pullP p k = noneV) : hwOf p P S k = 0 := by
   rw [hwOf_eq hr hk, ite_eq_left h]
 
+/-- Position `k`, pulling value `v`, holds `v`'s word in the honest witness. -/
 theorem hwOf_some (hr : rowsOk p (rowsP p) (invRowP p) = true) {k : Nat} (hk : k < 2 ^ p.layout.logN)
     {v : Nat} (h : pullP p k = v) (hv : v ≠ noneV) : hwOf p P S k = (p.words P S).getD v 0 := by
   rw [hwOf_eq hr hk, h, ite_eq_right hv]
@@ -109,17 +110,20 @@ theorem givenBit_sq {g : Given} (hg : givenIsBit g = true) (P S : Array UInt8) (
 
 /-! ## The checks, read -/
 
+/-- A passing `slotsOk` passes `slotOk` at every position. -/
 theorem slotsOk_spec {rows invRow : Array Nat} {ends : Std.HashMap Nat Nat} {given : Std.HashMap Nat Given}
     (h : slotsOk p rows invRow ends given = true) {i : Nat} (hi : i < 2 ^ p.layout.logN) :
     slotOk p rows invRow ends given i = true :=
   (allFrom_iff _ _ _).mp h i (Nat.zero_le _) hi
 
+/-- A passing `wordsOk` gives no `κ` and every value's word check. -/
 theorem wordsOk_spec {given : Std.HashMap Nat Given} (h : wordsOk p given = true) :
     p.state.kappa = #[] ∧ p.layout.kappa = [] ∧ ∀ v < p.state.producer.size, wordOk p given v = true := by
   unfold wordsOk at h
   simp only [Bool.and_eq_true, Array.isEmpty_iff, List.isEmpty_iff, List.all_eq_true, List.mem_range] at h
   exact ⟨h.1.1, h.1.2, h.2⟩
 
+/-- With no `κ`, the `κ` map reads `0`. -/
 theorem kappaMap_empty {s : St} (h : s.kappa = #[]) (q : Nat) : (kappaMap s).getD q 0 = 0 := by
   unfold kappaMap; rw [h]; simp
 

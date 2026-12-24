@@ -230,6 +230,7 @@ theorem free_bits (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Boo
 
 /-! ## Chunks' bits -/
 
+/-- Two bytes with the same eight bits are equal. -/
 theorem uint8_ext_bits {a b : UInt8} (h : ∀ t < 8, a.toNat.testBit t = b.toNat.testBit t) : a = b := by
   apply UInt8.toNat_inj.mp
   apply Nat.eq_of_testBit_eq

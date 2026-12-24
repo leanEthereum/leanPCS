@@ -29,6 +29,7 @@ structure PlanFacts (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) 
   ports : portsKindOk p F tr graph = true
   one : oneOk p (invRowP p) (endsP p) (givenMap p) = true
 
+/-- A plan passing `planCheck` has the plan's facts. -/
 theorem planFacts_of {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Graph} (h : planCheck p F tr graph = true) :
     PlanFacts p F tr graph := by
   unfold planCheck givensOk at h
@@ -74,6 +75,7 @@ theorem given_word {u : Nat} {g : Given} (hg : (givenMap p).get? u = some g) (hu
 theorem toArray_getD (B : Bytes) (i : Nat) : B.toArray.getD i 0 = B.getD i 0 := by
   rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getD_eq_getElem?_getD]
 
+/-- The word of bit `i` of `n` is `ofBool (n.testBit i)`. -/
 theorem ofBits_div_mod (n i : Nat) : K.ofBits (n / 2 ^ i % 2) = ofBool (n.testBit i) := by
   rw [Nat.testBit_eq_decide_div_mod_eq]
   rcases Nat.mod_two_eq_zero_or_one (n / 2 ^ i) with h | h <;> rw [h] <;> decide

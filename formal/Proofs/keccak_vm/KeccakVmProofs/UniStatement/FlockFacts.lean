@@ -25,16 +25,19 @@ namespace FlockSound.Uni
 
 open UniStatement LeanVM.Parameters Finset
 
+/-- Subtraction is addition in `E`. -/
 theorem sub_eq_add_E (a b : E) : a - b = a + b := CharTwo.sub_eq_add a b
 
 theorem ofLane_zero : K.ofLane 0 = 0 := rfl
 
 theorem ofLane_xor (a b : UInt64) : K.ofLane (a ^^^ b) = K.ofLane a + K.ofLane b := rfl
 
+/-- `eK c` is the lane `c` of `K` in `E`. -/
 theorem eK_eq (c : UInt64) : eK c = ofK (K.ofLane c) := by
   rw [ofK_eq_ofLimbs]
   rfl
 
+/-- Folding products over `range' s m` from `a` gives `a * ∏ k < m, f (s + k)`. -/
 theorem tx_foldl_mul_range' (f : ℕ → E) : ∀ (m s : ℕ) (a : E),
     (List.range' s m).foldl (fun acc k ↦ acc * f k) a = a * ∏ k ∈ range m, f (s + k)
   | 0, s, a => by simp
@@ -63,6 +66,7 @@ theorem phi_eq (v : ℕ) : Flock.phi v = ofK (Lv42.Parameters.Flock.phi8 v) := b
     fin_cases i <;> rfl
   · simp only [h, Bool.false_eq_true, ↓reduceIte]
 
+/-- `ofK` is additive. -/
 theorem tx_ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b := map_add (algebraMap K E) a b
 
 /-- **`phi` is `F_2`-linear.** -/
@@ -124,10 +128,12 @@ theorem tx_foldl_push (d : ℕ → E) : ∀ n : ℕ,
       @List.range_succ (n + 1), List.map_append]
     simp [Finset.prod_range_succ, List.getLast?_range]
 
+/-- `lagrangeWeights count pt` has `count` entries. -/
 theorem lagrangeWeights_length (count : ℕ) (pt : E) :
     (Flock.lagrangeWeights count pt).length = count := by
   simp [Flock.lagrangeWeights]
 
+/-- Weight `i` is the product of `pt + phi j` over `j ≠ i` times the window denominator. -/
 theorem tx_lagrangeWeights_getD {count i : ℕ} (hi : i < count) (pt : E) :
     (Flock.lagrangeWeights count pt).getD i 0 =
       (∏ j ∈ range i, (pt + Flock.phi j)) *
@@ -190,6 +196,7 @@ theorem tx_dot_foldl : ∀ (w v : List E) (a : E),
     simp only [List.getD_cons_succ, List.getD_cons_zero]
     ring
 
+/-- `dot w v` is `∑ i < w.length, w_i * v_i`. -/
 theorem tx_dot_eq (w v : List E) : dot w v = ∑ i ∈ range w.length, w.getD i 0 * v.getD i 0 := by
   rw [dot, tx_dot_foldl, zero_add]
 

@@ -96,6 +96,7 @@ theorem hst_c1 (trace : Trace) (program : Program) (c2 : C2Data) :
 theorem height_le_digits (shape : Shape) (op : ℕ) : shape.heights.getD op 0 ≤ tDigits shape :=
   (height_le_constraintVars shape op).trans (constraintVars_lt_tDigits shape).le
 
+/-- The memory's variables are at most `tDigits shape`. -/
 theorem logMemory_le_digits (shape : Shape) : shape.logMemory ≤ tDigits shape := by
   have : shape.logMemory ≤ shape.constraintVars := by
     unfold Shape.constraintVars
@@ -113,6 +114,7 @@ theorem getD_map_ge {α β : Type} (a : Array α) (f : α → β) (dβ : β) {c 
     (a.map f).getD c dβ = dβ := by
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (show (a.map f).size ≤ c by simpa using h)]
 
+/-- `digitsAt` is `digitsE` with `tDigits shape` digits. -/
 theorem digitsAt_eq_digitsE (shape : Shape) (t : E) : digitsAt shape t = digitsE t (tDigits shape) := rfl
 
 /-- **Every table column of the honest `C1`** at the digits of `t` is its polynomial at `t`. -/

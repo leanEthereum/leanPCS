@@ -26,10 +26,12 @@ theorem rotl_eq_rot (x : UInt64) {r : ℕ} (hr : r < 64) : rotl x r = Keccak.rot
 /-- `SOURCE[π(s)] = (s, ρ_s)`. -/
 theorem source_pi : ∀ s < 25, Spec.Pi1.Keccak.source[keccakPi s]! = (s, keccakRho.getD s 0) := by decide
 
+/-- Every `rho` rotation is below `64`. -/
 theorem rho_lt : ∀ s < 25, keccakRho.getD s 0 < 64 := by decide
 
 theorem pi_lt : ∀ s < 25, keccakPi s < 25 := by decide
 
+/-- `keccakPi` is onto the `25` lanes. -/
 theorem pi_onto : ∀ i < 25, ∃ s < 25, keccakPi s = i := by decide
 
 theorem pi_inj : ∀ s < 25, ∀ t < 25, keccakPi s = keccakPi t → s = t := by decide

@@ -65,9 +65,11 @@ theorem kRun_bad {S : Finset E} {T : PermutationTranscript} {x : Bytes} {d : Dig
 
 /-! ## Records -/
 
+/-- A commit query of the left log is one of the appended log. -/
 theorem mem_left {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries L) : e ∈ LeanPcs.commitQueries (L ++ R) :=
   PcsUse.mem_commitQueries_append_left he
 
+/-- A commit query of the right log is one of the appended log. -/
 theorem mem_right {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries R) : e ∈ LeanPcs.commitQueries (L ++ R) :=
   PcsUse.mem_commitQueries_append_right he
 

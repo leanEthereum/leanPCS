@@ -75,6 +75,7 @@ theorem card_fold_zero_le {m : ℕ} {t : Cube (m + 1) → F} (ht : t ≠ 0) :
     · exact hb ha'
   · exact mul_right_cancel₀ hd (add_left_cancel (hxa.trans hya.symm))
 
+/-- Each coordinate of the point has at most one bad value. -/
 theorem card_pointBad_le : ∀ (m : ℕ) (t : ι → Cube m → F) (χ : Fin m → F) (j : Fin m),
     (pointBad m t χ j).card ≤ 1
   | 0, _, _, j => j.elim0

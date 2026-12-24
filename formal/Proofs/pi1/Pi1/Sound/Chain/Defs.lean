@@ -66,6 +66,7 @@ def walk (H : RateEvals) : ℕ → Bytes → Option (Bytes × List (Bytes × Rat
     let r ← walk H k p.1.dropLast
     pure (r.1, r.2 ++ [(p.1.dropLast, p.2)])
 
+/-- A walk of depth `k` returns `k` previous messages. -/
 theorem length_walk {H : RateEvals} : ∀ {k : ℕ} {x lab : Bytes} {prev : List (Bytes × RateAns)},
     walk H k x = some (lab, prev) → prev.length = k
   | 0, x, lab, prev, h => by
@@ -93,6 +94,7 @@ def candsOf (shape : LeanPcs.Shape) (H : RateEvals) (r : Digest320) : Set (Vecto
     {w | ∃ q ∈ LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
       (LeanPcs.wordUnder (fun _ ↦ none) shape r), q.values = w}
 
+/-- A valid shape's candidates under a root are at most `2 · listMax0 shape`. -/
 theorem candsOf_facts {shape : LeanPcs.Shape} (hv : shape.Valid) (H : RateEvals) (r : Digest320) :
     (candsOf shape H r).Finite ∧ (candsOf shape H r).ncard ≤ 2 * LeanPcs.listMax0 shape := by
   have himg : ∀ W, {w | ∃ q ∈ LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape) W,

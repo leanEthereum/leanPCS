@@ -20,6 +20,7 @@ namespace Pi1.Complete.Core.Trace
 
 open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
 
+/-- `v ≤ 2 ^ log2Ceil v`. -/
 theorem le_two_pow_log2Ceil (v : ℕ) : v ≤ 2 ^ log2Ceil v := by
   unfold log2Ceil
   split_ifs with h
@@ -34,6 +35,7 @@ def Copies (trace : Trace) : Prop :=
       trace.cell opSha3 c i =
         (qflockOf trace).getD ((i <<< qflockRowBits) ||| slot) 0 + K.ofLane (keccakSlotOffset (sha3Columns.getD c ""))
 
+/-- `getD` of an array is `getD` of its list. -/
 theorem arr_getD_eq (a : Array K) (c : ℕ) : a.getD c 0 = a.toList.getD c 0 := by
   simp
 

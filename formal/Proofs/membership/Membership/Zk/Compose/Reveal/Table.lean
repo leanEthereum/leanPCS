@@ -47,6 +47,7 @@ noncomputable def fill (t : ι → K) (u₀ : K → K) (a b : ι → K) (y : K) 
   classical exact
     if h : ∃ i, t i = y then a h.choose else if h' : ∃ i, t i + 1 = y then b h'.choose else u₀ y
 
+/-- The filled table takes `a i` at `t i`. -/
 theorem fill_at {t : ι → K} (ht : Distinct t) (u₀ : K → K) (a b : ι → K) (i : ι) :
     fill t u₀ a b (t i) = a i := by
   have h : ∃ j, t j = t i := ⟨i, rfl⟩
@@ -54,6 +55,7 @@ theorem fill_at {t : ι → K} (ht : Distinct t) (u₀ : K → K) (a b : ι → 
   split_ifs
   exact congrArg a (ht.inj (Exists.choose_spec h))
 
+/-- The filled table takes `b i` at `t i + 1`. -/
 theorem fill_at_succ {t : ι → K} (ht : Distinct t) (u₀ : K → K) (a b : ι → K) (i : ι) :
     fill t u₀ a b (t i + 1) = b i := by
   have h0 : ¬ ∃ j, t j = t i + 1 := fun ⟨j, hj⟩ ↦ ht.succ_ne i j hj.symm
@@ -62,6 +64,7 @@ theorem fill_at_succ {t : ι → K} (ht : Distinct t) (u₀ : K → K) (a b : ι
   split_ifs
   exact congrArg b (ht.inj (add_right_cancel (Exists.choose_spec h)))
 
+/-- Off the padding points, the filled table is `u₀`. -/
 theorem fill_off {t : ι → K} (u₀ : K → K) (a b : ι → K) {y : K} (h1 : ∀ i, t i ≠ y)
     (h2 : ∀ i, t i + 1 ≠ y) : fill t u₀ a b y = u₀ y := by
   have h1' : ¬ ∃ i, t i = y := fun ⟨i, hi⟩ ↦ h1 i hi

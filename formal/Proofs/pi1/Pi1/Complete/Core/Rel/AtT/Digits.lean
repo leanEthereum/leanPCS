@@ -31,6 +31,7 @@ open Base.Novel (nov basisAt)
 
 /-! ## The digits -/
 
+/-- The push fold appends the iterates of `next` and ends at the `n`-th. -/
 theorem foldl_succ_fst (next : E → E) : ∀ (n : ℕ) (acc : Array E × E),
     ((List.range n).foldl (fun (acc : Array E × E) _ ↦ (acc.1.push acc.2, next acc.2)) acc) =
       (acc.1 ++ ((List.range n).map fun l ↦ next^[l] acc.2).toArray, next^[n] acc.2)
@@ -51,6 +52,7 @@ theorem digitsE_eq (t : E) (n : ℕ) : digitsE t n = (List.range n).map fun l �
     simp only [Array.toList_append, List.nil_append]
     rfl
 
+/-- `digitsE t n` has length `n`. -/
 theorem length_digitsE (t : E) (n : ℕ) : (digitsE t n).length = n := by
   rw [digitsE_eq, List.length_map, List.length_range]
 
@@ -59,6 +61,7 @@ theorem getD_digitsE (t : E) {n l : ℕ} (hl : l < n) : (digitsE t n).getD l 0 =
   rw [digitsE_eq, List.getD_eq_getElem?_getD]
   simp [hl]
 
+/-- Digit `l` of `t` is `sq^[l] t`. -/
 theorem getElem!_digitsE (t : E) {n l : ℕ} (hl : l < n) : (digitsE t n)[l]! = QuotientSecurity.sq^[l] t := by
   rw [← getD_digitsE t hl, List.getD_eq_getElem?_getD, getElem!_def]
   rcases (digitsE t n)[l]? <;> rfl

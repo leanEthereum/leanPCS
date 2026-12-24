@@ -31,6 +31,7 @@ def AlwC {α : Type} (p : ChannelM Rpm.Comp α) (P : α → Prop) : Prop :=
 theorem alwC_true {α : Type} (p : ChannelM Rpm.Comp α) : AlwC p fun _ ↦ True := fun _ ↦
   PcsUse.Always.mono (fun _ _ _ _ ↦ trivial) (Pi1.Sound.always_true _)
 
+/-- `pure a` satisfies `P` if `a` does. -/
 theorem alwC_pure {α : Type} {P : α → Prop} {a : α} (h : P a) : AlwC (pure a : ChannelM Rpm.Comp α) P :=
   fun c ↦ by
     rw [runC_pure]
@@ -38,6 +39,7 @@ theorem alwC_pure {α : Type} {P : α → Prop} {a : α} (h : P a) : AlwC (pure 
     cases hb
     exact h
 
+/-- `AlwC` composes over bind. -/
 theorem alwC_bind {α β : Type} {p : ChannelM Rpm.Comp α} {f : α → ChannelM Rpm.Comp β} {Q : α → Prop}
     {P : β → Prop} (hp : AlwC p Q) (hf : ∀ a, Q a → AlwC (f a) P) : AlwC (p >>= f) P := fun c ↦ by
   rw [runC_bind]
@@ -47,12 +49,14 @@ theorem alwC_bind {α β : Type} {p : ChannelM Rpm.Comp α} {f : α → ChannelM
     cases hb
   · exact hf a (hr a rfl) c'
 
+/-- A rejection satisfies any `P`. -/
 theorem alwC_reject {α : Type} (e : Error) :
     AlwC (Channel.reject (S := E) (M := ChannelM Rpm.Comp) e : ChannelM Rpm.Comp α) fun _ ↦ False := fun c ↦ by
   rw [runC_reject]
   intro a ha
   cases ha
 
+/-- A bind's values satisfy `P` if each continuation's do. -/
 theorem alwC_bind_true {α β : Type} {p : ChannelM Rpm.Comp α} {f : α → ChannelM Rpm.Comp β} {P : β → Prop}
     (hf : ∀ a, AlwC (f a) P) : AlwC (p >>= f) P :=
   alwC_bind (alwC_true p) fun a _ ↦ hf a

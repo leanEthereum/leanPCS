@@ -101,6 +101,7 @@ theorem fingerprintP_eval (tuple : List Form) (w : Array E) (β : E) (P : ℕ �
     · rw [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, h, formP_eval]
     · exact h
 
+/-- `prodP` evaluates to the product of the tuples' fingerprints. -/
 theorem prodP_eval (tuples : List (List Form)) (w : Array E) (β : E) (P : ℕ → E[X]) (x : E) :
     (prodP tuples w β P).eval x = tuples.foldl (fun acc f ↦ acc * fingerprintAt f w β fun i ↦ (P i).eval x) 1 := by
   unfold prodP
@@ -552,6 +553,7 @@ theorem paddingFactors_le (rows r : ℕ) : ∀ ba ∈ paddingFactors rows r, ba.
       · simp at he hb; rw [← he]; omega
     · simp at h; rw [h]; omega
 
+/-- In range, `getD` of a mapped array is `f` of `getD`. -/
 theorem arr_getD_map {α β : Type} (a : Array α) (f : α → β) (d : β) (d' : α) {c : ℕ} (hc : c < a.size) :
     (a.map f).getD c d = f (a.getD c d') := by
   simp [Array.getD_eq_getD_getElem?, hc]

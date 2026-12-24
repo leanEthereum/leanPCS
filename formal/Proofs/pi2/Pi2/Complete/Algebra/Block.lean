@@ -46,6 +46,7 @@ def lagStep (xs : List E) (f : E → E) (c : List E) (i : Nat) : List E :=
 /-- The block fold's four points `0, 1, g, g + 1`. -/
 def blockNodes : List E := [0, 1, ⟨K.ofBits 2, 0, 0⟩, ⟨K.ofBits 2, 0, 0⟩ + 1]
 
+/-- `blockCoefficients` is Lagrange interpolation of `P` at the four block nodes. -/
 theorem blockCoefficients_eq_fold (x : FoldInputs) (y : BlockInputs) :
     blockCoefficients x y = [0, 1, 2, 3].foldl (lagStep blockNodes (blockCubicAt x y)) [0, 0, 0, 0] := rfl
 

@@ -44,10 +44,12 @@ def chiRow (c : ℕ → K) (x : ℕ) : K := c x + c ((x + 2) % 5) + c ((x + 1) %
 
 /-! ### What the formulas evaluate to -/
 
+/-- Θ's `b` formula at lane `y` evaluates to `thB c y`. -/
 theorem theta_b_eval (y : ℕ) (c : ℕ → K) :
     ((PolyBuilder.mk []).linear y 1 |>.linear 7 1).build.eval c = thB c y := by
   rw [build_eval, sem_linear, sem_linear, sem_empty, ofLane_one, thB]; ring
 
+/-- Θ's column formula evaluates to the column sum `thC c`. -/
 theorem theta_c_eval (c : ℕ → K) :
     ((List.range 5).foldl (fun p y ↦ p.linear y 1) (PolyBuilder.mk [])).build.eval c = thC c := by
   rw [build_eval]
@@ -55,6 +57,7 @@ theorem theta_c_eval (c : ℕ → K) :
     sem_linear, sem_empty, ofLane_one, thC]
   ring
 
+/-- The χ formula with the `ι` cell evaluates to `chiRow c 0 + c 7`. -/
 theorem chi_iota_eval (c : ℕ → K) :
     ((PolyBuilder.mk []).linear 0 1 |>.linear 2 1 |>.quadratic 1 2 1 |>.linear 7 1).build.eval c =
       chiRow c 0 + c 7 := by
@@ -62,11 +65,13 @@ theorem chi_iota_eval (c : ℕ → K) :
     chiRow]
   ring
 
+/-- `chi8 x` evaluates to `chiRow c x`. -/
 theorem chi8_eval (x : ℕ) (c : ℕ → K) : (chi8 x).build.eval c = chiRow c x := by
   have h2 : max ((x + 1) % 5) ((x + 2) % 5) ≠ linearKey := by unfold linearKey; omega
   rw [build_eval, chi8, sem_quadratic _ _ _ _ _ h2, sem_linear, sem_linear, sem_empty, ofLane_one, chiRow]
   ring
 
+/-- The D unit's formula evaluates to `c s + c (s + 1)`. -/
 theorem dUnit_poly_eval (s : ℕ) (c : ℕ → K) :
     ((PolyBuilder.mk []).linear s 1 |>.linear (s + 1) 1).build.eval c = c s + c (s + 1) := by
   rw [build_eval, sem_linear, sem_linear, sem_empty, ofLane_one]

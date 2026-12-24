@@ -20,6 +20,7 @@ open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.N
 def qTable (c : Circuit) (w : Array K) (α γ : E) : List K :=
   (stackOf (stackVars c.logN).2.1 (qWordsOf c w α γ)).toList
 
+/-- Below `2^n`, the stack's entry `j` is word `j`. -/
 theorem stackOf_getD (n : Nat) (words : Array K) {j : Nat} (hj : j < 2 ^ n) :
     (stackOf n words).toList.getD j 0 = words.getD j 0 := by
   simp [stackOf, List.getD_eq_getElem?_getD, hj]

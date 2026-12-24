@@ -82,6 +82,7 @@ section Lawful
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
 
+/-- The PIOP contract's function is `chalsWith` followed by `claimBytesOf`. -/
 theorem verifyFrameAt_eq (index : LeanPcs.Commitment) (input : Bytes) :
     verifyFrameAt π index logRows input = (fun o ↦ o.bind (claimBytesOf index input)) <$> chalsWith π index input := by
   unfold verifyFrameAt verifyWith reduceWith chalsWith claimBytesOf claimsOfInput
@@ -230,6 +231,7 @@ theorem experiment_eq (adversary : Security.Membership.Adversary) :
 
 /-! ## Probabilities -/
 
+/-- The probability of `p` under `f <$> c` is that of `p ∘ f` under `c`. -/
 theorem Pr_map {α β : Type} (f : α → β) (c : Rpm.Coins α) (p : β → Prop) :
     Rpm.Pr (f <$> c) p = Rpm.Pr c fun a ↦ p (f a) := by
   induction c with

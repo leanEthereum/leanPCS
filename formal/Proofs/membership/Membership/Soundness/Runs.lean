@@ -50,6 +50,7 @@ theorem ChalRuns.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T')
 theorem mem_left {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries L) : e ∈ LeanPcs.commitQueries (L ++ R) :=
   PcsUse.mem_commitQueries_append_left he
 
+/-- A commit query of the right log is one of the appended log. -/
 theorem mem_right {L R : Rpm.Log} {e} (he : e ∈ LeanPcs.commitQueries R) : e ∈ LeanPcs.commitQueries (L ++ R) :=
   PcsUse.mem_commitQueries_append_right he
 

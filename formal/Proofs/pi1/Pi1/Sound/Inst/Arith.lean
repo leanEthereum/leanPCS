@@ -26,6 +26,7 @@ def errChain (Q : ℕ) : ℚ :=
   (Q : ℚ) * (3 * 2 ^ 950 + (2 * Q + 1) * 2 ^ 832 + Q * 64 * 2 ^ 768) / 2 ^ 1088 + (Q : ℚ) * (3 * Q) / 2 ^ 320 +
     2 * ((Q : ℚ) ^ 2 / 2 ^ 508)
 
+/-- A chain sum of at most `3 · 2^950` over at most 64 rounds is bounded by `errChain Q`. -/
 theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : Chain.chainSum L B n ≤ 3 * 2 ^ 950) (hn : n ≤ 64) (Q : ℕ) :
     Chain.chainBound L B n Q ≤ errChain Q := by
   unfold Chain.chainBound errChain

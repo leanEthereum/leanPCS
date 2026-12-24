@@ -76,6 +76,7 @@ end Body
 
 /-! ## Calls -/
 
+/-- The pending scalars take `32` bytes each. -/
 theorem length_pend (xs : List E) : (pend xs).length = 32 * xs.length := by
   induction xs with
   | nil => rfl
@@ -85,6 +86,7 @@ theorem length_pend (xs : List E) : (pend xs).length = 32 * xs.length := by
     rw [ih]
     ring
 
+/-- `name` has `14` bytes. -/
 theorem length_name : name.length = 14 := by decide
 
 /-- **The label of a well-formed statement has `176` bytes.** -/

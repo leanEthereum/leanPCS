@@ -26,6 +26,7 @@ def bitsToNat : List Bool → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + 2 * bitsToNat bs
 
+/-- Bit `t` of `bitsToNat bs` is entry `t` of `bs`. -/
 theorem bitsToNat_testBit : ∀ (bs : List Bool) (t : Nat), (bitsToNat bs).testBit t = bs.getD t false
   | [], t => by simp [bitsToNat]
   | b :: bs, 0 => by cases b <;> simp [bitsToNat, Nat.add_mul_mod_self_left]
@@ -35,6 +36,7 @@ theorem bitsToNat_testBit : ∀ (bs : List Bool) (t : Nat), (bitsToNat bs).testB
     rw [bitsToNat, this, bitsToNat_testBit bs t]
     simp
 
+/-- `bitsToNat bs` is below `2^bs.length`. -/
 theorem bitsToNat_lt : ∀ bs : List Bool, bitsToNat bs < 2 ^ bs.length
   | [] => by simp [bitsToNat]
   | b :: bs => by
@@ -45,6 +47,7 @@ theorem bitsToNat_lt : ∀ bs : List Bool, bitsToNat bs < 2 ^ bs.length
 /-- The byte whose bit `t` is `f t`. -/
 def byteOfBits (f : Nat → Bool) : UInt8 := (bitsToNat ((List.range 8).map f)).toUInt8
 
+/-- Bit `t < 8` of `byteOfBits f` is `f t`. -/
 theorem byteOfBits_testBit (f : Nat → Bool) (t : Nat) (ht : t < 8) :
     (byteOfBits f).toNat.testBit t = f t := by
   have hlt := bitsToNat_lt ((List.range 8).map f)
@@ -57,8 +60,10 @@ theorem byteOfBits_testBit (f : Nat → Bool) (t : Nat) (ht : t < 8) :
 def bytesOfBits (f : Nat → Bool) : List UInt8 :=
   (List.range 32).map fun p => byteOfBits fun t => f (8 * p + t)
 
+/-- `bytesOfBits f` has `32` bytes. -/
 theorem bytesOfBits_length (f : Nat → Bool) : (bytesOfBits f).length = 32 := by simp [bytesOfBits]
 
+/-- Bit `k < 256` of `bytesOfBits f` is `f k`. -/
 theorem bitOf_bytesOfBits (f : Nat → Bool) (k : Nat) (hk : k < 256) : bitOf (bytesOfBits f) k = f k := by
   simp only [bitOf, bytesOfBits, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range
     (show k / 8 < 32 by omega), Option.map_some, Option.getD_some]
@@ -84,6 +89,7 @@ theorem bitOf_append (A B : List UInt8) (hA : A.length = 32) (p : Nat) (hp : p <
     simp only [h, this, ite_false]
     rw [show p / 8 - 32 = (p - 256) / 8 by omega, show p % 8 = (p - 256) % 8 by omega]
 
+/-- `KeccakBits.hash` depends only on the first `512` message bits. -/
 theorem hash_congr {m m' : Nat → Bool} (h : ∀ p < 512, m p = m' p) (k : Nat) (hk : k < 256) :
     KeccakBits.hash m k = KeccakBits.hash m' k := by
   have hI : BitsEq (KeccakBits.init m) (KeccakBits.init m') := by
@@ -106,6 +112,7 @@ theorem digestBytes_length (d : Digest256) : (digestBytes d).length = 32 := by
   match l, hl with
   | [_, _, _, _], _ => simp [digestBytes, wordBytes]
 
+/-- `H` returns `32` bytes. -/
 theorem H_length (data : List UInt8) : (H data).length = 32 := digestBytes_length _
 
 /-! ## The public words -/

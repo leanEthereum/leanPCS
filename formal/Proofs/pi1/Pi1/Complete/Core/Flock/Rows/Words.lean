@@ -57,6 +57,7 @@ theorem roundSteps_other (L : List ℕ) (w : ℕ) (hL : ∀ j ∈ L, ∀ l < 25,
     intro i hi
     exact hL j List.mem_cons_self i (List.mem_range.mp hi)
 
+/-- `range n` splits around `j < n`. -/
 theorem range_split (j n : ℕ) (h : j < n) :
     List.range n = List.range j ++ j :: List.range' (j + 1) (n - (j + 1)) := by
   obtain ⟨k, rfl⟩ : ∃ k, n = j + 1 + k := ⟨n - (j + 1), by omega⟩
@@ -67,6 +68,7 @@ theorem range_split (j n : ℕ) (h : j < n) :
     rw [show j + 1 + (k + 1) = (j + 1 + k) + 1 by omega, List.range_succ, ih (by omega), List.range'_concat]
     simp [List.append_assoc]
 
+/-- For `j < 23`, `stateWord j l` is `64 * (j + 2) + 32 + l`. -/
 theorem stateWord_ge (j l : ℕ) (hj : j < 23) : stateWord (j : Int) l = 64 * (j + 2) + 32 + l := by
   rw [stateWord_nat, ite_eq_right_iff.mpr (fun h ↦ absurd h (by omega))]
 

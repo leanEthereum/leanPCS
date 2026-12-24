@@ -29,6 +29,7 @@ theorem foldl_add_eq (l : List E) (a : E) : l.foldl (· + ·) a = a + l.sum := b
   | nil => simp
   | cons x l ih => rw [List.foldl_cons, ih, List.sum_cons, add_assoc]
 
+/-- `esum` is the list's sum. -/
 theorem esum_eq (l : List E) : esum l = l.sum := by
   rw [esum, foldl_add_eq, zero_add]
 
@@ -37,6 +38,7 @@ theorem sum_map_range (f : ℕ → E) (n : ℕ) : ((List.range n).map f).sum = �
   | zero => simp
   | succ n ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
 
+/-- `esum` of `f` over `List.range n` is `∑ i < n, f i`. -/
 theorem esum_map_range (f : ℕ → E) (n : ℕ) : esum ((List.range n).map f) = ∑ i ∈ range n, f i := by
   rw [esum_eq, sum_map_range]
 

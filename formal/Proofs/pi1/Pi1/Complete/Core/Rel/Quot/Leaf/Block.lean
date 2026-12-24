@@ -37,6 +37,7 @@ theorem block_r {s : Spec.Pi1.Shape} (hv : s.validate = true) {b : Spec.Pi1.Bloc
 theorem tables_pull_length : ∀ t < nTables, 0 < (Spec.KeccakVm.tables.getD t default).flushes.pull.length := by
   decide
 
+/-- Every table has a pull flush. -/
 theorem tables_pull_ne {t : ℕ} (ht : t < nTables) : (Spec.KeccakVm.tables.getD t default).flushes.pull ≠ [] := by
   intro h
   have := tables_pull_length t ht

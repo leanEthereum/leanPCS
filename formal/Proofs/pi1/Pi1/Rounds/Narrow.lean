@@ -43,13 +43,17 @@ open scoped ENNReal
 
 /-! ## The fibers of `narrowE` -/
 
+/-- `narrowE` keeps limb `0`. -/
 theorem narrowE_limb0 (x : E) : (narrowE x).limb 0 = x.limb 0 := rfl
 
+/-- `narrowE` keeps limb `1`. -/
 theorem narrowE_limb1 (x : E) : (narrowE x).limb 1 = x.limb 1 := rfl
 
+/-- `narrowE` keeps the low 32 bits of limb `2`. -/
 theorem narrowE_limb2 (x : E) :
     (narrowE x).limb 2 = K.ofLane ((x.limb 2).lane &&& 0xFFFFFFFF) := rfl
 
+/-- The lane of `K.ofLane w` is `w`. -/
 theorem K_lane_ofLane (w : UInt64) : (K.ofLane w).lane = w := rfl
 
 /-- A 64-bit lane is its low `32` bits and its high `32`. -/
@@ -183,6 +187,7 @@ def claimAfterN (nw : E → E) : E → List (List E × List E) → E
 def pointAfterN (nw : E → E) (rounds : List (List E × List E)) : List E :=
   rounds.map fun x => nw (x.2.headD 0)
 
+/-- One more round maps the claim by its round polynomial at the narrowed challenge. -/
 theorem claimAfterN_append (nw : E → E) (claim : E) (rs : List (List E × List E)) (m c : List E) :
     claimAfterN nw claim (rs ++ [(m, c)]) =
       polyEval (roundCoeffs (claimAfterN nw claim rs) (m.getD 0 0) (m.getD 1 0)) (nw (c.headD 0)) := by
@@ -190,10 +195,12 @@ theorem claimAfterN_append (nw : E → E) (claim : E) (rs : List (List E × List
   | nil => rfl
   | cons x rs ih => exact ih _
 
+/-- One more round appends its narrowed challenge to the point. -/
 theorem pointAfterN_append (nw : E → E) (rs : List (List E × List E)) (m c : List E) :
     pointAfterN nw (rs ++ [(m, c)]) = pointAfterN nw rs ++ [nw (c.headD 0)] := by
   simp [pointAfterN]
 
+/-- The point has one coordinate a round. -/
 theorem length_pointAfterN (nw : E → E) (rs : List (List E × List E)) :
     (pointAfterN nw rs).length = rs.length := by
   simp [pointAfterN]

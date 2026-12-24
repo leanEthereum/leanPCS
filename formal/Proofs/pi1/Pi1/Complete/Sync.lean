@@ -65,6 +65,7 @@ theorem Written.write {c : KeccakChannel} (h : Written c) (b : Bytes) : Written 
   unfold Written KeccakChannel.write at *
   simp [h]
 
+/-- Writing appends to the stream. -/
 theorem write_stream (c : KeccakChannel) (b : Bytes) : (c.write b).stream.toList = c.stream.toList ++ b := by
   simp [KeccakChannel.write]
 
@@ -103,6 +104,7 @@ theorem take_on {c : KeccakChannel} (h : Written c) (b rest : Bytes) (Z : Array 
   · simp [h', Array.extract_append]
   · exact absurd (by simp [h']) hc
 
+/-- Two writes are one write of the appended bytes. -/
 theorem write_write (c : KeccakChannel) (a b : Bytes) : (c.write a).write b = c.write (a ++ b) := by
   simp [KeccakChannel.write, Nat.add_assoc]
 
@@ -155,9 +157,11 @@ section Run
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
 
+/-- `writeBytes b` writes `b`. -/
 theorem writeBytes_run (b : Bytes) (c : KeccakChannel) :
     (writeBytes b : WriterM m Unit).run c = pure ((), c.write b) := rfl
 
+/-- `send x` writes `x`'s bytes. -/
 theorem send_run (x : E) (c : KeccakChannel) :
     (send x : WriterM m Unit).run c = pure ((), c.write (scalarBytes x)) := rfl
 
@@ -170,6 +174,7 @@ def integerBytes (value bytes : Nat) : Bytes := (List.range bytes).reverse.map f
 theorem sendInteger_run (value bytes : Nat) (c : KeccakChannel) :
     (sendInteger value bytes : WriterM m Unit).run c = pure ((), c.write (integerBytes value bytes)) := rfl
 
+/-- `integerBytes value bytes` has length `bytes`. -/
 theorem length_integerBytes (value bytes : Nat) : (integerBytes value bytes).length = bytes := by
   simp [integerBytes]
 
@@ -190,12 +195,14 @@ theorem sampleWideWith_eq (c : KeccakChannel) (count : Nat) :
 theorem Written.update {c : KeccakChannel} (h : Written c) (a : Nat) (st : Bytes) :
     Written { c with absorbed := a, state := st } := h
 
+/-- Running `sampleW` is the channel's `sampleWith`. -/
 theorem sampleW_run (c : KeccakChannel) : (sampleW π).run c = c.sampleWith π := by
   unfold sampleW
   simp only [StateT.run_bind, StateT.run_get, pure_bind, StateT.run_lift, bind_assoc, StateT.run_set,
     StateT.run_pure]
   conv_rhs => rw [← bind_pure (c.sampleWith π)]
 
+/-- Running `sampleWideW` is the channel's `sampleWideWith`. -/
 theorem sampleWideW_run (count : Nat) (c : KeccakChannel) :
     (sampleWideW π count).run c = c.sampleWideWith π count := by
   unfold sampleWideW

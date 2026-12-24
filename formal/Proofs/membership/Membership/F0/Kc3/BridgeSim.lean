@@ -48,6 +48,7 @@ def srcOf : Kc3Circuit.Src → Spec.Membership.Src
 
 @[simp] theorem srcTr_srcOf (s : Kc3Circuit.Src) : srcTr (srcOf s) = s := by cases s <;> rfl
 
+/-- `srcTr` is injective. -/
 theorem srcTr_injective : Function.Injective srcTr := fun a b h => by
   rw [← srcOf_srcTr a, h, srcOf_srcTr]
 
@@ -64,8 +65,10 @@ def rowTr (r : Spec.Membership.Row) : Kc3Circuit.Row := ⟨srcTr r.x, srcTr r.y,
 def bTr (b : Spec.Membership.Builder) : Kc3Circuit.Builder := ⟨b.rows.map rowTr, b.inputs⟩
 
 @[simp] theorem bTr_rows (b : Spec.Membership.Builder) : (bTr b).rows = b.rows.map rowTr := rfl
+/-- `bTr` keeps the inputs. -/
 @[simp] theorem bTr_inputs (b : Spec.Membership.Builder) : (bTr b).inputs = b.inputs := rfl
 
+/-- `bTr` maps the new builder to the new builder. -/
 theorem bTr_new : bTr Spec.Membership.Builder.new = Kc3Circuit.Builder.new := by
   simp only [bTr, Spec.Membership.Builder.new, Kc3Circuit.Builder.new, Array.map_replicate, rowTr_idle,
     Spec.Membership.publicRows, Spec.Membership.publicWords, Kc3Circuit.publicRows]
@@ -76,9 +79,11 @@ theorem bTr_new : bTr Spec.Membership.Builder.new = Kc3Circuit.Builder.new := by
 def qrun {α : Type} (p : Spec.Membership.BuildM α) (b : Spec.Membership.Builder) :
     α × Spec.Membership.Builder := (p.run b).run
 
+/-- Running a bind runs the first program, then the second from its builder. -/
 theorem qrun_bind {α β : Type} (p : Spec.Membership.BuildM α) (f : α → Spec.Membership.BuildM β)
     (b : Spec.Membership.Builder) : qrun (p >>= f) b = qrun (f (qrun p b).1) (qrun p b).2 := rfl
 
+/-- Running `pure a` returns `a` and leaves the builder. -/
 theorem qrun_pure {α : Type} (a : α) (b : Spec.Membership.Builder) :
     qrun (pure a : Spec.Membership.BuildM α) b = (a, b) := rfl
 
@@ -157,6 +162,7 @@ theorem sim_row (x y c : Spec.Membership.Src) :
       bTr ⟨b.rows.push ⟨x, y, c⟩, b.inputs⟩
     simp [bTr, Array.map_push, rowTr]
 
+/-- The two builders' `input` gates simulate each other. -/
 theorem sim_input : SimS Spec.Membership.Build.input Kc3Circuit.Builder.input := by
   intro b
   refine ⟨?_, ?_⟩
@@ -168,6 +174,7 @@ theorem sim_input : SimS Spec.Membership.Build.input Kc3Circuit.Builder.input :=
         b.inputs.push b.rows.size⟩
     simp [bTr, Array.map_push, rowTr]
 
+/-- The two builders' `not` gates simulate each other. -/
 theorem sim_not (a : Spec.Membership.Src) : SimS (Spec.Membership.Build.not a) (Kc3Circuit.Builder.notG (srcTr a)) := by
   cases a with
   | zero => exact SimR.pure rfl
@@ -176,6 +183,7 @@ theorem sim_not (a : Spec.Membership.Src) : SimS (Spec.Membership.Build.not a) (
   | row r => exact sim_row .zero .one (.row r)
   | free => exact sim_row .zero .one .free
 
+/-- The two builders' `xor` gates simulate each other. -/
 theorem sim_xor (a b : Spec.Membership.Src) :
     SimS (Spec.Membership.Build.xor a b) (Kc3Circuit.Builder.xorG (srcTr a) (srcTr b)) := by
   cases a <;> cases b
@@ -184,6 +192,7 @@ theorem sim_xor (a b : Spec.Membership.Src) :
     | exact sim_not _
     | exact sim_row _ _ _
 
+/-- The two builders' `chi` gates simulate each other. -/
 theorem sim_chi (a b c : Spec.Membership.Src) :
     SimS (Spec.Membership.Build.chi a b c) (Kc3Circuit.Builder.chiG (srcTr a) (srcTr b) (srcTr c)) := by
   cases b <;> cases c

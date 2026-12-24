@@ -29,6 +29,7 @@ theorem needed_rot : ∀ i < 25, needed (rho (piInv i)) = true ∧ needed (rho (
 
 theorem rhoTable_le : ∀ r ∈ rhoTable, r ≤ 62 := by decide
 
+/-- A needed offset is below 64. -/
 theorem needed_lt {off : ℕ} (h : needed off = true) : off < 64 := by
   obtain ⟨r, hr, h⟩ := List.any_eq_true.mp h
   have := rhoTable_le r hr

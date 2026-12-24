@@ -37,6 +37,7 @@ def NatC {α : Type} (x : ChannelM m α) (y : ChannelM n α) : Prop :=
 
 include hpure hbind
 
+/-- Binds of related channel programs are related. -/
 theorem natC_bind {α β : Type} {x : ChannelM m α} {y : ChannelM n α} {f : α → ChannelM m β}
     {g : α → ChannelM n β} (hx : NatC (n := n) @φ π x y) (hf : ∀ a, NatC (n := n) @φ π (f a) (g a)) :
     NatC (n := n) @φ π (x >>= f) (y >>= g) := fun c ↦ by
@@ -47,6 +48,7 @@ theorem natC_bind {α β : Type} {x : ChannelM m α} {y : ChannelM n α} {f : α
   | ok a => exact hf a c'
   | error e => exact hpure _
 
+/-- `pure` is related to `pure`. -/
 theorem natC_pure {α : Type} (a : α) : NatC (n := n) @φ π (pure a : ChannelM m α) (pure a) := fun c ↦ by
   rw [runC_pure, runC_pure, hpure]
 
@@ -55,6 +57,7 @@ theorem natC_map {α β : Type} (f : α → β) {x : ChannelM m α} {y : Channel
   rw [map_eq_bind_pure_comp, map_eq_bind_pure_comp]
   exact natC_bind @φ hpure hbind π hx fun a ↦ natC_pure @φ hpure hbind π (f a)
 
+/-- A `mapM` of related programs is related. -/
 theorem natC_mapM {α β : Type} (f : α → ChannelM m β) (g : α → ChannelM n β) (h : ∀ a, NatC (n := n) @φ π (f a) (g a)) :
     ∀ l : List α, NatC (n := n) @φ π (l.mapM f) (l.mapM g)
   | [] => natC_pure @φ hpure hbind π []
@@ -63,6 +66,7 @@ theorem natC_mapM {α β : Type} (f : α → ChannelM m β) (g : α → ChannelM
     exact natC_bind @φ hpure hbind π (h a) fun b ↦ natC_bind @φ hpure hbind π (natC_mapM f g h l) fun bs ↦
       natC_pure @φ hpure hbind π _
 
+/-- A `foldlM` of related steps is related. -/
 theorem natC_foldlM {α β : Type} (f : β → α → ChannelM m β) (g : β → α → ChannelM n β)
     (h : ∀ b a, NatC (n := n) @φ π (f b a) (g b a)) :
     ∀ (l : List α) (b : β), NatC (n := n) @φ π (l.foldlM f b) (l.foldlM g b)
@@ -124,31 +128,38 @@ theorem natC_get : NatC (n := n) @φ π (get : ChannelM m KeccakChannel) get := 
 theorem natC_throw {α : Type} (e : Error) : NatC (n := n) @φ π (throw e : ChannelM m α) (throw e) := fun c ↦ by
   rw [runC_throw, runC_throw, hpure]
 
+/-- `reject` commutes with `φ`. -/
 theorem natC_reject {α : Type} (e : Error) :
     NatC (n := n) @φ π (Channel.reject (S := E) (M := ChannelM m) (α := α) e) (Channel.reject (S := E) (M := ChannelM n) e) :=
   natC_throw @φ hpure hbind π e
 
+/-- `nextScalar` commutes with `φ`. -/
 theorem natC_nextScalar :
     NatC (n := n) @φ π (Channel.nextScalar (S := E) (M := ChannelM m)) (Channel.nextScalar (S := E) (M := ChannelM n)) :=
   fun c ↦ by simp only [runC_nextScalar, hpure]
 
+/-- `nextRoot` commutes with `φ`. -/
 theorem natC_nextRoot :
     NatC (n := n) @φ π (Channel.nextRoot (S := E) (M := ChannelM m)) (Channel.nextRoot (S := E) (M := ChannelM n)) :=
   fun c ↦ by simp only [runC_nextRoot, hpure]
 
+/-- `nextInteger` commutes with `φ`. -/
 theorem natC_nextInteger (bytes : Nat) :
     NatC (n := n) @φ π (Channel.nextInteger (S := E) (M := ChannelM m) bytes)
       (Channel.nextInteger (S := E) (M := ChannelM n) bytes) :=
   fun c ↦ by simp only [runC_nextInteger, hpure]
 
+/-- `nextScalars` commutes with `φ`. -/
 theorem natC_nextScalars (count : Nat) :
     NatC (n := n) @φ π (nextScalars (S := E) (M := ChannelM m) count) (nextScalars (S := E) (M := ChannelM n) count) :=
   natC_mapM @φ hpure hbind π _ _ (fun _ ↦ natC_nextScalar @φ hpure hbind π) _
 
+/-- `requireZero` commutes with `φ`. -/
 theorem natC_requireZero (x : E) :
     NatC (n := n) @φ π (Channel.requireZero (S := E) (M := ChannelM m) x) (Channel.requireZero (S := E) (M := ChannelM n) x) :=
   fun c ↦ by simp only [runC_requireZero, hpure]
 
+/-- `sample` commutes with `φ`. -/
 theorem natC_sample :
     NatC (n := n) @φ π (Channel.sample (S := E) (M := ChannelM m)) (Channel.sample (S := E) (M := ChannelM n)) := fun c ↦ by
   simp only [runC_sample, map_natural φ hpure hbind, keccak256With_natural φ hpure hbind]
@@ -157,11 +168,13 @@ theorem natC_sampleNarrow :
     NatC (n := n) @φ π (Channel.sampleNarrow (S := E) (M := ChannelM m)) (Channel.sampleNarrow (S := E) (M := ChannelM n)) :=
   fun c ↦ by simp only [runC_sampleNarrow, map_natural φ hpure hbind, keccak256With_natural φ hpure hbind]
 
+/-- `sampleWide` commutes with `φ`. -/
 theorem natC_sampleWide (count : Nat) :
     NatC (n := n) @φ π (Channel.sampleWide (S := E) (M := ChannelM m) count)
       (Channel.sampleWide (S := E) (M := ChannelM n) count) := fun c ↦ by
   simp only [runC_sampleWide, map_natural φ hpure hbind, keccak256RateWith_natural φ hpure hbind]
 
+/-- `sumcheckRound` commutes with `φ`. -/
 theorem natC_sumcheckRound (count : Nat) (narrowed : Bool) :
     NatC (n := n) @φ π (sumcheckRound (m := m) count narrowed) (sumcheckRound (m := n) count narrowed) := by
   unfold sumcheckRound
@@ -269,6 +282,7 @@ theorem combinedOn_natural (shape : Shape) (seed publicInput stream : Bytes) :
   rw [hbind, h]
   exact bind_congr fun _ ↦ hpure _
 
+/-- `KeccakChannel.initWith` commutes with `φ`. -/
 theorem initWith_natural (name iv publicInput stream : Bytes) :
     φ (KeccakChannel.initWith π name iv publicInput stream) =
       KeccakChannel.initWith (fun x ↦ φ (π x)) name iv publicInput stream := by

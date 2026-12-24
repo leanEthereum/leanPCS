@@ -159,10 +159,12 @@ theorem front_c2Valid (shape : Shape) (hs : shape ∈ shapes) (program : Spec.Ke
     rw [c2Shape_of_c2Of ht hc]
     exact c2Shape_facts shape hs) (front_c2 shape program trace z c1 ch)
 
+/-- A deployed shape's `SHA3` height is at most `15`. -/
 theorem heights_sha3_le (shape : Shape) (hs : shape ∈ shapes) : shape.heights.getD KeccakVm.opSha3 0 ≤ 15 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> decide
 
+/-- A deployed shape has `6` heights. -/
 theorem heights_length (shape : Shape) (hs : shape ∈ shapes) : shape.heights.length = 6 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> rfl

@@ -61,6 +61,7 @@ def BitsEq (s s' : Bits) : Prop := ∀ i < 25, ∀ z < 64, s i z = s' i z
 
 /-! ## Lemmas on bits -/
 
+/-- `n % 64` is below `64`. -/
 theorem mod64_lt (n : Nat) : n % 64 < 64 := Nat.mod_lt _ (by decide)
 
 /-- Bit `z` of a lane rotated left by `n < 64`. -/
@@ -92,7 +93,9 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
 
 /-- `piInv` inverts leanerVM's `keccakPi`, and `rho` is its `keccakRho`. -/
 theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by decide
+/-- `piInv` is a right inverse of `keccakPi` on the `25` lanes. -/
 theorem keccakPi_piInv : ∀ j < 25, keccakPi (piInv j) = j := by decide
+/-- The `keccakRho` table is `rho` on the `25` lanes. -/
 theorem rho_eq : ∀ i < 25, keccakRho.getD i 0 = rho i := by decide
 
 set_option maxHeartbeats 4000000 in
@@ -115,6 +118,7 @@ theorem BitsEq.refl (s : Bits) : BitsEq s s := fun _ _ _ _ => rfl
 theorem BitsEq.trans {s s' s'' : Bits} (h : BitsEq s s') (h' : BitsEq s' s'') : BitsEq s s'' :=
   fun i hi z hz => (h i hi z hz).trans (h' i hi z hz)
 
+/-- `piInv` maps lane indices to lane indices. -/
 theorem piInv_lt : ∀ j < 25, piInv j < 25 := by decide
 
 /-- A round reads only the state's `25 × 64` bits. -/
@@ -136,6 +140,7 @@ theorem round_congr {s s' : Bits} (rc : UInt64) (h : BitsEq s s') :
   simp only [KeccakBits.round, KeccakBits.iota, KeccakBits.chi]
   rw [hR i hi z hz, hR _ (by omega) z hz, hR _ (by omega) z hz]
 
+/-- Folding rounds from equal states gives equal states. -/
 theorem foldl_round_congr {s s' : Bits} (rcs : List UInt64) (h : BitsEq s s') :
     BitsEq (rcs.foldl KeccakBits.round s) (rcs.foldl KeccakBits.round s') := by
   induction rcs generalizing s s' with

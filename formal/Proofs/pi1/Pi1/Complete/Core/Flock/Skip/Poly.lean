@@ -25,6 +25,7 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Polynomial UniS
 
 /-! ## Bytes -/
 
+/-- A byte of a word is below `256`. -/
 theorem byteOf_lt (w : UInt64) (j : Nat) : byteOf w j < 256 := by
   unfold byteOf
   rw [UInt64.toNat_and]
@@ -71,6 +72,7 @@ noncomputable def L8 (s : Fin 8) : E[X] := Lagrange.basis univ node8 s
 /-- **A packed table's extension at `x`** in the skip's variable. -/
 noncomputable def hatP (t : Array UInt64) (x : Nat) : E[X] := ∑ s : Fin 8, C (bitE t x s) * L8 s
 
+/-- `hatP t x` at `z` is the Lagrange combination of the `8` bits. -/
 theorem eval_hatP (t : Array UInt64) (x : Nat) (z : E) :
     (hatP t x).eval z = ∑ s ∈ range 8, bitE t x s * (lagrange 8 z).getD s 0 := by
   rw [hatP, Polynomial.eval_finsetSum, ← Fin.sum_univ_eq_sum_range (fun s ↦ bitE t x s * (lagrange 8 z).getD s 0) 8]

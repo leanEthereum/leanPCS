@@ -61,6 +61,7 @@ def preIns (edges : Common.PermutationEdges Common.KState320) : Nat → KeccakSt
 def labelIns (edges : Common.PermutationEdges Common.KState320) (data : Bytes) : List Common.KState320 :=
   preIns edges (data.length / rate) (Vector.replicate 25 0) data
 
+/-- `preIns` for `n + 1` blocks lists at most `n + 1` inputs. -/
 theorem length_preIns_le (edges : Common.PermutationEdges Common.KState320) :
     ∀ (n : Nat) (st : KeccakState) (data : Bytes), (preIns edges n st data).length ≤ n + 1
   | 0, _, _ => le_rfl
@@ -144,6 +145,7 @@ theorem call_le {s : RomSim} {c : RomCache} (hok : SimOk s c) {x : Common.KState
 
 /-! ## The absorption -/
 
+/-- A one-block absorption is one simulator step on the padded block. -/
 theorem runS_absorbWith_zero (st : KeccakState) (data : Bytes) (s : RomSim) (c : RomCache) :
     runS (absorbWith lazyOps.perm 0 st data) s c =
       (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$>
@@ -151,6 +153,7 @@ theorem runS_absorbWith_zero (st : KeccakState) (data : Bytes) (s : RomSim) (c :
   rw [absorbWith, absorbBlockWith, runS_perm]
   rfl
 
+/-- Absorbing is a simulator step on the first block, then absorbing the rest. -/
 theorem runS_absorbWith_succ (n : Nat) (st : KeccakState) (data : Bytes) (s : RomSim) (c : RomCache) :
     runS (absorbWith lazyOps.perm (n + 1) st data) s c =
       simStep (.forward (state320Equiv (absorbInput st (data.take rate)))) s c >>= fun w ↦
@@ -266,6 +269,7 @@ theorem absorb_readyF_pre {cap : Common.KCap} {F : Common.KState320 → Prop} (h
 def alphaFamily (root : Digest320) : Common.KState320 → Prop :=
   fun x ↦ ∃ st : Bytes, st.length = 32 ∧ ∃ v, x = chalState st root v
 
+/-- `α`'s inputs have the zero capacity. -/
 theorem alphaFamily_cap (root : Digest320) (x : Common.KState320) (h : alphaFamily root x) :
     x.2 = Common.KState320.zero.2 := by
   obtain ⟨st, -, v, rfl⟩ := h

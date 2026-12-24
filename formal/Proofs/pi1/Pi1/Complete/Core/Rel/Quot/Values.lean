@@ -26,10 +26,12 @@ open Base.Novel (nov_eval_K nov_eval_ofK values_getD_nov_K getD_ofFn)
 
 /-! ## Arrays -/
 
+/-- Below `a.size`, `a ++ b` reads `a`. -/
 theorem getD_append_of_lt {α : Type} (a b : Array α) {i : ℕ} (h : i < a.size) (d : α) :
     (a ++ b).getD i d = a.getD i d := by
   rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_append_left h]
 
+/-- From `a.size` on, `a ++ b` reads `b`. -/
 theorem getD_append_of_ge {α : Type} (a b : Array α) {i : ℕ} (h : a.size ≤ i) (d : α) :
     (a ++ b).getD i d = b.getD (i - a.size) d := by
   rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_append_right h]
@@ -225,6 +227,7 @@ theorem nov_eval_ofK_limbs (m : ℕ) (f : ℕ → E) (x : K) :
   rw [nov_eval_ofK, nov_eval_K, nov_eval_K, nov_eval_K, sum_limbs]
   apply E.ext_c <;> simp [ofK_mul_limbs]
 
+/-- `getD` commutes with mapping a `g` with `g 0 = 0`. -/
 theorem getD_map_limb (a : Array E) (g : E → K) (hg : g 0 = 0) (j : ℕ) : (a.map g).getD j 0 = g (a.getD j 0) := by
   rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_map]
   generalize a[j]? = x

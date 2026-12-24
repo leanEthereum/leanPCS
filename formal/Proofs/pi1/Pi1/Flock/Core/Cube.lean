@@ -73,6 +73,7 @@ def mle {m : ℕ} (t : Cube m → F) (x : Fin m → F) : F := ∑ b, t b * eqP x
 
 /-! ## Splitting off the lowest coordinate -/
 
+/-- A sum over the cube splits on its lowest coordinate. -/
 theorem sum_cube_succ {M : Type*} [AddCommMonoid M] {m : ℕ} (f : Cube (m + 1) → M) :
     ∑ b, f b = ∑ b₀ : Bool, ∑ b : Cube m, f (Fin.cons b₀ b) := by
   rw [← Fintype.sum_prod_type']
@@ -82,6 +83,7 @@ theorem eqW_cons {m : ℕ} (w : Fin (m + 1) → Option F) (b₀ : Bool) (b : Cub
     eqW w (Fin.cons b₀ b) = wt (w 0) b₀ * eqW (Fin.tail w) b := by
   simp only [eqW, Fin.prod_univ_succ, Fin.cons_zero, Fin.cons_succ, Fin.tail]
 
+/-- `eqP` of a `cons` is the head's `eq1` times the tail's `eqP`. -/
 theorem eqP_cons {m : ℕ} (x₀ : F) (x : Fin m → F) (b₀ : Bool) (b : Cube m) :
     eqP (Fin.cons x₀ x : Fin (m + 1) → F) (Fin.cons b₀ b) = eq1 x₀ b₀ * eqP x b := by
   simp only [eqP, Fin.prod_univ_succ, Fin.cons_zero, Fin.cons_succ]
@@ -98,6 +100,7 @@ theorem cubeSum_succ {m : ℕ} (w : Fin (m + 1) → Option F) (Φ : (Fin (m + 1)
   rw [cubeSum, sum_cube_succ, Fintype.sum_bool, add_comm]
   simp only [cubeSum, eqW_cons, cube_cons, bit_true, bit_false, Finset.mul_sum, mul_assoc]
 
+/-- A cube sum over no variables is `Φ`'s value. -/
 theorem cubeSum_zero (w : Fin 0 → Option F) (Φ : (Fin 0 → F) → F) (x : Fin 0 → F) :
     cubeSum w Φ = Φ x := by
   have hx : ∀ y : Fin 0 → F, y = x := fun y ↦ funext fun i ↦ i.elim0
@@ -155,10 +158,12 @@ theorem mle_add {m : ℕ} (s t : Cube m → F) (x : Fin m → F) :
     mle (fun b ↦ s b + t b) x = mle s x + mle t x := by
   simp only [mle, add_mul, Finset.sum_add_distrib]
 
+/-- `mle` commutes with scaling. -/
 theorem mle_smul {m : ℕ} (a : F) (t : Cube m → F) (x : Fin m → F) :
     mle (fun b ↦ a * t b) x = a * mle t x := by
   simp only [mle, Finset.mul_sum, mul_assoc]
 
+/-- `mle` commutes with subtraction. -/
 theorem mle_sub {m : ℕ} (s t : Cube m → F) (x : Fin m → F) :
     mle (fun b ↦ s b - t b) x = mle s x - mle t x := by
   simp only [mle, sub_mul, Finset.sum_sub_distrib]
@@ -261,6 +266,7 @@ theorem indDeg_eqP {m : ℕ} (b : Cube m) : IndDeg (fun x : Fin m → F ↦ eqP 
     simp only [eval_mul, eval_C, eq1]
     split <;> simp [mul_comm]
 
+/-- A multilinear extension has individual degree `1`. -/
 theorem indDeg_mle {m : ℕ} (t : Cube m → F) : IndDeg (mle t) 1 := by
   have := IndDeg.sum (Finset.univ : Finset (Cube m)) (Φ := fun b x ↦ t b * eqP x b) (d := 1)
     fun b _ ↦ (indDeg_eqP b).const_mul (t b)
