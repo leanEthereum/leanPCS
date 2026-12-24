@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.Assemble.Place
 public import Pi1.Complete.Core.Rel.Assemble.Read
+public import Pi1.Complete.Core.Rel.Assemble.C2
 
 /-!
 # The relations at `t`, assembled
