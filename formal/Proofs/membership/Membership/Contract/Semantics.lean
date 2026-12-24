@@ -95,7 +95,7 @@ theorem mapO_spec {f : Nat → Option Nat} (g : Nat → E) (ks : List Nat)
     (hf : ∀ k ∈ ks, Holds (f k) fun r ↦ V data r = g k) :
     Holds (mapO f ks) fun rs ↦ rs.map (V data) = ks.map g := by
   induction ks with
-  | nil => exact Holds.some rfl
+  | nil => exact Holds.some (by simp)
   | cons k ks ih =>
     unfold mapO
     apply Holds.bind
