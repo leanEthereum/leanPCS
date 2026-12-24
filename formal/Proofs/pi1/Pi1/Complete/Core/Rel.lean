@@ -11,6 +11,7 @@ public import Pi1.Complete.Core.Rel.Values
 public import Pi1.Complete.Core.Rel.AtT
 public import Pi1.Complete.Core.Rel.Heap
 public import Pi1.Complete.Core.Rel.Assemble
+public import Pi1.Complete.Core.Rel.QuotHonest
 
 /-!
 # The relations at `t` on the honest stacks
