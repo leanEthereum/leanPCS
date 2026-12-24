@@ -61,10 +61,14 @@ theorem block_kind {S : Shape} (hg : HeapGood S) {b : Block} (hb : b ∈ S.heap.
     exact List.mem_map.mpr ⟨b, List.mem_filter.mpr ⟨hb, by simp [hL, hu]⟩, by rw [hL]⟩
   refine ⟨fun h ↦ ?_, fun h ↦ ?_, fun t h ↦ ?_⟩
   · have := hmem _ h (by decide)
-    simp [shapeKinds] at this
+    simp only [shapeKinds, List.getD_eq_getElem?_getD, List.cons_append, List.nil_append, List.mem_cons,
+      Prod.mk.injEq, true_and, reduceCtorEq, false_and, List.mem_map, List.mem_range, and_false, exists_const,
+      or_self, or_false] at this
     exact this
   · have := hmem _ h (by decide)
-    simp [shapeKinds] at this
+    simp only [shapeKinds, List.getD_eq_getElem?_getD, List.cons_append, List.nil_append, List.mem_cons,
+      Prod.mk.injEq, reduceCtorEq, false_and, true_and, List.mem_map, List.mem_range, and_false, exists_const,
+      or_false, false_or] at this
     exact this
   · have := hmem _ h (by simp)
     unfold shapeKinds at this

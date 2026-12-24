@@ -43,7 +43,8 @@ theorem tupleSlot_tail {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk1
   have e2 : ∀ ins : Spec.KeccakVm.Instr, (Spec.KeccakVm.encodeSlots ins).getD k 0 = 0 := by
     intro ins
     have hl : (Spec.KeccakVm.entry ins).length = 8 := by cases ins <;> rfl
-    rw [encodeSlots_getD, List.getD_append_right _ _ _ _ (by simp; rw [hl]; omega)]
+    rw [encodeSlots_getD, List.getD_append_right _ _ _ _ (by
+      simp only [List.cons_append, List.nil_append, List.length_cons, Order.add_one_le_iff]; rw [hl]; omega)]
     simp only [List.length_append, hl, List.length_cons, List.length_nil]
     interval_cases k <;> rfl
   unfold tupleSlot

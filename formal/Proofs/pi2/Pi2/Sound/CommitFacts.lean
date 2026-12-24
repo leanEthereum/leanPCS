@@ -598,7 +598,10 @@ theorem length_leafHeads_le (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape
           (shape.n - LeanPcs.minVariables) [] = gs
         intro hlad
         rcases qs with _ | ⟨q, qs⟩ <;> rcases gs with _ | ⟨g, gs⟩ <;>
-          simp [LeanPcs.ladderShape] at hlad
+          simp only [LeanPcs.ladderShape, List.length_cons, List.length_nil, Nat.add_eq_zero_iff,
+            List.length_eq_zero_iff, one_ne_zero, and_false, and_self, false_and, Nat.add_right_cancel_iff,
+            List.zip_cons_cons, List.zipWith_cons_cons, Option.ite_none_right_eq_some, Option.some.injEq,
+            List.cons.injEq, ↓reduceIte, reduceCtorEq] at hlad
         obtain ⟨-, rfl, -⟩ := hlad
         rfl
       obtain ⟨hr, hv⟩ := hfr

@@ -44,8 +44,12 @@ theorem stateLanes_lo (cells : List E) {c : ℕ} (hc : c < 13) :
 
 theorem stateLanes_hi (cells : List E) {c h : ℕ} (hc : c < 13) (hh : (sha3CellLanes c).2 = some h) :
     (stateLanes cells).getD h 0 = (cells.getD c 0).c1 := by
-  have hl : h < 25 := by interval_cases c <;> simp [sha3CellLanes] at hh <;> omega
-  have hlc : laneCell h = (c, 1) := by interval_cases c <;> simp [sha3CellLanes] at hh <;> subst hh <;> decide
+  obtain ⟨hl, hlc⟩ : h < 25 ∧ laneCell h = (c, 1) := by
+    interval_cases c <;>
+      simp only [sha3CellLanes, Nat.ofNat_pos, Nat.one_lt_ofNat, Nat.reduceLT, Nat.lt_add_one, lt_self_iff_false,
+        Nat.succ_ne_self, Nat.reduceEqDiff, ↓reduceIte, mul_zero, mul_one, zero_add, Nat.reduceMul, Nat.reduceAdd,
+        Nat.add_one_sub_one, Option.some.injEq, reduceCtorEq] at hh <;>
+      subst hh <;> decide
   simp only [stateLanes, List.getD_eq_getElem?_getD, List.getElem?_map, Vector.getElem?_toList,
     Vector.getElem?_eq_getElem hl, Option.map_some, Option.getD_some, stateOfCells, Vector.getElem_ofFn, hlc,
     one_ne_zero, ↓reduceIte, Array.getD_eq_getD_getElem?, List.getElem?_toArray]

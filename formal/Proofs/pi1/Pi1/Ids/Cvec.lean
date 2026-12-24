@@ -186,10 +186,7 @@ theorem repr_inj {a b : ℕ} (h : Nat.repr a = Nat.repr b) : a = b := by
   rw [Nat.toNat?_repr, Nat.toNat?_repr] at this
   exact Option.some.inj this
 
-theorem in16 : "in_" ++ Nat.repr 16 = "in_16" := by
-  rw [← String.toList_inj]
-  simp
-  decide +kernel
+theorem in16 : "in_" ++ Nat.repr 16 = "in_16" := by decide +kernel
 
 theorem in_beq_in16 (l : ℕ) : ("in_" ++ Nat.repr l == "in_16") = decide (l = 16) := by
   by_cases h : l = 16

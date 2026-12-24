@@ -116,7 +116,8 @@ theorem linearise_eq (tuple : List KeccakVm.Form) (weights : List E) (sent : Arr
         · simp only [h1]; simp only [addTermE]; split <;> (rename_i hf; simp [hf])
         · simp [h1]
       · rcases h1 : sent[i]?.join with _ | a <;> rcases h2 : sent[j]?.join with _ | b <;> simp only [h1, h2] <;>
-          simp [addTermE] <;> split <;> rename_i hf <;> simp [hf]
+          simp only [add_eq, Array.set!_eq_setIfInBounds, bind_pure_comp, map_pure, addTermE] <;>
+          split <;> rename_i hf <;> simp [hf]
       · simp
 
 theorem arrayFoldlM_congr_pure {α β : Type} (f : β → α → ChannelM m β) (g : β → α → β)

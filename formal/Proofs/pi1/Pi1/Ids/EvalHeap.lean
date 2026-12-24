@@ -483,7 +483,9 @@ theorem treeP_eval : (treeP D.shape c2).eval t = 0 := by
   have hwh := wOf_bang D.shape t hh0
   have eS := ev_heapAt H (((wOf D.shape t).drop 1).take D.shape.heap.h)
     (isPt_of hr hc (tm := term .heap (((wOf D.shape t).drop 1).take D.shape.heap.h) (wOf D.shape t)[1]!)
-      (by simp [treeRel])) (fun l ↦ digitP (l + 1)) (by simp [wOf_length]; unfold nD; omega) fun l hl ↦ by
+      (by simp [treeRel])) (fun l ↦ digitP (l + 1)) (by
+        simp only [List.drop_one, List.length_take, List.length_tail, wOf_length, le_inf_iff, Std.le_refl, true_and]
+        unfold nD; omega) fun l hl ↦ by
     rw [take_getD _ hl, List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD,
       wOf_getD D.shape t (by omega), add_comm]
   have eN := ev_heapAt H (((wOf D.shape t).take D.shape.heap.h).set 0 (((wOf D.shape t).take D.shape.heap.h)[0]! + 1))
