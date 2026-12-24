@@ -722,36 +722,58 @@ section Moves
 
 variable (fb : History → Nat × List Nat)
 
+/-- **A move at ready drivers decides**: a move other than the rows sent keeps the comparison of the
+drivers if it does from agreeing drivers that have neither stopped, nor await rows, nor failed;
+from drivers that have stopped or await rows, the move stops both. -/
+theorem stepLe_of_ready (q : Move Word) (hq : ∀ opened, q ≠ .rows opened) {M r : Nat}
+    {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache} (hinv : HInv M r d d' s c)
+    (h : ∀ (program : VerifierProgram (List E)) (sp sp' : Sponge) (trees trees' : List (Tree × Nat))
+      (front back front' back' : Bytes) (heard : History) (failed' : Bool),
+      HInv M r ⟨program, sp, trees, front, back, heard, false, false, false⟩
+        ⟨program, sp', trees', front', back', heard, false, false, failed'⟩ s c →
+      StepLe M r ((driveLazy lazyOps grindTries fb q).run
+          ⟨program, sp, trees, front, back, heard, false, false, false⟩)
+        ((driveIdeal fb q).run ⟨program, sp', trees', front', back', heard, false, false, failed'⟩)
+        s c) :
+    StepLe M r ((driveLazy lazyOps grindTries fb q).run d) ((driveIdeal fb q).run d') s c := by
+  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
+  obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
+  obtain ⟨hp, ha, hst, hh, -, -⟩ := hinv.agree
+  have hf := hinv.notFailed
+  dsimp only at hp ha hst hh hf
+  subst hp ha hst hh hf
+  cases stopped with
+  | true => cases q <;> exact stepLe_stop hinv rfl rfl
+  | false =>
+    cases awaiting with
+    | true =>
+      cases q <;> first
+        | exact absurd rfl (hq _)
+        | cases program <;> exact stepLe_stop hinv rfl rfl
+    | false => exact h _ _ _ _ _ _ _ _ _ _ _ hinv
+
 /-- **A scalar sent**: absorbed by the driver, read by the ideal driver. -/
 theorem stepLe_send (x : E) {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
     (hinv : HInv M r d d' s c) :
     StepLe M r ((driveLazy lazyOps grindTries fb (.send x)).run d)
       ((driveIdeal fb (.send x)).run d') s c := by
-  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
-  obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
-  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
-  have hf := hinv.notFailed
-  dsimp only at hp ha hst hh hg ht hf
-  subst hp ha hst hh hf
-  cases stopped with
-  | true => exact stepLe_stop hinv rfl rfl
-  | false =>
-    cases awaiting with
-    | true => cases program <;> exact stepLe_stop hinv rfl rfl
-    | false =>
-      cases program with
-      | read k =>
-        have hmv : ∀ y, MovesOk (k y) := Or.resolve_left hinv.moves Bool.false_ne_true
-        have hbd : 1 ≤ r ∧ ∀ y, Calls.PCost lazyCosts (fun _ ↦ True) (k y) (r - 1) :=
-          Or.resolve_left hinv.budget Bool.false_ne_true
-        rw [driveLazy_send]
-        show StepLe M r _ (pure ((), LazyDriver.hear
-          ⟨k x, sp', trees', front', back', heard, false, false, failed'⟩ (.send x) ())) s c
-        exact stepLe_absorb hinv.sz hinv.fresh hinv.pending hbd.1 x dsObserve
-          fun sp₁ s' c' hsz hfr hlen hgr ↦ stepLe_pure
-            ⟨⟨rfl, rfl, rfl, rfl, hgr.trans hg, ht⟩, rfl, hlen, hsz, hfr, Or.inr (hmv x),
-              Or.inr (hbd.2 x)⟩ le_rfl
-      | _ => exact stepLe_stop hinv rfl rfl
+  refine stepLe_of_ready fb (.send x) (fun _ h ↦ nomatch h) hinv
+    fun program sp sp' trees trees' front back front' back' heard failed' hinv ↦ ?_
+  obtain ⟨-, -, -, -, hg, ht⟩ := hinv.agree
+  dsimp only at hg ht
+  cases program with
+  | read k =>
+    have hmv : ∀ y, MovesOk (k y) := Or.resolve_left hinv.moves Bool.false_ne_true
+    have hbd : 1 ≤ r ∧ ∀ y, Calls.PCost lazyCosts (fun _ ↦ True) (k y) (r - 1) :=
+      Or.resolve_left hinv.budget Bool.false_ne_true
+    rw [driveLazy_send]
+    show StepLe M r _ (pure ((), LazyDriver.hear
+      ⟨k x, sp', trees', front', back', heard, false, false, failed'⟩ (.send x) ())) s c
+    exact stepLe_absorb hinv.sz hinv.fresh hinv.pending hbd.1 x dsObserve
+      fun sp₁ s' c' hsz hfr hlen hgr ↦ stepLe_pure
+        ⟨⟨rfl, rfl, rfl, rfl, hgr.trans hg, ht⟩, rfl, hlen, hsz, hfr, Or.inr (hmv x),
+          Or.inr (hbd.2 x)⟩ le_rfl
+  | _ => exact stepLe_stop hinv rfl rfl
 
 /-- **A challenge asked**: squeezed by the driver, drawn by the ideal driver, or for both the
 challenge that a proof of work left. -/
@@ -759,45 +781,38 @@ theorem stepLe_sample {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c :
     (hinv : HInv M r d d' s c) :
     StepLe M r ((driveLazy lazyOps grindTries fb .sample).run d)
       ((driveIdeal fb .sample).run d') s c := by
-  obtain ⟨program, ⟨state, pending, ground⟩, trees, front, back, heard, awaiting, stopped,
-    failed⟩ := d
-  obtain ⟨program', ⟨state', pending', ground'⟩, trees', front', back', heard', awaiting',
-    stopped', failed'⟩ := d'
-  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
-  have hf := hinv.notFailed
-  dsimp only at hp ha hst hh hg ht hf
-  subst hp ha hst hh hf hg
-  cases stopped with
-  | true => exact stepLe_stop hinv rfl rfl
-  | false =>
-    cases awaiting with
-    | true => cases program <;> exact stepLe_stop hinv rfl rfl
-    | false =>
-      cases program with
-      | sample k =>
-        have hmv : ∀ y, MovesOk (k y) := Or.resolve_left hinv.moves Bool.false_ne_true
-        have hbd : 1 ≤ r ∧ ∀ y, Calls.PCost lazyCosts (fun _ ↦ True) (k y) (r - 1) :=
-          Or.resolve_left hinv.budget Bool.false_ne_true
-        rw [driveLazy_sample]
-        cases ground with
-        | some c₀ =>
-          show StepLe M r (pure (c₀, LazyDriver.hear
-              ⟨k c₀, ⟨state, pending, none⟩, trees, front, back, heard, false, false, false⟩
-              .sample c₀))
-            (pure (c₀, LazyDriver.hear
-              ⟨k c₀, ⟨state', pending', none⟩, trees', front', back', heard, false, false,
-                failed'⟩ .sample c₀)) s c
-          exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, rfl, ht⟩, rfl, hinv.pending, hinv.sz,
-            hinv.fresh, Or.inr (hmv c₀), Or.inr (hbd.2 c₀)⟩ (herr_mono (by omega) (by omega))
-        | none =>
-          simp only [squeeze, bind_assoc, pure_bind]
-          show StepLe M r _ (($ᵗ E) >>= fun ch ↦ pure (ch, LazyDriver.hear
-            ⟨k ch, ⟨state', pending', none⟩, trees', front', back', heard, false, false,
-              failed'⟩ .sample ch)) s c
-          exact stepLe_duplex hinv.sz hinv.fresh.freshF_duplexInput hbd.1 fun u s' c' hpost ↦
-            stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, rfl, ht⟩, rfl, Nat.zero_le _, hpost.sz,
-              hpost.freshAll', Or.inr (hmv _), Or.inr (hbd.2 _)⟩ le_rfl
-      | _ => exact stepLe_stop hinv rfl rfl
+  refine stepLe_of_ready fb .sample (fun _ h ↦ nomatch h) hinv
+    fun program sp sp' trees trees' front back front' back' heard failed' hinv ↦ ?_
+  obtain ⟨state, pending, ground⟩ := sp
+  obtain ⟨state', pending', ground'⟩ := sp'
+  obtain ⟨-, -, -, -, hg, ht⟩ := hinv.agree
+  dsimp only at hg ht
+  subst hg
+  cases program with
+  | sample k =>
+    have hmv : ∀ y, MovesOk (k y) := Or.resolve_left hinv.moves Bool.false_ne_true
+    have hbd : 1 ≤ r ∧ ∀ y, Calls.PCost lazyCosts (fun _ ↦ True) (k y) (r - 1) :=
+      Or.resolve_left hinv.budget Bool.false_ne_true
+    rw [driveLazy_sample]
+    cases ground with
+    | some c₀ =>
+      show StepLe M r (pure (c₀, LazyDriver.hear
+          ⟨k c₀, ⟨state, pending, none⟩, trees, front, back, heard, false, false, false⟩
+          .sample c₀))
+        (pure (c₀, LazyDriver.hear
+          ⟨k c₀, ⟨state', pending', none⟩, trees', front', back', heard, false, false,
+            failed'⟩ .sample c₀)) s c
+      exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, rfl, ht⟩, rfl, hinv.pending, hinv.sz,
+        hinv.fresh, Or.inr (hmv c₀), Or.inr (hbd.2 c₀)⟩ (herr_mono (by omega) (by omega))
+    | none =>
+      simp only [squeeze, bind_assoc, pure_bind]
+      show StepLe M r _ (($ᵗ E) >>= fun ch ↦ pure (ch, LazyDriver.hear
+        ⟨k ch, ⟨state', pending', none⟩, trees', front', back', heard, false, false,
+          failed'⟩ .sample ch)) s c
+      exact stepLe_duplex hinv.sz hinv.fresh.freshF_duplexInput hbd.1 fun u s' c' hpost ↦
+        stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, rfl, ht⟩, rfl, Nat.zero_le _, hpost.sz,
+          hpost.freshAll', Or.inr (hmv _), Or.inr (hbd.2 _)⟩ le_rfl
+  | _ => exact stepLe_stop hinv rfl rfl
 
 /-- **A matrix committed**: its tree built and its root absorbed by the driver, its height kept
 by the ideal driver. -/
@@ -805,84 +820,68 @@ theorem stepLe_commit (word : Word) {M r : Nat} {d d' : LazyDriver (List E)} {s 
     {c : RomCache} (hinv : HInv M r d d' s c) :
     StepLe M r ((driveLazy lazyOps grindTries fb (.commit word)).run d)
       ((driveIdeal fb (.commit word)).run d') s c := by
-  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
-  obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
-  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
-  have hf := hinv.notFailed
-  dsimp only at hp ha hst hh hg ht hf
-  subst hp ha hst hh hf
-  cases stopped with
-  | true => exact stepLe_stop hinv rfl rfl
-  | false =>
-    cases awaiting with
-    | true => cases program <;> exact stepLe_stop hinv rfl rfl
-    | false =>
-      cases program with
-      | commit height width row k =>
-        have hmv : True ∧ MovesOk k := Or.resolve_left hinv.moves Bool.false_ne_true
-        have hbd : height ≤ lazyCosts.height ∧ row ≤ width ∧ width ≤ lazyCosts.width ∧
-            lazyCosts.commit height ≤ r ∧
-              Calls.PCost lazyCosts (fun _ ↦ True) k (r - lazyCosts.commit height) :=
-          Or.resolve_left hinv.budget Bool.false_ne_true
-        have hc2 : 2 ≤ lazyCosts.commit height := by
-          show 2 ≤ 2 ^ height * 2 + 2
-          omega
-        have hcr := hbd.2.2.2.1
-        rw [driveLazy_commit]
-        show StepLe M r _ (pure ((), LazyDriver.hear
-          ⟨k, sp', trees' ++ [((⟨height, word, #[]⟩ : Tree), row)], front', back', heard, false,
-            false, failed'⟩ (.commit word) ())) s c
-        refine stepLe_bind_piFree (buildTreeH_permCost height word) fun tree htree c₁ hc₁ ↦ ?_
-        have hth := height_of_mem_support_buildTreeH height word tree htree
-        have hheights : (trees ++ [(tree, row)]).map (·.1.height) =
-            (trees' ++ [((⟨height, word, #[]⟩ : Tree), row)]).map (·.1.height) := by
-          rw [List.map_append, List.map_append, ht]
-          exact congrArg (fun h ↦ trees'.map (·.1.height) ++ [h]) hth
-        refine stepLe_absorb (hinv.sz.sameF hc₁) (hinv.fresh.sameF hc₁) hinv.pending
-          (by omega) _ _ fun sp₀ s₁ c₂ hsz₁ hfr₁ hlen₁ hgr₁ ↦ ?_
-        refine stepLe_absorb hsz₁ hfr₁ hlen₁ (by omega) _ _
-          fun sp₁ s₂ c₃ hsz₂ hfr₂ hlen₂ hgr₂ ↦ ?_
-        exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, (hgr₂.trans hgr₁).trans hg, hheights⟩, rfl,
-          hlen₂, hsz₂, hfr₂, Or.inr hmv.2,
-          Or.inr (hbd.2.2.2.2.mono (fun _ h ↦ h) (by omega))⟩ le_rfl
-      | _ => exact stepLe_stop hinv rfl rfl
+  refine stepLe_of_ready fb (.commit word) (fun _ h ↦ nomatch h) hinv
+    fun program sp sp' trees trees' front back front' back' heard failed' hinv ↦ ?_
+  obtain ⟨-, -, -, -, hg, ht⟩ := hinv.agree
+  dsimp only at hg ht
+  cases program with
+  | commit height width row k =>
+    have hmv : True ∧ MovesOk k := Or.resolve_left hinv.moves Bool.false_ne_true
+    have hbd : height ≤ lazyCosts.height ∧ row ≤ width ∧ width ≤ lazyCosts.width ∧
+        lazyCosts.commit height ≤ r ∧
+          Calls.PCost lazyCosts (fun _ ↦ True) k (r - lazyCosts.commit height) :=
+      Or.resolve_left hinv.budget Bool.false_ne_true
+    have hc2 : 2 ≤ lazyCosts.commit height := by
+      show 2 ≤ 2 ^ height * 2 + 2
+      omega
+    have hcr := hbd.2.2.2.1
+    rw [driveLazy_commit]
+    show StepLe M r _ (pure ((), LazyDriver.hear
+      ⟨k, sp', trees' ++ [((⟨height, word, #[]⟩ : Tree), row)], front', back', heard, false,
+        false, failed'⟩ (.commit word) ())) s c
+    refine stepLe_bind_piFree (buildTreeH_permCost height word) fun tree htree c₁ hc₁ ↦ ?_
+    have hth := height_of_mem_support_buildTreeH height word tree htree
+    have hheights : (trees ++ [(tree, row)]).map (·.1.height) =
+        (trees' ++ [((⟨height, word, #[]⟩ : Tree), row)]).map (·.1.height) := by
+      rw [List.map_append, List.map_append, ht]
+      exact congrArg (fun h ↦ trees'.map (·.1.height) ++ [h]) hth
+    refine stepLe_absorb (hinv.sz.sameF hc₁) (hinv.fresh.sameF hc₁) hinv.pending
+      (by omega) _ _ fun sp₀ s₁ c₂ hsz₁ hfr₁ hlen₁ hgr₁ ↦ ?_
+    refine stepLe_absorb hsz₁ hfr₁ hlen₁ (by omega) _ _
+      fun sp₁ s₂ c₃ hsz₂ hfr₂ hlen₂ hgr₂ ↦ ?_
+    exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, (hgr₂.trans hgr₁).trans hg, hheights⟩, rfl,
+      hlen₂, hsz₂, hfr₂, Or.inr hmv.2,
+      Or.inr (hbd.2.2.2.2.mono (fun _ h ↦ h) (by omega))⟩ le_rfl
+  | _ => exact stepLe_stop hinv rfl rfl
 
 /-- **An opening asked**: the positions named, by both drivers alike. -/
 theorem stepLe_query {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
     (hinv : HInv M r d d' s c) :
     StepLe M r ((driveLazy lazyOps grindTries fb .query).run d)
       ((driveIdeal fb .query).run d') s c := by
-  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
-  obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
-  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
-  have hf := hinv.notFailed
-  dsimp only at hp ha hst hh hg ht hf
-  subst hp ha hst hh hf
-  cases stopped with
-  | true => exact stepLe_stop hinv rfl rfl
-  | false =>
-    cases awaiting with
-    | true => cases program <;> exact stepLe_stop hinv rfl rfl
-    | false =>
-      cases program with
-      | query i ps k =>
-        cases htr : trees[i]? with
-        | none =>
-          rw [driveLazy_query_none _ _ i ps k sp trees front back heard htr,
-            driveIdeal_query_none fb i ps k sp' trees' front' back' heard failed'
-              ((getElem?_of_heights ht i).1 htr)]
-          exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
-            hinv.fresh, Or.inl rfl, Or.inl rfl⟩ le_rfl
-        | some tr =>
-          obtain ⟨tree, row⟩ := tr
-          obtain ⟨⟨tree', row'⟩, htr', hh'⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
-          have hh'' : tree'.height = tree.height := hh'
-          rw [driveLazy_query_some _ _ i ps k sp trees front back heard tree row htr,
-            driveIdeal_query_some fb i ps k sp' trees' front' back' heard failed' tree' row'
-              htr', hh'']
-          exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
-            hinv.fresh, hinv.moves, hinv.budget⟩ le_rfl
-      | _ => exact stepLe_stop hinv rfl rfl
+  refine stepLe_of_ready fb .query (fun _ h ↦ nomatch h) hinv
+    fun program sp sp' trees trees' front back front' back' heard failed' hinv ↦ ?_
+  obtain ⟨-, -, -, -, hg, ht⟩ := hinv.agree
+  dsimp only at hg ht
+  cases program with
+  | query i ps k =>
+    cases htr : trees[i]? with
+    | none =>
+      rw [driveLazy_query_none _ _ i ps k sp trees front back heard htr,
+        driveIdeal_query_none fb i ps k sp' trees' front' back' heard failed'
+          ((getElem?_of_heights ht i).1 htr)]
+      exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
+        hinv.fresh, Or.inl rfl, Or.inl rfl⟩ le_rfl
+    | some tr =>
+      obtain ⟨tree, row⟩ := tr
+      obtain ⟨⟨tree', row'⟩, htr', hh'⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
+      have hh'' : tree'.height = tree.height := hh'
+      rw [driveLazy_query_some _ _ i ps k sp trees front back heard tree row htr,
+        driveIdeal_query_some fb i ps k sp' trees' front' back' heard failed' tree' row'
+          htr', hh'']
+      exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
+        hinv.fresh, hinv.moves, hinv.budget⟩ le_rfl
+  | _ => exact stepLe_stop hinv rfl rfl
 
 /-- **The rows of an opening sent**: the leaves programmed by the driver, the program going on
 for both. -/
@@ -1322,35 +1321,27 @@ theorem stepLe_grind {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : 
     (hinv : HInv M r d d' s c) :
     StepLe M r ((driveLazy lazyOps grindTries fb .grind).run d)
       ((driveIdeal fb .grind).run d') s c := by
-  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
-  obtain ⟨program', ⟨state', pending', ground'⟩, trees', front', back', heard', awaiting',
-    stopped', failed'⟩ := d'
-  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
-  have hf := hinv.notFailed
-  dsimp only at hp ha hst hh hg ht hf
-  subst hp ha hst hh hf
-  cases stopped with
-  | true => exact stepLe_stop hinv rfl rfl
-  | false =>
-    cases awaiting with
-    | true => cases program <;> exact stepLe_stop hinv rfl rfl
-    | false =>
-      cases program with
-      | grind bits k =>
-        obtain ⟨hb17, -, hmk⟩ := Or.resolve_left hinv.moves Bool.false_ne_true
-        have hbd : 2 * grindTries + 2 ≤ r ∧
-            Calls.PCost lazyCosts (fun _ ↦ True) k (r - (2 * grindTries + 2)) :=
-          Or.resolve_left hinv.budget Bool.false_ne_true
-        rw [driveLazy_grind]
-        show StepLe M r _ (($ᵗ E) >>= fun ch ↦ pure ((), LazyDriver.hear
-          ⟨k, ⟨state', pending', some ch⟩, trees', front', back', heard, false, false, failed'⟩
-          .grind ())) s c
-        refine stepLe_search bits hb17 hinv.sz hinv.fresh hinv.pending hbd.1
-          fun x u s' c' hsz hfa hrun ↦ ?_
-        exact stepLe_bind_of_run hrun (stepLe_pure
-          ⟨⟨rfl, rfl, rfl, rfl, rfl, ht⟩, rfl, Nat.zero_le _, hsz, hfa, Or.inr hmk,
-            Or.inr hbd.2⟩ le_rfl)
-      | _ => exact stepLe_stop hinv rfl rfl
+  refine stepLe_of_ready fb .grind (fun _ h ↦ nomatch h) hinv
+    fun program sp sp' trees trees' front back front' back' heard failed' hinv ↦ ?_
+  obtain ⟨state', pending', ground'⟩ := sp'
+  obtain ⟨-, -, -, -, hg, ht⟩ := hinv.agree
+  dsimp only at hg ht
+  cases program with
+  | grind bits k =>
+    obtain ⟨hb17, -, hmk⟩ := Or.resolve_left hinv.moves Bool.false_ne_true
+    have hbd : 2 * grindTries + 2 ≤ r ∧
+        Calls.PCost lazyCosts (fun _ ↦ True) k (r - (2 * grindTries + 2)) :=
+      Or.resolve_left hinv.budget Bool.false_ne_true
+    rw [driveLazy_grind]
+    show StepLe M r _ (($ᵗ E) >>= fun ch ↦ pure ((), LazyDriver.hear
+      ⟨k, ⟨state', pending', some ch⟩, trees', front', back', heard, false, false, failed'⟩
+      .grind ())) s c
+    refine stepLe_search bits hb17 hinv.sz hinv.fresh hinv.pending hbd.1
+      fun x u s' c' hsz hfa hrun ↦ ?_
+    exact stepLe_bind_of_run hrun (stepLe_pure
+      ⟨⟨rfl, rfl, rfl, rfl, rfl, ht⟩, rfl, Nat.zero_le _, hsz, hfa, Or.inr hmk,
+        Or.inr hbd.2⟩ le_rfl)
+  | _ => exact stepLe_stop hinv rfl rfl
 
 /-- **A move of the script**, by the driver in the oracles against the ideal driver. -/
 theorem stepLe_move (q : Move Word) {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim}
@@ -1407,6 +1398,49 @@ theorem driverLeIdeal : DriverLeIdeal :=
 
 /-! ## The opening -/
 
+/-- **The opening's program keeps the verifier's moves and budget**: on an admitted layout, the
+verification on the zero-knowledge ladder, ended at the first fold challenge of level `0` in `K`,
+grinds within `queryGrindingBits` and costs at most a sample and the levels' costs; the ladder is
+crude (`Calls.Crude`). -/
+theorem opening_moves_cost {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
+    {first : Level} {rest' : List Level} (hl : ladder (n + 2) logInvRate = some (first :: rest'))
+    (pt : List E) (v : E) (z : List E) (o : E) :
+    LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True (fun _ ↦ True)
+        (fun _ ↦ False) (stopInK 1 Whir.initialFold (verifyWhir (first :: rest') (n + 2) pt v z o)) ∧
+      Calls.PCost lazyCosts (fun _ ↦ True)
+        (stopInK 1 Whir.initialFold (verifyWhir (first :: rest') (n + 2) pt v z o))
+        (lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts) ∧
+      Calls.Crude (first :: rest') := by
+  have hq : ∀ level ∈ first :: rest',
+      level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Whir.queryGrindingBits := by
+    obtain ⟨f2, r2, hl2, -, -, -, hq2⟩ := LeanPcs.Complete.exists_ladder hvalid.zk.1
+    have e : some (first :: rest') = some (f2 :: r2) := hl.symm.trans hl2
+    injection e with e
+    rw [e]
+    exact hq2
+  have hcr : Calls.Crude (first :: rest') := by
+    obtain ⟨f3, r3, hl3, hcr3⟩ := Calls.ladder_crude hvalid.zk.1
+    have e : some (first :: rest') = some (f3 :: r3) := hl.symm.trans hl3
+    injection e with e
+    rw [e]
+    exact hcr3
+  have hn : n + 2 ≤ 32 := by
+    have := hvalid.zk.1.2.1
+    unfold LeanPcs.maxVariables at this
+    exact this
+  refine ⟨moves_stopInK _ 1 Whir.initialFold
+    (LeanPcs.Complete.moves_verifyWhir (B := Whir.queryGrindingBits) le_rfl
+      (first :: rest') hq (n + 2) pt v z o), Calls.pCost_stopInK _ 1 Whir.initialFold _ ?_, hcr⟩
+  refine Calls.verifyWhir_cost (c := lazyCosts) ?_ (fun _ _ _ ↦ le_rfl) le_rfl
+    (first :: rest') _ _ _ _ _ hn (fun l hm ↦ ⟨(hcr.2 l hm).1, (hcr.2 l hm).2.1⟩)
+    (fun l hm ↦ ?_)
+  · intro a b hab
+    exact Nat.add_le_add_right (Nat.mul_le_mul_right _
+      (Nat.pow_le_pow_right (by norm_num) hab)) 2
+  · have := (hcr.2 l (List.mem_of_mem_tail hm)).2.2
+    show _ ≤ 54
+    omega
+
 /-- **The opening's run against the ideal driver's**: the program, ended at the first fold
 challenge of level `0` in `K`, keeps its moves and its budget. -/
 theorem opening_le_idealDriver {choice : EnvChoice}
@@ -1430,40 +1464,8 @@ theorem opening_le_idealDriver {choice : EnvChoice}
   obtain ⟨first, rest', hl, hfold, -⟩ := ladder_zkValid hvalid.zk
   have hl' : zkLevels choice.n choice.logInvRate = first :: rest' := by
     simp only [zkLevels, hl, Option.getD_some]
-  -- the levels' proofs of work and budget
-  have hq : ∀ level ∈ first :: rest',
-      level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Whir.queryGrindingBits := by
-    obtain ⟨f2, r2, hl2, -, -, -, hq2⟩ := LeanPcs.Complete.exists_ladder hvalid.zk.1
-    have e : some (first :: rest') = some (f2 :: r2) := hl.symm.trans hl2
-    injection e with e
-    rw [e]
-    exact hq2
-  have hcr : Calls.Crude (first :: rest') := by
-    obtain ⟨f3, r3, hl3, hcr3⟩ := Calls.ladder_crude hvalid.zk.1
-    have e : some (first :: rest') = some (f3 :: r3) := hl.symm.trans hl3
-    injection e with e
-    rw [e]
-    exact hcr3
-  have hn : choice.n + 2 ≤ 32 := by
-    have := hvalid.zk.1.2.1
-    unfold LeanPcs.maxVariables at this
-    exact this
-  have hM := moves_stopInK _ 1 Whir.initialFold
-    (LeanPcs.Complete.moves_verifyWhir (B := Whir.queryGrindingBits) le_rfl
-      (first :: rest') hq (choice.n + 2) (ZkLayout.point p).toList v z commitment.oodValue)
-  have hC0 : Calls.PCost lazyCosts (fun _ ↦ True)
-      (verifyWhir (first :: rest') (choice.n + 2) (ZkLayout.point p).toList v z commitment.oodValue)
-      (lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts) := by
-    refine Calls.verifyWhir_cost (c := lazyCosts) ?_ (fun _ _ _ ↦ le_rfl) le_rfl
-      (first :: rest') _ _ _ _ _ hn (fun l hm ↦ ⟨(hcr.2 l hm).1, (hcr.2 l hm).2.1⟩)
-      (fun l hm ↦ ?_)
-    · intro a b hab
-      exact Nat.add_le_add_right (Nat.mul_le_mul_right _
-        (Nat.pow_le_pow_right (by norm_num) hab)) 2
-    · have := (hcr.2 l (List.mem_of_mem_tail hm)).2.2
-      show _ ≤ 54
-      omega
-  have hC := Calls.pCost_stopInK _ 1 Whir.initialFold _ hC0
+  obtain ⟨hM, hC, hcr⟩ := opening_moves_cost hvalid hl (ZkLayout.point p).toList v z
+    commitment.oodValue
   -- the script and the program after the batching challenge: a scalar sent, a scalar read
   obtain ⟨k, hk⟩ := tableMoves_eq_sample_send (logInvRate := choice.logInvRate) first rest'
     hfold (ZkLayout.point p).toList z table
