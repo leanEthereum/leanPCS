@@ -80,6 +80,10 @@ theorem portsKindOk_spec {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Gr
 
 /-! ## At a deployment -/
 
+theorem planAt_eq (fold : Fold) (pi1Shape : Spec.Pi1.Shape) (programIv : Bytes) (s : LeanPcs.Commitment) :
+    planAt fold pi1Shape programIv s =
+      planOf fold.rows (Spec.Pi1.record pi1Shape s) (Spec.Pi1.contractIv pi1Shape programIv s) := rfl
+
 theorem planOf_layout (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Bytes) :
     (planOf rows graph iv).layout = compileLayout rows graph iv := rfl
 
@@ -219,6 +223,75 @@ theorem satAll_honest (hacc : acceptsCheck rows graph iv = true)
 
 end At
 
+/-! ## `WitnessFacts` -/
+
+/-- **The witness's facts at a deployment and a setup commitment where the check holds.** -/
+theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment} (hc : witnessCheck d s = true)
+    {P S : Bytes} {claims : List Bytes} (hP : P.length = 32)
+    (hrun : (Spec.Pi1.record d.pi1Shape s).run (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s) P S =
+      some claims) :
+    let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
+    let w := plan.witness (plan.words P S)
+    plan.layout.calls = [] ∧ plan.reads w = (claims.map Spec.Frame.claimHash).flatten ∧
+      Holds (adapt plan.layout) w (scalarsOf (VerifierSpec.of (adapt plan.layout)) P (plan.reads w)) := by
+  unfold witnessCheck at hc
+  obtain ⟨hsc, hpc⟩ := (Bool.and_eq_true _ _).mp hc
+  obtain ⟨hacc, hlay⟩ := (Bool.and_eq_true _ _).mp hsc
+  have hl := layoutFacts_of hlay
+  have hf := planFacts_of hpc
+  rw [planAt_eq] at hf
+  dsimp only
+  rw [planAt_eq]
+  have h3 : claims.length = 3 := by rw [run_length hrun, hl.graphCalls]
+  have hreads := reads_honest hacc hf hl hP hrun
+  refine ⟨by rw [planOf_layout]; exact hl.calls, hreads, ?_, ?_⟩
+  · rw [adapt_logN, witness_size]
+  · rw [hreads, adapt_logN, planOf_layout]
+    simp only [adapt_sigma]
+    match claims, h3, hrun with
+    | [c0, c1, c2], _, hrun =>
+      have e : ([c0, c1, c2].map Spec.Frame.claimHash).flatten =
+          Spec.Frame.claimHash c0 ++ Spec.Frame.claimHash c1 ++ Spec.Frame.claimHash c2 := by simp
+      rw [e, scalarsOf_hashes hl.reads P (claimHash_length _) (claimHash_length _) (claimHash_length _)]
+      have hs := satisfies_of_satAll (satAll_honest hacc hf hl hP hrun)
+      simp only [List.map_cons, List.map_nil] at hs
+      exact hs
+
+/-- **The witness's facts at D8t's deployments** (`Pi2.Complete.WitnessFacts .values`), from the check at every π1
+setup commitment. -/
+theorem witnessFacts_of (h : ∀ d ∈ Security.Recursion.deployments .values, ∀ s, witnessCheck d s = true) :
+    WitnessFacts .values :=
+  fun d hd s _ _ _ hP hrun ↦ witnessFacts_at (h d hd s) hP hrun
+
+/-- **The check is uniform in π1's setup commitment** (not proved, as `Pi2.Sound.SetupUniform`): at each deployment,
+its value at every setup commitment is its value at the deployed one. -/
+def WitnessUniform : Prop :=
+  ∀ p ∈ Pi2.Sound.deployedSetups .values, ∀ s, witnessCheck p.1 s = witnessCheck p.1 p.2
+
+/-- **The witness's facts at D8t's deployments**, from the uniformity and the check evaluated at the deployed setup
+commitments (`lake exe pi2-witness-check`). -/
+theorem witnessFacts (hu : WitnessUniform)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups .values, witnessCheck p.1 p.2 = true) : WitnessFacts .values := by
+  refine witnessFacts_of fun d hd s ↦ ?_
+  rcases List.mem_cons.mp hd with rfl | hd
+  · exact (hu _ List.mem_cons_self s).trans (he _ List.mem_cons_self)
+  · rcases List.mem_singleton.mp hd with rfl
+    have hm : (Spec.Recursion.bench8 .values, Spec.Pi1.Data.setupBench8) ∈ Pi2.Sound.deployedSetups .values := by
+      simp [Pi2.Sound.deployedSetups]
+    exact (hu _ hm s).trans (he _ hm)
+
 end Pi2.Complete
 
 end
+
+/-- info: 'Pi2.Complete.satAll_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Complete.satAll_honest
+
+/-- info: 'Pi2.Complete.reads_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Complete.reads_honest
+
+/-- info: 'Pi2.Complete.witnessFacts_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Complete.witnessFacts_of
+
+/-- info: 'Pi2.Complete.witnessFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi2.Complete.witnessFacts
