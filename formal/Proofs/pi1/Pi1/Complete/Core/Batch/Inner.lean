@@ -9,6 +9,7 @@ public import Pi1.Complete.Core.Batch.Inner.Finish
 public import Pi1.Complete.Core.Batch.Inner.Compose
 public import Pi1.Complete.Core.Batch.Inner.Slot
 public import Pi1.Complete.Core.Batch.Inner.End
+public import Pi1.Complete.Core.Batch.Inner.Layout
 
 /-!
 # The batch's target from the relations, and the verifier's end
@@ -21,6 +22,8 @@ public import Pi1.Complete.Core.Batch.Inner.End
 * `Inner/Mle.lean`: `mleB` (the Rust's `eval_k`) is the table's fold, `Σ_u eq(w, u) b_u` (`mleB_eq_sum`).
 * `Inner/Term.lean`: **`termInner_column`**: a column term's weight against the stack is the column's value at its
   twisted point (`Core.columnAt`), for aligned blocks (`ColBlocks`).
+* `Inner/Layout.lean`: **`colBlocks_new`**: every column listed once in `StackLayout.new`'s columns is aligned
+  blocks (`ColBlocks`).
 * `Inner/Slot.lean`: **`termInner_slot`**, `termReads_slot`: a `q_flock` slot term's, the slot's multilinear extension
   (`Core.slotAt`).
 * `Inner/Compose.lean`: **`inner_of_reads`**, **`inner_of_combined`**: a combined claim holds when every relation is
