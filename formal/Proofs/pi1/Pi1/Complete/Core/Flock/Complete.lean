@@ -154,20 +154,19 @@ theorem wrun_zerocheckProve (κ : Nat) (c' : E) (words : Array UInt64) (c c1 c4 
     wrun (zerocheckProve (pg g) (keccakR1csLogSize + κ) c' words) c =
       ((p2.1, W.1.1, W.1.2.1, W.1.2.2.1, W.1.2.2.2), c4) := by
   rw [zerocheckProve_eq, logN_sub, wrun_bind, wrun_sendAll, ← hc1]
-  try dsimp only
+  dsimp only
   rw [wrun_bind, wrun_sampleW, ← hp2]
-  try dsimp only
   rw [wrun_bind, ← hW]
-  try dsimp only
   rw [wrun_bind, wrun_send, wrun_bind, wrun_send, wrun_pure, write_write, hc4]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
 
+set_option linter.unusedTactic false in
 /-- **The prover's lincheck, run** from a channel `c4`: `α` (`p5`), the rounds (`L`), the slices written. -/
 theorem wrun_lincheckProve (zSkip : E) (chi : List E) (words : Array UInt64) (c4 : KeccakChannel)
     (p5 : E × KeccakChannel) (L : (List E × Array E) × KeccakChannel)
     (hp5 : p5 = Id.run (c4.sampleWith (pg g)))
     (hL : L = wrun (linRounds (pg g) (Keccak.logSize - packing) [] (columnMarginal p5.1 (rowWeights zSkip chi))
-      (zFold words (eqTable (chiRest chi)))) p5.2) :
+      (zFold words (FlockProver.eqTable (chiRest chi)))) p5.2) :
     wrun (lincheckProve (pg g) zSkip chi words) c4 =
       ((L.1.1.reverse ++ chiRest chi, L.1.2.toList), L.2.write (L.1.2.toList.flatMap scalarBytes)) := by
   rw [lincheckProve_eq, wrun_bind, wrun_sampleW, ← hp5]
@@ -176,6 +175,7 @@ theorem wrun_lincheckProve (zSkip : E) (chi : List E) (words : Array UInt64) (c4
   try dsimp only
   rw [wrun_bind, wrun_sendAll, wrun_pure]
 
+set_option linter.unusedTactic false in
 /-- **The prover's Flock, run** from a channel `c`: its zerocheck (`wrun_zerocheckProve`), then its lincheck
 (`wrun_lincheckProve`). -/
 theorem wrun_flockProve (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
@@ -190,7 +190,7 @@ theorem wrun_flockProve (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
     (hc4 : c4 = W.2.write ([W.1.2.1, W.1.2.2.1].flatMap scalarBytes))
     (hp5 : p5 = Id.run (c4.sampleWith (pg g)))
     (hL : L = wrun (linRounds (pg g) (Keccak.logSize - packing) [] (columnMarginal p5.1 (rowWeights p2.1 W.1.1))
-      (zFold (z.map (·.lane)) (eqTable (chiRest W.1.1)))) p5.2) :
+      (zFold (z.map (·.lane)) (FlockProver.eqTable (chiRest W.1.1)))) p5.2) :
     wrun (flockProve (pg g) (keccakR1csLogSize + κ) c' z) c =
       (some (L.1.1.reverse ++ chiRest W.1.1, L.1.2.toList), L.2.write (L.1.2.toList.flatMap scalarBytes)) := by
   have hif : ¬ (z.size ≠ 2 ^ (keccakR1csLogSize + κ - packing) ∨ keccakR1csLogSize + κ < Keccak.logSize + 3) := by
@@ -232,7 +232,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   obtain ⟨c4, hc4⟩ : ∃ c4, c4 = W.2.write ([W.1.2.1, W.1.2.2.1].flatMap scalarBytes) := ⟨_, rfl⟩
   obtain ⟨p5, hp5⟩ : ∃ p5, p5 = Id.run (c4.sampleWith (pg g)) := ⟨_, rfl⟩
   obtain ⟨U, hU⟩ : ∃ u, u = columnMarginal p5.1 (rowWeights p2.1 W.1.1) := ⟨_, rfl⟩
-  obtain ⟨V, hV⟩ : ∃ v, v = zFold words (eqTable (chiRest W.1.1)) := ⟨_, rfl⟩
+  obtain ⟨V, hV⟩ : ∃ v, v = zFold words (FlockProver.eqTable (chiRest W.1.1)) := ⟨_, rfl⟩
   obtain ⟨L, hL'⟩ : ∃ l, l = wrun (linRounds (pg g) (Keccak.logSize - packing) [] U V) p5.2 := ⟨_, rfl⟩
   have hrun := wrun_flockProve g κ hκ c' z hz c c1 c4 p2 p5 W L (by rw [hc1, hA, hB, hw]) hp2
     (by rw [hW, hA, hB, hw]) hc4 hp5 (by rw [hL', hU, hV, hw])
