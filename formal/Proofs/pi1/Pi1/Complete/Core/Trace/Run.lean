@@ -79,14 +79,16 @@ theorem instrRow_of_execute (h : MemIndexed env κ) {r r' : State} {ins : Instr}
     obtain ⟨out, reads', ho, -⟩ := readWords_of_mapM h _ reads _ (mapM_triple hA hB hC)
     simp only [Option.pure_def, Option.some.injEq] at he
     subst he
-    exact ⟨_, _, by simp [instrRow, ho, State.next]; try exact ⟨rfl, rfl⟩⟩
+    simp only [instrRow, ho, Option.bind_eq_bind, Option.bind_some]
+    exact ⟨_, _, rfl⟩
   | setConstant o k =>
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at he
     obtain ⟨v, hv, -, -, he⟩ := he
     obtain ⟨out, reads', ho, -⟩ := readWords_of_mapM h [r.fp * o] reads [v] (by simp [hv])
     simp only [Option.pure_def, Option.some.injEq] at he
     subst he
-    exact ⟨_, _, by simp [instrRow, ho, State.next]; try exact ⟨rfl, rfl⟩⟩
+    simp only [instrRow, ho, Option.bind_eq_bind, Option.bind_some]
+    exact ⟨_, _, rfl⟩
   | deref o1 o2 o3 mode =>
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at he
     obtain ⟨p, hp, -, -, v3, h3, v2, h2, -, -, he⟩ := he
@@ -115,8 +117,7 @@ theorem instrRow_of_execute (h : MemIndexed env κ) {r r' : State} {ins : Instr}
       subst he
       simp only [instrRow, ho, Option.bind_eq_bind, Option.bind_some, List.getD_cons_zero, List.getD_cons_succ]
       by_cases h0 : x.1 = 0
-      · have : x.1.c0 = 0 := (eq_zero_iff_c0 hkc).mp h0
-        simp only [h0, this, ↓reduceIte]
+      · simp only [h0, ↓reduceIte]
         exact ⟨_, _, rfl⟩
       · have : x.1.c0 ≠ 0 := fun e ↦ h0 ((eq_zero_iff_c0 hkc).mpr e)
         simp only [h0, this, ↓reduceIte]
@@ -137,7 +138,8 @@ theorem instrRow_of_execute (h : MemIndexed env κ) {r r' : State} {ins : Instr}
     obtain ⟨out, reads', ho, -⟩ := readWords_of_mapM h _ reads _ hall
     simp only [Option.pure_def, Option.some.injEq] at he
     subst he
-    exact ⟨_, _, by simp [instrRow, ho, State.next]; try exact ⟨rfl, rfl⟩⟩
+    simp only [instrRow, ho, Option.bind_eq_bind, Option.bind_some]
+    exact ⟨_, _, rfl⟩
 
 /-- The rows of table `t` after a row is pushed to table `t'`. -/
 theorem size_modify_push (rows : Array (Array (Array K))) (t t' : ℕ) (row : Array K) (ht : t' < rows.size) :

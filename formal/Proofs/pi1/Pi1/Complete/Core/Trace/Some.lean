@@ -30,15 +30,53 @@ theorem heights_of_fits {shape : Spec.Pi1.Shape} {program : Program} {witness : 
   · intro i h1 h2
     have hi : i < (opcodes.zip shape.heights).length := by simp [List.length_zip, ← hlen]; simpa [counts] using h1
     have := hall _ (List.getElem_mem hi)
-    simp only [List.getElem_zip, beq_iff_eq] at this
+    simp only [List.getElem_zip] at this
     simpa [counts] using this
+
+/-- `traceOf`'s environment. -/
+def envOf (shape : Spec.Pi1.Shape) (program : Program) (witness : Witness) : TraceEnv :=
+  ⟨program, witness.memory,
+    powerIndex ((gPowers (2 ^ max shape.logMemory shape.logBytecode)).extract 0 (2 ^ shape.logMemory)),
+    powerIndex ((gPowers (2 ^ max shape.logMemory shape.logBytecode)).extract 0 (2 ^ shape.logBytecode)),
+    gPowers (2 ^ max shape.logMemory shape.logBytecode)⟩
+
+/-- `traceOf`'s start. -/
+def startOf (shape : Spec.Pi1.Shape) : TraceState :=
+  ⟨1, 1, Array.replicate (2 ^ shape.logMemory) 0, Array.replicate (2 ^ shape.logBytecode) 0,
+    Array.replicate nTables #[]⟩
+
+/-- `traceOf`'s trace from the run's last state. -/
+def traceOfState (shape : Spec.Pi1.Shape) (program : Program) (publicInput : Spec.Bytes) (witness : Witness)
+    (s : TraceState) : Trace :=
+  ⟨⟨shape.logMemory, shape.logBytecode, s.rows.toList.map (·.size)⟩,
+    (Array.range nTables).map (fun t ↦ placeTable t (shape.heights.getD t 0) (s.rows.getD t #[])),
+    (Array.range 3).map (fun k ↦ witness.memory.map fun v ↦ (limbs v).getD k 0) ++
+      #[s.memoryReads.map (envOf shape program witness).pow],
+    s.bytecodeReads.map (envOf shape program witness).pow, publicInput⟩
+
+/-- **`traceOf` unfolded**, its sizes checked. -/
+theorem traceOf_eq {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}
+    (hg : program.logSize = shape.logBytecode ∧ program.code.size = 2 ^ shape.logBytecode ∧
+      witness.logMemory = shape.logMemory ∧ witness.memory.size = 2 ^ shape.logMemory ∧
+      shape.heights.length = nTables) :
+    traceOf shape program publicInput witness =
+      (traceRun (envOf shape program witness) witness.steps (startOf shape)).bind fun s ↦
+        (guard ((s.rows.toList.map (·.size)).map log2Ceil = shape.heights) : Option Unit).bind fun _ ↦
+          some (traceOfState shape program publicInput witness s) := by
+  unfold traceOf
+  have hc := eq_true hg
+  simp only [guard, hc, ↓reduceIte]
+  rfl
 
 /-- **The honest trace exists**: for a valid execution that fits the shape, `traceOf` returns a trace whose shape
 has the shape's sizes and the execution's row counts. -/
 theorem traceOf_some {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}
     (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true) :
-    ∃ tr, traceOf shape program publicInput witness = some tr ∧
-      tr.shape = ⟨shape.logMemory, shape.logBytecode, counts program witness⟩ := by
+    ∃ sf, traceRun (envOf shape program witness) witness.steps (startOf shape) = some sf ∧
+      traceOf shape program publicInput witness = some (traceOfState shape program publicInput witness sf) ∧
+      sf.rows.toList.map (·.size) = counts program witness ∧
+      (traceOfState shape program publicInput witness sf).shape =
+        ⟨shape.logMemory, shape.logBytecode, counts program witness⟩ := by
   have hfit' := hfit
   simp only [Fits, Bool.and_eq_true, beq_iff_eq] at hfit'
   obtain ⟨⟨⟨hlb, hlm⟩, hlen⟩, -⟩ := hfit'
@@ -48,24 +86,27 @@ theorem traceOf_some {shape : Spec.Pi1.Shape} {program : Program} {publicInput :
       witness.logMemory = shape.logMemory ∧ witness.memory.size = 2 ^ shape.logMemory ∧
       shape.heights.length = nTables :=
     ⟨hlb, hlb ▸ hsize, hlm, hlm ▸ hmsize, hlen'⟩
-  set lm := shape.logMemory
-  set lb := shape.logBytecode
-  set powers := gPowers (2 ^ max lm lb)
-  set env : TraceEnv := ⟨program, witness.memory, powerIndex (powers.extract 0 (2 ^ lm)),
-    powerIndex (powers.extract 0 (2 ^ lb)), powers⟩ with henv
-  have hmi : MemIndexed env lm := by
+  have hext : ∀ x, x ≤ max shape.logMemory shape.logBytecode →
+      (gPowers (2 ^ max shape.logMemory shape.logBytecode)).extract 0 (2 ^ x) = gPowers (2 ^ x) :=
+    fun x hx ↦ gPowers_extract (Nat.pow_le_pow_right (n := 2) (by norm_num) hx)
+  let env := envOf shape program witness
+  have hmi : MemIndexed env shape.logMemory := by
     intro a
-    simp only [henv, powers, gPowers_extract (Nat.pow_le_pow_right (by norm_num) (le_max_left lm lb))]
-    exact powerIndex_gPowers (by rw [← hlm]; exact hlm32) a
+    show (powerIndex ((gPowers (2 ^ max shape.logMemory shape.logBytecode)).extract 0
+      (2 ^ shape.logMemory)))[a.lane]? = _
+    rw [hext _ (le_max_left _ _)]
+    exact powerIndex_gPowers (show shape.logMemory ≤ 32 by rw [← hlm]; exact hlm32) a
   have hci : CodeIndexed env := by
     intro a
-    simp only [henv, powers, gPowers_extract (Nat.pow_le_pow_right (by norm_num) (le_max_right lm lb)), hlb]
-    exact powerIndex_gPowers (by rw [← hlb]; exact hlb32) a
-  have hrun' : run env.program lm env.memory witness.steps State.initial = some (State.final program) := by
+    show (powerIndex ((gPowers (2 ^ max shape.logMemory shape.logBytecode)).extract 0
+      (2 ^ shape.logBytecode)))[a.lane]? = gLog? program.logSize a
+    rw [hext _ (le_max_right _ _), hlb]
+    exact powerIndex_gPowers (show shape.logBytecode ≤ 32 by rw [← hlb]; exact hlb32) a
+  have hrun' : run env.program shape.logMemory env.memory witness.steps State.initial =
+      some (State.final program) := by
     rw [← hlm]; exact hrun
-  obtain ⟨sf, hsf, -, -, hn, hcount⟩ := traceRun_of_run hmi hci witness.steps
-    ⟨1, 1, Array.replicate (2 ^ lm) 0, Array.replicate (2 ^ lb) 0, Array.replicate nTables #[]⟩ State.initial _
-    hrun' rfl rfl (by simp)
+  obtain ⟨sf, hsf, -, -, hn, hcount⟩ := traceRun_of_run hmi hci witness.steps (startOf shape) State.initial _
+    hrun' rfl rfl (by simp [startOf])
   have hc : sf.rows.toList.map (·.size) = counts program witness := by
     apply List.ext_getElem
     · simp [hn, counts, opcodes, nTables]
@@ -75,9 +116,8 @@ theorem traceOf_some {shape : Spec.Pi1.Shape} {program : Program} {publicInput :
       have key : ∀ op : Spec.KeccakVm.Opcode, (sf.rows.getD op.index #[]).size = witness.count program op := by
         intro op
         rw [hcount op]
-        simp only [Array.getD, Array.size_replicate, nTables]
-        have : op.index < 6 := by cases op <;> decide
-        simp [this, Witness.count, hlm, env]
+        simp only [Array.getD]
+        simp [Witness.count, hlm, env, startOf, envOf]
       interval_cases i
       · simpa [Array.getD, hn, nTables, counts, opcodes, Spec.KeccakVm.Opcode.index] using key .xor
       · simpa [Array.getD, hn, nTables, counts, opcodes, Spec.KeccakVm.Opcode.index] using key .mulNative
@@ -87,13 +127,11 @@ theorem traceOf_some {shape : Spec.Pi1.Shape} {program : Program} {publicInput :
       · simpa [Array.getD, hn, nTables, counts, opcodes, Spec.KeccakVm.Opcode.index] using key .sha3
   have hh : (sf.rows.toList.map (·.size)).map log2Ceil = shape.heights := by
     rw [hc]; exact heights_of_fits hfit
-  refine ⟨_, ?_, ?_⟩
-  · unfold traceOf
-    simp only [hg, and_self, guard_true, Option.pure_def, Option.bind_eq_bind, Option.bind_some]
-    rw [show traceRun _ witness.steps _ = some sf from hsf]
-    simp only [Option.bind_some, hh, guard_true]
-    rfl
-  · simp [hc]
+  refine ⟨sf, hsf, ?_, hc, by simp [traceOfState, hc]⟩
+  rw [traceOf_eq hg, show traceRun (envOf shape program witness) witness.steps (startOf shape) = some sf from hsf]
+  have hc := eq_true hh
+  simp only [Option.bind_some, guard, hc, ↓reduceIte]
+  rfl
 
 end Pi1.Complete.Core.Trace
 
