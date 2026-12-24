@@ -7,10 +7,11 @@ public import Membership.Soundness.ChainWords
 
 **`chain_le`**: a challenge in its bad set (`ChainHit`) is, in the recorded capped experiment's transcript, a capacity
 collision (`PcsUse.CapBad`) or a bad answer (`allBad`, `chainHit_bad`): the challenges are the answers to the five
-Keccak-256 calls the verifier made (`always_experimentC`), each born after the one before (`born_before`, `chain_born_order`); at the
-birth of the challenge's message, the evaluations before it find the earlier messages (`prevOf_eq`), name the
-statement (`stOfLabel_label`), the roots (`rootAt_pend`) and the stream (`streamOf_pend`; the contexts the bad sets read, `ctxA_born` to `ctxR_born`), and the words the
-extractor reads under the roots are among `candsOf` there (`mem_candsOf`); so the answer is in `chainBad`.
+Keccak-256 calls the verifier made (`always_experimentC`), each born after the one before (`born_before`,
+`chain_born_order`); at the birth of the challenge's message, the evaluations before it find the earlier messages
+(`prevOf_eq`), name the statement (`stOfLabel_label`), the roots (`rootAt_pend`) and the stream (`streamOf_pend`), so
+the bad sets read the chain's context (`ctxA_born` to `ctxR_born`), and the words the extractor reads under the roots
+are among `candsOf` there (`mem_candsOf`); so the answer is in `chainBad`.
 `PcsUse.capBad_le` and `PcsUse.fresh_le` with `card_allBad_le`, on at most `Q + 2^40 + 2^20` calls, give
 `(Q + 2^33)/2^127 + (Q + 2^33)²/2^256` below `2^126` calls.
 -/
