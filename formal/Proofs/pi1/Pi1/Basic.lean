@@ -4,7 +4,6 @@ module
 public import Security.Pi1
 public import LeanVM.Parameters.Field
 public import LeanVM.ToMathlib.List
-public import Mathlib.Logic.Function.Iterate
 
 /-!
 # Facts on the statement's π1 definitions
@@ -18,7 +17,7 @@ that both reach them without importing each other:
 * sizes: the coordinate functionals (`size_coordinateFunctionals`), a column placed into a stack's words
   (`size_placeLimb`, `size_placeE`);
 * the two deployed shapes (`shape_cases`, `heights_length`);
-* a list over `E` read with `[i]!` (`list_getElem!_eq_getD`), repeated squaring (`iterate_square`).
+* a list over `E` read with `[i]!` (`list_getElem!_eq_getD`).
 -/
 
 @[expose] public section
@@ -108,17 +107,12 @@ theorem size_placeE (layout : StackLayout) (column : Column) (novel : Array E) (
   | nil => rfl
   | cons a l ih => rw [List.foldl_cons, ih, size_placeLimb]
 
-/-! ## Lists and powers -/
+/-! ## Lists -/
 
 /-- `l[i]!` is `l.getD i 0`, for a list over `E`. -/
 theorem list_getElem!_eq_getD (l : List E) (i : ℕ) : l[i]! = l.getD i 0 := by
   rw [List.getElem!_eq_getElem?_getD, List.getD_eq_getElem?_getD]
   rfl
-
-/-- Squaring `m` times is the power `2^m`. -/
-theorem iterate_square {M : Type*} [Monoid M] (x : M) : ∀ m : ℕ, (fun y : M ↦ y * y)^[m] x = x ^ 2 ^ m
-  | 0 => by rw [Function.iterate_zero_apply, pow_zero, pow_one]
-  | m + 1 => by rw [Function.iterate_succ_apply', iterate_square x m, ← pow_two, ← pow_mul, pow_succ]
 
 end Pi1
 

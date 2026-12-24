@@ -57,7 +57,7 @@ theorem coordinatesAtE_getD (t : E) (a : Array (Array K)) (l : ℕ) (hl : l < a.
       sum_filter_map _ _ _ (fun x hx ↦ by simp_all), successorsTakeE_eq,
     zip_sum_range (fun p ↦ ofK p.1 * p.2) (fun x ↦ by simp) _ a.size]
   refine congrArg List.sum (List.map_congr_left fun m _ ↦ ?_)
-  simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X, iterate_square]
+  simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X, Base.iterate_square]
   simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
 theorem yOf_length (S : Shape) (t : E) : (yOf S t).length = S.heights.getD opSha3 0 := by

@@ -4,6 +4,7 @@ module
 public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Honest
 public import Pi1.Complete.Core.Rel.Quot.PartSha3
+import Base.Facts
 
 /-!
 # `SHA3`'s part at `t`
@@ -37,7 +38,7 @@ theorem successorsTakeE_square (x : E) (count : ℕ) :
   · subst h; rfl
   · rw [foldl_succ_fst (fun y : E ↦ y * y)]
     simp only [Array.toList_append, List.nil_append]
-    exact List.map_congr_left fun m _ ↦ iterate_square x m
+    exact List.map_congr_left fun m _ ↦ Base.iterate_square x m
 
 theorem sum_zip_map (row : List K) : ∀ (f : ℕ → E) (n : ℕ),
     ((row.zip ((List.range n).map f)).map fun p ↦ ofK p.1 * p.2).sum =
