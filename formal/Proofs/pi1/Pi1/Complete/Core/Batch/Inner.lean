@@ -7,6 +7,7 @@ public import Pi1.Complete.Core.Batch.Inner.Mle
 public import Pi1.Complete.Core.Batch.Inner.Term
 public import Pi1.Complete.Core.Batch.Inner.Finish
 public import Pi1.Complete.Core.Batch.Inner.Compose
+public import Pi1.Complete.Core.Batch.Inner.Slot
 
 /-!
 # The batch's target from the relations
