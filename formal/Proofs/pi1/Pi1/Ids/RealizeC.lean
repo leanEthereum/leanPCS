@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/IdsReal/Realize.lean (`kvRealizesK`): the remaining boundary rows and
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsReal/Realize.lean (`kvRealizesK`): the remaining boundary rows and
 -- the assembly.
 module
 

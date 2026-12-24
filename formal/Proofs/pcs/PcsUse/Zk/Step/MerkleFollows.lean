@@ -108,11 +108,6 @@ theorem mono {R R' : α → β → Prop} (hR : ∀ a b, R a b → R' a b) (S : S
     (fun a b hab _ ↦ hR a b hab) S P cs h
   simpa [Script.bind_ret, VerifierProgram.bind_ret] using this
 
-/-- A check that holds is met by stopping, one that fails ends the program. -/
-theorem ret_require {R : α → Unit → Prop} {a : α} {c : Prop} [Decidable c] {cs : List (ℕ × Word)}
-    (h : c → R a ()) : WF R (Script.ret a) (VerifierProgram.require c) cs := by
-  by_cases hc : c <;> simp [VerifierProgram.require, hc, WF, h]
-
 /-- A script that follows what comes after a check follows the check and what comes after. -/
 theorem require_bind {R : α → β → Prop} {S : Script α} {c : Prop} [Decidable c]
     {G : Unit → VerifierProgram β} {cs : List (ℕ × Word)} (h : c → WF R S (G ()) cs) :

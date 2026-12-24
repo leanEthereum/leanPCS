@@ -28,11 +28,6 @@ def tShuffle (p : Vector E (d + 6)) : Vector E (d + 1 + 5) :=
   Vector.ofFn fun i ↦ if i.val < d then p[i.val]'(by omega) else if i.val = d then p[d + 5]
     else p[i.val - 1]'(by omega)
 
-theorem tShuffle_getD_lt (p : Vector E (d + 6)) (k : ℕ) (hk : k < d) :
-    (tShuffle p).toList.getD k 0 = p.toList.getD k 0 := by
-  rw [List.getD_eq_getElem _ _ (by simp; omega), List.getD_eq_getElem _ _ (by simp; omega)]
-  simp [tShuffle, hk]
-
 theorem tShuffle_getD_group (p : Vector E (d + 6)) (b : ℕ) (hb : b < 5) :
     (tShuffle p).toList.getD (d + 1 + b) 0 = p.toList.getD (d + b) 0 := by
   rw [List.getD_eq_getElem _ _ (by simp; omega), List.getD_eq_getElem _ _ (by simp; omega)]

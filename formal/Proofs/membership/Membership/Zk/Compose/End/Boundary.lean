@@ -7,7 +7,7 @@ public import Membership.Zk.Compose.End.Games
 # The boundary between `W`'s hybrids and `T`'s
 
 **`boundary_eq_with`**: after any first phase, `hybW2With` (`W` simulated, cut around `W`) and `hybT1With` (the same,
-cut around `T`) output `true` with the same probability; **`boundary_eq`** is the single-proof case.
+cut around `T`) output `true` with the same probability.
 
 * `gameWith`: one game of both cuts, `W`'s commitment, opening and refused-`T` branch left open. `W`'s cut is it with
   `W`'s Merkle-lazy calls run by the game (`lazyGame_envW`); `T`'s with them run as an environment's
@@ -289,20 +289,9 @@ theorem boundary_eq_with (start : OracleComp ESpec Start) :
   rw [hW, hT]
   exact (prEvent_eq_of_relTriple_eqRel (relTriple_map (h _ _)) fun b ↦ b = true).symm
 
-/-- **The end of `W`'s hybrids is the start of `T`'s**: `hybW2` and `hybT1` output `true` with the same
-probability. -/
-theorem boundary_eq (statement : Statement) (witness : Witness) (distinguisher : Security.Membership.Distinguisher) :
-    Pr{let b ← hybW2 statement witness distinguisher}[b = true] =
-      Pr{let b ← hybT1 statement witness distinguisher}[b = true] :=
-  boundary_eq_with _
-
 /-- info: 'Membership.Zk.Compose.boundary_eq_with' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms boundary_eq_with
-
-/-- info: 'Membership.Zk.Compose.boundary_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms boundary_eq
 
 end Membership.Zk.Compose
 

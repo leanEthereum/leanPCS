@@ -3,7 +3,8 @@ module
 public import Security.Frame
 public import Common.Probability
 public import LeanVM.Pcs.Sound.Main
-public import Base.Rpm.Absorb
+public import Common.RandomPermutation
+public import Common.QueryCost
 
 /-!
 # Recorded computations, probabilities and the verifier's calls

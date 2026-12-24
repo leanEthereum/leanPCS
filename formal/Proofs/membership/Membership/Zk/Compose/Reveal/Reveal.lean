@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Zk5Reveal/Zk5Reveal/Reveal.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`
+-- Ported from b928045d:formal/legacy/Zk5Reveal/Zk5Reveal/Reveal.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`
 -- (`revealed5` renamed `revealedPad`, `revealedUniform5` `revealedUniform`).
 module
 
@@ -10,7 +10,7 @@ import Mathlib.Tactic
 # `(X, C, S)` is uniform on `E³` over the padding rows
 
 The membership proof reveals `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` (`Spec.Membership.revealedAt`;
-`docs/night/mgas.md` §2.2, `docs/membership/V5Z_HIDING.md`), over half-domain data:
+`docs/membership.md` §3, §6.6), over half-domain data:
 
 * the padding rows `ι` (`N = |ι|`), row `i` with its points `t_i` and `t_i + 1` in `K`, the `padS(t_i) = t_i² + t_i`
   distinct;
@@ -156,7 +156,7 @@ theorem revealedPad_eq (L : K → E → E) (s : E) (t x : ι → K) (w : E × E 
   · rfl
   · simp only [add_assoc, ← Finset.sum_add_distrib]
 
-/-- **The closed forms** (`V5Z_HIDING.md` §2): with `T = t_i`, `D = σ + τ_i = (s + T)(s + T + 1)`,
+/-- **The closed forms** (`docs/membership.md` §6.6): with `T = t_i`, `D = σ + τ_i = (s + T)(s + T + 1)`,
 `L_T(s) = L_{T+1}(s+1) = κ (s + T + 1)/D` and `L_{T+1}(s) = L_T(s+1) = κ (s + T)/D`. -/
 theorem padWeights {L : K → E → E} {κ s : E} {t : ι → K} (hL : LagrangeAt L κ s t) (i : ι)
     (hD : s ^ 2 + s + algebraMap K E (padS (t i)) ≠ 0) :

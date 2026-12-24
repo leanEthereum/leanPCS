@@ -3,13 +3,16 @@ module
 public import Recursion.Complete.Needs.End
 
 /-!
-# The recursion's completeness at D8t, from the evaluated checks
+# The recursion's completeness, from the evaluated checks
 
-`deployed_of`: the deployments' circuit facts (`Deployed`) from the soundness side's evaluated `setupCheck` at every π1
-setup commitment (its layout's check gives the fold, the three hash reads and the rows of 8). **`completeness`**: the
-recursion's completeness at D8t (`CompletenessWith .values proposedBound`) given the witness check's uniformity in π1's
-setup commitment (`Pi2.Complete.WitnessUniform`, assumed as soundness assumes `SetupUniform`), the check evaluated at
-the deployed setup commitments (`lake exe pi2-witness-check`) and π1's honest prover's facts (`Pi1Honest`).
+`deployed_of`: a fold's deployments' circuit facts (`Deployed`) from the soundness side's evaluated `setupCheck` at
+every π1 setup commitment (its layout's check gives the fold, the three hash reads and the rows; its block check the
+block fold's condition). **`completeness`**: the recursion's completeness at D8t (`CompletenessWith .values
+proposedBound`) given the witness check's uniformity in π1's setup commitment (`Pi2.Complete.WitnessUniform`, assumed
+as soundness assumes `SetupUniform`), the check evaluated at the deployed setup commitments (`lake exe
+pi2-witness-check`) and π1's honest prover's facts (`Pi1Honest`). **`completeness_block`**: the same at S32's block
+fold, given also the block fold's algebra, the honest witness's polynomial nonzero and the chain's bound there
+(`ChainNeedsF .block`, not yet proved).
 -/
 
 @[expose] public section
@@ -68,6 +71,19 @@ theorem completeness (hu : Pi2.Complete.WitnessUniform .values)
   completeness_holds (Pi2.Complete.witnessFacts hu he) Pi2.Complete.algebraFacts_values hp
     (deployed_of_witness hu he)
 
+/-- **The recursion's completeness at S32 (the block fold)**, given the witness check's uniformity and its values at
+the deployed setup commitments, the block fold's algebra (`Pi2.Complete.AlgebraFactsBlock`), the honest witness's
+polynomial nonzero (`WitnessNonzero`), π1's honest prover's facts, and the chain's degenerate challenges bounded at the
+block fold (`ChainNeedsF .block`): at most `proposedBound Q` plus π1's honest run failing on its own. The openings'
+refusals (`openNeedsF`), the stops that never happen (`neverNeedsF`) and the deterministic acceptance
+(`honest_accepts`) are proved for either fold. -/
+theorem completeness_block (hu : Pi2.Complete.WitnessUniform .block)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups .block, Pi2.Complete.witnessCheck p.1 p.2 = true)
+    (ha : Pi2.Complete.AlgebraFactsBlock) (hnz : WitnessNonzero .block) (hp : Pi1Honest) (hc : ChainNeedsF .block) :
+    CompletenessWith .block proposedBound :=
+  completeness_withF (Pi2.Complete.witnessFacts hu he) (algebraClaims_block ha) hnz hp (deployed_of_witness hu he)
+    (openNeedsF hp (deployed_of_witness hu he)) hc (neverNeedsF (deployed_of_witness hu he))
+
 end Recursion.Complete
 
 end
@@ -77,3 +93,6 @@ end
 
 /-- info: 'Recursion.Complete.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Recursion.Complete.completeness
+
+/-- info: 'Recursion.Complete.completeness_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Recursion.Complete.completeness_block
