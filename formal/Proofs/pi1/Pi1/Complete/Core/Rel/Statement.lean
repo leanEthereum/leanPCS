@@ -88,12 +88,12 @@ def DeployedSizes (trace : Trace) : Prop :=
   ∃ shape ∈ Security.Pi1.shapes, trace.shape.heights = shape.heights ∧ trace.shape.logMemory = shape.logMemory ∧
     trace.shape.logBytecode = shape.logBytecode
 
-/-- **The relations at `t` hold**: on a trace with its facts, at a deployed shape's sizes, and non-degenerate `β` and
-`t`, `C2` is made and every relation at `t` holds on the honest stacks. -/
+/-- **The relations at `t` hold**: on a trace with its facts, at a deployed shape's sizes, and a non-degenerate `β`,
+`C2` is made and every relation at `t` holds on the honest stacks, at every `t`. -/
 def RelationsAtT : Prop :=
   ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes),
     TraceFacts trace program publicInput → DeployedSizes trace →
-  ∀ (c beta gamma t : E), ¬ BadBeta trace program (busSquares c 4) beta → ¬ BadT trace.shape t →
+  ∀ (c beta gamma t : E), ¬ BadBeta trace program (busSquares c 4) beta →
     ∃ c2, c2Of trace program (qflockOf trace) (busSquares c 4) beta gamma = some c2 ∧
       ∀ r ∈ honestRelations trace program c2 (busSquares c 4) beta gamma t,
         RelationHolds (honestStacks trace.shape (c1Of trace) (setupOf trace program) c2) r

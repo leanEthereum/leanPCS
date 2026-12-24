@@ -7,6 +7,7 @@ public import Pi1.Complete.Bad.Defs
 public import Pi1.Complete.Bad.Hits
 public import Pi1.Complete.Bad.Small
 public import Pi1.Complete.Bad.Bind
+public import Pi1.Complete.Bad.Bus
 public import Pi1.Complete.Bad.Chain
 
 /-!

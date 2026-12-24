@@ -136,10 +136,10 @@ theorem length_blockData {n : ℕ} (hn : n ≤ 136) (x : KeccakState) : (blockDa
 def busRoot (data : Spec.Bytes) : Spec.Bytes := (data.drop 56).take 40
 
 /-- **A bad `β` edge**: the block of a `120`-byte message (its own first `120` bytes) whose output's `[c, β]` are
-degenerate for the trace the older edges bind to the message's root (`busRoot`). -/
+degenerate for the trace the older edges bind to the message (its root `busRoot`, its row counts). -/
 def BetaEdge (bind : Common.PermutationEdges KeccakState → Spec.Bytes → Option Trace)
     (program : Spec.KeccakVm.Program) : EdgeBad := fun E x y ↦
-  x = blockOf (blockData 120 x) ∧ ∃ trace, bind E (busRoot (blockData 120 x)) = some trace ∧
+  x = blockOf (blockData 120 x) ∧ ∃ trace, bind E (blockData 120 x) = some trace ∧
     chalsOfState 2 y ∈ betaPairs trace program
 
 /-- **A state's capacity** (lanes `17 … 24`, on the kit's lanes): what absorbing a block keeps of the state before. -/
@@ -164,7 +164,7 @@ theorem sparse_betaEdge (bind : Common.PermutationEdges KeccakState → Spec.Byt
     (program : Spec.KeccakVm.Program) : Sparse (BetaEdge bind program) (2 ^ 1438) := by
   constructor
   · intro E x
-    by_cases hx : ∃ trace, bind E (busRoot (blockData 120 x)) = some trace
+    by_cases hx : ∃ trace, bind E (blockData 120 x) = some trace
     · obtain ⟨trace, ht⟩ := hx
       refine CardLe.of_imp ((cardLe_chals (count := 2) (by norm_num) (betaPairs trace program)).mono ?_) ?_
       · calc (betaPairs trace program).card * 2 ^ (1600 - 192 * 2) ≤ 2 ^ 192 * 2 ^ 30 * 2 ^ 1216 :=

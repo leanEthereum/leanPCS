@@ -1,7 +1,7 @@
 -- New here: `RelationsAtT` from its pieces (completeness).
 module
 
-public import Pi1.Complete.Core.Rel.Assemble.Heap
+public import Pi1.Complete.Core.Rel.Assemble.Fits
 
 /-!
 # The relations at `t`, assembled
@@ -133,19 +133,12 @@ end Final
 
 /-! ## The pieces -/
 
-/-- **What `RelationsAtT` still takes**: R2's evaluated checks (`flushesAgree`, `readsAgree`), the deployed shapes'
-heaps' heights and aligned blocks (evaluable, `Shape.heap` sorts by `List.mergeSort`, which the kernel does not
-reduce), every quotient fitting (R3's `Q_W`, R5's tree and leaves), the constraint relation at `t` (the constraint
-quotient's fold), and each used block's relation at `t` (R5's leaf quotients with the leaf identity at `t`). -/
+/-- **What `RelationsAtT` still takes**: R2's evaluated checks (`flushesAgree`, `readsAgree`), the constraint relation
+at `t` (R8's `constraint_holds_reads`: `C1`'s reads at `t`, the chunks' value), and each used block's relation at `t`
+(R5's exact leaf quotients with the leaf identity at `t`). -/
 structure Pieces : Prop where
   flushes : flushesAgree = true
   reads : readsAgree = true
-  heapShape : ∀ shape ∈ Security.Pi1.shapes, 2 ≤ shape.heap.h ∧ shape.heap.h ≤ 30 ∧
-    ∀ b ∈ shape.heap.blocks, 2 ^ b.r ∣ b.position ∧ b.r ≤ shape.heap.h
-  fits : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (c beta gamma : E)
-    (heap : Array E), TraceFacts trace program publicInput →
-    HeapFacts trace program (eqTableE (busSquares c 4)) beta heap →
-    c2Fits trace program (qflockOf trace) (busSquares c 4) beta gamma heap = true
   constraint : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (c beta gamma t : E)
     (heap : Array E), TraceFacts trace program publicInput → ¬ BadBeta trace program (busSquares c 4) beta →
     HeapFacts trace program (eqTableE (busSquares c 4)) beta heap →
@@ -174,12 +167,6 @@ theorem deployed_sizes {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> decide
 
-/-- The heap's layout reads only the sizes and the heights. -/
-theorem heap_congr {s s' : Shape} (hh : s.heights = s'.heights) (hlm : s.logMemory = s'.logMemory)
-    (hlb : s.logBytecode = s'.logBytecode) : s.heap = s'.heap := by
-  unfold Shape.heap
-  rw [hh, hlm, hlb]
-
 /-- The bytecode's size is below the digits of `t` the verifier takes. -/
 theorem logBytecode_le_tDigits {s : Shape} (h : s.logBytecode ≤ s.logMemory + 6) : s.logBytecode ≤ tDigits s := by
   unfold tDigits Shape.constraintVars
@@ -188,10 +175,10 @@ theorem logBytecode_le_tDigits {s : Shape} (h : s.logBytecode ≤ s.logMemory + 
 
 /-- **`RelationsAtT` from its pieces.** -/
 theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
-  intro trace program publicInput hF hD c beta gamma t hb _hT
+  intro trace program publicInput hF hD c beta gamma t hb
   obtain ⟨shape, hs, hsh, hslm, hslb⟩ := hD
   have hheapEq := heap_congr hsh hslm hslb
-  obtain ⟨hh2, hh30, hblk⟩ := P.heapShape shape hs
+  obtain ⟨hh2, hh30, hblk⟩ := deployed_heap hs
   rw [← hheapEq] at hh2 hh30 hblk
   have hsz := deployed_sizes hs
   have hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4 := by rw [hslm, hslb]; exact hsz.1
@@ -199,7 +186,7 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
     logBytecode_le_tDigits (by rw [hslm, hslb]; exact hsz.2)
   obtain ⟨heap, hheap, hroot, hH⟩ := heapOf_check trace program publicInput hF (busSquares c 4) beta hb
   refine ⟨c2At trace program c beta gamma heap,
-    c2Of_eq trace program _ _ beta gamma hheap hroot (P.fits trace program publicInput c beta gamma heap hF hH), ?_⟩
+    c2Of_eq trace program _ _ beta gamma hheap hroot (fits_of hF ⟨shape, hs, hsh, hslm, hslb⟩ hH), ?_⟩
   intro r hr
   rw [honestRelations_eq] at hr
   have hlen : (digitsAt trace.shape t).length = tDigits trace.shape := by
@@ -255,7 +242,7 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
         unfold blockRel heapBlockStepE mixedAt
         simp [hu]
       rw [hrel]
-      obtain ⟨hal, hr⟩ := hblk b hbm
+      obtain ⟨hal, hr, -⟩ := hblk b hbm
       exact unused_rel trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH (by omega) hbm hu hal hr t
         fun l hl ↦ by rw [list_getElem!_eq]; exact hdig l (by omega)
     · exact P.used trace program publicInput c beta gamma t heap hF hb hH (b, i) hbi hu
