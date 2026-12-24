@@ -240,21 +240,11 @@ theorem blockWitness (trace : Trace) :
   rw [lanesOf_get trace ho hw]
   exact block_and (rowInput trace o) hw
 
-/-- **The block witness of every trace's `q_flock`**, as the zerocheck's skip reads it: `A₀ z ∧ B₀ z = z` at every
-word of `z = (qflockOf trace).map (·.lane)` (`= lanesOf trace`). -/
-def BlockWitness : Prop :=
-  ∀ trace : Trace, ∀ i < ((qflockOf trace).map (·.lane)).size,
-    (abWords ((qflockOf trace).map (·.lane))).1[i]! &&& (abWords ((qflockOf trace).map (·.lane))).2[i]! =
-      ((qflockOf trace).map (·.lane))[i]!
-
 /-- **The block witness, in the form the zerocheck reads** (`getElem!`). -/
 theorem blockWitness! (trace : Trace) (i : ℕ) (hi : i < (lanesOf trace).size) :
     (abWords (lanesOf trace)).1[i]! &&& (abWords (lanesOf trace)).2[i]! = (lanesOf trace)[i]! := by
   rw [getElem!_eq_getD, getElem!_eq_getD, getElem!_eq_getD]
   exact (blockWitness trace).2.2 i hi
-
-/-- **Every trace's `q_flock` is a witness of its rows.** -/
-theorem blockWitness_holds : BlockWitness := fun trace i hi ↦ blockWitness! trace i hi
 
 end Pi1.Complete.FlockWitness
 
@@ -262,9 +252,6 @@ end
 
 /-- info: 'Pi1.Complete.FlockWitness.blockWitness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.FlockWitness.blockWitness
-
-/-- info: 'Pi1.Complete.FlockWitness.blockWitness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockWitness.blockWitness_holds
 
 /-- info: 'Pi1.Complete.FlockWitness.block_and' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.FlockWitness.block_and

@@ -118,10 +118,10 @@ theorem prodP_eval (tuples : List (List Form)) (w : Array E) (β : E) (P : ℕ �
 
 /-! ## Degrees of forms and fingerprints -/
 
-theorem foldl_max_ge {α : Type} (g : ℕ → α → ℕ) (hg : ∀ d a, d ≤ g d a) :
+theorem foldl_le_step {α : Type} (g : ℕ → α → ℕ) (hg : ∀ d a, d ≤ g d a) :
     ∀ (l : List α) (d : ℕ), d ≤ l.foldl g d
   | [], _ => le_rfl
-  | a :: l, d => (hg d a).trans (foldl_max_ge g hg l _)
+  | a :: l, d => (hg d a).trans (foldl_le_step g hg l _)
 
 theorem foldl_max_mono {α : Type} (g : ℕ → α → ℕ) (hm : ∀ d d' a, d ≤ d' → g d a ≤ g d' a) :
     ∀ (l : List α) (d d' : ℕ), d ≤ d' → l.foldl g d ≤ l.foldl g d'
@@ -132,7 +132,7 @@ theorem foldl_max_mono {α : Type} (g : ℕ → α → ℕ) (hm : ∀ d d' a, d 
 def termsDeg (d : ℕ) (f : Form) : ℕ := f.terms.foldl (fun d (mc : List ℕ × E) ↦ if mc.2 ≠ 0 then max d mc.1.length else d) d
 
 theorem termsDeg_ge (d : ℕ) (f : Form) : d ≤ termsDeg d f :=
-  foldl_max_ge _ (fun d mc ↦ by split_ifs <;> omega) _ _
+  foldl_le_step _ (fun d mc ↦ by split_ifs <;> omega) _ _
 
 theorem termsDeg_mono (f : Form) {d d' : ℕ} (h : d ≤ d') : termsDeg d f ≤ termsDeg d' f :=
   foldl_max_mono _ (fun d d' mc h ↦ by split_ifs <;> omega) _ _ _ h
@@ -148,7 +148,7 @@ theorem term_le_termsDeg (f : Form) : ∀ mc ∈ f.terms, mc.2 ≠ 0 → ∀ d, 
     rw [List.foldl_cons]
     rcases List.mem_cons.mp hmc with rfl | h
     · have : mc.1.length ≤ (if mc.2 ≠ 0 then max d mc.1.length else d) := by rw [if_pos hc]; omega
-      exact this.trans (foldl_max_ge _ (fun d mc ↦ by split_ifs <;> omega) _ _)
+      exact this.trans (foldl_le_step _ (fun d mc ↦ by split_ifs <;> omega) _ _)
     · exact ih h _
 
 /-- Every nonzero term of a form of the tuple has at most `Spec.Pi1.tupleDegree` factors. -/
@@ -167,7 +167,7 @@ theorem term_le_tupleDegree (tuple : List Form) : ∀ f ∈ tuple, ∀ mc ∈ f.
     rw [List.foldl_cons]
     rcases List.mem_cons.mp hfl with rfl | h
     · exact (term_le_termsDeg f mc hmc hc d).trans
-        (foldl_max_ge (fun d f ↦ termsDeg d f) (fun d f ↦ termsDeg_ge d f) l _)
+        (foldl_le_step (fun d f ↦ termsDeg d f) (fun d f ↦ termsDeg_ge d f) l _)
     · exact ih _ h
 
 theorem one_le_tupleDegree (tuple : List Form) : 1 ≤ Spec.Pi1.tupleDegree tuple := le_max_left _ _
