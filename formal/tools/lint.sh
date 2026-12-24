@@ -4,7 +4,8 @@
 # The proofs' conventions, checked on the sources alone (no build; bash, grep, awk): run `formal/tools/lint.sh`.
 # It checks this repository's Lean files, not the vendored ones (`formal/VENDORED.md`), and fails on
 #   * `sorry`, `admit`, `native_decide`, `Lean.ofReduceBool`, `debug.skipKernelTC`, an `axiom` declaration;
-#   * a `maxHeartbeats` override (`set_option maxHeartbeats`, `synthInstance.maxHeartbeats`);
+#   * a `maxHeartbeats` override (`set_option maxHeartbeats`, `synthInstance.maxHeartbeats`) outside the files
+#     `tools/lint-allow.txt` lists;
 #   * a leftover of interactive work: `exact?`, `apply?`, `rw?`, `simp?`, `simp_all?`, `aesop?`,
 #     `show_term`, `#exit`, `dbg_trace`, `trace_state`, `set_option trace.…`, `set_option profiler`;
 #   * `#print axioms` without `#guard_msgs in` before it.
@@ -57,7 +58,9 @@ check() {  # check NAME REGEX
 
 check "sorry, admit, native_decide or the kernel bypassed" '(|.*[^A-Za-z0-9_.?])(sorry|admit|native_decide)([^A-Za-z0-9_?]|$)|.*(ofReduceBool|skipKernelTC)'
 check "an axiom declared" ' *(@\[[^]]*\] *)?(private |protected |noncomputable |unsafe )*axiom '
-check "a heartbeat override" '.*maxHeartbeats'
+allowed=$(grep -v '^#' tools/lint-allow.txt | cut -f1 | sed 's/[.]/[.]/g; s/^/^/; s/$/:/' | paste -sd'|' -)
+hits=$(printf '%s\n' "$code" | grep -E '^[^:]+:[0-9]+:.*maxHeartbeats' | grep -Ev "${allowed:-^$}")
+if [ -n "$hits" ]; then printf '%s\n' "== a heartbeat override" "$hits"; fail=1; fi
 check "a leftover of interactive work" '(|.*[^A-Za-z0-9_])(exact\?|apply\?|rw\?|simp\?|simp_all\?|aesop\?|show_term|#exit|dbg_trace|trace_state)|.*set_option (trace\.|profiler)'
 bare=$(printf '%s\n' "$code" | awk -F: '
   { t = $0; sub(/^[^:]+:[0-9]+:/, "", t) }

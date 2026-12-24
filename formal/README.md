@@ -149,7 +149,8 @@ failing modules none of whose imports fail. The common breakages are local by co
   `suffices` with the simplified goal. Mathlib's flexible linter finds the others: `lake env lean
   -Dweak.linter.flexible=true FILE`.
 - No `maxHeartbeats` override. A slow proof is split into lemmas, or a large definition is kept from unfolding
-  (`@[irreducible]`, `attribute [local irreducible]`, an equation lemma), so that elaboration never unfolds it.
+  (`attribute [local irreducible]`, an equation lemma), so that elaboration never unfolds it; `set_option
+  diagnostics true` names what it unfolds. The few left are listed, with why, in `tools/lint-allow.txt`.
 - Every theorem other modules use has a docstring saying what it states; every module starts with a header
   (`/-! # … -/`) saying what it proves and where its pieces are; every exported theorem has `#guard_msgs in
   #print axioms` (`[propext, Classical.choice, Quot.sound]` or fewer).

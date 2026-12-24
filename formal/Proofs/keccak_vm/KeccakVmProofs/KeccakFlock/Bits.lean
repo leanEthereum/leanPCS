@@ -113,18 +113,23 @@ theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by decide
 /-- `keccakRho`'s entries are `rho`. -/
 theorem rho_eq : ∀ i < 25, keccakRho.getD i 0 = rho i := by decide
 
-set_option maxHeartbeats 4000000 in
 /-- **A round, bit by bit, is `Spec.Keccak`'s `Keccak.round`.** -/
 theorem round_bits (a : KeccakState) (rc : UInt64) : ∀ i < 25, ∀ z < 64,
     laneBits (Keccak.round a rc) i z = KeccakBits.round (laneBits a) rc i z := by
   intro i hi z hz
   rw [LeanVM.Fast.Keccak.round_eq_roundLanes]
   interval_cases i
-  all_goals
-    simp [LeanVM.Fast.Keccak.roundLanes, laneBits, Keccak.lane, KeccakBits.round, KeccakBits.iota,
-      KeccakBits.chi, KeccakBits.rhoPi, KeccakBits.theta, KeccakBits.thetaD, KeccakBits.thetaC, piInv, rho,
-      getLsbD_rot, mod64_lt, hz, BitVec.getLsbD_xor, BitVec.getLsbD_and, BitVec.getLsbD_not,
-      -BitVec.getLsbD_eq_getElem]
+  all_goals simp only [laneBits, Keccak.lane, LeanVM.Fast.Keccak.roundLanes, Array.getD_eq_getD_getElem?,
+    Vector.size_toArray, Nat.ofNat_pos, getElem?_pos, Vector.getElem_toArray, Option.getD_some, Nat.reduceLT,
+    Nat.lt_add_one, Nat.one_lt_ofNat, List.size_toArray, List.length_cons, List.length_nil, zero_add, Nat.reduceAdd,
+    List.getElem_toArray, List.getElem_cons_zero, UInt64.toBitVec_xor, UInt64.toBitVec_and, UInt64.toBitVec_not,
+    BitVec.getLsbD_xor, getLsbD_rot, hz, decide_true, tsub_zero, Nat.add_mod_right, Bool.bne_assoc, mod64_lt,
+    Nat.add_one_sub_one, Nat.mod_add_mod, Bool.true_and, BitVec.getLsbD_and, BitVec.getLsbD_not, Nat.reduceSubDiff,
+    KeccakBits.round, KeccakBits.iota, KeccakBits.chi, KeccakBits.rhoPi, KeccakBits.theta, piInv, rho,
+    KeccakBits.thetaD, KeccakBits.thetaC, Nat.zero_mod, Nat.mod_succ, Vector.getElem?_toArray, List.foldl_cons,
+    mul_one, Nat.reduceMul, List.foldl_nil, Nat.one_mod, Nat.zero_div, mul_zero, add_zero, Nat.reduceMod, Nat.mod_self,
+    List.getElem_cons_succ, Nat.reduceDiv, one_ne_zero, decide_false, Bool.false_and, Bool.bne_false,
+    OfNat.ofNat_ne_zero, Nat.div_self]
 
 /-! ## The rounds -/
 
