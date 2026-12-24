@@ -128,7 +128,7 @@ theorem foldl_max_mono {α : Type} (g : ℕ → α → ℕ) (hm : ∀ d d' a, d 
   | [], _, _, h => h
   | a :: l, d, d', h => foldl_max_mono g hm l _ _ (hm d d' a h)
 
-/-- The fold of `tupleDegree` over a form's terms. -/
+/-- The fold of `Spec.Pi1.tupleDegree` over a form's terms. -/
 def termsDeg (d : ℕ) (f : Form) : ℕ := f.terms.foldl (fun d (mc : List ℕ × E) ↦ if mc.2 ≠ 0 then max d mc.1.length else d) d
 
 theorem termsDeg_ge (d : ℕ) (f : Form) : d ≤ termsDeg d f :=
@@ -151,11 +151,11 @@ theorem term_le_termsDeg (f : Form) : ∀ mc ∈ f.terms, mc.2 ≠ 0 → ∀ d, 
       exact this.trans (foldl_max_ge _ (fun d mc ↦ by split_ifs <;> omega) _ _)
     · exact ih h _
 
-/-- Every nonzero term of a form of the tuple has at most `tupleDegree` factors. -/
+/-- Every nonzero term of a form of the tuple has at most `Spec.Pi1.tupleDegree` factors. -/
 theorem term_le_tupleDegree (tuple : List Form) : ∀ f ∈ tuple, ∀ mc ∈ f.terms, mc.2 ≠ 0 →
-    mc.1.length ≤ tupleDegree tuple := by
+    mc.1.length ≤ Spec.Pi1.tupleDegree tuple := by
   intro f hf mc hmc hc
-  unfold tupleDegree
+  unfold Spec.Pi1.tupleDegree
   refine le_trans ?_ (le_max_right _ _)
   show mc.1.length ≤ tuple.foldl termsDeg 0
   suffices h : ∀ (l : List Form) (d : ℕ), f ∈ l → mc.1.length ≤ l.foldl termsDeg d from h tuple 0 hf
@@ -170,7 +170,7 @@ theorem term_le_tupleDegree (tuple : List Form) : ∀ f ∈ tuple, ∀ mc ∈ f.
         (foldl_max_ge (fun d f ↦ termsDeg d f) (fun d f ↦ termsDeg_ge d f) l _)
     · exact ih _ h
 
-theorem one_le_tupleDegree (tuple : List Form) : 1 ≤ tupleDegree tuple := le_max_left _ _
+theorem one_le_tupleDegree (tuple : List Form) : 1 ≤ Spec.Pi1.tupleDegree tuple := le_max_left _ _
 
 theorem monoP_natDegree {m : List ℕ} {P : ℕ → E[X]} {D : ℕ} (hP : ∀ i, (P i).natDegree ≤ D) :
     ∀ c, (monoP m c P).natDegree ≤ m.length * D := by
@@ -210,12 +210,12 @@ theorem formP_natDegree {f : Form} {P : ℕ → E[X]} {D L : ℕ} (hP : ∀ i, (
     · exact (monoP_natDegree hP mc.2).trans (Nat.mul_le_mul_right _ (hl mc (by simp) hc))
 
 theorem fingerprintP_natDegree {tuple : List Form} {w : Array E} {β : E} {P : ℕ → E[X]} {D : ℕ}
-    (hP : ∀ i, (P i).natDegree ≤ D) : (fingerprintP tuple w β P).natDegree ≤ tupleDegree tuple * D := by
+    (hP : ∀ i, (P i).natDegree ≤ D) : (fingerprintP tuple w β P).natDegree ≤ Spec.Pi1.tupleDegree tuple * D := by
   unfold fingerprintP
   suffices h : ∀ (l : List (Form × ℕ)) (a : E[X]), (∀ fs ∈ l, fs.1 ∈ tuple) →
-      a.natDegree ≤ tupleDegree tuple * D →
+      a.natDegree ≤ Spec.Pi1.tupleDegree tuple * D →
       (l.foldl (fun acc fs ↦ if fs.2 < w.size then acc + C (w.getD fs.2 0) * formP fs.1 P else acc) a).natDegree ≤
-        tupleDegree tuple * D from
+        Spec.Pi1.tupleDegree tuple * D from
     h _ _ (fun fs hfs ↦ by
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hfs
       rw [List.getElem_zipIdx]; exact List.getElem_mem _) (by simp)
@@ -232,10 +232,10 @@ theorem fingerprintP_natDegree {tuple : List Form} {w : Array E} {β : E} {P : �
     · exact ha
 
 theorem prodP_natDegree {tuples : List (List Form)} {w : Array E} {β : E} {P : ℕ → E[X]} {D : ℕ}
-    (hP : ∀ i, (P i).natDegree ≤ D) : (prodP tuples w β P).natDegree ≤ (tuples.map tupleDegree).sum * D := by
+    (hP : ∀ i, (P i).natDegree ≤ D) : (prodP tuples w β P).natDegree ≤ (tuples.map Spec.Pi1.tupleDegree).sum * D := by
   unfold prodP
   suffices h : ∀ (l : List (List Form)) (a : E[X]) (k : ℕ), a.natDegree ≤ k * D →
-      (l.foldl (fun acc f ↦ acc * fingerprintP f w β P) a).natDegree ≤ (k + (l.map tupleDegree).sum) * D by
+      (l.foldl (fun acc f ↦ acc * fingerprintP f w β P) a).natDegree ≤ (k + (l.map Spec.Pi1.tupleDegree).sum) * D by
     simpa using h tuples 1 0 (by simp)
   intro l
   induction l with
@@ -243,8 +243,10 @@ theorem prodP_natDegree {tuples : List (List Form)} {w : Array E} {β : E} {P : 
   | cons f l ih =>
     intro a k h
     rw [List.foldl_cons]
-    have := ih _ (k + tupleDegree f) ((natDegree_mul_le).trans (by
-      rw [add_mul]; exact add_le_add h (fingerprintP_natDegree hP)))
+    have hstep : (a * fingerprintP f w β P).natDegree ≤ (k + Spec.Pi1.tupleDegree f) * D := by
+      refine natDegree_mul_le.trans ?_
+      rw [add_mul]; exact add_le_add h (fingerprintP_natDegree hP)
+    have := ih _ _ hstep
     simpa [add_assoc] using this
 
 /-! ## The rows' vanishing polynomials -/
@@ -290,7 +292,7 @@ theorem vanishingAt_zero {factors : List (ℕ × ℕ)} {j : ℕ} (h : ∃ ba ∈
   unfold vanishingAt
   obtain ⟨ba, hba, he⟩ := h
   exact foldl_mul_zero (fun ba : ℕ × ℕ ↦ pointK (j >>> ba.1) + pointK ba.2) factors
-    ⟨ba, hba, by simp only; rw [he]; exact CharTwo.add_self_eq_zero _⟩ 1
+    ⟨ba, hba, by show pointK (j >>> ba.1) + pointK ba.2 = 0; rw [he]; exact CharTwo.add_self_eq_zero _⟩ 1
 
 /-- Row `j` in the coset of bit `b` (`2^b ≤ 2^r − j − 1 < 2^(b+1)`): `j >>> b = 2^(r − b) − 2`. -/
 theorem shift_coset {r b j : ℕ} (hbr : b < r) (h1 : 2 ^ b ≤ 2 ^ r - j - 1) (h2 : 2 ^ r - j - 1 < 2 ^ (b + 1))
@@ -301,13 +303,27 @@ theorem shift_coset {r b j : ℕ} (hbr : b < r) (h1 : 2 ^ b ≤ 2 ^ r - j - 1) (
   have hrb : 2 ≤ 2 ^ (r - b) := by
     calc 2 = 2 ^ 1 := by norm_num
       _ ≤ 2 ^ (r - b) := Nat.pow_le_pow_right (by norm_num) (by omega)
-  have hpos : 0 < 2 ^ b := by positivity
+  have hRB : 2 * 2 ^ b ≤ 2 ^ (r - b) * 2 ^ b := Nat.mul_le_mul_right _ hrb
   apply Nat.div_eq_of_lt_le
-  · rw [Nat.sub_mul]; nlinarith
-  · rw [show 2 ^ (r - b) - 2 + 1 = 2 ^ (r - b) - 1 by omega, Nat.sub_mul]; nlinarith
+  · rw [Nat.sub_mul]; omega
+  · rw [show 2 ^ (r - b) - 2 + 1 = 2 ^ (r - b) - 1 by omega, Nat.sub_mul, one_mul]; omega
 
 theorem log2_bounds {v : ℕ} (hv : v ≠ 0) : 2 ^ Nat.log2 v ≤ v ∧ v < 2 ^ (Nat.log2 v + 1) :=
   ⟨Nat.log2_self_le hv, Nat.lt_log2_self⟩
+
+/-- The bit of row `j`'s gap: `b = log₂(2^r − j − 1) < r`, with `j` in its coset. -/
+theorem gap_bit {r j : ℕ} (hj : j < 2 ^ r) (hgap : 2 ≤ 2 ^ r - j) :
+    Nat.log2 (2 ^ r - j - 1) < r ∧ j >>> Nat.log2 (2 ^ r - j - 1) = 2 ^ (r - Nat.log2 (2 ^ r - j - 1)) - 2 := by
+  obtain ⟨b, hb⟩ : ∃ b, b = Nat.log2 (2 ^ r - j - 1) := ⟨_, rfl⟩
+  rw [← hb]
+  have hne : 2 ^ r - j - 1 ≠ 0 := by omega
+  obtain ⟨h1, h2⟩ := log2_bounds hne
+  rw [← hb] at h1 h2
+  have hbr : b < r := by
+    by_contra hc
+    have : 2 ^ r ≤ 2 ^ b := Nat.pow_le_pow_right (by norm_num) (by omega)
+    omega
+  exact ⟨hbr, shift_coset hbr h1 h2 hj⟩
 
 /-- **An active row is in an active coset**: `Z_act` vanishes there. -/
 theorem vanishing_active {rows r j : ℕ} (hj : j < 2 ^ r) (hact : isActive j rows r = true) :
@@ -320,18 +336,11 @@ theorem vanishing_active {rows r j : ℕ} (hj : j < 2 ^ r) (hact : isActive j ro
     rw [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt hj]
   · simp only [hfull, if_false, Bool.and_eq_true, decide_eq_true_eq] at hact
     obtain ⟨hgap, hbit⟩ := hact
-    set b := Nat.log2 (2 ^ r - j - 1) with hb
-    have hne : 2 ^ r - j - 1 ≠ 0 := by omega
-    obtain ⟨h1, h2⟩ := log2_bounds hne
-    have hbr : b < r := by
-      by_contra hc
-      have : 2 ^ r ≤ 2 ^ b := Nat.pow_le_pow_right (by norm_num) (by omega)
-      omega
-    refine ⟨(b, 2 ^ (r - b) - 2), ?_, shift_coset hbr h1 h2 hj⟩
+    obtain ⟨hbr, hsh⟩ := gap_bit hj hgap
+    refine ⟨(Nat.log2 (2 ^ r - j - 1), 2 ^ (r - Nat.log2 (2 ^ r - j - 1)) - 2), ?_, hsh⟩
     rw [List.mem_filterMap]
-    refine ⟨b, by simpa using hbr, ?_⟩
-    rw [show 2 ^ r - j - 1 = 2 ^ r - j - 1 from rfl] at hbit
-    simp [← hb, hbit]
+    refine ⟨Nat.log2 (2 ^ r - j - 1), by simpa using hbr, ?_⟩
+    rw [if_pos hbit]
 
 /-- **A padding row is in a padding coset** (or is the last row): `Z_pad` vanishes there. -/
 theorem vanishing_padding {rows r j : ℕ} (hj : j < 2 ^ r) (hact : isActive j rows r = false) :
@@ -341,26 +350,22 @@ theorem vanishing_padding {rows r j : ℕ} (hj : j < 2 ^ r) (hact : isActive j r
   unfold isActive at hact
   split_ifs with hfull
   · simp [hfull] at hact
-  · simp only [hfull, if_false, Bool.and_eq_false_iff, decide_eq_false_iff_not, not_le] at hact
-    rcases hact with hgap | hbit
+  · by_cases hlast : 2 ^ r - j < 2
     · refine ⟨(0, 2 ^ r - 1), by simp, ?_⟩
       simp only [Nat.shiftRight_zero]; omega
-    · set b := Nat.log2 (2 ^ r - j - 1) with hb
-      by_cases hlast : 2 ^ r - j < 2
-      · refine ⟨(0, 2 ^ r - 1), by simp, ?_⟩
-        simp only [Nat.shiftRight_zero]; omega
-      · have hne : 2 ^ r - j - 1 ≠ 0 := by omega
-        obtain ⟨h1, h2⟩ := log2_bounds hne
-        have hbr : b < r := by
-          by_contra hc
-          have : 2 ^ r ≤ 2 ^ b := Nat.pow_le_pow_right (by norm_num) (by omega)
-          omega
-        refine ⟨(b, 2 ^ (r - b) - 2), ?_, shift_coset hbr h1 h2 hj⟩
-        rw [List.mem_append]
-        left
-        rw [List.mem_filterMap]
-        refine ⟨b, by simpa using hbr, ?_⟩
-        simp [← hb, hbit]
+    · have hgap : 2 ≤ 2 ^ r - j := by omega
+      simp only [hfull, if_false, Bool.and_eq_false_iff, decide_eq_false_iff_not, not_le] at hact
+      have hbit : rows.testBit (Nat.log2 (2 ^ r - j - 1)) = false := by
+        rcases hact with h | h
+        · omega
+        · exact h
+      obtain ⟨hbr, hsh⟩ := gap_bit hj hgap
+      refine ⟨(Nat.log2 (2 ^ r - j - 1), 2 ^ (r - Nat.log2 (2 ^ r - j - 1)) - 2), ?_, hsh⟩
+      rw [List.mem_append]
+      left
+      rw [List.mem_filterMap]
+      refine ⟨Nat.log2 (2 ^ r - j - 1), by simpa using hbr, ?_⟩
+      rw [hbit]; rfl
 
 /-! ## The degrees of the vanishing polynomials -/
 
@@ -471,6 +476,12 @@ theorem tableNum_natDegree {trace : Trace} {t : ℕ} (columns : Array (Array K))
     simp only [pS, hfl, List.map_cons, List.sum_cons]
     have := one_le_tupleDegree f; omega
   have hlr : Spec.Pi1.leastRows r = 2 ^ (r - 1) + 1 := by unfold Spec.Pi1.leastRows; rw [if_neg (by omega)]
+  have hP : ∀ c, (memPoly r (columns.getD c #[])).natDegree ≤ n - 1 := fun c ↦ by
+    have := natDegree_memPoly_lt r (columns.getD c #[]); omega
+  have hPull := prodP_natDegree (tuples := table.flushes.pull) (w := w) (β := β) hP
+  have hPush := prodP_natDegree (tuples := table.flushes.push) (w := w) (β := β) hP
+  change _ ≤ pS * (n - 1) at hPull
+  change _ ≤ qS * (n - 1) at hPush
   set M := max (1 + pS) qS * (n - 1) with hM
   set A := pS * (n - 1) with hA
   set B := qS * (n - 1) with hB
@@ -481,10 +492,6 @@ theorem tableNum_natDegree {trace : Trace} {t : ℕ} (columns : Array (Array K))
   have hA1 : n - 1 ≤ A := by rw [hA]; exact Nat.le_mul_of_pos_left _ hpS
   set D := M + (n - Spec.Pi1.leastRows r) with hD
   have hnD : n - 1 + n ≤ D := by rw [hD, hlr]; omega
-  have hP : ∀ c, (memPoly r (columns.getD c #[])).natDegree ≤ n - 1 := fun c ↦ by
-    have := natDegree_memPoly_lt r (columns.getD c #[]); omega
-  have hPull := prodP_natDegree (tuples := table.flushes.pull) (w := w) (β := β) hP
-  have hPush := prodP_natDegree (tuples := table.flushes.push) (w := w) (β := β) hP
   have hZa : (vanP (activeFactors rows r) : E[X]).natDegree ≤ n := vanP_active_natDegree (by omega)
   have hZp : (vanP (paddingFactors rows r) : E[X]).natDegree ≤ n - Spec.Pi1.leastRows r :=
     (vanP_padding_natDegree hrows.2).trans (by rw [hlr]; omega)
