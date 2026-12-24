@@ -111,6 +111,125 @@ theorem copies_of_out (trace : Trace) (hout : OutOk trace) : _root_.Pi1.Complete
       exact copy_out trace hout i hi l (by omega)
     · simp [h1, h2] at hslot
 
+section Honest
+
+variable {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}
+
+/-- The trace's indices are the machine's address search, and the machine's run reaches the final state. -/
+theorem env_facts (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true) :
+    MemIndexed (envOf shape program witness) shape.logMemory ∧ CodeIndexed (envOf shape program witness) ∧
+      run (envOf shape program witness).program shape.logMemory (envOf shape program witness).memory witness.steps
+        State.initial = some (State.final program) := by
+  have hfit' := hfit
+  simp only [Fits, Bool.and_eq_true, beq_iff_eq] at hfit'
+  obtain ⟨⟨⟨hlb, hlm⟩, -⟩, -⟩ := hfit'
+  obtain ⟨⟨-, hlb32⟩, ⟨-, hlm32, -, -, -⟩, hrun⟩ := hv
+  have hext : ∀ x, x ≤ max shape.logMemory shape.logBytecode →
+      (gPowers (2 ^ max shape.logMemory shape.logBytecode)).extract 0 (2 ^ x) = gPowers (2 ^ x) :=
+    fun x hx ↦ gPowers_extract (Nat.pow_le_pow_right (n := 2) (by norm_num) hx)
+  refine ⟨fun a ↦ ?_, fun a ↦ ?_, ?_⟩
+  · show (powerIndex ((gPowers (2 ^ max shape.logMemory shape.logBytecode)).extract 0
+      (2 ^ shape.logMemory)))[a.lane]? = _
+    rw [hext _ (le_max_left _ _)]
+    exact powerIndex_gPowers (show shape.logMemory ≤ 32 by rw [← hlm]; exact hlm32) a
+  · show (powerIndex ((gPowers (2 ^ max shape.logMemory shape.logBytecode)).extract 0
+      (2 ^ shape.logBytecode)))[a.lane]? = gLog? program.logSize a
+    rw [hext _ (le_max_right _ _), hlb]
+    exact powerIndex_gPowers (show shape.logBytecode ≤ 32 by rw [← hlb]; exact hlb32) a
+  · rw [← hlm]; exact hrun
+
+/-- **The honest trace's output lanes step the sponge**: an executed row by `SHA3`'s check, a padding row by its
+padding. -/
+theorem outOk_of (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
+    {trace : Trace} (htr : traceOf shape program publicInput witness = some trace) : OutOk trace := by
+  obtain ⟨sf, hsf, hof, hc, hshape⟩ := traceOf_some hv hfit
+  rw [hof, Option.some.injEq] at htr
+  subst htr
+  obtain ⟨hmi, hci, hrun⟩ := env_facts hv hfit
+  have hinv : Sha3Inv sf := traceRun_sha3 hmi hci _ _ _ _ _ hrun rfl rfl hsf (fun r hr ↦ by
+    simp [startOf, Array.getD_eq_getD_getElem?, opSha3, nTables] at hr)
+  have hp : PowOk (envOf shape program witness) := powOk_of (N := 2 ^ max shape.logMemory shape.logBytecode) rfl
+  have hok : StateOk shape.logMemory shape.logBytecode sf :=
+    traceRun_ok hp _ _ _ ⟨by simp [startOf], by simp [startOf], by simp [startOf],
+      fun t r hr ↦ by simp [startOf, Array.getD_eq_getD_getElem?, Array.getElem?_replicate] at hr; split at hr <;>
+        simp at hr⟩ hsf
+  obtain ⟨hn, -, -, -⟩ := hok
+  have hheights : (traceOfState shape program publicInput witness sf).shape.heights = shape.heights := by
+    rw [hshape, ← heights_of_fits hfit]; rfl
+  have hsizeT : shape.heights.getD opSha3 0 = log2Ceil (sf.rows.getD opSha3 #[]).size := by
+    have ht' : opSha3 < sf.rows.size := by rw [hn]; decide
+    rw [← heights_of_fits hfit, ← hc, List.map_map, List.getD_eq_getElem _ _ (by simpa using ht')]
+    simp [Array.getD, ht']
+  have hrowsle : (sf.rows.getD opSha3 #[]).size ≤ 2 ^ shape.heights.getD opSha3 0 := by
+    rw [hsizeT]; exact le_two_pow_log2Ceil _
+  have hcell : ∀ c < 86, ∀ i < 2 ^ shape.heights.getD opSha3 0,
+      (traceOfState shape program publicInput witness sf).cell opSha3 c i =
+        match (rowAt (sf.rows.getD opSha3 #[]).size (shape.heights.getD opSha3 0)).getD i none with
+        | some k => ((sf.rows.getD opSha3 #[]).getD k #[]).getD c 0
+        | none => paddingValue opSha3 c := by
+    intro c hc i hi
+    have hcw : c < (tables.getD opSha3 default).width := by rw [sha3_table.2.1]; exact hc
+    unfold Trace.cell
+    rw [show (traceOfState shape program publicInput witness sf).tables.getD opSha3 #[] =
+        placeTable opSha3 (shape.heights.getD opSha3 0) (sf.rows.getD opSha3 #[]) by
+      simp [traceOfState, Array.getD, opSha3, nTables], cell_placeTable _ hcw hi]
+    rfl
+  intro i hi l hl
+  rw [hheights] at hi
+  have hvec : ∀ v : KeccakState, (∀ m < 25,
+      (traceOfState shape program publicInput witness sf).cell opSha3 (9 + m) i = K.ofLane (v.toArray.getD m 0)) →
+      cellsVec (traceOfState shape program publicInput witness sf) i = v := by
+    intro v hv
+    apply Vector.ext
+    intro m hm
+    simp only [cellsVec, Vector.getElem_ofFn, hv m hm]
+    simp [Array.getD_eq_getD_getElem?, hm]
+  rw [hcell (34 + l) (by omega) i hi]
+  split
+  · next k hk =>
+    have hk' : k < (sf.rows.getD opSha3 #[]).size := rowAt_lt hrowsle hk
+    have hrow : Sha3RowOk ((sf.rows.getD opSha3 #[]).getD k #[]).toList := by
+      apply hinv
+      simp only [Array.getD, hk', dite_true]
+      exact Array.getElem_mem_toList hk'
+    have hin : cellsVec (traceOfState shape program publicInput witness sf) i =
+        inLanesOf ((sf.rows.getD opSha3 #[]).getD k #[]).toList := by
+      apply hvec
+      intro m hm
+      rw [hcell (9 + m) (by omega) i hi, hk]
+      simp [inLanesOf, Array.getD_eq_getD_getElem?, hm]
+    rw [hin, arr_getD_eq, hrow l hl]
+  · next hk =>
+    have hin : cellsVec (traceOfState shape program publicInput witness sf) i = Vector.replicate 25 0 := by
+      apply hvec
+      intro m hm
+      rw [hcell (9 + m) (by omega) i hi, hk, paddingValue_in m hm]
+      simp [Array.getD_eq_getD_getElem?, hm]
+      rfl
+    rw [hin, paddingValue_out l hl]
+    rfl
+
+/-- **`SHA3`'s copies on the honest trace**. -/
+theorem copies_of (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
+    {trace : Trace} (htr : traceOf shape program publicInput witness = some trace) :
+    _root_.Pi1.Complete.Core.Trace.Copies trace :=
+  copies_of_out trace (outOk_of hv hfit htr)
+
+/-- **The honest trace's facts, given the bus alone**: for a valid execution fitting a valid shape, `traceOf`'s
+trace satisfies `TraceFacts` once its bus balances. -/
+theorem traceFacts_of' (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
+    (hval : shape.validate = true) {trace : Trace} (htr : traceOf shape program publicInput witness = some trace)
+    (hbus : BusBalanced trace program) : TraceFacts trace program publicInput :=
+  traceFacts_of hv hfit hval htr (copies_of hv hfit htr) hbus
+
+end Honest
+
 end Pi1.Complete.Core.Trace.Copies
 
 end
+
+/-- info: 'Pi1.Complete.Core.Trace.Copies.copies_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Copies.copies_of
+
+/-- info: 'Pi1.Complete.Core.Trace.Copies.traceFacts_of'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Copies.traceFacts_of'
