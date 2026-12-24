@@ -7,6 +7,7 @@ public import Pi1.Complete.Core.Flock.Term.Marginal
 public import Pi1.Complete.Core.Flock.Term.ZFold
 public import Pi1.Complete.Core.Flock.Term.Ring
 public import Pi1.Complete.Core.Flock.Term.Rows
+public import Pi1.Complete.Core.Flock.Term.Eq
 
 /-!
 # Flock's terminal and the slices' meaning
