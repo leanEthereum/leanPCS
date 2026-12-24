@@ -371,6 +371,94 @@ theorem honest_part_exact {trace : Trace} {program : Spec.KeccakVm.Program} {pub
   · rw [if_neg hs]
     exact constraintPart_exact _ _ _ _ (partOf_copies_nil hs) hr hc hidx hdegC hJ hjumpRow hinvRow
 
+/-! ## The counts -/
+
+theorem count_le_T {count r : ℕ} (hr : r ≤ 32) (hc : count + 2 ^ r ≤ 2 ^ 32) :
+    count ≤ T (prefixSizes count (r - 2)) := by
+  have hu1 := count_le_units count (r - 2)
+  have hu2 := units_le count (r - 2)
+  have hpow : 2 ^ (r - 2) ≤ 2 ^ r := Nat.pow_le_pow_right (by norm_num) (by omega)
+  have hu : units count (r - 2) < 2 ^ 64 := by
+    have : 1 ≤ 2 ^ (r - 2) := Nat.one_le_two_pow
+    have : units count (r - 2) ≤ units count (r - 2) * 2 ^ (r - 2) := Nat.le_mul_of_pos_right _ (by omega)
+    have : (2 : ℕ) ^ 32 < 2 ^ 64 := by norm_num
+    have : max count 1 ≤ count + 1 := by omega
+    omega
+  rw [T_prefixSizes hu]; exact hu1
+
+theorem getD_of_ofFn {Tv count : ℕ} {q : ℕ → E} (hq : ∀ a, count ≤ a → q a = 0) (hcT : count ≤ Tv) (a : ℕ) :
+    (Array.ofFn (n := Tv) fun x ↦ q x.val).getD a 0 = q a := by
+  by_cases ha : a < Tv
+  · rw [Membership.Completeness.Honest.getD_ofFn _ ha]
+  · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by simp; omega), Option.getD_none, hq a (by omega)]
+
+/-- **A part's quotient's coefficients** at `c2Of`'s arguments (zero past them). -/
+noncomputable def quoOfT (trace : Trace) (part : ConstraintPart) (a : ℕ) : E :=
+  (constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)).novel.getD a 0
+
+/-- The table's term of `constraintCount`. -/
+def countTerm (shape : Spec.Pi1.Shape) (t : Spec.KeccakVm.Table) : ℕ :=
+  let r := shape.heights.getD t.opcode 0
+  let n := 2 ^ r
+  let most := Spec.Pi1.degree ((n - 1) * (1 + t.countColumns.length)) n
+  let most := if t.opcode = Spec.KeccakVm.opJump then max most (Spec.Pi1.degree n 2) else most
+  if t.opcode = Spec.KeccakVm.opSha3 then max most (Spec.Pi1.degree (r * (n / 2)) n) else most
+
+theorem partOf_count_eq {shape : Spec.Pi1.Shape} {gamma p : E} {table : Spec.KeccakVm.Table}
+    (ht : table ∈ Spec.KeccakVm.tables) : (partOf shape gamma table p).count = countTerm shape table + 1 := by
+  by_cases hs : table.opcode = Spec.KeccakVm.opSha3
+  · have hsc : table.columns = Spec.KeccakVm.sha3Columns := by rw [table_columns_of ht _ hs]; rfl
+    have hne := partOf_copies_ne (shape := shape) (gamma := gamma) (p := p) hs hsc
+    unfold partOf countTerm at *
+    have hj : table.opcode ≠ Spec.KeccakVm.opJump := by rw [hs]; decide
+    simp only [hj, hs, sha3_ne_jump, ↓reduceIte] at hne ⊢
+    simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+    rw [if_neg (by simpa using hne)]
+  · unfold partOf countTerm
+    by_cases hj : table.opcode = Spec.KeccakVm.opJump
+    · simp only [hj, jump_ne_sha3, ↓reduceIte, Option.isSome_some, List.isEmpty_nil]
+    · simp only [hj, hs, ↓reduceIte, Option.isSome_none, Bool.false_eq_true, List.isEmpty_nil]
+
+theorem constraintCount_step (shape : Spec.Pi1.Shape) (acc : ℕ) (t : Spec.KeccakVm.Table) :
+    (let r := shape.heights.getD t.opcode 0
+     let n := 2 ^ r
+     let most := if t.opcode = Spec.KeccakVm.opJump then max acc (Spec.Pi1.degree n 2) else acc
+     let most := max most (Spec.Pi1.degree ((n - 1) * (1 + t.countColumns.length)) n)
+     if t.opcode = Spec.KeccakVm.opSha3 then max most (Spec.Pi1.degree (r * (n / 2)) n) else most) =
+      max acc (countTerm shape t) := by
+  unfold countTerm
+  by_cases hj : t.opcode = Spec.KeccakVm.opJump
+  · simp only [hj, jump_ne_sha3, ↓reduceIte]; omega
+  · by_cases hs : t.opcode = Spec.KeccakVm.opSha3
+    · simp only [hj, hs, sha3_ne_jump, ↓reduceIte]; omega
+    · simp only [hj, hs, ↓reduceIte]
+
+theorem foldl_countTerm (shape : Spec.Pi1.Shape) : ∀ (l : List Spec.KeccakVm.Table) (acc : ℕ),
+    acc ≤ l.foldl (fun acc t ↦ max acc (countTerm shape t)) acc ∧
+      ∀ t ∈ l, countTerm shape t ≤ l.foldl (fun acc t ↦ max acc (countTerm shape t)) acc
+  | [], acc => ⟨le_rfl, fun t ht ↦ by simp at ht⟩
+  | t :: l, acc => by
+    obtain ⟨h1, h2⟩ := foldl_countTerm shape l (max acc (countTerm shape t))
+    rw [List.foldl_cons]
+    refine ⟨(le_max_left _ _).trans h1, fun t' ht' ↦ ?_⟩
+    rcases List.mem_cons.mp ht' with rfl | h
+    · exact (le_max_right _ _).trans h1
+    · exact h2 t' h
+
+/-- **A table's part's count is at most `Q_W`'s.** -/
+theorem partOf_count_le {shape : Spec.Pi1.Shape} {gamma p : E} {table : Spec.KeccakVm.Table}
+    (ht : table ∈ Spec.KeccakVm.tables) : (partOf shape gamma table p).count ≤ Spec.Pi1.constraintCount shape := by
+  rw [partOf_count_eq ht]
+  unfold Spec.Pi1.constraintCount
+  simp only [constraintCount_step]
+  have := (foldl_countTerm shape Spec.KeccakVm.tables 0).2 table ht
+  omega
+
+theorem public_count_le (shape : Spec.Pi1.Shape) : 2 ^ shape.logMemory - 2 ≤ Spec.Pi1.constraintCount shape := by
+  unfold Spec.Pi1.constraintCount Spec.Pi1.degree
+  dsimp only
+  omega
+
 end Pi1.Complete.Core.QuotHonest
 
 end
