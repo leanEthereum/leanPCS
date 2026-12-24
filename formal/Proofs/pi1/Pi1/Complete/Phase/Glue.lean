@@ -28,6 +28,7 @@ namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always always_bind always_pure)
+open Membership.Completeness (mergeE)
 
 /-! ## At a function -/
 
@@ -195,6 +196,71 @@ theorem proveAll_openings (g : KeccakState → KeccakState) (deployment : Deploy
   · exact openingWith_verifies g hv2 rfl hc2c point ho2.symm
   · exact openingWith_verifies g hvf rfl hf point ho3.symm
 
+/-! ## The core, accepted -/
+
+/-- `mapM` in `Id`. -/
+theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.mapM f) = l.map fun a ↦ Id.run (f a)
+  | [] => rfl
+  | a :: l => by
+    rw [List.mapM_cons, List.map_cons, ← mapM_id f l]
+    rfl
+
+/-- **The honest tail at `g`, when the core holds there**: accepted, or an opening refused. -/
+theorem coreAccepts_of_coreFacts {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
+    (hC : CoreFacts Bad) : CoreAccepts Bad := by
+  intro deployment hd g choice hv hb setup hs
+  obtain ⟨herr, hok⟩ := hC deployment hd g choice hv hb
+  have hrun : ∀ (x : ExceptT IOut Id Proof) (k : Proof → ExceptT IOut Id IOut),
+      Id.run (mergeE <$> (x >>= k).run) = match x.run with
+        | .ok proof => Id.run (mergeE <$> (k proof).run)
+        | .error e => e := by
+    intro x k
+    rw [ExceptT.run_bind]
+    rcases x.run with e | proof <;> rfl
+  unfold tailG
+  rw [hrun]
+  rcases h : (proveAll (m := Id) (fun x ↦ pure (g x)) (fun x ↦ pure (g x)) (failOut choice) deployment.shape
+      deployment.programIv deployment.program choice.publicInput choice.witness).run with e | proof
+  · right
+    obtain ⟨b1, b2, b3, hfail⟩ := herr e h
+    obtain ⟨f, rfl, hf⟩ := errIs_proveAll _ _ _ _ _ _ _ _ e h
+    cases hfail
+    have hor := hf b1 b2 b3 rfl
+    refine ⟨if b1 then 0 else if b2 then 1 else 2, b1, b2, b3, rfl, ?_⟩
+    cases b1 <;> cases b2 <;> cases b3 <;> simp_all
+  · left
+    obtain ⟨setup', hs', hver, hwf⟩ := hok proof h
+    have e : setup' = setup := Option.some.inj (hs'.symm.trans hs)
+    subst e
+    have hops := proveAll_openings g deployment hd choice proof h
+    show acceptsG (m := Id) (fun x ↦ pure (g x)) deployment setup'.commitment
+      ⟨choice.publicInput, proof.stream, proof.openings⟩ = true
+    unfold acceptsG
+    rw [show Spec.Pi1.verifyWith (m := Id) (fun x ↦ pure (g x)) deployment.shape setup'.commitment
+      deployment.programIv choice.publicInput proof.stream = some (proof.openings.map Prod.fst) from hver]
+    show (proof.openings.map Prod.fst == proof.openings.map Prod.fst &&
+      (proof.openings.map Prod.fst).all Spec.Frame.wellFormed &&
+      (Id.run (proof.openings.mapM fun (claim, pf) ↦
+        LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Spec.Frame.logInvRate claim pf)).all id) = true
+    rw [mapM_id, hwf]
+    simp only [beq_self_eq_true, Bool.true_and, List.all_map, List.all_eq_true, Function.comp_apply, id_eq]
+    intro o ho
+    exact hops o ho
+
+/-- **π1-rec4's completeness from the deterministic core** and the degenerate challenges' bound: everything else (the
+staged run, the games, the three openings at `2^33` honest calls, the residual at a function) proved. -/
+theorem completeness_of_coreFacts {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}
+    (hC : CoreFacts Bad) (hB : BadBound Bad badBound) : Security.Pi1.Completeness :=
+  completeness_of_core' (coreAccepts_of_coreFacts hC) hB openingBounds proverCalls_le
+
 end Pi1.Complete
 
 end
+
+/-- info: 'Pi1.Complete.coreAccepts_of_coreFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Complete.coreAccepts_of_coreFacts
+
+/-- info: 'Pi1.Complete.completeness_of_coreFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Complete.completeness_of_coreFacts

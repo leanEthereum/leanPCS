@@ -57,6 +57,8 @@ public import Pi1.Complete.Core.Rel
 public import Pi1.Complete.Core.Batch
 public import Pi1.Complete.TraceShape
 public import Pi1.Complete.Residual
+-- WP-π1c fork P4: the phases' facts, the glue from the core.
+public import Pi1.Complete.Phase
 
 /-!
 # Pi1
