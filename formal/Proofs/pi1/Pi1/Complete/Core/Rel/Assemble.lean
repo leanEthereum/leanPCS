@@ -9,7 +9,9 @@ public import Pi1.Complete.Core.Rel.Assemble.Reads
 public import Pi1.Complete.Core.Rel.Assemble.Block
 public import Pi1.Complete.Core.Rel.Assemble.Heap
 public import Pi1.Complete.Core.Rel.Assemble.Fits
+public import Pi1.Complete.Core.Rel.Assemble.Chunks
 public import Pi1.Complete.Core.Rel.Assemble.All
+public import Pi1.Complete.Core.Rel.Assemble.Value
 
 /-!
 # The relations at `t`, assembled
