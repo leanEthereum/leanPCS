@@ -186,6 +186,60 @@ theorem pushAt_eq {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c
     rw [pairCover_getD_none hj h, pushPoly_eval_free c cantorOK S.shaped _ _ hj h, hwP j hj]
     rfl
 
+/-! ## `h` on `V_m` -/
+
+theorem kappaValues_getD {c : Circuit} (hk : c.kappa = []) (i : Nat) : (kappaValues c).getD i 0 = 0 := by
+  unfold kappaValues
+  rw [hk, List.foldl_nil, Array.getD_eq_getD_getElem?]
+  by_cases h : i < 2 ^ c.logN <;> simp [h]
+
+theorem hValues_getD {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c.logN) (α : E)
+    (gammas : Nat → E) {i : Nat} (hi : i < 2 ^ c.logN) :
+    (hValues c w α gammas).getD i 0 =
+      (kE (w.getD i 0) * (α + omega (c.sigma.getD i 0)) +
+          (pushPoly c (wPoly c.logN w) gammas).eval (omega i) * (α + omega i)) *
+        ((α + omega i) * (α + omega (c.sigma.getD i 0)))⁻¹ := by
+  unfold hValues
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
+  simp only [hi, ↓reduceDIte, Option.getD_some]
+  rw [pushAt_eq S w hw gammas hi, kappaValues_getD S.noKappa, kE_zero, add_zero]
+  rfl
+
+/-- **`h` off the poles**: `w_i / (α + ω_i) + p_i / (α + ω_(σ(i)))`. -/
+theorem hValues_getD_eq {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c.logN) {α : E}
+    (gammas : Nat → E) {i : Nat} (hi : i < 2 ^ c.logN) (h1 : α + omega i ≠ 0)
+    (h2 : α + omega (c.sigma.getD i 0) ≠ 0) :
+    (hValues c w α gammas).getD i 0 = (wPoly c.logN w).eval (omega i) / (α + omega i) +
+      (pushPoly c (wPoly c.logN w) gammas).eval (omega i) / (α + omega (c.sigma.getD i 0)) := by
+  rw [hValues_getD S w hw α gammas hi, wPoly_eval_omega S.logN_le_ext w hi, padTo_eq_self w hw]
+  field_simp
+
+/-- **The balanced copy sums `h` to the public side's `c(α)`**, off the poles. -/
+theorem sum_hValues {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c.logN) (scalars : Array E)
+    (hsat : Satisfies c (fun i ↦ c.sigma.getD i 0) scalars (wPoly c.logN w))
+    (hσ : ∀ i < 2 ^ c.logN, c.sigma.getD i 0 ∈ tags (2 ^ c.logN) (VerifierSpec.of c).portTerms.length
+      (tauOf (VerifierSpec.of c)))
+    {α : E} (hα : ∀ k ∈ tags (2 ^ c.logN) (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c)),
+      α + omega k ≠ 0) (γ : E) :
+    ∑ i ∈ range (2 ^ c.logN), (hValues c w α (gammasOf (VerifierSpec.of c) γ)).getD i 0 =
+      cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c))
+        (pubAt c scalars γ) α := by
+  have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
+  have hsum := lcSum_add_cOf omega hσ (fun i ↦ (wPoly c.logN w).eval (omega i)) (pushesAt c (wPoly c.logN w) γ)
+    (pubAt c scalars γ) α
+  rw [Finset.sum_eq_zero fun k hk ↦ by rw [hsat γ k hk, zero_div]] at hsum
+  have hl : lcSum omega (2 ^ c.logN) (fun i ↦ c.sigma.getD i 0) (fun i ↦ (wPoly c.logN w).eval (omega i))
+      (pushesAt c (wPoly c.logN w) γ) α =
+      ∑ i ∈ range (2 ^ c.logN), (hValues c w α (gammasOf (VerifierSpec.of c) γ)).getD i 0 := by
+    unfold lcSum
+    refine Finset.sum_congr rfl fun i hi ↦ ?_
+    have hi' := mem_range.mp hi
+    rw [hValues_getD_eq S w hw _ hi' (hα i (mem_union_left _ hi)) (hα _ (hσ i hi'))]
+    rfl
+  rw [← hl]
+  linear_combination hsum - (cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c))
+    (pubAt c scalars γ) α) * h2
+
 end Pi2.Complete.Alg
 
 end
