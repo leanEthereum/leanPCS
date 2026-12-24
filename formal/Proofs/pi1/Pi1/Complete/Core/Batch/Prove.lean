@@ -95,6 +95,66 @@ theorem size_weightTable (claim : Combined E) (layout : StackLayout) (rm : List 
         | exact size_foldModify _ _ _ _
         | (split <;> dsimp only <;> exact size_foldl_limbs _ _ _ _)
 
+theorem le_foldl_max {α : Type} (f : α → ℕ) : ∀ (l : List α) (m : ℕ),
+    m ≤ l.foldl (fun m x ↦ max m (f x)) m ∧ ∀ x ∈ l, f x ≤ l.foldl (fun m x ↦ max m (f x)) m
+  | [], m => ⟨le_rfl, by simp⟩
+  | y :: l, m => by
+    obtain ⟨h1, h2⟩ := le_foldl_max f l (max m (f y))
+    refine ⟨(le_max_left _ _).trans h1, fun x hx ↦ ?_⟩
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact (le_max_right _ _).trans h1
+    · exact h2 x hx
+
+/-- **Every layout has at most the batch's variables.** -/
+theorem layoutOf_le (c : Commitment) : (layoutOf layouts c).vars ≤ batchVarsOf layouts := by
+  unfold layoutOf batchVarsOf
+  cases hf : layouts.find? (·.1 == c) with
+  | none => exact Nat.zero_le _
+  | some x =>
+    exact (le_foldl_max (fun x : Commitment × StackLayout ↦ x.2.vars) layouts 0).2 x (List.mem_of_find?_eq_some hf)
+
+theorem target_gen : ∀ (l : List (Commitment × Combined E)) (j : ℕ) (a : E),
+    (l.foldl (fun (acc : E × E) (x : Commitment × Combined E) ↦ (acc.1 + acc.2 * x.2.value, acc.2 * lambda))
+      (a, lambda ^ j)).1 =
+    (l.zip ((List.range' j l.length).map fun k ↦ lambda ^ k)).foldl
+      (fun acc (x : (Commitment × Combined E) × E) ↦ acc + x.2 * x.1.2.value) a
+  | [], _, _ => rfl
+  | x :: l, j, a => by
+    rw [List.foldl_cons, List.length_cons, List.range'_succ, List.map_cons, List.zip_cons_cons, List.foldl_cons,
+      ← target_gen l (j + 1), pow_succ]
+
+/-- **The prover's target is the verifier's** (`batchTargetE`). -/
+theorem target_eq :
+    (combined.zip (scalesOf combined lambda)).foldl (fun acc ((_, claim), s) ↦ acc + s * claim.value) 0 =
+      batchTargetE combined lambda := by
+  unfold batchTargetE scalesOf
+  rw [show ((0 : E), (1 : E)) = (0, lambda ^ 0) by simp, target_gen, List.range_eq_range']
+
+theorem getD_toArray_map {α β : Type} (l : List α) (f : α → β) (k : ℕ) (d : β) (hk : k < l.length) :
+    (l.map f).toArray.getD k d = f (l.get ⟨k, hk⟩) := by
+  simp [Array.getD_eq_getD_getElem?, hk]
+
+/-- **The tables at the start are `prodOf`'s**, given each stack's `2^vars` words and positive variables. -/
+theorem tabsAt_tables0 (hsize : ∀ x ∈ combined, (stk x.1).size = 2 ^ (layoutOf layouts x.1).vars) :
+    TabsAt (prodOf combined layouts ringMap lambda stk) [] (tables0 combined layouts ringMap stk) := by
+  have hV := layoutOf_le layouts
+  have hext : ∀ (t : Array E) (v : ℕ), t.size = 2 ^ v → v ≤ batchVarsOf layouts →
+      (extendTo (batchVarsOf layouts) t).size = 2 ^ batchVarsOf layouts := fun t v ht hv ↦ by
+    have := Nat.pow_le_pow_right (by norm_num : 0 < 2) hv
+    simp [extendTo, ht]; omega
+  refine ⟨by simp [prodOf], by simp [tables0, prodOf], by simp [tables0, prodOf], by simp [tables0, prodOf],
+    by simp [tables0, prodOf], fun k hk ↦ ?_, fun k hk ↦ ?_, fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl,
+    fun k _ h0 h1 ↦ absurd h1 (by simp only [List.length_nil]; omega)⟩
+  · simp only [prodOf] at hk ⊢
+    simp only [tables0, List.length_nil, Nat.sub_zero]
+    rw [getD_toArray_map _ _ _ _ hk]
+    exact hext _ _ (size_weightTable _ _ _) (hV _)
+  · simp only [prodOf] at hk ⊢
+    simp only [tables0, List.length_nil, Nat.sub_zero]
+    rw [getD_toArray_map _ _ _ _ hk]
+    exact hext _ (layoutOf layouts (combined.get ⟨k, hk⟩).1).vars
+      (by rw [Array.size_map]; exact hsize _ (List.get_mem _ _)) (hV _)
+
 end Batch
 
 end Pi1.Complete
