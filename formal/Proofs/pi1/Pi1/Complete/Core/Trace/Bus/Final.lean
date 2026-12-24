@@ -97,6 +97,51 @@ theorem rowValues_placed (sf : TraceState) (hn : sf.rows.size = nTables)
     rw [h1, @Array.getD_eq_getD_getElem? _ (rows.getD k #[]) c, Array.getElem?_eq_none hsz]
     rfl
 
+/-- **The placed tables' tuples are the run's rows' tuples**, in another order. -/
+theorem placed_perm (sf : TraceState) (hn : sf.rows.size = nTables)
+    (hh : (sf.rows.toList.map (·.size)).map log2Ceil = shape.heights)
+    (hrow : ∀ t, ∀ row ∈ (sf.rows.getD t #[]).toList, row.size = (tables.getD t default).width)
+    (side : Flushes → List (List Form)) :
+    ((tableTuples (traceOfState shape program publicInput witness sf) side).map pad16).Perm (sideOf sf side) := by
+  unfold tableTuples sideOf
+  rw [List.map_flatMap]
+  refine flatMap_perm _ _ _ fun t ht ↦ ?_
+  rw [List.mem_range] at ht
+  set rows := sf.rows.getD t #[] with hrows
+  set h := shape.heights.getD t 0 with hhdef
+  have hh' : h = log2Ceil rows.size := by
+    rw [hhdef, ← hh]
+    simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?, hrows,
+      Array.getElem?_eq_getElem (show t < sf.rows.size by rw [hn]; exact ht)]
+  have hle : rows.size ≤ 2 ^ h := by rw [hh']; exact le_two_pow_log2Ceil _
+  have hlen : (activePositions rows.size h).length = rows.size := length_activePositions hle
+  have hrowsT : (traceOfState shape program publicInput witness sf).shape.tableRows.getD t 0 = rows.size := by
+    simp [traceOfState, List.getD_eq_getElem?_getD, hrows, Array.getD_eq_getD_getElem?,
+      Array.getElem?_eq_getElem (show t < sf.rows.size by rw [hn]; exact ht)]
+  have hhT : (traceOfState shape program publicInput witness sf).shape.heights.getD t 0 = h := by
+    rw [hh']
+    simp [traceOfState, Shape.heights, List.getD_eq_getElem?_getD, hrows, Array.getD_eq_getD_getElem?,
+      Array.getElem?_eq_getElem (show t < sf.rows.size by rw [hn]; exact ht)]
+  -- the active rows are the active positions
+  have hperm : (activeRows (traceOfState shape program publicInput witness sf) t).Perm
+      (activePositions rows.size h) := by
+    unfold activeRows
+    simp only [hhT, hrowsT]
+    rw [List.perm_ext_iff_of_nodup (List.nodup_range.filter _) (nodup_activePositions _ _)]
+    intro p
+    rw [mem_activePositions]
+    simp
+  rw [List.map_flatMap]
+  refine (List.Perm.flatMap_right _ hperm).trans ?_
+  rw [flatMap_by_index, hlen, ← toList_by_index rows #[], List.flatMap_map]
+  apply List.Perm.of_eq
+  apply List.flatMap_congr
+  intro k hk
+  rw [List.mem_range] at hk
+  rw [rowValues_placed sf hn hh hrow ht hk]
+  simp only [rowTuples, List.map_map]
+  rfl
+
 end Placed
 
 end Pi1.Complete.Core.Trace.Bus
