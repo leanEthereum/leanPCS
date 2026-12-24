@@ -3,12 +3,12 @@ module
 public import Pi1.Graph.Node
 
 /-!
-# The paired run's channel operations simulate the verifier's
+# The recorder's channel operations simulate the verifier's
 
-Each operation of `Channel` the verifier's code calls, on the paired scalar (`PM env`) against `E` with the Keccak-256
-chain (`ChannelM Id`): the bits of an integer, the ring switch's weight, an identity required, a rejection, the
-stream's reads (scalars, integers) and the challenges (one, narrow, a wide draw). The roots are read by `reduce`
-alone (`Reduce.lean`).
+Each operation of `Channel` the verifier's code calls, on the recorder against `E` with the Keccak-256 chain
+(`ChannelM Id`): the bits of an integer, the ring switch's weight (a point and `1 + r` of one length), an identity
+required. The stream's reads and the challenges are in `Reads.lean`; the roots are read by `reduce` alone
+(`Reduce.lean`).
 -/
 
 @[expose] public section
@@ -55,8 +55,8 @@ theorem bits_spec {r : Recorder} (hg : Good r) {v : Nat} (hv : v < r.nodes.size)
     · simp only [nodeVal, Node.evalWith, eBits_min]; rfl
   · exact makes_const hg (by rw [valE_of_constOf hg hc])
 
-theorem sim_bits {a : Nat × E} {a' : E} (ha : Rel.R w a a') (shift width : Nat) :
-    SimAt env w (Channel.bits (S := Nat × E) (M := PM env) a shift width)
+theorem sim_bits {a : Nat} {a' : E} (ha : Rel.R w a a') (shift width : Nat) :
+    SimAt env w (Channel.bits (S := Nat) (M := RecordM) a shift width)
       (Channel.bits (S := E) (M := ChannelM Id) a' shift width) :=
   sim_scalar fun _ hg hr ↦ by
     obtain ⟨ha1, ha2⟩ := rel_scalar hg hr ha
@@ -66,8 +66,7 @@ theorem sim_bits {a : Nat × E} {a' : E} (ha : Rel.R w a a') (shift width : Nat)
 /-! ## Lists of scalars -/
 
 theorem rel_scalars {r : Recorder} (hg : Good r) (hr : w.Le (valOf env r)) :
-    ∀ {l : List (Nat × E)} {l' : List E}, Rel.R w l l' →
-      (∀ a ∈ l.map (·.1), a < r.nodes.size) ∧ (l.map (·.1)).map (valE env r) = l'
+    ∀ {l : List Nat} {l' : List E}, Rel.R w l l' → (∀ a ∈ l, a < r.nodes.size) ∧ l.map (valE env r) = l'
   | [], [], _ => ⟨by simp, rfl⟩
   | a :: l, a' :: l', h => by
     cases h with
@@ -76,7 +75,7 @@ theorem rel_scalars {r : Recorder} (hg : Good r) (hr : w.Le (valOf env r)) :
       obtain ⟨hl1, hl2⟩ := rel_scalars hg hr h2
       refine ⟨?_, ?_⟩
       · intro x hx
-        simp only [List.map_cons, List.mem_cons] at hx
+        simp only [List.mem_cons] at hx
         rcases hx with rfl | hx
         · exact ha1
         · exact hl1 x hx
@@ -169,36 +168,28 @@ theorem ringWeight_spec {r : Recorder} (hg : Good r) {point onePlusR map : List 
   rw [List.length_map] at this
   exact this
 
-theorem sim_ringWeight {point onePlusR map : List (Nat × E)} {point' onePlusR' map' : List E}
-    (hp : Rel.R w point point') (ho : Rel.R w onePlusR onePlusR') (hm : Rel.R w map map') :
-    SimAt env w (Channel.ringWeight (S := Nat × E) (M := PM env) point onePlusR map)
-      (Channel.ringWeight (S := E) (M := ChannelM Id) point' onePlusR' map') := by
-  have hP : Channel.ringWeight (S := Nat × E) (M := PM env) point onePlusR map =
-      if onePlusR.length = point.length then
-        PM.scalar (Channel.ringWeight (S := Nat) (M := RecordM) (point.map (·.1)) (onePlusR.map (·.1))
-          (map.map (·.1))) else PM.hazard := rfl
-  have hE : Channel.ringWeight (S := E) (M := ChannelM Id) point' onePlusR' map' =
-      pure (Tower.ringWeightE point' onePlusR' map') := rfl
-  rw [hP, hE]
-  split
-  · rename_i hlen
-    exact sim_scalar fun _ hg hr ↦ by
-      obtain ⟨hp1, hp2⟩ := rel_scalars hg hr hp
-      obtain ⟨ho1, ho2⟩ := rel_scalars hg hr ho
-      obtain ⟨hm1, hm2⟩ := rel_scalars hg hr hm
-      have := ringWeight_spec (env := env) hg hp1 ho1 hm1 (by simp [hlen])
-      rwa [hp2, ho2, hm2] at this
-  · exact SimAt.hazard
+/-- **The ring switch's weight**, its point and `1 + r` of one length. -/
+theorem sim_ringWeight {point onePlusR map : List Nat} {point' onePlusR' map' : List E}
+    (hp : Rel.R w point point') (ho : Rel.R w onePlusR onePlusR') (hm : Rel.R w map map')
+    (hlen : onePlusR.length = point.length) :
+    SimAt env w (Channel.ringWeight (S := Nat) (M := RecordM) point onePlusR map)
+      (Channel.ringWeight (S := E) (M := ChannelM Id) point' onePlusR' map') :=
+  sim_scalar fun _ hg hr ↦ by
+    obtain ⟨hp1, hp2⟩ := rel_scalars hg hr hp
+    obtain ⟨ho1, ho2⟩ := rel_scalars hg hr ho
+    obtain ⟨hm1, hm2⟩ := rel_scalars hg hr hm
+    have := ringWeight_spec (env := env) hg hp1 ho1 hm1 hlen
+    rwa [hp2, ho2, hm2] at this
 
-/-! ## Identities and rejections -/
+/-! ## Identities -/
 
-theorem sim_requireZero {a : Nat × E} {a' : E} (ha : Rel.R w a a') :
-    SimAt env w (Channel.requireZero (S := Nat × E) (M := PM env) a)
+theorem sim_requireZero {a : Nat} {a' : E} (ha : Rel.R w a a') :
+    SimAt env w (Channel.requireZero (S := Nat) (M := RecordM) a)
       (Channel.requireZero (S := E) (M := ChannelM Id) a') := by
-  intro r hg hr hc
+  intro r hg hr
   obtain ⟨ha1, ha2⟩ := rel_scalar hg hr ha
-  let r' : Recorder := { r with zero := r.zero.push a.1 }
-  have hrun : runP (Channel.requireZero (S := Nat × E) (M := PM env) a) r = (.ok (), r') := rfl
+  let r' : Recorder := { r with zero := r.zero.push a }
+  have hrun : runR (Channel.requireZero (S := Nat) (M := RecordM) a) r = (.ok (), r') := rfl
   have hg' : Good r' := by
     refine ⟨hg.index, hg.args, hg.kernels, hg.state, ?_, hg.seed⟩
     intro i hi
@@ -208,20 +199,15 @@ theorem sim_requireZero {a : Nat × E} {a' : E} (ha : Rel.R w a a') :
     · exact ha1
   have hval : ∀ i, valE env r' i = valE env r i := valE_of_nodes rfl rfl
   rw [hrun]
-  refine ⟨hg', ⟨List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩, rfl,
-    Or.inr ⟨hc, .ok (), ?_, rfl, fun _ _ ↦ trivial⟩⟩
+  refine ⟨(), (), rfl, hg', ⟨List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩, Nat.le_refl _, rfl, rfl,
+    trivial, Or.inr ?_⟩
   show (Except.ok (), { chanOf env r with zeros := (chanOf env r).zeros.push a' }) = _
   have hv' : valE env r' = valE env r := funext hval
+  dsimp only
   unfold chanOf
   rw [hv', show valueAt env r' = valueAt env r from by
     funext i; unfold valueAt; rw [vals_of_nodes (env := env) (r := r) (r' := r') rfl rfl]]
   simp only [r', Array.map_push, ha2]
-
-theorem sim_reject {α β : Type} [Rel α β] (e : Error) :
-    SimAt env w (Channel.reject (S := Nat × E) (M := PM env) (α := α) e)
-      (Channel.reject (S := E) (M := ChannelM Id) (α := β) e) := by
-  intro r hg _ hc
-  exact ⟨hg, Le.refl r, rfl, Or.inr ⟨hc, .error e, rfl, rfl, fun _ h ↦ by cases h⟩⟩
 
 end Pi1.Graph
 

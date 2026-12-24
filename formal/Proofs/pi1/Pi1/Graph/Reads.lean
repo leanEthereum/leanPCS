@@ -3,10 +3,10 @@ module
 public import Pi1.Graph.Ops
 
 /-!
-# The paired run's reads and challenges simulate the verifier's
+# The recorder's reads and challenges simulate the verifier's
 
-The stream's scalars and integers (a node at the cursor, its bytes the verifier's while they are in the stream, the
-same rejection past its end), and the challenges: the transcript's step is a hash node of the state node and the
+The stream's scalars and integers (a node at the cursor, its bytes the verifier's while they are in the stream; past
+its end the verifier stops and the recorder's cursor is past the end too), and the challenges: the transcript's step is a hash node of the state node and the
 bytes read since the last challenge, whose rate is Keccak-256's last state; a challenge is the rate's bytes `8..32`
 (`challengeOf` of the digest, the rate's first 32 bytes), a narrow one cut, a wide draw's `k`-th its bytes
 `8 + 24k ..`.
@@ -67,18 +67,6 @@ theorem runE_read {α : Type} (f : KeccakChannel → Option (α × KeccakChannel
   | none => rfl
   | some p => obtain ⟨x, c'⟩ := p; rfl
 
-theorem runP_guard (n : Nat) (r : Recorder) :
-    runP (PM.guard (env := env) n) r =
-      if r.cursor + n ≤ env.stream.length then (.ok (), r) else (.error (.err .streamExhausted), r) := by
-  unfold PM.guard
-  rw [runP_lift, runR_bind]
-  show (Except.mapError PError.err (runR (if r.cursor + n ≤ env.stream.length then pure ()
-    else throw Error.streamExhausted : RecordM Unit) r).1, (runR (if r.cursor + n ≤ env.stream.length then pure ()
-    else throw Error.streamExhausted : RecordM Unit) r).2) = _
-  by_cases h : r.cursor + n ≤ env.stream.length
-  · rw [ite_pos h, ite_pos h]; rfl
-  · rw [ite_neg h, ite_neg h]; rfl
-
 /-- `Record.input len`: a node at the cursor, then the cursor moved. -/
 theorem input_spec {r : Recorder} (hg : Good r) (len : Nat) :
     ∃ i r1, runR (Record.input len) r = (.ok i, { r1 with cursor := r.cursor + len }) ∧ Good r1 ∧ Le r r1 ∧
@@ -124,66 +112,43 @@ theorem valE_cursor {r : Recorder} (n i : Nat) : valE env { r with cursor := n }
   valE_of_nodes rfl rfl i
 
 /-- **A read of `len` bytes** of the scalar `f` reads, on both sides: the verifier's `read` of the channel and the
-paired guard and input. -/
+recorder's input. -/
 theorem sim_input {len : Nat} {read : KeccakChannel → Option (E × KeccakChannel)}
     (hread : ∀ c : KeccakChannel, read c = (c.take len).map fun (b, c) ↦ (inputOf b len, c)) :
-    SimAt env w (do PM.guard len; PM.scalar (Record.input len)) (ChannelM.read (m := Id) read) := by
-  intro r hg _ hc
-  have hrunE := runE_read (env := env) read (chanOf env r)
-  rw [hread] at hrunE
-  rw [runP_bind, runP_guard]
+    SimAt env w (Record.input len) (ChannelM.read (m := Id) read) := by
+  intro r hg _
+  obtain ⟨i, r1, hx, hg1, hle, hfix, hi, hv⟩ := input_spec (env := env) hg len
+  rw [hx]
+  dsimp only
+  refine ⟨i, inputOf (bytesAt env.stream r.cursor len) len, rfl, good_cursor hg1 _, le_cursor hle _,
+    Nat.le_add_right _ _, by simp [hfix.roots], ⟨?_, ?_⟩, trivial, ?_⟩
+  · rw [valOf_size (good_cursor hg1 _)]; exact hi
+  · rw [valOf_v (good_cursor hg1 _), valE_cursor, hv]
   by_cases hlen : r.cursor + len ≤ env.stream.length
-  · obtain ⟨i, r1, hx, hg1, hle, hfix, hi, hv⟩ := input_spec (env := env) hg len
-    have hrun : runP (PM.scalar (env := env) (Record.input len)) r =
-        (.ok (i, valE env { r1 with cursor := r.cursor + len } i), { r1 with cursor := r.cursor + len }) := by
-      unfold PM.scalar
-      rw [runP_bind, runP_lift, hx]
-      rfl
-    rw [ite_pos hlen]
-    dsimp only
-    rw [hrun]
-    refine ⟨good_cursor hg1 _, le_cursor hle _, by simp [hfix.roots], Or.inr ⟨hlen, .ok (inputOf
-      (bytesAt env.stream r.cursor len) len), ?_, ?_, fun _ _ ↦ trivial⟩⟩
-    · rw [hrunE, chanOf_cursor hg hle hfix]
-      have htake : (chanOf env r).take len = some ((env.stream.toArray.extract r.cursor (r.cursor + len)).toList,
-          { chanOf env r with cursor := r.cursor + len }) := by
-        unfold KeccakChannel.take
-        rw [ite_pos (by simp [chanOf]; omega)]
-        rfl
-      rw [htake, ← bytesAt_of_le _ hlen]
-      rfl
-    · refine ⟨by rw [valE_cursor, hv], ?_, ?_⟩
-      · rw [valOf_v (good_cursor hg1 _), valE_cursor]
-      · rw [valOf_size (good_cursor hg1 _)]; exact hi
-  · rw [ite_neg hlen]
-    dsimp only
-    refine ⟨hg, Le.refl r, rfl, Or.inr ⟨hc, .error .streamExhausted, ?_, rfl, fun _ h ↦ by cases h⟩⟩
-    rw [hrunE]
-    have htake : (chanOf env r).take len = none := by
+  · right
+    rw [runE_read, hread, chanOf_cursor hg hle hfix]
+    have htake : (chanOf env r).take len = some ((env.stream.toArray.extract r.cursor (r.cursor + len)).toList,
+        { chanOf env r with cursor := r.cursor + len }) := by
       unfold KeccakChannel.take
-      rw [ite_neg (by simp [chanOf]; omega)]
-    rw [htake]
+      rw [ite_pos (by simp [chanOf]; omega)]
+      rfl
+    rw [htake, ← bytesAt_of_le _ hlen]
     rfl
+  · exact Or.inl (by omega)
 
 theorem sim_nextScalar :
-    SimAt env w (Channel.nextScalar (S := Nat × E) (M := PM env))
-      (Channel.nextScalar (S := E) (M := ChannelM Id)) :=
+    SimAt env w (Channel.nextScalar (S := Nat) (M := RecordM)) (Channel.nextScalar (S := E) (M := ChannelM Id)) :=
   sim_input fun c ↦ by
     unfold KeccakChannel.read inputOf
     rfl
 
-theorem sim_nextInteger (bytes : Nat) :
-    SimAt env w (Channel.nextInteger (S := Nat × E) (M := PM env) bytes)
-      (Channel.nextInteger (S := E) (M := ChannelM Id) bytes) := by
-  have hP : Channel.nextInteger (S := Nat × E) (M := PM env) bytes = if bytes = 16 ∨ bytes = 24 then PM.hazard
-      else (do PM.guard bytes; PM.scalar (Record.input bytes)) := rfl
-  rw [hP]
-  split
-  · exact SimAt.hazard
-  · rename_i h
-    exact sim_input fun c ↦ by
-      unfold KeccakChannel.readInteger inputOf
-      simp only [show bytes ≠ 24 by omega, show bytes ≠ 16 by omega, ↓reduceIte]
+/-- An integer read (of neither a scalar's nor a root head's length, whose nodes would read as those). -/
+theorem sim_nextInteger (bytes : Nat) (h : bytes ≠ 16 ∧ bytes ≠ 24) :
+    SimAt env w (Channel.nextInteger (S := Nat) (M := RecordM) bytes)
+      (Channel.nextInteger (S := E) (M := ChannelM Id) bytes) :=
+  sim_input fun c ↦ by
+    unfold KeccakChannel.readInteger inputOf
+    simp only [h.1, h.2, ↓reduceIte]
 
 /-! ## The challenges -/
 
@@ -258,12 +223,12 @@ theorem runE_sampleWide (count : Nat) (c : KeccakChannel) :
 
 /-- **A challenge**: the step, then a node of the hash's bytes `8..32` (cut when narrow). -/
 theorem sim_challenge (narrowed : Bool) :
-    SimAt env w (PM.scalar (do
+    SimAt env w (do
         let h ← Record.step
-        Record.node (if narrowed then Node.narrow h else Node.low h)))
+        Record.node (if narrowed then Node.narrow h else Node.low h))
       (if narrowed then Channel.sampleNarrow (S := E) (M := ChannelM Id)
         else Channel.sample (S := E) (M := ChannelM Id)) := by
-  intro r hg _ hc
+  intro r hg _
   obtain ⟨h, r1, hstep, hg1, hle1, hfix1, hh, hv1⟩ := step_spec (env := env) hg
   let r2 : Recorder := { r1 with state := h, absorbed := r.cursor }
   have hg2 : Good r2 := good_step hg1 hh _
@@ -276,14 +241,11 @@ theorem sim_challenge (narrowed : Bool) :
     node_spec (env := env) (n := if narrowed then Node.narrow h else Node.low h) hg2
       ⟨fun a ha ↦ by cases narrowed <;> simp only [nodeArgs, Bool.false_eq_true, ↓reduceIte,
         List.mem_singleton] at ha <;> rw [ha] <;> exact hh, by cases narrowed <;> simp⟩
-  have hrun : runP (PM.scalar (env := env) (do
+  have hrun : runR (do
       let h ← Record.step
-      Record.node (if narrowed then Node.narrow h else Node.low h))) r = (.ok (i, valE env r3 i), r3) := by
-    unfold PM.scalar
-    rw [runP_bind, runP_lift, runR_bind, hstep]
-    dsimp only
-    rw [hnode]
-    rfl
+      Record.node (if narrowed then Node.narrow h else Node.low h)) r = (.ok i, r3) := by
+    rw [runR_bind, hstep]
+    exact hnode
   have hval : valE env r3 i = if narrowed then narrow (challengeAt X 0) else challengeAt X 0 := by
     unfold valE
     rw [hv3]
@@ -292,24 +254,25 @@ theorem sim_challenge (narrowed : Bool) :
   have hch : chanOf env r3 = afterChallenge (chanOf env r) (keccak256With env.π (chanOf env r).absorbing) := by
     rw [chanOf_fixed hg2 hle3 hfix3]
     exact chanOf_step hg hle1 hfix1 hv1
+  have hcur : r3.cursor = r.cursor := by rw [hfix3.cursor]; show r1.cursor = _; rw [hfix1.cursor]
   rw [hrun]
-  refine ⟨hg3, hle2.trans hle3, by simp [hfix3.roots, hfix1.roots, r2],
-    Or.inr ⟨by rw [hfix3.cursor]; show r1.cursor ≤ _; rw [hfix1.cursor]; exact hc, .ok (valE env r3 i), ?_, ?_,
-      fun _ _ ↦ trivial⟩⟩
-  · rw [hch, hval]
-    cases narrowed
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      rw [runE_sample, keccak256With_eq, challengeOf_take]
-    · simp only [↓reduceIte]
-      rw [runE_sampleNarrow, keccak256With_eq, challengeOf_take]
-  · exact ⟨rfl, valOf_v hg3 i, by rw [valOf_size hg3]; exact (Array.getElem?_eq_some_iff.mp hn3).1⟩
+  dsimp only
+  refine ⟨i, valE env r3 i, rfl, hg3, hle2.trans hle3, Nat.le_of_eq hcur.symm,
+    by simp [hfix3.roots, hfix1.roots, r2], ⟨by rw [valOf_size hg3]; exact (Array.getElem?_eq_some_iff.mp hn3).1,
+      valOf_v hg3 i⟩, trivial, Or.inr ?_⟩
+  rw [hch, hval]
+  cases narrowed
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    rw [runE_sample, keccak256With_eq, challengeOf_take]
+  · simp only [↓reduceIte]
+    rw [runE_sampleNarrow, keccak256With_eq, challengeOf_take]
 
 theorem sim_sample :
-    SimAt env w (Channel.sample (S := Nat × E) (M := PM env)) (Channel.sample (S := E) (M := ChannelM Id)) :=
+    SimAt env w (Channel.sample (S := Nat) (M := RecordM)) (Channel.sample (S := E) (M := ChannelM Id)) :=
   sim_challenge (env := env) false
 
 theorem sim_sampleNarrow :
-    SimAt env w (Channel.sampleNarrow (S := Nat × E) (M := PM env))
+    SimAt env w (Channel.sampleNarrow (S := Nat) (M := RecordM))
       (Channel.sampleNarrow (S := E) (M := ChannelM Id)) :=
   sim_challenge (env := env) true
 
@@ -341,30 +304,16 @@ theorem wides_spec {h : Nat} {X : Bytes} : ∀ (ks : List Nat) {r : Recorder}, G
       rw [show (vals env r)[h]! = valueAt env r h from rfl, hX]
       rfl
 
-theorem runP_mapM_attach (r : Recorder) : ∀ l : List Nat,
-    runP (l.mapM (PM.attach (env := env))) r = (.ok (l.map fun i ↦ (i, valE env r i)), r)
-  | [] => rfl
-  | i :: l => by
-    rw [List.mapM_cons, runP_bind, runP_attach]
-    dsimp only
-    rw [runP_bind, runP_mapM_attach r l]
-    rfl
-
 theorem range_eq_cons {count : Nat} (h : count ≠ 0) : List.range count = 0 :: List.range' 1 (count - 1) := by
   obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero h
   rw [List.range_eq_range', List.range'_succ]
   rfl
 
-theorem sim_sampleWide (count : Nat) :
-    SimAt env w (Channel.sampleWide (S := Nat × E) (M := PM env) count)
+/-- A wide draw of at least one challenge. -/
+theorem sim_sampleWide (count : Nat) (hcount : count ≠ 0) :
+    SimAt env w (Channel.sampleWide (S := Nat) (M := RecordM) count)
       (Channel.sampleWide (S := E) (M := ChannelM Id) count) := by
-  have hP : Channel.sampleWide (S := Nat × E) (M := PM env) count = if count = 0 then PM.hazard else
-      (PM.lift (Channel.sampleWide (S := Nat) (M := RecordM) count) >>= fun l ↦ l.mapM PM.attach) := rfl
-  rw [hP]
-  split
-  · exact SimAt.hazard
-  rename_i hcount
-  intro r hg _ hc
+  intro r hg _
   obtain ⟨h, r1, hstep, hg1, hle1, hfix1, hh, hv1⟩ := step_spec (env := env) hg
   let r2 : Recorder := { r1 with state := h, absorbed := r.cursor }
   have hg2 : Good r2 := good_step hg1 hh _
@@ -389,38 +338,29 @@ theorem sim_sampleWide (count : Nat) :
     dsimp only
     rw [runR_bind, hwides]
     rfl
-  have hrun : runP (PM.lift (env := env) (Channel.sampleWide (S := Nat) (M := RecordM) count) >>= fun l ↦
-      l.mapM PM.attach) r = (.ok ((i0 :: is).map fun i ↦ (i, valE env r4 i)), r4) := by
-    rw [runP_bind, runP_lift, hrunR]
-    exact runP_mapM_attach r4 (i0 :: is)
   have hle24 : Le r r4 := (⟨hle1.nodes, hle1.kernels, hle1.roots⟩ : Le r r2).trans (hle3.trans hle4)
   have hch : chanOf env r4 = afterChallenge (chanOf env r) (X.take 32) := by
     rw [chanOf_fixed hg3 hle4 hfix4, chanOf_fixed hg2 hle3 hfix3]
     rw [chanOf_step hg hle1 hfix1 hv1, keccak256With_eq]
-  rw [hrun]
-  refine ⟨hg4, hle24, by simp [hfix4.roots, hfix3.roots, hfix1.roots, r2],
-    Or.inr ⟨?_, .ok ((List.range count).map (challengeAt X)), ?_, ?_, fun _ _ ↦ trivial⟩⟩
-  · rw [hfix4.cursor, hfix3.cursor]; show r1.cursor ≤ _; rw [hfix1.cursor]; exact hc
-  · rw [runE_sampleWide, hch]
+  have hcur : r4.cursor = r.cursor := by
+    rw [hfix4.cursor, hfix3.cursor]; show r1.cursor = _; rw [hfix1.cursor]
+  rw [hrunR]
+  dsimp only
+  refine ⟨i0 :: is, (List.range count).map (challengeAt X), rfl, hg4, hle24, Nat.le_of_eq hcur.symm,
+    by simp [hfix4.roots, hfix3.roots, hfix1.roots, r2], ?_, trivial, Or.inr ?_⟩
   · show List.Forall₂ _ _ _
-    rw [range_eq_cons hcount, List.map_cons, List.map_cons]
-    refine List.Forall₂.cons ⟨?_, valOf_v hg4 i0, ?_⟩ ?_
-    · rw [valE_of_le hg3 hle4 hi0]
+    rw [range_eq_cons hcount, List.map_cons]
+    refine List.Forall₂.cons ⟨?_, ?_⟩ ?_
+    · rw [valOf_size hg4]; exact Nat.lt_of_lt_of_le hi0 (by simpa using hle4.nodes.length_le)
+    · rw [valOf_v hg4, valE_of_le hg3 hle4 hi0]
       unfold valE
       rw [hv3]
       simp only [nodeVal, Node.evalWith]
       rw [show (vals env r2)[h]! = valueAt env r2 h from rfl, hvh]
       rfl
-    · rw [valOf_size hg4]; exact Nat.lt_of_lt_of_le hi0 (by simpa using hle4.nodes.length_le)
-    · rw [List.forall₂_map_left_iff, List.forall₂_map_right_iff]
-      exact hall.imp fun i k ⟨hi, hv⟩ ↦ ⟨hv, valOf_v hg4 i, by rw [valOf_size hg4]; exact hi⟩
-
-/-! ## Comparisons -/
-
-theorem same_rel {a : Nat × E} {b : Nat × E} {a' b' : E} (ha : Rel.R w a a') (hb : Rel.R w b b') :
-    Channel.same (M := PM env) a b = Channel.same (M := ChannelM Id) a' b' := by
-  show (a.2 == b.2) = (a' == b')
-  rw [ha.1, hb.1]
+    · rw [List.forall₂_map_right_iff]
+      exact hall.imp fun i k ⟨hi, hv⟩ ↦ ⟨by rw [valOf_size hg4]; exact hi, by rw [valOf_v hg4]; exact hv⟩
+  · rw [runE_sampleWide, hch]
 
 end Pi1.Graph
 

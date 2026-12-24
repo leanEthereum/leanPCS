@@ -4,13 +4,11 @@ public import Pi1.Graph.Reduce
 public import Pi1.Bytes
 
 /-!
-# The recorded graph = the verifier
+# The recorded graph's start and its claims
 
-`record shape setup` is the recorder's run of the verifier (the seed's node, the public input's four nodes,
-`reduce`). The paired run (`topP`) is the same with each node's value attached and `same` decided by value; it
-simulates the verifier on `E` (`sim_top`). The two runs differ only where `same` does, on two nodes of equal values
-(`combine`'s merge of equal points): `NoMergeHazard` asks that the paired run record `record`'s graph on the
-stream at hand. Under it, the graph's run is the verifier's (`graph_eq_verifier`, `graph_run_eq_verify`).
+`record shape setup` is the recorder's run of the verifier: the seed's node (`r0`), the public input's four nodes
+(`sim_statement`), `reduce`. At its end the graph's claims, read at the nodes' values, are the verifier's claims on
+related values (`claims_eq`), and the graph's checks are the verifier's zeros (`zeros_all`).
 -/
 
 @[expose] public section
@@ -21,25 +19,6 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Bytes
 
 /-- The recorder's start (`record`'s). -/
 def start0 : Recorder := ⟨#[], {}, #[], #[], 0, 0, 0, #[]⟩
-
-/-- **The paired run** of `record`'s: the seed's node, the public input's four nodes, `reduce`. -/
-def topP (env : Env) (shape : Shape) : PM env (Reduced (Nat × E)) := do
-  let seed ← PM.lift (Record.node .seed)
-  PM.lift (modify fun r ↦ { r with state := seed } : RecordM Unit)
-  let words ← (List.range 4).mapM fun k ↦ PM.scalar (Record.node (.statement k))
-  reduce shape words
-
-/-- A paired reduction's nodes. -/
-def fstR (red : Reduced (Nat × E)) : Reduced Nat :=
-  ⟨((red.roots.1.1.1, red.roots.1.2.1), (red.roots.2.1.1, red.roots.2.2.1)), (red.oods.1.1, red.oods.2.1),
-    red.openings.map (fun o ↦ (o.1, o.2.1.map (·.1), o.2.2.1)), red.relations, red.stackVars⟩
-
-/-- **No merge hazard on a stream**: the paired run completes and records the graph `record` records. The two runs
-differ only where `same` does (by node in the recorder, by value in the paired run: `combine`'s merge of equal
-points), and then in the nodes they make. -/
-def NoMergeHazard (env : Env) (shape : Shape) (setup : LeanPcs.Commitment) : Prop :=
-  ∃ red rF, runP (topP env shape) start0 = (.ok red, rF) ∧
-    record shape setup = ⟨rF.nodes, rF.zero.toList, [], rF.kernels, callWords setup rF.roots.toList (fstR red), rF.cursor⟩
 
 /-! ## The seed -/
 
@@ -69,45 +48,17 @@ theorem good_r0 : Good r0 := by
       · simp at h
     cases hi.2
 
-theorem runP_topP (env : Env) (shape : Shape) : runP (topP env shape) start0 =
-    runP ((List.range 4).mapM (fun k ↦ PM.scalar (env := env) (Record.node (.statement k))) >>= reduce shape) r0 := by
-  unfold topP
-  rw [runP_bind, runP_lift, runR_node]
-  have h : start0.index.get? Node.seed = none := by
-    simp only [start0, Std.HashMap.get?_eq_getElem?, Std.HashMap.getElem?_empty]
-  simp only [h, Except.mapError]
-  rw [runP_bind, runP_lift]
-  rfl
-
-/-! ## The paired run simulates the verifier -/
+/-! ## The public input -/
 
 variable {env : Env}
 
 theorem sim_statement {w : Val} (k : Nat) :
-    SimAt env w (PM.scalar (Record.node (.statement k)))
-      (pure (publicWords env.publicInput).toArray[k]! : ChannelM Id E) :=
+    SimAt env w (Record.node (.statement k)) (pure (publicWords env.publicInput).toArray[k]! : ChannelM Id E) :=
   sim_scalar fun _ hg _ ↦ makes_node hg ⟨by simp [nodeArgs], by simp⟩ rfl
 
 theorem publicWords_map (pub : Bytes) :
     (List.range 4).map (fun k ↦ (publicWords pub).toArray[k]!) = publicWords pub := by
   simp [publicWords, List.range_succ]
-
-theorem sim_top (shape : Shape) (hvalid : shape.validate = true) :
-    SimG env (valOf env r0)
-      ((List.range 4).mapM (fun k ↦ PM.scalar (env := env) (Record.node (.statement k))) >>= reduce shape)
-      (reduce (M := ChannelM Id) shape (publicWords env.publicInput)) (· <+: ·) RootsRead := by
-  have hE : reduce (M := ChannelM Id) shape (publicWords env.publicInput) =
-      (List.range 4).mapM (fun k ↦ (pure (publicWords env.publicInput).toArray[k]! : ChannelM Id E)) >>=
-        reduce shape := by
-    rw [List.mapM_pure, publicWords_map, pure_bind]
-  rw [hE]
-  refine SimG.bind (fun l ↦ List.prefix_refl l)
-    (SimAt.mapM (fun _ x x' _ hx ↦ ?_) (rel_data_list (List.range 4))) fun w' a b hw hab ↦ ?_
-  · cases Rel.Data.eq hx
-    exact sim_statement x
-  · refine sim_reduce shape hvalid hab ?_
-    rw [← hw.2.2]
-    rfl
 
 /-! ## The claims' bytes -/
 
@@ -159,18 +110,18 @@ theorem setup_ood (x : E) : (beBytes 32 (wordNat (scalarBytes x))).drop 8 = scal
   exact List.drop_left' (by simp)
 
 theorem rootRead {env : Env} {rF : Recorder} (hg : Good rF) {t : RootTag} (ht : Rel.R (valOf env rF) t ())
-    {a b : Nat × E} {a' b' : E} (ha : Rel.R (valOf env rF) a a') (hb : Rel.R (valOf env rF) b b')
-    (hta : t.head = a.1) (htb : t.tail = b.1) :
+    {a b : Nat} {a' b' : E} (ha : Rel.R (valOf env rF) a a') (hb : Rel.R (valOf env rF) b b')
+    (hta : t.head = a) (htb : t.tail = b) :
     rootBytes a' b' = bytesAt env.stream t.offset 40 ∧ rF.roots.toList.getD t.index 0 = t.offset := by
   obtain ⟨h1, -, -, h4, h5⟩ := ht
   refine ⟨?_, ?_⟩
   · have hva : a' = rootHeadOfBytes (bytesAt env.stream t.offset 16) := by
-      rw [← ha.1, ← ha.2.1, valOf_v hg, ← hta]
+      rw [← ha.2, valOf_v hg, ← hta]
       unfold valE
       rw [valueAt_of_node hg h4]
       rfl
     have hvb : b' = scalarOfBytes (bytesAt env.stream (t.offset + 16) 24) := by
-      rw [← hb.1, ← hb.2.1, valOf_v hg, ← htb]
+      rw [← hb.2, valOf_v hg, ← htb]
       unfold valE
       rw [valueAt_of_node hg h5]
       rfl
@@ -185,46 +136,46 @@ theorem forall₂_flatMap_eq {α β γ : Type} {R : α → β → Prop} {f : α 
   | _ :: _, _ :: _, .cons h hs => by
     rw [List.flatMap_cons, List.flatMap_cons, hfg _ _ h, forall₂_flatMap_eq hfg hs]
 
-theorem scal {env : Env} {rF : Recorder} (hg : Good rF) {a : Nat × E} {y : E} (h : Rel.R (valOf env rF) a y) :
-    (vals env rF)[a.1]!.toE = y := by
-  rw [← h.1, ← h.2.1, valOf_v hg]
+theorem scal {env : Env} {rF : Recorder} (hg : Good rF) {a : Nat} {y : E} (h : Rel.R (valOf env rF) a y) :
+    (vals env rF)[a]!.toE = y := by
+  rw [← h.2, valOf_v hg]
   rfl
 
-theorem words_claim {env : Env} {rF : Recorder} (hg : Good rF) {p : List (Nat × E)} {p' : List E}
-    (hp : Rel.R (valOf env rF) p p') {v : Nat × E} {v' : E} (hv : Rel.R (valOf env rF) v v') (r0 r1 o : Word) :
-    claimOfWords ((r0 :: r1 :: [] ++ [o] ++ List.map Word.node (p.map (·.1)) ++ [Word.node v.1]).map
+theorem words_claim {env : Env} {rF : Recorder} (hg : Good rF) {p : List Nat} {p' : List E}
+    (hp : Rel.R (valOf env rF) p p') {v : Nat} {v' : E} (hv : Rel.R (valOf env rF) v v') (r0 r1 o : Word) :
+    claimOfWords ((r0 :: r1 :: [] ++ [o] ++ List.map Word.node p ++ [Word.node v]).map
         (Word.bytes env.stream (vals env rF))) =
       [1, p'.length.toUInt8] ++ Word.bytes env.stream (vals env rF) r0 ++
         (Word.bytes env.stream (vals env rF) r1).take 8 ++ (Word.bytes env.stream (vals env rF) o).drop 8 ++
         p'.flatMap scalarBytes ++ scalarBytes v' := by
-  have e : (r0 :: r1 :: [] ++ [o] ++ List.map Word.node (p.map (·.1)) ++ [Word.node v.1]).map
+  have e : (r0 :: r1 :: [] ++ [o] ++ List.map Word.node p ++ [Word.node v]).map
       (Word.bytes env.stream (vals env rF)) = [Word.bytes env.stream (vals env rF) r0,
         Word.bytes env.stream (vals env rF) r1, Word.bytes env.stream (vals env rF) o] ++
-        (p.map fun a ↦ Word.bytes env.stream (vals env rF) (.node a.1)) ++
-        [Word.bytes env.stream (vals env rF) (.node v.1)] := by
+        (p.map fun a ↦ Word.bytes env.stream (vals env rF) (.node a)) ++
+        [Word.bytes env.stream (vals env rF) (.node v)] := by
     simp only [List.map_append, List.map_cons, List.map_nil, List.map_map, List.cons_append, List.nil_append,
       Function.comp_def]
   rw [e, claimOfWords_eq, List.length_map, List.Forall₂.length_eq hp, List.flatMap_map]
-  have hv' : (Word.bytes env.stream (vals env rF) (.node v.1)).drop 8 = scalarBytes v' := by
+  have hv' : (Word.bytes env.stream (vals env rF) (.node v)).drop 8 = scalarBytes v' := by
     unfold Word.bytes
     rw [drop_nodeBytes, scal hg hv]
   rw [hv', forall₂_flatMap_eq (g := scalarBytes) (fun a a' ha ↦ ?_) hp]
   unfold Word.bytes
   rw [drop_nodeBytes, scal hg ha]
 
-/-- **The graph's claims are the verifier's**, at the end of a paired run related to the verifier's. -/
+/-- **The graph's claims are the verifier's**, at the end of a recorder's run related to the verifier's. -/
 theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : LeanPcs.Commitment)
-    {red : Reduced (Nat × E)} {red' : Reduced E} (h : Rel.R (valOf env rF) red red')
-    (hroots : RootsRead (valOf env rF) red) :
-    (callWords setup rF.roots.toList (fstR red)).map
+    {red : Reduced Nat} {red' : Reduced E} (h : Rel.R (valOf env rF) red red')
+    (hroots : RootsRead (valOf env rF) red.roots) :
+    (callWords setup rF.roots.toList red).map
         (fun words ↦ claimOfWords (words.map (Word.bytes env.stream (vals env rF)))) = claims setup red' := by
   obtain ⟨o1, o2, ht1, ht2⟩ := hroots
   obtain ⟨⟨⟨hr11, hr12⟩, hr21, hr22⟩, ⟨ho1, ho2⟩, hops, -, -⟩ := h
   obtain ⟨rb1, ri1⟩ := rootRead hg ht1 hr11 hr12 rfl rfl
   obtain ⟨rb2, ri2⟩ := rootRead hg ht2 hr21 hr22 rfl rfl
-  unfold callWords claims fstR
+  unfold callWords claims
   dsimp only
-  rw [List.map_map, List.map_map]
+  rw [List.map_map]
   refine forall₂_map_eq (fun op op' hop ↦ ?_) hops
   obtain ⟨c, p, v⟩ := op
   obtain ⟨c', p', v'⟩ := op'
@@ -248,7 +199,7 @@ theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : LeanPcs.Co
     simp only [Word.bytes, claimCanon, setup_root0, setup_root1, setup_ood, List.append_assoc]
     rw [← List.append_assoc (List.take 32 _), List.take_append_drop]
 
-/-! ## The graph = the verifier -/
+/-! ## The run's start and end -/
 
 theorem chan_r0 (env : Env) :
     KeccakChannel.start (Id.run (seedWith env.π name env.iv env.publicInput)) env.stream = chanOf env r0 := by
@@ -276,81 +227,6 @@ theorem zeros_all {env : Env} {rF : Recorder} :
   rw [← Array.all_toList, Array.toList_map, List.all_map]
   rfl
 
-/-- **The recorded graph runs to the verifier's claims**, over any permutation, on every stream with no merge
-hazard. -/
-theorem graph_eq_verifier (env : Env) (shape : Shape) (setup : LeanPcs.Commitment) (hvalid : shape.validate = true)
-    (h : NoMergeHazard env shape setup) :
-    Id.run ((record shape setup).runWith env.π env.iv env.publicInput env.stream) =
-      (accepted (Id.run (reduceWith env.π shape env.iv env.publicInput env.stream))).map (claims setup) := by
-  obtain ⟨red, rF, hP, hR⟩ := h
-  rw [hR]
-  have hsim := sim_top (env := env) shape hvalid r0 good_r0 (Val.Le.refl _) (Nat.zero_le _)
-  rw [← runP_topP, hP] at hsim
-  obtain ⟨hgF, -, -, hcase⟩ := hsim
-  rcases hcase with hcase | ⟨-, o, hE, hres, hQ⟩
-  · simp at hcase
-  have hroots := hQ red rfl
-  rcases o with e | red'
-  · exact hres.elim
-  have hrel : Rel.R (valOf env rF) red red' := hres
-  have hEside : Id.run (reduceWith env.π shape env.iv env.publicInput env.stream) =
-      runE env (do
-        let reduced ← reduce shape (publicWords env.publicInput)
-        if (← get).cursor ≠ (← get).stream.size then throw Error.streamNotConsumed
-        pure reduced) (chanOf env r0) := by
-    rw [← chan_r0]
-    rfl
-  rw [hEside, runE_bind, hE]
-  dsimp only
-  have hget : ∀ {α : Type} (f : KeccakChannel → ChannelM Id α) c, runE env (get >>= f) c = runE env (f c) c :=
-    fun _ _ ↦ rfl
-  rw [hget, hget]
-  have hcur : (chanOf env rF).cursor = rF.cursor := rfl
-  have hsz : (chanOf env rF).stream.size = env.stream.length := by simp [chanOf]
-  simp only [hcur, hsz]
-  unfold Graph.runWith
-  dsimp only
-  dsimp only at hgF hroots
-  by_cases hc : rF.cursor = env.stream.length
-  · rw [ite_neg (by omega), ite_neg (by omega), runE_pure, foldlM_vals rF.kernels rfl, pure_bind]
-    unfold accepted
-    dsimp only
-    rw [zeros_all]
-    by_cases hz : (rF.zero.toList.all fun i ↦ (vals env rF)[i]!.toE == 0) = true
-    · simp only [hz, List.all_nil, Bool.and_true, ↓reduceIte, Option.map_some]
-      rw [claims_eq hgF setup hrel hroots]
-      rfl
-    · simp only [hz, List.all_nil, Bool.and_true, Bool.false_eq_true, ↓reduceIte, Option.map_none]
-      rfl
-  · rw [ite_pos (by omega), ite_pos (by omega)]
-    rfl
-
-/-- **π1-rec4's recorded graph = its verifier**, over any permutation of the identity monad: on a stream with no
-merge hazard, the graph run on the contract's IV gives the claims `verifyWith` gives. -/
-theorem graph_run_eq_verifyWith (π : KeccakState → Id KeccakState) (shape : Shape) (setup : LeanPcs.Commitment)
-    (programIv publicInput stream : Bytes) (hvalid : shape.validate = true)
-    (h : NoMergeHazard ⟨π, Id.run (contractIvWith π shape programIv setup), publicInput, stream⟩ shape setup) :
-    Id.run ((record shape setup).runWith π (Id.run (contractIvWith π shape programIv setup)) publicInput stream) =
-      Id.run (verifyWith π shape setup programIv publicInput stream) :=
-  graph_eq_verifier ⟨π, Id.run (contractIvWith π shape programIv setup), publicInput, stream⟩ shape setup hvalid h
-
-/-- **π1-rec4's recorded graph = its verifier**, over Keccak-f[1600] (`Graph.run`, `verify`). -/
-theorem graph_run_eq_verify (shape : Shape) (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes)
-    (hvalid : shape.validate = true)
-    (h : NoMergeHazard ⟨keccakPerm, contractIv shape programIv setup, publicInput, stream⟩ shape setup) :
-    (record shape setup).run (contractIv shape programIv setup) publicInput stream =
-      verify shape setup programIv publicInput stream :=
-  graph_run_eq_verifyWith keccakPerm shape setup programIv publicInput stream hvalid h
-
 end Pi1.Graph
 
 end
-
-/-- info: 'Pi1.Graph.graph_eq_verifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Graph.graph_eq_verifier
-
-/-- info: 'Pi1.Graph.graph_run_eq_verifyWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Graph.graph_run_eq_verifyWith
-
-/-- info: 'Pi1.Graph.graph_run_eq_verify' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Graph.graph_run_eq_verify
