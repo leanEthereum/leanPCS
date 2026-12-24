@@ -148,8 +148,7 @@ theorem mergeTerm_spec {rc : Recorder} (hg : Good rc) {terms : Array NTerm}
       · exact ha
     · have hgi : (terms.map (mt (valE env rc)))[i]! = mt (valE env rc) terms[i]! := by
         rw [getElem!_pos _ i (by simpa using hlt), getElem!_pos terms i hlt, Array.getElem_map]
-      simp only [Array.set!_eq_setIfInBounds, Array.map_setIfInBounds, hgi, mapMt_of_le hg hle hT, hva]
-      rfl
+      simp only [Array.set!_eq_setIfInBounds, Array.map_setIfInBounds, hgi, mapMt_of_le hg hle hT, mt, hva]
 
 /-! ## Points -/
 
@@ -173,7 +172,9 @@ theorem samePointN_iff (a b : List ℕ) : samePoint (S := ℕ) (M := RecordM) a 
       tauto
 
 theorem keyOf_tagP (v : ℕ → E) (a : List ℕ) : keyOf (tagP v a) = a := by
-  simp [keyOf, tagP, tagS]
+  unfold keyOf tagP
+  rw [List.map_map]
+  exact List.map_id a
 
 /-- **`samePoint` by node is `samePointT` by tag.** -/
 theorem samePointT_tagP (v : ℕ → E) (a b : List ℕ) :
@@ -210,7 +211,7 @@ theorem longestN_eq (v : ℕ → E) (points : Array (List ℕ)) :
   simp only [Array.size_map]
   congr 1
   funext p
-  simp only [longestIdxT, isPrefixN, getElem!_tagP, length_tagP, take_tagP, samePointT_tagP]
+  simp only [longestIdxT, isPrefixN, getElem!_tagP, length_tagP, take_tagP, samePointT_tagP, Array.size_map]
 
 theorem keptN_eq (v : ℕ → E) (points : Array (List ℕ)) : keptN points = keptOfT (points.map (tagP v)) := by
   unfold keptN keptOfT
@@ -300,6 +301,7 @@ theorem innerR_spec {r : Recorder} (hg : Good r) {s : ℕ} {S : E} {t : Term ℕ
         ((findN pt.1 t.point).1.map (tagP (valE env r)), mergeTermE ptT.2 t.column (findN pt.1 t.point).2 t.twist
           (S * (tagTerm (valE env r) t).coefficient.2)) := by
       rw [innerStepT_def, hfT]
+      rfl
     rw [hpure]
     refine ⟨hg2, h.le.trans (hle1.trans hle2), h.fixed.trans (hfix1.trans hfix2), hP', rfl, hT2, ?_, ?_, ?_⟩
     · rw [hTv, mapMt_of_le h.good hle1 h.terms, ← h.termsT, hmv, h.scaleT, hcoef]
@@ -373,11 +375,13 @@ theorem combinedBelow_mono {n m : ℕ} {cb : Combined ℕ} (h : CombinedBelow n 
 /-- **A claim read at a recorder's values keeps them in an extension.** -/
 theorem mapS_of_le {r r' : Recorder} (hg : Good r) (hle : Le r r') {cb : Combined ℕ}
     (h : CombinedBelow r.nodes.size cb) : cb.mapS (valE env r') = cb.mapS (valE env r) := by
+  have h1 : cb.points.map (·.map (valE env r')) = cb.points.map (·.map (valE env r)) :=
+    List.map_congr_left fun p hp ↦ List.map_congr_left fun a ha ↦ valE_of_le hg hle (h.1 p hp a ha)
+  have h2 : (cb.terms.map fun x ↦ (x.1, x.2.1, x.2.2.1, valE env r' x.2.2.2)) =
+      cb.terms.map fun x ↦ (x.1, x.2.1, x.2.2.1, valE env r x.2.2.2) :=
+    List.map_congr_left fun x hx ↦ by rw [valE_of_le hg hle (h.2.1 x hx)]
   unfold Combined.mapS
-  congr 1
-  · exact List.map_congr_left fun p hp ↦ List.map_congr_left fun a ha ↦ valE_of_le hg hle (h.1 p hp a ha)
-  · exact List.map_congr_left fun x hx ↦ by rw [valE_of_le hg hle (h.2.1 x hx)]
-  · exact valE_of_le hg hle h.2.2
+  rw [h1, h2, valE_of_le hg hle h.2.2]
 
 theorem finishR_spec {r : Recorder} (hg : Good r) {accT : TAcc} {acc : NAcc} {rc : Recorder}
     (h : OutRel env r accT acc rc) (len : ℕ) :
@@ -390,14 +394,14 @@ theorem finishR_spec {r : Recorder} (hg : Good r) {accT : TAcc} {acc : NAcc} {rc
     (fun mT y ↦ mstep (renumT (acc.1.map (tagP (valE env r)))) mT (mt (valE env rc) y))
     (fun mT m rc' ↦ Good rc' ∧ Le rc rc' ∧ Fixed rc rc' ∧ (∀ y ∈ m.toList, y.2.2.2 < rc'.nodes.size) ∧
       mT = m.map (mt (valE env rc')))
-    acc.2.1.toList #[] #[] rc ⟨h.good, Le.refl _, Fixed.refl _, by simp, rfl⟩
+    acc.2.1.toList #[] #[] rc ⟨h.good, Le.refl _, Fixed.refl _, by simp, by simp⟩
     fun y hy mT m rc' ⟨hg1, hle1, hfix1, hb1, hm1⟩ ↦ by
       obtain ⟨m'', rc'', hmt, hg2, hle2, hfix2, hb2, hv2⟩ := mergeTerm_spec (env := env) hg1 hb1 y.1
         ((keptN acc.1).idxOf (longestN acc.1)[y.2.1]!) y.2.2.1 (lt_of_lt_of_le (h.terms y hy) (size_le hle1))
       refine ⟨m'', rc'', hmt, hg2, hle1.trans hle2, hfix1.trans hfix2, hb2, ?_⟩
       show mergeTermE mT y.1 (renumT (acc.1.map (tagP (valE env r))) y.2.1) y.2.2.1 (valE env rc y.2.2.2) = _
       rw [hv2, ← hm1, hren, valE_of_le h.good hle1 (h.terms y hy)]
-  have hidx : ∀ i, ∀ a ∈ acc.1[i]!, a < r.nodes.size := by
+  have hidx : ∀ i : ℕ, ∀ a ∈ acc.1[i]!, a < r.nodes.size := by
     intro i a ha
     by_cases hi : i < acc.1.size
     · rw [getElem!_pos _ i hi] at ha; exact h.pts _ (Array.getElem_mem_toList _) a ha
@@ -447,15 +451,15 @@ theorem combine_record (env : Env) {r : Recorder} (hg : Good r) {rels : List (Re
   rw [combine_eq_R, combineT_eq, hmine]
   unfold combineR
   by_cases hm : (rels.filter (·.commitment == c)).isEmpty
-  · rw [if_pos hm, if_pos (by rwa [List.isEmpty_map])]
+  · simp only [List.isEmpty_map, hm]
     exact ⟨none, r, rfl, hg, Le.refl r, Fixed.refl r, by simp, rfl⟩
-  · rw [if_neg hm, if_neg (by rwa [List.isEmpty_map])]
+  · simp only [List.isEmpty_map, hm, Bool.false_eq_true, ↓reduceIte]
     obtain ⟨z, r1, hz, hg1, hle1, hfix1, hzlt, hzv⟩ := const_spec (env := env) hg 0
     obtain ⟨o, r2, ho, hg2, hle2, hfix2, holt, hov⟩ := const_spec (env := env) hg1 1
     have hz' : runR (zero (S := ℕ) (M := RecordM)) r = (.ok z, r1) := hz
     have ho' : runR (one (S := ℕ) (M := RecordM)) r1 = (.ok o, r2) := ho
     have hout0 : OutRel env r (#[], #[], 0, 1) (#[], #[], z, o) r2 :=
-      ⟨hg2, hle1.trans hle2, hfix1.trans hfix2, by simp, rfl, by simp, rfl, lt_of_lt_of_le hzlt (size_le hle2),
+      ⟨hg2, hle1.trans hle2, hfix1.trans hfix2, by simp, by simp, by simp, by simp, lt_of_lt_of_le hzlt (size_le hle2),
         by show (0 : E) = valE env r2 z; rw [valE_of_le hg1 hle2 hzlt, hzv], holt, hov.symm⟩
     obtain ⟨acc, r3, h3, hR⟩ := runR_foldlM (outerR rho)
       (fun accT rel ↦ outerStepT (valE env r rho) accT (tagRel (valE env r) rel)) (OutRel env r)
@@ -490,14 +494,18 @@ theorem tagRels_of_le {r r' : Recorder} (hg : Good r) (hle : Le r r') {rels : Li
   unfold tagRels
   refine List.map_congr_left fun rel hrel ↦ ?_
   obtain ⟨h1, h2⟩ := h rel hrel
+  have hterms : rel.terms.map (tagTerm (valE env r')) = rel.terms.map (tagTerm (valE env r)) :=
+    List.map_congr_left fun tm htm ↦ by
+      have hp : tm.point.map (tagS (valE env r')) = tm.point.map (tagS (valE env r)) :=
+        List.map_congr_left fun a ha ↦ by unfold tagS; rw [valE_of_le hg hle ((h2 tm htm).2 a ha)]
+      unfold tagTerm
+      rw [hp]
+      unfold tagS
+      rw [valE_of_le hg hle (h2 tm htm).1]
   unfold tagRel
-  congr 1
-  · refine List.map_congr_left fun tm htm ↦ ?_
-    unfold tagTerm
-    congr 1
-    · exact List.map_congr_left fun a ha ↦ by simp only [tagS, valE_of_le hg hle ((h2 tm htm).2 a ha)]
-    · simp only [tagS, valE_of_le hg hle (h2 tm htm).1]
-  · simp only [tagS, valE_of_le hg hle h1]
+  rw [hterms]
+  unfold tagS
+  rw [valE_of_le hg hle h1]
 
 theorem filterMapM_record (env : Env) (rels : List (Relation ℕ)) (rho : ℕ)
     (f : Commitment → RecordM (Option (Commitment × Combined ℕ)))
