@@ -80,6 +80,69 @@ theorem evalAt_tailG (g : KeccakState → KeccakState) (deployment : Deployment)
   rw [h]
   exact (tailG_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind (fun x ↦ pure (g x)) _ _ _).symm
 
+/-! ## The honest tail's stops, at a function -/
+
+/-- Every stop of a staged computation in `Id` satisfies `P`. -/
+def ErrIs {ε α : Type} (x : ExceptT ε Id α) (P : ε → Prop) : Prop := ∀ e, x.run = .error e → P e
+
+theorem errIs_bind {ε α β : Type} {x : ExceptT ε Id α} {f : α → ExceptT ε Id β} {P : ε → Prop} (hx : ErrIs x P)
+    (hf : ∀ a, ErrIs (f a) P) : ErrIs (x >>= f) P := fun e he ↦ by
+  rw [ExceptT.run_bind] at he
+  rcases h : x.run with e' | a
+  · rw [h] at he
+    have he' : (Except.error e' : Except ε β) = Except.error e := he
+    cases he'
+    exact hx _ h
+  · rw [h] at he
+    exact hf a e he
+
+theorem errIs_pure {ε α : Type} (a : α) (P : ε → Prop) : ErrIs (pure a : ExceptT ε Id α) P := fun e he ↦ by
+  cases he
+
+theorem errIs_throw {ε α : Type} {e : ε} {P : ε → Prop} (h : P e) : ErrIs (throw e : ExceptT ε Id α) P :=
+  fun e' he ↦ by cases he; exact h
+
+theorem errIs_lift {ε α : Type} (x : Id α) (P : ε → Prop) : ErrIs (monadLift x : ExceptT ε Id α) P := fun e he ↦ by
+  cases he
+
+theorem errIs_liftM {ε α : Type} (x : Id α) (P : ε → Prop) : ErrIs (liftM x : ExceptT ε Id α) P := fun e he ↦ by
+  cases he
+
+/-- Three options not all some: one is none. -/
+theorem isNone_or {α : Type} (a b c : Option α) (h : ∀ x y z, a = some x → b = some y → c = some z → False) :
+    (a.isNone || b.isNone || c.isNone) = true := by
+  cases a <;> cases b <;> cases c <;> simp_all
+
+/-- **The staged prover in `Id` stops only at a named stage**, and an opening's stop names a refused opening. -/
+theorem errIs_proveAll {ε : Type} (fs pcs : KeccakState → Id KeccakState) (err : Fail → ε) (shape : Shape)
+    (programIv : Bytes) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (witness : Spec.KeccakVm.Witness) :
+    ErrIs (proveAll fs pcs err shape programIv program publicInput witness)
+      fun e ↦ ∃ f, e = err f ∧ ∀ b1 b2 b3, f = .opening b1 b2 b3 → (b1 || b2 || b3) = true := by
+  unfold proveAll commitS someOrS
+  repeat' (first
+    | with_reducible refine errIs_bind ?_ fun _ ↦ ?_
+    | with_reducible exact errIs_pure _ _
+    | with_reducible exact errIs_lift _ _
+    | with_reducible exact errIs_liftM _ _
+    | with_reducible refine errIs_throw ⟨_, rfl, fun _ _ _ h ↦ ?_⟩
+    | split
+    | (intro _ he; cases he; done))
+  all_goals (cases h; first | done | exact isNone_or _ _ _ ‹_›)
+
+/-! ## The deterministic core -/
+
+/-- **The deterministic core, as the residual needs it**: at every function `g` and choice in scope whose challenges
+at `g` are not degenerate, with the setup committed at `g`, the honest tail at `g` accepts the honest proof or
+refuses an opening. -/
+def CoreAccepts (Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop) : Prop :=
+  ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (g : KeccakState → KeccakState)
+    (choice : CompletenessChoice), choice.Valid deployment → ¬ Bad g deployment choice →
+    ∀ setup : LeanPcs.Prover.Committed (setupShape deployment.shape),
+      Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
+        (setupWords deployment.program deployment.shape)) = some setup →
+      (Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment setup.commitment choice)).verdict = true ∨
+        ∃ k, Refused k (Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment setup.commitment choice))
+
 end Pi1.Complete
 
 end
