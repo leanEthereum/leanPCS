@@ -741,6 +741,25 @@ theorem hashNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ i
     exact hash_ok hok hw hI hb ((hops st (by simp [operandsOf])).hash hst) htn hhash hcall
   | _ => cases hn
 
+/-- **A live bit-field node holds its value**: bits `shift .. shift + width` of the read `v` it takes them from, packed
+into its first limb, given its check. -/
+theorem bitsNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F tr = true) {stop : Nat → Bool}
+    {iv P : Spec.Bytes} {id v shift width : Nat} (hc : nodeCheck c F tr insts stop iv id = true)
+    (hN : tr.nodes.getD id default = .bits v shift width) (hv : v < tr.nodes.size) :
+    ElemOk (F.val c w) (limbsOf tr id)
+      (eBits ((valuesOf default tr.nodes iv P (streamOf c F tr w))[v]!).toE shift width) := by
+  dsimp only [nodeCheck] at hc
+  rw [hN] at hc
+  simp only [Bool.and_eq_true, beq_iff_eq] at hc
+  obtain ⟨-, ⟨⟨hL, h1⟩, h2⟩, hc⟩ := hc
+  split at hc
+  · rename_i offset len hvn
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true] at hc
+    obtain ⟨⟨⟨⟨⟨hlen, hall⟩, hs⟩, hwd⟩, -⟩, hp⟩ := hc
+    rw [valuesOf_getD hv (by rw [hvn]; simp [operandsOf]), hvn]
+    exact bits_ok hok hw hb hL h1 h2 hlen hall hs (by simpa using hwd) hp
+  · cases hc
+
 /-- **A live element node holds its value**, the step of `nodes_ok` at a node that is not a hash: given its check and
 its operands, each before it, holding their values. -/
 theorem elemNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F tr = true) {stop : Nat → Bool}
@@ -751,6 +770,7 @@ theorem elemNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
     ElemOk (F.val c w) (limbsOf tr id)
       (Id.run ((tr.nodes.getD id default).evalWith Spec.keccakPerm default iv P (streamOf c F tr w)
         (valuesOf default tr.nodes iv P (streamOf c F tr w)))).toE := by
+  have hchk := hc
   dsimp only [nodeCheck] at hc
   rw [Bool.and_eq_true] at hc
   replace hc := hc.2
@@ -810,20 +830,8 @@ theorem elemNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
     obtain ⟨hl136, -, hdig, -⟩ := (hops h (by simp [operandsOf])).2.hash hh
     exact narrow_ok hok hw hL (by omega) hdig h0 h1 h2
   | bits v shift width =>
-    simp only [Bool.and_eq_true, beq_iff_eq] at hc
-    obtain ⟨⟨⟨hL, h1⟩, h2⟩, hc⟩ := hc
-    have hv : v < id := (hops v (by simp [operandsOf])).1
-    split at hc
-    · rename_i offset len hvn
-      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true] at hc
-      obtain ⟨⟨⟨⟨⟨hlen, hall⟩, hs⟩, hwd⟩, -⟩, hp⟩ := hc
-      have hXv : X[v]! = .elem (inputOf (Spec.bytesAt (streamOf c F tr w) offset len) len) := by
-        rw [← hX, valuesOf_getD (by omega) (by rw [hvn]; simp [operandsOf]), hvn]
-        rfl
-      show ElemOk _ _ (eBits (X[v]!).toE shift width)
-      rw [hXv]
-      exact bits_ok hok hw hb hL h1 h2 hlen hall hs (by simpa using hwd) hp
-    · cases hc
+    rw [← hX]
+    exact bitsNode_ok hok hw hb hchk hN (by have := (hops v (by simp [operandsOf])).1; omega)
   | seed => cases hn
   | hash _ _ _ => cases hn
   | ringWeight k n => simp at hc
