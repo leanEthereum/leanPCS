@@ -2,6 +2,7 @@ module
 
 public import Pi2.Sound.CircuitSound
 public import Pi2.Sound.CircuitSetup
+public import Pi2.Eval.Sound.Checks
 
 /-!
 # π2's checks, from evaluated ones
@@ -25,21 +26,12 @@ open Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Circuit
 open Pi2.Piop (omega)
 open Security.Recursion (deployments instanceAt programIv)
 
-/-- **The block fold's condition** on a circuit's view (`Spec::block_diagonal`, which the Rust asserts): none with
-the fold values. -/
-def blockCheck : Fold → Circuit → Bool
-  | .values, _ => true
-  | .block, c => (VerifierSpec.of c).blockDiagonal
+/-- The evaluated checks (`Pi2.Eval`) name π1's program IV by its value in the statement's data, which the model's
+`programIv` is. -/
+theorem programIv_spec : Spec.Pi1.Data.programIv = programIv := rfl
 
-/-- **The evaluated check of a deployment at π1's setup commitment**: the compiled circuit's and its layout's, on
-π1's verifier recorded there, with π1's contract IV there, and the block fold's condition on its view. -/
-def setupCheck (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : Bool :=
-  let graph := Spec.Pi1.record d.pi1Shape s
-  let iv := Spec.Pi1.contractIv d.pi1Shape programIv s
-  acceptsCheck d.fold.rows graph iv &&
-    layoutCheck d.fold graph (compileLayout d.fold.rows graph iv) (runFlow d.fold.rows graph iv)
-      (runTrace d.fold.rows graph iv) &&
-    blockCheck d.fold (adapt (compileLayout d.fold.rows graph iv))
+/-- info: 'Pi2.Sound.programIv_spec' does not depend on any axioms -/
+#guard_msgs in #print axioms Pi2.Sound.programIv_spec
 
 section Of
 
@@ -146,11 +138,6 @@ theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupChe
     exact hb
 
 /-! ## At the deployed setup commitments -/
-
-/-- **The deployed π1 setup commitments** of a fold's deployments: the reference's (`SetupRoots::REFERENCE`) and the
-benchmark's. -/
-def deployedSetups (fold : Fold) : List (Spec.Recursion.Deployment × LeanPcs.Commitment) :=
-  [(Spec.Recursion.reference fold, Spec.Pi1.Data.setupReference), (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8)]
 
 end Pi2.Sound
 

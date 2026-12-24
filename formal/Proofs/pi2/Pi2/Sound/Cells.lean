@@ -4,6 +4,7 @@ public import Pi2.Sound.Table
 public import Pi2.Circuit
 public import Security.Recursion
 import Base.Facts
+public import Pi2.Eval.Sound.Cells
 
 /-!
 # Where π2's witness holds π1's stream
@@ -22,10 +23,6 @@ namespace Pi2.Sound
 
 open Finset LeanVM.Parameters Spec.Pi2 Pi2.Circuit
 open Spec.Pi2.Compile (Trace)
-
-/-- **Where a value sits**: its producer, or a free value's anchor. -/
-def placeOf (F : Flow) (u : Nat) : Nat :=
-  if F.producerOf u == Spec.Pi2.Compile.noneV then F.anchor.getD u Spec.Pi2.Compile.noneV else F.producerOf u
 
 /-- **The cells of a compiler's run**: per stream byte, its eight free bits' places, or its limb's place and index. -/
 def cellsOf (F : Flow) (tr : Trace) : List StreamCell :=

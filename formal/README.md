@@ -56,11 +56,11 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
 
 | Hypothesis (field of `EipFormal.Hypotheses`) | What it says | Evaluated by | Result |
 |---|---|---|---|
-| `wiring`: `Membership.Completeness.wiringCheck = true` | the `b` correction's denominator `Index.bDenominator` is not the zero polynomial | `lake exe eip-check-wiring` | true (`d0, d1, d2 ≠ 0`); 75 s, 6.1 GB |
-| `graph`: `Spec.Pi1.record reference setupReference = Spec.Pi1.Data.graph` | π1's verifier recorded in Lean is the Rust's recording, node for node | `lake exe pi1-differential` (its last check) | equal at both shapes, with every other check of the runner; 21 s, 126 MB |
-| `instances`: `Spec.Recursion.instanceAgrees (reference fold) … = true` | the deployed π2 instances are the compiler's, with π1's contract IVs | `lake exe pi2-circuit-diff deployed` | true, both folds at 128 and 8 signatures; 96 s, 7.1 GB |
+| `wiring`: `Membership.Completeness.wiringCheck = true` | the `b` correction's denominator `Index.bDenominator` is not the zero polynomial | `lake exe eip-check-wiring` | true (`d0, d1, d2 ≠ 0`); 72 s, 6.1 GB |
+| `graph`: `Spec.Pi1.record reference setupReference = Spec.Pi1.Data.graph` | π1's verifier recorded in Lean is the Rust's recording, node for node | `lake exe pi1-differential` (its last check) | equal at both shapes, with every other check of the runner; 21 s, 112 MB |
+| `instances`: `Spec.Recursion.instanceAgrees (reference fold) … = true` | the deployed π2 instances are the compiler's, with π1's contract IVs | `lake exe pi2-circuit-diff deployed` | true, both folds at 128 and 8 signatures; 97 s, 7.1 GB |
 | `contracts`: `Pi2.Contract.Pi2Deployed` | π2's verifier views (`VerifierSpec.of`) and seeds are the written-out ones the contracts' proofs replay | `lake exe pi2-contract-check` | true, both folds; 9 s, 1.3 GB |
-| `witness`: `Pi2.Complete.witnessCheck d s = true` at the deployed π1 setup commitments | soundness's `Pi2.Sound.setupCheck` (the compiled circuit computes π1's recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe pi2-witness-check` | true at the four deployments; 5.0 min, 13.6 GB |
+| `witness`: `Pi2.Complete.witnessCheck d s = true` at the deployed π1 setup commitments | soundness's `Pi2.Sound.setupCheck` (the compiled circuit computes π1's recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe pi2-witness-check` | true at the four deployments; 4.6 min, 13.4 GB |
 
 **Named assumption.** It is about π1's setup commitment, which the model draws at random but the deployment fixes:
 
@@ -195,37 +195,42 @@ loops, the prover's maps one entry at a time. Every runner imports a module of `
 statement's definitions again (`fast_copy_modules`, `Proofs/fast/Fast/Copy.lean`): each copy has the definition's value,
 the kernel checks the equation, and a `@[csimp]` lemma compiles the definition as the copy. Under them, proved forms:
 `K`'s product by integer products of words with holes, three by Karatsuba on halves (`Fast/KMul.lean`, against the
-statement's loop as polynomials over `ZMod 2`), `E`'s by Karatsuba and with a factor in `K` by three (`Fast/Field.lean`),
-Keccak's (`Proofs/fast/Fast/Keccak.lean`), and the prover's long loops by tasks, each proved equal to its loop
-(`Fast/Par.lean`, `Fast/Sum.lean`, `Fast/Mle.lean`; the copies by hand in `Fast/Base.lean` and `Fast/Pi2.lean`: the
-transforms' layers, the codewords' lanes, the Merkle trees, the sumchecks' rounds and folds, WHIR's tables, the
-multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the compiler; no `@[extern]`, `implemented_by` or
-`native_decide`. `tools/fast_check.py` reads the build's C and checks that no runner reaches the statement's slow
-definitions. The statement's own constants (the deployed index, the circuits' `σ`) are evaluated, by the statement's
-code, when a program that imports them starts.
+statement's loop on naturals with `xor` for the sum: a product of words with holes holds, at its class's bits, the
+parities of nibble digits that never carry), `E`'s by Karatsuba and with a factor in `K` by three (`Fast/Field.lean`,
+from `K`'s product distributing over `xor` and commuting), Keccak's (`Proofs/fast/Fast/Keccak.lean`), and the prover's
+long loops by tasks, each proved equal to its loop (`Fast/Par.lean`, `Fast/Sum.lean`, `Fast/Mle.lean`; the copies by
+hand in `Fast/Base.lean` and `Fast/Pi2.lean`: the transforms' layers, the codewords' lanes, the Merkle trees, the
+sumchecks' rounds and folds, WHIR's tables, the multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the
+compiler; no `@[extern]`, `implemented_by` or `native_decide`. `tools/fast_check.py` reads the build's C and checks that
+no runner reaches the statement's slow definitions. These proofs use no Mathlib, and the checks `pi2-witness-check`
+evaluates are defined apart from their proofs (`Pi2.Eval`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/`
+and, for `pi2-witness-check`, `Pi2.Eval`: 42 to 135 modules, none of the proof libraries and no Mathlib. From built
+libraries and an empty Lake cache, the 13 executables compile 157 C files, about 20 s on 32 threads. The statement's
+own constants (the deployed index, the circuits' `σ`) are evaluated, by the statement's code, when a program that
+imports them starts.
 
-**Results** (the commit's build; the Rust's vectors written by `--locked` builds; each runner alone on an AMD EPYC
-9355P, 32 cores; wall time and peak memory):
+**Results** (the commit's build; the Rust's vectors written by `--locked` builds; one runner at a time on an AMD EPYC
+9355P, 32 cores, shared with other builds; wall time and peak memory):
 
 | Runner | Result | Time | Memory |
 |---|---|---|---|
-| `eip-vectors` | 96 of 96 checks pass | 0.05 s | 75 MB |
-| `evm-graph-diff` (membership, D8t, S32) | 43, 53, 54 cases agree (graphs of 525, 1,181, 2,434 nodes) | 0.1 s | 79 MB |
-| `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 92 s | 7.7 GB |
-| `membership-data-check` | the circuit and the index commitment agree | 63 s | 6.2 GB |
-| `eip-check-wiring` | `wiringCheck: true` | 75 s | 6.1 GB |
-| `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 21 s | 126 MB |
-| `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | 7.2 min | 4.8 GB |
+| `eip-vectors` | 96 of 96 checks pass | 0.03 s | 9 MB |
+| `evm-graph-diff` (membership, D8t, S32) | 43, 53, 54 cases agree (graphs of 525, 1,181, 2,434 nodes) | 0.1 s | 15 MB |
+| `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 95 s | 6.9 GB |
+| `membership-data-check` | the circuit and the index commitment agree | 62 s | 5.6 GB |
+| `eip-check-wiring` | `wiringCheck: true` | 72 s | 6.1 GB |
+| `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 21 s | 112 MB |
+| `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | 7.1 min | 4.7 GB |
 | `pi2-differential` | all checks pass (5 real proofs) | 38 s | 2.7 GB |
-| `pi2-circuit-diff graph G C…` (8, 128 signatures) | D8t and S32 equal the Rust's | 115 s, 95 s | 7.1 GB |
-| `pi2-circuit-diff sponge`, `pad` | the six sponges equal; 202 of 202 cases | 39 s, 42 s | 2.7 GB |
-| `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 96 s | 7.1 GB |
-| `pi2-contract-check` | D8t and S32: the verifier view is the written-out one, the seed prefix is the name and the IV | 8.6 s | 1.3 GB |
-| `pi2-setup-check` | `σ` and the four setup commitments agree | 2.0 min | 8.3 GB |
-| `pi2-witness-check` | `witnessCheck` true at the four deployments | 5.0 min | 13.6 GB |
-| `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | all checks pass | 55 s | 2.7 GB |
+| `pi2-circuit-diff graph G C…` (8, 128 signatures) | D8t and S32 equal the Rust's | 115 s, 97 s | 7.1 GB |
+| `pi2-circuit-diff sponge`, `pad` | the six sponges equal; 202 of 202 cases | 39 s, 43 s | 2.7 GB |
+| `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 97 s | 7.1 GB |
+| `pi2-contract-check` | D8t and S32: the verifier view is the written-out one, the seed prefix is the name and the IV | 8.7 s | 1.3 GB |
+| `pi2-setup-check` | `σ` and the four setup commitments agree | 1.9 min | 8.6 GB |
+| `pi2-witness-check` | `witnessCheck` true at the four deployments | 4.6 min | 13.4 GB |
+| `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | all checks pass | 56 s | 2.7 GB |
 | `pi2-prover-diff --open` on `keccak8_rec4` (D8t) | all checks pass: the plan, the witness, the public reads, `W`'s words, the stream, the three claims and openings | 26 min | 55 GB |
-| `pi2-prover-diff --open` on `keccak8_rec4_s32` (S32) | all checks pass, as for D8t | 29 min | 30 GB |
+| `pi2-prover-diff --open` on `keccak8_rec4_s32` (S32) | all checks pass, as for D8t | 29 min | 29 GB |
 
 About 35 s of each π2 and membership runner's time is the statement's constants (the deployed index, the circuits'
 `σ`), which a program evaluates with the statement's own code when it starts.
@@ -405,6 +410,7 @@ circuits, `Pi2.Sound.algebra_holds`, from `Checks`), then the reduction to π1's
 |---|---|
 | `Pi2.Piop` | π2's PIOP at the polynomial level, both folds: the linear copy argument with virtual pushes, the rounds' bad sets |
 | `Pi2.Circuit` | the compiler's circuit computes π1's recorded graph (`acceptsCheck`), the layout's checks, the ports' limbs |
+| `Pi2.Eval` | the definitions of the evaluated checks (`setupCheck`, `witnessCheck` and what they call), without proofs: the modules of `Pi2.Circuit`, `Pi2.Sound` and `Pi2.Complete` that hold them import them |
 | `Pi2.Sound` | the experiment traced, the Keccak-256 chain's bad answers, leanPCS's extraction of the openings, `algebra_holds`, `checks_of` |
 | `Pi2.Contract` | the deployed contracts (`Spec.Evm.run` of their graphs) are the verifiers: the verifier replayed against the graph in the kernel (`d8t_check`, `s32_check`) and simulated on every calldata |
 | `Recursion.Reduce`, `End`, `Main` | the reduction (`knowledgeSoundnessReduction_of`), its instance at the checks |

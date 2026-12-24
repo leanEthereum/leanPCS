@@ -4,6 +4,7 @@ public import Pi2.Circuit.XSem
 public import Pi1.Graph.Basic
 public import Pi2.Circuit.Nodes
 public import Common.FieldLaws
+public import Pi2.Eval.Circuit.Expand
 
 /-!
 # π2's compiler: the expansion keeps the graph's values
@@ -667,21 +668,6 @@ theorem Spec'.foldList {α β : Type} (l : List α) (f : β → α → RM β) (I
       exact ih (off + 1) (by simp at hoff; omega) (fun i hi ↦ by
         have := hget (i + 1) (by simp; omega); simp only [List.getElem_cons_succ] at this; rw [this]; congr 1; omega) b' r' hI
   exact key l 0 (by simp) (fun i hi ↦ by simp) b r h0
-
-/-- An element node: not a seed or a hash. -/
-def isElemOf (g : Graph) (j : Nat) : Bool := !isHashNode (g.nodes.getD j default)
-
-/-- **π1's graph is typed** (`compile.rs`'s `assert_typed`): every node reads earlier nodes; sums, products, bit fields
-and ring weights read elements; a ring weight's kernel has `2n + 6` operands (six stages). -/
-def typedOk (g : Graph) : Bool :=
-  (List.range g.nodes.size).all fun i ↦
-    let n := g.nodes.getD i default
-    (nodeReads g n).all (· < i) &&
-      match n with
-      | .add a b | .mul a b => isElemOf g a && isElemOf g b
-      | .bits v _ _ => isElemOf g v
-      | .ringWeight k m => (g.kernels[k]!).length == 2 * m + 6 && (g.kernels[k]!).all (isElemOf g)
-      | _ => true
 
 theorem eval_elem (g : Graph) (n : Spec.Pi1.Node) (hn : isHashNode n = false) (V : Array Value) :
     ∃ x, (Id.run (n.evalWith Spec.keccakPerm g iv P S V)) = .elem x := by

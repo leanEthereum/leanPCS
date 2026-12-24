@@ -3,6 +3,7 @@ module
 public import Pi2.Circuit.Facts
 public import Pi2.Circuit.Lin
 public import Pi2.Circuit.SpongeMath
+public import Pi2.Eval.Circuit.Sponge
 
 /-!
 # π2's compiled circuit: Keccak-256's sponges
@@ -25,31 +26,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakGkr Spec.Pi2 Spec.
 
 /-! ## Keccak-f instances by their inputs and outputs -/
 
-/-- **A Keccak-f instance's interface**: where lane `l`'s bit `z` is read and pushed, the last round's planes made. -/
-structure InstIO where
-  inPos : Nat → Nat → Nat
-  outPos : Nat → Nat → Nat
-  planes : Nat
-  deriving Inhabited
-
-/-- The interface of a D8t instance. -/
-def d8IO (I : D8Inst) : InstIO := ⟨fun l z ↦ I.th 0 (l % 5) z + l / 5, fun l z ↦ I.ch 23 (l / 5) z + l % 5, I.planes⟩
-
-/-- The interface of an S32 instance. -/
-def s32IO (I : S32Inst) : InstIO :=
-  ⟨fun l z ↦ I.rw 0 z + at32 l, fun l z ↦ I.cq (l / 5) z + at32 (5 * (planeRow (l / 5) z).2 + l % 5), I.planes⟩
-
 /-- **A sound instance**: on a witness holding a state's bits at its inputs, it pushes Keccak-f[1600] of that state at
 its outputs, on the planes made. -/
 def InstIO.Sound (c : Layout.Circuit) (w : Nat → K) (I : InstIO) : Prop :=
   ∀ s : KeccakState, (∀ l < 25, ∀ z < 64, w (I.inPos l z) = wordsOf s l z) →
     ∀ l < 25, l / 5 < I.planes → ∀ z < 64, push c w (I.outPos l z) = wordsOf (keccakF1600 s) l z
-
-/-- The run's Keccak-f instances in order, by their interfaces. -/
-def runInsts (rows : Rows) (s : St) : Array InstIO :=
-  match rows with
-  | .eight => ((d8InstsOf s).map d8IO).toArray
-  | .thirtyTwo => ((s32InstsOf s).map s32IO).toArray
 
 /-- **Every instance of the deployed run is sound**, given the circuit check. -/
 theorem runInsts_sound {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} {w : Nat → K}
@@ -68,57 +49,6 @@ theorem runInsts_sound {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} 
     exact keccak32_sound h hw hJ s hs l hl hp z hz
 
 /-! ## The chain check -/
-
-/-- A message bit's form: a value's, or a constant. -/
-def bitLin (lin : Nat → LinForm) : Bit → LinForm
-  | .v m => lin m
-  | .zero => .ofConst 0
-  | .one => .ofConst 1
-
-/-- The padded message's bit `j` (`Sponge::absorb`'s `bit_of`), `T` blocks. -/
-def padAt (msg : Array Bit) (T j : Nat) : Bit :=
-  if j < msg.size then msg.getD j .zero else if j = msg.size ∨ j = 1088 * T - 1 then .one else .zero
-
-/-- The depth the sponges' linear forms are read to. -/
-def spongeFuel : Nat := 32
-
-section Check
-
-variable (c : Layout.Circuit) (F : Flow)
-
-/-- A value's form, all the way to its atoms. -/
-def linAll (u : Nat) : LinForm := Flow.linOf c F (fun _ ↦ false) spongeFuel u
-
-/-- The form block `b`'s input bit `(l, z)` must have, besides the previous state's atom: the padded message's bit
-in the rate, zero in the capacity. -/
-def blockBit (msg : Array Bit) (T b l z : Nat) : LinForm :=
-  if 64 * l + z < 1088 then bitLin (linAll c F) (padAt msg T (1088 * b + 64 * l + z)) else .ofConst 0
-
-/-- **Input `(l, z)` of block `b`'s instance** is placed and its form is the block's bit, plus (after block `0`) one
-atom produced at the previous instance's output `(l, z)`. -/
-def inputOk (insts : Array InstIO) (ks : List Nat) (msg : Array Bit) (T b l z : Nat) : Bool :=
-  let I := insts.getD (ks.getD b 0) default
-  let q := I.inPos l z
-  let v := F.cellAt q
-  decide (q < size c) && v != noneV &&
-    (if b = 0 then linEq (linAll c F v) (blockBit c F msg T b l z)
-     else match ((linAll c F v).add (blockBit c F msg T b l z)).norm with
-       | ⟨k, [(a, k1)]⟩ =>
-         k == 0 && k1 == 1 && F.producerOf a != noneV &&
-           F.producerOf a == (insts.getD (ks.getD (b - 1) 0) default).outPos l z
-       | _ => false)
-
-/-- **A sponge's chain of instances**: `ks` the instances of the message's `T` blocks, all lanes made but by the last,
-which makes `lanes` lanes, and every input as `inputOk` asks. -/
-def chainOk (insts : Array InstIO) (ks : List Nat) (msg : Array Bit) (lanes : Nat) : Bool :=
-  let T := msg.size / 1088 + 1
-  ks.length == T && msg.size % 8 == 0 && ks.all (· < insts.size) &&
-    (List.range T).all (fun b ↦
-      let I := insts.getD (ks.getD b 0) default
-      (if b + 1 = T then decide ((lanes + 4) / 5 ≤ I.planes) else decide (5 ≤ I.planes)) &&
-        allFrom (fun l ↦ allFrom (fun z ↦ inputOk c F insts ks msg T b l z) 0 64) 0 25)
-
-end Check
 
 /-! ## Soundness -/
 

@@ -3,6 +3,7 @@ module
 public import Pi2.Circuit.Rounds
 public import Pi2.Circuit.Poly
 public import Spec.Pi2.Compile.Keccak
+public import Pi2.Eval.Circuit.S32
 
 /-!
 # S32's Keccak-f[1600]: slice rows of 32, χ fused with the next θ
@@ -58,9 +59,6 @@ def thetaOut (A D : ℕ → ℕ → K) (l z : ℕ) : K := A l z + D (l % 5) z
 
 theorem chiIn_eq (A D : ℕ → ℕ → K) (x y z : ℕ) :
     chiIn A D x y z = thetaOut A D (piInv (x + 5 * y)) ((z + 64 - rho (piInv (x + 5 * y))) % 64) := rfl
-
-/-- Where the last round puts the (plane `y`, slice `z`) row: a χ row and its `k` (`planeRow`). -/
-def planeRow (y z : ℕ) : ℕ × ℕ := ((64 * y + z) / 5, (64 * y + z) % 5)
 
 /-! ## The constraints of S32's Keccak-f on rows -/
 

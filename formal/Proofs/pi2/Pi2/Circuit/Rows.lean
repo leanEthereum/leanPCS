@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Circuit.Flow
+public import Pi2.Eval.Circuit.Rows
 
 /-!
 # π2's compiled circuit: rows and their roles
@@ -15,12 +16,6 @@ circuit (`push_expr`), and a placement's word as its value's producer's push (`c
 namespace Pi2.Circuit
 
 open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
-
-/-- The roles of the row holding position `q`: its region's, none in no block. -/
-def rowRoles (c : Layout.Circuit) (q : Nat) : List Layout.Formula :=
-  match regionAt c (q / width c) with
-  | none => []
-  | some r => (c.regions.getD r default).roles
 
 /-- A circuit's row width is positive. -/
 theorem width_pos (c : Layout.Circuit) : 0 < width c := Nat.two_pow_pos _
