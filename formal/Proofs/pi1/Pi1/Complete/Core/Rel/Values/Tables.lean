@@ -143,6 +143,94 @@ theorem boundRel_holds (st : Stacks) (t : Spec.KeccakVm.Table) (pt : List E) (co
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
   linear_combination hl - (beta + (lineariseE tuple weights.toList sent).1) * h2
 
+/-! ## A flush's step -/
+
+theorem tupleExact_mono {pattern : Array Bool} {width : Nat} {tuple : List Form}
+    (h : tupleExact pattern width tuple = true) : ∀ f ∈ tuple, ∀ mc ∈ f.terms, monoExact pattern width mc = true := by
+  intro f hf mc hmc
+  simp only [tupleExact, Bool.and_eq_true, List.all_eq_true] at h
+  exact h.2 f hf mc hmc
+
+/-- What `tableAgrees` says of one flush. -/
+theorem tableAgrees_flush {t : Spec.KeccakVm.Table} (h : tableAgrees t = true) {pp : List Form × List Form}
+    (hpp : pp ∈ t.flushes.pull.zip t.flushes.push) :
+    tupleExact (sentPatternE t) t.width pp.1 = true ∧ tupleExact (sentPatternE t) t.width pp.2 = true ∧
+      readsUnsent pp.1 (sentMarks t) = !(lineariseColsE pp.1 16 (sentPatternE t)).isEmpty ∧
+      readsUnsent (flushDifference pp.2 pp.1) (sentMarks t) =
+        !(lineariseColsE (flushDifference pp.2 pp.1) 16 (sentPatternE t)).isEmpty := by
+  simp only [tableAgrees, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at h
+  have := h.2 pp hpp
+  exact ⟨this.1.1.1, this.1.1.2, this.1.2, this.2⟩
+
+/-- The fingerprints the prover sends for one flush. -/
+def flushVals (t : Spec.KeccakVm.Table) (fp : List Form → E) (pp : List Form × List Form) : List E :=
+  (if readsUnsent pp.1 (sentMarks t) then [fp pp.1] else []) ++
+    (if readsUnsent (flushDifference pp.2 pp.1) (sentMarks t) then [fp pp.2] else [])
+
+/-- **A flush's step**: the relations it adds hold. -/
+theorem flushStep_holds (st : Stacks) {t : Spec.KeccakVm.Table} (hagree : tableAgrees t = true) (pt : List E)
+    (colAt : Nat → E)
+    (hcol : ∀ c, columnAt (st (Column.table t.opcode c).commitment) (.table t.opcode c) pt = colAt c)
+    (weights : Array E) (hw : weights.size = 16) (beta : E) (sent : Array (Option E)) (hsent : SentAt colAt sent)
+    (hpat : sent.map Option.isSome = sentPatternE t) (pp : List Form × List Form)
+    (hpp : pp ∈ t.flushes.pull.zip t.flushes.push) (acc : E × E × Array (Relation E))
+    (hacc : ∀ r ∈ acc.2.2, RelationHolds st r) :
+    ∀ r ∈ (flushStepE t pt weights.toList beta sent acc pp
+      (flushVals t (fun tuple ↦ fingerprintAt tuple weights beta colAt) pp)).2.2, RelationHolds st r := by
+  obtain ⟨hex1, hex2, hr1, hr2⟩ := tableAgrees_flush hagree hpp
+  have hlen : weights.toList.length = 16 := by rw [Array.length_toList, hw]
+  rw [← isEmpty_lineariseE pp.1 weights.toList hlen sent hpat] at hr1
+  rw [← isEmpty_lineariseE (flushDifference pp.2 pp.1) weights.toList hlen sent hpat] at hr2
+  have hexS : ∀ tuple, tupleExact (sentPatternE t) t.width tuple = true →
+      ∀ f ∈ tuple, ∀ mc ∈ f.terms, monoExact (sent.map Option.isSome) t.width mc = true := fun tuple h ↦ by
+    rw [hpat]
+    exact tupleExact_mono h
+  have hb1 := boundRel_holds st t pt colAt hcol pp.1 weights beta sent hsent t.width (hexS _ hex1)
+  have hb2 := boundRel_holds st t pt colAt hcol pp.2 weights beta sent hsent t.width (hexS _ hex2)
+  obtain ⟨pull, push, rels⟩ := acc
+  obtain ⟨pulled, pushed⟩ := pp
+  simp only at hr1 hr2 hb1 hb2 hacc
+  unfold flushVals
+  simp only
+  rcases hL : lineariseE pulled weights.toList sent with ⟨known, terms⟩
+  rcases hD : lineariseE (flushDifference pushed pulled) weights.toList sent with ⟨kd, dterms⟩
+  rcases hP : lineariseE pushed weights.toList sent with ⟨kp, pterms⟩
+  rw [hL] at hr1 hb1
+  rw [hD] at hr2
+  rw [hP] at hb2
+  simp only at hr1 hr2 hb1 hb2
+  intro r hr
+  simp only [flushStepE, hL, hD, hP] at hr
+  by_cases h1 : terms.isEmpty = true
+  · have hu1 : readsUnsent pulled (sentMarks t) = false := by rw [hr1, h1]; rfl
+    by_cases h2 : dterms.isEmpty = true
+    · simp only [h1, h2, ↓reduceIte] at hr
+      exact hacc r hr
+    · have hu2 : readsUnsent (flushDifference pushed pulled) (sentMarks t) = true := by
+        rw [hr2]
+        simpa using h2
+      simp only [h1, h2, hu1, hu2, ↓reduceIte, Bool.false_eq_true] at hr
+      rcases Array.mem_push.mp hr with hr | rfl
+      · exact hacc r hr
+      · exact hb2
+  · have hu1 : readsUnsent pulled (sentMarks t) = true := by
+      rw [hr1]
+      simpa using h1
+    by_cases h2 : dterms.isEmpty = true
+    · simp only [h1, h2, hu1, ↓reduceIte, Bool.false_eq_true] at hr
+      rcases Array.mem_push.mp hr with hr | rfl
+      · exact hacc r hr
+      · exact hb1
+    · have hu2 : readsUnsent (flushDifference pushed pulled) (sentMarks t) = true := by
+        rw [hr2]
+        simpa using h2
+      simp only [h1, h2, hu1, hu2, ↓reduceIte, Bool.false_eq_true] at hr
+      rcases Array.mem_push.mp hr with hr | rfl
+      · rcases Array.mem_push.mp hr with hr | rfl
+        · exact hacc r hr
+        · exact hb1
+      · exact hb2
+
 end Pi1.Complete.Core.Values
 
 end
@@ -155,3 +243,6 @@ end
 
 /-- info: 'Pi1.Complete.Core.Values.boundRel_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Values.boundRel_holds
+
+/-- info: 'Pi1.Complete.Core.Values.flushStep_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Values.flushStep_holds
