@@ -158,7 +158,8 @@ theorem atPerm_runWith (g : Spec.Pi1.Graph) (iv publicInput stream : Bytes) :
   exact (runWith_natural (m := Id) (n := ProbComp) (fun x ↦ pure (Id.run x)) (fun _ ↦ rfl) idHom_bind
     (idPerm σ) g iv publicInput stream).symm
 
-theorem atPerm_verifyWith (shape : Spec.Pi1.Shape) (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes) :
+theorem atPerm_pi1VerifyWith (shape : Spec.Pi1.Shape) (setup : LeanPcs.Commitment)
+    (programIv publicInput stream : Bytes) :
     atPerm σ (Spec.Pi1.verifyWith Rpm.queryPermutation shape setup programIv publicInput stream) =
       pure (Id.run (Spec.Pi1.verifyWith (idPerm σ) shape setup programIv publicInput stream)) := by
   rw [verifyWith_natural (atPerm σ) (atPerm_pure σ) (atPerm_bind σ)]
@@ -218,7 +219,7 @@ theorem atPerm_acceptsWith (deployment : Security.Pi1.Deployment) (setup : LeanP
     atPerm σ (Security.Pi1.acceptsWith Rpm.queryPermutation deployment setup attempt) =
       pure (verifierAt σ deployment setup attempt) := by
   unfold Security.Pi1.acceptsWith verifierAt
-  rw [atPerm_bind, atPerm_verifyWith, pure_bind]
+  rw [atPerm_bind, atPerm_pi1VerifyWith, pure_bind]
   cases Id.run (Spec.Pi1.verifyWith (idPerm σ) deployment.shape setup deployment.programIv attempt.publicInput
     attempt.stream) with
   | none => exact atPerm_pure σ _
@@ -361,14 +362,14 @@ theorem break_cases (hg : Pi1.Hazard.GraphOrHazard) (hs : deployment.shape ∈ S
     (hb : Security.Pi1.BreaksKnowledgeSoundness extractor deployment (recordedOutcomeAt deployment σ x)) :
     Security.Pi1.BreaksKnowledgeSoundness extractor deployment (verifierOutcomeAt deployment σ x) ∨
       Pi1.Hazard.HitsHazard deployment (hazardOutcomeAt deployment σ x) := by
-  rcases x with ⟨setupLog, _ | ⟨setup, attempt, log⟩⟩
-  · exact absurd hb.1 (by simp [recordedOutcomeAt])
   obtain ⟨hacc, hlen, hkv⟩ := hb
+  rcases x with ⟨setupLog, _ | ⟨setup, attempt, log⟩⟩
+  · simp [recordedOutcomeAt] at hacc
   change recordedAt σ deployment setup attempt = true at hacc
   unfold recordedAt at hacc
   rcases hgr : graphAt σ deployment setup attempt with _ | claims
   · rw [hgr] at hacc
-    cases hacc
+    exact absurd hacc Bool.false_ne_true
   rw [hgr] at hacc
   rcases hg (idPerm σ) deployment.shape hs setup (ivAt σ deployment setup) attempt.publicInput attempt.stream claims
     hgr with hv | ⟨out, hout, hzb⟩
