@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/Rec4/Piop4.lean (`opT` and its lemmas) and `Rec4/Prog4.lean`
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Rec4/Piop4.lean (`opT` and its lemmas) and `Rec4/Prog4.lean`
 -- (`kRoundsMid`, `rec4Rounds`); `UniSound/Final.lean`'s `doneFits_append_take`.
 module
 

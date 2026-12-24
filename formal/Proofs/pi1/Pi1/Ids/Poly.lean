@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniSound/UniSound/Ids/Poly.lean: the digits read off `Pi1.Sound.Code.digitsE` (Spec's `digits`).
+-- b928045d:formal/legacy/UniSound/UniSound/Ids/Poly.lean: the digits read off `Pi1.Sound.Code.digitsE` (Spec's `digits`).
 module
 
 public import Pi1.Sound.Code.Pure

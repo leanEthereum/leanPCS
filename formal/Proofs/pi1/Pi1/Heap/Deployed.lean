@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Heap/Heap/Deployed.lean: leanVM module style, imports renamed. Only `restrict` is
+-- Ported from b928045d:formal/legacy/Heap/Heap/Deployed.lean: leanVM module style, imports renamed. Only `restrict` is
 -- kept: the legacy file's deployed basis (`basisK`, `basis`, their lemmas) was the legacy statement's
 -- (`Bridge.statementConsts`, `Compose.basisK`), which this tree does not have; π1's basis is `Spec.Pi1.beta`.
 -- Its origin, as the legacy header gave it:

@@ -33,9 +33,13 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   transcripts stay at 128 bits.
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
-- **The Lean** (`formal/`) is being ported to these protocols; until then the deployed code rests on the tests below.
-  `formal/LeanPcs` (vendored from leanVM `3f48028f`) proves leanPCS itself: extraction, completeness and its
-  zero-knowledge layout ([`formal/README.md`](formal/README.md)).
+- **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
+  from the Rust and checked against it), their end statements (`Security`) and proves them (`Proofs`), on leanPCS's
+  own Lean (vendored from leanVM `3f48028f`). Proved: leanPCS; membership's contract = verifier, knowledge soundness and
+  simulation-extractability with no hypothesis, completeness and zero knowledge given the evaluated `wiringCheck`;
+  π1-rec4's knowledge soundness with no hypothesis; π2's soundness in both folds and its contracts = verifiers; the
+  recursion's knowledge soundness given its evaluated checks and `SetupUniform`. In progress: π1's, π2's and the
+  recursion's completeness.
 
 ## What the implementation adds to the EIP draft
 
@@ -140,19 +144,14 @@ the block fold, prover-optimized.
 | The EIP's prover column (+ 0.1 s a claim) | 2.1 s (AVX2), 1.4 s (the EPYC's AVX-512, 2026-12-19) | 2.6 s (AVX2), 3.2 s (the Ryzen's AVX-512) | re-measuring (AVX2), 2.1 s (the Ryzen's AVX-512) |
 | Soundness, as `Q/ε` | about 126 bits | π2 148.20 bits; the recursion 137.63 (π1-rec4's at 8 signatures) | π2 148.62 bits; the recursion 137.63 |
 
-- **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into
-  one leanVM proof; 2.b's times are the previous sumcheck fold's, re-measuring): 2.b takes 4.8 s on a Galaxy S25, 14.4–16.3 s on a Galaxy A56, a Galaxy S21 and an iPhone 13,
-  47–54 s on 4 GB Androids; 2.a 6.3 s to 90 s; membership 5.6 s to 59 s.
+- **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
+  openings into one leanVM proof): 2.b (the block fold) takes 4.5 s on a Galaxy S25, 13.2–17.1 s on an iPhone 13, a
+  Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids; 2.a 6.3 s to 105 s; membership 5.6 s to 62 s.
 - **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README; the Ryzen, 8 threads,
-  2026-12-24): the sumcheck fold's 7 openings (2.b before the block fold) in 0.89 s (4.45 GB), 1.02 s (3.11 GB) or 1.29 s (1.64 GB) in the `full`, `medium` and
-  `low` modes; 2.a's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same proof in every mode.
-  **In one process from a cold start** (`mobile/e2e`, the setups overlapped, [`docs/prover.md`](docs/prover.md)): the
-  trace to the aggregate proof in 3.72 s for 2.b and 4.90 s for 2.a on the Ryzen, against 5.21 s and 6.89 s one after
-  the other (−29%).
-- **2.b's block fold** (the aggregation before its speedups, the Ryzen, 8 threads, 2026-12-24, medians of 5
-  interleaved rounds): its six openings 0.935 s (4.13 GB), 1.358 s in low memory (1.53 GB), against the sumcheck
-  fold's seven 0.969 / 1.539 s and 2.a's six 0.874 / 1.461 s. End to end (the pipeline, then the aggregation): 2.b 2.39 s
-  at full memory, 2.81 s in low memory (the sumcheck fold's 2.55 / 3.12 s: −6% / −10%), 2.a 3.51 / 4.09 s.
+  2026-12-24): 2.b's 6 openings in 0.85 / 0.96 / 1.16 s (4.15 / 2.80 / 1.54 GB) in the `full`, `medium` and `low`
+  modes; 2.a's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same proof in every mode. **In one process from a cold start** (`mobile/e2e`, the setups overlapped,
+  [`docs/prover.md`](docs/prover.md)): the trace to the aggregate proof in 4.90 s for 2.a on the Ryzen, against 6.89 s
+  one after the other (−29%).
 - **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 834 B and 58,376). 2.a at
   128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the recursion's prover 3.915 s
   on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords, `PIPELINE_FAST=1`), 2.007 s on the
@@ -245,8 +244,9 @@ derived file lists its changes against upstream in its header.
   `dispatch`, `isa`, `zkdsl_compiler`, `lean_xmss`, `lean_sphincs`, `lean_da`, `prover/lean_vm_core`,
   `prover/keccak_gkr` and the guest `guests/lean_ethereum.py`, on the shared crates above (6a633f64's `verifier`); the
   same README.
-- **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`): `formal/LeanPcs` (the import closure of leanPCS's end
-  theorems; origin, changes and build in its README) and `docs/leanpcs/zk_for_free.tex` (unchanged).
+- **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`): leanPCS's Lean statements and proofs, in leanVM's
+  layout (`formal/Spec`, `formal/Security`, `formal/Proofs/{common,fast,lean_vm}`; the list and every change in
+  [`formal/VENDORED.md`](formal/VENDORED.md)), and `docs/leanpcs/zk_for_free.tex` (unchanged).
 - **From leanVM `42422001`**: `crates/leanvm/flock` (its Flock prover, the last leanVM commit that has one, without
   the BLAKE2s block; new here: the Keccak-f block and the univariate-skip zerocheck; what it uses of `42422001`'s
   `primitives` and `pcs` that `10a632c8`'s lack is copied in: `field`, `lagrange`, `ntt`, `pack`), and
@@ -256,14 +256,13 @@ derived file lists its changes against upstream in its header.
 - **From leanVM `651453c6`** (branch `PCS-openings-aggregation`): `crates/membership/quotient` (the protocol of
   `flock::quotient`, its Cantor-basis domain, wiring, transcript; new here: the χ gate, the Keccak-256 statement, the
   claims and zero knowledge), `crates/membership/evm` (bytecode generator, recording scalar), and leanVM's Lean
-  `formal/quotient`, ported here as `formal/QuotientSecurity`.
+  `formal/quotient`, ported here into `formal/Proofs/base` (`Base.QuotientSecurity`).
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`,
-  `crates/prover_alloc`, `params/`, `formal/Statement`. The workspace `Cargo.toml` and `rustfmt.toml` follow leanVM's.
-- **Lean**: built on leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0), vendored (the import closure) in
-  `formal/leanervm`, with Clean `42fe4b26` in `formal/clean`; dependencies pinned in `formal/leanervm/lakefile.toml`:
+  `crates/prover_alloc`, `params/`, and every file of `formal/` not listed in `formal/VENDORED.md`. The workspace `Cargo.toml` and `rustfmt.toml` follow leanVM's.
+- **Lean**: every git dependency is pinned at leanVM `3f48028f`'s revisions (Lean and Mathlib `v4.36.0`,
   [CompPoly](https://github.com/Verified-zkEVM/CompPoly), [ArkLib](https://github.com/Verified-zkEVM/ArkLib),
-  [VCVio](https://github.com/dtumad/VCV-io), [Mathlib](https://github.com/leanprover-community/mathlib4)
-  (Apache-2.0). Each adapted file says so in its header.
+  [VCVio](https://github.com/dtumad/VCV-io), [Mathlib](https://github.com/leanprover-community/mathlib4), Apache-2.0);
+  files adapted from leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0) say so in their headers.
 - **Third-party credits** carried by derived files: [succinctlabs/flock](https://github.com/succinctlabs/flock) (MIT
   OR Apache-2.0), [Plonky3](https://github.com/Plonky3/Plonky3) (MIT OR Apache-2.0),
   [binius64](https://github.com/binius-zk/binius64) (Apache-2.0), [bolt-rs](https://github.com/bcc-research/bolt-rs)

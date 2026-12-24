@@ -1,4 +1,4 @@
--- Ported from formal/legacy/EndToEnd/Bridge/Ntt.lean: leanVM module style, on `Spec.Membership`'s `layer`, `chain`,
+-- Ported from b928045d:formal/legacy/EndToEnd/Bridge/Ntt.lean: leanVM module style, on `Spec.Membership`'s `layer`, `chain`,
 -- `sMap`, `point` (the legacy `Domain.stage`, `S`); the basis facts from `Membership.F0`.
 module
 

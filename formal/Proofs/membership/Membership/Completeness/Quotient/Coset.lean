@@ -1,5 +1,5 @@
--- Ported from formal/legacy/EndToEnd/Completeness/E2ECompleteness/{PcsHBasis,PcsHCoset}.lean and
--- formal/legacy/Completeness5/Completeness5/{HonestQ1,HonestH}.lean (`coset_ext24`, `w23_coset_ne`, `w24_coset`,
+-- Ported from b928045d:formal/legacy/EndToEnd/Completeness/E2ECompleteness/{PcsHBasis,PcsHCoset}.lean and
+-- b928045d:formal/legacy/Completeness5/Completeness5/{HonestQ1,HonestH}.lean (`coset_ext24`, `w23_coset_ne`, `w24_coset`,
 -- `values_pad_eval`, `top_eq_sum23`): leanVM module style, on `Spec.Membership`'s `values`, `coefficients`, `point`
 -- and the ported transform (`Membership.Claims.Ntt`).
 module

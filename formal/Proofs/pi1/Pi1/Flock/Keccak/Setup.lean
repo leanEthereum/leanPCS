@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Setup.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Setup.lean`: leanVM module style,
 -- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Generalises `formal/FlockSound/FlockSound/Leanvm.lean`
 -- and `Main.lean`'s `card_bad` (leanVM's Flock at `m = 8` slot bits) to any number `m` of slot bits.

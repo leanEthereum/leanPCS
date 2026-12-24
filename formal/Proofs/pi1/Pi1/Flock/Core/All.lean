@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/FlockSound/FlockSound.lean`: the library's root, its axiom guards.
+-- Ported from `b928045d:formal/legacy/FlockSound/FlockSound.lean`: the library's root, its axiom guards.
 module
 
 public import Pi1.Flock.Core.Cube

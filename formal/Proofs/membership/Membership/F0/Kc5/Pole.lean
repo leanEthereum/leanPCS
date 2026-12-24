@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc5Circuit/Kc5Circuit/Pole.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
+-- Ported from b928045d:formal/legacy/Kc5Circuit/Kc5Circuit/Pole.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
 -- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module

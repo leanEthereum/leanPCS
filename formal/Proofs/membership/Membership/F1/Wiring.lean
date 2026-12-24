@@ -1,4 +1,4 @@
--- Ported from formal/legacy/V5zCore/V5zCore/Kc5.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
+-- Ported from b928045d:formal/legacy/V5zCore/V5zCore/Kc5.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
 -- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here (`docs/LEAN_V5Z_PLAN.md`, WP0; `docs/membership/V5Z_POLES.md`, `docs/membership/V5Z.md` §1, §3). The

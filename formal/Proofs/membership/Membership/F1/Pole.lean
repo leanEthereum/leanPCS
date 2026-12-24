@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc5/Kc5/Pole.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
+-- Ported from b928045d:formal/legacy/Kc5/Kc5/Pole.lean: leanVM module style, namespaces `V5zCore.Kc5`, `Kc5` as `Membership.F1`, declarations unchanged.
 -- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here: the Lean port of `docs/membership/V5Z_POLES.md` §2–3 (the residue equations and the peeling step) and

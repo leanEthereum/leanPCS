@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc3/States.lean: leanVM module style, imports renamed to `Base.*`,
+-- Ported from b928045d:formal/legacy/Kc3/States.lean: leanVM module style, imports renamed to `Base.*`,
 -- declarations unchanged. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- The rounds as `formal/QuotientSecurity/Spec.lean`'s state function reads them (adapted from leanVM, branch

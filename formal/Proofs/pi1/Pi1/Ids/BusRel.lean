@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/Ids/FlockReg.lean (`auxOfFlockK`, `CopiesK`) and
--- formal/legacy/UniSound/UniSound/Ids/LvLink.lean (`rpWalk`, `rowPosition_lt`), on `Pi1.Stack`'s `kvStack` and
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/FlockReg.lean (`auxOfFlockK`, `CopiesK`) and
+-- b928045d:formal/legacy/UniSound/UniSound/Ids/LvLink.lean (`rpWalk`, `rowPosition_lt`), on `Pi1.Stack`'s `kvStack` and
 -- `Pi1.Sound.RelK`.
 module
 

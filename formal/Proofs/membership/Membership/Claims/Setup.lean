@@ -1,4 +1,4 @@
--- Ported from formal/legacy/PcsBridge5/PcsBridge5/{Constants,Pins}.lean: leanVM module style, on `Spec.Membership`'s
+-- Ported from b928045d:formal/legacy/PcsBridge5/PcsBridge5/{Constants,Pins}.lean: leanVM module style, on `Spec.Membership`'s
 -- `pinPoints`, `pinWeights`, `rowsVanishing`, `chain`, generic in the deployed wiring.
 module
 

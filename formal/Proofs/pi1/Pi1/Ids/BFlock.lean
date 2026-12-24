@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The proof is legacy
--- formal/legacy/UniKeccakSound/UniKeccakSound/Ids/FlockEnd.lean's (`diffsFlockK`), on the code link's relations
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/FlockEnd.lean's (`diffsFlockK`), on the code link's relations
 -- (`relsAt`: the ring-switch relation `⟨[q_flock at p, twist ringTwist], targetE slices map⟩`).
 module
 
@@ -73,7 +73,7 @@ theorem diffsFlock_of (D : Dep) (hI : RingInner D) (s : St4) (c1 : Stk) (ch : Li
     (List.mem_map_of_mem (ringRel_mem D s ch fd t vals))
   simp only [relDiff, ringRel, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, one_mul,
     stackFor] at h0
-  rw [hI s c1 ch fd t vals hg.1 hg.2, TowerNet.targetE_eq _ _ hg.2.2.1 hg.2.2.2] at h0
+  rw [hI s c1 ch fd t vals hg.1 hg.2.1, TowerNet.targetE_eq _ _ hg.2.1.2.1 hg.2.1.2.2] at h0
   rw [Pi1.Piop.kFlockRbr3_prog]
   show UniKeccakSound.FlockEndHoldsK (qf D.shape D.κ c1) (UniKeccakSound.KF.kOutT D.κ (UniKeccakSound.KF.sampRec3 D.κ) fd)
   unfold UniKeccakSound.FlockEndHoldsK

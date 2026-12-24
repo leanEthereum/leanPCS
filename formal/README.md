@@ -3,10 +3,10 @@
 # formal/: Lean 4 statements and proofs of the deployed protocols
 
 **Status: port in progress** (since 2026-12-23). `formal/` is being rewritten to state and prove the deployed
-protocols on leanPCS: membership v5d, π1-rec4, π2v10 in its two folds (D8t's fold values, S32's sumcheck) and the
-recursion, each PCS claim opened by leanPCS, each proof a proof frame of the EIP draft. The Lean states the Rust at
-commit `272b233f`. Until the port is done, the theorems of the previous tree (on the previous PCS) are in
-[`legacy/`](legacy/README.md), unbuilt and read-only, and AGENTS.md's "What is proved" describes them.
+protocols on leanPCS: membership v5d, π1-rec4, π2v10 in its two folds (D8t's fold values, S32's block fold) and the
+recursion, each PCS claim opened by leanPCS, each proof a proof frame of the EIP draft. The Lean states the Rust of the
+same commit (the differential tests check it). The previous tree, on the previous PCS, is in git
+(`b928045d:formal/legacy`); files ported from it say so in their headers.
 
 ## Layout
 
@@ -136,8 +136,10 @@ the whole bound (`zero`: a choice in scope rejected otherwise never happens); `n
 
 ## Membership v5d: zero knowledge (`Proofs/membership`, `Membership.Zk`)
 
-`Membership.Zk.Compose.zeroKnowledge_both_of_steps : RealClosePre → EndClose →
-ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator` (`Security.Membership`, for well-formed statements,
+**Proved, given the evaluated `wiringCheck`**: `Membership.Zk.Compose.zeroKnowledge_holds`,
+`zeroKnowledgePre_holds`, `zeroKnowledgeMulti_holds : wiringCheck = true → ZeroKnowledge simulator`
+(resp. `ZeroKnowledgePre`, `ZeroKnowledgeMulti`; `Compose/Holds.lean`), by `zeroKnowledge_both_of_steps : RealClosePre →
+EndClose → ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator` (`Security.Membership`, for well-formed statements,
 `WellFormed`: a 32-byte key with no `piop_key`, as the deployed contract requires; the one-proof first step is the
 pre-proof one with no call before the choice, `realClose_of_pre`): the simulator
 (`simulator`, `End/Ideal.lean`) answers every call of `π`, `π⁻¹` in leanPCS's two-oracle random-oracle model and makes
@@ -148,47 +150,41 @@ values). The chain, its errors summing to at most `zkBound`
 
 | Step | From | To | Status |
 |---|---|---|---|
-| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved from `UnifCoupling` and `DeployedBad` (`realClosePre_of_unif`, `Compose/Real/`): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
+| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved given `wiringCheck` (`realClosePre_holds`, `Compose/Real/`; the coupling `unifCoupling_holds`, the reported runs `deployedBad_holds`): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
-| `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck`, `AlphaFresh` and `VerifierAccepts` (`endClose_of_fresh`, `Compose/EndClose/`; `s`'s part proved, `freshS`, `pr_preA_sBad_le`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `191,677` padding rows, `badX ≤ 2^-126`) |
+| `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck` (`endClose`, `Compose/EndClose/`: `alphaFresh`, `verifierAccepts`, `freshS`, `pr_preA_sBad_le`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `191,677` padding rows, `badX ≤ 2^-126`) |
 | `envCost_holds` | | | proved: the environments make at most `2^84` calls besides the distinguisher's, for statements of at most `2^80` bytes (`End/Cost.lean`) |
 
 The well-formed statements in the relation have resolved claims of `98` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
 
-**What is left of `EndClose`** besides the evaluated `wiringCheck` (which `completeness_holds` also takes) are two
-statements on the honest run of `hybT2` up to the verifier's claims, after a first phase in scope of at most `Q`
-calls, each within `halfError Q = (Q + 2^33) / 2^124 + (Q + 2^33)^2 / 2^199 + 2^-128` (`Compose/EndClose/Final.lean`,
-stated, not proved): **`AlphaFresh`**, `α ∈ alphaBadC` but rarely (`α` is the indifferentiability simulator's answer
-at the chain state that absorbs `W`'s fresh planted root, but the label's calls come between the planting and `α`'s
-call); **`VerifierAccepts`**, off `α ∈ alphaBadC` and `s` degenerate, the verifier returns claims but rarely not (the
-converse of `verifier_agrees`, and the verifier's `t ≠ 1 + s`, `t` a fresh answer after the state `s` leaves). The
-third part is proved with no hypothesis: `s` is the simulator's answer after `T`'s two commitment attempts
-(`FreshS.lean`: `commit_chal_le`, the challenge's inputs new after a fresh planted root and its out-of-domain calls,
-`commitBoundF`; `FreshSRun.lean`: `pr_preA_s_le`, the run's calls before `s` counted, `sCalls Q`), so `s ∈ K`
-(`freshS`, within `runError Q`) and `s` degenerate at `α` (`pr_preA_sBad_le`, `Completeness.card_sBad_le`'s
-`5 · 2^23 + 12` roots, within `(Q + 2^33) / 2^123`) are rare. `honestAccepts_of : AlphaFresh → VerifierAccepts →
-HonestAccepts`; `zeroKnowledge_both_of_fresh : RealClosePre → wiringCheck = true → AlphaFresh → VerifierAccepts →
+**`EndClose`** (`Compose/EndClose/`) rests on three statements on the honest run of `hybT2` up to the verifier's claims,
+after a first phase in scope of at most `Q` calls, all proved: **`alphaFresh`**, `α ∈ alphaBadC` but rarely (`α` the
+indifferentiability simulator's answer at the chain state that absorbs `W`'s fresh planted root); **`verifierAccepts`**,
+off `α ∈ alphaBadC` and `s` degenerate the verifier returns claims but rarely not; and `s` after `T`'s two commitment
+attempts (`FreshS.lean`, `FreshSRun.lean`: `s ∈ K`, `freshS`, and `s` degenerate at `α`, `pr_preA_sBad_le`, rare).
+`honestAccepts`, `endClose : wiringCheck = true → EndClose`, `zeroKnowledge_both : RealClosePre → wiringCheck = true →
 ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`.
 
 The steps after the first are stated after any first phase (`envWWith`, `GoodStart`: in scope, or a constant
 decision), so the pre-proof statement uses them unchanged. The ideal worlds are the simulator's games
-(`idealWorld_toProbComp`, `idealPre_Pr`). `Compose/Holds.lean` puts them together:
-`zeroKnowledge_both_of_open : UnifCoupling → DeployedBad → wiringCheck = true → AlphaFresh → VerifierAccepts →
-ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`.
+(`idealWorld_toProbComp`, `idealPre_Pr`).
 
-**What is left of `RealClose`** (`Compose/Real/`, stated, not proved): **`UnifCoupling`**, at a fixed permutation the
-reporting deployed prover on uniform tables and `hybW1`'s prover couple (the deployed proof is the masked one unless
-reported): the masks' first tables coupled, the tables equal through the layouts (`toWords_wTable`,
-`toWords_tTable`, `T`'s data round trip), the points (`wPoint_eq`, `tPoint_eq`, `verifyWith_claimsAt`), the openings
-(`zkProveStopH_eq_proveH`); a whole-goal `simp` of the two provers times out in the kernel, so it goes branch by branch
-for a generic index; **`DeployedBad`**, the reported runs (a first commitment attempt refused, an opening's point not
-hiding, a level-0 fold challenge in `K`, `T`'s data degenerate) within `gapError N`, fresh challenges (`fresh_le`,
-completeness's `Staged`, `BadS`, `Chain`).
+**`RealClose`** (`Compose/Real/`): **`unifCoupling_holds`**, at a fixed permutation the reporting deployed prover
+(`proveCellsHF`) on uniform tables and `hybW1`'s prover couple (the deployed proof is the masked one unless reported),
+proved branch by branch for a generic index; **`deployedBad_holds`** (`Bad.lean`, given `wiringCheck`), the reported
+runs within `gapError N` for well-formed statements: on every recorded run a report is a degenerate event of the
+transcript (`always_recorded_deployedGameF`, `good_proveCellsHFG`): a commitment not made or an honest opening
+rejected, which no function agreeing with the transcript allows (`PcsUse.Agree`); a Keccak-256 answer of the chain or
+of an out-of-domain point whose challenge is in `fixedSet` (`T`'s data missing at `α ∈ alphaBad`, `tData_none_mem`; a
+data point not hiding at `s ∈ sNear` or `t = 1`, `hides_of_claimsAt`; a coordinate in `K`), a fresh answer
+(`kRun_bad`, `PcsUse.fresh_le`); or a level-`0` fold challenge in `K`, the challenge of a duplex run
+(`PcsUse.FoldChal`), a fresh duplex answer (`PcsUse.rawFresh_le`). The game makes at most `N + 2^33` calls
+(`deployedGameF_cost`). `deployedClose_holds`, `realClosePre_holds`.
 
-**Several proofs** (`Compose/Multi/`, `zeroKnowledgeMulti_of`, `zeroKnowledgeMulti_of_open`): `ZeroKnowledgeMulti
+**Several proofs** (`Compose/Multi/`, `zeroKnowledgeMulti_of`, `zeroKnowledgeMulti_holds`): `ZeroKnowledgeMulti
 simulator` from `DeployedClose`, `EndClose` and the provers' calls (`ProofCost maskedE C` in an environment's calls, `ProofCostR Cd` in the model's,
 `maskedZ` within `Cz`), when the errors fit `zkMultiBound`:
 
@@ -202,8 +198,31 @@ simulator` from `DeployedClose`, `EndClose` and the provers' calls (`ProofCost m
 The errors fit `zkMultiBound k Q` for every `k` (`multi_arith`; the bound charges the transfer's
 `(Q + k · 2^33)²/2^508`): a proof's calls are at most `2^33` (`Multi/Cost.lean`: `proofCost_holds`,
 `proofCostR_holds`, `maskedZ_cost`, from leanPCS's counts level by level in `PcsUse.Cost`; about `2^32.4`, the
-openings' 81 grinds of `2^25` nonces nearly all of it). So `zeroKnowledgeMulti_of_open` takes only the first and last
-steps' open statements and the evaluated `wiringCheck`. `SimExtractable` is stated for a frame whose check reads no
-answer a simulated proof programmed (`Simulator.fromProof`; membership's `memFromProof`: a call reading `H` at a point
-the proof wrote) and is not proved: the reduction to knowledge soundness needs the private emulation of the
-simulator's programming in the random-permutation model, through the indifferentiability simulator.
+openings' 81 grinds of `2^25` nonces nearly all of it). So `zeroKnowledgeMulti_holds` takes only the evaluated
+`wiringCheck`. `SimExtractable` is stated for a frame whose check reads no
+answer a simulated proof programmed (`Simulator.fromProof`; membership's `memFromProof`: a call that hits an edge a
+simulated proof added, or extends a path a simulated proof tainted) and is **proved with no hypothesis**,
+`Membership.Se.simExtractable_holds` within `seBound k Q` (`Membership/Se/`): a reduction to knowledge soundness that
+reruns the setup and emulates the simulator's programming privately, coupled step by step with the experiment
+(`PcsUse.Couple.Pr_interp_le`, `Se/Main.lean se_le_ideal`).
+
+## π1-rec4: knowledge soundness (`Proofs/pi1`)
+
+**`Pi1.Sound.knowledgeSoundness_holds : Security.Pi1.KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode)`**,
+with no hypothesis, at `ksBound Q` (about 136 bits as `Q/ε`), for every deployment in scope (both reference shapes,
+128 and 8 signatures; a valid program): `C1`'s words, extracted by leanPCS's extractor under the commitment the
+stream names and decoded (`Pi1.Sound.decode`: the memory read off `C1`'s columns, the halting step count), satisfy
+`Spec.KeccakVm.KvHolds` but with probability at most `ksBound Q`. Its parts:
+
+| Module | What it proves |
+|---|---|
+| `Pi1.Sound.{Game,Pcs,End}` | the experiment as a game with openings, its PCS layer (`knowledgeSoundness_of`) |
+| `Pi1.Sound.Code`, `Pi1.Sound.Link`, `Pi1.Sound.Chain` | the reduction as a chain program (`reduce_obsEq`), the Fiat–Shamir chain theorem over `n` rounds (`Pr_lostWon_le`) and π1's instance of it |
+| `Pi1.Piop`, `Pi1.Rounds`, `Pi1.Flock` | π1-rec4's round-by-round PIOP from its identity model: round `0`'s bus (`mainSoundSq`), Flock on the Keccak-f block, the identities at `t`, the ring switch, the batch; its errors (`piop_count`) and last link (`lostWon`) |
+| `Pi1.Ids.{HeapRead,Realize*,MainOk,Cvec,BusModel}` | the bus model read off `C1` (`busModel`): the heap (`hdOf`) realizing the Keccak VM's bus, the constraint vectors' vanishing giving its constraints, counts, public lines and the lanes' copies (`cvec_ok`), the identities as polynomials giving round `0`'s state (`mainOfPolys`) |
+| `Pi1.Ids.Eval*`, `Pi1.Ids.Slots` | the relations at `t` vanishing give the identities at `t` (`diffsEval`), the slots' points (`slotsShort`) |
+| `Pi1.Ids.{FunctionalsData,Functionals,ZbNe}` | `coordinateFunctionals` at `SHA3`'s heights `15` and `11` checked by the kernel (about 4 min): `y_l(ω_x) = x_l` (`eval_yP_pointE`), `Z_bad ≠ 0` |
+| `Pi1.Ids.{DegBound,RelCount,Nums}`, `Pi1.Sound.Holds` | the identities' degrees (`degTotal ≤ 2^31`), the relations' number (`187`, `189`), the rounds (`rounds_rec4_of`), the chain's sum over rounds `≤ 3 · 2^950` with leanPCS's level-0 lists `86` (`C1`, `C2` at 128 signatures) and `171` (8 signatures) (`hcs_of`), the assembly (`knowledgeSoundness_of_ids`) |
+
+The identities' degrees bound is evaluated by the kernel at the reference shape in about 6 minutes
+(`degTotal_reference`). Left: π1's completeness.

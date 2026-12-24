@@ -15,7 +15,7 @@ over `K` (`Y³ = Y + 1`):
   (`cTwo_ofBits_ne_zero`): the `κ`-masks reach every row. `Ŵ_20(y)`, `Ŵ_21(y)` depend on bits
   `20 … 22` of `π` only, through five values of the subspace polynomials at the basis, computed by
   their recursion; clearing the denominators leaves eight cases of `K` arithmetic, evaluated by the
-  kernel (`decide +kernel`), as in the previous Lean (`formal/legacy/MaskKer/C2.lean`).
+  kernel (`decide +kernel`), as in the previous Lean (`b928045d:formal/legacy/MaskKer/C2.lean`).
 -/
 
 @[expose] public section

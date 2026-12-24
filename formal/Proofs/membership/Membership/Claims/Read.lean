@@ -1,4 +1,4 @@
--- New here, after formal/legacy/PcsBridge5/PcsBridge5/{Read,Claims,Index}.lean: `W`'s, `T`'s and the index's tables
+-- New here, after b928045d:formal/legacy/PcsBridge5/PcsBridge5/{Read,Claims,Index}.lean: `W`'s, `T`'s and the index's tables
 -- read as F1's polynomials, through the claims' points.
 module
 

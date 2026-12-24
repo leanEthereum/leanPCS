@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Bus.lean (`BusModelK`, `MainHolds`, `MainOK`, `rel_of`) and
+-- b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Bus.lean (`BusModelK`, `MainHolds`, `MainOK`, `rel_of`) and
 -- `Ids3/Bus3.lean` (`errMainSq`, `mainSoundSq`): generic in the statement, the instance and the stack read off `C1`
 -- (legacy: the Keccak VM's `KDeployment.inst`, `kvStack`); only π1-rec3's form with squares is kept.
 module

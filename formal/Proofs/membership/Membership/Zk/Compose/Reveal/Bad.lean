@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Zk5Reveal/Zk5Reveal/Bad.lean: leanVM module style; at `Spec.Field`'s `K` (`S` renamed
+-- Ported from b928045d:formal/legacy/Zk5Reveal/Zk5Reveal/Bad.lean: leanVM module style; at `Spec.Field`'s `K` (`S` renamed
 -- `padS`).
 module
 

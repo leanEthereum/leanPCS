@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Soundness5/Soundness5/SigmaEq.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
+-- Ported from b928045d:formal/legacy/Soundness5/Soundness5/SigmaEq.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
 -- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here: the two transcriptions of v5c's padded wiring proved equal in the kernel, generic in the circuit.

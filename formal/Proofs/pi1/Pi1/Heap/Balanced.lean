@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Heap/Heap/Balanced.lean: leanVM module style, imports renamed, declarations unchanged.
+-- Ported from b928045d:formal/legacy/Heap/Heap/Balanced.lean: leanVM module style, imports renamed, declarations unchanged.
 -- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module

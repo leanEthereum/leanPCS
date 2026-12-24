@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Zk5Reveal/Zk5Reveal/Reveal.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`
+-- Ported from b928045d:formal/legacy/Zk5Reveal/Zk5Reveal/Reveal.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`
 -- (`revealed5` renamed `revealedPad`, `revealedUniform5` `revealedUniform`).
 module
 

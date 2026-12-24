@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc3/Pole.lean: leanVM module style, imports renamed to `Base.*`,
+-- Ported from b928045d:formal/legacy/Kc3/Pole.lean: leanVM module style, imports renamed to `Base.*`,
 -- declarations unchanged. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- The pole lemma of `docs/membership/PROTOCOL.md` ("Soundness", "The pole lemma"), in the style of

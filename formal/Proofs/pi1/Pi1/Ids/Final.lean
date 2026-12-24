@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The last link is legacy
--- `formal/legacy/UniKeccakSound/UniKeccakSound/Rec4/Final4.lean`'s (`uniFinalK4`), on the code link's chain program.
+-- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Rec4/Final4.lean`'s (`uniFinalK4`), on the code link's chain program.
 module
 
 public import Pi1.Ids.FinalBatch
@@ -93,7 +93,14 @@ theorem last_link (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : Li
       have hcl : ∀ op ∈ (endOf D pi done tl).1, HoldsW (wordsFor D w1 w2 op.1) op.2.1 op.2.2 := by
         rw [← he.2]
         exact hclaims
-      exact batch_state D fb br.vars pi done tl w1 w2 hd ⟨hcf, hfg⟩ hzb hnar htl hzero hcl
+      have hvals : ValsFit (valsOf D done) := by
+        obtain ⟨x0, M, y, v, B, hdn, hM, -, -, -, -, -, ⟨-, hvl⟩, -, -⟩ := rec4_cut done hd
+        unfold ValsFit valsOf
+        have hvl' : v.1.2.length = valuesCount := hvl
+        rw [hdn, roundAt_cut_v x0 M y v B hM, hvl']
+        unfold valuesCount
+        omega
+      exact batch_state D fb br.vars pi done tl w1 w2 hd ⟨hcf, hfg, hvals⟩ hzb hnar htl hzero hcl
 
 /-- **The opened transcript of a completed run is lost at the start and won at the end**, when round `0`'s relation
 is false of `C1`'s words at the row counts the run carries. -/

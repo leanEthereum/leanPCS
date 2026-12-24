@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/FlockSound/FlockSoundUni/Decode.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/Decode.lean`: leanVM module style,
 -- imports renamed; its channel lemmas (`roundPoly_eq`, `samples_one`, `sumcheckR_eq`) are not ported (π1's
 -- code link is `Pi1.Sound.Code`'s); the rest unchanged.
 -- Its origin, as the legacy header gave it:

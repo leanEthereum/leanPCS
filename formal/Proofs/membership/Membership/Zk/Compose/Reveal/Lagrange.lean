@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Zk5Reveal/Zk5Reveal/Lagrange.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`.
+-- Ported from b928045d:formal/legacy/Zk5Reveal/Zk5Reveal/Lagrange.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`.
 module
 
 public import Membership.Zk.Compose.Reveal.Reveal

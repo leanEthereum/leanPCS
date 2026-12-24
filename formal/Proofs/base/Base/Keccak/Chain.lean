@@ -1,5 +1,5 @@
 -- The uniform-map lemma (`prEvent_uniform_balanced`) and the split of a state into its top bytes and its
--- challenge are ported from formal/legacy/QuotientRpm/{Uniform,Bytes}.lean (this repository; MIT OR
+-- challenge are ported from b928045d:formal/legacy/QuotientRpm/{Uniform,Bytes}.lean (this repository; MIT OR
 -- Apache-2.0, see AGENTS.md), restated on `Spec.Bytes`' element bytes.
 module
 
