@@ -37,6 +37,7 @@ theorem digit_ne_one (k : ℕ) : (digitPoly k : E[X]) ≠ 1 := by
 theorem ofK_zero' : ofK (0 : K) = 0 := map_zero ofKHom
 theorem ofK_one' : ofK (1 : K) = 1 := map_one ofKHom
 theorem ofK_mul' (a b : K) : ofK (a * b) = ofK a * ofK b := map_mul ofKHom a b
+theorem ofK_add' (a b : K) : ofK (a + b) = ofK a + ofK b := map_add ofKHom a b
 
 /-- **A polynomial of degree below `2^k` is a novel-basis polynomial** on `k` digits, its coefficients zero from
 `2^k` on. -/
