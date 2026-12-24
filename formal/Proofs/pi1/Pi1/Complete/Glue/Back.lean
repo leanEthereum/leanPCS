@@ -92,7 +92,7 @@ theorem mem_rels {s : Stages g deployment choice} {r : Relation E} (h : r ∈ s.
 theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment)
     (s : Stages g deployment choice)
     (hb : ¬ BadBeta s.trace deployment.program (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0))
-    (ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0)) :
+    (hy : ¬ s.BadY) :
     ∀ c, ∀ r ∈ mine s.rels c,
       RelReads (honestStacks s.trace.shape (c1Of s.trace) (setupOf s.trace deployment.program) s.c2)
         (Pi1.Complete.layoutOf s.out.layouts c) s.out.ringMap (batchVarsOf s.out.layouts) (s.stacks c)
@@ -105,11 +105,13 @@ theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : ch
   rcases mem_rels hin with h | h
   · obtain ⟨hkv, hfit, hpi⟩ := hV
     have hTF := P.traceFacts _ _ _ _ _ hkv hfit (validate_of hD) s.htrace
-    obtain ⟨c2', hc2', hall⟩ := P.relations s.trace deployment.program choice.publicInput hTF (s.bus.getD 0 0)
-      (s.bus.getD 1 0) (s.bus.getD 2 0) (s.pointDraw.getD 0 0) hb ht
+    obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
+    obtain ⟨c2', hc2', hall⟩ := P.relations s.trace deployment.program choice.publicInput hTF
+      ⟨deployment.shape, hD, hh, hlm, hlb⟩ (s.bus.getD 0 0)
+      (s.bus.getD 1 0) (s.bus.getD 2 0) (s.pointDraw.getD 0 0) hb
     rw [s.hc2] at hc2'
     cases hc2'
-    exact Or.inr ⟨hall r h, P.terms g deployment hD choice ⟨hkv, hfit, hpi⟩ s c r hr h⟩
+    exact Or.inr ⟨hall r h, P.terms g deployment hD choice ⟨hkv, hfit, hpi⟩ s hy c r hr h⟩
   · subst h
     have hc1 : Commitment.c1 = c := by
       simpa [ringRelation, Relation.commitment, Column.commitment] using hc
@@ -155,7 +157,7 @@ its bytes returns the honest openings, its terminal zero. -/
 theorem batch_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment)
     (s : Stages g deployment choice)
     (hb : ¬ BadBeta s.trace deployment.program (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0))
-    (ht : ¬ BadT s.trace.shape (s.pointDraw.getD 0 0)) :
+    (hy : ¬ s.BadY) :
     ∃ (point values : List E) (c' : KeccakChannel) (B : Bytes),
       (batchProve (permOf g) s.out.combined s.out.layouts s.out.ringMap s.out.lambda s.stacks).run s.cP =
         pure (some (point, values), c') ∧
@@ -170,9 +172,9 @@ theorem batch_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choic
     (honestStacks s.trace.shape (c1Of s.trace) (setupOf s.trace deployment.program) s.c2) s.stacks
     (fun x _ ↦ P.sizes g deployment hD choice hV s x.1) (fun x _ ↦ vars_pos hD x.1) hS
     (fun c ↦ limbsSmall_of deployment.shape hS c) (fun x hx tm htm j hj ↦ ?_)
-    (weightsOnCube_layoutsOf deployment.shape hD _ _ _ _ (P.good g deployment hD choice hV s))
-    (relReads_of P hD hV s hb ht)
-  obtain ⟨_, -, hlen, -⟩ := (P.good g deployment hD choice hV s x hx tm htm).slot j hj
+    (weightsOnCube_layoutsOf deployment.shape hD _ _ _ _ (P.good g deployment hD choice hV s hy))
+    (relReads_of P hD hV s hb hy)
+  obtain ⟨_, -, hlen, -⟩ := (P.good g deployment hD choice hV s hy x hx tm htm).slot j hj
   exact hlen
 
 end Pi1.Complete.Glue

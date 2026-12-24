@@ -347,8 +347,8 @@ def badBound (Q : Nat) : ℚ := ((Q : ℚ) + 2 ^ 34) / 2 ^ 160
 theorem badBound_nonneg (Q : Nat) : 0 ≤ badBound Q := by unfold badBound; positivity
 
 /-- **The degenerate challenges' bound** `Security.Pi1.completenessBound` charges: `2^-160` a call of `Q + 2^34`, and
-`2^-318` a pair of them (the binding's collisions). -/
-def badBound2 (Q : Nat) : ℚ := badBound Q + ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 318
+`2^-316` a pair of them (the binding's collisions). -/
+def badBound2 (Q : Nat) : ℚ := badBound Q + ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 316
 
 theorem badBound2_nonneg (Q : Nat) : 0 ≤ badBound2 Q := by unfold badBound2 badBound; positivity
 

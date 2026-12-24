@@ -12,6 +12,7 @@ public import Pi1.Complete.Core.Rel.Assemble.Fits
 public import Pi1.Complete.Core.Rel.Assemble.Chunks
 public import Pi1.Complete.Core.Rel.Assemble.All
 public import Pi1.Complete.Core.Rel.Assemble.Value
+public import Pi1.Complete.Core.Rel.Assemble.C1
 
 /-!
 # The relations at `t`, assembled
