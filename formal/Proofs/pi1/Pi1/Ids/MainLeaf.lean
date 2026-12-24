@@ -26,10 +26,6 @@ open Lv42.Protocol (Side)
 
 /-! ## The count's bits -/
 
-theorem eK_one : eK 1 = 1 := rfl
-
-theorem eK_zero' : eK 0 = 0 := rfl
-
 /-- **A bit of a count, as the verifier reads it.** -/
 theorem eBits_one (x : E) {b : ℕ} (hb : b < 64) : eBits x b 1 = if x.c0.lane.toNat.testBit b then 1 else 0 := by
   have h := eBits_lane x b 1 hb (by norm_num)

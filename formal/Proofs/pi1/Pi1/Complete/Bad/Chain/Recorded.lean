@@ -37,10 +37,6 @@ def fwdLog (g : KeccakState → KeccakState) {α : Type} : FComp α → List ℕ
   | .query (.coin n) k, t => fwdLog g (k ⟨t.headD 0 % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩) t.tail
   | .query (.fwd x) k, t => x :: fwdLog g (k (g x)) t
 
-/-- `evalAt` of a pure computation. -/
-theorem evalAt_run_pure (g : KeccakState → KeccakState) {α : Type} (a : α) (t : List ℕ) :
-    (evalAt g (Rpm.Free.pure a : FComp α)).run t = (a, t) := rfl
-
 /-- **Forward inputs along sequencing**: those of the first computation, then those of the continuation at its value
 and tape. -/
 theorem fwdLog_bind (g : KeccakState → KeccakState) {α β : Type} :

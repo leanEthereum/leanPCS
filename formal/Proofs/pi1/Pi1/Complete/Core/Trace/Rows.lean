@@ -79,8 +79,6 @@ theorem widths' : (tables[0]?.getD default).width = 15 ∧ (tables[1]?.getD defa
 theorem countCols (j : Fin 6) : (tables.getD j default).countColumns = KeccakVmProofs.Tables.counts j :=
   (KeccakVmProofs.Tables.countColumns_eq j).trans (KeccakVmProofs.Tables.inst_counts j)
 
-theorem limbs_length (v : E) : (limbs v).length = 3 := rfl
-
 theorem stateLanes_length (cells : List E) : (stateLanes cells).length = 25 := by simp [stateLanes]
 
 theorem two_eq_zero : (1 : K) + 1 = 0 := by decide

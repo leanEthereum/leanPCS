@@ -201,52 +201,6 @@ end ProdSum
 
 /-! ## The rounds' claims -/
 
-/-- **The claims along the rounds**: from `claim`, each round's message `[c0, c2]` and its challenge
-`x` give the next claim `q(x)` (`sumcheck`'s loop). -/
-def claimAfter : E → List (List E × List E) → E
-  | claim, [] => claim
-  | claim, (m, c) :: rest =>
-    claimAfter (polyEval (roundCoeffs claim (m.getD 0 0) (m.getD 1 0)) (c.headD 0)) rest
-
-/-- The rounds' challenges, the sumcheck's point. -/
-def pointAfter (rounds : List (List E × List E)) : List E := rounds.map fun x => x.2.headD 0
-
-theorem claimAfter_append (claim : E) (rs : List (List E × List E)) (m c : List E) :
-    claimAfter claim (rs ++ [(m, c)]) =
-      polyEval (roundCoeffs (claimAfter claim rs) (m.getD 0 0) (m.getD 1 0)) (c.headD 0) := by
-  induction rs generalizing claim with
-  | nil => rfl
-  | cons x rs ih => exact ih _
-
-theorem pointAfter_append (rs : List (List E × List E)) (m c : List E) :
-    pointAfter (rs ++ [(m, c)]) = pointAfter rs ++ [c.headD 0] := by
-  simp [pointAfter]
-
-theorem length_pointAfter (rs : List (List E × List E)) : (pointAfter rs).length = rs.length := by
-  simp [pointAfter]
-
-/-- **The sumcheck's state** after its rounds `rs` from `target`: the claim is the partial sum at
-the point so far. -/
-def SumState (O : SumOracle) (target : E) (rs : List (List E × List E)) : Prop :=
-  claimAfter target rs = O.T (pointAfter rs)
-
-/-- **Each round of the sumcheck**, as the chain's: its state from false to true with probability at
-most `2 / |E|`. -/
-theorem SumOracle.step_sound (O : SumOracle) (target : E) (rs : List (List E × List E))
-    (hr : rs.length < O.vars) (m : List E) :
-    Pr{let c ← Compose.draws E 1}[¬ SumState O target rs ∧ SumState O target (rs ++ [(m, c)])] ≤
-      ((2 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
-  have himp : ∀ c : List E, (¬ SumState O target rs ∧ SumState O target (rs ++ [(m, c)])) →
-      (claimAfter target rs ≠ O.T (pointAfter rs) ∧
-        polyEval (roundCoeffs (claimAfter target rs) (m.getD 0 0) (m.getD 1 0)) (c.headD 0) =
-          O.T (pointAfter rs ++ [c.headD 0])) := by
-    intro c ⟨h1, h2⟩
-    refine ⟨h1, ?_⟩
-    unfold SumState at h2
-    rwa [claimAfter_append, pointAfter_append] at h2
-  exact (prEvent_mono _ _ _ himp).trans
-    (O.round_sound (pointAfter rs) (by rw [length_pointAfter]; exact hr) _ _ _)
-
 end UniSound
 
 end
@@ -254,10 +208,6 @@ end
 /-- info: 'UniSound.SumOracle.round_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms UniSound.SumOracle.round_sound
-
-/-- info: 'UniSound.SumOracle.step_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.SumOracle.step_sound
 
 /-- info: 'UniSound.ProdSum.T_full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

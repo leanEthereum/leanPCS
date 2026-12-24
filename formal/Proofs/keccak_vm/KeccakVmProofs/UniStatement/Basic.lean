@@ -57,9 +57,6 @@ def sqn (x : E) : ℕ → E
   | 0 => x
   | k + 1 => sqn (x * x) k
 
-/-- `gpow(i) = GEN^i` (`layout.rs`). -/
-def gpow (i : ℕ) : E := epow gen i
-
 /-- `Σ values` (`Scalar::sum`). -/
 def esum (values : List E) : E := values.foldl (· + ·) 0
 
@@ -91,20 +88,12 @@ def multilinearEval (mle : List E) (point : List E) : E :=
 /-- `poly_eval(coefficients, x)` (`multilinear.rs`): Horner, constant first. -/
 def polyEval (coefficients : List E) (x : E) : E := coefficients.foldr (fun c acc ↦ acc * x + c) 0
 
-/-- `log2_ceil(v) = 64 − clz(v − 1)` (`multilinear.rs`), `0` at `0` and `1`. -/
-def log2Ceil (v : ℕ) : ℕ := if v ≤ 1 then 0 else Nat.log2 (v - 1) + 1
-
 /-- `u64::trailing_zeros`: `64` at zero. -/
 def trailingZeros (n : ℕ) : ℕ :=
   if n = 0 then 64 else ((List.range 64).find? fun k ↦ n.testBit k).getD 64
 
 /-- Bit `k` of `n` as an element of `E`: `E::new(n >> k & 1, 0, 0)`. -/
 def bitE (n k : ℕ) : E := if n.testBit k then 1 else 0
-
-/-- **`Scalar::bits(shift, width)`** of a scalar holding the integer `n` in its low limb (a packed count read by
-`Channel::next_integer`): the integer `(n >> shift) mod 2^width`, as a scalar in the same way (`E::new(v, 0, 0)`;
-a bit is the scalar `0` or `1`). The Rust masks with `u64::MAX` at a width of `64` or more. -/
-def intBits (n shift width : ℕ) : E := eK (UInt64.ofNat ((n >>> shift) % 2 ^ min width 64))
 
 end UniStatement
 

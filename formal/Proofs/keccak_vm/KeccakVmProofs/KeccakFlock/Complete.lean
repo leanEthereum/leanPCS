@@ -47,10 +47,6 @@ theorem stateAfter_succ (s : KeccakState) (j : ℕ) (hj : j < 24) :
   rw [List.take_add_one, List.foldl_append, h1]
   rfl
 
-theorem stateAfter_24 (s : KeccakState) : stateAfter s 24 = keccakF1600 s := by
-  unfold stateAfter keccakF1600
-  rw [List.take_of_length_le (by rw [keccakRC_length])]
-
 /-! ## The honest block -/
 
 /-- Bit `z` of `t_j[l]` from the state `a` before round `j`: `¬b[x+1] ∧ b[x+2]`, `b = πρθ(a)`. -/

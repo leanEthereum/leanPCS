@@ -45,14 +45,6 @@ def FsShape.narrow : FsShape → Bool
   | .rec2 | .rec3 | .rec4 => true
   | .main | .rec1 => false
 
-/-- **`FsShape::wide`**: the challenges no message separates come from one wide draw (`sampleWide`; π1-rec4). -/
-def FsShape.wide : FsShape → Bool
-  | .rec4 => true
-  | .main | .rec1 | .rec2 | .rec3 => false
-
-/-- **`NARROW_BITS`**: a narrow challenge's bits, its top limb's low 32. -/
-def narrowBits : ℕ := 160
-
 /-- **`narrow(x)`**: the narrow challenge of a hash's challenge, its limb 2 cut to 32 bits. -/
 def narrowE (x : E) : E := eNew (x.limb 0).lane (x.limb 1).lane ((x.limb 2).lane &&& 0xFFFFFFFF)
 
@@ -74,9 +66,6 @@ def pairPoint (z : E) : List E :=
   [z + cantorBeta1 * y1, y1]
 
 /-! ### The wide draw (`transcript::{keccak256_rate, challenge_at, wide_draw}`, π1-rec4) -/
-
-/-- **`WIDE_MAX`**: the most challenges one wide draw gives, five of 24 bytes in the rate's bytes `8 .. 128`. -/
-def wideMax : ℕ := 5
 
 end UniStatement
 

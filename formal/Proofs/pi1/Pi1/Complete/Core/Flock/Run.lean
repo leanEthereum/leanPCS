@@ -117,9 +117,6 @@ theorem Pre.of_write {c : KeccakChannel} {b : Bytes} {S : Bytes} (h : Pre (c.wri
 theorem Pre.of_sample {c : KeccakChannel} {S : Bytes} (h : Pre (Id.run (c.sampleWith (pg g))).2 S) : Pre c S := by
   unfold Pre at *; rwa [sampleWith_stream] at h
 
-theorem Pre.sample {c : KeccakChannel} {S : Bytes} (h : Pre c S) : Pre (Id.run (c.sampleWith (pg g))).2 S := by
-  unfold Pre at *; rwa [sampleWith_stream]
-
 /-- `send` of each scalar: the stream the scalars' bytes. -/
 theorem wrun_sendAll (xs : List E) (c : KeccakChannel) :
     wrun (sendAll xs : WriterM Id Unit) c = ((), c.write (xs.flatMap scalarBytes)) := by

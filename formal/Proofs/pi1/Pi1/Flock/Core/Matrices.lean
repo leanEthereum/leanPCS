@@ -290,9 +290,6 @@ theorem extFun_append {a b : ℕ} (t s : Cube a → F) (x : Fin a → F) (y : Fi
   rw [extFun, mle_zeroExt, mle_low]
   ring
 
-theorem indDeg_extFun {a b : ℕ} (t s : Cube a → F) : IndDeg (extFun (b := b) t s) 2 :=
-  (indDeg_mle _).mul (indDeg_mle _)
-
 end FlockSound
 
 end

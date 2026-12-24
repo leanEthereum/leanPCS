@@ -60,25 +60,6 @@ theorem mem_heapRelationsE (shape : Shape) (active weights : List E) (beta : E) 
   refine Array.mem_push_of_mem _ (mem_foldl_heapBlockStepE _ _ _ _ x _ _ ?_)
   exact Array.mem_push_of_mem _ (Array.mem_push_of_mem _ (Array.mem_push_of_mem _ hx))
 
-theorem mainRelsE_constraint_mem (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E)
-    (w vals : List E) :
-    constraintRelationE shape (mainRelsE shape publicWords alphas weights beta gamma t w vals).parts publicWords gamma t
-        w (mainRelsE shape publicWords alphas weights beta gamma t w vals).constraintValue ∈
-      (mainRelsE shape publicWords alphas weights beta gamma t w vals).relations := by
-  unfold mainRelsE
-  simp only []
-  generalize foldReads (mainTableStepE shape.heights weights beta w) tableReadsE tables (#[], #[]) vals = fr
-  obtain ⟨parts, relations⟩ := fr
-  exact Array.mem_push_self
-
-/-- **The constraint relation is one of the honest relations at `t`.** -/
-theorem honestConstraint_mem (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
-    (beta gamma t : E) :
-    honestConstraint trace program c2 alphas beta gamma t ∈ honestRelations trace program c2 alphas beta gamma t := by
-  unfold honestRelations relationsWith
-  rw [Array.mem_toList_iff]
-  exact mem_heapRelationsE _ _ _ _ _ _ _ _ (mainRelsE_constraint_mem _ _ _ _ _ _ _ _ _)
-
 /-! ## The shape's facts -/
 
 theorem foldl_max_ge (l : List ℕ) : ∀ (a : ℕ), a ≤ l.foldl max a := by
@@ -161,9 +142,6 @@ theorem constraint_holds (st : Stacks) (trace : Trace) (program : Spec.KeccakVm.
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.honestConstraint_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.honestConstraint_mem
 
 /-- info: 'Pi1.Complete.Core.AtT.constraint_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds

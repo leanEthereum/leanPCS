@@ -46,18 +46,6 @@ open UniStatement UniSound LeanVM.Parameters Finset Polynomial
 
 /-! ## Folds -/
 
-theorem tx_foldl_add {α : Type*} (l : List α) (g : α → E) (a : E) :
-    l.foldl (fun acc p ↦ acc + g p) a = a + (l.map g).sum := by
-  induction l generalizing a with
-  | nil => simp
-  | cons x l ih => simp only [List.foldl_cons, ih, List.map_cons, List.sum_cons]; ring
-
-theorem tx_foldl_mul {α : Type*} (l : List α) (g : α → E) (a : E) :
-    l.foldl (fun acc p ↦ acc * g p) a = a * (l.map g).prod := by
-  induction l generalizing a with
-  | nil => simp
-  | cons x l ih => simp only [List.foldl_cons, ih, List.map_cons, List.prod_cons]; ring
-
 /-! ## The constants (item 2) -/
 
 theorem mediumGenerator_eq : Flock.mediumGenerator = Lv42.Parameters.Flock.g0 := rfl
@@ -70,26 +58,7 @@ theorem fixedChallenges_eq : Flock.fixedChallenges = List.ofFn fixedPt := by
     Flock.fixedChallenges, phi_eq, epow_eq, mediumGenerator_eq, Lv42.Parameters.Flock.mediumCoord,
     div_eq_mul_inv]
 
-/-- The zerocheck's point: the fixed coordinates, then the sampled ones (`fullPoint`). -/
-theorem ptOf_fixed_append (sampled : List E) {n' ns : ℕ} (h : n' = 7 + ns) :
-    ptOf (Flock.fixedChallenges ++ sampled) n' = fullPoint h fixedPt (ptOf sampled ns) := by
-  subst h
-  have h7 : Flock.fixedChallenges.length = 7 := by rw [fixedChallenges_eq, List.length_ofFn]
-  rw [ptOf_append _ _ h7]
-  funext i
-  simp only [fullPoint, Fin.cast_eq_self]
-  congr 1
-  funext j
-  simp only [ptOf, fixedChallenges_eq, List.ofFn_succ, List.ofFn_zero]
-  fin_cases j <;> rfl
-
 /-! ## The skip's nodes and weights (item 1) -/
-
-/-- **The nodes `φ(0), …, φ(2^n − 1)` are an `F_2`-subspace**: the sum of two is the node of the xor
-of their indices, again below `2^n`. -/
-theorem phi_add_mem {n a b : ℕ} (ha : a < 2 ^ n) (hb : b < 2 ^ n) :
-    a ^^^ b < 2 ^ n ∧ Flock.phi a + Flock.phi b = Flock.phi (a ^^^ b) :=
-  ⟨Nat.xor_lt_two_pow ha hb, (phi_xor a b).symm⟩
 
 /-- **A Lagrange basis polynomial at `z`**, its nodes indexed through `e : ι ≃ Fin N` by numbers. -/
 theorem tx_basis_eval {ι : Type*} [Fintype ι] [DecidableEq ι] {N : ℕ} (e : ι ≃ Fin N) (w : ℕ → E)
@@ -229,9 +198,6 @@ theorem eqKernel_cube (p : List E) {n : ℕ} (hp : p.length = n) (b : Cube n) :
   subst hp
   rw [eqKernel_getD p (cubeFin _ b).isLt, cubeEq_cubeFin]
 
-theorem tx_foldOnce_size (cur : Array E) (r : E) : (foldOnce cur r).size = cur.size / 2 := by
-  simp [foldOnce]
-
 theorem tx_foldOnce_getD (cur : Array E) (r : E) {i : ℕ} (hi : i < cur.size / 2) :
     (foldOnce cur r).getD i 0 =
       cur.getD (2 * i) 0 + r * (cur.getD (2 * i) 0 + cur.getD (2 * i + 1) 0) := by
@@ -251,30 +217,6 @@ theorem tx_cubeEq_cons (r : E) (ps : List E) (n i : ℕ) :
   refine Finset.prod_congr rfl fun k _ ↦ ?_
   rw [List.getD_cons_succ, Nat.testBit_add_one]
 
-theorem tx_fold_mle : ∀ (p : List E) (A : Array E), A.size = 2 ^ p.length →
-    (p.foldl foldOnce A).getD 0 0 = ∑ i ∈ range (2 ^ p.length), A.getD i 0 * cubeEq p p.length i
-  | [], A, h => by simp [cubeEq]
-  | r :: ps, A, h => by
-    have h' : A.size = 2 * 2 ^ ps.length := by rw [h, List.length_cons, pow_succ, mul_comm]
-    rw [List.foldl_cons, tx_fold_mle ps (foldOnce A r) (by rw [tx_foldOnce_size, h']; omega),
-      List.length_cons, pow_succ, mul_comm, tx_sum_range_two_mul]
-    refine Finset.sum_congr rfl fun i hi ↦ ?_
-    rw [Finset.mem_range] at hi
-    rw [tx_foldOnce_getD _ _ (by rw [h']; omega), tx_cubeEq_cons, tx_cubeEq_cons]
-    have e0 : (2 * i).testBit 0 = false := by simp [Nat.testBit_zero]
-    have e1 : (2 * i + 1).testBit 0 = true := by simp [Nat.testBit_zero]
-    rw [e0, e1, show 2 * i / 2 = i by omega, show (2 * i + 1) / 2 = i by omega]
-    simp only [Bool.false_eq_true, ↓reduceIte, add_zero]
-    linear_combination (-(A.getD (2 * i + 1) 0 * cubeEq ps ps.length i)) * two_eq_zero_E
-
-/-- **`multilinearEval`** is the multilinear extension `mle` (low coordinate first). -/
-theorem multilinearEval_eq (t p : List E) {n : ℕ} (hp : p.length = n) (ht : t.length = 2 ^ n) :
-    multilinearEval t p = mle (fun b : Cube n ↦ t.getD (cubeFin n b) 0) (ptOf p n) := by
-  subst hp
-  rw [multilinearEval, tx_fold_mle p t.toArray (by simpa using ht), sum_range_eq_sum_cube, mle]
-  refine Finset.sum_congr rfl fun b _ ↦ ?_
-  rw [cubeEq_cubeFin, tx_array_getD]
-
 /-- **`eqEval`** is `FlockSound.eqEval` (`Π (x y + (1 − x)(1 − y))`, characteristic two). -/
 theorem eqEval_eq (x y : List E) {n : ℕ} (hx : x.length = n) (hy : y.length = n) :
     UniStatement.eqEval x y = FlockSound.eqEval (ptOf x n) (ptOf y n) := by
@@ -283,24 +225,6 @@ theorem eqEval_eq (x y : List E) {n : ℕ} (hx : x.length = n) (hy : y.length = 
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   simp only [ptOf]
   linear_combination (x.getD i 0 + y.getD i 0 - x.getD i 0 * y.getD i 0) * two_eq_zero_E
-
-/-- The constant position (`512`): packing index `0`, slot `8`. -/
-theorem tx_cpos {k l : ℕ} (hkl : k + l = 6) :
-    (posFin hkl).symm Lv42.Parameters.Flock.constPos =
-      ((cube64 hkl).symm ⟨0, by norm_num⟩, (cubeFin 8).symm ⟨8, by norm_num⟩) := by
-  rw [Equiv.symm_apply_eq]
-  simp only [posFin, Equiv.trans_apply, Equiv.prodCongr_apply, Prod.map, Equiv.apply_symm_apply,
-    LeanVM.Protocol.cubeSplit_apply]
-  rfl
-
-theorem tx_cpos_fst {k l : ℕ} (hkl : k + l = 6) :
-    ((cubeFin (k + l) ((posFin hkl).symm Lv42.Parameters.Flock.constPos).1 : Fin _) : ℕ) = 0 := by
-  rw [tx_cpos, ← cube64_val hkl, Equiv.apply_symm_apply]
-
-theorem tx_cpos_snd {k l : ℕ} (hkl : k + l = 6) (j : Fin 8) :
-    ((posFin hkl).symm Lv42.Parameters.Flock.constPos).2 j = (8 : ℕ).testBit j := by
-  rw [tx_cpos]
-  exact cubeFin_symm_apply _ _
 
 theorem tx_flatMap_getD (S : List E) {A : ℕ} (hS : S.length = A) : ∀ (M : List E) {a b : ℕ}, a < A →
     b < M.length → (M.flatMap fun m ↦ S.map fun x ↦ x * m).getD (a + A * b) 0 = S.getD a 0 * M.getD b 0
@@ -328,66 +252,7 @@ theorem tx_cubeFin_split {k l : ℕ} (cy : Cube (k + l)) :
   conv_lhs => rw [← append_lowPart_highPart cy]
   exact cubeFin_append_val _ _
 
-/-- Without a skip (`k = 0`), the one Lagrange weight is `1`. -/
-theorem tx_lag_zero (hk : 0 ≤ 6) (b : Cube 0) (z : E) : (lag (skipNodes 0 hk) b).eval z = 1 := by
-  have h0 : ((cubeFin 0 b : Fin (2 ^ 0)) : ℕ) = 0 := by simp
-  rw [← lagrangeWeights_skip 0 hk, lagrangeWeights_getD (cubeFin 0 b).isLt, h0]
-  simp
-
-/-- The skip's weights' extension at a point of `k` coordinates (`1` without a skip). -/
-theorem tx_skipAt {k : ℕ} (hk : k ≤ 6) (z : E) (rho : List E) (hrho : rho.length = k) :
-    (if k > 0 then multilinearEval (Flock.lagrangeWeights (2 ^ k) z) rho else 1) =
-      mle (fun bx ↦ (lag (skipNodes k hk) bx).eval z) (ptOf rho k) := by
-  split_ifs with hk0
-  · rw [multilinearEval_eq _ _ hrho (lagrangeWeights_length _ _)]
-    simp only [lagrangeWeights_skip k hk]
-  · obtain rfl : k = 0 := by omega
-    rw [mle, Fintype.sum_unique, eqP, Finset.univ_eq_empty, Finset.prod_empty, mul_one,
-      tx_lag_zero hk]
-
 /-! ## The matrices (item 4) -/
-
-/-- `mleArr` as the cube's `mle`. -/
-theorem tx_mleArr_eq (a : Array K) (n : ℕ) (p : List E) :
-    mleArr a n p = mle (fun c : Cube n ↦ ofK (a.getD (cubeFin n c) 0)) (ptOf p n) := by
-  rw [mleArr, Fin.sum_univ_eq_sum_range (fun x ↦ cubeEq p n x * ofK (a.getD x 0)),
-    sum_range_eq_sum_cube, mle]
-  refine Finset.sum_congr rfl fun c _ ↦ ?_
-  rw [cubeEq_cubeFin, mul_comm]
-
-theorem tx_mle_append2 {a b : ℕ} (t : Cube (a + b) → E) (X : Fin a → E) (Y : Fin b → E) :
-    mle t (Fin.append X Y) =
-      ∑ bx : Cube a, ∑ by' : Cube b, t (Fin.append bx by') * (eqP X bx * eqP Y by') := by
-  rw [mle, sum_cube_append]
-  simp only [eqP_append]
-
-theorem tx_mle_append5 {a b c d e : ℕ} (t : Cube (a + b + c + d + e) → E) (X1 : Fin a → E)
-    (X2 : Fin b → E) (X3 : Fin c → E) (X4 : Fin d → E) (X5 : Fin e → E) :
-    mle t (Fin.append (Fin.append (Fin.append (Fin.append X1 X2) X3) X4) X5) =
-      ∑ b1 : Cube a, ∑ b2 : Cube b, ∑ b3 : Cube c, ∑ b4 : Cube d, ∑ b5 : Cube e,
-        t (Fin.append (Fin.append (Fin.append (Fin.append b1 b2) b3) b4) b5) *
-          (eqP X1 b1 * eqP X2 b2 * eqP X3 b3 * eqP X4 b4 * eqP X5 b5) := by
-  rw [mle]
-  simp only [sum_cube_append, eqP_append]
-
-theorem tx_posFin_val {k l : ℕ} (hkl : k + l = 6) (cy : Cube (k + l)) (ch : Cube 8) :
-    ((posFin hkl (cy, ch) : Fin _) : ℕ) = cubeFin (k + l) cy + 2 ^ 6 * cubeFin 8 ch := by
-  simp only [posFin, Equiv.trans_apply, Equiv.prodCongr_apply, Prod.map,
-    LeanVM.Protocol.cubeSplit_apply, LeanVM.Protocol.cubeIndex]
-  rfl
-
-theorem tx_ptOf_bitsE {n : ℕ} (b : Cube n) : ptOf (bitsE (cubeFin n b) n) n = cube b := by
-  funext i
-  simp only [ptOf, bitsE, cube, bit]
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range i.isLt, Option.map_some,
-    Option.getD_some, testBit_cubeFin]
-
-theorem tx_bitsE_length (u n : ℕ) : (bitsE u n).length = n := by simp [bitsE]
-
-theorem tx_matMle_cube {k l m : ℕ} (rl : Fin l → E) (rh χ' : Fin m → E)
-    (M' : Pos k l m → Pos k l m → Bool) (b : Cube (k + (k + l))) :
-    matMle rl rh χ' M' (cube (lowPart b)) (cube (highPart b)) = matTab rl rh χ' M' b := by
-  rw [matMle, ← cube_append, append_lowPart_highPart, mle_cube]
 
 /-! ## The main line's forms (`k = l = 3`, the points as `List.ofFn`) -/
 
@@ -441,9 +306,6 @@ end FlockSound.Uni
 /-- info: 'FlockSound.Uni.phi_xor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.phi_xor
-/-- info: 'FlockSound.Uni.phi_add_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.phi_add_mem
 /-- info: 'FlockSound.Uni.windowDenominator_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.windowDenominator_eq
@@ -456,18 +318,12 @@ end FlockSound.Uni
 /-- info: 'FlockSound.Uni.lagrangeInterpolate_skip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.lagrangeInterpolate_skip
-/-- info: 'FlockSound.Uni.ptOf_fixed_append' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.ptOf_fixed_append
 /-- info: 'FlockSound.Uni.eqKernel_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.eqKernel_getD
 /-- info: 'FlockSound.Uni.eqKernel_cube' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.eqKernel_cube
-/-- info: 'FlockSound.Uni.multilinearEval_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.multilinearEval_eq
 /-- info: 'FlockSound.Uni.eqEval_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.eqEval_eq

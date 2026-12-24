@@ -302,17 +302,6 @@ theorem kProgWith_zeros (r0 : Compose.RoundSpec) (samp : Done → List E) (d : D
   show (if d.length = 28 + κ then [kTerm κ samp d msg.2] else []) = _
   rw [ite_eq_left h]
 
-/-- **The zero of a completed transcript vanishes**: the structured terminal at its slices. -/
-theorem kTerm_zero {done : Done} (hl : done.length = 29 + κ) (hz : (kProg κ).ZerosVanish done []) :
-    kTerm κ sampMain done (rd done (28 + κ)).1.2 = 0 := by
-  have hlt : 28 + κ < done.length := by omega
-  have h := hz.1 (28 + κ) hlt
-  have hlen : (done.take (28 + κ)).length = 28 + κ := by rw [List.length_take]; omega
-  rw [show (kProg κ) = kProgWith κ (r0Main κ) sampMain from rfl, kProgWith_zeros _ _ _ _ hlen] at h
-  have h' := h _ (List.mem_singleton_self _)
-  rw [kTerm_take, ← rd_eq_getElem hlt] at h'
-  exact h'
-
 /-! ## The terminal -/
 
 /-- **The structured terminal is the matrices' product sum plus the known terms**, at the main line's shape (skip
@@ -351,12 +340,6 @@ theorem matClaim_of_zero (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) (
 section Hit
 
 variable (F : KeccakVm.KeccakFlockSpec) (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 11 κ (7 + κ) 6)
-
-theorem badAtK_τ (a : Fin (7 + κ)) :
-    badAtK F qf R 0 a = pointBad (7 + κ) (sampledTables (kSetup F κ).hsize (kSetup F κ).fixed
-      (Front.zRes (kSetup F κ) (zOfK qf))) R.τs a := by
-  unfold badAtK
-  rw [ite_eq_left rfl, dite_eq_left a.isLt]
 
 theorem badAtK_z :
     badAtK F qf R 1 0 = skipBad (kSetup F κ).node (Front.zA (kSetup F κ) (zOfK qf))
@@ -407,37 +390,6 @@ theorem badAtK_ring (a : Fin (kSetup F κ).sh.length) :
     ite_eq_right (by omega), dite_eq_right (by omega), ite_eq_left rfl,
     dite_eq_left (show (a : ℕ) < 6 from a.isLt)]
 
-/-- **Each of `Front.Bad`'s events on the transcript's parse is a hit of `kBad`.** -/
-theorem hitK_of_bad {done : Done} (hF : FitsK κ done)
-    (hbad : Front.Bad (kSetup F κ) (parseK κ done) (zOfK qf)) : HitInK (kBad F κ) qf done := by
-  have hl := hF.len
-  unfold Front.Bad at hbad
-  rcases hbad with ⟨a, ha⟩ | hz | ⟨t, ht⟩ | hα | ⟨t, ht⟩ | ⟨a, ha⟩
-  · refine hitInK_of_mem F qf (j := 0) (i := a) (by omega) (by rw [hF.r0]; exact a.isLt) ?_
-    rw [badAtK_τ]
-    exact ha
-  · refine hitInK_of_mem F qf (j := 1) (i := 0) (by omega) (by rw [hF.r1c]; omega) ?_
-    rw [badAtK_z, ← headD_eq_getD']
-    exact hz
-  · have ht2 := t.isLt
-    refine hitInK_of_mem F qf (j := 2 + t) (i := 0) (by omega)
-      (by rw [(hF.mid _ (by omega) (by omega)).2]; omega) ?_
-    rw [badAtK_zc, ← headD_eq_getD', ← rd_drop]
-    exact ht
-  · refine hitInK_of_mem F qf (j := 16 + κ) (i := 0) (by omega)
-      (by rw [(hF.mid _ (by omega) (by omega)).2]; omega) ?_
-    rw [badAtK_α, ← headD_eq_getD']
-    exact hα
-  · have ht11 := t.isLt
-    refine hitInK_of_mem F qf (j := 17 + κ + t) (i := 0) (by omega)
-      (by rw [(hF.mid _ (by omega) (by omega)).2]; omega) ?_
-    rw [badAtK_lin, ← headD_eq_getD', ← rd_drop]
-    exact ht
-  · refine hitInK_of_mem F qf (j := 28 + κ) (i := a) (by omega)
-      (by rw [hF.r6c]; exact (show (a : ℕ) < 6 from a.isLt)) ?_
-    rw [badAtK_ring]
-    exact ha
-
 end Hit
 
 /-! ## The catch -/
@@ -453,32 +405,6 @@ theorem hringK (F : KeccakVm.KeccakFlockSpec) (qf : Column (KeccakVm.kWords + κ
     tower_tx_target] at h
   exact h
 
-/-- **The Keccak verifier's Flock bad family catches**, given the terminal: on a completed transcript whose
-structured terminal vanishes and whose ring claim holds of the column, the block's relation holds or a challenge is
-in its bad set (`flock_front` at `kSetup F κ` on the parse). -/
-theorem catchesK (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) :
-    CatchesK F (kProg κ) (kBad F κ) := by
-  intro qf done hfit hz hend
-  have hF := fitsK_of_doneFits hfit
-  by_cases hold : KFlockHolds F κ qf
-  · exact Or.inl hold
-  right
-  have hend' : FlockEndHoldsK qf (kOutT κ sampMain done) := hend
-  rw [kOutT_parse F hF] at hend'
-  have hnot : ¬ R1CSHolds (kSetup F κ).A (kSetup F κ).B (zOfK qf) (kSetup F κ).cpos :=
-    fun h ↦ hold ((kFlockHolds_iff F κ qf).mp h)
-  have h0 := kTerm_zero hF.len hz
-  rw [kTerm_parse F hF] at h0
-  rcases flock_front (kSetup F κ) (kSetup_valid F κ) (zOfK qf) (colBitsM_bool rfl qf) (colWordM (m := 11) qf)
-      (colPackM rfl qf) (parseK κ done) (zcK_consistent F hF).2 (linK_consistent F hF).2
-      (hringK F qf _ hend') hnot with hbad | hfalse
-  · exact hitK_of_bad F qf hF hbad
-  · exact absurd (matClaim_of_zero F hT _ h0) hfalse
-
 end UniKeccakSound.KF
 
 end
-
-/-- info: 'UniKeccakSound.KF.catchesK' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniKeccakSound.KF.catchesK

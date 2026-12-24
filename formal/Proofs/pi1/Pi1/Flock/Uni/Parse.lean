@@ -91,70 +91,9 @@ end Congr
 
 /-! ## The main line's constants -/
 
-/-- The ring map's stages in tower order (`towerRingMap`: stage `j` of shift `2^j`). -/
-abbrev towerShifts : List ℕ := [1, 2, 4, 8, 16, 32]
-
-/-- The column's bits on the cube. -/
-abbrev zOf {κ : ℕ} (qf : Column (8 + κ)) : Cube (3 + 3) → Cube 8 → Cube κ → E :=
-  colBits (k := 3) (l := 3) rfl qf
-
 /-! ## The parse -/
 
-/-- `τ`'s sampled coordinates. -/
-def pSampled (d : Done) : List E := (rd d 0).2
-
-/-- The coset values. -/
-def pCoset (d : Done) : List E := (rd d 1).1.2
-
-/-- `z`. -/
-def pZ (d : Done) : E := (rd d 1).2.headD 0
-
-/-- The zerocheck rounds' `eq` factors: the fixed coordinates, then the sampled. -/
-def pEs (d : Done) : List (Option E) := (Flock.fixedChallenges ++ pSampled d).map some
-
-/-- The zerocheck's starting claim, as the code computes it. -/
-def pC0 (d : Done) : E := Flock.lagrangeInterpolate 16 (List.replicate 8 0 ++ pCoset d) (pZ d)
-
-/-- The zerocheck's last claim. -/
-def pRunning (κ : ℕ) (d : Done) : E := scClaim (pC0 d) (pEs d) (d.drop 2) (11 + κ)
-
-/-- `v_a`. -/
-def pVa (κ : ℕ) (d : Done) : E := (rd d (13 + κ)).1.2.getD 0 0
-
-/-- `v_b`. -/
-def pVb (κ : ℕ) (d : Done) : E := (rd d (13 + κ)).1.2.getD 1 0
-
-/-- `α`. -/
-def pAlpha (κ : ℕ) (d : Done) : E := (rd d (13 + κ)).2.headD 0
-
-/-- The lincheck's starting claim, as the code computes it. -/
-def pLc0 (κ : ℕ) (d : Done) : E :=
-  pVa κ d + pAlpha κ d * pVb κ d + epow (pAlpha κ d) 2 * (pRunning κ d + pVa κ d * pVb κ d) +
-    epow (pAlpha κ d) 3
-
-/-- **The transcript as Flock's run.** -/
-noncomputable def parse (κ : ℕ) (d : Done) : Front E 3 3 8 κ (4 + κ) 6 where
-  τs a := (pSampled d).getD a 0
-  cv b := (pCoset d).getD (cubeFin 3 b) 0
-  z := pZ d
-  zq t := msgPoly (decodeMsg (scClaim (pC0 d) (pEs d) (d.drop 2) t) ((pEs d).getD t none)
-    (rd (d.drop 2) t).1.2)
-  zχ t := (rd (d.drop 2) t).2.headD 0
-  va := pVa κ d
-  vb := pVb κ d
-  α := pAlpha κ d
-  lq t := msgPoly (decodeMsg (scClaim (pLc0 κ d) (List.replicate 8 none) (d.drop (14 + κ)) t) none
-    (rd (d.drop (14 + κ)) t).1.2)
-  lχ t := (rd (d.drop (14 + κ)) t).2.headD 0
-  s cy := (rd d (22 + κ)).1.2.getD (cubeFin (3 + 3) cy) 0
-  f a := (rd d (22 + κ)).2.getD a 0
-
 /-! ## The bad family -/
-
-/-- **The bad sets' sizes** (`card_bad`), by position. -/
-def dBound (κ : ℕ) (j _i : ℕ) : ℕ :=
-  if j = 0 then 1 else if j = 1 then 15 else if j < 13 + κ then 2 else if j = 13 + κ then 3
-  else if j < 22 + κ then 2 else 1
 
 end FlockSound.Uni
 

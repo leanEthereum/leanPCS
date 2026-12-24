@@ -40,10 +40,6 @@ namespace Lv42.Arithmetization
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters Lv42.Semantics
 
-/-- The prover environment of a row of a table without local witnesses: no witness slots
-(every slot reads `0`), the data, no hints. -/
-def rowEnv (data : ProverData K) : ProverEnvironment K := ⟨⟨fun _ ↦ 0, data⟩, default⟩
-
 /-- A guarded `Option` computation succeeds exactly when the guard holds and the rest does. -/
 theorem guard_bind_eq_some_iff {α : Type} (p : Prop) [Decidable p] (f : Unit → Option α)
     (b : α) : Option.bind (guard p) f = some b ↔ p ∧ f () = some b := by

@@ -24,8 +24,6 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 /-- **An element of `E` in `K`**: in `ofK`'s image. -/
 def InK (x : E) : Prop := x ∈ ofKHom.fieldRange
 
-theorem inK_ofK (k : K) : InK (ofK k) := ⟨k, rfl⟩
-
 theorem ofK_c0 {x : E} (h : InK x) : ofK x.c0 = x := by
   obtain ⟨y, rfl⟩ := h
   rfl

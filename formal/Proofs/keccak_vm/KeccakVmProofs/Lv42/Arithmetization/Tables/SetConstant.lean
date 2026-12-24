@@ -187,15 +187,4 @@ theorem setRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp o : K} {k : E} {n
       some next
     rw [ofLimbs_limb]; exact hexec⟩
 
-/-- Every valid `SET_CONSTANT` execution has a satisfying row, from the execution alone: the
-constraints of `main` hold of `setRowOf` in the row environment over the data. -/
-theorem set_exec_complete {data : ProverData K} {pc fp o : K} {k : E} {next : Regs K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
-    ConstraintsHold.Completeness (rowEnv data)
-      ((setTable.main (const (setRowOf pc fp o k rc rbc))).operations 0) :=
-  (setTable.completeness 0 (rowEnv data) (const _)
-    -- No witness slot: the row environment uses the local witnesses vacuously.
-    (by simp only [circuit_norm, setTable, memRead, bytecodeRead, -BitVec.reduceNeg]) _
-    ProvableType.eval_const_prover ⟨_, setRowOf_refines hexec rc rbc⟩).1
-
 end Lv42.Arithmetization

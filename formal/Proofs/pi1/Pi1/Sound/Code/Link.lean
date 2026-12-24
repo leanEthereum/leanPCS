@@ -149,9 +149,6 @@ end Shape
 
 /-! ## The chain program's run, unrolled -/
 
-/-- A round with no root of the transcript. -/
-def toRound (r : List E × List E) : UMsg × List E := ((none, r.1), r.2)
-
 theorem layout_plain (shape : Shape) (j : Nat) (h0 : 1 ≤ j) (h1 : j < c2Round shape) :
     (layout shape).ints j = 0 ∧ (layout shape).pre j = 0 ∧ (layout shape).draw j = .plain := by
   simp [layout, show j ≠ 0 by omega, show j ≠ c2Round shape by omega, h1]

@@ -379,8 +379,6 @@ theorem step_eq (p : Spec.KeccakVm.Program) (hp : p.Valid) {κ : ℕ} (hκ : κ 
     funext a
     exact readMemory_eq hκ memory hw a
 
-theorem finalPc_eq (p : Spec.KeccakVm.Program) (hp : p.Valid) : p.finalPc = (progOf p hp).finalPc := rfl
-
 /-- **`n` steps are the same.** -/
 theorem run_eq (p : Spec.KeccakVm.Program) (hp : p.Valid) {κ : ℕ} (hκ : κ ≤ 32) (memory : Array E)
     (hw : memory.size = 2 ^ κ) :

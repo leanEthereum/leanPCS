@@ -41,8 +41,6 @@ theorem keccak256With_eq_take {m : Type → Type} [Monad m] [LawfulMonad m] (π 
   refine bind_congr fun s ↦ ?_
   simp only [Function.comp_apply, Pi1.Graph.rateBytes_take]
 
-theorem narrow_eq (x : E) : narrow x = UniStatement.narrowE x := rfl
-
 /-- **A draw**: a sponge run of the absorbed bytes in the calls, its challenges read off the run's end rate, the state
 its first 32 bytes, everything read absorbed. -/
 theorem ok_draw (d : Draw) (c : KeccakChannel) :

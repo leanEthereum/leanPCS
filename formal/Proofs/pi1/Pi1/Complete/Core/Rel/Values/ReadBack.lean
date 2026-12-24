@@ -92,9 +92,6 @@ abbrev seven : List E :=
 theorem seven_0 : (seven trace program c2 alphas beta t).getD 0 0 =
     memoryAt trace.shape (c1Of trace) (digitsAt trace.shape t) 3 := rfl
 
-theorem seven_1 : (seven trace program c2 alphas beta t).getD 1 0 =
-    addressAt trace.shape (setupOf trace program) (digitsAt trace.shape t) := rfl
-
 theorem seven_3 : (seven trace program c2 alphas beta t).getD 3 0 =
     bytecodeFinalAt trace.shape (c1Of trace) (digitsAt trace.shape t) := rfl
 

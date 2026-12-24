@@ -281,13 +281,4 @@ theorem bytecode_sends_gen (x : Var BytecodeRow K) (env : Environment K) (n : â„
   simp only [Operations.interactionValues, circuit_norm, bytecodeTable, AbstractInteraction.eval,
     Vector.toArray_map, bytecodeMsg_toArray, -BitVec.reduceNeg]
 
-/-- The sends of the verifier: the push of the initial state and the pull of the final one, in
-every environment. -/
-theorem verifier_sends (prog : Program) (env : Environment K) :
-    rowSends (component (leanIsaVerifier prog)) env =
-      [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.finalPc, 1])] := by
-  unfold rowSends
-  simp only [circuit_norm, leanIsaVerifier, AbstractInteraction.eval,
-    Vector.toArray_map, regs_toArray, -BitVec.reduceNeg]
-
 end Lv42.Arithmetization

@@ -23,13 +23,6 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.
 
 /-! ## The column list -/
 
-/-- Every column of `c2Columns` is `E`-valued. -/
-theorem c2Columns_ev {h : Nat} {cc : List Nat} {lc : List (Nat × List Nat)} {x : Column × Nat × Bool}
-    (hx : x ∈ c2Columns h cc lc) : x.2.2 = true := by
-  unfold c2Columns at hx
-  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap, List.mem_map] at hx
-  rcases hx with ((rfl | rfl | rfl) | ⟨_, -, rfl⟩) | ⟨_, -, _, -, rfl⟩ <;> rfl
-
 theorem zipIdx_snd {α : Type} : ∀ (l : List α) (k : Nat), (l.zipIdx k).map Prod.snd = List.range' k l.length
   | [], _ => rfl
   | a :: l, k => by

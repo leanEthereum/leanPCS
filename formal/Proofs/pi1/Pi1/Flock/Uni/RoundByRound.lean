@@ -41,48 +41,6 @@ open scoped ENNReal
 
 variable {κ : ℕ}
 
-/-- **A bad family**: the bad set of the next challenge, for the column `qf`, given the completed
-rounds, this round's message and its challenges so far. -/
-abbrev BadFamily (κ : ℕ) : Type := LeanVM.Protocol.Column (8 + κ) → Done → UMsg → List E → Finset E
-
-/-- Some challenge of a round's list is in its bad set. -/
-def HitRound (B : BadFamily κ) (qf : LeanVM.Protocol.Column (8 + κ)) (done : Done) (msg : UMsg)
-    (c : List E) : Prop :=
-  ∃ i < c.length, c.getD i 0 ∈ B qf done msg (c.take i)
-
-/-- **Some challenge of the transcript is in its bad set.** -/
-def HitIn (B : BadFamily κ) (qf : LeanVM.Protocol.Column (8 + κ)) : Done → Prop
-  | [] => False
-  | done => ∃ j, ∃ hj : j < done.length, HitRound B qf (done.take j) (done[j]'hj).1 (done[j]'hj).2
-
-theorem hitIn_append (B : BadFamily κ) (qf : LeanVM.Protocol.Column (8 + κ)) (done : Done)
-    (msg : UMsg) (c : List E) :
-    HitIn B qf (done ++ [(msg, c)]) → HitIn B qf done ∨ HitRound B qf done msg c := by
-  intro h
-  have h' : ∃ j, ∃ hj : j < (done ++ [(msg, c)]).length,
-      HitRound B qf ((done ++ [(msg, c)]).take j) ((done ++ [(msg, c)])[j]'hj).1
-        ((done ++ [(msg, c)])[j]'hj).2 := by
-    unfold HitIn at h
-    split at h
-    · simp at *
-    · exact h
-  obtain ⟨j, hj, hr⟩ := h'
-  simp only [List.length_append, List.length_singleton] at hj
-  by_cases hlt : j < done.length
-  · left
-    have hd : done ≠ [] := List.ne_nil_of_length_pos (by omega)
-    unfold HitIn
-    split
-    · exact absurd rfl hd
-    · refine ⟨j, hlt, ?_⟩
-      rw [List.take_append_of_le_length hlt.le, List.getElem_append_left hlt] at hr
-      exact hr
-  · right
-    have hj' : j = done.length := by omega
-    subst hj'
-    rw [List.take_left' rfl, List.getElem_append_right (le_refl _)] at hr
-    simpa using hr
-
 /-! ## Counting the bad challenges of a round -/
 
 open Classical in

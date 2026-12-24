@@ -44,17 +44,6 @@ theorem SomeBad.mono {B C : EdgeBad} (h : ∀ E x y, B E x y → C E x y) :
   | [], hF => hF
   | (_, _) :: _, hF => hF.imp (h _ _ _) (SomeBad.mono h)
 
-/-- **The honest point draw is an edge's**: its `t` is the first challenge of an edge's output whose input keeps
-the capacity of an older edge's output (the last call of the point message's sponge, twelve blocks), unless the
-edges hold a collision (`SomeBad (Col deployment)`: e.g. the chain's last input reached before the call before it,
-by an inverse call or a capacity hit). -/
-def PointQueried (Col : Deployment → EdgeBad) : Prop :=
-  ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
-    Within adversary Q → Q < 2 ^ 200 → ∀ r ∈ support (simI deployment adversary),
-      r.1.choice.Valid deployment → ∀ t, pointAt (gOf r.2) deployment r.1.choice = some t →
-        SomeBad (Col deployment) r.2 ∨
-          ∃ A x y E', r.2 = A ++ (x, y) :: E' ∧ (∃ e ∈ E', capOf x = capOf e.2) ∧ chalsOfState 1 y = [t]
-
 /-- **The honest bus draw is bound to the honest trace**: its `[c, β]` are the first two challenges of an edge's
 output whose input is the block of a `120`-byte message the older edges bind at the deployment to a trace with the
 honest trace's degenerate `β`s, unless the edges hold a collision. -/

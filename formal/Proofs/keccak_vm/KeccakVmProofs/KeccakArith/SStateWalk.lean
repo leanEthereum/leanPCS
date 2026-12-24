@@ -31,18 +31,6 @@ variable {prog : KeccakVm.Program} {input : PublicInput} {w : EnsembleWitness (k
 
 /-! ## The rows are steps -/
 
-/-- An interaction of a table is sent by one of its rows. -/
-theorem mem_rowSends_of_mem_interactions {t : Lv42.Flat.Table K} {i : Interaction K}
-    (hi : i ∈ t.interactions) :
-    ∃ row ∈ t.table, i.msg ∈ chanOf i.channel.name (rowSends t.component (t.environment row)) := by
-  unfold Lv42.Flat.Table.interactions at hi
-  obtain ⟨row, hrow, hi⟩ := List.mem_flatMap.mp hi
-  refine ⟨row, hrow, ?_⟩
-  rw [Component.interactionsValues_eq] at hi
-  unfold chanOf rowSends
-  refine List.mem_map.mpr ⟨(i.channel.name, i.msg), List.mem_filter.mpr ⟨?_, by simp⟩, rfl⟩
-  exact List.mem_map_of_mem hi
-
 /-- The interactions of a row of a witness's table are interactions of the witness. -/
 theorem eval_mem_interactions {t : Lv42.Flat.Table K} (ht : t ∈ w.tables) {row : Array K}
     (hrow : row ∈ t.table) {a : AbstractInteraction K}

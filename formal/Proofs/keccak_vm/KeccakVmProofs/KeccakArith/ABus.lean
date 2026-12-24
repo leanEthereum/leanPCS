@@ -663,12 +663,6 @@ theorem tables_eq_map (w : EnsembleWitness (kEnsemble prog)) :
     rw [List.getElem_map, List.getElem_finRange]
     rfl
 
-/-- Filtering a mapped list before a loop is filtering and mapping inside it. -/
-private theorem filter_map_flatMap {α β γ : Type} (l : List α) (f : α → β) (p : β → Bool)
-    (g : β → List γ) : ((l.map f).filter p).flatMap g = (l.filter (p ∘ f)).flatMap (g ∘ f) := by
-  rw [List.filter_map, List.flatMap_map]
-  rfl
-
 /-- The instance's flush tuples, table by table. -/
 private theorem flushTuples_eq (side : Side) :
     (keccakIsaInstance prog s).flushTuples q side =

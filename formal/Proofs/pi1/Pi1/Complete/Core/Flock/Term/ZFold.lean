@@ -50,8 +50,6 @@ theorem modify_getD (s : Array E) (j c : ℕ) (f : E → E) (hc : c < s.size) :
   · subst h; simp [hc]
   · simp
 
-theorem modify_size' (s : Array E) (j : ℕ) (f : E → E) : (s.modify j f).size = s.size := Array.size_modify
-
 theorem bitE_zero (b : ℕ) : bitE 0 b = 0 := by
   unfold bitE
   rw [ite_eq_right]

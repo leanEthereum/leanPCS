@@ -59,19 +59,10 @@ open scoped ENNReal
 
 /-! ## The statement, the candidates -/
 
-/-- **A statement**: the public input's 32 bytes and the proof's row counts. -/
-abbrev USt := Vector UInt8 32 × List ℕ
-
 /-- **A candidate**: a stack, word by word. -/
 abbrev Stk := ℕ → K
 
 /-! ## The rounds -/
-
-/-- **The main line's rounds**: `C1` and `α, β, γ`; Flock's; `C2` and `t`; the `nV` values and
-`ρ, λ`; the `V` rounds of the batching sumcheck. `o` values follow each root (`0` here; the Keccak verifier on
-the EIP's PCS claims has `1`, each commitment's out-of-domain answer). -/
-def uniRounds (flockRounds : List Compose.RoundSpec) (nV V : ℕ) (o : ℕ := 0) : List Compose.RoundSpec :=
-  [⟨true, o, 5⟩] ++ flockRounds ++ [⟨true, o, 0⟩, ⟨false, nV, 1⟩] ++ List.replicate V ⟨false, 2, 0⟩
 
 /-! ## The identity model -/
 
@@ -110,9 +101,6 @@ theorem fdOf_append_gt (nF : ℕ) (q : Op M) (x : (Option M × List E) × List E
   unfold fdOf
   rw [List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp; omega)]
 
-theorem fdOf_singleton (nF : ℕ) (x : (Option M × List E) × List E) : fdOf nF [x] = [] := by
-  simp [fdOf]
-
 theorem brOf_append (nF : ℕ) (q : Op M) (x : (Option M × List E) × List E)
     (h : nF + 3 ≤ q.length) : brOf nF (q ++ [x]) = brOf nF q ++ [(x.1.2, x.2)] := by
   unfold brOf
@@ -121,11 +109,6 @@ theorem brOf_append (nF : ℕ) (q : Op M) (x : (Option M × List E) × List E)
 
 theorem brOf_of_length (nF : ℕ) (q : Op M) (h : q.length ≤ nF + 3) : brOf nF q = [] := by
   simp [brOf, List.drop_eq_nil_of_le h]
-
-theorem length_fdOf (nF : ℕ) (q : Op M) (h : q.length ≤ nF + 1) :
-    (fdOf nF q).length = q.length - 1 := by
-  simp [fdOf]
-  omega
 
 theorem length_brOf (nF : ℕ) (q : Op M) : (brOf nF q).length = q.length - (nF + 3) := by
   simp [brOf]
@@ -137,43 +120,6 @@ end Read
 section Rounds
 
 variable (Fr : List Compose.RoundSpec) (nV V : ℕ) {o : ℕ}
-
-theorem length_uniRounds : (uniRounds Fr nV V o).length = Fr.length + 3 + V := by
-  simp [uniRounds]
-  omega
-
-theorem uniRounds_zero : (uniRounds Fr nV V o).getD 0 ⟨false, 0, 0⟩ = ⟨true, o, 5⟩ := rfl
-
-theorem uniRounds_flock (j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ Fr.length) :
-    (uniRounds Fr nV V o).getD j ⟨false, 0, 0⟩ = Fr.getD (j - 1) ⟨false, 0, 0⟩ := by
-  obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
-  simp only [uniRounds, List.getD_eq_getElem?_getD, Nat.add_sub_cancel]
-  rw [List.append_assoc, List.append_assoc, List.singleton_append, List.getElem?_cons_succ,
-    List.getElem?_append_left (by omega)]
-
-theorem uniRounds_c2 : (uniRounds Fr nV V o).getD (Fr.length + 1) ⟨false, 0, 0⟩ = ⟨true, o, 0⟩ := by
-  simp only [uniRounds, List.getD_eq_getElem?_getD]
-  rw [List.append_assoc, List.append_assoc, List.singleton_append, List.getElem?_cons_succ,
-    List.getElem?_append_right (le_refl _), Nat.sub_self]
-  rfl
-
-theorem uniRounds_vals :
-    (uniRounds Fr nV V o).getD (Fr.length + 2) ⟨false, 0, 0⟩ = ⟨false, nV, 1⟩ := by
-  simp only [uniRounds, List.getD_eq_getElem?_getD]
-  rw [List.append_assoc, List.append_assoc, List.singleton_append,
-    show Fr.length + 2 = (Fr.length + 1) + 1 by omega, List.getElem?_cons_succ,
-    List.getElem?_append_right (by omega), show Fr.length + 1 - Fr.length = 1 by omega]
-  rfl
-
-theorem uniRounds_batch (j : ℕ) (h1 : Fr.length + 3 ≤ j) (h2 : j < Fr.length + 3 + V) :
-    (uniRounds Fr nV V o).getD j ⟨false, 0, 0⟩ = ⟨false, 2, 0⟩ := by
-  simp only [uniRounds, List.getD_eq_getElem?_getD]
-  rw [List.getElem?_append_right (by simp; omega)]
-  simp only [List.length_append, List.length_cons, List.length_nil]
-  rw [List.getElem?_replicate]
-  split_ifs with h
-  · rfl
-  · omega
 
 end Rounds
 

@@ -34,8 +34,6 @@ open UniStatement UniSound LeanVM.Parameters Finset
 
 theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
 
-theorem add_self_E (a : E) : a + a = 0 := CharTwo.add_self_eq_zero a
-
 /-! ## Powers -/
 
 theorem epowAux_eq : ∀ (fuel : ℕ) (base out : E) (n : ℕ), n < 2 ^ fuel →

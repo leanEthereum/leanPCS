@@ -909,29 +909,6 @@ theorem cubeEq_twist (p : List E) (n x k : ℕ) : cubeEq (twist p k) n x = cubeE
   · rw [one_pow]
   · rw [zero_pow (by positivity)]
 
-theorem wordFin_eq (κ : ℕ) (u : Cube (8 + κ)) : wordFin κ (lowPart u, highPart u) = cubeFin (8 + κ) u := by
-  apply Fin.ext
-  simp only [wordFin, Equiv.trans_apply, Equiv.prodCongr_apply, Prod.map, LeanVM.Protocol.cubeSplit_apply,
-    LeanVM.Protocol.cubeIndex]
-  rw [← cubeFin_append_val, append_lowPart_highPart]
-
-/-- **The ring claim the verifier pushes on `q_flock`** (`FlockEndHolds`: the 64 twisted terms
-`Σ_k d_k q̂(φ^k(p))`, `d = towerCoefficients map`) **is `hring`'s left side**,
-`Σ_u Φ_tower(eq(p, u)) q(u)`. -/
-theorem ringClaim_code (κ : ℕ) (qf : LeanVM.Protocol.Column (8 + κ)) (p map : List E) :
-    ∑ k ∈ range 64, (towerCoefficients map).getD k 0 * mleE qf (twist p k) =
-      ∑ u, stagedMap [1, 2, 4, 8, 16, 32] (fun i ↦ map.getD i.val 0) (eqP (ptOf p (8 + κ)) u) *
-        colWord qf u := by
-  simp only [mleE, cubeEq_twist, Finset.mul_sum]
-  rw [Finset.sum_comm]
-  rw [← (cubeFin (8 + κ)).sum_comp]
-  refine Finset.sum_congr rfl fun u _ ↦ ?_
-  rw [stagedMap_tower_list, phiT_expand, show (2 : ℕ) ^ 6 = 64 by norm_num, Finset.sum_mul, cubeEq_cubeFin,
-    colWord, wordFin_eq]
-  refine Finset.sum_congr rfl fun k hk ↦ ?_
-  rw [towerCoefficients_getD map k (mem_range.mp hk)]
-  ring
-
 /-! ## At the main line's sizes, the lists the code reads being `List.ofFn` of the cube forms -/
 
 theorem towerGetD_ofFn {α : Type} {n : ℕ} (F : Fin n → α) (i : ℕ) (h : i < n) (d : α) :
@@ -960,13 +937,6 @@ theorem tower_tx_target (s : Cube (3 + 3) → E) (f : Fin 6 → E) :
       ∑ cy, packW (k := 3) (l := 3) rfl cy * stagedMap [1, 2, 4, 8, 16, 32] f (s cy) := by
   rw [towerTarget_eq_target (k := 3) (l := 3) rfl]
   simp only [sliceOf_ofFn, ofFn_challenges]
-
-/-- **The ring claim at the main line** (the sibling's `Tx.ring`). -/
-theorem tower_tx_ring (κ : ℕ) (qf : LeanVM.Protocol.Column (8 + κ)) (p : Fin (8 + κ) → E) (f : Fin 6 → E) :
-    ∑ k ∈ range 64, (towerCoefficients (List.ofFn f)).getD k 0 * mleE qf (twist (List.ofFn p) k) =
-      ∑ u, stagedMap [1, 2, 4, 8, 16, 32] f (eqP p u) * colWord qf u := by
-  rw [ringClaim_code, ptOf_ofFn]
-  simp only [ofFn_challenges]
 
 end FlockSound.Uni
 
@@ -1052,10 +1022,6 @@ end FlockSound.Uni
 #guard_msgs in
 #print axioms FlockSound.Uni.cubeEq_twist
 
-/-- info: 'FlockSound.Uni.ringClaim_code' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.ringClaim_code
-
 /-! ## Axiom guards -/
 
 end
@@ -1063,7 +1029,3 @@ end
 /-- info: 'FlockSound.Uni.tower_tx_target' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms FlockSound.Uni.tower_tx_target
-
-/-- info: 'FlockSound.Uni.tower_tx_ring' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.tower_tx_ring

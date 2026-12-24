@@ -53,10 +53,6 @@ def fitN : ℕ → Done → Done
 
 /-! ## Transcripts by index -/
 
-theorem rd_cons_zero (r : UMsg × List E) (d : Done) : rd (r :: d) 0 = r := rfl
-
-theorem rd_cons_succ (r : UMsg × List E) (d : Done) (a : ℕ) : rd (r :: d) (a + 1) = rd d a := rfl
-
 theorem rd_drop (d : Done) (a b : ℕ) : rd (d.drop a) b = rd d (a + b) := by
   simp only [rd, List.getD_eq_getElem?_getD, List.getElem?_drop]
 
@@ -109,8 +105,6 @@ def scClaim : E → List (Option E) → Done → ℕ → E
   | c, es, d, t + 1 =>
     scClaim (polyEval (decodeMsg c (es.headD none) (d.headD noRound).1.2) ((d.headD noRound).2.headD 0))
       es.tail d.tail t
-
-theorem scClaim_zero (c : E) (es : List (Option E)) (d : Done) : scClaim c es d 0 = c := rfl
 
 /-- **One round of claims**: the message decoded from the claim before, at the round's challenge. -/
 theorem scClaim_succ : ∀ (t : ℕ) (c : E) (es : List (Option E)) (d : Done),

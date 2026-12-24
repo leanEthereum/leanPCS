@@ -37,9 +37,6 @@ def sideTuples : Side → Heap.LeafBlock (Vector K 16) → List (Vector K 16)
 noncomputable def kindBlock (D : Dep) (counts : List ℕ) (c : Stk) (k : Leaves × ℕ) : Heap.LeafBlock (Vector K 16) :=
   blockOfK D counts c ⟨k.1, k.2, 0⟩
 
-theorem blockOfK_kind (D : Dep) (counts : List ℕ) (c : Stk) (b : Block) :
-    blockOfK D counts c b = kindBlock D counts c (b.leaves, b.r) := rfl
-
 /-- **The heap's blocks, side by side**, are the shape's kinds'. -/
 theorem heapSide_perm (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (counts : List ℕ) (c : Stk) (σ : Side) :
     (D.shape.heap.blocks.flatMap fun b ↦ sideTuples σ (blockOfK D counts c b)).Perm

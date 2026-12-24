@@ -87,101 +87,11 @@ instance [DecidableEq R] (z : CMlPolynomialEval R m) : Decidable (C.Holds z) :=
   match h : C.rows z with
   | w => decidable_of_iff (∀ k : Fin (2 ^ m), w.1[k] * w.2[k] = z[k]) (by rw [Holds, h])
 
-/-- A block with the naive walks, summing the products entry by entry: for small circuits. -/
-def ofMatrices (A B : Fin (2 ^ m) → Fin (2 ^ m) → Bool) : BlockR1CS R m where
-  A := A
-  B := B
-  rows W := (Vector.ofFn fun k ↦ ∑ j, if A k j then W[j] else 0,
-    Vector.ofFn fun k ↦ ∑ j, if B k j then W[j] else 0)
-  cols e := (Vector.ofFn fun j ↦ ∑ k, if A k j then e[k] else 0,
-    Vector.ofFn fun j ↦ ∑ k, if B k j then e[k] else 0)
-  rows_fst W k := by simp
-  rows_snd W k := by simp
-  cols_fst e j := by simp
-  cols_snd e j := by simp
-
 /-! ## Linearity -/
-
-private theorem sum_ite_add (p : Fin (2 ^ m) → Bool) (W W' : Fin (2 ^ m) → R) :
-    (∑ j, if p j then W j + W' j else 0) =
-      (∑ j, if p j then W j else 0) + ∑ j, if p j then W' j else 0 := by
-  rw [← Finset.sum_add_distrib]
-  exact Finset.sum_congr rfl fun j _ ↦ by split <;> simp
-
-/-- The forward walk of a weighted sum of blocks is the weighted sum of their walks, left
-product. -/
-theorem rows_fst_sum {ι : Type*} (s : Finset ι) (a : ι → R) (W : ι → CMlPolynomialEval R m)
-    (k : Fin (2 ^ m)) :
-    (C.rows (Vector.ofFn fun j ↦ ∑ i ∈ s, a i * (W i)[j])).1[k] =
-      ∑ i ∈ s, a i * (C.rows (W i)).1[k] := by
-  simp only [rows_fst, Finset.mul_sum]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun j _ ↦ ?_
-  split <;> simp
-
-/-- The forward walk of a weighted sum of blocks is the weighted sum of their walks, right
-product. -/
-theorem rows_snd_sum {ι : Type*} (s : Finset ι) (a : ι → R) (W : ι → CMlPolynomialEval R m)
-    (k : Fin (2 ^ m)) :
-    (C.rows (Vector.ofFn fun j ↦ ∑ i ∈ s, a i * (W i)[j])).2[k] =
-      ∑ i ∈ s, a i * (C.rows (W i)).2[k] := by
-  simp only [rows_snd, Finset.mul_sum]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun j _ ↦ ?_
-  split <;> simp
 
 /-! ## The adjoint identity -/
 
-/-- `Σ_k e_k (A W)_k = Σ_j (Aᵀ e)_j W_j`. -/
-theorem sum_mul_rows_fst (e W : CMlPolynomialEval R m) :
-    ∑ k : Fin (2 ^ m), e[k] * (C.rows W).1[k] = ∑ j : Fin (2 ^ m), (C.cols e).1[j] * W[j] := by
-  simp only [rows_fst, cols_fst, Finset.mul_sum, Finset.sum_mul]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun j _ ↦ Finset.sum_congr rfl fun k _ ↦ ?_
-  split <;> simp [mul_comm]
-
-/-- `Σ_k e_k (B W)_k = Σ_j (Bᵀ e)_j W_j`. -/
-theorem sum_mul_rows_snd (e W : CMlPolynomialEval R m) :
-    ∑ k : Fin (2 ^ m), e[k] * (C.rows W).2[k] = ∑ j : Fin (2 ^ m), (C.cols e).2[j] * W[j] := by
-  simp only [rows_snd, cols_snd, Finset.mul_sum, Finset.sum_mul]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun j _ ↦ Finset.sum_congr rfl fun k _ ↦ ?_
-  split <;> simp [mul_comm]
-
 /-! ## Boolean blocks -/
-
-/-- A Boolean value: `0` or `1`. -/
-def IsBool (x : R) : Prop := x = 0 ∨ x = 1
-
-omit [CommRing R] in
-private theorem isBool_sum [CommRing R] [CharP R 2] {ι : Type*} (s : Finset ι) (f : ι → R)
-    (hf : ∀ i ∈ s, IsBool (f i)) : IsBool (∑ i ∈ s, f i) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => exact Or.inl (by simp)
-  | insert a s ha ih =>
-    rw [Finset.sum_insert ha]
-    have h2 : (1 : R) + 1 = 0 := by
-      have := CharP.cast_eq_zero R 2
-      rw [Nat.cast_ofNat] at this
-      rw [one_add_one_eq_two, this]
-    rcases hf a (Finset.mem_insert_self a s) with h | h <;>
-      rcases ih fun i hi ↦ hf i (Finset.mem_insert_of_mem hi) with h' | h' <;>
-      simp [IsBool, h, h', h2]
-
-/-- In characteristic two, a Boolean block walks to a Boolean left product. -/
-theorem isBool_rows_fst [CharP R 2] {z : CMlPolynomialEval R m}
-    (hz : ∀ j : Fin (2 ^ m), IsBool z[j])
-    (k : Fin (2 ^ m)) : IsBool (C.rows z).1[k] := by
-  rw [rows_fst]
-  exact isBool_sum _ _ fun j _ ↦ by split <;> [exact hz j; exact Or.inl rfl]
-
-/-- In characteristic two, a Boolean block walks to a Boolean right product. -/
-theorem isBool_rows_snd [CharP R 2] {z : CMlPolynomialEval R m}
-    (hz : ∀ j : Fin (2 ^ m), IsBool z[j])
-    (k : Fin (2 ^ m)) : IsBool (C.rows z).2[k] := by
-  rw [rows_snd]
-  exact isBool_sum _ _ fun j _ ↦ by split <;> [exact hz j; exact Or.inl rfl]
 
 /-! ## A batch of blocks -/
 

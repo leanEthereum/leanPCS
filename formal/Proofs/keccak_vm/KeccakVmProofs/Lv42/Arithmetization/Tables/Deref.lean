@@ -286,17 +286,4 @@ theorem derefRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp o1 o2 o3 : K} {
       (mem.limbsAt (fp * o3))[1] (mem.limbsAt (fp * o3))[2])
     rw [MemImage.ofLimbs_limbsAt hv3]; exact hv3
 
-/-- Every valid `DEREF` execution has a satisfying row, from the execution alone: the
-constraints of `main` hold of `derefRowOf` in the row environment over the data. -/
-theorem deref_exec_complete {data : ProverData K} {pc fp o1 o2 o3 : K} {mode : DerefMode}
-    {next : Regs K} (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
-    (r1 r2 r3 rbc : K) :
-    ConstraintsHold.Completeness (rowEnv data)
-      ((derefTable.main
-        (const (derefRowOf (imageOf data).2 pc fp o1 o2 o3 mode r1 r2 r3 rbc))).operations 0) :=
-  (derefTable.completeness 0 (rowEnv data) (const _)
-    -- No witness slot: the row environment uses the local witnesses vacuously.
-    (by simp only [circuit_norm, derefTable, memRead, bytecodeRead, -BitVec.reduceNeg]) _
-    ProvableType.eval_const_prover ⟨_, derefRowOf_refines hexec r1 r2 r3 rbc⟩).1
-
 end Lv42.Arithmetization

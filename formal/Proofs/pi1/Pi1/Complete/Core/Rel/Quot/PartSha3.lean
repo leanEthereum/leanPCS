@@ -99,15 +99,6 @@ noncomputable def copiesNum (part : ConstraintPart) (columns : Array (Array K)) 
 noncomputable def sha3Num (part : ConstraintPart) (columns : Array (Array K)) (inverse z : Array K) : E[X] :=
   partNum part columns inverse + copiesNum part columns z
 
-theorem foldl_copies_eval (r : ℕ) (columns : Array (Array K)) (x : K) (vals : ℕ → E)
-    (hv : ∀ c, (colP r columns c).eval (ofK x) = vals c) :
-    ∀ (l : List (E × ℕ × ℕ × UInt64)) (acc : E[X]),
-      (l.foldl (fun acc x ↦ acc + C x.1 * colP r columns x.2.1) acc).eval (ofK x) =
-        l.foldl (fun acc y ↦ acc + y.1 * vals y.2.1) (acc.eval (ofK x))
-  | [], acc => rfl
-  | y :: l, acc => by
-    rw [List.foldl_cons, List.foldl_cons, foldl_copies_eval r columns x vals hv l, eval_add, eval_mul, eval_C, hv]
-
 theorem mleE_congr (v : ℕ → E) (n : ℕ) {pt pt' : ℕ → E} (h : ∀ l < n, pt l = pt' l) : mleE v n pt = mleE v n pt' := by
   unfold mleE
   refine Finset.sum_congr rfl fun k _ ↦ ?_

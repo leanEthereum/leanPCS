@@ -139,9 +139,6 @@ def termEntry (claim : Combined E) (layout : StackLayout) (images : Array E) (tm
     ((layout.limbs col).map fun x ↦ if x.2.2 ≤ u ∧ u < x.2.2 + t.size then
       tm.2.2.2 * limbBasisE.getD x.1 0 * t.getD (u - x.2.2) 0 else 0).sum
 
-theorem lv_eq (layout : StackLayout) (col : Column) :
-    ((layout.limbs col).head?.map (·.2.1)).getD 0 = Pi1.Ids.lv layout col := rfl
-
 theorem wStep_row (claim : Combined E) (layout : StackLayout) (images : Array E) (qv qo : ℕ) (table : Array E)
     (cache : List ((ℕ × ℕ × ℕ) × Array E)) (column : Column) (p twist : ℕ) (coefficient : E)
     (hcol : ∀ j, column ≠ .qflockSlot j) :

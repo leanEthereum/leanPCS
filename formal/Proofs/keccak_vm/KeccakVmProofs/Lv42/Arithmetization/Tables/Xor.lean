@@ -275,17 +275,4 @@ theorem xorRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp oA oB oC : K} {ne
       (mem.limbsAt (fp * oB))[1] (mem.limbsAt (fp * oB))[2])
     rw [MemImage.ofLimbs_limbsAt hb]; exact hb
 
-/-- Every valid `XOR` execution has a satisfying row, from the execution alone: the constraints
-of `main` hold of `xorRowOf` in the row environment over the data. A step of a program that
-fetches `XOR oA oB oC` is such an execution (`execute_of_step`). -/
-theorem xor_exec_complete {data : ProverData K} {pc fp oA oB oC : K} {next : Regs K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K) :
-    ConstraintsHold.Completeness (rowEnv data)
-      ((xorTable.main (const (xorRowOf (imageOf data).2 pc fp oA oB oC rA rB rC rbc))).operations
-        0) :=
-  (xorTable.completeness 0 (rowEnv data) (const _)
-    -- No witness slot: the row environment uses the local witnesses vacuously.
-    (by simp only [circuit_norm, xorTable, memRead, bytecodeRead, -BitVec.reduceNeg]) _
-    ProvableType.eval_const_prover ⟨_, xorRowOf_refines hexec rA rB rC rbc⟩).1
-
 end Lv42.Arithmetization

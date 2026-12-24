@@ -1,7 +1,10 @@
 -- New here: the side conditions of the batch's end on the honest claims (WP-π1c, core fork D4).
 module
 
-public import Pi1.Complete.Core.Batch.Good.Terms
+public import Pi1.Complete.Core.Batch.Good.Combine
+public import Pi1.Complete.Core.Batch.Good.Twist
+public import Pi1.Complete.Core.Batch.Weights
+public import Pi1.Ids.EvalShapes
 public import Pi1.Complete.Core.Batch.Good.Sizes
 public import Pi1.Complete.Core.Batch.Good.Layouts
 public import Pi1.Complete.Core.Batch.Good.Honest

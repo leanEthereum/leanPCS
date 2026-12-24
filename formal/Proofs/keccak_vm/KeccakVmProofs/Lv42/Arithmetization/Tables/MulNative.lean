@@ -242,17 +242,4 @@ theorem mulRowOf_refines {κ : ℕ} {mem : MemImage κ} {pc fp oA oB oC : K} {ne
       (mem.limbsAt (fp * oB))[1] (mem.limbsAt (fp * oB))[2])
     rw [MemImage.ofLimbs_limbsAt hb]; exact hb
 
-/-- Every valid `MUL_NATIVE` execution has a satisfying row, from the execution alone: the
-constraints of `main` hold of `mulRowOf` in the row environment over the data. -/
-theorem mul_exec_complete {data : ProverData K} {pc fp oA oB oC : K} {next : Regs K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.mulNative oA oB oC) = some next)
-    (rA rB rC rbc : K) :
-    ConstraintsHold.Completeness (rowEnv data)
-      ((mulTable.main (const (mulRowOf (imageOf data).2 pc fp oA oB oC rA rB rC rbc))).operations
-        0) :=
-  (mulTable.completeness 0 (rowEnv data) (const _)
-    -- No witness slot: the row environment uses the local witnesses vacuously.
-    (by simp only [circuit_norm, mulTable, memRead, bytecodeRead, -BitVec.reduceNeg]) _
-    ProvableType.eval_const_prover ⟨_, mulRowOf_refines hexec rA rB rC rbc⟩).1
-
 end Lv42.Arithmetization

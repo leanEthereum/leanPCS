@@ -37,8 +37,6 @@ theorem squareNE_eq_sqn : ∀ (x : E) (k : ℕ), squareNE x k = UniStatement.sqn
 theorem conjugate_eq_flock (c : E) (j : ℕ) : conjugate c j = UniStatement.Flock.conjugate c j :=
   frob_eq_sqn c (2 ^ j)
 
-theorem gen_eq_gen : Spec.Pi1.gen = UniStatement.gen := rfl
-
 theorem intoSubfield_eq (j : ℕ) : intoSubfield Spec.Pi1.gen j = UniStatement.Flock.intoSubfield UniStatement.gen j := by
   unfold intoSubfield UniStatement.Flock.intoSubfield
   rw [epow_eq]

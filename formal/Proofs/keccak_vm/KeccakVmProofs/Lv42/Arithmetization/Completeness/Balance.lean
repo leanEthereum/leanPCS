@@ -83,13 +83,6 @@ theorem readExps_append (s : ι → ℕ) (l₁ l₂ : List ι) :
   | nil => rfl
   | cons a l ih => simp [readExps, readBump, ih]
 
-/-- The counters after a concatenation of reads. -/
-theorem readBump_append (s : ι → ℕ) (l₁ l₂ : List ι) :
-    readBump s (l₁ ++ l₂) = readBump (readBump s l₁) l₂ := by
-  induction l₁ generalizing s with
-  | nil => rfl
-  | cons a l ih => simp [readBump, ih]
-
 /-! ## The chain lemma -/
 
 /-- Replacing one cell's current message by the next is a swap with a push. -/

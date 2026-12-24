@@ -29,9 +29,6 @@ def packing : ℕ := 6
 /-- `K_BITS`. -/
 def kBits : ℕ := 64
 
-/-- `N_FIXED_CHALLENGES`. -/
-def nFixed : ℕ := 7
-
 /-- `PHI_BASIS` (`flock.rs`). -/
 def phiBasis : List UInt64 :=
   [0x0000000000000001, 0x033CE8BEDDC8A656, 0x512620375ED2A108, 0x0C9E636090AAFC01,

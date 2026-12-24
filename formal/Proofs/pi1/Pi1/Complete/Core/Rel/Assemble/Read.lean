@@ -180,22 +180,9 @@ theorem mleLimbs_placeAll (columns : List (Column × Nat × Bool)) (P : List (Co
   conv_rhs => rw [← limbs_recombine (novel.getD j 0)]
   ring
 
-/-- **A placed `E` column at the digits of `x`**: its polynomial at `x`. -/
-theorem mleLimbs_placeAll_eval (columns : List (Column × Nat × Bool)) (P : List (Column × Array E))
-    (words : Array K) (hP : (P.map Prod.fst).Nodup) {col : Column} {novel : Array E} (hmem : (col, novel) ∈ P)
-    {v : Nat} (hone : ∀ v' e, (col, v', e) ∈ columns → v' = v ∧ e = true) (hin : (col, v, true) ∈ columns)
-    (hsize : words.size = 2 ^ (StackLayout.new columns).vars) (p : List E) (x : E)
-    (hx : ∀ l < v, p.getD l 0 = QuotientSecurity.sq^[l] x) :
-    mleLimbs (StackLayout.new columns) (placeAll (StackLayout.new columns) P words) col p =
-      (Membership.Completeness.Novel.nov 0 v fun j ↦ novel.getD j 0).eval x := by
-  rw [mleLimbs_placeAll columns P words hP hmem hone hin hsize p, novelE_eval v _ hx]
-
 end Pi1.Complete.Core.Assemble
 
 end
 
 /-- info: 'Pi1.Complete.Core.Assemble.mleLimbs_placeAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Assemble.mleLimbs_placeAll
-
-/-- info: 'Pi1.Complete.Core.Assemble.mleLimbs_placeAll_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.mleLimbs_placeAll_eval

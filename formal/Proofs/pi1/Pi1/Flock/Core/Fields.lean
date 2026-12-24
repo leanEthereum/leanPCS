@@ -64,10 +64,6 @@ private theorem ofK_prod {ι : Type*} (s : Finset ι) (f : ι → K) :
 leanVM `3f48028f` proves these in `LeanVM.Protocol.Ring` (`Protocol/RingFields.lean`, on its fields `K`, `E`):
 restated here under their legacy names. `K.pow_two_pow_sixtyFour` is `LeanVM.Parameters`'. -/
 
-/-- Every `a : E` satisfies `a ^ 2 ^ 192 = a`. -/
-theorem E.pow_two_pow_oneNinetyTwo (a : E) : a ^ 2 ^ 192 = a :=
-  LeanVM.Protocol.Ring.E.pow_two_pow_oneNinetyTwo a
-
 /-- In characteristic two, `x^(2^a) = x^(2^b)` with `a ≤ b` gives `x^(2^(b-a)) = x`. -/
 private theorem frob_cancel {R : Type*} [CommRing R] [IsReduced R] [ExpChar R 2] (x : R)
     {a b : ℕ} (hab : a ≤ b) (h : x ^ 2 ^ a = x ^ 2 ^ b) : x ^ 2 ^ (b - a) = x := by
@@ -84,21 +80,7 @@ private theorem frob_sum {R : Type*} [CommRing R] [ExpChar R 2] {n : ℕ} (x : R
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [mul_pow, pow_right_comm x i.val (2 ^ m)]
 
-/-- The conjugates `x^(2^m)`, `m < 64`, of `x = g` are distinct. -/
-theorem g_conj_injective : Function.Injective fun m : Fin 64 ↦ g ^ 2 ^ m.val :=
-  LeanVM.Protocol.Ring.g_conj_injective
-
-/-- A family of `K` whose sums `Σ_i x^i · d_i^(2^k)` vanish for every `k < 64` is zero. -/
-theorem eq_zero_of_frob_sums_K (d : Fin 64 → K)
-    (h : ∀ k < 64, ∑ i : Fin 64, g ^ i.val * d i ^ 2 ^ k = 0) : ∀ i, d i = 0 :=
-  LeanVM.Protocol.Ring.eq_zero_of_frob_sums_K d h
-
 /-! ## Ring switching -/
-
-/-- `1, y^(2^k), y^(2^(k+1))` are `K`-independent in `E`. -/
-theorem limbs_eq_zero_of_frob (k : ℕ) (hk : k < 192) (a b c : K)
-    (h : ofK a + ofK b * y ^ 2 ^ k + ofK c * (y ^ 2 ^ k) ^ 2 = 0) : a = 0 ∧ b = 0 ∧ c = 0 :=
-  LeanVM.Protocol.Ring.limbs_eq_zero_of_frob k hk a b c h
 
 /-- **Ring-switching injectivity** (Annex A, §A.3): a family of `E` whose sums
 `Σ_i x^i · δ_i^(2^k)` vanish for every `k < 64` is zero. -/
@@ -409,30 +391,6 @@ theorem ofK_eq_sum_cellBit (a : K) :
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   simp only [cellBit]
   split <;> simp_all
-
-/-- Entry `u` of the table of bit `i` is bit `i` of cell `u`. -/
-theorem bitTable_getElem {n : ℕ} (c : Column n) (i : Fin (2 ^ Flock.kSkip)) (u : Fin (2 ^ n)) :
-    (bitTable c i)[u] = cellBit c.values[u] i := by
-  simp [bitTable, Vector.get_eq_getElem]
-
-/-- A column of `K` is its bit tables packed by the powers of `x`, entry by entry. -/
-theorem ofK_eq_sum_bitTable {n : ℕ} (c : Column n) (u : Fin (2 ^ n)) :
-    ofK c.values[u] = ∑ i : Fin (2 ^ Flock.kSkip), ofK (g ^ i.val) * (bitTable c i)[u] := by
-  simp only [bitTable_getElem]
-  exact ofK_eq_sum_cellBit _
-
-/-- The bits of a cell are `0` or `1`. -/
-theorem cellBit_isBool (a : K) (i : ℕ) : cellBit a i = 0 ∨ cellBit a i = 1 := by
-  unfold cellBit
-  split
-  · exact Or.inr rfl
-  · exact Or.inl rfl
-
-/-- The bit tables hold `0`s and `1`s. -/
-theorem bitTable_isBool {n : ℕ} (c : Column n) (i : Fin (2 ^ Flock.kSkip)) (u : Fin (2 ^ n)) :
-    (bitTable c i)[u] = 0 ∨ (bitTable c i)[u] = 1 := by
-  rw [bitTable_getElem]
-  exact cellBit_isBool _ _
 
 /-! ## The skip nodes -/
 

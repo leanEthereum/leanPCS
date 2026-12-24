@@ -241,13 +241,6 @@ theorem kvSoundness (F : KeccakFlockSpec) {input : PublicInput} (hs : Admissible
     ∃ t, AssignmentRepresents (witnessOf prog s q) t ∧ KeccakVm.ValidExecution prog input t :=
   constraintSoundness hsafe (satisfiedBy_witnessOf prog s q F hs h)
 
-/-- **Soundness of the Keccak VM's relation.** Under admissible sizes and `SentinelSafe`, a stack satisfying
-`KvHolds F prog s input q` has a valid execution of `prog` on `input`. -/
-theorem kvSoundness_exists (F : KeccakFlockSpec) {input : PublicInput} (hs : Admissible prog s)
-    (hsafe : SentinelSafe prog) (h : KvHolds F prog s input q) :
-    ∃ t, KeccakVm.ValidExecution prog input t :=
-  (kvSoundness prog s q F hs hsafe h).imp fun _ h ↦ h.2
-
 end
 
 end KeccakArith

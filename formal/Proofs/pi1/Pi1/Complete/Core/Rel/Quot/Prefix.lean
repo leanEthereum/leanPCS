@@ -54,14 +54,6 @@ def units (count grain : ℕ) : ℕ := (max count 1 + 2 ^ grain - 1) / 2 ^ grain
 theorem prefixSizes_eq (count grain : ℕ) : prefixSizes count grain =
     (List.range 64).reverse.filterMap fun b ↦ if (units count grain).testBit b then some (b + grain) else none := rfl
 
-theorem mem_prefixSizes {count grain e : ℕ} (h : e ∈ prefixSizes count grain) :
-    ∃ b < 64, (units count grain).testBit b = true ∧ e = b + grain := by
-  rw [prefixSizes_eq, List.mem_filterMap] at h
-  obtain ⟨b, hb, he⟩ := h
-  rw [List.mem_reverse, List.mem_range] at hb
-  split_ifs at he with hbit
-  · exact ⟨b, hb, hbit, (Option.some.inj he).symm⟩
-
 /-- **The exponents strictly decrease.** -/
 theorem prefixSizes_desc (count grain : ℕ) : (prefixSizes count grain).Pairwise (· > ·) := by
   rw [prefixSizes_eq]

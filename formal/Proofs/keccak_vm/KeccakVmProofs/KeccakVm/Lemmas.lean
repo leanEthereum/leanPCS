@@ -41,23 +41,12 @@ theorem Program.fetch_eq_some_iff (prog : Program) {pc : K} {ins : Instr} :
     prog.fetch pc = some ins ↔ ∃ i : Fin (2 ^ prog.logSize), pc = addressOfIndex i ∧ prog.code i = ins := by
   simp only [Program.fetch, Option.map_eq_some_iff, gLog?_spec prog.logSize_lt]
 
-/-- A fetch fails exactly at the counters that are no power below `2 ^ logSize`. -/
-theorem Program.fetch_eq_none_iff (prog : Program) {pc : K} :
-    prog.fetch pc = none ↔ ∀ i : Fin (2 ^ prog.logSize), pc ≠ addressOfIndex i := by
-  rw [Program.fetch, Option.map_eq_none_iff, gLog?_eq_none_iff]
-
 /-! ## Steps -/
 
 /-- A step from a counter that fetches `ins` executes `ins`. -/
 theorem step_of_fetch_eq_some {κ : ℕ} {prog : Program} {L : MemImage κ} {r : Regs K}
     {ins : Instr} (h : prog.fetch r.pc = some ins) : step prog L r = execute L r ins := by
   rw [step, h]; rfl
-
-/-- A step that fetches `ins` and reaches `next` executes `ins` to `next`. -/
-theorem execute_of_step {κ : ℕ} {prog : Program} {L : MemImage κ} {r : Regs K} {ins : Instr}
-    {next : Regs K} (hfetch : prog.fetch r.pc = some ins) (hstep : step prog L r = some next) :
-    execute L r ins = some next := by
-  rwa [step_of_fetch_eq_some hfetch] at hstep
 
 /-! ## Runs -/
 

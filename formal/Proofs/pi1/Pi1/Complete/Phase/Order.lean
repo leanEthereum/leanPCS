@@ -57,21 +57,6 @@ theorem alwC_bind_true {α β : Type} {p : ChannelM Rpm.Comp α} {f : α → Cha
     (hf : ∀ a, AlwC (f a) P) : AlwC (p >>= f) P :=
   alwC_bind (alwC_true p) fun a _ ↦ hf a
 
-theorem alwC_map {α β : Type} {p : ChannelM Rpm.Comp α} {f : α → β} {P : β → Prop} (h : AlwC p fun a ↦ P (f a)) :
-    AlwC (f <$> p) P := by
-  rw [map_eq_bind_pure_comp]
-  exact alwC_bind h fun a ha ↦ alwC_pure ha
-
-/-- A fold, an invariant relating the start and each step's value. -/
-theorem alwC_foldlM {α β : Type} (R : β → β → Prop) (hrefl : ∀ b, R b b) (htrans : ∀ a b c, R a b → R b c → R a c)
-    (f : β → α → ChannelM Rpm.Comp β) (hf : ∀ b a, AlwC (f b a) (R b)) :
-    ∀ (l : List α) (b : β), AlwC (l.foldlM f b) (R b)
-  | [], b => alwC_pure (hrefl b)
-  | a :: l, b => by
-    rw [List.foldlM_cons]
-    exact alwC_bind (hf b a) fun b' hb' ↦ fun c ↦ PcsUse.Always.mono
-      (fun r hr x hx ↦ htrans _ _ _ hb' (hr x hx)) (alwC_foldlM R hrefl htrans f hf l b' c)
-
 /-! ## The heap's fold -/
 
 /-- Some relation on the commitment `c`. -/

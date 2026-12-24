@@ -103,12 +103,6 @@ theorem errIs_pure {ε α : Type} (a : α) (P : ε → Prop) : ErrIs (pure a : E
 theorem errIs_throw {ε α : Type} {e : ε} {P : ε → Prop} (h : P e) : ErrIs (throw e : ExceptT ε Id α) P :=
   fun e' he ↦ by cases he; exact h
 
-theorem errIs_lift {ε α : Type} (x : Id α) (P : ε → Prop) : ErrIs (monadLift x : ExceptT ε Id α) P := fun e he ↦ by
-  cases he
-
-theorem errIs_liftM {ε α : Type} (x : Id α) (P : ε → Prop) : ErrIs (liftM x : ExceptT ε Id α) P := fun e he ↦ by
-  cases he
-
 /-- Three options not all some: one is none. -/
 theorem isNone_or {α : Type} (a b c : Option α) (h : ∀ x y z, a = some x → b = some y → c = some z → False) :
     (a.isNone || b.isNone || c.isNone) = true := by
@@ -343,8 +337,6 @@ theorem completeness_of_core {Bad : (KeccakState → KeccakState) → Deployment
 
 /-- **The degenerate challenges' bound** of the fresh challenges: `2^-160` a call of `Q + 2^34`. -/
 def badBound (Q : Nat) : ℚ := ((Q : ℚ) + 2 ^ 34) / 2 ^ 160
-
-theorem badBound_nonneg (Q : Nat) : 0 ≤ badBound Q := by unfold badBound; positivity
 
 /-- **The degenerate challenges' bound** `Security.Pi1.completenessBound` charges: `2^-160` a call of `Q + 2^34`, and
 `2^-316` a pair of them (the binding's collisions). -/

@@ -186,13 +186,6 @@ def claimAfterN (nw : E → E) : E → List (List E × List E) → E
 def pointAfterN (nw : E → E) (rounds : List (List E × List E)) : List E :=
   rounds.map fun x => nw (x.2.headD 0)
 
-theorem claimAfterN_id : ∀ (claim : E) (rs : List (List E × List E)),
-    claimAfterN id claim rs = claimAfter claim rs
-  | _, [] => rfl
-  | _, (_, _) :: rest => claimAfterN_id _ rest
-
-theorem pointAfterN_id (rs : List (List E × List E)) : pointAfterN id rs = pointAfter rs := rfl
-
 theorem claimAfterN_append (nw : E → E) (claim : E) (rs : List (List E × List E)) (m c : List E) :
     claimAfterN nw claim (rs ++ [(m, c)]) =
       polyEval (roundCoeffs (claimAfterN nw claim rs) (m.getD 0 0) (m.getD 1 0)) (nw (c.headD 0)) := by
@@ -207,37 +200,6 @@ theorem pointAfterN_append (nw : E → E) (rs : List (List E × List E)) (m c : 
 theorem length_pointAfterN (nw : E → E) (rs : List (List E × List E)) :
     (pointAfterN nw rs).length = rs.length := by
   simp [pointAfterN]
-
-/-- **The narrow sumcheck's state** after its rounds `rs` from `target`: the claim is the partial sum at the point
-so far (`SumState` with the challenges cut). -/
-def SumStateN (O : SumOracle) (nw : E → E) (target : E) (rs : List (List E × List E)) : Prop :=
-  claimAfterN nw target rs = O.T (pointAfterN nw rs)
-
-/-- **Each narrow round of the sumcheck**, as the chain's: its state from false to true with probability at most
-`2 · 2^32 / |E|`. -/
-theorem SumOracle.step_sound_narrow (O : SumOracle) (nw : E → E)
-    (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (target : E)
-    (rs : List (List E × List E)) (hr : rs.length < O.vars) (m : List E) :
-    Pr{let c ← Compose.draws E 1}[¬ SumStateN O nw target rs ∧ SumStateN O nw target (rs ++ [(m, c)])] ≤
-      ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
-  have himp : ∀ c : List E, (¬ SumStateN O nw target rs ∧ SumStateN O nw target (rs ++ [(m, c)])) →
-      (claimAfterN nw target rs ≠ O.T (pointAfterN nw rs) ∧
-        polyEval (roundCoeffs (claimAfterN nw target rs) (m.getD 0 0) (m.getD 1 0)) (nw (c.headD 0)) =
-          O.T (pointAfterN nw rs ++ [nw (c.headD 0)])) := by
-    intro c ⟨h1, h2⟩
-    refine ⟨h1, ?_⟩
-    unfold SumStateN at h2
-    rwa [claimAfterN_append, pointAfterN_append] at h2
-  exact (prEvent_mono _ _ _ himp).trans
-    (O.round_sound_narrow nw hnw (pointAfterN nw rs) (by rw [length_pointAfterN]; exact hr) _ _ _)
-
-/-- **π1-rec3's narrow rounds** (`narrowE`): `SumOracle.step_sound_narrow` at the verifier's cut. -/
-theorem SumOracle.step_sound_narrowE (O : SumOracle) (target : E) (rs : List (List E × List E))
-    (hr : rs.length < O.vars) (m : List E) :
-    Pr{let c ← Compose.draws E 1}[¬ SumStateN O narrowE target rs ∧
-        SumStateN O narrowE target (rs ++ [(m, c)])] ≤
-      ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=
-  O.step_sound_narrow narrowE card_narrowE_fiber_le target rs hr m
 
 end UniSound
 
@@ -260,13 +222,5 @@ end UniSound
 /-- info: 'UniSound.SumOracle.round_sound_narrow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms UniSound.SumOracle.round_sound_narrow
-
-/-- info: 'UniSound.SumOracle.step_sound_narrow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.SumOracle.step_sound_narrow
-
-/-- info: 'UniSound.SumOracle.step_sound_narrowE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.SumOracle.step_sound_narrowE
 
 end

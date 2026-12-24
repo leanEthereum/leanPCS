@@ -88,10 +88,6 @@ theorem heapTotal_le (s : Shape) : heapTotal s ≤ heapBase s := log2Ceil_spec _
 theorem sortedOf_perm (lm lb : Nat) (heights : List Nat) : (sortedOf lm lb heights).Perm (usedOf lm lb heights) :=
   List.mergeSort_perm _ _
 
-theorem totalOf_perm {l l' : List (Leaves × Nat)} (h : l.Perm l') : totalOf l = totalOf l' := by
-  unfold totalOf
-  exact (h.map _).sum_eq
-
 /-! ## The unused blocks -/
 
 theorem unusedBlocks_mem (base : Nat) :

@@ -37,37 +37,7 @@ theorem weightsOnCube_of (hV : batchVarsOf layouts ≤ 64) (hL : ∀ x ∈ layou
   exact weightTable_cube _ _ ringMap _ hV (layoutOf_le layouts _) (layoutGood_layoutOf layouts hL _)
     (hT _ (List.get_mem _ _)) u hu
 
-/-- **`TermGood` terms have short slots** (fork D's `SlotsShortIn`). -/
-theorem slotsShortIn_of (claim : Combined E) (L : StackLayout) (hT : ∀ tm ∈ claim.terms, TermGood claim L tm) :
-    SlotsShortIn claim L := by
-  intro tm htm j hj
-  obtain ⟨_, _, h, _⟩ := (hT tm htm).slot j hj
-  exact h
-
 end Batch
-
-/-- A good layout of at most `64` variables has small limbs. -/
-theorem limbsSmall_of_good (L : StackLayout) (hL : LayoutGood L) (hv : L.vars ≤ 64) : LimbsSmall L := by
-  intro col x hx
-  obtain ⟨-, -, h3⟩ := hL col x hx
-  have h1 : 2 ^ x.2.1 ≤ 2 ^ L.vars := by omega
-  have := (Nat.pow_le_pow_iff_right (by norm_num : 1 < 2)).mp h1
-  calc x.2.1 ≤ 64 := by omega
-    _ < 2 ^ 62 := by norm_num
-
-/-- **Every stack of π1's layouts has at least `2^16` words.** -/
-theorem vars_layoutsOf (S : Shape) (c : Commitment) :
-    minVariables ≤ (Pi1.Complete.layoutOf (layoutsOf S) c).vars := by
-  have h : ∀ cols : List (Column × ℕ × Bool), minVariables ≤ (StackLayout.new cols).vars := fun cols ↦ by
-    rw [stackLayout_new_eq]
-    exact le_max_right _ _
-  cases c <;> exact h _
-
-/-- **π1's layouts' limbs are small** where the batch has at most `64` variables. -/
-theorem limbsSmall_layoutsOf (S : Shape) (hV : batchVarsOf (layoutsOf S) ≤ 64) (c : Commitment) :
-    LimbsSmall (Pi1.Complete.layoutOf (layoutsOf S) c) :=
-  limbsSmall_of_good _ (layoutGood_layoutOf _ (layoutGood_layoutsOf S) c)
-    ((layoutOf_le (layoutsOf S) c).trans hV)
 
 theorem batchVars_shapes (S : Shape) (hS : S ∈ Security.Pi1.shapes) : batchVarsOf (layoutsOf S) ≤ 64 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hS
@@ -91,12 +61,3 @@ end
 
 /-- info: 'Pi1.Complete.Weights.weightsOnCube_layoutsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Weights.weightsOnCube_layoutsOf
-
-/-- info: 'Pi1.Complete.Weights.limbsSmall_layoutsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.limbsSmall_layoutsOf
-
-/-- info: 'Pi1.Complete.Weights.vars_layoutsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.vars_layoutsOf
-
-/-- info: 'Pi1.Complete.Weights.slotsShortIn_of' depends on axioms: [propext] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.slotsShortIn_of

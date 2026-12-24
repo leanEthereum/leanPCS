@@ -66,9 +66,6 @@ theorem set!_other (z : Array α) {i w : ℕ} (x : α) (h : i ≠ w) : (z.set! i
 theorem set!_self (z : Array α) {w : ℕ} (x : α) (h : w < z.size) : (z.set! w x)[w]? = some x := by
   rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt h]
 
-theorem size_set! (z : Array α) (i : ℕ) (x : α) : (z.set! i x).size = z.size := by
-  simp [Array.set!_eq_setIfInBounds]
-
 end Pi1.Complete.FlockWitness
 
 end

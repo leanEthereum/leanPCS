@@ -73,19 +73,6 @@ theorem shake_logForm (g : KeccakState → KeccakState) (x : Spec.Bytes) :
     LogForm (shake256_320With (logPerm g) x) (Id.run (shake256_320With (pureP g) x)) (shakeCalls g x).reverse :=
   fun L ↦ shake_log g x L
 
-/-- The calls of Keccak-256 of a message. -/
-theorem keccak_logForm (g : KeccakState → KeccakState) (x : Spec.Bytes) :
-    LogForm (keccak256With (logPerm g) x) (Id.run (keccak256With (pureP g) x))
-      (spongeInputs g pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag]))).reverse := by
-  intro L
-  rw [← pcsHashWith_keccak, ← pcsHashWith_keccak, pcsHashWith_eq_kit, pcsHashWith_eq_kit, StateT.run_map,
-    hashWith_log]
-  show _ = (truncate256 (Id.run (pcsKit.hashWith (pureP g) (x ++ [keccakTag]))), _)
-  unfold LeanVM.RpmVcv.SpongeKit.hashWith Common.spongeWith
-  show _ = (truncate256 (pcsKit.digest.symm (Id.run (Common.absorbAll _ pcsKit.iv _)).1.1), _)
-  rw [absorbAll_id]
-  rfl
-
 /-! ## The Merkle tree -/
 
 /-- The message of node `j`'s hash: its two children's bytes. -/

@@ -68,14 +68,6 @@ open CompPoly CMlPolynomialEval
 
 variable {R : Type*} [CommRing R]
 
-/-- Evaluating at `r` is summing the table against the Lagrange basis at `r`. (f0393df4's
-`Protocol/ToCompPoly/Multilinear.lean`, which leanerVM `6175f1a0`, whose `Multilinear` this
-module imports, no longer has.) -/
-theorem evalMle_eq_sumCube_hadamard {n : ℕ} (t : CMlPolynomialEval R n) (r : Vector R n) :
-    evalMle t r = sumCube (hadamard (lagrangeBasis r) t) := by
-  rw [evalMle_eq_sum, sumCube]
-  exact Finset.sum_congr rfl fun i _ ↦ by rw [hadamard_getElem, mul_comm]
-
 /-- The sizes of the blocks of an aligned layout: `n` blocks, block `b` on `size b` variables,
 largest first. -/
 structure Blocks where
@@ -149,34 +141,6 @@ theorem inWindow_unique {b c : Fin B.n} {x : ℕ} (hb : B.InWindow b x) (hc : B.
   · exact h
   · exact absurd (lt_of_lt_of_le hc.2 (B.offset_add_pow_le_offset h)) (not_lt.mpr hb.1)
 
-/-- Every index below the total belongs to a block window: there are no internal gaps. -/
-theorem exists_inWindow {x : ℕ} (hx : x < B.total) : ∃ b, B.InWindow b x := by
-  by_contra h
-  have hno : ∀ b : Fin B.n, ¬ B.InWindow b x := by simpa using h
-  have hprefix : ∀ k, k ≤ B.n → B.offsetNat k ≤ x := by
-    intro k hk
-    induction k with
-    | zero => simp [offsetNat]
-    | succ k ih =>
-      have hk' : k < B.n := by omega
-      have hp := ih (by omega)
-      rw [B.offsetNat_succ k hk']
-      have hn := hno ⟨k, hk'⟩
-      change ¬ (B.offsetNat k ≤ x ∧ x < B.offsetNat k + 2 ^ B.size ⟨k, hk'⟩) at hn
-      omega
-  have := hprefix B.n le_rfl
-  exact (not_lt_of_ge this) hx
-
-/-- Alignment identifies window membership with the quotient selecting the high slice. -/
-theorem inWindow_iff_div (b : Fin B.n) (x : ℕ) :
-    B.InWindow b x ↔ x / 2 ^ B.size b = B.offset b / 2 ^ B.size b := by
-  have ha := Nat.mul_div_cancel' (B.pow_size_dvd_offset b)
-  rw [Nat.div_eq_iff (Nat.two_pow_pos (B.size b))]
-  rw [Nat.mul_comm (B.offset b / 2 ^ B.size b), ha]
-  have hp := Nat.two_pow_pos (B.size b)
-  change (B.offset b ≤ x ∧ x < B.offset b + 2 ^ B.size b) ↔ _
-  omega
-
 /-! ## The stack -/
 
 /-- The stack on `μ` variables: block `b`'s entries at its window, `pad` past the total. -/
@@ -196,33 +160,6 @@ theorem stackAt_getElem_of_inWindow (t : B.Tables R) {μ : ℕ} (pad : R) {b : F
     rw [ite_eq_right fun h' ↦ hc (B.inWindow_unique h' h)]
   · intro h'
     exact absurd (Finset.mem_univ _) h'
-
-theorem stackAt_getElem_of_total_le (t : B.Tables R) {μ : ℕ} (pad : R) {x : ℕ}
-    (hx : x < 2 ^ μ) (h : B.total ≤ x) : (B.stackAt t μ pad)[x] = pad := by
-  simp [stackAt, h]
-
-/-- Mapping the entries commutes with stacking, the pad included. No injectivity and no fit
-hypothesis is needed. -/
-theorem map_stackAt {S : Type*} [CommRing S] (φ : R →+* S) (t : B.Tables R) (μ : ℕ)
-    (pad : R) :
-    CMlPolynomialEval.map φ (B.stackAt t μ pad) =
-      B.stackAt (fun b ↦ CMlPolynomialEval.map φ (t b)) μ (φ pad) := by
-  apply Vector.ext
-  intro x hx
-  simp only [CMlPolynomialEval.map, Vector.getElem_map, stackAt, Vector.getElem_ofFn]
-  change φ (if B.total ≤ x then pad else ∑ b : Fin B.n,
-      if B.InWindow b x then ((t b)[x - B.offset b]?).getD 0 else 0) =
-    if B.total ≤ x then φ pad else ∑ b : Fin B.n,
-      if B.InWindow b x then (Vector.map φ (t b))[x - B.offset b]?.getD 0 else 0
-  split_ifs <;>
-    simp_all only [map_sum, apply_ite, Vector.getElem?_map, ← Option.getD_map, map_zero]
-
-/-- A stack that the blocks fill does not depend on the pad. -/
-theorem stackAt_eq_of_total_eq (t : B.Tables R) {μ : ℕ} (h : B.total = 2 ^ μ) (pad pad' : R) :
-    B.stackAt t μ pad = B.stackAt t μ pad' := by
-  apply Vector.ext
-  intro i hi
-  simp [stackAt, h, Nat.not_le.mpr hi]
 
 /-! ## Selectors -/
 
@@ -262,15 +199,6 @@ def lowPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (z : Vector R �
 def highPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (z : Vector R μ) :
     Vector R (μ - B.size b) :=
   highVec (Vector.cast (Nat.add_sub_cancel' (B.size_le hμ b)).symm z)
-
-omit [CommRing R] in
-/-- A point of the stack is its low part followed by its high part. -/
-theorem cast_lowPoint_append_highPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n)
-    (z : Vector R μ) :
-    Vector.cast (Nat.add_sub_cancel' (B.size_le hμ b))
-      (B.lowPoint hμ b z ++ B.highPoint hμ b z) = z := by
-  rw [lowPoint, highPoint, lowVec_append_highVec]
-  simp
 
 @[simp] theorem lowPoint_extendPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n)
     (z : Vector R (B.size b)) : B.lowPoint hμ b (B.extendPoint hμ b z) = z := by
@@ -323,19 +251,6 @@ theorem unstack_map {S : Type*} [CommRing S] (φ : R →+* S) {μ : ℕ}
   simp only [CMlPolynomialEval.map, Vector.getElem_map]
   exact congrArg φ (B.unstack_getElem hμ q b hi).symm
 
-omit [CommRing R] in
-/-- Two tables that agree on a block's window read the same block. -/
-theorem unstack_eq_of_window_eq {μ : ℕ} (hμ : B.total ≤ 2 ^ μ)
-    (q r : CMlPolynomialEval R μ) (b : Fin B.n)
-    (h : ∀ x : Fin (2 ^ μ), B.InWindow b x.val → q[x] = r[x]) :
-    B.unstack hμ q b = B.unstack hμ r b := by
-  apply Vector.ext
-  intro i hi
-  rw [B.unstack_getElem hμ q b hi, B.unstack_getElem hμ r b hi]
-  apply h ⟨i + B.offset b, by have := B.offset_add_pow_le_total b; omega⟩
-  change B.offset b ≤ i + B.offset b ∧ i + B.offset b < B.offset b + 2 ^ B.size b
-  constructor <;> omega
-
 /-! ## The selection identity -/
 
 /-- The selection identity, for any table: the table at a lifted point is the block read off
@@ -358,74 +273,7 @@ theorem unstack_eval₂ {S : Type*} [CommRing S] (φ : R →+* S) {μ : ℕ}
   rw [eval₂Mle, eval₂Mle, ← B.unstack_map]
   exact B.unstack_eval hμ (CMlPolynomialEval.map φ q) b z
 
-/-- The selection identity for the stack: the stack at a lifted point is the block at the
-point, whatever the pad. -/
-theorem stack_eval (t : B.Tables R) {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (pad : R) (b : Fin B.n)
-    (z : Vector R (B.size b)) :
-    evalMle (B.stackAt t μ pad) (B.extendPoint hμ b z) = evalMle (t b) z := by
-  rw [B.unstack_eval, B.unstack_stackAt]
-
-/-- The selection identity for the stack at a point of another ring. -/
-theorem stack_eval₂ {S : Type*} [CommRing S] (φ : R →+* S) (t : B.Tables R) {μ : ℕ}
-    (hμ : B.total ≤ 2 ^ μ) (pad : R) (b : Fin B.n) (z : Vector S (B.size b)) :
-    eval₂Mle (B.stackAt t μ pad) φ (B.extendPoint hμ b z) = eval₂Mle (t b) φ z := by
-  rw [B.unstack_eval₂, B.unstack_stackAt]
-
-/-- The selection identity as a sum over the cube: the block read off a table, evaluated at a
-point, is the table summed against the Lagrange basis of the lifted point. -/
-theorem unstack_eval₂_eq_sumCube {S : Type*} [CommRing S] (φ : R →+* S) {μ : ℕ}
-    (hμ : B.total ≤ 2 ^ μ) (q : CMlPolynomialEval R μ) (b : Fin B.n)
-    (z : Vector S (B.size b)) :
-    eval₂Mle (B.unstack hμ q b) φ z =
-      sumCube (hadamard (lagrangeBasis (B.extendPoint hμ b z)) (CMlPolynomialEval.map φ q)) := by
-  rw [← B.unstack_eval₂, eval₂Mle, evalMle_eq_sumCube_hadamard]
-
 /-! ## The product of a stack's cells -/
-
-/-- The cells of the first `k` blocks, read off the stack as an initial segment, multiply to the
-product of those blocks' cells. -/
-private theorem prod_range_offsetNat (t : B.Tables R) {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (pad : R)
-    (k : ℕ) (hk : k ≤ B.n) :
-    ∏ x ∈ Finset.range (B.offsetNat k),
-        (if h : x < 2 ^ μ then (B.stackAt t μ pad)[x] else 1) =
-      ∏ c ∈ Finset.range k, if h : c < B.n then ∏ y : Fin (2 ^ B.size ⟨c, h⟩), (t ⟨c, h⟩)[y]
-        else 1 := by
-  induction k with
-  | zero => simp [offsetNat]
-  | succ k ih =>
-    have hkn : k < B.n := by omega
-    rw [B.offsetNat_succ k hkn, Finset.prod_range_add, ih (by omega), Finset.prod_range_succ,
-      dite_eq_left hkn]
-    congr 1
-    rw [← Fin.prod_univ_eq_prod_range]
-    refine Finset.prod_congr rfl fun y _ ↦ ?_
-    have hwin : B.InWindow ⟨k, hkn⟩ (B.offsetNat k + y) := ⟨by simp [offset], by simp [offset]⟩
-    have hx : B.offsetNat k + y < 2 ^ μ := by
-      have := B.offset_add_pow_le_total ⟨k, hkn⟩
-      simp only [offset] at this
-      omega
-    rw [dite_eq_left hx, B.stackAt_getElem_of_inWindow t pad hx hwin]
-    simp [offset]
-
-/-- The product of a stack's cells is the product of its blocks' cells, times the pad once for
-each cell no block covers. -/
-theorem prod_stackAt (t : B.Tables R) {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (pad : R) :
-    ∏ x : Fin (2 ^ μ), (B.stackAt t μ pad)[x] =
-      (∏ b : Fin B.n, ∏ y : Fin (2 ^ B.size b), (t b)[y]) * pad ^ (2 ^ μ - B.total) := by
-  have hrange : ∏ x : Fin (2 ^ μ), (B.stackAt t μ pad)[x] =
-      ∏ x ∈ Finset.range (2 ^ μ), (if h : x < 2 ^ μ then (B.stackAt t μ pad)[x] else 1) := by
-    rw [← Fin.prod_univ_eq_prod_range]
-    exact Finset.prod_congr rfl fun x _ ↦ by simp
-  rw [hrange, show Finset.range (2 ^ μ) = Finset.range (B.total + (2 ^ μ - B.total)) by
-    rw [Nat.add_sub_cancel' hμ], Finset.prod_range_add]
-  congr 1
-  · rw [total, B.prod_range_offsetNat t hμ pad B.n le_rfl, ← Fin.prod_univ_eq_prod_range]
-    simp
-  · rw [← Finset.card_range (2 ^ μ - B.total), ← Finset.prod_const]
-    refine Finset.prod_congr (by simp) fun y hy ↦ ?_
-    rw [Finset.mem_range] at hy
-    have hx : B.total + y < 2 ^ μ := by omega
-    rw [dite_eq_left hx, B.stackAt_getElem_of_total_le t pad hx (by omega)]
 
 end Blocks
 

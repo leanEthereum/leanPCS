@@ -92,16 +92,6 @@ theorem sampleWith_on {m : Type → Type} [Monad m] [LawfulMonad m] (π : Keccak
   simp only [map_bind, map_pure]
   rfl
 
-/-- **A wide draw of the reader is the writer's**, over any permutation. -/
-theorem sampleWideWith_on {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
-    {c : KeccakChannel} (h : Written c) (rest : Bytes) (Z : Array E) (count : Nat) :
-    (c.on (c.stream.toList ++ rest) Z).sampleWideWith π count =
-      (fun p ↦ (p.1, p.2.on (c.stream.toList ++ rest) Z)) <$> c.sampleWideWith π count := by
-  unfold KeccakChannel.sampleWideWith
-  rw [absorbing_on h]
-  simp only [map_bind, map_pure]
-  rfl
-
 /-- **The next bytes are the written ones**: the reader moves to the writer's next state. -/
 theorem take_on {c : KeccakChannel} (h : Written c) (b rest : Bytes) (Z : Array E) :
     (c.on (c.stream.toList ++ b ++ rest) Z).take b.length =
@@ -218,18 +208,9 @@ theorem sampleWideW_run (count : Nat) (c : KeccakChannel) :
 end Run
 
 
-theorem on_cursor {c : KeccakChannel} (h : Written c) (Z : Array E) :
-    (c.on c.stream.toList Z).cursor = (c.on c.stream.toList Z).stream.size := by
-  have h' : c.cursor = c.stream.size := h
-  simp [KeccakChannel.on, h']
-
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.sampleWideWith_on' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.sampleWideWith_on
 
 /-- info: 'Pi1.Complete.readRoot_on' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -81,8 +81,6 @@ theorem eqKernel_eq_eqTableE : ∀ (r : List E) (acc : Array E),
 theorem uniEqKernel_eq (alphas : List E) : UniStatement.eqKernel alphas = eqTableE alphas :=
   eqKernel_eq_eqTableE alphas #[1]
 
-theorem default_E : (default : E) = 0 := rfl
-
 theorem getElem!_toList (a : Array E) (i : Nat) : a.toList[i]! = a.getD i 0 := by
   rw [Array.getD_eq_getD_getElem?, getElem!_def, List.getElem?_toArray]
   rcases a[i]? with _ | x <;> rfl
@@ -106,10 +104,6 @@ def tableValuesOf (shape : Shape) (c1 : Array K) (alphas : List E) (beta : E) (w
       (if readsUnsent pulled sent then [fp pulled] else []) ++
         (if readsUnsent (flushDifference pushed pulled) sent then [fp pushed] else [])
 
-/-- The memory's final count at `t`. -/
-def memoryFinalAt (shape : Shape) (c1 : Array K) (w : List E) : E :=
-  mleB (stackK (StackLayout.new (c1Columns shape)) c1 (.memory 3)) w
-
 /-- The memory's limb `k` at `t`. -/
 def memoryAt (shape : Shape) (c1 : Array K) (w : List E) (k : Nat) : E :=
   mleB (stackK (StackLayout.new (c1Columns shape)) c1 (.memory k)) w
@@ -121,11 +115,6 @@ def addressAt (shape : Shape) (setup : Array K) (w : List E) : E :=
 /-- The bytecode's final count at `t`. -/
 def bytecodeFinalAt (shape : Shape) (c1 : Array K) (w : List E) : E :=
   mleB (stackK (StackLayout.new (c1Columns shape)) c1 .bytecodeFinal) w
-
-/-- Slot `s` of the bytecode's tuples at `t`. -/
-def slotAtT (shape : Shape) (setup : Array K) (w : List E) (s : Nat) : E :=
-  let tuple := stackK (StackLayout.new (setupColumns shape)) setup .bytecodeTuple
-  mleB (Array.ofFn (n := 2 ^ shape.logBytecode) fun k ↦ tuple.getD (s + 16 * k.val) 0) w
 
 /-- **The seven values after the tables'** (`valuesAt`'s second part) at the digits `w`. -/
 def sevenOf (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (w : List E) :

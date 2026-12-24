@@ -84,9 +84,6 @@ theorem getElem_doneOf (L : Layout) (rounds : List Compose.RoundSpec) (xs : List
   simp [doneOf, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk',
     List.getElem?_eq_getElem (show k < rounds.length by omega)]
 
-theorem length_drawChals (d : Draw) (a : RateAns) : (drawChals d a).length = d.count := by
-  cases d <;> simp [drawChals, Draw.count, chalsOf]
-
 /-- **On every path of `gameV` recorded, a reached outcome has a capacity-bad step or a chain lost at the start and
 won at the end.** -/
 theorem always_reach (adversary : Adversary) :

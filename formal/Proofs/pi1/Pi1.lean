@@ -14,11 +14,11 @@ public import Pi1.Sound.Game
 public import Pi1.Sound.Pcs
 public import Pi1.Sound.End
 -- The round-by-round algebra (WP-π1s, fork D2): the heap, the rounds.
-public import Pi1.Heap.Deployed
+public import Base.Heap.Cantor
 public import Pi1.Heap.Honest
 public import Pi1.Heap.LeanIsa
 public import Pi1.Rounds.RecStatement
-public import Pi1.Rounds.Bus
+public import Pi1.Rounds.Piop
 public import Pi1.Rounds.Mle
 public import Pi1.Rounds.Batch3
 public import Pi1.Rounds.Draws
@@ -29,7 +29,7 @@ public import Pi1.Sound.Rate
 public import Pi1.Flock.Bridge
 -- WP-π1s fork D1, part 2
 public import Pi1.Rounds.BusSq
-public import Pi1.Rounds.RingSplit
+public import Pi1.Flock.Core.Frobenius
 public import Pi1.Flock.Uni.Catch
 public import Pi1.Flock.Uni.Transcription
 public import Pi1.Flock.Keccak.Terminal

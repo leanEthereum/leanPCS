@@ -77,9 +77,6 @@ def BadBeta (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) 
 /-- The count of `t`'s digits the verifier takes at a shape (`digitsAt`'s). -/
 def tDigits (shape : Shape) : Nat := max shape.heap.h (shape.constraintVars + 4) + 2
 
-/-- **A degenerate `t`**: a point of `V_R`, `R = tDigits shape`. -/
-def BadT (shape : Shape) (t : E) : Prop := ∃ j < 2 ^ tDigits shape, t = ofK (Spec.Membership.point j)
-
 /-! ## The claim -/
 
 /-- **A deployed shape's sizes**: the trace's heights, memory and bytecode sizes are those of a shape of

@@ -70,22 +70,10 @@ def ringMapShifts : List ℕ := [32, 16, 8, 4, 2, 1]
 def ringMap (value : E) (challenges : List E) : E :=
   (challenges.zip ringMapShifts).foldl (fun v (f, shift) ↦ v + f * sqn v shift) value
 
-/-- `ring_switch_weight(point, challenges)`'s coefficients (leanVM's order): `Φ(a) = Σ_{k<64} c_k a^(2^k)`,
-`c_k = Π_{stage (f, shift) with k & shift ≠ 0} f^(2^(k mod shift))`. -/
-def ringSwitchCoefficients (challenges : List E) : List E :=
-  (List.range kBits).map fun k ↦
-    ((challenges.zip ringMapShifts).filter fun (_, shift) ↦ k &&& shift ≠ 0).foldl
-      (fun acc (f, shift) ↦ acc * sqn f (k % shift)) 1
-
 /-! ### The ring switch in tower order (`ring_tower.rs`, iteration 2's lever 1a) -/
 
 /-- `STAGES`: the map's six stages, stage `j` of shift `2^j`. -/
 def towerStages : ℕ := 6
-
-/-- **`ring_tower::ring_map(value, map)`**: `Φ(a)` in tower order, stage `0` first,
-`a ← a + f_j a^(2^(2^j))`. -/
-def towerRingMap (value : E) (map : List E) : E :=
-  (map.zip (List.range map.length)).foldl (fun v (f, j) ↦ v + f * sqn v (2 ^ j)) value
 
 /-- `conjugate(c, j) = c^(|F_j|)`, `|F_j| = 2^(2^j)`. -/
 def conjugate (c : E) (j : ℕ) : E := sqn c (2 ^ j)
@@ -148,24 +136,6 @@ def towerCoefficients (map : List E) : List E := Id.run do
     d := d.set! k (d.getD (k - 2 ^ j) 1 * sqn (map.getD j 0) exponent)
   return d.toList
 
-/-- **`ring_tower::weight_at(point, one_plus_r, map)`**: the weight `Φ(eq(p, ·))` at `r`, given
-`a_n = 1 + r_n`: the 64 twisted products `G_k = Π_n (a_n + p_n^(2^k))`, then the stages from the inside,
-`G_k ← G_k + f_j^(2^k) G_(k + 2^j)` for `k ≡ 0 mod 2^(j+1)`; `G_0`. -/
-def towerWeightAt (point onePlusR map : List E) : E := Id.run do
-  let mut chain := point
-  let mut g : Array E := #[]
-  for k in [0:kBits] do
-    if k > 0 then chain := chain.map fun c ↦ c * c
-    g := g.push ((chain.zip onePlusR).foldl (fun acc (c, a) ↦ acc * (a + c)) 1)
-  for j in [0:towerStages] do
-    let step := 2 ^ j
-    let mut power := map.getD j 0
-    for kk in [0:kBits / (2 * step)] do
-      let k := kk * (2 * step)
-      if k > 0 then power := sqn power (2 * step)
-      g := g.set! k (g.getD k 0 + power * g.getD (k + step) 0)
-  return g.getD 0 0
-
 /-- **The matrices' reduction, its rounds run by a later sumcheck** (`Pending`, lever 4a): its claim
 `Σ_(x, y) G(x, y) L̂(x) ŝ(y)` over the skip's `k` row bits `x` and the column's 6 packing bits `y`,
 `G = Â0 + α B̂0` at the row and column points; what its terminal needs; the slices if sent. -/
@@ -185,9 +155,6 @@ structure Pending where
 
 /-- `Pending::rounds`: the variables of the sum, the later sumcheck's first ones. -/
 def Pending.rounds (p : Pending) : ℕ := p.k + packing
-
-/-- `Pending::has_slices`. -/
-def Pending.hasSlices (p : Pending) : Bool := p.slices.isSome
 
 /-- The claims on `A0`, `B0` at the later sumcheck's point: `(ρ, row_low, chi_in, σ, chi_in')`, `(ρ, σ)` its
 first `k + 6` coordinates. -/

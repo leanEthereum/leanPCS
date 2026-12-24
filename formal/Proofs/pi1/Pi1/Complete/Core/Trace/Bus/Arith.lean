@@ -51,12 +51,6 @@ theorem readWords_det {env : TraceEnv} {κ : ℕ} (hidx : MemIndexed env κ) {ad
   cases h'
   exact hm
 
-/-- The row of `XOR` or `MUL` as its list. -/
-theorem arith_row (pc fp oA oB oC bc : K) (a b c : E × K) :
-    [pc, fp, oA, oB, oC] ++ limbs ([a, b, c].getD 0 default).1 ++ limbs ([a, b, c].getD 1 default).1 ++
-        [a, b, c].map (·.2) ++ [bc] =
-      [pc, fp, oA, oB, oC, a.1.c0, a.1.c1, a.1.c2, b.1.c0, b.1.c1, b.1.c2, a.2, b.2, c.2, bc] := rfl
-
 /-- The simp set evaluating a table's polynomials at an explicit row. -/
 macro "bus_eval" : tactic => `(tactic| simp only [rawSide, ce, ↓reduceIte, List.map_cons, List.map_nil, eval_stS,
   eval_mtS, spEval_vr, spEval_pr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, kc_one, kc_two,

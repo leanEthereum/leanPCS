@@ -37,11 +37,6 @@ theorem forIn_size {α : Type} (l : List α) (init : Array E) (f : α → Array 
     (hf : ∀ a x, (Id.run (f a x)).value.size = x.size) : (Id.run (forIn l init f)).size = init.size :=
   forIn_inv (fun x ↦ x.size = init.size) l init f rfl fun a s hs ↦ (hf a s).trans hs
 
-/-- A loop of `modify`s keeps an array's size. -/
-theorem forIn_modify_size {α : Type} (l : List α) (init : Array E) (idx : α → Nat) (h : α → E → E) :
-    (Id.run (forIn l init fun a s ↦ pure (ForInStep.yield (s.modify (idx a) (h a))))).size = init.size :=
-  forIn_size l init _ fun _ _ ↦ Array.size_modify ..
-
 /-- `columnMarginal`'s shape: two loops from `2^n` zeros, then one `modify`. -/
 theorem shape_size (N : Nat) (F G : Nat → Array E → Id (ForInStep (Array E))) (c : Nat) (h : E → E)
     (hF : ∀ s x, (Id.run (F s x)).value.size = x.size) (hG : ∀ s x, (Id.run (G s x)).value.size = x.size) :

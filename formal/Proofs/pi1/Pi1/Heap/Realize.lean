@@ -50,11 +50,6 @@ def rowTuples (j : Fin I.ntab) (s : Side) (x : ℕ) : List (Vector K 16) :=
     ((I.flushes j).filter fun f ↦ decide (f.1 = s)).map fun f ↦ flushTuple I q j f ⟨x, h⟩
   else []
 
-/-- **Table `j`'s block of leaves**: its `2^τ_j` rows, the executed ones with their tuples, the
-padding ones with none. -/
-def tableBlock (j : Fin I.ntab) : LeafBlock (Vector K 16) :=
-  LeafBlock.ofRows (I.τ j) (I.rows j) (rowTuples I q j .push) (rowTuples I q j .pull)
-
 /-- Table `j`'s part of `flushTuples` on side `s`. -/
 def tableTuples (j : Fin I.ntab) (s : Side) : List (Vector K 16) :=
   ((I.flushes j).filter fun f ↦ decide (f.1 = s)).flatMap fun f ↦
@@ -82,30 +77,6 @@ theorem rows_perm_tableTuples (j : Fin I.ntab) (s : Side) :
   rw [List.map_map]
   rfl
 
-/-- **A table's block holds its executed rows' flushes**, push side. -/
-theorem pushes_tableBlock_perm (j : Fin I.ntab) :
-    (tableBlock I q j).pushes.Perm (tableTuples I q j .push) := by
-  rw [tableBlock, LeafBlock.pushes_ofRows (I.rows_le j)]
-  exact rows_perm_tableTuples I q j .push
-
-/-- **A table's block holds its executed rows' flushes**, pull side. -/
-theorem pulls_tableBlock_perm (j : Fin I.ntab) :
-    (tableBlock I q j).pulls.Perm (tableTuples I q j .pull) := by
-  rw [tableBlock, LeafBlock.pulls_ofRows (I.rows_le j)]
-  exact rows_perm_tableTuples I q j .pull
-
-/-- **Every table's block**, in table order: their pushes are `flushTuples`'s pushes. -/
-theorem allPush_tableBlocks_perm :
-    (allPush ((List.finRange I.ntab).map (tableBlock I q))).Perm (I.flushTuples q .push) := by
-  rw [allPush, List.flatMap_map, flushTuples_eq]
-  exact List.Perm.flatMap_left _ fun j _ ↦ pushes_tableBlock_perm I q j
-
-/-- **Every table's block**, in table order: their pulls are `flushTuples`'s pulls. -/
-theorem allPull_tableBlocks_perm :
-    (allPull ((List.finRange I.ntab).map (tableBlock I q))).Perm (I.flushTuples q .pull) := by
-  rw [allPull, List.flatMap_map, flushTuples_eq]
-  exact List.Perm.flatMap_left _ fun j _ ↦ pulls_tableBlock_perm I q j
-
 /-! ## Boundary blocks -/
 
 /-- Row `x` of a boundary block: its tuple; the zero tuple past the block. -/
@@ -126,36 +97,9 @@ theorem boundaryTuples_eq (s : Side) :
     I.boundaryTuples q s =
       (I.boundary.filter fun b ↦ decide (b.side = s)).flatMap (boundaryRows I q) := rfl
 
-/-- **A pair of boundary blocks** of one height: row `x`'s leaf pushes `b₁`'s row `x` and pulls
-`b₂`'s. -/
-def pairBlock (b₁ b₂ : BoundaryBlock I.toShape) : LeafBlock (Vector K 16) :=
-  LeafBlock.pair b₁.κ (boundaryRow I q b₁) (boundaryRow I q b₂)
-
-theorem pushes_pairBlock (b₁ b₂ : BoundaryBlock I.toShape) :
-    (pairBlock I q b₁ b₂).pushes = boundaryRows I q b₁ := by
-  rw [pairBlock, LeafBlock.pushes_pair, map_boundaryRow]
-
-theorem pulls_pairBlock (b₁ b₂ : BoundaryBlock I.toShape) (h : b₁.κ = b₂.κ) :
-    (pairBlock I q b₁ b₂).pulls = boundaryRows I q b₂ := by
-  rw [pairBlock, LeafBlock.pulls_pair, h, map_boundaryRow]
-
-/-- A boundary block of one row is its row `0`. -/
-theorem boundaryRows_of_kappa_zero (b : BoundaryBlock I.toShape) (h : b.κ = 0) :
-    boundaryRows I q b = [boundaryRow I q b 0] := by
-  rw [← map_boundaryRow, h]
-  rfl
-
 end Heap
 
 end
-
-/-- info: 'Heap.allPush_tableBlocks_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.allPush_tableBlocks_perm
-
-/-- info: 'Heap.allPull_tableBlocks_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.allPull_tableBlocks_perm
 
 /-- info: 'Heap.boundaryTuples_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

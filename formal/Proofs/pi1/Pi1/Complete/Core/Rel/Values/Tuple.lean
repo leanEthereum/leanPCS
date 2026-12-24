@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Values.Main
-public import Pi1.Stack.SetupValue
+public import Pi1.Stack.Basis
 
 /-!
 # The bytecode tuple's relation at `t`

@@ -4,7 +4,6 @@ module
 public import Pi1.Stack.Mapping
 public import Pi1.Stack.Setup
 public import Pi1.Stack.Basis
-public import Pi1.Stack.SetupValue
 public import Pi1.Sound.Stack
 public import Pi1.Sound.Decode
 

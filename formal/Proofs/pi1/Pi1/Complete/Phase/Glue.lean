@@ -48,9 +48,6 @@ theorem atG_bind (g : KeccakState → KeccakState) {α β : Type} (x : Rpm.Comp 
   unfold atG
   rw [Rpm.Free.bind_def, Rpm.Free.interp_bind]
 
-theorem atG_queryPermutation (g : KeccakState → KeccakState) :
-    (fun x ↦ atG g (Rpm.queryPermutation x)) = fun x ↦ (pure (g x) : Id KeccakState) := rfl
-
 /-- **What holds on every path holds at `g`.** -/
 theorem always_atG (g : KeccakState → KeccakState) {α : Type} {P : α → Prop} :
     ∀ {c : Rpm.Comp α}, Always c P → P (Id.run (atG g c))

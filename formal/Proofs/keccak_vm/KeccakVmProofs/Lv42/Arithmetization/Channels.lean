@@ -290,49 +290,7 @@ def channelSep (c : RawChannel K) : K :=
   else if c.name = BytecodePull.name ∨ c.name = BytecodePush.name then addressOfIndex 2
   else 0
 
-/-- The sixteen-slot bus tuple of a message on a channel: the channel's separator, then the
-message's elements in order, then zeros (specification §5.1, `05-arithmetization.tex:12`). -/
-def busTuple (c : RawChannel K) (msg : List K) : Vector K 16 :=
-  let m := fun j : ℕ ↦ msg.getD j 0
-  #v[channelSep c, m 0, m 1, m 2, m 3, m 4, m 5, m 6, m 7, m 8, m 9, m 10, m 11, m 12, m 13,
-    m 14]
-
 /-! ## Load-bearing lemmas -/
-
-/-- A state message flattens to `[pc, fp]` (specification §6.1). -/
-theorem regs_toElements (s : Regs K) : (toElements s).toList = [s.pc, s.fp] := by
-  obtain ⟨pc, fp⟩ := s
-  simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
-
-/-- A memory message flattens to `[addr, count, v₀, v₁, v₂]` (specification §6.2). -/
-theorem memMsg_toElements (m : MemMsg K) :
-    (toElements m).toList = [m.addr, m.count] ++ m.v.toList := by
-  obtain ⟨addr, count, v⟩ := m
-  simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
-
-/-- A bytecode message flattens to `[pc, count, opcode, op₁, …, op₇]` (specification §6.4). -/
-theorem bytecodeMsg_toElements (b : BytecodeMsg K) :
-    (toElements b).toList = [b.pc, b.count, b.opcode] ++ b.op.toList := by
-  obtain ⟨pc, count, opcode, op⟩ := b
-  simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
-
-/-- Slot `0` of a bus tuple is the separator and slot `j + 1` is element `j` of the message,
-`0` past its end. -/
-theorem busTuple_getElem (c : RawChannel K) (msg : List K) (j : ℕ) (hj : j < 16) :
-    (busTuple c msg)[j] = if j = 0 then channelSep c else msg.getD (j - 1) 0 := by
-  interval_cases j <;> simp [busTuple]
-
-/-- Well shaped means: the `"mem"` table's row count is a power of two within its cap,
-`2^maxLogMem`. -/
-theorem wellShapedData_iff (data : ProverData K) :
-    WellShapedData data ↔ ∃ κ ≤ maxLogMem, (memRows data).size = 2 ^ κ := by
-  constructor
-  · rintro ⟨hm⟩
-    exact ⟨_, Nat.min_le_right _ _, hm⟩
-  · rintro ⟨κ, hκ, hκm⟩
-    refine ⟨?_⟩
-    show (memRows data).size = 2 ^ min (Nat.log 2 (memRows data).size) maxLogMem
-    rw [hκm, Nat.log_pow (by norm_num), Nat.min_eq_left hκ]
 
 /-- Under the shape, every index of the image is a row of the `"mem"` table. -/
 theorem WellShapedData.memIndex_lt {data : ProverData K} (h : WellShapedData data)

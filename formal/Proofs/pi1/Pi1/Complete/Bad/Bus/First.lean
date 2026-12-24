@@ -182,9 +182,6 @@ theorem treeFirst : TreeFirst := by
         (List.mem_cons_of_mem _ hd) (Or.inl hd) hdd).resolve_left hb) c hci
   · cases hcm
 
-/-- **The tree before the bus draw** (`TreeOrdered`), with no hypothesis. -/
-theorem treeOrdered : TreeOrdered := treeOrdered_of_first treeFirst
-
 end Pi1.Complete.Bad
 
 end
@@ -194,6 +191,3 @@ end
 
 /-- info: 'Pi1.Complete.Bad.treeFirst' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Bad.treeFirst
-
-/-- info: 'Pi1.Complete.Bad.treeOrdered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.treeOrdered

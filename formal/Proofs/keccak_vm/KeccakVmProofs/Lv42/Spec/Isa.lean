@@ -307,11 +307,5 @@ def entry : Instr → Vector K 8
       #v[Opcode.deref.code, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0]
   | .jump oc od of => #v[Opcode.jump.code, oc, od, of, 0, 0, 0, 0]
 
-/-- The sixteen slots of an instruction (specification §8.1): the entry at slots 3 to 10, zero
-elsewhere. -/
-def encodeSlots (i : Instr) : Vector K 16 :=
-  let e := entry i
-  #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], 0, 0, 0, 0, 0]
-
 end
 end Lv42.Arithmetization

@@ -103,13 +103,6 @@ def layout (shape : Shape) : Layout where
 /-- The tail: the three stacks' values at the batch's point. -/
 def tailCount : Nat := 3
 
-/-- **The stream's length** the rounds and the tail read: a valid proof's. -/
-def streamBytes (shape : Shape) : Nat :=
-  ((rounds shape).zipIdx.map fun (s, j) ↦ (layout shape).roundBytes j s).sum + 24 * tailCount
-
-/-- **The draws** of the rounds (the verifier's Keccak-256 calls but the seed's and the IV's). -/
-def drawCount (shape : Shape) : Nat := (rounds shape).length
-
 end Pi1.Sound.Code
 
 end

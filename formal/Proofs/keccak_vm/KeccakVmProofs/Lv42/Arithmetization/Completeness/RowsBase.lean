@@ -238,12 +238,4 @@ theorem jump_exec_sends {κ : ℕ} {mem : MemImage κ} {pc fp oc od of : K} {nex
   · simp [sendsOf, memMsgOf, bcMsgOf, entry, h0, ec1, ec2, ed1, ed2, ef1, ef2, add_assoc,
       CharTwo.add_self_eq_zero]
 
-/-- The message of a read of a canonical cell: the limbs the image holds at its address are the
-cell's two limbs and `0`. -/
-theorem memMsgOf_cell {κ : ℕ} {mem : MemImage κ} {a c : K} {cell : Vector K 2}
-    (h : mem.read a = some (E.ofCell cell)) :
-    memMsgOf a c (mem.limbsAt a) = #[a, c, cell[0], cell[1], 0] := by
-  rw [MemImage.limbsAt_eq_of_read h]
-  rfl
-
 end Lv42.Arithmetization

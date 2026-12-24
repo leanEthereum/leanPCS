@@ -67,14 +67,6 @@ theorem count_runSkels {prog : KeccakVm.Program} (t : KeccakVm.Trace prog) (op :
     | some ins =>
       by_cases ho : ins.opcode = op <;> simp [hf, ho, ih]
 
-theorem runRows_le_steps {prog : KeccakVm.Program} {t : KeccakVm.Trace prog} {rf : Regs K}
-    (h : KeccakVm.run prog t.image t.steps Regs.initial = some rf) (op : Opcode) :
-    runRows t op ≤ t.steps := by
-  unfold runRows
-  refine (List.length_filter_le _ _).trans ?_
-  rw [List.length_dropLast, KeccakVm.Trace.regs_length h]
-  simp
-
 theorem step_eq_none_of_fetch_eq_none {κ : ℕ} {prog : KeccakVm.Program} {L : MemImage κ} {r : Regs K}
     (h : prog.fetch r.pc = none) : KeccakVm.step prog L r = none := by
   rw [KeccakVm.step, h]; rfl

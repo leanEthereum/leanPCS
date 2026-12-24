@@ -26,9 +26,6 @@ theorem stateAt_succ (input : Array UInt64) (j : ℕ) : stateAt input (j + 1) = 
 
 /-! ## The writes -/
 
-theorem write1_size' (f : ℕ → ℕ) (g : ℕ → UInt64) (z : Array UInt64) (i : ℕ) : (write1 f g z i).size = z.size := by
-  simp [write1]
-
 theorem write2_size' (f1 : ℕ → ℕ) (g1 : ℕ → UInt64) (f2 : ℕ → ℕ) (g2 : ℕ → UInt64) (z : Array UInt64) (i : ℕ) :
     (write2 f1 g1 f2 g2 z i).size = z.size := by
   simp [write2]

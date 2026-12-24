@@ -71,16 +71,6 @@ theorem post_heapFold (F : Array (Relation E) × Array (ℕ × List ℕ) → Blo
     rw [h, List.filterMap_cons]
     cases leafChunkOf bi <;> simp
 
-/-- The layouts from the heap's recorded chunks. -/
-theorem layouts_of_chunks (shape : Shape) (p : Array (Relation E) × Array (ℕ × List ℕ))
-    (hp : p.2 = #[] ++ (shape.heap.blocks.zipIdx.filterMap leafChunkOf).toArray) :
-    stackLayouts shape (c2Columns shape.heap.h (chunks (constraintCount shape)) p.2.toList) =
-      Pi1.Ids.layoutsOf shape := by
-  rw [hp]
-  unfold Pi1.Ids.layoutsOf
-  rw [Pi1.Ids.leafChunksOf_code, leafChunksOf_eq]
-  simp
-
 /-- The steps of a walk to the result. -/
 macro "post_walk" : tactic => `(tactic| repeat' (first
   | with_reducible refine post_bindR (post_heapFold _ ?_ _ _) fun _ _ ↦ ?_
@@ -88,26 +78,6 @@ macro "post_walk" : tactic => `(tactic| repeat' (first
   | with_reducible refine post_map fun _ ↦ ?_
   | with_reducible refine post_pure ?_))
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 4000000 in
-/-- **The verifier's prefix returns π1's layouts**, at a valid shape. -/
-theorem reduceCombined_layouts (shape : Shape) (hv : shape.validate = true) (pw : List E) :
-    Post (reduceCombined (S := E) (M := ChannelM Id) shape pw) (fun out ↦ out.layouts = Pi1.Ids.layoutsOf shape) := by
-  unfold reduceCombined
-  simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq,
-    zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
-    tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq, combine_eq, target_eq,
-    verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left]
-  post_walk
-  · intro acc bi
-    split
-    · exact post_pure (by simp [leafChunkOf, *])
-    · split <;> exact post_pure (by simp [leafChunkOf, *])
-  · exact layouts_of_chunks shape _ (by assumption)
-
 end Pi1.Complete.Good
 
 end
-
-/-- info: 'Pi1.Complete.Good.reduceCombined_layouts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Good.reduceCombined_layouts

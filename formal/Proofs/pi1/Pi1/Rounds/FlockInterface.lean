@@ -74,24 +74,8 @@ def cubeEq (p : List E) (n x : ℕ) : E :=
 noncomputable def mleE {n : ℕ} (q : LeanVM.Protocol.Column n) (p : List E) : E :=
   ∑ x : Fin (2 ^ n), cubeEq p n x.val * ofK (q.values.get x)
 
-/-- The multilinear extension of a table of `2^n` words given as an array (words past its end read
-`0`). -/
-noncomputable def mleArr (a : Array K) (n : ℕ) (p : List E) : E :=
-  ∑ x : Fin (2 ^ n), cubeEq p n x.val * ofK (a.getD x.val 0)
-
 /-- A point's coordinates squared `k` times (`twistedPoints`' `k`-th twist): `φ^k(p)`. -/
 def twist (p : List E) (k : ℕ) : List E := p.map fun x ↦ sqn x k
-
-/-- **Flock's claim on `q_flock` holds**: the ring switch's `Σ_{k<64} d_k q̂(φ^k(p)) = target`, `d_k`
-the tower-order coefficients of the map (`towerCoefficients`, the weight of the relation the verifier
-pushes on `C1`, twist `ringTwist`). Without an end, or with the bit-slice end (extension B), it holds
-of nothing here. -/
-noncomputable def FlockEndHolds {κ : ℕ} (qf : LeanVM.Protocol.Column (8 + κ))
-    (r : List E × Option Flock.End × Flock.Pending) : Prop :=
-  match r.2.1 with
-  | some (.ring map target) =>
-    ∑ k ∈ Finset.range 64, (Flock.towerCoefficients map).getD k 0 * mleE qf (twist r.1 k) = target
-  | _ => False
 
 /-- Bit `i` of `u`, the cube point's coordinate, in `E`. -/
 def bitsE (u n : ℕ) : List E := (List.range n).map fun i => if u.testBit i then 1 else 0

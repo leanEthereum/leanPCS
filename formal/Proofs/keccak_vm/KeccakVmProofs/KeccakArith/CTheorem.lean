@@ -217,18 +217,6 @@ theorem constraintCompleteness_rows {prog : KeccakVm.Program} {input : PublicInp
     fin_cases j
     exacts [hlen .xor, hlen .mulNative, hlen .setConstant, hlen .deref, hlen .jump, hlen .sha3]
 
-/-- **Constraint completeness**. A valid execution of
-at most `2^maxLogRows` steps has a witness satisfying the constraint statement and representing
-it: the rows of the run in the six tables, the image as the memory block and the program as the
-bytecode block, with the counts that balance the buses (`constraintCompleteness_rows`, which also
-gives the tables' row counts). -/
-theorem constraintCompleteness {prog : KeccakVm.Program} {input : PublicInput} {t : KeccakVm.Trace prog}
-    (h : KeccakVm.ValidExecution prog input t) (hsteps : t.steps ≤ 2 ^ maxLogRows) :
-    ∃ w, SatisfiedBy prog input w ∧ AssignmentRepresents w t := by
-  obtain ⟨w, hw, hrep, -⟩ := constraintCompleteness_rows h
-    fun op ↦ (runRows_le_steps h.2 op).trans hsteps
-  exact ⟨w, hw, hrep⟩
-
 end KeccakArith
 
 end

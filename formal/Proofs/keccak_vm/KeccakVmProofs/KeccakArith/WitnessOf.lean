@@ -58,16 +58,6 @@ theorem kw (prog : KeccakVm.Program) (s : Sizes) (j : Fin 6) :
     (keccakIsaInstance prog s).width (opIdx j) = (kOpComponent j).width := by
   fin_cases j <;> rfl
 
-/-- The instance's log-height of opcode table `j` is the announced one. -/
-theorem kτ (prog : KeccakVm.Program) (s : Sizes) (j : Fin 6) :
-    (keccakIsaInstance prog s).τ (opIdx j) = s.τ j := by
-  fin_cases j <;> rfl
-
-/-- The instance's row count of opcode table `j` is the announced one. -/
-theorem krows (prog : KeccakVm.Program) (s : Sizes) (j : Fin 6) :
-    (keccakIsaInstance prog s).rows (opIdx j) = s.rows j := by
-  fin_cases j <;> rfl
-
 /-- A row of the instance's table `opIdx j`, read with its component's width. -/
 def kRow {prog : KeccakVm.Program} {s : Sizes} {j : Fin 6}
     (r : Fin ((keccakIsaInstance prog s).width (opIdx j)) → K) : Fin (kOpComponent j).width → K :=

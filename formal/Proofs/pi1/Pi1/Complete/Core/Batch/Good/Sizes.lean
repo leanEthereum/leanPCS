@@ -65,9 +65,6 @@ theorem foldl_set_size {α : Type} (f : α → ℕ) (g : α → K) :
   | [], _ => rfl
   | k :: l, w => by rw [List.foldl_cons, foldl_set_size f g l]; simp
 
-theorem prefixQuotient_count (r count : ℕ) (piece : ℕ → ℕ → Array E) : (prefixQuotient r count piece).count = count :=
-  rfl
-
 theorem memoryLeafQuotient_count (lm : ℕ) (memory : List (Array K)) (address : Array K) (rNovel : Array E)
     (weights : Array E) (beta : E) (count : ℕ) :
     (memoryLeafQuotient lm memory address rNovel weights beta count).count = count := rfl

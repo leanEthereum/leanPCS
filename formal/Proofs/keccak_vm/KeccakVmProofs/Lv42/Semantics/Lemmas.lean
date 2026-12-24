@@ -61,19 +61,6 @@ theorem gLog?_eq_none_iff {κ : ℕ} {a : K} :
   · exact ⟨fun hn ↦ (nomatch hn), fun hn ↦ absurd h (not_exists.mpr hn)⟩
   · exact ⟨fun _ ↦ not_exists.mp h, fun _ ↦ rfl⟩
 
-/-- `0` is never an address, whatever the size. -/
-theorem gLog?_zero (κ : ℕ) : gLog? κ 0 = none :=
-  gLog?_eq_none_iff.mpr fun i h ↦ gpow_ne_zero i h.symm
-
-/-- A power past the end is no address: `g ^ j` with `2 ^ κ ≤ j < orderOf g` has no index. -/
-theorem gLog?_gpow_eq_none {κ j : ℕ} (hj : 2 ^ κ ≤ j) (hj' : j < 2 ^ 64 - 1) :
-    gLog? κ (addressOfIndex j) = none :=
-  gLog?_eq_none_iff.mpr fun i h ↦ by
-    have hi : (i : ℕ) < 2 ^ 64 - 1 := by have := i.isLt; omega
-    have := gpow_injOn hj' hi h
-    have := i.isLt
-    omega
-
 /-! ## Readers and decision procedures -/
 
 /-- The limbs of the word at `a`, zero when there is none: `read`, as a row's three-limb column
@@ -115,15 +102,6 @@ theorem MemImage.read_eq_some_iff {κ : ℕ} (hκ : κ < 64) (L : MemImage κ) {
     L.read a = some v ↔ ∃ i : Fin (2 ^ κ), a = addressOfIndex i ∧ L i = v := by
   simp only [MemImage.read, Option.map_eq_some_iff, gLog?_spec hκ]
 
-/-- A read fails exactly at the addresses that are no power below `2 ^ κ`. -/
-theorem MemImage.read_eq_none_iff {κ : ℕ} (L : MemImage κ) {a : K} :
-    L.read a = none ↔ ∀ i : Fin (2 ^ κ), a ≠ addressOfIndex i := by
-  rw [MemImage.read, Option.map_eq_none_iff, gLog?_eq_none_iff]
-
-/-- Address `0` reads nothing. -/
-theorem MemImage.read_zero {κ : ℕ} (L : MemImage κ) : L.read 0 = none := by
-  rw [MemImage.read, gLog?_zero, Option.map_none]
-
 /-- The limbs read back at an address that holds a word form that word. -/
 theorem MemImage.ofLimbs_limbsAt {κ : ℕ} {L : MemImage κ} {a : K} {v : E}
     (h : L.read a = some v) :
@@ -138,29 +116,6 @@ theorem MemImage.limbsAt_getElem_zero {κ : ℕ} {L : MemImage κ} {a : K} {v : 
   unfold MemImage.limbsAt
   rw [h]
   rfl
-
-/-- The two limbs read back at an address that holds a canonical word form that word. -/
-theorem MemImage.ofCell_cellAt {κ : ℕ} {L : MemImage κ} {a : K} {v : E}
-    (h : L.read a = some v) (hc : IsCanonical128 v) : E.ofCell (L.cellAt a) = v := by
-  unfold MemImage.cellAt
-  rw [h]
-  show E.ofLimbs (v.limb 0) (v.limb 1) 0 = v
-  calc E.ofLimbs (v.limb 0) (v.limb 1) 0 = E.ofLimbs (v.limb 0) (v.limb 1) (v.limb 2) := by
-        rw [show v.limb 2 = 0 from hc]
-    _ = v := ofLimbs_limb v
-
-/-- The two words determine the input: no lane is dropped or shared. -/
-theorem PublicInput.words_injective :
-    Function.Injective fun p : PublicInput ↦ (p.word0, p.word1) := by
-  rintro ⟨p⟩ ⟨q⟩ h
-  simp only [Prod.mk.injEq, PublicInput.word0, PublicInput.word1] at h
-  congr 1
-  funext i
-  fin_cases i
-  · simpa using congrArg (fun z : E ↦ z.limb 0) h.1
-  · simpa using congrArg (fun z : E ↦ z.limb 1) h.1
-  · simpa using congrArg (fun z : E ↦ z.limb 0) h.2
-  · simpa using congrArg (fun z : E ↦ z.limb 1) h.2
 
 /-! ## Instruction -/
 
@@ -182,15 +137,6 @@ theorem Program.fetch_eq_some_iff (prog : Program) {pc : K} {ins : Instr} :
     prog.fetch pc = some ins ↔ ∃ i : Fin (2 ^ prog.logSize), pc = addressOfIndex i ∧ prog.code i = ins := by
   simp only [Program.fetch, Option.map_eq_some_iff, gLog?_spec prog.logSize_lt]
 
-/-- A fetch fails exactly at the counters that are no power below `2 ^ logSize`. -/
-theorem Program.fetch_eq_none_iff (prog : Program) {pc : K} :
-    prog.fetch pc = none ↔ ∀ i : Fin (2 ^ prog.logSize), pc ≠ addressOfIndex i := by
-  rw [Program.fetch, Option.map_eq_none_iff, gLog?_eq_none_iff]
-
-/-- Program counter `0` fetches nothing. -/
-theorem Program.fetch_zero (prog : Program) : prog.fetch 0 = none := by
-  rw [Program.fetch, gLog?_zero, Option.map_none]
-
 /-! ## Step -/
 
 /-! ### Load-bearing lemmas -/
@@ -199,20 +145,6 @@ theorem Program.fetch_zero (prog : Program) : prog.fetch 0 = none := by
 theorem step_eq_none_of_fetch_eq_none {κ : ℕ} {prog : Program} {L : MemImage κ} {r : Regs K}
     (h : prog.fetch r.pc = none) : step prog L r = none := by
   rw [step, h]; rfl
-
-/-- A step from a counter that fetches `ins` executes `ins`. -/
-theorem step_of_fetch_eq_some {κ : ℕ} {prog : Program} {L : MemImage κ} {r : Regs K}
-    {ins : Instr} (h : prog.fetch r.pc = some ins) : step prog L r = execute L r ins := by
-  rw [step, h]; rfl
-
-/-- A step that fetches `ins` and reaches `next` executes `ins` to `next`: the one join between
-a program's step and an instruction's execution. The tables of the arithmetization
-are stated over `execute`, program-free as leanVM's are, and `constraintSoundness` composes them
-with `Program.fetch` through this lemma. -/
-theorem execute_of_step {κ : ℕ} {prog : Program} {L : MemImage κ} {r : Regs K} {ins : Instr}
-    {next : Regs K} (hfetch : prog.fetch r.pc = some ins) (hstep : step prog L r = some next) :
-    execute L r ins = some next := by
-  rwa [step_of_fetch_eq_some hfetch] at hstep
 
 /-! ## Execution -/
 
@@ -279,17 +211,6 @@ theorem run_intermediate {n : ℕ} {r r' : Regs K} (h : run prog L n r = some r'
   exact ⟨r₁, h₁, pc_ne_finalPc_of_run_succ h₂⟩
 
 end
-
-/-- A trace that runs has `steps + 1` register states. -/
-theorem Trace.regs_length {prog : Program} {t : Trace prog} {r : Regs K}
-    (h : run prog t.image t.steps Regs.initial = some r) : t.regs.length = t.steps + 1 := by
-  rw [Trace.regs]
-  refine (List.filterMap_length_eq_length.mpr ?_).trans List.length_range
-  intro n hn
-  rcases Nat.lt_succ_iff_lt_or_eq.mp (List.mem_range.mp hn) with hlt | rfl
-  · obtain ⟨r₁, h₁, -⟩ := run_intermediate h hlt
-    simp [h₁]
-  · simp [h]
 
 end
 end Lv42.Semantics
