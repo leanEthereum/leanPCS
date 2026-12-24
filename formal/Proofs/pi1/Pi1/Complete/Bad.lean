@@ -6,6 +6,7 @@ public import Pi1.Complete.Bad.Reduce
 public import Pi1.Complete.Bad.Defs
 public import Pi1.Complete.Bad.Hits
 public import Pi1.Complete.Bad.Small
+public import Pi1.Complete.Bad.Bind
 
 /-!
 # π1's degenerate challenges
@@ -14,5 +15,6 @@ public import Pi1.Complete.Bad.Small
 * `Reduce`: `BadBound Bad badBound` from a bad edge on every degenerate outcome (`badBound_of_hits`);
 * `Defs`: the honest run's bus and point draws at a function and the degenerate challenges (`Degenerate`);
 * `Hits`: the bus and point draws' bad edges, their counts, the bound from the binding (`badBound_of_binding`);
-* `Small`: the honest trace's pulled tuples and the degenerate `t` counted at the deployed shapes (`pulledSmall`).
+* `Small`: the honest trace's pulled tuples and the degenerate `t` counted at the deployed shapes (`pulledSmall`);
+* `Bind`: the binding's charge within the completeness bound (`completeness_of_binding`).
 -/
