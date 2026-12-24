@@ -271,6 +271,39 @@ theorem honest_claims_hold {st : Statement} {u v : Array K} (hus : u.size = 2 ^ 
     rw [hcons, Polynomial.eval_zero]
   exact holds_of_consistentAt W T hcl (by rw [hRW]) (by rw [hRW]) (by rw [hRW]) rfl rfl hat
 
+/-- **The honest table is consistent at a good `α`**: the data the prover computes at `α` is the one
+the consistency of the honest messages gives. -/
+theorem honest_consistent (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) {st : Statement}
+    {w : Witness} (hrel : Relation st w) (padding : List K) {α : E} (hα : α ∉ alphaBad) {data : TData}
+    (hdata : tData st (cols (cells deployedIndex.circuit w) padding.toArray).1
+      (cols (cells deployedIndex.circuit w) padding.toArray).2 α = some data) :
+    Membership.F1.Consistent5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+      (Membership.F0.stmtOf st) (msg₁ (cols (cells deployedIndex.circuit w) padding.toArray).1
+        (cols (cells deployedIndex.circuit w) padding.toArray).2) (msg₂ data) α := by
+  obtain ⟨data', hdata', hcons⟩ := hC hW st _ _ (cols_fst_size _ _) (cols_snd_size _ _)
+    (sat_msg₁ hS hrel padding.toArray) α hα
+  obtain rfl : data' = data := Option.some.inj (hdata'.symm.trans hdata)
+  exact hcons
+
+/-- **The honest frame parses back**: from the statement's lengths and the input's bytes, the frame's
+PIOP input and statement, the input's length and prefix, and its parse (the statement, the roots'
+halves, the out-of-domain answers and the revealed values). -/
+theorem honest_parse {st : Statement} (hy : st.y.length = 32) (hr : st.root.length = 32)
+    (hk : st.piop.length = 32) (hkz : (st.piop.take 32).any (· != 0) = true) {S tr : Bytes} (hS : S.length = 40)
+    {wR tR : Bytes} (hwR : wR.length = 40) (htR : tR.length = 40) (wo tO x c sum nU nV : E)
+    (hinput : st.resolvedClaim.bytes ++ tr = (32 :: 64 :: (st.piop ++ (st.y ++ st.root))) ++
+      (wR ++ tR ++ ([wo, tO] ++ [x, c, sum, nU, nV]).flatMap elementBytes)) :
+    Frame.piopInput (Frame.proofFrame st.resolvedClaim S tr) = some (st.resolvedClaim.bytes ++ tr) ∧
+      Frame.statement (Frame.proofFrame st.resolvedClaim S tr) = some S ∧
+      (st.resolvedClaim.bytes ++ tr).length = inputLen ∧ (st.resolvedClaim.bytes ++ tr).take 2 = [32, 64] ∧
+      parseInput (st.resolvedClaim.bytes ++ tr) =
+        (st, [(rootHalves wR).1, (rootHalves wR).2, wo, (rootHalves tR).1, (rootHalves tR).2, tO, x, c, sum, nU, nV]) := by
+  obtain ⟨hpi, hstmt⟩ := frame_parse (rc := st.resolvedClaim) (S := S) (tr := tr) hk
+    (by simp [Statement.resolvedClaim, Statement.msg, hy, hr]) hkz hS
+  obtain ⟨hlen, h2, hparse⟩ := parse_honest st.piop st.y st.root wR tR wo tO x c sum nU nV hk hy hr hwR htR
+  rw [← hinput] at hlen h2 hparse
+  exact ⟨hpi, hstmt, hlen, h2, hparse⟩
+
 /-- **The honest frame is accepted at `g` off a degenerate `α`** (the walk's leaf at the deployed index). -/
 theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) (g : KeccakState → KeccakState)
     {st : Statement} {w : Witness} (hrel : Relation st w) (hkey : Security.Frame.EmptyKey st.piop)
@@ -320,22 +353,15 @@ theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) 
   obtain ⟨hk, hkz⟩ := emptyKey_facts hkey
   set wR := LeanPcs.digestBytes wc.commitment.root
   set tR := LeanPcs.digestBytes tc.commitment.root
-  have hwR : wR.length = 40 := LeanPcs.digestBytes_length _
-  have htR : tR.length = 40 := LeanPcs.digestBytes_length _
   -- the frame parses back
   set S := Id.run (Frame.pcsStatementWith (m := Id) g (proof.openings.map Prod.fst))
-  obtain ⟨hpi, hstmt⟩ := frame_parse (rc := st.resolvedClaim) (S := S) (tr := proof.transcript) hk
-    (by simp [Statement.resolvedClaim, Statement.msg, hy, hr]) hkz (pcsStatement_length g _)
   have hinput : st.resolvedClaim.bytes ++ proof.transcript = (32 :: 64 :: (st.piop ++ (st.y ++ st.root))) ++
       (wR ++ tR ++ ([wc.commitment.oodValue, tc.commitment.oodValue] ++ [X, C, Sm, NU, NV]).flatMap elementBytes) := by
     rw [← hrev]
     simp [Frame.ResolvedClaim.bytes, Statement.resolvedClaim, Statement.msg, hk, hy, hr, proof, wR, tR]
     rfl
-  obtain ⟨hlen, h2, hparse⟩ := parse_honest st.piop st.y st.root wR tR wc.commitment.oodValue tc.commitment.oodValue
-    X C Sm NU NV hk hy hr hwR htR
-  rw [← hinput] at hlen h2 hparse
-  have hst : (⟨st.y, st.root, st.piop⟩ : Statement) = st := rfl
-  rw [hst] at hparse
+  obtain ⟨hpi, hstmt, hlen, h2, hparse⟩ := honest_parse (S := S) hy hr hk hkz (pcsStatement_length g _)
+    (LeanPcs.digestBytes_length _) (LeanPcs.digestBytes_length _) _ _ _ _ _ _ _ hinput
   -- the verifier's success
   have hv' := hv
   simp only [streamOf, hrev, logRows_circuit, List.cons_append, List.nil_append] at hv'
@@ -344,11 +370,8 @@ theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) 
   have hch := chalsWith_eq g ic.commitment _ st _ _ _ _ _ _ _ _ _ _ _ hlen h2 hparse hwf hw0 ht0
   have hα : α ∉ alphaBad := hgood _ _ hpi hch
   -- the algebra
-  obtain ⟨data', hdata', hcons⟩ := hC hW st u v hus hvs (sat_msg₁ hS hrel padding.toArray) α hα
-  have hdd : data' = data := by
-    rw [tdOf_eq] at hdata
-    exact Option.some.inj (hdata'.symm.trans hdata)
-  have hcons' : Membership.F1.Consistent5 y3 I (Membership.F0.stmtOf st) (msg₁ u v) (msg₂ data) α := hdd ▸ hcons
+  rw [tdOf_eq] at hdata
+  have hcons' := honest_consistent hS hC hW hrel padding hα hdata
   -- the claims hold
   obtain ⟨hHW, hHI, hHT⟩ := honest_claims_hold hus hvs ml mh data tm hcons' hcl
   obtain ⟨hlW, hlI, hlT⟩ := Membership.Claims.claimsAt_lengths hcl
