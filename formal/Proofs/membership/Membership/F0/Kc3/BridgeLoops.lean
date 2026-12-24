@@ -4,6 +4,9 @@
 module
 
 public import Membership.F0.Kc3.BridgeSim
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Data.List.GetD
 
 @[expose] public section
 

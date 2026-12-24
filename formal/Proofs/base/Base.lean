@@ -1,7 +1,5 @@
 module
 
-public import Base.Evm.Ops
-public import Base.Evm.Words
 public import Base.Field.F64
 public import Base.Heap.Cantor
 public import Base.Kc3.Cantor
@@ -14,8 +12,9 @@ public import Base.Rpm.Weight
 
 The generic lemmas the proofs share, on leanVM `3f48028f`'s `common` and `lean_vm`:
 
-* `Base.Evm`: a contract's words and bytes (`Base.Evm.Words`), its graph run node by node (`Base.Evm.Eval`), and a
-  verifier replayed against a recorded graph (`Base.Evm.Look`, `Base.Evm.Ops`): membership's and π2's contracts;
+* `Base.Evm` (imported by the contracts' proofs, not here): a contract's words and bytes (`Base.Evm.Words`), its graph
+  run node by node (`Base.Evm.Eval`), and a verifier replayed against a recorded graph (`Base.Evm.Look`,
+  `Base.Evm.Ops`);
 * `Base.Field.F64`: CompPoly's `BF64` as `Primitives.F64`, the statement's `K` (`F64.ringEquivK`), a word the sum of
   its bits' powers of `x` (`F64.sum_testBit`);
 * `Base.Keccak.Bytes`: an element and its 24 bytes determine each other;
