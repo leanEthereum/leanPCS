@@ -33,7 +33,7 @@ leaves and levels, the folds of the sumcheck and the tables of WHIR.
 fast_copy_modules Spec holding Spec.Membership.layer LeanVM.Prover.stackCodes LeanVM.Prover.levelCodes
   LeanVM.Prover.foldPairsA LeanVM.Prover.stackTableA LeanVM.Prover.eqTable LeanPcs.Prover.buildTreeM
   LeanPcs.Prover.levelsM LeanPcs.Prover.commit LeanPcs.Prover.Committed.claimAt LeanVM.Prover.glueTablesA
-  LeanVM.Prover.queryTableA LeanVM.Prover.tensorA
+  LeanVM.Prover.queryTableA LeanVM.Prover.tensorA LeanVM.Prover.mleA LeanVM.Protocol.Verifier.multilinearEval
 
 namespace Test.Fast
 
@@ -91,6 +91,18 @@ def foldPairsAPar (r : E) (t : Array E) : Array E :=
 @[csimp] theorem foldPairsA_eq : @foldPairsA = @foldPairsAPar := by
   funext r t
   simp only [foldPairsA, foldPairsAPar, parOfFn_eq]
+
+/-- `mleA`, compiled after `foldPairsA`'s copy. -/
+def mleAPar (t : Array E) (point : List E) : E := (point.foldl (fun cur r ↦ foldPairsA r cur) t).getD 0 0
+
+@[csimp] theorem mleA_eq : @mleA = @mleAPar := rfl
+
+/-- `multilinearEval` on the list's array (`mleA`). -/
+def multilinearEvalA (l point : List E) : E := mleA l.toArray point
+
+@[csimp] theorem multilinearEval_eq : @multilinearEval = @multilinearEvalA := by
+  funext l point
+  exact multilinearEval_eq_mleA l point
 
 /-- `stackTableA`, its entries computed by tasks. -/
 def stackTableAPar (μ : Nat) (stack : Array K) : Array E :=

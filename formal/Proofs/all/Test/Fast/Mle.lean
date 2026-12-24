@@ -8,8 +8,7 @@ public import Spec.Prover.Mle
 
 The statement's `multilinearEval` folds a list, a pair of entries at a time, once a coordinate; the prover's `mleA`
 folds an array the same way (`foldPairsA`). They agree (`multilinearEval_eq_mleA`): the folded list is the folded
-array's (`foldPairs_toList`). `multilinearEval` compiles as `mleA` on the list's array, whose folds are computed by
-tasks where `foldPairsA` is (`Test/Fast/Base.lean`).
+array's (`foldPairs_toList`), so `multilinearEval` compiles as `mleA` on the list's array (`Test/Fast/Base.lean`).
 -/
 
 namespace Test.Fast
@@ -60,13 +59,6 @@ theorem multilinearEval_eq_mleA (l point : List E) : multilinearEval l point = m
   rw [multilinearEval, mleA, hl]
   cases (point.foldl (fun cur r ↦ foldPairsA r cur) l.toArray) with
   | mk xs => cases xs <;> rfl
-
-/-- `multilinearEval` on the list's array. -/
-def multilinearEvalA (l point : List E) : E := mleA l.toArray point
-
-@[csimp] theorem multilinearEval_eq : @multilinearEval = @multilinearEvalA := by
-  funext l point
-  exact multilinearEval_eq_mleA l point
 
 end
 
