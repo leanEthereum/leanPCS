@@ -6,7 +6,7 @@ public import Membership.Zk.W.Sep
 # `W`'s pruned masks cancel a data difference (Lemma 3′)
 
 The three stages of leanPCS's construction (vendored `LeanVM/Pcs/Zk/Alg/Cancel.lean`), on the lanes
-`W`'s pruned layout masks (`docs/night/mmask.md` §3), under the conditions `WConds`:
+`W`'s pruned layout masks (`docs/membership.md` §6.4), under the conditions `WConds`:
 
 * `stage1W`: the halves `h = 1` of the partner lanes of `G`: dense on `D` (the span of the
   weights of `D`, (N1′)), on the first `2^6` cells elsewhere in `G` (the claim's moves, steered on

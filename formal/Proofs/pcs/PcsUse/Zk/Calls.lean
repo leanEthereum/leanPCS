@@ -21,7 +21,7 @@ message and whose permutation costs one (`HashCost`).
 * the verifier's run (`runH_cost`) and the prover's run (`runFromH_cost`, for a script whose
   committed leaves are short, `WordsLe`) within such a budget;
 * the numbers at each valid shape (`ladder_crude`), the commitment and the opening in the layout
-  (`zkCommitH_cost`, `proveStopH_cost`, `zkProveStopH_cost'`), and `honestCalls`.
+  (`zkCommitH_cost`, `proveStopH_cost`, `zkProveStopH_cost'`).
 
 The bounds are generous: heights at most `54`, at most `7` levels, `2^32` scalars on the last
 level.
@@ -291,7 +291,6 @@ theorem buildTreeH_cost (height L : Nat) (word : LeanVM.Protocol.Compile.Word)
         rw [flatMap_toBytes_length]; have := hword i; omega))
   rw [Array.size_range] at h
   exact h
-
 
 
 /-- **The out-of-domain point** costs one call for each of its `n` coordinates. -/
@@ -1313,21 +1312,6 @@ theorem hashCost_zCost : HashCost zCost callH callPi where
     rw [show zCost (.inr (.inl data)) = blocks data.length from shakePad_length data] at h
     exact h
   perm x := Common.isWeightBound_query (spec := ZSpec) zCost (.inr (.inr (.forward x)))
-
-/-- **The honest prover's calls** in the layout: `commit` on at most `zkAttempts` masks and `prove`
-each make at most `2^81` permutation calls, `prove` the stopped opening, a call of SHAKE256-320
-counted by the blocks of its padded message. -/
-theorem honestCalls : HonestCalls where
-  commit n logInvRate hv data masks hm := by
-    refine (zkCommitH_cost hashCost_zCost logInvRate hv data masks).mono ?_
-    have := Nat.mul_le_mul_right (2 ^ 54 * 5 + 64) hm
-    unfold zkAttempts at this
-    omega
-  prove n logInvRate hv committed p := by
-    refine (zkProveStopH_cost' hashCost_zCost hv committed p grindTries).mono ?_
-    unfold grindTries
-    simp only [levelCost, proverCosts, verifierCosts, blocks]
-    norm_num
 
 end LeanPcs.Zk.Masked
 

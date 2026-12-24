@@ -16,8 +16,7 @@ Each world is the environment's choice, then the masks, the game's strategy in t
 and the end (`lazyWorld_eq_strategyWorld`). The strategies of the two tables, cut at the first bad
 history, are fixed-answer equivalent (`gameStrategy_fixedAnswerEquiv`), so the two worlds are
 within the probability that the history of the run turns bad
-(`Common.Interactive.adaptive_equiv_untilBad`), which is the same on the two tables
-(`prEvent_turnsBad_eq`). The step follows from a bound on that probability (`EverBadLe`,
+(`Common.Interactive.adaptive_equiv_untilBad`), which is the same on the two tables. The step follows from a bound on that probability (`EverBadLe`,
 `lazy_close_fake_of`).
 -/
 
@@ -55,24 +54,6 @@ def EverBadLe : Prop :=
   ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
     Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         turnsBad realPick}[b] ≤ ENNReal.ofReal (wordsError Q)
-
-/-- **The history turns bad with the same probability on the two tables**, after each choice of
-the environment. -/
-theorem prEvent_turnsBad_eq (c : EnvChoice × (RomSim × RomCache)) :
-    Pr{let b ← turnsBad realPick c}[b] = Pr{let b ← turnsBad (fun n _ ↦ fakePick n) c}[b] := by
-  by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
-  · have h := Common.Interactive.prEvent_everBad_eq (GBad c.1.logInvRate c.1.data)
-      (gameStrategy_fixedAnswerEquiv hvalid c.1.data) (gameEnv plainBase c.1)
-      (GameState.start c.1.n, c.2)
-    simpa only [turnsBad, hvalid, ↓reduceIte, map_bind, Functor.map_map] using h
-  · simp only [turnsBad, hvalid, ↓reduceIte]
-
-/-- **The history turns bad with the same probability on the two tables**, after any draw of the
-environment's choice: the bound `EverBadLe` can be proved on either table. -/
-theorem prEvent_bind_turnsBad_eq (mx : ProbComp (EnvChoice × (RomSim × RomCache))) :
-    Pr{let b ← mx >>= turnsBad realPick}[b] =
-      Pr{let b ← mx >>= turnsBad (fun n _ ↦ fakePick n)}[b] :=
-  prEvent_bind_congr_of_support _ _ _ fun c _ ↦ prEvent_turnsBad_eq c
 
 /-- After each choice of the environment, the game on the honest table outputs `true` with
 probability at most that on the simulator's plus the probability that the history turns bad. -/

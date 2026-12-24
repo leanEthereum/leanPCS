@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The method is legacy
--- `formal/legacy/UniKeccakSound/UniKeccakSound/IdsNum/Functionals15.lean`'s (`FunctionalsCorrect`), with the
+-- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/IdsNum/Functionals15.lean`'s (`FunctionalsCorrect`), with the
 -- functionals checked against their values at once.
 module
 

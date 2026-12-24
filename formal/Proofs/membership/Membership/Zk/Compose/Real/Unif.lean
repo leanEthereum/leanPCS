@@ -120,9 +120,6 @@ end G
 
 /-! ## `maskedProverWith` is `maskedG` at the deployed index -/
 
-theorem columnsFrom_eq_G (w : Witness) (padding : Array K) :
-    columnsFrom w padding = columnsG deployedIndex (cells deployedIndex.circuit w) padding := rfl
-
 theorem tDataAt_eq_G (st : Statement) (cols : Columns) (alpha : E) :
     tDataAt st cols alpha = tDataAtG deployedIndex st cols alpha := rfl
 

@@ -80,7 +80,7 @@ theorem tailOf_none {w0 w1 wO t0 t1 tO x c sum : E} {o : Option Claims} (hw : ha
 
 /-- A root's scalars are halves. -/
 theorem halvesRoot_ne_none (r : Digest320) : halvesRoot (rootHalves (digestBytes r)) ≠ none := by
-  rw [Membership.Contract.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)]
+  rw [Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)]
   simp
 
 /-- The revealed values' last two are `σ_u(s)`, `σ_v(s)`. -/

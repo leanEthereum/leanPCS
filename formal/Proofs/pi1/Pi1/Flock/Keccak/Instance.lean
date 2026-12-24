@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Instance.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Flock/Instance.lean`: leanVM module style,
 -- imports renamed; the interface instances (`kFlockSoundMain`, `kFlockSoundRec3` and their `err`, `good`,
 -- `nv`, `nSteps` lemmas, over the legacy channel programs) are not ported; the rest unchanged.
 -- Its origin, as the legacy header gave it:
