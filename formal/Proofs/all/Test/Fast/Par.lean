@@ -107,6 +107,20 @@ theorem parMapM_eq {m : Type v → Type w} [Monad m] {α : Type u} {β : Type v}
   rw [parMapM, parMap_eq]
   exact (mapM_eq_mapM_map f xs).symm
 
+/-- `Array.zipWith f a b` by tasks (`parOfFn`). -/
+def parZipWith {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) (a : Array α) (b : Array β) : Array γ :=
+  parOfFn (n := min a.size b.size) fun i ↦
+    f (a[i.val]'(Nat.lt_of_lt_of_le i.isLt (Nat.min_le_left _ _)))
+      (b[i.val]'(Nat.lt_of_lt_of_le i.isLt (Nat.min_le_right _ _)))
+
+theorem parZipWith_eq {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) (a : Array α) (b : Array β) :
+    parZipWith f a b = Array.zipWith f a b := by
+  rw [parZipWith, parOfFn_eq]
+  apply Array.ext
+  · simp
+  · intro i h1 h2
+    simp
+
 /-- `l.map f`, a task an entry, every task started before the first is read. -/
 def parListMap {α : Type u} {β : Type v} (f : α → β) (l : List α) : List β :=
   (l.map fun x ↦ Task.spawn fun _ ↦ f x).map Task.get

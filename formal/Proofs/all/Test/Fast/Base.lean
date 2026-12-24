@@ -32,7 +32,8 @@ leaves and levels, the folds of the sumcheck and the tables of WHIR.
 
 fast_copy_modules Spec holding Spec.Membership.layer LeanVM.Prover.stackCodes LeanVM.Prover.levelCodes
   LeanVM.Prover.foldPairsA LeanVM.Prover.stackTableA LeanVM.Prover.eqTable LeanPcs.Prover.buildTreeM
-  LeanPcs.Prover.levelsM LeanPcs.Prover.commit LeanPcs.Prover.Committed.claimAt
+  LeanPcs.Prover.levelsM LeanPcs.Prover.commit LeanPcs.Prover.Committed.claimAt LeanVM.Prover.glueTablesA
+  LeanVM.Prover.queryTableA LeanVM.Prover.tensorA
 
 namespace Test.Fast
 
@@ -133,6 +134,34 @@ def buildTreeMPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakSt
 @[csimp] theorem buildTreeM_eq : @LeanPcs.Prover.buildTreeM = @buildTreeMPar := by
   funext M _ π height word
   simp only [LeanPcs.Prover.buildTreeM, buildTreeMPar, parMapM_eq]
+
+/-- `glueTablesA`, its sums computed by tasks. -/
+def glueTablesAPar (lam : E) (W : Array E) (Ts : List (Array E)) : Array E :=
+  (Ts.foldl (fun (acc : Array E × E) T ↦
+    let s := acc.2 * lam
+    (parZipWith (fun a b ↦ a + s * b) acc.1 T, s)) (W, 1)).1
+
+@[csimp] theorem glueTablesA_eq : @glueTablesA = @glueTablesAPar := by
+  funext lam W Ts
+  simp only [glueTablesA, glueTablesAPar, parZipWith_eq]
+
+/-- `tensorA`, each step's products computed by tasks. -/
+def tensorAPar (ws : List K) : Array K := ws.foldl (fun v w ↦ v ++ parMap (· * w) v) #[1]
+
+@[csimp] theorem tensorA_eq : @tensorA = @tensorAPar := by
+  funext ws
+  simp only [tensorA, tensorAPar, parMap_eq]
+
+/-- `queryTableA`, its sums computed by tasks. -/
+def queryTableAPar (m : Nat) (queries : List Nat) (queryWeights : List E) : Array E :=
+  (List.zip queryWeights queries).foldl (fun acc wq ↦
+      let t := tensorA ((List.range m).map fun c ↦ hatAt c wq.2)
+      parZipWith (fun a b ↦ a + wq.1 * ofK b) acc t)
+    (Array.replicate (2 ^ m) 0)
+
+@[csimp] theorem queryTableA_eq : @queryTableA = @queryTableAPar := by
+  funext m queries queryWeights
+  simp only [queryTableA, queryTableAPar, parZipWith_eq]
 
 theorem toArray_map_ofK {n : Nat} (v : Vector K n) : (v.toList.map ofK).toArray = v.toArray.map ofK := by
   apply Array.ext'
