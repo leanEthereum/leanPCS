@@ -23,3 +23,4 @@ From the combined claims to the openings:
 * `Batch/End.lean`: **`batchEnd_honest`**: the batch's terminal is zero and its openings are the stacks' multilinear
   extensions at the point, given the weight tables are the weights on the cube (`WeightsOnCube`).
 -/
+public import Pi1.Complete.Core.Batch.Inner
