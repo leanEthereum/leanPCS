@@ -86,9 +86,167 @@ theorem mem_heapRelationsE (shape : Shape) (active weights : List E) (beta : E) 
     · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hr))))
   · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl))))
 
+/-! ## The honest values' fields -/
+
+theorem heapValue_of (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E) (w vals : List E) :
+    (mainRelsE shape publicWords alphas weights beta gamma t w vals).heapValue =
+      (vals.drop (Spec.KeccakVm.tables.map tableReadsE).sum).getD 5 0 := by
+  unfold mainRelsE; dsimp only; split; rfl
+
+theorem constraintValue_of (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E)
+    (w vals : List E) :
+    (mainRelsE shape publicWords alphas weights beta gamma t w vals).constraintValue =
+      (vals.drop (Spec.KeccakVm.tables.map tableReadsE).sum).getD 6 0 := by
+  unfold mainRelsE; dsimp only; split; rfl
+
+section Final
+
+variable (trace : Trace) (program : Spec.KeccakVm.Program) (c beta gamma t : E) (heap : Array E)
+
+/-- The honest `C2` from the heap. -/
+abbrev c2At : C2Data := c2Data trace program (qflockOf trace) (busSquares c 4) beta gamma heap
+
+/-- `mainRelsE` on the honest values. -/
+def mOf : MainRels :=
+  mainRelsE trace.shape (publicWords trace.publicInput) (busSquares c 4) (UniStatement.eqKernel (busSquares c 4)).toList
+    beta gamma t (digitsAt trace.shape t)
+    (valuesAt trace (c1Of trace) (setupOf trace program) (c2At trace program c beta gamma heap) (busSquares c 4) beta t)
+
+/-- The active rows' vanishing values at `t`. -/
+def activeOf : List E :=
+  ((countBitsE trace.shape.heights (countsE trace.shape)).zip trace.shape.heights).map fun (bs, r) ↦
+    activeVanishingFromBitsE (digitsAt trace.shape t) bs r
+
+theorem honestRelations_eq :
+    honestRelations trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta gamma t =
+      (heapRelationsE trace.shape (activeOf trace t) (UniStatement.eqKernel (busSquares c 4)).toList beta
+        (digitsAt trace.shape t) (mOf trace program c beta gamma t heap)
+        (mOf trace program c beta gamma t heap).relations).1.toList := rfl
+
+theorem seven_eq_drop (hR : readsAgree = true) :
+    ((valuesAt trace (c1Of trace) (setupOf trace program) (c2At trace program c beta gamma heap) (busSquares c 4)
+      beta t).drop (Spec.KeccakVm.tables.map tableReadsE).sum) =
+      seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t := by
+  rw [drop_valuesAt hR, seven, digitsAt_eq]
+
+end Final
+
+/-! ## The pieces -/
+
+/-- **What `RelationsAtT` still takes**: R2's evaluated checks (`flushesAgree`, `readsAgree`), facts of the shapes in
+scope, every quotient fitting (R3's `Q_W`, R5's tree and leaves), the constraint relation at `t` (the constraint
+quotient's fold), and each used block's relation at `t` (R5's leaf quotients with the leaf identity at `t`). -/
+structure Pieces : Prop where
+  flushes : flushesAgree = true
+  reads : readsAgree = true
+  shapes : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes),
+    TraceFacts trace program publicInput →
+    trace.shape.logMemory ≤ trace.shape.logBytecode + 4 ∧ trace.shape.logBytecode ≤ tDigits trace.shape ∧
+      2 ≤ trace.shape.heap.h ∧ trace.shape.heap.h ≤ 30 ∧
+      ∀ b ∈ trace.shape.heap.blocks, 2 ^ b.r ∣ b.position ∧ b.r ≤ trace.shape.heap.h
+  fits : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (c beta gamma : E)
+    (heap : Array E), TraceFacts trace program publicInput →
+    HeapFacts trace program (eqTableE (busSquares c 4)) beta heap →
+    c2Fits trace program (qflockOf trace) (busSquares c 4) beta gamma heap = true
+  constraint : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (c beta gamma t : E)
+    (heap : Array E), TraceFacts trace program publicInput → ¬ BadBeta trace program (busSquares c 4) beta →
+    HeapFacts trace program (eqTableE (busSquares c 4)) beta heap →
+    RelationHolds (hst trace program (c2At trace program c beta gamma heap))
+      (constraintRelationE trace.shape (mOf trace program c beta gamma t heap).parts (publicWords trace.publicInput)
+        gamma t (digitsAt trace.shape t)
+        ((seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 6 0))
+  used : ∀ (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (c beta gamma t : E)
+    (heap : Array E), TraceFacts trace program publicInput → ¬ BadBeta trace program (busSquares c 4) beta →
+    HeapFacts trace program (eqTableE (busSquares c 4)) beta heap →
+    ∀ bi ∈ trace.shape.heap.blocks.zipIdx, bi.1.leaves ≠ .unused →
+      RelationHolds (hst trace program (c2At trace program c beta gamma heap))
+        (blockRel trace.shape.heap.h (activeOf trace t) (digitsAt trace.shape t)
+          (mOf trace program c beta gamma t heap) bi)
+
+theorem length_busSquares (c : E) (n : Nat) : (busSquares c n).length = n := by simp [busSquares]
+
+/-- **`RelationsAtT` from its pieces.** -/
+theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
+  intro trace program publicInput hF c beta gamma t hb _hT
+  obtain ⟨hlm, hlb, hh2, hh30, hblk⟩ := P.shapes trace program publicInput hF
+  obtain ⟨heap, hheap, hroot, hH⟩ := heapOf_check trace program publicInput hF (busSquares c 4) beta hb
+  refine ⟨c2At trace program c beta gamma heap,
+    c2Of_eq trace program _ _ beta gamma hheap hroot (P.fits trace program publicInput c beta gamma heap hF hH), ?_⟩
+  intro r hr
+  rw [honestRelations_eq] at hr
+  have hlen : (digitsAt trace.shape t).length = tDigits trace.shape := by
+    unfold digitsAt tDigits; rw [length_digitsE]
+  have hdig : ∀ l < trace.shape.heap.h, (digitsAt trace.shape t).getD l 0 = QuotientSecurity.sq^[l] t :=
+    fun l hl ↦ getD_digitsE t (by unfold tDigits at hlen; omega)
+  have hheapV : (mOf trace program c beta gamma t heap).heapValue =
+      (nov 0 trace.shape.heap.h (heapCoeff trace heap)).eval t := by
+    unfold mOf
+    rw [heapValue_of, seven_eq_drop trace program c beta gamma t heap P.reads, seven, sevenOf_getD5,
+      ← c2_column]
+    exact heap_read trace program _ _ beta gamma heap _ t hdig
+  rcases mem_heapRelationsE _ _ _ _ _ _ _ r (Array.mem_toList_iff.mp hr) with h | h | h | h | ⟨bi, hbi, rfl⟩ | h
+  · -- `mainRelsE`'s relations
+    rcases mainRels_holds' trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta gamma t
+      P.flushes (length_busSquares c 4) hlm (by rw [hlen]; exact hlb) r h with h' | h'
+    · exact h'
+    · rw [h']
+      exact P.constraint trace program publicInput c beta gamma t heap hF hb hH
+  · -- the heap's value
+    rw [h]
+    have hv : (mOf trace program c beta gamma t heap).heapValue =
+        (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 5 0 := by
+      unfold mOf
+      rw [heapValue_of, seven_eq_drop trace program c beta gamma t heap P.reads]
+    rw [hv]
+    exact heapValue_rel trace program _ (busSquares c 4) beta t
+  · -- the tree
+    rw [h]
+    exact tree_rel' trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH hh2 hh30 t _ hheapV
+  · -- the root
+    rw [h]
+    have hW : (UniStatement.eqKernel (busSquares c 4)).toList = (eqTableE (busSquares c 4)).toList := by
+      rw [uniEqKernel_eq]
+    have e1 : beta + (UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
+        (UniStatement.eqKernel (busSquares c 4)).toList[1]! + (UniStatement.eqKernel (busSquares c 4)).toList[2]! =
+        statePrint (eqTableE (busSquares c 4)) beta 1 := by
+      rw [hW, getElem!_toList, getElem!_toList, getElem!_toList, statePrint, mul_one]
+    have e2 : beta + (UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
+        (UniStatement.eqKernel (busSquares c 4)).toList[1]! * gpow (2 ^ trace.shape.logBytecode - 1) +
+        (UniStatement.eqKernel (busSquares c 4)).toList[2]! =
+        statePrint (eqTableE (busSquares c 4)) beta (gpow (2 ^ trace.shape.logBytecode - 1)) := by
+      rw [hW, getElem!_toList, getElem!_toList, getElem!_toList, statePrint]
+    rw [e1, e2]
+    exact root_rel trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH (by omega) hb
+  · -- a block's relation
+    obtain ⟨b, i⟩ := bi
+    have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
+    by_cases hu : b.leaves = .unused
+    · have hrel : blockRel trace.shape.heap.h (activeOf trace t) (digitsAt trace.shape t)
+          (mOf trace program c beta gamma t heap) (b, i) =
+          ⟨[term .heap (mixedAt trace.shape.heap.h b.r b.position (digitsAt trace.shape t)) 1], 1⟩ := by
+        unfold blockRel heapBlockStepE mixedAt
+        simp [hu]
+      rw [hrel]
+      obtain ⟨hal, hr⟩ := hblk b hbm
+      exact unused_rel trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH (by omega) hbm hu hal hr t
+        fun l hl ↦ by rw [list_getElem!_eq]; exact hdig l (by omega)
+    · exact P.used trace program publicInput c beta gamma t heap hF hb hH (b, i) hbi hu
+  · -- the constraint chunks
+    rw [h]
+    have hv : (mOf trace program c beta gamma t heap).constraintValue =
+        (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 6 0 := by
+      unfold mOf
+      rw [constraintValue_of, seven_eq_drop trace program c beta gamma t heap P.reads]
+    rw [hv]
+    refine constraintChunks_rel trace program _ (busSquares c 4) beta t ?_
+    simp only [c2At, c2Data, c2ConstraintChunks, c2Constraint, sumParts]
+
 end Pi1.Complete.Core.Assemble
 
 end
+
+/-- info: 'Pi1.Complete.Core.Assemble.relationsAtT_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.relationsAtT_of
 
 /-- info: 'Pi1.Complete.Core.Assemble.mem_heapRelationsE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Assemble.mem_heapRelationsE
