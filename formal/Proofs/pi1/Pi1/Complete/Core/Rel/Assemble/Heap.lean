@@ -91,6 +91,36 @@ theorem tree_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) {N :
     (by rw [c2_column]; rw [read_tree1])
     hval hq hexact
 
+/-- **The heap's tree relation holds at every `t`** on the honest heap (`HeapFacts`), the tree quotient exact by
+`Quot.treeQuotient_honest`, at heap heights `2 … 30`. -/
+theorem tree_rel' (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh2 : 2 ≤ trace.shape.heap.h)
+    (hh30 : trace.shape.heap.h ≤ 30) (t heapValue : E)
+    (hval : heapValue = (nov 0 trace.shape.heap.h (heapCoeff trace heap)).eval t) :
+    let n := max trace.shape.heap.h (trace.shape.constraintVars + 4) + 2
+    let w := digitsE t n
+    let h := trace.shape.heap.h
+    let atT := w.take h
+    let atS := (w.drop 1).take h
+    let atNext := atT.set 0 (atT[0]! + 1)
+    RelationHolds (stOf trace program z alphas beta gamma heap)
+      ⟨[term .heap atS w[1]!, term .heap atNext (w[1]! * heapValue),
+        term (.treeQuotient 0) atT w[h]!, term (.treeQuotient 1) [] (w[h]! * w[h]!)], 0⟩ := by
+  obtain ⟨q, hq0, hN, hnov, -, -⟩ := treeQuotient_honest hF hh2 hh30
+  have hget : ∀ a, (c2Tree trace heap).novel.getD a 0 = q a := fun a ↦ by
+    unfold c2Tree c2HeapNovel
+    rw [hnov, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
+    split_ifs with ha
+    · rfl
+    · exact (hq0 a (by omega)).symm
+  have hB : Spec.Membership.basisSize = 36 := rfl
+  refine tree_rel trace program z alphas beta gamma heap hF (N := Spec.Membership.basisSize) (by omega) t heapValue
+    hval (fun a ha ↦ by rw [hget]; exact hq0 a ha) ?_
+  have hc : nov 0 Spec.Membership.basisSize (fun a ↦ (c2Tree trace heap).novel.getD a 0) =
+      nov 0 Spec.Membership.basisSize q := nov_congr 0 _ fun a _ ↦ hget a
+  rw [hc, ← hN]
+  unfold treeNumerator treeNum heapPoly heapCoeff c2HeapNovel
+  ring
+
 /-- `ω_1 = 1`. -/
 theorem point_one : Spec.Membership.point 1 = 1 := by
   have := Pi1.Complete.Core.Quot.point_odd 0
@@ -164,6 +194,9 @@ end
 
 /-- info: 'Pi1.Complete.Core.Assemble.tree_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Assemble.tree_rel
+
+/-- info: 'Pi1.Complete.Core.Assemble.tree_rel'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.tree_rel'
 
 /-- info: 'Pi1.Complete.Core.Assemble.root_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Assemble.root_rel
