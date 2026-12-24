@@ -214,7 +214,7 @@ theorem blockFinish_head {spec : VerifierSpec} {head : Head} {theta : E} {tl : B
   unfold blockFinish at h
   obtain ⟨q, -, hq⟩ := Option.map_eq_some_iff.mp h
   subst hq
-  generalize stackVars _ = sv
+  generalize stackVars spec.logN = sv
   obtain ⟨_, _, _⟩ := sv
   exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
@@ -223,6 +223,7 @@ theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} 
     red.hashes = head.hashes ∧ red.witnessRoot = head.witnessRoot ∧ red.witnessOod = head.witnessOod ∧
       red.quotientRoot = head.quotientRoot ∧ red.quotientOod = head.quotientOod := by
   unfold blockTail at h
+  dsimp only at h
   split at h
   · cases h
   · exact blockFinish_head h

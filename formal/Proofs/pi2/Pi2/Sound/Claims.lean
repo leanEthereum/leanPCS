@@ -89,6 +89,7 @@ theorem blockTail_lengths {spec : VerifierSpec} {head : Head} {c : List E} {x : 
     (h16 : 16 ≤ spec.logN) :
     red.witness.1.length = spec.logN ∧ red.setup.1.length = spec.logN ∧ red.quotient.1.length = spec.logN + 4 := by
   unfold blockTail at h
+  dsimp only at h
   split at h
   · cases h
   unfold blockFinish at h

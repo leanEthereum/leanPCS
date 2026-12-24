@@ -198,8 +198,8 @@ open Classical in
 theorem card_x (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst) (t : E) (c : List E) :
     (univ.filter (badSets.x inst scalars W α γ Q t c)).card ≤ 2 ^ 10 := by
   by_cases hne : cubicOf c ≠ cubicTrue inst W scalars α γ t
-  · refine (card_le_card fun x hx ↦ ?_).trans ((card_eval_eq_le (cubicOf_natDegree c) blockPoly_natDegree hne).trans
-      (by norm_num))
+  · refine (card_le_card fun x hx ↦ ?_).trans
+      ((card_eval_eq_le (cubicOf_natDegree c) (blockPoly_natDegree _ _ _) hne).trans (by norm_num))
     exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hx).2.2.2⟩
   · rw [filter_false_of_mem fun x _ h ↦ hne h.2.1]; exact Nat.zero_le _
 

@@ -154,7 +154,7 @@ theorem reduceBlock_script (spec : VerifierSpec) (hr : spec.reads = [.hash, .has
     (do let r ← reduceAnyWith π spec statement; (finish : ChanM m Unit); pure r) =
       script π blockBlocks [] (coreBlock spec statement) := by
   unfold reduceAnyWith
-  simp only [hr, hf, reduceBlockWith_eq, hl, nextScalars_eq, replicate_four, replicate_sixteen, replicate_sixteen']
+  simp only [hr, hf, reduceBlockWith_eq, hl, nextScalars_eq, replicate_four, replicate_sixteen]
   simp only [readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, bind_assoc, pure_bind,
     map_eq_bind_pure_comp, Function.comp_apply, liftOpt_finish]
   simp only [script, runBlocks, block, takes, blockBlocks, headBlocks, List.cons_append, List.nil_append,

@@ -41,10 +41,11 @@ theorem groupsOf_role (c : Circuit) (h : 5 ≤ c.logRow) : ∀ g ∈ groupsOf c,
     unfold groupStep at hg
     simp only [ge_iff_le, h, ↓reduceIte] at hg
     split at hg
-    · rw [Array.toList_modify] at hg
+    · rename_i i _
+      rw [Array.toList_modify] at hg
       rcases mem_modify_of hg with hg' | ⟨hi, rfl⟩
       · exact hgs g hg'
-      · exact hgs _ (List.getElem_mem hi)
+      · exact hgs gs.toList[i] (List.getElem_mem hi)
     · rw [Array.toList_push, List.mem_append, List.mem_singleton] at hg
       rcases hg with hg' | rfl
       · exact hgs g hg'
@@ -146,9 +147,12 @@ theorem block_witness_claim {n m r : ℕ} (hn : n = m) (hr1 : 1 ≤ r) (hr : r �
   rw [witnessByValues_fst, hset, ← List.singleton_append, ← List.append_assoc,
     witness_claim_mle hn hr hm W _ (by simp) t, mleAt_succ, foldAt_eq_mleAt]
   have hz : ∀ l < s, (((List.range s).map fun l ↦ rho ^ (2 ^ l)) ++ [v]).getD l 0 = rho ^ (2 ^ l) :=
-    fun l hl ↦ by simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hl : l < _), hl]
+    fun l hl ↦ by
+      rw [List.getD_append _ _ _ _ (by simpa using hl)]
+      simp [List.getD_eq_getElem?_getD, hl]
   have hzs : (((List.range s).map fun l ↦ rho ^ (2 ^ l)) ++ [v]).getD s 0 = v := by
-    simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+    rw [List.getD_append_right _ _ _ _ (by simp)]
+    simp
   simp only [hzs]
   rw [mleAt_congr_x s _ hz]
   refine mleAt_congr s (fun j _ ↦ ?_) _
@@ -246,7 +250,7 @@ theorem block_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow)
   have hvs : v.size = 2 ^ spec.logRow := by simp [hv]; rfl
   have hcv : ∀ y < 2 ^ spec.logRow,
       at! v y = mleAt spec.logRow a (fun l ↦ at! (digits head.t spec.logN) l + omega (y >>> l)) :=
-    fun y hy ↦ by rw [hv, at!_map_range _ _ hy]; rfl
+    fun y hy ↦ by rw [hv, at!_map_range (2 ^ r) _ hy]; rfl
   have hplan : PlanDiag spec (atT spec head'.scalars.toArray head'.alpha head'.gamma head'.t).gammas :=
     planDiag_of inst.circuit head.gamma hf.groupsInRow
   have hΘ' := block_theta hd hrole hr1 head' a sigma hplan v hvs hcv c hP x

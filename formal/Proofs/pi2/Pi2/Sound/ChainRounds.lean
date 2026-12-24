@@ -257,7 +257,7 @@ theorem roundBad_take {fold : Fold} {bad : BadSets} {inst : Instance} {statement
       interval_cases i
       · have h : 344 ≤ e := he
         simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e), h0, h1, h2,
-          coeffsOf_take h]
+          coeffsOf_take h, Nat.zero_ne_one, false_and, or_false]
       · have h : 728 ≤ e := he
         have h3 := chOf_take (sts := sts) (by omega : 3 < 4)
         simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e), h0, h1, h2, h3,
