@@ -691,7 +691,7 @@ end
 /-- info: 'Pi1.Complete.Core.QuotHonest.copy_row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.copy_row
 
-/-- info: 'Pi1.Complete.Core.QuotHonest.deployed_shape_facts' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Pi1.Complete.Core.QuotHonest.deployed_shape_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.deployed_shape_facts
 
 /-- info: 'Pi1.Complete.Core.QuotHonest.constraint_exact_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/

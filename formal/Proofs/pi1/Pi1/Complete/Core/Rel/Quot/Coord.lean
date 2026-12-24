@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Quot.Basic
+public import Pi1.Ids.FunctionalsData
 
 /-!
 # The coordinates `y(x)`
@@ -153,11 +154,6 @@ def coordOK (r : ℕ) : Bool :=
     (((Spec.Pi1.coordinateFunctionals r).getD l #[]).toList.zip ((List.range r).map
       (Spec.Pi1.frobK (betaAt j)))).foldl (fun acc (p : K × K) ↦ acc + p.1 * p.2) 0 == if l = j then 1 else 0
 
-set_option maxHeartbeats 0 in
-theorem coordOK_11 : coordOK 11 = true := by decide +kernel
-set_option maxHeartbeats 0 in
-theorem coordOK_15 : coordOK 15 = true := by decide +kernel
-
 theorem frobK_eq : ∀ (m : ℕ) (x : K), Spec.Pi1.frobK x m = x ^ (2 ^ m)
   | 0, x => by simp [Spec.Pi1.frobK]
   | m + 1, x => by
@@ -187,6 +183,46 @@ theorem coordOK_sum (row : Array K) (r : ℕ) (x : K) :
 
 theorem size_coordinateFunctionals (r : ℕ) : (Spec.Pi1.coordinateFunctionals r).size = r := by
   unfold Spec.Pi1.coordinateFunctionals; simp
+
+/-- A sum over `range n` is the sum of the list of its terms. -/
+theorem sum_range_eq_list {M : Type*} [AddCommMonoid M] (f : ℕ → M) :
+    ∀ n, ∑ m ∈ range n, f m = ((List.range n).map f).sum
+  | 0 => rfl
+  | n + 1 => by
+    rw [Finset.sum_range_succ, List.range_succ, List.map_append, List.sum_append, sum_range_eq_list f n]
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
+
+/-- `Pi1.Ids.cfCheck`'s sum is `ycoord`, on a row of `r` words. -/
+theorem cfCheck_sum (row : Array K) (r : ℕ) (x : K) (hrow : row.size = r) :
+    ((List.range r).map fun m ↦ row.getD m 0 * Spec.Pi1.frobK x m).sum = ycoord row r x := by
+  unfold ycoord
+  rw [hrow, Nat.min_self, sum_range_eq_list]
+  exact congrArg List.sum (List.map_congr_left fun m _ ↦ by rw [frobK_eq])
+
+theorem size_getD_coordinateFunctionals {r l : ℕ} (hl : l < r) :
+    ((Spec.Pi1.coordinateFunctionals r).getD l #[]).size = r := by
+  unfold Spec.Pi1.coordinateFunctionals
+  simp [hl]
+
+/-- **`coordOK` from the functionals' check** (`Pi1.Ids.cfCheck`, on `π1`'s basis), where the two bases agree. -/
+theorem coordOK_of_cfCheck {r : ℕ} (h : Pi1.Ids.cfCheck r (Spec.Pi1.coordinateFunctionals r) = true)
+    (hb : ∀ j < r, betaAt j = Spec.Pi1.beta.getD j 0) : coordOK r = true := by
+  unfold coordOK
+  unfold Pi1.Ids.cfCheck at h
+  simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at h ⊢
+  intro l hl j hj
+  rw [coordOK_sum, ← h l hl j hj, hb j hj, cfCheck_sum _ _ _ (size_getD_coordinateFunctionals hl)]
+
+/-- Membership's Cantor basis is π1's, on the first `15` vectors (by kernel evaluation). -/
+theorem betaAt_eq_beta : ∀ j < 15, betaAt j = Spec.Pi1.beta.getD j 0 := by decide +kernel
+
+/-- **`coordOK 11`**, from the functionals' check the kernel made once (`Pi1.Ids.cfCheck11`). -/
+theorem coordOK_11 : coordOK 11 = true :=
+  coordOK_of_cfCheck (by rw [Pi1.Ids.cf11_eq]; exact Pi1.Ids.cfCheck11) fun j hj ↦ betaAt_eq_beta j (by omega)
+
+/-- **`coordOK 15`**, from the functionals' check the kernel made once (`Pi1.Ids.cfCheck15`). -/
+theorem coordOK_15 : coordOK 15 = true :=
+  coordOK_of_cfCheck (by rw [Pi1.Ids.cf15_eq]; exact Pi1.Ids.cfCheck15) betaAt_eq_beta
 
 /-- **`y_l(ω_i)` is bit `l` of `i`** for `i < 2^r`, `l < r`, at an `r` the kernel checked. -/
 theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {i : ℕ} (hi : i < 2 ^ r) {l : ℕ}
@@ -239,8 +275,8 @@ end
 /-- info: 'Pi1.Complete.Core.Quot.ycoord_add' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Quot.ycoord_add
 
-/-- info: 'Pi1.Complete.Core.Quot.coordOK_11' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Pi1.Complete.Core.Quot.coordOK_11' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Quot.coordOK_11
 
-/-- info: 'Pi1.Complete.Core.Quot.coordOK_15' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Pi1.Complete.Core.Quot.coordOK_15' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.Quot.coordOK_15
