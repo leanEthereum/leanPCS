@@ -34,6 +34,7 @@ theorem rest_after (zs : List E) (c : KeccakChannel) (n : Nat) (st : Bytes) :
 
 variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Rpm.Log)
 
+/-- A traced run's messages carry the stream cut into the rounds' chunks. -/
 theorem trace_chunks : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
       xs.map (fun p ↦ p.1.drop 32) = chunksFrom L done.length rs (rest c) ∧

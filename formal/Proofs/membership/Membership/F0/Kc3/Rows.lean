@@ -25,6 +25,7 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membe
 /-- The public words' wires (`public_words`). -/
 def pw : List (List Src) := publicWordWires qr.1.1 qr.1.2
 
+/-- Each public word has `64` wires. -/
 theorem pw_length : ∀ bits ∈ pw, bits.length = 64 := by
   intro bits h
   unfold pw publicWordWires at h
@@ -32,6 +33,7 @@ theorem pw_length : ∀ bits ∈ pw, bits.length = 64 := by
   obtain ⟨J, _, rfl⟩ := h
   simp [wordBits]
 
+/-- There are `8` public words. -/
 theorem pw_len : pw.length = 8 := by simp [pw, publicWordWires, publicWords]
 
 /-- The anchors' sources: the packed words, then the constants `0`, `1`, `3`. -/
@@ -49,10 +51,12 @@ def closedRow (r : ℕ) : Row :=
   else if r < qr.2.rows.size then qr.2.rows.getD r idle
   else (packAll pw qr.2.rows.size).getD (r - qr.2.rows.size) idle
 
+/-- `membershipT 22` is `finishT` of the public words and the builder's run. -/
 theorem membership_eq : membershipT 22 = finishT 22 pw qr.2 := by
   rw [pw, qr_def]
   rfl
 
+/-- Packing the public words appends `packAll` and returns each word's last row. -/
 theorem run_pw : qrun (pw.mapM packWord) qr.2 =
     ((List.range 8).map (fun J ↦ .row (qr.2.rows.size + 63 * J + 62)),
       ⟨qr.2.rows ++ (packAll pw qr.2.rows.size).toArray, qr.2.inputs⟩) := by
@@ -95,19 +99,24 @@ theorem rows_getD (r : ℕ) (hr : r < 2 ^ 22) : (membershipT 22).rows.getD r idl
     · rw [ite_eq_right hR, ite_eq_right hR]
       exact append_getD_rows _ _ _
 
+/-- `membershipT 22` has `2^22` rows. -/
 theorem rows_size : (membershipT 22).rows.size = 2 ^ 22 := by
   rw [membership_eq, finish_rows_size]
 
+/-- The circuit's `sigma` is the wiring of its rows. -/
 theorem sigma_eq : (membershipT 22).sigma = wiring 22 (membershipT 22).rows := by
   rw [membership_eq, finish_sigma]
 
+/-- The circuit's inputs are the builder's. -/
 theorem inputs_eq : (membershipT 22).inputs = qr.2.inputs := by
   rw [membership_eq, finish_inputs, run_pw]
 
 /-! ## The builder's rows, read back -/
 
+/-- There are at least `11` built rows. -/
 theorem S_ge : 11 ≤ qr.2.rows.size := by rw [← bTr_size]; exact builder_facts.1.size
 
+/-- There are at most `4002123` built rows. -/
 theorem S_le : qr.2.rows.size ≤ 4002123 := by
   rw [← bTr_size]; exact builder_facts.2.1.trans (le_of_eq Kc3Circuit.buildRows_eq)
 

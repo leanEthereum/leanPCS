@@ -25,6 +25,7 @@ open LeanVM.Parameters Finset KeccakFlock.Terminal UniStatement
 /-- A word's eq weight from its lane, kind and round fields' tables. -/
 def wordW (lAt rAt : ℕ → E) (k5 : E) (w : ℕ) : E := lAt (w % 32) * kindW k5 (w / 32 % 2) * rAt (w / 64)
 
+/-- `2 = 0` in `E`. -/
 theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
 
 /-! ## Sums of the transcription -/
@@ -33,9 +34,11 @@ theorem esum_map_range' (f : ℕ → E) (a n : ℕ) : esum ((List.range' a n).ma
   rw [List.range'_eq_map_range, List.map_map, esum_map_range]
   rfl
 
+/-- `sumRange a b f` is the sum of `f` from `a` to `b`. -/
 theorem sumRange_eq (a b : ℕ) (f : ℕ → E) : sumRange a b f = ∑ i ∈ range (b - a), f (a + i) := by
   rw [sumRange, esum_map_range']
 
+/-- `colSum f x` is the sum of `f` over the five lanes of column `x`. -/
 theorem colSum_eq (f : ℕ → E) (x : ℕ) : colSum f x = ∑ y ∈ range 5, f (x + 5 * y) := by
   rw [colSum, esum_map_range]
 
@@ -46,6 +49,7 @@ theorem grouped_eq (w x : ℕ → E) : grouped 25 w x = ∑ q ∈ range 25, w (q
   norm_num [Finset.sum_range_succ]
   ring
 
+/-- `esum` over a filtered list is `esum` with zero at the dropped entries. -/
 theorem esum_filter (l : List ℕ) (p : ℕ → Bool) (g : ℕ → E) :
     esum ((l.filter p).map g) = esum (l.map fun x ↦ if p x then g x else 0) := by
   rw [esum_eq, esum_eq]
@@ -107,25 +111,30 @@ section Words
 
 variable (lAt rAt : ℕ → E) (k5 : E)
 
+/-- The word weight of a port word is `portW`. -/
 theorem wordW_port {q r : ℕ} (hr : r < 4) : wordW lAt rAt k5 (4 * q + r) = portW lAt rAt k5 q r := by
   unfold wordW portW groupW laneOf
   rw [show (4 * q + r) / 32 % 2 = q / 8 % 2 by omega, show (4 * q + r) / 64 = q / 8 / 2 by omega]
   ring
 
+/-- The word weight of a `t` word factors by lane, kind `0` and round field `j + 2`. -/
 theorem wordW_t {j l : ℕ} (hl : l < 32) : wordW lAt rAt k5 (tWord j l) = lAt l * kindW k5 0 * rAt (j + 2) := by
   unfold wordW tWord
   rw [show (64 * (j + 2) + l) % 32 = l by omega, show (64 * (j + 2) + l) / 32 % 2 = 0 by omega,
     show (64 * (j + 2) + l) / 64 = j + 2 by omega]
 
+/-- The word weight of an `A` word factors by lane, kind `1` and round field `j + 2`. -/
 theorem wordW_a {j l : ℕ} (hl : l < 32) : wordW lAt rAt k5 (aWord j l) = lAt l * kindW k5 1 * rAt (j + 2) := by
   unfold wordW aWord
   rw [show (64 * (j + 2) + 32 + l) % 32 = l by omega, show (64 * (j + 2) + 32 + l) / 32 % 2 = 1 by omega,
     show (64 * (j + 2) + 32 + l) / 64 = j + 2 by omega]
 
+/-- The state after round `j < 23` is in the `A` words of round `j`. -/
 theorem stWord_succ {j l : ℕ} (hj : j < 23) : stWord (j + 1) l = aWord j l := by
   unfold stWord
   rw [ite_eq_right (by omega), ite_eq_right (by omega), Nat.add_sub_cancel]
 
+/-- The state after the last round is in the output port words `4 l`. -/
 theorem stWord_24 (l : ℕ) : stWord 24 l = 4 * l + 0 := rfl
 
 theorem stWord_0 (l : ℕ) : stWord 0 l = 4 * l + 2 := rfl

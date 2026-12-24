@@ -67,9 +67,11 @@ noncomputable def goodError : ℝ := (ZkLayout.goodError : ℝ)
 /-- `ZkLayout.leafError`, as a real number. -/
 noncomputable def leafError : ℝ := (ZkLayout.leafError : ℝ)
 
+/-- `goodError` is nonnegative. -/
 theorem goodError_nonneg : 0 ≤ goodError := by
   unfold goodError; exact_mod_cast ZkLayout.goodError_nonneg
 
+/-- `leafError` is nonnegative. -/
 theorem leafError_nonneg : 0 ≤ leafError := by
   unfold leafError; exact_mod_cast ZkLayout.leafError_nonneg
 

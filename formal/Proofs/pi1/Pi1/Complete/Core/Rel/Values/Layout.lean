@@ -99,6 +99,7 @@ def limbValue (layout : StackLayout) (words : Array K) (column : Column) (w : Li
   | some (_, vars, offset) => mleB (words.extract offset (offset + 2 ^ vars)) w
   | none => 0
 
+/-- `mleLimbs` is the three limbs' values in the basis of `E`. -/
 theorem mleLimbs_eq (layout : StackLayout) (words : Array K) (column : Column) (w : List E) :
     mleLimbs layout words column w = limbValue layout words column w 0 +
       ⟨0, 1, 0⟩ * limbValue layout words column w 1 + ⟨0, 0, 1⟩ * limbValue layout words column w 2 := rfl
@@ -120,6 +121,7 @@ theorem mleLimbs_take (layout : StackLayout) (words : Array K) (column : Column)
   rw [mleLimbs_eq, mleLimbs_eq, limbValue_take layout words column w h, limbValue_take layout words column w h,
     limbValue_take layout words column w h]
 
+/-- A limb the column lacks has value `0`. -/
 theorem limbValue_none (layout : StackLayout) (words : Array K) (column : Column) (w : List E) (l : Nat)
     (h : (layout.limbs column).find? (·.1 == l) = none) : limbValue layout words column w l = 0 := by
   unfold limbValue
@@ -147,6 +149,7 @@ theorem mleLimbs_kColumn (layout : StackLayout) (words : Array K) (column : Colu
 
 /-! ## The columns the values at `t` read -/
 
+/-- A table column of `C1` has its table's height and an index below the width. -/
 theorem c1_table {s : Shape} {op c v : Nat} {e : Bool} (h : (Column.table op c, v, e) ∈ c1Columns s) :
     v = s.heights.getD op 0 ∧ e = false ∧ ∃ t ∈ tables, t.opcode = op ∧ c < t.width := by
   unfold c1Columns at h
@@ -161,6 +164,7 @@ theorem c1_table {s : Shape} {op c v : Nat} {e : Bool} (h : (Column.table op c, 
   · simp at h
   · simp at h
 
+/-- A memory column of `C1` has `logMemory` variables. -/
 theorem c1_memory {s : Shape} {k v : Nat} {e : Bool} (h : (Column.memory k, v, e) ∈ c1Columns s) :
     v = s.logMemory ∧ e = false := by
   unfold c1Columns at h
@@ -172,6 +176,7 @@ theorem c1_memory {s : Shape} {k v : Nat} {e : Bool} (h : (Column.memory k, v, e
     exact ⟨h.2.1.symm, h.2.2.symm⟩
   · simp at h
 
+/-- `bytecodeFinal` in `C1` has `logBytecode` variables. -/
 theorem c1_bytecodeFinal {s : Shape} {v : Nat} {e : Bool} (h : (Column.bytecodeFinal, v, e) ∈ c1Columns s) :
     v = s.logBytecode ∧ e = false := by
   unfold c1Columns at h
@@ -183,6 +188,7 @@ theorem c1_bytecodeFinal {s : Shape} {v : Nat} {e : Bool} (h : (Column.bytecodeF
   · simp only [Prod.mk.injEq, true_and] at h
     exact ⟨h.1, h.2⟩
 
+/-- The setup's `address` column has `logMemory` variables. -/
 theorem setup_address {s : Shape} {v : Nat} {e : Bool} (h : (Column.address, v, e) ∈ setupColumns s) :
     v = s.logMemory ∧ e = false := by
   unfold setupColumns at h
@@ -192,6 +198,7 @@ theorem setup_address {s : Shape} {v : Nat} {e : Bool} (h : (Column.address, v, 
   · simp only [Prod.mk.injEq, true_and] at h
     exact h
 
+/-- The heap column of `C2` has `h` variables. -/
 theorem c2_heap {h : Nat} {cc : List Nat} {lc : List (Nat × List Nat)} {v : Nat} {e : Bool}
     (hm : (Column.heap, v, e) ∈ c2Columns h cc lc) : v = h := by
   unfold c2Columns at hm
@@ -201,6 +208,7 @@ theorem c2_heap {h : Nat} {cc : List Nat} {lc : List (Nat × List Nat)} {v : Nat
     exact hm.1
   all_goals simp at hm
 
+/-- Constraint quotient chunk `c` of `C2` has `cc[c]` variables. -/
 theorem c2_constraintQuotient {h : Nat} {cc : List Nat} {lc : List (Nat × List Nat)} {c v : Nat} {e : Bool}
     (hm : (Column.constraintQuotient c, v, e) ∈ c2Columns h cc lc) : cc[c]? = some v := by
   unfold c2Columns at hm

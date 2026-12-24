@@ -14,7 +14,6 @@ over those nodes at `z` (`lagrange_eval`), the code's `lagrangeWeights 8 z` (`la
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.Skip
 

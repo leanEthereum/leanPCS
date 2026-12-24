@@ -155,6 +155,7 @@ theorem blockFinish_setup {spec : VerifierSpec} {head : Head} {theta : E} {tl : 
   obtain ⟨q, _, rfl⟩ := Option.map_eq_some_iff.mp h
   rfl
 
+/-- An accepting `blockFinish` had nonzero `t`, denominator and `c_h`. -/
 theorem blockFinish_ne_zero {spec : VerifierSpec} {head : Head} {theta : E} {tl : BlockTail} {x : E}
     {b : Array E} {rho sigma : E} {red : Reduced} (h : blockFinish spec head theta tl x b rho sigma = some red)
     (hw : tl.at_.w = digits head.t spec.logN) : head.t ≠ 0 ∧ tl.den ≠ 0 ∧ tl.at_.cDen ≠ 0 := by
@@ -226,6 +227,7 @@ def bLine (a : ℕ → E) (h : ℕ) (X : E) (j : ℕ) : E := a j + X * (a j + a 
 /-- The line's values as an array of `h`. -/
 def bArray (a : ℕ → E) (h : ℕ) (X : E) : Array E := ((List.range h).map (bLine a h X)).toArray
 
+/-- Entry `j` of the half row array is the line `bLine` at `j`. -/
 theorem bArray_at (a : ℕ → E) (h : ℕ) (X : E) {j : ℕ} (hj : j < h) : at! (bArray a h X) j = bLine a h X j :=
   at!_map_range h _ hj
 
@@ -318,11 +320,13 @@ noncomputable def lineCellPoly (c : ℕ) : E[X] :=
   C (mleAt (r - 1) (bLine a (2 ^ (r - 1)) (at! w (r - 1))) y) +
     X * C (mleAt (r - 1) (fun j ↦ a j + a (j + 2 ^ (r - 1))) y)
 
+/-- A cell along the line has degree at most `1`. -/
 theorem lineCellPoly_natDegree (c : ℕ) : (lineCellPoly spec head a c).natDegree ≤ 1 := by
   unfold lineCellPoly
   refine natDegree_add_le_of_degree_le (by rw [natDegree_C]; omega) ?_
   exact (natDegree_mul_le_of_le natDegree_X_le (by rw [natDegree_C])).trans (by norm_num)
 
+/-- The tail's `2^r` cells are the cell polynomials' values at `μ`. -/
 theorem lineTail_u (μ : E) :
     (lineTail spec head a μ).u.size = 2 * 2 ^ (spec.logRow - 1) ∧ ∀ c < 2 * 2 ^ (spec.logRow - 1),
       at! (lineTail spec head a μ).u c = (lineCellPoly spec head a c).eval μ := by
@@ -399,6 +403,7 @@ noncomputable def blockPoly : E[X] :=
 
 variable {spec}
 
+/-- `blockPoly` has degree at most `3` and takes the line's values. -/
 theorem blockPoly_spec (hd : spec.blockDiagonal = true) (hrole : ∀ g ∈ spec.groups, g.role = 0)
     (hr : 1 ≤ spec.logRow) :
     (blockPoly spec head a sigma).natDegree ≤ 3 ∧
@@ -407,6 +412,7 @@ theorem blockPoly_spec (hd : spec.blockDiagonal = true) (hrole : ∀ g ∈ spec.
   rw [dite_eq_left ⟨hd, hrole, hr⟩]
   exact Classical.choose_spec (exists_blockPoly head a sigma hd hrole hr)
 
+/-- `blockPoly` has degree at most `3`. -/
 theorem blockPoly_natDegree : (blockPoly spec head a sigma).natDegree ≤ 3 := by
   unfold blockPoly
   split

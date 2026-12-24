@@ -55,6 +55,7 @@ def LcAll (α γ : E) : Prop :=
 
 /-! ## The public side -/
 
+/-- A sum of `f` over a list's indices is the sum of the mapped list. -/
 theorem sum_range_getD {α : Type} (l : List α) (d : α) (f : α → E) :
     ∑ j ∈ range l.length, f (l.getD j d) = (l.map f).sum := by
   induction l with
@@ -63,6 +64,7 @@ theorem sum_range_getD {α : Type} (l : List α) (d : α) (f : α → E) :
     rw [List.length_cons, sum_range_succ', List.map_cons, List.sum_cons, add_comm]
     simp only [List.getD_cons_succ, List.getD_cons_zero, ih]
 
+/-- Filtering out entries with value `0` keeps the sum. -/
 theorem sum_map_filter {α : Type} (p : α → Bool) (g : α → E) :
     ∀ l : List α, (∀ x ∈ l, p x = false → g x = 0) → ((l.filter p).map g).sum = (l.map g).sum
   | [], _ => rfl

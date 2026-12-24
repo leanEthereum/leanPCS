@@ -79,6 +79,7 @@ def innerStepT (scale : E) (pt : Array TPoint × Array TermT) (t : Term (ℕ × 
   let pp := findT pt.1 t.point
   (pp.1, mergeTermE pt.2 t.column pp.2 t.twist (scale * t.coefficient.2))
 
+/-- `innerStepT` finds the term's point and merges its scaled coefficient. -/
 theorem innerStepT_def (scale : E) (pt : Array TPoint × Array TermT) (t : Term (ℕ × E)) :
     innerStepT scale pt t = ((findT pt.1 t.point).1,
       mergeTermE pt.2 t.column (findT pt.1 t.point).2 t.twist (scale * t.coefficient.2)) := rfl
@@ -146,6 +147,7 @@ def CombineEqT : Prop :=
 
 /-! ## Points equal by tag -/
 
+/-- `samePointT` holds exactly when the two points have the same tags. -/
 theorem samePointT_iff (p q : TPoint) : samePointT p q = true ↔ keyOf p = keyOf q := by
   induction p generalizing q with
   | nil => cases q <;> simp [samePointT, keyOf]
@@ -294,6 +296,7 @@ theorem inner_phiT (s : E) (P : Array TPoint) (hP : KNodup P) :
       rw [h2]
       exact mergeTermE_supp Q _ _ _ _ _ hQ (hix ▸ hts t List.mem_cons_self)
 
+/-- `outerStepT` folds the relation's terms, adds its scaled value and advances the power of `ρ`. -/
 theorem outerStepT_eq (ρ : E) (acc : TAcc) (r : Relation (ℕ × E)) :
     outerStepT ρ acc r = ((r.terms.foldl (innerStepT acc.2.2.2) (acc.1, acc.2.1)).1,
       (r.terms.foldl (innerStepT acc.2.2.2) (acc.1, acc.2.1)).2, acc.2.2.1 + acc.2.2.2 * r.value.2,
@@ -407,6 +410,7 @@ def topT (P : Array TPoint) (p : ℕ) : ℕ := (candT P p).foldl (fun m q ↦ ma
 theorem longestIdxT_def (P : Array TPoint) (p : ℕ) :
     longestIdxT P p = ((candT P p).find? fun q ↦ P[q]!.length == topT P p).getD p := rfl
 
+/-- A point's key is as long as the point. -/
 theorem length_keyOf (p : TPoint) : (keyOf p).length = p.length := by simp [keyOf]
 
 theorem mem_candT {P : Array TPoint} {p q : ℕ} : q ∈ candT P p ↔ q < P.size ∧ keyOf P[p]! <+: keyOf P[q]! := by
@@ -464,6 +468,7 @@ theorem longestIdxT_idem {P : Array TPoint} (hP : KNodup P) {p : ℕ} (hp : p < 
 
 /-! ## The claim -/
 
+/-- `combineT` is `none` without a relation on `c`, else the finalized fold over them. -/
 theorem combineT_eq (rels : List (Relation (ℕ × E))) (c : Commitment) (ρ : E) :
     combineT rels c ρ = if (mineT rels c).isEmpty then none
       else some (finalizeT (mineT rels c).length ((mineT rels c).foldl (outerStepT ρ) (#[], #[], 0, 1))) := rfl

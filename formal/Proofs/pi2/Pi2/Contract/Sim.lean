@@ -48,6 +48,7 @@ theorem Mono.refl (rs : RS) : Mono rs rs := ⟨le_refl _, List.prefix_refl _⟩
 theorem Mono.trans {a b c : RS} (h₁ : Mono a b) (h₂ : Mono b c) : Mono a c :=
   ⟨le_trans h₁.1 h₂.1, h₁.2.trans h₂.2⟩
 
+/-- Running a bind runs the first program, then the second from its channel. -/
 theorem runS_bind {β γ : Type} (s : ChanM Id β) (f : β → ChanM Id γ) (c : Chan) :
     runS (s >>= f) c = match runS s c with
       | none => none
@@ -62,8 +63,10 @@ theorem runS_bind {β γ : Type} (s : ChanM Id β) (f : β → ChanM Id γ) (c :
     · simp only [bind, StateT.bind, OptionT.bind, OptionT.mk, h]
   exact e _ rfl
 
+/-- Running `pure b` returns `b` and leaves the channel. -/
 theorem runS_pure {β : Type} (b : β) (c : Chan) : runS (pure b) c = some (b, c) := rfl
 
+/-- A bind in `RecM` runs the first step, then the second on its state. -/
 theorem rec_bind {α α' : Type} (r : RecM α) (f : α → RecM α') (rs : RS) :
     (r >>= f) rs = match r rs with
       | none => none
@@ -193,6 +196,7 @@ theorem Sim.mapM {α β γ : Type} {f : γ → RecM α} {F : γ → ChanM Id β}
 
 /-! ## The channel -/
 
+/-- `take n` returns the next `n` bytes, or fails past the end of the data. -/
 theorem runS_take (n : Nat) (c : Chan) : runS (Spec.Pi2.take n) c =
     if c.cursor + n ≤ c.data.length then some (slice c.data c.cursor (c.cursor + n), { c with cursor := c.cursor + n })
     else none := by

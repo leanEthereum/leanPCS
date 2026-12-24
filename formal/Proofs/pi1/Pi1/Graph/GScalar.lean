@@ -17,16 +17,20 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
 variable {env : Env}
 
+/-- `zero` on the recorder simulates `zero` on `E`. -/
 theorem sim_zero {w : Val} : SimAt env w (zero (S := Nat) (M := RecordM)) (zero (S := E) (M := ChannelM Id)) :=
   sim_const 0
 
+/-- `one` on the recorder simulates `one` on `E`. -/
 theorem sim_one {w : Val} : SimAt env w (one (S := Nat) (M := RecordM)) (one (S := E) (M := ChannelM Id)) :=
   sim_const 1
 
+/-- `square` on the recorder simulates `square` on `E`. -/
 theorem sim_square {w : Val} {a : Nat} {a' : E} (h : Rel.R w a a') :
     SimAt env w (square (M := RecordM) a) (square (M := ChannelM Id) a') :=
   sim_mul h h
 
+/-- `squareN` on the recorder simulates `squareN` on `E`. -/
 theorem sim_squareN : ∀ (k : Nat) {w : Val} {a : Nat} {a' : E}, Rel.R w a a' →
     SimAt env w (squareN (M := RecordM) a k) (squareN (M := ChannelM Id) a' k)
   | 0, _, _, _, h => SimAt.pure h
@@ -49,15 +53,18 @@ theorem sim_powLoop : ∀ (fuel : Nat) {w : Val} {base out : Nat} {base' out' : 
           rel_up hw2
           exact sim_powLoop fuel (n / 2) hbb hoo
 
+/-- `pow` on the recorder simulates `pow` on `E`. -/
 theorem sim_pow {w : Val} {a : Nat} {a' : E} (h : Rel.R w a a') (n : Nat) :
     SimAt env w (pow (M := RecordM) a n) (pow (M := ChannelM Id) a' n) :=
   SimAt.bind sim_one fun _ _ _ hw ho ↦ sim_powLoop (n + 1) n (Rel.mono hw h) ho
 
+/-- `sumList` on the recorder simulates `sumList` on `E`. -/
 theorem sim_sumList {w : Val} {l : List Nat} {l' : List E} (h : Rel.R w l l') :
     SimAt env w (sumList (M := RecordM) l) (sumList (M := ChannelM Id) l') :=
   SimAt.bind sim_zero fun _ _ _ hw hz ↦
     SimAt.foldlM (fun _ _ _ _ _ _ ha hx ↦ sim_add ha hx) (Rel.mono hw h) hz
 
+/-- `sumMap` of simulating functions over related lists simulates on the recorder. -/
 theorem sim_sumMap {w : Val} {ι ι' : Type} [Rel ι ι'] {items : List ι} {items' : List ι'}
     (hi : Rel.R w items items') {f : ι → RecordM Nat} {g : ι' → ChannelM Id E}
     (hf : ∀ w' x x', w.Le w' → Rel.R w' x x' → SimAt env w' (f x) (g x')) :
@@ -85,6 +92,7 @@ theorem sim_powers {w : Val} {a : Nat} {a' : E} (h : Rel.R w a a') (count : Nat)
     obtain ⟨out', power'⟩ := p'
     exact SimAt.pure hp.1
 
+/-- `squares` on the recorder simulates `squares` on `E`. -/
 theorem sim_squares {w : Val} {a : Nat} {a' : E} (h : Rel.R w a a') :
     ∀ count : Nat, SimAt env w (squares (M := RecordM) a count) (squares (M := ChannelM Id) a' count)
   | 0 => SimAt.pure List.Forall₂.nil
@@ -122,6 +130,7 @@ theorem sim_eqKernelStage {w : Val} {out : Array Nat} {out' : Array E} {a : Nat}
     obtain ⟨lo', hi'⟩ := p'
     exact SimAt.pure (rel_arr_append hp.1 hp.2)
 
+/-- `eqKernel` on the recorder simulates `eqKernel` on `E`. -/
 theorem sim_eqKernel {w : Val} {point : List Nat} {point' : List E} (h : Rel.R w point point') :
     SimAt env w (eqKernel (M := RecordM) point) (eqKernel (M := ChannelM Id) point') := by
   unfold eqKernel
@@ -130,6 +139,7 @@ theorem sim_eqKernel {w : Val} {point : List Nat} {point' : List E} (h : Rel.R w
   exact SimAt.foldlM (fun _ _ _ _ _ _ ha hx ↦ sim_eqKernelStage ha hx) (by assumption) (rel_push rel_nil
     (by assumption))
 
+/-- `eqEval` on the recorder simulates `eqEval` on `E`. -/
 theorem sim_eqEval {w : Val} {l m : List Nat} {l' m' : List E} (hl : Rel.R w l l') (hm : Rel.R w m m') :
     SimAt env w (eqEval (M := RecordM) l m) (eqEval (M := ChannelM Id) l' m') := by
   unfold eqEval
@@ -144,6 +154,7 @@ theorem sim_eqEval {w : Val} {l m : List Nat} {l' m' : List E} (hl : Rel.R w l l
   sstep (sim_add (by assumption) hy)
   exact sim_mul (by assumption) (by assumption)
 
+/-- `dot` on the recorder simulates `dot` on `E`. -/
 theorem sim_dot {w : Val} {l m : List Nat} {l' m' : List E} (hl : Rel.R w l l') (hm : Rel.R w m m') :
     SimAt env w (dot (M := RecordM) l m) (dot (M := ChannelM Id) l' m') := by
   unfold dot
@@ -156,6 +167,7 @@ theorem sim_dot {w : Val} {l m : List Nat} {l' m' : List E} (hl : Rel.R w l l') 
   sstep (sim_mul hx hy)
   exact sim_add hacc (by assumption)
 
+/-- `polyEval` on the recorder simulates `polyEval` on `E`. -/
 theorem sim_polyEval {w : Val} {l : List Nat} {l' : List E} (hl : Rel.R w l l') {a : Nat} {a' : E}
     (ha : Rel.R w a a') : SimAt env w (polyEval (M := RecordM) l a) (polyEval (M := ChannelM Id) l' a') := by
   unfold polyEval
@@ -165,6 +177,7 @@ theorem sim_polyEval {w : Val} {l : List Nat} {l' : List E} (hl : Rel.R w l l') 
   sstep (sim_mul hacc ha)
   exact sim_add (by assumption) hc
 
+/-- `nextScalars` on the recorder simulates `nextScalars` on `E`. -/
 theorem sim_nextScalars {w : Val} (count : Nat) :
     SimAt env w (nextScalars (S := Nat) (M := RecordM) count) (nextScalars (S := E) (M := ChannelM Id) count) :=
   SimAt.mapM (fun _ _ _ _ _ ↦ sim_nextScalar) (rel_data_list _)
@@ -193,12 +206,14 @@ theorem sim_successorsTake {w : Val} {first : Nat} {first' : E} (h : Rel.R w fir
     obtain ⟨out', cur'⟩ := p'
     exact SimAt.pure hp.1
 
+/-- `digits` on the recorder simulates `digits` on `E`. -/
 theorem sim_digits {w : Val} {t : Nat} {t' : E} (h : Rel.R w t t') (count : Nat) :
     SimAt env w (digits (M := RecordM) t count) (digits (M := ChannelM Id) t' count) :=
   sim_successorsTake h (fun _ _ _ _ ha ↦ by
     sstep (sim_mul ha ha)
     exact sim_add (by assumption) (by assumption)) count
 
+/-- `coordinatesAt` on the recorder simulates `coordinatesAt` on `E`. -/
 theorem sim_coordinatesAt {w : Val} {t : Nat} {t' : E} (h : Rel.R w t t') (functionals : Array (Array K)) :
     SimAt env w (coordinatesAt (M := RecordM) t functionals) (coordinatesAt (M := ChannelM Id) t' functionals) := by
   unfold coordinatesAt
@@ -221,6 +236,7 @@ theorem sim_coordinatesAt {w : Val} {t : Nat} {t' : E} (h : Rel.R w t t') (funct
     sstep (sim_const _)
     exact sim_mul (by assumption) hy
 
+/-- `activeVanishingFromBits` on the recorder simulates it on `E`. -/
 theorem sim_activeVanishingFromBits {w : Val} {ws bs : List Nat} {ws' bs' : List E} (hw : Rel.R w ws ws')
     (hb : Rel.R w bs bs') (r : Nat) :
     SimAt env w (activeVanishingFromBits (M := RecordM) ws bs r) (activeVanishingFromBits (M := ChannelM Id) ws' bs' r) := by
@@ -238,6 +254,7 @@ theorem sim_activeVanishingFromBits {w : Val} {ws bs : List Nat} {ws' bs' : List
   sstep (sim_add (by assumption) (by assumption))
   exact sim_mul (by assumption) (by assumption)
 
+/-- `vanishingRatio` on the recorder simulates `vanishingRatio` on `E`. -/
 theorem sim_vanishingRatio {w : Val} {ws : List Nat} {ws' : List E} (hw : Rel.R w ws ws') (r m : Nat) :
     SimAt env w (vanishingRatio (M := RecordM) ws r m) (vanishingRatio (M := ChannelM Id) ws' r m) := by
   unfold vanishingRatio

@@ -58,6 +58,7 @@ def cB : QuotientSecurity.CantorBasis K basisSize where
   zero := isCantorBasis.1
   succ k hk := isCantorBasis.2 ⟨k, by omega⟩
 
+/-- The fold adding the basis vectors at `n`'s set bits below `M` is their sum. -/
 theorem foldl_point (n : ℕ) : ∀ M : ℕ,
     (List.range M).foldl (fun acc k ↦ if n.testBit k then acc + betaAt k else acc) 0 =
       ∑ t ∈ range M, if n.testBit t then betaAt t else 0
@@ -82,6 +83,7 @@ theorem point_eq_sum_of_lt {M n : ℕ} (hM : M ≤ basisSize) (hn : n < 2 ^ M) :
 /-- The bits of a number, as `cB`'s point reads them. -/
 def bitsOf (M i : ℕ) : Fin M → Bool := fun t => i.testBit t
 
+/-- `point i` is the Cantor basis `cB`'s point at the bits of `i < 2^M`. -/
 theorem point_eq_cB {M i : ℕ} (hM : M ≤ basisSize) (hi : i < 2 ^ M) : point i = cB.point (bitsOf M i) := by
   rw [point_eq_sum_of_lt hM hi]
   unfold QuotientSecurity.CantorBasis.point bitsOf
@@ -125,12 +127,14 @@ open Finset
 /-- The number whose bits are `b`. -/
 def cubeIdx {M : ℕ} (b : Fin M → Bool) : ℕ := ∑ k : Fin M, if b k then 2 ^ (k : ℕ) else 0
 
+/-- A new last bit `x` adds `2^M` to `cubeIdx` when set. -/
 theorem cubeIdx_snoc {M : ℕ} (b : Fin M → Bool) (x : Bool) :
     cubeIdx (Fin.snoc b x : Fin (M + 1) → Bool) = cubeIdx b + if x then 2 ^ M else 0 := by
   unfold cubeIdx
   rw [Fin.sum_univ_castSucc]
   simp
 
+/-- A new first bit `x` doubles `cubeIdx` and adds `x`. -/
 theorem cubeIdx_cons {M : ℕ} (x : Bool) (b : Fin M → Bool) :
     cubeIdx (Fin.cons x b : Fin (M + 1) → Bool) = (if x then 1 else 0) + 2 * cubeIdx b := by
   unfold cubeIdx
@@ -139,6 +143,7 @@ theorem cubeIdx_cons {M : ℕ} (x : Bool) (b : Fin M → Bool) :
   congr 1
   exact sum_congr rfl fun k _ => by split_ifs <;> ring
 
+/-- `cubeIdx b < 2^M` for `M` bits. -/
 theorem cubeIdx_lt : ∀ {M : ℕ} (b : Fin M → Bool), cubeIdx b < 2 ^ M
   | 0, b => by simp [cubeIdx]
   | M + 1, b => by
@@ -155,6 +160,7 @@ theorem bitsOf_succ (V n : ℕ) :
   · simp only [bitsOf, Fin.cons_succ, Fin.val_succ]
     rw [← Nat.testBit_div_two]
 
+/-- `cubeIdx` of the `V` bits of `n < 2^V` is `n`. -/
 theorem cubeIdx_bitsOf : ∀ (V n : ℕ), n < 2 ^ V → cubeIdx (bitsOf V n) = n
   | 0, n, h => by simp [cubeIdx]; omega
   | V + 1, n, h => by
@@ -166,6 +172,7 @@ theorem cubeIdx_bitsOf : ∀ (V n : ℕ), n < 2 ^ V → cubeIdx (bitsOf V n) = n
     simp only [Nat.testBit_zero, decide_eq_true_eq]
     split_ifs with h1 <;> omega
 
+/-- Bit `k` of `cubeIdx b` is `b k`. -/
 theorem testBit_cubeIdx : ∀ {V : ℕ} (b : Fin V → Bool) (k : Fin V), (cubeIdx b).testBit k = b k
   | 0, _, k => k.elim0
   | V + 1, b, k => by
@@ -178,6 +185,7 @@ theorem testBit_cubeIdx : ∀ {V : ℕ} (b : Fin V → Bool) (k : Fin V), (cubeI
       have : ((if x = true then 1 else 0) + 2 * cubeIdx c) / 2 = cubeIdx c := by split_ifs <;> omega
       rw [this, testBit_cubeIdx]
 
+/-- The bits of `cubeIdx b` are `b`. -/
 theorem bitsOf_cubeIdx {V : ℕ} (b : Fin V → Bool) : bitsOf V (cubeIdx b) = b :=
   funext fun k => testBit_cubeIdx b k
 
@@ -205,14 +213,17 @@ end
 section
 open Finset Polynomial
 open LeanVM.Parameters Spec.Membership QuotientSecurity
+/-- `digitPoly k` over `K`, mapped into `E`, is `digitPoly k` over `E`. -/
 theorem map_digitPoly (k : ℕ) : (digitPoly k : K[X]).map (algebraMap K E) = digitPoly k := by
   induction k with
   | zero => simp [digitPoly]
   | succ k ih => rw [digitPoly, digitPoly, Polynomial.map_comp, ih]; simp
 
+/-- `ofK` commutes with finite products. -/
 theorem ofK_prod {ι : Type*} (t : Finset ι) (f : ι → K) : ofK (∏ i ∈ t, f i) = ∏ i ∈ t, ofK (f i) :=
   map_prod (algebraMap K E) f t
 
+/-- `point 0 = 0`. -/
 theorem point_zero : point 0 = (0 : K) := by
   rw [Base.Ntt.point_eq_sum_of_lt (M := 0) (by decide) (by norm_num)]
   simp

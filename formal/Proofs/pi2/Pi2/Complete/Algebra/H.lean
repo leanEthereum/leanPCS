@@ -185,11 +185,13 @@ theorem pushAt_eq {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c
 
 /-! ## `h` on `V_m` -/
 
+/-- With no `κ`, every `κ` value is zero. -/
 theorem kappaValues_getD {c : Circuit} (hk : c.kappa = []) (i : Nat) : (kappaValues c).getD i 0 = 0 := by
   unfold kappaValues
   rw [hk, List.foldl_nil, Array.getD_eq_getD_getElem?]
   by_cases h : i < 2 ^ c.logN <;> simp [h]
 
+/-- `h` at position `i` is its fraction of pull and push over the two denominators. -/
 theorem hValues_getD {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c.logN) (α : E)
     (gammas : Nat → E) {i : Nat} (hi : i < 2 ^ c.logN) :
     (hValues c w α gammas).getD i 0 =

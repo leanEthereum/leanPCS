@@ -18,7 +18,6 @@ rounds wrote reads every message, draws the prover's challenges and ends on the 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -202,6 +201,7 @@ theorem wrun_linRounds_succ (count : ℕ) (rs : List E) (u v : Array E) (c0 : Ke
   rw [wrun_bind, wrun_send, wrun_bind, wrun_send, wrun_bind, wrun_sampleW]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, write_write]
 
+/-- The linear rounds keep the channel `Written` and extend its stream. -/
 theorem linRounds_written : ∀ (count : ℕ) (rs : List E) (u v : Array E) (c0 : KeccakChannel), Written c0 →
     Written (wrun (linRounds (pg g) count rs u v) c0).2 ∧
       Pre c0 (wrun (linRounds (pg g) count rs u v) c0).2.stream.toList

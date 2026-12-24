@@ -53,6 +53,7 @@ structure ProofCostR (C : Nat) : Prop where
 
 variable {C : Nat}
 
+/-- `C + (r - 1) · C = r · C` for `r ≥ 1`. -/
 theorem split_mul {r C : Nat} (h1 : 1 ≤ r) : C + (r - 1) * C = r * C := by
   have : (r - 1) * C + C = r * C := by rw [← Nat.succ_mul, Nat.succ_eq_add_one, Nat.sub_add_cancel h1]
   omega

@@ -74,6 +74,7 @@ theorem novelEval_eq (coeffs : Array K) (first step L : ℕ) (w : Fin L → E) :
 
 /-! ## The digits -/
 
+/-- `chain x n` lists the iterates `sq^[k] x` for `k < n`. -/
 theorem chain_eq {F : Type} [Field F] : ∀ (n : ℕ) (x : F),
     Spec.Membership.chain x n = List.ofFn fun k : Fin n ↦ QuotientSecurity.sq^[(k : ℕ)] x
   | 0, _ => rfl
@@ -82,6 +83,7 @@ theorem chain_eq {F : Type} [Field F] : ∀ (n : ℕ) (x : F),
     simp only [Fin.val_zero, Function.iterate_zero, id_eq, Fin.val_succ, Function.iterate_succ_apply]
     rfl
 
+/-- `chain x (n + 1)` without its head lists `sq^[k+1] x` for `k < n`. -/
 theorem chain_drop_one {F : Type} [Field F] (n : ℕ) (x : F) :
     (Spec.Membership.chain x (n + 1)).drop 1 = List.ofFn fun k : Fin n ↦ QuotientSecurity.sq^[(k : ℕ) + 1] x := by
   rw [chain_eq, List.ofFn_succ, List.drop_one, List.tail_cons]

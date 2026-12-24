@@ -83,6 +83,7 @@ theorem answersOf_eq_map (T : PermutationTranscript) (m : Bytes) :
   unfold PcsUse.answersOf rateAnswersOf
   rw [pcsEvaluations_eq_map, lookupEval_map]
 
+/-- The simulator has no rate answer exactly when it has no digest answer. -/
 theorem simRates_eq_none_iff (σ : SimSt) (m : Bytes) :
     simRates σ m = none ↔ PcsUse.simAnswers σ m = none := by
   unfold simRates PcsUse.simAnswers
@@ -93,6 +94,7 @@ theorem simRates_eq_none_iff (σ : SimSt) (m : Bytes) :
 /-- **The 136 rate bytes of an answer**: the digest part, then the rest. -/
 def rateOf (a : RateAns) : Bytes := a.1.toList ++ a.2.toList
 
+/-- A rate answer has 136 bytes. -/
 theorem length_rateOf (a : RateAns) : (rateOf a).length = 136 := by
   simp [rateOf]
 

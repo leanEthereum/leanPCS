@@ -32,8 +32,9 @@ open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
 open LeanVM.Prover (grindTries)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
 
--- The deployed index is a large computation: never unfold it.
-attribute [local irreducible] deployedIndex
+-- The deployed index is a large computation, and the mask draws programs the prover only names: elaboration
+-- never unfolds them (the draws' costs are `deployedWTbl_cost`, `deployedTTbl_cost`, by `unfold`).
+attribute [local irreducible] deployedIndex deployedWTbl deployedTTbl
 
 /-! ## Budgets with a remainder -/
 
@@ -134,8 +135,6 @@ def reportBudget (n : Nat) : Nat :=
     openCost grindTries ⟨n, Spec.Frame.logInvRate⟩ + openCost grindTries ⟨n + 4, Spec.Frame.logInvRate⟩ +
     foldsCost ⟨n + 4, Spec.Frame.logInvRate⟩
 
--- The unfolded prover is a large term, its matches split one by one.
-set_option maxHeartbeats 4000000 in
 /-- **The reporting prover's calls** at an index of `2^24` words and the deployed rows, for a well-formed
 statement. -/
 theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)

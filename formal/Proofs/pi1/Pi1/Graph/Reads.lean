@@ -34,6 +34,7 @@ theorem rateBytes_take (s : KeccakState) :
   apply List.take_left'
   simp [length_wordBytes]
 
+/-- `keccak256With` is the first 32 bytes of `keccak256RateWith`. -/
 theorem keccak256With_eq (π : KeccakState → Id KeccakState) (d : Bytes) :
     keccak256With π d = (keccak256RateWith π d).take 32 :=
   (rateBytes_take _).symm
@@ -48,6 +49,7 @@ theorem challengeOf_take (out : Bytes) : challengeOf (out.take 32) = challengeAt
 theorem extract_toList (l : List UInt8) (a b : Nat) : (l.toArray.extract a b).toList = (l.drop a).take (b - a) := by
   rw [Array.toList_extract]
 
+/-- In range, `bytesAt` is the array's `extract`. -/
 theorem bytesAt_of_le (l : List UInt8) {a n : Nat} (h : a + n ≤ l.length) :
     bytesAt l a n = (l.toArray.extract a (a + n)).toList := by
   rw [extract_toList, Nat.add_sub_cancel_left]
@@ -56,6 +58,7 @@ theorem bytesAt_of_le (l : List UInt8) {a n : Nat} (h : a + n ≤ l.length) :
 
 /-! ## A read -/
 
+/-- A verifier run of a read applies `f`, failing with `streamExhausted` on `none`. -/
 theorem runE_read {α : Type} (f : KeccakChannel → Option (α × KeccakChannel)) (c : KeccakChannel) :
     runE env (ChannelM.read (m := Id) f) c = match f c with
       | some (x, c') => (.ok x, c')
@@ -102,12 +105,14 @@ theorem chanOf_cursor {r r1 : Recorder} (hg : Good r) (hle : Le r r1) (hfix : Fi
   unfold chanOf
   rw [hv, hv2]
 
+/-- Moving the cursor keeps a recorder good. -/
 theorem good_cursor {r : Recorder} (hg : Good r) (n : Nat) : Good { r with cursor := n } :=
   ⟨hg.index, hg.args, hg.kernels, hg.state, hg.zero, hg.seed⟩
 
 theorem le_cursor {r r1 : Recorder} (hle : Le r r1) (n : Nat) : Le r { r1 with cursor := n } :=
   ⟨hle.nodes, hle.kernels, hle.roots⟩
 
+/-- Moving the cursor keeps the nodes' values. -/
 theorem valE_cursor {r : Recorder} (n i : Nat) : valE env { r with cursor := n } i = valE env r i :=
   valE_of_nodes rfl rfl i
 
@@ -136,6 +141,7 @@ theorem sim_input {len : Nat} {read : KeccakChannel → Option (E × KeccakChann
     rfl
   · exact Or.inl (by omega)
 
+/-- `nextScalar` on the recorder simulates `nextScalar` on `E`. -/
 theorem sim_nextScalar :
     SimAt env w (Channel.nextScalar (S := Nat) (M := RecordM)) (Channel.nextScalar (S := E) (M := ChannelM Id)) :=
   sim_input fun c ↦ by
@@ -267,10 +273,12 @@ theorem sim_challenge (narrowed : Bool) :
   · simp only [↓reduceIte]
     rw [runE_sampleNarrow, keccak256With_eq, challengeOf_take]
 
+/-- `sample` on the recorder simulates `sample` on `E`. -/
 theorem sim_sample :
     SimAt env w (Channel.sample (S := Nat) (M := RecordM)) (Channel.sample (S := E) (M := ChannelM Id)) :=
   sim_challenge (env := env) false
 
+/-- `sampleNarrow` on the recorder simulates `sampleNarrow` on `E`. -/
 theorem sim_sampleNarrow :
     SimAt env w (Channel.sampleNarrow (S := Nat) (M := RecordM))
       (Channel.sampleNarrow (S := E) (M := ChannelM Id)) :=

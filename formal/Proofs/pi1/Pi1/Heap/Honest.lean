@@ -34,10 +34,12 @@ def heapOf (n : ℕ) (leaf : ℕ → M) (i : ℕ) : M :=
 termination_by 2 ^ n - i
 decreasing_by all_goals omega
 
+/-- At a leaf index, `heapOf` is the leaf value. -/
 theorem heapOf_leaf {n : ℕ} (leaf : ℕ → M) {i : ℕ} (h1 : 2 ^ (n - 1) ≤ i) (h2 : i < 2 ^ n)
     (h0 : i ≠ 0) : heapOf n leaf i = leaf i := by
   rw [heapOf, ite_eq_right (by omega), ite_eq_left h1]
 
+/-- At an internal node, `heapOf` is the product of its two children. -/
 theorem heapOf_node {n : ℕ} (leaf : ℕ → M) {i : ℕ} (h0 : i ≠ 0) (h1 : i < 2 ^ (n - 1))
     (hn : 1 ≤ n) : heapOf n leaf i = heapOf n leaf (2 * i) * heapOf n leaf (2 * i + 1) := by
   have : 2 ^ (n - 1) ≤ 2 ^ n := Nat.pow_le_pow_right (by norm_num) (by omega)

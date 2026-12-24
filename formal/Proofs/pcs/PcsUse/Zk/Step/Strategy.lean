@@ -120,20 +120,24 @@ indifferentiability simulator and of the two random oracles. -/
 noncomputable def inRom {α : Type} (x : OracleComp LSpec α) : StateT (RomSim × κ) ProbComp α :=
   fun s ↦ (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> ((simulateQ (lazyImpl base) x).run s.1).run s.2
 
+/-- `inRom x` runs `x` against `lazyImpl base`, its states paired. -/
 theorem inRom_run {α : Type} (x : OracleComp LSpec α) (s : RomSim × κ) :
     (inRom base x).run s =
       (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> ((simulateQ (lazyImpl base) x).run s.1).run s.2 :=
   rfl
 
+/-- `inRom` of `pure` is `pure`. -/
 theorem inRom_pure {α : Type} (a : α) : inRom base (pure a : OracleComp LSpec α) = pure a := by
   refine StateT.ext fun s ↦ ?_
   simp only [inRom_run, simulateQ_pure, StateT.run_pure, map_pure]
 
+/-- `inRom` commutes with `bind`. -/
 theorem inRom_bind {α β : Type} (x : OracleComp LSpec α) (f : α → OracleComp LSpec β) :
     inRom base (x >>= f) = inRom base x >>= fun a ↦ inRom base (f a) := by
   refine StateT.ext fun s ↦ ?_
   simp only [inRom_run, simulateQ_bind, StateT.run_bind, map_bind, bind_map_left]
 
+/-- `inRom` commutes with `map`. -/
 theorem inRom_map {α β : Type} (f : α → β) (x : OracleComp LSpec α) :
     inRom base (f <$> x) = f <$> inRom base x := by
   rw [map_eq_bind_pure_comp, inRom_bind, map_eq_bind_pure_comp]
@@ -145,6 +149,7 @@ noncomputable def inRomS {D α : Type} (x : StateT D (OracleComp LSpec) α) :
     StateT (D × (RomSim × κ)) ProbComp α :=
   fun s ↦ (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> (inRom base (x.run s.1)).run s.2
 
+/-- `inRomS x` runs `x` from its own state by `inRom`. -/
 theorem inRomS_run {D α : Type} (x : StateT D (OracleComp LSpec) α) (s : D × (RomSim × κ)) :
     (inRomS base x).run s = (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> (inRom base (x.run s.1)).run s.2 :=
   rfl
@@ -367,11 +372,13 @@ theorem lazyProve_bind {n logInvRate : Nat} {first : LeanPcs.Level} {rest : List
     refine bind_congr fun folds ↦ ?_
     cases folds <;> simp only [pure_bind]
 
+/-- The `plant` move runs `plantStep` and keeps the tree's levels in the game's state. -/
 theorem gameMove_plant_run (choice : EnvChoice) (g : GameState choice.n) :
     (gameMove choice .plant).run g =
       plantStep choice.n choice.logInvRate >>= fun y ↦
         pure ((y.2.1, y.2.2), { g with levels := y.1 }) := rfl
 
+/-- The `announce` move lets the environment choose a point and starts an opening if it hides. -/
 theorem gameMove_announce_run (choice : EnvChoice) (oodValue : E)
     (g : GameState choice.n) :
     (gameMove choice (.announce oodValue)).run g =

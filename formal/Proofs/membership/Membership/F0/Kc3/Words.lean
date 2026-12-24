@@ -26,6 +26,7 @@ open LeanVM.Parameters
 /-- A bit as an element of `E`. -/
 def bE (b : Bool) : E := if b then 1 else 0
 
+/-- `2 = 0` in `E`. -/
 theorem two_eq_zero : (2 : E) = 0 := CharTwo.two_eq_zero
 
 theorem add_self (a : E) : a + a = 0 := CharTwo.add_self_eq_zero a
@@ -43,11 +44,13 @@ theorem bit_of_input (a : E) (h : a + a + a + a * a = 0) : a = 0 ∨ a = 1 := by
     have : a = -1 := eq_neg_of_add_eq_zero_left h1
     rw [this, CharTwo.neg_eq]
 
+/-- An element equal to `0` or `1` is the bit saying whether it is `1`. -/
 theorem bE_bit (a : E) (h : a = 0 ∨ a = 1) : a = bE (decide (a = 1)) := by
   rcases h with rfl | rfl
   · simp [bE]
   · simp [bE]
 
+/-- Testing `bE b = 1` gives back `b`. -/
 theorem decide_bE (b : Bool) : decide (bE b = 1) = b := by
   cases b <;> simp [bE]
 
@@ -56,6 +59,7 @@ theorem decide_bE (b : Bool) : decide (bE b = 1) = b := by
 /-- `x`, the generator `2` of `K`, in `E`. -/
 def X2 : E := ofK (K.ofLane 2)
 
+/-- `1 + three` is `X2` in `E`. -/
 theorem one_add_three : (1 : E) + ofK Spec.Membership.three = X2 := by
   have h : (1 : K) + Spec.Membership.three = K.ofLane 2 := by decide
   rw [X2, ← h, show ofK ((1 : K) + Spec.Membership.three) = ofK 1 + ofK Spec.Membership.three from
@@ -90,6 +94,7 @@ theorem packVal_eq (b : ℕ → Bool) :
   rw [PcsCircuit.bitsToNat_testBit]
   simp [List.getD_eq_getElem?_getD, t.isLt]
 
+/-- The number spelled by `64` bits is below `2^64`. -/
 theorem bitsToNat_lt64 (b : ℕ → Bool) : PcsCircuit.bitsToNat ((List.range 64).map b) < 2 ^ 64 := by
   have := PcsCircuit.bitsToNat_lt ((List.range 64).map b)
   simpa using this

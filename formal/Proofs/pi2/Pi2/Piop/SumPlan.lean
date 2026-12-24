@@ -65,7 +65,7 @@ theorem mem_cancelStep {kept : List Nat} {a x : Nat} (h : x ∈ cancelStep kept 
     · rcases List.mem_cons.mp h with h | h
       · exact Or.inr h
       · exact Or.inl h
-  · simp at h; exact Or.inr h
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at h; exact Or.inr h
 
 theorem mem_foldl_cancelStep {x : Nat} : ∀ (l kept : List Nat), x ∈ l.foldl cancelStep kept → x ∈ kept ∨ x ∈ l
   | [], _, h => Or.inl h

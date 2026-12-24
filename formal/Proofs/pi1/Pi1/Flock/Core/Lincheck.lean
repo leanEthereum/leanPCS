@@ -76,6 +76,7 @@ theorem cubeSum_linRev {m : ℕ} (Φ : (Fin m → F) → F) :
 theorem IndDeg.linRev {m d : ℕ} {Φ : (Fin m → F) → F} (h : IndDeg Φ d) : IndDeg (linRev Φ) d :=
   h.comp Fin.rev Fin.rev_injective
 
+/-- The lincheck's summand `linFun` has degree at most `2` in each variable. -/
 theorem indDeg_linFun (A B : Pos k l m → Pos k l m → Bool) (Z : Cube (k + l) → Cube m → Cube κ → F)
     (cpos : Pos k l m) (node : Bool × Cube k → F) (z : F) (rl : Fin l → F) (rh : Fin m → F)
     (rt : Fin κ → F) (α : F) : IndDeg (linFun A B Z cpos node z rl rh rt α) 2 :=
@@ -180,6 +181,7 @@ noncomputable def alphaBad (va vb vc TA TB TC TP : F) : Finset F :=
   if alphaPoly va vb vc TA TB TC TP ≠ 0 then (alphaPoly va vb vc TA TB TC TP).roots.toFinset else ∅
 
 omit [Fintype F] in
+/-- At most `3` values of `α` are bad. -/
 theorem card_alphaBad_le (va vb vc TA TB TC TP : F) : (alphaBad va vb vc TA TB TC TP).card ≤ 3 := by
   unfold alphaBad
   split_ifs

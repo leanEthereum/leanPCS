@@ -25,6 +25,7 @@ open LeanVM LeanVM.Parameters Spec.Pi2.Compile
 /-- `x^e`, a monomial of `K` (`1 << e`). -/
 def mono (e : Nat) : K := K.ofLane ((1 : UInt64) <<< e.toUInt64)
 
+/-- Bit `j` of the monomial `x^e`, `e < 64`, is set iff `j = e`. -/
 theorem mono_bit {e : Nat} (he : e < 64) (j : Nat) : (mono e).toBitVec.getLsbD j = decide (j = e) := by
   unfold mono
   have he' : (e.toUInt64).toNat = e := UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
@@ -34,6 +35,7 @@ theorem mono_bit {e : Nat} (he : e < 64) (j : Nat) : (mono e).toBitVec.getLsbD j
   rw [Bool.eq_iff_iff, decide_eq_true_eq, decide_eq_true_eq]
   exact eq_comm
 
+/-- Bit `j` of a sum of words is the XOR of the words' bits `j`. -/
 theorem toBitVec_sum (l : List K) (j : Nat) :
     l.sum.toBitVec.getLsbD j = l.foldr (fun x acc ↦ x.toBitVec.getLsbD j ^^ acc) false := by
   induction l with

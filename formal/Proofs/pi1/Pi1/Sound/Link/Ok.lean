@@ -60,6 +60,7 @@ theorem Ok.mono {α : Type} {p : ChannelM Rpm.Comp α} {c : KeccakChannel}
     (h : Ok p c P) (hPQ : ∀ a c' L, P a c' L → Q a c' L) : Ok p c Q :=
   Always.mono (fun _ hq a ha ↦ hPQ _ _ _ (hq a ha)) h
 
+/-- `pure a` satisfies a postcondition that holds of `a`, the same channel and no calls. -/
 theorem ok_pure {α : Type} (a : α) (c : KeccakChannel) {P : α → KeccakChannel → Rpm.Log → Prop}
     (h : P a c []) :
     Ok (pure a) c P := by
@@ -164,6 +165,7 @@ theorem ok_nextRoot (c : KeccakChannel) :
 
 /-! ## Reads of fixed size, rounds' messages -/
 
+/-- A slice within the first `M` bytes is the same slice of the whole list. -/
 theorem take_drop_take {l : Bytes} {M a b : Nat} (h : a + b ≤ M) :
     ((l.take M).drop a).take b = (l.drop a).take b := by
   rw [List.drop_take, List.take_take, Nat.min_eq_left (by omega)]
@@ -171,11 +173,14 @@ theorem take_drop_take {l : Bytes} {M a b : Nat} (h : a + b ≤ M) :
 /-- The stream's bytes from the cursor. -/
 def rest (c : KeccakChannel) : Bytes := c.stream.toList.drop c.cursor
 
+/-- Advancing the channel by `a` drops `a` bytes of the rest. -/
 theorem rest_advance (c : KeccakChannel) (a : Nat) : rest (advance c a) = (rest c).drop a := by
   simp [rest, advance, List.drop_drop, Nat.add_comm]
 
+/-- `bytesAt c n` is the first `n` bytes of the rest of the stream. -/
 theorem bytesAt_eq (c : KeccakChannel) (n : Nat) : bytesAt c n = (rest c).take n := rfl
 
+/-- The rest of the stream has `stream.size - cursor` bytes. -/
 theorem length_rest (c : KeccakChannel) : (rest c).length = c.stream.size - c.cursor := by
   simp [rest]
 
@@ -201,6 +206,7 @@ theorem ok_mapM_read {r : ChannelM Rpm.Comp E} {k : Nat} {g : Bytes → E}
     rw [Nat.mul_succ]
     omega
 
+/-- A successful read of `n` scalars advances by `24n` bytes and makes no call. -/
 theorem ok_nextScalars (n : Nat) (c : KeccakChannel) :
     Ok (nextScalars (S := E) (M := ChannelM Rpm.Comp) n) c fun xs c' _ ↦
       24 * n ≤ c.stream.size - c.cursor ∧ xs = scalarsAt (rest c) n ∧ c' = advance c (24 * n) :=

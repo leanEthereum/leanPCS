@@ -67,6 +67,7 @@ theorem sim_sumcheckDrawn {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w cla
     obtain ⟨pt', cl'⟩ := p'
     exact SimAt.pure ⟨hp.1, hp.2⟩
 
+/-- `sumcheck` on the recorder simulates `sumcheck` on `E`. -/
 theorem sim_sumcheck {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim') (count : Nat)
     {eqs : List (Option Nat)} {eqs' : List (Option E)} (he : Rel.R w eqs eqs') :
     SimAt env w (sumcheck (M := RecordM) claim count eqs) (sumcheck (M := ChannelM Id) claim' count eqs') :=
@@ -100,6 +101,7 @@ theorem sim_pairRoundPoly {w : Val} (degree : Nat) {claim : Nat} {claim' : E} (h
   · rel_up hw3
     sdone
 
+/-- `sumcheckPairsDrawn` on the recorder simulates it on `E`. -/
 theorem sim_sumcheckPairsDrawn {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim')
     (degree vars : Nat) (narrowed : Bool) :
     SimAt env w (sumcheckPairsDrawn (M := RecordM) claim degree vars narrowed)

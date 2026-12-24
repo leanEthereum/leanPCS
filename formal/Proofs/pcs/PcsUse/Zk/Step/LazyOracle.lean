@@ -194,20 +194,25 @@ def hpId (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState) (X :
     Id α :=
   simulateQ (hpImplId H π) X
 
+/-- `hpGame` of `pure` is `pure`. -/
 theorem hpGame_pure (a : α) : hpGame (pure a : OracleComp HPSpec α) = pure a := by
   simp [hpGame]
 
+/-- `hpGame` commutes with `bind`. -/
 theorem hpGame_bind (X : OracleComp HPSpec α) (f : α → OracleComp HPSpec β) :
     hpGame (X >>= f) = hpGame X >>= fun a ↦ hpGame (f a) := by
   simp [hpGame]
 
+/-- In the game, `hpPerm x` is the game's `π` call. -/
 theorem hpGame_perm (x : KeccakState) : hpGame (hpPerm x) = lazyOps.perm x := by
   simp [hpGame, hpPerm, hpImplL]
 
+/-- `hpId` of `pure` is `pure`. -/
 theorem hpId_pure (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState) (a : α) :
     hpId H π (pure a : OracleComp HPSpec α) = pure a := by
   simp [hpId]
 
+/-- `hpId` commutes with `bind`. -/
 theorem hpId_bind (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState)
     (X : OracleComp HPSpec α) (f : α → OracleComp HPSpec β) :
     hpId H π (X >>= f) = hpId H π X >>= fun a ↦ hpId H π (f a) := by

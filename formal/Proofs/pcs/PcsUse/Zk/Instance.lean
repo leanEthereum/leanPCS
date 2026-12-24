@@ -84,6 +84,7 @@ theorem leanPcs_facts : ZkLayoutFacts where
 
 /-! ## The ideal opening, as the vendored proof's -/
 
+/-- `idealPoint` is the vendored proof's `idealPoint`. -/
 theorem idealPoint_eq (m : Nat) : ∀ k, idealPoint m k = LeanPcs.Zk.idealPoint m k
   | 0 => rfl
   | k + 1 => by simp only [idealPoint, LeanPcs.Zk.idealPoint, idealPoint_eq m k]
@@ -97,6 +98,7 @@ theorem idealOpening_eq_zk {n : Nat} (B : Vector E n → List E → Level0Coins 
     idealPoint_eq, map_bind, map_pure]
   rfl
 
+/-- `StopView` is the vendored proof's on the converted challenges. -/
 theorem stopView_iff {coins c : Level0Coins} :
     StopView coins c ↔ LeanPcs.Zk.StopView coins.toZk c.toZk := by
   unfold StopView LeanPcs.Zk.StopView

@@ -33,6 +33,7 @@ def NodeOk (bv : Nat → K) (tr : Trace) (X : Array Value) (id : Nat) : Prop :=
     HashOk bv (tr.digests.getD id #[]) (tr.rates.getD id #[]) (X[id]!).bytes
   else ElemOk bv (limbsOf tr id) (X[id]!).toE
 
+/-- A node with no override reads exactly its operands. -/
 theorem nodeReads_default (n : Spec.Pi1.Node) : nodeReads default n = operandsOf n := by
   cases n <;> rfl
 
@@ -40,9 +41,11 @@ variable {c : Layout.Circuit} {F : Flow} {w : Nat → K}
 
 /-! ## Element cases -/
 
+/-- `linAll` of a value evaluates to that value's word. -/
 theorem linAll_val (hok : F.ok c = true) (hw : Satisfied c w) (u : Nat) :
     (linAll c F u).eval (F.val c w) = F.val c w u := Flow.linOf_eval hok hw _ _ _
 
+/-- A value recognised by `zeroVal` has word `0`. -/
 theorem zeroVal_val (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} (h : zeroVal c F u = true) :
     F.val c w u = 0 := by
   unfold zeroVal at h
@@ -52,6 +55,7 @@ theorem linEq_const (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {k : K}
     (h : linEq (linAll c F u) (.ofConst k) = true) : F.val c w u = k := by
   rw [← linAll_val hok hw, linEq_eval h, LinForm.eval_ofConst]
 
+/-- `linE` of a value, with any stop set, evaluates to that value's word. -/
 theorem linE_val (hok : F.ok c = true) (hw : Satisfied c w) (stop : Nat → Bool) (u : Nat) :
     (linE c F stop u).eval (F.val c w) = F.val c w u := Flow.linOf_eval hok hw _ _ _
 
@@ -170,6 +174,7 @@ theorem sub_slice (S : Spec.Bytes) (o a n m : Nat) (h : a + n ≤ m) :
     (((S.drop o).take m).drop a).take n = (S.drop (o + a)).take n := by
   rw [List.drop_take, List.take_take, List.drop_drop, Nat.min_eq_left (by omega), Nat.add_comm]
 
+/-- Within bounds, `bytesAt S o n` is `S` with `o` bytes dropped and `n` taken. -/
 theorem bytesAt_eq (S : Spec.Bytes) {o n : Nat} (h : o + n ≤ S.length) : Spec.bytesAt S o n = (S.drop o).take n := by
   unfold Spec.bytesAt
   rw [show n - (S.length - o) = 0 by omega, List.replicate_zero, List.append_nil]
@@ -343,6 +348,7 @@ theorem narrow_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array Nat
 
 /-! ## Bit fields -/
 
+/-- The XOR over a duplicate-free list with at most `f e0` true is `f e0` if `e0` is in it. -/
 theorem foldr_xor_single (f : Nat → Bool) (e0 : Nat) :
     ∀ l : List Nat, l.Nodup → (∀ e ∈ l, e ≠ e0 → f e = false) →
       l.foldr (fun e acc ↦ f e ^^ acc) false = (decide (e0 ∈ l) && f e0) := by
@@ -507,6 +513,7 @@ theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F t
 theorem rateBytes_length (s : KeccakState) : (Spec.rateBytes s).length = 136 := by
   simp [Spec.rateBytes, LeanVM.Protocol.KeccakHash.wordBytes]
 
+/-- A value with producer slot `p` holds the push of `p`. -/
 theorem val_of_producer {u p : Nat} (h1 : F.producerOf u = p) (h2 : p ≠ noneV) : F.val c w u = push c w p := by
   unfold Flow.val
   rw [h1, ite_eq_right (by simpa using h2)]
@@ -552,6 +559,7 @@ theorem array_getD_append {α : Type} (A B : Array α) (j : Nat) (d : α) :
   · rw [Array.getElem?_append_left (by omega)]
   · rw [Array.getElem?_append_right (by omega)]
 
+/-- `constantBits B` holds `8` bits a byte of `B`. -/
 theorem constantBits_size (B : Spec.Bytes) : (constantBits B).size = 8 * B.length := by
   unfold constantBits
   simp only [List.size_toArray, List.length_flatMap]
@@ -559,6 +567,7 @@ theorem constantBits_size (B : Spec.Bytes) : (constantBits B).size = 8 * B.lengt
   simp only [this, List.map_const', List.sum_replicate, smul_eq_mul]
   ring
 
+/-- Bit `i` of `constantBits B` has the value of bit `i` of `B`. -/
 theorem constantBits_val (B : Spec.Bytes) {i : Nat} (hi : i < 8 * B.length) :
     bitVal c F w ((constantBits B).getD i .zero) = ofBool (msgBit B i) := by
   rw [constantBits_getD B hi]
@@ -589,6 +598,7 @@ structure PublicOk (bv : Nat → K) (tr : Trace) (P : Spec.Bytes) : Prop where
 
 /-! ## Every live node holds its value -/
 
+/-- Inside bounds, an array's `getD` with the default is its entry. -/
 theorem getD_eq_getElem' {α : Type} [Inhabited α] (A : Array α) {i : Nat} (h : i < A.size) :
     A.getD i default = A[i] := by
   simp [Array.getD, h]

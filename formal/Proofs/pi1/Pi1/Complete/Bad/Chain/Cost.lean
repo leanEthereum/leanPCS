@@ -19,7 +19,6 @@ experiment makes at most `Q + 2^34` calls for an adversary of `Q` (**`expCost : 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Bad
 

@@ -15,6 +15,7 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
 variable {env : Env}
 
+/-- `lagrangeWeights` on the recorder simulates `lagrangeWeights` on `E`. -/
 theorem sim_lagrangeWeights {w : Val} (count : Nat) {point : Nat} {point' : E} (h : Rel.R w point point') :
     SimAt env w (lagrangeWeights (M := RecordM) count point) (lagrangeWeights (M := ChannelM Id) count point') := by
   unfold lagrangeWeights
@@ -42,6 +43,7 @@ theorem sim_lagrangeWeights {w : Val} (count : Nat) {point : Nat} {point' : E} (
   rel_up hw4
   sauto
 
+/-- `lagrangeInterpolate` on the recorder simulates `lagrangeInterpolate` on `E`. -/
 theorem sim_lagrangeInterpolate {w : Val} (count : Nat) {values : List Nat} {values' : List E}
     (hv : Rel.R w values values') {point : Nat} {point' : E} (h : Rel.R w point point') :
     SimAt env w (lagrangeInterpolate (M := RecordM) count values point)
@@ -50,6 +52,7 @@ theorem sim_lagrangeInterpolate {w : Val} (count : Nat) {values : List Nat} {val
   sstep (sim_lagrangeWeights count h)
   exact sim_dot (by assumption) hv
 
+/-- `grouped` on the recorder simulates `grouped` on `E`. -/
 theorem sim_grouped {w : Val} (n : Nat) {weights : Array Nat} {weights' : Array E}
     (hw : Rel.R w weights weights') {x : Nat → RecordM Nat} {x' : Nat → ChannelM Id E}
     (hx : ∀ w' q, w.Le w' → SimAt env w' (x q) (x' q)) :
@@ -94,6 +97,7 @@ theorem sim_targetLevel {w : Val} {nodes : List Nat} {nodes' : List E} (h : Rel.
   sstep (sim_const _)
   exact sim_targetPairs j hf (by assumption) h
 
+/-- `Tower.target` on the recorder simulates `Tower.target` on `E`. -/
 theorem sim_target {w : Val} {slices map : List Nat} {slices' map' : List E} (hs : Rel.R w slices slices')
     (hm : Rel.R w map map') :
     SimAt env w (Tower.target (M := RecordM) slices map) (Tower.target (M := ChannelM Id) slices' map') := by

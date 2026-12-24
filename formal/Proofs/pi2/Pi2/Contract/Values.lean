@@ -53,6 +53,7 @@ theorem reduceValuesWith_eq (spec : VerifierSpec) (head : Head) :
             z * cH * cs.1 * ps.2.2 + head.t * cs.2 * (ps.2.2 * (ps.1 * aS + ps.1 * aT) + z * ps.2.1 * aT)) >>=
           fun quotient ↦ Pure.pure (valuesResult spec head as.toArray sigmaT rho quotient)) := rfl
 
+/-- A monadic fold over inputs related to the verifier's keeps the relation to its fold. -/
 theorem holds_foldlM₂ {α β γ δ : Type} {f : α → γ → Option α} {F : β → δ → β} {S : γ → δ → Prop}
     {R : α → β → Prop} {l : List γ} {lE : List δ} (hl : List.Forall₂ S l lE)
     (hf : ∀ x y, S x y → ∀ a b, R a b → Holds (f a x) fun a' ↦ R a' (F b y)) :
@@ -65,6 +66,7 @@ theorem holds_foldlM₂ {α β γ δ : Type} {f : α → γ → Option α} {F : 
     apply Holds.bind
     exact (hf _ _ hxy a b h).weaken fun a' h' ↦ ih a' _ h'
 
+/-- Zipping one list with two related lists keeps them related. -/
 theorem forall₂_zip {α β γ : Type} {R : β → γ → Prop} (gs : List α) {l₁ : List β} {l₂ : List γ}
     (h : List.Forall₂ R l₁ l₂) : List.Forall₂ (fun x y ↦ x.1 = y.1 ∧ R x.2 y.2) (gs.zip l₁) (gs.zip l₂) := by
   induction h generalizing gs with

@@ -25,11 +25,13 @@ theorem getD_set_ne (v : Array α) (r r' : ℕ) (a d : α) (h : r ≠ r') : (v.s
 theorem getD_set_eq (v : Array α) (r : ℕ) (a d : α) (h : r < v.size) : (v.set! r a).getD r d = a := by
   simp [Array.set!, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds_self_of_lt h]
 
+/-- Folding `set!` over rows keeps the size. -/
 theorem size_foldl_set (g : ℕ → Array α → α) :
     ∀ (L : List ℕ) (v : Array α), (L.foldl (fun v r => v.set! r (g r v)) v).size = v.size
   | [], _ => rfl
   | r :: L, v => by rw [List.foldl_cons, size_foldl_set g L]; simp [Array.set!]
 
+/-- Folding `set!` leaves entries outside the list unchanged. -/
 theorem foldl_set_out (g : ℕ → Array α → α) (d : α) :
     ∀ (L : List ℕ) (v : Array α) (r : ℕ), r ∉ L → (L.foldl (fun v r => v.set! r (g r v)) v).getD r d = v.getD r d
   | [], _, _, _ => rfl
@@ -69,6 +71,7 @@ theorem foldl_set (g : ℕ → Array α → α) (d : α) (dep : ℕ → ℕ → 
       refine ⟨ih.1, fun h => ?_⟩
       rw [ih.2 h, getD_set_ne _ _ _ _ _ (fun e => (hp.1 r hrL).1 e)]
 
+/-- Folding `set!` over pairs keeps the size. -/
 theorem size_foldl_setPairs : ∀ (l : List (ℕ × α)) (v : Array α),
     (l.foldl (fun v p => v.set! p.1 p.2) v).size = v.size
   | [], _ => rfl

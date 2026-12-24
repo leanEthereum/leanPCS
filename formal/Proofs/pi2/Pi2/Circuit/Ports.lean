@@ -30,6 +30,7 @@ theorem portLimbsOk_val (hok : F.ok c = true) (hw : Satisfied c w) {J : Nat} {L 
   rw [show (c.ports.getD J default).position / width c * width c = portRow c J from rfl,
     F.val_holds c hok hw _ hq (by rw [hc]; exact hn), hc, List.getD_eq_getElem _ _ hl]
 
+/-- Byte `q` of concatenated 8-byte chunks is byte `q % 8` of chunk `q / 8`. -/
 theorem flatMap_chunk_getD (f : Nat → Spec.Bytes) (hf : ∀ l, (f l).length = 8) :
     ∀ (n q : Nat), q < 8 * n → ((List.range n).flatMap f).getD q 0 = (f (q / 8)).getD (q % 8) 0 := by
   intro n
@@ -53,6 +54,7 @@ theorem flatMap_chunk_take (f : Nat → Spec.Bytes) (hf : ∀ l, (f l).length = 
     rw [← List.getD_eq_getElem _ 0 h1, ← List.getD_eq_getElem _ 0 h2, getD_take_drop' _ hq,
       flatMap_chunk_getD f hf n _ (by omega), show (8 * k + q) / 8 = k by omega, show (8 * k + q) % 8 = q by omega]
 
+/-- `beBytes 8 n` has 8 bytes. -/
 theorem beBytes8_length (n : Nat) : (Spec.beBytes 8 n).length = 8 := by simp [Spec.beBytes]
 
 /-- Bit `t` of byte `q` of a word's 8 big-endian bytes is the word's bit `8 (7 − q) + t`. -/
@@ -70,7 +72,7 @@ theorem stmtPort_public (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChe
   obtain ⟨⟨⟨_, hs4⟩, hports⟩, hpack⟩ := h
   have hlimb : ∀ l < 4, portLimb c w (portOf c .statement) l = F.val c w (tr.statementLimb.getD l 0) := by
     intro l hl
-    rw [portLimbsOk_val hok hw hports l (by simp [hs4]; exact hl)]
+    rw [portLimbsOk_val hok hw hports l (by simp only [Array.length_toList, hs4]; exact hl)]
     simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   have hP : statementBytes c w = (List.range 4).flatMap fun l ↦
       Spec.beBytes 8 (F.val c w (tr.statementLimb.getD l 0)).lane.toNat := by
@@ -143,7 +145,7 @@ theorem zeroPorts_sound (hok : F.ok c = true) (hw : Satisfied c w) {graph : Spec
     obtain ⟨hL, hE⟩ := hok'
     have hv := portLimbsOk_val hok hw hpl
     have h0 : ∀ l < 3, F.val c w ((limbsOf tr x).getD l 0) = 0 := fun l hl ↦ by
-      have := hv l (by simp [hL]; exact hl)
+      have := hv l (by simp only [Array.length_toList, hL]; exact hl)
       rw [← arr_getD_toList, hzp J hJ l hl (Or.inl hsrc)] at this
       exact this.symm
     rw [← hE, h0 0 (by decide), h0 1 (by decide), h0 2 (by decide)]

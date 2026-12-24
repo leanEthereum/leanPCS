@@ -105,6 +105,7 @@ def c1VarsOf (S : Shape) : Column → ℕ
   | .bytecodeFinal => S.logBytecode
   | _ => 0
 
+/-- Each column of `c1Columns` has one number of variables. -/
 theorem functional_c1 (S : Shape) : Functional (c1Columns S) := by
   refine functional_of _ (c1VarsOf S) fun e he ↦ ?_
   unfold c1Columns at he
@@ -174,6 +175,7 @@ theorem filterMap_sublist_map {α β : Type} (f : α → Option (ℕ × β)) (g 
       rw [List.map_cons, hf a p h]
       exact (filterMap_sublist_map f g hf l).cons_cons _
 
+/-- The leaf chunks' block indices are distinct. -/
 theorem leafChunks_nodup (S : Shape) : ((leafChunksOf S).map Prod.fst).Nodup := by
   rw [leafChunksOf_code, Pi1.Sound.Code.leafChunksOf_eq]
   refine List.Nodup.sublist (filterMap_sublist_map _ Prod.snd (fun bi p h ↦ ?_) _) ?_
@@ -191,6 +193,7 @@ theorem layoutGood_layoutsOf (S : Shape) : ∀ x ∈ layoutsOf S, LayoutGood x.2
   · exact layoutGood_new _ (functional_c2 _ _ _ (leafChunks_nodup S))
   · exact layoutGood_new _ (functional_setup S)
 
+/-- If all layouts are good, so is `layoutOf layouts c`. -/
 theorem layoutGood_layoutOf (layouts : List (Commitment × StackLayout)) (h : ∀ x ∈ layouts, LayoutGood x.2)
     (c : Commitment) : LayoutGood (Pi1.Complete.layoutOf layouts c) := by
   unfold Pi1.Complete.layoutOf

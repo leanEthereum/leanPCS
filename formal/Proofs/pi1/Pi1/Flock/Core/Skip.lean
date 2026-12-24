@@ -131,6 +131,7 @@ noncomputable def skipBad (node : Bool × ι → F) (A B Z : ι → Cube n → F
     univ.filter fun z ↦ (interp node cv).eval z = (skipPoly node A B Z τ).eval z
   else ∅
 
+/-- At most `2 |ι| - 1` values of the skip's challenge are bad. -/
 theorem card_skipBad_le {node : Bool × ι → F} (hinj : Function.Injective node)
     (A B Z : ι → Cube n → F) (τ : Fin n → F) (cv : ι → F) :
     (skipBad node A B Z τ cv).card ≤ 2 * Fintype.card ι - 1 := by

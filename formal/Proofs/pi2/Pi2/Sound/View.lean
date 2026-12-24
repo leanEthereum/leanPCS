@@ -60,6 +60,7 @@ def reduceF (fold : Fold) (inst : Instance) (input : Bytes) : Rpm.Comp (Option C
     pure (some ⟨seedMsg, seed, segs, states⟩,
       verifyCore fold inst.spec (statementWords publicInput) (input.drop claimBytesLen) states)
 
+/-- At a shaped instance, the reduction is the finer `reduceF`'s result. -/
 theorem reduceOf_eq {fold : Fold} {d : Spec.Recursion.Deployment} {st : Setup}
     (h : Shaped fold (instanceAt d st)) (input : Bytes) :
     reduceOf d st input = Prod.snd <$> reduceF fold (instanceAt d st) input := by

@@ -16,7 +16,6 @@ values' novel coefficients at `t` (`mleB_bCoefficients`): **`address_eval`**, **
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble
 

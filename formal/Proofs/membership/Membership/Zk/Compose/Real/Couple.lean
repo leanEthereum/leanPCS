@@ -53,6 +53,7 @@ noncomputable def unifTTbl (σ : Equiv.Perm KeccakState) (data : TData) : ProbCo
   atPerm σ (Rpm.liftCoins ((fun masks : Vector K (2 ^ (tDataVars + 2)) ↦
     tTable tKernel data (tMaskWords tKernel masks.toArray)) <$> uniformTable (tDataVars + 2)))
 
+/-- At a fixed permutation, lifted coins commute with `map`. -/
 theorem atPerm_liftCoins_map (σ : Equiv.Perm KeccakState) {α β : Type} (f : α → β) (c : Rpm.Coins α) :
     atPerm σ (Rpm.liftCoins (f <$> c)) = f <$> atPerm σ (Rpm.liftCoins c) := by
   rw [liftCoins_map, atPerm_map]
@@ -95,6 +96,7 @@ def UnifCoupling : Prop :=
         deployedIndex st (cells deployedIndex.circuit w))
       (atPerm σ (maskedRpm st w)) fun pb r ↦ pb.2 = true ∨ r = some pb.1
 
+/-- The coupling from uniform tables gives `ProverCoupling`. -/
 theorem proverCoupling_of_unif (h : UnifCoupling) : ProverCoupling := fun σ st w ↦
   relTriple_of_evalDistEq_left (evalDistEq_of_relTriple_eqRel (deployedF_relTriple_unif σ st w)) (h σ st w)
 

@@ -64,11 +64,13 @@ abbrev Pos : Type := Fin (2 ^ m)
 
 theorem two_pow_m : (2 : ℕ) ^ m = 131072 := rfl
 
+/-- A block has 2048 words. -/
 theorem two_pow_kWords : (2 : ℕ) ^ KeccakVm.kWords = 2048 := rfl
 
 /-- Bit `z` of word `w`: position `z + 64 w` (both reduced to their ranges). -/
 def pos (w z : ℕ) : Pos := ⟨z % 64 + 64 * (w % 2048), by rw [two_pow_m]; omega⟩
 
+/-- `pos w z` is position `z + 64 w`. -/
 theorem pos_val {w z : ℕ} (hw : w < 2048) (hz : z < 64) : (pos w z).val = z + 64 * w := by
   simp only [pos, Nat.mod_eq_of_lt hw, Nat.mod_eq_of_lt hz]
 
@@ -90,6 +92,7 @@ def stWord (j l : ℕ) : ℕ := if j = 0 then portWord l 2 else if j = 24 then p
 /-- The constant wire: bit 0 of quad 0's `Y` word, position 64 (`CONST_POS`, `CONSTANT_COLUMN`). -/
 def cpos : Pos := pos (portWord 0 1) 0
 
+/-- The constant wire is at position 64. -/
 theorem cpos_val : cpos.val = 64 := rfl
 
 /-- Bit `z` of ι's round constant `RC_j` (`RC[j] >> z & 1 == 1`). -/
@@ -143,6 +146,7 @@ def rowW (w z : ℕ) : List Pos × List Pos :=
 /-- **The row of position `k`**: the positions row `k` of `A` and of `B` sum. -/
 def row (k : Pos) : List Pos × List Pos := rowW (k.val / 64) (k.val % 64)
 
+/-- The row of position `pos w z` is `rowW w z`. -/
 theorem row_pos {w z : ℕ} (hw : w < 2048) (hz : z < 64) : row (pos w z) = rowW w z := by
   unfold row
   rw [pos_val hw hz, show (z + 64 * w) / 64 = w by omega, show (z + 64 * w) % 64 = z by omega]

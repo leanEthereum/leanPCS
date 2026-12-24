@@ -30,6 +30,7 @@ structure RowBus (program : Program) (i : ℕ) (pc fp bc : K) (next : K × K) (t
 
 theorem E_eta (v : E) : (⟨v.c0, v.c1, v.c2⟩ : E) = v := rfl
 
+/-- `getD` of a list's array is `getD` of the list. -/
 theorem toArray_getD (l : List K) (c : ℕ) : l.toArray.getD c 0 = l.getD c 0 := by
   simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 

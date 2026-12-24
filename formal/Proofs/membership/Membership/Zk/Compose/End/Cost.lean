@@ -157,6 +157,7 @@ theorem label_length (index : Commitment) (statement : Statement) :
 /-- The label's blocks, for a resolved claim of at most `2^80` bytes. -/
 def labelCalls : Nat := blocks (78 + 2 ^ 80)
 
+/-- The label of a statement whose claim has at most `2^80` bytes is at most `labelCalls` blocks. -/
 theorem blocks_label_le {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ 2 ^ 80)
     (index : Commitment) : blocks (label index statement).length ≤ labelCalls := by
   rw [label_length]
@@ -302,6 +303,7 @@ section T
 
 attribute [local instance] tZkLayout
 
+/-- `T`'s shape is valid for the zero-knowledge layout. -/
 theorem tValid : ZkValid tDataVars Spec.Frame.logInvRate :=
   ZkLayout.Valid.zk (show ZkLayout.Valid tDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
 

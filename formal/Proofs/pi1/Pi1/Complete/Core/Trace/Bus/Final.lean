@@ -13,7 +13,6 @@ boundary at the start and at the end are the memory's, the instructions' and the
 
 @[expose] public section
 
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Trace.Bus
 
@@ -155,7 +154,7 @@ theorem memoryTuple_eq (sf : TraceState) (hmsz : witness.memory.size = 2 ^ shape
     simp [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem (show i < witness.memory.size
       by rw [hmsz]; exact hi)]
   simp only [memoryTuple, mtT, List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
-    List.cons_append, List.singleton_append, hl 0 (by omega), hl 1 (by omega), hl 2 (by omega), gk]
+    List.cons_append, hl 0 (by omega), hl 1 (by omega), hl 2 (by omega), gk]
   rfl
 
 end Placed
@@ -227,7 +226,7 @@ theorem busBalanced_of {shape : Spec.Pi1.Shape} {program : Program} {publicInput
     intro i hi
     rw [List.mem_range] at hi
     rw [memoryTuple_eq sf hmsz hi]
-    simp [startOf, Array.getD_eq_getD_getElem?, Array.getElem?_replicate, hi, env, envOf]
+    simp [startOf, Array.getD_eq_getD_getElem?, hi, env, envOf]
   have hmemF : (List.range (2 ^ shape.logMemory)).map (fun i ↦ pad16 (memoryTuple
       (traceOfState shape program publicInput witness sf) i
       ((traceOfState shape program publicInput witness sf).memoryCell 3 i))) =
@@ -250,7 +249,7 @@ theorem busBalanced_of {shape : Spec.Pi1.Shape} {program : Program} {publicInput
     apply List.map_congr_left
     intro i hi
     rw [List.mem_range] at hi
-    simp [btT, startOf, Array.getD_eq_getD_getElem?, Array.getElem?_replicate, hi, env, envOf]
+    simp [btT, startOf, Array.getD_eq_getD_getElem?, hi, env, envOf]
   have hbcF : (List.range (2 ^ shape.logBytecode)).map (fun i ↦ pad16 (bytecodeTuple program i
       ((traceOfState shape program publicInput witness sf).bytecodeFinal.getD i 0))) =
       bcList env.program sf.bytecodeReads := by

@@ -10,15 +10,13 @@ public import Pi1.Stack.BetaAgree
 
 `coordinatesK x functionals` (`coordinates_k`): `y_l(x) = Σ_m a_(l,m) x^(2^m)`. **`coordinatesK_getD`**: entry `l` is
 that sum (`ycoord`); it is additive in `x` (`ycoord_add`) and a polynomial of degree at most `2^(r−1)` (`Ypoly`).
-**`coords_point`**: at the Cantor functionals of `r = 11` and `15` (`SHA3`'s heights at the two shapes; `coordOK`, from
-the kernel's check of the functionals, `Pi1.Ids.cfCheck`), `y_l(ω_i)` is bit `l` of `i` for `i < 2^r`.
+**`coords_point`**: at the Cantor functionals of `r = 11` and `15` (`SHA3`'s heights at the two shapes; checked by the
+kernel, `coordOK`), `y_l(ω_i)` is bit `l` of `i` for `i < 2^r`.
 -/
 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
-set_option linter.deprecated false
 
 open Finset Polynomial
 
@@ -50,10 +48,10 @@ theorem frobArr_spec (x : K) : ∀ n, (frobArr x n).size = n + 1 ∧ ∀ m ≤ n
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_push]
     by_cases hmn : m = n + 1
     · subst hmn
-      rw [if_pos (by rw [hs])]
+      rw [ite_eq_left (by rw [hs])]
       simp only [Option.getD_some]
       rw [hback, ← pow_two, ← pow_mul, pow_succ]
-    · rw [if_neg (by rw [hs]; omega), ← Array.getD_eq_getD_getElem?, hg m (by omega)]
+    · rw [ite_eq_right (by rw [hs]; omega), ← Array.getD_eq_getD_getElem?, hg m (by omega)]
 
 /-- `y_l(x) = Σ_(m < min(|row|, n)) a_m x^(2^m)`. -/
 def ycoord (row : Array K) (n : ℕ) (x : K) : K := ∑ m ∈ range (min row.size n), row.getD m 0 * x ^ (2 ^ m)
@@ -126,6 +124,7 @@ theorem ycoord_zero (row : Array K) (n : ℕ) : ycoord row n 0 = 0 := by
 noncomputable def Ypoly (row : Array K) (n : ℕ) : E[X] :=
   ∑ m ∈ range (min row.size n), C (ofK (row.getD m 0)) * X ^ (2 ^ m)
 
+/-- `Ypoly` at `ofK x` is `ofK (ycoord row n x)`. -/
 theorem Ypoly_eval (row : Array K) (n : ℕ) (x : K) : (Ypoly row n).eval (ofK x) = ofK (ycoord row n x) := by
   unfold Ypoly ycoord
   rw [eval_finsetSum]
@@ -138,6 +137,7 @@ theorem Ypoly_eval (row : Array K) (n : ℕ) (x : K) : (Ypoly row n).eval (ofK x
   congr 1
   exact (map_pow ofKHom x _).symm
 
+/-- `Ypoly row n` has degree at most `2^(n - 1)`. -/
 theorem Ypoly_natDegree (row : Array K) (n : ℕ) : (Ypoly row n).natDegree ≤ 2 ^ (n - 1) := by
   unfold Ypoly
   refine natDegree_sum_le_of_forall_le _ _ fun m hm ↦ ?_
@@ -182,33 +182,50 @@ theorem coordOK_sum (row : Array K) (r : ℕ) (x : K) :
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (show m < r by omega),
     Option.map_some, Option.getD_some, frobK_eq, Array.getD_eq_getD_getElem?, Array.getElem?_toList]
 
+/-- There are `r` coordinate functionals. -/
 theorem size_coordinateFunctionals (r : ℕ) : (Spec.Pi1.coordinateFunctionals r).size = r := by
   unfold Spec.Pi1.coordinateFunctionals; simp
 
-/-- **`coordOK` from the functionals' check** (`Pi1.Ids.cfCheck`, which the kernel evaluates once, in
-`Pi1.Ids.FunctionalsData`): the same sums, over the verifier's basis (`Pi1.Stack.beta_agree`). -/
-theorem coordOK_of_cfCheck {r : ℕ} (hr : r ≤ 32) (h : Pi1.Ids.cfCheck r (Spec.Pi1.coordinateFunctionals r) = true) :
-    coordOK r = true := by
-  unfold Pi1.Ids.cfCheck at h
+/-- A sum over `range n` is the sum of the list of its terms. -/
+theorem sum_range_eq_list {M : Type*} [AddCommMonoid M] (f : ℕ → M) :
+    ∀ n, ∑ m ∈ range n, f m = ((List.range n).map f).sum
+  | 0 => rfl
+  | n + 1 => by
+    rw [Finset.sum_range_succ, List.range_succ, List.map_append, List.sum_append, sum_range_eq_list f n]
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
+
+/-- `Pi1.Ids.cfCheck`'s sum is `ycoord`, on a row of `r` words. -/
+theorem cfCheck_sum (row : Array K) (r : ℕ) (x : K) (hrow : row.size = r) :
+    ((List.range r).map fun m ↦ row.getD m 0 * Spec.Pi1.frobK x m).sum = ycoord row r x := by
+  unfold ycoord
+  rw [hrow, Nat.min_self, sum_range_eq_list]
+  exact congrArg List.sum (List.map_congr_left fun m _ ↦ by rw [frobK_eq])
+
+theorem size_getD_coordinateFunctionals {r l : ℕ} (hl : l < r) :
+    ((Spec.Pi1.coordinateFunctionals r).getD l #[]).size = r := by
+  unfold Spec.Pi1.coordinateFunctionals
+  simp [hl]
+
+/-- **`coordOK` from the functionals' check** (`Pi1.Ids.cfCheck`, on `π1`'s basis), where the two bases agree. -/
+theorem coordOK_of_cfCheck {r : ℕ} (h : Pi1.Ids.cfCheck r (Spec.Pi1.coordinateFunctionals r) = true)
+    (hb : ∀ j < r, betaAt j = Spec.Pi1.beta.getD j 0) : coordOK r = true := by
   unfold coordOK
+  unfold Pi1.Ids.cfCheck at h
   simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at h ⊢
   intro l hl j hj
-  have hsize : ((Spec.Pi1.coordinateFunctionals r).getD l #[]).size = r := by
-    simp [Spec.Pi1.coordinateFunctionals, Array.getD_eq_getD_getElem?, hl]
-  have hsum : ∀ (f : ℕ → K) (n : ℕ), ((List.range n).map f).sum = ∑ m ∈ range n, f m := by
-    intro f n
-    induction n with
-    | zero => simp
-    | succ n ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
-  have hb : Spec.Pi1.beta.getD j 0 = betaAt j := Pi1.Stack.beta_agree ⟨j, by omega⟩
-  rw [← h l hl j hj, coordOK_sum, ycoord, hsize, min_self, hsum]
-  exact Finset.sum_congr rfl fun m _ ↦ by rw [frobK_eq, hb]
+  rw [coordOK_sum, ← h l hl j hj, hb j hj, cfCheck_sum _ _ _ (size_getD_coordinateFunctionals hl)]
 
+/-- Membership's Cantor basis is π1's, on the first `15` vectors (`Pi1.Stack.beta_agree`). -/
+theorem betaAt_eq_beta : ∀ j < 15, betaAt j = Spec.Pi1.beta.getD j 0 :=
+  fun j hj ↦ (Pi1.Stack.beta_agree ⟨j, by omega⟩).symm
+
+/-- **`coordOK 11`**, from the functionals' check the kernel made once (`Pi1.Ids.cfCheck11`). -/
 theorem coordOK_11 : coordOK 11 = true :=
-  coordOK_of_cfCheck (by norm_num) (by rw [Pi1.Ids.cf11_eq]; exact Pi1.Ids.cfCheck11)
+  coordOK_of_cfCheck (by rw [Pi1.Ids.cf11_eq]; exact Pi1.Ids.cfCheck11) fun j hj ↦ betaAt_eq_beta j (by omega)
 
+/-- **`coordOK 15`**, from the functionals' check the kernel made once (`Pi1.Ids.cfCheck15`). -/
 theorem coordOK_15 : coordOK 15 = true :=
-  coordOK_of_cfCheck (by norm_num) (by rw [Pi1.Ids.cf15_eq]; exact Pi1.Ids.cfCheck15)
+  coordOK_of_cfCheck (by rw [Pi1.Ids.cf15_eq]; exact Pi1.Ids.cfCheck15) betaAt_eq_beta
 
 /-- **`y_l(ω_i)` is bit `l` of `i`** for `i < 2^r`, `l < r`, at an `r` the kernel checked. -/
 theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {i : ℕ} (hi : i < 2 ^ r) {l : ℕ}
@@ -235,8 +252,8 @@ theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {
       (if i.testBit t then betaAt t else 0) = if i.testBit t ∧ l = t then 1 else 0 := by
     intro t ht
     split_ifs with h1 h2 h2
-    · rw [hbeta t (Finset.mem_range.mp ht), if_pos h2.2]
-    · rw [hbeta t (Finset.mem_range.mp ht), if_neg (fun h ↦ h2 ⟨h1, h⟩)]
+    · rw [hbeta t (Finset.mem_range.mp ht), ite_eq_left h2.2]
+    · rw [hbeta t (Finset.mem_range.mp ht), ite_eq_right (fun h ↦ h2 ⟨h1, h⟩)]
     · exact absurd h2.1 h1
     · exact ycoord_zero _ _
   rw [Finset.sum_congr rfl this]
@@ -246,7 +263,7 @@ theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {
     by_cases h : l = t
     · subst h; simp
     · simp [h]
-  rw [Finset.sum_congr rfl h2, Finset.sum_ite_eq (range r) l, if_pos (Finset.mem_range.mpr hl)]
+  rw [Finset.sum_congr rfl h2, Finset.sum_ite_eq (range r) l, ite_eq_left (Finset.mem_range.mpr hl)]
 
 end Pi1.Complete.Core.Quot
 

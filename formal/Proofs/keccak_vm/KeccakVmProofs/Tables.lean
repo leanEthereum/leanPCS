@@ -44,6 +44,7 @@ def spEval (r : ℕ → K) (p : SP) : K := (p.map fun mc ↦ mc.2 * monoVal r mc
 
 @[simp] theorem spEval_nil (r : ℕ → K) : spEval r [] = 0 := rfl
 
+/-- A polynomial's value is its first monomial's term plus the rest's value. -/
 @[simp] theorem spEval_cons (r : ℕ → K) (a : List ℕ × K) (p : SP) :
     spEval r (a :: p) = a.2 * monoVal r a.1 + spEval r p := by
   simp [spEval]
@@ -231,6 +232,7 @@ def CoeffsInK (f : Spec.KeccakVm.Form) : Prop := ∀ mc ∈ f.terms, mc.2.c1 = 0
 
 instance (f : Spec.KeccakVm.Form) : Decidable (CoeffsInK f) := by unfold CoeffsInK; infer_instance
 
+/-- Entry `i` of `rowE n R` is `ofK (R i)` below `n`, else `0`. -/
 theorem getD_rowE (n : ℕ) (R : ℕ → K) (i : ℕ) : (rowE n R).getD i 0 = if i < n then ofK (R i) else 0 := by
   unfold rowE
   split_ifs with h
@@ -345,6 +347,7 @@ theorem colIndex_eq_toList (cols : List String) (s : String) :
   | nil => simp
   | cons c cols ih => simp [List.idxOf_cons, ih, String.toList_inj]
 
+/-- `colIndex cols` is the index of a name's characters among the columns' characters. -/
 theorem colIndex_eq_fun (cols : List String) :
     Spec.KeccakVm.colIndex cols = fun s ↦ (cols.map String.toList).idxOf s.toList :=
   funext (colIndex_eq_toList cols)
@@ -372,6 +375,7 @@ theorem toDigits_eq_digitsFuel : ∀ f n, n < f → Nat.toDigits 10 n = digitsFu
 /-- `Nat.toDigits 10`, by a recursion the kernel evaluates. -/
 def digits10 (n : ℕ) : List Char := digitsFuel (n + 1) n
 
+/-- `Nat.toDigits 10` is `digits10`. -/
 theorem toDigits_ten (n : ℕ) : Nat.toDigits 10 n = digits10 n :=
   toDigits_eq_digitsFuel _ n (Nat.lt_succ_self n)
 
@@ -382,6 +386,7 @@ def sha3Chars : List (List Char) :=
     (List.range 25).map (fun i ↦ "out_".toList ++ digits10 i) ++
     (List.range 26).map (fun i ↦ "cnt_".toList ++ digits10 i) ++ ["cnt_bc".toList]
 
+/-- The characters of `sha3Columns`' names are `sha3Chars`. -/
 theorem sha3Columns_toList : Spec.KeccakVm.sha3Columns.map String.toList = sha3Chars := by
   simp [Spec.KeccakVm.sha3Columns, sha3Chars, Spec.KeccakVm.sha3StateCells, String.toList_append, toString_string,
     Function.comp_def, toDigits_ten]
@@ -510,6 +515,7 @@ def counts : Fin 6 → List ℕ
   | 5 => List.range' 59 27
 
 set_option maxRecDepth 100000 in
+/-- The instance's count columns of each instruction table are `counts`. -/
 theorem inst_counts : ∀ j : Fin 6, (KeccakVm.KeccakIsa.counts (opIdx j)).map Fin.val = counts j := by
   decide +kernel
 

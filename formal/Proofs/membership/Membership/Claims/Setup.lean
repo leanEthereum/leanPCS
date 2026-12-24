@@ -66,20 +66,24 @@ theorem map_tablePoly {m : ℕ} (cK : (Fin m → Bool) → K) :
   simp only [tablePoly, Polynomial.map_sum, Polynomial.map_mul, Polynomial.map_C, Polynomial.map_prod, apply_ite,
     Polynomial.map_one, map_digitPoly]
 
+/-- A left fold multiplying by `f k` is `a` times the product of `f` over the list. -/
 theorem foldl_mul_eq_prod {M : Type*} [CommMonoid M] (f : ℕ → M) (a : M) :
     ∀ l : List ℕ, l.foldl (fun acc k => acc * f k) a = a * (l.map f).prod
   | [] => by simp
   | k :: l => by rw [List.foldl_cons, foldl_mul_eq_prod f _ l, List.map_cons, List.prod_cons, mul_assoc]
 
+/-- A left fold adding `f k` is `a` plus the sum of `f` over the list. -/
 theorem foldl_add_eq_sum {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a : M) :
     ∀ l : List ℕ, l.foldl (fun acc k => acc + f k) a = a + (l.map f).sum
   | [] => by simp
   | k :: l => by rw [List.foldl_cons, foldl_add_eq_sum f _ l, List.map_cons, List.sum_cons, add_assoc]
 
+/-- Entry `k < n` of `(List.range n).map f` is `f k`. -/
 theorem getD_map_range {α : Type*} (f : ℕ → α) (d : α) {n k : ℕ} (hk : k < n) :
     ((List.range n).map f).getD k d = f k := by
   rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, List.getElem_range]
 
+/-- `ofK` commutes with inversion. -/
 theorem ofK_inv (a : K) : ofK a⁻¹ = (ofK a)⁻¹ := map_inv₀ (algebraMap K E) a
 
 /-! ## The parameters -/
@@ -91,11 +95,14 @@ noncomputable abbrev params : Membership.F1.Params K := Membership.F1.Params.ofC
 
 theorem params_R' : (params wiring).R' = R' := rfl
 
+/-- `T'` is the image of the `23`-bit cube under the basis' `point`. -/
 theorem T'_eq_image : (params wiring).T' = univ.image (cB.point : (Fin 23 → Bool) → K) :=
   Membership.F1.T'_eq cB 22
 
+/-- The basis' `point` is injective on `23` bits. -/
 theorem point_inj23 : Function.Injective (cB.point : (Fin 23 → Bool) → K) := cB.point_injective (by decide)
 
+/-- `T'` has `2^23` points. -/
 theorem card_T' : (params wiring).T'.card = 2 ^ 23 := by
   rw [T'_eq_image, card_image_of_injective _ (point_inj23)]
   simp
@@ -241,6 +248,7 @@ theorem point_two_pow_23 : point (2 ^ 23) = betaAt 23 := by
 theorem gamma1_eq : gamma1 (2 ^ 23) = (params wiring).γ + 1 := by
   rw [gamma1, point_two_pow_23]; rfl
 
+/-- The `k`-th pin point is `point (2k + 1)`. -/
 theorem pinPoints_getD {k : ℕ} (hk : k < 11) : pinPoints.getD k 0 = point (2 * k + 1) := by
   unfold pinPoints
   rw [getD_map_range _ _ (by exact hk)]
@@ -254,6 +262,7 @@ theorem pinPos_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, 
   rw [hpins k, Membership.F0.rowE_val, ← Base.Ntt.point_two_mul_add_one,
     pinPoints_getD k.isLt]
 
+/-- The pin set lies in `T'`. -/
 theorem pinSet_sub : Membership.F1.pinSet (params wiring) ⊆ (params wiring).T' := by
   intro y hy
   obtain ⟨k, -, rfl⟩ := mem_image.mp hy

@@ -335,7 +335,7 @@ theorem Spec'.forList {α β : Type} (l : List α) (f : α → β → RM (ForInS
       refine Spec'.mono hs fun s r' ⟨b', hs', hI⟩ ↦ ?_
       subst hs'
       exact ih (off + 1) (by simp at hoff; omega) (fun i hi ↦ by
-        have := hget (i + 1) (by simp; omega); simp at this; rw [this]; congr 1; omega) b' r' hI
+        have := hget (i + 1) (by simp; omega); simp only [List.getElem_cons_succ] at this; rw [this]; congr 1; omega) b' r' hI
   exact key l 0 (by simp) (fun i hi ↦ by simp) b r h0
 
 /-! ## Lists of nodes holding lists of elements -/
@@ -363,8 +363,8 @@ theorem ListE.cons {r : Rec} {i : Nat} {x : E} {ix : List Nat} {xs : List E} (h1
 
 theorem ListE.zip {r : Rec} {ia ib : List Nat} {xa xb : List E} (ha : ListE iv P S r ia xa)
     (hb : ListE iv P S r ib xb) {k : Nat} (hk : k < (ia.zip ib).length) :
-    ValE iv P S r (ia.zip ib)[k].1 ((xa.zip xb)[k]'(by simp at hk ⊢; rw [← ha.1, ← hb.1]; omega)).1 ∧
-      ValE iv P S r (ia.zip ib)[k].2 ((xa.zip xb)[k]'(by simp at hk ⊢; rw [← ha.1, ← hb.1]; omega)).2 := by
+    ValE iv P S r (ia.zip ib)[k].1 ((xa.zip xb)[k]'(by simp only [List.length_zip, lt_min_iff] at hk ⊢; rw [← ha.1, ← hb.1]; omega)).1 ∧
+      ValE iv P S r (ia.zip ib)[k].2 ((xa.zip xb)[k]'(by simp only [List.length_zip, lt_min_iff] at hk ⊢; rw [← ha.1, ← hb.1]; omega)).2 := by
   simp only [List.getElem_zip]
   simp only [List.length_zip] at hk
   exact ⟨ha.get iv P S (by omega), hb.get iv P S (by omega)⟩
@@ -431,7 +431,7 @@ theorem ListE.set {r : Rec} {ix : List Nat} {xs : List E} {k i : Nat} {x : E} (h
     (hi : ValE iv P S r i x) : ListE iv P S r (ix.set k i) (xs.set k x) := by
   refine ⟨by simp [h.1], fun j hj ↦ ?_⟩
   simp only [List.length_set] at hj
-  rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getD_eq_getElem _ _ (by simp; rw [← h.1]; exact hj),
+  rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getD_eq_getElem _ _ (by simp only [List.length_set]; rw [← h.1]; exact hj),
     List.getElem_set, List.getElem_set]
   split
   · exact hi
@@ -453,6 +453,7 @@ theorem phase2_size (xm : List E) (l : List Nat) (g : Array E) : (l.foldl (phase
   | nil => rfl
   | cons a l ih => rw [List.foldl_cons, ih]; unfold phase2; rw [foldl_inner2_size]
 
+/-- An array's `getD` is its list's. -/
 theorem arr_getD_toList {α : Type} (g : Array α) (i : Nat) (d : α) : g.getD i d = g.toList.getD i d := by
   simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
@@ -631,7 +632,7 @@ theorem Spec'.foldList {α β : Type} (l : List α) (f : β → α → RM β) (I
       rw [← ha] at hs
       refine Spec'.mono hs fun b' r' hI ↦ ?_
       exact ih (off + 1) (by simp at hoff; omega) (fun i hi ↦ by
-        have := hget (i + 1) (by simp; omega); simp at this; rw [this]; congr 1; omega) b' r' hI
+        have := hget (i + 1) (by simp; omega); simp only [List.getElem_cons_succ] at this; rw [this]; congr 1; omega) b' r' hI
   exact key l 0 (by simp) (fun i hi ↦ by simp) b r h0
 
 /-- An element node: not a seed or a hash. -/

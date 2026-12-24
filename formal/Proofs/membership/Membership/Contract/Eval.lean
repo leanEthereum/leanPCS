@@ -26,6 +26,7 @@ theorem replayable : Replayable Data.graph nodesL := Replayable.of_check rfl (by
 /-- The search trees of the deployed graph's nodes (irreducible: only the kernel evaluates them). -/
 @[irreducible] def nodeIndex : Base.Evm.Index := Index.of nodesL
 
+/-- `nodeIndex` is sound for the deployed graph's nodes. -/
 theorem nodeIndex_sound : nodeIndex.Sound nodesL := by
   unfold nodeIndex
   exact Index.of_sound nodesL

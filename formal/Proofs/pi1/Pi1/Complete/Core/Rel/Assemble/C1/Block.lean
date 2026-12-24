@@ -21,7 +21,6 @@ as they are).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.Assemble.C1
 
@@ -143,6 +142,7 @@ theorem stackK_c1 (trace : Trace) {col : Column} {v : ℕ}
 
 /-! ## A `K` column read back at the digits -/
 
+/-- `novelK v vals` has size `2^v`. -/
 theorem size_novelK (v : ℕ) (vals : Array K) : (novelK v vals).size = 2 ^ v := by
   simp [novelK, novelCoefficients, Base.Ntt.coefficients_size]
 

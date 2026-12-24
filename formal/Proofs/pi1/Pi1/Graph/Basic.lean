@@ -25,9 +25,11 @@ namespace Pi1.Graph
 
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
+/-- An `if` on a true condition is its first branch. -/
 theorem ite_pos {α : Sort _} {c : Prop} [Decidable c] (h : c) {a b : α} : (if c then a else b) = a := by
   simp only [h, ↓reduceIte]
 
+/-- An `if` on a false condition is its second branch. -/
 theorem ite_neg {α : Sort _} {c : Prop} [Decidable c] (h : ¬c) {a b : α} : (if c then a else b) = b := by
   simp only [h, ↓reduceIte]
 
@@ -49,6 +51,7 @@ structure Env where
 /-- A recorder computation run from a recorder. -/
 def runR {α : Type} (x : RecordM α) (r : Recorder) : Except Error α × Recorder := Id.run (x.run.run r)
 
+/-- A recorder run of a `bind` runs `x`, then `f` on its result, stopping on an error. -/
 theorem runR_bind {α β : Type} (x : RecordM α) (f : α → RecordM β) (r : Recorder) :
     runR (x >>= f) r = match (runR x r).1 with
       | .ok a => runR (f a) (runR x r).2
@@ -58,10 +61,12 @@ theorem runR_bind {α β : Type} (x : RecordM α) (f : α → RecordM β) (r : R
   generalize (ExceptT.run x).run r = p
   obtain ⟨e | a, r'⟩ := p <;> rfl
 
+/-- When `x` succeeds with `a`, running `x >>= f` is running `f a` from the recorder `x` left. -/
 theorem runR_bind_ok {α β : Type} {x : RecordM α} (f : α → RecordM β) {r : Recorder} {a : α}
     (h : (runR x r).1 = .ok a) : runR (x >>= f) r = runR (f a) (runR x r).2 := by
   rw [runR_bind, h]
 
+/-- A recorder run of `pure a` returns `a` and changes nothing. -/
 theorem runR_pure {α : Type} (a : α) (r : Recorder) : runR (pure a : RecordM α) r = (.ok a, r) := rfl
 
 /-- The graph of a recorder's nodes and kernels (`Node.evalWith` reads only its kernels). -/
@@ -121,6 +126,7 @@ theorem size_foldl_evalStep (env : Env) (g : Spec.Pi1.Graph) :
     simp [evalStep, Array.size_push]
     omega
 
+/-- `evalList` returns one value a node. -/
 theorem size_evalList (env : Env) (g : Spec.Pi1.Graph) (nodes : List Node) :
     (evalList env g nodes).size = nodes.length := by
   simp [evalList, size_foldl_evalStep]
@@ -172,11 +178,13 @@ theorem foldl_evalStep_graph (env : Env) {g g' : Spec.Pi1.Graph} (l : List Node)
     rw [hn]
     exact ih (fun x hx ↦ h x (List.mem_cons_of_mem _ hx)) _
 
+/-- `evalList` depends on the graph only through the kernels its ring-weight nodes name. -/
 theorem evalList_graph (env : Env) {g g' : Spec.Pi1.Graph} (l : List Node)
     (h : ∀ n ∈ l, ∀ k m, n = .ringWeight k m → g.kernels[k]! = g'.kernels[k]!) :
     evalList env g l = evalList env g' l :=
   foldl_evalStep_graph env l h #[]
 
+/-- A list and an extension of it agree at every index of the list. -/
 theorem getElem!_eq_of_prefix {α : Type} [Inhabited α] {l l' : List α} (h : l <+: l') {k : Nat}
     (hk : k < l.length) : l.toArray[k]! = l'.toArray[k]! := by
   have hk' : k < l'.length := Nat.lt_of_lt_of_le hk h.length_le
@@ -197,10 +205,12 @@ theorem vals_getElem? {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r'
   have := getElem!_eq_of_prefix hle.kernels (k := k) (by simpa using hk)
   simpa [graphOf] using this.symm
 
+/-- Extending a good recorder keeps the value of each of its nodes. -/
 theorem valueAt_of_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') {i : Nat}
     (hi : i < r.nodes.size) : valueAt env r' i = valueAt env r i := by
   simp only [valueAt, getElem!_def, vals_getElem? hg hle hi]
 
+/-- Extending a good recorder keeps the element of each of its nodes. -/
 theorem valE_of_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') {i : Nat}
     (hi : i < r.nodes.size) : valE env r' i = valE env r i := by
   simp only [valE, valueAt_of_le hg hle hi]
@@ -265,26 +275,31 @@ def valOf (env : Env) (r : Recorder) : Val :=
   ⟨max r.nodes.size 1, fun a ↦ if a = 0 then 0 else valE env r a, fun a ↦ r.nodes[a]?, r.roots.toList, by simp,
     by omega⟩
 
+/-- The valuation of a good recorder reads node `a` as `valE`. -/
 theorem valOf_v {env : Env} {r : Recorder} (hg : Good r) (a : Nat) : (valOf env r).v a = valE env r a := by
   by_cases h : a = 0
   · subst h; simp [valOf, valE_zero hg]
   · simp [valOf, h]
 
+/-- A good recorder has at least one node. -/
 theorem size_pos {r : Recorder} (hg : Good r) : 0 < r.nodes.size := by
   have := hg.seed
   rw [Array.getElem?_eq_some_iff] at this
   exact this.1
 
+/-- The valuation of a good recorder has one value a node. -/
 theorem valOf_size {env : Env} {r : Recorder} (hg : Good r) : (valOf env r).size = r.nodes.size := by
   have := size_pos hg
   simp only [valOf]; omega
 
+/-- Extending a recorder keeps its existing nodes. -/
 theorem getElem?_of_le {r r' : Recorder} (hle : Le r r') {a : Nat} (ha : a < r.nodes.size) :
     r'.nodes[a]? = r.nodes[a]? := by
   rw [← Array.getElem?_toList, ← Array.getElem?_toList]
   obtain ⟨t, ht⟩ := hle.nodes
   rw [← ht, List.getElem?_append_left (by simpa using ha)]
 
+/-- The valuation grows with the recorder when the roots are unchanged. -/
 theorem valOf_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') (hroots : r'.roots = r.roots) :
     (valOf env r).Le (valOf env r') := by
   have hl := hle.nodes.length_le

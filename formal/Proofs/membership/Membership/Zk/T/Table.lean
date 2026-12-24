@@ -18,6 +18,7 @@ namespace Membership.Zk.T
 open LeanVM.Parameters LeanVM.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
 open Spec.Membership LeanPcs.Zk.Masked
 
+/-- `T`'s kernel has `20` bits. -/
 theorem kernelBits_t : kernelBits tKernel = 20 := rfl
 
 theorem maskChunk_t : maskChunk tKernel = 16384 := rfl
@@ -97,6 +98,7 @@ def tTab {n : ℕ} (data : Vector K tDataLen) (masks : Vector K (2 ^ (n + 2))) :
 /-- The bits of a number as a cube point. -/
 def natBits (m k : ℕ) : Fin m → Bool := fun b ↦ k.testBit b
 
+/-- `natBits` inverts `bitsToNat`. -/
 theorem natBits_bitsToNat {m : ℕ} (v : Fin m → Bool) : natBits m (bitsToNat v) = v :=
   funext fun b ↦ testBit_bitsToNat v b
 

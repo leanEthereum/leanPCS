@@ -29,6 +29,7 @@ open LeanVM.Protocol.Compile (Word)
 def ShakeInj (A : Bytes → Option Digest320) : Prop :=
   ∀ x y r, A (x ++ [LeanPcs.shakeTag]) = some r → A (y ++ [LeanPcs.shakeTag]) = some r → x = y
 
+/-- Entry `i + 1` of a `cons` is entry `i` of the tail. -/
 theorem getD_toArray_cons {α : Type} (a : α) (l : List α) (i : ℕ) (d : α) :
     (a :: l).toArray.getD (i + 1) d = l.toArray.getD i d := by
   simp [Array.getD_eq_getD_getElem?]
@@ -46,6 +47,7 @@ theorem stackWordFast_len (μ R : ℕ) (stack : Array K) (x : ℕ) :
   unfold LeanVM.Prover.stackWordFast LeanVM.Prover.stackWordFast.stackWordOf
   simp
 
+/-- A successful `mapM` keeps the length. -/
 theorem mapM_length {α β : Type} {f : α → Option β} {l : List α} {bs : List β} (h : l.mapM f = some bs) :
     bs.length = l.length :=
   ((Pi2.Sound.mapM_option_some_iff f l bs).mp h).length_eq.symm

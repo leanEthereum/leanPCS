@@ -45,6 +45,7 @@ section Lemmas
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
+/-- A read of `n + 1` scalars is one scalar, then `n`. -/
 theorem nextScalars_succ (n : Nat) :
     nextScalars (S := E) (M := ChannelM m) (n + 1) = (do
       let a ← Channel.nextScalar (S := E) (M := ChannelM m)
@@ -53,6 +54,7 @@ theorem nextScalars_succ (n : Nat) :
   simp only [nextScalars, List.range_succ_eq_map, List.mapM_cons, List.mapM_map]
   rfl
 
+/-- `polyEval` is `pure` of `polyEvalE`. -/
 theorem polyEval_eq (coefficients : List E) (point : E) :
     (polyEval coefficients point : ChannelM m E) = pure (polyEvalE coefficients point) := by
   simp only [polyEval, Pi1.Flock.zero_eq, pure_bind, polyEvalE]

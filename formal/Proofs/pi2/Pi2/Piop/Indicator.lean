@@ -98,6 +98,7 @@ def zHat (r s : Nat) (x : E) : E := zU r s x / zNorm r s
 theorem betaVecs_succ (r s : Nat) : betaVecs r (s + 1) = betaVecs r s ++ [kE (beta (r + s))] := by
   simp [betaVecs, List.range_succ]
 
+/-- The steps of `U_(s+1)` are those of `U_s` and one more. -/
 theorem uSteps_succ (r s : Nat) : uSteps r (s + 1) = uSteps r s ++ [zU r s (kE (beta (r + s)))] := by
   rw [uSteps, betaVecs_succ, stepsOf_append]
   rfl
@@ -107,9 +108,11 @@ theorem length_uSteps (r s : Nat) : (uSteps r s).length = s := by
 
 theorem zU_add (r s : Nat) (x y : E) : zU r s (x + y) = zU r s x + zU r s y := subZ_add _ x y
 
+/-- `Ẑ_s` is additive. -/
 theorem zHat_add (r s : Nat) (x y : E) : zHat r s (x + y) = zHat r s x + zHat r s y := by
   rw [zHat, zHat, zHat, zU_add, add_div]
 
+/-- `Z_(U_s)` vanishes at `0`. -/
 theorem zU_zero_arg (r s : Nat) : zU r s 0 = 0 := subZ_zero _
 
 /-- A prefix of the steps is the steps of the prefix. -/
@@ -122,10 +125,12 @@ theorem uSteps_prefix (r : Nat) {j count : Nat} (h : j ≤ count) : ∃ rest, uS
     refine ⟨rest ++ [zU r (j + d) (kE (beta (r + (j + d))))], ?_⟩
     rw [← Nat.add_assoc, uSteps_succ, hr, List.append_assoc]
 
+/-- The first `j` of `count` steps are the steps of `U_j`. -/
 theorem take_uSteps (r : Nat) {j count : Nat} (h : j ≤ count) : (uSteps r count).take j = uSteps r j := by
   obtain ⟨rest, hr⟩ := uSteps_prefix r h
   rw [hr, List.take_left' (length_uSteps r j)]
 
+/-- Step `j` is `Z_(U_j)` at `β_(r+j)`. -/
 theorem getD_uSteps (r : Nat) {j count : Nat} (h : j < count) :
     (uSteps r count).getD j 0 = zU r j (kE (beta (r + j))) := by
   obtain ⟨rest, hr⟩ := uSteps_prefix r (show j + 1 ≤ count by omega)
@@ -200,6 +205,7 @@ theorem kappa_ne_zero {r s : Nat} (hrs : r + s < extBasis) : zU r s (kE (beta (r
   rw [Nat.xor_eq_zero_iff] at h0
   omega
 
+/-- The normalising constant of `Ẑ_s` is nonzero. -/
 theorem zNorm_ne_zero {r : Nat} : ∀ s, r + s ≤ extBasis → zNorm r s ≠ 0
   | 0, _ => by simp [zNorm, uSteps, betaVecs, stepsOf_nil]
   | s + 1, hs => by
@@ -328,6 +334,7 @@ end Shape
 noncomputable def indPoly (m r s fr k : Nat) : E[X] :=
   C (zNorm r s) * ∏ j ∈ complSet m r s fr k, (X + C (omega j))
 
+/-- A pair's indicator has degree at most `2^m − 2^s`. -/
 theorem natDegree_indPoly_le {m r s fr k : Nat} (hp : PairShape m r s fr k) :
     (indPoly m r s fr k).natDegree ≤ 2 ^ m - 2 ^ s := by
   unfold indPoly

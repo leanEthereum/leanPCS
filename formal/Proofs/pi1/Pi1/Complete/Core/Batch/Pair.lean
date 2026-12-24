@@ -47,6 +47,7 @@ theorem foldT_foldT (f : ℕ → E) (u0 u1 : E) (q : ℕ) : foldT (foldT f u0) u
   simp only [foldT, quadForm]
   ring_nf
 
+/-- `2 = 0` in `E`. -/
 theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
 
 /-- `pairCoefficients`' step on quadruple `q`. -/
@@ -68,6 +69,7 @@ def pairStep (w c : Array E) (q : ℕ) (g : Array E) : Array E :=
   #[g.getD 0 0 + g00, g.getD 1 0 + g01, g.getD 2 0 + g02, g.getD 3 0 + g10, g.getD 4 0 + g11, g.getD 5 0 + g12,
     g.getD 6 0 + g20, g.getD 7 0 + g21, g.getD 8 0 + g22]
 
+/-- `pairCoefficients` is the fold of `pairStep` over the quarters. -/
 theorem pairCoefficients_eq (w c : Array E) :
     Spec.Pi1.Prover.pairCoefficients w c = Nat.fold (w.size / 4) (fun q _ g ↦ pairStep w c q g)
       (Array.replicate 9 0) := rfl

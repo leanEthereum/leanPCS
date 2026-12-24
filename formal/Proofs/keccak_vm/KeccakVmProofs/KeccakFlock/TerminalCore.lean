@@ -86,6 +86,7 @@ theorem lsum_ite (sv γ : ℕ → E) (P : Prop) [Decidable P] :
     lsum sv γ (if P then [cpos] else []) = if P then sv 0 * γ 1 else 0 := by
   split_ifs <;> simp [lsum_cpos, lsum_nil]
 
+/-- The rotation of each `b` lane is at most 62. -/
 theorem rho_le : ∀ i < 25, rho (piInv i) ≤ 62 := by decide
 
 theorem lsum_bForm (sv γ : ℕ → E) {j i : ℕ} (hj : j ≤ 24) (hi : i < 25) (z : ℕ) :
@@ -248,6 +249,7 @@ theorem wordTerm_suffix {w : ℕ} (hw : 1664 ≤ w) : wordTerm Ew sv ρ γ α w 
 
 /-! ## The walked form, class by class -/
 
+/-- A sum over `n` runs of length `b` is the sum over `range (b * n)`. -/
 theorem sum_range_mul (F : ℕ → E) (b : ℕ) : ∀ n : ℕ,
     ∑ h ∈ range n, ∑ l ∈ range b, F (b * h + l) = ∑ k ∈ range (b * n), F k
   | 0 => by simp

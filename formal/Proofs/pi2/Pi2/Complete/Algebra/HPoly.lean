@@ -107,6 +107,7 @@ theorem hCOf_eq (c : Circuit) (w : Array K) (α γ : E) :
     hCOf c w α γ = Spec.Membership.coefficients c.logN 0 (hValues c w α (gammasAt c γ)) :=
   limbwise_coefficients _ _ _ (hValues_size _ _ _ _)
 
+/-- `h` has `2^logN` coefficients. -/
 theorem hCOf_size (c : Circuit) (w : Array K) (α γ : E) : (hCOf c w α γ).size = 2 ^ c.logN := by
   rw [hCOf_eq, Base.Ntt.coefficients_size, hValues_size]
 

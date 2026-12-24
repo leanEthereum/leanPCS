@@ -82,6 +82,7 @@ theorem runRom_bind_le {α : Type} (X : OracleComp LSpec α) (f g : α → Oracl
 /-- **The one-proof chain's error** after a first phase of `N` calls: `W`'s and `T`'s steps and the last step. -/
 def chainError (N : Nat) : Rat := 2 * layoutError (N + envCalls) + endError N
 
+/-- `chainError` is nonnegative. -/
 theorem chainError_nonneg (N : Nat) : 0 ≤ chainError N := by
   unfold chainError
   have := layoutError_nonneg (N + envCalls)

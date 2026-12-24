@@ -124,6 +124,7 @@ theorem d8ChiList_ne : d8ChiList ≠ [] := by simp [d8ChiList]
 
 theorem dPoly_eval (s : Nat) (f : Nat → K) : (dPoly s).eval f = f s + f (s + 1) := dUnit_poly_eval s f
 
+/-- A constant polynomial evaluates to its constant. -/
 theorem constPoly_eval (k : K) (f : Nat → K) : (constPoly k).eval f = k := by
   simp [constPoly, Layout.Poly.eval]
 

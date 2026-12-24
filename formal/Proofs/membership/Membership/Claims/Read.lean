@@ -113,6 +113,7 @@ noncomputable def readT (T : Vector K (2 ^ 28)) : Membership.F1.Msg₂ (params w
 
 /-! ## The index -/
 
+/-- The membership circuit built at `logRows` has `22` as its `logRows`. -/
 theorem membership_logRows : (membership logRows).logRows = 22 := by
   unfold membership finish
   rfl
@@ -125,20 +126,25 @@ theorem index_of_sigmaV (c : Circuit) :
 
 theorem deployedIndex_eq : deployedIndex = Index.of (membership logRows) := rfl
 
+/-- The deployed `sigmaU` is the coefficients of the padded wiring's first successor values. -/
 theorem deployedIndex_sigmaU :
     deployedIndex.sigmaU = coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).1 := by
   rw [deployedIndex_eq, index_of_sigmaU, membership_logRows]
 
+/-- The deployed `sigmaV` is the coefficients of the padded wiring's second successor values. -/
 theorem deployedIndex_sigmaV :
     deployedIndex.sigmaV = coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).2 := by
   rw [deployedIndex_eq, index_of_sigmaV, membership_logRows]
 
+/-- The first table of `sigmaValues 22` has `2^23` entries. -/
 theorem sigmaValues_fst_size (σ : Array ℕ) : (sigmaValues 22 σ).1.size = 2 ^ 23 := by
   simp [sigmaValues]
 
+/-- The second table of `sigmaValues 22` has `2^23` entries. -/
 theorem sigmaValues_snd_size (σ : Array ℕ) : (sigmaValues 22 σ).2.size = 2 ^ 23 := by
   simp [sigmaValues]
 
+/-- Entry `p < n` of `Array.ofFn f` is `f p`. -/
 theorem ofFn_getD {α : Type} {n : ℕ} (f : Fin n → α) {p : ℕ} (hp : p < n) (d : α) :
     (Array.ofFn f).getD p d = f ⟨p, hp⟩ := by
   simp [Array.getD_eq_getD_getElem?, hp]
@@ -151,9 +157,11 @@ theorem sigmaValues_snd_getD (L : ℕ) (σ : Array ℕ) {p : ℕ} (hp : p < 2 ^ 
     (sigmaValues L σ).2.getD p 0 = cellLabel (σ.getD (cellAt (p ^^^ 1) 1) 0) (2 ^ (L + 2)) :=
   ofFn_getD _ hp 0
 
+/-- The deployed `sigmaU` has `2^23` coefficients. -/
 theorem sigmaU_size : deployedIndex.sigmaU.size = 2 ^ 23 := by
   rw [deployedIndex_sigmaU, Base.Ntt.coefficients_size, sigmaValues_fst_size]
 
+/-- The deployed `sigmaV` has `2^23` coefficients. -/
 theorem sigmaV_size : deployedIndex.sigmaV.size = 2 ^ 23 := by
   rw [deployedIndex_sigmaV, Base.Ntt.coefficients_size, sigmaValues_snd_size]
 
@@ -171,16 +179,20 @@ theorem svTab_eq : svTab = fun b : Fin 23 → Bool ↦
     (coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).2).getD (cubeIdx b) 0 := by
   funext b; unfold svTab; rw [deployedIndex_sigmaV]
 
+/-- Role `0` of row `2R` is cell `4R`. -/
 theorem cellAt_even_zero (R : ℕ) : cellAt (2 * R) 0 = 4 * R := by
   simp [cellAt, Nat.and_one_is_mod]; omega
 
+/-- Role `0` of row `2R + 1` is cell `4R + 3`. -/
 theorem cellAt_odd_zero (R : ℕ) : cellAt (2 * R + 1) 0 = 4 * R + 3 := by
   have : (2 * R + 1) % 2 = 1 := by omega
   simp [cellAt, Nat.and_one_is_mod, this]; omega
 
+/-- Role `1` of row `2R` is cell `4R + 1`. -/
 theorem cellAt_even_one (R : ℕ) : cellAt (2 * R) 1 = 4 * R + 1 := by
   simp [cellAt, Nat.and_one_is_mod]; omega
 
+/-- Role `1` of row `2R + 1` is cell `4R + 2`. -/
 theorem cellAt_odd_one (R : ℕ) : cellAt (2 * R + 1) 1 = 4 * R + 2 := by
   have : (2 * R + 1) % 2 = 1 := by omega
   simp [cellAt, Nat.and_one_is_mod, this]; omega
@@ -224,6 +236,7 @@ theorem idx_vCell (r : (params wiring).R') (j : Fin 2) :
   · simp [Membership.F1.vCell, cellAt_odd_one]
   · simp [Membership.F1.vCell, xor_one_odd, cellAt_even_one]
 
+/-- The position `2 · rowIdx r + j` is below `2^23`. -/
 theorem pos_lt (r : (params wiring).R') (j : Fin 2) : 2 * rowIdx r + j < 2 ^ 23 := by
   have := Membership.F0.rowIdx_lt r; have := j.isLt; omega
 

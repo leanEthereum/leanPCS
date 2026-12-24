@@ -56,10 +56,12 @@ theorem holds_single (st : Stacks) (col : Column) (hcol : ∀ j, col ≠ .qflock
 abbrev hst (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) : Stacks :=
   honestStacks trace.shape (c1Of trace) (setupOf trace program) c2
 
+/-- `digitsAt` is `proverDigits` with `digitCount shape` digits. -/
 theorem digitsAt_eq (shape : Shape) (t : E) : digitsAt shape t = proverDigits t (digitCount shape) := by
   rw [proverDigits_eq]
   rfl
 
+/-- The memory column's value in `C1` is `memoryAt`. -/
 theorem memory_value (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (k : Nat) (w : List E) :
     columnAt (hst trace program c2 .c1) (.memory k) (w.take trace.shape.logMemory) =
       memoryAt trace.shape (c1Of trace) w k :=
@@ -70,6 +72,7 @@ theorem address_value (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2
       addressAt trace.shape (setupOf trace program) w :=
   mleLimbs_kColumn _ _ _ w (limbs_kColumn fun _ _ hm ↦ ⟨(setup_address hm).1.le, (setup_address hm).2⟩)
 
+/-- The `bytecodeFinal` column's value in `C1` is `bytecodeFinalAt`. -/
 theorem bytecodeFinal_value (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (w : List E) :
     columnAt (hst trace program c2 .c1) .bytecodeFinal (w.take trace.shape.logBytecode) =
       bytecodeFinalAt trace.shape (c1Of trace) w :=
@@ -77,6 +80,7 @@ theorem bytecodeFinal_value (trace : Trace) (program : Spec.KeccakVm.Program) (c
 
 /-! ## The seven values' relations -/
 
+/-- `memoryPrint` with three limbs, written out. -/
 theorem memoryPrint_three (W : Array E) (beta a c l0 l1 l2 : E) :
     memoryPrint W beta a c [l0, l1, l2] = beta + W.getD 0 0 * sepMem + W.getD 1 0 * a + W.getD 2 0 * c +
       W.getD 3 0 * l0 + W.getD 4 0 * l1 + W.getD 5 0 * l2 := rfl
@@ -89,9 +93,11 @@ variable (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas
 abbrev seven : List E :=
   sevenOf trace.shape (c1Of trace) (setupOf trace program) c2 alphas beta (digitsAt trace.shape t)
 
+/-- Entry `0` of `seven` is memory column `3`'s value. -/
 theorem seven_0 : (seven trace program c2 alphas beta t).getD 0 0 =
     memoryAt trace.shape (c1Of trace) (digitsAt trace.shape t) 3 := rfl
 
+/-- Entry `3` of `seven` is `bytecodeFinal`'s value. -/
 theorem seven_3 : (seven trace program c2 alphas beta t).getD 3 0 =
     bytecodeFinalAt trace.shape (c1Of trace) (digitsAt trace.shape t) := rfl
 

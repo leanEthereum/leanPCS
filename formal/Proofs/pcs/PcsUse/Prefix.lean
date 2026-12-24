@@ -57,6 +57,7 @@ theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ 
     {c : LeanPcs.Commitment} (hc : CommitKnown shape c T) : CommitKnown shape c T' :=
   ⟨hc.1.mono h, fun b hb ↦ (hc.2 b hb).mono h⟩
 
+/-- `commitQueries` of appended logs is the appended queries. -/
 theorem commitQueries_append (l l' : Rpm.Log) : commitQueries (l ++ l') = commitQueries l ++ commitQueries l' :=
   List.filterMap_append
 

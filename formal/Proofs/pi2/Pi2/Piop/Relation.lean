@@ -55,6 +55,7 @@ theorem pushesAt_inPair (S : Shape c) (γ : E) {i j : Nat} (hi : i < c.pairs.siz
     eval_exprPoly]
   simp only [omega_xor cantorOK]
 
+/-- A position in no pair pushes its own value. -/
 theorem pushesAt_free (S : Shape c) (γ : E) {j : Nat} (hj : j < 2 ^ c.logN)
     (hno : ∀ i < c.pairs.size, ¬ InPairAt c i j) : pushesAt c wP γ j = wP.eval (omega j) :=
   pushPoly_eval_free c cantorOK S.shaped wP _ hj hno

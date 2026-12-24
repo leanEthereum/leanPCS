@@ -15,7 +15,6 @@ at `g` (`verifyWith_honest`): **`coreFacts_of_pieces`**, `CorePieces → CoreFac
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Glue
 
@@ -61,7 +60,7 @@ theorem claimOf_eq {sh : LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : LeanPcs.Pr
     rw [hrb]
   unfold claimOf LeanPcs.claimBytes LeanPcs.Prover.Committed.claimAt
   rw [hc]
-  simp only [hp, List.length_take, Nat.min_eq_left hlen, Vector.toList_mk, List.toList_toArray, Vector.toList_toArray]
+  simp only [hp, List.length_take, Nat.min_eq_left hlen, Vector.toList_mk, Vector.toList_toArray]
 
 theorem rootBytes_rootScalarsOf (d : LeanPcs.Digest320) :
     rootBytes (rootScalarsOf (LeanPcs.digestBytes d)).1 (rootScalarsOf (LeanPcs.digestBytes d)).2 =

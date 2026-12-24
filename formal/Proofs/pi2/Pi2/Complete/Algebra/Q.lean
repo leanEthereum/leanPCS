@@ -79,6 +79,7 @@ theorem groups_sum_eq {c : Circuit} (S : Shape c) (wP : E[X]) (gammas : Nat → 
     exact hcell _ (Nat.xor_lt_two_pow hx' hrole)
   rw [hf]
 
+/-- The prover's `q` at point `i` of `D` is `numPoly` there divided by `Z_V`. -/
 theorem qValues_getD {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.logN)
     (hm : c.logN + 2 ≤ extBasis)
     (wP σP hP : E[X]) (wD sD kD : Array K) (hD : Array E) (α : E) (gammas : Nat → E) {i : Nat}

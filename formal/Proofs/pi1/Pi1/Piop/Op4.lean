@@ -28,6 +28,7 @@ def kRoundsMid (κ : ℕ) : List Compose.RoundSpec :=
 
 theorem kRoundsPre_eq (κ : ℕ) (r0 : Compose.RoundSpec) : KF.kRoundsPre κ r0 = r0 :: kRoundsMid κ := rfl
 
+/-- `kRoundsMid` has `27 + κ` rounds. -/
 theorem length_kRoundsMid (κ : ℕ) : (kRoundsMid κ).length = 27 + κ := by
   simp only [kRoundsMid, List.length_append, List.length_cons, List.length_nil, List.length_replicate]
   omega
@@ -37,11 +38,13 @@ def rec4Rounds (n0 κ nV np : ℕ) : List Compose.RoundSpec :=
   [⟨true, n0, 3⟩] ++ kRoundsMid κ ++ [⟨true, 65, 4⟩, ⟨false, nV, 3⟩] ++ List.replicate np ⟨false, 8, 0⟩ ++
     [⟨false, 2, 0⟩]
 
+/-- `rec4Rounds` has `31 + κ + np` rounds. -/
 theorem length_rec4Rounds (n0 κ nV np : ℕ) : (rec4Rounds n0 κ nV np).length = 31 + κ + np := by
   simp only [rec4Rounds, List.length_append, List.length_cons, List.length_nil, List.length_replicate,
     length_kRoundsMid]
   omega
 
+/-- A transcript fitting `rs₁ ++ rs₂` has a prefix that fits `rs₁`. -/
 theorem doneFits_append_take : ∀ (rs₁ rs₂ : List Compose.RoundSpec) (d : Done),
     DoneFits (rs₁ ++ rs₂) d → DoneFits rs₁ (d.take rs₁.length)
   | [], _, _, _ => by simp [DoneFits]
@@ -78,22 +81,26 @@ def vFrontO (q : Op M) : Done :=
 
 variable {κ}
 
+/-- Round `0` of `opT` is `r0Op`. -/
 theorem rd_opT_zero (q : Op M) : rd (opT κ q) 0 = r0Op q := by
   unfold opT
   split_ifs <;> rfl
 
+/-- Up to `28 + κ` rounds, `opT` adds one round. -/
 theorem length_opT_le (q : Op M) (h1 : 1 ≤ q.length) (h2 : q.length ≤ 28 + κ) :
     (opT κ q).length = q.length + 1 := by
   rw [opT, ite_eq_left h2]
   simp only [List.length_append, List.length_cons, List.length_nil, List.length_drop]
   omega
 
+/-- Below `28 + κ` rounds, `opT` commutes with appending a round. -/
 theorem opT_append_le (p : Op M) (x : (Option M × List E) × List E) (h1 : 1 ≤ p.length)
     (h2 : p.length + 1 ≤ 28 + κ) : opT κ (p ++ [x]) = opT κ p ++ [x] := by
   have hr : rd (p ++ [x]) 0 = rd p 0 := rd_append_lt _ _ 0 (by omega)
   rw [opT, ite_eq_left (by simp; omega), opT, ite_eq_left (by omega)]
   simp only [r0Op, vr0Op, hr, List.drop_append_of_le_length h1, List.append_assoc]
 
+/-- Up to `28 + κ` rounds, Flock's rounds in `opT` are `vFrontO`. -/
 theorem fdOf_opT_le (q : Op M) (_h1 : 1 ≤ q.length) (h2 : q.length ≤ 28 + κ) :
     fdOf (29 + κ) (opT κ q) = vFrontO κ q := by
   rw [opT, ite_eq_left h2, vFrontO, fdOf]
@@ -102,15 +109,18 @@ theorem fdOf_opT_le (q : Op M) (_h1 : 1 ≤ q.length) (h2 : q.length ≤ 28 + κ
   simp only [List.cons_append, List.nil_append, List.drop_succ_cons, List.drop_zero, ht,
     show 29 + κ = (28 + κ) + 1 by omega, List.take_succ_cons, ht2, List.map_cons, vr0Op]
 
+/-- `vFrontO` has `28 + κ` rounds once `q` does. -/
 theorem length_vFrontO (q : Op M) (h : 28 + κ ≤ q.length) : (vFrontO κ q).length = 28 + κ := by
   simp only [vFrontO, List.length_cons, List.length_map, List.length_take, List.length_drop]
   omega
 
+/-- From `30 + κ` rounds on, `opT` adds two rounds. -/
 theorem length_opT_ge (q : Op M) (h : 30 + κ ≤ q.length) : (opT κ q).length = q.length + 2 := by
   rw [opT, ite_eq_right (by omega)]
   simp only [List.length_append, List.length_cons, List.length_nil, List.length_take, List.length_drop]
   omega
 
+/-- Round `30 + κ` of `opT` is `C2`'s round without the slices, with challenge `t` only. -/
 theorem rd_opT_c2 (q : Op M) (h : 30 + κ ≤ q.length) :
     rd (opT κ q) (30 + κ) = (((rd q (28 + κ)).1.1, (rd q (28 + κ)).1.2.drop 64), (rd q (28 + κ)).2.take 1) := by
   rw [opT, ite_eq_right (by omega)]
@@ -122,6 +132,7 @@ theorem rd_opT_c2 (q : Op M) (h : 30 + κ ≤ q.length) :
     List.getElem?_append_right (by omega), hl, show 30 + κ - (29 + κ) = 1 by omega]
   rfl
 
+/-- Round `31 + κ` of `opT` is the values' round with its first two challenges. -/
 theorem rd_opT_v (q : Op M) (h : 30 + κ ≤ q.length) :
     rd (opT κ q) (31 + κ) = ((rd q (29 + κ)).1, (rd q (29 + κ)).2.take 2) := by
   rw [opT, ite_eq_right (by omega)]
@@ -133,6 +144,7 @@ theorem rd_opT_v (q : Op M) (h : 30 + κ ≤ q.length) :
     List.getElem?_append_right (by omega), hl, show 31 + κ - (29 + κ) = 2 by omega]
   rfl
 
+/-- Flock's rounds in `opT` are `vFrontO` followed by the last round `lastOp`. -/
 theorem fdOf_opT_ge (q : Op M) (h : 30 + κ ≤ q.length) :
     fdOf (29 + κ) (opT κ q) = vFrontO κ q ++ [((none, (lastOp κ q).1.2), (lastOp κ q).2)] := by
   have hl : ((q.drop 1).take (27 + κ)).length = 27 + κ := by simp; omega
@@ -143,6 +155,7 @@ theorem fdOf_opT_ge (q : Op M) (h : 30 + κ ≤ q.length) :
     show 28 + κ - (27 + κ) = 1 by omega, List.take_succ_cons, List.take_zero, List.map_append, List.map_cons,
     List.map_nil]
 
+/-- The batch's rounds in `opT` are those of `q`. -/
 theorem brOf_opT (q : Op M) (h : 30 + κ ≤ q.length) : brOf (29 + κ) (opT κ q) = brOf (27 + κ) q := by
   rw [opT, ite_eq_right (by omega), brOf, brOf]
   have hl : ([r0Op q, vr0Op q] ++ (q.drop 1).take (27 + κ) ++
@@ -152,6 +165,7 @@ theorem brOf_opT (q : Op M) (h : 30 + κ ≤ q.length) : brOf (29 + κ) (opT κ 
     omega
   rw [List.drop_left' hl, show 27 + κ + 3 = 30 + κ by omega]
 
+/-- Past `30 + κ` rounds, `opT` commutes with appending a round. -/
 theorem opT_append_ge (p : Op M) (x : (Option M × List E) × List E) (h : 30 + κ ≤ p.length) :
     opT κ (p ++ [x]) = opT κ p ++ [x] := by
   have hr : ∀ j, j < p.length → rd (p ++ [x]) j = rd p j := fun j hj => rd_append_lt _ _ j hj

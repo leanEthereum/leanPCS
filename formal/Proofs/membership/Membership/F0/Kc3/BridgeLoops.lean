@@ -36,6 +36,7 @@ theorem forall₂_srcTr {as : List Spec.Membership.Src} {cs : List Kc3Circuit.Sr
   | nil => rfl
   | cons h _ ih => simp [h, ih]
 
+/-- `mapM` over a list preserves the simulation, the results related by `srcTr`. -/
 theorem simS_mapM {γ : Type} (l : List γ) (g : γ → Spec.Membership.BuildM Spec.Membership.Src)
     (g' : γ → Kc3Circuit.BuildM Kc3Circuit.Src) (h : ∀ x ∈ l, SimS (g x) (g' x)) :
     SimR (l.mapM g) (l.mapM g') (fun as cs => cs = as.map srcTr) :=
@@ -115,6 +116,7 @@ theorem mapM_range_mul {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type}
 def Ow (c₀ : Array Spec.Membership.Src) (acc : List Kc3Circuit.Src) (c : Array Spec.Membership.Src) : Prop :=
   c.toList.map srcTr = acc ++ (c₀.toList.drop acc.length).map srcTr
 
+/-- With nothing written, the array is `c₀`. -/
 theorem ow_init (c₀ : Array Spec.Membership.Src) : Ow c₀ [] c₀ := by simp [Ow]
 
 theorem Ow.size {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src} (h : Ow c₀ acc c)
@@ -174,6 +176,7 @@ theorem Ow.full {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src}
 
 /-! ## Loops over ranges -/
 
+/-- A `for` loop over `[:n]` is one over `List.range n`. -/
 theorem forIn_range {m : Type → Type} [Monad m] {β : Type} (n : ℕ) (init : β)
     (f : ℕ → β → m (ForInStep β)) : forIn [:n] init f = forIn (List.range n) init f := by
   rw [Std.Legacy.Range.forIn_eq_forIn_range']

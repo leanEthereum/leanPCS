@@ -74,6 +74,7 @@ theorem stageF_false_true (lam : ℕ → K) (k : ℕ) (a : ℕ → M) :
 
 /-! ## The transforms, on sequences -/
 
+/-- `coefficientsF` undoes `valuesF`. -/
 theorem coefficientsF_valuesF (lamOf : ℕ → ℕ → K) :
     ∀ (m : ℕ) (c : ℕ → M), coefficientsF lamOf m (valuesF lamOf m c) = c
   | 0, _ => rfl

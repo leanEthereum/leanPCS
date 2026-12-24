@@ -34,13 +34,16 @@ theorem getD_push {α : Type} (a : Array α) (x d : α) (r : Nat) :
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
   split <;> split <;> simp_all
 
+/-- `getD` of `l.toArray` is that of `l`. -/
 theorem toArray_getD {α : Type} (l : List α) (d : α) (k : Nat) : l.toArray.getD k d = l.getD k d := by
   simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
+/-- `getD` in range of `l.toArray` is `l[k]`. -/
 theorem toArray_getD_of_lt {α : Type} (l : List α) (d : α) (k : Nat) (h : k < l.length) :
     l.toArray.getD k d = l[k] := by
   simp [Array.getD_eq_getD_getElem?, h]
 
+/-- Entry `k < n` of `((List.range n).map f).toArray` is `f k`. -/
 theorem map_range_getD {α : Type} (f : Nat → α) (n k : Nat) (d : α) (h : k < n) :
     ((List.range n).map f).toArray.getD k d = f k := by
   simp [Array.getD_eq_getD_getElem?, h]
@@ -58,6 +61,7 @@ def read (v : Nat → Bool) : Src → Bool
 
 @[simp] theorem read_zero (v : Nat → Bool) : read v .zero = false := rfl
 @[simp] theorem read_one (v : Nat → Bool) : read v .one = true := rfl
+/-- Reading row `r` gives `v r`. -/
 @[simp] theorem read_row (v : Nat → Bool) (r : Nat) : read v (.row r) = v r := rfl
 
 /-- What a row's gate makes its output. -/
@@ -84,12 +88,16 @@ def IsRow : Src → Prop
   | .row _ => True
   | _ => False
 
+/-- A row source is a row. -/
 theorem isRow_row (r : Nat) : IsRow (.row r) := trivial
 
+/-- The source `zero` is valid. -/
 theorem valid_zero (b : Builder) : Valid b .zero := trivial
 
+/-- The source `one` is valid. -/
 theorem valid_one (b : Builder) : Valid b .one := trivial
 
+/-- A built row past the public rows is a valid source. -/
 theorem valid_row {b : Builder} {r : Nat} (h1 : publicRows ≤ r) (h2 : r < b.rows.size) : Valid b (.row r) :=
   ⟨h1, h2⟩
 
@@ -157,6 +165,7 @@ theorem Computes.of_ext {b b' : Builder} {a : Src} {f : (Nat → Bool) → Bool}
 
 /-- A constant computes itself. -/
 theorem computes_zero (b : Builder) : Computes b .zero fun _ => false := ⟨trivial, fun _ _ => rfl⟩
+/-- The source `one` computes the constant `true`. -/
 theorem computes_one (b : Builder) : Computes b .one fun _ => true := ⟨trivial, fun _ _ => rfl⟩
 
 /-- A valid source computes what it reads. -/
@@ -189,11 +198,14 @@ theorem Grows.mono {b b' : Builder} {k k' : Nat} (h : Grows b b' k) (hk : k ≤ 
 def Spec {α : Type} (m : BuildM α) (b : Builder) (k : Nat) (P : α → Builder → Prop) : Prop :=
   Grows b (runB m b).2 k ∧ P (runB m b).1 (runB m b).2
 
+/-- Running `pure a` returns `a` and leaves the builder. -/
 theorem runB_pure {α : Type} (a : α) (b : Builder) : runB (pure a : BuildM α) b = (a, b) := rfl
 
+/-- Running a bind runs the first gadget, then the second from its builder. -/
 theorem runB_bind {α β : Type} (m : BuildM α) (f : α → BuildM β) (b : Builder) :
     runB (m >>= f) b = runB (f (runB m b).1) (runB m b).2 := rfl
 
+/-- If `m` runs to `(a, b')`, then `m >>= f` runs as `f a` from `b'`. -/
 theorem runB_bind_of {α β : Type} {m : BuildM α} {f : α → BuildM β} {b b' : Builder} {a : α}
     (h : runB m b = (a, b')) : runB (m >>= f) b = runB (f a) b' := by
   rw [runB_bind, h]
@@ -324,8 +336,10 @@ theorem spec_xorG {a c : Src} {b : Builder} (hb : WF b) (ha : Valid b a) (hc : V
 /-- The rows χ may make: two when `c` is the constant one (a NOT and an XOR), else at most one. -/
 def chiCost (c : Src) : Nat := if c = .one then 2 else 1
 
+/-- `chiCost` is at most `2`. -/
 theorem chiCost_le (c : Src) : chiCost c ≤ 2 := by unfold chiCost; split <;> omega
 
+/-- `chiCost` of a row source is `1`. -/
 theorem chiCost_row {c : Src} (h : IsRow c) : chiCost c = 1 := by
   cases c <;> simp_all [chiCost, IsRow]
 
@@ -372,11 +386,14 @@ theorem spec_chiG {a b c : Src} {bld : Builder} (hbld : WF bld) (ha : Valid bld 
 def Builder.addInput (b : Builder) : Builder :=
   ⟨b.rows.push ⟨.row b.rows.size, .row b.rows.size, .row b.rows.size⟩, b.inputs.push b.rows.size⟩
 
+/-- `input` returns the next row and adds an input to the builder. -/
 theorem runB_input (b : Builder) : runB input b = (.row b.rows.size, b.addInput) := rfl
 
+/-- `addInput` only extends the rows. -/
 theorem addInput_rowsExt (b : Builder) : RowsExt b b.addInput :=
   ⟨by simp [Builder.addInput], fun r hr => by simp only [Builder.addInput, getD_push, hr, ite_true]⟩
 
+/-- `addInput` adds one row. -/
 theorem addInput_size (b : Builder) : b.addInput.rows.size = b.rows.size + 1 := by
   simp [Builder.addInput]
 
@@ -391,6 +408,7 @@ theorem sat_addInput (v : Nat → Bool) (b : Builder) : Sat v b.addInput ↔ Sat
     simp only [Builder.addInput, getD_push, Nat.lt_irrefl, ite_false, ite_true, Row.eval, read_row]
     cases v b.rows.size <;> rfl
 
+/-- `addInput` keeps the builder well-formed. -/
 theorem addInput_wf {b : Builder} (hb : WF b) : WF b.addInput := by
   have hs := hb.size
   refine ⟨by simp [Builder.addInput]; omega, ?_, fun r hr => ?_, fun r hr => ?_, fun r h1 h2 h3 => ?_⟩

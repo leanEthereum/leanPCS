@@ -23,6 +23,7 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement Fins
 def eqProd (p : List E) (i : ℕ) : E :=
   ∏ k ∈ range p.length, (if i.testBit k then p.getD k 0 else 1 + p.getD k 0)
 
+/-- `eqTable p` has size `2^p.length`. -/
 theorem size_eqTable (p : List E) : (Spec.Pi1.Prover.eqTable p).size = 2 ^ p.length := by
   unfold Spec.Pi1.Prover.eqTable
   induction p using List.reverseRecOn with

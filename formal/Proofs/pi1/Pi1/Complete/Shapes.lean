@@ -21,26 +21,34 @@ namespace Pi1.Complete
 
 open Spec Spec.Pi1 Spec.Pi1.Prover LeanPcs.Zk.Masked.Calls
 
+/-- `C1`'s shape at `bench8` is `⟨23, 1⟩`. -/
 theorem c1Shape_bench8 : c1Shape Data.bench8 = ⟨23, 1⟩ := by
   unfold c1Shape; rw [Pi1.Sound.Link.c1Vars_bench8]; rfl
 
+/-- `C1`'s shape at `reference` is `⟨27, 1⟩`. -/
 theorem c1Shape_reference : c1Shape Data.reference = ⟨27, 1⟩ := by
   unfold c1Shape; rw [Pi1.Sound.Link.c1Vars_reference]; rfl
 
+/-- The setup's shape at `bench8` is `⟨23, 1⟩`. -/
 theorem setupShape_bench8 : setupShape Data.bench8 = ⟨23, 1⟩ := by
   unfold setupShape; rw [Pi1.Sound.Link.setupVars_bench8]; rfl
 
+/-- The setup's shape at `reference` is `⟨23, 1⟩`. -/
 theorem setupShape_reference : setupShape Data.reference = ⟨23, 1⟩ := by
   unfold setupShape; rw [Pi1.Sound.Link.setupVars_reference]; rfl
 
+/-- The shape `⟨23, 1⟩` is valid. -/
 theorem valid_23 : (⟨23, 1⟩ : LeanPcs.Shape).Valid := by decide
 
+/-- The shape `⟨27, 1⟩` is valid. -/
 theorem valid_27 : (⟨27, 1⟩ : LeanPcs.Shape).Valid := by decide
 
+/-- Committing at `⟨23, 1⟩` costs at most `2^21`. -/
 theorem commitCost_23 : commitCost ⟨23, 1⟩ ≤ 2 ^ 21 := by decide +kernel
 
 theorem commitCost_27 : commitCost ⟨27, 1⟩ ≤ 2 ^ 25 := by decide +kernel
 
+/-- Opening at `⟨23, 1⟩` costs at most `2^31`. -/
 theorem openCost_23 : openCost LeanVM.Prover.grindTries ⟨23, 1⟩ ≤ 2 ^ 31 := by decide +kernel
 
 theorem openCost_27 : openCost LeanVM.Prover.grindTries ⟨27, 1⟩ ≤ 2 ^ 31 := by decide +kernel

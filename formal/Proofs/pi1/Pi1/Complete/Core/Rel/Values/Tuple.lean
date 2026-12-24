@@ -41,7 +41,7 @@ theorem size_foldl_eqStep : ∀ (r : List E) (acc : Array E), (r.foldl eqStep ac
 theorem eqTableE_getD (r : List E) : ∀ s, s < 2 ^ r.length →
     (eqTableE r).getD s 0 = ∏ l ∈ range r.length, (if s.testBit l then r.getD l 0 else 1 + r.getD l 0) := by
   induction r using List.reverseRecOn with
-  | nil => intro s hs; simp at hs; subst hs; simp [eqTableE]
+  | nil => intro s hs; simp only [List.length_nil, pow_zero, Order.lt_one_iff] at hs; subst hs; simp [eqTableE]
   | append_singleton r x ih =>
     intro s hs
     have hsz : (eqTableE r).size = 2 ^ r.length := by
@@ -144,16 +144,19 @@ section Setup
 variable (shape : Shape) (hlm : shape.logMemory ≤ shape.logBytecode + 4)
 include hlm
 
+/-- The setup's layout: the bytecode tuple, then the address column. -/
 theorem setupLayout_gen : StackLayout.new (setupColumns shape) =
     ⟨max (log2Ceil (max (0 + 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory) 2)) minVariables,
       [(.bytecodeTuple, 0, shape.logBytecode + 4, 0), (.address, 0, shape.logMemory, 0 + 2 ^ (shape.logBytecode + 4))]⟩ :=
   stackLayout_two _ _ hlm
 
+/-- The setup's bytecode tuple is one limb at offset `0`. -/
 theorem setup_tupleLimbs : (StackLayout.new (setupColumns shape)).limbs .bytecodeTuple =
     [(0, shape.logBytecode + 4, 0)] := by
   rw [setupLayout_gen shape hlm]
   rfl
 
+/-- The setup's address column is one limb after the bytecode tuple. -/
 theorem setup_addressLimbs : (StackLayout.new (setupColumns shape)).limbs .address =
     [(0, shape.logMemory, 2 ^ (shape.logBytecode + 4))] := by
   rw [setupLayout_gen shape hlm]
@@ -420,6 +423,7 @@ theorem mainRels_holds' (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : 
 
 /-! ## `C2`'s values in `heapRelationsE`'s form -/
 
+/-- Entry `5` of `sevenOf` is the heap column's value. -/
 theorem sevenOf_getD5 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
     (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 5 0 =
       mleLimbs (c2.layout shape) c2.words .heap w := by
@@ -427,6 +431,7 @@ theorem sevenOf_getD5 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas
   dsimp only
   simp only [List.getD_cons_succ, List.getD_cons_zero]
 
+/-- Entry `6` of `sevenOf` is the constraint quotient's chunk sum. -/
 theorem sevenOf_getD6 (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
     (w : List E) : (sevenOf shape c1 setup c2 alphas beta w).getD 6 0 =
       (chunkSum (c2.layout shape) c2.words w c2.constraintChunks.zipIdx (0, 1)).1 := by

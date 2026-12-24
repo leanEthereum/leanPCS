@@ -71,7 +71,8 @@ theorem accepted_reduceWithP (p : ChannelM m (Reduced E)) (iv publicInput stream
       unfold accepted acc obsOf
       cases hz : c'.zeros.all (· == 0) <;> simp [hz, h]
     · simp only [h, ne_eq, not_false_eq_true, ↓reduceIte]
-      simp [runC, accepted]
+      simp only [runC, bind_pure_comp, ReaderT.run_map, ReaderT.run_throw, ExceptT.map_throw, ExceptT.run_throw,
+          StateT.run_pure, map_pure, accepted, Function.comp_apply]
       unfold acc obsOf
       cases c'.zeros.all (· == 0) <;> simp [h]
 

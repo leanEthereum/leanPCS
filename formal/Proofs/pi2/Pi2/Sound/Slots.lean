@@ -135,6 +135,7 @@ noncomputable def slotPoly (m : ℕ) (A : ℕ → E) (s : ℕ) : E[X] :=
   ∑ e ∈ range 4, C (yE ^ e) *
     QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ A (LeanVM.Protocol.Whir.bitsToNat b + 2 ^ m * (s + 4 * e)))
 
+/-- A slot's polynomial has degree below `2^m`. -/
 theorem natDegree_slotPoly_lt (m : ℕ) (A : ℕ → E) (s : ℕ) : (slotPoly m A s).natDegree < 2 ^ m := by
   have hpos : 0 < 2 ^ m := by positivity
   refine lt_of_le_of_lt (natDegree_sum_le_of_forall_le _ _ fun e _ ↦ (natDegree_C_mul_le _ _).trans

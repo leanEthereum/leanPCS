@@ -18,7 +18,6 @@ prover's rows are the block's (`rows_perm`), its row weights the terminal's (`ro
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
@@ -51,7 +50,7 @@ theorem rowWeights_getD (zSkip : E) (chi : List E) (hchi : 3 ≤ chi.length) (s 
   rw [KeccakFlock.Core.rowLowWeights_eq, KeccakFlock.Core.getD_flatMap_mul _ (by simp [KeccakFlock.Core.lagOf, hrl,
     FlockSound.Uni.lagrangeWeights_length])]
   simp only [KeccakFlock.Core.lagOf, hrl, show 2 ^ (6 - 3) = 8 from rfl, FlockSound.Uni.lagrangeWeights_length,
-    Array.getElem!_eq_getD, Pi1.Flock.default_E, eqTable_eq, KeccakFlock.Core.toArray_getD]
+    Array.getElem!_eq_getD, Pi1.Flock.default_E, eqTable_eq]
   rw [show s % 64 % 8 = s % 8 by omega, show s % 64 / 8 = s / 8 % 8 by omega, ← lagrange_getD zSkip (s % 8) (by omega),
     FlockSound.Uni.toList_getD, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?,
     Array.getD_eq_getD_getElem?]
@@ -59,6 +58,7 @@ theorem rowWeights_getD (zSkip : E) (chi : List E) (hchi : 3 ≤ chi.length) (s 
 
 /-! ## Sizes and sums -/
 
+/-- `marginalN N` has size `N`. -/
 theorem marginalN_size (N : ℕ) (alpha : E) (e : Array E) : (marginalN N alpha e).size = N := by
   rw [marginalN_eq_fold, Array.size_modify,
     (foldl_entries (fun b a ↦ b.modify a fun x ↦ x + alpha * alpha * e[a]!)
@@ -102,6 +102,7 @@ theorem rowA_lt (s : ℕ) (hs : s < 2 ^ 17) : ∀ x ∈ rowA s, x < 2 ^ 17 := fu
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp ((rows_perm s hs).1.mem_iff.mp hx)
   exact p.isLt
 
+/-- The indices of `rowB s` are below `2^17`. -/
 theorem rowB_lt (s : ℕ) (hs : s < 2 ^ 17) : ∀ x ∈ rowB s, x < 2 ^ 17 := fun x hx ↦ by
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp ((rows_perm s hs).2.mem_iff.mp hx)
   exact p.isLt
@@ -249,6 +250,7 @@ def TermEqL : Prop :=
         ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) new.reverse (new.foldl foldTop v).toList alpha =
       linSum (new.foldl foldTop (columnMarginal alpha (rowWeights zSkip chi))) (new.foldl foldTop v)
 
+/-- `TermEqL` holds. -/
 theorem termEqL_holds : TermEqL := fun zSkip alpha chi new v hchi hnew hv ↦ termEq_len zSkip alpha chi new v hchi hnew hv
 
 end Pi1.Complete.FlockCore

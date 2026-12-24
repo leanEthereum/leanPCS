@@ -135,6 +135,7 @@ def Assumptions (w : EnsembleWitness ens) : Prop := ∀ table ∈ w.allTables, t
 def interactions (w : EnsembleWitness ens) : List (Interaction K) :=
   w.allTables.flatMap fun table ↦ table.interactions
 
+/-- A table of the witness is among all its tables. -/
 theorem mem_allTables_of_mem_tables (w : EnsembleWitness ens) {table : Table K} (h : table ∈ w.tables) :
     table ∈ w.allTables := List.mem_cons_of_mem _ h
 
@@ -146,6 +147,7 @@ theorem mem_allTables_component_of_mem_allTables {w : EnsembleWitness ens} {tabl
   · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem h
     exact List.mem_cons_of_mem _ (w.same_circuits i (w.same_length ▸ hi) ▸ List.getElem_mem _)
 
+/-- The verifier's table has one row, the public input's elements. -/
 @[simp] theorem verifierTable_table (w : EnsembleWitness ens) :
     w.verifierTable.table = [w.publicInput |> toElements |>.toArray] := rfl
 

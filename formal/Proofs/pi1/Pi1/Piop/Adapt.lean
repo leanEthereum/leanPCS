@@ -32,8 +32,10 @@ def mapMsg (m : Option Pi1.Sound.Chain.Words × List E) : Option Stk × List E :
 /-- An opened transcript on stacks. -/
 def mapOp (p : Op Pi1.Sound.Chain.Words) : Op Stk := p.map fun x ↦ (mapMsg x.1, x.2)
 
+/-- `mapOp` commutes with append. -/
 theorem mapOp_append (p q : Op Pi1.Sound.Chain.Words) : mapOp (p ++ q) = mapOp p ++ mapOp q := List.map_append
 
+/-- `mapOp` keeps the length. -/
 theorem length_mapOp (p : Op Pi1.Sound.Chain.Words) : (mapOp p).length = p.length := List.length_map _
 
 /-- **Round `0`'s values** of a transcript `p` before the message `m`: `m`'s when `p` is empty. -/
@@ -42,6 +44,7 @@ def vals0 {M : Type} (p : Op M) (m : Option M × List E) : List E :=
   | [] => m.2
   | x :: _ => x.1.2
 
+/-- Appending a round to a nonempty transcript keeps `vals0`. -/
 theorem vals0_append {M : Type} (p : Op M) (m : Option M × List E) (c : List E) (m' : Option M × List E) :
     vals0 (p ++ [(m, c)]) m' = vals0 p m := by
   cases p <;> rfl

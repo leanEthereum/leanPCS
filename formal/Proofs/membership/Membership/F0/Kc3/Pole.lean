@@ -32,6 +32,7 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membe
 /-- A source reads no row at or above `B`. -/
 def RowBelow (B : ℕ) (s : Src) : Prop := ∀ r', s = .row r' → r' < B
 
+/-- A constant or free source is below any bound. -/
 theorem rowBelow_const {B : ℕ} {s : Src} (h : s = .zero ∨ s = .one ∨ s = .three ∨ s = .free) : RowBelow B s := by
   intro r' hr; rcases h with rfl | rfl | rfl | rfl <;> cases hr
 
@@ -55,6 +56,7 @@ theorem pw_getD (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hJ', Option.map_some,
     Option.getD_some, List.getElem?_range hj']
 
+/-- The wire index of bit `j` of word `J` is below `256`. -/
 theorem wire_index_lt (J j : ℕ) (hj : j < 64) : 8 * (8 * (J % 4) + 7 - j / 8) + j % 8 < 256 := by
   have : J % 4 < 4 := Nat.mod_lt _ (by decide)
   omega
@@ -67,20 +69,25 @@ theorem pw_rowBelow (J j : ℕ) (hJ : J < 8) (hj : j < 64) : RowBelow qr.2.rows.
   · exact rowBelow_of_cases (h _ (List.mem_cons_self ..))
   · exact rowBelow_of_cases (h _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
 
+/-- The public words take `504` packing rows. -/
 theorem length_packAll_pw : (packAll pw qr.2.rows.size).length = 504 := by
   rw [length_packAll pw _ pw_length, pw_len]
 
+/-- Row `r < 11` of the closed circuit is the anchor row. -/
 theorem closedRow_anchor {r : ℕ} (h : r < 11) : closedRow r = anchorRow r := by
   unfold closedRow; rw [ite_eq_left h]
 
+/-- The last `16` rows are the random rows. -/
 theorem closedRow_random {r : ℕ} (h1 : ¬ r < 11) (h2 : 2 ^ 22 - 16 ≤ r) :
     closedRow r = (RandomShape.of (2 ^ 22 - 1 - r)).row := by
   unfold closedRow; rw [ite_eq_right h1, ite_eq_left h2]
 
+/-- A row below the built size that is neither anchor nor random is the built row. -/
 theorem closedRow_built {r : ℕ} (h1 : ¬ r < 11) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : r < qr.2.rows.size) :
     closedRow r = qr.2.rows.getD r idle := by
   unfold closedRow; rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]
 
+/-- A row past the built rows that is not random is a packing row, or idle. -/
 theorem closedRow_pack {r : ℕ} (h1 : ¬ r < 11) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : ¬ r < qr.2.rows.size) :
     closedRow r = (packAll pw qr.2.rows.size).getD (r - qr.2.rows.size) idle := by
   unfold closedRow; rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
@@ -189,6 +196,7 @@ theorem sigC_eq : sigC = sig ((joins (membershipT 22).rows (membershipT 22).rows
   funext c
   rw [sigC_def, sigma_eq, wiring_eq_joins 22 _ rows_size slots_lt, sig]
 
+/-- The slot of row `r`'s `V` cell is `3 + r`. -/
 theorem slotOfCell_out (r : ℕ) : slotOfCell (membershipT 22).rows (4 * r + 3) = some (3 + r) := by
   unfold slotOfCell
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show (4 * r + 3) / 4 = r by omega]
@@ -222,6 +230,7 @@ theorem slot_read_row {c r' : ℕ} (hc : c < 4 * 2 ^ 22) (h3 : c % 4 ≠ 3)
   · rw [ite_eq_left h2] at h; exact key _ hb.2.2 h
   omega
 
+/-- The `Y` cell of anchor `k ∈ {8, 9, 10}` is in the slot of constant `k - 8`. -/
 theorem anchor_y (k : ℕ) (hk : 8 ≤ k) (hk' : k < 11) :
     slotOfCell (membershipT 22).rows (4 * k + 1) = some (k - 8) := by
   unfold slotOfCell

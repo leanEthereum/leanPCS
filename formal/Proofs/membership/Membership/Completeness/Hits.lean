@@ -20,7 +20,6 @@ check's `α` in `alphaBad`, a hit `HitA`.
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
@@ -50,6 +49,7 @@ theorem sub_right (T T' : PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' :
 
 /-! ## The chain's draws -/
 
+/-- A recorded `initWith` logs a Keccak-256 run of the label, whose digest is the chain's state. -/
 theorem always_recorded_initWith (lab : Bytes) :
     Always (recorded (Chain.initWith Rpm.queryPermutation lab)) fun p ↦
       ∃ d, KRun (LeanPcs.commitQueries p.2) lab d ∧ p.1 = ⟨stateOf d, []⟩ := by
@@ -169,6 +169,7 @@ theorem always_recorded_verifyWith (index : LeanPcs.Commitment) {st : Statement}
 
 /-! ## `s` and the verifier -/
 
+/-- `revealedAt` returns five values. -/
 theorem revealedAt_five (index : Index) (uC vC : Array K) (s : E) :
     ∃ x c sum nU nV, revealedAt index uC vC s = [x, c, sum, nU, nV] :=
   ⟨_, _, _, _, _, rfl⟩
@@ -223,7 +224,7 @@ theorem alwaysR_of_alwaysE {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P : ε �
 /-- `T`'s data at the deployed index is `tData`'s. -/
 theorem tdAt_eq (st : Statement) (cs : Array K) (padding : List K) (α : E) :
     tdAt deployedIndex st cs padding α = tData st (cols cs padding.toArray).1 (cols cs padding.toArray).2 α := by
-  simp only [tdAt, tData, coeffsOf, colsOf, cols, vars_sub_one, sigmaTop]
+  simp only [tdAt, tData, colsOf, cols, vars_sub_one, sigmaTop]
 
 /-- The revealed values at the deployed index. -/
 theorem revAt_eq (cs : Array K) (padding : List K) (s : E) :
@@ -233,7 +234,7 @@ theorem revAt_eq (cs : Array K) (padding : List K) (s : E) :
         (Membership.F1.mapE (msg₁ (cols cs padding.toArray).1 (cols cs padding.toArray).2).u).eval (s + 1) +
           (Membership.F1.mapE (msg₁ (cols cs padding.toArray).1 (cols cs padding.toArray).2).v).eval s,
         sigmaUE.eval s, sigmaVE.eval s] := by
-  simp only [revAt, coeffsOf, colsOf, cols, vars_sub_one]
+  simp only [revAt, colsOf, cols, vars_sub_one]
   rw [revealedAt_eq]
   rfl
 

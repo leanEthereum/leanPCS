@@ -33,10 +33,12 @@ def proverStacks {s1 sf : LeanPcs.Shape} (c1 : LeanPcs.Prover.Committed s1) (f :
 
 /-! ## The layouts depend on the sizes and heights only -/
 
+/-- The heap depends only on the memory and bytecode sizes and the heights. -/
 theorem heap_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h2 : s.logBytecode = s'.logBytecode)
     (h3 : s.heights = s'.heights) : s.heap = s'.heap := by
   unfold Shape.heap; rw [h1, h2, h3]
 
+/-- `constraintCount` depends only on the memory size and the heights. -/
 theorem constraintCount_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h3 : s.heights = s'.heights) :
     constraintCount s = constraintCount s' := by
   unfold constraintCount; rw [h1, h3]
@@ -163,6 +165,7 @@ theorem blocks_r_shapes (S : Shape) (hS : S ∈ Security.Pi1.shapes) :
   · rw [Pi1.Sound.Link.heap_reference]; decide +kernel
   · rw [Pi1.Sound.Link.heap_bench8]; decide +kernel
 
+/-- The layout of `C1` is `StackLayout.new` of `c1Columns`. -/
 theorem layoutOf_layoutsOf_c1 (S : Shape) :
     Pi1.Complete.layoutOf (layoutsOf S) .c1 = StackLayout.new (c1Columns S) := rfl
 
@@ -170,6 +173,7 @@ theorem layoutOf_layoutsOf_c2 (S : Shape) :
     Pi1.Complete.layoutOf (layoutsOf S) .c2 =
       StackLayout.new (c2Columns S.heap.h (chunks (constraintCount S)) (Pi1.Ids.leafChunksOf S)) := rfl
 
+/-- The layout of the setup commitment is `StackLayout.new` of `setupColumns`. -/
 theorem layoutOf_layoutsOf_setup (S : Shape) :
     Pi1.Complete.layoutOf (layoutsOf S) .setup = StackLayout.new (setupColumns S) := rfl
 

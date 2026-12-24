@@ -17,12 +17,14 @@ setup, in this order, and the stacks' layouts of the shape (`stackLayouts shape 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock
 open PcsUse (Always always_bind always_pure)
+
+-- A read of the channel is a step the prefix only names: elaboration never unfolds it.
+attribute [local irreducible] ChannelM.read
 
 /-- **Every run's value satisfies `P`.** -/
 def AlwC {α : Type} (p : ChannelM Rpm.Comp α) (P : α → Prop) : Prop :=
@@ -31,6 +33,7 @@ def AlwC {α : Type} (p : ChannelM Rpm.Comp α) (P : α → Prop) : Prop :=
 theorem alwC_true {α : Type} (p : ChannelM Rpm.Comp α) : AlwC p fun _ ↦ True := fun _ ↦
   PcsUse.Always.mono (fun _ _ _ _ ↦ trivial) (Pi1.Sound.always_true _)
 
+/-- `pure a` satisfies `P` if `a` does. -/
 theorem alwC_pure {α : Type} {P : α → Prop} {a : α} (h : P a) : AlwC (pure a : ChannelM Rpm.Comp α) P :=
   fun c ↦ by
     rw [runC_pure]
@@ -38,6 +41,7 @@ theorem alwC_pure {α : Type} {P : α → Prop} {a : α} (h : P a) : AlwC (pure 
     cases hb
     exact h
 
+/-- `AlwC` composes over bind. -/
 theorem alwC_bind {α β : Type} {p : ChannelM Rpm.Comp α} {f : α → ChannelM Rpm.Comp β} {Q : α → Prop}
     {P : β → Prop} (hp : AlwC p Q) (hf : ∀ a, Q a → AlwC (f a) P) : AlwC (p >>= f) P := fun c ↦ by
   rw [runC_bind]
@@ -47,12 +51,14 @@ theorem alwC_bind {α β : Type} {p : ChannelM Rpm.Comp α} {f : α → ChannelM
     cases hb
   · exact hf a (hr a rfl) c'
 
+/-- A rejection satisfies any `P`. -/
 theorem alwC_reject {α : Type} (e : Error) :
     AlwC (Channel.reject (S := E) (M := ChannelM Rpm.Comp) e : ChannelM Rpm.Comp α) fun _ ↦ False := fun c ↦ by
   rw [runC_reject]
   intro a ha
   cases ha
 
+/-- A bind's values satisfy `P` if each continuation's do. -/
 theorem alwC_bind_true {α β : Type} {p : ChannelM Rpm.Comp α} {f : α → ChannelM Rpm.Comp β} {P : β → Prop}
     (hf : ∀ a, AlwC (f a) P) : AlwC (p >>= f) P :=
   alwC_bind (alwC_true p) fun a _ ↦ hf a
@@ -134,7 +140,6 @@ macro "alwc_step" : tactic => `(tactic| first
 set_option linter.unusedTactic false in
 set_option linter.extra.unreachableTactic false in
 set_option maxRecDepth 100000 in
-set_option maxHeartbeats 4000000 in
 /-- **What the prefix returns**: its combined claims on `C1`, `C2` and the setup, in order, and the shape's
 layouts. -/
 theorem reduceCombined_out (shape : Shape) (pw : List E) :
@@ -143,7 +148,7 @@ theorem reduceCombined_out (shape : Shape) (pw : List E) :
   unfold reduceCombined
   simp only [bits_eq, mul_eq, add_eq, one_eq, zero_eq, const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq,
     activeVanishingFromBits_eq, tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq,
-    combine_eq, target_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left,
+    combine_eq, target_eq, verifyWalked_eq, equalRelation_eq, ite_pure, bind_assoc, bind_map_left,
     pure_bind, filterMapM_pure]
   repeat' alwc_step
   -- The heap fold's steps.

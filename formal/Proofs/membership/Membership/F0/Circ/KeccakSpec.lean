@@ -61,6 +61,7 @@ def BitsEq (s s' : Bits) : Prop := ∀ i < 25, ∀ z < 64, s i z = s' i z
 
 /-! ## Lemmas on bits -/
 
+/-- `n % 64` is below `64`. -/
 theorem mod64_lt (n : Nat) : n % 64 < 64 := Nat.mod_lt _ (by decide)
 
 /-- Bit `z` of a lane rotated left by `n < 64`. -/
@@ -71,7 +72,7 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
   · subst n
     by_cases hz : z < 64
     · simp [hz, Nat.add_mod_right, Nat.mod_eq_of_lt hz]
-    · simp [hz]; exact BitVec.getLsbD_of_ge _ _ (by omega)
+    · simp only [hz, decide_false, tsub_zero, Nat.add_mod_right, Bool.false_and]; exact BitVec.getLsbD_of_ge _ _ (by omega)
   · rename_i hn0
     have h1 : (n.toUInt64.toBitVec % 64).toNat = n := by
       simp [UInt64.toNat_toBitVec]; omega
@@ -81,32 +82,39 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
       BitVec.shiftLeft_eq', BitVec.ushiftRight_eq', h1, h2, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight]
     by_cases hz : z < 64
     · by_cases hzn : z < n
-      · simp [hz, hzn]
+      · simp only [hz, decide_true, hzn, Bool.not_true, Bool.and_false, Bool.false_and, Bool.false_or, Bool.true_and]
         have : (z + 64 - n) % 64 = 64 - n + z := by omega
         rw [this]
-      · simp [hz, hzn]
+      · simp only [hz, decide_true, hzn, decide_false, Bool.not_false, Bool.and_self, Bool.true_and]
         have : (z + 64 - n) % 64 = z - n := by omega
         rw [this, BitVec.getLsbD_of_ge x.toBitVec (64 - n + z) (by omega), Bool.or_false]
-    · simp [hz]
+    · simp only [hz, decide_false, Bool.false_and, Bool.false_or]
       exact BitVec.getLsbD_of_ge _ _ (by omega)
 
 /-- `piInv` inverts leanerVM's `keccakPi`, and `rho` is its `keccakRho`. -/
 theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by decide
+/-- `piInv` is a right inverse of `keccakPi` on the `25` lanes. -/
 theorem keccakPi_piInv : ∀ j < 25, keccakPi (piInv j) = j := by decide
+/-- The `keccakRho` table is `rho` on the `25` lanes. -/
 theorem rho_eq : ∀ i < 25, keccakRho.getD i 0 = rho i := by decide
 
-set_option maxHeartbeats 4000000 in
 /-- **A round, bit by bit, is leanerVM's `Keccak.round`.** -/
 theorem round_bits (a : KeccakState) (rc : UInt64) : ∀ i < 25, ∀ z < 64,
     laneBits (Keccak.round a rc) i z = KeccakBits.round (laneBits a) rc i z := by
   intro i hi z hz
   rw [LeanVM.Fast.Keccak.round_eq_roundLanes]
   interval_cases i
-  all_goals
-    simp [LeanVM.Fast.Keccak.roundLanes, laneBits, Keccak.lane, KeccakBits.round, KeccakBits.iota,
-      KeccakBits.chi, KeccakBits.rhoPi, KeccakBits.theta, KeccakBits.thetaD, KeccakBits.thetaC, piInv, rho,
-      getLsbD_rot, mod64_lt, hz, BitVec.getLsbD_xor, BitVec.getLsbD_and, BitVec.getLsbD_not,
-      -BitVec.getLsbD_eq_getElem]
+  all_goals simp only [laneBits, Keccak.lane, LeanVM.Fast.Keccak.roundLanes, Array.getD_eq_getD_getElem?,
+    Vector.size_toArray, Nat.ofNat_pos, getElem?_pos, Vector.getElem_toArray, Option.getD_some, Nat.reduceLT,
+    Nat.lt_add_one, Nat.one_lt_ofNat, List.size_toArray, List.length_cons, List.length_nil, zero_add, Nat.reduceAdd,
+    List.getElem_toArray, List.getElem_cons_zero, UInt64.toBitVec_xor, UInt64.toBitVec_and, UInt64.toBitVec_not,
+    BitVec.getLsbD_xor, getLsbD_rot, hz, decide_true, tsub_zero, Nat.add_mod_right, Bool.bne_assoc, mod64_lt,
+    Nat.add_one_sub_one, Nat.mod_add_mod, Bool.true_and, BitVec.getLsbD_and, BitVec.getLsbD_not, Nat.reduceSubDiff,
+    KeccakBits.round, KeccakBits.iota, KeccakBits.chi, KeccakBits.rhoPi, KeccakBits.theta, piInv, rho,
+    KeccakBits.thetaD, KeccakBits.thetaC, Nat.zero_mod, Nat.mod_succ, Vector.getElem?_toArray, List.foldl_cons,
+    mul_one, Nat.reduceMul, List.foldl_nil, Nat.one_mod, Nat.zero_div, mul_zero, add_zero, Nat.reduceMod, Nat.mod_self,
+    List.getElem_cons_succ, Nat.reduceDiv, one_ne_zero, decide_false, Bool.false_and, Bool.bne_false,
+    OfNat.ofNat_ne_zero, Nat.div_self]
 
 /-! ## The rounds -/
 
@@ -115,6 +123,7 @@ theorem BitsEq.refl (s : Bits) : BitsEq s s := fun _ _ _ _ => rfl
 theorem BitsEq.trans {s s' s'' : Bits} (h : BitsEq s s') (h' : BitsEq s' s'') : BitsEq s s'' :=
   fun i hi z hz => (h i hi z hz).trans (h' i hi z hz)
 
+/-- `piInv` maps lane indices to lane indices. -/
 theorem piInv_lt : ∀ j < 25, piInv j < 25 := by decide
 
 /-- A round reads only the state's `25 × 64` bits. -/
@@ -136,6 +145,7 @@ theorem round_congr {s s' : Bits} (rc : UInt64) (h : BitsEq s s') :
   simp only [KeccakBits.round, KeccakBits.iota, KeccakBits.chi]
   rw [hR i hi z hz, hR _ (by omega) z hz, hR _ (by omega) z hz]
 
+/-- Folding rounds from equal states gives equal states. -/
 theorem foldl_round_congr {s s' : Bits} (rcs : List UInt64) (h : BitsEq s s') :
     BitsEq (rcs.foldl KeccakBits.round s) (rcs.foldl KeccakBits.round s') := by
   induction rcs generalizing s s' with

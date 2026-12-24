@@ -135,6 +135,7 @@ def firstCoeff {n : Nat} (data : Vector K (ZkLayout.dataLen n)) :
   | _ :: _, ⟨.announce _, _⟩ :: _, _ => none
   | _ :: _, ⟨.iop _, _⟩ :: _, _ => none
 
+/-- At a `plant` answer, `firstCoeff` uses the first masks if accepted, else moves to the next. -/
 theorem firstCoeff_cons_plant {n : Nat} (data : Vector K (ZkLayout.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2))))
     (z : List E × List E) (τ : GHistory n) (ε : E) :

@@ -59,12 +59,14 @@ theorem batchProve_eq (π : KeccakState → Id KeccakState) :
 
 /-! ## Sizes -/
 
+/-- A fold of `modify` steps keeps the array's size. -/
 theorem size_foldModify {α : Type} (n : ℕ) (idx : ℕ → ℕ) (f : ℕ → α → α) (t : Array α) :
     (Nat.fold n (fun i _ (t : Array α) ↦ t.modify (idx i) (f i)) t).size = t.size := by
   induction n with
   | zero => simp
   | succ n ih => rw [Nat.fold_succ, Array.size_modify, ih]
 
+/-- `addScaledAt` keeps the array's size. -/
 theorem size_addScaledAt (t : Array E) (off : ℕ) (s : E) (v : Array E) :
     (Spec.Pi1.Prover.addScaledAt t off s v).size = t.size :=
   size_foldModify v.size (off + ·) (fun i x ↦ x + s * v.getD i 0) t
@@ -130,6 +132,7 @@ theorem target_eq :
   unfold batchTargetE scalesOf
   rw [show ((0 : E), (1 : E)) = (0, lambda ^ 0) by simp, target_gen, List.range_eq_range']
 
+/-- Entry `k` of a mapped list's array is `f` of entry `k` of the list. -/
 theorem getD_toArray_map {α β : Type} (l : List α) (f : α → β) (k : ℕ) (d : β) (hk : k < l.length) :
     (l.map f).toArray.getD k d = f (l.get ⟨k, hk⟩) := by
   simp [Array.getD_eq_getD_getElem?, hk]

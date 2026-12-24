@@ -99,12 +99,14 @@ theorem relationsWith_good (hc : slotsCheck = true) (S : Shape) (pi : Bytes) (al
       · obtain ⟨i, -, h1, -, h3⟩ := mem_qTermsR _ _ _ _ _ tm htm
         exact ⟨h3, by rw [h1]; rfl⟩
 
+/-- A nonempty prefix of `P` has the same entry `0` as `P`. -/
 theorem getD_zero_of_prefix {y P : List E} (h : y <+: P) (hy : y ≠ []) : P.getD 0 0 = y.getD 0 0 := by
   obtain ⟨u, rfl⟩ := h
   rcases y with _ | ⟨a, y⟩
   · exact absurd rfl hy
   · rfl
 
+/-- Taking `k ≠ 0` entries keeps entry `0`. -/
 theorem take_getD_zero (w : List E) (k : ℕ) (hk : k ≠ 0) : (w.take k).getD 0 0 = w.getD 0 0 := by
   rcases k with _ | k
   · exact absurd rfl hk

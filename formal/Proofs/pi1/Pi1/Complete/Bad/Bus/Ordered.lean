@@ -20,7 +20,6 @@ recorded tree with the bus message's root has every call first answered in the o
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Bad
 

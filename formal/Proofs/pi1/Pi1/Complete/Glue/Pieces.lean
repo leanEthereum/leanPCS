@@ -43,7 +43,6 @@ the batch's reading of their terms (`TermsRead`, from `TermsPlaced` in `Terms.le
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Glue
 

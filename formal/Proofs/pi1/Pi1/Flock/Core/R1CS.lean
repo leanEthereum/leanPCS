@@ -64,6 +64,7 @@ section Char2
 
 variable [CharP F 2]
 
+/-- `a + b = 0` exactly when `a = b`. -/
 theorem add_eq_zero_iff_eq' {a b : F} : a + b = 0 ↔ a = b := by
   rw [← CharTwo.sub_eq_add, sub_eq_zero]
 

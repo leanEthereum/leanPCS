@@ -20,7 +20,6 @@ staged prover (`proveOf`), the verdict (`frameS`, π1's acceptance `acceptsG` ov
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
@@ -153,7 +152,7 @@ theorem completenessExperiment_eq (deployment : Deployment) (adversary : Complet
     rcases r with e | proof
     · obtain ⟨f, rfl⟩ := hr _ rfl
       rfl
-    · simp only [Except.toOption, frameS, bind_assoc, PcsUse.Honest.run_lift_bind, map_bind,
+    · simp only [Except.toOption, frameS, PcsUse.Honest.run_lift_bind, map_bind,
         ExceptT.run_pure, map_pure, acceptsWith_eq]
       rfl
 

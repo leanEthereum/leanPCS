@@ -18,7 +18,6 @@ the power of `γ` (`tableNext`, `lineNext`):
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Core.AtT
 
@@ -156,7 +155,7 @@ theorem tableStep_value (st : Stacks) (shape : Shape) (gamma t : E) (w : List E)
     rw [accValue_power st known terms _ power]
     ring
   · by_cases hs : table.opcode = opSha3
-    · simp only [hj, hs, hsj, ↓reduceIte]
+    · simp only [hs, hsj, ↓reduceIte]
       rw [(slotsStep_value st table _ w _ _ gamma _ _).1, (slotsStep_value st table _ w _ _ gamma _ _).2]
       refine ⟨?_, rfl⟩
       simp only [accValue_push, accValue_add, termValue_inverse]

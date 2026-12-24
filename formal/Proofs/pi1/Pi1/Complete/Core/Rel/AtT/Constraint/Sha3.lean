@@ -20,7 +20,6 @@ prover's numerator has `V(y(x))`, the multilinear of the rows' table at the coor
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 open Finset Polynomial QuotientSecurity
 
@@ -85,7 +84,7 @@ theorem coordinatesAtE_getD (t : E) {r l : ℕ} (hl : l < r) :
     sum_filter_of_zero _ _ (fun p hp ↦ by
       obtain ⟨a, x⟩ := p
       simp only [decide_eq_false_iff_not, not_not] at hp
-      simp [hp, Quot.ofK_zero'])]
+      simp [hp])]
   rw [show (((coordinateFunctionals r)[l]).toList.zip
       ((List.range (coordinateFunctionals r).size).map fun m ↦ t ^ (2 ^ m))).map (fun x ↦ match x with
         | (a, x) => ofK a * x) =
@@ -218,10 +217,12 @@ theorem offsetE_eq (offset : UInt64) : offsetE offset = ofK (K.ofLane offset) :=
 
 /-! ## `SHA3`'s part at `t` -/
 
+/-- `partOf`'s table index is the table's opcode. -/
 theorem partOf_t (shape : Shape) (gamma : E) (table : KeccakVm.Table) (p : E) :
     (partOf shape gamma table p).t = table.opcode := by
   unfold partOf; by_cases h : table.opcode = opJump <;> simp [h]
 
+/-- `partOf`'s number of variables is the table's height. -/
 theorem partOf_r (shape : Shape) (gamma : E) (table : KeccakVm.Table) (p : E) :
     (partOf shape gamma table p).r = shape.heights.getD table.opcode 0 := by
   unfold partOf; by_cases h : table.opcode = opJump <;> simp [h]

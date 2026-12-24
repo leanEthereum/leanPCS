@@ -51,12 +51,16 @@ def freeRow : Row := ⟨.free, .free, .free⟩
 /-- The rows the deployed circuit's gates use: the builder's rows and the `504` packing rows (`3,878,615`). -/
 def usedR : ℕ := qr.2.rows.size + 504
 
+/-- `usedR` is the number of built rows plus `504`. -/
 theorem usedR_eq : usedR = qr.2.rows.size + 504 := rfl
 
+/-- `usedR` is at most `2^22 - 16`. -/
 theorem usedR_le : usedR ≤ 2 ^ 22 - 16 := (le_of_eq usedR_eq).trans size_lt_random
 
+/-- `usedR` is at least `11`. -/
 theorem usedR_ge : 11 ≤ usedR := S_ge.trans ((Nat.le_add_right _ 504).trans (le_of_eq usedR_eq.symm))
 
+/-- The built rows are fewer than `usedR`. -/
 theorem S_lt_usedR : qr.2.rows.size < usedR := (Nat.lt_add_of_pos_right (by norm_num)).trans_le (le_of_eq usedR_eq.symm)
 
 theorem finish_usedRows (logRows : ℕ) (pub : List (List Src)) (b : Builder) :
@@ -78,9 +82,11 @@ def PR : Array Row := Array.ofFn (n := 2 ^ 22) fun r => pRow r
 
 attribute [irreducible] PR
 
+/-- There are `2^22` padded rows. -/
 theorem prows_size : PR.size = 2 ^ 22 := by
   unfold PR; rw [Array.size_ofFn]
 
+/-- Padded row `r < 2^22` is `pRow r`. -/
 theorem prows_getD (r : ℕ) (hr : r < 2 ^ 22) : PR.getD r idle = pRow r := by
   unfold PR
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left hr, Option.getD_some]
@@ -109,6 +115,7 @@ theorem kSlot_lt {s : Src} {a : ℕ} (hs : RowBelow usedR s) (h : kSlot s = some
 
 /-! ## v5c's anchors -/
 
+/-- From index `8` on, the sources are the constants `0`, `1`, `3`. -/
 theorem sources_ge {k : ℕ} (h8 : 8 ≤ k) :
     sources.getD k .zero = [Src.zero, Src.one, Src.three].getD (k - 8) .zero := by
   unfold sources
@@ -151,6 +158,7 @@ theorem pRow_eq {r : ℕ} (hr : r < usedR) (h9 : r ≠ 9) (h10 : r ≠ 10) : pRo
     | mk x y c => rw [hr'] at hx hy; simp only at hx hy; rw [hx, hy]
   · exact pRow_ge (by omega) hr
 
+/-- A used padded row reads only rows below `usedR`. -/
 theorem v5c_reads {r : ℕ} (hr : r < usedR) :
     RowBelow usedR (pRow r).x ∧ RowBelow usedR (pRow r).y ∧ RowBelow usedR (pRow r).c := by
   have hb := closedRow_reads r
@@ -174,6 +182,7 @@ theorem pslots_lt : ∀ r < PR.size, ∀ a,
     · exact kSlot_lt hb.2.2 h
   · simp [pRow, hU, freeRow, kSlot] at ha
 
+/-- Every slot of a padded cell is below `PR.size + 3`. -/
 theorem pcell_slots_lt : ∀ c < 4 * PR.size, ∀ a, slotOfCell PR c = some a → a < PR.size + 3 := by
   intro c hc a h
   unfold slotOfCell at h
@@ -202,6 +211,7 @@ theorem sigP_eq : sigP = sig ((joins PR PR.size).foldl (fun st p => PcsCircuit.j
   funext c
   rw [sigP_def, paddedSigma, wiring_eq_joins 22 _ prows_size pslots_lt, sig]
 
+/-- The slot of padded row `r`'s `V` cell is `3 + r`. -/
 theorem pslot_out (r : ℕ) : slotOfCell PR (4 * r + 3) = some (3 + r) := by
   unfold slotOfCell
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show (4 * r + 3) / 4 = r by omega]
@@ -316,6 +326,7 @@ theorem pslot_row {d r : ℕ} (hd : d < 4 * 2 ^ 22) (h : slotOfCell PR d = some 
       rw [hnone] at h
       simp at h
 
+/-- `sigP` maps cells to cells. -/
 theorem sigP_lt {c : ℕ} (hc : c < 4 * 2 ^ 22) : sigP c < 4 * 2 ^ 22 := by
   have hc' : c < 4 * PR.size := by rw [prows_size]; exact hc
   have := sigma_lt _ _ pcell_slots_lt hc'

@@ -48,6 +48,7 @@ def allBad : RateBadSet := fun H m a ↦ chainBad S R H m a ∨ stateBad H m a �
 
 /-! ## Births -/
 
+/-- A message has no rate answer exactly when it has no digest answer. -/
 theorem rate_none_iff (T : PermutationTranscript) (m : Bytes) : rateAnswersOf T m = none ↔ answersOf T m = none := by
   rw [answersOf_eq_map, Option.map_eq_none_iff]
 
@@ -57,6 +58,7 @@ structure Born (T : PermutationTranscript) (m : Bytes) (a : RateAns) (k : ℕ) :
   before : rateAnswersOf (T.take k) m = none
   after : rateAnswersOf (T.take (k + 1)) m = some a
 
+/-- A message with a rate answer was born at some step `k`. -/
 theorem born_of_answer {T : PermutationTranscript} {m : Bytes} {a : RateAns} (h : rateAnswersOf T m = some a) :
     ∃ k, Born T m a k := by
   obtain ⟨k, hk, h0, h1⟩ := PcsUse.exists_birth_nil (T := T) (m := m) (by
@@ -92,6 +94,7 @@ section Off
 variable {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
 include hf
 
+/-- A message born at step `k` has an answer that is not bad for the evaluations before `k`. -/
 theorem not_bad_of_born {m : Bytes} {a : RateAns} {k : ℕ} (hb : Born T m a k) :
     ¬ allBad S R (rateEvals (T.take k)) m a :=
   fun hB ↦ hf ⟨k, hb.lt, m, a, hb.after, hb.before, hB⟩

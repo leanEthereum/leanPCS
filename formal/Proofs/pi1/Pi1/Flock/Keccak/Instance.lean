@@ -23,6 +23,7 @@ variable (F : KeccakVm.KeccakFlockSpec)
 
 /-! ## The rounds' errors -/
 
+/-- Every bad set size `dBoundK κ j i` is at most `15`. -/
 theorem dBoundK_le (κ j i : ℕ) : dBoundK κ j i ≤ 15 := by
   unfold dBoundK
   split_ifs <;> omega

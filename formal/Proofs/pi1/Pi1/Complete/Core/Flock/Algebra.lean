@@ -21,16 +21,17 @@ The honest prover's round messages (`Spec.Pi1.FlockProver.roundMessage`, `topMes
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
+/-- `2 = 0` in `E`. -/
 theorem h2 : (2 : E) = 0 := FlockSound.Uni.two_eq_zero_E
 
 /-! ## `eqTable` is `eq_kernel` -/
 
+/-- `eqTable` is `UniStatement.eqKernel`. -/
 theorem eqTable_eq (point : List E) : eqTable point = UniStatement.eqKernel point := by
   unfold eqTable UniStatement.eqKernel
   congr 1
@@ -38,10 +39,12 @@ theorem eqTable_eq (point : List E) : eqTable point = UniStatement.eqKernel poin
   congr 1
   exact Array.map_congr_left fun v _ ↦ by ring
 
+/-- `eqTable point` at `i` is `cubeEq point` at `i`. -/
 theorem eqTable_getD (point : List E) {i : ℕ} (hi : i < 2 ^ point.length) :
     (eqTable point).getD i 0 = cubeEq point point.length i := by
   rw [eqTable_eq]; exact FlockSound.Uni.eqKernel_getD point hi
 
+/-- `eqTable point` has size `2^point.length`. -/
 theorem eqTable_size (point : List E) : (eqTable point).size = 2 ^ point.length := by
   rw [eqTable_eq]; exact FlockSound.Uni.eqKernel_size point
 
@@ -73,7 +76,7 @@ theorem roundMessage_eq (a b c w : Array E) :
         ∑ y ∈ range w.size, w.getD y 0 *
           ((a.getD (2 * y) 0 + a.getD (2 * y + 1) 0) * (b.getD (2 * y) 0 + b.getD (2 * y + 1) 0))) := by
   unfold roundMessage
-  simp only [Id.run, List.forIn_pure_yield_eq_foldl, Array.getElem!_eq_getD, pure_bind, bind_pure_comp]
+  simp only [Id.run, List.forIn_pure_yield_eq_foldl, Array.getElem!_eq_getD, bind_pure_comp]
   simp only [Pi1.Flock.default_E, map_pure]
   rw [foldl_triple]
   simp only [zero_add, sum_range_list]
@@ -84,9 +87,11 @@ theorem foldLow_eq (t : Array E) (chi : E) : foldLow t chi = UniStatement.foldOn
   unfold foldLow UniStatement.foldOnce
   simp only [Array.getElem!_eq_getD, Pi1.Flock.default_E]
 
+/-- `foldLow` halves the size. -/
 theorem foldLow_size (t : Array E) (chi : E) : (foldLow t chi).size = t.size / 2 := by
   simp [foldLow]
 
+/-- `foldLow`'s entry `y` interpolates entries `2y` and `2y + 1` at `chi`. -/
 theorem foldLow_getD (t : Array E) (chi : E) {y : ℕ} (hy : y < t.size / 2) :
     (foldLow t chi).getD y 0 = t.getD (2 * y) 0 + chi * (t.getD (2 * y) 0 + t.getD (2 * y + 1) 0) := by
   rw [foldLow_eq]; exact FlockSound.Uni.tx_foldOnce_getD t chi hy
@@ -139,12 +144,13 @@ theorem topMessage_eq (u v : Array E) :
         ∑ i ∈ range (u.size / 2), (u.getD i 0 + u.getD (u.size / 2 + i) 0) *
           (v.getD i 0 + v.getD (u.size / 2 + i) 0)) := by
   unfold topMessage
-  simp only [Id.run, List.forIn_pure_yield_eq_foldl, Array.getElem!_eq_getD, pure_bind, bind_pure_comp]
+  simp only [Id.run, List.forIn_pure_yield_eq_foldl, Array.getElem!_eq_getD, bind_pure_comp]
   simp only [Pi1.Flock.default_E, map_pure]
   rw [foldl_triple]
   simp only [zero_add, sum_range_list]
   rfl
 
+/-- `foldTop` halves the size. -/
 theorem foldTop_size (t : Array E) (r : E) : (foldTop t r).size = t.size / 2 := by
   simp [foldTop]
 
@@ -153,6 +159,7 @@ theorem foldTop_eq (t : Array E) (r : E) : foldTop t r =
   unfold foldTop
   simp only [Array.getElem!_eq_getD, Pi1.Flock.default_E]
 
+/-- `foldTop`'s entry `i` is `lo + r * (lo + hi)` of the two halves. -/
 theorem foldTop_getD (t : Array E) (r : E) {i : ℕ} (hi : i < t.size / 2) :
     (foldTop t r).getD i 0 = t.getD i 0 + r * (t.getD i 0 + t.getD (t.size / 2 + i) 0) := by
   rw [foldTop_eq]

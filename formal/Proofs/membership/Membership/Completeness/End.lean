@@ -32,7 +32,6 @@ probability zero):
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
 
@@ -113,7 +112,6 @@ theorem setup_index (g : KeccakState → KeccakState) {index : LeanPcs.Commitmen
 def Zero (o : TOut) : Prop :=
   o.choice.Valid ∧ o.made = true ∧ (∀ ch, o.chals = some ch → ch.1 ∉ alphaBad) ∧ o.verdict = false
 
-set_option maxHeartbeats 1000000 in
 /-- **The honest frame is never rejected for no reason.** -/
 theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
     (adversary : Security.Membership.CompletenessAdversary) (Q : ℕ)

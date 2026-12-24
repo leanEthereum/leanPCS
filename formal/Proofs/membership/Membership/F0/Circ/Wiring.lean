@@ -18,6 +18,7 @@ yet joined is fixed. So, once every cell is joined, σ is the cyclic successor i
 
 namespace Membership.F0.PcsCircuit
 
+/-- `getD` after `set!` is the new value at the set index in range, else the old one. -/
 theorem getD_set! {α : Type} (a : Array α) (i j : Nat) (x d : α) :
     (a.set! i x).getD j d = if i = j ∧ i < a.size then x else a.getD j d := by
   simp only [Array.set!, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds]
@@ -25,13 +26,16 @@ theorem getD_set! {α : Type} (a : Array α) (i j : Nat) (x d : α) :
   · subst h; by_cases hi : i < a.size <;> simp [hi]
   · simp [h]
 
+/-- `set!` keeps the size. -/
 theorem size_set! {α : Type} (a : Array α) (i : Nat) (x : α) : (a.set! i x).size = a.size := by
   simp [Array.set!]
 
+/-- `set!` leaves the other entries unchanged. -/
 theorem getD_set!_ne {α : Type} (a : Array α) {i j : Nat} (x d : α) (h : i ≠ j) :
     (a.set! i x).getD j d = a.getD j d := by
   rw [getD_set!, ite_eq_right (fun h' => h h'.1)]
 
+/-- The entry set in range is the new value. -/
 theorem getD_set!_eq {α : Type} (a : Array α) {i : Nat} (x d : α) (h : i < a.size) :
     (a.set! i x).getD i d = x := by
   rw [getD_set!, ite_eq_left ⟨rfl, h⟩]
@@ -46,6 +50,7 @@ theorem cellsOf_append (P : List (Nat × Nat)) (a c b : Nat) :
   · subst h; simp
   · simp [h]
 
+/-- A cell of `cellsOf P a` is paired with `a` in `P`. -/
 theorem mem_cellsOf {P : List (Nat × Nat)} {a c : Nat} (h : c ∈ cellsOf P a) : (a, c) ∈ P := by
   unfold cellsOf at h
   simp only [List.mem_map, List.mem_filter, beq_iff_eq] at h
@@ -54,6 +59,7 @@ theorem mem_cellsOf {P : List (Nat × Nat)} {a c : Nat} (h : c ∈ cellsOf P a) 
   subst ha hc
   exact hp
 
+/-- A cell paired with `a` in `P` is in `cellsOf P a`. -/
 theorem mem_cellsOf_of_mem {P : List (Nat × Nat)} {a c : Nat} (h : (a, c) ∈ P) : c ∈ cellsOf P a := by
   unfold cellsOf
   exact List.mem_map.mpr ⟨(a, c), List.mem_filter.mpr ⟨h, by simp⟩, rfl⟩
@@ -61,10 +67,12 @@ theorem mem_cellsOf_of_mem {P : List (Nat × Nat)} {a c : Nat} (h : (a, c) ∈ P
 /-- Each cell is joined to one slot. -/
 def OneSlot (P : List (Nat × Nat)) : Prop := (P.map Prod.snd).Nodup
 
+/-- `cellsOf P a` has no duplicates when each cell has one slot. -/
 theorem cellsOf_nodup {P : List (Nat × Nat)} (h : OneSlot P) (a : Nat) : (cellsOf P a).Nodup := by
   unfold cellsOf OneSlot at *
   exact h.sublist (List.filter_sublist.map Prod.snd)
 
+/-- A cell has only one slot when `P` is `OneSlot`. -/
 theorem slot_unique {P : List (Nat × Nat)} (h : OneSlot P) {a b c : Nat} (ha : (a, c) ∈ P)
     (hb : (b, c) ∈ P) : a = b := by
   unfold OneSlot at h
@@ -94,6 +102,7 @@ structure JoinInv (P : List (Nat × Nat)) (S N : Nat) (st : Joins) : Prop where
   cyc : ∀ a < S, Cyclic (fun c => st.sigma.getD c 0) (cellsOf P a)
   fixed : ∀ c < N, c ∉ P.map Prod.snd → st.sigma.getD c 0 = c
 
+/-- The initial state satisfies `JoinInv` with no pairs. -/
 theorem joinInv_nil (S N : Nat) :
     JoinInv [] S N ⟨Array.replicate S none, Array.replicate S none, Array.range N⟩ := by
   refine ⟨by simp, by simp, by simp, fun a ha => ?_, fun a ha => ?_, fun a _ i hi => ?_, fun c hc _ => ?_⟩
@@ -110,17 +119,21 @@ theorem getD_append_right' (l l' : List Nat) (i : Nat) (h : l.length ≤ i) :
     (l ++ l').getD i 0 = l'.getD (i - l.length) 0 := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_append_right h]
 
+/-- `getD` in range is `getElem`. -/
 theorem getD_eq' {l : List Nat} {i : Nat} (h : i < l.length) : l.getD i 0 = l[i] := by
   simp [List.getD_eq_getElem?_getD, h]
 
+/-- `getD` in range is a member of the list. -/
 theorem getD_mem' {l : List Nat} {i : Nat} (h : i < l.length) : l.getD i 0 ∈ l := by
   rw [getD_eq' h]; exact List.getElem_mem h
 
+/-- In a list without duplicates, equal entries in range have equal indices. -/
 theorem getD_inj' {l : List Nat} (hl : l.Nodup) {i j : Nat} (hi : i < l.length) (hj : j < l.length)
     (h : l.getD i 0 = l.getD j 0) : i = j := by
   rw [getD_eq' hi, getD_eq' hj] at h
   exact (List.Nodup.getElem_inj hl).mp h
 
+/-- Every member of a list is `getD` at some index in range. -/
 theorem exists_getD' {l : List Nat} {x : Nat} (h : x ∈ l) : ∃ i < l.length, l.getD i 0 = x := by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem h
   exact ⟨i, hi, getD_eq' hi⟩

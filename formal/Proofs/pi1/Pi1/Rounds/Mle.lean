@@ -21,12 +21,14 @@ namespace UniSound
 open LeanVM.Parameters UniStatement Finset
 open scoped ENNReal
 
+/-- Bit `k + 1` of `2u + b` is bit `k` of `u`. -/
 theorem testBit_two_mul_add (u b k : ℕ) (hb : b < 2) :
     (2 * u + b).testBit (k + 1) = u.testBit k := by
   rw [Nat.testBit_succ]
   congr 1
   omega
 
+/-- Bit `0` of `2u + b` is `b`. -/
 theorem testBit_two_mul_add_zero (u b : ℕ) (hb : b < 2) :
     (2 * u + b).testBit 0 = decide (b = 1) := by
   rw [Nat.testBit_zero]

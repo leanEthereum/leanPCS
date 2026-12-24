@@ -33,6 +33,7 @@ theorem filterMapM_pure {α β : Type} (f : α → Option β) : ∀ l : List α,
     rw [List.filterMapM_cons, pure_bind]
     rcases h : f a with _ | b <;> simp [h, filterMapM_pure f l]
 
+/-- `combineAll` on `E` is `pure` of `combineAllE`. -/
 theorem combineAll_eq (rels : List (Relation E)) (rho : E) :
     (combineAll rels rho : ChannelM m (List (Commitment × Combined E))) = pure (combineAllE rels rho) := by
   unfold combineAll combineAllE

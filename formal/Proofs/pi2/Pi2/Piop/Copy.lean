@@ -100,6 +100,7 @@ theorem CopyValid.sigma_tags {n J : ℕ} {σ τ : ℕ → ℕ} (hV : CopyValid n
   · exact Finset.mem_union_left _ (Finset.mem_range.mpr h)
   · exact Finset.mem_union_right _ (Finset.mem_image.mpr ⟨j, Finset.mem_range.mpr hj, h.symm⟩)
 
+/-- There are at most `n + J` tags. -/
 theorem card_tags_le (n J : ℕ) (τ : ℕ → ℕ) : (tags n J τ).card ≤ n + J :=
   (Finset.card_union_le _ _).trans (Nat.add_le_add (Finset.card_range n).le
     (Finset.card_image_le.trans (Finset.card_range J).le))

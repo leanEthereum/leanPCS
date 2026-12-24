@@ -55,9 +55,11 @@ def IdentityOnT' (P : Params K) (w : Cell P.R' → K) (kap z : K → K) (α Y3 :
       algebraMap K E (w (vCell P r j)) * Sc P (vCell P r j) * Dc P α (uCell P r j) +
         Y3 * (algebraMap K E (kap (pos P r j)) * Dc P α (vCell P r j) + algebraMap K E (z (pos P r j)))
 
+/-- The label of row `r`'s `X` cell is `r`. -/
 theorem label_X (P : Params K) (r : P.R') : P.ℓ (r, 0) = r.1 := by
   simp [Params.ℓ, label]
 
+/-- The label of row `r`'s `V` cell is `r + 1`. -/
 theorem label_V (P : Params K) (r : P.R') : P.ℓ (r, 3) = r.1 + 1 := by
   simp [Params.ℓ, label]
 
@@ -86,6 +88,7 @@ theorem sum_cells {M : Type*} [AddCommMonoid M] (P : Params K) (f : Cell P.R' �
   simp [uCell, vCell]
   abel
 
+/-- `Dc` is nonzero when `α` is off the labels. -/
 theorem Dc_ne_zero (P : Params K) {α : E} (hα : ∀ c, α + algebraMap K E (P.ℓ c) ≠ 0) (c : Cell P.R') :
     Dc P α c ≠ 0 := mul_ne_zero (hα c) (hα _)
 

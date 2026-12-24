@@ -588,6 +588,7 @@ theorem card_eval_eq_le {P Q : E[X]} (hP : P.natDegree ≤ 3) (hQ : Q.natDegree 
 noncomputable def cubicOf (c : List E) : E[X] :=
   C (c.getD 0 0) + C (c.getD 1 0) * X + C (c.getD 2 0) * X ^ 2 + C (c.getD 3 0) * X ^ 3
 
+/-- The cubic of a coefficient list has degree at most `3`. -/
 theorem cubicOf_natDegree (c : List E) : (cubicOf c).natDegree ≤ 3 := by
   unfold cubicOf
   refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le ?_ ?_) ?_) ?_

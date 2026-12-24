@@ -27,6 +27,7 @@ def mleStep (cur : Array E) (x : E) : Array E :=
 theorem mleB_def (b : Array K) (w : List E) :
     Spec.Pi1.Prover.mleB b w = ((w.take (log2Ceil b.size)).foldl mleStep (b.map ofK)).getD 0 0 := rfl
 
+/-- `log2Ceil (2^n) = n`. -/
 theorem log2Ceil_pow (n : ℕ) : log2Ceil (2 ^ n) = n := by
   unfold log2Ceil
   rcases n with _ | n

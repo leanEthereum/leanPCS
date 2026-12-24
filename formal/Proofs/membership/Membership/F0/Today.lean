@@ -61,14 +61,19 @@ theorem rows_eq_v5c (n : Nat) : (membership n).rows = (circuitV5c (membershipT n
     · simp only [h, ite_true]
     · simp only [h, ite_false]
 
+/-- The deployed circuit's `sigma` is the wiring of its rows. -/
 theorem sigma_eq_wiring (n : Nat) : (membership n).sigma = wiring n (membership n).rows := rfl
 
+/-- The deployed circuit at `n` has `logRows = n`. -/
 theorem logRows_v5c (n : Nat) : (membership n).logRows = n := rfl
 
+/-- The deployed circuit uses the rows of `membershipT`. -/
 theorem usedRows_v5c (n : Nat) : (membership n).usedRows = (membershipT n).usedRows := rfl
 
+/-- The deployed circuit has the inputs of `membershipT`. -/
 theorem inputs_v5c (n : Nat) : (membership n).inputs = (membershipT n).inputs := rfl
 
+/-- The deployed circuit has the packing of `membershipT`. -/
 theorem packing_v5c (n : Nat) : (membership n).packing = (membershipT n).packing := rfl
 
 end Membership.F0

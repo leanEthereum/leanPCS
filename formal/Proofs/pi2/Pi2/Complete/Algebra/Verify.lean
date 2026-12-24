@@ -19,6 +19,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2 P
 
 theorem wordBe_length (x : UInt64) : (Pi1.wordBe x).length = 8 := by simp [Pi1.wordBe]
 
+/-- A scalar takes `24` bytes. -/
 theorem scalarBytes_length (x : E) : (Pi1.scalarBytes x).length = 24 := by
   simp [Pi1.scalarBytes, wordBe_length]
 
@@ -30,6 +31,7 @@ theorem scalarOfBytes_scalarBytes (x : E) : Pi1.scalarOfBytes (Pi1.scalarBytes x
     List.drop_left' (h8 _), List.take_left' (h8 _), List.take_left' (h8 _), Circuit.beWord_wordBe,
     Circuit.beWord_wordBe, Circuit.beWord_wordBe]
 
+/-- A commitment takes `64` bytes. -/
 theorem comBytes_length (c : LeanPcs.Commitment) : (comBytes c).length = 64 := by
   simp [comBytes, scalarBytes_length, LeanPcs.digestBytes_length]
 
@@ -40,6 +42,7 @@ def honestHead (statement reads : Bytes) (wc qc : LeanPcs.Commitment) (α γ t :
     ((LeanPcs.digestBytes qc.root).take 16) ((LeanPcs.digestBytes qc.root).drop 16) (Pi1.scalarBytes qc.oodValue)
     α γ t
 
+/-- A slice starting at `A`'s length in `A ++ B` is a slice of `B`. -/
 theorem slice_app_right (A B : Bytes) (a b : Nat) (h : A.length = a) (hb : a ≤ b) :
     slice (A ++ B) a b = slice B 0 (b - a) := by
   subst h; simp [slice, List.drop_append_of_le_length (le_refl _)]
@@ -62,6 +65,7 @@ theorem chainWith_four (st s1 s2 s3 s4 : Bytes) :
       [kg g (st ++ s1), kg g (kg g (st ++ s1) ++ s2), kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3),
         kg g (kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3) ++ s4)] := rfl
 
+/-- The stream's first chunks are the three reads and `W`'s root halves and answer. -/
 theorem chunks_head (R Q T : Bytes) (c : LeanPcs.Commitment) (hR : R.length = 120) :
     chunks (R ++ (comBytes c ++ (Q ++ T))) 0 [40, 40, 40, 16, 24, 24] =
       [slice R 0 40, slice R 40 80, slice R 80 120, (LeanPcs.digestBytes c.root).take 16,
@@ -71,6 +75,7 @@ theorem chunks_head (R Q T : Bytes) (c : LeanPcs.Commitment) (hR : R.length = 12
   simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hD, hO, List.take_of_length_le,
     List.drop_of_length_le]
 
+/-- The chunks at byte `184` are `Q`'s root halves and answer. -/
 theorem chunks_mid (R W T : Bytes) (c : LeanPcs.Commitment) (hR : R.length = 120) (hW : W.length = 64) :
     chunks (R ++ (W ++ (comBytes c ++ T))) 184 [16, 24, 24] =
       [(LeanPcs.digestBytes c.root).take 16, (LeanPcs.digestBytes c.root).drop 16, Pi1.scalarBytes c.oodValue] := by
@@ -78,6 +83,7 @@ theorem chunks_mid (R W T : Bytes) (c : LeanPcs.Commitment) (hR : R.length = 120
   have hO := scalarBytes_length c.oodValue
   simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hW, hD, hO, List.drop_of_length_le]
 
+/-- The chunks at byte `248` are the eight fold values and `σ(t)`. -/
 theorem chunks_tail (R W Q : Bytes) (hR : R.length = 120) (hW : W.length = 64) (hQ : Q.length = 64)
     (f0 f1 f2 f3 f4 f5 f6 f7 σ : E) :
     chunks (R ++ (W ++ (Q ++ ([f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ)))) 248
@@ -148,8 +154,12 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
   have hO := scalarBytes_length wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root
   have hO' := scalarBytes_length qc.oodValue
-  simp (disch := omega) [comBytes, slice, List.drop_append, List.take_append, hreads, hD, hO, hD', hO',
-    List.take_of_length_le, List.drop_of_length_le, honestHead, Pi2.Sound.headOf, kg, ite_eq_left]
+  simp (disch := omega) only [zero_add, comBytes, List.append_assoc, List.length_append, hreads, hD, hO, hD', hO', slice,
+      tsub_zero, List.drop_append, List.drop_zero, zero_tsub, List.take_append, Nat.sub_eq_zero_of_le, List.take_zero,
+      List.append_nil, ite_eq_left, add_tsub_cancel_left, List.nil_append, Nat.reduceAdd, Nat.reduceSub,
+      List.length_drop, List.cons_append, le_add_iff_nonneg_right, zero_le, ↓reduceIte, tsub_self,
+      List.drop_of_length_le, List.take_of_length_le, Option.map_some, honestHead, Sound.headOf,
+      List.take_append_drop, kg, Option.some.injEq, Head.mk.injEq, List.append_cancel_left_eq, true_and]
   refine ⟨by simp [hashLimbs, slice], take_drop_40 _ hD, take_drop_40 _ hD', rfl, rfl, rfl⟩
 
 end Pi2.Complete.Alg

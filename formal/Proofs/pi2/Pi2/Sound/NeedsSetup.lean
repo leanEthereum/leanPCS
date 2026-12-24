@@ -32,6 +32,7 @@ open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
 open PcsUse (Always CommitKnown)
 
+/-- The instance at a setup has the circuit at its π1 commitment. -/
 theorem instanceAt_circuit (d : Spec.Recursion.Deployment) (st : Setup) :
     (instanceAt d st).circuit = circuitAt d st.pi1 := by
   simp only [Security.Recursion.instanceAt, Spec.Recursion.instanceAt, Security.Recursion.circuitAt,

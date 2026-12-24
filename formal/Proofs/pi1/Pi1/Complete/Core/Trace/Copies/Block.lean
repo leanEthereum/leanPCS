@@ -19,10 +19,12 @@ open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak
 
 /-! ## Writes -/
 
+/-- `set!` at `i` leaves any other word. -/
 theorem getD_set!_ne (z : Array UInt64) {i w : ℕ} (x : UInt64) (h : i ≠ w) :
     (z.set! i x)[w]?.getD 0 = z[w]?.getD 0 := by
   rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne h]
 
+/-- `set!` in range reads back the value. -/
 theorem getD_set!_eq (z : Array UInt64) {w : ℕ} (x : UInt64) (h : w < z.size) :
     (z.set! w x)[w]?.getD 0 = x := by
   rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt h]; rfl
@@ -32,6 +34,7 @@ def write2 (f1 : ℕ → ℕ) (g1 : ℕ → UInt64) (f2 : ℕ → ℕ) (g2 : ℕ
     Array UInt64 :=
   (z.set! (f1 i) (g1 i)).set! (f2 i) (g2 i)
 
+/-- A loop of two writes keeps the size. -/
 theorem size_write2 (f1 : ℕ → ℕ) (g1 : ℕ → UInt64) (f2 : ℕ → ℕ) (g2 : ℕ → UInt64) :
     ∀ (L : List ℕ) (z : Array UInt64), (L.foldl (write2 f1 g1 f2 g2) z).size = z.size
   | [], _ => rfl
@@ -68,6 +71,7 @@ theorem write2_hit (f1 : ℕ → ℕ) (g1 : ℕ → UInt64) (f2 : ℕ → ℕ) (
 /-- One step of a loop of one write. -/
 def write1 (f : ℕ → ℕ) (g : ℕ → UInt64) (z : Array UInt64) (i : ℕ) : Array UInt64 := z.set! (f i) (g i)
 
+/-- A loop of writes keeps the size. -/
 theorem size_write1 (f : ℕ → ℕ) (g : ℕ → UInt64) :
     ∀ (L : List ℕ) (z : Array UInt64), (L.foldl (write1 f g) z).size = z.size
   | [], _ => rfl
@@ -75,6 +79,7 @@ theorem size_write1 (f : ℕ → ℕ) (g : ℕ → UInt64) :
     rw [List.foldl_cons, size_write1 f g L]
     simp [write1]
 
+/-- A word no write targets is unchanged. -/
 theorem write1_other (f : ℕ → ℕ) (g : ℕ → UInt64) (w : ℕ) :
     ∀ (L : List ℕ) (z : Array UInt64), (∀ i ∈ L, f i ≠ w) →
       (L.foldl (write1 f g) z)[w]?.getD 0 = z[w]?.getD 0
@@ -83,6 +88,7 @@ theorem write1_other (f : ℕ → ℕ) (g : ℕ → UInt64) (w : ℕ) :
     rw [List.foldl_cons, write1_other f g w L _ (fun k hk ↦ h k (List.mem_cons_of_mem _ hk)), write1,
       getD_set!_ne _ _ (h i List.mem_cons_self)]
 
+/-- A word only write `s` targets holds `g s`. -/
 theorem write1_hit (f : ℕ → ℕ) (g : ℕ → UInt64) :
     ∀ (L : List ℕ) (z : Array UInt64) (s : ℕ), s ∈ L → L.Nodup → (∀ i ∈ L, f i = f s → i = s) →
       f s < z.size → (L.foldl (write1 f g) z)[f s]?.getD 0 = g s
@@ -117,12 +123,13 @@ def bw (input : Array UInt64) : Array UInt64 :=
   let zs := (List.range rounds).foldl roundStep (preWords input, input)
   (List.range lanes).foldl (write1 (fun l ↦ portWord l roleV) fun l ↦ zs.2[l]!) zs.1
 
-/-- `blockWords` is `bw`. (`simp` with `Id.run` here costs the kernel minutes: `Id.run` is reducible, left folded.) -/
+/-- `blockWords` is its loop form `bw`, with `Id.run` left folded (unfolding it by `simp` costs the kernel minutes). -/
 theorem blockWords_eq_bw (input : Array UInt64) : blockWords input = bw input := by
   unfold blockWords bw roundStep preWords write1
   simp only [pure_bind, List.forIn_pure_yield_eq_foldl]
   rfl
 
+/-- `roundStep` writes round `j`'s products and output lanes. -/
 theorem roundStep_eq (zs : Array UInt64 × Array UInt64) (j : ℕ) :
     roundStep zs j = ((List.range lanes).foldl (write2 (tWord j) (fun l ↦ (round zs.2 j).2.1[l]!)
       (stateWord (j : Int)) (fun l ↦ (round zs.2 j).2.2[l]!)) zs.1, (round zs.2 j).2.2) := by
@@ -141,12 +148,14 @@ theorem stateWord_nat (j l : ℕ) :
   · have : j ≠ 24 - 1 := by omega
     simp [hj]
 
+/-- The round steps' state is the fold of the rounds' outputs. -/
 theorem roundSteps_snd (L : List ℕ) : ∀ zs : Array UInt64 × Array UInt64,
     (L.foldl roundStep zs).2 = L.foldl (fun s j ↦ (round s j).2.2) zs.2 := by
   induction L with
   | nil => intro _; rfl
   | cons j L ih => intro zs; rw [List.foldl_cons, List.foldl_cons, ih]; rfl
 
+/-- The round steps keep the size of the words. -/
 theorem roundSteps_size (L : List ℕ) : ∀ zs : Array UInt64 × Array UInt64,
     (L.foldl roundStep zs).1.size = zs.1.size := by
   induction L with
@@ -171,12 +180,14 @@ theorem roundSteps_in (L : List ℕ) (hL : ∀ j ∈ L, j < rounds) (l : ℕ) (h
     · omega
     · split_ifs <;> omega
 
+/-- `preWords input` has size `words`. -/
 theorem preWords_size (input : Array UInt64) : (preWords input).size = words := by
   unfold preWords
   rw [size_write1]
   simp only [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
   rw [size_write1, Array.size_replicate]
 
+/-- A block has `2048` words. -/
 theorem words_eq : words = 2048 := rfl
 
 /-- The input port before the rounds. -/

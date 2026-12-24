@@ -39,6 +39,7 @@ theorem weightsOnCube_of (hV : batchVarsOf layouts ≤ 64) (hL : ∀ x ∈ layou
 
 end Batch
 
+/-- Every deployed shape's batch has at most `64` variables. -/
 theorem batchVars_shapes (S : Shape) (hS : S ∈ Security.Pi1.shapes) : batchVarsOf (layoutsOf S) ≤ 64 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hS
   rcases hS with rfl | rfl

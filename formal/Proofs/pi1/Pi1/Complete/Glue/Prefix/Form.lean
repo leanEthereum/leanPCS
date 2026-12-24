@@ -18,7 +18,6 @@ draw, Flock (`verifyWalked`, kept whole), `C2`'s root and out-of-domain answer, 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.Glue
 
@@ -64,7 +63,6 @@ def nfProg (shape : Shape) (pw : List E) : ChannelM m (CombinedOut E) := do
   let late ← Channel.sampleWide (S := E) (M := ChannelM m) 4
   pure (outE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late)
 
-set_option maxHeartbeats 8000000 in
 /-- **The prefix is its normal form** at a valid shape. -/
 theorem reduceCombined_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List E) :
     (reduceCombined shape pw : ChannelM m (CombinedOut E)) = nfProg shape pw := by
@@ -72,7 +70,7 @@ theorem reduceCombined_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : 
   simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq, zero_eq,
     const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
     tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq, combine_eq,
-    Pi1.Sound.Code.target_eq, equalRelation_eq, ite_pure, bind_assoc, map_bind, bind_map_left, valuesCount,
+    Pi1.Sound.Code.target_eq, equalRelation_eq, ite_pure, bind_assoc, bind_map_left, valuesCount,
     nextScalars_add, nextScalars_seven_bind]
   refine bind_congr fun countBits ↦ bind_congr fun root1 ↦ bind_congr fun ood1 ↦ bind_congr fun bus ↦
     bind_congr fun fl ↦ bind_congr fun root2 ↦ bind_congr fun ood2 ↦ bind_congr fun pointDraw ↦ ?_

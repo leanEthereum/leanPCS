@@ -31,6 +31,7 @@ theorem Pr_or_le {α : Type} (c : Rpm.Coins α) (p q : α → Prop) :
     rw [List.sum_ofFn, List.sum_ofFn, List.sum_ofFn, ← Finset.sum_add_distrib]
     exact Finset.sum_le_sum fun i _ ↦ ih i
 
+/-- π2's round error is at least `(2^43 + 2^41) / 2^192`. -/
 theorem roundError_ge (fold : Fold) : (2 ^ 43 + 2 ^ 41) / 2 ^ 192 ≤ pi2RoundError fold := by
   cases fold <;> norm_num [pi2RoundError]
 

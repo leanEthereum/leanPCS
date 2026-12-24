@@ -98,6 +98,7 @@ theorem slice_take {s : Bytes} {a b e : ℕ} (h : b ≤ e) : slice (s.take e) a 
   congr 1
   omega
 
+/-- Adjacent slices concatenate to their union. -/
 theorem slice_append {s : Bytes} {a b c : ℕ} (hab : a ≤ b) (hbc : b ≤ c) :
     slice s a b ++ slice s b c = slice s a c := by
   unfold slice

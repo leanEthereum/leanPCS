@@ -23,7 +23,6 @@ import all Init.Data.String.Pattern.String
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete
 
@@ -67,7 +66,7 @@ theorem c2Of_chunks {trace : Trace} {program : Spec.KeccakVm.Program} {z : Array
   simp only [Function.comp_apply, Prod.mk.injEq, true_and]
   unfold leafCount
   rcases hb : block.leaves with _ | _ | t | _ <;>
-    simp [hb, memoryLeafQuotient, bytecodeLeafQuotient, tableLeafQuotient, prefixQuotient, quotientOn]
+    simp [memoryLeafQuotient, bytecodeLeafQuotient, tableLeafQuotient, prefixQuotient, quotientOn]
 
 theorem heap_congr {s t : Shape} (h1 : s.logMemory = t.logMemory) (h2 : s.logBytecode = t.logBytecode)
     (h3 : s.heights = t.heights) : s.heap = t.heap := by
@@ -159,10 +158,12 @@ theorem front_c2Valid (shape : Shape) (hs : shape ∈ shapes) (program : Spec.Ke
     rw [c2Shape_of_c2Of ht hc]
     exact c2Shape_facts shape hs) (front_c2 shape program trace z c1 ch)
 
+/-- A deployed shape's `SHA3` height is at most `15`. -/
 theorem heights_sha3_le (shape : Shape) (hs : shape ∈ shapes) : shape.heights.getD KeccakVm.opSha3 0 ≤ 15 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> decide
 
+/-- A deployed shape has `6` heights. -/
 theorem heights_length (shape : Shape) (hs : shape ∈ shapes) : shape.heights.length = 6 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> rfl

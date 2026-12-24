@@ -31,6 +31,7 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membe
 
 /-! ## The deployed circuit's rows -/
 
+/-- The deployed circuit has `2^22` rows. -/
 theorem drows_size : (membership 22).rows.size = 2 ^ 22 := by
   rw [rows_eq_v5c]
   simp only [circuitV5c, Array.size_ofFn, rows_size]
@@ -52,6 +53,7 @@ theorem dPacking : (membership 22).packing = (qr.2.rows.size, 504) := by
   rw [packing_v5c, membership_eq, finishT_packing, run_pw]
   simp [length_packAll_pw]
 
+/-- The deployed circuit's used rows are `usedR`. -/
 theorem dUsed : (membership 22).usedRows = usedR := by rw [usedRows_v5c, usedRows_eq]
 
 /-! ## The loops as folds -/
@@ -92,12 +94,16 @@ theorem readK_congr {v v' : Array K} {s : Src} (h : ∀ r', s = .row r' → v.ge
   | row r' => exact h r' rfl
   | _ => rfl
 
+/-- Reading row `r` gives entry `r` of the values. -/
 theorem readK_row (v : Array K) (r : ℕ) : readK v (.row r) = v.getD r 0 := rfl
 
+/-- Reading the source `zero` gives `0`. -/
 theorem readK_zero (v : Array K) : readK v .zero = 0 := rfl
 
+/-- Reading the source `one` gives `1`. -/
 theorem readK_one (v : Array K) : readK v .one = 1 := rfl
 
+/-- Reading the source `three` gives `three`. -/
 theorem readK_three (v : Array K) : readK v .three = three := rfl
 
 theorem readBit_row (v : Array Bool) (r : ℕ) : readBit v (.row r) = v.getD r false := rfl

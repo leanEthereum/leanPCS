@@ -19,7 +19,6 @@ the zerocheck's first sum alone (`flockComplete_of_zcInit`).
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedSimpArgs false
 
 namespace Pi1.Complete.FlockCore.RowsProof
 

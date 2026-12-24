@@ -432,15 +432,19 @@ def lazyOps : LazyOps (OracleComp LSpec) where
   program data digest := liftM (LSpec.query (.inr (.inl (data, digest))))
   note leaves := liftM (LSpec.query (.inr (.inr leaves)))
 
+/-- `lazyOps` runs an environment's computation by `embedE`. -/
 @[simp] theorem lazyOps_env {α : Type} (x : OracleComp ESpec α) : lazyOps.env x = embedE x := rfl
 
+/-- `embedE` of `pure` is `pure`. -/
 theorem embedE_pure {α : Type} (a : α) : embedE (pure a : OracleComp ESpec α) = pure a := by
   simp [embedE]
 
+/-- `embedE` commutes with `bind`. -/
 theorem embedE_bind {α β : Type} (x : OracleComp ESpec α) (f : α → OracleComp ESpec β) :
     embedE (x >>= f) = embedE x >>= fun a ↦ embedE (f a) := by
   simp [embedE]
 
+/-- `embedE` commutes with `map`. -/
 theorem embedE_map {α β : Type} (f : α → β) (x : OracleComp ESpec α) :
     embedE (f <$> x) = f <$> embedE x := by
   simp [embedE]
@@ -607,15 +611,19 @@ challenge fresh, the challenges for which the opening does not hide the data. -/
 def wordsError (Q : Nat) : Rat :=
   ZkLayout.goodError + (((Q : Rat) + 2 ^ 34) / 2 ^ 191 + ((Q : Rat) + 2 ^ 36) / 2 ^ 309 + 1 / 2 ^ 200)
 
+/-- `leafBadError Q` is nonnegative. -/
 theorem leafBadError_nonneg (Q : Nat) : 0 ≤ leafBadError Q :=
   add_nonneg (add_nonneg ZkLayout.goodError_nonneg ZkLayout.leafError_nonneg) (by positivity)
 
+/-- `m1Error Q` is nonnegative. -/
 theorem m1Error_nonneg (Q : Nat) : 0 ≤ m1Error Q :=
   add_nonneg (leafBadError_nonneg Q) (by positivity)
 
+/-- `lazyError Q` is nonnegative. -/
 theorem lazyError_nonneg (Q : Nat) : 0 ≤ lazyError Q :=
   add_nonneg (m1Error_nonneg Q) (by unfold m2Error; positivity)
 
+/-- `wordsError Q` is nonnegative. -/
 theorem wordsError_nonneg (Q : Nat) : 0 ≤ wordsError Q :=
   add_nonneg ZkLayout.goodError_nonneg (by positivity)
 

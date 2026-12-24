@@ -29,6 +29,7 @@ open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With
 /-- A Keccak-256's calls on `len` bytes. -/
 abbrev blocks (len : Nat) : Nat := LeanPcs.VCalls.blocks len
 
+/-- `blocks` is monotone. -/
 theorem blocks_mono {a b : Nat} (h : a ≤ b) : blocks a ≤ blocks b := by
   unfold blocks LeanPcs.VCalls.blocks
   exact Nat.add_le_add_right (Nat.div_le_div_right h) 1
@@ -51,9 +52,11 @@ theorem WCost.mono {α : Type} {p : WriterM Rpm.Comp α} {S W C S' W' C' : Nat} 
   have := Nat.mul_le_mul hS hb
   omega
 
+/-- `pure` costs nothing. -/
 theorem wcost_pure {α : Type} (a : α) : WCost (pure a : WriterM Rpm.Comp α) 0 0 0 := fun c u hs hu ↦
   ⟨trivial, ⟨hs, by omega⟩⟩
 
+/-- The costs of a bind add. -/
 theorem wcost_bind {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM Rpm.Comp β} {S1 W1 C1 S2 W2 C2 : Nat}
     (hp : WCost p S1 W1 C1) (hf : ∀ a, WCost (f a) S2 W2 C2) : WCost (p >>= f) (S1 + S2) (W1 + W2) (C1 + C2) := by
   intro c u hs hu
@@ -70,6 +73,7 @@ theorem wcost_bind {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM 
     exact calls_mono (calls_bind_always h1 h2 fun r hr ↦ ((hf r.1) r.2 (u + W1) hr.1 hr.2).1) e
   · exact PcsUse.Always.mono (fun r' hr' ↦ ⟨hr'.1, by omega⟩) ((hf r.1) r.2 (u + W1) hr.1 hr.2).2
 
+/-- The costs of a bind add, up to given bounds. -/
 theorem wcost_bind' {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM Rpm.Comp β} {S1 W1 C1 S2 W2 C2 S W C : Nat}
     (hp : WCost p S1 W1 C1) (hf : ∀ a, WCost (f a) S2 W2 C2) (hS : S1 + S2 ≤ S) (hW : W1 + W2 ≤ W) (hC : C1 + C2 ≤ C) :
     WCost (p >>= f) S W C :=
@@ -101,6 +105,7 @@ theorem wcost_bind_always {α β : Type} {p : WriterM Rpm.Comp α} {f : α → W
     exact calls_mono (calls_bind_always h1 h12 fun r hr ↦ ((hf r.1 hr.2) r.2 (u + W1) hr.1.1 hr.1.2).1) e
   · exact PcsUse.Always.mono (fun r' hr' ↦ ⟨hr'.1, by omega⟩) ((hf r.1 hr.2) r.2 (u + W1) hr.1.1 hr.1.2).2
 
+/-- A map keeps a writer's cost. -/
 theorem wcost_map {α β : Type} (g : α → β) {p : WriterM Rpm.Comp α} {S W C : Nat} (hp : WCost p S W C) :
     WCost (g <$> p) S W C := by
   have h := wcost_bind hp fun a ↦ wcost_pure (g a)
@@ -123,16 +128,20 @@ theorem wcost_writeBytes (b : Bytes) {W : Nat} (h : b.length ≤ W) :
   show pending (c.write b) ≤ u + W
   omega
 
+/-- `send` writes `24` bytes and makes no call. -/
 theorem wcost_send (x : E) : WCost (send x : WriterM Rpm.Comp Unit) 0 24 0 :=
   wcost_writeBytes _ (le_of_eq (Pi1.Bytes.length_scalarBytes x))
 
+/-- `sendRoot` writes at most `W` bytes for a root of at most `W`. -/
 theorem wcost_sendRoot (root : Bytes) {W : Nat} (h : root.length ≤ W) :
     WCost (sendRoot root : WriterM Rpm.Comp Unit) 0 W 0 :=
   wcost_writeBytes _ h
 
+/-- `sendInteger` writes `bytes` bytes and makes no call. -/
 theorem wcost_sendInteger (value bytes : Nat) : WCost (sendInteger value bytes : WriterM Rpm.Comp Unit) 0 bytes 0 :=
   wcost_writeBytes _ (le_of_eq (length_integerBytes value bytes))
 
+/-- `sendAll` writes `24` bytes a scalar and makes no call. -/
 theorem wcost_sendAll : ∀ (xs : List E), WCost (sendAll xs : WriterM Rpm.Comp Unit) 0 (24 * xs.length) 0
   | [] => wcost_pure ()
   | x :: xs => by
@@ -148,6 +157,7 @@ theorem length_absorbing (c : KeccakChannel) : c.absorbing.length ≤ c.state.le
   simp only [List.length_append, Array.length_toList, Array.size_extract]
   omega
 
+/-- `sampleW` draws one challenge. -/
 theorem wcost_sampleW : WCost (sampleW Rpm.queryPermutation) 1 0 0 := fun c u hs hu ↦ by
   rw [sampleW_run, sampleWith_eq]
   refine ⟨?_, always_map (PcsUse.Always.mono (fun st hst ↦ ⟨hst, by simp [pending]⟩) (length_keccak256With _))⟩
@@ -161,6 +171,7 @@ theorem length_rate_take (d : Bytes) :
   unfold keccak256RateWith
   exact always_map (PcsUse.Always.mono (fun s _ ↦ by simp) (Pi1.Sound.always_true _))
 
+/-- `sampleWideW` costs one challenge. -/
 theorem wcost_sampleWideW (count : Nat) : WCost (sampleWideW Rpm.queryPermutation count) 1 0 0 := fun c u hs hu ↦ by
   rw [sampleWideW_run, sampleWideWith_eq]
   refine ⟨?_, always_map (PcsUse.Always.mono (fun out hout ↦ ⟨hout, by simp [pending]⟩) (length_rate_take _))⟩
@@ -169,6 +180,7 @@ theorem wcost_sampleWideW (count : Nat) : WCost (sampleWideW Rpm.queryPermutatio
   have := blocks_mono (show c.absorbing.length ≤ 32 + u + 0 by have := length_absorbing c; omega)
   simpa using this
 
+/-- `sampleNarrowW` costs one challenge. -/
 theorem wcost_sampleNarrowW : WCost (sampleNarrowW Rpm.queryPermutation) 1 0 0 := by
   unfold sampleNarrowW
   exact wcost_map _ wcost_sampleW
@@ -181,6 +193,7 @@ theorem wcost_lift {α : Type} {x : Rpm.Comp α} {C : Nat} (h : Calls x C) :
   exact calls_mono (calls_bind (f := fun a ↦ (pure (a, c) : Rpm.Comp (α × KeccakChannel))) (b := 0) h
     fun _ ↦ trivial) (by simp)
 
+/-- `get` costs nothing. -/
 theorem wcost_get : WCost (get : WriterM Rpm.Comp KeccakChannel) 0 0 0 := fun c u hs hu ↦ ⟨trivial, ⟨hs, by omega⟩⟩
 
 /-! ## Loops -/

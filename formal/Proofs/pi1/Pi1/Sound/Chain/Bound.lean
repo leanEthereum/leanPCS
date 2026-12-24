@@ -46,9 +46,11 @@ variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
 
 set_option exponentiation.threshold 2048
 
+/-- A weaker predicate holds of at least as many rate answers. -/
 theorem ncard_mono {p q : RateAns → Prop} (h : ∀ a, p a → q a) : {a | p a}.ncard ≤ {a | q a}.ncard :=
   Set.ncard_le_ncard h (Set.toFinite _)
 
+/-- The count of `p ∨ q` is at most the counts of `p` and `q` summed. -/
 theorem ncard_or_le (p q : RateAns → Prop) : {a | p a ∨ q a}.ncard ≤ {a | p a}.ncard + {a | q a}.ncard := by
   rw [Set.ofPred_or]
   exact Set.ncard_union_le _ _

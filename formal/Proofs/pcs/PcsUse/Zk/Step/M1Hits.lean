@@ -40,6 +40,7 @@ open scoped ENNReal
 
 /-! ## Logs -/
 
+/-- `hashedOf` of appended logs is the appended results. -/
 theorem hashedOf_append (a b : List LazyEvent) : hashedOf (a ++ b) = hashedOf a ++ hashedOf b :=
   List.filterMap_append
 

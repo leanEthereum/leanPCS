@@ -303,14 +303,17 @@ noncomputable def pairH (b : E) (r : List E) : Polynomial E :=
   ∑ k ∈ range P.n, C (P.coef k) * ∑ i ∈ range (2 ^ (P.vars - r.length - 2)),
     quad b (foldAll (P.A k) r) i * quad b (foldAll (P.B k) r) i
 
+/-- Appending a pair's point adds two coordinates. -/
 theorem length_append_pairPoint (b : E) (r : List E) (x : E) :
     (r ++ pairPoint b x).length = r.length + 2 := by
   simp [pairPoint]
 
+/-- Folding on a pair's point folds on its two coordinates in turn. -/
 theorem foldAll_append_pairPoint (f : ℕ → E) (b : E) (r : List E) (x : E) :
     foldAll f (r ++ pairPoint b x) = foldT (foldT (foldAll f r) (x + b * (x * x + x))) (x * x + x) := by
   simp [foldAll, pairPoint, List.foldl_append]
 
+/-- The pair's polynomial at `x` is the partial sum at `pairPoint b x`. -/
 theorem eval_pairH (b : E) (r : List E) (x : E) : (P.pairH b r).eval x = P.T (r ++ pairPoint b x) := by
   unfold pairH T
   simp only [eval_finsetSum, Polynomial.eval_mul, eval_C, eval_quad, length_append_pairPoint,
@@ -415,6 +418,7 @@ def claimAfter3 (nw : E → E) (np : ℕ) (target : E) (rs : List (List E × Lis
 def pointAfter3 (b : E) (nw : E → E) (np : ℕ) (rs : List (List E × List E)) : List E :=
   pointAfterPairs b nw (rs.take np) ++ pointAfterN nw (rs.drop np)
 
+/-- The point has two coordinates a pair round and one a later round. -/
 theorem length_pointAfter3 (b : E) (nw : E → E) (np : ℕ) (rs : List (List E × List E)) :
     (pointAfter3 b nw np rs).length = 2 * min np rs.length + (rs.length - np) := by
   simp only [pointAfter3, List.length_append, length_pointAfterPairs, length_pointAfterN, List.length_take,
@@ -567,6 +571,7 @@ theorem epowAux_eq_pow : ∀ (fuel : ℕ) (base out : E) (n : ℕ), n < 2 ^ fuel
       conv_rhs => rw [← Nat.div_add_mod n 2, h1']
       ring
 
+/-- `epow x n` is `x ^ n`. -/
 theorem epow_eq_pow (x : E) (n : ℕ) : epow x n = x ^ n := by
   rw [epow, epowAux_eq_pow _ _ _ _ Nat.lt_log2_self, one_mul]
 

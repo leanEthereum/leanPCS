@@ -244,7 +244,6 @@ theorem vT'_dvd (p : E[X]) (hp : ∀ y ∈ P.T', p.eval (algebraMap K E y) = 0) 
   refine Finset.prod_dvd_of_coprime (fun a _ b _ hab => ?_) (fun y hy => dvd_iff_isRoot.mpr (hp y hy))
   exact Polynomial.pairwise_coprime_X_sub_C (algebraMap K E).injective hab
 
-set_option maxHeartbeats 1000000 in
 /-- **`deg N ≤ 3 n' − 1`.** -/
 theorem natDegree_numer_le (I : Membership.F1.Index P) (st : Membership.F1.Params.Stmt K)
     (g : Membership.F1.WMsg K) (hu : g.u.natDegree < P.T'.card) (hv : g.v.natDegree < P.T'.card) (h : E[X])
@@ -361,6 +360,7 @@ end Generic
 
 /-! ## The deployed instance -/
 
+/-- The vanishing polynomial of `T'`, mapped to `E`, is `digitPoly 23`. -/
 theorem mapE_vT' : Membership.F1.mapE (Membership.F1.vT' P0) = (digitPoly 23 : E[X]) := by
   rw [Membership.F1.mapE, Membership.Claims.vT'_eq, Base.Ntt.map_digitPoly]
 
@@ -382,6 +382,7 @@ theorem xc_not_mem {i : ℕ} (hi : i < 2 ^ 24) : xc i ∉ P0.T' := fun h => by
 noncomputable def quot (st : Membership.F1.Params.Stmt K) (g : Membership.F1.WMsg K) (h : E[X]) (α : E) : E[X] :=
   numer I0 st g h α /ₘ Membership.F1.mapE (Membership.F1.vT' P0)
 
+/-- If the numerator vanishes on `T'`, the vanishing polynomial times `quot` is the numerator. -/
 theorem mul_quot (st : Membership.F1.Params.Stmt K) (g : Membership.F1.WMsg K) (h : E[X]) (α : E)
     (hN : ∀ y ∈ P0.T', (numer I0 st g h α).eval (algebraMap K E y) = 0) :
     Membership.F1.mapE (Membership.F1.vT' P0) * quot st g h α = numer I0 st g h α := by
@@ -391,6 +392,7 @@ theorem mul_quot (st : Membership.F1.Params.Stmt K) (g : Membership.F1.WMsg K) (
   rw [h0, zero_add] at this
   exact this
 
+/-- The quotient has degree below `2^24` when the numerator has degree at most `3·2^23 - 1`. -/
 theorem natDegree_quot (st : Membership.F1.Params.Stmt K) (g : Membership.F1.WMsg K) (h : E[X]) (α : E)
     (hd : (numer I0 st g h α).natDegree ≤ 3 * 2 ^ 23 - 1) : (quot st g h α).natDegree < 2 ^ 24 := by
   rw [quot, natDegree_divByMonic _ monic_vT', natDegree_vT']
@@ -514,10 +516,12 @@ theorem quotientCoefficients_snd (index : Index) (words : List K) (uC vC : Array
       coefficients index.vars (cosetOffset index.vars) ((qParts index.vars index words uC vC hC α).map (·.2)) :=
   rfl
 
+/-- The mapped `qParts` has `2^24` entries. -/
 theorem qParts_size (index : Index) (words : List K) (uC vC : Array K) (hC : Array E) (α : E) (f : E × E → E) :
     ((qParts 24 index words uC vC hC α).map f).size = 2 ^ 24 := by
   rw [Array.size_map, Array.size_ofFn]; norm_num
 
+/-- Entry `i` of the mapped `qParts` is `f` of `qPair` at `i`. -/
 theorem qParts_getD (index : Index) (words : List K) (uC vC : Array K) (hC : Array E) (α : E) (f : E × E → E)
     {i : ℕ} (hi : i < 2 ^ 24) :
     ((qParts 24 index words uC vC hC α).map f).getD i 0 =
@@ -547,9 +551,11 @@ include hv in
 theorem cv_v {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 (coefficients 23 0 v)).getD i 0 = (msg₁ u v).v.eval (xc i) := by
   rw [cv, values_pad_K _ (by rw [Base.Ntt.coefficients_size, hv]) (by norm_num) hi, msg₁_v]
 
+/-- The coset values of `sigmaU` are those of the instance's `σ_u`. -/
 theorem cv_sigmaU {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 deployedIndex.sigmaU).getD i 0 = I0.sigmaU.eval (xc i) := by
   rw [cv, values_pad_K _ Membership.Claims.sigmaU_size (by norm_num) hi, I0_sigmaU]
 
+/-- The coset values of `sigmaV` are those of the instance's `σ_v`. -/
 theorem cv_sigmaV {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 deployedIndex.sigmaV).getD i 0 = I0.sigmaV.eval (xc i) := by
   rw [cv, values_pad_K _ Membership.Claims.sigmaV_size (by norm_num) hi, I0_sigmaV]
 
@@ -590,6 +596,7 @@ theorem qC_eq : qC st u v α = coefficients 24 (cosetOffset 24)
     ((qParts 24 deployedIndex st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).map (·.1)) := by
   rw [qC, quotientCoefficients_fst, deployedIndex_vars]
 
+/-- `ddC` interpolates the second components of `qParts` on the coset. -/
 theorem ddC_eq : ddC st u v α = coefficients 24 (cosetOffset 24)
     ((qParts 24 deployedIndex st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).map (·.2)) := by
   rw [ddC, quotientCoefficients_snd, deployedIndex_vars]

@@ -17,6 +17,7 @@ namespace Pi2.Sound
 
 open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2
 
+/-- A claim giving a public input has the expected lengths, and `P` is its message. -/
 theorem publicInputOf_spec {claim P : Bytes} (h : publicInputOf claim = some P) :
     claim.length = claimBytesLen ∧ (claim.headD 0).toNat = keyBytes ∧ (claim.getD 1 0).toNat = msgBytes ∧
       P = claim.drop (2 + keyBytes) := by

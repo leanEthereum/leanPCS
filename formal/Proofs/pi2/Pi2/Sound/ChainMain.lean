@@ -23,6 +23,9 @@ commitment is read off the answers there (`c1Of`) or not:
 
 @[expose] public section
 
+-- π1's recording and π2's layout are data the chain only names: elaboration never unfolds them.
+attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
+
 namespace Pi2.Sound
 
 open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
@@ -33,6 +36,7 @@ open Security.Recursion (Setup instanceAt circuitAt)
 
 /-! ## Prefixes of transcripts -/
 
+/-- A prefix of a capacity-clean transcript is clean. -/
 theorem capBad_prefix' {T T' : PermutationTranscript} (hp : T' <+: T) (h : ¬ PcsUse.CapBad T) :
     ¬ PcsUse.CapBad T' := by
   obtain ⟨u, rfl⟩ := hp
@@ -68,6 +72,7 @@ theorem slice_slice (s : Bytes) {a b x y : ℕ} (hxy : x ≤ y) (hy : y ≤ b - 
 theorem drop_label (x y z : Bytes) (hy : y.length = 32) : (x ++ y ++ z).drop (x.length + 32) = z := by
   rw [show x.length + 32 = (x ++ y).length by simp [hy], List.drop_left]
 
+/-- The instance's IV has `32` bytes. -/
 theorem length_iv (inst : Instance) : inst.iv.length = 32 := by
   simp only [Instance.iv, PcsUse.length_keccak256]
 
@@ -159,7 +164,6 @@ theorem roundBad_q {fold : Fold} {bad : BadSets} {inst : Instance} {statement : 
 
 variable {fold : Fold} {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program}
 
-set_option maxHeartbeats 400000 in
 /-- **A challenge of the chain in its bad set is a bad step, a fresh bad rate answer or an unstable root** of the
 transcript of the cut experiment's calls. -/
 theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)

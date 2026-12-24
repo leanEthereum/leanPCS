@@ -390,7 +390,6 @@ theorem run_some {α : Type} (a : α) : Id.run (some a : Id (Option α)) = some 
 
 /-! ## The coupling -/
 
-set_option maxHeartbeats 1000000 in
 /-- **The coupling at any index** of `2^22` rows: the reporting deployed prover on uniform tables (`unifWTbl`,
 `unifTTbl`) and `maskedG`. -/
 theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)

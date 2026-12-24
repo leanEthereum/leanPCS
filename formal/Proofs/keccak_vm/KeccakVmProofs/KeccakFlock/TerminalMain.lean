@@ -45,6 +45,7 @@ theorem lagrangeWeights_sum {k : ℕ} (hk : k ≤ 6) (z : E) :
 
 /-! ## Lists -/
 
+/-- Entry `z` of the blockwise products of `S` by `L` is `S[z % |S|] * L[z / |S|]`. -/
 theorem getD_flatMap_mul (S : List E) (hS : 0 < S.length) : ∀ (L : List E) (z : ℕ),
     (L.flatMap fun m ↦ S.map (· * m)).getD z 0 = S.getD (z % S.length) 0 * L.getD (z / S.length) 0
   | [], z => by simp
@@ -129,6 +130,7 @@ theorem lagOf_sum {zSkip : Option E} {rowLow : List E} (hz : zSkip = none → ro
   | some z => exact lagrangeWeights_sum (by omega) z
   | none => simp [lagOf, hz rfl]
 
+/-- The row's low weights are the skip's weights times each entry of the `eqKernel` of `rowLow`. -/
 theorem rowLowWeights_eq (zSkip : Option E) (rowLow : List E) :
     (rowLowWeights zSkip rowLow).2 = (eqKernel rowLow).toList.flatMap fun m ↦ (lagOf zSkip rowLow).map (· * m) := by
   cases zSkip <;> rfl
@@ -141,6 +143,7 @@ theorem packingAt_eq {zSkip : Option E} {rowLow : List E} (hrl : rowLow.length �
     (p := max (6 - rowLow.length) 3) (by omega) (by omega) (by omega) (lagOf_length hz) z]
   cases zSkip <;> rfl
 
+/-- There are 64 low row weights. -/
 theorem rowLowWeights_length {zSkip : Option E} {rowLow : List E} (hrl : rowLow.length ≤ 6)
     (hz : zSkip = none → rowLow.length = 6) : (rowLowWeights zSkip rowLow).2.length = 64 := by
   rw [rowLowWeights_eq, length_flatMap_mul, lagOf_length hz, Array.length_toList,

@@ -79,6 +79,7 @@ theorem blocks_mono {m n : ℕ} (h : m ≤ n) : LeanPcs.VCalls.blocks m ≤ Lean
   have := Nat.div_le_div_right (c := 136) h
   omega
 
+/-- Keccak-256 of at most `n` bytes costs at most `blocks n` permutation calls. -/
 theorem keccak_cost_le (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
     (KeccakHash.keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
       (LeanPcs.VCalls.blocks n) :=
@@ -229,9 +230,11 @@ theorem Pr_capped (adversary : Security.Membership.Adversary) (E : TraceOutcome 
 
 /-! ## The capped experiment's calls -/
 
+/-- The capped setup costs at most `2^40`. -/
 theorem setupC_cost : setupC.QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) :=
   cost_map _ (PcsUse.commit_cost _ _)
 
+/-- An adversary within budget `Q` costs at most `Q`. -/
 theorem adv_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (h : Budget adversary Q) :
     ∀ i, (adv adversary i).QueryCostAtMost Rpm.permutationCallCost Q
   | some index => h index

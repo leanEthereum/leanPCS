@@ -19,6 +19,7 @@ namespace Base.Keccak
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
+/-- An element of `E` has 24 bytes. -/
 @[simp] theorem length_elementBytes (x : E) : (Spec.elementBytes x).length = 24 :=
   LeanPcs.length_elementBytes x
 

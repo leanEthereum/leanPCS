@@ -143,6 +143,7 @@ theorem lagrangeInterpolate_skip (k : ℕ) (hk : k ≤ 6) (coset : List E) (z : 
 
 /-! ## The cube forms (item 3) -/
 
+/-- Appending a coordinate `r` multiplies `cubeEq` by the factor of `x`'s top bit. -/
 theorem tx_cubeEq_snoc (ps : List E) (r : E) (x : ℕ) :
     cubeEq (ps ++ [r]) (ps.length + 1) x =
       cubeEq ps ps.length x * (1 + r + if x.testBit ps.length then 1 else 0) := by
@@ -150,6 +151,7 @@ theorem tx_cubeEq_snoc (ps : List E) (r : E) (x : ℕ) :
     List.getD_cons_zero]
   rw [Finset.prod_congr rfl fun k hk ↦ by rw [List.getD_append _ _ _ _ (Finset.mem_range.mp hk)]]
 
+/-- `cubeEq` on `n` coordinates ignores bit `n` of the index. -/
 theorem tx_cubeEq_two_pow_add (ps : List E) (n x : ℕ) :
     cubeEq ps n (2 ^ n + x) = cubeEq ps n x := by
   refine Finset.prod_congr rfl fun k hk ↦ ?_
@@ -175,6 +177,7 @@ theorem eqKernel_toList (p : List E) :
         Nat.testBit_lt_two_pow hx, Bool.not_false, ↓reduceIte]
       linear_combination (-cubeEq ps ps.length x) * two_eq_zero_E
 
+/-- `eqKernel p` has `2^p.length` entries. -/
 theorem eqKernel_size (p : List E) : (eqKernel p).size = 2 ^ p.length := by
   rw [← Array.length_toList, eqKernel_toList, List.length_map, List.length_range]
 
@@ -191,11 +194,13 @@ theorem eqKernel_cube (p : List E) {n : ℕ} (hp : p.length = n) (b : Cube n) :
   subst hp
   rw [eqKernel_getD p (cubeFin _ b).isLt, cubeEq_cubeFin]
 
+/-- `foldOnce` at `i` interpolates entries `2i` and `2i + 1` at `r`. -/
 theorem tx_foldOnce_getD (cur : Array E) (r : E) {i : ℕ} (hi : i < cur.size / 2) :
     (foldOnce cur r).getD i 0 =
       cur.getD (2 * i) 0 + r * (cur.getD (2 * i) 0 + cur.getD (2 * i + 1) 0) := by
   simp [foldOnce, Array.getD, hi]
 
+/-- A sum over `range (2 * m)` is a sum of the pairs `f (2i) + f (2i + 1)`. -/
 theorem tx_sum_range_two_mul {M : Type*} [AddCommMonoid M] (f : ℕ → M) : ∀ m : ℕ,
     ∑ i ∈ range (2 * m), f i = ∑ i ∈ range m, (f (2 * i) + f (2 * i + 1))
   | 0 => by simp
@@ -203,6 +208,7 @@ theorem tx_sum_range_two_mul {M : Type*} [AddCommMonoid M] (f : ℕ → M) : ∀
     rw [show 2 * (m + 1) = 2 * m + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ,
       tx_sum_range_two_mul f m, Finset.sum_range_succ, add_assoc]
 
+/-- A first coordinate `r` contributes the factor of the index's low bit to `cubeEq`. -/
 theorem tx_cubeEq_cons (r : E) (ps : List E) (n i : ℕ) :
     cubeEq (r :: ps) (n + 1) i = cubeEq ps n (i / 2) * (1 + r + if i.testBit 0 then 1 else 0) := by
   rw [cubeEq, cubeEq, Finset.prod_range_succ']
@@ -219,6 +225,7 @@ theorem eqEval_eq (x y : List E) {n : ℕ} (hx : x.length = n) (hy : y.length = 
   simp only [ptOf]
   linear_combination (x.getD i 0 + y.getD i 0 - x.getD i 0 * y.getD i 0) * two_eq_zero_E
 
+/-- Entry `a + A * b` of the outer product of two lists is `S[a] * M[b]`. -/
 theorem tx_flatMap_getD (S : List E) {A : ℕ} (hS : S.length = A) : ∀ (M : List E) {a b : ℕ}, a < A →
     b < M.length → (M.flatMap fun m ↦ S.map fun x ↦ x * m).getD (a + A * b) 0 = S.getD a 0 * M.getD b 0
   | [], _, _, _, hb => by simp at hb
@@ -231,6 +238,7 @@ theorem tx_flatMap_getD (S : List E) {A : ℕ} (hS : S.length = A) : ∀ (M : Li
     rw [show a + A * (b + 1) - A = a + A * b by rw [Nat.mul_succ]; omega]
     exact tx_flatMap_getD S hS M ha (by simpa using hb)
 
+/-- The outer product of two lists has length `S.length * M.length`. -/
 theorem tx_length_flatMap (S M : List E) :
     (M.flatMap fun m ↦ S.map fun x ↦ x * m).length = S.length * M.length := by
   induction M with
@@ -247,14 +255,17 @@ theorem tx_cubeFin_split {k l : ℕ} (cy : Cube (k + l)) :
 
 /-! ## The main line's forms (`k = l = 3`, the points as `List.ofFn`) -/
 
+/-- `ptOf` of `List.ofFn f` is `f`. -/
 theorem tx_ptOf_ofFn {n : ℕ} (f : Fin n → E) : ptOf (List.ofFn f) n = f := by
   funext i
   simp [ptOf, List.getD_eq_getElem?_getD]
 
+/-- `getD` of `List.ofFn f` in range is `f i`. -/
 theorem tx_getD_ofFn {n : ℕ} (f : Fin n → E) {i : ℕ} (hi : i < n) :
     (List.ofFn f).getD i 0 = f ⟨i, hi⟩ := by
   simp [List.getD_eq_getElem?_getD, hi]
 
+/-- `sliceOf` of the list of a table's 64 values is the table. -/
 theorem tx_sliceOf_ofFn (s : Cube (3 + 3) → E) :
     sliceOf (List.ofFn fun i : Fin 64 ↦ s ((cubeFin (3 + 3)).symm i)) = s := by
   funext cy
