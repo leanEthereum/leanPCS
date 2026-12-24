@@ -1,10 +1,9 @@
--- Ported from formal/legacy/Circuit/Circuit/Defs.lean: leanVM module style, namespace `PcsCircuit` as
--- `Membership.F0.PcsCircuit`; only what the membership circuit's proofs use (ρ and π's inverse lane map, the
--- wiring's `join`, the statement over Keccak-256), declarations unchanged.
+-- Ported from b928045d:formal/legacy/Circuit/Circuit/Defs.lean (this repository; MIT OR Apache-2.0, see AGENTS.md):
+-- leanVM module style, namespace `PcsCircuit` as `Membership.F0.PcsCircuit`; only what the membership circuit's proofs
+-- use (ρ and π's inverse lane map, the wiring's `join`, the statement over Keccak-256).
 module
 
 public import Spec.Bytes
-public import Mathlib
 
 @[expose] public section
 
@@ -98,9 +97,6 @@ def bytesBits (bytes : List UInt8) : List Bool :=
 def Secret.inputs (s : Secret) : Array Bool :=
   (bytesBits s.x ++ (List.range depth).flatMap fun i =>
     bytesBits (s.siblings.getD i []) ++ [s.directions.testBit i]).toArray
-
-/-- `H` is Spec's `keccak256`. -/
-theorem H_eq (data : List UInt8) : H data = Spec.keccak256 data := rfl
 
 end Membership.F0.PcsCircuit
 

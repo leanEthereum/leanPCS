@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The argument is legacy
--- `formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Final.lean`'s (the batch's terminal read as the sum's value at the
+-- `b928045d:formal/legacy/UniKeccakSound/UniKeccakSound/Ids/Final.lean`'s (the batch's terminal read as the sum's value at the
 -- batch's point), on the code link's reduction.
 module
 

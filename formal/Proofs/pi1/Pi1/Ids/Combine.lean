@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The bridge is legacy
--- `formal/legacy/UniSound/UniSound/Ids/Weights.lean`'s `combineEq`, on the code link's `combineE`.
+-- `b928045d:formal/legacy/UniSound/UniSound/Ids/Weights.lean`'s `combineEq`, on the code link's `combineE`.
 module
 
 public import Pi1.Ids.Batch

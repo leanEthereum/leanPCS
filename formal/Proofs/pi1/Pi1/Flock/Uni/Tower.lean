@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/FlockSound/FlockSoundUni/Tower.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/FlockSound/FlockSoundUni/Tower.lean`: leanVM module style,
 -- imports renamed; `FlockSound.K.pow_two_pow_sixtyFour` read as `LeanVM.Parameters`'; the rest unchanged.
 -- Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The evaluators are `formal/UniStatement`'s

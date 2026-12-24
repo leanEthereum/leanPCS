@@ -1,4 +1,4 @@
--- Ported from `formal/legacy/FlockSound/FlockSound/Frobenius.lean`: leanVM module style,
+-- Ported from `b928045d:formal/legacy/FlockSound/FlockSound/Frobenius.lean`: leanVM module style,
 -- imports renamed, declarations unchanged. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- `frobPair`, `frobPair_stage` and `card_frob_root_le_one` are leanerVM's

@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from
--- formal/legacy/UniSound/UniSound/Ids/Deployed.lean (`gv`, `mleK_eq`, `ssStage`, `stage_gv`, `conv`, `stages_gv`,
+-- b928045d:formal/legacy/UniSound/UniSound/Ids/Deployed.lean (`gv`, `mleK_eq`, `ssStage`, `stage_gv`, `conv`, `stages_gv`,
 -- `basisValueInv`): leanVM module style, on `Spec.Pi1`'s `subsetSums` and `Spec.Membership`'s transform
 -- (`Membership.Claims.Ntt`), at every `r ≤ 31`.
 module

@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc5Circuit/Kc5Circuit/Pole.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
+-- Ported from b928045d:formal/legacy/Kc5Circuit/Kc5Circuit/Pole.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
 -- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
@@ -8,8 +8,7 @@ public import Membership.F0.Kc5.Deployed
 @[expose] public section
 
 /-!
-# (P5z) of the deployed v5c wiring, by the structure (`docs/membership/V5Z_POLES.md` §3–4, `docs/night/mgas.md`
-§2.1)
+# (P5z) of the deployed v5c wiring, by the structure (`docs/membership.md` §5, §3)
 
 The peeling of `Membership.F1.Wiring.Peeled` on `Kc5Deployed.wiring5` reaches every term, proved from the circuit's
 structure (nothing evaluated). v5c's owners: a gate term owns the edges of its `X` and `C` cells, pin `k` the edge of
@@ -33,17 +32,6 @@ namespace Membership.F0.Kc5Deployed
 open Spec.Membership Spec.Membership Kc3Closed Kc3Wiring Kc5Circuit LeanVM.Parameters Finset Membership.F1
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
-
-/-! ## Anchor `0` -/
-
-theorem closedRow_zero : closedRow 0 = ⟨.zero, .zero, .row (qr.2.rows.size + 62)⟩ := by
-  rw [closedRow_anchor (by norm_num)]
-  have hc := anchorRow_c 0 (by norm_num)
-  simp only [Nat.mul_zero, Nat.add_zero] at hc
-  unfold anchorRow at hc ⊢
-  simp only at hc ⊢
-  rw [hc]
-  simp
 
 /-! ## Ownership -/
 
@@ -211,7 +199,7 @@ theorem p5z_wiring5 : wiring5.P5z := by
   | inl r => exact good_all (r, 0) (Sum.inl r) (Or.inl rfl)
   | inr k => exact good_all (wiring5.pinCell k) (Sum.inr k) rfl
 
-/-- **(P5z) of the deployed instance** (`V5Z_POLES.md` §4, by the structure). -/
+/-- **(P5z) of the deployed instance** (`docs/membership.md` §5, by the structure). -/
 theorem p5z_deployed : deployedParams5.P5z := p5z_wiring5
 
 end Membership.F0.Kc5Deployed

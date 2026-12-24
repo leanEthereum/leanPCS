@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Kc5Circuit/Kc5Circuit/Padded.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
+-- Ported from b928045d:formal/legacy/Kc5Circuit/Kc5Circuit/Padded.lean: leanVM module style, on `Spec.Membership` (the legacy Statement's names),
 -- namespaces under `Membership.F0`. Its origin, as the legacy header gave it:
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
@@ -10,7 +10,7 @@ public import Membership.F0.Kc3.Order
 /-!
 # v5c's padding rows and wiring (`half::padded_sigma`)
 
-v5z/v5c (`docs/membership/V5Z.md` §1, `docs/night/mgas.md` §2) keep today's circuit `membershipT 22` and
+v5z/v5c (`docs/membership.md` §2, §3) keep today's circuit `membershipT 22` and
 make every row from its `usedRows` on (the idle rows and the `16` random rows' places) a **padding row**: its four
 cells are fixed points of the wiring, the other cells keep their cyclic order
 (`crates/membership/quotient/src/half.rs`, `padded_sigma`).
@@ -60,8 +60,6 @@ theorem usedR_le : usedR ≤ 2 ^ 22 - 16 := (le_of_eq usedR_eq).trans size_lt_ra
 theorem usedR_ge : 11 ≤ usedR := S_ge.trans ((Nat.le_add_right _ 504).trans (le_of_eq usedR_eq.symm))
 
 theorem S_lt_usedR : qr.2.rows.size < usedR := (Nat.lt_add_of_pos_right (by norm_num)).trans_le (le_of_eq usedR_eq.symm)
-
-theorem logRows_eq : (membershipT 22).logRows = 22 := by rw [membership_eq]; rfl
 
 theorem finish_usedRows (logRows : ℕ) (pub : List (List Src)) (b : Builder) :
     (finishT logRows pub b).usedRows = (Kc3Bridge.qrun (pub.mapM packWord) b).2.rows.size := rfl

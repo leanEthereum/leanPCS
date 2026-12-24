@@ -1,4 +1,4 @@
--- Ported from formal/legacy/Zk5Reveal/Zk5Reveal/Recip.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`, with the
+-- Ported from b928045d:formal/legacy/Zk5Reveal/Zk5Reveal/Recip.lean: leanVM module style; at `Spec.Field`'s `K ⊂ E`, with the
 -- vendored `LeanPcs.ZkAlg`'s `combo` and `dual_pi_repr`.
 module
 
@@ -8,7 +8,7 @@ import Mathlib.Tactic
 /-!
 # `e ↦ Σ_i e_i g(i)/(σ + τ_i)` is onto unless a quadratic relation holds
 
-`docs/membership/V5Z_HIDING.md` §3, Lemmas A and B, the direction used: for `σ ∉ K`, `τ : ι → K` and
+`docs/membership.md` §6.6, Lemmas A and B, the direction used: for `σ ∉ K`, `τ : ι → K` and
 `g : κ → ι → K`, the `K`-linear map `Φ(e) = (Σ_i e_i g_k(i)/(σ + τ_i))_k ∈ E^κ` (`combo (recipW σ τ g)`) is onto
 **unless** there are quadratics `ℓ_k ∈ K[τ]_{≤ 2}`, not all zero, with `Σ_k g_k(i) ℓ_k(τ_i) = 0` at every `i`
 (`NoRel`).
