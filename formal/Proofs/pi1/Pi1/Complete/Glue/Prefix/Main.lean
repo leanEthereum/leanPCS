@@ -206,11 +206,8 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.V
       hstrF, hAs, hcX, write_stream, write_stream, write_stream, hc0]
     simp [KeccakChannel.writer, KeccakChannel.start]
   -- The zeros: the row counts' range checks, then Flock's.
-  refine ⟨countZerosE deployment.shape.heights (countsRead rows) ++ zs, ?_, fun rest Z ↦ ?_⟩
-  · intro x hx
-    rcases List.mem_append.mp hx with hx | hx
-    · exact countZeros_honest hD hV s x hx
-    · exact hzs x hx
+  refine ⟨countZerosE deployment.shape.heights (countsRead rows) ++ zs,
+    fun x hx ↦ (List.mem_append.mp hx).elim (countZeros_honest hD hV s x) (hzs x), fun rest Z ↦ ?_⟩
   -- The verifier's prefix, read step by step.
   rw [reduceCombined_eq_nf deployment.shape (validate_of hD)]
   unfold nfProg prefixReads
