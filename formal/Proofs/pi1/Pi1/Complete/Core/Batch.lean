@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Batch.Split
 public import Pi1.Complete.Core.Batch.End
+public import Pi1.Complete.Core.Batch.Cube
 
 /-!
 # π1's completeness: the verifier's end on the honest proof
@@ -17,6 +18,8 @@ From the combined claims to the openings:
 * `Batch/Rounds.lean`: every round, prover and verifier (`pairs_sync`, `rounds_sync`).
 * `Batch/Prove.lean`: **`batch_sync`**: `batchProve` writes what the verifier's `batch` reads, given the target is
   the sum of products (the claims' values hold of the weights and stacks).
+* `Batch/Cube.lean`: the prover's eq tables and table additions entry by entry (`eqTable_getD`, `addScaledAt_getD`),
+  toward `WeightsOnCube`.
 * `Batch/End.lean`: **`batchEnd_honest`**: the batch's terminal is zero and its openings are the stacks' multilinear
   extensions at the point, given the weight tables are the weights on the cube (`WeightsOnCube`).
 -/
