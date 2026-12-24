@@ -21,7 +21,7 @@ set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
 set_option linter.deprecated false
 
-open Finset Polynomial
+open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.QuotHonest
 
@@ -258,6 +258,118 @@ theorem copy_row {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput 
   have := hF.copies i hi x.2.1 hlt x.2.2.1 (by rw [hgetD]; exact hslot)
   rw [hgetD, ← hoff] at this
   exact this
+
+theorem table_columns_of {table : Spec.KeccakVm.Table} (ht : table ∈ Spec.KeccakVm.tables) (t : ℕ)
+    (hop : table.opcode = t) : table = Spec.KeccakVm.tables.getD t default := by
+  rw [← hop, tables_getD ht]
+
+theorem pow_pred_eq (r : ℕ) : r * 2 ^ (r - 1) = r * (2 ^ r / 2) := by
+  rcases r with _ | r
+  · rfl
+  · rw [Nat.add_sub_cancel, pow_succ, Nat.mul_div_cancel _ (by norm_num)]
+
+/-- **A table's part of `Q_W` at `c2Of`'s arguments is exact and fits**: `numPart` is `Q · w_r`, the quotient's
+coefficients `Q`'s. -/
+theorem honest_part_exact {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
+    (hF : TraceFacts trace program publicInput)
+    (hok : coordOK (trace.shape.heights.getD Spec.KeccakVm.opSha3 0) = true)
+    (hsmall : ∀ t < Spec.KeccakVm.nTables, trace.shape.heights.getD t 0 ≤ 24) (gamma p : E)
+    {table : Spec.KeccakVm.Table} (ht : table ∈ Spec.KeccakVm.tables) :
+    ∃ q : ℕ → E, (∀ a, (partOf trace.shape gamma table p).count ≤ a → q a = 0) ∧
+      numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
+        nov 0 Spec.Membership.basisSize q * digitPoly (trace.shape.heights.getD table.opcode 0) ∧
+      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+        (invOfT trace table.opcode) (qflockOf trace)).novel =
+          Array.ofFn (n := T (prefixSizes (partOf trace.shape gamma table p).count
+            ((partOf trace.shape gamma table p).r - 2))) (fun a ↦ q a.val) ∧
+      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+        (invOfT trace table.opcode) (qflockOf trace)).holds = true ∧
+      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+        (invOfT trace table.opcode) (qflockOf trace)).fits = true := by
+  have hpt : (partOf trace.shape gamma table p).t = table.opcode := partOf_t _ _ _ _
+  have hpr : (partOf trace.shape gamma table p).r = trace.shape.heights.getD table.opcode 0 := partOf_r _ _ _ _
+  have htab := tables_getD ht
+  have hlt := opcode_lt ht
+  have hsm := hsmall _ hlt
+  have hwidth := hF.table_width _ hlt
+  rw [htab] at hwidth
+  obtain ⟨hC, hJ, hS, hU⟩ := partOf_count trace.shape gamma p table
+  rw [← hpr] at hC hJ hS hU ⊢
+  have hcols : colsOfT trace table.opcode =
+      (trace.tables.getD table.opcode #[]).map (novelK (partOf trace.shape gamma table p).r) := by rw [hpr]; rfl
+  have hinvT : invOfT trace table.opcode =
+      novelK (partOf trace.shape gamma table p).r (invValsOf trace table.opcode) := by rw [hpr]; rfl
+  have hr : (partOf trace.shape gamma table p).r ≤ 32 := by omega
+  have hn : 2 ^ (partOf trace.shape gamma table p).r ≤ 2 ^ 24 := Nat.pow_le_pow_right (by norm_num) (by omega)
+  have hc : (partOf trace.shape gamma table p).count + 2 ^ (partOf trace.shape gamma table p).r ≤ 2 ^ 32 := by
+    have h1 : (2 ^ (partOf trace.shape gamma table p).r - 1) * (1 + table.countColumns.length) ≤
+        2 ^ (partOf trace.shape gamma table p).r * 87 :=
+      Nat.mul_le_mul (Nat.sub_le _ _) (by have := countColumns_len ht; omega)
+    have h2 : (partOf trace.shape gamma table p).r * (2 ^ (partOf trace.shape gamma table p).r / 2) ≤
+        24 * 2 ^ (partOf trace.shape gamma table p).r :=
+      Nat.mul_le_mul (by omega) (Nat.div_le_self _ _)
+    omega
+  have hgetT : Spec.KeccakVm.tables.getD (partOf trace.shape gamma table p).t default = table := by rw [hpt, htab]
+  have hidx : ∀ c ∈ usedCols (partOf trace.shape gamma table p), c < (trace.tables.getD table.opcode #[]).size := by
+    intro c hc
+    unfold usedCols at hc
+    rw [hgetT, List.mem_append] at hc
+    rcases hc with hc | hc
+    · rw [hwidth]; exact countColumns_lt table c hc
+    · split_ifs at hc with hjs
+      · obtain ⟨⟨g1, g2⟩, hj⟩ := Option.isSome_iff_exists.mp hjs
+        have hop := partOf_jump_some hj
+        have hjt := table_columns_of ht _ hop
+        rw [hwidth]
+        have hw : table.width = Spec.KeccakVm.jumpColumns.length := by rw [hjt]; rfl
+        have hc' : table.columns = Spec.KeccakVm.jumpColumns := by rw [hjt]; rfl
+        rw [hw]
+        rw [hc'] at hc
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hc
+        rcases hc with rfl | rfl | rfl
+        exacts [jump_idx.2.1, jump_idx.2.2, jump_idx.1]
+      · simp at hc
+  have hdegC : (2 ^ (partOf trace.shape gamma table p).r - 1) *
+      (1 + (Spec.KeccakVm.tables.getD (partOf trace.shape gamma table p).t default).countColumns.length) <
+        (partOf trace.shape gamma table p).count + 2 ^ (partOf trace.shape gamma table p).r := by rw [hgetT]; exact hC
+  have hjumpRow : ∀ g1 g2, (partOf trace.shape gamma table p).jump = some (g1, g2) →
+      ∀ i < 2 ^ (partOf trace.shape gamma table p).r,
+      let index := Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD (partOf trace.shape gamma table p).t default).columns
+      let cell := fun c ↦ ((trace.tables.getD table.opcode #[]).getD c #[]).getD i 0
+      cell (index "b") + cell (index "v_cond") * cell (index "w") = 0 ∧
+        cell (index "v_cond") * (cell (index "b") + 1) = 0 := by
+    intro g1 g2 hj i hi
+    have hop := partOf_jump_some hj
+    rw [hpt, hop]
+    rw [hpr, hop] at hi
+    exact jump_row hF hi
+  have hinvRow : ∀ i < 2 ^ (partOf trace.shape gamma table p).r,
+      (Spec.KeccakVm.tables.getD (partOf trace.shape gamma table p).t default).countColumns.foldl
+        (fun acc c ↦ acc * ((trace.tables.getD table.opcode #[]).getD c #[]).getD i 0)
+        ((invValsOf trace table.opcode).getD i 0) = 1 := by
+    intro i hi
+    rw [hpt]
+    rw [hpr] at hi
+    exact inv_row hF hlt hi
+  unfold numPart
+  rw [hpt, hcols, hinvT]
+  by_cases hs : table.opcode = Spec.KeccakVm.opSha3
+  · rw [if_pos hs]
+    have hsc : table.columns = Spec.KeccakVm.sha3Columns := by
+      rw [table_columns_of ht _ hs]; rfl
+    have hz : (trace.tables.getD table.opcode #[]).size = Spec.KeccakVm.sha3Columns.length := by
+      rw [hwidth]; unfold Spec.KeccakVm.Table.width; rw [hsc]
+    exact constraintPartSha3_exact _ _ _ _ (partOf_copies_ne hs hsc) (by rw [hpr, hs]; exact hok) hr hc hidx
+      (fun x hx ↦ by
+        rw [hz]
+        exact (copy_row hF hsc (i := 0) (by positivity) hx).1)
+      hdegC hJ (by rw [pow_pred_eq]; exact hS (partOf_copies_ne hs hsc)) hjumpRow hinvRow
+      (fun i hi x hx ↦ by
+        rw [hs]
+        rw [hpr, hs] at hi
+        exact (copy_row hF hsc hi hx).2)
+  · rw [if_neg hs]
+    exact constraintPart_exact _ _ _ _ (partOf_copies_nil hs) hr hc hidx hdegC hJ hjumpRow hinvRow
 
 end Pi1.Complete.Core.QuotHonest
 
