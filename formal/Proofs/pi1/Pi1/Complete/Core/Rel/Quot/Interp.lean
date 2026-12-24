@@ -18,6 +18,7 @@ back substitution `Q_j = U_j + λ_j R_(j+1)` gives the coefficients.
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
+set_option linter.deprecated false
 
 open Finset Polynomial QuotientSecurity
 
@@ -343,6 +344,90 @@ theorem digit_later (h : Hyp sz base q) {j i : ℕ} (hj : j < sz.length) (h1 : S
     rw [Nat.shiftRight_eq_div_pow, hc, pow_succ, mul_assoc, Nat.mul_div_cancel_left _ (by positivity)]
   rw [hshift, hshift0, point_odd, ofK_add, ofK_one]
   rfl
+
+/-! ## The passes -/
+
+/-- The forward pass's step (`interpolatePrefix`'s code). -/
+def fwdF (sizes : List ℕ) (base : ℕ) : Array (Array E) × Array E → (ℕ × ℕ) × ℕ → Array (Array E) × Array E :=
+  fun (us, cur) ((s, e), j) ↦
+    let u := coefficientsE e (pointK s) (cur.extract (s - base) (s - base + 2 ^ e))
+    let cur := (((prefixStarts sizes base).zip sizes).drop (j + 1)).foldl (fun cur (sk, ek) ↦
+      let v := valuesOnE e u sk ek
+      (List.range (2 ^ ek)).foldl (fun cur i ↦ cur.modify (sk - base + i) (· + v.getD i 0)) cur) cur
+    (us.push u, cur)
+
+/-- The back substitution's step. -/
+def backF : Array E → (ℕ × ℕ) × Array E → Array E :=
+  fun r ((s, e), u) ↦
+    let lambda := ofK (wK e (pointK s))
+    (Array.ofFn (n := 2 ^ e) fun i ↦ u.getD i.val 0 + lambda * r.getD i.val 0) ++ r
+
+/-- The forward pass over the first `j` blocks. -/
+def fwd (sizes : List ℕ) (base : ℕ) (values : Array E) (j : ℕ) : Array (Array E) × Array E :=
+  ((((prefixStarts sizes base).zip sizes).zipIdx).take j).foldl (fwdF sizes base) ((#[] : Array (Array E)), values)
+
+theorem interpolatePrefix_passes (sizes : List ℕ) (base : ℕ) (values : Array E) :
+    interpolatePrefix sizes base values =
+      (((prefixStarts sizes base).zip sizes).zip (fwd sizes base values sizes.length).1.toList).reverse.foldl
+        backF #[] := by
+  have hl : (((prefixStarts sizes base).zip sizes).zipIdx).length ≤ sizes.length := by
+    simp [List.length_zipIdx, List.length_zip]
+  unfold fwd
+  rw [List.take_of_length_le hl]
+  rfl
+
+/-- The update of the later blocks (the forward step's inner fold). -/
+def laterStep (base e : ℕ) (u : Array E) : Array E → ℕ × ℕ → Array E :=
+  fun cur (sk, ek) ↦
+    let v := valuesOnE e u sk ek
+    (List.range (2 ^ ek)).foldl (fun cur i ↦ cur.modify (sk - base + i) (· + v.getD i 0)) cur
+
+/-- **The later blocks' update**: each position of block `k ∈ [a, a + m)` gets `U`'s value there added, the others
+are kept. -/
+theorem later_fold (h : Hyp sz base q) (e : ℕ) (u : Array E) :
+    ∀ (m a : ℕ), a + m ≤ sz.length → ∀ (cur : Array E), cur.size = T sz →
+    (((List.range' a m).map fun k ↦ (base + S sz k, ex sz k)).foldl (laterStep base e u) cur).size = T sz ∧
+    ∀ i, (∀ k, a ≤ k → k < a + m → S sz k ≤ i → i < S sz (k + 1) →
+        (((List.range' a m).map fun k ↦ (base + S sz k, ex sz k)).foldl (laterStep base e u) cur).getD i 0 =
+          cur.getD i 0 + (valuesOnE e u (base + S sz k) (ex sz k)).getD (i - S sz k) 0) ∧
+      ((i < S sz a ∨ S sz (a + m) ≤ i) →
+        (((List.range' a m).map fun k ↦ (base + S sz k, ex sz k)).foldl (laterStep base e u) cur).getD i 0 =
+          cur.getD i 0)
+  | 0, a, _, cur, hc => by
+    refine ⟨hc, fun i ↦ ⟨fun k h1 h2 ↦ by omega, fun _ ↦ rfl⟩⟩
+  | m + 1, a, ham, cur, hc => by
+    rw [List.range'_succ, List.map_cons, List.foldl_cons]
+    have ha : a < sz.length := by omega
+    have hs1 := S_succ sz ha
+    have hT := S_le_T sz (a + 1)
+    obtain ⟨hs, hg⟩ := range_modify (base + S sz a - base) (2 ^ ex sz a)
+      (fun i ↦ (valuesOnE e u (base + S sz a) (ex sz a)).getD i 0) cur (by omega)
+    have hstep : laterStep base e u cur (base + S sz a, ex sz a) =
+        (List.range (2 ^ ex sz a)).foldl (fun cur i ↦ cur.modify (base + S sz a - base + i)
+          (· + (valuesOnE e u (base + S sz a) (ex sz a)).getD i 0)) cur := rfl
+    rw [hstep]
+    obtain ⟨hs', hg'⟩ := later_fold h e u m (a + 1) (by omega) _ (by rw [hs, hc])
+    refine ⟨hs', fun i ↦ ⟨fun k h1 h2 h3 h4 ↦ ?_, fun hout ↦ ?_⟩⟩
+    · rcases Nat.eq_or_lt_of_le h1 with hka | hlt
+      · subst hka
+        rw [(hg' i).2 (Or.inl h4), hg i]
+        have c : base + S sz a - base ≤ i ∧ i < base + S sz a - base + 2 ^ ex sz a := by omega
+        rw [if_pos c, show i - (base + S sz a - base) = i - S sz a by omega]
+      · rw [(hg' i).1 k hlt (by omega) h3 h4, hg i]
+        have hmono := S_mono sz (show a + 1 ≤ k by omega)
+        have c : ¬ (base + S sz a - base ≤ i ∧ i < base + S sz a - base + 2 ^ ex sz a) := by omega
+        rw [if_neg c, add_zero]
+    · have heq : a + (m + 1) = a + 1 + m := by omega
+      rw [heq] at hout
+      have hmono := S_mono sz (show a + 1 ≤ a + 1 + m by omega)
+      have hout' : i < S sz (a + 1) ∨ S sz (a + 1 + m) ≤ i := by
+        rcases hout with h' | h'
+        · left; exact lt_of_lt_of_le h' (by rw [hs1]; exact Nat.le_add_right _ _)
+        · right; exact h'
+      rw [(hg' i).2 hout', hg i]
+      have c : ¬ (base + S sz a - base ≤ i ∧ i < base + S sz a - base + 2 ^ ex sz a) := by
+        rcases hout with h' | h' <;> omega
+      rw [if_neg c, add_zero]
 
 end Pi1.Complete.Core.Quot
 
