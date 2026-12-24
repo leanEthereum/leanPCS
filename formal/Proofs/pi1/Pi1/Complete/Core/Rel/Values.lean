@@ -5,6 +5,8 @@ public import Pi1.Complete.Core.Rel.Values.Bridge
 public import Pi1.Complete.Core.Rel.Values.Layout
 public import Pi1.Complete.Core.Rel.Values.Sent
 public import Pi1.Complete.Core.Rel.Values.ReadBack
+public import Pi1.Complete.Core.Rel.Values.Check
+public import Pi1.Complete.Core.Rel.Values.Linearise
 
 /-!
 # The values at `t`
