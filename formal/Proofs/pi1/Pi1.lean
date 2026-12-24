@@ -57,6 +57,8 @@ public import Pi1.Complete.Core.Rel
 public import Pi1.Complete.Core.Batch
 public import Pi1.Complete.TraceShape
 public import Pi1.Complete.Residual
+-- WP-π1c fork P3: the degenerate challenges.
+public import Pi1.Complete.Bad
 
 /-!
 # Pi1
