@@ -203,6 +203,32 @@ theorem prEvent_not_ready_le (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim)
     by_contra hf
     exact hc ⟨b, hb, hf⟩
 
+/-- **The first attempt, after its levels**: on an admitted layout with
+`n - 4 + logInvRate = k + 1`, the run of the first attempt plants levels of height `k + 1`, then
+reads the out-of-domain point twice from their root and commits the masks if the second reading
+has no coordinate in `K`. -/
+theorem runS_lazyCommit_one {n logInvRate k : Nat} (hv : ZkLayout.Valid n logInvRate)
+    (hk : n - 4 + logInvRate = k + 1) (pick : Pick n) (m : Vector K (2 ^ (n + 2))) (s : RomSim)
+    (c : RomCache) :
+    runS (lazyCommit lazyOps pick logInvRate [m]) s c =
+      (((List.range (2 ^ (k + 1))).mapM fun _ ↦ uniformDigest.toProbComp) >>= fun leaves ↦
+          levelsRun (k + 1) leaves.toArray c) >>= fun t ↦
+        runS (do
+          let oodPoint ← (List.range (n + 2)).mapM fun b ↦
+            oodCoord <$> lazyOps.perm (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1) b)
+          let oodPoint' ← (List.range (n + 2)).mapM fun b ↦
+            oodCoord <$> lazyOps.perm (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1) b)
+          if (oodPoint'.all fun x ↦ !inK x) = true then
+            pure (some ⟨m, t.1.toArray, ⟨rootAt (k + 1) t.1, evalWords (pick.committed m) oodPoint⟩⟩)
+          else pure none) s t.2 := by
+  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
+  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  have hh := levelHeight_first hv.zk hl
+  rw [hk] at hh
+  simp only [lazyCommit, hmin, hl, ite_false, hh, oodPointWith_eq]
+  rw [runS_bind, runS_note, pure_bind, runS_bind, runS_plantLevels, bind_map_left]
+  rfl
+
 /-- **One attempt is refused rarely, from states of bounded size.** From states of the oracles of
 size at most `N`, on an admitted layout, the first attempt of the commitment (`lazyCommit` on
 one masks) is refused with probability at most `attemptBound`. -/
@@ -212,19 +238,12 @@ theorem attempt_refused_le_exact {N : Nat} {s : RomSim} {c : RomCache} (h : Size
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
       attemptBound n (n - 4 + logInvRate) N := by
   obtain ⟨hs, L, hLN, hL⟩ := h
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
-  have hh := levelHeight_first hv.zk hl
   obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv.zk
   dsimp only at h2
   unfold LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩
-  rw [hk]
-  rw [hk] at hh
-  simp only [lazyCommit, hmin, hl, ite_false, hh, oodPointWith_eq]
-  rw [runS_bind, runS_note, pure_bind, runS_bind, runS_plantLevels, bind_map_left]
-  dsimp only
+  rw [runS_lazyCommit_one hv hk, hk]
   refine (prEvent_bind_le_prEvent_add _ _
     (fun t : List (Array Digest320) × RomCache ↦ ¬ Ready s t.2
       ((List.range (n + 2)).map fun b ↦

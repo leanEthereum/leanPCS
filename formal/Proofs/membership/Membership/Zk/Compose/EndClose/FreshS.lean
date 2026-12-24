@@ -85,13 +85,7 @@ theorem prEvent_not_settledG_le {ι : Type} (u : ι → KeccakState) (cap : Comm
     obtain ⟨hxn, hnd'⟩ := List.nodup_cons.mp hnd
     have hx : FreshAt s c (state320Equiv (u b)) := hready _ List.mem_cons_self
     obtain ⟨next, hdist, hnext⟩ := simStep_fresh hx
-    have hrun : runS ((b :: bs).mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c =
-        simStep (.forward (state320Equiv (u b))) s c >>= fun w ↦
-          (fun v ↦ ((oodCoord (state320Equiv.symm w.1.1) :: v.1.1, v.1.2), v.2)) <$>
-            runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) w.1.2 w.2 := by
-      rw [List.mapM_cons, runS_bind, runS_map, runS_perm]
-      simp only [bind_map_left, bind_pure_comp, runS_map]
-    rw [hrun, (hdist.bind_left _).prEvent_eq, bind_map_left]
+    rw [runS_mapM_oodCoord_cons, (hdist.bind_left _).prEvent_eq, bind_map_left]
     refine (prEvent_bind_le_prEvent_add _ _
       (fun y : Common.KState320 ↦ y.2 = cap ∨ inK (oodCoord (state320Equiv.symm y)) = true) _
       (ε := bs.length * coordError) fun y hy ↦ ?_).trans ?_
@@ -312,19 +306,12 @@ theorem attempt_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c
           ∀ p ∈ Lf w.1.2, ¬ Fam C.commitment.root p)] ≤
       attemptBoundG n (n - 4 + logInvRate) N Kl := by
   obtain ⟨hs, L, hLN, hL⟩ := h
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
-  have hh := levelHeight_first hv.zk hl
   obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv.zk
   dsimp only at h2
   unfold LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩
-  rw [hk]
-  rw [hk] at hh
-  simp only [lazyCommit, hmin, hl, ite_false, hh, oodPointWith_eq]
-  rw [runS_bind, runS_note, pure_bind, runS_bind, runS_plantLevels, bind_map_left]
-  dsimp only
+  rw [runS_lazyCommit_one hv hk, hk]
   refine (prEvent_bind_le_prEvent_add _ _
     (fun t : List (Array Digest320) × RomCache ↦ ¬ (Ready s t.2
       ((List.range (n + 2)).map fun b ↦ oodState ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1) b) ∧
@@ -343,8 +330,6 @@ theorem attempt_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c
       rw [List.nil_append] at hset
       obtain ⟨ys, hrun, -⟩ := runS_settled (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1))
         (List.range (n + 2)) w.1.2 w.2 hset
-      have hra : rootAt (k + 1) t.1 = (t.1.toArray.getD (k + 1) #[]).getD 0 default := rfl
-      rw [hra] at hrun
       rw [runS_bind, hrun, pure_bind]
       refine (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz hzc ↦ ?_).le
       obtain ⟨C, hC, hnr⟩ := hzc
