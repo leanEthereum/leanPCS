@@ -254,7 +254,7 @@ theorem publicQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} 
       omega
     rw [hmem k hk3, novelK_eval (by unfold basisSize; omega) _ hjm]
     have hpub := hF.publicLines
-    have hpi := hF.publicInput_eq.1
+    have hpi := hF.publicInput_eq
     have hw : ∀ k < 4, words.getD k 0 = Spec.Pi1.beWord ((publicInput.drop (8 * k)).take 8) := by
       intro k hk
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk, hpi]
