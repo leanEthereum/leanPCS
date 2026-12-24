@@ -34,9 +34,9 @@ theorem byteOf_lt (w : UInt64) (j : Nat) : byteOf w j < 256 := by
 def bitE (t : Array UInt64) (x s : Nat) : E := if (byteOf t[x / 8]! (x % 8)).testBit s then 1 else 0
 
 /-- `byteValue` is the sum of the weights of the byte's bits. -/
-theorem byteValue_eq (weights : Array E) (byte : Nat) :
+theorem byteValue_eq {α : Type} [AddCommMonoid α] [Inhabited α] (weights : Array α) (byte : Nat) :
     byteValue weights byte = ∑ s ∈ range 8, (if byte.testBit s then weights[s]! else 0) := by
-  have h : ∀ (l : List Nat) (a : E), l.foldl (fun acc s ↦ if byte.testBit s then acc + weights[s]! else acc) a =
+  have h : ∀ (l : List Nat) (a : α), l.foldl (fun acc s ↦ if byte.testBit s then acc + weights[s]! else acc) a =
       a + (l.map fun s ↦ if byte.testBit s then weights[s]! else 0).sum := by
     intro l
     induction l with
@@ -44,7 +44,9 @@ theorem byteValue_eq (weights : Array E) (byte : Nat) :
     | cons x l ih =>
       intro a
       simp only [List.foldl_cons, ih, List.map_cons, List.sum_cons]
-      split <;> ring
+      split
+      · rw [add_assoc]
+      · rw [zero_add]
   rw [byteValue, h, zero_add, list_sum_map_range]
 
 theorem lagrange_size (count : Nat) (p : E) : (lagrange count p).size = count := by simp [lagrange]

@@ -28,7 +28,7 @@ theorem list_prod_map_range (f : Nat → E) : ∀ n : Nat, ((List.range n).map f
     simp
 
 /-- A sum over `List.range` as a `Finset` sum. -/
-theorem list_sum_map_range (f : Nat → E) : ∀ n : Nat, ((List.range n).map f).sum = ∑ j ∈ range n, f j
+theorem list_sum_map_range {α : Type} [AddCommMonoid α] (f : Nat → α) : ∀ n : Nat, ((List.range n).map f).sum = ∑ j ∈ range n, f j
   | 0 => by simp
   | n + 1 => by
     rw [List.range_succ, List.map_append, List.sum_append, list_sum_map_range f n, Finset.sum_range_succ]
