@@ -35,7 +35,7 @@ def Copies (trace : Trace) : Prop :=
         (qflockOf trace).getD ((i <<< qflockRowBits) ||| slot) 0 + K.ofLane (keccakSlotOffset (sha3Columns.getD c ""))
 
 theorem arr_getD_eq (a : Array K) (c : ℕ) : a.getD c 0 = a.toList.getD c 0 := by
-  simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
+  simp
 
 /-- A placed table's cell: its active row's, or the padding row's. -/
 theorem cell_placeTable {t r c i : ℕ} (rows : Array (Array K)) (hc : c < (tables.getD t default).width)
@@ -44,15 +44,21 @@ theorem cell_placeTable {t r c i : ℕ} (rows : Array (Array K)) (hc : c < (tabl
       match (rowAt rows.size r).getD i none with
       | some k => (rows.getD k #[]).getD c 0
       | none => paddingValue t c := by
+  have hc' : c < (tables[t]?.getD default).width := by rwa [List.getD_eq_getElem?_getD] at hc
   unfold placeTable
-  simp only [Array.getD, Array.size_ofFn, hc, hi, dite_true, Array.getElem_ofFn]
+  simp [Array.getD_eq_getD_getElem?, hc', hi]
+  rfl
 
 theorem paddingValue_counter {t c : ℕ} (h : c ∈ (tables.getD t default).countColumns) : paddingValue t c = 1 := by
-  unfold paddingValue; simp [h]
+  unfold paddingValue; simp only [h, ↓reduceIte]
 
-set_option maxRecDepth 100000 in
-theorem jump_padding : paddingValue 4 5 = 0 ∧ paddingValue 4 12 = 0 ∧ paddingValue 4 13 = 0 := by
-  decide +kernel
+/-- `JUMP`'s padding row is zero off its counters. -/
+theorem jump_padding {c : ℕ} (hc : c ∉ [8, 9, 10, 11]) : paddingValue 4 c = 0 := by
+  have h1 : c ∉ (tables.getD 4 default).countColumns := by
+    rw [show (4 : ℕ) = ((4 : Fin 6) : ℕ) from rfl, countCols]
+    simpa [KeccakVmProofs.Tables.counts] using hc
+  unfold paddingValue
+  simp only [h1, ↓reduceIte, show ¬ ((4 : ℕ) = opSha3) by decide, false_and]
 
 theorem count_lt_width {t c : ℕ} (h : c ∈ (tables.getD t default).countColumns) :
     c < (tables.getD t default).width := by
@@ -69,6 +75,23 @@ section Facts
 
 variable {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}
 
+set_option linter.unusedSimpArgs false in
+variable (sf : TraceState) in
+/-- The trace's memory limb columns. -/
+theorem memory_getD {k : ℕ} (hk : k < 3) :
+    (traceOfState shape program publicInput witness sf).memory.getD k #[] =
+      witness.memory.map fun v ↦ (limbs v).getD k 0 := by
+  have : k ≠ 3 := by omega
+  simp [traceOfState, Array.getD_eq_getD_getElem?, Array.getElem?_push, Array.getElem?_map, hk, this]
+
+set_option linter.unusedSimpArgs false in
+/-- The trace's memory final counts. -/
+theorem memory_getD3 (sf : TraceState) :
+    (traceOfState shape program publicInput witness sf).memory.getD 3 #[] =
+      sf.memoryReads.map (envOf shape program witness).pow := by
+  simp [traceOfState, Array.getD, Array.getElem_push]
+
+set_option linter.unusedSimpArgs false in
 /-- **The honest trace's facts**: for a valid execution fitting a valid shape, given `SHA3`'s copies and the bus,
 `traceOf`'s trace satisfies `TraceFacts`. -/
 theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
@@ -93,18 +116,15 @@ theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits sh
   -- the rows of table `t` number `2^h` at most
   have hsizeT : ∀ t < nTables, shape.heights.getD t 0 = log2Ceil (sf.rows.getD t #[]).size := by
     intro t ht
-    rw [← heights_of_fits hfit, ← hc]
-    simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?, hn, ht]
+    have ht' : t < sf.rows.size := hn ▸ ht
+    rw [← heights_of_fits hfit, ← hc, List.map_map, List.getD_eq_getElem _ _ (by simpa using ht')]
+    simp [Array.getD, ht']
   have hrowsle : ∀ t < nTables, (sf.rows.getD t #[]).size ≤ 2 ^ shape.heights.getD t 0 := by
     intro t ht; rw [hsizeT t ht]; exact le_two_pow_log2Ceil _
   have htable : ∀ t < nTables, (traceOfState shape program publicInput witness sf).tables.getD t #[] =
       placeTable t (shape.heights.getD t 0) (sf.rows.getD t #[]) := by
     intro t ht
-    simp [traceOfState, Array.getD, ht, nTables]
-  -- an active row's cell
-  have hactive : ∀ t < nTables, ∀ c, ∀ k, (rowAt (sf.rows.getD t #[]).size (shape.heights.getD t 0)).getD k none ≠ none →
-      True := fun _ _ _ _ _ ↦ trivial
-  clear hactive
+    simp [traceOfState, Array.getD, ht]
   have hcell : ∀ t < nTables, ∀ c < (tables.getD t default).width, ∀ i < 2 ^ shape.heights.getD t 0,
       (traceOfState shape program publicInput witness sf).cell t c i =
         match (rowAt (sf.rows.getD t #[]).size (shape.heights.getD t 0)).getD i none with
@@ -118,6 +138,14 @@ theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits sh
     apply hrows t
     simp only [Array.getD, hk, dite_true]
     exact Array.getElem_mem_toList hk
+  have hmem : ∀ k < 3, ∀ i, (traceOfState shape program publicInput witness sf).memoryCell k i =
+      (limbs (witness.memory.getD i 0)).getD k 0 := by
+    intro k hk i
+    unfold Trace.memoryCell
+    rw [memory_getD sf hk, Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getD_eq_getD_getElem?]
+    cases witness.memory[i]? with
+    | some v => rfl
+    | none => interval_cases k <;> rfl
   refine
     { valid := ?_, rows_le := ?_, tables_size := ?_, table_width := ?_, column_size := ?_, memory_size := ?_,
       bytecodeFinal_size := ?_, program_size := ?_, publicInput_eq := ⟨rfl, hlen⟩, counters_ne := ?_,
@@ -136,11 +164,16 @@ theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits sh
   · simp [traceOfState, nTables]
   · intro t ht; rw [htable t ht]; simp [placeTable]
   · intro t ht c hcw
+    have hcw' : c < (tables[t]?.getD default).width := by rwa [List.getD_eq_getElem?_getD] at hcw
     rw [htable t ht, hheights]
-    simp [placeTable, Array.getD, hcw]
+    unfold placeTable
+    simp [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hcw']
   · refine ⟨by simp [traceOfState], fun k hk ↦ ?_⟩
     rw [hshape]
-    interval_cases k <;> simp [traceOfState, Array.getD, hmsize, hlm, hmr]
+    by_cases h3 : k < 3
+    · rw [memory_getD sf h3, Array.size_map, hmsize, hlm]
+    · obtain rfl : k = 3 := by omega
+      rw [memory_getD3, Array.size_map, hmr]
   · simp [traceOfState, hshape, hbr]
   · rw [hshape]; exact hlb ▸ hsize
   · -- the counters
@@ -172,10 +205,9 @@ theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits sh
         have := (hrowok 4 k hk').2.2 rfl
         rw [arr_getD_eq, arr_getD_eq, arr_getD_eq]
         exact this
-      · obtain ⟨h5, h12, h13⟩ := jump_padding
-        rw [h5, h12, h13]; simp
+      · rw [jump_padding (by decide), jump_padding (by decide), jump_padding (by decide)]; simp
     unfold Table.constraints
-    rw [if_pos hop]
+    simp only [hop, ↓reduceIte]
     unfold jumpConstraints
     simp only [hb, hvc, hw, hwid]
     have hv : ∀ c < 14, ((List.range 14).map (rowValues (traceOfState shape program publicInput witness sf) opJump i)).getD c 0 =
@@ -185,17 +217,12 @@ theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits sh
       ← ofK_add, ← ofK_mul, hK.2, ofK_zero]
   · -- the public lines
     intro k hk
-    have hm : ∀ i, (traceOfState shape program publicInput witness sf).memoryCell k i =
-        (limbs (witness.memory.getD i 0)).getD k 0 := by
-      intro i
-      unfold Trace.memoryCell
-      interval_cases k <;> simp [traceOfState, Array.getD, Array.getD_eq_getD_getElem?] <;>
-        cases witness.memory[i]? <;> rfl
-    rw [hm, hm]
+    rw [hmem k (by omega), hmem k (by omega)]
     simp only [Array.getD_eq_getD_getElem?, hw0, hw1, Option.getD_some]
     interval_cases k <;> exact ⟨rfl, rfl⟩
-  · simp only [Trace.memoryCell, traceOfState, Array.getD_eq_getD_getElem?]
-    simp [hw0, hw1, limbs, PublicInput.word0, PublicInput.word1]
+  · rw [hmem 2 (by decide), hmem 2 (by decide)]
+    simp only [Array.getD_eq_getD_getElem?, hw0, hw1, Option.getD_some]
+    exact ⟨rfl, rfl⟩
 
 end Facts
 

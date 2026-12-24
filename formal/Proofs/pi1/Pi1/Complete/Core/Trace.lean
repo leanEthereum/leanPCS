@@ -3,6 +3,9 @@ module
 
 public import Pi1.Complete.Core.Trace.Some
 public import Pi1.Complete.Core.Trace.Place
+public import Pi1.Complete.Core.Trace.Rows
+public import Pi1.Complete.Core.Trace.Inv
+public import Pi1.Complete.Core.Trace.Facts
 
 /-!
 # The honest trace
