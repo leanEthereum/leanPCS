@@ -9,7 +9,7 @@ public import Pi1.Complete.Phase
 # π1-rec4's completeness
 
 The deterministic core holds off the glue's degenerate challenges (`Glue.Bad`: a degenerate `β`, `Glue.BadBetaAt`, or a
-point `t` at which `y_0(t)` is `t` or Flock's point's first coordinate, `Glue.BadYAt`; `Glue.coreFacts_of_open`). Their
+point `t` at which `y_0(t)` is `t` or Flock's point's first coordinate, `Glue.BadYAt`; `Glue.coreFacts_of_rel`). Their
 probability is within `badBound2`, the charge `Security.Pi1.completenessBound` makes (**`badBound2_glue`**): on every
 outcome a degenerate choice leaves a bad edge (**`hits_glue`**) among
 
@@ -21,8 +21,8 @@ outcome a degenerate choice leaves a bad edge (**`hits_glue`**) among
 * the collisions (`Bad.BindColl`, `Bad.CapChain`),
 
 whose union is sparse with `2^1439 + L · 2^1283`, so that the fresh edges' bound charges at most `badBound2`.
-**`completeness_final`**: `Security.Pi1.Completeness` from the relations at `t` (`RelationsAtT`), the terms read
-(`TermsRead`), the tree's calls first answered before the bus draw (`TreeFirst`) and the `y` edges (`BadYBound`).
+**`completeness_final`**: `Security.Pi1.Completeness` from the relations at `t` (`RelationsAtT`), the tree's calls
+first answered before the bus draw (`TreeFirst`) and the `y` edges (`BadYBound`).
 -/
 
 @[expose] public section
@@ -111,11 +111,11 @@ theorem badBound2_glue (hfirst : TreeFirst) (hy : BadYBound) : BadBound Glue.Bad
   simp only [List.length_nil, zero_add]
   omega
 
-/-- **π1-rec4's completeness** (`Security.Pi1.Completeness`), from the relations at `t`, the terms read, the tree's
-calls first answered before the bus draw and the `y` edges. -/
-theorem completeness_final (hrel : Core.RelationsAtT) (hterms : Glue.TermsRead) (hfirst : TreeFirst)
-    (hy : BadYBound) : Security.Pi1.Completeness :=
-  completeness_of_coreFacts (Glue.coreFacts_of_open hrel hterms) (badBound2_glue hfirst hy)
+/-- **π1-rec4's completeness** (`Security.Pi1.Completeness`), from the relations at `t`, the tree's calls first
+answered before the bus draw and the `y` edges. -/
+theorem completeness_final (hrel : Core.RelationsAtT) (hfirst : TreeFirst) (hy : BadYBound) :
+    Security.Pi1.Completeness :=
+  completeness_of_coreFacts (Glue.coreFacts_of_rel hrel) (badBound2_glue hfirst hy)
 
 end Pi1.Complete
 
