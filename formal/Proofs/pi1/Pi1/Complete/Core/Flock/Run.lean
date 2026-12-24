@@ -92,6 +92,9 @@ def wrun {β : Type} (p : WriterM Id β) (c : KeccakChannel) : β × KeccakChann
 theorem wrun_bind {β γ : Type} (p : WriterM Id β) (f : β → WriterM Id γ) (c : KeccakChannel) :
     wrun (p >>= f) c = wrun (f (wrun p c).1) (wrun p c).2 := rfl
 
+theorem wrun_map {β γ : Type} (f : β → γ) (p : WriterM Id β) (c : KeccakChannel) :
+    wrun (f <$> p) c = (f (wrun p c).1, (wrun p c).2) := rfl
+
 theorem wrun_pure {β : Type} (b : β) (c : KeccakChannel) : wrun (pure b : WriterM Id β) c = (b, c) := rfl
 
 theorem wrun_send (x : E) (c : KeccakChannel) : wrun (send x : WriterM Id Unit) c = ((), c.write (scalarBytes x)) :=
