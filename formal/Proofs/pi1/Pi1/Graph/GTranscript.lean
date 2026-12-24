@@ -15,14 +15,14 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 variable {env : Env}
 
 theorem sim_challengeOf {w : Val} (narrowed : Bool) :
-    SimAt env w (if narrowed then Channel.sampleNarrow (S := Nat × E) (M := PM env)
-      else Channel.sample (S := Nat × E) (M := PM env))
+    SimAt env w (if narrowed then Channel.sampleNarrow (S := Nat) (M := RecordM)
+      else Channel.sample (S := Nat) (M := RecordM))
       (if narrowed then Channel.sampleNarrow (S := E) (M := ChannelM Id) else Channel.sample (S := E) (M := ChannelM Id)) :=
   SimAt.ite _ (fun _ ↦ sim_sampleNarrow) fun _ ↦ sim_sample
 
-theorem sim_sumcheckRoundPoly {w : Val} (count : Nat) {claim : Nat × E} {claim' : E} (hc : Rel.R w claim claim')
-    {eq : Option (Nat × E)} {eq' : Option E} (he : Rel.R w eq eq') :
-    SimAt env w (sumcheckRoundPoly (M := PM env) count claim eq) (sumcheckRoundPoly (M := ChannelM Id) count claim' eq') := by
+theorem sim_sumcheckRoundPoly {w : Val} (count : Nat) {claim : Nat} {claim' : E} (hc : Rel.R w claim claim')
+    {eq : Option Nat} {eq' : Option E} (he : Rel.R w eq eq') :
+    SimAt env w (sumcheckRoundPoly (M := RecordM) count claim eq) (sumcheckRoundPoly (M := ChannelM Id) count claim' eq') := by
   unfold sumcheckRoundPoly
   cases eq with
   | none =>
@@ -46,13 +46,13 @@ theorem sim_sumcheckRoundPoly {w : Val} (count : Nat) {claim : Nat × E} {claim'
     sstep (sim_add hc (by assumption))
     sdone
 
-theorem sim_sumcheckDrawn {w : Val} {claim : Nat × E} {claim' : E} (hc : Rel.R w claim claim') (count : Nat)
-    {eqs : List (Option (Nat × E))} {eqs' : List (Option E)} (he : Rel.R w eqs eqs') (narrowed : Bool) :
-    SimAt env w (sumcheckDrawn (M := PM env) claim count eqs narrowed)
+theorem sim_sumcheckDrawn {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim') (count : Nat)
+    {eqs : List (Option Nat)} {eqs' : List (Option E)} (he : Rel.R w eqs eqs') (narrowed : Bool) :
+    SimAt env w (sumcheckDrawn (M := RecordM) claim count eqs narrowed)
       (sumcheckDrawn (M := ChannelM Id) claim' count eqs' narrowed) := by
   unfold sumcheckDrawn
-  refine SimAt.bind (SimAt.foldlM (σ := Array (Nat × E) × (Nat × E)) (σ' := Array E × E)
-    (ι := Option (Nat × E)) (ι' := Option E)
+  refine SimAt.bind (SimAt.foldlM (σ := Array Nat × Nat) (σ' := Array E × E)
+    (ι := Option Nat) (ι' := Option E)
     (fun w1 p p' e e' hw1 hp he ↦ ?_) he ⟨List.Forall₂.nil, hc⟩) fun w2 p p' _ hp ↦ ?_
   · obtain ⟨pt, cl⟩ := p
     obtain ⟨pt', cl'⟩ := p'
@@ -67,13 +67,13 @@ theorem sim_sumcheckDrawn {w : Val} {claim : Nat × E} {claim' : E} (hc : Rel.R 
     obtain ⟨pt', cl'⟩ := p'
     exact SimAt.pure ⟨hp.1, hp.2⟩
 
-theorem sim_sumcheck {w : Val} {claim : Nat × E} {claim' : E} (hc : Rel.R w claim claim') (count : Nat)
-    {eqs : List (Option (Nat × E))} {eqs' : List (Option E)} (he : Rel.R w eqs eqs') :
-    SimAt env w (sumcheck (M := PM env) claim count eqs) (sumcheck (M := ChannelM Id) claim' count eqs') :=
+theorem sim_sumcheck {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim') (count : Nat)
+    {eqs : List (Option Nat)} {eqs' : List (Option E)} (he : Rel.R w eqs eqs') :
+    SimAt env w (sumcheck (M := RecordM) claim count eqs) (sumcheck (M := ChannelM Id) claim' count eqs') :=
   sim_sumcheckDrawn hc count he false
 
-theorem sim_pairPoint {w : Val} {z : Nat × E} {z' : E} (h : Rel.R w z z') :
-    SimAt env w (pairPoint (M := PM env) z) (pairPoint (M := ChannelM Id) z') := by
+theorem sim_pairPoint {w : Val} {z : Nat} {z' : E} (h : Rel.R w z z') :
+    SimAt env w (pairPoint (M := RecordM) z) (pairPoint (M := ChannelM Id) z') := by
   unfold pairPoint
   sstep (sim_square h)
   sstep (sim_add (by assumption) h)
@@ -82,8 +82,8 @@ theorem sim_pairPoint {w : Val} {z : Nat × E} {z' : E} (h : Rel.R w z z') :
   sstep (sim_add h (by assumption))
   sdone
 
-theorem sim_pairRoundPoly {w : Val} (degree : Nat) {claim : Nat × E} {claim' : E} (hc : Rel.R w claim claim') :
-    SimAt env w (pairRoundPoly (M := PM env) degree claim) (pairRoundPoly (M := ChannelM Id) degree claim') := by
+theorem sim_pairRoundPoly {w : Val} (degree : Nat) {claim : Nat} {claim' : E} (hc : Rel.R w claim claim') :
+    SimAt env w (pairRoundPoly (M := RecordM) degree claim) (pairRoundPoly (M := ChannelM Id) degree claim') := by
   unfold pairRoundPoly
   sstep (sim_nextScalars _)
   refine SimAt.bind (sim_nextScalars _) fun w1 high high' hw1 hhigh ↦ ?_
@@ -100,12 +100,12 @@ theorem sim_pairRoundPoly {w : Val} (degree : Nat) {claim : Nat × E} {claim' : 
   · rel_up hw3
     sdone
 
-theorem sim_sumcheckPairsDrawn {w : Val} {claim : Nat × E} {claim' : E} (hc : Rel.R w claim claim')
+theorem sim_sumcheckPairsDrawn {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim')
     (degree vars : Nat) (narrowed : Bool) :
-    SimAt env w (sumcheckPairsDrawn (M := PM env) claim degree vars narrowed)
+    SimAt env w (sumcheckPairsDrawn (M := RecordM) claim degree vars narrowed)
       (sumcheckPairsDrawn (M := ChannelM Id) claim' degree vars narrowed) := by
   unfold sumcheckPairsDrawn
-  refine SimAt.bind (SimAt.foldlM (σ := Array (Nat × E) × Array (Nat × E) × (Nat × E)) (σ' := Array E × Array E × E)
+  refine SimAt.bind (SimAt.foldlM (σ := Array Nat × Array Nat × Nat) (σ' := Array E × Array E × E)
     (ι := Nat) (ι' := Nat) (fun w1 p p' x x' hw1 hp _ ↦ ?_) (rel_data_list _) ⟨List.Forall₂.nil, List.Forall₂.nil, hc⟩)
     fun w2 p p' _ hp ↦ ?_
   · obtain ⟨pt, ch, cl⟩ := p
@@ -128,7 +128,7 @@ theorem sim_sumcheckPairsDrawn {w : Val} {claim : Nat × E} {claim' : E} (hc : R
     obtain ⟨hpt, hch, hcl⟩ := hp
     dsimp only
     refine SimAt.ite _ (fun _ ↦ ?_) fun _ ↦ ?_
-    · refine SimAt.bind (sim_sumcheckDrawn hcl (degree + 1) (rel_cons (show Rel.R _ (none : Option (Nat × E))
+    · refine SimAt.bind (sim_sumcheckDrawn hcl (degree + 1) (rel_cons (show Rel.R _ (none : Option Nat)
         (none : Option E) from trivial) rel_nil) narrowed) fun w3 q q' hw3 hq ↦ ?_
       rel_up hw3
       obtain ⟨last, cl2⟩ := q

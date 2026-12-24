@@ -15,8 +15,8 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
 variable {env : Env}
 
-theorem sim_lagrangeWeights {w : Val} (count : Nat) {point : Nat × E} {point' : E} (h : Rel.R w point point') :
-    SimAt env w (lagrangeWeights (M := PM env) count point) (lagrangeWeights (M := ChannelM Id) count point') := by
+theorem sim_lagrangeWeights {w : Val} (count : Nat) {point : Nat} {point' : E} (h : Rel.R w point point') :
+    SimAt env w (lagrangeWeights (M := RecordM) count point) (lagrangeWeights (M := ChannelM Id) count point') := by
   unfold lagrangeWeights
   dsimp only
   refine SimAt.bind (SimAt.mapM_arr (fun w1 x x' hw1 hx ↦ ?_) (rel_toArray (rel_data_list (List.range count))))
@@ -28,7 +28,7 @@ theorem sim_lagrangeWeights {w : Val} (count : Nat) {point : Nat × E} {point' :
   rel_up hw1
   sstep sim_one
   sstep sim_one
-  refine SimAt.bind (SimAt.forIn (σ := Array (Nat × E) × Array (Nat × E)) (σ' := Array E × Array E)
+  refine SimAt.bind (SimAt.forIn (σ := Array Nat × Array Nat) (σ' := Array E × Array E)
     (ι := Nat) (ι' := Nat) (fun w2 i i' p p' hw2 hi hp ↦ ?_) (rel_data_list _)
     ⟨rel_arr_replicate _ (by assumption), rel_arr_replicate _ (by assumption)⟩) fun w3 p p' hw3 hp ↦ ?_
   · obtain rfl := Rel.Data.eq hi
@@ -42,18 +42,18 @@ theorem sim_lagrangeWeights {w : Val} (count : Nat) {point : Nat × E} {point' :
   rel_up hw4
   sauto
 
-theorem sim_lagrangeInterpolate {w : Val} (count : Nat) {values : List (Nat × E)} {values' : List E}
-    (hv : Rel.R w values values') {point : Nat × E} {point' : E} (h : Rel.R w point point') :
-    SimAt env w (lagrangeInterpolate (M := PM env) count values point)
+theorem sim_lagrangeInterpolate {w : Val} (count : Nat) {values : List Nat} {values' : List E}
+    (hv : Rel.R w values values') {point : Nat} {point' : E} (h : Rel.R w point point') :
+    SimAt env w (lagrangeInterpolate (M := RecordM) count values point)
       (lagrangeInterpolate (M := ChannelM Id) count values' point') := by
   unfold lagrangeInterpolate
   sstep (sim_lagrangeWeights count h)
   exact sim_dot (by assumption) hv
 
-theorem sim_grouped {w : Val} (n : Nat) {weights : Array (Nat × E)} {weights' : Array E}
-    (hw : Rel.R w weights weights') {x : Nat → PM env (Nat × E)} {x' : Nat → ChannelM Id E}
+theorem sim_grouped {w : Val} (n : Nat) {weights : Array Nat} {weights' : Array E}
+    (hw : Rel.R w weights weights') {x : Nat → RecordM Nat} {x' : Nat → ChannelM Id E}
     (hx : ∀ w' q, w.Le w' → SimAt env w' (x q) (x' q)) :
-    SimAt env w (grouped (M := PM env) n weights x) (grouped (M := ChannelM Id) n weights' x') := by
+    SimAt env w (grouped (M := RecordM) n weights x) (grouped (M := ChannelM Id) n weights' x') := by
   unfold grouped
   refine sim_sumMap (rel_data_list _) fun w1 g g' hw1 hg ↦ ?_
   obtain rfl := Rel.Data.eq hg
@@ -67,9 +67,9 @@ theorem sim_grouped {w : Val} (n : Nat) {weights : Array (Nat × E)} {weights' :
 
 /-! ## The ring switch's target -/
 
-theorem sim_targetPairs {w : Val} (j : Nat) {f t : Nat × E} {f' t' : E} (hf : Rel.R w f f') (ht : Rel.R w t t') :
-    ∀ {nodes : List (Nat × E)} {nodes' : List E}, Rel.R w nodes nodes' →
-      SimAt env w (Tower.targetLevel.pairs (M := PM env) j f t nodes)
+theorem sim_targetPairs {w : Val} (j : Nat) {f t : Nat} {f' t' : E} (hf : Rel.R w f f') (ht : Rel.R w t t') :
+    ∀ {nodes : List Nat} {nodes' : List E}, Rel.R w nodes nodes' →
+      SimAt env w (Tower.targetLevel.pairs (M := RecordM) j f t nodes)
         (Tower.targetLevel.pairs (M := ChannelM Id) j f' t' nodes')
   | [], [], _ => by unfold Tower.targetLevel.pairs; exact SimAt.pure List.Forall₂.nil
   | [_], [_], _ => by unfold Tower.targetLevel.pairs; exact SimAt.pure List.Forall₂.nil
@@ -88,19 +88,19 @@ theorem sim_targetPairs {w : Val} (j : Nat) {f t : Nat × E} {f' t' : E} (hf : R
     sstep (sim_targetPairs j hf ht hrest)
     sdone
 
-theorem sim_targetLevel {w : Val} {nodes : List (Nat × E)} {nodes' : List E} (h : Rel.R w nodes nodes') (j : Nat)
-    {f : Nat × E} {f' : E} (hf : Rel.R w f f') :
-    SimAt env w (Tower.targetLevel (M := PM env) nodes j f) (Tower.targetLevel (M := ChannelM Id) nodes' j f') := by
+theorem sim_targetLevel {w : Val} {nodes : List Nat} {nodes' : List E} (h : Rel.R w nodes nodes') (j : Nat)
+    {f : Nat} {f' : E} (hf : Rel.R w f f') :
+    SimAt env w (Tower.targetLevel (M := RecordM) nodes j f) (Tower.targetLevel (M := ChannelM Id) nodes' j f') := by
   unfold Tower.targetLevel
   sstep (sim_const _)
   exact sim_targetPairs j hf (by assumption) h
 
-theorem sim_target {w : Val} {slices map : List (Nat × E)} {slices' map' : List E} (hs : Rel.R w slices slices')
+theorem sim_target {w : Val} {slices map : List Nat} {slices' map' : List E} (hs : Rel.R w slices slices')
     (hm : Rel.R w map map') :
-    SimAt env w (Tower.target (M := PM env) slices map) (Tower.target (M := ChannelM Id) slices' map') := by
+    SimAt env w (Tower.target (M := RecordM) slices map) (Tower.target (M := ChannelM Id) slices' map') := by
   unfold Tower.target
   dsimp only
-  refine SimAt.bind (SimAt.foldlM_arr (σ := Array (Nat × E)) (σ' := Array E) (fun w1 v v' x x' hw1 hv hx ↦ ?_)
+  refine SimAt.bind (SimAt.foldlM_arr (σ := Array Nat) (σ' := Array E) (fun w1 v v' x x' hw1 hv hx ↦ ?_)
     (Rel.Data.refl _ _) (rel_toArray hs)) fun w1 vars vars' hw1 hvars ↦ ?_
   · obtain rfl := Rel.Data.eq hx
     sstep (sim_add (rel_arr_getElem! Rel.default hv _) (rel_arr_getElem! Rel.default hv _))
