@@ -1,8 +1,13 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Sound.Link
-public import Pi1.Piop
+public import Pi1.Sound.Link.Glue
+public import Pi1.Ids.Proved
+public import Pi1.Ids.FinalBatch
+public import Pi1.Sound.Statement
+public import PcsUse.Multi
+public import LeanVM.Pcs.OpenPruned
+public import LeanVM.Pcs.Sound.PcsExtractor
 
 /-!
 # π1's claims, extracted, as the words of its rounds

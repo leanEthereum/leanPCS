@@ -5,6 +5,9 @@ public import Pi1.Complete.Bad.Bus.Unique.Commit
 public import Pi1.Complete.Core.Batch.Good.Qflock
 public import Pi1.Complete.Core.Batch.Weights.Layout
 public import Pi1.Stack.Basis
+import Pi1.Complete.Core.Rel.Assemble.C1.Block
+import Pi1.Ids.RingIn
+public import Spec.Pi1.Prover.Columns
 
 /-!
 # `C1`'s words determine the trace

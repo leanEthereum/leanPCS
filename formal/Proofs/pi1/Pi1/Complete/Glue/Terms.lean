@@ -2,6 +2,23 @@
 module
 
 public import Pi1.Complete.Glue.Pieces
+import Pi1.Complete.Core.Batch.Good.Pieces
+import Pi1.Complete.Glue.Prefix.Main
+import Pi1.Complete.Glue.End
+import Pi1.Complete.Glue.Back
+public import Pi1.Complete.Glue.Main
+import Pi1.Complete.Core.Batch.Good.Honest
+import Pi1.Complete.Core.Batch.Good.Sizes
+import Pi1.Complete.Core.Batch.Good.Combine
+import Pi1.Complete.Core.Batch.Weights.OnCube
+import Pi1.Complete.Core.Batch.Inner.Slot
+import Pi1.Complete.TraceShape
+public import Pi1.Complete.Core
+import Pi1.Ids.EvalShapes
+import Pi1.Ids.EvalY
+public import Pi1.Ids.EvalKinds
+import Pi1.Ids.RingIn
+import Pi1.Basic
 
 /-!
 # The batch reads the honest relations' terms
