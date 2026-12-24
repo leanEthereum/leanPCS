@@ -119,6 +119,10 @@ answered before the bus draw. -/
 theorem completeness_final (hrel : Core.RelationsAtT) (hfirst : TreeFirst) : Security.Pi1.Completeness :=
   completeness_of_coreFacts (Glue.coreFacts_of_rel hrel) (badBound2_glue hfirst badYBound)
 
+/-- **π1-rec4's completeness from the relations at `t`** (`TreeFirst` proved: `treeFirst`). -/
+theorem completeness_of_rel (hrel : Core.RelationsAtT) : Security.Pi1.Completeness :=
+  completeness_final hrel treeFirst
+
 end Pi1.Complete
 
 end
@@ -137,3 +141,6 @@ end
 
 /-- info: 'Pi1.Complete.completeness_final' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.completeness_final
+
+/-- info: 'Pi1.Complete.completeness_of_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Complete.completeness_of_rel
