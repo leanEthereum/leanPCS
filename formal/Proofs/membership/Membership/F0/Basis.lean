@@ -102,8 +102,8 @@ noncomputable abbrev R' : Finset K := Membership.F1.cantorR' cB 22
 theorem bitsOf_two_mul (r : ℕ) : bitsOf 23 (2 * r) = (Fin.cons false (bitsOf 22 r) : Fin 23 → Bool) := by
   funext i
   refine Fin.cases ?_ (fun j => ?_) i
-  · simp [bitsOf, Nat.testBit_zero]
-  · simp only [bitsOf, Fin.cons_succ, Fin.val_succ]
+  · simp [Base.Ntt.bitsOf, Nat.testBit_zero]
+  · simp only [Base.Ntt.bitsOf, Fin.cons_succ, Fin.val_succ]
     rw [Nat.testBit_succ, show 2 * r / 2 = r by omega]
 
 theorem row_mem (r : Fin (2 ^ 22)) : point (2 * (r : ℕ)) ∈ R' := by

@@ -113,7 +113,7 @@ theorem nov_coeff_zero : ∀ (k : ℕ) (f : ℕ → E) (c : ℕ), (nov 0 k f).na
 theorem point_ne_zero {n : ℕ} (hn : n < 2 ^ basisSize) (h0 : n ≠ 0) : point n ≠ 0 := by
   intro h
   have := Base.Ntt.point_injOn' (M := basisSize) le_rfl hn (by positivity)
-    (h.trans Membership.Claims.point_zero.symm)
+    (h.trans Base.Ntt.point_zero.symm)
   exact h0 this
 
 /-- `w_r(ω_j) = ω_(j >>> r)`. -/

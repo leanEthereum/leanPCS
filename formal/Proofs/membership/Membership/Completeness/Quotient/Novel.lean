@@ -29,7 +29,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Membership.Completeness.Novel
 
-open PcsUse.Honest Base.Novel
+open Base.Novel
 
 open Spec.Membership (lowBit mulX divX)
 open Base.Ntt (cubeIdx)

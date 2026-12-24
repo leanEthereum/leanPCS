@@ -151,10 +151,10 @@ theorem tau_length : (rowsVanishing 23).length = 23 := by
 theorem sq_iterate_one (k : ℕ) : QuotientSecurity.sq^[k] (1 : K) = if k = 0 then 1 else 0 := by
   have h := Base.Ntt.iterate_betaAt (Base.Ntt.cantorUpTo (N := 1) (by decide))
     (i := 0) (by norm_num) k
-  rw [show betaAt 0 = 1 from Membership.F0.cB.zero] at h
+  rw [show betaAt 0 = 1 from Base.Ntt.cB.zero] at h
   rw [← Base.Ntt.S_eq_sq, h]
   by_cases hk : k = 0
-  · subst hk; rw [ite_eq_left le_rfl, ite_eq_left rfl]; exact Membership.F0.cB.zero
+  · subst hk; rw [ite_eq_left le_rfl, ite_eq_left rfl]; exact Base.Ntt.cB.zero
   · rw [ite_eq_right (by omega), ite_eq_right hk]
 
 /-- **`Z_{R'}(x + 1) = Z_{R'+1}(x)`**, as the prover computes it. -/

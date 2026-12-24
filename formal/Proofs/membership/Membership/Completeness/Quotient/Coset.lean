@@ -106,7 +106,7 @@ theorem w23_coset_ne {i : ℕ} (hi : i < 2 ^ 24) : QuotientSecurity.sq^[23] (xc 
 /-- **`w₂₄` is `1` on the coset.** -/
 theorem w24_coset {i : ℕ} (hi : i < 2 ^ 24) : QuotientSecurity.sq^[24] (xc i) = 1 := by
   rw [iterate_coset le_rfl hi, Nat.div_eq_of_lt hi, Base.Ntt.point_zero, add_zero]
-  exact Membership.F0.cB.zero
+  exact Base.Ntt.cB.zero
 
 theorem digit24_coset {i : ℕ} (hi : i < 2 ^ 24) : (digitPoly 24 : E[X]).eval (ofK (xc i)) = 1 := by
   rw [digitPoly_eval, ← ofK_sq_iterate, w24_coset hi, ofK_one]
@@ -151,13 +151,13 @@ noncomputable def BE : CantorBasis E basisSize where
   β k := ofK (betaAt k)
   zero := by
     show ofK (betaAt 0) = 1
-    rw [show betaAt 0 = 1 from Membership.F0.cB.zero, ofK_one]
+    rw [show betaAt 0 = 1 from Base.Ntt.cB.zero, ofK_one]
   succ k hk := by
     show QuotientSecurity.sq (ofK (betaAt (k + 1))) = ofK (betaAt k)
     rw [← ofK_sq]
-    exact congrArg ofK (Membership.F0.cB.succ k hk)
+    exact congrArg ofK (Base.Ntt.cB.succ k hk)
 
-theorem BE_point {m : ℕ} (x : Fin m → Bool) : BE.point x = ofK (Membership.F0.cB.point x) := by
+theorem BE_point {m : ℕ} (x : Fin m → Bool) : BE.point x = ofK (Base.Ntt.cB.point x) := by
   unfold CantorBasis.point
   rw [ofK_sum]
   refine Finset.sum_congr rfl fun j _ => ?_

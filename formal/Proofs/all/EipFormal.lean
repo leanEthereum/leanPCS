@@ -145,6 +145,7 @@ theorem theorems_hold (h : Hypotheses) :
   membershipContract := Membership.Contract.contractIsVerifier
   membershipModel := Membership.Contract.modelIsDeployed
   pi1KnowledgeSoundness := Pi1.Sound.knowledgeSoundness_holds
+  pi1RecordedKnowledgeSoundness := Recursion.Recorded.recordedKnowledgeSoundness
   pi1Completeness := Pi1.Complete.completeness
   recursionKnowledgeSoundness fold := Recursion.knowledgeSoundness_of_checks
     (Pi2.Sound.checks (h.setupUniform fold) (h.setup fold)) _
