@@ -274,152 +274,209 @@ theorem fp_ne_of_not_bad {trace : Trace} {program : Spec.KeccakVm.Program} {alph
     (hb : ¬ BadBeta trace program alphas beta) {u : List E} (hu : u ∈ stateTuple 1 :: pulledTuples trace program) :
     fingerprint (eqTableE alphas) beta u ≠ 0 := fun h0 ↦ hb ⟨u, hu, h0⟩
 
+/-! ## The layout -/
+
+/-- The heap's depth is one past its leaf level: `h = log2Ceil (heapTotal s) + 1`. -/
+theorem heap_h (s : Shape) : s.heap.h = log2Ceil (heapTotal s) + 1 := by rw [heap_eq]
+
+/-- The heap has depth at least one. -/
+theorem one_le_heap_h (s : Shape) : 1 ≤ s.heap.h := by rw [heap_h]; omega
+
+/-- The leaf level starts at `2^(h-1) = heapBase s`. -/
+theorem pow_heap_pred (s : Shape) : 2 ^ (s.heap.h - 1) = heapBase s := by rw [heap_h, Nat.add_sub_cancel]; rfl
+
+/-- The heap has `2^h = 2 · heapBase s` positions. -/
+theorem pow_heap (s : Shape) : 2 ^ s.heap.h = 2 * heapBase s := by rw [heap_h, pow_succ, mul_comm]; rfl
+
+/-- The heap's blocks: the sorted used kinds' from `heapBase s`, then the unused ones. -/
+theorem heap_blocks (s : Shape) : s.heap.blocks = blocksFrom (heapBase s) 0 (heapSorted s) ++
+    unusedBlocks (heapBase s) (heapBase s + 1) (heapTotal s) := by
+  rw [heap_eq]
+
+/-- **Every block lies on the leaf level** `[heapBase s, 2 · heapBase s)`. -/
+theorem block_level (s : Shape) : ∀ b ∈ s.heap.blocks, heapBase s ≤ b.position ∧ b.position + 2 ^ b.r ≤ 2 * heapBase s := by
+  intro b hb
+  have := heapTotal_le s
+  rw [heap_blocks, List.mem_append] at hb
+  rcases hb with h | h
+  · obtain ⟨-, h1, h2⟩ := blocksFrom_mem (heapBase s) (heapSorted s) 0 b h
+    change b.position + 2 ^ b.r ≤ heapBase s + 0 + heapTotal s at h2
+    omega
+  · obtain ⟨-, h1, h2⟩ := unusedBlocks_mem (heapBase s) _ _ b h
+    omega
+
+/-- The sorted used kinds of a valid shape: each its kind's size, a kind with leaves, a table among the six. -/
+theorem heapSorted_mem (s : Shape) (hv : s.validate = true) :
+    ∀ p ∈ heapSorted s, p.2 = rOf s p.1 ∧ p.1 ≠ .unused ∧ ∀ t, p.1 = .table t → t < nTables :=
+  fun p hp ↦ usedOf_mem s hv p ((sortedOf_perm _ _ _).subset hp)
+
+/-- A block with leaves is one of the sorted used kinds' blocks. -/
+theorem mem_blocksFrom_of_used (s : Shape) {b : Block} (hb : b ∈ s.heap.blocks) (hu : b.leaves ≠ .unused) :
+    b ∈ blocksFrom (heapBase s) 0 (heapSorted s) := by
+  rw [heap_blocks, List.mem_append] at hb
+  exact hb.resolve_right fun h ↦ hu (unusedBlocks_mem _ _ _ b h).1
+
+/-- **A block with leaves**, in a valid shape: its size is its kind's, and a table's is one of the six. -/
+theorem used_block (s : Shape) (hv : s.validate = true) {b : Block} (hb : b ∈ s.heap.blocks)
+    (hu : b.leaves ≠ .unused) : b.r = rOf s b.leaves ∧ ∀ t, b.leaves = .table t → t < nTables := by
+  obtain ⟨hm, -, -⟩ := blocksFrom_mem _ (heapSorted s) 0 b (mem_blocksFrom_of_used s hb hu)
+  obtain ⟨hr, -, ht⟩ := heapSorted_mem s hv _ hm
+  exact ⟨hr, ht⟩
+
+/-! ## The leaves -/
+
+/-- **A used kind's leaves are made**, off a degenerate `β`: `leavesOf` returns them, and each leaf times its
+denominator is its numerator. -/
+theorem leavesValues_spec (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E)
+    (hb : ¬ BadBeta trace program alphas beta) (l : Leaves) (hl : l ≠ .unused) (ht : ∀ t, l = .table t → t < nTables) :
+    leavesOf trace program (eqTableE alphas) beta (leafRows trace.shape.heap) l =
+        some (leavesValues trace program (eqTableE alphas) beta l) ∧
+      ∀ i < 2 ^ rOf trace.shape l, (leavesValues trace program (eqTableE alphas) beta l).getD i 0 *
+        leafDen trace program (eqTableE alphas) beta l i = leafNum trace program (eqTableE alphas) beta l i := by
+  obtain ⟨V, hV, -, hVi⟩ := leavesOf_spec trace program (eqTableE alphas) beta (leafRows trace.shape.heap) l hl
+    (leafDen_ne trace program alphas beta hb l ht)
+  have : leavesValues trace program (eqTableE alphas) beta l = V := by
+    show (leavesOf trace program (eqTableE alphas) beta (leafRows trace.shape.heap) l).getD #[] = V
+    rw [hV]; rfl
+  rw [this]
+  exact ⟨hV, hVi⟩
+
+/-- **Every block's denominators are nonzero**, off a degenerate `β` (an unused block's are `1`). -/
+theorem leafDen_block_ne (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E)
+    (hv : trace.shape.validate = true) (hb : ¬ BadBeta trace program alphas beta) :
+    ∀ b ∈ trace.shape.heap.blocks, ∀ i < 2 ^ b.r, leafDen trace program (eqTableE alphas) beta b.leaves i ≠ 0 := by
+  intro b hb' i hi
+  by_cases hu : b.leaves = .unused
+  · rw [hu]; exact one_ne_zero
+  · obtain ⟨hr, ht⟩ := used_block _ hv hb' hu
+    exact leafDen_ne trace program alphas beta hb b.leaves ht i (hr ▸ hi)
+
+/-! ## The placed leaves -/
+
+/-- **The placed leaves** are the used blocks' leaves placed on `2^h` ones: the unused blocks place nothing. -/
+theorem placedLeaves_eq (trace : Trace) (program : Spec.KeccakVm.Program) (weights : Array E) (beta : E) :
+    placedLeaves trace program weights beta = (blocksFrom (heapBase trace.shape) 0 (heapSorted trace.shape)).foldl
+      (placeStep (leavesValues trace program weights beta)) (Array.replicate (2 ^ trace.shape.heap.h) 1) := by
+  unfold placedLeaves
+  rw [heap_blocks, List.foldl_append, fold_unused _ _ _ fun b hb ↦ (unusedBlocks_mem _ _ _ b hb).1]
+
+/-- The placed leaves have the heap's `2^h` positions. -/
+theorem size_placedLeaves (trace : Trace) (program : Spec.KeccakVm.Program) (weights : Array E) (beta : E) :
+    (placedLeaves trace program weights beta).size = 2 ^ trace.shape.heap.h := by
+  rw [placedLeaves_eq, size_fold, Array.size_replicate]
+
+/-- The used blocks fit in the placed leaves. -/
+theorem used_fit (s : Shape) : heapBase s + 0 + totalOf (heapSorted s) ≤ (Array.replicate (2 ^ s.heap.h) (1 : E)).size := by
+  have := heapTotal_le s
+  rw [Array.size_replicate, pow_heap]; change heapBase s + 0 + heapTotal s ≤ _; omega
+
+/-- **Past the used blocks, the placed leaves are `1`.** -/
+theorem placedLeaves_high (trace : Trace) (program : Spec.KeccakVm.Program) (weights : Array E) (beta : E) {x : Nat}
+    (h1 : heapBase trace.shape + heapTotal trace.shape ≤ x) (h2 : x < 2 * heapBase trace.shape) :
+    (placedLeaves trace program weights beta).getD x 0 = 1 := by
+  rw [placedLeaves_eq, fold_high _ _ _ 0 _ _ (by change heapBase _ + 0 + heapTotal _ ≤ _; omega)]
+  exact getD_replicate _ _ _ (by rw [pow_heap]; omega)
+
+/-- **Every block's leaf identity** on the placed leaves, off a degenerate `β`: a used block's leaf is its kind's, an
+unused block's is `1 · 1 = 1`. -/
+theorem placedLeaves_leaf (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E)
+    (hv : trace.shape.validate = true) (hb : ¬ BadBeta trace program alphas beta) :
+    ∀ b ∈ trace.shape.heap.blocks, ∀ i < 2 ^ b.r,
+      (placedLeaves trace program (eqTableE alphas) beta).getD (b.position + i) 0 *
+        leafDen trace program (eqTableE alphas) beta b.leaves i = leafNum trace program (eqTableE alphas) beta b.leaves i := by
+  intro b hb' i hi
+  by_cases hu : b.leaves = .unused
+  · have hbu : b ∈ unusedBlocks (heapBase trace.shape) (heapBase trace.shape + 1) (heapTotal trace.shape) := by
+      rw [heap_blocks, List.mem_append] at hb'
+      exact hb'.resolve_left fun h ↦ (heapSorted_mem _ hv _ (blocksFrom_mem _ _ 0 b h).1).2.1 hu
+    have := (unusedBlocks_mem _ _ _ b hbu).2
+    rw [hu, placedLeaves_high trace program _ beta (by omega) (by omega)]
+    simp only [leafDen, leafNum, mul_one]
+  · obtain ⟨hr, ht⟩ := used_block _ hv hb' hu
+    rw [placedLeaves_eq, fold_inBlock _ _ _ 0 _ (fun p hp ↦ (heapSorted_mem _ hv p hp).2.1) (used_fit _) b
+      (mem_blocksFrom_of_used _ hb' hu) i hi]
+    exact (leavesValues_spec trace program alphas beta hb b.leaves hu ht).2 i (hr ▸ hi)
+
+/-! ## The root -/
+
+/-- **The used kinds' leaves multiply to `expectedRoot`**, off a degenerate `β`: each kind's leaves times its
+denominators is its numerators, and the bus balances. -/
+theorem prod_usedLeaves (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes)
+    (hF : TraceFacts trace program publicInput) (alphas : List E) (beta : E)
+    (hb : ¬ BadBeta trace program alphas beta) :
+    ((usedOf trace.shape.logMemory trace.shape.logBytecode trace.shape.heights).map fun p ↦
+        ∏ i ∈ range (2 ^ p.2), (leavesValues trace program (eqTableE alphas) beta p.1).getD i 0).prod =
+      expectedRoot (eqTableE alphas) beta trace.shape.logBytecode := by
+  set weights := eqTableE alphas
+  set used := usedOf trace.shape.logMemory trace.shape.logBytecode trace.shape.heights
+  have hU := usedOf_mem trace.shape hF.valid
+  -- Each used kind: its leaves times its denominators is its numerators.
+  have hNum : (used.map fun p ↦ ∏ i ∈ range (2 ^ p.2), (leavesValues trace program weights beta p.1).getD i 0).prod *
+      (used.map (denProd trace program weights beta ·.1)).prod = (used.map (numProd trace program weights beta ·.1)).prod := by
+    rw [← List.prod_map_mul]
+    refine congrArg _ (List.map_congr_left fun p hp ↦ ?_)
+    obtain ⟨hr, hu, ht⟩ := hU p hp
+    rw [numProd, denProd, ← hr, ← prod_mul_distrib]
+    refine prod_congr rfl fun i hi ↦ ?_
+    rw [mem_range] at hi
+    exact (leavesValues_spec trace program alphas beta hb p.1 hu ht).2 i (by rwa [← hr])
+  have hDen : (used.map (denProd trace program weights beta ·.1)).prod ≠ 0 := by
+    refine prod_ne_zero_of_mem fun x hx ↦ ?_
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
+    obtain ⟨hr, hu, ht⟩ := hU p hp
+    exact prod_ne_zero_iff.mpr fun i hi ↦ leafDen_ne trace program alphas beta hb p.1 ht i (mem_range.mp hi)
+  -- The bus: the pushed tuples' fingerprints over the pulled ones'.
+  have hbus := hF.bus.prod_eq weights beta
+  rw [prod_pushed trace program weights beta hF.valid, prod_pulled trace program weights beta hF.valid] at hbus
+  have hs1 : fingerprint weights beta (stateTuple 1) ≠ 0 := fp_ne_of_not_bad hb (List.mem_cons_self ..)
+  unfold expectedRoot
+  rw [statePrint_eq, statePrint_eq, eq_mul_inv_iff_mul_eq₀ hs1]
+  apply mul_left_cancel₀ hDen
+  rw [← mul_assoc, mul_comm (used.map (denProd trace program weights beta ·.1)).prod, hNum, hbus]
+
+/-- **The leaf level's product is `expectedRoot`**, off a degenerate `β`: the used blocks' leaves (in sorted order, a
+permutation of the used kinds) times the ones past them. -/
+theorem prod_placedLeaves (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes)
+    (hF : TraceFacts trace program publicInput) (alphas : List E) (beta : E)
+    (hb : ¬ BadBeta trace program alphas beta) :
+    ∏ x ∈ Ico (heapBase trace.shape) (2 * heapBase trace.shape), (placedLeaves trace program (eqTableE alphas) beta).getD x 0 =
+      expectedRoot (eqTableE alphas) beta trace.shape.logBytecode := by
+  set s := trace.shape
+  have htb := heapTotal_le s
+  rw [← prod_Ico_consecutive _ (Nat.le_add_right (heapBase s) (heapTotal s)) (by omega),
+    prod_eq_one fun x hx ↦ placedLeaves_high trace program _ beta (mem_Ico.mp hx).1 (mem_Ico.mp hx).2, mul_one,
+    placedLeaves_eq]
+  have hprod := fold_prod (leavesValues trace program (eqTableE alphas) beta) (heapBase s) (heapSorted s) 0 _
+    (fun p hp ↦ (heapSorted_mem s hF.valid p hp).2.1) (used_fit s)
+  simp only [Nat.add_zero] at hprod
+  change ∏ x ∈ Ico (heapBase s) (heapBase s + totalOf (heapSorted s)), _ = _
+  rw [hprod, show heapSorted s = sortedOf s.logMemory s.logBytecode s.heights from rfl,
+    ((sortedOf_perm s.logMemory s.logBytecode s.heights).map
+      fun p ↦ ∏ i ∈ range (2 ^ p.2), (leavesValues trace program (eqTableE alphas) beta p.1).getD i 0).prod_eq]
+  exact prod_usedLeaves trace program publicInput hF alphas beta hb
+
 /-- **The honest heap is made and right** off a degenerate `β`. -/
 theorem heapOf_spec (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes)
     (hF : TraceFacts trace program publicInput) (alphas : List E) (beta : E)
     (hb : ¬ BadBeta trace program alphas beta) :
     ∃ heap, heapOf trace program (eqTableE alphas) beta = some heap ∧
       HeapFacts trace program (eqTableE alphas) beta heap := by
-  set weights := eqTableE alphas
-  set s := trace.shape
   have hv := hF.valid
-  have hU := usedOf_mem s hv
-  have hS : ∀ p ∈ heapSorted s, p.2 = rOf s p.1 ∧ p.1 ≠ .unused ∧ ∀ t, p.1 = .table t → t < nTables :=
-    fun p hp ↦ hU p ((sortedOf_perm _ _ _).subset hp)
-  -- The leaves of every used kind.
-  have hL : ∀ l : Leaves, l ≠ .unused → (∀ t, l = .table t → t < nTables) →
-      leavesOf trace program weights beta (leafRows s.heap) l = some (leavesValues trace program weights beta l) ∧
-      ∀ i < 2 ^ rOf s l, (leavesValues trace program weights beta l).getD i 0 *
-        leafDen trace program weights beta l i = leafNum trace program weights beta l i := by
-    intro l hl ht
-    obtain ⟨V, hV, -, hVi⟩ := leavesOf_spec trace program weights beta (leafRows s.heap) l hl
-      (leafDen_ne trace program alphas beta hb l ht)
-    have : leavesValues trace program weights beta l = V := by
-      show (leavesOf trace program weights beta (leafRows s.heap) l).getD #[] = V
-      rw [hV]; rfl
-    rw [this]
-    exact ⟨hV, hVi⟩
-  -- The layout.
-  have hHe := heap_eq s
-  set base := heapBase s
-  set total := heapTotal s
-  have htb : total ≤ base := heapTotal_le s
-  have hh : s.heap.h = log2Ceil total + 1 := by rw [hHe]
-  have hblocks : s.heap.blocks = blocksFrom base 0 (heapSorted s) ++ unusedBlocks base (base + 1) total := by
-    rw [hHe]
-  have hpow1 : 2 ^ (s.heap.h - 1) = base := by rw [hh, Nat.add_sub_cancel]; rfl
-  have hpow : 2 ^ s.heap.h = 2 * base := by rw [hh, pow_succ, mul_comm]; rfl
-  have hdepth : 1 ≤ s.heap.h := by rw [hh]; omega
-  have hused : ∀ b ∈ s.heap.blocks, b.leaves ≠ .unused → b ∈ blocksFrom base 0 (heapSorted s) := by
-    intro b hb' hu
-    rw [hblocks, List.mem_append] at hb'
-    rcases hb' with h | h
-    · exact h
-    · exact absurd (unusedBlocks_mem base _ _ b h).1 hu
-  have hmade : ∀ b ∈ s.heap.blocks, b.leaves ≠ .unused →
-      leavesOf trace program weights beta (leafRows s.heap) b.leaves =
-        some (leavesValues trace program weights beta b.leaves) := by
-    intro b hb' hu
-    obtain ⟨hm, -, -⟩ := blocksFrom_mem base (heapSorted s) 0 b (hused b hb' hu)
-    exact (hL b.leaves hu (hS _ hm).2.2).1
-  -- The placed leaves.
-  set V := leavesValues trace program weights beta
-  set A : Array E := Array.replicate (2 ^ s.heap.h) 1
-  have hplaced : placedLeaves trace program weights beta = (blocksFrom base 0 (heapSorted s)).foldl (placeStep V) A := by
-    unfold placedLeaves
-    rw [hblocks, List.foldl_append, fold_unused V _ _ fun b hb' ↦ (unusedBlocks_mem base _ _ b hb').1]
-  have hAs : A.size = 2 ^ s.heap.h := by simp [A]
-  have hfit : base + 0 + totalOf (heapSorted s) ≤ A.size := by rw [hAs, hpow]; change base + 0 + total ≤ _; omega
-  have hPs : (placedLeaves trace program weights beta).size = 2 ^ s.heap.h := by rw [hplaced, size_fold, hAs]
-  have hnu : ∀ p ∈ heapSorted s, p.1 ≠ .unused := fun p hp ↦ (hS p hp).2.1
-  refine ⟨_, heapOf_eq trace program weights beta hmade, ?_⟩
-  obtain ⟨hTs, hT0, -⟩ := treeLevels_getD s.heap.h hdepth _ hPs
-  -- Every block on the leaf level, every block's leaves.
-  have hlevel : ∀ b ∈ s.heap.blocks, base ≤ b.position ∧ b.position + 2 ^ b.r ≤ 2 * base := by
-    intro b hb'
-    rw [hblocks, List.mem_append] at hb'
-    rcases hb' with h | h
-    · obtain ⟨-, h1, h2⟩ := blocksFrom_mem base (heapSorted s) 0 b h
-      change b.position + 2 ^ b.r ≤ base + 0 + total at h2
-      omega
-    · obtain ⟨-, h1, h2⟩ := unusedBlocks_mem base _ _ b h
-      omega
-  have hden : ∀ b ∈ s.heap.blocks, ∀ i < 2 ^ b.r, leafDen trace program weights beta b.leaves i ≠ 0 := by
-    intro b hb' i hi
-    by_cases hu : b.leaves = .unused
-    · rw [hu]; exact one_ne_zero
-    · obtain ⟨hm, -, -⟩ := blocksFrom_mem base (heapSorted s) 0 b (hused b hb' hu)
-      obtain ⟨hr, -, ht⟩ := hS _ hm
-      have hr' : b.r = rOf trace.shape b.leaves := hr
-      exact leafDen_ne trace program alphas beta hb b.leaves ht i (hr' ▸ hi)
+  have hdepth := one_le_heap_h trace.shape
+  have hPs := size_placedLeaves trace program (eqTableE alphas) beta
+  refine ⟨_, heapOf_eq trace program _ beta fun b hb' hu ↦
+    (leavesValues_spec trace program alphas beta hb b.leaves hu (used_block _ hv hb' hu).2).1, ?_⟩
+  obtain ⟨hTs, hT0, -⟩ := treeLevels_getD _ hdepth _ hPs
   refine ⟨hdepth, hTs, hT0, fun i h1 h2 ↦ treeLevels_node _ hdepth _ hPs h1 h2,
-    fun b hb' ↦ by rw [hpow1, hpow]; exact hlevel b hb', fun b hb' i hi ↦ ?_, hden, ?_⟩
-  · -- A block's leaf.
-    obtain ⟨hl1, hl2⟩ := hlevel b hb'
-    rw [treeLevels_leaf _ hdepth _ hPs (by rw [hpow1]; omega) (by rw [hpow]; omega)]
-    by_cases hu : b.leaves = .unused
-    · rw [hu, hplaced]
-      simp only [leafDen, leafNum, mul_one]
-      have hbu : b ∈ unusedBlocks base (base + 1) total := by
-        rw [hblocks, List.mem_append] at hb'
-        rcases hb' with h | h
-        · exact absurd ((hS _ (blocksFrom_mem base _ 0 b h).1).2.1) (by simpa using hu)
-        · exact h
-      have := (unusedBlocks_mem base _ _ b hbu).2.1
-      rw [fold_high V base (heapSorted s) 0 A _ (by change base + 0 + total ≤ _; omega)]
-      exact getD_replicate _ _ _ (by rw [hpow]; omega)
-    · have hbu := hused b hb' hu
-      obtain ⟨hm, -, -⟩ := blocksFrom_mem base (heapSorted s) 0 b hbu
-      obtain ⟨hr, -, ht⟩ := hS _ hm
-      have hr' : b.r = rOf trace.shape b.leaves := hr
-      rw [hplaced, fold_inBlock V base _ 0 A hnu hfit b hbu i hi]
-      exact (hL b.leaves hu ht).2 i (hr' ▸ hi)
-  · -- The root.
-    rw [treeLevels_root _ hdepth _ hPs, hpow1, hpow, ← prod_Ico_consecutive _ (Nat.le_add_right base total)
-      (by omega)]
-    have hrest : ∏ x ∈ Ico (base + total) (2 * base), (placedLeaves trace program weights beta).getD x 0 = 1 := by
-      refine prod_eq_one fun x hx ↦ ?_
-      rw [mem_Ico] at hx
-      rw [hplaced, fold_high V base (heapSorted s) 0 A _ (by change base + 0 + total ≤ _; omega)]
-      exact getD_replicate _ _ _ (by rw [hpow]; omega)
-    rw [hrest, mul_one, hplaced]
-    have hprod := fold_prod V base (heapSorted s) 0 A hnu hfit
-    simp only [Nat.add_zero] at hprod
-    change ∏ x ∈ Ico base (base + totalOf (heapSorted s)), _ = _
-    rw [hprod]
-    -- The sorted blocks' product is the used blocks' product.
-    have hperm := (sortedOf_perm s.logMemory s.logBytecode s.heights).map
-      fun p ↦ ∏ i ∈ range (2 ^ p.2), (V p.1).getD i 0
-    rw [show heapSorted s = sortedOf s.logMemory s.logBytecode s.heights from rfl, hperm.prod_eq]
-    set used := usedOf s.logMemory s.logBytecode s.heights
-    -- Each used kind: its leaves times its denominators is its numerators.
-    have hkind : ∀ p ∈ used, (∏ i ∈ range (2 ^ p.2), (V p.1).getD i 0) * denProd trace program weights beta p.1 =
-        numProd trace program weights beta p.1 := by
-      intro p hp
-      obtain ⟨hr, hu, ht⟩ := hU p hp
-      rw [numProd, denProd, ← hr, ← prod_mul_distrib]
-      refine prod_congr rfl fun i hi ↦ ?_
-      rw [mem_range] at hi
-      exact (hL p.1 hu ht).2 i (by rwa [← hr])
-    have hNum : (used.map fun p ↦ ∏ i ∈ range (2 ^ p.2), (V p.1).getD i 0).prod *
-        (used.map (denProd trace program weights beta ·.1)).prod =
-          (used.map (numProd trace program weights beta ·.1)).prod := by
-      rw [← List.prod_map_mul]
-      congr 1
-      exact List.map_congr_left hkind
-    have hDen : (used.map (denProd trace program weights beta ·.1)).prod ≠ 0 := by
-      refine prod_ne_zero_of_mem fun x hx ↦ ?_
-      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
-      obtain ⟨hr, hu, ht⟩ := hU p hp
-      exact prod_ne_zero_iff.mpr fun i hi ↦
-        leafDen_ne trace program alphas beta hb p.1 ht i (mem_range.mp hi)
-    have hbus := hF.bus.prod_eq weights beta
-    rw [prod_pushed trace program weights beta hv, prod_pulled trace program weights beta hv] at hbus
-    have hs1 : fingerprint weights beta (stateTuple 1) ≠ 0 := fp_ne_of_not_bad hb (List.mem_cons_self ..)
-    unfold expectedRoot
-    rw [statePrint_eq, statePrint_eq, eq_mul_inv_iff_mul_eq₀ hs1]
-    apply mul_left_cancel₀ hDen
-    rw [← mul_assoc, mul_comm (used.map (denProd trace program weights beta ·.1)).prod, hNum, hbus]
+    fun b hb' ↦ by rw [pow_heap_pred, pow_heap]; exact block_level _ b hb', fun b hb' i hi ↦ ?_,
+    leafDen_block_ne trace program alphas beta hv hb, ?_⟩
+  · -- A block's leaf: on the leaf level, the placed leaf.
+    obtain ⟨hl1, hl2⟩ := block_level _ b hb'
+    rw [treeLevels_leaf _ hdepth _ hPs (by rw [pow_heap_pred]; omega) (by rw [pow_heap]; omega)]
+    exact placedLeaves_leaf trace program alphas beta hv hb b hb' i hi
+  · -- The root: the leaf level's product.
+    rw [treeLevels_root _ hdepth _ hPs, pow_heap_pred, pow_heap]
+    exact prod_placedLeaves trace program publicInput hF alphas beta hb
 
 /-- **`c2Of`'s root check passes** on the honest heap off a degenerate `β`. -/
 theorem heapOf_check (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes)
