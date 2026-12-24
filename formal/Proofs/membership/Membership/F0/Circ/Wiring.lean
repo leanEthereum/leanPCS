@@ -155,6 +155,40 @@ theorem cyclic_snoc {l : List Nat} {c f : Nat} {sigma : Array Nat} (hlnd : l.Nod
       rw [getD_append_right' _ _ _ (Nat.le_refl _), Nat.sub_self, List.getD_cons_zero,
         getD_set!_eq _ _ _ (by rw [hsz1]; exact hcN), Nat.mod_self, getD_append_left' _ _ _ hlen, hf0]
 
+/-- **A join to an empty slot keeps the invariant**: the new cell `c` becomes the slot's first and last cell, fixed
+by σ. -/
+theorem joinInv_join_empty {P : List (Nat × Nat)} {S N a c : Nat} {first last : Array (Option Nat)}
+    {sigma : Array Nat} (h : JoinInv P S N ⟨first, last, sigma⟩) (haS : a < S) (hcN : c < N)
+    (hcl : ∀ b, c ∉ cellsOf P b)
+    (hnew : ∀ x, x ∉ (P ++ [(a, c)]).map Prod.snd → x ≠ c ∧ x ∉ P.map Prod.snd) (hnil : cellsOf P a = []) :
+    JoinInv (P ++ [(a, c)]) S N ⟨first.set! a (some c), last.set! a (some c), sigma.set! c c⟩ := by
+  obtain ⟨hfs, hls, hss, hf, hl, hcyc, hfix⟩ := h
+  simp only at hfs hls hss hf hl hcyc hfix
+  refine ⟨by simp [hfs], by simp [hls], by simp [hss],
+    fun b hb => ?_, fun b hb => ?_, fun b hb i hi => ?_, fun x hxN hx => ?_⟩
+  · rw [Base.getD_set!, cellsOf_append]
+    by_cases hab : a = b
+    · subst hab; simp [hnil, hfs, haS]
+    · simp [hab, hf b hb]
+  · rw [Base.getD_set!, cellsOf_append]
+    by_cases hab : a = b
+    · subst hab; simp [hnil, hls, haS]
+    · simp [hab, hl b hb]
+  · simp only [cellsOf_append] at hi ⊢
+    by_cases hab : a = b
+    · subst hab
+      simp only [hnil, List.nil_append, ite_true, List.length_singleton] at hi ⊢
+      have : i = 0 := by omega
+      subst this
+      simp only [List.getD_cons_zero, Nat.zero_add, Nat.mod_self]
+      exact getD_set!_eq _ _ _ (by rw [hss]; exact hcN)
+    · simp only [hab, ite_false, List.append_nil] at hi ⊢
+      rw [getD_set!_ne _ _ _ (fun h' => hcl b (by rw [h']; exact Base.getD_mem' hi))]
+      exact hcyc b hb i hi
+  · obtain ⟨hxc, hxP⟩ := hnew x hx
+    rw [getD_set!_ne _ _ _ (Ne.symm hxc)]
+    exact hfix x hxN hxP
+
 /-- **A join keeps the invariant**: cell `c`, new, joins slot `a`. -/
 theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : JoinInv P S N st)
     (hP : OneSlot (P ++ [(a, c)])) (hPN : ∀ p ∈ P ++ [(a, c)], p.1 < S ∧ p.2 < N) :
@@ -178,31 +212,8 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
   cases hfirst : first.getD a none with
   | none =>
     rw [hfirst] at hfa
-    have hnil : cellsOf P a = [] := List.head?_eq_none_iff.mp hfa.symm
-    refine ⟨by simp [hfs], by simp [hls], by simp [hss],
-      fun b hb => ?_, fun b hb => ?_, fun b hb i hi => ?_, fun x hxN hx => ?_⟩
-    · rw [Base.getD_set!, cellsOf_append]
-      by_cases hab : a = b
-      · subst hab; simp [hnil, hfs, haS]
-      · simp [hab, hf b hb]
-    · rw [Base.getD_set!, cellsOf_append]
-      by_cases hab : a = b
-      · subst hab; simp [hnil, hls, haS]
-      · simp [hab, hl b hb]
-    · simp only [cellsOf_append] at hi ⊢
-      by_cases hab : a = b
-      · subst hab
-        simp only [hnil, List.nil_append, ite_true, List.length_singleton] at hi ⊢
-        have : i = 0 := by omega
-        subst this
-        simp only [List.getD_cons_zero, Nat.zero_add, Nat.mod_self]
-        exact getD_set!_eq _ _ _ (by rw [hss]; exact hcN)
-      · simp only [hab, ite_false, List.append_nil] at hi ⊢
-        rw [getD_set!_ne _ _ _ (fun h' => hcl b (by rw [h']; exact Base.getD_mem' hi))]
-        exact hcyc b hb i hi
-    · obtain ⟨hxc, hxP⟩ := hnew x hx
-      rw [getD_set!_ne _ _ _ (Ne.symm hxc)]
-      exact hfix x hxN hxP
+    exact joinInv_join_empty ⟨hfs, hls, hss, hf, hl, hcyc, hfix⟩ haS hcN hcl hnew
+      (List.head?_eq_none_iff.mp hfa.symm)
   | some f =>
     rw [hfirst] at hfa
     have hla := hl a haS
