@@ -171,6 +171,55 @@ theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.
     exact chanCost_pure _ le_rfl
   exact chanCost_mono h le_rfl (le_of_eq (by simp [hc]))
 
+/-- **The block fold's four coefficients.** -/
+theorem blockCoefficients_length (x : FoldInputs) (y : BlockInputs) : (blockCoefficients x y).length = 4 := by
+  unfold blockCoefficients
+  simp [List.range_succ]
+
+/-- **The calls after `Q`'s commitment**, with either fold: at most `2^6` (`tailQ_costF`). -/
+abbrev tailCalls : ℕ := 2 ^ 6
+
+/-- **After `Q`'s commitment**, with either fold, from a state with nothing pending: two or three challenges, at
+most `tailCalls`. -/
+theorem tailQ_costF {F : Fold} {inst : Instance} (hf : inst.spec.fold = F)
+    (hr : inst.circuit.logRow = Pi2.Sound.foldLogRow F) (w : Array K) (claim reads : Bytes) (alpha gamma : E)
+    (qc : LeanPcs.Commitment) :
+    ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0 tailCalls := by
+  cases F
+  · exact chanCost_mono (tailQ_cost hf hr w claim reads alpha gamma qc) le_rfl
+      (by simp [LeanPcs.VCalls.blocks, tailCalls])
+  · have hc : (comBytes qc).length = 64 := by
+      rw [comBytes, List.length_append, digestBytes_length40 _, Pi2.Complete.Alg.scalarBytes_length]
+    have hr5 : inst.circuit.logRow = 5 := hr
+    have h : ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
+        (0 + (LeanPcs.VCalls.blocks (32 + (0 + 64)) + (0 + (LeanPcs.VCalls.blocks (32 + (0 + 24 * 4)) +
+          (0 + (LeanPcs.VCalls.blocks (32 + (0 + 24 * 16)) + 0)))))) := by
+      unfold tailQ
+      rw [hf]
+      simp only [foldStage, blockStage]
+      refine chanCost_bind (pmid := 0 + 64) (chanCost_mono (chanCost_send _ 0) (by rw [hc]) le_rfl) fun _ ↦ ?_
+      refine chanCost_bind (pmid := 0) (chanCost_sampleWith _) fun t ↦ ?_
+      have h1 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a) (fun a ↦ Pi2.Complete.Alg.scalarBytes_length a)
+        (blockCoefficients ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
+          (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩
+          ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩) 0
+      rw [blockCoefficients_length] at h1
+      refine chanCost_bind (pmid := 0 + 24 * 4) h1 fun _ ↦ ?_
+      refine chanCost_bind (pmid := 0) (chanCost_sampleWith _) fun mu ↦ ?_
+      have h2 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a) (fun a ↦ Pi2.Complete.Alg.scalarBytes_length a)
+        (blockHalf ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
+          (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩
+          ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩ mu).toList 0
+      have hl : (blockHalf ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
+          (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩
+          ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩ mu).toList.length = 16 := by
+        simp [blockHalf, hr5]
+      rw [hl] at h2
+      refine chanCost_bind (pmid := 0 + 24 * 16) h2 fun _ ↦ ?_
+      refine chanCost_bind (pmid := 0) (chanCost_sampleWith _) fun _ ↦ ?_
+      exact chanCost_pure _ le_rfl
+    exact chanCost_mono h le_rfl (by simp [LeanPcs.VCalls.blocks, tailCalls])
+
 /-! ## The public reads -/
 
 theorem length_flatMap_range_le {β : Type} (f : ℕ → List β) {c : ℕ} (h : ∀ i, (f i).length ≤ c) :
@@ -216,7 +265,7 @@ theorem reads_length_le (p : Plan) (w : Array K) : (p.reads w).length ≤ 40 * (
   omega
 
 /-- **The deployments' reads are at most `120` bytes**, given `Deployed`. -/
-theorem readsOf_length (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (b : B0) :
+theorem readsOf_length {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F) (b : B0) :
     (readsOf d b).length ≤ 120 := by
   have h := reads_length_le (planAt d.fold d.pi1Shape programIv b.1.pi1) (wOf d b)
   have hr : (adapt (planAt d.fold d.pi1Shape programIv b.1.pi1).layout).reads = List.replicate 3 .hash :=
@@ -227,12 +276,12 @@ theorem readsOf_length (hd : Deployed .values) {d : Spec.Recursion.Deployment} (
 /-! ## The verifier's calls -/
 
 /-- **π2's verifier on a claim of π2's form makes at most `2^6` calls**, given `Deployed`. -/
-theorem verify_cost (hd : Deployed .values) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments .values) (st : Setup)
+theorem verify_cost {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F) (st : Setup)
     {claim stream : Bytes} (hc : claim.length = claimBytesLen) :
     ((instanceAt d st).verifyWith Rpm.queryPermutation claim stream).QueryCostAtMost Rpm.permutationCallCost
       (2 ^ 6) := by
   have hreads : (instanceAt d st).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd st.pi1
-  have hs : Pi2.Sound.Shaped .values (instanceAt d st) :=
+  have hs : Pi2.Sound.Shaped F (instanceAt d st) :=
     ⟨hreads, hd.fold d hdd st.pi1, hd.logRow d hdd st.pi1⟩
   have e := Pi2.Sound.reduceOf_eq hs (claim ++ stream)
   have ht : (claim ++ stream).take claimBytesLen = claim := by rw [← hc, List.take_left]
