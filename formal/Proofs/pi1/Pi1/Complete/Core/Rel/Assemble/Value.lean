@@ -22,17 +22,6 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Cod
   Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.QuotHonest
 open Base.Novel (nov)
 
-/-- **A quotient that holds and fits has no coefficient from its count on.** -/
-theorem zero_of_fits {q : Quot} (hh : q.holds = true) (hf : q.fits = true) :
-    ∀ a, q.count ≤ a → q.novel.getD a 0 = 0 := by
-  intro a ha
-  unfold Quot.fits at hf
-  rw [hh] at hf
-  simp only [↓reduceIte, List.all_eq_true, List.mem_range', beq_iff_eq] at hf
-  by_cases hs : a < q.novel.size
-  · exact hf a ⟨a - q.count, by omega, by omega⟩
-  · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]; rfl
-
 /-- The constraint count at a deployed shape's sizes. -/
 theorem constraintCount_deployed {s shape : Shape} (hs : shape ∈ Security.Pi1.shapes)
     (hh : s.heights = shape.heights) (hlm : s.logMemory = shape.logMemory) :
@@ -69,7 +58,6 @@ theorem constraintValue_eq {publicInput : Bytes} (hF : TraceFacts trace program 
     simp only [c2At, c2Data, c2ConstraintChunks]
   obtain ⟨hdesc, hcover, hle⟩ := chunks_spec (c2Constraint trace (qflockOf trace) gamma).count
   have hsum := sum_chunks_le (c2Constraint trace (qflockOf trace) gamma).count
-  have hzero := zero_of_fits hholds hfits
   have hcv : trace.shape.logMemory ≤ trace.shape.constraintVars :=
     Base.le_foldl_max trace.shape.heights trace.shape.logMemory
   have hn : ∀ e ∈ chunks (c2Constraint trace (qflockOf trace) gamma).count,
@@ -117,7 +105,7 @@ theorem constraintValue_eq {publicInput : Bytes} (hF : TraceFacts trace program 
   generalize chunks (c2Constraint trace (qflockOf trace) gamma).count = cs at hdesc hn hN hs36 hcover hread ⊢
   rw [quotientTerms_eval' (hst trace program (c2At trace program c beta gamma heap)) .constraintQuotient
     cs t 1 (fun a ↦ (c2Constraint trace (qflockOf trace) gamma).novel.getD a 0) hdesc hn hN hs36
-    (fun a ha ↦ hzero a (hcover.trans ha)) hread, one_mul]
+    (fun _ ha ↦ QuotHonest.getD_zero_of_fits hholds hfits (hcover.trans ha)) hread, one_mul]
 
 end Value
 

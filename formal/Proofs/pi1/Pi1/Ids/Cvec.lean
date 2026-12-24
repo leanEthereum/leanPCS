@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import Pi1.Basic
 public import Pi1.Ids.Functionals
 public import Pi1.Ids.MainTree
 public import Pi1.Ids.BusRel
@@ -75,14 +76,14 @@ theorem cubeEq_bits {n i j : ℕ} (hi : i < 2 ^ n) (hj : j < 2 ^ n) :
 theorem c1Columns_qflock_filter {S : Shape} (hs : S ∈ Security.Pi1.shapes) :
     (c1Columns S).filter (fun x ↦ x.1 == Column.qflock) =
       [(.qflock, S.heights.getD opSha3 0 + qflockRowBits, false)] := by
-  rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl <;> decide +kernel
+  rcases Pi1.shape_cases hs with rfl | rfl <;> decide +kernel
 
 /-- **`q_flock`'s word `slot` at `y(ω_x)`** is its word `slot + 2^11 x`. -/
 theorem slotP_eval {S : Shape} (hs : S ∈ Security.Pi1.shapes) (c : Stk) {slot x : ℕ} (hslot : slot < 2 ^ 11)
     (hx : x < 2 ^ S.heights.getD opSha3 0) :
     (slotP S c slot).eval (pointE x) = ofK (c (qfOff S + (slot + 2 ^ 11 * x))) := by
   have hκ : S.heights.getD opSha3 0 ≤ 21 := by
-    rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl <;> decide
+    rcases Pi1.shape_cases hs with rfl | rfl <;> decide
   have hq : qflockRowBits = 11 := rfl
   obtain ⟨off, hl, hin⟩ := limbs_single _ _ _ (c1Columns_qflock_filter hs)
   rw [hq] at hl hin
@@ -149,13 +150,6 @@ theorem c1P_memory_eval {k x : ℕ} (hk : k < 4) (hx : x < 2 ^ S.logMemory) :
   c1P_eval c ((c1Single_of hs).2.2.1 k hk) ((smallShape_of hs).2.1.trans (by norm_num)) hx
 
 end Cols
-
-theorem height_le_rW (S : Shape) (o : ℕ) : S.heights.getD o 0 ≤ S.constraintVars := by
-  unfold Shape.constraintVars
-  rw [List.getD_eq_getElem?_getD]
-  cases h : S.heights[o]? with
-  | none => exact Nat.zero_le _
-  | some v => exact (List.foldl_max_ge _ _).2 v (List.mem_of_getElem? h)
 
 theorem logMemory_le_rW (S : Shape) : S.logMemory ≤ S.constraintVars := (List.foldl_max_ge _ _).1
 
@@ -329,7 +323,7 @@ theorem rowConstraints_of (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (s : 
         ∀ x < 2 ^ D.shape.heights.getD o 0, W.eval (pointE x) = 0 := by
     intro o ho W hW x hx
     have hx' : x < 2 ^ D.shape.constraintVars :=
-      lt_of_lt_of_le hx (Nat.pow_le_pow_right (by norm_num) (height_le_rW D.shape o))
+      lt_of_lt_of_le hx (Nat.pow_le_pow_right (by norm_num) (height_le_constraintVars D.shape o))
     have := hzero _ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, tables_mem ho, hW⟩)) x hx'
     rwa [Polynomial.eval_mul, liftP_eval hx (hx32 x hx'), one_mul] at this
   refine ⟨fun x hx ↦ ?_, fun o ho x hx ↦ ?_, fun x hx l ↦ ?_, fun k hk ↦ ?_⟩

@@ -29,11 +29,6 @@ open Base.Novel (nov)
 
 /-! ## The tables -/
 
-theorem tables_getD {table : Spec.KeccakVm.Table} (h : table ∈ Spec.KeccakVm.tables) :
-    Spec.KeccakVm.tables.getD table.opcode default = table := by
-  simp only [Spec.KeccakVm.tables, List.mem_cons, List.mem_nil_iff, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-
 theorem opcode_lt {table : Spec.KeccakVm.Table} (h : table ∈ Spec.KeccakVm.tables) :
     table.opcode < Spec.KeccakVm.nTables := by
   simp only [Spec.KeccakVm.tables, List.mem_cons, List.mem_nil_iff, or_false] at h
@@ -255,7 +250,7 @@ theorem copy_row {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput 
 
 theorem table_columns_of {table : Spec.KeccakVm.Table} (ht : table ∈ Spec.KeccakVm.tables) (t : ℕ)
     (hop : table.opcode = t) : table = Spec.KeccakVm.tables.getD t default := by
-  rw [← hop, tables_getD ht]
+  rw [← hop, Pi1.Ids.tables_getD_opcode ht]
 
 theorem pow_pred_eq (r : ℕ) : r * 2 ^ (r - 1) = r * (2 ^ r / 2) := by
   rcases r with _ | r
@@ -282,7 +277,7 @@ theorem honest_part_exact {trace : Trace} {program : Spec.KeccakVm.Program} {pub
         (invOfT trace table.opcode) (qflockOf trace)).fits = true := by
   have hpt : (partOf trace.shape gamma table p).t = table.opcode := partOf_t _ _ _ _
   have hpr : (partOf trace.shape gamma table p).r = trace.shape.heights.getD table.opcode 0 := partOf_r _ _ _ _
-  have htab := tables_getD ht
+  have htab := Pi1.Ids.tables_getD_opcode ht
   have hlt := opcode_lt ht
   have hsm := hsmall _ hlt
   have hwidth := hF.table_width _ hlt

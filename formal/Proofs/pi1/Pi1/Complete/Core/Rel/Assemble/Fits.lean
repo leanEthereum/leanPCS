@@ -1,6 +1,7 @@
 -- New here: every quotient `c2Of` makes fits, at a deployed shape (completeness).
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.Assemble.Heap
 public import Pi1.Complete.Core.Rel.Quot
 public import Pi1.Complete.Core.Rel.QuotHonest
@@ -20,12 +21,6 @@ namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
 open Pi1.Complete.Core.HeapProof Pi1.Complete.Core.Quot Pi1.Complete.Core.QuotHonest
-
-/-- The heap's layout reads only the sizes and the heights. -/
-theorem heap_congr {s s' : Shape} (hh : s.heights = s'.heights) (hlm : s.logMemory = s'.logMemory)
-    (hlb : s.logBytecode = s'.logBytecode) : s.heap = s'.heap := by
-  unfold Shape.heap
-  rw [hh, hlm, hlb]
 
 /-- `2^(r − 1) < v` for `r = ⌈log₂ v⌉ ≥ 1`. -/
 theorem two_pow_pred_lt {v : Nat} (h : 1 ≤ log2Ceil v) : 2 ^ (log2Ceil v - 1) < v := by
@@ -86,7 +81,7 @@ theorem fits_of {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput :
     {heap : Array E} (hH : HeapFacts trace program (eqTableE alphas) beta heap) :
     c2Fits trace program (qflockOf trace) alphas beta gamma heap = true := by
   obtain ⟨shape, hs, hsh, hslm, hslb⟩ := hD
-  have heq := heap_congr hsh hslm hslb
+  have heq := heap_congr hslm hslb hsh
   obtain ⟨hh2, hh30, hblk⟩ := deployed_heap hs
   rw [← heq] at hh2 hh30 hblk
   unfold c2Fits

@@ -200,6 +200,7 @@ theorem rc_foldl (P Q : Nat → Bool) (a e : Nat → E) :
 theorem neededOffsets_eq : Keccak.neededOffsets = (List.range 64).filter KeccakFlock.Terminal.needed := by
   decide +kernel
 
+/-- `Keccak.source` and the terminal's `source` agree below `25`. -/
 theorem source_eq : ∀ i < 25, Keccak.source.getD i default = KeccakFlock.Terminal.source.getD i (0, 0) := by
   decide +kernel
 
@@ -215,10 +216,6 @@ theorem rcBits_eq : ∀ z < 64, (List.range Keccak.rounds).filter (fun j ↦ dec
 theorem rcBits_eq' {z : Nat} (hz : z < 64) :
     (List.range 24).filter (fun j ↦ decide (Keccak.rc j >>> z.toUInt64 &&& 1 = 1)) =
       (List.range 24).filter fun j ↦ KeccakFlock.Terminal.rcBitR j z := rcBits_eq z hz
-
-/-- `Keccak.source` and the terminal's `source` agree below `25`. -/
-theorem source_eq' {i : Nat} (hi : i < 25) :
-    Keccak.source.getD i default = KeccakFlock.Terminal.source.getD i (0, 0) := source_eq i hi
 
 /-- Every source lane is below `25`. -/
 theorem source_fst_lt (i : Nat) : (KeccakFlock.Terminal.source.getD i (0, 0)).1 < 25 := by

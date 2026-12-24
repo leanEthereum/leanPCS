@@ -186,10 +186,6 @@ theorem ev_c1w (col : Column) (hc : col.commitment = .c1) (hcol : ∀ j, col ≠
   ev_c1 H col hc hcol _ hp digitP (by rw [wtake_length _ _ hk]; exact hv) fun l hl ↦ by
     rw [wtake_getD _ _ hk (by omega)]
 
-omit H in
-theorem mem_main {r : Relation E} (h : r ∈ (mOf D s ch t vals).relations) : r ∈ relsAt D s ch fd t vals :=
-  mem_relsAt_of_main D s ch fd t vals h
-
 theorem holds1 {col : Column} {p : List E} {v : E} (hm : (⟨[term col p 1], v⟩ : Relation E) ∈ relsAt D s ch fd t vals) :
     evAt D s c1 ch fd c2 t vals col p = v := by
   have := H.of hm col.commitment (by simp [term])
@@ -200,7 +196,7 @@ theorem mem_eval (hS : MainShape D.shape) :
     (restOf vals).getD 0 0 = (c1P D.shape c1 (.memory 3)).eval t ∧
       (mOf D s ch t vals).memoryPull =
         (memPullP D.shape c1 (setupStk D) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)).eval t := by
-  have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun r h ↦ mem_main h
+  have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun _ ↦ mem_relsAt_of_main
   rw [mOf_relations] at hm
   have r1 := hm _ (by simp : (⟨[term (.memory 3) ((wOf D.shape t).take D.shape.logMemory) 1],
     (restOf vals).getD 0 0⟩ : Relation E) ∈ _)
@@ -234,7 +230,7 @@ theorem mem_eval (hS : MainShape D.shape) :
   rw [mOf_memoryPull]
   simp only [memPullP, show List.range 3 = [0, 1, 2] from rfl, List.map_cons, List.map_nil, List.sum_cons,
     List.sum_nil, add_zero, Polynomial.eval_add, Polynomial.eval_mul, eval_C]
-  simp only [bangE] at h3
+  simp only [list_getElem!_eq_getD] at h3
   grind
 
 /-- **The bytecode's relations at `t`**: its final counts, and its pull's value `P_bc(t)`. -/
@@ -242,7 +238,7 @@ theorem bc_eval (hS : MainShape D.shape) :
     (restOf vals).getD 3 0 = (c1P D.shape c1 .bytecodeFinal).eval t ∧
       (mOf D s ch t vals).bytecodePull =
         (bcPullP D.shape c1 (setupStk D) (squaresE (ch.getD 0 0) 4) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)).eval t := by
-  have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun r h ↦ mem_main h
+  have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun _ ↦ mem_relsAt_of_main
   rw [mOf_relations] at hm
   have r4 := hm _ (by simp : (⟨[term .bytecodeFinal ((wOf D.shape t).take D.shape.logBytecode) 1],
     (restOf vals).getD 3 0⟩ : Relation E) ∈ _)
@@ -271,7 +267,7 @@ theorem bc_eval (hS : MainShape D.shape) :
   refine ⟨h4.symm, ?_⟩
   rw [mOf_bytecodePull]
   simp only [bcPullP, Polynomial.eval_add, Polynomial.eval_mul, eval_C]
-  simp only [bangE] at h5
+  simp only [list_getElem!_eq_getD] at h5
   grind
 
 omit H in
@@ -285,7 +281,7 @@ theorem active_eval (hS : MainShape D.shape) (hfit : CountsFit D.shape s.2) (o :
   have ho' : o < ((countBitsE D.shape.heights s.2).zip D.shape.heights).length := by
     simp [hl, hS.h6]; omega
   unfold activeOf
-  rw [bangE, List.getD_eq_getElem _ _ (by simpa using ho'), List.getElem_map, List.getElem_zip,
+  rw [list_getElem!_eq_getD, List.getD_eq_getElem _ _ (by simpa using ho'), List.getElem_map, List.getElem_zip,
     List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ (by rw [hS.h6]; omega)]
   unfold activeVanishingFromBitsE zActP
   dsimp only
@@ -293,11 +289,11 @@ theorem active_eval (hS : MainShape D.shape) (hfit : CountsFit D.shape s.2) (o :
   have hr' : D.shape.heights[o]'(by rw [hS.h6]; omega) < nD D.shape := by
     rwa [List.getD_eq_getElem _ _ (by rw [hS.h6]; omega)] at hr
   congr 1
-  · rw [bangE, bangE (wOf D.shape t), wOf_getD _ _ hr']
+  · rw [list_getElem!_eq_getD, list_getElem!_eq_getD (wOf D.shape t), wOf_getD _ _ hr']
     simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
   · refine Finset.prod_congr rfl fun b hb ↦ ?_
     have := Finset.mem_range.mp hb
-    rw [bangE, bangE (wOf D.shape t), wOf_getD _ _ (show b < nD D.shape by omega)]
+    rw [list_getElem!_eq_getD, list_getElem!_eq_getD (wOf D.shape t), wOf_getD _ _ (show b < nD D.shape by omega)]
     simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one, Nat.cast_one]
 
 /-- **A table's part at `t`**: its pull and push products are the polynomials' at `t`. -/
@@ -309,7 +305,7 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
       (ch.getD 1 0) fun c ↦ c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t ∧
     ∀ c ∈ sentColumns (tables.getD o default), (((mOf D s ch t vals).parts.toArray[o]!).sent.getD c none).getD default =
       (c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t := by
-  have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun r h ↦ mem_main h
+  have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun _ ↦ mem_relsAt_of_main
   rw [mOf_relations] at hm
   obtain ⟨-, -, -, h4⟩ := mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
     tables (#[], #[]) vals hlen
@@ -374,14 +370,14 @@ theorem blockP_eval (hS : MainShape D.shape) (hH : HeapOK D.shape) (hfit : Count
     simp only [blockPPCS, hwr] at hb
     rw [mOf_memoryPush, ← mOf_memoryPull D s ch t vals, mp, m3] at hb
     simp only [blockP, hW, Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
-    simp only [bangE] at hb
+    simp only [list_getElem!_eq_getD] at hb
     grind
   | bytecode =>
     obtain ⟨b3, bp⟩ := bc_eval H hS
     simp only [blockPPCS, hwr] at hb
     rw [mOf_bytecodePush, ← mOf_bytecodePull D s ch t vals, bp, b3] at hb
     simp only [blockP, hW, Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
-    simp only [bangE] at hb
+    simp only [list_getElem!_eq_getD] at hb
     grind
   | table o =>
     have ho : o < 6 := by simpa [tableIdxOK] using hS.blocks _ hbm

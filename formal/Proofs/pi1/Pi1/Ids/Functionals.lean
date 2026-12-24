@@ -28,7 +28,7 @@ def FunctionalsCorrect (r : ℕ) : Prop :=
 
 theorem functionalsCorrect_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) :
     FunctionalsCorrect (S.heights.getD opSha3 0) := by
-  rcases Pi1.Sound.Inst.shape_cases hs with rfl | rfl
+  rcases Pi1.shape_cases hs with rfl | rfl
   · show FunctionalsCorrect 15
     exact ⟨size_coordinateFunctionals 15, by rw [cf15_eq]; exact cfCheck15⟩
   · show FunctionalsCorrect 11

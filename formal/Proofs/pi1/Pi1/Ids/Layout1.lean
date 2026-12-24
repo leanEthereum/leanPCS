@@ -2,6 +2,7 @@
 -- (`crates/leanvm/univariate/src/stacks.rs`, `StackLayout::new`).
 module
 
+public import Pi1.Basic
 public import Pi1.Ids.HeapRead
 
 @[expose] public section
@@ -49,14 +50,6 @@ theorem flatMap_ite_filter {α β : Type} (p : α → Bool) (g : α → List β)
     cases hx : p x
     · simp [flatMap_ite_filter p g xs]
     · simp [flatMap_ite_filter p g xs]
-
-theorem le_pow_log2Ceil' (n : ℕ) : n ≤ 2 ^ log2Ceil n := by
-  unfold log2Ceil
-  split_ifs with h
-  · simp; omega
-  · have := Nat.lt_log2_self (n := n - 1)
-    rw [pow_succ]
-    omega
 
 /-- **A column listed once is one limb, inside the stack.** -/
 theorem limbs_single (columns : List (Column × ℕ × Bool)) (col : Column) (v : ℕ)
@@ -123,7 +116,7 @@ theorem limbs_single (columns : List (Column × ℕ × Bool)) (col : Column) (v 
       dsimp only
       have hv' : b.2.2.1 = v := by rw [hb']
       rw [hv'] at hm
-      refine le_trans hm (le_trans (le_trans (le_max_left _ 2) (le_pow_log2Ceil' _)) ?_)
+      refine le_trans hm (le_trans (le_trans (le_max_left _ 2) (le_pow_log2Ceil _)) ?_)
       exact Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
 
 /-- **A column not listed has no limbs.** -/

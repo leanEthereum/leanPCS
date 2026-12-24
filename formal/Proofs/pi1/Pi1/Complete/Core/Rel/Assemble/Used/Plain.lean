@@ -110,7 +110,7 @@ variable {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
 /-- The digit `w_r` the verifier takes. -/
 theorem digit_r (t : E) {r : ℕ} (hr : r < tDigits trace.shape) :
     (digitsAt trace.shape t)[r]! = QuotientSecurity.sq^[r] t := by
-  rw [list_getElem!_eq, C1.digitsAt_eq_digitsE]
+  rw [list_getElem!_eq_getD, C1.digitsAt_eq_digitsE]
   exact getD_digitsE t hr
 
 /-- The deployed facts a used block's relation takes. -/

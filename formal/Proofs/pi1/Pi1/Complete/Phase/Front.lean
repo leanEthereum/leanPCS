@@ -1,6 +1,7 @@
 -- New here: the honest writer before C2's commitment: C2's shape and the writer's calls.
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Phase.Flock
 public import Pi1.Complete.Shapes
 public import Pi1.Sound.Link.Shapes
@@ -65,16 +66,6 @@ theorem c2Of_chunks {trace : Trace} {program : Spec.KeccakVm.Program} {z : Array
   unfold leafCount
   rcases hb : block.leaves with _ | _ | t | _ <;>
     simp [memoryLeafQuotient, bytecodeLeafQuotient, tableLeafQuotient, prefixQuotient, quotientOn]
-
-theorem heap_congr {s t : Shape} (h1 : s.logMemory = t.logMemory) (h2 : s.logBytecode = t.logBytecode)
-    (h3 : s.heights = t.heights) : s.heap = t.heap := by
-  unfold Shape.heap
-  rw [h1, h2, h3]
-
-theorem constraintCount_congr {s t : Shape} (h1 : s.logMemory = t.logMemory) (h3 : s.heights = t.heights) :
-    constraintCount s = constraintCount t := by
-  unfold constraintCount
-  rw [h1, h3]
 
 theorem proverLeafChunks_congr {s t : Shape} (h1 : s.logMemory = t.logMemory) (h2 : s.logBytecode = t.logBytecode)
     (h3 : s.heights = t.heights) : proverLeafChunks s = proverLeafChunks t := by
@@ -160,11 +151,6 @@ theorem front_c2Valid (shape : Shape) (hs : shape ∈ shapes) (program : Spec.Ke
 theorem heights_sha3_le (shape : Shape) (hs : shape ∈ shapes) : shape.heights.getD KeccakVm.opSha3 0 ≤ 15 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> decide
-
-/-- A deployed shape has `6` heights. -/
-theorem heights_length (shape : Shape) (hs : shape ∈ shapes) : shape.heights.length = 6 := by
-  simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl <;> rfl
 
 /-- **The writer before `C2`'s commitment**: the row counts, `C1`'s root and answer, the bus's draw, Flock. -/
 theorem wcost_front (shape : Shape) (program : Spec.KeccakVm.Program) (trace : Trace) (z : Array K)

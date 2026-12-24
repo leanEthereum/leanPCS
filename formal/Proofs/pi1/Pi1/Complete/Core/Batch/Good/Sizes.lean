@@ -1,6 +1,7 @@
 -- New here: the prover's three stacks have their layouts' sizes.
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Batch.Weights
 public import Pi1.Complete.TraceShape
 public import Pi1.Sound.Link.Shapes
@@ -33,16 +34,6 @@ def proverStacks {s1 sf : LeanPcs.Shape} (c1 : LeanPcs.Prover.Committed s1) (f :
 
 /-! ## The layouts depend on the sizes and heights only -/
 
-/-- The heap depends only on the memory and bytecode sizes and the heights. -/
-theorem heap_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h2 : s.logBytecode = s'.logBytecode)
-    (h3 : s.heights = s'.heights) : s.heap = s'.heap := by
-  unfold Shape.heap; rw [h1, h2, h3]
-
-/-- `constraintCount` depends only on the memory size and the heights. -/
-theorem constraintCount_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h3 : s.heights = s'.heights) :
-    constraintCount s = constraintCount s' := by
-  unfold constraintCount; rw [h1, h3]
-
 /-- **π1's layouts** depend on a shape's memory and bytecode sizes and heights only. -/
 theorem layoutsOf_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h2 : s.logBytecode = s'.logBytecode)
     (h3 : s.heights = s'.heights) : layoutsOf s = layoutsOf s' := by
@@ -61,11 +52,6 @@ def leafCountOf (b : Block) : ℕ :=
   | .bytecode => 2 ^ b.r - 1
   | .table t => tableLeafCount (Spec.KeccakVm.tables.getD t default) b.r
   | .unused => 0
-
-theorem foldl_set_size {α : Type} (f : α → ℕ) (g : α → K) :
-    ∀ (l : List α) (w : Array K), (l.foldl (fun w k ↦ w.set! (f k) (g k)) w).size = w.size
-  | [], _ => rfl
-  | k :: l, w => by rw [List.foldl_cons, foldl_set_size f g l]; simp
 
 theorem memoryLeafQuotient_count (lm : ℕ) (memory : List (Array K)) (address : Array K) (rNovel : Array E)
     (weights : Array E) (beta : E) (count : ℕ) :
@@ -86,21 +72,6 @@ theorem foldl_size {α : Type} (l : List α) (step : Array K → α → Array K)
   induction l generalizing w with
   | nil => rfl
   | cons a l ih => rw [List.foldl_cons, ih, h]
-
-theorem placeLimb_size (layout : StackLayout) (column : Column) (limb : ℕ) (novel w : Array K) :
-    (placeLimb layout column limb novel w).size = w.size := by
-  unfold placeLimb
-  split
-  · rfl
-  · exact foldl_set_size _ _ _ _
-
-theorem placeE_size (layout : StackLayout) (column : Column) (novel : Array E) (w : Array K) :
-    (placeE layout column novel w).size = w.size := by
-  unfold placeE
-  generalize (limbArrays novel).zipIdx = l
-  induction l generalizing w with
-  | nil => rfl
-  | cons a l ih => rw [List.foldl_cons, ih, placeLimb_size]
 
 /-- **`c2Of`'s `C2`**: the constraint quotient's chunks the verifier's, each used block's leaf chunks, its words
 `2^vars` of its layout. -/
@@ -125,7 +96,7 @@ theorem c2Of_spec {trace : Trace} {program : Spec.KeccakVm.Program} {z : Array K
     · rw [bytecodeLeafQuotient_count]
     · rw [tableLeafQuotient_count]
     · rfl
-  · simp only [foldl_size, placeE_size, Array.size_replicate, implies_true]
+  · simp only [foldl_size, size_placeE, Array.size_replicate, implies_true]
 
 /-- A used block's leaf chunks are the verifier's when its memory or bytecode block has at least one variable. -/
 theorem leafChunks_eq (L : List (Block × ℕ))

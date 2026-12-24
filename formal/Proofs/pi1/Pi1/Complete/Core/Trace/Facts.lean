@@ -1,6 +1,7 @@
 -- New here: the honest trace's facts (`TraceFacts`), but the copies and the bus.
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Trace.Some
 public import Pi1.Complete.Core.Trace.Inv
 public import Pi1.Complete.Core.Trace.Place
@@ -19,14 +20,6 @@ counters (padding rows included), `JUMP`'s constraints, the public input and the
 namespace Pi1.Complete.Core.Trace
 
 open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
-
-/-- `v ≤ 2 ^ log2Ceil v`. -/
-theorem le_two_pow_log2Ceil (v : ℕ) : v ≤ 2 ^ log2Ceil v := by
-  unfold log2Ceil
-  split_ifs with h
-  · simp; omega
-  · have := Nat.lt_log2_self (n := v - 1)
-    omega
 
 /-- `SHA3`'s copies (`TraceFacts.copies`). -/
 def Copies (trace : Trace) : Prop :=
@@ -119,7 +112,7 @@ theorem traceFacts_of (hv : KvHolds program publicInput witness) (hfit : Fits sh
     rw [← heights_of_fits hfit, ← hc, List.map_map, List.getD_eq_getElem _ _ (by simpa using ht')]
     simp [Array.getD, ht']
   have hrowsle : ∀ t < nTables, (sf.rows.getD t #[]).size ≤ 2 ^ shape.heights.getD t 0 := by
-    intro t ht; rw [hsizeT t ht]; exact le_two_pow_log2Ceil _
+    intro t ht; rw [hsizeT t ht]; exact le_pow_log2Ceil _
   have htable : ∀ t < nTables, (traceOfState shape program publicInput witness sf).tables.getD t #[] =
       placeTable t (shape.heights.getD t 0) (sf.rows.getD t #[]) := by
     intro t ht

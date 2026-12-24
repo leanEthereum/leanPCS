@@ -169,7 +169,7 @@ theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b
     simp only [hw8] at h0
     rw [leaf_form] at h0
     set n := (countsNat s).getD t 0 with hn
-    have hS6 : D.shape.heights.length = 6 := Pi1.Sound.Inst.heights_length hs
+    have hS6 : D.shape.heights.length = 6 := Pi1.heights_length hs
     have htl : t < s.2.length := by rw [hfit.1, hS6]; exact ht
     obtain ⟨n', hn', hn32, he⟩ := hfit.2 t htl
     have hnn : n = n' := by

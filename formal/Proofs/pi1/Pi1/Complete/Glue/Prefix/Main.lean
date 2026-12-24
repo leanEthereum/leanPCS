@@ -90,7 +90,7 @@ theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploy
     rw [commit_words s.hf]; exact setupWords_toArray hlm.symm hlb.symm
   have hcounts : countsRead s.trace.shape.tableRows = countsE s.trace.shape := countsRead_eq hrows32
   unfold Stages.out honestOut Stages.rels honestRels honestRelations relationsWith digitsAt outE
-  simp only [hc1, hf, hcounts, hpi, busSquares_four, getElem!_eq_getD, hkey.heights, hkey.heap, hkey.constraintVars,
+  simp only [hc1, hf, hcounts, hpi, busSquares_four, list_getElem!_eq_getD, hkey.heights, hkey.heap, hkey.constraintVars,
     hkey.mainRelsE, hkey.heapRelationsE]
   simp only [CombinedOut.mk.injEq, Array.size_push, List.length_append, Array.toList_push, List.length_singleton,
     true_and, ringRelation, ringMapOf]
@@ -217,7 +217,7 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.V
   dsimp only
   rw [hA]
   dsimp only
-  rw [getElem!_eq_getD, show keccakR1csLogSize + deployment.shape.heights.getD opSha3 0 =
+  rw [list_getElem!_eq_getD, show keccakR1csLogSize + deployment.shape.heights.getD opSha3 0 =
     keccakR1csLogSize + s.trace.shape.heights.getD opSha3 0 by rw [hheights], runC_bind, hver, pure_bind]
   dsimp only
   rw [runC_bind, runC_nextRoot_R g hwF (Pi1.Bytes.length_digestBytes _), pure_bind]
