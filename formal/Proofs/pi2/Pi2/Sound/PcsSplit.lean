@@ -10,9 +10,10 @@ public import LeanPcs.Sound.PcsExtractor
 /-!
 # leanPCS's break, split
 
-A leanPCS break (`PcsBreak`) is an accepted frame with an opening whose claim is not extracted (`OpeningsBroken`) or
-a setup whose honest words are not extracted (`SetupNotExtracted`) (`pcsBreak_imp`): π2's declared claims are among
-the openings, leanPCS's claims (`claimBytesOf_eq`) of their stacks' variables (`verifyCore_facts`).
+A leanPCS break (`PcsBreak`) is an accepted frame with one of its last three openings (π2's own claims) whose claim
+is not extracted (`OpeningsBroken`) or a setup whose honest words are not extracted (`SetupNotExtracted`)
+(`pcsBreak_imp`): π2's three declared claims are the last three openings, leanPCS's claims (`claimBytesOf_eq`) of
+their stacks' variables (`verifyCore_facts`).
 -/
 
 @[expose] public section
@@ -61,9 +62,10 @@ theorem verifyCore_facts {fold : Fold} {spec : VerifierSpec} (hn : spec.logN = f
     · rw [hqr, HF.qRoot, List.length_append, length_slice (by omega) (by omega),
         length_slice (by omega) (by omega)]
 
-/-- An accepted frame with an opening whose claim leanPCS's extractor does not extract. -/
+/-- An accepted frame with one of its last three openings whose claim leanPCS's extractor does not extract. -/
 def OpeningsBroken (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
-  o.coarse.accepted d = true ∧ ∃ op ∈ o.attempt.openings, ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor o.log op.1
+  o.coarse.accepted d = true ∧ ∃ op ∈ o.attempt.openings.drop (o.attempt.openings.length - 3),
+    ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor o.log op.1
 
 /-- The setup's honest words are not what leanPCS's extractor reads under its commitment. -/
 def SetupNotExtracted (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
@@ -83,12 +85,6 @@ theorem pcsBreak_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : 
   by_contra hno
   simp only [not_or] at hno
   obtain ⟨hA, hB⟩ := hno
-  have hext : ∀ c ∈ (instanceAt d v.st).claims v.reduced, PcsUse.ClaimExtracted LeanPcs.pcsExtractor o.log c := by
-    intro c hc
-    rw [← hdecl] at hc
-    obtain ⟨op, hop, rfl⟩ := List.mem_map.mp (List.mem_of_mem_drop hc)
-    by_contra hne
-    exact hA ⟨hacc, op, hop, hne⟩
   have hv' := hv
   obtain ⟨hs, -, -, -, -, -, -, hcore, -, -⟩ := hv'
   have hn : (instanceAt d v.st).spec.logN = foldLogN fold := alg.hLogN d hd v.st
@@ -99,6 +95,15 @@ theorem pcsBreak_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : 
           v.reduced.setup,
         claimBytesOf v.reduced.quotientRoot v.reduced.quotientOod v.reduced.quotient] := by
     simp [Instance.claims, alg.hCalls d hd v.st]
+  have hext : ∀ c ∈ (instanceAt d v.st).claims v.reduced, PcsUse.ClaimExtracted LeanPcs.pcsExtractor o.log c := by
+    intro c hc
+    have h3 : ((instanceAt d v.st).claims v.reduced).length = 3 := by rw [hcl]; rfl
+    rw [← hdecl, h3] at hc
+    change c ∈ (o.attempt.openings.map Prod.fst).drop ((o.attempt.openings.map Prod.fst).length - 3) at hc
+    rw [List.length_map, ← List.map_drop] at hc
+    obtain ⟨op, hop, rfl⟩ := List.mem_map.mp hc
+    by_contra hne
+    exact hA ⟨hacc, op, hop, hne⟩
   have hN : (instanceAt d v.st).circuit.logN = foldLogN fold := hn
   have hvW := (valid_fold fold).1
   have hvQ := (valid_fold fold).2

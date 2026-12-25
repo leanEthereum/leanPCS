@@ -31,11 +31,11 @@ theorem one_le_pi2Bound (fold : Fold) {Q : Nat} (hQ : ¬ Q < 2 ^ 149) : 1 ≤ pi
   unfold pi2Bound
   have hr : 1 / 2 ^ 149 ≤ pi2RoundError fold := by cases fold <;> norm_num [pi2RoundError]
   have hA : (2 : Rat) ^ 149 ≤ (Q : Rat) + 2 ^ 42 := by linarith [(by positivity : (0 : Rat) ≤ 2 ^ 42)]
-  have h1 : 1 ≤ ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) :=
+  have h1 : 1 ≤ ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 3 / 2 ^ 160) :=
     calc (1 : Rat) = 2 ^ 149 * (1 / 2 ^ 149) := by norm_num
-      _ ≤ ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) :=
-        mul_le_mul hA (by linarith [(by positivity : (0 : Rat) ≤ 1 / 2 ^ 156)]) (by positivity) (by positivity)
-  have h2 : 0 ≤ ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 314 := by positivity
+      _ ≤ ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 3 / 2 ^ 160) :=
+        mul_le_mul hA (by linarith [(by positivity : (0 : Rat) ≤ 3 / 2 ^ 160)]) (by positivity) (by positivity)
+  have h2 : 0 ≤ ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 315 := by positivity
   linarith
 
 /-- **π2 failing is one of the two events**, on an outcome whose reads are the verifier's. -/
