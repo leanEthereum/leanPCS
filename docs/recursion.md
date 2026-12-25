@@ -256,8 +256,9 @@ The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contrac
 commitments 128, the 8 fold values and `σ(t)` 216; S32 728 B, its 20 values 480); it reverts on another length, on
 value, on lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code:
 10,185 B at 8 signatures, 10,570 at 128, 10,710 at 400 (D8t); 18,934 / 19,039 / 18,934 (S32), under EIP-170. D8t's
-frames are floor-bound, 570 B and 41,480 gas at 8, 128 and 400 signatures alike; S32's 834 B are not: 59,750 gas at 8
-and 400 signatures, 59,974 at 128 (the floor 58,376). On EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`: the
+frames are floor-bound, 570 B and 41,480 gas at 8, 128 and 400 signatures alike; S32's 834 B are not: 59,978 gas at 8
+and 400 signatures, 60,202 at 128 (the floor 58,376; at a PIOP address of 20 nonzero bytes: each zero byte of the claim
+saves 12). On EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`: the
 chain's state kept in place, the message absorbed from calldata), the transcript's SHAKE256 chain takes 1,548 gas of
 execution in S32 and 1,033 in D8t; the statement (three claims written and hashed, the statement's `h40`) about
 5,000.
