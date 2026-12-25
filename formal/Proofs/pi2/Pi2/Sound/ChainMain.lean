@@ -57,7 +57,7 @@ theorem not_bad_of_born' {B : RateBadSet} {T : LeanPcs.PermutationTranscript} (h
 /-! ## Bytes -/
 
 theorem length_stateOfA (a : RateAns) : (stateOfA a).length = Spec.Pi1.stateBytes := by
-  simp [stateOfA, length_rateOf]
+  simp [stateOfA, length_rateOf, Spec.Pi1.stateBytes]
 
 theorem chalAtRate_zero (a : RateAns) : chalAtRate a 0 = Pi1.challengeOf (stateOfA a) := by
   unfold chalAtRate Spec.Pi1.challengeAt Spec.Pi1.challengeOf stateOfA
@@ -317,10 +317,10 @@ theorem not_born_in_setup {L1 : Rpm.Log} {T : LeanPcs.PermutationTranscript} {c1
     rw [pcsEvaluations_eq_map]
     exact List.mem_map.mpr ⟨_, h2, rfl⟩
   rcases hA.2 (capBad_prefix' hpre hc) (n + 1) _ _ hev (by simp) with h81 | h41
-  · simp only [List.length_append, List.length_singleton, hx] at h81
+  · simp only [List.length_append, List.length_singleton, hx, Spec.Pi1.stateBytes] at h81
     exact segLen_ne hj (by omega)
-  · have hm := h41 (by simp [hx])
-    rw [List.take_append_of_le_length (by omega), hxp] at hm
+  · have hm := h41 (by simp [hx, Spec.Pi1.stateBytes])
+    rw [List.take_append_of_le_length (by simp [hx, Spec.Pi1.stateBytes]), hxp] at hm
     exact not_bad_of_born' hf hp (Or.inr (Or.inr ⟨by simp, by simpa using hm⟩))
 
 /-! ## After π1's setup commitment: the words -/
