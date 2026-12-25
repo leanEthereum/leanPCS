@@ -119,7 +119,7 @@ fn render_graph(recorded: &Recorded, def: &str, what: &str) -> String {
     .unwrap();
     writeln!(
         w,
-        "of `E`, {hashes} Keccak-256 calls), {} values required zero, {} ring-weight kernels, {} claims of {} words, a",
+        "of `E`, {hashes} SHAKE256 calls), {} values required zero, {} ring-weight kernels, {} claims of {} words, a",
         graph.zero.len(),
         graph.kernels.len(),
         call_words.len(),

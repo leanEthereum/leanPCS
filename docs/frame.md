@@ -20,9 +20,10 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 - **In contracts** (`evm_link::Item::Statement`, `Ending::Statement`): each claim packed from output words after its
   header word (`"leanPCS-claim" ‖ 0x01 ‖ n`, then root, answer, point, value; a 40-byte root as two words, its first
   32 bytes and a word whose top 8 bytes are its last 8), hashed by the SHAKE256 sponge on EIP-8563's `KECCAKF1600`
-  (`evm_link::sponge`: padded in place, absorbed into one 200-byte state, no capacity byte written) and its 40 bytes
-  copied into its slot of the hash list (after `given` hashes copied from calldata: π1's claims, hashed in π2's
-  circuit), the list hashed after `"leanPCS-statement"`, the state's first 40 bytes returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` (one to
+  (`evm_link::sponge::Sponge`: the tag a constant, the packed claim read from memory into one 200-byte state placed at
+  the claim's slot of the hash list, so its first 40 bytes are the hash; the padding a constant, no capacity byte
+  written), after `given` hashes copied from calldata (π1's claims, hashed in π2's circuit); the list hashed after
+  `"leanPCS-statement"`, the state's first 40 bytes returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` (one to
   six claims, `n` from 1 to 32, given hashes first or alone); `pcs_claim/tests/eip_vectors.rs` reproduces every
   vector of the draft's Test Cases.
 
@@ -55,7 +56,8 @@ the rest at 4 tokens a byte whatever its value: a proof is elided from the signa
 execution, plus `PCS_GAS = 5,000` (EIP-8288's `dependency_proof_gas`, flat a frame); the floor
 `64 · len(data) + 5,000` (EIP-7976); **the larger is paid**. The 21,000 base and the per-transaction and per-frame
 costs are left out. Membership's and Slow-Prover/Low-Gas's frames are floor-bound (their bytes set the price);
-Fast-Prover/High-Gas's pays its standard gas, its statement's SHAKE256 on `KECCAKF1600` past the floor. The figures: `AGENTS.md`,
+Fast-Prover/High-Gas's pays its standard gas, its transcript's and statement's SHAKE256 on `KECCAKF1600` past the
+floor. The figures: `AGENTS.md`,
 "Numbers"; measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
 
 ## 4. Soundness of the frame
@@ -66,9 +68,10 @@ verifier leaves (the contract = the Rust verifier, by tests). If `L ≠ L'`, eit
 length, or a position where `claim_hash` differs) and the outer `h40` collides on two distinct strings (the lists are
 concatenations of 40-byte hashes), or the lists are equal and `claim_hash` collides. `h40` is one SHAKE256 call: with
 Keccak-f[1600] a random permutation, two distinct inputs collide on 320 output bits among `T` permutation calls with
-probability `≤ T² / 2^321` plus the sponge's inner collisions (512-bit capacity, `T² / 2^512`-order); the tags differ
-within the first word, so no input of one use is an input of the other. So off that event (**160.5 bits**, the worst
-case over every number of calls `T` as `−log₂ sup ε/T`; the enshrined target is 160) `L = L'`, and the PIOP's
+probability about `T² / 2^320` (the Lean's `PcsUse.statementCollision_le`: `T·T/2^320` for the outputs, plus the
+sponge's inner collisions, 512-bit capacity, `T² / 2^508`-order); the tags differ within the first word, so no input
+of one use is an input of the other. So off that event (**160.0 bits**, the worst case over every number of calls `T`
+as `−log₂ sup min(1, ε)/T`; the enshrined target is 160) `L = L'`, and the PIOP's
 knowledge soundness applies unchanged. Order matters: a reordered, shortened or extended list is another statement.
 
 For the recursion the contract is given π1's three hashes `H_i` (the transcript's first 120 bytes) and hashes π2's

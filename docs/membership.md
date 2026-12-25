@@ -121,10 +121,10 @@ a value of `E`; a round's bad set times the candidate tables of the roots absorb
 candidates, `s` at most `2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic) and `r` one with both: `2^-152.70` a
 call, `s` the dominant round. The conic is not the limit (`2/|E|` a try): a second conic check would buy nothing. A
 state of the transcript reused costs a 320-bit collision (`2^-319` a pair). Bits here are the worst case over every
-adversary and every number of calls `T`, as `−log₂ sup ε/T` (`T` the game's calls: `Q + 2^30.65`, the index's honest
-opening included): the Lean proves `ksBound` at **128.0 bits**, the frame's `h40` collision (two Keccak-256 calls,
-`T²/2^256`) the limit, and **152.7 bits** without it ([`formal/README.md`](../formal/README.md)). The statement's
-`h40` at 160.5 bits ([`frame.md`](frame.md) §4).
+adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T` (`T` the game's calls: `Q + 2^30.65`, the index's
+honest opening included): the Lean proves `ksBound` at **152.7 bits**, the rounds the limit; the frame's `h40`
+collision (one SHAKE256-320 call, `T²/2^320`) is charged there too ([`formal/README.md`](../formal/README.md)). The
+statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
 
 ## 5. The pole condition (P5z)
 
@@ -289,10 +289,10 @@ deployed prover's degenerate challenges on every call of the game, `17 / 2^128` 
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (5,914 B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
-the message padded in place in memory, each block XORed into a 200-byte sponge buffer and permuted; the chain's
-state, the buffer's first 40 bytes, stays there from one step to the next: 9 permutations a proof). **Input** (346 B,
-no selector): the resolved claim (`32, 64`,
+graph to straight-line code (6,887 B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
+the message read from memory, the first block copied into a 200-byte state, later blocks XORed in, each permuted,
+the padding a constant; the chain's state, the first 40 bytes, stays there from one step to the next: 9 permutations
+a proof; the statement's `h40`s another 20). **Input** (346 B, no selector): the resolved claim (`32, 64`,
 `piop ‖ bytes(12)`, `y`, `root`; 98 B), `W`'s and `T`'s roots (98..178), seven scalars (178..346: `W`'s and `T`'s
 answers, `X, C, S, next_u, next_v`). It reverts on another length, on value, on lengths other than `32, 64`, on a
 nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s, the index's and `T`'s claims.

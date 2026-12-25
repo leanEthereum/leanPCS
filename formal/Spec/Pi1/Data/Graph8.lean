@@ -9,7 +9,7 @@ public import Spec.Pi1.Record
 # π1-rec4's recorded graph at the benchmark's shape (8 signatures) (generated)
 
 `leanvm_univariate::contract::record_verifier_with` with `KECCAK_REC4`: 10324 nodes (9473 additions and products
-of `E`, 53 Keccak-256 calls), 14 values required zero, 1 ring-weight kernels, 3 claims of [27, 27, 27] words, a
+of `E`, 53 SHAKE256 calls), 14 values required zero, 1 ring-weight kernels, 3 claims of [27, 27, 27] words, a
 stream of 8720 bytes. `Spec.Pi1.record` records the same graph.
 -/
 
