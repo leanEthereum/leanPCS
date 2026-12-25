@@ -14,7 +14,7 @@ Pixel 8a (Tensor G3, the SHA3 build) on 2026-12-25 at `zk-with-basic-WHIR` `11e8
 |---|---|---|---|
 | **Membership** | a value is a leaf of a Keccak-256 Merkle tree of depth 32, without revealing which | 386 B | 29,704 |
 | **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (recursion), π2 in D8t's rows of 8 | 570 B | 41,480 |
-| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 834 B | 58,376 |
+| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 834 B | 59,978 |
 
 Fast-Prover/High-Gas is the block fold (`docs/recursion.md` §6: six claims, as Slow-Prover/Low-Gas; the sumcheck fold
 before it had 906 B, 62,984 gas and seven openings to aggregate).

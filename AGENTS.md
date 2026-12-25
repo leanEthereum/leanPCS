@@ -150,7 +150,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
 | PIOP execution (pure context) | 14,656 (the transcript's 9 and the statement's 20 `KECCAKF1600`) | 21,332 (the transcript 1,033, the claims and statement 5,243) | 39,178 (the transcript 1,548, the claims and statement 4,974) |
 | `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 17,256 | 23,932 | 41,778 |
-| Gas, standard / floor, **paid** | 28,048 / **29,704** = 64 · 386 + 5,000 (floor) | 37,680 / **41,480** = 64 · 570 + 5,000 (floor) | **59,750** (standard) / 58,376 |
+| Gas, standard / floor, **paid** | 28,276 / **29,704** = 64 · 386 + 5,000 (floor) | 37,908 / **41,480** = 64 · 570 + 5,000 (floor) | **59,978** (standard) / 58,376 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
 | Contract code (EIP-170: 24,576 B) | 6,887 B | 10,185 B | 18,934 B |
 | Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
@@ -172,12 +172,13 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   [`docs/prover.md`](docs/prover.md)): the trace to the aggregate proof in 4.90 s for Slow-Prover/Low-Gas on the Ryzen,
   against 6.89 s one after the other (−29%).
 - **At 128 and 400 signatures** the frames are the same (570 B; 834 B), and so is Slow-Prover/Low-Gas's paid gas
-  (41,480, floor-bound). Slow-Prover/Low-Gas at 128: PIOP 22,140, standard 38,488, 10,570 B of code (400: 22,434,
-  38,782, 10,710 B); the recursion's prover 3.915 s on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping
+  (41,480, floor-bound). Slow-Prover/Low-Gas at 128: PIOP 22,140, standard 38,716, 10,570 B of code (400: 22,434,
+  39,010, 10,710 B); the recursion's prover 3.915 s on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping
   the codewords, `PIPELINE_FAST=1`), 2.007 s on the EPYC (both before h40's and the transcripts' SHAKE256); the same
   soundness (the Lean's bounds hold at 128 and 8 signatures). Fast-Prover/High-Gas at 128: PIOP 39,402, standard and
-  paid 59,974, 19,039 B of code (400: 39,178, 59,750, 18,934 B). Its paid gas is past its floor (58,376) by 1,374 at
-  8 signatures and 1,598 at 128: the transcript's SHAKE256 chain and the statement's `h40` run on EIP-8563's
+  paid 60,202, 19,039 B of code (400: 39,178, 59,978, 18,934 B). Its paid gas is past its floor (58,376) by 1,602 at
+  8 signatures and 1,826 at 128, and depends on the zero bytes of its claim (12 gas each: the address, the public
+  input): the transcript's SHAKE256 chain and the statement's `h40` run on EIP-8563's
   `KECCAKF1600` (60 gas a permutation, the sponge's words moved and XORed by hand), where Keccak-256 had `KECCAK256`
   (30 + 6 a word).
 - **The openings' sizes** (membership): 470.8 / 434.2 / 531.7 KiB (`W`, the index, `T`).

@@ -502,37 +502,38 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
 /// 2026-12-22 for `h40`'s 32-byte tag (`evm_link::wire::tag32`); the 8-signature vector's pinned 2026-12-22; S32's
 /// 2026-12-23, with the block fold (`docs/recursion.md`); all 2026-12-25 for π1-rec4's wide batch challenges (`docs/pi1.md`),
 /// and again 2026-12-25 for `h40` as SHAKE256-320 (the circuit's claim hashes, the contract's statement on KECCAKF1600)
-/// and for π2v11 (π1's and π2's transcripts on the SHAKE256 chain with a 40-byte state, `docs/pi1.md` §4).
+/// and for π2v11 (π1's and π2's transcripts on the SHAKE256 chain with a 40-byte state, `docs/pi1.md` §4), the PIOP
+/// at an address of 20 nonzero bytes (`evm_link::machine::VERIFIER`).
 #[rustfmt::skip]
 const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
     ("keccak128_rec4", "D8t", [
-        "b028a5652faf66c252193cc1f206fd38d97b50d6bef238b40713b5ff9d6bca7c",
+        "5299a7850afd7799da295214e6af75947fd78df827011a65cdb3b4655117b486",
         "00ba3946e2881bbc46da9c6fcfb66872a4008e412fdbb312bb10f32f183519b6f8e847469228686c",
-        "4110eacb9dd1c82378f8d444d808a7ca81968a6fefdd05658d7fb391acf1f588986316340bfb4681",
-        "b6ed32494499c060e1dbe13031fb7669aae722cf0194d86cc54945c3ac3e353d",
+        "23fb9a025e86cc2ca14cb330b97cd8c5436f506d2789fabe04d68f7905b6c9fdcdf317e6ef91ea53",
+        "4a94f6e38c59dea2d2d09dc660e69a5aa1b86be4f91ba31d4e296bff23dde258",
         "e4fb33dc50bbba5625528b1b9136fa275918b565fd5abfee30b0280634741719",
-    ], (24_740, 38_488, 41_480)),
+    ], (24_740, 38_716, 41_480)),
     ("keccak8_rec4", "D8t", [
-        "c517f454f45379241e3a28825a23b30ce3f5065e06270c21ce60bac79d329d20",
+        "c67ca6d530339c71f71308a69cdb5ea3f02663779c163a39261931fa062655ab",
         "a2beef3bd0e2ed99e97d7843df6173acf8bb2035b31a6280b38b806e0d8bcad802ea00f152631051",
-        "804ea70cd75615f42199652182a4633e21b971462b623ae503de831b0bc4ad601a6eeb8e0fc4c523",
-        "4247ea7a5542e35626389fcfb8e7abe5c7b5287881884b96ee25bca561fb5a4f",
+        "b85adfcdfd4254e56f20aaac2d519401f032a560a278695ae59163b4ef548882569bad00d95279f3",
+        "e3d9d7b9856e03ca93225df16f94ba78a55e4be150d7123699d1f48ee4a6a7c9",
         "8bce34e68762da19192f9c5a8bbb1ba3aacd9993d4e135b6e3b7f95c01084013",
-    ], (23_932, 37_680, 41_480)),
+    ], (23_932, 37_908, 41_480)),
     ("keccak128_rec4", "S32", [
-        "c3dd141e168549856c95d1d0b3b3dddc6152ded76754a083dceeb6ce28f67e4b",
+        "2e54cddb084499c8b00c446653f7b502d8cb971fc1a64debc61303cd9d4e67d0",
         "bec8a70ef8f0d14db3166a30707493dbcb55a2c02b949f5ecafa1f8ad74ebf44ac764a236d70d573",
-        "30825e64241f2f71827916a8632b31383bef416639cb6af86106a2d87356992751568cb1c10b12bd",
-        "f42114d9571c1b1aab6220d309085193847202759eab2a8856acdb72d76547e9",
+        "16f6cca147625ec16ac8513c02777485687a8882b0fb65bbdb30e4165944211af14d71b0bb016708",
+        "6820d15d3e8b364a213d47264f2a205988eb15975a2101b4fb28d73d4b789c41",
         "146a8a35e0b8b61e80dc3dd53a9549066fe39d87462c2767f34892abae2c4946",
-    ], (42_002, 59_974, 59_974)),
+    ], (42_002, 60_202, 60_202)),
     ("keccak8_rec4", "S32", [
-        "b81437e3a247d1bcea88187b85f2233f064a09b45ebd3af7ebcfa69d8ce8e099",
+        "a8bf91c8d19b086c6c4e1fbc495ee0cd9f0bc22746c1177b3f676c2f194671be",
         "f5f82da8a6022b4e3136443053839008a8da9f20e7787251db7f3009f23622f889ce0cb8048e2810",
-        "5b27017ca1022a579f00063ccbcfe0e9e5bf84ebad63a4747f4749f059bf2b95d65e1358855b95c8",
-        "07374648a418bb16f3ab7bafdb56ec9de61e291aeaa5e87af79f03f013eb09ee",
+        "6a11c227b94c725575763fc192f5aed084f0430168943a58e7633bee93c34094e031da47fa64a1e0",
+        "c24f2d4200ad1e75cd6e29918d3ce883d34394080d96aadbff28dc9dda56a957",
         "f34d9e4ce6777978a9e8df8c5249cc1a48644836beeac56b95f668dfb4d255d2",
-    ], (41_778, 59_750, 59_750)),
+    ], (41_778, 59_978, 59_978)),
 ];
 
 /// Positions whose value nothing constrains: spare self-loops no formula reads.
