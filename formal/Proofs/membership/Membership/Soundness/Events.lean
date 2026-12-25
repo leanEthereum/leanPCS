@@ -179,12 +179,12 @@ open Classical in
 /-- **What the PCS layer must bound** on the traced experiment, for leanPCS's extractor `pcsExt`
 (`Security.Membership`'s terms, at `gameCalls Q` calls):
 
-* `frame`: an `h40` collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`): `frameTerm` and half of
-  `modelTerm`;
+* `frame`: an `h40` collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`): `frameTerm` and two fifths
+  of `modelTerm`;
 * `pcs`: leanPCS's extraction of the three claims, the index's extracted words its committed ones
   (`PcsUse.Frame`, `PcsUse.Complete`): `openingsTerm + indexTerm`;
 * `chain`: the challenges miss the deployed bad sets, chosen from the words extracted at the roots absorbed before them
-  (`PcsUse.Fs`, `PcsUse.Stable`): `chainTerm + stateTerm` and half of `modelTerm`.
+  (`PcsUse.Fs`, `PcsUse.Budget`, `PcsUse.Stable`): `chainTerm + stateTerm` and three fifths of `modelTerm`.
 
 Their bounds add up to `Security.Membership.ksBound`. -/
 structure Needs : Prop where
@@ -207,7 +207,7 @@ structure Needs : Prop where
           Security.Membership.chainTerm Q + Security.Membership.stateTerm Q +
             ((((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) /
               2 ^ 512 + ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-              ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)
+              2 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))
 
 end Membership.Soundness
 
