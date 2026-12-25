@@ -32,6 +32,8 @@ set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose.Multi
 
+open Security.Membership (proofCalls)
+
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec LazyCommitted Pick ZSpec chain hashCost_zCost length_of_mem_support_draws liftZ liftZ_liftCoins_bind_cost openCost toModel zCost)
@@ -212,7 +214,7 @@ end Generic
 /-! ## The numbers -/
 
 /-- **`hybW1`'s prover makes at most `2^33` calls**: about `2^32.38`. -/
-theorem maskedBudget_le : maskedBudget ≤ 2 ^ 33 := by
+theorem maskedBudget_le : maskedBudget ≤ proofCalls := by
   unfold maskedBudget afterAlphaBudget
   rw [indexShapeD_eq]
   decide +kernel
@@ -221,7 +223,7 @@ theorem maskedBudget_le : maskedBudget ≤ 2 ^ 33 := by
 
 /-- **`hybW1`'s prover in an environment** makes at most `2^33` calls, for a statement in scope. -/
 theorem maskedA_cost {st : Statement} {w : Witness} (h : InScope st w) :
-    Common.QueryCostAtMost (maskedA st w) envCost (2 ^ 33) := by
+    Common.QueryCostAtMost (maskedA st w) envCost proofCalls := by
   have _ : ZkLayout := wZkLayout
   exact (maskedProverWith_cost hashCost_envOps (fun c ↦ liftE c)
     (fun c f E hf ↦ liftE_liftCoins_bind_cost c f E hf) st w fun index ↦
@@ -229,7 +231,7 @@ theorem maskedA_cost {st : Statement} {w : Witness} (h : InScope st w) :
 
 /-- **`hybW1`'s prover, a refusal read as no proof**, in an environment. -/
 theorem maskedE_cost {st : Statement} {w : Witness} (h : InScope st w) :
-    Common.QueryCostAtMost (maskedE st w) envCost (2 ^ 33) := by
+    Common.QueryCostAtMost (maskedE st w) envCost proofCalls := by
   have _ : ZkLayout := wZkLayout
   unfold maskedE
   rw [map_eq_bind_pure_comp]
@@ -237,7 +239,7 @@ theorem maskedE_cost {st : Statement} {w : Witness} (h : InScope st w) :
 
 /-- **`hybW1`'s prover in the transfer's oracles** makes at most `2^33` calls, for a statement in scope. -/
 theorem maskedZ_cost {st : Statement} {w : Witness} (h : InScope st w) :
-    Common.QueryCostAtMost (maskedZ st w) zCost (2 ^ 33) := by
+    Common.QueryCostAtMost (maskedZ st w) zCost proofCalls := by
   have _ : ZkLayout := wZkLayout
   exact (maskedProverWith_cost hashCost_zCost (fun c ↦ liftZ c) (fun c f E hf ↦ liftZ_liftCoins_bind_cost c f E hf)
     st w fun index ↦ (blocks_label_inScope h index).le).mono maskedBudget_le
@@ -256,7 +258,7 @@ theorem toModel_cost (t : ZSpec.Domain) :
 /-- **`hybW1`'s prover in the model**, a refusal read as no proof, makes at most `2^33` calls of `π`, `π⁻¹`, for a
 statement in scope. -/
 theorem maskedNone_cost {st : Statement} {w : Witness} (h : InScope st w) :
-    (maskedNone st w).QueryCostAtMost Rpm.permutationCallCost (2 ^ 33) := by
+    (maskedNone st w).QueryCostAtMost Rpm.permutationCallCost proofCalls := by
   have _ : ZkLayout := wZkLayout
   unfold maskedNone
   rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_map, toOracleComp_maskedRpm,
@@ -277,13 +279,13 @@ about `2^32.36`. -/
 theorem proveAll_cost' {ε : Type} (err : Completeness.Fail → ε) {st : Statement} (hwf : st.wellFormed = true)
     (cells : Array K) :
     PcsUse.Honest.CostE (Completeness.proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st
-      cells) (2 ^ 33) :=
+      cells) proofCalls :=
   costE_mono (proveAll_cost err hwf cells)
     (((Nat.le_add_left _ _).trans (Nat.le_add_right _ _)).trans honestCalls_le)
 
 /-- **The deployed prover makes at most `2^33` calls of `π`, `π⁻¹`** for a statement in scope. -/
 theorem honestProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
-    (Security.Membership.honestProof st w).QueryCostAtMost Rpm.permutationCallCost (2 ^ 33) := by
+    (Security.Membership.honestProof st w).QueryCostAtMost Rpm.permutationCallCost proofCalls := by
   have hwf : st.wellFormed = true := Completeness.wellFormed_of_valid (choice := ⟨st, w⟩) ⟨h.1, h.2⟩
   rw [Security.Membership.honestProof, Spec.Membership.proveWith, Spec.Membership.proveIndexWith,
     Completeness.proveCellsWith_eq Rpm.queryPermutation Security.Membership.uniformDraw
@@ -294,7 +296,7 @@ end Deployed
 
 /-- **A proof's calls in the model**: the deployed prover's and `hybW1`'s make at most `2^33` calls of `π`, `π⁻¹`
 for a request in scope. -/
-theorem proofCostR_holds : ProofCostR (2 ^ 33) where
+theorem proofCostR_holds : ProofCostR proofCalls where
   deployed _ _ h := honestProof_cost h
   masked _ _ h := maskedNone_cost h
 
@@ -440,7 +442,7 @@ theorem lazyOpenCost_w : lazyOpenCost wShapeD ≤ 25 * 2 ^ 26 + 2 ^ 20 := by dec
 
 theorem lazyOpenCost_t : lazyOpenCost tShapeD ≤ 31 * 2 ^ 26 + 2 ^ 22 := by decide +kernel
 
-theorem fakeBudget_le : fakeBudget ≤ 2 ^ 33 := by
+theorem fakeBudget_le : fakeBudget ≤ proofCalls := by
   have h1 : commitCost indexShapeD = 5 * 2 ^ 19 + 24 := by rw [indexShapeD_eq]; decide +kernel
   have h2 : openCost grindTries indexShapeD ≤ 25 * 2 ^ 26 + 2 ^ 23 := by
     rw [indexShapeD_eq]; exact Calls.openCost_24
@@ -448,12 +450,12 @@ theorem fakeBudget_le : fakeBudget ≤ 2 ^ 33 := by
   have h4 := lazyCommitCost_t
   have h5 := lazyOpenCost_w
   have h6 := lazyOpenCost_t
-  unfold fakeBudget zkAttempts
+  unfold fakeBudget zkAttempts proofCalls
   omega
 
 /-- **The simulator's proof, as an environment's, makes at most `2^33` calls** for a statement in scope. -/
 theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
-    Common.QueryCostAtMost (toE (fakeProof st)) envCost (2 ^ 33) := by
+    Common.QueryCostAtMost (toE (fakeProof st)) envCost proofCalls := by
   have _ : ZkLayout := wZkLayout
   have hl : ∀ index, blocks (label index st).length ≤ 2 := fun index ↦ (blocks_label_inScope h index).le
   refine Common.QueryCostAtMost.mono ?_ fakeBudget_le
@@ -495,7 +497,7 @@ theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
 
 /-- **A proof's calls**: the simulator's proof and `hybW1`'s prover make at most `2^33` calls as an environment's,
 for a request in scope. -/
-theorem proofCost_holds : ProofCost maskedE (2 ^ 33) where
+theorem proofCost_holds : ProofCost maskedE proofCalls where
   fake _ _ h := fakeProof_cost h
   honest _ _ h := maskedE_cost h
 

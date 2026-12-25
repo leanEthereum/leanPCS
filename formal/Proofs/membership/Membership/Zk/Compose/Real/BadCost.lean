@@ -25,6 +25,8 @@ out-of-domain points of `W`'s and `T`'s roots (`oodBad`) and the verifier's runs
 
 namespace Membership.Zk.Compose
 
+open Security.Membership (proofCalls)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain openCost)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
@@ -188,7 +190,7 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
   refine cost_bind_le (openBadR_cost hv4 _ _ _ _) (fun tob ↦ cost_pure _ _) (by omega)
 
 /-- The budget at the deployed index's `2^24` words: about `2^32.37`. -/
-theorem reportBudget_le : reportBudget 24 ≤ 2 ^ 33 := by
+theorem reportBudget_le : reportBudget 24 ≤ proofCalls := by
   have e0 : (⟨24, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = ⟨24, 1⟩ := rfl
   have e2 : (⟨24 + 2, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = ⟨26, 1⟩ := rfl
   have e4 : (⟨24 + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = ⟨28, 1⟩ := rfl
@@ -200,14 +202,14 @@ theorem reportBudget_le : reportBudget 24 ≤ 2 ^ 33 := by
   have := Calls.openCost_28
   have := Calls.foldsCost_26
   have := Calls.foldsCost_28
-  unfold reportBudget
+  unfold reportBudget proofCalls
   rw [e0, e2, e4]
   omega
 
 /-- **The deployed prover reporting its degenerate runs makes at most `2^33` calls of `π`, `π⁻¹`** for a
 well-formed statement. -/
 theorem deployedF_cost {st : Statement} (hwf : st.wellFormed = true) (w : Witness) :
-    (deployedF st w).QueryCostAtMost Rpm.permutationCallCost (2 ^ 33) := by
+    (deployedF st w).QueryCostAtMost Rpm.permutationCallCost proofCalls := by
   have h := proveCellsHFAt_cost deployedIndex Completeness.deployedIndex_vars Completeness.logRows_circuit hwf
     (cells deployedIndex.circuit w)
   unfold deployedF proveCellsHF
@@ -222,7 +224,7 @@ theorem deployedGameF_cost {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option 
     (hN : pre.QueryCostWithin Rpm.permutationCallCost N
       (fun c rest ↦ ∀ proof, (dec c proof).QueryCostAtMost Rpm.permutationCallCost rest))
     (hwf : ∀ c st w, sel c = some (st, w) → st.wellFormed = true) :
-    (deployedGameF pre sel dec).QueryCostAtMost Rpm.permutationCallCost (N + 2 ^ 33) := by
+    (deployedGameF pre sel dec).QueryCostAtMost Rpm.permutationCallCost (N + proofCalls) := by
   unfold deployedGameF
   refine queryCostWithin_bind (fun c rest hrest ↦ ?_) hN
   rcases hs : sel c with _ | ⟨st, w⟩
