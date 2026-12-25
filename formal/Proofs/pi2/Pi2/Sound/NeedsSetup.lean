@@ -273,7 +273,6 @@ theorem Pr_setupLogNotExtracted_le_setup (fold : Fold) (d : Spec.Recursion.Deplo
     cases h
     exact hs ⟨st, rfl, hne⟩
 
--- The bound's constants are powers of two past the default exponent threshold (256).
 /-- **π2's setup's commitment and honest opening**: at most `2^22` and `2^31` calls (`commitCost`, `openCost`: `2^23`
 or `2^24` words at leanPCS's rate). -/
 theorem setupCosts (fold : Fold) :
@@ -281,6 +280,7 @@ theorem setupCosts (fold : Fold) :
       LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (setupShape0 fold) ≤ 2 ^ 31 := by
   cases fold <;> decide +kernel
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **The setup's bound, as the events' sum.** -/
 theorem setupBound_ge (fold : Fold) (Q : ℕ) :
