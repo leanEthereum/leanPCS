@@ -7,6 +7,7 @@ public import Membership.Zk.Compose.Real.Flags
 public import Membership.Zk.Compose.Real.Cost
 public import Membership.Zk.Compose.End.Cost
 public import Membership.Zk.Compose.EndClose.FreshSRun
+public import Membership.Zk.Compose.Real.FlagsW1T1Sn
 
 /-!
 # The flags `ws` and `ts` in the random-oracle model
@@ -32,7 +33,8 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk (LSpec ZSpec RomCache RomSim plainBase runS callH callPi liftZ embedZ embedZ_pure embedZ_bind
+open LeanPcs.Zk (LSpec ZSpec RomCache RomSim plainBase runS runS_bind runS_pure runS_map runRom lazyImpl callH callPi
+  liftZ embedZ embedZ_pure embedZ_bind
   length_of_mem_support_draws)
 open LeanPcs.Zk.Calls (blocks cost_bind cost_pure)
 open Spec.Prover (grindTries)
@@ -259,9 +261,6 @@ def cpWCalls : Nat := (labelBlocks + 2) + (tCommitCallsD + (labelBlocks + 10))
 /-- `W`'s stopped opening and the verifier's run at its shape (`openCost_26`, `foldsCost_26`). -/
 def wOpenCallsD : Nat := 25 * 2 ^ 26 + 2 ^ 23 + 2 ^ 15
 
-/-- `W`'s honest commitment on `zkAttempts` masks at its shape (`commitCost_26`). -/
-def wCommitCallsD : Nat := 2 * (5 * 2 ^ 21 + 26 + 26)
-
 /-- `cpT`'s calls: `s` and the claims, `W`'s stopped opening, the index's opening. -/
 def cpTCalls : Nat := (labelBlocks + 10) + (wOpenCallsD + indexOpenCalls)
 
@@ -413,6 +412,103 @@ theorem envTs_false_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Sta
       ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + 2 / 2 ^ 192 +
         (lazyError tZkLayout (N + envCalls) : ℝ)) :=
   romFalse_le_t (envTs_callsAtMost hN hb) (hcount_of (envTs_counts pre sel))
+
+/-! ## The flags against the counting environments -/
+
+/-- `cpW` of an environment, in the game. -/
+theorem embedE_cpW_lazy (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
+    (wCom : Commitment) :
+    embedE (cpW envOps.hash envOps.perm (fun c ↦ liftE c) statement index cols wCom) =
+      cpW lazyOps.hash lazyOps.perm lazyOps.lift statement index cols wCom := by
+  rw [cpW_natural (fun x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_hash, embedE_envOps_perm]
+  congr 1
+  funext α c
+  exact embedE_liftE' c
+
+/-- **The flag `ws` is at most `envWs`'s `false`.** -/
+theorem flL_ws_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.ws))}[b = true] ≤
+      Pr{let b ← romWorldE (envWs pre sel)}[b = false] := by
+  unfold romWorldE
+  rw [pr_runRom, pr_runRom]
+  unfold flL realGameE envWs
+  simp only [lazyOps_env, embedE_bind', embedE_liftE', bind_assoc]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun z _ ↦ ?_
+  rcases sel z.1.1 with _ | ⟨st, w⟩
+  · simp [runS_pure]
+  dsimp only
+  have hv : wZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  simp only [embedE_bind', embedE_pure', bind_assoc, pure_bind, embedE_prefixE, prefixWith_eq_G, hv, ite_true,
+    maskedFl_eq, map_bind]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun y _ ↦ ?_
+  obtain ⟨⟨⟨idx, cols⟩, σ'⟩, c'⟩ := y
+  dsimp only
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ym _ ↦ ?_
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yw _ ↦ ?_
+  obtain ⟨⟨⟨wres, w1⟩, σ''⟩, c''⟩ := yw
+  dsimp only
+  rcases wres with _ | wC
+  · simp [flAfterW, KFlags.none, runS_pure]
+  dsimp only
+  rw [embedE_map, embedE_cpW_lazy]
+  simp only [Functor.map_map]
+  rw [flAfterW]
+  unfold cpW
+  rw [indexComOf_eq_G]
+  simp only [tDataAt_eq_G, map_bind, bind_assoc]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ya _ ↦ ?_
+  obtain ⟨⟨⟨alpha, ch⟩, σa⟩, ca⟩ := ya
+  dsimp only
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yt _ ↦ ?_
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yc _ ↦ ?_
+  obtain ⟨⟨⟨tres, t1⟩, σc⟩, cc⟩ := yc
+  dsimp only
+  rcases tres with _ | tC
+  · refine le_of_eq_of_le ?_ zero_le
+    simp [flAfterT, KFlags.none, runS_pure]
+  dsimp only
+  rw [flAfterT]
+  unfold claimsWith
+  simp only [Functor.map_map, map_bind, bind_assoc, pure_bind]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ys _ ↦ ?_
+  obtain ⟨⟨⟨s, ch'⟩, σs⟩, cs⟩ := ys
+  dsimp only
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yr _ ↦ ?_
+  obtain ⟨⟨r, σr⟩, cr⟩ := yr
+  dsimp only
+  rcases r with _ | ⟨cm, claims⟩
+  · refine le_of_eq_of_le ?_ zero_le
+    simp [flOpen, KFlags.none, runS_pure]
+  simp only [Option.map_some, map_pure, pure_bind, countPoint, flOpen, map_bind]
+  generalize wPointOf claims.witness.point = p
+  generalize tPointOf claims.copy.point = q
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yo _ ↦ ?_
+  obtain ⟨⟨wO, σo⟩, co⟩ := yo
+  dsimp only
+  by_cases hc : (wHides p && wO.isNone) = true
+  · refine (prEvent_le_one _).trans (le_of_eq ?_)
+    rw [show wZkLayout.hides p = wHides p from rfl, hc, embedE_pure', runS_pure]
+    simp
+  · refine le_of_eq_of_le ?_ zero_le
+    rw [Bool.not_eq_true] at hc
+    simp only [hc]
+    apply prEvent_eq_zero_of_forall_mem_support
+    intro y hy hyt
+    have h := mem_support_runS_fst hy
+    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
+    obtain ⟨_, -, _, -, h⟩ := h
+    rw [hyt] at h
+    cases h
 
 end Membership.Zk.Compose
 
