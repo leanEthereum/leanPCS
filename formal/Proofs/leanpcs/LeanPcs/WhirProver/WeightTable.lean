@@ -19,11 +19,13 @@ import LeanPcs.Facts.Verifier
 import LeanPcs.ToMathlib.Array
 
 /-!
-# The executable weight table and opening are the specification's
+# The executable weight table is the specification's
 
-`toList_basisTableA`: the executable weight table of the stack claims is the specification's, and
-`openingFast_eq`, `corr_openingFast`: the executable opening is the specification's honest opening.
-leanPCS's completeness and zero knowledge read them (`LeanPcs.Complete.Levels`, `LeanPcs.Zk.Alg.Lines`).
+`toList_basisTableA`: the executable weight table of the stack claims is the specification's
+basis table (`basisTable`, `LeanPcs.Protocol.Whir.Complete.Opening`), scattered claim by claim
+(`addClaim_spec`: on a window, `addSlice_spec`; on the whole cube, `addFull_spec`; the ring
+claim's weight on the cube, `ringSwitchClaim_boolPoint`). leanPCS's completeness and zero knowledge read it
+(`LeanPcs.Complete.Levels`, `LeanPcs.Zk.Alg.Lines`).
 -/
 
 namespace LeanPcs.WhirProver
@@ -333,15 +335,6 @@ theorem toList_basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc
 
 end Enc
 
-/-!
-## The opening
-
-`corr_openingFast`: the executable opening on claim descriptions,
-`openingFast μ R q.values.toArray claims`, is the specification's
-`honestOpening μ R q (claims.map ClaimDesc.denote)` (`openingFast_eq`): both run the statement's
-levels `levelsA`, from the same stack table (`toList_stackTableA`) and the same weight table
-(`toList_basisTableA`), so it makes the same moves.
--/
 
 end
 

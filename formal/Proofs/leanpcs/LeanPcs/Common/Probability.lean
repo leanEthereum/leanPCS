@@ -20,9 +20,8 @@ event in `Rat` (`Rpm.Pr`). This module carries them to VCVio's, once for every c
   sampled permutation is, in distribution, the statement's run (`toProbComp_run`): a fresh state,
   the `i`-th state outside a list at a coin `i`, is VCVio's uniform draw avoiding the list
   (`toProbComp_freshState`);
-* so a bound on a game's event is VCVio's (`Pr_run_le_iff`), and a property of every computation
-  of VCVio's model is one of every computation of the statement's, read in VCVio
-  (`forall_toOracleComp`);
+* so a bound on a game's event is VCVio's (`Pr_run_le_iff`); a computation of VCVio's model is
+  one of the statement's, read in VCVio (`ofOracleComp`, `toOracleComp_ofOracleComp`);
 * a query cost bound is VCVio's (`queryCostAtMost_iff`);
 * a bound of `Rat` is one of `ℝ≥0∞` (`ofReal_bound`);
 * Keccak-256 over `π` commutes with any monad morphism (`KeccakHash.keccak256With_natural`,
