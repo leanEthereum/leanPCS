@@ -52,9 +52,6 @@ theorem prEvent_oodCoord_sBad_le (a : E) :
   rw [Finset.length_toList]
   exact Membership.Completeness.card_sBad_le a
 
-/-- The error of `s`'s degenerate set: `(Q + 2^33) / 2^123`. -/
-def sError (Q : Nat) : Rat := ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 123
-
 /-- **`s` is degenerate at `α` but rarely, proved**: after a first phase in scope of at most `Q` calls, the decision
 is not constant and `s` is degenerate at `α` with probability at most `sError Q`. -/
 theorem pr_preA_sBad_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartBudget start (fun s ↦ s.1.2.2) Q) :
@@ -62,12 +59,8 @@ theorem pr_preA_sBad_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : Sta
       ¬ IsConst x.g ∧ Membership.Completeness.SBad x.m.alpha x.m.s] ≤ ENNReal.ofReal (sError Q) := by
   rw [pr_runRom]
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
-  by_cases hbig : 2 ^ 123 ≤ Q
-  · refine (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr ?_)
-    have hQr : (2 : ℝ) ^ 123 ≤ Q := by exact_mod_cast hbig
-    unfold sError Security.Membership.proofCalls
-    push_cast
-    linarith
+  by_cases hbig : 2 ^ 197 ≤ Q
+  · exact (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr (one_le_sError hbig))
   refine (pr_preA_s_le start Q hQ Membership.Completeness.SBad prEvent_oodCoord_sBad_le).trans ?_
   have hc : ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) =
       ENNReal.ofReal (((5 * 2 ^ 23 + 12 : ℕ) : ℝ) / 2 ^ 192) := by
@@ -76,7 +69,7 @@ theorem pr_preA_sBad_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : Sta
   refine (add_le_add (commitBoundF_s_le (not_le.mp hbig)) le_rfl).trans ?_
   rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
-  unfold sError Security.Membership.proofCalls
+  unfold sError
   push_cast
   linarith
 
@@ -91,7 +84,7 @@ theorem runError_split (Q : Nat) : runError Q = halfError Q + sError Q + halfErr
 theorem honestAccepts_of (ha : AlphaFresh) (hv : VerifierAccepts) : HonestAccepts := by
   intro start Q hQ
   have hh : 0 ≤ halfError Q := by unfold halfError; positivity
-  have hs : 0 ≤ sError Q := by unfold sError; positivity
+  have hs := sError_nonneg Q
   rw [runError_split, ← ofReal_add_rat (add_nonneg hh hs) hh, ← ofReal_add_rat hh hs]
   refine (prEvent_mono _ _ _ fun x hx ↦ ?_).trans ((prEvent_or_le _ _ _).trans
     (add_le_add ((prEvent_or_le _ _ _).trans (add_le_add (ha start Q hQ) (pr_preA_sBad_le start Q hQ)))

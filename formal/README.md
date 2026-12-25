@@ -50,7 +50,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = (Q+2^33)/2^126 + (Q+2^33)²/2^256 + 3·extractionBound(Q+2^33)`: 125.92 bits | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^160 + (Q+2^33)²/2^250 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 125.0 bits | `wiringCheck` |
-| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = (Q+2^33)/2^119 + (Q+2^33)²/2^195 + 2^-123`: 97.5 bits, the quadratic term reaching 1 at `2^97.5` calls; `zkPreBound N`: the same with `2^-109` last, 97.5 bits | `wiringCheck` |
+| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 17(Q+2^33)/2^128 + (Q+2^85)/2^187 + 2^-112 + (Q+2^90)²/2^504`: 123.9 bits, its first term the limit (`RealClose`'s degenerate challenges, a union over every call); `zkPreBound N = zkBound N` | `wiringCheck` |
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
   setup's, the honest prover's and the frame check's together are fewer, `Completeness.honestCalls_le`).
@@ -439,7 +439,7 @@ the verifier's points and values). The chain, its errors summing to at most `zkB
 
 | Step | From | To | Status |
 |---|---|---|---|
-| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved given `wiringCheck` (`realClosePre_holds`, `Compose/Real/`; the coupling `unifCoupling_holds`, the reported runs `deployedBad_holds`): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
+| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved given `wiringCheck` (`realClosePre_holds`, `Compose/Real/`; the coupling `unifCoupling_holds`, the reported runs `deployedBad_holds`: a fresh answer in a degenerate set, `17 / 2^128` a call): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`Compose/End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |

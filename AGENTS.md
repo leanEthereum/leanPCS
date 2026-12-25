@@ -10,7 +10,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   `claim ‖ statement ‖ transcript`. `LEANPCS_VERIFIER` runs the frame's PIOP contract in EIP-8141's pure context on
   `claim ‖ transcript` and accepts iff it returns the 40-byte statement, which the block proves:
   `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", h40("leanPCS-claim", c_1) ‖ … ‖ h40("leanPCS-claim", c_k))`,
-  `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (`evm_link::wire`; leanVM's: a node of its aggregation verifies at most
+  `h40(tag, x)` SHAKE256-320 of `tag32 ‖ x`, `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (`evm_link::wire`; leanVM's: a node of its aggregation verifies at most
   16 raw openings, `RAW_PCS_WEIGHT` 12,500 of 200,000). The PCS gas is a flat 5,000 a proof frame.
 - **leanPCS** is leanVM's 160-bit plain PCS: SHAKE256-320 trees, 40-byte roots, one out-of-domain answer a commitment
   ([`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
@@ -112,8 +112,8 @@ its commitments and claims are leanPCS's.
   checked by `lean_pcs_verifier`; `mask`, the masked layouts and their tests.
 - `crates/evm_link`: a recorded verifier graph compiled to straight-line EVM code and assembled into one contract;
   the claims' wire format and `pcs_statement` (`wire`); the proof frame and its gas (`frame`); with the feature
-  `machine`, the EVM the contracts run on in tests (revm with `FIELD_MUL` at 10 gas and a mock `LEANPCS_VERIFIER` in
-  EIP-8141's pure context, exact gas). Both contracts fit EIP-170.
+  `machine`, the EVM the contracts run on in tests (revm with `FIELD_MUL` at 10 gas, EIP-8563's `KECCAKF1600` and a
+  mock `LEANPCS_VERIFIER` in EIP-8141's pure context, exact gas); `sponge`, SHAKE256 in contract code on `KECCAKF1600`. Both contracts fit EIP-170.
 - `crates/prover_alloc`: the provers' global allocator (jemalloc, and on Linux one first-fit arena for allocations of
   at least 2 MiB; [`docs/prover.md`](docs/prover.md)).
 - `crates/upstream`: leanVM `10a632c8`'s crates, vendored in leanVM's layout (its README lists them and every change),
@@ -178,9 +178,9 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   words ([`docs/pi1.md`](docs/pi1.md)).
 - **Soundness** (the Lean, bits as above). Membership: 125.85 bits (`ksBound`: the PIOP's `2^-126` a call, the conic
   `≤ 2/|E|`, [`docs/membership.md`](docs/membership.md), and the transcript's collisions `(Q + 2^33)²/2^255`);
-  completeness 125.0. Zero knowledge: 97.5 bits (`zkBound = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`, the Merkle
-  hybrid's quadratic term reaching 1 at `2^97.5` calls), for uniform coins (the design's argument, without that term:
-  about 119 bits). The recursion, at 8 and 128 signatures: π2 127.5 bits in both folds (`pi2Bound`: its weakest round,
+  completeness 125.0. Zero knowledge: 123.9 bits (`zkBound = 17 (Q + 2^33)/2^128 + (Q + 2^85)/2^187 + 2^-112 +
+  (Q + 2^90)²/2^504`, its first term the limit: the deployed prover's degenerate challenges charged on every call),
+  for uniform coins. The recursion, at 8 and 128 signatures: π2 127.5 bits in both folds (`pi2Bound`: its weakest round,
   `2^-148.2` a call in D8t and `2^-148.6` in S32, the setups' extraction inside it; and
   `(Q + 2^42)²/2^255`); π1-rec4 125.0 bits (`ksBound`: its rounds summed, `2^-144` a call, and
   `(Q + 2^41)²/2^250`), 124.5 by its recorded graph (`+ hazardBound`); the recursion only as a reduction, at most
@@ -227,8 +227,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   zero knowledge, see "One opening per masked commitment".
 - **leanPCS** is checked by `lean_pcs_verifier` (the reference) and made by `lean_pcs_prover`, byte-equal across
   `pcs_claim`'s options to its dense commitment and opening (tested at `2^16` and `2^17` by default, up to `2^32` words
-  ignored). Its tables rest on [Jo26] and the sharp Johnson list. The statement's `h40` is 320 bits from two
-  Keccak-256 calls, collisions at `2^160`; the tags `leanPCS-claim` and `leanPCS-statement`, each zero-padded to one
+  ignored). Its tables rest on [Jo26] and the sharp Johnson list. The statement's `h40` is SHAKE256-320 (one sponge
+  call, computed in contracts with EIP-8563's `KECCAKF1600`), collisions at `2^160`; the tags `leanPCS-claim` and `leanPCS-statement`, each zero-padded to one
   32-byte word (`tag32`, `evm_link::wire`), keep its two uses apart.
 - **One opening per masked commitment.** The membership proof's `W` and `T` are opened exactly once each, one claim
   each; a second opening, or a batching of their claim with another, is outside Theorems 1 and 5 and may leak the
@@ -252,7 +252,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   - `WitnessUniform` is assumed (evaluated at the deployed commitments and at six others each, degenerate and
     pseudo-random): prove the check invariant under the commitment's constant bits, or charge the commitments where it
     fails in the bound (both reach into π2's compiler and soundness proof).
-  - The recursion's π1 and `h40` terms at Keccak-f[1600] are unbounded (the Fiat–Shamir heuristic and Keccak-256's
+  - The recursion's π1 and `h40` terms at Keccak-f[1600] are unbounded (the Fiat–Shamir heuristic and SHAKE256-320's
     collision resistance, inherent to a circuit computing the real Keccak-f), and its completeness leaves π1's honest
     run there free. π1's random-permutation bound holds for programs in scope (the deployed one is, by `pi1Setups`)
     while the reduction holds for every program; using it also needs π1's adversary to recompute π2's setup.

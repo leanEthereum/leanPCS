@@ -40,7 +40,7 @@ to stand for `W`'s and for `T`'s layout (`WLayoutReq`, `TLayoutReq`); `Membershi
 * **`ZkLayoutRare`**: the ideal opening's challenges are not `good` with probability at most
   `goodError`, and are in `LeafOpen` with at most `goodError + leafError`: the bad set of
   `docs/membership.md` §6.4 (`α_0, α_1, α_2 ∉ K`, (N2), (N4) and the separating points'
-  distinctness conditions), at most about `2^-122` (`MembershipErrors`).
+  distinctness conditions), at most about `2^-185.9`, the leaves' `2^-156` (`MembershipErrors`).
 
 **`T`'s first sponge block.** The proof here, leanPCS's, runs its Merkle hybrid
 after the indifferentiability transfer, in the random-oracle model where a leaf's
@@ -129,11 +129,11 @@ structure IsTLayout (L : ZkLayout) : Prop where
       tTable tKernel (tDataOf data.toArray) (tMaskWords tKernel masks.toArray)
   point : ∀ p : Vector E tDataVars, (L.point p).toList = tEmbedPoint p.toList
 
-/-- **The bad challenges' bounds of a membership layout**: `goodError ≤ 2^-120` and
-`leafError ≤ 2^-150` (`docs/membership.md` §6.4: about `2^-122`, and the leaves' lanes
-`2^-156`-type). -/
+/-- **The bad challenges' bounds of a membership layout**: `goodError ≤ 2^-185` and
+`leafError ≤ 2^-155` (`W`'s `69 · 2^-192 + 2^-246`, `T`'s with the `κ`-masks' `2 · 2^-192`; the leaves' lanes
+`2^-156`). -/
 def MembershipErrors (L : ZkLayout) : Prop :=
-  L.goodError ≤ 1 / 2 ^ 120 ∧ L.leafError ≤ 1 / 2 ^ 150
+  L.goodError ≤ 1 / 2 ^ 185 ∧ L.leafError ≤ 1 / 2 ^ 155
 
 /-- **What `W`'s layout must satisfy** (Lemma 3′): a `ZkLayout` of `W`'s deployed layout, with the
 facts of the proof and the bad challenges' bounds. -/
@@ -150,14 +150,14 @@ def TLayoutReq (L : ZkLayout) : Prop :=
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **A layout's bound under the membership bounds**: `zkBound Q` is at most
-`3 · 2^-120 + (Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
+`2^-154 + (Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
 theorem zkBound_le_of_errors {L : ZkLayout} (h : MembershipErrors L) (Q : Nat) :
     zkBound L Q ≤
-      3 / 2 ^ 120 + (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508) := by
+      1 / 2 ^ 154 + (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508) := by
   unfold zkBound
   have h1 := h.1
   have h2 := h.2
-  have : (1 : Rat) / 2 ^ 150 ≤ 1 / 2 ^ 120 := by norm_num
+  have : (2 : Rat) / 2 ^ 185 + 1 / 2 ^ 155 ≤ 1 / 2 ^ 154 := by norm_num
   linarith
 
 end LeanPcs.Zk.Masked
