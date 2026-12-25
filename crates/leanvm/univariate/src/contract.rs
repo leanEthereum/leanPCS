@@ -214,7 +214,7 @@ pub fn calldata(public_words: &[u8; 32], stream: &[u8]) -> Vec<u8> {
 /// nonzero.
 pub fn rust_verifier_with(
     shape: &Shape,
-    iv: &Iv,
+    iv: &[u8; 32],
     setup: &SetupRoots,
     public_words: &[u8; 32],
     stream: &[u8],

@@ -44,18 +44,18 @@ use primitives::field::F192;
 
 /// The real circuit and witness, and π1's contract IV. π1's contract binds the vector's setup commitment `F` (its
 /// third claim's, its program's and shape's own), as the proof's does.
-fn real(name: &str) -> (vectors::Vector, Compiled, [u8; 32]) {
+fn real(name: &str) -> (vectors::Vector, Compiled, [u8; 40]) {
     real_within(name, None)
 }
 
 /// [`real`], compiled within `max_positions` used positions if given (`compile::pi2_within`), else as deployed
 /// (`compile::pi2`).
-fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Compiled, [u8; 32]) {
+fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Compiled, [u8; 40]) {
     real_rows(name, max_positions, log_width_from_env())
 }
 
 /// [`real_within`] in the rows `log_width`.
-fn real_rows(name: &str, max_positions: Option<usize>, log_width: u8) -> (vectors::Vector, Compiled, [u8; 32]) {
+fn real_rows(name: &str, max_positions: Option<usize>, log_width: u8) -> (vectors::Vector, Compiled, [u8; 40]) {
     let v = vectors::committed(name);
     let roots = vectors::setup_roots(&v);
     let recorded = leanvm_univariate::contract::record_verifier_with(&v.shape, vectors::variant_of(&v.config), &roots);

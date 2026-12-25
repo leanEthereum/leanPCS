@@ -38,7 +38,7 @@ use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::field::E;
 use primitives::field::{F64, F192};
 
-const PI1_IV: [u8; 32] = [0x11; 32];
+const PI1_IV: [u8; 40] = [0x11; 40];
 
 struct Fixture {
     circuit: Circuit,

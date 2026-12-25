@@ -333,7 +333,7 @@ pub fn parity(inst: &Instance, recorded: &Recorded, claim: &[u8], stream: &[u8])
 }
 
 /// A verifying contract compiled, and the IV of its instance.
-type CachedCode = (&'static [u8], [u8; 32], Vec<Vec<CallWord>>, Arc<Vec<u8>>);
+type CachedCode = (&'static [u8], Iv, Vec<Vec<CallWord>>, Arc<Vec<u8>>);
 
 /// Gas enough for any run of the PIOP (the frame's limit is the transaction's to set).
 pub const AMPLE: u64 = 30_000_000;

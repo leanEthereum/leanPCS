@@ -187,7 +187,7 @@ impl Piop {
         assert_eq!(spec.values(), 8 + 1, "8 fold values and σ(t)");
         let setup = Setup::new(&circuit);
         let iv = prover::iv(
-            &[0x11; 32],
+            &[0x11; 40],
             &circuit.digest(),
             &setup.root(),
             setup.ood(),
@@ -962,7 +962,7 @@ fn v8_constant_free() {
     );
     assert!(verify_openings(log_n, &reduced2, &roots2, &p.setup.root(), p.setup.ood(), &openings2).is_err());
     let pi1: Vec<Vec<CallWord>> = Vec::new();
-    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 32], &pi1);
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 40], &pi1);
     assert_eq!(inst.iv, p.iv);
     let recorded = record_verifier(&p.spec);
     let data2 = calldata(&contract::claim_of(&statement2), &stream2);
@@ -1165,10 +1165,10 @@ fn v8_setup_constants() {
     );
     proved.reduced = honest_reduced;
     let pi1: Vec<Vec<CallWord>> = Vec::new();
-    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 32], &pi1);
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 40], &pi1);
     // The contract is built for its circuit's verifier only: a spec without the circuit's κ is refused.
     let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        Instance::new(&p.circuit, &blind, p.setup.root(), p.setup.ood(), &[0x11; 32], &pi1).iv
+        Instance::new(&p.circuit, &blind, p.setup.root(), p.setup.ood(), &[0x11; 40], &pi1).iv
     }));
     assert!(refused.is_err(), "an instance of a spec that drops κ");
     let recorded = record_verifier(&p.spec);

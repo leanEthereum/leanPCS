@@ -55,7 +55,7 @@ fn compiled_within(
 }
 
 /// π1's real proof `name`: its recorded verifier, its stream and π1's contract IV.
-fn real(name: &str) -> (vectors::Vector, Recorded, Vec<u8>, [u8; 32]) {
+fn real(name: &str) -> (vectors::Vector, Recorded, Vec<u8>, [u8; 40]) {
     let v = vectors::committed(name);
     let variant = vectors::variant_of(&v.config);
     // The contract binds the proof's setup commitment `F` (the third claim's).
@@ -234,7 +234,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     let seed = keccak_seed(&NAME, &iv, &v.public);
     let values = evaluate(&c.expanded, seed, &v.public, &stream);
     for (&id, digest) in &c.digests {
-        let mut bytes = [0u8; 32];
+        let mut bytes = [0u8; 40];
         for (i, &d) in digest.iter().enumerate() {
             bytes[i / 8] |= (c.finished.words[d as usize].0 as u8) << (i % 8);
         }
@@ -412,7 +412,7 @@ fn keccak_rec4_128_any_stream() {
             let m = compiled(&recorded, iv, v.public, &st);
             let values = evaluate(&m.expanded, keccak_seed(&NAME, &iv, &v.public), &v.public, &st);
             for (&id, digest) in &m.digests {
-                let mut bytes = [0u8; 32];
+                let mut bytes = [0u8; 40];
                 for (i, &d) in digest.iter().enumerate() {
                     bytes[i / 8] |= (m.finished.words[d as usize].0 as u8) << (i % 8);
                 }

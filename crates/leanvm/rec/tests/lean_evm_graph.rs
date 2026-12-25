@@ -190,7 +190,7 @@ fn lean_node(text: &str) -> String {
         "d" => format!(".calldata {args}"),
         "+" => format!(".add {args}"),
         "*" => format!(".mul {args}"),
-        "s" => ".seed".into(),
+        "s" => ".shakeSeed".into(),
         "h" => format!(".hash {args}"),
         "l" => format!(".low {args}"),
         "w" => format!(".wide {args}"),

@@ -511,7 +511,7 @@ mod tests {
 
     #[test]
     fn writer_and_channel_agree() {
-        let seed = keccak_seed(b"leanVM-flock-gas", &[7; 32], &[9; 32]);
+        let seed = keccak_seed(b"leanVM-flock-gas", &[7; 40], &[9; 32]);
         let mut writer = KeccakWriter::new(seed);
         writer.send(E::new(8, 0, 0));
         let root: [u8; ROOT_BYTES] = std::array::from_fn(|i| i as u8 * 7 + 1);
@@ -548,7 +548,7 @@ mod tests {
             let all: Vec<E> = (0..WIDE_MAX).map(|k| challenge_at(&out, k)).collect();
             assert!((0..WIDE_MAX).all(|j| (0..j).all(|i| all[i] != all[j])));
         }
-        let seed = keccak_seed(b"leanVM-flock-gas", &[7; 32], &[9; 32]);
+        let seed = keccak_seed(b"leanVM-flock-gas", &[7; 40], &[9; 32]);
         let mut writer = KeccakWriter::new(seed);
         writer.send(E::new(8, 0, 0));
         let a = writer.sample_wide(4);
@@ -693,7 +693,7 @@ mod tests {
                 .map(|_| (0..1 << vars).map(|_| element(&mut seed)).collect())
                 .collect();
             let claim = sum_bound(&tables, |t| t.to_vec());
-            let bytes = keccak_seed(b"sumcheck pairs 1", &[degree as u8; 32], &[vars as u8; 32]);
+            let bytes = keccak_seed(b"sumcheck pairs 1", &[degree as u8; 40], &[vars as u8; 32]);
             let mut writer = KeccakWriter::new(bytes);
             let point = prove_pairs(&mut writer, tables.clone());
             assert_eq!(

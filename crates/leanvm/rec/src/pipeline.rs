@@ -224,7 +224,7 @@ struct Pi2Side {
 
 /// What π2's setup makes of the compiled circuit, its witness plan apart: the adapted circuit, its spec, the setup
 /// commitment, the circuit's digest and the IV.
-type Made = (Circuit, Spec, Setup, [u8; 32], [u8; 32]);
+type Made = (Circuit, Spec, Setup, [u8; 32], Iv);
 
 impl Pi2Side {
     /// `overlapped`: the witness plan made while the rest is made of the compiled circuit (its adapted form, spec,

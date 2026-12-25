@@ -134,7 +134,7 @@ struct Config {
 
 impl Config {
     /// The Keccak contract's IV (`contract_iv`) at the configuration's setup root.
-    fn contract_iv(&self) -> [u8; 32] {
+    fn contract_iv(&self) -> Iv {
         contract_iv(&self.shape, VARIANT, &self.program_iv, &self.roots)
     }
 }

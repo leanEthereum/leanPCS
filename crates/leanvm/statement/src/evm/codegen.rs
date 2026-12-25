@@ -11,12 +11,21 @@ use crate::transcript::Iv;
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, KECCAK256, MSTORE, OR, PUSH0, SHR, XOR, push,
-    push_usize,
+    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, MLOAD, MSTORE, MSTORE8, OR, POP, PUSH0, SHR,
+    XOR, push, push_usize,
 };
 use evm_link::{Options, Program, Tags};
 
 use crate::evm::record::{Graph, Node};
+use crate::transcript::{CHAIN_PAD, RATE_BYTES, STATE_BYTES};
+
+/// EIP-8563's `KECCAKF1600`: pops a memory offset and applies Keccak-f\[1600\] in place to the 200 bytes there (25
+/// little-endian lanes); 60 gas and the memory's expansion.
+const KECCAKF1600: u8 = 0x21;
+
+/// The chain's buffer: the permutation's 200 bytes, where the state lives between hashes, then a later block's 136
+/// bytes and 24 zero bytes (whose words XOR into the permutation's rate).
+const CHAIN_BYTES: usize = 200 + RATE_BYTES + 24;
 
 /// Calldata, no selector (the verifier is a contract's only entry): the public input's four 64-bit words (big-endian
 /// each, word 0 first) at 0, then the stream from [`STREAM_AT`]. A PIOP contract of the EIP draft's proof frame
@@ -31,8 +40,8 @@ pub const MEASURE: &str = "measurement only (JUMPDEST after each check, subtract
 /// How the contract is entered and seeded.
 #[derive(Clone, Debug)]
 pub struct Entry {
-    /// The transcript's seed hashes this name (at most 32 bytes), the program's IV and the public input (or the
-    /// resolved claim, [`Entry::claim_key`]).
+    /// The transcript's seed hashes this name (at most 32 bytes), the IV and the public input (or the resolved claim,
+    /// [`Entry::claim_key`]).
     pub name: &'static [u8],
     pub iv: Iv,
     /// Bytes of the stream.
@@ -65,7 +74,7 @@ impl Entry {
 
     /// Bytes the seed hashes: the name, the IV and the bytes before the stream.
     fn seed_len(&self) -> usize {
-        self.name.len() + 32 + self.stream_at()
+        self.name.len() + STATE_BYTES + self.stream_at()
     }
 }
 
@@ -99,6 +108,78 @@ pub enum Ending {
 struct Nodes<'a> {
     graph: &'a Graph,
     entry: &'a Entry,
+    /// Where the chain's buffer is ([`CHAIN_BYTES`]).
+    chain_at: usize,
+}
+
+/// **The chain's hash** (`transcript::chain_rate`, SHAKE256) in code: the message is the `prefix` bytes already at the
+/// permutation's buffer `at` (the state, or the seed's constants), then calldata's `len` bytes from `from`. Its first
+/// block is the buffer itself (the rest of the permutation's 200 bytes zeroed, the calldata copied after the prefix), a
+/// later block is copied after the permutation's bytes, padded with zeros, and its five words XORed into the rate (the
+/// last word's 24 bytes past the rate are zero); the padding is `0x1F` after the message and `0x80` in the last block's
+/// last byte (`0x9F` when they meet). The state is left in the buffer's first 40 bytes for the next hash; the value is
+/// the word of its bytes `8 .. 40`, whose low 192 bits are the challenge (`Node::Low`). Zeros come from calldata past its
+/// end. The one place the contract fixes the chain's construction.
+fn chain_code(at: usize, prefix: usize, from: usize, len: usize) -> Vec<Piece> {
+    let code = |bytes: &[&[u8]]| Piece::Code(bytes.concat());
+    let zero = |dest: usize, n: usize| code(&[&push_usize(n), &[CALLDATASIZE], &push_usize(dest), &[CALLDATACOPY]]);
+    let copy = |dest: usize, offset: usize, n: usize| {
+        vec![
+            code(&[&push_usize(n)]),
+            Piece::Calldata { offset, len: n },
+            code(&[&push_usize(dest), &[CALLDATACOPY]]),
+        ]
+    };
+    // The padding of a last block of `n` message bytes at `base` (its other bytes zero).
+    let pad = |base: usize, n: usize| -> Piece {
+        assert!(n < RATE_BYTES);
+        let first = CHAIN_PAD | if n == RATE_BYTES - 1 { 0x80 } else { 0 };
+        let mut bytes = [&push_usize(first as usize)[..], &push_usize(base + n), &[MSTORE8]].concat();
+        if n != RATE_BYTES - 1 {
+            bytes.extend([&push_usize(0x80)[..], &push_usize(base + RATE_BYTES - 1), &[MSTORE8]].concat());
+        }
+        Piece::Code(bytes)
+    };
+    let permute = code(&[&push_usize(at), &[KECCAKF1600]]);
+    assert!(prefix < RATE_BYTES, "the prefix within the first block");
+    let total = prefix + len;
+    let blocks = total / RATE_BYTES + 1;
+    let first = len.min(RATE_BYTES - prefix);
+    let mut out = vec![zero(at + prefix, 200 - prefix)];
+    if first > 0 {
+        out.extend(copy(at + prefix, from, first));
+    }
+    if blocks == 1 {
+        out.push(pad(at, total));
+    }
+    out.push(permute.clone());
+    let block_at = at + 200;
+    let mut done = first;
+    for block in 1..blocks {
+        let n = (len - done).min(RATE_BYTES);
+        out.push(zero(block_at, RATE_BYTES + 24));
+        if n > 0 {
+            out.extend(copy(block_at, from + done, n));
+        }
+        if block + 1 == blocks {
+            out.push(pad(block_at, n));
+        }
+        for w in 0..RATE_BYTES.div_ceil(32) {
+            out.push(code(&[
+                &push_usize(at + 32 * w),
+                &[MLOAD],
+                &push_usize(block_at + 32 * w),
+                &[MLOAD, XOR],
+                &push_usize(at + 32 * w),
+                &[MSTORE],
+            ]));
+        }
+        out.push(permute.clone());
+        done += n;
+    }
+    assert_eq!(done, len, "every byte absorbed");
+    out.push(code(&[&push_usize(at + STATE_BYTES - 32), &[MLOAD]]));
+    out
 }
 
 impl Dag for Nodes<'_> {
@@ -141,44 +222,34 @@ impl Dag for Nodes<'_> {
             ],
             Node::Add(..) => front::code(vec![XOR]),
             Node::Mul(..) => front::code(vec![FIELD_MUL]),
-            // The name and the IV, as two overlapping words at 0 and `L` (the name's length), then calldata's bytes
-            // before the stream (the public input, or the resolved claim) at `L + 32`.
+            // The chain's seed: the name and the IV, as three overlapping words at the buffer (the name's `L` bytes and
+            // the IV's first, the IV's 32 first at `L`, its 32 last at `L + 8`), then calldata's bytes before the
+            // stream (the public input, or the resolved claim).
             Node::Seed => {
-                let (l, seeded) = (self.entry.name.len(), self.entry.stream_at());
+                let (l, at, iv) = (self.entry.name.len(), self.chain_at, &self.entry.iv);
                 assert!(l <= 32, "a name of at most 32 bytes");
-                let head = [self.entry.name, &self.entry.iv[..32 - l]].concat();
-                vec![
-                    bytes(&[
-                        &push(&head),
-                        &[PUSH0, MSTORE],
-                        &push(&self.entry.iv),
-                        &push_usize(l),
-                        &[MSTORE],
-                        &push_usize(seeded),
-                    ]),
-                    read(0, seeded),
-                    bytes(&[&push_usize(l + 32), &[CALLDATACOPY]]),
-                ]
-                .into_iter()
-                .chain([bytes(&[&push_usize(self.entry.seed_len()), &[PUSH0, KECCAK256]])])
-                .collect()
+                let head = [self.entry.name, &iv[..32 - l]].concat();
+                let word = |bytes: &[u8], to: usize| [&push(bytes)[..], &push_usize(to), &[MSTORE]].concat();
+                let mut code = vec![Piece::Code(
+                    [word(&head, at), word(&iv[..32], at + l), word(&iv[8..], at + l + 8)].concat(),
+                )];
+                code.extend(chain_code(at, l + STATE_BYTES, 0, self.entry.stream_at()));
+                code
             }
-            // The state (evaluated first: its evaluation may hash too) at 0, then the stream's bytes.
+            // The state is the buffer's (the previous hash's, the chain's order being the graph's): its word is
+            // dropped, then the stream's bytes are absorbed after it.
             Node::Hash(_, from, to) => {
-                let len = (to - from) as usize;
-                let mut code = vec![bytes(&[&[PUSH0, MSTORE]])];
-                if len > 0 {
-                    code.extend([
-                        bytes(&[&push_usize(len)]),
-                        read(self.entry.stream_at() + from as usize, len),
-                        bytes(&[&push_usize(32), &[CALLDATACOPY]]),
-                    ]);
-                }
-                code.push(bytes(&[&push_usize(32 + len), &[PUSH0, KECCAK256]]));
+                let mut code = vec![bytes(&[&[POP]])];
+                code.extend(chain_code(
+                    self.chain_at,
+                    STATE_BYTES,
+                    self.entry.stream_at() + from as usize,
+                    (to - from) as usize,
+                ));
                 code
             }
             Node::Low(_) => front::code([&push(&[0xff; 24])[..], &[AND]].concat()),
-            // KECCAK256 gives the digest alone, not the sponge's rate: π1-rec4 has no contract (it runs in π2's circuit).
+            // π1-rec4 has no contract (it runs in π2's circuit).
             Node::Wide(..) => panic!("a wide challenge has no EVM code (π1-rec4 has no contract of its own)"),
             Node::RingWeight(_, n) => front::code(crate::evm::kernel::ring_weight_code(n as usize)),
             Node::Bits(_, shift, width) => {
@@ -278,23 +349,18 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             ),
         })
         .collect();
-    // Below the slots: the hashing scratch, a state and the longest run of the stream absorbed (and the seed's 80).
-    let absorbed = graph.nodes.iter().map(|node| match node {
-        Node::Hash(_, from, to) => (to - from) as usize,
-        _ => 0,
-    });
-    let scratch = (32 + absorbed.max().unwrap_or(0))
-        .max(entry.seed_len() + 32)
-        .next_multiple_of(32);
-    // A ring-weight kernel's words, from 0 (the hashing's scratch is free between nodes).
+    // Below the slots: a ring-weight kernel's words, from 0 (free between nodes), then the chain's buffer, which keeps
+    // the state between hashes.
     let kernels = graph.nodes.iter().map(|node| match node {
         Node::RingWeight(_, n) => 32 * crate::evm::kernel::scratch_words(*n as usize),
         _ => 0,
     });
-    let scratch = scratch.max(kernels.max().unwrap_or(0));
+    let chain_at = kernels.max().unwrap_or(0).next_multiple_of(32);
+    let scratch = (chain_at + CHAIN_BYTES).next_multiple_of(32);
+    assert_chain(graph);
     let checks = graph.zero.iter().map(|&(id, _)| (id, Check::Zero));
     let source = Source {
-        dag: &Nodes { graph, entry },
+        dag: &Nodes { graph, entry, chain_at },
         entry: entry_code,
         entry_tag: ENTRY,
         checks: checks
@@ -317,7 +383,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         hashed_bytes: (0..n)
             .filter(|&at| used(at))
             .map(|at| match graph.nodes[at] {
-                Node::Hash(_, from, to) => 32 + (to - from) as usize,
+                Node::Hash(_, from, to) => STATE_BYTES + (to - from) as usize,
                 // The name, the IV and the bytes before the stream, which the seed reads (`Node::Seed`).
                 Node::Seed => entry.seed_len(),
                 _ => 0,
@@ -327,6 +393,26 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         checks: compiled.program.checks(),
     };
     (compiled.program, stats)
+}
+
+/// The chain's hashes form one chain in the graph's order (the seed first, each hash of the one before), so that the
+/// state each finds in the buffer is its operand's ([`chain_code`]): a hash is evaluated after its operand, and before
+/// the next hash, which needs it.
+fn assert_chain(graph: &Graph) {
+    let mut last = None;
+    for (id, node) in graph.nodes.iter().enumerate() {
+        match *node {
+            Node::Seed => {
+                assert!(last.is_none(), "one seed, first");
+                last = Some(id as u32);
+            }
+            Node::Hash(state, _, _) => {
+                assert_eq!(Some(state), last, "each hash of the one before");
+                last = Some(id as u32);
+            }
+            _ => {}
+        }
+    }
 }
 
 struct Stats {
