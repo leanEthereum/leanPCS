@@ -159,20 +159,7 @@ noncomputable def maskedFl (statement : Statement) (cells : Array K) : m KFlags 
     let (tres, t1) ← maskedCommitHF tZkLayout H π (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks
     (fun f ↦ { f with t1 := t1 || f.t1 }) <$> match tres with
     | none => pure KFlags.none
-    | some tC => do
-      let (s, _) ← (ch.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1,
-        (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2, tC.commitment.oodValue]).sampleWith π
-      let revealed := revealedAt index cols.uC cols.vC s
-      (fun f ↦ { f with sn := decide (s ∈ sNear) || f.sn }) <$>
-        match ← verifyWith π (indexComOfG index idx) statement (streamOf wC.commitment tC.commitment revealed)
-          index.circuit.logRows with
-        | none => pure KFlags.none
-        | some (cm, claims) => do
-          let wO ← zkProveStopH wZkLayout H π wC (wPointOf claims.witness.point) grindTries
-          let _ ← indexOpenG H π index idx (some (cm, claims))
-          let tO ← zkProveStopH tZkLayout H π tC (tPointOf claims.copy.point) grindTries
-          pure ⟨false, false, false, wHides (wPointOf claims.witness.point) && wO.isNone,
-            wHides (tPointOf claims.copy.point) && tO.isNone⟩
+    | some tC => tailFl H π index statement idx cols wC tC ch
 
 end G
 
