@@ -6,6 +6,7 @@ public import Spec.Pi2.Prover
 public import Spec.Pi2.Data.Setup
 public import Spec.Recursion
 public import Test.Fast.Packed
+public import Test.Fast.Transform
 import Fast.Copy
 
 /-!
@@ -251,6 +252,35 @@ def limbwisePar (f : Array K → Array K) (a : Array E) : Array E :=
   simp only [Spec.Pi2.limbwise, limbwisePar, parListMap_eq]
   rfl
 
+/-- `Spec.Pi2.quotientWords`, its entries computed by tasks. -/
+def quotientWordsPar (m : Nat) (hC qC : Array E) : Array K :=
+  let n := 2 ^ m
+  let hh := Spec.Membership.mulX hC
+  parOfFn (n := 16 * n) fun j ↦
+    let (slot, k) := (j.val / n, j.val % n)
+    let l := slot / 4
+    if l < 3 ∧ slot % 4 = 0 then Spec.Membership.limbOf (hh.getD k 0) l
+    else if l < 3 ∧ (slot % 4 = 1 ∨ slot % 4 = 2) then Spec.Membership.limbOf (qC.getD ((slot % 4 - 1) * n + k) 0) l
+    else 0
+
+@[csimp] theorem quotientWords_eq : @Spec.Pi2.quotientWords = @quotientWordsPar := by
+  funext m hC qC
+  simp only [Spec.Pi2.quotientWords, quotientWordsPar, parOfFn_eq]
+
+/-- `Spec.Pi2.stackOf`: the words themselves when they are `2^n`. -/
+def stackOfPar (n : Nat) (words : Array K) : Vector K (2 ^ n) :=
+  if h : words.size = 2 ^ n then ⟨words, h⟩ else Vector.ofFn fun i ↦ words.getD i.val 0
+
+@[csimp] theorem stackOf_eq : @Spec.Pi2.stackOf = @stackOfPar := by
+  funext n words
+  simp only [Spec.Pi2.stackOf, stackOfPar]
+  split
+  · rename_i h
+    apply Vector.ext
+    intro i hi
+    simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (show i < words.size by omega)]
+  · rfl
+
 section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
@@ -266,17 +296,17 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let qv := (stackVars mm).2.1
   let offset := extensionOffset mm
   let seed ← keccak256With π (spec.fold.name ++ inst.iv ++ claim)
-  let wNovelT := Task.spawn fun _ ↦ Spec.Membership.coefficients mm 0 (Spec.Membership.padTo w n)
+  let wNovelT := Task.spawn fun _ ↦ coefficientsK mm 0 (Spec.Membership.padTo w n)
   let sWordsT := Task.spawn fun _ ↦ (setupWords c).toArray
   let sigmaNovelT := Task.spawn fun _ ↦
-    Spec.Membership.coefficients mm 0 (Array.ofFn (n := n) fun i ↦ point (c.sigma.getD i.val 0))
-  let kappaNovelT := Task.spawn fun _ ↦ Spec.Membership.coefficients mm 0 (kappaValues c)
+    coefficientsK mm 0 (parOfFn (n := n) fun i ↦ point (c.sigma.getD i.val 0))
+  let kappaNovelT := Task.spawn fun _ ↦ coefficientsK mm 0 (kappaValues c)
   let wNovel := wNovelT.get
   let wWords := subsetSums mm wNovel
   let sWords := sWordsT.get
   let sigmaNovel := sigmaNovelT.get
   let kappaNovel := kappaNovelT.get
-  let onD := fun (novel : Array K) ↦ Spec.Membership.values (mm + 1) offset (Spec.Membership.padTo novel (2 * n))
+  let onD := fun (novel : Array K) ↦ valuesK (mm + 1) offset (Spec.Membership.padTo novel (2 * n))
   let wDT := Task.spawn fun _ ↦ onD wNovel
   let sDT := Task.spawn fun _ ↦ onD sigmaNovel
   let kDT := Task.spawn fun _ ↦ onD kappaNovel
@@ -288,9 +318,9 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
     let alpha ← sampleWith π
     let gamma ← sampleWith π
     let gammas := at! (powers gamma (spec.maxGamma + 1))
-    let hC := limbwise (Spec.Membership.coefficients mm 0) (hValues c w alpha gammas)
+    let hC := limbwise (coefficientsK mm 0) (hValues c w alpha gammas)
     let qD := qValues spec wDT.get sDT.get kDT.get (limbwise onD hC) alpha gammas
-    let qC := limbwise (Spec.Membership.coefficients (mm + 1) offset) qD
+    let qC := limbwise (coefficientsK (mm + 1) offset) qD
     let some qCom ← liftChan (LeanPcs.Prover.commit π ⟨qv, Spec.Frame.logInvRate⟩
         (stackOf qv (quotientWords mm hC qC)))
       | failure
@@ -303,7 +333,10 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
 
 end With
 
-@[csimp] theorem streamWith_eq : @Spec.Pi2.streamWith = @streamWithPar := rfl
+@[csimp] theorem streamWith_eq : @Spec.Pi2.streamWith = @streamWithPar := by
+  funext m _ π inst claim reads w
+  simp only [Spec.Pi2.streamWith, streamWithPar, coefficientsK_fun, valuesK_fun, get_spawn, parOfFn_eq]
+  rfl
 
 end Test.Fast
 
@@ -324,3 +357,11 @@ end Test.Fast
 #print axioms Test.Fast.streamWith_eq
 
 fast_copy_modules_complete Spec
+
+/-- info: 'Test.Fast.quotientWords_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.quotientWords_eq
+
+/-- info: 'Test.Fast.stackOf_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.stackOf_eq
