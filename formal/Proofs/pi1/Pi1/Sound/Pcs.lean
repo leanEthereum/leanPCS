@@ -3,6 +3,7 @@
 module
 
 public import Pi1.Sound.Game
+public import PcsUse.Cost
 
 /-!
 # π1's PCS layer
@@ -14,7 +15,8 @@ Two events, each bounded on the capped game (`experimentO … preC`):
   `Pr_openingsBroken_le`, at most `3 · extractionBound (2^40 + Q + Qv + 3 · verifierCallBound)` for a verifier of at
   most `Qv` calls on public inputs of 32 bytes (`VerifierCost Qv`).
 * **`SetupNotExtracted`**: the extractor does not read the setup's committed words under its commitment.
-  `PcsUse.honest_extracted` on the setup's honest commitment: `Pr_setupNotExtracted_le`.
+  `PcsUse.honest_extracted_of` on the setup's honest commitment, at its commitment's and honest opening's calls (at
+  most `2^21` and `2^31` at the reference shapes): `Pr_setupNotExtracted_le`.
 -/
 
 @[expose] public section
@@ -134,9 +136,11 @@ theorem game_eq_setupGame (adversary : Adversary) :
 /-- **The setup's bound.** -/
 theorem Pr_setupNotExtracted_le (adversary : Adversary) {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) (hQ : Q < 2 ^ 250)
-    (hs : (Spec.Pi1.setupShape deployment.shape).Valid) :
+    (hs : (Spec.Pi1.setupShape deployment.shape).Valid)
+    (hc : LeanPcs.Zk.Masked.Calls.commitCost (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 21)
+    (ho : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 31) :
     Rpm.Pr (Rpm.run (experimentO deployment (preC deployment) adversary)) (SetupNotExtracted deployment) ≤
-      Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
+      Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 21 + (Q + 2 ^ 31))) +
         ((Spec.Pi1.setupShape deployment.shape).n : ℚ) / 2 ^ 192 := by
   unfold experimentO
   rw [PcsUse.openingExperiment_eq]
@@ -149,9 +153,11 @@ theorem Pr_setupNotExtracted_le (adversary : Adversary) {Q : ℕ}
     rw [hz.2] at h2
     exact hp ⟨s, h1, h2⟩
   rw [game_eq_setupGame, PcsUse.recorded_map, PcsUse.Pr_run_map]
-  exact PcsUse.honest_extracted (Spec.Pi1.setupShape deployment.shape) (pure ())
+  exact PcsUse.honest_extracted_of (Spec.Pi1.setupShape deployment.shape) (pure ())
     (fun _ ↦ Spec.Pi1.setupWords deployment.program deployment.shape) (fun _ c ↦ adv adversary c) hs
-    (Qpre := 0) trivial (fun _ c ↦ adv_cost h c) (by omega)
+    (Qpre := 0) trivial (fun _ c ↦ adv_cost h c)
+    (fun _ ↦ PcsUse.queryCostAtMost_mono _ (PcsUse.commit_cost' _ _) hc)
+    (fun c z ↦ PcsUse.queryCostAtMost_mono _ (PcsUse.prove_cost' hs c z) ho) (by omega)
 
 end Pi1.Sound
 
