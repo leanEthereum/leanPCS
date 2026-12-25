@@ -55,7 +55,9 @@ theorem seedOf_length_id (g : KeccakState → KeccakState) (shape : Spec.Pi1.Sha
     (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) shape programIv publicInput f)).length = stateBytes := by
   unfold seedOf seedWith
   simp only [Id.run_bind]
-  exact PcsUse.length_chainState _
+  show (List.take _ (Spec.rateBytes _)).length = _
+  rw [List.length_take, PcsUse.length_rateBytes]
+  rfl
 
 /-- **The honest bus draw at `g`**: the trace and four challenges, those of the output of `g` on the block of the bus
 message. -/
