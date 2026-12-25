@@ -20,7 +20,7 @@ open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakGkr
 
 /-- **Keccak-256's digest bits** are the sponge's last state's. -/
 theorem keccak256_bit (data : Spec.Bytes) {p : Nat} (hp : p < 256) :
-    msgBit (Spec.keccak256 data) p = sbit (spongeAfter data (data.length / 136)) p := by
+    msgBit (Spec.keccak256 data) p = sbit (spongeAfter padFirst data (data.length / 136)) p := by
   rw [← keccakStateWith_eq]
   have e : Spec.keccak256 data = (List.range 4).flatMap fun i ↦
       wordBytes (F1600.lane (Id.run (Spec.keccakStateWith Spec.keccakPerm data)) i) := rfl
@@ -106,7 +106,7 @@ theorem getLast_getD (l : List Nat) {T : Nat} (hT : l.length = T) :
 /-- One `K320` chain's last outputs: the digest bits of Keccak-256 on its message. -/
 theorem chain_digest (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array InstIO}
     (hI : ∀ I ∈ insts, I.Sound c w) {ks : List Nat} {m : Array Bit} {D : Spec.Bytes}
-    (hc : chainOk c F insts ks m 4 = true) (hsz : m.size = 8 * D.length)
+    (hc : chainOk c F 0x01 insts ks m 4 = true) (hsz : m.size = 8 * D.length)
     (hm : ∀ j < m.size, bitVal c F w (m.getD j .zero) = ofBool (msgBit D j)) :
     ∀ p < 256, push c w ((insts.getD (ks.getLast?.getD 0) default).outPos (p / 64) (p % 64)) =
       ofBool (msgBit (Spec.keccak256 D) p) := by
@@ -114,7 +114,7 @@ theorem chain_digest (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array I
   have hlen : ks.length = m.size / 1088 + 1 := by
     unfold chainOk at hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; exact hc.1.1.1
   rw [getLast_getD ks hlen, Nat.add_sub_cancel,
-    chain_sound hok hw hc hI hsz hm _ (by omega) (p / 64) (by omega) (fun _ ↦ by omega) (p % 64)
+    chain_sound hok hw (by decide) hc hI hsz hm _ (by omega) (p / 64) (by omega) (fun _ ↦ by omega) (p % 64)
       (Nat.mod_lt _ (by decide)), keccak256_bit _ hp, show m.size / 1088 = D.length / 136 by omega, wordsOf,
     show 64 * (p / 64) + p % 64 = p by omega]
 
