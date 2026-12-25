@@ -206,10 +206,11 @@ stage by stage at most one value of `f_j` is bad given the earlier ones. The wea
 `(Σ deg + 6)/|E| · L_C1 L_C2`. With leanPCS's openings (`2^-160` a query, charged once) and lists (`listHi`), a query's
 error is `2^-150.54` at 128 signatures, `2^-150.95` at 8, `2^-149.85` at 400 (`params/leanvm_univariate_params.py`:
 the rounds alone, not a security level). The Lean (`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md))
-charges the rounds summed, not the weakest, and bounds them by `2^-144` a call at 8 and 128 signatures (`C2`'s round
-dominant), with the transcript's collisions `(Q + 2^41)²/2^313` (the 40-byte state: `2^768` of a hash's `2^1088` rate
-values leave a given state): **144.0 bits**, the worst case over every adversary and every number of calls `T` as
-`−log₂ sup ε/T` (144.0 accepted by its recorded graph; with a 32-byte state, `2^250`: 125.0 and 124.5), in the
+charges the rounds summed, not the weakest, and bounds them by `2^-152` a call at 8 and 128 signatures (the
+identities' degrees bounded column by column, leanPCS's sharp level-0 lists; `C2`'s round dominant), with the
+transcript's collisions `(Q + 2^41)²/2^313` (the 40-byte state: `2^768` of a hash's `2^1088` rate values leave a given
+state): **151.95 bits**, the worst case over every adversary and every number of calls `T` as `−log₂ sup ε/T` (151.95
+accepted by its recorded graph; with a 32-byte state the collisions, `2^250`, capped them at 125.0 and 124.5), in the
 random-permutation model, for a program whose last instruction is not a `JUMP` (the deployed one's, whose setup words
 commit to the deployed setup roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the
 theorem).

@@ -4,17 +4,21 @@ module
 public import Pi1.Ids.Polys.Identities
 public import Pi1.Ids.Bus.Rel
 public import Pi1.Ids.Checks.Degrees
+public import Pi1.Ids.LeafChunks
 
 @[expose] public section
 
 /-!
 # The identities' degrees (`Bridges4.degBound`)
 
-Every polynomial of `polys` is bounded from its construction (`natDegree_add_le`, `natDegree_mul_le`,
-`natDegree_list_prod_le`), its columns at their stack's largest variables: `C1`'s but `q_flock` at `m1 S`, `C2`'s at
-`m2 S`, the setup's at `m3 S` (`limbs_vars_le`: a layout's blocks have their columns' variables), a column at the
-digits below `2^v`. **`degBound`**: the identities' degrees sum to at most `degTotal S` (the tree's, the root's, the
-constraint quotient's with `Z_bad`, each heap block's).
+Every polynomial of `polys` is bounded from its construction (`natDegree_add_le` as a maximum,
+`natDegree_mul_le`, `natDegree_list_prod_le`), each column at its own variables (`limbs_vars_le_of`: a layout's blocks
+have their columns' variables; a column at the digits below `2^v`): the tables' columns of `C1` at `mt S`, `C1`'s
+others but `q_flock` at `m1 S`, the setup's addresses at `ma S` and its bytecode tuples at `m3 S` (the tuple's four
+slots constant), the heap and the tree quotient's first chunk at `m2 S`, its second at `0`, each quotient chunk at
+its size (`leafQ_vars`, `consQ_vars`), a block's mixed point below `2^r`, `w_m / w_r` below `2^m`. **`degBound`**:
+the identities' degrees sum to at most `degTotal S` (the tree's, the root's, the constraint quotient's with `Z_bad`,
+each heap block's).
 -/
 
 namespace Pi1.Ids
@@ -30,6 +34,11 @@ theorem ndeg_add {p q : Polynomial E} {a b : ℕ} (ha : p.natDegree ≤ a) (hb :
 theorem ndeg_mul {p q : Polynomial E} {a b : ℕ} (ha : p.natDegree ≤ a) (hb : q.natDegree ≤ b) :
     (p * q).natDegree ≤ a + b :=
   natDegree_mul_le.trans (Nat.add_le_add ha hb)
+
+/-- A sum's degree: at most the larger of its terms'. -/
+theorem ndeg_max {p q : Polynomial E} {a b : ℕ} (ha : p.natDegree ≤ a) (hb : q.natDegree ≤ b) :
+    (p + q).natDegree ≤ max a b :=
+  (natDegree_add_le _ _).trans (max_le_max ha hb)
 
 theorem ndeg_C (c : E) : (C c).natDegree ≤ 0 := by rw [natDegree_C]
 
@@ -81,9 +90,10 @@ theorem le_foldr_max {l : List ℕ} {a : ℕ} (h : a ∈ l) : a ≤ l.foldr max 
     · exact le_max_left _ _
     · exact (ih h).trans (le_max_right _ _)
 
-/-- **A column's blocks in a layout have at most `varsMax` variables.** -/
-theorem limbs_vars_le (cols : List (Column × ℕ × Bool)) (P : Column → Bool) (column : Column)
-    (hP : P column = true) : ∀ b ∈ (StackLayout.new cols).limbs column, b.2.1 ≤ varsMax cols P := by
+/-- **A column's blocks in a layout have its entries' variables**: at most `v` when each of its entries has. -/
+theorem limbs_vars_le_of (cols : List (Column × ℕ × Bool)) (column : Column) (v : ℕ)
+    (h : ∀ x ∈ cols, x.1 = column → x.2.1 ≤ v) :
+    ∀ b ∈ (StackLayout.new cols).limbs column, b.2.1 ≤ v := by
   have hstep : ∀ (acc : List (Column × ℕ × ℕ × ℕ) × ℕ) (p : Column × ℕ × ℕ),
       (fun (acc : List (Column × ℕ × ℕ × ℕ) × ℕ) (p : Column × ℕ × ℕ) ↦
         (acc.1 ++ [(p.1, p.2.1, p.2.2, acc.2)], acc.2 + 2 ^ p.2.2)) acc p =
@@ -92,16 +102,21 @@ theorem limbs_vars_le (cols : List (Column × ℕ × Bool)) (P : Column → Bool
   unfold StackLayout.limbs StackLayout.new at he
   simp only [List.mem_map, List.mem_filter, beq_iff_eq] at he
   obtain ⟨b, ⟨hb, hb1⟩, rfl⟩ := he
-  rcases mem_fold_blocks _ hstep _ [] 0 b hb with h | h
-  · exact absurd h List.not_mem_nil
-  · have h' := List.mem_mergeSort.mp h
-    obtain ⟨x, hx, hpx⟩ := List.mem_flatMap.mp h'
+  rcases mem_fold_blocks _ hstep _ [] 0 b hb with h' | h'
+  · exact absurd h' List.not_mem_nil
+  · have h'' := List.mem_mergeSort.mp h'
+    obtain ⟨x, hx, hpx⟩ := List.mem_flatMap.mp h''
     obtain ⟨limb, -, he⟩ := List.mem_map.mp hpx
     simp only [Prod.mk.injEq] at he
     obtain ⟨e1, -, e3⟩ := he
-    refine le_foldr_max (List.mem_map.mpr ⟨x, List.mem_filter.mpr ⟨hx, ?_⟩, e3⟩)
-    rw [e1, hb1]
-    exact hP
+    rw [← e3]
+    exact h x hx (by rw [e1, hb1])
+
+/-- **A column's blocks in a layout have at most `varsMax` variables.** -/
+theorem limbs_vars_le (cols : List (Column × ℕ × Bool)) (P : Column → Bool) (column : Column)
+    (hP : P column = true) : ∀ b ∈ (StackLayout.new cols).limbs column, b.2.1 ≤ varsMax cols P :=
+  limbs_vars_le_of cols column _ fun x hx hx1 ↦
+    le_foldr_max (List.mem_map.mpr ⟨x, List.mem_filter.mpr ⟨hx, by rw [hx1]; exact hP⟩, rfl⟩)
 
 /-- **A column's claim at a point** has degree at most the sum of the point's first `v` coordinates' degrees, `v`
 bounding its blocks' variables. -/
@@ -135,12 +150,111 @@ theorem layoutOf_c2 (S : Shape) :
 
 theorem layoutOf_setup_new (S : Shape) : layoutOf S .setup = StackLayout.new (setupColumns S) := rfl
 
+/-- A table's column or counter inverse. -/
+def tableCol : Column → Bool
+  | .table _ _ => true
+  | .inverse _ => true
+  | _ => false
+
+/-- `C1`'s tables' columns' largest variables. -/
+def mt (S : Shape) : ℕ := varsMax (c1Columns S) tableCol
+
+/-- The setup's addresses' variables. -/
+def ma (S : Shape) : ℕ := varsMax (setupColumns S) fun c ↦ c == .address
+
+/-! ## `C2`'s quotient chunks -/
+
+theorem leafChunkOf_fst {bi : Block × ℕ} {bs : ℕ × List ℕ} (h : Pi1.Sound.Code.leafChunkOf bi = some bs) :
+    bs.1 = bi.2 := by
+  unfold Pi1.Sound.Code.leafChunkOf at h
+  split at h <;> cases h <;> rfl
+
+/-- **`C2`'s columns**: the heap, the tree quotient's two chunks, the constraint quotient's chunks, each leaf
+quotient's chunks, each at its size. -/
+theorem mem_c2Columns {h : ℕ} {cc : List ℕ} {lc : List (ℕ × List ℕ)} {x : Column × ℕ × Bool}
+    (hx : x ∈ c2Columns h cc lc) :
+    x = (.heap, h, true) ∨ x = (.treeQuotient 0, h, true) ∨ x = (.treeQuotient 1, 0, true) ∨
+      (∃ ec ∈ cc.zipIdx, x = (.constraintQuotient ec.2, ec.1, true)) ∨
+      ∃ bs ∈ lc, ∃ ec ∈ bs.2.zipIdx, x = (.leafQuotient bs.1 ec.2, ec.1, true) := by
+  unfold c2Columns at hx
+  rcases List.mem_append.mp hx with hx | hx
+  · rcases List.mem_append.mp hx with hx | hx
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl | rfl | rfl
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inl rfl)
+      · exact Or.inr (Or.inr (Or.inl rfl))
+    · obtain ⟨⟨e, c⟩, hec, rfl⟩ := List.mem_map.mp hx
+      exact Or.inr (Or.inr (Or.inr (Or.inl ⟨(e, c), hec, rfl⟩)))
+  · obtain ⟨⟨blk, sizes⟩, hbs, hx⟩ := List.mem_flatMap.mp hx
+    obtain ⟨⟨e, c⟩, hec, rfl⟩ := List.mem_map.mp hx
+    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨(blk, sizes), hbs, (e, c), hec, rfl⟩)))
+
+theorem chunk_getD_of_mem {l : List ℕ} {ec : ℕ × ℕ} (h : ec ∈ l.zipIdx) : l.getD ec.2 0 = ec.1 := by
+  rw [List.getD_eq_getElem?_getD, List.mem_zipIdx_iff_getElem?.mp h]
+  rfl
+
+/-- **A leaf quotient's chunk has its size's variables**: block `index` of the heap, its chunks `sizes`. -/
+theorem leafQ_vars {S : Shape} {index : ℕ} {b : Block} (hb : S.heap.blocks[index]? = some b) {sizes : List ℕ}
+    (hs : Pi1.Sound.Code.leafChunkOf (b, index) = some (index, sizes)) (c : ℕ) :
+    ∀ e ∈ (layoutOf S .c2).limbs (.leafQuotient index c), e.2.1 ≤ sizes.getD c 0 := by
+  rw [layoutOf_c2]
+  refine limbs_vars_le_of _ _ _ fun x hx hx1 ↦ ?_
+  rw [leafChunksOf_code, Pi1.Sound.Code.leafChunksOf_eq] at hx
+  rcases mem_c2Columns hx with rfl | rfl | rfl | ⟨ec, -, rfl⟩ | ⟨bs, hbs, ec, hec, rfl⟩
+  · cases hx1
+  · cases hx1
+  · cases hx1
+  · cases hx1
+  · simp only [Column.leafQuotient.injEq] at hx1
+    obtain ⟨h1, h2⟩ := hx1
+    obtain ⟨bi, hbi, hbs'⟩ := List.mem_filterMap.mp hbs
+    have hidx := leafChunkOf_fst hbs'
+    have hget := List.mem_zipIdx_iff_getElem?.mp hbi
+    rw [← hidx, h1, hb] at hget
+    have hbi' : bi = (b, index) := by
+      obtain ⟨b', i'⟩ := bi
+      simp only at hidx hget
+      rw [← Option.some.inj hget, ← hidx, h1]
+    rw [hbi', hs] at hbs'
+    cases hbs'
+    rw [← h2]
+    exact (chunk_getD_of_mem hec).ge
+
+/-- **A constraint quotient's chunk has its size's variables.** -/
+theorem consQ_vars (S : Shape) (c : ℕ) :
+    ∀ e ∈ (layoutOf S .c2).limbs (.constraintQuotient c), e.2.1 ≤ (chunks (constraintCount S)).getD c 0 := by
+  rw [layoutOf_c2]
+  refine limbs_vars_le_of _ _ _ fun x hx hx1 ↦ ?_
+  rcases mem_c2Columns hx with rfl | rfl | rfl | ⟨ec, hec, rfl⟩ | ⟨bs, -, ec, -, rfl⟩
+  · cases hx1
+  · cases hx1
+  · cases hx1
+  · simp only [Column.constraintQuotient.injEq] at hx1
+    rw [← hx1]
+    exact (chunk_getD_of_mem hec).ge
+  · cases hx1
+
+/-- **The tree quotient's second chunk has no variables.** -/
+theorem treeQ1_vars (S : Shape) : ∀ e ∈ (layoutOf S .c2).limbs (.treeQuotient 1), e.2.1 ≤ 0 := by
+  rw [layoutOf_c2]
+  refine limbs_vars_le_of _ _ _ fun x hx hx1 ↦ ?_
+  rcases mem_c2Columns hx with rfl | rfl | rfl | ⟨ec, -, rfl⟩ | ⟨bs, -, ec, -, rfl⟩
+  · cases hx1
+  · cases hx1
+  · exact le_rfl
+  · cases hx1
+  · cases hx1
+
 section Cols
 
 variable (S : Shape) (c1 c2 setup : Stk)
 
 theorem c1P_le (column : Column) (h : column ≠ .qflock) : (c1P S c1 column).natDegree ≤ 2 ^ m1 S :=
   colPoly_digits _ _ _ _ (limbs_vars_le _ _ column (by simpa using h))
+
+theorem c1P_table (column : Column) (h : tableCol column = true) : (c1P S c1 column).natDegree ≤ 2 ^ mt S :=
+  colPoly_digits _ _ _ _ (limbs_vars_le _ _ column h)
 
 theorem c2P_le (column : Column) (pt : ℕ → Polynomial E) :
     (c2P S c2 column pt).natDegree ≤ ∑ l ∈ range (m2 S), (pt l).natDegree := by
@@ -156,6 +270,12 @@ theorem suP_le (column : Column) (pt : ℕ → Polynomial E) :
   unfold suP
   rw [layoutOf_setup_new]
   exact colPoly_le _ _ _ _ _ (limbs_vars_le _ _ column rfl)
+
+/-- The setup's addresses at the digits: below `2^(ma S)`. -/
+theorem suP_address : (suP S setup .address digitP).natDegree ≤ 2 ^ ma S := by
+  unfold suP
+  rw [layoutOf_setup_new]
+  exact colPoly_digits _ _ _ _ (limbs_vars_le _ _ _ (by decide))
 
 /-- A point whose coordinates have degree at most `2^l`, a column at it: below `2^v`. -/
 theorem sum_le_pow (pt : ℕ → Polynomial E) (v : ℕ) (h : ∀ l, (pt l).natDegree ≤ 2 ^ l) :
@@ -225,51 +345,103 @@ theorem zActP_le (bits : List E) (r : ℕ) : (zActP bits r).natDegree ≤ 2 ^ r 
   exact (ndeg_foldl_mul _ (fun b ↦ 2 ^ b) hf (List.range r) _ _ h0).trans
     (Nat.add_le_add_left (list_range_pow_lt r).le _)
 
-/-- `w_m / w_r`: at most `m 2^m`. -/
-theorem liftP_le (r m : ℕ) : (liftP r m).natDegree ≤ m * 2 ^ m := by
+theorem sum_range'_pow (r : ℕ) : ∀ k, ((List.range' r k).map (2 ^ ·)).sum + 2 ^ r = 2 ^ (r + k)
+  | 0 => by simp
+  | k + 1 => by
+    rw [List.range'_succ, List.map_cons, List.sum_cons, show r + (k + 1) = r + 1 + k by omega,
+      ← sum_range'_pow (r + 1) k, pow_succ]
+    omega
+
+/-- `w_m / w_r`: below `2^m`. -/
+theorem liftP_le (r m : ℕ) : (liftP r m).natDegree ≤ 2 ^ m := by
   unfold liftP
-  refine (ndeg_prod_le (2 ^ m) _ fun p hp ↦ ?_).trans ?_
-  · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hp
-    have hj' := List.mem_range'_1.mp hj
-    have : 2 ^ j < 2 ^ m := Nat.pow_lt_pow_right (by norm_num) (by omega)
-    exact (ndeg_add (natDegree_digitP j) natDegree_one.le).trans (by omega)
-  · simp only [List.length_map, List.length_range']
-    exact Nat.mul_le_mul_right _ (Nat.sub_le _ _)
+  refine (natDegree_list_prod_le _).trans ?_
+  rw [List.map_map]
+  have hle : ((List.range' r (m - r)).map ((natDegree) ∘ fun j ↦ digitP j + 1)).sum ≤
+      ((List.range' r (m - r)).map (2 ^ ·)).sum :=
+    List.sum_le_sum fun j _ ↦ (ndeg_add (natDegree_digitP j) natDegree_one.le).trans (by simp)
+  refine hle.trans ?_
+  rcases le_or_gt r m with h | h
+  · have h2 := sum_range'_pow r (m - r)
+    rw [Nat.add_sub_cancel' h] at h2
+    rw [← h2]
+    exact Nat.le_add_right _ _
+  · rw [Nat.sub_eq_zero_of_le h.le]
+    simp
 
 /-- A block's mixed point's coordinate: below `2^l` where it varies, a constant above. -/
-theorem mixP_le (b : Block) (l : ℕ) : (mixP b l).natDegree ≤ 2 ^ l := by
+theorem mixP_le (b : Block) (l : ℕ) : (mixP b l).natDegree ≤ if l < b.r then 2 ^ l else 0 := by
   unfold mixP
   split_ifs
   · exact (ndeg_add (natDegree_digitP l) (ndeg_C _)).trans (by omega)
-  · rw [natDegree_C]; exact Nat.zero_le _
+  · rw [natDegree_C]
 
-/-- **A quotient from its chunks**: at most `2^(m2) + Σ_c 2^(e_c)`. -/
-theorem quotP_le (S : Shape) (c2 : Stk) (column : ℕ → Column) (sizes : List ℕ) :
-    (quotP S c2 column sizes).natDegree ≤ 2 ^ m2 S + (sizes.map (2 ^ ·)).sum := by
+/-- **The heap at a block's mixed point**: below `2^r`. -/
+theorem heapP_mix_le (S : Shape) (c2 : Stk) (b : Block) : (c2P S c2 .heap (mixP b)).natDegree ≤ 2 ^ b.r := by
+  refine (c2P_le S c2 _ _).trans ?_
+  calc ∑ l ∈ range (m2 S), (mixP b l).natDegree ≤ ∑ l ∈ range (m2 S), (if l < b.r then 2 ^ l else 0) :=
+        Finset.sum_le_sum fun l _ ↦ mixP_le b l
+    _ ≤ ∑ l ∈ range b.r, (if l < b.r then 2 ^ l else 0) :=
+        Finset.sum_le_sum_of_ne_zero fun l _ hl ↦ Finset.mem_range.mpr (by by_contra h; simp [h] at hl)
+    _ = ∑ l ∈ range b.r, 2 ^ l := Finset.sum_congr rfl fun l hl ↦ by simp [Finset.mem_range.mp hl]
+    _ ≤ 2 ^ b.r := sum_pow_le _
+
+/-- **The bytecode tuples' point**: four constant slots, then the digits, below `2^(v − 4)`. -/
+theorem tuple_sum_le (v : ℕ) (g : ℕ → ℕ) (hg : ∀ l, g l ≤ if l < 4 then 0 else 2 ^ (l - 4)) :
+    ∑ l ∈ range v, g l ≤ 2 ^ (v - 4) := by
+  have h4 : ∑ l ∈ range 4, g l = 0 := Finset.sum_eq_zero fun l hl ↦ by
+    have := hg l
+    simp only [Finset.mem_range.mp hl, ↓reduceIte] at this
+    omega
+  calc ∑ l ∈ range v, g l ≤ ∑ l ∈ range (4 + (v - 4)), g l :=
+        Finset.sum_le_sum_of_subset (Finset.range_mono (by omega))
+    _ = ∑ l ∈ range 4, g l + ∑ l ∈ range (v - 4), g (4 + l) := Finset.sum_range_add _ _ _
+    _ ≤ 0 + ∑ l ∈ range (v - 4), 2 ^ l := by
+        rw [h4]
+        refine Nat.add_le_add_left (Finset.sum_le_sum fun l _ ↦ (hg (4 + l)).trans ?_) _
+        simp [show ¬ 4 + l < 4 by omega]
+    _ ≤ 2 ^ (v - 4) := by rw [zero_add]; exact sum_pow_le _
+
+/-- **A quotient from its chunks**, each chunk at its size's variables: at most `Σ_c 2^(e_c)`. -/
+theorem quotP_le (S : Shape) (c2 : Stk) (column : ℕ → Column) (sizes : List ℕ)
+    (hv : ∀ c, ∀ b ∈ (layoutOf S .c2).limbs (column c), b.2.1 ≤ sizes.getD c 0) :
+    (quotP S c2 column sizes).natDegree ≤ (sizes.map (2 ^ ·)).sum := by
   unfold quotP
   refine natDegree_list_sum_le _ _ fun p hp ↦ ?_
   obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hp
-  refine ndeg_mul (c2P_digits S c2 _) ((natDegree_list_prod_le _).trans ?_)
-  have hc' := List.mem_range.mp hc
-  rw [List.map_map]
-  refine le_of_eq_of_le (congrArg List.sum (List.map_congr_left fun c' _ ↦ rfl)) ?_
+  have hcol : (c2P S c2 (column c) digitP).natDegree ≤ 2 ^ sizes.getD c 0 := colPoly_digits _ _ _ _ (hv c)
   have key : ∀ k ≤ sizes.length,
-      ((List.range k).map fun c' ↦ (digitP (sizes.getD c' 0)).natDegree).sum ≤ ((sizes.take k).map (2 ^ ·)).sum := by
+      ((List.range k).map fun c' ↦ (digitP (sizes.getD c' 0)).natDegree).sum ≤
+        ((sizes.take k).map (2 ^ ·)).sum := by
     intro k
     induction k with
     | zero => intro _; simp
     | succ k ih =>
       intro hk
-      rw [List.range_succ, List.map_append, List.sum_append, List.take_add_one, List.map_append, List.sum_append]
+      rw [List.range_succ, List.map_append, List.sum_append, List.take_add_one, List.map_append,
+        List.sum_append]
       refine Nat.add_le_add (ih (by omega)) ?_
       rw [List.getElem?_eq_getElem (by omega)]
       simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, Option.toList_some]
       rw [List.getD_eq_getElem _ _ (by omega)]
       exact natDegree_digitP _
-  refine (key c (by omega)).trans ?_
-  have : ((sizes.take c).map (2 ^ ·)).sum ≤ ((sizes.take c).map (2 ^ ·)).sum + ((sizes.drop c).map (2 ^ ·)).sum :=
-    Nat.le_add_right _ _
-  rwa [← List.sum_append, ← List.map_append, List.take_append_drop] at this
+  have hprod : (((List.range c).map fun c' ↦ digitP (sizes.getD c' 0)).prod).natDegree ≤
+      ((sizes.take c).map (2 ^ ·)).sum := by
+    refine (natDegree_list_prod_le _).trans ?_
+    rw [List.map_map]
+    exact le_of_eq_of_le (congrArg List.sum (List.map_congr_left fun c' _ ↦ rfl))
+      (key c (List.mem_range.mp hc).le)
+  refine (ndeg_mul hcol hprod).trans ?_
+  · have hc' := List.mem_range.mp hc
+    have e1 : ((sizes.take (c + 1)).map (2 ^ ·)).sum = ((sizes.take c).map (2 ^ ·)).sum + 2 ^ sizes.getD c 0 := by
+      rw [List.take_add_one, List.getElem?_eq_getElem hc', List.getD_eq_getElem _ _ hc', List.map_append,
+        List.sum_append]
+      simp only [Option.toList_some, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
+    have e2 : ((sizes.take (c + 1)).map (2 ^ ·)).sum ≤ (sizes.map (2 ^ ·)).sum := by
+      have : ((sizes.take (c + 1)).map (2 ^ ·)).sum ≤
+          ((sizes.take (c + 1)).map (2 ^ ·)).sum + ((sizes.drop (c + 1)).map (2 ^ ·)).sum := Nat.le_add_right _ _
+      rwa [← List.sum_append, ← List.map_append, List.take_append_drop] at this
+    omega
 
 /-! ## The constraints -/
 
@@ -279,8 +451,11 @@ def maxCounts : ℕ := (tables.map fun tab ↦ tab.countColumns.length).foldr ma
 /-- `q_flock`'s slot's bound. -/
 def slotB (S : Shape) : ℕ := (S.heights.getD opSha3 0 + qflockRowBits) * 2 ^ S.heights.getD opSha3 0
 
-/-- **The constraints' `W_i` bound.** -/
-def consB (S : Shape) : ℕ := 3 * 2 ^ m1 S + maxCounts * 2 ^ m1 S + slotB S + 1
+/-- **A table's constraints' `W_i` bound**, its columns at `mt S`. -/
+def consT (S : Shape) : ℕ := 3 * 2 ^ mt S + maxCounts * 2 ^ mt S + slotB S + 1
+
+/-- **The constraints' `W_i` bound**: a table's, or a public line's (a memory limb, at `m1 S`). -/
+def consB (S : Shape) : ℕ := max (consT S) (2 ^ m1 S + 1)
 
 theorem fst_mem_zipIdx {α : Type} {l : List α} {x : α × ℕ} (h : x ∈ l.zipIdx) : x.1 ∈ l := by
   have := List.mem_map_of_mem (f := Prod.fst) h
@@ -291,41 +466,40 @@ section Cons
 variable (S : Shape) (c1 c2 setup : Stk)
 
 theorem tableConstraintsP_le (tab : Table) (htab : tab ∈ tables) :
-    ∀ mw ∈ tableConstraintsP S c1 tab, mw.1.natDegree ≤ S.constraintVars * 2 ^ S.constraintVars ∧
-      mw.2.natDegree ≤ consB S := by
+    ∀ mw ∈ tableConstraintsP S c1 tab, mw.1.natDegree ≤ 2 ^ S.constraintVars ∧ mw.2.natDegree ≤ consB S := by
   have hcnt : tab.countColumns.length ≤ maxCounts := le_foldr_max (List.mem_map.mpr ⟨tab, htab, rfl⟩)
-  have hc (c : Column) (hc : c ≠ .qflock) := c1P_le S c1 c hc
-  have hcm : tab.countColumns.length * 2 ^ m1 S ≤ maxCounts * 2 ^ m1 S := Nat.mul_le_mul_right _ hcnt
+  have hc (c : Column) (hc : tableCol c = true) := c1P_table S c1 c hc
+  have hcm : tab.countColumns.length * 2 ^ mt S ≤ maxCounts * 2 ^ mt S := Nat.mul_le_mul_right _ hcnt
+  have hT : consT S ≤ consB S := le_max_left _ _
   intro mw hmw
   unfold tableConstraintsP at hmw
   simp only [List.mem_append] at hmw
   have hl := liftP_le (S.heights.getD tab.opcode 0) S.constraintVars
-  unfold consB
+  unfold consT at hT
   rcases hmw with (h | h) | h
   · split_ifs at h
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl
-      · exact ⟨hl, (ndeg_add (hc _ (by simp)) (ndeg_mul (hc _ (by simp)) (hc _ (by simp)))).trans (by omega)⟩
-      · exact ⟨hl, (ndeg_mul (hc _ (by simp)) (ndeg_add (hc _ (by simp)) natDegree_one.le)).trans (by omega)⟩
+      · exact ⟨hl, (ndeg_add (hc _ rfl) (ndeg_mul (hc _ rfl) (hc _ rfl))).trans (by omega)⟩
+      · exact ⟨hl, (ndeg_mul (hc _ rfl) (ndeg_add (hc _ rfl) natDegree_one.le)).trans (by omega)⟩
     · exact absurd h List.not_mem_nil
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     subst h
-    refine ⟨hl, (ndeg_add (ndeg_mul (hc _ (by simp)) (ndeg_prod_le (2 ^ m1 S) _ fun p hp ↦ ?_))
+    refine ⟨hl, (ndeg_add (ndeg_mul (hc _ rfl) (ndeg_prod_le (2 ^ mt S) _ fun p hp ↦ ?_))
       natDegree_one.le).trans ?_⟩
     · obtain ⟨c, -, rfl⟩ := List.mem_map.mp hp
-      exact hc _ (by simp)
+      exact hc _ rfl
     · simp only [List.length_map]
       omega
   · split_ifs at h
     · obtain ⟨nc, -, hnc⟩ := List.mem_filterMap.mp h
       obtain ⟨slot, -, rfl⟩ := Option.map_eq_some_iff.mp hnc
-      exact ⟨hl, (ndeg_add (ndeg_add (hc _ (by simp)) (slotP_le S c1 slot)) (ndeg_C _)).trans
-        (by unfold slotB; omega)⟩
+      exact ⟨hl, (ndeg_add (ndeg_add (hc _ rfl) (slotP_le S c1 slot)) (ndeg_C _)).trans
+        (by unfold slotB at hT; omega)⟩
     · exact absurd h List.not_mem_nil
 
 theorem constraintsP_le (pw : List E) :
-    ∀ mw ∈ constraintsP S c1 pw, mw.1.natDegree ≤ S.constraintVars * 2 ^ S.constraintVars ∧
-      mw.2.natDegree ≤ consB S := by
+    ∀ mw ∈ constraintsP S c1 pw, mw.1.natDegree ≤ 2 ^ S.constraintVars ∧ mw.2.natDegree ≤ consB S := by
   intro mw hmw
   unfold constraintsP at hmw
   rcases List.mem_append.mp hmw with h | h
@@ -336,18 +510,18 @@ theorem constraintsP_le (pw : List E) :
     refine ⟨liftP_le 1 S.constraintVars, ?_⟩
     have := c1P_le S c1 (.memory lk.2) (by simp)
     have hx : (X * C (lk.1.1 + lk.1.2) : Polynomial E).natDegree ≤ 1 + 0 := ndeg_mul natDegree_X_le (ndeg_C _)
-    exact (ndeg_add (ndeg_add this (ndeg_C _)) hx).trans (by unfold consB; omega)
+    have hL : 2 ^ m1 S + 1 ≤ consB S := le_max_right _ _
+    exact (ndeg_add (ndeg_add this (ndeg_C _)) hx).trans (by omega)
 
 /-- **The constraint quotient's identity's bound.** -/
 def wB (S : Shape) (zbB : ℕ) : ℕ :=
-  zbB + ((S.constraintVars * 2 ^ S.constraintVars + consB S) +
-    ((2 ^ m2 S + ((chunks (constraintCount S)).map (2 ^ ·)).sum) + 2 ^ S.constraintVars))
+  zbB + max (2 ^ S.constraintVars + consB S) (((chunks (constraintCount S)).map (2 ^ ·)).sum + 2 ^ S.constraintVars)
 
 theorem wP_le (pw : List E) (gamma : E) (zbP : Polynomial E) (zbB : ℕ) (hz : zbP.natDegree ≤ zbB) :
     (wP S c1 c2 pw gamma zbP).natDegree ≤ wB S zbB := by
   unfold wP wB
-  refine ndeg_mul hz (ndeg_add (natDegree_list_sum_le _ _ fun p hp ↦ ?_)
-    (ndeg_mul (quotP_le S c2 _ _) (natDegree_digitP _)))
+  refine ndeg_mul hz (ndeg_max (natDegree_list_sum_le _ _ fun p hp ↦ ?_)
+    (ndeg_mul (quotP_le S c2 _ _ (consQ_vars S)) (natDegree_digitP _)))
   obtain ⟨mw, hmw, rfl⟩ := List.mem_map.mp hp
   obtain ⟨h1, h2⟩ := constraintsP_le S c1 pw mw.1 (fst_mem_zipIdx hmw)
   exact ndeg_mul (ndeg_Cmul _ h1) h2
@@ -356,7 +530,7 @@ theorem wP_le (pw : List E) (gamma : E) (zbP : Polynomial E) (zbB : ℕ) (hz : z
 
 /-- **The tree's identity's bound.** -/
 def treeB (S : Shape) : ℕ :=
-  (2 ^ 1 + (2 * 2 ^ m2 S + (2 ^ m2 S + 2 ^ m2 S))) + (2 ^ S.heap.h + (2 ^ m2 S + (2 ^ S.heap.h + 2 ^ m2 S)))
+  max (2 ^ 1 + max (2 * 2 ^ m2 S) (2 ^ m2 S + 2 ^ m2 S)) (2 ^ S.heap.h + max (2 ^ m2 S) (2 ^ S.heap.h + 2 ^ 0))
 
 theorem treeP_le : (treeP S c2).natDegree ≤ treeB S := by
   unfold treeP treeB
@@ -371,8 +545,9 @@ theorem treeP_le : (treeP S c2).natDegree ≤ treeB S := by
     · subst h
       exact (ndeg_add (natDegree_digitP 0) natDegree_one.le).trans (by simp)
     · exact natDegree_digitP l
-  exact ndeg_add (ndeg_mul (natDegree_digitP 1) (ndeg_add hs (ndeg_mul (c2P_digits S c2 _) hn)))
-    (ndeg_mul (natDegree_digitP _) (ndeg_add (c2P_digits S c2 _) (ndeg_mul (natDegree_digitP _) (c2P_digits S c2 _))))
+  have h1 : (c2P S c2 (.treeQuotient 1) digitP).natDegree ≤ 2 ^ 0 := colPoly_digits _ _ _ _ (treeQ1_vars S)
+  exact ndeg_max (ndeg_mul (natDegree_digitP 1) (ndeg_max hs (ndeg_mul (c2P_digits S c2 _) hn)))
+    (ndeg_mul (natDegree_digitP _) (ndeg_max (c2P_digits S c2 _) (ndeg_mul (natDegree_digitP _) h1)))
 
 theorem rootP_le (weights : List E) (beta : E) : (rootP S c2 weights beta).natDegree ≤ 0 := by
   unfold rootP
@@ -384,17 +559,17 @@ theorem rootP_le (weights : List E) (beta : E) : (rootP S c2 weights beta).natDe
 
 /-! ## The heap's blocks -/
 
-/-- The memory's pull fingerprint's bound (`C1`'s and the setup's variables `a1`, `a3`). -/
-def memB (a1 a3 : ℕ) : ℕ := 0 + 0 + 2 ^ a3 + 2 ^ a1 + 2 ^ a1
+/-- The memory's pull fingerprint's bound (`C1`'s variables `a1`, the setup's addresses' `aa`). -/
+def memB (a1 aa : ℕ) : ℕ := max (max (max (max 0 0) (2 ^ aa)) (2 ^ a1)) (2 ^ a1)
 
-/-- The bytecode's pull fingerprint's bound. -/
-def bcB (a1 a3 : ℕ) : ℕ := 0 + 2 ^ a3 + 2 ^ a1
+/-- The bytecode's pull fingerprint's bound (the setup's variables `a3`). -/
+def bcB (a1 a3 : ℕ) : ℕ := max (max 0 (2 ^ (a3 - 4))) (2 ^ a1)
 
 theorem memPullP_le (weights : List E) (beta : E) : (memPullP S c1 setup weights beta).natDegree ≤
-    memB (m1 S) (m3 S) := by
+    memB (m1 S) (ma S) := by
   unfold memPullP memB
-  refine ndeg_add (ndeg_add (ndeg_add (ndeg_add (ndeg_C _) (ndeg_C _))
-    (ndeg_Cmul _ ((suP_le S setup _ _).trans (sum_le_pow _ _ natDegree_digitP))))
+  refine ndeg_max (ndeg_max (ndeg_max (ndeg_max (ndeg_C _) (ndeg_C _))
+    (ndeg_Cmul _ (suP_address S setup)))
     (ndeg_Cmul _ (c1P_le S c1 _ (by simp)))) (natDegree_list_sum_le _ _ fun p hp ↦ ?_)
   obtain ⟨k, -, rfl⟩ := List.mem_map.mp hp
   exact ndeg_Cmul _ (c1P_le S c1 _ (by simp))
@@ -402,56 +577,59 @@ theorem memPullP_le (weights : List E) (beta : E) : (memPullP S c1 setup weights
 theorem bcPullP_le (alphas weights : List E) (beta : E) :
     (bcPullP S c1 setup alphas weights beta).natDegree ≤ bcB (m1 S) (m3 S) := by
   unfold bcPullP bcB
-  refine ndeg_add (ndeg_add (ndeg_C _) ((suP_le S setup _ _).trans (sum_le_pow _ _ fun l ↦ ?_)))
+  refine ndeg_max (ndeg_max (ndeg_C _) ((suP_le S setup _ _).trans (tuple_sum_le _ _ fun l ↦ ?_)))
     (ndeg_Cmul _ (c1P_le S c1 _ (by simp)))
   split_ifs
-  · rw [natDegree_C]; exact Nat.zero_le _
-  · exact (natDegree_digitP _).trans (Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _))
+  · rw [natDegree_C]
+  · exact natDegree_digitP _
 
-/-- A quotient's bound from its chunks (`C2`'s variables `a2`). -/
-def quotB (a2 : ℕ) (sizes : List ℕ) : ℕ := 2 ^ a2 + (sizes.map (2 ^ ·)).sum
-
-/-- **A heap block's leaf identity's bound**, at the tables' heights and the stacks' variables `a1, a2, a3`. -/
-def blockB (heights : List ℕ) (a1 a2 a3 : ℕ) (b : Block) : ℕ :=
+/-- **A heap block's leaf identity's bound**, at the tables' heights and the stacks' variables: `a1` of `C1`'s
+columns, `t1` of its tables', `aa` of the setup's addresses, `a3` of its bytecode tuples. -/
+def blockB (heights : List ℕ) (a1 t1 aa a3 : ℕ) (b : Block) : ℕ :=
   match b.leaves with
-  | .unused => 2 ^ a2 + 0
+  | .unused => max (2 ^ b.r) 0
   | .memory =>
-    (2 ^ a2 + memB a1 a3) + (quotB a2 (chunks (Spec.Pi1.degree (2 * (2 ^ b.r - 1)) (2 ^ b.r) + 1)) + 2 ^ b.r) +
-      (memB a1 a3 + (0 + 2 ^ a1))
+    max (max (2 ^ b.r + memB a1 aa)
+        (((chunks (Spec.Pi1.degree (2 * (2 ^ b.r - 1)) (2 ^ b.r) + 1)).map (2 ^ ·)).sum + 2 ^ b.r))
+      (max (memB a1 aa) (max 0 (2 ^ a1)))
   | .bytecode =>
-    (2 ^ a2 + bcB a1 a3) + (quotB a2 (chunks (Spec.Pi1.degree (2 * (2 ^ b.r - 1)) (2 ^ b.r) + 1)) + 2 ^ b.r) +
-      (bcB a1 a3 + (0 + 2 ^ a1))
+    max (max (2 ^ b.r + bcB a1 a3)
+        (((chunks (Spec.Pi1.degree (2 * (2 ^ b.r - 1)) (2 ^ b.r) + 1)).map (2 ^ ·)).sum + 2 ^ b.r))
+      (max (bcB a1 a3) (max 0 (2 ^ a1)))
   | .table t =>
     let zB := 2 ^ heights.getD t 0 + 2 ^ heights.getD t 0
     let nf := nFlushes (tables.getD t default)
-    (2 ^ a2 + ((nf * (2 * 2 ^ a1) + 2 ^ b.r) + 2 * zB)) +
-      (quotB a2 (chunks (tableLeafCount (tables.getD t default) b.r)) + (2 ^ b.r + zB)) +
-      ((nf * (2 * 2 ^ a1) + 2 ^ b.r) + 2 * zB)
+    max (max (2 ^ b.r + max (nf * (2 * 2 ^ t1) + 2 ^ b.r) (2 * zB))
+        (((chunks (tableLeafCount (tables.getD t default) b.r)).map (2 ^ ·)).sum + (2 ^ b.r + zB)))
+      (max (nf * (2 * 2 ^ t1) + 2 ^ b.r) (2 * zB))
 
-theorem blockP_le (bits : List (List E)) (alphas : List E) (beta : E) (b : Block) (index : ℕ) :
-    (blockP S c1 c2 setup bits alphas beta b index).natDegree ≤ blockB S.heights (m1 S) (m2 S) (m3 S) b := by
-  have hR : (c2P S c2 .heap (mixP b)).natDegree ≤ 2 ^ m2 S :=
-    (c2P_le S c2 _ _).trans (sum_le_pow _ _ (mixP_le b))
+theorem blockP_le (bits : List (List E)) (alphas : List E) (beta : E) (b : Block) (index : ℕ)
+    (hb : S.heap.blocks[index]? = some b) :
+    (blockP S c1 c2 setup bits alphas beta b index).natDegree ≤
+      blockB S.heights (m1 S) (mt S) (ma S) (m3 S) b := by
+  have hR := heapP_mix_le S c2 b
   obtain ⟨leaves, r, pos⟩ := b
+  have hq (sizes : List ℕ) (hs : Pi1.Sound.Code.leafChunkOf (⟨leaves, r, pos⟩, index) = some (index, sizes)) :=
+    quotP_le S c2 (Column.leafQuotient index) sizes (leafQ_vars hb hs)
   cases leaves with
   | unused =>
-    exact ndeg_add hR natDegree_one.le
+    exact ndeg_max hR natDegree_one.le
   | memory =>
-    exact ndeg_add (ndeg_add (ndeg_mul hR (memPullP_le S c1 setup _ _))
-      (ndeg_mul (quotP_le S c2 _ _) (natDegree_digitP _)))
-      (ndeg_add (memPullP_le S c1 setup _ _) (ndeg_Cmul _ (ndeg_add natDegree_one.le (c1P_le S c1 _ (by simp)))))
+    exact ndeg_max (ndeg_max (ndeg_mul hR (memPullP_le S c1 setup _ _))
+      (ndeg_mul (hq _ rfl) (natDegree_digitP _)))
+      (ndeg_max (memPullP_le S c1 setup _ _) (ndeg_Cmul _ (ndeg_max natDegree_one.le (c1P_le S c1 _ (by simp)))))
   | bytecode =>
-    exact ndeg_add (ndeg_add (ndeg_mul hR (bcPullP_le S c1 setup _ _ _))
-      (ndeg_mul (quotP_le S c2 _ _) (natDegree_digitP _)))
-      (ndeg_add (bcPullP_le S c1 setup _ _ _) (ndeg_Cmul _ (ndeg_add natDegree_one.le (c1P_le S c1 _ (by simp)))))
+    exact ndeg_max (ndeg_max (ndeg_mul hR (bcPullP_le S c1 setup _ _ _))
+      (ndeg_mul (hq _ rfl) (natDegree_digitP _)))
+      (ndeg_max (bcPullP_le S c1 setup _ _ _) (ndeg_Cmul _ (ndeg_max natDegree_one.le (c1P_le S c1 _ (by simp)))))
   | table t =>
-    have hcols : ∀ c, (c1P S c1 (.table (tables.getD t default).opcode c)).natDegree ≤ 2 ^ m1 S :=
-      fun c ↦ c1P_le S c1 _ (by simp)
+    have hcols : ∀ c, (c1P S c1 (.table (tables.getD t default).opcode c)).natDegree ≤ 2 ^ mt S :=
+      fun c ↦ c1P_table S c1 _ rfl
     have hZ := zActP_le (bits.getD t []) (S.heights.getD t 0)
-    exact ndeg_add (ndeg_add
-      (ndeg_mul hR (ndeg_add (ndeg_mul (pullP_le _ _ _ _ _ hcols) (natDegree_digitP _)) (ndeg_sq hZ)))
-      (ndeg_mul (quotP_le S c2 _ _) (ndeg_mul (natDegree_digitP _) hZ)))
-      (ndeg_add (ndeg_mul (pushP_le _ _ _ _ _ hcols) (natDegree_digitP _)) (ndeg_sq hZ))
+    exact ndeg_max (ndeg_max
+      (ndeg_mul hR (ndeg_max (ndeg_mul (pullP_le _ _ _ _ _ hcols) (natDegree_digitP _)) (ndeg_sq hZ)))
+      (ndeg_mul (hq _ rfl) (ndeg_mul (natDegree_digitP _) hZ)))
+      (ndeg_max (ndeg_mul (pushP_le _ _ _ _ _ hcols) (natDegree_digitP _)) (ndeg_sq hZ))
 
 end Cons
 
@@ -460,7 +638,7 @@ end Cons
 /-- **The identities' degrees' bound** at a shape. -/
 def degTotal (S : Shape) : ℕ :=
   treeB S + (0 + (wB S (2 * 2 ^ S.heights.getD opSha3 0) +
-    (S.heap.blocks.map (blockB S.heights (m1 S) (m2 S) (m3 S))).sum))
+    (S.heap.blocks.map (blockB S.heights (m1 S) (mt S) (ma S) (m3 S))).sum))
 
 /-- **`degBound`**: the identities' degrees sum to at most `degTotal`. -/
 theorem degBound (D : Dep) :
@@ -474,13 +652,14 @@ theorem degBound (D : Dep) :
     rw [← add_assoc, ← add_assoc, ← add_assoc]
     refine Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (treeP_le _ _) (rootP_le _ _ _ _))
       (wP_le _ _ _ _ _ _ _ (zb_natDegree_le D fd))) ?_
-    have e : D.shape.heap.blocks.map (blockB D.shape.heights (m1 D.shape) (m2 D.shape) (m3 D.shape)) =
-        D.shape.heap.blocks.zipIdx.map fun bi ↦ blockB D.shape.heights (m1 D.shape) (m2 D.shape) (m3 D.shape) bi.1 := by
+    have e : D.shape.heap.blocks.map (blockB D.shape.heights (m1 D.shape) (mt D.shape) (ma D.shape) (m3 D.shape)) =
+        D.shape.heap.blocks.zipIdx.map fun bi ↦
+          blockB D.shape.heights (m1 D.shape) (mt D.shape) (ma D.shape) (m3 D.shape) bi.1 := by
       conv_lhs => rw [← List.zipIdx_map_fst 0 D.shape.heap.blocks]
       rw [List.map_map]
       rfl
     rw [e]
-    exact List.sum_le_sum fun bi _ ↦ blockP_le _ _ _ _ _ _ _ _ _
+    exact List.sum_le_sum fun bi hbi ↦ blockP_le _ _ _ _ _ _ _ _ _ (List.mem_zipIdx_iff_getElem?.mp hbi)
   · simp
 
 end Pi1.Ids

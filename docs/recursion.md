@@ -228,9 +228,9 @@ collisions `(Q + 2^42)²/2^314`; **148.19 bits** in D8t, **148.61** in S32), π1
 Keccak-f[1600] as
 its Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds
 them. The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`, `ksBound +
-hazardBound`, the rounds summed: **144.0 bits**), for programs whose last instruction is not a `JUMP`; taking it for the
-π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)): the recursion at
-most 144.0 bits. Both layers are random-oracle Fiat–Shamir over one SHAKE256 chain with a 40-byte state, which
+hazardBound`, the rounds summed: **151.95 bits**), for programs whose last instruction is not a `JUMP`; taking it for
+the π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)): the
+recursion at most 148.19 bits in D8t and 148.61 in S32, π2's weakest round the limit. Both layers are random-oracle Fiat–Shamir over one SHAKE256 chain with a 40-byte state, which
 collides after about `2^157` calls (Keccak-256's 32-byte chaining capped them at 127.5 and 124.5); the statement at
 160.5 bits.
 

@@ -108,7 +108,7 @@ theorem c2Shape_facts (shape : Shape) (hs : shape ∈ shapes) :
   · rw [proverC2Vars_reference]
     exact ⟨valid_26, commitCost_26.trans (by norm_num), openCost_26⟩
   · rw [proverC2Vars_bench8]
-    exact ⟨valid_23, commitCost_23.trans (by norm_num), openCost_23⟩
+    exact ⟨valid_23, Pi1.Sound.commitCost_23.trans (by norm_num), Pi1.Sound.openCost_23⟩
 
 /-! ## The writer before `C2`'s commitment -/
 

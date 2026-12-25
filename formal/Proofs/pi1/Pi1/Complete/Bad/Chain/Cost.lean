@@ -31,8 +31,8 @@ theorem openCost_setup (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
     openCost Spec.Prover.grindTries (setupShape s) ≤ 2 ^ 31 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl
-  · rw [setupShape_reference]; exact openCost_23
-  · rw [setupShape_bench8]; exact openCost_23
+  · rw [setupShape_reference]; exact Pi1.Sound.openCost_23
+  · rw [setupShape_bench8]; exact Pi1.Sound.openCost_23
 
 /-- `C2`'s shape valid and its opening within `2^31` calls on every value of the prover up to the batch's point. -/
 theorem alwaysOk_mid1 (deployment : Deployment) (hd : deployment.shape ∈ shapes) (x : B1)
