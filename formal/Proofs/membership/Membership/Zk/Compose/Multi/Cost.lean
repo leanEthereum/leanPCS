@@ -279,8 +279,9 @@ open PcsUse.Honest (costE_mono)
 about `2^32.36`. -/
 theorem proveAll_cost' {ε : Type} (err : Completeness.Fail → ε) {st : Statement} (hwf : st.wellFormed = true)
     (cells : Array K) :
-    PcsUse.Honest.CostE (Completeness.proveAll Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st
-      cells) proofCalls :=
+    PcsUse.Honest.CostE
+      (Completeness.proveAll Rpm.queryPermutation Security.Membership.uniformDraw err (deployedIndex ()) st cells)
+      proofCalls :=
   costE_mono (proveAll_cost err hwf cells)
     (((Nat.le_add_left _ _).trans (Nat.le_add_right _ _)).trans honestCalls_le)
 

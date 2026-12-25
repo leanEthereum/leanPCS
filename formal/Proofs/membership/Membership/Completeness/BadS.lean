@@ -31,10 +31,10 @@ open Membership.Claims (gammaE)
 /-! ## The polynomials -/
 
 /-- `σ_u` over `E`. -/
-noncomputable def sigmaUE : E[X] := Membership.F1.mapE (tablePoly (tab (m := 23) deployedIndex.sigmaU))
+noncomputable def sigmaUE : E[X] := Membership.F1.mapE (tablePoly (tab (m := 23) (deployedIndex ()).sigmaU))
 
 /-- `σ_v` over `E`. -/
-noncomputable def sigmaVE : E[X] := Membership.F1.mapE (tablePoly (tab (m := 23) deployedIndex.sigmaV))
+noncomputable def sigmaVE : E[X] := Membership.F1.mapE (tablePoly (tab (m := 23) (deployedIndex ()).sigmaV))
 
 /-- **The degenerate `α` of the reduction**: `alphaBad`, and `0, γ, σ_u(0), σ_v(0)`. -/
 noncomputable def alphaBadC : Finset E := alphaBad ∪ {0, gammaE, sigmaUE.eval 0, sigmaVE.eval 0}

@@ -28,7 +28,7 @@ Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves):
 namespace Membership.Soundness
 
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
-open Security.Membership (Outcome)
+open Security.Membership (Outcome proofCalls)
 open Membership.Claims (Holds)
 
 /-! ## Shapes -/
@@ -142,7 +142,7 @@ def FrameMismatch (o : TraceOutcome) : Prop :=
 /-- **The PIOP's claims hold** of the words extracted at `W` and `T` from `log`, and of the index's committed words. -/
 def ClaimsHold (log : Rpm.Log) (v : View) : Prop :=
   ∃ W T, pcsExt shapeW v.commitments.witness log = some W ∧ pcsExt shapeT v.commitments.table log = some T ∧
-    Holds W v.claims.witness ∧ Holds indexWords v.claims.wiring ∧ Holds T v.claims.copy
+    Holds W v.claims.witness ∧ Holds (indexWords ()) v.claims.wiring ∧ Holds T v.claims.copy
 
 /-- **leanPCS breaks**: the frame is accepted with the PIOP's claims, which do not hold of the extracted words. -/
 def PcsBreak (o : TraceOutcome) : Prop :=
@@ -186,10 +186,10 @@ Their bounds add up to `Security.Membership.ksBound`. -/
 structure Needs : Prop where
   frame : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
     Rpm.Pr (Rpm.run (experimentT adversary)) FrameMismatch ≤
-      ((Q : Rat) + 2 ^ 33) / 2 ^ 128 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256
+      ((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256
   pcs : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
     Rpm.Pr (Rpm.run (experimentT adversary)) (PcsBreak pcsExt) ≤
-      3 * LeanPcs.extractionBound (Q + 2 ^ 33) + ((Q : Rat) + 2 ^ 33) / 2 ^ 128
+      3 * LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128
   chain : ∀ (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statement → WWords → E → TWords → E → Prop)
       (bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop),
       (∀ st W, (Finset.univ.filter (bad₁ st W)).card ≤ 2 ^ 27) →
@@ -198,7 +198,7 @@ structure Needs : Prop where
       (∀ st W α T s stream, (Finset.univ.filter (bad₃r st W α T s stream)).card ≤ 2 ^ 27) →
       ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
         Rpm.Pr (Rpm.run (experimentT adversary)) (ChainHit pcsExt bad₁ bad₂ bad₃t bad₃r) ≤
-          ((Q : Rat) + 2 ^ 33) / 2 ^ 127 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256
+          ((Q : Rat) + proofCalls) / 2 ^ 127 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256
 
 end Membership.Soundness
 

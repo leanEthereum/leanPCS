@@ -144,7 +144,7 @@ end With
 /-- **The deployed prover reporting its degenerate runs**, in the random-permutation model. -/
 def deployedF (statement : Statement) (witness : Witness) : Rpm.Comp (Option Proof × Bool) :=
   proveCellsHF (LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation Security.Membership.uniformDraw
-    deployedIndex statement (cells deployedIndex.circuit witness)
+    (deployedIndex ()) statement (cells (deployedIndex ()).circuit witness)
 
 section Games
 

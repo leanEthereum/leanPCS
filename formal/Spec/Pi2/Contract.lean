@@ -26,13 +26,13 @@ open LeanVM.Semantics
 
 /-- **The deployed instance** of a fold: the reference shape. -/
 def referenceInstance : Fold → Instance
-  | .values => ⟨Data.d8tCircuit, Data.setupD8t, Data.pi1Iv, Data.callsD8t⟩
-  | .block => ⟨Data.s32Circuit, Data.setupS32, Data.pi1Iv, Data.callsS32⟩
+  | .values => ⟨Data.d8tCircuit (), Data.setupD8t, Data.pi1Iv, Data.callsD8t⟩
+  | .block => ⟨Data.s32Circuit (), Data.setupS32, Data.pi1Iv, Data.callsS32⟩
 
 /-- The benchmark's instance of a fold: 8 signatures. -/
 def bench8Instance : Fold → Instance
-  | .values => ⟨Data.d8tCircuit8, Data.setupD8t8, Data.pi1Iv8, Data.callsD8t8⟩
-  | .block => ⟨Data.s32Circuit8, Data.setupS32_8, Data.pi1Iv8, Data.callsS32_8⟩
+  | .values => ⟨Data.d8tCircuit8 (), Data.setupD8t8, Data.pi1Iv8, Data.callsD8t8⟩
+  | .block => ⟨Data.s32Circuit8 (), Data.setupS32_8, Data.pi1Iv8, Data.callsS32_8⟩
 
 /-- **The PIOP contract's function** of a fold at the deployment, over `π`: on `claim ‖ transcript`, the statement, or
 `none` (`Instance.verifyFrameWith`). -/

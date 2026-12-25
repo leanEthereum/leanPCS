@@ -18,8 +18,8 @@ namespace Spec.Pi2.Data
 
 open LeanVM.Parameters
 
-/-- D8t's circuit at the reference shape (128 signatures, `SetupRoots::REFERENCE`): `2^24` positions, rows of `2^3`, 42 formulas, 119 pairs (9 pull-less) in 58 groups, 3 reads, 99 public terms. -/
-def d8tCircuit : Circuit where
+/-- D8t's circuit at the reference shape (128 signatures, `SetupRoots::REFERENCE`): `2^24` positions, rows of `2^3`, 42 formulas, 119 pairs (9 pull-less) in 58 groups, 3 reads, 99 public terms. A function of `()`: a compiled constant would be evaluated when every program importing this module starts. -/
+def d8tCircuit (_ : Unit) : Circuit where
   logN := 24
   logRow := 3
   formulas := #[
@@ -291,8 +291,8 @@ def d8tCircuit : Circuit where
   kappaHash := [0x1a, 0x3f, 0x9c, 0xef, 0xa1, 0x6f, 0x4f, 0x20, 0xf4, 0x6b, 0x33, 0xe2, 0xbd, 0x36, 0x53, 0x73, 0x5b, 0x35, 0x9f, 0xe1, 0x9d, 0x0f, 0xd5, 0xd8, 0xb5, 0xd9, 0xe2, 0x93, 0x90, 0xda, 0x9d, 0x21]
   sigma := (compileLayout .eight Pi1.Data.graph pi1Iv).sigma
 
-/-- D8t's circuit at 8 signatures (`keccak8_rec4`'s setup roots): `2^24` positions, rows of `2^3`, 42 formulas, 84 pairs (6 pull-less) in 58 groups, 3 reads, 92 public terms. -/
-def d8tCircuit8 : Circuit where
+/-- D8t's circuit at 8 signatures (`keccak8_rec4`'s setup roots): `2^24` positions, rows of `2^3`, 42 formulas, 84 pairs (6 pull-less) in 58 groups, 3 reads, 92 public terms. A function of `()`: a compiled constant would be evaluated when every program importing this module starts. -/
+def d8tCircuit8 (_ : Unit) : Circuit where
   logN := 24
   logRow := 3
   formulas := #[

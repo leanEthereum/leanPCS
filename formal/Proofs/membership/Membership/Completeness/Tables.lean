@@ -31,16 +31,16 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.
 /-! ## The deployed index's sizes -/
 
 /-- The deployed index's circuit is `membership logRows`. -/
-theorem deployedIndex_circuit : deployedIndex.circuit = membership logRows := rfl
+theorem deployedIndex_circuit : (deployedIndex ()).circuit = membership logRows := rfl
 
 /-- The deployed index has `24` variables. -/
-theorem deployedIndex_vars : deployedIndex.vars = 24 := by
+theorem deployedIndex_vars : (deployedIndex ()).vars = 24 := by
   rw [Index.vars, deployedIndex_circuit, Claims.membership_logRows]
 
 /-! ## The columns -/
 
 /-- **The prover's columns** `ũ, ṽ` on `T'` (`columnsOf` on the deployed index). -/
-abbrev cols (cells padding : Array K) : Array K × Array K := columnsOf deployedIndex cells padding
+abbrev cols (cells padding : Array K) : Array K × Array K := columnsOf (deployedIndex ()) cells padding
 
 /-- The first prover column has `2^23` entries. -/
 theorem cols_fst_size (cells padding : Array K) : (cols cells padding).1.size = 2 ^ 23 := by

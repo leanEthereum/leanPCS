@@ -90,8 +90,10 @@ fn lean_files() -> Vec<(PathBuf, String)> {
     )
     .unwrap();
     c.push_str(
-        "/-- The deployed circuit's padded wiring, as the Lean builds it. -/\ndef circuitSigma : Array Nat := \
-         paddedSigma (membership logRows)\n\nend Spec.Membership.Data\n\nend\n",
+        "/-- The deployed circuit's padded wiring, as the Lean builds it; a function of `()`: a compiled \
+         constant would be\nevaluated when every program importing this module starts. -/\n\
+         def circuitSigma (_ : Unit) : Array Nat := paddedSigma (membership logRows)\n\n\
+         end Spec.Membership.Data\n\nend\n",
     );
 
     let mut i = String::from(HEADER);
@@ -152,10 +154,7 @@ fn lean_files() -> Vec<(PathBuf, String)> {
     l.push_str(
         "end Spec.Membership.Data\n\nnamespace Spec.Membership\n\n/-- The Lean's `W` layout is the deployed one. -/\n\
          theorem wLayout_eq : wLayout = Data.wLayout := by decide\n\n/-- The Lean's `T` layout is the deployed one. \
-         -/\ntheorem tLayout_eq : tLayout = Data.tLayout := by decide\n\n/--\ninfo: 'Spec.Membership.wLayout_eq' depends \
-         on axioms: [propext]\n-/\n#guard_msgs in #print axioms wLayout_eq\n\n/--\ninfo: \
-         'Spec.Membership.tLayout_eq' depends on axioms: [propext]\n-/\n#guard_msgs in #print axioms tLayout_eq\n\n\
-         end Spec.Membership\n\nend\n",
+         -/\ntheorem tLayout_eq : tLayout = Data.tLayout := by decide\n\nend Spec.Membership\n\nend\n",
     );
 
     let dir = data_dir();

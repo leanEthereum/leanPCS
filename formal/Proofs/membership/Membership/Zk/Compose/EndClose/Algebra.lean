@@ -256,16 +256,16 @@ the data's at `W`'s and `T`'s data points, as their layouts read them (given the
 theorem claims_good (hW : Membership.Completeness.wiringCheck = true) {st : Statement} {w : Witness}
     (hrel : Relation st w) (pad : Array K) {α s t r : E} {cl : Claims} (hα : α ∉ Membership.Completeness.alphaBad)
     {X C S NU NV : E}
-    (hrv : revealedAt deployedIndex (columnsFrom w pad).uC (columnsFrom w pad).vC s = [X, C, S, NU, NV])
+    (hrv : revealedAt (deployedIndex ()) (columnsFrom w pad).uC (columnsFrom w pad).vC s = [X, C, S, NU, NV])
     (hcl : claimsAt logRows st.words α s t r X C S NU NV = some cl) :
     (tDataAt st (columnsFrom w pad) α).isSome ∧
       @ZkLayout.value wZkLayout wDataVars (wDataOf (columnsFrom w pad)) (wPointOf cl.witness.point) =
         cl.witness.value ∧
       @ZkLayout.value tZkLayout tDataVars (tWordsOf (tDataAt st (columnsFrom w pad) α)) (tPointOf cl.copy.point) =
         cl.copy.value := by
-  have hcu : (columnsFrom w pad).u = (columnsOf deployedIndex (cells deployedIndex.circuit w) pad).1 := by
+  have hcu : (columnsFrom w pad).u = (columnsOf (deployedIndex ()) (cells (deployedIndex ()).circuit w) pad).1 := by
     simp only [columnsFrom]
-  have hcv : (columnsFrom w pad).v = (columnsOf deployedIndex (cells deployedIndex.circuit w) pad).2 := by
+  have hcv : (columnsFrom w pad).v = (columnsOf (deployedIndex ()) (cells (deployedIndex ()).circuit w) pad).2 := by
     simp only [columnsFrom]
   have hus : (columnsFrom w pad).u.size = 2 ^ 23 := by
     rw [hcu]; exact Membership.Completeness.cols_fst_size _ _

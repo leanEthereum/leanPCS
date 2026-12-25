@@ -113,19 +113,19 @@ theorem eval_tab' (coeffs : Array K) (x : E) :
 
 /-- `revealedAt` on the deployed index, its `let`s unfolded. -/
 theorem revealedAt_def (uC vC : Array K) (s : E) :
-    revealedAt deployedIndex uC vC s =
+    revealedAt (deployedIndex ()) uC vC s =
       let A (c : Array K) : E := novelEval c 0 2 ((Spec.Membership.chain s 23).drop 1)
       let B (c : Array K) : E := novelEval c 1 2 ((Spec.Membership.chain s 23).drop 1)
       [A uC + s * B uC, A vC + (s + 1) * B vC, (A uC + (s + 1) * B uC) + (A vC + s * B vC),
-        novelEval deployedIndex.sigmaU 0 1 (Spec.Membership.chain s 23),
-        novelEval deployedIndex.sigmaV 0 1 (Spec.Membership.chain s 23)] := by
+        novelEval (deployedIndex ()).sigmaU 0 1 (Spec.Membership.chain s 23),
+        novelEval (deployedIndex ()).sigmaV 0 1 (Spec.Membership.chain s 23)] := by
   unfold revealedAt
   rw [deployedIndex_vars]
 
 /-- **The revealed values at `s`**: `ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s)`, `σ_u(s)`, `σ_v(s)` of the first message
 and the deployed index. -/
 theorem revealedAt_eq (u v : Array K) (s : E) :
-    revealedAt deployedIndex (coefficients 23 0 u) (coefficients 23 0 v) s =
+    revealedAt (deployedIndex ()) (coefficients 23 0 u) (coefficients 23 0 v) s =
       [(Membership.F1.mapE (msg₁ u v).u).eval s, (Membership.F1.mapE (msg₁ u v).v).eval (s + 1),
         (Membership.F1.mapE (msg₁ u v).u).eval (s + 1) + (Membership.F1.mapE (msg₁ u v).v).eval s,
         (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s,
@@ -143,9 +143,9 @@ theorem revealedAt_eq (u v : Array K) (s : E) :
   have hu : (msg₁ u v).u = tablePoly (tab (m := 23) (coefficients 23 0 u)) := rfl
   have hv : (msg₁ u v).v = tablePoly (tab (m := 23) (coefficients 23 0 v)) := rfl
   have hσu : (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU =
-      tablePoly (tab (m := 23) deployedIndex.sigmaU) := rfl
+      tablePoly (tab (m := 23) (deployedIndex ()).sigmaU) := rfl
   have hσv : (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV =
-      tablePoly (tab (m := 23) deployedIndex.sigmaV) := rfl
+      tablePoly (tab (m := 23) (deployedIndex ()).sigmaV) := rfl
   rw [revealedAt_def, hu, hv, hσu, hσv, eval_tab, eval_tab, eval_tab, eval_tab, hd, eval_tab', eval_tab']
   simp only [hA, hS, zero_add]
 

@@ -17,25 +17,27 @@ up to `ksBound`; from `2^126` calls on, `ksBound` is at least one (`one_le_ksBou
 
 namespace Membership.Soundness
 
+open Security.Membership (proofCalls)
+
 variable (ing : Ingredients) (pcsExt : LeanPcs.CommitmentExtractor)
 
 /-- The three bounds add up to `ksBound`. -/
 theorem bounds_eq (Q : Nat) :
-    (((Q : Rat) + 2 ^ 33) / 2 ^ 128 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256) +
-        ((3 * LeanPcs.extractionBound (Q + 2 ^ 33) + ((Q : Rat) + 2 ^ 33) / 2 ^ 128) +
-          (((Q : Rat) + 2 ^ 33) / 2 ^ 127 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256)) =
+    (((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256) +
+        ((3 * LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128) +
+          (((Q : Rat) + proofCalls) / 2 ^ 127 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256)) =
       Security.Membership.ksBound Q := by
   unfold Security.Membership.ksBound
-  generalize LeanPcs.extractionBound (Q + 2 ^ 33) = b
+  generalize LeanPcs.extractionBound (Q + proofCalls) = b
   ring
 
 /-- From `2^126` calls on, `ksBound` is at least one. -/
 theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 126) : 1 ≤ Security.Membership.ksBound Q := by
   have hQ' : (2 : Rat) ^ 126 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQ
   unfold Security.Membership.ksBound
-  have h1 : 1 ≤ ((Q : Rat) + 2 ^ 33) / 2 ^ 126 := by
+  have h1 : 1 ≤ ((Q : Rat) + proofCalls) / 2 ^ 126 := by
     rw [le_div_iff₀ (by positivity)]
-    linarith
+    linarith [(Nat.cast_nonneg proofCalls : (0 : Rat) ≤ proofCalls)]
   refine le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 (by positivity)) ?_
   unfold LeanPcs.extractionBound
   positivity

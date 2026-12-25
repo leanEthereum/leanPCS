@@ -210,8 +210,8 @@ theorem reportBudget_le : reportBudget 24 ≤ proofCalls := by
 well-formed statement. -/
 theorem deployedF_cost {st : Statement} (hwf : st.wellFormed = true) (w : Witness) :
     (deployedF st w).QueryCostAtMost Rpm.permutationCallCost proofCalls := by
-  have h := proveCellsHFAt_cost deployedIndex Completeness.deployedIndex_vars Completeness.logRows_circuit hwf
-    (cells deployedIndex.circuit w)
+  have h := proveCellsHFAt_cost (deployedIndex ()) Completeness.deployedIndex_vars Completeness.logRows_circuit hwf
+    (cells (deployedIndex ()).circuit w)
   unfold deployedF proveCellsHF
   exact cost_mono h (by rw [Completeness.deployedIndex_vars]; exact reportBudget_le)
 

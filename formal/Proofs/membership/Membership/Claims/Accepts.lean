@@ -424,7 +424,7 @@ theorem conic_of_witness (W : Vector K (2 ^ 26)) (ND : NonDeg α s t nU nV)
 `nU, nV` are `σ_u(s), σ_v(s)` up to their combination by `r`. -/
 theorem sigma_of_wiring
     (hσ : ∀ i, idx (wiring.σ i) = (paddedSigma (membership logRows)).getD (idx i) 0)
-    (ND : NonDeg α s t nU nV) (hI : Holds (indexWords : Vector K (2 ^ 24))
+    (ND : NonDeg α s t nU nV) (hI : Holds (indexWords () : Vector K (2 ^ 24))
       (claimsBody stmt.words α s t r x c sum nU nV).wiring) :
     (1 + r) * (Membership.F1.mapE (index wiring hσ).sigmaU).eval s +
         r * (Membership.F1.mapE (index wiring hσ).sigmaV).eval s = (1 + r) * nU + r * nV := by
@@ -509,7 +509,7 @@ theorem accepts_of_claims
     {stmt : Statement} {α s t r x c sum nU nV : E} {cl : Claims}
     (h : claimsAt logRows stmt.words α s t r x c sum nU nV = some cl)
     (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28))
-    (hW : Holds W cl.witness) (hI : Holds (indexWords : Vector K (2 ^ 24)) cl.wiring) (hT : Holds T cl.copy) :
+    (hW : Holds W cl.witness) (hI : Holds (indexWords () : Vector K (2 ^ 24)) cl.wiring) (hT : Holds T cl.copy) :
     Membership.F1.Accepts y3 (index wiring hσ) (fun k ↦ anchorValues stmt.words k.val) (readW wiring W).1
       (readT wiring T).1 α s ![x, c, sum] nU nV t r := by
   rw [claimsAt_eq] at h

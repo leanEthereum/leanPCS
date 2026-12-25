@@ -269,7 +269,7 @@ theorem wHides_copy {s a b : E} {e : List E} (hs : s ∉ sNear) (he : e.length =
 
 /-- **The claim points hide the data** off `sNear` and `t = 1`. -/
 theorem hides_of_claimsAt {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
-    (h : claimsAt deployedIndex.circuit.logRows words α s t r x c sum nU nV = some cl) (hs : s ∉ sNear)
+    (h : claimsAt (deployedIndex ()).circuit.logRows words α s t r x c sum nU nV = some cl) (hs : s ∉ sNear)
     (ht : t ≠ 1) :
     wHides (wPointOf cl.witness.point) = true ∧ wHides (tPointOf cl.copy.point) = true := by
   rw [Membership.Completeness.logRows_circuit] at h

@@ -230,9 +230,9 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
         all_goals positivity
     _ ≤ ENNReal.ofReal (halfError Q) := by
         refine ENNReal.ofReal_le_ofReal ?_
-        have hsq : 0 ≤ ((Q : ℝ) + 2 ^ 33) ^ 2 / 2 ^ 199 := by positivity
-        unfold halfError Security.Membership.proofCalls
-        push_cast at hLN ⊢
+        have hsq : 0 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 := by positivity
+        unfold halfError Security.Membership.proofCalls at hsq ⊢
+        push_cast at hLN hsq ⊢
         linarith
 
 /-- **`α` is degenerate but rarely**: after a first phase in scope of at most `Q` calls, the decision is not constant
@@ -251,9 +251,9 @@ theorem alphaFresh : AlphaFresh := by
   by_cases hbig : 2 ^ 124 ≤ Q
   · refine (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr ?_)
     have hQr : (2 : ℝ) ^ 124 ≤ Q := by exact_mod_cast hbig
-    have hsq : 0 ≤ ((Q : ℝ) + 2 ^ 33) ^ 2 / 2 ^ 199 := by positivity
-    unfold halfError Security.Membership.proofCalls
-    push_cast
+    have hsq : 0 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 := by positivity
+    unfold halfError Security.Membership.proofCalls at hsq ⊢
+    push_cast at hsq ⊢
     linarith
   · exact (pr_preA_alpha_le start Q hQ (· ∈ Membership.Completeness.alphaBadC)
       prEvent_oodCoord_alphaBad_le).trans (alphaBound_le (not_le.mp hbig))

@@ -90,7 +90,7 @@ noncomputable def wProveEnv : WProve := fun committed p value ↦
 
 /-- The index committed with the tree hash `H`. -/
 noncomputable def indexL : OracleComp LSpec (Option (Prover.Committed indexShapeD)) :=
-  embedE (Prover.commitH envOps.hash envOps.perm indexShapeD (toWords deployedIndex.vars deployedIndex.table))
+  embedE (Prover.commitH envOps.hash envOps.perm indexShapeD (toWords (deployedIndex ()).vars (deployedIndex ()).table))
 
 /-- The padding words. -/
 noncomputable def padL : OracleComp LSpec (List K) :=
@@ -120,7 +120,7 @@ noncomputable def midWith (wc : WCommit) (statement : Statement) (index : Option
 noncomputable def verifyL (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (m : Mid)
     (revealed : List E) : OracleComp LSpec (Option (Commitments × Claims)) :=
   embedE (verifyWith envOps.perm (indexComOf index) statement (streamOf m.wC.commitment m.tC.commitment revealed)
-    deployedIndex.circuit.logRows)
+    (deployedIndex ()).circuit.logRows)
 
 /-- **The run up to the verifier's claims.** -/
 structure Run where
@@ -183,7 +183,7 @@ noncomputable def preAWith (wc : WCommit) (start : OracleComp ESpec GoodStart) :
   let padding ← padL
   let cols := columnsFrom g.1.2.1 padding.toArray
   let m ← midWith wc g.1.1 index
-  let revealed := revealedAt deployedIndex cols.uC cols.vC m.s
+  let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC m.s
   let r ← verifyL g.1.1 index m revealed
   return ⟨g, index, cols, m, revealed, r⟩
 
@@ -214,7 +214,7 @@ noncomputable def contLate (cellsOf : GoodStart → Array K) (g : GoodStart)
     (index : Option (Prover.Committed indexShapeD)) (m : Mid) : OracleComp LSpec Bool := do
   let padding ← padL
   let cols := colsOf (cellsOf g) padding.toArray
-  let revealed := revealedAt deployedIndex cols.uC cols.vC m.s
+  let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC m.s
   let r ← verifyL g.1.1 index m revealed
   contB wProveLazy ⟨g, index, cols, m, revealed, r⟩
 
@@ -227,7 +227,7 @@ noncomputable def gameLate (cellsOf : GoodStart → Array K) (start : OracleComp
   contLate cellsOf g index m
 
 /-- The witness's cells. -/
-def witnessCells (g : GoodStart) : Array K := cells deployedIndex.circuit g.1.2.1
+def witnessCells (g : GoodStart) : Array K := cells (deployedIndex ()).circuit g.1.2.1
 
 /-! ## `hybT2` and the ideal world -/
 

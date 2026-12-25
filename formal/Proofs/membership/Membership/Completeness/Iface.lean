@@ -86,21 +86,21 @@ noncomputable def msg₂ (data : TData) : Membership.F1.TMsg E :=
 /-! ## The prover's `T` data -/
 
 /-- `c_u c_v`: the half wirings' top coefficients' product. -/
-def sigmaTop : K := deployedIndex.sigmaU.getD (2 ^ 23 - 1) 0 * deployedIndex.sigmaV.getD (2 ^ 23 - 1) 0
+def sigmaTop : K := (deployedIndex ()).sigmaU.getD (2 ^ 23 - 1) 0 * (deployedIndex ()).sigmaV.getD (2 ^ 23 - 1) 0
 
 /-- **`T`'s data** at `α` from the columns `u, v` (`proveCellsWith` steps 2–3): `h`'s coefficients, `q`'s and
 `D_u D_v`'s, then `tableData`; `none` where the prover fails. -/
 def tData (st : Statement) (u v : Array K) (α : E) : Option TData :=
-  let hC := hCoefficients deployedIndex u v α
-  let qd := quotientCoefficients deployedIndex st.words (coefficients 23 0 u) (coefficients 23 0 v) hC α
+  let hC := hCoefficients (deployedIndex ()) u v α
+  let qd := quotientCoefficients (deployedIndex ()) st.words (coefficients 23 0 u) (coefficients 23 0 v) hC α
   tableData (2 ^ 23) qd.1 qd.2 hC sigmaTop
 
 /-! ## The degenerate `α` -/
 
 /-- The `b` correction's denominator as a polynomial in `α`. -/
 noncomputable def bPoly : E[X] :=
-  C (ofK deployedIndex.bDenominator.2.2) * X ^ 2 + C (ofK deployedIndex.bDenominator.2.1) * X +
-    C (ofK deployedIndex.bDenominator.1)
+  C (ofK (deployedIndex ()).bDenominator.2.2) * X ^ 2 + C (ofK (deployedIndex ()).bDenominator.2.1) * X +
+    C (ofK (deployedIndex ()).bDenominator.1)
 
 /-- **The degenerate `α`**: the labels `B(j)`, `j < 2^24`, and the roots of the `b` correction's denominator. -/
 noncomputable def alphaBad : Finset E :=
