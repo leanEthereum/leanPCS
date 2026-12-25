@@ -67,7 +67,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   leanPCS's as is; what is committed hides the witness
   ([`docs/membership.md`](docs/membership.md)): `W` in the `h, a` masked layout (`2^26` words, Theorem 1) and `T` in
   the kernel layout with partner lanes (`2^28`, Theorem 5), both pruned to the lanes the constructions use (`W` 42 of
-  64, `T` 35; Lemmas 3' and 6'), and 315,689 random padding rows that make the revealed `X, C, V + Y` uniform. Each
+  64, `T` 35; Lemmas 3' and 6'), and 295,127 random padding rows that make the revealed `X, C, V + Y` uniform. Each
   masked commitment is opened once (Security notes).
 
 ## Where things are
@@ -76,7 +76,7 @@ Every commitment is a PCS claim's (`crates/pcs_claim`): a root and an out-of-dom
 opening a claim. Every PIOP's Fiat–Shamir is a SHAKE256 chain with a 40-byte state.
 
 **Zero-knowledge Merkle membership** (Keccak-256, depth 32), reduced to three PCS claims by seven field elements, as
-in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (3,878,615 of `2^22` rows, the public values
+in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (3,899,177 of `2^22` rows, the public values
 packed into eight pinned `K`-words), relabelled on the half domain.
 
 - `crates/membership/quotient`: the circuit (`circuit::membership`) and v5e in the module `v5z` (`half::cell_at`'s
@@ -155,7 +155,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Gas, standard / floor, **paid** | 28,276 / **29,704** = 64 · 386 + 5,000 (floor) | 37,908 / **41,480** = 64 · 570 + 5,000 (floor) | **59,978** (standard) / 58,376 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
 | Contract code (EIP-170: 24,576 B) | 6,887 B | 10,183 B | 18,931 B |
-| Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
+| Circuit (used of all) | 3,899,177 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
 | Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.974 s** (the index's 0.29 s excluded) | **1.105 s** | **0.721 s** |
 | Prover memory (peak RSS), the EPYC | **2.39 GiB** | **3.44 GB** | **1.87 GB** |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.93 + 0.44) | 2.7 s (1.82 + 0.83) | 2.0 s (1.13 + 0.83) |

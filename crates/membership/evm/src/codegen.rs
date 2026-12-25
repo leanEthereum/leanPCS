@@ -33,7 +33,7 @@ const MAX_NAME: usize = 32;
 
 /// The input's first bytes, the proof frame's resolved claim `k || m || piop || y || root`
 /// (`quotient::statement::Statement::resolved_claim`): `k = 32` (the key the contract's address then 12 zero bytes,
-/// an empty `piop_key`), `m = 80`.
+/// an empty `piop_key`), `m = 64`.
 pub const CLAIM_BYTES: usize = quotient::statement::RESOLVED_CLAIM_BYTES;
 /// Where the input holds the key's `piop_key` (after the 20-byte address), and its bytes: zero, an empty key.
 pub const PIOP_KEY_AT: usize = 2 + 20;
@@ -155,7 +155,7 @@ impl Dag for Nodes<'_> {
                 )
             }
             // The label: the name, the circuit's commitment (its 40-byte root and out-of-domain answer, two constants of
-            // the code), then the resolved claim copied from the input, `L + 64 + 114` bytes from `32 − L` for a name
+            // the code), then the resolved claim copied from the input, `L + 64 + 98` bytes from `32 − L` for a name
             // of `L` bytes. The name is the low `L` bytes of the word at 0; the commitment's words at 32 and 64, the
             // claim at 96. Its SHAKE256 left at `STATE`; the node's word the state's bytes `8 .. 40`.
             Node::Seed => {

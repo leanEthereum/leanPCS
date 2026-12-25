@@ -23,12 +23,12 @@
 //! - `C key stream count w_1 .. w_count`: [`layout::random_fill`]`(key, stream)`'s first `count` words.
 //! - `F log_rows index_root index_ood INPUT VERDICT`: the PIOP contract's function (`crates/membership/evm`'s
 //!   `v5z::contract`, which its tests check equal to this) on the input `claim ‖ transcript` (hex), `VERDICT` =
-//!   `REJECT` or `ACCEPT statement`: the input of 362 bytes, the claim's lengths `32, 80`, the statement and proof
+//!   `REJECT` or `ACCEPT statement`: the input of 346 bytes, the claim's lengths `32, 64`, the statement and proof
 //!   it holds ([`frame_verdict`]: the `piop_key` empty), [`verify`], then `pcs_statement` of the three claims. The
 //!   random streams' inputs (a random PIOP address), with a header, a key, a length broken; the honest proofs'.
 //!
-//! Circuits: `small14` (320 inputs, some rows of XORs and χ gates, `y = root = x`, `2^14` rows), `toy` (one node,
-//! `root = h40("membership-node", x ‖ x)`, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
+//! Circuits: `small14` (320 inputs, some rows of XORs and χ gates, `root = x`, `y` its first 24 bytes, `2^14` rows),
+//! `toy` (one node, `root = h40("membership-node", x ‖ x)`, `y` `x`'s first 24 bytes, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
 //! `Q`, `R`, `P` with `--full`).
 //!
 //! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `10a632c8`, `pcs_claim::lean_pcs`): its bytes, in
@@ -44,7 +44,7 @@ use primitives::field::{F64, F192};
 use quotient::circuit::{Builder, Circuit, Src, membership, membership_inputs, public_words};
 use quotient::half;
 use quotient::opening::{Claim, Commitment};
-use quotient::statement::{DEPTH, NODE_TAG, Secret, Statement, key_of, pair};
+use quotient::statement::{DEPTH, NODE_TAG, Secret, Statement, Y_BYTES, key_of, pair};
 use quotient::transcript::{Proof, halves_root, root_halves};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
@@ -148,8 +148,8 @@ fn frame_verdict(log_rows: usize, index: &Commitment, input: &[u8]) -> Option<[u
     stream.extend((2..7).map(scalar));
     let statement = Statement {
         piop: input[2..34].try_into().unwrap(),
-        y: input[34..66].try_into().unwrap(),
-        root: input[66..98].try_into().unwrap(),
+        y: input[34..58].try_into().unwrap(),
+        root: input[58..98].try_into().unwrap(),
     };
     let (commitments, claims) = verify(index, &statement, &Proof { stream }, log_rows).ok()?;
     Some(pcs_claim::lean_pcs::pcs_statement(
@@ -261,8 +261,8 @@ fn tampered(honest: &Whole) -> Vec<(&'static str, Whole)> {
     cases
 }
 
-/// A small circuit with the membership statement's shape: 320 input bits, some rows of XORs and χ gates, and the
-/// inputs as both public values, `y = root = x`; `2^14` rows (v5z's fewest).
+/// A small circuit with the membership statement's shape: 320 input bits `x`, some rows of XORs and χ gates, and the
+/// inputs as the public values, `root = x`, `y` its first 24 bytes; `2^14` rows (v5z's fewest).
 fn small14() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
@@ -275,16 +275,16 @@ fn small14() -> Circuit {
         };
     }
     let _ = b.not(acc);
-    b.finish(14, &public_words(&x, &x))
+    b.finish(14, &public_words(&x[..8 * Y_BYTES], &x))
 }
 
-/// A circuit of one node of the tree, `root = pair(x, x) = h40("membership-node", x ‖ x)`, `y = x` (40 bytes; as
-/// `v5z/tests.rs`'s `toy`).
+/// A circuit of one node of the tree, `root = pair(x, x) = h40("membership-node", x ‖ x)`, `y` the first 24 bytes of
+/// `x` (40 bytes; as `v5z/tests.rs`'s `toy`).
 fn toy() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
     let digest = b.h40(NODE_TAG, &[&x[..], &x[..]].concat());
-    b.finish(17, &public_words(&x, &digest))
+    b.finish(17, &public_words(&x[..8 * Y_BYTES], &digest))
 }
 
 fn bits(x: &[u8]) -> Vec<bool> {
@@ -513,7 +513,7 @@ fn main() {
             let x = random_hash(&mut rng);
             (
                 Statement {
-                    y: x,
+                    y: x[..Y_BYTES].try_into().unwrap(),
                     root: x,
                     piop: [0; 32],
                 },
@@ -531,7 +531,7 @@ fn main() {
     peel_lines(&mut lines, "toy", &toy.circuit);
     let x = random_hash(&mut rng);
     let statement = Statement {
-        y: x,
+        y: x[..Y_BYTES].try_into().unwrap(),
         root: pair(&x, &x),
         piop: [0; 32],
     };

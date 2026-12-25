@@ -134,7 +134,7 @@ fn write_lean_evm_graph() {
     degenerate.stream[stream::NEXT] =
         crate::adversarial::degenerate_next_u(&commitment, &statement, &proved.proof, LOG_ROWS);
     cases.push(input(&statement, &degenerate).unwrap());
-    for (k, m) in [(80u8, 32u8), (20, 80), (32, 64), (32, 0x51), (0, 0)] {
+    for (k, m) in [(64u8, 32u8), (20, 64), (32, 0x41), (0, 0)] {
         let mut other = honest.clone();
         other[..2].copy_from_slice(&[k, m]);
         cases.push(other);
@@ -144,7 +144,7 @@ fn write_lean_evm_graph() {
         other[at] = 1;
         cases.push(other);
     }
-    for len in [0, 114, INPUT_LEN - 1, INPUT_LEN + 1] {
+    for len in [0, 98, INPUT_LEN - 1, INPUT_LEN + 1] {
         let mut other = honest.clone();
         other.resize(len, 0);
         cases.push(other);
