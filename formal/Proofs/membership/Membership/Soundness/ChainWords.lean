@@ -22,17 +22,17 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 
 /-! ## Off the bad answers -/
 
 section Bad
 
 variable {bad₁ : Statement → WWords → E → Prop} {bad₂ : Statement → WWords → E → TWords → E → Prop}
-  {bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop} {T : PermutationTranscript}
+  {bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop} {T : LeanPcs.PermutationTranscript}
   (hf : ¬ FreshBad (allBad bad₁ bad₂ bad₃t bad₃r) T)
 include hf
 
@@ -82,12 +82,13 @@ theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ 
 
 /-- **The words the extractor reads under a named root** are among `candsOf` from the naming message's birth on. -/
 theorem mem_candsOf {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.keccakTag]) d k)
-    {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length) {log : Rpm.Log} {tc : ℕ}
-    (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) (shape : LeanPcs.Shape)
+    {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length) {log : Security.Rpm.Log} {tc :
+      ℕ}
+    (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) (shape : Spec.LeanPcs.Shape)
     (oodValue : E) {W : Vector K (2 ^ shape.n)} (hW : LeanPcs.pcsExtractor shape ⟨r, oodValue⟩ log = some W) :
     W ∈ candsOf shape (LeanPcs.pcsEvaluations (T.take j)) r := by
   obtain ⟨q, hq, rfl⟩ := PcsUse.pcsExtractor_mem_candidates hW
-  have hw : LeanPcs.RpmVcv.lookupEval (LeanPcs.commitEvals log) = answersOf (T.take tc) := by
+  have hw : LeanPcs.Protocol.Rpm.lookupEval (LeanPcs.commitEvals log) = answersOf (T.take tc) := by
     unfold LeanPcs.commitEvals
     rw [hlog]
     rfl

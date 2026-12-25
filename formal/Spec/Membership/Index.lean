@@ -1,7 +1,7 @@
 module
 
 public import Spec.Membership.Half
-public import Spec.Schemes.LeanPcsProver
+public import Spec.LeanPcs.Prover
 public import Spec.Frame.Oracle
 
 /-!
@@ -22,7 +22,7 @@ correction's denominator is not the zero polynomial in `α` (`Index.checks`); ne
 
 namespace Spec.Membership
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- **The index** (`Index`, with `HalfCircuit`): the circuit (its size, rows and inputs, for the prover's cells),
 its padded wiring, and `σ_u`'s and `σ_v`'s coefficients (`n'` each). -/
@@ -93,18 +93,18 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The index's commitment** over `π` (`Index::new`'s `opening::commit`): leanPCS's commitment of the table, `m`
 variables at rate `1/2`, with its words and tree for the wiring claim's opening. -/
-def Index.commitWith (index : Index) : m (Option (LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)) :=
-  LeanPcs.Prover.commit π ⟨index.vars, Frame.logInvRate⟩ (toWords index.vars index.table)
+def Index.commitWith (index : Index) : m (Option (Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)) :=
+  Spec.LeanPcs.Prover.commit π ⟨index.vars, Frame.logInvRate⟩ (toWords index.vars index.table)
 
 /-- The index commitment over `π` (`Index::commitment`). -/
-def indexCommitmentWith (index : Index) : m (Option LeanPcs.Commitment) := do
+def indexCommitmentWith (index : Index) : m (Option Spec.LeanPcs.Commitment) := do
   return (← index.commitWith π).map (·.commitment)
 
 end With
 
 /-- **The index commitment** (`Index::commitment`) over Keccak-f[1600]; `default` if leanPCS has no shape of `m`
 variables. -/
-def indexCommitment (index : Index) : LeanPcs.Commitment :=
+def indexCommitment (index : Index) : Spec.LeanPcs.Commitment :=
   (Id.run (indexCommitmentWith Frame.keccakPermutation index)).getD default
 
 /-- **The deployed index**: the membership circuit's at `2^22` rows. A function of `()`: a compiled constant would be
@@ -112,7 +112,7 @@ evaluated when every program importing this module starts. -/
 def deployedIndex (_ : Unit) : Index := Index.of (membership logRows)
 
 /-- The deployed index commitment's shape: `2^24` words at leanPCS's rate. -/
-def indexShape : LeanPcs.Shape := ⟨logRows + 2, Frame.logInvRate⟩
+def indexShape : Spec.LeanPcs.Shape := ⟨logRows + 2, Frame.logInvRate⟩
 
 /-- The deployed index's committed words (`Index::new`'s table): `σ_u`'s then `σ_v`'s coefficients. A function of
 `()`: a compiled constant would be evaluated when every program importing this module starts. -/

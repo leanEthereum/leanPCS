@@ -14,10 +14,9 @@ public import Mathlib.Tactic.IntervalCases
   `Merkle.digestBytes d`, whatever follows.
 -/
 
-namespace LeanPcs.Extraction.MerkleProofs
+namespace LeanPcs.Protocol.Extraction.MerkleProofs
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Compile
-open LeanPcs.Extraction
+open Spec.Field Spec.Keccak LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 public section
 
@@ -108,4 +107,4 @@ theorem bytesDigest_digestBytes_append (d : Digest dw) (rest : Bytes) :
   rw [toList_bytesDigest, Merkle.digestBytes, key]
 
 end
-end LeanPcs.Extraction.MerkleProofs
+end LeanPcs.Protocol.Extraction.MerkleProofs

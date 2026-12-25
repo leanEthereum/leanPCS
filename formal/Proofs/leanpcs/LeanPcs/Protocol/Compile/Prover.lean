@@ -17,16 +17,19 @@ import Mathlib.Logic.Equiv.PartialEquiv
 # The proof-of-work search
 
 The proof of work is `grind` (`crates/prover/fiat_shamir_prover/src/lib.rs`): the smallest `u64`
-nonce `n`, as the scalar with limbs `(n, 0, 0)` (`LeanPcs.WhirProver.nonceOf`), which absorbed as a
+nonce `n`, as the scalar with limbs `(n, 0, 0)` (`Spec.Prover.nonceOf`), which absorbed as a
 nonce makes the low `bits` bits of the permutation's fourth lane zero. Here the search is bounded by a
 `fuel`: nonces `0, …, fuel - 1` (`findNonce`), and the nonce it finds passes the check the verifier
 makes (`powOk_of_findNonce`).
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol
-open LeanPcs.WhirProver (nonceOf)
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open Spec.Prover (nonceOf)
 
 @[expose] public section
 

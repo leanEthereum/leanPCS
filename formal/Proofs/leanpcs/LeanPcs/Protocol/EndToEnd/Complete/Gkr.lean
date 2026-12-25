@@ -26,9 +26,9 @@ import Mathlib.Tactic.LinearCombination
 
 namespace LeanPcs.Protocol.EndToEnd.Complete
 
-open LeanPcs.WhirProver (Script)
+open Spec.Prover (Script)
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier
 open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd Finset
 
 @[expose] public section

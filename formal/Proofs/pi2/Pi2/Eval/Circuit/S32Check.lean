@@ -14,7 +14,7 @@ The definitions of `Pi2.Circuit.S32Check` that `pi2-witness-check` evaluates, wi
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.LeanIsa Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **An S32 Keccak-f instance**: its round rows and χ rows (final row numbers) and the last round's planes made. -/
 structure S32Inst where

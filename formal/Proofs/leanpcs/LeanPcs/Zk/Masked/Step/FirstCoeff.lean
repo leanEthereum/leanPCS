@@ -24,11 +24,13 @@ value. So, given that the strategy reaches the first challenge, the coefficient 
   of answers to `plant`, all refused but the last, and one answered `announce`.
 * `firstCoeff_shift`: the shift of the masks, along a history with no mismatch.
 * `firstCoeff_uniform`: the result. `firstCoeffHit_le` is its form for
-  `Common.Interactive.secret_unpredictable`: no guess of an environment hits the coefficient but with
+  `LeanPcs.Common.Interactive.secret_unpredictable`: no guess of an environment hits the coefficient but with
   probability its budget over `|E|`.
 -/
 
 @[expose] public section
+
+open Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
@@ -39,9 +41,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (prodRound)
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 

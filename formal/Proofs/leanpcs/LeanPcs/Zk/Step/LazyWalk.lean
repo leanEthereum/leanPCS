@@ -17,17 +17,20 @@ import LeanPcs.Protocol.KeccakHash
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural claimSeedWith_natural oodPointWith_natural)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanPcs.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
   moves_sampleQueriesAux)
-open LeanPcs.WhirProver (Script findNonceBelow)
+open Spec.Prover (Script)
+open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 
@@ -140,10 +143,10 @@ theorem tracks_roundPoly (claim : E) (cs : List E) :
 /-- **The fold rounds add their challenges**, in order, and return them. -/
 theorem tracks_foldRounds (bits : ℕ) : ∀ (n : ℕ) (claim : E) (cs : List E),
     Tracks p (fun cs' (r : List E × E) ↦ cs' = cs ++ r.1 ∧ r.1.length = n) cs
-      (LeanPcs.foldRounds bits n claim)
-  | 0, claim, cs => by simp [LeanPcs.foldRounds, Tracks]
+      (Spec.LeanPcs.foldRounds bits n claim)
+  | 0, claim, cs => by simp [Spec.LeanPcs.foldRounds, Tracks]
   | n + 1, claim, cs => by
-    unfold LeanPcs.foldRounds
+    unfold Spec.LeanPcs.foldRounds
     simp only [VerifierProgram.bind_eq]
     refine Tracks.bind (fun cs₁ m h₁ ↦ ?_) _ _ (tracks_roundPoly claim cs)
     subst h₁
@@ -163,10 +166,10 @@ theorem tracks_whirLevels (hp : ∀ f, p (3 * 2 ^ f)) (logN lf : ℕ) (basis : L
     ∀ (levels : List Level) (index : ℕ) (s : WhirState) (cs : List E),
       Tracks p (fun cs' a ↦ ∃ αs : List E, (cs ++ αs) <+: cs' ∧ (s.alphas ++ αs) <+: a ∧
           αs.length = (levels.head?.map (·.whir.fold)).getD 0) cs
-        (LeanPcs.whirLevels logN lf basis index levels s)
+        (Spec.LeanPcs.whirLevels logN lf basis index levels s)
   | [], _, _, _ => trivial
   | ⟨level, bits⟩ :: rest, index, s, cs => by
-    unfold LeanPcs.whirLevels
+    unfold Spec.LeanPcs.whirLevels
     simp only [VerifierProgram.bind_eq]
     refine Tracks.bind (fun cs₁ r h ↦ ?_) _ _ (tracks_foldRounds bits level.fold s.claim cs)
     obtain ⟨αs, claim'⟩ := r
@@ -218,18 +221,18 @@ theorem tracks_whirLevels (hp : ∀ f, p (3 * 2 ^ f)) (logN lf : ℕ) (basis : L
 to `6`**: the first is the batching challenge. Every commitment it reads is three times a power
 of two wide. -/
 theorem tracks_verifyWhir (hp : ∀ f, p (3 * 2 ^ f)) (first : Level) (rest : List Level)
-    (hfold : first.whir.fold = Spec.Whir.initialFold) (n : ℕ) (point : List E) (value : E)
+    (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold) (n : ℕ) (point : List E) (value : E)
     (oodPoint : List E) (oodValue : E) :
-    Tracks p (fun cs a ↦ a.take Spec.Whir.initialFold = (cs.drop 1).take Spec.Whir.initialFold) []
-      (LeanPcs.verifyWhir (first :: rest) n point value oodPoint oodValue) := by
-  unfold LeanPcs.verifyWhir
+    Tracks p (fun cs a ↦ a.take Spec.Verifier.Whir.initialFold = (cs.drop 1).take Spec.Verifier.Whir.initialFold) []
+      (Spec.LeanPcs.verifyWhir (first :: rest) n point value oodPoint oodValue) := by
+  unfold Spec.LeanPcs.verifyWhir
   simp only [VerifierProgram.bind_eq]
   refine Tracks.bind (fun cs ε h ↦ ?_) _ _ (tracks_sample [])
   subst h
   refine Tracks.mono (fun cs' a h ↦ ?_) _ _ (tracks_whirLevels hp _ _ _ (first :: rest) 0 _ _)
   obtain ⟨αs, ⟨t₁, rfl⟩, ⟨t₂, rfl⟩, hl⟩ := h
-  have hα : αs.length = Spec.Whir.initialFold := by simpa [hfold] using hl
-  show List.take Spec.Whir.initialFold (αs ++ t₂) = List.take Spec.Whir.initialFold (αs ++ t₁)
+  have hα : αs.length = Spec.Verifier.Whir.initialFold := by simpa [hfold] using hl
+  show List.take Spec.Verifier.Whir.initialFold (αs ++ t₂) = List.take Spec.Verifier.Whir.initialFold (αs ++ t₁)
   rw [List.take_left' hα, List.take_left' hα]
 
 end Tracks

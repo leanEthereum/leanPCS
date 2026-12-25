@@ -23,7 +23,7 @@ with its permutation queries recorded (`RpmVcv.runAdversaryThen`).
   (`lazy_comp_keccakCallsOverQueryPermutation`, `simulateQ_lazy_keccakCallsOverQueryPermutation`).
 * `logged_run_forget`: the adversary run with its permutation queries recorded, the record
   forgotten, is its run against the lazy permutation.
-* `logged_run`: the adversary run with its queries recorded (`Common.loggedOracles`), then against
+* `logged_run`: the adversary run with its queries recorded (`LeanPcs.Common.loggedOracles`), then against
   the lazy permutation, is its run with its permutation queries recorded, the coins left out
   (`permutationQueriesVcv`).
 -/
@@ -33,10 +33,10 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile.Rom
-open Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermutation
-  loggedOracles lazyRandomPermutationOracles runWithRandomPermutation)
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Common LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Compile.Rom
+open LeanPcs.Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermutation loggedOracles
+    lazyRandomPermutationOracles runWithRandomPermutation)
 
 /-- **The adversary run with its permutation queries recorded, the record forgotten**, is its run
 against the lazy permutation. -/

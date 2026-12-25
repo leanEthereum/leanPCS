@@ -25,44 +25,46 @@ rejected.
 
 @[expose] public section
 
+open Security
+
 namespace PcsUse.Opening
 
 open OracleComp OracleSpec
-open LeanPcs Spec.Field LeanPcs.Semantics
+open LeanPcs Spec.Field Spec.LeanIsa
 open PcsUse.Honest (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
   Pr_runFrom_eq_zero_of_always)
 
 section Game
 
-variable {B Out : Type} {Γ : B → Type} (shape : B → LeanPcs.Shape) (pre : ExceptT Out Rpm.Comp B)
+variable {B Out : Type} {Γ : B → Type} (shape : B → Spec.LeanPcs.Shape) (pre : ExceptT Out Rpm.Comp B)
   (words : ∀ b, Vector K (2 ^ (shape b).n))
-  (mid : ∀ b, LeanPcs.Commitment → ExceptT Out Rpm.Comp (Γ b × Vector E (shape b).n)) (z2 : B → Out)
+  (mid : ∀ b, Spec.LeanPcs.Commitment → ExceptT Out Rpm.Comp (Γ b × Vector E (shape b).n)) (z2 : B → Out)
 
 /-- **A staged game with one honest opening, its shape `pre`'s choice**: `pre`; the honest commitment to `words b`,
 or the stop `z2 b`; `mid`, from the commitment, gives a value and the point; the honest opening there, made or not;
 `rest`. -/
 def openingGameD
-    (rest : ∀ b, LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Option Spec.Bytes →
+    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Option Spec.Bytes →
       ExceptT Out Rpm.Comp Out) : ExceptT Out Rpm.Comp Out := do
   let b ← pre
-  let c ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (shape b) (words b)) (z2 b)
+  let c ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (shape b) (words b)) (z2 b)
   let p ← mid b c.commitment
-  let o ← (LeanPcs.Prover.prove Rpm.queryPermutation c p.2 : Rpm.Comp _)
+  let o ← (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c p.2 : Rpm.Comp _)
   rest b c p o
 
 /-- **`openingGameD` stopping with `zf b g` when the opening is not made.** -/
 def openingGame (zf : ∀ b, Γ b → Out)
-    (rest : ∀ b, LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Spec.Bytes →
+    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Spec.Bytes →
       ExceptT Out Rpm.Comp Out) : ExceptT Out Rpm.Comp Out := do
   let b ← pre
-  let c ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (shape b) (words b)) (z2 b)
+  let c ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (shape b) (words b)) (z2 b)
   let p ← mid b c.commitment
-  let o ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation c p.2) (zf b p.1)
+  let o ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c p.2) (zf b p.1)
   rest b c p o
 
 /-- `openingGame` is `openingGameD` whose `rest` stops without the opening. -/
 theorem openingGame_eq (zf : ∀ b, Γ b → Out)
-    (rest : ∀ b, LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Spec.Bytes →
+    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Spec.Bytes →
       ExceptT Out Rpm.Comp Out) :
     openingGame shape pre words mid z2 zf rest = openingGameD shape pre words mid z2 fun b c p o ↦
       match o with
@@ -78,12 +80,12 @@ theorem openingGame_eq (zf : ∀ b, Γ b → Out)
   · exact pure_bind _ _
 
 /-- A valid shape for the comparison game's stopped runs. -/
-def shape0 : LeanPcs.Shape := ⟨16, 1⟩
+def shape0 : Spec.LeanPcs.Shape := ⟨16, 1⟩
 
 theorem shape0_valid : shape0.Valid := by decide
 
 /-- The comparison game's shape: `pre`'s value's, `shape0` on a stop. -/
-def shapeH : Except Out B → LeanPcs.Shape
+def shapeH : Except Out B → Spec.LeanPcs.Shape
   | .ok b => shape b
   | .error _ => shape0
 
@@ -100,11 +102,11 @@ def pointH (b : B) : Except Out (Γ b × Vector E (shape b).n) → Unit × Vecto
 open Classical in
 /-- The comparison game's `mid`: `mid` at the values `pre` can return (`P`). -/
 noncomputable def midH (P : B → Prop) :
-    (r : Except Out B) → LeanPcs.Commitment → Rpm.Comp (Unit × Vector E (shapeH shape r).n)
+    (r : Except Out B) → Spec.LeanPcs.Commitment → Rpm.Comp (Unit × Vector E (shapeH shape r).n)
   | .ok b, c => if P b then pointH shape b <$> (mid b c).run else pure ((), Vector.replicate _ 0)
   | .error _, _ => pure ((), Vector.replicate _ 0)
 
-variable (rest : ∀ b, LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Option Spec.Bytes →
+variable (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Option Spec.Bytes →
   ExceptT Out Rpm.Comp Out)
 
 /-- **The opening of a staged game is rejected no more often than in `honestOpeningGameD`.** -/
@@ -162,7 +164,7 @@ theorem openingGameD_le (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b →
     (cmid : ∀ b, P b → ∀ c, (mid b c).run.QueryCostAtMost Rpm.permutationCallCost Qmid)
     (hQ : Qpre + Qmid < 2 ^ 250) :
     Rpm.Pr (Rpm.run (mergeE <$> (openingGameD shape pre words mid z2 rest).run)) E ≤
-      LeanPcs.completenessBound (Qpre + Qmid) := by
+      Security.LeanPcs.completenessBound (Qpre + Qmid) := by
   refine (openingGameD_le_honest shape pre words mid z2 rest E P hpre hP hz2 hmid hrest).trans ?_
   have hvA : Always pre.run fun r ↦ (shapeH shape r).Valid :=
     Always.mono (fun r hr ↦ by
@@ -180,7 +182,7 @@ theorem openingGameD_le (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b →
 
 /-- **`openingGameD_le` for the game that stops without the opening.** -/
 theorem openingGame_le (zf : ∀ b, Γ b → Out)
-    (rest : ∀ b, LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Spec.Bytes →
+    (rest : ∀ b, Spec.LeanPcs.Prover.Committed (shape b) → Γ b × Vector E (shape b).n → Spec.Bytes →
       ExceptT Out Rpm.Comp Out)
     (E : Out → Prop) (P : B → Prop) (hv : ∀ b, P b → (shape b).Valid)
     (hpre : AlwaysE pre fun z ↦ ¬ E z) (hP : Always pre.run fun r ↦ ∀ b, r = .ok b → P b) (hz2 : ∀ b, ¬ E (z2 b))
@@ -190,7 +192,7 @@ theorem openingGame_le (zf : ∀ b, Γ b → Out)
     (cmid : ∀ b, P b → ∀ c, (mid b c).run.QueryCostAtMost Rpm.permutationCallCost Qmid)
     (hQ : Qpre + Qmid < 2 ^ 250) :
     Rpm.Pr (Rpm.run (mergeE <$> (openingGame shape pre words mid z2 zf rest).run)) E ≤
-      LeanPcs.completenessBound (Qpre + Qmid) := by
+      Security.LeanPcs.completenessBound (Qpre + Qmid) := by
   rw [openingGame_eq]
   exact openingGameD_le shape pre words mid z2 _ E P hv hpre hP hz2 hmid hrest cpre cmid hQ
 

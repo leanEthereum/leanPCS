@@ -18,16 +18,18 @@ In any masked layout (`ZkLayout`). The plain prover and verifier with a tree has
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-open LeanPcs.Prover
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open LeanPcs.Natural (oodPointWith_natural)
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (grindTries)
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.Prover (grindTries)
 
 variable [ZkLayout]
 
@@ -42,7 +44,7 @@ def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLe
     List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
   | [] => pure none
   | masks :: rest => do
-    if n + 2 < LeanPcs.Zk.minVariables then return none
+    if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
     let some committed ← LeanPcs.Prover.commitH H π ⟨n + 2, logInvRate⟩
       (ZkLayout.table data masks) | pure none
     let oodPoint ← oodPointWith π ⟨n + 2, logInvRate⟩ committed.commitment.root
@@ -58,7 +60,7 @@ def maskedProveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
   let some proof ← LeanPcs.Prover.proveH H π committed point fuel | pure none
   let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Defs
 

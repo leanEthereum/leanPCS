@@ -20,7 +20,7 @@ The deployed tail requires `solve = t C_d B p₀ ≠ 0` and `quotient_claim`'s p
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field LeanPcs.Semantics Spec Spec.Pi2 Pi2.Piop Pi2.Sound LeanPcs.Field
+open Finset Polynomial Spec.Field Spec.LeanIsa Spec Spec.Pi2 Pi2.Piop Pi2.Sound LeanPcs.Field
 
 local notation "sq" => QuotientSecurity.sq
 

@@ -18,10 +18,10 @@ setup commitment `F`'s shape and words (the bytecode's sixteen tuple slots inter
 
 namespace Spec.Pi1
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.LeanIsa
 
 /-- **The setup commitment's shape** at a shape (`f_stack`): the stack of `setup_columns`, at leanPCS's rate. -/
-def setupShape (shape : Shape) : LeanPcs.Shape := ⟨(StackLayout.new (setupColumns shape)).vars, Frame.logInvRate⟩
+def setupShape (shape : Shape) : Spec.LeanPcs.Shape := ⟨(StackLayout.new (setupColumns shape)).vars, Frame.logInvRate⟩
 
 /-! ## A column's coefficients (`Column::from_values`) -/
 

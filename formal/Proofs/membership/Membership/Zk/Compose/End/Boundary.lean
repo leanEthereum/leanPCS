@@ -19,12 +19,15 @@ cut around `T`) output `true` with the same probability.
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
+  Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LSpec LazyCommitted RomCache RomSim lazyImpl plainBase runRom runS runS_bind runS_pure)
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 

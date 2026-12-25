@@ -19,7 +19,7 @@ open CompPoly.Extension BF64
 
 namespace Spec.Field
 
-open LeanPcs.Field
+open LeanPcs.Common
 
 /-! ## `K` is `BF64` -/
 

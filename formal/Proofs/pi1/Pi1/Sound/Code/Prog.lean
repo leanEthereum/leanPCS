@@ -26,7 +26,7 @@ scalar).
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Rounds
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Pi1.Rounds
 
 /-- **How a round draws its challenges**: one (`sample`), one narrow (`sampleNarrow`), or `n` from one hash's rate
 (`sampleWide n`). -/
@@ -119,14 +119,14 @@ theorem runC_requireZeros (zs : List E) (π : KeccakState → m KeccakState) (c 
 /-- A plain draw returns one challenge from the hash of the absorbed bytes. -/
 theorem runC_drawPlain (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Draw.plain.run (m := m)) π c =
-      (fun s ↦ (.ok [challengeOf s], afterDraw c s)) <$> keccak256With π c.absorbing := by
+      (fun s ↦ (.ok [challengeOf s], afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
   rw [Draw.run, runC_map, runC_sample, Functor.map_map]
   rfl
 
 /-- A narrow draw returns one narrowed challenge from the hash of the absorbed bytes. -/
 theorem runC_drawNarrow (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Draw.narrow.run (m := m)) π c =
-      (fun s ↦ (.ok [narrow (challengeOf s)], afterDraw c s)) <$> keccak256With π c.absorbing := by
+      (fun s ↦ (.ok [narrow (challengeOf s)], afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
   rw [Draw.run, runC_map, runC_sampleNarrow, Functor.map_map]
   rfl
 

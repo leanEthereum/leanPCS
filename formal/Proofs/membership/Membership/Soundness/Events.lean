@@ -25,25 +25,27 @@ Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves):
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol.Verifier
 open Security.Membership (Outcome proofCalls)
 open Membership.Claims (Holds)
 
 /-! ## Shapes -/
 
 /-- `W`'s shape: `2^26` words at leanPCS's rate. -/
-def shapeW : LeanPcs.Shape := ⟨logRows + 4, Spec.Frame.logInvRate⟩
+def shapeW : Spec.LeanPcs.Shape := ⟨logRows + 4, Spec.Frame.logInvRate⟩
 
 /-- `T`'s shape: `2^28` words. -/
-def shapeT : LeanPcs.Shape := ⟨logRows + 6, Spec.Frame.logInvRate⟩
+def shapeT : Spec.LeanPcs.Shape := ⟨logRows + 6, Spec.Frame.logInvRate⟩
 
 /-! ## The view of a traced outcome -/
 
 /-- **What the verifier saw** of a traced outcome. -/
 structure View where
-  index : LeanPcs.Commitment
+  index : Spec.LeanPcs.Commitment
   input : Bytes
   statement : Bytes
   reads : FrameReads
@@ -111,17 +113,18 @@ theorem checked_of_accepted {o : TraceOutcome} (h : o.accepted = true) {v : View
 
 /-- **`W`'s commitment a frame names**: its root's two scalars and its out-of-domain answer, the PIOP's input's first
 three scalars. -/
-def witnessCommitment (data : Bytes) : Option LeanPcs.Commitment :=
+def witnessCommitment (data : Bytes) : Option Spec.LeanPcs.Commitment :=
   match Spec.Frame.piopInput data with
   | some input =>
     match (parseInput input).2 with
-    | w0 :: w1 :: wOod :: _ => (halvesRoot (w0, w1)).map fun root ↦ ⟨LeanPcs.digestOfBytes root, wOod⟩
+    | w0 :: w1 :: wOod :: _ => (halvesRoot (w0, w1)).map fun root ↦ ⟨Spec.LeanPcs.digestOfBytes root, wOod⟩
     | _ => none
   | none => none
 
 /-- **The membership extractor**: `W`'s words, extracted by `pcsExt` at the commitment the frame names from the
 calls of the setup and the adversary, decoded by `decode`. -/
-noncomputable def extractor (pcsExt : LeanPcs.CommitmentExtractor) (decode : Vector K (2 ^ shapeW.n) → Witness) :
+noncomputable def extractor (pcsExt : Security.LeanPcs.CommitmentExtractor) (decode : Vector K (2 ^ shapeW.n) → Witness)
+    :
     Security.Membership.Extractor :=
   fun _ data log ↦
     match witnessCommitment data with
@@ -133,7 +136,7 @@ noncomputable def extractor (pcsExt : LeanPcs.CommitmentExtractor) (decode : Vec
 
 /-! ## The events -/
 
-variable (pcsExt : LeanPcs.CommitmentExtractor)
+variable (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
 /-- **The frame's openings are of other claims than the PIOP's.** -/
 def FrameMismatch (o : TraceOutcome) : Prop :=
@@ -189,7 +192,7 @@ structure Needs : Prop where
       ((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256
   pcs : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
     Rpm.Pr (Rpm.run (experimentT adversary)) (PcsBreak pcsExt) ≤
-      3 * LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128
+      3 * Security.LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128
   chain : ∀ (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statement → WWords → E → TWords → E → Prop)
       (bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop),
       (∀ st W, (Finset.univ.filter (bad₁ st W)).card ≤ 2 ^ 27) →

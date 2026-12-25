@@ -22,14 +22,18 @@ at each opened leaf charged two calls (`lazyProveE_cost`).
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LazyCommitted LazyDriver Pick chain cost_bind_of_support length_of_mem_support_draws)
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure)
-open LeanPcs.WhirProver (Script findNonceBelow grindTries)
+open Spec.Prover (Script grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -149,7 +153,7 @@ theorem sampleWithG_cost {chain : Chain} (h : ChainOk chain) :
     | nil => rfl
     | cons x xs ih =>
       rw [List.flatMap_cons, List.length_append, ih, List.length_append, List.length_replicate,
-        show Spec.elementBytes x = LeanPcs.elementBytes x from rfl, LeanPcs.Zk.Calls.elementBytes_length,
+        show Spec.elementBytes x = Spec.LeanPcs.elementBytes x from rfl, LeanPcs.Zk.Calls.elementBytes_length,
         List.length_cons]
       ring
   rw [List.length_append, hl, h.1]
@@ -199,7 +203,7 @@ theorem label_length (index : Commitment) (statement : Statement) :
   unfold label
   simp only [List.length_append]
   rw [LeanPcs.Zk.Calls.digestBytes_length, show Spec.elementBytes index.oodValue =
-      LeanPcs.elementBytes index.oodValue from rfl,
+      Spec.LeanPcs.elementBytes index.oodValue from rfl,
     LeanPcs.Zk.Calls.elementBytes_length]
   have : name.length = 14 := by decide
   omega
@@ -257,13 +261,13 @@ theorem indexShapeD_valid : indexShapeD.Valid := by
 costs its blocks and whose permutation one. -/
 theorem proveHG_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Nat}
     {H : List UInt8 → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
-    (hc : HashCost cost H F) {shape : LeanPcs.Shape} (hv : shape.Valid)
+    (hc : HashCost cost H F) {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
     (committed : Prover.Committed shape) (point : Vector E shape.n) :
     Common.QueryCostAtMost (Prover.proveH H F committed point grindTries) cost openCalls := by
   obtain ⟨first, rest, hl, hcr⟩ := LeanPcs.Zk.Calls.ladder_crude hv
   simp only [Prover.proveH, hl]
   have hn := hv.2.1
-  unfold LeanPcs.maxVariables at hn
+  unfold Spec.LeanPcs.maxVariables at hn
   have hcb := hcr.2
   refine cost_bind (a := 32) (b := 8 +
       (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192)))
@@ -317,7 +321,7 @@ theorem prefixE_bind_cost {β : Type} (witness : Witness)
   simp only [bind_assoc, pure_bind]
   refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := E) indexCommit_cost (fun index ↦ ?_) (Nat.le_refl _)
   rw [show Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount =
-    Rpm.liftCoins (LeanPcs.draws paddingCount LeanPcs.uniformWord) from rfl]
+    Rpm.liftCoins (Security.LeanPcs.draws paddingCount Security.LeanPcs.uniformWord) from rfl]
   apply liftE_liftCoins_bind_cost
   intro _ _
   apply hf
@@ -363,7 +367,7 @@ section LazyW
 
 attribute [local instance] wZkLayout
 
-open LeanPcs.Prover
+open Spec.LeanPcs.Prover LeanPcs.Prover
 theorem liftE_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
     Common.QueryCostAtMost (envOps.lift (Rpm.liftCoins c)) envCost 0 := by
   induction c with
@@ -632,7 +636,7 @@ theorem lazyProveE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLay
     have hl' : ladder (n + 2) logInvRate = some (first :: rest) := hl
     have hn : n + 2 ≤ 32 := by
       have := hv.zk.1.2.1
-      unfold LeanPcs.maxVariables at this
+      unfold Spec.LeanPcs.maxVariables at this
       exact this
     have hcb := hcr.2
     simp only [hl']
@@ -650,7 +654,7 @@ theorem lazyProveE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLay
     refine cost_bind (a := 1 + 7 * LeanPcs.Zk.Calls.levelCost lazyCostsE)
       (b := 32 + 8 + (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.verifierCosts 54 192)))
       (interpE_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · refine (LeanPcs.Zk.Calls.pCost_stopInK _ 1 Spec.Whir.initialFold _
+    · refine (LeanPcs.Zk.Calls.pCost_stopInK _ 1 Spec.Verifier.Whir.initialFold _
         (LeanPcs.Zk.Calls.verifyWhir_cost (c := lazyCostsE) ?_
         (fun _ _ h ↦ Nat.mul_le_mul_left 2 h) le_rfl (first :: rest) _ _ _ _ _ hn
         (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_))).mono (fun _ h ↦ h) ?_

@@ -27,6 +27,8 @@ The shift is a bijection of the masks (`shiftMasks_involutive`), so it keeps the
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -34,7 +36,7 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
 
 /-! ## Sums of tables in the layout -/
 

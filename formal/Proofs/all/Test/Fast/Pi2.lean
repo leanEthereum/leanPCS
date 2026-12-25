@@ -24,7 +24,7 @@ fast_copy_modules Spec holding Spec.Pi2.setupWords Spec.Pi2.hValues Spec.Pi2.qVa
 
 namespace Test.Fast
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier Spec Spec.Pi2
 
 /-- A linear form with its coefficients evaluated at `γ`'s powers. -/
 structure LinE where
@@ -285,15 +285,15 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- `Spec.Pi2.streamWith`, the transforms that do not wait for a challenge computed by tasks, together. -/
 def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
-    m (Option (Bytes × LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩)) := do
+    m (Option (Bytes × Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
+      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩)) := do
   let c := inst.circuit
   let spec := inst.spec
   let mm := c.logN
   let n := 2 ^ mm
   let qv := (stackVars mm).2.1
   let offset := extensionOffset mm
-  let seed ← keccak256With π (spec.fold.name ++ inst.iv ++ claim)
+  let seed ← Spec.keccak256With π (spec.fold.name ++ inst.iv ++ claim)
   let wNovelT := Task.spawn fun _ ↦ coefficientsK mm 0 (Spec.Membership.padTo w n)
   let sWordsT := Task.spawn fun _ ↦ (setupWords c).toArray
   let sigmaNovelT := Task.spawn fun _ ↦
@@ -308,21 +308,21 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let wDT := Task.spawn fun _ ↦ onD wNovel
   let sDT := Task.spawn fun _ ↦ onD sigmaNovel
   let kDT := Task.spawn fun _ ↦ onD kappaNovel
-  let run : ChanM m (LeanPcs.Prover.Committed c.witnessShape ×
-      LeanPcs.Prover.Committed ⟨qv, Spec.Frame.logInvRate⟩) := do
+  let run : ChanM m (Spec.LeanPcs.Prover.Committed c.witnessShape ×
+      Spec.LeanPcs.Prover.Committed ⟨qv, Spec.Frame.logInvRate⟩) := do
     send reads
-    let some wCom ← liftChan (LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
-    send (LeanPcs.digestBytes wCom.commitment.root ++ Spec.Pi1.scalarBytes wCom.commitment.oodValue)
+    let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
+    send (Spec.LeanPcs.digestBytes wCom.commitment.root ++ Spec.Pi1.scalarBytes wCom.commitment.oodValue)
     let alpha ← sampleWith π
     let gamma ← sampleWith π
     let gammas := at! (powers gamma (spec.maxGamma + 1))
     let hC := limbwise (coefficientsK mm 0) (hValues c w alpha gammas)
     let qD := qValues spec wDT.get sDT.get kDT.get (limbwise onD hC) alpha gammas
     let qC := limbwise (coefficientsK (mm + 1) offset) qD
-    let some qCom ← liftChan (LeanPcs.Prover.commit π ⟨qv, Spec.Frame.logInvRate⟩
+    let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π ⟨qv, Spec.Frame.logInvRate⟩
         (stackOf qv (quotientWords mm hC qC)))
       | failure
-    send (LeanPcs.digestBytes qCom.commitment.root ++ Spec.Pi1.scalarBytes qCom.commitment.oodValue)
+    send (Spec.LeanPcs.digestBytes qCom.commitment.root ++ Spec.Pi1.scalarBytes qCom.commitment.oodValue)
     let t ← sampleWith π
     foldStage π ⟨spec, publicScalars spec claim reads, alpha, gamma, t⟩ spec.fold
       ⟨mm, c.logRow, wWords, sWords, digits t mm⟩

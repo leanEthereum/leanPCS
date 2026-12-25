@@ -19,9 +19,11 @@ of it is an edge of the final edges, `(x, gOf r.2 x) ∈ r.2`.
 
 @[expose] public section
 
+open LeanPcs Security
+
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs.Common Spec.LeanIsa Spec.Keccak
 open Spec.Field Spec Spec.Pi1 Security.Pi1 LeanPcs.Field
 open PcsUse.Honest (FComp FQuery fixedH evalAt embed fwdF evalAt_bind evalAt_fwdF embed_pure embed_bind)
 
@@ -136,8 +138,8 @@ edges. -/
 theorem tail_recorded (deployment : Deployment) (hd : deployment.shape ∈ shapes)
     (adversary : CompletenessAdversary) (Q : Nat) (hQ : Within adversary Q) (hQs : Q < 2 ^ 200)
     (r : IOut × PcsUse.Edges) (hr : r ∈ support (simI deployment adversary)) :
-    ∃ cs : LeanPcs.Prover.Committed (setupShape deployment.shape),
-      Id.run (LeanPcs.Prover.commit (M := Id) (LeanPcs.Complete.gOf r.2) (setupShape deployment.shape)
+    ∃ cs : Spec.LeanPcs.Prover.Committed (setupShape deployment.shape),
+      Id.run (Spec.LeanPcs.Prover.commit (M := Id) (LeanPcs.Complete.gOf r.2) (setupShape deployment.shape)
         (setupWords deployment.program deployment.shape)) = some cs ∧
       r.1 = Id.run (tailG (m := Id) (fun x ↦ pure (LeanPcs.Complete.gOf r.2 x)) deployment cs.commitment r.1.choice) ∧
       ∃ t : List ℕ, ∀ x ∈ fwdLog (LeanPcs.Complete.gOf r.2) (tailG fwdF deployment cs.commitment r.1.choice) t,

@@ -196,7 +196,7 @@ fn element_text(x: E) -> String {
 
 fn setup_text(roots: &SetupRoots) -> String {
     format!(
-        "⟨LeanPcs.digestOfBytes {}, {}⟩",
+        "⟨Spec.LeanPcs.digestOfBytes {}, {}⟩",
         bytes_text(&roots.f),
         element_text(roots.f_ood)
     )
@@ -233,10 +233,10 @@ fn render_shapes(bench: &(Shape, SetupRoots)) -> String {
     writeln!(w, "def bench8 : Shape := {}", shape_text(&bench.0)).unwrap();
     writeln!(w).unwrap();
     writeln!(w, "/-- The setup commitment the reference contract binds (`SetupRoots::REFERENCE`). -/").unwrap();
-    writeln!(w, "def setupReference : LeanPcs.Commitment := {}", setup_text(&SetupRoots::REFERENCE)).unwrap();
+    writeln!(w, "def setupReference : Spec.LeanPcs.Commitment := {}", setup_text(&SetupRoots::REFERENCE)).unwrap();
     writeln!(w).unwrap();
     writeln!(w, "/-- The setup commitment of the benchmark's proof (its `F`). -/").unwrap();
-    writeln!(w, "def setupBench8 : LeanPcs.Commitment := {}", setup_text(&bench.1)).unwrap();
+    writeln!(w, "def setupBench8 : Spec.LeanPcs.Commitment := {}", setup_text(&bench.1)).unwrap();
     writeln!(w).unwrap();
     writeln!(w, "/-- The program's IV (`PROGRAM_IV`). -/").unwrap();
     writeln!(w, "def programIv : Bytes := {}", bytes_text(&PROGRAM_IV)).unwrap();

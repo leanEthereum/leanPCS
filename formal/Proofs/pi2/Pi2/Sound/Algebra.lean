@@ -25,13 +25,13 @@ The verifier's view is in terms of `Spec.Pi2` and `Pi2.Piop` (`Head`, `valuesRed
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop LeanPcs.Protocol.Verifier
+open Spec Spec.Verifier Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop LeanPcs.Protocol.Verifier
 open Security.Recursion (StreamCells deployments instanceAt programIv)
 
 /-! ## The words and the claims -/
 
 /-- The shape of `Q`'s commitment for a circuit (`stack_vars`), at leanPCS's rate. -/
-abbrev quotientShape (c : Spec.Pi2.Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).2.1, Spec.Frame.logInvRate⟩
+abbrev quotientShape (c : Spec.Pi2.Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).2.1, Spec.Frame.logInvRate⟩
 
 /-- `W`'s words of an instance. -/
 abbrev WWords (inst : Instance) : Type := Vector K (2 ^ inst.circuit.witnessShape.n)

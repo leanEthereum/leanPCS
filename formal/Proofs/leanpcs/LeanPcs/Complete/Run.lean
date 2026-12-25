@@ -25,9 +25,10 @@ In `Id`, `grindRun` on the roots of `runFromLog` says whether `runFromLog` made 
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow grindTries)
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (Script grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 
 /-- **What the honest opening hashes**: the out-of-domain point, the digest of the claim's bytes
 and the roots of the trees it builds, in order. -/
@@ -90,7 +91,7 @@ def proveLog {shape : Shape} (committed : Prover.Committed shape) (point : Vecto
     let digest ← shake256_320With π (claimBytes shape committed.commitment claim)
     let seed ← seedOf π digest
     let verifier :=
-      verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
+      Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
     let prover := Prover.proveWhir levels shape.n committed.words.toArray point.toList oodPoint
     let r ← runFromLog π fuel verifier (some prover) ⟨seed, [], none⟩
       [(committed.tree, shape.lanes)]

@@ -29,7 +29,7 @@ open Security.Recursion Spec Spec.Pi2
 
 /-- **The deployments' circuit facts** of a fold from `setupCheck` at every π1 setup commitment. -/
 theorem deployed_of {F : Fold} (h : ∀ d ∈ deployments F, ∀ s, Pi2.Sound.setupCheck d s = true) : Deployed F := by
-  have hl : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment,
+  have hl : ∀ d ∈ deployments F, ∀ s : Spec.LeanPcs.Commitment,
       (VerifierSpec.of (circuitAt d s)).fold = F ∧ (circuitAt d s).reads = List.replicate 3 .hash ∧
         (VerifierSpec.of (circuitAt d s)).logRow = Pi2.Sound.foldLogRow F ∧
         Pi2.Sound.blockCheck F (circuitAt d s) = true := by

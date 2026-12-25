@@ -21,7 +21,7 @@ public import Pi1.Complete.Core.Flock.Witness.Block
 
 namespace Pi1.Complete.Core.Flock.Rows
 
-open Spec.Field LeanPcs.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
+open Spec.Field Spec.LeanIsa Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
 
 /-! ## Writes -/
 

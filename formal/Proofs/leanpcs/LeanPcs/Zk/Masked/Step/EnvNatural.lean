@@ -16,6 +16,8 @@ the game's calls in an environment is the game's, read as an environment's.
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: the layout instances, `[LawfulMonad _]`, the `h…` hypotheses).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -25,9 +27,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow)
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (Script)
+open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open LeanPcs.Natural (oodPointWith_natural claimSeedWith_natural arrayMapM_natural absorb_natural
   squeeze_natural absorbNonce_natural findNonceBelow_natural)

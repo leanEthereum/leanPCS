@@ -32,6 +32,8 @@ chained.
 
 @[expose] public section
 
+open Security
+
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 

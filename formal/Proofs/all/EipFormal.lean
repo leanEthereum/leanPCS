@@ -14,7 +14,7 @@ public import Security.Frame
 public import Security.LeanPcs
 public import Security.Membership
 public import Security.Pi1
-public import Security.Probability
+public import Security.Rpm
 public import Security.Recursion
 public import Spec.Bytes
 public import Spec.Chacha

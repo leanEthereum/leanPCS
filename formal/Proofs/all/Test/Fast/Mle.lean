@@ -13,7 +13,7 @@ array's (`foldPairs_toList`), so `multilinearEval` compiles as `mleA` on the lis
 
 namespace Test.Fast
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.WhirProver
+open Spec.Field Spec.Verifier Spec.Prover
 
 @[expose] public section
 

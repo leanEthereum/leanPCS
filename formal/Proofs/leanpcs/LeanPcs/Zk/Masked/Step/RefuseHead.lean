@@ -22,8 +22,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -41,7 +41,7 @@ def lazyHead (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (env : Environment) : M HeadResult := do
   let choice ← ops.env env
   if ZkLayout.Valid choice.n choice.logInvRate then
-    let masks ← ops.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
+    let masks ← ops.lift (Security.Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
     let made ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate masks
     pure (some ⟨choice, made⟩)
   else

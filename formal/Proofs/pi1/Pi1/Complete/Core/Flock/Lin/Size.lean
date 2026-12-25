@@ -15,7 +15,7 @@ words (`qflockSize`).
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover
 
 theorem qflockOf_eq_blocksOf (trace : Trace) : qflockOf trace =
     Core.Trace.Copies.blocksOf trace (2 ^ trace.shape.heights.getD Spec.KeccakVm.opSha3 0) :=

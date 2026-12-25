@@ -19,7 +19,7 @@ draw's `k`-th its bytes `8 + 24k ..`.
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
 
 variable {env : Env} {w : Val}
 
@@ -27,7 +27,7 @@ variable {env : Env} {w : Val}
 
 /-- `keccak256With` is the first 32 bytes of `keccak256RateWith`. -/
 theorem keccak256With_eq (π : KeccakState → Id KeccakState) (d : Bytes) :
-    keccak256With π d = (keccak256RateWith π d).take 32 :=
+    Spec.keccak256With π d = (keccak256RateWith π d).take 32 :=
   (Bytes.rateBytes_take _).symm
 
 /-! ## The stream's bytes -/
@@ -182,7 +182,7 @@ theorem good_step {r1 : Recorder} (hg : Good r1) {h : Nat} (hh : h < r1.nodes.si
 theorem chanOf_step {r r1 : Recorder} (hg : Good r) (hle : Le r r1) (hfix : Fixed r r1) {h : Nat}
     (hv : valueAt env r1 h = .rate (keccak256RateWith env.π (chanOf env r).absorbing)) :
     chanOf env { r1 with state := h, absorbed := r.cursor } =
-      afterChallenge (chanOf env r) (keccak256With env.π (chanOf env r).absorbing) := by
+      afterChallenge (chanOf env r) (Spec.keccak256With env.π (chanOf env r).absorbing) := by
   have h0 := chanOf_fixed (env := env) hg hle hfix
   have hv1 : valE env { r1 with state := h, absorbed := r.cursor } = valE env r1 := funext (valE_of_nodes rfl rfl)
   have hv2 : valueAt env { r1 with state := h, absorbed := r.cursor } = valueAt env r1 := funext fun i ↦ by
@@ -198,13 +198,14 @@ theorem chanOf_step {r r1 : Recorder} (hg : Good r) (hle : Le r r1) (hfix : Fixe
 
 theorem runE_sample (c : KeccakChannel) :
     runE env (Channel.sample (S := E) (M := ChannelM Id)) c =
-      (.ok (challengeOf (keccak256With env.π c.absorbing)), afterChallenge c (keccak256With env.π c.absorbing)) :=
+      (.ok (challengeOf (Spec.keccak256With env.π c.absorbing)), afterChallenge c (Spec.keccak256With env.π
+        c.absorbing)) :=
   rfl
 
 theorem runE_sampleNarrow (c : KeccakChannel) :
     runE env (Channel.sampleNarrow (S := E) (M := ChannelM Id)) c =
-      (.ok (narrow (challengeOf (keccak256With env.π c.absorbing))),
-        afterChallenge c (keccak256With env.π c.absorbing)) := rfl
+      (.ok (narrow (challengeOf (Spec.keccak256With env.π c.absorbing))),
+        afterChallenge c (Spec.keccak256With env.π c.absorbing)) := rfl
 
 theorem runE_sampleWide (count : Nat) (c : KeccakChannel) :
     runE env (Channel.sampleWide (S := E) (M := ChannelM Id) count) c =
@@ -241,7 +242,7 @@ theorem sim_challenge (narrowed : Bool) :
     rw [hv3]
     cases narrowed <;> simp only [nodeVal, Node.evalWith, Bool.false_eq_true, ↓reduceIte] <;>
       rw [show (vals env r2)[h]! = valueAt env r2 h from rfl, hvh] <;> rfl
-  have hch : chanOf env r3 = afterChallenge (chanOf env r) (keccak256With env.π (chanOf env r).absorbing) := by
+  have hch : chanOf env r3 = afterChallenge (chanOf env r) (Spec.keccak256With env.π (chanOf env r).absorbing) := by
     rw [chanOf_fixed hg2 hle3 hfix3]
     exact chanOf_step hg hle1 hfix1 hv1
   have hcur : r3.cursor = r.cursor := by rw [hfix3.cursor]; show r1.cursor = _; rw [hfix1.cursor]

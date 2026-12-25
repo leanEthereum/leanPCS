@@ -21,7 +21,7 @@ With the row and column word weights factored as the eq tables of an 11-coordina
 
 namespace KeccakFlock.Core
 
-open Spec.Field Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement LeanPcs.Field
+open Spec.Field Spec.Keccak Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement LeanPcs.Field
 open Base.Keccak
 
 /-- A word's eq weight from its lane, kind and round fields' tables. -/

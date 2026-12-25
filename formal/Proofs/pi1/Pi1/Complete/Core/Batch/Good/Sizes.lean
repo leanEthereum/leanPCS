@@ -28,7 +28,8 @@ namespace Pi1.Complete.Core.Batch.Good
 open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code
 
 /-- **The prover's stacks** (`proveWith`'s `stacks`): `C1`'s and the setup's committed words, `C2`'s words. -/
-def proverStacks {s1 sf : LeanPcs.Shape} (c1 : LeanPcs.Prover.Committed s1) (f : LeanPcs.Prover.Committed sf)
+def proverStacks {s1 sf : Spec.LeanPcs.Shape} (c1 : Spec.LeanPcs.Prover.Committed s1) (f : Spec.LeanPcs.Prover.Committed
+    sf)
     (c2 : C2Data) : Commitment → Array K
   | .c1 => c1.words.toArray
   | .c2 => c2.words
@@ -151,8 +152,10 @@ theorem layoutOf_layoutsOf_setup (S : Shape) :
 /-- **The prover's stacks have their layouts' sizes**, at a deployment in scope: `2^vars` words each. -/
 theorem proverStacks_size {shape : Shape} (hS : shape ∈ Security.Pi1.shapes) {program : Spec.KeccakVm.Program}
     {publicInput : Bytes} {witness : Spec.KeccakVm.Witness} {trace : Trace}
-    (htr : traceOf shape program publicInput witness = some trace) (c1 : LeanPcs.Prover.Committed (c1Shape trace.shape))
-    (f : LeanPcs.Prover.Committed (setupShape shape)) {z : Array K} {alphas : List E} {beta gamma : E} {c2 : C2Data}
+    (htr : traceOf shape program publicInput witness = some trace) (c1 : Spec.LeanPcs.Prover.Committed (c1Shape
+      trace.shape))
+    (f : Spec.LeanPcs.Prover.Committed (setupShape shape)) {z : Array K} {alphas : List E} {beta gamma : E} {c2 :
+      C2Data}
     (hc2 : c2Of trace program z alphas beta gamma = some c2) (c : Commitment) :
     (proverStacks c1 f c2 c).size = 2 ^ (Sound.Code.layoutOf (layoutsOf shape) c).vars := by
   obtain ⟨h1, h2, h3⟩ := Pi1.Complete.traceOf_shape htr

@@ -23,7 +23,7 @@ public import Pi2.Sound.ChainDefs
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open Security.Recursion (Setup instanceAt)
 
@@ -375,7 +375,7 @@ theorem badHit_instOf {fold : Fold} {d : Spec.Recursion.Deployment} {st : Setup}
 /-! ## The lists -/
 
 /-- A shape's level-`0` list is its first certificate's (`LeanPcs.code_facts`). -/
-theorem listMax0_eq (shape : LeanPcs.Shape)
+theorem listMax0_eq (shape : Spec.LeanPcs.Shape)
     (h : (LeanPcs.pcsCertOf shape.n shape.logInvRate 0).κ + (LeanPcs.pcsCertOf shape.n shape.logInvRate 0).R ≤ 64 ∧
       1 ≤ (LeanPcs.pcsCertOf shape.n shape.logInvRate 0).R) :
     LeanPcs.listMax0 shape = LeanPcs.listOf (LeanPcs.pcsCertOf shape.n shape.logInvRate 0) :=

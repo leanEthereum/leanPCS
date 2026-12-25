@@ -5,7 +5,7 @@ public import Spec.Evm.Run
 public import Spec.Pi1.Transcript
 public import Spec.Membership.Transcript
 public import Base.Keccak.Bytes
-public import LeanPcs.Common.Lanes
+public import LeanPcs.Protocol.Rpm.Lanes
 
 /-!
 # Words and bytes
@@ -129,8 +129,8 @@ theorem wordBytes_byte (w : UInt64) (k : Nat) (hk : k < 8) :
   norm_num
 
 /-- A lane's little-endian bytes, reversed, are its big-endian bytes. -/
-theorem wordBytes_reverse (w : UInt64) : (KeccakHash.wordBytes w).reverse = beBytes 8 w.toNat := by
-  rw [KeccakHash.wordBytes, ← List.map_reverse, beBytes]
+theorem wordBytes_reverse (w : UInt64) : (Keccak.wordBytes w).reverse = beBytes 8 w.toNat := by
+  rw [Keccak.wordBytes, ← List.map_reverse, beBytes]
   apply List.map_congr_left
   intro k hk
   exact wordBytes_byte w k (by simpa using hk)
@@ -143,7 +143,7 @@ theorem elementBytes_eq (x : E) : elementBytes x = beBytes 24 (ofE x) := by
   have ha := a.toNat_lt; have hb := b.toNat_lt; have hc := c.toNat_lt
   rw [show (24 : Nat) = 8 + 16 from rfl, beBytes_add, show (16 : Nat) = 8 + 8 from rfl, beBytes_add,
     ← beBytes_mod 8 (ofE _ / 256 ^ (8 + 8)), ← beBytes_mod 8 (ofE _ / 256 ^ 8), ← beBytes_mod 8 (ofE _)]
-  simp only [elementBytes, LeanPcs.elementBytes, E.toBytes, K.toBytes, E.limb, List.reverse_append,
+  simp only [elementBytes, Spec.LeanPcs.elementBytes, E.toBytes, K.toBytes, E.limb, List.reverse_append,
     wordBytes_reverse, ofE_eq]
   simp only [Fin.isValue, Fin.reduceEq, ↓reduceIte]
   congr 2 <;> congr 1 <;> norm_num <;> omega
@@ -215,8 +215,8 @@ theorem frobWord_ofE (x : E) : frobWord (ofE x) = ofE (E.frobenius x) := by
     rfl
   simp only [frobWord, hi, hm, hl, hr, wordModulus, Nat.shiftLeft_eq]
   rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
-  rw [Nat.or_assoc, Nat.or_comm (c.toNat * 2 ^ 64), LeanPcs.RpmVcv.or_mul_two_pow _ ha, Nat.or_comm,
-    LeanPcs.RpmVcv.or_mul_two_pow _ (by omega)]
+  rw [Nat.or_assoc, Nat.or_comm (c.toNat * 2 ^ 64), LeanPcs.Protocol.Rpm.or_mul_two_pow _ ha, Nat.or_comm,
+    LeanPcs.Protocol.Rpm.or_mul_two_pow _ (by omega)]
   ring
 
 /-! ## Calldata, digests and roots -/
@@ -246,19 +246,19 @@ theorem beNat_eq_zero_iff (l : Bytes) : beNat l = 0 ↔ l.all (· == 0) = true :
       simp [h]
 
 /-- A Keccak state has 136 rate bytes. -/
-@[simp] theorem length_rateBytes (s : LeanPcs.Semantics.KeccakState) : (rateBytes s).length = 136 := by
-  simp [rateBytes, List.length_flatMap, KeccakHash.wordBytes]
+@[simp] theorem length_rateBytes (s : Spec.Keccak.KeccakState) : (rateBytes s).length = 136 := by
+  simp [rateBytes, List.length_flatMap, Keccak.wordBytes]
 
 /-- **Keccak-256's digest** is its state's rate's first 32 bytes. -/
 theorem digestBytes_keccak256 (data : Bytes) :
-    KeccakHash.digestBytes (Id.run (KeccakHash.keccak256With keccakPerm data)) =
+    Keccak.digestBytes (Id.run (Keccak.keccak256With keccakPerm data)) =
       (rateBytes (Id.run (keccakStateWith keccakPerm data))).take 32 := by
-  suffices h : ∀ S : LeanPcs.Semantics.KeccakState,
-      KeccakHash.digestBytes #v[LeanPcs.Semantics.Keccak.lane S 0, LeanPcs.Semantics.Keccak.lane S 1,
-        LeanPcs.Semantics.Keccak.lane S 2, LeanPcs.Semantics.Keccak.lane S 3] = (rateBytes S).take 32 from
-    h (Id.run (KeccakHash.absorbWith keccakPerm (data.length / KeccakHash.rate) (Vector.replicate 25 0) data))
+  suffices h : ∀ S : Spec.Keccak.KeccakState,
+      Keccak.digestBytes #v[Spec.Keccak.F1600.lane S 0, Spec.Keccak.F1600.lane S 1,
+        Spec.Keccak.F1600.lane S 2, Spec.Keccak.F1600.lane S 3] = (rateBytes S).take 32 from
+    h (Id.run (Keccak.absorbWith keccakPerm (data.length / Keccak.rate) (Vector.replicate 25 0) data))
   intro S
-  simp [rateBytes, KeccakHash.digestBytes, List.range_succ, KeccakHash.wordBytes]
+  simp [rateBytes, Keccak.digestBytes, List.range_succ, Keccak.wordBytes]
 
 /-- A 32-byte word: its first 8 bytes, then its last 24. -/
 theorem beNat_split32 {b : Bytes} (h : b.length = 32) : beNat b = beNat (b.take 8) * 2 ^ 192 + beNat (b.drop 8) := by
@@ -290,7 +290,7 @@ theorem wordBytes_tail {b : Bytes} (h : b.length = 32) (x : E) :
   have h8 : beNat (b.take 8) < 256 ^ 8 := by
     have := beNat_lt (b.take 8)
     rwa [List.length_take, h, show min 8 32 = 8 from rfl] at this
-  rw [hs, Nat.shiftLeft_eq, Nat.or_comm, LeanPcs.RpmVcv.or_mul_two_pow _ hx, wordBytes,
+  rw [hs, Nat.shiftLeft_eq, Nat.or_comm, LeanPcs.Protocol.Rpm.or_mul_two_pow _ hx, wordBytes,
     show (32 : Nat) = 8 + 24 from rfl, beBytes_add, elementBytes_eq, ← beBytes_mod 24,
     show (256 : Nat) ^ 24 = 2 ^ 192 by norm_num, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hx,
     Nat.add_mul_div_right _ _ (by positivity), Nat.div_eq_of_lt hx, Nat.zero_add,
@@ -332,9 +332,9 @@ theorem halvesRoot_rootHalves {r : Bytes} (h : r.length = 40) : halvesRoot (root
 
 /-- A 40-byte root's digest gives it back. -/
 theorem digestBytes_digestOfBytes {r : Bytes} (h : r.length = 40) :
-    LeanPcs.digestBytes (LeanPcs.digestOfBytes r) = r := by
-  have := LeanPcs.RpmVcv.lanesBytes_ofFn_leLane r 5 (by rw [h])
-  rw [LeanPcs.digestBytes, LeanPcs.digestOfBytes, Vector.toList_ofFn]
+    Spec.LeanPcs.digestBytes (Spec.LeanPcs.digestOfBytes r) = r := by
+  have := LeanPcs.Protocol.Rpm.lanesBytes_ofFn_leLane r 5 (by rw [h])
+  rw [Spec.LeanPcs.digestBytes, Spec.LeanPcs.digestOfBytes, Vector.toList_ofFn]
   exact this
 
 /-- **Calldata of 8 bytes** read as a word is a statement word. -/
@@ -386,7 +386,7 @@ theorem beWord_step (acc : UInt64) (b : UInt8) (h : acc.toNat < 2 ^ 56) :
   have hb := b.toNat_lt
   rw [UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt8.toNat_toUInt64]
   rw [show (8 : UInt64).toNat % 64 = 8 from rfl, Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega)]
-  rw [Nat.or_comm, LeanPcs.RpmVcv.or_mul_two_pow _ (by omega)]
+  rw [Nat.or_comm, LeanPcs.Protocol.Rpm.or_mul_two_pow _ (by omega)]
   ring
 
 theorem beWord_foldl (l : Bytes) : ∀ (acc : UInt64) (k : Nat), acc.toNat < 256 ^ k → k + l.length ≤ 8 →

@@ -13,7 +13,7 @@ public import Spec.Verifier.RingSwitch
 /-!
 # The verifier's ring switching
 
-The helpers of `LeanPcs.Protocol.Verifier.ringSwitch` (`crates/verifier/src/ring_switch.rs`)
+The helpers of `Spec.Verifier.ringSwitch` (`crates/verifier/src/ring_switch.rs`)
 transcribe the Rust as `RingMap`'s do, `frobenius8` by a power rather than by squarings:
 
 * `verifier_frobenius8`, `verifier_ringCoefficients`: the statement's Frobenius power and
@@ -31,29 +31,29 @@ open scoped ENNReal
 
 /-! ## The helpers -/
 
-theorem verifier_frobenius8 : (Verifier.frobenius8 : E → ℕ → E) = frobenius8 := by
+theorem verifier_frobenius8 : (Spec.Verifier.frobenius8 : E → ℕ → E) = frobenius8 := by
   funext v p
   rw [frobenius8_eq]
   rfl
 
 /-- The statement's coefficients are `RingMap`'s. -/
 theorem verifier_ringCoefficients :
-    (Verifier.ringCoefficients : List E → List E → List E) = ringCoefficients := by
+    (Spec.Verifier.ringCoefficients : List E → List E → List E) = ringCoefficients := by
   funext f g
-  unfold Verifier.ringCoefficients ringCoefficients
+  unfold Spec.Verifier.ringCoefficients ringCoefficients
   rw [verifier_frobenius8]
 
 /-! ## The weight -/
 
 /-- `eq_eval` is the product of the zipped factors. -/
 theorem eqEval_eq_prod (l r : List E) :
-    Verifier.eqEval l r = (List.zipWith (fun x z ↦ 1 + x + z) l r).prod := by
-  rw [Verifier.eqEval, List.prod_eq_foldl]
+    Spec.Verifier.eqEval l r = (List.zipWith (fun x z ↦ 1 + x + z) l r).prod := by
+  rw [Spec.Verifier.eqEval, List.prod_eq_foldl]
 
 /-- The weight's inner fold is `eq_eval` times its start. -/
 theorem foldl_zip_eqEval (c : E) : ∀ (r y : List E),
     (List.zip r y).foldl (fun product (p : E × E) ↦ product * (1 + p.1 + p.2)) c =
-      c * Verifier.eqEval r y
+      c * Spec.Verifier.eqEval r y
   | [], _ => by simp [eqEval_eq_prod]
   | _ :: _, [] => by simp [eqEval_eq_prod]
   | a :: r, b :: y => by
@@ -67,7 +67,7 @@ theorem ringWeight_fold (y : List E) :
       (cs.foldl (fun (acc : E × List E) c ↦
         ((acc.1 + (List.zip acc.2 y).foldl (fun product (p : E × E) ↦
           product * (1 + p.1 + p.2)) c), acc.2.map fun value ↦ value * value)) (a, r)).1 =
-        a + idxSum cs fun k ↦ Verifier.eqEval (r.map (· ^ 2 ^ k)) y
+        a + idxSum cs fun k ↦ Spec.Verifier.eqEval (r.map (· ^ 2 ^ k)) y
   | [], a, r => by simp [idxSum]
   | c :: cs, a, r => by
     rw [List.foldl_cons]

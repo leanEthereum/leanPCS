@@ -1,12 +1,12 @@
 module
 
 public import Spec.Verifier.Lib
-public import Security.Probability
+public import Security.Rpm
 public import LeanPcs.Protocol.WithHash
 public import LeanPcs.Protocol.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.EvalDist.ProbabilityNotation
-public import LeanPcs.Common.Lanes
+public import LeanPcs.Protocol.Rpm.Lanes
 public import Clean.Circuit.Explicit
 import VCVio.EvalDist.Monad.Basic
 
@@ -20,7 +20,7 @@ In order:
 * a cache of `LeanPcs.Common`'s two-oracle transfer read on lanes (`cmap`).
 -/
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
 @[expose] public section
 
@@ -34,7 +34,7 @@ at a coin, the best of the finitely many continuations; at an oracle query, the 
 the best continuation at each answer. Two instances:
 
 * **the random oracles** (`exists_det_ro`): the random-oracle adversary that the random-permutation
-  transfer produces (`Common.advS2`: the adversary with the indifferentiability simulator) also
+  transfer produces (`LeanPcs.Common.advS2`: the adversary with the indifferentiability simulator) also
   flips coins, and the random-oracle bound is for adversaries querying the two oracles only;
 * **the random permutation** (`exists_det_rpm`): an adversary with coins against
   `loggedRandomPermutationOracles`, the state the permutation's edges and the transcript the
@@ -46,7 +46,7 @@ section
 
 open OracleComp OracleSpec
 open scoped ENNReal
-open LeanPcs.Semantics LeanPcs.Protocol.Compile
+open Spec.LeanIsa Spec.Keccak LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 /-- Oracle calls of any oracles beside coins, coins free. -/
 def oracleCalls {ι : Type} : ℕ ⊕ ι → ℕ
@@ -247,15 +247,15 @@ end
 /-!
 ## The transfer's byte oracles
 
-`LeanPcs.Common`'s two-oracle transfer (`Common.transfer2_pow508`) is stated for games
-`rpmGame2 pre A post` on byte states (`Common.KState`), with the hash returning 32 bytes
-(`Common.DigestBytes`). `cmap` reads a cache of its byte oracles on lanes.
+`LeanPcs.Common`'s two-oracle transfer (`LeanPcs.Common.transfer2_pow508`) is stated for games
+`rpmGame2 pre A post` on byte states (`LeanPcs.Common.KState`), with the hash returning 32 bytes
+(`LeanPcs.Common.DigestBytes`). `cmap` reads a cache of its byte oracles on lanes.
 -/
 
 section
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Field
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Common
+open Spec.Verifier
 open OracleComp OracleSpec
 
 /-- The two random oracles of `LeanPcs.Common`, on bytes: the hash and the permutation calls. -/
@@ -272,4 +272,4 @@ end
 
 end
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm

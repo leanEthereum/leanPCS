@@ -30,6 +30,9 @@ import LeanPcs.ToMathlib.Array
   `levelWord κ k R g` at every position.
 -/
 
+
+open Spec.Prover
+
 namespace LeanPcs.WhirProver.Enc
 
 open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol LeanPcs.Field

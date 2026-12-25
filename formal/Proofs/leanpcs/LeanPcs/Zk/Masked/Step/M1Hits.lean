@@ -24,6 +24,8 @@ The queries of each kind are cut at `N`, which loses none when the last log has 
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -33,10 +35,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
-open Rpm.Free (Trace)
+open Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## Logs -/

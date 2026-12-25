@@ -15,12 +15,11 @@ numbered step. The seed and the check that the proof is consumed are the compile
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Verifier
 
-open Spec.Field
-open LeanPcs.Semantics
-open LeanPcs.Protocol.Compile
-open LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak
+open Spec.LeanIsa
+open Spec.Verifier.Compile
 
 /-- The announced sizes, read and checked, and the layout they give: the layout and the WHIR rate
 exponent. -/
@@ -32,7 +31,8 @@ def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × Nat) := 
   let logInverseRate := kToNat ((announced.getLastD 0).limb 0)
   VerifierProgram.require (1 ≤ logInverseRate ∧ logInverseRate ≤ 4)
   let layout ← liftOption (buildLayout bytecode logMemory tableRows)
-  VerifierProgram.require (Spec.Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Spec.Whir.maxLogStack)
+  VerifierProgram.require (Spec.Verifier.Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤
+    Spec.Verifier.Whir.maxLogStack)
   return (layout, logInverseRate)
 
 /-- Step 2's out-of-domain sample, read right after the stack's root, which makes the opening
@@ -198,7 +198,7 @@ def verifyDeferred (bytecode : List K) (iv publicInput : Digest256) (claim : Byt
     (proof : Proof) : Bool :=
   Id.run (verifyDeferredWith (m := Id) keccakF1600 bytecode iv publicInput claim proof)
 
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier
 
 /-! ## The sizes a proof announces
 
@@ -206,9 +206,9 @@ The verifier's first step reads the announced sizes and nothing else (`readAnnou
 reads only absorb, so no hash or permutation is consulted for a value, and running it with every
 permutation answered by `default` gives the layout the proof announces. -/
 
-namespace LeanPcs.Protocol.Compile
+namespace Spec.Verifier.Compile
 
-open _root_.Spec.Field
+open _root_.Spec.Field Spec.Keccak
 
 /-- A run with every permutation answered by `default`, for the steps that only read scalars: what
 they read does not depend on the sponge. -/
@@ -216,15 +216,15 @@ def runPure {α : Type} (program : VerifierProgram α) (s : VerifierProgramState
     (α × VerifierProgramState) :=
   Id.run (run (m := Id) (fun _ ↦ default) program s)
 
-end LeanPcs.Protocol.Compile
+end Spec.Verifier.Compile
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Verifier
 
-open Spec.Field LeanPcs.Protocol.Compile
+open Spec.Field Spec.Keccak Spec.Verifier.Compile
 
 def announcedLayoutAndRate (bytecode : List K) (proof : Proof) : Option (Layout × Nat) :=
   (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, proof, [], {}⟩).map (·.1)
 
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier
 
 end

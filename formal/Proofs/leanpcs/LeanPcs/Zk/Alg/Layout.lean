@@ -26,9 +26,11 @@ the halves `h = 1` of the lanes with `u_0 = 0`.
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
+open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
 open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.ZkAlg
 
 variable {e : ℕ}
@@ -223,7 +225,7 @@ def laneAt (t : Vector K (2 ^ (e + 7))) (u : Fin 6 → Bool) (y : K) : K :=
 /-- **The rows by cells**: the row of level `0` at the position `π` holds, in reverse lane order,
 the `64` lanes at the point `K.ofBits π`, and zeros off the domain. -/
 theorem stackWordFast_eq_laneAt (he : e + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (e + 7))) (π : ℕ) :
-    LeanPcs.WhirProver.stackWordFast (e + 7) R t.toArray π =
+    Spec.Prover.stackWordFast (e + 7) R t.toArray π =
       ((List.range 64).map fun s ↦
         if π < 2 ^ (e + 1 + R) then laneAt t (fun b : Fin 6 ↦ s.testBit b) (K.ofBits π)
         else 0).reverse := by

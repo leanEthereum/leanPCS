@@ -13,11 +13,11 @@ of the inner stage `Ψ(v) = Σ_b g_b v^(2^b)`, sixteen challenges, `f` then `g` 
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Verifier
 
 open Spec.Field
-open LeanPcs.Semantics
-open LeanPcs.Protocol.Compile
+open Spec.LeanIsa
+open Spec.Verifier.Compile
 
 /-- `Φ`'s challenges come in two rows of this many, `f_p` then `g_b`. -/
 def ringMapWidth : Nat := 8
@@ -60,6 +60,6 @@ def ringSwitch (point s : List E) : VerifierProgram (E × (List E → E)) := do
   let target := ringTarget s f g
   return (target, fun rPrime ↦ ringWeight point rPrime coefficients)
 
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier
 
 end

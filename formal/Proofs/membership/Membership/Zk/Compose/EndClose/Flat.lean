@@ -24,14 +24,17 @@ a continuation:
 
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
+  Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LSpec LazyCommitted lazyImpl plainBase runRom runS_bind)
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 

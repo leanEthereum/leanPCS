@@ -17,7 +17,7 @@ challenges (`length_fixedChallenges`).
 
 namespace Pi1.Flock.Uni
 
-open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field LeanPcs.Semantics Finset Polynomial
+open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field Spec.LeanIsa Finset Polynomial
 open LeanPcs.Protocol (Column)
 
 /-- There are `7` fixed challenges. -/

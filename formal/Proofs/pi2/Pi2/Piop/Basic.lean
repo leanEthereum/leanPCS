@@ -22,7 +22,7 @@ The PIOP's polynomials live over `E` (`Spec.Field.E`, `Spec.Field`), a field of 
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 LeanPcs.Field
+open Spec.Field Spec.Pi2 LeanPcs.Common
 open QuotientSecurity (CantorBasis)
 
 local notation "sq" => QuotientSecurity.sq

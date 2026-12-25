@@ -21,17 +21,19 @@ its parts, so the chain is the prover's and the reduction reads back what the pr
 
 namespace Pi2.Complete.Alg
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
 
 /-- A commitment takes `64` bytes. -/
-theorem comBytes_length (c : LeanPcs.Commitment) : (comBytes c).length = 64 := by
+theorem comBytes_length (c : Spec.LeanPcs.Commitment) : (comBytes c).length = 64 := by
   simp [comBytes, Pi1.Bytes.length_scalarBytes, LeanPcs.digestBytes_length]
 
 /-- The verifier's view of the honest stream before `t`: the claim hashes, `W`'s and `Q`'s commitments, `α, γ, t`. -/
-def honestHead (statement reads : Bytes) (wc qc : LeanPcs.Commitment) (α γ t : E) : Head :=
+def honestHead (statement reads : Bytes) (wc qc : Spec.LeanPcs.Commitment) (α γ t : E) : Head :=
   Pi2.Sound.headOf (statementWords statement) (slice reads 0 40) (slice reads 40 80) (slice reads 80 120)
-    ((LeanPcs.digestBytes wc.root).take 16) ((LeanPcs.digestBytes wc.root).drop 16) (Pi1.scalarBytes wc.oodValue)
-    ((LeanPcs.digestBytes qc.root).take 16) ((LeanPcs.digestBytes qc.root).drop 16) (Pi1.scalarBytes qc.oodValue)
+    ((Spec.LeanPcs.digestBytes wc.root).take 16) ((Spec.LeanPcs.digestBytes wc.root).drop 16) (Pi1.scalarBytes
+      wc.oodValue)
+    ((Spec.LeanPcs.digestBytes qc.root).take 16) ((Spec.LeanPcs.digestBytes qc.root).drop 16) (Pi1.scalarBytes
+      qc.oodValue)
     α γ t
 
 /-- A slice starting at `A`'s length in `A ++ B` is a slice of `B`. -/
@@ -58,19 +60,20 @@ theorem chainWith_four (st s1 s2 s3 s4 : Bytes) :
         kg g (kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3) ++ s4)] := rfl
 
 /-- The stream's first chunks are the three reads and `W`'s root halves and answer. -/
-theorem chunks_head (R Q T : Bytes) (c : LeanPcs.Commitment) (hR : R.length = 120) :
+theorem chunks_head (R Q T : Bytes) (c : Spec.LeanPcs.Commitment) (hR : R.length = 120) :
     chunks (R ++ (comBytes c ++ (Q ++ T))) 0 [40, 40, 40, 16, 24, 24] =
-      [slice R 0 40, slice R 40 80, slice R 80 120, (LeanPcs.digestBytes c.root).take 16,
-        (LeanPcs.digestBytes c.root).drop 16, Pi1.scalarBytes c.oodValue] := by
+      [slice R 0 40, slice R 40 80, slice R 80 120, (Spec.LeanPcs.digestBytes c.root).take 16,
+        (Spec.LeanPcs.digestBytes c.root).drop 16, Pi1.scalarBytes c.oodValue] := by
   have hD := LeanPcs.digestBytes_length c.root
   have hO := Pi1.Bytes.length_scalarBytes c.oodValue
   simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hD, hO, List.take_of_length_le,
     List.drop_of_length_le]
 
 /-- The chunks at byte `184` are `Q`'s root halves and answer. -/
-theorem chunks_mid (R W T : Bytes) (c : LeanPcs.Commitment) (hR : R.length = 120) (hW : W.length = 64) :
+theorem chunks_mid (R W T : Bytes) (c : Spec.LeanPcs.Commitment) (hR : R.length = 120) (hW : W.length = 64) :
     chunks (R ++ (W ++ (comBytes c ++ T))) 184 [16, 24, 24] =
-      [(LeanPcs.digestBytes c.root).take 16, (LeanPcs.digestBytes c.root).drop 16, Pi1.scalarBytes c.oodValue] := by
+      [(Spec.LeanPcs.digestBytes c.root).take 16, (Spec.LeanPcs.digestBytes c.root).drop 16, Pi1.scalarBytes
+        c.oodValue] := by
   have hD := LeanPcs.digestBytes_length c.root
   have hO := Pi1.Bytes.length_scalarBytes c.oodValue
   simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hW, hD, hO, List.drop_of_length_le]
@@ -86,7 +89,7 @@ theorem chunks_tail (R W Q : Bytes) (hR : R.length = 120) (hW : W.length = 64) (
 /-- **The verifier off any four states on the honest stream** (D8t): refused exactly when `valuesAll` is zero at
 the states' challenges. -/
 theorem verifyCore_values_honest (spec : VerifierSpec) (publicInput reads : Bytes) (hreads : reads.length = 120)
-    (wc qc : LeanPcs.Commitment) (x : FoldInputs) (hx : (foldValues x).length = 8) (s1 s2 s3 s4 : Bytes) :
+    (wc qc : Spec.LeanPcs.Commitment) (x : FoldInputs) (hx : (foldValues x).length = 8) (s1 s2 s3 s4 : Bytes) :
     verifyCore .values spec (statementWords publicInput) (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x)
         [s1, s2, s3, s4] =
       let head := honestHead publicInput reads wc qc (Pi1.challengeOf s1) (Pi1.challengeOf s2) (Pi1.challengeOf s3)
@@ -114,7 +117,7 @@ theorem verifyCore_values_honest (spec : VerifierSpec) (publicInput reads : Byte
 /-- **The verifier on the honest stream**: the chain of the prover's states, the reads back, one check. -/
 theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])
     (hf : inst.spec.fold = .values) (hl : inst.spec.logRow = 3) (claim reads : Bytes) (hreads : reads.length = 120)
-    (wc qc : LeanPcs.Commitment)
+    (wc qc : Spec.LeanPcs.Commitment)
     (x : FoldInputs) (hx : (foldValues x).length = 8) :
     Id.run (inst.verifyWith (pg g) claim (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x)) =
       match publicInputOf claim with
@@ -144,7 +147,7 @@ theorem take_drop_40 (D : Bytes) (hD : D.length = 40) : D.take 16 ++ (D.drop 16)
 
 /-- **What the reduction draws up to `t` on the honest stream**: the chain of the prover's states. -/
 theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash]) (claim reads : Bytes)
-    (hreads : reads.length = 120) (wc qc : LeanPcs.Commitment) (T : Bytes) (publicInput : Bytes)
+    (hreads : reads.length = 120) (wc qc : Spec.LeanPcs.Commitment) (T : Bytes) (publicInput : Bytes)
     (hp : publicInputOf claim = some publicInput) :
     headOf (pg g) inst claim (reads ++ comBytes wc ++ comBytes qc ++ T) =
       let st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))

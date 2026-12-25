@@ -28,9 +28,11 @@ verifier whose Merkle trees and seed are hashed by one hash with digests of `w` 
 
 @[expose] public section
 
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- A digest of `w` 64-bit words: `Digest256` at `w = 4`. -/
 abbrev Digest (w : ℕ) : Type := Vector UInt64 w
@@ -163,14 +165,50 @@ structure RunState (w : ℕ) where
   proof : Bytes
   roots : List (Digest w × ℕ × ℕ × ℕ)
 
+end LeanPcs.Protocol.Compile
+end
+
+namespace Spec.Verifier.Compile
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+
 /-- A stock opening as an opening of the tree at any width. -/
 def Opening.wide (o : Opening) : Merkle.Opening 4 := ⟨o.leafIndex, o.leaf, o.path⟩
 
+end
+end Spec.Verifier.Compile
+
+@[expose] public section
+namespace LeanPcs.Protocol.Compile
+
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+
 /-- An opening of the tree of four-word digests as a stock opening. -/
-def Merkle.Opening.stock (o : Merkle.Opening 4) : Compile.Opening :=
+def Merkle.Opening.stock (o : Merkle.Opening 4) : Spec.Verifier.Compile.Opening :=
   ⟨o.leafIndex, o.leaf, o.path⟩
 
+end LeanPcs.Protocol.Compile
+end
+
+namespace Spec.Verifier.Compile
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+
 @[simp] theorem Opening.stock_wide (o : Opening) : o.wide.stock = o := rfl
+
+end
+end Spec.Verifier.Compile
+
+@[expose] public section
+namespace LeanPcs.Protocol.Compile
+
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
 
 @[simp] theorem Merkle.Opening.wide_stock (o : Merkle.Opening 4) : o.stock.wide = o := rfl
 

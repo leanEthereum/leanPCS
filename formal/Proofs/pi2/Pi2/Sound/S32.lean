@@ -19,7 +19,7 @@ public import Pi2.Piop.SumPlan
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Protocol.Verifier LeanPcs.Field
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop Spec.Verifier LeanPcs.Protocol.Verifier LeanPcs.Field
 
 variable (inst : Instance)
 

@@ -6,8 +6,8 @@ public import Membership.Zk.W.M2
 # `W`'s pruned layout is a masked layout with leanPCS's facts (Lemma 3′)
 
 `wZkLayout`: `W`'s layout (`Spec.Membership.wTable`, `docs/membership.md` §6.4) as a `ZkLayout`:
-the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`LeanPcs.Zk.table`,
-`LeanPcs.Zk.point`), its masks pruned to the words `W` masks (`pruneW`). Its points hide the data in
+the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`Spec.LeanPcs.Zk.table`,
+`Spec.LeanPcs.Zk.point`), its masks pruned to the words `W` masks (`pruneW`). Its points hide the data in
 `W`'s sense (`wHides`), its good challenges are leanPCS's at such points, and its bounds leanPCS's.
 
 * `w_facts`, `w_m2`, `w_rare`: the facts of the proof (`ZkLayoutFacts`, `ZkLayoutM2`,
@@ -21,14 +21,14 @@ the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`Le
 
 namespace Membership.Zk.W
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open LeanPcs Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked
 open LeanPcs.Zk (Level0Coins addWords evalWords otherRows)
 open OracleComp OracleSpec
 open scoped ENNReal
 
 /-- **`W`'s pruned layout as a masked layout**: the shape `2^24` data words at leanPCS's rate;
-the table `LeanPcs.Zk.table` of the data and `W`'s pruned masks; leanPCS's point; the points that
+the table `Spec.LeanPcs.Zk.table` of the data and `W`'s pruned masks; leanPCS's point; the points that
 hide the data in `W`'s sense; the good challenges leanPCS's at such points, with leanPCS's bounds. -/
 @[instance_reducible]
 noncomputable def wZkLayout : ZkLayout where
@@ -38,12 +38,12 @@ noncomputable def wZkLayout : ZkLayout where
     obtain ⟨rfl, rfl⟩ := h
     decide
   dataLen n := 2 ^ n
-  table data masks := LeanPcs.Zk.table data (pruneW masks)
+  table data masks := Spec.LeanPcs.Zk.table data (pruneW masks)
   table_add data data' masks masks' := by
     rw [show pruneW (addWords masks masks') = LeanPcs.Zk.addWords (pruneW masks) (pruneW masks')
       from pruneW_add masks masks']
     exact LeanPcs.Zk.table_add data data' (pruneW masks) (pruneW masks')
-  point := LeanPcs.Zk.point
+  point := Spec.LeanPcs.Zk.point
   hides := wHides
   value data p := evalWords data p.toList
   rowBlock := wBlock
@@ -76,11 +76,11 @@ theorem w_facts : ZkLayoutFacts where
     have hzK : ∀ x ∈ z, inK x = false := fun x hx ↦ by
       simpa using List.all_eq_true.mp hall x hx
     obtain ⟨masks, hmasks⟩ := exists_masks_oodValue_W (e := 19) (by decide) z hlen hzK
-      (LeanPcs.Zk.evalWords (LeanPcs.Zk.table data (Vector.replicate _ 0)) z)
-    have h : LeanPcs.Zk.evalWords (LeanPcs.Zk.table (Vector.replicate _ 0) (pruneW masks)) z =
-        LeanPcs.Zk.evalWords (LeanPcs.Zk.table data (Vector.replicate _ 0)) z := hmasks
+      (LeanPcs.Zk.evalWords (Spec.LeanPcs.Zk.table data (Vector.replicate _ 0)) z)
+    have h : LeanPcs.Zk.evalWords (Spec.LeanPcs.Zk.table (Vector.replicate _ 0) (pruneW masks)) z =
+        LeanPcs.Zk.evalWords (Spec.LeanPcs.Zk.table data (Vector.replicate _ 0)) z := hmasks
     refine ⟨masks, ?_⟩
-    show LeanPcs.Zk.evalWords (LeanPcs.Zk.table data (pruneW masks)) z = 0
+    show LeanPcs.Zk.evalWords (Spec.LeanPcs.Zk.table data (pruneW masks)) z = 0
     rw [LeanPcs.Zk.table_eq_add, LeanPcs.Zk.evalWords_add, h, CharTwo.add_self_eq_zero]
   cancel {n logInvRate} hv p z coins hgood data hdata := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
@@ -189,7 +189,7 @@ theorem idealDraws_point {n : Nat} {choose : List E → Vector E n × E}
 theorem w_rare : ZkLayoutRare where
   notGoodStop_le {n logInvRate} hv choose hchoose queries hqueries := by
     have hn := (valid_eq hv).1
-    have hchoose' : ∀ z, LeanPcs.Zk.hides (choose z).1 = true := fun z ↦
+    have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides (choose z).1 = true := fun z ↦
       hides_of_wHides (by omega) (hchoose z)
     rw [w_goodError_eq]
     refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws choose queries) _ _
@@ -202,7 +202,7 @@ theorem w_rare : ZkLayoutRare where
     exact ⟨c, hs, fun h' ↦ hg ((goodStop_iff' hp).mpr h')⟩
   leafOpen_le {n logInvRate} hv choose hchoose queries hqueries := by
     have hn := (valid_eq hv).1
-    have hchoose' : ∀ z, LeanPcs.Zk.hides (choose z).1 = true := fun z ↦
+    have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides (choose z).1 = true := fun z ↦
       hides_of_wHides (by omega) (hchoose z)
     rw [w_goodError_eq, w_leafError_eq]
     refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws choose queries) _ _

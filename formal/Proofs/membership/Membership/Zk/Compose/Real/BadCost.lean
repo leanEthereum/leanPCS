@@ -21,16 +21,18 @@ out-of-domain points of `W`'s and `T`'s roots (`oodBad`) and the verifier's runs
 
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose
 
 open Security.Membership (proofCalls)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain openCost)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always cost_bind_le cost_bind_always_le
   cost_bind0 queryCostWithin_bind)
 
@@ -45,9 +47,9 @@ section Pieces
 attribute [local instance] leanPcsLayout
 
 /-- The model's SHAKE256-320. -/
-abbrev shakeR : List UInt8 → Rpm.Comp Digest320 := LeanPcs.shake256_320With Rpm.queryPermutation
+abbrev shakeR : List UInt8 → Rpm.Comp Digest320 := Spec.LeanPcs.shake256_320With Rpm.queryPermutation
 
-theorem commitHR_cost (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem commitHR_cost (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     (LeanPcs.Prover.commitH shakeR Rpm.queryPermutation shape words).QueryCostAtMost Rpm.permutationCallCost
       (commitCost shape) := by
   rw [Rpm.queryCostAtMost_permutationCallCost_iff,
@@ -55,7 +57,8 @@ theorem commitHR_cost (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
       (fun x f ↦ Rpm.toOracleComp_bind x f)]
   exact Calls.commitH_cost' PcsUse.hashCost_toOracleComp shape words
 
-theorem proveHR_cost {shape : LeanPcs.Shape} (hv : shape.Valid) (c : Prover.Committed shape) (z : Vector E shape.n) :
+theorem proveHR_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Prover.Committed shape) (z : Vector E shape.n)
+    :
     (LeanPcs.Prover.proveH shakeR Rpm.queryPermutation c z grindTries).QueryCostAtMost Rpm.permutationCallCost
       (openCost grindTries shape) := by
   rw [Rpm.queryCostAtMost_permutationCallCost_iff,
@@ -63,7 +66,7 @@ theorem proveHR_cost {shape : LeanPcs.Shape} (hv : shape.Valid) (c : Prover.Comm
       (fun x f ↦ Rpm.toOracleComp_bind x f)]
   exact Calls.proveH_cost' PcsUse.hashCost_toOracleComp hv c z _
 
-theorem oodBadR_cost {shape : LeanPcs.Shape} (c : Prover.Committed shape) :
+theorem oodBadR_cost {shape : Spec.LeanPcs.Shape} (c : Prover.Committed shape) :
     (oodBad Rpm.queryPermutation c).QueryCostAtMost Rpm.permutationCallCost shape.n := by
   unfold oodBad
   rw [← Nat.add_zero shape.n]
@@ -73,7 +76,7 @@ theorem oodBadR_cost {shape : LeanPcs.Shape} (c : Prover.Committed shape) :
       (fun x f ↦ Rpm.toOracleComp_bind x f)]
   exact LeanPcs.Zk.Calls.oodPointWith_cost PcsUse.hashCost_toOracleComp _ _
 
-theorem openBadR_cost {shape : LeanPcs.Shape} (hv : shape.Valid) {k : Nat} (c : Prover.Committed shape)
+theorem openBadR_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {k : Nat} (c : Prover.Committed shape)
     (point : Vector E shape.n) (dataPoint : Vector E k) (proof : Spec.Bytes) :
     (openBad shakeR Rpm.queryPermutation c point dataPoint proof).QueryCostAtMost Rpm.permutationCallCost
       (foldsCost shape) := by
@@ -129,11 +132,11 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
     (cells : Array K) :
     (proveCellsHFAt shakeR Rpm.queryPermutation Security.Membership.uniformDraw index.vars index st
       cells).QueryCostAtMost Rpm.permutationCallCost (reportBudget index.vars) := by
-  have hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by rw [hv]; decide
-  have hv2 : (⟨index.vars + 2, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by rw [hv]; decide
-  have hv4 : (⟨index.vars + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by rw [hv]; decide
-  have hb2 : LeanPcs.VCalls.blocks 176 = 2 := by decide
-  have hb1 : LeanPcs.VCalls.blocks 128 = 1 := by decide
+  have hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
+  have hv2 : (⟨index.vars + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
+  have hv4 : (⟨index.vars + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
+  have hb2 : LeanPcs.Sound.Calls.blocks 176 = 2 := by decide
+  have hb1 : LeanPcs.Sound.Calls.blocks 128 = 1 := by decide
   unfold proveCellsHFAt proveCellsHFG openingsHFG reportBudget
   refine cost_bind_le (commitHR_cost _ _) (fun ic ↦ ?_) (by omega)
   rcases ic with _ | ic
@@ -191,9 +194,9 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
 
 /-- The budget at the deployed index's `2^24` words: about `2^32.37`. -/
 theorem reportBudget_le : reportBudget 24 ≤ proofCalls := by
-  have e0 : (⟨24, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = ⟨24, 1⟩ := rfl
-  have e2 : (⟨24 + 2, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = ⟨26, 1⟩ := rfl
-  have e4 : (⟨24 + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = ⟨28, 1⟩ := rfl
+  have e0 : (⟨24, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = ⟨24, 1⟩ := rfl
+  have e2 : (⟨24 + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = ⟨26, 1⟩ := rfl
+  have e4 : (⟨24 + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = ⟨28, 1⟩ := rfl
   have := Calls.commitCost_24
   have := Calls.commitCost_26
   have := Calls.commitCost_28

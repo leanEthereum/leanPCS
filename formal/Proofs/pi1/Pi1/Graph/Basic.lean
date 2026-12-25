@@ -23,7 +23,7 @@ To relate them, the recorder's run is read at the values its nodes take on a str
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- An `if` on a true condition is its first branch. -/
 theorem ite_pos {α : Sort _} {c : Prop} [Decidable c] (h : c) {a b : α} : (if c then a else b) = a := by

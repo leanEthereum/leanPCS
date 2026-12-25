@@ -30,9 +30,10 @@ Worst-case counts of the permutation calls, over the two calls of the random-ora
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (Script)
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+  LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier
+open Spec.Prover (Script)
 open OracleComp OracleSpec
 
 /-! ## The verifier's program -/
@@ -42,13 +43,13 @@ commitments of height at most `36` and rows of at most `96` words. -/
 theorem costLE_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Level}
     (hl : ladder shape.n shape.logInvRate = some levels) (point : List E) (value : E)
     (ood : List E) (oodValue : E) :
-    RCostLE 96 36 (verifyWhir levels shape.n point value ood oodValue) (2 ^ 20) := by
+    RCostLE 96 36 (Spec.LeanPcs.verifyWhir levels shape.n point value ood oodValue) (2 ^ 20) := by
   have hc := pcsCheck_of_valid hs
   unfold pcsCheck at hc
   rw [hl] at hc
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨hH, hD⟩, hcost⟩ := hc
-  unfold LeanPcs.verifyWhir
+  unfold Spec.LeanPcs.verifyWhir
   refine RCosts.seq (a := 4) (RCosts.ofCosts (by norm_num) VerifierProgram.Costs.sampleE)
     (fun _ _ ↦ ?_)
     (by omega)
@@ -194,9 +195,9 @@ theorem qc_commit (shape : Shape) (words : Vector K (2 ^ shape.n)) :
       rw [hf, hr, hlb]
       omega
     have hT := calls_buildTree (levelHeight shape.n first.whir) 64
-      (LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate words.toArray) (by
+      (Spec.Prover.stackWordFast shape.n shape.logInvRate words.toArray) (by
         intro x
-        simp [LeanPcs.WhirProver.stackWordFast, LeanPcs.WhirProver.stackWordFast.stackWordOf])
+        simp [Spec.Prover.stackWordFast, Spec.Prover.stackWordFast.stackWordOf])
     have hp : 2 ^ levelHeight shape.n first.whir ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hh
     have hn : shape.n ≤ 32 := hv.2.1
     refine Calls.mono (N := (2 ^ levelHeight shape.n first.whir * (8 * 64 / 136 + 1) +

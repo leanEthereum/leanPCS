@@ -15,11 +15,13 @@ port) and completeness (`gen`, `holds_gen`, `in_gen`). Its inhabitant is `Keccak
 
 @[expose] public section
 
+open Lv42.Parameters
+
 namespace KeccakVm
 
-open Spec.Field
-open LeanPcs.Protocol LeanPcs.Semantics Lv42.Protocol CompPoly CPoly
-open Lv42.Parameters (Flock.kSkip)
+open Spec.Field Spec.Keccak
+open LeanPcs.Protocol Spec.LeanIsa Lv42.Protocol CompPoly CPoly
+open Lv42.Parameters.Flock (kSkip)
 
 /-! ## The Keccak-f block -/
 

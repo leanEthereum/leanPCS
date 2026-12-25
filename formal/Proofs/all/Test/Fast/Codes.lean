@@ -6,7 +6,8 @@ public import Test.Fast.Packed
 /-!
 # leanPCS's commitment on packed codewords
 
-`LeanPcs.Prover.commit` encodes the stack's 64 lanes (`stackCodes`, the additive NTT) and keeps the codewords in its
+`Spec.LeanPcs.Prover.commit` encodes the stack's 64 lanes (`stackCodes`, the additive NTT) and keeps the codewords in
+its
 tree's word: `2^(n−6+R)` words a lane, boxed. Here the transform runs on packed words (`nttStageP`, a stage's two
 tables written by `fillW`), and the codewords stay packed (`stackWordP`): each read is the statement's
 (`kAt_nttStageP`, `kAt_stackCodesP`), so the word is the statement's (`stackWordP_eq`).
@@ -14,8 +15,8 @@ tables written by `fillW`), and the codewords stay packed (`stackWordP`): each r
 
 namespace Test.Fast
 
-open Spec.Field LeanPcs.WhirProver LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs
+open Spec.Field Spec.Keccak Spec.Prover Spec.LeanIsa Spec.Verifier
+open Spec.Verifier.Compile Spec.LeanPcs
 
 @[expose] public section
 
@@ -127,17 +128,17 @@ theorem stackWordP_eq (μ R : Nat) (stack : Array K) :
     ((List.range 64).map fun u ↦ ((stackCodes μ R stack).getD u #[]).getD p 0).reverse
   rw [List.map_congr_left (fun u hu ↦ kAt_stackCodesP μ R stack u (List.mem_range.mp hu) p)]
 
-/-- `LeanPcs.Prover.commit` on packed codewords (`stackWordP`). -/
-def commitP {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : LeanPcs.Shape)
-    (words : Vector K (2 ^ shape.n)) : M (Option (LeanPcs.Prover.Committed shape)) := do
+/-- `Spec.LeanPcs.Prover.commit` on packed codewords (`stackWordP`). -/
+def commitP {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : Spec.LeanPcs.Shape)
+    (words : Vector K (2 ^ shape.n)) : M (Option (Spec.LeanPcs.Prover.Committed shape)) := do
   let some (first :: _) := ladder shape.n shape.logInvRate | pure none
   let codes := stackCodesP shape.n shape.logInvRate (packK words.toArray)
-  let tree ← LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir) (stackWordP codes)
+  let tree ← Spec.LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir) (stackWordP codes)
   let oodPoint ← oodPointWith π shape tree.root
   let oodValue := mleK2 words.toArray oodPoint
   return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
 
-@[csimp] theorem commit_eqP : @LeanPcs.Prover.commit = @commitP := by
+@[csimp] theorem commit_eqP : @Spec.LeanPcs.Prover.commit = @commitP := by
   rw [commit_eq]
   funext M _ π shape words
   simp only [commitPar, commitP, stackWordP_eq, mleK2_eq]

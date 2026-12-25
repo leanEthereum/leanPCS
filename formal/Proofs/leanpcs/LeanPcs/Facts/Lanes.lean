@@ -7,7 +7,7 @@
 
 module
 
-import LeanPcs.Common.Lanes
+import LeanPcs.Protocol.Rpm.Lanes
 public import Spec.Keccak
 public import Mathlib.Tactic.ToAdditive
 
@@ -18,11 +18,14 @@ Lane `i` of bytes is lane `0` of the bytes from `8 i` (`littleEndianLane_eq_drop
 of a word's bytes is the word (`littleEndianLane_wordBytes_append`).
 -/
 
-namespace LeanPcs.Protocol.KeccakHash
+
+open Spec.Keccak
+
+namespace LeanPcs.Facts
 
 public section
 
-open LeanPcs.RpmVcv
+open LeanPcs.Protocol.Rpm
 
 theorem littleEndianLane_eq_drop (bs : List UInt8) (i : ℕ) :
     littleEndianLane bs i = littleEndianLane (bs.drop (8 * i)) 0 := by
@@ -34,4 +37,4 @@ theorem littleEndianLane_wordBytes_append (w : UInt64) (rest : List UInt8) :
 
 end
 
-end LeanPcs.Protocol.KeccakHash
+end LeanPcs.Facts

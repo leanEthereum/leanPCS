@@ -30,8 +30,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -40,7 +40,7 @@ open scoped ENNReal
 /-- The state Keccak-256 calls `π` at to absorb a block into a state (`absorbBlockWith`). -/
 def absorbInput (state : KeccakState) (block : Bytes) : KeccakState :=
   Vector.ofFn fun i : Fin 25 ↦
-    if i.val < 17 then Keccak.lane state i ^^^ littleEndianLane block i else Keccak.lane state i
+    if i.val < 17 then F1600.lane state i ^^^ littleEndianLane block i else F1600.lane state i
 
 /-- **Absorbing keeps the capacity.** -/
 theorem absorbInput_cap (state : KeccakState) (block : Bytes) :
@@ -296,18 +296,18 @@ theorem alpha_chal_le {s : RomSim} {c : RomCache} (hok : SimOk s c) (lbl : Bytes
     (Bad : E → Prop) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (oodCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let w ← runS (Spec.Membership.Chain.initWith lazyOps.perm lbl >>= fun ch ↦
-        (ch.absorbAll [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
-          (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v]).sampleWith lazyOps.perm) s c}[
+        (ch.absorbAll [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1,
+          (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2, v]).sampleWith lazyOps.perm) s c}[
         Bad w.1.1.1] ≤
       ((lbl.length / rate + 1 : ℕ) : ℝ≥0∞) * (((s.edges.length + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) + δ := by
   simp only [Spec.Membership.Chain.initWith, keccak256With, bind_assoc, pure_bind]
   rw [runS_bind]
   refine (prEvent_bind_le_prEvent_add _ _ (fun w ↦ ¬ ReadyF w.1.2 w.2 (alphaFamily root)) _ (ε := δ)
     fun w hw ↦ ?_).trans (add_le_add (absorb_readyF_pre (alphaFamily_cap root) hok hready _ _ _ hpre) le_rfl)
-  have hst : (KeccakHash.digestBytes #v[Keccak.lane w.1.1 0, Keccak.lane w.1.1 1, Keccak.lane w.1.1 2,
-      Keccak.lane w.1.1 3]).length = 32 := KeccakHash.digestBytes_length _
-  have hr : ReadyF w.1.2 w.2 (chalFamily (KeccakHash.digestBytes #v[Keccak.lane w.1.1 0, Keccak.lane w.1.1 1,
-      Keccak.lane w.1.1 2, Keccak.lane w.1.1 3]) root) := fun x ⟨u, hx⟩ ↦ (not_not.mp hw) x ⟨_, hst, u, hx⟩
+  have hst : (Spec.Keccak.digestBytes #v[F1600.lane w.1.1 0, F1600.lane w.1.1 1, F1600.lane w.1.1 2,
+      F1600.lane w.1.1 3]).length = 32 := KeccakHash.digestBytes_length _
+  have hr : ReadyF w.1.2 w.2 (chalFamily (Spec.Keccak.digestBytes #v[F1600.lane w.1.1 0, F1600.lane w.1.1 1,
+      F1600.lane w.1.1 2, F1600.lane w.1.1 3]) root) := fun x ⟨u, hx⟩ ↦ (not_not.mp hw) x ⟨_, hst, u, hx⟩
   rw [prEvent_chal_le hst root v hr Bad]
   exact hB
 

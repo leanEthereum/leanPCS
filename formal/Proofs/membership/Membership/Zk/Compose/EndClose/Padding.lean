@@ -28,7 +28,8 @@ padding words are drawn just before (`padD`), uniform on the lists of `paddingCo
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
+  Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec RomCache RomSim chain lazyImpl plainBase runRom runS runS_bind)
 open Membership.Zk.W (wZkLayout)
@@ -104,7 +105,7 @@ theorem pr_padD_eq (l : List K) :
     Pr{let y ← padD}[y = l] = if l ∈ Set.range padList then (Fintype.card PadT : ℝ≥0∞)⁻¹ else 0 := by
   classical
   have hU := LeanPcs.Zk.draws_zUniformOn LeanPcs.Zk.uniformWord_zUniformOn paddingCount
-  rw [padD, Rpm.prEvent_toProbComp, hU.2.2 l, ← range_padList]
+  rw [padD, Security.Rpm.prEvent_toProbComp, hU.2.2 l, ← range_padList]
   split_ifs with h
   · rw [Set.ncard_range_of_injective padList_injective, Nat.card_eq_fintype_card, Rat.cast_div, Rat.cast_one,
       Rat.cast_natCast, ENNReal.ofReal_div_of_pos (by exact_mod_cast Fintype.card_pos), ENNReal.ofReal_one,

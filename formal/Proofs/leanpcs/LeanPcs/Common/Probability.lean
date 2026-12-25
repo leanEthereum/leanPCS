@@ -1,6 +1,6 @@
 module
 
-public import Security.Probability
+public import Security.Rpm
 public import LeanPcs.Common.Sponge
 public import LeanPcs.Common.MonadMorphism
 public import VCVio.EvalDist.EvalDistEq
@@ -9,10 +9,10 @@ public import VCVio.EvalDist.EvalDistEq
 # The statement's probabilities are VCVio's
 
 `Security/Probability.lean` states the model in Lean alone: computations as trees of queries
-(`Rpm.Free`), the lazily sampled permutation (`Rpm.lazyPermutation`), and the probability of an
-event in `Rat` (`Rpm.Pr`). This module carries them to VCVio's, once for every computation:
+(`Security.Rpm.Free`), the lazily sampled permutation (`Security.Rpm.lazyPermutation`), and the probability of an
+event in `Rat` (`Security.Rpm.Pr`). This module carries them to VCVio's, once for every computation:
 
-* `Rpm.Free` is a lawful monad, and `interp` a monad morphism that commutes with any other
+* `Security.Rpm.Free` is a lawful monad, and `interp` a monad morphism that commutes with any other
   (`Free.map_interp`);
 * a coin computation read as VCVio's (`Coins.toProbComp`) gives each event the statement's
   probability (`prEvent_toProbComp`);
@@ -31,12 +31,14 @@ event in `Rat` (`Rpm.Pr`). This module carries them to VCVio's, once for every c
 
 @[expose] public section
 
-open OracleComp OracleSpec Common
+open LeanPcs
+
+open OracleComp OracleSpec LeanPcs.Common
 open scoped ENNReal
 
-namespace Rpm
+namespace Security.Rpm
 
-open LeanPcs.Semantics (KeccakState)
+open Spec.Keccak (KeccakState)
 
 -- `stateCount` is `2^1600` and `allStates` that many states: never evaluated.
 attribute [local irreducible] stateCount allStates
@@ -529,10 +531,10 @@ end Bound
 
 /-- **Keccak-256 over the model's `π`, read in VCVio, is Keccak-256 over VCVio's `π`.** -/
 @[simp] theorem toOracleComp_keccak256With (d : List UInt8) :
-    toOracleComp (LeanPcs.Protocol.KeccakHash.keccak256With Rpm.queryPermutation d) =
-      LeanPcs.Protocol.KeccakHash.keccak256With Common.queryPermutation d := by
-  rw [LeanPcs.Protocol.KeccakHash.keccak256With_natural (fun x ↦ toOracleComp x) toOracleComp_pure
+    toOracleComp (Spec.Keccak.keccak256With Rpm.queryPermutation d) =
+      Spec.Keccak.keccak256With Common.queryPermutation d := by
+  rw [LeanPcs.Common.keccak256With_natural (fun x ↦ toOracleComp x) toOracleComp_pure
     toOracleComp_bind]
   simp only [toOracleComp_queryPermutation]
 
-end Rpm
+end Security.Rpm

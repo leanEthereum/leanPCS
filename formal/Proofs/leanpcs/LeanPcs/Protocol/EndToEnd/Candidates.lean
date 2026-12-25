@@ -38,7 +38,7 @@ encodings of candidates).
 
 namespace LeanPcs.Protocol.EndToEnd
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Whir
+open Spec.Field Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Whir
 
 @[expose] public section
 

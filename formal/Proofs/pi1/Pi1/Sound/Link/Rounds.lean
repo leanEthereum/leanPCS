@@ -23,6 +23,8 @@ the setup, the adversary and the verifier, `capTerm Q' + chainBound L B n Q'`, `
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound.Link
 
 open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain Security.Pi1
@@ -61,14 +63,14 @@ structure Parts (deployment : Deployment) where
   /-- **The code link**: the reduction is the chain program, observationally. -/
   obs : ∀ pw, ObsEq (m := Rpm.Comp) (reduce deployment.shape pw) (runW (prog pw) layout)
   /-- Round `k`'s commitment's shape, if it has one. -/
-  shapes : ℕ → Option LeanPcs.Shape
+  shapes : ℕ → Option Spec.LeanPcs.Shape
   /-- The round-by-round PIOP. -/
   R : RbrPiop rounds Bytes Words
   /-- The decoding of `C1`'s words. -/
   decode : Decode
   /-- **The link**: an accepted run whose claims and setup are extracted and whose decoded witness is not valid is
   lost at the start and won at the end, with the words the extractor reads under its commitments. -/
-  link : ∀ (pi stream : Bytes) (setup : LeanPcs.Commitment) (log : Rpm.Log) (done : Done) (tl : List E),
+  link : ∀ (pi stream : Bytes) (setup : Spec.LeanPcs.Commitment) (log : Rpm.Log) (done : Done) (tl : List E),
     pi.length = 32 → done.length = rounds.length →
     (∀ k (hk : k < done.length), (done[k]).1 = parseRound layout k (rounds.getD k ⟨false, 0, 0⟩)
         ((chunksFrom layout 0 rounds stream).getD k []) ∧

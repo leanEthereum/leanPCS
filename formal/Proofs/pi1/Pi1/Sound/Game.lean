@@ -23,6 +23,8 @@ returns nothing on other lengths (`preC`, `Pr_capped`), so that its calls are bo
 
 @[expose] public section
 
+open Security
+
 open OracleComp OracleSpec
 
 namespace Pi1.Sound
@@ -41,54 +43,54 @@ export PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 variable (deployment : Deployment)
 
 /-- The setup, its calls not recorded. -/
-def setupC : Rpm.Comp (Option LeanPcs.Commitment) :=
-  (·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation (Spec.Pi1.setupShape deployment.shape)
+def setupC : Rpm.Comp (Option Spec.LeanPcs.Commitment) :=
+  (·.map (·.commitment)) <$> Spec.LeanPcs.Prover.commit Rpm.queryPermutation (Spec.Pi1.setupShape deployment.shape)
     (Spec.Pi1.setupWords deployment.program deployment.shape)
 
 /-- The adversary, given the setup's commitment (none: the default attempt). -/
-def adv (adversary : Adversary) : Option LeanPcs.Commitment → Rpm.Comp Attempt
+def adv (adversary : Adversary) : Option Spec.LeanPcs.Commitment → Rpm.Comp Attempt
   | some setup => adversary setup
   | none => pure default
 
 /-- **The setup, then the adversary.** -/
-def game (adversary : Adversary) : Rpm.Comp (Option LeanPcs.Commitment × Attempt) :=
+def game (adversary : Adversary) : Rpm.Comp (Option Spec.LeanPcs.Commitment × Attempt) :=
   setupC deployment >>= fun c ↦ (fun a ↦ (c, a)) <$> adv adversary c
 
 /-- **π1's verifier** at the setup's commitment (none: nothing). -/
-def preU (a : Option LeanPcs.Commitment × Attempt) : Rpm.Comp (Option (List Bytes)) :=
+def preU (a : Option Spec.LeanPcs.Commitment × Attempt) : Rpm.Comp (Option (List Bytes)) :=
   match a.1 with
   | some setup => Spec.Pi1.verifyWith Rpm.queryPermutation deployment.shape setup deployment.programIv
       a.2.publicInput a.2.stream
   | none => pure none
 
 /-- **π1's verifier on public inputs of 32 bytes** (nothing on others). -/
-def preC (a : Option LeanPcs.Commitment × Attempt) : Rpm.Comp (Option (List Bytes)) :=
+def preC (a : Option Spec.LeanPcs.Commitment × Attempt) : Rpm.Comp (Option (List Bytes)) :=
   if a.2.publicInput.length = 32 then preU deployment a else pure none
 
 /-- The openings are verified when the verifier returns claims. -/
-def gate (_ : Option LeanPcs.Commitment × Attempt) (b : Option (List Bytes)) : Bool := b.isSome
+def gate (_ : Option Spec.LeanPcs.Commitment × Attempt) (b : Option (List Bytes)) : Bool := b.isSome
 
 /-- The attempt's openings. -/
-def openingsOf (a : Option LeanPcs.Commitment × Attempt) : List (Bytes × Bytes) := a.2.openings
+def openingsOf (a : Option Spec.LeanPcs.Commitment × Attempt) : List (Bytes × Bytes) := a.2.openings
 
 /-- Nothing after the openings. -/
-def post (_ : Option LeanPcs.Commitment × Attempt) (_ : Option (List Bytes)) (_ : List Bool) : Rpm.Comp Unit :=
+def post (_ : Option Spec.LeanPcs.Commitment × Attempt) (_ : Option (List Bytes)) (_ : List Bool) : Rpm.Comp Unit :=
   pure ()
 
 /-- The verdict of `acceptsWith`: claims returned, the openings of exactly those, each well-formed, each accepted. -/
-def verdict (a : Option LeanPcs.Commitment × Attempt) : Option (List Bytes) → List Bool → Bool
+def verdict (a : Option Spec.LeanPcs.Commitment × Attempt) : Option (List Bytes) → List Bool → Bool
   | none, _ => false
   | some claims, verdicts =>
     a.2.openings.map Prod.fst == claims && claims.all Spec.Frame.wellFormed && verdicts.all id
 
 /-- The game's outcome. -/
-abbrev GOutcome : Type := PcsUse.OpeningOutcome (Option LeanPcs.Commitment × Attempt) (Option (List Bytes)) Unit
+abbrev GOutcome : Type := PcsUse.OpeningOutcome (Option Spec.LeanPcs.Commitment × Attempt) (Option (List Bytes)) Unit
 
 /-- `Security.Pi1`'s outcome of the game's. -/
 def toOutcome (z : GOutcome) : Outcome := ⟨z.value.2, z.log, verdict z.value z.checked z.verdicts⟩
 
 /-- **The game with openings**, with the verifier `pre`. -/
-def experimentO (pre : Option LeanPcs.Commitment × Attempt → Rpm.Comp (Option (List Bytes)))
+def experimentO (pre : Option Spec.LeanPcs.Commitment × Attempt → Rpm.Comp (Option (List Bytes)))
     (adversary : Adversary) : Rpm.Comp GOutcome :=
   PcsUse.openingExperiment (game deployment adversary) pre gate openingsOf post
 

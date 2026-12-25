@@ -1,12 +1,12 @@
 module
 
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 public import LeanPcs.Protocol.Whir.Sound.Spec
 
 /-!
 # The fold rounds of leanPCS, specified
 
-A level's fold rounds in leanPCS (`LeanPcs.foldRounds`) are WHIR's, a proof of work before each
+A level's fold rounds in leanPCS (`Spec.LeanPcs.foldRounds`) are WHIR's, a proof of work before each
 challenge `α`. Their doom is WHIR's (`LeanPcs.Protocol.Whir.Sound.RoundInv`, Annex B's
 `thm:rbr`), with two differences in the count of a round's bad challenges:
 
@@ -24,8 +24,8 @@ challenge `α`. Their doom is WHIR's (`LeanPcs.Protocol.Whir.Sound.RoundInv`, An
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound VerifierProgram Finset
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound Spec.Verifier.Compile.VerifierProgram Finset
 
 /-! ## The program -/
 

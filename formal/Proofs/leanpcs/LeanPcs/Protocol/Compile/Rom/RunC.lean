@@ -26,9 +26,12 @@ once the run is over, so it records each commitment with the empty word: its his
 * `Completion.skeletal_stock`: the stock completion reads no history.
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 open OracleComp OracleSpec
 
 @[expose] public section
@@ -57,7 +60,7 @@ def skel (h : List Ev) : List Ev := h.map skelEv
 
 @[simp] theorem skel_grind (bits : ℕ) : skel [Ev.grind bits] = [Ev.grind bits] := rfl
 
-@[simp] theorem skel_commit (height width : ℕ) (word : Word) :
+@[simp] theorem skel_commit (height width : ℕ) (word : Spec.Prover.Word) :
     skel [Ev.commit height width word] = [Ev.commit height width fun _ ↦ []] := rfl
 
 @[simp] theorem skel_query (rows : List (List K)) : skel [Ev.query rows] = [Ev.query rows] := rfl

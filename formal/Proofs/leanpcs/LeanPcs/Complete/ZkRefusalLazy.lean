@@ -26,6 +26,8 @@ gives.
 
 @[expose] public section
 
+open Security.LeanPcs Security
+
 namespace LeanPcs.Complete
 
 open scoped ENNReal

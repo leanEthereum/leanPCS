@@ -41,9 +41,10 @@ open LeanPcs.Zk.Calls
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow grindTries)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (Script grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 
 section Generic
@@ -155,7 +156,7 @@ theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
       · refine cost_bind (a := 32) (b := rest.length * (2 ^ 54 * 5 + 64))
           ((oodPointWith_cost hc _ _).mono (by
             have := hv.1.2.1
-            unfold LeanPcs.maxVariables at this
+            unfold Spec.LeanPcs.maxVariables at this
             exact this))
           (fun _ ↦ ?_) (by omega)
         split
@@ -190,7 +191,7 @@ namespace LeanPcs.Zk.Masked
 variable [ZkLayout]
 
 open LeanPcs.Zk.Masked.Calls
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
 end LeanPcs.Zk.Masked
 

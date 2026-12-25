@@ -28,7 +28,7 @@ D8t's claim on `W` (`witnessByValues`, its point `witnessPoint_eq`) is the fold 
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Field
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Field LeanPcs.Common
 
 local notation "sq" => QuotientSecurity.sq
 
@@ -109,7 +109,7 @@ theorem sum_cube_eq_sum_range {m : ℕ} (f : ℕ → E) :
 
 /-- **leanPCS's claim value is `mleAt`** of the words' table, at the point's coordinates. -/
 theorem multilinearEval_eq_mleAt {m : ℕ} (W : Vector K (2 ^ m)) (pt : List E) (hp : pt.length = m) :
-    LeanPcs.Protocol.Verifier.multilinearEval (W.toList.map ofK) pt =
+    Spec.Verifier.multilinearEval (W.toList.map ofK) pt =
       mleAt m (tableOf W.toList) (fun l ↦ pt.getD l 0) := by
   have hpt : pt = List.ofFn (fun i : Fin m ↦ pt.getD i 0) := by
     refine List.ext_getElem (by simp [hp]) fun i h1 h2 ↦ ?_
@@ -181,7 +181,7 @@ theorem witnessPoint_eq (a : Array E) (rho t : E) {m r : ℕ} (hr : r ≤ m) (hm
 /-- **D8t's claim on `W` is the fold of the true fold values at `ρ`.** -/
 theorem witness_claim_fold {m r : ℕ} (hr : r ≤ m) (hm : minLogStack ≤ m) (W : Vector K (2 ^ m)) (a : Array E)
     (rho t : E) :
-    LeanPcs.Protocol.Verifier.multilinearEval (W.toList.map ofK) (witnessByValues a rho (digits t m) r m).1 =
+    Spec.Verifier.multilinearEval (W.toList.map ofK) (witnessByValues a rho (digits t m) r m).1 =
       foldAt r (foldValues m r (tableOf W.toList) t) rho := by
   rw [multilinearEval_eq_mleAt W _ (by rw [witnessPoint_eq a rho t hr hm]; simp), witnessPoint_eq a rho t hr hm]
   have hsplit := mleAt_split r (tableOf W.toList)
@@ -236,7 +236,7 @@ theorem setupPoint_eq (t : E) {m : ℕ} (hm : minLogStack ≤ m) :
 
 /-- **The setup's claim is `σ(t)`.** -/
 theorem setup_claim_eval {m : ℕ} (hm : minLogStack ≤ m) (S : Vector K (2 ^ m)) (t : E) :
-    LeanPcs.Protocol.Verifier.multilinearEval (S.toList.map ofK) (padded ((digits t m).toList.take m) (stackVars m).2.2)
+    Spec.Verifier.multilinearEval (S.toList.map ofK) (padded ((digits t m).toList.take m) (stackVars m).2.2)
       = (mlePoly m (tableOf S.toList)).eval t := by
   rw [setupPoint_eq t hm, multilinearEval_eq_mleAt S _ (by simp), eval_mlePoly]
   refine mleAt_congr_x _ _ fun l hl ↦ ?_

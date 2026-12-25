@@ -16,7 +16,7 @@ Mathlib, so the names elaborate to the prover's own terms and the equations are 
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Keccak
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Keccak
 
 /-- The zerocheck's eq point at `n = 14 + κ` variables. -/
 def zcR (n : Nat) (c' : E) : List E := fixedChallenges ++ powSquares c' (n - nFixedChallenges)

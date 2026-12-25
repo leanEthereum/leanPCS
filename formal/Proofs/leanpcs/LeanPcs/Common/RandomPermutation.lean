@@ -28,7 +28,7 @@ open scoped ENNReal
 
 /-! ## The random permutation: `π` and `π⁻¹`, lazily sampled -/
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- A query to a permutation `π` of `S`: forward `π x` or inverse `π⁻¹ y`. -/
 inductive PermutationQuery (S : Type) where
@@ -93,7 +93,7 @@ def QueryCostAtMost {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type} (oa : 
 
 section
 
-open LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Keccak
 
 /-- **The oracles of the random-permutation model**: coins, `π` and `π⁻¹` on Keccak states, and
 nothing else. Every party hashes with Keccak-256 over `π` (`keccak256With queryPermutation`). -/
@@ -136,13 +136,13 @@ def loggedOracles :
 /-- **Keccak-256 over `π` commutes with a simulation.** -/
 theorem simulateQ_keccak256With {ι : Type} {spec : OracleSpec ι} {m : Type → Type} [Monad m]
     [LawfulMonad m] (impl : QueryImpl spec m)
-    (π : LeanPcs.Semantics.KeccakState → OracleComp spec LeanPcs.Semantics.KeccakState)
+    (π : Spec.Keccak.KeccakState → OracleComp spec Spec.Keccak.KeccakState)
     (d : List UInt8) :
-    simulateQ impl (LeanPcs.Protocol.KeccakHash.keccak256With π d) =
-      LeanPcs.Protocol.KeccakHash.keccak256With (fun x ↦ simulateQ impl (π x)) d :=
-  LeanPcs.Protocol.KeccakHash.keccak256With_natural (fun x ↦ simulateQ impl x)
+    simulateQ impl (Spec.Keccak.keccak256With π d) =
+      Spec.Keccak.keccak256With (fun x ↦ simulateQ impl (π x)) d :=
+  LeanPcs.Common.keccak256With_natural (fun x ↦ simulateQ impl x)
     (fun _ ↦ simulateQ_pure ..) (fun _ _ ↦ simulateQ_bind ..) π d
 
 end
 
-end Common
+end LeanPcs.Common

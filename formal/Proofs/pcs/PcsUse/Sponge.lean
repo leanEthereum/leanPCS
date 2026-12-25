@@ -9,7 +9,7 @@ public import PcsUse.Run
 `PcsUse.fresh_le` reads the hash answers a transcript holds (`answersOf`,
 `LeanPcs.pcsEvaluations`: the messages whose whole sponge path the transcript holds as a chain of
 fresh forward queries from the initial state). A hash computed inside the game over the model's `π`
-(`LeanPcs.pcsHashWith Rpm.queryPermutation x`, so Keccak-256 and SHAKE256-320) puts its sponge run
+(`LeanPcs.pcsHashWith Security.Rpm.queryPermutation x`, so Keccak-256 and SHAKE256-320) puts its sponge run
 in the transcript (`always_recorded_pcsHashWith`); the run is a chain of the replay, and its result
 the transcript's answer at `x` (`mem_pcsEvaluations_of_run`, `answersOf_of_run`), unless a fresh
 answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier edge's, or its query's
@@ -31,6 +31,8 @@ answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier 
 
 @[expose] public section
 
+open Security
+
 /- The enumerations of the digests must never be unfolded by unification. -/
 attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
@@ -39,8 +41,9 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
+open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
 open Security.Frame (recorded)
 
 /-! ## Capacity freshness -/
@@ -510,7 +513,7 @@ theorem always_recorded_pcsHashWith (x : Bytes) :
 /-- **Keccak-256 computed in a game over the model's `π` is a sponge run of its transcript**: the
 run of its input with the suffix byte `0x01`, its result the first 256 bits of the run's end. -/
 theorem always_recorded_keccak256With (x : Bytes) :
-    Always (recorded (KeccakHash.keccak256With Rpm.queryPermutation x)) fun p ↦
+    Always (recorded (keccak256With Rpm.queryPermutation x)) fun p ↦
       ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t ∧
         p.1 = truncate256 (pcsKit.digest.symm t.1.1) := by
   rw [← pcsHashWith_keccak, recorded_map]

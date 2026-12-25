@@ -20,24 +20,26 @@ staged prover (`proveOf`), the verdict (`frameS`, π1's acceptance `acceptsG` ov
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open PcsUse.Honest (AlwaysE AlwaysE.mono alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE
-  bind_congr_always)
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open PcsUse.Honest (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE bind_congr_always)
+open PcsUse.Honest.AlwaysE (mono)
 
 /-- **π1 accepted, over one permutation** in any monad: `Security.Pi1.acceptsWith` with its openings' verifier over the
 same permutation. -/
 def acceptsG {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (deployment : Deployment)
-    (setup : LeanPcs.Commitment) (attempt : Attempt) : m Bool := do
+    (setup : Spec.LeanPcs.Commitment) (attempt : Attempt) : m Bool := do
   match ← Spec.Pi1.verifyWith π deployment.shape setup deployment.programIv attempt.publicInput attempt.stream with
   | none => pure false
   | some claims =>
     let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-      LeanPcs.verifyBytesWith π Spec.Frame.logInvRate claim proof
+      Spec.LeanPcs.verifyBytesWith π Spec.Frame.logInvRate claim proof
     return attempt.openings.map Prod.fst == claims && claims.all Spec.Frame.wellFormed && verdicts.all id
 
-theorem acceptsWith_eq (deployment : Deployment) (setup : LeanPcs.Commitment) (attempt : Attempt) :
+theorem acceptsWith_eq (deployment : Deployment) (setup : Spec.LeanPcs.Commitment) (attempt : Attempt) :
     acceptsWith Rpm.queryPermutation deployment setup attempt =
         acceptsG Rpm.queryPermutation deployment setup attempt :=
   rfl
@@ -101,7 +103,7 @@ def failOut (choice : CompletenessChoice) (f : Fail) : IOut := ⟨choice, some f
 
 /-- **The setup and the adversary's choice**; a stop if the setup has no commitment. -/
 def stage0 (deployment : Deployment) (adversary : CompletenessAdversary) :
-    ExceptT IOut Rpm.Comp (LeanPcs.Commitment × CompletenessChoice) := do
+    ExceptT IOut Rpm.Comp (Spec.LeanPcs.Commitment × CompletenessChoice) := do
   let (commitment, _) ← (setup deployment : Rpm.Comp _)
   match commitment with
   | none =>
@@ -117,7 +119,8 @@ abbrev proveOf (deployment : Deployment) (choice : CompletenessChoice) : ExceptT
     deployment.program choice.publicInput choice.witness
 
 /-- **The honest proof checked.** -/
-def frameS (deployment : Deployment) (commitment : LeanPcs.Commitment) (choice : CompletenessChoice) (proof : Proof) :
+def frameS (deployment : Deployment) (commitment : Spec.LeanPcs.Commitment) (choice : CompletenessChoice) (proof :
+    Proof) :
     ExceptT IOut Rpm.Comp IOut := do
   let v ← (acceptsG Rpm.queryPermutation deployment commitment ⟨choice.publicInput, proof.stream, proof.openings⟩ :
     Rpm.Comp _)

@@ -17,10 +17,12 @@ What the split of the bad histories (`LeanPcs.Zk.Masked.Step.BadSplit`) reads of
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec
 
 /-! ## Prefixes -/
@@ -36,7 +38,7 @@ theorem iopPart_prefix {n : Nat} {τ' τ : GHistory n} (h : τ' <+: τ) :
 positions of its openings of the committed matrix `0`. -/
 def coinsOf (history : History) : Level0Coins where
   epsilon := (challengesOf history).headD 0
-  alphas := ((challengesOf history).drop 1).take Spec.Whir.initialFold
+  alphas := ((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold
   queries := history.flatMap fun
     | ⟨.query, opening⟩ =>
       if (show Nat × List Nat from opening).1 = 0 then (show Nat × List Nat from opening).2 else []
@@ -51,7 +53,7 @@ theorem within_coinsOf (history : History) : Within (coinsOf history) history :=
     | cons a t =>
       rw [hl] at hc
       simpa using hc.symm
-  · show (((challengesOf history).drop 1).take Spec.Whir.initialFold)[j]? = some c
+  · show (((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold)[j]? = some c
     rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
     exact hc
   · show x ∈ history.flatMap _
@@ -74,10 +76,10 @@ theorem within_of_completes {history : History} {coins : Level0Coins}
     (h : Completes (coinsOf history) coins) : Within coins history := by
   obtain ⟨hε, hq, hα⟩ := h
   have hw := within_coinsOf history
-  have key : ∀ j c, j < Spec.Whir.initialFold →
+  have key : ∀ j c, j < Spec.Verifier.Whir.initialFold →
       ((challengesOf history)[j + 1]? = some c ↔ (coinsOf history).alphas[j]? = some c) :=
     fun j c hj ↦ by
-      show _ ↔ (((challengesOf history).drop 1).take Spec.Whir.initialFold)[j]? = some c
+      show _ ↔ (((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold)[j]? = some c
       rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
   refine ⟨fun c hc ↦ (hw.1 c hc).trans hε.symm, fun j c hj hc hK ↦ ?_, fun ps hmem x hx ↦ ?_⟩
   · exact hα j c ((key j c hj).mp hc) fun i hi x' hx' ↦

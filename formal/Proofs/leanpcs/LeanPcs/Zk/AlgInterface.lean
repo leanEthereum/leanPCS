@@ -23,11 +23,13 @@ stated on the specification's functions. `Masked/Instance.lean` reads them as th
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
+open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
 
 /-- **The challenges the view of level `0` depends on**: the batching challenge, the fold
 challenges of level `0`, in order, and the opened positions of level `0`. -/
@@ -51,10 +53,10 @@ by the six challenges is zero, its rows at the opened positions are zero, and it
 out-of-domain point is zero. -/
 structure Invisible (m logInvRate : Nat) (point oodPoint : List E) (coins : Level0Coins)
     (table : Vector K (2 ^ m)) : Prop where
-  rounds : ∀ i < Spec.Whir.initialFold, ∀ x ∈ wire none (prodRound
+  rounds : ∀ i < Spec.Verifier.Whir.initialFold, ∀ x ∈ wire none (prodRound
     (level0Fold coins.epsilon point oodPoint table (coins.alphas.take i))), x = 0
   folded : ∀ x ∈ (level0Fold coins.epsilon point oodPoint table
-    (coins.alphas.take Spec.Whir.initialFold)).2.toList, x = 0
+    (coins.alphas.take Spec.Verifier.Whir.initialFold)).2.toList, x = 0
   rows : ∀ q ∈ coins.queries, ∀ x ∈ stackWordFast m logInvRate table.toArray q, x = 0
   ood : evalWords table oodPoint = 0
 

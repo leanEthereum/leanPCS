@@ -13,7 +13,7 @@ public import LeanPcs.Protocol.WithHash
 /-!
 # The query cost of a verifier program
 
-The compiled run (`LeanPcs.Protocol.Compile.run`) makes, per node of the program,
+The compiled run (`Spec.Verifier.Compile.run`) makes, per node of the program,
 
 * `read`: one absorption, which permutes the sponge (one query) when four scalars wait;
 * `sample`: one permutation, none when a proof of work drew its challenge;
@@ -43,9 +43,12 @@ The sponge's steps, each followed by a continuation, against a total query bound
 `isTotalQueryBound_queryF_bind`.
 -/
 
+
+open Spec.Verifier.Compile Spec.Verifier
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 
@@ -53,7 +56,17 @@ open OracleComp OracleSpec
 
 /-! ## The cost calculus -/
 
-namespace VerifierProgram
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile.VerifierProgram
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile.Rom
+open OracleComp OracleSpec
 
 variable {α β : Type}
 
@@ -192,7 +205,15 @@ theorem require (c : Prop) [Decidable c] {n : ℕ} :
 
 end Costs
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile.Rom
+open OracleComp OracleSpec
 
 /-! ## The compiled run's queries -/
 
@@ -245,7 +266,7 @@ theorem absorbNonce_bind {β : Type} (sp : Sponge) (n : E)
     (absorbNonce callKeccakF1600 sp n >>= f) =
       Compile.absorb callKeccakF1600 sp n dsPowNonce >>= fun sp1 ↦
         callKeccakF1600 (duplexInput sp1) >>= fun st ↦
-          f (Keccak.lane st 3, ⟨st, [], some (challengeOf st)⟩) := by
+          f (F1600.lane st 3, ⟨st, [], some (challengeOf st)⟩) := by
   unfold absorbNonce duplex
   simp
 

@@ -21,11 +21,13 @@ The logged world is the strategy's run over `quietBase`, the masks its secret
 (`prEvent_m1_le_quiet`). There `M1` is a guess that hits a hidden leaf or a bad history
 (`m1On_hits`), and each kind of guess hits with probability at most `leafProb` a guess: those made
 before the masks are drawn (`leaf_le`), those of the steps
-(`Common.Interactive.secret_unpredictable` with `leaf_reaches_le`) and those of the end
-(`Common.Interactive.secret_unpredictable_end` with `leaf_follows_le`).
+(`LeanPcs.Common.Interactive.secret_unpredictable` with `leaf_reaches_le`) and those of the end
+(`LeanPcs.Common.Interactive.secret_unpredictable_end` with `leaf_follows_le`).
 -/
 
 @[expose] public section
+
+open Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
@@ -36,10 +38,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
-open Rpm.Free (Trace)
+open Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## Events after a draw -/

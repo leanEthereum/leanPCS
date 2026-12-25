@@ -20,11 +20,13 @@ prover's inputs, finds the prover's `α` and `s` (`LazyOracle.frozen`, `Complete
 
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (EdgesLe LSpec PermExt Pick RomCache RomSim chain exists_ext hKey hpPerm lazyImpl plainBase runRom runS
     runS_bind runS_coin runS_pure)
@@ -202,7 +204,8 @@ theorem embedE_sampleWith (ch : Chain) :
 theorem embedE_alphaE_verifier (statement : Statement) (indexCom wCom : Commitment) :
     embedE (alphaE statement indexCom wCom) = hpGame (do
       let chain ← Chain.initWith hpPerm (label indexCom statement)
-      (chain.absorbAll [(rootHalves (digestBytes wCom.root)).1, (rootHalves (digestBytes wCom.root)).2,
+      (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes wCom.root)).1, (rootHalves (Spec.LeanPcs.digestBytes
+        wCom.root)).2,
         wCom.oodValue]).sampleWith hpPerm) := by
   rw [alphaE, embedE_bind', hpGame_bind,
     Membership.Completeness.initWith_natural (fun {_} x ↦ embedE x) embedE_pure' embedE_bind',
@@ -281,13 +284,17 @@ theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : 
   obtain ⟨-, -, -, hcl, -⟩ := Membership.Completeness.verifyWith_spec π _ _ _ _ _ _ _ _ _ _ _ _ _ (er.trans hr)
   dsimp only at hcl
   have ea' : Id.run (((Id.run (Chain.initWith (m := Id) π (label (indexComOf zi.1.1) zg.1.1.1.1))).absorbAll
-      [(rootHalves (digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.root)).1,
-        (rootHalves (digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.root)).2,
+      [(rootHalves (Spec.LeanPcs.digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none
+        wDataVars)).commitment.root)).1,
+        (rootHalves (Spec.LeanPcs.digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none
+          wDataVars)).commitment.root)).2,
         (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.oodValue]).sampleWith (m := Id)
             π) = za.1.1 := ea
   have es' : Id.run ((za.1.1.2.absorbAll
-      [(rootHalves (digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).1,
-        (rootHalves (digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).2,
+      [(rootHalves (Spec.LeanPcs.digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none
+        tDataVars)).commitment.root)).1,
+        (rootHalves (Spec.LeanPcs.digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none
+          tDataVars)).commitment.root)).2,
         (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith (m := Id)
             π) = zs.1.1 := es
   rw [ea', es'] at hcl

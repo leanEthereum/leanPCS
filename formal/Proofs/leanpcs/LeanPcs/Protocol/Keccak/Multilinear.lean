@@ -31,7 +31,7 @@ The verifier's points are lists, the first coordinate the lowest bit of an index
 
 namespace LeanPcs.Protocol.KeccakGkr
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd.Complete Finset
+open Spec.Field Spec.Verifier LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd.Complete Finset
 
 @[expose] public section
 

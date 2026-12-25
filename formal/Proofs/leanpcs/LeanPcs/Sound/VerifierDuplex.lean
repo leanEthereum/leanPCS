@@ -7,17 +7,18 @@ public import LeanPcs.Protocol.Rpm.Duplex
 # The duplex discipline of leanPCS's verifier
 
 `pcsV_duplex`: every direct permutation call of the verifier over the calls keeps the capacity
-lanes of the zero state or of an earlier answer (`LeanPcs.RpmVcv.DuplexVm`).
+lanes of the zero state or of an earlier answer (`LeanPcs.Protocol.Rpm.DuplexVm`).
 -/
 
 @[expose] public section
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
-open Common (lazyRandomPermutationOracles)
+open LeanPcs.Common (lazyRandomPermutationOracles)
 
 /-! ## The sponge over leanPCS's calls -/
 
@@ -66,12 +67,12 @@ theorem hOnly_openWithHashC (root : Digest320) (height width row : ℕ)
     (fun _ _ _ _ ↦ hOnly_callShake _) (fun _ _ ↦ hOnly_callShake _)
 
 /-- The out-of-domain point queries the hash only. -/
-theorem hOnly_oodPointWithHash (shape : Shape) (root : Digest320) :
+theorem hOnly_oodPointWithHash (shape : Spec.LeanPcs.Shape) (root : Digest320) :
     HOnly (oodPointWithHash callKeccak shape root) :=
   hOnly_mapM _ (fun _ ↦ (hOnly_callKeccak _).bind fun _ ↦ hOnly_pure _) _
 
 /-- The seed: the hash of the claim, then the permutation of `seedInput`, an answer. -/
-theorem duplexP_claimSeedWithHash (shape : Shape) (commitment : Commitment)
+theorem duplexP_claimSeedWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (h : List KeccakState) :
     DuplexP (claimSeedWithHash callShake callPermutation shape commitment claim) h
       fun seed h' ↦ seed ∈ h' := by

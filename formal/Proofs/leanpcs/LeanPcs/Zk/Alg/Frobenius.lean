@@ -5,7 +5,7 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.LinearAlgebra.Dual.Lemmas
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import Mathlib.LinearAlgebra.Dimension.Free
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -30,9 +30,11 @@ import Mathlib.Tactic.LinearCombination
 
 @[expose] public section
 
+open Spec.LeanPcs
+
 namespace LeanPcs.ZkAlg
 
-open Polynomial Spec.Field LeanPcs.Field
+open Polynomial Spec.Field LeanPcs.Field LeanPcs.Common
 
 /-! ## The degree, and membership in `K` -/
 

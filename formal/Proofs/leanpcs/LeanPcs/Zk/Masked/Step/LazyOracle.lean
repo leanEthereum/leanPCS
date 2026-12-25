@@ -35,8 +35,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
 variable {α β : Type}
@@ -66,7 +66,7 @@ theorem mem_support_runS_perm {x : KeccakState} {σ : RomSim} {c : RomCache}
   rw [runS_query_inl] at hz'
   have hc := Common.le_of_mem_support_run _ c hz'
   have h1 := Common.fst_mem_support_of_mem_support_rom hz'
-  simp only [toRSpec, RpmVcv.mapQ, simulateQ_map, simulateQ_query, OracleQuery.input_query,
+  simp only [toRSpec, Rpm.mapQ, simulateQ_map, simulateQ_query, OracleQuery.input_query,
     OracleQuery.cont_query, id_map, Common.advImpl2, StateT.run_map, support_map,
     Set.mem_image] at h1
   obtain ⟨p, hp, hpz⟩ := h1

@@ -1,6 +1,6 @@
 module
 
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 public import LeanPcs.Protocol.WithHash
 
 /-!
@@ -19,8 +19,8 @@ five words. Keccak-256 is the first 256 bits of its answer.
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
 
 /-- The suffix byte of SHAKE256's padding, the last byte of a SHAKE256-320 input of the hash

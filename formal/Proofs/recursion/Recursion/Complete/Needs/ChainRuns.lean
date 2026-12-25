@@ -13,13 +13,15 @@ stream it leaves (`tailQ`, `always_recorded_tailQ`); a chain over segments (`KCh
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier
 open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
 open Pi2.Complete.Alg (comBytes)
@@ -51,7 +53,7 @@ theorem slice_mid4 (A1 A2 F S : Bytes) :
     (F ++ S).length by simp; omega, List.take_length]
 
 /-- **`α, γ` drawn**: the state hashed with the reads and `W`'s commitment, then the new state alone. -/
-theorem runC_midWQ (seed reads : Bytes) (wc : LeanPcs.Commitment) :
+theorem runC_midWQ (seed reads : Bytes) (wc : Spec.LeanPcs.Commitment) :
     runC (midWQ π wc) (chan0 seed reads) = (do
       let st1 ← Spec.keccak256With π (seed ++ (reads ++ comBytes wc))
       let st2 ← Spec.keccak256With π (st1 ++ [])
@@ -70,7 +72,7 @@ theorem runC_midWQ (seed reads : Bytes) (wc : LeanPcs.Commitment) :
 /-- **`t` drawn and the fold values sent**: the state hashed with `Q`'s commitment; the stream then holds the fold
 values and `σ(t)` (`Pi2.Complete.Alg.tailBytes`). -/
 theorem runC_tailQ (inst : Instance) (hf : inst.spec.fold = .values) (w : Array K) (claim reads : Bytes)
-    (alpha gamma : E) (qc : LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
+    (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
     (hd : c.cursor = c.data.length) :
     (Option.map fun p : Unit × Chan ↦ p.2.data) <$> runC (tailQ π inst w claim reads alpha gamma qc) c = (do
       let st3 ← Spec.keccak256With π (c.state ++ comBytes qc)
@@ -93,11 +95,11 @@ end Draws
 /-! ## Recorded -/
 
 /-- **A chain's runs**: each state the answer to the one before with its segment. -/
-def KChain (T : PermutationTranscript) : Bytes → List Bytes → List Bytes → Prop
+def KChain (T : LeanPcs.PermutationTranscript) : Bytes → List Bytes → List Bytes → Prop
   | _, [], sts => sts = []
   | st, seg :: segs, sts => ∃ d rest, KRun T (st ++ seg) d ∧ sts = stateOf d :: rest ∧ KChain T (stateOf d) segs rest
 
-theorem KChain.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') :
+theorem KChain.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') :
     ∀ {st : Bytes} {segs sts : List Bytes}, KChain T st segs sts → KChain T' st segs sts
   | _, [], _, hc => hc
   | _, _ :: _, _, ⟨d, rest, hr, he, hc⟩ => ⟨d, rest, hr.mono h, he, KChain.mono h hc⟩
@@ -124,7 +126,7 @@ theorem always_recorded_chainK :
       exact hq.mono fun e he' ↦ by simp only [List.append_nil]; exact mem_commitQueries_append_right he'
 
 /-- **`α, γ` drawn, recorded.** -/
-theorem always_recorded_midWQ (seed reads : Bytes) (wc : LeanPcs.Commitment) :
+theorem always_recorded_midWQ (seed reads : Bytes) (wc : Spec.LeanPcs.Commitment) :
     Always (recorded (runC (midWQ Rpm.queryPermutation wc) (chan0 seed reads))) fun p ↦
       ∃ d1 d2, KRun (LeanPcs.commitQueries p.2) (seed ++ (reads ++ comBytes wc)) d1 ∧
         KRun (LeanPcs.commitQueries p.2) (stateOf d1 ++ []) d2 ∧
@@ -142,7 +144,7 @@ theorem always_recorded_midWQ (seed reads : Bytes) (wc : LeanPcs.Commitment) :
 
 /-- **`t` drawn and the fold sent, recorded**: the stream the channel then holds. -/
 theorem always_recorded_tailQ (inst : Instance) (hf : inst.spec.fold = .values) (w : Array K) (claim reads : Bytes)
-    (alpha gamma : E) (qc : LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
+    (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
     (hd : c.cursor = c.data.length) :
     Always (recorded (runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
       ∀ r, p.1 = some r → ∃ d3, KRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧

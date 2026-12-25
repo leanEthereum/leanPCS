@@ -16,7 +16,7 @@ then leanPCS's commitments over Keccak-f[1600]: `C1`'s root and out-of-domain an
 
 namespace Pi1Prover.TracePhase
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Spec.Pi1.Prover
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1.Prover
 
 /-- Keccak-f[1600] in `Id`. -/
 def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)
@@ -81,16 +81,16 @@ def check (d : Dump) : IO Bool := do
   IO.println s!"     trace: setupWords in {← since t2} ms"
   let stream ← d.bytes "stream.bin"
   let t3 ← IO.monoMsNow
-  match Id.run (LeanPcs.Prover.commit perm (c1Shape trace.shape) c1) with
+  match Id.run (Spec.LeanPcs.Prover.commit perm (c1Shape trace.shape) c1) with
   | none => IO.println "FAIL trace: no C1 commitment"; ok := false
   | some committed =>
     IO.println s!"     trace: C1 committed in {← since t3} ms"
-    ok := (← report "trace: C1's root" (LeanPcs.digestBytes committed.commitment.root)
+    ok := (← report "trace: C1's root" (Spec.LeanPcs.digestBytes committed.commitment.root)
       ((stream.drop 24).take 40)) && ok
     ok := (← report "trace: C1's out-of-domain answer" (Spec.Pi1.scalarBytes committed.commitment.oodValue)
       ((stream.drop 64).take 24)) && ok
   let t4 ← IO.monoMsNow
-  match Id.run (LeanPcs.Prover.commit perm (setupShape shape) setup) with
+  match Id.run (Spec.LeanPcs.Prover.commit perm (setupShape shape) setup) with
   | none => IO.println "FAIL trace: no setup commitment"; ok := false
   | some committed =>
     IO.println s!"     trace: the setup committed in {← since t4} ms"

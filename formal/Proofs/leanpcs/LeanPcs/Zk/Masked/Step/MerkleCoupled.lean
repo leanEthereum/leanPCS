@@ -30,6 +30,8 @@ the caches, or the log is bad with the leaves `e` planted. The rules:
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -39,8 +41,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
 

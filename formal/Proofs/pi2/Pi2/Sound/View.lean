@@ -14,9 +14,11 @@ keeping the seed and the chain's states) read coarsely (`acceptsT_eq`), and the 
 
 @[expose] public section
 
+open Security
+
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2
 open Security.Recursion (Setup Adversary deployments instanceAt reduceOf statementOf)
 
 /-- **An instance of a fold's shape**: three claim hashes read, the fold's, rows of its width. -/
@@ -83,7 +85,7 @@ def acceptsF (fold : Fold) (deployment : Spec.Recursion.Deployment) (setup : Set
     | some reduced =>
       if statementOf (instanceAt deployment setup) reduced = statement then do
         let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-          LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+          Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
         pure (some ⟨chain, some reduced, some verdicts⟩)
       else pure (some ⟨chain, some reduced, none⟩)
   | _, _ => pure none

@@ -8,7 +8,7 @@
 # C files are `formal/Proofs/all/.lake/build/ir/Test/*.c`.
 import os, re, sys
 formal = sys.argv[1]
-slow = re.compile(r'^(lp_spec_Spec_Field_K_clmul|lp_spec_Spec_Field_K_mul|lp_fast_Fast_Field_K_mulFast|lp_fast_Fast_Field_K_mulNibbles|lp_spec_LeanPcs_Semantics_Keccak_round|lp_spec_LeanPcs_Semantics_Keccak_linear|lp_spec_LeanPcs_Semantics_keccakF1600|lp_spec_Spec_Field_E_mul|lp_spec_Spec_Field_K_inv|lp_spec_Spec_Field_E_inv|lp_spec_LeanPcs_WhirProver_mleA|lp_spec_LeanPcs_Protocol_Verifier_multilinearEval)(_|$)')
+slow = re.compile(r'^(lp_spec_Spec_Field_K_clmul|lp_spec_Spec_Field_K_mul|lp_fast_Fast_Field_K_mulFast|lp_fast_Fast_Field_K_mulNibbles|lp_spec_Spec_Keccak_F1600_round|lp_spec_Spec_Keccak_F1600_linear|lp_spec_Spec_Keccak_keccakF1600|lp_spec_Spec_Field_E_mul|lp_spec_Spec_Field_K_inv|lp_spec_Spec_Field_E_inv|lp_spec_Spec_Prover_mleA|lp_spec_Spec_Verifier_multilinearEval)(_|$)')
 fn_re = re.compile(r'^(?:LEAN_EXPORT |static )?[a-z_ \*0-9]+?\b((?:lp|l)_[A-Za-z0-9_]+|_lean_main)\(([^;]*)\)\s*\{\s*$')
 sym_re = re.compile(r'\b((?:lp|l)_[A-Za-z0-9_]+)\b')
 runners = set(os.path.abspath(r) for r in sys.argv[2:])

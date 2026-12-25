@@ -13,7 +13,7 @@ A hash of `n` bytes pads to `⌊n / 136⌋ + 1` blocks (`keccakPad_length`), one
 each.
 -/
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- Splitting a list whose length is a multiple of 136 gives a block per 136 bytes. -/
 theorem toBlocks_length (bs : List UInt8) (h : bs.length % 136 = 0) :
@@ -32,4 +32,4 @@ theorem keccakPad_length (m : List UInt8) : (keccakPadding.pad m).length = m.len
   rw [toBlocks_length _ (by rw [keccakPadBytes_length]; omega), keccakPadBytes_length]
   omega
 
-end Common
+end LeanPcs.Common

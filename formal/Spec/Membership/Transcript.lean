@@ -16,7 +16,7 @@ digest is the new state, and its last 24 bytes the challenge. A 40-byte root rid
 
 namespace Spec.Membership
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
 
 /-- **`root_halves`**: a 40-byte root as two scalars, its first 16 bytes as a big-endian number (`c₁` its first 8
 bytes, `c₀` the next 8, `c₂ = 0`), then its last 24 as an element. -/
@@ -42,13 +42,13 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- The chain on a label (`Chain::new`): the state `keccak256(label)`. -/
 def Chain.initWith (label : Bytes) : m Chain := do
-  return ⟨KeccakHash.digestBytes (← KeccakHash.keccak256With π label), []⟩
+  return ⟨digestBytes (← Keccak.keccak256With π label), []⟩
 
 /-- **A challenge** (`Chain::sample`): the state `keccak256(state ‖ (0^8 ‖ x)…)` of the pending scalars `x`, and
 its last 24 bytes as an element. -/
 def Chain.sampleWith (chain : Chain) : m (E × Chain) := do
   let input := chain.state ++ chain.pending.flatMap fun x ↦ List.replicate 8 0 ++ elementBytes x
-  let state := KeccakHash.digestBytes (← KeccakHash.keccak256With π input)
+  let state := digestBytes (← Keccak.keccak256With π input)
   return (elementOfBytes (state.drop 8), ⟨state, []⟩)
 
 end With

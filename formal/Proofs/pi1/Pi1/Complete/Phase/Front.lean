@@ -19,9 +19,11 @@ public import Pi1.Sound.Link.Shapes
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always always_bind always_pure)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 /-! ## `C2`'s shape -/
@@ -91,16 +93,16 @@ theorem proverC2Vars_bench8 : proverC2Vars Data.bench8 = 23 := by
   rw [Pi1.Sound.Link.heap_bench8, Pi1.Sound.vars_new, Pi1.Sound.Link.constraintCount_bench8]
   decide +kernel
 
-theorem valid_26 : (⟨26, 1⟩ : LeanPcs.Shape).Valid := by decide
+theorem valid_26 : (⟨26, 1⟩ : Spec.LeanPcs.Shape).Valid := by decide
 
 theorem commitCost_26 : commitCost ⟨26, 1⟩ ≤ 2 ^ 25 := by decide +kernel
 
-theorem openCost_26 : openCost LeanPcs.WhirProver.grindTries ⟨26, 1⟩ ≤ 2 ^ 31 := by decide +kernel
+theorem openCost_26 : openCost Spec.Prover.grindTries ⟨26, 1⟩ ≤ 2 ^ 31 := by decide +kernel
 
 /-- **`C2`'s shape at the reference shapes**: valid, its commitment and opening within `2^31` calls. -/
 theorem c2Shape_facts (shape : Shape) (hs : shape ∈ shapes) :
-    (⟨proverC2Vars shape, 1⟩ : LeanPcs.Shape).Valid ∧ commitCost ⟨proverC2Vars shape, 1⟩ ≤ 2 ^ 31 ∧
-      openCost LeanPcs.WhirProver.grindTries ⟨proverC2Vars shape, 1⟩ ≤ 2 ^ 31 := by
+    (⟨proverC2Vars shape, 1⟩ : Spec.LeanPcs.Shape).Valid ∧ commitCost ⟨proverC2Vars shape, 1⟩ ≤ 2 ^ 31 ∧
+      openCost Spec.Prover.grindTries ⟨proverC2Vars shape, 1⟩ ≤ 2 ^ 31 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl
   · rw [proverC2Vars_reference]
@@ -112,7 +114,7 @@ theorem c2Shape_facts (shape : Shape) (hs : shape ∈ shapes) :
 
 /-- **`C2`'s data comes from `c2Of`.** -/
 theorem front_c2 (shape : Shape) (program : Spec.KeccakVm.Program) (trace : Trace) (z : Array K)
-    (c1 : LeanPcs.Commitment) :
+    (c1 : Spec.LeanPcs.Commitment) :
     WAlw (front Rpm.queryPermutation shape program trace z c1) fun o ↦ ∀ c2 alphas beta,
       o = some (c2, alphas, beta) → ∃ a b g, c2Of trace program z a b g = some c2 := by
   unfold front
@@ -129,12 +131,12 @@ theorem front_c2 (shape : Shape) (program : Spec.KeccakVm.Program) (trace : Trac
 
 /-- **`C2`'s shape** (`PhaseFacts.c2Valid`). -/
 theorem front_c2Valid (shape : Shape) (hs : shape ∈ shapes) (program : Spec.KeccakVm.Program) (publicInput : Bytes)
-    (trace : Trace) (z : Array K) (c1 : LeanPcs.Commitment) (ch : KeccakChannel)
+    (trace : Trace) (z : Array K) (c1 : Spec.LeanPcs.Commitment) (ch : KeccakChannel)
     (ht : TraceIn shape publicInput trace) :
     Always ((front Rpm.queryPermutation shape program trace z c1).run ch) fun r ↦ ∀ c2 alphas beta,
       r.1 = some (c2, alphas, beta) →
         (c2Shape shape c2).Valid ∧ commitCost (c2Shape shape c2) ≤ 2 ^ 31 ∧
-          openCost LeanPcs.WhirProver.grindTries (c2Shape shape c2) ≤ 2 ^ 31 :=
+          openCost Spec.Prover.grindTries (c2Shape shape c2) ≤ 2 ^ 31 :=
   PcsUse.Always.mono (fun r hr c2 alphas beta h ↦ by
     obtain ⟨a, b, g, hc⟩ := hr c2 alphas beta h
     rw [c2Shape_of_c2Of ht hc]
@@ -147,7 +149,7 @@ theorem heights_sha3_le (shape : Shape) (hs : shape ∈ shapes) : shape.heights.
 
 /-- **The writer before `C2`'s commitment**: the row counts, `C1`'s root and answer, the bus's draw, Flock. -/
 theorem wcost_front (shape : Shape) (program : Spec.KeccakVm.Program) (trace : Trace) (z : Array K)
-    (c1 : LeanPcs.Commitment) (hrows : trace.shape.tableRows.length = 6) :
+    (c1 : Spec.LeanPcs.Commitment) (hrows : trace.shape.tableRows.length = 6) :
     WCost (front Rpm.queryPermutation shape program trace z c1)
       (1 + (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0 + 11))
       (24 + 64 + (48 * (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0) + 2160)) 0 := by

@@ -26,9 +26,11 @@ be accepted is (`Pr_traced_capped`).
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Se
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics
+open Spec Spec.Membership Spec.Field Spec.LeanIsa
 open Security.Membership (Adversary Outcome BreaksKnowledgeSoundness ksBound knowledgeSoundnessExperiment)
 open Membership.Soundness (TraceOutcome experimentT experimentC acceptsT acceptsC checkWith capped)
 open LeanPcs.Zk.Masked Membership.Zk.Compose
@@ -80,7 +82,7 @@ noncomputable def breaks (o : TraceOutcome) : Bool :=
 
 /-- A frame that could not be accepted does not break knowledge soundness. -/
 theorem breaks_of_not_capped {attempt : Security.Frame.Attempt} (h : capped attempt = false) (log : Rpm.Log)
-    (index : LeanPcs.Commitment) (reads : Option Soundness.FrameReads) :
+    (index : Spec.LeanPcs.Commitment) (reads : Option Soundness.FrameReads) :
     breaks ⟨attempt, log, some index, reads⟩ = false := by
   have hv := Soundness.verdict_of_not_capped (index := index) h reads
   simp [breaks, BreaksKnowledgeSoundness, TraceOutcome.outcome, TraceOutcome.accepted, hv]
@@ -133,24 +135,26 @@ noncomputable def idealExperiment (adversary : Adversary) : Rpm.Coins Outcome :=
 /-- **A computation run in the simulator's world** is its game run in the two-oracle random-oracle model. -/
 theorem toProbComp_simulator {α : Type} (c : Rpm.Comp α) :
     ((c.interp simulator.handle).run' simulator.start).toProbComp =
-      runRom (simulateQ (lazyImpl plainBase) (lazyOps.lift c)) := by
+      LeanPcs.Zk.runRom (simulateQ (LeanPcs.Zk.lazyImpl LeanPcs.Zk.plainBase) (lazyOps.lift c)) := by
   have hrun : ∀ x : StateT MemWorld Rpm.Coins α,
       (x.run' MemWorld.start).toProbComp = Prod.fst <$> (Rpm.liftState x).run MemWorld.start :=
     fun x ↦ by rw [StateT.run'_eq, Rpm.Coins.toProbComp_map]; rfl
   rw [hrun, liftState_interp_handle fakeProof c]
   show Prod.fst <$> MemWorld.start.run _ = _
-  simp only [MemWorld.run, MemWorld.start, runRom, StateT.run'_eq, StateT.run_map, Functor.map_map]
+  simp only [MemWorld.run, MemWorld.start, LeanPcs.Zk.runRom, StateT.run'_eq, StateT.run_map, Functor.map_map]
 
 /-- **An event in the simulator's world** is the game's in the two-oracle random-oracle model. -/
 theorem ofReal_Pr_simulator (c : Rpm.Comp Bool) :
     ENNReal.ofReal (Rpm.Pr ((c.interp simulator.handle).run' simulator.start) (· = true)) =
-      Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (embedZ (liftZ c)))}[b = true] := by
+      Pr{let b ← LeanPcs.Zk.runRom (simulateQ (LeanPcs.Zk.lazyImpl LeanPcs.Zk.plainBase) (LeanPcs.Zk.embedZ
+        (LeanPcs.Zk.liftZ c)))}[b = true] := by
   rw [← lazyOps_lift, ← toProbComp_simulator, Rpm.prEvent_toProbComp]
 
 /-- **An event in the random-permutation model** is the game's with SHAKE256-320 the sponge over `π`. -/
 theorem ofReal_Pr_run (c : Rpm.Comp Bool) :
     ENNReal.ofReal (Rpm.Pr (Rpm.run c) (· = true)) =
-      Pr{let b ← Common.runWithRandomPermutation (simulateQ toModel (liftZ c))}[b = true] := by
+      Pr{let b ← LeanPcs.Common.runWithRandomPermutation (simulateQ LeanPcs.Zk.toModel (LeanPcs.Zk.liftZ c))}[b =
+        true] := by
   rw [toModel_liftZ, Rpm.Pr_run]
 
 /-- `ksBound`'s experiment breaks as its traced experiment does, in any run. -/
@@ -184,8 +188,8 @@ theorem idealExperiment_le (adversary : Adversary) (Q : Nat) (hQ : Soundness.Bud
     have hks := Soundness.knowledgeSoundness_holds adversary Q hQ
     unfold Rpm.run at hks ⊢
     rwa [Pr_experiment_breaks, Pr_traced_capped] at hks
-  obtain ⟨-, h1⟩ := transferZ (liftZ (breaks <$> experimentC adversary))
-    (liftZ_cost _ _ (experimentC_cost' hQ))
+  obtain ⟨-, h1⟩ := transferZ (LeanPcs.Zk.liftZ (breaks <$> experimentC adversary))
+    (LeanPcs.Zk.liftZ_cost _ _ (experimentC_cost' hQ))
   rw [← ofReal_Pr_simulator, ← ofReal_Pr_run, transferError_eq] at h1
   rw [hideal]
   have hT : 0 ≤ (((Q + 2 ^ 22 : ℕ) : Rat)) ^ 2 / 2 ^ 508 := by positivity

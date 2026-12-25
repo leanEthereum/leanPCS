@@ -47,13 +47,24 @@ verifier.
   verifier's program the challenge after it is drawn by its own permutation.
 -/
 
+
+open Spec.Prover Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
 open _root_.Spec.Field
 
 @[expose] public section
 
-namespace VerifierProgram
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile.VerifierProgram
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field
 
 variable {α β γ : Type}
 
@@ -75,7 +86,13 @@ theorem bind_assoc (p : VerifierProgram α) (f : α → VerifierProgram β) (g :
   | commit h w r k ih => simp only [bind, ih]
   | query i ps k ih => simp only [bind, ih]
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field
 
 /-- Digests of `w` words are finite: the uniform distribution of the random oracle ranges over
 them. A proof object only: its element list has `2^(64 w)` entries, and compiled code would build
@@ -88,7 +105,7 @@ noncomputable instance instFintypeDigest (w : ℕ) : Fintype (Vector UInt64 w) :
       right_inv := fun _ ↦ Vector.ext fun _ _ ↦ Vector.getElem_ofFn _ }
 
 /-- Keccak states are finite, as digests are (`2^1600` of them). -/
-noncomputable instance instFintypeKState : Fintype LeanPcs.Semantics.KeccakState :=
+noncomputable instance instFintypeKState : Fintype Spec.Keccak.KeccakState :=
   Fintype.ofEquiv (Fin 25 → UInt64)
     { toFun := Vector.ofFn, invFun := fun v i ↦ v[i]
       left_inv := fun _ ↦ funext fun _ ↦ Vector.getElem_ofFn _
@@ -144,7 +161,15 @@ def commits : List Ev → List (ℕ × ℕ × Word)
 def answer (h : List Ev) (i : ℕ) (positions : List ℕ) : Option (List (List K)) :=
   (commits h)[i]?.map fun c ↦ positions.map fun p ↦ c.2.2 (p % 2 ^ c.1)
 
-namespace VerifierProgram
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile.VerifierProgram
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field
 
 variable {α : Type}
 
@@ -173,7 +198,13 @@ inductive Reachable (P : VerifierProgram α) : List Ev → Prop where
   | query {h i ps k rows} : Reachable P h → P.after h = some (query i ps k) →
       answer h i ps = some rows → Reachable P (h ++ [Ev.query rows])
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field
 
 /-! ## Histories -/
 
@@ -182,6 +213,16 @@ theorem commits_append (h h' : List Ev) : commits (h ++ h') = commits h ++ commi
   induction h with
   | nil => rfl
   | cons e es ih => cases e <;> simp [commits, ih]
+
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field
 
 /-- Following a history in two pieces. -/
 theorem VerifierProgram.after_append {α : Type} :
@@ -200,6 +241,14 @@ theorem VerifierProgram.after_append_single {α : Type} {P p : VerifierProgram �
     (e : Ev)
     (ha : P.after h = some p) : P.after (h ++ [e]) = p.after [e] := by
   rw [VerifierProgram.after_append, ha, Option.bind_some]
+
+end
+end Spec.Verifier.Compile
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field
 
 /-- Every commitment's rows fit its leaves: the proof carries at most `width` words of a leaf, so
 the leaf the compiled verifier rebuilds, `width - row` zeros then the row, has `width` words. -/

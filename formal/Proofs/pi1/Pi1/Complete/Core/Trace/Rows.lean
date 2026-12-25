@@ -17,7 +17,7 @@ Every row `instrRow` makes is of its table's width, its counters (`g^k`) are non
 
 namespace Pi1.Complete.Core.Trace
 
-open Spec.Field Spec.KeccakVm Spec.Pi1.Prover LeanPcs.Field
+open Spec.Field Spec.KeccakVm Spec.Pi1.Prover LeanPcs.Field LeanPcs.Generator
 
 /-- **The powers' table holds nonzero powers**. -/
 def PowOk (env : TraceEnv) : Prop := ∀ k, env.pow k ≠ 0

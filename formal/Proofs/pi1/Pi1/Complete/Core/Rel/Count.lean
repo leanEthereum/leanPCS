@@ -17,7 +17,7 @@ prover sends `Σ tableReadsE + 7` values.
 
 namespace Pi1.Complete.Core
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
 /-- A table's sent columns as `valuesAt` marks them. -/
 def sentMarks (table : Spec.KeccakVm.Table) : Array Bool :=

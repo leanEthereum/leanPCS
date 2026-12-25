@@ -19,7 +19,7 @@ import Pi1.Complete.Core.Flock.Skip.Poly
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds LeanPcs.Field
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds LeanPcs.Field
 
 /-! ## Eq weights -/
 

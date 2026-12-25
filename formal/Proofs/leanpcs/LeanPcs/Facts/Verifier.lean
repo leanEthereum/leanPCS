@@ -14,9 +14,12 @@ import Fast.Keccak
 public import LeanPcs.Common.FieldLaws
 public import Spec.Verifier.Lib
 
-namespace LeanPcs.Protocol.Verifier
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Verifier
+
+namespace LeanPcs.Facts
+
+open Spec.Field Spec.LeanIsa
 
 @[expose] public section
 
@@ -28,13 +31,31 @@ theorem selectorPoint_drop (selector length v : ℕ) :
   intro i _ _
   simp [selectorPoint, Nat.shiftRight_add]
 
+end
+end LeanPcs.Facts
+
+namespace Spec.Verifier
+
+@[expose] public section
+
+open LeanPcs.Facts
+open Spec.Field Spec.LeanIsa
+
 /-- `stack_point` as the point, then the selector point's coordinates above the window. -/
 theorem Placement.stackPoint_eq_drop (p : Placement) (point : List E) (stackLog : ℕ) :
     p.stackPoint point stackLog =
       point ++ (selectorPoint p.index stackLog).drop p.variableCount := by
   rw [selectorPoint_drop, Placement.stackPoint]
 
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.KeccakHash
+end
+end Spec.Verifier
+
+namespace LeanPcs.Facts
+@[expose] public section
+
+open Spec.Field Spec.LeanIsa
+
+open Spec.Verifier.Compile Spec.Keccak Spec.Field
 
 end
-end LeanPcs.Protocol.Verifier
+end LeanPcs.Facts

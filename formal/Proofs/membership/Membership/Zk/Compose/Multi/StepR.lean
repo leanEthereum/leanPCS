@@ -14,11 +14,13 @@ public import Membership.Zk.Compose.Multi.HybR
 
 @[expose] public section
 
+open Security
+
 -- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose.Multi
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics Spec.Membership
+open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa Spec.Membership
 open Security.Membership (MultiQuery MultiDistinguisher)
 open scoped ENNReal
 

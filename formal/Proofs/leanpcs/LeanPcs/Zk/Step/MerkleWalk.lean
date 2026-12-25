@@ -21,10 +21,11 @@ namespace LeanPcs.Zk
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNonceBelow_natural)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow)
-open LeanPcs.Prover
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (Script)
+open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
 variable {α β γ δ : Type}
@@ -58,7 +59,7 @@ def treeLevels {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (height
 theorem buildTreeH_eq {M : Type → Type} [Monad M] [LawfulMonad M] (H : Bytes → M Digest320)
     (height : ℕ) (word : Word) :
     Prover.buildTreeH H height word =
-      (fun levels ↦ (⟨height, word, levels⟩ : LeanPcs.Prover.Tree)) <$> treeLevels H height word := by
+      (fun levels ↦ (⟨height, word, levels⟩ : Spec.LeanPcs.Prover.Tree)) <$> treeLevels H height word := by
   simp [Prover.buildTreeH, treeLevels, map_eq_bind_pure_comp]
 
 /-! ## The trees of the real run -/

@@ -18,14 +18,16 @@ check (`HitA`): `alwaysR_after0`.
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier
 open PcsUse (Always)
 open Security.Frame (recorded)
 open Security.Recursion
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Complete.Alg (comBytes comBytes_length)
@@ -33,7 +35,7 @@ open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
 /-- **A value or a stop, then a staged computation, recorded.** -/
 theorem alwaysR_someOr_bind {ε α β : Type} (x : Rpm.Comp (Option α)) (e : ε) {f : α → ExceptT ε Rpm.Comp β}
-    {R : Option α → PermutationTranscript → Prop} {Q : Except ε β → PermutationTranscript → Prop}
+    {R : Option α → LeanPcs.PermutationTranscript → Prop} {Q : Except ε β → LeanPcs.PermutationTranscript → Prop}
     (h : Always (recorded x) fun p ↦ R p.1 (LeanPcs.commitQueries p.2))
     (herr : ∀ T, R none T → Q (.error e) T)
     (hf : ∀ a T, R (some a) T → AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) :
@@ -55,13 +57,14 @@ theorem alwaysR_someOr_bind {ε α β : Type} (x : Rpm.Comp (Option α)) (e : ε
 
 /-- **A value or a stop, recorded with nothing known.** -/
 theorem alwaysR_someOr_bind' {ε α β : Type} (x : Rpm.Comp (Option α)) (e : ε) {f : α → ExceptT ε Rpm.Comp β}
-    {Q : Except ε β → PermutationTranscript → Prop} (herr : ∀ T, Q (.error e) T)
+    {Q : Except ε β → LeanPcs.PermutationTranscript → Prop} (herr : ∀ T, Q (.error e) T)
     (hf : ∀ a T, AlwaysR (f a) fun r T' ↦ Q r (T ++ T')) : AlwaysR (someOr x e >>= f) Q :=
   alwaysR_someOr_bind (R := fun _ _ ↦ True) x e ((Pi2.Sound.always_true _).mono fun _ _ ↦ trivial)
     (fun T _ ↦ herr T) fun a T _ ↦ hf a T
 
 /-- **The frame check's degenerate `α` is a hit.** -/
-theorem frame_hitA {T : PermutationTranscript} {c : Circuit} {lab stream : Bytes} {statement : List E} {d0 : Digest320}
+theorem frame_hitA {T : LeanPcs.PermutationTranscript} {c : Circuit} {lab stream : Bytes} {statement : List E} {d0 :
+    Digest320}
     {sts : List Bytes} {h : Head} (hlen : 248 ≤ stream.length) (h0 : KRun T lab d0)
     (hk : KChain T (stateOf d0) (Pi2.Sound.segs stream 0 0 Pi2.Sound.headBlocks) sts)
     (hh : headOfRs statement (Pi2.Sound.results stream 0 Pi2.Sound.headBlocks sts) = some h)
@@ -139,17 +142,17 @@ theorem chainEv_stop {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Pr
 and a stream of at least 248 bytes, then the frame check. On every recorded path, a chain event there is a degenerate
 `α` drawn by the frame check (`HitA`). -/
 theorem alwaysR_after_verify (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (b : B0)
-    (hr : (instOf d b).spec.reads = [.hash, .hash, .hash]) {ws qs : LeanPcs.Shape}
-    (wCom : LeanPcs.Prover.Committed ws) (qCom : LeanPcs.Prover.Committed qs) (stream : Bytes)
+    (hr : (instOf d b).spec.reads = [.hash, .hash, .hash]) {ws qs : Spec.LeanPcs.Shape}
+    (wCom : Spec.LeanPcs.Prover.Committed ws) (qCom : Spec.LeanPcs.Prover.Committed qs) (stream : Bytes)
     (hlen : 248 ≤ stream.length) (reduced : Reduced) :
     AlwaysR (do
-      let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d b).circuit.setupShape
+      let sCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf d b).circuit.setupShape
         (setupWords (instOf d b).circuit)) (stopB d b .commit)
-      let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation wCom (Membership.toPoint _ reduced.witness.1))
+      let pw ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation wCom (Membership.toPoint _ reduced.witness.1))
         (stopB d b .wProve)
-      let ps ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
+      let ps ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
         (stopB d b .sProve)
-      let pq ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation qCom (Membership.toPoint _ reduced.quotient.1))
+      let pq ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation qCom (Membership.toPoint _ reduced.quotient.1))
         (stopB d b .qProve)
       let pi2 : Spec.Pi2.Proof :=
         ⟨stream, (((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip [pw, ps, pq]⟩

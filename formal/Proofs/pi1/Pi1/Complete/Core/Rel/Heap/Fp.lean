@@ -17,7 +17,7 @@ The prover computes each fingerprint its own way (`fingerprintAt` on a row's for
 
 namespace Pi1.Complete.Core.Rel.Heap
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core LeanPcs.Field
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm LeanPcs.Field
 
 theorem foldl_congr_acc {α : Type} (l : List α) (f g : E → α → E) (h : ∀ acc x, x ∈ l → f acc x = g acc x)
     (a : E) : l.foldl f a = l.foldl g a := by

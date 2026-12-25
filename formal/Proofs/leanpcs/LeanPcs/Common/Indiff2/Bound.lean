@@ -46,7 +46,7 @@ sponge path, where the simulator must answer with `H`.
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- The cost of a two-oracle query: a hash query costs its padded length in blocks, a
 permutation query and a direct call cost one, a coin nothing. -/
@@ -84,7 +84,7 @@ def DuplexOK (NF : (Dg × E) → Prop) {α : Type} :
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -105,7 +105,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 section Setting
 
@@ -488,7 +488,7 @@ theorem ideal1_evalDistEq_ideal1F {α : Type} (D : OracleComp (dSpec2 Msg Dg (Sp
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -512,7 +512,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- **Augmenting** a stateful implementation with a book updated from each step's state and
 answer. -/
@@ -738,7 +738,7 @@ theorem ideal1F_le_shadow (NF : (Dg × E) → Prop) [DecidablePred NF] {α : Typ
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -761,7 +761,7 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 section Setting
 
@@ -1182,7 +1182,7 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -1202,7 +1202,7 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 section Setting
 
@@ -1428,5 +1428,5 @@ theorem prEvent_disagree_le (NF : (Dg × E) → Prop) [DecidablePred NF]
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end

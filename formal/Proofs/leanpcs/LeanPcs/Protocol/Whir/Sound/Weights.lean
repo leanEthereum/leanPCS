@@ -127,8 +127,7 @@ oracle's lanes are the first variables of the current level's message.
 
 section
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
-  LeanPcs.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
+open Spec.Field Spec.Verifier LeanPcs.Field LeanPcs.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
 
 /-! ### Products of affine factors -/
 
@@ -262,10 +261,10 @@ theorem foldl_add_sum_map {γ : Type*} (f : γ → E) : ∀ (L : List γ) (a : E
 `n` coordinates. -/
 theorem inducedWeight_eq_sum (n : ℕ) (qs : List ℕ) (ws l : List E) (hl : l.length = n)
     (hw : ws.length = qs.length) :
-    Verifier.inducedWeight n qs ws l =
+    inducedWeight n qs ws l =
       ((ws.zip qs).map fun wq ↦ wq.1 * ∏ i : Fin n, colFactor wq.2 i (l.getD i 0)).sum := by
   have _ := hw
-  simp only [Verifier.inducedWeight]
+  simp only [inducedWeight]
   rw [foldl_add_sum_map, zero_add]
   refine congrArg List.sum (List.map_congr_left fun wq _ ↦ ?_)
   rw [subspaceAt_eq, List.range_eq_range', foldl_colFactor _ l 0 (n + 1) _ (by omega), hl,
@@ -284,7 +283,7 @@ theorem isMultiaffine_listSum {n : ℕ} {α : Type*} (xs : List α) (c : α → 
 
 /-- The verifier's induced weight is multiaffine on `n` coordinates. -/
 theorem isMultiaffine_inducedWeight (n : ℕ) (qs : List ℕ) (ws : List E)
-    (hw : ws.length = qs.length) : IsMultiaffine n (Verifier.inducedWeight n qs ws) := by
+    (hw : ws.length = qs.length) : IsMultiaffine n (inducedWeight n qs ws) := by
   have h := isMultiaffine_listSum (n := n) (ws.zip qs) (fun wq ↦ wq.1)
     (fun wq l ↦ ∏ i : Fin n, colFactor wq.2 i (l.getD i 0))
     fun wq ↦ isMultiaffine_prod n _ fun i X ↦ by simp only [colFactor]; ring
@@ -328,7 +327,7 @@ weight with a message is the batched codeword entries `Σ_q w_q Enc(G)[x_q]`, fo
 domain. -/
 theorem sum_inducedWeight_mul {n : ℕ} (R : ℕ) (hn : n ≤ 64) (qs : List ℕ) (ws : List E)
     (hw : ws.length = qs.length) (hq : ∀ q ∈ qs, q < 2 ^ (n + R)) (G : (Fin n → Bool) → E) :
-    ∑ p, Verifier.inducedWeight n qs ws (bitsL p) * G p =
+    ∑ p, inducedWeight n qs ws (bitsL p) * G p =
       ((ws.zip qs).map fun wq ↦ wq.1 * encAt n R G wq.2).sum := by
   simp_rw [inducedWeight_eq_sum n qs ws _ (length_bitsL _) hw, prod_colFactor_bitsL]
   rw [sum_listSum_mul (ws.zip qs) (fun wq ↦ wq.1) (fun wq p ↦ ofK (colWeight (K.ofBits wq.2) p))]

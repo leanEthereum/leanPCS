@@ -30,7 +30,7 @@ namespace LeanPcs.WhirProver.KeccakGkr
 
 section
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakGkr Finset
+open Spec.Field Spec.Verifier LeanPcs.Protocol.KeccakGkr Finset
 
 variable {P : ℕ} {col' col : ℕ → K}
 

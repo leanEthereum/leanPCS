@@ -13,10 +13,10 @@ public import Spec.Prover.Witness
 
 @[expose] public section
 
-namespace LeanPcs.Extraction
+namespace LeanPcs.Protocol.Extraction
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Verifier Spec.Whir LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.LeanIsa Spec.Verifier.Compile
+open Spec.Verifier Spec.Verifier.Whir Spec.Keccak
 
 /-- The little-endian 64-bit word of the first eight bytes (the inverse of `wordBytes`). -/
 def bytesWord (b : Bytes) : UInt64 :=
@@ -27,6 +27,6 @@ def bytesLanes : ℕ → Bytes → List UInt64
   | 0, _ => []
   | L + 1, b => bytesWord b :: bytesLanes L (b.drop 8)
 
-end LeanPcs.Extraction
+end LeanPcs.Protocol.Extraction
 
 end

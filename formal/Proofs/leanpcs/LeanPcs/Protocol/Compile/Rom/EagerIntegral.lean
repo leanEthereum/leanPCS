@@ -72,12 +72,12 @@ end Rom
 
 namespace Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 
 variable {dw : ℕ}
 
 /-- The programmed entries of a log are its hash entries at the programmed inputs. -/
-theorem progCount_eq_countL (S : Bytes → Prop) [DecidablePred S] (ℓ : Log dw) :
+theorem progCount_eq_countL (S : Spec.Verifier.Compile.Bytes → Prop) [DecidablePred S] (ℓ : Log dw) :
     progCount S ℓ = countL S ℓ :=
   (List.countP_eq_length_filter ..).symm
 

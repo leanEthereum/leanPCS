@@ -14,6 +14,9 @@ accepted run from a doomed boundary has potential at least one. In order:
 * the final inequality (`final_ineqGen`).
 -/
 
+
+open Spec.Verifier.Compile Spec.Verifier Spec.Prover
+
 namespace LeanPcs.Protocol.Compile.Rom
 
 @[expose] public section
@@ -49,7 +52,7 @@ final inequality (below) uses.
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 
 variable {X : Type} {σ : SeedsGen kit X} {P : VerifierProgram Bool}
 
@@ -587,7 +590,7 @@ factor is the proof of work's result on its third lane, `1`.
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 open scoped ENNReal
 
 /- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
@@ -640,7 +643,7 @@ theorem absorbNonce_option (F : KeccakState → Option KeccakState) (sp : Sponge
     absorbNonce (m := Option) F sp n = some r ↔
       ∃ sp1, Compile.absorb (m := Option) F sp n dsPowNonce = some sp1 ∧
         ∃ u, F (duplexInput sp1) = some u ∧
-          r = (Keccak.lane u 3, ⟨u, [], some (challengeOf u)⟩) := by
+          r = (F1600.lane u 3, ⟨u, [], some (challengeOf u)⟩) := by
   unfold absorbNonce duplex
   simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq]
   constructor

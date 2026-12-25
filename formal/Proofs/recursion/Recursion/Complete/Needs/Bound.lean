@@ -20,9 +20,11 @@ and **`completeness_with`**: the recursion's completeness of a fold at `proposed
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Field
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Field
 open Security.Recursion
 open PcsUse.Honest (mergeE)
 
@@ -30,7 +32,7 @@ open PcsUse.Honest (mergeE)
 degenerate challenges `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250` and leanPCS's completeness for π2's three openings,
 `2^35` bounding the setups', the provers' and the frame check's calls (membership's form, `needsBound`). -/
 def proposedBound (Q : ℕ) : ℚ :=
-  ((Q : ℚ) + 2 ^ 35) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250 + 3 * LeanPcs.completenessBound (Q + 2 ^ 35)
+  ((Q : ℚ) + 2 ^ 35) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250 + 3 * Security.LeanPcs.completenessBound (Q + 2 ^ 35)
 
 /-! ## The three events -/
 
@@ -64,7 +66,7 @@ def Budget (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) : Prop 
 def OpenNeeds (F : Fold) : Prop :=
   ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
     (Q : ℕ), Budget adversary Q →
-    Rpm.Pr (Rpm.run (gameN d program adversary)) OpenEv ≤ 3 * LeanPcs.completenessBound (Q + 2 ^ 35)
+    Rpm.Pr (Rpm.run (gameN d program adversary)) OpenEv ≤ 3 * Security.LeanPcs.completenessBound (Q + 2 ^ 35)
 
 /-- **The chain's degenerate events**, for a fold: at most `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250`. -/
 def ChainNeeds (F : Fold) : Prop :=
@@ -116,7 +118,7 @@ theorem needs_of {F : Fold} (hp : Pi1Honest) (ho : OpenNeeds F) (hc : ChainNeeds
   rw [e] at h0 h1 h2
   unfold proposedBound
   generalize (((Q : ℚ) + 2 ^ 35) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250) = A at h2 ⊢
-  generalize 3 * LeanPcs.completenessBound (Q + 2 ^ 35) = B at h1 ⊢
+  generalize 3 * Security.LeanPcs.completenessBound (Q + 2 ^ 35) = B at h1 ⊢
   generalize Rpm.Pr (Rpm.run (expN d program adversary).run) (fun a ↦ OpenEv (mergeE a)) = x at h1 s1
   generalize Rpm.Pr (Rpm.run (expN d program adversary).run) (fun a ↦ ChainEv d program (mergeE a)) = y at h2 s2
   generalize Rpm.Pr (Rpm.run (expN d program adversary).run) (fun a ↦ NeverEv d program (mergeE a)) = z at h0 s2
@@ -132,8 +134,8 @@ theorem proposedBound_big (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ proposedBound Q
     have : (0 : ℚ) ≤ 2 ^ 35 := by positivity
     linarith
   have h2 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250 := by positivity
-  have h3 : (0 : ℚ) ≤ 3 * LeanPcs.completenessBound (Q + 2 ^ 35) := by
-    unfold LeanPcs.completenessBound; positivity
+  have h3 : (0 : ℚ) ≤ 3 * Security.LeanPcs.completenessBound (Q + 2 ^ 35) := by
+    unfold Security.LeanPcs.completenessBound; positivity
   exact le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 h2) h3
 
 /-- **`proposedBound` is Security's bound**, at either fold (π2's own claims three in both). -/

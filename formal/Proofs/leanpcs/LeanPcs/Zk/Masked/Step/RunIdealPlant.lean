@@ -42,8 +42,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Rpm
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost cost_bind cost_pure blocks)
 open OracleComp OracleSpec
@@ -209,7 +210,7 @@ theorem zkHeight_succ {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) :
     simp only [zkHeight, zkLevels, hl, Option.getD_some, List.head?_cons, Option.map_some]
   obtain ⟨⟨h1, h2, h3, h4⟩, h5⟩ := hv.zk
   dsimp only at h1 h2 h3 h4
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   exact ⟨n - 5 + logInvRate, by omega, by omega, by omega⟩
 

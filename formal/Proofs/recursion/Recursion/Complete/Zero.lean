@@ -20,10 +20,12 @@ whose π2 proof was made, the frame check's `α` not degenerate, is accepted. So
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
 open OracleComp OracleSpec
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Field
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Field
 open Security.Recursion
 open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF evalAt_bind evalAt_fwdF
   liftId liftId_pure liftId_bind bridge mem_support_runFrom_bind mem_support_runFrom)
@@ -92,13 +94,13 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The setup's two commitments** over `π`: π1's setup words', then π2's at π1's commitment. -/
 def setupWith (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) :
-    m (Option (LeanPcs.Commitment × LeanPcs.Commitment)) := do
-  let c1 ← (·.map (·.commitment)) <$> LeanPcs.Prover.commit π (Spec.Pi1.setupShape d.pi1Shape)
+    m (Option (Spec.LeanPcs.Commitment × Spec.LeanPcs.Commitment)) := do
+  let c1 ← (·.map (·.commitment)) <$> Spec.LeanPcs.Prover.commit π (Spec.Pi1.setupShape d.pi1Shape)
     (Spec.Pi1.setupWords program d.pi1Shape)
   match c1 with
   | none => pure none
   | some c1 => (fun c2 ↦ c2.map (c1, ·)) <$> ((·.map (·.commitment)) <$>
-      LeanPcs.Prover.commit π (circuitAt d c1).setupShape (setupWords (circuitAt d c1)))
+      Spec.LeanPcs.Prover.commit π (circuitAt d c1).setupShape (setupWords (circuitAt d c1)))
 
 end Setup
 
@@ -132,9 +134,9 @@ theorem recorded_pure_fst {α β : Type} (c : Rpm.Comp α) (f : α → β) :
 theorem setup_map (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) :
     (·.map fun st ↦ (st.pi1, st.pi2)) <$> setup d program = setupWith Rpm.queryPermutation d program := by
   unfold setup Security.Frame.honestCommitment setupWith
-  set A : Rpm.Comp (Option LeanPcs.Commitment) :=
-    (fun o : Option (LeanPcs.Prover.Committed (Spec.Pi1.setupShape d.pi1Shape)) ↦ o.map (·.commitment)) <$>
-      LeanPcs.Prover.commit Rpm.queryPermutation (Spec.Pi1.setupShape d.pi1Shape)
+  set A : Rpm.Comp (Option Spec.LeanPcs.Commitment) :=
+    (fun o : Option (Spec.LeanPcs.Prover.Committed (Spec.Pi1.setupShape d.pi1Shape)) ↦ o.map (·.commitment)) <$>
+      Spec.LeanPcs.Prover.commit Rpm.queryPermutation (Spec.Pi1.setupShape d.pi1Shape)
         (Spec.Pi1.setupWords program d.pi1Shape) with hA
   rw [map_bind]
   conv_rhs => rw [← PcsUse.fst_recorded A, bind_map_left]
@@ -198,12 +200,13 @@ theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F
     (hQ st)) p.2 (by omega) q hq
   obtain ⟨r, hr, rfl⟩ := mem_support_runFrom ho
   set g := LeanPcs.Complete.gOf r.2
-  have hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
+  have hg : ∀ x y, LeanPcs.Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
   obtain ⟨hext2, hev⟩ := bridge g (honestWith fwdF d program st q.1) q.2 r hr
   obtain ⟨t, ht⟩ := hev hg
   -- the setup at `g`
   have hps : ((p.1.map fun st ↦ (st.pi1, st.pi2)), p.2) ∈
-      support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (embed (setupWith fwdF d program)))).run
+      support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles (Rpm.toOracleComp (embed (setupWith fwdF d
+        program)))).run
         []) := by
     rw [embed_setupWith, ← setup_map, Rpm.toOracleComp_map, simulateQ_map, StateT.run_map, support_map]
     exact ⟨p, hp', rfl⟩
@@ -211,7 +214,7 @@ theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F
   obtain ⟨t', ht'⟩ := hsev fun x y hxy ↦ hg x y (hext2 x y (hext1 x y hxy))
   rw [evalAt_setupWith, hpi, StateT.run_pure] at ht'
   simp only [Option.map_some] at ht'
-  obtain ⟨sc, hsc2, hsc2'⟩ : ∃ sc, Id.run (LeanPcs.Prover.commit (M := Id) g (circuitAt d st.pi1).setupShape
+  obtain ⟨sc, hsc2, hsc2'⟩ : ∃ sc, Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (circuitAt d st.pi1).setupShape
       (setupWords (circuitAt d st.pi1))) = some sc ∧ sc.commitment = st.pi2 := by
     unfold setupWith at ht'
     simp only [Id.run_bind, Id.run_map] at ht'
@@ -219,7 +222,7 @@ theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F
     · cases ht'
     next c1 hc1 =>
       simp only [Id.run_map, Option.map_map] at ht'
-      rcases h2 : Id.run (LeanPcs.Prover.commit (M := Id) g (circuitAt d c1).setupShape
+      rcases h2 : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (circuitAt d c1).setupShape
         (setupWords (circuitAt d c1))) with _ | c2
       · rw [h2] at ht'; cases ht'
       · rw [h2] at ht'

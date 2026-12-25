@@ -16,7 +16,7 @@ the stream (`runC_runBlocks`), its result there when every block fits.
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
+open Spec Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi2
 
 section Chan
 
@@ -60,7 +60,7 @@ theorem runC_take (n : Nat) (c : Chan) :
 /-- **A challenge, run**: the state hashed with the bytes read since the last challenge. -/
 theorem runC_sample (π : KeccakState → m KeccakState) (c : Chan) :
     runC (sampleWith π) c = (fun st ↦ some (Pi1.challengeOf st, { c with absorbed := c.cursor, state := st })) <$>
-      keccak256With π (c.state ++ slice c.data c.absorbed c.cursor) := by
+      Spec.keccak256With π (c.state ++ slice c.data c.absorbed c.cursor) := by
   unfold sampleWith
   simp [runC, StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift, OptionT.run_bind,
     OptionT.run_monadLift, Option.elimM, map_eq_bind_pure_comp]
@@ -125,7 +125,7 @@ first. -/
 def chainWith (st : Bytes) : List Bytes → m (List Bytes)
   | [] => pure []
   | seg :: segs => do
-    let st' ← keccak256With π (st ++ seg)
+    let st' ← Spec.keccak256With π (st ++ seg)
     let sts ← chainWith st' segs
     pure (st' :: sts)
 
@@ -161,7 +161,7 @@ theorem runC_block (ns : List Nat) (c : Chan) (hc : c.cursor ≤ c.data.length) 
       if c.cursor + ns.sum ≤ c.data.length then
         (fun st ↦ some ((chunks c.data c.cursor ns, Pi1.challengeOf st),
           { c with cursor := c.cursor + ns.sum, absorbed := c.cursor + ns.sum, state := st })) <$>
-          keccak256With π (c.state ++ slice c.data c.absorbed (c.cursor + ns.sum))
+          Spec.keccak256With π (c.state ++ slice c.data c.absorbed (c.cursor + ns.sum))
       else pure none := by
   unfold block
   rw [runC_bind, runC_takes _ _ hc]

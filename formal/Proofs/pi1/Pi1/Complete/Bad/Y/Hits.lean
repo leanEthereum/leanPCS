@@ -26,7 +26,7 @@ then a bad edge (`YEdge`), `Z_bad` nonzero of degree at most `2^25` at the deplo
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanPcs.Semantics Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open OracleComp OracleSpec Spec.LeanIsa Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse.Honest (fwdF)
 
 /-- `Z_bad` depends on the shape's heights only. -/
@@ -74,7 +74,7 @@ theorem hitsY : HitsD Glue.BadYAt YCol := by
     rw [hseed]
     exact hfront
   -- the point draw's message and its chain of recorded calls
-  set W := (s.cF.write (LeanPcs.digestBytes s.c2c.commitment.root)).write (scalarBytes s.c2c.commitment.oodValue)
+  set W := (s.cF.write (Spec.LeanPcs.digestBytes s.c2c.commitment.root)).write (scalarBytes s.c2c.commitment.oodValue)
     with hW
   have hlen : 136 ≤ W.absorbing.length := absorbing_length_ge (front_tailed g _ _ _ _ _ _ hfront) _ _
   obtain ⟨n, x, hn, hmem, h0, hstep, hend, hx0⟩ := keccakStateWith_chain_hd g W.absorbing hlen tape

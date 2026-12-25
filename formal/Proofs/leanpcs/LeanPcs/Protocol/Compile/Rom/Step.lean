@@ -42,9 +42,12 @@ The proof (see `LeanPcs.Protocol.Compile.Rom.Potential` for the terms):
   (`sum_powOk_mul_challengeOf_div_le`), so the average is at most `2^-min(b, 64) · esc D h p`.
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 open scoped ENNReal
 
 @[expose] public section
@@ -95,7 +98,7 @@ theorem term_step_new {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞
       have h1 : (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
           term C.D (ℓ ++ [.inr (t, u)]) (Shape.st h p (some (b, n)), u)) /
             Fintype.card KeccakState ≤
-          ind (C.D h) * ((∑ u, ind (powOk b (Keccak.lane u 3) = true) *
+          ind (C.D h) * ((∑ u, ind (powOk b (F1600.lane u 3) = true) *
             escAt C.D (challengeOf u) h p) / Fintype.card KeccakState) := by
         rw [← mul_div_assoc, Finset.mul_sum]
         refine ENNReal.div_le_div_right (Finset.sum_le_sum fun u _ ↦ ?_) _

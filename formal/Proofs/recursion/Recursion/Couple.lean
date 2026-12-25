@@ -11,7 +11,7 @@ public import LeanPcs.Common.Probability
 # Games compared with the permutation fixed
 
 The model's permutation is lazily sampled; a game's event has the average, over every permutation `σ` fixed from the
-start, of its probability when `π` is `σ` (`Common.prEvent_runWithRandomPermutation_eq_avg`).
+start, of its probability when `π` is `σ` (`LeanPcs.Common.prEvent_runWithRandomPermutation_eq_avg`).
 With `σ` fixed (`atPerm σ`) a computation keeps only its coins, and the verifiers, which flip none, are values:
 π2's verifier (`atPerm_verifyWith`, by `Recursion.Natural.verifyWith_natural` twice: into the run at `σ`, then out of
 `Id`) and leanPCS's (`atPerm_verifyBytesWith`, by `LeanPcs.Natural.verifyWith_natural`). So games that share their
@@ -21,9 +21,11 @@ first part (the setups and the adversary) compare by what their last parts compu
 
 @[expose] public section
 
+open Security LeanPcs
+
 namespace Recursion.Couple
 
-open OracleComp OracleSpec Spec Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec Spec Spec.Field Spec.Keccak Spec.LeanIsa
 open scoped ENNReal
 
 /-- **A computation with `π` fixed to `σ`**: coins only. -/
@@ -65,9 +67,9 @@ theorem atPerm_verifyWith (inst : Spec.Pi2.Instance) (claim stream : Bytes) :
 
 /-- **leanPCS's verifier with `π` fixed** is its value at `σ`. -/
 theorem atPerm_verifyBytesWith (r : Nat) (bytes proof : Bytes) :
-    atPerm σ (LeanPcs.verifyBytesWith Rpm.queryPermutation r bytes proof) =
-      pure (Id.run (LeanPcs.verifyBytesWith (idPerm σ) r bytes proof)) := by
-  unfold LeanPcs.verifyBytesWith
+    atPerm σ (Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation r bytes proof) =
+      pure (Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) r bytes proof)) := by
+  unfold Spec.LeanPcs.verifyBytesWith
   split
   · exact atPerm_pure σ _
   · rw [LeanPcs.Natural.verifyWith_natural (atPerm σ) (atPerm_pure σ) (atPerm_bind σ)]
@@ -85,12 +87,12 @@ theorem atPerm_mapM {α β : Type} (f : α → Rpm.Comp β) (g : α → β) (h :
 
 /-- **An opening's verdict at `σ`.** -/
 def verifyAt (o : Bytes × Bytes) : Bool :=
-  Id.run (LeanPcs.verifyBytesWith (idPerm σ) Spec.Frame.logInvRate o.1 o.2)
+  Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) Spec.Frame.logInvRate o.1 o.2)
 
 /-- At a fixed `σ`, the openings' verdicts are the values `verifyAt σ`. -/
 theorem atPerm_verdicts (openings : List (Bytes × Bytes)) :
     atPerm σ (openings.mapM fun (claim, proof) ↦
-        LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof) =
+        Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof) =
       pure (openings.map (verifyAt σ)) :=
   atPerm_mapM σ _ _ (fun _ ↦ atPerm_verifyBytesWith σ _ _ _) openings
 

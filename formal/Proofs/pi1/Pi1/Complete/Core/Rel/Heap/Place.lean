@@ -17,7 +17,7 @@ values (`fold_prod`). Unused blocks write nothing (`fold_unused`).
 namespace Pi1.Complete.Core.Rel.Heap
 
 open Finset
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-- **`heapOf`'s step on a block**, the values of each kind given. -/
 def placeStep (V : Leaves → Array E) (heap : Array E) (b : Block) : Array E :=

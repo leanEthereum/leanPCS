@@ -20,7 +20,8 @@ namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit
 
-open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
 open PcsUse (leafBytes)
 
@@ -40,7 +41,7 @@ theorem parentsOf_getD (g : KeccakState → KeccakState) (k : ℕ) (level : Arra
   idMapM_range _ _ hj _
 
 /-- A leaf at `g` is the hash of its words' bytes. -/
-theorem leavesOf_getD (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word) {x : ℕ}
+theorem leavesOf_getD (g : KeccakState → KeccakState) (height : ℕ) (word : Spec.Prover.Word) {x : ℕ}
     (hx : x < 2 ^ height) :
     (leavesOf g height word).getD x default = Id.run (shake256_320With (permOf g) (leafBytes word x)) :=
   idMapM_range _ _ hx _
@@ -127,23 +128,23 @@ theorem topOf_unique {E : PermutationEdges KeccakState} :
 /-! ## The leaves -/
 
 /-- The calls of each leaf's hash are in `treeLog`. -/
-theorem leaf_sub_treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word)
+theorem leaf_sub_treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : Spec.Prover.Word)
     {x : ℕ}
     (hx : x < 2 ^ height) {c : KeccakState} (hc : c ∈ shakeCalls g (leafBytes word x)) : c ∈ treeLog g height word :=
   List.mem_append_right _ (mem_flatMap_range_rev hx (List.mem_reverse.mpr hc))
 
 /-- The calls of the tree's levels are in `treeLog`. -/
-theorem levels_sub_treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word)
+theorem levels_sub_treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : Spec.Prover.Word)
     {c : KeccakState} (hc : c ∈ levelLog g height (leavesOf g height word)) : c ∈ treeLog g height word :=
   List.mem_append_left _ hc
 
 /-- **One word a root**: two words of equal leaf lengths whose trees' calls at the edges' function are recorded and
 whose roots agree are equal on every leaf, unless some edge is a binding collision. -/
-theorem tree_unique {E : PermutationEdges KeccakState} (height : ℕ) (w w' : LeanPcs.Protocol.Compile.Word)
+theorem tree_unique {E : PermutationEdges KeccakState} (height : ℕ) (w w' : Spec.Prover.Word)
     (hlen : ∀ x < 2 ^ height, (w x).length = (w' x).length)
     (hrec : ∀ c ∈ treeLog (gOf E) height w ++ treeLog (gOf E) height w', Recorded E c)
-    (h : (Id.run (LeanPcs.Prover.buildTreeM (permOf (gOf E)) height w)).root =
-      (Id.run (LeanPcs.Prover.buildTreeM (permOf (gOf E)) height w')).root) :
+    (h : (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf (gOf E)) height w)).root =
+      (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf (gOf E)) height w')).root) :
     SomeBad BindColl E ∨ ∀ x < 2 ^ height, w x = w' x := by
   rw [root_buildTreeM, root_buildTreeM] at h
   rcases topOf_unique height _ _ (fun c hc ↦ hrec c (by

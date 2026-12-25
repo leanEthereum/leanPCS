@@ -14,25 +14,28 @@ by naturality from `Id`. Pieces of `ProverCoupling`.
 
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
-open LeanPcs.WhirProver (grindTries)
+open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover
+  LeanPcs.Prover Spec.Membership
+open Spec.Prover (grindTries)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
 
 /-- With pure oracles, `commitH` is the value of its run in `Id`. -/
-theorem commitH_pure (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem commitH_pure (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     commitH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) shape words =
       pure (commitH (M := Id) h p shape words).run :=
   (LeanPcs.Prover.commitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) h p shape words).symm
 
 /-- With pure oracles, `proveH` is the value of its run in `Id`. -/
-theorem proveH_pure {shape : LeanPcs.Shape} (c : Committed shape) (point : Vector E shape.n) (fuel : Nat) :
+theorem proveH_pure {shape : Spec.LeanPcs.Shape} (c : Committed shape) (point : Vector E shape.n) (fuel : Nat) :
     proveH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c point fuel =
       pure (proveH (M := Id) h p c point fuel).run :=
   (LeanPcs.Prover.proveH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)

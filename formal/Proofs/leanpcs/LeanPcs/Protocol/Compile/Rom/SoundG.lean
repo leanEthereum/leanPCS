@@ -51,9 +51,12 @@ injectivity of the answers and the extraction read the entries that are not prog
 programmed inputs only as holders of earlier answers.
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 

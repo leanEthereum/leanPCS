@@ -17,9 +17,9 @@ honest script on every valid ladder).
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (Script)
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
+open Spec.Prover (Script)
 open OracleComp OracleSpec
 
 /-! ## Scripts that commit short rows -/
@@ -90,7 +90,7 @@ theorem follow [Inhabited α] : ∀ p : VerifierProgram α, ScriptWordsLE B (Scr
 /-- A sumcheck stays within the word bound. -/
 theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     ∀ (modes : List (Option E)) (st : σ),
-      ScriptWordsLE B (LeanPcs.WhirProver.sumcheckBy round fold modes st)
+      ScriptWordsLE B (Spec.Prover.sumcheckBy round fold modes st)
   | [], _ => trivial
   | _ :: modes, _ =>
     bind (sendList _) fun _ ↦ bind sampleE fun _ ↦
@@ -98,7 +98,7 @@ theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) 
 
 /-- The fold rounds stay within the word bound. -/
 theorem foldRoundsA (k : ℕ) (w p : Array E) :
-    ScriptWordsLE B (LeanPcs.WhirProver.foldRoundsA k w p) :=
+    ScriptWordsLE B (Spec.Prover.foldRoundsA k w p) :=
   bind (sumcheckBy _ _ _ _) fun _ ↦ trivial
 
 end ScriptWordsLE
@@ -147,7 +147,7 @@ theorem wordsLE_levelsA (height : ℕ) :
         ScriptWordsLE.bind (ScriptWordsLE.grindBits _) fun _ ↦ ScriptWordsLE.bind
         (ScriptWordsLE.follow _) fun _ ↦ ScriptWordsLE.bind ScriptWordsLE.sampleE fun _ ↦
         ScriptWordsLE.bind ScriptWordsLE.queryS fun _ ↦ wordsLE_levelsA height _ _ _ _ h.2
-      · simp only [LeanPcs.WhirProver.levelWordFast, LeanPcs.WhirProver.levelWordFast.levelWordOf]
+      · simp only [Spec.Prover.levelWordFast, Spec.Prover.levelWordFast.levelWordOf]
         rw [length_flatMap_three, List.length_range]
         exact h.1.2
 

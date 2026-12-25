@@ -11,7 +11,8 @@ public import Pi1.Sound.Rate.Unique
 A message gets its first rate answer at some query of a transcript; in the random-permutation model the answer is
 then fresh as a whole: the two-oracle simulator answers the query completing the message's path with the random
 oracle's digest of the message, which no one asked before, and uniform bits for the rest of the state
-(`Common.rootedAnswer2`). So whatever was known before, the rate answer falls in a set of at most `b` rate blocks
+(`LeanPcs.Common.rootedAnswer2`). So whatever was known before, the rate answer falls in a set of at most `b` rate
+blocks
 with probability at most `b / 2^1088`.
 
 **`freshRate_le`**: in a recorded game of at most `Q` calls of `π`, `π⁻¹`, a message gets its first rate answer in a
@@ -22,13 +23,16 @@ needed: a rate answer is never changed (`rateAnswersOf_take_le`).
 
 @[expose] public section
 
+open Security
+
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace Pi1.Sound.Rate
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
+open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
 open PcsUse (SimSt SpSt SpQuery SimLog Hfs simRun SimInv)
 
 /-- **A bad set of rate answers**, of the rate evaluations before and the message. -/

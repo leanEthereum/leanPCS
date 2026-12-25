@@ -8,7 +8,7 @@ public import Mathlib.Tactic.IntervalCases
 # The Keccak-f block's rounds
 
 `Spec.Pi1.FlockBlock.round` (`keccak.rs`' `round`: `π ρ θ`, then χ and ι) is the spec's round
-(`LeanPcs.Semantics.Keccak.round`) on the same lanes (`flockRound_eq`), so the block's 24 rounds are Keccak-f[1600]
+(`Spec.Keccak.F1600.round`) on the same lanes (`flockRound_eq`), so the block's 24 rounds are Keccak-f[1600]
 (`flockRounds_eq`).
 -/
 
@@ -16,11 +16,11 @@ public import Mathlib.Tactic.IntervalCases
 
 namespace Pi1.Complete.Core.Trace.Copies
 
-open Spec.Field LeanPcs.Semantics Spec.Pi1.FlockBlock
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1.FlockBlock
 
 /-- `rotl` is the spec's rotation below 64. -/
-theorem rotl_eq_rot (x : UInt64) {r : ℕ} (hr : r < 64) : rotl x r = Keccak.rot x r := by
-  unfold rotl Keccak.rot
+theorem rotl_eq_rot (x : UInt64) {r : ℕ} (hr : r < 64) : rotl x r = F1600.rot x r := by
+  unfold rotl F1600.rot
   rw [Nat.mod_eq_of_lt hr]
 
 /-- `SOURCE[π(s)] = (s, ρ_s)`. -/
@@ -72,7 +72,7 @@ def colF (a : Array UInt64) (x : ℕ) : UInt64 :=
 
 /-- `θ`'s lane-`s` term, as the spec writes it. -/
 def thetaS (a : Array UInt64) (s : ℕ) : UInt64 :=
-  a[s]?.getD 0 ^^^ colF a ((s + 4) % 5) ^^^ Keccak.rot (colF a ((s + 1) % 5)) 1
+  a[s]?.getD 0 ^^^ colF a ((s + 4) % 5) ^^^ F1600.rot (colF a ((s + 1) % 5)) 1
 
 /-- `a[i]!` on lanes is the lane or zero. -/
 theorem bang_eq (a : Array UInt64) (i : ℕ) : a[i]! = a[i]?.getD 0 := by
@@ -83,13 +83,13 @@ theorem bang_eq (a : Array UInt64) (i : ℕ) : a[i]! = a[i]?.getD 0 := by
 /-- The spec's `θ` (the first half of `Keccak.linear`). -/
 def thetaV (v : KeccakState) : KeccakState :=
   let c : Vector UInt64 5 := Vector.ofFn fun x ↦
-    Keccak.lane v x ^^^ Keccak.lane v (x + 5) ^^^ Keccak.lane v (x + 10) ^^^ Keccak.lane v (x + 15) ^^^
-      Keccak.lane v (x + 20)
+    F1600.lane v x ^^^ F1600.lane v (x + 5) ^^^ F1600.lane v (x + 10) ^^^ F1600.lane v (x + 15) ^^^
+      F1600.lane v (x + 20)
   let cAt := fun x ↦ c.toArray.getD x 0
-  Vector.ofFn fun i ↦ Keccak.lane v i ^^^ cAt ((i.val + 4) % 5) ^^^ Keccak.rot (cAt ((i.val + 1) % 5)) 1
+  Vector.ofFn fun i ↦ F1600.lane v i ^^^ cAt ((i.val + 4) % 5) ^^^ F1600.rot (cAt ((i.val + 1) % 5)) 1
 
-theorem linear_eq (v : KeccakState) : Keccak.linear v = (List.range 25).foldl
-    (fun b i ↦ b.setIfInBounds (keccakPi i) (Keccak.rot (Keccak.lane (thetaV v) i) (keccakRho.getD i 0)))
+theorem linear_eq (v : KeccakState) : F1600.linear v = (List.range 25).foldl
+    (fun b i ↦ b.setIfInBounds (keccakPi i) (F1600.rot (F1600.lane (thetaV v) i) (keccakRho.getD i 0)))
     (Vector.replicate 25 0) := rfl
 
 theorem thetaV_lane (a : Array UInt64) (h : a.size = 25) (s : ℕ) (hs : s < 25) :
@@ -97,20 +97,20 @@ theorem thetaV_lane (a : Array UInt64) (h : a.size = 25) (s : ℕ) (hs : s < 25)
   unfold thetaV
   have hm4 : (s + 4) % 5 < 5 := Nat.mod_lt _ (by norm_num)
   have hm1 : (s + 1) % 5 < 5 := Nat.mod_lt _ (by norm_num)
-  simp [Keccak.lane, Array.getD_eq_getD_getElem?, hs, hm4, hm1, thetaS, colF]
+  simp [F1600.lane, Array.getD_eq_getD_getElem?, hs, hm4, hm1, thetaS, colF]
 
 /-- **The spec's linear part** at lane `π(s)`. -/
 theorem linear_pi (a : Array UInt64) (h : a.size = 25) (s : ℕ) (hs : s < 25) :
-    Keccak.lane (Keccak.linear ⟨a, h⟩) (keccakPi s) = Keccak.rot (thetaS a s) (keccakRho.getD s 0) := by
+    F1600.lane (F1600.linear ⟨a, h⟩) (keccakPi s) = F1600.rot (thetaS a s) (keccakRho.getD s 0) := by
   rw [linear_eq]
-  unfold Keccak.lane
+  unfold F1600.lane
   rw [foldl_set_hit keccakPi _ (List.range 25) _ s (List.mem_range.mpr hs) (List.nodup_range)
     (fun i hi e ↦ pi_inj i (List.mem_range.mp hi) s hs e) (pi_lt s hs)]
   rw [thetaV_lane a h s hs]
 
 /-- **The block's linear part** at lane `π(s)`. -/
 theorem piRhoTheta_pi (a : Array UInt64) (s : ℕ) (hs : s < 25) :
-    (piRhoTheta a)[keccakPi s]?.getD 0 = Keccak.rot (thetaS a s) (keccakRho.getD s 0) := by
+    (piRhoTheta a)[keccakPi s]?.getD 0 = F1600.rot (thetaS a s) (keccakRho.getD s 0) := by
   have hp : keccakPi s < Spec.Pi1.Keccak.lanes := pi_lt s hs
   have hm4 : (s % 5 + 4) % 5 < 5 := Nat.mod_lt _ (by norm_num)
   have hm1 : (s % 5 + 1) % 5 < 5 := Nat.mod_lt _ (by norm_num)
@@ -126,7 +126,7 @@ theorem piRhoTheta_pi (a : Array UInt64) (s : ℕ) (hs : s < 25) :
 
 /-- The two linear parts agree lane by lane. -/
 theorem piRhoTheta_lane (a : Array UInt64) (h : a.size = 25) (i : ℕ) (hi : i < 25) :
-    (piRhoTheta a)[i]?.getD 0 = (Keccak.linear ⟨a, h⟩).toArray.getD i 0 := by
+    (piRhoTheta a)[i]?.getD 0 = (F1600.linear ⟨a, h⟩).toArray.getD i 0 := by
   obtain ⟨s, hs, rfl⟩ := pi_onto i hi
   rw [piRhoTheta_pi a s hs]
   exact (linear_pi a h s hs).symm
@@ -161,26 +161,26 @@ theorem flock_lane (a : Array UInt64) (j : ℕ) (i : ℕ) (hi : i < 25) :
 
 /-- The spec's round, lane by lane. -/
 theorem spec_lane (v : KeccakState) (rc : UInt64) (i : ℕ) (hi : i < 25) :
-    (Keccak.round v rc).toArray[i]?.getD 0 = chiLane (fun k ↦ (Keccak.linear v).toArray[k]?.getD 0) rc i := by
-  unfold Keccak.round
-  generalize Keccak.linear v = L
+    (F1600.round v rc).toArray[i]?.getD 0 = chiLane (fun k ↦ (F1600.linear v).toArray[k]?.getD 0) rc i := by
+  unfold F1600.round
+  generalize F1600.linear v = L
   obtain ⟨LA, hLA⟩ := L
   by_cases hi0 : i = 0
   · subst hi0
-    simp [chiLane, Keccak.lane, Array.getD_eq_getD_getElem?, Vector.toArray_setIfInBounds]
-  · simp [chiLane, Keccak.lane, Array.getD_eq_getD_getElem?, Vector.toArray_setIfInBounds, hi0, hi,
+    simp [chiLane, F1600.lane, Array.getD_eq_getD_getElem?, Vector.toArray_setIfInBounds]
+  · simp [chiLane, F1600.lane, Array.getD_eq_getD_getElem?, Vector.toArray_setIfInBounds, hi0, hi,
       Ne.symm hi0, chi_idx1, chi_idx2]
 
 /-- **One round of the block is the spec's** (`keccak.rs`' `round`, Keccak-f[1600]'s round with `RC_j`). -/
 theorem flockRound_eq (a : Array UInt64) (h : a.size = 25) (j : ℕ) :
-    (round a j).2.2 = (Keccak.round ⟨a, h⟩ (Spec.Pi1.Keccak.rc j)).toArray := by
+    (round a j).2.2 = (F1600.round ⟨a, h⟩ (Spec.Pi1.Keccak.rc j)).toArray := by
   apply Array.ext_getElem?
   intro i
   by_cases hi : i < 25
   · have e1 := flock_lane a j i hi
     have e2 := spec_lane ⟨a, h⟩ (Spec.Pi1.Keccak.rc j) i hi
     have hs1 : i < (round a j).2.2.size := by rw [round_size]; exact hi
-    have hs2 : i < (Keccak.round ⟨a, h⟩ (Spec.Pi1.Keccak.rc j)).toArray.size := by simp [hi]
+    have hs2 : i < (F1600.round ⟨a, h⟩ (Spec.Pi1.Keccak.rc j)).toArray.size := by simp [hi]
     rw [Array.getElem?_eq_getElem hs1, Option.getD_some] at e1
     rw [Array.getElem?_eq_getElem hs2, Option.getD_some] at e2
     rw [Array.getElem?_eq_getElem hs1, Array.getElem?_eq_getElem hs2, e1, e2]
@@ -194,7 +194,7 @@ theorem keccakRC_eq : keccakRC = (List.range Spec.Pi1.Keccak.rounds).map Spec.Pi
 /-- Rounds of the block from a state are the spec's rounds. -/
 theorem foldl_round (L : List ℕ) : ∀ v : KeccakState,
     L.foldl (fun s j ↦ (round s j).2.2) v.toArray =
-        (L.foldl (fun v j ↦ Keccak.round v (Spec.Pi1.Keccak.rc j)) v).toArray := by
+        (L.foldl (fun v j ↦ F1600.round v (Spec.Pi1.Keccak.rc j)) v).toArray := by
   induction L with
   | nil => intro v; rfl
   | cons j L ih =>

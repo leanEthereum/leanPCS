@@ -28,13 +28,15 @@ relation false of `C1`'s extracted words (`not_relK`); then the PIOP's `lostWon`
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound.Inst
 
 open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1 LeanPcs.Field
 
 /-- Words read at a shape equal to another are read at it. -/
-theorem extracted_at {n : ℕ} {sh : LeanPcs.Shape} (h : (⟨n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = sh)
-    {c : LeanPcs.Commitment} {log : Rpm.Log} {W : Vector K (2 ^ n)}
+theorem extracted_at {n : ℕ} {sh : Spec.LeanPcs.Shape} (h : (⟨n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = sh)
+    {c : Spec.LeanPcs.Commitment} {log : Rpm.Log} {W : Vector K (2 ^ n)}
     (hW : LeanPcs.pcsExtractor ⟨n, Spec.Frame.logInvRate⟩ c log = some W) :
     ∃ W', LeanPcs.pcsExtractor sh c log = some W' ∧ (⟨n, W⟩ : Chain.Words) = ⟨sh.n, W'⟩ := by
   subst h
@@ -67,7 +69,7 @@ theorem wsOf_getD_other (κ : ℕ) (w1 w2 : Chain.Words) {k : ℕ} (h0 : k ≠ 0
 theorem heights_le {S : Shape} (hd : S ∈ shapes) : ∀ r ∈ S.heights, r ≤ 31 := by
   rcases shape_cases hd with rfl | rfl <;> decide +kernel
 
-theorem valid_of {sh : LeanPcs.Shape} (hr : sh.logInvRate = 1) (h1 : 16 ≤ sh.n) (h2 : sh.n ≤ 32) : sh.Valid :=
+theorem valid_of {sh : Spec.LeanPcs.Shape} (hr : sh.logInvRate = 1) (h1 : 16 ≤ sh.n) (h2 : sh.n ≤ 32) : sh.Valid :=
   ⟨h1, h2, by omega, by omega⟩
 
 /-- `C1`'s PCS shape is valid at the reference shapes. -/
@@ -102,8 +104,8 @@ theorem words_at {L : Layout} {j : ℕ} {s : RoundSpec} (hr : s.root = true)
     (h1 : s.nv - L.ints j - L.pre j = 1) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E} {ood : E}
     (hroot : (parseRound L j s chunk).1 = some roots) (hood : (parseRound L j s chunk).2.getLast? = some ood)
-    {log : Rpm.Log} {sh : LeanPcs.Shape} {pt : List E} {v : E}
-    (hsh : (⟨pt.length, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = sh) (hv : sh.Valid)
+    {log : Rpm.Log} {sh : Spec.LeanPcs.Shape} {pt : List E} {v : E}
+    (hsh : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = sh) (hv : sh.Valid)
     (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf (rootBytes roots.1 roots.2) ood pt v)) :
     ∃ W, LeanPcs.pcsExtractor sh (chunkCommitment L j chunk) log = some W ∧ Pi1.Ids.HoldsW ⟨sh.n, W⟩ pt v := by
   obtain ⟨W, hW, hH⟩ := words_of_claim hr h1 hb hfit hroot hood (by rw [hsh]; exact hv) hext
@@ -197,7 +199,7 @@ variable (deployment : Deployment) {F : _root_.KeccakVm.KeccakFlockSpec} (hT : P
 /-- **π1's link** (`Parts.link`) from the PIOP's `lostWon`. -/
 theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape ∈ shapes) (hval : deployment.Valid)
     (hout : OutFacts deployment.shape)
-    (pi stream : Bytes) (setup : LeanPcs.Commitment) (log : Rpm.Log) (done : Done) (tl : List E)
+    (pi stream : Bytes) (setup : Spec.LeanPcs.Commitment) (log : Rpm.Log) (done : Done) (tl : List E)
     (_h32 : pi.length = 32) (hdl : done.length = (rounds deployment.shape).length)
     (hparse : ∀ k (hk : k < done.length), (done[k]).1 = parseRound (layout deployment.shape) k
         ((rounds deployment.shape).getD k ⟨false, 0, 0⟩)
@@ -227,7 +229,7 @@ theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape �
   set out := (prog deployment.shape (publicWords pi)).out done tl
   have hcls : claims setup out = [claimOf (rootBytes out.roots.1.1 out.roots.1.2) out.oods.1 p1 v1,
       claimOf (rootBytes out.roots.2.1 out.roots.2.2) out.oods.2 p2 v2,
-      claimOf (LeanPcs.digestBytes setup.root) setup.oodValue p3 v3] := by
+      claimOf (Spec.LeanPcs.digestBytes setup.root) setup.oodValue p3 v3] := by
     simp [claims, hop]
   have he0 := hcl 0 (by norm_num) _ (by rw [hcls]; rfl)
   have he1 := hcl 1 (by norm_num) _ (by rw [hcls]; rfl)

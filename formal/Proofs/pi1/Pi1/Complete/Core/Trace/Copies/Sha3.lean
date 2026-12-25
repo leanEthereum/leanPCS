@@ -17,8 +17,8 @@ A `SHA3` row of `traceRun` holds the read state's 25 lanes (columns `9 … 33`) 
 
 namespace Pi1.Complete.Core.Trace.Copies
 
-open Spec.Field Spec.KeccakVm Spec.Pi1.Prover Pi1.Complete.Core.Trace
-open LeanPcs.Semantics (KeccakState)
+open Spec.Field Spec.Keccak Spec.KeccakVm Spec.Pi1.Prover
+open Spec.Keccak (KeccakState)
 
 /-- A `SHA3` row's read state: its columns `9 … 33`. -/
 def inLanesOf (row : List K) : KeccakState := Vector.ofFn fun l ↦ (row.getD (9 + l.val) 0).lane
@@ -33,7 +33,7 @@ theorem stateOfCells_cellsOfState (s : KeccakState) : stateOfCells (cellsOfState
   intro l hl
   obtain ⟨a, ha⟩ := s
   interval_cases l <;>
-    simp [stateOfCells, cellsOfState, laneCell, sha3CellLanes, LeanPcs.Semantics.Keccak.lane,
+    simp [stateOfCells, cellsOfState, laneCell, sha3CellLanes, Spec.Keccak.F1600.lane,
         Array.getD_eq_getD_getElem?, stateCells,
       ha]
 

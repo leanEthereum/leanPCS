@@ -13,6 +13,8 @@ conditions of the cancelling mask (`Conds`) hold unless the challenges are bad (
 
 @[expose] public section
 
+open Spec.LeanPcs Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
 open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg LeanPcs.Field

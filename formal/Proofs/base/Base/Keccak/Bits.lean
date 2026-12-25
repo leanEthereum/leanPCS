@@ -19,7 +19,7 @@ by the inverse lane map (`piInv`, `rho`), χ, ι. `round_bits`: it is `Spec.Kecc
 
 namespace Base.Keccak
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Keccak
 
 /-- The lane π sends to lane `j` (`PI` inverted: `PI[piInv j] = j`). -/
 def piInv : Nat → Nat
@@ -72,7 +72,7 @@ def keccakF (s : Bits) : Bits := keccakRC.foldl round s
 end KeccakBits
 
 /-- The bits of a state of lanes. -/
-def laneBits (a : KeccakState) : Bits := fun i z => (Keccak.lane a i).toBitVec.getLsbD z
+def laneBits (a : KeccakState) : Bits := fun i z => (F1600.lane a i).toBitVec.getLsbD z
 
 /-- Two bit states agree on the `25 × 64` bits of a state. -/
 def BitsEq (s s' : Bits) : Prop := ∀ i < 25, ∀ z < 64, s i z = s' i z
@@ -84,8 +84,8 @@ theorem mod64_lt (n : Nat) : n % 64 < 64 := Nat.mod_lt _ (by decide)
 
 /-- Bit `z` of a lane rotated left by `n < 64`. -/
 theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
-    (Keccak.rot x n).toBitVec.getLsbD z = (decide (z < 64) && x.toBitVec.getLsbD ((z + 64 - n) % 64)) := by
-  unfold Keccak.rot
+    (F1600.rot x n).toBitVec.getLsbD z = (decide (z < 64) && x.toBitVec.getLsbD ((z + 64 - n) % 64)) := by
+  unfold F1600.rot
   split
   · subst n
     by_cases hz : z < 64
@@ -119,11 +119,11 @@ theorem rho_eq : ∀ i < 25, keccakRho.getD i 0 = rho i := by decide
 
 /-- **A round, bit by bit, is `Spec.Keccak`'s `Keccak.round`.** -/
 theorem round_bits (a : KeccakState) (rc : UInt64) : ∀ i < 25, ∀ z < 64,
-    laneBits (Keccak.round a rc) i z = KeccakBits.round (laneBits a) rc i z := by
+    laneBits (F1600.round a rc) i z = KeccakBits.round (laneBits a) rc i z := by
   intro i hi z hz
   rw [Fast.Keccak.round_eq_roundLanes]
   interval_cases i
-  all_goals simp only [laneBits, Keccak.lane, Fast.Keccak.roundLanes, Array.getD_eq_getD_getElem?,
+  all_goals simp only [laneBits, F1600.lane, Fast.Keccak.roundLanes, Array.getD_eq_getD_getElem?,
     Vector.size_toArray, Nat.ofNat_pos, getElem?_pos, Vector.getElem_toArray, Option.getD_some, Nat.reduceLT,
     Nat.lt_add_one, Nat.one_lt_ofNat, List.size_toArray, List.length_cons, List.length_nil, zero_add, Nat.reduceAdd,
     List.getElem_toArray, List.getElem_cons_zero, UInt64.toBitVec_xor, UInt64.toBitVec_and, UInt64.toBitVec_not,
@@ -176,7 +176,7 @@ theorem foldl_round_congr {s s' : Bits} (rcs : List UInt64) (h : BitsEq s s') :
 /-- **Keccak-f[1600], bit by bit, is `keccakF1600`.** -/
 theorem keccakF_bits (a : KeccakState) : BitsEq (laneBits (keccakF1600 a)) (KeccakBits.keccakF (laneBits a)) := by
   suffices ∀ (rcs : List UInt64) (a : KeccakState),
-      BitsEq (laneBits (rcs.foldl Keccak.round a)) (rcs.foldl KeccakBits.round (laneBits a)) by
+      BitsEq (laneBits (rcs.foldl F1600.round a)) (rcs.foldl KeccakBits.round (laneBits a)) by
     unfold keccakF1600 KeccakBits.keccakF; exact this _ a
   intro rcs
   induction rcs with
@@ -184,7 +184,7 @@ theorem keccakF_bits (a : KeccakState) : BitsEq (laneBits (keccakF1600 a)) (Kecc
   | cons rc rcs ih =>
     intro a
     rw [List.foldl_cons, List.foldl_cons]
-    exact (ih (Keccak.round a rc)).trans (foldl_round_congr rcs (round_bits a rc))
+    exact (ih (F1600.round a rc)).trans (foldl_round_congr rcs (round_bits a rc))
 
 /-! ## The rounds one at a time -/
 
@@ -234,8 +234,8 @@ theorem keccakF_congr {s s' : Bits} (h : BitsEq s s') : BitsEq (KeccakBits.kecca
 
 /-- Bit `t` of byte `k` of a lane's little-endian bytes is the lane's bit `8k + t`. -/
 theorem wordBytes_bit (w : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
-    ((LeanPcs.Protocol.KeccakHash.wordBytes w).getD k 0).toNat.testBit t = w.toBitVec.getLsbD (8 * k + t) := by
-  simp only [LeanPcs.Protocol.KeccakHash.wordBytes, Nat.toUInt64_eq, UInt64.ofNat_mul, UInt64.reduceOfNat,
+    ((Spec.Keccak.wordBytes w).getD k 0).toNat.testBit t = w.toBitVec.getLsbD (8 * k + t) := by
+  simp only [Spec.Keccak.wordBytes, Nat.toUInt64_eq, UInt64.ofNat_mul, UInt64.reduceOfNat,
     List.getD_eq_getElem?_getD, List.length_map, List.length_range, hk, getElem?_pos, List.getElem_map,
     List.getElem_range, Option.getD_some, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.toNat_mul,
     UInt64.reduceToNat, UInt64.toNat_ofNat', Nat.reducePow, Nat.mul_mod_mod, Nat.reduceDvd, Nat.mod_mod_of_dvd]

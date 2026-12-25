@@ -28,8 +28,8 @@ the forward calls of `π` and the coins, is `LeanPcs.Zk.Masked.Step.LazyRun`'s.
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -86,7 +86,7 @@ theorem runS_hash (data : Bytes) (s : RomSim) (c : RomCache) :
 theorem runS_permQuery (q : Common.PermutationQuery KeccakState) (s : RomSim) (c : RomCache) :
     runS (liftM (LSpec.query (.inl (.inr (.inr q))))) s c =
       (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$>
-        simStep (RpmVcv.mapQ state320Equiv q) s c := by
+        simStep (Rpm.mapQ state320Equiv q) s c := by
   rw [runS_query]
   simp only [lazyImpl, plainBase, toRSpec, StateT.run_mk, simulateQ_map, simulateQ_query,
     OracleQuery.input_query, OracleQuery.cont_query, id_map, Common.advImpl2, StateT.run_map]

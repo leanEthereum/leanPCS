@@ -20,7 +20,7 @@ The stack's level-`0` word holds, at each leaf `p < 2^(μ-6+R)`, the `64` lanes'
 namespace Pi1.Complete.Bad
 
 open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Field
-  LeanPcs.Protocol.EndToEnd LeanPcs.WhirProver LeanPcs.WhirProver.Enc LeanPcs.Complete
+  LeanPcs.Protocol.EndToEnd LeanPcs.WhirProver Spec.Prover LeanPcs.WhirProver.Enc LeanPcs.Complete
 
 /-- A lane's encoder entries on the domain determine the lane. -/
 theorem encKAt_inj {κ R : ℕ} (h : κ + R ≤ 64) {a b : (Fin κ → Bool) → K}

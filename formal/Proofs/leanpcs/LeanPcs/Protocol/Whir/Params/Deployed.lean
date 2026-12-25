@@ -44,8 +44,7 @@ end
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
-  LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd
 
 /-! ## The error arithmetic -/
 
@@ -97,31 +96,31 @@ theorem eQuery_eq (P : LevelCode) (t : ℕ) :
   norm_cast
 
 /-- The query group within `2^-b` after its grind. -/
-theorem eQ_le_pow {P : LevelCode} {t b : ℕ} (hq : Spec.Whir.queryGrindingBits ≤ b)
-    (h : (P.A - 1) ^ t * 2 ^ (b - Spec.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t) :
-    (2 : ENNReal)⁻¹ ^ Spec.Whir.queryGrindingBits * eQuery P t ≤ 2⁻¹ ^ b := by
+theorem eQ_le_pow {P : LevelCode} {t b : ℕ} (hq : Spec.Verifier.Whir.queryGrindingBits ≤ b)
+    (h : (P.A - 1) ^ t * 2 ^ (b - Spec.Verifier.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t) :
+    (2 : ENNReal)⁻¹ ^ Spec.Verifier.Whir.queryGrindingBits * eQuery P t ≤ 2⁻¹ ^ b := by
   rw [eQuery_eq]
-  calc (2 : ENNReal)⁻¹ ^ Spec.Whir.queryGrindingBits *
+  calc (2 : ENNReal)⁻¹ ^ Spec.Verifier.Whir.queryGrindingBits *
         ((((P.A - 1) ^ t : ℕ) : ENNReal) * 2⁻¹ ^ ((P.κ + P.R) * t)) =
-      (((P.A - 1) ^ t : ℕ) : ENNReal) * 2⁻¹ ^ (Spec.Whir.queryGrindingBits + (P.κ + P.R) * t) := by
+      (((P.A - 1) ^ t : ℕ) : ENNReal) * 2⁻¹ ^ (Spec.Verifier.Whir.queryGrindingBits + (P.κ + P.R) * t) := by
         rw [pow_add]; ring
     _ ≤ _ := natMul_inv_pow_le (by
       rw [pow_add, pow_mul]
       calc (P.A - 1) ^ t * 2 ^ b =
-            (P.A - 1) ^ t * 2 ^ (b - Spec.Whir.queryGrindingBits) *
-              2 ^ Spec.Whir.queryGrindingBits := by
+            (P.A - 1) ^ t * 2 ^ (b - Spec.Verifier.Whir.queryGrindingBits) *
+              2 ^ Spec.Verifier.Whir.queryGrindingBits := by
             rw [mul_assoc, ← pow_add, Nat.sub_add_cancel hq]
-        _ ≤ (2 ^ (P.κ + P.R)) ^ t * 2 ^ Spec.Whir.queryGrindingBits := Nat.mul_le_mul_right _ h
+        _ ≤ (2 ^ (P.κ + P.R)) ^ t * 2 ^ Spec.Verifier.Whir.queryGrindingBits := Nat.mul_le_mul_right _ h
         _ = _ := by ring)
 
-theorem eQuery_lt_one_pow {P : LevelCode} {t b : ℕ} (hq : Spec.Whir.queryGrindingBits < b)
-    (h : (P.A - 1) ^ t * 2 ^ (b - Spec.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t) :
+theorem eQuery_lt_one_pow {P : LevelCode} {t b : ℕ} (hq : Spec.Verifier.Whir.queryGrindingBits < b)
+    (h : (P.A - 1) ^ t * 2 ^ (b - Spec.Verifier.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t) :
     eQuery P t < 1 := by
   rw [eQuery_eq]
   refine lt_of_le_of_lt (natMul_inv_pow_le (k := 1) ?_)
     (by rw [pow_one, ENNReal.inv_lt_one]; norm_num)
   rw [pow_mul]
-  calc (P.A - 1) ^ t * 2 ^ 1 ≤ (P.A - 1) ^ t * 2 ^ (b - Spec.Whir.queryGrindingBits) :=
+  calc (P.A - 1) ^ t * 2 ^ 1 ≤ (P.A - 1) ^ t * 2 ^ (b - Spec.Verifier.Whir.queryGrindingBits) :=
         Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) (by omega))
     _ ≤ _ := h
 
@@ -141,10 +140,10 @@ theorem eOod_eq {P P' : LevelCode} (hκ : 1 ≤ P.κ) :
 
 /-- A non-final level's query message and the next level's batching `λ`, within `2^-bits` after
 its query grind. -/
-theorem eQL_le_pow {P P' : LevelCode} {t bits : ℕ} (hq : Spec.Whir.queryGrindingBits ≤ bits)
+theorem eQL_le_pow {P P' : LevelCode} {t bits : ℕ} (hq : Spec.Verifier.Whir.queryGrindingBits ≤ bits)
     (h : ((P.A - 1) ^ t * 2 ^ 192 + (t + 1) * P'.listMax * (2 ^ (P.κ + P.R)) ^ t) *
-      2 ^ (bits - Spec.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t * 2 ^ 192) :
-    (2 : ENNReal)⁻¹ ^ Spec.Whir.queryGrindingBits * (eQuery P t + eLam P' t) ≤ 2⁻¹ ^ bits := by
+      2 ^ (bits - Spec.Verifier.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t * 2 ^ 192) :
+    (2 : ENNReal)⁻¹ ^ Spec.Verifier.Whir.queryGrindingBits * (eQuery P t + eLam P' t) ≤ 2⁻¹ ^ bits := by
   rw [eQuery_eq, eLam, div_card]
   rw [← pow_mul] at h
   generalize ha : (P.A - 1) ^ t = a at h ⊢
@@ -160,19 +159,19 @@ theorem eQL_le_pow {P P' : LevelCode} {t bits : ℕ} (hq : Spec.Whir.queryGrindi
           (2 ^ K * 2⁻¹ ^ K) := by rw [hinv, hinv, mul_one, mul_one]
       _ = _ := by ring
   rw [hsum]
-  calc (2 : ENNReal)⁻¹ ^ Spec.Whir.queryGrindingBits *
+  calc (2 : ENNReal)⁻¹ ^ Spec.Verifier.Whir.queryGrindingBits *
         (((a * 2 ^ 192 + b * 2 ^ K : ℕ) : ENNReal) * 2⁻¹ ^ (K + 192)) =
       ((a * 2 ^ 192 + b * 2 ^ K : ℕ) : ENNReal) *
-        2⁻¹ ^ (Spec.Whir.queryGrindingBits + (K + 192)) := by
-        rw [pow_add (2⁻¹ : ENNReal) Spec.Whir.queryGrindingBits]; ring
+        2⁻¹ ^ (Spec.Verifier.Whir.queryGrindingBits + (K + 192)) := by
+        rw [pow_add (2⁻¹ : ENNReal) Spec.Verifier.Whir.queryGrindingBits]; ring
     _ ≤ _ := natMul_inv_pow_le (by
       calc (a * 2 ^ 192 + b * 2 ^ K) * 2 ^ bits =
-            (a * 2 ^ 192 + b * 2 ^ K) * 2 ^ (bits - Spec.Whir.queryGrindingBits) *
-              2 ^ Spec.Whir.queryGrindingBits := by
+            (a * 2 ^ 192 + b * 2 ^ K) * 2 ^ (bits - Spec.Verifier.Whir.queryGrindingBits) *
+              2 ^ Spec.Verifier.Whir.queryGrindingBits := by
             rw [mul_assoc, ← pow_add, Nat.sub_add_cancel hq]
-        _ ≤ 2 ^ K * 2 ^ 192 * 2 ^ Spec.Whir.queryGrindingBits := Nat.mul_le_mul_right _ h
-        _ = 2 ^ (Spec.Whir.queryGrindingBits + (K + 192)) := by
-          rw [Nat.add_comm Spec.Whir.queryGrindingBits, pow_add, pow_add])
+        _ ≤ 2 ^ K * 2 ^ 192 * 2 ^ Spec.Verifier.Whir.queryGrindingBits := Nat.mul_le_mul_right _ h
+        _ = 2 ^ (Spec.Verifier.Whir.queryGrindingBits + (K + 192)) := by
+          rw [Nat.add_comm Spec.Verifier.Whir.queryGrindingBits, pow_add, pow_add])
 
 /-! ## The codes -/
 

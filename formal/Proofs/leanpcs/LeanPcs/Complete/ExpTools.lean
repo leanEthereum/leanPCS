@@ -3,7 +3,7 @@ module
 public import LeanPcs.Complete.ExpReplay
 public import LeanPcs.Protocol.ExperimentBridge
 public import LeanPcs.Protocol.Rpm.CostBase
-public import Security.Probability
+public import Security.Rpm
 public import LeanPcs.Common.Probability
 import LeanPcs.Common.QueryCost
 
@@ -28,10 +28,12 @@ What the cut of a completeness experiment uses, for any scheme:
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec
 
 /-! ## Hashing over `π` -/

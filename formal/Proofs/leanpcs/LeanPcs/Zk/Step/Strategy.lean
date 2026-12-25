@@ -22,11 +22,14 @@ What the Merkle-lazy game as a strategy with a secret (`gameStrategy`, `gameEnv`
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier Spec.Keccak LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Prover
+open Spec.Prover (Script stackWordFast grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -59,7 +62,7 @@ def iopMoves {n : Nat} {α : Type} :
   | .query q k => .query (.iop q) fun r ↦ iopMoves (k r)
 
 /-- The levels of the table of `2^(n + 2)` words, none if the ladder has none. -/
-def zkLevels (n logInvRate : Nat) : List LeanPcs.Level := (ladder (n + 2) logInvRate).getD []
+def zkLevels (n logInvRate : Nat) : List Spec.LeanPcs.Level := (ladder (n + 2) logInvRate).getD []
 
 /-- The height of the tree of level `0` of the table of `2^(n + 2)` words. -/
 def zkHeight (n logInvRate : Nat) : Nat :=

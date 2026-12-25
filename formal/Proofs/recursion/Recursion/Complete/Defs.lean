@@ -21,9 +21,11 @@ public import PcsUse.Sponge
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa
 open Security.Recursion
 
 /-- **What π1-rec4's honest prover gives the recursion.** -/
@@ -54,7 +56,7 @@ structure Pi1Honest : Prop where
     Id.run (Spec.Pi1.proveWith (m := Id) keccakPerm (fun x ↦ pure (g x)) shape programIv program publicInput witness) =
         some proof →
       proof.openings.length = 3 ∧ ∀ o ∈ proof.openings, Spec.Frame.wellFormed o.1 = true ∧
-        Id.run (LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Spec.Frame.logInvRate o.1 o.2) = true
+        Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Spec.Frame.logInvRate o.1 o.2) = true
 
 /-- A deployment's π1 shape is a reference shape. -/
 theorem pi1Shape_mem {F : Fold} {d : Spec.Recursion.Deployment} (hd : d ∈ deployments F) :
@@ -69,11 +71,11 @@ theorem pi1Shape_mem {F : Fold} {d : Spec.Recursion.Deployment} (hd : d ∈ depl
 reads, each a claim's hash. -/
 structure Deployed (F : Fold) : Prop where
   facts : ∀ d ∈ deployments F, ∀ st : Setup, Pi2.Sound.Facts (instanceAt d st)
-  fold : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment, (VerifierSpec.of (circuitAt d s)).fold = F
-  reads : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment, (circuitAt d s).reads = List.replicate 3 .hash
-  logRow : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment,
+  fold : ∀ d ∈ deployments F, ∀ s : Spec.LeanPcs.Commitment, (VerifierSpec.of (circuitAt d s)).fold = F
+  reads : ∀ d ∈ deployments F, ∀ s : Spec.LeanPcs.Commitment, (circuitAt d s).reads = List.replicate 3 .hash
+  logRow : ∀ d ∈ deployments F, ∀ s : Spec.LeanPcs.Commitment,
     (VerifierSpec.of (circuitAt d s)).logRow = Pi2.Sound.foldLogRow F
-  blockDiag : ∀ d ∈ deployments F, ∀ s : LeanPcs.Commitment, Pi2.Sound.blockCheck F (circuitAt d s) = true
+  blockDiag : ∀ d ∈ deployments F, ∀ s : Spec.LeanPcs.Commitment, Pi2.Sound.blockCheck F (circuitAt d s) = true
 
 open Pi2.Complete Pi2.Sound in
 /-- **The algebra's claims half, for a fold**: an instance of the fold, shaped (`Facts`, three hash reads, its rows,
@@ -112,7 +114,7 @@ theorem algebraClaims_block (ha : Pi2.Complete.AlgebraFactsBlock) : AlgebraClaim
 /-- **The honest witness's polynomial is not zero** at a fold's deployments, whenever π1's recorded graph accepts (the
 block fold's algebra takes it). -/
 def WitnessNonzero (F : Fold) : Prop :=
-  ∀ d ∈ deployments F, ∀ (s : LeanPcs.Commitment) (publicInput stream : Bytes) (claims : List Bytes),
+  ∀ d ∈ deployments F, ∀ (s : Spec.LeanPcs.Commitment) (publicInput stream : Bytes) (claims : List Bytes),
     publicInput.length = 32 →
     (Spec.Pi1.record d.pi1Shape s).run (Spec.Pi1.contractIv d.pi1Shape programIv s) publicInput stream =
       some claims →

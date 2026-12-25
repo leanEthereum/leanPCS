@@ -8,11 +8,11 @@ import LeanPcs.Common.QueryCost
 # The completeness experiment of the zero-knowledge layout, cut
 
 In the zero-knowledge layout the honest prover gives no opening in three cases: a proof-of-work
-search finds no nonce (as in `LeanPcs.Completeness`), every commitment it tries has an
+search finds no nonce (as in `Security.LeanPcs.Completeness`), every commitment it tries has an
 out-of-domain coordinate in `K`, or a fold challenge of level `0` lies in `K`. The last two are
 the refusals (`zkRefusalExperiment`).
 
-`prEvent_zkExperiment_le`: the event of `LeanPcs.ZkCompleteness` has at most the probability of
+`prEvent_zkExperiment_le`: the event of `Security.LeanPcs.ZkCompleteness` has at most the probability of
 a refusal plus that of the cut experiment's event, the honest side (`honestV`) saying false on
 the ticket of `zkTicketOf`. On every path, when an opening is made the verifier accepts it
 (`verifyFoldsWith_prove`) and its claim is the value of the data at the point
@@ -21,13 +21,16 @@ the ticket of `zkTicketOf`. On every path, when an opening is made the verifier 
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Complete
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.Prover (Committed)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+  LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
+open Spec.LeanPcs.Prover (Committed)
 open LeanPcs.Natural
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -35,10 +38,10 @@ open scoped ENNReal
 /-! ## The refusals -/
 
 /-- No fold challenge of level `0` lies in `K`. -/
-def foldsOk (folds : List E) : Bool := (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x
+def foldsOk (folds : List E) : Bool := (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x
 
 /-- **The refusal experiment of the zero-knowledge layout**: the experiment of
-`LeanPcs.ZkCompleteness` up to the verifier's fold challenges. The outcome is whether the layout
+`Security.LeanPcs.ZkCompleteness` up to the verifier's fold challenges. The outcome is whether the layout
 is admitted, whether the chosen point hides the data, and whether the honest prover refuses: it
 makes no commitment, or the opening it makes has a fold challenge of level `0` in `K`. -/
 def zkRefusalExperiment (adversary : ZkCompletenessAdversary) : Rpm.Comp (Bool × Bool × Bool) := do
@@ -78,8 +81,8 @@ variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 theorem zkCommit_cons {n : ℕ} (logInvRate : ℕ) (data : Vector K (2 ^ n))
     (masks : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2)))) :
     Prover.Zk.commit π logInvRate data (masks :: rest) =
-      if n + 2 < LeanPcs.Zk.minVariables then pure none else
-        Prover.commit π ⟨n + 2, logInvRate⟩ (LeanPcs.Zk.table data masks) >>= fun o ↦
+      if n + 2 < Spec.LeanPcs.Zk.minVariables then pure none else
+        Prover.commit π ⟨n + 2, logInvRate⟩ (Spec.LeanPcs.Zk.table data masks) >>= fun o ↦
           match o with
           | none => pure none
           | some committed =>
@@ -103,7 +106,7 @@ theorem zkCommit_some (π : KeccakState → Id KeccakState) {n : ℕ} (logInvRat
   | [], c, h => by cases h
   | m :: rest, c, h => by
     rw [zkCommit_cons] at h
-    by_cases hmin : n + 2 < LeanPcs.Zk.minVariables
+    by_cases hmin : n + 2 < Spec.LeanPcs.Zk.minVariables
     · simp only [hmin, ↓reduceIte] at h
       cases h
     · simp only [hmin, ↓reduceIte] at h
@@ -212,7 +215,7 @@ noncomputable def sTail (o : Option Proof) : OracleComp Common.RandomPermutation
     | none => pure false
     | some folds =>
       if foldsOk folds then
-        simulateQ keccakCallsOverQueryPermutation (verifyWith callKeccakF1600
+        simulateQ keccakCallsOverQueryPermutation (Spec.LeanPcs.verifyWith callKeccakF1600
           ⟨n + 2, logInvRate⟩ c.commitment (c.claimAt (Zk.point p)) proof)
       else pure false
 

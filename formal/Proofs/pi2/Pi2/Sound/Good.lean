@@ -26,7 +26,7 @@ hold, π2's relation with every public term holds (`SatAll`): `ρ` makes the fol
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Protocol.Verifier
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop Spec.Verifier LeanPcs.Protocol.Verifier
 
 local notation "sq" => QuotientSecurity.sq
 

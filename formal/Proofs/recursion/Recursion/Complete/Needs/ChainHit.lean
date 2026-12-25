@@ -25,9 +25,9 @@ starts with does (`leafB` at that state's birth).
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf)
 open PcsUse.Chain (born_of_answer born_before prevOf_eq not_bad_of_born)
@@ -36,17 +36,18 @@ variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 
 /-- **A degenerate `α`**: the label's answer, then the answer to its state and a 184-byte segment, its challenge in
 `alphaBad c`. -/
-def HitA (T : PermutationTranscript) (c : Circuit) : Prop :=
+def HitA (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ lab d0 seg e, KRun T lab d0 ∧ KRun T (stateOf d0 ++ seg) e ∧ seg.length = 184 ∧
     chalOf e ∈ Pi2.Complete.alphaBad c
 
 /-- **A degenerate `t`**: `γ`'s answer to a state alone, then the answer to `γ`'s state and a 64-byte segment, its
 challenge in `tBad c α` at the first state's `α`. -/
-def HitT (T : PermutationTranscript) (c : Circuit) : Prop :=
+def HitT (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ dα dγ seg dt, KRun T (stateOf dα) dγ ∧ KRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
     chalOf dt ∈ Pi2.Complete.Alg.tBad c (chalOf dα)
 
-theorem HitA.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hA : HitA T c) : HitA T' c :=
+theorem HitA.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hA : HitA T c) : HitA T'
+    c :=
   let ⟨lab, d0, seg, e, h0, h1, hl, hb⟩ := hA
   ⟨lab, d0, seg, e, h0.mono h, h1.mono h, hl, hb⟩
 
@@ -65,7 +66,7 @@ theorem take_state_tagged (s seg : Bytes) (hs : s.length = 32) :
 
 section Hit
 
-variable {d program} {T Tc : PermutationTranscript} {c1 : LeanPcs.Commitment}
+variable {d program} {T Tc : LeanPcs.PermutationTranscript} {c1 : Spec.LeanPcs.Commitment}
   (hfacts : Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) c1 Tc)
   (hpre : Tc <+: T) (hc : ¬ PcsUse.CapBad T) (hf : ¬ FreshBad (rBad d program) T)
 include hfacts hpre hc hf
@@ -139,7 +140,7 @@ theorem hit_false (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitT T (Se
 end Hit
 
 /-- **A degenerate challenge of the honest chain is a capacity collision or a fresh bad answer.** -/
-theorem hit_bad {T Tc : PermutationTranscript} {c1 : LeanPcs.Commitment}
+theorem hit_bad {T Tc : LeanPcs.PermutationTranscript} {c1 : Spec.LeanPcs.Commitment}
     (hfacts : Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) c1 Tc)
     (hpre : Tc <+: T)
     (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitT T (Security.Recursion.circuitAt d c1)) :

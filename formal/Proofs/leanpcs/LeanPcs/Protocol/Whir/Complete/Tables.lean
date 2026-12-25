@@ -42,7 +42,7 @@ All of it is characteristic two: `E` has `1 + 1 = 0`.
 
 namespace LeanPcs.Protocol.Whir.Complete
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd Finset LeanPcs.Field
+open Spec.Field Spec.Verifier LeanPcs.Protocol.EndToEnd Finset LeanPcs.Field
 
 @[expose] public section
 

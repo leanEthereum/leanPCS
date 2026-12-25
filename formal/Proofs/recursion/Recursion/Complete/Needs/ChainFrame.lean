@@ -11,13 +11,15 @@ of the label's answer's state hashed with the stream's first 184 bytes (`always_
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier
 open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample runBlocks headBlocks results afterBlocks segs)
 open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)

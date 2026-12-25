@@ -21,9 +21,11 @@ import Mathlib.Tactic.Ring
 
 @[expose] public section
 
+open LeanPcs.MulNBits
+
 open Polynomial
 
-namespace LeanPcs.Field
+namespace LeanPcs.MulNPoly
 
 /-! ## Integers as polynomials evaluated at `256` -/
 
@@ -110,6 +112,6 @@ theorem testBit_clmulN (a b k : ℕ) :
     simp [hk]
   · simp [hk, coeff_bitsPoly_mul_of_le _ _ (show 127 ≤ k by omega)]
 
-end LeanPcs.Field
+end LeanPcs.MulNPoly
 
 end

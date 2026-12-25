@@ -28,7 +28,7 @@ def blockCheck : Fold → Circuit → Bool
 
 /-- **The evaluated check of a deployment at π1's setup commitment**: the compiled circuit's and its layout's, on
 π1's verifier recorded there, with π1's contract IV there, and the block fold's condition on its view. -/
-def setupCheck (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : Bool :=
+def setupCheck (d : Spec.Recursion.Deployment) (s : Spec.LeanPcs.Commitment) : Bool :=
   let graph := Spec.Pi1.record d.pi1Shape s
   let iv := Spec.Pi1.contractIv d.pi1Shape Spec.Pi1.Data.programIv s
   acceptsCheck d.fold.rows graph iv &&
@@ -38,7 +38,7 @@ def setupCheck (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : Bool :
 
 /-- **The deployed π1 setup commitments** of a fold's deployments: the reference's (`SetupRoots::REFERENCE`) and the
 benchmark's. -/
-def deployedSetups (fold : Fold) : List (Spec.Recursion.Deployment × LeanPcs.Commitment) :=
+def deployedSetups (fold : Fold) : List (Spec.Recursion.Deployment × Spec.LeanPcs.Commitment) :=
   [(Spec.Recursion.reference fold, Spec.Pi1.Data.setupReference),
       (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8)]
 

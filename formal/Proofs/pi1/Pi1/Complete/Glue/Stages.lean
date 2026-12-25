@@ -23,8 +23,8 @@ draw it reaches the late draw (`stages_of`: Flock's prover, `C2`'s data and comm
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
+  Pi1.Sound.Code
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
@@ -46,7 +46,7 @@ theorem setupShape_valid (hD : deployment.shape ∈ shapes) : (setupShape deploy
 
 /-- A deployed shape's `C2` shape is valid. -/
 theorem c2Vars_valid (hD : deployment.shape ∈ shapes) :
-    (⟨c2Vars deployment.shape, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by
+    (⟨c2Vars deployment.shape, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   rcases hD with h | h <;> rw [h]
   · rw [Pi1.Sound.Link.c2Vars_reference]; decide

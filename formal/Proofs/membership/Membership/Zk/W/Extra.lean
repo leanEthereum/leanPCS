@@ -23,9 +23,9 @@ round message's constant coefficient while keeping it.
 
 namespace Membership.Zk.W
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
-open LeanPcs.WhirProver (prodRound)
+open LeanPcs Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg
+open Spec.Prover (prodRound)
 
 variable {e : ℕ}
 

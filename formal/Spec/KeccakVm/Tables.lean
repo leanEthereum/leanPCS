@@ -72,7 +72,7 @@ def prod (a b exponent : Nat) : Form := .term [min a b, max a b] (gpow exponent)
 def sepState : E := 1
 
 /-- `SEP_MEM`. -/
-def sepMem : E := gen
+def sepMem : E := Spec.Pi1.gen
 
 /-- `SEP_BYTECODE = g²`. -/
 def sepBytecode : E := eK 4

@@ -24,41 +24,43 @@ the witness under it is the honest one (`wAt_eq`). Born inside the record, it be
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
 open PcsUse.Chain (born_of_answer born_before prevOf_eq not_bad_of_born)
 open Pi2.Complete.Alg (wWordsOf comBytes tBadBlock xBadBlock)
 
 /-- **`W`'s honest commitment of a witness, read off a transcript's answers.** -/
-def WFacts (T : PermutationTranscript) (c : Circuit) (wc : LeanPcs.Commitment) (w : Array K) : Prop :=
+def WFacts (T : LeanPcs.PermutationTranscript) (c : Circuit) (wc : Spec.LeanPcs.Commitment) (w : Array K) : Prop :=
   w.size = 2 ^ c.logN ∧ ∀ A, Pi2.Sound.Answers A T →
     Pi2.Sound.honestCommitOf A c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w)) = some wc
 
-theorem WFacts.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} {wc : LeanPcs.Commitment}
+theorem WFacts.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} {wc :
+    Spec.LeanPcs.Commitment}
     {w : Array K} (hw : WFacts T c wc w) : WFacts T' c wc w :=
   ⟨hw.1, fun A hA ↦ hw.2 A (hA.anti h)⟩
 
 /-- **A degenerate `t` at the block fold.** -/
-def HitTB (T : PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ (s0 reads : Bytes) (wc : LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320),
+def HitTB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
+  ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320),
     s0.length = 32 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ KRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
     KRun T (stateOf dα ++ []) dγ ∧ KRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
     chalOf dt ∈ tBadBlock c w (chalOf dα)
 
 /-- **A degenerate `x` at the block fold.** -/
-def HitXB (T : PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ (s0 reads : Bytes) (wc : LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320)
+def HitXB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
+  ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320)
     (seg2 : Bytes) (dx : Digest320),
     s0.length = 32 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ KRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
     KRun T (stateOf dα ++ []) dγ ∧ KRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
     KRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
     chalOf dx ∈ xBadBlock c w (chalOf dα) (chalOf dγ) (chalOf dt)
 
-theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : LeanPcs.Shape}
-    {words : Vector K (2 ^ shape.n)} {c : LeanPcs.Commitment} (h : Pi2.Sound.honestCommitOf A shape words = some c) :
+theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : Spec.LeanPcs.Shape}
+    {words : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Commitment} (h : Pi2.Sound.honestCommitOf A shape words = some c)
+      :
     ∃ hgt word, Pi2.Sound.treeOf shape words = some (hgt, word) ∧ Pi2.Sound.rootOf A hgt word = some c.root := by
   simp only [Pi2.Sound.honestCommitOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨⟨hgt, word⟩, htr, root, hr, pt, -, e⟩ := h
@@ -66,18 +68,18 @@ theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : LeanPcs.Sh
   exact ⟨hgt, word, htr, hr⟩
 
 theorem rootOfMsg_alpha (s0 reads : Bytes) (h0 : s0.length = 32) (hr : reads.length = 120)
-    (wc : LeanPcs.Commitment) : RootOfMsg (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.keccakTag]) wc.root := by
+    (wc : Spec.LeanPcs.Commitment) : RootOfMsg (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.keccakTag]) wc.root := by
   unfold RootOfMsg chunk40 comBytes
   rw [merkle_digestBytes]
-  have e : s0 ++ (reads ++ (LeanPcs.digestBytes wc.root ++ Pi1.scalarBytes wc.oodValue)) ++ [LeanPcs.keccakTag] =
-      (s0 ++ reads) ++ (LeanPcs.digestBytes wc.root ++ (Pi1.scalarBytes wc.oodValue ++ [LeanPcs.keccakTag])) := by
+  have e : s0 ++ (reads ++ (Spec.LeanPcs.digestBytes wc.root ++ Pi1.scalarBytes wc.oodValue)) ++ [LeanPcs.keccakTag] =
+      (s0 ++ reads) ++ (Spec.LeanPcs.digestBytes wc.root ++ (Pi1.scalarBytes wc.oodValue ++ [LeanPcs.keccakTag])) := by
     simp
   rw [e, List.drop_left' (by simp [h0, hr]), List.take_left' (LeanPcs.digestBytes_length _)]
 
 section Hit
 
-variable {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {T Tc : PermutationTranscript}
-  {c1 : LeanPcs.Commitment}
+variable {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {T Tc : LeanPcs.PermutationTranscript}
+  {c1 : Spec.LeanPcs.Commitment}
   (hfacts : Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) c1 Tc)
   (hpre : Tc <+: T) (hc : ¬ PcsUse.CapBad T) (hf : ¬ FreshBad (rBadB d program) T)
   (h16 : minLogStack ≤ (Security.Recursion.circuitAt d c1).logN)
@@ -96,10 +98,11 @@ theorem not_named : ¬ FreshBad namedBad T :=
 include hc h16 h36 hv
 
 /-- **After the `α`-message's birth, the witness under its root is the honest one.** -/
-theorem wAt_of_born {s0 reads : Bytes} {wc : LeanPcs.Commitment} {w : Array K} {dα : Digest320} {kα k : ℕ}
+theorem wAt_of_born {s0 reads : Bytes} {wc : Spec.LeanPcs.Commitment} {w : Array K} {dα : Digest320} {kα k : ℕ}
     (h0 : s0.length = 32) (hr : reads.length = 120) (hw : WFacts T (Security.Recursion.circuitAt d c1) wc w)
     (bα : Born T (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.keccakTag]) dα kα) (hk : kα < k) (hkT : k ≤ T.length) :
-    wAt (Security.Recursion.circuitAt d c1) (LeanPcs.RpmVcv.lookupEval (LeanPcs.pcsEvaluations (T.take k))) wc.root =
+    wAt (Security.Recursion.circuitAt d c1) (LeanPcs.Protocol.Rpm.lookupEval (LeanPcs.pcsEvaluations (T.take k)))
+      wc.root =
       w := by
   have hR := not_rBad hf
   have hS := not_stable hf
@@ -192,8 +195,9 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
 end Hit
 
 /-- **A degenerate challenge of the block fold's honest chain is a capacity collision or a fresh bad answer.** -/
-theorem hit_bad_block {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {T Tc : PermutationTranscript}
-    {c1 : LeanPcs.Commitment}
+theorem hit_bad_block {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {T Tc :
+    LeanPcs.PermutationTranscript}
+    {c1 : Spec.LeanPcs.Commitment}
     (hfacts : Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) c1 Tc)
     (hpre : Tc <+: T) (h16 : minLogStack ≤ (Security.Recursion.circuitAt d c1).logN)
     (h36 : (Security.Recursion.circuitAt d c1).logN ≤ extBasis)

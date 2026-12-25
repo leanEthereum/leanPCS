@@ -38,7 +38,7 @@ The declarations live in `LeanPcs.Protocol.Ring`.
 
 namespace LeanPcs.Protocol.Ring
 
-open Spec.Field Finset LeanPcs.Field
+open Spec.Field Finset LeanPcs.Field LeanPcs.PowN
 open scoped ENNReal
 
 @[expose] public section

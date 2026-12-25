@@ -9,10 +9,10 @@ public import LeanPcs.Common.Lemmas
 /-!
 # Lanes and bytes
 
-The statement holds a Keccak state as `25` lanes of `64` bits (`LeanPcs.Semantics.KeccakState`) and
+The statement holds a Keccak state as `25` lanes of `64` bits (`Spec.Keccak.KeccakState`) and
 Keccak-256 as `keccak256With` over a permutation of the lanes; the proofs of `LeanPcs.Common` hold a state
-as bytes (`Common.KState`: 32 digest bytes, 104 more bytes of the rate, 64 bytes of capacity) and
-Keccak-256 as the sponge over a permutation of the bytes (`Common.keccak256With`). Byte `8i + k`
+as bytes (`LeanPcs.Common.KState`: 32 digest bytes, 104 more bytes of the rate, 64 bytes of capacity) and
+Keccak-256 as the sponge over a permutation of the bytes (`LeanPcs.Common.keccak256With`). Byte `8i + k`
 is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest256.ofRpm`).
 
 * `stateEquiv`, `digestEquiv`: the two bijections.
@@ -23,15 +23,15 @@ is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest256.ofRpm`).
   states read through `stateEquiv` (a fresh answer is uniform among the unused points on either
   side, `uniformAvoiding_map`).
 * `keccakNF_of_keep`: a state keeping lanes `16..24` of another keeps its capacity and its byte
-  `135`, so the block that leads from one to the other is non-final (`Common.keccakNF`).
+  `135`, so the block that leads from one to the other is non-final (`LeanPcs.Common.keccakNF`).
 -/
 
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace LeanPcs
+namespace LeanPcs.Protocol.Rpm
 
-open LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Keccak
 
 /-- The 200 bytes of a Keccak state, as `LeanPcs.Common` splits them (32 digest bytes, 104 more bytes
 of the rate, 64 bytes of capacity): byte `8i + k` is byte `k` of lane `i`, little-endian
@@ -44,11 +44,11 @@ def Digest256.ofRpm (d : Common.DigestBytes) : Digest256 :=
   #v[littleEndianLane d.toList 0, littleEndianLane d.toList 1, littleEndianLane d.toList 2,
       littleEndianLane d.toList 3]
 
-end LeanPcs
+end LeanPcs.Protocol.Rpm
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Keccak
 
 /-! ## A lane and its bytes -/
 
@@ -383,8 +383,8 @@ theorem wordBytes_leLane_getD (bs : List UInt8) (i k : ℕ) (hk : k < 8) :
   rw [wordBytes_leLane, List.getD_eq_getElem _ _ (by simpa using hk)]
   simp
 
-theorem lane_eq_getElem (s : KeccakState) (i : ℕ) (hi : i < 25) : Keccak.lane s i = s[i] := by
-  simp [Keccak.lane, Array.getD_eq_getD_getElem?, hi]
+theorem lane_eq_getElem (s : KeccakState) (i : ℕ) (hi : i < 25) : F1600.lane s i = s[i] := by
+  simp [F1600.lane, Array.getD_eq_getD_getElem?, hi]
 
 /-- Byte `j` of a state, through `toRpm`. -/
 theorem lanesBytes_getD (s : KeccakState) (j : ℕ) (hj : j < 200) :
@@ -410,13 +410,13 @@ theorem toRpm_snd (s : KeccakState) (j : ℕ) (hj : j < 64) :
   simp [KState.toRpm, Common.KState.ofBytes, lanesBytes]
 
 /-- **XORing a block's lanes into the rate is XORing its bytes** (`absorbBlockWith`,
-`Common.absorb`). -/
+`LeanPcs.Common.absorb`). -/
 theorem toRpm_absorbInput (s : KeccakState) (block : List UInt8) :
     KState.toRpm (Vector.ofFn fun i : Fin 25 ↦
-        if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i) =
+        if i.val < 17 then F1600.lane s i ^^^ littleEndianLane block i else F1600.lane s i) =
       Common.absorb (KState.toRpm s) (Common.KBlock.ofBytes block) := by
   set v : KeccakState := Vector.ofFn fun i : Fin 25 ↦
-    if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i with hv
+    if i.val < 17 then F1600.lane s i ^^^ littleEndianLane block i else F1600.lane s i with hv
   have hin : ∀ i (hi : i < 17), v[i]'(by omega) = s[i]'(by omega) ^^^ littleEndianLane block i := by
     intro i hi
     rw [hv, Vector.getElem_ofFn]
@@ -604,13 +604,13 @@ theorem keccak256With_rpm (data : List UInt8) :
   rw [keccak256With, absorbWith_lanePerm π (data.length / rate) _ data rfl, toRpm_zero, Common.keccak256With,
     Common.spongeWith, bind_map_left, Functor.map_map, map_eq_bind_pure_comp]
   refine bind_congr fun y ↦ ?_
-  have e : ∀ i (hi : i < 4), Keccak.lane (KState.ofRpm y) i = littleEndianLane y.1.1.toList i := by
+  have e : ∀ i (hi : i < 4), F1600.lane (KState.ofRpm y) i = littleEndianLane y.1.1.toList i := by
     intro i hi
     rw [lane_eq_getElem _ _ (by omega), KState.ofRpm, Vector.getElem_ofFn]
     show littleEndianLane (y.1.1.toList ++ y.1.2.toList ++ y.2.toList) i = _
     rw [List.append_assoc, leLane_append_left _ _ _ (by simp only [Vector.length_toList]; omega)]
-  have hv : (#v[Keccak.lane (KState.ofRpm y) 0, Keccak.lane (KState.ofRpm y) 1,
-      Keccak.lane (KState.ofRpm y) 2, Keccak.lane (KState.ofRpm y) 3] : Digest256) =
+  have hv : (#v[F1600.lane (KState.ofRpm y) 0, F1600.lane (KState.ofRpm y) 1,
+      F1600.lane (KState.ofRpm y) 2, F1600.lane (KState.ofRpm y) 3] : Digest256) =
         Digest256.ofRpm y.1.1 := by
     simp only [Digest256.ofRpm, e 0 (by norm_num), e 1 (by norm_num), e 2 (by norm_num),
       e 3 (by norm_num)]
@@ -634,7 +634,7 @@ theorem toRpm_keep (x y : KeccakState) (h : ∀ i : Fin 25, 16 ≤ i.val → x[i
       h' _ (by norm_num) (by norm_num)]
 
 /-- **A duplexing that keeps lanes `16..24` absorbs a non-final block**: from `y` to `x`, the
-capacity is kept and the block's last byte is zero (`Common.keccakNF_blockTo`). -/
+capacity is kept and the block's last byte is zero (`LeanPcs.Common.keccakNF_blockTo`). -/
 theorem keccakNF_of_keep (x y : KeccakState) (h : ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]) :
     (KState.toRpm x).2 = (KState.toRpm y).2 ∧
       Common.keccakNF (Common.blockTo (KState.toRpm y) (KState.toRpm x)) :=
@@ -850,4 +850,4 @@ theorem fwd_rel_equiv {S₁ S₂ : Type} [Fintype S₁] [DecidableEq S₁] [Samp
   rw [StateT.run_map]
   exact h
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm

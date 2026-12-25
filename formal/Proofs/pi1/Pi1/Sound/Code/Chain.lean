@@ -17,7 +17,7 @@ public import Pi1.Sound.Code.Prog
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Rounds
+open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Pi1.Rounds
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

@@ -5,7 +5,7 @@ public import LeanPcs.Sound.FoldGrind
 /-!
 # The opening of leanPCS, specified
 
-leanPCS's opening (`LeanPcs.verifyWhir`) is the WHIR opening of two claims batched by a
+leanPCS's opening (`Spec.LeanPcs.verifyWhir`) is the WHIR opening of two claims batched by a
 challenge `ε`, with a proof of work before each fold challenge. Its round-by-round specification
 is WHIR's (`LeanPcs.Protocol.Whir.Sound.Spec`, Annex B's `thm:rbr`), the fold rounds replaced by
 `foldRoundsSpecG`:
@@ -25,13 +25,13 @@ is WHIR's (`LeanPcs.Protocol.Whir.Sound.Spec`, Annex B's `thm:rbr`), the fold ro
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd VerifierProgram
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd Spec.Verifier.Compile.VerifierProgram
 open Finset
 
 /-! ## The programs, returning their trace -/
 
-/-- **The levels, returning their trace**: `LeanPcs.whirLevels` with the same events. -/
+/-- **The levels, returning their trace**: `Spec.LeanPcs.whirLevels` with the same events. -/
 def pcsLevelsG (logN laneFolds : ℕ) (eb : List E → E) :
     ℕ → List Level → WhirState → VerifierProgram WhirTrace
   | _, [], _ => VerifierProgram.fail
@@ -53,35 +53,35 @@ def traceAlphas : WhirTrace → List E
 /-- The last level of leanPCS's opening, by its fold rounds and WHIR's final level. -/
 theorem whirLevels_final (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Level)
     (s : WhirState) :
-    whirLevels logN laneFolds eb index [level] s =
+    Spec.LeanPcs.whirLevels logN laneFolds eb index [level] s =
       foldRounds level.foldGrindingBits level.whir.fold s.claim >>= fun r ↦
         finalTailG logN laneFolds eb index level.whir (roundsSt s r) r.1 >>= fun _ ↦
           VerifierProgram.ret (s.alphas ++ r.1) := by
   obtain ⟨level, bits⟩ := level
-  simp only [whirLevels, finalTailG, bind_eq, VerifierProgram.bind_assoc,
+  simp only [Spec.LeanPcs.whirLevels, finalTailG, bind_eq, VerifierProgram.bind_assoc,
     VerifierProgram.ret_bind]
   rfl
 
 /-- A level of leanPCS's opening before the last, by its fold rounds and WHIR's level. -/
 theorem whirLevels_mid (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
     (level next : Level) (rest : List Level) (s : WhirState) :
-    whirLevels logN laneFolds eb index (level :: next :: rest) s =
+    Spec.LeanPcs.whirLevels logN laneFolds eb index (level :: next :: rest) s =
       foldRounds level.foldGrindingBits level.whir.fold s.claim >>= fun r ↦
         midTailC logN index level.whir next.whir
-          (fun s' ↦ whirLevels logN laneFolds eb (index + 1) (next :: rest) s')
+          (fun s' ↦ Spec.LeanPcs.whirLevels logN laneFolds eb (index + 1) (next :: rest) s')
           (roundsSt s r) r.1 := by
   obtain ⟨level, bits⟩ := level
   obtain ⟨next, bits'⟩ := next
-  simp only [whirLevels, midTailC, bind_eq]
+  simp only [Spec.LeanPcs.whirLevels, midTailC, bind_eq]
   rfl
 
 /-- **The levels return the fold challenges of their trace**, after those of the state. -/
 theorem whirLevels_eq (logN laneFolds : ℕ) (eb : List E → E) :
     ∀ (index : ℕ) (levels : List Level) (s : WhirState),
-      whirLevels logN laneFolds eb index levels s =
+      Spec.LeanPcs.whirLevels logN laneFolds eb index levels s =
         (pcsLevelsG logN laneFolds eb index levels s).bind fun tr ↦
           VerifierProgram.ret (s.alphas ++ traceAlphas tr)
-  | index, [], s => by simp [pcsLevelsG, whirLevels, VerifierProgram.bind]
+  | index, [], s => by simp [pcsLevelsG, Spec.LeanPcs.whirLevels, VerifierProgram.bind]
   | index, [level], s => by
     rw [whirLevels_final]
     simp only [pcsLevelsG, bind_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind,
@@ -156,7 +156,7 @@ def openingClaims (point : List E) (value : E) (oodPoint : List E) (oodValue : E
     List StackClaim :=
   [(eqEval point, value), (eqEval oodPoint, oodValue)]
 
-/-- **The opening, returning its trace**: `LeanPcs.verifyWhir` with the same events. -/
+/-- **The opening, returning its trace**: `Spec.LeanPcs.verifyWhir` with the same events. -/
 def verifyWhirG (levels : List Level) (n : ℕ) (point : List E) (value : E) (oodPoint : List E)
     (oodValue : E) : VerifierProgram WhirTrace :=
   VerifierProgram.sampleChallenge.bind fun epsilon ↦
@@ -167,10 +167,10 @@ def verifyWhirG (levels : List Level) (n : ℕ) (point : List E) (value : E) (oo
 /-- **The opening returns the fold challenges of its trace.** -/
 theorem verifyWhir_eq (levels : List Level) (n : ℕ) (point : List E) (value : E)
     (oodPoint : List E) (oodValue : E) :
-    verifyWhir levels n point value oodPoint oodValue =
+    Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue =
       (verifyWhirG levels n point value oodPoint oodValue).bind fun tr ↦
         VerifierProgram.ret (traceAlphas tr) := by
-  unfold verifyWhir verifyWhirG
+  unfold Spec.LeanPcs.verifyWhir verifyWhirG
   simp only [bind_eq, VerifierProgram.bind_assoc]
   refine congrArg (VerifierProgram.bind _) (funext fun epsilon ↦ ?_)
   rw [whirLevels_eq]

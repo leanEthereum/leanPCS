@@ -40,7 +40,7 @@ def K.equivFin : K ≃ Fin (2 ^ 64) where
 
 end Spec.Field
 
-namespace LeanPcs.Field
+namespace LeanPcs.Common
 
 open Spec.Field
 
@@ -103,11 +103,11 @@ noncomputable instance instFintypeK : Fintype K := Fintype.ofFinite K
 
 theorem ofK_def (a : K) : ofK a = E.ofLimbs a 0 0 := by unfold ofK; rfl
 
-end LeanPcs.Field
+end LeanPcs.Common
 
 namespace Spec.Field
 
-open LeanPcs.Field
+open LeanPcs.Common
 
 theorem E.zero_def : (0 : E) = E.ofLimbs 0 0 0 := by show E.zero = _; unfold E.zero; rfl
 theorem E.one_def : (1 : E) = E.ofLimbs 1 0 0 := by show E.one = _; unfold E.one; rfl
@@ -226,7 +226,7 @@ theorem E.mul_inv_cancel {x : E} (hx : x ≠ 0) : x * x⁻¹ = 1 := by
 
 end Spec.Field
 
-namespace LeanPcs.Field
+namespace LeanPcs.Common
 
 open Spec.Field
 
@@ -305,11 +305,11 @@ theorem algebraMap_eq_ofK : algebraMap K E = ofKHom := rfl
 @[simp] theorem algebraMap_apply_eq_ofK (a : K) : algebraMap K E a = ofK a := by
   rw [algebraMap_eq_ofK]; rfl
 
-end LeanPcs.Field
+end LeanPcs.Common
 
 namespace Spec.Field
 
-open LeanPcs.Field
+open LeanPcs.Common
 
 theorem K.card : Fintype.card K = 2 ^ 64 := by
   rw [Fintype.card_congr K.equivFin, Fintype.card_fin]

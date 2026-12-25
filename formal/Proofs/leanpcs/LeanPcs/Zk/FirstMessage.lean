@@ -29,11 +29,13 @@ masks give the coefficient any value while the table stays zero at the out-of-do
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd.Complete LeanPcs.ZkAlg
-open LeanPcs.WhirProver (prodRound basisTableA stackTableA)
+open Spec.Prover (prodRound basisTableA stackTableA)
 open Finset
 
 /-! ## The first round message is additive -/

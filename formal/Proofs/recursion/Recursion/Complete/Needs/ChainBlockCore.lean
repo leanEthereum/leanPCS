@@ -20,14 +20,15 @@ namespace Recursion.Complete
 /-- The algebra's commitment bytes. -/
 local notation "cB" => Pi2.Complete.Alg.comBytes
 
-open Polynomial Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier LeanPcs.Field
+open Polynomial Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Protocol.Verifier LeanPcs.Field
 open Pi2.Sound (verifyCore results chunks blocksOf blockBlocks headBlocks streamLen coreOf coreBlock viewBlock)
 open Pi2.Complete.Alg (honestHead verifyCore_block_honest
   coefBytes halfBytes blockInputsOf foldInputsOf tBadBlock xBadBlock blockHead)
 
 /-- **The block fold's honest stream** at `α, γ, t, x`: the reads, the commitments, `P`'s coefficients and the half
 row at `x`. -/
-def blockStreamOf (inst : Instance) (claim reads : Bytes) (w : Array K) (wc qc : LeanPcs.Commitment) (α γ t μ : E) :
+def blockStreamOf (inst : Instance) (claim reads : Bytes) (w : Array K) (wc qc : Spec.LeanPcs.Commitment) (α γ t μ : E)
+    :
     Bytes :=
   reads ++ cB wc ++ cB qc ++ coefBytes (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t) ++
     halfBytes (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t) μ
@@ -67,7 +68,7 @@ theorem blockCubic_honest (inst : Instance) (hF : Pi2.Sound.Facts inst)
     (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = 5)
     (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true) {claim reads publicInput : Bytes}
     (hp : publicInputOf claim = some publicInput) (hreads : reads.length = 120) (w : Array K)
-    (wc qc : LeanPcs.Commitment) (α γ t : E) :
+    (wc qc : Spec.LeanPcs.Commitment) (α γ t : E) :
     Pi2.Piop.cubicOf (blockCoefficients (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t)) =
       Pi2.Piop.blockPoly (VerifierSpec.of inst.circuit)
         (Pi2.Sound.tailHeadOf (honestHead publicInput reads wc qc α γ t).scalars α γ t)
@@ -100,7 +101,7 @@ theorem verifyCore_block_refused (inst : Instance) (hF : Pi2.Sound.Facts inst)
     (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = 5)
     (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true) (claim reads publicInput : Bytes)
     (hp : publicInputOf claim = some publicInput) (hreads : reads.length = 120) (w : Array K)
-    (hw0 : Pi2.Complete.wPoly inst.circuit.logN w ≠ 0) (wc qc : LeanPcs.Commitment) (s1 s2 s3 s4 s5 : Bytes)
+    (hw0 : Pi2.Complete.wPoly inst.circuit.logN w ≠ 0) (wc qc : Spec.LeanPcs.Commitment) (s1 s2 s3 s4 s5 : Bytes)
     (h : verifyCore .block inst.spec (statementWords publicInput)
       (blockStreamOf inst claim reads w wc qc (Pi1.challengeOf s1) (Pi1.challengeOf s2) (Pi1.challengeOf s3)
         (Pi1.challengeOf s4)) [s1, s2, s3, s4, s5] = none) :

@@ -20,7 +20,7 @@ import Mathlib.Algebra.CharP.Two
 /-!
 # Honest sumcheck rounds on the wire
 
-The verifier program's `sumcheck claim count modes` (`LeanPcs.Protocol.Verifier.sumcheck`,
+The verifier program's `sumcheck claim count modes` (`Spec.Verifier.sumcheck`,
 `crates/verifier/src/transcript.rs`) reads, per round, a polynomial of `count` coefficients with
 one coefficient left out: in plain mode (`none`) the linear one, in equality mode (`some r`) the
 constant one, which it derives from the running claim. Then it samples the challenge and moves to
@@ -34,9 +34,9 @@ the coefficient the verifier derives (`wire`).
 
 namespace LeanPcs.Protocol.EndToEnd.Complete
 
-open LeanPcs.WhirProver (Script)
+open Spec.Prover (Script)
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
 open LeanPcs.Protocol.Whir.Complete Polynomial
 
 @[expose] public section

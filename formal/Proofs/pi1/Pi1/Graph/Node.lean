@@ -17,7 +17,7 @@ and ones dropped, `x + x = 0` (`ScalarSpec`), and simulates the verifier's (`sim
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics LeanPcs.Field
+open Spec Spec.Pi1 Spec.Field Spec.LeanIsa LeanPcs.Common
 
 variable {env : Env}
 

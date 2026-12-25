@@ -40,7 +40,9 @@ address (`gpow_ne_zero`), and the fall-through successor of `pc` is `g * pc` (`g
 
 @[expose] public section
 
-namespace LeanPcs.Field
+open LeanPcs.PohligHellman
+
+namespace LeanPcs.Generator
 
 open Spec.Field
 
@@ -119,6 +121,6 @@ theorem gpow_injOn : Set.InjOn addressOfIndex (Set.Iio (2 ^ 64 - 1)) := by
 /-- The fall-through successor: `g ^ (i + 1) = g · g ^ i`. -/
 theorem gpow_succ (i : ℕ) : addressOfIndex (i + 1) = g * addressOfIndex i := pow_succ' g i
 
-end LeanPcs.Field
+end LeanPcs.Generator
 
 end

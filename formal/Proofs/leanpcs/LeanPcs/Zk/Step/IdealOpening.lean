@@ -24,8 +24,8 @@ fold challenges of level `0` are uniform (`idealDraws`); the opened positions fo
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec LeanPcs.ZkAlg
 open scoped ENNReal
 
@@ -46,7 +46,7 @@ out-of-domain point `z` of the ideal commitment, the point and the batching chal
 noncomputable def idealDraws {n : Nat} (choose : List E → Vector E n × E)
     (queries : ProbComp (List Nat)) : ProbComp (Vector E n × List E × Level0Coins) :=
   idealPoint (n + 2) (zkAttempts - 1) >>= fun w ↦
-    ($ᵗ (Fin Spec.Whir.initialFold → E)) >>= fun a ↦
+    ($ᵗ (Fin Spec.Verifier.Whir.initialFold → E)) >>= fun a ↦
       queries >>= fun positions ↦
         pure ((choose (List.ofFn w)).1, List.ofFn w,
           ⟨(choose (List.ofFn w)).2, List.ofFn a, positions⟩)
@@ -351,7 +351,7 @@ theorem idealOpening_eq {n : Nat} (B : Vector E n → List E → Level0Coins →
     (choose : List E → Vector E n × E) (queries : ProbComp (List Nat)) :
     idealOpening B choose queries =
       idealPoint (n + 2) (zkAttempts - 1) >>= fun w ↦
-        ($ᵗ (Fin Spec.Whir.initialFold → E)) >>= fun a ↦
+        ($ᵗ (Fin Spec.Verifier.Whir.initialFold → E)) >>= fun a ↦
           queries >>= fun positions ↦
             pure (B (choose (List.ofFn w)).1 (List.ofFn w)
               ⟨(choose (List.ofFn w)).2, List.ofFn a, positions⟩) := by

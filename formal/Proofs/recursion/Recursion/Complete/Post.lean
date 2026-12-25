@@ -17,7 +17,7 @@ stream's tables are leanPCS's commitments at the permutation (`streamWith_commit
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Recursion.Natural
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa Recursion.Natural
 
 /-- **Every successful run of `x` ends in `P`.** -/
 def Post {α : Type} (x : ChanM Id α) (P : α → Prop) : Prop :=
@@ -160,14 +160,14 @@ theorem verifyT_parts {inst : Instance} {claim stream : Bytes} {head : Head} {r 
     (h : Id.run (verifyTWith π inst claim stream) = some (head, r)) :
     ∃ publicInput s₁ s₂, Spec.Pi2.publicInputOf claim = some publicInput ∧
       ((headWith π inst.spec (statementWords publicInput)).run
-          (Chan.init (Id.run (keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))) stream)).run =
+          (Chan.init (Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))) stream)).run =
         some (head, s₁) ∧ ((tailWith π inst.spec head).run s₁).run = some (r, s₂) := by
   unfold verifyTWith at h
   rcases hp : Spec.Pi2.publicInputOf claim with _ | publicInput
   · rw [hp] at h; cases h
   · rw [hp] at h
     simp only [Id.run_bind] at h
-    set seed := Id.run (keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
+    set seed := Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
     rcases hrun : ((do
         let head ← headWith π inst.spec (statementWords publicInput)
         let reduced ← tailWith π inst.spec head
@@ -191,7 +191,7 @@ theorem headOf_of_verifyT {inst : Instance} {claim stream : Bytes} {head : Head}
   rw [hp]
   simp only
   change Option.map Prod.fst (((headWith π inst.spec (statementWords publicInput)).run
-    (Chan.init (Id.run (keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))) stream)).run) = some head
+    (Chan.init (Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))) stream)).run) = some head
   rw [h1]
   rfl
 
@@ -204,11 +204,11 @@ theorem post_liftChan {α : Type} (x : Id α) : Post (liftChan x) fun a ↦ a = 
 
 /-- **The honest stream's tables are commitments at the permutation.** -/
 theorem streamWith_commits {inst : Instance} {claim reads : Bytes} {w : Array K} {stream : Bytes}
-    {wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape}
-    {qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩}
+    {wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape}
+    {qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩}
     (h : Id.run (streamWith π inst claim reads w) = some (stream, wCom, qCom)) :
-    (∃ words, Id.run (LeanPcs.Prover.commit π inst.circuit.witnessShape words) = some wCom) ∧
-      ∃ words, Id.run (LeanPcs.Prover.commit π ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩ words) =
+    (∃ words, Id.run (Spec.LeanPcs.Prover.commit π inst.circuit.witnessShape words) = some wCom) ∧
+      ∃ words, Id.run (Spec.LeanPcs.Prover.commit π ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩ words) =
         some qCom := by
   unfold streamWith at h
   simp only [Id.run_bind] at h
@@ -218,10 +218,10 @@ theorem streamWith_commits {inst : Instance} {claim reads : Bytes} {w : Array K}
   · cases h
     have key : ∀ {β : Type} {P : β → Prop} (x : ChanM Id β) (s : Chan) (b : β) (c' : Chan),
         (x.run s).run = some (b, c') → Post x P → P b := fun x s b c' h hp ↦ hp s b c' h
-    refine key (P := fun p : LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-        LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩ ↦
-        (∃ words, Id.run (LeanPcs.Prover.commit π inst.circuit.witnessShape words) = some p.1) ∧
-          ∃ words, Id.run (LeanPcs.Prover.commit π ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩ words) =
+    refine key (P := fun p : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
+        Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩ ↦
+        (∃ words, Id.run (Spec.LeanPcs.Prover.commit π inst.circuit.witnessShape words) = some p.1) ∧
+          ∃ words, Id.run (Spec.LeanPcs.Prover.commit π ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩ words) =
             some p.2) _ _ _ _ hrun ?_
     refine post_bind_true fun _ ↦ post_bind (post_liftChan _) fun o ho ↦ ?_
     rcases o with _ | wc

@@ -36,7 +36,7 @@ reverts on value, which a pure call never carries.)
 
 namespace Spec.Membership
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- The transcript's name (`v5z::NAME`). -/
 def name : Bytes := ascii "membership-v5d"
@@ -56,8 +56,8 @@ structure Claim where
 
 /-- The commitments a proof names. -/
 structure Commitments where
-  witness : LeanPcs.Commitment
-  table : LeanPcs.Commitment
+  witness : Spec.LeanPcs.Commitment
+  table : Spec.LeanPcs.Commitment
   deriving Inhabited
 
 /-- A proof's three claims: on `W`, on the index, on `T`. -/
@@ -89,8 +89,8 @@ def limbCoordinates : (E × E) × E :=
   ((ey * ey * d1⁻¹, ey * d0⁻¹), (d0 * d1)⁻¹)
 
 /-- **`label`**: `NAME`, the index commitment (its root, its answer), the proof frame's resolved claim. -/
-def label (index : LeanPcs.Commitment) (statement : Statement) : Bytes :=
-  name ++ LeanPcs.digestBytes index.root ++ elementBytes index.oodValue ++ statement.resolvedClaim.bytes
+def label (index : Spec.LeanPcs.Commitment) (statement : Statement) : Bytes :=
+  name ++ Spec.LeanPcs.digestBytes index.root ++ elementBytes index.oodValue ++ statement.resolvedClaim.bytes
 
 /-- The statement as the Rust's types hold it: 32-byte `y` and `root`, a 32-byte key whose `piop_key` (its bytes
 after the 20-byte address) is empty (`key_is_empty`). -/
@@ -146,7 +146,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The reduction** over `π` (`reduce`): the stream `W` root's two scalars, `W`'s answer, `T`'s three, `X, C, S`,
 `next_u`, `next_v` read through the chain seeded by `label`, down to three claims. -/
-def reduceWith (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+def reduceWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
     m (Option Reduced) := do
   let [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] := stream | return none
   if !supported logRows || w0.c2 != 0 || t0.c2 != 0 then return none
@@ -160,33 +160,33 @@ def reduceWith (index : LeanPcs.Commitment) (statement : Statement) (stream : Li
 
 /-- **The verifier down to the commitments and the three claims** over `π` (`verify`): the statement well-formed
 (`Statement.wellFormed`), then `reduceWith`. -/
-def verifyWith (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+def verifyWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
     m (Option (Commitments × Claims)) := do
   if !statement.wellFormed then return none
   let some reduced ← reduceWith π index statement stream logRows | return none
   let some wRoot := halvesRoot reduced.roots.1 | return none
   let some tRoot := halvesRoot reduced.roots.2 | return none
-  return some (⟨⟨LeanPcs.digestOfBytes wRoot, reduced.oods.1⟩, ⟨LeanPcs.digestOfBytes tRoot, reduced.oods.2⟩⟩,
+  return some (⟨⟨Spec.LeanPcs.digestOfBytes wRoot, reduced.oods.1⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot, reduced.oods.2⟩⟩,
     reduced.claims)
 
 end With
 
 /-- `reduceWith` over Keccak-f[1600]. -/
-def reduce (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+def reduce (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
     Option Reduced :=
   Id.run (reduceWith Frame.keccakPermutation index statement stream logRows)
 
 /-- `verifyWith` over Keccak-f[1600] (`verify`). -/
-def verify (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+def verify (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
     Option (Commitments × Claims) :=
   Id.run (verifyWith Frame.keccakPermutation index statement stream logRows)
 
 /-- A claim's bytes on a commitment (`Commitment::pcs_claim`, `PcsClaim::encode`): leanPCS's. -/
-def Claim.bytes (claim : Claim) (on : LeanPcs.Commitment) : Bytes :=
-  LeanPcs.claimBytes ⟨claim.point.length, Frame.logInvRate⟩ on ⟨⟨⟨claim.point⟩, rfl⟩, claim.value⟩
+def Claim.bytes (claim : Claim) (on : Spec.LeanPcs.Commitment) : Bytes :=
+  Spec.LeanPcs.claimBytes ⟨claim.point.length, Frame.logInvRate⟩ on ⟨⟨⟨claim.point⟩, rfl⟩, claim.value⟩
 
 /-- **The three claims' bytes** in order `W`, index, `T` (`Claims::pcs_claims`). -/
-def Claims.pcsClaims (claims : Claims) (index : LeanPcs.Commitment) (commitments : Commitments) : List Bytes :=
+def Claims.pcsClaims (claims : Claims) (index : Spec.LeanPcs.Commitment) (commitments : Commitments) : List Bytes :=
   [claims.witness.bytes commitments.witness, claims.wiring.bytes index, claims.copy.bytes commitments.table]
 
 /-- The contract's input's length: the resolved claim (98), two roots (80), seven scalars (168). -/
@@ -206,7 +206,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The PIOP contract's function** over `π`, at an index commitment and a size: on `claim ‖ transcript`, the three
 claims' bytes (`W`'s, the index's, `T`'s), whose `pcs_statement` the contract returns, or `none` where it reverts. -/
-def verifyFrameAt (index : LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) := do
+def verifyFrameAt (index : Spec.LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) := do
   if input.length != inputLen || input.take 2 != [32, 64] then return none
   let (statement, stream) := parseInput input
   let some (commitments, claims) ← verifyWith π index statement stream logRows | return none
@@ -214,7 +214,7 @@ def verifyFrameAt (index : LeanPcs.Commitment) (logRows : Nat) (input : Bytes) :
 
 /-- **The deployed PIOP contract's function over `π`**, at the index commitment `index` (deployed:
 `Data.indexCommitment`), `2^22` rows: the three claims' bytes, or `none`. -/
-def verifyFrameWith (index : LeanPcs.Commitment) (input : Bytes) : m (Option (List Bytes)) :=
+def verifyFrameWith (index : Spec.LeanPcs.Commitment) (input : Bytes) : m (Option (List Bytes)) :=
   verifyFrameAt π index logRows input
 
 end With

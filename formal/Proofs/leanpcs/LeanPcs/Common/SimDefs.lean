@@ -14,7 +14,7 @@ simulated adversary (`advS2`, `advImpl2`).
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 section Setting
 
@@ -74,4 +74,4 @@ noncomputable def advS2 {α : Type} (A : OracleComp (dSpec Msg Dg (SpState Dg E 
 
 end Setting
 
-end Common
+end LeanPcs.Common

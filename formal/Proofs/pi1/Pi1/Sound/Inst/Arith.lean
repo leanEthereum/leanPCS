@@ -56,7 +56,7 @@ theorem arith_le {deployment : Deployment} (hd : deployment.shape ∈ shapes) (Q
     pcsTerm (2 ^ 8 + 2) Q + setupTerm deployment Q +
       (capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) + errChain (2 ^ 40 + Q + (2 ^ 8 + 2))) ≤ ksBound Q := by
   have hn := setupN_le hd
-  unfold pcsTerm setupTerm capTerm errChain ksBound LeanPcs.extractionBound LeanPcs.completenessBound
+  unfold pcsTerm setupTerm capTerm errChain ksBound Security.LeanPcs.extractionBound Security.LeanPcs.completenessBound
     LeanPcs.verifierCallBound
   push_cast
   have hX : (0 : ℚ) ≤ Q := Nat.cast_nonneg _

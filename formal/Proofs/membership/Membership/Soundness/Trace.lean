@@ -23,9 +23,11 @@ verdicts and their `pcs_statement`. Everything else the verifier computes is a f
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics
+open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa
 open Security.Membership (Outcome)
 
 /-! ## The PIOP: the challenges, then a function of them -/
@@ -39,7 +41,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The challenges the PIOP contract draws** on its input, over `π`, or `none` where it reverts before drawing
 them (`verifyFrameAt`, `verifyWith`, `reduceWith` up to the chain). -/
-def chalsWith (index : LeanPcs.Commitment) (input : Bytes) : m (Option Chals) := do
+def chalsWith (index : Spec.LeanPcs.Commitment) (input : Bytes) : m (Option Chals) := do
   if input.length != inputLen || input.take 2 != [32, 64] then return none
   let (statement, stream) := parseInput input
   if !statement.wellFormed then return none
@@ -56,7 +58,7 @@ end With
 
 /-- **The commitments and the claims of a PIOP input at given challenges** (`verifyFrameAt` after its draws), or
 `none` where the contract reverts. -/
-def claimsOfInput (_index : LeanPcs.Commitment) (input : Bytes) (chals : Chals) : Option (Commitments × Claims) :=
+def claimsOfInput (_index : Spec.LeanPcs.Commitment) (input : Bytes) (chals : Chals) : Option (Commitments × Claims) :=
   if input.length != inputLen || input.take 2 != [32, 64] then none
   else
     let (statement, stream) := parseInput input
@@ -71,12 +73,12 @@ def claimsOfInput (_index : LeanPcs.Commitment) (input : Bytes) (chals : Chals) 
           | some claims =>
             match halvesRoot (w0, w1), halvesRoot (t0, t1) with
             | some wRoot, some tRoot =>
-              some (⟨⟨LeanPcs.digestOfBytes wRoot, wOod⟩, ⟨LeanPcs.digestOfBytes tRoot, tOod⟩⟩, claims)
+              some (⟨⟨Spec.LeanPcs.digestOfBytes wRoot, wOod⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot, tOod⟩⟩, claims)
             | _, _ => none
       | _ => none
 
 /-- The claims' bytes the PIOP contract returns at given challenges (`[]` where it reverts). -/
-def claimBytesOf (index : LeanPcs.Commitment) (input : Bytes) (chals : Chals) : Option (List Bytes) :=
+def claimBytesOf (index : Spec.LeanPcs.Commitment) (input : Bytes) (chals : Chals) : Option (List Bytes) :=
   (claimsOfInput index input chals).map fun p ↦ p.2.pcsClaims index p.1
 
 section Lawful
@@ -84,7 +86,7 @@ section Lawful
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
 
 /-- The PIOP contract's function is `chalsWith` followed by `claimBytesOf`. -/
-theorem verifyFrameAt_eq (index : LeanPcs.Commitment) (input : Bytes) :
+theorem verifyFrameAt_eq (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     verifyFrameAt π index logRows input = (fun o ↦ o.bind (claimBytesOf index input)) <$> chalsWith π index input := by
   unfold verifyFrameAt verifyWith reduceWith chalsWith claimBytesOf claimsOfInput
   by_cases h1 : (input.length != inputLen || input.take 2 != [32, 64]) = true
@@ -123,7 +125,7 @@ structure FrameReads where
   checked : Option (List Bool × Bytes)
 
 /-- **The frame check, traced** (`Security.Membership.accepts`): the same calls, returning what they read. -/
-def acceptsT (index : LeanPcs.Commitment) (attempt : Security.Frame.Attempt) : Rpm.Comp (Option FrameReads) :=
+def acceptsT (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt) : Rpm.Comp (Option FrameReads) :=
   match Spec.Frame.piopInput attempt.data, Spec.Frame.statement attempt.data with
   | some input, some statement => do
     match ← chalsWith Rpm.queryPermutation index input with
@@ -135,14 +137,14 @@ def acceptsT (index : LeanPcs.Commitment) (attempt : Security.Frame.Attempt) : R
         let returned ← Security.Frame.idealPcsStatement claims
         if returned = statement then do
           let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-            LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+            Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
           let computed ← Security.Frame.idealPcsStatement (attempt.openings.map Prod.fst)
           pure (some ⟨chals, returned, some (verdicts, computed)⟩)
         else pure (some ⟨chals, returned, none⟩)
   | _, _ => pure none
 
 /-- **The frame's verdict** from what the check read. -/
-def verdict (index : LeanPcs.Commitment) (attempt : Security.Frame.Attempt) : Option FrameReads → Bool
+def verdict (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt) : Option FrameReads → Bool
   | none => false
   | some r =>
     match Spec.Frame.piopInput attempt.data, Spec.Frame.statement attempt.data with
@@ -157,7 +159,7 @@ def verdict (index : LeanPcs.Commitment) (attempt : Security.Frame.Attempt) : Op
     | _, _ => false
 
 /-- **The frame check is the traced check, then the verdict.** -/
-theorem accepts_eq (index : LeanPcs.Commitment) (attempt : Security.Frame.Attempt) :
+theorem accepts_eq (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt) :
     Security.Membership.accepts index attempt = verdict index attempt <$> acceptsT index attempt := by
   unfold Security.Membership.accepts Security.Frame.frameAccepts acceptsT
   cases h1 : Spec.Frame.piopInput attempt.data with
@@ -192,7 +194,7 @@ frame check read. -/
 structure TraceOutcome where
   attempt : Security.Frame.Attempt
   log : Rpm.Log
-  index : Option LeanPcs.Commitment
+  index : Option Spec.LeanPcs.Commitment
   reads : Option FrameReads
 
 /-- The traced outcome's verdict. -/

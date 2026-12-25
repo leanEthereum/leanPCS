@@ -31,7 +31,7 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
 
 /-! ## One block -/
@@ -40,8 +40,8 @@ open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
 block). -/
 def blockOf (data : Spec.Bytes) : KeccakState :=
   Vector.ofFn fun i ↦ if i.val < 17 then
-    Keccak.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (padBlock data) i
-  else Keccak.lane (Vector.replicate 25 0) i
+    F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (padBlock data) i
+  else F1600.lane (Vector.replicate 25 0) i
 
 /-- **A message of one block is hashed by one call**, on its block. -/
 theorem keccakStateWith_single {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (data : Spec.Bytes)

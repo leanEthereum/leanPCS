@@ -13,7 +13,7 @@ public import Spec.Verifier.Whir
 # The verifier's subspace polynomials
 
 `subspace_roots(n)` and `Subspace::at(x)` (`crates/verifier/src/whir.rs`,
-`LeanPcs.Protocol.Verifier.subspaceRoots` and `subspaceAt`) compute the normalizers
+`Spec.Verifier.subspaceRoots` and `subspaceAt`) compute the normalizers
 `W_i(β_i)` and the normalized subspace polynomials `Ŵ_i(x)` by the recursion
 `W_(i+1) = W_i^2 + W_i(β_i) W_i` (`LeanPcs.Protocol.Whir.vanishingAt_succ`):
 
@@ -23,13 +23,13 @@ public import Spec.Verifier.Whir
 
 namespace LeanPcs.Protocol.Whir
 
-open Spec.Field LeanPcs.Protocol.Verifier
+open Spec.Field Spec.Verifier
 
 @[expose] public section
 
 /-- The verifier's `subspaceRoots`: `[W_0(β_0), …, W_n(β_n)]`, `β_c = e_c`. -/
 theorem verifier_subspaceRoots_eq (n : ℕ) :
-    Verifier.subspaceRoots n = (List.range (n + 1)).map fun i ↦ vanishingAt i (basisVec i) := by
+    subspaceRoots n = (List.range (n + 1)).map fun i ↦ vanishingAt i (basisVec i) := by
   have hstep : ∀ j c, vanishingAt j (basisVec c) * vanishingAt j (basisVec c) +
       vanishingAt j (basisVec j) * vanishingAt j (basisVec c) = vanishingAt (j + 1) (basisVec c) := by
     intro j c
@@ -55,7 +55,7 @@ theorem verifier_subspaceRoots_eq (n : ℕ) :
       (List.range' (0 + 1) n).map fun i ↦ vanishingAt i (basisVec i) := by
     rw [List.range'_eq_map_range, List.map_map]
     exact List.map_congr_left fun i _ ↦ by simp [Nat.add_comm]
-  rw [Verifier.subspaceRoots, List.range_succ_eq_map, List.map_cons, List.map_map, hl, hr,
+  rw [subspaceRoots, List.range_succ_eq_map, List.map_cons, List.map_map, hl, hr,
     ← key n 0, e1]
 
 /-- The loop of `subspaceAt` from coordinate `s`, the basis at `W_s(x)`. -/

@@ -23,8 +23,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile
-open LeanPcs.WhirProver (stackWordFast)
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Prover (stackWordFast)
 
 /-- **The leaves a commitment plants**: the bytes of the `2^(n - 4 + logInvRate)` rows of level
 `0` of the table of the data and the masks. -/

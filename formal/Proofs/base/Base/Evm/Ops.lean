@@ -24,7 +24,7 @@ Frobenius), every result a value node (`isWord`). A sum and a product mean the s
 
 namespace Base.Evm
 
-open Spec Spec.Evm Spec.Field LeanPcs.Field
+open Spec Spec.Evm Spec.Field LeanPcs.Field LeanPcs.Common
 
 /-! ## Statements about a program -/
 

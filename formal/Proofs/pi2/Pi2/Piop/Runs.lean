@@ -21,7 +21,7 @@ its pairs' `1/d_p` (`blockRuns_sum`), and **a group's entry of `at_t`, if its de
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 LeanPcs.Field
+open Spec.Field Spec.Pi2 LeanPcs.Field LeanPcs.Common
 
 /-! ## Lists -/
 

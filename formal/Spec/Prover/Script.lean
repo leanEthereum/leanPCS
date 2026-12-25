@@ -13,7 +13,7 @@ sees no hash or permutation answer but the challenges and its own matrices' rows
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.Compile
+namespace Spec.Prover
 
 open _root_.Spec.Field
 
@@ -21,11 +21,11 @@ open _root_.Spec.Field
 `2^height` positions. -/
 abbrev Word : Type := Nat → List K
 
-end LeanPcs.Protocol.Compile
+end Spec.Prover
 
-namespace LeanPcs.WhirProver
+namespace Spec.Prover
 
-open Spec.Field LeanPcs.Protocol.Compile
+open Spec.Field Spec.Verifier.Compile
 
 /-- An honest prover as a program of its own moves. -/
 inductive Script (α : Type) : Type where
@@ -116,6 +116,6 @@ def sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     (Script.sendList (wire mode (round st))).bind fun _ ↦ Script.sampleE.bind fun c ↦
       (sumcheckBy round fold modes (fold st c)).bind fun r ↦ .ret (c :: r.1, r.2)
 
-end LeanPcs.WhirProver
+end Spec.Prover
 
 end

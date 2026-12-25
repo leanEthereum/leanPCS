@@ -10,7 +10,7 @@ module
 public import LeanPcs.Common.FieldLaws
 public import Spec.Verifier.Lib
 public import LeanPcs.Protocol.HashKit
-public import Security.Probability
+public import Security.Rpm
 public import LeanPcs.Protocol.ExperimentVcv
 
 /-!
@@ -27,11 +27,10 @@ replace the answers to the two calls.
 
 @[expose] public section
 
-namespace LeanPcs.WhirProver
+namespace LeanPcs.Protocol
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-  LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Verifier
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Common LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Verifier
 
 section Run
 
@@ -43,14 +42,14 @@ def findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) : m (Option E) :=
 
 end Run
 
-end LeanPcs.WhirProver
+end LeanPcs.Protocol
 
 namespace LeanPcs
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Arithmetization LeanPcs.Protocol
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Common
 open OracleComp OracleSpec
-open Common (permutationOracleSpec PermutationEdges)
+open LeanPcs.Common (permutationOracleSpec PermutationEdges)
 open scoped ENNReal
 
 /-! ### The oracle calls -/
@@ -81,14 +80,14 @@ def callPermutation {dw : ℕ} (s : KeccakState) : OracleComp (HashCalls dw) Kec
 
 /-- A call to the hash on a message, at a hash kit: the query at the message followed by the kit's
 suffix. -/
-def _root_.LeanPcs.Protocol.Compile.HashKit.callHash {dw : ℕ} (kit : HashKit dw) (x : Bytes) :
+def Protocol.Compile.HashKit.callHash {dw : ℕ} (kit : HashKit dw) (x : Bytes) :
     OracleComp (HashCalls dw) (Digest dw) :=
   liftM ((HashCalls dw).query (.inl (x ++ kit.tag)))
 
 /-! ### The random permutation -/
 
 /-- `π x`: a forward query to the lazily sampled uniform permutation
-(`Common.lazyRandomPermutation`), whose state is the edges `(x, π x)` fixed so far, newest first.
+(`LeanPcs.Common.lazyRandomPermutation`), whose state is the edges `(x, π x)` fixed so far, newest first.
 The model's oracle is `permutationOracleSpec KeccakState`: `π` and `π⁻¹` on Keccak states, a query
 `.forward x` or `.inverse y`. -/
 noncomputable def lazyPermutationForward (x : KeccakState) :
@@ -120,7 +119,7 @@ noncomputable def loggedRandomPermutationOracles :
 against the lazily sampled permutation from no edge, its queries recorded; then a computation `V`
 over the verifier's calls on its output, with Keccak-256 the sponge over the same permutation and
 Keccak-f[1600] the permutation. The outputs, and the transcript. -/
-noncomputable def RpmVcv.runAdversaryThen {α β : Type}
+noncomputable def Protocol.Rpm.runAdversaryThen {α β : Type}
     (A : OracleComp Common.RandomPermutationOracles α)
     (V : α → OracleComp KeccakCalls β) : ProbComp ((α × β) × PermutationTranscript) := do
   let (z, perms, transcript) ← (simulateQ loggedRandomPermutationOracles A).run ([], [])

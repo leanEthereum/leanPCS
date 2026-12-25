@@ -28,7 +28,7 @@ Clean's source uses Lean's module system, as does this bridge. The field carrier
 separate in `Spec.Field` for the Semantics layer.
 -/
 
-namespace LeanPcs.Field
+namespace LeanPcs.CleanField
 
 open Spec.Field
 
@@ -43,4 +43,4 @@ instance instFiniteFieldK : FiniteField K where
   val_zero := rfl
   val_one := rfl
 
-end LeanPcs.Field
+end LeanPcs.CleanField

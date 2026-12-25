@@ -32,7 +32,7 @@ at most `B` bits (`Moves.grindBits_le`).
 The phase instances: the sumcheck rounds (`moves_sumcheckRoundPoly`, `moves_sumcheck`) and WHIR's
 query positions (`moves_sampleQueriesAux`, `startsSample_sampleQueries`: a level that queries
 starts its positions with a challenge). The only proofs of work are WHIR's query grinds, of
-`grindCap` bits (`Spec.Whir.queryGrindingBits`); `G64` is the bound `64`, the cap at which the
+`grindCap` bits (`Spec.Verifier.Whir.queryGrindingBits`); `G64` is the bound `64`, the cap at which the
 random-oracle theorem discounts a group.
 
 `Rows Q p` is the like predicate for the rows a proof carries of a commitment's leaves: every
@@ -43,7 +43,7 @@ which the random-oracle theorem's opening step reads; a program that reads no co
 
 namespace LeanPcs.Protocol.EndToEnd.Sound
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
@@ -222,7 +222,7 @@ end Moves
 abbrev G64 : ℕ → Prop := (· ≤ 64)
 
 /-- The bits of the protocol's only proofs of work, WHIR's query grinds. -/
-def grindCap : ℕ := Spec.Whir.queryGrindingBits
+def grindCap : ℕ := Spec.Verifier.Whir.queryGrindingBits
 
 /-- A grind of at most `grindCap` bits is within the bound (`hb` by `decide`). -/
 theorem le_of_le_grindCap {b B : ℕ} (hB : grindCap ≤ B) (hb : b ≤ grindCap) : b ≤ B := hb.trans hB

@@ -21,7 +21,7 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open LeanPcs (PermutationTranscript)
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
@@ -60,7 +60,7 @@ theorem card_badAt2_le {j : ℕ} (hj : j < roundCount fold) (H : RateEvals) (m :
   · rw [Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr fun a _ ⟨_, lab', prev', hw', _⟩ ↦ by
       rw [hw] at hw'; cases hw')]
     exact Nat.zero_le _
-  rcases hc : c1Of d program (LeanPcs.RpmVcv.lookupEval (digests H)) with _ | c1
+  rcases hc : c1Of d program (LeanPcs.Protocol.Rpm.lookupEval (digests H)) with _ | c1
   · rw [Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr fun a _ ⟨_, _, _, _, c1', hc', _⟩ ↦ by
       rw [hc] at hc'; cases hc')]
     exact Nat.zero_le _
@@ -140,7 +140,7 @@ theorem ncard_allBad2_le (H : RateEvals) (m : Bytes) :
 
 theorem experimentV_cost (fold : Fold) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     {adversary : Adversary} {Q : ℕ} (hb : Budget adversary Q) :
-    (experimentV fold d program adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 41 + Q + 2 ^ 6) := by
+    (experimentV fold d program adversary).QueryCostAtMost Security.Rpm.permutationCallCost (2 ^ 41 + Q + 2 ^ 6) := by
   unfold experimentV
   refine cost_bind (PcsUse.queryCostAtMost_recorded (setupAdv_cost hb)) fun z ↦ ?_
   obtain ⟨⟨s, attempt⟩, log⟩ := z

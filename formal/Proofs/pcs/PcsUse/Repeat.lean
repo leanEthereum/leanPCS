@@ -7,17 +7,19 @@ public import PcsUse.Prefix
 # A log's coins and repeated calls
 
 leanPCS's extractor reads a log through its permutation queries (`LeanPcs.commitQueries`: coins left out), replayed
-by the indifferentiability simulator's bookkeeping (`Common.replay`), whose step ignores a call already answered
-(`Common.replayStep`). So calls that repeat earlier ones, inserted anywhere after them, change nothing:
+by the indifferentiability simulator's bookkeeping (`LeanPcs.Common.replay`), whose step ignores a call already answered
+(`LeanPcs.Common.replayStep`). So calls that repeat earlier ones, inserted anywhere after them, change nothing:
 
-* `Common.replay_insert`: a replay is unchanged by entries whose queries an earlier part already holds;
+* `LeanPcs.Common.replay_insert`: a replay is unchanged by entries whose queries an earlier part already holds;
 * **`pcsExtractor_insert`**: leanPCS's extractor reads `L₁ ++ D ++ L₂` as `L₁ ++ L₂` when every call of `D` is one
   of `L₁`'s (its answer aside), and `D`'s coins are anything.
 -/
 
 @[expose] public section
 
-namespace Common
+open Security
+
+namespace LeanPcs.Common
 
 variable {Dg E C : Type} [XorOp Dg] [XorOp E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C]
 
@@ -130,27 +132,27 @@ theorem replay_insert (iv : SpState Dg E C) (T₁ D T₂ : List (PermutationQuer
   rw [← hq]
   exact answered_foldl _ T₁ e' he'
 
-end Common
+end LeanPcs.Common
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
+open LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 
 /-- **leanPCS's hash evaluations are unchanged by repeated calls**: calls of `D` that `L₁` holds, after it. -/
 theorem commitEvals_insert {L₁ D L₂ : Rpm.Log}
     (h : ∀ e ∈ commitQueries D, ∃ e' ∈ commitQueries L₁, e'.1 = e.1) :
     commitEvals (L₁ ++ D ++ L₂) = commitEvals (L₁ ++ L₂) := by
-  unfold commitEvals pcsEvaluations LeanPcs.RpmVcv.SpongeKit.evaluations Common.pathsOf
+  unfold commitEvals pcsEvaluations LeanPcs.Protocol.Rpm.SpongeKit.evaluations Common.pathsOf
   rw [commitQueries_append, commitQueries_append, commitQueries_append, List.map_append, List.map_append,
     List.map_append, Common.replay_insert]
   intro e he
   obtain ⟨e₀, he₀, rfl⟩ := List.mem_map.mp he
   obtain ⟨e', he', hq⟩ := h e₀ he₀
-  exact ⟨_, List.mem_map_of_mem he', by simp [LeanPcs.RpmVcv.SpongeKit.entryTo, hq]⟩
+  exact ⟨_, List.mem_map_of_mem he', by simp [LeanPcs.Protocol.Rpm.SpongeKit.entryTo, hq]⟩
 
 /-- **leanPCS's extractor is unchanged by repeated calls** and by coins: it reads `L₁ ++ D ++ L₂` as `L₁ ++ L₂`
 when every call of `D` is one of `L₁`'s. -/
-theorem pcsExtractor_insert (shape : LeanPcs.Shape) (c : LeanPcs.Commitment) {L₁ D L₂ : Rpm.Log}
+theorem pcsExtractor_insert (shape : Spec.LeanPcs.Shape) (c : Spec.LeanPcs.Commitment) {L₁ D L₂ : Rpm.Log}
     (h : ∀ e ∈ commitQueries D, ∃ e' ∈ commitQueries L₁, e'.1 = e.1) :
     pcsExtractor shape c (L₁ ++ D ++ L₂) = pcsExtractor shape c (L₁ ++ L₂) := by
   unfold pcsExtractor

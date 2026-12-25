@@ -40,9 +40,11 @@ tree (`pairUp_eq`, `takeDigestBack_eq`, `siblingsOf_eq`). The Keccak-256 hash ki
 
 @[expose] public section
 
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Facts LeanPcs.Common
 
 /-! ## Reading bytes -/
 
@@ -608,7 +610,7 @@ theorem climbLevels_natural : ∀ (height : ℕ) (nodes : List (ℕ × Digest w)
     simp only [climbLevels]
     split
     · exact hpure _
-    · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
+    · simp only [hbind, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, hpure,
         climbLevels_natural height]
       refine bind_congr fun up ↦ bind_congr fun r ↦ ?_
       split <;> exact hpure _

@@ -31,10 +31,11 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -55,8 +56,8 @@ theorem sample_run (choice : EnvChoice) (g : GameState choice.n)
         { g with driver := sampledDriver g.driver (challengeOf state) state }) :
           GMove.Answer (GMove.iop (n := choice.n) .sample) × GameState choice.n)) <$>
         lazyOps.perm (duplexInput ⟨seed, [], none⟩) := by
-  obtain ⟨k', hk⟩ : ∃ k', stopInK 1 Spec.Whir.initialFold
-      (LeanPcs.verifyWhir (zkLevels choice.n choice.logInvRate) (choice.n + 2)
+  obtain ⟨k', hk⟩ : ∃ k', stopInK 1 Spec.Verifier.Whir.initialFold
+      (Spec.LeanPcs.verifyWhir (zkLevels choice.n choice.logInvRate) (choice.n + 2)
         (ZkLayout.point p).toList v z commitment.oodValue) = VerifierProgram.sample k' := ⟨_, rfl⟩
   show (fun y ↦ (y.1, { g with driver := y.2 })) <$>
     (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) .sample).run g.driver = _
@@ -90,7 +91,7 @@ theorem lastRate_duplexInput (sp : Sponge) :
 
 /-- Two states of the same last nine lanes, as `state320_keep` reads them. -/
 theorem keep_of_lanes {a b : KeccakState}
-    (h : ∀ i, 16 ≤ i → i < 25 → Keccak.lane a i = Keccak.lane b i) :
+    (h : ∀ i, 16 ≤ i → i < 25 → F1600.lane a i = F1600.lane b i) :
     ∀ i : Fin 25, 16 ≤ i.val → a[i] = b[i] := by
   intro i hi
   have h' := h i.val hi i.isLt

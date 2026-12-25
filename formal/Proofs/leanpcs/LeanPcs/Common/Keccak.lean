@@ -43,7 +43,7 @@ from that answer) is zero in lanes `16..25`, among them lane 16, which holds the
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- The two-oracle bound: the sponge's indifferentiability bound plus `q² / |C|` for the direct
 calls. -/
@@ -365,7 +365,7 @@ theorem pathsOf_ideal2 {α : Type} (A : OracleComp (dSpec Msg Dg (SpState Dg E C
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -391,7 +391,7 @@ is zero (`keccakNF_blockTo`). The two-oracle transfer then costs `q² / 2^508`
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- There are 256 bytes. -/
 theorem card_uInt8 : Fintype.card UInt8 = 256 := by
@@ -530,5 +530,5 @@ theorem transfer2_pow508 (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg
 
 end Transfer
 
-end Common
+end LeanPcs.Common
 end

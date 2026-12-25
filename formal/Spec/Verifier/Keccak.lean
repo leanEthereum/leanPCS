@@ -16,11 +16,11 @@ piece of its bytes `16` to `19`, then the value windows a placed write writes.
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Verifier
 
-open Spec.Field
-open LeanPcs.Semantics
-open LeanPcs.Protocol.Compile
+open Spec.Field Spec.Keccak
+open Spec.LeanIsa
+open Spec.Verifier.Compile
 
 /-! ### Constants -/
 
@@ -224,6 +224,6 @@ def verifyKeccak (logSteps : Nat) (inst : List E) (output inputs : List E × E) 
   VerifierProgram.require (dot weights slices = value)
   return (point, slices)
 
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier
 
 end

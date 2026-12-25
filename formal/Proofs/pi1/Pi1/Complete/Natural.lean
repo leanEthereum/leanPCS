@@ -24,7 +24,7 @@ set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover LeanPcs.Field
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover LeanPcs.Field
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -38,13 +38,13 @@ include hpure hbind
 theorem keccakStateWith_natural (d : Bytes) :
     φ (keccakStateWith π d) = keccakStateWith (fun x ↦ φ (π x)) d := by
   unfold keccakStateWith
-  exact LeanPcs.Protocol.KeccakHash.absorbWith_natural φ hbind π _ _ _
+  exact LeanPcs.Common.absorbWith_natural φ hbind π _ _ _
 
 /-- `keccak256RateWith` commutes with `φ`. -/
 theorem keccak256RateWith_natural (d : Bytes) :
     φ (keccak256RateWith π d) = keccak256RateWith (fun x ↦ φ (π x)) d := by
   unfold keccak256RateWith
-  rw [HashSig.OverPermutation.map_natural φ hpure hbind, keccakStateWith_natural φ hpure hbind]
+  rw [LeanPcs.Common.OverPermutation.map_natural φ hpure hbind, keccakStateWith_natural φ hpure hbind]
 
 theorem sampleWith_natural (c : KeccakChannel) :
     φ (c.sampleWith π) = c.sampleWith (fun x ↦ φ (π x)) := by
@@ -64,12 +64,12 @@ theorem seedWith_natural (name iv publicInput : Bytes) :
   PcsUse.keccak256With_natural φ hpure hbind π _
 
 /-- `contractIvWith` commutes with `φ`. -/
-theorem contractIvWith_natural (shape : Shape) (programIv : Bytes) (setup : LeanPcs.Commitment) :
+theorem contractIvWith_natural (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) :
     φ (contractIvWith π shape programIv setup) = contractIvWith (fun x ↦ φ (π x)) shape programIv setup :=
   PcsUse.keccak256With_natural φ hpure hbind π _
 
 /-- `seedOf` commutes with `φ`. -/
-theorem seedOf_natural (shape : Shape) (programIv publicInput : Bytes) (f : LeanPcs.Commitment) :
+theorem seedOf_natural (shape : Shape) (programIv publicInput : Bytes) (f : Spec.LeanPcs.Commitment) :
     φ (seedOf π shape programIv publicInput f) = seedOf (fun x ↦ φ (π x)) shape programIv publicInput f := by
   unfold seedOf
   rw [hbind, contractIvWith_natural φ hpure hbind]

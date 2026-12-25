@@ -24,7 +24,7 @@ rate.
 
 namespace Pi1.Complete.Bad
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
 
 /-- The honest trace of a choice at a deployment. -/
 def traceAt (deployment : Deployment) (choice : CompletenessChoice) : Option Trace :=
@@ -32,9 +32,9 @@ def traceAt (deployment : Deployment) (choice : CompletenessChoice) : Option Tra
 
 /-- `C1`'s, the setup's commitments and the seed at `g`. -/
 def startAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) (trace : Trace) :
-    Option (LeanPcs.Prover.Committed (c1Shape trace.shape) × LeanPcs.Commitment × Bytes) :=
-  match Id.run (LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))),
-      Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
+    Option (Spec.LeanPcs.Prover.Committed (c1Shape trace.shape) × Spec.LeanPcs.Commitment × Bytes) :=
+  match Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))),
+      Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
         (setupWords deployment.program deployment.shape)) with
   | some c1, some f =>
     some (c1, f.commitment, Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv

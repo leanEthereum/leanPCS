@@ -24,8 +24,8 @@ set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock LeanPcs.Field
-open HashSig.OverPermutation (map_natural)
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock LeanPcs.Field
+open LeanPcs.Common.OverPermutation (map_natural)
 open PcsUse (keccak256With_natural)
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
@@ -308,7 +308,7 @@ theorem reduceWith_natural (shape : Shape) (iv publicInput stream : Bytes) :
   exact h
 
 /-- **π1's verifier through a monad morphism.** -/
-theorem verifyWith_natural (shape : Shape) (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes) :
+theorem verifyWith_natural (shape : Shape) (setup : Spec.LeanPcs.Commitment) (programIv publicInput stream : Bytes) :
     φ (verifyWith π shape setup programIv publicInput stream) =
       verifyWith (fun x ↦ φ (π x)) shape setup programIv publicInput stream := by
   unfold verifyWith

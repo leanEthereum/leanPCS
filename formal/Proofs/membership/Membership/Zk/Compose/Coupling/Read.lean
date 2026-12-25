@@ -25,9 +25,11 @@ table reads:
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open Spec.Field LeanPcs LeanPcs.Field
+open Spec.Field LeanPcs Security.LeanPcs LeanPcs.Field
 open LeanPcs.Zk (addWords addWords_getD addWords_cancel_right)
 /-! ## The prover's loop -/
 

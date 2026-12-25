@@ -14,12 +14,14 @@ verifier and leanPCS's on π1's three openings and π2's three).
 
 @[expose] public section
 
+open Security
+
 -- π1's recording and π2's layout are data the games only name: elaboration never unfolds them.
 attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
@@ -89,8 +91,8 @@ theorem alwaysOk_pre0_three (hp : Pi1Honest) (program : Spec.KeccakVm.Program)
         exact alwaysOk_pure ⟨hpi, ho pi1 rfl⟩
 
 /-- π2's prover's and the frame check's calls after π1's proof. -/
-abbrev after0Calls : ℕ := LeanPcs.VCalls.blocks 124 + (commitMax +
-  ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) + (commitMax +
+abbrev after0Calls : ℕ := LeanPcs.Sound.Calls.blocks 124 + (commitMax +
+  ((LeanPcs.Sound.Calls.blocks (32 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 32) + (commitMax +
     (tailCalls + (2 ^ 6 + (commitMax + (openMax + (openMax + (openMax +
       (checkCalls + 0))))))))))
 
@@ -142,7 +144,7 @@ theorem costN (hp : Pi1Honest) {F : Fold} (hd : Deployed F) :
   have h := costE_bind_always (pre0_cost hp d hd hdd program hb.1) (alwaysOk_pre0_three d hp program adversary)
     fun b hb' ↦ after0_cost d hd hdd b hb'
   have hle : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + after0Calls ≤ Q + 2 ^ 35 := by
-    simp only [after0Calls, checkCalls, LeanPcs.VCalls.blocks, LeanPcs.verifierCallBound, tailCalls, commitMax,
+    simp only [after0Calls, checkCalls, LeanPcs.Sound.Calls.blocks, LeanPcs.verifierCallBound, tailCalls, commitMax,
       openMax]
     omega
   exact cost_map _ (cost_mono h hle)

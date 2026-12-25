@@ -25,7 +25,7 @@ stream; any other encoded from π1's calls) and π2's.
 
 namespace Spec.Pi2
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- The transcript's name with the fold values (`NAME`). -/
 def name : Bytes := ascii "leanvm-rec-pi2v10"
@@ -412,7 +412,7 @@ def statementWords (publicInput : Bytes) : List E :=
 contract IV, and π1's claims the contract encodes (those the circuit does not hash). -/
 structure Instance where
   circuit : Circuit
-  setup : LeanPcs.Commitment
+  setup : Spec.LeanPcs.Commitment
   pi1Iv : Bytes
   pi1Calls : List (List Layout.CallWord)
   deriving Inhabited
@@ -426,22 +426,22 @@ def ivTag : Bytes := ascii "leanvm-rec-iv-v4"
 /-- **The IV** (`prover::iv`): Keccak-256 of `leanvm-rec-iv-v4`, π1's contract IV, the setup's root and out-of-domain
 answer, the circuit's digest and `log N`. -/
 def Instance.iv (inst : Instance) : Bytes :=
-  keccak256 (ivTag ++ inst.pi1Iv ++ LeanPcs.digestBytes inst.setup.root ++
+  keccak256 (ivTag ++ inst.pi1Iv ++ Spec.LeanPcs.digestBytes inst.setup.root ++
     elementBytes inst.setup.oodValue ++ inst.circuit.digest ++ [inst.circuit.logN.toUInt8])
 
 /-- **The shape of `W`'s commitment** for a circuit (`stack_vars`), at leanPCS's rate. -/
-def Circuit.witnessShape (c : Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).1, Frame.logInvRate⟩
+def Circuit.witnessShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).1, Frame.logInvRate⟩
 
 /-- **The shape of the setup's commitment** for a circuit, `σ` alone (`stack_vars`), at leanPCS's rate. -/
-def Circuit.setupShape (c : Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).2.2, Frame.logInvRate⟩
+def Circuit.setupShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).2.2, Frame.logInvRate⟩
 
 /-- **`W`'s commitment as a transcript names it** (`reduce`'s reads): its root and out-of-domain answer after the
 public data, if the transcript holds them. -/
-def Instance.witnessCommitment (inst : Instance) (transcript : Bytes) : Option LeanPcs.Commitment :=
-  let read : ChanM Id LeanPcs.Commitment := do
+def Instance.witnessCommitment (inst : Instance) (transcript : Bytes) : Option Spec.LeanPcs.Commitment :=
+  let read : ChanM Id Spec.LeanPcs.Commitment := do
     let _ ← readPublic (m := Id) inst.spec.reads []
     let (_, root) ← nextRoot
-    return ⟨LeanPcs.digestOfBytes root, ← nextScalar⟩
+    return ⟨Spec.LeanPcs.digestOfBytes root, ← nextScalar⟩
   (read.run' (Chan.init [] transcript)).run
 
 /-- An element's contract word: 8 zero bytes, then its 24 bytes (`element_word`). -/
@@ -483,7 +483,7 @@ def Instance.claims (inst : Instance) (reduced : Reduced) : List Bytes :=
     let w := c.map (callWord spec reduced)
     claimOfWords (w.getD 0 []) (w.getD 1 []) (w.getD 2 []) ((w.drop 3).take (w.length - 4)) (w.getD (w.length - 1) [])
   let pi2 := [claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness,
-    claimBytesOf (LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup,
+    claimBytesOf (Spec.LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup,
     claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient]
   pi1 ++ pi2
 

@@ -16,7 +16,7 @@ at `p`; `twist p k`, the point's coordinates squared `k` times (`φ^k(p)`); `bit
 
 namespace Pi1.Rounds
 
-open Spec.Field LeanPcs.Semantics KeccakVmProofs.UniStatement Pi1.Rounds
+open Spec.Field Spec.LeanIsa KeccakVmProofs.UniStatement
 open scoped ENNReal
 
 /-! ## The extension, the twists, the bits -/

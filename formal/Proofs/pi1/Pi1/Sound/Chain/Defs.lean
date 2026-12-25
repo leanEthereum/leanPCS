@@ -28,7 +28,7 @@ a commitment) and `B j` the rate answers turning round `j`.
 
 namespace Pi1.Sound.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs Pi1.Sound.Rate Pi1.Rounds
 
 /-- **A commitment's words**: their number of variables and the words. -/
 abbrev Words : Type := (n : ℕ) × Vector K (2 ^ n)
@@ -38,7 +38,7 @@ structure ChainSpec (St : Type) where
   /-- The rounds, as the round-by-round argument sees them. -/
   rounds : List RoundSpec
   /-- Round `k`'s commitment named in its chunk: its shape, its root and out-of-domain answer. -/
-  commit : ℕ → Bytes → Option (LeanPcs.Shape × LeanPcs.Commitment)
+  commit : ℕ → Bytes → Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment)
   /-- The values round `k`'s chunk carries for the round-by-round argument. -/
   values : ℕ → Bytes → List E
   /-- Round `k`'s challenges, read off its rate answer. -/
@@ -88,14 +88,14 @@ def digests (H : RateEvals) : PcsUse.Evals := H.map fun p ↦ (p.1, p.2.digest)
 
 /-- **The words the extractor may read under a root**, as far as `H` answers (membership's `candsOf`): a candidate's
 of the word under the root, or of the word under no answer. -/
-def candsOf (shape : LeanPcs.Shape) (H : RateEvals) (r : Digest320) : Set (Vector K (2 ^ shape.n)) :=
+def candsOf (shape : Spec.LeanPcs.Shape) (H : RateEvals) (r : Digest320) : Set (Vector K (2 ^ shape.n)) :=
   {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
-      (LeanPcs.wordUnder (LeanPcs.RpmVcv.lookupEval (digests H)) shape r), q.values = w} ∪
+      (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval (digests H)) shape r), q.values = w} ∪
     {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
       (LeanPcs.wordUnder (fun _ ↦ none) shape r), q.values = w}
 
 /-- A valid shape's candidates under a root are at most `2 · listMax0 shape`. -/
-theorem candsOf_facts {shape : LeanPcs.Shape} (hv : shape.Valid) (H : RateEvals) (r : Digest320) :
+theorem candsOf_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (H : RateEvals) (r : Digest320) :
     (candsOf shape H r).Finite ∧ (candsOf shape H r).ncard ≤ 2 * LeanPcs.listMax0 shape := by
   have himg : ∀ W, {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape) W,
       q.values = w} = (fun q ↦ q.values) '' LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate
@@ -109,7 +109,7 @@ theorem candsOf_facts {shape : LeanPcs.Shape} (hv : shape.Valid) (H : RateEvals)
     exact ⟨hf.image _, (Set.ncard_image_le hf).trans hn⟩
   unfold candsOf
   rw [himg, himg]
-  obtain ⟨hf1, hn1⟩ := hpart (LeanPcs.wordUnder (LeanPcs.RpmVcv.lookupEval (digests H)) shape r)
+  obtain ⟨hf1, hn1⟩ := hpart (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval (digests H)) shape r)
   obtain ⟨hf2, hn2⟩ := hpart (LeanPcs.wordUnder (fun _ ↦ none) shape r)
   exact ⟨hf1.union hf2, (Set.ncard_union_le _ _).trans (by omega)⟩
 

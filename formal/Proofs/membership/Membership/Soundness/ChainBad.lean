@@ -31,9 +31,9 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol
 open PcsUse (Evals BadSet)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 
 /-! ## Reading the evaluations -/
 
@@ -41,7 +41,7 @@ open LeanPcs (Digest320)
 def scalarAt (x : Bytes) (i : ℕ) : E := elementOfBytes ((x.drop (40 + 32 * i)).take 24)
 
 /-- The root a chain message's first two scalars name. -/
-def rootAt (x : Bytes) : Option Digest320 := (halvesRoot (scalarAt x 0, scalarAt x 1)).map LeanPcs.digestOfBytes
+def rootAt (x : Bytes) : Option Digest320 := (halvesRoot (scalarAt x 0, scalarAt x 1)).map Spec.LeanPcs.digestOfBytes
 
 /-- The statement a label names: `piop`, `y`, `root` after the name, the index commitment and the lengths. -/
 def stOfLabel (lab : Bytes) : Statement := ⟨(lab.drop 112).take 32, (lab.drop 144).take 32, (lab.drop 80).take 32⟩
@@ -53,13 +53,13 @@ def streamOf (a b c : Bytes) : List E :=
 
 /-- **The words the extractor may read under a root**, as far as `H` answers: a candidate's of the word under the
 root, or of the word under no answer. -/
-def candsOf (shape : LeanPcs.Shape) (H : Evals) (r : Digest320) : Set (Vector K (2 ^ shape.n)) :=
+def candsOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest320) : Set (Vector K (2 ^ shape.n)) :=
   {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
-      (LeanPcs.wordUnder (LeanPcs.RpmVcv.lookupEval H) shape r), q.values = w} ∪
+      (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval H) shape r), q.values = w} ∪
     {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
       (LeanPcs.wordUnder (fun _ ↦ none) shape r), q.values = w}
 
-theorem candsOf_facts {shape : LeanPcs.Shape} (hv : shape.Valid) (H : Evals) (r : Digest320) :
+theorem candsOf_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (H : Evals) (r : Digest320) :
     (candsOf shape H r).Finite ∧ (candsOf shape H r).ncard ≤ 2 * 2 ^ 11 := by
   have hL : LeanPcs.listMax0 shape ≤ 2 ^ 11 := by
     obtain ⟨_, _, F⟩ := LeanPcs.level0Facts hv
@@ -76,7 +76,7 @@ theorem candsOf_facts {shape : LeanPcs.Shape} (hv : shape.Valid) (H : Evals) (r 
     exact ⟨hf.image _, (Set.ncard_image_le hf).trans (hn.trans hL)⟩
   unfold candsOf
   rw [himg, himg]
-  obtain ⟨hf1, hn1⟩ := hpart (LeanPcs.wordUnder (LeanPcs.RpmVcv.lookupEval H) shape r)
+  obtain ⟨hf1, hn1⟩ := hpart (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval H) shape r)
   obtain ⟨hf2, hn2⟩ := hpart (LeanPcs.wordUnder (fun _ ↦ none) shape r)
   exact ⟨hf1.union hf2, (Set.ncard_union_le _ _).trans (by omega)⟩
 

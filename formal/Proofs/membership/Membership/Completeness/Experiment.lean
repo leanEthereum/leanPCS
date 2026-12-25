@@ -19,11 +19,13 @@ adversary, then the honest prover and the frame check.
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
 
 /-! ## The frame check, traced -/
 
@@ -32,7 +34,7 @@ section Check
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The frame check, traced**: the challenges the PIOP contract draws (if it gets that far), and the verdict. -/
-def checkTWith (index : LeanPcs.Commitment) (att : Security.Frame.Attempt) :
+def checkTWith (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt) :
     m (Option Membership.Soundness.Chals × Bool) :=
   match Frame.piopInput att.data, Frame.statement att.data with
   | some input, some statement => do
@@ -52,7 +54,7 @@ def checkTWith (index : LeanPcs.Commitment) (att : Security.Frame.Attempt) :
 end Check
 
 /-- **The frame check is the traced check's verdict.** -/
-theorem accepts_eq_check (index : LeanPcs.Commitment) (att : Security.Frame.Attempt) :
+theorem accepts_eq_check (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt) :
     Security.Membership.accepts index att = Prod.snd <$> checkTWith Rpm.queryPermutation index att := by
   unfold Security.Membership.accepts Security.Frame.frameAccepts checkTWith
   cases h1 : Frame.piopInput att.data with
@@ -93,7 +95,7 @@ include hpure hbind
 -- The loop's alternatives run on every goal; on some goals one of them changes nothing.
 set_option linter.unusedTactic false in
 omit [LawfulMonad m] [LawfulMonad n] in
-theorem chalsWith_natural (index : LeanPcs.Commitment) (input : Bytes) :
+theorem chalsWith_natural (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     φ (Membership.Soundness.chalsWith π index input) =
       Membership.Soundness.chalsWith (fun x ↦ φ (π x)) index input := by
   unfold Membership.Soundness.chalsWith
@@ -104,7 +106,7 @@ theorem chalsWith_natural (index : LeanPcs.Commitment) (input : Bytes) :
     | (simp only [hbind, hpure, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind]))
 
 /-- `checkTWith` commutes with a monad morphism applied to the permutation. -/
-theorem checkTWith_natural (index : LeanPcs.Commitment) (att : Security.Frame.Attempt) :
+theorem checkTWith_natural (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt) :
     φ (checkTWith π index att) = checkTWith (fun x ↦ φ (π x)) index att := by
   unfold checkTWith
   repeat' (first
@@ -117,7 +119,7 @@ theorem checkTWith_natural (index : LeanPcs.Commitment) (att : Security.Frame.At
 end Natural
 
 /-- **The traced check at a function is the frame check `accId`.** -/
-theorem check_snd (g : KeccakState → KeccakState) (index : LeanPcs.Commitment) (att : Security.Frame.Attempt) :
+theorem check_snd (g : KeccakState → KeccakState) (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt) :
     (Id.run (checkTWith (m := Id) g index att)).2 = accId g index att := by
   unfold checkTWith accId
   cases h1 : Frame.piopInput att.data with
@@ -152,7 +154,7 @@ theorem statement_of_piopInput {data input : Bytes} (h : Frame.piopInput data = 
   | some e => exact ⟨_, rfl⟩
 
 /-- **The challenges the traced check drew** are the PIOP contract's. -/
-theorem check_fst (g : KeccakState → KeccakState) (index : LeanPcs.Commitment) (att : Security.Frame.Attempt)
+theorem check_fst (g : KeccakState → KeccakState) (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt)
     {input : Bytes} (h : Frame.piopInput att.data = some input) :
     (Id.run (checkTWith (m := Id) g index att)).1 =
         Id.run (Membership.Soundness.chalsWith (m := Id) g index input) := by
@@ -176,7 +178,8 @@ theorem check_fst (g : KeccakState → KeccakState) (index : LeanPcs.Commitment)
 def liftF {α : Type} (c : Rpm.Coins α) : FComp α := c.interp fun n ↦ Rpm.Free.ask (PcsUse.Honest.FQuery.coin n)
 
 /-- The honest prover's coins. -/
-def drawF (_stream : UInt64) (count : ℕ) : FComp (List K) := liftF (LeanPcs.draws count LeanPcs.uniformWord)
+def drawF (_stream : UInt64) (count : ℕ) : FComp (List K) := liftF (Security.LeanPcs.draws count
+    Security.LeanPcs.uniformWord)
 
 theorem embed_liftF {α : Type} : ∀ c : Rpm.Coins α, embed (liftF c) = Rpm.liftCoins c
   | .pure _ => rfl
@@ -196,8 +199,8 @@ theorem embed_drawF (s : UInt64) (count : ℕ) : embed (drawF s count) = Securit
   rfl
 
 /-- The setup's commitment. -/
-def setupF : FComp (Option LeanPcs.Commitment) :=
-  (·.map (·.commitment)) <$> LeanPcs.Prover.commit fwdF indexShape (indexWords ())
+def setupF : FComp (Option Spec.LeanPcs.Commitment) :=
+  (·.map (·.commitment)) <$> Spec.LeanPcs.Prover.commit fwdF indexShape (indexWords ())
 
 /-- **The traced outcome**: the choice, whether a proof was made, the challenges the check drew, the verdict. -/
 structure TOut where
@@ -207,7 +210,7 @@ structure TOut where
   verdict : Bool
 
 /-- **The honest part**: the honest proof, its frame, the traced check. -/
-def honestF (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) : FComp TOut := do
+def honestF (index : Spec.LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) : FComp TOut := do
   match ← proveWith fwdF drawF choice.statement choice.witness with
   | none => pure ⟨choice, false, none, false⟩
   | some proof => do
@@ -245,7 +248,7 @@ theorem embed_proveWith (st : Statement) (w : Witness) :
   rw [h1, h2]
 
 /-- `honestF`, embedded, is the honest proof followed by the frame check. -/
-theorem embed_honestF (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) :
+theorem embed_honestF (index : Spec.LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) :
     embed (honestF index choice) = (do
       match ← Security.Membership.honestProof choice.statement choice.witness with
       | none => pure ⟨choice, false, none, false⟩

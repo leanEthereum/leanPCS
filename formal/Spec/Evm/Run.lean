@@ -30,7 +30,7 @@ Keccak runs over a permutation `π` (`runWith`, the random-permutation model's f
 
 namespace Spec.Evm
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- `2^256`: the EVM's words are below it. -/
 def wordModulus : Nat := 2 ^ 256

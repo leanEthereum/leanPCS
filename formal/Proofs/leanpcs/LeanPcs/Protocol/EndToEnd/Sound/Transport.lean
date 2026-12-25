@@ -23,7 +23,7 @@ as a number (`kNat`). Read by leanPCS's soundness (`LeanPcs.Sound.AnyProgram`).
 namespace LeanPcs.Protocol.EndToEnd.Sound
 
 open Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom Spec.Verifier
 
 @[expose] public section
 

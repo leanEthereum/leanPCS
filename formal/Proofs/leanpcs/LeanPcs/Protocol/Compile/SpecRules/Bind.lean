@@ -26,9 +26,12 @@ import Mathlib.Algebra.Order.BigOperators.Group.Finset
   program from an unsatisfiable precondition.
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field VerifierProgram
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
@@ -43,7 +46,16 @@ theorem avg_le_one (g : E → ENNReal) (hg : ∀ c, g c ≤ 1) :
       rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
       exact ENNReal.inv_mul_cancel (by simp) (by simp)
 
-namespace VerifierProgram
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile.VerifierProgram
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
+variable {α β : Type}
 
 /-- A local run of `p.bind f` is strictly inside `p`, at `p`'s node followed by `f`, or at or
 after a return of `p`, in a run of `f a`. -/
@@ -69,7 +81,14 @@ theorem retSplit_self {p : VerifierProgram α} {l : List Ev} {a : α} (h : p.aft
     p.retSplit l = some (a, l, []) := by
   simpa using retSplit_of_after p l [] h
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
+variable {α β : Type}
 
 namespace Spec
 

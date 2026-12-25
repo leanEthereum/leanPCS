@@ -15,7 +15,7 @@ read whole, then the reduction read off what was read (`reduceValues_script` wit
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop LeanPcs.Field
+open Spec Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi2 Pi2.Piop LeanPcs.Field
 
 /-! ## What the reads give -/
 
@@ -213,7 +213,7 @@ theorem verifyWith_eq (inst : Instance) (fold : Spec.Pi2.Fold) (hr : inst.spec.r
       (match publicInputOf claim with
       | none => pure none
       | some publicInput => do
-        let seed ← keccak256With π (fold.name ++ inst.iv ++ claim)
+        let seed ← Spec.keccak256With π (fold.name ++ inst.iv ++ claim)
         verifyCore fold inst.spec (statementWords publicInput) stream <$>
           chainWith π seed (segs stream 0 0 (blocksOf fold))) := by
   unfold Instance.verifyWith

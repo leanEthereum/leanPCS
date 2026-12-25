@@ -20,7 +20,7 @@ transcript of permutation queries (`pathsOf`). The statement's own model is on l
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-! ## The sponge over a permutation; Keccak-256's state, blocks and padding -/
 
@@ -249,4 +249,4 @@ each with the digest part of the path's last answer. -/
 def pathsOf (log : List (PermutationQuery (SpState Dg E C) × SpState Dg E C)) : List (Msg × Dg) :=
   simPaths P (replay iv log)
 
-end Common
+end LeanPcs.Common

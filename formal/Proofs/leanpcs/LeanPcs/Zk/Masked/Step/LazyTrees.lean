@@ -31,10 +31,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (sibling)
-open LeanPcs.Prover
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (sibling)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 
 variable {α β : Type}
@@ -305,13 +305,13 @@ private theorem mapM_id' {α β : Type} (f : α → Id β) : ∀ l : List α, l.
 /-- One level of the climb in `Id`: the level's pairs, their hashes, then the levels above. -/
 theorem climbLevelsH_succ_id (height : ℕ) (nodes : List (ℕ × Digest320)) (bytes : Bytes) :
     climbLevelsH (M := Id) H (height + 1) nodes bytes =
-      match pairUp nodes bytes with
+      match Spec.LeanPcs.pairUp nodes bytes with
       | none => none
       | some (pairs, bytes) =>
         climbLevelsH (M := Id) H height (pairs.map fun p ↦ (p.1, hashPairH H p.2.1 p.2.2))
           bytes := by
   rw [climbLevelsH]
-  rcases pairUp nodes bytes with _ | ⟨pairs, b⟩
+  rcases Spec.LeanPcs.pairUp nodes bytes with _ | ⟨pairs, b⟩
   · rfl
   · dsimp only
     rw [mapM_id']
@@ -442,7 +442,7 @@ theorem openH_openingBytes (t : Tree) {width row : ℕ} (hw : RowShaped width ro
     (rest : Bytes) :
     openH (M := Id) H t.root t.height width row ps (rest ++ t.openingBytes row ps) =
       some (ps.map fun q ↦ t.word (q % 2 ^ t.height), rest) := by
-  rw [LeanPcs.Prover.Tree.openingBytes_eq]
+  rw [Spec.LeanPcs.Prover.Tree.openingBytes_eq]
   refine openH_pruned H (fun l i ↦ (t.levels.getD l #[]).getD i default)
     (fun q ↦ t.word (q % 2 ^ t.height)) _ t.height width row ps rest
     (fun q _ ↦ hw.leaf _) (fun q hq ↦ ?_) (fun k hk q hq ↦ ?_) (fun q hq ↦ ?_)

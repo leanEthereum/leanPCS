@@ -40,11 +40,15 @@ the log, whoever queried them.
   `ProverSp`: the honest prover's sponge between its moves.
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol LeanPcs.Field
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash Spec.Verifier LeanPcs.Field
 open LeanPcs.Protocol.Rom OracleComp OracleSpec
-open LeanPcs.WhirProver (nonceOf searchM findNonceBelow)
+open Spec.Prover (nonceOf searchM)
+open LeanPcs.Protocol (findNonceBelow)
 open scoped ENNReal
 
 @[expose] public section
@@ -58,7 +62,7 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 noncomputable def missProb (b : ℕ) : ℝ≥0∞ := 1 - 2⁻¹ ^ b
 
 /-- A nonce's permutation answer passes a `bits`-bit proof of work. -/
-def passK (bits : ℕ) (u : KeccakState) : Bool := powOk bits (Keccak.lane u 3)
+def passK (bits : ℕ) (u : KeccakState) : Bool := powOk bits (F1600.lane u 3)
 
 /-- **A nonce fails `passK` with probability exactly `1 - 2^-b`.** -/
 theorem avg_missProb_eq {b : ℕ} (hb : b ≤ 64) :
@@ -131,7 +135,7 @@ theorem powOk_mono {b B : ℕ} (hbB : b ≤ B) {w : UInt64} (h : powOk B w = tru
 
 /-- A nonce that passes `passK` at `bits` passes a proof of work of `b ≤ bits` bits. -/
 theorem powOk_of_passK {b bits : ℕ} (hb : b ≤ bits) {u : KeccakState} (h : passK bits u = true) :
-    powOk b (Keccak.lane u 3) = true :=
+    powOk b (F1600.lane u 3) = true :=
   powOk_mono hb h
 
 /-! ## Proof-of-work positions -/
@@ -425,7 +429,7 @@ variable {F : KeccakState → Option KeccakState}
 input. -/
 theorem absorbNonce_option' {sp : Sponge} {n : ℕ} {r : UInt64 × Sponge}
     (h : absorbNonce F sp (nonceOf n) = some r) :
-    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = Keccak.lane u 3 ∧ r.2.state = u ∧
+    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = F1600.lane u 3 ∧ r.2.state = u ∧
       r.2.pending = [] ∧
       (if sp.pending.length = 4 then ps = [] ∧ ∃ v, F (duplexInput sp) = some v ∧ c = capOf v
         else ps = sp.pending ∧ c = capOf sp.state) := by
@@ -449,7 +453,7 @@ theorem searchM_eq_some_none {bits : ℕ} {sp : Sponge} :
         ∃ r, absorbNonce F sp (nonceOf j) = some r ∧ powOk bits r.1 = false
   | 0, _, _ => fun _ h1 h2 ↦ by omega
   | count + 1, n, h => by
-    change (absorbNonce F sp (LeanPcs.WhirProver.nonceOf n)).bind _ = _ at h
+    change (absorbNonce F sp (Spec.Prover.nonceOf n)).bind _ = _ at h
     obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
     · cases h

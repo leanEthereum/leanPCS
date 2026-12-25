@@ -29,8 +29,8 @@ of a row that is not opened.
 
 namespace Membership.Zk.W
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Zk LeanPcs.ZkAlg
+open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg
 
 noncomputable section
 
@@ -554,7 +554,7 @@ theorem block_stackWordFast {m : ℕ} (he : m + 7 ≤ 64) (R : ℕ) (t : Vector 
     {π : ℕ} (hπ : π < 2 ^ (m + 1 + R)) (o : ℕ) (ho : o + 32 < 64) (f : Fin 17 → K)
     (h : ∀ k : Fin 17,
       laneAt t (fun b : Fin 6 ↦ (64 - 1 - (o + 2 * k)).testBit b) (K.ofBits π) = f k) :
-    (List.range 17).map (fun k ↦ (LeanPcs.WhirProver.stackWordFast (m + 7) R t.toArray π).getD
+    (List.range 17).map (fun k ↦ (Spec.Prover.stackWordFast (m + 7) R t.toArray π).getD
       (o + 2 * k) 0) = List.ofFn f := by
   rw [stackWordFast_eq_laneAt he]
   refine List.ext_getElem (by simp) fun k h₁ h₂ ↦ ?_
@@ -599,7 +599,7 @@ theorem rowTarget_of_inL_false (τ : Fin 17 → K) {u : Fin 6 → Bool} (hu : in
 theorem wBlock_of_rowTarget {m : ℕ} (he : m + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (m + 7))) {π : ℕ}
     (hπ : π < 2 ^ (m + 1 + R)) (τ : Fin 17 → K)
     (h : ∀ u : Fin 6 → Bool, u 0 = false → laneAt t u (K.ofBits π) = rowTarget τ u) :
-    wBlock (LeanPcs.WhirProver.stackWordFast (m + 7) R t.toArray π) = List.ofFn τ := by
+    wBlock (Spec.Prover.stackWordFast (m + 7) R t.toArray π) = List.ofFn τ := by
   unfold wBlock
   simp only [show ∀ k, 2 * k + 1 = 1 + 2 * k from fun k ↦ Nat.add_comm _ _]
   refine block_stackWordFast he R t hπ 1 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
@@ -628,7 +628,7 @@ theorem exists_masks_moving_row_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (hR : e 
     ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
       ViewVanishes (e + 5 + 2) R (point p).toList (List.ofFn z) (List.ofFn α) Q
           (table (Vector.replicate _ 0) (pruneW ρ)) ∧
-        wBlock (LeanPcs.WhirProver.stackWordFast (e + 5 + 2) R
+        wBlock (Spec.Prover.stackWordFast (e + 5 + 2) R
           (table (Vector.replicate _ 0) (pruneW ρ)).toArray π) = List.ofFn τ := by
   classical
   have hyπ := ofBits_ne_of_ne hR hπ hQπ

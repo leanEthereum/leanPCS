@@ -17,10 +17,13 @@ first output (`fst_atPerm_deployedGameF`), the first half of `DeployedCoupled`; 
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership LeanPcs.Field
-open LeanPcs.WhirProver (grindTries)
+open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover
+  Spec.Membership LeanPcs.Field
+open Spec.Prover (grindTries)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
 
@@ -31,7 +34,7 @@ theorem idPure_bind {α β : Type} (x : Id α) (f : α → Id β) :
   rfl
 
 /-- With a pure permutation, `oodBad` is the value of its run in `Id`. -/
-theorem oodBad_pure {shape : LeanPcs.Shape} (c : Committed shape) :
+theorem oodBad_pure {shape : Spec.LeanPcs.Shape} (c : Committed shape) :
     oodBad (m := m) (fun x ↦ pure (p x)) c = pure (oodBad (m := Id) p c).run := by
   have e := LeanPcs.Natural.oodPointWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) p shape c.commitment.root
@@ -40,7 +43,7 @@ theorem oodBad_pure {shape : LeanPcs.Shape} (c : Committed shape) :
   rfl
 
 /-- With pure oracles, `openBad` is the value of its run in `Id`. -/
-theorem openBad_pure {shape : LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
+theorem openBad_pure {shape : Spec.LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) :
     openBad (m := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c point dataPoint proof =
       pure (openBad (m := Id) h p c point dataPoint proof).run := by
@@ -72,11 +75,11 @@ variable {m' n' : Type → Type} [Monad m'] [Monad n'] [LawfulMonad m'] [LawfulM
 
 include hpure hbind
 
-theorem oodBad_natural {shape : LeanPcs.Shape} (c : Committed shape) :
+theorem oodBad_natural {shape : Spec.LeanPcs.Shape} (c : Committed shape) :
     φ (oodBad π c) = oodBad (fun x ↦ φ (π x)) c := by
   simp only [oodBad, hbind, hpure, LeanPcs.Natural.oodPointWith_natural φ hpure hbind]
 
-theorem openBad_natural {shape : LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
+theorem openBad_natural {shape : Spec.LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) :
     φ (openBad H π c point dataPoint proof) = openBad (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c point dataPoint proof := by
   simp only [openBad, hbind, hpure, LeanPcs.verifyFoldsH_natural φ hpure hbind]
@@ -97,7 +100,7 @@ theorem proveCellsHF_natural (draw : UInt64 → Nat → m' (List K)) (index : In
         Membership.Completeness.sampleWith_natural φ hpure hbind,
         Membership.Completeness.verifyWith_natural φ hpure hbind,
         LeanPcs.Prover.proveH_natural φ hpure hbind, oodBad_natural φ hpure hbind,
-        openBad_natural φ hpure hbind, HashSig.OverPermutation.map_natural φ hpure hbind]))
+        openBad_natural φ hpure hbind, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind]))
 
 end Natural
 
@@ -125,8 +128,8 @@ theorem atPerm_queryPermutation (σ : Equiv.Perm KeccakState) (x : KeccakState) 
   simp [atPerm, Common.queryPermutation, Common.fixedPermutationOracles]
 
 theorem atPerm_shake (σ : Equiv.Perm KeccakState) (data : List UInt8) :
-    atPerm σ (LeanPcs.shake256_320With Rpm.queryPermutation data) =
-      pure (LeanPcs.shake256_320With (M := Id) (fun x ↦ σ x) data).run := by
+    atPerm σ (Spec.LeanPcs.shake256_320With Rpm.queryPermutation data) =
+      pure (Spec.LeanPcs.shake256_320With (M := Id) (fun x ↦ σ x) data).run := by
   rw [LeanPcs.Natural.shake256_320With_natural (fun x ↦ atPerm σ x) (fun a ↦ atPerm_pure σ a)
     (fun x f ↦ atPerm_bind σ x f)]
   have e := LeanPcs.Natural.shake256_320With_natural (m := Id) (n := ProbComp) (fun x ↦ pure x.run) (fun _ ↦ rfl)
@@ -137,8 +140,8 @@ theorem atPerm_shake (σ : Equiv.Perm KeccakState) (data : List UInt8) :
 /-- **At a fixed permutation, the reporting prover's proof is the deployed prover's.** -/
 theorem fst_atPerm_deployedF (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness) :
     Prod.fst <$> atPerm σ (deployedF st w) = atPerm σ (Security.Membership.honestProof st w) := by
-  have hS : (fun x ↦ atPerm σ (LeanPcs.shake256_320With Rpm.queryPermutation x)) =
-      fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run := funext (atPerm_shake σ)
+  have hS : (fun x ↦ atPerm σ (Spec.LeanPcs.shake256_320With Rpm.queryPermutation x)) =
+      fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run := funext (atPerm_shake σ)
   have hP : (fun x ↦ atPerm σ (Rpm.queryPermutation x)) = fun x ↦ pure (σ x) := funext (atPerm_queryPermutation σ)
   rw [deployedF, proveCellsHF_natural (fun x ↦ atPerm σ x) (fun a ↦ atPerm_pure σ a) (fun x f ↦ atPerm_bind σ x f),
     Security.Membership.honestProof, proveWith, proveIndexWith, proveCellsWith_eq_proveCellsH,
@@ -187,7 +190,7 @@ theorem realClosePre_of_coupling (hc : DeployedCoupling) (hb : DeployedBad) : Re
 and its draws the model's coins. -/
 theorem atPerm_deployedF (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness) :
     atPerm σ (deployedF st w) =
-      proveCellsHF (fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
+      proveCellsHF (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
         (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (deployedIndex ()) st
         (cells (deployedIndex ()).circuit w) := by
   rw [deployedF, proveCellsHF_natural (fun x ↦ atPerm σ x) (fun a ↦ atPerm_pure σ a) (fun x f ↦ atPerm_bind σ x f),
@@ -196,7 +199,7 @@ theorem atPerm_deployedF (σ : Equiv.Perm KeccakState) (st : Statement) (w : Wit
 /-- **At a fixed permutation, `hybW1`'s masked prover** is `maskedProverWith` with its oracles functions (`pure`). -/
 theorem atPerm_maskedRpm (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness) :
     atPerm σ (maskedRpm st w) =
-      maskedProverWith (fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
+      maskedProverWith (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
         (fun c ↦ atPerm σ c) st w := by
   rw [maskedRpm, maskedProverWith_natural (fun x ↦ atPerm σ x) (fun a ↦ atPerm_pure σ a)
     (fun x f ↦ atPerm_bind σ x f), funext (atPerm_shake σ), funext (atPerm_queryPermutation σ)]

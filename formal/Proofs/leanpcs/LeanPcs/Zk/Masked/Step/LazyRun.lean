@@ -21,10 +21,12 @@ random oracles, `H` and `F` (`lazyImpl plainBase`).
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Zk.Masked
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
 
 /-! ## The run -/

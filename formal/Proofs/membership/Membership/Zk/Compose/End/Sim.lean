@@ -24,6 +24,8 @@ statement alone (`fake`), it answers a call as leanPCS's does and makes a proof 
 
 @[expose] public section
 
+open Security LeanPcs
+
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked

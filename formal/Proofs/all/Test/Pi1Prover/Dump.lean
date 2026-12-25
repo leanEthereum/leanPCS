@@ -17,7 +17,7 @@ phase, the combined claims) and the proof (the stream, the three claims and open
 
 namespace Pi1Prover
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Spec.Pi1.Prover
+open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Spec.Pi1.Prover
 
 /-- A line of `meta.txt`: its key and its words. -/
 abbrev Meta := List (String × List String)
@@ -90,8 +90,8 @@ def Dump.publicInput (d : Dump) : Bytes := Test.unhex ((d.field "public").headD 
 def Dump.programIv (d : Dump) : Bytes := Test.unhex ((d.field "program_iv").headD "")
 
 /-- The setup commitment. -/
-def Dump.setup (d : Dump) : LeanPcs.Commitment :=
-  ⟨LeanPcs.digestOfBytes (Test.unhex ((d.field "setup_root").headD "")), hexE ((d.field "setup_ood").headD "")⟩
+def Dump.setup (d : Dump) : Spec.LeanPcs.Commitment :=
+  ⟨Spec.LeanPcs.digestOfBytes (Test.unhex ((d.field "setup_root").headD "")), hexE ((d.field "setup_ood").headD "")⟩
 
 /-- **An instruction** from its sixteen slots (`KeccakVm.encodeSlots`' inverse on encodings; checked by the caller). -/
 def decodeInstr (s : Nat → K) : KeccakVm.Instr :=

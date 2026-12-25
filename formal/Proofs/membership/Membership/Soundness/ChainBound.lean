@@ -18,14 +18,16 @@ are among `candsOf` there (`mem_candsOf`); so the answer is in `chainBad`.
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open Security.Membership (proofCalls)
 
 /-! ## A chain message's bytes -/
@@ -51,7 +53,7 @@ theorem scalarAt_pend {st : Bytes} (hst : st.length = 32) (xs : List E) (i : ℕ
   exact Base.Keccak.elementOfBytes_elementBytes _
 
 theorem rootAt_pend {st : Bytes} (hst : st.length = 32) (w0 w1 : E) (rest : List E) :
-    rootAt (st ++ pend (w0 :: w1 :: rest)) = (halvesRoot (w0, w1)).map LeanPcs.digestOfBytes := by
+    rootAt (st ++ pend (w0 :: w1 :: rest)) = (halvesRoot (w0, w1)).map Spec.LeanPcs.digestOfBytes := by
   unfold rootAt
   rw [scalarAt_pend hst _ 0 (by simp), scalarAt_pend hst _ 1 (by simp)]
   rfl
@@ -75,13 +77,13 @@ theorem take_tagged {x : Bytes} (hx : 32 ≤ x.length) : (x ++ [LeanPcs.keccakTa
   List.take_append_of_le_length hx
 
 /-- **The statement a label names is the statement.** -/
-theorem stOfLabel_label (index : LeanPcs.Commitment) {st : Statement} (h : st.wellFormed = true) :
+theorem stOfLabel_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : st.wellFormed = true) :
     stOfLabel (label index st) = st := by
   simp only [Statement.wellFormed, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨⟨⟨hy, hr⟩, hp⟩, -⟩ := h
   obtain ⟨y, root, piop⟩ := st
   dsimp only at hy hr hp
-  set P : Bytes := name ++ LeanPcs.digestBytes index.root ++ elementBytes index.oodValue ++
+  set P : Bytes := name ++ Spec.LeanPcs.digestBytes index.root ++ elementBytes index.oodValue ++
     [piop.length.toUInt8, (y ++ root).length.toUInt8] with hPdef
   have hP : P.length = 80 := by
     simp [hPdef, length_name, LeanPcs.digestBytes_length]
@@ -114,7 +116,7 @@ theorem answersOf_of_kRun {X : BadSet} {L Lv : Rpm.Log}
 
 /-- The root a chain message of three scalars names, from its two halves. -/
 theorem rootAt_msg (d : Digest320) {w0 w1 wOod : E} {r : Bytes} (h : halvesRoot (w0, w1) = some r) :
-    rootAt (stateOf d ++ pend [w0, w1, wOod]) = some (LeanPcs.digestOfBytes r) := by
+    rootAt (stateOf d ++ pend [w0, w1, wOod]) = some (Spec.LeanPcs.digestOfBytes r) := by
   rw [rootAt_pend (length_stateOf d), h]
   rfl
 
@@ -129,7 +131,7 @@ theorem commitQueries_prefix (L Lv : Rpm.Log) :
 section Ctx
 
 variable {bad₁ : Statement → WWords → E → Prop} {bad₂ : Statement → WWords → E → TWords → E → Prop}
-  {bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop} {T : PermutationTranscript}
+  {bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop} {T : LeanPcs.PermutationTranscript}
   (hf : ¬ FreshBad (allBad bad₁ bad₂ bad₃t bad₃r) T)
 include hf
 
@@ -253,16 +255,16 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   have hroots := rootAt_msg dα (wOod := tOod) ht'
   rw [hcm] at hW hTw
   have memW : ∀ j, kα ≤ j → j ≤ T.length →
-      W ∈ candsOf shapeW (LeanPcs.pcsEvaluations (T.take j)) (LeanPcs.digestOfBytes wRoot) :=
+      W ∈ candsOf shapeW (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes wRoot) :=
     fun j h1 h2 ↦ mem_candsOf hf bα hrootα h1 h2 hlog htc shapeW wOod hW
   have memT : ∀ j, ks ≤ j → j ≤ T.length →
-      Tw ∈ candsOf shapeT (LeanPcs.pcsEvaluations (T.take j)) (LeanPcs.digestOfBytes tRoot) :=
+      Tw ∈ candsOf shapeT (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes tRoot) :=
     fun j h1 h2 ↦ mem_candsOf hf bs hroots h1 h2 hlog htc shapeT tOod hTw
   have hstream : streamOf (stateOf d0 ++ pend [w0, w1, wOod]) (stateOf dα ++ pend [t0, t1, tOod])
       (stateOf ds ++ pend [x, c, sum, nU, nV]) = [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV] :=
     streamOf_pend (length_stateOf _) (length_stateOf _) (length_stateOf _) _ _ _ _ _ _ _ _ _ _ _
   have ctxT_eq : ∀ j, kt ≤ j → ctxT (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ pend [x, c, sum, nU, nV]) =
-      some ⟨st, LeanPcs.digestOfBytes wRoot, chalOf dα, LeanPcs.digestOfBytes tRoot, chalOf ds,
+      some ⟨st, Spec.LeanPcs.digestOfBytes wRoot, chalOf dα, Spec.LeanPcs.digestOfBytes tRoot, chalOf ds,
         [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]⟩ := fun j hj ↦ by
     rw [ctxT_born hf b0 bα bs (((o0.trans o1).trans o2).trans_le hj) ((o1.trans o2).trans_le hj) (o2.trans_le hj)
       hrootα hroots, stOfLabel_label v.index hwf', hstream]
@@ -273,19 +275,20 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   dsimp only at hbad
   rcases hbad with h1 | h2 | h3 | h4
   · refine not_chalBad_of_born hf bα (Or.inl ⟨by rw [length_msg]; rfl,
-      ⟨st, LeanPcs.digestOfBytes wRoot, 0, LeanPcs.digestOfBytes wRoot, 0, []⟩,
+      ⟨st, Spec.LeanPcs.digestOfBytes wRoot, 0, Spec.LeanPcs.digestOfBytes wRoot, 0, []⟩,
       by rw [ctxA_born hf b0 o0 hrootα, stOfLabel_label v.index hwf'], W, memW kα le_rfl bα.lt.le, h1⟩)
   · refine not_chalBad_of_born hf bs ?_
-    refine Or.inr (Or.inl ⟨by rw [length_msg]; rfl, ⟨st, LeanPcs.digestOfBytes wRoot, chalOf dα,
-      LeanPcs.digestOfBytes tRoot, 0, []⟩, by rw [ctxS_born hf b0 bα (o0.trans o1) o1 hrootα hroots,
+    refine Or.inr (Or.inl ⟨by rw [length_msg]; rfl, ⟨st, Spec.LeanPcs.digestOfBytes wRoot, chalOf dα,
+      Spec.LeanPcs.digestOfBytes tRoot, 0, []⟩, by rw [ctxS_born hf b0 bα (o0.trans o1) o1 hrootα hroots,
       stOfLabel_label v.index hwf'], W, memW ks o1.le bs.lt.le, Tw, memT ks le_rfl bs.lt.le, h2⟩)
   · refine not_chalBad_of_born hf bt ?_
-    refine Or.inr (Or.inr (Or.inl ⟨by rw [length_msg]; rfl, ⟨st, LeanPcs.digestOfBytes wRoot, chalOf dα,
-      LeanPcs.digestOfBytes tRoot, chalOf ds, [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]⟩, ctxT_eq kt le_rfl, W,
+    refine Or.inr (Or.inr (Or.inl ⟨by rw [length_msg]; rfl, ⟨st, Spec.LeanPcs.digestOfBytes wRoot, chalOf dα,
+      Spec.LeanPcs.digestOfBytes tRoot, chalOf ds, [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]⟩, ctxT_eq kt le_rfl,
+        W,
       memW kt (o1.trans o2).le bt.lt.le, Tw, memT kt o2.le bt.lt.le, h3⟩))
   · refine not_chalBad_of_born hf br ?_
-    refine Or.inr (Or.inr (Or.inr ⟨length_stateOf dt, ⟨st, LeanPcs.digestOfBytes wRoot, chalOf dα,
-      LeanPcs.digestOfBytes tRoot, chalOf ds, [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]⟩,
+    refine Or.inr (Or.inr (Or.inr ⟨length_stateOf dt, ⟨st, Spec.LeanPcs.digestOfBytes wRoot, chalOf dα,
+      Spec.LeanPcs.digestOfBytes tRoot, chalOf ds, [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]⟩,
       by rw [ctxR_born hf bt o3, ctxT_eq kr o3.le], W,
       memW kr ((o1.trans o2).trans o3).le br.lt.le, Tw, memT kr (o2.trans o3).le br.lt.le, h4⟩))
 

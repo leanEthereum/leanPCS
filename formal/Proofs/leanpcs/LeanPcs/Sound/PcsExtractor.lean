@@ -7,7 +7,7 @@ public import LeanPcs.Sound.Rpm.Commit
 /-!
 # leanPCS's extractor
 
-`pcsExtractor`, the straight-line extractor of `LeanPcs.Extraction`
+`pcsExtractor`, the straight-line extractor of `Security.LeanPcs.Extraction`
 (`Security/LeanPcs.lean`): the extractor on hash answers (`extractOn`,
 `LeanPcs.Sound.Extractor`) at the word under the root (`wordUnder`), on the hash evaluations of
 the commit log (`commitEvals`).
@@ -25,15 +25,15 @@ on a commit log whose hash evaluations are the hash answers of the oracles' log 
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Verifier LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 /-- **leanPCS's extractor**: `extractOn` at the word under the root, on the hash evaluations of
 the commit log (`commitEvals`). -/
 noncomputable def pcsExtractor : CommitmentExtractor := fun shape commitment log ↦
-  extractOn wordUnder shape commitment (RpmVcv.lookupEval (commitEvals log))
+  extractOn wordUnder shape commitment (Rpm.lookupEval (commitEvals log))
 
 /-! ## The events in the experiment split at the commitment -/
 

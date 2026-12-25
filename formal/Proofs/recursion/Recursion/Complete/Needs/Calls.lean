@@ -15,9 +15,11 @@ all of them), each table evaluated (`costs_le`). The recursion's shapes: π1's s
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
 open Pi2.Sound (quotientShape)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 /-- A commitment's calls: at most `2^30`. -/
@@ -29,7 +31,7 @@ abbrev openMax : ℕ := 2 ^ 31
 /-- **The tables of the two counts**, evaluated: `commitCost` up to `32` variables, `openCost` up to `28`. -/
 theorem costs_le :
     (List.range 17).all (fun k ↦ decide (commitCost ⟨16 + k, Frame.logInvRate⟩ ≤ commitMax)) = true ∧
-      (List.range 13).all (fun k ↦ decide (openCost LeanPcs.WhirProver.grindTries ⟨16 + k, Frame.logInvRate⟩ ≤ openMax))
+      (List.range 13).all (fun k ↦ decide (openCost Spec.Prover.grindTries ⟨16 + k, Frame.logInvRate⟩ ≤ openMax))
         = true := by
   decide +kernel
 
@@ -39,31 +41,32 @@ theorem commitCost_le {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) : commitCost ⟨
   exact of_decide_eq_true h
 
 theorem openCost_le {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 28) :
-    openCost LeanPcs.WhirProver.grindTries ⟨n, Frame.logInvRate⟩ ≤ openMax := by
+    openCost Spec.Prover.grindTries ⟨n, Frame.logInvRate⟩ ≤ openMax := by
   have h := List.all_eq_true.mp costs_le.2 (n - 16) (List.mem_range.mpr (by omega))
   rw [show 16 + (n - 16) = n by omega] at h
   exact of_decide_eq_true h
 
 /-- **An honest commitment** of a valid shape at leanPCS's rate makes at most `2^30` calls. -/
-theorem commit_costM {shape : LeanPcs.Shape} (hv : shape.Valid) (hr : shape.logInvRate = Frame.logInvRate)
+theorem commit_costM {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (hr : shape.logInvRate = Frame.logInvRate)
     (w : Vector K (2 ^ shape.n)) :
-    (LeanPcs.Prover.commit Rpm.queryPermutation shape w).QueryCostAtMost Rpm.permutationCallCost commitMax := by
+    (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape w).QueryCostAtMost Rpm.permutationCallCost commitMax := by
   obtain ⟨n, r⟩ := shape
   dsimp only at hr
   subst hr
   exact PcsUse.queryCostAtMost_mono _ (PcsUse.commit_cost' _ w) (commitCost_le hv.1 hv.2.1)
 
 /-- **An honest opening** of a shape of at most `28` variables at leanPCS's rate makes at most `2^31` calls. -/
-theorem prove_costM {shape : LeanPcs.Shape} (hv : shape.Valid) (hr : shape.logInvRate = Frame.logInvRate)
-    (h28 : shape.n ≤ 28) (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n) :
-    (LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost openMax := by
+theorem prove_costM {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (hr : shape.logInvRate = Frame.logInvRate)
+    (h28 : shape.n ≤ 28) (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape.n) :
+    (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost openMax := by
   obtain ⟨n, r⟩ := shape
   dsimp only at hr h28
   subst hr
   exact PcsUse.queryCostAtMost_mono _ (PcsUse.prove_cost' hv c z) (openCost_le hv.1 h28)
 
 /-- **An honest commitment recorded**, of a valid shape at leanPCS's rate: at most `2^30` calls. -/
-theorem honestCommitment_costM {shape : LeanPcs.Shape} (hv : shape.Valid) (hr : shape.logInvRate = Frame.logInvRate)
+theorem honestCommitment_costM {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (hr : shape.logInvRate =
+    Frame.logInvRate)
     (words : Vector K (2 ^ shape.n)) :
     (Security.Frame.honestCommitment shape words).QueryCostAtMost Rpm.permutationCallCost commitMax :=
   PcsUse.queryCostAtMost_recorded (by
@@ -86,32 +89,32 @@ include h
 
 /-- `W`'s commitment. -/
 theorem commitW_cost (w : Vector K (2 ^ inst.circuit.witnessShape.n)) :
-    (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape w).QueryCostAtMost
+    (Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape w).QueryCostAtMost
       Rpm.permutationCallCost commitMax := commit_costM (pi2Shapes_valid h).1 rfl w
 
 /-- `Q`'s commitment. -/
 theorem commitQ_cost (w : Vector K (2 ^ (quotientShape inst.circuit).n)) :
-    (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit) w).QueryCostAtMost
+    (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit) w).QueryCostAtMost
       Rpm.permutationCallCost commitMax := commit_costM (pi2Shapes_valid h).2.1 rfl w
 
 /-- The setup's commitment (made again by the prover). -/
 theorem commitS_cost (w : Vector K (2 ^ inst.circuit.setupShape.n)) :
-    (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.setupShape w).QueryCostAtMost
+    (Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.setupShape w).QueryCostAtMost
       Rpm.permutationCallCost commitMax := commit_costM (pi2Shapes_valid h).2.2 rfl w
 
 /-- `W`'s opening. -/
-theorem proveW_cost (c : LeanPcs.Prover.Committed inst.circuit.witnessShape) (z : Vector E _) :
-    (LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost openMax :=
+theorem proveW_cost (c : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape) (z : Vector E _) :
+    (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost openMax :=
   prove_costM (pi2Shapes_valid h).1 rfl (pi2Shapes_n h).1 c z
 
 /-- `Q`'s opening. -/
-theorem proveQ_cost (c : LeanPcs.Prover.Committed (quotientShape inst.circuit)) (z : Vector E _) :
-    (LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost openMax :=
+theorem proveQ_cost (c : Spec.LeanPcs.Prover.Committed (quotientShape inst.circuit)) (z : Vector E _) :
+    (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost openMax :=
   prove_costM (pi2Shapes_valid h).2.1 rfl (pi2Shapes_n h).2.1 c z
 
 /-- The setup's opening. -/
-theorem proveS_cost (c : LeanPcs.Prover.Committed inst.circuit.setupShape) (z : Vector E _) :
-    (LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost openMax :=
+theorem proveS_cost (c : Spec.LeanPcs.Prover.Committed inst.circuit.setupShape) (z : Vector E _) :
+    (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost openMax :=
   prove_costM (pi2Shapes_valid h).2.2 rfl (pi2Shapes_n h).2.2 c z
 
 end Tables

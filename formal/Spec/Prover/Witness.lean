@@ -12,10 +12,10 @@ and bytecode slots' counters (`g^n` after `n` reads).
 
 @[expose] public section
 
-namespace LeanPcs.WhirProver
+namespace Spec.Prover
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Arithmetization
-open LeanPcs.Protocol.Verifier
+open Spec.Field Spec.LeanIsa
+open Spec.Verifier
 
 /-! ## The rows -/
 
@@ -29,6 +29,6 @@ structure Rows where
   /-- The bytecode slots' counters, by index. -/
   bc : Array K
 
-end LeanPcs.WhirProver
+end Spec.Prover
 
 end

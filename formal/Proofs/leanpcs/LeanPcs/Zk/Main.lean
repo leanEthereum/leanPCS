@@ -6,7 +6,8 @@ public import LeanPcs.Zk.Stop.Real
 /-!
 # leanPCS is zero knowledge
 
-`zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the transfer (`Stop/Real.lean`), the steps of the
+`zeroKnowledge_holds : Security.LeanPcs.ZeroKnowledge zkSimulator`, from the transfer (`Stop/Real.lean`), the steps of
+the
 masked layouts' chain (`LeanPcs.Zk.Masked`) in leanPCS's layout (`leanPcsLayout`, its facts proved in
 `Masked/Instance.lean`) with the distinguisher as the environment (`envOf`), and `Simulator.lean`
 (`zeroKnowledge_of_steps`). Every world after the real one runs the opening that stops at the first fold challenge
@@ -26,6 +27,8 @@ its second is the transfer's.
 -/
 
 @[expose] public section
+
+open Security.LeanPcs Security
 
 namespace LeanPcs.Zk
 

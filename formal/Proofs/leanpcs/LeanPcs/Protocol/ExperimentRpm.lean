@@ -8,23 +8,25 @@ import LeanPcs.Protocol.WithHash
 /-!
 # The statement's transcripts are VCVio's logs
 
-The statement's model (`Rpm.Comp`, run by `Rpm.run`, probabilities in `Rat`) read in VCVio, where
-the proofs are (`LeanPcs.Common.Probability`: `Rpm.toOracleComp`): the adversary's run with its
-queries recorded (`Rpm.recordQuery`), read in VCVio, is its run with VCVio's log, the log read
+The statement's model (`Security.Rpm.Comp`, run by `Security.Rpm.run`, probabilities in `Rat`) read in VCVio, where
+the proofs are (`LeanPcs.Common.Probability`: `Security.Rpm.toOracleComp`): the adversary's run with its
+queries recorded (`Security.Rpm.recordQuery`), read in VCVio, is its run with VCVio's log, the log read
 entry by entry as the statement's transcript (`transcriptOfVcv`,
 `toOracleComp_run_interp_recordQuery`).
 -/
 
 @[expose] public section
 
+open Security
+
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile.Rom
-open Common (RandomPermutationOracles OracleQueryLog PermutationQuery)
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Common LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Compile.Rom
+open LeanPcs.Common (RandomPermutationOracles OracleQueryLog PermutationQuery)
 
 /-! ## The adversary's transcript -/
 

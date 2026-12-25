@@ -14,7 +14,7 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 `LeanPcs.Zk.Transfer`'s, which this module imports.
 
 leanPCS's zero-knowledge real world is a game of the two-oracle transfer of
-leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the
+leanPCS's hash (`LeanPcs.Common.transfer2_320`) whose adversary part is the whole game: the
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
 hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of
 SHAKE256-320 of its own (`maskedCommitH`, `maskedProveH`), and every other call of `π`
@@ -30,12 +30,14 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
 * `realWorldStopWith`, `zkGame`: the real world with SHAKE256-320 a call and the stopped opening, on
   lanes (`ZSpec`), and `zkAdversary`, `zkGame` on bytes, the transfer's adversary.
 * `romWorld`: hybrid `H1`, the transfer's random-oracle world: `zkAdversary` with the
-  indifferentiability simulator (`Common.advS2`) answering its calls of `π` and `π⁻¹`, against two
+  indifferentiability simulator (`LeanPcs.Common.advS2`) answering its calls of `π` and `π⁻¹`, against two
   independent random oracles, `H` for SHAKE256-320 and `F` for the simulator's other answers.
 * `liftZ_cost`, `cost_toRSpec`, `toModel`: the calls of a game of `ZSpec` and its reading in the model.
 -/
 
 @[expose] public section
+
+open Spec.LeanPcs.Zk
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
@@ -46,12 +48,12 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
 open LeanPcs.Natural (shake256_320With_natural)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -59,8 +61,8 @@ open scoped ENNReal
 
 section Defs
 
-open LeanPcs.WhirProver (Script)
-open LeanPcs.Prover
+open Spec.Prover (Script)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
 
@@ -73,13 +75,13 @@ def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
   let some proof ← proveStopH H π committed point fuel | pure none
   let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Defs
 
 section NaturalStop
 
-open LeanPcs.Prover
+open Spec.LeanPcs.Prover LeanPcs.Prover
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)

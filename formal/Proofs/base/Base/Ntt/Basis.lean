@@ -194,7 +194,7 @@ end
 
 section
 open Finset
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Whir.Complete LeanPcs.Field
+open Spec.Field Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Whir.Complete LeanPcs.Field
 open QuotientSecurity
 /-- A sum over the first `2^m` numbers is a sum over the cube. -/
 theorem sum_range_eq_sum_cube' {M : Type*} [AddCommMonoid M] {m : ℕ} (f : ℕ → M) :

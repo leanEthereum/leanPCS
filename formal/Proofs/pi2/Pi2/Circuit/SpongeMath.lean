@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Circuit.Rounds
-public import LeanPcs.Common.Lanes
+public import LeanPcs.Protocol.Rpm.Lanes
 public import Spec.Bytes
 public import Base.Keccak.Bits
 public import Pi2.Eval.Circuit.SpongeMath
@@ -9,7 +9,7 @@ public import Pi2.Eval.Circuit.SpongeMath
 /-!
 # Keccak-256's sponge, bit by bit
 
-Spec's Keccak-256 (`Spec.keccakStateWith` at Keccak-f[1600], `LeanPcs.Protocol.KeccakHash.absorbWith`) block by block
+Spec's Keccak-256 (`Spec.keccakStateWith` at Keccak-f[1600], `Spec.Keccak.absorbWith`) block by block
 (`spongeAfter`: the state after each block, `keccakStateWith_eq`), and each block's input bit by bit: the state before
 XOR the padded message's bit (`padBit`, pad10*1 with `0x01 … 0x80` as `crates/leanvm/rec/src/circuit/keccak.rs`'s
 `bit_of` writes it) in the rate (`sbit_absorbInput`, `msgBit_blockOf`). A byte string's bit `i` is bit `i mod 8` of
@@ -20,8 +20,7 @@ byte `i / 8` (`msgBit`), as the circuit's messages hold them.
 
 namespace Pi2.Circuit
 
-open LeanPcs LeanPcs.RpmVcv Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-  LeanPcs.Protocol.KeccakGkr
+open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakGkr
 
 /-- Keccak-256's padded message, bit `i`: the message's, then `0x01`'s bit after it and `0x80`'s at the end of the
 last block (`Sponge::absorb`'s `bit_of`). -/
@@ -35,7 +34,7 @@ def blockOf (data : Spec.Bytes) (b : Nat) : Spec.Bytes :=
 
 /-- A block XORed into a state's rate (`absorbBlockWith`'s input). -/
 def absorbInput (s : KeccakState) (block : Spec.Bytes) : KeccakState :=
-  Vector.ofFn fun i ↦ if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i
+  Vector.ofFn fun i ↦ if i.val < 17 then F1600.lane s i ^^^ littleEndianLane block i else F1600.lane s i
 
 /-- The zero state. -/
 def zeroState : KeccakState := Vector.replicate 25 0
@@ -108,8 +107,8 @@ theorem leLane_bit (bs : Spec.Bytes) (i : Nat) {z : Nat} (hz : z < 64) :
   unfold msgBit
   rw [show (64 * i + z) / 8 = 8 * i + z / 8 by omega, show (64 * i + z) % 8 = z % 8 by omega]
 
-theorem lane_ofFn (f : Fin 25 → UInt64) {i : Nat} (hi : i < 25) : Keccak.lane (Vector.ofFn f) i = f ⟨i, hi⟩ := by
-  simp [Keccak.lane, Array.getD, hi]
+theorem lane_ofFn (f : Fin 25 → UInt64) {i : Nat} (hi : i < 25) : F1600.lane (Vector.ofFn f) i = f ⟨i, hi⟩ := by
+  simp [F1600.lane, Array.getD, hi]
 
 /-- **A block's input, bit by bit**: the state's bit, XOR the block's in the rate. -/
 theorem sbit_absorbInput (s : KeccakState) (block : Spec.Bytes) {l z : Nat} (hl : l < 25) (hz : z < 64) :
@@ -199,7 +198,7 @@ theorem msgBit_blockOf (data : Spec.Bytes) {b i : Nat} (hb : b ≤ data.length /
 
 /-- The zero state's bits. -/
 theorem sbit_zeroState (j : Nat) : sbit zeroState j = false := by
-  unfold sbit zeroState Keccak.lane
+  unfold sbit zeroState F1600.lane
   by_cases h : j / 64 < 25
   · simp [Array.getD, h]
   · simp [Array.getD, h]
@@ -210,18 +209,18 @@ theorem sbit_zeroState (j : Nat) : sbit zeroState j = false := by
 theorem msgBit_rateBytes (s : KeccakState) {i : Nat} (hi : i < 1088) :
     msgBit (Spec.rateBytes s) i = sbit s i := by
   unfold msgBit Spec.rateBytes
-  have hlen : ∀ j, (wordBytes (Keccak.lane s j)).length = 8 := fun _ ↦ rfl
-  have hget : (((List.range 17).flatMap fun j ↦ wordBytes (Keccak.lane s j)).getD (i / 8) 0) =
-      (wordBytes (Keccak.lane s (i / 64))).getD (i / 8 % 8) 0 := by
-    have key : ∀ (n q : Nat), q < 8 * n → (((List.range n).flatMap fun j ↦ wordBytes (Keccak.lane s j)).getD q 0) =
-        (wordBytes (Keccak.lane s (q / 8))).getD (q % 8) 0 := by
+  have hlen : ∀ j, (wordBytes (F1600.lane s j)).length = 8 := fun _ ↦ rfl
+  have hget : (((List.range 17).flatMap fun j ↦ wordBytes (F1600.lane s j)).getD (i / 8) 0) =
+      (wordBytes (F1600.lane s (i / 64))).getD (i / 8 % 8) 0 := by
+    have key : ∀ (n q : Nat), q < 8 * n → (((List.range n).flatMap fun j ↦ wordBytes (F1600.lane s j)).getD q 0) =
+        (wordBytes (F1600.lane s (q / 8))).getD (q % 8) 0 := by
       intro n
       induction n with
       | zero => intro q hq; omega
       | succ n ih =>
         intro q hq
         rw [List.range_succ, List.flatMap_append, List.flatMap_singleton]
-        have hl : ((List.range n).flatMap fun j ↦ wordBytes (Keccak.lane s j)).length = 8 * n := by
+        have hl : ((List.range n).flatMap fun j ↦ wordBytes (F1600.lane s j)).length = 8 * n := by
           rw [List.length_flatMap]
           simp only [hlen, List.map_const', List.length_range, List.sum_replicate, smul_eq_mul]
           ring

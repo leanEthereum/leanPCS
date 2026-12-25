@@ -5,7 +5,7 @@ public import Spec.Prover.Script
 /-!
 # The pieces of a prover's run
 
-What the honest prover's run against the verifier's program (`LeanPcs.Prover.runFrom`,
+What the honest prover's run against the verifier's program (`Spec.LeanPcs.Prover.runFrom`,
 `Spec/Schemes/LeanPcsProver.lean`) needs besides its Merkle tree: a node's sibling (`sibling`), the
 proof-of-work search (`findNonceM`: the smallest nonce below `grindTries` that passes, each absorbed
 into the sponge with tag `4` and permuted: `ProverState::grind`,
@@ -15,10 +15,10 @@ into the sponge with tag `4` and permuted: `ProverState::grind`,
 
 @[expose] public section
 
-namespace LeanPcs.WhirProver
+namespace Spec.Prover
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
+open Spec.Verifier.Compile
 
 /-- The sibling of node `i` of a level. -/
 def sibling (i : Nat) : Nat := if i % 2 = 0 then i + 1 else i - 1
@@ -94,6 +94,6 @@ def afterQuery (rows : List (List K)) : Option (Script β) → Option (Script β
 
 end Script
 
-end LeanPcs.WhirProver
+end Spec.Prover
 
 end

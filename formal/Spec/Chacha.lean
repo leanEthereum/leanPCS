@@ -92,7 +92,7 @@ def keystream (key : Bytes) (stream : UInt64) (len : Nat) : Bytes :=
 /-- **`count` uniform `K`-words from stream `stream` of `key`**, eight little-endian bytes each (`random_fill`). -/
 def words (key : Bytes) (stream : UInt64) (count : Nat) : List K :=
   let bytes := keystream key stream (8 * count)
-  (List.range count).map fun i ↦ K.ofLane (LeanPcs.Protocol.KeccakHash.littleEndianLane bytes i)
+  (List.range count).map fun i ↦ K.ofLane (Spec.Keccak.littleEndianLane bytes i)
 
 end Spec.Chacha
 

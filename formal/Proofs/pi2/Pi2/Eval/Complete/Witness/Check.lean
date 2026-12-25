@@ -240,7 +240,7 @@ def planCheck (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) : Bool
 
 /-- **The evaluated check of a deployment at π1's setup commitment**: soundness's (`Pi2.Sound.setupCheck`), and the
 plan's against the compiler's flow and trace (`planCheck`). -/
-def witnessCheck (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : Bool :=
+def witnessCheck (d : Spec.Recursion.Deployment) (s : Spec.LeanPcs.Commitment) : Bool :=
   let graph := Spec.Pi1.record d.pi1Shape s
   let iv := Spec.Pi1.contractIv d.pi1Shape Spec.Pi1.Data.programIv s
   Pi2.Sound.setupCheck d s &&
@@ -249,7 +249,7 @@ def witnessCheck (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : Bool
 
 /-- **`witnessCheck`'s parts**, named, as `pi2-witness-check` evaluates them by tasks: soundness's `setupCheck`, then
 `planCheck`'s, `givensOk` in its three (`witnessCheck_eq_parts`). -/
-def witnessParts (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : List (String × (Unit → Bool)) :=
+def witnessParts (d : Spec.Recursion.Deployment) (s : Spec.LeanPcs.Commitment) : List (String × (Unit → Bool)) :=
   let graph := Spec.Pi1.record d.pi1Shape s
   let iv := Spec.Pi1.contractIv d.pi1Shape Spec.Pi1.Data.programIv s
   let p := planAt d.fold d.pi1Shape Spec.Pi1.Data.programIv s
@@ -271,7 +271,7 @@ def witnessParts (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : List
     ("oneOk", fun _ ↦ oneOk p invRow ends given)]
 
 /-- `witnessCheck` is the conjunction of its parts. -/
-theorem witnessCheck_eq_parts (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) :
+theorem witnessCheck_eq_parts (d : Spec.Recursion.Deployment) (s : Spec.LeanPcs.Commitment) :
     witnessCheck d s = (witnessParts d s).all fun c ↦ c.2 () := by
   simp only [witnessCheck, witnessParts, planCheck, givensOk, List.all_cons, List.all_nil, Bool.and_true,
     Bool.and_assoc]

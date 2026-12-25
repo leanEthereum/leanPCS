@@ -28,7 +28,7 @@ the data's at `W`'s and `T`'s data points (`claims_good`, given the evaluated `w
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.Field LeanPcs.Semantics
+open LeanPcs Spec.Field Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (evalWords)
 open Membership.Zk.W (wZkLayout)

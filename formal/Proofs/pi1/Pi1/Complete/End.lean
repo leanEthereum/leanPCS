@@ -20,14 +20,16 @@ On the staged experiment (`expI`), a choice in scope whose honest proof is rejec
   run's challenges are degenerate, with probability at most `ε Q`.
 
 **`completeness_of_parts`**: `Security.Pi1.Completeness` from the two and a bound `boundOf ε C Q ≤ completenessBound Q`
-(`boundOf ε C Q = ε Q + 3 · LeanPcs.completenessBound (Q + C)`).
+(`boundOf ε C Q = ε Q + 3 · Security.LeanPcs.completenessBound (Q + C)`).
 -/
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 
 /-- **Opening `k` refused** (`0`: `C1`'s, `1`: `C2`'s, `2`: the setup's). -/
 def Refused (k : Fin 3) (o : IOut) : Prop :=
@@ -42,7 +44,7 @@ def Within (adversary : CompletenessAdversary) (Q : Nat) : Prop :=
 def OpeningBounds (C : Nat) : Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
     Within adversary Q → Q < 2 ^ 200 → ∀ k : Fin 3,
-      Rpm.Pr (Rpm.run (expI deployment adversary)) (Refused k) ≤ LeanPcs.completenessBound (Q + C)
+      Rpm.Pr (Rpm.run (expI deployment adversary)) (Refused k) ≤ Security.LeanPcs.completenessBound (Q + C)
 
 /-- **The residual**: a choice in scope rejected, or no proof made, with no opening refused, has probability at most
 `ε Q`. -/
@@ -53,7 +55,7 @@ def Residual (ε : Nat → ℚ) : Prop :=
         (fun o ↦ o.choice.Valid deployment ∧ o.verdict = false ∧ ∀ k, ¬ Refused k o) ≤ ε Q
 
 /-- **The bound of the parts**: the residual and leanPCS's completeness for the three openings. -/
-def boundOf (ε : Nat → ℚ) (C Q : Nat) : ℚ := ε Q + 3 * LeanPcs.completenessBound (Q + C)
+def boundOf (ε : Nat → ℚ) (C Q : Nat) : ℚ := ε Q + 3 * Security.LeanPcs.completenessBound (Q + C)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
@@ -67,8 +69,8 @@ theorem completeness_le (C : Nat) (ε : Nat → ℚ) (hε : ∀ Q, 0 ≤ ε Q) (
   swap
   · refine (PcsUse.Honest.Pr_run_le_one _ _).trans ?_
     have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQs
-    have h1 : (1 : ℚ) ≤ 3 * LeanPcs.completenessBound (Q + C) := by
-      unfold LeanPcs.completenessBound
+    have h1 : (1 : ℚ) ≤ 3 * Security.LeanPcs.completenessBound (Q + C) := by
+      unfold Security.LeanPcs.completenessBound
       have h2 : (1 : ℚ) ≤ ((((Q + C : Nat) : ℚ)) + 2 ^ 52) / 2 ^ 188 := by
         rw [le_div_iff₀ (by positivity)]
         push_cast

@@ -55,7 +55,7 @@ empty.
 
 namespace Lv42.Arithmetization
 
-open Spec.Field LeanPcs.Field
+open Spec.Field LeanPcs.Generator
 
 /-! ## Lemma 6.3 -/
 

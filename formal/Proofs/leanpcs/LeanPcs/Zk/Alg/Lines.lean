@@ -28,11 +28,13 @@ are zero, then the view vanishes: the round polynomials and the claims' values a
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
+open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd.Complete
-open LeanPcs.WhirProver (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
+open Spec.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
 open Finset
 
 /-! ## Tables -/

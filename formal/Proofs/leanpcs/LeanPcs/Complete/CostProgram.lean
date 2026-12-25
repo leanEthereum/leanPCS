@@ -20,8 +20,8 @@ The calculus bounds a commitment's rows by `64` words; leanPCS's later levels co
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
 
 /-! ## The calculus with rows of `W` words -/
 
@@ -184,7 +184,7 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     ∀ (levels : List Level) (index : ℕ) (s : WhirState) (μ : ℕ),
       logN - s.alphas.length = μ → pcsHeightsLE height μ levels = true →
       pcsDepthsLE μ levels = true →
-      RCosts 96 height (whirLevels logN laneFolds evaluateBasis index levels s)
+      RCosts 96 height (Spec.LeanPcs.whirLevels logN laneFolds evaluateBasis index levels s)
         (pcsCost height μ levels) fun _ ↦ True
   | [], _, _, _, _, _, _ => trivial
   | ⟨level, bits⟩ :: [], index, s, μ, hμ, _, hD => by

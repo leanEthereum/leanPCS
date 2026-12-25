@@ -21,9 +21,11 @@ glued over `n`:
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.Compile.Rom
+open Spec.Verifier.Compile LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+namespace LeanPcs.Sound
+
+open _root_.Spec.Field Spec.LeanIsa LeanPcs.Protocol.KeccakHash
 
 /-- A run of the node a read leads to, after the read, is a run of the read node. -/
 theorem reachable_read_cons {α : Type} {k : E → VerifierProgram α} {e : E} {h : List Ev}
@@ -42,19 +44,20 @@ theorem grindBits_read_cons (e : E) (h : List Ev) : grindBits (Ev.read e :: h) =
   | nil => rfl
   | cons a l => simp only [grindBits, List.getLast?_cons_cons]
 
-end LeanPcs.Protocol.Compile.Rom
+end LeanPcs.Sound
 
 open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Verifier
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Compile.Rom LeanPcs.Sound
+  LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Sound (wordE kNat limb_wordE kNat_ofBits reachable_drop esc_drop
   boundary_drop)
 
-theorem n_lt_of_valid {shape : Shape} (hv : shape.Valid) : shape.n < 2 ^ 64 :=
+theorem n_lt_of_valid {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) : shape.n < 2 ^ 64 :=
   lt_of_le_of_lt hv.2.1 (by decide)
 
 /-! ## The certificate of a shape, sealed
@@ -64,7 +67,7 @@ and its doom at root histories: `pcsCertS` is a certificate with these two prope
 that nothing unfolds it. -/
 
 /-- A valid shape has a certificate within `pcsEps` that is doomed at every root history. -/
-theorem exists_cert {shape : Shape} (hv : shape.Valid) :
+theorem exists_cert {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) :
     ∃ C : CertG (pcsProgramI shape) (StaticG shape),
       (∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ pcsEps) ∧
         ∀ (W₀ : Word), WellShaped (2 ^ laneBits) W₀ → ∀ (point oodPoint : List E)
@@ -74,18 +77,18 @@ theorem exists_cert {shape : Shape} (hv : shape.Valid) :
     pcsCert_D_root hv W₀ hW point oodPoint value oodValue hp ho⟩
 
 /-- **The certificate of a valid shape**, sealed. -/
-noncomputable def pcsCertS (shape : Shape) (hv : shape.Valid) :
+noncomputable def pcsCertS (shape : Spec.LeanPcs.Shape) (hv : shape.Valid) :
     CertG (pcsProgramI shape) (StaticG shape) :=
   (exists_cert hv).choose
 
 /-- **The certificate's bound**: every group's escape, after the grind before it (at most `64`
 bits counted), is at most `pcsEps = 2^-160`. -/
-theorem pcsCertS_bound {shape : Shape} (hv : shape.Valid) (h : List Ev) :
+theorem pcsCertS_bound {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (h : List Ev) :
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (pcsCertS shape hv).ε h ≤ pcsEps :=
   (exists_cert hv).choose_spec.1 h
 
 /-- **Doom holds after the statement**, whatever it is. -/
-theorem pcsCertS_D_root {shape : Shape} (hv : shape.Valid) (W₀ : Word)
+theorem pcsCertS_D_root {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (W₀ : Word)
     (hW : WellShaped (2 ^ laneBits) W₀) (point oodPoint : List E) (value oodValue : E)
     (hpoint : point.length = shape.n) (hood : oodPoint.length = shape.n) :
     (pcsCertS shape hv).D (rootHistory shape W₀ point oodPoint value oodValue) :=
@@ -94,7 +97,7 @@ theorem pcsCertS_D_root {shape : Shape} (hv : shape.Valid) (W₀ : Word)
 /-! ## The program -/
 
 /-- **The shape a scalar names** at the rate exponent `R`: `n` is the value of its first limb. -/
-def shapeOf (R : ℕ) (e : E) : Shape := ⟨kNat (e.limb 0), R⟩
+def shapeOf (R : ℕ) (e : E) : Spec.LeanPcs.Shape := ⟨kNat (e.limb 0), R⟩
 
 /-- **The scalar that names `n`**. -/
 def nScalar (n : ℕ) : E := wordE (K.ofBits n)

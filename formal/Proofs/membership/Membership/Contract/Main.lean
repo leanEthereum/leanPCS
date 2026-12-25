@@ -99,8 +99,8 @@ theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
 
 /-- The commitments the input names: `W`'s and `T`'s roots and answers. -/
 def commitmentsOf (d : Bytes) : Commitments :=
-  ⟨⟨LeanPcs.digestOfBytes ((d.drop 98).take 40), scalarAt d 0⟩,
-    ⟨LeanPcs.digestOfBytes ((d.drop 138).take 40), scalarAt d 1⟩⟩
+  ⟨⟨Spec.LeanPcs.digestOfBytes ((d.drop 98).take 40), scalarAt d 0⟩,
+    ⟨Spec.LeanPcs.digestOfBytes ((d.drop 138).take 40), scalarAt d 1⟩⟩
 
 theorem wellFormed_iff {d : Bytes} (hlen : d.length = 346) :
     (stmtOf d).wellFormed = ((d.drop 22).take 12).all (· == 0) := by
@@ -149,7 +149,7 @@ theorem drop_wordBytes {d : Bytes} {i : Nat} (h : isWord nodesL i = true) :
 /-- **A claim's packed bytes** are the verifier's claim's: its point and value at word nodes, its root and answer
 words the commitment's bytes. -/
 theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp : c.point = pts.map .node)
-    (hv : c.value = .node v) (hw : ∀ i ∈ v :: pts, isWord nodesL i = true) (on : LeanPcs.Commitment)
+    (hv : c.value = .node v) (hw : ∀ i ∈ v :: pts, isWord nodesL i = true) (on : Spec.LeanPcs.Commitment)
     (hroot : wordBytes (wordValue d (vals Data.graph d) c.rootHead) ++
       wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) |||
           wordValue d (vals Data.graph d) c.ood) = on.bytes)
@@ -169,7 +169,7 @@ theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp
       (wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) |||
           wordValue d (vals Data.graph d) c.ood) ++ rest) =
         on.bytes ++ rest := fun rest ↦ by rw [← List.append_assoc, hroot]
-  simp only [claimBytes, Spec.Membership.Claim.bytes, LeanPcs.claimBytes, hp, hv, List.length_map]
+  simp only [claimBytes, Spec.Membership.Claim.bytes, Spec.LeanPcs.claimBytes, hp, hv, List.length_map]
   simp only [List.append_assoc]
   rw [hroot', hpts]
   rfl
@@ -232,8 +232,8 @@ theorem root_words {d : Bytes} (hlen : d.length = 346) {o : Nat} (ho : o + 64 �
     wordBytes (wordValue d (vals Data.graph d) (.calldata o)) ++
       wordBytes ((wordValue d (vals Data.graph d) (.calldata (o + 32)) >>> 192 <<< 192) |||
           wordValue d (vals Data.graph d) (.node k)) =
-        (⟨LeanPcs.digestOfBytes ((d.drop o).take 40), x⟩ : LeanPcs.Commitment).bytes := by
-  simp only [wordValue, LeanPcs.Commitment.bytes]
+        (⟨Spec.LeanPcs.digestOfBytes ((d.drop o).take 40), x⟩ : Spec.LeanPcs.Commitment).bytes := by
+  simp only [wordValue, Spec.LeanPcs.Commitment.bytes]
   rw [← W_def, hk, wordBytes_beNat (length_bytesAt _ _ _),
     wordBytes_tail (length_bytesAt _ _ _), digestBytes_digestOfBytes (by simp [hlen]; omega),
     bytesAt_eq (by omega), bytesAt_eq (by omega), ← List.append_assoc]

@@ -17,7 +17,9 @@ to it first. -/
 
 @[expose] public section
 
-namespace LeanPcs.Field
+open LeanPcs.MulNBits LeanPcs.MulN
+
+namespace LeanPcs.PowN
 
 open Spec.Field
 
@@ -42,11 +44,11 @@ theorem ofBits_powLoopN : ∀ (n acc b e : ℕ), e < 2 ^ n →
       conv_rhs => rw [he, h2, pow_add, pow_mul]
       rw [← sq]; simp [mul_assoc, mul_comm]
 
-end LeanPcs.Field
+end LeanPcs.PowN
 
 namespace Spec.Field
 
-open LeanPcs.Field
+open LeanPcs.MulNBits LeanPcs.PowN
 
 /-- **A power of `K` on its words**: `b^e`, `e < 2^64`, by native operations on `ℕ` rather than
 through `K`'s product. -/

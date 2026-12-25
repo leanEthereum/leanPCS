@@ -7,7 +7,7 @@ import Mathlib.Tactic.Positivity
 # A game run from a list of edges
 
 `runFrom c E`: a computation of the model read in VCVio and run against the lazily sampled
-permutation from the edges `E`; from no edge it is the run of `Rpm.run` (`ofReal_Pr_run_eq`). A
+permutation from the edges `E`; from no edge it is the run of `Security.Rpm.run` (`ofReal_Pr_run_eq`). A
 sequence runs as its first computation, then the second from the edges the first left
 (`runFrom_bind`), so two games that start alike compare by their continuations
 (`Pr_runFrom_bind_mono`).
@@ -15,12 +15,14 @@ sequence runs as its first computation, then the second from the edges the first
 
 @[expose] public section
 
+open Security LeanPcs
+
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs.Semantics
+open Spec.LeanIsa Spec.Keccak
 
 /-- The edges of the lazily sampled permutation. -/
 abbrev Edges : Type := Common.PermutationEdges KeccakState
@@ -111,7 +113,7 @@ theorem Pr_runFrom_pure_of {α : Type} {a : α} (E : Edges) {p : α → Prop} (h
 
 /-! ## Probabilities through a map, and the union bound -/
 
-/-- `Rpm.run` commutes with a map. -/
+/-- `Security.Rpm.run` commutes with a map. -/
 theorem run_map {α β : Type} (f : α → β) (g : Rpm.Comp α) : Rpm.run (f <$> g) = f <$> Rpm.run g := by
   unfold Rpm.run
   rw [Rpm.Free.interp_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map, Functor.map_map, Functor.map_map]

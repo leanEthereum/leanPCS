@@ -17,7 +17,7 @@ and the point draw hashes at least `136` bytes (**`absorbing_length_ge`**): more
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Semantics Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
+open Spec.LeanIsa Spec.Keccak Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
 open Glue (Ext ext_pure ext_bind ext_send ext_sendAll)
 
 /-- **At least `1536` bytes written since the last draw**, the stream written. -/
@@ -27,8 +27,8 @@ variable (g : KeccakState → KeccakState)
 
 /-- A draw at `g`: the absorbed count is the cursor. -/
 theorem sampleW_run_id (c : KeccakChannel) :
-    (sampleW (permOf g)).run c = (challengeOf (Id.run (keccak256With (permOf g) c.absorbing)),
-      { c with absorbed := c.cursor, state := Id.run (keccak256With (permOf g) c.absorbing) }) := by
+    (sampleW (permOf g)).run c = (challengeOf (Id.run (Spec.keccak256With (permOf g) c.absorbing)),
+      { c with absorbed := c.cursor, state := Id.run (Spec.keccak256With (permOf g) c.absorbing) }) := by
   have e := sampleW_run (permOf g) c
   rw [sampleWith_eq] at e
   exact e
@@ -149,7 +149,7 @@ theorem flockProve_tailed (logN : Nat) (eqFirst : E) (z : Array K) (c : KeccakCh
 
 /-- **The writer before `C2`'s commitment at `g`, when it makes `C2`, ends with `1536` bytes not absorbed.** -/
 theorem front_tailed (shape : Shape) (program : Spec.KeccakVm.Program) (trace : Trace) (z : Array K)
-    (c1 : LeanPcs.Commitment) (seed : Bytes) {v : C2Data × List E × E} {cF : KeccakChannel}
+    (c1 : Spec.LeanPcs.Commitment) (seed : Bytes) {v : C2Data × List E × E} {cF : KeccakChannel}
     (hrun : (front (permOf g) shape program trace z c1).run (KeccakChannel.writer seed) = (some v, cF)) :
     Tailed cF := by
   rw [Glue.front_eq] at hrun

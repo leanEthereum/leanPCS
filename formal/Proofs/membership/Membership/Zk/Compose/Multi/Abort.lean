@@ -17,11 +17,13 @@ cut as a first phase (`proverRun`), which `abort_le` bounds by the one-proof cha
 
 @[expose] public section
 
+open Security
+
 -- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose.Multi
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked Spec.Membership LeanPcs.Field
+open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.Membership LeanPcs.Field
 open LeanPcs.Zk (LSpec ZSpec askZ embedZ embedZ_bind embedZ_pure lazyImpl liftZ plainBase runRom runS runS_bind
     runS_pure toModel zCost)
 open Security.Membership (MultiQuery MultiDistinguisher)

@@ -18,7 +18,7 @@ requiring `batchEndE`'s terminal zero; the values are the stacks' folds at their
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code LeanPcs.Field
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code LeanPcs.Field
 
 section Batch
 

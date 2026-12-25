@@ -39,7 +39,16 @@ public section
 
 variable {α β : Type}
 
-namespace VerifierProgram
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile.VerifierProgram
+
+public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field
+variable {α β : Type}
 
 /-! ## Where a run leaves `p` -/
 
@@ -355,7 +364,14 @@ theorem reach_nil_iff {P : VerifierProgram α} {l : List Ev} : P.Reach [] l ↔ 
     | commit word _ ha hw ih => exact .commit word ih ha hw
     | query _ ha hans ih => exact .query ih ha (by simpa using hans)
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+public section
+
+open _root_.Spec.Field
+variable {α β : Type}
 
 /-! ## Boundaries -/
 

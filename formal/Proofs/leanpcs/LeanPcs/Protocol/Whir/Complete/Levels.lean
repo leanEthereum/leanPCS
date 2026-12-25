@@ -31,8 +31,8 @@ the out-of-domain table and the query table (`levelInv_next`); `follows_levelsA`
 
 namespace LeanPcs.Protocol.Whir.Complete
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile LeanPcs.Field
-  LeanPcs.Protocol.Whir LeanPcs.WhirProver LeanPcs.WhirProver.Enc Finset
+open Spec.Field Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Field
+  LeanPcs.WhirProver LeanPcs.WhirProver.Enc Finset
 
 @[expose] public section
 
@@ -283,12 +283,12 @@ theorem glueLevel_eq (sv : WhirState) (lam : E) (mu : ℕ) (z : List E) (y : E)
       { claim := sv.claim + lam * y + lam * lam * b,
         alphas := sv.alphas,
         glued := sv.glued ++ [⟨lam, sv.alphas.length, fun x ↦ eqEval z x⟩,
-          ⟨lam * lam, sv.alphas.length, Verifier.inducedWeight mu qs ws⟩] } := rfl
+          ⟨lam * lam, sv.alphas.length, inducedWeight mu qs ws⟩] } := rfl
 
 theorem runW_glue (B : List E → E) (lf : ℕ) (sv : WhirState) (lam : E) (mu : ℕ) (z : List E)
     (y : E) (qs : List ℕ) (ws : List E) (b : E) (x : List E) :
     runW B lf (glueLevel sv lam mu z y qs ws b) x =
-      runW B lf sv x + lam * eqEval z x + lam * lam * Verifier.inducedWeight mu qs ws x := by
+      runW B lf sv x + lam * eqEval z x + lam * lam * inducedWeight mu qs ws x := by
   rw [glueLevel_eq]
   unfold runW
   rw [List.foldl_append, List.foldl_cons, List.foldl_cons, List.foldl_nil]
@@ -337,7 +337,7 @@ theorem mle_eqTable (z x : List E) (hx : x.length = z.length) :
 /-- The extension of a query table. -/
 theorem mle_queryTableA {κ : ℕ} (hκ : κ ≤ 64) (qs : List ℕ) (ws : List E) (x : List E)
     (hx : x.length = κ) :
-    multilinearEval (queryTableA κ qs ws).toList x = Verifier.inducedWeight κ qs ws x := by
+    multilinearEval (queryTableA κ qs ws).toList x = inducedWeight κ qs ws x := by
   rw [toList_queryTableA hκ, queryTable_eq hκ,
     multilinearEval_tableOf (isMultilinearFn_inducedWeight κ qs ws) x hx]
 

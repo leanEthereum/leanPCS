@@ -31,6 +31,8 @@ term of the proofs of work. It is assembled here from the steps of `RunIdealStep
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`, `[ZkLayoutRare]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -40,9 +42,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (prodRound)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
+open Spec.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -618,7 +621,7 @@ theorem prEvent_refused_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logIn
     rfl
   · obtain ⟨⟨-, hmax, -, -⟩, -⟩ := hvalid.zk
     dsimp only at hmax
-    unfold LeanPcs.maxVariables at hmax
+    unfold Spec.LeanPcs.maxVariables at hmax
     have h32 : ((n + 2 : ℕ) : ℝ) ≤ 32 := by exact_mod_cast hmax
     exact div_le_div_of_nonneg_right h32 (by positivity)
 

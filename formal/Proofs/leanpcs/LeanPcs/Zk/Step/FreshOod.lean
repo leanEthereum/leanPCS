@@ -25,8 +25,8 @@ The bounds on these calls (`prEvent_not_settled_le`, `prEvent_ood_twice_le`) are
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -34,7 +34,7 @@ open scoped ENNReal
 
 /-- The bytes hashed for coordinate `b` of the out-of-domain point of a root. -/
 def oodBytes (shape : Shape) (root : Digest320) (b : Nat) : Bytes :=
-  "leanPCS-ood".toUTF8.toList ++ [version.toUInt8, shape.n.toUInt8] ++ LeanPcs.digestBytes root ++
+  "leanPCS-ood".toUTF8.toList ++ [version.toUInt8, shape.n.toUInt8] ++ Spec.LeanPcs.digestBytes root ++
     [b.toUInt8]
 
 /-- They are `54` bytes: one block. -/
@@ -48,12 +48,12 @@ theorem oodBytes_length (shape : Shape) (root : Digest320) (b : Nat) :
 the zero state. -/
 def blockInput (data : Bytes) : KeccakState :=
   Vector.ofFn fun i : Fin 25 ↦
-    if i.val < 17 then Keccak.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (padBlock data) i
-    else Keccak.lane (Vector.replicate 25 0) i
+    if i.val < 17 then F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (padBlock data) i
+    else F1600.lane (Vector.replicate 25 0) i
 
 /-- The digest Keccak-256 reads from a state. -/
 def stateDigest (state : KeccakState) : Digest256 :=
-  #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
+  #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3]
 
 /-- **Keccak-256 of less than a block is one call of `π`.** -/
 theorem keccak256With_short {M : Type → Type} [Monad M] [LawfulMonad M]
@@ -70,7 +70,7 @@ def oodInput (shape : Shape) (root : Digest320) (b : Nat) : KeccakState :=
 /-- The coordinate read from the answer of `π`: the element of the last 24 bytes of its
 digest. -/
 def oodCoord (state : KeccakState) : E :=
-  elementOfBytes ((KeccakHash.digestBytes (stateDigest state)).drop (32 - 24))
+  elementOfBytes ((Spec.Keccak.digestBytes (stateDigest state)).drop (32 - 24))
 
 /-- **The out-of-domain point is one call of `π` for each coordinate.** -/
 theorem oodPointWith_eq {M : Type → Type} [Monad M] [LawfulMonad M]
@@ -80,7 +80,7 @@ theorem oodPointWith_eq {M : Type → Type} [Monad M] [LawfulMonad M]
   unfold oodPointWith
   refine congrArg (fun f ↦ (List.range shape.n).mapM f) (funext fun b ↦ ?_)
   rw [show "leanPCS-ood".toUTF8.toList ++ [version.toUInt8, shape.n.toUInt8] ++
-      LeanPcs.digestBytes root ++ [b.toUInt8] = oodBytes shape root b from rfl,
+      Spec.LeanPcs.digestBytes root ++ [b.toUInt8] = oodBytes shape root b from rfl,
     keccak256With_short π _ (by rw [oodBytes_length]; omega)]
   simp only [oodCoord, oodInput, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
 
@@ -103,7 +103,7 @@ theorem oodState_cap (shape : Shape) (root : Digest320) (b : Nat) :
   rfl
 
 /-- The bytes of a digest determine it. -/
-theorem digestBytes_injective : Function.Injective LeanPcs.digestBytes := by
+theorem digestBytes_injective : Function.Injective Spec.LeanPcs.digestBytes := by
   intro d d' h
   have h1 : (digest320Equiv d).toList = (digest320Equiv d').toList := by
     rw [toList_digest320, toList_digest320]
@@ -197,9 +197,9 @@ theorem getD_of_leLane_eq_zero {bs : List UInt8} {i : Nat} (h : littleEndianLane
 theorem midBytes_of_inK {y : Common.KState320} (h : inK (oodCoord (state320Equiv.symm y)) = true) :
     midBytes y.1.1 = Vector.replicate 16 0 := by
   set v := state320Equiv.symm y with hv
-  set B : Bytes := (KeccakHash.digestBytes (stateDigest v)).drop (32 - 24) with hB
+  set B : Bytes := (Spec.Keccak.digestBytes (stateDigest v)).drop (32 - 24) with hB
   have hlen : B.length = 24 := by
-    simp [hB, KeccakHash.digestBytes, stateDigest, wordBytes_len]
+    simp [hB, Spec.Keccak.digestBytes, stateDigest, wordBytes_len]
   -- the two high limbs are zero
   have hc : littleEndianLane B.reverse 1 = 0 ∧ littleEndianLane B.reverse 2 = 0 := by
     have h' : (elementOfBytes B).c1 = 0 ∧ (elementOfBytes B).c2 = 0 := of_decide_eq_true h
@@ -223,16 +223,16 @@ theorem midBytes_of_inK {y : Common.KState320} (h : inK (oodCoord (state320Equiv
     intro j hj
     have := state320_fst_fst v j hj
     rwa [hv, state320Equiv.apply_symm_apply] at this
-  have hlist : ∀ i (hi : i < 4), [Keccak.lane v 0, Keccak.lane v 1, Keccak.lane v 2,
-      Keccak.lane v 3][i]'(by simpa using hi) = v[i] := by
+  have hlist : ∀ i (hi : i < 4), [F1600.lane v 0, F1600.lane v 1, F1600.lane v 2,
+      F1600.lane v 3][i]'(by simpa using hi) = v[i] := by
     intro i hi
     interval_cases i <;> simp [lane_eq_getElem]
   have hBq : ∀ q (hq : q < 16), B.getD q 0 =
       (wordBytes (v[(8 + q) / 8]'(by omega))).getD ((8 + q) % 8) 0 := by
     intro q hq
-    have e : B.getD q 0 = (lanesBytes [Keccak.lane v 0, Keccak.lane v 1, Keccak.lane v 2,
-        Keccak.lane v 3]).getD (8 + q) 0 := by
-      simp [hB, KeccakHash.digestBytes, stateDigest, lanesBytes, List.getD_eq_getElem?_getD]
+    have e : B.getD q 0 = (lanesBytes [F1600.lane v 0, F1600.lane v 1, F1600.lane v 2,
+        F1600.lane v 3]).getD (8 + q) 0 := by
+      simp [hB, Spec.Keccak.digestBytes, stateDigest, lanesBytes, List.getD_eq_getElem?_getD]
     rw [e, getD_lanesBytes _ _ (by simp; omega), hlist _ (by omega)]
   refine Vector.ext fun i hi ↦ ?_
   rw [midBytes, Vector.getElem_ofFn, Vector.getElem_replicate, hy _ (by omega), ← hBq i hi,

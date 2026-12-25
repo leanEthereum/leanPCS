@@ -30,7 +30,7 @@ namespace Membership.Zk.Compose
 
 open Spec.Field Spec.Membership LeanPcs.Field
 open Membership.Zk.W (wHides)
-open LeanPcs (inK)
+open Spec.LeanPcs (inK)
 
 attribute [local irreducible] Spec.Membership.deployedIndex
 

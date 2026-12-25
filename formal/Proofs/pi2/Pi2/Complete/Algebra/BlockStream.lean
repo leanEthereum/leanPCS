@@ -18,7 +18,7 @@ prover's chain of states, the reads back, then the deployed tail (`Pi2.Piop.bloc
 
 namespace Pi2.Complete.Alg
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
 
 variable (g : KeccakState → KeccakState)
 
@@ -59,7 +59,7 @@ theorem chainWith_five (st s1 s2 s3 s4 s5 : Bytes) :
 /-- **The verifier off any five states on the block fold's stream** (the reads, the commitments, `P`'s four
 coefficients `c`, the half row `b`): the block fold's tail at the states' challenges. -/
 theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes) (hreads : reads.length = 120)
-    (wc qc : LeanPcs.Commitment) (c b : List E) (hc : c.length = 4) (hb : b.length = 16) (s1 s2 s3 s4 s5 : Bytes) :
+    (wc qc : Spec.LeanPcs.Commitment) (c b : List E) (hc : c.length = 4) (hb : b.length = 16) (s1 s2 s3 s4 s5 : Bytes) :
     verifyCore .block spec (statementWords publicInput)
         (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes)
         [s1, s2, s3, s4, s5] =
@@ -105,7 +105,7 @@ theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes
 deployed tail. -/
 theorem verifyWith_honest_block (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])
     (hf : inst.spec.fold = .block) (hl : inst.spec.logRow = 5) (claim reads : Bytes) (hreads : reads.length = 120)
-    (wc qc : LeanPcs.Commitment) (c b : List E) (hc : c.length = 4) (hb : b.length = 16) :
+    (wc qc : Spec.LeanPcs.Commitment) (c b : List E) (hc : c.length = 4) (hb : b.length = 16) :
     Id.run (inst.verifyWith (pg g) claim
         (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes)) =
       match publicInputOf claim with

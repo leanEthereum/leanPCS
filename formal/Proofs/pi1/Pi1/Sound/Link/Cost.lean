@@ -9,16 +9,18 @@ public import Pi1.Bytes
 # The verifier's calls
 
 Over the model's permutation, a chain program laid out in the stream makes one Keccak-256 a round, of the state and
-the round's bytes (`calls_runRoundsW`: `roundsCost`, one call a block of 136 bytes, `LeanPcs.VCalls.blocks`); reads
+the round's bytes (`calls_runRoundsW`: `roundsCost`, one call a block of 136 bytes, `LeanPcs.Sound.Calls.blocks`); reads
 and checks make none. π1's verifier adds the contract's IV and the seed (`calls_verifyWith`); its reduction, being
 observationally the chain program, makes the program's calls (`calls_of_obsEq`).
 -/
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
 open Security.Frame (recorded)
 
@@ -53,7 +55,7 @@ theorem calls_bind_always {α β : Type} :
 /-! ## Keccak-256 -/
 
 theorem absorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
-    Calls (LeanPcs.Protocol.KeccakHash.absorbWith Rpm.queryPermutation n s d) (n + 1)
+    Calls (Spec.Keccak.absorbWith Rpm.queryPermutation n s d) (n + 1)
   | 0, _, _ => ⟨le_rfl, fun _ ↦ trivial⟩
   | n + 1, s, d => by
     rw [show n + 1 + 1 = 1 + (n + 1) by omega]
@@ -61,12 +63,12 @@ theorem absorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
 
 /-- `keccak256RateWith` makes one call a block of the input. -/
 theorem keccak256RateWith_calls (d : Bytes) :
-    Calls (keccak256RateWith Rpm.queryPermutation d) (LeanPcs.VCalls.blocks d.length) :=
+    Calls (keccak256RateWith Rpm.queryPermutation d) (LeanPcs.Sound.Calls.blocks d.length) :=
   (calls_map_iff _ _ _).mpr (absorbWith_calls _ _ _)
 
 /-- `keccak256With` makes one call a block of the input. -/
 theorem keccak256With_calls (d : Bytes) :
-    Calls (keccak256With Rpm.queryPermutation d) (LeanPcs.VCalls.blocks d.length) := by
+    Calls (Spec.keccak256With Rpm.queryPermutation d) (LeanPcs.Sound.Calls.blocks d.length) := by
   rw [Pi1.Bytes.keccak256With_eq_take]
   exact (calls_map_iff _ _ _).mpr (keccak256RateWith_calls d)
 
@@ -114,7 +116,7 @@ theorem free0_requireZeros (zs : List E) : Free0 (requireZeros (m := Rpm.Comp) z
   fun c ↦ by rw [runC_requireZeros]; exact trivial
 
 theorem calls_draw (d : Draw) (c : KeccakChannel) :
-    Calls (runC (d.run (m := Rpm.Comp)) Rpm.queryPermutation c) (LeanPcs.VCalls.blocks c.absorbing.length) := by
+    Calls (runC (d.run (m := Rpm.Comp)) Rpm.queryPermutation c) (LeanPcs.Sound.Calls.blocks c.absorbing.length) := by
   cases d with
   | plain => rw [runC_drawPlain]; exact (calls_map_iff _ _ _).mpr (keccak256With_calls _)
   | narrow => rw [runC_drawNarrow]; exact (calls_map_iff _ _ _).mpr (keccak256With_calls _)
@@ -130,7 +132,7 @@ theorem always_of_ok {α : Type} {p : ChannelM Rpm.Comp α} {c : KeccakChannel}
 /-- **The rounds' calls**: one Keccak-256 a round, of the state and the round's bytes. -/
 def roundsCost (L : Layout) : ℕ → List RoundSpec → ℕ
   | _, [] => 0
-  | j, s :: rs => LeanPcs.VCalls.blocks (32 + L.roundBytes j s) + roundsCost L (j + 1) rs
+  | j, s :: rs => LeanPcs.Sound.Calls.blocks (32 + L.roundBytes j s) + roundsCost L (j + 1) rs
 
 theorem calls_runRoundsW {α : Type} (P : ChainProg α) (L : Layout) :
     ∀ (rs : List RoundSpec) (done : Done) (c : KeccakChannel), c.absorbed = c.cursor →
@@ -198,13 +200,14 @@ theorem free0_check {α : Type} (a : α) :
 
 /-- **π1's verifier's calls**: the contract's IV, the seed, and the rounds' of the chain program its reduction is,
 on public inputs of 32 bytes and the deployed program IV. -/
-theorem length_commitment_bytes (c : LeanPcs.Commitment) : c.bytes.length = 64 := by
-  rw [LeanPcs.Commitment.bytes, List.length_append, Pi1.Bytes.length_digestBytes, Pi1.Bytes.elementBytes_eq_scalarBytes,
+theorem length_commitment_bytes (c : Spec.LeanPcs.Commitment) : c.bytes.length = 64 := by
+  rw [Spec.LeanPcs.Commitment.bytes, List.length_append, Pi1.Bytes.length_digestBytes,
+    Pi1.Bytes.elementBytes_eq_scalarBytes,
     Pi1.Bytes.length_scalarBytes]
 
 /-- **π1's verifier's calls**: the contract's IV and the seed (one block each), and the rounds' of the chain program
 its reduction is, on public inputs of 32 bytes, the deployed program IV, at six tables. -/
-theorem calls_verifyWith (shape : Shape) (hh : shape.heights.length = 6) (setup : LeanPcs.Commitment)
+theorem calls_verifyWith (shape : Shape) (hh : shape.heights.length = 6) (setup : Spec.LeanPcs.Commitment)
     (publicInput stream : Bytes) (hpi : publicInput.length = 32) (P : ChainProg (Reduced E)) (L : Layout)
     (hobs : ObsEq (m := Rpm.Comp) (reduce shape (publicWords publicInput)) (runW P L)) (hfit : L.Fits P.rounds) :
     Calls (verifyWith Rpm.queryPermutation shape setup Data.programIv publicInput stream)

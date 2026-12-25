@@ -40,19 +40,19 @@ def Deployment.iv (d : Deployment) : Bytes := d.inst.iv
 
 /-- π1's contract IV of the deployment is the one π1's verifier derives at its shape, program IV and setup
 (`Pi1.contractIv`), as an evaluable check. -/
-def Deployment.pi1IvAgrees (d : Deployment) (programIv : Bytes) (pi1Setup : LeanPcs.Commitment) : Bool :=
+def Deployment.pi1IvAgrees (d : Deployment) (programIv : Bytes) (pi1Setup : Spec.LeanPcs.Commitment) : Bool :=
   Pi1.contractIv d.pi1Shape programIv pi1Setup == d.inst.pi1Iv
 
 /-- **π2's compiled circuit at π1's shape, program IV and setup commitment** (the compiler's form, with the claims the
 contract encodes): π1's verifier recorded at the shape and setup (`Pi1.record`), compiled in the fold's rows with
 π1's contract IV (`Pi1.contractIv`). -/
-def layoutAt (fold : Pi2.Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup : LeanPcs.Commitment) :
+def layoutAt (fold : Pi2.Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup : Spec.LeanPcs.Commitment) :
     Pi2.Layout.Circuit :=
   Pi2.compileLayout fold.rows (Pi1.record pi1Shape pi1Setup) (Pi1.contractIv pi1Shape programIv pi1Setup)
 
 /-- **π2's circuit at π1's shape, program IV and setup commitment** (`compile::pi2`, then `adapt`): what π2's setup
 commits (`Pi2.setupWords`). -/
-def circuitAt (fold : Pi2.Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup : LeanPcs.Commitment) :
+def circuitAt (fold : Pi2.Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup : Spec.LeanPcs.Commitment) :
     Pi2.Circuit :=
   Pi2.adapt (layoutAt fold pi1Shape programIv pi1Setup)
 
@@ -60,7 +60,8 @@ def circuitAt (fold : Pi2.Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1S
 the circuit `circuitAt`, the setup, π1's contract IV, π1's claims the contract encodes. The games run the contract of
 this instance at the setups they commit; the deployed instances are its values at the deployed constants
 (`instanceAgrees`, evaluated). -/
-def instanceAt (fold : Pi2.Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup pi2Setup : LeanPcs.Commitment) :
+def instanceAt (fold : Pi2.Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup pi2Setup :
+    Spec.LeanPcs.Commitment) :
     Pi2.Instance :=
   let layout := layoutAt fold pi1Shape programIv pi1Setup
   ⟨Pi2.adapt layout, pi2Setup, Pi1.contractIv pi1Shape programIv pi1Setup, layout.calls⟩
@@ -78,7 +79,7 @@ def bench8 (fold : Pi2.Fold) : Deployment := ⟨Pi1.Data.bench8, fold, Pi2.bench
 compiler makes of π1's recorded graph as the Rust records it (`Pi1.Data.graph`, `Pi1.Data.graph8`), with π1's
 contract IV, is the generated one, and so are the claims the contract encodes; π1's contract IV is
 `Pi1.contractIv` of the deployment's shape, program IV (`Pi1.Data.programIv`) and setup. -/
-def instanceAgrees (d : Deployment) (graph : Pi1.Graph) (pi1Setup : LeanPcs.Commitment) : Bool :=
+def instanceAgrees (d : Deployment) (graph : Pi1.Graph) (pi1Setup : Spec.LeanPcs.Commitment) : Bool :=
   let layout := Pi2.compileLayout d.fold.rows graph d.inst.pi1Iv
   d.pi1IvAgrees Pi1.Data.programIv pi1Setup && Pi2.adapt layout == d.inst.circuit && layout.calls == d.inst.pi1Calls
 

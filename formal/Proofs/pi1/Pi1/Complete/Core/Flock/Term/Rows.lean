@@ -19,7 +19,7 @@ region (`rows_perm_port`, `rows_perm_product`, `rows_perm_state`, `rows_perm_gap
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
 
 /-! ## The constants -/
 

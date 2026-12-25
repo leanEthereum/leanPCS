@@ -28,9 +28,10 @@ not of the layout; the events of the run (`runHas`, `EvAtt`, `EvTail`, `Hit`) ar
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (prodRound grindTries)
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
+open Spec.Prover (prodRound grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -67,20 +68,20 @@ theorem Sized3.mono {N N' : Nat} {s : RomSim} {c : RomCache} (h : Sized3 N s c) 
 /-- The scalar in the first three lanes of an input of `π`: where a duplex input holds the first
 scalar that waits to be absorbed. -/
 def headOf (x : Common.KState320) : E :=
-  E.ofLimbs (K.ofLane (Keccak.lane (state320Equiv.symm x) 0))
-    (K.ofLane (Keccak.lane (state320Equiv.symm x) 1))
-    (K.ofLane (Keccak.lane (state320Equiv.symm x) 2))
+  E.ofLimbs (K.ofLane (F1600.lane (state320Equiv.symm x) 0))
+    (K.ofLane (F1600.lane (state320Equiv.symm x) 1))
+    (K.ofLane (F1600.lane (state320Equiv.symm x) 2))
 
 /-- An input of `π` whose first sixteen lanes are zero, as the duplex input of a sponge with no
 scalar waiting. -/
-def SqueezeLike (x : Common.KState320) : Prop := ∀ i < 16, Keccak.lane (state320Equiv.symm x) i = 0
+def SqueezeLike (x : Common.KState320) : Prop := ∀ i < 16, F1600.lane (state320Equiv.symm x) i = 0
 
 /-- An input of `π` whose lanes from the sixth on are zero, as the seed input of an opening. -/
 def SeedLike (x : Common.KState320) : Prop :=
-  ∀ i, 5 ≤ i → i < 25 → Keccak.lane (state320Equiv.symm x) i = 0
+  ∀ i, 5 ≤ i → i < 25 → F1600.lane (state320Equiv.symm x) i = 0
 
 /-- The last lane of the rate of SHAKE256 of a state, which a duplex input keeps. -/
-def lastRate (x : Common.KState320) : UInt64 := Keccak.lane (state320Equiv.symm x) 16
+def lastRate (x : Common.KState320) : UInt64 := F1600.lane (state320Equiv.symm x) 16
 
 /-- **The invariant of the simulator that the opening's first challenge needs.**
 
@@ -130,7 +131,7 @@ inputs of the first duplex call that holds a message of the prover are such, wha
 tried. -/
 def FreshStartAt (s : RomSim) (c : RomCache) (state : KeccakState) (g : E) : Prop :=
   ∀ x : Common.KState320,
-    (∀ i, 16 ≤ i → i < 25 → Keccak.lane (state320Equiv.symm x) i = Keccak.lane state i) →
+    (∀ i, 16 ≤ i → i < 25 → F1600.lane (state320Equiv.symm x) i = F1600.lane state i) →
       headOf x = g → FreshF s c x
 
 /-- **The state of the opening's run after the batching challenge** `ε`, drawn from the state
@@ -167,7 +168,7 @@ are in `B`. -/
 noncomputable def idealCoins {n : Nat} (logInvRate : Nat)
     (B : Vector E n → List E → Level0Coins → Prop) (p : Vector E n) (z : List E) (ε : E) :
     ProbComp Prop :=
-  ($ᵗ (Fin Spec.Whir.initialFold → E)) >>= fun a ↦
+  ($ᵗ (Fin Spec.Verifier.Whir.initialFold → E)) >>= fun a ↦
     zkQueries n logInvRate >>= fun positions ↦ pure (B p z ⟨ε, List.ofFn a, positions⟩)
 
 /-! ## The events of the strategy's histories -/

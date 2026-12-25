@@ -1,6 +1,6 @@
 module
 
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 public import Spec.Prover.Run
 public import Spec.Prover.Whir
 
@@ -18,7 +18,7 @@ a permutation `π` in any monad, SHAKE256-320 the sponge over `π`, transcribed 
 * **The opening.** `prove` runs the prover's program beside the verifier's program, with the same
   steps: the honest prover of the WHIR levels (`levelsA`), with a grind before each fold
   challenge, from the weight table of the two batched claims. Its only search is the
-  proof-of-work nonce search of each grind, bounded by `LeanPcs.WhirProver.grindTries`.
+  proof-of-work nonce search of each grind, bounded by `Spec.Prover.grindTries`.
 * **The zero-knowledge layout** (`Zk.commit`, `Zk.prove`): the commitment to data inside a table
   whose other words are the prover's coins, and the opening of a claim on the data, with the
   cases in which the prover commits again or gives no opening.
@@ -26,10 +26,10 @@ a permutation `π` in any monad, SHAKE256-320 the sponge over `π`, transcribed 
 
 @[expose] public section
 
-namespace LeanPcs.Prover
+namespace Spec.LeanPcs.Prover
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.WhirProver
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
+open Spec.Verifier.Compile Spec.Prover
 
 /-! ## The levels -/
 
@@ -59,7 +59,7 @@ def levelsA : Nat → List Level → Array E → Array E → Script Unit
     match rest with
     | [] => do
       Script.sendList p.toList
-      Script.grindBits Spec.Whir.queryGrindingBits
+      Script.grindBits Spec.Verifier.Whir.queryGrindingBits
       let _ ← Script.follow (sampleQueries depth level.queries)
       let _ ← Script.queryS
       (foldRoundsA mu w p).bind fun _ ↦ .ret ()
@@ -68,7 +68,7 @@ def levelsA : Nat → List Level → Array E → Array E → Script Unit
       let z ← Script.sampleN mu
       let e := eqTable z
       Script.sendE (dotA p e)
-      Script.grindBits Spec.Whir.queryGrindingBits
+      Script.grindBits Spec.Verifier.Whir.queryGrindingBits
       let queries ← Script.follow (sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
@@ -140,7 +140,7 @@ def buildTreeM (height : Nat) (word : Word) : M Tree := do
 trees `cs` committed so far, each with its row width: the bytes the proof holds from there on, what
 the verifier reads from the front, then the openings, the later ones first. A scalar is absorbed and
 sent at each `read`, a challenge squeezed at each `sample`; a `grind` takes the smallest nonce below
-`LeanPcs.WhirProver.grindTries` that passes (none if none does); a `commit` builds the matrix's tree
+`Spec.Prover.grindTries` that passes (none if none does); a `commit` builds the matrix's tree
 of SHAKE256-320 and sends its root as its two scalars (`rootScalars`); a `query` gives the script the
 rows at the positions and puts their pruned opening (`Tree.openingBytes`) after the rest of the
 proof. Where the script's move is not the program's, the run sends `0`, commits the empty matrix and
@@ -203,10 +203,10 @@ def commit (shape : Shape) (words : Vector K (2 ^ shape.n)) : M (Option (Committ
   return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
 
 /-- **The honest opening** over `π` of the claim at `point` (`Committed.claimAt`), with at most
-`LeanPcs.WhirProver.grindTries` nonce candidates per grind. It runs the prover's program (`proveWhir`)
+`Spec.Prover.grindTries` nonce candidates per grind. It runs the prover's program (`proveWhir`)
 beside the verifier's program (`verifyWhir`), from `claimSeedWith`, the tree of level `0` as
 commitment `0`. It is none if the shape has no levels or if a grind finds no nonce below
-`LeanPcs.WhirProver.grindTries`. -/
+`Spec.Prover.grindTries`. -/
 def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) :
     M (Option Proof) := do
   let some levels := ladder shape.n shape.logInvRate | pure none
@@ -216,7 +216,7 @@ def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.
   let verifier :=
     verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
   let prover := proveWhir levels shape.n committed.words.toArray point.toList oodPoint
-  LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩
+  Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩
     [(committed.tree, shape.lanes)]
 
 /-! ## The zero-knowledge layout -/
@@ -230,9 +230,9 @@ def Zk.commit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
     List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
   | [] => pure none
   | masks :: rest => do
-    if n + 2 < LeanPcs.Zk.minVariables then return none
-    let some committed ← LeanPcs.Prover.commit π ⟨n + 2, logInvRate⟩
-      (LeanPcs.Zk.table data masks) | pure none
+    if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
+    let some committed ← Spec.LeanPcs.Prover.commit π ⟨n + 2, logInvRate⟩
+      (Spec.LeanPcs.Zk.table data masks) | pure none
     let oodPoint ← oodPointWith π ⟨n + 2, logInvRate⟩ committed.commitment.root
     if oodPoint.all fun x ↦ !inK x then return some committed
     Zk.commit logInvRate data rest
@@ -243,15 +243,15 @@ data: the opening of the table at `Zk.point p` (`prove`). It is none if `p` does
 `K`. -/
 def Zk.prove {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) :
     M (Option Proof) := do
-  if !LeanPcs.Zk.hides p then return none
-  let point := LeanPcs.Zk.point p
-  let some proof ← LeanPcs.Prover.prove π committed point | pure none
+  if !Spec.LeanPcs.Zk.hides p then return none
+  let point := Spec.LeanPcs.Zk.point p
+  let some proof ← Spec.LeanPcs.Prover.prove π committed point | pure none
   let some folds ← verifyFoldsWith π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Run
 
-end LeanPcs.Prover
+end Spec.LeanPcs.Prover
 
 end

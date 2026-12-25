@@ -13,9 +13,11 @@ openings', computed by the block; `always_experimentC`): `PcsUse.statementCollis
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 open Security.Membership (proofCalls)

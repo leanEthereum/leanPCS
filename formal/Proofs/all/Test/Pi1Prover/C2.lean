@@ -6,7 +6,8 @@ public import Test.Pi1Prover.Dump
 # π1's prover against the Rust: the `C2` phase
 
 From the dump's placed tables, memory, final counts, `q_flock`, `C1`'s and the setup's words and its bus and point
-challenges: the heap (`heapOf`), the quotient counts, `C2`'s words (`c2Of`) and its commitment (`LeanPcs.Prover.commit`
+challenges: the heap (`heapOf`), the quotient counts, `C2`'s words (`c2Of`) and its commitment
+(`Spec.LeanPcs.Prover.commit`
 over Keccak-f[1600]: its root and out-of-domain answer in the stream after Flock), then the values at `t`
 (`valuesAt`), the stream's scalars after `C2`'s commitment.
 -/
@@ -15,7 +16,7 @@ over Keccak-f[1600]: its root and out-of-domain answer in the stream after Flock
 
 namespace Pi1Prover.C2Phase
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Spec.Pi1.Prover
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1.Prover
 
 /-- **The placed trace from the dump**: the tables (table by table, column by column, `2^height` words each), the
 memory's limbs and final counts, the bytecode's final counts, the public input. -/
@@ -81,11 +82,11 @@ def check (d : Dump) : IO Bool := do
       C2 made in {(← IO.monoMsNow) - t1} ms"
     let t2 ← IO.monoMsNow
     let shape := c2Shape trace.shape c2
-    let committed := Id.run (LeanPcs.Prover.commit perm shape (Vector.ofFn fun i ↦ c2.words.getD i.val 0))
+    let committed := Id.run (Spec.LeanPcs.Prover.commit perm shape (Vector.ofFn fun i ↦ c2.words.getD i.val 0))
     let ms := (← IO.monoMsNow) - t2
     let mineCommit := match committed with
       | none => []
-      | some c => LeanPcs.digestBytes c.commitment.root ++ scalarBytes c.commitment.oodValue
+      | some c => Spec.LeanPcs.digestBytes c.commitment.root ++ scalarBytes c.commitment.oodValue
     let okCommit ← report s!"c2: C2's root and out-of-domain answer ({ms} ms)" mineCommit
       ((stream.drop (d.offset "flock")).take 64)
     let t3 ← IO.monoMsNow

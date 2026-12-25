@@ -18,7 +18,7 @@ writer's operations, run in `Id`, keep `Written` and extend the stream (`Prefix`
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1
 
 /-- **The verifier's run** of `v` over the function `g` from the channel `st`. -/
 def vrun {α : Type} (g : KeccakState → KeccakState) (v : ChannelM Id α) (st : KeccakChannel) :

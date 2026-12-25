@@ -10,12 +10,12 @@ public import LeanPcs.Common.Defs
 The two-oracle form of a game (an honest part with the hash `H`, the adversary with `H`, `π` and
 `π⁻¹`, an honest part with `H` and direct calls `F` of the permutation, `rpmGame2`) and its real
 world (`realGame2`: `F` answered by `π`): the form the two-oracle transfer
-(`Common.transfer2_pow508`) takes.
+(`LeanPcs.Common.transfer2_pow508`) takes.
 -/
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- A query of `hs` among coins and `hs`. -/
 abbrev hq {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
@@ -93,4 +93,4 @@ def rpmGame2 {β γ δ : Type} (pre : OracleComp (unifSpec + roSpec Msg Dg) β)
   simulateQ (hEmbed2 (E := E) (C := C)) pre >>= fun x ↦
     simulateQ (advEmbed (Msg := Msg)) (A x) >>= fun a ↦ simulateQ (hfEmbed (Msg := Msg)) (post x a)
 
-end Common
+end LeanPcs.Common

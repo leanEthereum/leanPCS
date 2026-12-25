@@ -17,7 +17,7 @@ v5z_statement_vectors -- VECTORS [--index]`) and checks the Lean's `Spec.Members
 
 * `R`: `verify` (the reduction to the commitments and three claims), or its rejection;
 * `F`: `verifyFrameAt` (the PIOP contract's function: the statement, or revert);
-* `P`: the verifier and leanPCS's verifier (`LeanPcs.verifyBytesWith`) on whole proofs, honest and tampered;
+* `P`: the verifier and leanPCS's verifier (`Spec.LeanPcs.verifyBytesWith`) on whole proofs, honest and tampered;
 * `I`: the circuits `small14`, `toy` (`--index`: `membership` too), their size, and `indexCommitment`;
 * `K`: `peel`'s counts on the padded and plain wirings (`membership` with `--index`);
 * `C`: `Chacha.words`;
@@ -30,7 +30,7 @@ v5z_statement_vectors -- VECTORS [--index]`) and checks the Lean's `Spec.Members
 It prints the counts of each kind and fails if any line disagrees.
 -/
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics
+open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa
 
 namespace MembershipDifferential
 
@@ -82,7 +82,7 @@ def circuitNamed : String → Option Circuit
 
 /-- The statement of an honest `Q` case: `small14`'s `y = root = x`, `toy`'s `root = H(x ‖ x)`. -/
 def statementNamed (name : String) (x : Bytes) : Statement :=
-  if name = "toy" then ⟨x, keccak256 (x ++ x), List.replicate 32 0⟩ else ⟨x, x, List.replicate 32 0⟩
+  if name = "toy" then ⟨x, Spec.keccak256 (x ++ x), List.replicate 32 0⟩ else ⟨x, x, List.replicate 32 0⟩
 
 /-! ## The lines -/
 
@@ -92,9 +92,9 @@ def readClaim (t : Array String) (at_ : Nat) : Claim × Nat :=
   (⟨(List.range n).map fun i ↦ hexE (t.getD (at_ + 1 + i) ""), hexE (t.getD (at_ + 1 + n) "")⟩, at_ + n + 2)
 
 /-- The head of `R`, `P`: `log_rows index_root index_ood y root LEN stream`, and where the rest starts. -/
-def readHead (t : Array String) : Nat × LeanPcs.Commitment × Statement × List E × Nat :=
+def readHead (t : Array String) : Nat × Spec.LeanPcs.Commitment × Statement × List E × Nat :=
   let logRows := (t.getD 1 "0").toNat!
-  let index : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes (hexBytes (t.getD 2 "")), hexE (t.getD 3 "")⟩
+  let index : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes (hexBytes (t.getD 2 "")), hexE (t.getD 3 "")⟩
   let st : Statement := ⟨hexBytes (t.getD 4 ""), hexBytes (t.getD 5 ""), List.replicate 32 0⟩
   let len := (t.getD 6 "0").toNat!
   (logRows, index, st, (List.range len).map fun i ↦ hexE (t.getD (7 + i) ""), 7 + len)
@@ -105,8 +105,8 @@ def checkR (t : Array String) : Bool :=
   match verify index st stream logRows, t.getD at_ "" with
   | none, "REJECT" => true
   | some (cs, claims), "ACCEPT" =>
-    let commitmentOk (k : Nat) (c : LeanPcs.Commitment) : Bool :=
-      LeanPcs.digestBytes c.root == hexBytes (t.getD (at_ + 1 + 2 * k) "") &&
+    let commitmentOk (k : Nat) (c : Spec.LeanPcs.Commitment) : Bool :=
+      Spec.LeanPcs.digestBytes c.root == hexBytes (t.getD (at_ + 1 + 2 * k) "") &&
           c.oodValue == hexE (t.getD (at_ + 2 + 2 * k) "")
     let (w, next) := readClaim t (at_ + 5)
     let (wi, next) := readClaim t next
@@ -118,7 +118,7 @@ def checkR (t : Array String) : Bool :=
 /-- An `F` line. -/
 def checkF (t : Array String) : Bool :=
   let logRows := (t.getD 1 "0").toNat!
-  let index : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes (hexBytes (t.getD 2 "")), hexE (t.getD 3 "")⟩
+  let index : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes (hexBytes (t.getD 2 "")), hexE (t.getD 3 "")⟩
   match (Id.run (verifyFrameAt perm index logRows (hexBytes (t.getD 4 "")))).map Frame.pcsStatement, t.getD 5 "" with
   | none, "REJECT" => true
   | some statement, "ACCEPT" => statement == hexBytes (t.getD 6 "")
@@ -132,7 +132,7 @@ def checkP (t : Array String) : Bool :=
     | none => false
     | some (cs, claims) =>
       ((claims.pcsClaims index cs).zip openings).all fun (claim, opening) ↦
-        Id.run (LeanPcs.verifyBytesWith perm Frame.logInvRate claim opening)
+        Id.run (Spec.LeanPcs.verifyBytesWith perm Frame.logInvRate claim opening)
   t.getD (at_ + 6) "" == (if accepts then "ACCEPT" else "REJECT")
 
 /-- An `I` line. -/
@@ -142,7 +142,7 @@ def checkI (t : Array String) (index : Bool) : Option Bool := do
   let c ← circuitNamed name
   let com := indexCommitment (Index.of c)
   return c.logRows == (t.getD 2 "").toNat! && c.usedRows == (t.getD 3 "").toNat! &&
-    c.inputs.size == (t.getD 4 "").toNat! && LeanPcs.digestBytes com.root == hexBytes (t.getD 5 "") &&
+    c.inputs.size == (t.getD 4 "").toNat! && Spec.LeanPcs.digestBytes com.root == hexBytes (t.getD 5 "") &&
     com.oodValue == hexE (t.getD 6 "")
 
 /-- A `K` line. -/

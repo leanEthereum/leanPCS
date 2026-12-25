@@ -38,7 +38,7 @@ theorem flatMap_perm {α β : Type} (F G : α → List β) :
 
 /-- `g^n` in `E` is `g^n` in `K`. -/
 theorem gpow_eq_ofK (n : ℕ) : gpow n = ofK (g ^ n) := by
-  show gen ^ n = _
+  show Spec.Pi1.gen ^ n = _
   rw [gen_eq_ofK]
   exact (map_pow (algebraMap K E) g n).symm
 

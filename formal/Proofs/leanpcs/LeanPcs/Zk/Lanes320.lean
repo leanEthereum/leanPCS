@@ -21,8 +21,7 @@ little-endian.
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
 
 /-! ## The state -/
 
@@ -76,7 +75,7 @@ theorem block320_inj {a b : List UInt8} (ha : a.length = 136) (hb : b.length = 1
 /-- **XORing a block's lanes into the rate is XORing its bytes.** -/
 theorem state320_absorbInput (s : KeccakState) (block : List UInt8) :
     state320Equiv (Vector.ofFn fun i : Fin 25 ↦
-        if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i) =
+        if i.val < 17 then F1600.lane s i ^^^ littleEndianLane block i else F1600.lane s i) =
       Common.absorb (state320Equiv s) (block320 block) := by
   change Common.stateRegroup (KState.toRpm _) = _
   rw [toRpm_absorbInput]

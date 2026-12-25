@@ -1,6 +1,6 @@
 module
 
-public import Spec.Schemes.LeanPcsProver
+public import Spec.LeanPcs.Prover
 public import Mathlib.Data.Nat.Notation
 
 /-!
@@ -9,19 +9,21 @@ public import Mathlib.Data.Nat.Notation
 What an opening of leanPCS shows of the committed words besides what it computes from the folded
 table: the claim's value and the commitment's out-of-domain value, the round polynomials of level
 `0`, the folded table, and the rows of level `0` at the queried positions. `ViewVanishes` says
-that all of them are zero, in the terms of the honest prover (`LeanPcs.Prover.proveWhir`,
+that all of them are zero, in the terms of the honest prover (`Spec.LeanPcs.Prover.proveWhir`,
 `groundFoldRounds`, `commit`).
 -/
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
+open Spec.Field Spec.Verifier
+open Spec.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
 
 /-- A table after fold rounds at the challenges `αs`, each folding the low coordinate, as
-`LeanPcs.WhirProver.prodFold` folds the weight and the folded polynomial. -/
+`Spec.Prover.prodFold` folds the weight and the folded polynomial. -/
 def foldedTable (αs : List E) (table : Array E) : Array E :=
   αs.foldl (fun table α ↦ foldPairsA α table) table
 

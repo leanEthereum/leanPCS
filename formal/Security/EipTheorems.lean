@@ -58,7 +58,7 @@ structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
 
 /-- **The recursion's end statements**, each fold, at π1-rec4's extractor, leanPCS's extractor and where π2's witness
 holds π1's stream (π2's extractor in the reduction is leanPCS's, read there). -/
-structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : LeanPcs.CommitmentExtractor)
+structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : Security.LeanPcs.CommitmentExtractor)
     (pi2StreamCells : Recursion.StreamCells) : Prop where
   /-- Each fold, every program: a break is π2's (`Recursion.pi2Bound`: 148.19 bits in D8t, 148.61 in S32)
   or one of two explicit adversaries' (π1's, by its recorded graph, and an `h40` collision), both at Keccak-f[1600]
@@ -80,7 +80,7 @@ structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : LeanP
 /-- **Every end statement** of `formal/`, at leanPCS's extractor and simulator, membership's extractor and simulator,
 π1-rec4's extractor, and where π2's witness holds π1's stream. Bounds in the random-permutation model; "bits" are
 `log₂(Q/ε)` at `Q = 2^64`. -/
-structure EipTheorems (pcsExtractor : LeanPcs.CommitmentExtractor) (pcsSimulator : LeanPcs.Simulator)
+structure EipTheorems (pcsExtractor : Security.LeanPcs.CommitmentExtractor) (pcsSimulator : Security.LeanPcs.Simulator)
     (membershipExtractor : Membership.Extractor) (membershipSimulator : Membership.Simulator)
     (pi1Extractor : Pi1.Extractor) (pi2StreamCells : Recursion.StreamCells) : Prop where
   /-- leanPCS: extraction, completeness, and in its zero-knowledge layout completeness and zero knowledge. -/

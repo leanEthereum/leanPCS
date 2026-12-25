@@ -19,7 +19,7 @@ path = "../Spec"
 [[lean_lib]]
 name = "Security"
 srcDir = ".."
-globs = ["Security.Probability", "Security.LeanPcs",
+globs = ["Security.Rpm", "Security.LeanPcs",
   # The deployed protocols' statements.
   "Security.Frame", "Security.Membership", "Security.Pi1", "Security.Recursion",
   "Security.Contracts", "Security.EipTheorems"]

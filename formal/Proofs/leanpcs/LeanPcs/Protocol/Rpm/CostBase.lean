@@ -25,10 +25,12 @@ The sponge's operations and the grinding search make only short queries. Read by
 and leanPCS's completeness (`LeanPcs/Complete/Cost*.lean`, `ExpTools.lean`).
 -/
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Protocol.KeccakHash
-open LeanPcs.WhirProver (searchM findNonceBelow)
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+  LeanPcs.Protocol.KeccakHash
+open Spec.Prover (searchM)
+open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 
 /-- The permutation calls of a query: a Keccak-256 hash of `n` bytes costs `⌊n / 136⌋ + 1`
@@ -125,6 +127,6 @@ theorem allQ_findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
   unfold findNonceBelow
   exact allQ_searchM _ _ _ _
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm
 
 end

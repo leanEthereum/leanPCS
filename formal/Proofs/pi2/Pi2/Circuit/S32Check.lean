@@ -20,7 +20,7 @@ pushes at the lanes ρπ sends there; the χ rows' cells round 23's pushes and �
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 /-! ## Soundness -/
 

@@ -143,7 +143,7 @@ end BF64
 
 open BinaryField BF64 Fast.Field
 
-namespace LeanPcs.Field
+namespace LeanPcs.Common
 
 open Spec.Field
 
@@ -170,11 +170,11 @@ theorem powBySquaring_map {α β : Type} [Mul α] [Monoid β] (f : α → β)
       congr 2
       omega
 
-end LeanPcs.Field
+end LeanPcs.Common
 
 namespace Spec.Field
 
-open LeanPcs.Field
+open LeanPcs.Common
 
 /-! ## `K` is `BF64` -/
 

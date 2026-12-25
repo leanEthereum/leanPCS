@@ -18,10 +18,12 @@ no data difference and a view that stays zero (`exists_masks_moving_row`).
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk Spec.LeanPcs
+
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.ZkAlg
-open LeanPcs.WhirProver (stackWordFast)
+open Spec.Field Spec.Verifier LeanPcs.ZkAlg
+open Spec.Prover (stackWordFast)
 
 /-- A list of `n` elements is the list of its entries. -/
 theorem ofFn_getD {n : ℕ} (l : List E) (h : l.length = n) :

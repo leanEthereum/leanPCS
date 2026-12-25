@@ -22,7 +22,7 @@ public import Membership.Zk.T.M2
 
 namespace Membership.Zk.T
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 open LeanPcs.Zk (Level0Coins idealDraws idealPoint otherRows prEvent_bind_mono prEvent_idealPoint_le
     prEvent_uniform_coord_le)
@@ -78,12 +78,12 @@ theorem take_tShuffleN (p : Vector E (20 + 6)) :
 
 /-- **A point that hides the data in `W`'s sense hides it in leanPCS's once shuffled.** -/
 theorem hides_tShuffleN {p : Vector E (20 + 6)} (h : wHides p = true) :
-    LeanPcs.Zk.hides (tShuffleN p) = true := by
+    Spec.LeanPcs.Zk.hides (tShuffleN p) = true := by
   have h1 : 2 ≤ ((p.toList.take 6).filter fun x ↦ !inK x).length := by
     simp only [wHides, Bool.and_eq_true, decide_eq_true_eq] at h
     exact h.1
   rw [← take_tShuffleN] at h1
-  simp only [LeanPcs.Zk.hides, decide_eq_true_eq]
+  simp only [Spec.LeanPcs.Zk.hides, decide_eq_true_eq]
   refine le_trans h1 (List.Sublist.length_le (List.Sublist.filter _ ?_))
   exact List.take_sublist_take_left (by omega)
 
@@ -201,7 +201,7 @@ but with probability `2 / 2^192` (`idealDraws_eKap_le`). -/
 theorem t_rare : ZkLayoutRare where
   notGoodStop_le {n logInvRate} hv choose hchoose queries hqueries := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    have hchoose' : ∀ z, LeanPcs.Zk.hides
+    have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides
         ((fun z ↦ (tShuffleN (choose z).1, (choose z).2)) z).1 = true :=
       fun z ↦ hides_tShuffleN (hchoose z)
     have h1 := LeanPcs.Zk.idealOpening_not_goodStop_le (ZkLayout.valid_zk hv) _ hchoose' queries
@@ -226,7 +226,7 @@ theorem t_rare : ZkLayoutRare where
       ring
   leafOpen_le {n logInvRate} hv choose hchoose queries hqueries := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    have hchoose' : ∀ z, LeanPcs.Zk.hides
+    have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides
         ((fun z ↦ (tShuffleN (choose z).1, (choose z).2)) z).1 = true :=
       fun z ↦ hides_tShuffleN (hchoose z)
     have h1 := LeanPcs.Zk.idealOpening_leafOpen_le (ZkLayout.valid_zk hv) _ hchoose' queries

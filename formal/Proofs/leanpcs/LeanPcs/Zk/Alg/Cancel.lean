@@ -25,9 +25,11 @@ asks any values instead of zero, moves the first `17` words of a row that is not
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
+open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
 open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.ZkAlg
 
 noncomputable section
@@ -296,7 +298,7 @@ def cellsOf (B A : (Fin 6 → Bool) → (Fin e → Bool) → K) :
 /-- A row whose lanes are zero at its point is zero. -/
 theorem stackWordFast_eq_zero (he : e + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (e + 7))) (π : ℕ)
     (h : ∀ u, laneAt t u (K.ofBits π) = 0) :
-    LeanPcs.WhirProver.stackWordFast (e + 7) R t.toArray π = List.replicate 64 0 := by
+    Spec.Prover.stackWordFast (e + 7) R t.toArray π = List.replicate 64 0 := by
   rw [stackWordFast_eq_laneAt he]
   simp only [h, ite_self, List.map_const', List.length_range, List.reverse_replicate]
 
@@ -416,7 +418,7 @@ theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e +
       (∀ i : Fin (2 ^ (e + 5 + 2)), (dataWord (e + 5) i).isSome → ρ[i] = 0) ∧
         ViewVanishes (e + 5 + 2) R (point p).toList (List.ofFn z) (List.ofFn α) Q
           (table (Vector.replicate _ 0) ρ) ∧
-        (LeanPcs.WhirProver.stackWordFast (e + 5 + 2) R
+        (Spec.Prover.stackWordFast (e + 5 + 2) R
           (table (Vector.replicate _ 0) ρ).toArray π).take 17 = List.ofFn τ := by
   classical
   have h64 : (2 : ℕ) ^ (e + 1 + R) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hR
@@ -463,7 +465,7 @@ theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e +
     · rw [hArow u y (hmemQ y hy), hA₂row u y (hmemQ y hy), hBz, mul_zero, add_zero]
       simp only [T, hneQ y hy, ↓reduceIte]
     · simp only [hBdef, mleK_zero, mul_zero, Finset.sum_const_zero]
-  · show (LeanPcs.WhirProver.stackWordFast (e + 7) R Δ.toArray π).take 17 = List.ofFn τ
+  · show (Spec.Prover.stackWordFast (e + 7) R Δ.toArray π).take 17 = List.ofFn τ
     rw [stackWordFast_eq_laneAt he]
     refine List.ext_getElem (by simp) fun j h₁ h₂ ↦ ?_
     have hj : j < 17 := by simpa using h₂

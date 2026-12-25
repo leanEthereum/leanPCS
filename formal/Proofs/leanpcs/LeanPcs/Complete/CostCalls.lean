@@ -16,9 +16,11 @@ Merkle tree and the out-of-domain point: `Calls X N` says `X` makes at most `N` 
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (findNonceBelow searchM)
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+  LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open LeanPcs.Protocol (findNonceBelow)
+open Spec.Prover (searchM)
 open OracleComp OracleSpec
 
 /-- **A computation makes at most `N` permutation calls**: its weight, a call weighing one. -/
@@ -207,8 +209,8 @@ theorem calls_oodPoint (shape : Shape) (root : Digest320) :
   unfold oodPointWith
   have := calls_mapM (fun b : ℕ ↦ (do
       let digest ← keccak256With callKeccakF1600 ("leanPCS-ood".toUTF8.toList ++
-        [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [b.toUInt8])
-      pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24))) :
+        [version.toUInt8, shape.n.toUInt8] ++ Spec.LeanPcs.digestBytes root ++ [b.toUInt8])
+      pure (elementOfBytes ((Spec.Keccak.digestBytes digest).drop (32 - 24))) :
         OracleComp KeccakCalls E)) 1 (fun b ↦ by
     refine Calls.mono (M := 1) ((calls_keccak256 _).bind fun _ ↦ Calls.pure' _ 0) ?_
     have : "leanPCS-ood".toUTF8.toList.length = 11 := by decide +kernel

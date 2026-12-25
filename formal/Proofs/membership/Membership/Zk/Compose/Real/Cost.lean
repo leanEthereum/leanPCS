@@ -13,16 +13,18 @@ by the blocks of its padded input, `hashCost_zCost`): **`maskedCost_holds`**, `M
 
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls Spec.Membership
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open LeanPcs.Zk (ZSpec callH callPi chain hashCost_zCost length_of_mem_support_draws liftZ
     liftZ_liftCoins_bind_cost zCost)
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -127,7 +129,7 @@ theorem prefixWithZ_bind_cost {β : Type} (witness : Witness)
   refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := E) (LeanPcs.Zk.Calls.commitH_cost hashCost_zCost indexShapeD_valid _)
     (fun index ↦ ?_) (Nat.le_refl _)
   rw [show Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount =
-    Rpm.liftCoins (LeanPcs.draws paddingCount LeanPcs.uniformWord) from rfl]
+    Rpm.liftCoins (Security.LeanPcs.draws paddingCount Security.LeanPcs.uniformWord) from rfl]
   generalize paddingCount = k
   exact liftZ_liftCoins_bind_cost (α := List K) _ _ E fun _ _ ↦ hf _
 

@@ -7,7 +7,7 @@ public import LeanPcs.Sound.Rpm.Det
 /-!
 # leanPCS's verifier over the calls
 
-The statement's verifier (`LeanPcs.verifyWith`) hashes with SHAKE256-320 and Keccak-256 over the
+The statement's verifier (`Spec.LeanPcs.verifyWith`) hashes with SHAKE256-320 and Keccak-256 over the
 permutation it is given. The proofs' form takes the two hashes beside the permutation
 (`verifyWithHash S Kc F`: `S` for the Merkle trees and the seed, `Kc` for the out-of-domain point,
 `F` for the sponge), its run the compiled reading at leanPCS's hash kit (`runWithHashC kit`,
@@ -23,10 +23,10 @@ What the transfer to the random-oracle model asks of it (`PcsVerifier`,
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
-open Common (lazyRandomPermutationOracles)
+open LeanPcs.Common (lazyRandomPermutationOracles)
 
 section Run
 
@@ -35,29 +35,29 @@ variable {m : Type → Type} [Monad m] (S : Bytes → m Digest320) (Kc : Bytes �
 
 /-- **The out-of-domain point** of a root, with the Keccak-256 `Kc` (the statement's
 `oodPointWith`). -/
-def oodPointWithHash (shape : Shape) (root : Digest320) : m (List E) :=
+def oodPointWithHash (shape : Spec.LeanPcs.Shape) (root : Digest320) : m (List E) :=
   (List.range shape.n).mapM fun b ↦ do
     let digest ← Kc ("leanPCS-ood".toUTF8.toList ++
-      [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [b.toUInt8])
-    pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))
+      [version.toUInt8, shape.n.toUInt8] ++ Spec.LeanPcs.digestBytes root ++ [b.toUInt8])
+    pure (elementOfBytes ((Spec.Keccak.digestBytes digest).drop (32 - 24)))
 
 /-- **The sponge's seed of an opening**, with the SHAKE256-320 `S` (the statement's
 `claimSeedWith`). -/
-def claimSeedWithHash (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+def claimSeedWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     m KeccakState := do
   let digest ← S (claimBytes shape commitment claim)
   F (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
 /-- **The fold challenges of an accepted opening**, with the hashes `S` and `Kc` and the
 permutation `F` (the statement's `verifyFoldsWith`). -/
-def verifyFoldsWithHash (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
+def verifyFoldsWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (proof : Proof) : m (Option (List E)) :=
   match ladder shape.n shape.logInvRate with
   | some levels@(first :: _) => do
     let oodPoint ← oodPointWithHash Kc shape commitment.root
     let seed ← claimSeedWithHash S F shape commitment claim
     let program :=
-      verifyWhir levels shape.n claim.point.toList claim.value oodPoint commitment.oodValue
+      Spec.LeanPcs.verifyWhir levels shape.n claim.point.toList claim.value oodPoint commitment.oodValue
     let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes, shape.lanes)]
     match ← runWithHashC kit Completion.stock S F program ⟨⟨seed, [], none⟩, proof, roots⟩ [] with
     | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
@@ -66,7 +66,7 @@ def verifyFoldsWithHash (shape : Shape) (commitment : Commitment) (claim : PcsCl
 
 /-- **The verifier of an opening**, with the hashes `S` and `Kc` and the permutation `F` (the
 statement's `verifyWith`). -/
-def verifyWithHash (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
+def verifyWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (proof : Proof) : m Bool := do
   pure (← verifyFoldsWithHash S Kc F shape commitment claim proof).isSome
 

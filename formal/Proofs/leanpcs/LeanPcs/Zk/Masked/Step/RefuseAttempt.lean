@@ -23,6 +23,8 @@ commitment stage from it.
 
 @[expose] public section
 
+open Security
+
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -30,8 +32,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -110,7 +112,7 @@ theorem lazyCommit_cons [LawfulMonad M] {n logInvRate : Nat} (pick : Pick n)
         | some c => pure (some c)
         | none => lazyCommit ops pick logInvRate rest := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   simp only [lazyCommit, hmin, hl, ite_false, bind_assoc]
   refine bind_congr fun _ ↦ ?_
   refine bind_congr fun _ ↦ ?_

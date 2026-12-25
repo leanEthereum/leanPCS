@@ -19,6 +19,8 @@ check's `α` in `alphaBad`, a hit `HitA`.
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Completeness
 
 open PcsUse.Honest
@@ -26,18 +28,19 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanPcs hiding verifyWith
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
+open LeanPcs Spec.Keccak
+open Spec.LeanPcs hiding verifyWith
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open Membership.Soundness (pend)
 open PcsUse.Chain (KRun stateOf chalOf)
 open Security.Membership (proofCalls)
 
 /-- A transcript's part is in the transcript. -/
-theorem sub_right (T T' : PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' := fun _ h ↦ List.mem_append_right _ h
+theorem sub_right (T T' : LeanPcs.PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' := fun _ h ↦ List.mem_append_right _ h
 
 /-! ## The chain's draws -/
 
@@ -61,7 +64,7 @@ theorem always_recorded_sampleWith (st : Bytes) (xs : List E) :
 /-- **What `stageA` leaves**: the label's and the first draw's runs; `α` their challenge; the chain after them; at a
 stop, `T`'s data missing at `α`. -/
 theorem alwaysR_stageA {ε : Type} (err : Fail → ε) (index : Index) (st : Statement) (cells : Array K)
-    (icom : LeanPcs.Commitment) (padding : List K) (wcom : LeanPcs.Commitment) :
+    (icom : Spec.LeanPcs.Commitment) (padding : List K) (wcom : Spec.LeanPcs.Commitment) :
     AlwaysR (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom)
       fun r T ↦ ∃ d0 dα, KRun T (label icom st) d0 ∧ KRun T (stateOf d0 ++ pend (sentOf wcom)) dα ∧
         (∀ e, r = .error e → tdAt index st cells padding (chalOf dα) = none) ∧
@@ -91,7 +94,7 @@ section Reduce
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
 
 /-- **The reduction past its checks is the five calls, then `claimsAt`.** -/
-theorem reduceWith_body (index : LeanPcs.Commitment) (st : Statement) (w0 w1 wOod t0 t1 tOod x c sum nU nV : E)
+theorem reduceWith_body (index : Spec.LeanPcs.Commitment) (st : Statement) (w0 w1 wOod t0 t1 tOod x c sum nU nV : E)
     (h3 : (!supported logRows || w0.c2 != 0 || t0.c2 != 0) = false) :
     reduceWith π index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV] logRows =
       (fun o ↦ o.bind fun ch ↦ (claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV).map
@@ -131,7 +134,7 @@ theorem rootHalves_c2 {r : Bytes} (h : r.length = 40) : (rootHalves r).1.c2 = 0 
   · cases this
 
 /-- **The verifier refusing an honest-shaped stream refuses its challenges**, runs of the transcript. -/
-theorem always_recorded_verifyWith (index : LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true)
+theorem always_recorded_verifyWith (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true)
     {wR tR : Bytes} (hw : wR.length = 40) (ht : tR.length = 40) (wOod tOod x c sum nU nV : E) :
     Always (recorded (verifyWith Rpm.queryPermutation index st
         [(rootHalves wR).1, (rootHalves wR).2, wOod, (rootHalves tR).1, (rootHalves tR).2, tOod, x, c, sum, nU, nV]
@@ -168,8 +171,9 @@ theorem revealedAt_five (index : Index) (uC vC : Array K) (s : E) :
 /-- **What `stageS` leaves**: `s`'s run, after the chain's state; at a stop, the verifier's challenges, runs of the
 transcript, refused on the stream. -/
 theorem alwaysR_stageS {ε : Type} (err : Fail → ε) (index : Index) (hl : index.circuit.logRows = logRows)
-    {st : Statement} (hwf : st.wellFormed = true) (cells : Array K) (padding : List K) (icom wcom : LeanPcs.Commitment)
-    (dα : Digest320) (tcom : LeanPcs.Commitment) :
+    {st : Statement} (hwf : st.wellFormed = true) (cells : Array K) (padding : List K) (icom wcom :
+      Spec.LeanPcs.Commitment)
+    (dα : Digest320) (tcom : Spec.LeanPcs.Commitment) :
     AlwaysR (stageS Rpm.queryPermutation err index st cells padding icom wcom ⟨stateOf dα, []⟩ tcom) fun r T ↦
       ∃ ds, KRun T (stateOf dα ++ pend (sentOf tcom)) ds ∧ ∀ e, r = .error e →
         ∃ x c sum nU nV, revAt index cells padding (chalOf ds) = [x, c, sum, nU, nV] ∧ ∃ ch,
@@ -199,9 +203,9 @@ theorem alwaysR_stageS {ε : Type} (err : Fail → ε) (index : Index) (hl : ind
 /-! ## The honest prover's degenerate stops -/
 
 /-- A hit of the honest chain. -/
-def Hit (T : PermutationTranscript) : Prop := HitA T ∨ HitV T
+def Hit (T : LeanPcs.PermutationTranscript) : Prop := HitA T ∨ HitV T
 
-theorem Hit.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') : Hit T → Hit T'
+theorem Hit.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') : Hit T → Hit T'
   | .inl hA => .inl (hA.mono h)
   | .inr hV => .inr (hV.mono h)
 
@@ -240,14 +244,15 @@ theorem tdAt_some (hW : wiringCheck = true) {choice : Security.Membership.Comple
   simp
 
 /-- What a stop of the honest prover leaves, for `alwaysR_proveOf`. -/
-def StopHit {α : Type} (r : Except IOut α) (T : PermutationTranscript) : Prop :=
+def StopHit {α : Type} (r : Except IOut α) (T : LeanPcs.PermutationTranscript) : Prop :=
   ∀ e, r = .error e → e.fail = some .tData ∨ e.fail = some .verify → Hit T
 
-theorem StopHit.up {α : Type} {r : Except IOut α} {T T' : PermutationTranscript} (h : ∀ x ∈ T', x ∈ T)
+theorem StopHit.up {α : Type} {r : Except IOut α} {T T' : LeanPcs.PermutationTranscript} (h : ∀ x ∈ T', x ∈ T)
     (hs : StopHit r T') : StopHit r T :=
   fun e he hf ↦ (hs e he hf).mono h
 
-theorem StopHit.cast {α β : Type} {e : IOut} {T : PermutationTranscript} (h : StopHit (.error e : Except IOut α) T) :
+theorem StopHit.cast {α β : Type} {e : IOut} {T : LeanPcs.PermutationTranscript} (h : StopHit (.error e : Except IOut α)
+    T) :
     StopHit (.error e : Except IOut β) T :=
   fun e' he' hf ↦ by cases he'; exact h e rfl hf
 
@@ -321,7 +326,7 @@ theorem always_recorded_of {α : Type} {c : Rpm.Comp α} {P : α → Prop} (h : 
   rw [← PcsUse.fst_recorded c] at h
   exact PcsUse.always_of_map h
 
-theorem always_recorded_checkTWith (index : LeanPcs.Commitment) (att : Security.Frame.Attempt) :
+theorem always_recorded_checkTWith (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt) :
     Always (recorded (checkTWith Rpm.queryPermutation index att)) fun p ↦
       ∀ ch, p.1.1 = some ch → ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ chalOf d = ch.1 := by
   unfold checkTWith
@@ -348,7 +353,8 @@ theorem always_recorded_checkTWith (index : LeanPcs.Commitment) (att : Security.
     cases h
 
 /-- **The frame check's degenerate `α` is a hit.** -/
-theorem alwaysR_frameS (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof : Proof) :
+theorem alwaysR_frameS (index : Spec.LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof :
+    Proof) :
     AlwaysR (frameS index choice proof) fun r T ↦ (mergeE r).fail = none ∧
       ∀ ch, (mergeE r).chals = some ch → ch.1 ∈ alphaBad → HitA T := by
   unfold frameS
@@ -373,7 +379,7 @@ theorem alwaysR_of_always {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P : Excep
   rw [← PcsUse.fst_recorded x.run] at h
   exact PcsUse.always_of_map h
 
-theorem alwaysR_and {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → PermutationTranscript → Prop}
+theorem alwaysR_and {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → LeanPcs.PermutationTranscript → Prop}
     (h1 : AlwaysR x P) (h2 : AlwaysR x Q) : AlwaysR x fun r T ↦ P r T ∧ Q r T :=
   always_and h1 h2
 

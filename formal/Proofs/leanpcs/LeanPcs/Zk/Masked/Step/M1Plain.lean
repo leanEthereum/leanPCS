@@ -15,10 +15,12 @@ of the bound of the tables' step (`EverBadLe`).
 
 The log is written and never read: a run over `quietBase`, its log forgotten, is the run over
 `plainBase` (`plain_run`), so the two runs of a strategy give its history one law
-(`Rpm.Free.map_transcript_runTrace`).
+(`Security.Rpm.Free.map_transcript_runTrace`).
 -/
 
 @[expose] public section
+
+open Security
 
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
@@ -27,8 +29,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

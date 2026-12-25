@@ -17,7 +17,7 @@ every trace's `q_flock` (`linInit_of_rows`): on each block, row `s`'s `A₀` and
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-- **`QflockSize`** holds. -/
 theorem qflockSize : QflockSize := fun trace _ ↦ qflockOf_size trace

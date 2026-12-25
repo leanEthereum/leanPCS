@@ -24,7 +24,7 @@ never unfolded.
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 
 /-- **Where the honest run stops.** -/
 inductive Fail where
@@ -43,8 +43,9 @@ def someOrS {α : Type} (x : m (Option α)) (e : ε) : ExceptT ε m α := do
   pure a
 
 /-- **A commitment, or a stop.** -/
-def commitS (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : ExceptT ε m (LeanPcs.Prover.Committed shape) :=
-  someOrS (LeanPcs.Prover.commit pcs shape words) (err .commit)
+def commitS (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : ExceptT ε m (Spec.LeanPcs.Prover.Committed
+    shape) :=
+  someOrS (Spec.LeanPcs.Prover.commit pcs shape words) (err .commit)
 
 /-- `C2`'s words as a vector of its shape. -/
 def c2Vector (shape : Shape) (c2 : C2Data) : Vector K (2 ^ (c2Shape shape c2).n) :=
@@ -52,18 +53,18 @@ def c2Vector (shape : Shape) (c2 : C2Data) : Vector K (2 ^ (c2Shape shape c2).n)
 
 /-- **The writer to the bus's draw** (`front`'s first steps): the row counts, `C1`'s root and out-of-domain answer,
 the wide draw of four. -/
-def frontA (trace : Trace) (c1 : LeanPcs.Commitment) : WriterM m (List E) := do
+def frontA (trace : Trace) (c1 : Spec.LeanPcs.Commitment) : WriterM m (List E) := do
   for rows in trace.shape.tableRows do sendInteger rows 4
-  sendRoot (LeanPcs.digestBytes c1.root)
+  sendRoot (Spec.LeanPcs.digestBytes c1.root)
   send c1.oodValue
   sampleWideW fs 4
 
 /-- **The writer before `C2`'s commitment**: the row counts, `C1`'s root and out-of-domain answer, the bus's wide
 draw, Flock's prover, `C2`'s data; `C2`'s data, `α` and `β`, or `none`. -/
-def front (shape : Shape) (program : KeccakVm.Program) (trace : Trace) (z : Array K) (c1 : LeanPcs.Commitment) :
+def front (shape : Shape) (program : KeccakVm.Program) (trace : Trace) (z : Array K) (c1 : Spec.LeanPcs.Commitment) :
     WriterM m (Option (C2Data × List E × E)) := do
   for rows in trace.shape.tableRows do sendInteger rows 4
-  sendRoot (LeanPcs.digestBytes c1.root)
+  sendRoot (Spec.LeanPcs.digestBytes c1.root)
   send c1.oodValue
   let bus ← sampleWideW fs 4
   let alphas := busSquares (bus.getD 0 0) 4
@@ -76,8 +77,8 @@ def front (shape : Shape) (program : KeccakVm.Program) (trace : Trace) (z : Arra
 late draw, the verifier's combined claims on the stream so far, the batching sumcheck; the claims' commitments in
 order and the batch's point, or `none`. -/
 def back (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
-    (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) : WriterM m (Option (List Commitment × List E)) := do
-  sendRoot (LeanPcs.digestBytes c2com.root)
+    (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) : WriterM m (Option (List Commitment × List E)) := do
+  sendRoot (Spec.LeanPcs.digestBytes c2com.root)
   send c2com.oodValue
   let pointDraw ← sampleWideW fs 5
   sendAll (valuesAt trace c1w fw c2 alphas beta (pointDraw.getD 0 0))
@@ -91,14 +92,15 @@ def back (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Ar
   pure (some (out.combined.map (·.1), point))
 
 /-- **One commitment's opening** at the batch's point. -/
-def openOf {s1 s2 s3 : LeanPcs.Shape} (c1 : LeanPcs.Prover.Committed s1) (c2 : LeanPcs.Prover.Committed s2)
-    (f : LeanPcs.Prover.Committed s3) (point : List E) : Commitment → m (Option (Bytes × Bytes))
+def openOf {s1 s2 s3 : Spec.LeanPcs.Shape} (c1 : Spec.LeanPcs.Prover.Committed s1) (c2 : Spec.LeanPcs.Prover.Committed
+    s2)
+    (f : Spec.LeanPcs.Prover.Committed s3) (point : List E) : Commitment → m (Option (Bytes × Bytes))
   | .c1 => openingWith pcs c1 point
   | .c2 => openingWith pcs c2 point
   | .setup => openingWith pcs f point
 
 /-- **The seed**: the contract's IV of the setup commitment, then the seed of it and the public input. -/
-def seedOf (shape : Shape) (programIv publicInput : Bytes) (f : LeanPcs.Commitment) : m Bytes := do
+def seedOf (shape : Shape) (programIv publicInput : Bytes) (f : Spec.LeanPcs.Commitment) : m Bytes := do
   let iv ← contractIvWith fs shape programIv f
   seedWith fs name iv publicInput
 

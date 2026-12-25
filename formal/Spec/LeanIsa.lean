@@ -21,7 +21,7 @@ checks a relation on the words it reads, so all nondeterminism is the choice of 
 
 namespace Spec.LeanIsa
 
-open Spec.Field
+open Spec.Field Spec.Keccak
 
 /-- The six instructions, in bus-code order. -/
 inductive Opcode
@@ -58,11 +58,11 @@ def maxLogBytecode : Nat := 30
 
 end Spec.LeanIsa
 
-namespace LeanPcs.Semantics
+namespace Spec.LeanIsa
 
-open Spec.Field
+open Spec.Field Spec.Keccak
 
-attribute [local instance] LeanPcs.decEqFinFunction
+attribute [local instance] Spec.Keccak.decEqFinFunction
 
 /-! ## Memory -/
 
@@ -202,14 +202,14 @@ def stateOfCells (cells : Fin 13 → E) (odd : Bool) : KeccakState :=
 /-- The thirteen cells holding a state in the layout `odd`, a limb holding no lane zero. -/
 def cellsOfState (s : KeccakState) (odd : Bool) (c : Fin 13) : E :=
   let limb := fun (l : Option Nat) ↦ match l with
-    | some l => K.ofLane (Keccak.lane s l)
+    | some l => K.ofLane (F1600.lane s l)
     | none => 0
   E.ofLimbs (limb (cellLanes odd c).1) (limb (cellLanes odd c).2) 0
 
 /-- The value an output carries: its first `20` bytes, lanes `0` and `1` and lane `2`'s low `32`
 bits. -/
 def outputValue (output : KeccakState) : List UInt8 :=
-  ((List.range 3).flatMap fun l ↦ Protocol.KeccakHash.wordBytes (Keccak.lane output l)).take
+  ((List.range 3).flatMap fun l ↦ wordBytes (F1600.lane output l)).take
     keccakValueBytes
 
 /-- The offset of cell `c`: `o_m₀, …, o_m₃`, then `g^k · o_tail` for the message cell
@@ -242,7 +242,7 @@ def keccakInput (f : KeccakFlags) (cells : Fin 17 → E) : Option KeccakState :=
   let s := stateOfCells (fun c ↦ cells (c.castLE (by decide))) f.odd
   let slot (k : Fin 4) : E := cells (Fin.natAdd 13 k)
   if f.val then
-    let lane := Keccak.lane s
+    let lane := F1600.lane s
     let w (k : Fin 4) (i : Fin 2) : UInt64 := ((slot k).limb i.castSucc).lane
     guard (lane 5 >>> 16 = 0 ∧ lane 6 = 0 ∧ lane 7 = 0 ∧ lane 8 = 0 ∧ lane 9 = 0 ∧
       lane 10 &&& 0xFFFF = 0)
@@ -364,11 +364,11 @@ noncomputable def run {κ : Nat} (program : LeanIsaProgram) (memory : MemoryImag
   | n + 1, r =>
     if r = Registers.final program then none else step program memory r >>= run program memory n
 
-end LeanPcs.Semantics
+end Spec.LeanIsa
 
-namespace LeanPcs.Arithmetization
+namespace Spec.LeanIsa
 
-open Spec.Field Spec.LeanIsa LeanPcs.Semantics
+open Spec.Field Spec.Keccak
 
 /-! ## The bytecode encoding (specification §8.1) -/
 
@@ -407,11 +407,11 @@ def instructionSlots (i : LeanIsaInstruction) : Vector K 16 :=
   let e := busEntry i
   #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12]]
 
-end LeanPcs.Arithmetization
+end Spec.LeanIsa
 
-namespace LeanPcs
+namespace Spec.LeanIsa
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Arithmetization LeanPcs.Protocol
+open Spec.Field Spec.Keccak
 
 /-- The bytecode the verifier reads: the sixteen slots of every instruction (`instructionSlots`),
 slot by slot: word `i + 2^logSize · s` is slot `s` of instruction `i`. -/
@@ -419,11 +419,11 @@ def bytecodeWords (program : LeanIsaProgram) : List K :=
   (List.finRange 16).flatMap fun s ↦
     (List.finRange (2 ^ program.logSize)).map fun i ↦ (instructionSlots (program.instructions i))[s]
 
-end LeanPcs
+end Spec.LeanIsa
 
-namespace LeanPcs.Guest.Data
+namespace Spec.LeanIsa.Guest
 
-open Spec.Field Spec.LeanIsa LeanPcs.Semantics
+open Spec.Field Spec.Keccak
 
 /-! ## Writing instructions
 
@@ -432,6 +432,6 @@ Instructions are written with the ISA's constructors and `a i`, the operand `g^i
 
 def a (i : Nat) : K := addressOfIndex i
 
-end LeanPcs.Guest.Data
+end Spec.LeanIsa.Guest
 
 end

@@ -29,7 +29,7 @@ the slice rows' `χ + ι`, never a push; so `s32_keccakF`: on the bits of a stat
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile LeanPcs.Field
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile LeanPcs.Field
 
 /-! ## The formulas of S32's rows -/
 

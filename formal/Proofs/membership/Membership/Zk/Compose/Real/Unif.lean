@@ -21,15 +21,18 @@ reported opening, `zkProveStopH_some`, and none where it is none, `zkProveStopH_
 
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
+  Spec.Field Spec.LeanIsa LeanPcs.Field
+open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
 open LeanPcs.Zk (chain)
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
@@ -62,7 +65,8 @@ def prefixG (cells : Array K) : m (Option (Prover.Committed ⟨index.vars, Spec.
 /-- `claimsWith` at an index. -/
 def claimsG (statement : Statement) (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
     m (List E × Option (Commitments × Claims)) := do
-  let (s, _) ← (chain.absorbAll [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2,
+  let (s, _) ← (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tCom.root)).1, (rootHalves
+    (Spec.LeanPcs.digestBytes tCom.root)).2,
     tCom.oodValue]).sampleWith π
   let revealed := revealedAt index cols.uC cols.vC s
   let r ← verifyWith π indexCom statement (streamOf wCom tCom revealed) index.circuit.logRows
@@ -230,17 +234,19 @@ theorem indexComOfG_some (index : Index) (ic : Prover.Committed ⟨index.vars, S
 theorem alphaWith_run (p : KeccakState → KeccakState) (st : Statement) (c wCom : Commitment) :
     (alphaWith (m := Id) p st c wCom).run =
       (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label c st)).run.absorbAll
-        [(rootHalves (digestBytes wCom.root)).1,
-        (rootHalves (digestBytes wCom.root)).2, wCom.oodValue])).run := rfl
+        [(rootHalves (Spec.LeanPcs.digestBytes wCom.root)).1,
+        (rootHalves (Spec.LeanPcs.digestBytes wCom.root)).2, wCom.oodValue])).run := rfl
 
 theorem claimsG_run (p : KeccakState → KeccakState) (index : Index) (st : Statement) (indexCom wCom tCom : Commitment)
     (chain : Chain) (cols : Columns) :
     (claimsG (m := Id) p index st indexCom wCom tCom chain cols).run =
       (revealedAt index cols.uC cols.vC (Chain.sampleWith (m := Id) p (chain.absorbAll
-          [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2, tCom.oodValue])).run.1,
+          [(rootHalves (Spec.LeanPcs.digestBytes tCom.root)).1, (rootHalves (Spec.LeanPcs.digestBytes tCom.root)).2,
+            tCom.oodValue])).run.1,
         (verifyWith (m := Id) p indexCom st (streamOf wCom tCom (revealedAt index cols.uC cols.vC
-          (Chain.sampleWith (m := Id) p (chain.absorbAll [(rootHalves (digestBytes tCom.root)).1,
-            (rootHalves (digestBytes tCom.root)).2, tCom.oodValue])).run.1)) index.circuit.logRows).run) := rfl
+          (Chain.sampleWith (m := Id) p (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tCom.root)).1,
+            (rootHalves (Spec.LeanPcs.digestBytes tCom.root)).2, tCom.oodValue])).run.1)) index.circuit.logRows).run) :=
+              rfl
 
 theorem unifWTbl_eq (σ : Equiv.Perm KeccakState) (data : Array K) :
     unifWTbl σ data = (fun masks : Vector K (2 ^ (wDataVars + 2)) ↦ wTable (wDataVars + 2) data
@@ -345,7 +351,7 @@ theorem claimsAt_layoutPoints {words : List K} {α s t r x c sum nU nV : E} {cl 
     rfl
 
 /-- No reported out-of-domain point: its coordinates are outside `K`. -/
-theorem oodAll_of_oodBad (p : KeccakState → KeccakState) {shape : LeanPcs.Shape} (c : Committed shape)
+theorem oodAll_of_oodBad (p : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} (c : Committed shape)
     (hb : (oodBad (m := Id) p c).run = false) :
     (oodPointWith (M := Id) p shape c.commitment.root).all (fun x ↦ !inK x) = true := by
   revert hb
@@ -381,7 +387,7 @@ theorem zkProveStopH_some {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed �
   have hb' : (!wHides q || match (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (ZkLayout.point q)) proof :
       Option (List E)) with
     | none => true
-    | some folds => !((folds.take Spec.Whir.initialFold).all fun x ↦ !inK x)) = false := hb
+    | some folds => !((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x)) = false := hb
   cases hf : (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (ZkLayout.point q)) proof : Option (List E)) with
   | none =>
     rw [hf] at hb'
@@ -409,7 +415,7 @@ theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → Kec
     (htp : @ZkLayout.point tZkLayout tDataVars (tPointOf cl.copy.point) = toPoint (wDataVars + 4) cl.copy.point) :
     RelTriple
       (openingsHFG (m := ProbComp) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) ic wC tC cm cl
-        (digestBytes wC.commitment.root ++ digestBytes tC.commitment.root ++
+        (Spec.LeanPcs.digestBytes wC.commitment.root ++ Spec.LeanPcs.digestBytes tC.commitment.root ++
           ([wC.commitment.oodValue, tC.commitment.oodValue] ++ revealed).flatMap elementBytes))
       (pure (some (proofOfAllG index (some ic) (some data) wC.commitment tC.commitment revealed (some (cm, cl))
         (@zkProveStopH wZkLayout Id _ h p _ _ wC (wPointOf cl.witness.point) grindTries).run

@@ -30,9 +30,10 @@ namespace Pi1.Ids
 open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset LeanPcs.Field
 
 /-- **A claim holds of words**: as many variables as the point's coordinates, and their multilinear extension
-(`multilinearEval`, word `t` at the bits of `t`, bit `0` first) at the point is the value (`LeanPcs.PcsClaim.Holds`). -/
+(`multilinearEval`, word `t` at the bits of `t`, bit `0` first) at the point is the value
+(`Spec.LeanPcs.PcsClaim.Holds`). -/
 def HoldsW (w : Pi1.Sound.Chain.Words) (pt : List E) (v : E) : Prop :=
-  w.1 = pt.length ∧ LeanPcs.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) pt = v
+  w.1 = pt.length ∧ Spec.Verifier.multilinearEval (w.2.toList.map ofK) pt = v
 
 /-- The words of a commitment: `C1`'s, `C2`'s, the setup's. -/
 noncomputable def wordsFor (D : Dep) (w1 w2 : Pi1.Sound.Chain.Words) : Commitment → Pi1.Sound.Chain.Words
@@ -54,7 +55,7 @@ structure FinalBridges (D : Dep) : Prop where
   slotsShort : SlotsShort D
   stackFold : ∀ (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E), w.1 ≤ V → r.length = V →
     foldAll (stE (stk w) w.1) r 0 = extOf w.1 V r *
-        LeanPcs.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1)
+        Spec.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1)
   layoutVars : ∀ c, (layoutOf D.shape c).vars ≤ batchV D.shape
 
 /-- **The combined claims**, every commitment having relations. -/

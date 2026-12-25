@@ -24,10 +24,10 @@ sponge over it (`keccak256With_rpm`), the two calls in the random-permutation mo
 world of the Keccak-256 kit (`keccakCalls_eq_real`).
 -/
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile
+open Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -50,6 +50,6 @@ theorem keccakCalls_eq_real : keccakCallsOverRandomPermutation = keccakKit.real 
     rfl
   · rfl
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm
 
 end

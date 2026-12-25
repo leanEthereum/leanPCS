@@ -6,7 +6,7 @@ public import Spec.Frame.H40
 # A leanPCS claim on the wire
 
 `crates/evm_link/src/wire.rs` (`well_formed`, `lean_claim_len`) and `crates/pcs_claim/src/lean_pcs.rs`:
-`version ‖ n ‖ root (40) ‖ ood ‖ point ‖ value`, `90 + 24 n` bytes, its bytes leanPCS's own (`LeanPcs.claimBytes`).
+`version ‖ n ‖ root (40) ‖ ood ‖ point ‖ value`, `90 + 24 n` bytes, its bytes leanPCS's own (`Spec.LeanPcs.claimBytes`).
 -/
 
 @[expose] public section
@@ -15,7 +15,7 @@ namespace Spec.Frame
 
 open Spec.Field
 
-instance : Inhabited LeanPcs.Commitment := ⟨⟨Vector.replicate 5 0, 0⟩⟩
+instance : Inhabited Spec.LeanPcs.Commitment := ⟨⟨Vector.replicate 5 0, 0⟩⟩
 
 /-- The PCS version a claim's first byte names (`wire::VERSION`). -/
 def version : UInt8 := 1
@@ -40,10 +40,10 @@ def wellFormed (claim : Bytes) : Bool :=
       claim.length == claimLen n.toNat
   | _ => false
 
-/-- A claim's bytes: leanPCS's (`LeanPcs.claimBytes`, `lean_pcs::PcsClaim::encode`). -/
-def claimBytes (shape : LeanPcs.Shape) (commitment : LeanPcs.Commitment)
-    (claim : LeanPcs.PcsClaim shape.n) : Bytes :=
-  LeanPcs.claimBytes shape commitment claim
+/-- A claim's bytes: leanPCS's (`Spec.LeanPcs.claimBytes`, `lean_pcs::PcsClaim::encode`). -/
+def claimBytes (shape : Spec.LeanPcs.Shape) (commitment : Spec.LeanPcs.Commitment)
+    (claim : Spec.LeanPcs.PcsClaim shape.n) : Bytes :=
+  Spec.LeanPcs.claimBytes shape commitment claim
 
 end Spec.Frame
 

@@ -8,7 +8,7 @@ import LeanPcs.Protocol.Compile.Rom.Encoding
 import LeanPcs.Protocol.Extraction.Merkle
 import LeanPcs.Protocol.EndToEnd.Complete.TableMath
 import LeanPcs.Protocol.Whir.Complete.Tables
-import LeanPcs.Common.Lanes
+import LeanPcs.Protocol.Rpm.Lanes
 import LeanPcs.Protocol.KeccakHash
 
 /-!
@@ -48,8 +48,9 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Front (stackAt)
 
 variable {μ : ℕ}
@@ -66,12 +67,40 @@ theorem stackAt_eq_multilinearEval (q : Column μ) {z : List E} (hz : z.length =
   congr 1
   simp [Vector.getD, x.isLt]
 
+end LeanPcs
+end
+
+namespace Spec.LeanPcs
+
+@[expose] public section
+
+open _root_.LeanPcs
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.EndToEnd.Front (stackAt)
+variable {μ : ℕ}
+
 /-- **A stack claim at `eq(point, ·)` is the claim on the stack's words.** -/
 theorem PcsClaim.holds_of_stackClaim {n : ℕ} {claim : PcsClaim n} {q : Column n}
     (h : StackClaim.Holds n (eqEval claim.point.toList, claim.value) q) :
     claim.Holds q.values := by
   rw [PcsClaim.Holds, ← stackAt_eq_multilinearEval q (by simp)]
   exact h
+
+end
+end Spec.LeanPcs
+
+@[expose] public section
+namespace LeanPcs
+
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.EndToEnd.Front (stackAt)
+variable {μ : ℕ}
 
 /-- The extension of a stack at a point of the cube is its word there. -/
 theorem stackAt_boolPoint (q : Column μ) (x : Fin (2 ^ μ)) :
@@ -360,7 +389,7 @@ theorem eq_of_elementOfBytes {B B' : Bytes} (hB : B.length = 24) (hB' : B'.lengt
     refine List.ext_getElem (by simp [hB, hB']) fun p h1 h2 ↦ ?_
     have hp : p < 24 := by simpa [hB] using h1
     have := congrArg (fun w ↦ (wordBytes w).getD (p % 8) 0) (hlane (p / 8) (by omega))
-    simp only [RpmVcv.wordBytes_leLane_getD _ _ _ (Nat.mod_lt _ (by norm_num)),
+    simp only [Rpm.wordBytes_leLane_getD _ _ _ (Nat.mod_lt _ (by norm_num)),
       show 8 * (p / 8) + p % 8 = p by omega] at this
     rwa [List.getD_eq_getElem _ _ h1, List.getD_eq_getElem _ _ h2] at this
   exact List.reverse_inj.mp hrev
@@ -368,12 +397,12 @@ theorem eq_of_elementOfBytes {B B' : Bytes} (hB : B.length = 24) (hB' : B'.lengt
 /-- **The coordinate a Keccak-256 digest gives**: the element of its last 24 bytes
 (`oodPointWith`). -/
 def oodCoordinate (digest : Digest256) : E :=
-  elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24))
+  elementOfBytes ((Spec.Keccak.digestBytes digest).drop (32 - 24))
 
 /-- A digest's lanes: its first word, then the words of its bytes after the first eight. -/
 private theorem toList_digest (d : Digest256) :
-    d.toList = Extraction.bytesWord (KeccakHash.digestBytes d) ::
-      Extraction.bytesLanes 3 ((KeccakHash.digestBytes d).drop 8) := by
+    d.toList = Extraction.bytesWord (Spec.Keccak.digestBytes d) ::
+      Extraction.bytesLanes 3 ((Spec.Keccak.digestBytes d).drop 8) := by
   have h := Extraction.MerkleProofs.bytesDigest_digestBytes_append d []
   rw [List.append_nil] at h
   conv_lhs => rw [← h]
@@ -383,10 +412,10 @@ private theorem toList_digest (d : Digest256) :
 /-- **A digest is determined by its coordinate and its first word.** -/
 theorem eq_of_oodCoordinate {d d' : Digest256} (h0 : d[0] = d'[0])
     (h : oodCoordinate d = oodCoordinate d') : d = d' := by
-  have hlen : ∀ d : Digest256, ((KeccakHash.digestBytes d).drop (32 - 24)).length = 24 :=
+  have hlen : ∀ d : Digest256, ((Spec.Keccak.digestBytes d).drop (32 - 24)).length = 24 :=
     fun d ↦ by simp [Extraction.MerkleProofs.length_digestBytes]
   have hdrop := eq_of_elementOfBytes (hlen d) (hlen d') h
-  have hw : ∀ d : Digest256, Extraction.bytesWord (KeccakHash.digestBytes d) = d[0] := by
+  have hw : ∀ d : Digest256, Extraction.bytesWord (Spec.Keccak.digestBytes d) = d[0] := by
     intro d
     have := congrArg (fun l : List UInt64 ↦ l[0]?) (toList_digest d)
     simp only [List.getElem?_cons_zero, Vector.getElem?_toList] at this
@@ -435,7 +464,7 @@ theorem card_coordinateOf_preimage_le (T : Finset E) :
 (`oodPointWith`): `leanPCS-ood`, the version, `n`, the root and `b`, 54 bytes. The root starts at
 byte `13`. -/
 def oodInput (n : ℕ) (root : Digest320) (b : ℕ) : Bytes :=
-  "leanPCS-ood".toUTF8.toList ++ [version.toUInt8, n.toUInt8] ++ digestBytes root ++ [b.toUInt8]
+  "leanPCS-ood".toUTF8.toList ++ [version.toUInt8, n.toUInt8] ++ Spec.LeanPcs.digestBytes root ++ [b.toUInt8]
 
 /-- **The out-of-domain point is the coordinates of the digests of its inputs.** -/
 theorem oodPointWith_eq {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
@@ -507,13 +536,13 @@ private theorem flatMap_wordBytes_inj : ∀ {a b : List UInt64}, a.length = b.le
       flatMap_wordBytes_inj (by simpa using h) h2]
 
 /-- A SHAKE256-320 digest has 40 bytes. -/
-theorem length_digestBytes (d : Digest320) : (digestBytes d).length = 40 := by
+theorem length_digestBytes (d : Digest320) : (Spec.LeanPcs.digestBytes d).length = 40 := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [_, _, _, _, _], _ => rfl
 
 /-- A SHAKE256-320 digest is read back from its bytes. -/
-theorem digestBytes_injective : Function.Injective digestBytes := fun d d' h ↦
+theorem digestBytes_injective : Function.Injective Spec.LeanPcs.digestBytes := fun d d' h ↦
   Vector.toList_inj.mp (flatMap_wordBytes_inj (by simp) h)
 
 /-- An out-of-domain input is 54 bytes. -/

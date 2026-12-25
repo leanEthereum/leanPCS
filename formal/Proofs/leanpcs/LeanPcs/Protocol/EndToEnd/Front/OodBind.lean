@@ -23,7 +23,7 @@ against the cube points (`boolPoint`): what an out-of-domain claim `(eq(z, ·), 
 
 namespace LeanPcs.Protocol.EndToEnd.Front
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier Spec.Verifier.Compile.VerifierProgram
 open CompPoly CMlPolynomialEval
 open scoped ENNReal
 

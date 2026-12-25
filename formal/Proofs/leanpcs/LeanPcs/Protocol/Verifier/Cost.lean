@@ -32,9 +32,12 @@ costs `1` (the sponge permutes once per four absorptions), a challenge `4` (one 
   positions costs more.
 -/
 
+
+open Spec.Verifier
+
 namespace LeanPcs.Protocol.Verifier
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Compile
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.KeccakHash
 open OracleComp OracleSpec
 

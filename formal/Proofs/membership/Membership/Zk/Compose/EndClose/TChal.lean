@@ -23,8 +23,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -69,19 +70,19 @@ theorem prEvent_headBytes_eq (t : Vector UInt8 32) :
 
 /-- **The digest of an answer is its first `32` bytes.** -/
 theorem digestBytes_stateDigest (y : Common.KState320) :
-    KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)) = (headBytes y.1.1).toList := by
+    Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)) = (headBytes y.1.1).toList := by
   set v := state320Equiv.symm y with hv
   have hy : ∀ j (hj : j < 40), y.1.1[j] = (wordBytes (v[j / 8]'(by omega))).getD (j % 8) 0 := by
     intro j hj
     have := state320_fst_fst v j hj
     rwa [hv, state320Equiv.apply_symm_apply] at this
-  have hlist : ∀ i (hi : i < 4), [Keccak.lane v 0, Keccak.lane v 1, Keccak.lane v 2,
-      Keccak.lane v 3][i]'(by simpa using hi) = v[i] := by
+  have hlist : ∀ i (hi : i < 4), [F1600.lane v 0, F1600.lane v 1, F1600.lane v 2,
+      F1600.lane v 3][i]'(by simpa using hi) = v[i] := by
     intro i hi
     interval_cases i <;> simp [lane_eq_getElem]
-  have e0 : KeccakHash.digestBytes (stateDigest v) =
-      lanesBytes [Keccak.lane v 0, Keccak.lane v 1, Keccak.lane v 2, Keccak.lane v 3] := rfl
-  have hl : (KeccakHash.digestBytes (stateDigest v)).length = 32 := KeccakHash.digestBytes_length _
+  have e0 : Spec.Keccak.digestBytes (stateDigest v) =
+      lanesBytes [F1600.lane v 0, F1600.lane v 1, F1600.lane v 2, F1600.lane v 3] := rfl
+  have hl : (Spec.Keccak.digestBytes (stateDigest v)).length = 32 := KeccakHash.digestBytes_length _
   refine List.ext_getElem (by rw [hl]; simp) fun j h1 h2 ↦ ?_
   rw [← List.getD_eq_getElem _ 0 h1, e0, getD_lanesBytes _ _ (by simp at h2 ⊢; omega),
     hlist _ (by simp at h2; omega)]
@@ -90,7 +91,7 @@ theorem digestBytes_stateDigest (y : Common.KState320) :
 
 /-- **The digest of a uniform answer takes a value with probability at most `2^-256`.** -/
 theorem prEvent_stDigest_eq (st : Bytes) :
-    Pr{let y ← $ᵗ Common.KState320}[KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)) = st] ≤
+    Pr{let y ← $ᵗ Common.KState320}[Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)) = st] ≤
       1 / 2 ^ 256 := by
   by_cases h : ∃ t : Vector UInt8 32, t.toList = st
   · obtain ⟨t, rfl⟩ := h
@@ -184,7 +185,7 @@ theorem twoCalls_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (data : Byte
         some m → c (.inl m) = none)
     (Bad : E → Prop) :
     Pr{let w ← runS (keccak256With lazyOps.perm data) σ c}[
-        Bad (elementOfBytes ((KeccakHash.digestBytes w.1.1).drop 8))] ≤
+        Bad (elementOfBytes ((Spec.Keccak.digestBytes w.1.1).drop 8))] ≤
       ((σ.edges.length + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
         Pr{let y ← $ᵗ Common.KState320}[Bad (oodCoord (state320Equiv.symm y))] := by
   set x1 := firstInput data with hx1
@@ -266,13 +267,13 @@ def HFree (σ : RomSim) (c : RomCache) (data : Bytes) : Prop :=
 /-- An event on which two answers give the same first input has the probability of a uniform digest's value. -/
 theorem prEvent_firstInput_le (data : Common.KState320 → Bytes)
     (hdata : ∀ y, rate ≤ (data y).length ∧
-      (data y).take 32 = KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)))
+      (data y).take 32 = Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)))
     (P : Common.KState320 → Prop) (hP : ∀ y y', P y → P y' → firstInput (data y) = firstInput (data y')) :
     Pr{let y ← $ᵗ Common.KState320}[P y] ≤ 1 / 2 ^ 256 := by
   by_cases h : ∃ y₀, P y₀
   · obtain ⟨y₀, hy₀⟩ := h
     refine (prEvent_mono _ _ _ fun y hy ↦ ?_).trans
-      (prEvent_stDigest_eq (KeccakHash.digestBytes (stateDigest (state320Equiv.symm y₀))))
+      (prEvent_stDigest_eq (Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y₀))))
     have e := firstInput_inj (hdata y).1 (hdata y₀).1 (hP y y₀ hy hy₀)
     have e2 := congrArg (List.take 32) e
     rw [List.take_take, List.take_take, show min 32 rate = 32 from rfl, (hdata y).2, (hdata y₀).2] at e2
@@ -283,7 +284,7 @@ theorem prEvent_firstInput_le (data : Common.KState320 → Bytes)
 first input determines the message, and takes each value with probability at most `2^-256`. -/
 theorem prEvent_firstInput_msg_le (σ : RomSim) (data : Common.KState320 → Bytes)
     (hdata : ∀ y, rate ≤ (data y).length ∧
-      (data y).take 32 = KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)))
+      (data y).take 32 = Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)))
     (keys : List HFS.Domain) :
     Pr{let y ← $ᵗ Common.KState320}[∃ k ∈ keys, ∃ m, k = .inl m ∧ ∃ r β,
       Common.chainOf σ.chains (firstInput (data y)) = some (r, β) ∧
@@ -335,7 +336,7 @@ theorem prEvent_tGood_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) {N : Na
       ∀ t, t ≠ simKey σ x → (next y).2 t = c t)
     (data : Common.KState320 → Bytes)
     (hdata : ∀ y, rate ≤ (data y).length ∧
-      (data y).take 32 = KeccakHash.digestBytes (stateDigest (state320Equiv.symm y))) :
+      (data y).take 32 = Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y))) :
     Pr{let y ← $ᵗ Common.KState320}[¬ (y.2 ≠ Common.KState320.zero.2 ∧
         FreshAt (next y).1 (next y).2 (firstInput (data y)) ∧ HFree (next y).1 (next y).2 (data y))] ≤
       1 / 2 ^ 512 + ((3 * N + 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 := by

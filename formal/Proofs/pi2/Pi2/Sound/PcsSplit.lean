@@ -19,7 +19,7 @@ the openings, leanPCS's claims (`claimBytesOf_eq`) of their stacks' variables (`
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
 
 /-- **The claims of a reduction the verifier read off a chain**: `W`'s and `Q`'s roots of `40` bytes, the points of
@@ -71,8 +71,8 @@ def SetupNotExtracted (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
     some (setupWords (instanceAt d st).circuit)
 
 /-- The shapes of `W`'s and `Q`'s commitments are valid at either fold. -/
-theorem valid_fold (fold : Fold) : (⟨foldLogN fold, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid ∧
-    (⟨foldLogN fold + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by
+theorem valid_fold (fold : Fold) : (⟨foldLogN fold, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid ∧
+    (⟨foldLogN fold + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
   cases fold <;> decide
 
 /-- **A leanPCS break is one of the two events.** -/
@@ -95,7 +95,7 @@ theorem pcsBreak_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : 
   obtain ⟨hwr, hqr, hlw, hls, hlq⟩ := verifyCore_facts hn (alg.shaped hd v.st).hLogRow hcore
   have hcl : (instanceAt d v.st).claims v.reduced =
       [claimBytesOf v.reduced.witnessRoot v.reduced.witnessOod v.reduced.witness,
-        claimBytesOf (LeanPcs.digestBytes (instanceAt d v.st).setup.root) (instanceAt d v.st).setup.oodValue
+        claimBytesOf (Spec.LeanPcs.digestBytes (instanceAt d v.st).setup.root) (instanceAt d v.st).setup.oodValue
           v.reduced.setup,
         claimBytesOf v.reduced.quotientRoot v.reduced.quotientOod v.reduced.quotient] := by
     simp [Instance.claims, alg.hCalls d hd v.st]
@@ -117,11 +117,11 @@ theorem pcsBreak_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : 
     rw [hls, hn, hshS]
   have hlQ : v.reduced.quotient.1.length = (quotientShape (instanceAt d v.st).circuit).n := by
     rw [hlq, hn, hshQ]
-  have vW : (⟨(instanceAt d v.st).circuit.witnessShape.n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by
+  have vW : (⟨(instanceAt d v.st).circuit.witnessShape.n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
     rw [hshW]; exact hvW
-  have vS : (⟨(instanceAt d v.st).circuit.setupShape.n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by
+  have vS : (⟨(instanceAt d v.st).circuit.setupShape.n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
     rw [hshS]; exact hvW
-  have vQ : (⟨(quotientShape (instanceAt d v.st).circuit).n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by
+  have vQ : (⟨(quotientShape (instanceAt d v.st).circuit).n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
     rw [hshQ]; exact hvQ
   obtain ⟨W, hW, hhW⟩ := extracted_of hwr v.reduced.witnessOod hlW vW (hext _ (by rw [hcl]; simp))
   obtain ⟨S, hS, hhS⟩ :=

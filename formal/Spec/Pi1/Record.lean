@@ -20,7 +20,7 @@ read of the stream is a node at its byte offset, every challenge a node of the K
 
 namespace Spec.Pi1
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- **A recorded value** (`record::Node`); operands are indices of earlier nodes. -/
 inductive Node where
@@ -165,8 +165,8 @@ def wordNat (bytes : Bytes) : Nat := Spec.beNat bytes
 /-- **The claims' words** (`contract::calls`): each opening's root (`C1`, `C2`: the stream's words at the root's
 offset and 32 bytes on; the setup's: its 40 bytes as two words, the last 8 bytes then zeros), out-of-domain answer
 (a node, or the setup's as a constant word), point and value. -/
-def callWords (setup : LeanPcs.Commitment) (roots : List Nat) (reduced : Reduced Nat) : List (List Word) :=
-  let f := LeanPcs.digestBytes setup.root
+def callWords (setup : Spec.LeanPcs.Commitment) (roots : List Nat) (reduced : Reduced Nat) : List (List Word) :=
+  let f := Spec.LeanPcs.digestBytes setup.root
   let fRoot := [Word.const (wordNat (f.take 32)), .const (wordNat (f.drop 32 ++ List.replicate 24 0))]
   reduced.openings.map fun (commitment, point, value) ↦
     let (root, ood) := match commitment with
@@ -177,7 +177,7 @@ def callWords (setup : LeanPcs.Commitment) (roots : List Nat) (reduced : Reduced
 
 /-- **π1-rec4's verifier recorded** (`record_verifier_with`) at a shape, for a contract binding the setup commitment
 `setup` (the graph's nodes do not depend on it; its claims' constant words do). -/
-def record (shape : Shape) (setup : LeanPcs.Commitment) : Graph :=
+def record (shape : Shape) (setup : Spec.LeanPcs.Commitment) : Graph :=
   let run : RecordM (Reduced Nat) := do
     let seed ← Record.node .seed
     modify fun r ↦ { r with state := seed }

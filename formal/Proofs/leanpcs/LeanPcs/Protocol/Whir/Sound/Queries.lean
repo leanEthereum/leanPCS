@@ -14,7 +14,7 @@ namespace LeanPcs.Protocol.Whir.Sound
 # Uniformity of the query positions
 
 `sample_queries(transcript, 2^depth, t)` (`crates/verifier/src/whir.rs`,
-`LeanPcs.Protocol.Verifier.sampleQueries`) draws samples `c ∈ E` and reads `int(c)` (`eToNat`,
+`Spec.Verifier.sampleQueries`) draws samples `c ∈ E` and reads `int(c)` (`eToNat`,
 the three limbs as one 192-bit integer); the chunks
 `(int(c) >> (k·depth)) mod 2^depth`, `k < min(192/depth, remaining)`, are the positions, a chunk
 possibly straddling two limbs.
@@ -28,8 +28,8 @@ possibly straddling two limbs.
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram Finset LeanPcs.Field
-  LeanPcs.Protocol.Whir
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier Spec.Verifier.Compile.VerifierProgram
+  Finset LeanPcs.Field
 
 /-! ### `int(e)` is uniform on `[0, 2^192)` -/
 

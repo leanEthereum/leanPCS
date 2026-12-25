@@ -10,7 +10,7 @@ public import LeanPcs.Sound.PcsExtractor
 /-!
 # π2's claims as leanPCS's
 
-π2's contract encodes its claims (`Spec.Pi2.claimBytesOf`) as leanPCS's claim bytes (`LeanPcs.claimBytes`) on the
+π2's contract encodes its claims (`Spec.Pi2.claimBytesOf`) as leanPCS's claim bytes (`Spec.LeanPcs.claimBytes`) on the
 commitment of the root's `40` bytes (`claimBytesOf_eq`); the claims π2's verifier returns have the points of their
 stacks' variables (`valuesReduced_lengths`, `blockTail_lengths`), so a declared claim extracted by leanPCS's extractor
 holds of words of its stack (`extracted_of`).
@@ -20,23 +20,24 @@ holds of words of its stack (`extracted_of`).
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup deployments instanceAt)
 
 /-- **π2's claim bytes are leanPCS's**, on the commitment of the root's `40` bytes. -/
 theorem claimBytesOf_eq {root : Bytes} (hr : root.length = 40) (ood : E) (c : Spec.Pi2.Claim) :
-    claimBytesOf root ood c = LeanPcs.claimBytes ⟨c.1.length, Spec.Frame.logInvRate⟩
-      ⟨LeanPcs.digestOfBytes root, ood⟩ ⟨⟨c.1.toArray, by simp⟩, c.2⟩ := by
+    claimBytesOf root ood c = Spec.LeanPcs.claimBytes ⟨c.1.length, Spec.Frame.logInvRate⟩
+      ⟨Spec.LeanPcs.digestOfBytes root, ood⟩ ⟨⟨c.1.toArray, by simp⟩, c.2⟩ := by
   obtain ⟨pt, v⟩ := c
-  simp only [claimBytesOf, LeanPcs.claimBytes, LeanPcs.Commitment.bytes, Base.Evm.digestBytes_digestOfBytes hr,
+  simp only [claimBytesOf, Spec.LeanPcs.claimBytes, Spec.LeanPcs.Commitment.bytes, Base.Evm.digestBytes_digestOfBytes
+    hr,
     List.append_assoc]
   rfl
 
 /-- **A claim's bytes extracted**, its point of a valid stack's variables: words of the stack of which it holds. -/
 theorem extracted_of {root : Bytes} (hr : root.length = 40) (ood : E) {c : Spec.Pi2.Claim} {n : Nat}
-    (hn : c.1.length = n) (hv : (⟨n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid) {log : Rpm.Log}
+    (hn : c.1.length = n) (hv : (⟨n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) {log : Security.Rpm.Log}
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimBytesOf root ood c)) :
-    ∃ words, LeanPcs.pcsExtractor ⟨n, Spec.Frame.logInvRate⟩ ⟨LeanPcs.digestOfBytes root, ood⟩ log = some words ∧
+    ∃ words, LeanPcs.pcsExtractor ⟨n, Spec.Frame.logInvRate⟩ ⟨Spec.LeanPcs.digestOfBytes root, ood⟩ log = some words ∧
       Holds words c := by
   obtain ⟨pt, v⟩ := c
   simp only at hn

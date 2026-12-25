@@ -16,14 +16,16 @@ degenerate `α` (`HitA`).
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier
 open PcsUse (Always)
 open Security.Frame (recorded)
 open Security.Recursion
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
@@ -49,7 +51,7 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m K
 /-- **`t` drawn and the block fold's stage**: the state hashed with `Q`'s commitment, then with `P`'s coefficients
 (`x`), then with the half row; the stream then holds them. -/
 theorem runC_tailQ_block (inst : Instance) (hf : inst.spec.fold = .block) (w : Array K) (claim reads : Bytes)
-    (alpha gamma : E) (qc : LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
+    (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
     (hd : c.cursor = c.data.length) :
     (Option.map fun p : Unit × Chan ↦ p.2.data) <$> runC (tailQ π inst w claim reads alpha gamma qc) c = (do
       let st3 ← Spec.keccak256With π (c.state ++ comBytes qc)
@@ -79,7 +81,7 @@ end Draws
 
 /-- **The block fold's tail, recorded**: the stream the channel then holds, off two runs. -/
 theorem always_recorded_tailQ_block (inst : Instance) (hf : inst.spec.fold = .block) (w : Array K)
-    (claim reads : Bytes) (alpha gamma : E) (qc : LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
+    (claim reads : Bytes) (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
     (hd : c.cursor = c.data.length) :
     Always (recorded (runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
       ∀ r, p.1 = some r → ∃ d3 d4, KRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧

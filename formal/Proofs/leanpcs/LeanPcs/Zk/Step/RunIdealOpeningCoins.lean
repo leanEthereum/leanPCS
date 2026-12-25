@@ -29,12 +29,15 @@ script of an opening, the challenges of level `0` are six uniform fold challenge
 
 @[expose] public section
 
+open Security Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (Script stackWordFast)
-open LeanPcs.Prover
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
+open Spec.Prover (Script stackWordFast)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -522,10 +525,10 @@ theorem noZero_sumcheck (count : Nat) : ∀ (equalities : List (Option E)) (clai
 
 /-- The fold rounds open nothing. -/
 theorem noZero_foldRounds (bits : Nat) : ∀ (rounds : Nat) (claim : E),
-    NoZero (LeanPcs.foldRounds bits rounds claim)
+    NoZero (Spec.LeanPcs.foldRounds bits rounds claim)
   | 0, _ => trivial
   | rounds + 1, claim => by
-    unfold LeanPcs.foldRounds
+    unfold Spec.LeanPcs.foldRounds
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
     exact NoZero.bind (noZero_roundPoly _ _ _) fun _ ↦
       NoZero.bind (noZero_grindProofOfWork _) fun _ ↦ NoZero.bind (fun _ ↦ trivial) fun _ ↦
@@ -534,10 +537,10 @@ theorem noZero_foldRounds (bits : Nat) : ∀ (rounds : Nat) (claim : E),
 /-- **The levels after the first never open the committed matrix `0`.** -/
 theorem noZero_whirLevels (logN lf : Nat) (basis : List E → E) :
     ∀ (levels : List Level) (index : Nat) (s : WhirState), index ≠ 0 →
-      NoZero (LeanPcs.whirLevels logN lf basis index levels s)
+      NoZero (Spec.LeanPcs.whirLevels logN lf basis index levels s)
   | [], _, _, _ => trivial
   | ⟨level, bits⟩ :: rest, index, s, hi => by
-    unfold LeanPcs.whirLevels
+    unfold Spec.LeanPcs.whirLevels
     simp only [VerifierProgram.bind_eq]
     refine NoZero.bind (noZero_foldRounds bits _ _) fun r ↦ ?_
     obtain ⟨αs, claim'⟩ := r
@@ -783,7 +786,7 @@ theorem walkBound_stop_foldRounds_le {B : Type} (Ev : List E → List Nat → Pr
           Pr{let b ← g a}[b]) →
       (∀ (a : Fin k → E) (j : Nat), (List.ofFn a).findIdx? (fun x ↦ inK x) = some j →
         (∃ cs', Ev (cs ++ (List.ofFn a).take (j + 1) ++ cs') qs) → ∀ b ∈ support (g a), b) →
-      walkBound (endValue Ev) φ (stopInK 0 k ((LeanPcs.foldRounds bits k claim).bind G)) hts cs
+      walkBound (endValue Ev) φ (stopInK 0 k ((Spec.LeanPcs.foldRounds bits k claim).bind G)) hts cs
           qs ≤
         Pr{let b ← ($ᵗ (Fin k → E)) >>= g}[b]
   | 0, claim, G, φ, hts, cs, qs, g, h, _ => by
@@ -803,14 +806,14 @@ theorem walkBound_stop_foldRounds_le {B : Type} (Ev : List E → List Nat → Pr
         List.ofFn (Fin.cons c a : Fin (k + 1) → E) = c :: List.ofFn a := fun c a ↦ by
       rw [List.ofFn_succ]
       simp only [Fin.cons_zero, Fin.cons_succ]
-    unfold LeanPcs.foldRounds
+    unfold Spec.LeanPcs.foldRounds
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc]
     rw [stopInK_roundPoly_bind, walkBound_bind]
     refine walkBound_roundPoly_le claim fun m ↦ ?_
     rw [stopInK_grindProofOfWork_bind, walkBound_bind, walkBound_grindProofOfWork,
       prEvent_uniform_finCons]
     show walkBound (endValue Ev) φ (.sample fun c ↦ if inK c then .fail else stopInK 0 k
-      ((LeanPcs.foldRounds bits k (polyEval m c)).bind fun r ↦ G (c :: r.1, r.2))) hts cs qs ≤ _
+      ((Spec.LeanPcs.foldRounds bits k (polyEval m c)).bind fun r ↦ G (c :: r.1, r.2))) hts cs qs ≤ _
     simp only [walkBound]
     rw [prEvent_bind_eq_sum]
     refine Finset.sum_le_sum fun c _ ↦ mul_le_mul' le_rfl ?_
@@ -854,17 +857,17 @@ most as likely as that more challenges make it hold after the fold challenges of
 uniformly, read up to the first in `K`: at the positions of the query sampling if none is, and
 with no position after the first that is. -/
 theorem walkBound_stop_whirLevels_le (Ev : List E → List Nat → Prop) (logN lf : Nat)
-    (basis : List E → E) (level : Spec.Whir.Level) (bits : Nat) (rest : List Level)
+    (basis : List E → E) (level : Spec.Verifier.Whir.Level) (bits : Nat) (rest : List Level)
     (hrest : rest ≠ []) (s : WhirState) (hs : s.alphas = []) (h0 : Nat) (cs : List E) :
     walkBound (endValue Ev) (fun _ _ cs qs ↦ endValue Ev cs qs)
-        (stopInK 0 level.fold (LeanPcs.whirLevels logN lf basis 0 (⟨level, bits⟩ :: rest) s))
+        (stopInK 0 level.fold (Spec.LeanPcs.whirLevels logN lf basis 0 (⟨level, bits⟩ :: rest) s))
         [h0] cs [] ≤
       Pr{let b ← ($ᵗ (Fin level.fold → E)) >>= fun a ↦
           sampleRun (sampleQueries (logN - level.fold + level.logInvRate) level.queries) >>=
             fun r ↦ pure (match (List.ofFn a).findIdx? (fun x ↦ inK x) with
               | none => ∃ cs', Ev (cs ++ List.ofFn a ++ cs') ((r.getD []).map (· % 2 ^ h0))
               | some j => ∃ cs', Ev (cs ++ (List.ofFn a).take (j + 1) ++ cs') [])}[b] := by
-  unfold LeanPcs.whirLevels
+  unfold Spec.LeanPcs.whirLevels
   simp only [VerifierProgram.bind_eq]
   refine walkBound_stop_foldRounds_le Ev bits level.fold s.claim _ _ _ _ _ _
     (fun a final hall ↦ ?_) (fun a j hj hE b hb ↦ ?_)
@@ -903,24 +906,24 @@ theorem walkBound_stop_whirLevels_le (Ev : List E → List Nat → Prop) (logN l
 levels. -/
 theorem verifyWhir_eq_sample (levels : List Level) (n : Nat) (point : List E) (value : E)
     (oodPoint : List E) (oodValue : E) :
-    LeanPcs.verifyWhir levels n point value oodPoint oodValue =
-      .sample fun e ↦ LeanPcs.whirLevels n ((levels.head?.map (·.whir.fold)).getD 0)
+    Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue =
+      .sample fun e ↦ Spec.LeanPcs.whirLevels n ((levels.head?.map (·.whir.fold)).getD 0)
         (fun x ↦ eqEval point x + e * eqEval oodPoint x) 0 levels
         ⟨value + e * oodValue, [], []⟩ := rfl
 
 /-- **An event of the challenges of level `0`, as an event of the challenges and of the positions
 opened in the committed matrix `0`**: the first challenge, the next six and the positions. -/
 def coinsEvent (B : Level0Coins → Prop) (cs : List E) (qs : List Nat) : Prop :=
-  B ⟨cs.headD 0, (cs.drop 1).take Spec.Whir.initialFold, qs⟩
+  B ⟨cs.headD 0, (cs.drop 1).take Spec.Verifier.Whir.initialFold, qs⟩
 
 /-- The event at challenges that start with the batching challenge and the fold challenges of
 the first level. -/
-theorem coinsEvent_append (B : Level0Coins → Prop) (ε : E) (a : Fin Spec.Whir.initialFold → E)
+theorem coinsEvent_append (B : Level0Coins → Prop) (ε : E) (a : Fin Spec.Verifier.Whir.initialFold → E)
     (t : List E) (qs : List Nat) :
     coinsEvent B ([ε] ++ List.ofFn a ++ t) qs = B ⟨ε, List.ofFn a, qs⟩ := by
-  have h : (List.ofFn a ++ t).take Spec.Whir.initialFold = List.ofFn a :=
+  have h : (List.ofFn a ++ t).take Spec.Verifier.Whir.initialFold = List.ofFn a :=
     List.take_left' (by simp)
-  show B ⟨ε, (List.ofFn a ++ t).take Spec.Whir.initialFold, qs⟩ = _
+  show B ⟨ε, (List.ofFn a ++ t).take Spec.Verifier.Whir.initialFold, qs⟩ = _
   rw [h]
 
 /-- **The view of fresh challenges with no fold challenge in `K`** is the challenges. -/

@@ -11,7 +11,7 @@ Pieces of `UnifCoupling`:
 * `toWords_toArray_of_size`: `toWords n A` read back is `A` when `A` has `2^n` words (`W`'s data words,
   `wDataOf`, are the columns' coefficients);
 * `wPoint_eq`: at a witness claim's point (`26` coordinates, `1, 0` at coordinates `19, 20`, as `embedPoint` makes
-  them), `W`'s layout's point of its data point (`LeanPcs.Zk.point ∘ wPointOf`) is the point the deployed prover
+  them), `W`'s layout's point of its data point (`Spec.LeanPcs.Zk.point ∘ wPointOf`) is the point the deployed prover
   opens `W` at (`toPoint 26`);
 * `verifyWith_claimsAt`: the verifier's claims are `claimsAt`'s (so `witnessPoint_eq`, `copyPoint_eq` give their
   points' shapes);
@@ -24,7 +24,7 @@ Pieces of `UnifCoupling`:
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.Membership
 
 /-- **`toWords` read back.** -/
 theorem toWords_toArray_of_size {n : Nat} {A : Array K} (h : A.size = 2 ^ n) : (toWords n A).toArray = A := by
@@ -36,11 +36,12 @@ theorem toWords_toArray_of_size {n : Nat} {A : Array K} (h : A.size = 2 ^ n) : (
 /-- **`W`'s point**: at a point of `26` coordinates with `1, 0` at coordinates `19, 20`, the layout's point of the
 data point is the point. -/
 theorem wPoint_eq {L : List E} (hl : L.length = 26) (h19 : L.getD 19 0 = 1) (h20 : L.getD 20 0 = 0) :
-    LeanPcs.Zk.point (wPointOf L) = toPoint 26 L := by
+    Spec.LeanPcs.Zk.point (wPointOf L) = toPoint 26 L := by
   rw [List.getD_eq_getElem?_getD] at h19 h20
   apply Vector.ext
   intro i hi
-  simp only [LeanPcs.Zk.point, toPoint, wPointOf, Vector.getElem_ofFn, Vector.toArray_ofFn, Array.getD_eq_getD_getElem?,
+  simp only [Spec.LeanPcs.Zk.point, toPoint, wPointOf, Vector.getElem_ofFn, Vector.toArray_ofFn,
+    Array.getD_eq_getD_getElem?,
     Array.getElem?_ofFn, List.getD_eq_getElem?_getD]
   have hi' : i < 26 := by simpa [wDataVars, logRows] using hi
   interval_cases i <;> simp_all [wDataVars, logRows]

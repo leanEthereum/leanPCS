@@ -18,10 +18,10 @@ public import LeanPcs.Protocol.HashKit
 inverse of `Merkle.digestBytes` (`MerkleProofs.bytesDigest_digestBytes_append`).
 -/
 
-namespace LeanPcs.Extraction
+namespace LeanPcs.Protocol.Extraction
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Verifier Spec.Whir
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open Spec.Verifier Spec.Verifier.Whir
 
 @[expose] public section
 
@@ -37,4 +37,4 @@ def bytesDigest (b : Bytes) : Digest dw := Vector.ofFn fun i : Fin dw ↦ (bytes
 end Tree
 
 end
-end LeanPcs.Extraction
+end LeanPcs.Protocol.Extraction

@@ -14,6 +14,8 @@ front of the simulator's lists, and queries `F` at inputs with an edge only (`Ex
 
 @[expose] public section
 
+open LeanPcs
+
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose

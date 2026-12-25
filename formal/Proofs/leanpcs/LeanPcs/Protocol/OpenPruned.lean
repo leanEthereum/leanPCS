@@ -33,10 +33,12 @@ The pieces of a pruned opening that do not depend on the tree's digests (leanPCS
 
 @[expose] public section
 
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.WhirProver (sibling)
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Facts LeanPcs.Field
+open Spec.Prover (sibling)
 
 /-! ## Bytes read back -/
 

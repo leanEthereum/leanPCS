@@ -27,7 +27,7 @@ import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 
 namespace LeanPcs.Protocol.KeccakGkr
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Finset
+open Spec.Field Spec.LeanIsa Spec.Verifier Finset
 
 @[expose] public section
 

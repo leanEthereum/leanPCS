@@ -22,7 +22,7 @@ lengths and injectivity of the byte encodings (`wordBytes_injective`, `digestByt
 
 namespace LeanPcs.Protocol
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Field
+open Spec.Field Spec.Keccak LeanPcs.Semantics LeanPcs.Field
 
 @[expose] public section
 

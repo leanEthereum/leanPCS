@@ -21,7 +21,7 @@ recorded tree with the bus message's root has every call first answered in the o
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
+open OracleComp OracleSpec LeanPcs.Common LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
 open PcsUse.Honest (FComp FQuery evalAt fixedH fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId
   liftId_pure liftId_bind)
@@ -44,9 +44,9 @@ theorem evalAt_congr {g g' : KeccakState → KeccakState} {α : Type} :
       rw [hx, ih.2]
 
 /-- **The tree at `g`** is its run as forward calls at `g`. -/
-theorem evalAt_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word) :
-    evalAt g (LeanPcs.Prover.buildTreeM fwdF height word) =
-      pure (Id.run (LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g x)) height word)) := by
+theorem evalAt_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word : Spec.Prover.Word) :
+    evalAt g (Spec.LeanPcs.Prover.buildTreeM fwdF height word) =
+      pure (Id.run (Spec.LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g x)) height word)) := by
   rw [LeanPcs.Natural.buildTreeM_natural (fun {_} x ↦ evalAt g x) (fun a ↦ evalAt_morphism_pure g a)
     (fun x f ↦ evalAt_bind g x f)]
   have h : (fun x ↦ evalAt g (fwdF x)) = fun x ↦ pure (g x) := funext (evalAt_fwdF g)
@@ -55,22 +55,22 @@ theorem evalAt_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word
     (fun x ↦ (pure (g x) : Id _)) height word).symm
 
 /-- **The tree at two functions agreeing on its calls** is the same tree, with the same calls. -/
-theorem buildTreeM_congr {g g' : KeccakState → KeccakState} {height : ℕ} {word : LeanPcs.Protocol.Compile.Word}
-    (h : ∀ x ∈ ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) height word).run []).2,
+theorem buildTreeM_congr {g g' : KeccakState → KeccakState} {height : ℕ} {word : Spec.Prover.Word}
+    (h : ∀ x ∈ ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) height word).run []).2,
       g' x = g x) :
-    Id.run (LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g' x)) height word) =
-        Id.run (LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g x)) height word) ∧
-      ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g') height word).run []).2 =
-        ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) height word).run []).2 := by
+    Id.run (Spec.LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g' x)) height word) =
+        Id.run (Spec.LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g x)) height word) ∧
+      ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g') height word).run []).2 =
+        ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) height word).run []).2 := by
   rw [buildTreeM_log g height word []] at h
-  have hc := evalAt_congr (g := g) (g' := g') (LeanPcs.Prover.buildTreeM fwdF height word) []
+  have hc := evalAt_congr (g := g) (g' := g') (Spec.LeanPcs.Prover.buildTreeM fwdF height word) []
     fun x hx ↦ h x (List.mem_reverse.mpr hx)
   rw [evalAt_buildTreeM, evalAt_buildTreeM] at hc
   refine ⟨congrArg Prod.fst hc.1, ?_⟩
   rw [buildTreeM_log g height word [], buildTreeM_log g' height word [], hc.2]
 
 /-- **The tree's calls at two functions agreeing on them** are the same. -/
-theorem treeCalls_congr {g g' : KeccakState → KeccakState} {shape : LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
+theorem treeCalls_congr {g g' : KeccakState → KeccakState} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
     (h : ∀ x ∈ treeCalls g shape w, g' x = g x) : treeCalls g' shape w = treeCalls g shape w := by
   unfold treeCalls at h ⊢
   split
@@ -80,12 +80,13 @@ theorem treeCalls_congr {g g' : KeccakState → KeccakState} {shape : LeanPcs.Sh
   · rfl
 
 /-- **A commitment's root at two functions agreeing on its tree's calls** is the same. -/
-theorem root_congr {g g' : KeccakState → KeccakState} {shape : LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    (h : ∀ x ∈ treeCalls g shape w, g' x = g x) {c : LeanPcs.Prover.Committed shape}
-    (hc : Id.run (LeanPcs.Prover.commit (M := Id) g shape w) = some c) :
-    ∃ c', Id.run (LeanPcs.Prover.commit (M := Id) g' shape w) = some c' ∧ c'.commitment.root = c.commitment.root := by
+theorem root_congr {g g' : KeccakState → KeccakState} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
+    (h : ∀ x ∈ treeCalls g shape w, g' x = g x) {c : Spec.LeanPcs.Prover.Committed shape}
+    (hc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g shape w) = some c) :
+    ∃ c', Id.run (Spec.LeanPcs.Prover.commit (M := Id) g' shape w) = some c' ∧ c'.commitment.root = c.commitment.root :=
+      by
   unfold treeCalls at h
-  unfold LeanPcs.Prover.commit at hc ⊢
+  unfold Spec.LeanPcs.Prover.commit at hc ⊢
   split at hc
   next first rest hl =>
     simp only [hl] at h ⊢
@@ -93,8 +94,8 @@ theorem root_congr {g g' : KeccakState → KeccakState} {shape : LeanPcs.Shape} 
     simp only [Id.run_bind] at hc ⊢
     refine ⟨_, rfl, ?_⟩
     rw [← Option.some_injective _ hc]
-    show (Id.run (LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g' x)) _ _)).root =
-      (Id.run (LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g x)) _ _)).root
+    show (Id.run (Spec.LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g' x)) _ _)).root =
+      (Id.run (Spec.LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g x)) _ _)).root
     rw [ht]
   · cases hc
 

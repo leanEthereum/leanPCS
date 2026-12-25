@@ -57,11 +57,11 @@ theorem ev_pad (R : ℕ → K) (l : List SP) (hl : l.length ≤ 16) : ev R (pad 
   · rw [min_eq_right h, max_eq_left h, mul_comm (R j)]
 
 /-- `gen` is `ofK g`. -/
-theorem gen_eq_ofK : gen = ofK g := by decide
+theorem gen_eq_ofK : Spec.Pi1.gen = ofK g := by decide
 
 /-- The coefficient `g^e`. -/
 theorem kc_eq (e : ℕ) : kc e = g ^ e := by
-  show (gen ^ e).c0 = _
+  show (Spec.Pi1.gen ^ e).c0 = _
   have h : ofK g ^ e = ofK (g ^ e) := (map_pow (algebraMap K E) g e).symm
   rw [gen_eq_ofK, h]
   rfl

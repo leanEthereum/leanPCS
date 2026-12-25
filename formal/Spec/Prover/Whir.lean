@@ -6,7 +6,7 @@ public import Spec.Prover.Mle
 /-!
 # The WHIR opening's tables
 
-The tables of the honest prover of WHIR's levels (`LeanPcs.Prover.levelsA`,
+The tables of the honest prover of WHIR's levels (`Spec.LeanPcs.Prover.levelsA`,
 `Spec/Schemes/LeanPcsProver.lean`), on arrays.
 
 The claims are descriptions (`ClaimDesc`) whose denotations are the verifier's stack claims; their
@@ -23,9 +23,9 @@ running claim, which it does not track.
 
 @[expose] public section
 
-namespace LeanPcs.WhirProver
+namespace Spec.Prover
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile
+open Spec.Field Spec.Verifier Spec.Verifier.Compile
 
 /-! ## Ring switching -/
 
@@ -150,6 +150,6 @@ each folding both at the low coordinate; the tables left. -/
 def foldRoundsA (k : Nat) (w p : Array E) : Script (Array E × Array E) :=
   (sumcheckBy prodRound prodFold (List.replicate k none) (w, p)).bind fun r ↦ .ret r.2
 
-end LeanPcs.WhirProver
+end Spec.Prover
 
 end

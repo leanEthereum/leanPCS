@@ -22,7 +22,7 @@ errors before the checks, the channel. This file gives, for every lawful monad `
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
 
 section Run
 
@@ -142,7 +142,7 @@ def afterDraw (c : KeccakChannel) (s : Bytes) : KeccakChannel := { c with absorb
 /-- `sample` hashes the absorbed bytes and returns the digest's challenge. -/
 theorem runC_sample (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.sample (S := E) (M := ChannelM m)) π c =
-      (fun s ↦ (.ok (challengeOf s), afterDraw c s)) <$> keccak256With π c.absorbing := by
+      (fun s ↦ (.ok (challengeOf s), afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
   show runC (get >>= fun c ↦ read >>= fun π ↦ monadLift (c.sampleWith π) >>= fun p ↦
     match p with | (x, c) => set c >>= fun _ ↦ pure x) π c = _
   simp only [runC_bind, runC_get, runC_readπ, runC_lift, runC_set, pure_bind, bind_assoc, map_eq_bind_pure_comp,
@@ -152,7 +152,7 @@ theorem runC_sample (π : KeccakState → m KeccakState) (c : KeccakChannel) :
 /-- `sampleNarrow` is `sample` with the challenge narrowed. -/
 theorem runC_sampleNarrow (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.sampleNarrow (S := E) (M := ChannelM m)) π c =
-      (fun s ↦ (.ok (narrow (challengeOf s)), afterDraw c s)) <$> keccak256With π c.absorbing := by
+      (fun s ↦ (.ok (narrow (challengeOf s)), afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
   show runC (get >>= fun c ↦ read >>= fun π ↦ monadLift (c.sampleWith π) >>= fun p ↦
     match p with | (x, c) => set c >>= fun _ ↦ pure (narrow x)) π c = _
   simp only [runC_bind, runC_get, runC_readπ, runC_lift, runC_set, pure_bind, bind_assoc, map_eq_bind_pure_comp,

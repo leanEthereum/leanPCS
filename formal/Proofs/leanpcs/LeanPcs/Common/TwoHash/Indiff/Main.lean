@@ -21,7 +21,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -90,7 +90,7 @@ theorem map_run_visImpl_false {α : Type} (oa : OracleComp (dSpec Msg Dg (SpStat
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -122,7 +122,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -257,7 +257,7 @@ theorem invLookup_eq_some_of_mem {A : PermutationEdges (SpState Dg E C)} {x y : 
       · exact ih h fun e he ↦ huniq e (List.mem_cons_of_mem _ he)
 
 /-- The rooted state of `chainOf` is a chain with the node's capacity. -/
-theorem _root_.Common.chainOf_some {VC : List (SpState Dg E C × List (Dg × E))} {x s : SpState Dg E C}
+theorem _root_.LeanPcs.Common.chainOf_some {VC : List (SpState Dg E C × List (Dg × E))} {x s : SpState Dg E C}
     {β : List (Dg × E)} (h : chainOf VC x = some (s, β)) : (s, β) ∈ VC ∧ s.2 = x.2 := by
   have h1 := List.mem_of_find?_eq_some h
   have h2 := List.find?_some h
@@ -317,7 +317,7 @@ theorem chain_cap_mem_knownC {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -338,7 +338,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -569,7 +569,7 @@ theorem gEdge_snd_inj (hS : Struct P iv cs c) (hC : VisCons cs.sim) (hEC : ¬ EC
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -591,7 +591,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -1143,7 +1143,7 @@ theorem inv_invOut {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (hI : Inv P 
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -1166,7 +1166,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -1559,7 +1559,7 @@ theorem inv_combHash {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (hI : Inv 
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -1581,7 +1581,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -1693,7 +1693,7 @@ theorem diff_imp_bad_or_EC (sel : (t : (dSpec Msg Dg (SpState Dg E C)).Domain) �
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -1719,7 +1719,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -1914,7 +1914,7 @@ theorem visRun_true_evalDistEq_false {α : Type}
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -1937,7 +1937,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -2094,7 +2094,7 @@ theorem vStruct_idealT (t : (dSpec Msg Dg (SpState Dg E C)).Domain) {σ : SimSta
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -2116,7 +2116,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 section RoPart
 
@@ -2157,9 +2157,9 @@ theorem roPart_roStep_inl (m : Msg) (c : (roSpec Msg Dg + O).QueryCache) :
 
 end RoPart
 
-end Common
+end LeanPcs.Common
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -2359,7 +2359,7 @@ theorem idealTGame_evalDistEq_idealGame {α : Type}
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -2382,7 +2382,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -2805,7 +2805,7 @@ theorem combReal_run_evalDistEq {α : Type} (oa : OracleComp (dSpec Msg Dg (SpSt
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -2835,7 +2835,7 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Generic
 
@@ -2906,7 +2906,7 @@ theorem uniformAvoiding_rejection (l : List S) :
     exact EvalDistEq.bind_const _ _
 
 /-- A uniform draw lands in `l` with probability at most `|l| / |S|`. -/
-theorem _root_.Common.prEvent_uniform_mem_le (l : List S) :
+theorem _root_.LeanPcs.Common.prEvent_uniform_mem_le (l : List S) :
     Pr{let u ← $ᵗ S}[u ∈ l] ≤ l.length / (Fintype.card S : ℝ≥0∞) := by
   rw [SampleableType.prEvent_uniformSample]
   gcongr
@@ -3287,7 +3287,7 @@ theorem realGame_funGame_le {α : Type} (D : OracleComp (dSpec Msg Dg (SpState D
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -3318,7 +3318,7 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 section Setting
 
@@ -3387,7 +3387,7 @@ theorem coll_congr {H : Finset (List (Dg × E))} {K : List C} {c c' : ACache Msg
 
 /-- A uniform state's capacity lands in a list of capacities with probability at most its length
 over `|C|`. -/
-theorem _root_.Common.prEvent_cap_mem_le (L : List C) :
+theorem _root_.LeanPcs.Common.prEvent_cap_mem_le (L : List C) :
     Pr{let t ← $ᵗ (SpState Dg E C)}[t.2 ∈ L] ≤ L.length / (Fintype.card C : ℝ≥0∞) :=
   SampleableType.prEvent_uniformSample_prod_le_of_forall_fst (fun t : SpState Dg E C ↦ t.2 ∈ L)
     fun _ ↦ prEvent_uniform_mem_le L
@@ -3752,7 +3752,7 @@ theorem prEvent_visRun_le {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg 
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -3797,11 +3797,11 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 /-- **The indifferentiability bound** for `q` permutation calls, `nS` states and `nC` capacities:
 `q · q / nS + (q (2q + 1) + q (q + 1)) / nC`. -/
-noncomputable def _root_.Common.indiffBound (nS nC q : ℕ) : ℝ≥0∞ :=
+noncomputable def _root_.LeanPcs.Common.indiffBound (nS nC q : ℕ) : ℝ≥0∞ :=
   q * (q / (nS : ℝ≥0∞)) + ((q * (2 * q + 1) + q * (q + 1) : ℕ) : ℝ≥0∞) / nC
 
 section Setting
@@ -4011,7 +4011,7 @@ theorem indifferentiability {α : Type} (D : OracleComp (dSpec Msg Dg (SpState D
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end

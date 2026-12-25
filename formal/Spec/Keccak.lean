@@ -15,7 +15,7 @@ The hash is Keccak-256 as Ethereum computes it: rate `136` bytes, the message pa
 
 @[expose] public section
 
-namespace LeanPcs
+namespace Spec.Keccak
 
 /-! ## Helpers
 
@@ -34,9 +34,9 @@ def bitLength (n : Nat) : Nat := if n = 0 then 0 else Nat.log2 n + 1
 `value = 0`, the height of a table with no row. -/
 def log2Ceil (value : Nat) : Nat := bitLength (value - 1)
 
-end LeanPcs
+end Spec.Keccak
 
-namespace Spec.Field
+namespace Spec.Keccak
 
 def keccakRC : List UInt64 := [
   0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
@@ -54,18 +54,16 @@ def keccakRho : List Nat :=
 `⌊i/5⌋ + 5 · ((2 · (i % 5) + 3 · ⌊i/5⌋) % 5)`. -/
 def keccakPi (i : Nat) : Nat := i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
 
-end Spec.Field
+end Spec.Keccak
 
-namespace LeanPcs.Semantics
-
-open Spec.Field
+namespace Spec.Keccak
 
 /-! ### Keccak-f[1600] -/
 
 /-- A Keccak state: `25` lanes of `64` bits, lane `x + 5y` at index `x + 5y`. -/
 abbrev KeccakState := Vector UInt64 25
 
-namespace Keccak
+namespace F1600
 
 def lane (a : KeccakState) (i : Nat) : UInt64 := a.toArray.getD i 0
 
@@ -96,21 +94,17 @@ def round (a : KeccakState) (rc : UInt64) : KeccakState :=
   -- ι
   a.setIfInBounds 0 (lane a 0 ^^^ rc)
 
-end Keccak
+end F1600
 
-def keccakF1600 (a : KeccakState) : KeccakState := keccakRC.foldl Keccak.round a
+def keccakF1600 (a : KeccakState) : KeccakState := keccakRC.foldl F1600.round a
 
-end LeanPcs.Semantics
+end Spec.Keccak
 
-namespace LeanPcs.Protocol
-
-open Spec.Field LeanPcs.Semantics
+namespace Spec.Keccak
 
 /-- A Keccak-256 digest: its `32` bytes as four little-endian 64-bit words, the first four lanes of
 the last state. -/
 abbrev Digest256 := Vector UInt64 4
-
-namespace KeccakHash
 
 /-! ### Keccak-256 -/
 
@@ -131,7 +125,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 def absorbBlockWith (state : KeccakState) (block : List UInt8) : m KeccakState :=
   π (Vector.ofFn fun i ↦
-    if i.val < 17 then Keccak.lane state i ^^^ littleEndianLane block i else Keccak.lane state i)
+    if i.val < 17 then F1600.lane state i ^^^ littleEndianLane block i else F1600.lane state i)
 
 /-- The last block: the remaining `0` to `135` bytes, `padFirst` after them, zeros, and
 `padLast` XORed into the block's last byte (one byte `0x81` when `135` bytes remain). -/
@@ -149,7 +143,7 @@ def absorbWith : (wholeBlockCount : Nat) → KeccakState → List UInt8 → m Ke
 
 def keccak256With (data : List UInt8) : m Digest256 := do
   let state ← absorbWith π (data.length / rate) (Vector.replicate 25 0) data
-  pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
+  pure #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3]
 
 end With
 
@@ -163,6 +157,4 @@ def wordBytes (w : UInt64) : List UInt8 :=
 
 def digestBytes (digest : Digest256) : List UInt8 := digest.toList.flatMap wordBytes
 
-end KeccakHash
-
-end LeanPcs.Protocol
+end Spec.Keccak

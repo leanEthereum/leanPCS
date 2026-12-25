@@ -25,6 +25,9 @@ import LeanPcs.ToMathlib.Array
 leanPCS's completeness and zero knowledge read it (`LeanPcs.Complete.Levels`, `LeanPcs.Zk.Alg.Lines`).
 -/
 
+
+open Spec.Prover
+
 namespace LeanPcs.WhirProver
 
 @[expose] public section
@@ -44,8 +47,8 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 
 namespace Enc
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol LeanPcs.Field
-open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakGkr Finset
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol Spec.Verifier LeanPcs.Field
+open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.KeccakGkr Finset
 
 /-! ### Scatter -/
 

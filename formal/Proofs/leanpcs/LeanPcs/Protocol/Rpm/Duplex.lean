@@ -18,8 +18,8 @@ public import LeanPcs.Protocol.Rpm.Discipline
 # The duplex discipline
 
 The transfer from the two-oracle random-oracle model to the random-permutation model
-(`Common.transfer2_pow508`) asks of the honest parties' direct calls of the permutation a
-*duplex discipline* (`Common.Duplex`): every call absorbs a non-final block into the initial
+(`LeanPcs.Common.transfer2_pow508`) asks of the honest parties' direct calls of the permutation a
+*duplex discipline* (`LeanPcs.Common.Duplex`): every call absorbs a non-final block into the initial
 state or into the answer of an earlier call, keeping the capacity. On lane states this is
 `DuplexVm`: every query `F x` keeps lanes `16..24` of the zero state or of an earlier answer
 (`AdmissibleVm`); lane `16` holds the padding's last byte, lanes `17..24` the capacity.
@@ -36,11 +36,13 @@ The proofs carry a postcondition (`DuplexP`): a computation follows the discipli
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
 -/
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Field
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+  LeanPcs.Field
 open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
-open LeanPcs.WhirProver (searchM findNonceBelow)
+open Spec.Prover (searchM)
+open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 
 /-! ## The rules at the verifier's calls -/
@@ -58,8 +60,8 @@ end Rules
 
 /-! ## The sponge -/
 
-theorem lane_eq_getElem_fin (a : KeccakState) (i : Fin 25) : Keccak.lane a i = a[i] := by
-  simp [Keccak.lane, Array.getD_eq_getD_getElem?]
+theorem lane_eq_getElem_fin (a : KeccakState) (i : Fin 25) : F1600.lane a i = a[i] := by
+  simp [F1600.lane, Array.getD_eq_getD_getElem?]
 
 /-- A permutation of the sponge keeps lanes `16..24` of its state. -/
 theorem admissibleVm_duplexInput {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
@@ -125,6 +127,6 @@ theorem duplexP_findNonceBelow (bits : ℕ) {h : List KeccakState} {sp : Sponge}
   simp only [findNonceBelow]
   exact duplexP_searchM bits hs _ _
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm
 
 end

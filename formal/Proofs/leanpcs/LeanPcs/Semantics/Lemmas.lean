@@ -20,6 +20,9 @@ import Mathlib.Tactic.FinCases
 execution loop (`run`) at zero steps returns its registers.
 -/
 
+
+open Spec.LeanIsa
+
 namespace LeanPcs.Semantics
 
 open Spec.Field

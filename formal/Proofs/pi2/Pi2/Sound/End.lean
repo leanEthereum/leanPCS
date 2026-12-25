@@ -19,9 +19,11 @@ openings), a setup whose honest words are not extracted, or a challenge in its b
 
 @[expose] public section
 
+open Security
+
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
 
 /-- **The setup's bound**: π2's setup's honest words extracted from the setups' own log (`PcsUse.honest_extracted`:
@@ -51,15 +53,15 @@ structure Needs (fold : Fold) (bad : BadSets) : Prop where
 set_option exponentiation.threshold 1024 in
 /-- **The three bounds add up below `pi2Bound`.** -/
 theorem bounds_le (fold : Fold) (Q : Nat) :
-    16 * LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) + setupBound Q +
+    16 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) + setupBound Q +
       chainBound Q ≤ pi2Bound fold Q := by
   have hr := roundError_ge fold
   have hq : (0 : Rat) ≤ Q := Nat.cast_nonneg _
   set A : Rat := (Q : Rat) + 2 ^ 42 with hA
   have hA0 : (0 : Rat) ≤ A := by rw [hA]; positivity
-  have hE : 16 * LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) ≤
+  have hE : 16 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) ≤
       A / 2 ^ 156 + A ^ 2 / 2 ^ 315 := by
-    unfold LeanPcs.extractionBound LeanPcs.verifierCallBound
+    unfold Security.LeanPcs.extractionBound LeanPcs.verifierCallBound
     set Y : Rat := ((2 ^ 41 + Q + (2 ^ 6 + 16 * (2 ^ 15 - 2)) : Nat) : Rat) + 2 ^ 15 with hY
     have hY0 : 0 ≤ Y := by rw [hY]; positivity
     have hYA : Y ≤ A := by rw [hY, hA]; push_cast; norm_num; linarith

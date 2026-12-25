@@ -32,7 +32,7 @@ nonzero, a challenge the verifier rejects) are `none`.
 
 namespace Spec.Membership
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- **A proof**: the frame's transcript (two 40-byte roots, seven 24-byte scalars), and each claim's bytes with its
 opening, in order `W`, index, `T`. -/
@@ -170,8 +170,8 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   for (lane, stream, count) in highDraws do
     maskHigh := maskHigh.set! lane (← draw stream count).toArray
   let wWords := wTable (mv + 2) (uC ++ vC) (maskLow.getD · #[]) (maskHigh.getD · #[])
-  let some wCommitted ← LeanPcs.Prover.commit π ⟨mv + 2, Frame.logInvRate⟩ (toWords (mv + 2) wWords) | return none
-  let wRoot := LeanPcs.digestBytes wCommitted.commitment.root
+  let some wCommitted ← Spec.LeanPcs.Prover.commit π ⟨mv + 2, Frame.logInvRate⟩ (toWords (mv + 2) wWords) | return none
+  let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
   let (alpha, chain) ← (chain.absorbAll [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod]).sampleWith π
@@ -186,8 +186,8 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   for (lane, c, stream, count) in tDraws mv do
     tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
   let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
-  let some tCommitted ← LeanPcs.Prover.commit π ⟨mv + 4, Frame.logInvRate⟩ (toWords (mv + 4) tWords) | return none
-  let tRoot := LeanPcs.digestBytes tCommitted.commitment.root
+  let some tCommitted ← Spec.LeanPcs.Prover.commit π ⟨mv + 4, Frame.logInvRate⟩ (toWords (mv + 4) tWords) | return none
+  let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
   let tOod := tCommitted.commitment.oodValue
   let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
   -- 5. The values, the claims, the openings.
@@ -195,9 +195,9 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
     tOod] ++ revealed
   let some (commitments, claims) ← verifyWith π indexCom statement stream logRows | return none
-  let some wOpening ← LeanPcs.Prover.prove π wCommitted (toPoint _ claims.witness.point) | return none
-  let some iOpening ← LeanPcs.Prover.prove π indexCommitted (toPoint _ claims.wiring.point) | return none
-  let some tOpening ← LeanPcs.Prover.prove π tCommitted (toPoint _ claims.copy.point) | return none
+  let some wOpening ← Spec.LeanPcs.Prover.prove π wCommitted (toPoint _ claims.witness.point) | return none
+  let some iOpening ← Spec.LeanPcs.Prover.prove π indexCommitted (toPoint _ claims.wiring.point) | return none
+  let some tOpening ← Spec.LeanPcs.Prover.prove π tCommitted (toPoint _ claims.copy.point) | return none
   let pcsClaims := claims.pcsClaims indexCom commitments
   return some ⟨wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes,
     pcsClaims.zip [wOpening, iOpening, tOpening]⟩

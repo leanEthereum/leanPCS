@@ -17,9 +17,11 @@ honest commitment at most `2^40` (`honestCommitment_cost`).
 
 @[expose] public section
 
+open Security
+
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics
+open LeanPcs Spec.Field Spec.LeanIsa
 open Security.Frame (recorded)
 
 /-! ## Calls -/
@@ -42,7 +44,7 @@ theorem queryCostAtMost_recorded {α : Type} {c : Rpm.Comp α} {a : ℕ}
   queryCostAtMost_recorded_run [] h
 
 /-- **An honest commitment makes at most `2^40` calls.** -/
-theorem honestCommitment_cost (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem honestCommitment_cost (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     (Security.Frame.honestCommitment shape words).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) :=
   queryCostAtMost_recorded (by
     rw [map_eq_bind_pure_comp]

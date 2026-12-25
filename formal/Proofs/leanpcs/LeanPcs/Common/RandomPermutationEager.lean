@@ -32,7 +32,7 @@ the average over `edgeExtensions E` is the average over `y` of the averages over
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-! ## An average over parts of one size -/
 
@@ -337,7 +337,7 @@ theorem prEvent_run'_lazyPermutationWithCoins_eq_avg {α : Type}
 
 section Keccak
 
-open LeanPcs.Semantics
+open Spec.Keccak
 
 /-- The model's oracles are the lazily sampled permutation of Keccak states beside coins. -/
 theorem lazyRandomPermutationOracles_eq :
@@ -371,4 +371,4 @@ theorem prEvent_runWithRandomPermutation_congr {α : Type}
 
 end Keccak
 
-end Common
+end LeanPcs.Common

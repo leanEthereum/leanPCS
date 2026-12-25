@@ -27,6 +27,8 @@ script (`Coupled.walk`) and runs the verifier's run on the same proof.
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 -- Would need more than three `omit … in` (unused: `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -38,10 +40,11 @@ variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanPcs.Natural (claimSeedWith_natural oodPointWith_natural)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
-open LeanPcs.Prover
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Prover (Script stackWordFast grindTries)
+open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
 
@@ -162,7 +165,7 @@ theorem Coupled.zkCommit {n r : Nat} (data : Vector K (ZkLayout.dataLen n)) :
     exact Coupled.pure_pure fun c s h ↦ ⟨h, trivial, fun _ h ↦ nomatch h⟩
   | masks :: rest => by
     simp only [maskedCommitH, lazyCommit]
-    by_cases hmin : n + 2 < LeanPcs.Zk.minVariables
+    by_cases hmin : n + 2 < Spec.LeanPcs.Zk.minVariables
     · simp only [hmin, ↓reduceIte]
       exact Coupled.pure_pure fun c s h ↦ ⟨h, trivial, fun _ h ↦ nomatch h⟩
     · simp only [hmin, ↓reduceIte]
@@ -254,18 +257,18 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkLayout.Valid n r) (data : Vector K (
       ⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (ZkLayout.table data lc.masks).toArray,
         lc.levels⟩) TreesOK.mono fun oodPoint hood ↦ ?_
     refine Coupled.bindZ (isZ_claimSeed _ _ _) TreesOK.mono fun seed ↦ ?_
-    have hF := weakFollows_stopScript _ _ 1 Spec.Whir.initialFold _
+    have hF := weakFollows_stopScript _ _ 1 Spec.Verifier.Whir.initialFold _
       (proveWhir_weakFollows (shape := ⟨n + 2, r⟩) hz.zk.1 hl (ZkLayout.table data lc.masks)
         (ZkLayout.point p).toList oodPoint (by simp) (length_oodPointWith hood)
         (ZkLayout.value data p) lc.commitment.oodValue)
     have hwalk := Coupled.walk grindTries (fun _ ↦ ((0 : ℕ), ([] : List ℕ)))
-      (stopScript 1 Spec.Whir.initialFold
+      (stopScript 1 Spec.Verifier.Whir.initialFold
         (proveWhir (first :: rest) (n + 2) (ZkLayout.table data lc.masks).toArray (ZkLayout.point p).toList
           oodPoint))
       (⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (ZkLayout.table data lc.masks).toArray,
         lc.levels⟩, (⟨n + 2, r⟩ : Shape).lanes)
-      (stopInK 1 Spec.Whir.initialFold
-        (verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
+      (stopInK 1 Spec.Verifier.Whir.initialFold
+        (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
           (ZkLayout.value data p) oodPoint lc.commitment.oodValue))
       ⟨seed, [], none⟩ [] [] [] [] (by simpa using hF)
     refine Coupled.bind' (mid := fun rb res c s ↦ CacheRel [] c s ∧ res.2.proof = rb)

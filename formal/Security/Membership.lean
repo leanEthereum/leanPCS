@@ -15,7 +15,8 @@ Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a cal
   accepted; bound `ksBound Q`: `2^-93` at `Q = 0`, about `Q · 2^-126` above, 126 bits as `Q/ε` at `Q = 2^64`, `≥ 1`
   from `Q ≈ 2^126`. No running time is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
-* **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `LeanPcs.Simulator`): in the ideal world a
+* **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
+world a
   stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
   (`ZeroKnowledge`), with a phase of calls before the statement is chosen (`ZeroKnowledgePre`), several proofs on one
   state of the simulator (`ZeroKnowledgeMulti`); bound `zkBound Q = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`:
@@ -38,24 +39,24 @@ Keccak-256 key (`Spec.Chacha`), so the deployed prover's zero knowledge rests on
 
 namespace Security.Membership
 
-open Spec Spec.Field LeanPcs.Semantics
+open Spec Spec.Field Spec.Keccak Spec.LeanIsa
 open Spec.Membership (Statement Witness Relation Proof)
 
 /-! ## The deployed membership proof in the model -/
 
 /-- **The setup**: the index committed by leanPCS over the random permutation, and the calls it made. -/
-def setup : Rpm.Comp (Option LeanPcs.Commitment × Rpm.Log) :=
+def setup : Rpm.Comp (Option Spec.LeanPcs.Commitment × Rpm.Log) :=
   Frame.honestCommitment Spec.Membership.indexShape (Spec.Membership.indexWords ())
 
 /-- **The PIOP contract in the model**, at the index commitment `index`: the verifier over the random permutation
 (`Spec.Membership.verifyFrameWith`), returning `pcs_statement` of its three claims, computed over the permutation. -/
-def piop (index : LeanPcs.Commitment) (input : Bytes) : Rpm.Comp (Option Bytes) := do
+def piop (index : Spec.LeanPcs.Commitment) (input : Bytes) : Rpm.Comp (Option Bytes) := do
   match ← Spec.Membership.verifyFrameWith Rpm.queryPermutation index input with
   | none => pure none
   | some claims => some <$> Frame.idealPcsStatement claims
 
 /-- **A membership frame accepted**: `Frame.frameAccepts` with membership's PIOP contract at `index`. -/
-def accepts (index : LeanPcs.Commitment) (attempt : Frame.Attempt) : Rpm.Comp Bool :=
+def accepts (index : Spec.LeanPcs.Commitment) (attempt : Frame.Attempt) : Rpm.Comp Bool :=
   Frame.frameAccepts (piop index) Frame.idealPcsStatement attempt.data attempt.openings
 
 /-- **The statement a frame names**: `msg = y ‖ root`, the key the PIOP contract's address and its `piop_key`. -/
@@ -64,7 +65,7 @@ def statementOf (claim : Spec.Frame.ResolvedClaim) : Statement :=
 
 /-- **The honest prover's coins**: `count` uniform words of `K` for every stream it draws. -/
 def uniformDraw (_stream : UInt64) (count : Nat) : Rpm.Comp (List K) :=
-  Rpm.liftCoins (LeanPcs.draws count LeanPcs.uniformWord)
+  Rpm.liftCoins (Security.LeanPcs.draws count Security.LeanPcs.uniformWord)
 
 /-- **The honest proof** of `statement` from `witness` over the random permutation, with uniform coins. -/
 def honestProof (statement : Statement) (witness : Witness) : Rpm.Comp (Option Proof) :=
@@ -83,7 +84,8 @@ def proofCalls : Nat := 2 ^ 33
 /-! ## Knowledge soundness -/
 
 /-- **A straight-line extractor**: a witness from the statement, the frame's data and the queries of the setup and
-the adversary (coins and calls) with their answers (`Rpm.Log`), oldest first. It neither calls the permutation nor
+the adversary (coins and calls) with their answers (`Security.Rpm.Log`), oldest first. It neither calls the permutation
+nor
 runs the adversary again; no running time is asked of it. -/
 abbrev Extractor : Type := Statement → Bytes → Rpm.Log → Witness
 
@@ -94,7 +96,7 @@ def Extracts (extractor : Extractor) (data : Bytes) (log : Rpm.Log) : Prop :=
     Relation (statementOf claim) (extractor (statementOf claim) data log)
 
 /-- An adversary: given the index commitment, a frame and its openings, with coins, `π` and `π⁻¹`. -/
-abbrev Adversary : Type := LeanPcs.Commitment → Rpm.Comp Frame.Attempt
+abbrev Adversary : Type := Spec.LeanPcs.Commitment → Rpm.Comp Frame.Attempt
 
 /-- What the experiment outputs: the frame, the queries of the setup and the adversary, the verdict. -/
 structure Outcome where
@@ -124,7 +126,7 @@ the verifier's), the transcript's Keccak-256 collisions, and leanPCS's extractio
 `Q/ε`; `2^-93` at `Q = 0`; `≥ 1` from `Q ≈ 2^126`. -/
 def ksBound (Q : Nat) : Rat :=
   ((Q : Rat) + proofCalls) / 2 ^ 126 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 255 +
-    3 * LeanPcs.extractionBound (Q + proofCalls)
+    3 * Security.LeanPcs.extractionBound (Q + proofCalls)
 
 /-- **Knowledge soundness**, for the extractor `extractor`: an adversary of at most `Q` calls of `π`, `π⁻¹` on every
 path, whatever the index commitment, makes a frame accepted from which the extractor finds no witness with
@@ -152,7 +154,7 @@ def CompletenessChoice.Valid (choice : CompletenessChoice) : Prop :=
   Relation choice.statement choice.witness ∧ Frame.EmptyKey choice.statement.piop
 
 /-- A completeness adversary: given the index commitment, a choice, with coins, `π` and `π⁻¹`. -/
-abbrev CompletenessAdversary : Type := LeanPcs.Commitment → Rpm.Comp CompletenessChoice
+abbrev CompletenessAdversary : Type := Spec.LeanPcs.Commitment → Rpm.Comp CompletenessChoice
 
 /-- **The completeness experiment**: the setup, the adversary's choice, the honest proof with uniform coins, then
 its frame checked; rejected if no proof is made or the index has no commitment. -/
@@ -172,10 +174,11 @@ Keccak-256 answer, `2^-166` a call of the game, and the transcript's capacity co
 leanPCS's completeness for the three openings; every call of the game charged, the adversary's and `2^33` more (the
 setup's commitment, the honest prover's four commitments and three openings, about `2^31` each, its grinds nearly all
 of it, and the frame check's):
-`(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250 + 3 · LeanPcs.completenessBound (Q + 2^33)`, about `2^-127` at `Q = 0`. -/
+`(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250 + 3 · Security.LeanPcs.completenessBound (Q + 2^33)`, about `2^-127` at `Q =
+0`. -/
 def completenessBound (Q : Nat) : Rat :=
   ((Q : Rat) + proofCalls) / 2 ^ 160 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 250 +
-    3 * LeanPcs.completenessBound (Q + proofCalls)
+    3 * Security.LeanPcs.completenessBound (Q + proofCalls)
 
 /-- **Completeness**: an adversary of at most `Q` calls of `π`, `π⁻¹` chooses a statement and a witness; the choice
 is in scope and yet the honest frame is rejected, or none is made, with probability at most `completenessBound Q`. -/
@@ -187,7 +190,8 @@ def Completeness : Prop :=
 
 /-! ## The simulator -/
 
-/-- **A simulator**, as leanPCS's (`LeanPcs.Simulator`): its state, from `start`; how it answers a call of `π` or
+/-- **A simulator**, as leanPCS's (`Security.LeanPcs.Simulator`): its state, from `start`; how it answers a call of `π`
+or
 `π⁻¹`; and a proof of a statement, or none. Each step flips coins and updates the state. It is given the statement
 alone, never a witness. In the ideal worlds it answers every call of `π`, `π⁻¹` of the distinguisher, so it may
 program the permutation as it likes, as long as the distinguisher cannot tell. `fromProof s₀ s₁ s q`: in the state
@@ -389,7 +393,7 @@ def SeQuery.proofCost : SeQuery → Nat
 
 /-- An adversary: given the index commitment, it interleaves calls of the model and requests for simulated proofs,
 then outputs a frame and its openings. -/
-abbrev SeAdversary : Type := LeanPcs.Commitment → Rpm.Free SeQuery SeQuery.Answer Frame.Attempt
+abbrev SeAdversary : Type := Spec.LeanPcs.Commitment → Rpm.Free SeQuery SeQuery.Answer Frame.Attempt
 
 /-- **The experiment's state**: the simulator's; its states before and after each simulated proof; every query of the
 model asked outside the simulator (the setup's, the adversary's, the verifier's) with its answer, oldest first, but

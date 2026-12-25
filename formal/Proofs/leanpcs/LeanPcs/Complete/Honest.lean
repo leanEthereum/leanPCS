@@ -24,9 +24,10 @@ search found a nonce.
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (Script grindTries)
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Prover LeanPcs.Protocol.Verifier
+open Spec.Prover (Script grindTries)
 open OracleComp OracleSpec
 
 /-- **What the adversary's side hands the honest side**: the shape, the words, the point and
@@ -50,7 +51,7 @@ def honestWith (fuel : ℕ) (t : Ticket) : M Bool :=
   | some (first :: rest) => do
     let seed ← seedOf F t.hints.digest
     grindRun F fuel
-      (verifyWhir (first :: rest) t.shape.n t.point.toList
+      (Spec.LeanPcs.verifyWhir (first :: rest) t.shape.n t.point.toList
         (multilinearEval (t.words.toList.map ofK) t.point.toList) t.hints.ood
         (multilinearEval (t.words.toList.map ofK) t.hints.ood))
       (some (Prover.proveWhir (first :: rest) t.shape.n t.words.toArray t.point.toList
@@ -87,7 +88,7 @@ theorem honestWith_proveLog (π : KeccakState → Id KeccakState) {shape : Shape
   unfold honestWith proveLog
   simp only [hl]
   have h := grindRun_runFromLog π fuel
-    (verifyWhir (first :: rest) shape.n point.toList
+    (Spec.LeanPcs.verifyWhir (first :: rest) shape.n point.toList
       (multilinearEval (words.toList.map ofK) point.toList)
       (oodPointWith (M := Id) π shape (tree0 π shape first words).root)
       (multilinearEval (words.toList.map ofK)

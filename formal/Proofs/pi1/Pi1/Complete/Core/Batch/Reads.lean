@@ -19,7 +19,7 @@ The verifier at the reader of a written stream (`Pi1.Complete.Sync`), its run in
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Pi1.Sound.Code
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Pi1.Sound.Code
 
 /-- **The reader at the writer's state `c` with `rest` unread**, the values required zero `Z`. -/
 def R (c : KeccakChannel) (rest : Bytes) (Z : Array E) : KeccakChannel := c.on (c.stream.toList ++ rest) Z

@@ -4,7 +4,7 @@ module
 public import LeanPcs.Field
 public import LeanPcs.Field
 public import LeanPcs.Common.FieldLaws
-public import Security.Probability
+public import Security.Rpm
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Control.Lawful

@@ -126,7 +126,7 @@ theorem sha3Relation_stackRow (h : KeccakAux F prog s q) (t : Fin (2 ^ s.τ 5)) 
     rw [laneState_getElem _ _ hl, stackRow_outLane _ _ _ _ _ hl, (hcopy t ht ⟨l, hl⟩).2]
     simp [kBlockState]
   have hin : (laneState (stackRow prog s q t).inLane).setIfInBounds endLane
-      (LeanPcs.Semantics.Keccak.lane (laneState (stackRow prog s q t).inLane) endLane ^^^ endBit) =
+      (Spec.Keccak.F1600.lane (laneState (stackRow prog s q t).inLane) endLane ^^^ endBit) =
         kBlockState (flockColumn prog s q) t F.inSlot := by
     apply Vector.ext
     intro l hl

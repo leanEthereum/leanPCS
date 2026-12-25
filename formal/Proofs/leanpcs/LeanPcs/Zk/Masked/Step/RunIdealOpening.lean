@@ -42,6 +42,8 @@ which is absorbed with no call, and the program is within a budget of `2^81` cal
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -51,10 +53,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (prodRound grindTries)
-open LeanPcs.Prover
+open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
+open Spec.Prover (prodRound grindTries)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -80,7 +82,7 @@ budget, a move at a time (`driveLazy_send`, `driveLazy_sample`, `driveLazy_grind
   lanes, or the answer is not rooted and an older rooted state has its capacity
   (`prEvent_cap_eq`); where the answer is rooted, it is the first rooted state of its capacity,
   and an input that keeps its last rate lane pads no message, the last byte of the block being
-  zero (`Common.tagPadBytes`), so `simKey` is `F`'s (`simKey_of_unpad_none`).
+  zero (`LeanPcs.Common.tagPadBytes`), so `simKey` is `F`'s (`simKey_of_unpad_none`).
 * Calls of `H` and programmed points keep `FreshF`. A scalar absorbed with none waiting turns
   `FreshAll` into `FreshStartAt` at it, and later scalars keep it.
 * A challenge: `challengeOf` of a uniform state is uniform on `E` (`Rom.sum_challengeOf_div`),
@@ -98,7 +100,7 @@ def DriverLeIdeal : Prop :=
     (s : RomSim) (cch : RomCache) (Ev : History → Prop),
     Agree d d' → d.failed = false → d.sponge.pending.length ≤ rateScalars →
     Sized3 N s cch → SpFresh s cch d.sponge →
-    (d.stopped = true ∨ LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Whir.queryGrindingBits) True
+    (d.stopped = true ∨ LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Verifier.Whir.queryGrindingBits) True
       (fun _ ↦ True) (fun _ ↦ False) d.program) →
     DriverOk b d →
     Pr{let w ← runS ((c.interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run d) s cch}[

@@ -24,7 +24,8 @@ Completeness splits in three:
 
 namespace Pi2.Complete
 
-open Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open Polynomial Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop
+  Pi2.Sound
 
 /-- **The public scalars of the reads** as the verifier reads them (`readPublic`): the public input's four words, then
 each read's. -/
@@ -46,7 +47,7 @@ def Holds (c : Circuit) (w : Array K) (scalars : List E) : Prop :=
 witness holds π2's relation with the reads' scalars, also with every public term (`Pi2.Sound.SatAll`: the zero
 ports' terms too), its reads are the claims' hashes, the contract encodes no claim, and `σ` stays in `2 ^ extBasis`. -/
 def WitnessFacts (fold : Fold) : Prop :=
-  ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : LeanPcs.Commitment) (publicInput stream : Bytes)
+  ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : Spec.LeanPcs.Commitment) (publicInput stream : Bytes)
     (claims : List Bytes), publicInput.length = 32 →
     (Spec.Pi1.record d.pi1Shape s).run (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s) publicInput
         stream = some claims →
@@ -65,7 +66,7 @@ def headOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stream
   match publicInputOf claim with
   | none => none
   | some publicInput =>
-    let seed := Id.run (keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
+    let seed := Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
     let run : ChanM Id Head := do
       let (scalars, hashes, publicRoots) ← readPublic inst.spec.reads (statementWords publicInput)
       let (_, witnessRoot) ← nextRoot
@@ -88,12 +89,13 @@ def alphaBad (c : Circuit) : Finset E :=
 /-- **What a reduction of the honest stream gives**: it names `W`'s and `Q`'s commitments (their roots' bytes and
 out-of-domain answers), reads the reads' hashes, and its three claims hold on the committed words: `W`'s and `Q`'s
 (`Committed.claimAt`) and the setup's words (`setupWords`, their multilinear extension at the point). -/
-def HonestClaims (inst : Instance) (reads : Bytes) (wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩) (reduced : Reduced) :
+def HonestClaims (inst : Instance) (reads : Bytes) (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
+    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩) (reduced :
+      Reduced) :
     Prop :=
-  reduced.witnessRoot = LeanPcs.digestBytes wCom.commitment.root ∧
+  reduced.witnessRoot = Spec.LeanPcs.digestBytes wCom.commitment.root ∧
     reduced.witnessOod = wCom.commitment.oodValue ∧
-    reduced.quotientRoot = LeanPcs.digestBytes qCom.commitment.root ∧
+    reduced.quotientRoot = Spec.LeanPcs.digestBytes qCom.commitment.root ∧
     reduced.quotientOod = qCom.commitment.oodValue ∧
     reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
     reduced.witness.1.length = inst.circuit.witnessShape.n ∧
@@ -134,7 +136,7 @@ def blockXOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stre
   match publicInputOf claim with
   | none => none
   | some publicInput =>
-    let seed := Id.run (keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
+    let seed := Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
     let run : ChanM Id E := do
       let _ ← readPublic inst.spec.reads (statementWords publicInput)
       let _ ← nextRoot

@@ -27,9 +27,11 @@ Moving the bits takes a ladder of shifts and masks, each step halving the blocks
 
 @[expose] public section
 
+open LeanPcs.MulNBits LeanPcs.MulNPoly
+
 open Polynomial CompPoly.RabinCert.Binary
 
-namespace LeanPcs.Field
+namespace LeanPcs.MulN
 
 open Spec.Field
 
@@ -110,6 +112,6 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
   rw [BitVec.toNat_ofNat, UInt64.toNat_toBitVec, reduce_toNat, hhi, hlo]
   exact Nat.mod_eq_of_lt (by rw [← hhi, ← hlo, ← reduce_toNat]; exact UInt64.toNat_lt _)
 
-end LeanPcs.Field
+end LeanPcs.MulN
 
 end

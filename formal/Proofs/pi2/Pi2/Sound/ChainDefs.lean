@@ -27,7 +27,7 @@ program). **`allBad2`**: those, and π1's chain's other bad answers (`stateBad`,
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open Security.Recursion (Setup instanceAt)
 
@@ -39,18 +39,18 @@ def roundCount : Fold → ℕ
   | .block => 5
 
 /-- `W`'s shape at a fold's positions. -/
-def wShape0 (fold : Fold) : LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).1, Spec.Frame.logInvRate⟩
+def wShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).1, Spec.Frame.logInvRate⟩
 
 /-- `Q`'s shape at a fold's positions. -/
-def qShape0 (fold : Fold) : LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).2.1, Spec.Frame.logInvRate⟩
+def qShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).2.1, Spec.Frame.logInvRate⟩
 
 /-- **The commitment round `k`'s segment names**: `W`'s in round `0`'s (its root at bytes `120 … 160`, its answer at
 `160 … 184`), `Q`'s in round `2`'s (`0 … 40`, `40 … 64`). -/
-def commitOfSeg (fold : Fold) (k : ℕ) (seg : Bytes) : Option (LeanPcs.Shape × LeanPcs.Commitment) :=
+def commitOfSeg (fold : Fold) (k : ℕ) (seg : Bytes) : Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment) :=
   if k = 0 then
-    some (wShape0 fold, ⟨LeanPcs.digestOfBytes (slice seg 120 160), Pi1.scalarOfBytes (slice seg 160 184)⟩)
+    some (wShape0 fold, ⟨Spec.LeanPcs.digestOfBytes (slice seg 120 160), Pi1.scalarOfBytes (slice seg 160 184)⟩)
   else if k = 2 then
-    some (qShape0 fold, ⟨LeanPcs.digestOfBytes (slice seg 0 40), Pi1.scalarOfBytes (slice seg 40 64)⟩)
+    some (qShape0 fold, ⟨Spec.LeanPcs.digestOfBytes (slice seg 0 40), Pi1.scalarOfBytes (slice seg 40 64)⟩)
   else none
 
 /-- **π2's chain as a chain specification**: its rounds, the commitments its segments name, one challenge a round
@@ -135,11 +135,11 @@ def wordsAs (n : ℕ) : Option Words → Option (Vector K (2 ^ n))
 variable (fold : Fold) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 
 /-- **π2's instance at π1's setup commitment** (π2's own setup's default: the bad sets read the circuit only). -/
-def instOf (c1 : LeanPcs.Commitment) : Instance := instanceAt d ⟨c1, default, []⟩
+def instOf (c1 : Spec.LeanPcs.Commitment) : Instance := instanceAt d ⟨c1, default, []⟩
 
 /-- **π1's setup commitment, as the answers `A` give it**: leanPCS's honest commitment of π1's setup words,
 recomputed. -/
-def c1Of (A : Bytes → Option LeanPcs.Digest320) : Option LeanPcs.Commitment :=
+def c1Of (A : Bytes → Option Spec.LeanPcs.Digest320) : Option Spec.LeanPcs.Commitment :=
   honestCommitOf A (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape)
 
 /-- π1's public input a label (`fold.name ‖ iv ‖ claim`) names. -/
@@ -150,7 +150,7 @@ commitment `H` gives, and a choice of words among the candidates under the named
 in round `j`'s bad set. -/
 def BadAt2 (j : ℕ) (H : RateEvals) (m : Bytes) (a : RateAns) : Prop :=
   m.getLast? = some LeanPcs.keccakTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧
-    ∃ c1, c1Of d program (LeanPcs.RpmVcv.lookupEval (digests H)) = some c1 ∧
+    ∃ c1, c1Of d program (LeanPcs.Protocol.Rpm.lookupEval (digests H)) = some c1 ∧
     ∃ P, labelInput fold lab = some P ∧
     ∃ ws, List.Forall₂ (· ∈ ·) ws ((chainSpec fold).choiceList H (prev.map Prod.fst ++ [m.dropLast])) ∧
       roundBad fold badSets (instOf d c1) (statementWords P) (streamOf (prev.map Prod.fst ++ [m.dropLast]))

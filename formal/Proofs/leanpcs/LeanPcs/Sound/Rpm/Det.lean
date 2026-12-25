@@ -10,7 +10,7 @@ import VCVio.EvalDist.Monad.Basic
 # The extraction experiment against a deterministic adversary
 
 A run against an adversary with coins is bounded by one against a deterministic adversary
-(`LeanPcs.RpmVcv.rpmRun_le_det`), on which the proofs run. leanPCS's
+(`LeanPcs.Protocol.Rpm.rpmRun_le_det`), on which the proofs run. leanPCS's
 adversary has two phases, and the extractor reads the queries of the first. Derandomized as one
 computation, the second phase could choose what the first returned, the commitment included. So
 the coins are removed phase by phase (`exists_det_twoPhase`): the deterministic adversary's first
@@ -34,9 +34,10 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open Common (RandomPermutationOracles OracleQueryLog PermutationEdges lazyRandomPermutationOracles)
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Common LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open LeanPcs.Common (RandomPermutationOracles OracleQueryLog PermutationEdges lazyRandomPermutationOracles)
 
 /-- `π` and `π⁻¹` alone. -/
 abbrev PermSpec := Common.permutationOracleSpec KeccakState
@@ -86,7 +87,7 @@ structure PcsVerifier (QV : Nat) where
   V : ExtractionInput → OracleComp PcsCalls Bool
   real : ∀ z, simulateQ pcsCallsOverRandomPermutation (V z) =
     simulateQ lazyRandomPermutationOracles
-      (verifyWith Common.queryPermutation z.shape z.commitment z.claim z.proof)
+      (Spec.LeanPcs.verifyWith Common.queryPermutation z.shape z.commitment z.claim z.proof)
   duplex : ∀ z, DuplexVm (V z) []
   cost : ∀ z, Common.QueryCostAtMost (V z) pcsBlocks QV
 

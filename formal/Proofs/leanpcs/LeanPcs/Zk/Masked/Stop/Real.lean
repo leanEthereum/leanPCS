@@ -49,10 +49,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script)
-open LeanPcs.Prover
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Prover (Script)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -143,7 +143,7 @@ theorem stopCases_grind (fuel : ℕ) {A B : Type} [Inhabited B] {bits : ℕ} {k 
   intro s n S sp cs
   show StopDich _ _ _
   simp only [stopInK, runFromH_grind_eq]
-  rcases hn : LeanPcs.WhirProver.findNonceBelow π bits sp fuel with _ | nonce
+  rcases hn : LeanPcs.Protocol.findNonceBelow π bits sp fuel with _ | nonce
   · exact Or.inl rfl
   · simp only [afterGrind_map_stopScript]
     refine StopDich.prepend _ (ih s n (Script.afterGrind S) (absorbNonce π sp nonce).2 cs)
@@ -299,8 +299,9 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkLayout.Valid n logInvR
     generalize claimSeedWith π _ _ _ = seed
     have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
       (ZkLayout.point p).toList (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue
-    rcases runFromH_stop_cases H π fuel (verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
-      (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue) 1 Spec.Whir.initialFold
+    rcases runFromH_stop_cases H π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
+      (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue) 1
+        Spec.Verifier.Whir.initialFold
       (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (ZkLayout.point p).toList oodPoint))
       ⟨seed, [], none⟩ [(committed.tree, Shape.lanes ⟨n + 2, logInvRate⟩)] with
       h | ⟨front, hf, hp, hb⟩
@@ -310,7 +311,7 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkLayout.Valid n logInvR
     · simp only [Option.map_some] at hf hp
       rw [hf]
       dsimp only
-      have e := endOf_none H π (verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
+      have e := endOf_none H π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
         (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue) hT
         ⟨seed, [], none⟩
         [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩,

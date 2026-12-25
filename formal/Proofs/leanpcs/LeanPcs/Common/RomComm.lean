@@ -22,7 +22,7 @@ answer (`run_query_bind_comm`), and so do two independent computations (`run_bin
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 variable {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
   [∀ t : hs.Domain, SampleableType (hs.Range t)] {α : Type}
@@ -100,9 +100,9 @@ theorem roStep_roStep_comm (s t : ι) (c : hs.QueryCache) {β : Type}
     · simp only [roStep_of_some hs', roStep_of_some ht', pure_bind]
       exact EvalDistEq.rfl
 
-end Common
+end LeanPcs.Common
 
-namespace Common
+namespace LeanPcs.Common
 
 variable {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
   [∀ t : hs.Domain, SampleableType (hs.Range t)]
@@ -173,4 +173,4 @@ theorem run_bind_bind_comm {β γ δ : Type} (X : OracleComp (unifSpec + hs) β)
           run_query_bind_comm q Y (fun a r ↦ k a >>= fun b ↦ W b r) c
       _ = _ := by simp only [bind_assoc]
 
-end Common
+end LeanPcs.Common

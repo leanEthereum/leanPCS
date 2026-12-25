@@ -26,9 +26,12 @@ not grow at openings, and is `1` wherever the group ends outside doom (`moveEnd`
 rejection, a `false` verdict, and an opening of a missing commitment escape nothing.
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field VerifierProgram
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 

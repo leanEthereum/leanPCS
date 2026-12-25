@@ -27,9 +27,12 @@ The hash is a random oracle `Bytes →ₒ Digest dw` and the permutation a rando
   (`lookImpl`), or any longer log: the run only appends, and an answered query keeps its answer.
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 open OracleComp OracleSpec
 
 @[expose] public section

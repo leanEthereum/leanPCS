@@ -20,11 +20,13 @@ What the hiding of a leaf that is not opened (`leaf_reaches_le`, `leaf_follows_l
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script stackWordFast stackCodes)
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (Script stackWordFast stackCodes)
 open OracleComp OracleSpec
 open scoped ENNReal
 

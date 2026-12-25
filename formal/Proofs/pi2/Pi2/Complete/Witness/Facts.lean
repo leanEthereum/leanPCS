@@ -34,6 +34,7 @@ from the same. `witnessFacts_wPoly`: likewise, the plan's witness is not zero (a
 namespace Pi2.Complete
 
 open Finset Polynomial Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Piop Pi2.Circuit Pi2.Sound LeanPcs.Field
+  LeanPcs.Common
 
 /-! ## Bytes -/
 
@@ -92,7 +93,7 @@ theorem portsKindOk_spec {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Gr
 
 /-! ## At a deployment -/
 
-theorem planAt_eq (fold : Fold) (pi1Shape : Spec.Pi1.Shape) (programIv : Bytes) (s : LeanPcs.Commitment) :
+theorem planAt_eq (fold : Fold) (pi1Shape : Spec.Pi1.Shape) (programIv : Bytes) (s : Spec.LeanPcs.Commitment) :
     planAt fold pi1Shape programIv s =
       planOf fold.rows (Spec.Pi1.record pi1Shape s) (Spec.Pi1.contractIv pi1Shape programIv s) := rfl
 
@@ -237,7 +238,7 @@ end At
 /-! ## `WitnessFacts` -/
 
 /-- **The witness's facts at a deployment and a setup commitment where the check holds.** -/
-theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment} (hc : witnessCheck d s = true)
+theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : Spec.LeanPcs.Commitment} (hc : witnessCheck d s = true)
     {P S : Bytes} {claims : List Bytes} (hP : P.length = 32)
     (hrun : (Spec.Pi1.record d.pi1Shape s).run (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s) P S =
       some claims) :
@@ -378,7 +379,7 @@ theorem wPoly_ne_zero_of_facts {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.
     exact zero_ne_one (e.trans (map_one ofKHom))
 
 /-- **The plan's witness is not zero** at a deployment and a setup commitment where the check holds. -/
-theorem wPoly_ne_zero_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment} (hc : witnessCheck d s = true)
+theorem wPoly_ne_zero_at {d : Spec.Recursion.Deployment} {s : Spec.LeanPcs.Commitment} (hc : witnessCheck d s = true)
     (P S : Bytes) :
     let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
     wPoly (adapt plan.layout).logN (plan.witness (plan.words P S)) ≠ 0 := by
@@ -402,7 +403,7 @@ theorem wPoly_ne_zero_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment
 deployed setup commitments (as `witnessFacts`): what `AlgebraFactsBlock` asks of it. -/
 theorem witnessFacts_wPoly {fold : Fold} (hu : WitnessUniform fold)
     (he : ∀ p ∈ Pi2.Sound.deployedSetups fold, witnessCheck p.1 p.2 = true) :
-    ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : LeanPcs.Commitment) (P S : Bytes),
+    ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : Spec.LeanPcs.Commitment) (P S : Bytes),
       let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
       wPoly (adapt plan.layout).logN (plan.witness (plan.words P S)) ≠ 0 :=
   fun d hd s P S ↦ wPoly_ne_zero_at (witnessCheck_all hu he d hd s) P S

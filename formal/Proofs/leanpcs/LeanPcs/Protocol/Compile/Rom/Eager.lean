@@ -243,11 +243,11 @@ end Rom
 
 namespace Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 open LeanPcs (HashCalls)
 
 /-- The hash inputs of `n` bytes. -/
-abbrev ofLength (n : ℕ) : Bytes → Prop := fun x ↦ x.length = n
+abbrev ofLength (n : ℕ) : Spec.Verifier.Compile.Bytes → Prop := fun x ↦ x.length = n
 
 /-- The hash inputs of `n` bytes are finitely many. A proof object only, as `instFintypeDigest`. -/
 noncomputable instance instFintypeOfLength (n : ℕ) : Fintype {x // ofLength n x} :=

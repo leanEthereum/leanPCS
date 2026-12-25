@@ -36,24 +36,24 @@ specification, §`keccak:perm`) speaks of a state as `1600` bits, position `j = 
 
 namespace LeanPcs.Protocol.KeccakGkr
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
 
 @[expose] public section
 
 /-! ## Lanes and bits -/
 
 /-- A lane of a state is its entry. -/
-theorem lane_eq (v : KeccakState) {i : ℕ} (hi : i < 25) : Keccak.lane v i = v[i] := by
-  simp [Keccak.lane, Array.getD, hi]
+theorem lane_eq (v : KeccakState) {i : ℕ} (hi : i < 25) : F1600.lane v i = v[i] := by
+  simp [F1600.lane, Array.getD, hi]
 
 /-- Bit `j = z + 64ℓ` of a state: bit `z` of lane `ℓ`. -/
-def sbit (a : KeccakState) (j : ℕ) : Bool := (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64)
+def sbit (a : KeccakState) (j : ℕ) : Bool := (F1600.lane a (j / 64)).toBitVec.getLsbD (j % 64)
 
 theorem sbit_eq (a : KeccakState) (j : ℕ) :
-    sbit a j = (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64) := rfl
+    sbit a j = (F1600.lane a (j / 64)).toBitVec.getLsbD (j % 64) := rfl
 
 theorem sbit_lane (a : KeccakState) (l : ℕ) {z : ℕ} (hz : z < 64) :
-    sbit a (64 * l + z) = (Keccak.lane a l).toBitVec.getLsbD z := by
+    sbit a (64 * l + z) = (F1600.lane a l).toBitVec.getLsbD z := by
   unfold sbit
   have h1 : (64 * l + z) / 64 = l := by omega
   have h2 : (64 * l + z) % 64 = z := by omega
@@ -61,8 +61,8 @@ theorem sbit_lane (a : KeccakState) (l : ℕ) {z : ℕ} (hz : z < 64) :
 
 /-- `rot x n` holds at `z` the bit `z - n` of `x`, cyclically. -/
 theorem rot_bit (x : UInt64) (n z : ℕ) (hn : n < 64) (hz : z < 64) :
-    (Keccak.rot x n).toBitVec.getLsbD z = x.toBitVec.getLsbD ((z + 64 - n) % 64) := by
-  unfold Keccak.rot
+    (F1600.rot x n).toBitVec.getLsbD z = x.toBitVec.getLsbD ((z + 64 - n) % 64) := by
+  unfold F1600.rot
   split_ifs with h0
   · subst h0; congr 1; omega
   · simp only [UInt64.toBitVec_or, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight,
@@ -145,31 +145,31 @@ namespace Stage
 
 /-- θ's column parities. -/
 def colV (a : KeccakState) : Vector UInt64 5 := Vector.ofFn fun x ↦
-  Keccak.lane a x ^^^ Keccak.lane a (x + 5) ^^^ Keccak.lane a (x + 10) ^^^
-    Keccak.lane a (x + 15) ^^^ Keccak.lane a (x + 20)
+  F1600.lane a x ^^^ F1600.lane a (x + 5) ^^^ F1600.lane a (x + 10) ^^^
+    F1600.lane a (x + 15) ^^^ F1600.lane a (x + 20)
 
 /-- θ. -/
 def theta (a : KeccakState) : KeccakState :=
-  Vector.ofFn fun i ↦ Keccak.lane a i ^^^ (colV a).toArray.getD ((i.val + 4) % 5) 0 ^^^
-    Keccak.rot ((colV a).toArray.getD ((i.val + 1) % 5) 0) 1
+  Vector.ofFn fun i ↦ F1600.lane a i ^^^ (colV a).toArray.getD ((i.val + 4) % 5) 0 ^^^
+    F1600.rot ((colV a).toArray.getD ((i.val + 1) % 5) 0) 1
 
 /-- ρ and π. -/
 def rhoPi (a : KeccakState) : KeccakState :=
   (List.range 25).foldl
-    (fun b i ↦ b.setIfInBounds (keccakPi i) (Keccak.rot (Keccak.lane a i) (keccakRho.getD i 0)))
+    (fun b i ↦ b.setIfInBounds (keccakPi i) (F1600.rot (F1600.lane a i) (keccakRho.getD i 0)))
     (Vector.replicate 25 0)
 
 /-- χ. -/
 def chi (b : KeccakState) : KeccakState :=
-  Vector.ofFn fun i ↦ Keccak.lane b i ^^^ (~~~ Keccak.lane b (i.val - i.val % 5 + (i.val + 1) % 5) &&&
-    Keccak.lane b (i.val - i.val % 5 + (i.val + 2) % 5))
+  Vector.ofFn fun i ↦ F1600.lane b i ^^^ (~~~ F1600.lane b (i.val - i.val % 5 + (i.val + 1) % 5) &&&
+    F1600.lane b (i.val - i.val % 5 + (i.val + 2) % 5))
 
 /-- ι. -/
-def iota (a : KeccakState) (rc : UInt64) : KeccakState := a.setIfInBounds 0 (Keccak.lane a 0 ^^^ rc)
+def iota (a : KeccakState) (rc : UInt64) : KeccakState := a.setIfInBounds 0 (F1600.lane a 0 ^^^ rc)
 
 /-- `Keccak.round` is the composition of its stages. -/
 theorem round_eq (a : KeccakState) (rc : UInt64) :
-    Keccak.round a rc = iota (chi (rhoPi (theta a))) rc := rfl
+    F1600.round a rc = iota (chi (rhoPi (theta a))) rc := rfl
 
 theorem colV_bit (a : KeccakState) {x z : ℕ} (hx : x < 5) (hz : z < 64) :
     ((colV a).toArray.getD x 0).toBitVec.getLsbD z = colB (sbit a) x z := by
@@ -217,10 +217,10 @@ theorem foldl_set_hit (σ : ℕ → ℕ) (f : ℕ → UInt64) {k i₀ : ℕ} (hk
         Vector.getElem_setIfInBounds hk, ite_eq_left hσ]
 
 theorem lane_rhoPi (a : KeccakState) {k : ℕ} (hk : k < 25) :
-    Keccak.lane (rhoPi a) k =
-      Keccak.rot (Keccak.lane a (piInv k)) (keccakRho.getD (piInv k) 0) := by
+    F1600.lane (rhoPi a) k =
+      F1600.rot (F1600.lane a (piInv k)) (keccakRho.getD (piInv k) 0) := by
   rw [lane_eq _ hk, rhoPi]
-  exact foldl_set_hit keccakPi (fun i ↦ Keccak.rot (Keccak.lane a i) (keccakRho.getD i 0)) hk
+  exact foldl_set_hit keccakPi (fun i ↦ F1600.rot (F1600.lane a i) (keccakRho.getD i 0)) hk
     (keccakPi_piInv k hk) _ _ (List.mem_range.2 piInv_lt) fun i hi he ↦ by
       rw [← he, piInv_keccakPi i (List.mem_range.1 hi)]
 
@@ -271,7 +271,7 @@ end Stage
 /-- **A round on bits.** Bit `j` of `Keccak.round a rc` is `ι ∘ χ ∘ L` of the bits of `a`
 (Annex C, eq. `keccak:eq:round`). -/
 theorem sbit_round (a : KeccakState) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
-    sbit (Keccak.round a rc) j = roundB rc (sbit a) j := by
+    sbit (F1600.round a rc) j = roundB rc (sbit a) j := by
   rw [Stage.round_eq, Stage.sbit_iota _ _ hj, Stage.sbit_chi _ hj]
   unfold roundB chiB Lb
   rw [Stage.sbit_rhoPi _ hj, Stage.sbit_rhoPi _ (keccakAlong_lt 1 hj),
@@ -282,12 +282,12 @@ theorem sbit_round (a : KeccakState) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
 
 /-- `e` rounds from round `start`: rounds `start, …, start + e - 1` of `keccakF1600`. -/
 def roundsFrom (start e : ℕ) (a : KeccakState) : KeccakState :=
-  ((keccakRC.drop start).take e).foldl Keccak.round a
+  ((keccakRC.drop start).take e).foldl F1600.round a
 
 /-- One more round. -/
 theorem roundsFrom_succ {start e : ℕ} (h : start + e < 24) (a : KeccakState) :
     roundsFrom start (e + 1) a =
-      Keccak.round (roundsFrom start e a) (keccakRC.getD (start + e) 0) := by
+      F1600.round (roundsFrom start e a) (keccakRC.getD (start + e) 0) := by
   have hlen : keccakRC.length = 24 := rfl
   unfold roundsFrom
   rw [List.take_add_one, List.foldl_append, List.getElem?_drop,

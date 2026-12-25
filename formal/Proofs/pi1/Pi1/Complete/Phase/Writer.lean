@@ -10,7 +10,8 @@ import Base.Evm.Words
 /-!
 # The writer's calls
 
-A writer program over the random permutation (`WriterM Rpm.Comp`) calls the permutation only at its challenges, one
+A writer program over the random permutation (`WriterM Security.Rpm.Comp`) calls the permutation only at its challenges,
+one
 Keccak-256 of the state and of the bytes written since the last challenge (`pending`). **`WCost p S W C`**: from every
 channel whose state is a digest and with at most `u` bytes pending, `p` draws at most `S` challenges, writes at most
 `W` bytes and makes at most `C` other calls, so its calls are at most `S · blocks(32 + u + W) + C`; it leaves a digest
@@ -20,18 +21,20 @@ as the state and at most `u + W` bytes pending. It composes (`wcost_bind`), and 
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1
 open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls keccak256RateWith_calls)
 
 /-- A Keccak-256's calls on `len` bytes. -/
-abbrev blocks (len : Nat) : Nat := LeanPcs.VCalls.blocks len
+abbrev blocks (len : Nat) : Nat := LeanPcs.Sound.Calls.blocks len
 
 /-- `blocks` is monotone. -/
 theorem blocks_mono {a b : Nat} (h : a ≤ b) : blocks a ≤ blocks b := by
-  unfold blocks LeanPcs.VCalls.blocks
+  unfold blocks LeanPcs.Sound.Calls.blocks
   exact Nat.add_le_add_right (Nat.div_le_div_right h) 1
 
 /-- **The bytes written and not yet absorbed.** -/

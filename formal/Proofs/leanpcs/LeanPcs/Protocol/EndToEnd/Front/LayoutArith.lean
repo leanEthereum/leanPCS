@@ -24,7 +24,7 @@ import Mathlib.Tactic.LinearCombination
 
 namespace LeanPcs.Protocol.EndToEnd.Front
 
-open Spec.Field LeanPcs.Protocol.Verifier CompPoly CMlPolynomialEval
+open Spec.Field Spec.Verifier CompPoly CMlPolynomialEval
 
 @[expose] public section
 

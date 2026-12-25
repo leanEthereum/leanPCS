@@ -20,7 +20,7 @@ import Mathlib.Algebra.BigOperators.Ring.Finset
 /-!
 # Weighted claims and the sumcheck step
 
-The deployed verifier (`LeanPcs.Protocol.Verifier.verifyWhir`, a transcription of
+The deployed verifier (`Spec.Verifier.verifyWhir`, a transcription of
 `verify_whir`, `crates/verifier/src/whir.rs`) holds its weights as
 functions `List E → E`, evaluated at points of the remaining variables (`GluedClaim.weightAt`,
 `evaluate_basis`), and its running claim as a value. This module gives these the meaning of Annex B
@@ -46,7 +46,7 @@ and two distinct quadratics agree at at most two points.
 
 namespace LeanPcs.Protocol.Whir.Sound
 
-open Spec.Field LeanPcs.Protocol.Verifier Finset
+open Spec.Field Spec.Verifier Finset
 
 @[expose] public section
 

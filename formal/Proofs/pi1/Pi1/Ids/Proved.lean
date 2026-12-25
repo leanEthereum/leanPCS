@@ -136,12 +136,12 @@ theorem flockGood_fdD {n0 nV np : ℕ} (D : Dep) (done : Done) (hd : DoneFits (r
 
 /-- **`HoldsW` is leanPCS's `Holds`** on the claim at the point. -/
 theorem holdsW_iff (w : Pi1.Sound.Chain.Words) (pt : List E) (v : E) :
-    HoldsW w pt v ↔ ∃ h : pt.length = w.1, (⟨⟨pt.toArray, by simp [h]⟩, v⟩ : LeanPcs.PcsClaim w.1).Holds w.2 := by
+    HoldsW w pt v ↔ ∃ h : pt.length = w.1, (⟨⟨pt.toArray, by simp [h]⟩, v⟩ : Spec.LeanPcs.PcsClaim w.1).Holds w.2 := by
   constructor
   · rintro ⟨h, he⟩
-    exact ⟨h.symm, by simpa [LeanPcs.PcsClaim.Holds] using he⟩
+    exact ⟨h.symm, by simpa [Spec.LeanPcs.PcsClaim.Holds] using he⟩
   · rintro ⟨h, he⟩
-    exact ⟨h.symm, by simpa [LeanPcs.PcsClaim.Holds] using he⟩
+    exact ⟨h.symm, by simpa [Spec.LeanPcs.PcsClaim.Holds] using he⟩
 
 theorem wordsFor_setup (D : Dep) (w1 w2 : Pi1.Sound.Chain.Words) :
     wordsFor D w1 w2 .setup = ⟨_, setupWords D.program D.shape⟩ := rfl
@@ -168,7 +168,7 @@ theorem not_relOfWords {RelK : Spec.Bytes → List ℕ → Pi1.Sound.Chain.Words
 coordinates, times the extension's factors. -/
 theorem stackFold (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E) (hn : w.1 ≤ V) (hr : r.length = V) :
     foldAll (stE (stk w) w.1) r 0 =
-      extOf w.1 V r * LeanPcs.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1) := by
+      extOf w.1 V r * Spec.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1) := by
   obtain ⟨n, W⟩ := w
   simp only at hn ⊢
   rw [Pi1.Rounds.foldAll_eq_sum, hr]
@@ -194,7 +194,7 @@ theorem stackFold (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E) (hn : w.1 �
     simp only [Bool.false_eq_true, ↓reduceIte, add_zero]
     rw [getElem!_pos r (n + i) (by omega), List.getD_eq_getElem _ _ (by omega)]
     norm_num
-  have heq : LeanPcs.Protocol.Verifier.eqEval (LeanPcs.Protocol.EndToEnd.boolPoint n u) (r.take n) = cubeEq r n u := by
+  have heq : Spec.Verifier.eqEval (LeanPcs.Protocol.EndToEnd.boolPoint n u) (r.take n) = cubeEq r n u := by
     rw [LeanPcs.Protocol.EndToEnd.Complete.eqEval_eq_prod_range _ _ n (by simp [LeanPcs.Protocol.EndToEnd.boolPoint])
       (by simp; omega)]
     unfold cubeEq

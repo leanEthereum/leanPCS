@@ -48,7 +48,7 @@ def draws (α : Type) [SampleableType α] : ℕ → ProbComp (List α)
 root, and its values) and its challenges. -/
 abbrev Opened (M F : Type) := List ((Option M × List F) × List F)
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.LeanIsa
 
 /-- **An opened transcript** (`Opened`): each round's candidate (if it has a root) and
 values, and its challenges. -/

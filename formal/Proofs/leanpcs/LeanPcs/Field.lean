@@ -77,7 +77,7 @@ def y : E := E.ofLimbs 0 1 0
 /-- `ofK a` has `a` in limb `0` and zero in limbs `1` and `2`. -/
 @[simp] theorem limb_ofK (a : K) (i : Fin 3) :
     (ofK a).limb i = if (i : ℕ) = 0 then a else 0 := by
-  fin_cases i <;> simp [ofK_def, E.limb]
+  fin_cases i <;> simp [Common.ofK_def, E.limb]
 
 /-- `ofK` is injective. -/
 theorem ofK_injective : Function.Injective ofK := by
@@ -172,7 +172,7 @@ end LeanPcs.Field
 
 namespace Spec.Field
 
-open LeanPcs.Field
+open LeanPcs.Field LeanPcs.Common
 
 /-- Every word is its limbs in the basis `1, y, y²`. -/
 theorem E.eq_sum_limbs (x : E) :

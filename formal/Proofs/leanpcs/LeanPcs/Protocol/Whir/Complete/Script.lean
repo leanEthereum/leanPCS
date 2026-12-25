@@ -35,9 +35,9 @@ them, carrying whatever state it needs in ordinary bindings.
 Nothing here is specific to WHIR: the module is generic over verifier programs.
 -/
 
-namespace LeanPcs.WhirProver.Script
+namespace Spec.Prover.Script
 
-open Spec.Field LeanPcs.Protocol.Compile
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 @[expose] public section
 
@@ -77,11 +77,11 @@ theorem bind_assoc {γ : Type} (p : Script α) (f : α → Script β) (g : β �
 
 end
 
-end LeanPcs.WhirProver.Script
+end Spec.Prover.Script
 
 namespace LeanPcs.Protocol.Whir.Complete
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.WhirProver
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 
 @[expose] public section
 

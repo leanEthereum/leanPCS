@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Protocol.EndToEnd.Sound.Moves
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 
 /-!
 # The prover moves of leanPCS's verifier
@@ -16,7 +16,7 @@ level that queries.
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol.Compile Spec.Verifier Spec.Verifier.Compile.VerifierProgram
 open LeanPcs.Protocol.EndToEnd.Sound
 
 variable {B : ℕ}
@@ -36,12 +36,12 @@ theorem moves_foldRounds {bits : ℕ} (hb : bits ≤ B) : ∀ (rounds : ℕ) (cl
 
 /-- **The levels**: each fold grind is followed by its fold challenge, each query grind by its
 level's first query sample. -/
-theorem moves_whirLevels (hB : Spec.Whir.queryGrindingBits ≤ B) (logN laneFolds : ℕ)
+theorem moves_whirLevels (hB : Spec.Verifier.Whir.queryGrindingBits ≤ B) (logN laneFolds : ℕ)
     (evaluateBasis : List E → E) :
     ∀ (index : ℕ) (levels : List Level),
       (∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) → ∀ (s : WhirState),
       Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
-        (whirLevels logN laneFolds evaluateBasis index levels s)
+        (Spec.LeanPcs.whirLevels logN laneFolds evaluateBasis index levels s)
   | _, [], _, _ => Moves.fail
   | index, ⟨level, bits⟩ :: rest, hq, s => by
     have hq0 : level.queries ≠ 0 := (hq _ List.mem_cons_self).1
@@ -72,11 +72,11 @@ theorem moves_whirLevels (hB : Spec.Whir.queryGrindingBits ≤ B) (logN laneFold
 
 /-- **The opening**: the moves of `verifyWhir` on levels that query, with grinds of at most `B`
 bits. -/
-theorem moves_verifyWhir (hB : Spec.Whir.queryGrindingBits ≤ B) (levels : List Level)
+theorem moves_verifyWhir (hB : Spec.Verifier.Whir.queryGrindingBits ≤ B) (levels : List Level)
     (hq : ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) (n : ℕ) (point : List E)
     (value : E) (oodPoint : List E) (oodValue : E) :
     Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
-      (verifyWhir levels n point value oodPoint oodValue) :=
+      (Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue) :=
   Moves.seq' Moves.sampleE fun _ _ ↦ moves_whirLevels hB _ _ _ _ _ hq _
 
 end LeanPcs.Complete

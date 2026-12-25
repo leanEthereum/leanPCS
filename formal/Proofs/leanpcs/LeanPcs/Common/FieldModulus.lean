@@ -18,7 +18,7 @@ reads a word's limbs as `Ext3`'s coefficients and carries `E`'s sum, product and
 
 open CompPoly.Extension BF64
 
-namespace LeanPcs.Field
+namespace LeanPcs.Common
 
 open Spec.Field
 
@@ -27,11 +27,11 @@ abbrev eIdx0 : Fin ext3Params.d := ⟨0, by decide⟩
 abbrev eIdx1 : Fin ext3Params.d := ⟨1, by decide⟩
 abbrev eIdx2 : Fin ext3Params.d := ⟨2, by decide⟩
 
-end LeanPcs.Field
+end LeanPcs.Common
 
 namespace Spec.Field
 
-open LeanPcs.Field
+open LeanPcs.Common
 
 /-- An `E` word as CompPoly's `Ext3`: limb `i` is the coefficient of `y^i`. -/
 def E.toExt (x : E) : Ext3 := Ext.ofVector #v[x.c0.toBF, x.c1.toBF, x.c2.toBF]

@@ -104,7 +104,7 @@ theorem length_sample_state (c : Chain) : (Id.run (c.sampleWith keccakPerm)).2.s
 
 theorem chain0_pending (d : Bytes) : (chain0 d).pending = [] := rfl
 
-theorem toWord_sponge (S : LeanPcs.Semantics.KeccakState) : (Value.sponge S).toWord = beNat ((rateBytes S).take 32) :=
+theorem toWord_sponge (S : Spec.Keccak.KeccakState) : (Value.sponge S).toWord = beNat ((rateBytes S).take 32) :=
   rfl
 
 /-- **An `absorb` node is the chain's next state**: from a state node holding the chain's state and scalar nodes
@@ -120,7 +120,7 @@ theorem W_absorb {k st : Nat} {xs : List Nat} (h : nodesL[k]? = some (.absorb st
     refine congrArg (c.state ++ ·) ?_
     exact List.flatMap_congr fun i hi ↦ by rw [ofE_V replayable d (hxs i hi), wordBytes_ofE]
   rw [e]
-  show _ = beNat (KeccakHash.digestBytes (Id.run (KeccakHash.keccak256With keccakPerm _)))
+  show _ = beNat (Keccak.digestBytes (Id.run (Keccak.keccak256With keccakPerm _)))
   rw [digestBytes_keccak256]
 
 /-- **A `low` node is the chain's challenge.** -/
@@ -130,7 +130,7 @@ theorem V_low {j k : Nat} (h : nodesL[j]? = some (.low k)) {st : Bytes} (hW : W 
 
 /-- The seed's prefix: the name, the index commitment's root and answer. -/
 theorem seedPrefix_eq : Data.graph.seedPrefix =
-    name ++ LeanPcs.digestBytes Data.indexCommitment.root ++ elementBytes Data.indexCommitment.oodValue := by
+    name ++ Spec.LeanPcs.digestBytes Data.indexCommitment.root ++ elementBytes Data.indexCommitment.oodValue := by
   decide +kernel
 
 theorem take_split (d : Bytes) (a b : Nat) : d.take (a + b) = d.take a ++ (d.drop a).take b := List.take_add ..
@@ -148,7 +148,7 @@ theorem resolvedClaim_bytes (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) :
 theorem W_seed (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) : W d 0 = beNat (chain0 d).state := by
   have hn : nodesL[0]? = some .seed := rfl
   rw [W_def, wordAt, vals_seed replayable d hn, toWord_sponge]
-  show _ = beNat (KeccakHash.digestBytes (Id.run (KeccakHash.keccak256With keccakPerm _)))
+  show _ = beNat (Keccak.digestBytes (Id.run (Keccak.keccak256With keccakPerm _)))
   rw [digestBytes_keccak256, label, seedPrefix_eq, resolvedClaim_bytes hlen h2,
     show Data.graph.seedLen = 98 from rfl, bytesAt_eq (by omega)]
   rfl

@@ -42,7 +42,7 @@ analysed at the level's one degree `d` and threshold `A`.
 
 namespace LeanPcs.Protocol.Whir.Sound
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir Polynomial Finset
+open Spec.Field Spec.Verifier Polynomial Finset
 
 @[expose] public section
 

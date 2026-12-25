@@ -20,7 +20,7 @@ blocks (`SpreadInv`, `PackInv`). -/
 
 @[expose] public section
 
-namespace LeanPcs.Field
+namespace LeanPcs.MulNBits
 
 /-- `2^64`. -/
 def w64 : ℕ := 18446744073709551616
@@ -273,6 +273,6 @@ theorem w64_eq : w64 = 2 ^ 64 := by norm_num [w64]
 
 theorem mod_w64_lt (x : ℕ) : x % w64 < 2 ^ 64 := w64_eq ▸ Nat.mod_lt _ (by norm_num [w64])
 
-end LeanPcs.Field
+end LeanPcs.MulNBits
 
 end

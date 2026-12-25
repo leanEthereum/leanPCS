@@ -32,9 +32,9 @@ is absorbed and permuted at once, that permutation's fourth lane is the proof of
 four the next challenge, kept until it is squeezed (`ground`). The initial state is
 `spongeSeedWith`'s (`Lib.lean`). -/
 
-namespace LeanPcs.Protocol.Compile
+namespace Spec.Verifier.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics
+open _root_.Spec.Field Spec.Keccak
 
 def dsObserve : Nat := 1
 
@@ -58,12 +58,12 @@ def pendingLanes (pending : List (E × Nat)) : List UInt64 :=
 
 def duplexInput (sponge : Sponge) : KeccakState :=
   Vector.ofFn fun i ↦
-    if i.val < 16 then (pendingLanes sponge.pending).getD i 0 else Keccak.lane sponge.state i
+    if i.val < 16 then (pendingLanes sponge.pending).getD i 0 else F1600.lane sponge.state i
 
 /-- The challenge a permutation's output gives: its first two cells as words, `cell₀ + y²·cell₁`,
 that is `Σ_(i<4) lane_i·y^i`, whose limbs are `lane₀ + lane₃`, `lane₁ + lane₃` and `lane₂`. -/
 def challengeOf (state : KeccakState) : E :=
-  let lane := Keccak.lane state
+  let lane := F1600.lane state
   E.ofLimbs (K.ofLane (lane 0 ^^^ lane 3)) (K.ofLane (lane 1 ^^^ lane 3)) (K.ofLane (lane 2))
 
 def seedInput (iv publicInput : Digest256) : KeccakState :=
@@ -96,15 +96,15 @@ and its fourth lane, the proof of work, is returned. -/
 def absorbNonce (sponge : Sponge) (nonce : E) : m (UInt64 × Sponge) := do
   let sponge ← absorb π sponge nonce dsPowNonce
   let sponge ← duplex π sponge
-  pure (Keccak.lane sponge.state 3, { sponge with ground := some (challengeOf sponge.state) })
+  pure (F1600.lane sponge.state 3, { sponge with ground := some (challengeOf sponge.state) })
 
 end Duplex
 
-end LeanPcs.Protocol.Compile
+end Spec.Verifier.Compile
 
-namespace LeanPcs.Protocol.Compile
+namespace Spec.Verifier.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field Spec.Keccak
 
 /-- The verifier language: a program returns a value of type `α` after reading scalars,
 sampling challenges, checking proofs of work, reading commitments and opening rows, or fails. -/
@@ -391,6 +391,6 @@ def runProof (program : VerifierProgram Unit) (seed : KeccakState) (proof : Proo
 
 end Run
 
-end LeanPcs.Protocol.Compile
+end Spec.Verifier.Compile
 
 end

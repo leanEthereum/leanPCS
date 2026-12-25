@@ -4,7 +4,7 @@ public import LeanPcs.OpenPruned
 public import LeanPcs.Protocol.Whir.Complete.Script
 public import LeanPcs.Protocol.EndToEnd.Sound.Moves
 public import LeanPcs.Protocol.Compile.Rom.Prover
-public import Spec.Schemes.LeanPcsProver
+public import Spec.LeanPcs.Prover
 
 /-!
 # An honest script beside the verifier's program, compiled
@@ -12,7 +12,7 @@ public import Spec.Schemes.LeanPcsProver
 `run_runFrom`: for every permutation `π`, if the prover's script `S` follows the verifier's
 program `P` (`Follows`) from the commitments `cs`, and every proof of work of `P` is
 followed at once by a challenge (`Moves`), then every proof the prover's run
-(`Prover.runFrom`) produces is accepted by the verifier's run (`LeanPcs.run`) from the same sponge
+(`Prover.runFrom`) produces is accepted by the verifier's run (`Spec.LeanPcs.run`) from the same sponge
 and the roots of the same trees, with every byte read. The hashes of the tree are never opened:
 the statement holds for the tree of any leaf and node hash.
 -/
@@ -21,11 +21,13 @@ the statement holds for the tree of any leaf and node hash.
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Compile Spec.Verifier.Compile
+  Spec.Prover
+open Spec.Verifier
 open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanPcs.Protocol.EndToEnd.Sound (Moves)
-open LeanPcs.WhirProver (Script findNonceBelow grindTries)
+open Spec.Prover (Script grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 
 variable (π : KeccakState → Id KeccakState)
 
@@ -120,7 +122,7 @@ abbrev RunsCompiled {α β : Type} (R : Commits → α → β → Prop) (g : ℕ
     Follows R S P cs → Moves g c Q (fun _ ↦ False) P → RowsOK cs rs →
     (sp.ground = none ∨ P.StartsSample fun _ ↦ False) →
     Prover.runFrom (M := Id) π P (some S) sp (treesOf π cs rs) = some bs →
-    ∃ res s', run (M := Id) π P ⟨sp, bs, rootsOf π cs rs⟩ = some (res, s') ∧ s'.proof = [] ∧
+    ∃ res s', Spec.LeanPcs.run (M := Id) π P ⟨sp, bs, rootsOf π cs rs⟩ = some (res, s') ∧ s'.proof = [] ∧
       ∃ a cs', R cs' a res
 
 /-- A proof of work found by the prover's search is accepted by the verifier's check. -/
@@ -132,7 +134,7 @@ theorem runsCompiled_grind {α β : Type} {R : Commits → α → β → Prop} {
   next S =>
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
     simp only [Prover.runFrom, Script.afterGrind] at hp
-    have hsearch : LeanPcs.WhirProver.findNonceM (m := Id) π bits sp =
+    have hsearch : Spec.Prover.findNonceM (m := Id) π bits sp =
         findNonceBelow (m := Id) π bits sp grindTries := rfl
     rw [hsearch, findNonceBelow_id] at hp
     rcases hn : findNonce π bits sp grindTries with _ | n
@@ -143,7 +145,7 @@ theorem runsCompiled_grind {α β : Type} {R : Commits → α → β → Prop} {
     obtain ⟨res, s', hrun, hs, hR⟩ := ih S cs rs _ t hf hm.2.2 hrows (.inr hm.2.1) ht
     refine ⟨res, s', ?_, hs, hR⟩
     have hpow := powOk_of_findNonce π hn
-    simp only [run, takeScalar_toBytes_append, hg0]
+    simp only [Spec.LeanPcs.run, takeScalar_toBytes_append, hg0]
     change (if powOk bits (absorbNonce (m := Id) π sp n).1 = true then _ else _) = _
     simp only [powStep, Id.run] at hpow
     simp only [hpow, ↓reduceIte]
@@ -171,7 +173,7 @@ theorem runsCompiled_commit {α β : Type} {R : Commits → α → β → Prop} 
       (.inl (by rw [absorb_ground, absorb_ground]; exact hg0)) htt'
     refine ⟨res, s', ?_, hs, hR⟩
     rw [rootsOf_snoc π hrows] at hrun
-    simp only [run, takeRoot_rootScalars, hg0]
+    simp only [Spec.LeanPcs.run, takeRoot_rootScalars, hg0]
     exact hrun
 
 /-- The rows the prover opens, with their paths, are read by the verifier. -/
@@ -192,10 +194,10 @@ theorem runsCompiled_query {α β : Type} {R : Commits → α → β → Prop} {
     obtain ⟨res, s', hrun, hs, hR⟩ := ih _ (S _) cs rs sp t hf (hm _) hrows (.inl hg0) htt
     refine ⟨res, s', ?_, hs, hR⟩
     have hopen := openWith_openingBytes π hW ps (hlt C hC) t
-    simp only [run, hroot]
-    change (match openWith (M := Id) π _ C.1 C.2.1 r ps
+    simp only [Spec.LeanPcs.run, hroot]
+    change (match Spec.LeanPcs.openWith (M := Id) π _ C.1 C.2.1 r ps
         (t ++ (treeOf π C.1 C.2.2).openingBytes r ps) with
-      | some (leaves, rest) => run (M := Id) π (k leaves) ⟨sp, rest, rootsOf π cs rs⟩
+      | some (leaves, rest) => Spec.LeanPcs.run (M := Id) π (k leaves) ⟨sp, rest, rootsOf π cs rs⟩
       | none => none) = _
     rw [hopen]
     exact hrun
@@ -212,7 +214,7 @@ theorem run_runFrom {α β : Type} {R : Commits → α → β → Prop} {g : ℕ
       Follows R S P cs → Moves g c Q (fun _ ↦ False) P → RowsOK cs rs →
       (sp.ground = none ∨ P.StartsSample fun _ ↦ False) →
       Prover.runFrom (M := Id) π P (some S) sp (treesOf π cs rs) = some bs →
-      ∃ res s', run (M := Id) π P ⟨sp, bs, rootsOf π cs rs⟩ = some (res, s') ∧ s'.proof = [] ∧
+      ∃ res s', Spec.LeanPcs.run (M := Id) π P ⟨sp, bs, rootsOf π cs rs⟩ = some (res, s') ∧ s'.proof = [] ∧
         ∃ a cs', R cs' a res := by
   induction P with
   | ret b =>
@@ -234,7 +236,7 @@ theorem run_runFrom {α β : Type} {R : Commits → α → β → Prop} {g : ℕ
       obtain ⟨res, s', hrun, hs, hR⟩ := ih x S cs rs _ t hf (hm x) hrows
         (.inl (by rw [absorb_ground]; exact hg0)) ht
       refine ⟨res, s', ?_, hs, hR⟩
-      simp only [run, takeScalar_toBytes_append, hg0]
+      simp only [Spec.LeanPcs.run, takeScalar_toBytes_append, hg0]
       exact hrun
   | sample k ih =>
     intro S cs rs sp bs hf hm hrows _ hp

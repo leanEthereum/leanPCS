@@ -24,9 +24,9 @@ no arithmetic.
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-  LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd
-  LeanPcs.Protocol.EndToEnd.Sound VerifierProgram
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+  LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.EndToEnd.Sound
+  Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
@@ -53,7 +53,7 @@ theorem moves_foldRounds {bits : ℕ} (hb : bits ≤ B) :
 
 /-- **The rest of a level with a next one**: the query grind is followed by the query sample. -/
 theorem moves_midTailC (hB : grindCap ≤ B) {A : Type} {Q : A → Prop} (logN index : ℕ)
-    (level next : Spec.Whir.Level) (k : WhirState → VerifierProgram A) (s : WhirState)
+    (level next : Spec.Verifier.Whir.Level) (k : WhirState → VerifierProgram A) (s : WhirState)
     (alphas : List E) (hq : level.queries ≠ 0)
     (hk : ∀ s', Moves (· ≤ B) True Q (fun _ ↦ False) (k s')) :
     Moves (· ≤ B) True Q (fun _ ↦ False) (midTailC logN index level next k s alphas) :=
@@ -66,7 +66,7 @@ theorem moves_midTailC (hB : grindCap ≤ B) {A : Type} {Q : A → Prop} (logN i
 
 /-- **The last level after its fold rounds.** -/
 theorem moves_finalTailG (hB : grindCap ≤ B) (logN laneFolds : ℕ) (eb : List E → E)
-    (index : ℕ) (level : Spec.Whir.Level) (s : WhirState) (alphas : List E)
+    (index : ℕ) (level : Spec.Verifier.Whir.Level) (s : WhirState) (alphas : List E)
     (hq : level.queries ≠ 0) :
     Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
       (finalTailG logN laneFolds eb index level s alphas) := by
@@ -250,7 +250,7 @@ def IsMoveEv : Ev → Prop
   | _ => True
 
 /-- **A run of prover moves keeps the doom of a specification.** -/
-theorem _root_.LeanPcs.Protocol.Compile.Spec.D_of_moves {α : Type} {p : VerifierProgram α}
+theorem Protocol.Compile.Spec.D_of_moves {α : Type} {p : VerifierProgram α}
     {Pre : List Ev → Prop} {Post : α → List Ev → Prop} {εmax L T : ENNReal}
     (S : Spec p Pre Post εmax L T) {h₀ l : List Ev} (hl : p.Reach h₀ l)
     (hm : ∀ e ∈ l, IsMoveEv e) (hD : S.D h₀ []) : S.D h₀ l := by

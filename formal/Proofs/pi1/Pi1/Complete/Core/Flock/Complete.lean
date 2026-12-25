@@ -23,7 +23,8 @@ zerocheck's rounds, `v_a`, `v_b`, `α`, the lincheck's rounds, the slices, the r
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset Pi1.Rounds LeanPcs.Field
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset Pi1.Rounds
+  LeanPcs.Field
 
 variable (g : KeccakState → KeccakState)
 

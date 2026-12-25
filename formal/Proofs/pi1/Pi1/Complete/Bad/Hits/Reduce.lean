@@ -24,7 +24,7 @@ badBound Q + (Q + 2^34)² · k / 2^1599` (**`fresh_le_badBoundCol`**).
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanPcs.Semantics LeanPcs.Complete
+open OracleComp OracleSpec LeanPcs.Common Spec.LeanIsa Spec.Keccak LeanPcs.Complete
 open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
 open scoped ENNReal
 

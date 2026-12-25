@@ -25,7 +25,7 @@ imports the field and the exponentiation on words (`PowN`) only.
 
 @[expose] public section
 
-namespace LeanPcs.Field
+namespace LeanPcs.PohligHellman
 
 open Spec.Field
 
@@ -46,7 +46,7 @@ def phBase6700417 : K := K.ofBits 0x00f542601703f991
 
 /-- `g^e` for `e < 2^64` is `K.ofBits` of a word the kernel computes by native operations. -/
 private theorem g_pow_eq (e : ℕ) (he : e < 2 ^ 64) :
-    g ^ e = K.ofBits (powLoopN 64 1 2 e) := K.pow_eq_ofBits_powLoopN 2 e he
+    g ^ e = K.ofBits (PowN.powLoopN 64 1 2 e) := K.pow_eq_ofBits_powLoopN 2 e he
 
 theorem phBase3_eq : phBase3 = g ^ ((2 ^ 64 - 1) / 3) := by
   rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
@@ -63,6 +63,6 @@ theorem phBase65537_eq : phBase65537 = g ^ ((2 ^ 64 - 1) / 65537) := by
 theorem phBase6700417_eq : phBase6700417 = g ^ ((2 ^ 64 - 1) / 6700417) := by
   rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
 
-end LeanPcs.Field
+end LeanPcs.PohligHellman
 
 end

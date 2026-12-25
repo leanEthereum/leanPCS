@@ -24,7 +24,7 @@ the follower of a program that may end on a grind must do (`EndToEnd.Sound.Moves
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field VerifierProgram
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
@@ -32,7 +32,16 @@ variable {α : Type}
 
 /-! ## A follower that starts with a challenge -/
 
-namespace VerifierProgram
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile.VerifierProgram
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
+variable {α : Type}
 
 /-- `q` starts with a challenge, or returns at once a value satisfying `R`. -/
 def StartsSample (R : α → Prop) : VerifierProgram α → Prop
@@ -45,7 +54,14 @@ theorem StartsSample.mono {R R' : α → Prop} (hR : ∀ a, R a → R' a) :
   | sample _, _ => trivial
   | ret a, h => hR a h
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
+variable {α : Type}
 
 end
 end LeanPcs.Protocol.Compile

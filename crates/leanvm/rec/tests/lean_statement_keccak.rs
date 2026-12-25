@@ -345,7 +345,7 @@ fn render_setup(made: &[(&str, &Shape, Made)]) -> String {
         .unwrap();
         writeln!(
             w,
-            "def {name} : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes {}, {}⟩",
+            "def {name} : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes {}, {}⟩",
             bytes_text(&m.setup_root),
             e_text([m.setup_ood.c0, m.setup_ood.c1, m.setup_ood.c2])
         )
@@ -469,7 +469,7 @@ fn vector_text(name: &str, log_width: u8, drop_one: bool) -> (String, Option<Str
         circuit_def(w, "D8t", "circuit", "128 signatures, `F`'s claim encoded by the contract", &circuit, None);
         writeln!(
             w,
-            "def dropped : Instance := ⟨circuit, ⟨LeanPcs.digestOfBytes {}, {}⟩, {},\n  [{}]⟩",
+            "def dropped : Instance := ⟨circuit, ⟨Spec.LeanPcs.digestOfBytes {}, {}⟩, {},\n  [{}]⟩",
             bytes_text(&setup.root()),
             e_text([setup.ood().c0, setup.ood().c1, setup.ood().c2]),
             bytes_text(&c.pi1_iv),

@@ -6,7 +6,7 @@ public import PcsUse.Sponge
 /-!
 # The frame's binding in the random-permutation model
 
-`pcs_statement` computed over the model's `π` (`Spec.Frame.pcsStatementWith Rpm.queryPermutation`, as
+`pcs_statement` computed over the model's `π` (`Spec.Frame.pcsStatementWith Security.Rpm.queryPermutation`, as
 `Security.Frame.idealPcsStatement` and membership's PIOP contract compute it) is a function of the
 Keccak-256 runs of the transcript (`always_recorded_pcsStatementWith`: its result is `pcsStatementOf kec`
 of the claims, `kec` the runs' outputs, `KecRun`). Two statements computed in one game, of different
@@ -19,9 +19,11 @@ Keccak-256 collision among its evaluations (`FreshBad keccakBad`) (`collidingSta
 
 @[expose] public section
 
+open Security
+
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs
 open Security.Frame (recorded)
 
@@ -31,7 +33,7 @@ open Security.Frame (recorded)
 `0x01`, its output's 32 bytes `r`. -/
 def KecRun (T : PermutationTranscript) (x r : Spec.Bytes) : Prop :=
   ∃ t, RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t ∧
-    r = KeccakHash.digestBytes (truncate256 (pcsKit.digest.symm t.1.1))
+    r = Spec.Keccak.digestBytes (truncate256 (pcsKit.digest.symm t.1.1))
 
 /-- A run of a transcript is one of every transcript holding its entries. -/
 theorem KecRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x r : Spec.Bytes}

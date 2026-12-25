@@ -33,8 +33,8 @@ The facts the deterministic core is assembled from (`Glue/Main.lean`'s `CorePiec
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
+  Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 /-! ## The writer's phases, cut -/
 
@@ -51,8 +51,8 @@ variable {m : Type → Type} [Monad m] (fs : KeccakState → m KeccakState)
 /-- **The writer from `C2`'s commitment to the late draw**: `C2`'s root and out-of-domain answer, the point draw, the
 values at `t`, the late draw; the point draw and the late draw. -/
 def backPre (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
-    (c2com : LeanPcs.Commitment) : WriterM m (List E × List E) := do
-  sendRoot (LeanPcs.digestBytes c2com.root)
+    (c2com : Spec.LeanPcs.Commitment) : WriterM m (List E × List E) := do
+  sendRoot (Spec.LeanPcs.digestBytes c2com.root)
   send c2com.oodValue
   let pointDraw ← sampleWideW fs 5
   sendAll (valuesAt trace c1w fw c2 alphas beta (pointDraw.getD 0 0))
@@ -74,7 +74,7 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (fs : KeccakState → m K
 
 /-- `front`, cut at the bus's draw. -/
 theorem front_eq (shape : Shape) (program : Spec.KeccakVm.Program) (trace : Trace) (z : Array K)
-    (c1 : LeanPcs.Commitment) :
+    (c1 : Spec.LeanPcs.Commitment) :
     front fs shape program trace z c1 = (do
       let bus ← frontA fs trace c1
       let some _ ← flockProve fs (keccakR1csLogSize + shape.heights.getD opSha3 0) (bus.getD 3 0) z | pure none
@@ -86,7 +86,7 @@ theorem front_eq (shape : Shape) (program : Spec.KeccakVm.Program) (trace : Trac
 
 /-- `back`, cut at the late draw. -/
 theorem back_eq (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
-    (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) :
+    (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) :
     back fs shape seed publicInput trace c1w fw c2 alphas beta c2com =
       (backPre fs trace c1w fw c2 alphas beta c2com >>= fun _ ↦ backPost fs shape seed publicInput c1w fw c2) := by
   unfold back backPre backPost
@@ -117,9 +117,9 @@ def rootScalarsOf (root : Bytes) : E × E := (rootHeadOfBytes (root.take 16), sc
 
 /-- **The honest combined output**: the roots and out-of-domain answers as read, the honest relations combined by
 `ρ`, the shape's layouts, the ring map and `λ`. -/
-def honestOut (shape : Shape) (rels : List (Relation E)) (c1 c2 : LeanPcs.Commitment) (pointDraw late : List E) :
+def honestOut (shape : Shape) (rels : List (Relation E)) (c1 c2 : Spec.LeanPcs.Commitment) (pointDraw late : List E) :
     CombinedOut E :=
-  ⟨(rootScalarsOf (LeanPcs.digestBytes c1.root), rootScalarsOf (LeanPcs.digestBytes c2.root)),
+  ⟨(rootScalarsOf (Spec.LeanPcs.digestBytes c1.root), rootScalarsOf (Spec.LeanPcs.digestBytes c2.root)),
     (c1.oodValue, c2.oodValue), rels.length,
     commitments.filterMap fun c ↦ (combineE rels c (late.getD 0 0)).map (c, ·),
     layoutsOf shape, ringMapOf pointDraw late, late.getD 1 0⟩
@@ -131,10 +131,10 @@ of the contract's IV, the bus's draw and the writer's state after it. -/
 structure StagesA (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) where
   trace : Trace
   htrace : traceOf deployment.shape deployment.program choice.publicInput choice.witness = some trace
-  c1 : LeanPcs.Prover.Committed (c1Shape trace.shape)
-  hc1 : LeanPcs.Prover.commit (permOf g) (c1Shape trace.shape) (c1Words trace (qflockOf trace)) = pure (some c1)
-  f : LeanPcs.Prover.Committed (setupShape deployment.shape)
-  hf : LeanPcs.Prover.commit (permOf g) (setupShape deployment.shape)
+  c1 : Spec.LeanPcs.Prover.Committed (c1Shape trace.shape)
+  hc1 : Spec.LeanPcs.Prover.commit (permOf g) (c1Shape trace.shape) (c1Words trace (qflockOf trace)) = pure (some c1)
+  f : Spec.LeanPcs.Prover.Committed (setupShape deployment.shape)
+  hf : Spec.LeanPcs.Prover.commit (permOf g) (setupShape deployment.shape)
     (setupWords deployment.program deployment.shape) = pure (some f)
   seed : Bytes
   hseed : seedOf (permOf g) deployment.shape deployment.programIv choice.publicInput f.commitment = pure seed
@@ -154,8 +154,8 @@ structure Stages (g : KeccakState → KeccakState) (deployment : Deployment) (ch
   c2 : C2Data
   hc2 : c2Of trace deployment.program (qflockOf trace) (busSquares (bus.getD 0 0) 4) (bus.getD 1 0) (bus.getD 2 0) =
     some c2
-  c2c : LeanPcs.Prover.Committed (c2Shape deployment.shape c2)
-  hc2c : LeanPcs.Prover.commit (permOf g) (c2Shape deployment.shape c2) (c2Vector deployment.shape c2) =
+  c2c : Spec.LeanPcs.Prover.Committed (c2Shape deployment.shape c2)
+  hc2c : Spec.LeanPcs.Prover.commit (permOf g) (c2Shape deployment.shape c2) (c2Vector deployment.shape c2) =
     pure (some c2c)
   pointDraw : List E
   late : List E

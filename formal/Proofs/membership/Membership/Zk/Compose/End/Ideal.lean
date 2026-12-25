@@ -22,9 +22,11 @@ No cell, no `T` data: it reads the statement alone. `simulator`: membership's si
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec lazyImpl plainBase runRom)
 open Membership.Zk.W (wZkLayout)

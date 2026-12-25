@@ -28,12 +28,14 @@ What the opening from a fresh start (`opening_step_proved`, `LeanPcs.Zk.Masked.S
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (prodRound grindTries)
-open LeanPcs.Prover
+open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
+open Spec.Prover (prodRound grindTries)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -42,7 +44,7 @@ open scoped ENNReal
 /-- **Every input of `π` with the last nine lanes of a state is new and answered by `F`.** -/
 def FreshAll (s : RomSim) (c : RomCache) (state : KeccakState) : Prop :=
   ∀ x : Common.KState320,
-    (∀ i, 16 ≤ i → i < 25 → Keccak.lane (state320Equiv.symm x) i = Keccak.lane state i) →
+    (∀ i, 16 ≤ i → i < 25 → F1600.lane (state320Equiv.symm x) i = F1600.lane state i) →
       FreshF s c x
 
 /-- **The next duplex inputs of a sponge are new and answered by `F`**: all inputs with the last

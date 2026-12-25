@@ -19,6 +19,8 @@ Two events, each bounded on the capped game (`experimentO … preC`):
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound
 
 open Spec Security.Pi1 Spec.Field
@@ -28,7 +30,7 @@ open PcsUse (Always)
 /-- **The verifier's calls**: at the reference shapes and the deployed program IV, on public inputs of 32 bytes, at
 most `Qv`. -/
 def VerifierCost (Qv : ℕ) : Prop :=
-  ∀ shape ∈ shapes, ∀ (setup : LeanPcs.Commitment) (publicInput stream : Bytes), publicInput.length = 32 →
+  ∀ shape ∈ shapes, ∀ (setup : Spec.LeanPcs.Commitment) (publicInput stream : Bytes), publicInput.length = 32 →
     (Spec.Pi1.verifyWith Rpm.queryPermutation shape setup Spec.Pi1.Data.programIv publicInput stream).QueryCostAtMost
       Rpm.permutationCallCost Qv
 
@@ -65,7 +67,8 @@ theorem game_cost {adversary : Adversary} {Q : ℕ}
 
 /-- `preC` makes at most `Qv` calls, the verifier's bound. -/
 theorem preC_cost {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ shapes)
-    (a : Option LeanPcs.Commitment × Attempt) : (preC deployment a).QueryCostAtMost Rpm.permutationCallCost Qv := by
+    (a : Option Spec.LeanPcs.Commitment × Attempt) : (preC deployment a).QueryCostAtMost Rpm.permutationCallCost Qv :=
+      by
   unfold preC preU
   split_ifs with h
   · rcases a with ⟨_ | setup, attempt⟩
@@ -97,7 +100,7 @@ theorem brokenAt_of_openingsBroken {z : GOutcome} (h : OpeningsBroken (PcsUse.fi
 theorem Pr_openingsBroken_le {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ shapes)
     (adversary : Adversary) {Q : ℕ} (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) :
     Rpm.Pr (Rpm.run (experimentO deployment (preC deployment) adversary)) OpeningsBroken ≤
-      3 * LeanPcs.extractionBound (2 ^ 40 + Q + (Qv + 3 * LeanPcs.verifierCallBound)) := by
+      3 * Security.LeanPcs.extractionBound (2 ^ 40 + Q + (Qv + 3 * LeanPcs.verifierCallBound)) := by
   have e := PcsUse.openingExperiment_fixVerdicts (game deployment adversary) (preC deployment) gate openingsOf post
   unfold experimentO
   calc _ = Rpm.Pr (Rpm.run (PcsUse.openingExperiment (game deployment adversary) (preC deployment) gate openingsOf
@@ -119,7 +122,7 @@ theorem Pr_openingsBroken_le {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.
 /-! ## The setup -/
 
 /-- The setup and the adversary as a game with an honest commitment. -/
-def setupGame (adversary : Adversary) : Rpm.Comp (Unit × Option LeanPcs.Commitment × Attempt) :=
+def setupGame (adversary : Adversary) : Rpm.Comp (Unit × Option Spec.LeanPcs.Commitment × Attempt) :=
   PcsUse.honestCommitGame (Spec.Pi1.setupShape deployment.shape) (pure ())
     (fun _ ↦ Spec.Pi1.setupWords deployment.program deployment.shape) (fun _ c ↦ adv adversary c)
 
@@ -133,7 +136,7 @@ theorem Pr_setupNotExtracted_le (adversary : Adversary) {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) (hQ : Q < 2 ^ 250)
     (hs : (Spec.Pi1.setupShape deployment.shape).Valid) :
     Rpm.Pr (Rpm.run (experimentO deployment (preC deployment) adversary)) (SetupNotExtracted deployment) ≤
-      LeanPcs.completenessBound (0 + Q) + LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
+      Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
         ((Spec.Pi1.setupShape deployment.shape).n : ℚ) / 2 ^ 192 := by
   unfold experimentO
   rw [PcsUse.openingExperiment_eq]

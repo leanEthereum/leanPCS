@@ -35,9 +35,12 @@ program returns a value breaking `Post`; it is the expectation `VerifierProgram.
 indicator of a bad return.
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field VerifierProgram LeanPcs.Field
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
 
 @[expose] public section
 
@@ -45,7 +48,16 @@ variable {α : Type}
 
 /-! ## Expectations over the remaining challenges -/
 
-namespace VerifierProgram
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile.VerifierProgram
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
+variable {α : Type}
 
 /-- The expectation of `g` at the return, over the challenges up to the first prover move:
 `g a h` at a return of `a` after the whole history `h`, `0` at a rejection, a prover move, or an
@@ -110,7 +122,14 @@ theorem retExp_le_add {g g' : α → List Ev → ENNReal} {T : ENNReal}
     · exact retExp_le_add hg h₀ _ _
     · simp
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
+variable {α : Type}
 
 namespace Spec
 

@@ -27,7 +27,8 @@ words: `W`'s and the setup's at the true fold values and `σ(t)` (`Alg.witness_c
 
 namespace Pi2.Complete
 
-open Finset Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open Finset Polynomial Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Protocol.Verifier Spec Spec.Pi2
+  Pi2.Piop Pi2.Sound
 open LeanPcs.Field
 
 namespace Alg
@@ -106,9 +107,10 @@ theorem hCOf_top_honest {inst : Instance} (hF : Facts inst)
 variable (g : KeccakState → KeccakState)
 
 /-- An honest commitment holds the words it was given. -/
-theorem commit_words {shape : LeanPcs.Shape} {W : Vector K (2 ^ shape.n)} {com : LeanPcs.Prover.Committed shape}
-    (h : Id.run (LeanPcs.Prover.commit (pg g) shape W) = some com) : com.words = W := by
-  unfold LeanPcs.Prover.commit at h
+theorem commit_words {shape : Spec.LeanPcs.Shape} {W : Vector K (2 ^ shape.n)} {com : Spec.LeanPcs.Prover.Committed
+    shape}
+    (h : Id.run (Spec.LeanPcs.Prover.commit (pg g) shape W) = some com) : com.words = W := by
+  unfold Spec.LeanPcs.Prover.commit at h
   split at h
   · have := Option.some.inj h
     rw [← this]
@@ -117,8 +119,8 @@ theorem commit_words {shape : LeanPcs.Shape} {W : Vector K (2 ^ shape.n)} {com :
 /-- **The honest stream's parts**, either fold: the committed words, and the stream the reads, the two commitments,
 the fold's tail. -/
 theorem streamOf_some {inst : Instance} {claim reads : Bytes} {w : Array K} {stream : Bytes}
-    {wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape}
-    {qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩}
+    {wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape}
+    {qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩}
     (h : streamOf g inst claim reads w = some (stream, wCom, qCom)) :
     let st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
     let st2 := kg g (st1 ++ [])
@@ -142,7 +144,7 @@ theorem streamOf_some {inst : Instance} {claim reads : Bytes} {w : Array K} {str
 
 /-- The verifier's public scalars on 120 bytes of reads are the honest head's. -/
 theorem scalarsOf_honest (spec : VerifierSpec) (hr : spec.reads = [.hash, .hash, .hash]) (publicInput reads : Bytes)
-    (hreads : reads.length = 120) (wc qc : LeanPcs.Commitment) (α γ t : E) :
+    (hreads : reads.length = 120) (wc qc : Spec.LeanPcs.Commitment) (α γ t : E) :
     scalarsOf spec publicInput reads = (honestHead publicInput reads wc qc α γ t).scalars := by
   unfold scalarsOf
   simp only [hr, readPublic, List.foldlM_cons, List.foldlM_nil, StateT.run']
@@ -151,13 +153,13 @@ theorem scalarsOf_honest (spec : VerifierSpec) (hr : spec.reads = [.hash, .hash,
   simp [Spec.Pi2.slice, hreads, honestHead, Pi2.Sound.headOf, hashLimbs]
 
 /-- A claim at a point of the right length has the committed words' value there. -/
-theorem claimAt_value {shape : LeanPcs.Shape} (com : LeanPcs.Prover.Committed shape) (pt : List E)
+theorem claimAt_value {shape : Spec.LeanPcs.Shape} (com : Spec.LeanPcs.Prover.Committed shape) (pt : List E)
     (h : pt.length = shape.n) :
     (com.claimAt (Membership.toPoint _ pt)).value = multilinearEval (com.words.toList.map ofK) pt := by
   have hp : (Membership.toPoint shape.n pt).toList = pt := by
     refine List.ext_getElem (by simp [h]) fun i h1 h2 ↦ ?_
     simp [Membership.toPoint, List.getD_eq_getElem?_getD, h2]
-  simp only [LeanPcs.Prover.Committed.claimAt, hp]
+  simp only [Spec.LeanPcs.Prover.Committed.claimAt, hp]
 
 /-- The three 40-byte slices of 120 bytes of reads concatenate to them. -/
 theorem slices_flatten (reads : Bytes) (h : reads.length = 120) :
@@ -177,8 +179,8 @@ theorem values_honestClaims {inst : Instance} (hF : Facts inst) (hr : inst.spec.
     (hH : Holds inst.circuit w (scalarsOf inst.spec publicInput reads))
     (hsat : SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) (scalarsOf inst.spec publicInput reads)
       (wPoly inst.circuit.logN w))
-    {wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape}
-    {qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩} {α γ t : E}
+    {wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape}
+    {qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩} {α γ t : E}
     (hwW : wCom.words = stackOf _ (wWordsOf inst.circuit w))
     (hqW : qCom.words = stackOf _ (qWordsOf inst.circuit w α γ)) (hα : α ∉ alphaBad inst.circuit)
     (hall : valuesAll inst.spec (honestHead publicInput reads wCom.commitment qCom.commitment α γ t)

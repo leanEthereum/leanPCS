@@ -30,7 +30,7 @@ of the lazy run (`support_run_programmedOn_subset`).
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 variable {D₁ R₁ ι' : Type} {spec' : OracleSpec.{0, 0} ι'} {σ α : Type}
   (P : D₁ → Prop) [DecidablePred P]
@@ -240,4 +240,4 @@ theorem run_lazyOn_evalDistEq (hk : KeepsAnswers P lookup record base)
         exact hbase fun O ↦ programmedOn_inl_of_not O hx
     · exact hbase fun O ↦ rfl
 
-end Common
+end LeanPcs.Common

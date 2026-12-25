@@ -12,8 +12,8 @@ public import LeanPcs.Protocol.Compile.Rom.RunC
 /-!
 # leanPCS's run at its hash kit
 
-The statement reads leanPCS's verifier program in the tree of SHAKE256-320 (`LeanPcs.openWith`,
-`LeanPcs.run`). These are the compiled reading at leanPCS's hash kit (`LeanPcs.kit`) that the
+The statement reads leanPCS's verifier program in the tree of SHAKE256-320 (`Spec.LeanPcs.openWith`,
+`Spec.LeanPcs.run`). These are the compiled reading at leanPCS's hash kit (`LeanPcs.kit`) that the
 random-oracle theorem of the compiled verifier is about, with the hash SHAKE256-320 over the
 permutation and the stock completion:
 
@@ -27,26 +27,26 @@ permutation and the stock completion:
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
 
 /-! ## The tree -/
 
-theorem digestBytes_eq (digest : Digest320) : digestBytes digest = Merkle.digestBytes digest := rfl
+theorem digestBytes_eq (digest : Digest320) : Spec.LeanPcs.digestBytes digest = Merkle.digestBytes digest := rfl
 
 theorem takeDigestBack_eq (bytes : Bytes) :
-    takeDigestBack bytes = Merkle.takeDigestBack bytes := rfl
+    Spec.LeanPcs.takeDigestBack bytes = Merkle.takeDigestBack bytes := rfl
 
 theorem beside_eq (i : ℕ) (node sibling : Digest320) :
-    beside i node sibling = Merkle.beside i node sibling := rfl
+    Spec.LeanPcs.beside i node sibling = Merkle.beside i node sibling := rfl
 
 /-- The statement's level of an opening is the level of the tree at five words. -/
 theorem pairUp_eq : ∀ (nodes : List (ℕ × Digest320)) (bytes : Bytes),
-    pairUp nodes bytes = Merkle.pairUp nodes bytes
-  | [], bytes => by rw [pairUp, Merkle.pairUp]
-  | [(i, node)], bytes => by rw [pairUp, Merkle.pairUp, takeDigestBack_eq]; rfl
+    Spec.LeanPcs.pairUp nodes bytes = Merkle.pairUp nodes bytes
+  | [], bytes => by rw [Spec.LeanPcs.pairUp, Merkle.pairUp]
+  | [(i, node)], bytes => by rw [Spec.LeanPcs.pairUp, Merkle.pairUp, takeDigestBack_eq]; rfl
   | (i, node) :: (j, next) :: tl, bytes => by
-    rw [pairUp, Merkle.pairUp]
+    rw [Spec.LeanPcs.pairUp, Merkle.pairUp]
     simp only [pairUp_eq tl, pairUp_eq ((j, next) :: tl), takeDigestBack_eq, beside_eq]
 termination_by nodes => nodes.length
 
@@ -57,11 +57,11 @@ variable {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M K
 /-- The statement's climb of the levels is the climb of the tree at five words, the levels'
 pairs dropped. -/
 theorem climbLevels_eq : ∀ (height : ℕ) (nodes : List (ℕ × Digest320)) (bytes : Bytes),
-    climbLevels π height nodes bytes =
+    Spec.LeanPcs.climbLevels π height nodes bytes =
       (Option.map fun r ↦ r.2) <$> Merkle.climbLevels (shake256_320With π) height nodes bytes
-  | 0, nodes, bytes => by simp [climbLevels, Merkle.climbLevels]
+  | 0, nodes, bytes => by simp [Spec.LeanPcs.climbLevels, Merkle.climbLevels]
   | height + 1, nodes, bytes => by
-    simp only [climbLevels, Merkle.climbLevels, pairUp_eq]
+    simp only [Spec.LeanPcs.climbLevels, Merkle.climbLevels, pairUp_eq]
     rcases Merkle.pairUp nodes bytes with _ | ⟨pairs, b⟩
     · simp
     · simp only [map_bind, climbLevels_eq height, hashPairWith, digestBytes_eq]
@@ -74,12 +74,12 @@ theorem climbLevels_eq : ∀ (height : ℕ) (nodes : List (ℕ × Digest320)) (b
 completion**, its leaves kept. -/
 theorem openWith_eq (root : Digest320) (height width row : ℕ) (positions : List ℕ)
     (bytes : Bytes) :
-    openWith π root height width row positions bytes =
+    Spec.LeanPcs.openWith π root height width row positions bytes =
       (Option.map fun r ↦ (r.1.map (·.leaf), r.2)) <$>
         openWithHashC (shake256_320With π) root height width row (fun _ leaf ↦ leaf) positions
           bytes := by
   rw [openWithHashC_eq]
-  unfold openWith
+  unfold Spec.LeanPcs.openWith
   change (match readLeavesC width row (fun _ leaf ↦ leaf) (distinctPositions positions) [] bytes
     with
     | none => pure none
@@ -101,14 +101,14 @@ theorem openWith_eq (root : Digest320) (height width row : ℕ) (positions : Lis
 over the permutation for the hash and the stock completion, whatever history it carries. -/
 theorem run_eq {α : Type} (p : VerifierProgram α) :
     ∀ (s : PcsState) (h : List Ev),
-      run π p s = (Option.map fun r ↦ (r.1, r.2.toPcs)) <$>
+      Spec.LeanPcs.run π p s = (Option.map fun r ↦ (r.1, r.2.toPcs)) <$>
         runWithHashC kit Completion.stock (shake256_320With π) π p s.toRun h := by
   induction p with
-  | ret a => intro s h; simp [run, runWithHashC]
-  | fail => intro s h; simp [run, runWithHashC]
+  | ret a => intro s h; simp [Spec.LeanPcs.run, runWithHashC]
+  | fail => intro s h; simp [Spec.LeanPcs.run, runWithHashC]
   | read k ih =>
     intro s h
-    simp only [run, runWithHashC, PcsState.toRun]
+    simp only [Spec.LeanPcs.run, runWithHashC, PcsState.toRun]
     rcases takeScalar s.proof with _ | ⟨x, rest⟩ <;> rcases s.sponge.ground with _ | g
     · simp
     · simp
@@ -117,11 +117,11 @@ theorem run_eq {α : Type} (p : VerifierProgram α) :
     · simp
   | sample k ih =>
     intro s h
-    simp only [run, runWithHashC, PcsState.toRun, map_bind]
+    simp only [Spec.LeanPcs.run, runWithHashC, PcsState.toRun, map_bind]
     exact bind_congr fun r ↦ ih r.1 ⟨r.2, s.proof, s.roots⟩ _
   | grind bits k ih =>
     intro s h
-    simp only [run, runWithHashC, PcsState.toRun]
+    simp only [Spec.LeanPcs.run, runWithHashC, PcsState.toRun]
     rcases takeScalar s.proof with _ | ⟨n, rest⟩ <;> rcases s.sponge.ground with _ | g
     · simp
     · simp
@@ -133,7 +133,7 @@ theorem run_eq {α : Type} (p : VerifierProgram α) :
     · simp
   | commit height width row k ih =>
     intro s h
-    simp only [run, runWithHashC, PcsState.toRun, kit_takeRoot, kit_scalars]
+    simp only [Spec.LeanPcs.run, runWithHashC, PcsState.toRun, kit_takeRoot, kit_scalars]
     rcases ht : takeRoot s.proof with _ | ⟨root, low, high, rest⟩ <;>
       rcases s.sponge.ground with _ | g
     · simp
@@ -145,7 +145,7 @@ theorem run_eq {α : Type} (p : VerifierProgram α) :
     · simp
   | query i ps k ih =>
     intro s h
-    simp only [run, runWithHashC, PcsState.toRun]
+    simp only [Spec.LeanPcs.run, runWithHashC, PcsState.toRun]
     rcases s.roots[i]? with _ | ⟨root, height, width, row⟩
     · simp
     · simp only [openWith_eq, map_bind, bind_map_left,

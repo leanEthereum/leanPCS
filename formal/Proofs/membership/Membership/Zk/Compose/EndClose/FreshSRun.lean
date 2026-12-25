@@ -17,12 +17,14 @@ it give (the first phase's `Q`, the index's commitment, `W`'s two attempts, `α`
 
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec LazyCommitted Pick RomCache RomSim Sized attemptBound attemptBound_le attemptErrorTight callCost
     chain exists_ext length_of_mem_support_draws natCast_div_two_pow oodCoord prEvent_oodCoord_inK runS runS_bind
@@ -248,7 +250,8 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
   have hi := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
   generalize paddingCount = n
   refine pr_step _ _ _ _ _ fun zp hzp ↦ ?_
-  have hp := sized_of_mem_support_runS _ (lift_liftCoins_cost (LeanPcs.draws n LeanPcs.uniformWord)) hi zp hzp
+  have hp := sized_of_mem_support_runS _ (lift_liftCoins_cost (Security.LeanPcs.draws n Security.LeanPcs.uniformWord))
+    hi zp hzp
   refine pr_step _ _ _ _ _ fun zw hzw ↦ ?_
   have hw := sized_of_mem_support_runS _
     (lift_liftCoins_cost (draws zkAttempts (uniformTable (wDataVars + 2)))) hp zw hzw

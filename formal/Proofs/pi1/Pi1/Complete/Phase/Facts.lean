@@ -19,9 +19,11 @@ So **`openingBounds`**: each opening is refused at most with leanPCS's completen
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always always_bind always_pure always_keccak256With_length)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls)
 
@@ -34,14 +36,14 @@ theorem traceIn_of_traceOf {shape : Shape} {program : Spec.KeccakVm.Program} {pu
 
 theorem blocks_le (a b : Nat) (h : a ≤ b) : blocks a ≤ b / 136 + 1 := by
   have := blocks_mono h
-  unfold blocks LeanPcs.VCalls.blocks at *
+  unfold blocks LeanPcs.Sound.Calls.blocks at *
   omega
 
 -- `omega` on the shape's unfolded table sizes recurses past the default depth (512).
 set_option maxRecDepth 10000 in
 /-- **The writer's calls before `C2`'s commitment**: at most `2^11`. -/
 theorem frontCost_holds (shape : Shape) (hs : shape ∈ shapes) (program : Spec.KeccakVm.Program)
-    (publicInput : Bytes) (trace : Trace) (z : Array K) (c1 : LeanPcs.Commitment) (seed : Bytes)
+    (publicInput : Bytes) (trace : Trace) (z : Array K) (c1 : Spec.LeanPcs.Commitment) (seed : Bytes)
     (ht : TraceIn shape publicInput trace) (hseed : seed.length = 32) :
     Calls ((front Rpm.queryPermutation shape program trace z c1).run (KeccakChannel.writer seed)) (2 ^ 11) ∧
       Always ((front Rpm.queryPermutation shape program trace z c1).run (KeccakChannel.writer seed))
@@ -66,7 +68,7 @@ theorem frontCost_holds (shape : Shape) (hs : shape ∈ shapes) (program : Spec.
 
 /-- **The writer's calls after `C2`'s commitment**: at most `2^12`. -/
 theorem backCost_holds (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : Bytes) (trace : Trace)
-    (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) (ch : KeccakChannel)
+    (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) (ch : KeccakChannel)
     (hseed : seed.length = 32) (hst : ch.state.length = 32) (hp : ch.cursor - ch.absorbed ≤ 2 ^ 12) :
     Calls ((back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch) (2 ^ 12) := by
   have hv : Pi1.Sound.Code.batchVars shape ≤ 27 := by
@@ -81,7 +83,8 @@ theorem backCost_holds (shape : Shape) (hs : shape ∈ shapes) (seed publicInput
   omega
 
 /-- **The seed's calls**: two Keccak-256s of at most `131` bytes. -/
-theorem seedCost_holds (shape : Shape) (hs : shape ∈ shapes) (programIv publicInput : Bytes) (f : LeanPcs.Commitment)
+theorem seedCost_holds (shape : Shape) (hs : shape ∈ shapes) (programIv publicInput : Bytes) (f :
+    Spec.LeanPcs.Commitment)
     (hiv : programIv.length = 32) (hpi : publicInput.length = 32) :
     Calls (seedOf Rpm.queryPermutation shape programIv publicInput f) 2 := by
   unfold seedOf contractIvWith seedWith

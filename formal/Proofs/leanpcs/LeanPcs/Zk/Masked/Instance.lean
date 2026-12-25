@@ -13,8 +13,8 @@ public import LeanPcs.Zk.Step.MerkleCoupled
 /-!
 # leanPCS's own layout is a masked layout
 
-`leanPcsLayout`: leanPCS's zero-knowledge layout (`LeanPcs.Zk.table`, `LeanPcs.Zk.point`,
-`LeanPcs.Zk.hides`, at the shapes of `ZkValid`) as a `ZkLayout`, its `good` challenges and bounds
+`leanPcsLayout`: leanPCS's zero-knowledge layout (`Spec.LeanPcs.Zk.table`, `Spec.LeanPcs.Zk.point`,
+`Spec.LeanPcs.Zk.hides`, at the shapes of `ZkValid`) as a `ZkLayout`, its `good` challenges and bounds
 those of `LeanPcs/Zk/Alg/` and `LeanPcs.Zk.Stop.IdealEvent`. Its facts are proved from them:
 `leanPcs_facts` (the algebra), `leanPcs_m2` (`LeanPcs.Zk.Step.M2Rows`), `leanPcs_rare` (the ideal
 opening's bad challenges).
@@ -27,7 +27,7 @@ A distinguisher of the statement is an environment (`envOf`, `envOf_callsAtMost`
 
 namespace LeanPcs.Zk.Masked
 
-open LeanPcs Spec.Field LeanPcs.Protocol
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -38,10 +38,10 @@ noncomputable def leanPcsLayout : ZkLayout where
   decValid _ _ := inferInstance
   valid_zk h := h
   dataLen n := 2 ^ n
-  table := LeanPcs.Zk.table
+  table := Spec.LeanPcs.Zk.table
   table_add := LeanPcs.Zk.table_add
-  point := LeanPcs.Zk.point
-  hides := LeanPcs.Zk.hides
+  point := Spec.LeanPcs.Zk.point
+  hides := Spec.LeanPcs.Zk.hides
   value data p := evalWords data p.toList
   rowBlock := List.take 17
   oodOk _ := True
@@ -138,7 +138,8 @@ section Distinguisher
 
 attribute [local instance] leanPcsLayout
 
-open LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanIsa Spec.Keccak LeanPcs.Protocol.KeccakHash Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile
+  Spec.Verifier
 
 /-! ## A distinguisher as an environment -/
 
@@ -176,7 +177,7 @@ theorem romWorld_eq_romWorldE (distinguisher : ZeroKnowledgeDistinguisher) :
   have hh : ∀ data, embedZ (callH data) = lazyOps.hash data := fun data ↦
     (congrFun lazyOps_hash data).symm
   have hp : ∀ x, embedZ (callPi x) = lazyOps.perm x := fun x ↦ (congrFun lazyOps_perm x).symm
-  have hl : ∀ {α : Type} (c : Rpm.Comp α), embedZ (liftZ c) = lazyOps.lift c := fun c ↦
+  have hl : ∀ {α : Type} (c : Security.Rpm.Comp α), embedZ (liftZ c) = lazyOps.lift c := fun c ↦
     (lazyOps_lift c).symm
   rw [zkGame, realWorldStopWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind]
   simp only [hh, hp, hl, realWorldStopWith, realGameE, envOf, lazyOps_env, embedE_map, embedE_liftE,
