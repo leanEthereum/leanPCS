@@ -149,7 +149,8 @@ failing modules none of whose imports fail. The common breakages are local by co
 
 **Conventions**, so that a change breaks one place, visibly:
 - `simp` without `only` only where it closes the goal; elsewhere `simp only [...]` (`simp?` gives the list) or
-  `suffices` with the simplified goal: Mathlib's flexible linter, on in every proof package of this repository, rejects the others.
+  `suffices` with the simplified goal: Mathlib's flexible linter, on in every proof package of this repository, rejects
+  the others.
 - No `maxHeartbeats` override. A slow proof is split into lemmas, or a large definition is kept from unfolding
   (`attribute [local irreducible]`, an equation lemma), so that elaboration never unfolds it; `set_option
   diagnostics true` names what it unfolds. An override would have to be listed, with why, in `tools/lint-allow.txt`
@@ -161,10 +162,11 @@ failing modules none of whose imports fail. The common breakages are local by co
   imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
   `Base.Facts`, one on the fields `K` and `E` in `Base.Field.Facts`; leanVM's own, such as `ofK_add`, are not
   restated), not copied.
-- Kernel evaluations stay cheap: arithmetic in `K` goes through `Base.KernelMul.mulNat` (`Base.Field.KernelMul`: the computation written over a
-  product taken as an argument, equal to the statement's at `(· * ·)`; `Pi1.Ids.cf_eq_of`); the rewriting of deployed
-  data before `decide +kernel` goes through a lemma stated for any argument (`Pi1.Ids.degTotal_le_of`), since the kernel
-  re-evaluates closed terms it compares; a list read many times is read through a tree (`Base.Evm.checkNodesAt`).
+- Kernel evaluations stay cheap: arithmetic in `K` goes through `Base.KernelMul.mulNat` (`Base.Field.KernelMul`: the
+  computation written over a product taken as an argument, equal to the statement's at `(· * ·)`; `Pi1.Ids.cf_eq_of`);
+  the rewriting of deployed data before `decide +kernel` goes through a lemma stated for any argument
+  (`Pi1.Ids.degTotal_le_of`), since the kernel re-evaluates closed terms it compares; a list read many times is read
+  through a tree (`Base.Evm.checkNodesAt`).
 - The linters stay on: `linter.unusedSimpArgs` everywhere; `linter.unusedSectionVars` off only in the files where
   `omit … in` would be needed more than three times (`set_option` at the top of the file); `linter.concreteInstances`
   off only in the files it flags.
@@ -202,18 +204,18 @@ statement's definitions again (`fast_copy_modules`, `Proofs/fast/Fast/Copy.lean`
 the kernel checks the equation, and a `@[csimp]` lemma compiles the definition as the copy. Under them, proved forms:
 `K`'s product by integer products of words with holes, three by Karatsuba on halves (`Test/Fast/KMul.lean`, against the
 statement's loop on naturals with `xor` for the sum: a product of words with holes holds, at its class's bits, the
-parities of nibble digits that never carry), `E`'s by Karatsuba and with a factor in `K` by three (`Test/Fast/Field.lean`,
-from `K`'s product distributing over `xor` and commuting), Keccak's (`Proofs/fast/Fast/Keccak.lean`), and the prover's
-long loops by tasks, each proved equal to its loop (`Test/Fast/Par.lean`, `Sum.lean`, `Mle.lean`; the copies
-by hand in `Test/Fast/Base.lean` and `Test/Fast/Pi2.lean`: the transforms' layers, the codewords' lanes, the Merkle trees, the
-sumchecks' rounds and folds, WHIR's tables, the multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the
-compiler; no `@[extern]`, `implemented_by` or `native_decide`. `tools/fast_check.py` reads the build's C and checks that
-no runner reaches the statement's slow definitions. These proofs use no Mathlib, and the checks `pi2-witness-check`
-evaluates are defined apart from their proofs (`Pi2.Eval`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/`
-and, for `pi2-witness-check`, `Pi2.Eval`: 42 to 135 modules, none of the proof libraries and no Mathlib. From built
-libraries and an empty Lake cache, the 13 executables compile 157 C files, about 20 s on 32 threads. The statement's
-own constants (the deployed index, the circuits' `σ`) are evaluated, by the statement's code, when a program that
-imports them starts.
+parities of nibble digits that never carry), `E`'s by Karatsuba and with a factor in `K` by three
+(`Test/Fast/Field.lean`, from `K`'s product distributing over `xor` and commuting), Keccak's
+(`Proofs/fast/Fast/Keccak.lean`), and the prover's long loops by tasks, each proved equal to its loop
+(`Test/Fast/Par.lean`, `Sum.lean`, `Mle.lean`; the copies by hand in `Test/Fast/Base.lean` and `Test/Fast/Pi2.lean`: the
+transforms' layers, the codewords' lanes, the Merkle trees, the sumchecks' rounds and folds, WHIR's tables, the
+multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the compiler; no `@[extern]`, `implemented_by` or
+`native_decide`. `tools/fast_check.py` reads the build's C and checks that no runner reaches the statement's slow
+definitions. These proofs use no Mathlib, and the checks `pi2-witness-check` evaluates are defined apart from their
+proofs (`Pi2.Eval`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/` and, for `pi2-witness-check`, `Pi2.Eval`:
+42 to 135 modules, none of the proof libraries and no Mathlib. From built libraries and an empty Lake cache, the 13
+executables compile 157 C files, about 20 s on 32 threads. The statement's own constants (the deployed index, the
+circuits' `σ`) are evaluated, by the statement's code, when a program that imports them starts.
 
 **Results** (the commit's build; the Rust's vectors written by `--locked` builds; one runner at a time on an AMD EPYC
 9355P, 32 cores, shared with other builds; wall time and peak memory):
@@ -302,10 +304,10 @@ the whole bound (`zero`: a choice in scope rejected otherwise never happens); `n
 `zeroKnowledge_both_of_steps : RealClosePre → EndClose → ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`
 (`Security.Membership`, for well-formed statements, `WellFormed`: a 32-byte key with no `piop_key`, as the deployed
 contract requires; the one-proof first step is the pre-proof one with no call before the choice, `realClose_of_pre`):
-the simulator (`simulator`, `Compose/End/Ideal.lean`) answers every call of `π`, `π⁻¹` in leanPCS's two-oracle random-oracle
-model and makes a proof from the statement alone (`fakeProof`: `W` and `T` Merkle-lazy on leanPCS's simulator's tables,
-the revealed values of columns with no cell and fresh padding words, `blankColumns`, the openings at the verifier's
-points and values). The chain, its errors summing to at most `zkBound` (`zkPreBound`):
+the simulator (`simulator`, `Compose/End/Ideal.lean`) answers every call of `π`, `π⁻¹` in leanPCS's two-oracle
+random-oracle model and makes a proof from the statement alone (`fakeProof`: `W` and `T` Merkle-lazy on leanPCS's
+simulator's tables, the revealed values of columns with no cell and fresh padding words, `blankColumns`, the openings at
+the verifier's points and values). The chain, its errors summing to at most `zkBound` (`zkPreBound`):
 
 | Step | From | To | Status |
 |---|---|---|---|

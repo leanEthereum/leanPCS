@@ -262,7 +262,8 @@ derived file lists its changes against upstream in its header.
   [Mathlib](https://github.com/leanprover-community/mathlib4) `v4.36.0`,
   [CompPoly](https://github.com/Verified-zkEVM/CompPoly), [ArkLib](https://github.com/Verified-zkEVM/ArkLib),
   [VCVio](https://github.com/Verified-zkEVM/VCVio), [PolyFun](https://github.com/Verified-zkEVM/PolyFun), Apache-2.0;
-  [Clean](https://github.com/Verified-zkEVM/clean), MIT); files adapted from leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0) say so in their headers.
+  [Clean](https://github.com/Verified-zkEVM/clean), MIT); files adapted from leanerVM `mumbai` `6175f1a0` (MIT OR
+  Apache-2.0) say so in their headers.
 - **Third-party credits** carried by derived files: [succinctlabs/flock](https://github.com/succinctlabs/flock) (MIT
   OR Apache-2.0), [Plonky3](https://github.com/Plonky3/Plonky3) (MIT OR Apache-2.0),
   [binius64](https://github.com/binius-zk/binius64) (Apache-2.0), [bolt-rs](https://github.com/bcc-research/bolt-rs)

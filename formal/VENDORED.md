@@ -24,7 +24,7 @@ The vendored files keep upstream's comments, which also cite what is not vendore
 `Common/Fast/`, `tools/fast-check.sh` (this repository's check is `tools/fast_check.py`),
 `LeanVM/Protocol/Extraction/Fast/` and the schemes' and LeanDA's facts of `Proofs/common`.
 `Security/LeanVmSoundness.lean` and `LeanVmCompleteness.lean` state leanVM's own end theorems, which are not proved
-here.
+here. The test that reads `Spec/Verifier/Parameters.lean` by path reads the copy in `crates/upstream/formal/`.
 
 - **Statements**: `Security/LeanPcs.lean`: the structure `Security.LeanPcsTheorems extractor simulator`, with the four
   fields `extraction` (the commitment binds the words the extractor reads), `completeness`, `zkCompleteness`
