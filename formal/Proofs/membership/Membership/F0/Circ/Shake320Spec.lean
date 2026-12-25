@@ -3,7 +3,6 @@ module
 
 public import Membership.F0.Circ.Defs
 public import Base.Keccak.Bits
-public import PcsUse.Frame
 
 @[expose] public section
 
@@ -30,7 +29,14 @@ def S320 (data : List UInt8) : List UInt8 :=
 theorem h40_eq_S320 (tag x : List UInt8) : Spec.Frame.h40 tag x = S320 (Spec.Frame.tag32 tag ++ x) := rfl
 
 /-- `S320` returns `40` bytes. -/
-theorem S320_length (data : List UInt8) : (S320 data).length = 40 := LeanPcs.digestBytes_length _
+theorem S320_length (data : List UInt8) : (S320 data).length = 40 := by
+  unfold S320 Spec.LeanPcs.digestBytes
+  generalize Id.run (Spec.LeanPcs.shake256_320With Spec.keccakPerm data) = d
+  have hw : ∀ w, (wordBytes w).length = 8 := fun w => by simp [wordBytes]
+  obtain ⟨⟨l⟩, hl⟩ := d
+  simp only [List.size_toArray] at hl
+  match l, hl with
+  | [a, b, c, e, f], _ => simp [Vector.toList, hw]
 
 /-- The state SHAKE256 of a short message (one block) applies Keccak-f[1600] to. -/
 def absorbState (data : List UInt8) : KeccakState :=

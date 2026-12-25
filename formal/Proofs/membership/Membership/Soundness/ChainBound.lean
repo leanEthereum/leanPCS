@@ -97,7 +97,7 @@ theorem stOfLabel_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : 
   rw [stOfLabel, e]
   congr 1
   · rw [show 112 = 80 + 32 by rfl, ← List.drop_drop, List.drop_left' hP, List.drop_left' hp, List.take_left' hy]
-  · rw [show 144 = 80 + (32 + 32) by rfl, ← List.drop_drop, List.drop_left' hP, ← List.drop_drop,
+  · rw [show 136 = 80 + (32 + 24) by rfl, ← List.drop_drop, List.drop_left' hP, ← List.drop_drop,
       List.drop_left' hp, List.drop_left' hy, List.take_of_length_le hr.le]
   · rw [List.drop_left' hP, List.take_left' hp]
 

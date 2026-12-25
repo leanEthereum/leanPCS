@@ -127,7 +127,7 @@ theorem bitOf_take (l : List UInt8) (n k : Nat) (hk : k < 8 * n) : bitOf (l.take
   simp only [bitOf, List.getD_eq_getElem?_getD, List.getElem?_take, show k / 8 < n by omega, ite_true]
 
 /-- `h40` returns `40` bytes. -/
-theorem h40_length (tag data : List UInt8) : (Spec.Frame.h40 tag data).length = 40 := PcsUse.length_h40 _ _
+theorem h40_length (tag data : List UInt8) : (Spec.Frame.h40 tag data).length = 40 := S320_length _
 
 /-! ## The public words -/
 

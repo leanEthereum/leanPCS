@@ -33,7 +33,7 @@ def logRows : Nat := 22
 
 /-- The rows the deployed circuit uses (`used_rows` of `membership()`), which `Data.circuitDigest`'s check and the
 Rust's `membership_lean_data_is_current` pin. -/
-def usedRows : Nat := 3878615
+def usedRows : Nat := 3899177
 
 /-- `PUBLIC_WORDS`: the public `K`-words. -/
 def publicWords : Nat := 8

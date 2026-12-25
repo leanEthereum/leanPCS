@@ -142,7 +142,7 @@ structure Ingredients where
       Holds T cl.copy →
         Membership.F1.Accepts y3 I (F0.stmtOf st) (readW W).1 (readT T).1 α s ![x, c, sum] nU nV t r
   /-- Cells satisfying `P` at a statement's pins spell a witness of the statement. -/
-  relation : ∀ st : Statement, st.y.length = 32 → st.root.length = 32 → ∀ w, P.Sat (F0.stmtOf st) w →
+  relation : ∀ st : Statement, st.y.length = 24 → st.root.length = 40 → ∀ w, P.Sat (F0.stmtOf st) w →
     Relation st (witnessOf w)
 
 variable (ing : Ingredients)
@@ -270,7 +270,7 @@ theorem extracts_of {o : TraceOutcome} (hacc : o.accepted = true) (hf : ¬ Frame
   refine ⟨claim, hrc, ?_⟩
   rw [hst]
   set st := (parseInput v.input).1 with hst'
-  have hy : st.y.length = 32 ∧ st.root.length = 32 := by
+  have hy : st.y.length = 24 ∧ st.root.length = 40 := by
     simp only [Statement.wellFormed, Bool.and_eq_true, beq_iff_eq] at hwf
     exact ⟨hwf.1.1.1, hwf.1.1.2⟩
   -- the extractor reads `W` at the PIOP's commitment

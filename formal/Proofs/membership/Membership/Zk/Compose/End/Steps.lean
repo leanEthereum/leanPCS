@@ -186,8 +186,8 @@ def ClaimBounded : Prop :=
 digests (the relation), the key `32` bytes (`WellFormed`). -/
 theorem resolvedClaim_length {statement : Statement} {witness : Witness} (hrel : Relation statement witness)
     (hwf : Security.Membership.WellFormed statement) : statement.resolvedClaim.bytes.length = 98 := by
-  have hy : statement.y.length = 32 := by rw [hrel.2.2.2.2.1]; exact Membership.Completeness.pair_length _ _
-  have hr : statement.root.length = 32 := by rw [hrel.2.2.2.2.2]; exact Membership.Completeness.root_length _
+  have hy : statement.y.length = 24 := by rw [hrel.2.2.2.2.1]; exact Membership.Completeness.yOf_length _
+  have hr : statement.root.length = 40 := by rw [hrel.2.2.2.2.2]; exact Membership.Completeness.root_length _
   have hk : statement.piop.length = 32 := (Membership.Completeness.emptyKey_facts hwf).1
   simp [Statement.resolvedClaim, Statement.msg, Spec.Frame.ResolvedClaim.bytes, hy, hr, hk]
 

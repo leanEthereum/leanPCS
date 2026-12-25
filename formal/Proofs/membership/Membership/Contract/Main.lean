@@ -175,9 +175,9 @@ theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp
   rfl
 
 /-- The index commitment's root and answer, as the contract holds them: two words. -/
-def idxHead : Nat := 0xbed6d5a75f268b14b791d0f0da09037a58ac6b168b68a5755ef7a67e87fb9485
+def idxHead : Nat := 0x1c0801783c34234c0a55e25f2f4b2c03eff2dce5b43a6c82d982f5db9b0407c4
 
-def idxTail : Nat := 0x0ff66882e2dfcf33d4a3b6ebcb8db47f2a6e36e3d6a36a04137738e9ad791198
+def idxTail : Nat := 0x0d4cbfe16de7a0bfa76ead185bad556286eba8ee791b6e3a72c33c82831f997a
 
 theorem idx_bytes_words : wordBytes (idxHead % wordModulus) ++
     wordBytes ((idxTail % wordModulus >>> 192 <<< 192) ||| idxTail % wordModulus) = Data.indexCommitment.bytes := by

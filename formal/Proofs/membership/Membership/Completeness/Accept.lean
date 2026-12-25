@@ -34,25 +34,29 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.
 theorem toWords_toList (n : ℕ) (A : Array K) : (toWords n A).toList = (List.range (2 ^ n)).map fun i ↦ A.getD i 0 := by
   apply List.ext_getElem <;> simp [toWords]
 
-/-- `pair a b` is `32` bytes long. -/
-theorem pair_length (a b : Bytes) : (Spec.Membership.pair a b).length = 32 := PcsUse.length_keccak256 _
+/-- `pair a b` is `40` bytes long. -/
+theorem pair_length (a b : Bytes) : (Spec.Membership.pair a b).length = 40 := PcsUse.length_h40 _ _
 
-theorem foldl_pair_length {α : Type} (f : Bytes → α → Bytes) (hf : ∀ n a, (f n a).length = 32) :
-    ∀ (l : List α) (init : Bytes), init.length = 32 → (l.foldl f init).length = 32
+/-- `y` is `24` bytes long. -/
+theorem yOf_length (x : Bytes) : (Spec.Membership.yOf x).length = 24 := by
+  simp [Spec.Membership.yOf, PcsUse.length_h40]
+
+theorem foldl_pair_length {α : Type} (f : Bytes → α → Bytes) (hf : ∀ n a, (f n a).length = 40) :
+    ∀ (l : List α) (init : Bytes), init.length = 40 → (l.foldl f init).length = 40
   | [], _, h => h
   | a :: l, _, _ => foldl_pair_length f hf l _ (hf _ a)
 
-/-- A witness' Merkle root is `32` bytes long. -/
-theorem root_length (w : Witness) : w.root.length = 32 := by
+/-- A witness' Merkle root is `40` bytes long. -/
+theorem root_length (w : Witness) : w.root.length = 40 := by
   unfold Witness.root
-  refine foldl_pair_length _ (fun n a ↦ ?_) _ _ (pair_length _ _)
+  refine foldl_pair_length _ (fun n a ↦ ?_) _ _ (PcsUse.length_h40 _ _)
   obtain ⟨sib, i⟩ := a
   dsimp only
   split <;> exact pair_length _ _
 
 /-- **The honest PIOP input parses back** to the statement and the prover's stream. -/
 theorem parse_honest (key y root wR tR : Bytes) (wo tO x c sum nU nV : E) (hk : key.length = 32)
-    (hy : y.length = 32) (hr : root.length = 32) (hw : wR.length = 40) (ht : tR.length = 40) :
+    (hy : y.length = 24) (hr : root.length = 40) (hw : wR.length = 40) (ht : tR.length = 40) :
     let input := (32 :: 64 :: (key ++ (y ++ root))) ++
       (wR ++ tR ++ ([wo, tO] ++ [x, c, sum, nU, nV]).flatMap elementBytes)
     input.length = inputLen ∧ input.take 2 = [32, 64] ∧
@@ -74,7 +78,7 @@ theorem parse_honest (key y root wR tR : Bytes) (wo tO x c sum nU nV : E) (hk : 
     rw [show 178 + 24 * i = 98 + (80 + 24 * i) by omega, hdrop, show 80 + 24 * i = (wR ++ tR).length + 24 * i by
       simp [hw, ht], ← List.drop_drop, List.drop_left]
     exact Membership.Soundness.element_flatMap _ i (by simpa using hi)
-  have hst : ((input.drop 34).take 32 = y) ∧ ((input.drop 66).take 32 = root) ∧ ((input.drop 2).take 32 = key) := by
+  have hst : ((input.drop 34).take 24 = y) ∧ ((input.drop 58).take 40 = root) ∧ ((input.drop 2).take 32 = key) := by
     have e1 : input = ([32, 64] ++ key) ++ (y ++ (root ++ (wR ++ tR ++ F))) := by simp [input, hF]
     have e2 : input = ([32, 64] ++ key ++ y) ++ (root ++ (wR ++ tR ++ F)) := by simp [input, hF]
     have e3 : input = [32, 64] ++ (key ++ (y ++ root ++ (wR ++ tR ++ F))) := by simp [input, hF]
@@ -289,7 +293,7 @@ theorem honest_consistent (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringC
 /-- **The honest frame parses back**: from the statement's lengths and the input's bytes, the frame's
 PIOP input and statement, the input's length and prefix, and its parse (the statement, the roots'
 halves, the out-of-domain answers and the revealed values). -/
-theorem honest_parse {st : Statement} (hy : st.y.length = 32) (hr : st.root.length = 32)
+theorem honest_parse {st : Statement} (hy : st.y.length = 24) (hr : st.root.length = 40)
     (hk : st.piop.length = 32) (hkz : (st.piop.take 32).any (· != 0) = true) {S tr : Bytes} (hS : S.length = 40)
     {wR tR : Bytes} (hwR : wR.length = 40) (htR : tR.length = 40) (wo tO x c sum nU nV : E)
     (hinput : st.resolvedClaim.bytes ++ tr = (32 :: 64 :: (st.piop ++ (st.y ++ st.root))) ++
@@ -329,8 +333,8 @@ theorem honest_frame_parse (g : KeccakState → KeccakState) {st : Statement} {w
         (st, [(rootHalves wR).1, (rootHalves wR).2, wc.commitment.oodValue, (rootHalves tR).1, (rootHalves tR).2,
           tc.commitment.oodValue, x, c, sum, nU, nV]) := by
   intro proof S wR tR
-  have hy : st.y.length = 32 := by rw [hrel.2.2.2.2.1]; exact pair_length _ _
-  have hr : st.root.length = 32 := by rw [hrel.2.2.2.2.2]; exact root_length w
+  have hy : st.y.length = 24 := by rw [hrel.2.2.2.2.1]; exact yOf_length _
+  have hr : st.root.length = 40 := by rw [hrel.2.2.2.2.2]; exact root_length w
   obtain ⟨hk, hkz⟩ := emptyKey_facts hkey
   have hinput : st.resolvedClaim.bytes ++ proof.transcript = (32 :: 64 :: (st.piop ++ (st.y ++ st.root))) ++
       (wR ++ tR ++ ([wc.commitment.oodValue, tc.commitment.oodValue] ++ [x, c, sum, nU, nV]).flatMap

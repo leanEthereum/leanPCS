@@ -438,8 +438,8 @@ section W2
 theorem wellFormed_of_rel {st : Statement} {w : Witness} (hrel : Relation st w)
     (hwf : Security.Membership.WellFormed st) : st.wellFormed = true := by
   obtain ⟨a, hal, -, hkey⟩ := hwf
-  have hy : st.y.length = 32 := by rw [hrel.2.2.2.2.1]; exact Membership.Completeness.pair_length _ _
-  have hr : st.root.length = 32 := by rw [hrel.2.2.2.2.2]; exact Membership.Completeness.root_length _
+  have hy : st.y.length = 24 := by rw [hrel.2.2.2.2.1]; exact Membership.Completeness.yOf_length _
+  have hr : st.root.length = 40 := by rw [hrel.2.2.2.2.2]; exact Membership.Completeness.root_length _
   have h20 : (20 : ℕ) = a.length := by rw [hal]; rfl
   simp only [Statement.wellFormed, hy, hr, hkey, Spec.Frame.emptyKey, List.length_append, hal, List.length_replicate,
     Spec.Frame.piopBytes, beq_self_eq_true, Bool.true_and]

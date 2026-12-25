@@ -157,9 +157,9 @@ theorem take_split (d : Bytes) (a b : Nat) : d.take (a + b) = d.take a ++ (d.dro
 theorem resolvedClaim_bytes (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) :
     (stmtOf d).resolvedClaim.bytes = d.take 98 := by
   have l1 : ((d.drop 2).take 32).length = 32 := by simp [hlen]
-  have l2 : ((d.drop 34).take 32 ++ (d.drop 66).take 32).length = 64 := by simp [hlen]
+  have l2 : ((d.drop 34).take 24 ++ (d.drop 58).take 40).length = 64 := by simp [hlen]
   simp only [stmtOf, parseInput, Statement.resolvedClaim, Statement.msg, Frame.ResolvedClaim.bytes, l1, l2]
-  rw [show (98 : Nat) = 2 + (32 + (32 + 32)) from rfl, take_split, h2, take_split, take_split, List.drop_drop,
+  rw [show (98 : Nat) = 2 + (32 + (24 + 40)) from rfl, take_split, h2, take_split, take_split, List.drop_drop,
     List.drop_drop]
   rfl
 
@@ -206,8 +206,12 @@ theorem V_word {k i : Nat} (h : nodesL[k]? = some (.calldata (34 + 8 * i) 8)) (h
     V d k = ofK ((stmtOf d).words.getD i 0) := by
   rw [V_calldata h, bytesAt_eq (by omega), toE_calldata8 (by simp [hlen]; omega)]
   congr 1
-  interval_cases i <;>
-    simp [stmtOf, parseInput, Statement.words, wordsOf32, List.drop_take, List.drop_drop, List.take_take]
+  have hm : (stmtOf d).msg = (d.drop 34).take 64 := by
+    simp only [stmtOf, parseInput, Statement.msg]
+    rw [show (64 : Nat) = 24 + 40 from rfl, take_split, List.drop_drop]
+  simp only [Statement.words, hm, wordsOf, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
+    Option.map_some, Option.getD_some]
+  rw [List.drop_take, List.take_take, Nat.min_eq_left (by omega : 8 ≤ 64 - 8 * i), List.drop_drop]
 
 include h2
 
