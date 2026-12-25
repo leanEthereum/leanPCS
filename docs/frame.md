@@ -55,7 +55,8 @@ the rest at 4 tokens a byte whatever its value: a proof is elided from the signa
 execution, plus `PCS_GAS = 5,000` (EIP-8288's `dependency_proof_gas`, flat a frame); the floor
 `64 · len(data) + 5,000` (EIP-7976); **the larger is paid**. The 21,000 base and the per-transaction and per-frame
 costs are left out. Membership's and Slow-Prover/Low-Gas's frames are floor-bound (their bytes set the price);
-Fast-Prover/High-Gas's pays its standard gas, its statement's SHAKE256 on `KECCAKF1600` past the floor. The figures: `AGENTS.md`,
+Fast-Prover/High-Gas's pays its standard gas, its transcript's and statement's SHAKE256 on `KECCAKF1600` past the
+floor. The figures: `AGENTS.md`,
 "Numbers"; measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
 
 ## 4. Soundness of the frame
@@ -66,9 +67,10 @@ verifier leaves (the contract = the Rust verifier, by tests). If `L ≠ L'`, eit
 length, or a position where `claim_hash` differs) and the outer `h40` collides on two distinct strings (the lists are
 concatenations of 40-byte hashes), or the lists are equal and `claim_hash` collides. `h40` is one SHAKE256 call: with
 Keccak-f[1600] a random permutation, two distinct inputs collide on 320 output bits among `T` permutation calls with
-probability `≤ T² / 2^321` plus the sponge's inner collisions (512-bit capacity, `T² / 2^512`-order); the tags differ
-within the first word, so no input of one use is an input of the other. So off that event (**160.5 bits**, the worst
-case over every number of calls `T` as `−log₂ sup ε/T`; the enshrined target is 160) `L = L'`, and the PIOP's
+probability about `T² / 2^320` (the Lean's `PcsUse.statementCollision_le`: `T·T/2^320` for the outputs, plus the
+sponge's inner collisions, 512-bit capacity, `T² / 2^508`-order); the tags differ within the first word, so no input
+of one use is an input of the other. So off that event (**160.0 bits**, the worst case over every number of calls `T`
+as `−log₂ sup min(1, ε)/T`; the enshrined target is 160) `L = L'`, and the PIOP's
 knowledge soundness applies unchanged. Order matters: a reordered, shortened or extended list is another statement.
 
 For the recursion the contract is given π1's three hashes `H_i` (the transcript's first 120 bytes) and hashes π2's
