@@ -4,15 +4,14 @@ public import LeanPcs.Zk.Stop.IdealEvent
 public import LeanPcs.Zk.Step.M1Defs
 
 /-!
-# The openings that leave a leaf not hidden
+# The histories whose openings leave a leaf hidden
 
-`LeafOpen` (`Stop/IdealEvent.lean`): the challenges of an opening that no good challenges
-complete, or for which some leaf of the tree of level `0`, added to the opened positions or
-opened alone, makes the challenges `Bad`.
+What the openings that leave a leaf not hidden (`everBad_leafBad`, `LeanPcs.Zk.Masked.Step.LeafOpen`) read of
+a history.
 
-* `everBad_leafBad`: a history that turns bad (`LeafBad`) has a mismatch or an opening whose
-  challenges are in `LeafOpen`, if the strategy follows it, each `announce` in it is answered by
-  a point, and it opens the matrix `0` at leaves only.
+* `mem_of_mem_iopPart`: a move of the script's part of a history is in the history.
+* `RowsBelow`: the history opens the matrix `0` at leaves of the tree of level `0` only.
+* `Announced`: each `announce` of the history is answered by a point.
 -/
 
 @[expose] public section

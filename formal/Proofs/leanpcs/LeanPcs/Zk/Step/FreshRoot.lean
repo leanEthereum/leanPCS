@@ -5,14 +5,13 @@ public import LeanPcs.Zk.Step.FreshOod
 /-!
 # The root of a planted tree is a fresh answer of `H`
 
-A planted tree (`plantLevels`) draws uniform leaf digests and hashes the nodes above them through
-the random oracle `H`. Its root is a fresh uniform answer of `H`, written last in the cache,
-unless the pair of its two children was asked before; and so on down the rightmost path: the last
-node of a level is fresh unless the last pair of the level below was asked before, and the last
-leaf is a fresh draw.
+A planted tree draws uniform leaf digests and hashes the nodes above them through the random oracle `H`.
+Its root is a fresh uniform answer of `H`, written last in the cache, unless the pair of its two children was
+asked before; and so on down the rightmost path: the last node of a level is fresh unless the last pair of
+the level below was asked before, and the last leaf is a fresh draw. The runs of the planted tree
+(`runS_plantLevels`) are `LeanPcs.Zk.Masked.Step.FreshRoot`'s.
 
-* `hashRun`, `levelsRun`: the run of the hashes of a level and of the levels above it, on the
-  cache alone (`runS_mapM_hash`, `runS_levelsH`); `runS_plantLevels`: the run of a planted tree.
+* `hashRun`, `levelsRun`: the run of the hashes of a level and of the levels above it, on the cache alone.
 * `LastGood`: the last pair of a level was not asked, by the cache or by the pairs before it.
 * `levelsRun_root_le`: from such a level, an event of the root and the cache has at most its
   probability at a fresh uniform root, plus `(M + 1) / 2^320` for each level above the first,

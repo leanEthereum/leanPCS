@@ -6,26 +6,20 @@ public import LeanPcs.Zk.Moves
 public import LeanPcs.Common.Interactive
 
 /-!
-# The hybrids of leanPCS's zero knowledge
+# The hybrids of leanPCS's zero knowledge: what reads no layout
 
-The games between hybrid `H1` (`romWorld`, the real world in the two-oracle random-oracle model)
-and the ideal world, and the errors of the steps between them, which `Main.lean` assembles.
+The declarations of the hybrids that read neither the masked layout nor the environment; the hybrids
+themselves, the Merkle-lazy prover and the steps between them are `LeanPcs.Zk.Masked.Hybrids`'s.
 
-* **The table the prover holds** (`Pick`): the table it commits, of which the commitment shows
-  the value at the out-of-domain point, and the table it opens, from the point and the claimed
-  value. `realPick`: the layout's table of the data, for both. `fakePick`: the table of zero data
-  for the commitment, and for the opening a table of data with the claimed value at the point,
-  its masks shifted so that it keeps the committed value at the out-of-domain point. It never
-  reads the data.
-* **The Merkle-lazy prover** (`plantLevels`, `lazyCommit`, `driveLazy`, `lazyProve`): the tree of
-  level `0` of each commitment is planted with fresh uniform leaf digests, the nodes above
-  hashed, and `H` is programmed at a leaf when its row is opened. The trees of the later levels
-  are built as the honest prover builds them. No leaf of level `0` is hashed unless it is opened,
-  and the table is read at the out-of-domain point and by the prover's moves only.
-* **The game as a computation with oracles** (`LSpec`, `lazyGame`) and **its run in the
-  random-oracle model** (`lazyImpl`, `lazyWorld`), where a programmed point is written in the
-  cache of `H`.
-* **The steps** (`RomCloseLazy`, `LazyCloseFake`, `RefuseClose`) and their errors.
+* **The table the prover holds** (`Pick`), and the words' value at a point and sum (`evalWords`, `addWords`).
+* **The Merkle-lazy prover's pieces**: uniform lanes and digests (`uniformLane`, `uniformDigest`), the calls
+  it makes (`LazyOps`), the leaves of a matrix (`leafContents`), a history of the prover's moves (`History`,
+  `challengesOf`), a commitment (`LazyCommitted`) and the state of the run of the verifier's program against
+  a script's moves (`LazyDriver`).
+* **The game's oracles** (`LSpec`, `askL`, `lazyOps`) and **their run in the two-oracle random-oracle model**
+  (`RomSim`, `RomCache`, `RomBase`, `lazyImpl`, `plainBase`, `runRom`), where a programmed point is written in
+  the cache of `H`.
+* **Two error terms**: `m2Error` and `refuseError`.
 -/
 
 @[expose] public section
@@ -208,8 +202,6 @@ probability at most `32 / 2^128` plus the freshness of its root and of the point
 the second, from any state the first leaves, with at most as much: the probability of both is
 the product. -/
 def refuseError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 41) / 2 ^ 200
-
-/-! ## The steps -/
 
 end LeanPcs.Zk
 

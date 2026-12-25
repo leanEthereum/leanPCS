@@ -3,14 +3,18 @@ module
 public import LeanPcs.Zk.Hybrids
 
 /-!
-# The Merkle-lazy step: its bad events and its parts
+# The bad events of the Merkle-lazy step
 
-`rom_close_lazy_of`: the Merkle-lazy step `RomCloseLazy` from three parts, each a statement here.
+The log that the bad events of the Merkle-lazy step read, and the events. The step and its parts
+(`RomCloseLazy`, `MerkleUntilBad`, `M1Le`, `M2Le`) are `LeanPcs.Zk.Masked.Step.MerkleDefs`'s.
 
-* `MerkleUntilBad`: hybrid `H1` (`romWorld`) and the Merkle-lazy world on the honest table are one
-  run until `H` is asked at the bytes of a planted leaf that is not opened (`M1`) or two planted
-  leaves have the same bytes (`M2`), events of the log of `lazyWorldLogged`.
-* `M1Le`, `M2Le`: the two events are rare.
+* `LazyEvent`: what the logged random oracles record: a query of `H` with its input, the leaves of a planted
+  tree, and the bytes of an opened leaf where `H` is programmed; `hashedEvent`: the query of `H` in a query of
+  the two random oracles.
+* `loggedBase`: `plainBase` with each query of `H`, each planted tree and each programmed point appended to a
+  log.
+* `M1`: `H` is queried at the bytes of a leaf of a planted tree that is not opened. `M2`: two leaves among
+  those of all the planted trees have the same bytes.
 -/
 
 @[expose] public section

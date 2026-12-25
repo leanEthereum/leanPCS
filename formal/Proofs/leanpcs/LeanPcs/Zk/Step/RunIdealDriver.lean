@@ -7,30 +7,26 @@ public import LeanPcs.Zk.Step.RunIdealSample
 public import LeanPcs.Protocol.Compile.Rom.Complete
 
 /-!
-# The driver against the ideal driver
+# The driver against the ideal driver: the pieces
 
-`driverLeIdeal`: the comparison of the two drivers on any script (`DriverLeIdeal` of
-`RunIdealOpening.lean`), for a driver whose sponge holds at most `rateScalars` waiting scalars.
-Without that bound the comparison fails: `absorb` permutes only a queue of exactly `rateScalars`
+What the comparison of the two drivers (`driverLeIdeal`, `driver_le`, `opening_le_idealDriver`,
+`LeanPcs.Zk.Masked.Step.RunIdealDriver`) reads that is not of the layout. It holds for a driver whose sponge
+holds at most `rateScalars` waiting scalars: `absorb` permutes only a queue of exactly `rateScalars`
 scalars, and the duplex input reads the first sixteen lanes of the queue, so from a longer queue
 every nonce of a search asks `π` at one input and the search fails as its first try does.
 
+* **Events after a draw** (`prEvent_bind_le_of_support`, `prEvent_uniform_bind_le`) and **the error of the
+  comparison** (`herr`, `callErr`).
 * **The states** (`Sz`): at most `M` edges, `M` answers of `F` and `M + 1` rooted states. Calls
   of `H` and programmed points keep them (`piFree_runS`, for a computation that never calls `π`).
 * **A call of `π` at a new input that `F` answers** (`fresh_call`): the answer is a uniform state,
   and unless its capacity is that of the input, of an edge, of an answer of `F` or of a rooted
-  state (`callErr M`), every input with its last nine lanes is new and answered by `F`, and so
+  state (`CapHit`, `callErr M`), every input with its last nine lanes is new and answered by `F`, and so
   are the other new inputs of the capacity of the input (`CallPost`).
-* **A duplexing against an average** (`duplex_le`): what follows a duplexing at such an input is
-  at most as likely as the average, over the uniform answer, of a bound on what follows it.
-* **A proof-of-work search** (`search_le`, `grind_le`): by induction on the nonces left, each a
-  duplexing at a new input; a nonce passes with probability `2^-bits`, its challenge uniform
-  given that.
-* **The moves** (`stepLe_send`, `stepLe_sample`, `stepLe_grind`, `stepLe_commit`,
-  `stepLe_query`, `stepLe_rows`), each against the ideal driver's (`StepLe`), and the script by
-  induction (`driver_le`).
-* **The opening's case** (`opening_le_idealDriver`): the script first sends the scalar of the
-  fresh start, absorbed with no call, and the program is within a budget of `2^81` calls.
+* **A move against the ideal driver's** (`MovesOk`, `HInv`, `ContLe`, `StepLe`, `stepLe_pure`, `stepLe_stop`,
+  `stepLe_bind_piFree`, `stepLe_bind_of_run`).
+* **A proof-of-work search**: the inputs of the nonces (`nonceIn`), a scalar absorbed with no new call
+  (`Silent`), and the arithmetic of the misses (`missProb_le_one`, `search_arith`, `herr_grind`).
 -/
 
 @[expose] public section
@@ -374,8 +370,6 @@ theorem fresh_call {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.KState32
     rw [hedges]
     exact (forwardLookup_cons_new y hx.1).1 x' y' h
 
-/-! ## A duplexing -/
-
 /-! ## The sponge's next inputs -/
 
 /-- What a call of `π` leaves, the answer in lanes: every input with its last nine lanes is new
@@ -553,14 +547,6 @@ theorem getElem?_of_heights {trees trees' : List (Tree × Nat)}
       rw [h'] at h
       exact ⟨tr', rfl, (Option.some.inj h).symm⟩
 
-/-! ## The moves that call `π` at most twice -/
-
-section Moves
-
-variable (fb : History → Nat × List Nat)
-
-end Moves
-
 /-! ## A proof-of-work search -/
 
 /-- The input of `π` for the nonce `n`, absorbed after the waiting scalars `pend` from the
@@ -709,16 +695,6 @@ theorem stepLe_bind_of_run {α β : Type} {M r : Nat} {X : OracleComp LSpec β} 
   intro F G hFG
   rw [runS_bind, hX, pure_bind]
   exact h F G hFG
-
-/-! ## The script -/
-
-section Script
-
-variable (fb : History → Nat × List Nat)
-
-end Script
-
-/-! ## The opening -/
 
 end LeanPcs.Zk
 

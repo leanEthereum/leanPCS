@@ -3,15 +3,12 @@ module
 public import LeanPcs.Zk.Step.M1Defs
 
 /-!
-# The bad histories of `M1`, over the random oracles without a log
-
-`leafBadLe_of_plain`: the bound on the bad histories that `M1` takes (`LeafBadLe`, on the run over
-`quietBase`) follows from the same bound on the run over `plainBase` (`LeafBadPlainLe`), the form
-of the bound of the tables' step (`EverBadLe`).
+# A run over `quietBase`, its log forgotten
 
 The log is written and never read: a run over `quietBase`, its log forgotten, is the run over
-`plainBase` (`plain_run`), so the two runs of a strategy give its history one law
-(`Rpm.Free.map_transcript_runTrace`).
+`plainBase` (`plain_run`, `plainState`, `plain_step`), so the two runs of a strategy give its history one law
+(`Rpm.Free.map_transcript_runTrace`). The bound on the bad histories over `plainBase` that `M1` takes
+(`leafBadLe_of_plain`) is `LeanPcs.Zk.Masked.Step.M1Plain`'s.
 -/
 
 @[expose] public section
@@ -94,8 +91,6 @@ theorem plain_run {α : Type} (x : OracleComp LSpec α) (s : RomSim × QState) :
     ((simulateQ (lazyImpl plainBase) x).run s.1).run s.2.1
   rw [← key s.1 s.2, Functor.map_map, Functor.map_map]
   rfl
-
-/-! ## The bound, over `plainBase` -/
 
 end LeanPcs.Zk
 

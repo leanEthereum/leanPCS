@@ -38,8 +38,6 @@ open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## For every permutation, the same proof -/
-
 section Fixed
 
 variable (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState)

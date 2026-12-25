@@ -3,14 +3,15 @@ module
 public import LeanPcs.Zk.Step.LeafEnv
 
 /-!
-# A distinguisher whose point hides the data turns the history bad as often
+# Two runs that are one until an `announce`
 
-A distinguisher is turned into one whose point always hides the data (`hidingDistinguisher`), of
-the same number of calls (`hidingDistinguisher_callsAtMost`). The history of its run turns bad
-(`LeafBad`) at least as often (`turnsLeafBadPlain_le_hiding`): the two runs are one until an
-`announce`, which the first answers by nothing where its point does not hide the data, ending the
-history, and the second by a point; a history that is bad when it ends so is bad however it goes
-on (`everBad_leafBad_none`).
+What the comparison of a distinguisher with one whose point hides the data
+(`turnsLeafBadPlain_le_hiding`, `LeanPcs.Zk.Masked.Step.LeafHiding`) reads that is not of the layout.
+
+* `Rpm.Free.prEvent_runTrace_query`: an event of the transcript of a run that starts with a move.
+* `inRom_bind_run`: the run in the random-oracle model of a computation, then the rest.
+* `prEvent_pure_le_of_imp`: a returned proposition is at most as likely as an event that it implies.
+* `iopPart_concat_announce`: an `announce` adds no move of the script to a history.
 -/
 
 @[expose] public section
@@ -41,8 +42,6 @@ open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open Rpm.Free (Trace)
 open scoped ENNReal
-
-/-! ## The distinguisher -/
 
 /-! ## The two environments -/
 

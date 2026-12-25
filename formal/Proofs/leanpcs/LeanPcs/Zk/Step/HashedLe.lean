@@ -4,19 +4,17 @@ public import LeanPcs.Zk.Step.M1Defs
 public import LeanPcs.Zk.Calls
 
 /-!
-# The queries of `H` of the logged Merkle-lazy world
+# The queries of `H` in a log
 
-`hashed_le_proved`: the logged world makes at most `Q + 2^82` queries of `H`.
+What the count of the queries of `H` of the logged Merkle-lazy world (`hashed_le_proved`,
+`LeanPcs.Zk.Masked.Step.HashedLe`) reads that is not of the layout.
 
 * `askCost`: the cost of a call of the game's oracles in queries of `H`: one for a call of the tree
   hash, of `π` and of `π⁻¹`, none for a coin, a programmed point and the record of a planted
   tree. The indifferentiability simulator asks `H` at most once for each call of `π` or `π⁻¹`.
 * `hashedCount_le_of_cost`: a computation within a cost appends at most that many queries of `H`
   to the log of the logged run, from every state.
-* `lazyCommit_cost`, `lazyProve_cost`: the Merkle-lazy commitment and opening cost at most `2^81`
-  each, as the honest prover's (`Calls.lean`), the planted tree and the programmed points costing
-  no more.
-* `lazyGame_cost`: the game costs at most `Q + 2^82`.
+* `lazyCosts`, `DriverOk`, `StepOk`, `lazyProve_budget`: the costs of the Merkle-lazy opening's moves.
 -/
 
 @[expose] public section
@@ -203,10 +201,6 @@ theorem hashedCount_le_of_cost {α : Type} (X : OracleComp LSpec α) (n : Nat)
     have := ih p.1.1 (n - askCost t) (hX.2 p.1.1) p.1.2 p.2 z hz
     omega
 
-/-! ## The costs of the game's oracles -/
-
-/-! ## The commitment -/
-
 /-! ## The opening -/
 
 /-- **The costs the driver's budget is spent at**: a read, a sample, a grind of `grindTries`
@@ -284,8 +278,6 @@ theorem lazyProve_budget :
       (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))) ≤ 2 ^ 81 := by
   simp only [Calls.levelCost, lazyCosts, Calls.verifierCosts, blocks, grindTries]
   norm_num
-
-/-! ## The game -/
 
 end LeanPcs.Zk
 

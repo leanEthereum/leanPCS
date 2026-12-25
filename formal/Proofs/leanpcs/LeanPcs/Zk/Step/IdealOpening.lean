@@ -11,10 +11,13 @@ import LeanPcs.Common.FieldLaws
 
 The challenges of an opening whose every draw is fresh, as an experiment with no oracle
 (`idealOpening`): the out-of-domain point is the first of `zkAttempts` uniform points with no
-coordinate in `K`; the point and the batching challenge are chosen from it, by any rule; the six
-fold challenges of level `0` are uniform; the opened positions follow any law.
+coordinate in `K` (`idealPoint`); the point and the batching challenge are chosen from it, by any rule; the six
+fold challenges of level `0` are uniform (`idealDraws`); the opened positions follow any law.
 
-* `idealOpening_foldInK_le`: a fold challenge is in `K` with probability at most `foldError`.
+* Events after draws (`prEvent_bind_le`, `prEvent_idealPoint_le`), and uniform draws by counting: a coordinate
+  in `K` (`prEvent_idealPoint_exists_inK_le`), a conjugate (`prEvent_uniform_conjugate_left_le`,
+  `prEvent_uniform_conjugate_right_le`), a zero of a lane (`prEvent_uniform_mleK_eq_zero_le`).
+* `idealOpening_eq`: the ideal opening as its draws in order.
 -/
 
 @[expose] public section
@@ -52,8 +55,6 @@ noncomputable def idealDraws {n : Nat} (choose : List E → Vector E n × E)
 noncomputable def idealOpening {n : Nat} (B : Vector E n → List E → Level0Coins → Prop)
     (choose : List E → Vector E n × E) (queries : ProbComp (List Nat)) : ProbComp Prop :=
   (fun y ↦ B y.1 y.2.1 y.2.2) <$> idealDraws choose queries
-
-/-! ## The error terms -/
 
 /-! ## Events after draws -/
 

@@ -3,20 +3,16 @@ module
 public import LeanPcs.Zk.Step.FixedAnswer
 
 /-!
-# The bad histories, in two parts
+# The challenges a history is within
 
-A bad history of the game (`GBad`) is one with a mismatch (`Mismatch`: an answer to `plant` or to
-`announce` that the environment does not give, but for a coincidence of the simulated
-permutation), or one whose opening no good challenges complete.
+What the split of the bad histories (`LeanPcs.Zk.Masked.Step.BadSplit`) reads of a history of the game.
 
-* `coinsOf`: the challenges of level `0` of a history, and `Completes`: challenges that complete
-  them after the first fold challenge in `K`. `goodStop`: some good challenges complete them.
+* `iopPart_prefix`: the script's moves of a prefix of a history are a prefix of its script's moves.
+* `coinsOf`: the challenges of level `0` of a history (`within_coinsOf`), and `Completes`: challenges that
+  complete them after the first fold challenge in `K` (`within_of_completes`). `goodStop`: some good
+  challenges complete them.
 * `OpenedIn`: the challenges of the opening of a history are in a set.
-* `everBad_gBad`: a history that turns bad has a mismatch or an opening whose challenges no good
-  challenges complete. Both are read on the whole history: a mismatch stays, and challenges that
-  complete a history complete its prefixes (`Within.of_prefix`).
-* `FoldInK`, `opened_of_foldInK`: an opening with a fold challenge of level `0` in `K` has its
-  own challenges with a fold challenge in `K`.
+* `follows_of_mem_support_runTrace`: the run with its trace follows its transcript.
 -/
 
 @[expose] public section
@@ -26,8 +22,6 @@ namespace LeanPcs.Zk
 open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
-
-/-! ## The two parts -/
 
 /-! ## Prefixes -/
 
@@ -108,8 +102,6 @@ def OpenedIn {n : Nat} (B : Vector E n → List E → Level0Coins → Prop) (his
   ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
     (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ history ∧
       B p z' (coinsOf (iopPart history))
-
-/-! ## A fold challenge in `K` -/
 
 /-! ## The histories of the strategy -/
 

@@ -6,8 +6,7 @@ public import LeanPcs.Zk.Hybrids
 # Coins of VCVio as the statement's
 
 `Rpm.Coins.ofProbComp`: a computation of VCVio's coins as one of the statement's coins, the inverse
-of `Rpm.Coins.toProbComp`; and a coin of the Merkle-lazy game in the random-oracle run
-(`simulateQ_coin_run`). leanPCS's simulator is `IdealWorld.lean`'s.
+of `Rpm.Coins.toProbComp` (`Rpm.Coins.toProbComp_ofProbComp`). leanPCS's simulator is `IdealWorld.lean`'s.
 -/
 
 @[expose] public section
@@ -33,12 +32,5 @@ def Coins.ofProbComp {α : Type} : ProbComp α → Coins α
     rfl
 
 end Rpm
-
-namespace LeanPcs.Zk
-
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-
-end LeanPcs.Zk
 
 end

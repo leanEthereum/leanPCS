@@ -7,19 +7,19 @@ public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 /-!
 # The real and the logged random-oracle run, a step of the oracles at a time
 
-The Merkle-lazy step of leanPCS's zero knowledge (`merkleLazy_untilBad`) couples two runs of the
-two random oracles `H` and `F`: the real run (`runR`, the oracles lazily sampled) and the logged
-run (`runL`, the same with the log of the bad events `M1` and `M2`).
+The Merkle-lazy step of leanPCS's zero knowledge (`merkleLazy_untilBad`, `LeanPcs.Zk.Masked.Step.MerkleUntilBad`)
+couples two runs of the two random oracles `H` and `F`: the real run (the oracles lazily sampled) and the logged
+run (`runL`, the same with the log of the bad events `M1` and `M2`). The relation between the caches
+(`CacheRel`) and a step of the oracles under it (`oracle_step`) are `LeanPcs.Zk.Masked.Step.MerkleRel`'s.
 
 * `relTriple_support`, `relTriple_of_bad`, `relTriple_simulateQ_run_untilBad`: couplings
   (VCVio's `RelTriple`) that hold until the right side turns bad.
+* `runL`, `simulateQ_embedZ_run'`: the logged run.
 * `Planted`, `Pending`, `BadX`: the bad events with some leaves planted beside those the log
-  records, for the tree of level `0`, whose leaves the Merkle-lazy world records only in `prove`.
-* `CacheRel`: the relation between the caches. The real cache holds the digest of every leaf it
-  hashed; the logged run's holds none at a pending leaf, one that is planted and not yet opened.
-* `oracle_step`, `relTriple_embedZ`: a step of the oracles, and so every computation that calls
-  coins, `H`, `π` and `π⁻¹` only, keeps the caches related and gives the same answer in both
-  runs, until `H` is queried at a pending leaf, which is the bad event `M1`.
+  records, for the tree of level `0`, whose leaves the Merkle-lazy world records only in `prove`;
+  `pending_append_hashed`: a query of `H` changes no pending leaf.
+* `relTriple_roStep`, `loggedBase_oracle_run`, `romImpl_coin_run`: a step of a lazy random oracle where the
+  caches agree, coupled on the answer; a step of the logged oracles; a coin leaves the cache.
 -/
 
 @[expose] public section

@@ -6,27 +6,18 @@ public import LeanPcs.Zk.Masks
 public import LeanPcs.Zk.Shapes
 
 /-!
-# The Merkle-lazy game as a strategy with a secret
+# The Merkle-lazy game's moves, and its run in the random-oracle model
 
-After the distinguisher's choice, the Merkle-lazy game reads the masks only through the table the
-prover holds (`Pick`). This module writes it as `Common.Interactive` wants it: a strategy whose
-secret is the masks, in an environment that never sees them.
+What the Merkle-lazy game as a strategy with a secret (`gameStrategy`, `gameEnv`, `lazyWorld_eq_strategyWorld`,
+`LeanPcs.Zk.Masked.Step.Strategy`) reads that is not of the layout.
 
-* **The moves** (`GMove`): `plant`, answered by the out-of-domain point of the root of a tree
-  planted now, computed twice as `lazyCommit` does; `announce` of the committed value at that
-  point, answered by the distinguisher's point, the claimed value and the out-of-domain point of
-  the opening, or by nothing if the point does not hide the data; and the prover's moves of the
-  opening (`iop`).
-* **The strategy** (`gameStrategy`): for each masks, `plant`, and if the second point has no
-  coordinate in `K`, `announce` then the moves of `tableMoves` on the table that `pick` opens,
-  which end at the first fold challenge of level `0` in `K`.
-* **The environment** (`gameMove`, `gameEnv`): the game's own state (`GameState`) with the state of
-  the random oracles. It is stated for any way of holding the two random oracles (`RomBase`), the
-  state of which is a parameter.
-* **The end** (`gameEnd`): the verifier's run on the driver's proof and the distinguisher's bit.
-* **The factorization** (`inRom_lazyGame`, `lazyWorld_eq_strategyWorld`): the Merkle-lazy world
-  that is false when no commitment is made is the distinguisher's choice, then on admitted layouts
-  the masks, the strategy in the environment and the end.
+* **The moves** (`GMove`, `GHistory`): `plant`, a tree planted; `announce`, the committed value announced; and
+  the prover's moves of the opening (`iop`). `iopMoves`: the script's moves as the game's, interpreted as the
+  script (`interp_iopMoves`).
+* `zkLevels`, `zkHeight`: the levels of the table of `2^(n + 2)` words and the height of its tree of level `0`.
+* **The run in the random-oracle model** (`inRom`, `inRomS`, `inRom_interp`), from a state of the
+  indifferentiability simulator and of the two random oracles.
+* `plantedRoot`: the root of the planted levels of a tree of level `0`.
 -/
 
 @[expose] public section
@@ -153,12 +144,6 @@ theorem interp_iopMoves {n : Nat} {α : Type} {m : Type → Type} [Monad m]
   induction c with
   | pure a => rfl
   | query q k ih => exact congrArg (answer (.iop q) >>= ·) (funext fun r ↦ ih r)
-
-section Rom
-
-variable {κ : Type} (base : RomBase (StateT κ ProbComp))
-
-end Rom
 
 end LeanPcs.Zk
 

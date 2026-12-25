@@ -5,12 +5,17 @@ public import LeanPcs.Zk.Step.M2Rows
 import LeanPcs.Protocol.Compile.Rom.Encoding
 
 /-!
-# A leaf that is not opened is hidden
+# Shifts that hide a leaf, and the rows a script sends
 
-Given that the honest table's strategy reaches a move after a history that is not bad
-(`LeafBad`), or follows it to its end, bytes that the history does not send for the tree of
-level `0` are those of a leaf of one of the masks with probability at most `leafProb`
-(`leaf_reaches_le`, `leaf_follows_le`): the first hashed block of each such leaf is uniform.
+What the hiding of a leaf that is not opened (`leaf_reaches_le`, `leaf_follows_le`,
+`LeanPcs.Zk.Masked.Step.M1Leaf`) reads of leanPCS's layout and of the script.
+
+* `prEvent_shift_cond_le`: a shifted event is rare, given an event that the shifts keep.
+* `rowAt`: the row of level `0` of a table at a position (`rowAt_add_cancel`).
+* `free_family`, `card_block`: on an admitted layout, a family of at least `2^1088` masks of no data, no two
+  with one row at a given leaf; there are as many first hashed blocks.
+* `SentH`, `SentOr`, `moves_sent`: a script sends the rows of the first committed matrix at the positions it
+  is asked.
 -/
 
 @[expose] public section
@@ -119,8 +124,6 @@ theorem card_block : 2 ^ 1088 ≤ Fintype.card (Fin 17 → K) := by
   calc 2 ^ 1088 ≤ 2 ^ (64 * 17) := pow_le_pow_right₀ (by norm_num) (by norm_num)
     _ = (2 ^ 64) ^ 17 := pow_mul 2 64 17
     _ = Fintype.card (Fin 17 → K) := h.symm
-
-/-! ## The bound from the families -/
 
 /-! ## The rows a script sends -/
 
@@ -237,8 +240,6 @@ theorem moves_sent (W : Word) {α : Type} (S : Script α) :
         · rcases ih _ rest h'' c' hA'' ps x hmem'' hx with hs | ⟨h₀, k', rfl, hc⟩
           · exact .inl ((hs.cons _).cons _)
           · exact .inr ⟨_ :: _ :: h₀, k', rfl, hc⟩
-
-/-! ## Each leaf is hidden or sent -/
 
 end LeanPcs.Zk
 

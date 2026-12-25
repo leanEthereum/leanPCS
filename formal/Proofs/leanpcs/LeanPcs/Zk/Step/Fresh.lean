@@ -9,10 +9,11 @@ public import LeanPcs.Common.TwoHash.Indiff.Support
 
 The Merkle-lazy game runs against the indifferentiability simulator over two lazily sampled
 random oracles, `H` and `F` (`lazyImpl plainBase`). This file reads that run a call at a time,
-for any computation and from any state of the simulator and of the cache.
+for any computation and from any state of the simulator and of the cache. The run of the remaining calls,
+the forward calls of `π` and the coins, is `LeanPcs.Zk.Masked.Step.LazyRun`'s.
 
-* `runS`: the run from a state of the simulator and a cache; `runS_hash`, `runS_perm`,
-  `runS_liftCoins`, `runS_note`, `runS_program`: the run of each call.
+* `runS`: the run from a state of the simulator and a cache; `runS_hash`, `runS_permQuery`, `runS_note`,
+  `runS_program`, `runS_coin`: the run of each call.
 * `simStep`: the simulator's answer to a call of `π` or `π⁻¹`; `simStep_hit`: an input it
   answered before gets the same answer, and nothing changes.
 * `Sized`: the simulator holds at most `N` edges and the cache at most `N` answers. A computation

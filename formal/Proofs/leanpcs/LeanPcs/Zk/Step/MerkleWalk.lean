@@ -3,17 +3,16 @@ module
 public import LeanPcs.Zk.Step.MerkleCoupled
 
 /-!
-# The prover's run beside the Merkle-lazy run of its moves
+# A script that follows a program, and the trees of the real run
 
-`Coupled.walk`: the real run of a script against the verifier's program (`runFromH`) and the
-Merkle-lazy run of the script's moves (`driveLazy`) give the same proof, the caches staying
-related, until the log turns bad. By induction on the script, a move at a time: a commitment
-builds its tree in both runs, and an opening of the planted tree programs `H` at the opened
-leaves (`Coupled.programLeaves`), whose digests the real cache holds (`TreesOK`).
+What the walk of the prover's run beside the Merkle-lazy run of its moves (`Coupled.walk`,
+`LeanPcs.Zk.Masked.Step.MerkleWalk`) reads that is not of the layout.
 
-The real run goes on with the verifier's program when the script stops following it, and the
-Merkle-lazy run stops: the two agree when the script follows the program until the program
-returns or fails (`WeakFollows`).
+* `WeakFollows`: the script follows the program until the program returns or fails.
+* `treeLevels`, `buildTreeH_eq`: the tree of a matrix is its levels, with the matrix.
+* `TreesOK`: the planted tree of the real run is in the real cache and in the log. `eraseTrees`: the trees of
+  the Merkle-lazy run, the matrix of the planted tree unknown; `openingBytes_congr`: the opening of a tree
+  reads its matrix at the opened rows only.
 -/
 
 @[expose] public section
@@ -46,16 +45,6 @@ def WeakFollows {A B : Type} : Script B → VerifierProgram A → List (ℕ × W
     WeakFollows (k (ps.map fun q ↦ C.2 (q % 2 ^ C.1))) (k' (ps.map fun q ↦ C.2 (q % 2 ^ C.1))) cs
   | _, _, _ => False
 
-/-! ## More coupling rules -/
-
-namespace Coupled
-
-variable {e e₁ e₂ : List Bytes} {X : OracleComp LSpec α} {Y : OracleComp LSpec β}
-  {pre : RomCache → RomCache × List LazyEvent → Prop}
-  {post : α → β → RomCache → RomCache × List LazyEvent → Prop}
-
-end Coupled
-
 /-! ## Computations of `ZSpec` of the run -/
 
 /-- The levels of the tree of a matrix. -/
@@ -71,14 +60,6 @@ theorem buildTreeH_eq {M : Type → Type} [Monad M] [LawfulMonad M] (H : Bytes �
     Prover.buildTreeH H height word =
       (fun levels ↦ (⟨height, word, levels⟩ : LeanPcs.Prover.Tree)) <$> treeLevels H height word := by
   simp [Prover.buildTreeH, treeLevels, map_eq_bind_pure_comp]
-
-/-! ## The Merkle-lazy environment, a move at a time -/
-
-section Lazy
-
-variable {A : Type} (fuel : ℕ) (fallback : History → ℕ × List ℕ)
-
-end Lazy
 
 /-! ## The trees of the real run -/
 
@@ -119,14 +100,6 @@ theorem openingBytes_congr (height : ℕ) (levels : Array (Array Digest320)) (wo
   have hq' : q ∈ ps := by
     simpa [List.mem_mergeSort, List.mem_eraseDups] using hq
   rw [hw q hq']
-
-/-! ## The walk -/
-
-section Walk
-
-variable {A B : Type} (fuel : ℕ) (fallback : History → ℕ × List ℕ)
-
-end Walk
 
 end LeanPcs.Zk
 

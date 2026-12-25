@@ -6,16 +6,13 @@ public import LeanPcs.Zk.Step.RefuseBound
 /-!
 # The run against the ideal opening: the distinguisher's choice
 
-`choice_step_proved`: after the choice of a distinguisher of at most `Q` calls, an event that is
-bounded whenever the choice leaves states of bounded size with the invariant of the simulator
-(`SimInv`) is bounded, with the error of the calls of the choice.
+What the step of the distinguisher's choice (`choice_step_proved`, `LeanPcs.Zk.Masked.Step.RunIdealChoice`)
+reads that is not of the layout.
 
 * `simInv_init`, `sized3_init`: the first states have the invariant and size `0`.
 * `choiceErr`: the error of `B` calls of a distinguisher of at most `Q` calls; `choiceErr_step`:
   the error of a call and of the calls after it.
 * `choice_query`: one call of the choice, then the rest of it.
-* `choice_run_le`: by induction on the distinguisher, with the budget left and the size of the
-  states.
 -/
 
 @[expose] public section
@@ -107,8 +104,6 @@ theorem choice_query {γ : Type} (G : (γ × RomSim) × RomCache → ProbComp Pr
   refine h'.trans ((add_le_add hq le_rfl).trans ?_)
   rw [add_left_comm]
   exact add_le_add le_rfl (choiceErr_step hNB hB)
-
-/-! ## The choice -/
 
 end LeanPcs.Zk
 

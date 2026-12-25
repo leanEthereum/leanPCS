@@ -3,11 +3,11 @@ module
 public import LeanPcs.Zk.Hybrids
 
 /-!
-# What the zero-knowledge proof takes from the algebra of the layout
+# What the zero-knowledge proof takes from the algebra of leanPCS's layout
 
-The steps of `Hybrids.lean` rest on facts of linear algebra over `K` and `E` about the
-zero-knowledge layout, which `LeanPcs/Zk/Alg/` proves. This module states them on the
-specification's functions, as the hypotheses `AlgFacts` of the steps' proofs.
+The facts of linear algebra over `K` and `E` on leanPCS's zero-knowledge layout that `LeanPcs/Zk/Alg/` proves,
+stated on the specification's functions. `Masked/Instance.lean` reads them as the masked layouts' facts
+(`LeanPcs.Zk.Masked.ZkLayoutFacts`) at leanPCS's layout.
 
 * `Level0Coins`: the challenges of an opening that the view of level `0` depends on: the batching
   challenge `ε`, the fold challenges of level `0`, the opened positions of level `0`.
@@ -16,9 +16,9 @@ specification's functions, as the hypotheses `AlgFacts` of the steps' proofs.
   The prover's moves are a function of the view, linear in the table over `K` at level `0`, so a
   table and its sum with an invisible one have the same moves.
 * `AlgFacts good`: for challenges that are `good`, every data that is zero at the point is
-  completed by masks into an invisible table (`cancel`), and masks alone make an invisible table
+  completed by masks into an invisible table (`AlgFacts.cancel`), and masks alone make an invisible table
   with any first hashed block at a leaf that is not opened, for challenges that are good with that
-  leaf among the opened positions (`moveBlock`); and three facts on the layout.
+  leaf among the opened positions (`AlgFacts.moveBlock`); and three facts on the layout.
 -/
 
 @[expose] public section

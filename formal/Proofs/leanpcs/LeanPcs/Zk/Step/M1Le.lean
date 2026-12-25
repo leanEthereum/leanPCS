@@ -5,21 +5,14 @@ public import LeanPcs.Zk.Step.M1Leaf
 public import LeanPcs.Zk.Step.M1Plain
 
 /-!
-# The bad event `M1` is rare
+# Events after a draw, and the room of `m1Error`
 
-`prEvent_m1_le`: in the logged Merkle-lazy world on the honest table, `M1` has probability at most
-`m1Bound (ε Q) (N Q)`, if the history of the strategy's run turns bad with probability at most
-`ε Q` (`LeafBadLe ε`) and the world makes at most `N Q` queries of `H` (`HashedLe N`).
-`m1_le_weak`: the same from the bound on the bad histories over `plainBase` (`LeafBadPlainLe`).
-`m1_le_proved`: `M1Le`, at `m1Error`, from `LeafBadPlainLe` at `leafBadError` and `HashedLe N` for
-any `N` within `hashedRoom`.
+What the bound on `M1` (`prEvent_m1_le`, `m1_le_proved`, `LeanPcs.Zk.Masked.Step.M1Le`) reads that is not of
+the layout.
 
-The logged world is the strategy's run over `quietBase`, the masks its secret
-(`prEvent_m1_le_quiet`). There `M1` is a guess that hits a hidden leaf or a bad history
-(`m1On_hits`), and each kind of guess hits with probability at most `leafProb` a guess: those made
-before the masks are drawn (`leaf_le`), those of the steps
-(`Common.Interactive.secret_unpredictable` with `leaf_reaches_le`) and those of the end
-(`Common.Interactive.secret_unpredictable_end` with `leaf_follows_le`).
+* `prEvent_bind_le_of_imp`, `prEvent_bind_le_add_const`: events after a common draw.
+* `hashedRoom`: the room for the queries of `H` in `m1Error`; `guesses_le`: the guesses' term, for a number of
+  queries within it, is within the part of `m1Error` that `leafBadError` leaves.
 -/
 
 @[expose] public section
@@ -60,14 +53,6 @@ theorem prEvent_bind_le_add_const (mx : ProbComp α) (f : α → ProbComp β) (g
         add_le_add le_rfl (mul_le_of_le_one_left' (tsum_prEvent_le_one mx))
 
 end Prob
-
-/-! ## A guess made before the masks are drawn -/
-
-/-! ## The run and its end, together -/
-
-/-! ## The bound after a choice of the distinguisher -/
-
-/-! ## The bound -/
 
 /-! ## At `m1Error` -/
 

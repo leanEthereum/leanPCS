@@ -4,18 +4,15 @@ public import LeanPcs.Zk.Step.M1World
 public import LeanPcs.Zk.Step.FixedAnswer
 
 /-!
-# The bad event `M1`: its guesses, its bad histories and its error terms
+# The rows a history sends, and the terms of the bound on `M1`
 
 In the run of the game's strategy over `quietBase` the masks are a secret, and a query of `H` is
-a guess of the bytes of a leaf. This module states what the bound on `M1` is made of.
+a guess of the bytes of a leaf. The bad histories (`LeafBad`) and the statements of the bound are
+`LeanPcs.Zk.Masked.Step.M1Defs`'s.
 
-* `SentRow`: the bytes of a row that a history sends for the tree of level `0`. Such a leaf is
-  opened: `H` is programmed there, and a later query at its bytes is not `M1`.
-* `LeafBad`: the histories along which some leaf that is not opened is not hidden: those of
-  `GBad`, an accepted out-of-domain point with no good challenges for some leaf, and an answer to
-  `announce` with no good challenges completing the history for some leaf that is not opened.
-  `LeafBadLe`: the history of the run turns bad with at most a given probability.
-* `HashedLe`: the logged world makes at most a given number of queries of `H`.
+* `rowBytes`, `SentRow`, `SentRowAt`: the bytes of a row that a history sends for the tree of level `0`. Such a
+  leaf is opened: `H` is programmed there, and a later query at its bytes is not `M1`. `OpenedAt`: a position
+  the history opens.
 * `leafProb` and `m1Bound`: the terms of the bound.
 -/
 
@@ -80,8 +77,6 @@ theorem sentRow_concat_iff {n : Nat} (τ : GHistory n) (q : GMove n) (r : q.Answ
 /-- **A position that a history of the script's moves opens in the matrix `0`.** -/
 def OpenedAt (history : History) (x : Nat) : Prop :=
   ∃ ps : List Nat, (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) ∈ history ∧ x ∈ ps
-
-/-! ## The bad histories -/
 
 /-! ## The terms of the bound -/
 

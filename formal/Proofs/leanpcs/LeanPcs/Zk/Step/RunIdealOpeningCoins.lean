@@ -9,21 +9,22 @@ public import LeanPcs.Zk.Stop.Program
 /-!
 # The ideal driver's challenges of level `0`
 
-`idealDriver_coins_le_proved`, step S5c of the opening from a fresh start
-(`RunIdealOpening.lean`'s `idealDriver_coins_le`): in the ideal driver's run of the script of an
-opening, the challenges of level `0` are six uniform fold challenges and positions of the law
+What the step "the ideal driver's level-`0` challenges are the ideal ones" (`idealDriver_coins_le_proved`,
+`LeanPcs.Zk.Masked.Step.RunIdealOpeningCoins`) reads that is not of the layout: in the ideal driver's run of the
+script of an opening, the challenges of level `0` are six uniform fold challenges and positions of the law
 `zkQueries`.
 
 * **The bound of a program** (`walkBound`): the probability of an event of the challenges and of
-  the positions opened in the committed matrix `0`, along the verifier's program, over uniform
+  the positions opened in the committed matrix `0` (`zeroQueries`), along the verifier's program, over uniform
   challenges and every scalar and row read. It composes along `bind` (`walkBound_bind`).
 * **The ideal driver's run is within the bound of its program** (`idealRun_le_walkBound`), for a
   script that follows the program until the program ends (`WeakFollows`): a challenge is a
   uniform draw of its own, whether a proof of work left it or not.
-* **The bound of the levels** (`walkBound_whirLevels_le`): the fold challenges of the first
+* **The bound of the levels** (`walkBound_stop_whirLevels_le`): the fold challenges of the first
   level, the positions that `sampleQueries` gives on uniform challenges, and no opening of the
   committed matrix `0` after that level (`noZero_whirLevels`). The program is worth, at its end,
   one if more challenges make the event hold and zero otherwise (`endValue`).
+* **The opening** (`verifyWhir_eq_sample`, `coinsEvent`, `stopView_of_none`, `stopView_of_some`).
 -/
 
 @[expose] public section
@@ -769,7 +770,7 @@ theorem stopInK_grindProofOfWork_bind {B : Type} (s n bits : Nat)
     rfl
 
 /-- **The fold rounds, ended at the first challenge in `K`, are worth at most an event after their
-challenges, drawn uniformly**, as `walkBound_foldRounds_le`, at the end value of an event: if what follows them is
+challenges, drawn uniformly**, at the end value of an event: if what follows them is
 worth at most the event at each value of the challenges with none in `K`, and the event holds at
 each value of the challenges with one in `K` where more challenges after the first such one make
 the end event hold. -/
@@ -848,7 +849,7 @@ theorem walkBound_stop_foldRounds_le {B : Type} (Ev : List E → List Nat → Pr
           simpa only [List.append_assoc, List.cons_append, List.nil_append, List.take_succ_cons]
             using hE
 
-/-- **The bound of the levels, ended at the first fold challenge in `K`**, as `walkBound_whirLevels_le`: the event is at
+/-- **The bound of the levels, ended at the first fold challenge in `K`**: the event is at
 most as likely as that more challenges make it hold after the fold challenges of the first level, drawn
 uniformly, read up to the first in `K`: at the positions of the query sampling if none is, and
 with no position after the first that is. -/

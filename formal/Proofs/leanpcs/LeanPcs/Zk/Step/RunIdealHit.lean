@@ -6,22 +6,14 @@ public import LeanPcs.Zk.Step.RunIdealChoice
 public import LeanPcs.Zk.Step.RefuseBound
 
 /-!
-# No edge holds the first round message
+# The histories before the opening
 
-`hit_le_proved`, step S4 of the run against the ideal opening (`RunIdealSteps.lean`'s `hit_le`):
-the masks drawn, the run of the strategy of the honest table has an edge of the simulator that
-holds the first round message's constant coefficient at the opening's first challenge (`Hit`)
-with probability at most `hitErr N Q₂`.
+What the step "no edge holds the first round message" (`hit_le_proved`, `LeanPcs.Zk.Masked.Step.RunIdealHit`)
+reads that is not of the layout.
 
-* **The moves of the environment in the two random oracles** (`gameEnv_run`), their costs in
-  entries of the states (`plantMove_cost`, `announceMove_cost`, `sampleMove_cost`) and the size
-  they leave (`sized_gameEnv`).
-* **The histories before the opening** (`PreOpen`): no move of the script, at most `zkAttempts`
-  answers to `plant` and one to `announce`. The masks give a first coefficient on such
-  histories only (`preOpen_of_firstCoeff`).
-* The bound, by `Common.Interactive.prEvent_any_le_potential`: the guesses are the edges after
-  the first challenge, each a hit with probability `1 / |E|` (`firstCoeffHit_le`), and they are
-  at most the size of the states then.
+* `isPlant`, `isAnnounce`, `isIop`, `PreOpen`: a history before the opening: no move of the script, at most
+  `zkAttempts` answers to `plant` and at most one to `announce` (`PreOpen.of_snoc`).
+* `sizeAfter`: the size of the states after such a history, from states of size `N`.
 -/
 
 @[expose] public section
@@ -35,8 +27,6 @@ open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
-
-/-! ## The moves of the environment -/
 
 /-! ## The histories before the opening -/
 

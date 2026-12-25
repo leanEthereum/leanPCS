@@ -3,19 +3,10 @@ module
 public import LeanPcs.Zk.Step.FixedAnswer
 
 /-!
-# The tables' step
+# An event after a bounded tail
 
-`lazy_close_fake_of`: the Merkle-lazy worlds on the honest table and on the simulator's output
-`true` with probabilities within `wordsError Q` (`LazyCloseFake`), from the bound on the bad
-histories (`EverBadLe`), which `Step/EverBad.lean` proves.
-
-Each world is the distinguisher's choice, then the masks, the game's strategy in the environment
-and the end (`lazyWorld_eq_strategyWorld`). The strategies of the two tables, cut at the first bad
-history, are fixed-answer equivalent (`gameStrategy_fixedAnswerEquiv`), so the two worlds are
-within the probability that the history of the run turns bad
-(`Common.Interactive.adaptive_equiv_untilBad`), which is the same on the two tables
-(`prEvent_turnsBad_eq`). The step follows from a bound on that probability (`EverBadLe`,
-`lazy_close_fake_of`).
+`prEvent_bind_le_add_of_tail`: the tables' step (`lazy_close_fake_of`, `LeanPcs.Zk.Masked.Step.LazyCloseFake`)
+reads an event after a computation whose every tail is within a bound.
 -/
 
 @[expose] public section

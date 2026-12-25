@@ -5,19 +5,14 @@ public import LeanPcs.Zk.Step.LazyOracle
 public import LeanPcs.Zk.Step.MerkleWalk
 
 /-!
-# The run against the ideal opening: the batching challenge
+# The run against the ideal opening: the duplex input of the seed
 
-The step S3 of `run_le_ideal` (`sample_step_proved`): the script's first `sample`, at the start of
-an opening from a seed that the simulator holds, is one call of `π` at the duplex input of the
-seed with no scalar waiting, and with the invariant of the simulator after it the challenge is not
-zero and the opening starts fresh.
+What the step of the batching challenge (`sample_step_proved`, `LeanPcs.Zk.Masked.Step.RunIdealSample`) reads
+that is not of the layout.
 
-* `sample_run`: the step is that call, the challenge and the opening's run read from its answer.
-* `squeezeLike_duplexInput`, `duplexInput_keep`: the duplex input of a sponge with no scalar
-  waiting is squeeze-like and keeps the last nine lanes of the state.
+* `duplexInput_keep`, `keep_of_lanes`: the duplex input of a sponge keeps the last nine lanes of its state.
 * `simKey_of_lastByte`: an input whose capacity only rooted states of its last byte of the rate
   share pads no message, so the simulator asks `F` at it.
-* `samplePost_of_simInv`: what the invariant of the simulator gives after the call.
 -/
 
 @[expose] public section
@@ -33,8 +28,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace Sample
-
-/-! ## The step as one call of `π` -/
 
 /-! ## The duplex input of the seed -/
 
@@ -72,13 +65,9 @@ theorem simKey_of_lastByte {s : RomSim} {x : Common.KState320}
     exact absurd (Common.keccakNF320_blockTo r x hb) (Common.not_keccakNF320_of_pad m β _
       ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm))
 
-/-! ## What the invariant gives after the call -/
-
 end Sample
 
 open Sample
-
-/-! ## The batching challenge -/
 
 end LeanPcs.Zk
 

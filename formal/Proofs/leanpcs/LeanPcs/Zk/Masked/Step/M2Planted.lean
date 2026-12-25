@@ -8,8 +8,7 @@ public import LeanPcs.Zk.Shapes
 /-!
 # The planted leaves of the logged world are those of the masks
 
-The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
-`LeanPcs.Zk.Step.M2Planted`'s, which this module imports.
+The step in any masked layout (`ZkLayout`) and environment.
 
 `prEvent_m2_le`: in the Merkle-lazy world on the honest table, the leaves of the planted trees
 of the log are, in order, those of the first masks the commitment tries, so two of them are equal

@@ -6,23 +6,18 @@ public import LeanPcs.Zk.Alg.Layout
 public import VCVio.ProgramLogic.Relational.SimulateQ.Coupling
 
 /-!
-# The oracles of the Merkle-lazy run answer a repeated call alike
+# What the oracles of the Merkle-lazy run hold
 
-In the run of the Merkle-lazy game over the two random oracles lazily sampled (`runR`), the tree
-hash `H` is answered from a cache and the permutation by the indifferentiability simulator, which
-keeps the edges it answered. A call made twice is answered alike, as long as no point of `H` is
-programmed over another digest and no inverse call draws a state the simulator already answered
-a forward call at.
+In the run of the Merkle-lazy game over the two random oracles lazily sampled, the tree hash `H` is answered
+from a cache and the permutation by the indifferentiability simulator, which keeps the edges it answered.
+That a call made twice is answered alike (`frozen`) is `LeanPcs.Zk.Masked.Step.LazyOracle`'s.
 
 * `EdgesLe`, `PermExt`, `HashExt`: the forward calls the simulator holds stay, and a permutation
-  and a hash in `Id` answer as the simulator's edges and as the cache of `H`.
-* `mem_support_runR_hash`, `mem_support_runR_perm`: a call is held after it is made, and what
-  was held before stays.
-* `runR_edges_suffix`, `edgesLe_of_suffix`: any computation of the game only adds edges, so the
-  forward calls stay if the sources of the edges at the end are distinct (`SrcNodup`).
-* `frozen`: a computation of calls of `H` and of forward calls of the permutation (`HPSpec`)
-  returns what it returns in `Id` over any hash and permutation that answer as the oracles do at
-  its end.
+  and a hash in `Id` answer as the simulator's edges and as the cache of `H` (`exists_ext`).
+* `forwardLookup_cons`, `edgesLe_cons`, `mem_of_forwardLookup`: the edges, one added.
+* `simulator2_forward_support`: after a forward step of the simulator its edges answer the call and keep every
+  forward call they answered.
+* `HPSpec`, `hpPerm`: the computations of calls of `H` and of forward calls of the permutation.
 -/
 
 @[expose] public section

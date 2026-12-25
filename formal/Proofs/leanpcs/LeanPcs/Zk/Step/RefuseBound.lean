@@ -6,21 +6,18 @@ public import LeanPcs.Zk.Shapes
 public import LeanPcs.Zk.Step.FreshRoot
 
 /-!
-# The commitment stage is refused rarely
+# One attempt of the commitment stage is refused rarely
 
-`attempt_refused_le_exact`: from states of the oracles of size at most `N` (`Sized`), the first
-attempt of the commitment is refused with probability at most `attemptBound`: its planted tree's
-root is a fresh answer of `H` (`plantRun_root_le`), so the inputs of the out-of-domain point are
-new, and a point of new inputs has a coordinate in `K` rarely (`prEvent_ood_twice_le`).
-`attempt_refused_le_tight` reads the bound as `(n + 2) / 2^128 + (N + 2^40) / 2^200`, and
-`attempt_refused_le` as `attemptError N`, from a state that a computation of cost at most `N`
-reaches (`Reachable`).
+What the bound on the refusals of the commitment stage (`attempt_refused_le_exact`, `headRefused_le`,
+`LeanPcs.Zk.Masked.Step.RefuseBound`) reads that is not of the layout.
 
-`headRefused_le`: the commitment stage of the Merkle-lazy world on any table is refused, every
-attempt included, with probability at most the product of the two attempts' bounds
-(`attempt_refused_le_sharp`, the second from the state the first leaves, of size at most
-`Q + 2^32`: `lazyCommit_callCost`), at most `(Q + 2^41) / 2^200` for a distinguisher of at most `Q`
-calls. `refuse_close` follows.
+* `Reachable`: a state of the oracles that a computation of cost at most `N` reaches (`Reachable.sized`).
+* `attemptBound`: the bound on one attempt from states of size at most `N`; `prEvent_not_ready_le`: the
+  out-of-domain point of a fresh root has new inputs, but with probability `(N + M + 1) / 2^320` each.
+* `attemptErrorSharp`, `attemptErrorTight`, `attemptBound_le_sharp`, `attemptErrorSharp_le_tight`,
+  `attemptBound_le`: the bound in closed form, `(n + 2) / 2^128 + (N + 2^40) / 2^200`.
+* `lazyOps_bind`, `lazyOps_pure`, `prEvent_bind_le_mul_of_support`, `refuse_arith`: the product of the two
+  attempts' bounds is within the refusals' error.
 -/
 
 @[expose] public section
@@ -32,8 +29,6 @@ open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
-
-/-! ## Costs -/
 
 /-! ## The states a computation reaches -/
 

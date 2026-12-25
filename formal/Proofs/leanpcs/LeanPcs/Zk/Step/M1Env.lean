@@ -3,16 +3,16 @@ module
 public import LeanPcs.Zk.Step.M1Defs
 
 /-!
-# What the environment over `quietBase` writes in the log
+# What a computation of the game appends to the log
 
-The facts on the environment of the game's moves that the bound on `M1` reads, each on the
-support of one move.
+The forms of the log that the facts on the environment over `quietBase` (`EnvInv`, `envInv_step`,
+`gamePost_log`, `LeanPcs.Zk.Masked.Step.M1Env`) read.
 
-* `EnvInv`: every row a history sends for the tree of level `0` is opened in the log, and after a
-  `query` answered by the matrix `0` at some positions the run awaits their rows.
-* `envInv_step`: a move keeps `EnvInv` and appends to the log queries of `H` only, or programmed
-  points only.
-* `gamePost_log`: the end of the game appends queries of `H` only.
+* `AllHashed`, `AllOpened`: events that are all queries of `H`, all programmed points.
+* `Awaiting`: the run of an opening awaits the rows of the matrix `0` at some positions.
+* `Logs`, `HashOnly`: a computation of the game appends events within a relation, queries of `H` only; and
+  `HashComp`, the computations that append queries of `H` only, a monad (`hashOnly_arrayMapM`).
+* `logs_forM`: programming a list of points appends them.
 -/
 
 @[expose] public section
@@ -179,8 +179,6 @@ theorem logs_forM {γ : Type} (f : γ → OracleComp LSpec PUnit) (data : γ →
   | a :: l => Logs.bind (hf a) (fun _ ↦ logs_forM f data hf l) fun _ _ _ _ h₁ h₂ ↦ by
     rw [h₁, h₂]
     rfl
-
-/-! ## The environment -/
 
 end LeanPcs.Zk
 

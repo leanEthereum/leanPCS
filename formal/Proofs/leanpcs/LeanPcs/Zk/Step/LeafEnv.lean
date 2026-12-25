@@ -5,19 +5,18 @@ public import LeanPcs.Zk.Step.M1Env
 public import LeanPcs.Zk.Step.M1Plain
 
 /-!
-# The histories of a distinguisher whose point hides the data
+# A point that hides the data, and the planted tree first
 
-A distinguisher's choice is turned into one whose point always hides the data (`hidingChoice`):
-the point it chooses, or a fixed point that hides the data. In the environment of such a choice,
-from the game's first state, every history of the strategy's run (`hiding_run_ok`)
+What the histories of a distinguisher whose point hides the data (`LeanPcs.Zk.Masked.Step.LeafEnv`) read that
+is not of the layout.
 
-* answers each `announce` by a point (`Announced`), and
-* opens the matrix `0` at leaves of the tree of level `0` only (`RowsBelow`): the run of an
-  opening that has not stopped keeps the planted tree first among its trees (`TreeInv`), and a
-  `query` reduces its positions to the height of the tree it opens.
-
-Both are facts on the support of each move of the environment (`answerOk_step`), read on the run
-over `quietBase` (`Keeps`).
+* `Rpm.Free.forall_mem_transcript_of_mem_support`: every answer of a run has a property if, from states with
+  an invariant, every step of the environment keeps it and gives answers with the property.
+* `outsideK`, `hidingPoint`, `hides_hidingPoint`: a fixed point that hides the data.
+* `Keeps`: what a computation of the game returns keeps a fact (`Keeps.bind`).
+* `TreeInv`: the run of an opening that has not stopped keeps the planted tree first among its trees.
+* `AnswerOk`: what an answer of the environment of a hiding choice satisfies: an `announce` is answered by a
+  point, and a `query` answered by the matrix `0` opens leaves of a tree of a height.
 -/
 
 @[expose] public section

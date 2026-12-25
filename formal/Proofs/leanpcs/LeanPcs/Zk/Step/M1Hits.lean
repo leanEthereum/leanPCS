@@ -3,19 +3,15 @@ module
 public import LeanPcs.Zk.Step.M1Env
 
 /-!
-# `M1` is a guess that hits a hidden leaf, or a bad history
+# Traces whose step satisfies one of two predicates
 
-`m1On_hits`: on the support of the strategy's run over `quietBase` and of the end of the game, if
-the last log has `M1On` for some leaves and at most `N` queries of `H`, then one of four holds.
+What `m1On_hits` (`LeanPcs.Zk.Masked.Step.M1Hits`: `M1` is a guess that hits a hidden leaf, or a bad history)
+reads that is not of the layout.
 
-* A query of `H` of the first log, made before the masks are drawn, is one of the leaves.
-* A step of the run makes a query of `H` that hits (`leafHit`): it is one of the leaves, and the
-  history before the step, which is not bad, and the move do not send it for the tree of level
-  `0`.
-* The end of the game makes such a query, after the whole history.
-* The history turns bad (`LeafBad`).
-
-The queries of each kind are cut at `N`, which loses none when the last log has at most `N`.
+* `Rpm.Free.any_or_inv_of_mem_support`: a step of the run satisfies a predicate, or the run keeps an invariant.
+* `hashedOf_append`, `mem_hashedOf`: the queries of `H` of a log.
+* `any_or_iff`, `everBad_of_any`: a step of a trace satisfies one of two predicates; a step whose history
+  before it is bad makes the history of the trace turn bad.
 -/
 
 @[expose] public section

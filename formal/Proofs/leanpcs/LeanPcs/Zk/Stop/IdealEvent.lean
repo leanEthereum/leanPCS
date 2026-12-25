@@ -23,9 +23,8 @@ through the stop.
   (`idealOpening_laneZero_le`, from `idealOpening_point_queries_le`). None of them reads whether
   a fold challenge is in `K`.
 * **The bound.** `idealOpening_not_goodStop_le`: no good challenges complete a view of the
-  challenges, with probability at most `goodError`, which has no term for a fold challenge in `K`;
-  `idealOpening_view_foldInK_le`: a view has a fold challenge in `K` with probability at most
-  `foldError`.
+  challenges, with probability at most `goodError`, which has no term for a fold challenge in `K`.
+  That a view has a fold challenge in `K` (`idealOpening_view_foldInK_le`) is `LeanPcs.Zk.Masked.RefusalRare`'s.
 -/
 
 @[expose] public section

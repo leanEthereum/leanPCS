@@ -5,9 +5,8 @@ public import LeanPcs.Zk.Step.RunIdealHit
 /-!
 # The run against the ideal opening: a planted tree
 
-`plant_step_proved`: the step S1 of `RunIdealSteps.lean`. From states of size `N` with the
-invariant of the simulator, an event computed after `plant` is at most as likely as an event
-computed after a uniform point, plus `plantErr N`.
+What the step of a planted tree (`plant_step_proved`, `LeanPcs.Zk.Masked.Step.RunIdealPlant`) reads that is
+not of the layout.
 
 * `prEvent_bind_le_uniform`: an event after a draw against an event after a uniform value, for a
   relation between the draws and the values that holds at each value with probability at most
@@ -16,15 +15,11 @@ computed after a uniform point, plus `plantErr N`.
   at most `2^-192`.
 * `sized3_of_mem_support_runS`: a computation of cost `Q` takes states of size `N`, the rooted
   states counted, to states of size `N + Q`.
-* `held_of_mem_support`, `runS_held`: the calls of `π` at the inputs of a point leave them edges
-  of the simulator (`Held`), and are answered again alike.
-* `prEvent_point_eq_le`, `prEvent_not_capFree_le`: from new inputs the point takes a value, no
-  answer of the capacity of the inputs (`CapFree`), with probability at most `2^-192` for each
-  coordinate, and an answer has that capacity with probability at most `2^-512` for each.
+* `Held`, `CapFree`, `ready_next`: the inputs of a list are answered with the coordinates of a list, or outside
+  a capacity; after a new input is answered the other inputs of that capacity are still new.
 * `prEvent_not_ready_once_le`: the inputs of the point of a fresh root are new but with
   probability the size of the states over `2^320`, counted once for all the coordinates.
-* `plantRun`, `runS_plantStep`, `gameEnv_plant_run`: the step as the planted tree, then the calls
-  of the point once.
+* `plantedRoot_toArray`, `plantErr_terms_le`: the root of planted levels, and the terms of `plantErr`.
 -/
 
 @[expose] public section
@@ -517,8 +512,6 @@ theorem prEvent_not_ready_once_le (shape : Shape) (hn : shape.n ≤ 256) (s : Ro
     rw [List.length_map, List.length_cons]
     exact_mod_cast (by omega : s.edges.length + (L2.length + 1) ≤ N + M + 1)
 
-/-! ## The cost of the step -/
-
 /-! ## The step as a planted tree and the calls of its point -/
 
 /-- The root of planted levels is the root of the tree's height. -/
@@ -563,8 +556,6 @@ theorem plantErr_terms_le {k m N : Nat} (hk : k + 1 ≤ 30) (hm : m ≤ 32) :
   refine div_le_div_of_nonneg_right ?_ (by positivity)
   rw [div_le_iff₀ (by positivity)]
   nlinarith [hN0]
-
-/-! ## S1 -/
 
 end LeanPcs.Zk
 

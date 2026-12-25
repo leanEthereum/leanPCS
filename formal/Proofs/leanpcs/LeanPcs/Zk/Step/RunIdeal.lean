@@ -6,23 +6,17 @@ public import LeanPcs.Zk.Step.RunIdealDriver
 public import LeanPcs.Zk.Step.RunIdealPlant
 
 /-!
-# The run against the ideal opening
+# The run against the ideal opening: events, traces and terms
 
-`run_le_ideal`: in the Merkle-lazy run on the honest table, after the choice of a distinguisher
-of at most `Q` calls, the history has a mismatch, or the challenges of its opening are in a set
-`B`, or a proof of work of the opening finds no nonce, with probability at most that of a view of
-the challenges of the ideal opening (`StopView`) being in `B`, plus the freshness term and the
-term of the proofs of work. It is assembled here from the steps of `RunIdealSteps.lean`:
+What the comparison of the Merkle-lazy run on the honest table with the ideal opening (`run_le_ideal`,
+`LeanPcs.Zk.Masked.Step.RunIdeal`) reads that is not of the layout.
 
-* `evTail_of_follows`: on a history that the strategy follows, a mismatch or an opening whose
-  challenges are in `B` is an event of the answers in order (`EvTail`).
-* `attempt_le`: after an accepted answer to `plant`, with no edge that holds the first round
-  message (`Hit`), the opening is bad with probability at most that of the ideal challenges at
-  the best point and batching challenge, from `announce_step`, `sample_step`, `opening_step`.
-* `strategy_le`: the attempts in turn, each `plant` against a uniform point (`plant_step`), give
-  the out-of-domain point of the ideal commitment (`idealPoint`).
-* `runHas_le`: the masks drawn; an edge holds the first round message rarely (`hit_le`).
-* `run_le_ideal`: the distinguisher's choice (`choice_step`), and the terms (`fresh_terms_le`).
+* `prEvent_bind_le_bad`, `prEvent_pure_of_not`, `prEvent_bind_le_add2`: events after draws.
+* `trace_any_mono`, `map_runTrace_query`: traces.
+* `openedIn_of_cons_plant`, `plant_mem_attempt`, `announce_mem_attempt`: the histories of the strategy.
+* `attErr`, `pErr`, `idealPoint_succ_bind`: the error of an attempt, of the attempts' `plant`s, and the
+  out-of-domain point of the ideal commitment with one attempt more.
+* `fresh_terms_le`, `fresh_tail`: the terms of the steps are within the freshness term.
 -/
 
 @[expose] public section
@@ -131,23 +125,11 @@ end Shape
 /-! ## One attempt -/
 
 /-- **The error of an attempt** from states of size `N`, for a distinguisher that chooses its
-point in at most `Q₂` calls: the terms of `announce_step`, `sample_step` and `opening_step`. -/
+point in at most `Q₂` calls: the terms of `announce_step_proved`, `sample_step_proved` and
+`opening_step_proved`. -/
 noncomputable def attErr (N Q₂ : Nat) : ℝ≥0∞ :=
   ENNReal.ofReal (announceErr N Q₂) + (ENNReal.ofReal (invErr (N + Q₂ + openCost) 1) +
     (ENNReal.ofReal (openErr (N + Q₂ + openCost + 1)) + ENNReal.ofReal grindError))
-
-section Attempt
-
-variable {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInvRate)
-  (B : Vector E choice.n → List E → Level0Coins → Prop) (G : List E → ProbComp Prop)
-  {Nmax Q₂ : Nat}
-  (hcalls : ∀ commitment,
-    Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂)
-  (hmax : ∀ (z : List E) (p : Vector E choice.n) (ε : E), Zk.hides p = true →
-    Pr{let b ← idealCoins choice.logInvRate
-        (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] ≤ Pr{let b ← G z}[b])
-
-end Attempt
 
 /-! ## The attempts in turn -/
 
@@ -169,19 +151,6 @@ theorem idealPoint_succ_bind (m k : Nat) (g : (Fin m → E) → ProbComp Prop) :
   split_ifs
   · rw [pure_bind]
   · rfl
-
-section Strategy
-
-variable {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInvRate)
-  (B : Vector E choice.n → List E → Level0Coins → Prop) (G : List E → ProbComp Prop)
-  {Nmax Q₂ : Nat}
-  (hcalls : ∀ commitment,
-    Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂)
-  (hmax : ∀ (z : List E) (p : Vector E choice.n) (ε : E), Zk.hides p = true →
-    Pr{let b ← idealCoins choice.logInvRate
-        (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] ≤ Pr{let b ← G z}[b])
-
-end Strategy
 
 /-! ## The masks drawn -/
 
@@ -281,8 +250,6 @@ theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 34 ≤ 2 ^ 191) :
     linarith
   · have h := fresh_terms_le hQ hsmall
     linarith
-
-/-! ## The run and the ideal opening -/
 
 end LeanPcs.Zk
 

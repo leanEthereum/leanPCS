@@ -5,26 +5,17 @@ public import LeanPcs.Zk.ExistsData
 import Mathlib.Algebra.CharP.Two
 
 /-!
-# The strategies of the two tables, cut at the first bad history, are fixed-answer equivalent
+# Computations followed alike, and the script's moves in a history of the game
 
-The Merkle-lazy game's strategies on the honest table and on the simulator's
-(`gameStrategy (realPick n data)`, `gameStrategy (fakePick n)`), each cut at the first bad history
-(`GBad`), follow every transcript to every result with the same probability, the masks drawn by
-`masksLaw` (`gameStrategy_fixedAnswerEquiv`, the hypothesis of
-`Common.Interactive.adaptive_equiv_untilBad`).
+What the fixed-answer equivalence of the two tables' strategies (`LeanPcs.Zk.Masked.Step.FixedAnswer`)
+reads that is not of the layout.
 
-* **The bad histories** (`GBad`). A history is bad if an answer to `plant` gives two different
-  out-of-domain points, or a point that has not `n + 2` coordinates; or if an answer to `announce`
-  claims a value that is not the data's at the point, gives an out-of-domain point that differs
-  from that of an accepted `plant`, or is such that no good challenges (`good`) complete the
-  script's moves of the history, up to its first fold challenge in `K` (`Within`). The first four cannot happen in the
-  environment; the last is a condition on the challenges.
-* **The correspondence of the secrets** (`gameStrategy_same`). Along a history that is not bad the
-  honest strategy on the masks `l` and the simulator's on `l.modify i g` are followed alike, `i`
-  the attempt that is announced and `g` a bijection of the masks: the shift by masks that cancel
-  the data at the out-of-domain point before the distinguisher's point is known, and
-  `shiftMasks` after, with the masks that complete the difference of the data into an invisible
-  table at a good completion of the history.
+* `same_refl`, `same_query_nil`, `same_query_cons_self`, `same_query_cons_of_ne`: computations followed alike
+  (`Same`) along a history.
+* `iopPart`: the script's moves of a history of the game (`iopPart_cons_plant`, `iopPart_cons_announce`);
+  `liftHistory`, `iopPart_liftHistory`: a history of the script as one of the game.
+* `follows_iopMoves_iff`, `reaches_iopMoves_iff`, `same_iopMoves`: `iopMoves` follows, reaches and is followed
+  alike as the script's moves of the history.
 -/
 
 @[expose] public section
@@ -189,12 +180,6 @@ theorem same_iopMoves {n : Nat} {α : Type} {c₁ c₂ : Rpm.Free (Move Word) Mo
       rw [reaches_iopMoves_iff, reaches_iopMoves_iff]
       exact exists_congr fun history ↦ exists_congr fun m ↦ and_congr_right fun hσ ↦
         and_congr_right fun _ ↦ (h history hσ).2 m⟩
-
-/-! ## The bad histories -/
-
-/-! ## The correspondence of the secrets -/
-
-/-! ## Fixed-answer equivalence -/
 
 end LeanPcs.Zk
 

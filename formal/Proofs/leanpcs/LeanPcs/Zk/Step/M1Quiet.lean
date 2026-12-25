@@ -14,7 +14,8 @@ the game as a strategy in an environment (`inRom_lazyGame`) applies to it.
 
 * `quietLog`: a log without its `planted` events, and `quiet_run`: the logged run of a computation
   of the game, its log read through `quietLog`, is its run on `quietBase`.
-* `M1On`: the bad event `M1` on a log with the planted leaves given apart, and `m1On_of_m1`.
+* `M1On`: the bad event `M1` on a log with the planted leaves given apart (`m1On_of_m1`,
+  `LeanPcs.Zk.Masked.Step.M1Quiet`).
 -/
 
 @[expose] public section

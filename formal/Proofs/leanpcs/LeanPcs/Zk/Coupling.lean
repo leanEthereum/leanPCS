@@ -5,20 +5,15 @@ import LeanPcs.Protocol.Whir.Complete.Tables
 import Mathlib.Algebra.CharP.Two
 
 /-!
-# The coupling of the honest prover's masks and the simulator's
+# Sums of words and of tables in the layout
 
-For data `data` and a point `p` that hides it, the simulator opens the table of
-`fakeData p value` with the masks `R + fakeMask oodPoint p value` (`fakePick`), `value` the value
-of the data at `p`. Let `masks` complete the difference of the two data into a table that is
-zero at the out-of-domain point, as `AlgFacts.cancel` gives. Then the honest prover with the
-masks `R` and the simulator with the masks `shiftMasks … R`, the sum of `R`, `masks` and
-`fakeMask oodPoint p value`:
+What the coupling of the honest prover's masks and the simulator's (`LeanPcs.Zk.Masked.Coupling`) reads of
+leanPCS's own words and layout.
 
-* commit the same value at the out-of-domain point (`fake_committed_eval`);
-* open tables that differ by the table of the difference of the data with `masks`
-  (`fake_opened_eq`), which is invisible for good challenges.
-
-The shift is a bijection of the masks (`shiftMasks_involutive`), so it keeps their uniform law.
+* `addWords` is a commutative group law on the tables of words (`addWords_comm`, `addWords_assoc`,
+  `addWords_zero`, `addWords_self`, `addWords_cancel_right`), and the value at a point is additive
+  (`evalWords_add`, `getD_addWords`).
+* `table_add`, `table_eq_add`: the layout's table of a sum of data and masks is the sum of the tables.
 -/
 
 @[expose] public section
@@ -100,8 +95,6 @@ theorem table_eq_add {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ 
     Zk.table data masks =
       addWords (Zk.table data (Vector.replicate _ 0)) (Zk.table (Vector.replicate _ 0) masks) := by
   rw [← table_add, addWords_zero, zero_addWords]
-
-/-! ## The shift of the masks -/
 
 end LeanPcs.Zk
 

@@ -5,23 +5,21 @@ public import LeanPcs.Zk.Simulator
 public import LeanPcs.Common.RomComm
 
 /-!
-# The real and the Merkle-lazy game, coupled a step at a time
+# The logged run, a call at a time, and the planted tree's digests
 
-`Coupled e X Y pre post`: from caches that satisfy `pre`, the real run of `X` and the logged run
-of `Y` are coupled so that the simulator's states are the same and `post` holds of the values and
-the caches, or the log is bad with the leaves `e` planted. The rules:
+What the coupling of the real and the Merkle-lazy game a step at a time (`Coupled`,
+`LeanPcs.Zk.Masked.Step.MerkleCoupled`) reads that is not of the layout.
 
-* `Coupled.bind`, `Coupled.mono`, `Coupled.pure_pure`, `Coupled.right_step`, `Coupled.of_pre`,
-  `Coupled.withInit`, `Coupled.of_support`: sequencing and consequence;
-* `Coupled.ofZ`, `Coupled.frame`: a computation that calls coins, `H`, `π` and `π⁻¹` only (`IsZ`)
-  is coupled with itself, and keeps every fact of the real cache and of the log that stays as
-  they grow;
-* `Coupled.coins`: the same coins on both sides, which leave the states;
-* `CacheRel.note`, `CacheRel.program`: the logged run records planted leaves and programs `H` at an
-  opened leaf, with the digest the real cache holds there;
-* `Coupled.plantTree`: the real run hashes the leaves of a matrix while the logged run draws
-  uniform digests (`uniformDigest_evalDistEq`): the same tree, unless two planted leaves are
-  equal (`M2`) or a leaf was queried before (`M1`), which `CacheRel.plant_pre` reads off the log.
+* `runL_query_inl`, `runL_program`, `runL_note`: single calls in the logged run; `runL_log_prefix`: its log
+  only grows; `runL_output_mem`: a value of the logged run is one the computation can return.
+* `IsZ`: a computation of the game that makes calls of `ZSpec` only (`embedZ_bind`, `IsZ.bind`, `IsZ.mapM`).
+* `BadKeeps`, `badKeeps`: a computation keeps a bad log bad.
+* `pending_note`, `BadX.note`, `pending_append_opened`: the pending leaves once a planted tree is recorded,
+  and after a leaf is opened.
+* `DigestDraws`, `digestOfDraws`, `uniformDigest_evalDistEq`: a uniform digest of bytes, read on lanes, is
+  `uniformDigest`.
+* `levelsTail`, `levelsH_eq_cons`: the levels above a level; `LeavesIn`: the real cache holds the leaf digests
+  of a tree.
 -/
 
 @[expose] public section
@@ -157,14 +155,6 @@ theorem runL_output_mem (Y : OracleComp LSpec β) (σ : RomSim) (s : RomCache ×
     rw [mem_support_bind_iff]
     exact ⟨z.1.1, by simp, ih _ _ _ w hw⟩
 
-namespace Coupled
-
-variable {e e₁ e₂ : List Bytes} {X : OracleComp LSpec α} {Y : OracleComp LSpec β}
-  {pre pre' : RomCache → RomCache × List LazyEvent → Prop}
-  {post post' : α → β → RomCache → RomCache × List LazyEvent → Prop}
-
-end Coupled
-
 /-- A list a `mapM` can return has the length of its list. -/
 theorem length_of_mem_support_mapM {ι : Type} {spec : OracleSpec.{0, 0} ι} {κ : Type}
     (f : κ → OracleComp spec β) : ∀ (l : List κ), ∀ r ∈ support (l.mapM f), r.length = l.length
@@ -176,8 +166,6 @@ theorem length_of_mem_support_mapM {ι : Type} {spec : OracleSpec.{0, 0} ι} {κ
     simp only [List.mapM_cons, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hr
     obtain ⟨b, -, bs, hbs, rfl⟩ := hr
     simp [length_of_mem_support_mapM f l bs hbs]
-
-/-! ## Coins -/
 
 /-! ## Recording a planted tree -/
 

@@ -7,21 +7,21 @@ public import LeanPcs.Zk.Step.FreshOod
 /-!
 # The run against the ideal opening: the definitions
 
-What the comparison of the Merkle-lazy run on the honest table with the ideal opening
-(`run_le_ideal`, `RunIdeal.lean`) is stated with, and its steps (`RunIdealSteps.lean`).
+What the comparison of the Merkle-lazy run on the honest table with the ideal opening is stated with, that is
+not of the layout; the events of the run (`runHas`, `EvAtt`, `EvTail`, `Hit`) are
+`LeanPcs.Zk.Masked.Step.RunIdealDefs`'s.
 
-* **The events of the run** (`runHas`) and **the error terms** (`freshError`, `grindError`).
+* **The error terms** (`freshError`, `grindError`).
 * **The states of the two random oracles**: their size with the simulator's rooted states
   (`Sized3`); the invariant of the simulator that the opening's first challenge needs (`SimInv`);
   the out-of-domain point of a root as edges of the simulator (`PointAt`); the seed of an opening
   as an edge (`SeedAt`); and the fresh start of an opening (`FreshStartAt`): every input of `π`
   that holds the first round message's constant coefficient beside the sponge's capacity is new
-  and answered by `F` (`FreshF`).
-* **The challenges of level `0` that a history is within** (`coinsOf`, `within_coinsOf`), and the
-  law of the opened positions when every challenge is fresh (`zkQueries`).
-* **The events of the strategy's histories** (`EvAtt`, `EvTail`), and an edge that holds the first
-  round message at the opening's first challenge (`Hit`).
-* **The error terms of the steps** (`invErr`, `plantErr`, `announceErr`, `hitErr`, `openErr`).
+  and answered by `F` (`FreshF`). `sampledDriver`: the opening's run after the batching challenge.
+* **The ideal challenges of level `0`** (`idealCoins`), and the law of the opened positions when every
+  challenge is fresh (`sampleRun`, `zkQueries`). `sampleOf`: the challenge a move of the game is answered by.
+* **The error terms of the steps** (`invErr`, `plantErr`, `announceErr`, `hitErr`, `openErr`), from the costs
+  of `plant` and of `announce` (`plantCost`, `openCost`).
 -/
 
 @[expose] public section
@@ -33,8 +33,6 @@ open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open LeanPcs.WhirProver (prodRound grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
-
-/-! ## Events of the run -/
 
 /-! ## The error terms -/
 
@@ -94,7 +92,7 @@ def lastRate (x : Common.KState320) : UInt64 := Keccak.lane (state320Equiv.symm 
 
 Every call keeps the first clause. The others fail only by a coincidence of a fresh answer: two
 capacities equal, an inverse answer that is seed-like or squeeze-like, a zero challenge
-(`simInv_kept`). -/
+(`simInv_kept_proved`). -/
 def SimInv (s : RomSim) (c : RomCache) : Prop :=
   (∀ x : Common.KState320, c (.inr x) ≠ none → Common.forwardLookup s.edges x ≠ none) ∧
   (∀ x y : Common.KState320, Common.forwardLookup s.edges x = some y → SqueezeLike x ∨ SeedLike x →

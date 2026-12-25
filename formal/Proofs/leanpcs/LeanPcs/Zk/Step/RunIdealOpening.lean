@@ -10,28 +10,20 @@ public import LeanPcs.Zk.Step.MerkleWalk
 public import LeanPcs.Zk.Stop.Program
 
 /-!
-# The opening from a fresh start
+# The opening from a fresh start: the ideal driver
 
-Step S5 of the run against the ideal opening (`RunIdealSteps.lean`'s `opening_step`) is
-`opening_step_proved` (`RunIdealOpeningStep.lean`), from three steps:
+What the opening from a fresh start (`opening_step_proved`, `LeanPcs.Zk.Masked.Step.RunIdealOpening` and
+`LeanPcs.Zk.Masked.Step.RunIdealOpeningStep`) reads that is not of the layout.
 
-| step | statement | what it says |
-| --- | --- | --- |
-| S5a | `opening_run_le` | the run in the environment is the driver's run in the oracles (proved) |
-| S5b | `driverLeIdeal` | the driver's run against the ideal driver's, on any script (`RunIdealDriver.lean`) |
-| S5c | `idealDriver_coins_le_proved` | the ideal driver's level-`0` challenges are the ideal ones |
-
-**The ideal driver** (`driveIdeal`) answers the script's moves as `driveLazy` does, with no
-oracle: a challenge is a uniform draw, a proof of work always finds a nonce and draws the
-challenge it leaves, a commitment keeps the height of its tree, and an opening is at the
-program's positions.
-
-S5b is the comparison of the two drivers on any script (`DriverLeIdeal`): from a sponge whose
-next duplex inputs are new and answered by `F` (`SpFresh`), every answer of the driver is a
-fresh uniform state, so the histories of the two runs have one law, but for a failed proof of
-work and the coincidences of capacities (`hybridErr`). The opening's case of it is
-`opening_le_idealDriver` (`RunIdealDriver.lean`), proved from it: the script first sends the scalar of the fresh start,
-which is absorbed with no call, and the program is within a budget of `2^81` calls.
+* **The sponge's next inputs** (`FreshAll`, `SpFresh`): every input of `π` with the last nine lanes of a
+  state is new and answered by `F`.
+* **The ideal driver** (`driveIdeal`) answers the script's moves as `driveLazy` does, with no
+  oracle: a challenge is a uniform draw, a proof of work always finds a nonce and draws the
+  challenge it leaves, a commitment keeps the height of its tree, and an opening is at the
+  program's positions. `Agree`: two states of the driver agree on what the ideal driver reads; `hybridErr`:
+  the error of the comparison of the two drivers (`hybridErr_le`).
+* `interp_send_run`, `driveIdeal_send_first`: a script that first sends a scalar, and the ideal driver's
+  reading of it.
 -/
 
 @[expose] public section
