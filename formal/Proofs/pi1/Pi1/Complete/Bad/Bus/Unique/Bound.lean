@@ -9,7 +9,7 @@ import Pi1.Complete.Core.Rel.Assemble.Used.Reads
 /-!
 # One trace a bus message, at a shape
 
-Two traces bound to one bus message (`Bound`) have the same row counts (the message's bytes `32 … 56`,
+Two traces bound to one bus message (`Bound`) have the same row counts (the message's bytes `40 … 64`,
 `countsBytes_inj`) and, if their memory and bytecode sizes agree, the same shape; then the same `C1` root and recorded
 commitment calls give the same `C1` words (`commit_unique`), hence the same tables, memory and bytecode final counts
 (`column_eq_of_words`), hence the same degenerate `β`s (**`treeUnique_keyed`**), unless some edge is a binding

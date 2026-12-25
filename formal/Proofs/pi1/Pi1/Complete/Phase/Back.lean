@@ -14,7 +14,7 @@ public import Pi1.Complete.Core.Batch.Rounds
 
 * **`combinedOn_out`**: the prover's combined claims, as the verifier's prefix returns them (`reduceCombined_out`),
   are on `C1`, `C2` and the setup in this order, at the shape's layouts; so **`back_order`** (`PhaseFacts.order`).
-* **The calls**: the verifier's prefix makes at most `2^8` calls from a seed of 32 bytes (`combinedOn_calls`: it is
+* **The calls**: the verifier's prefix makes at most `2^8` calls from a seed of 40 bytes (`combinedOn_calls`: it is
   `reduce`'s prefix, `reduce_eq`, and `reduce` is the chain program of the soundness side, `reduce_obsEq`); the
   batching sumcheck draws one challenge a round and writes at most `192` bytes a round (`wcost_batchRounds`); so the
   writer after `C2`'s commitment draws at most `batchVars + 2` challenges, writes at most `192 · batchVars + 2968`
@@ -110,7 +110,7 @@ theorem calls_prefix {α β : Type} : ∀ {x : Rpm.Comp α} {f : α → Rpm.Comp
 
 /-- **The verifier's prefix makes at most `2^8` calls** from a channel at a digest, nothing absorbed. -/
 theorem reduceCombined_calls (shape : Shape) (hs : shape ∈ shapes) (pw : List E) (c : KeccakChannel)
-    (ha : c.absorbed = c.cursor) (hst : c.state.length = 32) :
+    (ha : c.absorbed = c.cursor) (hst : c.state.length = stateBytes) :
     Calls (runC (reduceCombined (S := E) (M := ChannelM Rpm.Comp) shape pw) Rpm.queryPermutation c) (2 ^ 8) := by
   have h := calls_of_obsEq (reduce_obsEq shape hs pw) c
     (calls_runW (prog shape pw) (layout shape) c ha hst (by rw [prog_rounds]; exact layout_fits shape))
@@ -119,7 +119,7 @@ theorem reduceCombined_calls (shape : Shape) (hs : shape ∈ shapes) (pw : List 
 
 /-- **The prover's combined claims make at most `2^8` calls.** -/
 theorem combinedOn_calls (shape : Shape) (hs : shape ∈ shapes) (seed publicInput stream : Bytes)
-    (hseed : seed.length = 32) :
+    (hseed : seed.length = stateBytes) :
     Calls (combinedOn Rpm.queryPermutation shape seed publicInput stream) (2 ^ 8) := by
   unfold combinedOn
   rw [← Nat.add_zero (2 ^ 8)]
@@ -215,8 +215,8 @@ theorem wcost_sendValues (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alpha
   rwa [valuesAt_length] at h
 
 /-- **The writer after `C2`'s commitment**: at most `batchVars + 2` challenges, `192 · batchVars + 2968` bytes, `2^8`
-other calls, from a seed of 32 bytes. -/
-theorem wcost_back (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : Bytes) (hseed : seed.length = 32)
+other calls, from a seed of 40 bytes. -/
+theorem wcost_back (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : Bytes) (hseed : seed.length = stateBytes)
     (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) :
     WCost (back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com)
       (batchVars shape + 2) (192 * batchVars shape + 2968) (2 ^ 8) := by

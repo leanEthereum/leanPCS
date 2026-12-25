@@ -20,7 +20,7 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
-open PcsUse.Chain (KRun stateOf length_stateOf)
+open PcsUse.ShakeChain (SRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample runBlocks headBlocks results afterBlocks segs)
 open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
@@ -95,13 +95,13 @@ theorem always_recorded_verifyTWith (inst : Instance) (hr : inst.spec.reads = [.
     (claim stream publicInput : Bytes) (hp : publicInputOf claim = some publicInput) :
     Always (recorded (verifyTWith Rpm.queryPermutation inst claim stream)) fun p ↦
       ∀ hd red, p.1 = some (hd, red) → ∃ d0 sts,
-        KRun (LeanPcs.commitQueries p.2) (inst.spec.fold.name ++ inst.iv ++ claim) d0 ∧
+        SRun (LeanPcs.commitQueries p.2) (inst.spec.fold.name ++ inst.iv ++ claim) d0 ∧
         KChain (LeanPcs.commitQueries p.2) (stateOf d0) (segs stream 0 0 headBlocks) sts ∧
         headOfRs (statementWords publicInput) (results stream 0 headBlocks sts) = some hd := by
   unfold verifyTWith
   rw [hp]
   dsimp only
-  refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun p ⟨d0, h0, e0⟩ ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_schain _) fun p ⟨d0, h0, e0⟩ ↦ ?_
   rw [headWith_eq _ _ hr, bind_pure_comp, PcsUse.recorded_map]
   refine PcsUse.always_map ?_
   change Always (recorded (runC _ (Chan.init p.1 stream))) _

@@ -9,12 +9,12 @@ public import Pi1.Sound.Rate.Fresh
 /-!
 # The bad edges of the degenerate `β`
 
-The bus draw hashes one block (`120` bytes, below the `136`-byte rate: the state, the six counts, `C1`'s root and
+The bus draw hashes one block (`128` bytes, below the `136`-byte rate: the state, the six counts, `C1`'s root and
 its out-of-domain answer): the permutation's input is the block of the message (`blockOf`,
-`keccakStateWith_single`). The output's rate holds the challenges (`chalsOfState`). The bad edges:
+`shakeStateWith_single`). The output's rate holds the challenges (`chalsOfState`). The bad edges:
 
-* **`BetaEdge bind program`**: the input is the block of a `120`-byte message (a bus message: the state, the six
-  counts, `C1`'s root at bytes `56 … 96`, its out-of-domain answer), the trace the older edges bind to that root
+* **`BetaEdge bind program`**: the input is the block of a `128`-byte message (a bus message: the state, the six
+  counts, `C1`'s root at bytes `64 … 104`, its out-of-domain answer), the trace the older edges bind to that root
   (`bind`, a parameter: what the binding argument provides) is `T`, and the output's first two challenges `[c, β]`
   make a pulled tuple's fingerprint of `T`, or the initial state's, vanish at `α = c, c², c⁴, c⁸` (`betaPairs`,
   `Core.badBeta_subset`); empty for a trace of more than `2^30` pulled tuples.
@@ -40,13 +40,13 @@ open Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Rate
 block). -/
 def blockOf (data : Spec.Bytes) : KeccakState :=
   Vector.ofFn fun i ↦ if i.val < 17 then
-    F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (padBlock data) i
+    F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (Spec.LeanPcs.shakePadBlock data) i
   else F1600.lane (Vector.replicate 25 0) i
 
 /-- **A message of one block is hashed by one call**, on its block. -/
-theorem keccakStateWith_single {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (data : Spec.Bytes)
-    (h : data.length < rate) : Spec.keccakStateWith π data = π (blockOf data) := by
-  unfold Spec.keccakStateWith
+theorem shakeStateWith_single {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (data : Spec.Bytes)
+    (h : data.length < rate) : Spec.LeanPcs.shakeStateWith π data = π (blockOf data) := by
+  unfold Spec.LeanPcs.shakeStateWith
   rw [Nat.div_eq_of_lt h]
   rfl
 
@@ -104,14 +104,14 @@ def blockData (n : ℕ) (x : KeccakState) : Spec.Bytes := (Spec.rateBytes x).tak
 theorem length_blockData {n : ℕ} (hn : n ≤ 136) (x : KeccakState) : (blockData n x).length = n := by
   simp [blockData, hn]
 
-/-- `C1`'s root in a bus message: its bytes `56 … 96` (after the state's `32` bytes and the six counts' `24`). -/
-def busRoot (data : Spec.Bytes) : Spec.Bytes := (data.drop 56).take 40
+/-- `C1`'s root in a bus message: its bytes `64 … 104` (after the state's `40` bytes and the six counts' `24`). -/
+def busRoot (data : Spec.Bytes) : Spec.Bytes := (data.drop 64).take 40
 
-/-- **A bad `β` edge**: the block of a `120`-byte message (its own first `120` bytes) whose output's `[c, β]` are
+/-- **A bad `β` edge**: the block of a `128`-byte message (its own first `128` bytes) whose output's `[c, β]` are
 degenerate for the trace the older edges bind to the message (its root `busRoot`, its row counts). -/
 def BetaEdge (bind : Common.PermutationEdges KeccakState → Spec.Bytes → Option Trace)
     (program : Spec.KeccakVm.Program) : EdgeBad := fun E x y ↦
-  x = blockOf (blockData 120 x) ∧ ∃ trace, bind E (blockData 120 x) = some trace ∧
+  x = blockOf (blockData 128 x) ∧ ∃ trace, bind E (blockData 128 x) = some trace ∧
     chalsOfState 2 y ∈ betaPairs trace program
 
 /-- **A state's capacity** (lanes `17 … 24`, on the kit's lanes): what absorbing a block keeps of the state before. -/
@@ -130,7 +130,7 @@ theorem sparse_betaEdge (bind : Common.PermutationEdges KeccakState → Spec.Byt
     (program : Spec.KeccakVm.Program) : Sparse (BetaEdge bind program) (2 ^ 1438) := by
   constructor
   · intro E x
-    by_cases hx : ∃ trace, bind E (blockData 120 x) = some trace
+    by_cases hx : ∃ trace, bind E (blockData 128 x) = some trace
     · obtain ⟨trace, ht⟩ := hx
       refine CardLe.of_imp ((cardLe_chals (count := 2) (by norm_num) (betaPairs trace program)).mono ?_) ?_
       · calc (betaPairs trace program).card * 2 ^ (1600 - 192 * 2) ≤ 2 ^ 192 * 2 ^ 30 * 2 ^ 1216 :=
@@ -142,7 +142,7 @@ theorem sparse_betaEdge (bind : Common.PermutationEdges KeccakState → Spec.Byt
         exact hy
     · exact cardLe_of_empty (fun y ⟨_, trace, ht, _⟩ ↦ hx ⟨trace, ht⟩) _
   · intro E y
-    exact (CardLe.of_imp (cardLe_block (n := 120) (by norm_num)) fun x h ↦ h.1).mono
+    exact (CardLe.of_imp (cardLe_block (n := 128) (by norm_num)) fun x h ↦ h.1).mono
       (Nat.pow_le_pow_right (by norm_num) (by norm_num))
 
 open Classical in

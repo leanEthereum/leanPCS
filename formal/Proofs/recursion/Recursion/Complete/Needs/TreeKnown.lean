@@ -10,7 +10,7 @@ public import LeanPcs.OpenPruned
 Off fresh answers in `PcsUse.stableBad` (an earlier answer, or the 40 bytes at `0` or `40` of an earlier message):
 no two tagged SHAKE256-320 messages share an answer at any prefix (`shakeInj_take`); and the honest tree of a word,
 read off the answers at the end, is read off the answers at a prefix where its root is known (`rootOf_known`: each
-node's children are answered before it, `PcsUse.chunk_known`). A root named by the 40 bytes at `152` of a message
+node's children are answered before it, `PcsUse.chunk_known`). A root named by the 40 bytes at `160` of a message
 known at a prefix is known there, off fresh answers in `namedBad` (`named_known`).
 -/
 
@@ -27,8 +27,8 @@ open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
 open Spec.Prover (Word)
 
-/-- **A root named at byte `152`** of an earlier message (the `α`-message names `W`'s root there). -/
-def namedBad : BadSet := fun L _ d ↦ ∃ p ∈ L, chunk40 152 p.1 = Compile.Merkle.digestBytes d
+/-- **A root named at byte `160`** of an earlier message (the `α`-message names `W`'s root there). -/
+def namedBad : BadSet := fun L _ d ↦ ∃ p ∈ L, chunk40 160 p.1 = Compile.Merkle.digestBytes d
 
 /-- The compiler's digest bytes are leanPCS's. -/
 theorem merkle_digestBytes (d : Digest320) : Compile.Merkle.digestBytes d = Spec.LeanPcs.digestBytes d := rfl
@@ -158,11 +158,11 @@ theorem rootOf_known {h : ℕ} {word : Word} {r : Digest320} (hr : Pi2.Sound.roo
 
 end Stable
 
-/-- **A root named at byte `152` of a message known at a prefix is known there.** -/
+/-- **A root named at byte `160` of a message known at a prefix is known there.** -/
 theorem named_known {T : LeanPcs.PermutationTranscript} (hT : ¬ FreshBad stableBad T) (hN : ¬ FreshBad namedBad T) {t :
     ℕ}
     (ht : t ≤ T.length) {y : Bytes} {d : Digest320} (hy : answersOf (T.take t) y ≠ none)
-    (hc : chunk40 152 y = Compile.Merkle.digestBytes d) : Known T t d := by
+    (hc : chunk40 160 y = Compile.Merkle.digestBytes d) : Known T t d := by
   intro z hx
   rcases hxt : answersOf (T.take t) (z ++ [LeanPcs.shakeTag]) with _ | d'
   · exfalso
@@ -179,7 +179,7 @@ open Classical in
 /-- **The named roots' bad set**: one digest for each evaluation before. -/
 theorem card_namedBad_le (L : PcsUse.Evals) (m : Bytes) : (Finset.univ.filter (namedBad L m)).card ≤ L.length := by
   have hsub : Finset.univ.filter (namedBad L m) ⊆
-      (L.map fun p ↦ Spec.LeanPcs.digestOfBytes (chunk40 152 p.1)).toFinset :=
+      (L.map fun p ↦ Spec.LeanPcs.digestOfBytes (chunk40 160 p.1)).toFinset :=
     fun d hd ↦ by
       obtain ⟨p, hp, hc⟩ := (Finset.mem_filter.mp hd).2
       refine List.mem_toFinset.mpr (List.mem_map.mpr ⟨p, hp, ?_⟩)

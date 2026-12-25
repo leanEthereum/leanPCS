@@ -201,11 +201,11 @@ theorem busCall_mem_tail (deployment : Deployment) (commitment : Spec.LeanPcs.Co
   refine mem_lift_bind_left g ?_
   rw [Glue.front_eq]
   refine mem_writer_bind_left g ?_
-  rw [frontA_run', sampleWideWith_eq, fwdLog_map, keccak256RateWith, fwdLog_map, absorbing_writes]
+  rw [frontA_run', sampleWideWith_eq, fwdLog_map, chainRateWith, fwdLog_map, absorbing_writes]
   have e : ∀ s : Bytes, s ++ (countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.commitment.root ++
       scalarBytes c1.commitment.oodValue) = busMsg s trace c1.commitment := fun s ↦ by
     simp [busMsg, List.append_assoc]
-  rw [e, keccakStateWith_single _ _ hlen, fwdLog_fwdF]
+  rw [e, shakeStateWith_single _ _ hlen, fwdLog_fwdF]
   exact List.mem_singleton_self _
 
 /-! ## Recorded -/
@@ -238,7 +238,7 @@ theorem honestRecorded : HonestRecorded := by
   have hlt : (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (LeanPcs.Complete.gOf r.2 x)) deployment.shape
       deployment.programIv r.1.choice.publicInput f'.commitment)) trace c1.commitment).length <
       Spec.Keccak.rate := by
-    rw [hml]; exact (by decide : (120 : ℕ) < 136)
+    rw [hml]; exact (by decide : (128 : ℕ) < 136)
   rw [hseed]
   exact forwardLookup_isSome_of_mem r.2 _ _
     (hrec _ (busCall_mem_tail _ deployment cs.commitment r.1.choice htr hc1 hf' hlt tape))

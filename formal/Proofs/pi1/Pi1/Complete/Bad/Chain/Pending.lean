@@ -10,7 +10,7 @@ public import Pi1.Complete.Phase.Flock
 The writer's last draw before the point draw is Flock's lincheck's last challenge; after it Flock's prover sends its
 `64` slices (`1536` bytes) and the writer after `C2`'s commitment its root and out-of-domain answer (`64` bytes). So, at
 a function `g`, the writer before `C2`'s commitment ends with at least `1536` bytes not absorbed (**`front_tailed`**),
-and the point draw hashes at least `136` bytes (**`absorbing_length_ge`**): more than one block of Keccak-256's rate.
+and the point draw hashes at least `136` bytes (**`absorbing_length_ge`**): more than one block of SHAKE256's rate.
 -/
 
 @[expose] public section
@@ -27,8 +27,8 @@ variable (g : KeccakState → KeccakState)
 
 /-- A draw at `g`: the absorbed count is the cursor. -/
 theorem sampleW_run_id (c : KeccakChannel) :
-    (sampleW (permOf g)).run c = (challengeOf (Id.run (Spec.keccak256With (permOf g) c.absorbing)),
-      { c with absorbed := c.cursor, state := Id.run (Spec.keccak256With (permOf g) c.absorbing) }) := by
+    (sampleW (permOf g)).run c = (challengeOf (Id.run (chainStateWith (permOf g) c.absorbing)),
+      { c with absorbed := c.cursor, state := Id.run (chainStateWith (permOf g) c.absorbing) }) := by
   have e := sampleW_run (permOf g) c
   rw [sampleWith_eq] at e
   exact e

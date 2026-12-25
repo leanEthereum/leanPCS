@@ -115,7 +115,7 @@ theorem forwardLookup_append : ∀ (L M : PermutationEdges KeccakState) (x : Kec
 first answered in the edges older than the bus edge, unless an edge confuses a digest or a capacity. -/
 def TreeFirst : Prop :=
   ∀ (A E' : PermutationEdges KeccakState) (x y : KeccakState) (T : Trace) (msg : Bytes),
-    msg.length = 120 → x = blockOf msg → TreeIn (A ++ (x, y) :: E') T (busRoot msg) →
+    msg.length = 128 → x = blockOf msg → TreeIn (A ++ (x, y) :: E') T (busRoot msg) →
       SomeBad BindColl (A ++ (x, y) :: E') ∨
         ∀ c ∈ treeCalls (gOf (A ++ (x, y) :: E')) (c1Shape T.shape) (c1Words T (qflockOf T)),
           forwardLookup (A ++ [(x, y)]) c = none

@@ -19,13 +19,13 @@ open Spec Spec.Pi2 Spec.Field LeanPcs.Field
 open PcsUse (FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
-open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
+open PcsUse.ShakeChain (SRun stateOf chalOf length_stateOf)
 open Pi2.Complete.Alg (comBytes comBytes_length)
 
 /-- **A state's challenge is its answer's.** -/
 theorem challengeOf_stateOf (d : Digest320) : Pi1.challengeOf (stateOf d) = chalOf d := by
-  rw [Pi1.challengeOf, List.take_of_length_le (by simp [length_stateOf]),
-    Base.Evm.scalarOfBytes_eq_elementOfBytes (by simp [length_stateOf])]
+  rw [Pi1.challengeOf, List.take_of_length_le (by simp [length_stateOf, Spec.Pi1.stateBytes]),
+    Base.Evm.scalarOfBytes_eq_elementOfBytes (by simp [length_stateOf, Spec.Pi1.stateBytes])]
   rfl
 
 /-- The honest stream of the prover's commitments, witness and `t`. -/
@@ -36,8 +36,8 @@ def honestStream (c : Circuit) (reads : Bytes) (wc qc : Spec.LeanPcs.Commitment)
 def HitV (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (lab publicInput reads : Bytes) (wc qc : Spec.LeanPcs.Commitment) (w : Array K) (d0 d1 d2 d3 d0' : Digest320)
     (sts : List Bytes), reads.length = 120 ∧
-    KRun T lab d0 ∧ KRun T (stateOf d0 ++ (reads ++ comBytes wc)) d1 ∧ KRun T (stateOf d1 ++ []) d2 ∧
-    KRun T (stateOf d2 ++ comBytes qc) d3 ∧ KRun T lab d0' ∧
+    SRun T lab d0 ∧ SRun T (stateOf d0 ++ (reads ++ comBytes wc)) d1 ∧ SRun T (stateOf d1 ++ []) d2 ∧
+    SRun T (stateOf d2 ++ comBytes qc) d3 ∧ SRun T lab d0' ∧
     KChain T (stateOf d0') (Pi2.Sound.segs (honestStream c reads wc qc w (chalOf d3)) 0 0
       (Pi2.Sound.blocksOf .values)) sts ∧
     Pi2.Sound.verifyCore .values (VerifierSpec.of c) (statementWords publicInput)
@@ -55,9 +55,9 @@ theorem hitV_hit {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Progra
     {c : Circuit} (S : Pi2.Piop.Shape c) (h16 : minLogStack ≤ c.logN) (h24 : c.logN ≤ 24) (hl3 : c.logRow = 3)
     (hc : ¬ PcsUse.CapBad T) (hf : ¬ FreshBad (rBad d program) T) (h : HitV T c) : HitA T c ∨ HitT T c := by
   obtain ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d0', sts, hreads, h0, h1, h2, h3, h0', hch, hv⟩ := h
-  have ans : ∀ {y : Bytes} {e : Digest320}, KRun T y e → answersOf T (y ++ [LeanPcs.keccakTag]) = some e :=
+  have ans : ∀ {y : Bytes} {e : Digest320}, SRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
-  have uniq : ∀ {y : Bytes} {a b : Digest320}, KRun T y a → KRun T y b → a = b :=
+  have uniq : ∀ {y : Bytes} {a b : Digest320}, SRun T y a → SRun T y b → a = b :=
     fun ha hb ↦ Option.some.inj ((ans ha).symm.trans (ans hb))
   have e0 := uniq h0' h0
   subst e0

@@ -16,7 +16,7 @@ first eq coordinate).
 The bus draw is degenerate (`Glue.BadBetaAt`) when `β` makes a pulled tuple's fingerprint, or the initial state's,
 vanish (`Core.BadBeta` of the honest trace, at most `|pulled| + 1` values of `β` for given `α`, `Core.badBeta_card`).
 It is decided by the answer of the permutation's call on a single block: the bus draw hashes the state, the six
-counts, `C1`'s root and its out-of-domain answer (`32 + 24 + 40 + 24 = 120` bytes), below Keccak-256's `136`-byte
+counts, `C1`'s root and its out-of-domain answer (`40 + 24 + 40 + 24 = 128` bytes), below SHAKE256's `136`-byte
 rate.
 -/
 

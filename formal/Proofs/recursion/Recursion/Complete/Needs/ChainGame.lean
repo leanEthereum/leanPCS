@@ -28,7 +28,7 @@ open Security.Frame (recorded)
 open Security.Recursion
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
-open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
+open PcsUse.ShakeChain (SRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Complete.Alg (comBytes comBytes_length)
 open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
@@ -65,7 +65,7 @@ theorem alwaysR_someOr_bind' {ε α β : Type} (x : Rpm.Comp (Option α)) (e : �
 /-- **The frame check's degenerate `α` is a hit.** -/
 theorem frame_hitA {T : LeanPcs.PermutationTranscript} {c : Circuit} {lab stream : Bytes} {statement : List E} {d0 :
     Digest320}
-    {sts : List Bytes} {h : Head} (hlen : 248 ≤ stream.length) (h0 : KRun T lab d0)
+    {sts : List Bytes} {h : Head} (hlen : 248 ≤ stream.length) (h0 : SRun T lab d0)
     (hk : KChain T (stateOf d0) (Pi2.Sound.segs stream 0 0 Pi2.Sound.headBlocks) sts)
     (hh : headOfRs statement (Pi2.Sound.results stream 0 Pi2.Sound.headBlocks sts) = some h)
     (hb : h.alpha ∈ Pi2.Complete.alphaBad c) : HitA T c := by
@@ -89,7 +89,7 @@ theorem always_recorded_checkTWith (d : Spec.Recursion.Deployment) (st : Setup) 
     Always (recorded (checkTWith Rpm.queryPermutation d st att)) fun p ↦
       ∀ h, p.1.1 = some h → ∃ input P d0 sts, Frame.piopInput att.data = some input ∧
         Spec.Pi2.publicInputOf (input.take claimBytesLen) = some P ∧
-        KRun (LeanPcs.commitQueries p.2)
+        SRun (LeanPcs.commitQueries p.2)
           ((instanceAt d st).spec.fold.name ++ (instanceAt d st).iv ++ input.take claimBytesLen) d0 ∧
         KChain (LeanPcs.commitQueries p.2) (stateOf d0)
           (Pi2.Sound.segs (input.drop claimBytesLen) 0 0 Pi2.Sound.headBlocks) sts ∧
@@ -170,7 +170,7 @@ theorem alwaysR_after_verify (d : Spec.Recursion.Deployment) (program : Spec.Kec
       Frame.piopInput (frameOf b.choice b.pi1 ⟨stream,
         (((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip [pw, ps, pq]⟩).data = some input ∧
       Spec.Pi2.publicInputOf (input.take claimBytesLen) = some P ∧
-      KRun T ((instanceAt d b.setup).spec.fold.name ++ (instanceAt d b.setup).iv ++ input.take claimBytesLen) d0 ∧
+      SRun T ((instanceAt d b.setup).spec.fold.name ++ (instanceAt d b.setup).iv ++ input.take claimBytesLen) d0 ∧
       KChain T (stateOf d0) (Pi2.Sound.segs (input.drop claimBytesLen) 0 0 Pi2.Sound.headBlocks) sts ∧
       headOfRs (statementWords P) (Pi2.Sound.results (input.drop claimBytesLen) 0 Pi2.Sound.headBlocks sts) = some h)
     _ hc6 fun r T10 hr10 ↦ ?_
@@ -199,11 +199,11 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
     AlwaysR (after0 d b) fun r T ↦ ChainEv d program (mergeE r) →
       HitV T (instOf d b).circuit ∨ HitA T (instOf d b).circuit := by
   unfold after0
-  refine alwaysR_lift_bind (R := fun a T ↦ ∃ d0, KRun T ((instOf d b).spec.fold.name ++ (instOf d b).iv ++
-    (claimOf b.choice).bytes) d0 ∧ a = stateOf d0) _ (always_recorded_skeccak _) fun seed T0 ⟨d0, h0, e0⟩ ↦ ?_
+  refine alwaysR_lift_bind (R := fun a T ↦ ∃ d0, SRun T ((instOf d b).spec.fold.name ++ (instOf d b).iv ++
+    (claimOf b.choice).bytes) d0 ∧ a = stateOf d0) _ (always_recorded_schain _) fun seed T0 ⟨d0, h0, e0⟩ ↦ ?_
   refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun wCom T1 ↦ ?_
-  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d1 d2, KRun T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) d1 ∧
-      KRun T (stateOf d1 ++ []) d2 ∧ o = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d1 d2, SRun T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) d1 ∧
+      SRun T (stateOf d1 ++ []) d2 ∧ o = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
         ({ data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
            absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } : Chan)))
     _ _ (always_recorded_midWQ _ _ _) (fun T ⟨_, _, _, _, h⟩ ↦ absurd h (by simp)) fun r1 T2 ⟨d1, d2, h1, h2, hr1⟩ ↦ ?_
@@ -215,7 +215,7 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
       absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } rfl rfl
   unfold Pi2.Sound.runC at ht
   refine alwaysR_someOr_bind (R := fun o T ↦ ∀ r, o = some r → ∃ d3,
-      KRun T (stateOf d2 ++ comBytes qCom.commitment) d3 ∧
+      SRun T (stateOf d2 ++ comBytes qCom.commitment) d3 ∧
       r.2.data = readsOf d b ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
         Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf (instOf d b).circuit (wOf d b)
           (Pi1.challengeOf (stateOf d3)))) _ _ ht
@@ -227,7 +227,7 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
     rw [hdata]
     simp [hreads, comBytes_length, tailBytes_length (c := (instOf d b).circuit) (by exact hl) (wOf d b)]
   refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d0' sts,
-      KRun T (Fold.values.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes) d0' ∧
+      SRun T (Fold.values.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes) d0' ∧
       KChain T (stateOf d0') (Pi2.Sound.segs r2.2.data 0 0 (Pi2.Sound.blocksOf .values)) sts ∧
       o = Pi2.Sound.verifyCore .values (instOf d b).spec (statementWords b.publicInput) r2.2.data sts) _ _
     (always_recorded_verifyWith _ hr hf hl _ _ _ hP) (fun T hR _ ↦ ?_) fun reduced T5 _ ↦ ?_
