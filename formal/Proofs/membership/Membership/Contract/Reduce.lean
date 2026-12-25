@@ -508,18 +508,88 @@ theorem witness_point_spec (I : Vals) (hI : LeafOK data I) {c0 : Nat} {p : List 
     List.map_nil, hone, hzero]
   rfl
 
+/-- **The point's coordinates and the normalizers** (`stageC`'s nodes): from the nodes of the `(1 + w_k(s))⁻¹`, the
+coordinates `p_k = w_k(s)(1 + w_k(s))⁻¹`, `N_rest` and `N_all`. -/
+theorem coords_spec {α : Type} (I : Vals) (A : StageA) (hA : AOK data I A) (inv : List Nat)
+    (hIw : ∀ k < 23, V data (inv.getD k 0) = (1 + wk I k)⁻¹) {k : List Nat → Nat → Nat → Option α}
+    {Q : α → Prop} (h : ∀ p nRest nAll, p.map (V data) = Formula.p I → V data nRest = Formula.nRest I →
+      V data nAll = Formula.nAll I → Holds (k p nRest nAll) Q) :
+    Holds (do
+      let p ← mapO (fun k ↦ mul nodeIndex (A.w.getD k 0) (inv.getD k 0)) (List.range 23)
+      let nRest ← foldO (fun acc k ↦ mul nodeIndex acc (inv.getD k 0)) (inv.getD 1 0) (List.range' 2 (23 - 2))
+      let nAll ← mul nodeIndex nRest (inv.getD 0 0)
+      k p nRest nAll) Q := by
+  stp (mapO_spec (data := data) (fun k ↦ wk I k * (1 + wk I k)⁻¹) (List.range 23)
+    (fun k hk ↦ (MUL _ _).weaken fun r hr ↦ by
+      have hk' : k < 23 := by simpa using hk
+      rw [hr, hA.w k (by omega), hIw k hk'])) => p hp
+  stp (foldO_spec (data := data) (fun acc k ↦ acc * (1 + wk I k)⁻¹)
+    (List.range' 2 (23 - 2)) (fun acc k hk ↦ (MUL _ _).weaken fun r hr ↦ by
+      have hk' : k < 23 := by simp at hk; omega
+      rw [hr, hIw k hk']) (inv.getD 1 0)) => nRest hnRest
+  have hNR : V data nRest = Formula.nRest I := by
+    rw [hnRest, hIw 1 (by norm_num), Formula.nRest,
+      show List.range' 1 (23 - 1) = 1 :: List.range' 2 (23 - 2) from rfl, List.foldl_cons, one_mul]
+  stp (MUL _ _) => nAll hnAll
+  exact h p nRest nAll hp hNR (by rw [hnAll, hNR, hIw 0 (by norm_num)]; rfl)
+
+/-- **The wiring claim's value** (`stageC`'s nodes): `N_all ((1 + r) ν_U + r ν_V)`, from the node of `N_all`. -/
+theorem wiringValue_spec {α : Type} (I : Vals) (hI : LeafOK data I) (nAll : Nat)
+    (hNA : V data nAll = Formula.nAll I) {k : Nat → Option α} {Q : α → Prop}
+    (h : ∀ fVal, V data fVal = (claims I).wiring.value → Holds (k fVal) Q) :
+    Holds (do
+      let r1 ← add nodeIndex leaves₀.one leaves₀.r
+      let f1 ← mul nodeIndex r1 leaves₀.nu
+      let f2 ← mul nodeIndex leaves₀.r leaves₀.nv
+      let f3 ← add nodeIndex f1 f2
+      let fVal ← mul nodeIndex nAll f3
+      k fVal) Q := by
+  stp (ADD _ _) => r1 hr1
+  stp (MUL _ _) => f1 hf1
+  stp (MUL _ _) => f2 hf2
+  stp (ADD _ _) => f3 hf3
+  stp (MUL _ _) => fVal hfVal
+  refine h fVal ?_
+  rw [hfVal, hNA, hf3, hf1, hf2, hr1, one_val (data := data)]
+  simp only [leaves₀]
+  rw [hI.r, hI.nU, hI.nV]
+  rfl
+
+/-- **The copy claim's value** (`stageC`'s nodes): `scale · N_all · (1 + ζ)⁻¹ · s · rest · (ζ + d)⁻¹`, from the nodes
+of `N_all`, `rest` and the two inverses. -/
+theorem copyValue_spec {α : Type} (I : Vals) (hI : LeafOK data I) (nAll zetaInv copyInv rest : Nat)
+    (hNA : V data nAll = Formula.nAll I) (hIz : V data zetaInv = (1 + zeta I)⁻¹)
+    (hIc : V data copyInv = (zeta I + dd I)⁻¹) (hRest : V data rest = Formula.rest I) {k : Nat → Option α}
+    {Q : α → Prop} (h : ∀ cVal, V data cVal = (claims I).copy.value → Holds (k cVal) Q) :
+    Holds (do
+      let sc ← cnst nodeIndex scaleE
+      let v1 ← mul nodeIndex sc nAll
+      let v2 ← mul nodeIndex v1 zetaInv
+      let v3 ← mul nodeIndex v2 leaves₀.sp
+      let v4 ← mul nodeIndex v3 rest
+      let cVal ← mul nodeIndex v4 copyInv
+      k cVal) Q := by
+  stp (CNST _) => sc hsc
+  stp (MUL _ _) => v1 hv1
+  stp (MUL _ _) => v2 hv2
+  stp (MUL _ _) => v3 hv3
+  stp (MUL _ _) => v4 hv4
+  stp (MUL _ _) => cVal hcVal
+  refine h cVal ?_
+  rw [hcVal, hv4, hv3, hv2, hv1, hsc.1, hNA, hIz, hRest, hIc]
+  simp only [leaves₀]
+  rw [hI.sp, show scaleE = limbCoordinates.2 by rw [limbCoordinates_eq]]
+  rfl
+
 /-- **The claims' nodes** (`stageC`): when the denominators do not vanish, the nodes it leaves hold the verifier's
-claims. The inversion (`inverses_spec`), the coordinates, then each claim's value (`witness_spec`, the wiring's,
-`copySums_spec` and `rest_spec`), then the points. -/
+claims. The inversion (`inverses_spec`), the coordinates (`coords_spec`), then each claim's value (`witness_spec`,
+`wiringValue_spec`, `copySums_spec`, `rest_spec` and `copyValue_spec`), then the points. -/
 theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data I A) (B : StageB)
     (hB : BOK data I B) (hnz : (den I).prod ≠ 0) (hall : isWord nodesL B.all = true) :
     Holds (stageC leaves₀ A B) fun o ↦
       o.wPt.map (V data) = (claims I).witness.point ∧ V data o.wVal = (claims I).witness.value ∧
       o.fPt.map (V data) = (claims I).wiring.point ∧ V data o.fVal = (claims I).wiring.value ∧
       o.cPt.map (V data) = (claims I).copy.point ∧ V data o.cVal = (claims I).copy.value := by
-  have hone := one_val (data := data)
-  have hzero := zero_val (data := data)
-  have hW := hA.w
   unfold stageC
   -- the inverses
   stp (inverse_spec (data := data) _ hall) => running hrunning
@@ -528,65 +598,30 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
     rw [hInv k (by omega), den_w I k hk]
   have hpi : ∀ k < 11, V data (invsRev.reverse.getD (23 + 2 + k) 0) = (I.s + ofK (pinPoints.getD k 0))⁻¹ :=
     fun k hk ↦ by rw [hInv _ (by omega), show 23 + 2 + k = 25 + k by omega, den_pin I k hk]
-  -- the coordinates
-  stp (mapO_spec (data := data) (fun k ↦ wk I k * (1 + wk I k)⁻¹) (List.range 23)
-    (fun k hk ↦ (MUL _ _).weaken fun r hr ↦ by
-      have hk' : k < 23 := by simpa using hk
-      rw [hr, hW k (by omega), hIw k hk'])) => p hp
-  have hP : p.map (V data) = Formula.p I := hp
-  stp (foldO_spec (data := data) (fun acc k ↦ acc * (1 + wk I k)⁻¹)
-    (List.range' 2 (23 - 2)) (fun acc k hk ↦ (MUL _ _).weaken fun r hr ↦ by
-      have hk' : k < 23 := by simp at hk; omega
-      rw [hr, hIw k hk']) (invsRev.reverse.getD 1 0)) => nRest hnRest
-  have hNR : V data nRest = Formula.nRest I := by
-    rw [hnRest, hIw 1 (by norm_num), Formula.nRest,
-      show List.range' 1 (23 - 1) = 1 :: List.range' 2 (23 - 2) from rfl, List.foldl_cons, one_mul]
-  stp (MUL _ _) => nAll hnAll
-  have hNA : V data nAll = Formula.nAll I := by rw [hnAll, hNR, hIw 0 (by norm_num)]; rfl
-  -- the witness claim
+  have hIz : V data (invsRev.reverse.getD 23 0) = (1 + zeta I)⁻¹ := by
+    rw [hInv 23 (by norm_num), den_23]
+  have hIc : V data (invsRev.reverse.getD (23 + 1) 0) = (zeta I + dd I)⁻¹ := by
+    rw [hInv 24 (by norm_num), den_24]
+  -- the coordinates, then the claims' values
+  refine coords_spec I A hA _ hIw fun p nRest nAll hP hNR hNA ↦ ?_
   refine witness_spec I hI _ nRest (by rw [hInv _ (by norm_num), den_conic]) hNR fun c0 wVal hC0 hWV ↦ ?_
-  -- the wiring claim
-  stp (ADD _ _) => r1 hr1
-  stp (MUL _ _) => f1 hf1
-  stp (MUL _ _) => f2 hf2
-  stp (ADD _ _) => f3 hf3
-  stp (MUL _ _) => fVal hfVal
-  have hFV : V data fVal = (claims I).wiring.value := by
-    rw [hfVal, hNA, hf3, hf1, hf2, hr1, hone]
-    simp only [leaves₀]
-    rw [hI.r, hI.nU, hI.nV]
-    rfl
-  -- the copy claim
-  refine copySums_spec I hI _ hW _ hpi fun gate zr pinned hgate hZR hPin ↦ ?_
+  refine wiringValue_spec I hI nAll hNA fun fVal hFV ↦ ?_
+  refine copySums_spec I hI _ hA.w _ hpi fun gate zr pinned hgate hZR hPin ↦ ?_
   refine rest_spec I hI A hA gate zr pinned hgate hZR hPin fun rest hRest ↦ ?_
-  stp (CNST _) => sc hsc
-  stp (MUL _ _) => v1 hv1
-  stp (MUL _ _) => v2 hv2
-  stp (MUL _ _) => v3 hv3
-  stp (MUL _ _) => v4 hv4
-  stp (MUL _ _) => cVal hcVal
+  refine copyValue_spec I hI nAll _ _ rest hNA hIz hIc hRest fun cVal hCV ↦ ?_
+  -- the points
   stp (MUL _ _) => kappa hkappa
   stp (MUL _ _) => digit hdigit
   stp (CNST _) => e0 he0
   stp (CNST _) => e1 he1
   apply Holds.pure
-  have hIz : V data (invsRev.reverse.getD 23 0) = (1 + zeta I)⁻¹ := by
-    rw [hInv 23 (by norm_num), den_23]
-  have hIc : V data (invsRev.reverse.getD (23 + 1) 0) = (zeta I + dd I)⁻¹ := by
-    rw [hInv 24 (by norm_num), den_24]
-  have hCV : V data cVal = (claims I).copy.value := by
-    rw [hcVal, hv4, hv3, hv2, hv1, hsc.1, hNA, hIz, hRest, hIc]
-    simp only [leaves₀]
-    rw [hI.sp, show scaleE = limbCoordinates.2 by rw [limbCoordinates_eq]]
-    rfl
-  refine ⟨?_, hWV, ?_, hFV, ?_, hCV⟩
-  · exact witness_point_spec I hI hC0 hP
+  refine ⟨witness_point_spec I hI hC0 hP, hWV, ?_, hFV, ?_, hCV⟩
   · rw [List.map_append, hP, List.map_singleton]
     simp only [leaves₀]
     rw [hI.r]
     rfl
   · simp only [List.map_append, List.map_cons, List.map_nil, List.map_take, List.map_drop, hP, he0.1, he1.1,
-      hzero, hdigit, hkappa, hA.zeta, hA.dd, hIz, hIc]
+      zero_val (data := data), hdigit, hkappa, hA.zeta, hA.dd, hIz, hIc]
     rw [show e0E = limbCoordinates.1.1 by rw [limbCoordinates_eq],
       show e1E = limbCoordinates.1.2 by rw [limbCoordinates_eq]]
     rfl
