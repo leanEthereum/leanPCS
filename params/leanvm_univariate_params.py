@@ -34,10 +34,10 @@ crates/leanvm/statement/src/layout.rs):
 - the batching sumcheck runs two variables a round (degree 8), its challenges whole elements of E, as every other
   round's.
 
-The Fiat-Shamir composition: an adversary of Q permutation queries breaks pi1 with probability about
-Q (eps_open + max over rounds of the round's error times its lists), the openings charged once (`uni_bound128`). So
-the figure of merit is the weakest round after its lists, not the sum of the rounds (printed too: the interactive
-protocol's error).
+The figure printed is the rounds alone, not a security level: -log2 of a query's error, the weakest round after its
+lists plus the openings' 2^-160 (`rounds_bits`), the rounds summed printed too (the interactive protocol's error). It
+has no term for the transcript's Keccak-256 collisions, which cap the Lean's bound (`Security.Pi1.ksBound`) at 125
+bits, the worst case over every adversary and every number of calls T as -log2 sup eps/T (formal/README.md).
 """
 from fractions import Fraction
 import math
@@ -267,26 +267,19 @@ def interactive(rs):
     return sum(err(num, b) * count * union for _, num, b, count, union in rs)
 
 
-def uni_bound128(e, q):
-    """The Fiat-Shamir composition's bound at Q queries, in exact rationals: N (eps_open + 5N/2^256) +
-    N (e + 8N/2^256) + 2N^2/2^256 + (2^81 + Q)^2/2^508, N = 2^33 + Q; `e` already carries its lists."""
-    n = 2 ** 33 + q
-    return (n * (EPS_OPEN + Fraction(5 * n, 2 ** 256)) + n * (e + Fraction(8 * n, 2 ** 256))
-            + Fraction(2 * n * n, 2 ** 256) + Fraction((2 ** 81 + q) ** 2, 2 ** 508))
-
-
-def per_query(e):
-    """Bits as Q / eps at Q = 2^64: 64 + the bound's bits."""
-    return 64 + bits(uni_bound128(e, 2 ** 64))
+def rounds_bits(e):
+    """The rounds alone, not a security level: -log2 of a query's error, `e` (the weakest round after its lists)
+    plus the openings' EPS_OPEN, charged once."""
+    return bits(e + EPS_OPEN)
 
 
 def pi1(xmss, table=None):
-    """pi1-rec4's figures: the analysis, the rounds, the weakest round, the bits at Q = 2^64 (Q / eps)."""
+    """pi1-rec4's figures: the analysis, the rounds, the weakest round, the rounds alone (`rounds_bits`)."""
     a = analyse(xmss)
     l1, l2 = lists(a, table)
     rs = rounds(a, l1, l2)
     label, w = weakest(rs)
-    return dict(a=a, rounds=rs, weakest=(label, w), total=per_query(w), interactive=interactive(rs))
+    return dict(a=a, rounds=rs, weakest=(label, w), total=rounds_bits(w), interactive=interactive(rs))
 
 
 def main():
@@ -319,8 +312,8 @@ def main():
         label, w = p["weakest"]
         print(f"   weakest round: {label} ({bits(w):.2f} bits after its lists);"
               f" all rounds summed (interactive) {bits(p['interactive']):.2f}")
-        print(f"   with the openings once (2^{-bits(EPS_OPEN):.0f}): {p['total']:.2f} bits as Q / ε at Q = 2^64;"
-              f" with the lists jl: {pi1(xmss, JL)['total']:.2f}")
+        print(f"   with the openings once (2^{-bits(EPS_OPEN):.0f}): {p['total']:.2f} bits, the rounds alone (params/),"
+              f" not a security level; with the lists jl: {pi1(xmss, JL)['total']:.2f}")
 
 
 if __name__ == "__main__":
