@@ -7,7 +7,7 @@ public import Pi2.Sound.Chals
 
 `Pi2.Sound.experimentT` keeps what π2's verifier returned; the soundness proof needs its challenges. At an instance
 whose verifier reads three claim hashes (`Shaped`, which `Algebra` gives at every deployment), the verifier is its
-seed, a Keccak-256 chain, then arithmetic (`verifyWith_eq`), so the frame check is the finer check (`acceptsF`,
+seed, a SHAKE256 chain, then arithmetic (`verifyWith_eq`), so the frame check is the finer check (`acceptsF`,
 keeping the seed and the chain's states) read coarsely (`acceptsT_eq`), and the traced experiment the finer one
 (`experimentF`) read coarsely (`experimentT_eq`): an event of the traced experiment is the finer one's (`Pr_traced`).
 -/
@@ -56,7 +56,7 @@ def reduceF (fold : Fold) (inst : Instance) (input : Bytes) : Rpm.Comp (Option C
   | none => pure (none, none)
   | some publicInput => do
     let seedMsg := fold.name ++ inst.iv ++ input.take claimBytesLen
-    let seed ← keccak256With Rpm.queryPermutation seedMsg
+    let seed ← Spec.Pi1.chainStateWith Rpm.queryPermutation seedMsg
     let segs := segs (input.drop claimBytesLen) 0 0 (blocksOf fold)
     let states ← chainWith Rpm.queryPermutation seed segs
     pure (some ⟨seedMsg, seed, segs, states⟩,

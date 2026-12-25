@@ -101,8 +101,8 @@ def qCOf (c : Circuit) (w : Array K) (α γ : E) : Array E :=
 /-- `Q`'s words (`streamWith`'s step 4). -/
 def qWordsOf (c : Circuit) (w : Array K) (α γ : E) : Array K := quotientWords c.logN (hCOf c w α γ) (qCOf c w α γ)
 
-/-- A Keccak-256 call at the permutation. -/
-abbrev kg (data : Bytes) : Bytes := Id.run (Spec.keccak256With (pg g) data)
+/-- A call of the chain's hash at the permutation. -/
+abbrev kg (data : Bytes) : Bytes := Id.run (Spec.Pi1.chainStateWith (pg g) data)
 
 /-- A commitment's root bytes and out-of-domain answer, as the stream carries them. -/
 def comBytes (com : Spec.LeanPcs.Commitment) : Bytes := Spec.LeanPcs.digestBytes com.root ++ Pi1.scalarBytes

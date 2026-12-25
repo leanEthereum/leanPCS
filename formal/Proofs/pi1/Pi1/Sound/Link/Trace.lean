@@ -35,14 +35,14 @@ theorem ok_requireZeros (zs : List E) (c : KeccakChannel) :
   exact always_pure fun _ _ ↦ rfl
 
 /-- **A draw**: a sponge run of the absorbed bytes in the calls, its challenges read off the run's end rate, the state
-its first 32 bytes, everything read absorbed. -/
+its first 40 bytes, everything read absorbed. -/
 theorem ok_draw (d : Draw) (c : KeccakChannel) :
     Ok (d.run (m := Rpm.Comp)) c fun chs c' Lg ↦
       ∃ t, Drawn Lg c.absorbing t ∧ chs = drawChals d t.1 ∧ c' = afterDraw c ((rateOf t.1).take stateBytes) := by
   unfold Ok
   cases d with
   | plain =>
-    rw [runC_drawPlain, Pi1.Bytes.keccak256With_eq_take, Functor.map_map, PcsUse.recorded_map]
+    rw [runC_drawPlain, Pi1.Bytes.chainStateWith_eq_take, Functor.map_map, PcsUse.recorded_map]
     exact always_map ((always_recorded_chainRateWith _).mono fun p ⟨t, ht, he⟩ a ha ↦
       ⟨t, ht, by cases ha; rw [he, Pi1.Bytes.challengeOf_take]; rfl, by rw [he]⟩)
   | wide n =>
