@@ -72,10 +72,10 @@ def lateBad : RateBadSet := fun H m a ↦
       ¬ FitsOn q (ptOf H sh.n cm.root) cm.oodValue ∧
         FitsOn q ((ptOf H sh.n cm.root).set b (some (coordinateOf a.digest))) cm.oodValue
 
-/-- **The chain's shapes**: every commitment at one of them; each valid, of at most `L` candidates and `nmax`
+/-- **The chain's shapes**: every round's commitment at one of them; each valid, of at most `L` candidates and `nmax`
 variables. -/
 def ShapesBound (L nmax : ℕ) : Prop :=
-  (∀ k chunk sh cm, S.commit k chunk = some (sh, cm) → sh ∈ S.shapes) ∧
+  (∀ k < S.rounds.length, ∀ chunk sh cm, S.commit k chunk = some (sh, cm) → sh ∈ S.shapes) ∧
     ∀ sh ∈ S.shapes, sh.Valid ∧ listMax0 sh ≤ L ∧ sh.n ≤ nmax
 
 /-- A valid shape has fewer than `256` variables. -/

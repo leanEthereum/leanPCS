@@ -14,9 +14,9 @@ public import Pi2.Sound.ChainDefs
   `segs_length_eq`, `segs_getD_length`).
 * **`card_roundBad_le`**: round `j`'s bad challenges are at most `roundB j` (`card_alpha` … `card_rhoBlock`).
 * **`badHit_instOf`**: the bad sets read the circuit only, not π2's setup commitment (`facts_iff_circuit`).
-* **The lists** (`listMax0_wShape0`, `listMax0_qShape0_values`, `listMax0_qShape0_block`, kernel-checked from the
-  certificates), the chain's lists' bound (`listBound`), and **`chainSum_le`**: at most `2^43` bad challenges a call,
-  counted over the lists.
+* **The choices and shapes** (`listBound`: two words a commitment; `shapesBound`: `W`'s and `Q`'s shapes, their
+  level-`0` lists `listMax0_wShape0`, `listMax0_qShape0_values`, `listMax0_qShape0_block` kernel-checked from the
+  certificates), and **`chainSum_le`**: at most `2^29 + 2^14` bad challenges a call.
 -/
 
 @[expose] public section
@@ -399,34 +399,36 @@ theorem listMax0_qShape0_values : LeanPcs.listMax0 (qShape0 .values) = 58 := by
 theorem listMax0_qShape0_block : LeanPcs.listMax0 (qShape0 .block) = 86 := by
   rw [listMax0_eq _ (by decide +kernel)]; decide +kernel
 
-theorem listB_values : listB .values = fun k ↦ if k = 0 then 342 else if k = 2 then 116 else 1 := by
-  funext k
-  simp only [listB, listMax0_wShape0, listMax0_qShape0_values]
-
-theorem listB_block : listB .block = fun k ↦ if k = 0 then 342 else if k = 2 then 172 else 1 := by
-  funext k
-  simp only [listB, listMax0_wShape0, listMax0_qShape0_block]
-
-/-- **The chain's lists**: its commitments at valid shapes, twice their level-`0` lists within `listB`. -/
-theorem listBound (fold : Fold) : ListBound (chainSpec fold) (listB fold) := by
+/-- **The chain's choices**: two where a commitment is named. -/
+theorem listBound (fold : Fold) : ListBound (chainSpec fold) listB := by
   refine ⟨fun k ↦ ?_, fun k chunk sh cm h ↦ ?_⟩
-  · cases fold
-    · rw [listB_values]; dsimp only; split_ifs <;> omega
-    · rw [listB_block]; dsimp only; split_ifs <;> omega
+  · unfold listB
+    split_ifs <;> omega
   · simp only [chainSpec, commitOfSeg] at h
-    split_ifs at h with h0 h2
-    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
-      subst h0
-      exact ⟨wShape0_valid fold, by simp [listB]⟩
-    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
-      subst h2
-      exact ⟨qShape0_valid fold, by simp [listB]⟩
+    unfold listB
+    split_ifs at h ⊢ <;> omega
 
-/-- **At most `2^43` bad challenges a call**, counted over the lists (D8t about `2^41.3`, S32 `2^41.9`). -/
-theorem chainSum_le (fold : Fold) : chainSum (listB fold) roundB (roundCount fold) ≤ 2 ^ 43 := by
-  cases fold
-  · rw [listB_values]; decide +kernel
-  · rw [listB_block]; decide +kernel
+/-- **The chain's shapes**: `W`'s and `Q`'s, valid, of at most `171` candidates and `28` variables. -/
+theorem shapesBound (fold : Fold) : ShapesBound (chainSpec fold) 171 28 := by
+  refine ⟨fun k _ chunk sh cm h ↦ ?_, fun sh hsh ↦ ?_⟩
+  · simp only [chainSpec, commitOfSeg] at h
+    split_ifs at h
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+      simp [chainSpec]
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+      simp [chainSpec]
+  · simp only [chainSpec, List.mem_cons, List.not_mem_nil, or_false] at hsh
+    rcases hsh with rfl | rfl
+    · exact ⟨wShape0_valid fold, (listMax0_wShape0 fold).le, by cases fold <;> decide⟩
+    · refine ⟨qShape0_valid fold, ?_, by cases fold <;> decide⟩
+      cases fold
+      · rw [listMax0_qShape0_values]; omega
+      · rw [listMax0_qShape0_block]; omega
+
+/-- **At most `2^29 + 2^14` bad challenges a call**, over the choices (`2^29 + 2^12 + 4` with the fold values,
+`2^29 + 2^13 + 4` with the block fold). -/
+theorem chainSum_le (fold : Fold) : chainSum listB roundB (roundCount fold) ≤ 2 ^ 29 + 2 ^ 14 := by
+  cases fold <;> decide +kernel
 
 end Pi2.Sound
 

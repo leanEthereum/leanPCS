@@ -221,9 +221,9 @@ theorem latePot_cons (Lw : ℕ) (m : Bytes) (keys : List Bytes) :
 
 include hsb in
 /-- A named commitment's shape is one of the chain's. -/
-theorem named_shape {x : Bytes} {k : ℕ} {sh : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment}
-    (h : named S x k = some (sh, cm)) : sh.Valid ∧ listMax0 sh ≤ L ∧ sh.n ≤ nmax :=
-  hsb.2 sh (hsb.1 k _ sh cm ((named_eq_some S).1 h).2)
+theorem named_shape {x : Bytes} {k : ℕ} (hk : k < S.rounds.length) {sh : Spec.LeanPcs.Shape}
+    {cm : Spec.LeanPcs.Commitment} (h : named S x k = some (sh, cm)) : sh.Valid ∧ listMax0 sh ≤ L ∧ sh.n ≤ nmax :=
+  hsb.2 sh (hsb.1 k hk _ sh cm ((named_eq_some S).1 h).2)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
@@ -231,7 +231,7 @@ open Classical in
 include hsb in
 /-- **`lateBad` against one named commitment**: at most `2L · 2^896` answers if the message is one of its
 coordinates, none otherwise. -/
-theorem ncard_latePair_le (H : RateEvals) (m x : Bytes) (k : ℕ) :
+theorem ncard_latePair_le (H : RateEvals) (m x : Bytes) {k : ℕ} (hk : k < S.rounds.length) :
     {a : RateAns | ∃ sh cm, named S x k = some (sh, cm) ∧ ∃ b < sh.n, m = oodMsg sh.n cm.root b ∧ ansOf H m = none ∧
       ∃ W ∈ readings sh H cm.root, ∃ q ∈ candsW sh W, ¬ FitsOn q (ptOf H sh.n cm.root) cm.oodValue ∧
         FitsOn q ((ptOf H sh.n cm.root).set b (some (coordinateOf a.digest))) cm.oodValue}.ncard ≤
@@ -239,7 +239,7 @@ theorem ncard_latePair_le (H : RateEvals) (m x : Bytes) (k : ℕ) :
   rcases hn : named S x k with _ | ⟨sh, cm⟩
   · refine (ncard_mono (q := fun _ ↦ False) fun a ⟨sh, cm, h, _⟩ ↦ by cases h).trans ?_
     simp
-  · obtain ⟨hv, hL, -⟩ := named_shape S hsb hn
+  · obtain ⟨hv, hL, -⟩ := named_shape S hsb hk hn
     have hsome : ∀ {sh' cm'}, (some (sh, cm) : Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment)) =
         some (sh', cm') → sh' = sh ∧ cm' = cm := fun h ↦ by
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
@@ -280,20 +280,26 @@ theorem ncard_latePair_le (H : RateEvals) (m x : Bytes) (k : ℕ) :
       obtain ⟨rfl, rfl⟩ := hsome h
       exact hex ⟨⟨b, hb, he⟩, hm⟩
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 include hsb in
 /-- **`lateBad`'s answers of a message**, at most `lateCap`. -/
 theorem ncard_lateBad_le (H : RateEvals) (m : Bytes) :
     {a | lateBad S H m a}.ncard ≤ lateCap S (2 * L * 2 ^ 896) H m := by
-  refine (ncard_mono (q := fun a ↦ ∃ x ∈ H.map Prod.fst, ∃ k ∈ List.range S.rounds.length, ∃ sh cm,
-      named S x k = some (sh, cm) ∧ ∃ b < sh.n, m = oodMsg sh.n cm.root b ∧ ansOf H m = none ∧
+  refine (ncard_mono (q := fun a ↦ ∃ x ∈ H.map Prod.fst, ∃ k ∈ List.range S.rounds.length,
+      k < S.rounds.length ∧ ∃ sh cm, named S x k = some (sh, cm) ∧ ∃ b < sh.n, m = oodMsg sh.n cm.root b ∧ ansOf H m = none ∧
         ∃ W ∈ readings sh H cm.root, ∃ q ∈ candsW sh W, ¬ FitsOn q (ptOf H sh.n cm.root) cm.oodValue ∧
           FitsOn q ((ptOf H sh.n cm.root).set b (some (coordinateOf a.digest))) cm.oodValue)
     fun a ⟨hm, x, hx, k, hk, sh, cm, hN, b, hb, he, hrest⟩ ↦
-      ⟨x, hx, k, List.mem_range.mpr hk, sh, cm, (named_eq_some S).2 hN, b, hb, he, hm, hrest⟩).trans ?_
+      ⟨x, hx, k, List.mem_range.mpr hk, hk, sh, cm, (named_eq_some S).2 hN, b, hb, he, hm, hrest⟩).trans ?_
   refine (ncard_exists_mem_le_sum _
     (fun x ↦ ((List.range S.rounds.length).map fun k ↦ 2 * L * 2 ^ 896 * pairCost S x k m).sum)
     (fun x ↦ ncard_exists_mem_le_sum _ (fun k ↦ 2 * L * 2 ^ 896 * pairCost S x k m)
-      (fun k ↦ ncard_latePair_le S hsb H m x k) _) _).trans le_rfl
+      (fun k ↦ ?_) _) _).trans le_rfl
+  by_cases hk : k < S.rounds.length
+  · exact (ncard_mono fun a ha ↦ ha.2).trans (ncard_latePair_le S hsb H m x hk)
+  · refine (ncard_mono (q := fun _ ↦ False) fun a ha ↦ hk ha.1).trans ?_
+    simp
 
 /-- **One more element fails a narrower predicate**: if `q` implies `p` on `l`, and `x₀ ∈ l` has `p` and not `q`,
 `q` holds of at least one fewer element. -/
@@ -339,19 +345,20 @@ theorem pairCost_add_le {x : Bytes} {k : ℕ} {m : Bytes} {keys : List Bytes} (h
 
 include hsb in
 /-- The unanswered coordinates of a named commitment are at most `nmax`. -/
-theorem unknownAt_le (x : Bytes) (k : ℕ) (keys : List Bytes) : unknownAt S x k keys ≤ nmax := by
+theorem unknownAt_le (x : Bytes) {k : ℕ} (hk : k < S.rounds.length) (keys : List Bytes) :
+    unknownAt S x k keys ≤ nmax := by
   unfold unknownAt
   rcases hn : named S x k with _ | ⟨sh, cm⟩
   · exact Nat.zero_le _
-  · exact (List.countP_le_length).trans ((List.length_range).le.trans (named_shape S hsb hn).2.2)
+  · exact (List.countP_le_length).trans ((List.length_range).le.trans (named_shape S hsb hk hn).2.2)
 
 include hsb in
 /-- A new message's own commitments raise the potential by at most `|rounds| · Lw · nmax`. -/
 theorem own_le (Lw : ℕ) (m : Bytes) (keys : List Bytes) :
     ((List.range S.rounds.length).map fun k ↦ Lw * unknownAt S m k keys).sum ≤ S.rounds.length * (Lw * nmax) := by
   refine (List.sum_le_length_nsmul _ _ fun y hy ↦ ?_).trans (by rw [List.length_map, List.length_range, smul_eq_mul])
-  obtain ⟨k, -, rfl⟩ := List.mem_map.mp hy
-  exact Nat.mul_le_mul_left _ (unknownAt_le S hsb m k keys)
+  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hy
+  exact Nat.mul_le_mul_left _ (unknownAt_le S hsb m (List.mem_range.mp hk) keys)
 
 include hsb in
 /-- **A fresh message's `lateCap` is paid by the potential**, up to `|rounds| · Lw · nmax`. -/

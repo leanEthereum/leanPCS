@@ -55,7 +55,7 @@ open Classical in
 words a union over the candidates. -/
 theorem card_badAt2_le {j : ℕ} (hj : j < roundCount fold) (H : RateEvals) (m : Bytes) :
     (Finset.univ.filter (BadAt2 fold d program j H m)).card ≤
-      ((List.range (j + 1)).map (listB fold)).prod * (roundB j * 2 ^ 896) := by
+      ((List.range (j + 1)).map listB).prod * (roundB j * 2 ^ 896) := by
   rcases hw : walk H j m.dropLast with _ | ⟨lab, prev⟩
   · rw [Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr fun a _ ⟨_, lab', prev', hw', _⟩ ↦ by
       rw [hw] at hw'; cases hw')]
@@ -91,7 +91,7 @@ open Classical in
 /-- **The chain's bad answers of a message.** -/
 theorem card_chainBad2_le (H : RateEvals) (m : Bytes) :
     (Finset.univ.filter (chainBad2 fold d program H m)).card ≤
-      chainSum (listB fold) (fun j ↦ roundB j * 2 ^ 896) (roundCount fold) := by
+      chainSum listB (fun j ↦ roundB j * 2 ^ 896) (roundCount fold) := by
   calc _ ≤ ((Finset.range (roundCount fold)).biUnion fun j ↦
         Finset.univ.filter (BadAt2 fold d program j H m)).card :=
         Finset.card_le_card fun a ha ↦ by
@@ -107,14 +107,14 @@ theorem chainSum_mul (L B : ℕ → ℕ) (n c : ℕ) : chainSum L (fun j ↦ B j
 /-- **The bound on a message's bad rate answers**, after `n` evaluations: the chain's, π1's chain's other ones, the
 leaves' starts. -/
 def chainB (fold : Fold) (n : ℕ) : ℕ :=
-  (2 ^ 43 * 2 ^ 896 + ((2 * n + 1) * 2 ^ 768 + (n + 1) * roundCount fold * 2 ^ 768)) + 2 ^ 64 * 2 ^ 768
+  ((2 ^ 29 + 2 ^ 14) * 2 ^ 896 + ((2 * n + 1) * 2 ^ 768 + (n + 1) * roundCount fold * 2 ^ 768)) + 2 ^ 64 * 2 ^ 768
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
 /-- **A message's bad rate answers.** -/
 theorem ncard_allBad2_le (H : RateEvals) (m : Bytes) :
     {a | allBad2 fold d program H m a}.ncard ≤ chainB fold H.length := by
-  have h1 : {a | chainBad2 fold d program H m a}.ncard ≤ 2 ^ 43 * 2 ^ 896 := by
+  have h1 : {a | chainBad2 fold d program H m a}.ncard ≤ (2 ^ 29 + 2 ^ 14) * 2 ^ 896 := by
     classical
     have := card_chainBad2_le (fold := fold) (d := d) (program := program) H m
     rw [chainSum_mul] at this
@@ -154,13 +154,22 @@ theorem experimentV_cost (fold : Fold) (d : Spec.Recursion.Deployment) (program 
 
 /-! ## The bound -/
 
+/-- **The out-of-domain events' count a call** (`Pi1.Sound.Chain.ncard_oodBad_le` at `W`'s and `Q`'s shapes), after `n`
+evaluations. -/
+def oodB (n : ℕ) : ℕ := 2 * (2 * Nat.choose 171 2 * 2 ^ 896) + n * 2 ^ 768
+
+/-- **The late fits' charge a new message** (`Pi1.Sound.Chain.lateCap_add_latePot_le`). -/
+def lateB (fold : Fold) : ℕ := roundCount fold * (2 * 171 * 2 ^ 896 * 28)
+
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
-/-- **The chain's arithmetic**: the three events' bounds on `N = 2^41 + Q + 2^6` calls, below `chainBound`. -/
+/-- **The chain's arithmetic**: the five events' bounds on `N = 2^41 + Q + 2^6` calls, below `chainBound`. -/
 theorem chain_arith (fold : Fold) {Q N : ℕ} (hN : N = 2 ^ 41 + Q + 2 ^ 6) :
     ((N : ℚ) * ((2 * N : ℕ) : ℚ) / 2 ^ 512 + (N : ℚ) ^ 2 / 2 ^ 508) +
-      (((N : ℚ) * (chainB fold N : ℚ) / 2 ^ 1088 + (N : ℚ) ^ 2 / 2 ^ 508) +
-        ((N : ℚ) * ((3 * N : ℕ) : ℚ) / 2 ^ 320 + (N : ℚ) ^ 2 / 2 ^ 508)) ≤ chainBound Q := by
+      ((((N : ℚ) * (chainB fold N : ℚ) / 2 ^ 1088 + (N : ℚ) ^ 2 / 2 ^ 508) +
+        ((N : ℚ) * ((3 * N : ℕ) : ℚ) / 2 ^ 320 + (N : ℚ) ^ 2 / 2 ^ 508)) +
+        (((N : ℚ) * (oodB N : ℚ) / 2 ^ 1088 + (N : ℚ) ^ 2 / 2 ^ 508) +
+          ((N : ℚ) * (lateB fold : ℚ) / 2 ^ 1088 + (N : ℚ) ^ 2 / 2 ^ 508))) ≤ chainBound Q := by
   have hn : (roundCount fold : ℚ) ≤ 5 := by cases fold <;> norm_num [roundCount]
   have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
   have hNe : (N : ℚ) = 2 ^ 41 + Q + 2 ^ 6 := by rw [hN]; push_cast; ring
@@ -168,10 +177,14 @@ theorem chain_arith (fold : Fold) {Q N : ℕ} (hN : N = 2 ^ 41 + Q + 2 ^ 6) :
   have hrc : (N : ℚ) * (((N : ℚ) + 1) * (roundCount fold : ℚ) * 2 ^ 768) ≤ N * ((N + 1) * 5 * 2 ^ 768) :=
     mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hn (by positivity))
       (by positivity)) hN0
-  unfold chainBound chainB
+  have hlate : (N : ℚ) * ((roundCount fold : ℚ) * (2 * 171 * 2 ^ 896 * 28)) ≤ N * (5 * (2 * 171 * 2 ^ 896 * 28)) :=
+    mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hn (by positivity)) hN0
+  have hch : (Nat.choose 171 2 : ℚ) = 14535 := by norm_num [Nat.choose]
+  unfold chainBound chainB oodB lateB
   push_cast
-  rw [hNe] at hrc ⊢
-  nlinarith [hrc, sq_nonneg (Q : ℚ)]
+  rw [hch]
+  rw [hNe] at hrc hlate ⊢
+  nlinarith [hrc, hlate, sq_nonneg (Q : ℚ)]
 
 open Classical in
 /-- **`Needs.chain`**: at circuits of `2^(foldLogN fold)` positions, the chain's challenges miss their bad sets but
@@ -185,23 +198,52 @@ theorem needsChain (hN : ∀ d ∈ deployments fold, ∀ pi1, (circuitAt d pi1).
   refine (PcsUse.Pr_run_le_of_always (always_experimentV fold d program adversary
       (always_honestCommitment_facts _ _))
     (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨
-      FreshRateBad (allBad2 fold d program) (LeanPcs.commitQueries p.2) ∨
-      PcsUse.FreshBad PcsUse.stableBad (LeanPcs.commitQueries p.2)) fun p hp h ↦ ?_).trans ?_
+      (FreshRateBad (allBad2 fold d program) (LeanPcs.commitQueries p.2) ∨
+        PcsUse.FreshBad PcsUse.stableBad (LeanPcs.commitQueries p.2)) ∨
+      (FreshRateBad (oodBad (chainSpec fold)) (LeanPcs.commitQueries p.2) ∨
+        FreshRateBad (lateBad (chainSpec fold)) (LeanPcs.commitQueries p.2))) fun p hp h ↦ ?_).trans ?_
   · obtain ⟨Lv, hL, hset, hver⟩ := hp
     rw [hL]
-    refine chainHitV_bad (hN d hd) (fun st hst ↦ ?_) hver h
+    rcases chainHitV_bad (hN d hd) (fun st hst ↦ ?_) hver h with h | h | h | h | h
+    · exact Or.inl h
+    · exact Or.inr (Or.inl (Or.inl h))
+    · exact Or.inr (Or.inl (Or.inr h))
+    · exact Or.inr (Or.inr (Or.inl h))
+    · exact Or.inr (Or.inr (Or.inr h))
     obtain ⟨L1, L2, hl, hP⟩ := hset st hst
     exact ⟨L1, L2, hl, hP st.pi1 rfl⟩
-  · refine (PcsUse.Pr_run_or_le _ _ _).trans (add_le_add (PcsUse.capBad_le _ hc)
-      ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add (freshRate_le _ hc (allBad2 fold d program)
-        (b := chainB fold (2 ^ 41 + Q + 2 ^ 6)) fun H m hH ↦ ?_)
-        (PcsUse.fresh_le _ hc PcsUse.stableBad (b := 3 * (2 ^ 41 + Q + 2 ^ 6)) fun L m hL ↦
-          (PcsUse.card_stableBad_le L m).trans (Nat.mul_le_mul_left 3 hL.le))))) |>.trans (chain_arith fold rfl)
-    rw [Fintype.card_eq_nat_card]
-    refine ((Nat.card_coe_set_eq {a | allBad2 fold d program H m a}).trans_le (ncard_allBad2_le H m)).trans ?_
-    have := hH.le
-    unfold chainB
-    gcongr
+  · have h1 := freshRate_le _ hc (allBad2 fold d program) (b := chainB fold (2 ^ 41 + Q + 2 ^ 6)) fun H m hH ↦ by
+      rw [Fintype.card_eq_nat_card]
+      refine ((Nat.card_coe_set_eq {a | allBad2 fold d program H m a}).trans_le (ncard_allBad2_le H m)).trans ?_
+      have := hH.le
+      unfold chainB
+      gcongr
+    have h2 := PcsUse.fresh_le _ hc PcsUse.stableBad (b := 3 * (2 ^ 41 + Q + 2 ^ 6)) fun L m hL ↦
+      (PcsUse.card_stableBad_le L m).trans (Nat.mul_le_mul_left 3 hL.le)
+    have h3 := freshRate_le _ hc (oodBad (chainSpec fold)) (b := oodB (2 ^ 41 + Q + 2 ^ 6)) fun H m hH ↦ by
+      rw [Fintype.card_eq_nat_card]
+      refine ((Nat.card_coe_set_eq {a | oodBad (chainSpec fold) H m a}).trans_le
+        (ncard_oodBad_le (chainSpec fold) (shapesBound fold) H m)).trans ?_
+      have := hH.le
+      unfold oodB
+      simp only [chainSpec, List.length_cons, List.length_nil]
+      gcongr
+    have h4 := freshRate_budget_le _ hc (lateBad (chainSpec fold)) (lateCap (chainSpec fold) (2 * 171 * 2 ^ 896))
+      (latePot (chainSpec fold) (2 * 171 * 2 ^ 896)) (lateB fold)
+      (fun H m ↦ by
+        rw [Fintype.card_eq_nat_card]
+        exact (Nat.card_coe_set_eq {a | lateBad (chainSpec fold) H m a}).trans_le
+          (ncard_lateBad_le (chainSpec fold) (shapesBound fold) H m))
+      (by simp [latePot, potSum])
+      (fun H m hm ↦ by
+        have := lateCap_add_latePot_le (chainSpec fold) (shapesBound fold) (2 * 171 * 2 ^ 896) H hm
+        simpa [lateB, chainSpec, mul_assoc] using this)
+      (fun ks m _ ↦ by
+        have := latePot_cons_le (chainSpec fold) (shapesBound fold) (2 * 171 * 2 ^ 896) m ks
+        simpa [lateB, chainSpec, mul_assoc] using this)
+    refine (PcsUse.Pr_run_or_le _ _ _).trans (add_le_add (PcsUse.capBad_le _ hc)
+      ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add h1 h2))
+        ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add h3 h4))))) |>.trans (chain_arith fold rfl)
 
 end Pi2.Sound
 

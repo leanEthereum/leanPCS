@@ -96,7 +96,7 @@ theorem mem_survOf (hod : ¬ FreshRateBad (oodBad S) T) (hl : ¬ FreshRateBad (l
     {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) {W : Vector K (2 ^ sh.n)}
     (hW : LeanPcs.pcsExtractor sh cm log = some W) :
     W ∈ survOf sh (rateEvals (T.take Kt)) cm := by
-  have hsh : sh ∈ S.shapes := hsb.1 i _ sh cm hc
+  have hsh : sh ∈ S.shapes := hsb.1 i hi _ sh cm hc
   have hn : sh.n < 256 := n_lt_of_valid (hsb.2 sh hsh).1
   set r := cm.root with hr
   set v := cm.oodValue with hv

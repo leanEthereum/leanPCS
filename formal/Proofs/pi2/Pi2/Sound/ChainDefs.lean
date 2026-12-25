@@ -61,6 +61,7 @@ def chainSpec (fold : Fold) : ChainSpec Unit where
   values _ _ := []
   chals _ a := [chalAtRate a 0]
   label _ := some ()
+  shapes := [wShape0 fold, qShape0 fold]
 
 /-- **Nothing won**: the round-by-round argument at which π1's chain's bad answers are only its other bad answers. -/
 def rTriv (fold : Fold) : Pi1.Rounds.RbrPiop (chainSpec fold).rounds Unit Words where
@@ -121,9 +122,8 @@ def roundB : ℕ → ℕ
   | 2 => 2 ^ 26 + 1
   | _ => 2 ^ 10
 
-/-- Round `k`'s choices' bound: twice `W`'s or `Q`'s level-`0` list where named, one elsewhere. -/
-noncomputable def listB (fold : Fold) (k : ℕ) : ℕ :=
-  if k = 0 then 2 * LeanPcs.listMax0 (wShape0 fold) else if k = 2 then 2 * LeanPcs.listMax0 (qShape0 fold) else 1
+/-- Round `k`'s choices: two words under `W`'s and `Q`'s commitments (`Pi1.Sound.Chain.survOf_facts`), one elsewhere. -/
+def listB (k : ℕ) : ℕ := if k = 0 then 2 else if k = 2 then 2 else 1
 
 /-! ## The bad answers -/
 
