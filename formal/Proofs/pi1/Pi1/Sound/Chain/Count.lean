@@ -6,12 +6,11 @@ public import Pi1.Sound.Chain.Defs
 /-!
 # Counting the chain's bad answers
 
-With round `k`'s commitment, if any, at a valid shape of level-0 list `listMax0` (`2 · listMax0 sh ≤ L k`, one
-without a commitment) and at most `B j` rate answers turning round `j` from lost to won for every statement, prefix and
-message:
+With at most `L k` choices of words at round `k` (two with a commitment, `survOf_facts`; one without) and at most
+`B j` rate answers turning round `j` from lost to won for every statement, prefix and message:
 
 * `card_badAt_le`: round `j`'s bad answers of a message are at most `(Π_(k ≤ j) L k) · B j` (the walk and the label
-  are the message's; the words a union over the candidates, `card_forall₂_le`);
+  are the message's; the words a union over the choices, `card_forall₂_le`);
 * `card_chainBad_le`: the chain's at most `chainSum L B n = Σ_(j < n) (Π_(k ≤ j) L k) · B j`.
 -/
 
@@ -29,18 +28,17 @@ variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
 /-- **The chain's count**: `Σ_(j < n) (Π_(k ≤ j) L k) · B j`. -/
 def chainSum (L B : ℕ → ℕ) (n : ℕ) : ℕ := ∑ j ∈ Finset.range n, ((List.range (j + 1)).map L).prod * B j
 
-/-- **The lists' bounds**: round `k`'s commitment at a valid shape, twice its level-0 list at most `L k`. -/
+/-- **The choices' bounds**: at least one at each round, two where a commitment is named. -/
 def ListBound (L : ℕ → ℕ) : Prop :=
-  (∀ k, 1 ≤ L k) ∧ ∀ k chunk sh cm, S.commit k chunk = some (sh, cm) → sh.Valid ∧ 2 * LeanPcs.listMax0 sh ≤ L k
+  (∀ k, 1 ≤ L k) ∧ ∀ k chunk sh cm, S.commit k chunk = some (sh, cm) → 2 ≤ L k
 
 theorem choices_facts {L : ℕ → ℕ} (hL : ListBound S L) (H : RateEvals) (k : ℕ) (chunk : Bytes) :
     (S.choices H k chunk).Finite ∧ (S.choices H k chunk).ncard ≤ L k := by
   unfold ChainSpec.choices
   rcases hc : S.commit k chunk with _ | ⟨sh, cm⟩
   · exact ⟨Set.finite_singleton _, by rw [Set.ncard_singleton]; exact hL.1 k⟩
-  · obtain ⟨hv, hl⟩ := hL.2 k chunk sh cm hc
-    obtain ⟨hf, hn⟩ := candsOf_facts hv H cm.root
-    exact ⟨hf.image _, (Set.ncard_image_le hf).trans (hn.trans hl)⟩
+  · obtain ⟨hf, hn⟩ := survOf_facts sh H cm
+    exact ⟨hf.image _, (Set.ncard_image_le hf).trans (hn.trans (hL.2 k chunk sh cm hc))⟩
 
 /-- The `i`-th set of `S.choiceList H xs` is finite with at most `L i` elements. -/
 theorem forall₂_choiceList {L : ℕ → ℕ} (hL : ListBound S L) (H : RateEvals) (xs : List Bytes) :
