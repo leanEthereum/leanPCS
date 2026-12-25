@@ -536,8 +536,9 @@ fn attacks() {
             consts.len(),
             ones.len()
         );
-        // A's one block holds pad10*1's two ones; B's first block is all message, its capacity zeros.
-        assert_eq!(ones.len(), if run == 0 { 2 } else { 0 }, "pad10*1's two ones");
+        // A's one block holds SHAKE256's padding, six ones (`0x1F`'s five and `0x80`'s); B's first block is all
+        // message, its capacity zeros.
+        assert_eq!(ones.len(), if run == 0 { 6 } else { 0 }, "SHAKE256's padding's six ones");
         assert_eq!(consts.len(), if run == 0 { 1600 - 8 * LEN_A } else { 1600 - RATE_BITS });
         for &q in &ones {
             fx.cheat(
@@ -557,15 +558,15 @@ fn attacks() {
             );
         }
     }
-    // B's padding is in its second block: two ones XORed into the state in `xor` units, each a constant at the
-    // unit's forward.
+    // B's padding is in its second block: SHAKE256's six ones XORed into the state in `xor` units, each a constant at
+    // the unit's forward.
     let pad: Vec<usize> = (0..W)
         .step_by(2)
         .flat_map(|role| slots("xor", role))
         .map(|q| a.origin[q + 1] as usize)
         .filter(|&o| a.region(o) == "one")
         .collect();
-    assert_eq!(pad.len(), 2, "pad10*1's two ones of the second block");
+    assert_eq!(pad.len(), 6, "SHAKE256's padding's six ones in the second block");
     for &q in &pad {
         fx.cheat(
             &a,
