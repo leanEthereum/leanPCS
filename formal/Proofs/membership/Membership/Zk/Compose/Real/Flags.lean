@@ -125,34 +125,35 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
   (lift : ∀ {α : Type}, Rpm.Comp α → m α) (index : Index)
 
 /-- **The masked prover's run up to its openings, with its flags** (`maskedG`'s steps, the commitments with
-`maskedCommitHF`, `s` drawn in sight). -/
+`maskedCommitHF`, `s` drawn in sight). Each flag is raised where its event happens (`w1 || ·` and so on), whatever
+follows. -/
 noncomputable def maskedFl (statement : Statement) (cells : Array K) : m KFlags := do
   let (idx, cols) ← prefixG H π lift index cells
   let wMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
   let (wres, w1) ← maskedCommitHF wZkLayout H π (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks
-  match wres with
-  | none => pure { KFlags.none with w1 }
-  | some wC =>
+  (fun f ↦ { f with w1 := w1 || f.w1 }) <$> match wres with
+  | none => pure KFlags.none
+  | some wC => do
     let (alpha, ch) ← alphaWith π statement (indexComOfG index idx) wC.commitment
     let data := tDataAtG index statement cols alpha
     let tMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
     let (tres, t1) ← maskedCommitHF tZkLayout H π (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks
-    match tres with
-    | none => pure { KFlags.none with w1, t1 }
-    | some tC =>
+    (fun f ↦ { f with t1 := t1 || f.t1 }) <$> match tres with
+    | none => pure KFlags.none
+    | some tC => do
       let (s, _) ← (ch.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1,
         (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2, tC.commitment.oodValue]).sampleWith π
-      let sn := decide (s ∈ sNear)
       let revealed := revealedAt index cols.uC cols.vC s
-      match ← verifyWith π (indexComOfG index idx) statement (streamOf wC.commitment tC.commitment revealed)
+      (fun f ↦ { f with sn := decide (s ∈ sNear) || f.sn }) <$>
+        match ← verifyWith π (indexComOfG index idx) statement (streamOf wC.commitment tC.commitment revealed)
           index.circuit.logRows with
-      | none => pure { KFlags.none with w1, t1, sn }
-      | some (cm, claims) =>
-        let wO ← zkProveStopH wZkLayout H π wC (wPointOf claims.witness.point) grindTries
-        let _ ← indexOpenG H π index idx (some (cm, claims))
-        let tO ← zkProveStopH tZkLayout H π tC (tPointOf claims.copy.point) grindTries
-        pure ⟨w1, t1, sn, wHides (wPointOf claims.witness.point) && wO.isNone,
-          wHides (tPointOf claims.copy.point) && tO.isNone⟩
+        | none => pure KFlags.none
+        | some (cm, claims) => do
+          let wO ← zkProveStopH wZkLayout H π wC (wPointOf claims.witness.point) grindTries
+          let _ ← indexOpenG H π index idx (some (cm, claims))
+          let tO ← zkProveStopH tZkLayout H π tC (tPointOf claims.copy.point) grindTries
+          pure ⟨false, false, false, wHides (wPointOf claims.witness.point) && wO.isNone,
+            wHides (tPointOf claims.copy.point) && tO.isNone⟩
 
 end G
 
