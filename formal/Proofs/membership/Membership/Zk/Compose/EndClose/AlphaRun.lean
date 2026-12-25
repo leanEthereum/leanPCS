@@ -23,7 +23,9 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk (LSpec LazyCommitted RomCache RomSim Sized attemptBound attemptBound_le callCost chain lazyImpl length_of_mem_support_draws natCast_div_two_pow oodCoord plainBase prEvent_oodCoord_eq runRom runS runS_bind sized_of_mem_support_runS)
+open LeanPcs.Zk (LSpec LazyCommitted RomCache RomSim Sized attemptBound attemptBound_le callCost chain lazyImpl
+    length_of_mem_support_draws natCast_div_two_pow oodCoord plainBase prEvent_oodCoord_eq runRom runS runS_bind
+    sized_of_mem_support_runS)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal

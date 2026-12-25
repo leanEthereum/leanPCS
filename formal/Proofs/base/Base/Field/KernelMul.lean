@@ -9,8 +9,9 @@ public import Spec.Field
 `decide +kernel` evaluates `K.mul`'s carry-less product (`K.clmul`) through `UInt64`'s operations, each some layers
 over `Nat`'s. `clmulNat` is the same loop on the lanes' values, whose operations the kernel computes on `Nat`
 literals (GMP), and `mulNat` the product with it: about fifteen times faster in the kernel. **`mul_eq_mulNat`**:
-`a * b = mulNat a b`; `invWith mul` is `K.inv` over a given product (`inv_eq_with`). A computation is evaluated with `mulNat` by writing it over a product taken as an argument
-(`…With mul`), equal to the statement's at `(· * ·)` by definition, then at `mulNat` by `mul_eq_mulNat`.
+`a * b = mulNat a b`; `invWith mul` is `K.inv` over a given product (`inv_eq_with`). A computation is evaluated with
+`mulNat` by writing it over a product taken as an argument (`…With mul`), equal to the statement's at `(· * ·)` by
+definition, then at `mulNat` by `mul_eq_mulNat`.
 -/
 
 @[expose] public section

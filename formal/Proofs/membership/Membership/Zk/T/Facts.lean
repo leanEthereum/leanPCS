@@ -36,7 +36,8 @@ theorem tPt_toList (p : Vector E (20 + 6)) :
   simp only [tPt, Vector.toList_ofFn, List.getElem_ofFn, tEmbedPoint, kernelBits_t, tPointFn, qOf]
   rcases lt_or_ge i 20 with h | h
   · simp only [Nat.reduceAdd, Nat.reduceSub, List.append_assoc, List.cons_append, List.nil_append,
-        List.getD_eq_getElem?_getD, List.length_take, hl, Nat.reduceLeDiff, inf_of_le_left, h, List.getElem?_append_left,
+        List.getD_eq_getElem?_getD, List.length_take, hl, Nat.reduceLeDiff, inf_of_le_left, h,
+            List.getElem?_append_left,
         getElem?_pos, List.getElem_take, Vector.getElem_toList, Option.getD_some, ↓reduceDIte, Vector.getElem?_toList]
     rw [Vector.getElem?_eq_getElem (by omega)]; rfl
   · rcases (show i = 20 ∨ i = 21 ∨ i = 22 ∨ 23 ≤ i by omega) with rfl | rfl | rfl | h'

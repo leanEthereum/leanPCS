@@ -34,7 +34,8 @@ Cells `ι` carry labels `a : ι → F`. A **multiplicity** `m : ι → ℕ` name
 At the root `−a x₀` of a label's factor (labels injective) the cofactor and its derivative read the pole's order at
 `x₀` (`eval_cof_of_lt`, `eval_cof_of_eq`, `eval_derivative_cof_of_succ`, `eval_derivative_cof_of_add_two_le`):
 with `k x₀ = 2`, the value sees only the double poles at `x₀`, the derivative only the simple ones, each with the
-nonzero coefficient `rest a k m x₀ (-a x₀)`. These are the residue equations of `docs/membership.md` §5 at order 2 and 1.
+nonzero coefficient `rest a k m x₀ (-a x₀)`. These are the residue equations of `docs/membership.md` §5 at order 2 and
+1.
 -/
 
 -- Would need more than three `omit … in` (unused: `[Fintype ι]`, `[DecidableEq ι]`).

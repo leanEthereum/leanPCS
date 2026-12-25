@@ -25,7 +25,8 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked
-open LeanPcs.Zk (D2Spec HFSpec ZSpec cost_advEmbed cost_simulateQ cost_toRSpec embedZ lazyImpl plainBase realGame2_eq relabel runRom simulateQ_embedZ_run toModel toRSpec zCost)
+open LeanPcs.Zk (D2Spec HFSpec ZSpec cost_advEmbed cost_simulateQ cost_toRSpec embedZ lazyImpl plainBase realGame2_eq
+    relabel runRom simulateQ_embedZ_run toModel toRSpec zCost)
 open scoped ENNReal
 
 variable {α : Type}

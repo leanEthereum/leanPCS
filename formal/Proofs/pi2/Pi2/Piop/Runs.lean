@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Piop.Constants
+public import Base.Facts
 
 /-!
 # The groups' indicator sums by runs (the block fold)
@@ -533,7 +534,8 @@ def gammaAt (c : Circuit) (s role : Nat) : K :=
     (List.foldl (fun x1 x2 ↦ x1 * x2) 1 (List.take s (cosetConstants c.logRow (c.logN - c.logRow))))⁻¹
 
 /-- A pair's block key `(first row, log rows)`. -/
-def blockKey (c : Circuit) (p : Nat) : Nat × Nat := ((c.pairs.getD p default).firstRow, (c.pairs.getD p default).logRows)
+def blockKey (c : Circuit) (p : Nat) : Nat × Nat :=
+    ((c.pairs.getD p default).firstRow, (c.pairs.getD p default).logRows)
 
 /-- A group's pairs in one block, as `(role, pair)` sorted by role. -/
 def blockLeft (c : Circuit) (g : Group) (x : Nat × Nat) : List (Nat × Nat) :=

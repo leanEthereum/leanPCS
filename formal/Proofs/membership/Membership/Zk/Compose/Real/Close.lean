@@ -32,7 +32,8 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure lazyImpl liftZ liftZ_bind_cost liftZ_cost plainBase runRom toModel zCost)
+open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure lazyImpl liftZ liftZ_bind_cost liftZ_cost plainBase
+    runRom toModel zCost)
 open Membership.Zk.W (wZkLayout)
 open Security.Membership (PreDistinguisher ZkChoice)
 open scoped ENNReal

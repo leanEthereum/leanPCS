@@ -287,7 +287,8 @@ theorem array_ext_at {u v : Array E} (hs : u.size = v.size) (h : ∀ c < u.size,
 theorem BlockTail.of_congr (spec : VerifierSpec) (head : Head) (x : E) {b b' : Array E}
     (h : ∀ j < 2 ^ (spec.logRow - 1), at! b j = at! b' j) :
     BlockTail.of spec head x b = BlockTail.of spec head x b' := by
-  have hu : blockCells (digits head.t spec.logN) b spec.logRow = blockCells (digits head.t spec.logN) b' spec.logRow := by
+  have hu : blockCells (digits head.t spec.logN) b spec.logRow =
+      blockCells (digits head.t spec.logN) b' spec.logRow := by
     obtain ⟨hs, hv⟩ := blockCells_spec (digits head.t spec.logN) b spec.logRow
     obtain ⟨hs', hv'⟩ := blockCells_spec (digits head.t spec.logN) b' spec.logRow
     refine array_ext_at (hs.trans hs'.symm) fun c hc ↦ ?_

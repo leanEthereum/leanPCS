@@ -124,7 +124,9 @@ theorem pcsBreak_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : 
   have vQ : (⟨(quotientShape (instanceAt d v.st).circuit).n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by
     rw [hshQ]; exact hvQ
   obtain ⟨W, hW, hhW⟩ := extracted_of hwr v.reduced.witnessOod hlW vW (hext _ (by rw [hcl]; simp))
-  obtain ⟨S, hS, hhS⟩ := extracted_of (LeanPcs.digestBytes_length (instanceAt d v.st).setup.root) (instanceAt d v.st).setup.oodValue hlS vS (hext _ (by rw [hcl]; simp))
+  obtain ⟨S, hS, hhS⟩ :=
+      extracted_of (LeanPcs.digestBytes_length (instanceAt d v.st).setup.root) (instanceAt d v.st).setup.oodValue hlS vS
+      (hext _ (by rw [hcl]; simp))
   obtain ⟨Q, hQ, hhQ⟩ := extracted_of hqr v.reduced.quotientOod hlQ vQ (hext _ (by rw [hcl]; simp))
   rw [LeanPcs.digestOfBytes_digestBytes] at hS
   have hSw : LeanPcs.pcsExtractor (instanceAt d v.st).circuit.setupShape (instanceAt d v.st).setup o.log =

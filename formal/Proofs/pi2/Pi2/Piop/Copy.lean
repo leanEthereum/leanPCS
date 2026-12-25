@@ -121,13 +121,15 @@ theorem sum_push_eq_zero {k : ℕ} (hk : ∀ i < n, σ i ≠ k) :
     ∑ i ∈ range n, (if σ i = k then P i else 0) = 0 :=
   Finset.sum_eq_zero fun i hi ↦ by rw [ite_eq_right (hk i (Finset.mem_range.mp hi))]
 
-theorem sum_pub_eq_zero (hV : CopyValid n σ J τ) {k : ℕ} (hk : k < n) : ∑ j ∈ range J, (if τ j = k then pub j else 0) = 0 :=
+theorem sum_pub_eq_zero (hV : CopyValid n σ J τ) {k : ℕ} (hk : k < n) : ∑ j ∈ range J,
+    (if τ j = k then pub j else 0) = 0 :=
   Finset.sum_eq_zero fun j hj ↦ by
     rw [ite_eq_right]
     have := hV.tau_out j (Finset.mem_range.mp hj)
     omega
 
-theorem sum_pub_eq (hV : CopyValid n σ J τ) {j : ℕ} (hj : j < J) : ∑ j' ∈ range J, (if τ j' = τ j then pub j' else 0) = pub j := by
+theorem sum_pub_eq (hV : CopyValid n σ J τ) {j : ℕ} (hj : j < J) : ∑ j' ∈ range J,
+    (if τ j' = τ j then pub j' else 0) = pub j := by
   rw [Finset.sum_eq_single j]
   · rw [ite_eq_left rfl]
   · intro j' hj' hne
@@ -153,7 +155,8 @@ theorem balanced_iff [CharP F 2] (hV : CopyValid n σ J τ) :
       rwa [ite_eq_left hk, sum_push_eq_zero P hno, sum_pub_eq_zero pub hV hk, add_zero, add_zero] at this
     · have := h (τ j) (Finset.mem_union_right _ (Finset.mem_image_of_mem τ (Finset.mem_range.mpr hj)))
       unfold residue at this
-      rw [ite_eq_right (by have := hV.tau_out j hj; omega), sum_push_eq P hV hi he, sum_pub_eq pub hV hj, zero_add] at this
+      rw [ite_eq_right (by have := hV.tau_out j hj; omega), sum_push_eq P hV hi he, sum_pub_eq pub hV hj,
+          zero_add] at this
       exact CharTwo.add_eq_zero.mp this
   · rintro ⟨h1, h2, h3⟩ k hk
     unfold residue

@@ -245,7 +245,8 @@ variable (pcsExt : LeanPcs.CommitmentExtractor)
 def ClaimsHold (d : Spec.Recursion.Deployment) (log : Rpm.Log) (v : ViewF) : Prop :=
   ∃ W Q, pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) log = some W ∧
     pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) log = some Q ∧
-    Holds W v.reduced.witness ∧ Holds (setupWords (instanceAt d v.st).circuit) v.reduced.setup ∧ Holds Q v.reduced.quotient
+    Holds W v.reduced.witness ∧ Holds (setupWords (instanceAt d v.st).circuit) v.reduced.setup ∧
+        Holds Q v.reduced.quotient
 
 /-- **π2's claims are the frame's last declared ones.** -/
 def Declared (d : Spec.Recursion.Deployment) (o : OutcomeF) (v : ViewF) : Prop :=

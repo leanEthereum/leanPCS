@@ -39,7 +39,8 @@ def setupCheck (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : Bool :
 /-- **The deployed π1 setup commitments** of a fold's deployments: the reference's (`SetupRoots::REFERENCE`) and the
 benchmark's. -/
 def deployedSetups (fold : Fold) : List (Spec.Recursion.Deployment × LeanPcs.Commitment) :=
-  [(Spec.Recursion.reference fold, Spec.Pi1.Data.setupReference), (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8)]
+  [(Spec.Recursion.reference fold, Spec.Pi1.Data.setupReference),
+      (Spec.Recursion.bench8 fold, Spec.Pi1.Data.setupBench8)]
 
 end Pi2.Sound
 

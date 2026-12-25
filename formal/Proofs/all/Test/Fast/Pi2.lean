@@ -19,7 +19,8 @@ tasks (`Test/Fast/Par.lean`), copied by hand.
 
 @[expose] public section
 
-fast_copy_modules Spec holding Spec.Pi2.setupWords Spec.Pi2.hValues Spec.Pi2.qValues Spec.Pi2.limbwise Spec.Pi2.streamWith
+fast_copy_modules Spec holding Spec.Pi2.setupWords Spec.Pi2.hValues Spec.Pi2.qValues Spec.Pi2.limbwise
+    Spec.Pi2.streamWith
 
 namespace Test.Fast
 

@@ -8,10 +8,11 @@ public import Membership.F1.Protocol
 /-!
 # The conic witness claim binds `(X, C, V + Y)` (v5c)
 
-`wRead c₀ c₂₃ s x` reads `x = (ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))` through the rank-one point `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)`.
-On the conic `c₂₃ = t`, `c₀ = (t + s)/(1 + t + s)` it reads `x` through `(x₀, x₁ + x₂, x₃) = (X, V + Y, C)` alone:
-`(1 + t + s) · wRead = (1 + t²) x₀ + t² x₃ + (t + t²)(x₁ + x₂)` (`wRead_conic`, characteristic 2), the three
-coefficients being independent quadratics in `t`, so a wrong triple passes for at most two `t` (`card_conic_le`).
+`wRead c₀ c₂₃ s x` reads `x = (ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))` through the rank-one point
+`(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)`. On the conic `c₂₃ = t`, `c₀ = (t + s)/(1 + t + s)` it reads `x` through
+`(x₀, x₁ + x₂, x₃) = (X, V + Y, C)` alone: `(1 + t + s) · wRead = (1 + t²) x₀ + t² x₃ + (t + t²)(x₁ + x₂)`
+(`wRead_conic`, characteristic 2), the three coefficients being independent quadratics in `t`, so a wrong triple passes
+for at most two `t` (`card_conic_le`).
 -/
 
 open Finset Polynomial
@@ -38,7 +39,9 @@ theorem wRead_conic (t s : E) (h : 1 + t + s ≠ 0) (x : Fin 4 → E) :
   rw [wRead_eq', conicC0]
   field_simp
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
-  linear_combination (t * x 0 + t * x 1 + t * x 2 + t ^ 2 * x 0 + t * x 3 + t ^ 2 * x 1 + t ^ 2 * x 2 + (3*t*s*x 0 + 2*t*s*x 1 + 2*t*s*x 2 + t*s*x 3 + t*s^2*(x 0+x 1+x 2+x 3) + t*x 0 - t*x 1 - t*x 2 - t*x 3 + t^2*s*(x 0+x 1+x 2+x 3) - t^2*x 1 + 2*s*x 0 + s*x 1 + s^2*x 0 + s^2*x 1)) * h2
+  linear_combination (t * x 0 + t * x 1 + t * x 2 + t ^ 2 * x 0 + t * x 3 + t ^ 2 * x 1 + t ^ 2 * x 2 +
+      (3*t*s*x 0 + 2*t*s*x 1 + 2*t*s*x 2 + t*s*x 3 + t*s^2*(x 0+x 1+x 2+x 3) + t*x 0 - t*x 1 - t*x 2 - t*x 3 +
+      t^2*s*(x 0+x 1+x 2+x 3) - t^2*x 1 + 2*s*x 0 + s*x 1 + s^2*x 0 + s^2*x 1)) * h2
 
 open Classical in
 /-- **At most two `t` pass with a wrong triple**: if `(x₀, x₁ + x₂, x₃) ≠ (y₀, y₁ + y₂, y₃)`, at most two values

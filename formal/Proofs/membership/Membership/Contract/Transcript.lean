@@ -173,7 +173,8 @@ theorem V_scalar {k i : Nat} (h : nodesL[k]? = some (.calldata (178 + 24 * i) 24
 theorem V_rootFst {k j : Nat} (h : nodesL[k]? = some (.calldata (98 + 40 * j) 16)) (hj : j < 2) :
     V d k = (rootAt d j).1 := by
   show _ = (rootHalves ((d.drop (98 + 40 * j)).take 40)).1
-  rw [V_calldata h, bytesAt_eq (by omega), ← toE_calldata16 (r := (d.drop (98 + 40 * j)).take 40) (by simp [hlen]; omega),
+  rw [V_calldata h, bytesAt_eq (by omega),
+      ← toE_calldata16 (r := (d.drop (98 + 40 * j)).take 40) (by simp [hlen]; omega),
     List.take_take]
   rfl
 

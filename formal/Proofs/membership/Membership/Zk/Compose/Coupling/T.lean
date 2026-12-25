@@ -199,7 +199,8 @@ theorem tTable_congr (dt : TData) {Mk Mk' : Nat → Nat → Array K}
     exact hon'.2
   · rfl
   · rfl
-  · rw [key _ hon'' (by simp only [Bool.and_eq_true, decide_eq_true_eq] at hon''; simp only [ha, ↓reduceIte]; exact hon''.2)]
+  · rw [key _ hon''
+      (by simp only [Bool.and_eq_true, decide_eq_true_eq] at hon''; simp only [ha, ↓reduceIte]; exact hon''.2)]
   · rfl
 
 theorem tRead_eq (v : Vector K (2 ^ (tDataVars + 2))) :

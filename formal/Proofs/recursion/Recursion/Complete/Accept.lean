@@ -285,7 +285,8 @@ theorem blockProves_of_accepted {L : List (Bytes × Bytes)} (h1 : 1 ≤ L.length
   simpa [h1, h16] using fun a b h ↦ (hL (a, b) h).2
 
 /-- **π2's three honest openings are well-formed and accepted**: on the claims of a reduction of the honest stream
-that hold on the committed words (`Pi2.Complete.HonestClaims`), `W`'s, the setup's and `Q`'s openings made by the honest prover. -/
+that hold on the committed words (`Pi2.Complete.HonestClaims`), `W`'s, the setup's and `Q`'s openings made by the honest
+prover. -/
 theorem pi2_openings_accepted {inst : Instance} (hf : Pi2.Sound.Facts inst) {claim reads : Bytes} {w : Array K}
     {stream : Bytes} {wCom qCom} (hstr : Id.run (streamWith π inst claim reads w) = some (stream, wCom, qCom))
     {reduced : Reduced} (hc : Pi2.Complete.HonestClaims inst reads wCom qCom reduced)
@@ -324,7 +325,8 @@ end Honest
 one, a choice in scope, π1's proof made (π1's Fiat–Shamir Keccak-f[1600]) with π1's recorded graph returning its
 claims, π2's proof made: the traced frame check draws a head, and accepts unless its `α` is in `alphaBad`. -/
 theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
-    (hwz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
+    (hwz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) {d : Spec.Recursion.Deployment}
+    (hdd : d ∈ deployments F)
     (g : KeccakState → KeccakState) (program : Spec.KeccakVm.Program) (st : Setup)
     {sc : LeanPcs.Prover.Committed (circuitAt d st.pi1).setupShape}
     (hsc : Id.run (LeanPcs.Prover.commit (M := Id) g (circuitAt d st.pi1).setupShape
@@ -338,7 +340,8 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
       (head.alpha ∉ Pi2.Complete.alphaBad (instanceAt d st).circuit →
         (Id.run (checkTWith (m := Id) g d st (frameOf choice pi1 pi2))).2 = true) := by
   obtain ⟨hpi, -, -, haddr, hnz⟩ := hv
-  obtain ⟨hl3, hop1⟩ := hp.accepted g d.pi1Shape (pi1Shape_mem hdd) programIv program choice.publicInput choice.witness pi1 h1
+  obtain ⟨hl3, hop1⟩ :=
+      hp.accepted g d.pi1Shape (pi1Shape_mem hdd) programIv program choice.publicInput choice.witness pi1 h1
   have hgraph : (Spec.Pi1.record d.pi1Shape st.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1)
       choice.publicInput pi1.stream = some (pi1.openings.map Prod.fst) := by
     unfold pi1FailsOf at hf

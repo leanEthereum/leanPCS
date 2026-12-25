@@ -271,7 +271,8 @@ theorem always_recorded_absorbAll_steps :
 theorem always_recorded_pcsHash_steps (x : Bytes) :
     Always (recorded (LeanPcs.pcsHashWith Rpm.queryPermutation x)) fun p ↦
       StepOf (· = x) (LeanPcs.commitQueries p.2) := by
-  rw [LeanPcs.pcsHashWith_eq_kit, LeanVM.RpmVcv.SpongeKit.hashWith, Common.spongeWith, PcsUse.recorded_map, PcsUse.recorded_map]
+  rw [LeanPcs.pcsHashWith_eq_kit, LeanVM.RpmVcv.SpongeKit.hashWith, Common.spongeWith, PcsUse.recorded_map,
+      PcsUse.recorded_map]
   refine PcsUse.always_map (PcsUse.always_map ((always_recorded_absorbAll_steps _ _ []).mono fun p hp e he ↦ ?_))
   obtain ⟨pre, B, hpre, s0, hr, hq⟩ := hp _ (fun _ h ↦ h) (RunIn.nil _) e he
   exact ⟨x, rfl, pre, B, by simpa using hpre, s0, hr, hq⟩

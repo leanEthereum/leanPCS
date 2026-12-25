@@ -82,7 +82,8 @@ variable (F : KeccakFlockSpec) (prog : KeccakVm.Program) (s : Lv42.Protocol.Lean
   (q : LeanVM.Protocol.Column (KeccakIsa.keccakIsaμ prog s))
 
 /-- Row `t` of the `SHA3` table, read off the stack. -/
-abbrev stackCells (t : Fin (2 ^ s.τ 5)) : Fin 86 → K := (keccakIsaInstance prog s).row q (⟨8, Nat.lt_succ_self 8⟩ : Fin 9) t
+abbrev stackCells (t : Fin (2 ^ s.τ 5)) : Fin 86 → K :=
+    (keccakIsaInstance prog s).row q (⟨8, Nat.lt_succ_self 8⟩ : Fin 9) t
 
 /-- Row `t` of the `SHA3` table as a typed row. -/
 def stackRow (t : Fin (2 ^ s.τ 5)) : Sha3Row K := rowOfCells (stackCells prog s q t)

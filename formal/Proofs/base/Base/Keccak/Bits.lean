@@ -90,7 +90,8 @@ theorem getLsbD_rot (x : UInt64) (n z : Nat) (hn : n < 64) :
   · subst n
     by_cases hz : z < 64
     · simp [hz, Nat.add_mod_right, Nat.mod_eq_of_lt hz]
-    · simp only [hz, decide_false, tsub_zero, Nat.add_mod_right, Bool.false_and]; exact BitVec.getLsbD_of_ge _ _ (by omega)
+    · simp only [hz, decide_false, tsub_zero, Nat.add_mod_right, Bool.false_and]
+      exact BitVec.getLsbD_of_ge _ _ (by omega)
   · rename_i hn0
     have h1 : (n.toUInt64.toBitVec % 64).toNat = n := by
       simp [UInt64.toNat_toBitVec]; omega

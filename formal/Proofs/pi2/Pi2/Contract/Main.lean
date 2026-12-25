@@ -62,7 +62,8 @@ def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat 
     checkNodesAt (Index.of L) L fold.graph.kernels && spec.reads.all (· == .hash) &&
       decide (2 ≤ spec.logRow) && decide (fold.graph.inputLen = base + rsF.cursor) &&
       decide (fold.graph.keyLen = 32) && decide (fold.graph.msgLen = 32) && decide (fold.graph.seedLen = base) &&
-      decide (fold.graph.zero = []) && decide (fold.graph.nonzero = rsF.nonzero) && rsF.nonzero.all (isWordAt (Index.of L)) &&
+      decide (fold.graph.zero = []) && decide (fold.graph.nonzero = rsF.nonzero) &&
+          rsF.nonzero.all (isWordAt (Index.of L)) &&
       decide (fold.graph.given = (base, 3)) && decide (R.head.hashes = [0, 40, 80]) &&
       decide (fold.graph.claims = claimsOfR R setup) &&
       decide (wordBytes (setup.1 % wordModulus) ++
@@ -81,9 +82,9 @@ theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setu
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq, and_assoc] at h
   obtain ⟨hnodes, reads, logRow, inputLen, keyLen, msgLen, seedLen, zero, nonzero, hword, given, hashes, claims,
     setupBytes, calls⟩ := h
-  exact ⟨R, rsF, { replayable := Replayable.of_check hL (checkNodes_of_at hnodes), replay := hv,
-    nonzeroWord := fun i hi ↦ isWord_of_at (Index.of_sound L) (hword i hi), reads, logRow, inputLen, keyLen, msgLen,
-    seedLen, zero, nonzero, given, hashes, claims, setupBytes, calls }⟩
+  exact ⟨R, rsF, Replayable.of_check hL (checkNodes_of_at hnodes), hv, reads, logRow, inputLen, keyLen, msgLen,
+    seedLen, zero, nonzero, fun i hi ↦ isWord_of_at (Index.of_sound L) (hword i hi), given, hashes, claims,
+    setupBytes, calls⟩
 
 /-- **The deployment's facts the kernel does not evaluate**: the instance's verifier view (`VerifierSpec.of` of the
 circuit, by `GF(2^64)` arithmetic) is `spec`, and the graph's seed prefix is the transcript's name and the instance's
@@ -129,7 +130,8 @@ theorem verifyFrame_eq (fold : Fold) {spec : VerifierSpec} (hspec : (referenceIn
       | none => none
       | some pi => (runS (do let r ← reduceAnyWith keccakPerm spec (statementWords pi); finish; Pure.pure r)
           (Chan.init (keccak256 (spec.fold.name ++ (referenceInstance fold).iv ++ d.take base)) (d.drop base))).map
-          fun p ↦ Frame.statementOfHashes (p.1.hashes ++ ((referenceInstance fold).claims p.1).map Frame.claimHash) := by
+          fun p ↦
+              Frame.statementOfHashes (p.1.hashes ++ ((referenceInstance fold).claims p.1).map Frame.claimHash) := by
   unfold verifyFrame Spec.Pi2.verifyFrameWith Instance.verifyFrameWith Instance.verifyWith
   rw [hspec]
   rcases publicInputOf (d.take base) with _ | pi
@@ -392,7 +394,8 @@ theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSp
         simpa using (W_ne_zero hF.replayable d (hF.nonzeroWord i hi)).mpr this
       simp only [hl, beq_self_eq_true, hnz', and_self, ↓reduceIte, hfin, Option.map_some]
       congr 1
-      show _ = Frame.h40 Frame.statementTag (r.hashes ++ ((referenceInstance fold).claims r).map Frame.claimHash).flatten
+      show _ =
+          Frame.h40 Frame.statementTag (r.hashes ++ ((referenceInstance fold).claims r).map Frame.claimHash).flatten
       have hh : r.hashes.flatten = bytesAt d base (40 * 3) := C.hashes_eq (by rw [← hF.hashes]; exact hrel.1)
       have hc : ((referenceInstance fold).claims r).map Frame.claimHash =
           fold.graph.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals fold.graph d) c) := by

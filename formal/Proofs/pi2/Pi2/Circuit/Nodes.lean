@@ -194,7 +194,8 @@ theorem input_hashed (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck 
     {offset len : Nat} (hlen : offset + len ≤ tr.hashed.size)
     (hh : ∀ i < len, tr.hashed.getD (offset + i) false = true) (hL : L.size = 3)
     (hpack : (if len = 24 then
-          packBytes c F (L.getD 0 0) tr.bitSelf (offset + 16) 8 && packBytes c F (L.getD 1 0) tr.bitSelf (offset + 8) 8 &&
+          packBytes c F (L.getD 0 0) tr.bitSelf (offset + 16) 8 &&
+              packBytes c F (L.getD 1 0) tr.bitSelf (offset + 8) 8 &&
             packBytes c F (L.getD 2 0) tr.bitSelf offset 8
         else if len = 16 then
           packBytes c F (L.getD 0 0) tr.bitSelf (offset + 8) 8 && packBytes c F (L.getD 1 0) tr.bitSelf offset 8 &&
@@ -290,7 +291,8 @@ theorem statement_ok (hok : F.ok c = true) (hw : Satisfied c w) {L : Array Nat} 
     unfold publicWords
     rw [getElem!_pos _ k (by simp; omega)]
     simp
-  rw [e, hP, beBytes_eq_wordBe, UInt64.ofNat_toNat, Pi1.Complete.beWord_wordBe, h0, zeroVal_val hok hw h1, zeroVal_val hok hw h2]
+  rw [e, hP, beBytes_eq_wordBe, UInt64.ofNat_toNat, Pi1.Complete.beWord_wordBe, h0, zeroVal_val hok hw h1,
+      zeroVal_val hok hw h2]
   rfl
 
 /-- **A challenge's limbs hold it**: bytes `8 + 24k .. 32 + 24k` of its rate, packed from the bits holding them. -/
@@ -443,7 +445,8 @@ theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F t
     rw [show offset + (len - 1 - e / 8) = offset + len - 1 - e / 8 by omega] at hi
     rw [streamOf_bit hok hw hb (by omega) hi (Nat.mod_lt _ (by decide))]
     unfold msgBit byteBit
-    rw [getD_take_drop' _ (by omega), show (8 * (offset + len - 1 - e / 8) + e % 8) / 8 = offset + (len - 1 - e / 8) by omega,
+    rw [getD_take_drop' _ (by omega), show (8 * (offset + len - 1 - e / 8) + e % 8) / 8 = offset +
+        (len - 1 - e / 8) by omega,
       show (8 * (offset + len - 1 - e / 8) + e % 8) % 8 = e % 8 by omega]
   rw [Base.Evm.bytesAt_eq hS]
   generalize hB : ((streamOf c F tr w).drop offset).take len = B at hβ
@@ -682,7 +685,8 @@ theorem getD_eq_getElem' {α : Type} [Inhabited α] (A : Array α) {i : Nat} (h 
 theorem valuesOf_getD {iv P S : Spec.Bytes} {id : Nat} (hid : id < tr.nodes.size)
     (hops : ∀ j ∈ operandsOf (tr.nodes.getD id default), j < id) :
     (valuesOf default tr.nodes iv P S)[id]! =
-      Id.run ((tr.nodes.getD id default).evalWith Spec.keccakPerm default iv P S (valuesOf default tr.nodes iv P S)) := by
+      Id.run ((tr.nodes.getD id default).evalWith Spec.keccakPerm default iv P S
+          (valuesOf default tr.nodes iv P S)) := by
   rw [getD_eq_getElem' _ hid]
   refine valuesOf_get _ _ _ _ _ hid fun a ha ↦ ?_
   rw [nodeReads_default, ← getD_eq_getElem' _ hid] at ha

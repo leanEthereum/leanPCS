@@ -12,8 +12,9 @@ public import Pi2.Eval.Sound.Cells
 (`Pi2.Circuit.runFlow`, `Pi2.Circuit.runTrace`) as `Pi2.Circuit.streamOf` reads the stream: a hashed byte's eight free
 bits' places (`placeOf` of the values `Trace.bitSelf`: their producers), a byte of a read never hashed its owner's
 limb's place (limb `2 − q/8`, byte `q % 8`; a free value's anchor). Where each of those values sits at its place (the
-evaluated `Pi2.Sound.streamOk`), these are the positions `streamOf` reads (`Pi2.Sound.streamOf_eq`). And `valueAt` (what `Pi2.Sound.Table` proves `W`'s polynomial takes on `V_m`) is
-`Spec.Pi2.positionValue` (`valueAt_eq_positionValue`), the positions' values π2's extractor reads.
+evaluated `Pi2.Sound.streamOk`), these are the positions `streamOf` reads (`Pi2.Sound.streamOf_eq`). And `valueAt` (what
+`Pi2.Sound.Table` proves `W`'s polynomial takes on `V_m`) is `Spec.Pi2.positionValue` (`valueAt_eq_positionValue`), the
+positions' values π2's extractor reads.
 -/
 
 @[expose] public section

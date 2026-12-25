@@ -48,7 +48,8 @@ theorem ssF_shift {m o : ℕ} (ho : 2 ^ m ∣ o) (a : ℕ → K) :
     have hlo : 2 ^ (l + 1) ∣ o := (Nat.pow_dvd_pow 2 hl).trans ho
     have hbit : (p + o).testBit l = p.testBit l := by
       obtain ⟨q, rfl⟩ := hlo
-      rw [Nat.testBit_eq_decide_div_mod_eq, Nat.testBit_eq_decide_div_mod_eq, show p + 2 ^ (l + 1) * q = p + 2 ^ l * (2 * q) by ring,
+      rw [Nat.testBit_eq_decide_div_mod_eq, Nat.testBit_eq_decide_div_mod_eq, show p + 2 ^ (l + 1) * q = p + 2 ^ l *
+          (2 * q) by ring,
         Nat.add_mul_div_left _ _ (Nat.two_pow_pos l), Nat.add_mul_mod_self_left]
     show ssLayer l _ p = ssLayer l _ (p + o)
     unfold ssLayer

@@ -36,7 +36,8 @@ open Security.Membership (proofCalls)
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk (LSpec LazyCommitted Pick ZSpec chain hashCost_zCost length_of_mem_support_draws liftZ liftZ_liftCoins_bind_cost openCost toModel zCost)
+open LeanPcs.Zk (LSpec LazyCommitted Pick ZSpec chain hashCost_zCost length_of_mem_support_draws liftZ
+    liftZ_liftCoins_bind_cost openCost toModel zCost)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open LeanVM.Prover (grindTries)
@@ -383,7 +384,8 @@ theorem lazyCommitE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkL
       refine cost_bind (a := L) (b := 2 * (n + 2) + R) (plantLevelsE_cost _) (fun _ ↦ ?_) (by omega)
       refine cost_bind (a := n + 2) (b := (n + 2) + R) (LeanPcs.Zk.Calls.oodPointWith_cost hashCost_envOps _ _)
         (fun _ ↦ ?_) (by omega)
-      refine cost_bind (a := n + 2) (b := R) (LeanPcs.Zk.Calls.oodPointWith_cost hashCost_envOps _ _) (fun _ ↦ ?_) (by omega)
+      refine cost_bind (a := n + 2) (b := R) (LeanPcs.Zk.Calls.oodPointWith_cost hashCost_envOps _ _)
+          (fun _ ↦ ?_) (by omega)
       split
       · exact cost_pure _ _
       · exact (lazyCommitE_cost' pick logInvRate hv rest).mono (by rw [hc])
@@ -468,7 +470,8 @@ theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
   refine cost_bind (@lazyCommitE_cost' wZkLayout _ _ _ ⟨rfl, rfl⟩ wm |>.mono (by
     rw [length_of_mem_support_draws _ _ wm hwm])) (fun wc ↦ ?_) le_rfl
   rw [alphaE_eq]
-  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := 2 + 2) (toE_embedE_cost ((alphaWithG_cost hashCost_embed _ _ _).mono
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := 2 +
+      2) (toE_embedE_cost ((alphaWithG_cost hashCost_embed _ _ _).mono
     (Nat.add_le_add_right (hl _) 2))) fun a ha ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_alphaWithG (mem_support_toE_embedE ha)
   obtain ⟨_, ch⟩ := a

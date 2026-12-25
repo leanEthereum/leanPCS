@@ -95,12 +95,18 @@ theorem alwaysOk_preW (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
   exact alwaysOk_bind (alwaysOk_pre0 d program adversary) fun b hb ↦
     alwaysOk_bind (alwaysOk_lift _ (PcsUse.always_keccak256With_length _)) fun _ hs ↦ alwaysOk_pure ⟨hb, hs⟩
 
+/-- After `preW`, `W`'s channel holds a 32-byte state and π2's reads, at most 120 bytes pending. -/
+theorem PreW.chanOk {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F) {x : B1}
+    (hx : PreW x) : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
+  ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
+
 /-- **Before `W`'s commitment**, at most `2^31 + Q + 2^34 + 1` calls. -/
 theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F)
     (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
-    CostE (preW d program adversary) (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0)) := by
+    CostE (preW d program adversary) (commitMax + commitMax + (Q + (2 ^ 34 + 0)) +
+        (LeanPcs.VCalls.blocks 124 + 0)) := by
   unfold preW
   exact costE_bind_always (pre0_cost hp d hd hdd program hQ) (alwaysOk_pre0 d program adversary) fun b hb ↦
     costE_bind (costE_lift (seed_cost hb)) fun _ ↦ costE_pure _ _
@@ -179,10 +185,10 @@ theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d
 abbrev midWCalls : ℕ := (LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
   (commitMax + (tailCalls + (2 ^ 6 + (commitMax + 0))))
 
-theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : B1) (hx : PreW x) (c : LeanPcs.Commitment) :
+theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : B1) (hx : PreW x)
+    (c : LeanPcs.Commitment) :
     (midW d x c).run.QueryCostAtMost Rpm.permutationCallCost midWCalls := by
-  have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
-    ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
+  have hok := PreW.chanOk hd hdd hx
   have hfold : (instOf d x.1).spec.fold = F := hd.fold d hdd x.1.setup.pi1
   have hrow : (instOf d x.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd x.1.setup.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hx.1).1
@@ -196,7 +202,8 @@ theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : 
   exact costE_bind (costE_someOr (commitS_cost (hd.facts d hdd x.1.setup) _) _) fun _ ↦ costE_pure _ 0
 
 /-- **`W`'s opening is refused** with probability at most leanPCS's completeness bound. -/
-theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
+theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
+    (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .wProve) ≤
       LeanPcs.completenessBound (Q + 2 ^ 35) := by
@@ -294,15 +301,15 @@ theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instO
 abbrev preSCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
   (commitMax + (tailCalls + (2 ^ 6 + 0))))
 
-theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
+theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
+    (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preS d program adversary)
       (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls) := by
   unfold preS
   refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
-  have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
-    ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
+  have hok := PreW.chanOk hd hdd hx
   have hfold : (instOf d x.1).spec.fold = F := hd.fold d hdd x.1.setup.pi1
   have hrow : (instOf d x.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd x.1.setup.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hx.1).1
@@ -320,7 +327,8 @@ theorem midS_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : 
   exact costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.setup) _ _) _) fun _ ↦ costE_pure _ 0
 
 /-- **The setup's opening is refused** with probability at most leanPCS's completeness bound. -/
-theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
+theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
+    (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .sProve) ≤
       LeanPcs.completenessBound (Q + 2 ^ 35) := by
@@ -415,8 +423,7 @@ theorem alwaysOk_preQ {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (preQ d program adversary) (PreQ d) := by
   unfold preQ
   refine alwaysOk_bind (alwaysOk_preW d program adversary) fun x hx ↦ ?_
-  have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
-    ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
+  have hok := PreW.chanOk hd hdd hx
   refine alwaysOk_bind (alwaysOk_someOr _ _ (PcsUse.Chain.always_true _ |>.mono fun _ _ _ _ ↦ trivial))
     fun wCom _ ↦ ?_
   exact alwaysOk_bind (alwaysOk_someOr _ _ (midWQ_cost wCom.commitment 120 _ hok).2) fun _ hr1 ↦
@@ -439,15 +446,15 @@ abbrev preQCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) 
 abbrev midQCalls : ℕ := tailCalls +
   (2 ^ 6 + (commitMax + (openMax + (openMax + 0))))
 
-theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
+theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
+    (program : Spec.KeccakVm.Program)
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preQ d program adversary)
       (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls) := by
   unfold preQ
   refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
-  have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
-    ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
+  have hok := PreW.chanOk hd hdd hx
   refine costE_bind (costE_someOr (commitW_cost (hd.facts d hdd x.1.setup) _) _) fun wCom ↦ ?_
   exact costE_bind (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _) fun _ ↦ costE_pure _ 0
 
@@ -464,7 +471,8 @@ theorem midQ_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : 
   exact costE_bind (costE_someOr (proveS_cost (hd.facts d hdd y.1.setup) _ _) _) fun _ ↦ costE_pure _ 0
 
 /-- **`Q`'s opening is refused** with probability at most leanPCS's completeness bound. -/
-theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
+theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
+    (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .qProve) ≤
       LeanPcs.completenessBound (Q + 2 ^ 35) := by

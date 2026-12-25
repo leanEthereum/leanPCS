@@ -16,10 +16,10 @@ Reads the vectors `crates/leanvm/rec/tests/lean_pi2_prover.rs` writes (`Test/Pi2
   leanPCS's prover (its root against the Rust's), the IV; then `Spec.Pi2.proveWitnessWith` at Keccak-f[1600] on the
   vector's witness and public reads: the stream, π2's claims and their openings, byte for byte;
 * **a real proof** (`lean_pi2_prover_real`: `keccak8_rec4` in D8t's rows, or S32's with the block fold): the deployed
-  instance at 8 signatures (`Spec.Pi2.bench8Instance`), its plan (`Spec.Pi2.planAt`): the plan's circuit is the instance's, the witness from π1's
-  public input and stream (`Plan.words`, `Plan.witness`) and `W`'s words against the Rust's fingerprints, the public
-  reads byte for byte; then the stream (`Spec.Pi2.streamWith`) byte for byte (its roots bind `W`'s and `Q`'s words);
-  with `--open`, π2's claims and openings too (`Spec.Pi2.proveWitnessWith`).
+  instance at 8 signatures (`Spec.Pi2.bench8Instance`), its plan (`Spec.Pi2.planAt`): the plan's circuit is the
+  instance's, the witness from π1's public input and stream (`Plan.words`, `Plan.witness`) and `W`'s words against the
+  Rust's fingerprints, the public reads byte for byte; then the stream (`Spec.Pi2.streamWith`) byte for byte (its roots
+  bind `W`'s and `Q`'s words); with `--open`, π2's claims and openings too (`Spec.Pi2.proveWitnessWith`).
 
 `lake exe pi2-prover-diff [--open] Test/Pi2ProverVectors/*.txt`
 -/
@@ -162,8 +162,10 @@ def runExample (ok : IO.Ref Bool) (fs : List (String × String)) : IO Unit := do
     match Id.run (proveWitnessWith keccakPerm inst (unhex (get "CLAIM")) reads w) with
     | none => check ok "a proof" false
     | some proof =>
-      check ok s!"the stream ({proof.transcript.length} bytes), byte-equal (first difference at {firstDiff proof.transcript (unhex (get "STREAM"))})"
-        (proof.transcript == unhex (get "STREAM"))
+      let want := unhex (get "STREAM")
+      let d := firstDiff proof.transcript want
+      check ok s!"the stream ({proof.transcript.length} bytes), byte-equal (first difference at {d})"
+        (proof.transcript == want)
       compareOpenings ok proof.openings (openingsOf fs)
 
 def runReal (ok : IO.Ref Bool) (opening : Bool) (fs : List (String × String)) : IO Unit := do
@@ -193,16 +195,19 @@ def runReal (ok : IO.Ref Bool) (opening : Bool) (fs : List (String × String)) :
     match Id.run (proveWitnessWith keccakPerm inst claim reads w) with
     | none => check ok "a proof" false
     | some proof =>
-      check ok s!"the stream ({proof.transcript.length} bytes), byte-equal (first difference at {firstDiff proof.transcript (unhex (get "STREAM"))})"
-        (proof.transcript == unhex (get "STREAM"))
+      let want := unhex (get "STREAM")
+      let d := firstDiff proof.transcript want
+      check ok s!"the stream ({proof.transcript.length} bytes), byte-equal (first difference at {d})"
+        (proof.transcript == want)
       compareOpenings ok proof.openings (openingsOf fs)
   else
     match Id.run (streamWith keccakPerm inst claim reads w) with
     | none => check ok "a stream" false
     | some (stream, _, qCom) =>
       check ok "Q's words" (fingerprint qCom.words.toArray (stackVars c.logN).2.1 == (hexNat (get "QWORDS")).toUInt64)
-      check ok s!"the stream ({stream.length} bytes), byte-equal (first difference at {firstDiff stream (unhex (get "STREAM"))})"
-        (stream == unhex (get "STREAM"))
+      let want := unhex (get "STREAM")
+      check ok s!"the stream ({stream.length} bytes), byte-equal (first difference at {firstDiff stream want})"
+        (stream == want)
   let _ ← lap t0
 
 public def main (args : List String) : IO UInt32 := do

@@ -234,12 +234,14 @@ theorem spec_iota {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc :
   refine ⟨fun i hi z hz => ?_, fun hl i hi z hz => ?_⟩
   · rw [get_eq i hi z hz]
     by_cases h0 : i = 0
-    · subst h0; simp only [ite_true]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]; exact (hls z (by omega)).2
+    · subst h0; simp only [ite_true]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]; exact (hls z (by omega)).2
     · simp only [h0, ite_false]
       exact ((hs i hi z hz).of_ext hg1.ext).congr fun v _ => by simp [KeccakBits.iota, h0]
   · rw [get_eq i hi z hz]
     by_cases h0 : i = 0
-    · subst h0; simp only [ite_true]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
+    · subst h0; simp only [ite_true]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
       exact (hls z (by omega)).1 (hl 0 (by omega) z hz)
     · simp only [h0, ite_false]; exact hl i hi z hz
 

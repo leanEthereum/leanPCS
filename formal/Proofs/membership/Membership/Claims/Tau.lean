@@ -92,7 +92,8 @@ theorem tau_system : ∀ j < 23, 1 ≤ j →
 /-- There are `11` pinned points, one a public row (`publicRows`). -/
 theorem pinPoints_length : pinPoints.length = 11 := by simp [pinPoints, publicRows, publicWords]
 
-/-- The copy slot.s shifted offset `γ + 1 = gamma1 (2^23)`, in `E` (the claims, completeness and the contract read it). -/
+/-- The copy slot.s shifted offset `γ + 1 = gamma1 (2^23)`, in `E` (the claims, completeness and the contract read
+it). -/
 def gammaE : E := ofK (gamma1 (2 ^ 23))
 
 end Membership.Claims

@@ -234,7 +234,8 @@ theorem neverNeeds {F : Fold} (hd : Deployed F) : NeverNeeds F := by
   refine le_antisymm ((PcsUse.Pr_run_le_of_always (P := fun o ↦ ¬ NeverEv d program o) (q := fun _ ↦ False)
     (always_map ?_)
     fun o h hn ↦ h hn).trans (le_of_eq (PcsUse.Pr_run_false _))) (PcsUse.Pr_run_nonneg _ _)
-  exact alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_pre0 hd hdd program adversary) fun b ↦ always_after0 hd hdd program b
+  exact alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_pre0 hd hdd program adversary) fun b ↦
+      always_after0 hd hdd program b
 
 end Recursion.Complete
 

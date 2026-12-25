@@ -279,7 +279,8 @@ theorem mem_joins_iff (rows : Array Spec.Membership.Row) (n a c : ℕ) :
     · refine ⟨by omega, ?_⟩
       rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 1) / 4 = r by omega, h]
     · refine ⟨by omega, ?_⟩
-      rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 2) / 4 = r by omega, h]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+          show (4 * r + 2) / 4 = r by omega, h]
   · rintro ⟨hc, h⟩
     by_cases h3 : c % 4 = 3
     · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)] at h

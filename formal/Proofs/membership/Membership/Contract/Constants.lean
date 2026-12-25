@@ -7,8 +7,9 @@ public import Base.Field.KernelMul
 /-!
 # The program's constants are the statement's
 
-The constants `Program.lean` writes out are the statement's (`Spec.Membership`), by evaluation in the kernel (`τ = rows_vanishing(23)` in `Tau.lean`):
-the pins' points and weights, `γ + 1`, `Y³`, the limb coordinates and their scale.
+The constants `Program.lean` writes out are the statement's (`Spec.Membership`), by evaluation in the kernel
+(`τ = rows_vanishing(23)` in `Tau.lean`): the pins' points and weights, `γ + 1`, `Y³`, the limb coordinates and their
+scale.
 -/
 
 @[expose] public section

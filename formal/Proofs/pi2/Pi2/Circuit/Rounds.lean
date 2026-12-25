@@ -142,7 +142,8 @@ theorem roundRel_state {L : ℕ} {A C D : ℕ → ℕ → ℕ → K} (h : RoundR
           omega
     rw [h.chi j (by omega) x hx y hy hy' z hz, roundsFrom_succ (by omega), round_words _ _ hx hy hz]
     simp only [chiOut]
-    rw [hT x hx y hy, hT ((x + 2) % 5) (Nat.mod_lt _ (by decide)) y hy, hT ((x + 1) % 5) (Nat.mod_lt _ (by decide)) y hy,
+    rw [hT x hx y hy, hT ((x + 2) % 5) (Nat.mod_lt _ (by decide)) y hy,
+        hT ((x + 1) % 5) (Nat.mod_lt _ (by decide)) y hy,
       Nat.zero_add]
     rfl
 

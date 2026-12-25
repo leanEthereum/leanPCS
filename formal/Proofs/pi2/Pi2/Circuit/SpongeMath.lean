@@ -113,7 +113,8 @@ theorem lane_ofFn (f : Fin 25 → UInt64) {i : Nat} (hi : i < 25) : Keccak.lane 
 
 /-- **A block's input, bit by bit**: the state's bit, XOR the block's in the rate. -/
 theorem sbit_absorbInput (s : KeccakState) (block : Spec.Bytes) {l z : Nat} (hl : l < 25) (hz : z < 64) :
-    sbit (absorbInput s block) (64 * l + z) = (sbit s (64 * l + z) ^^ (decide (l < 17) && msgBit block (64 * l + z))) := by
+    sbit (absorbInput s block) (64 * l + z) =
+        (sbit s (64 * l + z) ^^ (decide (l < 17) && msgBit block (64 * l + z))) := by
   rw [sbit_lane _ _ hz, sbit_lane _ _ hz]
   unfold absorbInput
   rw [lane_ofFn _ hl]

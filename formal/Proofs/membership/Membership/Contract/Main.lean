@@ -151,12 +151,14 @@ words the commitment's bytes. -/
 theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp : c.point = pts.map .node)
     (hv : c.value = .node v) (hw : ∀ i ∈ v :: pts, isWord nodesL i = true) (on : LeanPcs.Commitment)
     (hroot : wordBytes (wordValue d (vals Data.graph d) c.rootHead) ++
-      wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) ||| wordValue d (vals Data.graph d) c.ood) = on.bytes)
+      wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) |||
+          wordValue d (vals Data.graph d) c.ood) = on.bytes)
     (cl : Spec.Membership.Claim) (hcp : pts.map (V d) = cl.point) (hcv : V d v = cl.value) :
     claimBytes d (vals Data.graph d) c = cl.bytes on := by
   obtain ⟨clp, clv⟩ := cl
   subst hcp hcv
-  have hpts : ((pts.map Word.node) ++ [Word.node v]).flatMap (fun x ↦ (wordBytes (wordValue d (vals Data.graph d) x)).drop 8) =
+  have hpts : ((pts.map Word.node) ++ [Word.node v]).flatMap
+      (fun x ↦ (wordBytes (wordValue d (vals Data.graph d) x)).drop 8) =
       (pts.map (V d)).flatMap elementBytes ++ elementBytes (V d v) := by
     rw [List.flatMap_append, List.flatMap_map, List.flatMap_map]
     simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
@@ -164,7 +166,8 @@ theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp
     congr 1
     exact List.flatMap_congr fun i hi ↦ drop_wordBytes (hw i (List.mem_cons_of_mem _ hi))
   have hroot' : ∀ rest, wordBytes (wordValue d (vals Data.graph d) c.rootHead) ++
-      (wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) ||| wordValue d (vals Data.graph d) c.ood) ++ rest) =
+      (wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) |||
+          wordValue d (vals Data.graph d) c.ood) ++ rest) =
         on.bytes ++ rest := fun rest ↦ by rw [← List.append_assoc, hroot]
   simp only [claimBytes, Spec.Membership.Claim.bytes, LeanPcs.claimBytes, hp, hv, List.length_map]
   simp only [List.append_assoc]
@@ -227,7 +230,8 @@ theorem reduceIds_some : ∃ o, reduceIds = some o ∧ outClaims o = Data.graph.
 theorem root_words {d : Bytes} (hlen : d.length = 346) {o : Nat} (ho : o + 64 ≤ 346) {k : Nat} (x : E)
     (hk : W d k = ofE x) :
     wordBytes (wordValue d (vals Data.graph d) (.calldata o)) ++
-      wordBytes ((wordValue d (vals Data.graph d) (.calldata (o + 32)) >>> 192 <<< 192) ||| wordValue d (vals Data.graph d) (.node k)) =
+      wordBytes ((wordValue d (vals Data.graph d) (.calldata (o + 32)) >>> 192 <<< 192) |||
+          wordValue d (vals Data.graph d) (.node k)) =
         (⟨LeanPcs.digestOfBytes ((d.drop o).take 40), x⟩ : LeanPcs.Commitment).bytes := by
   simp only [wordValue, LeanPcs.Commitment.bytes]
   rw [← W_def, hk, wordBytes_beNat (length_bytesAt _ _ _),

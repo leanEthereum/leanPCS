@@ -6,10 +6,10 @@ import Base.Facts
 /-!
 # π2's pushes at the row's cells
 
-`crates/leanvm/rec/src/pi2/verifier.rs`: the pushes' fraction `A / B` at the row's cells `v` (`pushesAtCells`, `reduce`'s
-accumulation over the groups with `at_t`'s group fractions), the sum plan's atoms (`planAtoms`, `SumPlan::new`'s
-cells, products and pair sums) and the plan's exactness on the diagonal (`PlanDiag`, proved of the verifier's view in
-`Pi2.Piop.SumPlan`).
+`crates/leanvm/rec/src/pi2/verifier.rs`: the pushes' fraction `A / B` at the row's cells `v` (`pushesAtCells`,
+`reduce`'s accumulation over the groups with `at_t`'s group fractions), the sum plan's atoms (`planAtoms`,
+`SumPlan::new`'s cells, products and pair sums) and the plan's exactness on the diagonal (`PlanDiag`, proved of the
+verifier's view in `Pi2.Piop.SumPlan`).
 -/
 
 @[expose] public section

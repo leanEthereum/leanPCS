@@ -306,8 +306,10 @@ theorem relation_of_sat (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : G
     rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).1, hb]
   · refine list_eq_of_bits (ChiCircuit.path_length _ _ (PcsCircuit.H_length _) _) hr fun p hp32 t ht => ?_
     have hb := byte_bit hy hr hg hc hp (4 + p / 8) (8 * (7 - p % 8) + t) (by omega) (by omega)
-    rw [ite_eq_right (by omega), ite_eq_right (by omega), show 8 * (8 * ((4 + p / 8) % 4) + 7 - (8 * (7 - p % 8) + t) / 8) +
-      (8 * (7 - p % 8) + t) % 8 = 8 * p + t by omega, show 8 * ((4 + p / 8) % 4) + (7 - (8 * (7 - p % 8) + t) / 8) = p by
+    rw [ite_eq_right (by omega), ite_eq_right (by omega), show 8 *
+        (8 * ((4 + p / 8) % 4) + 7 - (8 * (7 - p % 8) + t) / 8) +
+      (8 * (7 - p % 8) + t) % 8 = 8 * p +
+          t by omega, show 8 * ((4 + p / 8) % 4) + (7 - (8 * (7 - p % 8) + t) / 8) = p by
       omega, show (8 * (7 - p % 8) + t) % 8 = t by omega] at hb
     rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).2, hb]
 

@@ -140,7 +140,8 @@ theorem proveWitnessWith_bind {β : Type} (inst : Instance) (claim reads : Bytes
         match ← ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed reads)).run with
         | none => k none
         | some ((alpha, gamma), c1) =>
-          match ← LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit) (qWordsOf inst w alpha gamma) with
+          match ← LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit)
+              (qWordsOf inst w alpha gamma) with
           | none => k none
           | some qCom =>
             match ← ((tailQ Rpm.queryPermutation inst w claim reads alpha gamma qCom.commitment).run c1).run with

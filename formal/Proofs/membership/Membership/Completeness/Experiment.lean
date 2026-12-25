@@ -154,7 +154,8 @@ theorem statement_of_piopInput {data input : Bytes} (h : Frame.piopInput data = 
 /-- **The challenges the traced check drew** are the PIOP contract's. -/
 theorem check_fst (g : KeccakState → KeccakState) (index : LeanPcs.Commitment) (att : Security.Frame.Attempt)
     {input : Bytes} (h : Frame.piopInput att.data = some input) :
-    (Id.run (checkTWith (m := Id) g index att)).1 = Id.run (Membership.Soundness.chalsWith (m := Id) g index input) := by
+    (Id.run (checkTWith (m := Id) g index att)).1 =
+        Id.run (Membership.Soundness.chalsWith (m := Id) g index input) := by
   obtain ⟨statement, hs⟩ := statement_of_piopInput h
   unfold checkTWith
   rw [h, hs]

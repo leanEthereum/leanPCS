@@ -63,7 +63,8 @@ theorem poly_eval_congr (p : Layout.Poly) {f g : Nat → K} (h : ∀ r ∈ p.rea
       p.quadratic.map (fun (x : Nat × Nat × K) ↦ x.2.2 * (g x.1 * g x.2.1)) := by
     apply List.map_congr_left
     intro x hx
-    have hm : x.1 ∈ p.quadratic.flatMap (fun (a, b, _) ↦ [a, b]) ∧ x.2.1 ∈ p.quadratic.flatMap (fun (a, b, _) ↦ [a, b]) :=
+    have hm : x.1 ∈ p.quadratic.flatMap (fun (a, b, _) ↦ [a, b]) ∧
+        x.2.1 ∈ p.quadratic.flatMap (fun (a, b, _) ↦ [a, b]) :=
       ⟨List.mem_flatMap.mpr ⟨x, hx, by simp⟩, List.mem_flatMap.mpr ⟨x, hx, by simp⟩⟩
     rw [h x.1 (List.mem_append_right _ hm.1), h x.2.1 (List.mem_append_right _ hm.2)]
   rw [hl, hq]

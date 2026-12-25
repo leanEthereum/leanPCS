@@ -352,7 +352,8 @@ variable (h : CantorOK) {m r s fr k : Nat} (hp : PairShape m r s fr k)
 include h hp
 
 /-- The pair's positions as points: `ω_(pairPos y) = ω_base + ω_(y 2^r)`. -/
-theorem omega_pairPos {y : Nat} (hy : y < 2 ^ s) : omega (pairPos r fr k y) = omega (pairBase r fr k) + omega (y * 2 ^ r) := by
+theorem omega_pairPos {y : Nat} (hy : y < 2 ^ s) : omega (pairPos r fr k y) = omega (pairBase r fr k) +
+    omega (y * 2 ^ r) := by
   rw [hp.pairPos_eq hy, omega_xor h]
 
 /-- `Π_(j ∈ p) (x + ω_j) = Z_(U_s)(x + ω_base)`. -/

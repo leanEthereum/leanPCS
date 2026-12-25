@@ -94,7 +94,8 @@ theorem valuesOf_get (g : Graph) (nodes : Array Node) (iv pub stream : Spec.Byte
 
 /-- `Graph.runWith`'s values are `valuesOf` (at Keccak-f[1600]). -/
 theorem runWith_values (g : Graph) (iv pub stream : Spec.Bytes) :
-    (g.nodes.foldlM (m := Id) (fun values n ↦ do pure (values.push (← n.evalWith Spec.keccakPerm g iv pub stream values)))
+    (g.nodes.foldlM (m := Id) (fun values n ↦
+        do pure (values.push (← n.evalWith Spec.keccakPerm g iv pub stream values)))
       #[]) = valuesOf g g.nodes iv pub stream := by
   rw [valuesOf, Array.foldl_eq_foldlM]
   rfl

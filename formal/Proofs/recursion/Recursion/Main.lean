@@ -31,7 +31,8 @@ open Security.Recursion
 
 /-- **The recursion's knowledge soundness as an explicit reduction**, from π2's algebra and the games' bounds. -/
 theorem knowledgeSoundness_of {fold : Spec.Pi2.Fold} {cells : StreamCells} {bad : Pi2.Sound.BadSets}
-    (alg : Pi2.Sound.Algebra fold cells bad) (needs : Pi2.Sound.Needs fold bad) (pi1Extractor : Security.Pi1.Extractor) :
+    (alg : Pi2.Sound.Algebra fold cells bad) (needs : Pi2.Sound.Needs fold bad)
+    (pi1Extractor : Security.Pi1.Extractor) :
     KnowledgeSoundnessReduction fold pi1Extractor LeanPcs.pcsExtractor cells :=
   Reduce.knowledgeSoundnessReduction_of cells LeanPcs.pcsExtractor pi1Extractor fold (Pi2.Sound.pi2Sound_of alg needs)
 

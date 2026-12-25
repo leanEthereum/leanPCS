@@ -180,7 +180,8 @@ def coreOf : Spec.Pi2.Fold → VerifierSpec → List E → List (List Bytes × E
   | .values => coreValues
   | .block => coreBlock
 
-/-- **The stream's length** a fold's verifier reads whole: `464` bytes with the fold values, `728` with the block fold. -/
+/-- **The stream's length** a fold's verifier reads whole: `464` bytes with the fold values, `728` with the block
+fold. -/
 def streamLen (fold : Spec.Pi2.Fold) : Nat := ((blocksOf fold).map List.sum).sum + (tailOf fold).sum
 
 /-- **The verifier read off the chain's states**: the reduction, where the stream has the fold's length. -/

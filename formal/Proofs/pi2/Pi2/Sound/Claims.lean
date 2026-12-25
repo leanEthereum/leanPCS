@@ -12,8 +12,8 @@ public import LeanVM.Pcs.Sound.PcsExtractor
 
 π2's contract encodes its claims (`Spec.Pi2.claimBytesOf`) as leanPCS's claim bytes (`LeanPcs.claimBytes`) on the
 commitment of the root's `40` bytes (`claimBytesOf_eq`); the claims π2's verifier returns have the points of their
-stacks' variables (`valuesReduced_lengths`, `blockTail_lengths`), so a declared claim extracted by leanPCS's extractor holds of
-words of its stack (`extracted_of`).
+stacks' variables (`valuesReduced_lengths`, `blockTail_lengths`), so a declared claim extracted by leanPCS's extractor
+holds of words of its stack (`extracted_of`).
 -/
 
 @[expose] public section

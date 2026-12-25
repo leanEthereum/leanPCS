@@ -68,4 +68,5 @@ theorem card_t_le (S : Shape c) {σP H A G : E[X]} (hσ : σP.natDegree < 2 ^ c.
       ≠ 0) :
     (Finset.univ.filter fun t ↦ (iPoly (QuotientSecurity.digitPoly c.logN) σP wP
       (pushPoly c wP (gammasOf (VerifierSpec.of c) γ)) H A G α cα).eval t = 0).card ≤ 4 * 2 ^ c.logN + 1 :=
-  by convert card_iPoly_eval_eq_zero_le (vanishing_omega S) hσ hw (natDegree_pushPoly_le c S.shaped hw _) hh ha hg α cα hne
+  by convert card_iPoly_eval_eq_zero_le (vanishing_omega S) hσ hw (natDegree_pushPoly_le c S.shaped hw _)
+      hh ha hg α cα hne

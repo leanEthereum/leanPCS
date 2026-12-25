@@ -118,7 +118,8 @@ is nonzero (`u₀(0) = W(t) ≠ 0` off the roots of `W`, `lineCell0_eval_zero`) 
 theorem lineCell_ne_zero_of_not_mem {c : Circuit} (hrm : c.logRow ≤ c.logN) (h16 : minLogStack ≤ c.logN)
     (h24 : c.logN ≤ 24) (hr : 1 ≤ c.logRow) (w : Array K) (hw0 : wPoly c.logN w ≠ 0) (head : Head) (μ : E)
     (ht : head.t ∉ tBadBlock c w head.alpha) (hx : μ ∉ xBadBlock c w head.alpha head.gamma head.t) :
-    μ ≠ 1 ∧ (lineCellPoly (VerifierSpec.of c) head (at! (foldValues (foldInputsOf c w head.t)).toArray) 0).eval μ ≠ 0 := by
+    μ ≠ 1 ∧
+        (lineCellPoly (VerifierSpec.of c) head (at! (foldValues (foldInputsOf c w head.t)).toArray) 0).eval μ ≠ 0 := by
   have hW : (wPoly c.logN w).eval head.t ≠ 0 := fun h0 ↦ ht (mem_union_right _ (by
     simp only [h24, ↓reduceIte]
     exact Multiset.mem_toFinset.mpr ((mem_roots hw0).mpr h0)))
@@ -275,7 +276,8 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
   have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
     show max _ _ = _; unfold minLogStack; omega
   refine ⟨ewr.trans (List.take_append_drop _ _), ewo.trans (Pi1.Complete.scalarOfBytes_scalarBytes _),
-    eqr.trans (List.take_append_drop _ _), eqo.trans (Pi1.Complete.scalarOfBytes_scalarBytes _), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    eqr.trans (List.take_append_drop _ _), eqo.trans (Pi1.Complete.scalarOfBytes_scalarBytes _), ?_, ?_,
+        ?_, ?_, ?_, ?_, ?_⟩
   · rw [ehs]; exact slices_flatten reads hreads
   · rw [witnessShape_n h16]; exact hlw
   · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]

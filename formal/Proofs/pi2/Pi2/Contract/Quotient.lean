@@ -193,7 +193,8 @@ theorem Sim.quotientClaim {w : Array Nat} {we : Array E} (hw : C.IsA w we) {alph
     (hd : C.Is den denE) (hc : C.Is cDen cDenE) {num1 : Nat → Nat → Nat → Nat → Option Nat}
     {num1E : E → E → E → E → E} (hn : C.NumIs num1 num1E) :
     C.Sim (quotientClaimR C.ix w alpha t sigmaT den cDen num1)
-      (Spec.Pi2.quotientClaim (m := Id) we alphaE tE sigmaTE denE cDenE num1E) fun r e ↦ C.IsL r.1 e.1 ∧ C.Is r.2 e.2 := by
+      (Spec.Pi2.quotientClaim (m := Id) we alphaE tE sigmaTE denE cDenE num1E) fun r e ↦ C.IsL r.1 e.1 ∧
+          C.Is r.2 e.2 := by
   refine Sim.congr_right C (fun c ↦ by rw [quotientClaim_eq]) ?_
   unfold quotientClaimR
   refine Sim.liftL C (C.quotientPreR_is hw ha ht hs hd hc hn)

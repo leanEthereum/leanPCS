@@ -12,9 +12,10 @@ import Base.Facts
 # The structured terminal is the walked terminal
 
 **`structuredTerminal_eq_walked`**: under the Rust's assertions (`row_low` of at most 6, a skip point whenever the skip
-has bits, `chi_in` and `chi_in'` of 11, `s` of 64), `Terminal.structuredTerminal` (`keccak_flock.rs::structured_terminal`)
-equals `Terminal.walkedTerminal` (`walked_terminal_with::<_, KeccakWalked>` on the specification's walk), hence
-(`walkedTerminal_eq_bilinear`) the bilinear form of the block's matrices plus the `C = I` claim and the pin.
+has bits, `chi_in` and `chi_in'` of 11, `s` of 64), `Terminal.structuredTerminal`
+(`keccak_flock.rs::structured_terminal`) equals `Terminal.walkedTerminal` (`walked_terminal_with::<_, KeccakWalked>` on
+the specification's walk), hence (`walkedTerminal_eq_bilinear`) the bilinear form of the block's matrices plus the
+`C = I` claim and the pin.
 
 The inputs: the packing weights split at `p = max(k, 3)` are `rowLowWeights` (`packingAt_eq`: the tensor product of
 the skip's Lagrange weights and the eq table of `row_low`, the eq table of a concatenation the tensor product of the

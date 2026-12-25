@@ -161,7 +161,8 @@ theorem builder_row (r : ℕ) (h1 : 11 ≤ r) (h2 : r < qr.2.rows.size) :
 
 /-- **A wire of `y` or of the root**: zero, one, or a built row from `11` on. -/
 theorem wire_cases (k : ℕ) (hk : k < 256) :
-    (∀ s ∈ [qr.1.1.getD k .zero, qr.1.2.getD k .zero], s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' < qr.2.rows.size) := by
+    (∀ s ∈ [qr.1.1.getD k .zero, qr.1.2.getD k .zero], s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' <
+        qr.2.rows.size) := by
   intro s hs
   simp only [List.mem_cons, List.mem_nil_iff, or_false] at hs
   have hv := builder_facts.2.2.2.1 k hk

@@ -296,7 +296,8 @@ theorem setup_cost (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F) 
 
 /-- **Before π2's prover**, at most `2^31 + Q + 2^34` calls. -/
 theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (hd : Deployed F)
-    (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program) {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
+    (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
+    {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (pre0 d program adversary) (commitMax + commitMax + (Q + (2 ^ 34 + 0))) := by
   unfold pre0

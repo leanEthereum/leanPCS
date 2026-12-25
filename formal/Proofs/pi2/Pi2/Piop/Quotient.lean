@@ -17,10 +17,10 @@ nonzero) gives the claim's point `(u, z₀, z₁, y₀, y₁)` and value (`quoti
 `Q`'s slots are `H` at `(0, 0)`, `q`'s digits `A₀`, `A₁` at `(1, 0)`, `(0, 1)` and `G` at `(1, 1)` (`docs/recursion.md`
 §6); the claim's value read through the slots at `(z₀, z₁)` (`SlotsValue`: `scale · (t/w_m) · ((1 + z₀)(1 + z₁) H +
 z₀ (1 + z₁) A₀ + (1 + z₀) z₁ A₁ + z₀ z₁ G)`, the table's reading of the point, which the soundness proof gets from
-`Q`'s layout) **is the claim on `Q` of the layout lemma** (`qClaim_of_value`): `QClaim` with `A = A₀ + w_m A₁`, given the
-public side `c(α) = C_n / C_d` and the pushes `p(t) = v_0 + w_m A/B`, the identity's numerator `num₁` being
-`w_m c_h C_n B + t C_d (B v_0 (α + σ(t)) + B v_0 (α + t) + w_m A (α + t))` (D8t's; the block fold's `w_m c_h C_n B + Θ` is
-the same once `Θ = X v_0 + Y A`).
+`Q`'s layout) **is the claim on `Q` of the layout lemma** (`qClaim_of_value`): `QClaim` with `A = A₀ + w_m A₁`, given
+the public side `c(α) = C_n / C_d` and the pushes `p(t) = v_0 + w_m A/B`, the identity's numerator `num₁` being
+`w_m c_h C_n B + t C_d (B v_0 (α + σ(t)) + B v_0 (α + t) + w_m A (α + t))` (D8t's; the block fold's `w_m c_h C_n B + Θ`
+is the same once `Θ = X v_0 + Y A`).
 -/
 
 @[expose] public section

@@ -78,7 +78,8 @@ theorem packBytes_val (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {bits
 
 theorem byteOf_aux (f : Nat → Bool) (m : Nat) :
     (List.range m).foldl (fun acc j ↦ acc + if f j then 2 ^ j else 0) 0 < 2 ^ m ∧
-      ∀ t, ((List.range m).foldl (fun acc j ↦ acc + if f j then 2 ^ j else 0) 0).testBit t = (decide (t < m) && f t) := by
+      ∀ t, ((List.range m).foldl (fun acc j ↦ acc + if f j then 2 ^ j else 0) 0).testBit t =
+          (decide (t < m) && f t) := by
   induction m with
   | zero => simp
   | succ m ih =>

@@ -91,7 +91,8 @@ theorem h40Inputs_statement {inst : Spec.Pi2.Instance} {reduced : Spec.Pi2.Reduc
 
 /-- **A claim collision**: two claim lists with one list of hashes, different, whose places are among the pairs
 `h40Inputs` compares (a declared claim against π1's hashed claim or π2's own claim at its place), give a collision. -/
-theorem h40Inputs_of_map_eq {inst : Spec.Pi2.Instance} {reduced : Spec.Pi2.Reduced} {declared pi1Claims L M : List Bytes}
+theorem h40Inputs_of_map_eq {inst : Spec.Pi2.Instance} {reduced : Spec.Pi2.Reduced}
+    {declared pi1Claims L M : List Bytes}
     (hLM : L.map Spec.Frame.claimHash = M.map Spec.Frame.claimHash) (hne : L ≠ M)
     (hsub : ∀ p ∈ L.zip M, p ∈ (declared.take (declared.length - (inst.claims reduced).length)).zip
         (pi1Claims.take reduced.hashes.length) ++

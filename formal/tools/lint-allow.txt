@@ -26,3 +26,37 @@ Proofs/pi1/Pi1/Ids/EvalTables.lean	import all	the kernel evaluates the column na
 Proofs/pi1/Pi1/Sound/Code/ValuesCount.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
 Proofs/pi1/Pi1/Sound/Link/Shapes.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
 Proofs/pi2/Pi2/Piop/Tail.lean	import all	`StateT.failure` is not exposed: its unfolding gives `failure_bind`
+#
+# Lines over 120 columns: generated data, written by the tool its header names.
+Proofs/all/Test/Chacha/Data.lean	long lines	generated (`lean_chacha_vectors.rs`): the vectors' hex strings
+Proofs/all/Test/EipVectors/Data.lean	long lines	generated (`lean_eip_vectors.rs`): the vectors' hex strings
+Proofs/all/Test/Pi2Dropped.lean	long lines	generated (`lean_statement_keccak.rs`): the shape's data
+Proofs/pi2/Pi2/Contract/Data/D8tSpec.lean	long lines	generated (`pi2-contract-check print d8t`): the verifier view
+Proofs/pi2/Pi2/Contract/Data/S32Spec.lean	long lines	generated (`pi2-contract-check print s32`): the verifier view
+Spec/Membership/Data/Circuit.lean	long lines	generated: the circuit's data
+Spec/Membership/Data/Graph.lean	long lines	generated: the contract's graph
+Spec/Membership/Data/Index.lean	long lines	generated: the index's data
+Spec/Pi1/Data/Graph.lean	long lines	generated: π1's recorded graph
+Spec/Pi1/Data/Graph8.lean	long lines	generated: π1's recorded graph at 8 signatures
+Spec/Pi1/Data/Shapes.lean	long lines	generated: the shapes' data
+Spec/Pi2/Data/D8tCircuit.lean	long lines	generated: D8t's circuit
+Spec/Pi2/Data/D8tGraph.lean	long lines	generated: D8t's graph
+Spec/Pi2/Data/S32Circuit.lean	long lines	generated: S32's circuit
+Spec/Pi2/Data/S32Graph.lean	long lines	generated: S32's graph
+Spec/Pi2/Data/Setup.lean	long lines	generated: the setups' data
+#
+# Lines over 120 columns, pending: files not yet wrapped (each a debt, like the options above).
+Proofs/pi1/	long lines	pending: π1's proofs are not wrapped yet
+Security/Recursion.lean	long lines	pending: not wrapped yet (the end statements)
+Spec/Evm/Graph.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Frame/Frame.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/KeccakVm/Machine.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Membership/Half.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Membership/Prover.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi1/Prover/Trace.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Cantor.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Compile.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Compile/Builder.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Compile/Keccak.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Compile/Units.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Spec/Pi2/Verifier.lean	long lines	pending: the Spec's transcriptions are not wrapped yet

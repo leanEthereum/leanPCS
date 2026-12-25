@@ -71,7 +71,7 @@ theorem pairAt_mem {C : Circuit} {q : Nat} (hq : q < C.pairs.size) : pairAt C q 
 
 theorem shapeOk_role {C : Circuit} (hS : shapeOk C = true) {p : Pair} (hp : p ∈ C.pairs.toList) :
     p.role < 2 ^ C.logRow := by
-  have := (shapeOk_spec hS).2.2.2.2.1 p hp
+  have := (shapeOk_spec hS).pairs p hp
   unfold pairShapeOk at this
   simp only [Bool.and_eq_true, decide_eq_true_eq] at this
   exact this.2
@@ -122,7 +122,7 @@ theorem block_pair (hP : pairsOk L (adapt L) = true) {j : Nat} (hf : Lay.formula
 
 /-- **`adapt L`'s shape**, from the checks. -/
 theorem shape_of (hS : shapeOk (adapt L) = true) (hK : L.kappa.all (·.2 == 0) = true) : Shape (adapt L) := by
-  obtain ⟨h16, h24, h5, -, hps, hrow, hapart, -⟩ := shapeOk_spec hS
+  obtain ⟨h16, h24, h5, -, hps, hrow, hapart, -, -, -, -⟩ := shapeOk_spec hS
   have hshape : ∀ q < (adapt L).pairs.size, Pi2.Piop.PairShape (adapt L).logN (adapt L).logRow
       (pairAt (adapt L) q).logRows (pairAt (adapt L) q).firstRow (pairAt (adapt L) q).role := by
     intro q hq
@@ -235,8 +235,10 @@ theorem pushesAt_eq (hB : blocksOk L = true) (hP : pairsOk L (adapt L) = true) (
     (hw : ∀ x < 2 ^ L.logN, wP.eval (omega x) = kE (w x)) (γ : E) {j : Nat} (hj : j < 2 ^ L.logN)
     (hnp : ¬ Lay.IsPort L j) : pushesAt (adapt L) wP γ j = kE (Lay.push L w j) := by
   have hrN : L.logWidth ≤ L.logN := by
-    have := shapeOk_spec hS
-    rw [adapt_logRow, adapt_logN] at this
+    have h16 := (shapeOk_spec hS).logN_ge
+    have h5 := (shapeOk_spec hS).logRow_le
+    rw [adapt_logRow] at h5
+    rw [adapt_logN] at h16
     omega
   cases hf : Lay.formulaAt L j with
   | forward =>

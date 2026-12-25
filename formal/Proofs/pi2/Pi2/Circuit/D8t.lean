@@ -8,10 +8,10 @@ public import Spec.Pi2.Compile.Keccak
 # D8t's Keccak-f[1600]: the rows' constraints give Keccak-f of the inputs
 
 D8t (`crates/leanvm/rec/src/circuit/keccak8.rs`, `Spec.Pi2.Compile.permute8`): rows of 8 positions, two row arrays a
-round. This file states the **formulas** (`Spec.Pi2.Compile.initD8`'s regions, evaluated: `theta_b_eval`, `theta_c_eval`,
-`chi8_eval`, `dUnit_poly_eval`) and the **wiring** the copy argument gives (every cell holds the push its value's producer makes), and
-proves `d8_keccakF`: any assignment of the cells satisfying them, on the bits of a state, has outputs `keccakF1600` of
-it, on the lanes of the last round's planes made.
+round. This file states the **formulas** (`Spec.Pi2.Compile.initD8`'s regions, evaluated: `theta_b_eval`,
+`theta_c_eval`, `chi8_eval`, `dUnit_poly_eval`) and the **wiring** the copy argument gives (every cell holds the push
+its value's producer makes), and proves `d8_keccakF`: any assignment of the cells satisfying them, on the bits of a
+state, has outputs `keccakF1600` of it, on the lanes of the last round's planes made.
 
 **Model.** Round `j < 24`. Θ row `(x, z)` (`T j x z`, cells `r < 8`): roles 0–4 hold `A_j[x + 5y, z]` (the state:
 the permutation's input for `j = 0`, round `j − 1`'s χ outputs after) and push `b = c_y + c_7`; roles 5 and 6 push

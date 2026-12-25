@@ -24,7 +24,8 @@ def placedList (table : List Layout.Formula) : List Layout.Formula :=
   (List.range 32).map fun p ↦ table.getD (inv32 p) spare
 
 /-- The state's builder at `(x, y)`: the θ row's cell, or a slice row's `χ` (`chi32`). -/
-def stateB (lin : Bool) (x y : Nat) : PolyBuilder := if lin then (PolyBuilder.mk []).linear (cell32 x y) 1 else chi32 x y
+def stateB (lin : Bool) (x y : Nat) : PolyBuilder :=
+    if lin then (PolyBuilder.mk []).linear (cell32 x y) 1 else chi32 x y
 
 /-- Role `x + 5y` of a θ (`lin`) or slice row. -/
 def laneRole (lin : Bool) (x y : Nat) : Layout.Formula :=

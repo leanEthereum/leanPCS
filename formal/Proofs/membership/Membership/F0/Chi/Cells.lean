@@ -120,13 +120,15 @@ theorem slot_x (r : ℕ) (hr : r < 2 ^ 22) :
 /-- The slot of row `r`'s `Y` cell is that of its `y` source. -/
 theorem slot_y (r : ℕ) (hr : r < 2 ^ 22) :
     slotOfCell (membershipT 22).rows (4 * r + 1) = kSlot (closedRow r).y := by
-  unfold slotOfCell; rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 1) / 4 = r by omega, rows_getD r hr]
+  unfold slotOfCell
+  rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 1) / 4 = r by omega, rows_getD r hr]
 
 /-- The slot of row `r`'s `C` cell is that of its `c` source. -/
 theorem slot_c (r : ℕ) (hr : r < 2 ^ 22) :
     slotOfCell (membershipT 22).rows (4 * r + 2) = kSlot (closedRow r).c := by
   unfold slotOfCell
-  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 2) / 4 = r by omega, rows_getD r hr]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 2) / 4 =
+      r by omega, rows_getD r hr]
 
 theorem rowBelow_lt {s : Src} (h : RowBelow (qr.2.rows.size + 504) s) : ∀ r', s = .row r' → r' < 2 ^ 22 := by
   intro r' hr
@@ -135,7 +137,8 @@ theorem rowBelow_lt {s : Src} (h : RowBelow (qr.2.rows.size + 504) s) : ∀ r', 
 /-- **A row's `V` cell holds the gate's output on what it reads**, its three sources not free. -/
 theorem out_eq {w : ℕ → E} (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (r : ℕ)
     (hr : r < 2 ^ 22) (hx : (closedRow r).x ≠ .free) (hy : (closedRow r).y ≠ .free) (hcf : (closedRow r).c ≠ .free) :
-    w (4 * r + 3) = valE w (closedRow r).y + valE w (closedRow r).c + valE w (closedRow r).x * valE w (closedRow r).c := by
+    w (4 * r + 3) = valE w (closedRow r).y + valE w (closedRow r).c + valE w (closedRow r).x *
+        valE w (closedRow r).c := by
   have hb := closedRow_reads r
   have e0 := read_cell hc hp (by omega) (slot_x r hr) hx (rowBelow_lt hb.1)
   have e1 := read_cell hc hp (by omega) (slot_y r hr) hy (rowBelow_lt hb.2.1)

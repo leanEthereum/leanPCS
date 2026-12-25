@@ -59,7 +59,8 @@ theorem restChunks_bytes (map : Array Nat) (S : Spec.Bytes) (X : Array Value) (V
 
 /-- **A claim's chunks spell `tag32 ‖ claim`**, the claim π1's graph run encodes. -/
 theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {words : List Spec.Pi1.Word}
-    (hXV : ∀ id, Spec.Pi1.Word.node id ∈ words → X[map.getD id 0]! = V[id]!) (hw : 4 ≤ words.length) {chunks : List Chunk}
+    (hXV : ∀ id, Spec.Pi1.Word.node id ∈ words → X[map.getD id 0]! = V[id]!) (hw : 4 ≤ words.length)
+    {chunks : List Chunk}
     (h : claimChunks map words = some chunks)
     (hroot : ∀ a, words.head? = some (.stream a) → a + 40 ≤ S.length) :
     chunks.flatMap (chunkBytes S X) =
@@ -81,7 +82,8 @@ theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {wor
         simp only [Option.map_eq_some_iff] at h
         obtain ⟨cs, hcs, rfl⟩ := h
         have ha := hroot a rfl
-        simp only [List.flatMap_cons, chunkBytes, restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
+        simp only [List.flatMap_cons, chunkBytes,
+            restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
         have e1 : Spec.bytesAt S a 32 = (S.drop a).take 32 := Base.Evm.bytesAt_eq (by omega)
         have e2 : (Spec.bytesAt S (a + 32) 32).take 8 = (S.drop (a + 32)).take 8 := by
           unfold Spec.bytesAt
@@ -96,7 +98,8 @@ theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {wor
       obtain ⟨rfl, rfl, rfl⟩ := heq
       simp only [Option.map_eq_some_iff] at h
       obtain ⟨cs, hcs, rfl⟩ := h
-      simp only [List.flatMap_cons, chunkBytes, restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
+      simp only [List.flatMap_cons, chunkBytes,
+          restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
       simp only [List.append_assoc, List.map_cons, List.flatMap_cons]
       rfl
     · cases h
@@ -151,7 +154,8 @@ theorem scalarBytes_bit (x : E) {q : Nat} (hq : q < 192) :
         List.getD_append_right _ _ _ _ (by simp [hl]; omega), hl, wordBe_getD _ (by omega),
         shift_byte_bit _ (by omega) (Nat.mod_lt _ (by decide))]
       congr 2; omega
-    · rw [ite_eq_right h0, ite_eq_right h1, List.getD_append_right _ _ _ _ (by simp [hl]; omega), List.length_append, hl, hl,
+    · rw [ite_eq_right h0, ite_eq_right h1, List.getD_append_right _ _ _ _ (by simp [hl]; omega),
+        List.length_append, hl, hl,
         wordBe_getD _ (by omega), shift_byte_bit _ (by omega) (Nat.mod_lt _ (by decide))]
       congr 2; omega
 
@@ -337,7 +341,8 @@ theorem chunk_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c 
     · have hlen := hashed_range hall (by decide)
       have hX : X[x]! = .elem (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) := by
         rw [hXc x hxs (by rw [hN]; rfl), hN]; rfl
-      have hB : scalarBytes (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) = ((streamOf c F tr w).drop o).take 24 := by
+      have hB : scalarBytes (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) =
+          ((streamOf c F tr w).drop o).take 24 := by
         rw [Base.Evm.bytesAt_eq (by rw [streamOf_length]; exact hlen)]
         exact Pi1.Bytes.scalarBytes_scalarOfBytes (by simp [streamOf_length]; omega)
       rw [hcb]

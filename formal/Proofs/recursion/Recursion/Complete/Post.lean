@@ -230,7 +230,8 @@ theorem streamWith_commits {inst : Instance} {claim reads : Bytes} {w : Array K}
         post_bind (post_liftChan _) fun o' ho' ↦ ?_
       rcases o' with _ | qc
       · exact post_failure _
-      · exact post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_pure ⟨⟨_, ho.symm⟩, ⟨_, ho'.symm⟩⟩
+      · exact post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦
+          post_pure ⟨⟨_, ho.symm⟩, ⟨_, ho'.symm⟩⟩
 
 end Id
 

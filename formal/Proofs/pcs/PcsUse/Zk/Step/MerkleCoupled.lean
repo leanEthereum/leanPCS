@@ -713,7 +713,8 @@ theorem Coupled.envQuery (e : List Bytes) (t : ESpec.Domain) :
   rcases t with t | ⟨data, digest⟩
   · exact Coupled.ofZ ⟨liftM (ZSpec.query t), by simp [embedZ, LeanPcs.Zk.Masked.askE]⟩ e
   intro σ c s hg
-  rw [(run_askE_program data digest σ c s).1, (run_askE_program data digest σ c s).2, runS_hash, runL_hash, bind_map_left, bind_map_left]
+  rw [(run_askE_program data digest σ c s).1, (run_askE_program data digest σ c s).2, runS_hash, runL_hash,
+      bind_map_left, bind_map_left]
   simp only [runS_program, runL_program]
   by_cases hp : Pending e s.2 data
   · exact relTriple_of_bad (badX_of_pending hp _ _ _)

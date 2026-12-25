@@ -638,7 +638,8 @@ theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) 
     have e := all_isWord
     rw [hA, Option.bind_some, hB, Option.bind_some] at e
     exact Option.some.inj e
-  have hprod : (den I).prod ≠ 0 := fun h ↦ hnz (by rw [checkVal, Base.foldl_mul_eq_prod, one_mul, h, zero_mul, zero_mul])
+  have hprod : (den I).prod ≠ 0 := fun h ↦
+      hnz (by rw [checkVal, Base.foldl_mul_eq_prod, one_mul, h, zero_mul, zero_mul])
   exact stageC_spec I hI A hAok B hBok hprod hall o hC
 
 end Membership.Contract

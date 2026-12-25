@@ -13,8 +13,8 @@ table cell `x + 5y` its lane `(x, y)`. Cells and roles are numbered here in the 
 `i` at `at32 i` (`Spec.Pi2.Compile.at32`, the block fold's layout), which `Pi2.Circuit.S32Check` reads through.
 
 * The **θ row** of slice `z` (`keccak32/theta`, round 0) holds the input's lanes at `z` and pushes, at role `x + 5y`,
-  θ's output `a[x, y] + C[x − 1, z] + C[x + 1, z − 1]`: the column sum `C[x − 1, z]` from its own cells, `C[x + 1, z − 1]`
-  from cell `25 + (x + 1)`, which holds the previous slice's push at role `25 + x` (`Σ_y a[x, y]`).
+  θ's output `a[x, y] + C[x − 1, z] + C[x + 1, z − 1]`: the column sum `C[x − 1, z]` from its own cells,
+  `C[x + 1, z − 1]` from cell `25 + (x + 1)`, which holds the previous slice's push at role `25 + x` (`Σ_y a[x, y]`).
 * A **slice row** (`keccak32/slice`, rounds `1 .. 23`) holds round `j − 1`'s χ inputs `b` (ρπ of the θ pushes) and
   computes the state `a = χ(b) + ι` in its formulas (ι from cell 30: a one where `RC_(j−1)[z]` is set, else its own
   spare push, 0); it pushes round `j`'s θ of that state, and its column sums, as the θ row does.
@@ -178,7 +178,8 @@ are `keccakF1600` of it, on the lanes of the last round's planes made (every lan
 theorem s32_keccakF (h : S32Rel L A0 A24 R Q) (s : KeccakState) (hs : ∀ l < 25, ∀ z < 64, A0 l z = wordsOf s l z) :
     ∀ l < 25, l / 5 < L → ∀ z < 64, A24 l z = wordsOf (keccakF1600 s) l z := by
   intro l hl hL z hz
-  have := roundRel_keccakF (s32_toRound h) s (fun l hl z hz ↦ by unfold s32State; rw [ite_eq_left rfl]; exact hs l hl z hz)
+  have :=
+      roundRel_keccakF (s32_toRound h) s (fun l hl z hz ↦ by unfold s32State; rw [ite_eq_left rfl]; exact hs l hl z hz)
     l hl hL z hz
   unfold s32State at this
   rwa [ite_eq_right (by omega), ite_eq_left rfl] at this
