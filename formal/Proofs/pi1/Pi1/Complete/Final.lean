@@ -34,15 +34,16 @@ first answered before the bus draw (`TreeFirst`); both are proved (`Core.Rel.Ass
 
 namespace Pi1.Complete
 
-open OracleComp OracleSpec Common LeanPcs.Semantics LeanPcs.Complete
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Bad
+open OracleComp OracleSpec LeanPcs.Common Spec.LeanIsa Spec.Keccak LeanPcs.Complete
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Bad LeanPcs.Field
 
 /-- **The honest bus draw at `g` is the run's**: the stages to the bus draw give `busAt`'s trace and challenges. -/
 theorem busAt_of_stagesA {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
     (a : Glue.StagesA g deployment choice) : busAt g deployment choice = some (a.trace, a.bus) := by
-  have h1 : Id.run (LeanPcs.Prover.commit (M := Id) g (c1Shape a.trace.shape) (c1Words a.trace (qflockOf a.trace))) =
+  have h1 : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (c1Shape a.trace.shape) (c1Words a.trace (qflockOf a.trace)))
+    =
       some a.c1 := a.hc1
-  have h2 : Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
+  have h2 : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
       (setupWords deployment.program deployment.shape)) = some a.f := a.hf
   have h3 : Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv choice.publicInput
       a.f.commitment) = a.seed := a.hseed

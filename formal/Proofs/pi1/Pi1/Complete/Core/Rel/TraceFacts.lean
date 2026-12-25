@@ -33,7 +33,7 @@ The fingerprints of a tuple `u` are `β + Σ_s w_s u_s` (`Spec.Pi1.Prover.finger
 
 namespace Pi1.Complete.Core
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 
 /-! ## The bus's tuples -/
 

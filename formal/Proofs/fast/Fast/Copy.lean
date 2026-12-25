@@ -8,10 +8,8 @@ public meta import Lean
 A `@[csimp]` lemma acts where code is compiled. The statement (`Spec/`, `Security/`) is compiled
 with its own definitions and its compiled functions call one another, so the fast forms
 (`Field.lean`, `Keccak.lean`) change nothing in them. This module recompiles them: for a definition
-`f`, `f.fast` has `f`'s value with every product `x * y` and power `x ^ n` in `E` replaced by
-`Fast.mulE x y` and `Fast.powE x n` where the environment defines them (they compute on machine words)
-and `f`'s compiler attributes, and `f.fast_eq : @f = @f.fast`, proved by `rfl` (`mulE x y` is
-`x * y` by definition), is `@[csimp]`. Copied callee-first, each copy is compiled with the lemmas in
+`f`, `f.fast` has `f`'s value and compiler attributes, and `f.fast_eq : @f = @f.fast`, proved by
+`rfl`, is `@[csimp]`. Copied callee-first, each copy is compiled with the lemmas in
 scope, the fast forms' and those of the copies of what it calls, so its code calls them. The code is
 the compiler's, from the copies' values: nothing is trusted beyond the compiler.
 
@@ -21,17 +19,16 @@ structural recursion's copy is that body, the recursive call renamed, elaborated
 definition, and the kernel checks `f.fast_eq` by `rfl` as for the others. A well-founded or mutual
 recursion is not copied: it waits, with its callers, for a copy written by hand.
 
-`fast_copy_modules p₁ p₂ …` copies, callee-first, every compiled definition of the modules whose
-name starts with one of the prefixes that multiplies in `E`, names a constant with a `@[csimp]`
-lemma its module was compiled without (one from outside its imports), or calls a definition that
-needs a copy; `holding f …` leaves `f` and its callers for a later command, after a copy of `f`
-written by hand. `fast_copy_modules_complete` fails if a definition is left waiting. The kernel checks
-each equation before the next copy. `tools/fast-check.sh` checks that the compiled runs reach none of
-the statement's slow definitions.
+`fast_copy_modules p₁ p₂ …` copies, callee-first, every compiled definition, in the modules whose
+name starts with one of the prefixes, that names a constant with a `@[csimp]` lemma its module was
+compiled without (one from outside its imports), or calls a definition that needs a copy;
+`holding f …` leaves `f` and its callers for a later command, after a copy of `f` written by hand.
+`fast_copy_modules_complete` fails if a definition is left waiting. The kernel checks each equation
+before the next copy. `tools/fast_check.py` checks that the compiled runs reach none of the
+statement's slow definitions.
 
-The copier walks the environment's constants at every command, so this file imports only Lean, names
-`E`, `mulE` and `powE` by their names, and is compiled to a native library that the build loads
-(`FastElaborators`).
+The copier walks the environment's constants at every command, so this file imports only Lean and is
+compiled to a native library that the build loads (`FastElaborators`).
 -/
 
 public meta section
@@ -39,28 +36,6 @@ public meta section
 namespace Fast
 
 open Lean Meta Elab Command
-
-/-- `E`, the type whose products are replaced. -/
-def eType : Expr := mkConst `Spec.Field.E
-
-/-- Whether a type is `E`, up to reducible unfolding. -/
-def isE (t : Expr) : MetaM Bool := withReducible (isDefEq t eType)
-
-/-- The value with every product and power in `E` replaced by `mulE` and `powE`, where they are
-defined (`Arith.lean`, which the fields' own copies come before). -/
-def rewriteArith (e : Expr) : MetaM Expr := do
-  unless (← getEnv).contains `Fast.mulE do return e
-  Meta.transform e (post := fun t ↦ do
-    match t.getAppFnArgs with
-    | (``HMul.hMul, #[α, β, γ, _, a, b]) =>
-      if (← isE α) && (← isE β) && (← isE γ) then
-        return .done (mkApp2 (mkConst `Fast.mulE) a b)
-      return .continue
-    | (``HPow.hPow, #[α, β, γ, _, a, n]) =>
-      if (← isE α) && (← withReducible (isDefEq β (mkConst ``Nat))) && (← isE γ) then
-        return .done (mkApp2 (mkConst `Fast.powE) a n)
-      return .continue
-    | _ => return .continue)
 
 /-- The copy's name. -/
 def fastName (c : Name) : Name := c.str "fast"
@@ -101,7 +76,7 @@ def copyDecl (c : Name) : TermElabM Bool := do
     -- Not a mutual recursion: its body calls the others' bodies.
     if body.getUsedConstants.any fun d ↦ d != self && (Compiler.isUnsafeRecName? d).isSome then
       return false
-    let v := (← rewriteArith body).replace fun e ↦
+    let v := body.replace fun e ↦
       if e.isConstOf self then some (mkConst n e.constLevels!) else none
     -- The attributes before the definition, which compiles it.
     copyAttrs c n
@@ -111,7 +86,7 @@ def copyDecl (c : Name) : TermElabM Bool := do
   else
     addDecl (forceExpose := true) <| .defnDecl
       { name := n, levelParams := info.levelParams, type := info.type,
-        value := ← rewriteArith info.value, hints := info.hints, safety := .safe }
+        value := info.value, hints := info.hints, safety := .safe }
     copyAttrs c n
     compileDecls #[n]
   let lvls := info.levelParams.map Level.param
@@ -160,11 +135,10 @@ def copyable (env : Environment) (c : Name) : Bool :=
     | some (.defnInfo _) => true
     | _ => false
 
-/-- The constants a definition's code refers to and whether it multiplies in `E`. -/
-def codeOf (c : Name) : MetaM (Option (Array Name × Bool)) := do
+/-- The constants a definition's code refers to. -/
+def codeOf (c : Name) : MetaM (Option (Array Name)) := do
   let .defnInfo i ← getConstInfo c | return none
-  let body := (← recBody? c).getD i.value
-  return some (body.getUsedConstants, (← rewriteArith body) != body)
+  return some ((← recBody? c).getD i.value).getUsedConstants
 
 /-- The candidate definitions of the modules whose name starts with one of the prefixes,
 callee-first. -/
@@ -192,7 +166,7 @@ def modulesDecls (ps : Array Name) : MetaM (Array Name) := do
         else if !seen.contains x then
           seen := seen.insert x
           stack := (x, true) :: stack
-          if let some (refs, _) ← codeOf x then
+          if let some refs ← codeOf x then
             for d in refs do
               if cands.contains d && !seen.contains d then stack := (d, false) :: stack
   return order
@@ -201,8 +175,8 @@ def modulesDecls (ps : Array Name) : MetaM (Array Name) := do
 def isTypeFormer (c : Name) : MetaM Bool := do
   forallTelescope (← getConstInfo c).type fun _ b ↦ return b.isSort
 
-/-- Copy, callee-first, the definitions of the modules whose name starts with one of the prefixes
-that multiply in `E`, name a constant that compiles as another here and did not where they were
+/-- Copy, callee-first, the definitions in the modules whose name starts with one of the prefixes
+that name a constant that compiles as another here and did not where they were
 compiled (a `@[csimp]` lemma: a copy's, or a fast form's), or call a definition that needs a copy. A
 definition in `hold` or not copied (a well-founded or mutual recursion), and so its callers, wait for a
 copy written by hand; `complete` fails if one is left waiting. The kernel checks each equation at once
@@ -216,7 +190,7 @@ def copyModules (ps hold : Array Name) (complete : Bool) : TermElabM Unit := do
   let mut waiting : Array Name := #[]
   let mut closures : Std.HashMap ModuleIdx (Std.HashSet ModuleIdx) := {}
   for c in order do
-    let some (refs, mul) ← codeOf c | continue
+    let some refs ← codeOf c | continue
     let deps := refs.filter fun d ↦ cands.contains d && d != c
     let held := hold.contains c
     let env ← getEnv
@@ -227,7 +201,7 @@ def copyModules (ps hold : Array Name) (complete : Bool) : TermElabM Unit := do
         let s := importClosure env m
         closures := closures.insert m s
         pure s
-    unless held || mul || deps.any needs.contains || refs.any (compilesAsAnotherSince env imports) do
+    unless held || deps.any needs.contains || refs.any (compilesAsAnotherSince env imports) do
       continue
     if ← isTypeFormer c then continue
     needs := needs.insert c

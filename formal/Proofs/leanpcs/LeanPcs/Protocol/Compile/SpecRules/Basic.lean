@@ -21,9 +21,8 @@ A run of `p.bind f` is a run of `p` until `p` returns a value `a`, then a run of
 
 ## Main results
 
-* `VerifierProgram.after_bind_of_after`, `VerifierProgram.after_bind_append`,
-  `VerifierProgram.after_bind_cases`: the program after a history of `p.bind f`, inside `p`, after a
-  return of `p`, and the converse decomposition.
+* `VerifierProgram.after_bind_of_after`, `VerifierProgram.after_bind_append`: the program after a
+  history of `p.bind f`, inside `p` and after a return of `p`.
 * `VerifierProgram.reach_of_reach_bind`, `VerifierProgram.reach_of_reach_bind_of_retSplit`: a
   local run of `p.bind f` is a run of `p`, or a run of `p` to a return at `l₁` followed by a run
   of `f a` after `h₀ ++ l₁`.
@@ -40,7 +39,16 @@ public section
 
 variable {α β : Type}
 
-namespace VerifierProgram
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile.VerifierProgram
+
+public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field
+variable {α β : Type}
 
 /-! ## Where a run leaves `p` -/
 
@@ -97,30 +105,34 @@ theorem retSplit_spec : ∀ (p : VerifierProgram α) (l : List Ev) {a : α} {l�
     obtain ⟨rfl, h2⟩ := retSplit_spec _ es hs
     exact ⟨rfl, by simpa [after] using h2⟩
   | grind b k, e :: es, _, _, _, h => by
-    cases e <;> simp only [retSplit, reduceCtorEq] at h
-    rename_i b'
-    split at h
-    · subst b'
-      simp only [Option.map_eq_some_iff] at h
-      obtain ⟨⟨a', m₁, m₂⟩, hs, he⟩ := h
-      simp only [Prod.mk.injEq] at he
-      obtain ⟨rfl, rfl, rfl⟩ := he
-      obtain ⟨rfl, h2⟩ := retSplit_spec _ es hs
-      exact ⟨rfl, by simpa [after] using h2⟩
-    · simp at h
+    cases e with
+    | grind b' =>
+      simp only [retSplit] at h
+      split at h
+      · subst b'
+        simp only [Option.map_eq_some_iff] at h
+        obtain ⟨⟨a', m₁, m₂⟩, hs, he⟩ := h
+        simp only [Prod.mk.injEq] at he
+        obtain ⟨rfl, rfl, rfl⟩ := he
+        obtain ⟨rfl, h2⟩ := retSplit_spec _ es hs
+        exact ⟨rfl, by simpa [after] using h2⟩
+      · simp at h
+    | _ => simp only [retSplit, reduceCtorEq] at h
   | commit ht w _ k, e :: es, _, _, _, h => by
-    cases e <;> simp only [retSplit, reduceCtorEq] at h
-    rename_i ht' w' word
-    split at h
-    · rename_i hc
-      obtain ⟨rfl, rfl⟩ := hc
-      simp only [Option.map_eq_some_iff] at h
-      obtain ⟨⟨a', m₁, m₂⟩, hs, he⟩ := h
-      simp only [Prod.mk.injEq] at he
-      obtain ⟨rfl, rfl, rfl⟩ := he
-      obtain ⟨rfl, h2⟩ := retSplit_spec _ es hs
-      exact ⟨rfl, by simpa [after] using h2⟩
-    · simp at h
+    cases e with
+    | commit ht' w' word =>
+      simp only [retSplit] at h
+      split at h
+      next hc =>
+        obtain ⟨rfl, rfl⟩ := hc
+        simp only [Option.map_eq_some_iff] at h
+        obtain ⟨⟨a', m₁, m₂⟩, hs, he⟩ := h
+        simp only [Prod.mk.injEq] at he
+        obtain ⟨rfl, rfl, rfl⟩ := he
+        obtain ⟨rfl, h2⟩ := retSplit_spec _ es hs
+        exact ⟨rfl, by simpa [after] using h2⟩
+      · simp at h
+    | _ => simp only [retSplit, reduceCtorEq] at h
 
 /-- A return of `p` is the one `retSplit` finds. -/
 theorem retSplit_of_after : ∀ (p : VerifierProgram α) (l₁ l₂ : List Ev) {a : α},
@@ -134,7 +146,7 @@ theorem retSplit_of_after : ∀ (p : VerifierProgram α) (l₁ l₂ : List Ev) {
     all_goals first
       | (simp only [List.cons_append, retSplit, retSplit_of_after _ es l₂ h, Option.map_some])
       | (split at h
-         · rename_i hc
+         next hc =>
            simp only [List.cons_append, retSplit, hc, and_self, ↓reduceIte,
              retSplit_of_after _ es l₂ h, Option.map_some]
          · simp at h)
@@ -180,7 +192,7 @@ theorem after_bind_of_after (f : α → VerifierProgram β) :
     all_goals first
       | exact after_bind_of_after f _ es h
       | (split at h
-         · rename_i hc
+         next hc =>
            simp only [bind, after, hc, and_self, ↓reduceIte]
            exact after_bind_of_after f _ es h
          · simp at h)
@@ -213,10 +225,10 @@ theorem after_bind_of_retSplit_eq_none (f : α → VerifierProgram β) :
     all_goals first
       | exact after_bind_of_retSplit_eq_none f _ es h
       | (split at h
-         · rename_i hc
+         next hc =>
            simp only [hc, and_self, ↓reduceIte]
            exact after_bind_of_retSplit_eq_none f _ es (Option.map_eq_none_iff.1 h)
-         · rename_i hc
+         next hc =>
            simp [hc])
 
 /-- A node of `p.bind f` inside `p` is `p`'s node followed by `f`: of the same kind, unless `p`
@@ -352,7 +364,14 @@ theorem reach_nil_iff {P : VerifierProgram α} {l : List Ev} : P.Reach [] l ↔ 
     | commit word _ ha hw ih => exact .commit word ih ha hw
     | query _ ha hans ih => exact .query ih ha (by simpa using hans)
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+public section
+
+open _root_.Spec.Field
+variable {α β : Type}
 
 /-! ## Boundaries -/
 

@@ -16,9 +16,11 @@ give the states (`VerRuns`, `ChainRuns`); its log starts with π1's honest commi
 
 @[expose] public section
 
+open Security
+
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2 LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
@@ -209,7 +211,7 @@ theorem Pr_chainHit_le (fold : Fold) (d : Spec.Recursion.Deployment) (program : 
 /-- **The setups' log starts with π1's honest commitment's record**, for any property `P` of that commitment's
 outcomes. -/
 theorem always_recorded_setup_pi1 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
-    {P : Option LeanPcs.Commitment × Rpm.Log → Prop}
+    {P : Option Spec.LeanPcs.Commitment × Rpm.Log → Prop}
     (hP : Always (Security.Frame.honestCommitment (Spec.Pi1.setupShape d.pi1Shape)
       (Spec.Pi1.setupWords program d.pi1Shape)) P) :
     Always (recorded (Security.Recursion.setup d program)) fun z ↦
@@ -218,7 +220,7 @@ theorem always_recorded_setup_pi1 (d : Spec.Recursion.Deployment) (program : Spe
 
 /-- **The log of the setups and the adversary starts with π1's honest commitment's record.** -/
 theorem always_recorded_setupAdv (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
-    (adversary : Adversary) {P : Option LeanPcs.Commitment × Rpm.Log → Prop}
+    (adversary : Adversary) {P : Option Spec.LeanPcs.Commitment × Rpm.Log → Prop}
     (hP : Always (Security.Frame.honestCommitment (Spec.Pi1.setupShape d.pi1Shape)
       (Spec.Pi1.setupWords program d.pi1Shape)) P) :
     Always (recorded (setupAdv d program adversary)) fun z ↦
@@ -240,7 +242,7 @@ theorem always_recorded_setupAdv (d : Spec.Recursion.Deployment) (program : Spec
 /-- **The cut experiment's record**: the setups' and the adversary's log (starting with π1's honest commitment's
 record), then the verifier's calls, in which its label and chain are runs. -/
 theorem always_experimentV (fold : Fold) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
-    (adversary : Adversary) {P : Option LeanPcs.Commitment × Rpm.Log → Prop}
+    (adversary : Adversary) {P : Option Spec.LeanPcs.Commitment × Rpm.Log → Prop}
     (hP : Always (Security.Frame.honestCommitment (Spec.Pi1.setupShape d.pi1Shape)
       (Spec.Pi1.setupWords program d.pi1Shape)) P) :
     Always (recorded (experimentV fold d program adversary)) fun p ↦

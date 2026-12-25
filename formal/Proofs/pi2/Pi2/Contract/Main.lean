@@ -51,7 +51,8 @@ structure Facts (fold : Fold) (L : List Node) (spec : VerifierSpec) (R : Reduced
   claims : fold.graph.claims = claimsOfR R setup
   setupBytes : wordBytes (setup.1 % wordModulus) ++
     wordBytes (((setup.2.1 % wordModulus) >>> 192 <<< 192) ||| (setup.2.2 % wordModulus)) =
-      LeanPcs.digestBytes (referenceInstance fold).setup.root ++ elementBytes (referenceInstance fold).setup.oodValue
+      Spec.LeanPcs.digestBytes (referenceInstance fold).setup.root ++ elementBytes (referenceInstance
+        fold).setup.oodValue
   calls : (referenceInstance fold).pi1Calls = []
 
 /-- **The facts, as one evaluation**: the replay's run and every fact of `Facts` but the nodes' list. -/
@@ -68,7 +69,7 @@ def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat 
       decide (fold.graph.claims = claimsOfR R setup) &&
       decide (wordBytes (setup.1 % wordModulus) ++
         wordBytes (((setup.2.1 % wordModulus) >>> 192 <<< 192) ||| (setup.2.2 % wordModulus)) =
-          LeanPcs.digestBytes (referenceInstance fold).setup.root ++
+          Spec.LeanPcs.digestBytes (referenceInstance fold).setup.root ++
             elementBytes (referenceInstance fold).setup.oodValue) &&
       decide ((referenceInstance fold).pi1Calls = [])
 
@@ -186,7 +187,7 @@ theorem W_seed {i : Nat} (h : C.L[i]? = some .seed) {pre : Bytes} (hpre : C.g.se
     rw [Ctx.W, Base.Evm.W, wordAt, vals_seed C.hg C.d h]
     rfl
   rw [hw, wordBytes_beNat (by simp), hpre, hlen, bytesAt_eq (by simpa using C.hd), List.drop_zero]
-  show _ = LeanPcs.Protocol.KeccakHash.digestBytes (Id.run (LeanPcs.Protocol.KeccakHash.keccak256With keccakPerm _))
+  show _ = Spec.Keccak.digestBytes (Id.run (Spec.Keccak.keccak256With keccakPerm _))
   rw [digestBytes_keccak256]
 
 /-! ## The claims' bytes -/
@@ -249,7 +250,7 @@ theorem root_words {p o : Nat} {root : Bytes} {ood : E} (hr : C.At p root) (ho :
 theorem claims_eq {inst : Instance} (hcalls : inst.pi1Calls = []) {setup : Nat × Nat × Nat}
     (hsetup : wordBytes (setup.1 % wordModulus) ++
       wordBytes (((setup.2.1 % wordModulus) >>> 192 <<< 192) ||| (setup.2.2 % wordModulus)) =
-        LeanPcs.digestBytes inst.setup.root ++ elementBytes inst.setup.oodValue)
+        Spec.LeanPcs.digestBytes inst.setup.root ++ elementBytes inst.setup.oodValue)
     {R : ReducedR} {r : Reduced} (h : C.RedRel R r) :
     (claimsOfR R setup).map (claimBytes C.d (vals C.g C.d)) = inst.claims r := by
   obtain ⟨-, hwr, hqr, hwo, hqo, hw, hq, hs⟩ := h
@@ -261,7 +262,7 @@ theorem claims_eq {inst : Instance} (hcalls : inst.pi1Calls = []) {setup : Nat �
   have hroot : wordBytes (wordValue C.d (vals C.g C.d) (.const setup.1)) ++
       wordBytes ((wordValue C.d (vals C.g C.d) (.const setup.2.1) >>> 192 <<< 192) |||
         wordValue C.d (vals C.g C.d) (.const setup.2.2)) =
-      LeanPcs.digestBytes inst.setup.root ++ elementBytes inst.setup.oodValue := by
+      Spec.LeanPcs.digestBytes inst.setup.root ++ elementBytes inst.setup.oodValue := by
     simp only [hw]
     exact hsetup
   have cs := C.claimBytes_eq ⟨.const setup.1, .const setup.2.1, .const setup.2.2, R.setup.1.map .node,

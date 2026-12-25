@@ -40,10 +40,10 @@ the proof.
 
 @[expose] public section
 
-namespace LeanPcs
+namespace Spec.LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Keccak Spec.Field Spec.LeanIsa Spec.Verifier
+open Spec.Verifier.Compile
 
 /-! ## The public shape -/
 
@@ -68,7 +68,7 @@ structure Shape where
   deriving DecidableEq, Repr
 
 /-- `2^(ℓ_0)`, the number of lanes of level `0`. -/
-def Shape.lanes (_ : Shape) : Nat := 2 ^ Spec.Whir.initialFold
+def Shape.lanes (_ : Shape) : Nat := 2 ^ Spec.Verifier.Whir.initialFold
 
 /-- **A valid shape**: `16 ≤ n ≤ 32` and `1 ≤ ν_0 ≤ 4`. -/
 def Shape.Valid (shape : Shape) : Prop :=
@@ -97,17 +97,17 @@ reduction give. -/
 def levelsFrom : (fuel remaining prevFold prevRate reduction : Nat) → List (Nat × Nat)
   | 0, _, _, _, _ => []
   | fuel + 1, remaining, prevFold, prevRate, reduction =>
-    if remaining ≤ Spec.Whir.residualMaxLog then []
+    if remaining ≤ Spec.Verifier.Whir.residualMaxLog then []
     else
       let rate := prevRate + prevFold - reduction
       let fold := min subsequentFold remaining
-      (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate Spec.Whir.subsequentReduction
+      (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate Spec.Verifier.Whir.subsequentReduction
 
 /-- **leanPCS's ladder geometry**, a pair (fold, rate exponent) per level, for `2^n` words at the
 rate exponent `logInvRate`. -/
 def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
-  (Spec.Whir.initialFold, logInvRate) ::
-    levelsFrom n (n - Spec.Whir.initialFold) Spec.Whir.initialFold logInvRate initialReduction
+  (Spec.Verifier.Whir.initialFold, logInvRate) ::
+    levelsFrom n (n - Spec.Verifier.Whir.initialFold) Spec.Verifier.Whir.initialFold logInvRate initialReduction
 
 /-! ## The query counts and the levels -/
 
@@ -154,7 +154,7 @@ def foldGrindingTable : List (List (List Nat)) := [
 /-- One level of the opening: a level of `Whir`'s opening, and its fold grind. -/
 structure Level where
   /-- `ℓ_i`, `ν_i` and `ω_i`: the fold rounds, the rate exponent and the queries. -/
-  whir : Spec.Whir.Level
+  whir : Spec.Verifier.Whir.Level
   /-- The bits of the proof of work before each of its fold challenges. -/
   foldGrindingBits : Nat
   deriving DecidableEq
@@ -219,8 +219,8 @@ def shakeAbsorbWith : (wholeBlockCount : Nat) → KeccakState → Bytes → M Ke
 lanes of the state after the last block. -/
 def shake256_320With (data : Bytes) : M Digest320 := do
   let state ← shakeAbsorbWith π (data.length / rate) (Vector.replicate 25 0) data
-  pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3,
-    Keccak.lane state 4]
+  pure #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3,
+    F1600.lane state 4]
 
 /-- A leaf of the Merkle tree: the hash of its words, little-endian. -/
 def hashLeafWith (leaf : List K) : M Digest320 := shake256_320With π (leaf.flatMap K.toBytes)
@@ -383,7 +383,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     | [] => do
       -- The final level.
       let folded ← VerifierProgram.readScalars (2 ^ mu)
-      VerifierProgram.grindProofOfWork Spec.Whir.queryGrindingBits
+      VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
@@ -401,7 +401,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
       VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
-      VerifierProgram.grindProofOfWork Spec.Whir.queryGrindingBits
+      VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let lam ← VerifierProgram.sampleChallenge
       let queryWeights := powers lam queries.length
@@ -487,7 +487,7 @@ def oodPointWith (shape : Shape) (root : Digest320) : M (List E) :=
   (List.range shape.n).mapM fun b ↦ do
     let digest ← keccak256With π ("leanPCS-ood".toUTF8.toList ++
       [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [b.toUInt8])
-    pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))
+    pure (elementOfBytes ((Keccak.digestBytes digest).drop (32 - 24)))
 
 /-- **The sponge's seed of an opening**, over `π`, as the stock `spongeSeedWith`: `π` of the stock
 seed input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the
@@ -584,6 +584,6 @@ def hides {n : Nat} (p : Vector E n) : Bool :=
 
 end Zk
 
-end LeanPcs
+end Spec.LeanPcs
 
 end

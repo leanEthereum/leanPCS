@@ -23,7 +23,7 @@ open Finset Polynomial
 
 namespace Membership.Claims
 
-open Spec.Field Spec.Membership QuotientSecurity
+open Spec.Field Spec.Membership QuotientSecurity LeanPcs.Field
 open Membership.F0 (R' rowE rowIdx idx)
 open Base.Ntt (cB one_add_ey_ne_zero one_add_ey_sq_ne_zero)
 open Membership.F1 (Wiring Cell pinCount)

@@ -25,7 +25,7 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 section Setting
 
@@ -147,4 +147,4 @@ end Logged
 
 end Setting
 
-end Common
+end LeanPcs.Common

@@ -8,7 +8,7 @@ public import Security.LeanPcs
 # The refusals of the honest prover, read in the zero-knowledge game
 
 The refusal experiment (`zkRefusalExperiment`) embeds in the real world of
-`LeanPcs.ZeroKnowledge` (`realWorld`), with a distinguisher made from the completeness adversary
+`Security.LeanPcs.ZeroKnowledge` (`realWorld`), with a distinguisher made from the completeness adversary
 (`refusalDistinguisher`): its choice is always admitted, and it says `false` exactly when the
 point hides the data and the honest prover gives no opening, so that its real world says `false`
 exactly when no commitment is made or no opening is given on a point that hides the data.
@@ -19,13 +19,16 @@ distinguisher makes the adversary's calls and no other (`refusalDistinguisher_ca
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Complete
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.Prover (Committed)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
+open Spec.LeanPcs.Prover (Committed)
 open LeanPcs.Natural
 open OracleComp OracleSpec
 open scoped ENNReal

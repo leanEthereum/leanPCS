@@ -22,10 +22,13 @@ rate answer of `x ++ [0x01]` unless the transcript has a capacity-bad step (`rat
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound.Rate
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
+open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
 open PcsUse (SimSt SpSt SpQuery SimLog RunIn FwdIn Always)
 open Security.Frame (recorded)
 
@@ -56,7 +59,7 @@ section Sponge
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- **Keccak-256's state over a permutation of the lanes** is `LeanPcs.Common`'s sponge of the padding
-`Common.padding320` of `x ++ [0x01]`, read back on lanes. -/
+`LeanPcs.Common.padding320` of `x ++ [0x01]`, read back on lanes. -/
 theorem keccakStateWith_lanePerm (π₀ : Common.KState → m Common.KState) (x : Bytes) :
     Spec.keccakStateWith (lanePerm π₀) x =
       (fun y ↦ KState.ofRpm (Common.stateRegroup.symm y)) <$>
@@ -100,7 +103,7 @@ theorem take_flatMap_wordBytes : ∀ (L : List UInt64) (k : ℕ),
 /-- The rate bytes of a state on lanes: the first 136 bytes of its lanes. -/
 theorem rateBytes_eq_take (s : KeccakState) :
     Spec.rateBytes s = (s.toList.flatMap wordBytes).take 136 := by
-  have hmap : (List.range 17).map (Keccak.lane s) = s.toList.take 17 := by
+  have hmap : (List.range 17).map (F1600.lane s) = s.toList.take 17 := by
     refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
     simp only [List.length_map, List.length_range] at h1
     rw [List.getElem_map, List.getElem_range, List.getElem_take, Vector.getElem_toList,

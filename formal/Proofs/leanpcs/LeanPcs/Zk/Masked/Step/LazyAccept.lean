@@ -36,6 +36,8 @@ tree gives them two digests, and `H`, programmed at both, holds one.
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -45,11 +47,13 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open LeanPcs.Protocol.EndToEnd (laneBits)
-open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
-open LeanPcs.Prover
+open Spec.Prover (Script stackWordFast grindTries)
+open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 
 /-! ## The opening -/
@@ -74,12 +78,12 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkLayout.Valid n r) (data : Vect
         (ZkLayout.table data masks)).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
         (openDriver n r levels commitment p (ZkLayout.value data p) oodPoint seed)) σ c),
       z.1.1.2.failed = true ∨
-        (∃ x ∈ ((challengesOf z.1.1.2.heard).drop 1).take Spec.Whir.initialFold, inK x = true) ∨
+        (∃ x ∈ ((challengesOf z.1.1.2.heard).drop 1).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
         ∃ proof, z.1.1.2.proof = some proof ∧
           ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
               ⟨ZkLayout.point p, ZkLayout.value data p⟩ proof) z.1.2 z.2),
-            ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Whir.initialFold =
-              ((challengesOf z.1.1.2.heard).drop 1).take Spec.Whir.initialFold := by
+            ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Verifier.Whir.initialFold =
+              ((challengesOf z.1.1.2.heard).drop 1).take Spec.Verifier.Whir.initialFold := by
   intro z hz
   obtain ⟨first, rest, hl, -, -, -, hq⟩ := LeanPcs.Complete.exists_ladder hvalid.zk.1
   obtain ⟨first', rest', hl', hfold, -⟩ := ladder_zkValid hvalid.zk
@@ -122,7 +126,7 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkLayout.Valid n r) (data : Vect
   have hF : LeanPcs.Protocol.Whir.Complete.Follows (fun _ _ _ ↦ True)
       (proveWhir (first' :: rest') (n + 2) (ZkLayout.table data masks).toArray (ZkLayout.point p).toList
         oodPoint)
-      (verifyWhir (first' :: rest') (n + 2) (ZkLayout.point p).toList (ZkLayout.value data p)
+      (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (ZkLayout.point p).toList (ZkLayout.value data p)
         oodPoint commitment.oodValue)
       (cmts ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩
         (2 ^ laneBits) []) := by
@@ -138,7 +142,7 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkLayout.Valid n r) (data : Vect
       ZkLayout.value data p from ZkLayoutFacts.layoutEval hvalid data masks p] at h
     rw [hcm, hvalue]
     exact h
-  have hM := LeanPcs.Complete.moves_verifyWhir (B := Spec.Whir.queryGrindingBits) le_rfl
+  have hM := LeanPcs.Complete.moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl
     (first' :: rest') hq (n + 2) (ZkLayout.point p).toList (ZkLayout.value data p) oodPoint
     commitment.oodValue
   have hT := tracks_verifyWhir (p := fun w ↦ 8 * w ≠ 512)
@@ -146,13 +150,13 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkLayout.Valid n r) (data : Vect
     (ZkLayout.point p).toList (ZkLayout.value data p) oodPoint commitment.oodValue
   unfold tableMoves openDriver at hz
   rw [hzl] at hz
-  rcases lazyWalkStop grindTries (fun _ ↦ (0, [])) 1 Spec.Whir.initialFold
+  rcases lazyWalkStop grindTries (fun _ ↦ (0, [])) 1 Spec.Verifier.Whir.initialFold
       ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩
       (2 ^ laneBits) (⟨n + 2, r⟩ : Shape).lanes 512 hshape hlen (by norm_num) hclash
-      (verifyWhir (first' :: rest') (n + 2) (ZkLayout.point p).toList (ZkLayout.value data p)
+      (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (ZkLayout.point p).toList (ZkLayout.value data p)
         oodPoint commitment.oodValue)
       (proveWhir (first' :: rest') (n + 2) (ZkLayout.table data masks).toArray (ZkLayout.point p).toList
-        oodPoint) 1 Spec.Whir.initialFold ⟨seed, [], none⟩ [] [] [] [] σ c (by simp [challengesOf])
+        oodPoint) 1 Spec.Verifier.Whir.initialFold ⟨seed, [], none⟩ [] [] [] [] σ c (by simp [challengesOf])
       (by simp [challengesOf]) (by simp [challengesOf]) hF hM hT (.inl rfl) hnodes
       (fun b hb ↦ absurd hb List.not_mem_nil) z hz with
     hfail | hK | ⟨he, -, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
@@ -237,15 +241,15 @@ six challenges is in `K`. -/
 theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
     {driver : LazyDriver (List E)} {σ : RomSim} {c : RomCache}
     (hacc : driver.failed = true ∨
-      (∃ x ∈ ((challengesOf driver.heard).drop 1).take Spec.Whir.initialFold, inK x = true) ∨
+      (∃ x ∈ ((challengesOf driver.heard).drop 1).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
       ∃ proof, driver.proof = some proof ∧
       ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
           ⟨ZkLayout.point p, value⟩ proof) σ c),
-        ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Whir.initialFold =
-          ((challengesOf driver.heard).drop 1).take Spec.Whir.initialFold) :
+        ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Verifier.Whir.initialFold =
+          ((challengesOf driver.heard).drop 1).take Spec.Verifier.Whir.initialFold) :
     ∀ u ∈ support (runS (lazyEnd n r commitment p value driver) σ c), u.1.1 = none →
       driver.failed = true ∨
-        ∃ x ∈ ((challengesOf driver.heard).drop 1).take Spec.Whir.initialFold, inK x = true := by
+        ∃ x ∈ ((challengesOf driver.heard).drop 1).take Spec.Verifier.Whir.initialFold, inK x = true := by
   intro u hu hnone
   rcases hacc with hfail | hK | ⟨proof, hproof, hacc⟩
   · exact Or.inl hfail
@@ -257,7 +261,7 @@ theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {val
     rw [hfolds] at hu
     simp only [runS_pure, support_pure, Set.mem_singleton_iff] at hu
     rw [hu] at hnone
-    by_cases hall : ((folds.take Spec.Whir.initialFold).all fun x ↦ !inK x) = true
+    by_cases hall : ((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x) = true
     · simp [hall] at hnone
     · rw [List.all_eq_true] at hall
       push Not at hall
@@ -272,7 +276,7 @@ challenges `1` to `6` of the history, is in `K`; an inverse call drew a state th
 answered a forward call at; or `collide`, two leaves of a committed table with the same bytes. -/
 def OpenCause (driver : LazyDriver (List E)) (σ : RomSim) (collide : Prop) : Prop :=
   driver.failed = true ∨
-    (∃ x ∈ ((challengesOf driver.heard).drop 1).take Spec.Whir.initialFold, inK x = true) ∨
+    (∃ x ∈ ((challengesOf driver.heard).drop 1).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
     ¬ SrcNodup σ ∨ collide
 
 /-- **An accepted attempt of the game's strategy, then the end.** From a state of the game that
@@ -333,7 +337,7 @@ theorem attempt_end (choice : EnvChoice) (hvalid : ZkLayout.Valid choice.n choic
     refine ⟨u.1.1, u.1.2, u.2, hw', fun _ hnone ↦ ?_⟩
     by_cases hfl : y₃.1.1.2.failed = true
     · exact Or.inl hfl
-    by_cases hK : ∃ x ∈ ((challengesOf y₃.1.1.2.heard).drop 1).take Spec.Whir.initialFold,
+    by_cases hK : ∃ x ∈ ((challengesOf y₃.1.1.2.heard).drop 1).take Spec.Verifier.Whir.initialFold,
         inK x = true
     · exact Or.inr (Or.inl hK)
     by_cases hsrc : SrcNodup y₃.1.2

@@ -21,6 +21,8 @@ support of one move.
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -33,9 +35,10 @@ variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (Script stackWordFast grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

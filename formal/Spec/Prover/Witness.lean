@@ -6,22 +6,16 @@ public import Std.Data.HashMap
 /-!
 # The witness of an execution, executable
 
-The run of a trace through the address indices (`powIndex`, `gLogIn`: a word's index looked up in a
-hash map), recording each state stepped from, its bytecode slot and the instruction fetched there
-(`runSteps`); then the six opcode tables' rows in one pass over the steps, each read carrying its
-cell's count so far, the counters stepping by `g` in place (`rowsOf`). The address indices and the
-public boundary are the knowledge extractor's too (`LeanPcs.Protocol.Extraction.Extractor`,
-`candidateExecutionTable_eq`).
+`Rows`: the rows the witness builder carries, the six opcode tables' rows and the memory cells'
+and bytecode slots' counters (`g^n` after `n` reads).
 -/
 
 @[expose] public section
 
-namespace LeanPcs.WhirProver
+namespace Spec.Prover
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Arithmetization
-open LeanPcs.Protocol.Verifier
-
-/-! ## The run -/
+open Spec.Field Spec.LeanIsa
+open Spec.Verifier
 
 /-! ## The rows -/
 
@@ -35,6 +29,6 @@ structure Rows where
   /-- The bytecode slots' counters, by index. -/
   bc : Array K
 
-end LeanPcs.WhirProver
+end Spec.Prover
 
 end

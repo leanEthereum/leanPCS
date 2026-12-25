@@ -19,16 +19,17 @@ namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit
 
-open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+  LeanPcs.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
 open LeanPcs.Protocol.Verifier
 open LeanPcs.Protocol.EndToEnd (laneBits)
 
 /-- **The calls of a commitment's tree are its tree's calls** (`treeCalls`). -/
-theorem treeLog_sub_treeCalls (g : KeccakState → KeccakState) {shape : LeanPcs.Shape} {first : Level}
+theorem treeLog_sub_treeCalls (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} {first : Level}
     {rest : List Level} (hl : ladder shape.n shape.logInvRate = some (first :: rest)) (words : Vector K (2 ^ shape.n))
     {c : KeccakState}
-    (hc : c ∈ treeLog g (levelHeight shape.n first.whir) (LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate
+    (hc : c ∈ treeLog g (levelHeight shape.n first.whir) (Spec.Prover.stackWordFast shape.n shape.logInvRate
       words.toArray)) :
     c ∈ treeCalls g shape words := by
   unfold treeCalls
@@ -38,28 +39,28 @@ theorem treeLog_sub_treeCalls (g : KeccakState → KeccakState) {shape : LeanPcs
 
 /-- **One committed table a root**: two commitments on a valid shape at the edges' function, every call recorded,
 with the same root, are of the same words, unless some edge is a binding collision. -/
-theorem commit_unique {E : PermutationEdges KeccakState} {shape : LeanPcs.Shape} (hv : shape.Valid)
+theorem commit_unique {E : PermutationEdges KeccakState} {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
     (w w' : Vector K (2 ^ shape.n))
     (hrec : ∀ c ∈ treeCalls (gOf E) shape w ++ treeCalls (gOf E) shape w', Recorded E c)
-    {c c' : LeanPcs.Prover.Committed shape}
-    (hc : Id.run (LeanPcs.Prover.commit (M := Id) (gOf E) shape w) = some c)
-    (hc' : Id.run (LeanPcs.Prover.commit (M := Id) (gOf E) shape w') = some c')
+    {c c' : Spec.LeanPcs.Prover.Committed shape}
+    (hc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w) = some c)
+    (hc' : Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w') = some c')
     (hr : c.commitment.root = c'.commitment.root) :
     SomeBad BindColl E ∨ w = w' := by
   obtain ⟨first, rest, hl, hfold, hrate, -, -⟩ := exists_ladder hv
-  rw [show Id.run (LeanPcs.Prover.commit (M := Id) (gOf E) shape w) =
-    LeanPcs.Prover.commit (M := Id) (gOf E) shape w from rfl, commit_eq (gOf E) hl w] at hc
-  rw [show Id.run (LeanPcs.Prover.commit (M := Id) (gOf E) shape w') =
-    LeanPcs.Prover.commit (M := Id) (gOf E) shape w' from rfl, commit_eq (gOf E) hl w'] at hc'
+  rw [show Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w) =
+    Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w from rfl, commit_eq (gOf E) hl w] at hc
+  rw [show Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w') =
+    Spec.LeanPcs.Prover.commit (M := Id) (gOf E) shape w' from rfl, commit_eq (gOf E) hl w'] at hc'
   obtain rfl := Option.some.inj hc
   obtain rfl := Option.some.inj hc'
   set height := levelHeight shape.n first.whir
   have hheight : height = shape.n - laneBits + shape.logInvRate := by
     simp only [height, levelHeight, hfold, hrate]
-  have hroot : (Id.run (LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
-      (LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate w.toArray))).root =
-      (Id.run (LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
-        (LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate w'.toArray))).root := hr
+  have hroot : (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
+      (Spec.Prover.stackWordFast shape.n shape.logInvRate w.toArray))).root =
+      (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
+        (Spec.Prover.stackWordFast shape.n shape.logInvRate w'.toArray))).root := hr
   rcases tree_unique height _ _ (fun x _ ↦ by rw [LeanPcs.Zk.Calls.stackWordFast_length,
       LeanPcs.Zk.Calls.stackWordFast_length])
     (fun z hz ↦ hrec z (by

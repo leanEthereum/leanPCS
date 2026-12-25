@@ -22,6 +22,8 @@ A call no simulated proof programmed (`memFromProof` false for every proof) has 
 
 @[expose] public section
 
+open LeanPcs Security
+
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose

@@ -17,7 +17,7 @@ query's image weighs at most the query's weight weighs at most the computation's
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- **A prefix weighs at most the computation.** -/
 theorem QueryCostAtMost.of_bind {ι' : Type} {spec : OracleSpec.{0, 0} ι'} {α β : Type}
@@ -45,4 +45,4 @@ theorem isWeightBound_simulateQ {ι₁ ι₂ : Type} {spec₁ : OracleSpec.{0, 0
       OracleQuery.cont_query, id_map]
     exact ((hstep t).bind fun u ↦ ih u (h.2 u)).mono (by omega)
 
-end Common
+end LeanPcs.Common

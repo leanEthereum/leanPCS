@@ -11,7 +11,7 @@ public import Pi1.Graph.GTranscript
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi1 Spec.Field Spec.LeanIsa
 
 variable {env : Env}
 

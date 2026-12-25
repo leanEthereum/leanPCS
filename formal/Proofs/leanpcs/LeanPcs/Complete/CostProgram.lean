@@ -9,7 +9,7 @@ public import LeanPcs.Protocol.Verifier.Cost
 The cost, in the cost calculus (`VerifierProgram.Costs`), of leanPCS's `verifyWhir`: the levels'
 rounds, each a round polynomial, a proof of work and a challenge (`costs_foldRounds`), then the
 levels' commitments, samples and openings (`costs_whirLevels`). On every valid shape the levels
-are admitted and `pcsCost` is at most `2^20` at height `36` (`pcsCheck_all`).
+are admitted and `pcsCost` is at most `2^20` at height `36` (`pcsCheck`, `pcsCheck_of_valid`).
 
 The calculus bounds a commitment's rows by `64` words; leanPCS's later levels commit rows of
 `3 · 2^5 = 96` words. `RCosts W` is the same calculus with rows of at most `W` words
@@ -20,8 +20,8 @@ The calculus bounds a commitment's rows by `64` words; leanPCS's later levels co
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
 
 /-! ## The calculus with rows of `W` words -/
 
@@ -55,7 +55,9 @@ theorem ofCosts (hW : 64 ≤ W) {p : VerifierProgram α} {n : ℕ} {Q : α → P
   | read k ih => exact ⟨h.1, fun x ↦ ih x (h.2 x)⟩
   | sample k ih => exact ⟨h.1, fun x ↦ ih x (h.2 x)⟩
   | grind b k ih => exact ⟨h.1, ih h.2⟩
-  | commit ht w r k ih => exact ⟨h.1, h.2.1.trans hW, h.2.2.1, ih h.2.2.2⟩
+  | commit ht w r k ih =>
+    obtain ⟨hht, hw, hn, hk⟩ := h
+    exact ⟨hht, hw.trans hW, hn, ih hk⟩
   | query i ps k ih => exact ⟨h.1, fun r ↦ ih r (h.2 r)⟩
 
 /-- Monotonicity in the budget and the postcondition. -/
@@ -67,7 +69,9 @@ theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : RCost
   | read k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | sample k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | grind b k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
-  | commit ht w r k ih => exact ⟨h.1, h.2.1, by have := h.2.2.1; omega, ih h.2.2.2 (by omega)⟩
+  | commit ht w r k ih =>
+    obtain ⟨hht, hw, hn, hk⟩ := h
+    exact ⟨hht, hw, by omega, ih hk (by omega)⟩
   | query i ps k ih => exact ⟨by have := h.1; omega, fun r ↦ ih r (h.2 r) (by omega)⟩
 
 /-- **Sequencing**: the costs add, the continuation charged only at the values the first part
@@ -91,9 +95,10 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ
     have := ih hp.2
     rwa [show n - 5 + m = n + m - 5 by have := hp.1; omega] at this
   | commit ht w r k ih =>
-    refine ⟨hp.1, hp.2.1, by have := hp.2.2.1; omega, ?_⟩
-    have := ih hp.2.2.2
-    rwa [show n - 2 + m = n + m - 2 by have := hp.2.2.1; omega] at this
+    obtain ⟨hht, hw, hn, hk⟩ := hp
+    refine ⟨hht, hw, by omega, ?_⟩
+    have := ih hk
+    rwa [show n - 2 + m = n + m - 2 by omega] at this
   | query i ps k ih =>
     refine ⟨by have := hp.1; omega, fun r ↦ ?_⟩
     have := ih r (hp.2 r)
@@ -179,7 +184,7 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     ∀ (levels : List Level) (index : ℕ) (s : WhirState) (μ : ℕ),
       logN - s.alphas.length = μ → pcsHeightsLE height μ levels = true →
       pcsDepthsLE μ levels = true →
-      RCosts 96 height (whirLevels logN laneFolds evaluateBasis index levels s)
+      RCosts 96 height (Spec.LeanPcs.whirLevels logN laneFolds evaluateBasis index levels s)
         (pcsCost height μ levels) fun _ ↦ True
   | [], _, _, _, _, _, _ => trivial
   | ⟨level, bits⟩ :: [], index, s, μ, hμ, _, hD => by

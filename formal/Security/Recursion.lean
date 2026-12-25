@@ -34,7 +34,7 @@ compares with the circuit's hashes.
 
 namespace Security.Recursion
 
-open Spec Spec.Field LeanPcs.Semantics
+open Spec Spec.Field Spec.LeanIsa
 
 /-- **The deployments of a fold**: at 128 signatures (the reference) and 8 (the benchmark's). -/
 def deployments (fold : Spec.Pi2.Fold) : List Spec.Recursion.Deployment :=
@@ -42,8 +42,8 @@ def deployments (fold : Spec.Pi2.Fold) : List Spec.Recursion.Deployment :=
 
 /-- **The setups**: π1's and π2's commitments, and the calls they made. -/
 structure Setup where
-  pi1 : LeanPcs.Commitment
-  pi2 : LeanPcs.Commitment
+  pi1 : Spec.LeanPcs.Commitment
+  pi2 : Spec.LeanPcs.Commitment
   log : Rpm.Log
   deriving Inhabited
 
@@ -52,7 +52,7 @@ def programIv : Bytes := Spec.Pi1.Data.programIv
 
 /-- **π2's circuit** of a deployment at π1's setup commitment: compiled from π1's verifier recorded there
 (`Spec.Recursion.circuitAt`). -/
-def circuitAt (deployment : Spec.Recursion.Deployment) (pi1Setup : LeanPcs.Commitment) : Spec.Pi2.Circuit :=
+def circuitAt (deployment : Spec.Recursion.Deployment) (pi1Setup : Spec.LeanPcs.Commitment) : Spec.Pi2.Circuit :=
   Spec.Recursion.circuitAt deployment.fold deployment.pi1Shape programIv pi1Setup
 
 /-- **π2's instance** of a deployment at the setups (`Spec.Recursion.instanceAt`). -/
@@ -107,14 +107,14 @@ def publicInputOf (data : Bytes) : Bytes := ((Spec.Frame.resolvedClaim data).map
 
 /-- **Where π2's witness holds π1's stream**, at a deployment and π1's setup commitment: the cells of π2's circuit's
 plan (`Spec.Pi2.StreamCell`), which the proofs compute from the compiler's run. -/
-abbrev StreamCells : Type := Spec.Recursion.Deployment → LeanPcs.Commitment → List Spec.Pi2.StreamCell
+abbrev StreamCells : Type := Spec.Recursion.Deployment → Spec.LeanPcs.Commitment → List Spec.Pi2.StreamCell
 
 /-- **π2's extractor**, explicit: π1's stream as π2's witness holds it, read at its cells (`Spec.Pi2.pi1StreamOf`)
 from the positions' values (`Spec.Pi2.positionValues`) of the words leanPCS's extractor `pcsExtractor` reads under
 `W`'s commitment (`Instance.witnessCommitment` of the frame's transcript) from the queries of the setups and the
 adversary (coins and calls); empty where there is no commitment or no words. It neither calls the permutation nor runs
 the adversary again. -/
-def pi2Extractor (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
+def pi2Extractor (cells : StreamCells) (pcsExtractor : Security.LeanPcs.CommitmentExtractor)
     (deployment : Spec.Recursion.Deployment) (setup : Setup) (attempt : Frame.Attempt) (log : Rpm.Log) : Bytes :=
   let inst := instanceAt deployment setup
   match (Spec.Frame.transcript attempt.data).bind inst.witnessCommitment with
@@ -132,7 +132,7 @@ abbrev Extractor : Type :=
 
 /-- **The recursion's extractor**: π1's, at π1's deployment (`pi1Deployment`), on the frame's public input and the
 stream π2's extractor reads off the frame (`pi2Extractor`). -/
-def extractorOf (pi1Extractor : Pi1.Extractor) (pcsExtractor : LeanPcs.CommitmentExtractor) (cells : StreamCells) :
+def extractorOf (pi1Extractor : Pi1.Extractor) (pcsExtractor : Security.LeanPcs.CommitmentExtractor) (cells : StreamCells) :
     Extractor :=
   fun deployment program setup attempt log ↦ pi1Extractor (pi1Deployment deployment program)
     (publicInputOf attempt.data) (pi2Extractor cells pcsExtractor deployment setup attempt log) log
@@ -192,7 +192,7 @@ def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
 
 /-- **π1's adversary**: the adversary, its calls recorded; then π1's public input (the frame's), π1's stream (π2's
 extractor's) and the frame's first three openings (π1's claims). It makes the adversary's calls and no other. -/
-def pi1Adversary (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
+def pi1Adversary (cells : StreamCells) (pcsExtractor : Security.LeanPcs.CommitmentExtractor)
     (deployment : Spec.Recursion.Deployment) (adversary : Adversary) (setup : Setup) : Rpm.Comp Pi1.Attempt := do
   let (attempt, log) ← Frame.recorded (adversary setup)
   return ⟨publicInputOf attempt.data, pi2Extractor cells pcsExtractor deployment setup attempt (setup.log ++ log),
@@ -211,13 +211,13 @@ structure Pi1Outcome where
 `Spec.Frame.keccakPermutation`): π1's recorded graph (`Spec.Pi1.record`, what π2's circuit runs) at π1's contract IV
 returns three claims, the openings are of exactly those claims, each well-formed, and leanPCS's verifier over the
 random permutation accepts every opening. -/
-def pi1Accepts (deployment : Pi1.Deployment) (setup : LeanPcs.Commitment) (attempt : Pi1.Attempt) : Rpm.Comp Bool :=
+def pi1Accepts (deployment : Pi1.Deployment) (setup : Spec.LeanPcs.Commitment) (attempt : Pi1.Attempt) : Rpm.Comp Bool :=
   match (Spec.Pi1.record deployment.shape setup).run
       (Spec.Pi1.contractIv deployment.shape deployment.programIv setup) attempt.publicInput attempt.stream with
   | none => pure false
   | some claims => do
     let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-      LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+      Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
     return attempt.openings.map Prod.fst == claims && claims.all Spec.Frame.wellFormed && verdicts.all id
 
 /-- **π1-rec4's experiment with Keccak-f[1600] as its Fiat–Shamir**, in the recursion: the setups, an adversary given
@@ -261,7 +261,7 @@ def h40Inputs (inst : Spec.Pi2.Instance) (reduced : Spec.Pi2.Reduced) (declared 
 /-- **The collision adversary**: the adversary, its calls recorded; then π2's verifier in the model on the frame
 (`reduceOf`), and the `h40` inputs the frame's statement compares (`h40Inputs`), π1's hashed claims those π1's
 recorded graph returns, with Keccak-f[1600], on π2's extractor's stream; none if π2's verifier rejects. -/
-def collisionAdversary (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
+def collisionAdversary (cells : StreamCells) (pcsExtractor : Security.LeanPcs.CommitmentExtractor)
     (deployment : Spec.Recursion.Deployment) (adversary : Adversary) (setup : Setup) :
     Rpm.Comp (List (Bytes × Bytes × Bytes)) := do
   let (attempt, log) ← Frame.recorded (adversary setup)
@@ -295,7 +295,7 @@ the second those and π2's verifier's. The first term's analogue over the random
 given π1's setup commitment alone; `pi1Adversary` is also given π2's setup commitment and the setups' calls (`Setup`).
 For a program ending in a `JUMP` the π1 term may be close to 1. -/
 def KnowledgeSoundnessReduction (fold : Spec.Pi2.Fold) (pi1Extractor : Pi1.Extractor)
-    (pcsExtractor : LeanPcs.CommitmentExtractor) (cells : StreamCells) : Prop :=
+    (pcsExtractor : Security.LeanPcs.CommitmentExtractor) (cells : StreamCells) : Prop :=
   ∀ deployment ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
     (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
     Rpm.Pr (Rpm.run (experiment deployment program adversary))
@@ -370,10 +370,10 @@ def completenessExperiment (deployment : Spec.Recursion.Deployment) (program : S
 provers' and the frame check's: at most `2^35`) added to the adversary's: `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250`
 for π2's run's degenerate challenges (a fresh answer in a bad set, or a collision of the permutation's answers), and
 leanPCS's completeness for π2's own openings (π1's refused make π1's run fail on its own):
-`(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250 + ownClaims · LeanPcs.completenessBound (Q + 2^35)`. -/
+`(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250 + ownClaims · Security.LeanPcs.completenessBound (Q + 2^35)`. -/
 def completenessBound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 35) / 2 ^ 160 + ((Q : Rat) + 2 ^ 35) ^ 2 / 2 ^ 250 +
-    (fold.ownClaims : Rat) * LeanPcs.completenessBound (Q + 2 ^ 35)
+    (fold.ownClaims : Rat) * Security.LeanPcs.completenessBound (Q + 2 ^ 35)
 
 /-- **Completeness of the recursion**, of a fold: at each deployment and every program, an adversary of at most `Q`
 calls of `π`, `π⁻¹` chooses a public input, a witness and an address; the choice is in scope and yet the honest frame

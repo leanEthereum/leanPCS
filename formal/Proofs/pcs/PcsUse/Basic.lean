@@ -9,13 +9,13 @@ public import LeanPcs.Common.QueryCost
 /-!
 # Recorded computations, probabilities and the verifier's calls
 
-The tools the rest of `PcsUse` and the protocol proofs share, in the statement's model (`Rpm.Comp`):
+The tools the rest of `PcsUse` and the protocol proofs share, in the statement's model (`Security.Rpm.Comp`):
 
 * `recorded` (`Security.Frame.recorded`) composes: recording from a log `l` is recording from the
   empty log with `l` in front (`run_interp_recordQuery`), a sequence's record is the two records
   (`recorded_bind`), recording a record records the same queries (`recorded_recorded`), and the
   record's value is the computation's (`fst_recorded`);
-* `Rpm.Pr` of a game's event is VCVio's, so it is monotone, subadditive and invariant under maps
+* `Security.Rpm.Pr` of a game's event is VCVio's, so it is monotone, subadditive and invariant under maps
   (`Pr_run_mono`, `Pr_run_or_le`, `Pr_run_exists_lt_le`, `Pr_run_map`);
 * leanPCS's verifier on bytes over the model's `π` makes at most `verifierCallBound` calls
   (`verifyBytesWith_cost`).
@@ -23,12 +23,14 @@ The tools the rest of `PcsUse` and the protocol proofs share, in the statement's
 
 @[expose] public section
 
+open Security
+
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Security.Frame (recorded)
 
 /-! ## Recorded computations -/
@@ -118,12 +120,6 @@ section Pr
 
 variable {α β : Type}
 
-/-- `Rpm.Pr` of a game's event, in `ℝ≥0∞`, is VCVio's. -/
-theorem ofReal_Pr_run (game : Rpm.Comp α) (p : α → Prop) :
-    ENNReal.ofReal (Rpm.Pr (Rpm.run game) p) =
-      Pr{let a ← Common.runWithRandomPermutation (Rpm.toOracleComp game)}[p a] :=
-  Rpm.Pr_run game p
-
 /-- A probability is nonnegative. -/
 theorem Pr_run_nonneg (game : Rpm.Comp α) (p : α → Prop) : 0 ≤ Rpm.Pr (Rpm.run game) p :=
   Rpm.Pr_nonneg _ _
@@ -134,7 +130,7 @@ theorem Pr_run_le_Pr_run_iff (game : Rpm.Comp α) (game' : Rpm.Comp β) (p : α 
     Rpm.Pr (Rpm.run game) p ≤ Rpm.Pr (Rpm.run game') q ↔
       Pr{let a ← Common.runWithRandomPermutation (Rpm.toOracleComp game)}[p a] ≤
         Pr{let b ← Common.runWithRandomPermutation (Rpm.toOracleComp game')}[q b] := by
-  rw [← ofReal_Pr_run, ← ofReal_Pr_run, ENNReal.ofReal_le_ofReal_iff
+  rw [← Rpm.Pr_run, ← Rpm.Pr_run, ENNReal.ofReal_le_ofReal_iff
     (Rat.cast_nonneg.mpr (Pr_run_nonneg _ _)), Rat.cast_le]
 
 /-- **Monotone in the event.** -/
@@ -156,7 +152,7 @@ theorem Pr_run_or_le (game : Rpm.Comp α) (p q : α → Prop) :
       Rpm.Pr (Rpm.run game) p + Rpm.Pr (Rpm.run game) q := by
   rw [Rpm.Pr_run_le_iff _ _ (add_nonneg (Pr_run_nonneg _ _) (Pr_run_nonneg _ _)),
     Rat.cast_add, ENNReal.ofReal_add (Rat.cast_nonneg.mpr (Pr_run_nonneg _ _))
-      (Rat.cast_nonneg.mpr (Pr_run_nonneg _ _)), ofReal_Pr_run, ofReal_Pr_run]
+      (Rat.cast_nonneg.mpr (Pr_run_nonneg _ _)), Rpm.Pr_run, Rpm.Pr_run]
   exact prEvent_or_le _ _ _
 
 /-- The impossible event. -/
@@ -185,8 +181,8 @@ theorem Pr_run_exists_lt_le (game : Rpm.Comp α) (k : ℕ) (p : ℕ → α → P
 
 end Pr
 
-/-- A leanPCS leaf's bytes: its words, little-endian (`LeanPcs.hashLeafWith` hashes them). -/
-def leafBytes (word : Compile.Word) (x : ℕ) : Spec.Bytes := (word x).flatMap K.toBytes
+/-- A leanPCS leaf's bytes: its words, little-endian (`Spec.LeanPcs.hashLeafWith` hashes them). -/
+def leafBytes (word : Spec.Prover.Word) (x : ℕ) : Spec.Bytes := (word x).flatMap K.toBytes
 
 /-! ## The calls of leanPCS's verifier -/
 
@@ -197,48 +193,48 @@ theorem queryPermutation_cost (x : KeccakState) :
 
 /-- SHAKE256's absorbing of `n + 1` blocks makes `n + 1` calls. -/
 theorem shakeAbsorbWith_cost : ∀ (n : ℕ) (s : KeccakState) (d : List UInt8),
-    Common.QueryCostAtMost (LeanPcs.shakeAbsorbWith Common.queryPermutation n s d)
+    Common.QueryCostAtMost (Spec.LeanPcs.shakeAbsorbWith Common.queryPermutation n s d)
       Common.permutationCallCost (n + 1)
   | 0, _, _ => queryPermutation_cost _
-  | n + 1, _, _ => LeanPcs.VCalls.cost_bind (a := 1) (b := n + 1) (queryPermutation_cost _)
+  | n + 1, _, _ => LeanPcs.Sound.Calls.cost_bind (a := 1) (b := n + 1) (queryPermutation_cost _)
       (fun _ ↦ shakeAbsorbWith_cost n _ _) (by omega)
 
 /-- Keccak-256's absorbing of `n + 1` blocks makes `n + 1` calls. -/
 theorem absorbWith_cost : ∀ (n : ℕ) (s : KeccakState) (d : List UInt8),
-    Common.QueryCostAtMost (KeccakHash.absorbWith Common.queryPermutation n s d)
+    Common.QueryCostAtMost (absorbWith Common.queryPermutation n s d)
       Common.permutationCallCost (n + 1)
   | 0, _, _ => queryPermutation_cost _
-  | n + 1, _, _ => LeanPcs.VCalls.cost_bind (a := 1) (b := n + 1) (queryPermutation_cost _)
+  | n + 1, _, _ => LeanPcs.Sound.Calls.cost_bind (a := 1) (b := n + 1) (queryPermutation_cost _)
       (fun _ ↦ absorbWith_cost n _ _) (by omega)
 
 /-- **The hashes' costs**: SHAKE256-320 and Keccak-256 over `π` make one call a block. -/
 theorem hashCost :
-    LeanPcs.VCalls.HashCost Common.permutationCallCost
-      (LeanPcs.shake256_320With Common.queryPermutation) Common.queryPermutation :=
-  ⟨fun d ↦ LeanPcs.VCalls.cost_bind (b := 0) (shakeAbsorbWith_cost _ _ d)
-      (fun _ ↦ LeanPcs.VCalls.cost_pure _ 0) le_rfl,
+    LeanPcs.Sound.Calls.HashCost Common.permutationCallCost
+      (Spec.LeanPcs.shake256_320With Common.queryPermutation) Common.queryPermutation :=
+  ⟨fun d ↦ LeanPcs.Sound.Calls.cost_bind (b := 0) (shakeAbsorbWith_cost _ _ d)
+      (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0) le_rfl,
     queryPermutation_cost⟩
 
 /-- Keccak-256 over `π` makes one call a block. -/
 theorem keccak256With_cost (d : List UInt8) :
-    Common.QueryCostAtMost (KeccakHash.keccak256With Common.queryPermutation d)
-      Common.permutationCallCost (LeanPcs.VCalls.blocks d.length) :=
-  LeanPcs.VCalls.cost_bind (b := 0) (absorbWith_cost _ _ d) (fun _ ↦ LeanPcs.VCalls.cost_pure _ 0)
+    Common.QueryCostAtMost (keccak256With Common.queryPermutation d)
+      Common.permutationCallCost (LeanPcs.Sound.Calls.blocks d.length) :=
+  LeanPcs.Sound.Calls.cost_bind (b := 0) (absorbWith_cost _ _ d) (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0)
     le_rfl
 
 /-- **leanPCS's verifier on bytes makes at most `verifierCallBound` calls**, over the model's
 `π`. -/
 theorem verifyBytesWith_cost (logInvRate : ℕ) (bytes proof : List UInt8) :
-    (LeanPcs.verifyBytesWith Rpm.queryPermutation logInvRate bytes proof).QueryCostAtMost
+    (Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation logInvRate bytes proof).QueryCostAtMost
       Rpm.permutationCallCost LeanPcs.verifierCallBound := by
-  unfold LeanPcs.verifyBytesWith
+  unfold Spec.LeanPcs.verifyBytesWith
   split
   · exact trivial
   · rw [Rpm.queryCostAtMost_permutationCallCost_iff, LeanPcs.verifierReadsInVcv,
       LeanPcs.verifyWith_eq_withHash, LeanPcs.verifyWithHash]
-    exact LeanPcs.VCalls.cost_bind
-      (LeanPcs.VCalls.verifyFoldsWithHash_cost hashCost keccak256With_cost _ _ _ _)
-      (fun _ ↦ LeanPcs.VCalls.cost_pure _ 0) le_rfl
+    exact LeanPcs.Sound.Calls.cost_bind
+      (LeanPcs.Sound.Calls.verifyFoldsWithHash_cost hashCost keccak256With_cost _ _ _ _)
+      (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0) le_rfl
 
 /-- A frame whose PIOP contract answers nothing is refused. -/
 theorem frameAccepts_none (pso : List Spec.Bytes → Rpm.Comp Spec.Bytes) (data : Spec.Bytes)
@@ -254,10 +250,10 @@ over `φ ∘ π`. -/
 theorem keccak256With_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
     (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
     (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-    (π : LeanPcs.Semantics.KeccakState → m LeanPcs.Semantics.KeccakState) (d : Spec.Bytes) :
+    (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) (d : Spec.Bytes) :
     φ (Spec.keccak256With π d) = Spec.keccak256With (fun x ↦ φ (π x)) d := by
-  simp only [Spec.keccak256With, HashSig.OverPermutation.map_natural φ hpure hbind,
-    LeanPcs.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
+  simp only [Spec.keccak256With, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+    LeanPcs.Common.keccak256With_natural φ hpure hbind]
 
 end PcsUse
 

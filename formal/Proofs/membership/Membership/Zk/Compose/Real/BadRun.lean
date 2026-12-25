@@ -26,15 +26,17 @@ answer in `PcsUse.foldBad`.
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
+open LeanPcs Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always FwdAgree DuplexChal mem_commitQueries_append_left mem_commitQueries_append_right)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320 inK)
-open LeanPcs.Prover (Committed)
-open LeanPcs.WhirProver (grindTries)
+open Spec.LeanPcs (Digest320 inK)
+open Spec.LeanPcs.Prover (Committed)
+open Spec.Prover (grindTries)
 open PcsUse.Chain (KRun chalOf)
 open Membership.Zk.W (wHides)
 
@@ -49,17 +51,18 @@ noncomputable def fixedSet : Finset E :=
 
 /-- **A degenerate event of a transcript**: at every function its forward queries agree with, a Keccak-256 run of it
 whose challenge lies in `fixedSet`, or a duplex challenge of it in `K`. -/
-def Ev (T : PermutationTranscript) : Prop :=
+def Ev (T : LeanPcs.PermutationTranscript) : Prop :=
   ∀ f, FwdAgree f T → (∃ x d, KRun T x d ∧ chalOf d ∈ fixedSet) ∨ ∃ c, DuplexChal T c ∧ inK c = true
 
-theorem Ev.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hT : Ev T) : Ev T' := fun f hf ↦
+theorem Ev.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hT : Ev T) : Ev T' := fun f hf ↦
   (hT f (hf.mono h)).imp (fun ⟨x, d, hr, hd⟩ ↦ ⟨x, d, hr.mono h, hd⟩)
     fun ⟨c, hc, hk⟩ ↦ ⟨c, PcsUse.DuplexChal.mono h hc, hk⟩
 
-theorem ev_of_kRun {T : PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
+theorem ev_of_kRun {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
     (hd : chalOf d ∈ fixedSet) : Ev T := fun _ _ ↦ Or.inl ⟨x, d, hr, hd⟩
 
-theorem ev_of_false {T : PermutationTranscript} (h : ∀ f, FwdAgree f T → False) : Ev T := fun f hf ↦ (h f hf).elim
+theorem ev_of_false {T : LeanPcs.PermutationTranscript} (h : ∀ f, FwdAgree f T → False) : Ev T := fun f hf ↦ (h f
+    hf).elim
 
 theorem mem_fixedSet_alpha {e : E} (h : e ∈ Completeness.alphaBad) : e ∈ fixedSet := by
   unfold fixedSet; simp [h]
@@ -75,7 +78,7 @@ theorem mem_fixedSet_k {e : E} (h : inK e = true) : e ∈ fixedSet := by
 
 /-- **A degenerate event is a capacity collision, a fresh answer in `fixedBad fixedSet` or a fresh duplex answer in
 `foldBad`.** -/
-theorem hit_of_ev {T : PermutationTranscript} (h : Ev T) :
+theorem hit_of_ev {T : LeanPcs.PermutationTranscript} (h : Ev T) :
     PcsUse.CapBad T ∨ PcsUse.FreshBad (fixedBad fixedSet) T ∨ PcsUse.RawFreshBad PcsUse.foldBad T := by
   by_cases hc : PcsUse.CapBad T
   · exact Or.inl hc
@@ -123,12 +126,13 @@ theorem good_or {α : Type} {L : Rpm.Log} {b : Bool} (hb : b = true → Ev (Lean
 
 /-- **An opening's report computed in a game**: its data point does not hide the data, or no function agreeing
 with the transcript accepts the opening, or a duplex challenge of the transcript is in `K`. -/
-theorem always_recorded_openBad {shape : LeanPcs.Shape} (hs : shape.Valid) {k : Nat} (c : Committed shape)
+theorem always_recorded_openBad {shape : Spec.LeanPcs.Shape} (hs : shape.Valid) {k : Nat} (c : Committed shape)
     (point : Vector E shape.n) (dataPoint : Vector E k) (proof : Spec.Bytes) :
-    Always (recorded (openBad (LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation c point dataPoint
+    Always (recorded (openBad (Spec.LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation c point
+      dataPoint
         proof)) fun p ↦ p.1 = true → wHides dataPoint = false ∨
       (∀ f, FwdAgree f (LeanPcs.commitQueries p.2) →
-        (LeanPcs.verifyFoldsH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape c.commitment
+        (LeanPcs.verifyFoldsH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f shape c.commitment
           (c.claimAt point) proof).run = none) ∨
       ∃ c', DuplexChal (LeanPcs.commitQueries p.2) c' ∧ inK c' = true := by
   unfold openBad
@@ -145,7 +149,7 @@ theorem always_recorded_openBad {shape : LeanPcs.Shape} (hs : shape.Valid) {k : 
   · refine Or.inr (Or.inl fun f hf' ↦ ?_)
     rw [← hag f (hf'.mono (fun _ ↦ mem_commitQueries_append_left)), hf]
   · rw [hf] at h
-    have h1 : ((folds.take Spec.Whir.initialFold).all fun x ↦ !inK x) = false := by simpa using h
+    have h1 : ((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x) = false := by simpa using h
     obtain ⟨z, hz, hk⟩ := List.all_eq_false.mp h1
     exact Or.inr (Or.inr ⟨z,
       PcsUse.DuplexChal.mono (fun _ ↦ mem_commitQueries_append_left) (hdup folds hf z hz), by simpa using hk⟩)
@@ -154,10 +158,10 @@ theorem always_recorded_openBad {shape : LeanPcs.Shape} (hs : shape.Valid) {k : 
 
 /-- **A commitment not made is a degenerate event**: at every function agreeing with the transcript
 it is made (`PcsUse.commitH_id_isSome`), so no function agrees. -/
-theorem ev_of_commitH_none {shape : LeanPcs.Shape} (hv : shape.Valid)
+theorem ev_of_commitH_none {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
     (words : Vector K (2 ^ shape.n)) {L L' : Rpm.Log}
     (hp : ∀ f, FwdAgree f (LeanPcs.commitQueries L') →
-      none = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape
+      none = (LeanPcs.Prover.commitH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f shape
         words).run) :
     Ev (LeanPcs.commitQueries (L ++ L')) :=
   ev_of_false fun f hf ↦ by
@@ -195,7 +199,7 @@ abbrev TDataOnlyBad (mv : Nat) (index : Index) (statement : Statement) : Prop :=
 `s` is in `sNear` or its `t` is `1`, both Keccak-256 challenges of the transcript. -/
 theorem ev_of_not_hides
     (hhide : HidesOff)
-    {T : PermutationTranscript} {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
+    {T : LeanPcs.PermutationTranscript} {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
     {ys yt : Bytes} {ds dt : Digest320}
     (hcl : claimsAt logRows words α s t r x c sum nU nV = some cl)
     (hs : KRun T ys ds) (hss : s = chalOf ds) (ht : KRun T yt dt) (htt : t = chalOf dt)
@@ -214,20 +218,20 @@ theorem ev_of_not_hides
 holding the commitment's (`Tc`), the opening's (`Tp`) and the report's (`To`): a data point that
 does not hide is one by `hide`; the honest opening is accepted at every function agreeing with `T`
 (`PcsUse.verifyFoldsH_id_proveH`); a duplex challenge in `K` is one. -/
-theorem ev_of_openReport {shape : LeanPcs.Shape} (hv : shape.Valid)
+theorem ev_of_openReport {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
     {words : Vector K (2 ^ shape.n)} {c : Committed shape} {point : Vector E shape.n}
-    {proof : Spec.Bytes} {k : Nat} {dataPoint : Vector E k} {T Tc Tp To : PermutationTranscript}
+    {proof : Spec.Bytes} {k : Nat} {dataPoint : Vector E k} {T Tc Tp To : LeanPcs.PermutationTranscript}
     (hTc : ∀ e ∈ Tc, e ∈ T) (hTp : ∀ e ∈ Tp, e ∈ T) (hTo : ∀ e ∈ To, e ∈ T)
     (hc : ∀ f, FwdAgree f Tc →
-      some c = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape
+      some c = (LeanPcs.Prover.commitH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f shape
         words).run)
     (hp : ∀ f, FwdAgree f Tp →
-      some proof = (LeanPcs.Prover.proveH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f c
+      some proof = (LeanPcs.Prover.proveH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f c
         point grindTries).run)
     (hide : wHides dataPoint = false → Ev T)
     (hrep : wHides dataPoint = false ∨
       (∀ f, FwdAgree f To →
-        (LeanPcs.verifyFoldsH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape c.commitment
+        (LeanPcs.verifyFoldsH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f shape c.commitment
           (c.claimAt point) proof).run = none) ∨
       ∃ c', DuplexChal To c' ∧ inK c' = true) :
     Ev T := by
@@ -252,15 +256,15 @@ not hide the data a claim point that does not hide either (`ev_of_not_hides`), e
 final one. -/
 theorem ev_of_opening
     (hhide : HidesOff)
-    {shape : LeanPcs.Shape} (hv : shape.Valid)
+    {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
     {words : Vector K (2 ^ shape.n)} {c : Committed shape} {point : Vector E shape.n}
-    {proof : Spec.Bytes} {k : Nat} {dataPoint : Vector E k} {T Tc Tp To Tk : PermutationTranscript}
+    {proof : Spec.Bytes} {k : Nat} {dataPoint : Vector E k} {T Tc Tp To Tk : LeanPcs.PermutationTranscript}
     (hTc : ∀ e ∈ Tc, e ∈ T) (hTp : ∀ e ∈ Tp, e ∈ T) (hTo : ∀ e ∈ To, e ∈ T) (hTk : ∀ e ∈ Tk, e ∈ T)
     (hc : ∀ f, FwdAgree f Tc →
-      some c = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape
+      some c = (LeanPcs.Prover.commitH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f shape
         words).run)
     (hp : ∀ f, FwdAgree f Tp →
-      some proof = (LeanPcs.Prover.proveH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f c
+      some proof = (LeanPcs.Prover.proveH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f c
         point grindTries).run)
     {words' : List K} {α s t r x c' sum nU nV : E} {cl : Claims} {ys yt : Bytes} {ds dt : Digest320}
     (hcl : claimsAt logRows words' α s t r x c' sum nU nV = some cl)
@@ -269,7 +273,7 @@ theorem ev_of_opening
       wHides (wPointOf cl.witness.point) = false ∨ wHides (tPointOf cl.copy.point) = false)
     (hrep : wHides dataPoint = false ∨
       (∀ f, FwdAgree f To →
-        (LeanPcs.verifyFoldsH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f shape c.commitment
+        (LeanPcs.verifyFoldsH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f shape c.commitment
           (c.claimAt point) proof).run = none) ∨
       ∃ c', DuplexChal To c' ∧ inK c' = true) :
     Ev T :=
@@ -280,20 +284,21 @@ theorem ev_of_opening
 at every function agreeing with which `W`'s and `T`'s commitments are made, and `Tk`, holding the Keccak-256 runs of
 the claims' challenges `s` and `t`, every report of `openingsHFG` is a degenerate event. -/
 theorem good_openingsHFG (hhide : HidesOff) {nI nW nT : Nat}
-    (hvW : (⟨nW, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
-    (hvT : (⟨nT, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid) {L : Rpm.Log} {Tw Tt Tk : PermutationTranscript}
+    (hvW : (⟨nW, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
+    (hvT : (⟨nT, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) {L : Rpm.Log} {Tw Tt Tk :
+      LeanPcs.PermutationTranscript}
     (hTw : ∀ e ∈ Tw, e ∈ LeanPcs.commitQueries L) (hTt : ∀ e ∈ Tt, e ∈ LeanPcs.commitQueries L)
     (hTk : ∀ e ∈ Tk, e ∈ LeanPcs.commitQueries L) (ic : Committed ⟨nI, Spec.Frame.logInvRate⟩)
     {wc : Committed ⟨nW, Spec.Frame.logInvRate⟩} {tc : Committed ⟨nT, Spec.Frame.logInvRate⟩}
     {wordsW : Vector K (2 ^ nW)} {wordsT : Vector K (2 ^ nT)}
     (hwc : ∀ f, FwdAgree f Tw →
-      some wc = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f _ wordsW).run)
+      some wc = (LeanPcs.Prover.commitH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f _ wordsW).run)
     (htc : ∀ f, FwdAgree f Tt →
-      some tc = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f _ wordsT).run)
+      some tc = (LeanPcs.Prover.commitH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f _ wordsT).run)
     (commitments : Commitments) {claims : Claims} (transcript : Bytes) {words : List K} {α s t r x c sum nU nV : E}
     {ys yt : Bytes} {ds dt : Digest320} (hcl : claimsAt logRows words α s t r x c sum nU nV = some claims)
     (hs : KRun Tk ys ds) (hss : s = chalOf ds) (ht : KRun Tk yt dt) (htt : t = chalOf dt) :
-    Good L (openingsHFG (LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation ic wc tc commitments
+    Good L (openingsHFG (Spec.LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation ic wc tc commitments
       claims transcript) := by
   unfold openingsHFG
   -- `W`'s opening
@@ -322,11 +327,11 @@ theorem good_openingsHFG (hhide : HidesOff) {nI nW nT : Nat}
 
 /-- **The reporting prover's reports are degenerate events**, at an index whose shapes are valid, whose rows are
 `logRows`, whose `T` data is missing only at `alphaBad` and whose claim points hide the data off `sNear` and `t = 1`. -/
-theorem good_proveCellsHFG (hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
-    (hv2 : (⟨mv + 2, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
-    (hv4 : (⟨mv + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid) (hlog : index.circuit.logRows = logRows)
+theorem good_proveCellsHFG (hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
+    (hv2 : (⟨mv + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
+    (hv4 : (⟨mv + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) (hlog : index.circuit.logRows = logRows)
     (htd : TDataOnlyBad mv index statement) (hhide : HidesOff) (L : Rpm.Log) :
-    Good L (proveCellsHFG (LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation draw wTbl tTbl mv
+    Good L (proveCellsHFG (Spec.LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation draw wTbl tTbl mv
       index statement cells) := by
   unfold proveCellsHFG
   -- the index's commitment

@@ -1,9 +1,9 @@
 /-
   LeanPcs.Protocol.ToCompPoly.Multilinear
 
-  Algebra of hypercube tables: sums over the cube, the split of a cube into a low and a high
-  block, Boolean points, and reading or placing the slice at a Boolean high index. Candidate for
-  CompPoly.
+  Algebra of hypercube tables: the extension as a sum against the Lagrange basis, the split of a
+  cube into a low and a high block, Boolean points, and the slice at a Boolean high index.
+  Candidate for CompPoly.
 -/
 
 module
@@ -20,42 +20,28 @@ index being coordinate `k`, low bit first) and their multilinear extension `eval
 arbitrary commutative ring `R`. Candidate for CompPoly, beside `CompPoly.Multilinear.Basic`.
 Nothing here transcribes a source.
 
-* **Sums.** `sumCube`, `hadamard`; `evalMle_eq_sum`: evaluating at `r` is summing the
-  table against the Lagrange basis at `r`; `sumCube_lagrangeBasis`: the partition of unity;
-  `evalMle_replicate`: a constant table extends to the constant.
-* **Splitting.** `cubeIndex i j = i + 2 ^ k * j` has low bits `i` and high bits `j`;
-  `sum_cube_split` turns a sum over the cube into a double sum; `lagrangeBasis_cubeIndex` factors
-  the Lagrange basis across the split.
-* **Boolean points.** `boolVec j` is the point of the cube with index `j`; the Lagrange basis
-  there is an indicator (`lagrangeBasis_boolVec`), so evaluating reads the entry
-  (`evalMle_boolVec`). `boolVec_zero`: the point of index zero is the origin.
-* **Slices.** `slice t j` is the subcube of `t` whose high bits are `j`, and `placeSlice t j` is
-  the table that holds `t` on that subcube and zero elsewhere. `evalMle_split` writes an
+* **Sums.** `hadamard`, the pointwise product; `evalMle_eq_sum`: evaluating at `r` is summing the
+  table against the Lagrange basis at `r`; `evalMle_cast`, `eval₂Mle_cast`: casting the number of
+  variables.
+* **Splitting.** `cubeIndex i j = i + 2 ^ k * j` has low bits `i` and high bits `j`
+  (`testBit_cubeIndex`); `sum_cube_split` turns a sum over the cube into a double sum;
+  `lagrangeBasis_cubeIndex` factors the Lagrange basis across the split (`lowVec`, `highVec`).
+* **Boolean points.** `boolVec j` is the point of the cube with index `j` (CompPoly's vertex,
+  `boolVec_eq_vertex`), `boolIndex` its inverse on the cube (`boolIndex_boolVec`); the Lagrange
+  basis there is an indicator (`lagrangeBasis_boolVec`).
+* **Slices.** `slice t j` is the subcube of `t` whose high bits are `j`. `evalMle_split` writes an
   evaluation as the weighted sum of the slices; `evalMle_append_boolVec` is the selection
-  identity, a Boolean high coordinate selects a slice; `evalMle_placeSlice` is its converse.
-  `sliceLow t i` is the strided subcube whose low bits are `i`, one entry every `2 ^ k`, and
-  `evalMle_boolVec_append` its selection identity.
-* **Low coordinates.** `lowCoords h z` is the low `k` coordinates of a point on `n ≥ k`, and
-  `repeatHigh t h` reads a table on `k` variables on `n`, the same in every slice of the high
-  coordinates: its extension ignores them (`evalMle_repeatHigh`).
+  identity, a Boolean high coordinate selects a slice.
+* **Low coordinates.** `lowCoords h z` is the low `k` coordinates of a point on `n ≥ k`
+  (`lowCoords_append`).
 
 A point is a `Vector R n`, and `z ++ s` puts `z` in the low coordinates.
 
 Derived from Verified-zkEVM/leanth `leanth-project` at 23929f8c, by Aristotle (Harmonic),
 Stefano Rocca and Elias Judin, ported to CompPoly's tables and little-endian indexing: the
-partition of unity (`Polynomial/Multilinear.lean`, `eqTilde_sum_cube`), the collapse of a
-sum onto one slice (`ProofSystem/ZeroCheck.lean`, `sum_prefix_collapse`), and the
 selection identity (`ProofSystem/Stacking.lean`, `eval_MLE_stack_block`). The proofs are new:
 they go through `eval_mle_eq_eval`, the dot product with `lagrangeBasis`, and one lemma,
 `lagrangeBasis_cubeIndex`.
-
-## Wrong readings excluded
-
-* `evalMle_append_boolVec` reads the slice at the *high* index and `evalMle_boolVec_append`
-  the slice at the *low* index; the two are different subcubes, a window of consecutive entries
-  against one entry every `2 ^ k`.
-* `placeSlice` puts zero in the other slices, so the cube sum is kept. Copying the table into
-  every slice multiplies the sum by `2 ^ m`.
 -/
 
 namespace LeanPcs.Protocol
@@ -250,7 +236,7 @@ theorem lagrangeBasis_boolVec {m : ℕ} (j i : Fin (2 ^ m)) :
   rw [boolVec_eq_vertex, lagrangeBasis_vertex]
   exact if_congr eq_comm rfl rfl
 
-/-! ## Slices: reading and placing a subcube -/
+/-! ## Slices -/
 
 /-- The slice of a table at the high index `j`: the entries whose high `m` bits are `j`. -/
 def slice {k m : ℕ} (t : CMlPolynomialEval R (k + m)) (j : Fin (2 ^ m)) :
@@ -295,9 +281,7 @@ theorem evalMle_append_boolVec {k m : ℕ} (t : CMlPolynomialEval R (k + m)) (z 
   simp only [Fin.getElem_fin, lagrangeBasis_boolVec, ite_mul, one_mul, zero_mul,
     Finset.sum_ite_eq', Finset.mem_univ, ite_true]
 
-/-! ## Splitting the low coordinates, and one coordinate at a time -/
-
-/-! ## Tables of the low coordinates -/
+/-! ## The low coordinates -/
 
 omit [CommRing R] in
 /-- The low `k` coordinates of a point on `n ≥ k` coordinates. -/

@@ -21,7 +21,7 @@ states of the size the run's calls before it give (the first phase's `Q`, the in
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec LazyCommitted RomCache RomSim Sized attemptBound attemptBound_le callCost chain lazyImpl
     length_of_mem_support_draws natCast_div_two_pow oodCoord plainBase prEvent_oodCoord_eq runRom runS runS_bind
@@ -51,7 +51,7 @@ theorem pr_wChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (Ev : (γ × RomSim) × RomCache → Prop) (P : E → Prop) {δ : ℝ≥0∞}
     (hK : ∀ made ac σ' c', ∀ z ∈ support (runS (K' made ac) σ' c'), Ev z → P ac.1)
     (hB : Pr{let y ← $ᵗ Common.KState320}[P (oodCoord (state320Equiv.symm y))] ≤ δ) :
-    Pr{let z ← runS (lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2)))) >>=
+    Pr{let z ← runS (lazyOps.lift (Security.Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2)))) >>=
         fun wMasks ↦ wCommitLazy wMasks >>= fun made ↦
           embedE (alphaE statement indexCom (made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment) >>=
             fun ac ↦ K' made ac) σ c}[Ev z] ≤
@@ -104,7 +104,8 @@ theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   have hoki : SimOk zi.1.2 zi.2 := simOk_of_mem_support_runS _ hokg zi hzi
   generalize paddingCount = n
   refine pr_step _ _ _ _ _ fun zp hzp ↦ ?_
-  have hp := sized_of_mem_support_runS _ (lift_liftCoins_cost (LeanPcs.draws n LeanPcs.uniformWord)) hi zp hzp
+  have hp := sized_of_mem_support_runS _ (lift_liftCoins_cost (Security.LeanPcs.draws n Security.LeanPcs.uniformWord))
+    hi zp hzp
   have hokp : SimOk zp.1.2 zp.2 := simOk_of_mem_support_runS _ hoki zp hzp
   refine (pr_wChal_le (N := aCalls Q) (hp.mono (by unfold aCalls commitCalls; omega)) hokp _ _ _ _ Bad
     (fun made ac σ' c' z hz he ↦ ?_) hB).trans ?_

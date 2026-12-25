@@ -17,7 +17,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 
 section Setting
@@ -54,7 +54,7 @@ theorem valC_mono {c c' : ACache Msg Dg E C} (h : c ≤ c') {β : List (Dg × E)
   · exact h hv
 
 /-- A random-oracle step at a point keeps the rest of the cache. -/
-theorem _root_.Common.roStep_support {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
+theorem _root_.LeanPcs.Common.roStep_support {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
     [∀ t : hs.Domain, SampleableType (hs.Range t)] (t : ι) (c : hs.QueryCache)
     {z : hs.Range t × hs.QueryCache} (hz : z ∈ support (roStep t c)) :
     c ≤ z.2 ∧ z.2 t = some z.1 ∧ ∀ t', t' ≠ t → z.2 t' = c t' := by
@@ -269,8 +269,8 @@ theorem combFwd_support (x : SpState Dg E C) (cs : CState Dg E C Msg) (c : ACach
       (visFwd P x u cs.sim)).run c) ∧ z.1 = fwdOut P iv cs x u r := by
   simp only [combFwd, StateT.run_mk, simulateQ_bind, StateT.run_bind, drawSt_run,
     simulateQ_pure, StateT.run_pure, bind_map_left, mem_support_bind_iff, support_pure,
-    Set.mem_singleton_iff, support_uniformSample, Set.mem_univ, true_and] at hz
-  obtain ⟨u, ⟨r, c'⟩, hr, rfl⟩ := hz
+    Set.mem_singleton_iff] at hz
+  obtain ⟨u, -, ⟨r, c'⟩, hr, rfl⟩ := hz
   exact ⟨u, r, hr, rfl⟩
 
 /-- The combined inverse step's reachable outcomes. -/
@@ -303,4 +303,4 @@ theorem combHash_support (m : Msg) (cs : CState Dg E C Msg) (c : ACache Msg Dg E
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash

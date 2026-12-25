@@ -15,7 +15,7 @@ apart, read them from here.
 
 @[expose] public section
 
-open Spec.Field LeanPcs.Protocol.Verifier Spec.Membership
+open Spec.Field Spec.Verifier Spec.Membership
 
 /-- **A claim holds of words**: the multilinear extension of the words at the claim's point is its value
 (leanPCS's `PcsClaim.Holds` on a `Spec.Membership.Claim`). -/

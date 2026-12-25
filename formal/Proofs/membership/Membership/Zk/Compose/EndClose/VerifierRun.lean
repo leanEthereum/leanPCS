@@ -25,7 +25,7 @@ two calls of `π` at the digest of `s`'s answer and the revealed values (`verify
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (EdgesLe FreshAt LSpec LazyCommitted RomCache RomSim Sized blockInput callCost chain
     forwardLookup_cons_of_ne forwardLookup_cons_self lazyImpl length_of_mem_support_draws natCast_div_two_pow oodCoord
@@ -43,14 +43,15 @@ def tailOf (o : Option Reduced) : Option (Commitments × Claims) :=
   | some reduced =>
     match halvesRoot reduced.roots.1, halvesRoot reduced.roots.2 with
     | some wR, some tR =>
-      some (⟨⟨LeanPcs.digestOfBytes wR, reduced.oods.1⟩, ⟨LeanPcs.digestOfBytes tR, reduced.oods.2⟩⟩, reduced.claims)
+      some (⟨⟨Spec.LeanPcs.digestOfBytes wR, reduced.oods.1⟩, ⟨Spec.LeanPcs.digestOfBytes tR, reduced.oods.2⟩⟩,
+        reduced.claims)
     | _, _ => none
   | none => none
 
 /-- **The verifier on a stream of eleven scalars**, the statement well-formed and the checks passed: the label hashed,
 four challenges, the claims at them. -/
 theorem verifyWith_stream {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
-    (idx : LeanPcs.Commitment) (st : Statement) (w0 w1 wO t0 t1 tO x c sum nU nV : E) (logRows : Nat)
+    (idx : Spec.LeanPcs.Commitment) (st : Statement) (w0 w1 wO t0 t1 tO x c sum nU nV : E) (logRows : Nat)
     (hwf : st.wellFormed = true) (hs : supported logRows = true) (hw : w0.c2 = 0) (ht : t0.c2 = 0) :
     verifyWith π idx st [w0, w1, wO, t0, t1, tO, x, c, sum, nU, nV] logRows =
       (Chain.initWith π (label idx st) >>= fun ch ↦ (ch.absorbAll [w0, w1, wO]).sampleWith π) >>= fun a ↦
@@ -82,7 +83,7 @@ theorem tailOf_none {w0 w1 wO t0 t1 tO x c sum : E} {o : Option Claims} (hw : ha
     simp [tailOf, hwR, htR] at h
 
 /-- A root's scalars are halves. -/
-theorem halvesRoot_ne_none (r : Digest320) : halvesRoot (rootHalves (digestBytes r)) ≠ none := by
+theorem halvesRoot_ne_none (r : Digest320) : halvesRoot (rootHalves (Spec.LeanPcs.digestBytes r)) ≠ none := by
   rw [Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)]
   simp
 
@@ -177,7 +178,8 @@ theorem rerun {α : Type} (X : OracleComp PSpec α) :
 /-- `α`'s chain as forward calls. -/
 theorem embedE_alphaE_p (statement : Statement) (indexCom wCom : Commitment) :
     embedE (alphaE statement indexCom wCom) = pGame (Chain.initWith pPerm (label indexCom statement) >>= fun ch ↦
-      (ch.absorbAll [(rootHalves (digestBytes wCom.root)).1, (rootHalves (digestBytes wCom.root)).2,
+      (ch.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes wCom.root)).1, (rootHalves (Spec.LeanPcs.digestBytes
+        wCom.root)).2,
         wCom.oodValue]).sampleWith pPerm) := by
   rw [embedE_alphaE_lazy, pGame_bind,
     Membership.Completeness.initWith_natural (fun {_} x ↦ pGame x) pGame_pure pGame_bind, pGame_perm]
@@ -204,14 +206,14 @@ theorem verifyL_lazy (statement : Statement) (index : Option (Prover.Committed i
 
 /-- The bytes `t` hashes: the digest of `s`'s answer, then the revealed values. -/
 def tBytes (y : Common.KState320) (vals : List E) : Spec.Bytes :=
-  Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)) ++
+  Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)) ++
     vals.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x
 
 theorem tBytes_facts (y : Common.KState320) {vals : List E} (hv : vals.length = 5) :
-    Protocol.KeccakHash.rate ≤ (tBytes y vals).length ∧ (tBytes y vals).length / Protocol.KeccakHash.rate = 1 ∧
-      (tBytes y vals).take 32 = Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)) := by
+    rate ≤ (tBytes y vals).length ∧ (tBytes y vals).length / rate = 1 ∧
+      (tBytes y vals).take 32 = Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)) := by
   have hl : ∀ x : E, (List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 32 := fun x ↦ by
-    simp [Spec.elementBytes, PcsUse.length_elementBytes]
+    simp [Spec.elementBytes, LeanPcs.length_elementBytes]
   have h1 : (vals.flatMap fun x ↦ List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 160 := by
     rw [List.length_flatMap]
     simp only [hl, List.map_const', List.sum_replicate, hv, smul_eq_mul]
@@ -257,14 +259,14 @@ theorem pr_verify_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (g : GoodSt
   rw [runS_bind, show runS (lazyOps.perm (blockInput (chalData ac.2.state tC.commitment.root
       tC.commitment.oodValue))) σ c = pure ((state320Equiv.symm y, σ), c) from runS_perm_hit hy, pure_bind]
   -- `t`'s two calls
-  have habs : ((⟨Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)), []⟩ : Chain).absorbAll
+  have habs : ((⟨Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)), []⟩ : Chain).absorbAll
       [rv.getD 0 0, rv.getD 1 0, rv.getD 2 0, rv.getD 3 0, rv.getD 4 0]) =
-      ⟨Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)), rv⟩ := by
+      ⟨Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)), rv⟩ := by
     rw [Completeness.absorbAll_eq, List.nil_append, ← h5]
   simp only [habs, Chain.sampleWith, bind_assoc, pure_bind]
-  rw [show (Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)) ++
+  rw [show (Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)) ++
       rv.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) = tBytes y rv from rfl, runS_bind]
-  refine (pr_bind_le_of_support _ _ (fun w ↦ elementOfBytes ((Protocol.KeccakHash.digestBytes w.1.1).drop 8) =
+  refine (pr_bind_le_of_support _ _ (fun w ↦ elementOfBytes ((Spec.Keccak.digestBytes w.1.1).drop 8) =
     1 + oodCoord (state320Equiv.symm y)) _ fun w b hb hev ↦ ?_).trans ?_
   · have hb' := mem_support_runS_fst hb
     simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hb'
@@ -290,8 +292,9 @@ theorem pr_sRest_le {N : Nat} {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (h
     (hre : ∀ σ' c', EdgesLe σ σ' → runS (embedE (alphaE g.1.1 (indexComOf index) wC.commitment)) σ' c' =
       pure ((ac, σ'), c'))
     (C : LazyCommitted tDataVars) (hr : ReadyF σ c (chalFamily ac.2.state C.commitment.root)) :
-    Pr{let z ← runS (((⟨ac.2.state, []⟩ : Chain).absorbAll [(rootHalves (digestBytes C.commitment.root)).1,
-        (rootHalves (digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm >>= fun sc ↦
+    Pr{let z ← runS (((⟨ac.2.state, []⟩ : Chain).absorbAll [(rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).1,
+        (rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm >>=
+          fun sc ↦
           verifyL g.1.1 index ⟨wC, ac.1, C, sc.1⟩ (revealedAt (deployedIndex ()) cols.uC cols.vC sc.1) >>= fun r ↦
             pure (⟨g, index, cols, ⟨wC, ac.1, C, sc.1⟩, revealedAt (deployedIndex ()) cols.uC cols.vC sc.1, r⟩ : Run))
           σ c}[
@@ -307,10 +310,10 @@ theorem pr_sRest_le {N : Nat} {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (h
       (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$> simStep (.forward (state320Equiv
         (blockInput (chalData ac.2.state C.commitment.root C.commitment.oodValue)))) σ c from runS_perm _ σ c,
     bind_map_left, (hdist.bind_left _).prEvent_eq, bind_map_left]
-  have hdata : ∀ y, Protocol.KeccakHash.rate ≤
+  have hdata : ∀ y, rate ≤
       (tBytes y (revealedAt (deployedIndex ()) cols.uC cols.vC (oodCoord (state320Equiv.symm y)))).length ∧
       (tBytes y (revealedAt (deployedIndex ()) cols.uC cols.vC (oodCoord (state320Equiv.symm y)))).take 32 =
-        Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)) := fun y ↦
+        Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y)) := fun y ↦
     have h := tBytes_facts y (vals := revealedAt (deployedIndex ()) cols.uC cols.vC (oodCoord (state320Equiv.symm y)))
       (by rw [revealedAt_five]; rfl)
     ⟨h.1, h.2.2⟩
@@ -353,13 +356,16 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (K' : Option (LazyCommitted tDataVars) → E × Chain → OracleComp LSpec γ) (Ev : γ → Prop) {ε : ℝ≥0∞}
     (hK : ∀ (C : LazyCommitted tDataVars) (σ' : RomSim) (c' : RomCache), SimOk σ' c' →
       Sized (N + 2 ^ 33) σ' c' → EdgesLe σ σ' → ReadyF σ' c' (chalFamily st C.commitment.root) →
-      Pr{let z ← runS (((⟨st, []⟩ : Chain).absorbAll [(rootHalves (digestBytes C.commitment.root)).1,
-          (rootHalves (digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm >>=
+      Pr{let z ← runS (((⟨st, []⟩ : Chain).absorbAll [(rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).1,
+          (rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm
+            >>=
             fun sc ↦ K' (some C) sc) σ' c'}[Ev z.1.1] ≤ ε) :
     Pr{let z ← runS (lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate [m₁, m₂] >>=
         fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
-          [(rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).1,
-            (rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).2,
+          [(rootHalves (Spec.LeanPcs.digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none
+            tDataVars)).commitment.root)).1,
+            (rootHalves (Spec.LeanPcs.digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none
+              tDataVars)).commitment.root)).2,
             (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith envOps.perm) >>=
           fun sc ↦ K' made sc) σ c}[Ev z.1.1] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) N + ε := by
@@ -422,7 +428,8 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   have hoki : SimOk zi.1.2 zi.2 := simOk_of_mem_support_runS _ hokg zi hzi
   generalize paddingCount = n
   refine pr_step _ _ _ _ _ fun zp hzp ↦ ?_
-  have hp := sized_of_mem_support_runS _ (lift_liftCoins_cost (LeanPcs.draws n LeanPcs.uniformWord)) hi zp hzp
+  have hp := sized_of_mem_support_runS _ (lift_liftCoins_cost (Security.LeanPcs.draws n Security.LeanPcs.uniformWord))
+    hi zp hzp
   have hokp : SimOk zp.1.2 zp.2 := simOk_of_mem_support_runS _ hoki zp hzp
   refine pr_step _ _ _ _ _ fun zw hzw ↦ ?_
   have hw := sized_of_mem_support_runS _

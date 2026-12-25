@@ -22,7 +22,7 @@ block of the bus message (`busCall_mem_tail`). So **`honestRecorded : HonestReco
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open OracleComp OracleSpec LeanPcs.Common LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
 open PcsUse.Honest (FComp FQuery evalAt fixedH fwdF evalAt_bind evalAt_fwdF)
 
@@ -61,7 +61,7 @@ theorem logAt_pure (g : KeccakState → KeccakState) {α : Type} (a : α) : logA
 
 theorem logAt_bind (g : KeccakState → KeccakState) {α β : Type} (c : FComp α) (f : α → FComp β) :
     logAt g (c >>= f) = logAt g c >>= fun a ↦ logAt g (f a) :=
-  Rpm.Free.interp_bind _ c f
+  Security.Rpm.Free.interp_bind _ c f
 
 /-- One forward call, logged: the logging permutation, the tape kept. -/
 theorem logAt_fwdF (g : KeccakState → KeccakState) (x : KeccakState) :
@@ -81,20 +81,20 @@ theorem lift_bind {α β : Type} (x : StateM (List KeccakState) α) (f : α → 
   rfl
 
 /-- **The tree's calls are its forward inputs**, reversed, at any tape. -/
-theorem buildTreeM_log (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word)
+theorem buildTreeM_log (g : KeccakState → KeccakState) (height : ℕ) (word : Spec.Prover.Word)
     (t : List ℕ) :
-    ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) height word).run []).2 =
-      (fwdLog g (LeanPcs.Prover.buildTreeM fwdF height word) t).reverse := by
-  have h1 : logAt g (LeanPcs.Prover.buildTreeM fwdF height word) =
-      LeanPcs.Prover.buildTreeM (fun x ↦ logAt g (fwdF x)) height word :=
+    ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) height word).run []).2 =
+      (fwdLog g (Spec.LeanPcs.Prover.buildTreeM fwdF height word) t).reverse := by
+  have h1 : logAt g (Spec.LeanPcs.Prover.buildTreeM fwdF height word) =
+      Spec.LeanPcs.Prover.buildTreeM (fun x ↦ logAt g (fwdF x)) height word :=
     LeanPcs.Natural.buildTreeM_natural (fun {_} x ↦ logAt g x) (fun a ↦ logAt_pure g a)
       (fun x f ↦ logAt_bind g x f) fwdF height word
   have h2 : (fun x ↦ logAt g (fwdF x)) = fun x ↦ StateT.lift (logPerm g x) := funext (logAt_fwdF g)
-  have h3 : LeanPcs.Prover.buildTreeM (fun x ↦ (StateT.lift (logPerm g x) : LogM KeccakState)) height word =
-      StateT.lift (LeanPcs.Prover.buildTreeM (logPerm g) height word) :=
+  have h3 : Spec.LeanPcs.Prover.buildTreeM (fun x ↦ (StateT.lift (logPerm g x) : LogM KeccakState)) height word =
+      StateT.lift (Spec.LeanPcs.Prover.buildTreeM (logPerm g) height word) :=
     (LeanPcs.Natural.buildTreeM_natural (fun {_} x ↦ (StateT.lift x : LogM _)) (fun a ↦ lift_pure a)
       (fun x f ↦ lift_bind x f) (logPerm g) height word).symm
-  have hrun := logAt_run g (LeanPcs.Prover.buildTreeM fwdF height word) t []
+  have hrun := logAt_run g (Spec.LeanPcs.Prover.buildTreeM fwdF height word) t []
   rw [h1, h2, h3] at hrun
   have h4 := congrArg Prod.snd hrun
   simp only [List.append_nil] at h4
@@ -102,11 +102,11 @@ theorem buildTreeM_log (g : KeccakState → KeccakState) (height : ℕ) (word : 
   rfl
 
 /-- **A call of the commitment's tree is a forward input of the commitment**, at any tape. -/
-theorem treeCalls_mem {g : KeccakState → KeccakState} {shape : LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
+theorem treeCalls_mem {g : KeccakState → KeccakState} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
     {c : KeccakState} (h : c ∈ treeCalls g shape w) (t : List ℕ) :
-    c ∈ fwdLog g (LeanPcs.Prover.commit fwdF shape w) t := by
+    c ∈ fwdLog g (Spec.LeanPcs.Prover.commit fwdF shape w) t := by
   unfold treeCalls at h
-  unfold LeanPcs.Prover.commit
+  unfold Spec.LeanPcs.Prover.commit
   split at h
   next first rest hl =>
     simp only [hl]
@@ -137,9 +137,9 @@ theorem forIn_sendInteger_run' (vs : List Nat) (c : KeccakChannel) :
 
 /-- **The writer to the bus draw, run**: the row counts, `C1`'s root and out-of-domain answer written, then the wide
 draw of four. -/
-theorem frontA_run' (trace : Trace) (c1 : LeanPcs.Commitment) (c : KeccakChannel) :
+theorem frontA_run' (trace : Trace) (c1 : Spec.LeanPcs.Commitment) (c : KeccakChannel) :
     (frontA π trace c1).run c =
-      (((c.write (countsBytes trace.shape.tableRows)).write (LeanPcs.digestBytes c1.root)).write
+      (((c.write (countsBytes trace.shape.tableRows)).write (Spec.LeanPcs.digestBytes c1.root)).write
         (scalarBytes c1.oodValue)).sampleWideWith π 4 := by
   unfold frontA
   simp only [StateT.run_bind, forIn_sendInteger_run', sendRoot_run, send_run, sampleWideW_run, pure_bind]
@@ -151,20 +151,20 @@ end Writer
 variable (g : KeccakState → KeccakState)
 
 /-- A forward input of a commitment is one of its staged commitment followed by anything. -/
-theorem mem_commitS_left {ε β : Type} {err : Fail → ε} {shape : LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    {f : LeanPcs.Prover.Committed shape → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
-    (h : y ∈ fwdLog g (LeanPcs.Prover.commit fwdF shape w) t) :
+theorem mem_commitS_left {ε β : Type} {err : Fail → ε} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
+    {f : Spec.LeanPcs.Prover.Committed shape → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
+    (h : y ∈ fwdLog g (Spec.LeanPcs.Prover.commit fwdF shape w) t) :
     y ∈ fwdLog g ((commitS fwdF err shape w >>= f).run) t := by
   unfold commitS someOrS
   rw [bind_assoc]
   exact mem_lift_bind_left g h
 
 /-- **The calls of `C1`'s commitment are the honest tail's.** -/
-theorem c1Call_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment)
+theorem c1Call_mem_tail (deployment : Deployment) (commitment : Spec.LeanPcs.Commitment)
     (choice : Security.Pi1.CompletenessChoice)
     {trace : Trace} (htr : traceOf deployment.shape deployment.program choice.publicInput choice.witness = some trace)
     (t : List ℕ) {y : KeccakState}
-    (h : y ∈ fwdLog g (LeanPcs.Prover.commit fwdF (c1Shape trace.shape) (c1Words trace (qflockOf trace))) t) :
+    (h : y ∈ fwdLog g (Spec.LeanPcs.Prover.commit fwdF (c1Shape trace.shape) (c1Words trace (qflockOf trace))) t) :
     y ∈ fwdLog g (tailG fwdF deployment commitment choice) t := by
   unfold tailG
   rw [fwdLog_map, ExceptT.run_bind]
@@ -175,16 +175,17 @@ theorem c1Call_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitme
 
 /-- **The bus draw's call is the honest tail's**: the block of the bus message, given the honest run's values at `g`
 up to the seed. -/
-theorem busCall_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment)
+theorem busCall_mem_tail (deployment : Deployment) (commitment : Spec.LeanPcs.Commitment)
     (choice : Security.Pi1.CompletenessChoice)
     {trace : Trace} (htr : traceOf deployment.shape deployment.program choice.publicInput choice.witness = some trace)
-    {c1 : LeanPcs.Prover.Committed (c1Shape trace.shape)}
-    (hc1 : Id.run (LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))) = some c1)
-    {f : LeanPcs.Prover.Committed (setupShape deployment.shape)}
-    (hf : Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
+    {c1 : Spec.LeanPcs.Prover.Committed (c1Shape trace.shape)}
+    (hc1 : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))) = some
+      c1)
+    {f : Spec.LeanPcs.Prover.Committed (setupShape deployment.shape)}
+    (hf : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
       (setupWords deployment.program deployment.shape)) = some f)
     (hlen : (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv
-      choice.publicInput f.commitment)) trace c1.commitment).length < LeanPcs.Protocol.KeccakHash.rate)
+      choice.publicInput f.commitment)) trace c1.commitment).length < Spec.Keccak.rate)
     (t : List ℕ) :
     blockOf (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv
       choice.publicInput f.commitment)) trace c1.commitment) ∈ fwdLog g
@@ -201,7 +202,7 @@ theorem busCall_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitm
   rw [Glue.front_eq]
   refine mem_writer_bind_left g ?_
   rw [frontA_run', sampleWideWith_eq, fwdLog_map, keccak256RateWith, fwdLog_map, absorbing_writes]
-  have e : ∀ s : Bytes, s ++ (countsBytes trace.shape.tableRows ++ LeanPcs.digestBytes c1.commitment.root ++
+  have e : ∀ s : Bytes, s ++ (countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.commitment.root ++
       scalarBytes c1.commitment.oodValue) = busMsg s trace c1.commitment := fun s ↦ by
     simp [busMsg, List.append_assoc]
   rw [e, keccakStateWith_single _ _ hlen, fwdLog_fwdF]
@@ -236,7 +237,7 @@ theorem honestRecorded : HonestRecorded := by
     r.1.choice.publicInput f'.commitment) hlen6 c1.commitment
   have hlt : (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (LeanPcs.Complete.gOf r.2 x)) deployment.shape
       deployment.programIv r.1.choice.publicInput f'.commitment)) trace c1.commitment).length <
-      LeanPcs.Protocol.KeccakHash.rate := by
+      Spec.Keccak.rate := by
     rw [hml]; exact (by decide : (120 : ℕ) < 136)
   rw [hseed]
   exact forwardLookup_isSome_of_mem r.2 _ _

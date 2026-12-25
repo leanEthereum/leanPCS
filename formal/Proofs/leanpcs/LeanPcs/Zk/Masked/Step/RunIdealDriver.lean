@@ -40,6 +40,8 @@ every nonce of a search asks `π` at one input and the search fails as its first
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`, `[ZkLayoutRare]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -49,10 +51,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (prodRound grindTries)
-open LeanPcs.Prover
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
+open Spec.Prover (prodRound grindTries)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open LeanPcs.Zk.Calls (cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -468,10 +470,10 @@ theorem runS_absorbNonce_silent {s : RomSim} {sp : Sponge} {base : KeccakState}
     {pend : List (E × Nat)} (h : Silent s sp base pend) (x : E) (c : RomCache) :
     runS (absorbNonce lazyOps.perm sp x) s c =
       runS (duplex lazyOps.perm ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩ >>= fun sp₂ ↦
-        pure (Keccak.lane sp₂.state 3,
+        pure (F1600.lane sp₂.state 3,
           ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge))) s c := by
   have e : absorbNonce lazyOps.perm sp x = absorb lazyOps.perm sp x dsPowNonce >>= fun sp₁ ↦
-      duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (Keccak.lane sp₂.state 3,
+      duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (F1600.lane sp₂.state 3,
         ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := rfl
   rw [e, runS_bind, runS_absorb_silent h, pure_bind]
 
@@ -483,7 +485,7 @@ theorem runS_absorbNonce_hit {s : RomSim} {sp : Sponge} {base : KeccakState}
       (state320Equiv (duplexInput ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩)) =
         some (state320Equiv u)) :
     runS (absorbNonce lazyOps.perm sp x) s c =
-      pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s), c) := by
+      pure (((F1600.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s), c) := by
   rw [runS_absorbNonce_silent h, runS_bind, runS_duplex_hit _ c hy, pure_bind, runS_pure,
     state320Equiv.symm_apply_apply]
 
@@ -496,10 +498,10 @@ theorem runS_absorbNonce_full {sp : Sponge} (hfull : sp.pending.length = rateSca
         runS (absorbNonce lazyOps.perm sp x) w.1.2 w.2 := by
   have e : absorbNonce lazyOps.perm sp x = duplex lazyOps.perm sp >>= fun sp₀ ↦
       duplex lazyOps.perm ⟨sp₀.state, sp₀.pending ++ [(x, dsPowNonce)], sp₀.ground⟩ >>=
-        fun sp₂ ↦ pure (Keccak.lane sp₂.state 3,
+        fun sp₂ ↦ pure (F1600.lane sp₂.state 3,
           ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := by
     have e1 : absorbNonce lazyOps.perm sp x = absorb lazyOps.perm sp x dsPowNonce >>= fun sp₁ ↦
-        duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (Keccak.lane sp₂.state 3,
+        duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (F1600.lane sp₂.state 3,
           ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := rfl
     have e2 : absorb lazyOps.perm sp x dsPowNonce = duplex lazyOps.perm sp >>= fun sponge ↦
         pure { sponge with pending := sponge.pending ++ [(x, dsPowNonce)] } := by
@@ -518,19 +520,19 @@ theorem runS_absorbNonce_full {sp : Sponge} (hfull : sp.pending.length = rateSca
 
 /-- A step of the nonce search. -/
 theorem searchM_succ (bits : Nat) (sp : Sponge) (n count : Nat) :
-    LeanPcs.WhirProver.searchM lazyOps.perm bits sp n (count + 1) =
-      absorbNonce lazyOps.perm sp (LeanPcs.WhirProver.nonceOf n) >>= fun r ↦
-        if powOk bits r.1 then pure (some (LeanPcs.WhirProver.nonceOf n))
-        else LeanPcs.WhirProver.searchM lazyOps.perm bits sp (n + 1) count := by
-  rw [LeanPcs.WhirProver.searchM]
+    Spec.Prover.searchM lazyOps.perm bits sp n (count + 1) =
+      absorbNonce lazyOps.perm sp (Spec.Prover.nonceOf n) >>= fun r ↦
+        if powOk bits r.1 then pure (some (Spec.Prover.nonceOf n))
+        else Spec.Prover.searchM lazyOps.perm bits sp (n + 1) count := by
+  rw [Spec.Prover.searchM]
 
 /-- **A search from a sponge whose queue is full**: the queue is permuted, and the search runs
 from the states that the call leaves. -/
 theorem runS_searchM_full {sp : Sponge} (hfull : sp.pending.length = rateScalars)
     (bits n count : Nat) (s : RomSim) (c : RomCache) :
-    runS (LeanPcs.WhirProver.searchM lazyOps.perm bits sp n (count + 1)) s c =
+    runS (Spec.Prover.searchM lazyOps.perm bits sp n (count + 1)) s c =
       runS (duplex lazyOps.perm sp) s c >>= fun w ↦
-        runS (LeanPcs.WhirProver.searchM lazyOps.perm bits sp n (count + 1)) w.1.2 w.2 := by
+        runS (Spec.Prover.searchM lazyOps.perm bits sp n (count + 1)) w.1.2 w.2 := by
   simp only [searchM_succ, runS_bind]
   rw [runS_absorbNonce_full hfull, bind_assoc]
 
@@ -552,36 +554,36 @@ theorem search_le (bits : Nat) (hbits : bits ≤ 64) (sp : Sponge) (base : Kecca
         Sz T s' c' → Silent s' sp base pend →
         Common.forwardLookup s'.edges (nonceIn base pend sp.ground m) = some (state320Equiv u) →
         FreshAll s' c' u →
-        Pr{let b ← Kr (some (LeanPcs.WhirProver.nonceOf m)) s' c'}[b] ≤
+        Pr{let b ← Kr (some (Spec.Prover.nonceOf m)) s' c'}[b] ≤
           Pr{let b ← Gi (challengeOf u)}[b] + ε) →
-      Pr{let b ← runS (LeanPcs.WhirProver.searchM lazyOps.perm bits sp n count) s c >>=
+      Pr{let b ← runS (Spec.Prover.searchM lazyOps.perm bits sp n count) s c >>=
           fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤
         Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + count * callErr T + Rom.missProb bits ^ count := by
   intro count
   induction count with
   | zero =>
     intro n M s c _ _ _ _ _ _
-    have e : LeanPcs.WhirProver.searchM lazyOps.perm bits sp n 0 = pure none := rfl
+    have e : Spec.Prover.searchM lazyOps.perm bits sp n 0 = pure none := rfl
     rw [e, runS_pure, pure_bind, pow_zero]
     exact (prEvent_le_one _).trans le_add_self
   | succ count ih =>
     intro n M s c hn hM hs hq hfr hpass
     have hx : FreshF s c (state320Equiv (duplexInput
-        ⟨base, pend ++ [(LeanPcs.WhirProver.nonceOf n, dsPowNonce)], sp.ground⟩)) :=
+        ⟨base, pend ++ [(Spec.Prover.nonceOf n, dsPowNonce)], sp.ground⟩)) :=
       hfr n le_rfl (by omega)
     rw [searchM_succ, runS_bind, runS_absorbNonce_silent hq, runS_bind]
     simp only [bind_assoc, runS_pure, pure_bind]
     refine (duplex_le hs hx
-      (fun sp₂ s' c' ↦ runS (if powOk bits (Keccak.lane sp₂.state 3) = true then
-          pure (some (LeanPcs.WhirProver.nonceOf n))
-        else LeanPcs.WhirProver.searchM lazyOps.perm bits sp (n + 1) count) s' c' >>=
+      (fun sp₂ s' c' ↦ runS (if powOk bits (F1600.lane sp₂.state 3) = true then
+          pure (some (Spec.Prover.nonceOf n))
+        else Spec.Prover.searchM lazyOps.perm bits sp (n + 1) count) s' c' >>=
           fun w ↦ Kr w.1.1 w.1.2 w.2)
-      (fun u ↦ if powOk bits (Keccak.lane u 3) = true then Pr{let b ← Gi (challengeOf u)}[b]
+      (fun u ↦ if powOk bits (F1600.lane u 3) = true then Pr{let b ← Gi (challengeOf u)}[b]
         else Pr{let b ← ($ᵗ E) >>= Gi}[b] +
           (count * callErr T + Rom.missProb bits ^ count)) ε
       fun u s' c' hpost ↦ ?_).trans ?_
     · dsimp only
-      by_cases hp : powOk bits (Keccak.lane u 3) = true
+      by_cases hp : powOk bits (F1600.lane u 3) = true
       · simp only [hp, ↓reduceIte]
         rw [runS_pure, pure_bind]
         exact hpass n u s' c' le_rfl (by omega) (hpost.sz.mono (by omega)) (hq.ext hpost.ext)
@@ -615,19 +617,19 @@ theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤
     (hpass : ∀ (x : E) (u : KeccakState) (s' : RomSim) (c' : RomCache),
       Sz (M + 1 + fuel) s' c' → FreshAll s' c' u →
       runS (absorbNonce lazyOps.perm sp x) s' c' =
-        pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
+        pure (((F1600.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
       Pr{let b ← Kr (some x) s' c'}[b] ≤ Pr{let b ← Gi (challengeOf u)}[b] + ε) :
-    Pr{let b ← runS (LeanPcs.WhirProver.findNonceBelow lazyOps.perm bits sp fuel) s c >>=
+    Pr{let b ← runS (LeanPcs.Protocol.findNonceBelow lazyOps.perm bits sp fuel) s c >>=
         fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤
       Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + fuel * callErr (M + 1 + fuel) +
         Rom.missProb bits ^ fuel + callErr M := by
-  show Pr{let b ← runS (LeanPcs.WhirProver.searchM lazyOps.perm bits sp 0 fuel) s c >>=
+  show Pr{let b ← runS (Spec.Prover.searchM lazyOps.perm bits sp 0 fuel) s c >>=
     fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤ _
   by_cases hfull : sp.pending.length = rateScalars
   · obtain ⟨f', rfl⟩ : ∃ f', fuel = f' + 1 := ⟨fuel - 1, by omega⟩
     rw [runS_searchM_full hfull, bind_assoc]
     refine (duplex_le hs hfr.freshF_duplexInput
-      (fun _ s' c' ↦ runS (LeanPcs.WhirProver.searchM lazyOps.perm bits sp 0 (f' + 1)) s' c' >>=
+      (fun _ s' c' ↦ runS (Spec.Prover.searchM lazyOps.perm bits sp 0 (f' + 1)) s' c' >>=
         fun w ↦ Kr w.1.1 w.1.2 w.2) (fun _ ↦ 0)
       (Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + ((f' + 1 : ℕ) : ℝ≥0∞) * callErr (M + 1 + (f' + 1)) +
         Rom.missProb bits ^ (f' + 1)) fun u s' c' hpost ↦ ?_).trans ?_
@@ -636,7 +638,7 @@ theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤
         (f' + 1) 0 (M + 1) s' c' (by omega) (by omega) hpost.sz
         (Or.inr ⟨hfull, hpost.held, rfl⟩)
         (fun m _ _ ↦ SpFresh.freshF_duplexInput
-          (sp := ⟨u, [] ++ [(LeanPcs.WhirProver.nonceOf m, dsPowNonce)], sp.ground⟩)
+          (sp := ⟨u, [] ++ [(Spec.Prover.nonceOf m, dsPowNonce)], sp.ground⟩)
           fun y hy _ ↦ hpost.freshAll' y hy)
         fun m u' s'' c'' _ _ hsz hq hl hfa ↦
           hpass _ u' s'' c'' hsz hfa (runS_absorbNonce_hit hq _ c'' hl)
@@ -644,14 +646,14 @@ theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤
   · have hlt : sp.pending.length < rateScalars := lt_of_le_of_ne hlen hfull
     exact (search_le bits hbits sp sp.state sp.pending hlt Kr Gi ε (M + 1 + fuel) fuel 0 M s c
       (by omega) (by omega) hs (Or.inl ⟨hfull, rfl, rfl⟩)
-      (fun m _ _ ↦ (hfr.append (LeanPcs.WhirProver.nonceOf m, dsPowNonce)).freshF_duplexInput)
+      (fun m _ _ ↦ (hfr.append (Spec.Prover.nonceOf m, dsPowNonce)).freshF_duplexInput)
       fun m u' s'' c'' _ _ hsz hq hl hfa ↦
         hpass _ u' s'' c'' hsz hfa (runS_absorbNonce_hit hq _ c'' hl)).trans le_self_add
 
 /-- **A proof-of-work search, then a computation, against a uniform challenge**: from a found
 nonce, absorbed again with no new call to a state `u`, the computation against the ideal one at
 the challenge of `u`. A search that finds no nonce is paid by the error. -/
-theorem stepLe_search {α : Type} (bits : Nat) (hb : bits ≤ Spec.Whir.queryGrindingBits) {M r : Nat}
+theorem stepLe_search {α : Type} (bits : Nat) (hb : bits ≤ Spec.Verifier.Whir.queryGrindingBits) {M r : Nat}
     {s : RomSim} {c : RomCache} {sp : Sponge} (hs : Sz M s c) (hfr : SpFresh s c sp)
     (hlen : sp.pending.length ≤ rateScalars) (hr : 2 * grindTries + 2 ≤ r)
     {f : Option E → OracleComp LSpec (α × LazyDriver (List E))}
@@ -659,10 +661,10 @@ theorem stepLe_search {α : Type} (bits : Nat) (hb : bits ≤ Spec.Whir.queryGri
     (h : ∀ (x : E) (u : KeccakState) (s' : RomSim) (c' : RomCache),
       Sz (M + 1 + grindTries) s' c' → FreshAll s' c' u →
       runS (absorbNonce lazyOps.perm sp x) s' c' =
-        pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
+        pure (((F1600.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
       StepLe (M + 1 + grindTries) (r - (2 * grindTries + 2)) (f (some x)) (Y (challengeOf u))
         s' c') :
-    StepLe M r (LeanPcs.WhirProver.findNonceBelow lazyOps.perm bits sp grindTries >>= f)
+    StepLe M r (LeanPcs.Protocol.findNonceBelow lazyOps.perm bits sp grindTries >>= f)
       (($ᵗ E) >>= Y) s c := by
   intro F G hFG
   rw [runS_bind, bind_assoc, bind_assoc]
@@ -770,15 +772,15 @@ crude (`Calls.Crude`). -/
 theorem opening_moves_cost {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     {first : Level} {rest' : List Level} (hl : ladder (n + 2) logInvRate = some (first :: rest'))
     (pt : List E) (v : E) (z : List E) (o : E) :
-    LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Whir.queryGrindingBits) True (fun _ ↦ True)
+    LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Verifier.Whir.queryGrindingBits) True (fun _ ↦ True)
         (fun _ ↦ False)
-        (stopInK 1 Spec.Whir.initialFold (verifyWhir (first :: rest') (n + 2) pt v z o)) ∧
+        (stopInK 1 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v z o)) ∧
       Calls.PCost lazyCosts (fun _ ↦ True)
-        (stopInK 1 Spec.Whir.initialFold (verifyWhir (first :: rest') (n + 2) pt v z o))
+        (stopInK 1 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v z o))
         (lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts) ∧
       Calls.Crude (first :: rest') := by
   have hq : ∀ level ∈ first :: rest',
-      level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Spec.Whir.queryGrindingBits := by
+      level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Spec.Verifier.Whir.queryGrindingBits := by
     obtain ⟨f2, r2, hl2, -, -, -, hq2⟩ := LeanPcs.Complete.exists_ladder hvalid.zk.1
     have e : some (first :: rest') = some (f2 :: r2) := hl.symm.trans hl2
     injection e with e
@@ -792,11 +794,11 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logIn
     exact hcr3
   have hn : n + 2 ≤ 32 := by
     have := hvalid.zk.1.2.1
-    unfold LeanPcs.maxVariables at this
+    unfold Spec.LeanPcs.maxVariables at this
     exact this
-  refine ⟨moves_stopInK _ 1 Spec.Whir.initialFold
-    (LeanPcs.Complete.moves_verifyWhir (B := Spec.Whir.queryGrindingBits) le_rfl
-      (first :: rest') hq (n + 2) pt v z o), Calls.pCost_stopInK _ 1 Spec.Whir.initialFold _ ?_, hcr⟩
+  refine ⟨moves_stopInK _ 1 Spec.Verifier.Whir.initialFold
+    (LeanPcs.Complete.moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl
+      (first :: rest') hq (n + 2) pt v z o), Calls.pCost_stopInK _ 1 Spec.Verifier.Whir.initialFold _ ?_, hcr⟩
   refine Calls.verifyWhir_cost (c := lazyCosts) ?_ (fun _ _ _ ↦ le_rfl) le_rfl
     (first :: rest') _ _ _ _ _ hn (fun l hm ↦ ⟨(hcr.2 l hm).1, (hcr.2 l hm).2.1⟩)
     (fun l hm ↦ ?_)
@@ -812,11 +814,11 @@ then reads a scalar, and the driver holds the planted tree, the challenge in its
 read next. -/
 theorem sampledDriver_openDriver_read {choice : EnvChoice} {first : Level} {rest' : List Level}
     (hl' : zkLevels choice.n choice.logInvRate = first :: rest')
-    (hfold : first.whir.fold = Spec.Whir.initialFold) (levels : Array (Array Digest320))
+    (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold) (levels : Array (Array Digest320))
     (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
     (seed state : KeccakState) (ε : E) :
     ∃ (kV k' : E → VerifierProgram (List E)),
-      stopInK 1 Spec.Whir.initialFold (verifyWhir (first :: rest') (choice.n + 2)
+      stopInK 1 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (choice.n + 2)
         (ZkLayout.point p).toList v z commitment.oodValue) = .sample kV ∧ kV ε = .read k' ∧
       sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
           state =
@@ -827,7 +829,7 @@ theorem sampledDriver_openDriver_read {choice : EnvChoice} {first : Level} {rest
   unfold openDriver
   rw [hl']
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
-  obtain rfl : fold = Spec.Whir.initialFold := hfold
+  obtain rfl : fold = Spec.Verifier.Whir.initialFold := hfold
   exact ⟨_, _, rfl, rfl, rfl⟩
 
 /-- **The opening's run against the ideal driver's**: the program, ended at the first fold
@@ -863,7 +865,7 @@ theorem opening_le_idealDriver {choice : EnvChoice}
   obtain ⟨kV, k', hV, hR, hshape⟩ := sampledDriver_openDriver_read hl' hfold levels commitment p v z
     seed state ε
   rw [hV] at hM hC
-  have hM2 : LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Whir.queryGrindingBits) True
+  have hM2 : LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Verifier.Whir.queryGrindingBits) True
       (fun _ ↦ True) (fun _ ↦ False) (kV ε) := hM ε
   have hC2 := hC.2 ε
   rw [hR] at hM2 hC2

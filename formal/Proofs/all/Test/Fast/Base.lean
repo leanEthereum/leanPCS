@@ -8,7 +8,7 @@ public import Fast.Keccak
 public import Spec.Evm.Run
 public import Spec.Chacha
 public import Spec.Frame.Oracle
-public import Spec.Schemes.LeanPcsProver
+public import Spec.LeanPcs.Prover
 public import Spec.Verifier.RingSwitch
 public import Spec.Membership.Domain
 import Fast.Copy
@@ -30,16 +30,16 @@ leaves and levels, the folds of the sumcheck and the tables of WHIR.
 
 @[expose] public section
 
-fast_copy_modules Spec holding Spec.Membership.layer LeanPcs.WhirProver.stackCodes LeanPcs.WhirProver.levelCodes
-  LeanPcs.WhirProver.foldPairsA LeanPcs.WhirProver.stackTableA LeanPcs.WhirProver.eqTable LeanPcs.Prover.buildTreeM
-  LeanPcs.Prover.levelsM LeanPcs.Prover.commit LeanPcs.Prover.Committed.claimAt LeanPcs.WhirProver.glueTablesA
-  LeanPcs.WhirProver.queryTableA LeanPcs.WhirProver.tensorA LeanPcs.WhirProver.mleA
-      LeanPcs.Protocol.Verifier.multilinearEval
+fast_copy_modules Spec holding Spec.Membership.layer Spec.Prover.stackCodes Spec.Prover.levelCodes
+  Spec.Prover.foldPairsA Spec.Prover.stackTableA Spec.Prover.eqTable Spec.LeanPcs.Prover.buildTreeM
+  Spec.LeanPcs.Prover.levelsM Spec.LeanPcs.Prover.commit Spec.LeanPcs.Prover.Committed.claimAt Spec.Prover.glueTablesA
+  Spec.Prover.queryTableA Spec.Prover.tensorA Spec.Prover.mleA
+      Spec.Verifier.multilinearEval
 
 namespace Test.Fast
 
-open Spec.Field LeanPcs.WhirProver LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs
+open Spec.Field Spec.Keccak Spec.Prover Spec.LeanIsa Spec.Verifier
+open Spec.Verifier.Compile Spec.LeanPcs
 
 /-- `Spec.Membership.layer`, its entries computed by tasks. -/
 def layerPar {M : Type} [Spec.Membership.Scalable M] (forward : Bool) (offsetDigits : List K) (k : Nat)
@@ -117,11 +117,11 @@ def stackTableAPar (μ : Nat) (stack : Array K) : Array E :=
 def eqTablePar (point : List E) : Array E :=
   point.foldl (fun out r ↦ parMap (· * (1 + r)) out ++ parMap (· * r) out) #[1]
 
-@[csimp] theorem eqTable_eq : @LeanPcs.WhirProver.eqTable = @eqTablePar := by
+@[csimp] theorem eqTable_eq : @Spec.Prover.eqTable = @eqTablePar := by
   funext point
-  simp only [LeanPcs.WhirProver.eqTable, eqTablePar, parMap_eq]
+  simp only [Spec.Prover.eqTable, eqTablePar, parMap_eq]
 
-/-- `LeanPcs.Prover.levelsM`, each level's parents computed by tasks (`parMapM`). -/
+/-- `Spec.LeanPcs.Prover.levelsM`, each level's parents computed by tasks (`parMapM`). -/
 def levelsMPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) :
     Nat → Array Digest320 → M (List (Array Digest320))
   | 0, level => pure [level]
@@ -131,22 +131,22 @@ def levelsMPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState
     let rest ← levelsMPar π k parents
     pure (level :: rest)
 
-@[csimp] theorem levelsM_eq : @LeanPcs.Prover.levelsM = @levelsMPar := by
+@[csimp] theorem levelsM_eq : @Spec.LeanPcs.Prover.levelsM = @levelsMPar := by
   funext M _ π k level
   induction k generalizing level with
   | zero => rfl
-  | succ k ih => simp only [LeanPcs.Prover.levelsM, levelsMPar, parMapM_eq, ih]
+  | succ k ih => simp only [Spec.LeanPcs.Prover.levelsM, levelsMPar, parMapM_eq, ih]
 
-/-- `LeanPcs.Prover.buildTreeM`, the leaves computed by tasks (`parMapM`). -/
+/-- `Spec.LeanPcs.Prover.buildTreeM`, the leaves computed by tasks (`parMapM`). -/
 def buildTreeMPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (height : Nat) (word : Word) :
-    M LeanPcs.Prover.Tree := do
+    M Spec.LeanPcs.Prover.Tree := do
   let leaves ← parMapM (fun x ↦ hashLeafWith π (word x)) (Array.range (2 ^ height))
-  let levels ← LeanPcs.Prover.levelsM π height leaves
+  let levels ← Spec.LeanPcs.Prover.levelsM π height leaves
   pure ⟨height, word, levels.toArray⟩
 
-@[csimp] theorem buildTreeM_eq : @LeanPcs.Prover.buildTreeM = @buildTreeMPar := by
+@[csimp] theorem buildTreeM_eq : @Spec.LeanPcs.Prover.buildTreeM = @buildTreeMPar := by
   funext M _ π height word
-  simp only [LeanPcs.Prover.buildTreeM, buildTreeMPar, parMapM_eq]
+  simp only [Spec.LeanPcs.Prover.buildTreeM, buildTreeMPar, parMapM_eq]
 
 /-- `glueTablesA`, its sums computed by tasks. -/
 def glueTablesAPar (lam : E) (W : Array E) (Ts : List (Array E)) : Array E :=
@@ -205,28 +205,29 @@ theorem mleA_map_ofK (t : Array K) (point : List E) : mleA (t.map ofK) point = m
   funext t point
   exact mleA_map_ofK t point
 
-/-- `LeanPcs.Prover.Committed.claimAt`, the multilinear extension on the words' array (`mleKA`). -/
-def claimAtPar {shape : LeanPcs.Shape} (committed : LeanPcs.Prover.Committed shape) (point : Vector E shape.n) :
-    LeanPcs.PcsClaim shape.n :=
+/-- `Spec.LeanPcs.Prover.Committed.claimAt`, the multilinear extension on the words' array (`mleKA`). -/
+def claimAtPar {shape : Spec.LeanPcs.Shape} (committed : Spec.LeanPcs.Prover.Committed shape) (point : Vector E shape.n)
+    :
+    Spec.LeanPcs.PcsClaim shape.n :=
   ⟨point, mleKA committed.words.toArray point.toList⟩
 
-@[csimp] theorem claimAt_eq : @LeanPcs.Prover.Committed.claimAt = @claimAtPar := by
+@[csimp] theorem claimAt_eq : @Spec.LeanPcs.Prover.Committed.claimAt = @claimAtPar := by
   funext shape committed point
-  simp only [LeanPcs.Prover.Committed.claimAt, claimAtPar, multilinearEval_eq_mleA, toArray_map_ofK, mleA_map_ofK]
+  simp only [Spec.LeanPcs.Prover.Committed.claimAt, claimAtPar, multilinearEval_eq_mleA, toArray_map_ofK, mleA_map_ofK]
 
-/-- `LeanPcs.Prover.commit`, the out-of-domain value on the words' array (`mleA`). -/
-def commitPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : LeanPcs.Shape)
-    (words : Vector K (2 ^ shape.n)) : M (Option (LeanPcs.Prover.Committed shape)) := do
+/-- `Spec.LeanPcs.Prover.commit`, the out-of-domain value on the words' array (`mleA`). -/
+def commitPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : Spec.LeanPcs.Shape)
+    (words : Vector K (2 ^ shape.n)) : M (Option (Spec.LeanPcs.Prover.Committed shape)) := do
   let some (first :: _) := ladder shape.n shape.logInvRate | pure none
-  let tree ← LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir)
+  let tree ← Spec.LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir)
     (stackWordFast shape.n shape.logInvRate words.toArray)
   let oodPoint ← oodPointWith π shape tree.root
   let oodValue := mleKA words.toArray oodPoint
   return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
 
-@[csimp] theorem commit_eq : @LeanPcs.Prover.commit = @commitPar := by
+@[csimp] theorem commit_eq : @Spec.LeanPcs.Prover.commit = @commitPar := by
   funext M _ π shape words
-  simp only [LeanPcs.Prover.commit, commitPar, multilinearEval_eq_mleA, toArray_map_ofK, mleA_map_ofK]
+  simp only [Spec.LeanPcs.Prover.commit, commitPar, multilinearEval_eq_mleA, toArray_map_ofK, mleA_map_ofK]
   cases ladder shape.n shape.logInvRate with
   | none => rfl
   | some l => cases l <;> rfl

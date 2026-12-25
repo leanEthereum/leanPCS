@@ -20,12 +20,14 @@ the verifier's reduction a few Keccak-256 calls each, the label `176` bytes for 
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs hiding verifyWith
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
+open LeanPcs LeanPcs.Protocol Spec.Keccak
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Membership.Soundness (keccak_cost_le)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind0)
@@ -95,15 +97,15 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m K
 
 /-- `Chain.initWith` hashes the label with Keccak-256 and starts the chain at the digest. -/
 theorem initWith_eq (lab : Bytes) :
-    Chain.initWith π lab = (fun h ↦ (⟨KeccakHash.digestBytes h, []⟩ : Chain)) <$> KeccakHash.keccak256With π lab := by
+    Chain.initWith π lab = (fun h ↦ (⟨digestBytes h, []⟩ : Chain)) <$> Keccak.keccak256With π lab := by
   unfold Chain.initWith
   rw [map_eq_bind_pure_comp]
   rfl
 
 /-- `sampleWith` hashes the state and pending words; the digest gives the challenge and the state. -/
 theorem sampleWith_eq (chain : Chain) :
-    chain.sampleWith π = (fun h ↦ (PcsUse.Chain.chalOfDigest h, (⟨KeccakHash.digestBytes h, []⟩ : Chain))) <$>
-      KeccakHash.keccak256With π (chain.state ++ Membership.Soundness.pend chain.pending) := by
+    chain.sampleWith π = (fun h ↦ (PcsUse.Chain.chalOfDigest h, (⟨digestBytes h, []⟩ : Chain))) <$>
+      Keccak.keccak256With π (chain.state ++ Membership.Soundness.pend chain.pending) := by
   unfold Chain.sampleWith
   rw [map_eq_bind_pure_comp]
   rfl
@@ -129,7 +131,8 @@ theorem always_sampleWith (chain : Chain) :
 
 /-- Initialising a chain on at most `n` label bytes costs at most `blocks n` permutation calls. -/
 theorem initWith_cost (lab : Bytes) {n : ℕ} (h : lab.length ≤ n) :
-    (Chain.initWith Rpm.queryPermutation lab).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.VCalls.blocks n) := by
+    (Chain.initWith Rpm.queryPermutation lab).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.Sound.Calls.blocks n) :=
+      by
   rw [initWith_eq]
   exact cost_map _ (keccak_cost_le _ h)
 
@@ -137,7 +140,7 @@ theorem initWith_cost (lab : Bytes) {n : ℕ} (h : lab.length ≤ n) :
   ≤ n`. -/
 theorem sampleWith_cost {chain : Chain} (hc : freshChain chain) (xs : List E) {n : ℕ} (h : 32 + 32 * xs.length ≤ n) :
     ((chain.absorbAll xs).sampleWith Rpm.queryPermutation).QueryCostAtMost Rpm.permutationCallCost
-      (LeanPcs.VCalls.blocks n) := by
+      (LeanPcs.Sound.Calls.blocks n) := by
   obtain ⟨st, p⟩ := chain
   obtain ⟨hs, hp⟩ := hc
   dsimp only at hs hp
@@ -148,7 +151,8 @@ theorem sampleWith_cost {chain : Chain} (hc : freshChain chain) (xs : List E) {n
   exact h
 
 /-- **The reduction of a well-formed statement makes at most `7` calls.** -/
-theorem reduceWith_cost (index : LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true) (stream : List E) :
+theorem reduceWith_cost (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true) (stream : List
+    E) :
     (reduceWith Rpm.queryPermutation index st stream logRows).QueryCostAtMost Rpm.permutationCallCost 7 := by
   unfold reduceWith
   rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
@@ -170,7 +174,7 @@ theorem reduceWith_cost (index : LeanPcs.Commitment) {st : Statement} (hwf : st.
     exact cost_bind (a := 1) (b := 0) h4 fun _ ↦ cost_pure _ 0
 
 /-- **The verifier's reduction makes at most `7` calls.** -/
-theorem verifyWith_cost (index : LeanPcs.Commitment) (st : Statement) (stream : List E) :
+theorem verifyWith_cost (index : Spec.LeanPcs.Commitment) (st : Statement) (stream : List E) :
     (verifyWith Rpm.queryPermutation index st stream logRows).QueryCostAtMost Rpm.permutationCallCost 7 := by
   unfold verifyWith
   by_cases hwf : st.wellFormed = true
@@ -189,7 +193,7 @@ theorem verifyWith_cost (index : LeanPcs.Commitment) (st : Statement) (stream : 
 /-! ## The frame's check -/
 
 /-- **The frame check of a frame of at most sixteen claims of at most `858` bytes makes at most `2^20` calls.** -/
-theorem checkTWith_cost (index : LeanPcs.Commitment) (att : Security.Frame.Attempt)
+theorem checkTWith_cost (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt)
     (hk : (att.openings.map Prod.fst).length ≤ 16) (hl : ∀ c ∈ att.openings.map Prod.fst, c.length ≤ 858) :
     (checkTWith Rpm.queryPermutation index att).QueryCostAtMost Rpm.permutationCallCost (2 ^ 20) := by
   unfold checkTWith
@@ -225,7 +229,7 @@ def ProofShape (proof : Proof) : Prop :=
   (proof.openings.map Prod.fst).length = 3 ∧ ∀ c ∈ proof.openings.map Prod.fst, c.length ≤ 858
 
 /-- **The frame of such a proof, checked, makes at most `2^8 + 2^20` calls.** -/
-theorem frameS_cost (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) {proof : Proof}
+theorem frameS_cost (index : Spec.LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) {proof : Proof}
     (h : ProofShape proof) : CostE (frameS index choice proof) (2 ^ 8 + 2 ^ 20) := by
   unfold frameS
   refine costE_bind_always (P := fun att ↦ att.openings = proof.openings) (costE_lift ?_) (alwaysOk_lift _ ?_)
@@ -245,19 +249,19 @@ theorem frameS_cost (index : LeanPcs.Commitment) (choice : Security.Membership.C
 variable {ε : Type} (err : Fail → ε)
 
 /-- A commitment costs at most `commitCost shape`. -/
-theorem commitS_cost (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
+theorem commitS_cost (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
     CostE (commitS Rpm.queryPermutation err shape w f) (commitCost shape) :=
   costE_someOr (PcsUse.commit_cost' shape w) _
 
 /-- An opening at a valid shape costs at most `openCost`. -/
-theorem proveS_cost {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs.Prover.Committed shape)
+theorem proveS_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Prover.Committed shape)
     (z : Vector E shape.n) (f : Fail) :
-    CostE (proveS Rpm.queryPermutation err c z f) (openCost LeanPcs.WhirProver.grindTries shape) :=
+    CostE (proveS Rpm.queryPermutation err c z f) (openCost Spec.Prover.grindTries shape) :=
   costE_someOr (PcsUse.prove_cost' hv c z) _
 
 /-- `stageA` costs at most `3` on a well-formed statement. -/
 theorem stageA_cost (index : Index) {st : Statement} (hwf : st.wellFormed = true) (cells : Array K)
-    (icom : LeanPcs.Commitment) (padding : List K) (wcom : LeanPcs.Commitment) :
+    (icom : Spec.LeanPcs.Commitment) (padding : List K) (wcom : Spec.LeanPcs.Commitment) :
     CostE (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom) 3 := by
   unfold stageA
   refine costE_bind_always (a := 2) (b := 1) (costE_lift (cost_mono (initWith_cost (label icom st) (n := 176)
@@ -272,8 +276,8 @@ theorem stageA_cost (index : Index) {st : Statement} (hwf : st.wellFormed = true
     exact costE_bind (costE_lift (drawsT_cost _)) fun _ ↦ costE_pure _ 0
 
 /-- `stageA` never fails and returns a fresh chain. -/
-theorem alwaysOk_stageA (index : Index) (st : Statement) (cells : Array K) (icom : LeanPcs.Commitment)
-    (padding : List K) (wcom : LeanPcs.Commitment) :
+theorem alwaysOk_stageA (index : Index) (st : Statement) (cells : Array K) (icom : Spec.LeanPcs.Commitment)
+    (padding : List K) (wcom : Spec.LeanPcs.Commitment) :
     AlwaysOk (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom)
       fun a ↦ freshChain a.1 := by
   unfold stageA
@@ -285,8 +289,8 @@ theorem alwaysOk_stageA (index : Index) (st : Statement) (cells : Array K) (icom
 
 /-- `stageS` from a fresh chain costs at most `8`. -/
 theorem stageS_cost (index : Index) (hl : index.circuit.logRows = logRows) (st : Statement) (cells : Array K)
-    (padding : List K) (icom wcom : LeanPcs.Commitment) {chain : Chain} (hc : freshChain chain)
-    (tcom : LeanPcs.Commitment) :
+    (padding : List K) (icom wcom : Spec.LeanPcs.Commitment) {chain : Chain} (hc : freshChain chain)
+    (tcom : Spec.LeanPcs.Commitment) :
     CostE (stageS Rpm.queryPermutation err index st cells padding icom wcom chain tcom) 8 := by
   unfold stageS
   refine costE_bind (a := 1) (b := 7) (costE_lift (cost_mono (sampleWith_cost hc _ (n := 128) (by simp [sentOf]))
@@ -305,7 +309,7 @@ theorem stageS_cost (index : Index) (hl : index.circuit.logRows = logRows) (st :
 def ClaimLengths (cl : Claims) : Prop :=
   cl.witness.point.length = 26 ∧ cl.wiring.point.length = 24 ∧ cl.copy.point.length = 28
 
-theorem always_verifyWith (index : LeanPcs.Commitment) (st : Statement) (stream : List E) :
+theorem always_verifyWith (index : Spec.LeanPcs.Commitment) (st : Statement) (stream : List E) :
     Always (verifyWith Rpm.queryPermutation index st stream logRows) fun o ↦ ∀ r, o = some r → ClaimLengths r.2 := by
   unfold verifyWith
   split
@@ -337,7 +341,7 @@ theorem always_verifyWith (index : LeanPcs.Commitment) (st : Statement) (stream 
         · exact fun r hr ↦ by cases hr
 
 theorem alwaysOk_stageS (index : Index) (hl : index.circuit.logRows = logRows) (st : Statement) (cells : Array K)
-    (padding : List K) (icom wcom : LeanPcs.Commitment) (chain : Chain) (tcom : LeanPcs.Commitment) :
+    (padding : List K) (icom wcom : Spec.LeanPcs.Commitment) (chain : Chain) (tcom : Spec.LeanPcs.Commitment) :
     AlwaysOk (stageS Rpm.queryPermutation err index st cells padding icom wcom chain tcom)
       fun v ↦ ClaimLengths v.2.2 := by
   unfold stageS
@@ -348,13 +352,13 @@ theorem alwaysOk_stageS (index : Index) (hl : index.circuit.logRows = logRows) (
   · exact alwaysOk_pure (ho _ rfl)
   · exact alwaysOk_throw _ _
 
-theorem claimBytes_length (cl : Claim) (on : LeanPcs.Commitment) :
+theorem claimBytes_length (cl : Claim) (on : Spec.LeanPcs.Commitment) :
     (cl.bytes on).length = 90 + 24 * cl.point.length := by
   unfold Claim.bytes
-  rw [Membership.Soundness.length_claimBytes]
+  rw [LeanPcs.length_claimBytes]
 
 /-- **The honest proof's three claims.** -/
-theorem proofShape_proofAt (icom wcom tcom : LeanPcs.Commitment) (rev : List E) (cm : Commitments) {cl : Claims}
+theorem proofShape_proofAt (icom wcom tcom : Spec.LeanPcs.Commitment) (rev : List E) (cm : Commitments) {cl : Claims}
     (h : ClaimLengths cl) (ow oi ot : Bytes) : ProofShape (proofAt icom wcom tcom rev cm cl ow oi ot) := by
   have hmap : ((cl.pcsClaims icom cm).zip [ow, oi, ot]).map Prod.fst = cl.pcsClaims icom cm := by
     simp [Claims.pcsClaims]

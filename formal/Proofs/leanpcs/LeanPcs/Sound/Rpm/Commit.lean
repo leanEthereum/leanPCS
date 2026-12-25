@@ -10,7 +10,7 @@ public import LeanPcs.Protocol.ToVCVio.Rom.LoggedOracle
 What leanPCS's extractor reads, and the random-oracle experiment its proof runs in:
 
 * `commitQueries`, `commitEvals`: the permutation queries of the statement's commit log
-  (`Rpm.Log`), and the hash evaluations they hold (`pcsEvaluations`). An extractor defined through
+  (`Security.Rpm.Log`), and the hash evaluations they hold (`pcsEvaluations`). An extractor defined through
   them reads VCVio's log through its permutation queries (`commitQueries_transcriptOfVcv`).
 * `commitExperiment`: the experiment against the two random oracles of leanPCS's calls over one
   ordered log (`PcsLog`, `Rom.loggedRO`), split at the commitment: the commit phase, then the
@@ -21,10 +21,12 @@ What leanPCS's extractor reads, and the random-oracle experiment its proof runs 
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open scoped ENNReal
 

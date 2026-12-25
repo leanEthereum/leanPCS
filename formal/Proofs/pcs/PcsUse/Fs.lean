@@ -27,13 +27,16 @@ paths before (`SpongeKit.CacheInv`). Each of the `Q` steps costs `b / 2^320` (`p
 
 @[expose] public section
 
+open Security
+
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
+open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
 
 /-! ## The answers of a transcript -/
 

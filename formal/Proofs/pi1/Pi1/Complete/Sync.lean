@@ -27,7 +27,7 @@ whenever the written bytes are a prefix of `S`:
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1
 
 /-! ## Bytes -/
 
@@ -179,7 +179,7 @@ variable [LawfulMonad m]
 /-- `sample()` changes only the absorbed count and the state. -/
 theorem sampleWith_eq (c : KeccakChannel) :
     c.sampleWith π = (fun st ↦ (challengeOf st, { c with absorbed := c.cursor, state := st })) <$>
-      keccak256With π c.absorbing := by
+      Spec.keccak256With π c.absorbing := by
   unfold KeccakChannel.sampleWith
   simp [map_eq_bind_pure_comp]
 

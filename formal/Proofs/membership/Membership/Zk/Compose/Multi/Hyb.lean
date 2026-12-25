@@ -23,11 +23,13 @@ computation (the deployed prover, its tree hash a call of `H`):
 
 @[expose] public section
 
+open Security
+
 -- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose.Multi
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec RomCache RomSim runS_bind runS_pure)
 open Security.Membership (MultiQuery MultiDistinguisher)

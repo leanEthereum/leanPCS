@@ -24,7 +24,7 @@ distinct blocks are disjoint.
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids LeanPcs.Field
 
 /-! ## The layout's blocks -/
 

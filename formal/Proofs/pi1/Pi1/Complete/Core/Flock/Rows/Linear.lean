@@ -16,7 +16,7 @@ Bit `z` of lane `i` of `Spec.Pi1.FlockBlock.piRhoTheta a` (`pi_rho_theta`) is `Ï
 
 namespace Pi1.Complete.Core.Flock.Rows
 
-open Spec.Field LeanPcs.Semantics Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies
 
 /-- The bits of an array of lanes (`0` past its end). -/
 def bitsOf (a : Array UInt64) : Base.Keccak.Bits := fun l z â†¦ (a[l]?.getD 0).toBitVec.getLsbD z

@@ -17,9 +17,11 @@ and π2's circuit (`expT_eq`). After the setup and the adversary, its honest par
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Recursion.Natural
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa Recursion.Natural LeanPcs.Field
 open Security.Recursion
 open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF)
 
@@ -52,7 +54,7 @@ def verifyTWith (inst : Instance) (claim stream : Bytes) : m (Option (Head × Re
   match Spec.Pi2.publicInputOf claim with
   | none => return none
   | some publicInput =>
-    let seed ← keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
+    let seed ← Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
     let run : ChanM m (Head × Reduced) := do
       let head ← headWith π inst.spec (statementWords publicInput)
       let reduced ← tailWith π inst.spec head

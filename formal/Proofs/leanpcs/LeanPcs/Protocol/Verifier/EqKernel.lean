@@ -17,6 +17,9 @@ public import Mathlib.Tactic.Ring
 it has `2^|point|` entries (`eqKernel_length`).
 -/
 
+
+open Spec.Verifier
+
 namespace LeanPcs.Protocol.Verifier
 
 open Spec.Field

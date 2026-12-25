@@ -59,7 +59,7 @@ Choices:
 
 namespace Pi1.Rounds
 
-open Spec.Field OracleComp Finset KeccakVmProofs.UniStatement Pi1.Rounds Polynomial
+open Spec.Field OracleComp Finset KeccakVmProofs.UniStatement Polynomial LeanPcs.Field LeanPcs.Generator
 open scoped ENNReal
 
 /-! ## `GF(4)` -/

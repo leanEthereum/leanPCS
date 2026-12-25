@@ -15,7 +15,7 @@ stateful simulation (`isWeightBound_run_simulateQ`).
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 variable {ι ι' : Type} {spec : OracleSpec.{0, 0} ι} {spec' : OracleSpec.{0, 0} ι'} {σ α β : Type}
 
@@ -92,4 +92,4 @@ theorem isWeightBound_liftM_probComp {hs : OracleSpec.{0, 0} ι}
     exact (isWeightBound_query_bind_iff _ _ _ _).mpr ⟨(hw n).le, fun u ↦ by
       rw [hw n]; exact ih u⟩
 
-end Common
+end LeanPcs.Common

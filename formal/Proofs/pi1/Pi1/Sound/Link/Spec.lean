@@ -53,8 +53,8 @@ def parseRound (L : Layout) (j : Nat) (s : RoundSpec) (b : Bytes) : UMsg :=
     chunkValues L j s b)
 
 /-- **The commitment a round's chunk names**: its root's 40 bytes and the scalar after them. -/
-def chunkCommitment (L : Layout) (j : Nat) (b : Bytes) : LeanPcs.Commitment :=
-  ⟨LeanPcs.digestOfBytes ((b.drop (rootStart L j)).take 40), scalarOfBytes ((b.drop (rootStart L j + 40)).take 24)⟩
+def chunkCommitment (L : Layout) (j : Nat) (b : Bytes) : Spec.LeanPcs.Commitment :=
+  ⟨Spec.LeanPcs.digestOfBytes ((b.drop (rootStart L j)).take 40), scalarOfBytes ((b.drop (rootStart L j + 40)).take 24)⟩
 
 /-- **The challenges a draw reads off its rate answer.** -/
 def drawChals : Draw → RateAns → List E
@@ -65,7 +65,7 @@ def drawChals : Draw → RateAns → List E
 /-- **The chain specification of a laid-out chain program**: its rounds; round `k`'s commitment the one its chunk
 names, at the shape `shapes k` (none where the round commits nothing); its values and challenges read as the channel
 reads them; the statement a label names. -/
-def specOf {St : Type} (rounds : List RoundSpec) (L : Layout) (shapes : Nat → Option LeanPcs.Shape)
+def specOf {St : Type} (rounds : List RoundSpec) (L : Layout) (shapes : Nat → Option Spec.LeanPcs.Shape)
     (label : Bytes → Option St) : ChainSpec St where
   rounds := rounds
   commit k b := (shapes k).map fun sh ↦ (sh, chunkCommitment L k b)

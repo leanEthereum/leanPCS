@@ -14,9 +14,11 @@ and the fold (`kT`), the verifier's reduction (`kV`), the setup's commitment (`k
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open Security.Recursion
@@ -30,11 +32,11 @@ abbrev seedOf : Rpm.Comp Bytes :=
   keccak256With Rpm.queryPermutation ((instOf d b).spec.fold.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes)
 
 /-- `W`'s committed table. -/
-abbrev WCom : Type := LeanPcs.Prover.Committed (instOf d b).circuit.witnessShape
+abbrev WCom : Type := Spec.LeanPcs.Prover.Committed (instOf d b).circuit.witnessShape
 /-- `Q`'s committed table. -/
-abbrev QCom : Type := LeanPcs.Prover.Committed (quotientShape (instOf d b).circuit)
+abbrev QCom : Type := Spec.LeanPcs.Prover.Committed (quotientShape (instOf d b).circuit)
 /-- The setup's committed table. -/
-abbrev SCom : Type := LeanPcs.Prover.Committed (instOf d b).circuit.setupShape
+abbrev SCom : Type := Spec.LeanPcs.Prover.Committed (instOf d b).circuit.setupShape
 
 /-- The frame check, then the outcome. -/
 def kF (r2 : Unit × Chan) (reduced : Reduced) (pw ps pq : Bytes) : ExceptT NOut Rpm.Comp NOut := do
@@ -45,28 +47,28 @@ def kF (r2 : Unit × Chan) (reduced : Reduced) (pw ps pq : Bytes) : ExceptT NOut
 
 /-- `Q`'s opening. -/
 def kPQ (qCom : QCom d b) (r2 : Unit × Chan) (reduced : Reduced) (pw ps : Bytes) : ExceptT NOut Rpm.Comp NOut := do
-  let pq ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation qCom (Membership.toPoint _ reduced.quotient.1))
+  let pq ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation qCom (Membership.toPoint _ reduced.quotient.1))
     (stopB d b .qProve)
   kF d b r2 reduced pw ps pq
 
 /-- The setup's opening. -/
 def kPS (qCom : QCom d b) (r2 : Unit × Chan) (reduced : Reduced) (sCom : SCom d b) (pw : Bytes) :
     ExceptT NOut Rpm.Comp NOut := do
-  let ps ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
+  let ps ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
     (stopB d b .sProve)
   kPQ d b qCom r2 reduced pw ps
 
 /-- `W`'s opening. -/
 def kPW (wCom : WCom d b) (qCom : QCom d b) (r2 : Unit × Chan) (reduced : Reduced) (sCom : SCom d b) :
     ExceptT NOut Rpm.Comp NOut := do
-  let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation wCom (Membership.toPoint _ reduced.witness.1))
+  let pw ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation wCom (Membership.toPoint _ reduced.witness.1))
     (stopB d b .wProve)
   kPS d b qCom r2 reduced sCom pw
 
 /-- The setup's commitment. -/
 def kS (wCom : WCom d b) (qCom : QCom d b) (r2 : Unit × Chan) (reduced : Reduced) :
     ExceptT NOut Rpm.Comp NOut := do
-  let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d b).circuit.setupShape
+  let sCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf d b).circuit.setupShape
     (setupWords (instOf d b).circuit)) (stopB d b .commit)
   kPW d b wCom qCom r2 reduced sCom
 
@@ -86,7 +88,7 @@ def kT (wCom : WCom d b) (qCom : QCom d b) (r1 : (E × E) × Chan) : ExceptT NOu
 
 /-- `Q`'s commitment. -/
 def kQ (wCom : WCom d b) (r1 : (E × E) × Chan) : ExceptT NOut Rpm.Comp NOut := do
-  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d b).circuit)
+  let qCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d b).circuit)
     (qWordsOf (instOf d b) (wOf d b) r1.1.1 r1.1.2)) (stopB d b .commit)
   kT d b wCom qCom r1
 
@@ -98,7 +100,7 @@ def kM (seed : Bytes) (wCom : WCom d b) : ExceptT NOut Rpm.Comp NOut := do
 
 /-- `W`'s commitment. -/
 def kW (seed : Bytes) : ExceptT NOut Rpm.Comp NOut := do
-  let wCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d b).circuit.witnessShape
+  let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf d b).circuit.witnessShape
     (stackOf (instOf d b).circuit.witnessShape.n (wWordsOf (instOf d b).circuit (wOf d b)))) (stopB d b .commit)
   kM d b seed wCom
 

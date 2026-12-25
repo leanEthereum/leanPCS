@@ -26,8 +26,8 @@ at `g` (`verifyWith_honest`): **`coreFacts_of_pieces`**, `CorePieces → CoreFac
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
+  Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
@@ -42,37 +42,39 @@ theorem toList_pointVector (point : List E) {n : Nat} (h : n ≤ point.length) :
     simp [pointVector, List.getElem?_eq_getElem hi]
 
 /-- **An opening's claim**: the claim of the committed words at the point. -/
-theorem openingWith_fst {sh : LeanPcs.Shape} (c : LeanPcs.Prover.Committed sh) (point : List E) {a : Bytes × Bytes}
+theorem openingWith_fst {sh : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed sh) (point : List E) {a : Bytes ×
+    Bytes}
     (h : Id.run (openingWith (permOf g) c point) = some a) :
-    a.1 = LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
+    a.1 = Spec.LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
   unfold openingWith at h
   dsimp only at h
-  generalize LeanPcs.Prover.prove (permOf g) c (pointVector point sh.n) = pr at h
+  generalize Spec.LeanPcs.Prover.prove (permOf g) c (pointVector point sh.n) = pr at h
   rcases pr with _ | pr
   · have e : (none : Option (Bytes × Bytes)) = some a := h
     cases e
-  · have e : some (LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)), pr) = some a := h
+  · have e : some (Spec.LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)), pr) = some a := h
     rw [← Option.some.inj e]
 
 /-- **The verifier's claim on a commitment is the opening's**, its root bytes `rb` naming the commitment's root. -/
-theorem claimOf_eq {sh : LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : LeanPcs.Prover.Committed sh) (point : List E)
-    (hlen : sh.n ≤ point.length) (rb : Bytes) (hrb : LeanPcs.digestOfBytes rb = c.commitment.root) :
+theorem claimOf_eq {sh : Spec.LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : Spec.LeanPcs.Prover.Committed sh) (point :
+    List E)
+    (hlen : sh.n ≤ point.length) (rb : Bytes) (hrb : Spec.LeanPcs.digestOfBytes rb = c.commitment.root) :
     claimOf rb c.commitment.oodValue (point.take sh.n)
-        (LeanPcs.Protocol.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take sh.n)) =
-      LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
+        (Spec.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take sh.n)) =
+      Spec.LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
   obtain ⟨n, r⟩ := sh
   simp only at hr hlen
   subst hr
   have hp := toList_pointVector point hlen
-  have hc : (⟨LeanPcs.digestOfBytes rb, c.commitment.oodValue⟩ : LeanPcs.Commitment) = c.commitment := by
+  have hc : (⟨Spec.LeanPcs.digestOfBytes rb, c.commitment.oodValue⟩ : Spec.LeanPcs.Commitment) = c.commitment := by
     rw [hrb]
-  unfold claimOf LeanPcs.claimBytes LeanPcs.Prover.Committed.claimAt
+  unfold claimOf Spec.LeanPcs.claimBytes Spec.LeanPcs.Prover.Committed.claimAt
   rw [hc]
   simp only [hp, List.length_take, Nat.min_eq_left hlen, Vector.toList_mk, Vector.toList_toArray]
 
-theorem rootBytes_rootScalarsOf (d : LeanPcs.Digest320) :
-    rootBytes (rootScalarsOf (LeanPcs.digestBytes d)).1 (rootScalarsOf (LeanPcs.digestBytes d)).2 =
-      LeanPcs.digestBytes d := by
+theorem rootBytes_rootScalarsOf (d : Spec.LeanPcs.Digest320) :
+    rootBytes (rootScalarsOf (Spec.LeanPcs.digestBytes d)).1 (rootScalarsOf (Spec.LeanPcs.digestBytes d)).2 =
+      Spec.LeanPcs.digestBytes d := by
   have hl := Pi1.Bytes.length_digestBytes d
   unfold rootScalarsOf
   rw [Pi1.Bytes.rootBytes_of_bytes (by simp [hl]) (by simp [hl]), List.take_append_drop]
@@ -80,11 +82,11 @@ theorem rootBytes_rootScalarsOf (d : LeanPcs.Digest320) :
 /-! ## `C2`'s words -/
 
 /-- **A commitment holds its words.** -/
-theorem commit_words {sh : LeanPcs.Shape} {w : Vector K (2 ^ sh.n)} {c : LeanPcs.Prover.Committed sh}
-    (h : LeanPcs.Prover.commit (permOf g) sh w = pure (some c)) : c.words = w := by
-  unfold LeanPcs.Prover.commit at h
+theorem commit_words {sh : Spec.LeanPcs.Shape} {w : Vector K (2 ^ sh.n)} {c : Spec.LeanPcs.Prover.Committed sh}
+    (h : Spec.LeanPcs.Prover.commit (permOf g) sh w = pure (some c)) : c.words = w := by
+  unfold Spec.LeanPcs.Prover.commit at h
   revert h
-  generalize LeanPcs.ladder sh.n sh.logInvRate = l
+  generalize Spec.LeanPcs.ladder sh.n sh.logInvRate = l
   rcases l with _ | ⟨_ | ⟨first, tail⟩⟩
   · intro h; cases h
   · intro h; cases h
@@ -122,7 +124,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   have hord := P.order g deployment hD choice hV s
   have ho : honestOpenings s.out s.stacks point = [.c1, .c2, .setup].map fun c ↦
       (c, point.take (Sound.Code.layoutOf s.out.layouts c).vars,
-        LeanPcs.Protocol.Verifier.multilinearEval ((s.stacks c).toList.map ofK)
+        Spec.Verifier.multilinearEval ((s.stacks c).toList.map ofK)
           (point.take (Sound.Code.layoutOf s.out.layouts c).vars)) := by
     rw [← hord, List.map_map]
     rfl
@@ -151,13 +153,13 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   rw [openingWith_fst s.c1 point h1, openingWith_fst s.c2c point h2, openingWith_fst s.f point h3]
   refine List.cons_eq_cons.mpr ⟨?_, List.cons_eq_cons.mpr ⟨?_, List.cons_eq_cons.mpr ⟨?_, rfl⟩⟩⟩
   · exact claimOf_eq rfl s.c1 point l1 _ (by
-      show LeanPcs.digestOfBytes (rootBytes (rootScalarsOf (LeanPcs.digestBytes s.c1.commitment.root)).1
-        (rootScalarsOf (LeanPcs.digestBytes s.c1.commitment.root)).2) = _
+      show Spec.LeanPcs.digestOfBytes (rootBytes (rootScalarsOf (Spec.LeanPcs.digestBytes s.c1.commitment.root)).1
+        (rootScalarsOf (Spec.LeanPcs.digestBytes s.c1.commitment.root)).2) = _
       rw [rootBytes_rootScalarsOf, LeanPcs.digestOfBytes_digestBytes])
   · rw [show (s.stacks .c2).toList = s.c2c.words.toArray.toList from (c2c_words P hD hV s).symm]
     exact claimOf_eq rfl s.c2c point l2 _ (by
-      show LeanPcs.digestOfBytes (rootBytes (rootScalarsOf (LeanPcs.digestBytes s.c2c.commitment.root)).1
-        (rootScalarsOf (LeanPcs.digestBytes s.c2c.commitment.root)).2) = _
+      show Spec.LeanPcs.digestOfBytes (rootBytes (rootScalarsOf (Spec.LeanPcs.digestBytes s.c2c.commitment.root)).1
+        (rootScalarsOf (Spec.LeanPcs.digestBytes s.c2c.commitment.root)).2) = _
       rw [rootBytes_rootScalarsOf, LeanPcs.digestOfBytes_digestBytes])
   · exact claimOf_eq rfl s.f point l3 _ (LeanPcs.digestOfBytes_digestBytes _)
 

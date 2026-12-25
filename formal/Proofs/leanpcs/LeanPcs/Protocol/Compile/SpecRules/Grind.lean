@@ -22,19 +22,14 @@ Every verifier message's round-by-round error, after the grind before it, is at 
 the follower of a program that may end on a grind must do (`EndToEnd.Sound.Moves`).
 -/
 
-namespace LeanPcs.Protocol.Compile
-
-open _root_.Spec.Field VerifierProgram
+namespace Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
 variable {α : Type}
 
-/-! ## The per-message target -/
-
 /-! ## A follower that starts with a challenge -/
-
-namespace VerifierProgram
 
 /-- `q` starts with a challenge, or returns at once a value satisfying `R`. -/
 def StartsSample (R : α → Prop) : VerifierProgram α → Prop
@@ -47,7 +42,5 @@ theorem StartsSample.mono {R R' : α → Prop} (hR : ∀ a, R a → R' a) :
   | sample _, _ => trivial
   | ret a, h => hR a h
 
-end VerifierProgram
-
 end
-end LeanPcs.Protocol.Compile
+end Spec.Verifier.Compile.VerifierProgram

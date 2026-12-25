@@ -5,7 +5,7 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.LinearAlgebra.Dual.Lemmas
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import Mathlib.LinearAlgebra.Dimension.Free
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -23,16 +23,18 @@ import Mathlib.Tactic.LinearCombination
 * **Words of `K` reach `E^κ`** (`combo_surjective`): for vectors `e_k` over `E`, the `K`-linear map
   `x ↦ (Σ_n x_n e_k(n))_k` is onto as soon as the vectors `φ^t ∘ e_k`, `t < 3`, are linearly
   independent over `E`.
-* **The relations over `K` span the orthogonal of the conjugates** (`span_rel_eq_annih`): for
-  weights `w` over `E`, the `E`-span of `{ν over K : Σ_u ν_u w_u = 0}` is
-  `{ℓ over E : Σ_u ℓ_u φ^t(w_u) = 0, t < 3}`.
+* **Relations over `K` from the orthogonal of the conjugates** (`trK_mem_rel`): for weights `w` over
+  `E` and `ℓ` over `E` with `Σ_u ℓ_u φ^t(w_u) = 0` for `t < 3` (`annih`), every `u ↦ trK (θ ℓ_u)` is
+  a relation over `K` (`rel`: the `ν` over `K` with `Σ_u ν_u w_u = 0`).
 -/
 
 @[expose] public section
 
+open Spec.LeanPcs
+
 namespace LeanPcs.ZkAlg
 
-open Polynomial Spec.Field
+open Polynomial Spec.Field LeanPcs.Field LeanPcs.Common
 
 /-! ## The degree, and membership in `K` -/
 

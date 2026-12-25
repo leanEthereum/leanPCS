@@ -6,7 +6,7 @@ public import LeanPcs.Zk.Simulator
 /-!
 # The simulator of leanPCS's zero knowledge
 
-The simulator `zkSimulator` of `LeanPcs.ZeroKnowledge` is the Merkle-lazy world of the masked
+The simulator `zkSimulator` of `Security.LeanPcs.ZeroKnowledge` is the Merkle-lazy world of the masked
 layouts' chain (`LeanPcs.Zk.Masked`) in leanPCS's layout (`leanPcsLayout`) on the simulator's table
 (`fakePick`), which does not read the data. Its state holds the
 indifferentiability simulator's state, the cache of the two random oracles `H` and `F`, and the
@@ -23,20 +23,22 @@ commitment it made: the masks and the levels of the planted tree of level `0`.
   there (`stopScript`, `stopInK`).
 
 Each step is a computation of VCVio's coins, read as one of the statement's coins
-(`Rpm.Coins.ofProbComp`). The ideal world is the Merkle-lazy world on the simulator's table that
+(`Security.Rpm.Coins.ofProbComp`). The ideal world is the Merkle-lazy world on the simulator's table that
 goes on when no commitment is made, with the distinguisher as its environment (`envOf`,
 `IdealEq`).
 -/
 
 @[expose] public section
 
+open Security
+
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open Masked (ZkLayout leanPcsLayout envOf)
 
 attribute [local instance] leanPcsLayout

@@ -18,7 +18,7 @@ public import LeanPcs.Zk.Masked.Instance
 # The fold challenges of an opening are duplex challenges of the transcript
 
 leanPCS's verifier (`LeanPcs.verifyFoldsH`) draws its challenges from a duplex sponge over `π`
-(`LeanPcs.Protocol.Compile.duplex`, `squeeze`, `absorbNonce`), seeded by `π` of `seedInput`, whose
+(`Spec.Verifier.Compile.duplex`, `squeeze`, `absorbNonce`), seeded by `π` of `seedInput`, whose
 lanes `8..24` are zero. Every permutation input of the duplex keeps lanes `16..24` of the state
 before it, so on states with a digest part of 40 bytes (`LeanPcs.pcsKit`) it is that state with a
 non-final block absorbed (`pcsKit_laws.keep`): the duplex is a sponge run of the transcript from the
@@ -35,12 +35,15 @@ initial state by non-final blocks (`DuplexRooted`).
 
 @[expose] public section
 
+open Security
+
 open OracleComp OracleSpec
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
+open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
 open Security.Frame (recorded)
 
 /-! ## Duplex runs of a transcript -/
@@ -164,9 +167,9 @@ theorem always_recorded_duplex {T0 : PermutationTranscript} (sp : Sponge) (hr : 
 
 theorem always_recorded_absorb {T0 : PermutationTranscript} (sp : Sponge) (x : E) (tag : Nat)
     (hr : DuplexRooted T0 sp.state) :
-    Always (recorded (LeanPcs.Protocol.Compile.absorb Rpm.queryPermutation sp x tag)) fun p ↦
+    Always (recorded (Spec.Verifier.Compile.absorb Rpm.queryPermutation sp x tag)) fun p ↦
       DuplexRooted (T0 ++ commitQueries p.2) p.1.state ∧ p.1.ground = sp.ground := by
-  unfold LeanPcs.Protocol.Compile.absorb
+  unfold Spec.Verifier.Compile.absorb
   split
   · refine always_recorded_bind (always_recorded_duplex sp hr) fun p hp ↦ ?_
     rw [recorded_pure]
@@ -352,7 +355,7 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
   | query i ps k ih => exact runReports_query H ih
 
 /-- **The seed of an opening** is a state of a duplex run. -/
-theorem always_recorded_claimSeedWith (shape : LeanPcs.Shape) (commitment : Commitment)
+theorem always_recorded_claimSeedWith (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) :
     Always (recorded (claimSeedWith Rpm.queryPermutation shape commitment claim)) fun p ↦
       DuplexRooted (commitQueries p.2) p.1 := by
@@ -364,14 +367,14 @@ theorem always_recorded_claimSeedWith (shape : LeanPcs.Shape) (commitment : Comm
 
 /-- **The fold challenges of level `0` of an opening, computed in a recorded game, are duplex
 challenges of its transcript**, on a valid shape. -/
-theorem always_recorded_verifyFoldsH {shape : LeanPcs.Shape} (hs : shape.Valid) (commitment : Commitment)
+theorem always_recorded_verifyFoldsH {shape : Spec.LeanPcs.Shape} (hs : shape.Valid) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
     Always (recorded (LeanPcs.verifyFoldsH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation
         shape commitment claim proof))
-      fun p ↦ ∀ folds, p.1 = some folds → ∀ c ∈ folds.take Spec.Whir.initialFold,
+      fun p ↦ ∀ folds, p.1 = some folds → ∀ c ∈ folds.take Spec.Verifier.Whir.initialFold,
         DuplexChal (commitQueries p.2) c := by
   obtain ⟨first, rest, hl, hf, -, -, -⟩ := LeanPcs.Complete.exists_ladder hs
-  have hfold : first.whir.fold = Spec.Whir.initialFold := hf.trans (by decide)
+  have hfold : first.whir.fold = Spec.Verifier.Whir.initialFold := hf.trans (by decide)
   have htr := @LeanPcs.Zk.tracks_verifyWhir (fun _ ↦ True) (fun _ ↦ trivial) first rest hfold
   unfold LeanPcs.verifyFoldsH
   simp only [hl]
@@ -417,7 +420,7 @@ theorem getElem_eq_of_digest {v v' : KeccakState}
 /-- **The challenge is read off the digest part.** -/
 theorem challengeOf_eq_of_digest {v v' : KeccakState}
     (h : (state320Equiv v).1.1 = (state320Equiv v').1.1) : challengeOf v = challengeOf v' := by
-  have e : ∀ i, i < 4 → Keccak.lane v i = Keccak.lane v' i := fun i hi ↦ by
+  have e : ∀ i, i < 4 → F1600.lane v i = F1600.lane v' i := fun i hi ↦ by
     rw [lane_eq_getElem v i (by omega), lane_eq_getElem v' i (by omega),
       getElem_eq_of_digest h i (by omega)]
   simp only [challengeOf, e 0 (by omega), e 1 (by omega), e 2 (by omega), e 3 (by omega)]
@@ -440,7 +443,7 @@ theorem inK_challengeOf_iff (t : SpSt) :
 
 /-- At most `2^64` elements of `E` lie in `K`. -/
 theorem card_inK_le : Fintype.card {c : E // inK c = true} ≤ 2 ^ 64 := by
-  rw [← Rom.card_K]
+  rw [← Spec.Field.K.card]
   refine Fintype.card_le_of_injective (fun c ↦ c.1.c0) fun c c' h ↦ Subtype.ext ?_
   have h1 : c.1.c1 = 0 ∧ c.1.c2 = 0 := of_decide_eq_true c.2
   have h2 : c'.1.c1 = 0 ∧ c'.1.c2 = 0 := of_decide_eq_true c'.2
@@ -487,7 +490,5 @@ theorem card_foldBad_le : (Finset.univ.filter foldBad).card ≤ 2 ^ 192 :=
   card_le_of_split foldBad (card_split_eq.trans_le card_states_inK_le)
 
 end PcsUse
-
-/-! ## Axioms -/
 
 end

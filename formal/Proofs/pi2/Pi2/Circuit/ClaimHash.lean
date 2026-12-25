@@ -15,7 +15,7 @@ words (`claimPort_limbs`): Spec's `h40("leanPCS-claim", claim)`, limb `l` its by
 
 namespace Pi2.Circuit
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.KeccakGkr
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.KeccakGkr
   Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **Keccak-256's digest bits** are the sponge's last state's. -/
@@ -23,7 +23,7 @@ theorem keccak256_bit (data : Spec.Bytes) {p : Nat} (hp : p < 256) :
     msgBit (Spec.keccak256 data) p = sbit (spongeAfter data (data.length / 136)) p := by
   rw [← keccakStateWith_eq]
   have e : Spec.keccak256 data = (List.range 4).flatMap fun i ↦
-      wordBytes (Keccak.lane (Id.run (Spec.keccakStateWith Spec.keccakPerm data)) i) := rfl
+      wordBytes (F1600.lane (Id.run (Spec.keccakStateWith Spec.keccakPerm data)) i) := rfl
   rw [e]
   unfold msgBit
   rw [flatMap_chunk_getD _ (fun _ ↦ rfl) 4 _ (by omega),
@@ -49,7 +49,7 @@ theorem beWord_toNat_aux (B : Spec.Bytes) :
             rw [← Nat.pow_add]; exact Nat.pow_le_pow_right (by decide) (by omega)
           have := Nat.mul_lt_mul_of_pos_right hacc (by decide : 0 < 2 ^ 8)
           omega)]
-      rw [Nat.or_comm, LeanPcs.RpmVcv.or_mul_two_pow _ (by simpa using hb)]
+      rw [Nat.or_comm, LeanPcs.Protocol.Rpm.or_mul_two_pow _ (by simpa using hb)]
       ring
     have hlt : ((acc <<< 8) ||| b.toUInt64).toNat < 2 ^ (64 - 8 * B.length) := by
       rw [hval]

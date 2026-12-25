@@ -15,11 +15,14 @@ masked prover, both on uniform tables.
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
+  Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
 /-- **The program respects coupled tables**: the reporting prover with two table draws coupled equal at every data
 has one law. -/
@@ -58,7 +61,7 @@ theorem atPerm_liftCoins_map (σ : Equiv.Perm KeccakState) {α β : Type} (f : �
 /-- **At a fixed permutation, the reporting deployed prover has the law of its form on uniform tables.** -/
 theorem deployedF_relTriple_unif (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness) :
     RelTriple (atPerm σ (deployedF st w))
-      (proveCellsHFG (fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
+      (proveCellsHFG (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
         (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) (deployedIndex ()).vars
         (deployedIndex ()) st (cells (deployedIndex ()).circuit w)) (EqRel _) := by
   rw [atPerm_deployedF]
@@ -88,7 +91,7 @@ deployed one one. -/
 def UnifCoupling : Prop :=
   ∀ (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness),
     RelTriple
-      (proveCellsHFG (fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
+      (proveCellsHFG (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
         (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) (deployedIndex ()).vars
         (deployedIndex ()) st (cells (deployedIndex ()).circuit w))
       (atPerm σ (maskedRpm st w)) fun pb r ↦ pb.2 = true ∨ r = some pb.1

@@ -21,7 +21,7 @@ public import Pi1.Complete.Core.Flock.Rows.Words
 
 namespace Pi1.Complete.Core.Flock.Rows
 
-open Spec.Field LeanPcs.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
+open Spec.Field Spec.LeanIsa Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
 open Pi1.Complete.Core.Flock.Witness (ConstRow)
 
 /-! ## Folds of pairs -/
@@ -216,10 +216,10 @@ theorem abFold_snd (z : Array UInt64) :
   rfl
 
 theorem portFst_size (z : Array UInt64) : (portFst z).size = 2048 := by
-  unfold portFst; rw [condWrite_size, Array.size_replicate, Witness.words_eq']
+  unfold portFst; rw [condWrite_size, Array.size_replicate, Pi1.words_eq]
 
 theorem portSnd_size (z : Array UInt64) : (portSnd z).size = 2048 := by
-  unfold portSnd; rw [condWrite_size, Array.size_replicate, Witness.words_eq']
+  unfold portSnd; rw [condWrite_size, Array.size_replicate, Pi1.words_eq]
 
 /-! ## The words -/
 
@@ -235,7 +235,7 @@ theorem blockAB_port_fst (z : Array UInt64) (w : ℕ) (hw : w < 128) :
     have := List.mem_range.mp hj; simp only [rounds] at this
     exact ⟨by simp only [tWord]; omega, fun _ ↦ by simp only [tWord]; omega⟩)]
   unfold portFst
-  rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Witness.words_eq']; omega), replicate_getD]
+  rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Pi1.words_eq]; omega), replicate_getD]
   by_cases h : portA w
   · rw [ite_eq_left ⟨by simp only [quads]; omega, h⟩, ite_eq_left h]
   · rw [ite_eq_right (fun h' ↦ h h'.2), ite_eq_right h]
@@ -247,7 +247,7 @@ theorem blockAB_port_snd (z : Array UInt64) (w : ℕ) (hw : w < 128) :
     have := List.mem_range.mp hj; simp only [rounds] at this
     exact ⟨by simp only [tWord]; omega, fun _ ↦ by simp only [tWord]; omega⟩)]
   unfold portSnd
-  rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Witness.words_eq']; omega), replicate_getD]
+  rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Pi1.words_eq]; omega), replicate_getD]
   by_cases h : portA w
   · rw [ite_eq_left ⟨by simp only [quads]; omega, h⟩, ite_eq_left h]
   · rw [ite_eq_right (fun h' ↦ h h'.2), ite_eq_right h]
@@ -283,10 +283,10 @@ theorem blockAB_other_fst (z : Array UInt64) (w : ℕ) (hw : 128 ≤ w) (hf : Ro
     hf j (by have := List.mem_range.mp hj; simpa only [rounds] using this) l hl)]
   unfold portFst
   by_cases hs : w < 2048
-  · rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Witness.words_eq']; omega), replicate_getD,
+  · rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Pi1.words_eq]; omega), replicate_getD,
       ite_eq_right (fun h ↦ by simp only [quads] at h; omega)]
   · rw [Array.getElem?_eq_none
-      (by rw [condWrite_size]; simp only [Array.size_replicate, Witness.words_eq']; omega)]; rfl
+      (by rw [condWrite_size]; simp only [Array.size_replicate, Pi1.words_eq]; omega)]; rfl
 
 /-- **`B` elsewhere in the round region is zero.** -/
 theorem blockAB_other_snd (z : Array UInt64) (w : ℕ) (hw : 128 ≤ w) (hf : RoundFree w) :
@@ -295,10 +295,10 @@ theorem blockAB_other_snd (z : Array UInt64) (w : ℕ) (hw : 128 ≤ w) (hf : Ro
     hf j (by have := List.mem_range.mp hj; simpa only [rounds] using this) l hl)]
   unfold portSnd
   by_cases hs : w < 2048
-  · rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Witness.words_eq']; omega), replicate_getD,
+  · rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Pi1.words_eq]; omega), replicate_getD,
       ite_eq_right (fun h ↦ by simp only [quads] at h; omega)]
   · rw [Array.getElem?_eq_none
-      (by rw [condWrite_size]; simp only [Array.size_replicate, Witness.words_eq']; omega)]; rfl
+      (by rw [condWrite_size]; simp only [Array.size_replicate, Pi1.words_eq]; omega)]; rfl
 
 end Pi1.Complete.Core.Flock.Rows
 

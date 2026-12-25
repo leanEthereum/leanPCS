@@ -2,7 +2,7 @@
   LeanPcs.WhirProver.Mle
 
   The array tables of `Spec/Prover/Mle.lean` are the verifier's lists: the equality table is
-  `eqKernel`, a fold is `foldPairs`, the evaluation is `multilinearEval`.
+  `eqKernel`, a fold is `foldPairs`; and the coefficient lists of the prover's round polynomials.
 -/
 
 module
@@ -15,17 +15,21 @@ import LeanPcs.Protocol.Verifier.EqKernel
 /-!
 # Array tables
 
-* `toList_eqTable`, `getD_eqTable`: the equality table is `eqKernel`, entry `j` the weight
-  `eq(j, p)`;
-* `toList_foldPairsA`: a fold on the array is `foldPairs` on its list;
-* `mleA_eq`, `mleK_eq`: the evaluation on the array is `multilinearEval` on its list;
+* `toList_eqTable`: the equality table is `eqKernel`;
+* `toList_foldPairsA`, `getD_foldPairsA`: a fold on the array is `foldPairs` on its list;
 * `sumRange_eq`: the loop is the sum;
-* `getD_toList`: arrays read as lists.
+* `getD_toList`: arrays read as lists;
+* `polyEval_addCoeffs`, `polyEval_sumCoeffs`: coefficient lists add as their polynomials;
+  `polyEval_prodRound`, `getD_prodRound`: the product round's polynomial, at `x` the sum of the
+  products of the two tables' lines between their entries `2u` and `2u + 1`.
 -/
+
+
+open Spec.Prover
 
 namespace LeanPcs.WhirProver
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir.Complete
+open Spec.Field Spec.Verifier LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir.Complete
 open LeanPcs.Protocol.EndToEnd
 
 @[expose] public section

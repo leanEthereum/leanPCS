@@ -22,7 +22,7 @@ stack's `2^vars` words, written out, whose multilinear extension is the verifier
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.LeanIsa
 
 /-- **The eq table** of a point (`primitives::multilinear::eq_table`): entry `i` is `Π_k (bit k of i ? p_k : 1 + p_k)`,
 coordinate `0` the low bit. -/

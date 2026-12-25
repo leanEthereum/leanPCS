@@ -19,7 +19,7 @@ counters (padding rows included), `JUMP`'s constraints, the public input and the
 
 namespace Pi1.Complete.Core.Trace
 
-open Spec.Field LeanPcs.Semantics Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec.LeanIsa Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover LeanPcs.Field
 
 /-- `SHA3`'s copies (`TraceFacts.copies`). -/
 def Copies (trace : Trace) : Prop :=

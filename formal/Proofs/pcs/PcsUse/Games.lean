@@ -1,5 +1,6 @@
 module
 
+public import LeanPcs.Complete.ExpTools
 public import PcsUse.Frame
 public import PcsUse.Complete
 
@@ -10,29 +11,20 @@ A protocol's experiment records its setup (`Security.Frame.honestCommitment`, it
 separately and hands their logs' concatenation to the extractor. `recorded_seq`: recording both at once records
 that concatenation, so the experiment is a recorded game (`recorded_seq`), the shape of `frameExperiment`,
 `openingExperiment` and `fresh_le`; recording a computation keeps its distribution (`Pr_run_recorded`). The calls:
-a sequence costs the sum (`queryCostAtMost_bind`), a record its computation's (`queryCostAtMost_recorded`), an
+a sequence costs the sum (`LeanPcs.Complete.free_bind`), a record its computation's (`queryCostAtMost_recorded`), an
 honest commitment at most `2^40` (`honestCommitment_cost`).
 -/
 
 @[expose] public section
 
+open Security
+
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics
+open LeanPcs Spec.Field Spec.LeanIsa
 open Security.Frame (recorded)
 
 /-! ## Calls -/
-
-/-- **A sequence costs at most the sum.** -/
-theorem queryCostAtMost_bind {Q' : Type} {A : Q' → Type} {α β : Type} (cost : Q' → ℕ) :
-    ∀ {c : Rpm.Free Q' A α} {f : α → Rpm.Free Q' A β} {a b : ℕ}, c.QueryCostAtMost cost a →
-      (∀ x, (f x).QueryCostAtMost cost b) → (c >>= f).QueryCostAtMost cost (a + b)
-  | .pure x, _, _, _, _, hf => queryCostAtMost_mono cost (hf x) (Nat.le_add_left _ _)
-  | .query q k, f, a, b, hc, hf => ⟨by have := hc.1; omega, fun r ↦ by
-      have hq := hc.1
-      have h := queryCostAtMost_bind cost (c := k r) (hc.2 r) hf
-      rw [show a + b - cost q = a - cost q + b by omega]
-      exact h⟩
 
 /-- **A record costs its computation's calls.** -/
 theorem queryCostAtMost_recorded_run {α : Type} :
@@ -52,11 +44,11 @@ theorem queryCostAtMost_recorded {α : Type} {c : Rpm.Comp α} {a : ℕ}
   queryCostAtMost_recorded_run [] h
 
 /-- **An honest commitment makes at most `2^40` calls.** -/
-theorem honestCommitment_cost (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem honestCommitment_cost (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     (Security.Frame.honestCommitment shape words).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) :=
   queryCostAtMost_recorded (by
     rw [map_eq_bind_pure_comp]
-    exact queryCostAtMost_mono _ (queryCostAtMost_bind _ (b := 0) (commit_cost shape words)
+    exact queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (b := 0) (commit_cost shape words)
       (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by omega))
 
 /-! ## Two recorded parts -/
@@ -77,8 +69,8 @@ theorem recordedSeq_cost {σ α : Type} {S : Rpm.Comp σ} {A : σ → Rpm.Comp �
     (hS : S.QueryCostAtMost Rpm.permutationCallCost a)
     (hA : ∀ s, (A s).QueryCostAtMost Rpm.permutationCallCost b) :
     (recordedSeq S A).QueryCostAtMost Rpm.permutationCallCost (a + b) :=
-  queryCostAtMost_bind _ (queryCostAtMost_recorded hS) fun p ↦
-    queryCostAtMost_mono _ (queryCostAtMost_bind _ (b := 0) (queryCostAtMost_recorded (hA p.1))
+  LeanPcs.Complete.free_bind _ (queryCostAtMost_recorded hS) fun p ↦
+    queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (b := 0) (queryCostAtMost_recorded (hA p.1))
       (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by omega)
 
 /-- **Recording a game keeps its probabilities.** -/

@@ -15,7 +15,7 @@ it.
 
 **Commitments.** A root is read and opened a level later. The language's
 `commit height width row` fixes the matrix shape when the root is read, so the shape is computed
-from the ladder (`Spec.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
+from the ladder (`Spec.Verifier.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
 exponent `ν_i`:
 
 * the stack's root (commitment `0`, read before the bus phase, `commitStack`) is opened at level
@@ -37,11 +37,11 @@ element for every coefficient: on the final level `2^μ` coefficients against `2
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Verifier
 
 open Spec.Field
-open LeanPcs.Semantics
-open LeanPcs.Protocol.Compile
+open Spec.LeanIsa
+open Spec.Verifier.Compile
 
 /-- The loop of `sampleQueries`: each sample yields up to `192 / depth` positions of `depth`
 bits, low bits first, from the 192-bit integer of its three limbs. -/
@@ -137,7 +137,7 @@ structure WhirState where
 
 /-- The height of the commitment a level opens: `2^(μ + rate)` leaves, `μ` the variables left
 after the level's folds. -/
-def levelHeight (messageLogBefore : Nat) (level : Spec.Whir.Level) : Nat :=
+def levelHeight (messageLogBefore : Nat) (level : Spec.Verifier.Whir.Level) : Nat :=
   messageLogBefore - level.fold + level.logInvRate
 
 /-- Glue a non-final level's claims into the running claim: the out-of-domain claim with `λ`,
@@ -152,7 +152,7 @@ def glueLevel (s : WhirState) (lam : E) (mu : Nat) (oodPoint : List E) (oodValue
 also the index of the commitment it opens; `laneFolds` is level 0's fold. A level's fold rounds are
 a plain-mode sumcheck of degree two, one round per folded variable, their challenges the `α`s. -/
 def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
-    Nat → List Spec.Whir.Level → WhirState → VerifierProgram Unit
+    Nat → List Spec.Verifier.Whir.Level → WhirState → VerifierProgram Unit
   | _, [], _ => VerifierProgram.fail
   | index, level :: rest, s => do
     let (alphas, claim) ← sumcheck s.claim 3 (List.replicate level.fold none)
@@ -167,7 +167,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     | [] => do
       -- The final level.
       let folded ← VerifierProgram.readScalars (2 ^ mu)
-      VerifierProgram.grindProofOfWork Spec.Whir.queryGrindingBits
+      VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
@@ -184,7 +184,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
       VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
-      VerifierProgram.grindProofOfWork Spec.Whir.queryGrindingBits
+      VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let lam ← VerifierProgram.sampleChallenge
       let queryWeights := powers lam queries.length
@@ -200,13 +200,13 @@ the root being commitment `0`; `evaluateBasis` is the claims' weight, read at th
 rotated left by level 0's fold. -/
 def verifyWhir (logN logInvRate : Nat) (target : E) (evaluateBasis : List E → E) : VerifierProgram
     Unit := do
-  let config ← liftOption (Spec.Whir.ladder logN logInvRate)
+  let config ← liftOption (Spec.Verifier.Whir.ladder logN logInvRate)
   whirLevels logN ((config.head?.map (·.fold)).getD 0) evaluateBasis 0 config ⟨target, [], []⟩
 
 /-- Read the stack's root (step 2 of `verifyExecution`): commitment `0`, the shape level `0`
 opens it at, of which the proof carries `lanes` words a leaf. -/
 def commitStack (logN logInvRate lanes : Nat) : VerifierProgram Unit := do
-  let config ← liftOption (Spec.Whir.ladder logN logInvRate)
+  let config ← liftOption (Spec.Verifier.Whir.ladder logN logInvRate)
   match config with
   | [] => VerifierProgram.fail
   | level :: _ =>
@@ -221,6 +221,6 @@ def verifyStackedOpening (stackLog logInvRate : Nat) (claims : List StackClaim) 
   verifyWhir stackLog logInvRate (dot scales (claims.map (·.2)))
     fun point ↦ dot scales (claims.map fun c ↦ c.1 point)
 
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier
 
 end

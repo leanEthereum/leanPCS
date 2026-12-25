@@ -25,8 +25,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -47,9 +47,10 @@ theorem commit_alpha_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c) 
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m₁, m₂] >>= fun made ↦
         Spec.Membership.Chain.initWith lazyOps.perm lbl >>= fun ch ↦
           (ch.absorbAll
-            [(Spec.Membership.rootHalves (LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).1,
+            [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none
+              n)).commitment.root)).1,
               (Spec.Membership.rootHalves
-                (LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).2,
+                (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).2,
               (made.getD (LazyCommitted.none n)).commitment.oodValue]).sampleWith lazyOps.perm) s c}[
         Bad w.1.1.1] ≤
       commitBoundG n (n - 4 + logInvRate) N (Calls.blocks lbl.length) +

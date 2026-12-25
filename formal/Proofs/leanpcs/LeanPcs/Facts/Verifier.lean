@@ -1,10 +1,10 @@
 /-
   LeanPcs.Facts.Verifier
 
-  Facts about the verifier's definitions (`Spec/Verifier/Parameters.lean`, `Spec/Verifier/`), proved:
-  the `q_keccak` spare slots and the `KECCAK` slot layout, and `pack`; and the verifier's
-  definitions no end statement reaches, outside the statement: `yE`,
-  `packBits`, `pack`, the deployed seed `seed` and the deployed verifier `verify`.
+  Facts about the verifier's selector points (`Spec/Verifier/Multilinear.lean`, `Layout.lean`), proved:
+  `selectorPoint_drop`, the low coordinates of a selector point dropped, and
+  `Placement.stackPoint_eq_drop`, a placed point as the claim's point then the selector point's
+  coordinates above the window.
 -/
 
 module
@@ -14,9 +14,11 @@ import Fast.Keccak
 public import LeanPcs.Common.FieldLaws
 public import Spec.Verifier.Lib
 
-namespace LeanPcs.Protocol.Verifier
+open Spec.Verifier
 
-open Spec.Field LeanPcs.Semantics
+namespace LeanPcs.Facts
+
+open Spec.Field Spec.LeanIsa
 
 @[expose] public section
 
@@ -28,13 +30,21 @@ theorem selectorPoint_drop (selector length v : ℕ) :
   intro i _ _
   simp [selectorPoint, Nat.shiftRight_add]
 
+end
+end LeanPcs.Facts
+
+namespace Spec.Verifier
+
+@[expose] public section
+
+open LeanPcs.Facts
+open Spec.Field Spec.LeanIsa
+
 /-- `stack_point` as the point, then the selector point's coordinates above the window. -/
 theorem Placement.stackPoint_eq_drop (p : Placement) (point : List E) (stackLog : ℕ) :
     p.stackPoint point stackLog =
       point ++ (selectorPoint p.index stackLog).drop p.variableCount := by
   rw [selectorPoint_drop, Placement.stackPoint]
 
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.KeccakHash
-
 end
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier

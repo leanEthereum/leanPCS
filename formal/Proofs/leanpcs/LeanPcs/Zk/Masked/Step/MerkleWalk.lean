@@ -22,6 +22,8 @@ returns or fails (`WeakFollows`).
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -33,10 +35,11 @@ variable [ZkLayout]
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNonceBelow_natural)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow)
-open LeanPcs.Prover
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (Script)
+open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
 variable {α β γ δ : Type}
@@ -87,8 +90,8 @@ end Coupled
 /-! ## Computations of `ZSpec` of the run -/
 
 /-- An absorption is a computation of `ZSpec`. -/
-theorem isZ_absorb (sp : Sponge) (x : E) (t : ℕ) : IsZ (absorb lazyOps.perm sp x t) :=
-  ⟨absorb callPi sp x t, by
+theorem isZ_absorb (sp : Sponge) (x : E) (t : ℕ) : IsZ (Compile.absorb lazyOps.perm sp x t) :=
+  ⟨Compile.absorb callPi sp x t, by
     rw [lazyOps_perm]
     exact (absorb_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind callPi sp x t).symm⟩
 
@@ -174,7 +177,7 @@ theorem driveLazy_send (x : E) (k' : E → VerifierProgram A) (sp : Sponge)
     (trees : List (Tree × ℕ)) (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback (.send x)).run
         ⟨.read k', sp, trees, front, back, heard, false, false, false⟩ =
-      (absorb lazyOps.perm sp x dsObserve >>= fun sponge ↦
+      (Compile.absorb lazyOps.perm sp x dsObserve >>= fun sponge ↦
         pure ((), LazyDriver.hear ⟨k' x, sponge, trees, front ++ x.toBytes, back, heard, false,
           false, false⟩ (.send x) ()) :
         OracleComp LSpec (Move.Answer (Move.send x : Move Word) × LazyDriver A)) := rfl
@@ -209,8 +212,8 @@ theorem driveLazy_commit (word : Word) (height width row : ℕ) (k' : VerifierPr
     (driveLazy lazyOps fuel fallback (.commit word)).run
         ⟨.commit height width row k', sp, trees, front, back, heard, false, false, false⟩ =
       (Prover.buildTreeH lazyOps.hash height word >>= fun tree ↦
-        absorb lazyOps.perm sp (rootScalars tree.root).1 dsObserve >>= fun sp0 ↦
-        absorb lazyOps.perm sp0 (rootScalars tree.root).2 dsObserve >>= fun sp1 ↦
+        Compile.absorb lazyOps.perm sp (rootScalars tree.root).1 dsObserve >>= fun sp0 ↦
+        Compile.absorb lazyOps.perm sp0 (rootScalars tree.root).2 dsObserve >>= fun sp1 ↦
         pure ((), LazyDriver.hear ⟨k', sp1, trees ++ [(tree, row)],
           front ++ ((rootScalars tree.root).1.toBytes ++ (rootScalars tree.root).2.toBytes), back,
           heard, false, false, false⟩ (.commit word) ()) :

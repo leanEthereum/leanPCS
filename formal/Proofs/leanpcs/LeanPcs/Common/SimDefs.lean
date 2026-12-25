@@ -8,16 +8,13 @@ public import LeanPcs.Common.RandomPermutation
 /-!
 # The simulators of the two-oracle random-oracle model
 
-The two-oracle simulator (`simulator2`), the simulated adversary (`advS2`), and the challenges as a
-random oracle (`Duplex.GSpec`).
+The two-oracle simulator (`simulator2`, its answers to rooted queries `rootedAnswer2`) and the
+simulated adversary (`advS2`, `advImpl2`).
 -/
-
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 section Setting
 
@@ -77,7 +74,4 @@ noncomputable def advS2 {α : Type} (A : OracleComp (dSpec Msg Dg (SpState Dg E 
 
 end Setting
 
-end Common
-
-/-! ## The challenges as a random oracle -/
-
+end LeanPcs.Common

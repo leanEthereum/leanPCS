@@ -16,9 +16,11 @@ public import Pi1.Sound.Chain.Main
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain
+open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain
 open PcsUse (SpSt)
 
 /-- **The rounds' chunks** of `b`, from round `j` on. -/
@@ -84,7 +86,7 @@ theorem chainIn_of_trace {T : LeanPcs.PermutationTranscript} (hc : ¬ PcsUse.Cap
     · simp [statesOf, stateOfA]
 
 /-- **The chain specification's opened transcript of a traced run's messages is the run's.** -/
-theorem opened_eq {St : Type} (rounds : List RoundSpec) (shapes : Nat → Option LeanPcs.Shape)
+theorem opened_eq {St : Type} (rounds : List RoundSpec) (shapes : Nat → Option Spec.LeanPcs.Shape)
     (label : Bytes → Option St) (ws : List (Option Words)) (xs : List (Bytes × SpSt))
     (hl : xs.length = rounds.length) :
     (specOf rounds L shapes label).opened ws (xs.map fun p ↦ (p.1, p.2.1)) = openedOf ws (doneOf L [] rounds xs) := by

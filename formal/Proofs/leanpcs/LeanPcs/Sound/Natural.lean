@@ -3,7 +3,7 @@ module
 public import LeanPcs.Protocol.Compile.Rom.RunC
 public import LeanPcs.Protocol.OpenWithHashC
 public import LeanPcs.Common.MonadMorphism
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 
 /-!
 # leanPCS's hashes and the compiled run, through a monad morphism
@@ -18,8 +18,8 @@ the same over `φ ∘ H` and `φ ∘ F`.
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
 
 section Natural
 

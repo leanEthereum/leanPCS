@@ -7,8 +7,8 @@ public import LeanPcs.Protocol.Rpm.Generic
 /-!
 # Completeness of leanPCS
 
-`completeness_holds : LeanPcs.Completeness`. The statement's experiment is read in VCVio
-(`Rpm.Pr_run_le_iff`) and cut into the adversary's side and the honest side
+`completeness_holds : Security.LeanPcs.Completeness`. The statement's experiment is read in VCVio
+(`Security.Rpm.Pr_run_le_iff`) and cut into the adversary's side and the honest side
 (`prEvent_experiment_le`); the adversary's coins do not help (`rpmRun_le_det`);
 `detRun_le_rom` moves the experiment to the two random oracles at a cost of
 `rpmError (Q + 2^40 + 2^60 + 2^77)`; there the honest side says false with probability at most
@@ -22,24 +22,25 @@ the transfer for Keccak-256 and the duplex applies as it stands.
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Complete
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
-open LeanPcs.RpmVcv
+open Security.LeanPcs LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 open scoped ENNReal
 
 /-- **The errors fit the bound.** -/
 theorem errors_le (Q : Nat) :
     ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
-        missProb Spec.Whir.queryGrindingBits ^ grindTries +
+        missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries +
       rpmError (Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77) ≤
     ENNReal.ofReal (completenessBound Q : ℝ) := by
-  have hb : Spec.Whir.queryGrindingBits = 17 := by decide
+  have hb : Spec.Verifier.Whir.queryGrindingBits = 17 := by decide
   have hf : grindTries = 2 ^ 17 * 4 * 64 := by decide
-  have hm : missProb Spec.Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
+  have hm : missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
     hb ▸ hf ▸ missProb_pow_four_le 17 64
   have hq : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) ≤ 2 ^ 9 * (Q + 2 ^ 52) := by
     exact_mod_cast (by omega : Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 ≤ 2 ^ 9 * (Q + 2 ^ 52))
@@ -48,7 +49,7 @@ theorem errors_le (Q : Nat) :
       ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow, one_mul]
     exact pow_le_pow_of_le_one bot_le (ENNReal.inv_le_one.2 one_le_two) (by norm_num)
   have hs : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
-      missProb Spec.Whir.queryGrindingBits ^ grindTries ≤ (Q + 2 ^ 52) * (2 : ℝ≥0∞)⁻¹ ^ 188 := by
+      missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries ≤ (Q + 2 ^ 52) * (2 : ℝ≥0∞)⁻¹ ^ 188 := by
     calc _ ≤ (2 ^ 9 * ((Q : ℝ≥0∞) + 2 ^ 52)) * (2 : ℝ≥0∞)⁻¹ ^ 320 := mul_le_mul' hq hm
       _ = ((Q : ℝ≥0∞) + 2 ^ 52) * (2 ^ 9 * (2 : ℝ≥0∞)⁻¹ ^ 320) := by ring
       _ ≤ _ := mul_le_mul' le_rfl h29
@@ -79,7 +80,7 @@ theorem one_le_completenessBound {Q : Nat} (hbig : 2 ^ 254 ≤ Q) : (1 : ℚ) �
   linarith
 
 /-- **Completeness of leanPCS** in the random-permutation model. -/
-theorem completeness_holds : LeanPcs.Completeness := by
+theorem completeness_holds : Security.LeanPcs.Completeness := by
   intro adversary Q hQ
   rw [Rpm.Pr_run_le_iff _ _ (completenessBound_nonneg Q)]
   by_cases hbig : 2 ^ 254 ≤ Q

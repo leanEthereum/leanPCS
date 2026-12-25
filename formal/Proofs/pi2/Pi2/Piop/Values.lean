@@ -16,7 +16,7 @@ and the setup's (`σ(t)` at `t`'s digits). The soundness proof reasons on this a
 
 namespace Pi2.Piop
 
-open Spec.Field LeanPcs.Semantics Spec.Pi2
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi2
 
 /-- **The pushes' fraction** `A / B` from the row's cells (`reduce`'s grouping, `κ`'s share). -/
 def valuesFraction (spec : VerifierSpec) (t : E) (gammas : Nat → E) (cells : Array E) : E × E :=

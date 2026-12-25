@@ -33,8 +33,9 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 
 variable {QV : Nat} (W : PcsVerifier QV)
 

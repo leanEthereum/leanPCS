@@ -18,7 +18,7 @@ by their formula relative to their role, role `0` (`groupsOf`). Every pair is in
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2
+open Spec.Field Spec.Pi2 LeanPcs.Common
 
 /-- A pair's key in `c`'s grouping: (role, formula), relative to the role in rows of 32 or more. -/
 def pairKey (c : Circuit) (p : Pair) : Nat × Formula :=

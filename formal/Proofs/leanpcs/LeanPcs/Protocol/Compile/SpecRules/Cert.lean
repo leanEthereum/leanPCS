@@ -12,14 +12,13 @@ import Mathlib.Algebra.Order.BigOperators.Group.Finset
 /-!
 # From a specification to a doom certificate
 
-A specification `S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0` of a whole verifier
-program `P : VerifierProgram Bool` (no follower; the postcondition is rejection; the precondition is
-discharged at the start by hand) is a doom certificate `S.toCert` with doom `S.D []` and the
-escape bound of the group at `h` the potential `S.V [] h` (where `h` is a reachable boundary in
-doom, `0` elsewhere). The certificate's escape bounds, discounted by the proof of work before
-each group, are at most `εmax` (`Spec.toCert_bound`), given the start group's bound.
-`Spec.toCertOfLead` takes instead a specification from the empty history with lead at most
-`εmax`.
+A specification `S : Spec P (fun _ ↦ False) (fun b h ↦ b = false ∨ G h) εmax L 0` of a whole
+verifier program `P : VerifierProgram Bool` (no follower; the postcondition is rejection or `G`;
+the precondition is discharged at the start by hand) is a doom certificate `S.toCertG` with doom
+`S.D []` and the escape bound of the group at `h` the potential `S.V [] h` (where `h` is a
+reachable boundary in doom, `0` elsewhere; `certε`). The certificate's escape bounds, discounted
+by the proof of work before each group, are at most `εmax` (`Spec.toCertG_bound`), given the
+start group's bound.
 
 The core is `Spec.esc_le`: from a reachable history, the probability that the group escapes doom
 is at most the potential, because the potential is a supermartingale over the challenges, does
@@ -27,9 +26,12 @@ not grow at openings, and is `1` wherever the group ends outside doom (`moveEnd`
 rejection, a `false` verdict, and an opening of a missing commitment escape nothing.
 -/
 
+
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field VerifierProgram
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
@@ -73,7 +75,7 @@ theorem esc_le {Q : Bool → List Ev → Prop} (S : Spec P (fun _ ↦ False) Q �
   | .query i ps k, l, hl, ha => by
     simp only [esc]
     split
-    · rename_i rows hans
+    next rows hans =>
       exact (esc_le S (k rows) (.query hl ha hans) (by rw [after_append_single _ ha]; simp [after])).trans
         (S.query (reach_nil_iff.2 hl) ha (by simpa using hans))
     · exact zero_le
@@ -118,8 +120,6 @@ theorem toCertG_bound (S : Spec P (fun _ ↦ False) (fun b h ↦ b = false ∨ G
   · simp
 
 end G
-
-/-! ## Without an acceptance predicate -/
 
 end Spec
 

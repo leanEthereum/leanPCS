@@ -25,8 +25,7 @@ public import Mathlib.Algebra.CharP.Two
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26`. The columns are
 `crates/leanvm_core/src/tables.rs:693-717` (`mod jump`, in that order), the two identities
 `tables.rs:70-78` (`jump_identity` with `quadratic = false`; `true` selects their degree-2 parts),
-the flushes `tables.rs:736-756` (`JumpTable::flushes`), matching specification §7.5
-(`doc/leanvm/body/07-instruction-tables.tex:94-112`).
+the flushes `tables.rs:736-756` (`JumpTable::flushes`), matching specification §7.5.
 
 **The row** `JumpRow` is the column list: `pc, fp`; the operands `o_c, o_d, o_f`; the condition
 `v_cond`, the destination `v_pc` and the frame `v_fp`, each a single `K` limb; the memory counts
@@ -75,8 +74,8 @@ guarantee unused, the tuple `main` emits being `JUMP o_c o_d o_f`'s entry by con
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
-open Lv42.Parameters Lv42.Semantics
+open Spec.Field LeanPcs.Field
+open Lv42.Parameters Lv42.Semantics LeanPcs.Field
 
 /-! ## The row -/
 

@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Alg.Steer
 public import LeanPcs.Protocol.Whir.NovelBasis
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 
 /-!
 # The conditions of the cancelling mask, and the bad challenges
@@ -23,7 +23,7 @@ coordinates.
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg LeanPcs.Field
 
 /-! ## The coordinates -/
 

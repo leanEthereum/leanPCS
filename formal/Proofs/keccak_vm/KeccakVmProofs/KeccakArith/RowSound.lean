@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import LeanPcs.Common.KBits
 public import KeccakVmProofs.KeccakArith.Sha3Table
 
 @[expose] public section
@@ -73,9 +74,6 @@ theorem sha3_row_sound (env : Environment K)
 
 /-! ## The stack's rows -/
 
-/-- A lane of a sum is the `XOR` of the lanes. -/
-theorem lane_add (a b : K) : (a + b).lane = a.lane ^^^ b.lane := rfl
-
 section Stack
 
 variable (F : KeccakFlockSpec) (prog : KeccakVm.Program) (s : Lv42.Protocol.LeanIsa.Sizes)
@@ -128,7 +126,7 @@ theorem sha3Relation_stackRow (h : KeccakAux F prog s q) (t : Fin (2 ^ s.τ 5)) 
     rw [laneState_getElem _ _ hl, stackRow_outLane _ _ _ _ _ hl, (hcopy t ht ⟨l, hl⟩).2]
     simp [kBlockState]
   have hin : (laneState (stackRow prog s q t).inLane).setIfInBounds endLane
-      (LeanPcs.Semantics.Keccak.lane (laneState (stackRow prog s q t).inLane) endLane ^^^ endBit) =
+      (Spec.Keccak.F1600.lane (laneState (stackRow prog s q t).inLane) endLane ^^^ endBit) =
         kBlockState (flockColumn prog s q) t F.inSlot := by
     apply Vector.ext
     intro l hl
@@ -139,7 +137,7 @@ theorem sha3Relation_stackRow (h : KeccakAux F prog s q) (t : Fin (2 ^ s.τ 5)) 
     split_ifs with h16
     · subst h16
       rw [lane_eq_getElem _ _ (by decide), laneState_getElem _ _ (by decide), stackRow_inLane _ _ _ _ _ (by decide),
-        hl', laneOffset_endLane, lane_add, UInt64.xor_assoc]
+        hl', laneOffset_endLane, Spec.Field.K.lane_add, UInt64.xor_assoc]
       simp
     · rw [laneState_getElem _ _ hl, stackRow_inLane _ _ _ _ _ hl, hl', laneOffset_ne _ (fun h ↦ h16 h.symm), add_zero]
   unfold Sha3Relation sha3Step

@@ -48,8 +48,7 @@ What the verifier computes from an honest opening:
 
 namespace LeanPcs.Protocol.Whir.Complete
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
-  LeanPcs.Protocol.Compile LeanPcs.Protocol.Whir Finset
+open Spec.Field Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field LeanPcs.Protocol.Compile Spec.Prover Finset
 
 @[expose] public section
 
@@ -210,11 +209,11 @@ theorem foldl_zip_affProd : ∀ (point : List E) (what : List K) (weight : E),
 `Σ_q w_q·Π_c (1 + (1 + Ŵ_c(x_q))·p_c)`, the batched column weights of `lem:colweight`. -/
 theorem inducedWeight_eq_sum (n : ℕ) (queries : List ℕ) (queryWeights point : List E)
     (hp : point.length ≤ n) :
-    Verifier.inducedWeight n queries queryWeights point =
+    inducedWeight n queries queryWeights point =
       ((List.zip queryWeights queries).map fun wq ↦
         wq.1 * affProd (fun _ ↦ 1) (fun c ↦ 1 + ofK (normVanishingAt c (K.ofBits wq.2)))
           point).sum := by
-  simp only [Verifier.inducedWeight]
+  simp only [inducedWeight]
   rw [foldl_eq_add_sum _ (fun wq : E × ℕ ↦ wq.1 * affProd (fun _ ↦ 1)
     (fun c ↦ 1 + ofK (normVanishingAt c (K.ofBits wq.2))) point) (fun t wq ↦ ?_), zero_add]
   obtain ⟨w, q⟩ := wq
@@ -227,7 +226,7 @@ theorem inducedWeight_eq_sum (n : ℕ) (queries : List ℕ) (queryWeights point 
 
 /-- **The induced weight is multilinear** on points of `n` coordinates. -/
 theorem isMultilinearFn_inducedWeight (n : ℕ) (queries : List ℕ) (queryWeights : List E) :
-    IsMultilinearFn n (Verifier.inducedWeight n queries queryWeights) := by
+    IsMultilinearFn n (inducedWeight n queries queryWeights) := by
   refine isMultilinearFn_congr (isMultilinearFn_list_sum (List.zip queryWeights queries)
     (fun wq ↦ wq.1)
     (fun wq ↦ affProd (fun _ ↦ 1) (fun c ↦ 1 + ofK (normVanishingAt c (K.ofBits wq.2))))
@@ -263,7 +262,7 @@ theorem ofK_novelAt_eq_affProd {κ : ℕ} (hκ : κ ≤ 64) (i : ℕ) (hi : i < 
 /-- The induced weight at a cube point. -/
 theorem inducedWeight_boolPoint {κ : ℕ} (hκ : κ ≤ 64) (queries : List ℕ) (queryWeights : List E)
     (i : ℕ) (hi : i < 2 ^ κ) :
-    Verifier.inducedWeight κ queries queryWeights (boolPoint κ i) =
+    inducedWeight κ queries queryWeights (boolPoint κ i) =
       ((List.zip queryWeights queries).map fun wq ↦
         wq.1 * ofK (novelAt i (K.ofBits wq.2))).sum := by
   rw [inducedWeight_eq_sum κ _ _ _ (le_of_eq (length_boolPoint κ i))]
@@ -279,7 +278,7 @@ def queryTable (κ : ℕ) (queries : List ℕ) (queryWeights : List E) : List E 
 
 /-- The query table is the table of the verifier's induced weight. -/
 theorem queryTable_eq {κ : ℕ} (hκ : κ ≤ 64) (queries : List ℕ) (queryWeights : List E) :
-    queryTable κ queries queryWeights = tableOf κ (Verifier.inducedWeight κ queries queryWeights) :=
+    queryTable κ queries queryWeights = tableOf κ (inducedWeight κ queries queryWeights) :=
   List.map_congr_left fun i hi ↦
     (inducedWeight_boolPoint hκ queries queryWeights i (List.mem_range.mp hi)).symm
 

@@ -18,9 +18,11 @@ claims are `claims setup` of the chain program's result, its seed's sponge run a
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 open PcsUse (Always SpSt always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 
@@ -91,7 +93,7 @@ variable (P : ChainProg (Reduced E)) (L : Layout)
 
 /-- **A verified run**, in the calls `Lg`: an IV, the seed's sponge run, the rounds' trace from the channel at the
 seed, the tail, every value required zero zero, and the claims those of the chain program's result. -/
-def Verified (Lg : Rpm.Log) (setup : LeanPcs.Commitment) (publicInput stream : Bytes) (claims' : List Bytes) :
+def Verified (Lg : Rpm.Log) (setup : Spec.LeanPcs.Commitment) (publicInput stream : Bytes) (claims' : List Bytes) :
     Prop :=
   ∃ iv t₀ xs done c₁, Drawn Lg (name ++ iv ++ publicInput) t₀ ∧
     RoundsTrace P L Lg P.rounds [] (KeccakChannel.start ((rateOf t₀.1).take 32) stream) xs done c₁ ∧
@@ -106,7 +108,7 @@ theorem all_beq_zero {zs : Array E} (h : zs.all (· == 0) = true) : ∀ z ∈ zs
 
 /-- **An accepted run is verified**: in a recorded game over the model's permutation, at a shape whose reduction is
 observationally equal to the chain program `P` laid out by `L`. -/
-theorem always_verify (shape : Shape) (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes)
+theorem always_verify (shape : Shape) (setup : Spec.LeanPcs.Commitment) (programIv publicInput stream : Bytes)
     (hobs : ObsEq (m := Rpm.Comp) (reduce shape (publicWords publicInput)) (runW P L)) (hfit : L.Fits P.rounds) :
     Always (recorded (verifyWith Rpm.queryPermutation shape setup programIv publicInput stream)) fun q ↦
       ∀ cl, q.1 = some cl → Verified P L q.2 setup publicInput stream cl := by

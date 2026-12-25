@@ -14,7 +14,7 @@ challenges before `i`). A completed transcript agrees there with its prefix (`ag
 
 namespace Pi1.Flock.Uni
 
-open Pi1.Rounds Spec.Field LeanPcs.Semantics Finset Polynomial
+open Pi1.Rounds Spec.Field Spec.LeanIsa Finset Polynomial
 open LeanPcs.Protocol (Column)
 
 variable {κ : ℕ}

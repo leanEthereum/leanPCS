@@ -15,8 +15,8 @@ public import LeanPcs.Protocol.WithHash
 # The duplex discipline, for any digest
 
 The transfer from the two-oracle random-oracle model to the random-permutation model
-(`Common.transfer2`) asks of the honest parties' direct calls of the permutation a *duplex
-discipline* (`Common.Duplex`): every call absorbs a non-final block into the initial state or into
+(`LeanPcs.Common.transfer2`) asks of the honest parties' direct calls of the permutation a *duplex
+discipline* (`LeanPcs.Common.Duplex`): every call absorbs a non-final block into the initial state or into
 the answer of an earlier call, keeping the capacity. On lane states this is `DuplexVm`, for a
 computation over a hash to any digests `D` and the permutation (`CallsOf D`): every query `F x`
 keeps lanes `16..24` of the zero state or of an earlier answer (`AdmissibleVm`); lane `16` holds
@@ -26,9 +26,9 @@ The proofs carry a postcondition (`DuplexP`): a computation follows the discipli
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
 -/
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Common
 open OracleComp OracleSpec
 
 /-! ## The discipline -/
@@ -44,7 +44,7 @@ keeps lanes `16..24` of the zero state or of an earlier answer. -/
 def AdmissibleVm (hist : List KeccakState) (x : KeccakState) : Prop :=
   (∀ i : Fin 25, 16 ≤ i.val → x[i] = 0) ∨ ∃ y ∈ hist, ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]
 
-/-- The duplex discipline of an oracle computation (as `Common.Duplex`,
+/-- The duplex discipline of an oracle computation (as `LeanPcs.Common.Duplex`,
 `LeanPcs/Common/Keccak.lean`): along every run, every permutation query is admissible after
 the answers of the earlier ones (newest first). -/
 def DuplexVm {D α : Type} : OracleComp (CallsOf D) α → List KeccakState → Prop
@@ -173,6 +173,6 @@ theorem hOnly_mapM {γ : Type} (f : γ → OracleComp (CallsOf D) β) (hf : ∀ 
 
 end Rules
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm
 
 end

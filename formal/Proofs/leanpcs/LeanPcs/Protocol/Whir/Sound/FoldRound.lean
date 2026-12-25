@@ -36,16 +36,13 @@ analysed at the level's one degree `d` and threshold `A`.
   tuple agreeing with the fold on a set `S` is the fold of a tuple of `Q`'s list agreeing with `Q`
   on all of `S`, so it inherits the invariant, and its claim meets the quadratic at two points at
   most (`card_sumcheck_bad_le`).
-* `card_foldEsc_le`: `X = 2^m mca` from ArkLib's exact line agreement at `(d + 1, A)` with `mca`
-  exceptional challenges per pair of words, the union of the lanes' exceptional sets
-  (`exists_pair_of_lineExact`).
 * `card_foldEsc_le_interleaved`: `X = mca` from exact line agreement over every field, at a
   threshold above the degree (`exists_pair_of_lineExact_interleaved`).
 -/
 
 namespace LeanPcs.Protocol.Whir.Sound
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir Polynomial Finset
+open Spec.Field Spec.Verifier Polynomial Finset
 
 @[expose] public section
 

@@ -42,6 +42,8 @@ and the ideal world, and the errors of the steps between them, which `Main.lean`
 
 @[expose] public section
 
+open Security Spec.LeanPcs.Zk
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -51,10 +53,11 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
-open LeanPcs.Prover
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Prover (Script stackWordFast grindTries)
+open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -200,7 +203,7 @@ def lazyCommit {n : Nat} (pick : Pick n) (logInvRate : Nat) :
     List (Vector K (2 ^ (n + 2))) → M (Option (LazyCommitted n))
   | [] => pure none
   | masks :: rest => do
-    if n + 2 < LeanPcs.Zk.minVariables then return none
+    if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
     let some (first :: _) := ladder (n + 2) logInvRate | pure none
     let height := levelHeight (n + 2) first.whir
     ops.note (leafContents height (stackWordFast (n + 2) logInvRate (pick.committed masks).toArray))
@@ -224,7 +227,7 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
     (q : Move Word) → StateT (LazyDriver A) M q.Answer
   | .send x => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .read k => do
-      let sponge ← absorb ops.perm d.sponge x dsObserve
+      let sponge ← Compile.absorb ops.perm d.sponge x dsObserve
       pure ((), LazyDriver.hear
         { d with program := k x, sponge := sponge, front := d.front ++ x.toBytes } (.send x) ())
     | _, _, _ => pure ((), d.stop.hear (.send x) ())
@@ -247,8 +250,8 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
     | false, false, .commit height _ row k => do
       let tree ← buildTreeH ops.hash height word
       let (low, high) := rootScalars tree.root
-      let sp0 ← absorb ops.perm d.sponge low dsObserve
-      let sp1 ← absorb ops.perm sp0 high dsObserve
+      let sp0 ← Compile.absorb ops.perm d.sponge low dsObserve
+      let sp1 ← Compile.absorb ops.perm sp0 high dsObserve
       pure ((), LazyDriver.hear
         { d with
           program := k, sponge := sp1, trees := d.trees ++ [(tree, row)]
@@ -293,22 +296,22 @@ def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyComm
   let oodPoint ← oodPointWith ops.perm shape committed.commitment.root
   let seed ← claimSeedWith ops.perm shape committed.commitment claim
   let verifier :=
-    verifyWhir levels shape.n point.toList value oodPoint committed.commitment.oodValue
+    Spec.LeanPcs.verifyWhir levels shape.n point.toList value oodPoint committed.commitment.oodValue
   let table := pick.opened committed.masks oodPoint p value
   let prover := proveWhir levels shape.n table.toArray point.toList oodPoint
   let height := levelHeight shape.n ((levels.head?.map (·.whir)).getD ⟨0, 0, 0⟩)
   let planted : Tree := ⟨height, fun _ ↦ [], committed.levels⟩
   let start : LazyDriver (List E) :=
-    ⟨stopInK 1 Spec.Whir.initialFold verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [], [],
+    ⟨stopInK 1 Spec.Verifier.Whir.initialFold verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [], [],
       false, false, false⟩
   let (_, driver) ←
-    (((stopScript 1 Spec.Whir.initialFold prover).moves id
+    (((stopScript 1 Spec.Verifier.Whir.initialFold prover).moves id
         [stackWordFast shape.n shape.logInvRate table.toArray]).interp
       (driveLazy ops grindTries fun _ ↦ (0, []))).run start
   let some proof := driver.proof | pure (none, driver.heard)
   let some folds ← verifyFoldsH ops.hash ops.perm shape committed.commitment claim proof
     | pure (none, driver.heard)
-  return (if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none,
+  return (if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none,
     driver.heard)
 
 /-- **The Merkle-lazy world.** The environment's choice; if the layout is admitted, the masks,

@@ -26,11 +26,15 @@ level.
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk.Calls
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script Tree findNonceBelow grindTries)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+  LeanPcs.Protocol.KeccakHash LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Prover (Script grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 
 /-- The blocks of the padded message of `len` bytes. -/
@@ -106,7 +110,7 @@ theorem elementBytes_length (x : E) : (elementBytes x).length = 24 := by
   simp only [elementBytes, List.length_reverse, E.toBytes, List.length_append, kBytes_length]
 
 /-- A digest of SHAKE256-320 is `40` bytes. -/
-theorem digestBytes_length (d : Digest320) : (LeanPcs.digestBytes d).length = 40 := by
+theorem digestBytes_length (d : Digest320) : (Spec.LeanPcs.digestBytes d).length = 40 := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [_, _, _, _, _], _ => rfl
@@ -198,8 +202,8 @@ theorem duplex_cost (sp : Sponge) : Common.QueryCostAtMost (duplex F sp) w 1 :=
 
 /-- An absorption costs at most one call. -/
 theorem absorb_cost (sp : Sponge) (x : E) (t : Nat) :
-    Common.QueryCostAtMost (absorb F sp x t) w 1 := by
-  unfold absorb
+    Common.QueryCostAtMost (Compile.absorb F sp x t) w 1 := by
+  unfold Compile.absorb
   split
   · exact cost_bind (duplex_cost hc sp) (fun _ ↦ cost_pure _ 0) le_rfl
   · exact cost_bind (cost_pure _ 0) (fun _ ↦ cost_pure _ 0) (Nat.zero_le _)
@@ -219,7 +223,7 @@ theorem absorbNonce_cost (sp : Sponge) (x : E) :
 
 /-- A nonce search costs at most two calls a nonce. -/
 theorem searchM_cost (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
-    Common.QueryCostAtMost (LeanPcs.WhirProver.searchM F bits sp start count) w (2 * count)
+    Common.QueryCostAtMost (Spec.Prover.searchM F bits sp start count) w (2 * count)
   | _, 0 => cost_pure _ _
   | start, count + 1 => by
     refine cost_bind (absorbNonce_cost hc sp _) (fun r ↦ ?_) (b := 2 * count) (by omega)
@@ -240,7 +244,7 @@ theorem absorbWith_cost : ∀ (k : Nat) (s : KeccakState) (d : List UInt8),
 
 /-- **Keccak-256 over the permutation** costs the blocks of the padded message. -/
 theorem keccak256With_cost (data : Bytes) :
-    Common.QueryCostAtMost (keccak256With F data) w (blocks data.length) :=
+    Common.QueryCostAtMost (Spec.Keccak.keccak256With F data) w (blocks data.length) :=
   cost_bind (absorbWith_cost hc _ _ _) (fun _ ↦ cost_pure _ 0) le_rfl
 
 /-- Absorbing `k` whole blocks and the last costs `k + 1` calls, in SHAKE256. -/
@@ -269,7 +273,7 @@ theorem levelsH_cost : ∀ (k : Nat) (level : Array Digest320),
 
 /-- **A Merkle tree of `2^height` leaves of at most `L` words** costs at most
 `2^height (blocks (8 L) + 1)`. -/
-theorem buildTreeH_cost (height L : Nat) (word : LeanPcs.Protocol.Compile.Word)
+theorem buildTreeH_cost (height L : Nat) (word : Spec.Prover.Word)
     (hword : ∀ i, (word i).length ≤ L) :
     Common.QueryCostAtMost (Prover.buildTreeH H height word) w
       (2 ^ height * (blocks (8 * L) + 1)) := by
@@ -291,9 +295,9 @@ theorem oodPointWith_cost (shape : Shape) (root : Digest320) :
   unfold oodPointWith
   have h11 : ("leanPCS-ood".toUTF8.toList).length = 11 := by decide +kernel
   have h := mapM_cost (w := w) (spec := spec) (fun b : Nat ↦ do
-      let digest ← keccak256With F ("leanPCS-ood".toUTF8.toList ++
-        [version.toUInt8, shape.n.toUInt8] ++ LeanPcs.digestBytes root ++ [b.toUInt8])
-      pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))) 1
+      let digest ← Spec.Keccak.keccak256With F ("leanPCS-ood".toUTF8.toList ++
+        [version.toUInt8, shape.n.toUInt8] ++ Spec.LeanPcs.digestBytes root ++ [b.toUInt8])
+      pure (elementOfBytes ((Spec.Keccak.digestBytes digest).drop (32 - 24)))) 1
     (List.range shape.n) fun b _ ↦
       cost_bind ((keccak256With_cost hc _).mono (by
         simp only [blocks, List.length_append, h11, digestBytes_length, List.length_cons,
@@ -314,21 +318,21 @@ end Generic
 /-- A level's pairs are at most its nodes. -/
 theorem pairUp_length : ∀ (nodes : List (Nat × Digest320)) (bytes : Bytes)
     {pairs : List (Nat × Digest320 × Digest320)} {rest : Bytes},
-    pairUp nodes bytes = some (pairs, rest) → pairs.length ≤ nodes.length
+    Spec.LeanPcs.pairUp nodes bytes = some (pairs, rest) → pairs.length ≤ nodes.length
   | [], bytes, pairs, rest, h => by
-    rw [pairUp] at h
+    rw [Spec.LeanPcs.pairUp] at h
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact le_rfl
   | [(i, node)], bytes, pairs, rest, h => by
-    rw [pairUp] at h
+    rw [Spec.LeanPcs.pairUp] at h
     simp only [Option.map_eq_some_iff] at h
     obtain ⟨⟨s, b0⟩, hs, h⟩ := h
     simp only [Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact le_rfl
   | (i, node) :: (j, next) :: tl, bytes, pairs, rest, h => by
-    rw [pairUp] at h
+    rw [Spec.LeanPcs.pairUp] at h
     split at h
     · simp only [Option.map_eq_some_iff] at h
       obtain ⟨⟨ps, b0⟩, hps, h⟩ := h
@@ -604,7 +608,7 @@ theorem whirLevels_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
     ∀ (levels : List Level) (index : Nat) (s : WhirState),
       (∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.queries ≤ 300) →
       (∀ l ∈ levels.tail, 32 + l.whir.logInvRate ≤ c.height) →
-      PCost c (fun _ ↦ True) (LeanPcs.whirLevels logN laneFolds evaluateBasis index levels s)
+      PCost c (fun _ ↦ True) (Spec.LeanPcs.whirLevels logN laneFolds evaluateBasis index levels s)
         (levels.length * levelCost c)
   | [], _, _, _, _ => trivial
   | ⟨level, g⟩ :: rest, index, s, hl, ht => by
@@ -622,7 +626,7 @@ theorem whirLevels_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
       (foldRounds_cost g level.fold _).mono (fun _ h ↦ h) (Nat.mul_le_mul_right _ hlv.1)
     rcases rest with _ | ⟨⟨next, g'⟩, rest'⟩
     · -- the final level
-      unfold LeanPcs.whirLevels
+      unfold Spec.LeanPcs.whirLevels
       simp only [List.length_singleton, Nat.one_mul]
       refine PCost.bind (Q := fun _ ↦ True) hfold (by omega) fun ⟨alphas, claim⟩ _ ↦ ?_
       dsimp only
@@ -650,7 +654,7 @@ theorem whirLevels_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
           (rest'.length + 1) * levelCost c + levelCost c := Nat.succ_mul _ _
       have e2 : (rest'.length + 1) * levelCost c = rest'.length * levelCost c + levelCost c :=
         Nat.succ_mul _ _
-      unfold LeanPcs.whirLevels
+      unfold Spec.LeanPcs.whirLevels
       simp only [List.length_cons]
       refine PCost.bind (Q := fun _ ↦ True) hfold (by omega) fun ⟨alphas, claim⟩ _ ↦ ?_
       dsimp only
@@ -680,9 +684,9 @@ theorem verifyWhir_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
     (n : Nat) (point : List E) (value : E) (oodPoint : List E) (oodValue : E) (hN : n ≤ 32)
     (hl : ∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.queries ≤ 300)
     (ht : ∀ l ∈ levels.tail, 32 + l.whir.logInvRate ≤ c.height) :
-    PCost c (fun _ ↦ True) (verifyWhir levels n point value oodPoint oodValue)
+    PCost c (fun _ ↦ True) (Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue)
       (c.sample + levels.length * levelCost c) := by
-  unfold verifyWhir
+  unfold Spec.LeanPcs.verifyWhir
   refine PCost.bind (Q := fun _ ↦ True) sampleChallenge_cost (Nat.le_add_right _ _) fun _ _ ↦ ?_
   refine (whirLevels_cost hmC hmQ _ _ _ hN hwidth levels 0 _ hl ht).mono (fun _ h ↦ h) ?_
   omega
@@ -852,13 +856,13 @@ theorem follow {α : Type} [Inhabited α] : ∀ V : VerifierProgram α, WordsLe 
 
 /-- A sumcheck prover commits nothing. -/
 theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
-    ∀ (modes : List (Option E)) (st : σ), WordsLe L (LeanPcs.WhirProver.sumcheckBy round fold modes st)
+    ∀ (modes : List (Option E)) (st : σ), WordsLe L (Spec.Prover.sumcheckBy round fold modes st)
   | [], _ => trivial
   | _ :: modes, _ => bind (sendList _) fun _ ↦ bind (fun _ ↦ trivial) fun _ ↦
       bind (sumcheckBy round fold modes _) fun _ ↦ trivial
 
 /-- The fold rounds commit nothing. -/
-theorem foldRoundsA (k : Nat) (wt p : Array E) : WordsLe L (LeanPcs.WhirProver.foldRoundsA k wt p) :=
+theorem foldRoundsA (k : Nat) (wt p : Array E) : WordsLe L (Spec.Prover.foldRoundsA k wt p) :=
   bind (sumcheckBy _ _ _ _) fun _ ↦ trivial
 
 /-- The fold rounds with grinds commit nothing. -/
@@ -883,8 +887,8 @@ theorem length_flatMap_triple (f g h : Nat → K) (l : List Nat) :
 
 /-- The words of a later level's leaf are `3 · 2^k`. -/
 theorem levelWordFast_length (κ k R : Nat) (g : Array E) (x : Nat) :
-    (LeanPcs.WhirProver.levelWordFast κ k R g x).length = 3 * 2 ^ k := by
-  unfold LeanPcs.WhirProver.levelWordFast LeanPcs.WhirProver.levelWordFast.levelWordOf
+    (Spec.Prover.levelWordFast κ k R g x).length = 3 * 2 ^ k := by
+  unfold Spec.Prover.levelWordFast Spec.Prover.levelWordFast.levelWordOf
   rw [length_flatMap_triple, List.length_range]
 
 
@@ -1057,8 +1061,8 @@ theorem ladder_crude {shape : Shape} (h : shape.Valid) :
   obtain ⟨n, r⟩ := shape
   obtain ⟨h1, h2, h3, h4⟩ := h
   dsimp only at h1 h2 h3 h4 ⊢
-  unfold LeanPcs.minVariables at h1
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.minVariables at h1
+  unfold Spec.LeanPcs.maxVariables at h2
   have hc := List.all_eq_true.1 checkCrude_all n (List.mem_range'_1.2 (by omega))
   have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
   unfold checkCrude at hc
@@ -1076,13 +1080,13 @@ theorem levelHeight_le {shape : Shape} (hv : shape.Valid) {first : Level} {rest 
   have h1 := (hcr.2 first (by simp)).2.2
   have h2 := hv.2.1
   unfold levelHeight
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   omega
 
 /-- A leaf of the first level has `64` words. -/
 theorem stackWordFast_length (μ R : Nat) (stack : Array K) (x : Nat) :
-    (LeanPcs.WhirProver.stackWordFast μ R stack x).length = 64 := by
-  unfold LeanPcs.WhirProver.stackWordFast LeanPcs.WhirProver.stackWordFast.stackWordOf
+    (Spec.Prover.stackWordFast μ R stack x).length = 64 := by
+  unfold Spec.Prover.stackWordFast Spec.Prover.stackWordFast.stackWordOf
   simp
 
 section Stopped
@@ -1150,7 +1154,7 @@ theorem commitH_cost {shape : Shape} (hv : shape.Valid) (words : Vector K (2 ^ s
   simp only [Prover.commitH, hl]
   have hh := levelHeight_le hv hcr
   have hn := hv.2.1
-  unfold LeanPcs.maxVariables at hn
+  unfold Spec.LeanPcs.maxVariables at hn
   refine cost_bind (a := 2 ^ 54 * 5) (b := 32) ((buildTreeH_cost hc _ 64 _
     (fun x ↦ (stackWordFast_length _ _ _ _).le)).mono ?_) (fun _ ↦ cost_bind
       ((oodPointWith_cost hc _ _).mono hn) (fun _ ↦ cost_pure _ 0) le_rfl) le_rfl
@@ -1178,7 +1182,7 @@ theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
       · refine cost_bind (a := 32) (b := rest.length * (2 ^ 54 * 5 + 64))
           ((oodPointWith_cost hc _ _).mono (by
             have := hv.1.2.1
-            unfold LeanPcs.maxVariables at this
+            unfold Spec.LeanPcs.maxVariables at this
             exact this))
           (fun _ ↦ ?_) (by omega)
         split
@@ -1194,7 +1198,7 @@ theorem proveStopH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.C
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
   simp only [proveStopH, hl]
   have hn := hv.2.1
-  unfold LeanPcs.maxVariables at hn
+  unfold Spec.LeanPcs.maxVariables at hn
   have hcb := hcr.2
   refine cost_bind (a := 32)
     (b := 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192)))
@@ -1233,7 +1237,7 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
   simp only [verifyFoldsH, hl]
   have hn := hv.2.1
-  unfold LeanPcs.maxVariables at hn
+  unfold Spec.LeanPcs.maxVariables at hn
   have hcb := hcr.2
   refine cost_bind (a := 32) (b := 8 + (1 + 7 * levelCost (verifierCosts 54 192)))
     ((oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by omega)
@@ -1259,7 +1263,7 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
   · intro r hr
     obtain rfl := List.mem_singleton.1 hr
     refine ⟨levelHeight_le hv hcr, le_rfl, ?_⟩
-    unfold Shape.lanes Spec.Whir.initialFold
+    unfold Shape.lanes Spec.Verifier.Whir.initialFold
     norm_num
   · split
     · exact cost_pure _ _
@@ -1292,7 +1296,7 @@ end LeanPcs.Zk.Calls
 namespace LeanPcs.Zk
 
 open LeanPcs.Zk.Calls
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
 /-- **The costs of `ZSpec`'s oracles**: the tree hash costs the blocks of its padded message, a
 permutation call one. -/
@@ -1310,7 +1314,7 @@ theorem honestCalls : HonestCalls where
   commit n logInvRate hv data masks hm := by
     refine (zkCommitH_cost hashCost_zCost logInvRate hv data masks).mono ?_
     have := Nat.mul_le_mul_right (2 ^ 54 * 5 + 64) hm
-    unfold zkAttempts at this
+    unfold Security.LeanPcs.zkAttempts at this
     omega
   prove n logInvRate hv committed p := by
     refine (zkProveStopH_cost' hashCost_zCost hv committed p grindTries).mono ?_

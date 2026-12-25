@@ -19,7 +19,7 @@ values, on the row's cells `c` read in the table's order (`c ∘ at32`): role `l
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile LeanPcs.Field
 
 /-! ### Placement -/
 

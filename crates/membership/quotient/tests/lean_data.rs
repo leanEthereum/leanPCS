@@ -121,7 +121,7 @@ fn lean_files() -> Vec<(PathBuf, String)> {
     .unwrap();
     i.push_str(
         "/-- **The deployed index commitment** (`Index::new(&HalfCircuit::of(&membership())).commitment()`). -/\n\
-         def indexCommitment : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes indexRoot, indexOod⟩\n\n\
+         def indexCommitment : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes indexRoot, indexOod⟩\n\n\
          end Spec.Membership.Data\n\nend\n",
     );
 

@@ -5,7 +5,7 @@ module
 public import Base.Evm.Look
 public import Base.Evm.Eval
 public import LeanPcs.Common.FieldLaws
-public import Base.Field.Facts
+public import LeanPcs.Field
 public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.ReduceModChar
@@ -24,7 +24,7 @@ Frobenius), every result a value node (`isWord`). A sum and a product mean the s
 
 namespace Base.Evm
 
-open Spec Spec.Evm Spec.Field
+open Spec Spec.Evm Spec.Field LeanPcs.Field LeanPcs.Common
 
 /-! ## Statements about a program -/
 

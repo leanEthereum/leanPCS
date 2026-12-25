@@ -15,7 +15,7 @@ one it started from. It holds of the writer's operations and is closed under `bi
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-- **The program extends a written stream.** -/
 def Ext {α : Type} (p : WriterM Id α) : Prop :=
@@ -75,7 +75,7 @@ theorem ext_forIn_sendInteger (l : List Nat) :
     · exact ih
 
 /-- `frontA` extends a written stream. -/
-theorem ext_frontA (g : KeccakState → KeccakState) (trace : Trace) (c1 : LeanPcs.Commitment) :
+theorem ext_frontA (g : KeccakState → KeccakState) (trace : Trace) (c1 : Spec.LeanPcs.Commitment) :
     Ext (frontA (permOf g) trace c1) := by
   unfold frontA
   exact ext_bind (ext_forIn_sendInteger _) fun _ ↦ ext_bind (ext_sendRoot _) fun _ ↦
@@ -83,7 +83,7 @@ theorem ext_frontA (g : KeccakState → KeccakState) (trace : Trace) (c1 : LeanP
 
 /-- `backPre` extends a written stream. -/
 theorem ext_backPre (g : KeccakState → KeccakState) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
-    (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) :
+    (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) :
     Ext (backPre (permOf g) trace c1w fw c2 alphas beta c2com) := by
   unfold backPre
   exact ext_bind (ext_sendRoot _) fun _ ↦ ext_bind (ext_send _) fun _ ↦ ext_bind (ext_sampleWideW g 5) fun _ ↦

@@ -19,10 +19,10 @@ that is not of the layout.
 
 namespace LeanPcs.Zk
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -41,7 +41,7 @@ theorem duplexInput_keep (sp : Sponge) :
 
 /-- Two states of the same last nine lanes, as `state320_keep` reads them. -/
 theorem keep_of_lanes {a b : KeccakState}
-    (h : ∀ i, 16 ≤ i → i < 25 → Keccak.lane a i = Keccak.lane b i) :
+    (h : ∀ i, 16 ≤ i → i < 25 → F1600.lane a i = F1600.lane b i) :
     ∀ i : Fin 25, 16 ≤ i.val → a[i] = b[i] := by
   intro i hi
   have h' := h i.val hi i.isLt

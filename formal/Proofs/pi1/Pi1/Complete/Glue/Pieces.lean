@@ -31,7 +31,7 @@ public import Pi1.Ids.Eval.Kinds
 import Pi1.Ids.Bus.Cvec
 import Pi1.Ids.Checks.Degrees
 import Pi1.Basic
-import Base.Field.Facts
+import LeanPcs.Field
 import LeanPcs.Field
 
 /-!
@@ -61,7 +61,7 @@ the batch's reading of their terms (`TermsRead`, from `TermsPlaced` in `Terms.le
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 LeanPcs.Field
   Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 /-! ## The `SHA3` lanes' slots -/
@@ -195,7 +195,7 @@ theorem ringReads_holds : RingReads := by
 
 theorem eq_of_add_eq_zero_E {x y : E} (h : x + y = 0) : x = y := by
   calc x = x + (x + y) := by rw [h, add_zero]
-    _ = y := by rw [← add_assoc, Base.add_self_E, zero_add]
+    _ = y := by rw [← add_assoc, LeanPcs.Field.add_self_E, zero_add]
 
 /-- **`BadY` is `y_0(t) = t` or `y_0(t) = p_0`**, `SHA3`'s height positive. -/
 theorem badY_iff (s : Stages g deployment choice) (hκ : 1 ≤ s.trace.shape.heights.getD opSha3 0) :
@@ -209,8 +209,8 @@ theorem badY_iff (s : Stages g deployment choice) (hκ : 1 ≤ s.trace.shape.hei
     · exact Or.inl (eq_of_add_eq_zero_E h)
     · exact Or.inr (eq_of_add_eq_zero_E h)
   · rintro (h | h)
-    · exact Or.inl (by rw [h, Base.add_self_E])
-    · exact Or.inr (by rw [h, Base.add_self_E])
+    · exact Or.inl (by rw [h, LeanPcs.Field.add_self_E])
+    · exact Or.inr (by rw [h, LeanPcs.Field.add_self_E])
 
 /-- `SHA3`'s height is positive on the stages. -/
 theorem kappa_pos (hD : deployment.shape ∈ shapes) (s : Stages g deployment choice) :

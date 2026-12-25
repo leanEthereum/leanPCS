@@ -21,6 +21,8 @@ transcript holds a chain won at the end extracts a statement whose round `0` hol
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound.Chain
 
 open Spec Spec.Field LeanPcs.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
@@ -31,7 +33,7 @@ variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
 
 /-- **A chain of the transcript**: the label's answer, then each message's, each message starting with the state
 its predecessor's answer leaves. -/
-def ChainIn (T : PermutationTranscript) (lab : Spec.Bytes) (msgs : List (Spec.Bytes × RateAns)) : Prop :=
+def ChainIn (T : LeanPcs.PermutationTranscript) (lab : Spec.Bytes) (msgs : List (Spec.Bytes × RateAns)) : Prop :=
   ∃ a₀, rateAnswersOf T (lab ++ [keccakTag]) = some a₀ ∧
     ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [keccakTag]) = some msgs[k].2 ∧
       msgs[k].1.take 32 = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2
@@ -81,7 +83,7 @@ theorem getD_range (ws : List (Option Words)) (n k : ℕ) (hk : k < n) :
 
 section Off
 
-variable {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
+variable {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
 include hf
 
 /-- **The walk from a chain message finds the chain before it**, at a step after the births of the label and the
@@ -114,7 +116,7 @@ end Off
 
 /-- **A chain's answers are born in order**: off the bad answers, the label's answer before every message's, and each
 message's after every earlier one's (each message starts with the state its predecessor's answer leaves). -/
-theorem born_ordered {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T) {lab : Spec.Bytes}
+theorem born_ordered {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T) {lab : Spec.Bytes}
     {msgs : List (Spec.Bytes × RateAns)} {a₀ : RateAns} {kl : ℕ} (hl : Born T (lab ++ [keccakTag]) a₀ kl)
     (hch : ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [keccakTag]) = some msgs[k].2 ∧
       msgs[k].1.take 32 = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
@@ -139,7 +141,7 @@ theorem born_ordered {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S
     · exact hlt
 
 /-- **A chain of a transcript off its bad answers is not lost at the start and won at the end.** -/
-theorem not_lostWon {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
+theorem not_lostWon {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
     (hstab : ¬ FreshBad PcsUse.stableBad T) {lab : Spec.Bytes} {msgs : List (Spec.Bytes × RateAns)}
     (hc : ChainIn T lab msgs) (hlen : msgs.length ≤ S.rounds.length) {s : St} (hlab : S.label lab = some s)
     {log : Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)

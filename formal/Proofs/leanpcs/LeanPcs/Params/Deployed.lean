@@ -26,7 +26,7 @@ level and its folds in `ladder`. From `pcsShapeOK_all`:
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Prover
 open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.Whir.Params (Cert mkCode mkCode_eq natMul_inv_pow_le div_card
   div_card_le_pow div_card_lt_one_pow eTail_le_pow eQ_le_pow eQuery_lt_one_pow eQL_le_pow eOod_eq)
@@ -93,7 +93,7 @@ structure LevelFacts (κprev : ℕ) (c : Cert) (level : Level) : Prop where
   hgap : c.n * c.D < c.thrHi * c.thrHi
   hg : level.foldGrindingBits ≤ 16
   hF : (2 * listOf c + c.excHi) * 2 ^ (securityBits - level.foldGrindingBits) ≤ 2 ^ 192
-  hq : (c.thrHi - 1) ^ level.whir.queries * 2 ^ (securityBits - Spec.Whir.queryGrindingBits) ≤
+  hq : (c.thrHi - 1) ^ level.whir.queries * 2 ^ (securityBits - Spec.Verifier.Whir.queryGrindingBits) ≤
     c.n ^ level.whir.queries
 
 theorem levelFacts_of {κprev : ℕ} {c : Cert} {level : Level}
@@ -130,7 +130,7 @@ theorem finalOK_of {κprev : ℕ} {c : Cert} {level : Level} (F : LevelFacts κp
 theorem midOK_of {κprev : ℕ} {c c' : Cert} {level level' : Level}
     (F : LevelFacts κprev c level) (F' : LevelFacts c.κ c' level')
     (hl : ((c.thrHi - 1) ^ level.whir.queries * 2 ^ 192 + (level.whir.queries + 1) * listOf c' *
-        c.n ^ level.whir.queries) * 2 ^ (securityBits - Spec.Whir.queryGrindingBits) ≤
+        c.n ^ level.whir.queries) * 2 ^ (securityBits - Spec.Verifier.Whir.queryGrindingBits) ≤
       c.n ^ level.whir.queries * 2 ^ 192)
     (ho : (listOf c').choose 2 * c.κ * 2 ^ securityBits ≤ 2 ^ 192) (h1 : 1 ≤ c.κ) :
     MidOK (mkCode c level.whir.fold) (mkCode c' level'.whir.fold) level.whir.queries pcsEps := by
@@ -227,7 +227,7 @@ theorem chain_levelFacts : ∀ (cs : List Cert) (levels : List Level) (κp : ℕ
 theorem shapeOK_facts {n R : ℕ} (hok : pcsShapeOK n R = true) :
     ∃ levels c rest, ladder n R = some levels ∧ pcsCertsOf n R = c :: rest ∧
       chainChecks n (c :: rest) levels = true ∧ c.R = R ∧
-      levels.head?.map (·.whir.fold) = some Spec.Whir.initialFold ∧ listOf c ≤ 2 ^ 11 ∧
+      levels.head?.map (·.whir.fold) = some Spec.Verifier.Whir.initialFold ∧ listOf c ≤ 2 ^ 11 ∧
       listOf c * 2 ^ securityBits ≤ 2 ^ 192 ∧
       ((listOf c).choose 2 + listOf c) * 2 ^ securityBits ≤ 2 ^ 192 := by
   unfold pcsShapeOK at hok
@@ -326,7 +326,7 @@ theorem level0Facts {shape : Shape} (h : shape.Valid) :
     · exact ⟨level, crest, rfl⟩
   have F := levelFacts_of (levelChecks_of_chain hch)
   have hℓ : level.whir.fold = laneBits :=
-    (by simpa using hf : level.whir.fold = Spec.Whir.initialFold)
+    (by simpa using hf : level.whir.fold = Spec.Verifier.Whir.initialFold)
   have h0 : pcsCodes shape 0 = mkCode c level.whir.fold := by
     rw [pcsCodes_eq hc 0 (by simp [hl]) (by simp)]
     simp [hl]

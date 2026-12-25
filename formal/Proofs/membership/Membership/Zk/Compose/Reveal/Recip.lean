@@ -22,7 +22,7 @@ every `ℓ_k` is zero, so every `θ_k` (`factor`'s last part), so the form.
 
 namespace Membership.Zk.Compose
 
-open Spec.Field
+open Spec.Field LeanPcs.Field
 open LeanPcs.ZkAlg (trK combo combo_apply dual_pi_repr)
 
 /-- A quadratic `ℓ₀ + ℓ₁ τ + ℓ₂ τ²` over `K`, by its coefficients. -/

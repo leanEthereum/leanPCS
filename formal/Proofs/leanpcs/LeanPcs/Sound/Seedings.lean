@@ -36,9 +36,9 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open Spec.Verifier LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
 
 /-! ## Lengths -/
 
@@ -64,7 +64,7 @@ theorem length_flatMap_elementBytes (l : List E) :
     omega
 
 /-- A claim's bytes: `90 + 24 n`. -/
-theorem length_claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+theorem length_claimBytes (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     (claimBytes shape commitment claim).length = 90 + 24 * shape.n := by
   simp only [claimBytes, Commitment.bytes, List.length_append, length_flatMap_elementBytes,
     Vector.length_toList, length_digestBytes, length_elementBytes, List.length_cons,
@@ -163,7 +163,7 @@ theorem claimBytes_inj (R : ℕ) {x x' : PcsStatement}
   rw [digestBytes_injective hroot, elementBytes_injective hv, hp, elementBytes_injective hvalue]
 
 /-- The claim's bytes, with the suffix byte, hold the commitment's root at offset `2`. -/
-theorem chunkAt_claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+theorem chunkAt_claimBytes (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     chunkAt 5 2 (claimBytes shape commitment claim ++ kit.tag) =
       Merkle.digestBytes commitment.root := by
   simp only [chunkAt, claimBytes, Commitment.bytes, List.append_assoc, List.cons_append,
@@ -171,20 +171,20 @@ theorem chunkAt_claimBytes (shape : Shape) (commitment : Commitment) (claim : Pc
   exact List.take_left' (length_digestBytes _)
 
 /-- The length of the claim's bytes with the suffix byte: `91 + 24 n`. -/
-theorem length_claimInput (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+theorem length_claimInput (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     (claimBytes shape commitment claim ++ kit.tag).length = 91 + 24 * shape.n := by
   rw [List.length_append, length_claimBytes, show kit.tag.length = 1 from rfl]
   omega
 
 /-- The offsets `pcsRefs` reads the claim's bytes at: `2`. -/
-theorem offsOf_claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+theorem offsOf_claimBytes (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     pcsRefs.offsOf (claimBytes shape commitment claim ++ kit.tag) = [2] := by
   have h := length_claimInput shape commitment claim
   show (if _ = 81 then _ else if _ = 55 then _ else _) = _
   rw [ite_eq_right (by omega), ite_eq_right (by omega)]
 
 /-- The claim's bytes are not programmed. -/
-theorem not_prog_claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+theorem not_prog_claimBytes (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     ¬ pcsRefs.prog (claimBytes shape commitment claim ++ kit.tag) := by
   have h := length_claimInput shape commitment claim
   show ¬ (claimBytes shape commitment claim ++ kit.tag).length = 55

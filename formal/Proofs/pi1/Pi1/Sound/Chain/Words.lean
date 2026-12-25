@@ -18,25 +18,25 @@ of the transcript are among `candsOf` at that step (**`mem_candsOf`**).
 
 namespace Pi1.Sound.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs Pi1.Sound.Rate Pi1.Rounds
 open LeanPcs (PermutationTranscript)
 open LeanPcs.Protocol.Compile
 open PcsUse (FreshBad answersOf)
 
 /-- The digests of a prefix's rate evaluations are its evaluations. -/
-theorem lookupEval_digests (T' : PermutationTranscript) :
-    LeanPcs.RpmVcv.lookupEval (digests (rateEvals T')) = answersOf T' := by
+theorem lookupEval_digests (T' : LeanPcs.PermutationTranscript) :
+    LeanPcs.Protocol.Rpm.lookupEval (digests (rateEvals T')) = answersOf T' := by
   unfold digests
   rw [← pcsEvaluations_eq_map]
   rfl
 
 variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
-  {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
+  {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
 include hf
 
 /-- **A root a chain message names has its answers from that message's birth on.** -/
 theorem known_of_named {x : Spec.Bytes} {a : RateAns} {k : ℕ} (hb : Born T (x ++ [keccakTag]) a k)
-    {i : ℕ} (hi : i < S.rounds.length) {sh : LeanPcs.Shape} {cm : LeanPcs.Commitment}
+    {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment}
     (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) :
     ∀ z, PcsUse.shakeAt T z = some cm.root → PcsUse.shakeAt (T.take Kt) z = some cm.root := by
   intro z hz
@@ -73,14 +73,14 @@ theorem known_of_named {x : Spec.Bytes} {a : RateAns} {k : ℕ} (hb : Born T (x 
 
 /-- **The words the extractor reads under a named root** are among `candsOf` from the naming message's birth on. -/
 theorem mem_candsOf (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a : RateAns} {k : ℕ}
-    (hb : Born T (x ++ [keccakTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : LeanPcs.Shape}
-    {cm : LeanPcs.Commitment} (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt)
-    (hKT : Kt ≤ T.length) {log : Rpm.Log}
+    (hb : Born T (x ++ [keccakTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape}
+    {cm : Spec.LeanPcs.Commitment} (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt)
+    (hKT : Kt ≤ T.length) {log : Security.Rpm.Log}
     {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) {W : Vector K (2 ^ sh.n)}
     (hW : LeanPcs.pcsExtractor sh cm log = some W) :
     W ∈ candsOf sh (rateEvals (T.take Kt)) cm.root := by
   obtain ⟨q, hq, rfl⟩ := PcsUse.pcsExtractor_mem_candidates hW
-  have hw : LeanPcs.RpmVcv.lookupEval (LeanPcs.commitEvals log) = answersOf (T.take tc) := by
+  have hw : LeanPcs.Protocol.Rpm.lookupEval (LeanPcs.commitEvals log) = answersOf (T.take tc) := by
     unfold LeanPcs.commitEvals
     rw [hlog]
     rfl

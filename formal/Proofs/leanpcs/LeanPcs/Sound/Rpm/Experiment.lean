@@ -6,13 +6,13 @@ public import LeanPcs.Protocol.ExperimentRpm
 /-!
 # leanPCS's extraction experiment in VCVio
 
-The statement's experiment (`LeanPcs.extractionExperiment`) is over its own model (`Rpm.Comp`,
+The statement's experiment (`Security.LeanPcs.extractionExperiment`) is over its own model (`Security.Rpm.Comp`,
 probabilities in `Rat`). Here is the same experiment in VCVio, over the oracles of
 `LeanPcs.Common.RandomPermutation` with bounds in `ℝ≥0∞`, each definition named with the suffix
 `Vcv`, and the bridge `extraction_iff_vcv`:
 
 * an adversary of the statement read in VCVio (`ExtractionAdversary.toVcv`: both its phases read
-  by `Rpm.toOracleComp`), and every adversary of VCVio is one (`toVcv_ofVcv`);
+  by `Security.Rpm.toOracleComp`), and every adversary of VCVio is one (`toVcv_ofVcv`);
 * its budget is VCVio's (`callsAtMost_iff_vcv`): the two phases together make at most `Q` calls
   of `π` and `π⁻¹` (`ExtractionAdversaryVcv.CallsAtMost`);
 * the experiment read in VCVio and run is VCVio's, its commit log read as the statement's
@@ -27,9 +27,9 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open Common (RandomPermutationOracles OracleQueryLog)
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open LeanPcs.Common (RandomPermutationOracles OracleQueryLog)
 
 /-! ## The experiment -/
 
@@ -62,7 +62,7 @@ structure ExtractionOutcomeVcv where
 
 /-- **The extraction experiment** at the rate exponent `logInvRate`, in VCVio
 (`extractionExperiment`'s): the adversary until it commits, its queries recorded
-(`Common.loggedOracles`); its opening phase; the verifier over `π`; the whole game run against the
+(`LeanPcs.Common.loggedOracles`); its opening phase; the verifier over `π`; the whole game run against the
 lazily sampled permutation. -/
 noncomputable def extractionExperimentVcv (logInvRate : Nat) (adversary : ExtractionAdversaryVcv) :
     ProbComp ExtractionOutcomeVcv :=
@@ -70,7 +70,7 @@ noncomputable def extractionExperimentVcv (logInvRate : Nat) (adversary : Extrac
     let (output, commitLog) ← (simulateQ Common.loggedOracles adversary).run []
     let (claim, proof) ← output.opening
     let shape : Shape := ⟨output.n, logInvRate⟩
-    let accepted ← verifyWith Common.queryPermutation shape output.commitment claim proof
+    let accepted ← Spec.LeanPcs.verifyWith Common.queryPermutation shape output.commitment claim proof
     return ⟨shape, output.commitment, commitLog, claim, proof, accepted⟩
 
 /-- A straight-line extractor on VCVio's log. -/
@@ -93,6 +93,20 @@ def ExtractionVcv (extractor : CommitmentExtractorVcv) : Prop :=
     Pr{let outcome ← extractionExperimentVcv logInvRate adversary}[
         BreaksExtractionVcv extractor outcome] ≤ extractionBoundVcv Q
 
+end LeanPcs
+end
+
+namespace Security.LeanPcs
+
+@[expose] public section
+
+open _root_.LeanPcs
+open OracleComp OracleSpec
+open scoped ENNReal
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open LeanPcs.Common (RandomPermutationOracles OracleQueryLog)
+
 /-! ## The adversaries -/
 
 /-- A commitment and opening of the statement, its opening read in VCVio. -/
@@ -108,9 +122,21 @@ def ExtractionAdversary.ofVcv (adversary : ExtractionAdversaryVcv) : ExtractionA
   Rpm.ofOracleComp ((fun output ↦ (⟨output.n, output.commitment,
     Rpm.ofOracleComp output.opening⟩ : CommitmentAndOpening)) <$> adversary)
 
+end
+end Security.LeanPcs
+
+@[expose] public section
+namespace LeanPcs
+
+open OracleComp OracleSpec
+open scoped ENNReal
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open LeanPcs.Common (RandomPermutationOracles OracleQueryLog)
+
 theorem toVcv_ofVcv (adversary : ExtractionAdversaryVcv) :
     (ExtractionAdversary.ofVcv adversary).toVcv = adversary := by
-  simp only [ExtractionAdversary.toVcv, ExtractionAdversary.ofVcv, Rpm.toOracleComp_ofOracleComp,
+  simp only [ExtractionAdversary.toVcv, ExtractionAdversary.ofVcv, Security.Rpm.toOracleComp_ofOracleComp,
     Functor.map_map, CommitmentAndOpening.toVcv]
   conv_rhs => rw [← id_map adversary]
   rfl
@@ -122,7 +148,7 @@ theorem forall_toVcv {P : ExtractionAdversaryVcv → Prop} :
 
 /-- A map keeps a computation's cost. -/
 theorem queryCostAtMost_map {Q : Type} {A : Q → Type} {α β : Type} (cost : Q → Nat) (f : α → β) :
-    ∀ (c : Rpm.Free Q A α) (budget : Nat),
+    ∀ (c : Security.Rpm.Free Q A α) (budget : Nat),
       (f <$> c).QueryCostAtMost cost budget ↔ c.QueryCostAtMost cost budget
   | .pure _, _ => Iff.rfl
   | .query _ k, _ => and_congr Iff.rfl (forall_congr' fun r ↦ queryCostAtMost_map cost f (k r) _)
@@ -130,8 +156,8 @@ theorem queryCostAtMost_map {Q : Type} {A : Q → Type} {α β : Type} (cost : Q
 /-- A computation's cost before its continuation is the cost of the computation then the
 continuation. -/
 theorem queryCostWithin_iff {Q : Type} {A : Q → Type} {α : Type} {β : α → Type} (cost : Q → Nat)
-    (f : (a : α) → Rpm.Free Q A (β a)) :
-    ∀ (c : Rpm.Free Q A α) (budget : Nat),
+    (f : (a : α) → Security.Rpm.Free Q A (β a)) :
+    ∀ (c : Security.Rpm.Free Q A α) (budget : Nat),
       c.QueryCostWithin cost budget (fun a rest ↦ (f a).QueryCostAtMost cost rest) ↔
         (c >>= fun a ↦ (fun _ ↦ ()) <$> f a).QueryCostAtMost cost budget
   | .pure a, budget => (queryCostAtMost_map cost _ (f a) budget).symm
@@ -141,9 +167,9 @@ theorem queryCostWithin_iff {Q : Type} {A : Q → Type} {α : Type} {β : α →
 theorem callsAtMost_iff_vcv (adversary : ExtractionAdversary) (Q : Nat) :
     adversary.CallsAtMost Q ↔ adversary.toVcv.CallsAtMost Q := by
   rw [ExtractionAdversary.CallsAtMost, queryCostWithin_iff,
-    Rpm.queryCostAtMost_permutationCallCost_iff, ExtractionAdversaryVcv.CallsAtMost,
-    ExtractionAdversary.toVcv, Rpm.toOracleComp_bind, bind_map_left]
-  simp only [Rpm.toOracleComp_map, CommitmentAndOpening.toVcv]
+    Security.Rpm.queryCostAtMost_permutationCallCost_iff, ExtractionAdversaryVcv.CallsAtMost,
+    ExtractionAdversary.toVcv, Security.Rpm.toOracleComp_bind, bind_map_left]
+  simp only [Security.Rpm.toOracleComp_map, CommitmentAndOpening.toVcv]
 
 /-! ## The experiments -/
 
@@ -151,8 +177,8 @@ theorem callsAtMost_iff_vcv (adversary : ExtractionAdversary) (Q : Nat) :
 of the verifier, which commutes with monad morphisms. -/
 def VerifierReadsInVcv : Prop :=
   ∀ (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) (proof : Proof),
-    Rpm.toOracleComp (verifyWith Rpm.queryPermutation shape commitment claim proof) =
-      verifyWith Common.queryPermutation shape commitment claim proof
+    Security.Rpm.toOracleComp (Spec.LeanPcs.verifyWith Security.Rpm.queryPermutation shape commitment claim proof) =
+      Spec.LeanPcs.verifyWith Common.queryPermutation shape commitment claim proof
 
 /-- The statement's outcome of VCVio's: its commit log read as the statement's. -/
 def ExtractionOutcomeVcv.toOutcome (z : ExtractionOutcomeVcv) : ExtractionOutcome :=
@@ -163,21 +189,21 @@ statement's. -/
 theorem extractionExperiment_eq (hV : VerifierReadsInVcv) (logInvRate : Nat)
     (adversary : ExtractionAdversary) :
     Common.runWithRandomPermutation
-        (Rpm.toOracleComp (extractionExperiment logInvRate adversary)) =
+        (Security.Rpm.toOracleComp (extractionExperiment logInvRate adversary)) =
       ExtractionOutcomeVcv.toOutcome <$> extractionExperimentVcv logInvRate adversary.toVcv := by
   rw [extractionExperimentVcv, ← Common.runWithRandomPermutation_map]
   refine congrArg Common.runWithRandomPermutation ?_
-  rw [extractionExperiment, Rpm.toOracleComp_bind,
+  rw [extractionExperiment, Security.Rpm.toOracleComp_bind,
     toOracleComp_run_interp_recordQuery adversary [] [] rfl, bind_map_left, map_bind,
     ExtractionAdversary.toVcv, simulateQ_map, StateT.run_map, bind_map_left]
   refine bind_congr fun p ↦ ?_
   obtain ⟨output, log⟩ := p
-  simp only [Rpm.toOracleComp_bind, hV _ _ _ _, Rpm.toOracleComp_pure, map_bind,
+  simp only [Security.Rpm.toOracleComp_bind, hV _ _ _ _, Security.Rpm.toOracleComp_pure, map_bind,
     map_pure, ExtractionOutcomeVcv.toOutcome, CommitmentAndOpening.toVcv]
 
 theorem extractionBound_eq (Q : Nat) :
     extractionBoundVcv Q = ENNReal.ofReal (extractionBound Q : ℝ) :=
-  (Rpm.ofReal_bound Q 15 15 160 319).symm
+  (Security.Rpm.ofReal_bound Q 15 15 160 319).symm
 
 theorem extractionBound_nonneg (Q : Nat) : 0 ≤ extractionBound Q := by
   unfold extractionBound
@@ -192,7 +218,7 @@ theorem extraction_iff_vcv (hV : VerifierReadsInVcv) (extractor : CommitmentExtr
   refine forall_congr' fun logInvRate ↦ ?_
   rw [← forall_toVcv]
   refine forall_congr' fun adversary ↦ forall_congr' fun Q ↦ ?_
-  rw [callsAtMost_iff_vcv, Rpm.Pr_run_le_iff _ _ (extractionBound_nonneg Q),
+  rw [callsAtMost_iff_vcv, Security.Rpm.Pr_run_le_iff _ _ (extractionBound_nonneg Q),
     extractionExperiment_eq hV, prEvent_map, ← extractionBound_eq]
   rfl
 

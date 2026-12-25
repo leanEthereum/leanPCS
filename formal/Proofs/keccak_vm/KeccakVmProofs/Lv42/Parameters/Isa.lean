@@ -23,12 +23,11 @@ Transcribed at leanVM
 pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`:
 
 * the opcode codes `g^0, …, g^4` in the order XOR, MUL_NATIVE, SET_CONSTANT, DEREF, JUMP
-  (`g^5` is the Keccak VM's `SHA3`): specification §6.4
-  (`doc/leanvm/body/06-bus-interactions.tex:95`) and `crates/leanvm_core/src/tables.rs:99-103` (`OP_XOR`, …, `OP_JUMP`);
-* the memory bounds `16 ≤ κ_mem ≤ 32`: specification §2 (`02-vm-specification.tex:49`) and
-  §6.3 (`06-bus-interactions.tex:86`); `crates/leanvm_core/src/cpu/mod.rs:51-52`;
+  (`g^5` is the Keccak VM's `SHA3`): leanVM's specification §6.4
+  and `crates/leanvm_core/src/tables.rs:99-103` (`OP_XOR`, …, `OP_JUMP`);
+* the memory bounds `16 ≤ κ_mem ≤ 32`: specification §2 and §6.3; `crates/leanvm_core/src/cpu/mod.rs:51-52`;
 * at most `2^32` rows per table and `2^32` bytecode instructions: specification §6.2, "Instance
-  caps" (`06-bus-interactions.tex:80`) and §6.4 (`:93`); `cpu/mod.rs:60` (`MAX_LOG_ROWS`) and
+  caps", and §6.4; `cpu/mod.rs:60` (`MAX_LOG_ROWS`) and
   `crates/verifier/src/layout.rs:84`, `:393` (`MAX_TABLE_LOG`, the bytecode bound);
 
 The verifier rejects an announcement outside these caps before any reduction runs

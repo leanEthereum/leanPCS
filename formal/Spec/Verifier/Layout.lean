@@ -14,10 +14,10 @@ announced sizes (`buildLayout`): each side's bus blocks and every column's place
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Verifier
 
-open Spec.Field
-open LeanPcs.Semantics
+open Spec.Field Spec.Keccak
+open Spec.LeanIsa
 
 /-! ### Constants -/
 
@@ -196,7 +196,7 @@ def wordOf (windows : List Window) (slots : Nat → UInt64) : UInt64 :=
 
 /-- A step's output words. -/
 def outputWords (output : KeccakState) : List UInt64 :=
-  (List.range keccakOutputWords).map fun w ↦ wordOf (outputWordWindows w) (Keccak.lane output)
+  (List.range keccakOutputWords).map fun w ↦ wordOf (outputWordWindows w) (F1600.lane output)
 
 /-- The index of a column by name (every name the tables use is in its list). -/
 def columnIndexByName (columns : List String) (name : String) : Nat := columns.idxOf name
@@ -365,7 +365,7 @@ def laneNames (namePrefix : String) : List String :=
 
 /-- The `KECCAK` table's columns: the head (`keccakHead`), the input lanes (`in_l`, one of
 `q_keccak`'s slots each), the output words (`out_w`, `outputWords`), the input words (`inw_v`,
-`inputWords`), the read counts (`keccakCounts`), then `cnt_bc`. The words are committed nowhere:
+`keccakInputWords` of them), the read counts (`keccakCounts`), then `cnt_bc`. The words are committed nowhere:
 their claims go to the Keccak reduction (`keccakClaims`). -/
 def keccakColumns : List String :=
   keccakHead ++ laneNames "in" ++
@@ -760,7 +760,7 @@ def columnKappas (logMemory logBytecode : Nat) (tableLogHeights : List Nat) : Li
 encodes: lane `l` holds the `2^(stackLog − ℓ_0)` words from
 `l·2^(stackLog − ℓ_0)` on, and the lanes past the placed words are zero. -/
 def committedLanes (placed stackLog : Nat) : Nat :=
-  (placed + 2 ^ (stackLog - Spec.Whir.initialFold) - 1) / 2 ^ (stackLog - Spec.Whir.initialFold)
+  (placed + 2 ^ (stackLog - Spec.Verifier.Whir.initialFold) - 1) / 2 ^ (stackLog - Spec.Verifier.Whir.initialFold)
 
 /-- The placements of every column, the stack's log-size and its committed lanes: the committed
 columns (every column but those with a `q_keccak` slot, the `KECCAK` input lanes and the table's
@@ -779,7 +779,7 @@ def placementsOf (kappas : List Nat) : List (Option Placement) × Nat × Nat :=
     | none =>
       if column ∈ keccakVirtualColumns then none
       else some { variableCount := kappa, index := offsetOf column }
-  let stackLog := max Spec.Whir.minLogStack totalLog
+  let stackLog := max Spec.Verifier.Whir.minLogStack totalLog
   (placements, stackLog,
     committedLanes (blockCols.map fun c ↦ 2 ^ kappas.getD c 0).sum stackLog)
 
@@ -806,6 +806,6 @@ def buildLayout (bytecode : List K) (logMemory : Nat) (tableRows : List Nat) : O
         tableLogHeights⟩
     else none
 
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier
 
 end

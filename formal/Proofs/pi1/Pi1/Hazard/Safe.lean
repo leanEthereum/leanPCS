@@ -28,7 +28,7 @@ shapes (**`prefixFacts_of_ok`**, `PrefixFacts`):
 
 namespace Pi1.Hazard
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Flock Pi1.Ids
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Flock Pi1.Ids LeanPcs.Field
   Pi1.Complete.Glue.Placed Pi1.Complete.Core
 
 /-! ## Runs that end well -/

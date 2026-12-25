@@ -24,7 +24,7 @@ Nothing here evaluates `E` in the kernel: every fact is algebra or a rewrite.
 
 namespace Pi1.Flock.Uni
 
-open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field Finset
+open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field Finset LeanPcs.Field
 
 /-! ## Powers -/
 
@@ -69,7 +69,7 @@ theorem cubeEq_cubeFin (p : List E) {n : ℕ} (b : Cube n) :
   rw [cubeEq, eqP, ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   rw [testBit_cubeFin]
-  have h2 := Base.two_eq_zero_E
+  have h2 := LeanPcs.Field.two_eq_zero_E
   cases b i
   · simp only [Bool.false_eq_true, ↓reduceIte, add_zero, eq1_false, ptOf, sub_eq_add_E]
   · simp only [↓reduceIte, eq1_true, ptOf]

@@ -17,7 +17,7 @@ its 24 bytes determine each other (`elementOfBytes_elementBytes`, `elementBytes_
 
 namespace Base.Keccak
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Facts
 
 /-- An element of `E` has 24 bytes. -/
 @[simp] theorem length_elementBytes (x : E) : (Spec.elementBytes x).length = 24 :=
@@ -28,7 +28,7 @@ open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
   obtain ⟨a0, a1, a2⟩ := x
   have hrev : (Spec.elementBytes ⟨a0, a1, a2⟩).reverse =
       wordBytes a0.lane ++ (wordBytes a1.lane ++ wordBytes a2.lane) := by
-    simp only [Spec.elementBytes, LeanPcs.elementBytes, List.reverse_reverse, E.toBytes, K.toBytes,
+    simp only [Spec.elementBytes, Spec.LeanPcs.elementBytes, List.reverse_reverse, E.toBytes, K.toBytes,
       E.limb, List.append_assoc]
     rfl
   have hw : ∀ w : UInt64, (wordBytes w).length = 8 := fun w ↦ by
@@ -43,7 +43,7 @@ open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
     rw [littleEndianLane_eq_drop, show 8 * 2 = 8 + 8 by rfl, ← List.drop_drop,
       List.drop_left' (hw _), List.drop_left' (hw _), ← List.append_nil (wordBytes a2.lane),
       littleEndianLane_wordBytes_append]
-  simp only [Spec.elementOfBytes, LeanPcs.elementOfBytes, hrev, l0, l1, l2]
+  simp only [Spec.elementOfBytes, Spec.LeanPcs.elementOfBytes, hrev, l0, l1, l2]
 
 /-- **24 bytes are the bytes of their element.** -/
 theorem elementBytes_elementOfBytes {B : Spec.Bytes} (hB : B.length = 24) :

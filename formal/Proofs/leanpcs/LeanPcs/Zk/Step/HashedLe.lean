@@ -21,10 +21,11 @@ What the count of the queries of `H` of the logged Merkle-lazy world (`hashed_le
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script Tree findNonceBelow grindTries)
-open LeanPcs.Prover
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (Script grindTries)
+open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
 open OracleComp OracleSpec
 
@@ -101,7 +102,7 @@ theorem cost_toRSpec_adv (t : ZSpec.Domain) :
   · exact Common.isWeightBound_map _
       (Common.isWeightBound_query (spec := RSpec) _ (.inr (.inl (hKey data))))
   · exact Common.isWeightBound_map _ (Common.isWeightBound_query
-      (spec := RSpec) _ (.inr (.inr (RpmVcv.mapQ state320Equiv q))))
+      (spec := RSpec) _ (.inr (.inr (Rpm.mapQ state320Equiv q))))
 
 /-- The simulator's rooted answer makes at most one query of `H`. -/
 theorem cost_rootedAnswer2 (β : List (Common.DigestBytes320 × Common.KRest320))

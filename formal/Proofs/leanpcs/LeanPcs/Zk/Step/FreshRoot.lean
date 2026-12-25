@@ -21,10 +21,12 @@ the level below was asked before, and the last leaf is a fresh draw. The runs of
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -130,8 +132,8 @@ theorem prEvent_uniformDigest_eq (t : Digest320) :
 
 /-- The bytes hashed for node `j` above a level: its two children. -/
 def pairBytes (level : Array Digest320) (j : Nat) : Bytes :=
-  LeanPcs.digestBytes (level.getD (2 * j) default) ++
-    LeanPcs.digestBytes (level.getD (2 * j + 1) default)
+  Spec.LeanPcs.digestBytes (level.getD (2 * j) default) ++
+    Spec.LeanPcs.digestBytes (level.getD (2 * j + 1) default)
 
 /-- The input of the hash for node `j` above a level: the bytes of its two children, then SHAKE's
 suffix byte. -/
@@ -229,7 +231,7 @@ theorem pairKey_snoc_of_lt (l : List Digest320) (a : Digest320) {j : Nat}
 theorem pairKey_snoc_last (l : List Digest320) (a : Digest320) {j : Nat}
     (h : 2 * j + 1 = l.length) :
     pairKey (l ++ [a]).toArray j =
-      hKey (LeanPcs.digestBytes (l.toArray.getD (2 * j) default) ++ LeanPcs.digestBytes a) := by
+      hKey (Spec.LeanPcs.digestBytes (l.toArray.getD (2 * j) default) ++ Spec.LeanPcs.digestBytes a) := by
   simp only [pairKey, pairBytes, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
     List.getElem?_append_left (show 2 * j < l.length by omega), h]
   simp
@@ -243,7 +245,7 @@ def LastGood (c : RomCache) (level : Array Digest320) (k : Nat) : Prop :=
 /-- The point of `H` for the last pair of a level, from its last node. -/
 def lastKey (l : List Digest320) (k : Nat) (a : Digest320) : HFS.Domain :=
   .inl (hKey
-    (LeanPcs.digestBytes (l.toArray.getD (2 * (2 ^ k - 1)) default) ++ LeanPcs.digestBytes a))
+    (Spec.LeanPcs.digestBytes (l.toArray.getD (2 * (2 ^ k - 1)) default) ++ Spec.LeanPcs.digestBytes a))
 
 theorem lastKey_injective (l : List Digest320) (k : Nat) : Function.Injective (lastKey l k) :=
   fun _ _ h ↦
@@ -261,8 +263,8 @@ theorem mem_of_not_lastGood {c : RomCache} {L : List HFS.Domain} (hL : KeysWithi
   rcases h with h | h
   · exact List.mem_append_left _ (hL _ h)
   · obtain ⟨j, hj, e⟩ : ∃ j, j < 2 ^ k - 1 ∧ pairKey (l ++ [a]).toArray j =
-        hKey (LeanPcs.digestBytes (l.toArray.getD (2 * (2 ^ k - 1)) default) ++
-          LeanPcs.digestBytes a) := by
+        hKey (Spec.LeanPcs.digestBytes (l.toArray.getD (2 * (2 ^ k - 1)) default) ++
+          Spec.LeanPcs.digestBytes a) := by
       by_contra hc
       exact h fun j hj e ↦ hc ⟨j, hj, e⟩
     rw [pairKey_snoc_of_lt _ _ (by omega)] at e

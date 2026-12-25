@@ -21,6 +21,8 @@ at a result that the challenges of the history determine as the program says (`T
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -33,13 +35,14 @@ variable [ZkLayout] [ZkLayoutFacts]
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural claimSeedWith_natural oodPointWith_natural)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
 open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanPcs.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
   moves_sampleQueriesAux)
-open LeanPcs.WhirProver (Script findNonceBelow)
-open LeanPcs.Prover
+open Spec.Prover (Script)
+open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 
 variable {α β : Type}

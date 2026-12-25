@@ -25,6 +25,8 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -34,9 +36,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script Tree findNonceBelow grindTries)
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Prover (Script grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
 open OracleComp OracleSpec
@@ -156,7 +159,7 @@ theorem lazyCommit_cost_of (hnote : ∀ l, Common.QueryCostAtMost (ops.note l) w
       have hh : levelHeight (n + 2) first.whir ≤ 54 := Calls.levelHeight_le hv.zk.1 hcr
       have hn : n + 2 ≤ 32 := by
         have := hv.zk.1.2.1
-        unfold LeanPcs.maxVariables at this
+        unfold Spec.LeanPcs.maxVariables at this
         exact this
       have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 54 :=
         Nat.pow_le_pow_right (by norm_num) hh
@@ -347,7 +350,7 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayo
     have hl' : ladder (n + 2) logInvRate = some (first :: rest) := hl
     have hn : n + 2 ≤ 32 := by
       have := hv.zk.1.2.1
-      unfold LeanPcs.maxVariables at this
+      unfold Spec.LeanPcs.maxVariables at this
       exact this
     have hcb := hcr.2
     simp only [hl']
@@ -365,7 +368,7 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayo
     refine cost_bind (a := 1 + 7 * Calls.levelCost lazyCosts)
       (b := 32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))
       (interp_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · refine (Calls.pCost_stopInK _ 1 Spec.Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
+    · refine (Calls.pCost_stopInK _ 1 Spec.Verifier.Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
         (fun _ _ _ ↦ le_rfl) le_rfl (first :: rest) _ _ _ _ _ hn
         (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_))).mono (fun _ h ↦ h) ?_
       · intro a b hab

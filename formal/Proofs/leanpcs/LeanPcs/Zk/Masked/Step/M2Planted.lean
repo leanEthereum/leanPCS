@@ -27,6 +27,8 @@ of the log are, in order, those of the first masks the commitment tries, so two 
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -39,9 +41,10 @@ variable [ZkLayout] [ZkLayoutM2]
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow stackWordFast)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (Script stackWordFast)
+open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -279,7 +282,7 @@ def hashQ (data : Bytes) : QuietComp Digest320 := ⟨lazyOps.hash data, quiet_ha
 def permQ (x : KeccakState) : QuietComp KeccakState := ⟨lazyOps.perm x, quiet_perm x⟩
 
 /-- An absorption plants nothing. -/
-theorem quiet_absorb (sp : Sponge) (x : E) (t : Nat) : Quiet (absorb lazyOps.perm sp x t) :=
+theorem quiet_absorb (sp : Sponge) (x : E) (t : Nat) : Quiet (Compile.absorb lazyOps.perm sp x t) :=
   QuietComp.quiet _ (absorb_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp x t)
 
@@ -482,7 +485,7 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutM2]
 
-open LeanPcs Spec.Field LeanPcs.Protocol
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Common
 open OracleComp
 open scoped ENNReal
 

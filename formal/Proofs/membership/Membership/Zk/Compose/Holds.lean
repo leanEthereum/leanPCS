@@ -36,7 +36,7 @@ theorem zeroKnowledgeMulti_of_end {C : Nat} {eT : Nat → Nat → Rat} (hend : E
 calls, when the errors fit `zkMultiBound`. -/
 theorem zeroKnowledgeMulti_of {C Cd Cz : Nat} (hd : DeployedClose) (hend : EndClose)
     (hC : Multi.ProofCost Multi.maskedE C) (hCd : Multi.ProofCostR Cd)
-    (hz : ∀ st w, Multi.InScope st w → Common.QueryCostAtMost (maskedZ st w) LeanPcs.Zk.zCost Cz)
+    (hz : ∀ st w, Multi.InScope st w → LeanPcs.Common.QueryCostAtMost (maskedZ st w) LeanPcs.Zk.zCost Cz)
     (harith : ∀ k Q : Nat,
       (k * (gapError (Q + k * Cd) + (Multi.chainError (Q + k * C) +
           ((Q + k * Cz + Cz : Nat) : Rat) ^ 2 / 2 ^ 508)) + ((Q + k * Cz : Nat) : Rat) ^ 2 / 2 ^ 508) +

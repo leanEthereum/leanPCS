@@ -34,7 +34,7 @@ Three generic tools for comparing and bounding runs `(simulateQ impl oa).run s` 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {σ α : Type}
 
@@ -231,4 +231,4 @@ theorem prEvent_run_bad_le
 
 end Budget
 
-end Common
+end LeanPcs.Common

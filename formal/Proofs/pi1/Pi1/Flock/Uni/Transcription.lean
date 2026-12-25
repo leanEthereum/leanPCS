@@ -28,7 +28,7 @@ The skip's lemmas hold for any `k ≤ 6`.
 
 namespace Pi1.Flock.Uni
 
-open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field Finset Polynomial
+open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field Finset Polynomial LeanPcs.Field
 
 /-! ## The constants -/
 
@@ -166,7 +166,7 @@ theorem eqKernel_toList (p : List E) :
       rw [List.mem_range] at hx
       simp only [Function.comp, tx_cubeEq_snoc, tx_cubeEq_two_pow_add, Nat.testBit_two_pow_add_eq,
         Nat.testBit_lt_two_pow hx, Bool.not_false, ↓reduceIte]
-      linear_combination (-cubeEq ps ps.length x) * Base.two_eq_zero_E
+      linear_combination (-cubeEq ps ps.length x) * LeanPcs.Field.two_eq_zero_E
 
 /-- **`eqKernel`**'s entry `i` is `eq(p, i)`. -/
 theorem eqKernel_getD (p : List E) {i : ℕ} (hi : i < 2 ^ p.length) :
@@ -202,7 +202,7 @@ theorem eqEval_eq (x y : List E) {n : ℕ} (hx : x.length = n) (hy : y.length = 
     ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   simp only [ptOf]
-  linear_combination (x.getD i 0 + y.getD i 0 - x.getD i 0 * y.getD i 0) * Base.two_eq_zero_E
+  linear_combination (x.getD i 0 + y.getD i 0 - x.getD i 0 * y.getD i 0) * LeanPcs.Field.two_eq_zero_E
 
 /-- Entry `a + A * b` of the outer product of two lists is `S[a] * M[b]`. -/
 theorem tx_flatMap_getD (S : List E) {A : ℕ} (hS : S.length = A) : ∀ (M : List E) {a b : ℕ}, a < A →

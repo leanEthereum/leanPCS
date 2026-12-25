@@ -20,10 +20,10 @@ reads that is not of the layout.
 
 namespace LeanPcs.Zk
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal

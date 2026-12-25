@@ -20,9 +20,11 @@ declared, and π2's part does not hold; π2's soundness bounds it by `pi2Bound`.
 
 @[expose] public section
 
+open Security
+
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics
+open Spec Spec.Field Spec.LeanIsa
 open Security.Recursion
 
 /-! ## The frame check: what it reads, then its verdict -/
@@ -43,7 +45,7 @@ def acceptsT (deployment : Spec.Recursion.Deployment) (setup : Setup) (attempt :
     | some reduced =>
       if statementOf (instanceAt deployment setup) reduced = statement then do
         let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-          LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+          Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
         pure (some ⟨some reduced, some verdicts⟩)
       else pure (some ⟨some reduced, none⟩)
   | _, _ => pure none
@@ -152,7 +154,7 @@ theorem Pr_experiment (deployment : Spec.Recursion.Deployment) (program : Spec.K
 /-- **π2's part holds**: π1's recorded graph at π1's setup commitment (what π2's circuit is compiled from), run at
 π1's contract IV on the frame's public input and the stream π2's extractor reads, returns three claims, whose `h40`
 hashes are those π2's verifier read from the stream. -/
-def Pi2Good (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
+def Pi2Good (cells : StreamCells) (pcsExtractor : Security.LeanPcs.CommitmentExtractor)
     (deployment : Spec.Recursion.Deployment) (o : TraceOutcome) : Prop :=
   ∃ setup reduced claims, o.setup = some setup ∧ o.reduced = some reduced ∧
     (Spec.Pi1.record deployment.pi1Shape setup.pi1).run
@@ -162,7 +164,7 @@ def Pi2Good (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
 
 /-- **π2 fails**: the frame is accepted, the claims π2's contract encodes are the declared list's last ones, and π2's
 part does not hold. -/
-def Pi2Fails (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
+def Pi2Fails (cells : StreamCells) (pcsExtractor : Security.LeanPcs.CommitmentExtractor)
     (deployment : Spec.Recursion.Deployment) (o : TraceOutcome) : Prop :=
   o.accepted deployment = true ∧
     (∃ setup reduced, o.setup = some setup ∧ o.reduced = some reduced ∧
@@ -177,7 +179,8 @@ def Budget (adversary : Adversary) (Q : Nat) : Prop :=
 /-- **π2's soundness in the recursion**, of a fold, π2's witness read at `cells`, for leanPCS's extractor `pcsExt`:
 at each deployment and every program, an adversary of at most `Q` calls makes π2 fail with probability at most
 `pi2Bound fold Q`. -/
-def Pi2Sound (fold : Spec.Pi2.Fold) (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor) : Prop :=
+def Pi2Sound (fold : Spec.Pi2.Fold) (cells : StreamCells) (pcsExtractor : Security.LeanPcs.CommitmentExtractor) :
+    Prop :=
   ∀ deployment ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
     Budget adversary Q →
     Rpm.Pr (Rpm.run (experimentT deployment program adversary)) (Pi2Fails cells pcsExtractor deployment) ≤

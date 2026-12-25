@@ -13,7 +13,8 @@ public import Pi1.Sound.Rate.Count
 π1's wide draws (`Spec.Pi1.KeccakChannel.sampleWideWith`) read up to five challenges from Keccak-256's rate after its
 last permutation, bytes `8 + 24 k` to `32 + 24 k`, beyond the 320-bit digest `PcsUse.fresh_le` covers. In the
 random-permutation model the whole rate of a fresh path end is fresh: the two-oracle simulator answers the query
-completing a message's path with the random oracle's digest and uniform bits for the rest (`Common.rootedAnswer2`).
+completing a message's path with the random oracle's digest and uniform bits for the rest
+(`LeanPcs.Common.rootedAnswer2`).
 
 * `Rate.Defs`: a transcript's rate evaluations and answers (`rateEvals`, `rateAnswersOf`: the rate block of each
   rooted path's end, a digest part of 40 bytes and 96 more), their digests `PcsUse`'s (`answersOf_eq_map`); the

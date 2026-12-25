@@ -17,7 +17,7 @@ commitments lifted into it, `sampleWith`). A monad morphism `φ` commutes with i
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Recursion.Natural
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa Recursion.Natural LeanPcs.Field
 
 section Morphism
 
@@ -62,8 +62,8 @@ theorem streamWith_natural (inst : Instance) (claim reads : Bytes) (w : Array K)
   simp only [hbind, hpure, PcsUse.keccak256With_natural φ hpure hbind]
   refine bind_congr fun seed ↦ ?_
   rw [run_chanMap φ]
-  refine congrArg (fun (x : ChanM n (LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩)) ↦
+  refine congrArg (fun (x : ChanM n (Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
+      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩)) ↦
     OptionT.run (StateT.run x (Chan.init seed [])) >>= fun a ↦
       pure (Option.map (fun y ↦ (y.2.data, y.1.1, y.1.2)) a)) ?_
   simp only [chanMap_bind φ hpure hbind, chanMap_send φ hpure, chanMap_liftChan φ hpure hbind,

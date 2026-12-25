@@ -14,7 +14,7 @@ public import Pi1.Complete.Core.Flock.Algebra
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-- On the low half, adding a coordinate `r` multiplies `cubeEq` by `1 + r`. -/
 theorem cubeEq_snoc_low (ps : List E) (r : E) {x : ℕ} (hx : x < 2 ^ ps.length) :
@@ -28,7 +28,7 @@ theorem cubeEq_snoc_high (ps : List E) (r : E) {x : ℕ} (hx : x < 2 ^ ps.length
   rw [Pi1.Flock.Uni.tx_cubeEq_snoc, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hx,
     Pi1.Flock.Uni.tx_cubeEq_two_pow_add]
   simp only [Bool.not_false, ↓reduceIte]
-  linear_combination (cubeEq ps ps.length x) * Base.two_eq_zero_E
+  linear_combination (cubeEq ps ps.length x) * LeanPcs.Field.two_eq_zero_E
 
 /-- **The folds of the top variables**: entry `i` of `t` folded at `new` is `Σ_w eq(new.reverse, w) t(i + 2^a w)`. -/
 theorem foldTops_getD : ∀ (new : List E) (a : ℕ) (t : Array E), t.size = 2 ^ (a + new.length) →

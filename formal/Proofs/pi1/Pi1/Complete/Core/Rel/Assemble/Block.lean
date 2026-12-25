@@ -21,7 +21,7 @@ open Finset Polynomial
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core.Rel.AtT Pi1.Complete.Core.Rel.Quot
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core.Rel.AtT Pi1.Complete.Core.Rel.Quot LeanPcs.Field
 open Base.Novel (nov nov_congr natDegree_nov_lt)
 
 /-- The block's point at `t`'s digits `w` (`heapBlockStepE`'s `mixed`). -/

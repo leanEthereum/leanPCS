@@ -8,6 +8,7 @@
 
 module
 
+public import LeanPcs.Common.FieldLaws
 public import LeanPcs.Protocol.Compile.Prog
 public import LeanPcs.Protocol.HashKit
 import LeanPcs.Protocol.KeccakHash
@@ -21,7 +22,7 @@ public import Mathlib.Logic.Equiv.Fin.Basic
 
 The random-oracle theorem of the compiled verifier (`LeanPcs.Protocol.Compile.Rom.SoundG`) reads
 the oracles' log back into the verifier's operations, and averages over one fresh answer at a
-time. Both rest on facts about the encodings of `LeanPcs.Protocol.Compile.run`, collected here.
+time. Both rest on facts about the encodings of `Spec.Verifier.Compile.run`, collected here.
 
 * **Injectivity.** A `K` word is its 8 bytes (`kBytes_injective`), a list of words of a given
   length its bytes (`flatMap_kBytes_inj`), a Merkle node's input its two children
@@ -33,15 +34,19 @@ time. Both rest on facts about the encodings of `LeanPcs.Protocol.Compile.run`, 
   most four with tags `1` or `4` (`parsePending_duplexOf`, slot by slot `slotE`, `slotTag`).
   The seed's input has the zero capacity and carries the IV in its first lanes (`laneDigest`).
 * **Uniformity.** The challenge of a uniform state is uniform on `E` (`sum_challengeOf_div`); the
-  capacity of a uniform state takes a given value with probability `2^-576 ≤ 2^-256`
-  (`sum_capOf_div_le`); the proof-of-work predicate on the challenge of a uniform state holds
-  with probability at most `2^-min(b, 64)` (`sum_powOk_div_le`), and exactly `2^-b` for
-  `b ≤ 64` (`sum_powOk_div_eq`).
+  capacity of a uniform state takes a given value with probability at most `2^-n`, `n ≤ 576`
+  (`sum_capOf_div_le_pow`); the proof of work on a uniform lane succeeds with probability at most
+  `2^-min(b, 64)` (`sum_powOk_lane_div_le`), and exactly `2^-b` for `b ≤ 64`
+  (`sum_powOk_lane_div_eq`), independently of the challenge (`sum_powOk_mul_challengeOf_div`,
+  `sum_powOk_mul_challengeOf_div_le`).
 -/
+
+
+open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field Spec.Keccak LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open scoped ENNReal
 
 @[expose] public section
@@ -175,7 +180,7 @@ end Digests
 /-! ## Permutation inputs -/
 
 /-- The capacity of a state: lanes `16..25`, the part a permutation keeps. -/
-def capOf (u : KeccakState) : Fin 9 → UInt64 := fun i ↦ Keccak.lane u (16 + i.val)
+def capOf (u : KeccakState) : Fin 9 → UInt64 := fun i ↦ F1600.lane u (16 + i.val)
 
 /-- The input of a permutation from the capacity `c` with the waiting scalars `ps`: their lanes,
 zeros up to lane `16`, then the capacity. -/
@@ -183,11 +188,11 @@ def duplexOf (c : Fin 9 → UInt64) (ps : List (E × ℕ)) : KeccakState :=
   Vector.ofFn fun i ↦ if h : i.val < 16 then (pendingLanes ps).getD i 0 else c ⟨i.val - 16, by omega⟩
 
 theorem lane_ofFn (f : Fin 25 → UInt64) (i : ℕ) (hi : i < 25) :
-    Keccak.lane (Vector.ofFn f) i = f ⟨i, hi⟩ := by
-  simp [Keccak.lane, Array.getD, hi]
+    F1600.lane (Vector.ofFn f) i = f ⟨i, hi⟩ := by
+  simp [F1600.lane, Array.getD, hi]
 
 theorem lane_duplexOf_lt (c : Fin 9 → UInt64) (ps : List (E × ℕ)) {i : ℕ} (hi : i < 16) :
-    Keccak.lane (duplexOf c ps) i = (pendingLanes ps).getD i 0 := by
+    F1600.lane (duplexOf c ps) i = (pendingLanes ps).getD i 0 := by
   rw [duplexOf, lane_ofFn _ i (by omega)]
   simp [hi]
 
@@ -209,11 +214,11 @@ theorem duplexInput_eq (sp : Sponge) : duplexInput sp = duplexOf (capOf sp.state
 
 /-- The scalar in slot `i` of a permutation input: lanes `4i, 4i+1, 4i+2`. -/
 def slotE (t : KeccakState) (i : ℕ) : E :=
-  E.ofLimbs (K.ofLane (Keccak.lane t (4 * i))) (K.ofLane (Keccak.lane t (4 * i + 1)))
-    (K.ofLane (Keccak.lane t (4 * i + 2)))
+  E.ofLimbs (K.ofLane (F1600.lane t (4 * i))) (K.ofLane (F1600.lane t (4 * i + 1)))
+    (K.ofLane (F1600.lane t (4 * i + 2)))
 
 /-- The tag in slot `i` of a permutation input: lane `4i + 3`. -/
-def slotTag (t : KeccakState) (i : ℕ) : UInt64 := Keccak.lane t (4 * i + 3)
+def slotTag (t : KeccakState) (i : ℕ) : UInt64 := F1600.lane t (4 * i + 3)
 
 /-- The waiting scalars of a permutation input, read back: the slots up to the first zero tag. -/
 def parsePending (t : KeccakState) : List (E × ℕ) :=
@@ -247,7 +252,7 @@ theorem getD_flatMap_four {α : Type} (g : α → List UInt64) (hg : ∀ a, (g a
 
 theorem lane_duplexOf_slot (c : Fin 9 → UInt64) (ps : List (E × ℕ)) {i r : ℕ} (hi : i < 4)
     (hr : r < 4) :
-    Keccak.lane (duplexOf c ps) (4 * i + r) =
+    F1600.lane (duplexOf c ps) (4 * i + r) =
       if h : i < ps.length then (scalarLanes ps[i]).getD r 0 else 0 := by
   rw [lane_duplexOf_lt _ _ (by omega), pendingLanes_eq,
     getD_flatMap_four scalarLanes (fun _ ↦ rfl) ps i r hr]
@@ -312,7 +317,7 @@ theorem parsePending_duplexOf (c : Fin 9 → UInt64) {ps : List (E × ℕ)} (hv 
   rcases htag ps[i] (List.getElem_mem hi) with h | h <;> ext <;> simp [h]
 
 /-- The first `w` lanes of a state, as a digest (the IV of the seed's input). -/
-def laneDigest {w : ℕ} (t : KeccakState) : Digest w := Vector.ofFn fun i ↦ Keccak.lane t i
+def laneDigest {w : ℕ} (t : KeccakState) : Digest w := Vector.ofFn fun i ↦ F1600.lane t i
 
 theorem capOf_seedInput (iv pd : Digest256) : capOf (seedInput iv pd) = 0 := by
   funext i
@@ -332,9 +337,6 @@ def uint64FinEquiv : UInt64 ≃ Fin (2 ^ 64) where
 
 theorem card_uint64 : Fintype.card UInt64 = 2 ^ 64 := by
   rw [Fintype.card_congr uint64FinEquiv, Fintype.card_fin]
-
-theorem card_K : Fintype.card K = 2 ^ 64 := by
-  rw [← Fintype.card_congr LeanPcs.Protocol.finEquivK, Fintype.card_fin]
 
 /-- A vector of words as a function. -/
 def vecEquiv (n : ℕ) : Vector UInt64 n ≃ (Fin n → UInt64) where
@@ -387,13 +389,13 @@ def splitEquiv (m : ℕ) (hm : m ≤ 25) : KeccakState ≃ (Fin m → UInt64) ×
       (Equiv.arrowCongr finSumFinEquiv.symm (Equiv.refl _)).trans (Equiv.sumArrowEquivProdArrow ..)
 
 theorem splitEquiv_fst (m : ℕ) (hm : m ≤ 25) (u : KeccakState) (i : Fin m) :
-    (splitEquiv m hm u).1 i = Keccak.lane u i := by
-  simp [splitEquiv, vecEquiv, Equiv.sumArrowEquivProdArrow, Keccak.lane, Array.getD,
+    (splitEquiv m hm u).1 i = F1600.lane u i := by
+  simp [splitEquiv, vecEquiv, Equiv.sumArrowEquivProdArrow, F1600.lane, Array.getD,
     show i.val < 25 by omega]
 
 theorem splitEquiv_snd (m : ℕ) (hm : m ≤ 25) (u : KeccakState) (i : Fin (25 - m)) :
-    (splitEquiv m hm u).2 i = Keccak.lane u (m + i) := by
-  simp [splitEquiv, vecEquiv, Equiv.sumArrowEquivProdArrow, Keccak.lane, Array.getD,
+    (splitEquiv m hm u).2 i = F1600.lane u (m + i) := by
+  simp [splitEquiv, vecEquiv, Equiv.sumArrowEquivProdArrow, F1600.lane, Array.getD,
     show m + i.val < 25 by omega]
 
 /-- Four lanes as a challenge (`challengeOf`) and a proof of work (lane `3`): given lane `3`,
@@ -412,7 +414,7 @@ def powEquiv : KeccakState ≃ (E × UInt64) × (Fin 21 → UInt64) :=
   (splitEquiv 4 (by norm_num)).trans (Equiv.prodCongr powLanesEquiv (Equiv.refl _))
 
 theorem powEquiv_fst (u : KeccakState) :
-    (powEquiv u).1 = (challengeOf u, Keccak.lane u 3) := by
+    (powEquiv u).1 = (challengeOf u, F1600.lane u 3) := by
   show powLanesEquiv ((splitEquiv 4 (by norm_num)) u).1 = _
   simp only [powLanesEquiv, Equiv.coe_fn_mk, splitEquiv_fst]
   rfl
@@ -543,7 +545,7 @@ theorem sum_powOk_lane_div_eq {b : ℕ} (hb : b ≤ 64) :
 the proof of work's success on lane `3` times a function of the challenge (`challengeOf`) is the
 product of the averages. -/
 theorem sum_powOk_mul_challengeOf_div (b : ℕ) (f : E → ℝ≥0∞) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true) * f (challengeOf u)) /
+    (∑ u : KeccakState, ind (powOk b (F1600.lane u 3) = true) * f (challengeOf u)) /
         Fintype.card KeccakState =
       ((∑ w : UInt64, ind (powOk b w = true)) / Fintype.card UInt64) *
         ((∑ c : E, f c) / Fintype.card E) := by
@@ -559,7 +561,7 @@ theorem sum_powOk_mul_challengeOf_div (b : ℕ) (f : E → ℝ≥0∞) :
 /-- The proof of work on a uniform state's lane `3`, times a function of its challenge, averages
 to at most `2^-min(b, 64)` times the function's average. -/
 theorem sum_powOk_mul_challengeOf_div_le (b : ℕ) (f : E → ℝ≥0∞) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true) * f (challengeOf u)) /
+    (∑ u : KeccakState, ind (powOk b (F1600.lane u 3) = true) * f (challengeOf u)) /
         Fintype.card KeccakState ≤ 2⁻¹ ^ min b 64 * ((∑ c : E, f c) / Fintype.card E) := by
   rw [sum_powOk_mul_challengeOf_div]
   gcongr

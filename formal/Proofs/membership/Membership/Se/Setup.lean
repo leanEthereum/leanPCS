@@ -17,6 +17,8 @@ calls of `π` only. Run in membership's simulator's world from its first state:
 
 @[expose] public section
 
+open Security LeanPcs
+
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose
@@ -38,10 +40,10 @@ def IsFwd : Rpm.Query → Prop
   | _ => False
 
 /-- Computations asking forward calls of `π` only, as a free monad. -/
-abbrev FwdComp : Type → Type := Rpm.Free LeanPcs.Semantics.KeccakState fun _ ↦ LeanPcs.Semantics.KeccakState
+abbrev FwdComp : Type → Type := Rpm.Free Spec.Keccak.KeccakState fun _ ↦ Spec.Keccak.KeccakState
 
 /-- The model's forward call for a query of `FwdComp`. -/
-def fwdAnswer (x : LeanPcs.Semantics.KeccakState) : Rpm.Comp LeanPcs.Semantics.KeccakState := Rpm.queryPermutation x
+def fwdAnswer (x : Spec.Keccak.KeccakState) : Rpm.Comp Spec.Keccak.KeccakState := Rpm.queryPermutation x
 
 /-- A computation of `FwdComp` read in the model asks forward calls only. -/
 theorem allQueries_interp_fwd {α : Type} : ∀ c : FwdComp α, (c.interp fwdAnswer).AllQueries IsFwd
@@ -49,9 +51,9 @@ theorem allQueries_interp_fwd {α : Type} : ∀ c : FwdComp α, (c.interp fwdAns
   | .query _ k => ⟨trivial, fun r ↦ allQueries_interp_fwd (k r)⟩
 
 /-- **leanPCS's commitment over the model's `π`** is its commitment in `FwdComp`, read in the model. -/
-theorem commit_eq_interp (shape : LeanPcs.Shape) (words : Vector Spec.Field.K (2 ^ shape.n)) :
-    LeanPcs.Prover.commit Rpm.queryPermutation shape words =
-      (LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) shape words).interp fwdAnswer := by
+theorem commit_eq_interp (shape : Spec.LeanPcs.Shape) (words : Vector Spec.Field.K (2 ^ shape.n)) :
+    Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words =
+      (Spec.LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) shape words).interp fwdAnswer := by
   have hpure : ∀ {α : Type} (a : α), (Rpm.Free.interp fwdAnswer (pure a : FwdComp α)) = pure a :=
     fun _ ↦ rfl
   have hbind : ∀ {α β : Type} (x : FwdComp α) (f : α → FwdComp β),
@@ -66,13 +68,13 @@ theorem commit_eq_interp (shape : LeanPcs.Shape) (words : Vector Spec.Field.K (2
 /-- **The setup asks forward calls of `π` only.** -/
 theorem setup_eq_recorded :
     Security.Membership.setup = recorded ((fun x ↦ x.map (·.commitment)) <$>
-      (LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) Spec.Membership.indexShape
+      (Spec.LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) Spec.Membership.indexShape
         (Spec.Membership.indexWords ())).interp fwdAnswer) := by
   show recorded _ = _
   rw [commit_eq_interp]
 
 theorem allQueries_setupComp : ((fun x ↦ x.map (·.commitment)) <$>
-    (LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) Spec.Membership.indexShape
+    (Spec.LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) Spec.Membership.indexShape
       (Spec.Membership.indexWords ())).interp fwdAnswer).AllQueries IsFwd := by
   rw [← Rpm.Free.interp_map]
   exact allQueries_interp_fwd _
@@ -88,8 +90,8 @@ theorem recRun_pure {α : Type} (v : α) (L : Rpm.Log) (w : MemWorld) :
     recRun (Rpm.Free.pure v) L w = pure ((v, L), w) := rfl
 
 /-- **A forward call, recorded and run**: its answer drawn, logged, and the state stepped. -/
-theorem recRun_fwd {α : Type} (x : LeanPcs.Semantics.KeccakState)
-    (k : LeanPcs.Semantics.KeccakState → Rpm.Comp α) (L : Rpm.Log) (w : MemWorld) :
+theorem recRun_fwd {α : Type} (x : Spec.Keccak.KeccakState)
+    (k : Spec.Keccak.KeccakState → Rpm.Comp α) (L : Rpm.Log) (w : MemWorld) :
     recRun (Rpm.Free.query (.permutation (.forward x)) k) L w =
       Rpm.Coins.ofProbComp (drawW w (.forward (LeanPcs.state320Equiv x))) >>= fun a ↦
         recRun (k (LeanPcs.state320Equiv.symm a))

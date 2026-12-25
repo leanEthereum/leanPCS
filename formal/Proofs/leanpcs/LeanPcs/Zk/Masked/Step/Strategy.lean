@@ -21,7 +21,7 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 `LeanPcs.Zk.Step.Strategy`'s, which this module imports.
 
 After the environment's choice, the Merkle-lazy game reads the masks only through the table the
-prover holds (`Pick`). This module writes it as `Common.Interactive` wants it: a strategy whose
+prover holds (`Pick`). This module writes it as `LeanPcs.Common.Interactive` wants it: a strategy whose
 secret is the masks, in an environment that never sees them.
 
 * **The moves** (`GMove`): `plant`, answered by the out-of-domain point of the root of a tree
@@ -43,6 +43,8 @@ secret is the masks, in an environment that never sees them.
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -52,9 +54,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Prover (Script stackWordFast grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -132,8 +135,8 @@ first fold challenge of level `0` in `K` (`stopInK`), the sponge on the seed, th
 level `0`, no byte and no move. -/
 def openDriver (n logInvRate : Nat) (levels : Array (Array Digest320)) (commitment : Commitment)
     (p : Vector E n) (value : E) (oodPoint : List E) (seed : KeccakState) : LazyDriver (List E) :=
-  ⟨stopInK 1 Spec.Whir.initialFold
-      (verifyWhir (zkLevels n logInvRate) (n + 2) (ZkLayout.point p).toList value oodPoint
+  ⟨stopInK 1 Spec.Verifier.Whir.initialFold
+      (Spec.LeanPcs.verifyWhir (zkLevels n logInvRate) (n + 2) (ZkLayout.point p).toList value oodPoint
         commitment.oodValue),
     ⟨seed, [], none⟩,
     [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
@@ -150,7 +153,7 @@ def lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n) (val
         ⟨ZkLayout.point p, value⟩ proof with
     | none => pure none
     | some folds =>
-      pure (if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none)
+      pure (if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none)
 
 /-- **The environment of the game's moves**, on the game's own state. `plant` plants a tree and
 computes the out-of-domain point of its root twice. `announce` forms the commitment of the last
@@ -253,7 +256,7 @@ theorem lazyProve_of_not_hides {n : Nat} (pick : Pick n) (logInvRate : Nat)
 
 /-- **The Merkle-lazy opening at a point that hides the data**: the start of the opening, the
 script's moves in `driveLazy` from the first state, and the end. -/
-theorem lazyProve_bind {n logInvRate : Nat} {first : LeanPcs.Level} {rest : List LeanPcs.Level}
+theorem lazyProve_bind {n logInvRate : Nat} {first : Spec.LeanPcs.Level} {rest : List Spec.LeanPcs.Level}
     (hladder : ladder (n + 2) logInvRate = some (first :: rest)) (pick : Pick n)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) (hh : ZkLayout.hides p = true)
     {β : Type} (F : Option Proof → OracleComp LSpec β) :

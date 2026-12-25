@@ -21,7 +21,7 @@ calldata `d`, the graph's node values on it are `V`.
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field LeanPcs.Semantics
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field Spec.LeanIsa LeanPcs.Field
 
 /-- **What the simulation is about**: a graph `g` with nodes `L`, their index `ix`, and calldata `d` that holds at
 least the resolved claim. -/
@@ -272,7 +272,7 @@ theorem W_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
     rw [Ctx.W, Base.Evm.W, wordAt, vals_hash C.hg C.d hn]
     rfl
   rw [hw, wordBytes_beNat (by simp)]
-  show _ = LeanPcs.Protocol.KeccakHash.digestBytes (Id.run (LeanPcs.Protocol.KeccakHash.keccak256With keccakPerm _))
+  show _ = Spec.Keccak.digestBytes (Id.run (Spec.Keccak.keccak256With keccakPerm _))
   rw [digestBytes_keccak256]
 
 /-- **A challenge** (`sample`): the low node of the hash of the state and the bytes read since the last one. -/

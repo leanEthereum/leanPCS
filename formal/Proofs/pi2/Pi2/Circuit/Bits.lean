@@ -4,7 +4,7 @@ public import LeanPcs.Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.Abel
 public import Mathlib.Tactic.Ring
-public import Base.Field.Facts
+public import LeanPcs.Field
 public import Pi2.Eval.Circuit.Bits
 
 /-!
@@ -28,11 +28,11 @@ open Spec.Field
 
 /-- The exclusive or of two bits is their sum in `K`. -/
 theorem ofBool_xor (a b : Bool) : ofBool (a ^^ b) = ofBool a + ofBool b := by
-  cases a <;> cases b <;> simp [ofBool, Base.add_self_K]
+  cases a <;> cases b <;> simp [ofBool, LeanPcs.Field.add_self_K]
 
 /-- χ's bit `a ⊕ (¬b ∧ c)` is `a + c + b·c` in `K`. -/
 theorem ofBool_chi (a b c : Bool) : ofBool (a ^^ (!b && c)) = ofBool a + ofBool c + ofBool b * ofBool c := by
-  cases a <;> cases b <;> cases c <;> simp [ofBool, Base.add_self_K]
+  cases a <;> cases b <;> cases c <;> simp [ofBool, LeanPcs.Field.add_self_K]
 
 /-- `ofBool` is injective. -/
 theorem ofBool_injective : Function.Injective ofBool := by

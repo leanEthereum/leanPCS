@@ -27,16 +27,16 @@ public import Mathlib.Data.Nat.Log
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26`.
 
 **The tuples.** Every bus tuple is sixteen `K` slots: a domain separator, then the
-interaction's coordinates, then zeros (specification §5.1,
-`doc/leanvm/body/05-arithmetization.tex:12` and `:16`; `crates/leanvm_core/src/tables.rs:94-96`,
+interaction's coordinates, then zeros (leanVM's specification §5.1;
+`crates/leanvm_core/src/tables.rs:94-96`,
 `SEP_STATE`, `SEP_MEM`, `SEP_BYTECODE`). The three interactions and their coordinate orders:
 
-* state, separator `g^0`: `(pc, fp)` (§6.1, `06-bus-interactions.tex:8`; `tables.rs:131-145`);
+* state, separator `g^0`: `(pc, fp)` (§6.1; `tables.rs:131-145`);
 * memory, separator `g^1`: `(addr, count, v₀, v₁, v₂)`, a read of the word `v` at `addr` with
-  count `count` (§6.2 "Tuple and columns" and "Flush rules", `:40-47`, and §6.3, `:86`;
+  count `count` (§6.2 "Tuple and columns" and "Flush rules", and §6.3;
   `tables.rs:163-170`);
 * bytecode, separator `g^2`: `(pc, count, opcode, op₁, …, op₇)`, the bytecode `entry` after the
-  address and the count (§6.4, `:93-95`; `tables.rs:149-156`).
+  address and the count (§6.4; `tables.rs:149-156`).
 
 A typed message is one such coordinate list: the state message is the register pair `Regs` of
 the semantics itself, over `K` when evaluated and over `Expression K` in a row (one structure, one
@@ -88,7 +88,7 @@ verifier's check of the announced sizes, never a new hypothesis on a theorem. Th
 hypothesis `SeedRowsAreTheImage` ties the table to the committed seed rows.
 
 **The program is public and the channels are program-free.** leanVM's bytecode is "public,
-i.e. not committed, the verifier can evaluate it directly" (§6.4, `06-bus-interactions.tex:96`):
+i.e. not committed, the verifier can evaluate it directly" (§6.4):
 the eight entry columns ride the bytecode seed and finalize blocks as `Coord::Public`
 (`cpu/layout.rs:8-11`, `:287-289`, `:382-394`; `leaf.rs:36-39`), and every opcode table's read
 is its own constant opcode and its own operand columns, `[Const(BC), Col(pc), Col(count),

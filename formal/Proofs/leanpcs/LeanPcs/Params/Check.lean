@@ -3,7 +3,7 @@ module
 public import LeanPcs.Params.Table
 public import LeanPcs.Protocol.Whir.Params.Cert
 public import LeanPcs.Protocol.ToArkLib.Whir.JohnsonCount
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 
 /-!
 # The check of the certificates
@@ -34,7 +34,7 @@ after its grind. `pcsShapeOK n ν_0` checks, in natural numbers:
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field
+open Spec.LeanPcs Spec.Field
 open LeanPcs.Protocol.Whir (jl)
 open LeanPcs.Protocol.Whir.Params (Cert)
 
@@ -60,7 +60,7 @@ def levelChecks (κprev : ℕ) (c : Cert) (level : Level) : Bool :=
     decide (1 ≤ level.whir.fold) && decide (c.n * c.D < c.thrHi * c.thrHi) &&
     decide (level.foldGrindingBits ≤ 16) &&
     decide ((2 * listOf c + c.excHi) * 2 ^ (securityBits - level.foldGrindingBits) ≤ 2 ^ 192) &&
-    decide ((c.thrHi - 1) ^ level.whir.queries * 2 ^ (securityBits - Spec.Whir.queryGrindingBits) ≤
+    decide ((c.thrHi - 1) ^ level.whir.queries * 2 ^ (securityBits - Spec.Verifier.Whir.queryGrindingBits) ≤
       c.n ^ level.whir.queries)
 
 /-- The levels' checks, and between consecutive levels the query message with the next batching
@@ -70,7 +70,7 @@ def chainChecks : ℕ → List Cert → List Level → Bool
   | κprev, c :: c' :: rest, level :: level' :: levels =>
     levelChecks κprev c level &&
       decide (((c.thrHi - 1) ^ level.whir.queries * 2 ^ 192 + (level.whir.queries + 1) *
-          listOf c' * c.n ^ level.whir.queries) * 2 ^ (securityBits - Spec.Whir.queryGrindingBits) ≤
+          listOf c' * c.n ^ level.whir.queries) * 2 ^ (securityBits - Spec.Verifier.Whir.queryGrindingBits) ≤
         c.n ^ level.whir.queries * 2 ^ 192) &&
       decide ((listOf c').choose 2 * c.κ * 2 ^ securityBits ≤ 2 ^ 192) &&
       decide (1 ≤ c.κ) && chainChecks c.κ (c' :: rest) (level' :: levels)
@@ -81,7 +81,7 @@ def pcsShapeOK (n logInvRate : ℕ) : Bool :=
   match ladder n logInvRate, pcsCertsOf n logInvRate with
   | some levels, c :: rest =>
     chainChecks n (c :: rest) levels && decide (c.R = logInvRate) &&
-      decide (levels.head?.map (·.whir.fold) = some Spec.Whir.initialFold) &&
+      decide (levels.head?.map (·.whir.fold) = some Spec.Verifier.Whir.initialFold) &&
       decide (listOf c ≤ 2 ^ 11) && decide (listOf c * 2 ^ securityBits ≤ 2 ^ 192) &&
       decide (((listOf c).choose 2 + listOf c) * 2 ^ securityBits ≤ 2 ^ 192)
   | _, _ => false

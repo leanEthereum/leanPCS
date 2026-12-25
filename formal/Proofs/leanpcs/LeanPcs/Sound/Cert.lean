@@ -28,8 +28,8 @@ commitment's out-of-domain claim. The program of the certificate reads the state
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd VerifierProgram
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 

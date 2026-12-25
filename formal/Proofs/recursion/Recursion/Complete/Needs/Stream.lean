@@ -17,7 +17,7 @@ commits to `Q`'s words (`qWordsOf`, of `α, γ`), then sends `Q`'s root and answ
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec Spec.Verifier Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier
 open Pi2.Sound (quotientShape)
 open Pi2.Complete.Alg (wWordsOf comBytes)
 
@@ -46,14 +46,14 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 def chan0 (seed reads : Bytes) : Chan := { Chan.init seed [] with data := [] ++ reads, cursor := 0 + reads.length }
 
 /-- **Between `W`'s and `Q`'s commitments**: `W`'s root and answer sent, `α, γ` drawn. -/
-def midWQ (wc : LeanPcs.Commitment) : ChanM m (E × E) := do
+def midWQ (wc : Spec.LeanPcs.Commitment) : ChanM m (E × E) := do
   send (comBytes wc)
   let alpha ← sampleWith π
   let gamma ← sampleWith π
   return (alpha, gamma)
 
 /-- **After `Q`'s commitment**: its root and answer sent, `t` drawn, the fold. -/
-def tailQ (inst : Instance) (w : Array K) (claim reads : Bytes) (alpha gamma : E) (qc : LeanPcs.Commitment) :
+def tailQ (inst : Instance) (w : Array K) (claim reads : Bytes) (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) :
     ChanM m Unit := do
   send (comBytes qc)
   let t ← sampleWith π
@@ -92,14 +92,14 @@ omit [LawfulMonad m] in
 theorem run_failure {α : Type} (s : Chan) : ((failure : ChanM m α).run s).run = pure none := by
   simp only [StateT.run_failure, OptionT.run_failure]
 
-theorem midWQ_bind {β : Type} (c : LeanPcs.Commitment) (k : E → E → ChanM m β) :
-    (send (LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue) >>= fun _ ↦ sampleWith π >>= fun alpha ↦
+theorem midWQ_bind {β : Type} (c : Spec.LeanPcs.Commitment) (k : E → E → ChanM m β) :
+    (send (Spec.LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue) >>= fun _ ↦ sampleWith π >>= fun alpha ↦
         sampleWith π >>= fun gamma ↦ k alpha gamma) = midWQ π c >>= fun ag ↦ k ag.1 ag.2 := by
   simp only [midWQ, comBytes, bind_assoc, pure_bind]
 
 theorem tailQ_bind {β : Type} (inst : Instance) (w : Array K) (claim reads : Bytes) (alpha gamma : E)
-    (c : LeanPcs.Commitment) (b : β) :
-    (send (LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue) >>= fun _ ↦ sampleWith π >>= fun t ↦
+    (c : Spec.LeanPcs.Commitment) (b : β) :
+    (send (Spec.LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue) >>= fun _ ↦ sampleWith π >>= fun t ↦
         foldStage π ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩ inst.spec.fold
           ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
           (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩ >>= fun _ ↦ pure b) =
@@ -109,15 +109,15 @@ theorem tailQ_bind {β : Type} (inst : Instance) (w : Array K) (claim reads : By
 /-- **The honest stream, staged.** -/
 theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
     streamWith π inst claim reads w = (do
-      let seed ← keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
-      match ← LeanPcs.Prover.commit π inst.circuit.witnessShape
+      let seed ← Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
+      match ← Spec.LeanPcs.Prover.commit π inst.circuit.witnessShape
           (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
       | none => pure none
       | some wCom =>
         match ← ((midWQ π wCom.commitment).run (chan0 seed reads)).run with
         | none => pure none
         | some ((alpha, gamma), c1) =>
-          match ← LeanPcs.Prover.commit π (quotientShape inst.circuit) (qWordsOf inst w alpha gamma) with
+          match ← Spec.LeanPcs.Prover.commit π (quotientShape inst.circuit) (qWordsOf inst w alpha gamma) with
           | none => pure none
           | some qCom =>
             return ((← ((tailQ π inst w claim reads alpha gamma qCom.commitment).run c1).run).map
@@ -149,18 +149,18 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
 
 /-- **The honest stream, staged, then a continuation.** -/
 theorem streamWith_bind {β : Type} (inst : Instance) (claim reads : Bytes) (w : Array K)
-    (k : Option (Bytes × LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      LeanPcs.Prover.Committed (quotientShape inst.circuit)) → m β) :
+    (k : Option (Bytes × Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
+      Spec.LeanPcs.Prover.Committed (quotientShape inst.circuit)) → m β) :
     streamWith π inst claim reads w >>= k = (do
-      let seed ← keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
-      match ← LeanPcs.Prover.commit π inst.circuit.witnessShape
+      let seed ← Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
+      match ← Spec.LeanPcs.Prover.commit π inst.circuit.witnessShape
           (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
       | none => k none
       | some wCom =>
         match ← ((midWQ π wCom.commitment).run (chan0 seed reads)).run with
         | none => k none
         | some ((alpha, gamma), c1) =>
-          match ← LeanPcs.Prover.commit π (quotientShape inst.circuit) (qWordsOf inst w alpha gamma) with
+          match ← Spec.LeanPcs.Prover.commit π (quotientShape inst.circuit) (qWordsOf inst w alpha gamma) with
           | none => k none
           | some qCom =>
             ((tailQ π inst w claim reads alpha gamma qCom.commitment).run c1).run >>= fun r ↦

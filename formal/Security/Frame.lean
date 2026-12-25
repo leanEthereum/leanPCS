@@ -21,19 +21,19 @@ calls recorded (`recorded`) and honest commitments made in the model (`honestCom
 
 namespace Security.Frame
 
-open Spec LeanPcs.Semantics
+open Spec Spec.LeanIsa
 
 instance Rpm.Comp.instInhabited {α : Type} [Inhabited α] : Inhabited (Rpm.Comp α) := ⟨.pure default⟩
 
 /-- **A computation run with its calls recorded**: its value and every query it asked with its answer, oldest first
-(`Rpm.recordQuery`). -/
+(`Security.Rpm.recordQuery`). -/
 def recorded {α : Type} (c : Rpm.Comp α) : Rpm.Comp (α × Rpm.Log) := (c.interp Rpm.recordQuery).run []
 
 /-- **An honest commitment in the model**: leanPCS's commitment of `words` at `shape` over the random permutation
-(`LeanPcs.Prover.commit`), with the calls it made; `none` if the shape has no commitment. -/
-def honestCommitment (shape : LeanPcs.Shape) (words : Vector Spec.Field.K (2 ^ shape.n)) :
-    Rpm.Comp (Option LeanPcs.Commitment × Rpm.Log) :=
-  recorded ((·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation shape words)
+(`Spec.LeanPcs.Prover.commit`), with the calls it made; `none` if the shape has no commitment. -/
+def honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector Spec.Field.K (2 ^ shape.n)) :
+    Rpm.Comp (Option Spec.LeanPcs.Commitment × Rpm.Log) :=
+  recorded ((·.map (·.commitment)) <$> Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words)
 
 /-- **A frame as submitted**: its `data` (`claim ‖ statement ‖ transcript`) and the openings given to the block, each a
 claim's bytes and its leanPCS opening. -/

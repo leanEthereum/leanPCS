@@ -15,7 +15,7 @@ state's `t` and the circuit shaped, that is `α ∈ alphaBad` or `t ∈ tBad` (`
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Protocol.Verifier
 open Pi2.Sound (verifyCore)
 open Pi2.Complete.Alg (honestHead tailBytes)
 
@@ -23,7 +23,7 @@ open Pi2.Complete.Alg (honestHead tailBytes)
 state's, `α` (the first's) is degenerate or `t` is. -/
 theorem verifyCore_refused {c : Circuit} (S : Pi2.Piop.Shape c) (h16 : minLogStack ≤ c.logN) (h24 : c.logN ≤ 24)
     (hl3 : c.logRow = 3) (publicInput reads : Bytes) (hreads : reads.length = 120)
-    (wc qc : LeanPcs.Commitment) (w : Array K) (s1 s2 s3 s4 : Bytes)
+    (wc qc : Spec.LeanPcs.Commitment) (w : Array K) (s1 s2 s3 s4 : Bytes)
     (h : verifyCore .values (VerifierSpec.of c) (statementWords publicInput)
         (reads ++ Pi2.Complete.Alg.comBytes wc ++ Pi2.Complete.Alg.comBytes qc ++
           tailBytes (Pi2.Complete.Alg.foldInputsOf c w (Pi1.challengeOf s3))) [s1, s2, s3, s4] = none) :

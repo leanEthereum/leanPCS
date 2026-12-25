@@ -19,7 +19,8 @@ last call back (each call's output's capacity is the next call's input's, held b
 
 namespace Pi1.Complete.Bad
 
-open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
 
 /-- **A call first answered before the bus edge**: neither the bus edge `(x, y)` nor a newer one (`A`) answers it. -/

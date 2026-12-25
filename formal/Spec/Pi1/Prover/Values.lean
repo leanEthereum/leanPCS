@@ -16,7 +16,7 @@ verifier's order (`Spec.Pi1.reduce`, `tablePart`).
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field LeanPcs.Semantics Spec.KeccakVm
+open Spec.Field Spec.LeanIsa Spec.KeccakVm
 
 /-- **`eval_k(b, w)`**: the multilinear of `2^r` `B` coefficients at `w_0 … w_(r−1)`, least significant variable
 first. -/

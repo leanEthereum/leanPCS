@@ -13,7 +13,7 @@ both readings: on the recorder each simulates the verifier's on `E`.
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi1 Spec.Field Spec.LeanIsa LeanPcs.Field
 
 variable {env : Env}
 

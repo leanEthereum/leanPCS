@@ -22,10 +22,12 @@ What the bound on the refusals of the commitment stage (`attempt_refused_le_exac
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal

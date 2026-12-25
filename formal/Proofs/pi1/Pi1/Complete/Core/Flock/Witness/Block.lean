@@ -17,7 +17,7 @@ and `0` at every word neither a port word of a constant or lin-id row nor a roun
 
 namespace Pi1.Complete.Core.Flock.Witness
 
-open Spec.Field LeanPcs.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
+open Spec.Field Spec.LeanIsa Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
 
 /-- **The state before round `j`**: the input after `j` rounds. -/
 def stateAt (input : Array UInt64) (j : ℕ) : Array UInt64 := (List.range j).foldl (fun s k ↦ (round s k).2.2) input
@@ -148,7 +148,7 @@ theorem blockWords_zero (input : Array UInt64) {w : ℕ} (hw : w < 2048)
       have := List.mem_range.mp hq
       subst hW
       exact h1 ⟨by pi1_omega, Or.inl (by unfold ConstRow; pi1_omega)⟩)]
-  simp [hw, words_eq']
+  simp [hw, Pi1.words_eq]
 
 /-- The rounds `0 … j + k` split at round `j`. -/
 theorem range_split (j k : ℕ) :

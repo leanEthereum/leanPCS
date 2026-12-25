@@ -15,7 +15,7 @@ answer after them (`witnessCommitment_eq`).
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2
 
 /-- A claim giving a public input has the expected lengths, and `P` is its message. -/
 theorem publicInputOf_spec {claim P : Bytes} (h : publicInputOf claim = some P) :
@@ -90,8 +90,8 @@ theorem frame_parts {data input P : Bytes} (hin : Spec.Frame.piopInput data = so
     omega
 
 /-- `W`'s commitment from the first reads: its root's two parts and its answer, after the three hashes. -/
-def commitOfChunks : List Bytes → Option LeanPcs.Commitment
-  | [_, _, _, h, t, o] => some ⟨LeanPcs.digestOfBytes (h ++ t), Pi1.scalarOfBytes o⟩
+def commitOfChunks : List Bytes → Option Spec.LeanPcs.Commitment
+  | [_, _, _, h, t, o] => some ⟨Spec.LeanPcs.digestOfBytes (h ++ t), Pi1.scalarOfBytes o⟩
   | _ => none
 
 /-- **`W`'s commitment a transcript names**, at an instance reading three claim hashes: the root's `40` bytes after
@@ -99,11 +99,12 @@ the hashes, its answer after them. -/
 theorem witnessCommitment_eq (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash]) (s : Bytes)
     (hs : 184 ≤ s.length) :
     inst.witnessCommitment s =
-      some ⟨LeanPcs.digestOfBytes (slice s 120 136 ++ slice s 136 160), Pi1.scalarOfBytes (slice s 160 184)⟩ := by
+      some ⟨Spec.LeanPcs.digestOfBytes (slice s 120 136 ++ slice s 136 160), Pi1.scalarOfBytes (slice s 160 184)⟩ := by
   have hread : (do
       let _ ← readPublic (m := Id) inst.spec.reads []
       let (_, root) ← nextRoot
-      return (⟨LeanPcs.digestOfBytes root, ← nextScalar⟩ : LeanPcs.Commitment) : ChanM Id LeanPcs.Commitment) =
+      return (⟨Spec.LeanPcs.digestOfBytes root, ← nextScalar⟩ : Spec.LeanPcs.Commitment) : ChanM Id
+        Spec.LeanPcs.Commitment) =
       (do let bs ← takes [40, 40, 40, 16, 24, 24]; Pi2.Piop.liftOpt (commitOfChunks bs)) := by
     rw [hr]
     simp only [readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, takes, List.mapM_cons,

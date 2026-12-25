@@ -35,10 +35,10 @@ transfer for any sponge hash over Keccak-f[1600] (`SpongeKit.detRun_le_rom`, `Rp
 at Keccak-256 (`keccakKit`).
 -/
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile
+open Spec.Verifier LeanPcs.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -84,6 +84,6 @@ theorem romStep_eq (A : OracleComp KeccakCalls α) (V : α → OracleComp Keccak
   refine bind_congr fun p ↦ ?_
   simp only [romStep, Functor.map_map]
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm
 
 end

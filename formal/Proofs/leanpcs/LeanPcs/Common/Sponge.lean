@@ -38,7 +38,7 @@ What is proved here: a fresh answer is uniform over the points not yet used
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 variable {S : Type}
 
@@ -140,7 +140,7 @@ noncomputable def lazyFun : QueryImpl (permutationOracleSpec S) (StateT (Permuta
 
 end LazyPerm
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -171,7 +171,7 @@ The padding is injective with a computable decoder (`keccakPadding`): the decode
 padding and accepts exactly the padded messages.
 -/
 
-namespace Common
+namespace LeanPcs.Common
 
 /-! ## Exclusive-or with cancellation -/
 
@@ -424,5 +424,5 @@ def keccak256With {m : Type → Type} [Monad m] (π : KState → m KState) (msg 
     m DigestBytes :=
   spongeWith keccakPadding KState.zero π msg
 
-end Common
+end LeanPcs.Common
 end

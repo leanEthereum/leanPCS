@@ -21,7 +21,7 @@ public import Pi1.Hazard.Tail
 
 namespace Pi1.Hazard
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Pi1.Graph
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Pi1.Graph LeanPcs.Field
 
 /-- **The recorder's prefix** after the seed: the public input's four nodes, then `reduceRels`. -/
 def prefixR (shape : Shape) : RecordM (RelsOut Nat) :=
@@ -39,7 +39,7 @@ theorem sim_prefix (env : Env) (shape : Shape) (hvalid : shape.validate = true) 
     (rel_data_list (List.range 4))) fun w' a b hw hab ↦ sim_reduceRels shape hvalid hab (by rw [← hw.2.2]; rfl)
 
 /-- `record`'s graph from its run. -/
-theorem record_eq (shape : Shape) (setup : LeanPcs.Commitment) :
+theorem record_eq (shape : Shape) (setup : Spec.LeanPcs.Commitment) :
     record shape setup = match runR (prefixR shape >>= tailOf) r0 with
       | (.ok reduced, r) => ⟨r.nodes, r.zero.toList, [], r.kernels, callWords setup r.roots.toList reduced, r.cursor⟩
       | (.error _, _) => default := by
@@ -87,7 +87,7 @@ theorem runWith_length {g : Spec.Pi1.Graph} {π : KeccakState → Id KeccakState
   simp [hl] at h
 
 /-- **A recorder's graph is the verifier**, at the end of a run related to the verifier's. -/
-theorem graph_claims (env : Env) (shape : Shape) (setup : LeanPcs.Commitment) {red : Reduced Nat} {b : Reduced E}
+theorem graph_claims (env : Env) (shape : Shape) (setup : Spec.LeanPcs.Commitment) {red : Reduced Nat} {b : Reduced E}
     {rF : Recorder} (hgF : Good rF) (hrel : Rel.R (valOf env rF) red b) (hroots : RootsRead (valOf env rF) red.roots)
     (hE : runE env (reduce shape (publicWords env.publicInput)) (chanOf env r0) = (.ok b, chanOf env rF)) :
     Id.run ((⟨rF.nodes, rF.zero.toList, [], rF.kernels, callWords setup rF.roots.toList red, rF.cursor⟩ :

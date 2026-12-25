@@ -16,9 +16,9 @@ computation makes on every path.
 
 @[expose] public section
 
-namespace Rpm
+namespace Security.Rpm
 
-open LeanPcs.Semantics (KeccakState)
+open Spec.Keccak (KeccakState)
 
 /-! ## Computations that ask queries -/
 
@@ -181,4 +181,4 @@ leaves. -/
 noncomputable def run {α : Type} (game : Comp α) : Coins α :=
   (game.interp lazyPermutation).run' []
 
-end Rpm
+end Security.Rpm

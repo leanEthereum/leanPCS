@@ -20,22 +20,17 @@ When `P` has finitely many inputs, the answers on `P` can be drawn first: `progr
 answers a fresh input of `P` by the table `O : {x // P x} → R₁` and records that answer as
 `lazyOn` records its draw. For every computation and every initial state, the lazy run has the
 distribution of output and final state of drawing a uniform table `O` and running against
-`programmedOn O` (`run_lazyOn_evalDistEq`). So an event of the output and final state has in the
-lazy run the average of its probabilities in the programmed runs
-(`prEvent_run_lazyOn_eq_sum_div`), and a bound that holds for every table holds for the lazy run
-(`prEvent_run_lazyOn_le_of_forall`).
+`programmedOn O` (`run_lazyOn_evalDistEq`).
 
 The final state of the programmed run is the lazy run's own: nothing in it tells a programmed
-answer from a drawn one, beyond `P` of its input. The table shows only where the state reads it:
-from a state whose answers on `P` are the table's, every answer of the final state on `P` is the
-table's (`lookup_eq_of_mem_support_run_programmedOn`). Every outcome of a programmed run is an
-outcome of the lazy run (`support_run_programmedOn_subset`).
+answer from a drawn one, beyond `P` of its input. Every outcome of a programmed run is an outcome
+of the lazy run (`support_run_programmedOn_subset`).
 -/
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 variable {D₁ R₁ ι' : Type} {spec' : OracleSpec.{0, 0} ι'} {σ α : Type}
   (P : D₁ → Prop) [DecidablePred P]
@@ -245,4 +240,4 @@ theorem run_lazyOn_evalDistEq (hk : KeepsAnswers P lookup record base)
         exact hbase fun O ↦ programmedOn_inl_of_not O hx
     · exact hbase fun O ↦ rfl
 
-end Common
+end LeanPcs.Common

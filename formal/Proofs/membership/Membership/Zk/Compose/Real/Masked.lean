@@ -18,14 +18,16 @@ over a tree hash `H`, a permutation `π` and a lift of the model's computations 
 
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (ZSpec askZ callH callPi chain embedZ embedZ_bind embedZ_pure liftZ toModel)
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -43,13 +45,15 @@ def prefixWith (witness : Witness) : m (Option (Prover.Committed indexShapeD) ×
 /-- `alphaE` in any monad. -/
 def alphaWith (statement : Statement) (indexCom wCom : Commitment) : m (E × Chain) := do
   let chain ← Chain.initWith π (label indexCom statement)
-  (chain.absorbAll [(rootHalves (digestBytes wCom.root)).1, (rootHalves (digestBytes wCom.root)).2,
+  (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes wCom.root)).1, (rootHalves (Spec.LeanPcs.digestBytes
+    wCom.root)).2,
     wCom.oodValue]).sampleWith π
 
 /-- `claimsE` in any monad. -/
 def claimsWith (statement : Statement) (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
     m (List E × Option (Commitments × Claims)) := do
-  let (s, _) ← (chain.absorbAll [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2,
+  let (s, _) ← (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tCom.root)).1, (rootHalves
+    (Spec.LeanPcs.digestBytes tCom.root)).2,
     tCom.oodValue]).sampleWith π
   let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
   let r ← verifyWith π indexCom statement (streamOf wCom tCom revealed) (deployedIndex ()).circuit.logRows
@@ -181,7 +185,7 @@ noncomputable def maskedZ (statement : Statement) (witness : Witness) : OracleCo
 
 /-- **`hybW1`'s prover in the random-permutation model**, SHAKE256-320 the sponge over `π`. -/
 noncomputable def maskedRpm (statement : Statement) (witness : Witness) : Rpm.Comp (Option (Option Proof)) :=
-  maskedProverWith (LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation (fun c ↦ c) statement
+  maskedProverWith (Spec.LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation (fun c ↦ c) statement
     witness
 
 /-- In the game, the transfer's prover is the game's. -/
@@ -219,12 +223,12 @@ theorem toOracleComp_maskedRpm (statement : Statement) (witness : Witness) :
     congr 1
     funext q
     rcases q with n | x | y <;> simp [askZ, toModel, Rpm.askOracle]
-  have hH : (fun x ↦ simulateQ toModel (callH x)) = LeanPcs.shake256_320With Common.queryPermutation := by
+  have hH : (fun x ↦ simulateQ toModel (callH x)) = Spec.LeanPcs.shake256_320With Common.queryPermutation := by
     funext x; simp [callH, toModel]
   have hF : (fun x ↦ simulateQ toModel (callPi x)) = Common.queryPermutation := by
     funext x; simp [callPi, toModel, Common.queryPermutation]
-  have hS : (fun x ↦ Rpm.toOracleComp (LeanPcs.shake256_320With Rpm.queryPermutation x)) =
-      LeanPcs.shake256_320With Common.queryPermutation := by
+  have hS : (fun x ↦ Rpm.toOracleComp (Spec.LeanPcs.shake256_320With Rpm.queryPermutation x)) =
+      Spec.LeanPcs.shake256_320With Common.queryPermutation := by
     funext x
     rw [LeanPcs.Natural.shake256_320With_natural (fun x ↦ Rpm.toOracleComp x) (fun _ ↦ rfl)
       Rpm.toOracleComp_bind]

@@ -19,16 +19,16 @@ namespace Membership.Soundness
 
 open Security.Membership (proofCalls)
 
-variable (ing : Ingredients) (pcsExt : LeanPcs.CommitmentExtractor)
+variable (ing : Ingredients) (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
 /-- The three bounds add up to `ksBound`. -/
 theorem bounds_eq (Q : Nat) :
     (((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256) +
-        ((3 * LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128) +
+        ((3 * Security.LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128) +
           (((Q : Rat) + proofCalls) / 2 ^ 127 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256)) =
       Security.Membership.ksBound Q := by
   unfold Security.Membership.ksBound
-  generalize LeanPcs.extractionBound (Q + proofCalls) = b
+  generalize Security.LeanPcs.extractionBound (Q + proofCalls) = b
   ring
 
 /-- From `2^126` calls on, `ksBound` is at least one. -/
@@ -39,7 +39,7 @@ theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 126) : 1 ≤ Security.Membersh
     rw [le_div_iff₀ (by positivity)]
     linarith [(Nat.cast_nonneg proofCalls : (0 : Rat) ≤ proofCalls)]
   refine le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 (by positivity)) ?_
-  unfold LeanPcs.extractionBound
+  unfold Security.LeanPcs.extractionBound
   positivity
 
 /-- A break is one of the three events. -/
@@ -57,7 +57,7 @@ theorem knowledgeSoundness_of_needs (h : Needs pcsExt) :
   intro adversary Q hQ
   by_cases hQ' : Q < 2 ^ 126
   · rw [Pr_experiment adversary, ← bounds_eq Q]
-    refine (Rpm.Pr_mono _ fun o hb ↦ break_imp ing pcsExt hb).trans ?_
+    refine (Security.Rpm.Pr_mono _ fun o hb ↦ break_imp ing pcsExt hb).trans ?_
     refine (PcsUse.Pr_or_le _ _ _).trans ((add_le_add le_rfl (PcsUse.Pr_or_le _ _ _)).trans ?_)
     exact add_le_add (h.frame adversary Q hQ hQ') (add_le_add (h.pcs adversary Q hQ hQ')
       (h.chain _ _ _ _ (card_bad₁ ing) (card_bad₂ ing) (card_bad₃t ing) (card_bad₃r ing) adversary Q hQ hQ'))

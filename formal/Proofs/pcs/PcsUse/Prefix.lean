@@ -19,13 +19,15 @@ when the root is known (`wordUnder_take_eq`), and the point's coordinates, answe
 
 @[expose] public section
 
+open Security
+
 /- The enumerations of the digests must never be unfolded by unification. -/
 attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
+open LeanPcs Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm LeanPcs
 open Security.Frame (recorded)
 
 /-! ## Runs held by a transcript -/
@@ -40,7 +42,7 @@ def KeccakRun (T : PermutationTranscript) (x : Bytes) : Prop :=
   ∃ t, RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t
 
 /-- **What a commitment's record holds**: its root, and the inputs of its out-of-domain point's coordinates. -/
-def CommitKnown (shape : LeanPcs.Shape) (c : LeanPcs.Commitment) (T : PermutationTranscript) : Prop :=
+def CommitKnown (shape : Spec.LeanPcs.Shape) (c : Spec.LeanPcs.Commitment) (T : PermutationTranscript) : Prop :=
   ShakeRun T c.root ∧ ∀ b < shape.n, KeccakRun T (LeanPcs.oodInput shape.n c.root b)
 
 theorem ShakeRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {d : Digest320}
@@ -53,8 +55,8 @@ theorem KeccakRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T'
   obtain ⟨t, hr⟩ := hx
   exact ⟨t, hr.mono fun _ hp ↦ FwdIn.mono h hp⟩
 
-theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {shape : LeanPcs.Shape}
-    {c : LeanPcs.Commitment} (hc : CommitKnown shape c T) : CommitKnown shape c T' :=
+theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {shape : Spec.LeanPcs.Shape}
+    {c : Spec.LeanPcs.Commitment} (hc : CommitKnown shape c T) : CommitKnown shape c T' :=
   ⟨hc.1.mono h, fun b hb ↦ (hc.2 b hb).mono h⟩
 
 /-! ## An honest commitment's record -/
@@ -107,14 +109,14 @@ theorem shakeRun_top {k : ℕ} {p : List Digest320 × Rpm.Log} {q : List (Array 
 first node is a SHAKE256-320 result. -/
 theorem always_recorded_levelsM :
     ∀ (k : ℕ) (level : Array Digest320),
-      Always (recorded (LeanPcs.Prover.levelsM Rpm.queryPermutation k level)) fun p ↦
+      Always (recorded (Spec.LeanPcs.Prover.levelsM Rpm.queryPermutation k level)) fun p ↦
         (k = 0 ∧ p.1 = [level]) ∨ ShakeRun (commitQueries p.2) ((p.1.getD k #[]).getD 0 default)
   | 0, level => by
     show Always (recorded (pure [level] : Rpm.Comp _)) _
     rw [recorded_pure]
     exact Or.inl ⟨rfl, rfl⟩
   | k + 1, level => by
-    simp only [LeanPcs.Prover.levelsM]
+    simp only [Spec.LeanPcs.Prover.levelsM]
     rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp, bind_assoc]
     refine always_recorded_bind (always_recorded_mapM _ (fun _ b T ↦ ShakeRun T b)
       (fun _ _ _ _ h hb ↦ hb.mono h) (fun _ ↦ always_recorded_shake _) _) fun p hp ↦ ?_
@@ -128,9 +130,9 @@ theorem always_recorded_levelsM :
 
 /-- **A tree, recorded**: its root is a SHAKE256-320 result of its record. -/
 theorem always_recorded_buildTreeM (height : ℕ) (word : Word) :
-    Always (recorded (LeanPcs.Prover.buildTreeM Rpm.queryPermutation height word)) fun p ↦
+    Always (recorded (Spec.LeanPcs.Prover.buildTreeM Rpm.queryPermutation height word)) fun p ↦
       ShakeRun (commitQueries p.2) p.1.root := by
-  simp only [LeanPcs.Prover.buildTreeM]
+  simp only [Spec.LeanPcs.Prover.buildTreeM]
   rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp, bind_assoc]
   refine always_recorded_bind (always_recorded_mapM _ (fun _ b T ↦ ShakeRun T b)
     (fun _ _ _ _ h hb ↦ hb.mono h) (fun _ ↦ always_recorded_shake _) _) fun p hp ↦ ?_
@@ -140,14 +142,14 @@ theorem always_recorded_buildTreeM (height : ℕ) (word : Word) :
   refine always_pure ?_
   dsimp only
   rw [List.append_nil]
-  have hr : ∀ l : List (Array Digest320), (LeanPcs.Prover.Tree.root ⟨height, word, l.toArray⟩) =
+  have hr : ∀ l : List (Array Digest320), (Spec.LeanPcs.Prover.Tree.root ⟨height, word, l.toArray⟩) =
       (l.getD height #[]).getD 0 default := fun l ↦ by
-    simp [LeanPcs.Prover.Tree.root, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
+    simp [Spec.LeanPcs.Prover.Tree.root, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   rw [hr]
   exact shakeRun_top hp hq
 
 /-- **The out-of-domain point, recorded**: each coordinate's input is a Keccak-256 input of the record. -/
-theorem always_recorded_oodPointWith (shape : LeanPcs.Shape) (root : Digest320) :
+theorem always_recorded_oodPointWith (shape : Spec.LeanPcs.Shape) (root : Digest320) :
     Always (recorded (oodPointWith Rpm.queryPermutation shape root)) fun p ↦
       ∀ b < shape.n, KeccakRun (commitQueries p.2) (LeanPcs.oodInput shape.n root b) := by
   rw [LeanPcs.oodPointWith_eq]
@@ -165,10 +167,10 @@ theorem always_recorded_oodPointWith (shape : LeanPcs.Shape) (root : Digest320) 
     simpa using h.2 i hi (by rw [← h.1]; exact hi)
 
 /-- **An honest commitment, recorded**: its record holds its root and its out-of-domain point. -/
-theorem always_recorded_commit (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (recorded (LeanPcs.Prover.commit Rpm.queryPermutation shape words)) fun p ↦
+theorem always_recorded_commit (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+    Always (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words)) fun p ↦
       ∀ cm, p.1 = some cm → CommitKnown shape cm.commitment (commitQueries p.2) := by
-  unfold LeanPcs.Prover.commit
+  unfold Spec.LeanPcs.Prover.commit
   split
   · refine always_recorded_bind (always_recorded_buildTreeM _ _) fun p hp ↦ ?_
     refine always_recorded_bind (always_recorded_oodPointWith shape _) fun q hq ↦ ?_
@@ -183,7 +185,7 @@ theorem always_recorded_commit (shape : LeanPcs.Shape) (words : Vector K (2 ^ sh
     cases hcm
 
 /-- **An honest commitment in the model, recorded**: its log holds its root and its out-of-domain point. -/
-theorem always_honestCommitment (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem always_honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     Always (Security.Frame.honestCommitment shape words) fun p ↦
       ∀ c, p.1 = some c → CommitKnown shape c (commitQueries p.2) := by
   unfold Security.Frame.honestCommitment
@@ -231,7 +233,7 @@ theorem keccakAt_of_run {T : PermutationTranscript} (hcap : ¬ CapBad T) (hf : �
 
 /-- **The extractor reads the same words from a log as from a prefix holding the commitment's root and point**,
 unless the log's transcript has a bad step or a fresh answer in `stableBad` (or a changed answer). -/
-theorem pcsExtractor_prefix {shape : LeanPcs.Shape} {c : LeanPcs.Commitment} {log : Rpm.Log} {k : ℕ}
+theorem pcsExtractor_prefix {shape : Spec.LeanPcs.Shape} {c : Spec.LeanPcs.Commitment} {log : Rpm.Log} {k : ℕ}
     (hcap : ¬ CapBad (commitQueries log)) (hf : ¬ FreshBad stableBad (commitQueries log))
     (hk : CommitKnown shape c (commitQueries (log.take k))) :
     pcsExtractor shape c log = pcsExtractor shape c (log.take k) := by

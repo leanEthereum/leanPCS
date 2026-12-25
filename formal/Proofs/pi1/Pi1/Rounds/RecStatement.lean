@@ -34,7 +34,7 @@ theorem length_squares : ∀ (c : E) (n : ℕ), (squares c n).length = n
 /-- **`cantor_beta1()`**: `β_1` of the Cantor basis (`β_1² + β_1 = 1`, its low bit clear): `x^((2^64 − 1)/3)`, an
 element of order 3, or it plus one, the one whose low bit is clear. -/
 def cantorBeta1 : E :=
-  let g := epow gen ((2 ^ 64 - 1) / 3)
+  let g := epow KeccakVmProofs.UniStatement.gen ((2 ^ 64 - 1) / 3)
   if (g.limb 0).lane &&& 1 = 0 then g else g + 1
 
 end Pi1.Rounds

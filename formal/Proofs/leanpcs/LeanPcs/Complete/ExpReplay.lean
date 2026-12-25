@@ -15,9 +15,11 @@ any later edges, the value it returned before, and changes nothing (`replay`).
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Complete
 
-open LeanPcs.Semantics OracleComp OracleSpec Common
+open Spec.Keccak OracleComp OracleSpec LeanPcs.Common
 
 /-- **`F` keeps the answers of `E`**: every point `E` answers forward, `F` answers the same. -/
 def Ext (E F : PermutationEdges KeccakState) : Prop :=
@@ -48,11 +50,11 @@ theorem forward_step (x : KeccakState) (E : PermutationEdges KeccakState)
     Ext E r.2 ∧ forwardLookup r.2 x = some r.1 := by
   simp only [lazyRandomPermutationOracles, lazyRandomPermutation, StateT.run_mk] at hr
   split at hr
-  · rename_i y hl
+  next y hl =>
     simp only [support_pure, Set.mem_singleton_iff] at hr
     subst hr
     exact ⟨Ext.refl _, hl⟩
-  · rename_i hl
+  next hl =>
     simp only [support_map, Set.mem_image] at hr
     obtain ⟨y, -, rfl⟩ := hr
     exact ⟨ext_cons hl, by simp [forwardLookup]⟩
@@ -268,18 +270,18 @@ theorem fwdOnly_queryPermutation (x : KeccakState) :
 
 /-- Absorbing is forward only. -/
 theorem fwdOnly_absorbWith : ∀ (k : ℕ) (state : KeccakState) (data : List UInt8),
-    FwdOnly (LeanPcs.Protocol.KeccakHash.absorbWith queryPermutation k state data)
+    FwdOnly (Spec.Keccak.absorbWith queryPermutation k state data)
   | 0, state, data => by
-    simp only [LeanPcs.Protocol.KeccakHash.absorbWith, LeanPcs.Protocol.KeccakHash.absorbBlockWith]
+    simp only [Spec.Keccak.absorbWith, Spec.Keccak.absorbBlockWith]
     exact fwdOnly_queryPermutation _
   | k + 1, state, data => by
-    simp only [LeanPcs.Protocol.KeccakHash.absorbWith, LeanPcs.Protocol.KeccakHash.absorbBlockWith]
+    simp only [Spec.Keccak.absorbWith, Spec.Keccak.absorbBlockWith]
     exact fwdOnly_bind (fwdOnly_queryPermutation _) fun _ ↦ fwdOnly_absorbWith k _ _
 
 /-- The Keccak hash is forward only. -/
 theorem fwdOnly_keccak256With (data : List UInt8) :
-    FwdOnly (LeanPcs.Protocol.KeccakHash.keccak256With queryPermutation data) := by
-  unfold LeanPcs.Protocol.KeccakHash.keccak256With
+    FwdOnly (Spec.Keccak.keccak256With queryPermutation data) := by
+  unfold Spec.Keccak.keccak256With
   exact fwdOnly_bind (fwdOnly_absorbWith _ _ _) fun _ ↦ fwdOnly_pure _
 
 end LeanPcs.Complete

@@ -28,8 +28,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -43,7 +43,7 @@ def allLeaves (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n))
 def leafGame (env : Environment) : OracleComp LSpec (Bool × List Bytes) :=
   lazyOps.env env >>= fun choice ↦
     if ZkLayout.Valid choice.n choice.logInvRate then
-      lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
+      lazyOps.lift (Security.Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
         fun masks ↦ (fun b ↦ (b, allLeaves choice.n choice.logInvRate choice.data masks)) <$>
           (lazyCommit lazyOps (realPick choice.n choice.data) choice.logInvRate masks >>=
             commitTail choice (realPick choice.n choice.data))

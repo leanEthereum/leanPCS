@@ -19,7 +19,7 @@ coordinates read the `κ`-masks (`eKap ≠ 0`), `T`'s conditions hold.
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs Spec.LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W LeanPcs.Field
 
 variable {d : ℕ}
 

@@ -33,8 +33,8 @@ leanVM `9d50c92a3`'s `SHA3`: one step of that leanVM's cell sponge.
 
 namespace KeccakVm
 
-open Spec.Field
-open LeanPcs.Semantics
+open Spec.Field Spec.Keccak
+open Spec.LeanIsa
 open Lv42.Parameters (minLogMem maxLogMem maxLogBytecode)
 
 /-! ## Opcodes and instructions -/
@@ -95,7 +95,7 @@ def endLane : ℕ := 16
 
 /-- **One step of the cell sponge** (`primitives::hash::step`): XOR `END_BIT` into lane `16` and permute. -/
 def sha3Step (s : KeccakState) : KeccakState :=
-  keccakF1600 (s.setIfInBounds endLane (Keccak.lane s endLane ^^^ endBit))
+  keccakF1600 (s.setIfInBounds endLane (F1600.lane s endLane ^^^ endBit))
 
 /-- The lanes state cell `c` holds, `(lo, hi)`, `none` a literal zero (`hash_flock::CELL_LANES`): lanes `0..16` two
 to a cell, then lane `16` alone, then the capacity lanes `17..25`. -/
@@ -118,9 +118,9 @@ def stateOfCells (cells : Fin 13 → E) : KeccakState :=
 
 /-- The thirteen cells holding a state (`hash_flock::cells_of_state`): a missing high lane and the `y²` limb zero. -/
 def cellsOfState (s : KeccakState) (c : Fin 13) : E :=
-  E.ofLimbs (K.ofLane (Keccak.lane s (sha3CellLanes c).1))
+  E.ofLimbs (K.ofLane (F1600.lane s (sha3CellLanes c).1))
     (match (sha3CellLanes c).2 with
-     | some h => K.ofLane (Keccak.lane s h)
+     | some h => K.ofLane (F1600.lane s h)
      | none => 0) 0
 
 /-- A read cell is canonical (`execute.rs`, `NotCanonical`): its `y²` limb zero, and the lone lane-16 cell's `y`
@@ -177,7 +177,7 @@ def executeWith (read : K → Option E) (r : Lv42.Semantics.Regs K) : Instr → 
 /-- A program: `2^logSize` instructions, instruction `i` at address `g^i`. -/
 structure Program where
   logSize : ℕ
-  logSize_le : logSize ≤ maxLogBytecode
+  logSize_le : logSize ≤ Lv42.Parameters.maxLogBytecode
   code : Fin (2 ^ logSize) → Instr
 
 /-- The instruction at address `pc`. -/
@@ -215,7 +215,7 @@ structure Trace (prog : Program) where
 
 /-- The memory has between `2^16` and `2^32` words and holds the public input in words `0`, `1` (Lv42's). -/
 def HasPublicBoundary {prog : Program} (input : Lv42.Semantics.PublicInput) (t : Trace prog) : Prop :=
-  minLogMem ≤ t.κ ∧ t.κ ≤ maxLogMem ∧
+  Lv42.Parameters.minLogMem ≤ t.κ ∧ t.κ ≤ Lv42.Parameters.maxLogMem ∧
     t.image.read (addressOfIndex 0) = some input.word0 ∧ t.image.read (addressOfIndex 1) = some input.word1
 
 /-- **A valid execution** of `prog` on `input`: the memory holds the public input, and `t.steps` steps from `(1, 1)`

@@ -26,8 +26,9 @@ not of the layout.
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost cost_bind cost_pure blocks)
 open OracleComp OracleSpec
@@ -184,21 +185,21 @@ theorem prEvent_coordBytes_eq (t : Vector UInt8 24) :
 
 /-- The bytes of the digest of a state from byte `8` are `24`. -/
 theorem length_drop_digestBytes (v : KeccakState) :
-    ((KeccakHash.digestBytes (stateDigest v)).drop (32 - 24)).length = 24 := by
-  simp [KeccakHash.digestBytes, stateDigest, wordBytes_len]
+    ((Spec.Keccak.digestBytes (stateDigest v)).drop (32 - 24)).length = 24 := by
+  simp [Spec.Keccak.digestBytes, stateDigest, wordBytes_len]
 
 /-- The bytes of the digest of a state from byte `8`, as bytes of its lanes. -/
 theorem getD_drop_digestBytes (v : KeccakState) (q : Nat) (hq : q < 24) :
-    ((KeccakHash.digestBytes (stateDigest v)).drop (32 - 24)).getD q 0 =
+    ((Spec.Keccak.digestBytes (stateDigest v)).drop (32 - 24)).getD q 0 =
       (wordBytes (v[(8 + q) / 8]'(by omega))).getD ((8 + q) % 8) 0 := by
-  have hlist : ∀ i (hi : i < 4), [Keccak.lane v 0, Keccak.lane v 1, Keccak.lane v 2,
-      Keccak.lane v 3][i]'(by simpa using hi) = v[i] := by
+  have hlist : ∀ i (hi : i < 4), [F1600.lane v 0, F1600.lane v 1, F1600.lane v 2,
+      F1600.lane v 3][i]'(by simpa using hi) = v[i] := by
     intro i hi
     interval_cases i <;> simp [lane_eq_getElem]
-  have e : ((KeccakHash.digestBytes (stateDigest v)).drop (32 - 24)).getD q 0 =
-      (lanesBytes [Keccak.lane v 0, Keccak.lane v 1, Keccak.lane v 2,
-        Keccak.lane v 3]).getD (8 + q) 0 := by
-    simp [KeccakHash.digestBytes, stateDigest, lanesBytes, List.getD_eq_getElem?_getD]
+  have e : ((Spec.Keccak.digestBytes (stateDigest v)).drop (32 - 24)).getD q 0 =
+      (lanesBytes [F1600.lane v 0, F1600.lane v 1, F1600.lane v 2,
+        F1600.lane v 3]).getD (8 + q) 0 := by
+    simp [Spec.Keccak.digestBytes, stateDigest, lanesBytes, List.getD_eq_getElem?_getD]
   rw [e, getD_lanesBytes _ _ (by simp; omega), hlist _ (by omega)]
 
 /-- A byte of the digest of a state on bytes, as a byte of its lanes. -/
@@ -209,7 +210,7 @@ theorem getElem_digest_ofRpm (y : Common.KState320) (j : Nat) (hj : j < 40) :
 
 /-- **The bytes the coordinate is read from** are the `24` bytes of the digest from byte `8`. -/
 theorem drop_digestBytes_eq (y : Common.KState320) :
-    (KeccakHash.digestBytes (stateDigest (state320Equiv.symm y))).drop (32 - 24) =
+    (Spec.Keccak.digestBytes (stateDigest (state320Equiv.symm y))).drop (32 - 24) =
       (coordBytes y.1.1).toList := by
   refine List.ext_getElem ?_ fun q h1 h2 ↦ ?_
   · rw [length_drop_digestBytes, Vector.length_toList]

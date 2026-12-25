@@ -33,8 +33,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -136,8 +137,8 @@ theorem prEvent_not_settledG_le {ι : Type} (u : ι → KeccakState) (cap : Comm
 /-- **The bytes hashed for a challenge**: the chain's state, then a commitment's root halves and its answer, each
 scalar as eight zero bytes and its 24 bytes (`Chain.sampleWith` after `absorbAll`). -/
 def chalData (st : Bytes) (root : Digest320) (v : E) : Bytes :=
-  st ++ [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
-    (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v].flatMap
+  st ++ [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1,
+    (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2, v].flatMap
       fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x
 
 /-- **The challenge's input**: the block of `chalData` absorbed from the zero state. -/
@@ -147,7 +148,7 @@ def chalState (st : Bytes) (root : Digest320) (v : E) : Common.KState320 :=
 /-- The challenge's hashed data is `128` bytes long. -/
 theorem chalData_length {st : Bytes} (hst : st.length = 32) (root : Digest320) (v : E) :
     (chalData st root v).length = 128 := by
-  simp [chalData, hst, Spec.elementBytes, PcsUse.length_elementBytes]
+  simp [chalData, hst, Spec.elementBytes, LeanPcs.length_elementBytes]
 
 /-- `chalState` is the zero state absorbing the padded block of the challenge's data. -/
 theorem chalState_eq {st : Bytes} (root : Digest320) (v : E) :
@@ -178,14 +179,14 @@ theorem chalState_root {st : Bytes} (hst : st.length = 32) {r r' : Digest320} {v
   have h1 := List.append_cancel_left hd
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at h1
   have hl : ∀ x : E, (List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 32 := fun x ↦ by
-    simp [Spec.elementBytes, PcsUse.length_elementBytes]
+    simp [Spec.elementBytes, LeanPcs.length_elementBytes]
   obtain ⟨h2, h3⟩ := List.append_inj h1 (by rw [hl, hl])
   obtain ⟨h4, -⟩ := List.append_inj h3 (by rw [hl, hl])
   have e2 := congrArg Spec.elementOfBytes (List.append_cancel_left h2)
   have e4 := congrArg Spec.elementOfBytes (List.append_cancel_left h4)
   simp only [Spec.elementOfBytes, Spec.elementBytes, PcsUse.elementOfBytes_elementBytes] at e2 e4
-  have hr : Spec.Membership.rootHalves (LeanPcs.digestBytes r) =
-      Spec.Membership.rootHalves (LeanPcs.digestBytes r') := Prod.ext e2 e4
+  have hr : Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes r) =
+      Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes r') := Prod.ext e2 e4
   have hb := congrArg Spec.Membership.halvesRoot hr
   rw [Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _),
     Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)] at hb
@@ -347,7 +348,7 @@ theorem attempt_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c
   obtain ⟨hs, L, hLN, hL⟩ := h
   obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv.zk
   dsimp only at h2
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩
   rw [runS_lazyCommit_one hv hk, hk]
@@ -488,20 +489,20 @@ theorem commit_readyF_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
 /-- **The challenge after a root is one call of `π`** at its input, read as an out-of-domain coordinate. -/
 theorem sampleWith_chal {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
     {st : Bytes} (hst : st.length = 32) (root : Digest320) (v : E) :
-    ((⟨st, []⟩ : Spec.Membership.Chain).absorbAll [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
-        (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v]).sampleWith π =
-      (fun y ↦ (oodCoord y, (⟨KeccakHash.digestBytes (stateDigest y), []⟩ : Spec.Membership.Chain))) <$>
+    ((⟨st, []⟩ : Spec.Membership.Chain).absorbAll [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1,
+        (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2, v]).sampleWith π =
+      (fun y ↦ (oodCoord y, (⟨Spec.Keccak.digestBytes (stateDigest y), []⟩ : Spec.Membership.Chain))) <$>
         π (blockInput (chalData st root v)) := by
   have hin : ((⟨st, []⟩ : Spec.Membership.Chain).absorbAll
-      [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
-        (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v]) =
-      ⟨st, [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
-        (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v]⟩ := by
+      [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1,
+        (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2, v]) =
+      ⟨st, [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1,
+        (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2, v]⟩ := by
     simp [Spec.Membership.Chain.absorbAll, Spec.Membership.Chain.absorb]
   rw [hin, Spec.Membership.Chain.sampleWith]
   simp only
-  rw [show st ++ [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
-      (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v].flatMap
+  rw [show st ++ [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1,
+      (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2, v].flatMap
         (fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) = chalData st root v from rfl,
     keccak256With_short π _ (by rw [chalData_length hst]; omega)]
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def, oodCoord]
@@ -511,8 +512,8 @@ theorem sampleWith_chal {M : Type → Type} [Monad M] [LawfulMonad M] (π : Kecc
 theorem prEvent_chal_le {st : Bytes} (hst : st.length = 32) {s : RomSim} {c : RomCache} (root : Digest320) (v : E)
     (hr : ReadyF s c (chalFamily st root)) (B : E → Prop) :
     Pr{let w ← runS (((⟨st, []⟩ : Spec.Membership.Chain).absorbAll
-        [(Spec.Membership.rootHalves (LeanPcs.digestBytes root)).1,
-          (Spec.Membership.rootHalves (LeanPcs.digestBytes root)).2, v]).sampleWith lazyOps.perm) s c}[B w.1.1.1] =
+        [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1,
+          (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2, v]).sampleWith lazyOps.perm) s c}[B w.1.1.1] =
       Pr{let y ← $ᵗ Common.KState320}[B (oodCoord (state320Equiv.symm y))] := by
   rw [sampleWith_chal _ hst, runS_map, runS_perm]
   obtain ⟨next, hdist, -⟩ := simStep_fresh (hr _ ⟨v, rfl⟩)
@@ -531,8 +532,9 @@ theorem commit_chal_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (oodCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m₁, m₂] >>= fun made ↦
         ((⟨st, []⟩ : Spec.Membership.Chain).absorbAll
-          [(Spec.Membership.rootHalves (LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).1,
-            (Spec.Membership.rootHalves (LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).2,
+          [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).1,
+            (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none
+              n)).commitment.root)).2,
             (made.getD (LazyCommitted.none n)).commitment.oodValue]).sampleWith lazyOps.perm) s c}[Bad w.1.1.1] ≤
       commitBoundF n (n - 4 + logInvRate) N + δ := by
   rw [runS_bind]

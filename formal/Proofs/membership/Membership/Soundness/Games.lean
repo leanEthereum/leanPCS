@@ -20,13 +20,15 @@ accepted: at most sixteen claims, each well-formed, so its calls are bounded (`C
 
 @[expose] public section
 
+open Security
+
 open OracleComp OracleSpec
 
 namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 
@@ -48,29 +50,29 @@ theorem always_mapM {α β : Type} (f : α → Rpm.Comp β) {P : β → Prop} (h
 
 /-- **Keccak-256 over the model's `π` makes one call a block.** -/
 theorem keccak_cost (d : Bytes) :
-    (KeccakHash.keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
-      (LeanPcs.VCalls.blocks d.length) := by
+    (Keccak.keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
+      (LeanPcs.Sound.Calls.blocks d.length) := by
   rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_keccak256With]
   exact PcsUse.keccak256With_cost d
 
-theorem blocks_mono {m n : ℕ} (h : m ≤ n) : LeanPcs.VCalls.blocks m ≤ LeanPcs.VCalls.blocks n := by
-  unfold LeanPcs.VCalls.blocks
+theorem blocks_mono {m n : ℕ} (h : m ≤ n) : LeanPcs.Sound.Calls.blocks m ≤ LeanPcs.Sound.Calls.blocks n := by
+  unfold LeanPcs.Sound.Calls.blocks
   have := Nat.div_le_div_right (c := 136) h
   omega
 
 /-- Keccak-256 of at most `n` bytes costs at most `blocks n` permutation calls. -/
 theorem keccak_cost_le (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
-    (KeccakHash.keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
-      (LeanPcs.VCalls.blocks n) :=
+    (Keccak.keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
+      (LeanPcs.Sound.Calls.blocks n) :=
   cost_mono (keccak_cost d) (blocks_mono h)
 
 /-- `K320` of `x`: two blocks counts of `x` and one byte. -/
 theorem k320_cost (x : Bytes) {n : ℕ} (h : x.length + 1 ≤ n) :
     (Spec.Frame.k320With Rpm.queryPermutation x).QueryCostAtMost Rpm.permutationCallCost
-      (LeanPcs.VCalls.blocks n + LeanPcs.VCalls.blocks n) := by
+      (LeanPcs.Sound.Calls.blocks n + LeanPcs.Sound.Calls.blocks n) := by
   unfold Spec.Frame.k320With Spec.keccak256With
   refine cost_bind (cost_map _ (keccak_cost_le _ (by simpa using h))) fun _ ↦ ?_
-  rw [← Nat.add_zero (LeanPcs.VCalls.blocks n)]
+  rw [← Nat.add_zero (LeanPcs.Sound.Calls.blocks n)]
   exact cost_bind (cost_map _ (keccak_cost_le _ (by simpa using h))) fun _ ↦ cost_pure _ 0
 
 /-- `K320`'s value has 40 bytes. -/
@@ -117,17 +119,17 @@ theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl 
 /-! ## The traced experiment's parts -/
 
 /-- The setup, its calls not recorded. -/
-def setupC : Rpm.Comp (Option LeanPcs.Commitment) :=
-  (·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation indexShape (indexWords ())
+def setupC : Rpm.Comp (Option Spec.LeanPcs.Commitment) :=
+  (·.map (·.commitment)) <$> Spec.LeanPcs.Prover.commit Rpm.queryPermutation indexShape (indexWords ())
 
 /-- The adversary, given the setup's commitment (none: the default frame). -/
-def adv (adversary : Security.Membership.Adversary) : Option LeanPcs.Commitment → Rpm.Comp Security.Frame.Attempt
+def adv (adversary : Security.Membership.Adversary) : Option Spec.LeanPcs.Commitment → Rpm.Comp Security.Frame.Attempt
   | some index => adversary index
   | none => pure default
 
 /-- The frame check after the setup's and the adversary's records, with the check `check`. -/
-def checkWith (check : LeanPcs.Commitment → Security.Frame.Attempt → Rpm.Comp (Option FrameReads))
-    (z : (Option LeanPcs.Commitment × Rpm.Log) × (Security.Frame.Attempt × Rpm.Log)) : Rpm.Comp TraceOutcome :=
+def checkWith (check : Spec.LeanPcs.Commitment → Security.Frame.Attempt → Rpm.Comp (Option FrameReads))
+    (z : (Option Spec.LeanPcs.Commitment × Rpm.Log) × (Security.Frame.Attempt × Rpm.Log)) : Rpm.Comp TraceOutcome :=
   match z.1.1 with
   | none => pure ⟨default, z.1.2 ++ z.2.2, none, none⟩
   | some index => (fun reads ↦ ⟨z.2.1, z.1.2 ++ z.2.2, some index, reads⟩) <$> check index z.2.1
@@ -156,7 +158,7 @@ def capped (attempt : Security.Frame.Attempt) : Bool :=
     (attempt.openings.map Prod.fst).all Spec.Frame.wellFormed
 
 /-- The frame check, only for a frame that could be accepted. -/
-def acceptsC (index : LeanPcs.Commitment) (attempt : Security.Frame.Attempt) : Rpm.Comp (Option FrameReads) :=
+def acceptsC (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt) : Rpm.Comp (Option FrameReads) :=
   if capped attempt then acceptsT index attempt else pure none
 
 /-- **The capped experiment.** -/
@@ -164,7 +166,7 @@ def experimentC (adversary : Security.Membership.Adversary) : Rpm.Comp TraceOutc
   PcsUse.recordedSeq setupC (adv adversary) >>= checkWith acceptsC
 
 /-- An accepted frame could be accepted. -/
-theorem capped_of_verdict {index : LeanPcs.Commitment} {attempt : Security.Frame.Attempt}
+theorem capped_of_verdict {index : Spec.LeanPcs.Commitment} {attempt : Security.Frame.Attempt}
     {r : Option FrameReads} (h : verdict index attempt r = true) : capped attempt = true := by
   rcases r with _ | ⟨chals, returned, _ | ⟨verdicts, computed⟩⟩
   · cases h
@@ -180,7 +182,7 @@ theorem capped_of_verdict {index : LeanPcs.Commitment} {attempt : Security.Frame
     · cases h
 
 /-- A frame that could not be accepted is not. -/
-theorem verdict_of_not_capped {index : LeanPcs.Commitment} {attempt : Security.Frame.Attempt}
+theorem verdict_of_not_capped {index : Spec.LeanPcs.Commitment} {attempt : Security.Frame.Attempt}
     (h : capped attempt = false) (r : Option FrameReads) : verdict index attempt r = false := by
   by_contra hv
   rw [Bool.not_eq_false] at hv

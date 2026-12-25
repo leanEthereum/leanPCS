@@ -22,11 +22,13 @@ deployed one (`honestProof`):
 
 @[expose] public section
 
+open Security
+
 -- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose.Multi
 
-open LeanPcs Spec.Field LeanPcs.Semantics Spec.Membership
+open LeanPcs Spec.Field Spec.LeanIsa Spec.Membership
 open Security.Membership (MultiQuery MultiDistinguisher)
 
 /-- **`hybW1`'s prover in the model**, a refusal read as no proof. -/

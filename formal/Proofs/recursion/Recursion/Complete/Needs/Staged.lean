@@ -19,9 +19,11 @@ opening refused. **`expN`** runs in `ExceptT`, each stop thrown with its name, �
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open Security.Recursion
@@ -81,22 +83,22 @@ def after0 (d : Spec.Recursion.Deployment) (b : B0) : ExceptT NOut Rpm.Comp NOut
   let claim := (claimOf b.choice).bytes
   let w := wOf d b
   let seed ← (keccak256With Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim) : Rpm.Comp _)
-  let wCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
+  let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
     (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w))) (stopB d b .commit)
   let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed (readsOf d b))).run
     (stopB d b .commit)
-  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit)
+  let qCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit)
     (qWordsOf inst w r1.1.1 r1.1.2)) (stopB d b .commit)
   let r2 ← someOr ((tailQ Rpm.queryPermutation inst w claim (readsOf d b) r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
     (stopB d b .commit)
   let reduced ← someOr (inst.verifyWith Rpm.queryPermutation claim r2.2.data) (stopB d b .verify)
-  let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.setupShape
+  let sCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.setupShape
     (setupWords inst.circuit)) (stopB d b .commit)
-  let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation wCom (Membership.toPoint _ reduced.witness.1))
+  let pw ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation wCom (Membership.toPoint _ reduced.witness.1))
     (stopB d b .wProve)
-  let ps ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
+  let ps ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
     (stopB d b .sProve)
-  let pq ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation qCom (Membership.toPoint _ reduced.quotient.1))
+  let pq ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation qCom (Membership.toPoint _ reduced.quotient.1))
     (stopB d b .qProve)
   let pi2 : Spec.Pi2.Proof := ⟨r2.2.data, ((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]⟩
   let r ← (checkTWith Rpm.queryPermutation d b.setup (frameOf b.choice b.pi1 pi2) : Rpm.Comp _)
@@ -133,14 +135,14 @@ theorem proveWitnessWith_bind {β : Type} (inst : Instance) (claim reads : Bytes
     (k : Option Spec.Pi2.Proof → Rpm.Comp β) :
     proveWitnessWith Rpm.queryPermutation inst claim reads w >>= k = (do
       let seed ← keccak256With Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim)
-      match ← LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
+      match ← Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
           (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
       | none => k none
       | some wCom =>
         match ← ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed reads)).run with
         | none => k none
         | some ((alpha, gamma), c1) =>
-          match ← LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit)
+          match ← Spec.LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit)
               (qWordsOf inst w alpha gamma) with
           | none => k none
           | some qCom =>
@@ -150,19 +152,19 @@ theorem proveWitnessWith_bind {β : Type} (inst : Instance) (claim reads : Bytes
               match ← inst.verifyWith Rpm.queryPermutation claim c2.data with
               | none => k none
               | some reduced =>
-                match ← LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.setupShape
+                match ← Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.setupShape
                     (setupWords inst.circuit) with
                 | none => k none
                 | some sCom =>
-                  match ← LeanPcs.Prover.prove Rpm.queryPermutation wCom
+                  match ← Spec.LeanPcs.Prover.prove Rpm.queryPermutation wCom
                       (Membership.toPoint _ reduced.witness.1) with
                   | none => k none
                   | some pw =>
-                    match ← LeanPcs.Prover.prove Rpm.queryPermutation sCom
+                    match ← Spec.LeanPcs.Prover.prove Rpm.queryPermutation sCom
                         (Membership.toPoint _ reduced.setup.1) with
                     | none => k none
                     | some ps =>
-                      match ← LeanPcs.Prover.prove Rpm.queryPermutation qCom
+                      match ← Spec.LeanPcs.Prover.prove Rpm.queryPermutation qCom
                           (Membership.toPoint _ reduced.quotient.1) with
                       | none => k none
                       | some pq => k (some ⟨c2.data,

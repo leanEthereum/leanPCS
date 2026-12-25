@@ -1,15 +1,15 @@
 module
 
 public import Security.LeanPcs
-public import Spec.Schemes.LeanPcsProver
+public import Spec.LeanPcs.Prover
 public import LeanPcs.Zk.AlgInterface
 public import LeanPcs.Zk.Hybrids
 
 /-!
 # Masked layouts
 
-leanPCS's zero-knowledge statement (`Security/LeanPcs.lean`, `LeanPcs.ZeroKnowledge`) is about one
-layout, `LeanPcs.Zk.table`: data of `2^n` words in a table of `2^(n+2)` words whose other words are
+leanPCS's zero-knowledge statement (`Security/LeanPcs.lean`, `Security.LeanPcs.ZeroKnowledge`) is about one
+layout, `Spec.LeanPcs.Zk.table`: data of `2^n` words in a table of `2^(n+2)` words whose other words are
 uniform. Its proof (`LeanPcs.Zk`) reads that layout only through
 the facts `AlgFacts` and a few lemmas on the rows. This module states the same game for any
 **masked layout** (`ZkLayout`): the data of `dataLen n` words and a table of `2^(n+2)` uniform
@@ -21,18 +21,20 @@ point is then simulated from that value, given the facts of `Facts.lean`, by the
 * `ZkLayout`: the layout, its admitted shapes (`Valid`), the points that hide the data, the
   challenges for which the proof's algebra holds (`good`) and the probabilities that they fail.
 
-At `LeanPcs.Zk.table` the layout is the statement's (`Instance.lean`).
+At `Spec.LeanPcs.Zk.table` the layout is the statement's (`Instance.lean`).
 -/
 
 @[expose] public section
+
+open Spec.LeanPcs.Zk
 
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
+open LeanPcs.Protocol.Compile Spec.Verifier
 
 /-- **A masked layout.** For data of `dataLen n` words, at a rate exponent the layout admits (`Valid`,
 which implies leanPCS's `ZkValid`), the committed table of `2^(n+2)` words is `table data masks`,

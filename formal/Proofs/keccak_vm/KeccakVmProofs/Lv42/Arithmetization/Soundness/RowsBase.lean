@@ -24,7 +24,7 @@ public import KeccakVmProofs.Lv42.Arithmetization.Flat
 # The rows of a satisfying witness
 
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26`. Specification
-§7 (the six AIRs, `doc/leanvm/body/07-*`) and §6 (their bus interactions): the per-row soundness
+§7 (the six AIRs) and §6 (their bus interactions): the per-row soundness
 of the six opcode tables, from the tables of `Arithmetization.Tables` and their Clean soundness
 theorems; the bus is `KeccakArith.SBus`'s.
 

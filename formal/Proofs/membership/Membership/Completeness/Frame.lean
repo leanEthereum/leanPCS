@@ -24,7 +24,7 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership
 
 /-! ## The frame's bytes -/
 
@@ -72,26 +72,26 @@ theorem frame_parse {rc : Frame.ResolvedClaim} {S tr : Bytes} (hk : rc.key.lengt
 /-! ## The openings -/
 
 /-- **The honest opening is accepted** on the bytes of the honest claim. -/
-theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : LeanPcs.Shape.Valid ⟨n, Frame.logInvRate⟩)
-    {words : Vector K (2 ^ n)} {c : LeanPcs.Prover.Committed ⟨n, Frame.logInvRate⟩}
-    (hc : LeanPcs.Prover.commit (M := Id) g ⟨n, Frame.logInvRate⟩ words = some c)
+theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Spec.LeanPcs.Shape.Valid ⟨n, Frame.logInvRate⟩)
+    {words : Vector K (2 ^ n)} {c : Spec.LeanPcs.Prover.Committed ⟨n, Frame.logInvRate⟩}
+    (hc : Spec.LeanPcs.Prover.commit (M := Id) g ⟨n, Frame.logInvRate⟩ words = some c)
     (point : List E) (hlen : point.length = n) (value : E)
-    (hval : LeanPcs.Protocol.Verifier.multilinearEval (words.toList.map ofK) point = value)
-    {op : Bytes} (hp : LeanPcs.Prover.prove (M := Id) g c (toPoint n point) = some op) :
-    Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate (Claim.bytes ⟨point, value⟩ c.commitment)
+    (hval : Spec.Verifier.multilinearEval (words.toList.map ofK) point = value)
+    {op : Bytes} (hp : Spec.LeanPcs.Prover.prove (M := Id) g c (toPoint n point) = some op) :
+    Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate (Claim.bytes ⟨point, value⟩ c.commitment)
         op) = true := by
   subst hlen
   have hw := commit_words_id g hc
   obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove g hv words hc (toPoint point.length point) hp
   have hcl : c.claimAt (toPoint point.length point) = ⟨⟨point.toArray, by simp⟩, value⟩ := by
-    unfold LeanPcs.Prover.Committed.claimAt
+    unfold Spec.LeanPcs.Prover.Committed.claimAt
     rw [hw, toPoint_eq, ← hval]
     rfl
   rw [hcl] at hf
-  unfold Claim.bytes LeanPcs.verifyBytesWith
+  unfold Claim.bytes Spec.LeanPcs.verifyBytesWith
   rw [PcsUse.decodeClaim_claimBytes hv]
-  simp only [LeanPcs.verifyWith]
-  show (LeanPcs.verifyFoldsWith (M := Id) g ⟨point.length, Frame.logInvRate⟩ c.commitment
+  simp only [Spec.LeanPcs.verifyWith]
+  show (Spec.LeanPcs.verifyFoldsWith (M := Id) g ⟨point.length, Frame.logInvRate⟩ c.commitment
     ⟨⟨point.toArray, by simp⟩, value⟩ op).isSome = true
   rw [hf]
   rfl

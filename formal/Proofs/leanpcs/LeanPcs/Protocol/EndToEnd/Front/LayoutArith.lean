@@ -1,10 +1,8 @@
 /-
   LeanPcs.Protocol.EndToEnd.Front.LayoutArith
 
-  The verifier's multilinear helpers are the multilinear algebra of the oracle protocol:
-  `multilinear_eval` is the multilinear extension, `eq_eval` against a cube point is the Lagrange
-  basis, `selector_point` is the cube point of an index, and a column claim placed on the stack
-  means the stack's extension at the placed point.
+  The verifier's `selector_point` is the cube point of an index, and the cube point's coordinates
+  are the index's bits.
 -/
 
 module
@@ -15,25 +13,18 @@ import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
 /-!
-# The verifier's arithmetic as multilinear algebra
+# The verifier's selector point is a cube point
 
-The verifier program (`LeanPcs.Protocol.Verifier`, `crates/verifier/src/multilinear.rs`)
-computes with lists of `E`; the oracle
-protocol computes with CompPoly's tables `CMlPolynomialEval` and their extension `evalMle`. This
-module proves the two agree where the verifier calls them:
-
-* `multilinearEval_eq_evalMle`: `multilinear_eval(mle, point)` is `evalMle` of the table at the
-  point, the first coordinate the lowest bit (both fold adjacent entries first);
-* `eqEval_boolPoint`: `eq_eval(point, x)` at the cube point of index `x` is the Lagrange basis of
-  `point` at `x` (characteristic two: `1 + z = 1 - z`);
-* `selectorPoint_eq_boolPoint`: `selector_point(n, len)` is the cube point of `n`;
-* `stackClaim_holds_eqEval_iff`: the stack claim `(eq_eval(point, ·), v)` holds of a stack exactly
-  when the stack's extension at `point` is `v`.
+* `eOfNat_zero`, `eOfNat_one`, `eOfNat_bit`: `eOfNat` of a bit is the bit as `0` or `1`;
+* `selectorPoint_eq_boolPoint`: `selector_point(n, len)` (`crates/verifier/src/multilinear.rs`) is
+  the cube point of `n` on `len` coordinates (`boolPoint`);
+* `length_boolPoint`, `getElem_boolPoint`: the cube point of `n` has `len` coordinates, coordinate
+  `i` bit `i` of `n`.
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Front
 
-open Spec.Field LeanPcs.Protocol.Verifier CompPoly CMlPolynomialEval
+open Spec.Field Spec.Verifier CompPoly CMlPolynomialEval
 
 @[expose] public section
 
@@ -69,12 +60,6 @@ theorem selectorPoint_eq_boolPoint (n len : ℕ) : selectorPoint n len = boolPoi
 theorem getElem_boolPoint (len n i : ℕ) (h : i < (boolPoint len n).length) :
     (boolPoint len n)[i] = if n.testBit i then 1 else 0 := by
   simp [boolPoint]
-
-/-! ## Multilinear evaluation -/
-
-/-! ## The equality kernel -/
-
-/-! ## Equality claims on the stack -/
 
 end
 end LeanPcs.Protocol.EndToEnd.Front

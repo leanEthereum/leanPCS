@@ -16,7 +16,7 @@ input port's word `4l + 2` (`blockWords_in`) and Keccak-f[1600] of the input's l
 
 namespace Pi1.Complete.Core.Trace.Copies
 
-open Spec.Field LeanPcs.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1.FlockBlock Spec.Pi1.Keccak
 
 /-! ## Writes -/
 
@@ -197,7 +197,7 @@ theorem preWords_in (input : Array UInt64) (l : ℕ) (hl : l < 25) :
   rw [size_write1] at h
   exact write1_hit (fun l ↦ portWord l roleC) (fun l ↦ input[l]!) (List.range lanes) _ l
     (List.mem_range.mpr hl) List.nodup_range (fun i _ e ↦ by simp only [portWord, roleC] at e; omega)
-    (by rw [h, Flock.Witness.words_eq']; simp only [portWord, roleC]; omega)
+    (by rw [h, Pi1.words_eq]; simp only [portWord, roleC]; omega)
 
 theorem bw_size (input : Array UInt64) : (bw input).size = words := by
   unfold bw
@@ -230,7 +230,7 @@ theorem blockWords_out (v : KeccakState) (l : ℕ) (hl : l < 25) :
     List.nodup_range (fun i hi e ↦ by
       rw [stateWord_nat, stateWord_nat] at e; simp at e; omega)
     (fun i hi ↦ by rw [stateWord_nat]; simp only [tWord, lanes] at hi ⊢; have := List.mem_range.mp hi; simp; omega)
-    (by rw [stateWord_nat, hsz, Flock.Witness.words_eq']; simp; omega), roundSteps_snd]
+    (by rw [stateWord_nat, hsz, Pi1.words_eq]; simp; omega), roundSteps_snd]
 
 end Pi1.Complete.Core.Trace.Copies
 

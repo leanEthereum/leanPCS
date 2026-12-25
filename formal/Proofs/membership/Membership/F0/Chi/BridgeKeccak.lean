@@ -68,10 +68,10 @@ def thetaA (a d : Array Src) : BuildM (Array Src) :=
 /-- ρ and π, the forward assignment. -/
 def rhoPiB (a : WireState) : BuildM WireState :=
   forIn [:25] (Array.replicate 1600 Src.zero) fun i b =>
-    have r := Spec.Field.keccakRho.getD i 0
+    have r := Spec.Keccak.keccakRho.getD i 0
     do
     let b ← forIn [:64] b fun z b =>
-      have b := Array.set! b (64 * Spec.Field.keccakPi i + (z + r) % 64) (a.at i z)
+      have b := Array.set! b (64 * Spec.Keccak.keccakPi i + (z + r) % 64) (a.at i z)
       pure (ForInStep.yield b)
     pure (ForInStep.yield b)
 
@@ -235,7 +235,7 @@ theorem sim_theta (a : WireState) (ha : a.size = 1600) :
 /-- The forward assignment as one fold over the writes. -/
 def rhoPiWrites (a : WireState) : List (ℕ × Spec.Membership.Src) :=
   (List.range 25).flatMap fun i => (List.range 64).map fun z =>
-    (64 * Spec.Field.keccakPi i + (z + Spec.Field.keccakRho.getD i 0) % 64, a.at i z)
+    (64 * Spec.Keccak.keccakPi i + (z + Spec.Keccak.keccakRho.getD i 0) % 64, a.at i z)
 
 theorem foldl_flatMap' {α β γ : Type} (f : α → List β) (g : γ → β → γ) :
     ∀ (l : List α) (init : γ),
@@ -294,9 +294,9 @@ theorem rhoPiWrites_nodup (a : WireState) : ((rhoPiWrites a).map Prod.fst).Nodup
     simp only [List.mem_map, List.mem_range, Function.comp] at hk hk'
     obtain ⟨z, hz, rfl⟩ := hk
     obtain ⟨z', hz', he⟩ := hk'
-    have h1 : Spec.Field.keccakPi i = Spec.Field.keccakPi j := by
-      have := Nat.mod_lt (z + Spec.Field.keccakRho.getD i 0) (by norm_num : 0 < 64)
-      have := Nat.mod_lt (z' + Spec.Field.keccakRho.getD j 0) (by norm_num : 0 < 64)
+    have h1 : Spec.Keccak.keccakPi i = Spec.Keccak.keccakPi j := by
+      have := Nat.mod_lt (z + Spec.Keccak.keccakRho.getD i 0) (by norm_num : 0 < 64)
+      have := Nat.mod_lt (z' + Spec.Keccak.keccakRho.getD j 0) (by norm_num : 0 < 64)
       omega
     apply hij
     rw [← Base.Keccak.piInv_keccakPi i hi, ← Base.Keccak.piInv_keccakPi j hj, h1]

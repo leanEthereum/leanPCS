@@ -18,7 +18,7 @@ fit (`heapTotal_le`); then unused blocks covering the rest of `[base, 2·base)` 
 namespace Pi1.Complete.Core.Rel.Heap
 
 open Finset
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-- The used blocks' kinds and sizes before sorting. -/
 def usedOf (logMemory logBytecode : Nat) (heights : List Nat) : List (Leaves × Nat) :=

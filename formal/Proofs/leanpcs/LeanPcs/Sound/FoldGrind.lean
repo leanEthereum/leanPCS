@@ -1,18 +1,19 @@
 module
 
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 public import LeanPcs.Protocol.Whir.Sound.Spec
 
 /-!
 # The fold rounds of leanPCS, specified
 
-A level's fold rounds in leanPCS (`LeanPcs.foldRounds`) are WHIR's, a proof of work before each
+A level's fold rounds in leanPCS (`Spec.LeanPcs.foldRounds`) are WHIR's, a proof of work before each
 challenge `α`. Their doom is WHIR's (`LeanPcs.Protocol.Whir.Sound.RoundInv`, Annex B's
 `thm:rbr`), with two differences in the count of a round's bad challenges:
 
 * **no factor for the lanes.** A round folds an interleaved code, and the exceptional challenges
   of its exact line agreement are those of one pair of words of a code over an extension field:
-  `eFoldI P mca = (2 L + mca)/|E|` (`RoundBoundsI`), where WHIR's `eFold` pays `2^(ℓ−1) mca`;
+  `eFoldI P mca = (2 L + mca)/|E|` (`RoundBoundsI`), where a fold lane by lane pays
+  `2^(ℓ−1) mca`;
 * **the grind.** The round's escape is held to `εmax` after its proof of work of `bits` bits,
   `2^-bits · eFoldI ≤ εmax`.
 
@@ -23,8 +24,8 @@ challenge `α`. Their doom is WHIR's (`LeanPcs.Protocol.Whir.Sound.RoundInv`, An
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound VerifierProgram Finset
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Sound Spec.Verifier.Compile.VerifierProgram Finset
 
 /-! ## The program -/
 

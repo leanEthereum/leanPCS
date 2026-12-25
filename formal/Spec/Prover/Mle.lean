@@ -12,9 +12,9 @@ constant first, and the round of a sumcheck on a product of two tables.
 
 @[expose] public section
 
-namespace LeanPcs.WhirProver
+namespace Spec.Prover
 
-open Spec.Field LeanPcs.Protocol.Verifier
+open Spec.Field Spec.Verifier
 
 /-- `eqKernel point` on an array: the `2^|point|` equality weights, the first coordinate the
 lowest bit. -/
@@ -72,6 +72,6 @@ def prodRound (st : Array E × Array E) : List E :=
 def prodFold (st : Array E × Array E) (r : E) : Array E × Array E :=
   (foldPairsA r st.1, foldPairsA r st.2)
 
-end LeanPcs.WhirProver
+end Spec.Prover
 
 end

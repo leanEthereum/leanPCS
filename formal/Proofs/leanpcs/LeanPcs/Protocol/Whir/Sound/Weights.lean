@@ -37,8 +37,8 @@ Annex B of leanVM's specification,
 encoding `enc κ R` of a message on `κ` variables (`κ` the variables left after the level's
 folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). Its rounds, and the list
 it starts on, are analysed at the degree `d = 2^κ − 1` and the one threshold `A`: a plain fold
-keeps a tuple's agreement set exactly outside few challenges (`exists_pair_of_lineExact`), so no
-round loses a column.
+keeps a tuple's agreement set exactly outside few challenges
+(`exists_pair_of_lineExact_interleaved`), so no round loses a column.
 
 * `LevelCode`: `κ`, `R`, `ℓ`, `A`, with `κ + R ≤ 64`; `dom`, `n`, `deg`, `listMax`.
 * Lane oracles are indexed by integers, `O : ℕ → Fin n → E` (lane `j` of column `v`), read on `m`
@@ -47,7 +47,7 @@ round loses a column.
 
 section
 
-open Spec.Field LeanPcs.Protocol.Whir Finset
+open Spec.Field LeanPcs.Protocol.Whir Finset LeanPcs.Field
 
 /-- **The code of a level**: message variables `κ` after its folds, log inverse rate `R`, folds
 `ℓ`, threshold `A` of its rounds. -/
@@ -106,8 +106,7 @@ end
 
 The deployed verifier (`LeanPcs.Protocol.Verifier`, transcribing `verify_whir`,
 `crates/verifier/src/whir.rs`) evaluates
-three kinds of weights at the terminal point and computes one kind of value from opened rows.
-What the round-by-round analysis needs of each:
+three kinds of weights at the terminal point. What the round-by-round analysis needs of each:
 
 * **products of affine factors** are multiaffine (`isMultiaffine_prod`);
 * `eqEval z` (the out-of-domain claim's weight) is multiaffine (`isMultiaffine_eqEval`), and its
@@ -119,19 +118,16 @@ What the round-by-round analysis needs of each:
   multiaffine (`isMultiaffine_inducedWeight`), and its inner product with a message is the batched
   codeword entries, `Σ_q w_q Enc(G)[x_q]` (`sum_inducedWeight_mul`);
 * the opening weight read at the rotated point, `w(p[ℓ₀:] ++ p[:ℓ₀])`, is multiaffine when `w` is
-  the multilinear extension of its cube values (`IsMultilinearFn`, `isMultiaffine_rotL`);
-* `dot(row, eq_kernel(folds))`, the lane fold of an opened row, is the row folded
-  by `foldsN` (`dot_eqKernel`).
+  the multilinear extension of its cube values (`IsMultilinearFn`, `isMultiaffine_rotL`).
 
-`joinMsg` regroups a message split into lanes and message bits into one message on the full
-cube, `sum_joinMsg` relating the two inner products: the level interface, where the next
+`joinMsg` (`Sound/Lanes.lean`) regroups a message split into lanes and message bits into one
+message on the full cube, `sum_joinMsg` relating the two inner products: the level interface, where the next
 oracle's lanes are the first variables of the current level's message.
 -/
 
 section
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
-  LeanPcs.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
+open Spec.Field Spec.Verifier LeanPcs.Field LeanPcs.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
 
 /-! ### Products of affine factors -/
 
@@ -265,10 +261,10 @@ theorem foldl_add_sum_map {γ : Type*} (f : γ → E) : ∀ (L : List γ) (a : E
 `n` coordinates. -/
 theorem inducedWeight_eq_sum (n : ℕ) (qs : List ℕ) (ws l : List E) (hl : l.length = n)
     (hw : ws.length = qs.length) :
-    Verifier.inducedWeight n qs ws l =
+    inducedWeight n qs ws l =
       ((ws.zip qs).map fun wq ↦ wq.1 * ∏ i : Fin n, colFactor wq.2 i (l.getD i 0)).sum := by
   have _ := hw
-  simp only [Verifier.inducedWeight]
+  simp only [inducedWeight]
   rw [foldl_add_sum_map, zero_add]
   refine congrArg List.sum (List.map_congr_left fun wq _ ↦ ?_)
   rw [subspaceAt_eq, List.range_eq_range', foldl_colFactor _ l 0 (n + 1) _ (by omega), hl,
@@ -287,7 +283,7 @@ theorem isMultiaffine_listSum {n : ℕ} {α : Type*} (xs : List α) (c : α → 
 
 /-- The verifier's induced weight is multiaffine on `n` coordinates. -/
 theorem isMultiaffine_inducedWeight (n : ℕ) (qs : List ℕ) (ws : List E)
-    (hw : ws.length = qs.length) : IsMultiaffine n (Verifier.inducedWeight n qs ws) := by
+    (hw : ws.length = qs.length) : IsMultiaffine n (inducedWeight n qs ws) := by
   have h := isMultiaffine_listSum (n := n) (ws.zip qs) (fun wq ↦ wq.1)
     (fun wq l ↦ ∏ i : Fin n, colFactor wq.2 i (l.getD i 0))
     fun wq ↦ isMultiaffine_prod n _ fun i X ↦ by simp only [colFactor]; ring
@@ -331,7 +327,7 @@ weight with a message is the batched codeword entries `Σ_q w_q Enc(G)[x_q]`, fo
 domain. -/
 theorem sum_inducedWeight_mul {n : ℕ} (R : ℕ) (hn : n ≤ 64) (qs : List ℕ) (ws : List E)
     (hw : ws.length = qs.length) (hq : ∀ q ∈ qs, q < 2 ^ (n + R)) (G : (Fin n → Bool) → E) :
-    ∑ p, Verifier.inducedWeight n qs ws (bitsL p) * G p =
+    ∑ p, inducedWeight n qs ws (bitsL p) * G p =
       ((ws.zip qs).map fun wq ↦ wq.1 * encAt n R G wq.2).sum := by
   simp_rw [inducedWeight_eq_sum n qs ws _ (length_bitsL _) hw, prod_colFactor_bitsL]
   rw [sum_listSum_mul (ws.zip qs) (fun wq ↦ wq.1) (fun wq p ↦ ofK (colWeight (K.ofBits wq.2) p))]

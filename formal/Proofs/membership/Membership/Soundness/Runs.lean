@@ -14,35 +14,37 @@ runs over the model's `π` (`PcsUse.Sponge`): the challenges' five Keccak-256 ca
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always mem_commitQueries_append_left mem_commitQueries_append_right)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 
 /-! ## Keccak-256 runs -/
 
 /-- **The five calls as runs of the transcript**, their answers and the challenges they give. -/
-def BodyRuns (T : PermutationTranscript) (lab : Bytes) (ws ts xs : List E) (c : Chals) : Prop :=
+def BodyRuns (T : LeanPcs.PermutationTranscript) (lab : Bytes) (ws ts xs : List E) (c : Chals) : Prop :=
   ∃ d0 dα ds dt dr, KRun T lab d0 ∧ KRun T (stateOf d0 ++ pend ws) dα ∧ KRun T (stateOf dα ++ pend ts) ds ∧
     KRun T (stateOf ds ++ pend xs) dt ∧ KRun T (stateOf dt) dr ∧ c = (chalOf dα, chalOf ds, chalOf dt, chalOf dr)
 
-theorem BodyRuns.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {lab : Bytes} {ws ts xs : List E}
+theorem BodyRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {lab : Bytes} {ws ts xs : List E}
     {c : Chals} (hr : BodyRuns T lab ws ts xs c) : BodyRuns T' lab ws ts xs c :=
   let ⟨d0, dα, ds, dt, dr, h0, hα, hs, ht, hr', hc⟩ := hr
   ⟨d0, dα, ds, dt, dr, h0.mono h, hα.mono h, hs.mono h, ht.mono h, hr'.mono h, hc⟩
 
 /-- **The challenges a PIOP input gives, as runs of the transcript.** -/
-def ChalRuns (T : PermutationTranscript) (index : LeanPcs.Commitment) (input : Bytes) (c : Chals) : Prop :=
+def ChalRuns (T : LeanPcs.PermutationTranscript) (index : Spec.LeanPcs.Commitment) (input : Bytes) (c : Chals) : Prop :=
   ∃ st w0 w1 wOod t0 t1 tOod x c' sum nU nV,
     parseInput input = (st, [w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV]) ∧
     BodyRuns T (label index st) [w0, w1, wOod] [t0, t1, tOod] [x, c', sum, nU, nV] c
 
-theorem ChalRuns.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {index : LeanPcs.Commitment}
+theorem ChalRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {index : Spec.LeanPcs.Commitment}
     {input : Bytes} {c : Chals} (hr : ChalRuns T index input c) : ChalRuns T' index input c :=
   let ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, hp, hb⟩ := hr
   ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, hp, hb.mono h⟩
@@ -73,7 +75,7 @@ theorem always_recorded_chalsBody (lab : Bytes) (ws ts xs : List E) :
     rfl
 
 /-- **The challenges computed in a game are runs of its transcript.** -/
-theorem always_recorded_chalsWith (index : LeanPcs.Commitment) (input : Bytes) :
+theorem always_recorded_chalsWith (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     Always (recorded (chalsWith Rpm.queryPermutation index input)) fun p ↦
       ∀ c, p.1 = some c → ChalRuns (LeanPcs.commitQueries p.2) index input c := by
   rcases chalsWith_cases Rpm.queryPermutation index input with h | ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV,
@@ -89,7 +91,7 @@ theorem always_recorded_chalsWith (index : LeanPcs.Commitment) (input : Bytes) :
 
 /-- **What the frame check read, as runs of the transcript `Tv`**: the challenges, the PIOP's `pcs_statement` of its
 claims, and that of the openings' claims. -/
-def ReadsRuns (Tv : PermutationTranscript) (index : LeanPcs.Commitment) (attempt : Security.Frame.Attempt)
+def ReadsRuns (Tv : LeanPcs.PermutationTranscript) (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt)
     (reads : FrameReads) : Prop :=
   ∃ input, Spec.Frame.piopInput attempt.data = some input ∧ ChalRuns Tv index input reads.chals ∧
     (∀ claims, claimBytesOf index input reads.chals = some claims → PcsUse.StatementRun Tv claims reads.returned) ∧
@@ -97,7 +99,7 @@ def ReadsRuns (Tv : PermutationTranscript) (index : LeanPcs.Commitment) (attempt
       PcsUse.StatementRun Tv (attempt.openings.map Prod.fst) computed)
 
 /-- **The frame check computed in a game reads runs of its transcript.** -/
-theorem always_recorded_acceptsT (index : LeanPcs.Commitment) (attempt : Security.Frame.Attempt) :
+theorem always_recorded_acceptsT (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt) :
     Always (recorded (acceptsT index attempt)) fun p ↦
       ∀ reads, p.1 = some reads → ReadsRuns (LeanPcs.commitQueries p.2) index attempt reads := by
   unfold acceptsT
@@ -145,7 +147,7 @@ theorem always_recorded_acceptsT (index : LeanPcs.Commitment) (attempt : Securit
 
 /-- **The frame check's runs, for every traced outcome**: where the setup committed and the check read, it read runs
 of the transcript `Tv`. -/
-def VerifierRuns (Tv : PermutationTranscript) (o : TraceOutcome) : Prop :=
+def VerifierRuns (Tv : LeanPcs.PermutationTranscript) (o : TraceOutcome) : Prop :=
   ∀ index reads, o.index = some index → o.reads = some reads → ReadsRuns Tv index o.attempt reads
 
 /-- **The capped experiment, recorded**: its log is the traced outcome's log, then the verifier's, whose

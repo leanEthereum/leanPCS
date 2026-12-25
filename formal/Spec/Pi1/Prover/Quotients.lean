@@ -24,7 +24,7 @@ public import Spec.Pi1.Prover.Heap
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field LeanPcs.Semantics Spec.KeccakVm
+open Spec.Field Spec.LeanIsa Spec.KeccakVm
 
 /-! ## Polynomials on cosets -/
 
@@ -333,7 +333,7 @@ def C2Data.layout (shape : Shape) (c2 : C2Data) : StackLayout :=
   StackLayout.new (c2Columns shape.heap.h c2.constraintChunks c2.leafChunks)
 
 /-- **`C2`'s commitment's shape**. -/
-def c2Shape (shape : Shape) (c2 : C2Data) : LeanPcs.Shape := ⟨(c2.layout shape).vars, Frame.logInvRate⟩
+def c2Shape (shape : Shape) (c2 : C2Data) : Spec.LeanPcs.Shape := ⟨(c2.layout shape).vars, Frame.logInvRate⟩
 
 /-- **`Quotient::chunk_novel(sizes, chunk)`**: chunk `chunk`'s coefficients (`X_(2^e + k) = w_e X_k`), cut at the
 quotient's end. -/

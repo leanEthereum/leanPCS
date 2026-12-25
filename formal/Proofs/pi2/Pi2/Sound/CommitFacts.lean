@@ -10,7 +10,7 @@ import PcsUse.Basic
 /-!
 # An honest commitment's transcript
 
-What the record of leanPCS's honest commitment (`LeanPcs.Prover.commit`) gives (`CommitFacts`):
+What the record of leanPCS's honest commitment (`Spec.LeanPcs.Prover.commit`) gives (`CommitFacts`):
 
 * **The commitment is read off the answers** of any clean transcript the record starts
   (`honestCommitOf (answersOf T) = some c`): every hash it computes is a sponge run of the record
@@ -26,10 +26,12 @@ What the record of leanPCS's honest commitment (`LeanPcs.Prover.commit`) gives (
 
 @[expose] public section
 
+open Security
+
 namespace Pi2.Sound
 
-open Spec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier
-open LeanPcs.Protocol.Compile (Word)
+open Spec LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Field
+open Spec.Prover (Word)
 open PcsUse (leafBytes Always RunIn FwdIn SpSt CapBad FreshBad answersOf)
 open Security.Frame (recorded)
 open LeanPcs (pcsKit)
@@ -57,10 +59,10 @@ theorem mapM_option_mono {α β : Type} {f g : α → Option β} (h : ∀ a b, f
 
 section Mono
 
-variable {A A' : Bytes → Option LeanPcs.Digest320} (hA : ∀ x v, A x = some v → A' x = some v)
+variable {A A' : Bytes → Option Spec.LeanPcs.Digest320} (hA : ∀ x v, A x = some v → A' x = some v)
 include hA
 
-theorem levelsOf_mono : ∀ (k : ℕ) (level : Array LeanPcs.Digest320) (ls : List (Array LeanPcs.Digest320)),
+theorem levelsOf_mono : ∀ (k : ℕ) (level : Array Spec.LeanPcs.Digest320) (ls : List (Array Spec.LeanPcs.Digest320)),
     levelsOf A k level = some ls → levelsOf A' k level = some ls
   | 0, _, _, h => h
   | k + 1, level, ls, h => by
@@ -68,20 +70,20 @@ theorem levelsOf_mono : ∀ (k : ℕ) (level : Array LeanPcs.Digest320) (ls : Li
     obtain ⟨ps, hps, rest, hrest, he⟩ := h
     exact ⟨ps, mapM_option_mono (fun _ _ ↦ hA _ _) hps, rest, levelsOf_mono k _ _ hrest, he⟩
 
-theorem rootOf_mono {h : ℕ} {word : Word} {r : LeanPcs.Digest320} (hr : rootOf A h word = some r) :
+theorem rootOf_mono {h : ℕ} {word : Word} {r : Spec.LeanPcs.Digest320} (hr : rootOf A h word = some r) :
     rootOf A' h word = some r := by
   simp only [rootOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at hr ⊢
   obtain ⟨ls, hls, lv, hlv, he⟩ := hr
   exact ⟨ls, mapM_option_mono (fun _ _ ↦ hA _ _) hls, lv, levelsOf_mono hA _ _ _ hlv, he⟩
 
-theorem oodPointOf_mono {shape : LeanPcs.Shape} {root : LeanPcs.Digest320} {z : List E}
+theorem oodPointOf_mono {shape : Spec.LeanPcs.Shape} {root : Spec.LeanPcs.Digest320} {z : List E}
     (hz : oodPointOf A shape root = some z) : oodPointOf A' shape root = some z := by
   refine mapM_option_mono (fun b e he ↦ ?_) hz
   obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp he
   exact Option.map_eq_some_iff.mpr ⟨d, hA _ _ hd, rfl⟩
 
 /-- **More answers give the same commitment.** -/
-theorem honestCommitOf_mono {shape : LeanPcs.Shape} {words : Vector K (2 ^ shape.n)} {c : LeanPcs.Commitment}
+theorem honestCommitOf_mono {shape : Spec.LeanPcs.Shape} {words : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Commitment}
     (h : honestCommitOf A shape words = some c) : honestCommitOf A' shape words = some c := by
   simp only [honestCommitOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h ⊢
   obtain ⟨⟨ht, w⟩, htr, r, hr, z, hz, he⟩ := h
@@ -92,49 +94,49 @@ end Mono
 /-! ## The commitment read off the answers -/
 
 /-- **`A` answers the runs of a transcript**: every message whose padding runs through it gets the run's digest. -/
-def Answers (A : Bytes → Option LeanPcs.Digest320) (T : PermutationTranscript) : Prop :=
-  ∀ x t, RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad x) t → A x = some (pcsKit.digest.symm t.1.1)
+def Answers (A : Bytes → Option Spec.LeanPcs.Digest320) (T : PermutationTranscript) : Prop :=
+  ∀ x t, RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad x) t → A x = some (LeanPcs.pcsKit.digest.symm t.1.1)
 
-theorem Answers.anti {A : Bytes → Option LeanPcs.Digest320} {T T' : PermutationTranscript}
+theorem Answers.anti {A : Bytes → Option Spec.LeanPcs.Digest320} {T T' : PermutationTranscript}
     (h : ∀ e ∈ T, e ∈ T') (hA : Answers A T') : Answers A T :=
   fun x t hr ↦ hA x t (hr.mono fun _ hp ↦ FwdIn.mono h hp)
 
 /-- A SHAKE256-320 hash, recorded, is answered. -/
 theorem always_recorded_shake_answers (x : Bytes) :
-    Always (recorded (LeanPcs.shake256_320With Rpm.queryPermutation x)) fun p ↦
+    Always (recorded (Spec.LeanPcs.shake256_320With Rpm.queryPermutation x)) fun p ↦
       ∀ A, Answers A (LeanPcs.commitQueries p.2) → A (x ++ [LeanPcs.shakeTag]) = some p.1 :=
   (PcsUse.always_recorded_shake256_320With x).mono fun _ ⟨t, ht, he⟩ _ hA ↦ by rw [he]; exact hA _ t ht
 
 /-- A Keccak-256 hash, recorded, is answered. -/
 theorem always_recorded_keccak_answers (x : Bytes) :
-    Always (recorded (KeccakHash.keccak256With Rpm.queryPermutation x)) fun p ↦
+    Always (recorded (Keccak.keccak256With Rpm.queryPermutation x)) fun p ↦
       ∀ A, Answers A (LeanPcs.commitQueries p.2) →
         ∃ d, A (x ++ [LeanPcs.keccakTag]) = some d ∧ LeanPcs.truncate256 d = p.1 :=
   (PcsUse.always_recorded_keccak256With x).mono fun _ ⟨t, ht, he⟩ _ hA ↦ ⟨_, hA _ t ht, he.symm⟩
 
 /-- The property of a list's hashes, as `PcsUse.always_recorded_mapM` asks. -/
-theorem answers_mono_prop {α β : Type} (g : (Bytes → Option LeanPcs.Digest320) → α → Option β) :
+theorem answers_mono_prop {α β : Type} (g : (Bytes → Option Spec.LeanPcs.Digest320) → α → Option β) :
     ∀ (a : α) (b : β) (T T' : PermutationTranscript), (∀ e ∈ T, e ∈ T') →
       (∀ A, Answers A T → g A a = some b) → ∀ A, Answers A T' → g A a = some b :=
   fun _ _ _ _ h hP A hA ↦ hP A (hA.anti h)
 
 /-- The levels of a tree, recorded, are the levels read off the answers. -/
 theorem always_recorded_levelsM_answers :
-    ∀ (k : ℕ) (level : Array LeanPcs.Digest320),
-      Always (recorded (LeanPcs.Prover.levelsM Rpm.queryPermutation k level)) fun p ↦
+    ∀ (k : ℕ) (level : Array Spec.LeanPcs.Digest320),
+      Always (recorded (Spec.LeanPcs.Prover.levelsM Rpm.queryPermutation k level)) fun p ↦
         ∀ A, Answers A (LeanPcs.commitQueries p.2) → levelsOf A k level = some p.1
   | 0, level => by
     show Always (recorded (pure [level] : Rpm.Comp _)) _
     rw [PcsUse.recorded_pure]
     exact fun _ _ ↦ rfl
   | k + 1, level => by
-    simp only [LeanPcs.Prover.levelsM]
+    simp only [Spec.LeanPcs.Prover.levelsM]
     rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp, bind_assoc]
     refine PcsUse.always_recorded_bind (PcsUse.always_recorded_mapM _
-      (fun j b T ↦ ∀ A, Answers A T → A (LeanPcs.digestBytes (level.getD (2 * j) default) ++
-        LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++ [LeanPcs.shakeTag]) = some b)
-      (answers_mono_prop fun A j ↦ A (LeanPcs.digestBytes (level.getD (2 * j) default) ++
-        LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++ [LeanPcs.shakeTag]))
+      (fun j b T ↦ ∀ A, Answers A T → A (Spec.LeanPcs.digestBytes (level.getD (2 * j) default) ++
+        Spec.LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++ [LeanPcs.shakeTag]) = some b)
+      (answers_mono_prop fun A j ↦ A (Spec.LeanPcs.digestBytes (level.getD (2 * j) default) ++
+        Spec.LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++ [LeanPcs.shakeTag]))
       (fun j ↦ always_recorded_shake_answers _) _) fun p hp ↦ ?_
     simp only [Function.comp_apply, pure_bind]
     refine PcsUse.always_recorded_bind (always_recorded_levelsM_answers k _) fun q hq ↦ ?_
@@ -143,8 +145,8 @@ theorem always_recorded_levelsM_answers :
     simp only [List.append_nil] at hA
     have hA1 := hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_left
     have hA2 := hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_right
-    have hps : (List.range (2 ^ k)).mapM (fun j ↦ A (LeanPcs.digestBytes (level.getD (2 * j) default) ++
-        LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++ [LeanPcs.shakeTag])) = some p.1 := by
+    have hps : (List.range (2 ^ k)).mapM (fun j ↦ A (Spec.LeanPcs.digestBytes (level.getD (2 * j) default) ++
+        Spec.LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++ [LeanPcs.shakeTag])) = some p.1 := by
       refine (mapM_option_some_iff _ _ _).mpr ?_
       rw [← Array.toList_range]
       exact hp.imp fun _ _ h ↦ h A hA1
@@ -153,9 +155,9 @@ theorem always_recorded_levelsM_answers :
 
 /-- **A tree, recorded**: its root is the root read off the answers. -/
 theorem always_recorded_buildTreeM_answers (height : ℕ) (word : Word) :
-    Always (recorded (LeanPcs.Prover.buildTreeM Rpm.queryPermutation height word)) fun p ↦
+    Always (recorded (Spec.LeanPcs.Prover.buildTreeM Rpm.queryPermutation height word)) fun p ↦
       ∀ A, Answers A (LeanPcs.commitQueries p.2) → rootOf A height word = some p.1.root := by
-  simp only [LeanPcs.Prover.buildTreeM]
+  simp only [Spec.LeanPcs.Prover.buildTreeM]
   rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp, bind_assoc]
   refine PcsUse.always_recorded_bind (PcsUse.always_recorded_mapM _
     (fun x b T ↦ ∀ A, Answers A T → A (leafBytes word x ++ [LeanPcs.shakeTag]) = some b)
@@ -176,8 +178,8 @@ theorem always_recorded_buildTreeM_answers (height : ℕ) (word : Word) :
   rfl
 
 /-- **The out-of-domain point, recorded**, is the point read off the answers. -/
-theorem always_recorded_oodPoint_answers (shape : LeanPcs.Shape) (root : LeanPcs.Digest320) :
-    Always (recorded (LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
+theorem always_recorded_oodPoint_answers (shape : Spec.LeanPcs.Shape) (root : Spec.LeanPcs.Digest320) :
+    Always (recorded (Spec.LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
       ∀ A, Answers A (LeanPcs.commitQueries p.2) → oodPointOf A shape root = some p.1 := by
   rw [LeanPcs.oodPointWith_eq]
   refine (PcsUse.always_recorded_mapM _
@@ -200,8 +202,8 @@ theorem always_recorded_oodPoint_answers (shape : LeanPcs.Shape) (root : LeanPcs
 /-- **Every entry of a transcript is a step of the sponge run of a message with `P`**: a forward query absorbing a
 block of the message's padding into the state the blocks before it reach in the transcript. -/
 def StepOf (P : Bytes → Prop) (T : PermutationTranscript) : Prop :=
-  ∀ e ∈ T.map pcsKit.entryTo, ∃ M, P M ∧ ∃ pre B, pre ++ [B] <+: pcsKit.pad.pad M ∧
-    ∃ s0, RunIn (FwdIn T) pcsKit.iv pre s0 ∧ e.1 = .forward (Common.absorb s0 B)
+  ∀ e ∈ T.map LeanPcs.pcsKit.entryTo, ∃ M, P M ∧ ∃ pre B, pre ++ [B] <+: LeanPcs.pcsKit.pad.pad M ∧
+    ∃ s0, RunIn (FwdIn T) LeanPcs.pcsKit.iv pre s0 ∧ e.1 = .forward (Common.absorb s0 B)
 
 theorem StepOf.mono {P P' : Bytes → Prop} (h : ∀ M, P M → P' M) {T : PermutationTranscript}
     (hs : StepOf P T) : StepOf P' T := fun e he ↦ by
@@ -234,9 +236,9 @@ theorem always_recorded_absorbAll_steps :
       (pre0 : List (Common.DigestBytes320 × Common.KRest320)),
       Always (recorded (Common.absorbAll PcsUse.splitPerm s bs)) fun p ↦
         ∀ T : PermutationTranscript, (∀ e ∈ LeanPcs.commitQueries p.2, e ∈ T) →
-          RunIn (FwdIn T) pcsKit.iv pre0 s →
-          ∀ e ∈ (LeanPcs.commitQueries p.2).map pcsKit.entryTo, ∃ pre B, pre ++ [B] <+: pre0 ++ bs ∧
-            ∃ s0, RunIn (FwdIn T) pcsKit.iv pre s0 ∧ e.1 = .forward (Common.absorb s0 B)
+          RunIn (FwdIn T) LeanPcs.pcsKit.iv pre0 s →
+          ∀ e ∈ (LeanPcs.commitQueries p.2).map LeanPcs.pcsKit.entryTo, ∃ pre B, pre ++ [B] <+: pre0 ++ bs ∧
+            ∃ s0, RunIn (FwdIn T) LeanPcs.pcsKit.iv pre s0 ∧ e.1 = .forward (Common.absorb s0 B)
   | [], s, pre0 => by
     show Always (recorded (pure s : Rpm.Comp SpSt)) _
     rw [PcsUse.recorded_pure]
@@ -244,25 +246,26 @@ theorem always_recorded_absorbAll_steps :
     simp [LeanPcs.commitQueries] at he
   | B :: bs, s, pre0 => by
     have e : Common.absorbAll PcsUse.splitPerm s (B :: bs) =
-        Rpm.Free.ask (.permutation (.forward (pcsKit.state.symm (Common.absorb s B)))) >>=
-          fun a ↦ Common.absorbAll PcsUse.splitPerm (pcsKit.state a) bs := by
+        Rpm.Free.ask (.permutation (.forward (LeanPcs.pcsKit.state.symm (Common.absorb s B)))) >>=
+          fun a ↦ Common.absorbAll PcsUse.splitPerm (LeanPcs.pcsKit.state a) bs := by
       show PcsUse.splitPerm (Common.absorb s B) >>= _ = _
       rw [PcsUse.splitPerm, bind_map_left]
       rfl
     rw [e, PcsUse.recorded_ask_bind]
     intro a
-    refine PcsUse.always_map ((always_recorded_absorbAll_steps bs (pcsKit.state a) (pre0 ++ [B])).mono
+    refine PcsUse.always_map ((always_recorded_absorbAll_steps bs (LeanPcs.pcsKit.state a) (pre0 ++ [B])).mono
       fun p hp ↦ ?_)
     intro T hT hrun e he
-    have hcq : LeanPcs.commitQueries ([⟨.permutation (.forward (pcsKit.state.symm (Common.absorb s B))), a⟩] ++
-        p.2) = (.forward (pcsKit.state.symm (Common.absorb s B)), a) :: LeanPcs.commitQueries p.2 := by
+    have hcq : LeanPcs.commitQueries ([⟨.permutation (.forward (LeanPcs.pcsKit.state.symm (Common.absorb s B))), a⟩] ++
+        p.2) = (.forward (LeanPcs.pcsKit.state.symm (Common.absorb s B)), a) :: LeanPcs.commitQueries p.2 := by
       simp [LeanPcs.commitQueries]
-    have hfirst : FwdIn T (Common.absorb s B, pcsKit.state a) := by
+    have hfirst : FwdIn T (Common.absorb s B, LeanPcs.pcsKit.state a) := by
       refine List.mem_map.mpr ⟨_, hT _ (by rw [hcq]; exact List.mem_cons_self), ?_⟩
-      simp [LeanPcs.RpmVcv.SpongeKit.entryTo, LeanPcs.RpmVcv.mapQ]
+      simp [LeanPcs.Protocol.Rpm.SpongeKit.entryTo, LeanPcs.Protocol.Rpm.mapQ]
     rw [hcq, List.map_cons, List.mem_cons] at he
     rcases he with rfl | he
-    · exact ⟨pre0, B, ⟨bs, by simp⟩, s, hrun, by simp [LeanPcs.RpmVcv.SpongeKit.entryTo, LeanPcs.RpmVcv.mapQ]⟩
+    · exact ⟨pre0, B, ⟨bs,
+        by simp⟩, s, hrun, by simp [LeanPcs.Protocol.Rpm.SpongeKit.entryTo, LeanPcs.Protocol.Rpm.mapQ]⟩
     · obtain ⟨pre, B', hpre, s0, hr, hq⟩ := hp T (fun e' he' ↦ hT e' (by rw [hcq]; exact List.mem_cons_of_mem _ he'))
         (runIn_snoc hrun hfirst) e he
       exact ⟨pre, B', by simpa using hpre, s0, hr, hq⟩
@@ -271,20 +274,20 @@ theorem always_recorded_absorbAll_steps :
 theorem always_recorded_pcsHash_steps (x : Bytes) :
     Always (recorded (LeanPcs.pcsHashWith Rpm.queryPermutation x)) fun p ↦
       StepOf (· = x) (LeanPcs.commitQueries p.2) := by
-  rw [LeanPcs.pcsHashWith_eq_kit, LeanPcs.RpmVcv.SpongeKit.hashWith, Common.spongeWith, PcsUse.recorded_map,
+  rw [LeanPcs.pcsHashWith_eq_kit, LeanPcs.Protocol.Rpm.SpongeKit.hashWith, Common.spongeWith, PcsUse.recorded_map,
       PcsUse.recorded_map]
   refine PcsUse.always_map (PcsUse.always_map ((always_recorded_absorbAll_steps _ _ []).mono fun p hp e he ↦ ?_))
   obtain ⟨pre, B, hpre, s0, hr, hq⟩ := hp _ (fun _ h ↦ h) (RunIn.nil _) e he
   exact ⟨x, rfl, pre, B, by simpa using hpre, s0, hr, hq⟩
 
 theorem always_recorded_shake_steps (x : Bytes) :
-    Always (recorded (LeanPcs.shake256_320With Rpm.queryPermutation x)) fun p ↦
+    Always (recorded (Spec.LeanPcs.shake256_320With Rpm.queryPermutation x)) fun p ↦
       StepOf (· = x ++ [LeanPcs.shakeTag]) (LeanPcs.commitQueries p.2) := by
   rw [← LeanPcs.pcsHashWith_shake]
   exact always_recorded_pcsHash_steps _
 
 theorem always_recorded_keccak_steps (x : Bytes) :
-    Always (recorded (KeccakHash.keccak256With Rpm.queryPermutation x)) fun p ↦
+    Always (recorded (Keccak.keccak256With Rpm.queryPermutation x)) fun p ↦
       StepOf (· = x ++ [LeanPcs.keccakTag]) (LeanPcs.commitQueries p.2) := by
   rw [← LeanPcs.pcsHashWith_keccak, PcsUse.recorded_map]
   exact PcsUse.always_map (always_recorded_pcsHash_steps _)
@@ -312,27 +315,27 @@ def Allowed (h : ℕ) (word : Word) (M : Bytes) : Prop :=
   (∃ x < 2 ^ h, M = leafBytes word x ++ [LeanPcs.shakeTag]) ∨
     (M.length ≤ 135 ∧ (M.getLast? = some LeanPcs.keccakTag → M.length = 55))
 
-theorem allowed_node (h : ℕ) (word : Word) (l r : LeanPcs.Digest320) :
-    Allowed h word (LeanPcs.digestBytes l ++ LeanPcs.digestBytes r ++ [LeanPcs.shakeTag]) := by
+theorem allowed_node (h : ℕ) (word : Word) (l r : Spec.LeanPcs.Digest320) :
+    Allowed h word (Spec.LeanPcs.digestBytes l ++ Spec.LeanPcs.digestBytes r ++ [LeanPcs.shakeTag]) := by
   refine Or.inr ⟨by simp [LeanPcs.length_digestBytes], fun hk ↦ ?_⟩
   simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at hk
   exact absurd hk (by decide)
 
-theorem allowed_ood (h : ℕ) (word : Word) (n : ℕ) (root : LeanPcs.Digest320) (b : ℕ) :
+theorem allowed_ood (h : ℕ) (word : Word) (n : ℕ) (root : Spec.LeanPcs.Digest320) (b : ℕ) :
     Allowed h word (LeanPcs.oodInput n root b ++ [LeanPcs.keccakTag]) :=
   Or.inr ⟨by simp [LeanPcs.length_oodInput], fun _ ↦ by simp [LeanPcs.length_oodInput]⟩
 
 /-- The levels of a tree, recorded, are steps of allowed runs. -/
 theorem always_recorded_levelsM_steps (h : ℕ) (word : Word) :
-    ∀ (k : ℕ) (level : Array LeanPcs.Digest320),
-      Always (recorded (LeanPcs.Prover.levelsM Rpm.queryPermutation k level)) fun p ↦
+    ∀ (k : ℕ) (level : Array Spec.LeanPcs.Digest320),
+      Always (recorded (Spec.LeanPcs.Prover.levelsM Rpm.queryPermutation k level)) fun p ↦
         StepOf (Allowed h word) (LeanPcs.commitQueries p.2)
   | 0, level => by
     show Always (recorded (pure [level] : Rpm.Comp _)) _
     rw [PcsUse.recorded_pure]
     exact stepOf_nil _
   | k + 1, level => by
-    simp only [LeanPcs.Prover.levelsM]
+    simp only [Spec.LeanPcs.Prover.levelsM]
     rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp, bind_assoc]
     refine PcsUse.always_recorded_bind (always_recorded_mapM_steps _ _ fun j _ ↦
       (always_recorded_shake_steps _).mono fun _ hp ↦ hp.mono fun M hM ↦ hM ▸ allowed_node h word _ _)
@@ -346,9 +349,9 @@ theorem always_recorded_levelsM_steps (h : ℕ) (word : Word) :
 
 /-- A tree, recorded, is steps of allowed runs. -/
 theorem always_recorded_buildTreeM_steps (height : ℕ) (word : Word) :
-    Always (recorded (LeanPcs.Prover.buildTreeM Rpm.queryPermutation height word)) fun p ↦
+    Always (recorded (Spec.LeanPcs.Prover.buildTreeM Rpm.queryPermutation height word)) fun p ↦
       StepOf (Allowed height word) (LeanPcs.commitQueries p.2) := by
-  simp only [LeanPcs.Prover.buildTreeM]
+  simp only [Spec.LeanPcs.Prover.buildTreeM]
   rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp, bind_assoc]
   refine PcsUse.always_recorded_bind (always_recorded_mapM_steps _ _ fun x hx ↦
     (always_recorded_shake_steps (leafBytes word x)).mono fun _ hp ↦ hp.mono fun M hM ↦
@@ -361,8 +364,9 @@ theorem always_recorded_buildTreeM_steps (height : ℕ) (word : Word) :
   exact hp.append hq
 
 /-- The out-of-domain point, recorded, is steps of allowed runs. -/
-theorem always_recorded_oodPoint_steps (h : ℕ) (word : Word) (shape : LeanPcs.Shape) (root : LeanPcs.Digest320) :
-    Always (recorded (LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
+theorem always_recorded_oodPoint_steps (h : ℕ) (word : Word) (shape : Spec.LeanPcs.Shape) (root :
+    Spec.LeanPcs.Digest320) :
+    Always (recorded (Spec.LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
       StepOf (Allowed h word) (LeanPcs.commitQueries p.2) := by
   rw [LeanPcs.oodPointWith_eq]
   refine always_recorded_mapM_steps _ _ fun b _ ↦ ?_
@@ -377,25 +381,25 @@ theorem always_recorded_oodPoint_steps (h : ℕ) (word : Word) (shape : LeanPcs.
 
 /-- **An honest commitment, recorded**: its commitment is read off the answers of its runs, and its entries are steps
 of allowed runs. -/
-theorem always_recorded_commit_facts (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    Always (recorded (LeanPcs.Prover.commit Rpm.queryPermutation shape words)) fun p ↦
+theorem always_recorded_commit_facts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+    Always (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words)) fun p ↦
       ∀ cm, p.1 = some cm →
         (∀ A, Answers A (LeanPcs.commitQueries p.2) → honestCommitOf A shape words = some cm.commitment) ∧
         ∃ h word, treeOf shape words = some (h, word) ∧ StepOf (Allowed h word) (LeanPcs.commitQueries p.2) := by
-  unfold LeanPcs.Prover.commit
+  unfold Spec.LeanPcs.Prover.commit
   split
   next first rest hl =>
     refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_buildTreeM_answers _ _)
       (always_recorded_buildTreeM_steps _ _)) fun p hp ↦ ?_
     refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_oodPoint_answers shape p.1.root)
-      (always_recorded_oodPoint_steps (LeanPcs.Protocol.Verifier.levelHeight shape.n first.whir)
-        (LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate words.toArray) shape p.1.root)) fun q hq ↦ ?_
+      (always_recorded_oodPoint_steps (Spec.Verifier.levelHeight shape.n first.whir)
+        (Spec.Prover.stackWordFast shape.n shape.logInvRate words.toArray) shape p.1.root)) fun q hq ↦ ?_
     rw [PcsUse.recorded_pure]
     intro cm hcm
     simp only [Option.some.injEq] at hcm
     subst hcm
-    have htree : treeOf shape words = some (LeanPcs.Protocol.Verifier.levelHeight shape.n first.whir,
-        LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate words.toArray) := by
+    have htree : treeOf shape words = some (Spec.Verifier.levelHeight shape.n first.whir,
+        Spec.Prover.stackWordFast shape.n shape.logInvRate words.toArray) := by
       simp [treeOf, hl]
     refine ⟨fun A hA ↦ ?_, _, _, htree, ?_⟩
     · simp only [List.append_nil] at hA
@@ -414,8 +418,8 @@ theorem always_recorded_commit_facts (shape : LeanPcs.Shape) (words : Vector K (
 
 /-- The replay's chains only grow. -/
 theorem chains_replay_append (L : PcsUse.SimLog) :
-    ∀ (L₂ : PcsUse.SimLog) c, c ∈ (Common.replay pcsKit.iv L).chains →
-      c ∈ (Common.replay pcsKit.iv (L ++ L₂)).chains := by
+    ∀ (L₂ : PcsUse.SimLog) c, c ∈ (Common.replay LeanPcs.pcsKit.iv L).chains →
+      c ∈ (Common.replay LeanPcs.pcsKit.iv (L ++ L₂)).chains := by
   intro L₂
   induction L₂ using List.reverseRecOn with
   | nil => intro c hc; simpa using hc
@@ -426,7 +430,7 @@ theorem chains_replay_append (L : PcsUse.SimLog) :
 
 /-- **A chain of the replay** is the initial one or ends at a forward entry's answer. -/
 theorem chain_origin (L : PcsUse.SimLog) :
-    ∀ c ∈ (Common.replay pcsKit.iv L).chains, c = (pcsKit.iv, []) ∨ ∃ x, (.forward x, c.1) ∈ L := by
+    ∀ c ∈ (Common.replay LeanPcs.pcsKit.iv L).chains, c = (LeanPcs.pcsKit.iv, []) ∨ ∃ x, (.forward x, c.1) ∈ L := by
   induction L using List.reverseRecOn with
   | nil =>
     intro c hc
@@ -435,8 +439,8 @@ theorem chain_origin (L : PcsUse.SimLog) :
   | append_singleton L e ih =>
     intro c hc
     rw [PcsUse.replay_append] at hc
-    have lift : (c = (pcsKit.iv, []) ∨ ∃ x, (Common.PermutationQuery.forward x, c.1) ∈ L) →
-        c = (pcsKit.iv, []) ∨ ∃ x, (Common.PermutationQuery.forward x, c.1) ∈ L ++ [e] := fun h ↦
+    have lift : (c = (LeanPcs.pcsKit.iv, []) ∨ ∃ x, (Common.PermutationQuery.forward x, c.1) ∈ L) →
+        c = (LeanPcs.pcsKit.iv, []) ∨ ∃ x, (Common.PermutationQuery.forward x, c.1) ∈ L ++ [e] := fun h ↦
       h.imp_right fun ⟨x, hx⟩ ↦ ⟨x, List.mem_append_left _ hx⟩
     obtain ⟨q, a⟩ := e
     cases q with
@@ -460,10 +464,10 @@ theorem take_padBytes {y : Bytes} {s : UInt8} (hy : 32 ≤ y.length) :
   split_ifs <;> simp [List.take_append_of_le_length hy, List.append_assoc]
 
 /-- **The padding's bytes are a prefix** where its blocks are. -/
-theorem tagPadBytes_prefix {m M : Bytes} (h : pcsKit.pad.pad m <+: pcsKit.pad.pad M) :
+theorem tagPadBytes_prefix {m M : Bytes} (h : LeanPcs.pcsKit.pad.pad m <+: LeanPcs.pcsKit.pad.pad M) :
     Common.tagPadBytes m <+: Common.tagPadBytes M := by
   have e : ∀ x : Bytes, Common.tagPadBytes x =
-      Common.blocksToBytes ((pcsKit.pad.pad x).map Common.regroup.symm) := fun x ↦ by
+      Common.blocksToBytes ((LeanPcs.pcsKit.pad.pad x).map Common.regroup.symm) := fun x ↦ by
     show _ = Common.blocksToBytes ((Common.padding320.pad x).map Common.regroup.symm)
     rw [Common.padding320_pad, List.map_map]
     simp only [Equiv.symm_comp_self, List.map_id]
@@ -476,11 +480,11 @@ theorem tagPadBytes_prefix {m M : Bytes} (h : pcsKit.pad.pad m <+: pcsKit.pad.pa
 
 /-- **A Keccak-256 message whose padding begins an allowed message's** is an out-of-domain input or begins a leaf. -/
 theorem keccak_prefix_allowed {h : ℕ} {word : Word} {m M : Bytes} (hM : Allowed h word M)
-    (hk : m.getLast? = some LeanPcs.keccakTag) (hp : pcsKit.pad.pad m <+: pcsKit.pad.pad M) :
+    (hk : m.getLast? = some LeanPcs.keccakTag) (hp : LeanPcs.pcsKit.pad.pad m <+: LeanPcs.pcsKit.pad.pad M) :
     m.length = 55 ∨ (33 ≤ m.length → ∃ x < 2 ^ h, m.take 32 = (leafBytes word x).take 32) := by
-  by_cases heq : pcsKit.pad.pad m = pcsKit.pad.pad M
+  by_cases heq : LeanPcs.pcsKit.pad.pad m = LeanPcs.pcsKit.pad.pad M
   · have hmM : M = m := by
-      have := (pcsKit.pad.unpad_eq_some_iff (pcsKit.pad.pad M) m).mpr heq
+      have := (LeanPcs.pcsKit.pad.unpad_eq_some_iff (LeanPcs.pcsKit.pad.pad M) m).mpr heq
       rw [Common.Padding.unpad_pad] at this
       exact Option.some.inj this
     subst hmM
@@ -490,11 +494,11 @@ theorem keccak_prefix_allowed {h : ℕ} {word : Word} {m M : Bytes} (hM : Allowe
     · exact Or.inl (h55 hk)
   · right
     intro h33
-    have hlt : (pcsKit.pad.pad m).length < (pcsKit.pad.pad M).length :=
+    have hlt : (LeanPcs.pcsKit.pad.pad m).length < (LeanPcs.pcsKit.pad.pad M).length :=
       lt_of_le_of_ne hp.length_le fun hl ↦ heq (hp.eq_of_length hl)
-    have hpos : 0 < (pcsKit.pad.pad m).length :=
-      List.length_pos_iff.mpr (pcsKit.pad.pad_ne_nil m)
-    have hML : (pcsKit.pad.pad M).length = (Common.tagSplit M).1.length / 136 + 1 :=
+    have hpos : 0 < (LeanPcs.pcsKit.pad.pad m).length :=
+      List.length_pos_iff.mpr (LeanPcs.pcsKit.pad.pad_ne_nil m)
+    have hML : (LeanPcs.pcsKit.pad.pad M).length = (Common.tagSplit M).1.length / 136 + 1 :=
       Common.padding320_pad_length M
     have hsplit : (Common.tagSplit M).1.length ≤ M.length := by
       unfold Common.tagSplit
@@ -520,7 +524,7 @@ theorem keccak_prefix_allowed {h : ℕ} {word : Word} {m M : Bytes} (hM : Allowe
 /-- **The record's Keccak-256 evaluations**: with every entry a step of an allowed run and no capacity-bad step, a
 Keccak-256 evaluation of a prefix is an out-of-domain input or begins a leaf. -/
 theorem keccak_eval_of_steps {h : ℕ} {word : Word} {Tc : PermutationTranscript} (hcap : ¬ CapBad Tc)
-    (hst : StepOf (Allowed h word) Tc) {t : ℕ} {m : Bytes} {d : LeanPcs.Digest320}
+    (hst : StepOf (Allowed h word) Tc) {t : ℕ} {m : Bytes} {d : Spec.LeanPcs.Digest320}
     (hm : (m, d) ∈ LeanPcs.pcsEvaluations (Tc.take t)) (hk : m.getLast? = some LeanPcs.keccakTag) :
     m.length = 55 ∨ (33 ≤ m.length → ∃ x < 2 ^ h, m.take 32 = (leafBytes word x).take 32) := by
   rw [PcsUse.pcsEvaluations_eq] at hm
@@ -530,24 +534,24 @@ theorem keccak_eval_of_steps {h : ℕ} {word : Word} {Tc : PermutationTranscript
   simp only [Prod.mk.injEq] at hmm he
   obtain ⟨rfl, -⟩ := hmm
   obtain ⟨rfl, -⟩ := he
-  have hpad : pcsKit.pad.pad m'' = c.2 := (pcsKit.pad.unpad_eq_some_iff _ _).mp hun
-  have hcT : c ∈ (Common.replay pcsKit.iv (Tc.map pcsKit.entryTo)).chains := by
-    have := chains_replay_append ((Tc.take t).map pcsKit.entryTo) ((Tc.drop t).map pcsKit.entryTo) c hc
+  have hpad : LeanPcs.pcsKit.pad.pad m'' = c.2 := (LeanPcs.pcsKit.pad.unpad_eq_some_iff _ _).mp hun
+  have hcT : c ∈ (Common.replay LeanPcs.pcsKit.iv (Tc.map LeanPcs.pcsKit.entryTo)).chains := by
+    have := chains_replay_append ((Tc.take t).map LeanPcs.pcsKit.entryTo) ((Tc.drop t).map LeanPcs.pcsKit.entryTo) c hc
     rwa [← List.map_append, List.take_append_drop] at this
   rcases chain_origin _ c hc with hc0 | ⟨x, hx⟩
-  · exact absurd (hpad.trans (by rw [hc0])) (pcsKit.pad.pad_ne_nil m'')
-  have hxT : (Common.PermutationQuery.forward x, c.1) ∈ Tc.map pcsKit.entryTo := by
+  · exact absurd (hpad.trans (by rw [hc0])) (LeanPcs.pcsKit.pad.pad_ne_nil m'')
+  have hxT : (Common.PermutationQuery.forward x, c.1) ∈ Tc.map LeanPcs.pcsKit.entryTo := by
     rw [List.map_take] at hx
     exact List.mem_of_mem_take hx
   obtain ⟨M, hM, pre, B, hpre, s0, hr, hq'⟩ := hst _ hxT
   simp only [Common.PermutationQuery.forward.injEq] at hq'
-  have hrun : RunIn (FwdIn Tc) pcsKit.iv (pre ++ [B]) c.1 := runIn_snoc hr (by rw [← hq']; exact hxT)
-  have hcf : PcsUse.CapFree (Tc.map pcsKit.entryTo) := not_not.mp hcap
+  have hrun : RunIn (FwdIn Tc) LeanPcs.pcsKit.iv (pre ++ [B]) c.1 := runIn_snoc hr (by rw [← hq']; exact hxT)
+  have hcf : PcsUse.CapFree (Tc.map LeanPcs.pcsKit.entryTo) := not_not.mp hcap
   have hσ := PcsUse.replayInv_of_capFree hcf
   have hch := PcsUse.chain_of_run hσ (hrun.mono fun _ hp ↦ PcsUse.edge_of_capFree hcf hp) [] hσ.init
   rw [List.nil_append] at hch
   have hcc : c = (c.1, pre ++ [B]) := List.inj_on_of_nodup_map hσ.nodup hcT hch rfl
-  have hp : pcsKit.pad.pad m'' <+: pcsKit.pad.pad M := by
+  have hp : LeanPcs.pcsKit.pad.pad m'' <+: LeanPcs.pcsKit.pad.pad M := by
     rw [hpad, hcc]
     exact hpre
   exact keccak_prefix_allowed hM hk hp
@@ -556,7 +560,7 @@ theorem keccak_eval_of_steps {h : ℕ} {word : Word} {Tc : PermutationTranscript
 
 /-- **What an honest commitment's record gives**: the commitment read off the answers of any clean transcript it
 starts; in the record alone, Keccak-256 evaluations that are out-of-domain inputs or begin a leaf. -/
-def CommitFacts (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (c : LeanPcs.Commitment)
+def CommitFacts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (c : Spec.LeanPcs.Commitment)
     (Tc : PermutationTranscript) : Prop :=
   (∀ (T : PermutationTranscript) (Bad : PcsUse.BadSet), Tc <+: T → ¬ CapBad T → ¬ FreshBad Bad T →
       honestCommitOf (answersOf T) shape words = some c) ∧
@@ -564,7 +568,7 @@ def CommitFacts (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (c : Le
       m.getLast? = some LeanPcs.keccakTag → m.length = 55 ∨ (33 ≤ m.length → m.take 32 ∈ leafHeads shape words))
 
 /-- **An honest commitment in the model, recorded, has its facts.** -/
-theorem always_honestCommitment_facts (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem always_honestCommitment_facts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     Always (Security.Frame.honestCommitment shape words) fun p ↦
       ∀ c, p.1 = some c → CommitFacts shape words c (LeanPcs.commitQueries p.2) := by
   unfold Security.Frame.honestCommitment
@@ -582,7 +586,7 @@ theorem always_honestCommitment_facts (shape : LeanPcs.Shape) (words : Vector K 
     exact ⟨x, hx, he.symm⟩
 
 /-- **The leaves' heads are at most `2^64`.** -/
-theorem length_leafHeads_le (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem length_leafHeads_le (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     (leafHeads shape words).length ≤ 2 ^ 64 := by
   unfold leafHeads treeOf
   split
@@ -594,16 +598,17 @@ theorem length_leafHeads_le (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape
       rw [List.length_map, List.length_range]
       refine Nat.pow_le_pow_right (by norm_num) ?_
       have hfr : first.whir.logInvRate = shape.logInvRate ∧ shape.Valid := by
-        unfold LeanPcs.ladder at hlad
+        unfold Spec.LeanPcs.ladder at hlad
         split_ifs at hlad with hv
         refine ⟨?_, hv⟩
         revert hlad
-        generalize (LeanPcs.queryTable.getD (shape.logInvRate - 1) []).getD (shape.n - LeanPcs.minVariables) [] = qs
-        generalize (LeanPcs.foldGrindingTable.getD (shape.logInvRate - 1) []).getD
-          (shape.n - LeanPcs.minVariables) [] = gs
+        generalize (Spec.LeanPcs.queryTable.getD (shape.logInvRate - 1) []).getD (shape.n - Spec.LeanPcs.minVariables)
+          [] = qs
+        generalize (Spec.LeanPcs.foldGrindingTable.getD (shape.logInvRate - 1) []).getD
+          (shape.n - Spec.LeanPcs.minVariables) [] = gs
         intro hlad
         rcases qs with _ | ⟨q, qs⟩ <;> rcases gs with _ | ⟨g, gs⟩ <;>
-          simp only [LeanPcs.ladderShape, List.length_cons, List.length_nil, Nat.add_eq_zero_iff,
+          simp only [Spec.LeanPcs.ladderShape, List.length_cons, List.length_nil, Nat.add_eq_zero_iff,
             List.length_eq_zero_iff, one_ne_zero, and_false, and_self, false_and, Nat.add_right_cancel_iff,
             List.zip_cons_cons, List.zipWith_cons_cons, Option.ite_none_right_eq_some, Option.some.injEq,
             List.cons.injEq, ↓reduceIte, reduceCtorEq] at hlad
@@ -612,8 +617,8 @@ theorem length_leafHeads_le (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape
       obtain ⟨hr, hv⟩ := hfr
       have := hv.2.1
       have := hv.2.2.2
-      simp only [LeanPcs.Protocol.Verifier.levelHeight, hr]
-      unfold LeanPcs.maxVariables at *
+      simp only [Spec.Verifier.levelHeight, hr]
+      unfold Spec.LeanPcs.maxVariables at *
       omega
     · cases hl
   · simp

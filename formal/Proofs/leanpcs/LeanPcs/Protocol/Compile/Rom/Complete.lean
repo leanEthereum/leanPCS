@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Compile.Rom.Complete
 
-  Completeness of the compiled verifier in the random-oracle model: the honest prover, run
-  against the random oracles, produces a proof the compiled verifier rejects with negligible
-  probability; its only failure is a proof-of-work search that runs out of fuel.
+  The proof-of-work potential: a bound on the probability that a computation run after an
+  adversary against the random oracles rejects because a proof-of-work search ran out of fuel.
 -/
 
 module
@@ -15,60 +14,46 @@ import Mathlib.Analysis.Complex.ExponentialBounds
 public import LeanPcs.Protocol.WithHash
 
 /-!
-# Completeness in the random-oracle model
+# The proof-of-work potential
 
-Let `P : VerifierProgram Bool` be a verifier program, `S` a strategy that wins every interactive run
-of `P` with well-shaped words, and `σ` the seeding. The honest prover of the random-oracle model
-(`honestComp σ P S fuel`) seeds the sponge and runs `proveM callKeccak256 callKeccakF1600`; when a proof-of-work
-search finds no nonce below `fuel`, it outputs the empty proof. In the experiment
-`romExperiment` the honest prover and then the compiled verifier run against the same lazily
-sampled random oracles.
+An honest prover fails only at a proof-of-work search, at a sponge whose capacity `c` and waiting
+scalars `ps` (all of tag `1`, at most three) fix the inputs of the nonces,
+`nonceInput c ps n`, and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums,
+over the positions `(c, ps)` some of whose nonce inputs below `fuel` the log holds (`keys`), the
+probability `missProb bits ^ untried` that the nonces not yet in the log all fail `passK` (a
+`bits`-bit proof of work), or `0` once one passed (`powTerm`); a nonce that fails the prover's
+search, of a narrower grind, fails `passK` too (`powOk_of_passK`). A fresh permutation query keeps
+a position's term a martingale (a nonce fails with probability exactly `missProb bits`,
+`avg_missProb_eq`, `powTerm_step`), and a position new to the log starts with its first nonce,
+its term averaging to `missProb bits ^ fuel` (`powPot_stepF`); hash queries change nothing
+(`powPot_append_inl`). The potential engine of `LeanPcs.Protocol.ToVCVio.Rom.Potential` turns
+this into the bound. No collision term is needed: a position's term counts the nonce inputs in
+the log, whoever queried them.
 
-`romComplete`: if every proof of work of `P` asks for at most `bits ≤ 64` bits (and is followed at
-once by a challenge, `GrindThenSample`), the verifier rejects with probability at most
+## Main results
 
-  `Q · (1 - 2^-bits)^fuel`,
-
-`Q` the queries of the prover and the verifier together.
-
-## The proof
-
-On every outcome in which the honest prover returns a proof, the verifier accepts: both runs read
-their queries from the oracles' final log, so they are the runs of the pure prover and verifier
-at a hash function and a permutation that agree with the log (`simulateQ_id_of_look`), and the
-pure verifier accepts the pure prover's proof for all of them (`runProof_prove`).
-
-The prover fails only at a proof-of-work search, at a sponge whose capacity `c` and waiting
-scalars `ps` (all of tag `1`, at most three) fix the inputs of the nonces, `nonceInput c ps n`,
-and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums, over the positions
-`(c, ps)` some of whose nonce inputs below `fuel` the log holds (`keys`), the probability
-`missProb bits ^ untried` that the nonces not yet in the log all fail `passK` (a `bits`-bit proof
-of work), or `0` once one passed (`powTerm`); a nonce that fails the prover's search, of a
-narrower grind, fails `passK` too (`powOk_of_passK`).
-It is at least `1` on a log from which the prover's proof is rejected (`one_le_powPot_of_look`). A fresh
-permutation query keeps a position's term a martingale (a nonce fails with probability exactly
-`missProb bits`, `avg_missProb_eq`), and a position new to the log starts with its first nonce,
-its term averaging to `missProb bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
-potential engine of `LeanPcs.Protocol.ToVCVio.Rom.Potential` turns this into the bound. No collision term
-is needed: a position's term counts the nonce inputs in the log, whoever queried them.
-
-So the bound holds with any computation in front (`prEvent_romExperiment_le_powPot`): an
-adversary `A`, then a computation `V` on its output, of `Q` queries together, where every log on
-which `A`'s output meets an event `E` and `V` rejects has potential at least `1` (for the honest
-prover then the verifier, `one_le_powPot_of_look`); it bounds `E` and rejection together.
-`romComplete` is its instance with the honest prover as `A` and the verifier as `V`.
+* `prEvent_romExperiment_le_powPot`: for an adversary `A`, then a computation `V` on its output,
+  of `Q` queries together, where every log on which `A`'s output meets an event `E` and `V`
+  rejects has potential at least `1`, `V` rejects with `E` with probability at most
+  `Q · (1 - 2^-bits (1 - 2^-64))^fuel`.
+* `searchM_eq_some_none`, `findNonceBelow_eq_some_none`: where the honest prover's search fails;
+  `ProverSp`: the honest prover's sponge between its moves.
 -/
+
+
+open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash Spec.Verifier LeanPcs.Field
 open LeanPcs.Protocol.Rom OracleComp OracleSpec
-open LeanPcs.WhirProver (Tree buildTreeWithHash searchM findNonceBelow)
+open Spec.Prover (nonceOf searchM)
+open LeanPcs.Protocol (findNonceBelow)
 open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KeccakState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## The proof-of-work predicate, exactly -/
@@ -77,7 +62,7 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 noncomputable def missProb (b : ℕ) : ℝ≥0∞ := 1 - 2⁻¹ ^ b
 
 /-- A nonce's permutation answer passes a `bits`-bit proof of work. -/
-def passK (bits : ℕ) (u : KeccakState) : Bool := powOk bits (Keccak.lane u 3)
+def passK (bits : ℕ) (u : KeccakState) : Bool := powOk bits (F1600.lane u 3)
 
 /-- **A nonce fails `passK` with probability exactly `1 - 2^-b`.** -/
 theorem avg_missProb_eq {b : ℕ} (hb : b ≤ 64) :
@@ -150,7 +135,7 @@ theorem powOk_mono {b B : ℕ} (hbB : b ≤ B) {w : UInt64} (h : powOk B w = tru
 
 /-- A nonce that passes `passK` at `bits` passes a proof of work of `b ≤ bits` bits. -/
 theorem powOk_of_passK {b bits : ℕ} (hb : b ≤ bits) {u : KeccakState} (h : passK bits u = true) :
-    powOk b (Keccak.lane u 3) = true :=
+    powOk b (F1600.lane u 3) = true :=
   powOk_mono hb h
 
 /-! ## Proof-of-work positions -/
@@ -242,7 +227,7 @@ theorem keyOf_spec {t : KeccakState} {κ : PowKey} (h : keyOf fuel t = some κ) 
     ∃ n, KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n := by
   unfold keyOf at h
   split at h
-  · rename_i hex
+  next hex =>
     cases h
     exact hex.choose_spec
   · cases h
@@ -253,7 +238,7 @@ theorem keyOf_nonceInput (hfuel : fuel ≤ 2 ^ 64) {κ : PowKey} (hκ : KeyOk κ
       nonceInput κ.1 κ.2 n = nonceInput κ'.1 κ'.2 n' := ⟨κ, n, hκ, hn, rfl⟩
   unfold keyOf
   split
-  · rename_i hex'
+  next hex' =>
     obtain ⟨n', hκ', hn', he⟩ := hex'.choose_spec
     exact congrArg some (nonceInput_inj hκ hκ' (by omega) (by omega) he).1.symm
   · exact absurd hex ‹_›
@@ -444,19 +429,19 @@ variable {F : KeccakState → Option KeccakState}
 input. -/
 theorem absorbNonce_option' {sp : Sponge} {n : ℕ} {r : UInt64 × Sponge}
     (h : absorbNonce F sp (nonceOf n) = some r) :
-    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = Keccak.lane u 3 ∧ r.2.state = u ∧
+    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = F1600.lane u 3 ∧ r.2.state = u ∧
       r.2.pending = [] ∧
       (if sp.pending.length = 4 then ps = [] ∧ ∃ v, F (duplexInput sp) = some v ∧ c = capOf v
         else ps = sp.pending ∧ c = capOf sp.state) := by
   obtain ⟨sp', ha, u, hu, rfl⟩ := (absorbNonce_option _ _ _ _).mp h
   rw [absorb_option] at ha
   split at ha
-  · rename_i h4
+  next h4 =>
     obtain ⟨v, hv, rfl⟩ := ha
     refine ⟨capOf v, [], u, ?_, rfl, rfl, rfl, by simp [h4, hv]⟩
     rw [duplexInput_eq] at hu
     exact hu
-  · rename_i h4
+  next h4 =>
     subst ha
     refine ⟨capOf sp.state, sp.pending, u, ?_, rfl, rfl, rfl, by simp [h4]⟩
     rw [duplexInput_eq] at hu
@@ -468,11 +453,11 @@ theorem searchM_eq_some_none {bits : ℕ} {sp : Sponge} :
         ∃ r, absorbNonce F sp (nonceOf j) = some r ∧ powOk bits r.1 = false
   | 0, _, _ => fun _ h1 h2 ↦ by omega
   | count + 1, n, h => by
-    change (absorbNonce F sp (LeanPcs.WhirProver.nonceOf n)).bind _ = _ at h
+    change (absorbNonce F sp (Spec.Prover.nonceOf n)).bind _ = _ at h
     obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
     · cases h
-    · rename_i hp
+    next hp =>
       intro j hj1 hj2
       rcases Nat.eq_or_lt_of_le hj1 with rfl | hlt
       · exact ⟨r, hr, Bool.eq_false_iff.mpr hp⟩
@@ -504,7 +489,7 @@ theorem proverSp_absorb {sp sp' : Sponge} (hsp : ProverSp sp) {x : E}
   split at ha
   · obtain ⟨v, -, rfl⟩ := ha
     exact ⟨by simp, by simp [dsObserve]⟩
-  · rename_i h4
+  next h4 =>
     subst ha
     refine ⟨by simp; have := hsp.1; omega, fun e he ↦ ?_⟩
     rcases List.mem_append.mp he with he | he

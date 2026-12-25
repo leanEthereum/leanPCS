@@ -24,8 +24,9 @@ block of its path's end: the digest part and the rest (`RateAns`).
 
 namespace Pi1.Sound.Rate
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
+open LeanPcs Spec.LeanPcs LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
 open PcsUse (SimSt SpSt SpQuery SimLog)
 
 /-- **A rate answer**: the rate block of a path's end, its digest part of 40 bytes and the 96 more bytes. -/
@@ -49,7 +50,7 @@ def rateEvals (T : PermutationTranscript) : RateEvals :=
 /-- **The rate answers of a transcript.** -/
 def rateAnswersOf (T : PermutationTranscript) : Bytes → Option RateAns := lookupEval (rateEvals T)
 
-/-- The digest of a rate answer, on lanes (`LeanPcs.Digest320`). -/
+/-- The digest of a rate answer, on lanes (`Spec.LeanPcs.Digest320`). -/
 def RateAns.digest (a : RateAns) : Digest320 := pcsKit.digest.symm a.1
 
 /-! ## The digests are `PcsUse`'s -/

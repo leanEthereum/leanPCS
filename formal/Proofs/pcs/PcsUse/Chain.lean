@@ -50,13 +50,15 @@ And the query costs of composed computations (`cost_bind`, `cost_mapM`, …).
 
 @[expose] public section
 
+open Security
+
 namespace PcsUse.Chain
 
 /-! ## Costs -/
 
 section
 open OracleComp OracleSpec
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 export PcsUse (always_true)
@@ -79,7 +81,7 @@ theorem cost_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b
     (hc : c.QueryCostAtMost Rpm.permutationCallCost a)
     (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost b) :
     (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b) :=
-  PcsUse.queryCostAtMost_bind _ hc hf
+  LeanPcs.Complete.free_bind _ hc hf
 
 /-- `pure` makes no call. -/
 theorem cost_pure {α : Type} (x : α) (a : ℕ) :
@@ -145,41 +147,41 @@ end
 /-! ## Challenges -/
 
 section
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 /-- The challenge of a Keccak-256 digest: its last 24 bytes. -/
-def chalOfDigest (h : Digest256) : E := elementOfBytes ((KeccakHash.digestBytes h).drop 8)
+def chalOfDigest (h : Digest256) : E := elementOfBytes ((digestBytes h).drop 8)
 
 end
 
 /-! ## Keccak-256 runs -/
 
 section
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 /-- **A Keccak-256 run of the transcript**: the sponge run of `x` with the suffix byte, its 320-bit answer `d`. -/
-def KRun (T : PermutationTranscript) (x : Bytes) (d : Digest320) : Prop :=
+def KRun (T : LeanPcs.PermutationTranscript) (x : Bytes) (d : Digest320) : Prop :=
   ∃ t, PcsUse.RunIn (PcsUse.FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.keccakTag])) t ∧
     d = LeanPcs.pcsKit.digest.symm t.1.1
 
-theorem KRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x : Bytes} {d : Digest320}
+theorem KRun.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x : Bytes} {d : Digest320}
     (hr : KRun T x d) : KRun T' x d :=
   let ⟨t, ht, he⟩ := hr
   ⟨t, ht.mono fun _ hp ↦ PcsUse.FwdIn.mono h hp, he⟩
 
 /-- The chain state of an answer: its Keccak-256 digest's 32 bytes. -/
-def stateOf (d : Digest320) : Bytes := KeccakHash.digestBytes (LeanPcs.truncate256 d)
+def stateOf (d : Digest320) : Bytes := digestBytes (LeanPcs.truncate256 d)
 
 /-- The challenge of an answer: its state's last 24 bytes. -/
 def chalOf (d : Digest320) : E := chalOfDigest (LeanPcs.truncate256 d)
 
 /-- A Keccak-256 call computed in a game is a run of its transcript. -/
 theorem always_recorded_keccak (x : Bytes) :
-    Always (recorded (KeccakHash.keccak256With Rpm.queryPermutation x)) fun p ↦
+    Always (recorded (Keccak.keccak256With Rpm.queryPermutation x)) fun p ↦
       ∃ d, KRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = LeanPcs.truncate256 d :=
   (PcsUse.always_recorded_keccak256With x).mono fun _ ⟨t, ht, he⟩ ↦ ⟨_, ⟨t, ht, rfl⟩, he⟩
 
@@ -189,9 +191,9 @@ end
 
 section
 attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 /-- **The Keccak-256 evaluation of `H` whose chain state is `st`**, the first found. -/
 def prevOf (H : Evals) (st : Bytes) : Option (Bytes × Digest320) :=
   H.find? fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == st
@@ -230,10 +232,10 @@ theorem card_exists_le {ι α : Type} [Fintype α] [DecidableEq α] (C : Set ι)
     _ ≤ n * b := Nat.mul_le_mul_right _ (by rw [← Set.ncard_eq_toFinset_card C hC]; exact hn)
 
 open Classical
-theorem take_stateOf (d : Digest320) : (stateOf d).take 8 = KeccakHash.wordBytes d[0] := by
-  unfold stateOf KeccakHash.digestBytes LeanPcs.truncate256
+theorem take_stateOf (d : Digest320) : (stateOf d).take 8 = wordBytes d[0] := by
+  unfold stateOf digestBytes LeanPcs.truncate256
   simp only [Vector.toList_mk, List.flatMap_cons]
-  exact List.take_left' (PcsUse.length_wordBytes _)
+  exact List.take_left' (LeanPcs.Protocol.KeccakHash.wordBytes_length _)
 
 /-- A chain state has 32 bytes. -/
 theorem length_stateOf (d : Digest320) : (stateOf d).length = 32 := KeccakHash.digestBytes_length _
@@ -299,18 +301,18 @@ end
 /-! ## Fresh answers -/
 
 section
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 /-- `FreshBad` is monotone in the bad set. -/
-theorem freshBad_mono {B B' : BadSet} (h : ∀ L m d, B L m d → B' L m d) {T : PermutationTranscript}
+theorem freshBad_mono {B B' : BadSet} (h : ∀ L m d, B L m d → B' L m d) {T : LeanPcs.PermutationTranscript}
     (hB : FreshBad B T) : FreshBad B' T := by
   obtain ⟨t, ht, m, d, hd, h'⟩ := hB
   refine ⟨t, ht, m, d, hd, h'.imp (fun h'' ↦ ⟨h''.1, h _ _ _ h''.2⟩) id⟩
 
 /-- A fresh bad answer in a prefix of a transcript is one in the transcript. -/
-theorem freshBad_of_take {B : BadSet} {T : PermutationTranscript} {j : ℕ} (hB : FreshBad B (T.take j)) :
+theorem freshBad_of_take {B : BadSet} {T : LeanPcs.PermutationTranscript} {j : ℕ} (hB : FreshBad B (T.take j)) :
     FreshBad B T := by
   obtain ⟨t, ht, m, d, hd, h'⟩ := hB
   have htj : t < j := lt_of_lt_of_le ht (by simp)
@@ -320,7 +322,7 @@ theorem freshBad_of_take {B : BadSet} {T : PermutationTranscript} {j : ℕ} (hB 
   exact ⟨t, htT, m, d, hd, h'⟩
 
 /-- **A message first answered at step `k`**, with the answer `d`. -/
-structure Born (T : PermutationTranscript) (m : Bytes) (d : Digest320) (k : ℕ) : Prop where
+structure Born (T : LeanPcs.PermutationTranscript) (m : Bytes) (d : Digest320) (k : ℕ) : Prop where
   lt : k < T.length
   before : answersOf (T.take k) m = none
   after : answersOf (T.take (k + 1)) m = some d
@@ -329,7 +331,7 @@ structure Born (T : PermutationTranscript) (m : Bytes) (d : Digest320) (k : ℕ)
 
 section Born
 
-variable {Bad : BadSet} {T : PermutationTranscript} (hf : ¬ FreshBad Bad T)
+variable {Bad : BadSet} {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshBad Bad T)
 include hf
 
 /-- **A message answered at the end was born at some step.** -/

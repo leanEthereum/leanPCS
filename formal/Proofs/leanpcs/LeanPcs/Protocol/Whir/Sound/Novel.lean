@@ -55,8 +55,7 @@ messages make the same claims.
 
 section
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir Finset Polynomial CompPoly
-  CMlPolynomialEval
+open Spec.Field Spec.Verifier Finset Polynomial CompPoly LeanPcs.Field CMlPolynomialEval
 
 /-! ### Messages of tuples -/
 
@@ -281,7 +280,7 @@ theorem exists_agreeSet (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (hA : 1
 /-- The glued claim's weight against a member: the running weight, `λ` times the out-of-domain
 weight and `λ²` times the consistency weight. -/
 def gluedW (Φ : List E → E) (z : List E) (mu : ℕ) (qs : List ℕ) (lam : E) (x : List E) : E :=
-  Φ x + lam * eqEval z x + lam * lam * Verifier.inducedWeight mu qs (powers lam qs.length) x
+  Φ x + lam * eqEval z x + lam * lam * inducedWeight mu qs (powers lam qs.length) x
 
 /-- The glued claim's value. -/
 def gluedV (σ y : E) (qs : List ℕ) (c' : ℕ → E) (lam : E) : E :=
@@ -322,7 +321,7 @@ theorem card_lambda_bad_le (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ)
     ((card_powerBatch_eq_zero_le d hd).trans (by simp))
   simp only [mem_filter, mem_univ, true_and] at hlam ⊢
   replace hlam := hlam.2
-  have hind : ∑ x, Verifier.inducedWeight P.κ qs (powers lam qs.length) (bitsL x) * g x =
+  have hind : ∑ x, inducedWeight P.κ qs (powers lam qs.length) (bitsL x) * g x =
       ∑ k : Fin qs.length, lam ^ (k : ℕ) * encAt P.κ P.R g qs[k] := by
     rw [sum_inducedWeight_mul P.R h64 qs _ (length_powers lam _) hq, sum_zip_powers]
   have hsplit : ∑ x, gluedW Φ z P.κ qs lam (bitsL x) * g x =
@@ -346,7 +345,7 @@ end
 ## The novel basis in the verifier
 
 `novel_basis` and `novel_eval` (`crates/verifier/src/whir.rs`,
-`LeanPcs.Protocol.Verifier.novelBasis`, `novelEval`) evaluate a polynomial given by its
+`Spec.Verifier.novelBasis`, `novelEval`) evaluate a polynomial given by its
 novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceAt`):
 
 * `novel_add_two_pow`: `X_(c + 2^k) = X_c Ŵ_k` for `c < 2^k`;
@@ -359,7 +358,7 @@ novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceA
 
 section
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir Finset Polynomial
+open Spec.Field Spec.Verifier Finset Polynomial LeanPcs.Field
 
 /-! ### Doubling the basis -/
 

@@ -1,10 +1,9 @@
 /-
   LeanPcs.Protocol.RingFields
 
-  The facts about the fields `K` and `E` that ring switching rests on: a word of `K` is its bits packed
-  by the powers of `x`, the Frobenius periods, the injectivity of ring switching over
-  `E = K[y]/(y^3 + y + 1)`, and the count of the challenges at which the drawn map misses a
-  wrong claim.
+  The facts about the fields `K` and `E` that ring switching rests on: a word of `K` is its bits
+  packed by the powers of `x`, the Frobenius periods, and the injectivity of ring switching over
+  `E = K[y]/(y^3 + y + 1)`.
 -/
 
 module
@@ -19,7 +18,7 @@ import Mathlib.LinearAlgebra.Vandermonde
 /-!
 # Field facts for ring switching
 
-Ring switching (Annex A of leanVM's specification, §A.3 and §A.4;
+Ring switching (Annex A of leanVM's specification, §A.3;
 `crates/verifier/src/ring_switch.rs`) packs the `64` bit slices of `q_keccak` by
 the powers of `x = g` and draws a random `F_2`-linear map `Φ` of support `{0, …, 63}`. Its
 soundness rests on facts about `K = GF(2^64)` and `E = K[y]/(y^3 + y + 1)`
@@ -33,18 +32,13 @@ soundness rests on facts about `K = GF(2^64)` and `E = K[y]/(y^3 + y + 1)`
   Frobenius, so each limb family satisfies the same equations in `K`), and
   `eq_zero_of_frob_sums_K` (the polynomial `Σ_i d_i X^i`, of degree below 64, vanishes at the 64
   conjugates `x^(2^m)` of `x = g`, distinct by `g_conj_injective`, a kernel check on `K` words).
-* **Soundness of the drawn map** (§A.4), `card_ringSwitch_zero_le`: for a nonzero error family
-  `δ`, `Σ_i x^i Φ(δ_i) = 0` holds at no more than `2·|E|^15` of the `|E|^16` challenges
-  `(f, g) ∈ E^8 × E^8`, `Φ = frobPhi 8 f g` (`ToArkLib/FrobeniusMap.lean`); as a fraction,
-  `2/|E|` (`ringSwitch_zero_ratio_le`). Injectivity gives a nonzero `π_k`, `k = 8p + b < 64`,
-  and each stage is linear in its own challenges.
 
 The declarations live in `LeanPcs.Protocol.Ring`.
 -/
 
 namespace LeanPcs.Protocol.Ring
 
-open Spec.Field Finset
+open Spec.Field Finset LeanPcs.Field LeanPcs.PowN
 open scoped ENNReal
 
 @[expose] public section
@@ -86,12 +80,6 @@ theorem K.eq_sum_bits (a : K) :
   by_cases h : a.toBitVec.getLsbD i = true
   · rw [ite_eq_left (show a.toBF.toBitVec.getLsbD i = true from h), ite_eq_left h, K.toBF_pow]
   · rw [ite_eq_right (show ¬a.toBF.toBitVec.getLsbD i = true from h), ite_eq_right h, K.toBF_zero]
-
-/-! ## `ofK` as a ring hom -/
-
-private theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) :
-    ofK (∑ i ∈ s, f i) = ∑ i ∈ s, ofK (f i) :=
-  map_sum (algebraMap K E) f s
 
 /-! ## Frobenius periods -/
 

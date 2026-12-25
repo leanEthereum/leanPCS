@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Compile.Cost
 
-  The query cost of a verifier program: a budget calculus on the verifier language that bounds
-  the number of hash queries of every compiled run, and the total query bound of the seeded
-  compiled verifier against the random oracle that `romSound_logGen` asks for.
+  The query cost of a verifier program: a budget calculus on the verifier language, and the
+  query counts of the compiled run's sponge steps.
 -/
 
 module
@@ -14,10 +13,7 @@ public import LeanPcs.Protocol.WithHash
 /-!
 # The query cost of a verifier program
 
-The random-oracle theorem (`LeanPcs.Protocol.Compile.Rom.SoundG`, `romSound_logGen`) needs a bound `QV`
-on the number of oracle queries the compiled verifier makes on *every* proof
-(`IsTotalQueryBound (verifierComp σ P π) QV`). The compiled run (`LeanPcs.Protocol.Compile.run`)
-makes, per node of the program,
+The compiled run (`Spec.Verifier.Compile.run`) makes, per node of the program,
 
 * `read`: one absorption, which permutes the sponge (one query) when four scalars wait;
 * `sample`: one permutation, none when a proof of work drew its challenge;
@@ -31,37 +27,36 @@ A permutation forced by an absorption empties the four waiting scalars, so at mo
 absorption in four forces one. The cost is counted in quarters of a query: an absorption costs
 `1` (a quarter of the permutation it may force), a permutation `4`, a hash query `4`. So a read
 costs `1`, a sample `4`, a proof of work `5`, a commitment `2`, and an opening of `k` positions
-`4 · k · (1 + height)`.
+`4 · k · (1 + height)` (`openCost`).
 
 A program's cost depends on the heights of its commitments. `VerifierProgram.Costs height p n Q`
 says: every commitment `p` reads has height at most `height` and rows of at most `64` words, every
-run of `p` costs at most `n` quarters, and every value `p` returns satisfies `Q`. The postcondition is what lets a cost
-depend on the values earlier parts of the program return (the announced sizes, the number of
-query positions): the sequencing rule (`VerifierProgram.Costs.bind`) charges the continuation only
-at the values the first part can return. `VerifierProgram.CostLE height p n` is the cost without a
-postcondition.
+run of `p` costs at most `n` quarters, and every value `p` returns satisfies `Q`. The postcondition
+is what lets a cost depend on the values earlier parts of the program return (the announced sizes,
+the number of query positions): the sequencing rule (`VerifierProgram.Costs.bind`) charges the
+continuation only at the values the first part can return. The rules: `mono`, `bind`, `seq`,
+`ite`, and one per operation (`readE`, `sampleE`, `readN`, `sampleN`, `grindP`, `queryP`,
+`require`, `pure0`).
 
-* `isTotalQueryBound_run`: a program of cost `n`, run from a state whose roots have height at
-  most `height` and whose sponge has `k ≤ 4` scalars waiting, makes at most `(n + k) / 4`
-  queries (the waiting scalars' quarters are paid by the permutation that empties them);
-* `isTotalQueryBound_verifierComp`: the seeded compiled verifier makes at most
-  `|σ.hs| + 1 + n / 4` queries on every proof (the seed's hashes and permutation, then the
-  program).
+The sponge's steps, each followed by a continuation, against a total query bound:
+`absorb_bind`, `squeeze_bind`, `squeeze_bind_ground`, `absorbNonce_bind`,
+`isTotalQueryBound_queryF_bind`.
 -/
 
-namespace LeanPcs.Protocol.Compile
+open Spec.Verifier.Compile Spec.Verifier
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile.Rom
-open OracleComp OracleSpec
+namespace Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
-/-! ## The cost calculus -/
-
-namespace VerifierProgram
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile.Rom
+open OracleComp OracleSpec
 
 variable {α β : Type}
+
+/-! ## The cost calculus -/
 
 /-- The cost of opening `k` positions of a commitment of height at most `height`, in quarters:
 `k · (1 + height)` hash queries. -/
@@ -96,7 +91,9 @@ theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs
   | read k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | sample k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | grind b k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
-  | commit ht w r k ih => exact ⟨h.1, h.2.1, by have := h.2.2.1; omega, ih h.2.2.2 (by omega)⟩
+  | commit ht w r k ih =>
+    obtain ⟨hht, hr, hn, hk⟩ := h
+    exact ⟨hht, hr, by omega, ih hk (by omega)⟩
   | query i ps k ih => exact ⟨by have := h.1; omega, fun r ↦ ih r (h.2 r) (by omega)⟩
 
 /-- **Sequencing**: the costs add, the continuation charged only at the values the first part
@@ -121,9 +118,10 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ
     have := ih hp.2
     rwa [show n - 5 + m = n + m - 5 by have := hp.1; omega] at this
   | commit ht w r k ih =>
-    refine ⟨hp.1, hp.2.1, by have := hp.2.2.1; omega, ?_⟩
-    have := ih hp.2.2.2
-    rwa [show n - 2 + m = n + m - 2 by have := hp.2.2.1; omega] at this
+    obtain ⟨hht, hr, hn, hk⟩ := hp
+    refine ⟨hht, hr, by omega, ?_⟩
+    have := ih hk
+    rwa [show n - 2 + m = n + m - 2 by omega] at this
   | query i ps k ih =>
     refine ⟨by have := hp.1; omega, fun r ↦ ?_⟩
     have := ih r (hp.2 r)
@@ -195,7 +193,15 @@ theorem require (c : Prop) [Decidable c] {n : ℕ} :
 
 end Costs
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile.Rom
+open OracleComp OracleSpec
 
 /-! ## The compiled run's queries -/
 
@@ -220,10 +226,10 @@ theorem absorb_bind {β : Type} (sp : Sponge) (x : E) (tag : ℕ)
       else f { sp with pending := sp.pending ++ [(x, tag)] } := by
   unfold Compile.absorb duplex
   split
-  · rename_i h4
+  next h4 =>
     simp only [rateScalars] at h4
     simp [h4]
-  · rename_i h4
+  next h4 =>
     simp only [rateScalars] at h4
     simp [h4]
 
@@ -248,7 +254,7 @@ theorem absorbNonce_bind {β : Type} (sp : Sponge) (n : E)
     (absorbNonce callKeccakF1600 sp n >>= f) =
       Compile.absorb callKeccakF1600 sp n dsPowNonce >>= fun sp1 ↦
         callKeccakF1600 (duplexInput sp1) >>= fun st ↦
-          f (Keccak.lane st 3, ⟨st, [], some (challengeOf st)⟩) := by
+          f (F1600.lane st 3, ⟨st, [], some (challengeOf st)⟩) := by
   unfold absorbNonce duplex
   simp
 

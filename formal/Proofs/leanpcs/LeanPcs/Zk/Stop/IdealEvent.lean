@@ -31,8 +31,8 @@ through the stop.
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec LeanPcs.ZkAlg
 open scoped ENNReal
 
@@ -220,7 +220,7 @@ which has `n + 2` coordinates, there are six fold challenges, and the positions 
 theorem idealDraws_support {n : Nat} {choose : List E → Vector E n × E}
     {queries : ProbComp (List Nat)} {y : Vector E n × List E × Level0Coins}
     (hy : y ∈ support (idealDraws choose queries)) :
-    y.1 = (choose y.2.1).1 ∧ y.2.1.length = n + 2 ∧ y.2.2.alphas.length = Spec.Whir.initialFold ∧
+    y.1 = (choose y.2.1).1 ∧ y.2.1.length = n + 2 ∧ y.2.2.alphas.length = Spec.Verifier.Whir.initialFold ∧
       y.2.2.queries ∈ support queries := by
   simp only [idealDraws, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hy
   obtain ⟨w, -, a, -, positions, hpos, rfl⟩ := hy
@@ -378,7 +378,7 @@ theorem idealOpening_not_goodStop_le {n logInvRate : Nat} (hvalid : ZkValid n lo
       ENNReal.ofReal goodError := by
   obtain ⟨⟨-, hmax, -, -⟩, hmin⟩ := hvalid
   dsimp only at hmax
-  unfold LeanPcs.maxVariables at hmax
+  unfold Spec.LeanPcs.maxVariables at hmax
   unfold Zk.minVariables at hmin
   obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by omega⟩
   have hlow : lowBits ≤ e + 5 + 2 := by simp only [lowBits]; omega

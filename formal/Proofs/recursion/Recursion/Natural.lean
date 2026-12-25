@@ -19,7 +19,7 @@ commutes with each of the verifier's steps: the reads (`take`, `nextScalar`, …
 
 namespace Recursion.Natural
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Pi2.Piop
+open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa Pi2.Piop LeanPcs.Field
 
 section Morphism
 

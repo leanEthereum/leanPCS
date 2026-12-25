@@ -18,11 +18,13 @@ takes any value at a point that hides the data.
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
 
 /-- **The good challenges** of an opening of data of `2^n` words at the point `p`: `p` hides the
 data, the fold challenges of level `0` are six, none in `K`, the out-of-domain point has `n + 2`

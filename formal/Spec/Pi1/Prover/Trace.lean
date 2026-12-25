@@ -27,7 +27,7 @@ bytecode's final counts.
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field LeanPcs.Semantics Spec.KeccakVm
+open Spec.Field Spec.LeanIsa Spec.KeccakVm
 
 /-- **The placed trace** (the Rust's `Trace`, `placed`): the shape (its row counts the execution's), each table's
 columns (opcode order, column order of `KeccakVm.tables`) as `2^height` values in the verifier's row order, the
@@ -117,7 +117,7 @@ def instrRow (env : TraceEnv) (pc fp bc : K) (reads : Array Nat) :
     let (rp, reads) ← readWords env [fp * o1] reads
     let ptr := (rp.getD 0 default).1.c0
     let (rs, reads) ← readWords env [ptr * o2, fp * o3] reads
-    pure ([pc, fp, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, ptr] ++ limbs (rs.getD 1 default).1 ++
+    pure ([pc, fp, o1, o2, o3, (Spec.KeccakVm.derefFlags mode).1, (Spec.KeccakVm.derefFlags mode).2, ptr] ++ limbs (rs.getD 1 default).1 ++
       (rp ++ rs).map (·.2) ++ [bc], (g * pc, fp), reads)
   | .jump oc od of => do
     let (rs, reads) ← readWords env [fp * oc, fp * od, fp * of] reads
@@ -157,7 +157,7 @@ def paddingValue (t c : Nat) : K :=
   else
     let name := table.columns.getD c ""
     if t = opSha3 ∧ name.startsWith "out_" then
-      K.ofLane (Keccak.lane (sha3Step (Vector.replicate 25 0)) ((name.drop 4).toString.toNat?.getD 0))
+      K.ofLane (Keccak.F1600.lane (sha3Step (Vector.replicate 25 0)) ((name.drop 4).toString.toNat?.getD 0))
     else 0
 
 /-- **A placed table** of `2^r` rows from its active rows: column by column. -/

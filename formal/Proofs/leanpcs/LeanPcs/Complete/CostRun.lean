@@ -17,9 +17,9 @@ honest script on every valid ladder).
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (Script)
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
+open Spec.Prover (Script)
 open OracleComp OracleSpec
 
 /-! ## Scripts that commit short rows -/
@@ -90,7 +90,7 @@ theorem follow [Inhabited α] : ∀ p : VerifierProgram α, ScriptWordsLE B (Scr
 /-- A sumcheck stays within the word bound. -/
 theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     ∀ (modes : List (Option E)) (st : σ),
-      ScriptWordsLE B (LeanPcs.WhirProver.sumcheckBy round fold modes st)
+      ScriptWordsLE B (Spec.Prover.sumcheckBy round fold modes st)
   | [], _ => trivial
   | _ :: modes, _ =>
     bind (sendList _) fun _ ↦ bind sampleE fun _ ↦
@@ -98,7 +98,7 @@ theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) 
 
 /-- The fold rounds stay within the word bound. -/
 theorem foldRoundsA (k : ℕ) (w p : Array E) :
-    ScriptWordsLE B (LeanPcs.WhirProver.foldRoundsA k w p) :=
+    ScriptWordsLE B (Spec.Prover.foldRoundsA k w p) :=
   bind (sumcheckBy _ _ _ _) fun _ ↦ trivial
 
 end ScriptWordsLE
@@ -147,7 +147,7 @@ theorem wordsLE_levelsA (height : ℕ) :
         ScriptWordsLE.bind (ScriptWordsLE.grindBits _) fun _ ↦ ScriptWordsLE.bind
         (ScriptWordsLE.follow _) fun _ ↦ ScriptWordsLE.bind ScriptWordsLE.sampleE fun _ ↦
         ScriptWordsLE.bind ScriptWordsLE.queryS fun _ ↦ wordsLE_levelsA height _ _ _ _ h.2
-      · simp only [LeanPcs.WhirProver.levelWordFast, LeanPcs.WhirProver.levelWordFast.levelWordOf]
+      · simp only [Spec.Prover.levelWordFast, Spec.Prover.levelWordFast.levelWordOf]
         rw [length_flatMap_three, List.length_range]
         exact h.1.2
 
@@ -259,15 +259,15 @@ theorem calls_runFromLog (fuel height : ℕ) (hh : height ≤ 36) {α β : Type}
       omega
   | .commit ht w row k, S, sp, cs, n, Q, hp, hS => by
     unfold runFromLog
-    have h1 := hp.2.2.1
-    have hht : ht ≤ 36 := hp.1.trans hh
+    obtain ⟨hht0, -, h1, hk⟩ := hp
+    have hht : ht ≤ 36 := hht0.trans hh
     have hp2 : 2 ^ ht ≤ 2 ^ 36 := Nat.pow_le_pow_right (by norm_num) hht
     have hT := calls_buildTree ht 96 (Script.wordOf S) (wordOf_length hS)
     have hU : 7 * 2 ^ 36 + 2 ≤ 2 * runUnit fuel := by unfold runUnit; omega
     refine Calls.mono (N := (2 ^ ht * (8 * 96 / 136 + 1) + 2 ^ ht) +
       (1 + (1 + ((n - 2) * runUnit fuel + 0))))
       (hT.bind fun tree ↦ (calls_absorb _ _ _).bind fun sp0 ↦ (calls_absorb _ _ _).bind
-        fun sp1 ↦ (calls_runFromLog fuel height hh k _ sp1 _ (n - 2) Q hp.2.2.2
+        fun sp1 ↦ (calls_runFromLog fuel height hh k _ sp1 _ (n - 2) Q hk
           (optWordsLE_afterCommit hS)).bind fun _ ↦ Calls.pure' _ 0) ?_
     generalize runUnit fuel = U at *
     obtain ⟨n', rfl⟩ : ∃ n', n = n' + 2 := ⟨n - 2, by omega⟩

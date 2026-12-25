@@ -20,10 +20,11 @@ oracles whose hash costs the blocks of its padded message and whose permutation 
 
 @[expose] public section
 
-namespace LeanPcs.VCalls
+namespace LeanPcs.Sound.Calls
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 
 /-- The blocks of the padded message of `len` bytes, the permutation calls of its hash. -/
@@ -342,7 +343,7 @@ theorem whirLevels_cost (H n : Nat) (laneFolds : Nat) (evaluateBasis : List E �
     ∀ (levels : List Level) (index : Nat) (s : WhirState) (a : Nat),
       s.alphas.length = a → heightsOk H n a levels = true →
       (∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 96) →
-      PCost H 96 (fun _ ↦ True) (LeanPcs.whirLevels n laneFolds evaluateBasis index levels s)
+      PCost H 96 (fun _ ↦ True) (Spec.LeanPcs.whirLevels n laneFolds evaluateBasis index levels s)
         (whirCost H 96 n a levels) := by
   intro levels
   induction levels with
@@ -352,7 +353,7 @@ theorem whirLevels_cost (H n : Nat) (laneFolds : Nat) (evaluateBasis : List E �
     obtain ⟨level, bits⟩ := L
     cases rest with
     | nil =>
-      rw [LeanPcs.whirLevels]
+      rw [Spec.LeanPcs.whirLevels]
       simp only [whirCost]
       have z1 := Nat.zero_le (2 ^ (n - (a + level.fold)))
       refine PCost.bind (foldRounds_cost bits level.fold s.claim) (by omega) fun r hr' ↦ ?_
@@ -374,7 +375,7 @@ theorem whirLevels_cost (H n : Nat) (laneFolds : Nat) (evaluateBasis : List E �
       exact trivial
     | cons next rest' =>
       obtain ⟨nlevel, nbits⟩ := next
-      rw [LeanPcs.whirLevels]
+      rw [Spec.LeanPcs.whirLevels]
       simp only [whirCost]
       have z2 := Nat.zero_le (level.queries * (blocks (8 * 96) + H))
       refine PCost.bind (foldRounds_cost bits level.fold s.claim) (by omega) fun r hr' ↦ ?_
@@ -403,9 +404,9 @@ theorem whirLevels_cost (H n : Nat) (laneFolds : Nat) (evaluateBasis : List E �
 theorem verifyWhir_cost (H : Nat) (levels : List Level) (n : Nat) (point : List E) (value : E)
     (oodPoint : List E) (oodValue : E) (hr : heightsOk H n 0 levels = true)
     (hw : ∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 96) :
-    PCost H 96 (fun _ ↦ True) (verifyWhir levels n point value oodPoint oodValue)
+    PCost H 96 (fun _ ↦ True) (Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue)
       (1 + whirCost H 96 n 0 levels) := by
-  unfold verifyWhir
+  unfold Spec.LeanPcs.verifyWhir
   refine PCost.bind sampleChallenge_cost (by omega) fun _ _ ↦ ?_
   exact (whirLevels_cost H n _ _ levels 0 _ 0 rfl hr hw).mono (fun _ h ↦ h) (by omega)
 
@@ -437,7 +438,7 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     obtain ⟨hb, hk⟩ := hP
     simp only [runWithHashC]
     split
-    · rename_i x rest hs hg
+    next x rest hs hg =>
       exact cost_bind (a := 1) (b := b - 1) (absorb_cost hc _ _ _)
         (fun sp ↦ ih x _ _ (b - 1) (hk x) hr) (by omega)
     · exact cost_pure _ _
@@ -453,7 +454,7 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     obtain ⟨hb, hk⟩ := hP
     simp only [runWithHashC]
     split
-    · rename_i n rest hs hg
+    next n rest hs hg =>
       refine cost_bind (a := 2) (b := b - 2) (absorbNonce_cost hc _ _) (fun r ↦ ?_) (by omega)
       obtain ⟨pow, sp⟩ := r
       dsimp only
@@ -466,7 +467,7 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     obtain ⟨h1, h2, h3, hb, hk⟩ := hP
     simp only [runWithHashC]
     split
-    · rename_i root rest hs hg
+    next root rest hs hg =>
       refine cost_bind (a := 1) (b := b - 1) (absorb_cost hc _ _ _) (fun sp0 ↦ ?_) (by omega)
       refine cost_bind (a := 1) (b := b - 2) (absorb_cost hc _ _ _) (fun sp1 ↦ ?_) (by omega)
       refine ih _ _ (b - 2) hk fun r hrr ↦ ?_
@@ -480,7 +481,7 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     obtain ⟨hq, hk⟩ := hP
     simp only [runWithHashC]
     split
-    · rename_i root height width row hri
+    next root height width row hri =>
       obtain ⟨hh, hrow, hww⟩ := hr _ (List.mem_of_getElem? hri)
       have ho := openWithHashC_cost hc.hash hdw root height width row hrow ps s.proof
       have hle : ps.length * (blocks (8 * width) + height) ≤
@@ -500,23 +501,23 @@ end Run
 
 /-- The bytes of `l` elements of `E` are `24` an element. -/
 theorem flatMap_elementBytes_length (l : List E) :
-    (l.flatMap LeanPcs.elementBytes).length = 24 * l.length := by
+    (l.flatMap Spec.LeanPcs.elementBytes).length = 24 * l.length := by
   induction l with
   | nil => rfl
   | cons a l ih =>
     simp only [List.flatMap_cons, List.length_append, ih, List.length_cons,
-      LeanPcs.elementBytes, List.length_reverse, E.toBytes, kBytes_length]
+      Spec.LeanPcs.elementBytes, List.length_reverse, E.toBytes, kBytes_length]
     omega
 
 /-- An element of `E` is `24` bytes. -/
-theorem elementBytes_length (x : E) : (LeanPcs.elementBytes x).length = 24 := by
-  simp only [LeanPcs.elementBytes, List.length_reverse, E.toBytes, List.length_append,
+theorem elementBytes_length (x : E) : (Spec.LeanPcs.elementBytes x).length = 24 := by
+  simp only [Spec.LeanPcs.elementBytes, List.length_reverse, E.toBytes, List.length_append,
     kBytes_length]
 
 /-- A claim's bytes: `90 + 24 n`. -/
-theorem claimBytes_length (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+theorem claimBytes_length (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     (claimBytes shape commitment claim).length = 90 + 24 * shape.n := by
-  have h : (LeanPcs.digestBytes commitment.root).length = 8 * 5 :=
+  have h : (Spec.LeanPcs.digestBytes commitment.root).length = 8 * 5 :=
     digestBytes_length (dw := 5) commitment.root
   simp only [claimBytes, Commitment.bytes, List.length_append, flatMap_elementBytes_length,
     Vector.length_toList, h, elementBytes_length, List.length_cons, List.length_nil]
@@ -530,16 +531,16 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
 
 /-- **The out-of-domain point** costs one block for each of its `n` coordinates. -/
 theorem oodPointWithHash_cost (hK : ∀ data : Bytes, Common.QueryCostAtMost (Kc data) w
-    (blocks data.length)) (shape : Shape) (root : Digest320) :
+    (blocks data.length)) (shape : Spec.LeanPcs.Shape) (root : Digest320) :
     Common.QueryCostAtMost (oodPointWithHash Kc shape root) w shape.n := by
   unfold oodPointWithHash
   have h := mapM_cost (w := w) (fun b : Nat ↦ do
       let digest ← Kc ("leanPCS-ood".toUTF8.toList ++
-        [version.toUInt8, shape.n.toUInt8] ++ LeanPcs.digestBytes root ++ [b.toUInt8])
-      pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))) 1
+        [version.toUInt8, shape.n.toUInt8] ++ Spec.LeanPcs.digestBytes root ++ [b.toUInt8])
+      pure (elementOfBytes ((Spec.Keccak.digestBytes digest).drop (32 - 24)))) 1
     (List.range shape.n) fun b _ ↦ by
       refine cost_bind ((hK _).mono ?_) (fun _ ↦ cost_pure _ 0) le_rfl
-      have hd : (LeanPcs.digestBytes root).length = 8 * 5 :=
+      have hd : (Spec.LeanPcs.digestBytes root).length = 8 * 5 :=
         digestBytes_length (dw := 5) root
       have hs : "leanPCS-ood".toUTF8.toList.length = 11 := by decide +kernel
       simp only [blocks, List.length_append, hs, hd, List.length_cons, List.length_nil]
@@ -547,7 +548,7 @@ theorem oodPointWithHash_cost (hK : ∀ data : Bytes, Common.QueryCostAtMost (Kc
   rwa [List.length_range, Nat.mul_one] at h
 
 /-- **The claim's seed** costs the blocks of the claim's bytes and one call. -/
-theorem claimSeedWithHash_cost (hc : HashCost w S F) (shape : Shape) (commitment : Commitment)
+theorem claimSeedWithHash_cost (hc : HashCost w S F) (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) :
     Common.QueryCostAtMost (claimSeedWithHash S F shape commitment claim) w
       (blocks (90 + 24 * shape.n) + 1) :=
@@ -585,7 +586,7 @@ theorem checkCalls_all :
 
 /-- **The levels of a valid shape**: commitments of heights at most `heightBound`, later
 commitments of at most `96` words a leaf, and at most `2^15 - 2` calls. -/
-theorem calls_facts {shape : Shape} (hv : shape.Valid) {levels : List Level}
+theorem calls_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {levels : List Level}
     (hl : ladder shape.n shape.logInvRate = some levels) :
     heightsOk (heightBound shape.n shape.logInvRate) shape.n 0 levels = true ∧
       (∀ l ∈ levels.take 1, levelHeight shape.n l.whir ≤ heightBound shape.n shape.logInvRate) ∧
@@ -608,12 +609,12 @@ theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : 
     {S : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
     {Kc : Bytes → OracleComp spec Digest256} (hc : HashCost w S F)
     (hK : ∀ data : Bytes, Common.QueryCostAtMost (Kc data) w (blocks data.length))
-    (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) (proof : Proof) :
+    (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) (proof : Proof) :
     Common.QueryCostAtMost (verifyFoldsWithHash S Kc F shape commitment claim proof) w
       verifierCallBound := by
   unfold verifyFoldsWithHash
   split
-  · rename_i levels first rest hl
+  next levels first rest hl =>
     have hv : shape.Valid := valid_of_ladder hl
     obtain ⟨hh, hf, hw, ht⟩ := calls_facts hv hl
     unfold totalCalls at ht
@@ -630,10 +631,10 @@ theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : 
       (verifyWhir_cost _ _ _ _ _ _ _ hh hw) ?_) (fun r ↦ ?_) (by omega)
     · intro r hr
       obtain rfl := List.mem_singleton.1 hr
-      exact ⟨hf first (by simp), le_rfl, by simp [Shape.lanes, Spec.Whir.initialFold]⟩
+      exact ⟨hf first (by simp), le_rfl, by simp [Shape.lanes, Spec.Verifier.Whir.initialFold]⟩
     · rcases r with _ | ⟨⟨folds, s⟩⟩ <;> exact cost_pure _ _
   · exact cost_pure _ _
 
-end LeanPcs.VCalls
+end LeanPcs.Sound.Calls
 
 end

@@ -16,10 +16,7 @@ The sponge over a permutation whose padding outputs several digests for one mess
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 /-! ## Paddings with several outputs -/
 
@@ -73,4 +70,4 @@ noncomputable def realGame (P : Padding Msg (Dg × E)) (iv : SpState Dg E C) {α
     (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) : ProbComp α :=
   (simulateQ (realImpl P iv) D).run' []
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash

@@ -19,15 +19,17 @@ opening not extracted (`Pr_openingsBroken_le`).
 
 @[expose] public section
 
+open Security
+
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
 open Security.Frame (recorded)
 open PcsUse (Always)
 
 /-- An honest commitment's log is its record. -/
-theorem always_recorded_honestCommitment (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+theorem always_recorded_honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     Always (recorded (Security.Frame.honestCommitment shape words)) fun p ↦ p.1.2 = p.2 := by
   unfold Security.Frame.honestCommitment
   rw [PcsUse.recorded_recorded]
@@ -45,7 +47,7 @@ theorem always_recorded_fst {α : Type} {P : α → Prop} :
 /-- **The setups' record**: the setups' log is the record of their calls, and it starts with π1's honest
 commitment's record, of which any property `P` of that commitment's outcomes holds. -/
 theorem always_recorded_setup_split (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
-    {P : Option LeanPcs.Commitment × Rpm.Log → Prop}
+    {P : Option Spec.LeanPcs.Commitment × Rpm.Log → Prop}
     (hP : Always (Security.Frame.honestCommitment (Spec.Pi1.setupShape d.pi1Shape)
       (Spec.Pi1.setupWords program d.pi1Shape)) P) :
     Always (recorded (Security.Recursion.setup d program)) fun z ↦
@@ -126,8 +128,8 @@ export PcsUse.Chain (cost_mono cost_bind cost_pure cost_map cost_bind_always)
 
 /-- **Keccak-256 over the model's `π` makes one call a block.** -/
 theorem keccak_cost (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
-    (keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.VCalls.blocks n) := by
-  refine cost_map _ (cost_mono ?_ (LeanPcs.VCalls.blocks_mono h))
+    (keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.Sound.Calls.blocks n) := by
+  refine cost_map _ (cost_mono ?_ (LeanPcs.Sound.Calls.blocks_mono h))
   rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_keccak256With]
   exact PcsUse.keccak256With_cost d
 
@@ -163,7 +165,7 @@ theorem length_segs_le {s : Bytes} : ∀ (bl : List (List Nat)) (a p : Nat), (se
 theorem chainWith_cost {M : Nat} : ∀ (segs : List Bytes) (st : Bytes), st.length = 32 →
     (∀ seg ∈ segs, seg.length ≤ M) →
     (chainWith Rpm.queryPermutation st segs).QueryCostAtMost Rpm.permutationCallCost
-      (segs.length * LeanPcs.VCalls.blocks (32 + M))
+      (segs.length * LeanPcs.Sound.Calls.blocks (32 + M))
   | [], _, _, _ => trivial
   | seg :: segs, st, hst, hM => by
     unfold chainWith
@@ -185,7 +187,7 @@ theorem reduceF_cost (fold : Fold) (inst : Instance) (input : Bytes) :
   next P hP =>
     have hcl : (input.take claimBytesLen).length ≤ 66 := by simp [claimBytesLen, keyBytes, msgBytes]
     have hn : fold.name.length ≤ 26 := by cases fold <;> decide
-    refine cost_mono (cost_bind_always (b := 13 * LeanPcs.VCalls.blocks (32 + 384))
+    refine cost_mono (cost_bind_always (b := 13 * LeanPcs.Sound.Calls.blocks (32 + 384))
       (keccak_cost _ (n := 135) (by
         simp only [List.length_append, Instance.iv, PcsUse.length_keccak256]; omega))
       (PcsUse.always_keccak256With_length _) fun seed hseed ↦ ?_) (by decide)
@@ -238,7 +240,7 @@ def OpeningsBrokenOut (out : Security.Recursion.Outcome) : Prop :=
 theorem Pr_openingsBroken_le {fold : Fold} {d : Spec.Recursion.Deployment} (h : ∀ st, Shaped fold (instanceAt d st))
     (program : Spec.KeccakVm.Program) (adversary : Adversary) {Q : ℕ} (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (OpeningsBroken d) ≤
-      16 * LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) := by
+      16 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) := by
   have e1 := Pr_traced h program adversary fun t ↦ OpeningsBrokenOut (t.outcome d)
   have e2 := Pr_experiment d program adversary OpeningsBrokenOut
   rw [experiment_frame, PcsUse.Pr_run_map] at e2

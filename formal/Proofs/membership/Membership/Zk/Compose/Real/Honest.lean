@@ -19,10 +19,10 @@ digests are SHAKE256-320 over `π`. `proveCellsH` is the same prover with those 
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain)
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
 section With
 
@@ -51,7 +51,7 @@ def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (O
   let wWords := wTable (mv + 2) (uC ++ vC) (maskLow.getD · #[]) (maskHigh.getD · #[])
   let some wCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
     | return none
-  let wRoot := LeanPcs.digestBytes wCommitted.commitment.root
+  let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
   let (alpha, chain) ← (chain.absorbAll [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod]).sampleWith π
@@ -66,7 +66,7 @@ def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (O
   let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
   let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
     | return none
-  let tRoot := LeanPcs.digestBytes tCommitted.commitment.root
+  let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
   let tOod := tCommitted.commitment.oodValue
   let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
   let revealed := revealedAt index uC vC s
@@ -89,7 +89,7 @@ end With
 theorem proveCellsWith_eq_proveCellsH {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
     (draw : UInt64 → Nat → m (List K)) (index : Index) (statement : Statement) (cells : Array K) :
     proveCellsWith π draw index statement cells =
-      proveCellsH (LeanPcs.shake256_320With π) π draw index statement cells := by
+      proveCellsH (Spec.LeanPcs.shake256_320With π) π draw index statement cells := by
   unfold proveCellsWith proveCellsH Index.commitWith
   simp only [LeanPcs.Prover.commit_eq_commitH, LeanPcs.Prover.prove_eq_proveH]
   rfl

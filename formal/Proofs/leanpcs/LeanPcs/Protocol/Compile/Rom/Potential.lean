@@ -13,6 +13,9 @@ and charges each record a term. In order:
 * the potential of a log (`pot`) and its terms' supermartingale step (`term_step_old`).
 -/
 
+
+open Spec.Verifier.Compile Spec.Prover
+
 namespace LeanPcs.Protocol.Compile.Rom
 
 @[expose] public section
@@ -79,7 +82,7 @@ agreement with the compiled verifier's run is proved, under no failure, in
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 
 /-! ### Histories -/
 
@@ -142,7 +145,7 @@ theorem settle_ok {P : VerifierProgram Bool} :
   | .query i ps k, h, h', p', hr, ha, hs => by
     simp only [settle] at hs
     split at hs
-    · rename_i rows hrows
+    next rows hrows =>
       refine settle_ok (k rows) _ (VerifierProgram.Reachable.query hr ha hrows) ?_ hs
       rw [VerifierProgram.after_append_single _ ha]
       simp [VerifierProgram.after]
@@ -417,7 +420,7 @@ theorem consume_ok {W : Digest dw → ℕ → ℕ → Word} (hW : ∀ r ht w, We
     obtain ⟨hr, ha⟩ := hi
     simp only [consume]
     split
-    · rename_i h1 k hs
+    next h1 k hs =>
       obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
       split
       · have hc := consume_ok hW rest (h1 ++ [Ev.read x]) (.node (k x))
@@ -436,7 +439,7 @@ theorem consume_ok {W : Digest dw → ℕ → ℕ → Word} (hW : ∀ r ht w, We
           · exact hc
           · trivial
       · trivial
-    · rename_i h1 ht w r k hs
+    next h1 ht w r k hs =>
       obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
       split
       · have hc := consume_ok hW rest h1 (.half ht w r k x) ⟨hr1, ha1⟩
@@ -452,7 +455,7 @@ theorem consume_ok {W : Digest dw → ℕ → ℕ → Word} (hW : ∀ r ht w, We
           · exact hc
           · trivial
       · trivial
-    · rename_i h1 b k hs
+    next h1 b k hs =>
       obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
       split
       · exact ⟨hr1, ha1⟩
@@ -496,23 +499,23 @@ theorem decodeAt_ok {ps : List (E × ℕ)} {c : Cons} (hc : ConsOk P ps c) :
   · obtain ⟨⟨hr, ha⟩, hb⟩ := hc
     simp only [decodeAt]
     split
-    · rename_i h1 k hs
+    next h1 k hs =>
       obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
       refine ⟨?_, fun u i hi ↦ ?_⟩
       · split
         · trivial
-        · rename_i hne
+        next hne =>
           obtain ⟨hb1, hg⟩ := hb hne p rfl
           exact ⟨hr, hb1, ha, hg⟩
       · cases hi
         exact ⟨VerifierProgram.Reachable.sample _ hr1 ha1, after_sample_step ha1 _⟩
-    · rename_i h1 k hs
+    next h1 k hs =>
       obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
       exact forced_ok hr1 ha1 ps
-    · rename_i h1 ht w k hs
+    next h1 ht w k hs =>
       obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
       exact forced_ok hr1 ha1 ps
-    · rename_i h1 b k hs
+    next h1 b k hs =>
       obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
       exact forced_ok hr1 ha1 ps
     · exact ⟨trivial, fun _ _ hi ↦ by simp at hi⟩
@@ -528,7 +531,7 @@ theorem decodeAt_ok {ps : List (E × ℕ)} {c : Cons} (hc : ConsOk P ps c) :
     refine ⟨⟨hr', boundary_append_grind h b, ha', by simp [grindBits_append_grind]⟩, ?_⟩
     intro u i hi
     split at hi
-    · rename_i h1 k' hs
+    next h1 k' hs =>
       obtain ⟨hr1, ha1⟩ := settle_ok k _ hr' ha' hs
       cases hi
       exact ⟨VerifierProgram.Reachable.sample _ hr1 ha1, after_sample_step ha1 _⟩
@@ -552,15 +555,15 @@ theorem stepF_ok_of (ℓ : Log dw) (δ : Dec) (t : KeccakState)
     ShapeOk P (stepF σ P ℓ δ t).1 ∧ ∀ u i, (stepF σ P ℓ δ t).2 u = some i → InfoOk P i := by
   unfold stepF
   split
-  · rename_i x _
+  next x _ =>
     unfold rootStep
     split
-    · rename_i hr
+    next hr =>
       exact ⟨⟨hr.1, hr.2.1, after_nodeAt hr, by simpa using hr.2.2.1⟩,
         fun _ i hi ↦ by cases hi; exact ⟨hr.1, after_nodeAt hr⟩⟩
     · exact ⟨trivial, fun _ _ hi ↦ by simp at hi⟩
   · split
-    · rename_i h pos hinfo
+    next h pos hinfo =>
       exact decodeAt_ok (consume_ok (fun r ht w ↦ wellShaped_extract _ r ht w) _ h pos
         (hδ _ _ hinfo))
     · exact ⟨trivial, fun _ _ hi ↦ by simp at hi⟩
@@ -627,10 +630,10 @@ record's average and the failure terms are in `LeanPcs.Protocol.Compile.Rom.Step
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 open scoped ENNReal
 
-/- The enumerations of the digests and of `KState` must never be unfolded by unification. -/
+/- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ### Freshness -/
@@ -961,7 +964,7 @@ variable (D : List Ev → Prop)
 of `b` bits passed on the permutation's third lane after a nonce. -/
 noncomputable def powF : Option (ℕ × E) → KeccakState → ℝ≥0∞
   | none, _ => 1
-  | some (b, _), u => ind (powOk b (Keccak.lane u 3) = true)
+  | some (b, _), u => ind (powOk b (F1600.lane u 3) = true)
 
 /-- The group value of a state record: after the seed the group's first squeeze is a later
 permutation (`gv`); after a proof of work it is the state's own challenge (`gv1`). -/

@@ -18,16 +18,18 @@ that proof, where the hashed inputs are fresh for the adversary, with errors tha
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Complete
 
 /-- **The refusals have probability at most `ρ Q`** against every adversary of `Q` calls of `π`
 and `π⁻¹`: the layout admitted, the point hiding the data, and the honest prover refusing. -/
 def ZkRefusalAtMost (ρ : ℕ → ℚ) : Prop :=
-  ∀ (adversary : ZkCompletenessAdversary) (Q : ℕ), adversary.CallsAtMost Q →
+  ∀ (adversary : Security.LeanPcs.ZkCompletenessAdversary) (Q : ℕ), adversary.CallsAtMost Q →
     Rpm.Pr (Rpm.run (zkRefusalExperiment adversary))
       (fun o ↦ o.1 = true ∧ o.2.1 = true ∧ o.2.2 = true) ≤ ρ Q
 
-/-- The bound on the refusals that `LeanPcs.ZkCompleteness` leaves room for. -/
+/-- The bound on the refusals that `Security.LeanPcs.ZkCompleteness` leaves room for. -/
 def zkRefusalBound (Q : ℕ) : ℚ := 1 / 2 ^ 120 + ((Q : ℚ) + 2 ^ 51) / 2 ^ 189
 
 end LeanPcs.Complete

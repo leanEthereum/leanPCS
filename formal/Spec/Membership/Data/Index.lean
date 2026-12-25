@@ -25,7 +25,7 @@ def indexOod : E :=
   E.ofLimbs (K.ofLane 0x137738e9ad791198) (K.ofLane 0x2a6e36e3d6a36a04) (K.ofLane 0xd4a3b6ebcb8db47f)
 
 /-- **The deployed index commitment** (`Index::new(&HalfCircuit::of(&membership())).commitment()`). -/
-def indexCommitment : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes indexRoot, indexOod⟩
+def indexCommitment : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes indexRoot, indexOod⟩
 
 end Spec.Membership.Data
 

@@ -22,8 +22,8 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs hiding verifyWith
-open Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Keccak
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -36,19 +36,19 @@ omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The chain's start.** -/
 theorem initWith_natural (label : Bytes) :
     φ (Chain.initWith π label) = Chain.initWith (fun x ↦ φ (π x)) label := by
-  simp only [Chain.initWith, hbind, hpure, LeanPcs.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
+  simp only [Chain.initWith, hbind, hpure, LeanPcs.Common.keccak256With_natural φ hpure hbind]
 
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- **A challenge.** -/
 theorem sampleWith_natural (chain : Chain) :
     φ (chain.sampleWith π) = chain.sampleWith (fun x ↦ φ (π x)) := by
-  simp only [Chain.sampleWith, hbind, hpure, LeanPcs.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
+  simp only [Chain.sampleWith, hbind, hpure, LeanPcs.Common.keccak256With_natural φ hpure hbind]
 
 -- The loop's alternatives run on every goal; on some goals one of them changes nothing.
 set_option linter.unusedTactic false in
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The reduction.** -/
-theorem reduceWith_natural (index : LeanPcs.Commitment) (statement : Statement) (stream : List E)
+theorem reduceWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E)
     (logRows : ℕ) :
     φ (reduceWith π index statement stream logRows) =
       reduceWith (fun x ↦ φ (π x)) index statement stream logRows := by
@@ -61,7 +61,7 @@ theorem reduceWith_natural (index : LeanPcs.Commitment) (statement : Statement) 
 
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The verifier.** -/
-theorem verifyWith_natural (index : LeanPcs.Commitment) (statement : Statement) (stream : List E)
+theorem verifyWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E)
     (logRows : ℕ) :
     φ (verifyWith π index statement stream logRows) =
       verifyWith (fun x ↦ φ (π x)) index statement stream logRows := by
@@ -80,7 +80,7 @@ theorem k320With_natural (x : Bytes) : φ (Frame.k320With π x) = Frame.k320With
 theorem pcsStatementWith_natural (claims : List Bytes) :
     φ (Frame.pcsStatementWith π claims) = Frame.pcsStatementWith (fun y ↦ φ (π y)) claims := by
   simp only [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.claimHashWith, Frame.h40With, hbind,
-    HashSig.OverPermutation.mapM_natural φ hpure hbind, k320With_natural φ hpure hbind]
+    LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, k320With_natural φ hpure hbind]
   rfl
 
 /-- **The index's commitment.** -/

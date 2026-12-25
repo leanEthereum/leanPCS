@@ -199,7 +199,7 @@ theorem one_add_ey_add_cube : (1 : E) + ey + ey * ey * ey = 0 := by
   rw [h, CharTwo.add_self_eq_zero, CharTwo.add_self_eq_zero, add_zero]
 
 /-- `Spec`'s `Y` is leanVM's `y`. -/
-theorem ey_eq : ey = Spec.Field.y := rfl
+theorem ey_eq : ey = LeanPcs.Field.y := rfl
 
 /-- The mask a slot `a = 0` of group `g` carries at position `x` (`tTable`'s `μ`). -/
 def muAt (masks : ℕ → ℕ → Array K) (g x : ℕ) : K :=
@@ -258,11 +258,11 @@ theorem tCol_tWords (dt : TData) (masks : ℕ → ℕ → Array K) (g3 g4 : Bool
       E.ofLimbs (dt.word 24 0 g x) (dt.word 24 2 g x) (dt.word 24 1 g x) := by
   unfold Membership.Claims.tCol
   simp only [tWord_tWords, slotOf, Bool.false_eq_true, ↓reduceIte, add_zero, mul_zero, mul_one, zero_add]
-  rw [Spec.Field.ofLimbs_eq, ← ey_eq]
+  rw [LeanPcs.Field.ofLimbs_eq, ← ey_eq]
   set μ := muAt masks (cubeIdx b / 2 ^ 20 + 8 * ((if g3 then 1 else 0) + 2 * (if g4 then 1 else 0)))
     (cubeIdx b % 2 ^ 20)
   simp only [show (1 : ℕ) ≠ 3 by omega, show (2 : ℕ) ≠ 3 by omega, show (0 : ℕ) ≠ 3 by omega,
-    show (0 : ℕ) ≠ 1 by omega, show (2 : ℕ) ≠ 1 by omega, ↓reduceIte, Spec.Field.ofK_add]
+    show (0 : ℕ) ≠ 1 by omega, show (2 : ℕ) ≠ 1 by omega, ↓reduceIte, LeanPcs.Field.ofK_add]
   have hm := one_add_ey_add_cube
   linear_combination (ofK μ) * hm
 

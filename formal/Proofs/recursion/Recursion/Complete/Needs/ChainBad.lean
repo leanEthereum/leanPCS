@@ -33,9 +33,9 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad)
 
@@ -54,8 +54,8 @@ variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 
 /-- **π1's setup commitment, as evaluations give it**: leanPCS's honest commitment of π1's setup words, recomputed
 from their answers (`Pi2.Sound.honestCommitOf`). -/
-def c1At (H : Evals) : Option LeanPcs.Commitment :=
-  Pi2.Sound.honestCommitOf (LeanPcs.RpmVcv.lookupEval H) (Spec.Pi1.setupShape d.pi1Shape)
+def c1At (H : Evals) : Option Spec.LeanPcs.Commitment :=
+  Pi2.Sound.honestCommitOf (LeanPcs.Protocol.Rpm.lookupEval H) (Spec.Pi1.setupShape d.pi1Shape)
     (Spec.Pi1.setupWords program d.pi1Shape)
 
 attribute [local irreducible] c1At

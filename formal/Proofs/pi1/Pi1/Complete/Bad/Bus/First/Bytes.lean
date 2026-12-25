@@ -1,6 +1,7 @@
 -- New here: a Merkle node's hash is one call, on a block of its children's bytes, never the bus draw's.
 module
 
+public import LeanPcs.Common.Sponge
 public import Pi1.Complete.Bad.Bus.Unique.Root
 public import LeanPcs.Zk.Lanes320
 
@@ -19,7 +20,8 @@ byte `120` is the padding's `0x01` (**`pairCall_ne_blockOf`**). A digest's bytes
 
 namespace Pi1.Complete.Bad
 
-open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
 
 /-- **A digest's bytes** are its digest part's. -/
@@ -34,19 +36,6 @@ def pairPad (m : Spec.Bytes) : Spec.Bytes := m ++ [0x1F] ++ List.replicate 54 0 
 
 theorem length_pairPad {m : Spec.Bytes} (hm : m.length = 80) : (pairPad m).length = 136 := by
   simp [pairPad, hm]
-
-/-- The bytes of a block made from `136` bytes. -/
-theorem toBytes_ofBytes {P : List UInt8} (hP : P.length = 136) : (KBlock.ofBytes P).toBytes = P := by
-  unfold KBlock.toBytes KBlock.ofBytes
-  rw [Vector.toList_ofFn, Vector.toList_ofFn]
-  refine List.ext_getElem (by simp only [List.length_append, List.length_ofFn, hP]) fun i h1 h2 ↦ ?_
-  rw [List.getElem_append]
-  split_ifs with hi
-  · rw [List.getElem_ofFn, List.getD_eq_getElem _ _ h2]
-  · rw [List.getElem_ofFn, List.getD_eq_getElem _ _ (by simp only [List.length_ofFn] at hi ⊢; omega)]
-    congr 1
-    simp only [List.length_ofFn] at hi ⊢
-    omega
 
 /-- **The blocks of a node's message**: one, its padded bytes. -/
 theorem shakeBlocks_pair {m : Spec.Bytes} (hm : m.length = 80) :
@@ -89,7 +78,7 @@ theorem pairCall (g : KeccakState → KeccakState) {m : Spec.Bytes} (hm : m.leng
     have h := toList_regroup_symm (Common.regroup (KBlock.ofBytes (pairPad m)))
     rw [Equiv.symm_apply_apply] at h
     rw [← h]
-    exact toBytes_ofBytes (length_pairPad hm)
+    exact Common.KBlock.toBytes_ofBytes (length_pairPad hm)
   · rw [shake_eq, shakeBlocks_pair hm, spongeEnd_cons, spongeEnd_nil, kitAt_eq]
     rfl
 

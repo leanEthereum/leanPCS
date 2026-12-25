@@ -13,7 +13,7 @@ The definitions of `Pi2.Circuit.Facts` that `pi2-witness-check` evaluates, witho
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.LeanIsa Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **The check of π2's compiled circuit** (a part of `acceptsCheck`): the flow of the compiler's run passes, and so
 does every Keccak-f instance of the run, D8t's in rows of 8, S32's in rows of 32. -/

@@ -1,6 +1,6 @@
 module
 
-public import Spec.Schemes.LeanPcsProver
+public import Spec.LeanPcs.Prover
 public import LeanPcs.Common.MonadMorphism
 public import LeanPcs.Protocol.WithHash
 
@@ -16,10 +16,9 @@ function over `φ ∘ π`.
 
 namespace LeanPcs.Natural
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (findNonceBelow)
-open LeanPcs
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open LeanPcs.Protocol (findNonceBelow)
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -59,11 +58,11 @@ theorem absorbNonce_natural (sp : Sponge) (x : E) :
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with a nonce search. -/
 theorem searchM_natural (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
-    φ (LeanPcs.WhirProver.searchM π bits sp start count) =
-      LeanPcs.WhirProver.searchM (fun x ↦ φ (π x)) bits sp start count
+    φ (Spec.Prover.searchM π bits sp start count) =
+      Spec.Prover.searchM (fun x ↦ φ (π x)) bits sp start count
   | _, 0 => hpure _
   | start, count + 1 => by
-    simp only [LeanPcs.WhirProver.searchM, hbind, absorbNonce_natural φ hpure hbind]
+    simp only [Spec.Prover.searchM, hbind, absorbNonce_natural φ hpure hbind]
     refine bind_congr fun r ↦ ?_
     split
     · exact hpure _
@@ -78,16 +77,16 @@ theorem findNonceBelow_natural (bits : Nat) (sp : Sponge) (fuel : Nat) :
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with the specification's proof-of-work search. -/
 theorem findNonceM_natural (bits : Nat) (sp : Sponge) :
-    φ (LeanPcs.WhirProver.findNonceM π bits sp) =
-      LeanPcs.WhirProver.findNonceM (fun x ↦ φ (π x)) bits sp :=
-  findNonceBelow_natural φ hpure hbind π bits sp LeanPcs.WhirProver.grindTries
+    φ (Spec.Prover.findNonceM π bits sp) =
+      Spec.Prover.findNonceM (fun x ↦ φ (π x)) bits sp :=
+  findNonceBelow_natural φ hpure hbind π bits sp Spec.Prover.grindTries
 
 /-- A monad morphism commutes with `Array.mapM`. -/
 theorem arrayMapM_natural {α β : Type} (f : α → m β) (arr : Array α) :
     φ (arr.mapM f) = arr.mapM fun a ↦ φ (f a) := by
   rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList,
-    HashSig.OverPermutation.map_natural φ hpure hbind,
-    HashSig.OverPermutation.mapM_natural φ hpure hbind]
+    LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+    LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind]
 
 /-! ## The hash -/
 
@@ -122,25 +121,25 @@ theorem hashPairWith_natural (left right : Digest320) :
 
 /-- A monad morphism commutes with the climb of an opening's nodes. -/
 theorem climbLevels_natural : ∀ (height : Nat) (nodes : List (Nat × Digest320)) (bytes : Bytes),
-    φ (climbLevels π height nodes bytes) = climbLevels (fun x ↦ φ (π x)) height nodes bytes
-  | 0, nodes, bytes => by simp only [climbLevels, hpure]
+    φ (Spec.LeanPcs.climbLevels π height nodes bytes) = Spec.LeanPcs.climbLevels (fun x ↦ φ (π x)) height nodes bytes
+  | 0, nodes, bytes => by simp only [Spec.LeanPcs.climbLevels, hpure]
   | height + 1, nodes, bytes => by
-    simp only [climbLevels]
+    simp only [Spec.LeanPcs.climbLevels]
     split
     · exact hpure _
-    · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
+    · simp only [hbind, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, hpure,
         hashPairWith_natural φ hpure hbind, climbLevels_natural height]
 
 /-- A monad morphism commutes with the opening of a commitment. -/
 theorem openWith_natural (root : Digest320) (height width row : Nat) (positions : List Nat)
     (bytes : Bytes) :
-    φ (openWith π root height width row positions bytes) =
-      openWith (fun x ↦ φ (π x)) root height width row positions bytes := by
-  unfold openWith
+    φ (Spec.LeanPcs.openWith π root height width row positions bytes) =
+      Spec.LeanPcs.openWith (fun x ↦ φ (π x)) root height width row positions bytes := by
+  unfold Spec.LeanPcs.openWith
   dsimp only
   split
   · exact hpure _
-  · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
+  · simp only [hbind, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, hpure,
       hashLeafWith_natural φ hpure hbind, climbLevels_natural φ hpure hbind]
     refine bind_congr fun nodes ↦ bind_congr fun r ↦ ?_
     split
@@ -149,22 +148,22 @@ theorem openWith_natural (root : Digest320) (height width row : Nat) (positions 
 
 /-- A monad morphism commutes with the verifier's run. -/
 theorem run_natural {A : Type} (P : VerifierProgram A) : ∀ s : PcsState,
-    φ (run π P s) = run (fun x ↦ φ (π x)) P s := by
+    φ (Spec.LeanPcs.run π P s) = Spec.LeanPcs.run (fun x ↦ φ (π x)) P s := by
   induction P with
   | ret a => intro s; exact hpure _
   | fail => intro s; exact hpure _
   | read k ih =>
     intro s
-    simp only [run]
+    simp only [Spec.LeanPcs.run]
     split
     · simp only [hbind, absorb_natural φ hpure hbind, ih]
     · exact hpure _
   | sample k ih =>
     intro s
-    simp only [run, hbind, squeeze_natural φ hpure hbind, ih]
+    simp only [Spec.LeanPcs.run, hbind, squeeze_natural φ hpure hbind, ih]
   | grind bits k ih =>
     intro s
-    simp only [run]
+    simp only [Spec.LeanPcs.run]
     split
     · simp only [hbind, absorbNonce_natural φ hpure hbind]
       refine bind_congr fun r ↦ ?_
@@ -174,13 +173,13 @@ theorem run_natural {A : Type} (P : VerifierProgram A) : ∀ s : PcsState,
     · exact hpure _
   | commit height width row k ih =>
     intro s
-    simp only [run]
+    simp only [Spec.LeanPcs.run]
     split
     · simp only [hbind, absorb_natural φ hpure hbind, ih]
     · exact hpure _
   | query i ps k ih =>
     intro s
-    simp only [run]
+    simp only [Spec.LeanPcs.run]
     split
     · simp only [hbind, openWith_natural φ hpure hbind]
       refine bind_congr fun r ↦ ?_
@@ -192,7 +191,7 @@ theorem run_natural {A : Type} (P : VerifierProgram A) : ∀ s : PcsState,
 /-- A monad morphism commutes with the out-of-domain point. -/
 theorem oodPointWith_natural (shape : Shape) (root : Digest320) :
     φ (oodPointWith π shape root) = oodPointWith (fun x ↦ φ (π x)) shape root := by
-  simp only [oodPointWith, hbind, hpure, HashSig.OverPermutation.mapM_natural φ hpure hbind,
+  simp only [oodPointWith, hbind, hpure, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind,
     keccak256With_natural φ hpure hbind]
 
 omit [LawfulMonad m] [LawfulMonad n] in
@@ -219,9 +218,9 @@ theorem verifyFoldsWith_natural (shape : Shape) (commitment : Commitment)
 /-- A monad morphism commutes with the verifier of an opening. -/
 theorem verifyWith_natural (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (proof : Proof) :
-    φ (verifyWith π shape commitment claim proof) =
-      verifyWith (fun x ↦ φ (π x)) shape commitment claim proof := by
-  simp only [verifyWith, hbind, hpure, verifyFoldsWith_natural φ hpure hbind]
+    φ (Spec.LeanPcs.verifyWith π shape commitment claim proof) =
+      Spec.LeanPcs.verifyWith (fun x ↦ φ (π x)) shape commitment claim proof := by
+  simp only [Spec.LeanPcs.verifyWith, hbind, hpure, verifyFoldsWith_natural φ hpure hbind]
 
 /-! ## The prover -/
 
@@ -241,7 +240,7 @@ theorem buildTreeM_natural (height : Nat) (word : Word) :
 
 /-- A monad morphism commutes with the prover's run. -/
 theorem runFrom_natural {A B : Type} (P : VerifierProgram A) :
-    ∀ (S : Option (LeanPcs.WhirProver.Script B)) (sp : Sponge) (cs : List (Prover.Tree × Nat)),
+    ∀ (S : Option (Spec.Prover.Script B)) (sp : Sponge) (cs : List (Prover.Tree × Nat)),
       φ (Prover.runFrom π P S sp cs) =
         Prover.runFrom (fun x ↦ φ (π x)) P S sp cs := by
   induction P with

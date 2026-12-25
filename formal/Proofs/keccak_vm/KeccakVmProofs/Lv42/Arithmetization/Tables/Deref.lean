@@ -25,7 +25,7 @@ public import Mathlib.Algebra.CharP.Two
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26`. The columns
 are `crates/leanvm_core/src/tables.rs:591-614` (`mod deref`, in that order), the store coordinates
 `tables.rs:621-628` (`deref_store`), the flushes `tables.rs:638-648` (`DerefTable::flushes`),
-matching specification §7.4 (`doc/leanvm/body/07-instruction-tables.tex:66-92`). There is no
+matching specification §7.4. There is no
 constraint enforcing Boolean flags. Local soundness instead requires the bytecode pull's
 canonical-entry guarantee, whose decoder (`decode`) admits only the three flag pairs. The typed
 public program stores `Instr` values; this does not supply a raw-program parser or its
@@ -77,8 +77,8 @@ from the semantic premise through `deref_refines_iff`: the tuple `main` emits de
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
-open Lv42.Parameters Lv42.Semantics
+open Spec.Field LeanPcs.Field
+open Lv42.Parameters Lv42.Semantics LeanPcs.Field
 
 /-! ## The row -/
 

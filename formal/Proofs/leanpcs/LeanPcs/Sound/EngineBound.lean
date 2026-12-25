@@ -33,9 +33,9 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier LeanPcs.RpmVcv LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Verifier LeanPcs.Protocol.Rpm LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
 
 /-- The cost of a query in the round-by-round analysis is below one. -/
 theorem pcsEps_lt_one : pcsEps < 1 :=

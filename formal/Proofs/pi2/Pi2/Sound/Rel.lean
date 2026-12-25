@@ -25,7 +25,7 @@ push is zero.
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Common
 
 variable (c : Circuit) (sigma : Nat → Nat) (scalars : List E) (wP : E[X])
 

@@ -30,7 +30,7 @@ public import PcsUse.Opening
 # PcsUse
 
 leanPCS as the protocols use it, from `LeanPcs.theorems_hold` and leanPCS's transfer, in the statement's
-random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
+random-permutation model (`Security.Rpm.Comp`, `Security.Rpm.Pr`), generic in the protocol:
 
 * `PcsUse.Basic`, `PcsUse.Run`: recorded games (`Security.Frame.recorded` composes), the model's probabilities
   (monotone, subadditive, read in VCVio), leanPCS's verifier's calls (`verifyBytesWith_cost`);
@@ -60,7 +60,7 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   verifier on the claim (`verifyBytesWith_claimBytes`);
 * `PcsUse.Games`: a protocol's experiment as a recorded game (`recorded_seq`: a recorded setup and a recorded
   adversary are one recorded game, the logs one after the other; `Pr_run_recorded`), and the calls
-  (`queryCostAtMost_bind`, `queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);
+  (`queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);
 * `PcsUse.Zk.Layouts`: what the membership proof's `W` and `T` layouts must satisfy to be masked layouts
   (`ZkLayout`) of leanPCS's zero-knowledge chain (`LeanPcs.Zk.Masked`), which membership's zero knowledge composes;
 * `PcsUse.Chain`: the PIOPs' Keccak-256 chains in a transcript (runs, states, challenges, their bad sets), and costs;

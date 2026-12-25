@@ -21,7 +21,7 @@ cache's base id is not read (`Pi1.Ids.weightBase_of_linear Pi1.Ids.weightAtLinea
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 
 section Batch
 
@@ -102,10 +102,10 @@ theorem extOf_self (n : ℕ) (r : List E) : extOf n n r = 1 := by simp [extOf]
 theorem fold_take_eq_mle (a : Array K) (n V : ℕ) (h : a.size = 2 ^ n) (r : List E) (hn : n ≤ V)
     (hr : r.length = V) :
     foldAll (stE (Pi1.Piop.stk (wordsOf a n h)) n) (r.take n) 0 =
-      LeanPcs.Protocol.Verifier.multilinearEval (a.toList.map ofK) (r.take n) := by
+      Spec.Verifier.multilinearEval (a.toList.map ofK) (r.take n) := by
   have := stackFold (wordsOf a n h) n (r.take n) le_rfl (by simp; omega)
   refine this.trans ?_
-  show extOf n n (r.take n) * LeanPcs.Protocol.Verifier.multilinearEval (a.toList.map ofK) ((r.take n).take n) = _
+  show extOf n n (r.take n) * Spec.Verifier.multilinearEval (a.toList.map ofK) ((r.take n).take n) = _
   rw [extOf_self, one_mul, List.take_take, min_self]
 
 /-- **The batch's end on the honest proof**: its terminal is zero, its openings the commitments at the point cut to
@@ -123,11 +123,11 @@ theorem batchEnd_honest (r values : List E) (hr : r.length = batchVarsOf layouts
     (batchEndE combined layouts ringMap lambda r ((prodOf combined layouts ringMap lambda stk).T r) values).1 =
       (combined.zip values).map (fun x ↦ (x.1.1, r.take (layoutOf layouts x.1.1).vars, x.2)) ∧
     ∀ k (hk : k < combined.length), values.getD k 0 =
-      LeanPcs.Protocol.Verifier.multilinearEval ((stk (combined.get ⟨k, hk⟩).1).toList.map ofK)
+      Spec.Verifier.multilinearEval ((stk (combined.get ⟨k, hk⟩).1).toList.map ofK)
         (r.take (layoutOf layouts (combined.get ⟨k, hk⟩).1).vars) := by
   set P := prodOf combined layouts ringMap lambda stk
   have hval : ∀ k (hk : k < combined.length), values.getD k 0 =
-      LeanPcs.Protocol.Verifier.multilinearEval ((stk (combined.get ⟨k, hk⟩).1).toList.map ofK)
+      Spec.Verifier.multilinearEval ((stk (combined.get ⟨k, hk⟩).1).toList.map ofK)
         (r.take (layoutOf layouts (combined.get ⟨k, hk⟩).1).vars) := fun k hk ↦ by
     rw [hvals k hk, B_eq_stE combined layouts ringMap lambda stk hsize k hk,
       fold_take_eq_mle _ _ _ _ r (layoutOf_le layouts _) hr]
@@ -159,7 +159,7 @@ theorem batchEnd_honest (r values : List E) (hr : r.length = batchVarsOf layouts
   unfold endTerm
   simp only [zero_add]
   linear_combination (lambda ^ k * weightAtE x.2 (layoutOf layouts x.1) r (10000 * k) ringMap *
-    extOf (layoutOf layouts x.1).vars (batchVarsOf layouts) r * values.getD k 0) * Base.two_eq_zero_E
+    extOf (layoutOf layouts x.1).vars (batchVarsOf layouts) r * values.getD k 0) * LeanPcs.Field.two_eq_zero_E
 
 end Batch
 

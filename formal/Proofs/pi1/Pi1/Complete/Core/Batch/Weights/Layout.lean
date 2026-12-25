@@ -20,7 +20,7 @@ blocks' indices): **`layoutGood_layoutsOf`**, at every shape, so every layout `l
 
 namespace Pi1.Complete.Core.Batch.Weights
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids LeanPcs.Field
 
 /-- **A column list gives each column one variables' count.** -/
 def Functional (columns : List (Column × ℕ × Bool)) : Prop :=

@@ -1,8 +1,8 @@
 /-
   LeanPcs.Protocol.Keccak.Multilinear
 
-  Equality weights at a point, the verifier's `eq_kernel`, `multilinear_eval` and `dot` read as
-  sums over the hypercube, and the polynomial dependence of such sums on one coordinate.
+  Equality weights at a point and the verifier's `eq_kernel`, and the hypercube point of an index
+  in `E`.
 -/
 
 module
@@ -17,24 +17,21 @@ import Mathlib.Algebra.CharP.Two
 import LeanPcs.Protocol.Whir.Complete.Tables
 
 /-!
-# Multilinear sums
+# Equality weights
 
 The verifier's points are lists, the first coordinate the lowest bit of an index
 (`eq_kernel`, `crates/verifier/src/multilinear.rs`). Here:
 
-* `eqAt pt w = Π_k eq(pt_k, bit k of w)`, defined coordinate by coordinate from the first;
-  `eqKernel_getD`: the verifier's `eqKernel pt` lists `eqAt pt w` for `w < 2^|pt|`;
-  `sum_eqAt`: the weights sum to one; `eqAt_append`: a point split in two;
-* `bitsE z m`: the hypercube point of index `z`, `eqAt_bitsE_lt`: equality weights at a cube point
-  are an indicator;
-* `multilinearEval_eq`, `dot_eqKernel`: the verifier's evaluation and inner product as sums;
-* `polyLE_eqAt`: `eqAt` is affine in each coordinate, so a sum of products of `k` multilinear
-  extensions is a polynomial of degree `k` in any one coordinate (`PolyLE`).
+* `eqAt pt w = Π_k eq(pt_k, bit k of w)`, defined coordinate by coordinate from the first
+  (`eqAt_nil`, `eqAt_cons`); `eqAt_mod`: it reads the low `|pt|` bits of `w`; `eqAt_append`: a
+  point split in two;
+* `eqKernel_getD`: the verifier's `eqKernel pt` lists `eqAt pt w` for `w < 2^|pt|`;
+* `bitsE z m`: the hypercube point of index `z`, of `m` coordinates (`bitsE_length`).
 -/
 
 namespace LeanPcs.Protocol.KeccakGkr
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd.Complete Finset
+open Spec.Field Spec.Verifier LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd.Complete Finset
 
 @[expose] public section
 
@@ -109,10 +106,6 @@ def bitsE : ℕ → ℕ → List E
 @[simp] theorem bitsE_length : ∀ (z m : ℕ), (bitsE z m).length = m
   | _, 0 => rfl
   | z, m + 1 => by simp [bitsE, bitsE_length (z / 2) m]
-
-/-! ## The verifier's evaluations -/
-
-/-! ## Degrees in one coordinate -/
 
 end
 end LeanPcs.Protocol.KeccakGkr

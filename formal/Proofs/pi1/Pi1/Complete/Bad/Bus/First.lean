@@ -21,7 +21,8 @@ leaf is held by an older edge, and every call of its hash is old (`old_of_shake`
 
 namespace Pi1.Complete.Bad
 
-open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
 open PcsUse (leafBytes)
 
@@ -113,7 +114,7 @@ theorem zipWith_zip_head {α β γ δ : Type} (f : α × β → γ → δ) (a : 
       exact ⟨q, b, h.1.symm⟩
 
 /-- The first level of a ladder is at the ladder's rate exponent. -/
-theorem ladder_head {n r : ℕ} {first : LeanPcs.Level} {rest : List LeanPcs.Level}
+theorem ladder_head {n r : ℕ} {first : Spec.LeanPcs.Level} {rest : List Spec.LeanPcs.Level}
     (h : ladder n r = some (first :: rest)) : first.whir.logInvRate = r := by
   unfold ladder at h
   split_ifs at h with h1
@@ -142,14 +143,14 @@ theorem treeFirst : TreeFirst := by
   · exact Or.inl hb
   right
   unfold treeCalls at hcalls ⊢
-  unfold LeanPcs.Prover.commit at hcm
+  unfold Spec.LeanPcs.Prover.commit at hcm
   split at hcm
   next first rest hl =>
     simp only [hl] at hcalls ⊢
-    set h := LeanPcs.Protocol.Verifier.levelHeight (c1Shape T.shape).n first.whir with hh
-    set word := LeanPcs.WhirProver.stackWordFast (c1Shape T.shape).n (c1Shape T.shape).logInvRate
+    set h := Spec.Verifier.levelHeight (c1Shape T.shape).n first.whir with hh
+    set word := Spec.Prover.stackWordFast (c1Shape T.shape).n (c1Shape T.shape).logInvRate
       (c1Words T (qflockOf T)).toArray with hword
-    have hlog : ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) h word).run []).2 =
+    have hlog : ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) h word).run []).2 =
         treeLog g h word := by
       rw [buildTreeM_logForm g h word [], List.append_nil]
     rw [hlog] at hcalls ⊢
@@ -161,7 +162,7 @@ theorem treeFirst : TreeFirst := by
     have hh1 : 1 ≤ h := by
       have hr := ladder_head hl
       have : (c1Shape T.shape).logInvRate = 1 := rfl
-      rw [hh, LeanPcs.Protocol.Verifier.levelHeight, hr, this]
+      rw [hh, Spec.Verifier.levelHeight, hr, this]
       omega
     have htop : HeldE E' x y (topOf g h (leavesOf g h word)) := by
       refine ⟨(x, y), List.mem_cons_self .., ?_⟩

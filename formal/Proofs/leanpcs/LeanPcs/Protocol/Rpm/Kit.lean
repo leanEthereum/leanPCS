@@ -18,7 +18,7 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # The transfer's reading of a sponge hash
 
-`LeanPcs.Common`'s two-oracle transfer (`Common.transfer2`) is stated on states split into a digest part
+`LeanPcs.Common`'s two-oracle transfer (`LeanPcs.Common.transfer2`) is stated on states split into a digest part
 `Dg`, the rest of the rate `E` and the capacity, for a padding into blocks `Dg × E`. A verifier
 hashes to digests `D` on lanes and permutes lane states (`CallsOf D`). A `SpongeKit D Dg E` holds
 what relates the two: the padding, the bijections of the states and of the digests, the initial
@@ -34,10 +34,10 @@ For a kit `K`:
 * `post_relabel`, `adv_relabel`: so do the lazily sampled permutations, the hash being the sponge.
 -/
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Common
+open Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -416,6 +416,6 @@ theorem realGame2_eq {δ : Type} (X : OracleComp (D2SpecOf Dg E) δ) :
 
 end SpongeKit
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm
 
 end

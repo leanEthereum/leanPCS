@@ -8,7 +8,7 @@ public import LeanPcs.Zk.Step.M1Env
 What `m1On_hits` (`LeanPcs.Zk.Masked.Step.M1Hits`: `M1` is a guess that hits a hidden leaf, or a bad history)
 reads that is not of the layout.
 
-* `Rpm.Free.any_or_inv_of_mem_support`: a step of the run satisfies a predicate, or the run keeps an invariant.
+* `Security.Rpm.Free.any_or_inv_of_mem_support`: a step of the run satisfies a predicate, or the run keeps an invariant.
 * `hashedOf_append`, `mem_hashedOf`: the queries of `H` of a log.
 * `any_or_iff`, `everBad_of_any`: a step of a trace satisfies one of two predicates; a step whose history
   before it is bad makes the history of the trace turn bad.
@@ -16,7 +16,9 @@ reads that is not of the layout.
 
 @[expose] public section
 
-namespace Rpm.Free
+open Security
+
+namespace Security.Rpm.Free
 
 open OracleComp
 
@@ -51,14 +53,14 @@ theorem any_or_inv_of_mem_support (env : (q : Q) → StateT σ ProbComp (A q))
       · exact .inl (.inr h')
       · exact .inr h'
 
-end Rpm.Free
+end Security.Rpm.Free
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
-open Rpm.Free (Trace)
+open Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## Logs -/

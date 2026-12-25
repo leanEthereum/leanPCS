@@ -18,7 +18,7 @@ port's word `4l + 2` and the output port's `4l` (`keccakSlot_sha3`); `END_BIT` i
 namespace Pi1.Complete.Core.Trace.Copies
 
 open Spec.Field Spec.KeccakVm Spec.Pi1.Prover
-open LeanPcs.Semantics (KeccakState)
+open Spec.Keccak (KeccakState)
 
 theorem drop_in (l : ℕ) : (("in_" ++ toString l).drop 3).toString = toString l := by
   apply String.toList_injective
@@ -123,7 +123,7 @@ theorem paddingValue_in (l : ℕ) (hl : l < 25) : paddingValue opSha3 (9 + l) = 
 
 /-- The padding row's output lanes are `sha3Step` of the zero state's. -/
 theorem paddingValue_out (l : ℕ) (hl : l < 25) :
-    paddingValue opSha3 (34 + l) = K.ofLane (LeanPcs.Semantics.Keccak.lane (sha3Step (Vector.replicate 25 0)) l) := by
+    paddingValue opSha3 (34 + l) = K.ofLane (Spec.Keccak.F1600.lane (sha3Step (Vector.replicate 25 0)) l) := by
   obtain ⟨hcols, -, hcnt⟩ := sha3_table
   simp only [paddingValue, hcnt l hl, ↓reduceIte, hcols, names_out l hl, startsWith_out_out, and_self, drop_out]
   simp [Nat.toNat?_repr]

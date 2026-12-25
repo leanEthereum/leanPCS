@@ -7,7 +7,7 @@ import LeanPcs.Common.QueryCost
 # After the choice: the statement's event, a refusal, or a failed grind
 
 `zk_inner_le`: from any edges of the lazy permutation, after the adversary's choice on an admitted
-layout, the event of `LeanPcs.ZkCompleteness` (the point hides the data, and yet no opening is
+layout, the event of `Security.LeanPcs.ZkCompleteness` (the point hides the data, and yet no opening is
 accepted with the data's value) has at most the probability of a refusal (`zkInnerR`) plus that
 of the honest side saying false on the ticket (`zkInnerC`). The three computations share their
 first parts; on every path the runs are the runs in `Id` at a function that agrees with the
@@ -16,13 +16,16 @@ final edges (`lazy_evalK`).
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Complete
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.Prover (Committed)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
+open Spec.LeanPcs.Prover (Committed)
 open LeanPcs.Natural
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -167,7 +170,7 @@ theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
     obtain ⟨m, folds', hw, hf'⟩ := hfolds z.2 h6
     have hz1 := lazy_evalK _ (gOf z.2) r5.2 z hz (gOf_agrees z.2)
     rw [evalK_verifyWith] at hz1
-    have hacc : verifyWith (M := Id) (gOf z.2) ⟨n + 2, logInvRate⟩ c.commitment
+    have hacc : Spec.LeanPcs.verifyWith (M := Id) (gOf z.2) ⟨n + 2, logInvRate⟩ c.commitment
         (c.claimAt (Zk.point p)) proof = true := by
       change (verifyFoldsWith (M := Id) (gOf z.2) ⟨n + 2, logInvRate⟩ c.commitment
         (c.claimAt (Zk.point p)) proof).isSome = true
@@ -195,7 +198,7 @@ theorem zk_inner_le {Q : ℕ} (choice : ZkCompletenessChoice)
         z.1.Valid ∧ z.2 = false] := by
   have hn : 5 ≤ choice.n := by
     have h := hV.2
-    unfold LeanPcs.Zk.minVariables at h
+    unfold Spec.LeanPcs.Zk.minVariables at h
     omega
   unfold zkInnerS zkInnerR zkInnerC
   -- The masks: the coins leave the edges.

@@ -26,7 +26,7 @@ from lost to won number at most `errNum j · 2^896`: the chain's `B j` (`Pi1.Sou
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset LeanPcs.Field
 open scoped ENNReal
 
 /-- Flock's round `j`'s error, times `|E|`. -/

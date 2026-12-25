@@ -19,8 +19,8 @@ zero, given the weight tables are the weights on the cube (`WeightsOnCube`).
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Rounds Finset
-  Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
+  Pi1.Complete.Core
 
 /-- **The verifier's end on the honest proof, from its relations.** -/
 theorem finish_of_reads (g : KeccakState → KeccakState) (c : KeccakChannel) (hc : Written c) (out : CombinedOut E)

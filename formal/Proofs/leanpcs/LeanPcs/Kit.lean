@@ -23,8 +23,8 @@ verifier (`LeanPcs.run_eq`, in `LeanPcs.WithHash`).
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 /-- The root two scalars encode: the three words of the first, then the first two of the
 second. -/
@@ -108,14 +108,54 @@ def kit : HashKit 5 where
 theorem kit_takeRoot (bytes : Bytes) :
     kit.takeRoot bytes = (takeRoot bytes).map fun r ↦ (r.1, r.2.2.2) := rfl
 
+end LeanPcs
+end
+
+namespace Spec.LeanPcs
+
+@[expose] public section
+
+open _root_.LeanPcs
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+
 /-- The state of a run of leanPCS's verifier as the state of a run at the kit. -/
 def PcsState.toRun (s : PcsState) : RunState 5 := ⟨s.sponge, s.proof, s.roots⟩
 
+end
+end Spec.LeanPcs
+
+@[expose] public section
+namespace LeanPcs
+
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+
 /-- The state of a run at the kit as the state of a run of leanPCS's verifier. -/
-def _root_.LeanPcs.Protocol.Compile.RunState.toPcs (s : RunState 5) : PcsState :=
+def Protocol.Compile.RunState.toPcs (s : RunState 5) : PcsState :=
   ⟨s.sponge, s.proof, s.roots⟩
 
+end LeanPcs
+end
+
+namespace Spec.LeanPcs
+
+@[expose] public section
+
+open _root_.LeanPcs
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+
 @[simp] theorem PcsState.toPcs_toRun (s : PcsState) : s.toRun.toPcs = s := rfl
+
+end
+end Spec.LeanPcs
+
+@[expose] public section
+namespace LeanPcs
+
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 @[simp] theorem toRun_toPcs (s : RunState 5) : s.toPcs.toRun = s := rfl
 

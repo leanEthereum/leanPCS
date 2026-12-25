@@ -2,7 +2,7 @@ module
 
 public import Spec.Pi2.Contract
 public import Spec.Pi2.Plan
-public import Spec.Schemes.LeanPcsProver
+public import Spec.LeanPcs.Prover
 public import Spec.Membership.Prover
 public import Spec.Pi1.Data.Shapes
 
@@ -42,7 +42,7 @@ own stream) are `none`.
 
 namespace Spec.Pi2
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
 
 /-- **Novel to `B` coefficients** (`ntt::subset_sums` on `2^m` words): `b_k = Σ_(j ⊆ k) a_j`, one variable at a time. -/
 def subsetSums (m : Nat) (a : Array K) : Array K :=
@@ -299,8 +299,8 @@ def foldStage (y : BlockInputs) : Fold → FoldInputs → ChanM m Unit
 /-- **The honest prover's stream on a witness** (`prove`): `claim` the frame's resolved claim, `reads` the public
 reads' bytes (`Plan.reads`), `w` the `N` words. The stream (the reads first), and `W`'s and `Q`'s commitments. -/
 def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
-    m (Option (Bytes × LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩)) := do
+    m (Option (Bytes × Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
+      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩)) := do
   let c := inst.circuit
   let spec := inst.spec
   let mm := c.logN
@@ -314,11 +314,12 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let sigmaNovel := Membership.coefficients mm 0 (Array.ofFn (n := n) fun i ↦ point (c.sigma.getD i.val 0))
   let kappaNovel := Membership.coefficients mm 0 (kappaValues c)
   let onD := fun (novel : Array K) ↦ Membership.values (mm + 1) offset (Membership.padTo novel (2 * n))
-  let run : ChanM m (LeanPcs.Prover.Committed c.witnessShape × LeanPcs.Prover.Committed ⟨qv, Frame.logInvRate⟩) := do
+  let run : ChanM m (Spec.LeanPcs.Prover.Committed c.witnessShape × Spec.LeanPcs.Prover.Committed ⟨qv,
+    Frame.logInvRate⟩) := do
     send reads
     -- 1. `W`.
-    let some wCom ← liftChan (LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
-    send (LeanPcs.digestBytes wCom.commitment.root ++ Pi1.scalarBytes wCom.commitment.oodValue)
+    let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
+    send (Spec.LeanPcs.digestBytes wCom.commitment.root ++ Pi1.scalarBytes wCom.commitment.oodValue)
     let alpha ← sampleWith π
     let gamma ← sampleWith π
     let gammas := at! (powers gamma (spec.maxGamma + 1))
@@ -328,9 +329,9 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
     let qD := qValues spec (onD wNovel) (onD sigmaNovel) (onD kappaNovel) (limbwise onD hC) alpha gammas
     let qC := limbwise (Membership.coefficients (mm + 1) offset) qD
     -- 4. `Q`.
-    let some qCom ← liftChan (LeanPcs.Prover.commit π ⟨qv, Frame.logInvRate⟩ (stackOf qv (quotientWords mm hC qC)))
+    let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π ⟨qv, Frame.logInvRate⟩ (stackOf qv (quotientWords mm hC qC)))
       | failure
-    send (LeanPcs.digestBytes qCom.commitment.root ++ Pi1.scalarBytes qCom.commitment.oodValue)
+    send (Spec.LeanPcs.digestBytes qCom.commitment.root ++ Pi1.scalarBytes qCom.commitment.oodValue)
     let t ← sampleWith π
     -- 5. The fold.
     foldStage π ⟨spec, publicScalars spec claim reads, alpha, gamma, t⟩ spec.fold
@@ -344,10 +345,10 @@ again), `Q`. -/
 def proveWitnessWith (inst : Instance) (claim reads : Bytes) (w : Array K) : m (Option Proof) := do
   let some (stream, wCom, qCom) ← streamWith π inst claim reads w | return none
   let some reduced ← inst.verifyWith π claim stream | return none
-  let some sCom ← LeanPcs.Prover.commit π inst.circuit.setupShape (setupWords inst.circuit) | return none
-  let some pw ← LeanPcs.Prover.prove π wCom (Membership.toPoint _ reduced.witness.1) | return none
-  let some ps ← LeanPcs.Prover.prove π sCom (Membership.toPoint _ reduced.setup.1) | return none
-  let some pq ← LeanPcs.Prover.prove π qCom (Membership.toPoint _ reduced.quotient.1) | return none
+  let some sCom ← Spec.LeanPcs.Prover.commit π inst.circuit.setupShape (setupWords inst.circuit) | return none
+  let some pw ← Spec.LeanPcs.Prover.prove π wCom (Membership.toPoint _ reduced.witness.1) | return none
+  let some ps ← Spec.LeanPcs.Prover.prove π sCom (Membership.toPoint _ reduced.setup.1) | return none
+  let some pq ← Spec.LeanPcs.Prover.prove π qCom (Membership.toPoint _ reduced.quotient.1) | return none
   return some ⟨stream, ((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]⟩
 
 /-- **The honest prover** over `π` of an instance whose circuit is the plan's (`compile::pi2` and
@@ -366,7 +367,7 @@ end With
 
 /-- **The plan at π1's shape, program IV and setup commitment**, in the fold's rows (`Spec.Recursion.layoutAt`'s
 compilation, `planOf`). -/
-def planAt (fold : Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup : LeanPcs.Commitment) : Plan :=
+def planAt (fold : Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup : Spec.LeanPcs.Commitment) : Plan :=
   planOf fold.rows (Pi1.record pi1Shape pi1Setup) (Pi1.contractIv pi1Shape programIv pi1Setup)
 
 /-- **The deployed honest prover** of a fold at the reference deployment (`referenceInstance`, its plan at

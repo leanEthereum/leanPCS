@@ -34,10 +34,10 @@ For a kit `K` with its laws (`SpongeKit.Laws`) and a lawful padding:
   hash answers the random oracle cached for the transfer's adversary (`evaluations_eq_cache`).
 -/
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Common
+open Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -126,10 +126,10 @@ def blocks : (CallsOf D).Domain → ℕ
   | .inl x => (K.pad.pad x).length
   | .inr _ => 1
 
-/-- The cost of the game's queries (`Common.queryCost2`). -/
+/-- The cost of the game's queries (`LeanPcs.Common.queryCost2`). -/
 abbrev gameCost : (D2SpecOf Dg E).Domain → ℕ := Common.queryCost2 (Dg := Dg) K.pad
 
-/-- The cost of the adversary's queries (`Common.queryCost`). -/
+/-- The cost of the adversary's queries (`LeanPcs.Common.queryCost`). -/
 abbrev advCost : (RSpecOf Dg E).Domain → ℕ :=
   Common.queryCost (Dg := Dg) (St := Common.SpState Dg E Common.KCap) K.pad
 
@@ -414,7 +414,7 @@ theorem entryOf_entryTo (e : Common.PermutationQuery KeccakState × KeccakState)
 
 /-- **The hash evaluations a transcript of permutation queries holds**: the inputs whose whole
 padded sponge path the transcript contains as a chain of forward queries from the initial state
-(`Common.pathsOf`, on the transcript read on split states), each with the digest of the path's
+(`LeanPcs.Common.pathsOf`, on the transcript read on split states), each with the digest of the path's
 last answer. -/
 def evaluations (T : PermutationTranscript) : List (Bytes × D) :=
   (Common.pathsOf K.pad K.iv (T.map K.entryTo)).map fun p ↦ (p.1, K.digest.symm p.2)
@@ -632,6 +632,6 @@ theorem evaluations_eq_cache (A : OracleComp (Common.permutationOracleSpec Kecca
 
 end SpongeKit
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm
 
 end

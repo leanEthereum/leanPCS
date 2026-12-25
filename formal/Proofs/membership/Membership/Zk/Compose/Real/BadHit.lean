@@ -21,14 +21,17 @@ The membership chain's challenges and the out-of-domain points' coordinates are 
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open LeanPcs hiding verifyWith
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
+open LeanPcs
+open Spec.LeanPcs hiding verifyWith
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always BadSet FreshBad answersOf)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
-open LeanPcs (Digest320 inK)
+open Spec.LeanPcs (Digest320 inK)
 open Membership.Soundness (pend)
 open PcsUse.Chain (KRun chalOf stateOf)
 
@@ -49,7 +52,7 @@ theorem card_fixedBad_le (S : Finset E) (H : PcsUse.Evals) (m : Bytes) :
   exact Iff.rfl
 
 /-- **A Keccak-256 run whose challenge lies in `S`** is a capacity collision or a fresh answer in `fixedBad S`. -/
-theorem kRun_bad {S : Finset E} {T : PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
+theorem kRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
     (hS : chalOf d ∈ S) : PcsUse.CapBad T ∨ FreshBad (fixedBad S) T := by
   by_contra hno
   rw [not_or] at hno
@@ -65,7 +68,7 @@ theorem kRun_bad {S : Finset E} {T : PermutationTranscript} {x : Bytes} {d : Dig
 /-! ## Records -/
 
 /-- **A list computed element by element**: each element a property of the transcript, kept by more queries. -/
-theorem always_recorded_mapM {α β : Type} (R : β → PermutationTranscript → Prop)
+theorem always_recorded_mapM {α β : Type} (R : β → LeanPcs.PermutationTranscript → Prop)
     (hR : ∀ b T T', (∀ e ∈ T, e ∈ T') → R b T → R b T') (f : α → Rpm.Comp β)
     (hf : ∀ a, Always (recorded (f a)) fun p ↦ R p.1 (LeanPcs.commitQueries p.2)) :
     ∀ l : List α, Always (recorded (l.mapM f)) fun p ↦ ∀ b ∈ p.1, R b (LeanPcs.commitQueries p.2)
@@ -84,10 +87,10 @@ theorem always_recorded_mapM {α β : Type} (R : β → PermutationTranscript �
     · exact hR _ _ _ (fun e he ↦ by rw [List.append_nil]; exact PcsUse.mem_commitQueries_append_right he) (hp' b hb)
 
 /-- **The out-of-domain point computed in a game**: each coordinate the challenge of a Keccak-256 run. -/
-theorem always_recorded_oodPointWith (shape : LeanPcs.Shape) (root : Digest320) :
-    Always (recorded (LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
+theorem always_recorded_oodPointWith (shape : Spec.LeanPcs.Shape) (root : Digest320) :
+    Always (recorded (Spec.LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
       ∀ z ∈ p.1, ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ z = chalOf d := by
-  unfold LeanPcs.oodPointWith
+  unfold Spec.LeanPcs.oodPointWith
   refine always_recorded_mapM (fun z T ↦ ∃ x d, KRun T x d ∧ z = chalOf d)
     (fun _ _ _ h ⟨x, d, hr, he⟩ ↦ ⟨x, d, hr.mono h, he⟩) _ (fun b ↦ ?_) _
   refine PcsUse.always_recorded_bind (PcsUse.Chain.always_recorded_keccak _) fun p ⟨d, hd, he⟩ ↦ ?_
@@ -98,7 +101,7 @@ theorem always_recorded_oodPointWith (shape : LeanPcs.Shape) (root : Digest320) 
 
 /-- **A commitment's out-of-domain point with a coordinate in `K`**, computed in a game: a Keccak-256 run whose
 challenge is in `K`. -/
-theorem always_recorded_oodBad {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) :
+theorem always_recorded_oodBad {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed shape) :
     Always (recorded (oodBad Rpm.queryPermutation c)) fun p ↦ p.1 = true →
       ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ inK (chalOf d) = true := by
   unfold oodBad
@@ -124,7 +127,7 @@ theorem always_recorded_sampleWith' (chain : Chain) :
 
 /-- **The verifier's claims computed in a game**, on a stream of eleven scalars: `claimsAt` at its challenges, `s`
 and `t` the challenges of Keccak-256 runs of the transcript. -/
-theorem always_recorded_verifyWith_some (index : LeanPcs.Commitment) (st : Statement)
+theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : Statement)
     (w0 w1 wOod t0 t1 tOod x c sum nU nV : E) :
     Always (recorded (verifyWith Rpm.queryPermutation index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]
         logRows)) fun p ↦ ∀ r, p.1 = some r → ∃ (α s t rr : E) (ys yt : Bytes) (ds dt : Digest320),

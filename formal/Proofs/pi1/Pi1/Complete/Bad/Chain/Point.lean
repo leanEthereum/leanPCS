@@ -16,16 +16,17 @@ public import Pi1.Complete.Bad.Bind.Bound
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanPcs.Semantics Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open OracleComp OracleSpec Spec.LeanIsa Spec.Keccak Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse.Honest (fwdF)
 
 /-- `startAt`'s value: the two commitments made at `g` and the seed. -/
 theorem startAt_some {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
-    {trace : Trace} {c1 : LeanPcs.Prover.Committed (c1Shape trace.shape)} {fc : LeanPcs.Commitment} {seed : Bytes}
+    {trace : Trace} {c1 : Spec.LeanPcs.Prover.Committed (c1Shape trace.shape)} {fc : Spec.LeanPcs.Commitment} {seed :
+      Bytes}
     (h : startAt g deployment choice trace = some (c1, fc, seed)) :
-    Id.run (LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))) = some c1 ∧
-      ∃ f : LeanPcs.Prover.Committed (setupShape deployment.shape),
-        Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
+    Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))) = some c1 ∧
+      ∃ f : Spec.LeanPcs.Prover.Committed (setupShape deployment.shape),
+        Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
           (setupWords deployment.program deployment.shape)) = some f ∧
         seed = Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv
           choice.publicInput f.commitment) := by

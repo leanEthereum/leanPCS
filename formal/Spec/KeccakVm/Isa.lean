@@ -28,7 +28,7 @@ The bytecode encoding (`entry`, `encodeSlots`) is the setup table's: sixteen `K`
 
 namespace Spec.KeccakVm
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- `g^i` in `K`. -/
 def gk (i : Nat) : K := g ^ i
@@ -113,7 +113,7 @@ def endLane : Nat := 16
 
 /-- **One step of the cell sponge** (`primitives::hash::step`): XOR `END_BIT` into lane `16`, then Keccak-f[1600]. -/
 def sha3Step (s : KeccakState) : KeccakState :=
-  keccakF1600 (s.setIfInBounds endLane (Keccak.lane s endLane ^^^ endBit))
+  keccakF1600 (s.setIfInBounds endLane (F1600.lane s endLane ^^^ endBit))
 
 /-- The number of cells a state occupies (`hash_flock::STATE_CELLS`). -/
 def stateCells : Nat := 13
@@ -142,7 +142,7 @@ def stateOfCells (cells : Array E) : KeccakState :=
 def cellsOfState (s : KeccakState) : Array E :=
   (Array.range stateCells).map fun c ↦
     let (lo, hi) := sha3CellLanes c
-    ⟨K.ofLane (Keccak.lane s lo), (match hi with | some h => K.ofLane (Keccak.lane s h) | none => 0), 0⟩
+    ⟨K.ofLane (F1600.lane s lo), (match hi with | some h => K.ofLane (F1600.lane s h) | none => 0), 0⟩
 
 /-- A read cell is canonical (`execute.rs`, `NotCanonical`): its `y²` limb zero, and the lone lane-16 cell's `y` limb
 too. -/

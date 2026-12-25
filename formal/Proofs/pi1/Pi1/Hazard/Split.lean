@@ -18,7 +18,7 @@ and `t` and Flock's point; **`tailOf`** is the rest: one combined claim a commit
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Spec.KeccakVm
+open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Spec.KeccakVm
 
 /-- **What `reduce` has before its merges**: the roots and out-of-domain answers, every relation, the stacks' layouts,
 the ring switch's map, `ρ`, the batch's `λ`, the point `t` and Flock's point. -/

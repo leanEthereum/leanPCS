@@ -150,11 +150,12 @@ def runExample (ok : IO.Ref Bool) (fs : List (String × String)) : IO Unit := do
   let layout := layoutOf fs
   let c := adapt layout
   check ok "the reads" (c.reads == (words (get "READS")).map parseRead)
-  let setup := (Id.run (LeanPcs.Prover.commit Frame.keccakPermutation c.setupShape (setupWords c))).map (·.commitment)
+  let setup := (Id.run (Spec.LeanPcs.Prover.commit Frame.keccakPermutation c.setupShape (setupWords c))).map
+    (·.commitment)
   match setup with
   | none => check ok "the setup commitment" false
   | some setup =>
-    check ok "the setup's root" (LeanPcs.digestBytes setup.root == unhex (get "SETUPROOT"))
+    check ok "the setup's root" (Spec.LeanPcs.digestBytes setup.root == unhex (get "SETUPROOT"))
     let inst : Instance := ⟨c, setup, List.replicate 32 0x11, layout.calls⟩
     check ok "the IV" (inst.iv == unhex (get "IV"))
     let w := ((words (get "WITNESS")).map fun x ↦ K.ofBits (hexNat x)).toArray

@@ -27,6 +27,8 @@ about `2^32.4`, below `2^33`:
 -/
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -34,14 +36,14 @@ namespace Membership.Zk.Compose.Multi
 
 open Security.Membership (proofCalls)
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec LazyCommitted Pick ZSpec chain hashCost_zCost length_of_mem_support_draws liftZ
     liftZ_liftCoins_bind_cost openCost toModel zCost)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
-open LeanPcs.WhirProver (grindTries)
-open LeanPcs.Protocol.Verifier (levelHeight)
+open Spec.Prover (grindTries)
+open Spec.Verifier (levelHeight)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -154,7 +156,7 @@ theorem prefixWithG_bind_cost {β : Type} (witness : Witness)
   refine cost_bind (a := commitCost indexShapeD) (b := E) (Calls.commitH_cost' hc indexShapeD _)
     (fun index ↦ ?_) le_rfl
   rw [show Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount =
-    Rpm.liftCoins (LeanPcs.draws paddingCount LeanPcs.uniformWord) from rfl]
+    Rpm.liftCoins (Security.LeanPcs.draws paddingCount Security.LeanPcs.uniformWord) from rfl]
   generalize paddingCount = k
   exact hlift _ _ E fun _ _ ↦ hf _
 
@@ -403,7 +405,7 @@ theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLa
     have hl' : ladder (n + 2) logInvRate = some (first :: rest) := hl
     have hn : n + 2 ≤ 32 := by
       have := hv.zk.1.2.1
-      unfold LeanPcs.maxVariables at this
+      unfold Spec.LeanPcs.maxVariables at this
       exact this
     have hc : lazyOpenCost ⟨n + 2, logInvRate⟩ = (n + 2) + (8 + ((lazyCostsE.sample +
         Calls.levelsCost lazyCostsE (n + 2) 0 (first :: rest)) + foldsCost ⟨n + 2, logInvRate⟩)) := by
@@ -415,7 +417,8 @@ theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLa
     refine cost_bind (a := 8) ((LeanPcs.Zk.Calls.claimSeedWith_cost hashCost_envOps _ _ _).mono
       (Calls.claimSeed_le hv.zk.1)) (fun _ ↦ ?_) le_rfl
     refine cost_bind (interpE_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · exact LeanPcs.Zk.Calls.pCost_stopInK _ 1 Spec.Whir.initialFold _ (Calls.verifyWhir_cost' (c := lazyCostsE)
+    · exact LeanPcs.Zk.Calls.pCost_stopInK _ 1 Spec.Verifier.Whir.initialFold _ (Calls.verifyWhir_cost' (c :=
+        lazyCostsE)
         (fun _ _ h ↦ Nat.mul_le_mul_left 2 h) (first :: rest) _ _ _ _ _ (Calls.fits_costs hf hn le_rfl le_rfl))
     · rcases hp : r.2.proof with _ | proof
       · exact cost_pure _ _
@@ -485,7 +488,7 @@ theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
   obtain ⟨_, _⟩ := sp
   dsimp only
   rw [show Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount =
-    Rpm.liftCoins (LeanPcs.draws paddingCount LeanPcs.uniformWord) from rfl]
+    Rpm.liftCoins (Security.LeanPcs.draws paddingCount Security.LeanPcs.uniformWord) from rfl]
   refine liftE_liftCoins_bind_cost _ _ _ fun _ _ ↦ ?_
   refine cost_bind (a := 2 + 8) (toE_embedE_cost ((verifyWithG_cost hashCost_embed _ _ _ _).mono
     (Nat.add_le_add_right (hl _) 8))) (fun r ↦ ?_) le_rfl

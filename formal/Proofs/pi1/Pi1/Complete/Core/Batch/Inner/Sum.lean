@@ -15,7 +15,7 @@ zero-extended (`stE`) is its value (`InnerHolds`).
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 
 /-- An array's words as a stack (`0` past its end). -/
 def stkOf (a : Array K) : ℕ → K := fun i ↦ a.getD i 0

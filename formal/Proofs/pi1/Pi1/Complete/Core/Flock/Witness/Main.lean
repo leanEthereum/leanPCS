@@ -18,8 +18,7 @@ lin-id row `z ∧ !0 = z`, on a constant row `z ∧ z = z`, and every other word
 
 namespace Pi1.Complete.Core.Flock.Witness
 
-open Spec.Field LeanPcs.Semantics Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock Spec.Pi1.Keccak
-  Pi1.Complete.Core.Trace.Copies
+open Spec.Field Spec.LeanIsa Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
 
 /-! ## Words -/
 

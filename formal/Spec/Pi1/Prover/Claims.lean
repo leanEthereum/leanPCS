@@ -20,7 +20,7 @@ evaluates it by one `GF(2)`-linear map (`Weight.lean`) where the Rust expands it
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field LeanPcs.Semantics Spec.KeccakVm
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.KeccakVm
 
 /-- **What `reduce_combined` leaves** (`Combined` in `verifier.rs`): the roots and out-of-domain answers, the number of
 relations, one combined claim a commitment, the stacks' layouts, the ring switch's map and the batch's `λ`. -/

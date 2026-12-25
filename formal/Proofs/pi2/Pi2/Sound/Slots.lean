@@ -20,7 +20,7 @@ limbs' tables (`QuotientSecurity.tablePoly`, the novel basis' digit products) on
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Field
 
 local notation "sq" => QuotientSecurity.sq
 
@@ -189,7 +189,7 @@ theorem slotPoly_eval {m : ℕ} (A : ℕ → E) {t : E} (hz0 : sq^[m] t ≠ 0) (
 /-- **The claim on `Q` through the slots.** -/
 theorem quotient_claim_slots {t alpha sigmaT den cDen : E} {num1 : E → E → E → E → E} {m : ℕ} (hm : 12 ≤ m)
     (hall : quotientAll (digits t m) alpha t sigmaT den cDen ≠ 0) (Q : Vector K (2 ^ (m + 4))) :
-    LeanPcs.Protocol.Verifier.multilinearEval (Q.toList.map ofK)
+    Spec.Verifier.multilinearEval (Q.toList.map ofK)
         (quotientPure (digits t m) alpha t sigmaT den cDen num1).1 =
       SlotsValue extScale t (sq^[m] t)
         (t * sq^[m] t / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t))

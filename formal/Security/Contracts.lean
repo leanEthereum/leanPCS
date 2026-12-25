@@ -33,14 +33,14 @@ def Pi2ContractIsVerifier (fold : Spec.Pi2.Fold) : Prop :=
   ContractIsVerifier (Spec.Pi2.contract fold) (Spec.Pi2.verifyFrame fold)
 
 /-- Commitments are equal when their roots and out-of-domain answers are. (`Spec` derives none for
-`LeanPcs.Commitment`; should it ever, this instance goes.) -/
-instance : DecidableEq LeanPcs.Commitment := fun a b ↦
+`Spec.LeanPcs.Commitment`; should it ever, this instance goes.) -/
+instance : DecidableEq Spec.LeanPcs.Commitment := fun a b ↦
   decidable_of_iff (a.root = b.root ∧ a.oodValue = b.oodValue) (by cases a; cases b; simp)
 
-/-- **leanPCS's honest commitment with Keccak-f[1600]** of words at a shape (`LeanPcs.Prover.commit`, as the games'
+/-- **leanPCS's honest commitment with Keccak-f[1600]** of words at a shape (`Spec.LeanPcs.Prover.commit`, as the games'
 setups commit over the random permutation, `Frame.honestCommitment`); none if leanPCS has no such shape. -/
-def keccakCommitment (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option LeanPcs.Commitment :=
-  (Id.run (LeanPcs.Prover.commit Spec.Frame.keccakPermutation shape words)).map (·.commitment)
+def keccakCommitment (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option Spec.LeanPcs.Commitment :=
+  (Id.run (Spec.LeanPcs.Prover.commit Spec.Frame.keccakPermutation shape words)).map (·.commitment)
 
 /-- **The deployed index commitment is the honest one**: leanPCS's commitment with Keccak-f[1600] of the words the
 game's setup commits (`Security.Membership.setup`: the index's, `2^24` words). -/

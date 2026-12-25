@@ -109,7 +109,7 @@ theorem pair_bits (A B : List UInt8) (hA : A.length = 32) (hB : B.length = 32) (
   exact hash_congr (fun p hp => by rw [hm p hp, bitOf_append A B hA p hp]) k hk
 
 /-- `H` returns `32` bytes. -/
-theorem H_length (data : List UInt8) : (H data).length = 32 := Base.Evm.length_digestBytes _
+theorem H_length (data : List UInt8) : (H data).length = 32 := LeanPcs.Protocol.KeccakHash.digestBytes_length _
 
 /-! ## The public words -/
 

@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Verifier.Cost
 
-  The query cost of the verifier program: per-phase cost bounds, an explicit bound over every
-  announced size the verifier accepts, the Fiat-Shamir seed as a seeding, and the total query
-  bound of the compiled verifier against the random oracles that `romSound_logGen` asks for.
+  The query cost of the verifier's sumcheck rounds and WHIR query sampling, in the calculus of
+  `LeanPcs.Protocol.Compile.Cost`.
 -/
 
 module
@@ -19,53 +18,26 @@ import LeanPcs.ToMathlib.List
 import Spec.Verifier.Layout
 
 /-!
-# The query cost of the verifier
+# The query cost of the verifier's sumchecks and query sampling
 
-`leanVmVerifierProgram bytecode publicInput` (`LeanPcs.Protocol.Verifier`) is costed in the calculus
-of `LeanPcs.Protocol.Compile.Cost`, phase by phase, in quarters of a query: a scalar read costs `1`
-(the sponge permutes once per four absorptions), a challenge `4` (one permutation), a proof of
-work `5` (charged even where it grinds nothing), a commitment `2`, and an opening of `k` positions
-`4 · k · (1 + height)` (at most one hash per position for the leaves, and per position and
-level). A run's shape depends on the sizes the
-proof announces, but a run that is not rejected has sizes inside the window the program checks:
-memory and table log-heights at most `30`, a bytecode of at most `2^30` tuples, a stack of
-`16 ≤ μ ≤ 30` variables, a rate exponent `1 ≤ R ≤ 4`, and the WHIR ladder
-`Parameters.Whir.ladder μ R`. The cost is maximised over that window:
+Costed in the calculus of `LeanPcs.Protocol.Compile.Cost`, in quarters of a query: a scalar read
+costs `1` (the sponge permutes once per four absorptions), a challenge `4` (one permutation).
 
-* the sizes (`readAnnouncedSizes`): `8` reads;
-* the stack's root (`commitStack`): one commitment, `2`;
-* the bus (`verifyBusBalance`): the `16` slot weights and `β`, the GKR walk over
-  the push side's depth, at most `36` (`3 + 55` blocks of at most `2^30` rows), `gkrCost 36 0 =
-  gkrBound`, the framework's reads and the bytecode's sumcheck;
-* the table sumcheck (`tablePhase`): `ξ`, at most `30` rounds, the tables' columns read once;
-* the public input: one challenge (the prover sends nothing);
-* `KECCAK`'s claims' batch (`keccakClaims`), `keccakWordBits` challenges, and
-  its reduction (`verifyKeccak`) at a point of at most `27` coordinates on a table of at most `2^30`
-  rows, `keccakCost 27 30`;
-* ring switching: `16` challenges;
-* the stacked opening: the batching challenge and the WHIR levels (`whirCost`), their fold rounds
-  sumchecks of degree two and their only proofs of work before the queries, at most
-  `whirBound` over the 60 admissible ladders (`ladder_cost`, decided), every commitment of height
-  at most `costHeight = 28`.
-
-In total `leanVmCost` quarters (`costLE_leanVmProgram`). The seed of `spongeSeedWith` is one hash
-and one permutation (`leanVmSeed`, `seedRun_leanVmSeed`), so the compiled verifier makes at most
-`leanVmQueryBound = 1 + 1 + leanVmCost / 4` queries on every proof (`isTotalQueryBound_leanVm`),
-evaluated in `leanVmQueryBound_eq`. The bound is crude where a tight one would cost proof without
-changing the soundness bound, in which it enters linearly: the bus depth, the table heights and
-the Keccak point are bounded by the announced sizes' window (`30`), not by the stack's size, the
-WHIR query positions are charged at the largest height rather than at their level's, and a sample
-right after a proof of work, which permutes nothing, is charged a permutation.
-
-## Deployed behaviour
-
-The bound is a statement on the program `leanVmVerifierProgram` as transcribed in
-`Spec.Verifier.Lib`; it covers every proof, accepted or not.
+* `roundCost count`: a round polynomial of `count` coefficients reads `count - 1` of them (at
+  least one), then draws a challenge (`costs_sumcheckRoundPoly`); a sumcheck of `k` rounds costs
+  `k · roundCost count` and returns `k` challenges (`costs_sumcheck`).
+* `queryRounds depth count`: WHIR's query sampling draws one challenge per `192 / depth`
+  positions (`queryRounds_step`, `costs_sampleQueriesAux`, `costs_sampleQueries`).
+* `glueLevel_alphas`: gluing a level's claims keeps the `α`s; `openCost_mono`: an opening of more
+  positions costs more.
 -/
+
+
+open Spec.Verifier
 
 namespace LeanPcs.Protocol.Verifier
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Compile
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.KeccakHash
 open OracleComp OracleSpec
 
@@ -114,15 +86,7 @@ theorem costs_sumcheck (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
       simpa using hr
     all_goals simp only [List.length_cons, Nat.succ_mul, roundCost]; omega
 
-/-! ## The bus -/
-
 end Phases
-
-/-! ## The bus depth -/
-
-/-! ## The announced sizes -/
-
-/-! ## The table sumcheck and the public input -/
 
 /-! ## WHIR -/
 
@@ -182,12 +146,6 @@ theorem openCost_mono {height : ℕ} {k k' : ℕ} (h : k ≤ k') :
   unfold VerifierProgram.openCost; exact Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ h)
 
 end Whir
-
-/-! ## Every admissible ladder -/
-
-/-! ## The whole program -/
-
-/-! ## The seed and the query bound -/
 
 end
 end LeanPcs.Protocol.Verifier

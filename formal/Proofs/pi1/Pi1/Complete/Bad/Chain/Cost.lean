@@ -18,15 +18,17 @@ experiment makes at most `Q + 2^34` calls for an adversary of `Q` (**`expCost : 
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanPcs.Semantics Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open OracleComp OracleSpec Spec.LeanIsa Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse.Honest (CostE costE_bind costE_lift costE_pure costE_throw costE_mono costE_someOr AlwaysOk
   alwaysOk_bind alwaysOk_lift alwaysOk_true alwaysOk_pure alwaysOk_throw costE_bind_always mergeE)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 /-- The setup's opening makes at most `2^31` calls. -/
 theorem openCost_setup (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
-    openCost LeanPcs.WhirProver.grindTries (setupShape s) ≤ 2 ^ 31 := by
+    openCost Spec.Prover.grindTries (setupShape s) ≤ 2 ^ 31 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl
   · rw [setupShape_reference]; exact openCost_23
@@ -34,9 +36,9 @@ theorem openCost_setup (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
 
 /-- `C2`'s shape valid and its opening within `2^31` calls on every value of the prover up to the batch's point. -/
 theorem alwaysOk_mid1 (deployment : Deployment) (hd : deployment.shape ∈ shapes) (x : B1)
-    (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2) (c1com : LeanPcs.Commitment) :
+    (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2) (c1com : Spec.LeanPcs.Commitment) :
     AlwaysOk (mid1 deployment x c1com) fun p ↦ (c2Shape deployment.shape p.1.c2).Valid ∧
-      openCost LeanPcs.WhirProver.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31 := by
+      openCost Spec.Prover.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31 := by
   unfold mid1
   refine alwaysOk_bind (alwaysOk_true _) fun f _ ↦ ?_
   refine alwaysOk_bind (alwaysOk_true _) fun seed _ ↦ ?_
@@ -51,7 +53,7 @@ theorem alwaysOk_mid1 (deployment : Deployment) (hd : deployment.shape ∈ shape
     · exact alwaysOk_pure ⟨hv, ho⟩
 
 /-- **π1's check makes at most `2^8 + 2` calls and `verifierCallBound` an opening.** -/
-theorem acceptsG_cost (deployment : Deployment) (hd : deployment.shape ∈ shapes) (commitment : LeanPcs.Commitment)
+theorem acceptsG_cost (deployment : Deployment) (hd : deployment.shape ∈ shapes) (commitment : Spec.LeanPcs.Commitment)
     (attempt : Attempt) (hpi : attempt.publicInput.length = 32) :
     (acceptsG Rpm.queryPermutation deployment commitment attempt).QueryCostAtMost Rpm.permutationCallCost
       ((2 ^ 8 + 2) + attempt.openings.length * LeanPcs.verifierCallBound) := by
@@ -66,10 +68,10 @@ theorem acceptsG_cost (deployment : Deployment) (hd : deployment.shape ∈ shape
 /-- After `C1`'s opening: at most `2^31` calls for each of `C2`'s and the setup's openings and `2^8 + 2 + 3 ·
 verifierCallBound` for the check. -/
 theorem rest1_cost (deployment : Deployment) (hd : deployment.shape ∈ shapes) (x : B1)
-    (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2) (c1 : LeanPcs.Prover.Committed (shape1 x))
+    (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2) (c1 : Spec.LeanPcs.Prover.Committed (shape1 x))
     (p : Mid1 deployment.shape × Vector E (shape1 x).n)
     (hp : (c2Shape deployment.shape p.1.c2).Valid ∧
-      openCost LeanPcs.WhirProver.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31) (o : Option Bytes) :
+      openCost Spec.Prover.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31) (o : Option Bytes) :
     CostE (rest1 deployment x c1 p o) (2 ^ 31 + (2 ^ 31 + ((2 ^ 8 + 2) + 3 * LeanPcs.verifierCallBound))) := by
   unfold rest1
   refine costE_bind (costE_lift (PcsUse.Chain.cost_mono (openingWith_cost hp.1 _ _) hp.2)) fun o2 ↦ ?_

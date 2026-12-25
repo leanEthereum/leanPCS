@@ -19,12 +19,15 @@ break into three events of these values (`break_cases`) and proves the reduction
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Reduce
 
-open OracleComp Spec Spec.Field LeanPcs.Semantics
+open OracleComp Spec Spec.Field Spec.Keccak Spec.LeanIsa
 open Security.Recursion Pi2.Sound Recursion.Couple
 
-variable (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor) (pi1Extractor : Security.Pi1.Extractor)
+variable (cells : StreamCells) (pcsExtractor : Security.LeanPcs.CommitmentExtractor) (pi1Extractor :
+    Security.Pi1.Extractor)
   (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (adversary : Adversary)
 
 /-! ## The first part, shared -/

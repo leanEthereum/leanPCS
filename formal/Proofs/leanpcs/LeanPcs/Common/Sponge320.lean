@@ -26,7 +26,7 @@ answers of 320 bits, of which Keccak-256 is the first 256. Here is that function
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-! ## An input: a message and its suffix byte -/
 
@@ -246,6 +246,6 @@ theorem transfer2_320 {β γ δ : Type}
   transfer2_pow508 padding320 KState320.zero keccakNF320 not_keccakNF320_of_pad card_kState320
     card_kCap pre A post hpost q hq p
 
-end Common
+end LeanPcs.Common
 
 end

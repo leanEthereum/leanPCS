@@ -9,7 +9,7 @@ public import PcsUse.Basic
 # leanPCS's prover's calls, level by level
 
 `LeanPcs.Zk.Masked.Calls` bounds every level of an opening alike (`levelCost`: six fold rounds, a tree of `2^54` leaves,
-`2^32` scalars on the last level, seven levels). Here the budget follows the ladder (`LeanPcs.ladder`) level by
+`2^32` scalars on the last level, seven levels). Here the budget follows the ladder (`Spec.LeanPcs.ladder`) level by
 level (`levelsCost`): a level's fold rounds, each with a grind unless its bits are `0` (`grindCost`), the next
 level's tree at its height, its out-of-domain point, its query grind and queries, and on the last level its `2^μ`
 scalars and `μ` sumcheck rounds. A grind of the prover is its whole search, `2 · fuel + 2` calls.
@@ -25,6 +25,8 @@ scalars and `μ` sumcheck rounds. A grind of the prover is its whole search, `2 
 
 @[expose] public section
 
+open Security Spec.LeanPcs.Zk
+
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
@@ -32,9 +34,11 @@ namespace LeanPcs.Zk.Masked.Calls
 
 open LeanPcs.Zk.Calls
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script Tree findNonceBelow grindTries)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+  LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier
+open Spec.Prover (Script grindTries)
+open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 
 /-! ## The levels' budget -/
@@ -51,12 +55,13 @@ def levelsCost (c : Costs) (logN : Nat) : Nat → List Level → Nat
   | _, [] => 0
   | a, [l] =>
     l.whir.fold * (2 * c.read + grindCost c l.foldGrindingBits + c.sample) +
-      (2 ^ (logN - (a + l.whir.fold)) * c.read + grindCost c Spec.Whir.queryGrindingBits + l.whir.queries * c.sample +
+      (2 ^ (logN - (a + l.whir.fold)) * c.read + grindCost c Spec.Verifier.Whir.queryGrindingBits + l.whir.queries *
+        c.sample +
         c.query l.whir.queries + (logN - (a + l.whir.fold)) * (2 * c.read + c.sample))
   | a, l :: next :: rest =>
     l.whir.fold * (2 * c.read + grindCost c l.foldGrindingBits + c.sample) +
       (c.commit (levelHeight (logN - (a + l.whir.fold)) next.whir) + (logN - (a + l.whir.fold)) * c.sample +
-        c.read + grindCost c Spec.Whir.queryGrindingBits + l.whir.queries * c.sample + c.sample +
+        c.read + grindCost c Spec.Verifier.Whir.queryGrindingBits + l.whir.queries * c.sample + c.sample +
         c.query l.whir.queries + levelsCost c logN (a + l.whir.fold) (next :: rest))
 
 section Pieces
@@ -104,13 +109,13 @@ theorem whirLevels_cost' (hmQ : ∀ a b, a ≤ b → c.query a ≤ c.query b) (l
     (evaluateBasis : List E → E) :
     ∀ (levels : List Level) (index : Nat) (s : WhirState),
       (∀ l ∈ levels, 3 * 2 ^ l.whir.fold ≤ c.width ∧ logN + l.whir.logInvRate ≤ c.height) →
-      PCost c (fun _ ↦ True) (LeanPcs.whirLevels logN laneFolds evaluateBasis index levels s)
+      PCost c (fun _ ↦ True) (Spec.LeanPcs.whirLevels logN laneFolds evaluateBasis index levels s)
         (levelsCost c logN s.alphas.length levels)
   | [], _, _, _ => trivial
   | ⟨level, g⟩ :: rest, index, s, hl => by
     rcases rest with _ | ⟨⟨next, g'⟩, rest'⟩
     · -- the final level
-      unfold LeanPcs.whirLevels
+      unfold Spec.LeanPcs.whirLevels
       simp only [levelsCost]
       refine PCost.bind (foldRounds_cost' g level.fold _) (Nat.le_add_right _ _) fun r hr ↦ ?_
       obtain ⟨alphas, claim⟩ := r
@@ -132,7 +137,7 @@ theorem whirLevels_cost' (hmQ : ∀ a b, a ≤ b → c.query a ≤ c.query b) (l
     · -- a level before the last
       have hnl := hl ⟨next, g'⟩ (by simp)
       dsimp only at hnl
-      unfold LeanPcs.whirLevels
+      unfold Spec.LeanPcs.whirLevels
       simp only [levelsCost]
       refine PCost.bind (foldRounds_cost' g level.fold _) (Nat.le_add_right _ _) fun r hr ↦ ?_
       obtain ⟨alphas, claim⟩ := r
@@ -163,9 +168,9 @@ theorem whirLevels_cost' (hmQ : ∀ a b, a ≤ b → c.query a ≤ c.query b) (l
 theorem verifyWhir_cost' (hmQ : ∀ a b, a ≤ b → c.query a ≤ c.query b) (levels : List Level)
     (n : Nat) (point : List E) (value : E) (oodPoint : List E) (oodValue : E)
     (hl : ∀ l ∈ levels, 3 * 2 ^ l.whir.fold ≤ c.width ∧ n + l.whir.logInvRate ≤ c.height) :
-    PCost c (fun _ ↦ True) (verifyWhir levels n point value oodPoint oodValue)
+    PCost c (fun _ ↦ True) (Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue)
       (c.sample + levelsCost c n 0 levels) := by
-  unfold verifyWhir
+  unfold Spec.LeanPcs.verifyWhir
   refine PCost.bind (Q := fun _ ↦ True) sampleChallenge_cost (Nat.le_add_right _ _) fun _ _ ↦ ?_
   exact (whirLevels_cost' hmQ _ _ _ levels 0 _ hl).mono (fun _ h ↦ h) (by simp)
 
@@ -224,7 +229,7 @@ def foldsCost (shape : Shape) : Nat :=
 /-- The claim's seed: at most `8` calls. -/
 theorem claimSeed_le {shape : Shape} (hv : shape.Valid) : blocks (90 + 24 * shape.n) + 1 ≤ 8 := by
   have hn := hv.2.1
-  unfold LeanPcs.maxVariables at hn
+  unfold Spec.LeanPcs.maxVariables at hn
   have : blocks (90 + 24 * shape.n) ≤ blocks (90 + 24 * 32) := blocks_mono (by omega)
   have h7 : blocks (90 + 24 * 32) = 7 := by decide
   omega
@@ -257,7 +262,7 @@ theorem proveH_cost' {shape : Shape} (hv : shape.Valid) (committed : Prover.Comm
   obtain ⟨first, rest, hl, hf⟩ := ladder_fits hv
   simp only [Prover.proveH, hl, openCost, programCost]
   have hn := hv.2.1
-  unfold LeanPcs.maxVariables at hn
+  unfold Spec.LeanPcs.maxVariables at hn
   refine cost_bind (a := shape.n)
     (b := 8 + ((proverCosts fuel 192 54 192).sample +
       levelsCost (proverCosts fuel 192 54 192) shape.n 0 (first :: rest)))
@@ -277,7 +282,7 @@ theorem proveStopH_cost' {shape : Shape} (hv : shape.Valid) (committed : Prover.
   obtain ⟨first, rest, hl, hf⟩ := ladder_fits hv
   simp only [proveStopH, hl, openCost, programCost]
   have hn := hv.2.1
-  unfold LeanPcs.maxVariables at hn
+  unfold Spec.LeanPcs.maxVariables at hn
   refine cost_bind (a := shape.n)
     (b := 8 + ((proverCosts fuel 192 54 192).sample +
       levelsCost (proverCosts fuel 192 54 192) shape.n 0 (first :: rest)))
@@ -298,7 +303,7 @@ theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Comm
   obtain ⟨first, rest, hl, hf⟩ := ladder_fits hv
   simp only [verifyFoldsH, hl, foldsCost, programCost]
   have hn := hv.2.1
-  unfold LeanPcs.maxVariables at hn
+  unfold Spec.LeanPcs.maxVariables at hn
   refine cost_bind (a := shape.n)
     (b := 8 + ((verifierCosts 54 192).sample +
       levelsCost (verifierCosts 54 192) shape.n 0 (first :: rest)))
@@ -314,7 +319,7 @@ theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Comm
     refine ⟨?_, le_rfl, ?_⟩
     · show shape.n - first.whir.fold + first.whir.logInvRate ≤ 54
       omega
-    · unfold Shape.lanes Spec.Whir.initialFold
+    · unfold Shape.lanes Spec.Verifier.Whir.initialFold
       norm_num
   · split
     · exact cost_pure _ _
@@ -392,7 +397,7 @@ end LeanPcs.Zk.Masked.Calls
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics
+open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa
 open LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls
 open LeanPcs.Zk.Calls (HashCost)
 open LeanPcs.Zk.Calls (HashCost blocks)
@@ -404,7 +409,8 @@ attribute [local instance] leanPcsLayout
 
 /-- **SHAKE256-320 and `π` of the model, read in VCVio**, cost the blocks of the message and one call. -/
 theorem hashCost_toOracleComp :
-    HashCost Common.permutationCallCost (fun x ↦ Rpm.toOracleComp (LeanPcs.shake256_320With Rpm.queryPermutation x))
+    HashCost Common.permutationCallCost (fun x ↦ Rpm.toOracleComp (Spec.LeanPcs.shake256_320With Rpm.queryPermutation
+      x))
       (fun x ↦ Rpm.toOracleComp (Rpm.queryPermutation x)) where
   hash data := by
     rw [LeanPcs.Natural.shake256_320With_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
@@ -416,8 +422,8 @@ theorem hashCost_toOracleComp :
     exact queryPermutation_cost x
 
 /-- **The honest commitment** makes at most `commitCost` calls of `π` (`5 · 2^23 + 28` at `2^28` words). -/
-theorem commit_cost' (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
-    (LeanPcs.Prover.commit Rpm.queryPermutation shape w).QueryCostAtMost Rpm.permutationCallCost
+theorem commit_cost' (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
+    (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape w).QueryCostAtMost Rpm.permutationCallCost
       (commitCost shape) := by
   rw [LeanPcs.Prover.commit_eq_commitH, Rpm.queryCostAtMost_permutationCallCost_iff,
     LeanPcs.Prover.commitH_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
@@ -426,10 +432,10 @@ theorem commit_cost' (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
 
 /-- **The honest opening** at a valid shape makes at most `openCost` calls of `π` (about `2^31` at `2^28` words, its
 grinds' searches nearly all of them). -/
-theorem prove_cost' {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs.Prover.Committed shape)
+theorem prove_cost' {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Prover.Committed shape)
     (z : Vector E shape.n) :
-    (LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost
-      (openCost LeanPcs.WhirProver.grindTries shape) := by
+    (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost
+      (openCost Spec.Prover.grindTries shape) := by
   rw [LeanPcs.Prover.prove_eq_proveH, Rpm.queryCostAtMost_permutationCallCost_iff,
     LeanPcs.Prover.proveH_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
       (fun x f ↦ Rpm.toOracleComp_bind x f)]

@@ -7,7 +7,7 @@ import LeanPcs.Common.QueryCost
 /-!
 # The completeness experiment as an adversary then an honest computation
 
-The experiment of `LeanPcs.Completeness` interleaves the adversary and the honest prover: the
+The experiment of `Security.LeanPcs.Completeness` interleaves the adversary and the honest prover: the
 adversary's choice, the commitment, the adversary's point, the opening, the verdict. Here it is
 cut in two, as the transfer to the random-oracle model needs (`RpmVcv.runAdversaryThen`):
 
@@ -26,13 +26,16 @@ opening makes (`verifyFoldsWith_prove`), and the honest side says false when it 
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Complete
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.Prover (Committed)
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier
+open Spec.LeanPcs.Prover (Committed)
 open LeanPcs.Natural
 open OracleComp OracleSpec
 open scoped ENNReal

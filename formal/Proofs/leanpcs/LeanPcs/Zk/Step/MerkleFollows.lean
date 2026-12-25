@@ -16,12 +16,14 @@ need not be those of the table.
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script stackWordFast)
-open LeanPcs.Prover
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Prover (Script stackWordFast)
+open Spec.LeanPcs.Prover LeanPcs.Prover
 
 open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.WhirProver
 
@@ -198,11 +200,11 @@ theorem wf_groundFoldRounds (bits : ℕ) : ∀ (n M : ℕ) (w g : Array E) (clai
     w.size = 2 ^ n * M → g.size = 2 ^ n * M → ∀ cs : List (ℕ × Word),
     WF (fun (a : Array E × Array E) (b : List E × E) ↦ a.1.size = M ∧ a.2.size = M ∧
         b.1.length = n)
-      (groundFoldRounds bits n w g) (LeanPcs.foldRounds bits n claim) cs
+      (groundFoldRounds bits n w g) (Spec.LeanPcs.foldRounds bits n claim) cs
   | 0, M, w, g, claim, hw, hg, cs => by
-    simp_all [groundFoldRounds, LeanPcs.foldRounds, WF]
+    simp_all [groundFoldRounds, Spec.LeanPcs.foldRounds, WF]
   | n + 1, M, w, g, claim, hw, hg, cs => by
-    unfold groundFoldRounds LeanPcs.foldRounds
+    unfold groundFoldRounds Spec.LeanPcs.foldRounds
     simp only [Script.bind_eq, VerifierProgram.bind_eq]
     refine WF.bind (fun _ _ _ cs₁ ↦ ?_) _ _ _
       (wf_roundPoly _ (length_wire_prodRound (w, g)) claim cs)
@@ -242,14 +244,15 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
     ∀ (levels : List Level) (index mu : ℕ) (w p : Array E) (sv : WhirState),
       LeanPcs.Complete.ladderOK mu levels = true → w.size = 2 ^ mu → p.size = 2 ^ mu →
       sv.alphas.length + mu = μ → ∀ cs : List (ℕ × Word),
-      WF (fun _ _ ↦ True) (LeanPcs.Prover.levelsA mu levels w p) (LeanPcs.whirLevels μ lf B index levels sv) cs
+      WF (fun _ _ ↦ True) (Spec.LeanPcs.Prover.levelsA mu levels w p) (Spec.LeanPcs.whirLevels μ lf B index levels sv)
+        cs
   | [], _, _, _, _, _, hok, _, _, _, _ => by simp [LeanPcs.Complete.ladderOK] at hok
   | ⟨level, bits⟩ :: rest, index, mu, w, p, sv, hok, hw, hp, hlen, cs => by
     obtain ⟨h1, h30⟩ := LeanPcs.Complete.ladderOK_cons hok
     dsimp only at h1 h30
     set κ := mu - level.fold with hκ
     have hsplit : 2 ^ mu = 2 ^ level.fold * 2 ^ κ := by rw [← pow_add, hκ, Nat.add_sub_cancel' h1]
-    unfold LeanPcs.Prover.levelsA LeanPcs.whirLevels
+    unfold Spec.LeanPcs.Prover.levelsA Spec.LeanPcs.whirLevels
     simp only [Script.bind_eq, VerifierProgram.bind_eq]
     refine WF.bind (fun a b h cs₁ ↦ ?_) _ _ _
       (wf_groundFoldRounds bits level.fold (2 ^ κ) w p sv.claim (by rw [hw, hsplit])
@@ -305,12 +308,12 @@ theorem proveWhir_weakFollows {shape : Shape} (hvalid : shape.Valid) {first : Le
     (words : Vector K (2 ^ shape.n)) (point oodPoint : List E) (_hp : point.length = shape.n)
     (_ho : oodPoint.length = shape.n) (value oodValue : E) :
     WeakFollows (proveWhir (first :: rest) shape.n words.toArray point oodPoint)
-      (verifyWhir (first :: rest) shape.n point value oodPoint oodValue)
+      (Spec.LeanPcs.verifyWhir (first :: rest) shape.n point value oodPoint oodValue)
       [(levelHeight shape.n first.whir, stackWordFast shape.n shape.logInvRate words.toArray)] := by
   obtain ⟨first', rest', hl', -, -, hok, -⟩ := LeanPcs.Complete.exists_ladder hvalid
   obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj (hl.symm.trans hl'))
   refine WF.weak _ _ _ (R := fun _ _ ↦ True) ?_
-  unfold proveWhir verifyWhir
+  unfold proveWhir Spec.LeanPcs.verifyWhir
   simp only [Script.bind_eq, VerifierProgram.bind_eq]
   refine WF.bind (fun e _ _ cs ↦ ?_) _ _ _ (WF.sampleE_sampleChallenge _)
   refine wf_levels _ _ _ _ 0 shape.n _ _ _ hok ?_ ?_ (by simp) _

@@ -25,11 +25,13 @@ equal with probability at most `m2Error` over the masks.
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk.M2
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
-open LeanPcs.Protocol.Compile LeanPcs.ZkAlg
-open LeanPcs.WhirProver (stackWordFast)
+open Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.ZkAlg
+open Spec.Prover (stackWordFast)
 open OracleComp
 open scoped ENNReal
 
@@ -298,7 +300,7 @@ end LeanPcs.Zk.M2
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Protocol
+open Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Field
 open OracleComp
 open scoped ENNReal
 
@@ -309,7 +311,7 @@ theorem plantedCollide_le {n logInvRate : Nat} (hv : ZkValid n logInvRate)
       ENNReal.ofReal m2Error := by
   obtain ⟨⟨h1, h2, h3, h4⟩, h5⟩ := hv
   dsimp only at h1 h2 h3 h4
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by omega⟩
   have hN : e + 5 - 4 + logInvRate = e + 1 + logInvRate := by omega

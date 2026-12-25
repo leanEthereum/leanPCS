@@ -20,20 +20,18 @@ rows opened. It cannot carry the committed words, which are read off the oracle'
 once the run is over, so it records each commitment with the empty word: its history is the
 *skeleton* (`skel`) of the extracted history.
 
-* `runWithHashC_stock`: at the Keccak-256 kit the stock completion gives `runWithHash`, what it recorded
-  forgotten.
 * `xrunC_of_runWithHashC`: for a completion that reads the skeleton only (`Completion.Skeletal`),
   an accepting run in `Option` has an extracted history: `xrunC` returns the same value and
   state.
-* `simulateQ_runWithHashC`: interpreting the queries of the run by an implementation is the run
-  with that implementation as the hash and the permutation.
-* `after_skel`: a program follows a history as it follows its skeleton, so a completion defined
-  from the node of a program at the history is skeletal.
+* `Completion.skeletal_stock`: the stock completion reads no history.
 -/
+
+
+open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 open OracleComp OracleSpec
 
 @[expose] public section
@@ -62,7 +60,7 @@ def skel (h : List Ev) : List Ev := h.map skelEv
 
 @[simp] theorem skel_grind (bits : ℕ) : skel [Ev.grind bits] = [Ev.grind bits] := rfl
 
-@[simp] theorem skel_commit (height width : ℕ) (word : Word) :
+@[simp] theorem skel_commit (height width : ℕ) (word : Spec.Prover.Word) :
     skel [Ev.commit height width word] = [Ev.commit height width fun _ ↦ []] := rfl
 
 @[simp] theorem skel_query (rows : List (List K)) : skel [Ev.query rows] = [Ev.query rows] := rfl
@@ -142,7 +140,7 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
   | .read k, s, h, _, _, hr => by
     simp only [runWithHashC] at hr
     split at hr
-    · rename_i x rest hs hg
+    next x rest hs hg =>
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨sp, hsp, hr⟩ := hr
       rw [← skel_read, ← skel_append] at hr
@@ -159,11 +157,11 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
   | .grind bits k, s, h, _, _, hr => by
     simp only [runWithHashC] at hr
     split at hr
-    · rename_i n rest hs hg
+    next n rest hs hg =>
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨r, hr0, hr⟩ := hr
       split at hr
-      · rename_i hp
+      next hp =>
         rw [← skel_grind, ← skel_append] at hr
         obtain ⟨hist, hh⟩ := xrunC_of_runWithHashC kit hcmp H F k _ (h ++ [Ev.grind bits]) hr
         exact ⟨hist, by simp only [xrunC, hs, hg, hr0, Option.bind_some, hp, ↓reduceIte, hh]⟩
@@ -172,7 +170,7 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
   | .commit height width row k, s, h, _, _, hr => by
     simp only [runWithHashC] at hr
     split at hr
-    · rename_i root rest hs hg
+    next root rest hs hg =>
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨sp0, h0, sp1, h1, hr⟩ := hr
       rw [← skel_commit height width (extract H root height width), ← skel_append] at hr
@@ -199,8 +197,6 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
         rw [hc] at ho
         exact ⟨hist, by simp only [xrunC, hroot, ho, hh]⟩
     · simp [pure] at hr
-
-/-! ## Simulation commutes with the run -/
 
 end
 end LeanPcs.Protocol.Compile.Rom

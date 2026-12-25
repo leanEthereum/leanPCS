@@ -1,11 +1,11 @@
 module
 
-public import Spec.Schemes.LeanPcsVerifier
+public import Spec.LeanPcs.Verifier
 
 /-!
 # The levels of a valid shape
 
-Facts about `LeanPcs.ladder` that the proofs of leanPCS share, checked once for the 68 valid shapes
+Facts about `Spec.LeanPcs.ladder` that the proofs of leanPCS share, checked once for the 68 valid shapes
 by the kernel (`ladder_facts`).
 -/
 
@@ -13,7 +13,7 @@ by the kernel (`ladder_facts`).
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field
+open Spec.LeanPcs Spec.Field
 
 /-- **What the levels of a valid shape satisfy.** -/
 structure LadderFacts (shape : Shape) (levels : List Level) : Prop where
@@ -29,7 +29,7 @@ structure LadderFacts (shape : Shape) (levels : List Level) : Prop where
     1 ≤ level.whir.queries ∧ level.whir.queries ≤ 292 ∧ level.foldGrindingBits ≤ 16
   /-- The first level has the shape's rate and folds the `2^6` lanes. -/
   first : ∀ level ∈ levels.head?, level.whir.logInvRate = shape.logInvRate ∧
-    level.whir.fold = Spec.Whir.initialFold
+    level.whir.fold = Spec.Verifier.Whir.initialFold
   /-- The later levels fold `subsequentFold` (five) variables. -/
   rest : ∀ level ∈ levels.tail, level.whir.fold = subsequentFold
   /-- The folds leave `1` to `5` variables. -/
@@ -43,7 +43,7 @@ instance (shape : Shape) (levels : List Level) : Decidable (LadderFacts shape le
     (∀ level ∈ levels, 5 ≤ level.whir.fold ∧ level.whir.fold ≤ 6 ∧
       1 ≤ level.whir.queries ∧ level.whir.queries ≤ 292 ∧ level.foldGrindingBits ≤ 16) ∧
     (∀ level ∈ levels.head?, level.whir.logInvRate = shape.logInvRate ∧
-      level.whir.fold = Spec.Whir.initialFold) ∧
+      level.whir.fold = Spec.Verifier.Whir.initialFold) ∧
     (∀ level ∈ levels.tail, level.whir.fold = subsequentFold) ∧
     ((levels.map (·.whir.fold)).sum + 1 ≤ shape.n ∧
       shape.n ≤ (levels.map (·.whir.fold)).sum + 5))
@@ -72,7 +72,7 @@ theorem ladder_facts {shape : Shape} (h : shape.Valid) :
   have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
   unfold checkShape at hc
   split at hc
-  · rename_i levels hl
+  next levels hl =>
     exact ⟨levels, hl, of_decide_eq_true hc⟩
   · exact absurd hc (by simp)
 

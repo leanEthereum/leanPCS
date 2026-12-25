@@ -32,7 +32,7 @@ An opening of a stack of `2^μ` elements of `K` at rate `2^-R` runs a *ladder* o
 commits its folded lane; the final level closes the variables that remain with a sumcheck.
 -/
 
-namespace Spec.Whir
+namespace Spec.Verifier.Whir
 
 /-- Variables folded at level 0: the lane fold. -/
 def initialFold : Nat := 6
@@ -130,16 +130,16 @@ def ladder (μ logInvRate : Nat) : Option (List Level) :=
     else none
   else none
 
-end Spec.Whir
+end Spec.Verifier.Whir
 
 /-! ## The security target and the stacked claims' cap -/
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Verifier
 
 /-- The stacked opening's batching is accounted for up to this many claims, the ring-switched
 one included. -/
 def maxStackedClaims : Nat := 512
 
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier
 
 end

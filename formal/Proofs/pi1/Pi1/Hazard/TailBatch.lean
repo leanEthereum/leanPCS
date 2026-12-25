@@ -18,7 +18,7 @@ their commitments, their values and their weights (`weightAtE`) at points of at 
 
 namespace Pi1.Hazard
 
-open Spec.Field Spec Spec.Pi1 Pi1.Sound.Code
+open Spec.Field Spec Spec.Pi1 Pi1.Sound.Code LeanPcs.Field
 
 /-- **`combineAll` on `E`**: one claim a commitment that has relations. -/
 def combineAllE (rels : List (Relation E)) (rho : E) : List (Commitment × Combined E) :=

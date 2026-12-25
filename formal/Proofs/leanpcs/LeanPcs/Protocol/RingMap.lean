@@ -1,10 +1,9 @@
 /-
   LeanPcs.Protocol.RingMap
 
-  The verifier's ring-switching computations over `E` (the drawn map's inner stage, its
-  Frobenius coefficients and the target by Horner sums at `z_p = x^(2^(64 - 8p))`), proved equal
-  to the two-stage map `Φ` of `ToArkLib/FrobeniusMap.lean`; the weight `W(u) = Φ(eq(r, u))` and its
-  multilinear extension; completeness and soundness of the reduction, as field lemmas.
+  The verifier's ring-switching computations over `E` (the drawn map's inner stage and its
+  Frobenius coefficients), proved equal to the two-stage map `Φ` of
+  `ToArkLib/FrobeniusMap.lean`.
 -/
 
 module
@@ -12,40 +11,26 @@ module
 public import LeanPcs.Protocol.RingFields
 
 /-!
-# Ring switching's map, target and weight
+# Ring switching's map
 
-Annex A of leanVM's specification (§A.2 to §A.6) and
-`crates/verifier/src/ring_switch.rs`. The verifier draws `f_0, …, f_7` then
-`g_0, …, g_7` in `E` and uses
+Annex A of leanVM's specification (§A.2) and `crates/verifier/src/ring_switch.rs`. The verifier
+draws `f_0, …, f_7` then `g_0, …, g_7` in `E` and uses
 
 ```text
 Ψ(a) = Σ_{b < 8} g_b a^(2^b)                      ring_psi            ringPsi
 Φ(a) = Σ_{p < 8} f_p Ψ(a)^(2^(8p))                                    frobPhi 8 f g
 c_(8p + b) = f_p g_b^(2^(8p))                      ring_coefficients   ringCoefficients
-T = Σ_p f_p (Σ_i z_p^i Ψ(s_i))^(2^(8p))            ring_target         ringTarget
-W(r') = Σ_k c_k Π_n (1 + r_n^(2^k) + r'_n)         ring_weight
 ```
 
-with `z_p = x^(2^(64 - 8p))`. The definitions below transcribe the Rust functions on lists
-(`frobenius8`, `ringPsi`, `ringCoefficients`, `ringTarget`, with `hornerEval` the verifier's
-`poly_eval`). Proved here, for challenges `f g : Fin 8 → E` read as the lists `List.ofFn f`,
-`List.ofFn g`:
+The definitions below transcribe the Rust functions on lists (`frobenius8`, `ringPsi`,
+`ringCoefficients`). Proved here, for challenges `f g : Fin 8 → E` read as the lists
+`List.ofFn f`, `List.ofFn g`:
 
+* `frobenius8_eq`: `frobenius_8(value, p) = value^(2^(8p))`;
 * `ringPsi_ofFn`: the inner stage is `frobPsi g`;
-* `ringCoefficients_idxSum`, `frobPhi_eq_idxSum`: the coefficients, `64` of them
-  (`length_ringCoefficients`), are those of `Φ` as a Frobenius sum,
-  `Φ(a) = Σ_k c_k a^(2^k)`, `idxSum` being the weighted sum over a list's positions;
-* `ringTarget_eq`: the target is `Σ_i x^i Φ(s_i)` (equation `eq:complete`): the `p`-th Horner sum
-  raised to `2^(8p)` is `Σ_i x^i Ψ(s_i)^(2^(8p))`, since `z_p^(2^(8p)) = x^(2^64) = x`;
-* `frobPhi_eqP`, `sum_eqP_mul_eqP`, `ringWeight_mle`: on the cube `Φ(eq(r, u)) = Σ_k c_k eq(r^(2^k), u)`,
-  the Frobenius passing through `eq` at a bit, and the extension of `u ↦ Φ(eq(r, u))` at `r'` is
-  `Σ_k c_k eq(r^(2^k), r')`, what `ring_weight` computes;
-* `ring_complete`: for a column `q(u) = Σ_i Q_i(u) x^i`, `Σ_u Φ(eq(r, u)) q(u) = Σ_i x^i Φ(Q̂_i(r))`
-  (equation `eq:complete`): the opening's honest value is the target at honest slice claims;
-* `card_ringTarget_bad_le`, `ringTarget_bad_ratio_le`: slice claims `s ≠ ẑ` give the honest
-  target at no more than `2·|E|^15` of the challenges, a fraction `2/|E|` (§A.4).
-
-Point coordinates are `Fin μ → E`, a cube point `bitV u` for `u : Fin μ → Bool`.
+* `ringCoefficients_idxSum`, `frobPhi_eq_idxSum`: the coefficients are those of `Φ` as a
+  Frobenius sum, `Φ(a) = Σ_k c_k a^(2^k)`, `idxSum` being the weighted sum over a list's
+  positions.
 -/
 
 namespace LeanPcs.Protocol.Ring
@@ -201,12 +186,6 @@ theorem frobPhi_eq_idxSum (f g : Fin 8 → E) (a : E) :
     frobPhi 8 f g a =
       idxSum (ringCoefficients (List.ofFn f) (List.ofFn g)) fun k ↦ a ^ 2 ^ k := by
   rw [ringCoefficients_idxSum, frobPhi_eq_sum]
-
-/-! ## The target -/
-
-/-! ## The weight -/
-
-/-! ## Completeness and soundness -/
 
 end
 end LeanPcs.Protocol.Ring

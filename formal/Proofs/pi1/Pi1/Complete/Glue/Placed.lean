@@ -22,8 +22,8 @@ every honest relation's column term is listed in its commitment's column list wi
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Glue.Placed
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core Pi1.Sound.Code
+  Pi1.Ids Pi1.Complete.Glue.Placed
 
 theorem digitCount_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logBytecode = S.logBytecode)
     (h3 : X.heights = S.heights) : digitCount X = digitCount S := by

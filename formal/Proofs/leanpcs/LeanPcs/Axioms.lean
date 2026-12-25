@@ -16,7 +16,7 @@ import LeanPcs.Common.Indiff2.Bound
 import LeanPcs.Common.Interactive
 import LeanPcs.Common.KBits
 import LeanPcs.Common.Keccak
-import LeanPcs.Common.Lanes
+import LeanPcs.Protocol.Rpm.Lanes
 import LeanPcs.Common.Lemmas
 import LeanPcs.Common.MonadMorphism
 import LeanPcs.Common.Prob

@@ -1,8 +1,8 @@
 /-
   LeanPcs.Protocol.FieldOracle
 
-  The instances that make the fields `K` and `E` usable by ArkLib's oracle-reduction framework: uniform
-  sampling of challenges in `E`, and the inner-product oracle on a committed column.
+  Uniform sampling of `K` and of the challenge field `E`, as ArkLib's framework requires of a
+  challenge type.
 -/
 
 module
@@ -12,31 +12,14 @@ public import ArkLib.OracleReduction.OracleInterface
 public import VCVio.OracleComp.Constructions.SampleableType.Basic
 
 /-!
-# The fields in ArkLib's framework
+# Uniform sampling of the fields
 
-* `SampleableType E`: the uniform sampler ArkLib requires of every challenge type. `E` is
-  sampled as three independent limbs through `E.ofLimbs`; the `K` sampler it is built from
-  reads a uniform `Fin (2^64)` as a bit pattern through `BitVec.ofFin` and `K.ofBitVec`.
-  Neither enumerates its field: `Fintype K` is proof-only, and a sampler built from it would
-  enumerate `2^64` elements at initialization. The shape follows ArkLib's own
-  `KoalaBear.Ext6.sampleableType`.
-* `innerProductOracle`: the interface of the one committed oracle, the stack, on `Column n`,
-  the value table of a `K`-multilinear on `n` variables. A query is a weight `W : Weight E n`
-  (Definition 3.13 of leanVM's specification, `def:ipcs`): a table over the cube with an evaluator of its
-  extension the verifier can run. The answer is `⟨W, q⟩ = Σ_x W(x)·q(x)` in `E`. An evaluation
-  `q̃(p)` at a point `p ∈ E^n` is the answer to the equality kernel `eqWeight p`
-  (`answer_eqWeight`).
-The scalars and coefficient lists a phase sends need no interface of their own: a one-message
-schedule reads its message whole.
-
-## Wrong readings excluded
-
-* The oracle answers a weighted sum over the cube, `Σ_x W(x)·q(x)`, not the value `q(x)` at a
-  position: a column is a structure, not `Vector K (2^n)`, so that instance search cannot also
-  find ArkLib's position-query interface on `Vector` and read the column as a codeword.
-* On a cube point `p`, `eqWeight p` is an indicator and the answer is the cell there; off the
-  cube it is the multilinear extension (`CMlPolynomialEval.eval_mle_eq_eval`).
-* The `K` sampler is only the building block of the `E` sampler; no challenge is drawn in `K`.
+`SampleableType E` (`instSampleableTypeE`): the uniform sampler ArkLib requires of every challenge
+type. `E` is sampled as three independent limbs through `E.ofLimbs` (`limbsEquiv`); the `K`
+sampler it is built from (`instSampleableTypeK`) reads a uniform `Fin (2^64)` as a bit pattern
+through `BitVec.ofFin` and `K.ofBitVec` (`finEquivK`). Neither enumerates its field: `Fintype K`
+is proof-only, and a sampler built from it would enumerate `2^64` elements at initialization. The
+`K` sampler is only the building block of the `E` sampler; no challenge is drawn in `K`.
 -/
 
 namespace LeanPcs.Protocol
@@ -73,8 +56,6 @@ def limbsEquiv : Vector K 3 ≃ E where
 
 /-- Uniform sampling of `E`: three independent uniform limbs. -/
 instance instSampleableTypeE : SampleableType E := SampleableType.ofEquiv limbsEquiv
-
-/-! ## The inner-product oracle -/
 
 end
 end LeanPcs.Protocol

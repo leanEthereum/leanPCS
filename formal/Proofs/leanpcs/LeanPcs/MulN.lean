@@ -25,11 +25,15 @@ Moving the bits takes a ladder of shifts and masks, each step halving the blocks
 `PackInv`). The proof reads the integers as polynomials over `ℕ` evaluated at `256`
 (`testBit_eval`), whose coefficients map to the carry-less product's over `ZMod 2`. -/
 
-namespace Spec.Field
+@[expose] public section
+
+open LeanPcs.MulNBits LeanPcs.MulNPoly
 
 open Polynomial CompPoly.RabinCert.Binary
 
-@[expose] public section
+namespace LeanPcs.MulN
+
+open Spec.Field
 
 /-! ## The product -/
 
@@ -108,6 +112,6 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
   rw [BitVec.toNat_ofNat, UInt64.toNat_toBitVec, reduce_toNat, hhi, hlo]
   exact Nat.mod_eq_of_lt (by rw [← hhi, ← hlo, ← reduce_toNat]; exact UInt64.toNat_lt _)
 
-end
+end LeanPcs.MulN
 
-end Spec.Field
+end

@@ -30,7 +30,9 @@ coefficient `hCOf_top_honest`). `block_exists`, the first half: off `tBadBlock` 
 
 namespace Pi2.Complete
 
-open Finset Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open Finset Polynomial Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Protocol.Verifier Spec Spec.Pi2
+  Pi2.Piop Pi2.Sound
+open LeanPcs.Field
 
 namespace Alg
 
@@ -60,7 +62,7 @@ theorem blockHalf_length (x : FoldInputs) (y : BlockInputs) (μ : E) :
 
 /-- **What the block fold draws after `P`'s coefficients**, on the honest stream: the prover's `x`. -/
 theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash]) (claim reads : Bytes)
-    (hreads : reads.length = 120) (wc qc : LeanPcs.Commitment) (C T : Bytes) (hC : C.length = 96)
+    (hreads : reads.length = 120) (wc qc : Spec.LeanPcs.Commitment) (C T : Bytes) (hC : C.length = 96)
     (publicInput : Bytes) (hp : publicInputOf claim = some publicInput) :
     blockXOf (pg g) inst claim (reads ++ comBytes wc ++ comBytes qc ++ C ++ T) =
       some (Pi1.challengeOf (kg g (kg g (kg g (kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++
@@ -137,7 +139,7 @@ prover's `P` is `blockPoly` at the true fold values and `σ(t)`. -/
 theorem blockCoefficients_honest (inst : Instance) (claim reads publicInput : Bytes) (w : Array K)
     (hp : publicInputOf claim = some publicInput) (hr : inst.spec.reads = [.hash, .hash, .hash])
     (hl : inst.spec.logRow = foldLogRow .block) (hreads : reads.length = 120)
-    (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true) (wc qc : LeanPcs.Commitment) (α γ t : E) :
+    (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true) (wc qc : Spec.LeanPcs.Commitment) (α γ t : E) :
     cubicOf (blockCoefficients (foldInputsOf inst.circuit w t) (blockInputsOf inst claim reads α γ t)) =
       blockPoly (VerifierSpec.of inst.circuit) (tailHeadOf (honestHead publicInput reads wc qc α γ t).scalars α γ t)
         (at! (foldValues (foldInputsOf inst.circuit w t)).toArray) (sigmaAt (foldInputsOf inst.circuit w t)) := by
@@ -166,8 +168,8 @@ transcript's `α, γ, t` (`headOf_honest`), the block fold draws some `μ` (`blo
 deployed tail on the honest coefficients and the half row on the line of the true fold values at `w_(r−1) + μ`
 (`verifyWith_honest_block`, `blockHalf_eq`). -/
 theorem block_run_honest (inst : Instance) (claim reads : Bytes) (w : Array K) (publicInput stream : Bytes)
-    (wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩) (head : Head)
+    (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
+    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩) (head : Head)
     (hf : inst.spec.fold = .block) (hp : publicInputOf claim = some publicInput)
     (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = foldLogRow .block)
     (hreads : reads.length = 120)
@@ -231,8 +233,8 @@ open Alg
 /-- **(B), the block fold's claims**: any reduction of the honest block stream names the commitments and the reads,
 and its claims hold on the committed words (`AlgebraFactsBlock`'s second half). -/
 theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K)
-    (publicInput : Bytes) (stream : Bytes) (wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩) (head : Head)
+    (publicInput : Bytes) (stream : Bytes) (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
+    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩) (head : Head)
     (hf : inst.spec.fold = .block) (hF : Facts inst) (hp : publicInputOf claim = some publicInput)
     (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = foldLogRow .block)
     (hreads : reads.length = 120) (hσb : ∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis)
@@ -243,9 +245,9 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
     (hs : Id.run (streamWith (fun x ↦ pure (g x)) inst claim reads w) = some (stream, wCom, qCom))
     (hh : headOf (fun x ↦ pure (g x)) inst claim stream = some head) (hα : head.alpha ∉ alphaBad inst.circuit) :
     ∀ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced →
-      reduced.witnessRoot = LeanPcs.digestBytes wCom.commitment.root ∧
+      reduced.witnessRoot = Spec.LeanPcs.digestBytes wCom.commitment.root ∧
       reduced.witnessOod = wCom.commitment.oodValue ∧
-      reduced.quotientRoot = LeanPcs.digestBytes qCom.commitment.root ∧
+      reduced.quotientRoot = Spec.LeanPcs.digestBytes qCom.commitment.root ∧
       reduced.quotientOod = qCom.commitment.oodValue ∧
       reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
       reduced.witness.1.length = inst.circuit.witnessShape.n ∧
@@ -291,8 +293,8 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
 
 /-- **(B), the block fold's reduction exists** off the degenerate `t` and `x`: the honest stream is reduced. -/
 theorem block_exists (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K)
-    (publicInput : Bytes) (stream : Bytes) (wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩) (head : Head)
+    (publicInput : Bytes) (stream : Bytes) (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
+    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩) (head : Head)
     (hf : inst.spec.fold = .block) (hF : Facts inst) (hp : publicInputOf claim = some publicInput)
     (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = foldLogRow .block)
     (hreads : reads.length = 120) (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true)

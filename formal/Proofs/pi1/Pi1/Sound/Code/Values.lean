@@ -17,7 +17,7 @@ depends on which columns are sent, not on the values (`lineariseE_cols`: the col
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.KeccakVm Spec.Field Pi1.Flock
+open Spec Spec.Pi1 Spec.KeccakVm Spec.Field Pi1.Flock LeanPcs.Field
 
 /-! ## The columns `linearise` leaves -/
 

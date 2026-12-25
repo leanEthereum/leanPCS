@@ -29,7 +29,7 @@ import Pi1.Basic
 
 namespace Pi1.Complete.Core.Batch.Good
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code Security.Pi1
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code Security.Pi1
   Pi1.Complete.Glue Spec.KeccakVm Pi1.Complete.Core.Batch.Weights
 
 /-- **The glue's `StackSizes`**: the honest stacks have their layouts' sizes. -/

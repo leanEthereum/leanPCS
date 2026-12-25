@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Whir.Sound.Lanes
 
-  The verifier's lane arithmetic as folds of integer-indexed oracles: `dot(row, eq_kernel(s))`
-  and `multilinear_eval(table, s)` are the row folded by the challenges, low bit first; and the
-  regrouping of a message split into lanes and message bits.
+  The verifier's `multilinear_eval(table, s)` as the table folded by the challenges, low bit
+  first; and the regrouping of a message split into lanes and message bits.
 -/
 
 module
@@ -24,13 +23,9 @@ The deployed verifier (`LeanPcs.Protocol.Verifier`,
 `crates/verifier/src/whir.rs`, `multilinear.rs`)
 reduces an opened row of `2^ℓ` lanes with the equality kernel of the level's fold challenges,
 `dot(row, eq_kernel(folds))`, and evaluates the final residual table with `multilinear_eval`.
-Both are the integer-indexed fold `foldsN`, the first
-challenge binding the low bit:
+The integer-indexed fold `foldsN` (`foldN` one challenge at a time, the first challenge binding the
+low bit) is what the round-by-round analysis reads:
 
-* `foldsN_eq_sum`: `foldsN s O i = Σ_{j < 2^|s|} eq(s, j)·O(i·2^|s| + j)`, with `eqB s j` the
-  equality weight of the bits of `j`;
-* `getD_eqKernel`: the entries of `eq_kernel(s)` are `eqB s j` (characteristic two:
-  `1 + r = 1 − r`), so `dot_eqKernel`: `dot(row, eq_kernel(s)) = foldsN s row 0`;
 * `multilinearEval_eq_foldsN`: `multilinear_eval(t, s) = foldsN s t 0` for a table of `2^|s|`
   entries.
 
@@ -40,7 +35,7 @@ challenge binding the low bit:
 
 namespace LeanPcs.Protocol.Whir.Sound
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir Finset
+open Spec.Field Spec.Verifier LeanPcs.Protocol.Verifier Finset
 
 @[expose] public section
 
@@ -53,8 +48,6 @@ def foldN {ι : Type*} (s : E) (O : ℕ → ι → E) : ℕ → ι → E :=
 /-- The folds of a list of challenges, first challenge first. -/
 def foldsN {ι : Type*} (s : List E) (O : ℕ → ι → E) : ℕ → ι → E :=
   s.foldl (fun O c ↦ foldN c O) O
-
-/-! ## Equality weights of integer indices -/
 
 /-! ## `multilinear_eval` -/
 

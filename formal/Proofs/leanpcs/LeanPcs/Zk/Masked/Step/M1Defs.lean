@@ -32,8 +32,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -62,7 +62,7 @@ the honest table's strategy runs in the environment, with its trace; never on an
 noncomputable def turnsLeafBad (c : EnvChoice × (RomSim × QState)) : ProbComp Prop :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
-      (fun y ↦ Rpm.Free.EverBad (LeafBad c.1.logInvRate c.1.data) y.1.transcript) <$>
+      (fun y ↦ Security.Rpm.Free.EverBad (LeafBad c.1.logInvRate c.1.data) y.1.transcript) <$>
         (gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate masks).runTrace
           (gameEnv quietBase c.1) (GameState.start c.1.n, c.2)
   else pure False

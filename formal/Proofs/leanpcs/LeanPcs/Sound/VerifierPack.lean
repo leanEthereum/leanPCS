@@ -13,10 +13,10 @@ public import LeanPcs.Sound.VerifierCost
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
-open Common (lazyRandomPermutationOracles)
+open LeanPcs.Common (lazyRandomPermutationOracles)
 
 /-- **leanPCS's verifier, as the transfer to the random-oracle model takes it.** -/
 def pcsVerifier : PcsVerifier verifierCallBound := ⟨pcsV, pcsV_real, pcsV_duplex, pcsV_cost⟩

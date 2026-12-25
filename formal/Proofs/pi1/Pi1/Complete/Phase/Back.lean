@@ -23,9 +23,11 @@ public import Pi1.Complete.Core.Batch.Rounds
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Security.Pi1
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Security.Pi1
 open PcsUse (Always always_bind always_pure)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always calls_of_obsEq calls_runW)
 
@@ -86,7 +88,7 @@ theorem walw_bind_lift {α β : Type} {x : Rpm.Comp α} {f : α → WriterM Rpm.
 
 /-- **The claims' order after `C2`'s commitment** (`PhaseFacts.order`). -/
 theorem back_order (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
-    (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) :
+    (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) :
     WAlw (back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com)
       fun o ↦ ∀ order point, o = some (order, point) → order = [.c1, .c2, .setup] := by
   unfold back
@@ -215,7 +217,7 @@ theorem wcost_sendValues (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alpha
 /-- **The writer after `C2`'s commitment**: at most `batchVars + 2` challenges, `192 · batchVars + 2968` bytes, `2^8`
 other calls, from a seed of 32 bytes. -/
 theorem wcost_back (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : Bytes) (hseed : seed.length = 32)
-    (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) :
+    (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) :
     WCost (back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com)
       (batchVars shape + 2) (192 * batchVars shape + 2968) (2 ^ 8) := by
   unfold back

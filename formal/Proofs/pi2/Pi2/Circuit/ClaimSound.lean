@@ -18,7 +18,7 @@ equal, `free_bits`).
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 /-- A chunk's bytes: constant bytes, stream bytes, an element's 24 bytes. -/
 def chunkBytes (S : Spec.Bytes) (X : Array Value) : Chunk → Spec.Bytes

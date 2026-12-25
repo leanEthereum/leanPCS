@@ -14,9 +14,8 @@ import LeanPcs.Common.MonadMorphism
 # An opening with completed leaves
 
 `openWithHashC` is the opening of a commitment in the tree of digests of any width (`Merkle`), with
-a completion applied to each leaf before it is hashed. The stock `openWithHash` is the opening
-with the identity completion, in the tree of four-word digests (`openWithHash_eq_openWithHashC`).
-Its facts are `openWithHash`'s, the leaves completed:
+a completion applied to each leaf before it is hashed, its pieces named by `openWithHashC_eq`
+(the leaves, `readLeavesC`):
 
 * `openWithHashC_some`: in `Option`, a missing answer stopping it, one opening per position, in
   order, a function of the position, its leaf the completion of the zeros then the row, each
@@ -30,9 +29,11 @@ Its facts are `openWithHash`'s, the leaves completed:
 
 @[expose] public section
 
+open Spec.Verifier.Compile
+
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field Spec.LeanIsa LeanPcs.Protocol.KeccakHash
 
 /-- Open a commitment at `positions` from the back of the proof's bytes, in the tree of digests of
 `w` words, as the statement's `openWith` does, with `complete q` applied to the leaf at the
@@ -181,7 +182,7 @@ theorem openWithHashC_natural (root : Digest w) (height width row : ℕ)
   simp only [openWithHashC_eq]
   split
   · exact hpure _
-  · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
+  · simp only [hbind, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, hpure,
       Merkle.climbLevels_natural φ hpure hbind]
     refine bind_congr fun nodes ↦ bind_congr fun r ↦ ?_
     split
@@ -238,8 +239,6 @@ theorem openWithHashC_induction (root : Digest w) (height width row : ℕ)
     · split <;> exact hpure _
 
 end Counting
-
-/-! ## The stock opening -/
 
 end LeanPcs.Protocol.Compile
 

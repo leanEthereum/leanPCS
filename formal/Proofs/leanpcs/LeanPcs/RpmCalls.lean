@@ -14,15 +14,16 @@ in the random-permutation model, and the transfer to the random-oracle model for
 over them:
 
 * `pcsHashWith π`: the hash over a permutation `π`, the sponge of the input's padding
-  (`Common.tagPadBytes`) read to 320 bits. On `x ++ [0x1F]` it is the statement's
+  (`LeanPcs.Common.tagPadBytes`) read to 320 bits. On `x ++ [0x1F]` it is the statement's
   `shake256_320With π x` (`pcsHashWith_shake`), and the first 256 bits of its answer on
   `x ++ [0x01]` are `keccak256With π x` (`pcsHashWith_keccak`);
 * `pcsCallsOverRandomPermutation`: the calls over the lazily sampled permutation;
-* `pcsKit`: the transfer's reading of the hash (`LeanPcs.RpmVcv.SpongeKit`), on states with a digest
+* `pcsKit`: the transfer's reading of the hash (`LeanPcs.Protocol.Rpm.SpongeKit`), on states with a digest
   part of 40 bytes, with its laws (`pcsKit_laws`); `pcsCallsOverRandomPermutation` is its real world
   (`pcsCallsOverRandomPermutation_eq`);
-* `pcsBlocks`: the permutation calls of a call; `pcsDetRun_le_rom`, `pcs_rpm_rom_close`: the
-  transfer, at the cost `rpmError`;
+* `pcsBlocks`: the permutation calls of a call (`pcsBlocks_shake`, `pcsBlocks_keccak`);
+  `pcsDetRun`: a deterministic adversary then a computation over the calls, against the lazily
+  sampled permutation, the experiment of the transfer (`LeanPcs.Sound.Rpm.Transfer`);
 * `pcsEvaluations`: the hash evaluations a transcript of permutation queries holds.
 -/
 
@@ -30,8 +31,8 @@ over them:
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -49,12 +50,12 @@ theorem shakeAbsorbWith_eq : ∀ (n : Nat) (s : KeccakState) (data : Bytes),
     simp only [shakeAbsorbWith, absorbSuffixWith, shakeAbsorbWith_eq n]
 
 /-- **The hash of leanPCS's calls over a permutation `π`**: the sponge of the input, its message
-padded with its suffix byte (`Common.tagSplit`), read to 320 bits. -/
+padded with its suffix byte (`LeanPcs.Common.tagSplit`), read to 320 bits. -/
 def pcsHashWith (x : Bytes) : m Digest320 := do
   let state ← absorbSuffixWith (Common.tagSplit x).2 π ((Common.tagSplit x).1.length / rate)
     (Vector.replicate 25 0) (Common.tagSplit x).1
-  pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3,
-    Keccak.lane state 4]
+  pure #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3,
+    F1600.lane state 4]
 
 /-- **On `x ++ [0x1F]` the hash is SHAKE256-320 of `x`.** -/
 theorem pcsHashWith_shake (x : Bytes) :
@@ -64,8 +65,8 @@ theorem pcsHashWith_shake (x : Bytes) :
 
 /-- **The first 256 bits of the hash on `x ++ [0x01]` are Keccak-256 of `x`.** -/
 theorem pcsHashWith_keccak [LawfulMonad m] (x : Bytes) :
-    truncate256 <$> pcsHashWith π (x ++ [keccakTag]) = keccak256With π x := by
-  rw [pcsHashWith, Common.tagSplit_concat (t := keccakTag) (by decide), keccak256With,
+    truncate256 <$> pcsHashWith π (x ++ [keccakTag]) = Spec.Keccak.keccak256With π x := by
+  rw [pcsHashWith, Common.tagSplit_concat (t := keccakTag) (by decide), Spec.Keccak.keccak256With,
     absorbWith_eq_absorbSuffixWith, map_bind]
   refine bind_congr fun state ↦ ?_
   rw [map_pure]
@@ -146,11 +147,11 @@ theorem getD_toBytes_regroup (y : Common.KState) (j : Nat) (hj : j < 40) :
 
 /-- The first five lanes of a state are its regrouped digest part, read on lanes. -/
 theorem lanes_ofRpm (y : Common.KState) :
-    (#v[Keccak.lane (KState.ofRpm y) 0, Keccak.lane (KState.ofRpm y) 1,
-      Keccak.lane (KState.ofRpm y) 2, Keccak.lane (KState.ofRpm y) 3,
-      Keccak.lane (KState.ofRpm y) 4] : Digest320) =
+    (#v[F1600.lane (KState.ofRpm y) 0, F1600.lane (KState.ofRpm y) 1,
+      F1600.lane (KState.ofRpm y) 2, F1600.lane (KState.ofRpm y) 3,
+      F1600.lane (KState.ofRpm y) 4] : Digest320) =
         digest320Equiv.symm (Common.stateRegroup y).1.1 := by
-  have e : ∀ i (hi : i < 5), Keccak.lane (KState.ofRpm y) i =
+  have e : ∀ i (hi : i < 5), F1600.lane (KState.ofRpm y) i =
       littleEndianLane (Common.stateRegroup y).1.1.toList i := by
     intro i hi
     have h : (KState.ofRpm y)[i] = littleEndianLane y.toBytes i := by simp [KState.ofRpm]
@@ -168,7 +169,7 @@ section Sponge
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- **The hash over a permutation of the lanes is `LeanPcs.Common`'s sponge** of the padding
-`Common.padding320` over the permutation read on states with a digest part of 40 bytes. -/
+`LeanPcs.Common.padding320` over the permutation read on states with a digest part of 40 bytes. -/
 theorem pcsHashWith_lanePerm (π₀ : Common.KState → m Common.KState) (x : Bytes) :
     pcsHashWith (lanePerm π₀) x =
       digest320Equiv.symm <$> Common.spongeWith Common.padding320 Common.KState320.zero

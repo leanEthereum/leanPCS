@@ -32,9 +32,9 @@ open OracleComp OracleSpec
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier LeanPcs.RpmVcv LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Rpm LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
 
 /-! ## The verifier under a log -/
 
@@ -60,7 +60,7 @@ theorem pcsV_look (ℓ : Rom.Log 5) (a : ExtractionInput) :
     (fun _ ↦ simulateQ_pure _ _) (fun _ _ ↦ simulateQ_bind _ _ _), hS, hK, hF]
 
 /-- The tree of the first level of a shape has `rootHeight` levels. -/
-theorem levelHeight_first {shape : Shape} {first : Level} {rest : List Level}
+theorem levelHeight_first {shape : Spec.LeanPcs.Shape} {first : Level} {rest : List Level}
     (hl : ladder shape.n shape.logInvRate = some (first :: rest)) :
     levelHeight shape.n first.whir = rootHeight shape := by
   obtain ⟨levels, hl', hf⟩ := ladder_facts (shape := shape) (valid_of_ladder hl)
@@ -74,7 +74,7 @@ the out-of-domain point of the root and the seed, and the run of `verifyWhir` on
 out-of-domain claim from the seed, the root of level `0` as commitment `0`, a tree of `rootHeight`
 levels with leaves and rows of `2^6` words, returns. -/
 theorem accepts_of_verifyWithHash {S : Bytes → Option Digest320} {Kc : Bytes → Option Digest256}
-    {F : KeccakState → Option KeccakState} {shape : Shape} {commitment : Commitment}
+    {F : KeccakState → Option KeccakState} {shape : Spec.LeanPcs.Shape} {commitment : Commitment}
     {claim : PcsClaim shape.n} {proof : Proof}
     (h : verifyWithHash (m := Option) S Kc F shape commitment claim proof = some true) :
     ∃ (first : Level) (rest : List Level) (oodPoint : List E) (seed : KeccakState)
@@ -83,7 +83,7 @@ theorem accepts_of_verifyWithHash {S : Bytes → Option Digest320} {Kc : Bytes �
       oodPointWithHash (m := Option) Kc shape commitment.root = some oodPoint ∧
       claimSeedWithHash (m := Option) S F shape commitment claim = some seed ∧
       runWithHashC (m := Option) kit Completion.stock S F
-        (verifyWhir (first :: rest) shape.n claim.point.toList claim.value oodPoint
+        (Spec.LeanPcs.verifyWhir (first :: rest) shape.n claim.point.toList claim.value oodPoint
           commitment.oodValue)
         ⟨⟨seed, [], none⟩, proof,
           [(commitment.root, rootHeight shape, 2 ^ laneBits, 2 ^ laneBits)]⟩ [] =
@@ -114,7 +114,7 @@ theorem accepts_of_verifyWithHash {S : Bytes → Option Digest320} {Kc : Bytes �
 /-- **The out-of-domain point the verifier computes is the point the answers hold**, complete: if
 `oodPointWithHash` returns `o` under the answers, every coordinate of the root's point is answered,
 and `partialPoint` reads `o`. -/
-theorem partialPoint_of_oodPoint {answers : Bytes → Option Digest256} {shape : Shape}
+theorem partialPoint_of_oodPoint {answers : Bytes → Option Digest256} {shape : Spec.LeanPcs.Shape}
     {root : Digest320} {o : List E}
     (h : oodPointWithHash (m := Option) answers shape root = some o) :
     partialPoint answers shape.n root = o.map some := by
@@ -161,7 +161,7 @@ theorem xrunC_of_verifyWhir {H : Bytes → Option Digest320} {F : KeccakState �
     {levels : List Level} {n : ℕ} {point oodPoint : List E} {value oodValue : E}
     {s₀ s : RunState 5} {folds : List E}
     (h : runWithHashC (m := Option) kit Completion.stock H F
-      (verifyWhir levels n point value oodPoint oodValue) s₀ [] = some (some (folds, s)))
+      (Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue) s₀ [] = some (some (folds, s)))
     (h₀ : List Ev) :
     ∃ hist, xrunC kit Completion.stock H F
         ((verifyWhirG levels n point value oodPoint oodValue).bind fun _ ↦

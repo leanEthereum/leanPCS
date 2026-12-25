@@ -26,9 +26,11 @@ stream is a merge hazard (`Pi1.Hazard.graphOrHazard`).
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Recorded
 
-open OracleComp Spec Spec.Field LeanPcs.Semantics Recursion.Couple Pi1.Complete Pi1.Sound.Code Pi1.Flock
+open OracleComp Spec Spec.Field Spec.Keccak Spec.LeanIsa Recursion.Couple Pi1.Complete Pi1.Sound.Code Pi1.Flock
 
 /-! ## The graph and the prefix through a monad morphism -/
 
@@ -121,10 +123,10 @@ theorem idHom_bind {α β : Type} (x : Id α) (f : α → Id β) :
   simp
 
 /-- The contract's IV at `σ`. -/
-def ivAt (deployment : Security.Pi1.Deployment) (setup : LeanPcs.Commitment) : Bytes :=
+def ivAt (deployment : Security.Pi1.Deployment) (setup : Spec.LeanPcs.Commitment) : Bytes :=
   Id.run (Spec.Pi1.contractIvWith (idPerm σ) deployment.shape deployment.programIv setup)
 
-theorem atPerm_contractIvWith (deployment : Security.Pi1.Deployment) (setup : LeanPcs.Commitment) :
+theorem atPerm_contractIvWith (deployment : Security.Pi1.Deployment) (setup : Spec.LeanPcs.Commitment) :
     atPerm σ (Spec.Pi1.contractIvWith Rpm.queryPermutation deployment.shape deployment.programIv setup) =
       pure (ivAt σ deployment setup) := by
   rw [contractIvWith_natural (atPerm σ) (atPerm_pure σ) (atPerm_bind σ)]
@@ -140,7 +142,7 @@ theorem atPerm_runWith (g : Spec.Pi1.Graph) (iv publicInput stream : Bytes) :
   exact (runWith_natural (m := Id) (n := ProbComp) (fun x ↦ pure (Id.run x)) (fun _ ↦ rfl) idHom_bind
     (idPerm σ) g iv publicInput stream).symm
 
-theorem atPerm_pi1VerifyWith (shape : Spec.Pi1.Shape) (setup : LeanPcs.Commitment)
+theorem atPerm_pi1VerifyWith (shape : Spec.Pi1.Shape) (setup : Spec.LeanPcs.Commitment)
     (programIv publicInput stream : Bytes) :
     atPerm σ (Spec.Pi1.verifyWith Rpm.queryPermutation shape setup programIv publicInput stream) =
       pure (Id.run (Spec.Pi1.verifyWith (idPerm σ) shape setup programIv publicInput stream)) := by
@@ -163,27 +165,29 @@ def checkAt (claims : List Bytes) (attempt : Security.Pi1.Attempt) : Bool :=
     (attempt.openings.map (verifyAt σ)).all id
 
 /-- The recorded graph's claims at `σ`. -/
-def graphAt (deployment : Security.Pi1.Deployment) (setup : LeanPcs.Commitment) (attempt : Security.Pi1.Attempt) :
+def graphAt (deployment : Security.Pi1.Deployment) (setup : Spec.LeanPcs.Commitment) (attempt : Security.Pi1.Attempt) :
     Option (List Bytes) :=
   Id.run ((Spec.Pi1.record deployment.shape setup).runWith (idPerm σ) (ivAt σ deployment setup)
     attempt.publicInput attempt.stream)
 
 /-- π1 accepted by its recorded graph at `σ`. -/
-def recordedAt (deployment : Security.Pi1.Deployment) (setup : LeanPcs.Commitment) (attempt : Security.Pi1.Attempt) :
+def recordedAt (deployment : Security.Pi1.Deployment) (setup : Spec.LeanPcs.Commitment) (attempt : Security.Pi1.Attempt)
+    :
     Bool :=
   match graphAt σ deployment setup attempt with
   | none => false
   | some claims => checkAt σ claims attempt
 
 /-- π1 accepted by its verifier at `σ`. -/
-def verifierAt (deployment : Security.Pi1.Deployment) (setup : LeanPcs.Commitment) (attempt : Security.Pi1.Attempt) :
+def verifierAt (deployment : Security.Pi1.Deployment) (setup : Spec.LeanPcs.Commitment) (attempt : Security.Pi1.Attempt)
+    :
     Bool :=
   match Id.run (Spec.Pi1.verifyWith (idPerm σ) deployment.shape setup deployment.programIv attempt.publicInput
       attempt.stream) with
   | none => false
   | some claims => checkAt σ claims attempt
 
-theorem atPerm_recordedAcceptsWith (deployment : Security.Pi1.Deployment) (setup : LeanPcs.Commitment)
+theorem atPerm_recordedAcceptsWith (deployment : Security.Pi1.Deployment) (setup : Spec.LeanPcs.Commitment)
     (attempt : Security.Pi1.Attempt) :
     atPerm σ (Security.Pi1.recordedAcceptsWith Rpm.queryPermutation deployment setup attempt) =
       pure (recordedAt σ deployment setup attempt) := by
@@ -196,7 +200,7 @@ theorem atPerm_recordedAcceptsWith (deployment : Security.Pi1.Deployment) (setup
     rw [atPerm_bind, atPerm_verdicts, pure_bind, atPerm_pure]
     rfl
 
-theorem atPerm_acceptsWith (deployment : Security.Pi1.Deployment) (setup : LeanPcs.Commitment)
+theorem atPerm_acceptsWith (deployment : Security.Pi1.Deployment) (setup : Spec.LeanPcs.Commitment)
     (attempt : Security.Pi1.Attempt) :
     atPerm σ (Security.Pi1.acceptsWith Rpm.queryPermutation deployment setup attempt) =
       pure (verifierAt σ deployment setup attempt) := by
@@ -218,7 +222,7 @@ section Games
 variable (deployment : Security.Pi1.Deployment) (adversary : Security.Pi1.Adversary)
 
 /-- What the first part leaves: the setup's calls, and the setup commitment, the attempt and the adversary's calls. -/
-abbrev Pre : Type := Rpm.Log × Option (LeanPcs.Commitment × Security.Pi1.Attempt × Rpm.Log)
+abbrev Pre : Type := Rpm.Log × Option (Spec.LeanPcs.Commitment × Security.Pi1.Attempt × Rpm.Log)
 
 /-- **The first part**: the setup, then the adversary given its commitment, its calls recorded. -/
 def pre : Rpm.Comp Pre := do

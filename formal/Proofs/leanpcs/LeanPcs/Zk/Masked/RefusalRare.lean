@@ -17,6 +17,8 @@ refusals, the Merkle-lazy world on the honest table says `false` with probabilit
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -26,8 +28,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -129,7 +131,7 @@ theorem collide_le (mx : ProbComp (EnvChoice × (RomSim × RomCache))) :
 /-- **A fold challenge of level `0` of a history of the script's moves is in `K`**: one of the
 six challenges after the first. -/
 def FoldInK (history : History) : Prop :=
-  ∃ (j : Nat) (c : E), j < Spec.Whir.initialFold ∧ (challengesOf history)[j + 1]? = some c ∧
+  ∃ (j : Nat) (c : E), j < Spec.Verifier.Whir.initialFold ∧ (challengesOf history)[j + 1]? = some c ∧
     inK c = true
 
 /-- **An opening with a fold challenge of level `0` in `K`** has its own challenges with a fold
@@ -140,7 +142,7 @@ theorem opened_of_foldInK {n : Nat} {τ : GHistory n} {o : E} {p : Vector E n} {
     OpenedIn (fun _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) τ := by
   obtain ⟨j, c, hj, hc, hK⟩ := h
   have hα : (coinsOf (iopPart τ)).alphas[j]? = some c := by
-    show (((challengesOf (iopPart τ)).drop 1).take Spec.Whir.initialFold)[j]? = some c
+    show (((challengesOf (iopPart τ)).drop 1).take Spec.Verifier.Whir.initialFold)[j]? = some c
     rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
     exact hc
   exact ⟨o, p, v, z', hmem, c, List.mem_of_getElem? hα, hK⟩
@@ -207,9 +209,9 @@ theorem idealOpening_foldInK_le {n : Nat} (choose : List E → Vector E n × E)
     exact congrArg (fun P : Prop ↦ prEvent (pure P : ProbComp Prop))
       (propext (by simp [List.mem_ofFn]))
   · rw [bind_pure_comp]
-    refine (prEvent_uniform_exists_inK_le Spec.Whir.initialFold).trans
+    refine (prEvent_uniform_exists_inK_le Spec.Verifier.Whir.initialFold).trans
       (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
-    simp [foldError, Spec.Whir.initialFold]
+    simp [foldError, Spec.Verifier.Whir.initialFold]
 
 /-- **A view of challenges has a fold challenge in `K` exactly when they have one.** -/
 theorem StopView.exists_inK_iff {coins c : Level0Coins} (hv : StopView coins c) :
@@ -257,11 +259,11 @@ theorem foldInK_or_grindFails_le [ZkLayoutRare] (hok : ∀ z, ZkLayout.oodOk z)
 from the driver's last state. -/
 def foldOrGrind : CauseEvent := fun _ _ z ↦
   z.2.1.driver.failed = true ∨
-    ∃ x ∈ ((challengesOf z.2.1.driver.heard).drop 1).take Spec.Whir.initialFold, inK x = true
+    ∃ x ∈ ((challengesOf z.2.1.driver.heard).drop 1).take Spec.Verifier.Whir.initialFold, inK x = true
 
 /-- The challenges of the driver's history that are in `K` are those of the game's history. -/
 theorem foldInK_of_mem {history : History} {x : E}
-    (hx : x ∈ ((challengesOf history).drop 1).take Spec.Whir.initialFold) (hK : inK x = true) :
+    (hx : x ∈ ((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold) (hK : inK x = true) :
     FoldInK history := by
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hx
   rw [List.getElem?_take] at hj
@@ -395,7 +397,7 @@ theorem attempt_refused_le_tight {N : Nat} {s : RomSim} {c : RomCache} (h : Size
   have hb := attempt_refused_le_exact h hv pick m
   obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv.zk
   dsimp only at h2 h4
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   exact hb.trans (attemptBound_le (by omega) (by omega))
 
 /-- **No commitment is made** with probability at most `refuseHeadError Q`: the first attempt is
@@ -424,7 +426,7 @@ theorem decideNone_le {env : Environment} {Q : Nat} (hD : env.CallsAtMost Q) :
     have hn : c.1.n ≤ 30 := by
       have h2 := hv.zk.1.2.1
       dsimp only at h2
-      unfold LeanPcs.maxVariables at h2
+      unfold Spec.LeanPcs.maxVariables at h2
       omega
     have h4 : attemptErrorTight c.1.n Q ≤ refuseHeadError Q := by
       unfold attemptErrorTight refuseHeadError

@@ -18,17 +18,17 @@ message, `0x01`, zeros, `0x80` (`padBlock`), the digest the first four lanes, li
 
 namespace Membership.F0.PcsCircuit
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
 open Base.Keccak
 
 /-- The state Keccak-256 of a short message (one block) applies Keccak-f[1600] to. -/
 def absorbState (data : List UInt8) : KeccakState :=
-  Vector.ofFn fun i => if i.val < 17 then Keccak.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (padBlock data) i
-    else Keccak.lane (Vector.replicate 25 0) i
+  Vector.ofFn fun i => if i.val < 17 then F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (padBlock data) i
+    else F1600.lane (Vector.replicate 25 0) i
 
 theorem keccak256_eq (data : List UInt8) (h : data.length = 64) :
-    keccak256 data = #v[Keccak.lane (keccakF1600 (absorbState data)) 0, Keccak.lane (keccakF1600 (absorbState data)) 1,
-      Keccak.lane (keccakF1600 (absorbState data)) 2, Keccak.lane (keccakF1600 (absorbState data)) 3] := by
+    keccak256 data = #v[F1600.lane (keccakF1600 (absorbState data)) 0, F1600.lane (keccakF1600 (absorbState data)) 1,
+      F1600.lane (keccakF1600 (absorbState data)) 2, F1600.lane (keccakF1600 (absorbState data)) 3] := by
   simp only [keccak256, keccak256With, h, rate]
   rfl
 
@@ -76,7 +76,7 @@ def KeccakBits.init (m : Nat → Bool) : Bits := fun i z =>
 theorem absorb_bits (data : List UInt8) (h : data.length = 64) :
     BitsEq (laneBits (absorbState data)) (KeccakBits.init (bitOf data)) := by
   intro i hi z hz
-  simp only [laneBits, absorbState, Keccak.lane]
+  simp only [laneBits, absorbState, F1600.lane]
   simp only [Vector.toArray_ofFn, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hi, dite_true,
     Option.getD_some, Vector.toArray_replicate, Array.getElem?_replicate, ite_true, UInt64.zero_xor]
   unfold KeccakBits.init bitOf

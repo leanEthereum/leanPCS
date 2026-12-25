@@ -21,7 +21,7 @@ with probability at most `hitErr N Q₂`.
 * **The histories before the opening** (`PreOpen`): no move of the script, at most `zkAttempts`
   answers to `plant` and one to `announce`. The masks give a first coefficient on such
   histories only (`counts_of_firstCoeff`).
-* The bound, by `Common.Interactive.prEvent_any_le_potential`: the guesses are the edges after
+* The bound, by `LeanPcs.Common.Interactive.prEvent_any_le_potential`: the guesses are the edges after
   the first challenge, each a hit with probability `1 / |E|` (`firstCoeffHit_le`), and they are
   at most the size of the states then.
 -/
@@ -35,10 +35,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -74,7 +74,7 @@ theorem plantMove_cost {choice : EnvChoice}
     exact levelHeight_first hvalid.zk hl
   obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hvalid.zk
   dsimp only at h2 h4
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   have hn : choice.n + 2 ≤ 32 := h2
   have hp : 2 ^ zkHeight choice.n choice.logInvRate ≤ 2 ^ 30 := by
     rw [hh]
@@ -100,7 +100,7 @@ theorem announceMove_cost {choice : EnvChoice}
     Common.QueryCostAtMost ((gameMove choice (.announce o)).run g) callCost (Q₂ + openCost) := by
   obtain ⟨⟨-, h2, -, -⟩, -⟩ := hvalid.zk
   dsimp only at h2
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   have hn : choice.n + 2 ≤ 32 := h2
   rw [gameMove_announce_run]
   refine cost_bind (hcalls _) (fun pd ↦ ?_) le_rfl
@@ -330,7 +330,7 @@ theorem hit_le_proved {choice : EnvChoice}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂) :
     Pr{let b ← masksLaw (choice.n + 2) >>= fun l ↦
-        (fun y ↦ Rpm.Free.Trace.Any (Hit choice.data l) (GameState.start choice.n, (s, c)) y.1) <$>
+        (fun y ↦ Security.Rpm.Free.Trace.Any (Hit choice.data l) (GameState.start choice.n, (s, c)) y.1) <$>
           (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).runTrace
             (gameEnv plainBase choice) (GameState.start choice.n, (s, c))}[b] ≤
       ENNReal.ofReal (hitErr N Q₂) := by

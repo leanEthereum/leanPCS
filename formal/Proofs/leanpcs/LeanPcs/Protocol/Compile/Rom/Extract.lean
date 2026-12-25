@@ -18,6 +18,9 @@ In order:
   log.
 -/
 
+
+open Spec.Verifier.Compile Spec.Prover
+
 namespace LeanPcs.Protocol.Compile.Rom
 
 @[expose] public section
@@ -26,7 +29,7 @@ namespace LeanPcs.Protocol.Compile.Rom
 ## Logs and failure
 
 A log is the ordered list of the fresh queries to the two random oracles, the hash
-`H : Bytes → Digest dw`, of digests of `dw` words, and the permutation `F : KState → KState`, with
+`H : Bytes → Digest dw`, of digests of `dw` words, and the permutation `F : KeccakState → KeccakState`, with
 their answers (`LeanPcs.Protocol.Rom.loggedRO`). The verifier's trees and seed are hashed at a hash
 kit (`HashKit dw`): a message `x` of theirs is the oracle's input `x ++ kit.tag`, and
 `kit.hashAt ℓ` is the hash a log gives on messages. The random-oracle theorem reads the compiled verifier's
@@ -94,10 +97,10 @@ one with no such root (`Seeds.gen`).
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 open scoped ENNReal
 
-/- The enumerations of the digests and of `KState` must never be unfolded by unification. -/
+/- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 variable {dw : ℕ}
@@ -908,7 +911,7 @@ end
 ## Word extraction from the random oracle
 
 The compiled verifier authenticates rows by a pruned opening, each row of which climbs a Merkle
-path to the root (`LeanPcs.Protocol.Compile.openWithHash_some`, `Merkle.openOne`). The
+path to the root (`LeanPcs.Protocol.Compile.openWithHashC_some`, `Merkle.openOne`). The
 random-oracle theorem replaces each commitment of the interactive reading by the word the oracle's
 answers determine under the root (`extract`): at position `p`, an opening that climbs to the root
 at `p` through answered queries, if there is one, gives the row; otherwise the row is zero.
@@ -922,7 +925,7 @@ so far); the climb runs in `Option`, a missing answer failing it.
   accepted opening at position `q` has the leaf the extraction
   chooses at `q mod 2^height`: two climbs to one root through injective answers pass through
   the same nodes (`climb_inj`), and leaves of one length with one hash are equal.
-* **Extraction is stable** (`extract_take_eq_off`, `extract_take_eq`), the hash on messages a
+* **Extraction is stable** (`extract_take_eq_off`), the hash on messages a
   log gives at the kit (`HashKit.hashAt`). Without failure, if every
   hash entry answering the root, the programmed ones apart, comes before the `j`-th entry
   (`HEntriesBeforeOff`), the word extracted from the first
@@ -932,7 +935,7 @@ so far); the climb runs in `Option`, a missing answer failing it.
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 
 variable {dw : ℕ} {kit : HashKit dw}
 
@@ -1037,7 +1040,7 @@ theorem wellShaped_extract (H : Bytes → Option (Digest dw)) (r : Digest dw) (h
   intro p
   unfold extract pickLeaf
   split
-  · rename_i h
+  next h =>
     exact ((openOne_eq_some_true_iff _ _ _ _ _ _).mp (Classical.choose_spec h)).1
   · simp
 
@@ -1072,9 +1075,9 @@ theorem extract_eq_of_openOne {R : HashRefs kit} {H : Bytes → Option (Digest d
   have hm := openOne_mod h
   unfold extract pickLeaf
   split
-  · rename_i hex
+  next hex =>
     exact leaf_eq_of_openOne hH (Classical.choose_spec hex) hm
-  · rename_i hex
+  next hex =>
     exact absurd ⟨o, hm⟩ hex
 
 /-! ### Stability of extraction -/

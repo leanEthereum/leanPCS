@@ -16,7 +16,7 @@ A combined claim's term is one of its commitment's relations' terms, at that ter
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code LeanPcs.Field
 
 /-! ## A combined claim's terms -/
 

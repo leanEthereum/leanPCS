@@ -17,9 +17,11 @@ With either fold's `ChainFold` (`chainFold`: `chainValues`, `chainBlock`): befor
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
 open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion

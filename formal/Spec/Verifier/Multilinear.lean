@@ -18,10 +18,10 @@ excess entry is ignored, as `zip` ignores it.
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Verifier
 
-open Spec.Field
-open LeanPcs.Semantics
+open Spec.Field Spec.Keccak
+open Spec.LeanIsa
 
 def kToNat (a : K) : Nat := a.lane.toNat
 
@@ -116,6 +116,6 @@ def polyEval (coefficients : List E) (point : E) : E :=
 def selectorPoint (selector length : Nat) : List E :=
   (List.range length).map fun bit ↦ eOfNat ((selector >>> bit) % 2)
 
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier
 
 end

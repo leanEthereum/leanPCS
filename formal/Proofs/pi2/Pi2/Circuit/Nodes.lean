@@ -1,5 +1,6 @@
 module
 
+public import LeanPcs.Field
 public import Pi2.Circuit.Words
 import Pi1.Complete.Sync
 import Base.Evm.Words
@@ -18,7 +19,7 @@ the ports are.
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.LeanIsa Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 /-- **An element held by three limbs.** -/
 def ElemOk (bv : Nat → K) (L : Array Nat) (x : E) : Prop :=
@@ -111,16 +112,6 @@ theorem mulPoly_sem (l b : Nat) (hb : b + 6 ≤ 64) (f : Nat → K) :
     rw [sem_empty, zero_add]
     ring_nf
 
-/-- `E`'s product on limbs. -/
-theorem eMul_limbs (a0 a1 a2 b0 b1 b2 : K) :
-    (⟨a0, a1, a2⟩ * ⟨b0, b1, b2⟩ : E) =
-      ⟨a0 * b0 + a1 * b2 + a2 * b1, a0 * b1 + a1 * b0 + a1 * b2 + a2 * b1 + a2 * b2,
-        a0 * b2 + a1 * b1 + a2 * b0 + a2 * b2⟩ := by
-  show E.mul _ _ = _
-  unfold E.mul
-  simp only
-  congr 1 <;> ring
-
 /-- A product's limbs: an `e-mul` unit's. -/
 theorem mul_limbs (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Bool} {L A B : Array Nat}
     (h : eMulOk c F stop L A B = true) {x y : E} (hx : ElemOk (F.val c w) A x) (hy : ElemOk (F.val c w) B y)
@@ -165,7 +156,7 @@ theorem mul_limbs (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Boo
     have := hcell 0 (by decide); simpa using this
   have f := fun i (hi : i < 6) ↦ hcell i hi
   refine ⟨hL, ?_⟩
-  rw [← hx.2, ← hy.2, eMul_limbs, hval 0 (by decide), hval 1 (by decide), hval 2 (by decide),
+  rw [← hx.2, ← hy.2, LeanPcs.Field.mul_limbs, hval 0 (by decide), hval 1 (by decide), hval 2 (by decide),
     mulPoly_sem _ _ hb, mulPoly_sem _ _ hb, mulPoly_sem _ _ hb]
   simp only [f0, f 1 (by decide), f 2 (by decide), f 3 (by decide), f 4 (by decide), f 5 (by decide)]
   simp

@@ -20,7 +20,7 @@ regions mean what their construction says, whatever cancels.
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile LeanPcs.Field
 
 /-- One term's value: a linear term's (its key's second cell `linearKey`) or a quadratic term's. -/
 def termValue (cells : Nat → K) (t : (Nat × Nat) × UInt64) : K :=
@@ -45,7 +45,7 @@ theorem sem_insertTerm (cells : Nat → K) (key : Nat × Nat) (k : UInt64) (l : 
     · have h' : key' = key := by simpa using h
       subst h'
       simp only [h, ↓reduceIte]
-      simp only [List.map_cons, List.sum_cons, termValue, Base.ofLane_xor, add_mul]
+      simp only [List.map_cons, List.sum_cons, termValue, LeanPcs.Field.ofLane_xor, add_mul]
       abel
     · simp only [h, Bool.false_eq_true, ↓reduceIte]
       split

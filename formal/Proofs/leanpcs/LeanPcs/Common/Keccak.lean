@@ -34,16 +34,16 @@ honest parties and by the adversary. In the random-permutation model (RPM) `H` i
 
 The duplex discipline: every direct call `F x` absorbs a non-final block (`NF`, a block that no
 padding ends with) into the initial state of the sponge or into the answer of an earlier direct
-call, keeping the capacity. The verifier's duplex (`Spec/Verifier/Transcript.lean`) does: its
-initial state is the zero state with lanes `0..8` set, and each duplexing adds (XORs) at most
-sixteen lanes into lanes `0..16` of the previous answer, so the absorbed block is zero in lane 16,
-the lane of the padding's last byte `0x80`.
+call, keeping the capacity. The verifier's duplex (`Spec/Verifier/Transcript.lean`, overwrite mode)
+does: its first call is on the zero state with lanes `0..8` set, and each later call overwrites lanes
+`0..16` of the previous answer and keeps lanes `16..25`, so the block it absorbs (its difference
+from that answer) is zero in lanes `16..25`, among them lane 16, which holds the padding's last byte.
 -/
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- The two-oracle bound: the sponge's indifferentiability bound plus `q² / |C|` for the direct
 calls. -/
@@ -365,7 +365,7 @@ theorem pathsOf_ideal2 {α : Type} (A : OracleComp (dSpec Msg Dg (SpState Dg E C
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -373,25 +373,25 @@ end
 /-!
 ## Keccak-256 in the random-permutation model
 
-The abstract results instantiated at Keccak-256 (`LeanPcs.Common.Sponge`): states of 200 bytes, a
-capacity of 64 bytes (`|C| = 2^512`), the Keccak padding and the all-zero initial state. A
-distinguisher making at most `q` calls to Keccak-f[1600] in all (its own forward and inverse
-calls, and the sponge's, one per 136-byte block of every padded message it hashes) tells
-Keccak-256 over a random permutation from a random oracle with the simulator with advantage at
-most `q² / 2^509` (`keccak_indiffBound_le`).
+The abstract results at Keccak-f[1600]'s sizes (`LeanPcs.Common.Sponge`): states of 200 bytes
+(`card_kState`) and a capacity of 64 bytes (`card_kCap`, `|C| = 2^512`). A distinguisher making at
+most `q` calls to the permutation in all (its own forward and inverse calls, and the sponge's, one
+per block of every padded message it hashes) tells the sponge over a random permutation from a
+random oracle with the simulator with advantage at most `q² / 2^509` (`indiffBound_le_pow509`),
+and the two-oracle bound is at most `q² / 2^508` (`indiffBound2_le_pow508`).
 
 With direct permutation calls in a duplex (the verifier's Fiat-Shamir transcript), the non-final
-blocks are those whose last byte (byte 135, the top byte of lane 16) has its top bit clear
-(`keccakNF`): the padding's last byte is `0x80` or `0x81` (`not_keccakNF_of_pad`), while a
+blocks of Keccak-256 are those whose last byte (byte 135, the top byte of lane 16) has its top bit
+clear (`keccakNF`): the padding's last byte is `0x80` or `0x81` (`not_keccakNF_of_pad`), while a
 duplexing that changes only lanes `0..16` and keeps lanes `16..25` absorbs a block whose lane 16
 is zero (`keccakNF_blockTo`). The two-oracle transfer then costs `q² / 2^508`
-(`keccak256_transfer2`).
+(`transfer2_pow508`).
 -/
 
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- There are 256 bytes. -/
 theorem card_uInt8 : Fintype.card UInt8 = 256 := by
@@ -530,5 +530,5 @@ theorem transfer2_pow508 (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg
 
 end Transfer
 
-end Common
+end LeanPcs.Common
 end

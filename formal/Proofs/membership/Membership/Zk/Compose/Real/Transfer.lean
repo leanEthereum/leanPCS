@@ -16,14 +16,14 @@ random oracle and the indifferentiability simulator answers `π`, `π⁻¹`.
 * `romSide_eq`: the second is its random-oracle game (`romWorld_eq`'s);
 * **`transferZ`**: for a game of at most `q` permutation calls (`zCost`: a call of SHAKE256-320 counted by the blocks
   of its padded input), the two output `true` with probabilities within `q² / 2^508`, both ways
-  (`Common.transfer2_320`).
+  (`LeanPcs.Common.transfer2_320`).
 -/
 
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked
 open LeanPcs.Zk (D2Spec HFSpec ZSpec cost_advEmbed cost_simulateQ cost_toRSpec embedZ lazyImpl plainBase realGame2_eq
     relabel runRom simulateQ_embedZ_run toModel toRSpec zCost)
@@ -44,7 +44,7 @@ theorem realSide_eq (X : OracleComp ZSpec α) :
     ← QueryImpl.simulateQ_compose]
   simp only [simulateQ_pure, pure_bind, bind_pure, ← QueryImpl.simulateQ_compose]
   have h := (relabel X []).map Prod.fst
-  rw [show LeanPcs.RpmVcv.logMap state320Equiv.symm [] = [] from rfl] at h
+  rw [show LeanPcs.Protocol.Rpm.logMap state320Equiv.symm [] = [] from rfl] at h
   simp only [Functor.map_map] at h
   simpa [StateT.run'_eq] using h.symm
 

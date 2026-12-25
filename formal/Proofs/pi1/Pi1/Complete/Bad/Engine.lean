@@ -10,7 +10,8 @@ public import LeanPcs.Common.QueryCost
 # Fresh edges of the lazily sampled permutation
 
 `BadBound` (`Pi1/Complete/Core.lean`) is stated on the final edges of the experiment run against the lazily sampled
-permutation (`Common.lazyRandomPermutationOracles`, newest edge first). Each new edge `(x, y)` is drawn when it is
+permutation (`LeanPcs.Common.lazyRandomPermutationOracles`, newest edge first). Each new edge `(x, y)` is drawn when it
+is
 added: a forward call `π x` draws `y` uniformly outside the edges' range, an inverse call `π⁻¹ y` draws `x` uniformly
 outside their domain. So an edge that falls in a bad set of at most `b` points, the set chosen from the older edges
 and the edge's other end, is unlikely.
@@ -25,7 +26,7 @@ and the edge's other end, is unlikely.
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanPcs.Semantics LeanPcs.Complete
+open OracleComp OracleSpec LeanPcs.Common Spec.LeanIsa Spec.Keccak LeanPcs.Complete
 open scoped ENNReal
 
 /-- **A bad set of edges**: the edges older than an edge, its input, its output. -/

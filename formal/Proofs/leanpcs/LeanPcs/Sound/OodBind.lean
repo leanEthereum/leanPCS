@@ -26,8 +26,6 @@ outputs, the length `k` of the log at the commitment and the final log.
   phase, the second phase's bound the first's leaf condition.
 * `oodCost_le`, `prEvent_ood_pcsEps_le`: at the deployed list bound `2^11`, `δ ≤ 2^-160`, the
   cost of a query in the round-by-round analysis (`pcsEps`).
-* `lintegral_oodEntries_le`, `prEvent_ood_queries_le`: `E[K]` is at most the number of queries,
-  so the events have probability at most `2^-160` for each query.
 * `prEvent_rootHit_le` (iii): each fresh hash answer after the commitment is the committed root
   with probability `2^-320`, so `RootHit` has probability at most `Q/2^320` over the `Q` queries
   of the second phase.
@@ -41,8 +39,8 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.EndToEnd
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 

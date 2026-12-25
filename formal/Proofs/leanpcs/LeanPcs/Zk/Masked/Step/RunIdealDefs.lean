@@ -44,9 +44,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
-open LeanPcs.WhirProver (prodRound grindTries)
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
+open Spec.Prover (prodRound grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -62,7 +62,7 @@ noncomputable def runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) →
   if ZkLayout.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
       (fun y ↦ event c.1 y.1.transcript
-          (Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1) <$>
+          (Security.Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1) <$>
         (gameStrategy (pick c.1.n c.1.data) c.1.logInvRate masks).runTrace
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
   else pure False

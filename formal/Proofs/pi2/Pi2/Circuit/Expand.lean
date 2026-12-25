@@ -23,7 +23,7 @@ and only appends nodes (`Ext`), so values already made stay.
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Pi2.Compile
+open Spec.Field Spec.Pi1 Spec.Pi2.Compile LeanPcs.Field
 
 variable (iv P S : Spec.Bytes)
 
@@ -187,7 +187,7 @@ theorem symAdd_res {r : Rec} (hg : Good r) {a b : Nat} {x y : E} (ha : ValE iv P
       | none, none => if a = b then symConst 0 else symNew (.add (min a b) (max a b))).run r := rfl
   apply Res.congr iv P S hrun
   have hz : a = b → Res iv P S (symConst 0) r (x + y) := fun h ↦ by
-    rw [hsame h, Base.add_self_E]; exact symConst_res iv P S hg 0
+    rw [hsame h, LeanPcs.Field.add_self_E]; exact symConst_res iv P S hg 0
   cases hA : constOf (r.nodes.getD a default) <;> cases hB : constOf (r.nodes.getD b default) <;> simp only
   · split
     · exact hz (by assumption)

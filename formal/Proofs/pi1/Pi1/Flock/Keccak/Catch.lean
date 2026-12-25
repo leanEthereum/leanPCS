@@ -27,7 +27,7 @@ The facts the catch (`catches3K`, `Rec3.lean`) reads off a completed transcript:
 namespace Pi1.Flock.Keccak
 
 open Pi1.Rounds hiding rd
-open KeccakVmProofs.UniStatement Spec.Field LeanPcs.Semantics Finset Polynomial Pi1.Flock Pi1.Flock.Uni
+open KeccakVmProofs.UniStatement Spec.Field Spec.LeanIsa Finset Polynomial Pi1.Flock.Uni
 open LeanPcs.Protocol (Column)
 
 variable {κ : ℕ}

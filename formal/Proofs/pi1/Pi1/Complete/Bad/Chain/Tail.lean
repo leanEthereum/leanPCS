@@ -20,7 +20,7 @@ channel's absorbed bytes. Each step, as forward calls, has at `g` the value of t
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanPcs.Semantics Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open OracleComp OracleSpec Spec.LeanIsa Spec.Keccak Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId liftId_pure
   liftId_bind)
 
@@ -31,8 +31,9 @@ theorem evalAt_run_of_eq {α : Type} {g : KeccakState → KeccakState} {X : FCom
     (t : List ℕ) : (evalAt g X).run t = (v, t) := by
   rw [h]; rfl
 
-theorem evalAt_commit (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
-    evalAt g (LeanPcs.Prover.commit fwdF shape w) = pure (Id.run (LeanPcs.Prover.commit (M := Id) g shape w)) := by
+theorem evalAt_commit (g : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
+    evalAt g (Spec.LeanPcs.Prover.commit fwdF shape w) = pure (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g shape
+      w)) := by
   rw [LeanPcs.Natural.commit_natural (fun {_} x ↦ evalAt g x) (fun a ↦ evalAt_morphism_pure g a)
     (fun x f ↦ evalAt_bind g x f)]
   have h : (fun x ↦ evalAt g (fwdF x)) = fun x ↦ pure (g x) := funext (evalAt_fwdF g)
@@ -41,7 +42,7 @@ theorem evalAt_commit (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) 
 
 /-- `seedOf` over forward calls evaluates at `g` to its pure value. -/
 theorem evalAt_seedOf (g : KeccakState → KeccakState) (shape : Shape) (programIv publicInput : Bytes)
-    (f : LeanPcs.Commitment) :
+    (f : Spec.LeanPcs.Commitment) :
     evalAt g (seedOf fwdF shape programIv publicInput f) =
       pure (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) shape programIv publicInput f)) := by
   rw [seedOf_natural (fun {_} x ↦ evalAt g x) (fun a ↦ evalAt_morphism_pure g a) (fun x f ↦ evalAt_bind g x f)]
@@ -50,7 +51,7 @@ theorem evalAt_seedOf (g : KeccakState → KeccakState) (shape : Shape) (program
   exact (seedOf_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind (fun x ↦ (pure (g x) : Id _)) _ _ _ _).symm
 
 theorem evalAt_front (g : KeccakState → KeccakState) (shape : Shape) (program : Spec.KeccakVm.Program)
-    (trace : Trace) (z : Array K) (c1 : LeanPcs.Commitment) (c : KeccakChannel) :
+    (trace : Trace) (z : Array K) (c1 : Spec.LeanPcs.Commitment) (c : KeccakChannel) :
     evalAt g ((front fwdF shape program trace z c1).run c) =
       pure (Id.run ((front (m := Id) (fun x ↦ pure (g x)) shape program trace z c1).run c)) := by
   have h1 : evalAt g ((front fwdF shape program trace z c1).run c) =
@@ -81,9 +82,9 @@ theorem mem_lift_bind_left {x : FComp α} {f : α → ExceptT ε FComp β} {t : 
   exact mem_fwdLog_bind_left g h
 
 /-- A forward call of the continuation on `c` is one of `commitS` followed by it. -/
-theorem mem_commitS_bind {err : Fail → ε} {shape : LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
-    {c : LeanPcs.Prover.Committed shape} (hc : Id.run (LeanPcs.Prover.commit (M := Id) g shape w) = some c)
-    {f : LeanPcs.Prover.Committed shape → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
+theorem mem_commitS_bind {err : Fail → ε} {shape : Spec.LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}
+    {c : Spec.LeanPcs.Prover.Committed shape} (hc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g shape w) = some c)
+    {f : Spec.LeanPcs.Prover.Committed shape → ExceptT ε FComp β} {t : List ℕ} {y : KeccakState}
     (h : y ∈ fwdLog g (f c).run t) : y ∈ fwdLog g ((commitS fwdF err shape w >>= f).run) t := by
   unfold commitS someOrS
   rw [bind_assoc]
@@ -115,14 +116,14 @@ theorem mem_writer_bind_right {p : WriterM FComp α} {f : α → WriterM FComp �
 /-- **The point draw's sponge in the writer after `C2`'s commitment**: its Keccak-256 of the channel's absorbed
 bytes, after `C2`'s root and out-of-domain answer. -/
 theorem mem_back (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
-    (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) (c : KeccakChannel) (t : List ℕ) {y : KeccakState}
-    (h : y ∈ fwdLog g (keccakStateWith fwdF (((c.write (LeanPcs.digestBytes c2com.root)).write
+    (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) (c : KeccakChannel) (t : List ℕ) {y : KeccakState}
+    (h : y ∈ fwdLog g (keccakStateWith fwdF (((c.write (Spec.LeanPcs.digestBytes c2com.root)).write
       (scalarBytes c2com.oodValue)).absorbing)) t) :
     y ∈ fwdLog g ((back fwdF shape seed publicInput trace c1w fw c2 alphas beta c2com).run c) t := by
   rw [Glue.back_eq]
   refine mem_writer_bind_left g ?_
   unfold Glue.backPre
-  refine mem_writer_bind_right g (a := ()) (c' := c.write (LeanPcs.digestBytes c2com.root)) (t' := t) rfl ?_
+  refine mem_writer_bind_right g (a := ()) (c' := c.write (Spec.LeanPcs.digestBytes c2com.root)) (t' := t) rfl ?_
   refine mem_writer_bind_right g (a := ()) (t' := t) rfl ?_
   refine mem_writer_bind_left g ?_
   rw [sampleWideW_run, sampleWideWith_eq, fwdLog_map, keccak256RateWith, fwdLog_map]
@@ -137,22 +138,24 @@ commitment (the trace, `C1`'s and the setup's commitments, the seed, the writer 
 channel `cF`, `C2`'s commitment), every forward input of the point draw's Keccak-256 (of the channel `cF` after `C2`'s
 root and out-of-domain answer) is one of the honest tail's at `g`. -/
 theorem pointSponge_mem_tail (g : KeccakState → KeccakState) (deployment : Deployment)
-    (commitment : LeanPcs.Commitment) (choice : CompletenessChoice) {trace : Trace}
+    (commitment : Spec.LeanPcs.Commitment) (choice : CompletenessChoice) {trace : Trace}
     (htr : traceOf deployment.shape deployment.program choice.publicInput choice.witness = some trace)
-    {c1 : LeanPcs.Prover.Committed (c1Shape trace.shape)}
-    (hc1 : Id.run (LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))) = some c1)
-    {f : LeanPcs.Prover.Committed (setupShape deployment.shape)}
-    (hf : Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
+    {c1 : Spec.LeanPcs.Prover.Committed (c1Shape trace.shape)}
+    (hc1 : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))) = some
+      c1)
+    {f : Spec.LeanPcs.Prover.Committed (setupShape deployment.shape)}
+    (hf : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
       (setupWords deployment.program deployment.shape)) = some f)
     {c2 : C2Data} {alphas : List E} {beta : E} {cF : KeccakChannel}
     (hr : Id.run ((front (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.program trace (qflockOf trace)
       c1.commitment).run (KeccakChannel.writer (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape
         deployment.programIv choice.publicInput f.commitment)))) = (some (c2, alphas, beta), cF))
-    {c2c : LeanPcs.Prover.Committed (c2Shape deployment.shape c2)}
-    (hc2c : Id.run (LeanPcs.Prover.commit (M := Id) g (c2Shape deployment.shape c2) (c2Vector deployment.shape c2)) =
+    {c2c : Spec.LeanPcs.Prover.Committed (c2Shape deployment.shape c2)}
+    (hc2c : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (c2Shape deployment.shape c2) (c2Vector deployment.shape c2))
+      =
       some c2c)
     (t : List ℕ) {y : KeccakState}
-    (h : y ∈ fwdLog g (keccakStateWith fwdF (((cF.write (LeanPcs.digestBytes c2c.commitment.root)).write
+    (h : y ∈ fwdLog g (keccakStateWith fwdF (((cF.write (Spec.LeanPcs.digestBytes c2c.commitment.root)).write
       (scalarBytes c2c.commitment.oodValue)).absorbing)) t) :
     y ∈ fwdLog g (tailG fwdF deployment commitment choice) t := by
   unfold tailG

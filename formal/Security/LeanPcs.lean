@@ -1,7 +1,7 @@
 module
 
-public import Spec.Schemes.LeanPcsProver
-public import Security.Probability
+public import Spec.LeanPcs.Prover
+public import Security.Rpm
 
 /-!
 # leanPCS
@@ -9,19 +9,23 @@ public import Security.Probability
 Everything that is proved of leanPCS, in the random-permutation model (`Probability.lean`): the end
 statements are the fields of `Security.LeanPcsTheorems`, at the end of the file.
 
-* **Extraction** (`LeanPcs.Extraction`), on the verifier (`Spec/Schemes/LeanPcsVerifier.lean`): the
+* **Extraction** (`Security.LeanPcs.Extraction`), on the verifier (`Spec/Schemes/LeanPcsVerifier.lean`): the
   commitment binds a polynomial. Its definitions name no honest prover.
-* **Completeness** (`LeanPcs.Completeness`, and `LeanPcs.ZkCompleteness` in the zero-knowledge
+* **Completeness** (`Security.LeanPcs.Completeness`, and `Security.LeanPcs.ZkCompleteness` in the zero-knowledge
   layout), on the honest prover (`Spec/Schemes/LeanPcsProver.lean`).
-* **Zero knowledge** (`LeanPcs.ZeroKnowledge`), on the honest prover in the zero-knowledge layout.
+* **Zero knowledge** (`Security.LeanPcs.ZeroKnowledge`), on the honest prover in the zero-knowledge layout.
 -/
 
 @[expose] public section
 
-namespace LeanPcs
+end
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+namespace Spec.LeanPcs
+
+@[expose] public section
+
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec.Verifier
+open Spec.Verifier.Compile
 
 /-! ## Extraction
 
@@ -38,6 +42,15 @@ value, the word of index `t` at the bits of `t`, bit `0` first. -/
 def PcsClaim.Holds {n : Nat} (claim : PcsClaim n) (words : Vector K (2 ^ n)) : Prop :=
   multilinearEval (words.toList.map ofK) claim.point.toList = claim.value
 
+end
+end Spec.LeanPcs
+
+@[expose] public section
+namespace Security.LeanPcs
+
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec.Verifier
+open Spec.Verifier.Compile
+
 /-- **An adversary's commitment**: the number of variables `n` and a commitment, and its opening
 phase, a computation of the model that outputs a claim on the commitment and a proof. -/
 structure CommitmentAndOpening where
@@ -50,7 +63,7 @@ commits, its output the commitment and the opening phase. -/
 abbrev ExtractionAdversary : Type := Rpm.Comp CommitmentAndOpening
 
 /-- **An extraction adversary makes at most `Q` calls of `π` and `π⁻¹` on every path**, before and
-after it commits together (`Rpm.Free.QueryCostWithin`). -/
+after it commits together (`Security.Rpm.Free.QueryCostWithin`). -/
 def ExtractionAdversary.CallsAtMost (adversary : ExtractionAdversary) (Q : Nat) : Prop :=
   adversary.QueryCostWithin Rpm.permutationCallCost Q fun output rest ↦
     output.opening.QueryCostAtMost Rpm.permutationCallCost rest
@@ -60,7 +73,7 @@ committing, the claim, the proof and the verdict. -/
 structure ExtractionOutcome where
   shape : Shape
   commitment : Commitment
-  /-- The queries the adversary asked before it committed, and their answers (`Rpm.Log`). -/
+  /-- The queries the adversary asked before it committed, and their answers (`Security.Rpm.Log`). -/
   commitLog : Rpm.Log
   claim : PcsClaim shape.n
   proof : Proof
@@ -68,19 +81,19 @@ structure ExtractionOutcome where
   accepted : Bool
 
 /-- **The extraction experiment** at the rate exponent `logInvRate`: the adversary until it commits,
-each of its queries recorded (`Rpm.recordQuery`) from an empty log; then its opening phase; then
-the verifier over `π` (`Rpm.queryPermutation`) on the opening, at the shape of the adversary's `n`
+each of its queries recorded (`Security.Rpm.recordQuery`) from an empty log; then its opening phase; then
+the verifier over `π` (`Security.Rpm.queryPermutation`) on the opening, at the shape of the adversary's `n`
 and `logInvRate`. -/
 def extractionExperiment (logInvRate : Nat) (adversary : ExtractionAdversary) :
     Rpm.Comp ExtractionOutcome := do
   let (output, commitLog) ← (adversary.interp Rpm.recordQuery).run []
   let (claim, proof) ← output.opening
   let shape : Shape := ⟨output.n, logInvRate⟩
-  let accepted ← verifyWith Rpm.queryPermutation shape output.commitment claim proof
+  let accepted ← Spec.LeanPcs.verifyWith Rpm.queryPermutation shape output.commitment claim proof
   return ⟨shape, output.commitment, commitLog, claim, proof, accepted⟩
 
 /-- **A straight-line extractor**: from a shape, a commitment and the queries asked before it was
-output (`Rpm.Log`), the `2^n` committed words, or none. It reads neither the claim nor the proof,
+output (`Security.Rpm.Log`), the `2^n` committed words, or none. It reads neither the claim nor the proof,
 and neither queries `π` nor runs the adversary again. -/
 abbrev CommitmentExtractor : Type :=
   (shape : Shape) → Commitment → Rpm.Log → Option (Vector K (2 ^ shape.n))
@@ -143,7 +156,7 @@ outputs its choice. -/
 abbrev CompletenessAdversary : Type := Rpm.Comp CompletenessChoice
 
 /-- **A completeness adversary makes at most `Q` calls of `π` and `π⁻¹` on every path**, in its
-choice and in its choice of the point together (`Rpm.Free.QueryCostWithin`). -/
+choice and in its choice of the point together (`Security.Rpm.Free.QueryCostWithin`). -/
 def CompletenessAdversary.CallsAtMost (adversary : CompletenessAdversary) (Q : Nat) : Prop :=
   adversary.QueryCostWithin Rpm.permutationCallCost Q fun choice rest ↦
     ∀ commitment, (choice.choosePoint commitment).QueryCostAtMost Rpm.permutationCallCost rest
@@ -156,7 +169,7 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Bool 
   let accepted ← match ← honestOpening choice.shape choice.words choice.choosePoint with
     | none => pure false
     | some (commitment, claim, proof) =>
-      verifyWith Rpm.queryPermutation choice.shape commitment claim proof
+      Spec.LeanPcs.verifyWith Rpm.queryPermutation choice.shape commitment claim proof
   return (decide choice.shape.Valid, accepted)
 
 /-- **The completeness bound** for `Q` calls of `π` and `π⁻¹`: `2^-188` for each call of the
@@ -252,7 +265,7 @@ def zkCompletenessExperiment (adversary : ZkCompletenessAdversary) :
     match ← Prover.Zk.prove Rpm.queryPermutation committed p with
     | none => return ⟨valid, Zk.hides p, false, claimsData⟩
     | some proof =>
-      let accepted ← verifyWith Rpm.queryPermutation shape committed.commitment claim proof
+      let accepted ← Spec.LeanPcs.verifyWith Rpm.queryPermutation shape committed.commitment claim proof
       return ⟨valid, Zk.hides p, accepted, claimsData⟩
 
 /-- **The completeness bound in the zero-knowledge layout** for `Q` calls of `π` and `π⁻¹`:
@@ -310,7 +323,7 @@ def ZeroKnowledgeDistinguisher.CallsAtMost (distinguisher : ZeroKnowledgeDisting
 /-- **The real world**: the distinguisher's choice; if the layout is admitted (`ZkValid`), the
 honest commitment to the data with fresh uniform tables (`Prover.Zk.commit`), the distinguisher's
 point, the honest opening there (`Prover.Zk.prove`), and the distinguisher's bit, all over `π`
-(`Rpm.queryPermutation`). False if the layout is not admitted or no commitment is made. -/
+(`Security.Rpm.queryPermutation`). False if the layout is not admitted or no commitment is made. -/
 def realWorld (distinguisher : ZeroKnowledgeDistinguisher) : Rpm.Comp Bool := do
   let choice ← distinguisher
   if ZkValid choice.n choice.logInvRate then
@@ -349,7 +362,7 @@ simulator's proof of the claim of the data's value there, and the distinguisher'
 the layout is not admitted. -/
 def idealWorld (simulator : Simulator) (distinguisher : ZeroKnowledgeDistinguisher) :
     Rpm.Coins Bool :=
-  let run : StateT simulator.State Rpm.Coins Bool := do
+  let Spec.LeanPcs.run : StateT simulator.State Rpm.Coins Bool := do
     let choice ← distinguisher.interp simulator.handle
     if ZkValid choice.n choice.logInvRate then
       let commitment ← fun state ↦ simulator.commit state choice.n choice.logInvRate
@@ -360,7 +373,7 @@ def idealWorld (simulator : Simulator) (distinguisher : ZeroKnowledgeDistinguish
       (decide proof).interp simulator.handle
     else
       pure false
-  run.run' simulator.start
+  Spec.LeanPcs.run.run' simulator.start
 
 /-! ### Zero knowledge -/
 
@@ -383,7 +396,7 @@ def ZeroKnowledge (simulator : Simulator) : Prop :=
       Rpm.Pr (idealWorld simulator distinguisher) (· = true) -
         Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true) ≤ zeroKnowledgeBound Q
 
-end LeanPcs
+end Security.LeanPcs
 
 /-! ## The end theorems -/
 
@@ -391,18 +404,18 @@ namespace Security
 
 /-- **leanPCS's end theorems**, for its commitment extractor and its zero-knowledge simulator, two
 Lean functions, not cost-machine programs. -/
-structure LeanPcsTheorems (extractor : LeanPcs.CommitmentExtractor)
-    (simulator : LeanPcs.Simulator) : Prop where
+structure LeanPcsTheorems (extractor : Security.LeanPcs.CommitmentExtractor)
+    (simulator : Security.LeanPcs.Simulator) : Prop where
   /-- The commitment binds the words the extractor reads from the commit log. -/
-  extraction : LeanPcs.Extraction extractor
+  extraction : Security.LeanPcs.Extraction extractor
   /-- The honest prover's openings are accepted. -/
-  completeness : LeanPcs.Completeness
+  completeness : Security.LeanPcs.Completeness
   /-- In the zero-knowledge layout, the honest prover's opening at a point that hides the data
   is made and accepted, and claims the value of the data. -/
-  zkCompleteness : LeanPcs.ZkCompleteness
+  zkCompleteness : Security.LeanPcs.ZkCompleteness
   /-- In the zero-knowledge layout, the honest prover's commitment and opening are simulated
   from the data's size, the point and the claim's value. -/
-  zeroKnowledge : LeanPcs.ZeroKnowledge simulator
+  zeroKnowledge : Security.LeanPcs.ZeroKnowledge simulator
 
 end Security
 

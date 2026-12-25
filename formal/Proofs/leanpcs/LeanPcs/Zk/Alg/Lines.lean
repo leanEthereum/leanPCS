@@ -21,17 +21,20 @@ of `w`. Consecutive lines meet, the last one ends at the fold challenges, where 
 decides, and the extension of a table is affine on a line.
 
 So if the table is zero at the points `linePoint α w j`, `j < 6`, of every claim, the folded table
-is zero, and no fold challenge is the matching lane coordinate of a claim's point, then the round
-polynomials and the claims' values are zero (`vanish_of_lines`).
+is zero, no fold challenge is the matching lane coordinate of a claim's point, and the queried rows
+are zero, then the view vanishes: the round polynomials and the claims' values are zero
+(`viewVanishes_of_lines`).
 -/
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
+open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd.Complete
-open LeanPcs.WhirProver (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
+open Spec.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
 open Finset
 
 /-! ## Tables -/
@@ -82,7 +85,7 @@ theorem foldPairs_line (X : E) : ∀ t : List E,
     simp only [foldPairs, List.zipWith_cons_cons]
     rw [← ih]
     congr 1
-    linear_combination (-(a * X)) * two_eq_zero_E
+    linear_combination (-(a * X)) * LeanPcs.Field.two_eq_zero_E
   | [] => by simp [foldPairs, axpy]
   | [_] => by simp [foldPairs, axpy]
 
@@ -121,7 +124,7 @@ theorem exists_ne_zero_one : ∃ t : E, t ≠ 0 ∧ t ≠ 1 := by
     · simp [h0]
     · simp [h t h0]
   have := Finset.card_le_card hsub
-  rw [Finset.card_univ, card_E] at this
+  rw [Finset.card_univ, Spec.Field.E.card] at this
   have h2 : ({0, 1} : Finset E).card ≤ 2 := Finset.card_le_two
   omega
 
@@ -330,8 +333,8 @@ theorem prodRound_eq_zero (W g : Array E) (hs : W.size = g.size)
   have ha : a = 0 := by simpa using h0
   subst ha
   have hc2 : c * (t * (1 + t)) = 0 := by
-    linear_combination ht - t * h1 + (t * c) * two_eq_zero_E
-  have h1t : (1 + t) ≠ 0 := fun h' ↦ ht1 (by linear_combination h' - two_eq_zero_E)
+    linear_combination ht - t * h1 + (t * c) * LeanPcs.Field.two_eq_zero_E
+  have h1t : (1 + t) ≠ 0 := fun h' ↦ ht1 (by linear_combination h' - LeanPcs.Field.two_eq_zero_E)
   have hc : c = 0 := (mul_eq_zero.mp hc2).resolve_right (mul_ne_zero ht0 h1t)
   subst hc
   have hb : b = 0 := by simpa using h1

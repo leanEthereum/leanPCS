@@ -26,6 +26,8 @@ calls. `refuse_close` follows.
 
 @[expose] public section
 
+open Security
+
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
@@ -35,8 +37,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier Spec.Keccak
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -107,11 +109,11 @@ theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRa
     (m : Vector K (2 ^ (n + 2))) :
     Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m]) callCost (2 ^ 32) := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   have hh := levelHeight_first hv.zk hl
   obtain ⟨⟨-, h2, -, h4⟩, h5⟩ := hv.zk
   dsimp only at h2 h4
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   have hn : n + 2 ≤ 32 := h2
   have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 30 := by
     rw [hh]
@@ -150,7 +152,7 @@ theorem runS_lazyCommit_one {n logInvRate k : Nat} (hv : ZkLayout.Valid n logInv
             pure (some ⟨m, t.1.toArray, ⟨rootAt (k + 1) t.1, evalWords (pick.committed m) oodPoint⟩⟩)
           else pure none) s t.2 := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   have hh := levelHeight_first hv.zk hl
   rw [hk] at hh
   simp only [lazyCommit, hmin, hl, ite_false, hh, oodPointWith_eq]
@@ -168,7 +170,7 @@ theorem attempt_refused_le_exact {N : Nat} {s : RomSim} {c : RomCache} (h : Size
   obtain ⟨hs, L, hLN, hL⟩ := h
   obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv.zk
   dsimp only at h2
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩
   rw [runS_lazyCommit_one hv hk, hk]
@@ -227,7 +229,7 @@ theorem attempt_refused_le_sharp {N : Nat} {s : RomSim} {c : RomCache} (h : Size
   have hb := attempt_refused_le_exact h hv pick m
   obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv.zk
   dsimp only at h2 h4
-  unfold LeanPcs.maxVariables at h2
+  unfold Spec.LeanPcs.maxVariables at h2
   exact hb.trans (attemptBound_le_sharp (by omega) (by omega))
 
 /-! ## The commitment stage -/
@@ -271,7 +273,7 @@ theorem headRefused_le {env : Environment} {Q : Nat}
       have hn : choice.n ≤ 30 := by
         have h2 := hv.zk.1.2.1
         dsimp only at h2
-        unfold LeanPcs.maxVariables at h2
+        unfold Spec.LeanPcs.maxVariables at h2
         omega
       refine (prEvent_bind_le_mul_of_support _ _ (fun w ↦ w.1.1 = none) _
         (c := ENNReal.ofReal (attemptErrorSharp choice.n (Q + 2 ^ 32))) ?_ ?_).trans ?_

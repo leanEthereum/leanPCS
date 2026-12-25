@@ -13,7 +13,7 @@ import Mathlib.Tactic.Ring
 `K.clmul`, which the statement's fast field reads as `clmulWide`, a loop over the bits of the first
 factor on `BitVec 128` (`Fast.Field.wide_clmul`); `BF64.mul` reduces
 `carryLessMul (w := 128)`, a fold over the same bits. `clmulWide_eq_foldlFrom` reads the loop as
-the fold, and `K.reduce_eq` reads `K.reduce` on the words `(hi, lo)` as `BF64.reduce` on their
+the fold, and `reduce_wide` reads `K.reduce` on the words `(hi, lo)` as `BF64.reduce` on their
 128-bit value. `LeanPcs.Common.FieldLaws` builds `K`'s `Field` from these laws.
 -/
 
@@ -139,11 +139,13 @@ end
 
 end BF64
 
-namespace Spec.Field
+@[expose] public section
 
 open BinaryField BF64 Fast.Field
 
-@[expose] public section
+namespace LeanPcs.Common
+
+open Spec.Field
 
 /-! ## Powers by squaring -/
 
@@ -167,6 +169,12 @@ theorem powBySquaring_map {α β : Type} [Mul α] [Monoid β] (f : α → β)
     · rw [ite_eq_right h1]
       congr 2
       omega
+
+end LeanPcs.Common
+
+namespace Spec.Field
+
+open LeanPcs.Common
 
 /-! ## `K` is `BF64` -/
 
@@ -223,6 +231,6 @@ theorem K.toBF_powTwoPow (a : K) (k : ℕ) : (K.powTwoPow a k).toBF = BF64.powTw
 
 theorem K.toBF_ofBits (n : ℕ) : (K.ofBits n).toBF = BF64.ofBitVec (BitVec.ofNat 64 n) := rfl
 
-end
-
 end Spec.Field
+
+end

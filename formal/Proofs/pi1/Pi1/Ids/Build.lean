@@ -27,7 +27,7 @@ verifier's (`Pi1.Sound.Code`), the Keccak VM's or the deployment's definitions:
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset LeanPcs.Field
 open scoped ENNReal
 
 variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.TerminalSpecK F)

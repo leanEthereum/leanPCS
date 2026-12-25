@@ -26,7 +26,7 @@ namespace Membership.Completeness.Honest
 
 open Base.Novel
 
-open Spec.Field Spec.Membership
+open Spec.Field Spec.Membership LeanPcs.Field LeanPcs.Common
 open Membership.Completeness.Novel Base.Novel
 open Membership.Claims (params)
 open Base.Ntt (cubeIdx)
@@ -246,7 +246,5 @@ theorem hC_top (st : Statement) (u v : Array K) (hu : u.size = 2 ^ 23) (hv : v.s
   exact hs
 
 end Membership.Completeness.Honest
-
-/-! ## Axioms -/
 
 end

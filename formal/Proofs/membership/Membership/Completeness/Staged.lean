@@ -19,12 +19,15 @@ commitment and its opening stand apart: `proveCellsWith = Except.toOption <$> (p
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs hiding elementBytes
-open Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Keccak
+open Spec.LeanPcs hiding elementBytes
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Membership
 
 /-- **Where the honest run stops.** -/
 inductive Fail where
@@ -60,14 +63,15 @@ def drawsT (index : Index) : m (Array (Array K)) := do
   return tMasks
 
 /-- **A commitment, or a stop.** -/
-def commitS (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (f : Fail) :
-    ExceptT ε m (LeanPcs.Prover.Committed shape) :=
-  someOr (LeanPcs.Prover.commit π shape words) (err f)
+def commitS (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (f : Fail) :
+    ExceptT ε m (Spec.LeanPcs.Prover.Committed shape) :=
+  someOr (Spec.LeanPcs.Prover.commit π shape words) (err f)
 
 /-- **An opening, or a stop.** -/
-def proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) (point : Vector E shape.n) (f : Fail) :
+def proveS {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed shape) (point : Vector E shape.n) (f : Fail)
+    :
     ExceptT ε m Bytes :=
-  someOr (LeanPcs.Prover.prove π c point) (err f)
+  someOr (Spec.LeanPcs.Prover.prove π c point) (err f)
 
 /-- The columns of the padded cells' coefficients. -/
 abbrev coeffsOf (index : Index) (cells : Array K) (padding : List K) : Array K × Array K :=
@@ -85,12 +89,12 @@ abbrev tdAt (index : Index) (statement : Statement) (cells : Array K) (padding :
     (index.sigmaU.getD (2 ^ (index.vars - 1) - 1) 0 * index.sigmaV.getD (2 ^ (index.vars - 1) - 1) 0)
 
 /-- The scalars a root and its answer send. -/
-abbrev sentOf (c : LeanPcs.Commitment) : List E :=
-  [(rootHalves (LeanPcs.digestBytes c.root)).1, (rootHalves (LeanPcs.digestBytes c.root)).2, c.oodValue]
+abbrev sentOf (c : Spec.LeanPcs.Commitment) : List E :=
+  [(rootHalves (Spec.LeanPcs.digestBytes c.root)).1, (rootHalves (Spec.LeanPcs.digestBytes c.root)).2, c.oodValue]
 
 /-- **After `W`**: the chain, `α`, `T`'s data (a stop at none) and `T`'s masks. -/
-def stageA (index : Index) (statement : Statement) (cells : Array K) (icom : LeanPcs.Commitment) (padding : List K)
-    (wcom : LeanPcs.Commitment) : ExceptT ε m (Chain × TData × Array (Array K)) := do
+def stageA (index : Index) (statement : Statement) (cells : Array K) (icom : Spec.LeanPcs.Commitment) (padding : List K)
+    (wcom : Spec.LeanPcs.Commitment) : ExceptT ε m (Chain × TData × Array (Array K)) := do
   let chain ← (Chain.initWith π (label icom statement) : m _)
   let p ← ((chain.absorbAll (sentOf wcom)).sampleWith π : m _)
   let some data := tdAt index statement cells padding p.1 | throw (err .tData)
@@ -102,17 +106,18 @@ abbrev revAt (index : Index) (cells : Array K) (padding : List K) (s : E) : List
   revealedAt index (coeffsOf index cells padding).1 (coeffsOf index cells padding).2 s
 
 /-- **After `T`**: `s`, the revealed values and the verifier's claims (a stop at none). -/
-def stageS (index : Index) (statement : Statement) (cells : Array K) (padding : List K) (icom wcom : LeanPcs.Commitment)
-    (chain : Chain) (tcom : LeanPcs.Commitment) : ExceptT ε m (List E × Commitments × Claims) := do
+def stageS (index : Index) (statement : Statement) (cells : Array K) (padding : List K) (icom wcom :
+    Spec.LeanPcs.Commitment)
+    (chain : Chain) (tcom : Spec.LeanPcs.Commitment) : ExceptT ε m (List E × Commitments × Claims) := do
   let q ← ((chain.absorbAll (sentOf tcom)).sampleWith π : m _)
   let some r ← (verifyWith π icom statement (sentOf wcom ++ sentOf tcom ++ revAt index cells padding q.1)
       index.circuit.logRows : m _) | throw (err .verify)
   pure (revAt index cells padding q.1, r)
 
 /-- The proof of the honest run's values. -/
-abbrev proofAt (icom wcom tcom : LeanPcs.Commitment) (rev : List E) (commitments : Commitments) (claims : Claims)
+abbrev proofAt (icom wcom tcom : Spec.LeanPcs.Commitment) (rev : List E) (commitments : Commitments) (claims : Claims)
     (ow oi ot : Bytes) : Proof :=
-  ⟨LeanPcs.digestBytes wcom.root ++ LeanPcs.digestBytes tcom.root ++
+  ⟨Spec.LeanPcs.digestBytes wcom.root ++ Spec.LeanPcs.digestBytes tcom.root ++
       ([wcom.oodValue, tcom.oodValue] ++ rev).flatMap elementBytes,
     (claims.pcsClaims icom commitments).zip [ow, oi, ot]⟩
 
@@ -141,10 +146,10 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
 
 variable (π : KeccakState → m KeccakState) (draw : UInt64 → ℕ → m (List K)) (err : Fail → ε)
 
-theorem res_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail)
-    (k : LeanPcs.Prover.Committed shape → ExceptT ε m β) :
+theorem res_commitS (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail)
+    (k : Spec.LeanPcs.Prover.Committed shape → ExceptT ε m β) :
     Except.toOption <$> (commitS π err shape w f >>= k).run =
-      LeanPcs.Prover.commit π shape w >>= fun o ↦ match o with
+      Spec.LeanPcs.Prover.commit π shape w >>= fun o ↦ match o with
         | some c => Except.toOption <$> (k c).run
         | none => pure none := by
   unfold commitS someOr
@@ -154,10 +159,11 @@ theorem res_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fa
   · simp [ExceptT.run_throw, Except.toOption]
   · simp
 
-theorem res_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n) (f : Fail)
+theorem res_proveS {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape.n) (f :
+    Fail)
     (k : Bytes → ExceptT ε m β) :
     Except.toOption <$> (proveS π err c z f >>= k).run =
-      LeanPcs.Prover.prove π c z >>= fun o ↦ match o with
+      Spec.LeanPcs.Prover.prove π c z >>= fun o ↦ match o with
         | some a => Except.toOption <$> (k a).run
         | none => pure none := by
   unfold proveS someOr
@@ -167,8 +173,8 @@ theorem res_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) 
   · simp [ExceptT.run_throw, Except.toOption]
   · simp
 
-theorem res_stageA (index : Index) (statement : Statement) (cells : Array K) (icom : LeanPcs.Commitment)
-    (padding : List K) (wcom : LeanPcs.Commitment) (k : Chain × TData × Array (Array K) → ExceptT ε m β) :
+theorem res_stageA (index : Index) (statement : Statement) (cells : Array K) (icom : Spec.LeanPcs.Commitment)
+    (padding : List K) (wcom : Spec.LeanPcs.Commitment) (k : Chain × TData × Array (Array K) → ExceptT ε m β) :
     Except.toOption <$> (stageA π draw err index statement cells icom padding wcom >>= k).run =
       Chain.initWith π (label icom statement) >>= fun chain ↦
         (chain.absorbAll (sentOf wcom)).sampleWith π >>= fun p ↦
@@ -183,7 +189,7 @@ theorem res_stageA (index : Index) (statement : Statement) (cells : Array K) (ic
   · simp only [bind_assoc, Base.res_lift, pure_bind]
 
 theorem res_stageS (index : Index) (statement : Statement) (cells : Array K) (padding : List K)
-    (icom wcom : LeanPcs.Commitment) (chain : Chain) (tcom : LeanPcs.Commitment)
+    (icom wcom : Spec.LeanPcs.Commitment) (chain : Chain) (tcom : Spec.LeanPcs.Commitment)
     (k : List E × Commitments × Claims → ExceptT ε m β) :
     Except.toOption <$> (stageS π err index statement cells padding icom wcom chain tcom >>= k).run =
       (chain.absorbAll (sentOf tcom)).sampleWith π >>= fun q ↦
@@ -260,7 +266,7 @@ variable {ε α β : Type}
 variable (err : Fail → ε)
 
 /-- Every stop of `commitS` is `err f`. -/
-theorem alwaysE_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
+theorem alwaysE_commitS (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
     AlwaysE (commitS Rpm.queryPermutation err shape w f) fun e ↦ e = err f := by
   unfold commitS someOr
   refine alwaysE_bind (alwaysE_lift _ _) fun o ↦ ?_
@@ -269,7 +275,7 @@ theorem alwaysE_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f 
   · exact alwaysE_pure _ _
 
 /-- Every stop of `proveS` is `err f`. -/
-theorem alwaysE_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n)
+theorem alwaysE_proveS {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape.n)
     (f : Fail) : AlwaysE (proveS Rpm.queryPermutation err c z f) fun e ↦ e = err f := by
   unfold proveS someOr
   refine alwaysE_bind (alwaysE_lift _ _) fun o ↦ ?_
@@ -280,8 +286,8 @@ theorem alwaysE_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed sha
 variable (draw : UInt64 → ℕ → Rpm.Comp (List K))
 
 /-- Every stop of `stageA` is `err .tData`. -/
-theorem alwaysE_stageA (index : Index) (statement : Statement) (cells : Array K) (icom : LeanPcs.Commitment)
-    (padding : List K) (wcom : LeanPcs.Commitment) :
+theorem alwaysE_stageA (index : Index) (statement : Statement) (cells : Array K) (icom : Spec.LeanPcs.Commitment)
+    (padding : List K) (wcom : Spec.LeanPcs.Commitment) :
     AlwaysE (stageA Rpm.queryPermutation draw err index statement cells icom padding wcom) fun e ↦ e = err .tData := by
   unfold stageA
   refine alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_bind (alwaysE_lift _ _) fun p ↦ ?_
@@ -291,7 +297,7 @@ theorem alwaysE_stageA (index : Index) (statement : Statement) (cells : Array K)
 
 /-- Every stop of `stageS` is `err .verify`. -/
 theorem alwaysE_stageS (index : Index) (statement : Statement) (cells : Array K) (padding : List K)
-    (icom wcom : LeanPcs.Commitment) (chain : Chain) (tcom : LeanPcs.Commitment) :
+    (icom wcom : Spec.LeanPcs.Commitment) (chain : Chain) (tcom : Spec.LeanPcs.Commitment) :
     AlwaysE (stageS Rpm.queryPermutation err index statement cells padding icom wcom chain tcom)
       fun e ↦ e = err .verify := by
   unfold stageS
@@ -334,7 +340,7 @@ def IOut.forget (o : IOut) : TOut := ⟨o.choice, o.fail.isNone, o.chals, o.verd
 
 /-- **The setup and the adversary's choice**; a stop if the index has no commitment. -/
 def stage0 (adversary : Security.Membership.CompletenessAdversary) :
-    ExceptT IOut Rpm.Comp (LeanPcs.Commitment × Security.Membership.CompletenessChoice) := do
+    ExceptT IOut Rpm.Comp (Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice) := do
   match ← (embed setupF : Rpm.Comp _) with
   | none =>
     let choice ← (adversary default : Rpm.Comp _)
@@ -344,7 +350,7 @@ def stage0 (adversary : Security.Membership.CompletenessAdversary) :
     pure (index, choice)
 
 /-- **The honest frame checked.** -/
-def frameS (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof : Proof) :
+def frameS (index : Spec.LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof : Proof) :
     ExceptT IOut Rpm.Comp IOut := do
   let att ← (Security.Membership.honestFrame choice.statement proof : Rpm.Comp _)
   let r ← (checkTWith Rpm.queryPermutation index att : Rpm.Comp _)

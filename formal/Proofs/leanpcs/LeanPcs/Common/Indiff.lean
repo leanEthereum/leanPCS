@@ -14,7 +14,7 @@ lazily sampled random permutation and `H` the sponge over it; in the ideal world
 is a lazily sampled random oracle and `π`, `π⁻¹` are answered by the simulator of Bertoni,
 Daemen, Peeters and Van Assche (`simulator`, EUROCRYPT 2008, Section 4), which queries it.
 
-The bound (`indifferentiability`) is the case of `Common.TwoHash.indifferentiability` where a
+The bound (`indifferentiability`) is the case of `LeanPcs.Common.TwoHash.indifferentiability` where a
 hash query outputs the digest of its own message only (`Padding.single`): `D` is a distinguisher
 of those games that reads the head of each hash answer (`toSingle`), with the same costs and the
 same output distribution in both worlds (`realGame_eq_single`, `idealGame_eq_single`).
@@ -26,7 +26,7 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- The cost of a distinguisher query: a hash query costs the number of blocks of its padded
 message (the permutation calls the sponge makes), a permutation query costs one, a coin costs
@@ -248,5 +248,5 @@ theorem indifferentiability {α : Type} (D : OracleComp (dSpec Msg Dg (SpState D
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end

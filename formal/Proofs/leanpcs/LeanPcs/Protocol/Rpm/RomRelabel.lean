@@ -22,10 +22,10 @@ public import LeanPcs.Protocol.WithHash
 * `cmap_inl`, `cmap_inr`: a cache of `LeanPcs.Common`'s two byte oracles read on lanes (`cmap`).
 -/
 
-namespace LeanPcs.RpmVcv
+namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open Spec.Verifier
 open OracleComp OracleSpec
 
 /-! ## Keccak-256 as a kit -/
@@ -54,6 +54,6 @@ theorem keccakKit_laws : keccakKit.Laws :=
 @[simp] theorem cmap_inr (c : HFS.QueryCache) (s : KeccakState) :
     cmap c (.inr s) = (c (.inr (KState.toRpm s))).map KState.ofRpm := rfl
 
-end LeanPcs.RpmVcv
+end LeanPcs.Protocol.Rpm
 
 end

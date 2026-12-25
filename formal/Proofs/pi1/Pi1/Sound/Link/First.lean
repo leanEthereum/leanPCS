@@ -37,7 +37,7 @@ theorem chunk0_commitment (shape : Shape) (hh : shape.heights.length = 6) (strea
 /-- **The first link, contraposed**: an extracted witness that is not a valid execution makes round `0`'s relation
 false of `C1`'s extracted words. -/
 theorem not_relK {deployment : Deployment} (hd : deployment.shape ∈ shapes) (hval : deployment.Valid)
-    {pi stream : Bytes} {log : Rpm.Log} {W : Vector K (2 ^ (c1Shape deployment.shape).n)}
+    {pi stream : Bytes} {log : Security.Rpm.Log} {W : Vector K (2 ^ (c1Shape deployment.shape).n)}
     (hW : LeanPcs.pcsExtractor (c1Shape deployment.shape) (c1Commitment stream) log = some W)
     (hkv : ¬ Spec.KeccakVm.KvHolds deployment.program pi
       (extractor LeanPcs.pcsExtractor decode deployment pi stream log)) (counts : List ℕ) :

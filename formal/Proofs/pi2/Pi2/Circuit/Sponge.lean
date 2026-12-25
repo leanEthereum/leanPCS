@@ -22,7 +22,7 @@ its input and output positions (`InstIO`), D8t's and S32's alike (`runInsts`, `r
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-! ## Keccak-f instances by their inputs and outputs -/
 

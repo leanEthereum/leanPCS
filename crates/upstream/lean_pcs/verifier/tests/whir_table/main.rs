@@ -1,5 +1,5 @@
 //! Pins the query counts and the fold grinds of both verifiers, the Rust one's and the Lean one's
-//! (`formal/Spec/Schemes/LeanPcsVerifier.lean`), against the parameter search, and the Lean verifier's constants
+//! (`formal/Spec/LeanPcs/Verifier.lean`), against the parameter search, and the Lean verifier's constants
 //! against the Rust one's.
 
 mod search;
@@ -7,7 +7,7 @@ mod search;
 use lean_pcs_verifier::{LADDER, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
-const LEAN_VERIFIER: &str = "Spec/Schemes/LeanPcsVerifier.lean";
+const LEAN_VERIFIER: &str = "Spec/LeanPcs/Verifier.lean";
 
 /// Every admitted `(rate, log_n)`, `rate` the rate exponent and `log_n` the `n` of the claim.
 fn shapes() -> impl Iterator<Item = (usize, usize)> {

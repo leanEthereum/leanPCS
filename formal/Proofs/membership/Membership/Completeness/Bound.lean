@@ -16,6 +16,8 @@ made, a statement in scope is well-formed).
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Completeness
 
 open PcsUse.Honest
@@ -23,13 +25,13 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field Spec.LeanIsa Spec Spec.Membership
 open Security.Membership (proofCalls)
 
 /-! ## The stops that never happen -/
 
 /-- **A commitment of a valid shape never stops.** -/
-theorem alwaysE_commitS_never {ε : Type} (err : Fail → ε) {shape : LeanPcs.Shape} (hv : shape.Valid)
+theorem alwaysE_commitS_never {ε : Type} (err : Fail → ε) {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
     (w : Vector K (2 ^ shape.n)) (f : Fail) (P : ε → Prop) :
     AlwaysE (commitS Rpm.queryPermutation err shape w f) P := by
   unfold commitS someOr
@@ -95,7 +97,7 @@ degenerate challenges `(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250` and leanPCS's 
 `2^33` bounding the setup's, the honest prover's and the frame check's calls (`honestCalls_le`). -/
 noncomputable def needsBound (Q : ℕ) : ℚ :=
   ((Q : ℚ) + proofCalls) / 2 ^ 160 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 250 +
-    3 * LeanPcs.completenessBound (Q + proofCalls)
+    3 * Security.LeanPcs.completenessBound (Q + proofCalls)
 
 /-- **What the PCS layer bounds** on the traced experiment: a choice in scope, and no proof made (the honest prover
 stops: a degenerate challenge `α`, `s` or `t`, or an opening refused) or the frame check's `α` degenerate

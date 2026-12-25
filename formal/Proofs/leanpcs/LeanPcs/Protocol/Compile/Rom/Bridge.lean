@@ -1,8 +1,8 @@
 /-
   LeanPcs.Protocol.Compile.Rom.Bridge
 
-  The compiled verifier as an oracle computation, and the bridge from its runs against the
-  logged random oracles to its deterministic run under the final log's answers.
+  The hash and permutation an implementation of the oracles answers, and the runs against the
+  logged random oracles read under the final log's answers.
 -/
 
 module
@@ -13,37 +13,35 @@ public import LeanPcs.Protocol.ToVCVio.Rom.LoggedOracle
 public import LeanPcs.Protocol.WithHash
 
 /-!
-# The verifier against the random oracles
+# Implementations of the oracles, and runs against the logged oracles
 
-The hash of the compiled verifier is a random oracle `Bytes →ₒ Digest256` and its permutation a
-random oracle `KState →ₒ KState` (`HashSpec`); the verifier is the generic `verify` of
-`LeanPcs.Protocol.Compile.Rom.History` at the queries `callKeccak256` and `callKeccakF1600` (`verifierComp`).
+The hash is a random oracle `Bytes →ₒ Digest dw` and the permutation a random oracle
+`KeccakState →ₒ KeccakState` (`HashCalls`).
 
-* `simulateQ_verify`: interpreting the queries of `verifierComp` by any implementation is
-  running `verify` with that implementation as the hash and the permutation; the verifier
-  commutes with simulation because each of its parts does (`simulateQ_open`, …,
-  `simulateQ_run`).
+* `implH`, `implF`, `HashKit.implHash`: the hash, the permutation and the hash on a kit's
+  messages that an implementation of the oracles answers; at the Keccak-256 kit, which has no
+  suffix, `callHash_keccak` and `implHash_keccak`. `simulateQ_callPermutation`,
+  `simulateQ_queryF`: interpreting a permutation query by an implementation is its answer.
 * `simulateQ_look_of_mem_support`: every outcome of a computation run against the logged random
-  oracles (`loggedRO`) is the computation's value when each query is answered by the final log,
-  or any longer log: the run only appends, and an answered query keeps its answer.
-* `verifyFam_of_mem_support_logExperiment`: so on every reachable outcome of the logged
-  experiment in which the verifier accepts, `verify` accepts with the hash and the permutation
-  answered by the final log. This is the hypothesis of the final inequality
-  (`LeanPcs.Protocol.Compile.Rom.Final`).
+  oracles (`loggedRO`) is the computation's value when each query is answered by the final log
+  (`lookImpl`), or any longer log: the run only appends, and an answered query keeps its answer.
 -/
+
+
+open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 open OracleComp OracleSpec
 
 @[expose] public section
 
-export LeanPcs (KeccakCalls callKeccak256 callKeccakF1600 HashCalls callPermutationHash)
+export LeanPcs (KeccakCalls callKeccak256 callKeccakF1600 HashCalls callPermutation)
 
 variable {dw : ℕ} {kit : HashKit dw}
 
-/-! ## Simulation commutes with the verifier -/
+/-! ## Implementations of the oracles -/
 
 section Commute
 
@@ -60,8 +58,8 @@ def _root_.LeanPcs.Protocol.Compile.HashKit.implHash (kit : HashKit dw) : Bytes 
   fun x ↦ impl (.inl (x ++ kit.tag))
 
 theorem simulateQ_callPermutation (s : KeccakState) :
-    simulateQ impl (callPermutationHash s) = implF impl s := by
-  simp [callPermutationHash, implF]
+    simulateQ impl (callPermutation s) = implF impl s := by
+  simp [callPermutation, implF]
 
 end Commute
 

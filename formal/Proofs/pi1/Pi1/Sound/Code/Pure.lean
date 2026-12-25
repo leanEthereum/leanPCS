@@ -18,7 +18,7 @@ did not use. `PureEq.lean` proves each equal to `Spec.Pi1`'s on `ChannelM`.
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.KeccakVm Spec.Field
+open Spec Spec.Pi1 Spec.KeccakVm Spec.Field LeanPcs.Field
 
 /-! ## Scalars (`Scalar.lean`) -/
 

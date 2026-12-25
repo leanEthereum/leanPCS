@@ -16,6 +16,8 @@ lost at the start and won at the end (`always_reach`), through the verifier's tr
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound.Link
 
 open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain Security.Pi1
@@ -26,11 +28,11 @@ variable (deployment : Deployment)
 
 /-- **The setup, the adversary, recorded, then π1's verifier** on public inputs of 32 bytes. -/
 def gameV (adversary : Adversary) :
-    Rpm.Comp (((Option LeanPcs.Commitment × Attempt) × Rpm.Log) × Option (List Bytes)) :=
+    Rpm.Comp (((Option Spec.LeanPcs.Commitment × Attempt) × Rpm.Log) × Option (List Bytes)) :=
   recorded (game deployment adversary) >>= fun p ↦ (fun b ↦ (p, b)) <$> preC deployment p.1
 
 /-- **What the rounds' break decides of `gameV`'s outcome.** -/
-def Reach (decode : Decode) (q : ((Option LeanPcs.Commitment × Attempt) × Rpm.Log) × Option (List Bytes)) : Prop :=
+def Reach (decode : Decode) (q : ((Option Spec.LeanPcs.Commitment × Attempt) × Rpm.Log) × Option (List Bytes)) : Prop :=
   ∃ cl, q.2 = some cl ∧ q.1.1.2.openings.map Prod.fst = cl ∧
     (∀ i < 3, ∀ op, q.1.1.2.openings[i]? = some op → PcsUse.ClaimExtracted LeanPcs.pcsExtractor q.1.2 op.1) ∧
     q.1.1.2.publicInput.length = 32 ∧

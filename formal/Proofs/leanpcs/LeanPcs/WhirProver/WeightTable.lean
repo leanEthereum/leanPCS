@@ -19,12 +19,14 @@ import LeanPcs.Facts.Verifier
 import LeanPcs.ToMathlib.Array
 
 /-!
-# The executable weight table and opening are the specification's
+# The executable weight table is the specification's
 
-`toList_basisTableA`: the executable weight table of the stack claims is the specification's, and
-`openingFast_eq`, `corr_openingFast`: the executable opening is the specification's honest opening.
-leanPCS's completeness and zero knowledge read them (`LeanPcs.Complete.Levels`, `LeanPcs.Zk.Alg.Lines`).
+`toList_basisTableA`: the executable weight table of the stack claims is the specification's.
+leanPCS's completeness and zero knowledge read it (`LeanPcs.Complete.Levels`, `LeanPcs.Zk.Alg.Lines`).
 -/
+
+
+open Spec.Prover
 
 namespace LeanPcs.WhirProver
 
@@ -45,8 +47,8 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 
 namespace Enc
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol
-open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakGkr Finset
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol Spec.Verifier LeanPcs.Field
+open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.KeccakGkr Finset
 
 /-! ### Scatter -/
 
@@ -234,7 +236,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
   | column layout c =>
     simp only [addClaim]
     split
-    · rename_i h
+    next h =>
       obtain ⟨hlen, hv, hμ⟩ := h
       obtain ⟨h1, h2⟩ := addSlice_spec (blockOff μ (layout.placement c.column).variableCount
         (layout.placement c.column).index) (eqTable c.point) s (eqTable c.point).size acc
@@ -249,7 +251,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
   | ring layout target point f g =>
     simp only [addClaim]
     split
-    · rename_i h
+    next h =>
       obtain ⟨hlen, hv, hf, hg⟩ := h
       obtain ⟨h1, h2⟩ := addSlice_spec (blockOff μ (layout.placement qkeccak).variableCount
         (layout.placement qkeccak).index) ((eqTable point).map (ringPhi f g)) s
@@ -266,7 +268,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
   | ood z value =>
     simp only [addClaim]
     split
-    · rename_i hz
+    next hz =>
       obtain ⟨h1, h2⟩ := addSlice_spec 0 (eqTable z) s (eqTable z).size acc
       refine ⟨by rw [h1, hs], fun y hy ↦ ?_⟩
       have hy' : y < (eqTable z).size := by rw [size_eqTable, hz]; exact hy
@@ -314,7 +316,7 @@ theorem toList_basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc
   have hi' : i < 2 ^ μ := by simpa [hsz] using hi
   rw [toList_getD_E, basisTable, getD_tableOf _ _ _ hi', basisTableA]
   split
-  · rename_i h6
+  next h6 =>
     rw [Array.getD_ofFn _ hi']
     simp only
     obtain ⟨n, rfl⟩ : ∃ n, μ = 6 + n := ⟨μ - 6, by omega⟩
@@ -332,16 +334,6 @@ theorem toList_basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc
     rfl
 
 end Enc
-
-/-!
-## The opening
-
-`corr_openingFast`: the executable opening on claim descriptions,
-`openingFast μ R q.values.toArray claims`, is the specification's
-`honestOpening μ R q (claims.map ClaimDesc.denote)` (`openingFast_eq`): both run the statement's
-levels `levelsA`, from the same stack table (`toList_stackTableA`) and the same weight table
-(`toList_basisTableA`), so it makes the same moves.
--/
 
 end
 

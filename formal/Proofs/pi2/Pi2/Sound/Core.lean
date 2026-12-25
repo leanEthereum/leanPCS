@@ -22,7 +22,7 @@ Off both, `Algebra` gives π2's part (`good_of`).
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt reduceOf statementOf)
 open PcsUse (Always)
 
@@ -234,15 +234,15 @@ theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} 
 /-! ## The events -/
 
 /-- `W`'s commitment of a reduction. -/
-def wCommit (R : Reduced) : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes R.witnessRoot, R.witnessOod⟩
+def wCommit (R : Reduced) : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes R.witnessRoot, R.witnessOod⟩
 
 /-- `Q`'s commitment of a reduction. -/
-def qCommit (R : Reduced) : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes R.quotientRoot, R.quotientOod⟩
+def qCommit (R : Reduced) : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes R.quotientRoot, R.quotientOod⟩
 
-variable (pcsExt : LeanPcs.CommitmentExtractor)
+variable (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
 /-- **π2's claims hold** of the words `pcsExt` extracts at `W` and `Q` from `log`, and of the setup's words. -/
-def ClaimsHold (d : Spec.Recursion.Deployment) (log : Rpm.Log) (v : ViewF) : Prop :=
+def ClaimsHold (d : Spec.Recursion.Deployment) (log : Security.Rpm.Log) (v : ViewF) : Prop :=
   ∃ W Q, pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) log = some W ∧
     pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) log = some Q ∧
     Holds W v.reduced.witness ∧ Holds (setupWords (instanceAt d v.st).circuit) v.reduced.setup ∧
@@ -291,7 +291,7 @@ variable {pcsExt}
 
 theorem pi2Extractor_eq {cells : StreamCells} {fold : Fold} {d : Spec.Recursion.Deployment} {o : OutcomeF}
     {v : ViewF} (hv : Viewed fold d o v) (hsh : Shaped fold (instanceAt d v.st)) (hlen : 184 ≤ v.stream.length)
-    (hw : wCommit v.reduced = ⟨LeanPcs.digestOfBytes (slice v.stream 120 136 ++ slice v.stream 136 160),
+    (hw : wCommit v.reduced = ⟨Spec.LeanPcs.digestOfBytes (slice v.stream 120 136 ++ slice v.stream 136 160),
       Pi1.scalarOfBytes (slice v.stream 160 184)⟩) {W : WWords (instanceAt d v.st)}
     (hW : pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W) :
     Security.Recursion.pi2Extractor cells pcsExt d v.st o.attempt o.log =

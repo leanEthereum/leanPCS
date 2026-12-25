@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Whir.Complete.Script
 
-  Honest provers as scripts: a program of the prover's moves that mirrors a verifier program,
-  the strategy that replays it along a history, and the simulation relation under which the
-  verifier's interactive run against that strategy succeeds.
+  Honest provers as scripts: the simulation relation under which a program of the prover's moves
+  meets every move of a verifier program, and its rules.
 -/
 
 module
@@ -14,36 +13,31 @@ public import Spec.Prover.Script
 /-!
 # Honest prover scripts
 
-An interactive prover (`LeanPcs.Protocol.Compile.Strategy`) is a pair of functions of the
-history. Writing one directly means recovering, at every `read` node, the prover's state from
-the events so far. A `Script` is the prover written the other way round, as a program of its own
-moves: it sends a scalar (`send`), receives a challenge (`sample`), passes a proof of work
-(`grind`), commits a word (`commit`) and receives opened rows (`query`), in the order the
-verifier reads them, carrying whatever state it needs in ordinary bindings.
+A `Script` (`Spec/Prover/Script.lean`) is a prover written as a program of its own moves: it
+sends a scalar (`send`), receives a challenge (`sample`), passes a proof of work (`grind`),
+commits a word (`commit`) and receives opened rows (`query`), in the order the verifier reads
+them, carrying whatever state it needs in ordinary bindings.
 
-* `Script.walk` follows a local history through a script; `Script.msgAt` and `Script.wordAt` are
-  the scalar and the word the script sends where the walk ends.
-* `Strategy.ofScript H n` is the strategy that replays `H` along the events after the first `n`.
 * `Follows R H P cs`: the script `H` answers every move of the verifier program `P`, run with the
   commitments `cs` already in place: a `send` meets a `read` (and `P` continues with the scalar
   sent), a commitment meets a commitment with a word that fits it (`RowShaped`), an opening is
-  answered from the commitments at positions that are leaves, and where `P` returns, `H` returns
-  too with results related by
-  `R` (which sees the commitments at that point). `P` never fails: there is no node of a script
-  that meets `VerifierProgram.fail`, so a `require` must hold.
-* `Follows.bind`: simulations compose along `bind`, which is how a whole verifier's honest prover
-  is assembled from its phases.
-* `runFrom_of_follows`: if `H` follows `P` from the commitments of a history `h`, every strategy
-  that agrees with the replay of `H` after `h` runs `P` from `h` to a result related by `R`, for
-  every challenge function, and the run is shaped (`Strategy.ShapedFrom`).
+  answered from the commitments at positions that are leaves (`answerOf`), and where `P` returns,
+  `H` returns too with results related by `R` (which sees the commitments at that point). `P`
+  never fails: there is no node of a script that meets `VerifierProgram.fail`, so a `require`
+  must hold.
+* `Follows.bind`, `Follows.bind_of`: simulations compose along `bind`, which is how a whole
+  verifier's honest prover is assembled from its phases; the rules for each move
+  (`sendE_readE`, `sendList_readN`, `sampleE_sampleE`, `sampleN_sampleN`, `grindBits_grindP`,
+  `commitS_commitP`, `queryS_queryP`).
+* `follow_follows`: the script of a program that only samples and grinds (`SamplesOnly`) follows
+  it, with its results.
 
-Nothing here is specific to WHIR: the module is generic over verifier programs and is a candidate
-for `LeanPcs.Protocol.Compile`, next to `Strategy`, for the honest provers of the other phases.
+Nothing here is specific to WHIR: the module is generic over verifier programs.
 -/
 
-namespace LeanPcs.WhirProver.Script
+namespace Spec.Prover.Script
 
-open Spec.Field LeanPcs.Protocol.Compile
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 @[expose] public section
 
@@ -81,15 +75,13 @@ theorem bind_assoc {γ : Type} (p : Script α) (f : α → Script β) (g : β �
   | commit w k ih => simp only [bind, ih]
   | query k ih => simp only [bind, ih]
 
-/-! ### Replay along a history -/
-
 end
 
-end LeanPcs.WhirProver.Script
+end Spec.Prover.Script
 
 namespace LeanPcs.Protocol.Whir.Complete
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.WhirProver
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 
 @[expose] public section
 
@@ -250,8 +242,6 @@ theorem follow_follows {β : Type} [Inhabited β] {Q : β → Prop} (cs : Commit
   | .fail, h | .read _, h | .commit _ _ _ _, h | .query _ _ _, h => h.elim
 
 end Follows
-
-/-! ## The run against a replayed script -/
 
 end
 end LeanPcs.Protocol.Whir.Complete

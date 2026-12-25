@@ -15,12 +15,14 @@ the opening (`openingGame_le`, `Cost.lean`), within `Q + 2^35`: **`openNeeds`**.
 
 @[expose] public section
 
+open Security
+
 -- π1's recording and π2's layout are data the games only name: elaboration never unfolds them.
 attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Field
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open Security.Recursion
@@ -106,7 +108,7 @@ theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (h
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preW d program adversary) (commitMax + commitMax + (Q + (2 ^ 34 + 0)) +
-        (LeanPcs.VCalls.blocks 124 + 0)) := by
+        (LeanPcs.Sound.Calls.blocks 124 + 0)) := by
   unfold preW
   exact costE_bind_always (pre0_cost hp d hd hdd program hQ) (alwaysOk_pre0 d program adversary) fun b hb ↦
     costE_bind (costE_lift (seed_cost hb)) fun _ ↦ costE_pure _ _
@@ -132,17 +134,17 @@ variable (d : Spec.Recursion.Deployment)
 abbrev GW (x : B1) : Type := QCom d x.1 × (Unit × Chan) × Reduced × SCom d x.1
 
 /-- **Between `W`'s commitment and its point.** -/
-def midW (x : B1) (wc : LeanPcs.Commitment) :
+def midW (x : B1) (wc : Spec.LeanPcs.Commitment) :
     ExceptT NOut Rpm.Comp (GW d x × Vector E (instOf d x.1).circuit.witnessShape.n) := do
   let r1 ← someOr ((midWQ Rpm.queryPermutation wc).run (chan0 x.2 (readsOf d x.1))).run (stopB d x.1 .commit)
-  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d x.1).circuit)
+  let qCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d x.1).circuit)
     (qWordsOf (instOf d x.1) (wOf d x.1) r1.1.1 r1.1.2)) (stopB d x.1 .commit)
   let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.choice).bytes (readsOf d x.1)
     r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
     (stopB d x.1 .commit)
   let reduced ← someOr ((instOf d x.1).verifyWith Rpm.queryPermutation (claimOf x.1.choice).bytes r2.2.data)
     (stopB d x.1 .verify)
-  let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d x.1).circuit.setupShape
+  let sCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf d x.1).circuit.setupShape
     (setupWords (instOf d x.1).circuit)) (stopB d x.1 .commit)
   pure ((qCom, r2, reduced, sCom), Membership.toPoint _ reduced.witness.1)
 
@@ -165,7 +167,7 @@ theorem expN_eq_W (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.C
   unfold kW kM kQ kT kV kS kPW midW restW
   simp only [bind_assoc, pure_bind]
 
-theorem alwaysE_midW (x : B1) (c : LeanPcs.Commitment) :
+theorem alwaysE_midW (x : B1) (c : Spec.LeanPcs.Commitment) :
     AlwaysE (midW d x c) fun z ↦ ¬ z.stop = some .wProve := by
   unfold midW
   other_stops
@@ -182,11 +184,11 @@ theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `W`'s game's calls between its commitment and its point. -/
-abbrev midWCalls : ℕ := (LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
+abbrev midWCalls : ℕ := (LeanPcs.Sound.Calls.blocks (32 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 32) +
   (commitMax + (tailCalls + (2 ^ 6 + (commitMax + 0))))
 
 theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : B1) (hx : PreW x)
-    (c : LeanPcs.Commitment) :
+    (c : Spec.LeanPcs.Commitment) :
     (midW d x c).run.QueryCostAtMost Rpm.permutationCallCost midWCalls := by
   have hok := PreW.chanOk hd hdd hx
   have hfold : (instOf d x.1).spec.fold = F := hd.fold d hdd x.1.setup.pi1
@@ -206,13 +208,15 @@ theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .wProve) ≤
-      LeanPcs.completenessBound (Q + 2 ^ 35) := by
-  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls < 2 ^ 250 := by
+      Security.LeanPcs.completenessBound (Q + 2 ^ 35) := by
+  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + midWCalls < 2 ^ 250 :=
+    by
     have := hb.2
-    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax]
+    simp only [midWCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax]
     omega
-  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^ 35 := by
-    simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax]
+  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^
+    35 := by
+    simp only [midWCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax]
     omega
   have key := openingGame_le (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape) (preW d program adversary)
     (fun x ↦ stackOf (instOf d x.1).circuit.witnessShape.n (wWordsOf (instOf d x.1).circuit (wOf d x.1)))
@@ -239,12 +243,12 @@ abbrev SPre : Type := (b : B0) × WCom d b × QCom d b × (Unit × Chan) × Redu
 def preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     ExceptT NOut Rpm.Comp (SPre d) := do
   let x ← preW d program adversary
-  let wCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d x.1).circuit.witnessShape
+  let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf d x.1).circuit.witnessShape
     (stackOf (instOf d x.1).circuit.witnessShape.n (wWordsOf (instOf d x.1).circuit (wOf d x.1))))
     (stopB d x.1 .commit)
   let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 x.2 (readsOf d x.1))).run
     (stopB d x.1 .commit)
-  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d x.1).circuit)
+  let qCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d x.1).circuit)
     (qWordsOf (instOf d x.1) (wOf d x.1) r1.1.1 r1.1.2)) (stopB d x.1 .commit)
   let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.choice).bytes (readsOf d x.1)
     r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
@@ -254,9 +258,9 @@ def preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp Compl
   pure ⟨x.1, wCom, qCom, r2, reduced⟩
 
 /-- **Between the setup's commitment and its point**: `W`'s opening. -/
-def midS (y : SPre d) (_ : LeanPcs.Commitment) :
+def midS (y : SPre d) (_ : Spec.LeanPcs.Commitment) :
     ExceptT NOut Rpm.Comp (Bytes × Vector E (instOf d y.1).circuit.setupShape.n) := do
-  let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation y.2.1 (Membership.toPoint _ y.2.2.2.2.witness.1))
+  let pw ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation y.2.1 (Membership.toPoint _ y.2.2.2.2.witness.1))
     (stopB d y.1 .wProve)
   pure (pw, Membership.toPoint _ y.2.2.2.2.setup.1)
 
@@ -284,7 +288,7 @@ theorem alwaysE_preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rp
   refine alwaysE_bind (alwaysE_preW d program adversary ⟨by decide, by decide, by decide⟩) fun _ ↦ ?_
   other_stops
 
-theorem alwaysE_midS (y : SPre d) (c : LeanPcs.Commitment) :
+theorem alwaysE_midS (y : SPre d) (c : Spec.LeanPcs.Commitment) :
     AlwaysE (midS d y c) fun z ↦ ¬ z.stop = some .sProve := by
   unfold midS
   other_stops
@@ -298,7 +302,7 @@ theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instO
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- The setup's game's calls before its commitment, past `preW`'s. -/
-abbrev preSCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) +
+abbrev preSCalls : ℕ := commitMax + ((LeanPcs.Sound.Calls.blocks (32 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 32) +
   (commitMax + (tailCalls + (2 ^ 6 + 0))))
 
 theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
@@ -306,7 +310,7 @@ theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preS d program adversary)
-      (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls) := by
+      (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preSCalls) := by
   unfold preS
   refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok := PreW.chanOk hd hdd hx
@@ -321,7 +325,7 @@ theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
     fun _ ↦ ?_
   exact costE_bind (costE_someOr (verify_cost hd hdd x.1.setup hcl) _) fun _ ↦ costE_pure _ 0
 
-theorem midS_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : SPre d) (c : LeanPcs.Commitment) :
+theorem midS_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : SPre d) (c : Spec.LeanPcs.Commitment) :
     (midS d y c).run.QueryCostAtMost Rpm.permutationCallCost (openMax + 0) := by
   unfold midS
   exact costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.setup) _ _) _) fun _ ↦ costE_pure _ 0
@@ -331,15 +335,17 @@ theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .sProve) ≤
-      LeanPcs.completenessBound (Q + 2 ^ 35) := by
-  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (openMax + 0) <
+      Security.LeanPcs.completenessBound (Q + 2 ^ 35) := by
+  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preSCalls + (openMax +
+    0) <
       2 ^ 250 := by
     have := hb.2
-    simp only [preSCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
+    simp only [preSCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax, openMax]
     omega
-  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preSCalls + (openMax + 0) ≤
+  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preSCalls + (openMax +
+    0) ≤
       Q + 2 ^ 35 := by
-    simp only [preSCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
+    simp only [preSCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax, openMax]
     omega
   have key := openingGame_le (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
     (preS d program adversary) (fun y ↦ setupWords (instOf d y.1).circuit) (midS d)
@@ -366,7 +372,7 @@ abbrev QPre : Type := (b : B0) × WCom d b × ((E × E) × Chan)
 def preQ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     ExceptT NOut Rpm.Comp (QPre d) := do
   let x ← preW d program adversary
-  let wCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d x.1).circuit.witnessShape
+  let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf d x.1).circuit.witnessShape
     (stackOf (instOf d x.1).circuit.witnessShape.n (wWordsOf (instOf d x.1).circuit (wOf d x.1))))
     (stopB d x.1 .commit)
   let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 x.2 (readsOf d x.1))).run
@@ -378,17 +384,17 @@ abbrev GQ (_ : QPre d) : Type := (Unit × Chan) × Reduced × Bytes × Bytes
 
 /-- **Between `Q`'s commitment and its point**: `t` and the fold, the verifier, the setup's commitment, `W`'s and the
 setup's openings. -/
-def midQ (y : QPre d) (qc : LeanPcs.Commitment) :
+def midQ (y : QPre d) (qc : Spec.LeanPcs.Commitment) :
     ExceptT NOut Rpm.Comp (GQ d y × Vector E (quotientShape (instOf d y.1).circuit).n) := do
   let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d y.1) (wOf d y.1) (claimOf y.1.choice).bytes (readsOf d y.1)
     y.2.2.1.1 y.2.2.1.2 qc).run y.2.2.2).run (stopB d y.1 .commit)
   let reduced ← someOr ((instOf d y.1).verifyWith Rpm.queryPermutation (claimOf y.1.choice).bytes r2.2.data)
     (stopB d y.1 .verify)
-  let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d y.1).circuit.setupShape
+  let sCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf d y.1).circuit.setupShape
     (setupWords (instOf d y.1).circuit)) (stopB d y.1 .commit)
-  let pw ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation y.2.1 (Membership.toPoint _ reduced.witness.1))
+  let pw ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation y.2.1 (Membership.toPoint _ reduced.witness.1))
     (stopB d y.1 .wProve)
-  let ps ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
+  let ps ← someOr (Spec.LeanPcs.Prover.prove Rpm.queryPermutation sCom (Membership.toPoint _ reduced.setup.1))
     (stopB d y.1 .sProve)
   pure ((r2, reduced, pw, ps), Membership.toPoint _ reduced.quotient.1)
 
@@ -429,7 +435,7 @@ theorem alwaysOk_preQ {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (
   exact alwaysOk_bind (alwaysOk_someOr _ _ (midWQ_cost wCom.commitment 120 _ hok).2) fun _ hr1 ↦
     alwaysOk_pure ⟨hx.1, hr1⟩
 
-theorem alwaysE_midQ (y : QPre d) (c : LeanPcs.Commitment) :
+theorem alwaysE_midQ (y : QPre d) (c : Spec.LeanPcs.Commitment) :
     AlwaysE (midQ d y c) fun z ↦ ¬ z.stop = some .qProve := by
   unfold midQ
   other_stops
@@ -440,7 +446,7 @@ theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (quot
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `Q`'s game's calls before its commitment, past `preW`'s. -/
-abbrev preQCalls : ℕ := commitMax + ((LeanPcs.VCalls.blocks (32 + (120 + 64)) + LeanPcs.VCalls.blocks 32) + 0)
+abbrev preQCalls : ℕ := commitMax + ((LeanPcs.Sound.Calls.blocks (32 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 32) + 0)
 
 /-- `Q`'s game's calls between its commitment and its point. -/
 abbrev midQCalls : ℕ := tailCalls +
@@ -451,7 +457,7 @@ theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preQ d program adversary)
-      (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls) := by
+      (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preQCalls) := by
   unfold preQ
   refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok := PreW.chanOk hd hdd hx
@@ -459,7 +465,7 @@ theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
   exact costE_bind (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _) fun _ ↦ costE_pure _ 0
 
 theorem midQ_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : QPre d) (hy : PreQ d y)
-    (c : LeanPcs.Commitment) : (midQ d y c).run.QueryCostAtMost Rpm.permutationCallCost midQCalls := by
+    (c : Spec.LeanPcs.Commitment) : (midQ d y c).run.QueryCostAtMost Rpm.permutationCallCost midQCalls := by
   have hfold : (instOf d y.1).spec.fold = F := hd.fold d hdd y.1.setup.pi1
   have hrow : (instOf d y.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd y.1.setup.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hy.1).1
@@ -475,15 +481,15 @@ theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .qProve) ≤
-      LeanPcs.completenessBound (Q + 2 ^ 35) := by
-  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls <
+      Security.LeanPcs.completenessBound (Q + 2 ^ 35) := by
+  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preQCalls + midQCalls <
       2 ^ 250 := by
     have := hb.2
-    simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
+    simp only [preQCalls, midQCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax, openMax]
     omega
-  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + preQCalls + midQCalls ≤
+  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preQCalls + midQCalls ≤
       Q + 2 ^ 35 := by
-    simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
+    simp only [preQCalls, midQCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax, openMax]
     omega
   have key := openingGame_le (Γ := GQ d) (fun y : QPre d ↦ quotientShape (instOf d y.1).circuit)
     (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.1) (wOf d y.1) y.2.2.1.1 y.2.2.1.2) (midQ d)

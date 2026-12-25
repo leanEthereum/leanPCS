@@ -10,14 +10,16 @@ public import PcsUse.Couple
 Membership's simulator answers a call of `π` or `π⁻¹` by the indifferentiability simulator over the two lazily
 sampled random oracles (`memSimulator`). Its answer is drawn as the simulator's step draws it (`drawW`: an edge's
 answer, the random oracle `H`'s digest completed by fresh bits, `F`'s answer, or a fresh state), and its new state is
-a function of the answer (`stepW`: the simulator's bookkeeping `Common.replayStep`, and the answer cached):
+a function of the answer (`stepW`: the simulator's bookkeeping `LeanPcs.Common.replayStep`, and the answer cached):
 
 * **`run_askL_perm`**, **`answer_eq`**: a call is `drawW`, then `stepW`;
 * **`drawW_congr`**: two states draw alike when their lookups for the call agree (`Agree`);
-* **`fInv_stepW`**: `F` stays queried at inputs with an edge only (`Common.FDom`).
+* **`fInv_stepW`**: `F` stays queried at inputs with an edge only (`LeanPcs.Common.FDom`).
 -/
 
 @[expose] public section
+
+open LeanPcs Security
 
 namespace Membership.Se
 
@@ -101,14 +103,16 @@ theorem run_askL_perm (w : MemWorld) (q : Rpm.PermutationQuery) :
         (fun r ↦ (LeanPcs.state320Equiv.symm r.1, (⟨r.2.1, r.2.2⟩ : MemWorld))) <$>
           Common.fwdStep2 Common.padding320 (LeanPcs.state320Equiv x) (w.sim, w.cache) := by
       rw [← Common.simulator2_fwd_run]
-      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanPcs.RpmVcv.mapQ, Common.advImpl2, Functor.map_map]
+      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanPcs.Protocol.Rpm.mapQ, Common.advImpl2,
+        Functor.map_map]
     rw [e, fwdStep2_eq, Functor.map_map]
     rfl
   · have e : w.run (askL (.permutation (.inverse y))) =
         (fun r ↦ (LeanPcs.state320Equiv.symm r.1, (⟨r.2.1, r.2.2⟩ : MemWorld))) <$>
           Common.invStep2 (LeanPcs.state320Equiv y) (w.sim, w.cache) := by
       rw [← Common.simulator2_inv_run Common.padding320]
-      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanPcs.RpmVcv.mapQ, Common.advImpl2, Functor.map_map]
+      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanPcs.Protocol.Rpm.mapQ, Common.advImpl2,
+        Functor.map_map]
     rw [e, invStep2_eq, Functor.map_map]
     rfl
 

@@ -18,7 +18,7 @@ output the average, over the permutations that extend `E` (`edgeExtensions E`), 
 in the run against the fixed permutation (`prEvent_run_lazyPermutationWithCoins_eq_avg`). From the
 empty list this is the average over all permutations (`prEvent_runWithRandomPermutation_eq_avg`).
 So two games that agree against every fixed permutation agree against the lazily sampled one
-(`prEvent_runWithRandomPermutation_congr`, `runWithRandomPermutation_evalDistEq`).
+(`prEvent_runWithRandomPermutation_congr`).
 
 The proof is an induction on the game. At a fresh forward query `π x`, the permutations that
 extend `E` split by their value `y` at `x` into the permutations that extend `(x, y) :: E`, one
@@ -32,7 +32,7 @@ the average over `edgeExtensions E` is the average over `y` of the averages over
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 /-! ## An average over parts of one size -/
 
@@ -59,6 +59,12 @@ theorem sum_div_card_eq_sum_fiber {T U : Type} [DecidableEq U] (A : Finset T) (F
       Finset.mul_sum]
     refine Finset.sum_congr rfl fun y hy ↦ ?_
     rw [hc y hy, ENNReal.div_eq_inv_mul, mul_assoc]
+
+/-- The average of a constant over a nonempty set is the constant. -/
+theorem sum_const_div_card {T : Type} {A : Finset T} (hA : A.Nonempty) (a : ℝ≥0∞) :
+    (∑ _ ∈ A, a) / (A.card : ℝ≥0∞) = a := by
+  rw [Finset.sum_const, nsmul_eq_mul, mul_comm, mul_div_assoc, ENNReal.div_self
+    (by exact_mod_cast hA.card_pos.ne') (ENNReal.natCast_ne_top _), mul_one]
 
 /-- **An average after a common first draw.** If, after each outcome `u` of a first draw, an event
 of `L u` has the average over `a` in `A` of the probabilities of an event of `R a u`, then the
@@ -221,6 +227,11 @@ noncomputable def lazyPermutationWithCoins :
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr q => lazyRandomPermutation q
 
+/-- A coin is forwarded, the edges kept. -/
+theorem lazyPermutationWithCoins_inl_run (n : ℕ) (E : PermutationEdges S) :
+    (lazyPermutationWithCoins (S := S) (.inl n)).run E =
+      ((unifSpec.query n : ProbComp (Fin (n + 1))) >>= fun u ↦ pure (u, E)) := rfl
+
 /-- The oracles with the permutation fixed: coins forwarded, `π x = σ x`, `π⁻¹ y = σ⁻¹ y`. -/
 def fixedPermutationOracles (σ : Equiv.Perm S) :
     QueryImpl (unifSpec + permutationOracleSpec S) ProbComp
@@ -241,19 +252,16 @@ theorem prEvent_run_lazyPermutationWithCoins_eq_avg {α : Type}
   classical
   induction game using OracleComp.inductionOn generalizing E with
   | pure a =>
-    simp only [simulateQ_pure, StateT.run_pure, prEvent_pure, Finset.sum_const, nsmul_eq_mul]
-    rw [mul_comm, mul_div_assoc, ENNReal.div_self (by exact_mod_cast hE.card_pos.ne')
-      (ENNReal.natCast_ne_top _), mul_one]
+    simp only [simulateQ_pure, StateT.run_pure, prEvent_pure]
+    exact (sum_const_div_card hE _).symm
   | query_bind q k ih =>
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
       id_map, StateT.run_bind]
     rcases q with n | x | y
     · -- A coin: both sides average over the coin.
-      have hrun : (lazyPermutationWithCoins (S := S) (.inl n)).run E =
-          ((unifSpec.query n : ProbComp (Fin (n + 1))) >>= fun u ↦ pure (u, E)) := rfl
       have hfix : ∀ σ : Equiv.Perm S, fixedPermutationOracles σ (.inl n) =
           (unifSpec.query n : ProbComp (Fin (n + 1))) := fun _ ↦ rfl
-      simp only [hrun, hfix, bind_assoc, pure_bind]
+      simp only [lazyPermutationWithCoins_inl_run, hfix, bind_assoc, pure_bind]
       exact prEvent_bind_eq_sum_div (unifSpec.query n : ProbComp (Fin (n + 1))) _ _ _ _ _ _
         fun u ↦ ih u E hE
     · -- A forward query.
@@ -329,7 +337,7 @@ theorem prEvent_run'_lazyPermutationWithCoins_eq_avg {α : Type}
 
 section Keccak
 
-open LeanPcs.Semantics
+open Spec.Keccak
 
 /-- The model's oracles are the lazily sampled permutation of Keccak states beside coins. -/
 theorem lazyRandomPermutationOracles_eq :
@@ -363,4 +371,4 @@ theorem prEvent_runWithRandomPermutation_congr {α : Type}
 
 end Keccak
 
-end Common
+end LeanPcs.Common

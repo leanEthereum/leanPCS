@@ -26,7 +26,7 @@ namespace Membership.Completeness.Honest
 
 open Base.Novel
 
-open Spec.Field Spec.Membership
+open Spec.Field Spec.Membership LeanPcs.Field
 open Base.Ntt (stageF coefficientsF valuesF lamAt)
 
 /-! ## The transform is linear -/
@@ -307,7 +307,5 @@ theorem den_ne_zero (hW : wiringCheck = true) (st : Statement) (u v : Array K) {
   exact hα (Finset.mem_union_right _ (Multiset.mem_toFinset.mpr ((Polynomial.mem_roots (bPoly_ne hW)).mpr h0)))
 
 end Membership.Completeness.Honest
-
-/-! ## Axioms -/
 
 end

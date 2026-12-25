@@ -23,16 +23,11 @@ pull-backs gives the descent the agreement-set extractor computes:
   (`nextPred`), down to level `i`'s lanes.
 * `exists_good_candidate`: at level 0, a list member at level 0's threshold, so its stack is a
   candidate of the committed word, and not bad.
-
-The descent as an algorithm (`descendRounds`, `descendTrace`) decodes each round's tuple from the
-agreement set with an `ExactDecoder`: the tuple of degree at most `d` agreeing with the word on a
-set of more than `d` columns is unique (`exact_unique`), and erasure decoding finds it.
 -/
 
 namespace LeanPcs.Protocol.Whir.Sound
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
-  LeanPcs.Protocol.EndToEnd Polynomial Finset
+open Spec.Field LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.EndToEnd Polynomial Finset
 
 @[expose] public section
 
@@ -133,8 +128,6 @@ theorem exists_good_candidate (codes : ℕ → LevelCode) {μ R : ℕ} (hμ : la
   obtain ⟨T, hT, hrest⟩ := exists_of_traceGood codes cs tr 0 (lvl0Pred μ Bad) h
   obtain ⟨hd, hag⟩ := hrest (by rw [hℓ₀]; decide)
   exact good_candidate_of_tuple (codes 0) hμ hκ₀ hR₀ hℓ₀ hthr Bad cs T hT hd hag
-
-/-! ## The descent as an algorithm -/
 
 end
 end LeanPcs.Protocol.Whir.Sound

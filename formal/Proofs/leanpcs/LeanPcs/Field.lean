@@ -11,6 +11,7 @@ public import Spec.Field
 public import LeanPcs.Common.FieldLaws
 public import LeanPcs.GetElemDecide
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Data.Fin.VecNotation
 import Mathlib.FieldTheory.Finite.Basic
 
@@ -55,9 +56,11 @@ Clean's `FiniteField K` is `instFiniteFieldK` in `LeanPcs.CleanField`, a separat
 module, keeping the field carrier independent of that interface for the Semantics layer.
 -/
 
-namespace Spec.Field
-
 @[expose] public section
+
+namespace LeanPcs.Field
+
+open Spec.Field
 
 /-! ## The fields -/
 
@@ -74,24 +77,12 @@ def y : E := E.ofLimbs 0 1 0
 /-- `ofK a` has `a` in limb `0` and zero in limbs `1` and `2`. -/
 @[simp] theorem limb_ofK (a : K) (i : Fin 3) :
     (ofK a).limb i = if (i : ℕ) = 0 then a else 0 := by
-  fin_cases i <;> simp [ofK_def, E.limb]
+  fin_cases i <;> simp [Common.ofK_def, E.limb]
 
 /-- `ofK` is injective. -/
 theorem ofK_injective : Function.Injective ofK := by
   intro a b h
   simpa using congrArg (fun z : E ↦ z.limb 0) h
-
-/-- Every word is its limbs in the basis `1, y, y²`. -/
-theorem E.eq_sum_limbs (x : E) :
-    x = ofK (x.limb 0) + ofK (x.limb 1) * y + ofK (x.limb 2) * y ^ 2 := by
-  rw [pow_two, y, E.mul_def, E.mul_def, E.mul_def, E.add_def, E.add_def, ofK_def, ofK_def, ofK_def]
-  apply E.ext_c <;> simp [E.limb]
-
-/-- `E.ofLimbs c0 c1 c2 = c0 + c1·y + c2·y²`. -/
-theorem ofLimbs_eq (c0 c1 c2 : K) :
-    E.ofLimbs c0 c1 c2 = ofK c0 + ofK c1 * y + ofK c2 * y ^ 2 := by
-  conv_lhs => rw [E.eq_sum_limbs (E.ofLimbs c0 c1 c2)]
-  simp
 
 /-- Rebuilding a word from its limbs is the identity. -/
 theorem ofLimbs_limb (x : E) : E.ofLimbs (x.limb 0) (x.limb 1) (x.limb 2) = x :=
@@ -164,6 +155,31 @@ theorem mul_limbs (a0 a1 a2 b0 b1 b2 : K) :
   rw [E.mul_def]
   apply E.ext_c <;> ring
 
+/-- Below `2^i`, adding `2^i` sets a bit that is clear: it is the exclusive or. -/
+theorem two_pow_add_eq_xor {i v : ℕ} (hv : v < 2 ^ i) : 2 ^ i + v = 2 ^ i ^^^ v := by
+  have h := Nat.two_pow_add_eq_or_of_lt hv 1
+  rw [mul_one] at h
+  rw [h]
+  apply Nat.eq_of_testBit_eq
+  intro j
+  rw [Nat.testBit_or, Nat.testBit_xor, Nat.testBit_two_pow]
+  by_cases hj : i = j
+  · subst hj
+    simp [Nat.testBit_lt_two_pow hv]
+  · simp [hj]
+
+end LeanPcs.Field
+
+namespace Spec.Field
+
+open LeanPcs.Field LeanPcs.Common
+
+/-- Every word is its limbs in the basis `1, y, y²`. -/
+theorem E.eq_sum_limbs (x : E) :
+    x = ofK (x.limb 0) + ofK (x.limb 1) * y + ofK (x.limb 2) * y ^ 2 := by
+  rw [pow_two, y, E.mul_def, E.mul_def, E.mul_def, E.add_def, E.add_def, ofK_def, ofK_def, ofK_def]
+  apply E.ext_c <;> simp [E.limb]
+
 /-- Every `a : K` satisfies `a ^ 2 ^ 64 = a`. -/
 theorem K.pow_two_pow_sixtyFour (a : K) : a ^ 2 ^ 64 = a := by
   have h := FiniteField.pow_card a
@@ -196,19 +212,6 @@ theorem K.ofBits_injOn : Set.InjOn K.ofBits {n | n < 2 ^ 64} := by
 theorem K.ofBits_eq_zero_iff {n : ℕ} (hn : n < 2 ^ 64) : K.ofBits n = 0 ↔ n = 0 :=
   ⟨fun h ↦ K.ofBits_injOn (show n < 2 ^ 64 from hn) (show 0 < 2 ^ 64 by norm_num) h,
     fun h ↦ h ▸ K.ofBits_zero⟩
-
-/-- Below `2^i`, adding `2^i` sets a bit that is clear: it is the exclusive or. -/
-theorem two_pow_add_eq_xor {i v : ℕ} (hv : v < 2 ^ i) : 2 ^ i + v = 2 ^ i ^^^ v := by
-  have h := Nat.two_pow_add_eq_or_of_lt hv 1
-  rw [mul_one] at h
-  rw [h]
-  apply Nat.eq_of_testBit_eq
-  intro j
-  rw [Nat.testBit_or, Nat.testBit_xor, Nat.testBit_two_pow]
-  by_cases hj : i = j
-  · subst hj
-    simp [Nat.testBit_lt_two_pow hv]
-  · simp [hj]
 
 /-- Sum in `K` is bitwise exclusive or of words. -/
 theorem K.ofBits_xor (a b : ℕ) : K.ofBits (a ^^^ b) = K.ofBits a + K.ofBits b := by
@@ -261,5 +264,40 @@ theorem K.ofBits_eq_sum {i v : ℕ} (hv : v < 2 ^ i) :
       rw [ih hlt, hb]
       simp
 
-end
 end Spec.Field
+
+namespace LeanPcs.Field
+
+open Spec.Field
+
+/-- `E.ofLimbs c0 c1 c2 = c0 + c1·y + c2·y²`. -/
+theorem ofLimbs_eq (c0 c1 c2 : K) :
+    E.ofLimbs c0 c1 c2 = ofK c0 + ofK c1 * y + ofK c2 * y ^ 2 := by
+  conv_lhs => rw [E.eq_sum_limbs (E.ofLimbs c0 c1 c2)]
+  simp
+
+/-! ## Characteristic two, sums and products -/
+
+/-- `2 = 0` in `E`. -/
+theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
+
+/-- `x + x = 0` in `E`. -/
+theorem add_self_E (x : E) : x + x = 0 := CharTwo.add_self_eq_zero x
+
+/-- `x + x = 0` in `K`. -/
+theorem add_self_K (x : K) : x + x = 0 := CharTwo.add_self_eq_zero x
+
+/-- `ofK` of a finite sum is the sum of the `ofK`s. -/
+theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) : ofK (∑ i ∈ s, f i) = ∑ i ∈ s, ofK (f i) :=
+  map_sum (algebraMap K E) f s
+
+/-- `ofK` of a finite product is the product of the `ofK`s. -/
+theorem ofK_prod {ι : Type*} (s : Finset ι) (f : ι → K) : ofK (∏ i ∈ s, f i) = ∏ i ∈ s, ofK (f i) :=
+  map_prod (algebraMap K E) f s
+
+/-- The element of the xor of two lanes is the sum of their elements. -/
+theorem ofLane_xor (a b : UInt64) : K.ofLane (a ^^^ b) = K.ofLane a + K.ofLane b := rfl
+
+end LeanPcs.Field
+
+end

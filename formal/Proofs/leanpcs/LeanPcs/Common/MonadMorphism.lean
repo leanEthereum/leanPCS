@@ -13,9 +13,11 @@ module holds them with no probability in sight, so that what needs one does not 
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.KeccakHash
+open Spec.Keccak
 
-open LeanPcs.Semantics (KeccakState)
+namespace LeanPcs.Common
+
+open Spec.Keccak (KeccakState)
 
 section Map
 
@@ -36,15 +38,15 @@ theorem absorbWith_natural : ∀ (blocks : Nat) (s : KeccakState) (d : List UInt
 include hpure hbind in
 /-- **Keccak-256 over `π` through a monad morphism `φ`** is Keccak-256 over `φ ∘ π`. -/
 theorem keccak256With_natural (d : List UInt8) :
-    φ (LeanPcs.Protocol.KeccakHash.keccak256With P d) =
-      LeanPcs.Protocol.KeccakHash.keccak256With (fun x ↦ φ (P x)) d := by
-  simp only [LeanPcs.Protocol.KeccakHash.keccak256With, hbind, hpure, absorbWith_natural φ hbind]
+    φ (Spec.Keccak.keccak256With P d) =
+      Spec.Keccak.keccak256With (fun x ↦ φ (P x)) d := by
+  simp only [Spec.Keccak.keccak256With, hbind, hpure, absorbWith_natural φ hbind]
 
 end Map
 
-end LeanPcs.Protocol.KeccakHash
+end LeanPcs.Common
 
-namespace HashSig.OverPermutation
+namespace LeanPcs.Common.OverPermutation
 
 section Natural
 
@@ -67,6 +69,6 @@ theorem mapM_natural {α β : Type} (f : α → m β) :
 
 end Natural
 
-end HashSig.OverPermutation
+end LeanPcs.Common.OverPermutation
 
 end

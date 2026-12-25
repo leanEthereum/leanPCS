@@ -24,20 +24,22 @@ With `deployedGameF` the deployed game reporting them:
   and the reporting game and the masked game (`maskedGame`) are coupled with the same bit off the reported runs;
 * **`DeployedBad`**: the reported runs have probability at most `gapError N` in the random-permutation model;
 * **`deployedClose_of`**: `DeployedClose` from them (eager sampling of the permutation,
-  `Common.prEvent_runWithRandomPermutation_eq_avg`, and the coupling's bounds, `prEvent_le_of_relTriple`);
+  `LeanPcs.Common.prEvent_runWithRandomPermutation_eq_avg`, and the coupling's bounds, `prEvent_le_of_relTriple`);
   **`realClosePre_of_parts`**: `RealClosePre` from them.
 -/
 
 @[expose] public section
 
+open Security
+
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain)
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 open Membership.Zk.W (wHides)
 open scoped ENNReal
 
@@ -47,18 +49,18 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
   (draw : UInt64 → Nat → m (List K))
 
 /-- **A commitment's out-of-domain point has a coordinate in `K`.** -/
-def oodBad {shape : LeanPcs.Shape} (committed : Prover.Committed shape) : m Bool := do
+def oodBad {shape : Spec.LeanPcs.Shape} (committed : Prover.Committed shape) : m Bool := do
   let z ← oodPointWith π shape committed.commitment.root
   return !(z.all fun x ↦ !inK x)
 
 /-- **An opening made where the stopped opening gives none**: its point does not hide the data, or the verifier's
 run on it gives no fold values or a fold challenge of level `0` in `K`. -/
-def openBad {shape : LeanPcs.Shape} {k : Nat} (committed : Prover.Committed shape) (point : Vector E shape.n)
+def openBad {shape : Spec.LeanPcs.Shape} {k : Nat} (committed : Prover.Committed shape) (point : Vector E shape.n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) : m Bool := do
   let folds ← verifyFoldsH H π shape committed.commitment (committed.claimAt point) proof
   return !wHides dataPoint || match folds with
     | none => true
-    | some folds => !((folds.take Spec.Whir.initialFold).all fun x ↦ !inK x)
+    | some folds => !((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x)
 
 /-- **The reporting prover's openings** (`proveCellsHFG`'s last step): `W`'s, the index's and `T`'s at the verifier's
 claims, with the transcript into the proof; `true` where `openBad` holds of `W`'s or `T`'s opening. -/
@@ -97,7 +99,7 @@ def proveCellsHFG (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)
     | return (none, true)
   let wBad ← oodBad π wCommitted
   (fun r ↦ (r.1, wBad || r.2)) <$> do
-  let wRoot := LeanPcs.digestBytes wCommitted.commitment.root
+  let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
   let (alpha, chain) ← (chain.absorbAll [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod]).sampleWith π
@@ -110,7 +112,7 @@ def proveCellsHFG (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)
     | return (none, true)
   let tBad ← oodBad π tCommitted
   (fun r ↦ (r.1, tBad || r.2)) <$> do
-  let tRoot := LeanPcs.digestBytes tCommitted.commitment.root
+  let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
   let tOod := tCommitted.commitment.oodValue
   let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
   let revealed := revealedAt index uC vC s
@@ -143,7 +145,7 @@ end With
 
 /-- **The deployed prover reporting its degenerate runs**, in the random-permutation model. -/
 def deployedF (statement : Statement) (witness : Witness) : Rpm.Comp (Option Proof × Bool) :=
-  proveCellsHF (LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation Security.Membership.uniformDraw
+  proveCellsHF (Spec.LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation Security.Membership.uniformDraw
     (deployedIndex ()) statement (cells (deployedIndex ()).circuit witness)
 
 section Games

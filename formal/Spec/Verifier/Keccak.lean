@@ -16,11 +16,11 @@ piece of its bytes `16` to `19`, then the value windows a placed write writes.
 
 @[expose] public section
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Verifier
 
-open Spec.Field
-open LeanPcs.Semantics
-open LeanPcs.Protocol.Compile
+open Spec.Field Spec.Keccak
+open Spec.LeanIsa
+open Spec.Verifier.Compile
 
 /-! ### Constants -/
 
@@ -194,7 +194,7 @@ def keccakFirstClaim (inst segment : List E) (output : List E × E) (committed :
 committed states, then one opening of them. Of the two segments (`keccakSegments`), the last's
 output is the permutation's, `output.1` weighing its bits (bit `j` is bit `j % 64` of lane `j / 64`)
 and `output.2` claiming the weighted sum at `inst`; the first's is committed, its part `committed`.
-`inputs.1` weighs the input words (`inputWords`) and `inputs.2` claims their weighted sum at `inst`.
+`inputs.1` weighs the input words (the columns `inw_v`) and `inputs.2` claims their weighted sum at `inst`.
 It returns the opening's point and its slices (for ring switching). The `KECCAK` table's point and
 claims (`keccakClaims`) always have the shape the reduction needs, the table's log-height at least
 `keccakMinStepsLog`, so the shape is not checked. -/
@@ -224,6 +224,6 @@ def verifyKeccak (logSteps : Nat) (inst : List E) (output inputs : List E × E) 
   VerifierProgram.require (dot weights slices = value)
   return (point, slices)
 
-end LeanPcs.Protocol.Verifier
+end Spec.Verifier
 
 end

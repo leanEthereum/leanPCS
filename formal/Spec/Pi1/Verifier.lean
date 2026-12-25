@@ -28,7 +28,7 @@ Generic over the scalar (`Channel S M`, `Scalar.lean`): on `E` it is the verifie
 
 namespace Spec.Pi1
 
-open Spec.Field LeanPcs.Semantics Spec.KeccakVm
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.KeccakVm
 
 /-! ## The shape -/
 
@@ -505,7 +505,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **`contract_iv(shape, KECCAK_REC4, program_iv, setup)`**, over `π`: the Keccak-256 of the tag, the program's IV,
 the setup commitment (`F`'s root and out-of-domain answer as a claim encodes them), the shape and the variant. -/
-def contractIvWith (shape : Shape) (programIv : Bytes) (setup : LeanPcs.Commitment) : m Bytes :=
+def contractIvWith (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) : m Bytes :=
   keccak256With π (ivTag ++ programIv ++ setup.bytes ++ shapeBytes shape ++ variantBytes)
 
 /-- **The verifier on the stream**, over `π` (`rust_verifier_with`): the seed of the contract's IV and the public
@@ -533,22 +533,22 @@ def reduceWithK4 (shape : Shape) (iv publicInput stream : Bytes) : Option (Reduc
   accepted (Id.run (reduceWith keccakPerm shape iv publicInput stream))
 
 /-- `contract_iv` over Keccak-f[1600]. -/
-def contractIv (shape : Shape) (programIv : Bytes) (setup : LeanPcs.Commitment) : Bytes :=
+def contractIv (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) : Bytes :=
   Id.run (contractIvWith keccakPerm shape programIv setup)
 
-/-- A leanPCS claim's bytes on a root, an out-of-domain answer, a point and a value (`LeanPcs.claimBytes`). -/
+/-- A leanPCS claim's bytes on a root, an out-of-domain answer, a point and a value (`Spec.LeanPcs.claimBytes`). -/
 def claimOf (root : Bytes) (ood : E) (point : List E) (value : E) : Bytes :=
-  LeanPcs.claimBytes ⟨point.length, 1⟩ ⟨LeanPcs.digestOfBytes root, ood⟩ ⟨⟨point.toArray, rfl⟩, value⟩
+  Spec.LeanPcs.claimBytes ⟨point.length, 1⟩ ⟨Spec.LeanPcs.digestOfBytes root, ood⟩ ⟨⟨point.toArray, rfl⟩, value⟩
 
 /-- **The three claims' bytes** (`contract::expected_claims`): `C1`'s and `C2`'s on their roots as the stream holds
 them and their out-of-domain answers, the setup's on the commitment the contract binds; each at the batch's point
 cut to its stack's variables. -/
-def claims (setup : LeanPcs.Commitment) (reduced : Reduced E) : List Bytes :=
+def claims (setup : Spec.LeanPcs.Commitment) (reduced : Reduced E) : List Bytes :=
   reduced.openings.map fun (commitment, point, value) ↦
     match commitment with
     | .c1 => claimOf (rootBytes reduced.roots.1.1 reduced.roots.1.2) reduced.oods.1 point value
     | .c2 => claimOf (rootBytes reduced.roots.2.1 reduced.roots.2.2) reduced.oods.2 point value
-    | .setup => claimOf (LeanPcs.digestBytes setup.root) setup.oodValue point value
+    | .setup => claimOf (Spec.LeanPcs.digestBytes setup.root) setup.oodValue point value
 
 section With
 
@@ -556,7 +556,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **π1-rec4's verifier**, over `π`: the contract's IV of the program's IV and the setup commitment, the reduction;
 the three claims' bytes (`C1`, `C2`, `F`) if it accepts, `none` otherwise. -/
-def verifyWith (shape : Shape) (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes) :
+def verifyWith (shape : Shape) (setup : Spec.LeanPcs.Commitment) (programIv publicInput stream : Bytes) :
     m (Option (List Bytes)) := do
   let iv ← contractIvWith π shape programIv setup
   pure ((accepted (← reduceWith π shape iv publicInput stream)).map (claims setup))
@@ -564,7 +564,7 @@ def verifyWith (shape : Shape) (setup : LeanPcs.Commitment) (programIv publicInp
 end With
 
 /-- π1-rec4's verifier over Keccak-f[1600]. -/
-def verify (shape : Shape) (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes) :
+def verify (shape : Shape) (setup : Spec.LeanPcs.Commitment) (programIv publicInput stream : Bytes) :
     Option (List Bytes) :=
   Id.run (verifyWith keccakPerm shape setup programIv publicInput stream)
 

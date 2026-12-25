@@ -26,7 +26,7 @@ namespace Membership.F0
 
 open Base.Ntt
 
-open Spec.Membership Spec.Field
+open Spec.Membership Spec.Field LeanPcs.Field
 open Membership.F1 (Cell)
 
 /-! ## The basis -/

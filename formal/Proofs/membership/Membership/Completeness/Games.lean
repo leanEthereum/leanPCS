@@ -21,6 +21,8 @@ index's (`expG_eqI`) and `T`'s (`expG_eqT`). So each opening is refused with pro
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Completeness
 
 open PcsUse.Honest
@@ -28,12 +30,12 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
+open LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open PcsUse.Opening (openingGame openingGame_le)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 open Security.Membership (proofCalls)
 
 /-! ## The guarded experiment -/
@@ -69,7 +71,8 @@ theorem alwaysM_bind {α : Type} {x : ExceptT IOut Rpm.Comp α} {f : α → Exce
   · exact hf a
 
 /-- `frameS` keeps the choice and records no prover stop. -/
-theorem always_frameS (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof : Proof) :
+theorem always_frameS (index : Spec.LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof :
+    Proof) :
     Always (frameS index choice proof).run fun r ↦ (mergeE r).choice = choice ∧ (mergeE r).fail = none := by
   unfold frameS
   simp only [Base.run_lift_bind, ExceptT.run_pure]
@@ -77,7 +80,7 @@ theorem always_frameS (index : LeanPcs.Commitment) (choice : Security.Membership
     PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ ⟨rfl, rfl⟩
 
 /-- Proving and checking the frame keeps the choice. -/
-theorem always_choice (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) :
+theorem always_choice (index : Spec.LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) :
     Always (proveOf choice >>= frameS index choice).run fun r ↦ (mergeE r).choice = choice :=
   alwaysM_bind (Q := fun z ↦ z.choice =
       choice) ((alwaysE_proveAll (failOut choice) Security.Membership.uniformDraw _ _ _).mono
@@ -105,14 +108,15 @@ theorem Pr_expI_le (adversary : Security.Membership.CompletenessAdversary) (p : 
 /-! ## The guarded experiment's calls -/
 
 /-- The index commitment's shape is valid. -/
-theorem validI : LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars, Frame.logInvRate⟩ := by rw [deployedIndex_vars]; decide
+theorem validI : Spec.LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars, Frame.logInvRate⟩ :=
+    by rw [deployedIndex_vars]; decide
 
 /-- The shape of `W`'s commitment is valid. -/
-theorem validW : LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩ := by
+theorem validW : Spec.LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩ := by
   rw [deployedIndex_vars]; decide
 
 /-- The shape of `T`'s commitment is valid. -/
-theorem validT : LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩ := by
+theorem validT : Spec.LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩ := by
   rw [deployedIndex_vars]; decide
 
 /-- **The setup's commitment's calls** (`PcsUse.commit_cost'`): the index, `2^24` words. -/
@@ -150,11 +154,11 @@ theorem honestCalls_le : setupCost + proverCalls + (2 ^ 8 + 2 ^ 20) ≤ proofCal
 /-- The setup costs at most `setupCost`. -/
 theorem setupF_cost : (embed setupF).QueryCostAtMost Rpm.permutationCallCost setupCost := by
   rw [embed_setupF, map_eq_bind_pure_comp, Security.Membership.setup, Security.Frame.honestCommitment]
-  refine PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (a := setupCost) (b := 0)
+  refine PcsUse.queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (a := setupCost) (b := 0)
     (PcsUse.queryCostAtMost_recorded ?_)
     (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by omega)
   rw [map_eq_bind_pure_comp]
-  exact PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (b := 0) (PcsUse.commit_cost' _ (indexWords ()))
+  exact PcsUse.queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (b := 0) (PcsUse.commit_cost' _ (indexWords ()))
     (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by rw [setupCost, Nat.add_zero])
 
 theorem stage0_cost {adversary : Security.Membership.CompletenessAdversary} {Q : ℕ}
@@ -221,25 +225,27 @@ theorem alwaysE_stage0 (adversary : Security.Membership.CompletenessAdversary) {
   · exact alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_throw (failOut_ne hg)
   · exact alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_pure _ _
 
-theorem alwaysE_commitS' {choice : Security.Membership.CompletenessChoice} (shape : LeanPcs.Shape)
+theorem alwaysE_commitS' {choice : Security.Membership.CompletenessChoice} (shape : Spec.LeanPcs.Shape)
     (w : Vector K (2 ^ shape.n)) {f g : Fail} (h : f ≠ g) :
     AlwaysE (commitS Rpm.queryPermutation (failOut choice) shape w f) fun z ↦ z.fail ≠ some g :=
   (alwaysE_commitS _ _ _ _).mono fun _ he ↦ he ▸ failOut_ne h
 
-theorem alwaysE_proveS' {choice : Security.Membership.CompletenessChoice} {shape : LeanPcs.Shape}
-    (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n) {f g : Fail} (h : f ≠ g) :
+theorem alwaysE_proveS' {choice : Security.Membership.CompletenessChoice} {shape : Spec.LeanPcs.Shape}
+    (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape.n) {f g : Fail} (h : f ≠ g) :
     AlwaysE (proveS Rpm.queryPermutation (failOut choice) c z f) fun z ↦ z.fail ≠ some g :=
   (alwaysE_proveS _ _ _ _).mono fun _ he ↦ he ▸ failOut_ne h
 
-theorem always_frameS' (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof : Proof)
+theorem always_frameS' (index : Spec.LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof :
+    Proof)
     (g : Fail) : Always (frameS index choice proof).run fun r ↦ (mergeE r).fail ≠ some g :=
   (always_frameS index choice proof).mono fun _ h h' ↦ by rw [h.2] at h'; cases h'
 
 /-! ## `W`'s opening -/
 
 /-- The setup, the choice, the index's commitment, the coins before `W`. -/
-abbrev BW : Type := (LeanPcs.Commitment × Security.Membership.CompletenessChoice) ×
-  LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars, Frame.logInvRate⟩ × (List K × Array (Array K) × Array (Array K))
+abbrev BW : Type := (Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice) ×
+  Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars, Frame.logInvRate⟩ × (List K × Array (Array K) × Array (Array
+    K))
 
 /-- **Before `W`'s commitment.** -/
 def preW (adversary : Security.Membership.CompletenessAdversary) : ExceptT IOut Rpm.Comp BW := do
@@ -258,11 +264,11 @@ abbrev wordsW (x : BW) : Vector K (2 ^ ((deployedIndex ()).vars + 2)) :=
 
 /-- After `W`: `T`'s data, its commitment, the verifier's claims. -/
 abbrev GW : Type :=
-    (Chain × TData × Array (Array K)) × LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩ ×
+    (Chain × TData × Array (Array K)) × Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩ ×
   (List E × Commitments × Claims)
 
 /-- **From `W`'s commitment to its point.** -/
-def midW (x : BW) (wcom : LeanPcs.Commitment) :
+def midW (x : BW) (wcom : Spec.LeanPcs.Commitment) :
     ExceptT IOut Rpm.Comp (GW × Vector E ((deployedIndex ()).vars + 2)) := do
   let a ← stageA Rpm.queryPermutation Security.Membership.uniformDraw (failOut x.1.2) (deployedIndex ()) x.1.2.statement
     (cells (deployedIndex ()).circuit x.1.2.witness) x.2.1.commitment x.2.2.1 wcom
@@ -274,7 +280,7 @@ def midW (x : BW) (wcom : LeanPcs.Commitment) :
   pure ((a, tc, v), toPoint ((deployedIndex ()).vars + 2) v.2.2.witness.point)
 
 /-- **After `W`'s opening.** -/
-def restW (x : BW) (wc : LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩)
+def restW (x : BW) (wc : Spec.LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩)
     (p : GW × Vector E ((deployedIndex ()).vars + 2)) (ow : Bytes) : ExceptT IOut Rpm.Comp IOut := do
   let oi ← proveS Rpm.queryPermutation (failOut x.1.2) x.2.1 (toPoint (deployedIndex ()).vars p.1.2.2.2.2.wiring.point)
     .iProve
@@ -298,21 +304,22 @@ theorem expG_eqW (adversary : Security.Membership.CompletenessAdversary) :
 
 /-- **Before the index's commitment**: the setup and the choice. -/
 def preI (adversary : Security.Membership.CompletenessAdversary) :
-    ExceptT IOut Rpm.Comp (LeanPcs.Commitment × Security.Membership.CompletenessChoice) := do
+    ExceptT IOut Rpm.Comp (Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice) := do
   let b ← stage0 adversary
   if b.2.statement.wellFormed then pure b else throw (failOut b.2 .scope)
 
 /-- What the honest run computes between the index's commitment and its point. -/
 structure MidI (index : Index) where
   d : List K × Array (Array K) × Array (Array K)
-  wc : LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩
+  wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩
   a : Chain × TData × Array (Array K)
-  tc : LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩
+  tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩
   v : List E × Commitments × Claims
   ow : Bytes
 
 /-- **From the index's commitment to its point.** -/
-def midI (index : Index) (b : LeanPcs.Commitment × Security.Membership.CompletenessChoice) (icom : LeanPcs.Commitment) :
+def midI (index : Index) (b : Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice) (icom :
+    Spec.LeanPcs.Commitment) :
     ExceptT IOut Rpm.Comp (MidI index × Vector E index.vars) := do
   let d ← (drawsW Security.Membership.uniformDraw index : Rpm.Comp _)
   let wc ← commitS Rpm.queryPermutation (failOut b.2) ⟨index.vars + 2, Frame.logInvRate⟩
@@ -327,8 +334,8 @@ def midI (index : Index) (b : LeanPcs.Commitment × Security.Membership.Complete
   pure (⟨d, wc, a, tc, v, ow⟩, toPoint index.vars v.2.2.wiring.point)
 
 /-- **After the index's opening.** -/
-def restI (index : Index) (b : LeanPcs.Commitment × Security.Membership.CompletenessChoice)
-    (ic : LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩) (p : MidI index × Vector E index.vars)
+def restI (index : Index) (b : Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice)
+    (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩) (p : MidI index × Vector E index.vars)
     (oi : Bytes) : ExceptT IOut Rpm.Comp IOut := do
   let ot ← proveS Rpm.queryPermutation (failOut b.2) p.1.tc (toPoint (index.vars + 4) p.1.v.2.2.copy.point) .tProve
   frameS b.1 b.2 (proofAt ic.commitment p.1.wc.commitment p.1.tc.commitment p.1.v.1 p.1.v.2.1 p.1.v.2.2 p.1.ow oi ot)
@@ -349,10 +356,10 @@ theorem expG_eqI (adversary : Security.Membership.CompletenessAdversary) :
 
 /-- What the honest run computes before `T`'s commitment. -/
 structure PreT (index : Index) where
-  b : LeanPcs.Commitment × Security.Membership.CompletenessChoice
-  ic : LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩
+  b : Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice
+  ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩
   d : List K × Array (Array K) × Array (Array K)
-  wc : LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩
+  wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩
   a : Chain × TData × Array (Array K)
 
 /-- **Before `T`'s commitment.** -/
@@ -377,7 +384,7 @@ structure MidT where
   oi : Bytes
 
 /-- **From `T`'s commitment to its point.** -/
-def midT (index : Index) (x : PreT index) (tcom : LeanPcs.Commitment) :
+def midT (index : Index) (x : PreT index) (tcom : Spec.LeanPcs.Commitment) :
     ExceptT IOut Rpm.Comp (MidT × Vector E (index.vars + 4)) := do
   let v ← stageS Rpm.queryPermutation (failOut x.b.2) index x.b.2.statement
     (cells index.circuit x.b.2.witness) x.d.1 x.ic.commitment x.wc.commitment x.a.1 tcom
@@ -386,7 +393,7 @@ def midT (index : Index) (x : PreT index) (tcom : LeanPcs.Commitment) :
   pure (⟨v, ow, oi⟩, toPoint (index.vars + 4) v.2.2.copy.point)
 
 /-- **After `T`'s opening**: the frame checked. -/
-def restT (index : Index) (x : PreT index) (tc : LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩)
+def restT (index : Index) (x : PreT index) (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩)
     (p : MidT × Vector E (index.vars + 4)) (ot : Bytes) : ExceptT IOut Rpm.Comp IOut :=
   frameS x.b.1 x.b.2 (proofAt x.ic.commitment x.wc.commitment tc.commitment p.1.v.1 p.1.v.2.1 p.1.v.2.2 p.1.ow p.1.oi
     ot)
@@ -413,7 +420,7 @@ theorem lt_two_pow_250 {Q a : ℕ} (hQ : Q < 2 ^ 200) (ha : a ≤ Q + proofCalls
     _ ≤ 2 ^ 250 := by norm_num [proofCalls]
 
 theorem bound_mono {Q a : ℕ} (ha : a ≤ Q + proofCalls) :
-    LeanPcs.completenessBound a ≤ LeanPcs.completenessBound (Q + proofCalls) :=
+    Security.LeanPcs.completenessBound a ≤ Security.LeanPcs.completenessBound (Q + proofCalls) :=
   PcsUse.completenessBound_mono ha
 
 section Bounds
@@ -426,7 +433,7 @@ include hQ hQs
 /-- **`W`'s opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^33)`. -/
 theorem Pr_wProve_le :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) (fun o ↦ o.fail = some .wProve) ≤
-      LeanPcs.completenessBound (Q + proofCalls) := by
+      Security.LeanPcs.completenessBound (Q + proofCalls) := by
   rw [expG_eqW]
   have cpre : CostE (preW adversary) (setupCost + Q +
       (indexCommitCost + (0 + 0))) := by
@@ -478,7 +485,7 @@ theorem Pr_wProve_le :
 /-- **The index's opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^33)`. -/
 theorem Pr_iProve_le :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) (fun o ↦ o.fail = some .iProve) ≤
-      LeanPcs.completenessBound (Q + proofCalls) := by
+      Security.LeanPcs.completenessBound (Q + proofCalls) := by
   rw [expG_eqI]
   have cpre : CostE (preI adversary) (setupCost + Q + 0) := by
     unfold preI
@@ -486,7 +493,7 @@ theorem Pr_iProve_le :
     split
     · exact costE_pure _ _
     · exact costE_throw _ _
-  have cmid : ∀ b : LeanPcs.Commitment × Security.Membership.CompletenessChoice, b.2.statement.wellFormed = true →
+  have cmid : ∀ b : Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice, b.2.statement.wellFormed = true →
       ∀ c, CostE (midI (deployedIndex ()) b c) (0 + (wCommitCost + (3 +
         (tCommitCost + (8 + (wOpenCost + 0)))))) := by
     intro b hb c
@@ -533,7 +540,7 @@ theorem Pr_iProve_le :
 /-- **`T`'s opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^33)`. -/
 theorem Pr_tProve_le :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) (fun o ↦ o.fail = some .tProve) ≤
-      LeanPcs.completenessBound (Q + proofCalls) := by
+      Security.LeanPcs.completenessBound (Q + proofCalls) := by
   rw [expG_eqT]
   have cpre : CostE (preT (deployedIndex ()) adversary) (setupCost + Q +
       (indexCommitCost + (0 + (wCommitCost + (3 + 0))))) := by

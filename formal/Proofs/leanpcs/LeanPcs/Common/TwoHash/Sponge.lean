@@ -10,10 +10,7 @@ public import LeanPcs.Common.TwoHash.Defs
 The laws of a padding with several outputs (`Padding.Lawful`), and the sponge's absorbed states.
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 variable {Dg E C : Type}
 
@@ -53,4 +50,4 @@ theorem outs_prefix {m m' : Msg} (h : m' ∈ P.outs m) : P.pad m' <+: P.pad m :=
 
 end Padding
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash

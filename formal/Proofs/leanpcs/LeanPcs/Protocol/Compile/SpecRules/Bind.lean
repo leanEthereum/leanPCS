@@ -23,13 +23,15 @@ import Mathlib.Algebra.Order.BigOperators.Group.Finset
   return, `f a`'s. The potential at a return in doom is at most `Lf` (`f`'s lead) and so at most
   `p`'s (`retDoom` of `S`), which is what makes `p`'s supermartingale and bound carry over.
 * `Spec.bind'`: the same for `p >>= f`; `Spec.ite`, `Spec.congr`: case splits; `Spec.dead`: any
-  program from an unsatisfiable precondition; `Spec.hold`: any program from a precondition no
-  challenge or move changes, which gives the postcondition.
+  program from an unsatisfiable precondition.
 -/
+
+
+open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field VerifierProgram
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
@@ -44,7 +46,16 @@ theorem avg_le_one (g : E → ENNReal) (hg : ∀ c, g c ≤ 1) :
       rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
       exact ENNReal.inv_mul_cancel (by simp) (by simp)
 
-namespace VerifierProgram
+end
+end LeanPcs.Protocol.Compile
+
+namespace Spec.Verifier.Compile.VerifierProgram
+
+@[expose] public section
+
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
+variable {α β : Type}
 
 /-- A local run of `p.bind f` is strictly inside `p`, at `p`'s node followed by `f`, or at or
 after a return of `p`, in a run of `f a`. -/
@@ -70,7 +81,14 @@ theorem retSplit_self {p : VerifierProgram α} {l : List Ev} {a : α} (h : p.aft
     p.retSplit l = some (a, l, []) := by
   simpa using retSplit_of_after p l [] h
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
+variable {α β : Type}
 
 namespace Spec
 
@@ -255,6 +273,97 @@ theorem bindV_of_bindD {h₀ l : List Ev} {a : α} {l₁ l₂ : List Ev}
   have : ¬ (l₂ = [] ∧ ¬ S.D h₀ l₁) := fun ⟨h1, h2⟩ ↦ h2 (hD.1 h1)
   simp only [this, ite_false]
 
+/-- At a return of `p.bind f`, `p` has returned and `f a` returns. -/
+theorem reach_bind_ret {h₀ l : List Ev} {b : β} (hl : (p.bind f).Reach h₀ l)
+    (ha : (p.bind f).after l = some (ret b)) :
+    ∃ a l₁ l₂, p.retSplit l = some (a, l₁, l₂) ∧ l = l₁ ++ l₂ ∧ (f a).Reach (h₀ ++ l₁) l₂ ∧
+      (f a).after l₂ = some (ret b) := by
+  rcases reach_bind_pos hl with ⟨-, -, q, -, hnr, hb⟩ | ⟨a, l₁, l₂, hs, he, -, -, h2, hb⟩
+  · rw [ha] at hb
+    cases q with
+    | ret a => exact absurd rfl (hnr a)
+    | _ => simp [VerifierProgram.bind] at hb
+  · exact ⟨a, l₁, l₂, hs, he, h2, hb.symm.trans ha⟩
+
+/-- The composite's potential is a supermartingale over a challenge. -/
+theorem bind_sample {h₀ l : List Ev} {k : E → VerifierProgram β} (hl : (p.bind f).Reach h₀ l)
+    (ha : (p.bind f).after l = some (.sample k)) :
+    (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, bindV S F h₀ (l ++ [Ev.sample c]) ≤
+      bindV S F h₀ l := by
+  rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
+  · rw [ha] at hb
+    cases q with
+    | ret a => exact absurd rfl (hnr a)
+    | sample k' =>
+      rw [bindV_none hs]
+      calc (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, bindV S F h₀ (l ++ [Ev.sample c])
+          ≤ (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, S.V h₀ (l ++ [Ev.sample c]) := by
+            gcongr with c
+            exact bindV_le_child hs (.sample c hr hq)
+        _ ≤ S.V h₀ l := S.sample hr hq
+    | _ => simp [VerifierProgram.bind] at hb
+  · have hfa : (f a).after l₂ = some (.sample k) := hb.symm.trans ha
+    have hc : ∀ c, bindV S F h₀ (l ++ [Ev.sample c]) = (F a).V (h₀ ++ l₁) (l₂ ++ [Ev.sample c]) :=
+      fun c ↦ bindV_after (retSplit_append [Ev.sample c] hs) (by simp)
+    simp only [hc]
+    rw [bindV_some hs]
+    split_ifs
+    · exact avg_le_one _ fun c ↦ (F a).le_one _ _
+    · exact (F a).sample h2 hfa
+
+/-- An opening does not raise the composite's potential. -/
+theorem bind_query {h₀ l : List Ev} {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram β}
+    {rows : List (List K)} (hl : (p.bind f).Reach h₀ l)
+    (ha : (p.bind f).after l = some (.query i ps k)) (hans : answer (h₀ ++ l) i ps = some rows) :
+    bindV S F h₀ (l ++ [Ev.query rows]) ≤ bindV S F h₀ l := by
+  rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, he, -, -, h2, hb⟩
+  · rw [ha] at hb
+    cases q with
+    | ret a => exact absurd rfl (hnr a)
+    | query i' ps' k' =>
+      simp only [VerifierProgram.bind, Option.some.injEq, VerifierProgram.query.injEq] at hb
+      obtain ⟨rfl, rfl, -⟩ := hb
+      rw [bindV_none hs]
+      exact (bindV_le_child hs (.query hr hq hans)).trans (S.query hr hq hans)
+    | _ => simp [VerifierProgram.bind] at hb
+  · have hfa : (f a).after l₂ = some (.query i ps k) := hb.symm.trans ha
+    rw [bindV_after (retSplit_append [Ev.query rows] hs) (by simp), bindV_some hs]
+    split_ifs
+    · exact (F a).le_one _ _
+    · exact (F a).query h2 hfa (by rw [List.append_assoc, ← he]; exact hans)
+
+/-- Before a prover move outside the composite's doom, its potential is `1`. -/
+theorem bind_moveEnd {h₀ l : List Ev} {q' : VerifierProgram β} (hl : (p.bind f).Reach h₀ l)
+    (ha : (p.bind f).after l = some q') (hm : q'.IsMove) (hD : ¬ bindD S F h₀ l) :
+    1 ≤ bindV S F h₀ l := by
+  rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
+  · rw [ha, Option.some.injEq] at hb
+    subst hb
+    rw [bindV_none hs]
+    exact S.moveEnd hr hq ((bind_isMove hnr).1 hm) (fun h ↦ hD ((bindD_none hs).2 h))
+  · rcases bindV_of_not_bindD hs hD with h | ⟨h, hn⟩
+    · exact h
+    · rw [h]; exact (F a).moveEnd h2 (hb.symm.trans ha) hm hn
+
+/-- At a boundary in the composite's doom, the discounted potential is at most `εmax`. -/
+theorem bind_bound {h₀ l : List Ev} (hl : (p.bind f).Reach h₀ l) (hne : l ≠ [])
+    (hm : EndsMove l) (hD : bindD S F h₀ l) :
+    (2 : ENNReal)⁻¹ ^ grindBits l * bindV S F h₀ l ≤ εmax := by
+  rcases reach_bind_pos hl with ⟨hs, hr, -, -, -, -⟩ | ⟨a, l₁, l₂, hs, he, h1, ha1, h2, -⟩
+  · rw [bindV_none hs]
+    exact S.bound hr hne hm ((bindD_none hs).1 hD)
+  · obtain ⟨hV, hF⟩ := bindV_of_bindD hs hD
+    rw [hV]
+    by_cases h₂ : l₂ = []
+    · subst h₂
+      simp only [List.append_nil] at he
+      subst he
+      have hD₁ := ((bindD_some hs).1 hD).1 rfl
+      exact le_trans (by gcongr; exact (ret_doom h1 ha1 hD₁).2) (S.bound h1 hne hm hD₁)
+    · subst he
+      rw [grindBits_append h₂]
+      exact (F a).bound h2 h₂ ((endsMove_append h₂).1 hm) hF
+
 variable (S F)
 
 /-- **Sequencing.** `p` specified with the follower's allowance `Lf`, `f a` from `Post a` with
@@ -314,99 +423,26 @@ noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
       obtain ⟨rfl, rfl, -⟩ := hb
       exact ⟨.commit word hr hq hw, S.commit word hr hq hw hD⟩
     | _ => simp [VerifierProgram.bind] at hb
-  sample := by
-    intro h₀ l k hl ha
-    rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
-    · rw [ha] at hb
-      cases q with
-      | ret a => exact absurd rfl (hnr a)
-      | sample k' =>
-        rw [bindV_none hs]
-        calc (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, bindV S F h₀ (l ++ [Ev.sample c])
-            ≤ (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, S.V h₀ (l ++ [Ev.sample c]) := by
-              gcongr with c
-              exact bindV_le_child hs (.sample c hr hq)
-          _ ≤ S.V h₀ l := S.sample hr hq
-      | _ => simp [VerifierProgram.bind] at hb
-    · have hfa : (f a).after l₂ = some (.sample k) := hb.symm.trans ha
-      have hc : ∀ c, bindV S F h₀ (l ++ [Ev.sample c]) = (F a).V (h₀ ++ l₁) (l₂ ++ [Ev.sample c]) :=
-        fun c ↦ bindV_after (retSplit_append [Ev.sample c] hs) (by simp)
-      simp only [hc]
-      rw [bindV_some hs]
-      split_ifs
-      · exact avg_le_one _ fun c ↦ (F a).le_one _ _
-      · exact (F a).sample h2 hfa
-  query := by
-    intro h₀ l i ps k rows hl ha hans
-    rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, he, -, -, h2, hb⟩
-    · rw [ha] at hb
-      cases q with
-      | ret a => exact absurd rfl (hnr a)
-      | query i' ps' k' =>
-        simp only [VerifierProgram.bind, Option.some.injEq, VerifierProgram.query.injEq] at hb
-        obtain ⟨rfl, rfl, -⟩ := hb
-        rw [bindV_none hs]
-        exact (bindV_le_child hs (.query hr hq hans)).trans (S.query hr hq hans)
-      | _ => simp [VerifierProgram.bind] at hb
-    · have hfa : (f a).after l₂ = some (.query i ps k) := hb.symm.trans ha
-      rw [bindV_after (retSplit_append [Ev.query rows] hs) (by simp), bindV_some hs]
-      split_ifs
-      · exact (F a).le_one _ _
-      · exact (F a).query h2 hfa (by rw [List.append_assoc, ← he]; exact hans)
-  moveEnd := by
-    intro h₀ l q' hl ha hm hD
-    rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
-    · rw [ha, Option.some.injEq] at hb
-      subst hb
-      rw [bindV_none hs]
-      exact S.moveEnd hr hq ((bind_isMove hnr).1 hm) (fun h ↦ hD ((bindD_none hs).2 h))
-    · rcases bindV_of_not_bindD hs hD with h | ⟨h, hn⟩
-      · exact h
-      · rw [h]; exact (F a).moveEnd h2 (hb.symm.trans ha) hm hn
+  sample hl ha := bind_sample hl ha
+  query hl ha hans := bind_query hl ha hans
+  moveEnd hl ha hm hD := bind_moveEnd hl ha hm hD
   retEnd := by
     intro h₀ l b hl ha hD
-    rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
-    · rw [ha] at hb
-      cases q with
-      | ret a => exact absurd rfl (hnr a)
-      | _ => simp [VerifierProgram.bind] at hb
-    · rcases bindV_of_not_bindD hs hD with h | ⟨h, hn⟩
-      · exact h
-      · rw [h]; exact (F a).retEnd h2 (hb.symm.trans ha) hn
+    obtain ⟨a, l₁, l₂, hs, -, h2, hf⟩ := reach_bind_ret hl ha
+    rcases bindV_of_not_bindD hs hD with h | ⟨h, hn⟩
+    · exact h
+    · rw [h]; exact (F a).retEnd h2 hf hn
   retDoom := by
     intro h₀ l b hl ha hD
-    rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
-    · rw [ha] at hb
-      cases q with
-      | ret a => exact absurd rfl (hnr a)
-      | _ => simp [VerifierProgram.bind] at hb
-    · obtain ⟨h, hF⟩ := bindV_of_bindD hs hD
-      rw [h]; exact (F a).retDoom h2 (hb.symm.trans ha) hF
+    obtain ⟨a, l₁, l₂, hs, -, h2, hf⟩ := reach_bind_ret hl ha
+    obtain ⟨h, hF⟩ := bindV_of_bindD hs hD
+    rw [h]; exact (F a).retDoom h2 hf hF
   post := by
     intro h₀ l b hl ha hD
-    rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, he, -, -, h2, hb⟩
-    · rw [ha] at hb
-      cases q with
-      | ret a => exact absurd rfl (hnr a)
-      | _ => simp [VerifierProgram.bind] at hb
-    · have := (F a).post h2 (hb.symm.trans ha) (bindV_of_bindD hs hD).2
-      rwa [List.append_assoc, ← he] at this
-  bound := by
-    intro h₀ l hl hne hm hD
-    rcases reach_bind_pos hl with ⟨hs, hr, -, -, -, -⟩ | ⟨a, l₁, l₂, hs, he, h1, ha1, h2, hb⟩
-    · rw [bindV_none hs]
-      exact S.bound hr hne hm ((bindD_none hs).1 hD)
-    · obtain ⟨hV, hF⟩ := bindV_of_bindD hs hD
-      rw [hV]
-      by_cases h₂ : l₂ = []
-      · subst h₂
-        simp only [List.append_nil] at he
-        subst he
-        have hD₁ := ((bindD_some hs).1 hD).1 rfl
-        exact le_trans (by gcongr; exact (ret_doom h1 ha1 hD₁).2) (S.bound h1 hne hm hD₁)
-      · subst he
-        rw [grindBits_append h₂]
-        exact (F a).bound h2 h₂ ((endsMove_append h₂).1 hm) hF
+    obtain ⟨a, l₁, l₂, hs, he, h2, hf⟩ := reach_bind_ret hl ha
+    have := (F a).post h2 hf (bindV_of_bindD hs hD).2
+    rwa [List.append_assoc, ← he] at this
+  bound hl hne hm hD := bind_bound hl hne hm hD
 
 /-- **Sequencing** in `do`-notation. -/
 noncomputable def bind' : Spec (p >>= f) Pre Q εmax Lp T := S.bind F

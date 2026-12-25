@@ -37,10 +37,10 @@ cells (top limb zero, the lone cell's middle limb zero) is the literal zeros of 
 
 namespace KeccakArith
 
-open Spec.Field
-open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm
+open Spec.Field LeanPcs.Field
+open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm LeanPcs.Field
 open Lv42.Flat (component)
-abbrev KState := LeanPcs.Semantics.KeccakState
+abbrev KState := Spec.Keccak.KeccakState
 
 /-! ## The row -/
 
@@ -182,8 +182,8 @@ theorem readCells_eq_some (read : K → Option E) (fp : K) (offset : Fin 13 → 
 @[simp] theorem ofLane_lane (a : K) : K.ofLane a.lane = a := rfl
 
 /-- Lane `i < 25` of a state is its entry `i`. -/
-theorem lane_eq_getElem (s : KState) (i : ℕ) (h : i < 25) : LeanPcs.Semantics.Keccak.lane s i = s[i] := by
-  simp [LeanPcs.Semantics.Keccak.lane, Array.getD, h]
+theorem lane_eq_getElem (s : KState) (i : ℕ) (h : i < 25) : Spec.Keccak.F1600.lane s i = s[i] := by
+  simp [Spec.Keccak.F1600.lane, Array.getD, h]
 
 /-- A state is read back off its cells. -/
 theorem stateOfCells_cellsOfState (s : KState) : stateOfCells (cellsOfState s) = s := by

@@ -4,7 +4,7 @@ module
 public import Pi1.Complete.Core.Trace.Run
 public import KeccakVmProofs.Tables
 public import Pi1.Complete.Core.Trace.Copies.Sha3
-public import Base.Field.Facts
+public import LeanPcs.Field
 
 /-!
 # The honest trace's rows
@@ -17,7 +17,7 @@ Every row `instrRow` makes is of its table's width, its counters (`g^k`) are non
 
 namespace Pi1.Complete.Core.Trace
 
-open Spec.Field Spec.KeccakVm Spec.Pi1.Prover
+open Spec.Field Spec.KeccakVm Spec.Pi1.Prover LeanPcs.Field LeanPcs.Generator
 
 /-- **The powers' table holds nonzero powers**. -/
 def PowOk (env : TraceEnv) : Prop := ∀ k, env.pow k ≠ 0
@@ -116,8 +116,8 @@ theorem jump_rowOk {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc �
       by_cases h0 : x.1.c0 = 0
       · simp [h0]
       · simp only [h0, ↓reduceIte]
-        rw [mul_inv_cancel₀ h0, Base.add_self_K 1, mul_zero]
-        exact ⟨Base.add_self_K 1, rfl⟩
+        rw [mul_inv_cancel₀ h0, LeanPcs.Field.add_self_K 1, mul_zero]
+        exact ⟨LeanPcs.Field.add_self_K 1, rfl⟩
 
 /-- **`instrRow`'s rows are rows of their tables**. -/
 theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc ≠ 0) {reads : Array ℕ}

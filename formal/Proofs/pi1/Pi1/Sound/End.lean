@@ -23,6 +23,8 @@ probability at most `pcsTerm Qv Q + setupTerm deployment Q + err Q`.
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Sound
 
 open Spec Security.Pi1 Spec.Field
@@ -50,11 +52,11 @@ def RoundsBound (decode : Decode) (err : ℕ → ℚ) : Prop :=
     Rpm.Pr (Rpm.run (experimentO deployment (preC deployment) adversary)) (RoundsBreak deployment decode) ≤ err Q
 
 /-- The openings' term. -/
-def pcsTerm (Qv Q : ℕ) : ℚ := 3 * LeanPcs.extractionBound (2 ^ 40 + Q + (Qv + 3 * LeanPcs.verifierCallBound))
+def pcsTerm (Qv Q : ℕ) : ℚ := 3 * Security.LeanPcs.extractionBound (2 ^ 40 + Q + (Qv + 3 * LeanPcs.verifierCallBound))
 
 /-- The setup's term. -/
 def setupTerm (Q : ℕ) : ℚ :=
-  LeanPcs.completenessBound (0 + Q) + LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
+  Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
     ((Spec.Pi1.setupShape deployment.shape).n : ℚ) / 2 ^ 192
 
 /-- **A break is one of the three events.** -/
@@ -111,7 +113,7 @@ theorem setupShape_valid : ∀ shape ∈ shapes, (Spec.Pi1.setupShape shape).Val
   unfold Spec.Pi1.setupShape
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;>
-  · show LeanPcs.minVariables ≤ _ ∧ _ ≤ LeanPcs.maxVariables ∧ _ ∧ _
+  · show Spec.LeanPcs.minVariables ≤ _ ∧ _ ≤ Spec.LeanPcs.maxVariables ∧ _ ∧ _
     rw [vars_new]
     decide
 

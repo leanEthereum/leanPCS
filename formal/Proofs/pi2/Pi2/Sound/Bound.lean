@@ -16,7 +16,7 @@ least one (`one_le_pi2Bound`).
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
 
 /-- π2's round error is at least `(2^43 + 2^41) / 2^192`. -/

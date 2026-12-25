@@ -21,20 +21,20 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 
 namespace Recursion.Complete
 
-open Spec Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open PcsUse (FreshBad BadSet answersOf stableBad chunk40)
-open LeanPcs (Digest320)
+open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open LeanPcs.Protocol.Compile (Word)
+open Spec.Prover (Word)
 
 /-- **A root named at byte `152`** of an earlier message (the `α`-message names `W`'s root there). -/
 def namedBad : BadSet := fun L _ d ↦ ∃ p ∈ L, chunk40 152 p.1 = Compile.Merkle.digestBytes d
 
 /-- The compiler's digest bytes are leanPCS's. -/
-theorem merkle_digestBytes (d : Digest320) : Compile.Merkle.digestBytes d = LeanPcs.digestBytes d := rfl
+theorem merkle_digestBytes (d : Digest320) : Compile.Merkle.digestBytes d = Spec.LeanPcs.digestBytes d := rfl
 
 /-- **A digest known at a prefix**: every SHAKE256-320 message the end answers with it is answered with it there. -/
-def Known (T : PermutationTranscript) (t : ℕ) (d : Digest320) : Prop :=
+def Known (T : LeanPcs.PermutationTranscript) (t : ℕ) (d : Digest320) : Prop :=
   ∀ z, answersOf T (z ++ [LeanPcs.shakeTag]) = some d → answersOf (T.take t) (z ++ [LeanPcs.shakeTag]) = some d
 
 theorem forall₂_imp_mem {α β : Type} {R S : α → β → Prop} :
@@ -52,7 +52,7 @@ theorem getD_toArray_mem {α : Type} {l : List α} {b : α} (hb : b ∈ l) (d : 
 
 section Stable
 
-variable {T : PermutationTranscript} (hT : ¬ FreshBad stableBad T)
+variable {T : LeanPcs.PermutationTranscript} (hT : ¬ FreshBad stableBad T)
 include hT
 
 /-- **No two tagged SHAKE256-320 messages with one answer at a prefix.** -/
@@ -112,7 +112,8 @@ theorem levelsOf_known : ∀ (k : ℕ) (level : Array Digest320) (ls : List (Arr
       simpa using this
     have f := (Pi2.Sound.mapM_option_some_iff _ _ _).mp hps
     have hps' := (Pi2.Sound.mapM_option_some_iff (fun j ↦ answersOf (T.take t)
-      (LeanPcs.digestBytes (level.getD (2 * j) default) ++ LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++
+      (Spec.LeanPcs.digestBytes (level.getD (2 * j) default) ++ Spec.LeanPcs.digestBytes (level.getD (2 * j + 1)
+        default) ++
         [LeanPcs.shakeTag])) _ _).mpr (forall₂_imp_mem f fun _ b hb hab ↦ hmem b hb _ hab)
     refine ⟨?_, fun i hi ↦ ?_⟩
     · simp only [Pi2.Sound.levelsOf, Option.bind_eq_bind, hps', Option.bind_some, hrest']
@@ -126,8 +127,8 @@ theorem levelsOf_known : ∀ (k : ℕ) (level : Array Digest320) (ls : List (Arr
       have g := a.2 j (by simpa using hj) (by rw [hl]; exact hj)
       simp only [List.get_eq_getElem, List.getElem_range] at g
       intro z hz
-      refine PcsUse.chunk_known hT ht hz (y := LeanPcs.digestBytes (level.getD (2 * j) default) ++
-        LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++ [LeanPcs.shakeTag]) (by rw [g]; simp) ?_
+      refine PcsUse.chunk_known hT ht hz (y := Spec.LeanPcs.digestBytes (level.getD (2 * j) default) ++
+        Spec.LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++ [LeanPcs.shakeTag]) (by rw [g]; simp) ?_
       simp only [chunk40, merkle_digestBytes, List.append_assoc]
       rcases hij with rfl | rfl
       · left
@@ -158,7 +159,8 @@ theorem rootOf_known {h : ℕ} {word : Word} {r : Digest320} (hr : Pi2.Sound.roo
 end Stable
 
 /-- **A root named at byte `152` of a message known at a prefix is known there.** -/
-theorem named_known {T : PermutationTranscript} (hT : ¬ FreshBad stableBad T) (hN : ¬ FreshBad namedBad T) {t : ℕ}
+theorem named_known {T : LeanPcs.PermutationTranscript} (hT : ¬ FreshBad stableBad T) (hN : ¬ FreshBad namedBad T) {t :
+    ℕ}
     (ht : t ≤ T.length) {y : Bytes} {d : Digest320} (hy : answersOf (T.take t) y ≠ none)
     (hc : chunk40 152 y = Compile.Merkle.digestBytes d) : Known T t d := by
   intro z hx
@@ -177,7 +179,7 @@ open Classical in
 /-- **The named roots' bad set**: one digest for each evaluation before. -/
 theorem card_namedBad_le (L : PcsUse.Evals) (m : Bytes) : (Finset.univ.filter (namedBad L m)).card ≤ L.length := by
   have hsub : Finset.univ.filter (namedBad L m) ⊆
-      (L.map fun p ↦ LeanPcs.digestOfBytes (chunk40 152 p.1)).toFinset :=
+      (L.map fun p ↦ Spec.LeanPcs.digestOfBytes (chunk40 152 p.1)).toFinset :=
     fun d hd ↦ by
       obtain ⟨p, hp, hc⟩ := (Finset.mem_filter.mp hd).2
       refine List.mem_toFinset.mpr (List.mem_map.mpr ⟨p, hp, ?_⟩)

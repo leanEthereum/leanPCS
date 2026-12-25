@@ -25,7 +25,7 @@ set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked LeanPcs.Prover
+open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover
 
 variable [ZkLayout] (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
 
@@ -35,7 +35,7 @@ theorem maskedCommitH_first {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRa
     {c : Committed ⟨n + 2, logInvRate⟩} (hc : commitH H π ⟨n + 2, logInvRate⟩ (ZkLayout.table data m0) = some c)
     (hall : (oodPointWith (M := Id) π ⟨n + 2, logInvRate⟩ c.commitment.root).all (fun x ↦ !inK x) = true) :
     maskedCommitH (M := Id) H π logInvRate data (m0 :: rest) = some c := by
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   simp only [maskedCommitH, hmin, ↓reduceIte]
   rw [show (commitH H π ⟨n + 2, logInvRate⟩ (ZkLayout.table data m0) : Option _) = some c from hc]
   simp only [bind, pure, hall, ↓reduceIte]
@@ -47,7 +47,7 @@ theorem zkProveStopH_eq_proveH [ZkLayoutFacts] {n logInvRate : Nat} (hv : ZkLayo
     (hproof : proveH (M := Id) H π c (ZkLayout.point p) fuel = some proof) {folds : List E}
     (hfolds : verifyFoldsH (M := Id) H π ⟨n + 2, logInvRate⟩ c.commitment (c.claimAt (ZkLayout.point p)) proof =
       some folds)
-    (hk : (folds.take Spec.Whir.initialFold).all (fun x ↦ !inK x) = true) :
+    (hk : (folds.take Spec.Verifier.Whir.initialFold).all (fun x ↦ !inK x) = true) :
     zkProveStopH (M := Id) H π c p fuel = some proof := by
   rw [← zkProveH_eq_stop H π hv c p fuel]
   simp only [maskedProveH, hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte]

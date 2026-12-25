@@ -22,12 +22,14 @@ digests: `PcsUse.fresh_le`) or a fresh duplex answer whose challenge is in `K` (
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
+open LeanPcs Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Security.Frame (recorded)
-open LeanPcs (inK)
+open Spec.LeanPcs (inK)
 
 -- The deployed index is a large computation: never unfold it.
 attribute [local irreducible] deployedIndex

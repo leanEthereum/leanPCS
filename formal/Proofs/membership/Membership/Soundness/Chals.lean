@@ -1,5 +1,6 @@
 module
 
+public import LeanPcs.Sound.Seedings
 public import Membership.Soundness.Games
 public import PcsUse.Chain
 
@@ -16,11 +17,13 @@ most `Q + 2^40 + 2^20` (`experimentC_cost`).
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 
@@ -35,17 +38,17 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The challenges' five calls**: the label's, then each state's with the scalars sent since. -/
 def chalsBody (lab : Bytes) (ws ts xs : List E) : m (Option Chals) := do
-  let h0 ← KeccakHash.keccak256With π lab
-  let hα ← KeccakHash.keccak256With π (KeccakHash.digestBytes h0 ++ pend ws)
-  let hs ← KeccakHash.keccak256With π (KeccakHash.digestBytes hα ++ pend ts)
-  let ht ← KeccakHash.keccak256With π (KeccakHash.digestBytes hs ++ pend xs)
-  let hr ← KeccakHash.keccak256With π (KeccakHash.digestBytes ht)
+  let h0 ← Keccak.keccak256With π lab
+  let hα ← Keccak.keccak256With π (digestBytes h0 ++ pend ws)
+  let hs ← Keccak.keccak256With π (digestBytes hα ++ pend ts)
+  let ht ← Keccak.keccak256With π (digestBytes hs ++ pend xs)
+  let hr ← Keccak.keccak256With π (digestBytes ht)
   return some (chalOfDigest hα, chalOfDigest hs, chalOfDigest ht, chalOfDigest hr)
 
 variable [LawfulMonad m]
 
 /-- **The challenges are none, or the five calls** on the statement and the stream the input names. -/
-theorem chalsWith_cases (index : LeanPcs.Commitment) (input : Bytes) :
+theorem chalsWith_cases (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     chalsWith π index input = pure none ∨
       ∃ st w0 w1 wOod t0 t1 tOod x c sum nU nV,
         parseInput input = (st, [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]) ∧ st.wellFormed = true ∧
@@ -88,7 +91,7 @@ theorem length_pend (xs : List E) : (pend xs).length = 32 * xs.length := by
 theorem length_name : name.length = 14 := by decide
 
 /-- **The label of a well-formed statement has `176` bytes.** -/
-theorem length_label (index : LeanPcs.Commitment) {st : Statement} (h : st.wellFormed = true) :
+theorem length_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : st.wellFormed = true) :
     (label index st).length = 176 := by
   simp only [Statement.wellFormed, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨⟨⟨hy, hr⟩, hp⟩, -⟩ := h
@@ -97,7 +100,7 @@ theorem length_label (index : LeanPcs.Commitment) {st : Statement} (h : st.wellF
     hr, hp]
 
 /-- **The challenges make at most `8` calls.** -/
-theorem chalsWith_cost (index : LeanPcs.Commitment) (input : Bytes) :
+theorem chalsWith_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     (chalsWith Rpm.queryPermutation index input).QueryCostAtMost Rpm.permutationCallCost 8 := by
   rcases chalsWith_cases Rpm.queryPermutation index input with h | ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV,
     -, hwf, h⟩
@@ -105,7 +108,7 @@ theorem chalsWith_cost (index : LeanPcs.Commitment) (input : Bytes) :
     exact trivial
   · rw [h]
     unfold chalsBody
-    have hd : ∀ (h : Digest256) (xs : List E), (KeccakHash.digestBytes h ++ pend xs).length = 32 + 32 * xs.length :=
+    have hd : ∀ (h : Digest256) (xs : List E), (digestBytes h ++ pend xs).length = 32 + 32 * xs.length :=
       fun h xs ↦ by rw [List.length_append, KeccakHash.digestBytes_length, length_pend]
     refine cost_mono (cost_bind (b := 6) (keccak_cost_le _ (n := 176) (length_label index hwf).le) fun h0 ↦ ?_)
       (by decide)
@@ -117,16 +120,8 @@ theorem chalsWith_cost (index : LeanPcs.Commitment) (input : Bytes) :
 
 /-! ## The PIOP contract's and the frame check's calls -/
 
-/-- A claim's bytes: `90 + 24 n`. -/
-theorem length_claimBytes (shape : LeanPcs.Shape) (c : LeanPcs.Commitment) (cl : LeanPcs.PcsClaim shape.n) :
-    (LeanPcs.claimBytes shape c cl).length = 90 + 24 * shape.n := by
-  simp only [LeanPcs.claimBytes, LeanPcs.Commitment.bytes, List.length_append,
-    LeanPcs.VCalls.flatMap_elementBytes_length, Vector.length_toList, LeanPcs.digestBytes_length,
-    LeanPcs.length_elementBytes, List.length_cons, List.length_nil]
-  omega
-
 /-- `W`'s claim, the index's and `T`'s have `26`, `24` and `28` coordinates, so at most `858` bytes. -/
-theorem claimBytesOf_facts {index : LeanPcs.Commitment} {input : Bytes} {chals : Chals} {claims : List Bytes}
+theorem claimBytesOf_facts {index : Spec.LeanPcs.Commitment} {input : Bytes} {chals : Chals} {claims : List Bytes}
     (h : claimBytesOf index input chals = some claims) : claims.length = 3 ∧ ∀ c ∈ claims, c.length ≤ 858 := by
   unfold claimBytesOf at h
   rcases hc : claimsOfInput index input chals with _ | ⟨cm, cl⟩
@@ -137,10 +132,10 @@ theorem claimBytesOf_facts {index : LeanPcs.Commitment} {input : Bytes} {chals :
   obtain ⟨h1, h2, h3⟩ := _root_.Membership.Claims.claimsAt_lengths hca
   refine ⟨rfl, fun c hc' ↦ ?_⟩
   simp only [Claims.pcsClaims, List.mem_cons, List.not_mem_nil, or_false] at hc'
-  rcases hc' with rfl | rfl | rfl <;> simp only [Claim.bytes, length_claimBytes] <;> omega
+  rcases hc' with rfl | rfl | rfl <;> simp only [Claim.bytes, LeanPcs.length_claimBytes] <;> omega
 
 /-- **The PIOP contract makes at most `2^9` calls.** -/
-theorem piop_cost (index : LeanPcs.Commitment) (input : Bytes) :
+theorem piop_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     (Security.Membership.piop index input).QueryCostAtMost Rpm.permutationCallCost (2 ^ 9) := by
   unfold Security.Membership.piop Spec.Membership.verifyFrameWith
   rw [verifyFrameAt_eq, bind_map_left]
@@ -155,7 +150,7 @@ theorem piop_cost (index : LeanPcs.Commitment) (input : Bytes) :
       exact cost_map _ (pcsStatement_cost claims (by omega) hl)
 
 /-- **The frame check of a frame that could be accepted makes at most `2^20` calls.** -/
-theorem acceptsC_cost (index : LeanPcs.Commitment) (attempt : Security.Frame.Attempt) :
+theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt) :
     (acceptsC index attempt).QueryCostAtMost Rpm.permutationCallCost (2 ^ 20) := by
   unfold acceptsC
   split

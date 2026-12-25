@@ -212,7 +212,7 @@ instance : DecidablePred IsInK :=
 abbrev addressOfIndex (i : Nat) : K := g ^ i
 
 /-- The eight little-endian bytes of a `K` word. -/
-def K.toBytes (a : K) : List UInt8 := LeanPcs.Protocol.KeccakHash.wordBytes a.lane
+def K.toBytes (a : K) : List UInt8 := Spec.Keccak.wordBytes a.lane
 
 /-- The 24 bytes of an `E` word: its three limbs' bytes, `y^0` first. -/
 def E.toBytes (x : E) : List UInt8 :=
@@ -220,9 +220,9 @@ def E.toBytes (x : E) : List UInt8 :=
 
 end Spec.Field
 
-namespace LeanPcs.Protocol.KeccakHash
+namespace Spec.Field
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Keccak
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves with a zero
 top limb, `E(w0, w1, 0)`, `E(w2, w3, 0)`. -/
@@ -230,17 +230,17 @@ def digestHalves (digest : Digest256) : E × E :=
   (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]) 0,
     E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]) 0)
 
-end LeanPcs.Protocol.KeccakHash
+end Spec.Field
 
-namespace LeanPcs.Protocol.Verifier
+namespace Spec.Field
 
-open Spec.Field
+open Spec.Keccak
 
 def eOfNat (n : Nat) : E := ofK (K.ofBits n)
 
 /-- The generator `x` whose powers index the bytecode and the memory: `g` in limb `0`. -/
 def gen : E := eOfNat 2
 
-end LeanPcs.Protocol.Verifier
+end Spec.Field
 
 end

@@ -35,17 +35,17 @@ program returns a value breaking `Post`; it is the expectation `VerifierProgram.
 indicator of a bad return.
 -/
 
-namespace LeanPcs.Protocol.Compile
+open Spec.Verifier.Compile
 
-open _root_.Spec.Field VerifierProgram
+namespace Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
 variable {α : Type}
 
 /-! ## Expectations over the remaining challenges -/
-
-namespace VerifierProgram
 
 /-- The expectation of `g` at the return, over the challenges up to the first prover move:
 `g a h` at a return of `a` after the whole history `h`, `0` at a rejection, a prover move, or an
@@ -110,7 +110,14 @@ theorem retExp_le_add {g g' : α → List Ev → ENNReal} {T : ENNReal}
     · exact retExp_le_add hg h₀ _ _
     · simp
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
+variable {α : Type}
 
 namespace Spec
 
@@ -682,7 +689,7 @@ noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
   start_D h₀ hPre := by
     unfold noMoveD
     split
-    · rename_i a ha
+    next a ha =>
       simp only [after, Option.some.injEq] at ha
       subst ha
       have := (h h₀ hPre).trans_lt he

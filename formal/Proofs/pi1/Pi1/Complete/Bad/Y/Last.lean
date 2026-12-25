@@ -15,18 +15,18 @@ of the channel's state after Flock (`challengeOf`), a `32`-byte digest (**`flock
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Semantics Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
+open Spec.LeanIsa Spec.Keccak Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
 
 variable (g : KeccakState → KeccakState)
 
 /-- A Keccak-256 digest's bytes are `32`. -/
-theorem length_digestBytes' (d : Vector UInt64 4) : (LeanPcs.Protocol.KeccakHash.digestBytes d).length = 32 := by
-  unfold LeanPcs.Protocol.KeccakHash.digestBytes
+theorem length_digestBytes' (d : Vector UInt64 4) : (Spec.Keccak.digestBytes d).length = 32 := by
+  unfold Spec.Keccak.digestBytes
   rw [List.length_flatMap]
-  simp [PcsUse.length_wordBytes]
+  simp [LeanPcs.Protocol.KeccakHash.wordBytes_length]
 
 /-- A Keccak-256 digest at a function is `32` bytes. -/
-theorem length_keccak256With_id (data : Bytes) : (Id.run (keccak256With (permOf g) data)).length = 32 :=
+theorem length_keccak256With_id (data : Bytes) : (Id.run (Spec.keccak256With (permOf g) data)).length = 32 :=
   length_digestBytes' _
 
 theorem linRounds_zero (rs : List E) (u v : Array E) (c : KeccakChannel) :

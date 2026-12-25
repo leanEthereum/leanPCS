@@ -22,7 +22,7 @@ open Finset Polynomial
 
 namespace Pi1.Complete.Core.Rel.Quot
 
-open Spec.Field Spec.Membership Spec.Pi1.Prover
+open Spec.Field Spec.Membership Spec.Pi1.Prover LeanPcs.Field LeanPcs.Common
 
 /-- The squares `x, x², x⁴, …` as `coordinatesK` builds them (before its cut). -/
 def frobArr (x : K) (n : ℕ) : Array K :=

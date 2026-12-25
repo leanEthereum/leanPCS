@@ -17,8 +17,8 @@ the deployment's memory and bytecode sizes, `C1`'s shape valid, at most `31` var
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs hiding Shape
-open OracleComp OracleSpec Common Spec.Field LeanPcs.Semantics
+open LeanPcs
+open OracleComp OracleSpec LeanPcs.Common Spec.Field Spec.LeanIsa LeanPcs.Field
 open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
 
 /-- The deployed shapes' memory and bytecode sizes are of at most `31` variables. -/
@@ -41,7 +41,7 @@ theorem busBound_of (hfirst : TreeFirst) : BusBound bind fun _ ↦ BindColl := b
   have hml : msg.length = 120 := length_busMsg hseed hr6 c1.commitment
   obtain ⟨A, E', hsplit⟩ := split_of_forwardLookup r.2 _ y hy
   -- `C1`'s commitment at the final edges' function is `c1`
-  have hc1 : Id.run (LeanPcs.Prover.commit (M := Id) (gOf r.2) (c1Shape trace.shape)
+  have hc1 : Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf r.2) (c1Shape trace.shape)
       (c1Words trace (qflockOf trace))) = some c1 := by
     unfold startAt at hs
     split at hs

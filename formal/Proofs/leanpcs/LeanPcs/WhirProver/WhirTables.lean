@@ -24,9 +24,12 @@ extension and the equality table are `LeanPcs.WhirProver.Mle`'s), the out-of-dom
 (`toList_queryTableA`) and the stack table (`toList_stackTableA`).
 -/
 
+
+open Spec.Prover
+
 namespace LeanPcs.WhirProver.Enc
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol Spec.Verifier
 open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Verifier Finset
 
 @[expose] public section

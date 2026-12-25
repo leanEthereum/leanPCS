@@ -38,7 +38,7 @@ a source.
 
 namespace Fast.Keccak
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Keccak
 
 @[expose] public section
 
@@ -49,51 +49,51 @@ open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
   if n = 0 then x else (x <<< n.toUInt64) ||| (x >>> (64 - n).toUInt64)
 
 /-- `Keccak.rot` compiles inlined. -/
-@[csimp] theorem rot_eq_rotInline : @Keccak.rot = @rotInline := rfl
+@[csimp] theorem rot_eq_rotInline : @F1600.rot = @rotInline := rfl
 
 /-- `Keccak.round`, its lanes written out: θ's column parities `c` and their mixes `d`, ρ and π
 as the lane each `b` takes, then χ and ι. -/
 def roundLanes (a : KeccakState) (rc : UInt64) : KeccakState :=
-  let c0 := Keccak.lane a 0 ^^^ Keccak.lane a 5 ^^^ Keccak.lane a 10 ^^^
-      Keccak.lane a 15 ^^^ Keccak.lane a 20
-  let c1 := Keccak.lane a 1 ^^^ Keccak.lane a 6 ^^^ Keccak.lane a 11 ^^^
-      Keccak.lane a 16 ^^^ Keccak.lane a 21
-  let c2 := Keccak.lane a 2 ^^^ Keccak.lane a 7 ^^^ Keccak.lane a 12 ^^^
-      Keccak.lane a 17 ^^^ Keccak.lane a 22
-  let c3 := Keccak.lane a 3 ^^^ Keccak.lane a 8 ^^^ Keccak.lane a 13 ^^^
-      Keccak.lane a 18 ^^^ Keccak.lane a 23
-  let c4 := Keccak.lane a 4 ^^^ Keccak.lane a 9 ^^^ Keccak.lane a 14 ^^^
-      Keccak.lane a 19 ^^^ Keccak.lane a 24
-  let d0 := c4 ^^^ Keccak.rot c1 1
-  let d1 := c0 ^^^ Keccak.rot c2 1
-  let d2 := c1 ^^^ Keccak.rot c3 1
-  let d3 := c2 ^^^ Keccak.rot c4 1
-  let d4 := c3 ^^^ Keccak.rot c0 1
-  let b0 := Keccak.rot (Keccak.lane a 0 ^^^ d0) 0
-  let b1 := Keccak.rot (Keccak.lane a 6 ^^^ d1) 44
-  let b2 := Keccak.rot (Keccak.lane a 12 ^^^ d2) 43
-  let b3 := Keccak.rot (Keccak.lane a 18 ^^^ d3) 21
-  let b4 := Keccak.rot (Keccak.lane a 24 ^^^ d4) 14
-  let b5 := Keccak.rot (Keccak.lane a 3 ^^^ d3) 28
-  let b6 := Keccak.rot (Keccak.lane a 9 ^^^ d4) 20
-  let b7 := Keccak.rot (Keccak.lane a 10 ^^^ d0) 3
-  let b8 := Keccak.rot (Keccak.lane a 16 ^^^ d1) 45
-  let b9 := Keccak.rot (Keccak.lane a 22 ^^^ d2) 61
-  let b10 := Keccak.rot (Keccak.lane a 1 ^^^ d1) 1
-  let b11 := Keccak.rot (Keccak.lane a 7 ^^^ d2) 6
-  let b12 := Keccak.rot (Keccak.lane a 13 ^^^ d3) 25
-  let b13 := Keccak.rot (Keccak.lane a 19 ^^^ d4) 8
-  let b14 := Keccak.rot (Keccak.lane a 20 ^^^ d0) 18
-  let b15 := Keccak.rot (Keccak.lane a 4 ^^^ d4) 27
-  let b16 := Keccak.rot (Keccak.lane a 5 ^^^ d0) 36
-  let b17 := Keccak.rot (Keccak.lane a 11 ^^^ d1) 10
-  let b18 := Keccak.rot (Keccak.lane a 17 ^^^ d2) 15
-  let b19 := Keccak.rot (Keccak.lane a 23 ^^^ d3) 56
-  let b20 := Keccak.rot (Keccak.lane a 2 ^^^ d2) 62
-  let b21 := Keccak.rot (Keccak.lane a 8 ^^^ d3) 55
-  let b22 := Keccak.rot (Keccak.lane a 14 ^^^ d4) 39
-  let b23 := Keccak.rot (Keccak.lane a 15 ^^^ d0) 41
-  let b24 := Keccak.rot (Keccak.lane a 21 ^^^ d1) 2
+  let c0 := F1600.lane a 0 ^^^ F1600.lane a 5 ^^^ F1600.lane a 10 ^^^
+      F1600.lane a 15 ^^^ F1600.lane a 20
+  let c1 := F1600.lane a 1 ^^^ F1600.lane a 6 ^^^ F1600.lane a 11 ^^^
+      F1600.lane a 16 ^^^ F1600.lane a 21
+  let c2 := F1600.lane a 2 ^^^ F1600.lane a 7 ^^^ F1600.lane a 12 ^^^
+      F1600.lane a 17 ^^^ F1600.lane a 22
+  let c3 := F1600.lane a 3 ^^^ F1600.lane a 8 ^^^ F1600.lane a 13 ^^^
+      F1600.lane a 18 ^^^ F1600.lane a 23
+  let c4 := F1600.lane a 4 ^^^ F1600.lane a 9 ^^^ F1600.lane a 14 ^^^
+      F1600.lane a 19 ^^^ F1600.lane a 24
+  let d0 := c4 ^^^ F1600.rot c1 1
+  let d1 := c0 ^^^ F1600.rot c2 1
+  let d2 := c1 ^^^ F1600.rot c3 1
+  let d3 := c2 ^^^ F1600.rot c4 1
+  let d4 := c3 ^^^ F1600.rot c0 1
+  let b0 := F1600.rot (F1600.lane a 0 ^^^ d0) 0
+  let b1 := F1600.rot (F1600.lane a 6 ^^^ d1) 44
+  let b2 := F1600.rot (F1600.lane a 12 ^^^ d2) 43
+  let b3 := F1600.rot (F1600.lane a 18 ^^^ d3) 21
+  let b4 := F1600.rot (F1600.lane a 24 ^^^ d4) 14
+  let b5 := F1600.rot (F1600.lane a 3 ^^^ d3) 28
+  let b6 := F1600.rot (F1600.lane a 9 ^^^ d4) 20
+  let b7 := F1600.rot (F1600.lane a 10 ^^^ d0) 3
+  let b8 := F1600.rot (F1600.lane a 16 ^^^ d1) 45
+  let b9 := F1600.rot (F1600.lane a 22 ^^^ d2) 61
+  let b10 := F1600.rot (F1600.lane a 1 ^^^ d1) 1
+  let b11 := F1600.rot (F1600.lane a 7 ^^^ d2) 6
+  let b12 := F1600.rot (F1600.lane a 13 ^^^ d3) 25
+  let b13 := F1600.rot (F1600.lane a 19 ^^^ d4) 8
+  let b14 := F1600.rot (F1600.lane a 20 ^^^ d0) 18
+  let b15 := F1600.rot (F1600.lane a 4 ^^^ d4) 27
+  let b16 := F1600.rot (F1600.lane a 5 ^^^ d0) 36
+  let b17 := F1600.rot (F1600.lane a 11 ^^^ d1) 10
+  let b18 := F1600.rot (F1600.lane a 17 ^^^ d2) 15
+  let b19 := F1600.rot (F1600.lane a 23 ^^^ d3) 56
+  let b20 := F1600.rot (F1600.lane a 2 ^^^ d2) 62
+  let b21 := F1600.rot (F1600.lane a 8 ^^^ d3) 55
+  let b22 := F1600.rot (F1600.lane a 14 ^^^ d4) 39
+  let b23 := F1600.rot (F1600.lane a 15 ^^^ d0) 41
+  let b24 := F1600.rot (F1600.lane a 21 ^^^ d1) 2
   #v[(b0 ^^^ (~~~ b1 &&& b2)) ^^^ rc,
     b1 ^^^ (~~~ b2 &&& b3),
     b2 ^^^ (~~~ b3 &&& b4),
@@ -144,29 +144,20 @@ private theorem find_keccakPi : ∀ p < 25,
 -- Lane by lane, ρ and π's twenty-five writes read through `getElem_foldl_setIfInBounds` rather
 -- than unfolded.
 /-- **The round with its lanes written out is `Keccak.round`.** -/
-@[csimp] theorem round_eq_roundLanes : @Keccak.round = @roundLanes := by
+@[csimp] theorem round_eq_roundLanes : @F1600.round = @roundLanes := by
   funext a rc
   apply Vector.ext
   intro j hj
-  simp only [Keccak.round, Keccak.linear]
+  simp only [F1600.round, F1600.linear]
   match j, hj with
   | n + 25, h => exact absurd h (by omega)
   | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ | 11, _ | 12, _
   | 13, _ | 14, _ | 15, _ | 16, _ | 17, _ | 18, _ | 19, _ | 20, _ | 21, _ | 22, _ | 23, _ | 24, _ =>
-    simp only [Keccak.lane, Array.getD_eq_getD_getElem?, Vector.size_toArray,
-      Fin.is_lt, getElem?_pos, Vector.getElem_toArray, Option.getD_some, Vector.getElem?_toArray,
-      UInt64.xor_assoc, Vector.toArray_ofFn, keccakRho, List.getD_eq_getElem?_getD,
-      getElem_foldl_setIfInBounds, find_keccakPi, rhoPiSrc, List.length_cons, List.length_nil,
-      Nat.zero_add, Nat.reduceAdd, Option.map_some, Vector.getElem_replicate, Array.size_ofFn,
-      Array.getElem_ofFn, List.getElem_cons_zero, Nat.mod_succ, Nat.lt_add_one,
-      Nat.reduceLT, Nat.one_mod, Nat.zero_mod, Nat.sub_self, List.getElem_cons_succ,
-      Nat.reduceMod, Vector.getElem_setIfInBounds_self, roundLanes, Vector.getElem_mk,
-      List.getElem_toArray, ne_eq, Nat.zero_ne_one, not_false_eq_true,
-      Vector.getElem_setIfInBounds_ne, Vector.getElem_ofFn, Nat.reduceEqDiff, Nat.mod_self,
-      Nat.add_zero, Nat.sub_zero, Nat.add_one_sub_one, Nat.reduceSub]
+    simp [F1600.lane, Array.getD_eq_getD_getElem?, keccakRho, List.getD_eq_getElem?_getD,
+      getElem_foldl_setIfInBounds, find_keccakPi, rhoPiSrc, roundLanes, UInt64.xor_assoc]
 
 /-- `keccakF1600`, restated. -/
-def keccakFLanes (a : KeccakState) : KeccakState := keccakRC.foldl Keccak.round a
+def keccakFLanes (a : KeccakState) : KeccakState := keccakRC.foldl F1600.round a
 
 /-- `keccakF1600` is its restatement. -/
 theorem keccakF_eq_keccakFLanes : @keccakF1600 = @keccakFLanes := rfl
@@ -190,36 +181,36 @@ def keccakLoop (i : Nat)
     let c2 := a2 ^^^ a7 ^^^ a12 ^^^ a17 ^^^ a22
     let c3 := a3 ^^^ a8 ^^^ a13 ^^^ a18 ^^^ a23
     let c4 := a4 ^^^ a9 ^^^ a14 ^^^ a19 ^^^ a24
-    let d0 := c4 ^^^ Keccak.rot c1 1
-    let d1 := c0 ^^^ Keccak.rot c2 1
-    let d2 := c1 ^^^ Keccak.rot c3 1
-    let d3 := c2 ^^^ Keccak.rot c4 1
-    let d4 := c3 ^^^ Keccak.rot c0 1
-    let b0 := Keccak.rot (a0 ^^^ d0) 0
-    let b1 := Keccak.rot (a6 ^^^ d1) 44
-    let b2 := Keccak.rot (a12 ^^^ d2) 43
-    let b3 := Keccak.rot (a18 ^^^ d3) 21
-    let b4 := Keccak.rot (a24 ^^^ d4) 14
-    let b5 := Keccak.rot (a3 ^^^ d3) 28
-    let b6 := Keccak.rot (a9 ^^^ d4) 20
-    let b7 := Keccak.rot (a10 ^^^ d0) 3
-    let b8 := Keccak.rot (a16 ^^^ d1) 45
-    let b9 := Keccak.rot (a22 ^^^ d2) 61
-    let b10 := Keccak.rot (a1 ^^^ d1) 1
-    let b11 := Keccak.rot (a7 ^^^ d2) 6
-    let b12 := Keccak.rot (a13 ^^^ d3) 25
-    let b13 := Keccak.rot (a19 ^^^ d4) 8
-    let b14 := Keccak.rot (a20 ^^^ d0) 18
-    let b15 := Keccak.rot (a4 ^^^ d4) 27
-    let b16 := Keccak.rot (a5 ^^^ d0) 36
-    let b17 := Keccak.rot (a11 ^^^ d1) 10
-    let b18 := Keccak.rot (a17 ^^^ d2) 15
-    let b19 := Keccak.rot (a23 ^^^ d3) 56
-    let b20 := Keccak.rot (a2 ^^^ d2) 62
-    let b21 := Keccak.rot (a8 ^^^ d3) 55
-    let b22 := Keccak.rot (a14 ^^^ d4) 39
-    let b23 := Keccak.rot (a15 ^^^ d0) 41
-    let b24 := Keccak.rot (a21 ^^^ d1) 2
+    let d0 := c4 ^^^ F1600.rot c1 1
+    let d1 := c0 ^^^ F1600.rot c2 1
+    let d2 := c1 ^^^ F1600.rot c3 1
+    let d3 := c2 ^^^ F1600.rot c4 1
+    let d4 := c3 ^^^ F1600.rot c0 1
+    let b0 := F1600.rot (a0 ^^^ d0) 0
+    let b1 := F1600.rot (a6 ^^^ d1) 44
+    let b2 := F1600.rot (a12 ^^^ d2) 43
+    let b3 := F1600.rot (a18 ^^^ d3) 21
+    let b4 := F1600.rot (a24 ^^^ d4) 14
+    let b5 := F1600.rot (a3 ^^^ d3) 28
+    let b6 := F1600.rot (a9 ^^^ d4) 20
+    let b7 := F1600.rot (a10 ^^^ d0) 3
+    let b8 := F1600.rot (a16 ^^^ d1) 45
+    let b9 := F1600.rot (a22 ^^^ d2) 61
+    let b10 := F1600.rot (a1 ^^^ d1) 1
+    let b11 := F1600.rot (a7 ^^^ d2) 6
+    let b12 := F1600.rot (a13 ^^^ d3) 25
+    let b13 := F1600.rot (a19 ^^^ d4) 8
+    let b14 := F1600.rot (a20 ^^^ d0) 18
+    let b15 := F1600.rot (a4 ^^^ d4) 27
+    let b16 := F1600.rot (a5 ^^^ d0) 36
+    let b17 := F1600.rot (a11 ^^^ d1) 10
+    let b18 := F1600.rot (a17 ^^^ d2) 15
+    let b19 := F1600.rot (a23 ^^^ d3) 56
+    let b20 := F1600.rot (a2 ^^^ d2) 62
+    let b21 := F1600.rot (a8 ^^^ d3) 55
+    let b22 := F1600.rot (a14 ^^^ d4) 39
+    let b23 := F1600.rot (a15 ^^^ d0) 41
+    let b24 := F1600.rot (a21 ^^^ d1) 2
     keccakLoop (i + 1)
       ((b0 ^^^ (~~~ b1 &&& b2)) ^^^ rc)
       (b1 ^^^ (~~~ b2 &&& b3))
@@ -253,16 +244,16 @@ termination_by 24 - i
 /-- The loop from round `i` on a state's lanes is the rounds from `i` on. -/
 theorem keccakLoop_lanes (i : Nat) (a : KeccakState) :
     keccakLoop i
-      (Keccak.lane a 0) (Keccak.lane a 1) (Keccak.lane a 2) (Keccak.lane a 3) (Keccak.lane a 4)
-      (Keccak.lane a 5) (Keccak.lane a 6) (Keccak.lane a 7) (Keccak.lane a 8) (Keccak.lane a 9)
-      (Keccak.lane a 10) (Keccak.lane a 11) (Keccak.lane a 12) (Keccak.lane a 13)
-      (Keccak.lane a 14) (Keccak.lane a 15) (Keccak.lane a 16) (Keccak.lane a 17)
-      (Keccak.lane a 18) (Keccak.lane a 19) (Keccak.lane a 20) (Keccak.lane a 21)
-      (Keccak.lane a 22) (Keccak.lane a 23) (Keccak.lane a 24) =
+      (F1600.lane a 0) (F1600.lane a 1) (F1600.lane a 2) (F1600.lane a 3) (F1600.lane a 4)
+      (F1600.lane a 5) (F1600.lane a 6) (F1600.lane a 7) (F1600.lane a 8) (F1600.lane a 9)
+      (F1600.lane a 10) (F1600.lane a 11) (F1600.lane a 12) (F1600.lane a 13)
+      (F1600.lane a 14) (F1600.lane a 15) (F1600.lane a 16) (F1600.lane a 17)
+      (F1600.lane a 18) (F1600.lane a 19) (F1600.lane a 20) (F1600.lane a 21)
+      (F1600.lane a 22) (F1600.lane a 23) (F1600.lane a 24) =
       (keccakRC.drop i).foldl roundLanes a := by
   rw [keccakLoop]
   split
-  · rename_i h
+  next h =>
     have hd : keccakRC.drop i = keccakRC.getD i 0 :: keccakRC.drop (i + 1) := by
       have hi : i < keccakRC.length := by simpa [keccakRC] using h
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
@@ -271,26 +262,26 @@ theorem keccakLoop_lanes (i : Nat) (a : KeccakState) :
       simp [keccakRCArray, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
     rw [hd, List.foldl_cons, ← keccakLoop_lanes (i + 1) (roundLanes a (keccakRC.getD i 0)), hrc]
     rfl
-  · rename_i h
+  next h =>
     have : keccakRC.drop i = [] := List.drop_eq_nil_of_le (by simp [keccakRC]; omega)
     rw [this, List.foldl_nil]
     apply Vector.toArray_inj.mp
-    change ((List.range 25).map (Keccak.lane a)).toArray = a.toArray
+    change ((List.range 25).map (F1600.lane a)).toArray = a.toArray
     apply Array.ext
     · simp
     · intro j _ hj
-      simp only [List.getElem_toArray, List.getElem_map, List.getElem_range, Keccak.lane,
+      simp only [List.getElem_toArray, List.getElem_map, List.getElem_range, F1600.lane,
         Array.getD_eq_getD_getElem?, getElem?_pos a.toArray j hj, Option.getD_some]
 termination_by 24 - i
 
 /-- Keccak-f[1600] on scalars. -/
 def keccakFScalar (a : KeccakState) : KeccakState :=
   keccakLoop 0
-    (Keccak.lane a 0) (Keccak.lane a 1) (Keccak.lane a 2) (Keccak.lane a 3) (Keccak.lane a 4)
-    (Keccak.lane a 5) (Keccak.lane a 6) (Keccak.lane a 7) (Keccak.lane a 8) (Keccak.lane a 9)
-    (Keccak.lane a 10) (Keccak.lane a 11) (Keccak.lane a 12) (Keccak.lane a 13) (Keccak.lane a 14)
-    (Keccak.lane a 15) (Keccak.lane a 16) (Keccak.lane a 17) (Keccak.lane a 18) (Keccak.lane a 19)
-    (Keccak.lane a 20) (Keccak.lane a 21) (Keccak.lane a 22) (Keccak.lane a 23) (Keccak.lane a 24)
+    (F1600.lane a 0) (F1600.lane a 1) (F1600.lane a 2) (F1600.lane a 3) (F1600.lane a 4)
+    (F1600.lane a 5) (F1600.lane a 6) (F1600.lane a 7) (F1600.lane a 8) (F1600.lane a 9)
+    (F1600.lane a 10) (F1600.lane a 11) (F1600.lane a 12) (F1600.lane a 13) (F1600.lane a 14)
+    (F1600.lane a 15) (F1600.lane a 16) (F1600.lane a 17) (F1600.lane a 18) (F1600.lane a 19)
+    (F1600.lane a 20) (F1600.lane a 21) (F1600.lane a 22) (F1600.lane a 23) (F1600.lane a 24)
 
 /-- **Keccak-f[1600] on scalars is `keccakF1600`**, and compiles in its place: the compiled
 permutation allocates its final state only. -/
@@ -316,7 +307,7 @@ theorem leLane_eq_leLaneArray (bytes : List UInt8) (i : Nat) :
 def absorbBlockArray (state : KeccakState) (block : List UInt8) : KeccakState :=
   let bytes := block.toArray
   keccakF1600 (Vector.ofFn fun i ↦
-    if i.val < 17 then Keccak.lane state i ^^^ leLaneArray bytes i else Keccak.lane state i)
+    if i.val < 17 then F1600.lane state i ^^^ leLaneArray bytes i else F1600.lane state i)
 
 /-- `absorbWith` with Keccak-f[1600], without the monad. -/
 def absorbBlocks : (blocks : Nat) → KeccakState → List UInt8 → KeccakState
@@ -327,7 +318,7 @@ def absorbBlocks : (blocks : Nat) → KeccakState → List UInt8 → KeccakState
 /-- `keccak256`, without the monad. -/
 def keccak256Blocks (data : List UInt8) : Digest256 :=
   let state := absorbBlocks (data.length / rate) (Vector.replicate 25 0) data
-  #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
+  #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3]
 
 /-- `absorbWith` over Keccak-f[1600] in `Id` is `absorbBlocks`. -/
 theorem absorbWith_eq_absorbBlocks : ∀ (blocks : Nat) (state : KeccakState) (data : List UInt8),
@@ -346,7 +337,7 @@ theorem absorbWith_eq_absorbBlocks : ∀ (blocks : Nat) (state : KeccakState) (d
 theorem keccak256With_id (f : KeccakState → KeccakState) (data : List UInt8) :
     keccak256With (m := Id) (fun s ↦ pure (f s)) data =
       pure ((fun state : KeccakState ↦
-        #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3])
+        #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3])
         (absorbWith (m := Id) (fun s ↦ pure (f s)) (data.length / rate) (Vector.replicate 25 0)
           data)) :=
   rfl
@@ -367,7 +358,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 def absorbBlockWithArray (state : KeccakState) (block : List UInt8) : m KeccakState :=
   let bytes := block.toArray
   π (Vector.ofFn fun i ↦
-    if i.val < 17 then Keccak.lane state i ^^^ leLaneArray bytes i else Keccak.lane state i)
+    if i.val < 17 then F1600.lane state i ^^^ leLaneArray bytes i else F1600.lane state i)
 
 /-- `absorbWith`, with `absorbBlockWithArray`. -/
 def absorbWithArray : (blocks : Nat) → KeccakState → List UInt8 → m KeccakState
@@ -379,7 +370,7 @@ def absorbWithArray : (blocks : Nat) → KeccakState → List UInt8 → m Keccak
 /-- `keccak256With`, with `absorbWithArray`. -/
 def keccak256WithArray (data : List UInt8) : m Digest256 := do
   let state ← absorbWithArray π (data.length / rate) (Vector.replicate 25 0) data
-  pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
+  pure #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3]
 
 /-- `absorbWith` is `absorbWithArray`. -/
 theorem absorbWith_eq_absorbWithArray : ∀ (blocks : Nat) (state : KeccakState) (data : List UInt8),

@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Whir.Params.Deployed
 
-  The codes of every admissible WHIR ladder of the deployed opening, from a table of Johnson
-  certificates, with the check, by kernel evaluation, that every group escapes with probability at
-  most `2^-securityBits`; what the round-by-round analysis takes of them.
+  A WHIR level's code from its Johnson certificate, and the arithmetic that puts the groups'
+  escape probabilities within a power of two.
 -/
 
 module
@@ -14,41 +13,20 @@ public import LeanPcs.Protocol.Whir.Sound.Spec
 import LeanPcs.Protocol.Whir.Sound.Descent
 
 /-!
-# The deployed WHIR parameters
+# The deployed WHIR parameters: codes and error arithmetic
 
-In order:
+A level's certificate (`Cert`, `LeanPcs.Protocol.Whir.Params.Cert`) gives its `κ` (the variables
+left after its folds), its rate exponent and its Johnson threshold `thrHi`.
 
-* the levels' certificates (`certTable`) and the check of a shape (`shapeOK`), passed by every
-  admissible shape (`shapeOK_all`);
-* the codes of the levels (`codesOf`) and what the round-by-round analysis takes of them.
-
-## The certificates and the check
-
-For each admissible pair `(μ, R)` (`Spec.Whir.Admissible`, stacks of `2^16` to
-`2^30`), `certTable` gives one `Cert` per level of the ladder `Whir.ladder μ R`: the level's `κ`
-(the variables left after its folds) and rate exponent, its Johnson slack `η = e / 2^22` and the
-bracket `s / 2^40 ≤ √ρ₋ ≤ (s + 1) / 2^40`. The table is untrusted data, written by
-`scripts/whir-params/gen.py`: from level 1 on the slack balances the fold group against the query
-group; level 0 takes the largest slack at which its groups pass, which shortens its list. Level `i`
-is the code `RS[E, D_{κ,R}, 2^κ]` analysed at the threshold `A = thrHi` (`codesOf μ R i`), every
-round of the level at that one threshold and the degree `d = 2^κ − 1`. `shapeOK μ R` checks, in
-natural numbers:
-
-* each certificate (`Cert.OK`) and the ladder's arithmetic: `κ_i + ℓ_i = κ_(i−1)` with
-  `κ_(−1) = μ`, the rates, `κ + R ≤ 64`, at least one fold;
-* the list each level's rounds face, at most `jl n A d`, defined (`n d < A²`);
-* each level's fold group, `(2 jl + 2^(ℓ−1) excHi) / |E| ≤ 2^-securityBits`, `excHi` a bound on
-  ArkLib's exceptional challenges of one lane's line (`Cert.lineExact`), `2^(ℓ−1)` the lanes a
-  round folds to at most;
-* each level's queries, `((A − 1)/n)^t ≤ 2^-(securityBits − q)`, `q = Whir.queryGrindingBits`;
-* each level with a next one: its query message with the next level's batching `λ`,
-  `((A − 1)/n)^t + (t + 1) L'/|E| ≤ 2^-(securityBits − q)`, and the next level's out-of-domain
-  point, `C(L', 2) κ / |E| ≤ 2^-securityBits`, with `1 ≤ κ`;
-* level 0: its rate is the shape's, it folds the `2^6` lanes, its list is at most `2^12`, and the
-  stacked opening's batching with the ring's map, `(maxStackedClaims + 1) L₀ ≤ 2^64`, so
-  `2^-securityBits` over `|E| = 2^192`.
-
-`shapeOK_all`: every admissible shape passes, by kernel evaluation.
+* `listOf`: a level's list bound, `jl n A d` at the threshold `A = thrHi` and the degree
+  `d = 2^κ − 1`.
+* The error arithmetic, over `|E| = 2^192` (`div_card`): a count `N` with `N · 2^b ≤ |E|` is within
+  `2^-b` (`div_card_le_pow`, `div_card_lt_one_pow`); the tail (`eTail_le_pow`), the query group
+  after its grind (`eQuery_eq`, `eQ_le_pow`, `eQuery_lt_one_pow`), the out-of-domain point
+  (`eOod_eq`), and a non-final level's query message with the next level's batching `λ`
+  (`eQL_le_pow`).
+* `mkCode c ℓ`: the level's code `RS[E, D_{κ,R}, 2^κ]` at the threshold `thrHi`, folding `ℓ`
+  variables; `code_facts`: a checked level's code reads its certificate.
 -/
 
 namespace LeanPcs.Protocol.Whir.Params
@@ -64,27 +42,11 @@ def listOf (c : Cert) : ℕ := jl c.n c.thrHi c.D
 
 end
 
-/-!
-## The deployed WHIR parameters
-
-Level `i` of a shape is the code `mkCode (certOf μ R i) (foldOf μ R i)` (`codesOf μ R i`). From
-`shapeOK μ R = true` (`shapeOK_all`, every admissible shape):
-
-* `deployedBounds`: each level's fold rounds, from its certificate's exact line agreement
-  (`Cert.lineExact`), the fold group within `εmsg = 2^-securityBits`;
-* `ladderOK_of_chain`: the ladder's groups (`MidOK`, `FinalOK`) within `εmsg`;
-* `listMax₀ μ R`, level 0's list bound, at most `2^12`, with the batching row `lambda_row` and
-  the candidates' count `card_candidates_le`;
-* **`deployedStackedSpec`**: `verifyStackedOpening μ R claims` from `StackedPre` at level 0's
-  threshold `thr0Of μ R`, with lead `eBatch J (listMax₀ μ R)`.
--/
-
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
-  LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd
 
-/-! ### The error arithmetic -/
+/-! ## The error arithmetic -/
 
 /-- `N · 2^-b ≤ 2^-k` from `N · 2^k ≤ 2^b`. -/
 theorem natMul_inv_pow_le {N b k : ℕ} (h : N * 2 ^ k ≤ 2 ^ b) :
@@ -107,7 +69,7 @@ theorem natMul_inv_pow_le {N b k : ℕ} (h : N * 2 ^ k ≤ 2 ^ b) :
     simp [hN]
 
 theorem div_card (N : ℕ) : (N : ENNReal) / Fintype.card E = N * 2⁻¹ ^ 192 := by
-  rw [card_E, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
+  rw [Spec.Field.E.card, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
 
 /-- A count `N` with `N · 2^b ≤ |E|`: `N/|E|` is within `2^-b`. -/
 theorem div_card_le_pow {N b : ℕ} (h : N * 2 ^ b ≤ 2 ^ 192) :
@@ -134,31 +96,31 @@ theorem eQuery_eq (P : LevelCode) (t : ℕ) :
   norm_cast
 
 /-- The query group within `2^-b` after its grind. -/
-theorem eQ_le_pow {P : LevelCode} {t b : ℕ} (hq : Spec.Whir.queryGrindingBits ≤ b)
-    (h : (P.A - 1) ^ t * 2 ^ (b - Spec.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t) :
-    (2 : ENNReal)⁻¹ ^ Spec.Whir.queryGrindingBits * eQuery P t ≤ 2⁻¹ ^ b := by
+theorem eQ_le_pow {P : LevelCode} {t b : ℕ} (hq : Spec.Verifier.Whir.queryGrindingBits ≤ b)
+    (h : (P.A - 1) ^ t * 2 ^ (b - Spec.Verifier.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t) :
+    (2 : ENNReal)⁻¹ ^ Spec.Verifier.Whir.queryGrindingBits * eQuery P t ≤ 2⁻¹ ^ b := by
   rw [eQuery_eq]
-  calc (2 : ENNReal)⁻¹ ^ Spec.Whir.queryGrindingBits *
+  calc (2 : ENNReal)⁻¹ ^ Spec.Verifier.Whir.queryGrindingBits *
         ((((P.A - 1) ^ t : ℕ) : ENNReal) * 2⁻¹ ^ ((P.κ + P.R) * t)) =
-      (((P.A - 1) ^ t : ℕ) : ENNReal) * 2⁻¹ ^ (Spec.Whir.queryGrindingBits + (P.κ + P.R) * t) := by
+      (((P.A - 1) ^ t : ℕ) : ENNReal) * 2⁻¹ ^ (Spec.Verifier.Whir.queryGrindingBits + (P.κ + P.R) * t) := by
         rw [pow_add]; ring
     _ ≤ _ := natMul_inv_pow_le (by
       rw [pow_add, pow_mul]
       calc (P.A - 1) ^ t * 2 ^ b =
-            (P.A - 1) ^ t * 2 ^ (b - Spec.Whir.queryGrindingBits) *
-              2 ^ Spec.Whir.queryGrindingBits := by
+            (P.A - 1) ^ t * 2 ^ (b - Spec.Verifier.Whir.queryGrindingBits) *
+              2 ^ Spec.Verifier.Whir.queryGrindingBits := by
             rw [mul_assoc, ← pow_add, Nat.sub_add_cancel hq]
-        _ ≤ (2 ^ (P.κ + P.R)) ^ t * 2 ^ Spec.Whir.queryGrindingBits := Nat.mul_le_mul_right _ h
+        _ ≤ (2 ^ (P.κ + P.R)) ^ t * 2 ^ Spec.Verifier.Whir.queryGrindingBits := Nat.mul_le_mul_right _ h
         _ = _ := by ring)
 
-theorem eQuery_lt_one_pow {P : LevelCode} {t b : ℕ} (hq : Spec.Whir.queryGrindingBits < b)
-    (h : (P.A - 1) ^ t * 2 ^ (b - Spec.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t) :
+theorem eQuery_lt_one_pow {P : LevelCode} {t b : ℕ} (hq : Spec.Verifier.Whir.queryGrindingBits < b)
+    (h : (P.A - 1) ^ t * 2 ^ (b - Spec.Verifier.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t) :
     eQuery P t < 1 := by
   rw [eQuery_eq]
   refine lt_of_le_of_lt (natMul_inv_pow_le (k := 1) ?_)
     (by rw [pow_one, ENNReal.inv_lt_one]; norm_num)
   rw [pow_mul]
-  calc (P.A - 1) ^ t * 2 ^ 1 ≤ (P.A - 1) ^ t * 2 ^ (b - Spec.Whir.queryGrindingBits) :=
+  calc (P.A - 1) ^ t * 2 ^ 1 ≤ (P.A - 1) ^ t * 2 ^ (b - Spec.Verifier.Whir.queryGrindingBits) :=
         Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) (by omega))
     _ ≤ _ := h
 
@@ -178,10 +140,10 @@ theorem eOod_eq {P P' : LevelCode} (hκ : 1 ≤ P.κ) :
 
 /-- A non-final level's query message and the next level's batching `λ`, within `2^-bits` after
 its query grind. -/
-theorem eQL_le_pow {P P' : LevelCode} {t bits : ℕ} (hq : Spec.Whir.queryGrindingBits ≤ bits)
+theorem eQL_le_pow {P P' : LevelCode} {t bits : ℕ} (hq : Spec.Verifier.Whir.queryGrindingBits ≤ bits)
     (h : ((P.A - 1) ^ t * 2 ^ 192 + (t + 1) * P'.listMax * (2 ^ (P.κ + P.R)) ^ t) *
-      2 ^ (bits - Spec.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t * 2 ^ 192) :
-    (2 : ENNReal)⁻¹ ^ Spec.Whir.queryGrindingBits * (eQuery P t + eLam P' t) ≤ 2⁻¹ ^ bits := by
+      2 ^ (bits - Spec.Verifier.Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t * 2 ^ 192) :
+    (2 : ENNReal)⁻¹ ^ Spec.Verifier.Whir.queryGrindingBits * (eQuery P t + eLam P' t) ≤ 2⁻¹ ^ bits := by
   rw [eQuery_eq, eLam, div_card]
   rw [← pow_mul] at h
   generalize ha : (P.A - 1) ^ t = a at h ⊢
@@ -197,21 +159,21 @@ theorem eQL_le_pow {P P' : LevelCode} {t bits : ℕ} (hq : Spec.Whir.queryGrindi
           (2 ^ K * 2⁻¹ ^ K) := by rw [hinv, hinv, mul_one, mul_one]
       _ = _ := by ring
   rw [hsum]
-  calc (2 : ENNReal)⁻¹ ^ Spec.Whir.queryGrindingBits *
+  calc (2 : ENNReal)⁻¹ ^ Spec.Verifier.Whir.queryGrindingBits *
         (((a * 2 ^ 192 + b * 2 ^ K : ℕ) : ENNReal) * 2⁻¹ ^ (K + 192)) =
       ((a * 2 ^ 192 + b * 2 ^ K : ℕ) : ENNReal) *
-        2⁻¹ ^ (Spec.Whir.queryGrindingBits + (K + 192)) := by
-        rw [pow_add (2⁻¹ : ENNReal) Spec.Whir.queryGrindingBits]; ring
+        2⁻¹ ^ (Spec.Verifier.Whir.queryGrindingBits + (K + 192)) := by
+        rw [pow_add (2⁻¹ : ENNReal) Spec.Verifier.Whir.queryGrindingBits]; ring
     _ ≤ _ := natMul_inv_pow_le (by
       calc (a * 2 ^ 192 + b * 2 ^ K) * 2 ^ bits =
-            (a * 2 ^ 192 + b * 2 ^ K) * 2 ^ (bits - Spec.Whir.queryGrindingBits) *
-              2 ^ Spec.Whir.queryGrindingBits := by
+            (a * 2 ^ 192 + b * 2 ^ K) * 2 ^ (bits - Spec.Verifier.Whir.queryGrindingBits) *
+              2 ^ Spec.Verifier.Whir.queryGrindingBits := by
             rw [mul_assoc, ← pow_add, Nat.sub_add_cancel hq]
-        _ ≤ 2 ^ K * 2 ^ 192 * 2 ^ Spec.Whir.queryGrindingBits := Nat.mul_le_mul_right _ h
-        _ = 2 ^ (Spec.Whir.queryGrindingBits + (K + 192)) := by
-          rw [Nat.add_comm Spec.Whir.queryGrindingBits, pow_add, pow_add])
+        _ ≤ 2 ^ K * 2 ^ 192 * 2 ^ Spec.Verifier.Whir.queryGrindingBits := Nat.mul_le_mul_right _ h
+        _ = 2 ^ (Spec.Verifier.Whir.queryGrindingBits + (K + 192)) := by
+          rw [Nat.add_comm Spec.Verifier.Whir.queryGrindingBits, pow_add, pow_add])
 
-/-! ### The codes -/
+/-! ## The codes -/
 
 /-- A level's code from its certificate and its folds: threshold `thrHi`. -/
 def mkCode (c : Cert) (ℓ : ℕ) : LevelCode :=
@@ -230,14 +192,6 @@ theorem code_facts {c : Cert} {ℓ : ℕ} (h : c.κ + c.R ≤ 64 ∧ 1 ≤ c.R) 
       (mkCode c ℓ).n = c.n ∧ (mkCode c ℓ).deg = c.D ∧ (mkCode c ℓ).listMax = listOf c := by
   rw [mkCode_eq h]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-/-! ### The levels -/
-
-/-! ### The shapes -/
-
-/-! ### Level 0's list -/
-
-/-! ### The stacked opening -/
 
 end
 

@@ -1,5 +1,6 @@
 module
 
+public import LeanPcs.Protocol.KeccakHash
 public import PcsUse.Multi
 
 /-!
@@ -17,24 +18,22 @@ opened have the statement the PIOP contract returned.
 
 @[expose] public section
 
+open Security
+
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics Spec
+open LeanPcs Spec.Field Spec.LeanIsa Spec
 open Security.Frame (recorded)
 
 /-! ## `pcs_statement` at Keccak-f[1600] -/
 
-/-- A 64-bit word has 8 bytes. -/
-theorem length_wordBytes (w : UInt64) : (LeanPcs.Protocol.KeccakHash.wordBytes w).length = 8 := by
-  simp [LeanPcs.Protocol.KeccakHash.wordBytes]
-
 /-- Keccak-256 has 32 bytes. -/
 theorem length_keccak256 (x : Bytes) : (keccak256 x).length = 32 := by
-  show (LeanPcs.Protocol.KeccakHash.digestBytes _).length = 32
-  simp [LeanPcs.Protocol.KeccakHash.digestBytes, List.length_flatMap, length_wordBytes]
+  show (Spec.Keccak.digestBytes _).length = 32
+  simp [Spec.Keccak.digestBytes, List.length_flatMap, LeanPcs.Protocol.KeccakHash.wordBytes_length]
 
 /-- `h40` has 40 bytes. -/
 theorem length_h40 (tag x : Bytes) : (Frame.h40 tag x).length = 40 := by
@@ -163,7 +162,7 @@ theorem frame_extracted_lt (k : ℕ) {Q Qpiop : ℕ}
     Rpm.Pr (Rpm.run (frameExperiment game piop pcsStatementOf attempt))
         (fun z ↦ z.2.2 = true ∧ ∃ i < k, ∃ o, (attempt z.1).openings[i]? = some o ∧
           ¬ ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) ≤
-      k * LeanPcs.extractionBound (Q + (Qpiop + k * LeanPcs.verifierCallBound)) := by
+      k * Security.LeanPcs.extractionBound (Q + (Qpiop + k * LeanPcs.verifierCallBound)) := by
   have hpre : ∀ a, (framePre (piop a) (attempt a).data).QueryCostAtMost Rpm.permutationCallCost
       Qpiop := fun a ↦ by
     unfold framePre
@@ -229,7 +228,7 @@ theorem frame_extracted {Q Qpiop : ℕ} (hgame : game.QueryCostAtMost Rpm.permut
     Rpm.Pr (Rpm.run (frameExperiment game piop pcsStatementOf attempt))
         (fun z ↦ z.2.2 = true ∧ ∃ o ∈ (attempt z.1).openings,
           ¬ ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) ≤
-      Frame.maxPcsClaimsPerStatement * LeanPcs.extractionBound
+      Frame.maxPcsClaimsPerStatement * Security.LeanPcs.extractionBound
         (Q + (Qpiop + Frame.maxPcsClaimsPerStatement * LeanPcs.verifierCallBound)) := by
   refine le_trans ?_ (frame_extracted_lt game piop pcsStatementOf attempt _ hgame hpiop)
   rw [frameExperiment_eq, Pr_run_map, Pr_run_map]

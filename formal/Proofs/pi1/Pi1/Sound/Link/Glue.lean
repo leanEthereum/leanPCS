@@ -75,11 +75,11 @@ theorem narrow_of {c : List E} {d : Draw} (hd : d = .narrow) {a : RateAns} (h : 
 
 /-- **An extracted claim of `claimOf`** holds of the words leanPCS's extractor reads under the root and answer it
 names, at a valid shape. -/
-theorem claimExtracted_claimOf {log : Rpm.Log} {root : Bytes} {ood : E} {pt : List E} {v : E}
-    (hv : (⟨pt.length, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
+theorem claimExtracted_claimOf {log : Security.Rpm.Log} {root : Bytes} {ood : E} {pt : List E} {v : E}
+    (hv : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf root ood pt v)) :
-    ∃ words, LeanPcs.pcsExtractor ⟨pt.length, Spec.Frame.logInvRate⟩ ⟨LeanPcs.digestOfBytes root, ood⟩ log =
-      some words ∧ (⟨⟨pt.toArray, rfl⟩, v⟩ : LeanPcs.PcsClaim pt.length).Holds words :=
+    ∃ words, LeanPcs.pcsExtractor ⟨pt.length, Spec.Frame.logInvRate⟩ ⟨Spec.LeanPcs.digestOfBytes root, ood⟩ log =
+      some words ∧ (⟨⟨pt.toArray, rfl⟩, v⟩ : Spec.LeanPcs.PcsClaim pt.length).Holds words :=
   h _ (PcsUse.decodeClaim_claimBytes hv _ _)
 
 /-- **A round's root and out-of-domain answer read off a whole chunk are the commitment the chunk names**: its root's
@@ -88,7 +88,7 @@ theorem parseRound_commitment (L : Layout) (j : ℕ) (s : RoundSpec) (hr : s.roo
     (h1 : s.nv - L.ints j - L.pre j = 1) (b : Bytes) (hb : b.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) :
     ∃ hd tl, (parseRound L j s b).1 = some (hd, tl) ∧
-      LeanPcs.digestOfBytes (rootBytes hd tl) = (chunkCommitment L j b).root ∧
+      Spec.LeanPcs.digestOfBytes (rootBytes hd tl) = (chunkCommitment L j b).root ∧
       (parseRound L j s b).2.getLast? = some (chunkCommitment L j b).oodValue := by
   have hN : L.roundBytes j s = rootStart L j + 40 + 24 := by
     unfold Layout.roundBytes rootStart

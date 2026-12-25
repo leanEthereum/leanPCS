@@ -18,12 +18,12 @@ bytes `56 … 96` are `C1`'s root (`busRoot_busMsg`).
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Complete.Glue
 
 /-- **The bus draw's message**: the seed, the row counts, `C1`'s root and out-of-domain answer. -/
-def busMsg (seed : Bytes) (trace : Trace) (c1 : LeanPcs.Commitment) : Bytes :=
-  seed ++ countsBytes trace.shape.tableRows ++ LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue
+def busMsg (seed : Bytes) (trace : Trace) (c1 : Spec.LeanPcs.Commitment) : Bytes :=
+  seed ++ countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue
 
 /-- What the writer's channel hashes at its first draw: the seed and every byte written. -/
 theorem absorbing_writes (seed a b c : Bytes) :
@@ -44,13 +44,13 @@ theorem length_countsBytes (vs : List Nat) : (countsBytes vs).length = 4 * vs.le
 
 /-- **The bus draw's message has `120` bytes**, given a seed of `32` and six row counts. -/
 theorem length_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace} (hr : trace.shape.tableRows.length = 6)
-    (c1 : LeanPcs.Commitment) : (busMsg seed trace c1).length = 120 := by
+    (c1 : Spec.LeanPcs.Commitment) : (busMsg seed trace c1).length = 120 := by
   simp only [busMsg, List.length_append, hs, length_countsBytes, hr, Pi1.Bytes.length_digestBytes,
       Pi1.Bytes.length_scalarBytes]
 
 /-- **The seed at a function is a digest of `32` bytes.** -/
 theorem seedOf_length_id (g : KeccakState → KeccakState) (shape : Spec.Pi1.Shape) (programIv publicInput : Bytes)
-    (f : LeanPcs.Commitment) :
+    (f : Spec.LeanPcs.Commitment) :
     (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) shape programIv publicInput f)).length = 32 := by
   unfold seedOf seedWith
   simp only [Id.run_bind]
@@ -86,7 +86,7 @@ theorem busAt_eq {g : KeccakState → KeccakState} {deployment : Security.Pi1.De
     rw [← hb]
     rw [frontA_run]
     simp only [drawW, Id.run, KeccakChannel.sampleWideWith, absorbing_writes]
-    have hlen : (seed ++ (countsBytes trace.shape.tableRows ++ LeanPcs.digestBytes c1.commitment.root ++
+    have hlen : (seed ++ (countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.commitment.root ++
         scalarBytes c1.commitment.oodValue)).length < rate := by
       have := length_busMsg hseed hr c1.commitment
       simp only [busMsg, List.append_assoc] at this ⊢

@@ -16,9 +16,11 @@ and one a lincheck round, and writes the coset's `8` values, two a round, `v_a`,
 
 @[expose] public section
 
+open Security
+
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
 open PcsUse (Always always_bind always_pure)
 
 /-- **An invariant of a loop in `Id`.** -/

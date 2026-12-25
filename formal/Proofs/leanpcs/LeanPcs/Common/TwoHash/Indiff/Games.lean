@@ -42,7 +42,7 @@ records, in both directions.
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 
 /-- The cost of a query: a hash query costs its padded length in blocks, `π` or `π⁻¹` one. -/
@@ -119,7 +119,7 @@ noncomputable def idealGame (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end
@@ -154,7 +154,7 @@ node first: both see the same value. The games:
 
 open OracleComp OracleSpec
 
-namespace Common.TwoHash
+namespace LeanPcs.Common.TwoHash
 
 
 /-- The random oracle on block paths that supplies the simulator's rooted values. -/
@@ -427,7 +427,7 @@ noncomputable def visImpl (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState D
 
 end Setting
 
-end Common.TwoHash
+end LeanPcs.Common.TwoHash
 end
 
 end

@@ -17,7 +17,7 @@ The value-level relations both of π2's Keccak-f gadgets give (D8t's rows of 8, 
   `A j l z₀ + D j (l mod 5) z₀` for `l = π⁻¹(x + 5y)`, `z₀ = z − ρ_l` (`chiIn`); the last round's planes `y < L`
   alone (a permutation whose caller reads lanes `0 .. lanes` makes round 23's planes `0 .. ⌈lanes/5⌉`).
 
-`roundRel_keccakF`: on bits, `A 24` is `keccakF1600` of `A 0` (Spec's `LeanPcs.Semantics.keccakF1600`, read bit by bit
+`roundRel_keccakF`: on bits, `A 24` is `keccakF1600` of `A 0` (Spec's `Spec.Keccak.keccakF1600`, read bit by bit
 through leanVM's `KeccakGkr.sbit_round`), on the lanes of the last round's planes made.
 -/
 
@@ -25,7 +25,7 @@ through leanVM's `KeccakGkr.sbit_round`), on the lanes of the last round's plane
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr LeanPcs.Protocol.Verifier
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakGkr Spec.Verifier LeanPcs.Field
 
 /-- θ's column parity of a state of words (`A l z`: lane `l`, slice `z`). -/
 def colSum (A : ℕ → ℕ → K) (x z : ℕ) : K := A x z + A (x + 5) z + A (x + 10) z + A (x + 15) z + A (x + 20) z
@@ -60,7 +60,7 @@ theorem colSum_words (s : KeccakState) (x z : ℕ) :
 
 /-- **One round on words**: bit `p = 64(x + 5y) + z` of a round, as the relations write it. -/
 theorem round_words (a : KeccakState) (rc : UInt64) {x y z : ℕ} (hx : x < 5) (hy : y < 5) (hz : z < 64) :
-    wordsOf (Keccak.round a rc) (x + 5 * y) z =
+    wordsOf (F1600.round a rc) (x + 5 * y) z =
       chiOut (fun x' ↦ chiIn (wordsOf a)
         (fun x z ↦ colSum (wordsOf a) ((x + 4) % 5) z + colSum (wordsOf a) ((x + 1) % 5) ((z + 63) % 64)) x' y z) x
         + (if x = 0 ∧ y = 0 then ofBool (rc.toBitVec.getLsbD z) else 0) := by

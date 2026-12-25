@@ -27,8 +27,8 @@ the trace's shape are the deployment's, `Prefix.Congr`).
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
+  Pi1.Sound.Code
 
 /-- The setup's words depend on a shape only through its logarithms. -/
 theorem setupWords_toArray {program : Spec.KeccakVm.Program} {s s' : Shape} (hm : s.logMemory = s'.logMemory)
@@ -107,7 +107,7 @@ theorem countZeros_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid 
 written, the bus draw gives `s.bus` and the state `s.cA`, written, on the same stream. -/
 theorem stages_front (s : Stages g deployment choice) :
     let cX := (((KeccakChannel.writer s.seed).write (countsBytes s.trace.shape.tableRows)).write
-      (LeanPcs.digestBytes s.c1.commitment.root)).write (scalarBytes s.c1.commitment.oodValue)
+      (Spec.LeanPcs.digestBytes s.c1.commitment.root)).write (scalarBytes s.c1.commitment.oodValue)
     Id.run (cX.sampleWideWith (permOf g) 4) = (s.bus, s.cA) ∧ Written s.cA ∧ s.cA.stream = cX.stream := by
   intro cX
   have hA : Id.run (cX.sampleWideWith (permOf g) 4) = (s.bus, s.cA) := by
@@ -127,8 +127,8 @@ theorem stages_front (s : Stages g deployment choice) :
 theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment) (s : Stages g deployment choice) :
     outE deployment.shape (publicWords choice.publicInput)
       (countBitsE deployment.shape.heights (countsRead s.trace.shape.tableRows))
-      (rootScalarsOf (LeanPcs.digestBytes s.c1.commitment.root)) s.c1.commitment.oodValue s.bus (s.point, s.slices)
-      (rootScalarsOf (LeanPcs.digestBytes s.c2c.commitment.root)) s.c2c.commitment.oodValue s.pointDraw
+      (rootScalarsOf (Spec.LeanPcs.digestBytes s.c1.commitment.root)) s.c1.commitment.oodValue s.bus (s.point, s.slices)
+      (rootScalarsOf (Spec.LeanPcs.digestBytes s.c2c.commitment.root)) s.c2c.commitment.oodValue s.pointDraw
       (valuesAt s.trace s.c1.words.toArray s.f.words.toArray s.c2 (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0)
         (s.pointDraw.getD 0 0)) s.late = s.out := by
   have hcounts : countsRead s.trace.shape.tableRows = countsE s.trace.shape :=
@@ -163,7 +163,7 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.R
   set rows := s.trace.shape.tableRows with hrowsdef
   set c0 := KeccakChannel.writer s.seed with hc0
   set cb := countsBytes rows with hcb
-  set r1 := LeanPcs.digestBytes s.c1.commitment.root with hr1
+  set r1 := Spec.LeanPcs.digestBytes s.c1.commitment.root with hr1
   set o1 := scalarBytes s.c1.commitment.oodValue with ho1
   set cX := ((c0.write cb).write r1).write o1 with hcX
   have hw0 : Written c0 := Written.writer _
@@ -179,7 +179,7 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.R
   simp only [Prod.mk.injEq, Option.some.injEq] at hFeq
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hFeq
   -- The back: `C2`'s root and out-of-domain answer, the point draw, the values at `t`, the late draw.
-  set r2 := LeanPcs.digestBytes s.c2c.commitment.root with hr2
+  set r2 := Spec.LeanPcs.digestBytes s.c2c.commitment.root with hr2
   set o2 := scalarBytes s.c2c.commitment.oodValue with ho2
   set d1 := (s.cF.write r2).write o2 with hd1
   set p := Id.run (d1.sampleWideWith (permOf g) 5) with hp

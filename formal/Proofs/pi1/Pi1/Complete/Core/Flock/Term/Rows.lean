@@ -1,6 +1,7 @@
 -- New here: the prover's rows are the Keccak-f block's matrices' rows.
 module
 
+public import LeanPcs.WhirProver.WeightTable
 public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Flock.Term.Marginal
 public import Pi1.Complete.Core.Flock.Term.Ring
@@ -18,7 +19,7 @@ region (`rows_perm_port`, `rows_perm_product`, `rows_perm_state`, `rows_perm_gap
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
 
 /-! ## The constants -/
 
@@ -109,8 +110,6 @@ theorem stateForm_list (j l z : ℕ) (hj : j ≤ 23) (hl : l < 25) (hz : z < 64)
 
 /-! ## The rows -/
 
-theorem iteNeg {α : Type} {c : Prop} [Decidable c] (h : ¬c) (a b : α) : ite c a b = b := by simp [h]
-
 theorem pos_val' (w z : ℕ) (hw : w < 2048) (hz : z < 64) : (KeccakFlock.pos w z).val = 64 * w + z := by
   rw [KeccakFlock.pos_val hw hz]; ring
 
@@ -158,7 +157,7 @@ theorem rows_perm_port (s : ℕ) (hs : s < 2 ^ 17) (hw1 : s / 64 < 128) :
   rcases (show w % 4 = 0 ∨ w % 4 = 1 ∨ w % 4 = 2 ∨ w % 4 = 3 by omega) with hr | hr | hr | hr <;>
   rcases (show w / 4 < 25 ∨ w / 4 = 25 ∨ 25 < w / 4 by omega) with hq1 | hq1 | hq1 <;>
   rcases (show z = 0 ∨ z = 1 ∨ 2 ≤ z by omega) with hz1 | hz1 | hz1 <;>
-  simp (disch := omega) only [Flock.ite_of, iteNeg] <;>
+  simp (disch := omega) only [Flock.ite_of, LeanPcs.WhirProver.Enc.ite_F] <;>
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- The prover's row `s` in a round's run (words `128` to `1663`, `KeccakFlock.roundRow`) at a product (lane field
@@ -168,7 +167,7 @@ theorem rows_perm_product (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw
     (rowA s).Perm ((KeccakFlock.row ⟨s, hs⟩).1.map Fin.val) ∧
       (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
   rows_unfold
-  simp (disch := omega) only [Flock.ite_of, iteNeg]
+  simp (disch := omega) only [Flock.ite_of, LeanPcs.WhirProver.Enc.ite_F]
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- The prover's row `s` in a round's run at a state (lane field `32` to `56`), as the block's. -/
@@ -178,7 +177,7 @@ theorem rows_perm_state (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw2 
       (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
   rows_unfold
   rcases (show w / 64 - 2 + 1 < 24 ∨ 24 ≤ w / 64 - 2 + 1 by omega) with hj | hj <;>
-  simp (disch := omega) only [Flock.ite_of, iteNeg] <;>
+  simp (disch := omega) only [Flock.ite_of, LeanPcs.WhirProver.Enc.ite_F] <;>
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- The prover's row `s` in a round's run at an empty lane field (`25` to `31`, or from `57`), as the block's. -/
@@ -189,7 +188,7 @@ theorem rows_perm_gap (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 128 ≤ s / 64) (hw2 : 
   rows_unfold
   rcases ho with ho | ho <;>
   rcases (show w / 64 - 2 + 1 < 24 ∨ 24 ≤ w / 64 - 2 + 1 by omega) with hj | hj <;>
-  simp (disch := omega) only [Flock.ite_of, iteNeg] <;>
+  simp (disch := omega) only [Flock.ite_of, LeanPcs.WhirProver.Enc.ite_F] <;>
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- The prover's row `s` past the rounds' runs (words from `1664`, empty), as the block's. -/
@@ -197,7 +196,7 @@ theorem rows_perm_empty (s : ℕ) (hs : s < 2 ^ 17) (hw1 : 1664 ≤ s / 64) :
     (rowA s).Perm ((KeccakFlock.row ⟨s, hs⟩).1.map Fin.val) ∧
       (rowB s).Perm ((KeccakFlock.row ⟨s, hs⟩).2.map Fin.val) := by
   rows_unfold
-  simp (disch := omega) only [Flock.ite_of, iteNeg]
+  simp (disch := omega) only [Flock.ite_of, LeanPcs.WhirProver.Enc.ite_F]
   refine ⟨?_, ?_⟩ <;> rows_close
 
 /-- **The prover's row `s`, left and right, as the block's.** -/

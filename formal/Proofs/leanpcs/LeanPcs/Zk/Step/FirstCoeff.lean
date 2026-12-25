@@ -18,11 +18,13 @@ layout.
 
 @[expose] public section
 
+open Spec.LeanPcs.Zk
+
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (prodRound)
+open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
+open Spec.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -86,7 +88,7 @@ end Shift
 /-! ## The strategy up to the opening's first challenge -/
 
 /-- The prover's first move on a table is to ask the batching challenge. -/
-theorem tableMoves_eq_query (levels : List LeanPcs.Level) (m logInvRate : Nat)
+theorem tableMoves_eq_query (levels : List Spec.LeanPcs.Level) (m logInvRate : Nat)
     (point oodPoint : List E) (table : Vector K (2 ^ m)) :
     ∃ k, tableMoves levels m logInvRate point oodPoint table = .query .sample k :=
   ⟨_, rfl⟩
@@ -95,15 +97,15 @@ theorem tableMoves_eq_query (levels : List LeanPcs.Level) (m logInvRate : Nat)
 
 /-- **The prover's first two moves on a table**: it asks the batching challenge `ε`, then sends
 the constant coefficient of the first round polynomial of level `0`. -/
-theorem tableMoves_eq_sample_send {m logInvRate : Nat} (first : LeanPcs.Level)
-    (rest : List LeanPcs.Level) (hfold : first.whir.fold = Spec.Whir.initialFold)
+theorem tableMoves_eq_sample_send {m logInvRate : Nat} (first : Spec.LeanPcs.Level)
+    (rest : List Spec.LeanPcs.Level) (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold)
     (point oodPoint : List E) (table : Vector K (2 ^ m)) :
-    ∃ k : E → Unit → Rpm.Free (Move Word) Move.Answer Unit,
+    ∃ k : E → Unit → Security.Rpm.Free (Move Word) Move.Answer Unit,
       tableMoves (first :: rest) m logInvRate point oodPoint table =
         .query .sample fun ε ↦
           .query (.send ((prodRound (level0Fold ε point oodPoint table [])).headD 0)) (k ε) := by
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
-  obtain rfl : fold = Spec.Whir.initialFold := hfold
+  obtain rfl : fold = Spec.Verifier.Whir.initialFold := hfold
   exact ⟨_, rfl⟩
 
 end LeanPcs.Zk

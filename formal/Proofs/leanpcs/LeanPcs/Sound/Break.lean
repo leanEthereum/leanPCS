@@ -14,7 +14,7 @@ together, the verifier accepts an opening whose claim does not hold of the words
 reads off the log's prefix at the commitment with probability at most
 `N · 2^-160 + N (N + 1) / 2^319 + N / 2^320`, `N = Q + verifierCallBound`.
 
-A break is one of three events (`pcsExtractor_of_static`'s hypotheses fail otherwise):
+A break is one of three events (`extract_of_static`'s hypotheses fail otherwise):
 
 * the engine's: the verifier accepts while the final log fails or is not good for the opening
   (`GoodLog`);
@@ -36,9 +36,10 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier LeanPcs.RpmVcv LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
+open Spec.LeanPcs LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Field
+open Spec.Verifier LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
 
 /-! ## The opening phase -/
 

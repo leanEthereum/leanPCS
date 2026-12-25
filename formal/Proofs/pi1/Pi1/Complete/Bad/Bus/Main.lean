@@ -28,8 +28,8 @@ The two statements on the edges the binding uses (`Bus.Keyed`'s `busBound_of`, w
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
-  LeanPcs.Protocol.KeccakHash
+open OracleComp OracleSpec LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Field LeanPcs.Protocol.KeccakHash
 open Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Complete.Glue
 
 /-! ## The calls of `C1`'s commitment -/
@@ -41,21 +41,21 @@ def logPerm (g : KeccakState → KeccakState) (x : KeccakState) : StateM (List K
 
 /-- **The calls of leanPCS's tree of `words` at `g`**: the inputs of its leaves' and nodes' hashes (`buildTreeM`), in
 the commitment (not those of its out-of-domain point, which follow the root). -/
-def treeCalls (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+def treeCalls (g : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     List KeccakState :=
   match ladder shape.n shape.logInvRate with
   | some (first :: _) =>
-    ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g)
-      (LeanPcs.Protocol.Verifier.levelHeight shape.n first.whir)
-      (LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate words.toArray)).run []).2
+    ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g)
+      (Spec.Verifier.levelHeight shape.n first.whir)
+      (Spec.Prover.stackWordFast shape.n shape.logInvRate words.toArray)).run []).2
   | _ => []
 
 /-- **A trace's `C1` commitment recorded in the edges, with a root**: every call of the commitment's tree at the
 edges' function is an edge's input, and the commitment's root has the given bytes. -/
 def TreeIn (E : PermutationEdges KeccakState) (T : Trace) (root : Bytes) : Prop :=
   (∀ c ∈ treeCalls (gOf E) (c1Shape T.shape) (c1Words T (qflockOf T)), ∃ y, forwardLookup E c = some y) ∧
-    ∃ c, Id.run (LeanPcs.Prover.commit (M := Id) (gOf E) (c1Shape T.shape) (c1Words T (qflockOf T))) = some c ∧
-      LeanPcs.digestBytes c.commitment.root = root
+    ∃ c, Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf E) (c1Shape T.shape) (c1Words T (qflockOf T))) = some c ∧
+      Spec.LeanPcs.digestBytes c.commitment.root = root
 
 /-- **A trace of well-shaped sizes**: a valid shape, six tables of their widths, `2^height` rows a column, the memory's
 four columns and the bytecode's final counts at their sizes (`Core.TraceFacts`' sizes). -/
@@ -144,8 +144,8 @@ theorem take_padBlock {data : Bytes} (h : data.length < rate) : (padBlock data).
 
 /-- The lanes of a one-block message's input: its padded block's, on the rate. -/
 theorem lane_blockOf (data : Bytes) (i : ℕ) (hi : i < 17) :
-    Keccak.lane (blockOf data) i = littleEndianLane (padBlock data) i := by
-  unfold blockOf Keccak.lane
+    F1600.lane (blockOf data) i = littleEndianLane (padBlock data) i := by
+  unfold blockOf F1600.lane
   generalize padBlock data = pb
   simp [hi, show i < 25 by omega]
 
@@ -157,16 +157,16 @@ theorem rateBytes_blockOf {data : Bytes} (h : data.length < rate) :
     simp only [List.length_modify, List.length_append, List.length_replicate]
     have hr : rate = 136 := rfl
     omega
-  have h1 : (List.range 17).map (Keccak.lane (blockOf data)) =
+  have h1 : (List.range 17).map (F1600.lane (blockOf data)) =
       List.ofFn fun i : Fin 17 ↦ littleEndianLane (padBlock data) i := by
     refine List.ext_getElem (by simp) fun i h1 _ ↦ ?_
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn]
     exact lane_blockOf data i (by simpa using h1)
   have h2 : Spec.rateBytes (blockOf data) =
-      LeanPcs.RpmVcv.lanesBytes ((List.range 17).map (Keccak.lane (blockOf data))) := by
-    unfold Spec.rateBytes LeanPcs.RpmVcv.lanesBytes
+      LeanPcs.Protocol.Rpm.lanesBytes ((List.range 17).map (F1600.lane (blockOf data))) := by
+    unfold Spec.rateBytes LeanPcs.Protocol.Rpm.lanesBytes
     rw [List.flatMap_map]
-  rw [h2, h1, LeanPcs.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen]
+  rw [h2, h1, LeanPcs.Protocol.Rpm.lanesBytes_ofFn_leLane _ _ hlen]
 
 /-- **The rate of a one-block message's input holds the message**: its first `n` bytes. -/
 theorem blockData_blockOf {data : Bytes} (h : data.length < rate) :
@@ -175,21 +175,21 @@ theorem blockData_blockOf {data : Bytes} (h : data.length < rate) :
 
 /-- **The bus message's root**: bytes `56 … 96` are `C1`'s root. -/
 theorem busRoot_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace}
-    (hr : trace.shape.tableRows.length = 6) (c1 : LeanPcs.Commitment) :
-    busRoot (busMsg seed trace c1) = LeanPcs.digestBytes c1.root := by
+    (hr : trace.shape.tableRows.length = 6) (c1 : Spec.LeanPcs.Commitment) :
+    busRoot (busMsg seed trace c1) = Spec.LeanPcs.digestBytes c1.root := by
   have hc : (seed ++ countsBytes trace.shape.tableRows).length = 56 := by
     rw [List.length_append, hs, length_countsBytes, hr]
   have e : busMsg seed trace c1 = (seed ++ countsBytes trace.shape.tableRows) ++
-      (LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue) := by simp [busMsg]
+      (Spec.LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue) := by simp [busMsg]
   rw [busRoot, e, List.drop_left' hc, List.take_left' (Pi1.Bytes.length_digestBytes _)]
 
 /-- **The bus message's row counts**: bytes `32 … 56`. -/
 theorem busCounts_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace}
-    (hr : trace.shape.tableRows.length = 6) (c1 : LeanPcs.Commitment) :
+    (hr : trace.shape.tableRows.length = 6) (c1 : Spec.LeanPcs.Commitment) :
     busCounts (busMsg seed trace c1) = countsBytes trace.shape.tableRows := by
   have hcl : (countsBytes trace.shape.tableRows).length = 24 := by rw [length_countsBytes, hr]
   have e : busMsg seed trace c1 = seed ++ (countsBytes trace.shape.tableRows ++
-      (LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue)) := by simp [busMsg]
+      (Spec.LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue)) := by simp [busMsg]
   rw [busCounts, e, List.drop_left' hs, List.take_left' hcl]
 
 /-- The first two of four challenges. -/

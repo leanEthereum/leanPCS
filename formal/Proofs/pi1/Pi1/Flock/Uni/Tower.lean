@@ -34,6 +34,7 @@ never evaluates `E` nor a loop; the folds are then read through invariants.
 namespace Pi1.Flock.Uni
 
 open KeccakVmProofs.UniStatement Pi1.Rounds KeccakVmProofs.UniStatement.Flock Pi1.Rounds.Flock Spec.Field Finset
+open LeanPcs.Field LeanPcs.Generator
 
 /-- leanVM's generator `x` of `K^×` (`Spec.Field.g`). -/
 local notation "gK" => Spec.Field.g
@@ -75,12 +76,12 @@ def leavesModel (nb ns : ℕ) (T : List E) (gg : E) : Array ℕ :=
     (Array.replicate nb 0)
 
 /-- The code's `towerLeaves` is `leavesModel` at its constants. -/
-theorem towerLeaves_eq : towerLeaves = leavesModel kBits towerStages towerTheta gen := by
+theorem towerLeaves_eq : towerLeaves = leavesModel kBits towerStages towerTheta KeccakVmProofs.UniStatement.gen := by
   unfold towerLeaves leavesModel leafMark leafParts leafSplit splitFirst splitSecond
   generalize kBits = nb
   generalize towerStages = ns
   generalize towerTheta = T
-  generalize gen = gg
+  generalize KeccakVmProofs.UniStatement.gen = gg
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', range_size_zero, Base.ite_pure_yield,
     List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure, ← List.range_eq_range']
 
@@ -470,7 +471,7 @@ theorem split_spec {j : ℕ} {θ c : E} (hθ : InF (j + 1) θ) (hθ' : θ + θ ^
       InF j ((c + c ^ 2 ^ 2 ^ j) * (θ + θ ^ 2 ^ 2 ^ j)⁻¹) ∧
       c = (c + θ * ((c + c ^ 2 ^ 2 ^ j) * (θ + θ ^ 2 ^ 2 ^ j)⁻¹)) +
         θ * ((c + c ^ 2 ^ 2 ^ j) * (θ + θ ^ 2 ^ 2 ^ j)⁻¹) := by
-  have h2 := Base.two_eq_zero_E
+  have h2 := LeanPcs.Field.two_eq_zero_E
   have hs : InF j ((c + c ^ 2 ^ 2 ^ j) * (θ + θ ^ 2 ^ 2 ^ j)⁻¹) := by
     unfold InF
     rw [mul_pow, inv_pow, frob_add, frob_add, frob_frob hc, frob_frob hθ, add_comm (c ^ 2 ^ 2 ^ j),
@@ -536,11 +537,11 @@ theorem theta_conj_ne (j : ℕ) (hj : j < 6) :
   intro h
   exact theta_K_not_fixed j hj (ofK_injective ((Pi1.Flock.add_eq_zero_iff_eq'.mp h).symm))
 
-theorem epow_gen_eq (i : ℕ) : epow gen i = ofK (gK ^ i) := by
+theorem epow_gen_eq (i : ℕ) : epow KeccakVmProofs.UniStatement.gen i = ofK (gK ^ i) := by
   rw [Pi1.Rounds.epow_eq_pow, gen_eq_ofK, ofK_pow]
 
 /-- `x^i ∈ F_6 = K`. -/
-theorem epow_gen_inF (i : ℕ) : InF 6 (epow gen i) := by
+theorem epow_gen_inF (i : ℕ) : InF 6 (epow KeccakVmProofs.UniStatement.gen i) := by
   rw [epow_gen_eq, InF, ← ofK_pow, show (2 : ℕ) ^ 2 ^ 6 = 2 ^ 64 by norm_num,
     Spec.Field.K.pow_two_pow_sixtyFour]
 
@@ -819,10 +820,10 @@ theorem basisAt_six (T : List E) (w : ℕ) : basisAt T 6 w = basisLow T 6 w := b
 theorem towerTarget_eq (s map : List E) :
     towerTarget s map = ∑ i ∈ range 64, ofK (gK ^ i) * phiT (fun n ↦ map.getD n 0) 6 (s.getD i 0) := by
   set f : ℕ → E := fun n ↦ map.getD n 0 with hf
-  set P : ℕ → Array E := fun i ↦ leafParts 6 towerTheta (epow gen i) with hP
-  have hPat : ∀ i, P i = partsAt towerTheta (epow gen i) 6 := fun i ↦ rfl
+  set P : ℕ → Array E := fun i ↦ leafParts 6 towerTheta (epow KeccakVmProofs.UniStatement.gen i) with hP
+  have hPat : ∀ i, P i = partsAt towerTheta (epow KeccakVmProofs.UniStatement.gen i) 6 := fun i ↦ rfl
   have hspec := fun i ↦
-    leafParts_spec towerTheta theta_inF theta_conj_ne (epow gen i) (epow_gen_inF i) 6 le_rfl
+    leafParts_spec towerTheta theta_inF theta_conj_ne (epow KeccakVmProofs.UniStatement.gen i) (epow_gen_inF i) 6 le_rfl
   have hPsize : ∀ i, (P i).size = 64 := fun i ↦ by rw [hPat]; exact (hspec i).1
   have hPbit : ∀ i, ∀ w < 64, (P i).getD w 0 = 0 ∨ (P i).getD w 0 = 1 := fun i w hw ↦
     (inF_zero_iff _).mp (by rw [hPat]; simpa using (hspec i).2.1 w (by simpa using hw))
@@ -851,7 +852,7 @@ theorem towerTarget_eq (s map : List E) :
     rcases hPbit i r hr with h0 | h1
     · rw [ite_eq_right (by rw [h0]; exact zero_ne_one), h0, zero_mul, phiT_zero]
     · rw [ite_eq_left h1, h1, one_mul]
-  have hx : ∀ i, epow gen i = ∑ r ∈ range 64, (P i).getD r 0 * basisLow towerTheta 6 r := by
+  have hx : ∀ i, epow KeccakVmProofs.UniStatement.gen i = ∑ r ∈ range 64, (P i).getD r 0 * basisLow towerTheta 6 r := by
     intro i
     have := (hspec i).2.2
     simp only [basisAt_six] at this
@@ -918,7 +919,5 @@ theorem tower_tx_target (s : Cube (3 + 3) → E) (f : Fin 6 → E) :
   simp only [sliceOf_ofFn, ofFn_challenges]
 
 end Pi1.Flock.Uni
-
-/-! ## Axiom guards -/
 
 end

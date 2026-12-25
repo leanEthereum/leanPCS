@@ -30,9 +30,9 @@ def element (c0 c1 c2 : UInt64) : E := ⟨K.ofLane c0, K.ofLane c1, K.ofLane c2�
 /-- Every check: its name and whether it passes. -/
 def checks : List (String × Bool) :=
   let shake := Data.shake.zipIdx.map fun ((d, h), i) ↦
-    (s!"shake {i}", LeanPcs.digestBytes (Id.run (LeanPcs.shake256_320With keccakPerm (unhex d))) == unhex h)
+    (s!"shake {i}", Spec.LeanPcs.digestBytes (Id.run (Spec.LeanPcs.shake256_320With keccakPerm (unhex d))) == unhex h)
   let ood := Data.ood.zipIdx.map fun ((n, root, z), i) ↦
-    (s!"ood {i}", (Id.run (LeanPcs.oodPointWith keccakPerm ⟨n, 0⟩ (LeanPcs.digestOfBytes (unhex root)))).map
+    (s!"ood {i}", (Id.run (Spec.LeanPcs.oodPointWith keccakPerm ⟨n, 0⟩ (Spec.LeanPcs.digestOfBytes (unhex root)))).map
       elementBytes == z.map unhex)
   let h40 := Data.h40.zipIdx.map fun ((tag, x, out), i) ↦
     (s!"h40 {i}", Frame.h40 (unhex tag) (unhex x) == unhex out)

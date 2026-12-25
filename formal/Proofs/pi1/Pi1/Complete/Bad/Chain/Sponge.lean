@@ -8,7 +8,8 @@ public import Pi1.Complete.Bad.Bind.Chain
 # Keccak-256's sponge as a chain of calls
 
 Keccak-256's state over the permutation is `LeanPcs.Common`'s sponge over the kit's states (`keccakStateWith_eq_kit`):
-each block is XORed into the rate (`Common.absorb`, the capacity kept) and the permutation called. As forward calls
+each block is XORed into the rate (`LeanPcs.Common.absorb`, the capacity kept) and the permutation called. As forward
+calls
 (`fwdF`, `kitF`) at a function `g`, absorbing blocks has the sponge's end as its value and the sponge's inputs as its
 forward inputs (`fwdLog`): **`absorbAll_kitF`** (`spongeEnd`, `spongeInputs`). These inputs are the chain
 `x_0 … x_n`: `x_0` absorbs the first block into the zero state, `x_(i+1)` the next block into `y_i = g x_i`, so `x_0`
@@ -21,11 +22,11 @@ has the zero state's capacity (`capZero_eq`) and `x_(i+1)` has `y_i`'s (`capOf_s
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
-/-- The kit's padding is `Common.padding320`. -/
+/-- The kit's padding is `LeanPcs.Common.padding320`. -/
 theorem pcsKit_pad : pcsKit.pad = Common.padding320 := rfl
 
 attribute [local irreducible] pcsKit

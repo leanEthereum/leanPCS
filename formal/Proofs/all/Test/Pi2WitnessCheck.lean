@@ -18,7 +18,7 @@ the deployed commitments) and `2` otherwise (a label, `--skip-sound` or `--point
 
 open Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Complete
 
-def runs : List (String × Spec.Recursion.Deployment × LeanPcs.Commitment) :=
+def runs : List (String × Spec.Recursion.Deployment × Spec.LeanPcs.Commitment) :=
   ((Pi2.Sound.deployedSetups .values).zip ["D8t at 128 signatures", "D8t at 8 signatures"] ++
     (Pi2.Sound.deployedSetups .block).zip ["S32 at 128 signatures", "S32 at 8 signatures"]).map fun ((d, s), l) ↦
     (l, d, s)
@@ -30,7 +30,7 @@ def xorshift (x : UInt64) : UInt64 :=
   x ^^^ (x <<< 17)
 
 /-- A pseudo-random commitment from a seed: five root words and three limbs, by xorshift. -/
-def pseudoSetup (seed : UInt64) : LeanPcs.Commitment :=
+def pseudoSetup (seed : UInt64) : Spec.LeanPcs.Commitment :=
   let w := ((List.range 8).foldl (fun (acc : List UInt64 × UInt64) _ ↦
     let x := xorshift acc.2; (acc.1 ++ [x], x)) ([], seed)).1
   ⟨Vector.ofFn fun (i : Fin 5) ↦ w.getD i.val 0,
@@ -38,7 +38,7 @@ def pseudoSetup (seed : UInt64) : LeanPcs.Commitment :=
 
 /-- **The other π1 setup commitments** `--points` evaluates `witnessCheck` at, for a deployment whose deployed one is
 `deployed`: degenerate roots and answers, the other shape's deployed commitment, and two pseudo-random ones. -/
-def otherSetups (deployed : LeanPcs.Commitment) : List (String × LeanPcs.Commitment) :=
+def otherSetups (deployed : Spec.LeanPcs.Commitment) : List (String × Spec.LeanPcs.Commitment) :=
   let ones : UInt64 := 0xffffffffffffffff
   let other := if deployed.root == Spec.Pi1.Data.setupReference.root then Spec.Pi1.Data.setupBench8
     else Spec.Pi1.Data.setupReference
@@ -60,7 +60,7 @@ def timed (label : String) (f : Unit → Bool) : IO (Task (Bool × String)) :=
       | .error _ => (false, s!"  {label}: failed")
 
 /-- One check of `witnessCheck d s` by its parts (soundness's left out with `skipSound`): its lines and its verdict. -/
-def runOne (skipSound : Bool) (label : String) (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) :
+def runOne (skipSound : Bool) (label : String) (d : Spec.Recursion.Deployment) (s : Spec.LeanPcs.Commitment) :
     IO (List String × Bool) := do
   let p := planAt d.fold d.pi1Shape Spec.Pi1.Data.programIv s
   let parts := (witnessParts d s).filter fun c ↦ !(skipSound && c.1 == "soundness's setupCheck")

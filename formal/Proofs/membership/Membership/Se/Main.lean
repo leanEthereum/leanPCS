@@ -16,6 +16,8 @@ again, which the extractor ignores (**`se_le_ideal`**).
 
 @[expose] public section
 
+open Security LeanPcs
+
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose
@@ -23,7 +25,7 @@ open Spec.Membership (Statement Proof)
 open Security.Membership (SeQuery SeAdversary SeState SeOutcome Simulable seModel seAnswer seExperiment
   BreaksSimExtractability BreaksKnowledgeSoundness)
 open Security.Frame (recorded)
-open Rpm.Free (AllLeaves AllQueries)
+open Security.Rpm.Free (AllLeaves AllQueries)
 
 /-! ## Paths -/
 
@@ -130,7 +132,7 @@ theorem ksAnswer_pub {q : Rpm.PermutationQuery} {t : RState × Rpm.Log × MemWor
         t.2.1 ++ [⟨.permutation q, r.1⟩], r.2))) <$> simulator.answer t.2.2 q := by
   have e : (rAnswer (.model (.permutation q))).run t.1 =
       (fun a ↦ (a, { t.1 with world := stepW t.1.world (toLanes q) (LeanPcs.state320Equiv a) })) <$>
-        (Rpm.Free.ask (Rpm.Query.permutation q) : Rpm.Comp LeanPcs.Semantics.KeccakState) := by
+        (Rpm.Free.ask (Rpm.Query.permutation q) : Rpm.Comp Spec.Keccak.KeccakState) := by
     show (if t.1.fromProofs q then _ else _) = _
     rw [ite_eq_right (by simp [h])]
   show (fun z ↦ (z.1.1.1, (z.1.1.2, z.1.2, z.2))) <$>
@@ -333,7 +335,7 @@ theorem recorded_setup :
   PcsUse.recorded_recorded _
 
 /-- **The setup's run in the simulator's world.** -/
-noncomputable abbrev setupRun : Rpm.Coins ((Option LeanPcs.Commitment × Rpm.Log) × MemWorld) :=
+noncomputable abbrev setupRun : Rpm.Coins ((Option Spec.LeanPcs.Commitment × Rpm.Log) × MemWorld) :=
   (Security.Membership.setup.interp simulator.handle).run MemWorld.start
 
 theorem se_setup :
@@ -347,7 +349,7 @@ theorem se_setup :
 /-- **Simulation-extractability's experiment after the setup**: the adversary, the calls recorded so far, the frame
 check. -/
 noncomputable def seRest (adversary : SeAdversary) :
-    (Option LeanPcs.Commitment × Rpm.Log) × MemWorld → Rpm.Coins (SeOutcome × SeState simulator)
+    (Option Spec.LeanPcs.Commitment × Rpm.Log) × MemWorld → Rpm.Coins (SeOutcome × SeState simulator)
   | ((none, L0), W) => pure (SeOutcome.mk default false false [], ⟨W, [], L0, false⟩)
   | ((some index, L0), W) =>
     ((adversary index).interp (seAnswer simulator)).run ⟨W, [], L0, false⟩ >>= fun p ↦
@@ -365,7 +367,7 @@ theorem seExperiment_eq (adversary : SeAdversary) :
 
 /-- **Knowledge soundness's experiment after the setup**, with the adversary `B`. -/
 noncomputable def ksRest (B : Security.Membership.Adversary) :
-    (Option LeanPcs.Commitment × Rpm.Log) × MemWorld → Rpm.Coins (Security.Membership.Outcome × MemWorld)
+    (Option Spec.LeanPcs.Commitment × Rpm.Log) × MemWorld → Rpm.Coins (Security.Membership.Outcome × MemWorld)
   | ((none, L0), W) => pure (⟨default, L0, false⟩, W)
   | ((some index, L0), W) =>
     ((recorded (B index)).interp simulator.handle).run W >>= fun p ↦
@@ -390,8 +392,8 @@ theorem idealExperiment_eq (B : Security.Membership.Adversary) :
 /-- **The reduction's run after the setup**, recorded and run in the simulator's world: the adversary answered by
 `ksAnswer`, from the reduction's copy rebuilt from the setup's log (when `full`), the setup's calls asked again in
 front of the record. -/
-theorem ks_after (adversary : SeAdversary) (full : Bool) (index : LeanPcs.Commitment)
-    (z : (Option LeanPcs.Commitment × Rpm.Log) × MemWorld)
+theorem ks_after (adversary : SeAdversary) (full : Bool) (index : Spec.LeanPcs.Commitment)
+    (z : (Option Spec.LeanPcs.Commitment × Rpm.Log) × MemWorld)
     (hz : (Security.Membership.setup.interp simulator.handle).run z.2 = pure z ∧
       z.2 = replayLog MemWorld.start z.1.2 ∧ FInv z.2) :
     ((recorded (reduction adversary full index)).interp simulator.handle).run z.2 =

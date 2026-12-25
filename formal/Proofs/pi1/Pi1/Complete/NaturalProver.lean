@@ -16,7 +16,7 @@ the staged prover (`proveAll_natural`: its run over `fs` and `pcs`, mapped by `�
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -42,14 +42,14 @@ macro "natw_step" : tactic => `(tactic| first
 
 /-- **The writer before `C2`'s commitment through a monad morphism.** -/
 theorem front_natural (fs : KeccakState → m KeccakState) (shape : Shape) (program : Spec.KeccakVm.Program)
-    (trace : Trace) (z : Array K) (c1 : LeanPcs.Commitment) :
+    (trace : Trace) (z : Array K) (c1 : Spec.LeanPcs.Commitment) :
     NatW (n := n) @φ (front fs shape program trace z c1) (front (fun x ↦ φ (fs x)) shape program trace z c1) := by
   unfold front
   repeat' natw_step
 
 /-- **The writer after `C2`'s commitment through a monad morphism.** -/
 theorem back_natural (fs : KeccakState → m KeccakState) (shape : Shape) (seed publicInput : Bytes) (trace : Trace)
-    (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) :
+    (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) :
     NatW (n := n) @φ (back fs shape seed publicInput trace c1w fw c2 alphas beta c2com)
       (back (fun x ↦ φ (fs x)) shape seed publicInput trace c1w fw c2 alphas beta c2com) := by
   unfold back
@@ -58,8 +58,8 @@ theorem back_natural (fs : KeccakState → m KeccakState) (shape : Shape) (seed 
     | exact natW_lift @φ hpure hbind (combinedOn_natural @φ hpure hbind fs _ _ _ _))
 
 /-- **An opening through a monad morphism.** -/
-theorem openingWith_natural (pcs : KeccakState → m KeccakState) {shape : LeanPcs.Shape}
-    (committed : LeanPcs.Prover.Committed shape) (point : List E) :
+theorem openingWith_natural (pcs : KeccakState → m KeccakState) {shape : Spec.LeanPcs.Shape}
+    (committed : Spec.LeanPcs.Prover.Committed shape) (point : List E) :
     φ (openingWith pcs committed point) = openingWith (fun x ↦ φ (pcs x)) committed point := by
   unfold openingWith
   rw [hbind, LeanPcs.Natural.prove_natural φ hpure hbind]
@@ -95,7 +95,7 @@ theorem natE_throw {ε α : Type} (e : ε) : NatE @φ (throw e : ExceptT ε m α
 theorem natE_lift {ε α : Type} {x : m α} {y : n α} (h : φ x = y) :
     NatE @φ (monadLift x : ExceptT ε m α) (monadLift y) := by
   unfold NatE
-  simp only [ExceptT.run_monadLift, monadLift_self, HashSig.OverPermutation.map_natural φ hpure hbind, h]
+  simp only [ExceptT.run_monadLift, monadLift_self, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind, h]
 
 theorem mapM_natural' {α β : Type} (f : α → m β) (g : α → n β) (h : ∀ a, φ (f a) = g a) :
     ∀ l : List α, φ (l.mapM f) = l.mapM g
@@ -130,7 +130,7 @@ theorem proveAll_natural {ε : Type} (fs pcs : KeccakState → m KeccakState) (e
     | split)
 
 /-- **π1's acceptance through a monad morphism.** -/
-theorem acceptsG_natural (π : KeccakState → m KeccakState) (deployment : Deployment) (setup : LeanPcs.Commitment)
+theorem acceptsG_natural (π : KeccakState → m KeccakState) (deployment : Deployment) (setup : Spec.LeanPcs.Commitment)
     (attempt : Attempt) :
     φ (acceptsG π deployment setup attempt) = acceptsG (fun x ↦ φ (π x)) deployment setup attempt := by
   unfold acceptsG

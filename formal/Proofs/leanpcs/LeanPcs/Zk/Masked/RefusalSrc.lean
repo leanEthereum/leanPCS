@@ -31,8 +31,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
 
@@ -250,7 +250,7 @@ theorem srcNodup_query {s : RomSim} {c : RomCache} {N : Nat} (hs : SrcNodup s)
       rcases hy : Common.inverseLookup s.edges (state320Equiv y) with _ | x
       · have e := simStep_inverse_new c hy
         rw [runS_permQuery,
-          show RpmVcv.mapQ state320Equiv (.inverse y) = .inverse (state320Equiv y) from rfl, e]
+          show Rpm.mapQ state320Equiv (.inverse y) = .inverse (state320Equiv y) from rfl, e]
         simp only [bind_pure_comp, Functor.map_map]
         refine ⟨?_, ?_⟩
         · refine (prEvent_mono _ _ _ fun a ha ↦ ?_).trans
@@ -265,7 +265,7 @@ theorem srcNodup_query {s : RomSim} {c : RomCache} {N : Nat} (hs : SrcNodup s)
           omega
       · refine hzero fun w hw ↦ ?_
         rw [runS_permQuery] at hw
-        simp only [RpmVcv.mapQ, simStep_inverse_hit c hy, support_map, support_pure,
+        simp only [Rpm.mapQ, simStep_inverse_hit c hy, support_map, support_pure,
           Set.mem_singleton_iff, Set.mem_image, exists_eq_left] at hw
         subst hw
         rfl

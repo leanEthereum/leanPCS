@@ -17,7 +17,7 @@ eq product at the slot's word of each row.
 
 namespace Pi1.Complete.Core.Batch.Weights
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset
+open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Finset
 
 /-- **The eq table a cache key names** (`weightTable`'s `rowTable`, fresh). -/
 def rowTab (claim : Combined E) (images : Array E) (p len twist : ℕ) : Array E :=

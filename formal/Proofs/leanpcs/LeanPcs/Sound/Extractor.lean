@@ -8,7 +8,7 @@ public import LeanPcs.Protocol.Compile.Rom.Extract
 /-!
 # leanPCS's commit-time extractor
 
-The straight-line extractor of `LeanPcs.Extraction` (`Security/LeanPcs.lean`) and the
+The straight-line extractor of `Security.LeanPcs.Extraction` (`Security/LeanPcs.lean`) and the
 events outside which it is correct given the static condition (`Static`, `LeanPcs.Sound.Cert`).
 
 ## The extractor
@@ -53,8 +53,8 @@ Outside these events and the engine's failure the extractor is correct given the
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Front (stackAt)
 
 /-! ## The extractor on a word and a partial point -/
@@ -76,9 +76,9 @@ theorem extractAt_eq_some {μ R A : ℕ} {W : Word} {p : List (Option E)} {v : E
     (h : survivors μ R A W p v = {q}) : extractAt μ R A W p v = some q.values := by
   unfold extractAt
   split
-  · rename_i hex
+  next hex =>
     rw [Set.singleton_eq_singleton_iff.mp (hex.choose_spec.symm.trans h)]
-  · rename_i hne
+  next hne =>
     exact absurd ⟨q, h⟩ hne
 
 /-- **The extractor along a sequence of partial points.** Along partial points `p 0, …, p T` from
@@ -267,12 +267,28 @@ theorem pointAt_getElem?_fresh {ℓ : Rom.Log 5} {n : ℕ} {root : Digest320} {b
     (pointAt ℓ n root)[b]? = some none :=
   partialPoint_getElem?_fresh hb (by simp [keccakOf, hfresh])
 
+end LeanPcs
+end
+
+namespace Spec.LeanPcs
+
+@[expose] public section
+
+open _root_.LeanPcs
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.EndToEnd.Front (stackAt)
+variable (rd : WordReading)
+
 /-- A valid shape has fewer than `256` variables. -/
 theorem Shape.Valid.n_lt {shape : Shape} (h : shape.Valid) : shape.n < 256 := by
   have := h.2.1
   simp only [maxVariables] at this
   omega
 
-end LeanPcs
+end
+end Spec.LeanPcs
+
+@[expose] public section
 
 end

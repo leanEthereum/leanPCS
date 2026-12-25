@@ -18,7 +18,7 @@ The terminal vectors check the Keccak-f block's structured and walked terminals.
 benchmark shapes must be the Rust's recorded graphs (`Data/Graph.lean`, `Data/Graph8.lean`), node for node.
 -/
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1
 
 namespace Pi1Differential
 
@@ -124,8 +124,8 @@ def checkVector (v : Lines) : List String := Id.run do
   let shape : Shape := ⟨shapeWords.getD 0 0, shapeWords.getD 1 0, shapeWords.drop 2⟩
   let programIv := hexBytes ((field v "PROGRAMIV").headD "")
   let setupWords := field v "SETUPROOTS"
-  let setup : LeanPcs.Commitment :=
-    ⟨LeanPcs.digestOfBytes (hexBytes (setupWords.headD "")), element (setupWords.getD 1 "")⟩
+  let setup : Spec.LeanPcs.Commitment :=
+    ⟨Spec.LeanPcs.digestOfBytes (hexBytes (setupWords.headD "")), element (setupWords.getD 1 "")⟩
   let iv := hexBytes ((field v "IV").headD "")
   let publicInput := hexBytes ((field v "PUBLIC").headD "")
   let stream := hexBytes ((field v "STREAM").getD 1 "")

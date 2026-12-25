@@ -15,7 +15,7 @@ leanPCS's prover (`openingWith`): the claims and the proofs, byte for byte.
 
 namespace Pi1Prover.BatchPhase
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Spec.Pi1.Prover
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1.Prover
 
 /-- Keccak-f[1600] in `Id`. -/
 def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)
@@ -90,9 +90,9 @@ def check (d : Dump) : IO Bool := do
   for (c, _) in out.combined do
     let words := stackOf c
     let layout := ((out.layouts.find? (·.1 == c)).map (·.2)).getD default
-    let shape : LeanPcs.Shape := ⟨layout.vars, Frame.logInvRate⟩
+    let shape : Spec.LeanPcs.Shape := ⟨layout.vars, Frame.logInvRate⟩
     let start ← IO.monoMsNow
-    let some committed := Id.run (LeanPcs.Prover.commit perm shape (Vector.ofFn fun i ↦ words.getD i.val 0)) | do
+    let some committed := Id.run (Spec.LeanPcs.Prover.commit perm shape (Vector.ofFn fun i ↦ words.getD i.val 0)) | do
       say s!"FAIL batch: {commitmentName c} not committed"
       return false
     let committedMs ← since start

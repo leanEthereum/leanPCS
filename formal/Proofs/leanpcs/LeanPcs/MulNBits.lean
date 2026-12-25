@@ -18,9 +18,9 @@ The definitions of `mulN` (`LeanPcs.MulN` proves it the product of `K`), and the
 `spreadN` and `packN` (`spreadN_bits`, `packN_bits`), each a ladder of shifts and masks halving the
 blocks (`SpreadInv`, `PackInv`). -/
 
-namespace Spec.Field
-
 @[expose] public section
+
+namespace LeanPcs.MulNBits
 
 /-- `2^64`. -/
 def w64 : ℕ := 18446744073709551616
@@ -273,6 +273,6 @@ theorem w64_eq : w64 = 2 ^ 64 := by norm_num [w64]
 
 theorem mod_w64_lt (x : ℕ) : x % w64 < 2 ^ 64 := w64_eq ▸ Nat.mod_lt _ (by norm_num [w64])
 
-end
+end LeanPcs.MulNBits
 
-end Spec.Field
+end

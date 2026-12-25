@@ -5,35 +5,18 @@ import Mathlib.Data.List.Basic
 public import Mathlib.Tactic.IntervalCases
 
 /-!
-# The computed committed word is the statement's (proofs)
+# Reading words and digests back from their bytes (proofs)
 
-* **Byte encodings.** `bytesWord_wordBytes_append`: `bytesWord` reads back the word of
-  `wordBytes w` whatever follows; `wordBytes_bytesWord`: on eight bytes it is a right inverse.
-  Hence `bytesDigest` inverts `digestBytes` (`bytesDigest_digestBytes_append`,
-  `digestBytes_bytesDigest`), `bytesWords` inverts `flatMap kBytes` (`bytesWords_flatMap_kBytes`,
-  `flatMap_kBytes_bytesWords`), and `splitNode` inverts the concatenation of two digests.
-  The proofs go through the base-256 digits of a natural number (`digits`).
-* **The answer table.** With `KeysCover answers keys` (`answers x = some d → x ∈ keys`),
-  `preimage (answerPairs answers keys) d len = some x` exactly when `x` is the unique byte string
-  of length `len` answered by `d` (`preimage_eq_some_iff`); so it does not depend on the keys
-  (`preimage_keys_congr`), and with `AnswersInj` the uniqueness is automatic.
-* **Top-down = bottom-up.** `descend h d v` follows position `v`'s bits from the top
-  (`subtreeLeaves_getD`: the computed leaves are its results). A climb splits at its last step
-  (`climb_append`), so by induction on the height: an accepted opening's leaf is what `descend`
-  finds (`descend_of_openOne`, with `AnswersInj` and the keys covering), and whatever `descend`
-  finds is the leaf of an accepted opening (`openOne_of_descend`, the siblings as the path).
-* **`committedWordC_eq`**: with `AnswersInj answers` and keys covering the support,
-  `committedWordC answers keys root height width = committedWord answers root height width`.
-  It replaces the classical choice.
-* `subtreeLeaves_congr`: the computed leaves depend on the pairs only through the lookup.
-
-`AnswersInj` (`LeanPcs.Protocol.Compile.Rom.Extract`) follows leanerVM's (`mumbai`, `935b9d40`).
+* `bytesWord_wordBytes_append`: `bytesWord` reads back the word of `wordBytes w`, whatever follows;
+  the proof goes through the base-256 digits of a natural number (`digits`).
+* `bytesLanes_flatMap_append`: `bytesLanes` reads back the words of `flatMap wordBytes`.
+* `bytesDigest_digestBytes_append`: `Tree.bytesDigest` reads back the digest of
+  `Merkle.digestBytes d`, whatever follows.
 -/
 
-namespace LeanPcs.Extraction.MerkleProofs
+namespace LeanPcs.Protocol.Extraction.MerkleProofs
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Compile
-open LeanPcs.Extraction
+open Spec.Field Spec.Keccak LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 public section
 
@@ -82,7 +65,7 @@ theorem bytesWord_wordBytes_append (w : UInt64) (rest : Bytes) :
     foldr_digits, Nat.mod_eq_of_lt (by simpa using w.toNat_lt)]
   exact UInt64.ofNat_toNat
 
-/-! ## Lanes, digests, words, nodes -/
+/-! ## Lanes and digests -/
 
 theorem length_flatMap_wordBytes (ws : List UInt64) :
     (ws.flatMap wordBytes).length = 8 * ws.length := by
@@ -123,21 +106,5 @@ theorem bytesDigest_digestBytes_append (d : Digest dw) (rest : Bytes) :
   rw [Vector.length_toList] at key
   rw [toList_bytesDigest, Merkle.digestBytes, key]
 
-/-! ## The answer table -/
-
-/-! ## Climbing -/
-
-/-! ## Top-down descent -/
-
-/-! ## Top-down = bottom-up -/
-
-/-! ## The committed word -/
-
-/-! ## The extractor's tree
-
-The extractor inverts the tree of four-word digests with its own definitions
-(`Extraction/Extractor.lean`), which the cost machine's program is compiled from. They are the
-tree's at any width (`Tree`), at four words. -/
-
 end
-end LeanPcs.Extraction.MerkleProofs
+end LeanPcs.Protocol.Extraction.MerkleProofs

@@ -24,8 +24,7 @@ public import Clean.Utils.Tactics.CircuitProofStart
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26`. The columns
 are `crates/leanvm_core/src/tables.rs:441-461` (`mod arith`, in that order), the flushes
 `tables.rs:488-500` (`Arith::flushes` with `is_xor`), the result coordinates `tables.rs:466-478`
-(`arith_result`, the lane-wise sum), all matching specification §7.1
-(`doc/leanvm/body/07-instruction-tables.tex:9-26`). There is no constraint: the bus balance is
+(`arith_result`, the lane-wise sum), all matching specification §7.1. There is no constraint: the bus balance is
 the assertion `[o_C] = [o_A] + [o_B]` (§5, "M3").
 
 **The row** `XorRow` is the column list: `pc, fp`; the operands `o_A, o_B, o_C`; the two read
@@ -94,8 +93,8 @@ the successor `main` returns is fixed by `xor_refines_iff` under `soundness`.
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
-open Lv42.Parameters Lv42.Semantics
+open Spec.Field LeanPcs.Field
+open Lv42.Parameters Lv42.Semantics LeanPcs.Field
 
 /-! ## The row -/
 

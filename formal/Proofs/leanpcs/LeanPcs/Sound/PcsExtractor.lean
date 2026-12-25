@@ -7,13 +7,14 @@ public import LeanPcs.Sound.Rpm.Commit
 /-!
 # leanPCS's extractor
 
-`pcsExtractor`, the straight-line extractor of `LeanPcs.Extraction`
+`pcsExtractor`, the straight-line extractor of `Security.LeanPcs.Extraction`
 (`Security/LeanPcs.lean`): the extractor on hash answers (`extractOn`,
 `LeanPcs.Sound.Extractor`) at the word under the root (`wordUnder`), on the hash evaluations of
 the commit log (`commitEvals`).
 
-* `pcsExtractor_of_static`: its correctness given the static condition (`extract_of_static`), on a
-  commit log whose hash evaluations are the hash answers of the oracles' log at the commitment.
+Its correctness given the static condition is `extract_of_static` (`LeanPcs.Sound.ExtractStatic`),
+on a commit log whose hash evaluations are the hash answers of the oracles' log at the commitment.
+
 * `commitExperiment_eq`, `prEvent_ood_commitExperiment_le`, `prEvent_rootHit_commitExperiment_le`:
   the experiment split at the commitment (`commitExperiment`) is `commitRun` at the opening phase
   followed by the verifier, and the probabilities of the extractor's events in it
@@ -24,15 +25,15 @@ the commit log (`commitEvals`).
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Verifier LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 /-- **leanPCS's extractor**: `extractOn` at the word under the root, on the hash evaluations of
 the commit log (`commitEvals`). -/
 noncomputable def pcsExtractor : CommitmentExtractor := fun shape commitment log ↦
-  extractOn wordUnder shape commitment (RpmVcv.lookupEval (commitEvals log))
+  extractOn wordUnder shape commitment (Rpm.lookupEval (commitEvals log))
 
 /-! ## The events in the experiment split at the commitment -/
 

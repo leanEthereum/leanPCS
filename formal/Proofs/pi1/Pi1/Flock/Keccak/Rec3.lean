@@ -25,7 +25,7 @@ on the expanded parse, each event of `Front.BadSq` a hit of `kBad3`).
 namespace Pi1.Flock.Keccak
 
 open Pi1.Rounds hiding rd
-open Spec.Field LeanPcs.Semantics Finset Polynomial Pi1.Flock Pi1.Flock.Uni
+open Spec.Field Spec.LeanIsa Finset Polynomial Pi1.Flock.Uni
 open LeanPcs.Protocol (Column)
 
 variable {κ : ℕ}

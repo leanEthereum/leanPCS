@@ -15,11 +15,13 @@ public import Membership.Zk.Compose.Multi.StepR
 
 @[expose] public section
 
+open Security
+
 -- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
 
 namespace Membership.Zk.Compose.Multi
 
-open LeanPcs Spec.Field LeanPcs.Semantics Spec.Membership
+open LeanPcs Spec.Field Spec.LeanIsa Spec.Membership
 open Security.Membership (MultiQuery MultiDistinguisher)
 
 /-! ## Calls -/
@@ -77,7 +79,7 @@ theorem realInterp_cost (hC : ProofCostR C) : ∀ (D : MultiDistinguisher) (Q r 
       simpa [MultiQuery.callCost, MultiQuery.proofCost] using realInterp_cost hC (k p) _ _ (hc.2 p) (hp.2 p)
     by_cases h : InScope statement witness
     · rw [ite_eq_left h]
-      exact PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (hC.deployed _ _ h) hk)
+      exact PcsUse.queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (hC.deployed _ _ h) hk)
         (le_of_eq (by rw [← split_mul h1]; omega))
     · rw [ite_eq_right h]
       exact PcsUse.queryCostAtMost_mono _ (hk none)

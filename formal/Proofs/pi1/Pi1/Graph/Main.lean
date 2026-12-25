@@ -17,7 +17,7 @@ related values (`claims_eq`), and the graph's checks are the verifier's zeros (`
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Bytes
+open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Pi1.Bytes LeanPcs.Field
 
 /-- The recorder's start (`record`'s). -/
 def start0 : Recorder := ⟨#[], {}, #[], #[], 0, 0, 0, #[]⟩
@@ -73,8 +73,8 @@ def claimCanon (root : Bytes) (ood : E) (point : List E) (value : E) : Bytes :=
 
 theorem claimOf_eq {root : Bytes} (h : root.length = 40) (ood : E) (point : List E) (value : E) :
     claimOf root ood point value = claimCanon root ood point value := by
-  have hf : LeanPcs.elementBytes = scalarBytes := funext elementBytes_eq_scalarBytes
-  unfold claimOf LeanPcs.claimBytes LeanPcs.Commitment.bytes claimCanon
+  have hf : Spec.LeanPcs.elementBytes = scalarBytes := funext elementBytes_eq_scalarBytes
+  unfold claimOf Spec.LeanPcs.claimBytes Spec.LeanPcs.Commitment.bytes claimCanon
   rw [Base.Evm.digestBytes_digestOfBytes h, hf]
   simp only [List.append_assoc]
   rfl
@@ -93,20 +93,22 @@ theorem forall₂_map_eq {α β γ : Type} {R : α → β → Prop} {f : α → 
   | [], [], _ => rfl
   | _ :: _, _ :: _, .cons h hs => by rw [List.map_cons, List.map_cons, hfg _ _ h, forall₂_map_eq hfg hs]
 
-theorem setup_root0 (setup : LeanPcs.Commitment) :
-    beBytes 32 (wordNat ((LeanPcs.digestBytes setup.root).take 32)) = (LeanPcs.digestBytes setup.root).take 32 := by
+theorem setup_root0 (setup : Spec.LeanPcs.Commitment) :
+    beBytes 32 (wordNat ((Spec.LeanPcs.digestBytes setup.root).take 32)) = (Spec.LeanPcs.digestBytes setup.root).take
+      32 := by
   have hf := length_digestBytes setup.root
   unfold wordNat
-  rw [beBytes_beNat _ 32 (by simp [hf]), show 32 - ((LeanPcs.digestBytes setup.root).take 32).length = 0 by simp [hf],
+  rw [beBytes_beNat _ 32
+    (by simp [hf]), show 32 - ((Spec.LeanPcs.digestBytes setup.root).take 32).length = 0 by simp [hf],
     List.replicate_zero, List.nil_append]
 
-theorem setup_root1 (setup : LeanPcs.Commitment) :
-    (beBytes 32 (wordNat ((LeanPcs.digestBytes setup.root).drop 32 ++ List.replicate 24 0))).take 8 =
-      (LeanPcs.digestBytes setup.root).drop 32 := by
+theorem setup_root1 (setup : Spec.LeanPcs.Commitment) :
+    (beBytes 32 (wordNat ((Spec.LeanPcs.digestBytes setup.root).drop 32 ++ List.replicate 24 0))).take 8 =
+      (Spec.LeanPcs.digestBytes setup.root).drop 32 := by
   have hf := length_digestBytes setup.root
   unfold wordNat
   rw [beBytes_beNat _ 32 (by simp [hf]),
-    show 32 - ((LeanPcs.digestBytes setup.root).drop 32 ++ List.replicate 24 (0 : UInt8)).length = 0 by simp [hf],
+    show 32 - ((Spec.LeanPcs.digestBytes setup.root).drop 32 ++ List.replicate 24 (0 : UInt8)).length = 0 by simp [hf],
     List.replicate_zero, List.nil_append, List.take_left' (by simp [hf])]
 
 theorem setup_ood (x : E) : (beBytes 32 (wordNat (scalarBytes x))).drop 8 = scalarBytes x := by
@@ -169,7 +171,7 @@ theorem words_claim {env : Env} {rF : Recorder} (hg : Good rF) {p : List Nat} {p
   rw [drop_nodeBytes, scal hg ha]
 
 /-- **The graph's claims are the verifier's**, at the end of a recorder's run related to the verifier's. -/
-theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : LeanPcs.Commitment)
+theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : Spec.LeanPcs.Commitment)
     {red : Reduced Nat} {red' : Reduced E} (h : Rel.R (valOf env rF) red red')
     (hroots : RootsRead (valOf env rF) red.roots) :
     (callWords setup rF.roots.toList red).map

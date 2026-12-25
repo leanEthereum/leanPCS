@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.ToArkLib.Whir.Fold
 
-  The fold of interleaved words by exact line agreement: outside few challenges, every tuple of
-  polynomials agreeing with the fold on a set is the fold of a pair agreeing with the halves on the
-  same set. Candidate for ArkLib.
+  Uniform exact line agreement for Reed-Solomon codes: monotone in the threshold, and ArkLib's
+  Johnson line count as an instance. Candidate for ArkLib.
 -/
 
 module
@@ -12,18 +11,14 @@ public import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.Joh
 public import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.LineToAffine
 
 /-!
-# Folding by exact line agreement
+# Uniform exact line agreement
 
-Annex B of leanVM's specification, `lem:fold-list`, in the per-agreement-set form the agreement-set
-extractor descends by. An interleaved word with lanes `ρ` and halves `f`, `g` folds at `s` to
-`(1 − s) f + s g`, lane by lane.
+ArkLib's `ReedSolomon.LineExactAgreementBound domain k A B`: every pair of words `f, g` has a set
+of at most `B` exceptional challenges outside which every polynomial of degree below `k` agreeing
+with the line `f + s (g − f)` on a set of at least `A` columns is the line of a pair agreeing with
+`(f, g)` on that set. It is what the fold of Annex B of leanVM's specification, `lem:fold-list`,
+consumes (`LeanPcs.Protocol.ToArkLib.Whir.FoldInterleaved`).
 
-* `exists_pair_of_lineExact`: if the Reed-Solomon code of degree below `k` has ArkLib's uniform
-  exact line agreement `ReedSolomon.LineExactAgreementBound domain k A B`, at most `|ρ| ⌊B⌋₊`
-  challenges `s` are exceptional, and for every other `s` every tuple `P` of degree below `k`
-  agreeing with the fold on a set `S` of at least `A` columns is `(1 − s) P₀ + s P₁` for a pair of
-  degree below `k` agreeing with `(f, g)` on all of `S`. The exceptional set is the union of the
-  lanes' (the row-union factor `|ρ|`); each lane's line is `f + s (g − f)`.
 * `lineExactAgreementBound_mono_threshold`: a larger threshold keeps the bound.
 * `lineExactAgreementBound_johnson`: ArkLib's Johnson count as uniform exact line agreement, at the
   threshold `⌈(√ρ₋ + η) n⌉₊` with `ρ₋ = D / n`.

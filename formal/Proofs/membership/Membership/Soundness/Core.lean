@@ -22,7 +22,7 @@ the relation on the extracted cells.
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics
+open Spec Spec.Membership Spec.Field Spec.LeanIsa
 open Membership.F1 (Params Cell Msg₁ Msg₂ Index State₁ State₂ State₃ State₄)
 open Membership.Claims (Holds)
 
@@ -77,7 +77,7 @@ theorem resolvedClaim_of_input {data input : Bytes} (h : Spec.Frame.piopInput da
 
 /-- **What `claimsOfInput` returning claims says**: the input's length and lengths, a well-formed statement, eleven
 scalars, the claims `claimsAt` of the challenges and values, `W`'s and `T`'s commitments from the roots' scalars. -/
-theorem claimsOfInput_spec {index : LeanPcs.Commitment} {input : Bytes} {chals : Chals} {cm : Commitments}
+theorem claimsOfInput_spec {index : Spec.LeanPcs.Commitment} {input : Bytes} {chals : Chals} {cm : Commitments}
     {cl : Claims} (h : claimsOfInput index input chals = some (cm, cl)) :
     input.length = inputLen ∧ input.take 2 = [32, 64] ∧ (parseInput input).1.wellFormed = true ∧
       ∃ w0 w1 wOod t0 t1 tOod x c sum nextU nextV wRoot tRoot,
@@ -85,7 +85,7 @@ theorem claimsOfInput_spec {index : LeanPcs.Commitment} {input : Bytes} {chals :
         claimsAt logRows (parseInput input).1.words chals.1 chals.2.1 chals.2.2.1 chals.2.2.2 x c sum nextU nextV =
           some cl ∧
         halvesRoot (w0, w1) = some wRoot ∧ halvesRoot (t0, t1) = some tRoot ∧
-        cm = ⟨⟨LeanPcs.digestOfBytes wRoot, wOod⟩, ⟨LeanPcs.digestOfBytes tRoot, tOod⟩⟩ := by
+        cm = ⟨⟨Spec.LeanPcs.digestOfBytes wRoot, wOod⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot, tOod⟩⟩ := by
   unfold claimsOfInput at h
   by_cases h1 : (input.length != inputLen || input.take 2 != [32, 64]) = true
   · simp only [h1, ↓reduceIte, reduceCtorEq] at h
@@ -113,7 +113,7 @@ theorem claimsOfInput_spec {index : LeanPcs.Commitment} {input : Bytes} {chals :
 
 /-- `W`'s commitment the extractor reads is the PIOP's. -/
 theorem witnessCommitment_eq {data input : Bytes} (hin : Spec.Frame.piopInput data = some input)
-    {index : LeanPcs.Commitment} {chals : Chals} {cm : Commitments} {cl : Claims}
+    {index : Spec.LeanPcs.Commitment} {chals : Chals} {cm : Commitments} {cl : Claims}
     (h : claimsOfInput index input chals = some (cm, cl)) : witnessCommitment data = some cm.witness := by
   obtain ⟨-, -, -, w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV, wRoot, tRoot, hs, -, hw, -, rfl⟩ :=
     claimsOfInput_spec h
@@ -248,7 +248,7 @@ theorem card_bad₃r (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E)
 
 /-! ## The argument -/
 
-variable (pcsExt : LeanPcs.CommitmentExtractor)
+variable (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
 /-- **Off the three events, the extractor finds a witness.** -/
 theorem extracts_of {o : TraceOutcome} (hacc : o.accepted = true) (hf : ¬ FrameMismatch o)

@@ -5,7 +5,8 @@ public import Membership.Zk.Compose.Coupling.T
 /-!
 # The couplings in the model, and the committed tables
 
-* `wMasksWith_liftCoins`, `tMasksWith_liftCoins`: with the model's coins (`Rpm.liftCoins` of fresh uniform words, as
+* `wMasksWith_liftCoins`, `tMasksWith_liftCoins`: with the model's coins (`Security.Rpm.liftCoins` of fresh uniform
+words, as
   `Security.Membership`'s honest prover draws them), the prover's mask draws are the coin computations of
   `wTable_sameLaw` and `tTable_sameLaw`, asked as coin queries.
 * `toWords_wTable`, `toWords_tTable`: the table the honest prover commits (`toWords` of `wTable` or `tTable`, as in
@@ -16,12 +17,14 @@ public import Membership.Zk.Compose.Coupling.T
 
 @[expose] public section
 
+open Security
+
 -- The layout is an instance of the statement, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open Spec.Field LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open Spec.Field LeanPcs Security.LeanPcs LeanPcs.Zk.Masked Spec.Membership
 
 /-! ## The model's coins -/
 

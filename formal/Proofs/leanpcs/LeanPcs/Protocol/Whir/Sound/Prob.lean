@@ -18,11 +18,11 @@ import Mathlib.Data.Fintype.BigOperators
 /-!
 # Expectations over a group of challenges
 
-`LeanPcs.Protocol.Compile.VerifierProgram.retExp g h₀ l p` is the expectation, over the challenges
+`Spec.Verifier.Compile.VerifierProgram.retExp g h₀ l p` is the expectation, over the challenges
 `p` draws
 before its first prover move, of `g` at the return. The joint bounds of `Spec.ofNoMove` are
 expectations of indicators. This module computes them for the move-free fragments of the WHIR
-verifier (`LeanPcs.Protocol.Verifier.verifyWhir`, transcribing `verify_whir`):
+verifier (`Spec.Verifier.verifyWhir`, transcribing `verify_whir`):
 
 * algebra: `retExp_bind` (sequencing is iterated expectation), `retExp_mono`, `retExp_le_add`,
   `retExp_const_mul`, `retExp_le_one`, and `retExp_commits` (a function of the commitments of the
@@ -36,7 +36,8 @@ verifier (`LeanPcs.Protocol.Verifier.verifyWhir`, transcribing `verify_whir`):
 
 namespace LeanPcs.Protocol.Whir.Sound
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram Finset
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+  Spec.Verifier.Compile.VerifierProgram Finset
 
 @[expose] public section
 
@@ -58,7 +59,7 @@ theorem retExp_shift (g : α → List Ev → ENNReal) :
     exact Finset.sum_congr rfl fun c _ ↦ retExp_shift g (k c) h₀ l _
   | .query i ps k, h₀, l, m => by
     simp only [retExp, List.append_assoc]
-    split <;> rename_i h
+    split
     · exact retExp_shift g _ h₀ l _
     · rfl
 

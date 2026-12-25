@@ -24,12 +24,14 @@ choice in scope has π2's claim (`claimOf_facts`).
 
 @[expose] public section
 
+open Security
+
 -- π1's recording and π2's layout are data the games only name: elaboration never unfolds them.
 attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
 open Pi2.Sound (quotientShape)
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
@@ -86,12 +88,12 @@ theorem noFail_forIn {α β : Type} (f : α → β → ChanM Rpm.Comp (ForInStep
     · exact noFail_pure b'
     · exact noFail_forIn f hf l b'
 
-theorem noFail_midWQ (wc : LeanPcs.Commitment) : NoFail (midWQ Rpm.queryPermutation wc) :=
+theorem noFail_midWQ (wc : Spec.LeanPcs.Commitment) : NoFail (midWQ Rpm.queryPermutation wc) :=
   noFail_bind (noFail_send _) fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦
     noFail_bind noFail_sampleWith fun _ ↦ noFail_pure _
 
 theorem noFail_tailQ (inst : Instance) (w : Array K) (claim reads : Bytes)
-    (alpha gamma : E) (qc : LeanPcs.Commitment) :
+    (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) :
     NoFail (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) := by
   unfold tailQ
   refine noFail_bind (noFail_send _) fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦ ?_
@@ -124,7 +126,7 @@ theorem pi2Shapes_valid {inst : Instance} (h : Pi2.Sound.Facts inst) :
     simp only [stackVars, minLogStack] <;> omega
 
 /-- **An honest commitment of a valid shape is made.** -/
-theorem always_honestCommitment {shape : LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
+theorem always_honestCommitment {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
     Always (Security.Frame.honestCommitment shape w) fun r ↦ r.1.isSome := by
   have h : Always (Prod.fst <$> Security.Frame.honestCommitment shape w) fun o ↦ o.isSome := by
     rw [Security.Frame.honestCommitment, PcsUse.fst_recorded]

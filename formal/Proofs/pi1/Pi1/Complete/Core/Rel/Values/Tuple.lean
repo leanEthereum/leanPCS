@@ -22,7 +22,8 @@ as `heapRelationsE` states them: the heap's (**`heapValue_rel`**) and the constr
 
 namespace Pi1.Complete.Core.Rel.Values
 
-open Spec.Field Finset Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Stack
+open Spec.Field Finset Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Stack LeanPcs.Field
+open LeanPcs.WhirProver.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
 
 /-! ## The equality table -/
 
@@ -112,7 +113,7 @@ theorem fold_low : ∀ (p : List E) (n : Nat) (c : Array E), c.size = 2 ^ (p.len
     have h1 : (2 * i + 1).testBit 0 = true := by simp [Nat.testBit_zero]
     have e0 : 2 * i + 2 * 2 ^ p.length * k = 2 * (i + 2 ^ p.length * k) := by ring
     have e1 : 2 * i + 1 + 2 * 2 ^ p.length * k = 2 * (i + 2 ^ p.length * k) + 1 := by ring
-    simp only [testBit_two_mul, testBit_two_mul_add_one, h0, h1, List.getD_cons_succ, List.getD_cons_zero,
+    simp only [testBit_two_mul_succ, testBit_two_mul_add_one_succ, h0, h1, List.getD_cons_succ, List.getD_cons_zero,
       Bool.false_eq_true, ↓reduceIte, e0, e1]
     ring
 

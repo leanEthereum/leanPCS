@@ -15,7 +15,7 @@ and the bounds (`MembershipErrors`), `W`'s requirement `WLayoutReq` holds (`w_la
 
 namespace Membership.Zk.W
 
-open LeanPcs Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk.Masked Spec.Membership LeanPcs.Field
 
 /-- `W`'s short run at the deployed size: `2^(r+3)`, `2^r ≥ 288 + 2` (leanPCS's first-level
 queries at `2^26` words). -/
@@ -59,7 +59,7 @@ theorem vget_congr {m : ℕ} (v : Vector K m) {a b : ℕ} (h : a = b) (ha : a < 
 /-- **`W`'s table is `wTable`**: the table of the data and the pruned masks, word by word, is
 `Spec.Membership.wTable` of the data and of the masks read at their own positions. -/
 theorem w_table (data : Vector K (2 ^ wDataVars)) (masks : Vector K (2 ^ (wDataVars + 2))) :
-    (LeanPcs.Zk.table data (pruneW masks)).toArray =
+    (Spec.LeanPcs.Zk.table data (pruneW masks)).toArray =
       wTable (wDataVars + 2) data.toArray (wMaskLow (wDataVars + 2) masks.toArray)
         (wMaskHigh (wDataVars + 2) masks.toArray) := by
   have hn : wDataVars = 24 := rfl
@@ -86,8 +86,8 @@ theorem w_table (data : Vector K (2 ^ wDataVars)) (masks : Vector K (2 ^ (wDataV
     have h19 : (2 : ℕ) ^ (inLane 26 - 1) = 524288 := rfl
     have hmin : min 4096 524288 = 4096 := rfl
     have hidx : lane * 1048576 + x = x + 1048576 * lane := by rw [Nat.add_comm, Nat.mul_comm]
-    simp only [Vector.getElem_toArray, LeanPcs.Zk.table, Vector.getElem_ofFn, pruneW, wTable,
-      Array.getElem_ofFn, LeanPcs.Zk.dataWord, wOn, partnerDense_contains, partnerShort_contains,
+    simp only [Vector.getElem_toArray, Spec.LeanPcs.Zk.table, Vector.getElem_ofFn, pruneW, wTable,
+      Array.getElem_ofFn, Spec.LeanPcs.Zk.dataWord, wOn, partnerDense_contains, partnerShort_contains,
       Fin.getElem_fin, hrun, hd]
     norm_num only [e1, e2, e3, e4, hn]
     have hlow : x < 524288 → masks[x + 1048576 * lane] = (wMaskLow 26 masks.toArray lane).getD x 0 :=
@@ -138,7 +138,7 @@ theorem w_table (data : Vector K (2 ^ wDataVars)) (masks : Vector K (2 ^ (wDataV
 
 /-- **`W`'s point is `embedPoint`**: `1` at the top cell coordinate, `0` at the first lane
 coordinate, after the first `19` coordinates of the data's point. -/
-theorem w_point (p : Vector E wDataVars) : (LeanPcs.Zk.point p).toList = embedPoint p.toList := by
+theorem w_point (p : Vector E wDataVars) : (Spec.LeanPcs.Zk.point p).toList = embedPoint p.toList := by
   have hl : p.toList.length = 24 := by rw [Vector.length_toList]; rfl
   have h5 : wDataVars - 5 = 19 := rfl
   have h4 : wDataVars - 4 = 20 := rfl
@@ -151,7 +151,7 @@ theorem w_point (p : Vector E wDataVars) : (LeanPcs.Zk.point p).toList = embedPo
     rfl
   · intro i h1 h2
     have h2' : i < 26 := by simpa [hl] using h2
-    simp only [LeanPcs.Zk.point, Vector.toList_ofFn, List.getElem_ofFn, h5, h4]
+    simp only [Spec.LeanPcs.Zk.point, Vector.toList_ofFn, List.getElem_ofFn, h5, h4]
     have hw : ∀ k, k < 24 → k < wDataVars := fun k hk ↦ by rw [show wDataVars = 24 from rfl]; exact hk
     rcases lt_or_ge i 19 with h19 | h19
     · have hiw := hw i (by omega)

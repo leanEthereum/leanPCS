@@ -22,8 +22,7 @@ public import Clean.Utils.Tactics.CircuitProofStart
 
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26`. The columns
 are `crates/leanvm_core/src/tables.rs:532-543` (`mod set`, in that order) and the flushes
-`tables.rs:553-566` (`SetTable::flushes`), matching specification §7.3
-(`doc/leanvm/body/07-instruction-tables.tex:52-64`). There is no constraint.
+`tables.rs:553-566` (`SetTable::flushes`), matching specification §7.3. There is no constraint.
 
 **The row** `SetRow` is the column list: `pc, fp`; the operand `o`; the immediate `k` as three
 limbs (`K_LO, K_HI, K_TOP`, the bytecode's spare slots); the memory count `r`; the bytecode

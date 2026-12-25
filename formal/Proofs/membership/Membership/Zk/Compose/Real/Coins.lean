@@ -8,7 +8,7 @@ public import Membership.Zk.Compose.Coupling.Deployed
 # The coins at a fixed permutation
 
 At a permutation fixed from the start, a coin computation of the model is its `ProbComp` (`atPerm_liftCoins`), so two
-with the same law (`Rpm.Coins.ZSameLaw`) have one distribution there and are coupled with equal outputs
+with the same law (`Security.Rpm.Coins.ZSameLaw`) have one distribution there and are coupled with equal outputs
 (`relTriple_liftCoins_of_sameLaw`). For `W`'s and `T`'s masks (`wTable_sameLaw_deployed`, `tTable_sameLaw`): the
 deployed prover's tables and the masked prover's tables read from a uniform table are coupled equal
 (`wTables_coupled`, `tTables_coupled`). Pieces of `ProverCoupling`.
@@ -16,9 +16,12 @@ deployed prover's tables and the masked prover's tables read from a uniform tabl
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Security.LeanPcs Spec.Keccak Spec.Field
+  Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 
 /-- **A coin computation at a fixed permutation is its `ProbComp`.** -/

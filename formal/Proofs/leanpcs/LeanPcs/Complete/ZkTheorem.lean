@@ -10,29 +10,30 @@ public import LeanPcs.Zk.RefusalFit
 # Completeness of leanPCS in the zero-knowledge layout
 
 `zkCompleteness_of_refusal`: if the honest prover's refusals have probability at most `ρ Q`
-(`ZkRefusalAtMost ρ`), the event of `LeanPcs.ZkCompleteness` has probability at most
+(`ZkRefusalAtMost ρ`), the event of `Security.LeanPcs.ZkCompleteness` has probability at most
 `ρ Q + zkGrindBound Q`. The statement's event is a refusal or a failed proof-of-work search
 (`prEvent_zkExperiment_le`); the second is bounded as in `completeness_holds`: the cut
 experiment, the transfer to the two random oracles, the proof-of-work potential.
 
-`zkCompleteness_holds : LeanPcs.ZkCompleteness`, from the bound on the refusals
+`zkCompleteness_holds : Security.LeanPcs.ZkCompleteness`, from the bound on the refusals
 (`LeanPcs.Zk.Masked.zkRefusal_le_zk`), which fits the statement's bound (`zk_bounds_le`).
 -/
 
 @[expose] public section
 
+open Security
+
 namespace LeanPcs.Complete
 
-open LeanPcs.WhirProver (grindTries)
+open Spec.Prover (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
-open LeanPcs.RpmVcv
+open Security.LeanPcs LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## The statement's event is a refusal or a failed grind -/
 
-/-- **The event of `LeanPcs.ZkCompleteness`**: the layout admitted and the point hiding the data,
+/-- **The event of `Security.LeanPcs.ZkCompleteness`**: the layout admitted and the point hiding the data,
 and yet no opening accepted with the data's value. -/
 def ZkEvent (o : ZkCompletenessOutcome) : Prop :=
   o.valid = true ∧ o.hides = true ∧ ¬ (o.accepted = true ∧ o.claimsData = true)
@@ -92,13 +93,13 @@ theorem zkRefusalBound_nonneg (Q : ℕ) : 0 ≤ zkRefusalBound Q := by
 /-- **The errors of the cut fit `zkGrindBound`.** -/
 theorem zk_errors_le (Q : Nat) :
     ((Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
-        missProb Spec.Whir.queryGrindingBits ^ grindTries +
+        missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries +
       rpmError (Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 77) ≤
     ENNReal.ofReal (zkGrindBound Q : ℝ) := by
-  have hb : Spec.Whir.queryGrindingBits = 17 := by decide
+  have hb : Spec.Verifier.Whir.queryGrindingBits = 17 := by decide
   have hf : grindTries = 2 ^ 17 * 4 * 64 := by decide
   have hz : zkAttempts = 2 := rfl
-  have hm : missProb Spec.Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
+  have hm : missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
     hb ▸ hf ▸ missProb_pow_four_le 17 64
   have hq : ((Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) ≤ Q + 2 ^ 62 := by
     exact_mod_cast (by rw [hz]; omega :
@@ -156,7 +157,7 @@ theorem zk_bounds_le (Q : ℕ) : zkRefusalBound Q + zkGrindBound Q ≤ zkComplet
 /-! ## The theorems -/
 
 /-- **Completeness in the zero-knowledge layout, from the refusals' bound**: if the honest
-prover's refusals have probability at most `ρ Q`, the event of `LeanPcs.ZkCompleteness` has
+prover's refusals have probability at most `ρ Q`, the event of `Security.LeanPcs.ZkCompleteness` has
 probability at most `ρ Q + zkGrindBound Q`. -/
 theorem zkCompleteness_of_refusal {ρ : ℕ → ℚ} (hρ : ∀ Q, 0 ≤ ρ Q) (href : ZkRefusalAtMost ρ)
     (adversary : ZkCompletenessAdversary) (Q : ℕ) (hQ : adversary.CallsAtMost Q) :
@@ -183,11 +184,11 @@ theorem zkCompleteness_of_refusal {ρ : ℕ → ℚ} (hρ : ∀ Q, 0 ≤ ρ Q) (
 
 /-- **Completeness in the zero-knowledge layout**, from a bound on the refusals that fits. -/
 theorem zkCompleteness_of_refusalBound (href : ZkRefusalAtMost zkRefusalBound) :
-    LeanPcs.ZkCompleteness := fun adversary Q hQ ↦
+    Security.LeanPcs.ZkCompleteness := fun adversary Q hQ ↦
   (zkCompleteness_of_refusal zkRefusalBound_nonneg href adversary Q hQ).trans (zk_bounds_le Q)
 
 /-- **Completeness of leanPCS in the zero-knowledge layout** in the random-permutation model. -/
-theorem zkCompleteness_holds : LeanPcs.ZkCompleteness :=
+theorem zkCompleteness_holds : Security.LeanPcs.ZkCompleteness :=
   zkCompleteness_of_refusalBound LeanPcs.Zk.Masked.zkRefusal_le_zk
 
 end LeanPcs.Complete

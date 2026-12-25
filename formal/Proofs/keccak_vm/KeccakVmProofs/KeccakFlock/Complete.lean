@@ -24,20 +24,20 @@ state `t`. `keccakFlockSpec` assembles `r1cs`, `cpos`, `inSlot`, `outSlot`, `Sou
 
 namespace KeccakFlock
 
-open Spec.Field
-open LeanPcs.Semantics LeanPcs.Protocol Lv42.Protocol CompPoly
+open Spec.Field Spec.Keccak LeanPcs.Field
+open Spec.LeanIsa LeanPcs.Protocol Lv42.Protocol CompPoly LeanPcs.Field
 open Base.Keccak
 open ProductCircuit (ofBool ofBool_and ofBool_injective)
 
 /-! ## The honest states -/
 
 /-- The state after the first `j` rounds of Keccak-f[1600]. -/
-def stateAfter (s : KeccakState) (j : ℕ) : KeccakState := (keccakRC.take j).foldl Keccak.round s
+def stateAfter (s : KeccakState) (j : ℕ) : KeccakState := (keccakRC.take j).foldl F1600.round s
 
 theorem stateAfter_zero (s : KeccakState) : stateAfter s 0 = s := rfl
 
 theorem stateAfter_succ (s : KeccakState) (j : ℕ) (hj : j < 24) :
-    stateAfter s (j + 1) = Keccak.round (stateAfter s j) (keccakRC.getD j 0) := by
+    stateAfter s (j + 1) = F1600.round (stateAfter s j) (keccakRC.getD j 0) := by
   have h1 : keccakRC[j]? = some (keccakRC.getD j 0) := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [keccakRC_length]; exact hj)]
     rfl
@@ -161,7 +161,7 @@ theorem honestBit_tWord (st : ℕ → KeccakState) {j l z : ℕ} (hj : j < 24) (
 round `j`. -/
 theorem round_parity {β : Pos → Bool} {st : ℕ → KeccakState} (hc : β cpos = true)
     (hβ : ∀ w < 2048, ∀ z < 64, β (pos w z) = honestBit st w z)
-    (hround : ∀ j < 24, st (j + 1) = Keccak.round (st j) (keccakRC.getD j 0))
+    (hround : ∀ j < 24, st (j + 1) = F1600.round (st j) (keccakRC.getD j 0))
     {j l z : ℕ} (hj : j < 24) (hl : l < 25) (hz : z < 64) :
     parity β (linForm j l z) = laneBits (st (j + 1)) l z := by
   have hS : ∀ l < 25, ∀ z < 64, β (pos (stWord j l) z) = laneBits (st j) l z := fun l hl z hz ↦ by
@@ -183,7 +183,7 @@ theorem round_parity {β : Pos → Bool} {st : ℕ → KeccakState} (hc : β cpo
 /-- **Every row holds on the honest bits.** -/
 theorem rows_honest {β : Pos → Bool} {st : ℕ → KeccakState}
     (hβ : ∀ w < 2048, ∀ z < 64, β (pos w z) = honestBit st w z)
-    (hround : ∀ j < 24, st (j + 1) = Keccak.round (st j) (keccakRC.getD j 0))
+    (hround : ∀ j < 24, st (j + 1) = F1600.round (st j) (keccakRC.getD j 0))
     {w z : ℕ} (hw : w < 2048) (hz : z < 64) :
     honestBit st w z = (parity β (rowW w z).1 && parity β (rowW w z).2) := by
   have hc : β cpos = true := by
@@ -253,7 +253,7 @@ theorem holds_gen {κ : ℕ} (states : Vector KeccakState (2 ^ κ)) :
     BlockR1CS.BatchHolds r1cs cpos (bitTable (genColumn states)) := by
   intro t
   set st := stOf (Vector.ofFn fun j ↦ stateAfter states[t] j) states[t]
-  have hround : ∀ j < 24, st (j + 1) = Keccak.round (st j) (keccakRC.getD j 0) := fun j hj ↦ by
+  have hround : ∀ j < 24, st (j + 1) = F1600.round (st j) (keccakRC.getD j 0) := fun j hj ↦ by
     simp only [st]
     rw [stOf_ofFn _ (by omega), stOf_ofFn _ (by omega), stateAfter_succ _ _ hj]
   have hβ : ∀ w < 2048, ∀ z < 64, blockBit (genColumn states) t (pos w z) = honestBit st w z :=

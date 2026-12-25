@@ -13,13 +13,12 @@ public import LeanPcs.Protocol.Compile.Prog
 /-!
 # Specifications of verifier programs
 
-A `Cert` (`LeanPcs.Protocol.Compile.VerifierProgram`) is stated on whole histories of a whole
-program. The
-verifier is a long `do`-block of sub-programs (sumcheck rounds, the bus, the WHIR levels),
-and its groups of challenges straddle sub-programs (the ring-switching challenges and the
-opening's batching challenge; the query positions and the level's `λ`). `Spec` is a
-specification of a sub-program, run after any history `h₀`, that composes through `bind` and
-gives a `Cert` for the whole program (`Spec.toCert`).
+A doom certificate (`CertG`, `LeanPcs.Protocol.Compile.Prog`) is stated on whole histories of a
+whole program. The verifier is a long `do`-block of sub-programs (sumcheck rounds, the bus, the
+WHIR levels), and its groups of challenges straddle sub-programs (the ring-switching challenges
+and the opening's batching challenge; the query positions and the level's `λ`). `Spec` is a
+specification of a sub-program, run after any history `h₀`, that composes through `bind` and gives
+a certificate for the whole program (`Spec.toCertG`).
 
 A specification `Spec p Pre Post εmax L T` carries
 
@@ -41,25 +40,23 @@ fail.
 Composition (`Spec.bind`): from `Spec p Pre Post εmax Lp Lf` and `Spec (f a) (Post a) Q εmax Lf T`
 for every `a`, `Spec (p.bind f) Pre Q εmax Lp T`: inside `p` the potential is `p`'s, at a return
 of `p` in doom it is `f`'s start (at most `Lf`, hence at most `p`'s by `retDoom`), and after it
-`f`'s. An earlier formulation charged the follower's lead through a return probability in
-`bound`; it double-counted returns outside doom and its `bind` rule was false (a checked
-counterexample is recorded in the branch's notes). The leaves: `ret`, `fail`, a read, a sample
+`f`'s. The leaves (`LeanPcs.Protocol.Compile.SpecRules.Leaves`): `ret`, `fail`, a read, a sample
 (with its bad-challenge count), a proof of work (whose boundary discounts the follower's lead), a
 commitment, an opening, and a joint bound for a sub-program with no prover move
 (`Spec.ofNoMove`), which is how the query positions of a WHIR level get their product bound.
 -/
 
-namespace LeanPcs.Protocol.Compile
+open Spec.Prover
 
-open _root_.Spec.Field
+namespace Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
+open LeanPcs.Protocol.Compile
+open _root_.Spec.Field
 variable {α β : Type}
 
 /-! ## Local runs -/
-
-namespace VerifierProgram
 
 /-- The node is a prover move: a read, a proof of work or a commitment. -/
 def IsMove : VerifierProgram α → Prop
@@ -83,7 +80,14 @@ inductive Reach (p : VerifierProgram α) (h₀ : List Ev) : List Ev → Prop whe
   | query {l i ps k rows} : Reach p h₀ l → p.after l = some (query i ps k) →
       answer (h₀ ++ l) i ps = some rows → Reach p h₀ (l ++ [Ev.query rows])
 
-end VerifierProgram
+end
+end Spec.Verifier.Compile.VerifierProgram
+
+namespace LeanPcs.Protocol.Compile
+@[expose] public section
+
+open _root_.Spec.Field
+variable {α β : Type}
 
 /-- A local history ends with a prover move. -/
 def EndsMove (l : List Ev) : Prop :=
@@ -96,7 +100,7 @@ def EndsMove (l : List Ev) : Prop :=
 /-! ## Specifications -/
 
 /-- A **specification** of the sub-program `p`: see the module docstring. -/
-structure Spec (p : VerifierProgram α) (Pre : List Ev → Prop) (Post : α → List Ev → Prop)
+structure Spec (p : Spec.Verifier.Compile.VerifierProgram α) (Pre : List Ev → Prop) (Post : α → List Ev → Prop)
     (εmax L T : ENNReal) where
   /-- Doom, on the local history after `h₀`. -/
   D : List Ev → List Ev → Prop

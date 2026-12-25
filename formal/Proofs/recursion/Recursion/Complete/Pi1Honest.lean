@@ -31,9 +31,11 @@ commitments and openings over the permutation. From π1's completeness (`Pi1.Com
 
 @[expose] public section
 
+open Security
+
 namespace Recursion.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover PcsUse Pi1.Complete
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover PcsUse Pi1.Complete LeanPcs.Field
 open PcsUse.Honest (AlwaysOk alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysOk_true CostE costE_bind
   costE_lift costE_pure costE_throw costE_mono costE_bind_always)
 
@@ -76,7 +78,7 @@ theorem liftI_cost {α : Type} (x : Id α) : (liftI x).QueryCostAtMost Rpm.permu
 
 /-- **The combined claims' order**, with Keccak-f[1600] as the Fiat–Shamir. -/
 theorem back_order_k (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
-    (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) (ch : KeccakChannel) :
+    (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) (ch : KeccakChannel) :
     Always ((back Frame.keccakPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch)
       fun r ↦ ∀ order point, r.1 = some (order, point) → order = [.c1, .c2, .setup] := by
   have e1 : (back Frame.keccakPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch =
@@ -95,12 +97,12 @@ theorem back_order_k (shape : Shape) (seed publicInput : Bytes) (trace : Trace) 
 
 /-- **`C2`'s shape** at a reference shape, with Keccak-f[1600] as the Fiat–Shamir. -/
 theorem front_c2Valid_k (shape : Shape) (hs : shape ∈ Security.Pi1.shapes) (program : Spec.KeccakVm.Program)
-    (publicInput : Bytes) (trace : Trace) (z : Array K) (c1 : LeanPcs.Commitment) (ch : KeccakChannel)
+    (publicInput : Bytes) (trace : Trace) (z : Array K) (c1 : Spec.LeanPcs.Commitment) (ch : KeccakChannel)
     (ht : TraceIn shape publicInput trace) :
     Always ((front Frame.keccakPermutation shape program trace z c1).run ch) fun r ↦ ∀ c2 alphas beta,
       r.1 = some (c2, alphas, beta) →
         (c2Shape shape c2).Valid ∧ LeanPcs.Zk.Masked.Calls.commitCost (c2Shape shape c2) ≤ 2 ^ 31 ∧
-          LeanPcs.Zk.Masked.Calls.openCost LeanPcs.WhirProver.grindTries (c2Shape shape c2) ≤ 2 ^ 31 := by
+          LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (c2Shape shape c2) ≤ 2 ^ 31 := by
   have e1 : (front Frame.keccakPermutation shape program trace z c1).run ch =
       liftI ((front keccakPerm shape program trace z c1).run ch) :=
     (front_natural (n := Rpm.Comp) (fun {_} x ↦ liftI x) liftI_pure liftI_bind keccakPerm shape program trace z c1
@@ -115,21 +117,21 @@ theorem front_c2Valid_k (shape : Shape) (hs : shape ∈ Security.Pi1.shapes) (pr
   exact always_runAt _ (front_c2Valid shape hs program publicInput trace z c1 ch ht)
 
 /-- The seed, with Keccak-f[1600], makes no call. -/
-theorem seedOf_k (shape : Shape) (programIv publicInput : Bytes) (f : LeanPcs.Commitment) :
+theorem seedOf_k (shape : Shape) (programIv publicInput : Bytes) (f : Spec.LeanPcs.Commitment) :
     seedOf Frame.keccakPermutation shape programIv publicInput f =
       liftI (seedOf keccakPerm shape programIv publicInput f) :=
   (seedOf_natural (n := Rpm.Comp) (fun {_} x ↦ liftI x) liftI_pure liftI_bind keccakPerm shape programIv publicInput
     f).symm
 
 theorem front_k (shape : Shape) (program : Spec.KeccakVm.Program) (trace : Trace) (z : Array K)
-    (c1 : LeanPcs.Commitment) (ch : KeccakChannel) :
+    (c1 : Spec.LeanPcs.Commitment) (ch : KeccakChannel) :
     (front Frame.keccakPermutation shape program trace z c1).run ch =
       liftI ((front keccakPerm shape program trace z c1).run ch) :=
   (front_natural (n := Rpm.Comp) (fun {_} x ↦ liftI x) liftI_pure liftI_bind keccakPerm shape program trace z c1
     ch).symm
 
 theorem back_k (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
-    (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) (ch : KeccakChannel) :
+    (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) (ch : KeccakChannel) :
     (back Frame.keccakPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch =
       liftI ((back keccakPerm shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch) :=
   (back_natural (n := Rpm.Comp) (fun {_} x ↦ liftI x) liftI_pure liftI_bind keccakPerm shape seed publicInput
@@ -172,21 +174,21 @@ theorem alwaysOk_proveAll_three (pcs : KeccakState → Rpm.Comp KeccakState) (sh
 /-- **An opening accepted at `g`**: its claim well-formed and accepted by leanPCS's verifier at `g`. -/
 def GoodAt (g : KeccakState → KeccakState) (o : Bytes × Bytes) : Prop :=
   Frame.wellFormed o.1 = true ∧
-    Id.run (LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate o.1 o.2) = true
+    Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate o.1 o.2) = true
 
 /-- `π` at `g`, in the model: no call. -/
 abbrev pcsAt (g : KeccakState → KeccakState) : KeccakState → Rpm.Comp KeccakState := fun x ↦ pure (g x)
 
 /-- **A commitment at `g`**, in the model, is the commitment at `g` in `Id`. -/
-theorem commitS_at (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
+theorem commitS_at (g : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) :
     AlwaysOk (commitS (pcsAt g) err shape w) fun c ↦
-      LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w = some c := by
-  have e : LeanPcs.Prover.commit (pcsAt g) shape w =
-      liftI (LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w) :=
+      Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w = some c := by
+  have e : Spec.LeanPcs.Prover.commit (pcsAt g) shape w =
+      liftI (Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w) :=
     (LeanPcs.Natural.commit_natural (n := Rpm.Comp) (fun {_} x ↦ liftI x) liftI_pure liftI_bind
       (fun x ↦ (pure (g x) : Id KeccakState)) shape w).symm
-  have hcm : Always (LeanPcs.Prover.commit (pcsAt g) shape w)
-      fun o ↦ o = LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w := by
+  have hcm : Always (Spec.LeanPcs.Prover.commit (pcsAt g) shape w)
+      fun o ↦ o = Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w := by
     rw [e]; exact rfl
   unfold commitS someOrS
   refine alwaysOk_bind (alwaysOk_lift _ hcm) fun o ho ↦ ?_
@@ -196,9 +198,9 @@ theorem commitS_at (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) (w 
   · exact alwaysOk_throw _ _
 
 /-- **An honest opening at `g`** of an honest commitment at `g`, at a valid shape of leanPCS's rate, is accepted. -/
-theorem openingWith_at (g : KeccakState → KeccakState) {shape : LeanPcs.Shape} (hv : shape.Valid)
-    (hr : shape.logInvRate = Frame.logInvRate) {w : Vector K (2 ^ shape.n)} {c : LeanPcs.Prover.Committed shape}
-    (hc : LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w = some c) (point : List E) :
+theorem openingWith_at (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
+    (hr : shape.logInvRate = Frame.logInvRate) {w : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Prover.Committed shape}
+    (hc : Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w = some c) (point : List E) :
     Always (openingWith (pcsAt g) c point) fun o ↦ ∀ a, o = some a → GoodAt g a := by
   have e : openingWith (pcsAt g) c point = liftI (openingWith (fun x ↦ (pure (g x) : Id KeccakState)) c point) :=
     (openingWith_natural (n := Rpm.Comp) (fun {_} x ↦ liftI x) liftI_pure liftI_bind
@@ -208,16 +210,16 @@ theorem openingWith_at (g : KeccakState → KeccakState) {shape : LeanPcs.Shape}
   intro a ha
   unfold openingWith at ha
   dsimp only at ha
-  rcases hp : LeanPcs.Prover.prove (M := Id) (fun x ↦ pure (g x)) c (pointVector point shape.n) with _ | prf
+  rcases hp : Spec.LeanPcs.Prover.prove (M := Id) (fun x ↦ pure (g x)) c (pointVector point shape.n) with _ | prf
   · rw [hp] at ha; cases ha
   · rw [hp] at ha
     cases ha
     refine ⟨PcsUse.Honest.wellFormed_claimBytes hv _ _, ?_⟩
     obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove (fun x ↦ pure (g x)) hv w hc _ hp
-    show Id.run (LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate
-      (LeanPcs.claimBytes shape c.commitment (c.claimAt (pointVector point shape.n))) prf) = true
+    show Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate
+      (Spec.LeanPcs.claimBytes shape c.commitment (c.claimAt (pointVector point shape.n))) prf) = true
     rw [← hr, PcsUse.verifyBytesWith_claimBytes (fun x ↦ (pure (g x) : Id KeccakState)) hv]
-    simp only [LeanPcs.verifyWith]
+    simp only [Spec.LeanPcs.verifyWith]
     rw [hf]
     rfl
 

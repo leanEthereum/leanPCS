@@ -38,9 +38,13 @@ Memory addresses and operands of later layers are `K` elements `gpow i = g ^ i`;
 address (`gpow_ne_zero`), and the fall-through successor of `pc` is `g * pc` (`gpow_succ`).
 -/
 
-namespace Spec.Field
-
 @[expose] public section
+
+open LeanPcs.PohligHellman
+
+namespace LeanPcs.Generator
+
+open Spec.Field
 
 /-! ## The order certificate -/
 
@@ -117,5 +121,6 @@ theorem gpow_injOn : Set.InjOn addressOfIndex (Set.Iio (2 ^ 64 - 1)) := by
 /-- The fall-through successor: `g ^ (i + 1) = g · g ^ i`. -/
 theorem gpow_succ (i : ℕ) : addressOfIndex (i + 1) = g * addressOfIndex i := pow_succ' g i
 
+end LeanPcs.Generator
+
 end
-end Spec.Field

@@ -112,8 +112,6 @@ theorem blockAB_eq (z : Array UInt64) : blockAB z = (abA z, abB z) := by
 
 /-! ## Sizes -/
 
-theorem words_eq' : words = 2048 := rfl
-
 theorem a1_size (z a : Array UInt64) (w : ℕ) : (a1 z a w).size = a.size := by
   unfold a1; split_ifs <;> simp
 
@@ -136,11 +134,11 @@ theorem roundB_size (z : Array UInt64) (b : Array UInt64) (j : ℕ) :
 
 theorem firstA_size (z : Array UInt64) :
     ((List.range (4 * quads)).foldl (a1 z) (Array.replicate words 0)).size = 2048 := by
-  rw [fold_size (a1 z) (fun a w ↦ a1_size z a w), Array.size_replicate, words_eq']
+  rw [fold_size (a1 z) (fun a w ↦ a1_size z a w), Array.size_replicate, Pi1.words_eq]
 
 theorem firstB_size (z : Array UInt64) :
     ((List.range (4 * quads)).foldl (b1 z) (Array.replicate words 0)).size = 2048 := by
-  rw [fold_size (b1 z) (fun b w ↦ b1_size z b w), Array.size_replicate, words_eq']
+  rw [fold_size (b1 z) (fun b w ↦ b1_size z b w), Array.size_replicate, Pi1.words_eq]
 
 /-- `abA z` has size `2048`. -/
 theorem abA_size (z : Array UInt64) : (abA z).size = 2048 := by
@@ -287,7 +285,7 @@ theorem first_hit (step : Array UInt64 → ℕ → Array UInt64) (hsize : ∀ a 
     (hv : ∀ a : Array UInt64, a.size = 2048 → (step a w)[w]? = some v) :
     ((List.range (4 * quads)).foldl step (Array.replicate words 0))[w]? = some v :=
   fold_hit step (fun i w ↦ i = w) w 2048 hsize (fun a i hi ↦ hother a i w hi) w v hv _ _
-      (by rw [Array.size_replicate, words_eq'])
+      (by rw [Array.size_replicate, Pi1.words_eq])
     (List.mem_range.mpr (by pi1_omega)) (fun _ _ h ↦ h)
 
 theorem rounds_keep (step : Array UInt64 → ℕ → Array UInt64)
@@ -334,7 +332,7 @@ theorem abA_zero (z : Array UInt64) {w : ℕ} (hw : w < 2048) (h1 : ¬ (w < 128 
   rw [rounds_keep _ (fun a i w hi ↦ roundA_other z a i w hi) w (Or.inr h2),
     fold_other (a1 z) (fun i w ↦ i = w ∧ (ConstRow w ∨ w / 4 < lanes)) w ?_ _ _
       (fun i hi hW ↦ h1 ⟨by have := List.mem_range.mp hi; rw [hW.1] at this; pi1_omega, hW.2⟩)]
-  · simp [hw, words_eq']
+  · simp [hw, Pi1.words_eq]
   · intro a i hi
     by_cases hiw : i = w
     · subst hiw
@@ -351,7 +349,7 @@ theorem abB_zero (z : Array UInt64) {w : ℕ} (hw : w < 2048) (h1 : ¬ (w < 128 
   rw [rounds_keep _ (fun b i w hi ↦ roundB_other z b i w hi) w (Or.inr h2),
     fold_other (b1 z) (fun i w ↦ i = w ∧ (ConstRow w ∨ w / 4 < lanes)) w ?_ _ _
       (fun i hi hW ↦ h1 ⟨by have := List.mem_range.mp hi; rw [hW.1] at this; pi1_omega, hW.2⟩)]
-  · simp [hw, words_eq']
+  · simp [hw, Pi1.words_eq]
   · intro b i hi
     by_cases hiw : i = w
     · subst hiw

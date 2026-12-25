@@ -15,7 +15,7 @@ public import Spec.Bytes
 
 namespace Membership.F0.PcsCircuit
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec.Field Spec.LeanIsa Spec.Verifier
 
 /-- The tree's depth. -/
 def depth : Nat := 32
@@ -43,7 +43,7 @@ def join (st : Joins) (slotAt cell : Nat) : Joins :=
 /-! ## The statement -/
 
 /-- `H`: Keccak-256 of a byte string, its `32` bytes. -/
-def H (data : List UInt8) : List UInt8 := KeccakHash.digestBytes (KeccakHash.keccak256 data)
+def H (data : List UInt8) : List UInt8 := Spec.Keccak.digestBytes (Spec.Keccak.keccak256 data)
 
 /-- What the prover knows: `x`, the `32` siblings (`32` bytes each), and the directions, bit `i` saying that the
 sibling is on the left at level `i`. -/

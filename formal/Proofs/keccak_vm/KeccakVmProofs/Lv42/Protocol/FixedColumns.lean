@@ -22,7 +22,7 @@ The index column both parties know, at leanVM revision
 `127510d14c98ade4e8a97646c44fa7f1ff5e752d`: `idxColumn κ` holds the address `g ^ i` at cell `i`.
 It is the geometric table of `LeanPcs.Protocol.ToCompPoly.BitProductTable` at the generator, so
 its extension is a product of one factor per coordinate, `∏_k (1 + ζ_k (1 + g^(2^k)))` in
-characteristic two (specification §6.5, `doc/leanvm/body/06-bus-interactions.tex:98-103`).
+characteristic two (leanVM's specification §6.5).
 -/
 
 namespace Lv42.Protocol

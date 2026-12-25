@@ -22,8 +22,8 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Sound.Rate
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
+open LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm LeanPcs
 
 /-- The challenges of a wide draw of `count`, read off a rate block. -/
 def chalsOf (count : ℕ) (a : RateAns) : List E := (List.range count).map (chalAtRate a)

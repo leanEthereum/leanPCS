@@ -25,7 +25,7 @@ point is the equality weight. Read by the executable weight table (`LeanPcs.Whir
 
 namespace LeanPcs.Protocol.EndToEnd.Front
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Ring LeanPcs.Protocol.KeccakGkr
+open Spec.Field Spec.Verifier LeanPcs.Protocol.Ring LeanPcs.Protocol.KeccakGkr LeanPcs.Field
 
 @[expose] public section
 

@@ -17,7 +17,7 @@ The parts of Flock's data the round-by-round argument reads.
 
 namespace Pi1.Rounds.Flock
 
-open Spec.Field LeanPcs.Semantics KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
+open Spec.Field Spec.LeanIsa KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
 
 /-- `End`. -/
 inductive End where
@@ -42,7 +42,7 @@ def intoSubfield (e : E) (j : ℕ) : E :=
 
 /-- **`Tower::theta`**: `θ_j = x^((2^64 − 1) / (2^(2^(j+1)) − 1))`, a generator of `F_(j+1)^*` (`x` is
 primitive in `K`); `θ_5 = x`. -/
-def towerTheta : List E := (List.range towerStages).map (intoSubfield gen)
+def towerTheta : List E := (List.range towerStages).map (intoSubfield KeccakVmProofs.UniStatement.gen)
 
 /-- **`Tower::leaves`**: for each leaf `w < 64` (its bit `j` set where level `j` took `θ_j`'s part), the slices
 it sums, as a mask over `i < 64`: `x^i` decomposed over the tower from `F_6 = K` down, each part
@@ -50,7 +50,7 @@ it sums, as a mask over `i < 64`: `x^i` decomposed over the tower from `F_6 = K`
 def towerLeaves : Array ℕ := Id.run do
   let mut leaves : Array ℕ := Array.replicate kBits 0
   for i in [0:kBits] do
-    let mut parts : Array E := #[epow gen i]
+    let mut parts : Array E := #[epow KeccakVmProofs.UniStatement.gen i]
     for jj in [0:towerStages] do
       let j := towerStages - 1 - jj
       let theta := towerTheta.getD j 0

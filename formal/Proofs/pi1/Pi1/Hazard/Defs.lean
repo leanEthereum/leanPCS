@@ -28,7 +28,7 @@ verifier merges them by value. The two differ only where a merge by value strict
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- **A column's variables** in its commitment's layout (`weightPart`'s). -/
 def colVars (layouts : List (Commitment × StackLayout)) (col : Column) : Nat :=
@@ -68,7 +68,7 @@ the identity monad, wherever `record`'s graph returns claims, the verifier accep
 is a merge hazard. -/
 def GraphOrHazard : Prop :=
   ∀ (π : KeccakState → Id KeccakState) (shape : Shape), shape ∈ Security.Pi1.shapes →
-    ∀ (setup : LeanPcs.Commitment) (iv publicInput stream : Bytes) (claims : List Bytes),
+    ∀ (setup : Spec.LeanPcs.Commitment) (iv publicInput stream : Bytes) (claims : List Bytes),
       Id.run ((record shape setup).runWith π iv publicInput stream) = some claims →
         (accepted (Id.run (reduceWith π shape iv publicInput stream))).map (Spec.Pi1.claims setup) = some claims ∨
           HazardRun π shape iv publicInput stream

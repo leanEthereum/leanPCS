@@ -22,9 +22,9 @@ So `prove` fails only at a proof-of-work search that finds no nonce below `grind
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier
-  LeanPcs.Protocol.Compile LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete
-  LeanPcs.Protocol.EndToEnd LeanPcs.WhirProver LeanPcs.WhirProver.Enc
+open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile
+  Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd
+  LeanPcs.WhirProver LeanPcs.WhirProver.Enc
 
 variable (π : KeccakState → Id KeccakState)
 
@@ -88,7 +88,7 @@ theorem verifyFoldsWith_prove {shape : Shape} (hs : shape.Valid) (words : Vector
   set ood : List E := oodPointWith (M := Id) π shape root with hood
   have hfollow := follows_verifyWhir hs hl words point.toList ood (by simp)
     (length_oodPointWith π shape root)
-  have hmoves := moves_verifyWhir (B := Spec.Whir.queryGrindingBits) le_rfl _ hq shape.n point.toList
+  have hmoves := moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl _ hq shape.n point.toList
     (multilinearEval (words.toList.map ofK) point.toList) ood
     (multilinearEval (words.toList.map ofK) ood)
   have hrows : RowsOK [(shape.n - laneBits + shape.logInvRate, 2 ^ laneBits, word0 shape words)]

@@ -11,7 +11,7 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # leanPCS's extraction
 
-`extraction_holds : LeanPcs.Extraction pcsExtractor` (`Security/LeanPcs.lean`), assembled:
+`extraction_holds : Security.LeanPcs.Extraction pcsExtractor` (`Security/LeanPcs.lean`), assembled:
 
 1. the statement is VCVio's (`extraction_iff_vcv`), for the extractor on the commit log's
    permutation queries (`pcsTranscriptExtractor`, `pcsExtractor_transcriptOfVcv`);
@@ -20,7 +20,7 @@ import VCVio.EvalDist.Monad.Basic
    at the cost `rpmError (Q + verifierCallBound)`);
 3. there a break is the engine's event, a root hit, an out-of-domain collision or a non-constant
    fit (`prEvent_break_le`); outside them the extractor returns words of which the claim holds
-   (`pcsExtractor_of_static`);
+   (`extract_of_static`);
 4. the bounds add up to the statement's (`linear_le`, `quadratic_le`).
 -/
 
@@ -31,8 +31,9 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open Spec.LeanPcs Security.LeanPcs LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Verifier
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom
 
 /-! ## The extractor on the permutation queries -/
@@ -43,7 +44,7 @@ noncomputable def pcsTranscriptExtractor : TranscriptExtractor :=
 
 /-- **The extractor on the statement's commit log, read in VCVio**, is the extractor on its
 permutation queries. -/
-theorem pcsExtractor_transcriptOfVcv (shape : Shape) (commitment : Commitment)
+theorem pcsExtractor_transcriptOfVcv (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
     (log : Common.OracleQueryLog) :
     pcsExtractor shape commitment (transcriptOfVcv log) =
       pcsTranscriptExtractor shape commitment (permutationQueriesVcv log) := by
@@ -103,7 +104,7 @@ theorem extraction_holds_vcv :
         add_le_add (linear_le (by omega)) (quadratic_le hV hcap)
   · exact (prEvent_le_one _).trans (one_le_extractionBoundVcv hcap)
 
-/-- **leanPCS's extraction** (`LeanPcs.Extraction`, `Security/LeanPcs.lean`), for the
+/-- **leanPCS's extraction** (`Security.LeanPcs.Extraction`, `Security/LeanPcs.lean`), for the
 commit-time extractor `pcsExtractor`. -/
 theorem extraction_holds : Extraction pcsExtractor := by
   rw [extraction_iff_vcv verifierReadsInVcv, show (fun shape commitment

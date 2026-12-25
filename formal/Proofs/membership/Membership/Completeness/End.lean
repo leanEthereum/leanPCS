@@ -2,6 +2,7 @@
 -- bounds of the PCS layer.
 module
 
+public import LeanPcs.Complete.Theorem
 public import Membership.Completeness.Experiment
 public import Membership.Completeness.Cells
 public import Membership.Completeness.Quotient
@@ -31,12 +32,14 @@ probability zero):
 
 @[expose] public section
 
+open Security
+
 namespace Membership.Completeness
 
 open PcsUse.Honest
 
 open OracleComp OracleSpec
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
 open Security.Membership (proofCalls)
 
 /-! ## The parts at a function -/
@@ -44,7 +47,7 @@ open Security.Membership (proofCalls)
 /-- **The setup at a function** is the commitment there. -/
 theorem evalAt_setupF (g : KeccakState → KeccakState) :
     evalAt g setupF =
-      pure ((Id.run (LeanPcs.Prover.commit (M := Id) g indexShape (indexWords ()))).map (·.commitment)) := by
+      pure ((Id.run (Spec.LeanPcs.Prover.commit (M := Id) g indexShape (indexWords ()))).map (·.commitment)) := by
   unfold setupF
   rw [evalAt, Rpm.Free.interp_map, ← evalAt,
     LeanPcs.Natural.commit_natural (evalAt g) (evalAt_morphism_pure g) (evalAt_bind g)]
@@ -53,7 +56,7 @@ theorem evalAt_setupF (g : KeccakState → KeccakState) :
   rfl
 
 /-- The honest part's value from the prover's. -/
-def tailOf (g : KeccakState → KeccakState) (index : LeanPcs.Commitment)
+def tailOf (g : KeccakState → KeccakState) (index : Spec.LeanPcs.Commitment)
     (choice : Security.Membership.CompletenessChoice) : Option Proof → TOut
   | none => ⟨choice, false, none, false⟩
   | some proof =>
@@ -61,7 +64,7 @@ def tailOf (g : KeccakState → KeccakState) (index : LeanPcs.Commitment)
     ⟨choice, true, r.1, r.2⟩
 
 /-- **The honest part at a function**: the prover there, then `tailOf`. -/
-theorem evalAt_honestF (g : KeccakState → KeccakState) (index : LeanPcs.Commitment)
+theorem evalAt_honestF (g : KeccakState → KeccakState) (index : Spec.LeanPcs.Commitment)
     (choice : Security.Membership.CompletenessChoice) :
     evalAt g (honestF index choice) =
       proveWith (fun x ↦ pure (g x)) (fun s c ↦ evalAt g (drawF s c)) choice.statement choice.witness >>=
@@ -90,13 +93,13 @@ theorem evalAt_honestF (g : KeccakState → KeccakState) (index : LeanPcs.Commit
 
 /-- The index's commitment at two spellings of its shape. -/
 theorem commit_shape_congr (g : KeccakState → KeccakState) {n n' : ℕ} (h : n = n') (A : Array K) (r : ℕ) :
-    (Id.run (LeanPcs.Prover.commit (M := Id) g ⟨n, r⟩ (toWords n A))).map (·.commitment) =
-      (Id.run (LeanPcs.Prover.commit (M := Id) g ⟨n', r⟩ (toWords n' A))).map (·.commitment) := by
+    (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨n, r⟩ (toWords n A))).map (·.commitment) =
+      (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨n', r⟩ (toWords n' A))).map (·.commitment) := by
   subst h; rfl
 
 /-- **The setup's commitment is the prover's index commitment.** -/
-theorem setup_index (g : KeccakState → KeccakState) {index : LeanPcs.Commitment}
-    (h : (Id.run (LeanPcs.Prover.commit (M := Id) g indexShape (indexWords ()))).map (·.commitment) = some index) :
+theorem setup_index (g : KeccakState → KeccakState) {index : Spec.LeanPcs.Commitment}
+    (h : (Id.run (Spec.LeanPcs.Prover.commit (M := Id) g indexShape (indexWords ()))).map (·.commitment) = some index) :
     ∃ ic, Id.run ((deployedIndex ()).commitWith (m := Id) g) = some ic ∧ ic.commitment = index := by
   have e := commit_shape_congr g (n := (deployedIndex ()).vars) (n' := indexShape.n)
     (by rw [deployedIndex_vars]; rfl) (deployedIndex ()).table Frame.logInvRate
@@ -177,9 +180,6 @@ theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
 
 /-! ## Completeness -/
 
-theorem completenessBound_nonneg (Q : ℕ) : 0 ≤ LeanPcs.completenessBound Q := by
-  unfold LeanPcs.completenessBound; positivity
-
 /-- **Membership v5d's completeness**, given the PCS layer's bound (`Needs`), the algebra's `ConsistentHonest` and the
 evaluated `wiringCheck`. -/
 theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) (h : Needs) :
@@ -201,7 +201,7 @@ theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) 
     exact h.bad adversary Q hQ hQs
   · refine (Pr_run_le_one _ _).trans ?_
     have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQs
-    have h3 := completenessBound_nonneg (Q + proofCalls)
+    have h3 := LeanPcs.Complete.completenessBound_nonneg (Q + proofCalls)
     have h4 : (1 : ℚ) ≤ ((Q : ℚ) + proofCalls) / 2 ^ 160 := by
       rw [le_div_iff₀ (by positivity)]
       have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)

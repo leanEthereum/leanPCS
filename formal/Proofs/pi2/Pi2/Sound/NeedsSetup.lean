@@ -31,9 +31,11 @@ its commitment from the calls of the setups and the adversary, but with probabil
 
 @[expose] public section
 
+open Security
+
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
+open Spec Spec.Field Spec.LeanIsa Spec.Pi2
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
 open PcsUse (Always CommitKnown)
@@ -170,44 +172,44 @@ theorem Pr_logBad_le {fold : Fold} {d : Spec.Recursion.Deployment} (program : Sp
 /-! ## The setups' log -/
 
 /-- π2's setup's shape at a deployment whose circuits have `2^(foldLogN fold)` positions. -/
-def setupShape0 (fold : Fold) : LeanPcs.Shape := ⟨foldLogN fold, Spec.Frame.logInvRate⟩
+def setupShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨foldLogN fold, Spec.Frame.logInvRate⟩
 
 theorem setupShape_eq {fold : Fold} {C : Circuit} (hN : C.logN = foldLogN fold) : C.setupShape = setupShape0 fold := by
   simp only [Circuit.setupShape, stackVars, hN, minLogStack, setupShape0]
   cases fold <;> rfl
 
 /-- π2's setup's words at π1's commitment, cast to the deployment's shape. -/
-noncomputable def setupWordsAt (d : Spec.Recursion.Deployment) {s0 : LeanPcs.Shape}
-    (hsh : ∀ pi1, (circuitAt d pi1).setupShape = s0) (b : Option LeanPcs.Commitment × Rpm.Log) :
+noncomputable def setupWordsAt (d : Spec.Recursion.Deployment) {s0 : Spec.LeanPcs.Shape}
+    (hsh : ∀ pi1, (circuitAt d pi1).setupShape = s0) (b : Option Spec.LeanPcs.Commitment × Rpm.Log) :
     Vector K (2 ^ s0.n) :=
   match b.1 with
   | some pi1 => hsh pi1 ▸ setupWords (circuitAt d pi1)
   | none => Vector.replicate _ 0
 
-theorem setupWordsAt_some (d : Spec.Recursion.Deployment) {s0 : LeanPcs.Shape}
-    (hsh : ∀ pi1, (circuitAt d pi1).setupShape = s0) (pi1 : LeanPcs.Commitment) (l : Rpm.Log) :
+theorem setupWordsAt_some (d : Spec.Recursion.Deployment) {s0 : Spec.LeanPcs.Shape}
+    (hsh : ∀ pi1, (circuitAt d pi1).setupShape = s0) (pi1 : Spec.LeanPcs.Commitment) (l : Rpm.Log) :
     setupWordsAt d hsh (some pi1, l) = hsh pi1 ▸ setupWords (circuitAt d pi1) := rfl
 
 /-- **The setups as `PcsUse.honestCommitGame`**: π1's honest commitment, then π2's setup's words. -/
-noncomputable def setupGame (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) {s0 : LeanPcs.Shape}
+noncomputable def setupGame (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) {s0 : Spec.LeanPcs.Shape}
     (hsh : ∀ pi1, (circuitAt d pi1).setupShape = s0) :
-    Rpm.Comp ((Option LeanPcs.Commitment × Rpm.Log) × Option LeanPcs.Commitment × Unit) :=
+    Rpm.Comp ((Option Spec.LeanPcs.Commitment × Rpm.Log) × Option Spec.LeanPcs.Commitment × Unit) :=
   PcsUse.honestCommitGame s0
     (Security.Frame.honestCommitment (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape))
     (setupWordsAt d hsh) fun _ _ ↦ pure ()
 
 /-- An honest commitment's words not extracted, at a shape equal to another. -/
-theorem Pr_commit_cast {s s0 : LeanPcs.Shape} (h : s = s0) (w : Vector K (2 ^ s.n)) (l : Rpm.Log)
+theorem Pr_commit_cast {s s0 : Spec.LeanPcs.Shape} (h : s = s0) (w : Vector K (2 ^ s.n)) (l : Rpm.Log)
     (E : PcsUse.Edges) :
-    Pr{let r ← PcsUse.runFrom (recorded (LeanPcs.Prover.commit Rpm.queryPermutation s w)) E}[
+    Pr{let r ← PcsUse.runFrom (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation s w)) E}[
         ∃ c, r.1.map (·.commitment) = some c ∧ LeanPcs.pcsExtractor s c (l ++ r.2) ≠ some w] ≤
-      Pr{let r ← PcsUse.runFrom (recorded (LeanPcs.Prover.commit Rpm.queryPermutation s0 (h ▸ w))) E}[
+      Pr{let r ← PcsUse.runFrom (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation s0 (h ▸ w))) E}[
         ∃ c, r.1.map (·.commitment) = some c ∧ LeanPcs.pcsExtractor s0 c (l ++ r.2) ≠ some (h ▸ w)] := by
   subst h
   exact le_rfl
 
 /-- **The setups' words not extracted from their log is the setups' game's `NotExtracted`.** -/
-theorem Pr_setupLog_le_game (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) {s0 : LeanPcs.Shape}
+theorem Pr_setupLog_le_game (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) {s0 : Spec.LeanPcs.Shape}
     (hsh : ∀ pi1, (circuitAt d pi1).setupShape = s0) :
     Rpm.Pr (Rpm.run (Security.Recursion.setup d program)) (fun s ↦ ∃ st, s = some st ∧
         LeanPcs.pcsExtractor (circuitAt d st.pi1).setupShape st.pi2 st.log ≠ some (setupWords (circuitAt d st.pi1))) ≤
@@ -273,14 +275,17 @@ theorem Pr_setupLogNotExtracted_le_setup (fold : Fold) (d : Spec.Recursion.Deplo
 set_option exponentiation.threshold 1024 in
 /-- **The setup's bound, as the events' sum.** -/
 theorem setupBound_ge (fold : Fold) (Q : ℕ) :
-    (LeanPcs.completenessBound (2 ^ 40 + 0) + LeanPcs.extractionBound (2 ^ 40 + (2 ^ 40 + (0 + 2 ^ 60))) +
+    (Security.LeanPcs.completenessBound (2 ^ 40 + 0) + Security.LeanPcs.extractionBound (2 ^ 40 + (2 ^ 40 + (0 + 2 ^
+      60))) +
         ((setupShape0 fold).n : ℚ) / 2 ^ 192) +
       ((((2 ^ 41 + Q : ℕ) : ℚ) * ((2 * (2 ^ 41 + Q) : ℕ) : ℚ) / 2 ^ 512 + ((2 ^ 41 + Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
         (((2 ^ 41 + Q : ℕ) : ℚ) * ((3 * (2 ^ 41 + Q) : ℕ) : ℚ) / 2 ^ 320 + ((2 ^ 41 + Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) ≤
       setupBound Q := by
-  have hc : LeanPcs.completenessBound (2 ^ 40 + 0) + LeanPcs.extractionBound (2 ^ 40 + (2 ^ 40 + (0 + 2 ^ 60))) +
+  have hc : Security.LeanPcs.completenessBound (2 ^ 40 + 0) + Security.LeanPcs.extractionBound (2 ^ 40 + (2 ^ 40 + (0 +
+    2 ^ 60))) +
       ((setupShape0 fold).n : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 99 := by
-    cases fold <;> norm_num [LeanPcs.completenessBound, LeanPcs.extractionBound, setupShape0, foldLogN]
+    cases fold <;> norm_num [Security.LeanPcs.completenessBound, Security.LeanPcs.extractionBound, setupShape0,
+      foldLogN]
   have hq : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
   set B : ℚ := ((2 ^ 41 + Q : ℕ) : ℚ) with hB
   have hB0 : 0 ≤ B := Nat.cast_nonneg _

@@ -11,6 +11,8 @@ lists of `zkAttempts` tables, so a bijection of these lists keeps their law, as 
 
 @[expose] public section
 
+open Security.Rpm
+
 namespace Rpm
 
 variable {α β γ : Type}
@@ -85,6 +87,16 @@ end Basic
 
 /-! ## Laws of coin computations -/
 
+end Rpm
+end
+
+namespace Security.Rpm
+
+@[expose] public section
+
+open _root_.Rpm
+variable {α β γ : Type}
+
 open Classical in
 /-- **A coin computation is uniform on `S`**: `S` is finite and nonempty, and the computation
 returns each element of `S` with probability `1 / |S|` and nothing else. -/
@@ -99,18 +111,26 @@ open Classical in
 def Coins.ZConstOn (c : Coins α) (S : Set α) (q : Rat) : Prop :=
   ∀ a, Pr c (· = a) = if a ∈ S then q else 0
 
+end
+end Security.Rpm
+
+@[expose] public section
+namespace Rpm
+
+variable {α β γ : Type}
+
 open Classical in
 /-- A computation with a constant probability on a finite nonempty `S` and none outside is
 uniform on `S`: the probabilities add up to `1`. -/
-theorem Coins.ZUniformOn.of_constOn {c : Coins α} {S : Set α} {q : Rat} (hS : S.Finite)
+theorem Coins.ZUniformOn.of_constOn {c : Security.Rpm.Coins α} {S : Set α} {q : Rat} (hS : S.Finite)
     (hne : S.Nonempty) (h : c.ZConstOn S q) : c.ZUniformOn S := by
   refine ⟨hS, hne, fun a ↦ ?_⟩
   have h1 := Pr_trueZ c
   rw [Pr_eq_sumZ c hS.toFinset (fun a ha ↦ by
     have : a ∉ S := by simpa using ha
     simp [h a, this])] at h1
-  replace h1 : ∑ x ∈ hS.toFinset, Pr c (· = x) = 1 := by simpa using h1
-  have hsum : ∑ x ∈ hS.toFinset, Pr c (· = x) = hS.toFinset.card * q := by
+  replace h1 : ∑ x ∈ hS.toFinset, Security.Rpm.Pr c (· = x) = 1 := by simpa using h1
+  have hsum : ∑ x ∈ hS.toFinset, Security.Rpm.Pr c (· = x) = hS.toFinset.card * q := by
     rw [Finset.sum_congr rfl (g := fun _ ↦ q) fun x hx ↦ by
       have : x ∈ S := by simpa using hx
       simp [h x, this]]
@@ -127,10 +147,10 @@ theorem Coins.ZUniformOn.of_constOn {c : Coins α} {S : Set α} {q : Rat} (hS : 
 
 open Classical in
 /-- Two computations uniform on the same set have the same law. -/
-theorem Coins.ZSameLaw.of_uniformOn {c d : Coins α} {S : Set α} (hc : c.ZUniformOn S)
+theorem Coins.ZSameLaw.of_uniformOn {c d : Security.Rpm.Coins α} {S : Set α} (hc : c.ZUniformOn S)
     (hd : d.ZUniformOn S) : c.ZSameLaw d := by
   intro p
-  have key : ∀ e : Coins α, e.ZUniformOn S → Pr e p =
+  have key : ∀ e : Security.Rpm.Coins α, e.ZUniformOn S → Security.Rpm.Pr e p =
       ∑ a ∈ hc.1.toFinset, if p a then (if a ∈ S then 1 / (S.ncard : Rat) else 0) else 0 := by
     intro e he
     rw [Pr_eq_sumZ e hc.1.toFinset (fun a ha ↦ by
@@ -140,42 +160,45 @@ theorem Coins.ZSameLaw.of_uniformOn {c d : Coins α} {S : Set α} (hc : c.ZUnifo
   rw [key c hc, key d hd]
 
 /-- A returned value is uniform on its singleton. -/
-theorem zUniformOn_pure (a : α) : Coins.ZUniformOn (Free.pure a : Coins α) {a} := by
+theorem zUniformOn_pure (a : α) : Security.Rpm.Coins.ZUniformOn (Security.Rpm.Free.pure a : Security.Rpm.Coins α) {a} :=
+    by
   classical
   refine ⟨Set.finite_singleton a, Set.singleton_nonempty a, fun b ↦ ?_⟩
-  simp [Pr_pure, eq_comm]
+  simp [Security.Rpm.Pr_pure, eq_comm]
 
 /-- A coin of `n` is uniform on every answer. -/
-theorem zUniformOn_coin (n : Nat) : (coin n).ZUniformOn Set.univ := by
+theorem zUniformOn_coin (n : Nat) : (Security.Rpm.coin n).ZUniformOn Set.univ := by
   classical
   refine ⟨Set.finite_univ, Set.univ_nonempty, fun b ↦ ?_⟩
   have hc : (Set.univ : Set (Fin (n + 1))).ncard = n + 1 := by
     rw [Set.ncard_univ, Nat.card_eq_fintype_card, Fintype.card_fin]
-  simp only [coin, Free.ask, Pr_query, Pr_pure, List.sum_ofFn, Set.mem_univ, hc]
+  simp only [Security.Rpm.coin, Security.Rpm.Free.ask, Security.Rpm.Pr_query, Security.Rpm.Pr_pure, List.sum_ofFn,
+    Set.mem_univ, hc]
   rw [Finset.sum_eq_single b (fun i _ hi ↦ by simp [hi]) (fun hb ↦ absurd (Finset.mem_univ b) hb)]
   simp [one_div]
 
 /-- The probability that two independent computations return a given pair is the product. -/
-theorem Pr_prod_pointZ (c : Coins α) (d : Coins β) (a₀ : α) (b₀ : β) :
-    Pr (do let a ← c; let b ← d; pure (a, b) : Coins (α × β)) (· = (a₀, b₀)) =
-      Pr c (· = a₀) * Pr d (· = b₀) := by
+theorem Pr_prod_pointZ (c : Security.Rpm.Coins α) (d : Security.Rpm.Coins β) (a₀ : α) (b₀ : β) :
+    Security.Rpm.Pr (do let a ← c; let b ← d; pure (a, b) : Security.Rpm.Coins (α × β)) (· = (a₀, b₀)) =
+      Security.Rpm.Pr c (· = a₀) * Security.Rpm.Pr d (· = b₀) := by
   classical
   induction c with
   | pure a =>
-    show Pr ((Prod.mk a) <$> d) _ = _
-    rw [Pr_mapZ, Pr_pure]
+    show Security.Rpm.Pr ((Prod.mk a) <$> d) _ = _
+    rw [Pr_mapZ, Security.Rpm.Pr_pure]
     by_cases h : a = a₀
     · subst h; simp
     · have : ∀ b, ¬ (a, b) = (a₀, b₀) := fun b hb ↦ h (congrArg Prod.fst hb)
       simp [h, this, Pr_falseZ]
   | query n k ih =>
-    rw [Pr_bind_query, Pr_query]
+    rw [Pr_bind_query, Security.Rpm.Pr_query]
     simp only [ih, List.sum_ofFn, Finset.sum_mul, Finset.sum_div, div_mul_eq_mul_div]
 
 /-- **Independent samples**: two computations uniform on `S` and `T`, in order, give a pair
 uniform on `S ×ˢ T`. -/
-theorem zUniformOn_prod {c : Coins α} {d : Coins β} {S : Set α} {T : Set β} (hc : c.ZUniformOn S)
-    (hd : d.ZUniformOn T) : (do let a ← c; let b ← d; pure (a, b) : Coins (α × β)).ZUniformOn
+theorem zUniformOn_prod {c : Security.Rpm.Coins α} {d : Security.Rpm.Coins β} {S : Set α} {T : Set β} (hc : c.ZUniformOn
+    S)
+    (hd : d.ZUniformOn T) : (do let a ← c; let b ← d; pure (a, b) : Security.Rpm.Coins (α × β)).ZUniformOn
       (S ×ˢ T) := by
   classical
   refine Coins.ZUniformOn.of_constOn (q := 1 / S.ncard * (1 / T.ncard)) (hc.1.prod hd.1)
@@ -185,7 +208,7 @@ theorem zUniformOn_prod {c : Coins α} {d : Coins β} {S : Set α} {T : Set β} 
   by_cases ha : a ∈ S <;> by_cases hb : b ∈ T <;> simp [ha, hb]
 
 /-- **An injective map** of a uniform computation is uniform on the image. -/
-theorem zUniformOn_map {c : Coins α} {S : Set α} (hc : c.ZUniformOn S) {f : α → β}
+theorem zUniformOn_map {c : Security.Rpm.Coins α} {S : Set α} (hc : c.ZUniformOn S) {f : α → β}
     (hf : Set.InjOn f S) : (f <$> c).ZUniformOn (f '' S) := by
   classical
   refine Coins.ZUniformOn.of_constOn (q := 1 / S.ncard) (hc.1.image f) (hc.2.1.image f) ?_
@@ -207,26 +230,27 @@ theorem zUniformOn_map {c : Coins α} {S : Set α} (hc : c.ZUniformOn S) {f : α
     simp [this]
 
 /-- An injective map of `S` into itself keeps a uniform computation uniform on `S`. -/
-theorem zUniformOn_map_self {c : Coins α} {S : Set α} (hc : c.ZUniformOn S) {f : α → α}
+theorem zUniformOn_map_self {c : Security.Rpm.Coins α} {S : Set α} (hc : c.ZUniformOn S) {f : α → α}
     (hmaps : Set.MapsTo f S S) (hf : Set.InjOn f S) : (f <$> c).ZUniformOn S := by
   have himg : f '' S = S := Set.eq_of_subset_of_ncard_le (Set.image_subset_iff.mpr hmaps)
     (by rw [hf.ncard_image]) hc.1
   simpa [himg] using zUniformOn_map hc hf
 
 /-- **Sampling then consing**: a uniform head and a uniform tail give a uniform list. -/
-theorem zUniformOn_cons {c : Coins α} {cs : Coins (List α)} {S : Set α} {SS : Set (List α)}
+theorem zUniformOn_cons {c : Security.Rpm.Coins α} {cs : Security.Rpm.Coins (List α)} {S : Set α} {SS : Set (List α)}
     (hc : c.ZUniformOn S) (hcs : cs.ZUniformOn SS) :
-    (do let a ← c; let as ← cs; pure (a :: as) : Coins (List α)).ZUniformOn
+    (do let a ← c; let as ← cs; pure (a :: as) : Security.Rpm.Coins (List α)).ZUniformOn
       {r | ∃ a ∈ S, ∃ as ∈ SS, r = a :: as} := by
   have h := zUniformOn_map (zUniformOn_prod hc hcs) (f := fun p : α × List α ↦ p.1 :: p.2)
     (fun p _ q _ hpq ↦ Prod.ext (List.cons.inj hpq).1 (List.cons.inj hpq).2)
   have e : (fun p : α × List α ↦ p.1 :: p.2) <$> (do let a ← c; let b ← cs; pure (a, b) :
-      Coins (α × List α)) = (do let a ← c; let as ← cs; pure (a :: as) : Coins (List α)) := by
-    show Free.bind (Free.bind c fun a ↦ Free.bind cs fun b ↦ Free.pure (a, b))
-      (fun p ↦ Free.pure (p.1 :: p.2)) = _
-    rw [Free.bind_bind_eq]
-    refine congrArg (Free.bind c) (funext fun a ↦ ?_)
-    rw [Free.bind_bind_eq]
+      Security.Rpm.Coins (α × List α)) = (do let a ← c; let as ← cs; pure (a :: as) : Security.Rpm.Coins (List α)) := by
+    show Security.Rpm.Free.bind (Security.Rpm.Free.bind c fun a ↦ Security.Rpm.Free.bind cs fun b ↦
+      Security.Rpm.Free.pure (a, b))
+      (fun p ↦ Security.Rpm.Free.pure (p.1 :: p.2)) = _
+    rw [Security.Rpm.Free.bind_bind_eq]
+    refine congrArg (Security.Rpm.Free.bind c) (funext fun a ↦ ?_)
+    rw [Security.Rpm.Free.bind_bind_eq]
     rfl
   rw [e] at h
   convert h using 1
@@ -235,7 +259,7 @@ theorem zUniformOn_cons {c : Coins α} {cs : Coins (List α)} {S : Set α} {SS :
 
 /-- **`mapM` of independent uniform computations**: the list is uniform on the lists whose
 entries are in the respective sets. -/
-theorem zUniformOn_mapM {ι : Type} (g : ι → Coins α) (S : ι → Set α) (l : List ι)
+theorem zUniformOn_mapM {ι : Type} (g : ι → Security.Rpm.Coins α) (S : ι → Set α) (l : List ι)
     (h : ∀ x ∈ l, (g x).ZUniformOn (S x)) :
     (l.mapM g).ZUniformOn {r | List.Forall₂ (fun a x ↦ a ∈ S x) r l} := by
   induction l with
@@ -255,14 +279,14 @@ end Rpm
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp
 
 /-! ## The masks are uniform -/
 
-theorem forall₂_replicate {A : Type} {S : Set A} (c : Rpm.Coins A) :
-    ∀ (n : Nat) (r : List A), List.Forall₂ (fun a (_ : Rpm.Coins A) ↦ a ∈ S) r (List.replicate n c) ↔
+theorem forall₂_replicate {A : Type} {S : Set A} (c : Security.Rpm.Coins A) :
+    ∀ (n : Nat) (r : List A), List.Forall₂ (fun a (_ : Security.Rpm.Coins A) ↦ a ∈ S) r (List.replicate n c) ↔
       r.length = n ∧ ∀ x ∈ r, x ∈ S
   | 0, r => by cases r <;> simp
   | n + 1, r => by
@@ -274,12 +298,12 @@ theorem forall₂_replicate {A : Type} {S : Set A} (c : Rpm.Coins A) :
       grind
 
 /-- `n` independent draws are uniform on the lists of `n` entries of `S`. -/
-theorem draws_zUniformOn {A : Type} {c : Rpm.Coins A} {S : Set A} (h : c.ZUniformOn S) (n : Nat) :
+theorem draws_zUniformOn {A : Type} {c : Security.Rpm.Coins A} {S : Set A} (h : c.ZUniformOn S) (n : Nat) :
     (draws n c).ZUniformOn {l | l.length = n ∧ ∀ x ∈ l, x ∈ S} := by
-  have := Rpm.zUniformOn_mapM (α := A) (ι := Rpm.Coins A) id (fun _ ↦ S) (List.replicate n c)
+  have := Rpm.zUniformOn_mapM (α := A) (ι := Security.Rpm.Coins A) id (fun _ ↦ S) (List.replicate n c)
     (fun x hx ↦ by rw [List.eq_of_mem_replicate hx]; exact h)
   have hs : {l : List A | l.length = n ∧ ∀ x ∈ l, x ∈ S} = {r | List.Forall₂
-      (fun a (_ : Rpm.Coins A) ↦ a ∈ S) r (List.replicate n c)} :=
+      (fun a (_ : Security.Rpm.Coins A) ↦ a ∈ S) r (List.replicate n c)} :=
     Set.ext fun r ↦ (forall₂_replicate c n r).symm
   rw [hs]
   exact this
@@ -328,11 +352,11 @@ noncomputable def masksLaw (m : Nat) : ProbComp (List (Vector K (2 ^ m))) :=
 theorem length_of_mem_support_masksLaw {m : Nat} {masks : List (Vector K (2 ^ m))}
     (h : masks ∈ support (masksLaw m)) : masks.length = zkAttempts := by
   by_contra hne
-  have h0 : Rpm.Pr (draws zkAttempts (uniformTable m)) (· = masks) = 0 := by
+  have h0 : Security.Rpm.Pr (draws zkAttempts (uniformTable m)) (· = masks) = 0 := by
     classical
     rw [(draws_zkAttempts_zUniformOn m).2.2 masks]
     simp [hne]
-  have := Rpm.prEvent_toProbComp (draws zkAttempts (uniformTable m)) (· = masks)
+  have := Security.Rpm.prEvent_toProbComp (draws zkAttempts (uniformTable m)) (· = masks)
   rw [h0] at this
   simp only [Rat.cast_zero, ENNReal.ofReal_zero] at this
   exact ((OracleComp.prEvent_eq_zero_iff _ _).mp this) masks h rfl
@@ -344,9 +368,9 @@ theorem masksLaw_map_evalDistEq {m : Nat} (f : List (Vector K (2 ^ m)) → List 
   have hU := draws_zkAttempts_zUniformOn m
   have hmap := Rpm.zUniformOn_map_self hU hf.mapsTo hf.injOn
   have hsame := Rpm.Coins.ZSameLaw.of_uniformOn hmap hU
-  rw [masksLaw, ← Rpm.Coins.toProbComp_map]
+  rw [masksLaw, ← Security.Rpm.Coins.toProbComp_map]
   refine evalDistEq_of_forall_prEvent_eq_output fun x ↦ ?_
-  rw [Rpm.prEvent_toProbComp, Rpm.prEvent_toProbComp, hsame]
+  rw [Security.Rpm.prEvent_toProbComp, Security.Rpm.prEvent_toProbComp, hsame]
 
 /-- **Replacing one table of the masks by a bijective image keeps their law.** -/
 theorem masksLaw_modify_evalDistEq {m : Nat} (i : Nat) {g : Vector K (2 ^ m) → Vector K (2 ^ m)}

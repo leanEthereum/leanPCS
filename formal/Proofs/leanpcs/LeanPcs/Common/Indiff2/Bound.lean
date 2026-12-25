@@ -44,12 +44,9 @@ a *duplex discipline* (`DuplexOK`): each call `F x` is at a state absorbing a no
 sponge path, where the simulator must answer with `H`.
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- The cost of a two-oracle query: a hash query costs its padded length in blocks, a
 permutation query and a direct call cost one, a coin nothing. -/
@@ -87,7 +84,7 @@ def DuplexOK (NF : (Dg × E) → Prop) {α : Type} :
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -108,7 +105,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 section Setting
 
@@ -491,7 +488,7 @@ theorem ideal1_evalDistEq_ideal1F {α : Type} (D : OracleComp (dSpec2 Msg Dg (Sp
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -515,7 +512,7 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace LeanPcs.Common
 
 /-- **Augmenting** a stateful implementation with a book updated from each step's state and
 answer. -/
@@ -741,7 +738,7 @@ theorem ideal1F_le_shadow (NF : (Dg × E) → Prop) [DecidablePred NF] {α : Typ
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -764,7 +761,7 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 section Setting
 
@@ -1030,6 +1027,95 @@ theorem b0_of_disagree {NF : (Dg × E) → Prop}
     · exact b0_of_cross hbase h1 hcap
     · exact key r hr hrx hrnf
 
+/-- Booking a new forward answer `a` keeps the history and flag facts. -/
+theorem SInv.cons_dF {NF : (Dg × E) → Prop} {s s' : FState Msg Dg E C}
+    {b : Book (SpState Dg E C)} (hs : SInv iv NF (s, b)) {a : SpState Dg E C}
+    (hst : SStruct iv NF s' (a :: b.dF) b.dI) : SInv iv NF (s', { b with dF := a :: b.dF }) := by
+  refine ⟨hst, fun y hy' ↦ List.mem_cons_of_mem _ (hs.hist y hy'), fun hf ↦ ?_⟩
+  rcases hs.flag hf with h1 | h1
+  · exact Or.inl (b0_mono (List.sublist_cons_self _ _) (List.Sublist.refl _) h1)
+  · exact Or.inr h1
+
+/-- A forward query the simulator has not answered is not cached either. -/
+theorem SInv.cache_none {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
+    {c : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)} (hs : SInv iv NF ((σ, c), b))
+    {x : SpState Dg E C} (hy : forwardLookup σ.edges x = none) : c (.inr x) = none := by
+  by_contra hc
+  exact fwdLookup_eq_none_iff.mp hy (hs.st.fdom x hc)
+
+/-- A fresh direct forward call keeps the bookkeeping invariant, its answer booked. -/
+theorem SInv.fStep_fresh {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
+    {c : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)} (hs : SInv iv NF ((σ, c), b))
+    {x : SpState Dg E C}
+    {w} (hw : w ∈ support (roStep (hs := hfSpec Msg Dg (SpState Dg E C)) (.inr x) c)) :
+    SInv iv NF ((replayStep σ (.forward x, w.1), w.2), { b with dF := w.1 :: b.dF }) := by
+  obtain ⟨-, hst⟩ := hs.st.fStep x hw (fun _ ↦ List.mem_cons_self)
+    (List.subset_cons_self _ _) (fun _ h ↦ h)
+  exact hs.cons_dF hst
+
+/-- The invariant only reads the cache's direct calls. -/
+theorem SInv.of_cache_inr {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
+    {c c' : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)}
+    (hs : SInv iv NF ((σ, c), b)) (hinr : ∀ x', c' (.inr x') = c (.inr x')) :
+    SInv iv NF ((σ, c'), b) := by
+  refine ⟨⟨fun x' hx' ↦ hs.st.fdom x' (by rwa [← hinr x']),
+    fun x' y hxy ↦ hs.st.cv x' y (by rwa [← hinr x']), hs.st.chains, fun p hp ↦ ?_⟩,
+    hs.hist, hs.flag⟩
+  rcases hs.st.edges p hp with h1 | h1
+  · exact Or.inl (by rw [hinr]; exact h1)
+  · exact Or.inr h1
+
+/-- A fresh inverse answer `a` keeps the bookkeeping invariant, booked. -/
+theorem SInv.inv_fresh {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
+    {c : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)} (hs : SInv iv NF ((σ, c), b))
+    {y : SpState Dg E C} (hx : inverseLookup σ.edges y = none) (a : SpState Dg E C) :
+    SInv iv NF ((replayStep σ (.inverse y, a), c), { b with dI := a :: b.dI }) := by
+  have hrep : replayStep σ (.inverse y, a) = ⟨(a, y) :: σ.edges, σ.chains⟩ := by
+    simp [replayStep, hx]
+  have h' := hs.st.mono_lists (dF' := b.dF) (fun _ h ↦ h) (List.subset_cons_self a b.dI)
+  refine ⟨?_, hs.hist, fun hf ↦ ?_⟩
+  · simp only [hrep]
+    refine ⟨fun x' hx' ↦ ?_, h'.cv, h'.chains, fun p hp ↦ ?_⟩
+    · obtain ⟨e, he, rfl⟩ := List.mem_map.mp (hs.st.fdom x' hx')
+      exact List.mem_map.mpr ⟨e, List.mem_cons_of_mem _ he, rfl⟩
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact Or.inr (Or.inl List.mem_cons_self)
+    · exact h'.edges p hp
+  · rcases hs.flag hf with h1 | h1
+    · exact Or.inl (b0_mono (b := b) (List.Sublist.refl _) (List.sublist_cons_self _ _) h1)
+    · exact Or.inr h1
+
+/-- A call to `F` keeps the bookkeeping invariant: a disagreement at an admissible call needs a
+capacity collision. -/
+theorem SInv.fCall {NF : (Dg × E) → Prop} [DecidablePred NF]
+    (hNF : ∀ m β B, P.pad m = β ++ [B] → ¬ NF B) {σ : SimState Dg E C}
+    {c : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)} (hs : SInv iv NF ((σ, c), b))
+    (x : SpState Dg E C)
+    {w} (hw : w ∈ support (roStep (hs := hfSpec Msg Dg (SpState Dg E C)) (.inr x) c)) :
+    SInv iv NF ((replayStep σ (.forward x, w.1), w.2),
+      bookUpd P iv NF (.inr (.inr (.inr x))) (σ, c) w.1 b) := by
+  simp only [bookUpd]
+  set dF' := if c (.inr x) = none then w.1 :: b.dF else b.dF with hdF'
+  have hsub : b.dF.Sublist dF' := by
+    rw [hdF']; split_ifs
+    · exact List.sublist_cons_self _ _
+    · exact List.Sublist.refl _
+  obtain ⟨hw1, hst⟩ := hs.st.fStep x hw (fun hc ↦ by simp [hdF', hc]) hsub.subset
+    (fun _ h ↦ h)
+  refine ⟨hst, fun y hy' ↦ ?_, fun hf ↦ ?_⟩
+  · rcases List.mem_cons.mp hy' with rfl | hy'
+    · exact hw1
+    · exact hsub.subset (hs.hist y hy')
+  · simp only [Bool.or_eq_true] at hf ⊢
+    rcases hf with hf | hd
+    · rcases hs.flag hf with h1 | h1
+      · exact Or.inl (b0_mono hsub (List.Sublist.refl _) h1)
+      · exact Or.inr (Or.inl h1)
+    · by_cases hadm : Admissible iv NF b.hist x
+      · exact Or.inl (b0_mono hsub (List.Sublist.refl _)
+          (b0_of_disagree P hNF hs.st hs.hist hadm hd))
+      · exact Or.inr (Or.inr (by simpa using hadm))
+
 /-- **Every step of the shadow world keeps the bookkeeping invariant.** -/
 theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
     (hNF : ∀ m β B, P.pad m = β ++ [B] → ¬ NF B)
@@ -1048,13 +1134,7 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
     simp only [support_map, Set.mem_image] at hw
     obtain ⟨w', hw', rfl⟩ := hw
     obtain ⟨_, -, hother⟩ := roStep_support _ _ hw'
-    have hinr : ∀ x', w'.2 (.inr x') = c (.inr x') := fun x' ↦ hother _ (by simp)
-    refine ⟨⟨fun x' hx' ↦ hs.st.fdom x' (by rwa [← hinr x']),
-      fun x' y hxy ↦ hs.st.cv x' y (by rwa [← hinr x']), hs.st.chains, fun p hp ↦ ?_⟩,
-      hs.hist, hs.flag⟩
-    rcases hs.st.edges p hp with h1 | h1
-    · exact Or.inl (by rw [hinr]; exact h1)
-    · exact Or.inr h1
+    exact hs.of_cache_inr fun x' ↦ hother _ (by simp)
   · rw [shadow_perm_run] at hw
     simp only [fwdStep2] at hw
     split at hw
@@ -1074,37 +1154,15 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
           have hrf : rootedFinal P σ x = true := by simp [rootedFinal, hch, hm]
           have hmS : (P.unpad (β ++ [blockTo r x])).isSome = true := by simp [hm]
           simp only [bookUpd, hy, hrf, true_or, and_self, ite_true]
-          refine ⟨hs.st.rootedFinal P hNF hy hch hmS (fun x' ↦ hother _ (by simp)) _,
-            fun y hy' ↦ List.mem_cons_of_mem _ (hs.hist y hy'), fun hf ↦ ?_⟩
-          rcases hs.flag hf with h1 | h1
-          · exact Or.inl (b0_mono (List.sublist_cons_self _ _) (List.Sublist.refl _) h1)
-          · exact Or.inr h1
-        · next _ =>
-          simp only [fStep, support_map, Set.mem_image] at hw
+          exact hs.cons_dF (hs.st.rootedFinal P hNF hy hch hmS (fun x' ↦ hother _ (by simp)) _)
+        · simp only [fStep, support_map, Set.mem_image] at hw
           obtain ⟨w', hw', rfl⟩ := hw
-          have hc : c (.inr x) = none := by
-            by_contra hc
-            exact fwdLookup_eq_none_iff.mp hy (hs.st.fdom x hc)
-          simp only [bookUpd, hy, hc, or_true, and_self, ite_true]
-          obtain ⟨-, hst⟩ := hs.st.fStep x hw' (fun _ ↦ List.mem_cons_self)
-            (List.subset_cons_self _ _) (fun _ h ↦ h)
-          refine ⟨hst, fun y hy' ↦ List.mem_cons_of_mem _ (hs.hist y hy'), fun hf ↦ ?_⟩
-          rcases hs.flag hf with h1 | h1
-          · exact Or.inl (b0_mono (List.sublist_cons_self _ _) (List.Sublist.refl _) h1)
-          · exact Or.inr h1
-      · next _ =>
-        simp only [fStep, support_map, Set.mem_image] at hw
+          simp only [bookUpd, hy, hs.cache_none hy, or_true, and_self, ite_true]
+          exact hs.fStep_fresh hw'
+      · simp only [fStep, support_map, Set.mem_image] at hw
         obtain ⟨w', hw', rfl⟩ := hw
-        have hc : c (.inr x) = none := by
-          by_contra hc
-          exact fwdLookup_eq_none_iff.mp hy (hs.st.fdom x hc)
-        simp only [bookUpd, hy, hc, or_true, and_self, ite_true]
-        obtain ⟨-, hst⟩ := hs.st.fStep x hw' (fun _ ↦ List.mem_cons_self)
-          (List.subset_cons_self _ _) (fun _ h ↦ h)
-        refine ⟨hst, fun y hy' ↦ List.mem_cons_of_mem _ (hs.hist y hy'), fun hf ↦ ?_⟩
-        rcases hs.flag hf with h1 | h1
-        · exact Or.inl (b0_mono (List.sublist_cons_self _ _) (List.Sublist.refl _) h1)
-        · exact Or.inr h1
+        simp only [bookUpd, hy, hs.cache_none hy, or_true, and_self, ite_true]
+        exact hs.fStep_fresh hw'
   · rw [shadow_perm_run] at hw
     simp only [invStep2] at hw
     split at hw
@@ -1116,48 +1174,15 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
       simp only [support_map, Set.mem_image] at hw
       obtain ⟨a, -, rfl⟩ := hw
       simp only [bookUpd, hx, ite_true]
-      have hrep : replayStep σ (.inverse y, a) = ⟨(a, y) :: σ.edges, σ.chains⟩ := by
-        simp [replayStep, hx]
-      have h' := hs.st.mono_lists (dF' := b.dF) (fun _ h ↦ h) (List.subset_cons_self a b.dI)
-      refine ⟨?_, hs.hist, fun hf ↦ ?_⟩
-      · simp only [hrep]
-        refine ⟨fun x' hx' ↦ ?_, h'.cv, h'.chains, fun p hp ↦ ?_⟩
-        · obtain ⟨e, he, rfl⟩ := List.mem_map.mp (hs.st.fdom x' hx')
-          exact List.mem_map.mpr ⟨e, List.mem_cons_of_mem _ he, rfl⟩
-        rcases List.mem_cons.mp hp with rfl | hp
-        · exact Or.inr (Or.inl List.mem_cons_self)
-        · exact h'.edges p hp
-      · rcases hs.flag hf with h1 | h1
-        · exact Or.inl (b0_mono (b := b) (List.Sublist.refl _) (List.sublist_cons_self _ _) h1)
-        · exact Or.inr h1
+      exact hs.inv_fresh hx a
   · rw [shadow_F_run] at hw
     simp only [fStep, support_map, Set.mem_image] at hw
     obtain ⟨w', hw', rfl⟩ := hw
-    simp only [bookUpd]
-    set dF' := if c (.inr x) = none then w'.1 :: b.dF else b.dF with hdF'
-    have hsub : b.dF.Sublist dF' := by
-      rw [hdF']; split_ifs
-      · exact List.sublist_cons_self _ _
-      · exact List.Sublist.refl _
-    obtain ⟨hw1, hst⟩ := hs.st.fStep x hw' (fun hc ↦ by simp [hdF', hc]) hsub.subset
-      (fun _ h ↦ h)
-    refine ⟨hst, fun y hy' ↦ ?_, fun hf ↦ ?_⟩
-    · rcases List.mem_cons.mp hy' with rfl | hy'
-      · exact hw1
-      · exact hsub.subset (hs.hist y hy')
-    · simp only [Bool.or_eq_true] at hf ⊢
-      rcases hf with hf | hd
-      · rcases hs.flag hf with h1 | h1
-        · exact Or.inl (b0_mono hsub (List.Sublist.refl _) h1)
-        · exact Or.inr (Or.inl h1)
-      · by_cases hadm : Admissible iv NF b.hist x
-        · exact Or.inl (b0_mono hsub (List.Sublist.refl _)
-            (b0_of_disagree P hNF hs.st hs.hist hadm hd))
-        · exact Or.inr (Or.inr (by simpa using hadm))
+    exact hs.fCall P hNF x hw'
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end
 
 @[expose] public section
@@ -1177,7 +1202,7 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-namespace Common
+namespace LeanPcs.Common
 
 section Setting
 
@@ -1403,5 +1428,5 @@ theorem prEvent_disagree_le (NF : (Dg × E) → Prop) [DecidablePred NF]
 
 end Setting
 
-end Common
+end LeanPcs.Common
 end

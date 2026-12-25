@@ -17,7 +17,7 @@ is monotone (**`BadBound.mono`**).
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanPcs.Semantics LeanPcs.Complete
+open OracleComp OracleSpec LeanPcs.Common Spec.LeanIsa Spec.Keccak LeanPcs.Complete
 open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 
 /-- **`BadBound` is monotone** in its bound. -/
