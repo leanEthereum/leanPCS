@@ -144,12 +144,12 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | | Membership (v5e) | Recursion, Slow-Prover/Low-Gas (π2v10, D8t) | Recursion, Fast-Prover/High-Gas (π2v10, S32) |
 |---|---|---|---|
 | Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
-| PIOP execution (pure context) | 13,728 | 19,206 | 36,988 |
-| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 16,328 | 21,806 | 39,588 |
-| Gas, standard / **floor (paid)** | 27,120 / **29,704** = 64 · 386 + 5,000 | 35,554 / **41,480** = 64 · 570 + 5,000 | 57,560 / **58,376** = 64 · 834 + 5,000 |
+| PIOP execution (pure context) | 14,577 | 21,843 | 39,233 |
+| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 17,177 | 24,443 | 41,833 |
+| Gas, standard / floor, **the larger paid** | 27,969 / **29,704** = 64 · 386 + 5,000 | 38,191 / **41,480** = 64 · 570 + 5,000 | **59,805** / 58,376 = 64 · 834 + 5,000 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
-| Contract code (EIP-170: 24,576 B) | 5,914 B | 8,584 B | 17,240 B |
-| Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,771,872 positions of `2^24` | π2: 6,382,048 of `2^23` (the block layout) |
+| Contract code (EIP-170: 24,576 B) | 6,548 B | 10,133 B | 18,614 B |
+| Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,392,008 positions of `2^24` | π2: 6,217,504 of `2^23` (the block layout) |
 | Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for Slow-Prover/Low-Gas in the same interleaved runs: −8% and −45%) |
 | Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.77 GB (Ryzen) |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.3 s (1.90 + 0.44) | 2.6 s (1.77 + 0.83) | 1.9 s (1.08 + 0.84) |
@@ -165,15 +165,15 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   proof in every mode. **In one process from a cold start** (`mobile/e2e`, the setups overlapped,
   [`docs/prover.md`](docs/prover.md)): the trace to the aggregate proof in 4.90 s for Slow-Prover/Low-Gas on the Ryzen,
   against 6.89 s one after the other (−29%).
-- **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 834 B and 58,376).
-  Slow-Prover/Low-Gas at 128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the
+- **At 128 and 400 signatures** the frames are the same (570 B and 834 B), and Slow-Prover/Low-Gas's paid gas (41,480).
+  Slow-Prover/Low-Gas at 128: PIOP 22,654, standard 39,002, 10,518 B of code (400: 22,950, 39,298); the
   recursion's prover 3.915 s on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords,
   `PIPELINE_FAST=1`), 2.007 s on the EPYC; the same soundness (the Lean's bounds hold at 128 and 8 signatures).
-  Fast-Prover/High-Gas at 128: PIOP 37,213, standard 57,785, 17,345 B of code (400: 36,988, 17,240 B).
+  Fast-Prover/High-Gas at 128: PIOP 39,458, standard and paid 60,030, 18,719 B of code (400: 39,233, 59,805).
 - **The openings' sizes** (membership): 470.8 / 434.2 / 531.7 KiB (`W`, the index, `T`).
-- **π2's circuit** fills 95.5% of `2^24` at 128 signatures (16,025,920 positions) and 97.1% at 400 (16,289,504),
+- **π2's circuit** fills 93.3% of `2^24` at 128 signatures (15,647,720 positions) and 94.8% at 400 (15,910,144),
   each of π1's claims hashed on its own with its tag. A shape that does not fit drops the last hashes, and the contract
-  encodes those claims itself: `F`'s claim dropped at 128 signatures gives 842 B and 58,888 gas
+  encodes those claims itself: `F`'s claim dropped at 128 signatures gives 842 B and 58,888 gas (the floor)
   (`dropped_claim_end_to_end`, [`docs/recursion.md`](docs/recursion.md)).
 - **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures; leanPCS commits up to `2^32`
   words ([`docs/pi1.md`](docs/pi1.md)).
@@ -264,7 +264,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
     the statement and proof instead.
   - The evaluated checks run as compiled code, not in the kernel.
 - Membership: the prover's memory toward 2 GiB (the index and the working buffer at `T`'s commitment).
-- leanVM: capacity past 400 signatures (π2's circuit at 97.1% of `2^24` there).
+- leanVM: capacity past 400 signatures (π2's circuit at 94.8% of `2^24` there).
 
 ## Provenance and licensing
 
