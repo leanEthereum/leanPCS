@@ -21,7 +21,9 @@ that both reach them without importing each other:
   (`size_placeLimb`, `size_placeE`);
 * `StackLayout.new`'s step (`layoutStep`);
 * the two deployed shapes (`shape_cases`, `heights_length`);
-* a list over `E` read with `[i]!` (`list_getElem!_eq_getD`).
+* a list over `E` read with `[i]!` (`list_getElem!_eq_getD`);
+* a column's blocks in a stack (`mem_limbs_iff`);
+* the channel's next `n` bytes when there are `n` (`channel_take_of_le`).
 -/
 
 @[expose] public section
@@ -144,6 +146,23 @@ def layoutStep (acc : List (Column × ℕ × ℕ × ℕ) × ℕ) (p : Column × 
 theorem list_getElem!_eq_getD (l : List E) (i : ℕ) : l[i]! = l.getD i 0 := by
   rw [List.getElem!_eq_getElem?_getD, List.getD_eq_getElem?_getD]
   rfl
+
+/-- **A column's block in a stack**: `(limb, variables, offset)` is one of `limbs column` iff the stack has the
+block `(column, limb, variables, offset)`. -/
+theorem mem_limbs_iff {L : StackLayout} {col : Column} {x : ℕ × ℕ × ℕ} :
+    x ∈ L.limbs col ↔ (col, x.1, x.2.1, x.2.2) ∈ L.blocks := by
+  simp only [StackLayout.limbs, List.mem_map, List.mem_filter, beq_iff_eq]
+  constructor
+  · rintro ⟨⟨c, l, v, o⟩, ⟨hb, rfl⟩, rfl⟩
+    exact hb
+  · exact fun h ↦ ⟨(col, x.1, x.2.1, x.2.2), ⟨h, rfl⟩, rfl⟩
+
+/-! ## The channel -/
+
+/-- The channel's next `n` bytes, when there are `n`: the stream's from the cursor on, the cursor moved by `n`. -/
+theorem channel_take_of_le {c : KeccakChannel} {n : ℕ} (h : c.cursor + n ≤ c.stream.size) :
+    c.take n = some ((c.stream.extract c.cursor (c.cursor + n)).toList, { c with cursor := c.cursor + n }) :=
+  ite_eq_left h
 
 end Pi1
 

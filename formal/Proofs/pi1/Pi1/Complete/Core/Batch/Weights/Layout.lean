@@ -59,11 +59,9 @@ theorem layoutGood_new (columns : List (Column × ℕ × Bool)) (hF : Functional
   have hlimb : ∀ col, ∀ x ∈ (StackLayout.new columns).limbs col,
       ∃ b ∈ B, b.1 = col ∧ x = (b.2.1, b.2.2.1, b.2.2.2) := by
     intro col x hx
-    unfold StackLayout.limbs at hx
-    rw [hnew.1] at hx
-    obtain ⟨b, hbf, rfl⟩ := List.mem_map.mp hx
-    obtain ⟨hbB, hbc⟩ := List.mem_filter.mp hbf
-    exact ⟨b, hbB, by simpa using hbc, rfl⟩
+    refine ⟨(col, x.1, x.2.1, x.2.2), ?_, rfl, rfl⟩
+    rw [← hnew.1]
+    exact mem_limbs_iff.mp hx
   intro col x hx
   obtain ⟨b, hbB, hbc, rfl⟩ := hlimb col x hx
   refine ⟨?_, ?_, ?_⟩

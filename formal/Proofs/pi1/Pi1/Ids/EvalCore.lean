@@ -96,12 +96,8 @@ theorem aligned_layoutOf (S : Shape) (c : Commitment) : Aligned (layoutOf S c) :
   rw [hX]; exact aligned_new X
 
 theorem mem_limbs {L : StackLayout} {col : Column} {x : ℕ × ℕ × ℕ} (h : x ∈ L.limbs col) :
-    (col, x.1, x.2.1, x.2.2) ∈ L.blocks := by
-  simp only [StackLayout.limbs, List.mem_map, List.mem_filter] at h
-  obtain ⟨⟨c, l, v, o⟩, ⟨hb, hc⟩, rfl⟩ := h
-  simp only [beq_iff_eq] at hc
-  subst hc
-  exact hb
+    (col, x.1, x.2.1, x.2.2) ∈ L.blocks :=
+  mem_limbs_iff.mp h
 
 theorem lv_of_vars {L : StackLayout} {col : Column} {v : ℕ} (h : ∀ x ∈ L.limbs col, x.2.1 = v) : lv L col ≤ v := by
   unfold lv

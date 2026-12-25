@@ -60,10 +60,8 @@ theorem mem_blocks {columns : List (Column × Nat × Bool)} {b : Column × Nat �
 /-- **A column's block** (limb, variables, offset) comes from an entry for the column. -/
 theorem mem_limbs {columns : List (Column × Nat × Bool)} {column : Column} {x : Nat × Nat × Nat}
     (hx : x ∈ (StackLayout.new columns).limbs column) :
-    ∃ e, (column, x.2.1, e) ∈ columns ∧ x.1 < (if e then 3 else 1) := by
-  simp only [StackLayout.limbs, List.mem_map, List.mem_filter, beq_iff_eq] at hx
-  obtain ⟨⟨c, l, v, o⟩, ⟨hb, rfl⟩, rfl⟩ := hx
-  exact mem_blocks hb
+    ∃ e, (column, x.2.1, e) ∈ columns ∧ x.1 < (if e then 3 else 1) :=
+  mem_blocks (mem_limbs_iff.mp hx)
 
 /-- A column all of whose entries are `K` columns of at most `n` variables: its blocks are limb `0`, of at most `n`
 variables. -/

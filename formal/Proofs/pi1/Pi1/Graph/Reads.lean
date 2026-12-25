@@ -1,5 +1,6 @@
 module
 
+public import Pi1.Basic
 public import Pi1.Graph.Ops
 import Pi1.Bytes
 import PcsUse.Frame
@@ -118,10 +119,8 @@ theorem sim_input {len : Nat} {read : KeccakChannel → Option (E × KeccakChann
   · right
     rw [runE_read, hread, chanOf_cursor hg hle hfix]
     have htake : (chanOf env r).take len = some ((env.stream.toArray.extract r.cursor (r.cursor + len)).toList,
-        { chanOf env r with cursor := r.cursor + len }) := by
-      unfold KeccakChannel.take
-      rw [ite_pos (by simp [chanOf]; omega)]
-      rfl
+        { chanOf env r with cursor := r.cursor + len }) :=
+      channel_take_of_le (by simp [chanOf]; omega)
     rw [htake, ← bytesAt_of_le _ hlen]
     rfl
   · exact Or.inl (by omega)

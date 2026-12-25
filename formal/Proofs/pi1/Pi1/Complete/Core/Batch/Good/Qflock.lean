@@ -159,16 +159,8 @@ theorem c1Words_qflock (trace : Trace) (z : Array K) (x : ℕ)
   set v := _root_.KeccakVm.kWords + kappa trace.shape
   set o := qfOff trace.shape
   have hlimbs : L.limbs .qflock = [(0, v, o)] := hb.limbs
-  have hmem : (Column.qflock, 0, v, o) ∈ L.blocks := by
-    have h : (0, v, o) ∈ L.limbs .qflock := by rw [hlimbs]; exact List.mem_singleton_self _
-    unfold StackLayout.limbs at h
-    obtain ⟨⟨c, l, v', o'⟩, hm, he⟩ := List.mem_map.mp h
-    simp only [Prod.mk.injEq] at he
-    obtain ⟨rfl, rfl, rfl⟩ := he
-    have hc := (List.mem_filter.mp hm).2
-    simp only [beq_iff_eq] at hc
-    subst hc
-    exact (List.mem_filter.mp hm).1
+  have hmem : (Column.qflock, 0, v, o) ∈ L.blocks :=
+    mem_limbs_iff.mp (by rw [hlimbs]; exact List.mem_singleton_self _)
   obtain ⟨pre, post, hsplit⟩ := List.append_of_mem hmem
   have hseq := blocks_seq (c1Columns trace.shape)
   rw [← hLdef, hsplit] at hseq

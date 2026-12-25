@@ -1,5 +1,6 @@
 module
 
+public import Pi1.Basic
 public import Pi1.Graph.GVerifier
 public import Pi1.Hazard.Split
 
@@ -99,16 +100,12 @@ theorem readRoot_chanOf {r : Recorder} (hlen : r.cursor + 40 ≤ env.stream.leng
     (chanOf env r).readRoot = some ((rootHeadOfBytes (bytesAt env.stream r.cursor 16),
       scalarOfBytes (bytesAt env.stream (r.cursor + 16) 24)), { chanOf env r with cursor := r.cursor + 16 + 24 }) := by
   have ht16 : (chanOf env r).take 16 = some ((env.stream.toArray.extract r.cursor (r.cursor + 16)).toList,
-      { chanOf env r with cursor := r.cursor + 16 }) := by
-    unfold KeccakChannel.take
-    rw [ite_pos (by simp [chanOf]; omega)]
-    rfl
+      { chanOf env r with cursor := r.cursor + 16 }) :=
+    channel_take_of_le (by simp [chanOf]; omega)
   have ht24 : ({ chanOf env r with cursor := r.cursor + 16 } : KeccakChannel).take 24 =
       some ((env.stream.toArray.extract (r.cursor + 16) (r.cursor + 16 + 24)).toList,
-        { chanOf env r with cursor := r.cursor + 16 + 24 }) := by
-    unfold KeccakChannel.take
-    rw [ite_pos (by simp [chanOf]; omega)]
-    rfl
+        { chanOf env r with cursor := r.cursor + 16 + 24 }) :=
+    channel_take_of_le (by simp [chanOf]; omega)
   unfold KeccakChannel.readRoot KeccakChannel.read
   rw [ht16]
   change Option.map _ (({ chanOf env r with cursor := r.cursor + 16 } : KeccakChannel).take 24) >>= _ = _
