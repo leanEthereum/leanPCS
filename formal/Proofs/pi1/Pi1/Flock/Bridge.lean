@@ -70,14 +70,14 @@ theorem structuredTerminal_eq (zSkip : Option E) (rowLow chiIn chiInPrime s : Li
       Nat.reduceDiv, Nat.reduceMul, ↓reduceIte]
     repeat' (first
       | with_reducible rfl
-      | (with_reducible refine esum_map_congr2 _ _ _ _ (by with_unfolding_all rfl) fun i hi ↦ ?_
+      | (with_reducible refine esum_map_congr2 _ _ _ _ (by decide) fun i hi ↦ ?_
          simp only [List.mem_range, List.mem_filter] at hi
          have := source_fst_lt i
          simp (disch := omega) only [ite_of, source_eq, rcBits_eq', ite_bnot])
       | with_reducible apply add_congr'
       | with_reducible apply mul_congr'
       | (split <;> rename_i h <;> simp only [h, ↓reduceIte])
-      | (refine ite_congr₂ ?_ ?_ ?_ <;> with_unfolding_all rfl))
+      | (refine ite_congr₂ ?_ ?_ ?_ <;> rfl))
 
 end Pi1.Flock
 

@@ -17,9 +17,10 @@ evaluation by the compiler, such as `native_decide`), and fails if no imported m
 Each proof package has one audit, `<Package>/Axioms.lean`, which imports every module of the
 package and is a root of its library (`lake build <Package>` builds it). It reads the axioms Lean
 records for each declaration when it writes the declaration's module (`Lean.collectAxioms`), so it
-walks no proof. A module's private declarations are audited through the public ones that use them.
+walks no proof; a private declaration no public one uses is audited only if its module's private
+part is loaded.
 
-This module imports only Lean: the `Test` library, which has no Mathlib, uses it too.
+This module imports only Lean, so that a package without Mathlib (the `Test` library) can use it.
 -/
 
 public meta section
