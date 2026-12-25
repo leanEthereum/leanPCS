@@ -835,7 +835,7 @@ mod tests {
         }
         // A chain's step: the state's 40 bytes at `state`, then calldata. Before: the 40 bytes copied to the message,
         // the calldata after them, the message hashed. After: kept, the calldata absorbed.
-        for len in [104, 136, 176, 200, 224, 256, 424] {
+        for len in [40, 104, 136, 176, 200, 224, 256, 424] {
             let d = data(len);
             let prefix = [&push_usize(40)[..], &[PUSH0], &push_usize(state), &[CALLDATACOPY]].concat();
             let copy = |o: usize| {
