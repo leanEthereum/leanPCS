@@ -139,7 +139,7 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
   `pi2-witness-check --points` evaluates it at six other commitments a deployment (`otherSetups`: an all-zero root
   with the answers `0` and `1`, an all-ones root and answer, the other shape's deployed commitment, two pseudo-random
   ones): true at all 24 (5.8 min, 43 GB, all at once on an AMD EPYC 9355P). The S32 plan's value count moves with `s`
-  (6,530,691 to 6,531,185 at 128 signatures), D8t's does not. With the `witness` check it gives `witnessCheck`, so
+  (6,379,854 to 6,380,348 at 128 signatures), D8t's does not. With the `witness` check it gives `witnessCheck`, so
   soundness's `setupCheck`, at every setup commitment (`Pi2.Complete.witnessCheck_all`, `setupCheck_all`). Why it is
   not proved: the check runs π2's compiler, its layout and the witness plan on π1's graph with the commitment's bits as
   constants; invariance needs a proof about the whole compiler, and charging the commitments where it fails instead
