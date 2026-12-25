@@ -13,7 +13,7 @@ public import Test.Hex
 
 `lake exe membership-differential VECTORS [--prover] [--index] [--evm FILE]` reads the vectors
 `crates/membership/quotient/examples/v5z_statement_vectors.rs` writes (`cargo run --release -p quotient --example
-v5z_statement_vectors -- VECTORS [--index]`) and checks the Lean's `Spec.Membership` against each line:
+v5z_statement_vectors -- VECTORS [--index] [--full]`) and checks the Lean's `Spec.Membership` against each line:
 
 * `R`: `verify` (the reduction to the commitments and three claims), or its rejection;
 * `F`: `verifyFrameAt` (the PIOP contract's function: the statement, or revert);
@@ -25,7 +25,8 @@ v5z_statement_vectors -- VECTORS [--index]`) and checks the Lean's `Spec.Members
   deployed bytecode returns on revm, at the deployed index commitment): `verifyFrame` and `contract` (`Evm.run` of
   `Data.graph`) return exactly what the bytecode returns, or revert where it reverts;
 * `Q`: the KDF's key of the honest prover (`Chacha.kdf`, `cellsDigest`, `label`), and with `--prover` its whole
-  proof: the transcript and the three openings, byte for byte.
+  proof: the transcript and the three openings, byte for byte (with `--full` vectors, on the deployed circuit too, its
+  statement the witness's, `witnessOfInputs`).
 
 It prints the counts of each kind and fails if any line disagrees.
 -/
@@ -80,9 +81,24 @@ def circuitNamed : String → Option Circuit
   | "membership" => some (membership logRows)
   | _ => none
 
-/-- The statement of an honest `Q` case: `small14`'s `y = root = x`, `toy`'s `root = H(x ‖ x)`. -/
-def statementNamed (name : String) (x : Bytes) : Statement :=
-  if name = "toy" then ⟨x, Spec.keccak256 (x ++ x), List.replicate 32 0⟩ else ⟨x, x, List.replicate 32 0⟩
+/-- 32 bytes from their bits, a byte's low bit first (`bitsOf` inverted). -/
+def bytesOfBits (bits : List Bool) : Bytes :=
+  (List.range 32).map fun j ↦ (List.range 8).foldl
+    (fun acc k ↦ if bits.getD (8 * j + k) false then acc ||| ((1 : UInt8) <<< k.toUInt8) else acc) (0 : UInt8)
+
+/-- The witness whose free inputs are `inputs` (`membershipInputs` inverted): `x`'s 256 bits, then each level's
+sibling's 256 bits and its direction. -/
+def witnessOfInputs (inputs : List Bool) : Witness :=
+  let level (i : Nat) := inputs.drop (256 + 257 * i)
+  ⟨bytesOfBits inputs, (List.range depth).map fun i ↦ bytesOfBits (level i),
+    (List.range depth).foldl (fun acc i ↦ if (level i).getD 256 false then acc ||| (1 <<< i) else acc) 0⟩
+
+/-- The statement of an honest `Q` case: `small14`'s `y = root = x`, `toy`'s `root = H(x ‖ x)`, `membership`'s the
+statement of the witness its inputs spell (`secret.statement()`, an empty `piop_key`). -/
+def statementNamed (name : String) (inputs : List Bool) (x : Bytes) : Statement :=
+  if name = "toy" then ⟨x, Spec.keccak256 (x ++ x), List.replicate 32 0⟩
+  else if name = "membership" then (witnessOfInputs inputs).statementFor (List.replicate 32 0)
+  else ⟨x, x, List.replicate 32 0⟩
 
 /-! ## The lines -/
 
@@ -183,7 +199,7 @@ def checkQ (t : Array String) (prover : Bool) : Option Bool := do
   let at_ := 3 + nBytes
   let seed := hexBytes (t.getD at_ "")
   let key := hexBytes (t.getD (at_ + 1) "")
-  let st := statementNamed name (inputBytes.take 32)
+  let st := statementNamed name inputs (inputBytes.take 32)
   let index := Index.of c
   let cells := c.cellsOf inputs
   let keyOk := Chacha.kdf seed (label (indexCommitment index) st) (cellsDigest cells) == key
