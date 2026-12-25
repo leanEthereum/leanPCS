@@ -31,7 +31,7 @@ bits, err = uni.bits, uni.err
 
 # MEASURED (tests/circuit.rs, keccak_rec4_*_d8t): π2v10's circuit in D8t's rows of 8, π1-rec4's three claims each
 # hashed with its tag (h40), positions used of 2^24.
-POSITIONS_D8T = {128: 16_025_416, 400: 16_289_000}
+POSITIONS_D8T = {128: 16_025_920, 400: 16_289_504}
 D8T = (24, 8)  # N = 2^24, rows of 8
 S32 = (23, 32)  # N = 2^23, rows of 32
 PORTS = 128  # a bound on the outside tags J (99 at 128 signatures, 102 at 400)

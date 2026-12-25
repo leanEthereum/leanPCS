@@ -245,9 +245,9 @@ fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
 
 /// `π2`'s circuit for `recorded` in rows of `2^log_width` ([`LOG_WIDTH`], D8t's, deployed; or [`S32_LOG_WIDTH`]),
 /// with the witness of a real proof's inputs. The circuit (`σ`, `κ`, the regions and blocks, the ports and calls, the
-/// claims it hashes) depends on `recorded`, π1's program IV (constants of the seed's sponge) and the width only. π1's claims hashed in it are as many of
-/// [`HASHED_CLAIMS`] as fit `2^FIT_LOG_N` positions, the last dropped first (`Circuit::hashed`); the contract
-/// encodes the others. It panics if the circuit does not fit even with none hashed.
+/// claims it hashes) depends on `recorded`, π1's program IV (constants of the seed's sponge) and the width only. π1's
+/// claims hashed in it are as many of [`HASHED_CLAIMS`] as fit `2^FIT_LOG_N` positions, the last dropped first
+/// (`Circuit::hashed`); the contract encodes the others. It panics if the circuit does not fit even with none hashed.
 pub fn pi2(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> Compiled {
     compile(recorded, inputs, false, 1 << FIT_LOG_N, log_width).0
 }

@@ -108,7 +108,7 @@ row, `0 .. 16` or `16 .. 32`). The table's cells are placed in the row by `kecca
 `0 .. 15`) stay, cell 30 (ι, or a spare) goes to 15, plane-rows 3, 4 to `16 .. 26`, cells `25 .. 30` (the sums, or the
 last round's ι bits) to `26 .. 31`, 31 stays. χ's products are inside a plane-row, so inside a half. The glue is D8t's
 units; an `E` unit is an aligned block of 8 cells, four to a row (a unit of 6 at cells `12 .. 18` would straddle the
-halves): +22,432 positions, 6,382,048 of `2^23` at 8 signatures (+0.35%), 6,918,880 at 128, 7,039,104 at 400 (83.9%).
+halves). S32 uses 6,382,048 positions of `2^23` at 8 signatures, 6,918,880 at 128, 7,039,104 at 400 (83.9%).
 
 ## 5. Public inputs and the claims hashed
 
