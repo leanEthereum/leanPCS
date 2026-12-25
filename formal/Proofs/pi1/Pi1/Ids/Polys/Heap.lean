@@ -160,7 +160,8 @@ theorem suP_tuple_eval (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (c : E) 
   have hdiv : ∀ u, (s.val + 2 ^ 4 * u) / 16 = u := fun u ↦ by have := s.isLt; omega
   simp only [hmod, hdiv]
   have hw : (weightsOf c).getD s.val 0 = cubeEq α 4 s.val := by
-    have e : (UniStatement.eqKernel α).toList.getD s 0 = (UniStatement.eqKernel α).getD s 0 := by
+    have e : (KeccakVmProofs.UniStatement.eqKernel α).toList.getD s 0 =
+        (KeccakVmProofs.UniStatement.eqKernel α).getD s 0 := by
       rw [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList]
     rw [weightsOf, e, Pi1.Flock.Uni.eqKernel_getD _ (by rw [hα]; exact s.isLt), hα]
   rw [hw]

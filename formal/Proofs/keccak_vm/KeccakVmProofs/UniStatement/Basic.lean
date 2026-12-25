@@ -28,7 +28,7 @@ The verifier reads in range everywhere.
 
 @[expose] public section
 
-namespace UniStatement
+namespace KeccakVmProofs.UniStatement
 
 open LeanVM.Parameters
 
@@ -86,6 +86,6 @@ def trailingZeros (n : ℕ) : ℕ :=
 /-- Bit `k` of `n` as an element of `E`: `E::new(n >> k & 1, 0, 0)`. -/
 def bitE (n k : ℕ) : E := if n.testBit k then 1 else 0
 
-end UniStatement
+end KeccakVmProofs.UniStatement
 
 end

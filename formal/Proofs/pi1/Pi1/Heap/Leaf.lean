@@ -31,7 +31,7 @@ Generic in the commutative monoid of the values and the type of the tuples.
 
 namespace Pi1.Heap
 
-open Finset _root_.Heap
+open Finset Base.Heap
 
 /-! ## The leaf lemma -/
 

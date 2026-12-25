@@ -16,7 +16,7 @@ The pure functions of π1's transcript the round-by-round argument reads.
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters UniStatement
+open LeanVM.Parameters KeccakVmProofs.UniStatement
 
 /-- **`narrow(x)`**: the narrow challenge of a hash's challenge, its limb 2 cut to 32 bits. -/
 def narrowE (x : E) : E := eNew (x.limb 0).lane (x.limb 1).lane ((x.limb 2).lane &&& 0xFFFFFFFF)

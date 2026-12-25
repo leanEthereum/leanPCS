@@ -2,6 +2,7 @@
 module
 
 public import Membership.F0.Chi.Defs
+import Base.Facts
 
 @[expose] public section
 
@@ -28,11 +29,6 @@ namespace Membership.F0.ChiCircuit
 open Builder
 
 /-! ## Arrays -/
-
-theorem getD_push {α : Type} (a : Array α) (x d : α) (r : Nat) :
-    (a.push x).getD r d = if r < a.size then a.getD r d else if r = a.size then x else d := by
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
-  split <;> split <;> simp_all
 
 /-- `getD` in range of `l.toArray` is `l[k]`. -/
 theorem toArray_getD_of_lt {α : Type} (l : List α) (d : α) (k : Nat) (h : k < l.length) :
@@ -260,21 +256,21 @@ theorem spec_row {x y c : Src} {b : Builder} (hb : WF b) (hx : Valid b x) (hy : 
   have hb1 := hb.size
   simp only [Spec, runB_row]
   have hext : Ext b { b with rows := b.rows.push ⟨x, y, c⟩ } :=
-    ⟨⟨by simp, fun r hr => by simp only [getD_push, hr, ite_true]⟩, rfl⟩
+    ⟨⟨by simp, fun r hr => by simp only [Base.getD_push, hr.ne, ite_false]⟩, rfl⟩
   have hwf : WF { b with rows := b.rows.push ⟨x, y, c⟩ } := by
     refine ⟨by simp; omega, hb.sorted, fun r hr => ?_, fun r hr => ?_, fun r h1 h2 h3 => ?_⟩
     · have := hb.input_range r hr; simp; omega
-    · have := hb.input_range r hr; simp only [getD_push, this.2, ite_true]; exact hb.input_row r hr
+    · have := hb.input_range r hr; simp only [Base.getD_push, this.2.ne, ite_false]; exact hb.input_row r hr
     · simp only [Array.size_push] at h2
       by_cases h : r < b.rows.size
-      · simp only [getD_push, h, ite_true]; exact hb.order r h1 h h3
+      · simp only [Base.getD_push, h.ne, ite_false]; exact hb.order r h1 h h3
       · have : r = b.rows.size := by omega
         subst this
-        simp only [getD_push, Nat.lt_irrefl, ite_false, ite_true]
+        simp only [Base.getD_push, ite_true]
         exact ⟨hx, hy, hc⟩
   refine ⟨⟨hext, by simp, hwf⟩, trivial, ⟨⟨hb1, by simp⟩, fun v hv => ?_⟩⟩
   have := hv b.rows.size hb1 (by simp)
-  simpa [getD_push, Row.eval] using this
+  simpa [Base.getD_push, Row.eval] using this
 
 /-- The property of a gadget's result: it computes `f`, and it is a row when `row` holds. -/
 def Out (row : Prop) (f : (Nat → Bool) → Bool) (a : Src) (b : Builder) : Prop :=
@@ -387,7 +383,7 @@ theorem runB_input (b : Builder) : runB input b = (.row b.rows.size, b.addInput)
 
 /-- `addInput` only extends the rows. -/
 theorem addInput_rowsExt (b : Builder) : RowsExt b b.addInput :=
-  ⟨by simp [Builder.addInput], fun r hr => by simp only [Builder.addInput, getD_push, hr, ite_true]⟩
+  ⟨by simp [Builder.addInput], fun r hr => by simp only [Builder.addInput, Base.getD_push, hr.ne, ite_false]⟩
 
 /-- `addInput` adds one row. -/
 theorem addInput_size (b : Builder) : b.addInput.rows.size = b.rows.size + 1 := by
@@ -401,7 +397,7 @@ theorem sat_addInput (v : Nat → Bool) (b : Builder) : Sat v b.addInput ↔ Sat
   · rw [(addInput_rowsExt b).rows_eq r hr]; exact h r h1 hr
   · have : r = b.rows.size := by omega
     subst this
-    simp only [Builder.addInput, getD_push, Nat.lt_irrefl, ite_false, ite_true, Row.eval, read_row]
+    simp only [Builder.addInput, Base.getD_push, ite_true, Row.eval, read_row]
     cases v b.rows.size <;> rfl
 
 /-- `addInput` keeps the builder well-formed. -/
@@ -417,9 +413,9 @@ theorem addInput_wf {b : Builder} (hb : WF b) : WF b.addInput := by
     · have := hb.input_range r hr; omega
     · omega
   · simp only [Builder.addInput, Array.mem_push] at hr
-    simp only [Builder.addInput, getD_push]
+    simp only [Builder.addInput, Base.getD_push]
     rcases hr with hr | rfl
-    · have := hb.input_range r hr; simp only [this.2, ite_true]; exact hb.input_row r hr
+    · have := hb.input_range r hr; simp only [this.2.ne, ite_false]; exact hb.input_row r hr
     · simp
   · simp only [Builder.addInput, Array.mem_push, not_or] at h3
     simp only [addInput_size] at h2

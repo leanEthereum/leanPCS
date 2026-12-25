@@ -153,7 +153,7 @@ include h
 
 theorem omega_two_pow {l : Nat} (hl : l < extBasis) : omega (2 ^ l) = kE (beta l) := by
   rw [omega_eq h]
-  exact Heap.omega_two_pow _ hl
+  exact Base.Heap.omega_two_pow _ hl
 
 theorem omega_ne_zero {a : Nat} (h0 : a ≠ 0) (ha : a < 2 ^ extBasis) : omega a ≠ 0 := fun h' ↦
   h0 (omega_injOn h ha (Nat.two_pow_pos _) (h'.trans omega_zero.symm))
@@ -175,7 +175,7 @@ theorem spanList_betaVecs (r : Nat) : ∀ s, r + s ≤ extBasis →
       exact Nat.mul_lt_mul_of_pos_right hy (Nat.two_pow_pos _)
     have e : (2 ^ s + y) * 2 ^ r = 2 ^ (r + s) ^^^ y * 2 ^ r := by
       rw [add_mul, ← pow_add, add_comm s r]
-      exact Heap.add_eq_xor_of_dvd (dvd_refl _) hlt
+      exact Base.Heap.add_eq_xor_of_dvd (dvd_refl _) hlt
     rw [e, omega_xor h, omega_two_pow h (by omega), add_comm]
 
 /-- **`Z_(U_s)` as a product** over the subspace. -/
@@ -289,10 +289,10 @@ theorem PairShape.pairPos_eq {y : Nat} (hy : y < 2 ^ s) : pairPos r fr k y = pai
   have hfr : 2 ^ (r + s) ∣ fr * 2 ^ r := by
     rw [pow_add, mul_comm (2 ^ r)]
     exact Nat.mul_dvd_mul_right hp.aligned _
-  have e1 : y * 2 ^ r + k = y * 2 ^ r ^^^ k := Heap.add_eq_xor_of_dvd (Nat.dvd_mul_left _ _) hk
+  have e1 : y * 2 ^ r + k = y * 2 ^ r ^^^ k := Base.Heap.add_eq_xor_of_dvd (Nat.dvd_mul_left _ _) hk
   have e2 : fr * 2 ^ r + (y * 2 ^ r ^^^ k) = fr * 2 ^ r ^^^ (y * 2 ^ r ^^^ k) :=
-    Heap.add_eq_xor_of_dvd hfr (Nat.xor_lt_two_pow hylt (by omega))
-  have e3 : fr * 2 ^ r + k = fr * 2 ^ r ^^^ k := Heap.add_eq_xor_of_dvd (Nat.dvd_mul_left _ _) hk
+    Base.Heap.add_eq_xor_of_dvd hfr (Nat.xor_lt_two_pow hylt (by omega))
+  have e3 : fr * 2 ^ r + k = fr * 2 ^ r ^^^ k := Base.Heap.add_eq_xor_of_dvd (Nat.dvd_mul_left _ _) hk
   unfold pairPos pairBase
   rw [add_mul, Nat.add_assoc, e1, e2, e3, Nat.xor_assoc, Nat.xor_comm k, ← Nat.xor_assoc]
 

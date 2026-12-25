@@ -25,13 +25,13 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finse
 /-! ## The weights -/
 
 theorem lagrange_getD (p : E) (s : ℕ) (hs : s < 8) :
-    (lagrange 8 p).getD s 0 = (UniStatement.Flock.lagrangeWeights 8 p).getD s 0 := by
-  rw [FlockSound.Uni.tx_lagrangeWeights_getD hs]
+    (lagrange 8 p).getD s 0 = (KeccakVmProofs.UniStatement.Flock.lagrangeWeights 8 p).getD s 0 := by
+  rw [KeccakVmProofs.UniStatement.tx_lagrangeWeights_getD hs]
   unfold lagrange
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   simp only [hs, dite_true, Option.getD_some]
-  rw [show Spec.Pi1.windowDenominator 8 = UniStatement.Flock.windowDenominator 8 from rfl]
-  have hphi : ∀ j, Spec.Pi1.phi j = UniStatement.Flock.phi j := fun _ ↦ rfl
+  rw [show Spec.Pi1.windowDenominator 8 = KeccakVmProofs.UniStatement.Flock.windowDenominator 8 from rfl]
+  have hphi : ∀ j, Spec.Pi1.phi j = KeccakVmProofs.UniStatement.Flock.phi j := fun _ ↦ rfl
   simp only [hphi]
   interval_cases s <;> simp [List.range_succ, Finset.prod_range_succ] <;> ring
 
@@ -47,8 +47,9 @@ theorem rowWeights_getD (zSkip : E) (chi : List E) (hchi : 3 ≤ chi.length) (s 
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   simp only [show s < 2 ^ Keccak.logSize from hs, dite_true, Option.getD_some]
   rw [KeccakFlock.Core.rowLowWeights_eq, KeccakFlock.Core.getD_flatMap_mul _ (by simp [KeccakFlock.Core.lagOf, hrl,
-    FlockSound.Uni.lagrangeWeights_length])]
-  simp only [KeccakFlock.Core.lagOf, hrl, show 2 ^ (6 - 3) = 8 from rfl, FlockSound.Uni.lagrangeWeights_length,
+    KeccakVmProofs.UniStatement.lagrangeWeights_length])]
+  simp only [KeccakFlock.Core.lagOf, hrl, show 2 ^ (6 - 3) = 8 from rfl,
+    KeccakVmProofs.UniStatement.lagrangeWeights_length,
     Array.getElem!_eq_getD, Pi1.Flock.default_E, eqTable_eq]
   rw [show s % 64 % 8 = s % 8 by omega, show s % 64 / 8 = s / 8 % 8 by omega, ← lagrange_getD zSkip (s % 8) (by omega),
     Pi1.Flock.Uni.toList_getD, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?,
@@ -168,8 +169,9 @@ theorem dot_eq_sum : ∀ (l r : List E) (acc : E), l.length = r.length →
 
 /-- **Two `eq_kernel`s' inner product** is `eq_eval`. -/
 theorem sum_eqKernel_mul (a b : List E) (n : ℕ) (ha : a.length = n) (hb : b.length = n) :
-    ∑ w ∈ range (2 ^ n), (UniStatement.eqKernel a).getD w 0 * (UniStatement.eqKernel b).getD w 0 =
-      UniStatement.eqEval a b := by
+    ∑ w ∈ range (2 ^ n),
+        (KeccakVmProofs.UniStatement.eqKernel a).getD w 0 * (KeccakVmProofs.UniStatement.eqKernel b).getD w 0 =
+      KeccakVmProofs.UniStatement.eqEval a b := by
   rw [Finset.sum_congr rfl fun w hw ↦ by
     rw [Pi1.Flock.Uni.eqKernel_getD a (by rw [ha]; exact Finset.mem_range.mp hw),
       Pi1.Flock.Uni.eqKernel_getD b (by rw [hb]; exact Finset.mem_range.mp hw), ha, hb],
@@ -181,10 +183,11 @@ theorem sum_eqKernel_mul (a b : List E) (n : ℕ) (ha : a.length = n) (hb : b.le
 theorem sum_wCol_rowWeights (zSkip : E) (chi cp sl : List E) (hchi : 14 ≤ chi.length) (hcp : cp.length = 11)
     (hsl : sl.length = 64) :
     ∑ c ∈ range (2 ^ 17), KeccakFlock.Terminal.wCol cp sl c * (rowWeights zSkip chi)[c]! =
-      UniStatement.eqEval ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) cp *
-        UniStatement.dot (UniStatement.Flock.rowLowWeights (some zSkip) (chi.take (packing - 3))).2 sl := by
+      KeccakVmProofs.UniStatement.eqEval ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) cp *
+        KeccakVmProofs.UniStatement.dot
+          (KeccakVmProofs.UniStatement.Flock.rowLowWeights (some zSkip) (chi.take (packing - 3))).2 sl := by
   set ci := (chi.drop (packing - 3)).take (Keccak.logSize - packing)
-  set rlw := (UniStatement.Flock.rowLowWeights (some zSkip) (chi.take (packing - 3))).2
+  set rlw := (KeccakVmProofs.UniStatement.Flock.rowLowWeights (some zSkip) (chi.take (packing - 3))).2
   have hci : ci.length = 11 := by simp [ci, packing, Keccak.logSize]; omega
   have hrl : (chi.take (packing - 3)).length = 3 := by simp [packing]; omega
   have hrlw : rlw.length = 64 :=
@@ -192,7 +195,7 @@ theorem sum_wCol_rowWeights (zSkip : E) (chi cp sl : List E) (hchi : 14 ≤ chi.
   rw [show (2 : ℕ) ^ 17 = 2 ^ (6 + 11) from rfl, sum_range_two_pow_add 6 11]
   have hterm : ∀ o ∈ range (2 ^ 11), ∑ i ∈ range (2 ^ 6),
       KeccakFlock.Terminal.wCol cp sl (i + 2 ^ 6 * o) * (rowWeights zSkip chi)[i + 2 ^ 6 * o]! =
-      (UniStatement.eqKernel ci).getD o 0 * (UniStatement.eqKernel cp).getD o 0 *
+      (KeccakVmProofs.UniStatement.eqKernel ci).getD o 0 * (KeccakVmProofs.UniStatement.eqKernel cp).getD o 0 *
         ∑ i ∈ range 64, rlw.getD i 0 * sl.getD i 0 := by
     intro o ho
     have ho' := Finset.mem_range.mp ho
@@ -203,7 +206,7 @@ theorem sum_wCol_rowWeights (zSkip : E) (chi cp sl : List E) (hchi : 14 ≤ chi.
     unfold KeccakFlock.Terminal.wCol KeccakFlock.Terminal.eRow
     rw [show (i + 2 ^ 6 * o) % 64 = i by omega, show (i + 2 ^ 6 * o) / 64 = o by omega]
     ring
-  rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, sum_eqKernel_mul ci cp 11 hci hcp, UniStatement.dot,
+  rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, sum_eqKernel_mul ci cp 11 hci hcp, KeccakVmProofs.UniStatement.dot,
     dot_eq_sum _ _ _ (by rw [hrlw, hsl]), hrlw, zero_add]
 
 /-! ## `TermEqL` -/
@@ -229,7 +232,7 @@ theorem termEq_len (zSkip alpha : E) (chi new : List E) (v : Array E) (hchi : 14
     show (2 : ℕ) ^ Keccak.logSize = 2 ^ 17 from rfl, sum_marginal, bilinear_rows,
     sum_wCol_rowWeights zSkip chi new.reverse sl hchi hcp hsl, KeccakFlock.Core.eqEval_constantBits _ hcp]
   have hW64 : KeccakFlock.Terminal.wCol new.reverse sl 64 = sl.getD 0 0 *
-      (UniStatement.eqKernel new.reverse).getD 1 0 :=
+      (KeccakVmProofs.UniStatement.eqKernel new.reverse).getD 1 0 :=
     rfl
   have hrows : ∀ s ∈ range (2 ^ 17), KeccakFlock.Terminal.eRow (some zSkip) (chi.take (packing - 3))
       ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) s *

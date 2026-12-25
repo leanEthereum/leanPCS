@@ -77,7 +77,7 @@ theorem eqKernel_eq_eqTableE : ∀ (r : List E) (acc : Array E),
         simp [Array.getElem?_eq_getElem this]
 
 /-- **The verifier's bus weights are the prover's.** -/
-theorem uniEqKernel_eq (alphas : List E) : UniStatement.eqKernel alphas = eqTableE alphas :=
+theorem uniEqKernel_eq (alphas : List E) : KeccakVmProofs.UniStatement.eqKernel alphas = eqTableE alphas :=
   eqKernel_eq_eqTableE alphas #[1]
 
 /-- `a.toList[i]!` is `a.getD i 0`. -/

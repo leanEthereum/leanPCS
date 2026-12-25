@@ -24,7 +24,7 @@ On tables that are the folds of a sum of products `P` at the point so far (`Tabs
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound Pi1.Rounds Finset Pi1.Sound.Code
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code
 
 /-! ## The pair polynomial's sum over `V_2` -/
 
@@ -307,7 +307,7 @@ theorem sumcheckFold_last (q0 q2 claim z : E) :
     sumcheckFold [none] [([q0, q2], z)] claim = ([z], q0 + (claim + q2) * z + q2 * z * z) := by
   simp only [sumcheckFold, List.zip_cons_cons, List.zip_nil_left, List.foldl_cons, List.foldl_nil, roundPolyE,
     Ids.polyEvalE_eq]
-  simp [UniStatement.polyEval, UniStatement.esum]
+  simp [KeccakVmProofs.UniStatement.polyEval, KeccakVmProofs.UniStatement.esum]
   ring
 
 /-! ## All the rounds -/

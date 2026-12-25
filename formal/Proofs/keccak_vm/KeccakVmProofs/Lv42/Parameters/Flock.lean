@@ -96,7 +96,7 @@ end Lv42.Parameters
 
 /-! ## `φ_8` on the skip nodes -/
 
-namespace FlockSound
+namespace Lv42.Parameters.Flock
 
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters
@@ -127,4 +127,4 @@ theorem phi8_injOn {a b : ℕ} (ha : a < 128) (hb : b < 128) (h : Flock.phi8 a =
 
 end
 
-end FlockSound
+end Lv42.Parameters.Flock

@@ -28,7 +28,8 @@ open Base.Novel (nov)
 /-- The verifier's main relations at `t` on the honest values (`relationsWith`'s `m`). -/
 def honestMain (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E) (beta gamma t : E) :
     MainRels :=
-  mainRelsE trace.shape (publicWords trace.publicInput) alphas (UniStatement.eqKernel alphas).toList beta gamma t
+  mainRelsE trace.shape (publicWords trace.publicInput) alphas (KeccakVmProofs.UniStatement.eqKernel alphas).toList beta
+    gamma t
     (digitsAt trace.shape t) (valuesAt trace (c1Of trace) (setupOf trace program) c2 alphas beta t)
 
 /-- **The honest constraint relation**: on the verifier's parts and the constraint quotient's value it reads. -/

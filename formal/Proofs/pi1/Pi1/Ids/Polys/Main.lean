@@ -164,7 +164,7 @@ theorem block_holds (s : St4) (hfit : CountsFit D.shape s.2) (b : Block) (hb : b
   have hR := restriction_eval D.shape c2 b hal hk hpk
   have hw : (digitP b.r).eval (pointE k) = 0 := eval_digitP_pointE_low hr32 hk
   unfold blockP at h0
-  have hw8 : (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList = weightsOf (ch.getD 0 0) := rfl
+  have hw8 : (KeccakVmProofs.UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList = weightsOf (ch.getD 0 0) := rfl
   rcases hL : b.leaves with _ | _ | t | _
   · -- memory
     have hr := hkm hL

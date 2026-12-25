@@ -23,7 +23,7 @@ bits as Lv42's (`r1csHoldsM_iff`).
 
 namespace Pi1.Flock
 
-open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Parameters Lv42.Protocol CompPoly FlockSound
+open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Parameters Lv42.Protocol CompPoly
   CMlPolynomialEval
 
 /-! ## Cube points as numbers -/
@@ -83,7 +83,7 @@ theorem skipNodes_injective (k : ℕ) (hk : k ≤ 6) : Function.Injective (skipN
   have h2 : 2 ^ k ≤ 64 := (Nat.pow_le_pow_right (by norm_num) hk).trans (by norm_num)
   have hi := (cubeFin k i).isLt
   have hi' := (cubeFin k i').isLt
-  have hv := phi8_injOn (by split <;> omega) (by split <;> omega) (ofK_injective h)
+  have hv := Lv42.Parameters.Flock.phi8_injOn (by split <;> omega) (by split <;> omega) (ofK_injective h)
   have hb : b = b' := by
     cases b <;> cases b' <;> first | rfl | (simp at hv; omega)
   subst hb

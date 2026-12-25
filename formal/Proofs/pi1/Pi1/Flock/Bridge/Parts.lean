@@ -43,13 +43,15 @@ theorem foldl_add (l : List E) (b : E) : l.foldl (· + ·) b = b + l.foldl (· +
   | nil => simp
   | cons c l ih => rw [List.foldl_cons, List.foldl_cons, ih (b + c), ih (0 + c), zero_add, add_assoc]
 
-theorem esum_cons (a : E) (l : List E) : UniStatement.esum (a :: l) = a + UniStatement.esum l := by
-  simp only [UniStatement.esum, List.foldl_cons, zero_add]
+theorem esum_cons (a : E) (l : List E) :
+    KeccakVmProofs.UniStatement.esum (a :: l) = a + KeccakVmProofs.UniStatement.esum l := by
+  simp only [KeccakVmProofs.UniStatement.esum, List.foldl_cons, zero_add]
   exact foldl_add l a
 
 /-- A list's slice summed: a range's sum of its entries, read by `getD`. -/
 theorem esum_take_drop (l : List E) (k n : Nat) :
-    UniStatement.esum ((l.drop k).take n) = UniStatement.esum ((List.range' k n).map fun i ↦ l.getD i 0) := by
+    KeccakVmProofs.UniStatement.esum ((l.drop k).take n) =
+      KeccakVmProofs.UniStatement.esum ((List.range' k n).map fun i ↦ l.getD i 0) := by
   induction n generalizing k with
   | zero => simp
   | succ n ih =>
@@ -64,11 +66,12 @@ theorem esum_take_drop (l : List E) (k n : Nat) :
 
 /-- The sum of the first `n` entries is the sum of `getD` over `range n`. -/
 theorem esum_take (l : List E) (n : Nat) :
-    UniStatement.esum (l.take n) = UniStatement.esum ((List.range n).map fun i ↦ l.getD i 0) := by
+    KeccakVmProofs.UniStatement.esum (l.take n) =
+      KeccakVmProofs.UniStatement.esum ((List.range n).map fun i ↦ l.getD i 0) := by
   simpa [List.range_eq_range'] using esum_take_drop l 0 n
 
 theorem esum_map_congr {α : Type} (l : List α) (f g : α → E) (h : ∀ a ∈ l, f a = g a) :
-    UniStatement.esum (l.map f) = UniStatement.esum (l.map g) := by
+    KeccakVmProofs.UniStatement.esum (l.map f) = KeccakVmProofs.UniStatement.esum (l.map g) := by
   rw [List.map_congr_left h]
 
 /-- `getD` of an array's list is `getD` of the array. -/
@@ -84,7 +87,7 @@ theorem kd_getD_zero (k : E) : #[1 + k, k].getD 0 0 = KeccakFlock.Terminal.kindW
 theorem kd_getD_one (k : E) : #[1 + k, k].getD 1 0 = KeccakFlock.Terminal.kindW k 1 := rfl
 
 theorem sumRange_eq (a b : Nat) (f : Nat → E) :
-    KeccakFlock.Terminal.sumRange a b f = UniStatement.esum ((List.range' a (b - a)).map f) := rfl
+    KeccakFlock.Terminal.sumRange a b f = KeccakVmProofs.UniStatement.esum ((List.range' a (b - a)).map f) := rfl
 
 /-- `range' 0 n` is `range n`. -/
 theorem range'_zero (n : Nat) : List.range' 0 n = List.range n := (List.range_eq_range' ..).symm
@@ -112,7 +115,7 @@ theorem ite_congr₂ {c c' : Prop} {h₁ : Decidable c} {h₂ : Decidable c'} {a
 
 /-- Sums over equal lists of functions equal on them are equal. -/
 theorem esum_map_congr2 {α : Type} (l l' : List α) (f g : α → E) (hl : l = l') (h : ∀ a ∈ l, f a = g a) :
-    UniStatement.esum (l.map f) = UniStatement.esum (l'.map g) := by
+    KeccakVmProofs.UniStatement.esum (l.map f) = KeccakVmProofs.UniStatement.esum (l'.map g) := by
   subst hl
   exact esum_map_congr l f g h
 
@@ -123,9 +126,9 @@ theorem getD_foldl_add2 (o₁ o₂ : Nat → Nat) (t₁ t₂ : Nat → E) (off :
     ∀ (l : List Nat) (b : Array E), (∀ i ∈ l, o₁ i < b.size ∧ o₂ i < b.size) →
       (l.foldl (fun b i ↦ (b.set! (o₁ i) (b.getD (o₁ i) 0 + t₁ i)).set! (o₂ i)
           ((b.set! (o₁ i) (b.getD (o₁ i) 0 + t₁ i)).getD (o₂ i) 0 + t₂ i)) b).getD off 0 =
-        b.getD off 0 + UniStatement.esum (l.map fun i ↦ (if o₁ i = off then t₁ i else 0) +
+        b.getD off 0 + KeccakVmProofs.UniStatement.esum (l.map fun i ↦ (if o₁ i = off then t₁ i else 0) +
           (if o₂ i = off then t₂ i else 0))
-  | [], b, _ => by simp [UniStatement.esum]
+  | [], b, _ => by simp [KeccakVmProofs.UniStatement.esum]
   | i :: l, b, hb => by
     have hi := hb i (List.mem_cons_self ..)
     rw [List.foldl_cons, getD_foldl_add2 o₁ o₂ t₁ t₂ off l _ (fun j hj ↦ by
@@ -188,9 +191,9 @@ theorem rc_foldl (P Q : Nat → Bool) (a e : Nat → E) :
     ∀ (l : List Nat) (x y : E),
       l.foldl (fun (b : E × E) z ↦ if P z = true then
           (if Q z = true then (b.1 + a z, b.2 + e z) else (b.1 + a z, b.2)) else (b.1, b.2)) (x, y) =
-        (x + UniStatement.esum (l.map fun z ↦ if P z then a z else 0),
-          y + UniStatement.esum (l.map fun z ↦ if P z && Q z then e z else 0))
-  | [], x, y => by simp [UniStatement.esum]
+        (x + KeccakVmProofs.UniStatement.esum (l.map fun z ↦ if P z then a z else 0),
+          y + KeccakVmProofs.UniStatement.esum (l.map fun z ↦ if P z && Q z then e z else 0))
+  | [], x, y => by simp [KeccakVmProofs.UniStatement.esum]
   | z :: l, x, y => by
     rw [List.foldl_cons, List.map_cons, List.map_cons, esum_cons, esum_cons]
     by_cases hP : P z = true <;> by_cases hQ : Q z = true <;>
@@ -246,18 +249,18 @@ theorem corr_getD (p : Nat) (eLow eHigh sA : Array E) (off : Nat) :
                 (some
                   (Array.map
                     (fun x ↦
-                      UniStatement.esum
+                      KeccakVmProofs.UniStatement.esum
                         (List.map (fun a ↦ eLow.getD a 0 * sA.getD ((2 ^ p * x + a + 64 - b % 2 ^ p) % 64) 0)
                           (List.range (2 ^ p))))
                     (List.range (2 ^ (6 - p))).toArray)),
               s_1.2.set! b
-                (UniStatement.esum
+                (KeccakVmProofs.UniStatement.esum
                   (List.map
                     (fun a ↦
                       eHigh.getD a 0 *
                         (Array.map
                               (fun x ↦
-                                UniStatement.esum
+                                KeccakVmProofs.UniStatement.esum
                                   (List.map
                                     (fun a ↦ eLow.getD a 0 * sA.getD ((2 ^ p * x + a + 64 - b % 2 ^ p) % 64) 0)
                                     (List.range (2 ^ p))))
@@ -267,16 +270,16 @@ theorem corr_getD (p : Nat) (eLow eHigh sA : Array E) (off : Nat) :
             fun q ↦
             (s_1.1.set! (b % 2 ^ p) (some q),
               s_1.2.set! b
-                (UniStatement.esum
+                (KeccakVmProofs.UniStatement.esum
                   (List.map (fun a ↦ eHigh.getD a 0 * q.getD ((a + 2 ^ (6 - p) - b / 2 ^ p) % 2 ^ (6 - p)) 0)
                     (List.range (2 ^ (6 - p)))))))
         (Array.replicate (2 ^ p) none, Array.replicate 64 0) Keccak.neededOffsets).2.getD off 0 =
       if KeccakFlock.Terminal.needed off = true then
-        UniStatement.esum
+        KeccakVmProofs.UniStatement.esum
           (List.map
             (fun zh ↦
               eHigh.getD zh 0 *
-                UniStatement.esum
+                KeccakVmProofs.UniStatement.esum
                   (List.map
                     (fun zl ↦
                       eLow.getD zl 0 *
@@ -287,11 +290,13 @@ theorem corr_getD (p : Nat) (eLow eHigh sA : Array E) (off : Nat) :
             (List.range (2 ^ (6 - p))))
       else 0 := by
   rw [memo_foldl (fun b ↦ b % 2 ^ p) (fun b ↦ Array.map
-      (fun x ↦ UniStatement.esum (List.map (fun a ↦ eLow.getD a 0 * sA.getD ((2 ^ p * x + a + 64 - b % 2 ^ p) % 64) 0)
-        (List.range (2 ^ p)))) (List.range (2 ^ (6 - p))).toArray)
+      (fun x ↦ KeccakVmProofs.UniStatement.esum
+        (List.map (fun a ↦ eLow.getD a 0 * sA.getD ((2 ^ p * x + a + 64 - b % 2 ^ p) % 64) 0)
+          (List.range (2 ^ p)))) (List.range (2 ^ (6 - p))).toArray)
       (fun b b' h ↦ by simp only [h])
-      (fun b q ↦ UniStatement.esum (List.map (fun a ↦ eHigh.getD a 0 * q.getD ((a + 2 ^ (6 - p) - b / 2 ^ p) %
-        2 ^ (6 - p)) 0) (List.range (2 ^ (6 - p)))))
+      (fun b q ↦ KeccakVmProofs.UniStatement.esum
+        (List.map (fun a ↦ eHigh.getD a 0 * q.getD ((a + 2 ^ (6 - p) - b / 2 ^ p) % 2 ^ (6 - p)) 0)
+          (List.range (2 ^ (6 - p)))))
       _ _ _ (fun i q h ↦ by
         simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] at h
         split_ifs at h <;> simp at h)]
@@ -313,7 +318,7 @@ theorem g_getD (t₁ t₂ : Nat → E) (off : Nat) :
           (((Keccak.source.getD i default).2 + 1) % 64)
           ((b.set! (Keccak.source.getD i default).2 (b.getD (Keccak.source.getD i default).2 0 + t₁ i)).getD
             (((Keccak.source.getD i default).2 + 1) % 64) 0 + t₂ i)) (Array.replicate 64 0)).getD off 0 =
-      UniStatement.esum ((List.range 25).map fun i ↦
+      KeccakVmProofs.UniStatement.esum ((List.range 25).map fun i ↦
         (if (Keccak.source.getD i default).2 = off then t₁ i else 0) +
           (if ((Keccak.source.getD i default).2 + 1) % 64 = off then t₂ i else 0)) := by
   rw [getD_foldl_add2 _ _ t₁ t₂ off _ _ fun i hi ↦ ?_]

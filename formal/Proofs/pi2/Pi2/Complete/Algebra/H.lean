@@ -174,9 +174,9 @@ theorem pushAt_eq {c : Circuit} (S : Shape c) (w : Array K) (hw : w.size = 2 ^ c
         _ = ((pairAt c k).firstRow + y + 1) * 2 ^ c.logRow := by ring
         _ ≤ 2 ^ (c.logN - c.logRow) * 2 ^ c.logRow := Nat.mul_le_mul_right _ h1
         _ = 2 ^ c.logN := h2
-    rw [hbase, ← omega_xor cantorOK, Heap.add_eq_xor_of_dvd hdvd hrole, Nat.xor_assoc,
+    rw [hbase, ← omega_xor cantorOK, Base.Heap.add_eq_xor_of_dvd hdvd hrole, Nat.xor_assoc,
       ← Nat.xor_assoc (pairAt c k).role, Nat.xor_comm (pairAt c k).role x, Nat.xor_assoc, Nat.xor_self,
-      Nat.xor_zero, ← Heap.add_eq_xor_of_dvd hdvd hx, hwP _ hlt]
+      Nat.xor_zero, ← Base.Heap.add_eq_xor_of_dvd hdvd hx, hwP _ hlt]
     rfl
   · simp only [not_exists, not_and] at h
     unfold pushAt

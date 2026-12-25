@@ -32,8 +32,8 @@ def polyEvalE (coefficients : List E) (point : E) : E :=
 `c0 = claim + r Σ c_(≥1)`; without, `c0, c2, …` and `c1 = claim + Σ c_(≥2)`. -/
 def roundPolyE (claim : E) (eqFactor : Option E) (vals : List E) : List E :=
   match eqFactor with
-  | none => [vals.headD 0, claim + UniStatement.esum (vals.drop 1)] ++ vals.drop 1
-  | some r => [claim + r * UniStatement.esum vals] ++ vals
+  | none => [vals.headD 0, claim + KeccakVmProofs.UniStatement.esum (vals.drop 1)] ++ vals.drop 1
+  | some r => [claim + r * KeccakVmProofs.UniStatement.esum vals] ++ vals
 
 /-- **The sumcheck's point and last claim** from its rounds' coefficients and challenges, from the claim `claim`. -/
 def sumcheckFold (eqs : List (Option E)) (rounds : List (List E × E)) (claim : E) : List E × E :=

@@ -20,7 +20,7 @@ The facts that connect the two transcriptions' inputs to `structuredCore_eq`'s t
 
 namespace KeccakFlock.Core
 
-open LeanVM.Parameters Finset KeccakFlock.Terminal UniStatement UniStatement.Flock
+open LeanVM.Parameters Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
 
 /-! ## Eq tables -/
 
@@ -39,16 +39,16 @@ theorem eqKernel_sum (l : List E) : ∑ i ∈ range (2 ^ l.length), (eqKernel l)
     induction l using List.reverseRecOn with
     | nil => simp [eqKernel]
     | append_singleton l r ih =>
-      rw [UniSound.Ids.Facts.eqKernel_snoc, Array.toList_append, Array.toList_map, Array.toList_map,
+      rw [KeccakVmProofs.UniStatement.eqKernel_snoc, Array.toList_append, Array.toList_map, Array.toList_map,
         List.sum_append, List.sum_map_mul_right, List.sum_map_mul_right]
       simp only [List.map_id']
       rw [ih]
       linear_combination r * Base.two_eq_zero_E
   have hl : (eqKernel l).toList.length = 2 ^ l.length := by
-    rw [Array.length_toList, UniSound.Ids.Facts.size_eqKernel]
+    rw [Array.length_toList, KeccakVmProofs.UniStatement.size_eqKernel]
   rw [← hl, ← hs l]
   rw [← sum_getD_eq_sum]
-  exact Finset.sum_congr rfl fun i _ ↦ FlockSound.Uni.tx_array_getD _ _ _
+  exact Finset.sum_congr rfl fun i _ ↦ KeccakVmProofs.UniStatement.tx_array_getD _ _ _
 
 theorem testBit_kind (w : ℕ) : w.testBit 5 = decide (w / 32 % 2 = 1) := by
   rw [Nat.testBit_eq_decide_div_mod_eq]
@@ -60,9 +60,9 @@ theorem eqKernel_factor (c : List E) (hc : c.length = 11) {w : ℕ} (hw : w < 20
   have h5 : (c.take 5).length = 5 := by simp [hc]
   have h6 : (c.drop 6).length = 5 := by simp [hc]
   simp only [wordW]
-  rw [UniSound.Ids.Facts.eqKernel_getD c w (by rw [hc]; exact hw),
-    UniSound.Ids.Facts.eqKernel_getD _ _ (by rw [h5]; omega),
-    UniSound.Ids.Facts.eqKernel_getD _ _ (by rw [h6]; omega), hc, h5, h6,
+  rw [KeccakVmProofs.UniStatement.eqKernel_getD c w (by rw [hc]; exact hw),
+    KeccakVmProofs.UniStatement.eqKernel_getD _ _ (by rw [h5]; omega),
+    KeccakVmProofs.UniStatement.eqKernel_getD _ _ (by rw [h6]; omega), hc, h5, h6,
     show (11 : ℕ) = 5 + (1 + 5) from rfl, Finset.prod_range_add, Finset.prod_range_add, Finset.prod_range_one]
   have hl : ∀ j ∈ range 5, (if w.testBit j then c.getD j 0 else 1 + c.getD j 0) =
       (if (w % 32).testBit j then (c.take 5).getD j 0 else 1 + (c.take 5).getD j 0) := fun j hj ↦ by
@@ -83,8 +83,8 @@ theorem eqKernel_factor (c : List E) (hc : c.length = 11) {w : ℕ} (hw : w < 20
 
 /-- **The pin's weight** `eq(bits(1), chi')` is the eq table at word 1. -/
 theorem eqEval_constantBits (c : List E) (hc : c.length = 11) : eqEval constantBits c = (eqKernel c).getD 1 0 := by
-  rw [eqEval, FlockSound.Uni.tx_eqEval_foldl _ _ 1 (by simp [constantBits, hc]), one_mul,
-    UniSound.Ids.Facts.eqKernel_getD c 1 (by rw [hc]; decide), hc]
+  rw [eqEval, KeccakVmProofs.UniStatement.tx_eqEval_foldl _ _ 1 (by simp [constantBits, hc]), one_mul,
+    KeccakVmProofs.UniStatement.eqKernel_getD c 1 (by rw [hc]; decide), hc]
   simp only [constantBits, List.length_map, List.length_range]
   refine Finset.prod_congr rfl fun j hj ↦ ?_
   have hj := mem_range.mp hj

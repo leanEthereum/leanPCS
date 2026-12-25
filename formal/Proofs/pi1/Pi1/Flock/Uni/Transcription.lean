@@ -10,7 +10,7 @@ public import KeccakVmProofs.UniStatement.BasicFacts
 /-!
 # The transcription lemmas: the code's evaluators are the soundness proof's objects
 
-Flock's verifier (`UniStatement.Flock`) computes with `List`s, `Array`s and folds; the soundness proof
+Flock's verifier (`KeccakVmProofs.UniStatement.Flock`) computes with `List`s, `Array`s and folds; the soundness proof
 (`Pi1.Flock`) speaks of `interp`, `lag`, `eqP`. Here, symbolically (nothing evaluates `E` in the kernel, nor builds
 a large array):
 
@@ -28,7 +28,7 @@ The skip's lemmas hold for any `k ≤ 6`.
 
 namespace Pi1.Flock.Uni
 
-open UniStatement Pi1.Rounds LeanVM.Parameters Finset Polynomial FlockSound.Uni
+open KeccakVmProofs.UniStatement Pi1.Rounds LeanVM.Parameters Finset Polynomial
 
 /-! ## The constants -/
 
@@ -197,8 +197,8 @@ theorem tx_cubeEq_cons (r : E) (ps : List E) (n i : ℕ) :
 
 /-- **`eqEval`** is `Pi1.Flock.eqEval` (`Π (x y + (1 − x)(1 − y))`, characteristic two). -/
 theorem eqEval_eq (x y : List E) {n : ℕ} (hx : x.length = n) (hy : y.length = n) :
-    UniStatement.eqEval x y = Pi1.Flock.eqEval (ptOf x n) (ptOf y n) := by
-  rw [UniStatement.eqEval, tx_eqEval_foldl x y 1 (hx.trans hy.symm), one_mul, Pi1.Flock.eqEval, hx,
+    KeccakVmProofs.UniStatement.eqEval x y = Pi1.Flock.eqEval (ptOf x n) (ptOf y n) := by
+  rw [KeccakVmProofs.UniStatement.eqEval, tx_eqEval_foldl x y 1 (hx.trans hy.symm), one_mul, Pi1.Flock.eqEval, hx,
     ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   simp only [ptOf]

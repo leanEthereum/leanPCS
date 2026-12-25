@@ -14,7 +14,7 @@ public import Batteries.Data.Nat.Bitwise.Lemmas
 `QuotientSecurity.CantorBasis`, with `QuotientSecurity.sq` for `s`), position `i` is the point
 `ω_i = Σ_{bit k of i} β_k` (`omega`) and `V_r = {ω_i : i < 2^r}` (`V`). The heap's tree identity
 is stated on points, `T(s(x)) = T(x)·T(x + 1)` for `x ∈ V_n \ V_1`; it is the tree identity on
-positions (`Heap.TreeHolds`) because of four facts of the basis, proved here for every `n`:
+positions (`Base.Heap.TreeHolds`) because of four facts of the basis, proved here for every `n`:
 
 * `sq_omega`: `s(ω_i) = ω_{i >> 1}` for `i < 2^n` (and `sq_iterate_omega`: `w_l(ω_i) = ω_{i >> l}`);
 * `omega_xor_one`: `ω_i + 1 = ω_{i xor 1}` (more generally `omega_xor`, additivity);
@@ -32,7 +32,7 @@ a block at an aligned position), and `ω_{2^k} = β_k` (`omega_two_pow`).
 Everything is generic in the field (of characteristic two) and in `n`; nothing is evaluated.
 -/
 
-namespace Heap
+namespace Base.Heap
 
 open Finset
 open QuotientSecurity (CantorBasis sq_iterate_sum sq_iterate_zero)
@@ -257,6 +257,6 @@ theorem omega_two_pow {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
   · intro h
     exact absurd (Finset.mem_range.mpr hl) h
 
-end Heap
+end Base.Heap
 
 end

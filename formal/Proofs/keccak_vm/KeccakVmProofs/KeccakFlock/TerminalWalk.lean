@@ -20,7 +20,7 @@ the block's R1CS. The walk is only the order of summation (`BlockR1CS.rows_fst`,
 
 namespace KeccakFlock.Terminal
 
-open LeanVM.Parameters UniStatement UniStatement.Flock CompPoly Finset
+open LeanVM.Parameters KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock CompPoly Finset
 
 /-! ## Folds as sums -/
 

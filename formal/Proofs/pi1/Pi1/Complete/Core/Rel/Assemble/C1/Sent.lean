@@ -32,7 +32,8 @@ theorem foldl_main_parts (heights : List ℕ) (weights : List E) (beta : E) (w :
 theorem honestMain_parts (hFA : Values.flushesAgree = true) (trace : Trace) (program : Program) (c2 : C2Data)
     (alphas : List E) (beta gamma t : E) :
     (honestMain trace program c2 alphas beta gamma t).parts =
-      tables.map fun a ↦ (tablePartE a (trace.shape.heights.getD a.opcode 0) (UniStatement.eqKernel alphas).toList
+      tables.map fun a ↦ (tablePartE a (trace.shape.heights.getD a.opcode 0)
+        (KeccakVmProofs.UniStatement.eqKernel alphas).toList
         beta (digitsAt trace.shape t) (Values.honestChunk trace alphas beta (digitsAt trace.shape t) a)).1.1 := by
   set w := digitsAt trace.shape t
   have hvals : valuesAt trace (c1Of trace) (setupOf trace program) c2 alphas beta t =
@@ -40,7 +41,8 @@ theorem honestMain_parts (hFA : Values.flushesAgree = true) (trace : Trace) (pro
     rw [Values.valuesAt_split, ← Values.digitsAt_eq, Values.tableValuesOf_eq]
   have hlen : ∀ table ∈ tables, (Values.honestChunk trace alphas beta w table).length = tableReadsE table :=
     fun table ht ↦ Values.length_tableChunk (Values.tableAgrees_of hFA ht) _ _
-  have hfold := Values.foldReads_flatMap (mainTableStepE trace.shape.heights (UniStatement.eqKernel alphas).toList
+  have hfold := Values.foldReads_flatMap
+    (mainTableStepE trace.shape.heights (KeccakVmProofs.UniStatement.eqKernel alphas).toList
     beta w) tableReadsE (Values.honestChunk trace alphas beta w) tables
     ((#[] : Array (TablePart E)), (#[] : Array (Relation E))) (Values.seven trace program c2 alphas beta t) hlen
   simp only [honestMain, mainRelsE]

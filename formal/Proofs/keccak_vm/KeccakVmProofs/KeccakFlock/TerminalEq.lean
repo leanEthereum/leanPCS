@@ -16,7 +16,7 @@ eq table each do) and the word weights the factored eq tables (`wordW`), `struct
 
 namespace KeccakFlock.Core
 
-open LeanVM.Parameters Finset KeccakFlock.Terminal UniStatement
+open LeanVM.Parameters Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement
 
 /-! ## Regrouping sums -/
 

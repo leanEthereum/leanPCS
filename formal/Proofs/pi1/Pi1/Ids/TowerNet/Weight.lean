@@ -22,10 +22,14 @@ open LeanVM.Parameters Spec.Pi1.Tower Finset Pi1.Flock.Uni
 
 /-! ## `sqn` -/
 
-theorem sqn_add' (x : E) (a b : ℕ) : UniStatement.sqn (UniStatement.sqn x a) b = UniStatement.sqn x (a + b) := by
+theorem sqn_add' (x : E) (a b : ℕ) :
+    KeccakVmProofs.UniStatement.sqn (KeccakVmProofs.UniStatement.sqn x a) b =
+      KeccakVmProofs.UniStatement.sqn x (a + b) := by
   rw [sqn_eq, sqn_eq, sqn_eq, ← pow_mul, ← pow_add]
 
-theorem sqn_succ' (x : E) (k : ℕ) : UniStatement.sqn x (k + 1) = UniStatement.sqn x k * UniStatement.sqn x k := by
+theorem sqn_succ' (x : E) (k : ℕ) :
+    KeccakVmProofs.UniStatement.sqn x (k + 1) =
+      KeccakVmProofs.UniStatement.sqn x k * KeccakVmProofs.UniStatement.sqn x k := by
   rw [sqn_eq, sqn_eq, pow_succ, pow_mul, sq]
 
 theorem getD_setB {a : Array E} {k : ℕ} (v : E) (i : ℕ) (hk : k < a.size) :
@@ -74,20 +78,20 @@ theorem ringWeightE_folds (p a f : List E) :
 
 /-- `G_k`, as the first loop computes it. -/
 def G0 (p a : List E) (k : ℕ) : E :=
-  List.foldl (fun acc x ↦ acc * (x.2 + x.1)) 1 ((p.map fun c ↦ UniStatement.sqn c k).zip a)
+  List.foldl (fun acc x ↦ acc * (x.2 + x.1)) 1 ((p.map fun c ↦ KeccakVmProofs.UniStatement.sqn c k).zip a)
 
 theorem tw1_loop (p a : List E) : ∀ K : ℕ,
-    ((List.range (K + 1)).foldl (tw1 a) (p, #[])).1 = p.map (fun c ↦ UniStatement.sqn c K) ∧
+    ((List.range (K + 1)).foldl (tw1 a) (p, #[])).1 = p.map (fun c ↦ KeccakVmProofs.UniStatement.sqn c K) ∧
       ((List.range (K + 1)).foldl (tw1 a) (p, #[])).2.toList = (List.range (K + 1)).map (G0 p a)
   | 0 => by
-    have hp : p.map (fun c ↦ UniStatement.sqn c 0) = p := by
+    have hp : p.map (fun c ↦ KeccakVmProofs.UniStatement.sqn c 0) = p := by
       conv_rhs => rw [← List.map_id p]
       rfl
     refine ⟨?_, ?_⟩ <;> simp [tw1, G0, hp]
   | K + 1 => by
     obtain ⟨h1, h2⟩ := tw1_loop p a K
-    have hsq : (p.map fun c ↦ UniStatement.sqn c K).map (fun c ↦ c * c) =
-        p.map fun c ↦ UniStatement.sqn c (K + 1) := by
+    have hsq : (p.map fun c ↦ KeccakVmProofs.UniStatement.sqn c K).map (fun c ↦ c * c) =
+        p.map fun c ↦ KeccakVmProofs.UniStatement.sqn c (K + 1) := by
       rw [List.map_map]
       exact List.map_congr_left fun c _ ↦ (sqn_succ' c K).symm
     rw [List.range_succ (n := K + 1), List.foldl_append, List.foldl_cons, List.foldl_nil, tw1]
@@ -104,7 +108,7 @@ theorem foldl_mul_gen {α : Type} (g : α → E) : ∀ (l : List α) (init : E),
 
 /-- **`G_k = Π_n (1 + r_n + p_n^(2^k))`.** -/
 theorem G0_eq (k : ℕ) : ∀ (p r : List E), p.length = r.length →
-    G0 p (r.map (1 + ·)) k = ∏ n ∈ range p.length, (1 + r.getD n 0 + UniStatement.sqn (p.getD n 0) k)
+    G0 p (r.map (1 + ·)) k = ∏ n ∈ range p.length, (1 + r.getD n 0 + KeccakVmProofs.UniStatement.sqn (p.getD n 0) k)
   | [], r, _ => by simp [G0]
   | c :: p, [], h => by simp at h
   | c :: p, s :: r, h => by
@@ -120,9 +124,9 @@ theorem G0_eq (k : ℕ) : ∀ (p r : List E), p.length = r.length →
 /-! ## The stages -/
 
 theorem tw2_eq (j : ℕ) (f : E) (b : E × Array E) (KK : ℕ)
-    (hb : b.1 = UniStatement.sqn f ((KK - 1) * (2 * 2 ^ j))) :
-    tw2 j b KK = (UniStatement.sqn f (KK * (2 * 2 ^ j)), b.2.set! (KK * (2 * 2 ^ j))
-      (b.2.getD (KK * (2 * 2 ^ j)) 0 + UniStatement.sqn f (KK * (2 * 2 ^ j)) *
+    (hb : b.1 = KeccakVmProofs.UniStatement.sqn f ((KK - 1) * (2 * 2 ^ j))) :
+    tw2 j b KK = (KeccakVmProofs.UniStatement.sqn f (KK * (2 * 2 ^ j)), b.2.set! (KK * (2 * 2 ^ j))
+      (b.2.getD (KK * (2 * 2 ^ j)) 0 + KeccakVmProofs.UniStatement.sqn f (KK * (2 * 2 ^ j)) *
         b.2.getD (KK * (2 * 2 ^ j) + 2 ^ j) 0)) := by
   unfold tw2
   split_ifs with h
@@ -141,12 +145,13 @@ theorem tw2_eq (j : ℕ) (f : E) (b : E × Array E) (KK : ℕ)
 /-- **A stage's loop**, after `KK` steps: the positions `k = kk·2^(j+1)`, `kk < KK`, updated. -/
 theorem tw2_loop (f : List E) (j : ℕ) (g : Array E) (hg : g.size = 64) : ∀ KK, KK * (2 * 2 ^ j) ≤ 64 →
     ((List.range KK).foldl (tw2 j) (f.getD j 0, g)).2.size = 64 ∧
-      ((List.range KK).foldl (tw2 j) (f.getD j 0, g)).1 = UniStatement.sqn (f.getD j 0) ((KK - 1) * (2 * 2 ^ j)) ∧
+      ((List.range KK).foldl (tw2 j) (f.getD j 0, g)).1 =
+        KeccakVmProofs.UniStatement.sqn (f.getD j 0) ((KK - 1) * (2 * 2 ^ j)) ∧
       ∀ i < 64, ((List.range KK).foldl (tw2 j) (f.getD j 0, g)).2.getD i 0 =
         if i % (2 * 2 ^ j) = 0 ∧ i < KK * (2 * 2 ^ j) then
-          g.getD i 0 + UniStatement.sqn (f.getD j 0) i * g.getD (i + 2 ^ j) 0 else g.getD i 0
+          g.getD i 0 + KeccakVmProofs.UniStatement.sqn (f.getD j 0) i * g.getD (i + 2 ^ j) 0 else g.getD i 0
   | 0, _ => by
-    refine ⟨hg, by simp [UniStatement.sqn], fun i _ ↦ ?_⟩
+    refine ⟨hg, by simp [KeccakVmProofs.UniStatement.sqn], fun i _ ↦ ?_⟩
     simp
   | KK + 1, hKK => by
     have hM : 0 < 2 * 2 ^ j := by positivity
@@ -186,7 +191,7 @@ theorem tw2_loop (f : List E) (j : ℕ) (g : Array E) (hg : g.size = 64) : ∀ K
 /-- **A stage**: `G_i ← G_i + f_j^(2^i) G_(i + 2^j)` for `i ≡ 0 mod 2^(j+1)`. -/
 theorem twStage_getD (f : List E) (g : Array E) (hg : g.size = 64) {j : ℕ} (hj : j < 6) :
     (twStage f g j).size = 64 ∧ ∀ i < 64, (twStage f g j).getD i 0 =
-      if i % (2 * 2 ^ j) = 0 then g.getD i 0 + UniStatement.sqn (f.getD j 0) i * g.getD (i + 2 ^ j) 0
+      if i % (2 * 2 ^ j) = 0 then g.getD i 0 + KeccakVmProofs.UniStatement.sqn (f.getD j 0) i * g.getD (i + 2 ^ j) 0
       else g.getD i 0 := by
   have hdvd : 2 * 2 ^ j ∣ 64 := by
     rw [← pow_succ']
@@ -200,21 +205,21 @@ theorem twStage_getD (f : List E) (g : Array E) (hg : g.size = 64) {j : ℕ} (hj
 
 /-- `P_J(k) = Π_{i<J, bit i of k} f_i^(2^(k − k mod 2^(i+1)))`. -/
 def towP (f : List E) (k J : ℕ) : E :=
-  ∏ i ∈ range J, if k.testBit i then UniStatement.sqn (f.getD i 0) (k - k % 2 ^ (i + 1)) else 1
+  ∏ i ∈ range J, if k.testBit i then KeccakVmProofs.UniStatement.sqn (f.getD i 0) (k - k % 2 ^ (i + 1)) else 1
 
 /-- Position `m` after `J` stages: `Σ_{t<2^J} P_J(m + t) G_(m+t)`. -/
 def twSum (f : List E) (G : ℕ → E) (J m : ℕ) : E :=
   ∑ t ∈ range (2 ^ J), towP f (m + t) J * G (m + t)
 
 theorem bitA {J m t : ℕ} (hm : 2 ^ (J + 1) ∣ m) (ht : t < 2 ^ J) : (m + t).testBit J = false := by
-  rw [Heap.add_eq_xor_of_dvd hm (by rw [pow_succ]; omega), Nat.testBit_xor, Nat.testBit_lt_two_pow ht]
+  rw [Base.Heap.add_eq_xor_of_dvd hm (by rw [pow_succ]; omega), Nat.testBit_xor, Nat.testBit_lt_two_pow ht]
   obtain ⟨q, rfl⟩ := hm
   rw [Nat.testBit_two_pow_mul]
   simp
 
 theorem bitB {J m t : ℕ} (hm : 2 ^ (J + 1) ∣ m) (ht : t < 2 ^ J) :
     (m + (2 ^ J + t)).testBit J = true := by
-  rw [Heap.add_eq_xor_of_dvd hm (by rw [pow_succ]; omega), Nat.testBit_xor, Nat.testBit_two_pow_add_eq,
+  rw [Base.Heap.add_eq_xor_of_dvd hm (by rw [pow_succ]; omega), Nat.testBit_xor, Nat.testBit_two_pow_add_eq,
     Nat.testBit_lt_two_pow ht]
   obtain ⟨q, rfl⟩ := hm
   rw [Nat.testBit_two_pow_mul]
@@ -229,7 +234,7 @@ theorem expB {J m t : ℕ} (hm : 2 ^ (J + 1) ∣ m) (ht : t < 2 ^ J) :
 
 /-- **The stage identity**: `S_{J+1}(m) = S_J(m) + f_J^(2^m) S_J(m + 2^J)`, `m ≡ 0 mod 2^(J+1)`. -/
 theorem twSum_succ (f : List E) (G : ℕ → E) (J m : ℕ) (hm : 2 ^ (J + 1) ∣ m) :
-    twSum f G (J + 1) m = twSum f G J m + UniStatement.sqn (f.getD J 0) m * twSum f G J (m + 2 ^ J) := by
+    twSum f G (J + 1) m = twSum f G J m + KeccakVmProofs.UniStatement.sqn (f.getD J 0) m * twSum f G J (m + 2 ^ J) := by
   unfold twSum
   have hr : range (2 ^ (J + 1)) = range (2 ^ J + 2 ^ J) := by rw [pow_succ, mul_two]
   rw [hr, Finset.sum_range_add, Finset.mul_sum]
@@ -297,7 +302,7 @@ theorem towP_eq_coefD (f : List E) (k : ℕ) : towP f k 6 = coefD (fun j ↦ f.g
 theorem ringWeightE_eq (p r map : List E) (hpr : p.length = r.length) :
     ringWeightE p (r.map (1 + ·)) map =
       ∑ k ∈ range 64, (Pi1.Rounds.Flock.towerCoefficients map).getD k 0 *
-        ∏ n ∈ range p.length, (1 + r.getD n 0 + UniStatement.sqn (p.getD n 0) k) := by
+        ∏ n ∈ range p.length, (1 + r.getD n 0 + KeccakVmProofs.UniStatement.sqn (p.getD n 0) k) := by
   rw [ringWeightE_folds, show (64 : ℕ) = 63 + 1 from rfl]
   obtain ⟨-, hg2⟩ := tw1_loop p (r.map (1 + ·)) 63
   have hsize : ((List.range (63 + 1)).foldl (tw1 (r.map (1 + ·))) (p, #[])).2.size = 64 := by

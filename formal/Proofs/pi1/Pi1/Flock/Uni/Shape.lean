@@ -17,7 +17,7 @@ the fold as the rounds' challenges and the last claim.
 
 namespace Pi1.Flock.Uni
 
-open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics
+open KeccakVmProofs.UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics
 
 /-! ## A round of a transcript -/
 

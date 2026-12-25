@@ -120,7 +120,7 @@ theorem bytecodeFinal_holds : RelationHolds (hst trace program c2)
 /-- **The memory's limbs' relation**: `Σ_k w_(3+k) limb_k(t)` is the pull fingerprint less its known part. -/
 theorem memory_holds :
     let w := digitsAt trace.shape t
-    let weights := (UniStatement.eqKernel alphas).toList
+    let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
     let vals := seven trace program c2 alphas beta t
     RelationHolds (hst trace program c2)
       ⟨(List.range 3).map fun k ↦ term (.memory k) (w.take trace.shape.logMemory) weights[3 + k]!,

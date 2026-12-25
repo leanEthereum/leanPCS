@@ -65,7 +65,7 @@ def digitsAt (shape : Shape) (t : E) : List E := digitsE t (max shape.heap.h (sh
 def coordinatesAtE (t : E) (functionals : Array (Array K)) : List E :=
   let frobenius := successorsTakeE t (fun x ↦ x * x) functionals.size
   functionals.toList.map fun row ↦
-    UniStatement.esum (((row.toList.zip frobenius).filter fun (a, _) ↦ a ≠ 0).map fun (a, x) ↦ ofK a * x)
+    KeccakVmProofs.UniStatement.esum (((row.toList.zip frobenius).filter fun (a, _) ↦ a ≠ 0).map fun (a, x) ↦ ofK a * x)
 
 /-- `coordinates_at` gives one coordinate a functional. -/
 theorem length_coordinatesAtE (t : E) (fs : Array (Array K)) : (coordinatesAtE t fs).length = fs.size := by

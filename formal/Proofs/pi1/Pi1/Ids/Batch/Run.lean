@@ -23,8 +23,8 @@ namespace Pi1.Ids
 open LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code
 
 /-- Horner's rule from the top is the fold from the right. -/
-theorem polyEvalE_eq (c : List E) (p : E) : polyEvalE c p = UniStatement.polyEval c p := by
-  unfold polyEvalE UniStatement.polyEval
+theorem polyEvalE_eq (c : List E) (p : E) : polyEvalE c p = KeccakVmProofs.UniStatement.polyEval c p := by
+  unfold polyEvalE KeccakVmProofs.UniStatement.polyEval
   rw [List.foldl_reverse]
 
 /-- **Spec's `β_1` is the PIOP's.** -/
@@ -88,7 +88,7 @@ theorem sumcheckPairsE_eq (np : ℕ) (claim : E) (rs : List (List E × List E)) 
   rw [hmap]
   simp only [pointAfter3, claimAfter3, hd, sumcheckFold, List.map_cons, List.map_nil, List.zip_cons_cons,
     List.zip_nil_left, List.foldl_cons, List.foldl_nil, hz, hab, List.headD_cons, roundPolyE, claimAfterN,
-    pointAfterN, Pi1.Piop.narrowE_narrowE, roundCoeffs, polyEvalE_eq, UniStatement.esum, List.drop_one,
+    pointAfterN, Pi1.Piop.narrowE_narrowE, roundCoeffs, polyEvalE_eq, KeccakVmProofs.UniStatement.esum, List.drop_one,
     List.tail_cons, List.foldl_cons, List.foldl_nil, zero_add, List.getD_cons_zero, List.getD_cons_succ]
   simp
 

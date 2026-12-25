@@ -31,7 +31,7 @@ message and its challenges before `i` (`AgreeAt`).
 namespace Pi1.Flock.Keccak
 
 open Pi1.Rounds hiding rd
-open UniStatement LeanVM.Parameters LeanVM.Semantics Finset Polynomial Pi1.Flock Pi1.Flock.Uni
+open KeccakVmProofs.UniStatement LeanVM.Parameters LeanVM.Semantics Finset Polynomial Pi1.Flock Pi1.Flock.Uni
 open LeanVM.Protocol (Column)
 
 /-! ## The parse -/

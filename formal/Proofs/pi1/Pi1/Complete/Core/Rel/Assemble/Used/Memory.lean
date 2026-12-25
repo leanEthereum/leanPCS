@@ -27,7 +27,7 @@ variable {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
   {heap : Array E}
 
 theorem weights_two (c : E) :
-    (UniStatement.eqKernel (busSquares c 4)).toList[2]! = (eqTableE (busSquares c 4)).getD 2 0 := by
+    (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList[2]! = (eqTableE (busSquares c 4)).getD 2 0 := by
   rw [uniEqKernel_eq, getElem!_toList]
 
 theorem count_plain {r : ℕ} (h : 2 ≤ r) : Spec.Pi1.degree (2 * (2 ^ r - 1)) (2 ^ r) + 1 = 2 ^ r - 1 := by
@@ -86,14 +86,14 @@ theorem memory_rel (hR : readsAgree = true) (hF : TraceFacts trace program publi
     ← address_eval trace program U.hlm t] at halg
   -- the verifier's pull and push
   obtain ⟨hpull, hpush, -, -⟩ := mainRelsE_plain trace.shape (publicWords trace.publicInput) (busSquares c 4)
-    (UniStatement.eqKernel (busSquares c 4)).toList beta gamma t (digitsAt trace.shape t)
+    (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList beta gamma t (digitsAt trace.shape t)
     (valuesAt trace (c1Of trace) (setupOf trace program) (c2At trace program c beta gamma heap) (busSquares c 4) beta t)
   rw [seven_eq_drop trace program c beta gamma t heap hR] at hpull hpush
   have hpull' : (mOf trace program c beta gamma t heap).memoryPull =
       (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 2 0 := hpull
   have hpush' : (mOf trace program c beta gamma t heap).memoryPush =
       (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 2 0 +
-        (UniStatement.eqKernel (busSquares c 4)).toList[2]! *
+        (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList[2]! *
           (1 + (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 0 0) :=
     hpush
   rw [hpush', hpull', seven_0, seven, sevenOf_getD2, weights_two, digit_r t U.hrt]
@@ -154,14 +154,14 @@ theorem bytecode_rel (hR : readsAgree = true) (hF : TraceFacts trace program pub
     bcPrint_one W beta F S] at halg
   -- the verifier's pull and push
   obtain ⟨-, -, hpull, hpush⟩ := mainRelsE_plain trace.shape (publicWords trace.publicInput) (busSquares c 4)
-    (UniStatement.eqKernel (busSquares c 4)).toList beta gamma t (digitsAt trace.shape t)
+    (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList beta gamma t (digitsAt trace.shape t)
     (valuesAt trace (c1Of trace) (setupOf trace program) (c2At trace program c beta gamma heap) (busSquares c 4) beta t)
   rw [seven_eq_drop trace program c beta gamma t heap hR] at hpull hpush
   have hpull' : (mOf trace program c beta gamma t heap).bytecodePull =
       (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 4 0 := hpull
   have hpush' : (mOf trace program c beta gamma t heap).bytecodePush =
       (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 4 0 +
-        (UniStatement.eqKernel (busSquares c 4)).toList[2]! *
+        (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList[2]! *
           (1 + (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 3 0) :=
     hpush
   have hpv : (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 4 0 =

@@ -35,7 +35,7 @@ the event, as the verifier applies it (`sampleNarrow`); the bounds are stated wi
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters OracleComp Finset UniStatement Pi1.Rounds Polynomial
+open LeanVM.Parameters OracleComp Finset KeccakVmProofs.UniStatement Pi1.Rounds Polynomial
 open scoped ENNReal
 
 /-! ## The fibers of `narrowE` -/

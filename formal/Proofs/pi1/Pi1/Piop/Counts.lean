@@ -73,7 +73,7 @@ theorem ncard_narrow_turn_le (R : RbrPiop rounds St M) {j X : ℕ} (hj : j < rou
 
 /-- **A narrow cut twice is one.** -/
 theorem narrowE_narrowE (x : E) : Pi1.Rounds.narrowE (Pi1.Rounds.narrowE x) = Pi1.Rounds.narrowE x := by
-  show UniStatement.eNew ((Pi1.Rounds.narrowE x).limb 0).lane ((Pi1.Rounds.narrowE x).limb 1).lane
+  show KeccakVmProofs.UniStatement.eNew ((Pi1.Rounds.narrowE x).limb 0).lane ((Pi1.Rounds.narrowE x).limb 1).lane
     (((Pi1.Rounds.narrowE x).limb 2).lane &&& 0xFFFFFFFF) = Pi1.Rounds.narrowE x
   rw [Pi1.Rounds.narrowE_limb0, Pi1.Rounds.narrowE_limb1, Pi1.Rounds.narrowE_limb2, Pi1.Rounds.K_lane_ofLane,
     UInt64.and_assoc, UInt64.and_self]

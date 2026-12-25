@@ -102,11 +102,11 @@ theorem c2P_eval_congr (S : Shape) (c2 : Stk) (col : Column) (P P' : ℕ → Pol
   colPoly_eval_congr _ _ _ P P' x y h
 
 theorem omega_cantorN_eq {n : ℕ} (hn : n ≤ 32) {i : ℕ} (hi : i < 2 ^ n) :
-    Heap.omega (cantorN n hn) i = pointE i := (pointE_eq_omega hn hi).symm
+    Base.Heap.omega (cantorN n hn) i = pointE i := (pointE_eq_omega hn hi).symm
 
 /-- **The tree from its identity.** -/
 theorem tree_of_treeP (S : Shape) (c2 : Stk) (hh1 : 1 ≤ S.heap.h) (hh : S.heap.h ≤ 32)
-    (ht : treeP S c2 = 0) : Heap.TreeHolds S.heap.h (heapT S c2) := by
+    (ht : treeP S c2 = 0) : Base.Heap.TreeHolds S.heap.h (heapT S c2) := by
   have hq : ∀ x : E, QuotientSecurity.sq x * ((c2P S c2 .heap digitP).eval (QuotientSecurity.sq x) +
       (c2P S c2 .heap digitP).eval x * (c2P S c2 .heap digitP).eval (x + 1)) +
       QuotientSecurity.sq^[S.heap.h] x * (c2P S c2 (.treeQuotient 0) digitP +
@@ -122,9 +122,9 @@ theorem tree_of_treeP (S : Shape) (c2 : Stk) (hh1 : 1 ≤ S.heap.h) (hh : S.heap
     simp only [eval_digitP, Function.iterate_one] at this
     simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_digitP]
     linear_combination this
-  have h1 := Heap.treeHolds_omega (cantorN S.heap.h hh) hh1
+  have h1 := Base.Heap.treeHolds_omega (cantorN S.heap.h hh) hh1
     (T := fun x ↦ (c2P S c2 .heap digitP).eval x)
-    (Heap.tree_of_quotient (cantorN S.heap.h hh) (T := fun x ↦ (c2P S c2 .heap digitP).eval x)
+    (Base.Heap.tree_of_quotient (cantorN S.heap.h hh) (T := fun x ↦ (c2P S c2 .heap digitP).eval x)
       (Q := fun x ↦ (c2P S c2 (.treeQuotient 0) digitP +
         digitP S.heap.h * c2P S c2 (.treeQuotient 1) digitP).eval x)
       (fun x _ ↦ hq x))
@@ -186,7 +186,7 @@ theorem mixP_eval_pointE (b : Block) {k : ℕ} (hal : 2 ^ b.r ∣ b.position) (h
     (mixP b l).eval (pointE k) = (digitP l).eval (pointE (b.position + k)) := by
   have hk32 : k < 2 ^ 32 := by omega
   have hp32 : b.position < 2 ^ 32 := by omega
-  rw [eval_digitP_pointE l hpk, Heap.add_eq_xor_of_dvd hal hk, shiftRight_xor,
+  rw [eval_digitP_pointE l hpk, Base.Heap.add_eq_xor_of_dvd hal hk, shiftRight_xor,
     pointE_xor (shiftRight_lt_of hp32) (shiftRight_lt_of hk32)]
   unfold mixP
   split_ifs with hl

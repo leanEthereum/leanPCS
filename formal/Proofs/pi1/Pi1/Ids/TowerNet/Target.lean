@@ -27,18 +27,19 @@ open LeanVM.Parameters Spec.Pi1.Tower Pi1.Sound.Code Pi1.Flock.Uni
 
 /-! ## Scalars -/
 
-theorem frob_eq_sqn : ∀ (x : E) (k : ℕ), frob x k = UniStatement.sqn x k
+theorem frob_eq_sqn : ∀ (x : E) (k : ℕ), frob x k = KeccakVmProofs.UniStatement.sqn x k
   | _, 0 => rfl
   | x, k + 1 => frob_eq_sqn (x * x) k
 
-theorem squareNE_eq_sqn : ∀ (x : E) (k : ℕ), squareNE x k = UniStatement.sqn x k
+theorem squareNE_eq_sqn : ∀ (x : E) (k : ℕ), squareNE x k = KeccakVmProofs.UniStatement.sqn x k
   | _, 0 => rfl
   | x, k + 1 => squareNE_eq_sqn (x * x) k
 
 theorem conjugate_eq_flock (c : E) (j : ℕ) : conjugate c j = Pi1.Rounds.Flock.conjugate c j :=
   frob_eq_sqn c (2 ^ j)
 
-theorem intoSubfield_eq (j : ℕ) : intoSubfield Spec.Pi1.gen j = Pi1.Rounds.Flock.intoSubfield UniStatement.gen j := by
+theorem intoSubfield_eq (j : ℕ) :
+    intoSubfield Spec.Pi1.gen j = Pi1.Rounds.Flock.intoSubfield KeccakVmProofs.UniStatement.gen j := by
   unfold intoSubfield Pi1.Rounds.Flock.intoSubfield
   rw [Pi1.Rounds.epow_eq_pow]
   rfl
@@ -185,7 +186,8 @@ theorem nodes_eq (s : List E) (hs : s.length = 64) :
 def lvl (t f : E) (j : ℕ) (l : List E) : List E :=
   (List.range (l.length / 2)).map fun q ↦
     l.getD (2 * q) 0 + t * l.getD (2 * q + 1) 0 +
-      f * (UniStatement.sqn (l.getD (2 * q) 0) (2 ^ j) + t * UniStatement.sqn (l.getD (2 * q + 1) 0) (2 ^ j))
+      f * (KeccakVmProofs.UniStatement.sqn (l.getD (2 * q) 0) (2 ^ j) +
+        t * KeccakVmProofs.UniStatement.sqn (l.getD (2 * q + 1) 0) (2 ^ j))
 
 theorem targetPairsE_eq (t f : E) (j : ℕ) : ∀ (l : List E), targetPairsE t f j l = lvl t f j l
   | [] => rfl

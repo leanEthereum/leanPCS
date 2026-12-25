@@ -8,7 +8,7 @@ public import Pi1.Complete.Core.Flock.Algebra
 
 `Spec.Pi1.FlockProver.lagrange 8 z` (the prover's weights of the nodes `φ(0) … φ(7)` at `z`) is the Lagrange basis
 over those nodes at `z` (`lagrange_eval`), the code's `lagrangeWeights 8 z` (`lagrange_getD`); the nodes are distinct
-(`FlockSound.Uni.phi_injOn`); on a node in `K` the weights lie in `K` (`Skip/InK.lean`'s `inK_lagrange`).
+(`KeccakVmProofs.UniStatement.phi_injOn`); on a node in `K` the weights lie in `K` (`Skip/InK.lean`'s `inK_lagrange`).
 -/
 
 @[expose] public section
@@ -65,9 +65,9 @@ theorem lagrange_prod (z : E) {s : Nat} (hs : s < 8) :
     (lagrange 8 z).getD s 0 =
       ∏ j ∈ (range 8).erase s, (Spec.Pi1.phi s - Spec.Pi1.phi j)⁻¹ * (z - Spec.Pi1.phi j) := by
   rw [lagrange_getD 8 z hs, show (8 : Nat) = 2 ^ 3 from rfl,
-    show Spec.Pi1.windowDenominator (2 ^ 3) = UniStatement.Flock.windowDenominator (2 ^ 3) from rfl,
-    FlockSound.Uni.windowDenominator_eq (n := 3) hs, Finset.prod_mul_distrib, Finset.prod_inv_distrib]
-  simp only [FlockSound.Uni.sub_eq_add_E]
+    show Spec.Pi1.windowDenominator (2 ^ 3) = KeccakVmProofs.UniStatement.Flock.windowDenominator (2 ^ 3) from rfl,
+    KeccakVmProofs.UniStatement.windowDenominator_eq (n := 3) hs, Finset.prod_mul_distrib, Finset.prod_inv_distrib]
+  simp only [KeccakVmProofs.UniStatement.sub_eq_add_E]
   rfl
 
 /-- The nodes `φ(0) … φ(7)` indexed by `Fin 8`. -/

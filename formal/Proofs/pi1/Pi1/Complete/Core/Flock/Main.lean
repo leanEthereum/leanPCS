@@ -37,7 +37,7 @@ def lowAt (t : Array E) (chi : List E) : E := (chi.foldl foldLow t)[0]!
 
 /-- **The skip's interpolation**: at every skip challenge, the coset values interpolate to the zerocheck's sum. -/
 def ZcInit (κ : Nat) (c' : E) (words : Array UInt64) : Prop :=
-  ∀ zSkip : E, UniStatement.dot (UniStatement.Flock.lagrangeWeights 16 zSkip)
+  ∀ zSkip : E, KeccakVmProofs.UniStatement.dot (KeccakVmProofs.UniStatement.Flock.lagrangeWeights 16 zSkip)
       (List.replicate 8 0 ++ cosetValues (14 + κ) (zcR (14 + κ) c') (FlockBlock.abWords words).1
         (FlockBlock.abWords words).2 words) =
     zcSum (zcR (14 + κ) c') (hatOf zSkip (14 + κ) (FlockBlock.abWords words).1)

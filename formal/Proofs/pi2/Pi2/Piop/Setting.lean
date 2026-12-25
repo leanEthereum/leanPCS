@@ -45,7 +45,7 @@ theorem Shape.logN_le_ext {c : Circuit} (S : Shape c) : c.logN ≤ extBasis := b
 /-- **`Z_V = S^m` on the deployed points.** -/
 theorem vanishing_omega {c : Circuit} (S : Shape c) : Vanishing (2 ^ c.logN) omega (digitPoly c.logN) := by
   have h := vanishing_digitPoly (cantorBasis cantorOK) S.logN_le_ext S.logN_pos
-  have e : (Heap.omega (cantorBasis cantorOK) : Nat → E) = omega := funext fun i ↦ (omega_eq cantorOK i).symm
+  have e : (Base.Heap.omega (cantorBasis cantorOK) : Nat → E) = omega := funext fun i ↦ (omega_eq cantorOK i).symm
   rwa [e] at h
 
 /-- The public side's term `J`: its tag and value at the public scalars. -/

@@ -59,7 +59,7 @@ Choices:
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters OracleComp Finset UniStatement Pi1.Rounds Polynomial
+open LeanVM.Parameters OracleComp Finset KeccakVmProofs.UniStatement Pi1.Rounds Polynomial
 open scoped ENNReal
 
 /-! ## `GF(4)` -/
@@ -574,12 +574,12 @@ theorem epow_eq_pow (x : E) (n : ℕ) : epow x n = x ^ n := by
   rw [epow, epowAux_eq_pow _ _ _ _ Nat.lt_log2_self, one_mul]
 
 /-- `GEN = E(2)` is `x` in `K`, leanerVM's `g`. -/
-theorem gen_eq_ofK : UniStatement.gen = ofK LeanVM.Parameters.g := by
+theorem gen_eq_ofK : KeccakVmProofs.UniStatement.gen = ofK LeanVM.Parameters.g := by
   rw [ofK_eq_ofLimbs]
   rfl
 
 /-- `x^((2^64 − 1)/3)`, the element of order `3` `cantorBeta1` starts from. -/
-def cantorG : E := epow UniStatement.gen ((2 ^ 64 - 1) / 3)
+def cantorG : E := epow KeccakVmProofs.UniStatement.gen ((2 ^ 64 - 1) / 3)
 
 theorem cantorBeta1_eq :
     cantorBeta1 = if (cantorG.limb 0).lane &&& 1 = 0 then cantorG else cantorG + 1 := rfl

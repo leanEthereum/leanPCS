@@ -17,7 +17,7 @@ The parts of Flock's data the round-by-round argument reads.
 
 namespace Pi1.Rounds.Flock
 
-open LeanVM.Parameters LeanVM.Semantics UniStatement UniStatement.Flock
+open LeanVM.Parameters LeanVM.Semantics KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
 
 /-- `End`. -/
 inductive End where

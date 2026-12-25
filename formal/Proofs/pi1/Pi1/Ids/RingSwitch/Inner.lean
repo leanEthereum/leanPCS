@@ -21,7 +21,7 @@ point `p` (`mergedPoint_take`) and, `q_flock` one aligned block of `C1` (`QfBloc
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds UniStatement Spec Spec.Pi1 Pi1.Sound.Code Finset
+open LeanVM.Parameters Pi1.Rounds KeccakVmProofs.UniStatement Spec Spec.Pi1 Pi1.Sound.Code Finset
 
 /-! ## A selector on the cube -/
 
