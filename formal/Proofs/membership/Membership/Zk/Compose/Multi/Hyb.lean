@@ -29,6 +29,7 @@ namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (LSpec RomCache RomSim runS_bind runS_pure)
 open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 

@@ -22,6 +22,7 @@ a function of the answer (`stepW`: the simulator's bookkeeping `Common.replaySte
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose
+open LeanPcs.Zk (LSpec RomCache lazyImpl plainBase toRSpec)
 
 /-- **A call of `π`, `π⁻¹` on the simulator's lanes.** -/
 def toLanes : Rpm.PermutationQuery → Common.PermutationQuery Common.KState320

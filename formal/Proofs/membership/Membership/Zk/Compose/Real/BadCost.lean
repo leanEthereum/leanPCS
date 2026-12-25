@@ -26,6 +26,7 @@ out-of-domain points of `W`'s and `T`'s roots (`oodBad`) and the verifier's runs
 namespace Membership.Zk.Compose
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (chain openCost)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
 open LeanVM.Prover (grindTries)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
@@ -82,7 +83,7 @@ theorem oodBadR_cost {shape : LeanPcs.Shape} (c : Prover.Committed shape) :
   rw [Rpm.queryCostAtMost_permutationCallCost_iff,
     LeanPcs.Natural.oodPointWith_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
       (fun x f ↦ Rpm.toOracleComp_bind x f)]
-  exact Calls.oodPointWith_cost PcsUse.hashCost_toOracleComp _ _
+  exact LeanPcs.Zk.Calls.oodPointWith_cost PcsUse.hashCost_toOracleComp _ _
 
 theorem openBadR_cost {shape : LeanPcs.Shape} (hv : shape.Valid) {k : Nat} (c : Prover.Committed shape)
     (point : Vector E shape.n) (dataPoint : Vector E k) (proof : Spec.Bytes) :

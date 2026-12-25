@@ -1,12 +1,15 @@
 module
 
 public import PcsUse.Zk.Step.FixedAnswer
+public import LeanVM.Pcs.Zk.Step.BadSplit
+public import LeanVM.Pcs.Zk.Step.RunIdealOpeningCoins
 
 /-!
 # The bad histories, in two parts
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/BadSplit.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 A bad history of the game (`GBad`) is one with a mismatch (`Mismatch`: an answer to `plant` or to
 `announce` that the environment does not give, but for a coincidence of the simulated
@@ -52,13 +55,6 @@ def Mismatch {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (history : GHistor
 
 /-! ## Prefixes -/
 
-/-- The script's moves of a prefix of a history are a prefix of its script's moves. -/
-theorem iopPart_prefix {n : Nat} {τ' τ : GHistory n} (h : τ' <+: τ) :
-    iopPart τ' <+: iopPart τ := by
-  obtain ⟨t, rfl⟩ := h
-  rw [iopPart, iopPart, List.filterMap_append]
-  exact List.prefix_append _ _
-
 /-- A mismatch of a prefix of a history is one of the history. -/
 theorem Mismatch.of_prefix {n : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ' τ : GHistory n}
     (hp : τ' <+: τ) (h : Mismatch data τ') : Mismatch data τ := by
@@ -67,68 +63,9 @@ theorem Mismatch.of_prefix {n : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ'
   · exact .inr ⟨o, p, v, z', hp.subset hmem, .inl h⟩
   · exact .inr ⟨o, p, v, z', hp.subset hmem, .inr ⟨z, hp.subset hz, h⟩⟩
 
-/-- **The challenges of level `0` of a history**: its first challenge, its next six, and the
-positions of its openings of the committed matrix `0`. -/
-def coinsOf (history : History) : Level0Coins where
-  epsilon := (challengesOf history).headD 0
-  alphas := ((challengesOf history).drop 1).take Whir.initialFold
-  queries := history.flatMap fun
-    | ⟨.query, opening⟩ =>
-      if (show Nat × List Nat from opening).1 = 0 then (show Nat × List Nat from opening).2 else []
-    | _ => []
-
-/-- **A history is within its own challenges.** -/
-theorem within_coinsOf (history : History) : Within (coinsOf history) history := by
-  refine ⟨fun c hc ↦ ?_, fun j c hj hc _ ↦ ?_, fun ps hmem x hx ↦ ?_⟩
-  · show c = (challengesOf history).headD 0
-    cases hl : challengesOf history with
-    | nil => rw [hl] at hc; exact absurd hc (by simp)
-    | cons a t =>
-      rw [hl] at hc
-      simpa using hc.symm
-  · show (((challengesOf history).drop 1).take Whir.initialFold)[j]? = some c
-    rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
-    exact hc
-  · show x ∈ history.flatMap _
-    exact List.mem_flatMap.mpr ⟨_, hmem, by simpa using hx⟩
-
-/-- **The challenges `coins` complete the challenges `c` of a history after its first fold
-challenge in `K`**: the same batching challenge and positions, and each fold challenge of `c`
-that is outside `K`, with those before it. -/
-def Completes (c coins : Level0Coins) : Prop :=
-  coins.epsilon = c.epsilon ∧ coins.queries = c.queries ∧
-    ∀ (j : Nat) (x : E), c.alphas[j]? = some x →
-      (∀ i ≤ j, ∀ x' : E, c.alphas[i]? = some x' → inK x' = false) → coins.alphas[j]? = some x
-
-/-- **A history is within the challenges that complete its own**, up to its first fold challenge
-in `K`. -/
-theorem within_of_completes {history : History} {coins : Level0Coins}
-    (h : Completes (coinsOf history) coins) : Within coins history := by
-  obtain ⟨hε, hq, hα⟩ := h
-  have hw := within_coinsOf history
-  have key : ∀ j c, j < Whir.initialFold →
-      ((challengesOf history)[j + 1]? = some c ↔ (coinsOf history).alphas[j]? = some c) :=
-    fun j c hj ↦ by
-      show _ ↔ (((challengesOf history).drop 1).take Whir.initialFold)[j]? = some c
-      rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
-  refine ⟨fun c hc ↦ (hw.1 c hc).trans hε.symm, fun j c hj hc hK ↦ ?_, fun ps hmem x hx ↦ ?_⟩
-  · exact hα j c ((key j c hj).mp hc) fun i hi x' hx' ↦
-      hK i hi x' ((key i x' (by omega)).mpr hx')
-  · rw [hq]
-    exact hw.2.2 ps hmem x hx
-
 /-- **Some good challenges complete the challenges `c` of a history.** -/
 def goodStop (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
   ∃ coins, Completes c coins ∧ ZkLayout.good n logInvRate p z coins
-
-/-- **The challenges of the opening of a history are in `B`**: an answer to `announce` gives a
-point `p` and an out-of-domain point `z'`, and the challenges of level `0` of the script's moves
-of the history (`coinsOf`) are in `B p z'`. -/
-def OpenedIn {n : Nat} (B : Vector E n → List E → Level0Coins → Prop) (history : GHistory n) :
-    Prop :=
-  ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
-    (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ history ∧
-      B p z' (coinsOf (iopPart history))
 
 /-- **A history of the game that turns bad** has a mismatch, or an opening whose
 challenges no good ones complete. -/
@@ -144,26 +81,6 @@ theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
     exact (within_of_completes hc).of_prefix (iopPart_prefix hp)
 
 /-! ## The histories of the strategy -/
-
-/-- **The run with its trace follows its transcript**: every trace and result the run can give
-are a transcript that the computation follows to that result. -/
-theorem follows_of_mem_support_runTrace {Q σ α : Type} {A : Q → Type}
-    (env : (q : Q) → StateT σ ProbComp (A q)) :
-    ∀ (c : Rpm.Free Q A α) (s : σ) (y : Rpm.Free.Trace Q A σ × α),
-      y ∈ support (c.runTrace env s) → c.Follows y.1.transcript y.2 := by
-  intro c
-  induction c with
-  | pure a =>
-    intro s y hy
-    rw [Rpm.Free.runTrace_pure, support_pure, Set.mem_singleton_iff] at hy
-    subst hy
-    exact Rpm.Free.follows_pure_iff.mpr ⟨rfl, rfl⟩
-  | query q k ih =>
-    intro s y hy
-    rw [Rpm.Free.runTrace_query] at hy
-    simp only [support_bind, support_map, Set.mem_iUnion, Set.mem_image, exists_prop] at hy
-    obtain ⟨z, -, y', hy', rfl⟩ := hy
-    exact Rpm.Free.follows_query_cons_self_iff.mpr (ih z.1 z.2 y' hy')
 
 end LeanPcs.Zk.Masked
 

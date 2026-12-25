@@ -32,6 +32,7 @@ open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics
 open Security.Membership (Adversary Outcome BreaksKnowledgeSoundness ksBound knowledgeSoundnessExperiment)
 open Membership.Soundness (TraceOutcome experimentT experimentC acceptsT acceptsC checkWith capped)
 open LeanPcs.Zk.Masked Membership.Zk.Compose
+open LeanPcs.Zk (embedZ lazyImpl liftZ liftZ_cost plainBase runRom toModel)
 open OracleComp OracleSpec
 open scoped ENNReal
 

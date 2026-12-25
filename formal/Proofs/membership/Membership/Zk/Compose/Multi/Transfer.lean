@@ -25,6 +25,7 @@ public import Membership.Zk.Compose.Multi.Step
 namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure liftZ toModel zCost)
 open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 open scoped ENNReal

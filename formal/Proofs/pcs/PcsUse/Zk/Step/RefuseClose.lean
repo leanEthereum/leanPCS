@@ -1,12 +1,14 @@
 module
 
 public import PcsUse.Zk.Step.RefuseBound
+public import LeanVM.Pcs.Zk.Step.RefuseClose
 
 /-!
 # The refusals' step
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RefuseClose.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `refuse_close : RefuseClose`: the Merkle-lazy world on the simulator's table, false when no
 commitment is made, and the same world going on with the commitment that stands for none output
@@ -25,14 +27,6 @@ set_option linter.concreteInstances false
 namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
-
-omit [ZkLayout] in
-/-- The refusals' error as a real number is the bound of `headRefused_le`. -/
-theorem refuseError_eq (Q : Nat) :
-    ((refuseError Q : Rat) : ℝ) = ((Q : ℝ) + 2 ^ 41) / 2 ^ 200 := by
-  unfold refuseError
-  push_cast
-  rfl
 
 /-- The Merkle-lazy world on the simulator's table, false or going on when no commitment is made
 (`RefuseClose`). -/
