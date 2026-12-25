@@ -13,7 +13,7 @@ use quotient::circuit::{membership, membership_inputs};
 use quotient::statement::{DEPTH, Secret};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
-use quotient::v5z::prover::prove_with_seed;
+use quotient::v5z::prover::prove_with_seed_insecure;
 use quotient::v5z::verifier::{open, verify, verify_openings};
 
 #[global_allocator]
@@ -57,7 +57,7 @@ fn main() {
         let cells = circuit.cells(&membership_inputs(&secret));
         cells_t.push(start.elapsed().as_secs_f64());
         let start = Instant::now();
-        let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed);
+        let proved = prove_with_seed_insecure(&half, &index, &commitment, &statement, &cells, &seed);
         reduce_t.push(start.elapsed().as_secs_f64());
         let start = Instant::now();
         let openings = open(proved.tables, &proved.claims, &index);
