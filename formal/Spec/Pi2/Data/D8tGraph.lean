@@ -1387,9 +1387,9 @@ def d8tGraph : Graph where
   given := (66, 3)
   claims := [
     ⟨.calldata 186, .calldata 218, .node 23, [.node 43, .node 1257, .node 1258, .node 49, .node 51, .node 53, .node 55, .node 57, .node 59, .node 61, .node 63, .node 65, .node 67, .node 69, .node 71, .node 73, .node 75, .node 77, .node 79, .node 81, .node 83, .node 85, .node 87, .node 89], .node 1275⟩,
-    ⟨.const 0xcb57c66e378f13eb307677abf0be57965fa611e62a353330fa933ab130d9d719, .const 0xf44193544e218cfd000000000000000000000000000000000000000000000000, .const 0x34a5dd1b5409ce8e04d8809b28e16925fb96d215cd00dc61, [.node 32, .node 45, .node 47, .node 49, .node 51, .node 53, .node 55, .node 57, .node 59, .node 61, .node 63, .node 65, .node 67, .node 69, .node 71, .node 73, .node 75, .node 77, .node 79, .node 81, .node 83, .node 85, .node 87, .node 89], .node 41⟩,
+    ⟨.const 0x30a7a7be335aebd3de2941384d18fab1ccf02fb59db356e959d0fa3b7735e9bf, .const 0xd667e2249661385a000000000000000000000000000000000000000000000000, .const 0xf0e236ce4ca51396c156c69c5d5a7ce298e08e283d4d0a7b, [.node 32, .node 45, .node 47, .node 49, .node 51, .node 53, .node 55, .node 57, .node 59, .node 61, .node 63, .node 65, .node 67, .node 69, .node 71, .node 73, .node 75, .node 77, .node 79, .node 81, .node 83, .node 85, .node 87, .node 89], .node 41⟩,
     ⟨.calldata 250, .calldata 282, .node 30, [.node 1210, .node 1212, .node 1214, .node 1216, .node 1218, .node 1220, .node 1222, .node 1224, .node 1226, .node 1228, .node 1230, .node 1232, .node 1234, .node 1236, .node 1238, .node 1240, .node 1242, .node 1244, .node 1246, .node 1248, .node 1250, .node 1252, .node 1254, .node 1256, .node 1203, .node 1204, .node 1201, .node 1202], .node 1208⟩]
-  seedPrefix := [0x6c, 0x65, 0x61, 0x6e, 0x76, 0x6d, 0x2d, 0x72, 0x65, 0x63, 0x2d, 0x70, 0x69, 0x32, 0x76, 0x31, 0x30, 0xa0, 0xa9, 0x1b, 0x31, 0xc9, 0xa4, 0x3d, 0xf3, 0x05, 0x0f, 0xcc, 0x34, 0xd6, 0x6d, 0x30, 0xdd, 0x98, 0x30, 0xb5, 0x68, 0xad, 0xbb, 0x03, 0xa1, 0x09, 0xba, 0x80, 0x62, 0x51, 0x74, 0xd9, 0xfa]
+  seedPrefix := [0x6c, 0x65, 0x61, 0x6e, 0x76, 0x6d, 0x2d, 0x72, 0x65, 0x63, 0x2d, 0x70, 0x69, 0x32, 0x76, 0x31, 0x30, 0xec, 0x0c, 0x8c, 0xa5, 0x9f, 0x4d, 0xe4, 0x08, 0x4e, 0x20, 0x9e, 0x68, 0x59, 0x04, 0x44, 0xe8, 0xb3, 0xdc, 0xc9, 0x67, 0x51, 0x09, 0x37, 0xa0, 0x9a, 0xbb, 0x1e, 0x2f, 0x17, 0x0f, 0x9e, 0x75]
   seedLen := 66
   keyLen := 32
   msgLen := 32
