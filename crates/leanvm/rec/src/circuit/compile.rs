@@ -51,9 +51,9 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// hashes as many of them as fit `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and,
 /// while the circuit does not fit, drops the list's last claim and compiles again (a dropped claim the contract
 /// encodes and hashes, before π2's own). π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables
-/// at 128 signatures, 28 at 400, `C2`'s at 26 and 28, `F`'s at 23: tagged, 751, 727 and 655 bytes, twenty permutations;
-/// 95.5% of `2^24` at 128 signatures, 97.1% at 400), with its transcript and the trimmed last rounds
-/// (`docs/recursion.md`).
+/// at 128 signatures, 28 at 400, `C2`'s at 26 and 28, `F`'s at 23: tagged, 770, 746 and 674 bytes at 128 signatures,
+/// SHAKE256-320's 6, 6 and 5 permutations; 93.3% of `2^24` at 128 signatures, 94.8% at 400), with its transcript and
+/// the trimmed last rounds (`docs/recursion.md`).
 pub const HASHED_CLAIMS: [usize; 3] = [0, 1, 2];
 
 /// The positions `π2`'s circuit must fit: `2^24`, D8t's design point; its quotient commitment `Q` is then a `2^28` stack

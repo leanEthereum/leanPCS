@@ -448,3 +448,27 @@ fn keccak_rec4_128_any_stream() {
         }
     });
 }
+
+/// π2's circuit at the committed vectors (8, 128 and 400 signatures) in D8t's rows of 8 and S32's of 32: the counts and
+/// the fill, as `report` prints them.
+#[test]
+#[ignore = "compiles π2's circuit at three shapes in both widths (2^24 and 2^23 positions)"]
+fn fills() {
+    vectors::deep(|| {
+        for name in ["keccak8_rec4", leanvm_rec::PI1_VECTOR_128, leanvm_rec::PI1_VECTOR_400] {
+            let (v, recorded, stream, _) = real(name);
+            let inputs = Inputs {
+                program_iv: PROGRAM_IV,
+                public: v.public,
+                stream: &stream,
+            };
+            for (layout, log_width) in [("D8t", LOG_WIDTH), ("S32", leanvm_rec::circuit::compile::S32_LOG_WIDTH)] {
+                report(
+                    name,
+                    layout,
+                    &leanvm_rec::circuit::compile::pi2(&recorded, &inputs, log_width),
+                );
+            }
+        }
+    });
+}
