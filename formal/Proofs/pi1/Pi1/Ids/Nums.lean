@@ -7,7 +7,6 @@ public import Pi1.Ids.RingIn
 public import Pi1.Sound.Link.Shapes
 public import Pi1.Ids.DegBound
 -- The tables' column names are strings; the kernel evaluates their tests with the core string functions' bodies.
-import all Init.Data.String.Basic
 import all Init.Data.String.TakeDrop
 import all Init.Data.String.Slice
 import all Init.Data.String.Pattern.Basic
