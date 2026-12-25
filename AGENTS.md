@@ -191,9 +191,11 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   dominant round, two words a commitment (the out-of-domain answer's survivor in each of two readings) and the
   out-of-domain events, [`docs/membership.md`](docs/membership.md) §4; the openings' `3 · 2^-160` the limit; the
   SHAKE256-320 transcript's state reuses `T²/2^319`, the frame's `h40` collision `T²/2^320`); completeness 159.0.
-  Zero knowledge: 152.0 bits (`zkBound = 517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: the honest proof's own
-  degenerate challenges, out-of-domain or fold coordinates in `K`, `s` near `sNear`, `α`, `t`, each charged once,
-  `2^-119` a proof over its `2^33` calls), for uniform coins. The recursion, at 8 and 128 signatures: π2 157.11 bits in both folds (`pi2Bound`: its
+  Zero knowledge: 152.0 bits, `2^-119` a proof over its `2^33` calls (`zkBound = 517/2^128 + (Q + 2^35)/2^166 +
+  (Q + 2^90)²/2^397`: the honest proof's own degenerate challenges, out-of-domain or fold coordinates in `K` and `s`
+  near `sNear` charged once each; `α ∈ alphaBad` and `t = 1` charged on every call in the first step, `2^-168` a call,
+  and once in the last), for uniform coins. The recursion, at 8 and 128 signatures: π2 157.11 bits in both folds
+  (`pi2Bound`: its
   rounds summed, `(2^29 + 2^18)/2^192` a call, each commitment read as the element of leanPCS's list its out-of-domain
   answer fits, with the out-of-domain events; `3 · 2^-160` for its openings' and the setups' extraction; and the
   collisions `(Q + 2^42)²/2^315`); π1-rec4 155.98 bits (`ksBound`: its rounds summed, `2^-162` a call with the

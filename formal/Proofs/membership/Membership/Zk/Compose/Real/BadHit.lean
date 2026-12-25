@@ -18,7 +18,8 @@ capacity collision or a fresh answer in `fixedBad S` (`PcsUse.fresh_le` bounds t
 * `always_recorded_oodBad`: a commitment's out-of-domain point with a coordinate in `K` is a Keccak-256 answer in `K`;
 * `always_recorded_sampleWith'`: a chain's challenge is a SHAKE256-320 answer;
 * `always_recorded_verifyWith_some`: the verifier's claims are `claimsAt` at its challenges, `s` and `t` such answers;
-* `tData_none_mem`: `T`'s data is missing only at `α ∈ alphaBad` (given `wiringCheck`), whatever the columns.
+* `tData_none_mem`: `T`'s data is missing only at `α ∈ alphaBad` (given `wiringCheck`), whatever the columns
+  (`TDataOnlyBad`, at an index).
 -/
 
 @[expose] public section
@@ -190,6 +191,18 @@ theorem tData_none_mem (hW : Completeness.wiringCheck = true) {st : Statement} {
     (Completeness.Honest.hC u v α) Completeness.sigmaTop (Completeness.Honest.den_ne_zero hW st u v hα)
   have := h.symm.trans e
   cases this
+
+/-- **`T`'s data is missing only at `alphaBad`**: at the index and statement, the quotient's table data of any
+columns at `α` exists unless `α ∈ Completeness.alphaBad`. -/
+abbrev TDataOnlyBad (mv : Nat) (index : Index) (statement : Statement) : Prop :=
+  ∀ (u v : Array K) (α : E),
+    tableData (2 ^ (mv - 1))
+      (quotientCoefficients index statement.words (coefficients (mv - 1) 0 u) (coefficients (mv - 1) 0 v)
+        (hCoefficients index u v α) α).1
+      (quotientCoefficients index statement.words (coefficients (mv - 1) 0 u) (coefficients (mv - 1) 0 v)
+        (hCoefficients index u v α) α).2 (hCoefficients index u v α)
+      (index.sigmaU.getD (2 ^ (mv - 1) - 1) 0 * index.sigmaV.getD (2 ^ (mv - 1) - 1) 0) = none →
+    α ∈ Completeness.alphaBad
 
 end Membership.Zk.Compose
 

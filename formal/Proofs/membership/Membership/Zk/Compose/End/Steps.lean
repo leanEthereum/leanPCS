@@ -129,10 +129,10 @@ end Layout
 /-! ## The steps -/
 
 /-- **The error of the first step**: the transfer of leanPCS's hash and the deployed prover's runs that differ from
-the masked one's (its single attempts, a point that does not hide the data, a fold challenge in `K`, a run with no
-proof), each a fresh answer in a set of `17 / 2^128` a call (`Real/Bad.lean`), and the capacity collisions. -/
+the masked one's (`Real/GapArith.lean`): the honest prover's own degenerate challenges, `168 / 2^128` a proof, and
+`2^-167` a call, then squares. -/
 def realError (Q : Nat) : Rat :=
-  17 * ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 128 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 504
+  168 / 2 ^ 128 + ((Q : Rat) + 2 ^ 35) / 2 ^ 167 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 397
 
 /-- **The error of the last step**: the revealed values off uniform (the padding rows' bad words, `s ∈ K`), the
 claimed values off the data's (a degenerate `α`, `s` or `t`), each a challenge drawn fresh after a Merkle-lazy
@@ -275,17 +275,17 @@ theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 33) (Q : Nat) :
   have hC0 : (0 : Rat) ≤ C := Nat.cast_nonneg C
   unfold realError endError layoutError Security.Membership.zkBound
   push_cast
-  have hlin : 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197 ≤
-      (Q : Rat) / 2 ^ 187 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 := by
-    have e : (Q : Rat) / 2 ^ 187 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 -
-        (2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197) =
-        (508 * (Q : Rat) + 2 ^ 8 * (2 ^ 34 - 2 * C)) / 2 ^ 197 := by ring
-    have : 0 ≤ (508 * (Q : Rat) + 2 ^ 8 * (2 ^ 34 - 2 * C)) / 2 ^ 197 := by
+  have hlin : ((Q : Rat) + 2 ^ 35) / 2 ^ 167 + 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197 ≤
+      ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 := by
+    have e : ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 -
+        (((Q : Rat) + 2 ^ 35) / 2 ^ 167 + 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197) =
+        ((2 ^ 30 - 512 - 4) * (Q : Rat) + (2 ^ 65 + 2 ^ 42 - 512 * C)) / 2 ^ 197 := by ring
+    have : 0 ≤ ((2 ^ 30 - 512 - 4) * (Q : Rat) + (2 ^ 65 + 2 ^ 42 - 512 * C)) / 2 ^ 197 := by
       apply div_nonneg _ (by positivity)
       nlinarith
     linarith
-  have hconst : (2 : Rat) / 2 ^ 154 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 + 344 / 2 ^ 128 + 1 / 2 ^ 126 ≤
-      349 / 2 ^ 128 := by norm_num
+  have hconst : (168 : Rat) / 2 ^ 128 + 2 / 2 ^ 154 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 + 344 / 2 ^ 128 + 1 / 2 ^ 126 ≤
+      517 / 2 ^ 128 := by norm_num
   linarith
 
 /-! ## Zero knowledge -/
