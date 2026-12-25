@@ -78,7 +78,7 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
   have hD' := LeanPcs.digestBytes_length qc.root
   have hO' := Pi1.Bytes.length_scalarBytes qc.oodValue
   simp (disch := omega) [comBytes, Pi2.slice, List.drop_append, List.take_append, hreads, hD, hO, hD', hO', hC,
-    List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left]
+    List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left, Spec.Pi1.seedWith]
   rfl
 
 /-- **The degenerate `t`** of the block fold: `tBad` and, past nothing above `2^24` positions, the roots of `W`
