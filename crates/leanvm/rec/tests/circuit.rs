@@ -283,12 +283,22 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
             matches!(circuit.check(w, &other), Err(Failure::Public { .. })),
             "{name}: claim hash {k}"
         );
-        // The claim's hash without the tag (π2v9's `K320` of the claim alone) is not the circuit's.
+        // The claim's hash without the tag (SHAKE256-320 of the claim alone) is not the circuit's.
         let mut other = c.public.clone();
-        other.claim_hashes[k] = pcs_claim::lean_pcs::k320(&v.claims[hashed[k]]);
+        other.claim_hashes[k] = pcs_claim::lean_pcs::shake256_320(&v.claims[hashed[k]]);
         assert!(
             matches!(circuit.check(w, &other), Err(Failure::Public { .. })),
             "{name}: claim hash {k} untagged"
+        );
+        // Nor is the previous `h40` of the tagged claim (`keccak256(m ‖ 0x00) ‖ keccak256(m ‖ 0x01)[..8]`).
+        let tagged = [&leanvm_rec::statement::tag32(leanvm_rec::statement::CLAIM_TAG)[..], &v.claims[hashed[k]]].concat();
+        let keccak = |suffix: u8| primitives::hash::hash(&[&tagged[..], &[suffix]].concat());
+        let mut other = c.public.clone();
+        other.claim_hashes[k][..32].copy_from_slice(&keccak(0));
+        other.claim_hashes[k][32..].copy_from_slice(&keccak(1)[..8]);
+        assert!(
+            matches!(circuit.check(w, &other), Err(Failure::Public { .. })),
+            "{name}: claim hash {k} by two Keccak-256"
         );
     }
     // The hashes in another order (the statement hashes them in π1's claims' order).

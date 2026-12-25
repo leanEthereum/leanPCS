@@ -22,8 +22,8 @@
 //!   ones (`keccak::Constants`);
 //! - the calls' elements, `π1`'s roots, the statement, and the zero checks → **ports** (`spec::Source`);
 //! - π1's claims [`HASHED_CLAIMS`] (as many as fit, the last dropped first) → each claim's hash in the circuit, the EIP
-//!   draft's `h40("leanPCS-claim", claim) = keccak256(tag32 ‖ claim ‖ 0x00) ‖ keccak256(tag32 ‖ claim ‖ 0x01)[0..8]`
-//!   ([`Sponge::k320`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
+//!   draft's `h40("leanPCS-claim", claim)`, the first 40 bytes of `SHAKE256(tag32 ‖ claim)`
+//!   ([`Sponge::shake256_320`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
 //!   (`Source::ClaimHash(k)`): π2's transcript carries them, its verifier hashes them into the statement it returns,
 //!   and the contract encodes the other claims only (π2v10, `docs/frame.md`; `docs/recursion.md`).
 //!
@@ -772,8 +772,8 @@ fn compile_hashing(
                 8 * (tag.len() + encoding.len()),
                 "a message bit a tagged claim's bit"
             );
-            // `h40` is `K320` of the tagged claim: two Keccak-256 sharing its whole blocks.
-            let hash = sponge.k320(&mut b, &mut copies, &message);
+            // `h40` is SHAKE256-320 of the tagged claim: one sponge, its output the last state's first five lanes.
+            let hash = sponge.shake256_320(&mut b, &message);
             let hash_bit = |i: usize| hash[i];
             let limbs: [Value; PAYLOAD_WORDS] =
                 std::array::from_fn(|l| packer.pack(&mut b, &mut sponge.constants, &be_bits(&hash_bit, 8 * l, 8)));
