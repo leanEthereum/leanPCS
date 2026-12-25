@@ -1,6 +1,6 @@
 -- Ported from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit
--- 6175f1a07f0dc33bd3d640de0063d1006143ee91, file common/Common/Rerun.lean (MIT OR Apache-2.0). Changes: its two
--- weight lemmas only.
+-- 6175f1a07f0dc33bd3d640de0063d1006143ee91, file common/Common/Rerun.lean (MIT OR Apache-2.0). Changes: its prefix
+-- weight lemma only.
 module
 
 public import LeanPcs.Common.RomComm
@@ -10,8 +10,7 @@ public import LeanPcs.Common.RomComm
 /-!
 # Query weights
 
-A prefix of a computation weighs at most the computation (`QueryCostAtMost.of_bind`), and a simulation whose every
-query's image weighs at most the query's weight weighs at most the computation's bound (`isWeightBound_simulateQ`).
+A prefix of a computation weighs at most the computation (`QueryCostAtMost.of_bind`).
 -/
 
 open OracleComp OracleSpec
@@ -29,20 +28,5 @@ theorem QueryCostAtMost.of_bind {ι' : Type} {spec : OracleSpec.{0, 0} ι'} {α 
     rw [bind_assoc, isWeightBound_query_bind_iff] at h
     rw [isWeightBound_query_bind_iff]
     exact ⟨h.1, fun u ↦ ih u (h.2 u)⟩
-
-/-- **Weight bounds through a simulation**: if every query's image weighs at most the query's
-weight, the simulation weighs at most the computation's bound. -/
-theorem isWeightBound_simulateQ {ι₁ ι₂ : Type} {spec₁ : OracleSpec.{0, 0} ι₁}
-    {spec₂ : OracleSpec.{0, 0} ι₂} {α : Type} (impl : QueryImpl spec₁ (OracleComp spec₂))
-    (w₁ : ι₁ → ℕ) (w₂ : ι₂ → ℕ) (hstep : ∀ t, QueryCostAtMost (impl t) w₂ (w₁ t))
-    {X : OracleComp spec₁ α} {Q : ℕ} (h : QueryCostAtMost X w₁ Q) :
-    QueryCostAtMost (simulateQ impl X) w₂ Q := by
-  induction X using OracleComp.inductionOn generalizing Q with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [isWeightBound_query_bind_iff] at h
-    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
-      OracleQuery.cont_query, id_map]
-    exact ((hstep t).bind fun u ↦ ih u (h.2 u)).mono (by omega)
 
 end LeanPcs.Common

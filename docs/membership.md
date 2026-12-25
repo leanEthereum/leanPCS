@@ -262,7 +262,7 @@ permutation calls on leanPCS (the floor: the grinding of the opening's first cha
 the prover's own calls, at most `2^32.4` with leanPCS's fold grinds); `ε_W`, `ε_T` (`≈ 9 · 2^-128` an opening each),
 the Merkle hybrid and `ε_rev` far below. The Lean proves zero knowledge in the random-permutation model, for
 uniform coins, given `wiringCheck`, at a weaker bound: `(Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`, `2^-86.0` at
-`Q = 0`, its quadratic term ahead from `Q ≈ 2^76` (one proof, a proof after calls, several proofs;
+`Q = 0`, its quadratic term ahead from `Q ≈ 2^76` (one proof, a proof after calls;
 [`formal/README.md`](../formal/README.md)).
 
 - **Each masked commitment is opened exactly once.** A second opening of `W` or `T`, or a batching of its claim with
