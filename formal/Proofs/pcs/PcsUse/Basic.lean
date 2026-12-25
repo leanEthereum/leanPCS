@@ -16,7 +16,7 @@ The tools the rest of `PcsUse` and the protocol proofs share, in the statement's
   (`recorded_bind`), recording a record records the same queries (`recorded_recorded`), and the
   record's value is the computation's (`fst_recorded`);
 * `Rpm.Pr` of a game's event is VCVio's, so it is monotone, subadditive and invariant under maps
-  (`Pr_run_mono`, `Pr_run_or_le`, `Pr_run_exists_le`, `Pr_run_map`);
+  (`Pr_run_mono`, `Pr_run_or_le`, `Pr_run_exists_lt_le`, `Pr_run_map`);
 * leanPCS's verifier on bytes over the model's `π` makes at most `verifierCallBound` calls
   (`verifyBytesWith_cost`).
 -/

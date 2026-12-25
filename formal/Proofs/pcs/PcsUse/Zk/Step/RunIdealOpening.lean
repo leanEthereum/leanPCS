@@ -13,7 +13,7 @@ public import PcsUse.Zk.Stop.Program
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealOpening.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-Step S5 of the run against the ideal opening (`RunIdealSteps.lean`'s `opening_step`) is
+Step S5 of the run against the ideal opening (`RunIdealSteps.lean`) is
 `opening_step_proved` (`RunIdealOpeningStep.lean`), from three steps:
 
 | step | statement | what it says |

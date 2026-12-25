@@ -10,17 +10,17 @@ public import Mathlib.Tactic
 /-!
 # The product heap's tree
 
-The univariate PIOP's bus (`docs/leanvm/univariate/SPEC.md` §5.2, branch `leanvm-univariate`)
-is a binary heap of depth `n`: position `i` holds node `i` for `1 ≤ i < 2^n`, the root at `1`,
-the children of `p` at `2p` and `2p + 1`, the leaves at `[2^(n-1), 2^n)`. Position `0` is no
-node. On positions, the **tree identity** says that every position `2 ≤ i < 2^n` is a child of
-`i >>> 1`, and that its parent holds the product of `i` and of its sibling `i ^^^ 1`
-(`TreeHolds`). Then the root holds the product of the leaves (`root_eq_prod_leaves`), level by
-level: the product of level `k + 1` is the product of level `k` (`prod_children`).
+The univariate PIOP's bus (`docs/pi1.md` §5) is a binary heap of depth `n`: position `i` holds
+node `i` for `1 ≤ i < 2^n`, the root at `1`, the children of `p` at `2p` and `2p + 1`, the leaves
+at `[2^(n-1), 2^n)`. Position `0` is no node. On positions, the **tree identity** says that every
+position `2 ≤ i < 2^n` is a child of `i >>> 1`, and that its parent holds the product of `i` and
+of its sibling `i ^^^ 1` (`TreeHolds`). Then the root holds the product of the leaves
+(`root_eq_prod_leaves`), level by level: the product of level `k + 1` is the product of level `k`
+(`prod_children`).
 
 Generic in the depth `n` and in the commutative monoid of the values. The positions `0` and `1`,
 which are no child, are excluded from the identity: `TreeHolds` constrains neither `T 0` nor
-anything at `i < 2`. `Heap.Cantor` reads the same identity on the points of a Cantor subspace.
+anything at `i < 2`. `Base.Heap.Cantor` reads the same identity on the points of a Cantor subspace.
 -/
 
 namespace Heap

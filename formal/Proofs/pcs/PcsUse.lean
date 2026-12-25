@@ -65,5 +65,14 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   composes; `PcsUse.Zk.Layouts`, what the membership proof's `W` and `T` layouts must satisfy;
 * `PcsUse.Chain`: the PIOPs' Keccak-256 chains in a transcript (runs, states, challenges, their bad sets), and costs;
 * `PcsUse.Honest`: what the completeness proofs share: honest runs through monad morphisms and at a function for the
-  permutation (`bridge`), staged games and their stops (`AlwaysE`, `AlwaysR`, `CostE`).
+  permutation (`bridge`), staged games and their stops (`AlwaysE`, `AlwaysR`, `CostE`);
+* `PcsUse.Agree`: on a capacity-fresh transcript, honest commitments, openings and the verifier return their run over a
+  function agreeing with the transcript (`always_recorded_commitH_agree`, `always_recorded_verifyFoldsH_agree`);
+* `PcsUse.Cost`: leanPCS's prover's calls, level by level (`levelsCost`);
+* `PcsUse.Couple`: two runs coupled step by step (`Pr_interp_le`);
+* `PcsUse.FoldChal`: an opening's fold challenges are duplex challenges of the transcript
+  (`always_recorded_verifyFoldsH`); `PcsUse.RawFresh`: fresh answers of the permutation along a duplex
+  (`rawFresh_le`);
+* `PcsUse.Prefix`: extraction from a prefix of a log (`pcsExtractor_prefix`); `PcsUse.Repeat`: calls that repeat
+  earlier ones change no extraction (`pcsExtractor_insert`).
 -/
