@@ -66,12 +66,22 @@ theorem root_kRoundsMid (κ : ℕ) : ∀ r ∈ kRoundsMid κ, r.root = false := 
   simp only [kRoundsMid, List.mem_append, List.mem_cons, List.mem_replicate, List.not_mem_nil, or_false] at hr
   rcases hr with ((h | ⟨-, h⟩) | h) | ⟨-, h⟩ <;> subst h <;> rfl
 
-/-- **A completed transcript of π1-rec4's rounds, cut**. -/
+/-- **A completed transcript of π1-rec4's rounds, cut** into round `0` (`x0`), Flock's rounds (`M`), `C2`'s round
+(`y`), the values' round (`v`) and the batch's rounds (`B`): what each part fits. -/
+structure Rec4Cut (n0 κ nV np : ℕ) (x0 : UMsg × List E) (M : Done) (y v : UMsg × List E) (B : Done) : Prop where
+  flock_length : M.length = 27 + κ
+  zero_fits : x0.1.Fits ⟨true, n0, 3⟩
+  zero_chals : x0.2.length = 4
+  flock_fits : DoneFits (kRoundsMid κ) M
+  c2_fits : y.1.Fits ⟨true, 65, 4⟩
+  c2_chals : y.2.length = 5
+  values_fits : v.1.Fits ⟨false, nV, 3⟩
+  values_chals : v.2.length = 4
+  batch_fits : DoneFits (List.replicate np ⟨false, 8, 0⟩ ++ [⟨false, 2, 0⟩]) B
+
+/-- **A completed transcript of π1-rec4's rounds, cut** (`Rec4Cut`). -/
 theorem rec4_cut {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Rounds n0 κ nV np) done) :
-    ∃ x0 M y v B, done = x0 :: (M ++ y :: v :: B) ∧ M.length = 27 + κ ∧
-      x0.1.Fits ⟨true, n0, 3⟩ ∧ x0.2.length = 4 ∧ DoneFits (kRoundsMid κ) M ∧
-      y.1.Fits ⟨true, 65, 4⟩ ∧ y.2.length = 5 ∧ v.1.Fits ⟨false, nV, 3⟩ ∧ v.2.length = 4 ∧
-      DoneFits (List.replicate np ⟨false, 8, 0⟩ ++ [⟨false, 2, 0⟩]) B := by
+    ∃ x0 M y v B, done = x0 :: (M ++ y :: v :: B) ∧ Rec4Cut n0 κ nV np x0 M y v B := by
   have e : rec4Rounds n0 κ nV np = ⟨true, n0, 3⟩ :: (kRoundsMid κ ++
       (⟨true, 65, 4⟩ :: ⟨false, nV, 3⟩ :: (List.replicate np ⟨false, 8, 0⟩ ++ [⟨false, 2, 0⟩]))) := by
     simp [rec4Rounds]
@@ -84,7 +94,7 @@ theorem rec4_cut {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Rounds n0
   · exact hR.elim
   · exact hR.2.2.elim
   obtain ⟨hy, hyc, hv, hvc, hB⟩ := hR
-  refine ⟨(m0, c0), M, (my, cy), (mv, cv), B, rfl, ?_, h0, h0c, hM, hy, hyc, hv, hvc, hB⟩
+  refine ⟨(m0, c0), M, (my, cy), (mv, cv), B, rfl, ⟨?_, h0, h0c, hM, hy, hyc, hv, hvc, hB⟩⟩
   rw [DoneFits.length_eq hM, length_kRoundsMid]
 
 section Cut
@@ -117,25 +127,26 @@ end Cut
 /-- **Flock's transcript in a completed run is completed.** -/
 theorem doneFits_fdD {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Rounds n0 κ nV np) done) :
     DoneFits (UniKeccakSound.KF.kProg3 κ).rounds (fdD κ done) := by
-  obtain ⟨x0, M, y, v, B, rfl, hM, -, -, hMf, ⟨-, hy2⟩, hyc, -, hvc, -⟩ := rec4_cut done hd
+  obtain ⟨x0, M, y, v, B, rfl, hc⟩ := rec4_cut done hd
+  have hM := hc.flock_length
   have e : (UniKeccakSound.KF.kProg3 κ).rounds = (UniKeccakSound.KF.r0Rec3 :: kRoundsMid κ) ++
       [⟨false, 64, 5⟩] := rfl
   rw [e]
   unfold fdD vFrontD lastD
   rw [take_cut x0 M y v B hM, roundAt_cut_c2 x0 M y v B hM, roundAt_cut_v x0 M y v B hM]
-  refine doneFits_append _ _ _ _ ⟨⟨rfl, rfl⟩, rfl, doneFits_strip _ _ (root_kRoundsMid κ) hMf⟩ ?_
+  refine doneFits_append _ _ _ _ ⟨⟨rfl, rfl⟩, rfl, doneFits_strip _ _ (root_kRoundsMid κ) hc.flock_fits⟩ ?_
   refine ⟨⟨rfl, ?_⟩, ?_, trivial⟩
-  · have h65 : y.1.2.length = 65 := hy2
+  · have h65 : y.1.2.length = 65 := hc.c2_fits.2
     simp only [List.length_take, h65]
     rfl
-  · simp only [List.length_append, List.length_drop, hyc, hvc]
+  · simp only [List.length_append, List.length_drop, hc.c2_chals, hc.values_chals]
 
 /-- Flock's front in a completed run: its first round, then the rounds `1 … 27 + κ` as they are. -/
 theorem vFrontD_eq {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Rounds n0 κ nV np) done) :
     vFrontD κ done = vFront4 κ done := by
-  obtain ⟨x0, M, y, v, B, rfl, hM, -, -, hMf, -⟩ := rec4_cut done hd
+  obtain ⟨x0, M, y, v, B, rfl, hc⟩ := rec4_cut done hd
   unfold vFrontD vFront4
-  rw [take_cut x0 M y v B hM, strip_eq _ _ (root_kRoundsMid κ) hMf]
+  rw [take_cut x0 M y v B hc.flock_length, strip_eq _ _ (root_kRoundsMid κ) hc.flock_fits]
 
 theorem length_vFrontD (κ : ℕ) (done : Done) (h : 28 + κ ≤ done.length) : (vFrontD κ done).length = 28 + κ := by
   simp only [vFrontD, List.length_cons, List.length_map, List.length_take, List.length_drop]

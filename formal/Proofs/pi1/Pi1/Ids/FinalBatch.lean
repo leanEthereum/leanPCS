@@ -135,9 +135,9 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
       (target D (sOf pi done) (stk w1) (chOf done) (fdD D.κ done) (stk w2) (tOf D done) (valsOf D done)
         (rhoOf D done) (lamOf D done))
       ((done.drop (30 + D.κ)).map fun x ↦ (x.1.2, x.2)) := by
-  obtain ⟨x0, M, y, v, B, hdone, hM, -, -, -, -, -, -, -, hB⟩ := rec4_cut done hd
-  have hdrop : done.drop (30 + D.κ) = B := by rw [hdone]; exact drop_cut x0 M y v B hM
-  obtain ⟨hBl, hB8, hB2⟩ := doneFits_batch np B hB
+  obtain ⟨x0, M, y, v, B, hdone, hc⟩ := rec4_cut done hd
+  have hdrop : done.drop (30 + D.κ) = B := by rw [hdone]; exact drop_cut x0 M y v B hc.flock_length
+  obtain ⟨hBl, hB8, hB2⟩ := doneFits_batch np B hc.batch_fits
   set rs := (done.drop (30 + D.κ)).map fun x ↦ (x.1.2, x.2) with hrs
   have hrl : rs.length = np + 1 := by rw [hrs, List.length_map, hdrop, hBl]
   have hp : ∀ x ∈ rs.take np, x.1.length = 8 ∧ ∃ z, x.2 = [narrowE z] := by

@@ -115,10 +115,13 @@ theorem finalE_eq_end (D : Dep) (pi : Spec.Bytes) (done : Done) (tl : List E) {n
   have hc2 : c2Round D.shape = 28 + D.κ := c2Round_eq _
   have hl := DoneFits.length_eq hd
   rw [length_rec4Rounds] at hl
-  obtain ⟨x0, M, y, v, B, hdone, hM, -, h0c, -, -, hyc, -, hvc, -⟩ := rec4_cut done hd
-  have l0 : (roundAt done 0).2.length = 4 := by rw [hdone]; exact h0c
-  have l2 : (roundAt done (28 + D.κ)).2.length = 5 := by rw [hdone, roundAt_cut_c2 x0 M y v B hM]; exact hyc
-  have lv : (roundAt done (29 + D.κ)).2.length = 4 := by rw [hdone, roundAt_cut_v x0 M y v B hM]; exact hvc
+  obtain ⟨x0, M, y, v, B, hdone, hc⟩ := rec4_cut done hd
+  have hM := hc.flock_length
+  have l0 : (roundAt done 0).2.length = 4 := by rw [hdone]; exact hc.zero_chals
+  have l2 : (roundAt done (28 + D.κ)).2.length = 5 := by
+    rw [hdone, roundAt_cut_c2 x0 M y v B hM]; exact hc.c2_chals
+  have lv : (roundAt done (29 + D.κ)).2.length = 4 := by
+    rw [hdone, roundAt_cut_v x0 M y v B hM]; exact hc.values_chals
   have b0 : (roundAt done 0).2[0]! = (chOf done).getD 0 0 := bang_getD _ 0 3 (by omega) (by omega)
   have b1 : (roundAt done 0).2[1]! = (chOf done).getD 1 0 := bang_getD _ 1 3 (by omega) (by omega)
   have b2 : (roundAt done 0).2[2]! = (chOf done).getD 2 0 := bang_getD _ 2 3 (by omega) (by omega)
