@@ -122,7 +122,7 @@ theorem mem_support_leafJoint {c : EnvChoice L × (RomSim × QState)}
 
 section LeafTail
 
-variable (c : EnvChoice × (RomSim × QState)) (N : Nat)
+variable (c : EnvChoice L × (RomSim × QState)) (N : Nat)
 
 /-- The trace of the strategy's run over `quietBase` after a choice of the environment. -/
 abbrev LeafTrace := Trace (GMove c.1.n) GMove.Answer (GameState c.1.n × (RomSim × QState)) × Unit

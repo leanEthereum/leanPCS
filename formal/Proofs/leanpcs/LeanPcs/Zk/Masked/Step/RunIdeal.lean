@@ -59,7 +59,7 @@ end Trace
 
 section Shape
 
-variable {n : Nat} {data : Vector K (ZkLayout.dataLen n)} {B : Vector E n → List E → Level0Coins → Prop}
+variable {n : Nat} {data : Vector K (L.dataLen n)} {B : Vector E n → List E → Level0Coins → Prop}
 
 theorem evTail_cons_plant (z₁ z₂ : List E) (τ : GHistory n) :
     EvTail L data B (⟨.plant, (z₁, z₂)⟩ :: τ) =
@@ -186,7 +186,7 @@ end Shape
 
 section Attempt
 
-variable {choice : EnvChoice} (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+variable {choice : EnvChoice L} (hvalid : L.Valid choice.n choice.logInvRate)
   (B : Vector E choice.n → List E → Level0Coins → Prop) (G : List E → ProbComp Prop)
   {Nmax Q₂ : Nat}
   (hcalls : ∀ commitment,
@@ -404,7 +404,7 @@ theorem hit_cons_refused [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {n : 
 
 section Strategy
 
-variable {choice : EnvChoice} (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+variable {choice : EnvChoice L} (hvalid : L.Valid choice.n choice.logInvRate)
   (B : Vector E choice.n → List E → Level0Coins → Prop) (G : List E → ProbComp Prop)
   {Nmax Q₂ : Nat}
   (hcalls : ∀ commitment,
