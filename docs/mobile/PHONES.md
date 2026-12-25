@@ -24,15 +24,15 @@ openings are not sent: the leanVM proof that aggregates them (313–326 KB) goes
 
 | Phone | Released | RAM | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas |
 |---|---|---|---|---|---|
-| Galaxy S25 | 2025 | 12 GB | 5.6 s | 6.3 s | **4.5 s** |
-| iPhone 18 Pro | 2026 | 12 GB | 5.9 s | 7.9 s | **5.3 s** |
-| Pixel 10 | 2025 | 12 GB | 8.5 s | 9.0 s | **6.6 s** |
-| Pixel 8a | 2024 | 8 GB | 13.0 s | 17.3 s | **12.6 s** |
-| Galaxy A56 | 2025 | 8 GB | 16.8 s | 21.2 s | **14.1 s** |
-| Galaxy S21 | 2021 | 8 GB | 19.1 s | 22.5 s | **17.1 s** |
-| iPhone 13 | 2021 | 4 GB | 14.4 s | 30.0 s | **13.2 s** |
-| Pixel 3a | 2019 | 4 GB | 50.9 s | 88.3 s | **46.6 s** |
-| Galaxy A15 5G | 2023 | 4 GB | 62.0 s | 105.2 s | **46.3 s** |
+| Galaxy S25 | 2025 | 12 GB | 5.6 s | 6.3 s | 4.5 s |
+| iPhone 18 Pro | 2026 | 12 GB | 5.9 s | 7.9 s | 5.3 s |
+| Pixel 10 | 2025 | 12 GB | 8.5 s | 9.0 s | 6.6 s |
+| Pixel 8a | 2024 | 8 GB | 13.0 s | 17.3 s | 12.6 s |
+| Galaxy A56 | 2025 | 8 GB | 16.8 s | 21.2 s | 14.1 s |
+| Galaxy S21 | 2021 | 8 GB | 19.1 s | 22.5 s | 17.1 s |
+| iPhone 13 | 2021 | 4 GB | 14.4 s | 30.0 s | 13.2 s |
+| Pixel 3a | 2019 | 4 GB | 50.9 s | 88.3 s | 46.6 s |
+| Galaxy A15 5G | 2023 | 4 GB | 62.0 s | 105.2 s | 46.3 s |
 
 The aggregation (membership, Slow-Prover/Low-Gas and Fast-Prover/High-Gas: 3 / 6 / 6 openings, every figure below in
 this order) runs in its `full` mode (the default) on the Androids of 8 GB or more (peak 2.2 / 4.2 / 4.2 GB): S25 1.0 /
