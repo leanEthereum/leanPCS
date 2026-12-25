@@ -17,7 +17,7 @@ public import LeanPcs.Common.MonadMorphism
 The model (namespace `Common`) in VCVio, over the state of Keccak-f[1600] (`KeccakState`,
 `Spec/Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded on every path, the model's
 oracles and a game's run, a computation's queries recorded, and Keccak-256 over `π` through a
-simulation (`simulateQ_keccak256With`). The statement's model is `Security/Rpm.lean`'s;
+simulation (`simulateQ_keccak256With`). The statement's model is `Security/Probability.lean`'s;
 `Common/Probability.lean` proves it this one.
 -/
 

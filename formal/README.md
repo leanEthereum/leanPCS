@@ -259,10 +259,11 @@ failing modules none of whose imports fail. The common breakages are local by co
 - `simp` without `only` only where it closes the goal; elsewhere `simp only [...]` (`simp?` gives the list) or
   `suffices` with the simplified goal: Mathlib's flexible linter, on in every proof package of this repository, rejects
   the others.
-- No `maxHeartbeats` override. A slow proof is split into lemmas, or a large definition is kept from unfolding
-  (`attribute [local irreducible]`, an equation lemma), so that elaboration never unfolds it; `set_option
-  diagnostics true` names what it unfolds. An override would have to be listed, with why, in `tools/lint-allow.txt`
-  (none is).
+- No `maxHeartbeats` override but where listed, with why, in `tools/lint-allow.txt`: two, scoped to one declaration
+  each (`Membership/Zk/Compose/Real/Couple2.lean`'s `tail_flags` and `unifFlags_at`, the provers' runs elaborated
+  whole by the case analysis). Otherwise a slow proof is split into lemmas, or a large definition is kept from
+  unfolding (`attribute [local irreducible]`, an equation lemma), so that elaboration never unfolds it; `set_option
+  diagnostics true` names what it unfolds.
 - An option is set only where the build needs it, scoped by `in` to the declaration that needs it, with a `--` comment
   saying why: `exponentiation.threshold` where a bound's constants are powers of two past `2^256`, a linter where a
   loop of tactics runs alternatives that change nothing on some goals. `maxRecDepth` (seven declarations) and

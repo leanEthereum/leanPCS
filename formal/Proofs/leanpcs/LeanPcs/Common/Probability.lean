@@ -8,7 +8,7 @@ public import VCVio.EvalDist.EvalDistEq
 /-!
 # The statement's probabilities are VCVio's
 
-`Security/Rpm.lean` states the model in Lean alone: computations as trees of queries
+`Security/Probability.lean` states the model in Lean alone: computations as trees of queries
 (`Security.Rpm.Free`), the lazily sampled permutation (`Security.Rpm.lazyPermutation`), and the probability of an
 event in `Rat` (`Security.Rpm.Pr`). This module carries them to VCVio's, once for every computation:
 

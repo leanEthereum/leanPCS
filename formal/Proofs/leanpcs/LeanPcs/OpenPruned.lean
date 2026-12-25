@@ -20,7 +20,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The pruned opening of leanPCS's tree
 
-leanPCS's Merkle tree of SHAKE256-320 digests (`Spec/LeanPcs/Verifier.lean`), read back over a
+leanPCS's Merkle tree of SHAKE256-320 digests (`Spec/Schemes/LeanPcsVerifier.lean`), read back over a
 labelling `node level index` of the tree's nodes, consistent along the paths of the positions opened,
 which the levels of `buildTreeM` are (`levelsM_node`):
 

@@ -7,7 +7,7 @@ public import Spec.Prover.Mle
 # The WHIR opening's tables
 
 The tables of the honest prover of WHIR's levels (`Spec.LeanPcs.Prover.levelsA`,
-`Spec/LeanPcs/Prover.lean`), on arrays.
+`Spec/Schemes/LeanPcsProver.lean`), on arrays.
 
 The claims are descriptions (`ClaimDesc`) whose denotations are the verifier's stack claims; their
 weights are closures the prover does not evaluate on the cube: the starting weight table is built
